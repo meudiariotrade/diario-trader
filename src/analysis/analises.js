@@ -310,21 +310,20 @@
  }
  function view(){syncAccount();if(w.DiarioAnalisesPlus?.TABS.includes(screenTab))return '<main id="an-root" class="an-page an830 an873"><div class="an-screener-switch">'+subnav()+'</div>'+w.DiarioAnalisesPlus.view(screenTab)+'</main>';if(screenTab!=='pesquisa')return '<main id="an-root" class="an-page an830"><div class="an-screener-switch">'+subnav()+'</div><div class="ui-split an830-split"><div class="ui-main">'+(screenTab.startsWith('tecnico-')?(w.DiarioTecnico?.view(screenTab==='tecnico-br'?'br':'world')||'<p>Carregando análise técnica…</p>'):(w.DiarioScreeners?.view(screenTab)||'<p>Carregando Screener…</p>'))+'</div><aside class="ui-aside an830-aside">'+ficha()+'</aside></div></main>';const demo=w.DIARIO_DEMO,m=membroAtivo(),fiboHtml=conselhoModo==='especialistas'&&conselhoId==='livermore'?(w.DiarioFiboVisual?.view('pesquisa')||''):'';return `<main id="an-root" class="an-page" aria-labelledby="an-title"><div class="an-screener-switch">${subnav()}</div>${conselhoBar()}<header class="an-header an-conselho-hero"><span class="an-mono lg" aria-hidden="true">${m.mono}</span><div><p class="an-kicker">O CONSELHO · ${E(m.papel.toUpperCase())}</p><h1 id="an-title">${E(m.titulo)}</h1><p>${E(m.sub)}</p></div></header><div class="an-layout"><div class="an-main">${briefingCard()}${fiboHtml}<section class="an-section an-compose"><form id="an-form"><label for="an-command">O que você quer consultar com ${E(m.nome)}?</label><div class="an-command-line"><input id="an-command" name="comando" value="${E(input)}" placeholder="${E(m.cmd)}" maxlength="2400" autocomplete="off" spellcheck="false" ${busy?'readonly':''}><button class="btn an-conselho-cta" data-noclaro type="submit" ${busy||demo?'disabled':''}>${busy?'Processando…':E(m.cta)}</button></div><details class="an847-mais"><summary>Mais opções: atalhos, comandos e premissas</summary><div class="an-modebar" role="group" aria-label="Comandos de análise">${[['ANALISE PETR4','G · Dossiê'],['RESULTADO PETR4','G · Resultados'],['TÉCNICO PETR4','L · Técnica'],['COMPARE PETR4 PBR','G · Comparar'],['CARTEIRA','Mk · Carteira'],['AGENDA','S · Agenda'],['MODO PROVA','D · Estudar']].map(([value,label])=>`<button type="button" data-an-example="${E(value)}">${label}</button>`).join('')}</div><small>Comandos: ANALISE, RESULTADO, COMPARE, TÉCNICO, CARTEIRA, AGENDA, MODO PROVA e EXPLIQUE. Ativos da B3 (PETR4, BOVA11) e dos EUA (AAPL, IVV). CARTEIRA sozinho usa os ativos da sua aba Carteira.</small><details class="an-assumptions"><summary>Premissas de DCF · opcionais</summary><p>São hipóteses suas para o modelo, não dados observados. Em branco, o app usa premissas padrão (B3: WACC 14%, crescimento 5%, perpetuidade 4%; EUA: 9%, 6% e 2,5%) e informa quais foram usadas. Bancos e ETFs não usam DCF.</p><div class="an-modebar">${[["wacc","WACC anual (%)"],["crescimento","Crescimento anual (%)"],["perpetuidade","Crescimento na perpetuidade (%)"],["anos","Anos de projeção"]].map(([key,label])=>`<label>${label}<input type="number" data-an-assumption="${key}" value="${E(premissas[key])}" step="${key==='anos'?'1':'0.1'}" ${busy?'disabled':''}></label>`).join('')}</div></details></details></form>${demo?'<p class="an-notice">Demonstração: pesquisas externas desativadas. Entre no aplicativo para usar dados reais.</p>':!SESS?'<p class="an-notice">Entre na sua conta em Configurações → Conta para pesquisar e retomar análises em outros aparelhos.</p>':''}<p class="an-status" role="status" aria-live="polite">${E(message)}</p></section>${report()}${valuationStudy()}${conselhoId==='dow'?performance():''}${historyDrawer()}<p class="an-disclaimer">${E(M.disclaimer)} A ferramenta não possui certificação profissional.</p></div></div></main>`}
 
- // v781 — Quadro local de valuation da Pesquisa. Sem API, Supabase, pooling ou dedução de métricas.
+  // v781/v1070 — Quadro de valuation da Pesquisa enriquecido com histórico oficial CVM (dividendos anuais 5a) para Bazin Dinâmico.
  function valuationStudy(){
   const job=activeJob();
   const tickers=(job?.comando?.tickers||[]).map(t=>String(t||'').toUpperCase().replace(/\.SA$/,''));
   if(!tickers.length||!valuationRows||!w.DiarioScreenersInteligencia?.valuationBR)return '';
   const rows=tickers.slice(0,4).map(ticker=>valuationRows.find(x=>x.ticker===ticker)).filter(Boolean);
   if(!rows.length)return '';
-  const n=x=>x==null?'N/D':'R$ '+x.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const n=x=>x==null?'—':'R$ '+x.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   return '<section class="an-section"><h3>Preço justo / teto · Brasil</h3>'+
-   '<p class="an-notice">Cálculo local a partir do último snapshot fundamentalista guardado no navegador. '+
-   'Lucro projetado, DPA, LPA, VPA e nº de ações ausentes permanecem N/D.</p>'+
+   '<p class="an-notice">Estimativas condicionais de valuation para referência, cruzando múltiplos atuais com o histórico anual de proventos da CVM quando disponível.</p>'+
    '<div class="an-table"><table><thead><tr><th>Ativo</th><th>Próprio · 7%</th><th>Bazin · 6%</th><th>Bazin dinâmico</th><th>Graham</th></tr></thead><tbody>'+
    rows.map(row=>{const v=w.DiarioScreenersInteligencia.valuationBR(row);
     return '<tr><th>'+E(row.ticker)+'</th>'+['proprio','bazin','bazinDinamico','graham'].map(k=>
-     '<td>'+E(n(v.methods[k]))+'<small> '+(v.margins[k]===null?'Margem N/D':v.margins[k].toFixed(1)+'%')+'</small></td>').join('')+'</tr>';
+     '<td>'+E(n(v.methods[k]))+'<small> '+(v.margins[k]===null?'—':v.margins[k].toFixed(1)+'%')+'</small></td>').join('')+'</tr>';
    }).join('')+'</tbody></table></div></section>';
  }
  async function loadValuationLocal(){
@@ -334,12 +333,38 @@
   try{
    base=await new Promise(resolve=>{const req=indexedDB.open('diario-screeners-publicos-v1',1);
     req.onsuccess=()=>resolve(req.result);req.onerror=()=>resolve(null);req.onupgradeneeded=()=>resolve(null)});
+   let rows=[];
    if(base?.objectStoreNames.contains('snapshots')){
-    const rows=await new Promise(resolve=>{const tx=base.transaction('snapshots','readonly'),req=tx.objectStore('snapshots').get('BR');
+    rows=await new Promise(resolve=>{const tx=base.transaction('snapshots','readonly'),req=tx.objectStore('snapshots').get('BR');
      req.onsuccess=()=>resolve(req.result?.data?.universe_rows||req.result?.data?.rows||[]);
      req.onerror=()=>resolve([])});
-    valuationRows=Array.isArray(rows)?rows:[];
    }
+   rows=Array.isArray(rows)?rows.map(r=>({...r})):[];
+   try{
+    const cvmResp=await fetch('dados-publicos/cvm-historico.json',{cache:'force-cache'});
+    if(cvmResp.ok){
+     const cvm=await cvmResp.json();
+     const tMap=cvm?.tickers||{},emps=cvm?.empresas||{};
+     for(const r of rows){
+      if(Array.isArray(r.dividendos_anuais)&&r.dividendos_anuais.length>=3)continue;
+      const cnpj=tMap[String(r.ticker||'').toUpperCase()];
+      const anosObj=cnpj&&emps[cnpj]?.a;
+      if(!anosObj)continue;
+      const anos=Object.keys(anosObj).map(Number).filter(Number.isFinite).sort((a,b)=>a-b).slice(-5);
+      const hist=[];
+      for(const ano of anos){
+       const rec=anosObj[String(ano)];
+       const dvd=Number(rec?.dvd);
+       const acoes=Number(rec?.acoes)||Number(r.total_acoes)||(Number(r.valor_mercado_brl)>0&&Number(r.preco_referencia)>0?Number(r.valor_mercado_brl)/Number(r.preco_referencia):0);
+       if(Number.isFinite(dvd)&&dvd>=0&&Number.isFinite(acoes)&&acoes>0){
+        hist.push({ano,dpa:dvd/acoes});
+       }
+      }
+      if(hist.length>=3)r.dividendos_anuais=hist;
+     }
+    }
+   }catch{}
+   valuationRows=rows;
   }catch{valuationRows=[]}
   finally{base?.close();valuationLoading=false;update()}
  }

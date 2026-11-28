@@ -46,9 +46,15 @@ export function valuation(f: any, premissas: any) {
 /** Evolução dos últimos trimestres (receita e lucro) com variação trimestre a trimestre e ano a ano. */
 export function trimestres(f: any) {
   const R = f?.trimestral?.totalRevenue || [], L = f?.trimestral?.netIncome || [];
-  const datas = [...new Set([...R, ...L].map((x: any) => x.data))].sort().slice(-5);
+  const allDatas = [...new Set([...R, ...L].map((x: any) => x.data))].sort();
   const v = (s: any[], d: string) => s.find((x: any) => x.data === d)?.valor ?? null;
-  return datas.map((d, i) => ({ data: d, receita: v(R, d), lucro: v(L, d), qoq: i > 0 && v(L, d) != null && v(L, datas[i - 1]) ? (v(L, d) / Math.abs(v(L, datas[i - 1])) - 1) * 100 * Math.sign(v(L, datas[i - 1])) : null, yoy: i >= 4 && v(L, d) != null && v(L, datas[i - 4]) ? (v(L, d) / Math.abs(v(L, datas[i - 4])) - 1) * 100 * Math.sign(v(L, datas[i - 4])) : null }));
+  return allDatas.map((d, i) => ({
+    data: d,
+    receita: v(R, d),
+    lucro: v(L, d),
+    qoq: i > 0 && v(L, d) != null && v(L, allDatas[i - 1]) ? (v(L, d) / Math.abs(v(L, allDatas[i - 1])) - 1) * 100 * Math.sign(v(L, allDatas[i - 1])) : null,
+    yoy: i >= 4 && v(L, d) != null && v(L, allDatas[i - 4]) ? (v(L, d) / Math.abs(v(L, allDatas[i - 4])) - 1) * 100 * Math.sign(v(L, allDatas[i - 4])) : null,
+  })).slice(-5);
 }
 
 export function correlacao(a: number[][], b: number[][]) {

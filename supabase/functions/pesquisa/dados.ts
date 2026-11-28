@@ -41,7 +41,7 @@ const TIPOS_A = ['annualTotalRevenue', 'annualNetIncome', 'annualFreeCashFlow', 
 
 function serie(ts: any, tipo: string) {
   const it = (ts?.timeseries?.result || []).find((x: any) => Array.isArray(x?.meta?.type) && x.meta.type[0] === tipo);
-  return ((it && it[tipo]) || []).filter(Boolean).map((x: any) => ({ data: String(x.asOfDate || ''), valor: num(x.reportedValue) })).filter((x: any) => x.valor != null).slice(-8);
+  return ((it && it[tipo]) || []).filter(Boolean).map((x: any) => ({ data: String(x.asOfDate || ''), valor: num(x.reportedValue) })).filter((x: any) => x.valor != null).slice(-12);
 }
 
 /** Dividendos dos últimos 5 anos pelo histórico do Yahoo (eventos div). */
@@ -86,19 +86,27 @@ export async function coletaAtivo(tk: string, env: Env, fetcher: typeof fetch = 
   const doze = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10), div12 = div.filter((d: any) => d.data >= doze).reduce((s: number, d: any) => s + d.valor, 0);
   const Q = Object.fromEntries(TIPOS_Q.map((t) => [t.replace('quarterly', '').replace(/^./, (c) => c.toLowerCase()), serie(ts, t)]));
   const AN = Object.fromEntries(TIPOS_A.map((t) => [t.replace('annual', '').replace(/^./, (c) => c.toLowerCase()), serie(ts, t)]));
-  const lpa = num(K.trailingEps) ?? num(BK.trailingEps) ?? num(bq?.earningsPerShare), vpa = num(K.bookValue) ?? num(BK.bookValue);
+  const valor_mercado = num(P.marketCap) ?? num(SD.marketCap) ?? num(bq?.marketCap);
+  const plRaw = num(SD.trailingPE) ?? num(bq?.priceEarnings);
+  const pvp = num(K.priceToBook) ?? num(BK.priceToBook);
+  const lpa = num(K.trailingEps) ?? num(BK.trailingEps) ?? num(bq?.earningsPerShare) ?? (plRaw && plRaw > 0 ? preco / plRaw : null);
+  const pl = plRaw ?? (lpa && lpa > 0 ? preco / lpa : null);
+  const vpa = num(K.bookValue) ?? num(BK.bookValue) ?? (pvp && pvp > 0 ? preco / pvp : null);
+  const acoes = num(K.sharesOutstanding) ?? num(BK.sharesOutstanding) ?? (valor_mercado && preco > 0 ? Math.round(valor_mercado / preco) : null);
+  const dy = num(SD.trailingAnnualDividendYield) ?? num(SD.dividendYield) ?? num(SD.yield) ?? (div12 > 0 && preco > 0 ? div12 / preco : null);
+  const payout = num(SD.payoutRatio) ?? (div12 > 0 && lpa && lpa > 0 ? div12 / lpa : null);
   return {
     ticker: tk, simbolo: sym, mercado, moeda: String(P.currency || bq?.currency || moedaDe(tk)), etf, tipo: etf ? 'ETF' : tipo || 'EQUITY',
     nome: String(P.longName || P.shortName || bq?.longName || tk), setor: A.sector || BS.sector || null, industria: A.industry || BS.industry || null,
     preco, variacao_dia: num(P.regularMarketChangePercent), hora: P.regularMarketTime ? new Date(num(P.regularMarketTime)! * 1000).toISOString() : null,
-    valor_mercado: num(P.marketCap) ?? num(SD.marketCap) ?? num(bq?.marketCap), volume_medio: num(SD.averageVolume),
+    valor_mercado, volume_medio: num(SD.averageVolume),
     min52: num(SD.fiftyTwoWeekLow), max52: num(SD.fiftyTwoWeekHigh),
-    pl: num(SD.trailingPE) ?? num(bq?.priceEarnings), pvp: num(K.priceToBook) ?? num(BK.priceToBook), ev_ebitda: num(K.enterpriseToEbitda) ?? num(BK.enterpriseToEbitda),
-    lpa, vpa, acoes: num(K.sharesOutstanding) ?? num(BK.sharesOutstanding),
+    pl, pvp, ev_ebitda: num(K.enterpriseToEbitda) ?? num(BK.enterpriseToEbitda),
+    lpa, vpa, acoes,
     roe: num(F.returnOnEquity) ?? num(BF.returnOnEquity), margem_liquida: num(F.profitMargins) ?? num(BF.profitMargins), margem_ebitda: num(F.ebitdaMargins) ?? num(BF.ebitdaMargins),
     divida_total: num(F.totalDebt) ?? num(BF.totalDebt), caixa: num(F.totalCash) ?? num(BF.totalCash), fcl: num(F.freeCashflow) ?? num(BF.freeCashflow), fco: num(F.operatingCashflow) ?? num(BF.operatingCashflow),
     moeda_balanco: F.financialCurrency || null,
-    dy: num(SD.trailingAnnualDividendYield) ?? num(SD.dividendYield) ?? num(SD.yield), payout: num(SD.payoutRatio), dividendos_12m: div12 || null, dividendos: div.slice(-20),
+    dy, payout, dividendos_12m: div12 || null, dividendos: div.slice(-20),
     proximo_resultado: S?.calendarEvents?.earnings?.earningsDate?.[0] ? new Date(num(S.calendarEvents.earnings.earningsDate[0])! * 1000).toISOString().slice(0, 10) : null,
     data_com: S?.calendarEvents?.exDividendDate ? new Date(num(S.calendarEvents.exDividendDate)! * 1000).toISOString().slice(0, 10) : null,
     trimestral: Q, anual: AN,
