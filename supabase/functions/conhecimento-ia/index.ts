@@ -79,7 +79,7 @@ async function termosReserva(textos:string[]):Promise<string[]>{
  }
  return textos.map(()=>'');
 }
-async function vision(dataURL:string){
+async function vision(dataURL:string,instrucao?:string,bruto?:boolean){
  const provider=provedores(await envComVault()).find(p=>p.id==='gemini');
  if(!provider?.chave)throw Error('Provedor Gemini não configurado para visão');
  const m=/^data:(image\/(?:jpeg|webp|png));base64,([A-Za-z0-9+/=]+)$/.exec(dataURL);
@@ -90,7 +90,7 @@ async function vision(dataURL:string){
  "niveis_visiveis":[{"percentual":number,"preco":number}],"confianca":"alta"|"media"|"baixa","observacoes":string}.
  Não calcule alvos, não presuma a posição dos marcadores 0/100 pela orientação do gráfico. Se a ancoragem
  e os rótulos não forem legíveis, retorne null. Os preços são NUMÉRICOS e precisam corresponder aos rótulos.`;
- const contents=[{role:'user',parts:[{text:instruction},{inlineData:{mimeType:m[1],data:m[2]}}]}];
+ const contents=[{role:'user',parts:[{text:instrucao||instruction},{inlineData:{mimeType:m[1],data:m[2]}}]}];
  const deadline=Date.now()+85000;
  let modelo='';
  let t='';
@@ -122,6 +122,7 @@ async function vision(dataURL:string){
  }
  if(!modelo)throw Error('A leitura do gráfico não foi concluída ('+motivo+'). Tente novamente.');
  let v;try{v=JSON.parse(t)}catch{throw Error('A IA não retornou JSON válido')}
+ if(bruto)return v;
  const number=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<1e12?n:null;
  const levels=Array.isArray(v.niveis_visiveis)?v.niveis_visiveis.slice(0,35).map((n:any)=>({percentual:number(n.percentual),preco:number(n.preco)})).filter((n:any)=>n.percentual!==null&&n.preco!==null):[];
  return {ticker:short(v.ticker,30)||null,timeframe:short(v.timeframe,16)||null,
@@ -218,7 +219,16 @@ Deno.serve(async(req:Request)=>{
   if(b.acao==='material'){
    const tipo=['noticia','evento','livro','estudio'].includes(b.tipo)?b.tipo:'estudio';
    const nivel=({ini:'iniciante',int:'intermediário',adv:'avançado'} as Record<string,string>)[b.nivel]||'iniciante';
-   const tema=short(b.tema,400),entrada=short(b.entrada,6000),obra=short(b.obra,200),formato=short(b.formato,40);
+   const tema=short(b.tema,400),obra=short(b.obra,200),formato=short(b.formato,40);let entrada=short(b.entrada,6000);
+   // v1081: imagem anexada (gráfico, print, tabela): primeiro extrai só o que é legível, depois vira entrada de texto.
+   if(typeof b.imagem==='string'&&b.imagem.startsWith('data:image/')){
+    const lido:any=await vision(short(b.imagem,1200000),'Descreva esta imagem para uma aula de mercado financeiro. Extraia SOMENTE o que é legível: textos, títulos, eixos, legendas, números e datas. Não invente valores nem complete o que não aparece. Retorne só JSON: {"tipo":"grafico|noticia|tabela|documento|outro","descricao":"","textos_legiveis":[""],"numeros_legiveis":[{"rotulo":"","valor":""}],"limitacoes":""}',true);
+    const desc=['IMAGEM ANEXADA (somente o que foi lido):','Tipo: '+short(lido?.tipo,20),'Descrição: '+short(lido?.descricao,1200),
+     'Textos legíveis: '+(Array.isArray(lido?.textos_legiveis)?lido.textos_legiveis.slice(0,20).map((x:unknown)=>short(x,200)).join(' | '):''),
+     'Números legíveis: '+(Array.isArray(lido?.numeros_legiveis)?lido.numeros_legiveis.slice(0,20).map((x:any)=>short(x?.rotulo,60)+': '+short(x?.valor,40)).join(' | '):''),
+     lido?.limitacoes?'Limitações da leitura: '+short(lido.limitacoes,300):''].filter(Boolean).join('\n');
+    entrada=short((entrada?entrada+'\n\n':'')+desc,6000);
+   }
    if(tema.length<3&&entrada.length<20)return response(req,{erro:'Escreva uma pergunta, um tema ou cole um texto.'},400);
    const consulta=short((obra?obra+' ':'')+(tema||entrada),480);
    const vector=await vetorDisponivel(consulta,'RETRIEVAL_QUERY').catch(()=>null);
