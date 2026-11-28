@@ -171,5 +171,5 @@ const css=d.createElement('style');css.textContent=`
 body.fa-on{overflow:hidden}
 html.tema-claro #fa-sheet .fa-painel,body.light #fa-sheet .fa-painel{background:#fff;color:#0F172A}`;
 d.head.appendChild(css);
-w.DiarioFicha=Object.freeze({abrir,fechar,vigia:vig,conferir});
+w.DiarioFicha=Object.freeze({abrir,fechar,vigia:vig,conferir,fundamentosLocais:tk=>fund(norm(tk))});
 })(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);

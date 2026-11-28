@@ -183,6 +183,27 @@ async function run(){
  assert(drawing.select('projection'));
  for(const [i,x,y] of [[31,100,170],[32,230,100],[33,320,145]]){pointer('pointerdown',x,y,i);pointer('pointerup',x,y,i)}
  assert.equal(root.querySelectorAll('[data-gp-drawing="projection"] line').length,6);
+ // Painéis v1099: conteúdo único e seleção persistente; snapshot estritamente local.
+ w.DiarioFicha={fundamentosLocais:async()=>({roe:17,pl:9,dividend_yield:6})};
+ w.DIARIO_V421.set({a:'PETR4',b:'',per:'1A',freq:'D'});
+ w.DiarioTerminalGpPaineis.sync();
+ if(!root.querySelector('[data-gpp-topside]'))root.querySelector('[data-gpp-toggle="sideOpen"]').click();
+ assert.equal(root.querySelectorAll('[data-gpp-side-view]').length,1);
+ root.querySelector('[data-gpp-topside="monitor"]').click();
+ assert(root.querySelector('.gp-mon-tbl'));
+ assert(!root.querySelector('.gp-news-scroll'));
+ root.querySelector('[data-gpp-topside="noticias"]').click();
+ assert(!root.querySelector('.gp-mon-tbl'));
+ assert.equal(root.querySelectorAll('[data-gpp-side-view]').length,1);
+ root.querySelector('[data-gpp-bottab="valuation"]').click();
+ await new Promise(ok=>w.setTimeout(ok,50));
+ w.DiarioTerminalGpPaineis.sync();
+ assert.match(root.querySelector('.gp-ctx-bbody').textContent,/P\/L/);
+ assert.doesNotMatch(root.querySelector('.gp-ctx-bbody').textContent,/Dividend yield/);
+ root.querySelector('[data-gpp-bottab="dividendos"]').click();
+ assert.match(root.querySelector('.gp-ctx-bbody').textContent,/Dividend yield/);
+ assert.doesNotMatch(root.querySelector('.gp-ctx-bbody').textContent,/P\/L/);
+ assert.equal(root.querySelectorAll('.gp-plot').length,1);
  assert.equal(err.length,0,'Sem erros inesperados de DOM: '+err.join('; '));
  console.log('✅ GP principal real: controles visíveis, dados históricos, preço, tempo, zoom, reset, toque e integração do bundle v522.');
  w.close();
