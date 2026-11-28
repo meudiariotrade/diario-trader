@@ -416,7 +416,7 @@
     // 3. Subpainéis sincronizados OBV (dourado) + Volume Financeiro (barras) + RSI
     const subs = stage.querySelector('.gp-pro-subs');
     let subHtml = '';
-    const daily = st.freq === 'D' && !['1D','3D'].includes(st.per);
+    const daily = st.freq === 'D' && !['1D','3D','1M'].includes(st.per);
     if (daily && pref.obv && bars.length >= 10) subHtml += renderLineSubchart('OBV · últimos 120 diários', computeObv(bars), { color: '#D4A017', fmt: fmtVol });
     if (daily && pref.vol && bars.length >= 10) subHtml += renderVolSubchart(bars);
     if (daily && pref.rsi && bars.length >= 16) subHtml += renderLineSubchart('RSI(14) · últimos 120 diários', computeRsi(bars), { color: '#60A5FA', fixedMin: 0, fixedMax: 100, refs: [70, 30] });
