@@ -16,9 +16,18 @@ async function dono(req: Request): Promise<string | null> {
   if (uid) db(`atalhos_tokens?user_id=eq.${uid}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ usado_em: new Date().toISOString() }) }).catch(() => {});
   return uid;
 }
+function b3SemPregao(dia: string): boolean {
+  const date = new Date(dia + 'T12:00:00Z'), y = date.getUTCFullYear(), w = date.getUTCDay();
+  if (w === 0 || w === 6) return true;
+  if (['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '12-24', '12-25', '12-31', ...(y >= 2024 ? ['11-20'] : [])].includes(dia.slice(5))) return true;
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), dy = (h + l - 7 * m + 114) % 31 + 1;
+  const easter = Date.UTC(y, mo - 1, dy, 12);
+  return [-48, -47, -2, 60].some((offset) => new Date(easter + offset * 86400000).toISOString().slice(0, 10) === dia);
+}
 function hojeSP() {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
-  return { dia: `${p.year}-${p.month}-${p.day}`, util: !['Sat', 'Sun'].includes(p.weekday) };
+  const dia = `${p.year}-${p.month}-${p.day}`;
+  return { dia, util: !b3SemPregao(dia) };
 }
 Deno.serve(async (req) => {
   const txt = (s: string, status = 200) => new Response(s, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });

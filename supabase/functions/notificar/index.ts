@@ -11,6 +11,53 @@ export function b3SemPregao(dia: string): boolean {
  const easter=Date.UTC(y,month-1,day,12);
  return [-48,-47,-2,60].some(offset=>new Date(easter+offset*86400000).toISOString().slice(0,10)===dia);
 }
+/** Calendário oficial NYSE/CME (EUA): fins de semana, feriados fixos observados e móveis. */
+export function euaSemPregao(dia: string): boolean {
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(dia))return true;
+ const date=new Date(dia+'T12:00:00Z'), y=date.getUTCFullYear(), w=date.getUTCDay();
+ if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==dia)return true;
+ if(w===0||w===6)return true;
+ const obs=(m: number, d: number)=>{
+  const dt=new Date(Date.UTC(y,m-1,d,12)), wd=dt.getUTCDay();
+  if(wd===6)return new Date(dt.getTime()-86400000).toISOString().slice(0,10);
+  if(wd===0)return new Date(dt.getTime()+86400000).toISOString().slice(0,10);
+  return dt.toISOString().slice(0,10);
+ };
+ const nth=(m: number, wd: number, n: number)=>{
+  const first=new Date(Date.UTC(y,m-1,1,12)).getUTCDay();
+  const day=1+((wd-first+7)%7)+(n-1)*7;
+  return new Date(Date.UTC(y,m-1,day,12)).toISOString().slice(0,10);
+ };
+ const last=(m: number, wd: number)=>{
+  const end=new Date(Date.UTC(y,m,0,12)), diff=(end.getUTCDay()-wd+7)%7;
+  return new Date(end.getTime()-diff*86400000).toISOString().slice(0,10);
+ };
+ const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m0=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m0+114)/31),dy=(h+l-7*m0+114)%31+1;
+ const goodFriday=new Date(Date.UTC(y,mo-1,dy,12)-2*86400000).toISOString().slice(0,10);
+ const feriadosEua=new Set([
+  obs(1,1), // New Year's Day
+  nth(1,1,3), // MLK Day
+  nth(2,1,3), // Presidents' Day
+  goodFriday, // Good Friday
+  last(5,1), // Memorial Day
+  obs(6,19), // Juneteenth
+  obs(7,4), // Independence Day
+  nth(9,1,1), // Labor Day
+  nth(11,4,4), // Thanksgiving
+  obs(12,25), // Christmas
+ ]);
+ return feriadosEua.has(dia);
+}
+/** Checklist da manhã (B3): somente em dias com pregão na B3 (exclui fins de semana e feriados nacionais). */
+export function temChecklistManha(dia: string): boolean { return !b3SemPregao(dia); }
+/** Checklist da noite (abertura americana / futuros CME): domingo a quinta à noite quando o pregão do dia seguinte nos EUA está aberto; nunca sexta ou sábado à noite. */
+export function temChecklistNoite(dia: string): boolean {
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(dia))return false;
+ const d=new Date(dia+'T12:00:00Z'), w=d.getUTCDay();
+ if(w===5||w===6)return false;
+ const amanha=new Date(d.getTime()+86400000).toISOString().slice(0,10);
+ return !euaSemPregao(amanha);
+}
 
 // Função NOTIFICAR — arquivo único para colar no editor do Supabase (Edge Functions → notificar → index.ts)
 
@@ -1535,7 +1582,7 @@ async function tick() {
         if (await envia(s, { title: tit, body: `Preço ${fx(px)} · ${nv === 'stop' ? 'stop' : 'alvo'} ${fx(alvo)} (${t.sd === 'C' ? 'compra' : 'venda'}). Siga o seu plano.`, tag: `tr-${t.id}-${nv}`, data: { go: 'trades' } }, `${s.id}|tr|${t.id}|${nv}|${alvo}`)) n++;
       }
     }
-    if (util && p.on.m) {
+    if (temChecklistManha(dia) && p.on.m) {
       const d = agora - toMin(p.m), a = avisoDia(p, dia, 'm');
       if (d >= 0 && d < 3 && await envia(s, {
         title: a.title || '☀️ Hora do checklist da manhã',
@@ -1543,7 +1590,7 @@ async function tick() {
         tag: 'chk-m-' + dia, data: { go: a.title ? 'home' : 'dia', r: 'm' },
       }, `${s.id}|m|${dia}`)) n++;
     }
-    if (util && p.on.n) {
+    if (temChecklistNoite(dia) && p.on.n) {
       const d = agora - toMin(p.n), a = avisoDia(p, dia, 'n');
       if (d >= 0 && d < 3 && await envia(s, {
         title: '🌐 Checklist da abertura americana', body: 'Faça o checklist de novo antes da sessão noturna. Confirme seu limite de risco.' + (a.extra ? ' ' + a.extra : ''),
@@ -1684,14 +1731,14 @@ async function tickLeve() {
       if (await envia(sub, { title, body, tag: chave.split('|').slice(-2).join('-'),
         data: { go, ...(r ? { r } : {}) } }, sub.id + '|' + chave)) enviados++;
     };
-    if (util && p.on.m && minuto >= toMin(p.m) && minuto - toMin(p.m) < 3) {
+    if (temChecklistManha(dia) && p.on.m && minuto >= toMin(p.m) && minuto - toMin(p.m) < 3) {
       const a = avisoDia(p, dia, 'm');
       await enviar('m|' + dia, a.title || '☀️ Hora do checklist da manhã',
         a.title ? (a.extra ? a.extra + ' ' : '') + 'Use o dia para estudar e revisar trades.'
           : 'Revise a agenda, defina seu risco do dia e marque a rotina antes de operar.' + (a.extra ? ' ' + a.extra : ''),
         a.title ? 'home' : 'dia', 'm');
     }
-    if (util && p.on.n && minuto >= toMin(p.n) && minuto - toMin(p.n) < 3) {
+    if (temChecklistNoite(dia) && p.on.n && minuto >= toMin(p.n) && minuto - toMin(p.n) < 3) {
       const a = avisoDia(p, dia, 'n');
       await enviar('n|' + dia, '🌐 Checklist da abertura americana',
         'Faça o checklist antes da sessão noturna. Confirme seu limite de risco.' +
