@@ -29,7 +29,8 @@
     ['trend', 'Linha de tendência', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="18" x2="20" y2="6"/><circle cx="4" cy="18" r="1.8"/><circle cx="20" cy="6" r="1.8"/></svg>'],
     ['hline', 'Linha horizontal', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="12" x2="21" y2="12"/><circle cx="12" cy="12" r="2"/></svg>'],
     ['rect', 'Retângulo / Zona S/R', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg>'],
-    ['fibo', 'Fibonacci', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="5" x2="21" y2="5"/><line x1="3" y1="10" x2="21" y2="10" stroke-dasharray="3 2"/><line x1="3" y1="15" x2="21" y2="15" stroke-dasharray="3 2"/><line x1="3" y1="20" x2="21" y2="20"/></svg>'],
+    ['fibo', 'Retração de Fibonacci', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="5" x2="21" y2="5"/><line x1="3" y1="10" x2="21" y2="10" stroke-dasharray="3 2"/><line x1="3" y1="15" x2="21" y2="15" stroke-dasharray="3 2"/><line x1="3" y1="20" x2="21" y2="20"/></svg>'],
+    ['projection', 'Projeção de Fibonacci (3 pontos)', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 19L9 7l5 7 7-11M15 3h6v6"/></svg>'],
     ['measure', 'Medição %', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l14-14 4 4-14 14H3z"/></svg>'],
     ['magnet', 'Ímã nos candles', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 5v7a6 6 0 0 0 12 0V5"/><line x1="6" y1="9" x2="9" y2="9"/><line x1="15" y1="9" x2="18" y2="9"/></svg>']
   ];
@@ -409,7 +410,18 @@
 
     const tools = stage.querySelector('.gp-pro-tools');
     if (tools) {
-      const toolHtml = TOOLS_SVG.map(([id, tit, svg]) => `<button type="button" class="${id === 'cursor' ? 'on' : ''}" data-gpp-tool="${id}" title="${tit}${id === 'cursor' ? '' : ' — ainda não implementado'}"${id === 'cursor' ? '' : ' disabled aria-disabled="true"'}>${svg}</button>`).join('');
+      const drawing=root.DIARIO_GP421?.drawing?.state?.();
+      const toolHtml = TOOLS_SVG.map(([id, tit, svg]) => {
+        const disabled=!drawing||(!drawing.allowed&&!['cursor','cross','magnet'].includes(id));
+        const active=id==='magnet'?drawing?.magnet:drawing?.tool===id;
+        return `<button type="button" class="${active?'on':''}" data-gpp-tool="${id}" aria-pressed="${Boolean(active)}" title="${tit}${disabled?' — indisponível neste gráfico':''}"${disabled?' disabled aria-disabled="true"':''}>${svg}</button>`;
+      }).join('')+`<button type="button" data-gpp-drawaction="undo" title="Desfazer último desenho"${drawing?.count?'':' disabled'}>↶</button><button type="button" data-gpp-drawaction="redo" title="Refazer desenho"${drawing?.redo?'':' disabled'}>↷</button>`;
+      const info=gp.querySelector('.gp-drawing-status')||doc.createElement('div');
+      info.className='gp-drawing-status';info.setAttribute('role','status');
+      const msg=drawing?.message||(drawing?.needed?('Desenho: ponto '+(drawing.pending+1)+' de '+drawing.needed+' · Esc cancela'):'');
+      if(info.textContent!==msg)info.textContent=msg;
+      info.hidden=!msg;
+      if(!info.isConnected)bar.after(info);
       if (tools.dataset.html !== toolHtml) { tools.dataset.html = toolHtml; tools.innerHTML = toolHtml; }
     }
 
@@ -452,10 +464,11 @@
   const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(sync); } };
 
   doc.addEventListener('click', e => {
-    const t = e.target?.closest?.('[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-topside],[data-gpp-nfilt],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert],[data-gpp-tool]');
+    const t = e.target?.closest?.('[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-topside],[data-gpp-nfilt],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert],[data-gpp-tool],[data-gpp-drawaction]');
     if (!t) return;
     e.preventDefault();
-    if (t.dataset.gppTool) { if(t.dataset.gppTool !== 'cursor') return; pref.tool = 'cursor'; savePref(); sync(); return; }
+    if (t.dataset.gppTool) { root.DIARIO_GP421?.drawing?.select?.(t.dataset.gppTool); sync(); return; }
+    if (t.dataset.gppDrawaction) { root.DIARIO_GP421?.drawing?.action?.(t.dataset.gppDrawaction); sync(); return; }
     if (t.dataset.gppToggle) { pref[t.dataset.gppToggle] = !pref[t.dataset.gppToggle]; savePref(); lastSig = ''; sync(); if (t.dataset.gppToggle === 'sideOpen') requestAnimationFrame(() => root.DIARIO_GP421?.paint?.()); return; }
     if (t.dataset.gppBottoggle) { pref.bottomState = pref.bottomState === 'collapsed' ? 'partial' : 'collapsed'; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppTopside) { pref.topSideTab = t.dataset.gppTopside; savePref(); lastSig = ''; sync(); return; }
