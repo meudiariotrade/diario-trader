@@ -43,7 +43,7 @@ test('iPhone: navega Técnico Brasil/EUA & Cripto, calcula localmente e desmonta
  await nav.locator('[data-an-sub="tecnico-br"]').click();
  await expect(page.locator('#an-title')).toHaveText('Técnico Brasil');
  await expect(page.locator('#an-root .tech-kpis .scr-kpi')).toHaveCount(4);
- try{await expect(page.locator('#an-root .tech-table tbody tr').first()).toBeVisible({timeout:12000});}
+ try{await expect(page.locator('#an-root .tech-mcard, #an-root .tech-table tbody tr').first()).toBeVisible({timeout:12000});}
  catch(e){
   const snapshot=await page.evaluate(()=>({
    tab:typeof tab==='undefined'?null:tab,
@@ -60,7 +60,7 @@ test('iPhone: navega Técnico Brasil/EUA & Cripto, calcula localmente e desmonta
  }
  await page.locator('#an-root select[data-tech-change="dir"]').selectOption('sell');
  await expect(page.locator('#an-root select[data-tech-change="dir"]')).toHaveValue('sell');
- await page.locator('#an-root [data-tech-detail="PETR4"]').click();
+ await page.locator('#an-root [data-tech-detail="PETR4"]').first().click();
  await expect(page.locator('#tech-detail')).toBeVisible();
  await nav.locator('[data-an-sub="tecnico-world"]').click();
  await expect(page.locator('#an-title')).toHaveText('Técnico EUA & Cripto');
