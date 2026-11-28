@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 2503fa7f1fe9f6e97b068a0f95dfe15e8f83f0d8604997ff18d611fda4161159 */
+/* Gerado de src/app-theme.css · SHA256 f15c712d5b1d0188a5b6e3901cdde7dba3e8c55f7781112ccf423fd2384ab439 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -3914,21 +3914,30 @@ html body.trmon #app .trm .trbar .trlogo b {
   font-weight: 900 !important;
 }
 html body.trmon #app #bbg-keys .bbg-k.bbg-amarela {
-  background: #FF9F1C !important;
-  border-color: #FF9F1C !important;
-  color: #000000 !important;
-  font-weight: 800 !important;
+  background: #181C26 !important;
+  border-color: #262C3A !important;
+  color: #CFD6E4 !important;
+  font-weight: 600 !important;
+}
+html body.trmon #app #bbg-keys .bbg-k.bbg-amarela:hover,
+html body.trmon #app #bbg-keys .bbg-k.bbg-amarela[aria-pressed="true"] {
+  background: #202634 !important;
+  border-color: #D4A017 !important;
+  color: #D4A017 !important;
 }
 html body.trmon #app #bbg-keys .bbg-k.bbg-menu-k {
-  background: #C62828 !important;
-  border-color: #C62828 !important;
-  color: #FFFFFF !important;
-  font-weight: 800 !important;
+  background: #181C26 !important;
+  border-color: #3A311B !important;
+  color: #D4A017 !important;
+  font-weight: 700 !important;
 }
 html body.trmon #app .trm .trp .trph {
-  background: #0B2A5B !important;
-  border-bottom: 1px solid #1E4484 !important;
-  color: #F8FAFC !important;
+  background: #141821 !important;
+  border-bottom: 1px solid #1E232E !important;
+  color: #E2E8F0 !important;
+}
+html body.trmon #app .trm .trp.foco .trph {
+  border-bottom-color: #D4A017 !important;
 }
 html body.trmon #app .trm .trp .trpb {
   overflow-x: auto !important;
@@ -7839,39 +7848,46 @@ body.trmon .trm .trph{
 body.trmon .trm .trp.foco .trph{border-bottom-color:#D4A017!important}
 body.trmon .trm .trph>b{background:#1F2533!important;color:#D4A017!important}
 
-/* Tema claro equivalente */
-html[data-v427-tema=claro] body.trmon #bbg-keys{
+/* Tema claro equivalente (especificidade alta) */
+html[data-v427-tema=claro] body.trmon #app #bbg-keys{
  background:#F4F6F9!important;border-bottom-color:#D8DEE9!important;
 }
-html[data-v427-tema=claro] body.trmon #bbg-keys .bbg-k{
+html[data-v427-tema=claro] body.trmon #app #bbg-keys .bbg-k,
+html[data-v427-tema=claro] body.trmon #app #bbg-keys .bbg-k.bbg-amarela,
+html[data-v427-tema=claro] body.trmon #app #bbg-keys .bbg-k.bbg-menu-k{
  background:#FFFFFF!important;color:#1E293B!important;border-color:#CBD5E1!important;
 }
-html[data-v427-tema=claro] body.trmon #bbg-keys .bbg-k:hover,
-html[data-v427-tema=claro] body.trmon #bbg-keys .bbg-k[aria-pressed="true"]{
+html[data-v427-tema=claro] body.trmon #app #bbg-keys .bbg-k:hover,
+html[data-v427-tema=claro] body.trmon #app #bbg-keys .bbg-k[aria-pressed="true"]{
  border-color:#B47B00!important;color:#B47B00!important;background:#FEF9E7!important;
 }
-html[data-v427-tema=claro] body.trmon .trm .trph{
+html[data-v427-tema=claro] body.trmon #app .trm .trp .trph{
  background:#EEF1F6!important;border-bottom-color:#D8DEE9!important;color:#0F172A!important;
 }
 
 /* 2. Densidade visual Profit Pro exclusiva para Desktop (>= 861px) */
 @media(min-width:861px){
- html[data-term-density="compact"] body.trmon #bbg-keys .bbg-k,
- html:not([data-term-density]) body.trmon #bbg-keys .bbg-k{
-  height:28px;min-height:28px;padding:0 8px;font-size:11px!important;line-height:26px;
+ html[data-term-density="compact"] body.trmon #app #bbg-keys .bbg-k,
+ html:not([data-term-density]) body.trmon #app #bbg-keys .bbg-k{
+  height:28px!important;min-height:28px!important;padding:0 8px!important;font-size:11px!important;line-height:26px!important;
  }
- html[data-term-density="compact"] body.trmon #bbg-keys .bbg-cmd,
- html[data-term-density="compact"] body.trmon #bbg-keys .bbg-go{
-  height:28px;min-height:28px;font-size:11.5px!important;
+ html[data-term-density="compact"] body.trmon #app #bbg-keys .bbg-cmd,
+ html[data-term-density="compact"] body.trmon #app #bbg-keys .bbg-go{
+  height:28px!important;min-height:28px!important;font-size:11.5px!important;
  }
- html[data-term-density="compact"] body.trmon .trm .trph{
-  min-height:28px!important;padding:3px 7px!important;font-size:12px!important;
+ html[data-term-density="compact"] body.trmon #app .trm .trp .trph{
+  min-height:26px!important;padding:2px 7px!important;font-size:11.5px!important;
  }
- html[data-term-density="compact"] body.trmon .trm table{font-size:12px!important}
- html[data-term-density="compact"] body.trmon .trm .trnote,
- html[data-term-density="compact"] body.trmon .trm .trfont{font-size:11px!important}
- html[data-term-density="normal"] body.trmon #bbg-keys .bbg-k{height:32px;padding:0 10px;font-size:12px!important}
- html[data-term-density="comfortable"] body.trmon #bbg-keys .bbg-k{height:36px;padding:0 12px;font-size:13px!important}
+ html[data-term-density="compact"] body.trmon #app .trm .trp .trph .trx{
+  min-height:22px!important;padding:0 6px!important;font-size:11px!important;
+ }
+ html[data-term-density="compact"] body.trmon #app .trm .trp table{font-size:12px!important}
+ html[data-term-density="compact"] body.trmon #app .trm .trp table td,
+ html[data-term-density="compact"] body.trmon #app .trm .trp table th{padding:3px 6px!important}
+ html[data-term-density="compact"] body.trmon #app .trm .trnote,
+ html[data-term-density="compact"] body.trmon #app .trm .trfont{font-size:11px!important}
+ html[data-term-density="normal"] body.trmon #app #bbg-keys .bbg-k{height:32px!important;padding:0 10px!important;font-size:12px!important}
+ html[data-term-density="comfortable"] body.trmon #app #bbg-keys .bbg-k{height:36px!important;padding:0 12px!important;font-size:13px!important}
 
  /* 3. Gráfico Protagonista (#v421-gp) ocupando a largura e altura útil no Desktop */
  body.trmon #app #v421-gp{width:100%!important;max-width:none!important;margin:0!important}
