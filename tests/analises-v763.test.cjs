@@ -37,7 +37,7 @@ test('RS não usa percentil parcial e setup só promove risco-retorno >=1.5',()=
  assert.match(worker,/denominator:rs===null\?null:fixed\.size/);
  assert.match(ui,/plan\.rr>=1\.5/);
  assert.match(ui,/barrasRecentes\(payload\.candles,asset,tf\)/);
- assert.match(ui,/const lotSize=more\?\(isMobile\?16:24\):\(m==='br'\?60:80\)/);
+ assert.match(ui,/s\.next\+\(more\?12:\(m==='br'\?60:80\)\)/);
 });
 test('identidade de fonte primária é obrigatória para selo e documentação não é data de coleta',()=>{
  const intel=read('src/analysis/screeners-inteligencia.js'),sql=read('supabase/migrations/20261118112043_analises_score_documentos_v763.sql');
