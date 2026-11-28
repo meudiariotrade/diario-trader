@@ -39,7 +39,7 @@ async function row(db,uid,meta){
 /* v901: arquivos privados no KV gratuito. A chave sempre inclui o UID autenticado. */
 const MAX_ARQUIVO=8*1024*1024;
 const MAX_POR_CONTA=100*1024*1024;
-const BUCKETS=new Set(['fotos','backups','aulas-figuras','notas','planilhas','aulas-visuais','aulas-audio','aulas-videos','livros']);
+const BUCKETS=new Set(['fotos','backups','aulas-figuras','notas','planilhas','aulas-visuais','aulas-audio','aulas-videos','livros','aprender']);
 function fileParts(url){
  const p=url.pathname.slice('/v1/files/'.length),split=p.indexOf('/');
  if(split<1)return null;
@@ -212,6 +212,9 @@ async function excluirContaV1061(req,env,uid,origin){
  if(confJ?.user?.id!==uid)return out({error:'senha_incorreta'},403,origin,env);
  const apagado={kv:0};
  if(env.FILES_KV){
+  // v1080: links públicos da Central de Aprendizado deste usuário (chave sem o prefixo do uid).
+  try{const pubs=await env.FILES_KV.list({prefix:uid+':aprender-pub:',limit:1000});
+   for(const k of pubs.keys||[]){const id=k.name.slice((uid+':aprender-pub:').length);if(/^[a-f0-9]{32}$/.test(id))await env.FILES_KV.delete('pub-aprender:'+id);}}catch{}
   const prefix=uid+':';let cursor,voltas=0;
   do{
    if(++voltas>50)return out({error:'limpeza_pendente',apagado},409,origin,env);
@@ -227,6 +230,40 @@ async function excluirContaV1061(req,env,uid,origin){
   catch(e){if(/no such table/i.test(String(e?.message||e)))apagado[tabela]='nao_existe';else throw e}
  }
  return out({ok:true,apagado},200,origin,env);
+}
+
+/* v1080: links compartilháveis da Central de Aprendizado. O app remove dados pessoais antes de enviar;
+ * o link é aleatório (128 bits), sem índice público, e o dono pode revogar a qualquer momento. */
+const MAX_COMPARTILHADO=200000,MAX_LINKS=200;
+async function compartilharAprenderV1080(req,env,uid,url,origin){
+ if(!env.FILES_KV)return out({error:'indisponivel'},503,origin,env);
+ const idx=uid+':aprender-pub:';
+ if(req.method==='GET'&&url.pathname==='/v1/aprender/compartilhar'){
+  const page=await env.FILES_KV.list({prefix:idx,limit:MAX_LINKS});
+  return out({links:(page.keys||[]).map(k=>({id:k.name.slice(idx.length),...(k.metadata||{})}))},200,origin,env);
+ }
+ if(req.method==='POST'&&url.pathname==='/v1/aprender/compartilhar'){
+  const texto=await req.text();
+  if(!texto||new TextEncoder().encode(texto).length>MAX_COMPARTILHADO)return out({error:'material_grande_demais'},413,origin,env);
+  let body;try{body=JSON.parse(texto)}catch{return out({error:'json_invalido'},400,origin,env)}
+  const m=body?.material;
+  if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.titulo!=='string'||!m.titulo.trim())return out({error:'material_invalido'},400,origin,env);
+  const atuais=await env.FILES_KV.list({prefix:idx,limit:MAX_LINKS});
+  if((atuais.keys||[]).length>=MAX_LINKS)return out({error:'limite_de_links'},429,origin,env);
+  const b=new Uint8Array(16);crypto.getRandomValues(b);const id=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+  const criado=new Date().toISOString(),titulo=m.titulo.slice(0,120);
+  await env.FILES_KV.put('pub-aprender:'+id,JSON.stringify({material:m,criado}));
+  await env.FILES_KV.put(idx+id,'1',{metadata:{titulo,criado}});
+  return out({id,criado},200,origin,env);
+ }
+ const m=/^\/v1\/aprender\/compartilhar\/([a-f0-9]{32})$/.exec(url.pathname);
+ if(req.method==='DELETE'&&m){
+  const dono=await env.FILES_KV.get(idx+m[1]);
+  if(!dono)return out({error:'link_nao_encontrado'},404,origin,env);
+  await env.FILES_KV.delete('pub-aprender:'+m[1]);await env.FILES_KV.delete(idx+m[1]);
+  return out({revogado:true},200,origin,env);
+ }
+ return out({error:'metodo_invalido'},405,origin,env);
 }
 
 /* v902: migração paginada, somente leitura do Supabase PostgREST do próprio usuário.
@@ -547,6 +584,15 @@ export default {
    return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET,HEAD,PUT,POST,PATCH,DELETE,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type,Prefer,Accept','Access-Control-Max-Age':'600','Vary':'Origin'}});
   }
   const url=new URL(req.url);
+  // v1080: material compartilhado da Central de Aprendizado (leitura pública por link, revogável).
+  const pub=/^\/v1\/aprender\/publico\/([a-f0-9]{32})$/.exec(url.pathname);
+  if(pub&&req.method==='GET'){
+   if(!env.FILES_KV)return out({error:'indisponivel'},503,origin,env);
+   const v=await env.FILES_KV.get('pub-aprender:'+pub[1],'text');
+   if(!v)return out({error:'link_inexistente_ou_revogado'},404,origin,env);
+   let m;try{m=JSON.parse(v)}catch{return out({error:'link_invalido'},404,origin,env)}
+   return out({material:m.material,criado:m.criado},200,origin,env);
+  }
   if(url.pathname==='/health'&&req.method==='GET')return out({ok:!!env.DB,servico:'diario-sync',fase:'espelho'},env.DB?200:503,origin,env);
   const isDiary=url.pathname==='/v1/diario'&&['GET','PUT'].includes(req.method);
   const isFiles=url.pathname.startsWith('/v1/files/');
@@ -555,11 +601,13 @@ export default {
   const isProfit=url.pathname==='/v1/profit-candles';
   const isRecords=url.pathname.startsWith('/v1/records/');
   const isConta=url.pathname==='/v1/conta/excluir';
-  if(!isDiary&&!isFiles&&!isMigration&&!isBackup&&!isProfit&&!isRecords&&!isConta)return out({error:'nao_encontrado'},404,origin,env);
+  const isAprender=url.pathname==='/v1/aprender/compartilhar'||url.pathname.startsWith('/v1/aprender/compartilhar/');
+  if(!isDiary&&!isFiles&&!isMigration&&!isBackup&&!isProfit&&!isRecords&&!isConta&&!isAprender)return out({error:'nao_encontrado'},404,origin,env);
   if(!env.DB)return out({error:'db_indisponivel'},503,origin,env);
   const uid=await owner(req,env);
   if(!uid)return out({error:'login_invalido'},401,origin,env);
   if(isConta)return excluirContaV1061(req,env,uid,origin);
+  if(isAprender)return compartilharAprenderV1080(req,env,uid,url,origin);
   if(isFiles)return arquivos(req,env,uid,url,origin);
   if(isBackup)return backups(req,env,uid,url,origin);
   if(isProfit)return profitCandles(req,env,uid,url,origin);

@@ -24,7 +24,7 @@ test('sem emojis e sem cotações/decisões inventadas no conteúdo',()=>{
 });
 test('integra em Estudos › Biblioteca sem nova aba principal e entra no pacote do app',()=>{
  const nav=fs.readFileSync('src/domains/layers/02-carteira-e-terminal.js','utf8');
- assert.match(nav,/liv: \["liv", "cnpi", "fac", "pl", "pr", "resumos", "eco", "econ"\]/);
+ assert.match(nav,/liv: \["liv", "cnpi", "fac", "pl", "pr", "resumos", "eco", "econ", "estd"\]/);
  assert.match(nav,/\["econ", "Economia"\]/);
  const rel=JSON.parse(fs.readFileSync('release.config.json','utf8'));
  const lista=JSON.stringify(rel);

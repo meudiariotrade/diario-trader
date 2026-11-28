@@ -1,7 +1,9 @@
 {
-  "version": 1079,
+  "version": 1081,
   "coreExtra": [
     "pdf-lib.min.js",
+    "pptxgen.bundle.js",
+    "LICENSE-pptxgenjs.txt",
     "fontkit.umd.min.js",
     "pdf-sans.ttf",
     "pdf-sans-bold.ttf",
@@ -125,6 +127,7 @@
       "src/studies/eco-quant-estilos-v684.js",
       "src/studies/central-conteudo-economia.js",
       "src/studies/central-aprendizado.js",
+      "src/studies/central-pratica.js",
       "src/studies/armazenamento-local.js",
       "src/studies/resumo-local-v709.js",
       "src/studies/tecnica-conteudo.js",
