@@ -277,14 +277,29 @@
   }
   function transmissao(e) {
     const titulo=String(e?.titulo||'').toLowerCase();
-    if(e?.tema==='petroleo')return 'Petróleo → Petrobras e setor de energia → Ibovespa/WIN';
-    if(e?.tema==='minerio')return 'Minério de ferro → Vale e siderurgia → Ibovespa/WIN';
+    const tema=String(e?.tema||'');
     const cpiNaoEua=/\b(austr[aá]li\w*|nova zel[aâ]ndi\w*|new zealand|reino unido|\buk\b|brit[aâ]nic\w*|jap[aã]o|japan|canad[aá]|canadian|su[ií][cç]a|swiss|zona do euro|eurozone|alemanha|fran[cç]a|it[aá]lia|[ií]ndia|turquia|argentina|m[eé]xico|coreia|korea)\b/i.test(titulo)&&!/\b(eua|\busa?\b|fed\b|fomc|powell|treasur|brasil|ipca|copom|selic)\b/i.test(titulo);
-    if(e?.tema==='politica_economica'){
-      if(!cpiNaoEua&&/cpi|payroll|fed|fomc|treasur/.test(titulo))return 'Indicador EUA → Treasuries → dólar global → USD/BRL/WDO e Ibovespa/WIN';
-      if(/ipca|copom|selic/.test(titulo))return 'Indicador Brasil → curva DI → câmbio → empresas e WIN/WDO';
-    }
-    return 'Evento → expectativas e prêmio de risco → preços de mercado (hipótese sem causalidade demonstrada)';
+    if(tema==='petroleo'||/\b(petr[oó]leo|brent|wti|opep|opec|petrobras|petr4|barril|crude)\b/i.test(titulo))
+      return 'Oscilações do barril impactam diretamente geração de caixa, margens e dividendos de PETR4 e petroleiras, além de influenciar a inflação de combustíveis e o peso de energia no Ibovespa (WIN).';
+    if(tema==='minerio'||/\b(min[eé]rio|iron ore|vale3|\bvale\b|sider[uú]rg|a[cç]o\b|dalian)\b/i.test(titulo))
+      return 'Demanda chinesa e preço do minério ditam a receita de VALE3 e as margens das siderúrgicas (GGBR4, CSNA3), com reflexo direto no peso de commodities do Ibovespa (WIN).';
+    if(!cpiNaoEua&&/\b(fed\b|fomc|powell|payroll|treasur|wall street|s&p|nasdaq|\bcpi\b.*(eua|us\b|american))/i.test(titulo))
+      return 'Redefine os juros dos Treasuries e a força do dólar global (DXY): juros americanos mais altos drenam liquidez de emergentes (pressionando WIN e puxando WDO); alívio nos EUA favorece ativos de risco.';
+    if(/\b(juros futuros|curva de juros|curva di|\bdi1?\b|selic|copom|ipca|infla[cç][aã]o|taxas)\b/i.test(titulo))
+      return 'Altera a precificação da curva de juros (DI): taxas mais altas encarecem o crédito e pressionam varejo, construção e múltiplos da bolsa (WIN), enquanto influenciam o diferencial de juros e o dólar (WDO).';
+    if(/\b(d[oó]lar|c[aâ]mbio|usd\/?brl|real brasileiro)\b/i.test(titulo))
+      return 'Mexe no custo de importação, na inflação implícita e na receita em reais das exportadoras (SUZB3, VALE3, frigoríficos); dólar em queda tende a aliviar a curva DI e dar fôlego ao Ibovespa (WIN).';
+    if(/\b(trabuco|banco|bancos|bradesco|ita[uú]|santander|btg|cr[eé]dito|inadimpl[eê]ncia|bbas3|itub4|bbdc4)\b/i.test(titulo))
+      return 'Impacta expectativas sobre spreads, inadimplência, margem financeira e custo de capital do setor bancário (ITUB4, BBDC4, BBAS3), que tem alto peso no Ibovespa (WIN) e na curva de juros.';
+    if(/\b(fiscal|or[cç]amento|d[ií]vida p[uú]blica|arcabou[cç]o|governo|tribut|imposto|fazenda|bc\b|banco central)\b/i.test(titulo))
+      return 'Mexe no prêmio de risco soberano: maior disciplina fiscal tende a fechar a curva de juros (DI), enfraquecer o dólar (WDO) e destravar fluxo para a bolsa; ruído fiscal produz o movimento oposto.';
+    if(/\b(bitcoin|cripto|crypto|ethereum|\bbtc\b|\beth\b|token|blockchain)\b/i.test(titulo))
+      return 'Funciona como termômetro de liquidez e apetite a risco global 24/7; movimentos fortes em cripto costumam antecipar o humor de risco para tecnologia e bolsas.';
+    if(/\b(hong kong|european|europa|china|chines|asia|[aá]sia|jap[aã]o|londres|treasury chief|global|internacional)\b/i.test(titulo))
+      return 'Sinaliza apetite a risco e direção do fluxo de capital internacional entre regiões, influenciando bolsas globais, dólar (DXY) e o fluxo estrangeiro para emergentes como a B3.';
+    if(/\b(dispara|despenca|sobe|cai|alta|queda|destaques|ibovespa|balan[cç]o|lucro|receita|dividendo|provento|ipo|fus[aã]o|aquisi[cç][aã]o|[a-z]{4}\d{1,2})\b/i.test(titulo))
+      return 'Reprecifica expectativas de lucro, margens e fluxo comprador/vendedor nos ativos citados, podendo gerar rotação setorial e puxar pares correlacionados ao longo do pregão.';
+    return 'Pode alterar expectativas de fluxo, juros e precificação de risco no mercado; acompanhe a reação de preço e volume nos ativos relacionados para confirmar o impacto.';
   }
 
   /* v833: ligação notícia → ativo com o motivo, em linguagem simples. Regras fixas (sem IA, sem custo). */
@@ -948,12 +963,10 @@
     const timestamps=[...pulso.br,...pulso.us,...(pulso.futuros||[]),...pulso.cripto].map(q=>Date.parse(q.priceAt||'')).filter(t=>Number.isFinite(t)&&t<=Date.now()+60000);
     const atualizado=timestamps.length?Math.max(...timestamps):null;
     
-    const fontesPulso=[...new Set([...pulso.br,...pulso.us,...(pulso.futuros||[]),...pulso.cripto].map(q=>q.fonte).filter(Boolean))];
-    const fonte=escape(fontesPulso.length?fontesPulso.join(' · '):state.mercado?.fonte||'não verificada');
     const semLeitura=(m.nome==='Sem leitura validada'||m.nome==='Amostra insuficiente');
     const resumo=semLeitura?tag('indisponivel')+'Dados insuficientes para caracterizar o mercado nesta sessão.':
       tag('interpretacao')+'Variações disponíveis indicam: '+escape(m.nome)+'. A classificação não prevê preços.';
-    return {risk:riskBar+divLine,chips:doisMkts,summary:'<b>'+resumo+'</b> · '+fonte+(atualizado!==null?' · última cotação '+when(atualizado):' · horário da cotação não confirmado')};
+    return {risk:riskBar+divLine,chips:doisMkts,summary:'<b>'+resumo+'</b>'+(atualizado!==null?' · última cotação '+when(atualizado):'')};
   }
   function atualizarPulsoV1027(){
     if(document.hidden||state.route!=='home'||eligibleRoute()!=='home')return;

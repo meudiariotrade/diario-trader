@@ -102,3 +102,12 @@ test('v1073: rodape m623-src limpo sem provedores e CVM conectada direto no Work
  const ql=R.qualidadeLucro({cvm_divergencia:'Lucro diverge 40% da CVM'});
  assert.ok(ql.alertas.some(a=>a.includes('Lucro diverge 40% da CVM')));
 });
+
+test('v1074: card Inicio sem nomes de provedores e Por que importa detalhado por tema nas noticias',()=>{
+ const e1=read('src/intelligence/etapa1.js');
+ assert.ok(!/fontesPulso/.test(e1),'Card Inicio nao deve listar fontes/provedores');
+ assert.ok(!/hipótese sem causalidade demonstrada/.test(e1),'Por que importa nao deve usar frase robotica generica');
+ assert.match(e1,/Altera a precificação da curva de juros/);
+ assert.match(e1,/Mexe no custo de importação/);
+ assert.match(e1,/Sinaliza apetite a risco e direção do fluxo de capital internacional/);
+});
