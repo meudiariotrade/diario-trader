@@ -29,7 +29,7 @@ const FUNCOES = Object.freeze({
  * - URL e chave pública do Supabase: as do Worker; se faltarem, os valores públicos do app (config.js).
  * - Chaves de IA (GEMINI_API_KEY…): as do Worker ou, como a Pesquisa já faz, as do Vault do Supabase
  *   (rpc ia_chaves com a SUPABASE_SERVICE_ROLE_KEY que o Worker já tem). Nada é copiado ou exposto.
- * Se ainda faltar algo, responde 503 e o app volta para a função antiga do Supabase (sem quebrar). */
+ * Se ainda faltar algo, responde 503 (v1063: sem reserva no Supabase; o erro aparece no app). */
 const PUBLICO = Object.freeze({
   SUPABASE_URL: 'https://vdzwydizostutukppcsj.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_LjeuewTU7OjYrNiRzM2nJQ_iAa9UCkC',
@@ -57,7 +57,26 @@ let envAtual = {};
 let lerAtual = () => undefined;
 let registrando = null;
 
+/* v1063: sem reserva no Supabase. Se o código chamar outra Edge Function (`supabase.co/functions/v1/<nome>`),
+ * a chamada fica na Cloudflare: `resumo` (continuação em etapas) vai para o Worker diario-radar pela ligação
+ * interna RADAR; qualquer outra responde 503 em vez de rodar no Supabase. Tabelas/Auth/RPC seguem iguais. */
+let radarBinding = null;
+export function criarFetchV1063(nativo, radar) {
+  const novo = async (input, init) => {
+    let u = null;
+    try { u = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input?.url); } catch (_) { /* segue */ }
+    const m = u && u.origin === PUBLICO.SUPABASE_URL && /^\/functions\/v1\/([a-z0-9-]+)$/.exec(u.pathname);
+    if (!m) return nativo(input, init);
+    const r = radar();
+    if (m[1] === 'resumo' && r) return r.fetch('https://diario-radar.interno/v1/fn-local/resumo' + u.search, init);
+    return Response.json({ error: 'Função ' + m[1] + ' não está disponível na Cloudflare.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  };
+  novo.__v1063 = true;
+  return novo;
+}
+
 function instalarDeno() {
+  if (!globalThis.fetch.__v1063) globalThis.fetch = criarFetchV1063(globalThis.fetch.bind(globalThis), () => radarBinding);
   if (globalThis.Deno && globalThis.Deno.__v1042) return;
   globalThis.Deno = {
     __v1042: true,
@@ -100,9 +119,10 @@ export async function funcaoV1042(request, env, ctx) {
   let ler = base(env);
   if (USA_VAULT.has(nome)) { try { ler = await envComVault(ler); } catch (_) { /* sem Vault: segue só com o Worker */ } }
   if (faltamSegredosV1054(nome, env, ler))
-    return Response.json({ error: 'Função ainda sem chaves no Cloudflare; usando a origem anterior.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ error: 'Função sem chaves no Cloudflare.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   envAtual = env || {};
   lerAtual = ler;
+  radarBinding = env?.RADAR && typeof env.RADAR.fetch === 'function' ? env.RADAR : null;
   // aulas e resumo continuam o processamento em segundo plano (EdgeRuntime.waitUntil no Supabase).
   globalThis.EdgeRuntime = { waitUntil: (p) => { try { ctx?.waitUntil?.(Promise.resolve(p).catch(() => {})); } catch (_) { /* sem ctx em teste */ } } };
   try {

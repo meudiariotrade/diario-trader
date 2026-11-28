@@ -1,35 +1,53 @@
 /**
- * v1062 — Fase D: as rotinas agendadas rodam na Cloudflare, não mais nas Edge Functions do Supabase.
- * O agendador (agenda-v932) chamava `supabase.co/functions/v1/<nome>` ~600 vezes por dia.
- * Aqui rodam `notificar` (avisos a cada 5 min, notícias urgentes, calendário: ~470/dia) e `rotina-cron`.
- * `movimentos` continua no Supabase: em dia agitado passa de 50 chamadas externas por execução
- * (limite do plano gratuito de Workers) e mandaria alertas pela metade.
- * Agora o mesmo código-fonte (supabase/functions/<nome>/index.ts) roda dentro deste Worker,
- * numa invocação própria (binding SELF), e o Supabase só é chamado como reserva se a Cloudflare falhar.
+ * v1062/v1063 — Fase D: as Edge Functions que sobravam no Supabase rodam neste Worker (diario-radar).
+ * Mesmo código-fonte (supabase/functions/<nome>/index.ts), sem reserva no Supabase (pedido do dono do app):
+ * se a Cloudflare falhar, a rodada falha e a próxima tenta de novo.
+ * - Rotinas agendadas: o agendador (agenda-v932) chama SELF /v1/fn-local/<nome> (protegido pelo CRON_SECRET),
+ *   cada uma numa invocação própria.
+ * - Chamadas do app (ativar/testar notificação, voz e imagens das aulas, alerta do checklist):
+ *   rota pública /v1/fn/<nome>; a própria função valida o login/token, como no Supabase.
  * - Banco continua no Supabase (tabelas = dados), com a mesma chave de serviço.
- * - Push: `npm:web-push` é trocado pela implementação Web Crypto (webpush-v1062.mjs) via alias.
- * - Chaves VAPID: as que já estão no D1 (segredos-v1041). Estas rotinas não usam IA: nenhuma consulta ao Vault.
+ * - Push: `npm:web-push` → webpush-v1062.mjs (Web Crypto); supabase-js e fflate empacotados (alias no wrangler).
+ * - Chaves VAPID: D1 (segredos-v1041). Chaves de IA: Vault (rpc ia_chaves), cache de 10 min.
+ * - Chamadas de uma função a outra (`supabase.co/functions/v1/<nome>`) ficam na Cloudflare:
+ *   funções deste Worker via SELF; as do Worker diario-trader e os dados públicos via ligação NOTICIAS.
  * - Nada de Logs/Analytics; nenhum segredo é devolvido por HTTP.
  */
 import { segredoV1041 } from './segredos-v1041.mjs';
+import { envComVault } from '../../supabase/functions/_shared/ai-router.ts';
 
 const FUNCOES = Object.freeze({
   'notificar': () => import('../../supabase/functions/notificar/index.ts'),
   'rotina-cron': () => import('../../supabase/functions/rotina-cron/index.ts'),
+  'movimentos': () => import('../../supabase/functions/movimentos/index.ts'),
+  'resumo': () => import('../../supabase/functions/resumo/index.ts'),
+  'analise': () => import('../../supabase/functions/analise/index.ts'),
+  'email-semana': () => import('../../supabase/functions/email-semana/index.ts'),
+  'insiders': () => import('../../supabase/functions/insiders/index.ts'),
+  'aulas-voz': () => import('../../supabase/functions/aulas-voz/index.ts'),
+  'aulas-visuais': () => import('../../supabase/functions/aulas-visuais/index.ts'),
+  'check-morning-status': () => import('../../supabase/functions/check-morning-status/index.ts'),
 });
 export const FUNCOES_LOCAIS_V1062 = Object.freeze(Object.keys(FUNCOES));
+/** Chamadas pelo app/atalhos do iPhone (a função valida o usuário ou o token). */
+export const FUNCOES_PUBLICAS_V1063 = Object.freeze(['notificar', 'aulas-voz', 'aulas-visuais', 'check-morning-status']);
+/** Funções que o Worker diario-trader já roda (/v1/fn/<nome>). */
+const NO_DIARIO_TRADER = new Set(['terminal', 'mesa-macro', 'sazonal-extras', 'finnhub-token', 'revista-ia',
+  'conhecimento-ia', 'aulas', 'mesa', 'logos', 'series', 'screener', 'conta']);
+const USA_PUSH = new Set(['notificar', 'rotina-cron', 'movimentos', 'resumo', 'insiders']);
 const PUBLICO = Object.freeze({
   SUPABASE_URL: 'https://vdzwydizostutukppcsj.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_LjeuewTU7OjYrNiRzM2nJQ_iAa9UCkC',
 });
 const VAPID = Object.freeze({ VAPID_PUBLIC: 'diario_vapid_public', VAPID_PRIVATE: 'diario_vapid_private', VAPID_SUBJECT: 'diario_vapid_subject' });
-const ESSENCIAIS = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'CRON_SECRET', 'VAPID_PUBLIC', 'VAPID_PRIVATE'];
 export const ROTA_LOCAL_V1062 = '/v1/fn-local/';
+export const ROTA_PUBLICA_V1063 = '/v1/fn/';
+const RADAR_INTERNO = 'https://diario-radar.interno';
 
-/** Deve rodar localmente? Desligável pela variável FUNCOES_LOCAIS_V1062=0 (volta tudo ao Supabase). */
+const tem = (nome) => Object.prototype.hasOwnProperty.call(FUNCOES, nome);
+/** A rotina roda aqui? (todas as portadas; FUNCOES_LOCAIS_V1062=0 desliga a execução local). */
 export function rodaLocalV1062(nome, env) {
-  return !!(env && env.SELF && typeof env.SELF.fetch === 'function' && env.FUNCOES_LOCAIS_V1062 !== '0' &&
-    Object.prototype.hasOwnProperty.call(FUNCOES, nome));
+  return !!(env && env.SELF && typeof env.SELF.fetch === 'function' && env.FUNCOES_LOCAIS_V1062 !== '0' && tem(nome));
 }
 
 const iguais = (a, b) => {
@@ -39,15 +57,18 @@ const iguais = (a, b) => {
   return x === 0;
 };
 
-/** Monta o leitor de variáveis: Worker → valores públicos → VAPID no D1. */
-export async function leitorV1062(env, opcoes = {}) {
-  const lerSegredo = opcoes.segredo || ((nome) => segredoV1041(env, nome));
+/** Leitor de variáveis: Worker → valores públicos → VAPID no D1 → Vault (chaves de IA). */
+export async function leitorV1062(env, opcoes = {}, nome = '') {
+  const lerSegredo = opcoes.segredo || ((n) => segredoV1041(env, n));
   const extra = {};
-  for (const [k, nome] of Object.entries(VAPID)) {
+  for (const [k, n] of Object.entries(VAPID)) {
     if (typeof env[k] === 'string' && env[k]) continue;
-    try { const v = await lerSegredo(nome); if (v) extra[k] = v; } catch (_) { /* sem D1: fica sem */ }
+    try { const v = await lerSegredo(n); if (v) extra[k] = v; } catch (_) { /* sem D1: fica sem */ }
   }
-  return (k) => (typeof env[k] === 'string' && env[k] ? env[k] : extra[k] || PUBLICO[k]);
+  const base = (k) => (typeof env[k] === 'string' && env[k] ? env[k] : extra[k] || PUBLICO[k]);
+  // Sempre o mesmo leitor (o isolate é compartilhado entre funções); o Vault fica em cache por 10 min.
+  if (opcoes.semVault) return base;
+  try { return await envComVault(base, opcoes.fetcher || fetch); } catch (_) { return base; }
 }
 
 let lerAtual = () => undefined;
@@ -55,11 +76,12 @@ let envAtual = {};
 let registrando = null;
 const handlers = new Map();
 
-/* As rotinas buscam mercados/agenda/ADRs chamando `supabase.co/functions/v1/macro|adrs`.
- * Esses dados são públicos e já saem do cache da Cloudflare (Worker diario-trader); só se ele falhar
- * a chamada segue para o Supabase, como antes. */
 const CF_PUBLICO = 'https://diario-trader.lucianosilva43567.workers.dev';
-let publicoBinding = null; // service binding NOTICIAS → Worker diario-trader (Worker não chama Worker pelo workers.dev)
+let publicoBinding = null; // NOTICIAS → Worker diario-trader (Worker não chama Worker pelo workers.dev)
+let selfBinding = null;    // SELF → este Worker (nova invocação)
+let segredoCron = '';
+
+/** Dados públicos que as funções buscam em functions/v1/macro|adrs → cache público do diario-trader. */
 export function rotaPublicaV1062(url, init) {
   let u;
   try { u = new URL(String(url)); } catch (_) { return null; }
@@ -67,7 +89,6 @@ export function rotaPublicaV1062(url, init) {
   let b = {};
   try { b = JSON.parse(String(init?.body || '{}')) || {}; } catch (_) { return null; }
   if (u.pathname === '/functions/v1/macro') {
-    if (b.modo === 'diag') return null;
     const p = new URLSearchParams();
     for (const k of ['modo', 'aba', 'semana']) if (b[k] != null && b[k] !== '') p.set(k, String(b[k]).slice(0, 80));
     return CF_PUBLICO + '/v1/macro?' + p.toString();
@@ -78,37 +99,41 @@ export function rotaPublicaV1062(url, init) {
   }
   return null;
 }
-/** fetch das rotinas: Worker diario-trader pela ligação interna; macro/ADRs do cache público; resto igual. */
-export function criarFetchV1062(nativo, binding) {
+
+const urlDe = (input) => { try { return new URL(typeof input === 'string' || input instanceof URL ? String(input) : input?.url); } catch (_) { return null; } };
+const indisponivel = (msg) => Response.json({ error: msg }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+
+/** fetch das funções: tudo que era Edge Function do Supabase fica na Cloudflare; tabelas/Auth seguem iguais. */
+export function criarFetchV1062(nativo, ligacoes) {
   const novo = async (input, init) => {
-    const b = binding();
-    if (b) {
-      // O código das funções chama o Worker diario-trader pelo endereço público
-      // (/v1/noticias, /v2/eventos); entre Workers isso precisa ir pela ligação interna.
-      try {
-        const u = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input?.url);
-        if (u.origin === CF_PUBLICO) return b.fetch(input, init);
-      } catch (_) { /* segue */ }
-      const alvo = rotaPublicaV1062(typeof input === 'string' || input instanceof URL ? input : input?.url, init);
-      if (alvo) {
-        try {
-          const r = await b.fetch(alvo, { method: 'GET', headers: { Accept: 'application/json' }, signal: init?.signal || AbortSignal.timeout(20000) });
-          if (r.ok) return r;
-        } catch (_) { /* segue para a origem anterior */ }
-      }
+    const u = urlDe(input);
+    if (u && u.origin === CF_PUBLICO) {
+      const b = ligacoes().publico;
+      return b ? b.fetch(input, init) : indisponivel('Ligação interna com o diario-trader indisponível.');
     }
-    return nativo(input, init);
+    const m = u && u.origin === PUBLICO.SUPABASE_URL && /^\/functions\/v1\/([a-z0-9-]+)$/.exec(u.pathname);
+    if (!m) return nativo(input, init); // REST/Auth/RPC do Supabase (dados) e sites externos
+    const nome = m[1], { publico, self, segredo } = ligacoes();
+    const pub = rotaPublicaV1062(u.href, init);
+    if (pub) return publico ? publico.fetch(pub, { method: 'GET', headers: { Accept: 'application/json' }, signal: init?.signal || AbortSignal.timeout(20000) }) : indisponivel('Dados públicos indisponíveis.');
+    if (tem(nome) && self) {
+      const h = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
+      if (!h.get('x-cron-secret') && segredo) h.set('x-cron-secret', segredo);
+      return self.fetch(RADAR_INTERNO + ROTA_LOCAL_V1062 + nome + u.search, { method: init?.method || 'POST', headers: h, body: init?.body, signal: init?.signal });
+    }
+    if (NO_DIARIO_TRADER.has(nome) && publico) return publico.fetch(CF_PUBLICO + '/v1/fn/' + nome + u.search, init);
+    return indisponivel('Função ' + nome + ' não está na Cloudflare.');
   };
   novo.__v1062 = true;
   return novo;
 }
-function instalarFetchPublico() {
+function instalarFetch() {
   if (globalThis.fetch.__v1062) return;
-  globalThis.fetch = criarFetchV1062(globalThis.fetch.bind(globalThis), () => publicoBinding);
+  globalThis.fetch = criarFetchV1062(globalThis.fetch.bind(globalThis), () => ({ publico: publicoBinding, self: selfBinding, segredo: segredoCron }));
 }
 
 function instalarDeno() {
-  instalarFetchPublico();
+  instalarFetch();
   if (globalThis.Deno && globalThis.Deno.__v1062) return;
   globalThis.Deno = {
     __v1062: true,
@@ -138,33 +163,51 @@ async function handlerDe(nome) {
   return h;
 }
 
-const json = (obj, status) => Response.json(obj, { status, headers: { 'Cache-Control': 'no-store' } });
+const json = (obj, status, extra = {}) => Response.json(obj, { status, headers: { 'Cache-Control': 'no-store', ...extra } });
 
-/** Rota interna POST /v1/fn-local/<nome>: só aceita o segredo do agendador. Devolve null se não for desta rota. */
+async function executar(nome, request, env, ctx, opcoes) {
+  const ler = await leitorV1062(env, opcoes, nome);
+  const faltam = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', ...(USA_PUSH.has(nome) ? ['VAPID_PUBLIC', 'VAPID_PRIVATE'] : [])]
+    .filter((k) => { const v = ler(k); return typeof v !== 'string' || !v; });
+  if (faltam.length) return json({ error: 'Função ' + nome + ' sem chaves no Cloudflare.' }, 503, opcoes.cors || {});
+  envAtual = env || {};
+  lerAtual = ler;
+  publicoBinding = env?.NOTICIAS && typeof env.NOTICIAS.fetch === 'function' ? env.NOTICIAS : null;
+  selfBinding = env?.SELF && typeof env.SELF.fetch === 'function' ? env.SELF : null;
+  segredoCron = typeof env?.CRON_SECRET === 'string' ? env.CRON_SECRET : '';
+  globalThis.EdgeRuntime = { waitUntil: (p) => { try { ctx?.waitUntil?.(Promise.resolve(p).catch(() => {})); } catch (_) { /* sem ctx */ } } };
+  try {
+    const h = await handlerDe(nome);
+    const req = new Request(PUBLICO.SUPABASE_URL + '/functions/v1/' + nome + new URL(request.url).search, request);
+    const resp = await h(req);
+    const r = new Response(resp.body, resp);
+    if (!r.headers.has('Cache-Control')) r.headers.set('Cache-Control', 'private, no-store');
+    r.headers.set('x-diario-origem', 'cloudflare');
+    return r;
+  } catch (e) {
+    return json({ error: 'Falha na função ' + nome + ' (Cloudflare).' }, 502, opcoes.cors || {});
+  }
+}
+
+/** Rota interna POST /v1/fn-local/<nome>: só com o segredo do agendador. Devolve null se não for desta rota. */
 export async function funcaoLocalV1062(request, env, ctx, opcoes = {}) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(ROTA_LOCAL_V1062)) return null;
   const nome = url.pathname.slice(ROTA_LOCAL_V1062.length);
   if (request.method !== 'POST') return json({ error: 'Método não permitido.' }, 405);
   if (!iguais(request.headers.get('x-cron-secret') || '', env?.CRON_SECRET || '')) return json({ error: 'Não autorizado.' }, 401);
-  if (!Object.prototype.hasOwnProperty.call(FUNCOES, nome)) return json({ error: 'Função não migrada.' }, 404);
-  const ler = await leitorV1062(env, opcoes);
-  if (ESSENCIAIS.some((k) => { const v = ler(k); return typeof v !== 'string' || !v; }))
-    return json({ error: 'Função ainda sem chaves no Cloudflare; usando a origem anterior.' }, 503);
-  envAtual = env || {};
-  lerAtual = ler;
-  publicoBinding = env?.NOTICIAS && typeof env.NOTICIAS.fetch === 'function' ? env.NOTICIAS : null;
-  globalThis.EdgeRuntime = { waitUntil: (p) => { try { ctx?.waitUntil?.(Promise.resolve(p).catch(() => {})); } catch (_) { /* sem ctx */ } } };
-  try {
-    const h = await handlerDe(nome);
-    const original = new URL(request.url);
-    const req = new Request(PUBLICO.SUPABASE_URL + '/functions/v1/' + nome + original.search, request);
-    const resp = await h(req);
-    const r = new Response(resp.body, resp);
-    r.headers.set('Cache-Control', 'no-store');
-    r.headers.set('x-diario-origem', 'cloudflare');
-    return r;
-  } catch (e) {
-    return json({ error: 'Falha na função ' + nome + ' (Cloudflare).' }, 502);
-  }
+  if (!tem(nome)) return json({ error: 'Função não migrada.' }, 404);
+  return executar(nome, request, env, ctx, opcoes);
+}
+
+/** Rota pública /v1/fn/<nome> para o app e os atalhos do iPhone. Devolve null se não for desta rota. */
+export async function funcaoPublicaV1063(request, env, ctx, opcoes = {}) {
+  const url = new URL(request.url);
+  if (!url.pathname.startsWith(ROTA_PUBLICA_V1063)) return null;
+  const nome = url.pathname.slice(ROTA_PUBLICA_V1063.length);
+  const origem = request.headers.get('Origin') || '';
+  const permitida = String(env?.ALLOWED_ORIGINS || 'https://meudiariotrade.github.io').split(',').map((x) => x.trim()).includes(origem);
+  const cors = permitida ? { 'Access-Control-Allow-Origin': origem, Vary: 'Origin' } : { Vary: 'Origin' };
+  if (!FUNCOES_PUBLICAS_V1063.includes(nome)) return json({ error: 'Função não disponível.' }, 404, cors);
+  return executar(nome, request, env, ctx, { ...opcoes, cors });
 }

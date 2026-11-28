@@ -70,14 +70,13 @@ async function invoke(j,ms,env){
  }else{
   target=base+'/functions/v1/'+j.fn;
   init.body=JSON.stringify(j.body||{});
-  // v1062: roda na Cloudflare (invocação própria via SELF); o Supabase fica só como reserva.
+  // v1063: roda só na Cloudflare (invocação própria via SELF), sem reserva no Supabase.
   if(rodaLocalV1062(j.fn,env)){
-   try{
-    const rl=await env.SELF.fetch('https://diario-radar.interno/v1/fn-local/'+j.fn,{method:'POST',headers:h,body:init.body,signal:AbortSignal.timeout(HTTP_TIMEOUT)});
-    const st=rl.status;
-    try{await rl.body?.cancel()}catch{}
-    if(rl.ok)return st;
-   }catch{}
+   const rl=await env.SELF.fetch('https://diario-radar.interno/v1/fn-local/'+j.fn,{method:'POST',headers:h,body:init.body,signal:AbortSignal.timeout(HTTP_TIMEOUT)});
+   const st=rl.status;
+   try{await rl.body?.cancel()}catch{}
+   if(!rl.ok)throw Object.assign(Error('HTTP '+st),{status:st});
+   return st;
   }
  }
  const r=await fetch(target,init);
