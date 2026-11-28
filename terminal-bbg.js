@@ -185,6 +185,7 @@
  root.addEventListener('keydown',e=>{
   if(!noTerminal())return;
   if(e.key==='Escape'&&menu){e.preventDefault();fechaMenu();return}
+  if(e.key==='Escape'&&cheia()){e.preventDefault();try{localStorage.setItem(CHEIA,'0')}catch{}monta();return}
   if(e.key==='Enter'&&e.target.id==='trcmd'&&trata(e.target.value)){e.preventDefault();e.stopImmediatePropagation();e.target.value='';e.target.dispatchEvent(new Event('input',{bubbles:true}))}
  },true);
  root.addEventListener('click',e=>{
