@@ -83,6 +83,8 @@
  }
  function roda(code){
   fechaMenu();
+  const view=typeof code==='string'?(code.startsWith('@workspace:')?code.slice(11):/^WMAP$/i.test(code.trim())?'macro':null):null;
+  if(view&&root.TRM?.openProWorkspace?.(view)){agenda();return true}
   if(typeof code==='string'&&code.startsWith('@mode:')){
    app()?.querySelector('[data-tf415-nav="'+code.slice(6)+'"]')?.click();
    return;
@@ -146,23 +148,35 @@
    ws=el('div',null,'bbg-wsbar');ws.id='bbg-wsbar';ws.setAttribute('role','tablist');ws.setAttribute('aria-label','Workspaces do Terminal');
    const tabs=[
     ['@mode:GP','Gráfico Pro','gp'],
-    ['WMAP','Macro Global','macro'],
-    ['GC','Economia e Juros','eco'],
-    ['PESQ','Research','res'],
-    ['@mode:WORKSPACES','Terminal Clássico','ws'],
-    ['@action:@manage','Meus Workspaces','manage']
+    ['@workspace:macro','Macro Global','macro'],
+    ['@workspace:eco','Economia e Juros','eco'],
+    ['@workspace:res','Research','res'],
+    ['@workspace:classic','Terminal Clássico','ws']
    ];
    tabs.forEach(([cmd,lbl,id])=>{
     const b=el('button',lbl,'bbg-wst');b.type='button';b.dataset.bbgWs=cmd;b.dataset.bbgWsid=id;ws.append(b);
    });
+   const chooser=el('select',null,'bbg-saved');chooser.dataset.bbgSaved='1';chooser.setAttribute('aria-label','Meus workspaces');ws.append(chooser);
+   const manage=el('button','Gerenciar','bbg-wst');manage.type='button';manage.dataset.bbgWs='@action:@manage';ws.append(manage);
    const au=el('button','Áurea','bbg-wst bbg-ws-aurea');au.type='button';au.dataset.bbgAurea='1';ws.append(au);
   }
   if(ws.previousElementSibling!==k)k.after(ws);
   const inGp=Boolean(trm.querySelector('#v421-gp')&&!trm.querySelector('#v421-gp').hidden&&getComputedStyle(trm.querySelector('#v421-gp')).display!=='none');
+  const state=g(()=>root.TRM?.TS?.(),null),current=state?.wss?.[state.ws],advanced=doc.body.classList.contains('tf413-advanced');
+  const view=advanced?(current?.proView||'ws'):inGp?'gp':'';
+  if(trm.dataset.bbgWorkspace!==view)trm.dataset.bbgWorkspace=view;
+  const single=advanced&&current?.p?.length===1&&current.p[0]==='WMAP';
+  trm.classList.toggle('bbg-map-single',Boolean(single));
   ws.querySelectorAll('[data-bbg-wsid]').forEach(b=>{
-   const id=b.dataset.bbgWsid;
-   b.classList.toggle('on',(id==='gp'&&inGp)||(id==='ws'&&!inGp&&doc.body.classList.contains('tf413-advanced')));
+   const active=b.dataset.bbgWsid===view;
+   b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active));
   });
+  const chooser=ws.querySelector('[data-bbg-saved]');
+  if(chooser){
+   const entries=Object.entries(state?.wss||{}),sig=JSON.stringify(entries.map(([id,x])=>[id,x.n]));
+   if(chooser.dataset.sig!==sig){chooser.dataset.sig=sig;chooser.replaceChildren(el('option','Meus workspaces'));chooser.firstChild.value='';for(const [id,x]of entries){const o=el('option',x.n||id);o.value=id;chooser.append(o)}}
+   const val=advanced&&state?.ws?state.ws:'';if(chooser.value!==val)chooser.value=val;
+  }
   const dn=k.querySelector('[data-bbg-dens]');
   if(dn){const lbl={compact:'Compacta',normal:'Normal',comfortable:'Confortável'}[dens()]||'Compacta';if(dn.textContent!==lbl)dn.textContent=lbl}
   const wn=k.querySelector('[data-bbg-win]'),cp=k.querySelector('[data-bbg-copy]'),ded=g(()=>root.DiarioTerminalWindow?.isDedicated?.(),false);
@@ -222,6 +236,7 @@
   else if(t.dataset.bbgWs){roda(t.dataset.bbgWs)}
   else if(t.dataset.bbgAurea){const sym=g(()=>root.DIARIO_GP421?.state?.().a,'IBOV');root.DiarioConselhoIA?.('livermore','Terminal Pro · '+sym,'Análise técnica e contextual completa para '+sym+'.')}
  });
+ doc.addEventListener('change',e=>{const sel=e.target.closest?.('[data-bbg-saved]');if(sel?.value&&root.TRM?.openProWorkspace?.('saved',sel.value))agenda()});
  /* linha de comando própria (aparece em Gráficos) */
  doc.addEventListener('submit',e=>{
   const f=e.target;if(!f.matches?.('.bbg-cmdw'))return;e.preventDefault();
@@ -246,5 +261,5 @@
  new MutationObserver(agenda).observe(doc.body,{attributes:true,attributeFilter:['class']});
  if(root.TraderUI?.onRender)root.TraderUI.onRender('terminal-bbg',agenda);
  setInterval(()=>{if(noTerminal()&&!doc.hidden)agenda()},20000);
- root.DiarioTerminalBBG={monta,menuAtivo,menuSetor,fechaMenu,trata,registra};agenda();
+ root.DiarioTerminalBBG={monta,menuAtivo,menuSetor,fechaMenu,trata,registra,openWorkspace:kind=>{if(root.TRM?.openProWorkspace?.(kind)){fechaMenu();agenda();return true}return false}};agenda();
 })(window,document);

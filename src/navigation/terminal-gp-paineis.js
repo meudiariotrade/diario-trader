@@ -488,6 +488,7 @@
     if (t.dataset.gppBotstate) { pref.bottomState = t.dataset.gppBotstate; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppPick) { root.DIARIO_V421?.set?.({ a: t.dataset.gppPick }); lastSig = ''; schedule(); return; }
     if (t.dataset.gppCmd) {
+      if(t.dataset.gppCmd==='WMAP'&&root.DiarioTerminalBBG?.openWorkspace?.('macro'))return;
       root.TraderTerminalV413?.view?.('advanced');
       setTimeout(() => {if(typeof root.DiarioTerminalTools?.run==='function')root.DiarioTerminalTools.run(t.dataset.gppCmd);else root.TRM?.roda?.(t.dataset.gppCmd)}, 40);
       return;

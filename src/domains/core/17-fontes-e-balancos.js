@@ -5056,6 +5056,50 @@ function net188() {
         ).slice(0, 8)
       : P.slice(0, 8);
   }
+  /* v1100: ambientes Pro reutilizam a mesa nativa; nunca substituem layouts do usuário. */
+  const proViews = { macro: ["Macro Global", "WMAP"], eco: ["Economia e Juros Pro", "GC"], res: ["Research Pro", "PESQ"] };
+  let lastClassicWs = "";
+  function openProWorkspace(kind, explicitId) {
+    if (window.TRPOP || tab !== "term") return false;
+    const state = r(), spaces = state.wss;
+    let id = "";
+    if (kind === "saved") {
+      if (!Object.hasOwn(spaces, explicitId)) return false;
+      id = explicitId;
+    } else if (kind === "classic") {
+      id = Object.hasOwn(spaces,lastClassicWs) && !spaces[lastClassicWs].proView ? lastClassicWs :
+        (!spaces[state.ws]?.proView ? state.ws : Object.keys(spaces).find(k => !spaces[k].proView));
+      if (!id) return false;
+    } else if (Object.hasOwn(proViews,kind)) {
+      const [name, command] = proViews[kind];
+      if (window.TerminalCommandPolicy && !window.TerminalCommandPolicy.allows(command)) return false;
+      if (!ue[command] && !Pe[command]) return false;
+      id = Object.keys(spaces).find(k => spaces[k].proView === kind);
+      if (!id) {
+        id = "tpro_" + kind;
+        for (let j=2;Object.hasOwn(spaces,id);j++) id = "tpro_" + kind + "_" + j;
+        spaces[id] = {n:name,p:[command],g:[a(0,0,12,26)],proView:kind};
+      }
+      /* Apenas a mesa gerenciada: se o usuário removeu o painel principal, abre-o
+         explicitamente sem substituir nenhum outro painel ou workspace. */
+      const target=spaces[id];
+      if (!target.p.includes(command)) {
+        const end=Math.max(0,...(target.g||[]).map(g=>g.y+g.h));
+        target.p.push(command);target.g=(target.g||[]).concat(a(0,end,12,26));
+        if(Array.isArray(target.t))target.t.push(null);
+      }
+    } else return false;
+    if (!spaces[state.ws]?.proView) lastClassicWs = state.ws;
+    if (!spaces[id].proView) lastClassicWs = id;
+    const target=spaces[id],cmd=proViews[kind]?.[1],index=cmd?Math.max(0,target.p.indexOf(cmd)):0;
+    const wasAdvanced=document.body.classList.contains("tf413-advanced");
+    if (wasAdvanced && state.ws===id && e.foco===index) return true;
+    state.ws=id;e.foco=index;e.mob=index;e.max=-1;
+    save();
+    if (!wasAdvanced && window.TraderTerminalV413?.view) window.TraderTerminalV413.view("advanced");
+    else render();
+    return true;
+  }
   function Be(E, P) {
     const B = he(E);
     if (!B) {
@@ -7260,6 +7304,7 @@ Dados do terminal agora:
       carrega: ot,
       roda: Be,
       layAtual: i,
+      openProWorkspace,
       ehPC: l,
       parse: he,
       statusFontes: Je,
