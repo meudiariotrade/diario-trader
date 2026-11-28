@@ -363,6 +363,33 @@
   let lastSig = '';
   let queued = false;
 
+  // Move os controles originais para gavetas no mobile; não clona botões nem gráficos.
+  function mobileControls(gp,bar,stage){
+    const mobile=doc.body.classList.contains('tpro-mobile');
+    let wrap=gp.querySelector('.gp-mobile-controls');
+    const selectors=['.gp-bar1','.gp-bar2','.gp-bar3','.gp-navigation','.gp-pro-bar'];
+    if(!mobile){
+      if(wrap){const asset=wrap.querySelector('.gp-a'),freq=wrap.querySelector('.gp-freq');wrap.querySelector('.gp-mobile-asset-anchor')?.replaceWith(asset);wrap.querySelector('.gp-mobile-freq-anchor')?.replaceWith(freq);for(const sel of selectors){const n=wrap.querySelector(sel);if(n)wrap.before(n)}const tools=wrap.querySelector('.gp-pro-tools');if(tools)stage.prepend(tools);wrap.remove()}
+      return;
+    }
+    if(!wrap){
+      wrap=doc.createElement('div');wrap.className='gp-mobile-controls';
+      const compact=doc.createElement('div');compact.className='gp-mobile-primary';
+      const asset=gp.querySelector('.gp-bar1 .gp-a');const freq=gp.querySelector('.gp-bar2 .gp-freq');
+      // Guardar os pais para restaurar o desktop ao redimensionar.
+      if(asset){const marker=doc.createElement('span');marker.className='gp-mobile-asset-anchor';asset.before(marker);compact.append(asset)}
+      if(freq){const marker=doc.createElement('span');marker.className='gp-mobile-freq-anchor';freq.before(marker);compact.append(freq)}
+      const full=doc.createElement('button');full.type='button';full.dataset.gp='full';full.className='gp-mobile-full';full.setAttribute('aria-label','Tela cheia');full.textContent='⤢';compact.append(full);wrap.append(compact);
+      const grid=doc.createElement('div');grid.className='gp-mobile-actions';
+      const section=(label,key,nodes)=>{const d=doc.createElement('details');d.className='gp-mobile-drawer';d.dataset.gpMobileDrawer=key;const s=doc.createElement('summary');s.textContent=label;d.append(s);for(const n of nodes)if(n)d.append(n);grid.append(d);return d};
+      section('Período','period',[gp.querySelector('.gp-bar2')]);
+      section('Gráfico','chart',[gp.querySelector('.gp-bar1'),gp.querySelector('.gp-bar3'),gp.querySelector('.gp-navigation')]);
+      section('Indicadores','ind',[bar]);
+      section('Desenhos','draw',[stage.querySelector('.gp-pro-tools')]);
+      wrap.append(grid);gp.querySelector('.gp-head')?.after(wrap);
+      grid.addEventListener('toggle',e=>{const d=e.target;if(d.tagName==='DETAILS'&&d.open)for(const other of grid.querySelectorAll('details[open]'))if(other!==d)other.open=false},true);
+    }
+  }
   function sync() {
     queued = false;
     if (g(() => tab, '') !== 'term') return;
@@ -415,7 +442,8 @@
       stage.append(tools, main, sideHost);
     }
 
-    const tools = stage.querySelector('.gp-pro-tools');
+    mobileControls(gp,bar,stage);
+    const tools = gp.querySelector('.gp-pro-tools');
     if (tools) {
       const drawing=root.DIARIO_GP421?.drawing?.state?.();
       const toolHtml = TOOLS_SVG.map(([id, tit, svg]) => {
@@ -478,7 +506,7 @@
     if (!t) return;
     e.preventDefault();
     if(t.dataset.gppFundreload){localFund={symbol:'',state:'idle',data:null,token:localFund.token+1};lastSig='';sync();return;}
-    if (t.dataset.gppTool) { root.DIARIO_GP421?.drawing?.select?.(t.dataset.gppTool); sync(); return; }
+    if (t.dataset.gppTool) { root.DIARIO_GP421?.drawing?.select?.(t.dataset.gppTool); const drawer=t.closest('details');if(drawer)drawer.open=false;sync(); return; }
     if (t.dataset.gppDrawaction) { root.DIARIO_GP421?.drawing?.action?.(t.dataset.gppDrawaction); sync(); return; }
     if (t.dataset.gppToggle) { pref[t.dataset.gppToggle] = !pref[t.dataset.gppToggle]; savePref(); lastSig = ''; sync(); if (t.dataset.gppToggle === 'sideOpen') requestAnimationFrame(() => root.DIARIO_GP421?.paint?.()); return; }
     if (t.dataset.gppBottoggle) { pref.bottomState = pref.bottomState === 'collapsed' ? 'partial' : 'collapsed'; savePref(); lastSig = ''; sync(); return; }
@@ -533,6 +561,7 @@
     }).observe(doc.body, { childList: true, subtree: true });
   }
   root.TraderUI?.onRender?.('terminal-gp-paineis-v1094', schedule);
+  root.matchMedia?.('(max-width: 860px)').addEventListener?.('change',schedule);
   root.DiarioColorLink?.registrar?.('gp-paineis', { nome: 'Gráfico Terminal', aplicar(tk) { if (g(() => tab, '') === 'term' && tk) { root.DIARIO_V421?.set?.({ a: tk }); lastSig = ''; schedule(); } } });
 
   const api = Object.freeze({ VERSION: 'v1094', sync, classifyAsset, bottomTabsForClass, TEMPLATES, computeObv, computeRsi });

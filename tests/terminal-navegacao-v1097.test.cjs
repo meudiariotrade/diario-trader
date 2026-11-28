@@ -20,3 +20,8 @@ test('v1100: ambientes Pro isolam a mesa original e retornam ao workspace cláss
  assert(ctx.open('classic'));assert.equal(state.ws,'u1');assert.equal(JSON.stringify({u1:state.wss.u1,tpro_macro:state.wss.tpro_macro}),old);
  assert(ctx.open('saved',id));assert.equal(state.ws,id);assert(!ctx.open('saved','ausente'));assert.equal(saves,4);
 });
+
+test('v1101: menu mobile usa diálogo sobre o gráfico; não monta o diretório antigo',()=>{
+ const {JSDOM}=require('jsdom');const dom=new JSDOM('<!doctype html><body class="trmon tpro-clean-chrome tpro-mobile"><main id="app"><div id="tf413"><div class="tf415-nav"><button data-tf415-nav="GP">Gráfico</button></div><div id="v421-gp">gráfico original</div></div></main></body>',{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true});
+ try{const w=dom.window,d=w.document;w.matchMedia=()=>({matches:false});w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};w.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new w.Event('close'))};w.TRM={FN:{WMAP:'Mapa mundial',ECO:'Agenda'}};w.eval(read('terminal-inicio.js'));w.DiarioTerminalInicio.mount();assert(!d.querySelector('#terminal-inicio'));w.DiarioTerminalInicio.open();assert(d.querySelector('dialog[open]'));assert(d.querySelector('.ti539-mobile-quick'));assert(d.querySelector('#v421-gp'));assert.equal(d.querySelectorAll('dialog').length,1);w.DiarioTerminalInicio.close();assert(!d.querySelector('dialog'));}finally{dom.window.close()}
+});
