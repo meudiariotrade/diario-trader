@@ -212,6 +212,41 @@ Deno.serve(async(req:Request)=>{
    let v;try{v=JSON.parse(String(r.texto||'').replace(/^```json\s*|```$/g,''))}catch{return response(req,{erro:'A IA não retornou um resultado válido. Tente de novo.'},502)}
    return response(req,{modo,resultado:v,fontes:[...new Set(trechos.map((t:any)=>t.titulo_obra))],modelo:r.modelo||''});
   }
+  /* v1080: Central de Aprendizado — material didático estruturado (notícia, evento, livro ou pergunta livre).
+   * Usa os trechos da biblioteca do usuário como base conceitual quando existirem; números e fatos só da ENTRADA.
+   * O app guarda o resultado (Cloudflare) e não chama a IA de novo para o mesmo material. */
+  if(b.acao==='material'){
+   const tipo=['noticia','evento','livro','estudio'].includes(b.tipo)?b.tipo:'estudio';
+   const nivel=({ini:'iniciante',int:'intermediário',adv:'avançado'} as Record<string,string>)[b.nivel]||'iniciante';
+   const tema=short(b.tema,400),entrada=short(b.entrada,6000),obra=short(b.obra,200),formato=short(b.formato,40);
+   if(tema.length<3&&entrada.length<20)return response(req,{erro:'Escreva uma pergunta, um tema ou cole um texto.'},400);
+   const consulta=short((obra?obra+' ':'')+(tema||entrada),480);
+   const vector=await vetorDisponivel(consulta,'RETRIEVAL_QUERY').catch(()=>null);
+   const found=await db('rpc/buscar_biblioteca_hibrida',jwt,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consulta,query_embedding:vector,match_count:6,filtro_categoria:null})}).catch(()=>[]);
+   let trechos=(Array.isArray(found)?found:[]);
+   if(tipo==='livro'){const daObra=trechos.filter((t:any)=>String(t.titulo_obra||'')===obra);if(daObra.length)trechos=daObra;
+    if(!trechos.length)return response(req,{erro:'O Cérebro não tem trechos dessa obra sobre esse tópico. Importe o material primeiro.'},404);}
+   trechos=trechos.slice(0,6);
+   const ctx=trechos.map((t:any,i:number)=>'['+(i+1)+'] '+t.titulo_obra+(t.autor?' ('+t.autor+')':'')+': '+String(t.conteudo_chunk).slice(0,1000)).join('\n\n');
+   const REGRAS:Record<string,string>={
+    noticia:'A ENTRADA é uma notícia real. Explique o que aconteceu, por que aconteceu e quais mecanismos econômicos estão envolvidos. Separe FATOS (só o que está na entrada), INTERPRETAÇÕES e HIPÓTESES. Cenários sempre condicionais, com sinais de invalidação. Não invente números, consenso, cotações nem reação de mercado.',
+    evento:'A ENTRADA é um evento econômico da agenda (com dados divulgados, projeção e anterior quando houver). Explique o que é, quem divulga, por que importa, como interpretar, o que observar, e a abordagem ANTES, DURANTE e DEPOIS. Compare com projeção e dado anterior SOMENTE se estiverem na entrada. Uma ata explica uma decisão já tomada: não a trate como nova decisão. Não atribua a um próximo pregão efeitos já ocorridos.',
+    livro:'Monte uma aula fiel aos TRECHOS da obra indicada, com explicações próprias e sintéticas. Não reproduza o texto integralmente, não invente capítulos, citações nem ensinamentos. Se os trechos forem insuficientes, diga isso em "lacunas".',
+    estudio:'Responda ao pedido do usuário como material didático. Use os trechos como base conceitual quando ajudarem; se o tema exigir dados atuais que não estão na entrada, diga que não há dado em vez de inventar.'
+   };
+   const schema='{"titulo":"","resumo":"3 a 5 frases","fatos":[""],"interpretacoes":[""],"hipoteses":[""],"conceitos":[{"termo":"","definicao":""}],'+
+    '"mapa":{"centro":"","ramos":[{"titulo":"","sub":""}]},"slides":[{"titulo":"","texto":""}],"cenarios":[{"nome":"","condicao":"","efeitos":"","invalidacao":""}],'+
+    '"impactos":[{"mercado":"bolsa|dólar|juros|commodities|setor","efeito":""}],"observar":[""],"antes":"","durante":"","depois":"",'+
+    '"linha_do_tempo":[{"quando":"","fato":""}],"flash":[{"pergunta":"","resposta":""}],"quiz":[{"pergunta":"","alternativas":["","","",""],"correta":0,"explicacao":""}],"lacunas":""}';
+   const sys='Você é professor de economia e mercado financeiro do Diário Trader. Escreva em português do Brasil, claro, sem emojis, sem recomendação de compra ou venda e sem mencionar provedores ou modelos de IA. Responda SOMENTE com JSON válido.';
+   const prompt=REGRAS[tipo]+'\nNÍVEL: '+nivel+' (adapte vocabulário e profundidade).'+(formato?'\nFORMATO PRIORITÁRIO: '+formato+'.':'')+
+    '\nLimites: mapa com 4 a 8 ramos curtos; 5 a 9 slides com uma ideia cada; 2 a 3 cenários; 3 a 6 flashcards; 3 a 5 questões. Campos sem conteúdo podem ficar vazios.'+
+    '\nJSON: '+schema+'\n\nTEMA: '+(tema||'(ver entrada)')+(obra?'\nOBRA: '+obra:'')+(entrada?'\nENTRADA:\n'+entrada:'')+(ctx?'\n\nTRECHOS DA BIBLIOTECA:\n'+ctx:'');
+   const r=await gerarTexto(sys,prompt,{json:true,temp:0.3,ate:Date.now()+50000});
+   let v;try{v=JSON.parse(String(r.texto||'').replace(/^```json\s*|```$/g,''))}catch{return response(req,{erro:'A IA não retornou um material válido. Tente de novo.'},502)}
+   if(!v||typeof v!=='object'||!String(v.titulo||'').trim())return response(req,{erro:'Material incompleto. Tente de novo.'},502);
+   return response(req,{tipo,nivel:b.nivel||'ini',resultado:v,fontes:[...new Set(trechos.map((t:any)=>t.titulo_obra))]});
+  }
   /* v845: cobertura — quantos trechos por categoria e por obra, para mostrar onde falta material. */
   if(b.acao==='cobertura'){
    const rows=await db('conhecimento_trading?select=categoria,titulo_obra&limit=20000',jwt);
