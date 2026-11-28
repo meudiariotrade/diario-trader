@@ -8193,6 +8193,8 @@ html[data-v427-tema=claro] #v421-gp .gp-gold-cta{background:#E8C66D;color:#1F160
  }
 
  /* Compacta as barras internas do #v421-gp para sobrar máxima área para o Gráfico + OBV + Volume */
+ body.trmon.tpro-clean-chrome #app #v421-gp .t428-title,
+ body.trmon.tpro-clean-chrome #app #v421-gp .t428-range,
  body.trmon.tpro-clean-chrome #app #v421-gp .gp-navigation,
  body.trmon.tpro-clean-chrome #app #v421-gp .gp-bar3{display:none!important}
  body.trmon.tpro-clean-chrome #app #v421-gp .gp-head{
@@ -8202,8 +8204,18 @@ html[data-v427-tema=claro] #v421-gp .gp-gold-cta{background:#E8C66D;color:#1F160
  body.trmon.tpro-clean-chrome #app #v421-gp .gp-bar2{
   padding:3px 8px!important;background:#11151E!important;border-bottom:1px solid #1E2433!important;
  }
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-plot{
+  height:clamp(380px,49vh,560px)!important;min-height:380px!important;
+ }
  body.trmon.tpro-clean-chrome #app #v421-gp .gp-svg{
-  height:clamp(360px,46vh,560px)!important;min-height:360px!important;
+  width:100%!important;height:100%!important;min-height:380px!important;
+ }
+ /* Menu suspenso #bbg-menu flutuante (nunca empurra o gráfico para baixo!) */
+ body.trmon.tpro-clean-chrome #app #bbg-menu{
+  position:fixed!important;top:36px!important;left:72px!important;right:auto!important;
+  width:min(760px,calc(100vw - 96px))!important;max-height:72vh!important;overflow-y:auto!important;
+  z-index:600!important;background:#11151E!important;border:1px solid #D4A017!important;
+  border-radius:8px!important;box-shadow:0 20px 48px rgba(0,0,0,.68)!important;
  }
 }
 

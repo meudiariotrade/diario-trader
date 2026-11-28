@@ -34798,7 +34798,10 @@ function navReset(){
 function svg(){
   const iv=ivOf();
   const A=navInit(resample(bars(st.a,iv))),B=st.b?(isEcon(st.b)?bars(st.b,iv):resample(bars(st.b,iv))):[];
-  const W=720,H=360,L=56,R=62,T=14,Bm=40;const cw=W-L-R,chh=H-T-Bm;
+  const plotEl=doc.querySelector('#v421-gp .gp-plot');
+  const W=Math.max(720,Math.round(plotEl?.clientWidth||980));
+  const H=Math.max(360,Math.round(plotEl?.clientHeight||440));
+  const L=56,R=62,T=14,Bm=34;const cw=W-L-R,chh=H-T-Bm;
   if(A.length<2){
     const e=errOf(st.a,iv);const login=/conta|login|401/i.test(e)||g(()=>!SESS,false);
     return {html:`<div class="gp-empty"><b>Sem histórico de ${esc(name(st.a))} para ${esc(st.per)}.</b><span>${esc(e||'O app ainda não recebeu os candles deste ativo.')}</span>${login?'<button type="button" data-dt414-go="conta">Entrar na conta</button>':'<button type="button" data-gp="reload">Carregar histórico</button>'}</div>`,ok:false};

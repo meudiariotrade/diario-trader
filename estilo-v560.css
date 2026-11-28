@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 15331938c9391ec721d27ee8e40e40f10a6ca8937b62732437d65553c02c8ad6 */
+/* Gerado de src/app-theme.css · SHA256 b39e27e87a22c185a50869042b24ee18dac2094edc427ac9a8ddcd56fa69a5ae */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -8194,6 +8194,8 @@ html[data-v427-tema=claro] #v421-gp .gp-gold-cta{background:#E8C66D;color:#1F160
  }
 
  /* Compacta as barras internas do #v421-gp para sobrar máxima área para o Gráfico + OBV + Volume */
+ body.trmon.tpro-clean-chrome #app #v421-gp .t428-title,
+ body.trmon.tpro-clean-chrome #app #v421-gp .t428-range,
  body.trmon.tpro-clean-chrome #app #v421-gp .gp-navigation,
  body.trmon.tpro-clean-chrome #app #v421-gp .gp-bar3{display:none!important}
  body.trmon.tpro-clean-chrome #app #v421-gp .gp-head{
@@ -8203,7 +8205,17 @@ html[data-v427-tema=claro] #v421-gp .gp-gold-cta{background:#E8C66D;color:#1F160
  body.trmon.tpro-clean-chrome #app #v421-gp .gp-bar2{
   padding:3px 8px!important;background:#11151E!important;border-bottom:1px solid #1E2433!important;
  }
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-plot{
+  height:clamp(380px,49vh,560px)!important;min-height:380px!important;
+ }
  body.trmon.tpro-clean-chrome #app #v421-gp .gp-svg{
-  height:clamp(360px,46vh,560px)!important;min-height:360px!important;
+  width:100%!important;height:100%!important;min-height:380px!important;
+ }
+ /* Menu suspenso #bbg-menu flutuante (nunca empurra o gráfico para baixo!) */
+ body.trmon.tpro-clean-chrome #app #bbg-menu{
+  position:fixed!important;top:36px!important;left:72px!important;right:auto!important;
+  width:min(760px,calc(100vw - 96px))!important;max-height:72vh!important;overflow-y:auto!important;
+  z-index:600!important;background:#11151E!important;border:1px solid #D4A017!important;
+  border-radius:8px!important;box-shadow:0 20px 48px rgba(0,0,0,.68)!important;
  }
 }

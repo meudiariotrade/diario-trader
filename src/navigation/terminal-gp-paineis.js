@@ -9,7 +9,7 @@
   'use strict';
   if (root.DiarioTerminalGpPaineis) return;
 
-  const K_PREF = 'diario-gp-paineis-v1094';
+  const K_PREF = 'diario-gp-paineis-v1096';
   const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nf = (v, d = 2) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }));
   const fmtVol = v => {
@@ -440,7 +440,7 @@
     if (!t) return;
     e.preventDefault();
     if (t.dataset.gppTool) { pref.tool = t.dataset.gppTool; savePref(); sync(); return; }
-    if (t.dataset.gppToggle) { pref[t.dataset.gppToggle] = !pref[t.dataset.gppToggle]; savePref(); lastSig = ''; sync(); return; }
+    if (t.dataset.gppToggle) { pref[t.dataset.gppToggle] = !pref[t.dataset.gppToggle]; savePref(); lastSig = ''; sync(); if (t.dataset.gppToggle === 'sideOpen') requestAnimationFrame(() => root.DIARIO_GP421?.paint?.()); return; }
     if (t.dataset.gppBottoggle) { pref.bottomState = pref.bottomState === 'collapsed' ? 'partial' : 'collapsed'; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppTopside) { pref.topSideTab = t.dataset.gppTopside; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppNfilt) { pref.newsFilter = t.dataset.gppNfilt; savePref(); lastSig = ''; sync(); return; }
