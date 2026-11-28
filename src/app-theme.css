@@ -8295,3 +8295,14 @@ body.trmon #app #v421-gp .gp-sub-card{border:0;border-bottom:1px solid #1E232E;b
 }
 @media(max-width:860px){#v421-gp .gp-side-size{display:none}#v421-gp .gp-side-single .gp-ctx-tabs button,#v421-gp .gp-side-single .gp-side-x,#v421-gp .gp-monitor-pick{min-height:40px}#v421-gp .gp-side-single .gp-side-scroll{max-height:45vh}}
 html[data-v427-tema=claro] #v421-gp .gp-side-size select{background:#fff;color:#0F172A;border-color:#CBD5E1}
+
+/* v1100 — Macro Global: painel original WMAP ocupa a mesa dedicada. */
+html body.trmon #app .trm #bbg-wsbar .bbg-saved{min-width:130px;max-width:260px;background:#181C26;color:#E2E8F0;border:1px solid #262C3A;border-radius:4px;padding:3px 6px;font-size:11px}
+html body.trmon #app .trm.bbg-map-single #trgrid.pc{height:auto!important;min-height:0!important}
+html body.trmon #app .trm.bbg-map-single #trgrid.pc>.trp{position:relative!important;left:auto!important;top:auto!important;width:100%!important;height:auto!important;min-height:0!important}
+html body.trmon #app .trm.bbg-map-single #trgrid>.trp>.trpb{height:auto!important;max-height:none!important;overflow:visible!important}
+html body.trmon #app .trm.bbg-map-single .g9mw{min-width:0;gap:10px}
+html body.trmon #app .trm.bbg-map-single .g9map{width:100%;height:auto;max-height:65vh;display:block}
+@media(min-width:1100px){html body.trmon #app .trm.bbg-map-single .g9mw{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,27%);align-items:start}html body.trmon #app .trm.bbg-map-single .g9pais{min-width:0;overflow:auto;max-height:65vh}}
+@media(max-width:860px){html body.trmon #app .trm #bbg-wsbar .bbg-saved{font-size:16px;min-height:40px}}
+html[data-v427-tema=claro] body.trmon #app .trm #bbg-wsbar .bbg-saved{background:#fff;color:#0F172A;border-color:#CBD5E1}

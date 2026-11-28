@@ -7,3 +7,16 @@ test('diretório desktop: abre busca, encontra WMAP e executa comando sem substi
  const {JSDOM}=require('jsdom');const dom=new JSDOM('<!doctype html><body class="trmon tpro-clean-chrome"><main id="app"><div id="tf413"><div class="tf415-nav"><button data-tf415-nav="GP">Gráficos</button></div><div id="original">gráfico preservado</div></div></main></body>',{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true});
  try{const w=dom.window,d=w.document;const commands=[];w.matchMedia=()=>({matches:true});w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};w.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new w.Event('close'))};w.TRM={FN:{WMAP:'Mapa mundial interativo',ECO:'Agenda econômica'}};w.DiarioTerminalTools={run:c=>commands.push(c)};w.TraderTerminalV413={view:()=>{}};w.eval(read('terminal-inicio.js'));w.DiarioTerminalInicio.mount();w.DiarioTerminalInicio.open();const dialog=d.querySelector('.ti539-palette-dialog');assert(dialog?.open);assert(d.getElementById('original'));const input=dialog.querySelector('input');input.value='mapa mundial';input.dispatchEvent(new w.Event('input',{bubbles:true}));const item=dialog.querySelector('[data-ti539-item="WMAP"]');assert(item);item.click();assert.deepEqual(commands,['WMAP']);assert(!d.querySelector('.ti539-palette-dialog'));assert(d.getElementById('original'));}finally{dom.window.close()}
 });
+
+test('v1100: ambientes Pro isolam a mesa original e retornam ao workspace clássico',()=>{
+ const source=read('src/domains/core/17-fontes-e-balancos.js');const start=source.indexOf('  const proViews = '),end=source.indexOf('  function Be(E, P)',start);assert(start>0&&end>start);
+ const state={ws:'u1',wss:{u1:{n:'Mesa pessoal',p:['PETR4 G','TOP'],g:[{x:0,y:0,w:6,h:26},{x:6,y:0,w:6,h:26}]},tpro_macro:{n:'Nome reservado pelo usuário',p:['MON'],g:[{x:0,y:0,w:12,h:26}]}}};
+ const old=JSON.stringify(state.wss),e={foco:0,mob:0,max:-1};let renders=0,saves=0,advanced=false;
+ const ctx=vm.createContext({tab:'term',window:{TraderTerminalV413:{view:()=>{advanced=true;renders++}}},document:{body:{classList:{contains:()=>advanced}}},r:()=>state,e,a:(x,y,w,h)=>({x,y,w,h}),ue:{WMAP:{},GC:{},PESQ:{}},Pe:{},save:()=>saves++,render:()=>renders++});
+ vm.runInContext(source.slice(start,end)+'\nthis.open=openProWorkspace;',ctx);
+ assert(ctx.open('macro'));const id=state.ws;assert.notEqual(id,'tpro_macro');assert.deepEqual(Array.from(state.wss[id].p),['WMAP']);assert.equal(JSON.stringify({u1:state.wss.u1,tpro_macro:state.wss.tpro_macro}),old);
+ const count=Object.keys(state.wss).length;assert(ctx.open('macro'));assert.equal(Object.keys(state.wss).length,count);assert.equal(renders,1);
+ assert(ctx.open('eco'));assert.deepEqual(Array.from(state.wss[state.ws].p),['GC']);
+ assert(ctx.open('classic'));assert.equal(state.ws,'u1');assert.equal(JSON.stringify({u1:state.wss.u1,tpro_macro:state.wss.tpro_macro}),old);
+ assert(ctx.open('saved',id));assert.equal(state.ws,id);assert(!ctx.open('saved','ausente'));assert.equal(saves,4);
+});

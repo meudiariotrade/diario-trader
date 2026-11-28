@@ -49,6 +49,7 @@
  function execute(item){
   closePalette();
   if(item.mode){nav(item.mode);return}
+  if(item.code==='WMAP'&&root.DiarioTerminalBBG?.openWorkspace?.('macro'))return;
   const A=root.TerminalAcoes;if(item.selector&&A?.disponivel(item.id)){if(item.group===3)panels();A.executar(item.id);return}
   panels();
   if(item.selector){const button=source(item.selector);if(button){button.click();return}}
