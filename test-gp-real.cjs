@@ -166,6 +166,23 @@ async function run(){
  assert(root.querySelector('.gp-pro-subs svg[aria-label="OBV"]'),'OBV também no intradiário com candles disponíveis');
  w.DiarioTerminalGpPaineis.sync();
  assert.equal(root.querySelectorAll('.gp-pro-stage').length,1);
+ // Desenhos no próprio SVG, com persistência por ativo e período.
+ w.DIARIO_V421.set({per:'1A',freq:'D',b:''});
+ const drawing=w.DIARIO_GP421.drawing;
+ assert(drawing.select('trend'));
+ pointer('pointerdown',100,100,21);pointer('pointerup',100,100,21);
+ pointer('pointerdown',350,160,22);pointer('pointerup',350,160,22);
+ assert.equal(root.querySelectorAll('[data-gp-drawing="trend"]').length,1);
+ const persisted=JSON.parse(w.localStorage.getItem('diario-gp-draw-v1098:IBOV|1d|D'));
+ assert.equal(persisted.length,1);assert(persisted[0].points.every(p=>p.t>0&&p.p>0));
+ click('zin');assert.equal(root.querySelectorAll('[data-gp-drawing="trend"]').length,1);
+ assert(drawing.action('undo'));assert.equal(root.querySelectorAll('[data-gp-drawing="trend"]').length,0);
+ assert(drawing.action('redo'));assert.equal(root.querySelectorAll('[data-gp-drawing="trend"]').length,1);
+ w.DIARIO_V421.set({a:'SPX'});assert.equal(drawing.state().count,0);
+ w.DIARIO_V421.set({a:'IBOV'});assert.equal(drawing.state().count,1);
+ assert(drawing.select('projection'));
+ for(const [i,x,y] of [[31,100,170],[32,230,100],[33,320,145]]){pointer('pointerdown',x,y,i);pointer('pointerup',x,y,i)}
+ assert.equal(root.querySelectorAll('[data-gp-drawing="projection"] line').length,6);
  assert.equal(err.length,0,'Sem erros inesperados de DOM: '+err.join('; '));
  console.log('✅ GP principal real: controles visíveis, dados históricos, preço, tempo, zoom, reset, toque e integração do bundle v522.');
  w.close();
