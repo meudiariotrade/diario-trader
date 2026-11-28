@@ -189,14 +189,22 @@
  }
 
  /* ---------- montagem ---------- */
- let fila=false;
+ let fila=false,autoGpDone=false;
  function monta(){
   fila=false;registra();
   const on=noTerminal(),a=app(),trm=on?a?.querySelector('.trm'):null;
   const full=on&&cheia();if(doc.body.classList.contains('bbg-full')!==full)doc.body.classList.toggle('bbg-full',full);
+  const clean=on&&!root.DIARIO_DEMO;
+  if(doc.body.classList.contains('tpro-clean-chrome')!==clean)doc.body.classList.toggle('tpro-clean-chrome',clean);
   if(!trm){if(menu){menu=null;doc.getElementById('bbg-menu')?.remove()}return}
   if(!trm.classList.contains('bbg'))trm.classList.add('bbg');
   teclas(trm);status(trm);if(menu&&!doc.getElementById('bbg-menu'))desenhaMenu();
+  // Seção 7: Ao abrir o Terminal (fora de demo/testes), iniciar diretamente em Gráfico Pro (GP)
+  if(clean&&!autoGpDone){
+   autoGpDone=true;
+   const gpBtn=trm.querySelector('[data-tf415-nav="GP"]');
+   if(gpBtn&&!trm.querySelector('#v421-gp')?.offsetParent)setTimeout(()=>gpBtn.click(),40);
+  }
  }
  const agenda=()=>{if(!fila){fila=true;requestAnimationFrame(monta)}};
 

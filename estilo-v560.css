@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 0611dfe05d442eef08883beaa9cedc4c3f574c41b900f62b624472aef02a0f47 */
+/* Gerado de src/app-theme.css · SHA256 15331938c9391ec721d27ee8e40e40f10a6ca8937b62732437d65553c02c8ad6 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -8167,4 +8167,43 @@ html[data-v427-tema=claro] #v421-gp .gp-gold-cta{background:#E8C66D;color:#1F160
  }
  #v421-gp .gp-bot-cta{margin-left:0;width:100%}
  #v421-gp .gp-bot-cta .gp-gold-cta{width:100%}
+}
+
+/* ============================================================================
+   v1095 — ELIMINA BARRAS EMPILHADAS NO TOPO DO TERMINAL (DE 8 BARRAS PARA 2!)
+   Ativo em body.tpro-clean-chrome (somente aba Terminal, fora de demo/testes)
+   ============================================================================ */
+@media(min-width:861px){
+ /* Remove ticker duplicado (#btop / #trtape), barra de contexto redundante (#ctx-barra),
+    cabeçalho geral duplicado (#dt393-global-head) e linha redundante (.tf415-nav) */
+ body.trmon.tpro-clean-chrome #btop,
+ body.trmon.tpro-clean-chrome #ctx-barra,
+ body.trmon.tpro-clean-chrome #dt393-global-head,
+ body.trmon.tpro-clean-chrome #app #trtape,
+ body.trmon.tpro-clean-chrome #app #tf413 > .tf415-nav{display:none!important}
+
+ body.trmon.tpro-clean-chrome #app{padding-top:0!important;margin-top:0!important}
+ body.trmon.tpro-clean-chrome #app .trm{margin-top:0!important;border-top:0!important}
+
+ /* Remove o bloco laranja gritante "DIÁRIO TERMINAL" na .trbar do Terminal Clássico */
+ html body.trmon.tpro-clean-chrome #app .trm .trbar .trlogo{
+  background:transparent!important;color:#D4A017!important;border:0!important;padding:0 6px!important;
+ }
+ html body.trmon.tpro-clean-chrome #app .trm .trbar .trlogo b{
+  color:#E6EAF2!important;-webkit-text-fill-color:#E6EAF2!important;
+ }
+
+ /* Compacta as barras internas do #v421-gp para sobrar máxima área para o Gráfico + OBV + Volume */
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-navigation,
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-bar3{display:none!important}
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-head{
+  padding:4px 10px!important;border-bottom:1px solid #1E2433!important;background:#0F131B!important;
+ }
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-bar1,
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-bar2{
+  padding:3px 8px!important;background:#11151E!important;border-bottom:1px solid #1E2433!important;
+ }
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-svg{
+  height:clamp(360px,46vh,560px)!important;min-height:360px!important;
+ }
 }

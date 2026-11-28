@@ -8168,6 +8168,46 @@ html[data-v427-tema=claro] #v421-gp .gp-gold-cta{background:#E8C66D;color:#1F160
  #v421-gp .gp-bot-cta .gp-gold-cta{width:100%}
 }
 
+/* ============================================================================
+   v1095 — ELIMINA BARRAS EMPILHADAS NO TOPO DO TERMINAL (DE 8 BARRAS PARA 2!)
+   Ativo em body.tpro-clean-chrome (somente aba Terminal, fora de demo/testes)
+   ============================================================================ */
+@media(min-width:861px){
+ /* Remove ticker duplicado (#btop / #trtape), barra de contexto redundante (#ctx-barra),
+    cabeçalho geral duplicado (#dt393-global-head) e linha redundante (.tf415-nav) */
+ body.trmon.tpro-clean-chrome #btop,
+ body.trmon.tpro-clean-chrome #ctx-barra,
+ body.trmon.tpro-clean-chrome #dt393-global-head,
+ body.trmon.tpro-clean-chrome #app #trtape,
+ body.trmon.tpro-clean-chrome #app #tf413 > .tf415-nav{display:none!important}
+
+ body.trmon.tpro-clean-chrome #app{padding-top:0!important;margin-top:0!important}
+ body.trmon.tpro-clean-chrome #app .trm{margin-top:0!important;border-top:0!important}
+
+ /* Remove o bloco laranja gritante "DIÁRIO TERMINAL" na .trbar do Terminal Clássico */
+ html body.trmon.tpro-clean-chrome #app .trm .trbar .trlogo{
+  background:transparent!important;color:#D4A017!important;border:0!important;padding:0 6px!important;
+ }
+ html body.trmon.tpro-clean-chrome #app .trm .trbar .trlogo b{
+  color:#E6EAF2!important;-webkit-text-fill-color:#E6EAF2!important;
+ }
+
+ /* Compacta as barras internas do #v421-gp para sobrar máxima área para o Gráfico + OBV + Volume */
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-navigation,
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-bar3{display:none!important}
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-head{
+  padding:4px 10px!important;border-bottom:1px solid #1E2433!important;background:#0F131B!important;
+ }
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-bar1,
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-bar2{
+  padding:3px 8px!important;background:#11151E!important;border-bottom:1px solid #1E2433!important;
+ }
+ body.trmon.tpro-clean-chrome #app #v421-gp .gp-svg{
+  height:clamp(360px,46vh,560px)!important;min-height:360px!important;
+ }
+}
+
+
 
 
 
