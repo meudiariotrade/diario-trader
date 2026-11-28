@@ -24387,13 +24387,14 @@ try {
       GRUPOS596 = {
         est: ["est", "foco", "reg", "ciclo", "edital", "conq"],
         aul: ["aul", "playlists"],
-        liv: ["liv", "cnpi", "fac", "pl", "pr", "resumos", "eco"],
+        liv: ["liv", "cnpi", "fac", "pl", "pr", "resumos", "eco", "econ"],
         desemp: ["desemp", "sim", "treino", "ing"],
         rpy: ["rpy"],
       },
       SUB596 = {
         est: [["est", "← Hoje"], ["foco", "Modo foco"], ["reg", "Registrar estudo"], ["ciclo", "Ciclo"]],
-        liv: [["liv", "Livros"], ["pl", "Planos de leitura"], ["pr", "Prompts"], ["eco", "Laboratório"]],
+        /* v1079: Central de Aprendizado — trilha "Economia do zero" (iniciante como padrão). */
+        liv: [["liv", "Livros"], ["econ", "Economia"], ["pl", "Planos de leitura"], ["pr", "Prompts"], ["eco", "Laboratório"]],
         /* v597: Inglês (trilha estilo Duolingo) separado do treino técnico de mercado. */
         desemp: [["desemp", "Progresso"], ["sim", "Simulado CNPI-T"], ["treino", "Treino de mercado"], ["ing", "Inglês"]],
       };
@@ -24707,7 +24708,7 @@ try {
         </section>` : ""}
       </section>`
           : "";
-      const h2Est = w === "est" ? "" : `<header><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulados", juros: "Juros", foco: "Foco", treino: "Treino", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de mercado", eco: "Laboratório de Economia", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas" }[w] || "Minha biblioteca")}</h2></header>`;
+      const h2Est = w === "est" ? "" : `<header><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulados", juros: "Juros", foco: "Foco", treino: "Treino", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de mercado", eco: "Laboratório de Economia", econ: "Economia do zero", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas" }[w] || "Minha biblioteca")}</h2></header>`;
       return `<div class="dt393-page dt397-studies dt399-studies dt-est-interno" data-vista="${c(w)}" aria-label="Central de Estudos">
       <div class="dt401-category-shell v596-shell">
         <nav class="dt397-category" aria-label="Seções de Estudos">${wt()}</nav>
@@ -46442,6 +46443,657 @@ const css=[
 ].join('\n');
 const style=document.createElement('style');style.id='eco-quant-style-v684';style.textContent=css;document.head.appendChild(style);
 })();
+/* v1079 — Central de Aprendizado · Economia do zero.
+ * Conteúdo curado e estático (sem IA a cada acesso): conceitos estáveis, sem números de mercado do dia.
+ * Fatos institucionais citados (quem divulga, periodicidade, mandato) seguem as fontes oficiais
+ * (BCB, IBGE, Tesouro Nacional, Federal Reserve, BLS, BEA). Exemplos são didáticos, não previsões.
+ * Cada tema: conceito, por que importa, exemplo do dia a dia e impacto no mercado, em três níveis;
+ * mapa mental, flashcards, questionário e glossário.
+ */
+;(function(w){
+'use strict';
+if(w.CentralEcoConteudo)return;
+const MODULOS=[
+ ['fund','Fundamentos','Escassez, mercado, preços e o tamanho da economia.'],
+ ['moeda','Moeda e juros','Selic, juros futuros, crédito e câmbio.'],
+ ['bc','Bancos centrais','Copom, Fed, mandatos e comunicação.'],
+ ['ind','Indicadores','Os números que movem expectativas.'],
+ ['pol','Política econômica','Orçamento, dívida e risco fiscal.'],
+ ['glob','Mercado global','Treasuries, emergentes, ciclos e o elo com a bolsa.']
+];
+const T=[];
+const tema=(o)=>T.push(o);
+
+tema({id:'micro-macro',mod:'fund',titulo:'Microeconomia e macroeconomia',
+ um:'Micro estuda as decisões de famílias e empresas; macro estuda a economia inteira: produção, inflação, juros e emprego.',
+ niveis:{
+  ini:{conceito:'Microeconomia olha para escolhas individuais: quanto uma família consome, quanto uma empresa produz, como um preço se forma em um mercado específico. Macroeconomia olha para o conjunto do país: o total produzido (PIB), a alta geral de preços (inflação), os juros básicos e o nível de emprego.',
+   importa:'O investidor usa as duas lentes: a micro para entender uma empresa e seu setor; a macro para entender o ambiente que afeta todas as empresas ao mesmo tempo.',
+   exemplo:'O preço do pão na padaria do bairro é uma questão micro. A alta média dos preços de alimentos no país inteiro, medida pela inflação, é uma questão macro.',
+   mercado:'Resultados de uma empresa (micro) explicam por que uma ação sobe mais que outra; juros e inflação (macro) explicam por que a bolsa inteira pode subir ou cair junto.'},
+  int:{conceito:'A micro trabalha com oferta, demanda, custos, concorrência e incentivos. A macro trabalha com agregados: consumo, investimento, gasto do governo, exportações líquidas, moeda e expectativas.',
+   importa:'Choques macro (juros, câmbio) mudam custos e demanda de todos os setores, mas com intensidades diferentes: varejo e construção costumam ser mais sensíveis a juros que exportadoras.',
+   exemplo:'Uma alta de juros encarece o crediário (efeito macro) e muda a estratégia de preço de uma rede varejista (resposta micro).',
+   mercado:'Análise top-down começa pela macro e desce para setores e empresas; bottom-up começa pela empresa. Os dois caminhos se complementam.'},
+  adv:{conceito:'Modelos macro modernos têm fundamentos micro: agentes otimizam sob restrições e expectativas. Por isso, mudanças de regra (por exemplo, de política monetária) alteram o comportamento dos agentes.',
+   importa:'Relações históricas podem quebrar quando o regime muda; usar uma correlação do passado sem entender o mecanismo é arriscado.',
+   exemplo:'Uma regra fiscal crível pode reduzir prêmios de risco antes mesmo de qualquer corte de gasto acontecer, porque muda expectativas.',
+   mercado:'Preços de ativos refletem expectativas sobre o futuro; o que move o preço é a diferença entre o que acontece e o que já era esperado.'}},
+ mapa:{centro:'Micro x Macro',ramos:[['Micro','Famílias e empresas'],['Macro','O país inteiro'],['Preços','Mercados específicos'],['Agregados','PIB, inflação, juros'],['Investidor','Empresa e ambiente'],['Elo','Juros afetam setores']]},
+ flash:[['O que a microeconomia estuda?','Decisões de famílias e empresas e a formação de preços em mercados específicos.'],['O que a macroeconomia estuda?','A economia como um todo: produção, inflação, juros, emprego e contas externas.'],['O que é análise top-down?','Começar pelo cenário macro, depois setores e, por fim, empresas.']],
+ quiz:[['A inflação média do país é tema de:',['Microeconomia','Macroeconomia','Contabilidade','Nenhuma'],1,'Inflação é um agregado: mede a alta geral de preços, não de um único produto.'],
+  ['Qual exemplo é microeconômico?',['Taxa de desemprego','PIB do trimestre','Preço de um produto em uma cidade','Selic'],2,'O preço de um produto específico é formado em um mercado específico: tema micro.']],
+ glossario:[['Agregado','Soma de muitos valores individuais, como o PIB.'],['Top-down','Análise que parte do cenário geral para o particular.']]});
+
+tema({id:'oferta-demanda',mod:'fund',titulo:'Oferta e demanda',
+ um:'O preço tende a subir quando muita gente quer comprar e há pouco para vender, e a cair no caso contrário.',
+ niveis:{
+  ini:{conceito:'Demanda é quanto as pessoas querem e podem comprar a cada preço. Oferta é quanto os produtores querem vender a cada preço. O encontro das duas forma o preço de equilíbrio.',
+   importa:'Quase todo preço da economia, de um tomate a uma ação, responde ao equilíbrio entre quem compra e quem vende.',
+   exemplo:'Na entressafra, há menos frutas à venda; com a mesma procura, o preço sobe na feira.',
+   mercado:'Na bolsa, mais ordens de compra que de venda a um preço levam o preço para cima até encontrar vendedores.'},
+  int:{conceito:'Mudanças de preço movem a quantidade ao longo da curva; mudanças de renda, gostos, custos ou tecnologia deslocam a curva inteira. Elasticidade mede quanto a quantidade reage ao preço.',
+   importa:'Produtos de demanda pouco elástica (combustível, energia) repassam alta de custos com mais facilidade.',
+   exemplo:'Uma geada que reduz a safra de café desloca a oferta para a esquerda: o preço sobe e a quantidade negociada cai.',
+   mercado:'Empresas com poder de preço tendem a proteger margens em períodos de custos altos; isso aparece nos resultados trimestrais.'},
+  adv:{conceito:'Em mercados com expectativas, o preço de hoje incorpora a oferta e a demanda esperadas no futuro. Estoques e contratos futuros ligam os dois momentos.',
+   importa:'Um choque esperado já pode estar no preço; o efeito novo vem da surpresa em relação ao esperado.',
+   exemplo:'Se a quebra de safra já era prevista, a confirmação do número pode mover pouco o preço do contrato futuro.',
+   mercado:'Commodities reagem a estoques, câmbio e juros; ações de produtoras e de consumidoras da commodity podem andar em sentidos opostos.'}},
+ mapa:{centro:'Oferta e demanda',ramos:[['Demanda','Quem quer comprar'],['Oferta','Quem quer vender'],['Equilíbrio','Preço que fecha o mercado'],['Choques','Deslocam as curvas'],['Elasticidade','Reação ao preço'],['Mercado','Livro de ofertas']]},
+ flash:[['O que desloca a curva de demanda?','Renda, gostos, preço de substitutos e expectativas, e não o próprio preço.'],['O que é elasticidade-preço?','Quanto a quantidade demandada muda quando o preço muda.'],['Quebra de safra afeta qual curva?','A oferta: ela se desloca para a esquerda.']],
+ quiz:[['Uma seca reduz a produção de soja. O efeito típico é:',['Preço cai','Preço sobe','Nada muda','Demanda some'],1,'Menos oferta com a mesma demanda tende a elevar o preço.'],
+  ['Demanda pouco elástica significa que:',['Quantidade reage muito ao preço','Quantidade reage pouco ao preço','O produto é de luxo','Não há oferta'],1,'Inelástica: mesmo com preço maior, a quantidade comprada cai pouco.']],
+ glossario:[['Equilíbrio','Preço em que quantidade ofertada e demandada se igualam.'],['Elasticidade','Sensibilidade da quantidade a mudanças de preço.']]});
+
+tema({id:'inflacao',mod:'fund',titulo:'Inflação e deflação',
+ um:'Inflação é a alta generalizada e persistente dos preços; deflação é a queda generalizada. Ambas mudam o poder de compra do dinheiro.',
+ niveis:{
+  ini:{conceito:'Inflação é quando os preços em geral sobem ao longo do tempo, e o mesmo dinheiro compra menos. Deflação é o contrário: os preços em geral caem. No Brasil, a inflação oficial é medida pelo IPCA, calculado pelo IBGE.',
+   importa:'A inflação corrói salários e economias que não rendem acima dela; por isso o rendimento real (descontada a inflação) é o que importa.',
+   exemplo:'Se a compra do mês custava R$ 1.000 e um ano depois custa R$ 1.050, os preços dessa cesta subiram 5%.',
+   mercado:'Inflação alta costuma levar o Banco Central a subir juros, o que pressiona ações e títulos prefixados; inflação em queda abre espaço para cortes.'},
+  int:{conceito:'Pode vir de demanda aquecida, de choques de custo (energia, alimentos, câmbio) ou de expectativas que se autoalimentam por indexação de contratos. Núcleos de inflação tiram itens voláteis para mostrar a tendência.',
+   importa:'O Banco Central reage mais à inflação persistente e às expectativas do que a choques passageiros.',
+   exemplo:'Uma alta forte da gasolina sobe o índice do mês, mas o núcleo pode seguir estável se o choque não se espalhar.',
+   mercado:'Títulos atrelados à inflação (NTN-B, Tesouro IPCA+) protegem o poder de compra; prefixados sofrem quando a inflação surpreende para cima.'},
+  adv:{conceito:'Deflação persistente pode ser perigosa: consumidores adiam compras, o valor real das dívidas sobe e a atividade enfraquece. Inflação muito alta desorganiza preços relativos e contratos.',
+   importa:'Ancorar expectativas é o principal ativo de um banco central; desancoragem exige juros mais altos por mais tempo.',
+   exemplo:'Quando as projeções do Focus para anos à frente se afastam da meta, o Copom tende a endurecer a comunicação.',
+   mercado:'A curva de juros embute inflação esperada; a diferença entre prefixado e IPCA+ de mesmo prazo é a inflação implícita.'}},
+ mapa:{centro:'Inflação',ramos:[['O que é','Alta geral de preços'],['Quem mede','IBGE (IPCA)'],['Causas','Demanda, custos, expectativas'],['Deflação','Queda geral de preços'],['Banco Central','Juros como resposta'],['Mercados','Prefixados e IPCA+']]},
+ flash:[['Qual é o índice oficial de inflação no Brasil?','O IPCA, calculado pelo IBGE.'],['O que é rendimento real?','O rendimento descontada a inflação do período.'],['O que é núcleo de inflação?','Medida que reduz o peso de itens voláteis para mostrar a tendência.'],['O que é inflação implícita?','A diferença entre a taxa prefixada e a taxa real de títulos de mesmo prazo.']],
+ quiz:[['Se um investimento rende 10% e a inflação é 6%, o ganho real aproximado é:',['16%','4%','10%','6%'],1,'Aproximadamente 10% − 6% = 4% (o cálculo exato é 1,10/1,06 − 1 ≈ 3,8%).'],
+  ['Inflação alta e persistente costuma levar o Banco Central a:',['Cortar juros','Subir ou manter juros altos','Imprimir dinheiro','Fechar a bolsa'],1,'Juros mais altos reduzem a demanda e ajudam a trazer a inflação para a meta.'],
+  ['Por que deflação persistente preocupa?',['Porque tudo fica barato','Porque adia consumo e aumenta o peso real das dívidas','Porque eleva salários','Não preocupa'],1,'Se os preços vão cair, as pessoas adiam compras; dívidas ficam mais pesadas em termos reais.']],
+ glossario:[['IPCA','Índice de Preços ao Consumidor Amplo, do IBGE.'],['Núcleo','Medida de inflação que reduz o efeito de itens voláteis.'],['Juro real','Juro descontada a inflação.']]});
+
+tema({id:'pib-emprego',mod:'fund',titulo:'PIB e desemprego',
+ um:'O PIB mede tudo o que o país produz em um período; o desemprego mede quem procura trabalho e não encontra.',
+ niveis:{
+  ini:{conceito:'PIB é o valor de todos os bens e serviços finais produzidos no país em um período. No Brasil, é divulgado pelo IBGE a cada trimestre. A taxa de desemprego é a parcela das pessoas que procuram trabalho e não encontram; no Brasil vem da PNAD Contínua, também do IBGE.',
+   importa:'PIB em alta costuma significar mais vendas e lucros para as empresas; desemprego baixo sustenta o consumo.',
+   exemplo:'Se fábricas produzem mais, lojas vendem mais e serviços crescem no trimestre, o PIB tende a subir.',
+   mercado:'Crescimento forte favorece setores ligados ao consumo e ao crédito, mas, se vier com inflação, pode levar a juros mais altos.'},
+  int:{conceito:'Pela ótica da demanda, o PIB soma consumo das famílias, investimento, gasto do governo e exportações menos importações. O mercado de trabalho tende a reagir com atraso ao ciclo.',
+   importa:'Economia muito aquecida, com desemprego muito baixo, pressiona salários e inflação; economia fraca reduz pressões de preço.',
+   exemplo:'Uma alta do investimento em máquinas sinaliza aumento de capacidade produtiva futura.',
+   mercado:'Bancos e varejo são sensíveis ao ciclo; exportadoras dependem mais do crescimento mundial e do câmbio.'},
+  adv:{conceito:'Hiato do produto é a diferença entre o PIB efetivo e o potencial (o que se produziria sem gerar pressão inflacionária). Não é observado diretamente: é estimado e revisado.',
+   importa:'Bancos centrais usam o hiato para calibrar juros; revisões de PIB podem mudar a leitura do ciclo.',
+   exemplo:'Um PIB acima do esperado pode ser lido como hiato mais positivo e, portanto, menos espaço para cortes de juros.',
+   mercado:'Notícia boa de atividade pode ser ruim para a bolsa no curto prazo se elevar a expectativa de juros.'}},
+ mapa:{centro:'PIB e emprego',ramos:[['PIB','Tudo o que se produz'],['Quem divulga','IBGE, trimestral'],['Componentes','C + I + G + X − M'],['Desemprego','PNAD Contínua'],['Hiato','Efetivo x potencial'],['Mercado','Ciclo e setores']]},
+ flash:[['Quem divulga o PIB do Brasil?','O IBGE, trimestralmente.'],['De onde vem a taxa de desemprego no Brasil?','Da PNAD Contínua, do IBGE.'],['O que é hiato do produto?','Diferença entre o PIB efetivo e o potencial, estimada.']],
+ quiz:[['Qual componente NÃO entra na soma do PIB pela demanda?',['Consumo das famílias','Investimento','Importações somadas','Gasto do governo'],2,'As importações são subtraídas, não somadas: PIB = C + I + G + X − M.'],
+  ['Um PIB muito forte pode ser ruim para a bolsa no curto prazo porque:',['Reduz lucros','Pode elevar a expectativa de juros','Aumenta o desemprego','Derruba o dólar sempre'],1,'Atividade forte pode pressionar a inflação e adiar cortes de juros.']],
+ glossario:[['PIB','Produto Interno Bruto.'],['PNAD Contínua','Pesquisa do IBGE sobre o mercado de trabalho.'],['Hiato do produto','Distância entre produção efetiva e potencial.']]});
+
+tema({id:'selic',mod:'moeda',titulo:'Selic e juros futuros',
+ um:'A Selic é a taxa básica de juros do Brasil, definida pelo Copom. Os juros futuros mostram o que o mercado espera para os juros adiante.',
+ niveis:{
+  ini:{conceito:'A meta da Selic é a taxa básica de juros da economia brasileira. Ela é definida pelo Copom, o Comitê de Política Monetária do Banco Central, e serve de referência para empréstimos, financiamentos e investimentos de renda fixa.',
+   importa:'Quando a Selic sobe, crédito fica mais caro e a renda fixa paga mais; quando cai, o crédito barateia e investimentos de risco ficam relativamente mais atrativos.',
+   exemplo:'Juros mais altos tendem a encarecer empréstimos e podem reduzir consumo e inflação ao longo do tempo.',
+   mercado:'A expectativa para a Selic afeta bolsa, câmbio e títulos; empresas endividadas e de crescimento são mais sensíveis.'},
+  int:{conceito:'Os contratos de DI futuro (negociados na B3) mostram as taxas esperadas para vários prazos; juntos formam a curva de juros. Juro nominal menos inflação esperada é o juro real.',
+   importa:'A curva antecipa o ciclo: se o mercado espera cortes, as taxas de prazo curto caem antes da decisão.',
+   exemplo:'Se o DI de um ano cai bastante antes da reunião, parte do corte esperado já está no preço.',
+   mercado:'Inclinação da curva (diferença entre longos e curtos) reflete crescimento, inflação esperada e risco fiscal.'},
+  adv:{conceito:'A transmissão da política monetária passa por crédito, câmbio, preços de ativos e expectativas, com defasagens que podem durar vários trimestres.',
+   importa:'Por causa das defasagens, o Copom decide olhando para a inflação projetada no horizonte relevante, não só para o dado do mês.',
+   exemplo:'Um choque fiscal pode elevar juros longos mesmo com a Selic parada: é o prêmio de risco subindo.',
+   mercado:'Taxas reais longas altas pesam no valor presente de fluxos de caixa distantes, afetando o preço de ações de crescimento.'}},
+ mapa:{centro:'SELIC',ramos:[['O que é','Taxa básica de juros'],['Quem decide','Copom / Banco Central'],['Quando sobe','Pressões inflacionárias'],['Quando cai','Inflação e atividade fracas'],['Economia real','Crédito e consumo'],['Mercados','Bolsa, câmbio e renda fixa']]},
+ flash:[['Quem define a meta da Selic?','O Copom, do Banco Central do Brasil.'],['Onde são negociados os juros futuros no Brasil?','Nos contratos de DI futuro, na B3.'],['O que é juro real?','Juro nominal descontada a inflação esperada.'],['O que é curva de juros?','O conjunto das taxas para diferentes prazos.']],
+ quiz:[['Se o mercado espera corte de Selic, o DI de prazo curto tende a:',['Subir antes','Cair antes da decisão','Ficar parado até a decisão','Deixar de existir'],1,'O mercado antecipa: as taxas curtas incorporam a expectativa antes da reunião.'],
+  ['Juros longos podem subir com a Selic parada por causa de:',['Prêmio de risco fiscal','Feriado','Dividendos','Câmbio fixo'],0,'Incerteza fiscal eleva o prêmio exigido nos prazos longos.']],
+ glossario:[['Copom','Comitê de Política Monetária do Banco Central.'],['DI futuro','Contrato da B3 que reflete juros esperados.'],['Curva de juros','Taxas para vários prazos.']]});
+
+tema({id:'cambio',mod:'moeda',titulo:'Câmbio e dólar',
+ um:'Câmbio é o preço de uma moeda em outra. O dólar sobe ou desce conforme fluxos de dinheiro, juros e risco.',
+ niveis:{
+  ini:{conceito:'A taxa de câmbio diz quantos reais custa um dólar. No Brasil o câmbio é flutuante: o preço muda com a procura e a oferta de dólares.',
+   importa:'O dólar afeta preços de combustíveis, eletrônicos, alimentos e insumos; também muda a receita de exportadoras e o custo de importadoras.',
+   exemplo:'Com o dólar mais caro, uma viagem ao exterior e produtos importados ficam mais caros em reais.',
+   mercado:'Dólar em alta tende a favorecer exportadoras (receita em dólar) e prejudicar empresas com dívida ou custos em dólar.'},
+  int:{conceito:'Juros internos mais altos que os externos atraem capital (operações de carry), o que tende a valorizar o real; aversão a risco global e incerteza fiscal fazem o contrário.',
+   importa:'Câmbio depreciado pode pressionar a inflação (repasse cambial), influenciando o Banco Central.',
+   exemplo:'Um aumento de juros nos EUA pode tornar o dólar mais atrativo e pressionar moedas emergentes.',
+   mercado:'No Brasil, o dólar futuro (WDO/DOL) é negociado na B3; o índice DXY mede o dólar contra moedas fortes.'},
+  adv:{conceito:'A paridade de juros relaciona o diferencial de juros com o câmbio a termo; desvios refletem prêmio de risco. O Banco Central pode intervir com swaps cambiais e leilões, sem fixar o preço.',
+   importa:'O câmbio é canal de transmissão relevante em economias abertas: afeta inflação, balança comercial e balanço das empresas.',
+   exemplo:'Um choque de aversão global pode depreciar o real mesmo com fundamentos domésticos estáveis.',
+   mercado:'Exportadoras de commodities combinam efeito do câmbio com o preço internacional do produto; os dois podem se compensar.'}},
+ mapa:{centro:'Câmbio',ramos:[['O que é','Preço de uma moeda'],['Regime','Flutuante no Brasil'],['Juros','Diferencial atrai capital'],['Risco','Aversão global e fiscal'],['Inflação','Repasse cambial'],['Empresas','Exportadoras x importadoras']]},
+ flash:[['O que é câmbio flutuante?','Regime em que o preço da moeda é definido pelo mercado.'],['O que é repasse cambial?','A transmissão da variação do câmbio para os preços internos.'],['O que é o DXY?','Índice do dólar contra uma cesta de moedas fortes.']],
+ quiz:[['Dólar em alta tende a beneficiar:',['Importadoras','Exportadoras com receita em dólar','Empresas com dívida em dólar','Turistas brasileiros'],1,'A receita em dólar vale mais reais quando o dólar sobe.'],
+  ['Juros domésticos bem acima dos externos tendem a:',['Valorizar a moeda local, tudo mais constante','Desvalorizar sempre','Não afetar','Fixar o câmbio'],0,'O diferencial atrai capital, aumentando a oferta de dólares.']],
+ glossario:[['Carry','Ganhar com o diferencial de juros entre moedas.'],['Swap cambial','Instrumento usado pelo BC para oferecer proteção cambial.'],['WDO','Minicontrato de dólar futuro na B3.']]});
+
+tema({id:'copom-fed',mod:'bc',titulo:'Copom e Fed',
+ um:'O Copom decide os juros no Brasil; o FOMC, do Federal Reserve, decide os juros nos EUA. Os dois se comunicam por decisão, comunicado e ata.',
+ niveis:{
+  ini:{conceito:'O Copom reúne-se oito vezes por ano para definir a meta da Selic. Nos EUA, o FOMC (comitê do Federal Reserve) também tem oito reuniões regulares por ano e define a faixa dos Fed Funds.',
+   importa:'As decisões mudam o custo do dinheiro e as expectativas do mercado no mundo todo; o Fed influencia especialmente emergentes como o Brasil.',
+   exemplo:'Quando o Fed sinaliza juros altos por mais tempo, o dólar costuma ganhar força frente a moedas emergentes.',
+   mercado:'Dias de decisão costumam ter mais volatilidade em juros, dólar e bolsa, principalmente se houver surpresa.'},
+  int:{conceito:'A comunicação tem etapas: decisão e comunicado no dia; ata publicada depois (no Brasil, na terça seguinte; no Fed, cerca de três semanas depois). O mandato do Fed é duplo: máximo emprego e estabilidade de preços, com meta de 2% para a inflação medida pelo PCE.',
+   importa:'A linguagem importa: termos mais duros (hawkish) ou mais brandos (dovish) mudam expectativas sobre os próximos passos.',
+   exemplo:'Uma ata que repete preocupação com expectativas desancoradas reforça a leitura de juros altos por mais tempo.',
+   mercado:'O mercado compara o comunicado com o anterior frase a frase; mudanças sutis podem mover a curva de juros.'},
+  adv:{conceito:'O Fed publica projeções trimestrais (SEP, com o gráfico de pontos dos membros). O Copom divulga projeções de inflação no comunicado e no Relatório de Política Monetária.',
+   importa:'A ata explica a decisão já tomada; não é uma nova decisão. Confundir as duas leva a leituras erradas de causa e efeito.',
+   exemplo:'Se a reação de mercado à decisão já aconteceu na sessão anterior, a ata pode mover pouco os preços, salvo novidade relevante.',
+   mercado:'O efeito depende da surpresa em relação ao que estava precificado, não da direção da decisão em si.'}},
+ mapa:{centro:'Copom e Fed',ramos:[['Copom','Selic, 8 reuniões/ano'],['FOMC','Fed Funds, 8 reuniões/ano'],['Comunicado','No dia da decisão'],['Ata','Detalha a reunião depois'],['Hawkish','Tom mais duro'],['Dovish','Tom mais brando']]},
+ flash:[['Quantas reuniões ordinárias o Copom faz por ano?','Oito.'],['Qual é o mandato do Fed?','Duplo: máximo emprego e estabilidade de preços.'],['O que significa hawkish?','Tom mais duro, favorável a juros mais altos.'],['A ata é uma nova decisão de juros?','Não. Ela detalha a decisão já tomada.']],
+ quiz:[['A meta de inflação do Fed é medida principalmente por:',['IPCA','PCE','IGP-M','PIB'],1,'O Fed persegue 2% de inflação medida pelo PCE.'],
+  ['Uma decisão de juros igual à esperada tende a:',['Mover muito os preços sempre','Mover pouco, salvo surpresa na comunicação','Fechar o mercado','Zerar o dólar'],1,'O que move preços é a surpresa em relação ao precificado.']],
+ glossario:[['FOMC','Comitê de Mercado Aberto do Federal Reserve.'],['Ata','Registro publicado após a reunião, com os fundamentos.'],['Dot plot','Gráfico com projeções de juros dos membros do Fed.']]});
+
+tema({id:'pol-monetaria-fiscal',mod:'bc',titulo:'Política monetária e fiscal',
+ um:'Política monetária é o banco central mexendo em juros; política fiscal é o governo decidindo gastos, impostos e dívida.',
+ niveis:{
+  ini:{conceito:'Política monetária: o Banco Central ajusta juros para controlar a inflação. Política fiscal: o governo define quanto arrecada, quanto gasta e quanto se endivida.',
+   importa:'As duas precisam conversar. Gasto público forte pode aquecer a economia e exigir juros mais altos do Banco Central.',
+   exemplo:'Um programa que aumenta muito a renda disponível sem cortes em outro lugar pode estimular consumo e inflação.',
+   mercado:'Incerteza fiscal costuma aparecer em juros longos mais altos, dólar mais forte e bolsa mais volátil.'},
+  int:{conceito:'Resultado primário é receita menos despesa, sem contar juros da dívida. Política monetária contracionista eleva juros; fiscal expansionista eleva gasto ou corta impostos.',
+   importa:'Quando a fiscal estimula e a monetária freia, os juros precisam ficar mais altos para entregar a mesma inflação.',
+   exemplo:'Regras fiscais críveis podem reduzir o prêmio de risco e ajudar o Banco Central.',
+   mercado:'Anúncios fiscais costumam mover a parte longa da curva de juros mais que a curta.'},
+  adv:{conceito:'Dominância fiscal é o cenário em que juros altos pioram tanto a dívida que deixam de controlar a inflação. É um risco extremo discutido na literatura, não uma conclusão automática.',
+   importa:'A coordenação de expectativas sobre a trajetória da dívida afeta a eficácia da política monetária.',
+   exemplo:'Se o mercado passa a exigir prêmio maior em títulos longos, o custo de rolar a dívida sobe.',
+   mercado:'Investidores observam a trajetória da dívida/PIB e a credibilidade das regras, não apenas o resultado de um mês.'}},
+ mapa:{centro:'Políticas',ramos:[['Monetária','Juros, Banco Central'],['Fiscal','Gastos, impostos, dívida'],['Primário','Receita − despesa sem juros'],['Coordenação','Uma afeta a outra'],['Credibilidade','Regras e expectativas'],['Mercado','Juros longos e dólar']]},
+ flash:[['O que é resultado primário?','Receitas menos despesas do governo, sem contar os juros da dívida.'],['Quem conduz a política monetária no Brasil?','O Banco Central, por meio do Copom.'],['Incerteza fiscal costuma afetar mais qual parte da curva?','A parte longa.']],
+ quiz:[['Política fiscal expansionista significa:',['Mais gasto ou menos imposto','Juros mais altos','Menos gasto sempre','Câmbio fixo'],0,'Expansionista: o governo injeta mais demanda na economia.'],
+  ['Se o governo estimula e o BC quer a mesma inflação, os juros tendem a:',['Cair','Ficar mais altos','Não mudar nunca','Ser zerados'],1,'O BC compensa o estímulo com política monetária mais restritiva.']],
+ glossario:[['Primário','Resultado sem os juros da dívida.'],['Contracionista','Política que reduz a demanda.'],['Dominância fiscal','Juros deixam de controlar a inflação por causa da dívida.']]});
+
+tema({id:'indicadores',mod:'ind',titulo:'IPCA, CPI, PCE, payroll e Focus',
+ um:'Indicadores mostram como estão preços, emprego e expectativas. O mercado reage à diferença entre o número e o esperado.',
+ niveis:{
+  ini:{conceito:'IPCA (IBGE): inflação oficial do Brasil, mensal. Focus (Banco Central): pesquisa semanal com as projeções do mercado, divulgada às segundas-feiras. CPI (BLS): inflação ao consumidor nos EUA, mensal. PCE (BEA): outra medida de inflação dos EUA, preferida pelo Fed. Payroll (BLS): criação de empregos fora do setor agrícola nos EUA, normalmente na primeira sexta-feira do mês.',
+   importa:'Esses números ajudam a prever o que os bancos centrais farão com os juros.',
+   exemplo:'Um payroll muito forte pode indicar economia americana aquecida e juros altos por mais tempo.',
+   mercado:'Em dias de divulgação, juros, dólar e índices futuros podem oscilar no minuto do dado.'},
+  int:{conceito:'Compare sempre três coisas: o número divulgado, a mediana das projeções (consenso) e o dado anterior, que pode ser revisado. Olhe também a composição: núcleo, serviços, salários.',
+   importa:'Um número de manchete em linha pode esconder composição ruim (por exemplo, serviços acelerando).',
+   exemplo:'O IPCA vem em linha, mas a inflação de serviços sobe: a leitura pode ser mais preocupante do que a manchete indica.',
+   mercado:'A reação inicial pode se inverter quando o mercado digere os detalhes e as revisões.'},
+  adv:{conceito:'O Focus mostra expectativas para vários horizontes; a distância das projeções longas em relação à meta mede a ancoragem. Nos EUA, o PCE costuma vir depois do CPI e parte dele pode ser estimada a partir do CPI e do PPI.',
+   importa:'Expectativas desancoradas tornam a política monetária mais cara em termos de atividade.',
+   exemplo:'Se as projeções do Focus para dois anos à frente sobem por semanas seguidas, o Copom tende a reforçar o tom duro.',
+   mercado:'Surpresas em indicadores dos EUA afetam Treasuries, dólar global e, por consequência, ativos brasileiros.'}},
+ mapa:{centro:'Indicadores',ramos:[['IPCA','Inflação Brasil (IBGE)'],['Focus','Expectativas (BCB)'],['CPI','Inflação EUA (BLS)'],['PCE','Inflação do Fed (BEA)'],['Payroll','Empregos EUA (BLS)'],['Leitura','Dado x consenso x anterior']]},
+ flash:[['Quem divulga o Focus e quando?','O Banco Central, semanalmente, às segundas-feiras.'],['Qual medida de inflação o Fed prefere?','O PCE, do BEA.'],['Quem divulga o payroll?','O BLS, do Departamento do Trabalho dos EUA.'],['Como ler um indicador?','Comparar com o consenso e com o dado anterior, e olhar a composição.']],
+ quiz:[['O que mais move o mercado na divulgação de um indicador?',['O número absoluto','A surpresa em relação ao consenso','A cor do relatório','O horário'],1,'O preço já incorpora o esperado; a surpresa é o que é novo.'],
+  ['O Focus é:',['Uma decisão do Copom','Uma pesquisa de expectativas do mercado','Um índice de preços do IBGE','Um título público'],1,'O Focus reúne projeções de instituições do mercado, compiladas pelo Banco Central.']],
+ glossario:[['Consenso','Mediana das projeções de analistas.'],['BLS','Bureau of Labor Statistics (EUA).'],['BEA','Bureau of Economic Analysis (EUA).']]});
+
+tema({id:'divida-fiscal',mod:'pol',titulo:'Dívida pública e risco fiscal',
+ um:'A dívida pública é o que o governo deve. O risco fiscal é a dúvida sobre a capacidade de manter essa dívida sob controle.',
+ niveis:{
+  ini:{conceito:'O governo se financia emitindo títulos (como os do Tesouro Direto). A soma do que ele deve é a dívida pública; costuma ser comparada ao tamanho da economia (dívida/PIB).',
+   importa:'Se a dívida cresce sem controle, os investidores pedem juros maiores para emprestar ao governo.',
+   exemplo:'Como uma família que pega empréstimos para pagar contas do mês: se a renda não acompanha, o crédito fica mais caro.',
+   mercado:'Risco fiscal maior costuma elevar juros longos, enfraquecer o real e pesar na bolsa.'},
+  int:{conceito:'A dinâmica da dívida depende de juros reais, crescimento do PIB e resultado primário. Juros acima do crescimento exigem superávits para estabilizar a dívida/PIB.',
+   importa:'A credibilidade das regras fiscais influencia o prêmio de risco cobrado pelo mercado.',
+   exemplo:'Uma revisão para pior da meta fiscal pode subir as taxas de títulos longos no mesmo dia.',
+   mercado:'O CDS (seguro contra calote) e os juros longos são termômetros do risco percebido.'},
+  adv:{conceito:'Composição importa: dívida indexada à Selic, à inflação ou prefixada responde de forma diferente a choques; o prazo médio afeta o risco de rolagem.',
+   importa:'Em choques de juros, a parcela pós-fixada aumenta rapidamente o custo da dívida.',
+   exemplo:'Leilões do Tesouro com demanda fraca e taxas altas sinalizam aversão a risco.',
+   mercado:'O prêmio de risco fiscal se espalha para o custo de capital das empresas e para o valuation de ações.'}},
+ mapa:{centro:'Dívida pública',ramos:[['O que é','O que o governo deve'],['Títulos','Tesouro Nacional'],['Dívida/PIB','Medida de peso'],['Dinâmica','Juros, PIB, primário'],['Prêmio','Juros longos e CDS'],['Mercado','Real, bolsa e curva']]},
+ flash:[['Como o governo se financia?','Emitindo títulos públicos.'],['Por que se usa dívida/PIB?','Para comparar a dívida com o tamanho da economia.'],['O que é CDS?','Um seguro contra o risco de calote, usado como termômetro de risco.']],
+ quiz:[['Para estabilizar a dívida/PIB com juros reais acima do crescimento, é preciso:',['Déficit primário','Superávit primário','Câmbio fixo','Selic zero'],1,'Com juros maiores que o crescimento, sem superávit a dívida/PIB tende a subir.'],
+  ['Risco fiscal maior tende a:',['Baixar juros longos','Elevar juros longos','Não afetar','Zerar a dívida'],1,'Investidores exigem mais prêmio para emprestar a prazos longos.']],
+ glossario:[['Rolagem','Trocar títulos que vencem por novos.'],['Prêmio de risco','Retorno extra exigido pela incerteza.'],['Dívida/PIB','Dívida dividida pelo PIB.']]});
+
+tema({id:'treasuries-emergentes',mod:'glob',titulo:'Treasuries e mercados emergentes',
+ um:'Treasuries são os títulos do governo dos EUA, referência de juros do mundo. Quando eles pagam mais, o dinheiro tende a sair de emergentes.',
+ niveis:{
+  ini:{conceito:'Treasuries são títulos emitidos pelo Tesouro americano. São considerados os ativos de menor risco do mundo e servem de referência para outras taxas.',
+   importa:'Se um título americano rende mais, investidores exigem retorno maior para aplicar em países mais arriscados, como o Brasil.',
+   exemplo:'Com o rendimento do título de 10 anos dos EUA em alta, parte dos investidores prefere ficar nos EUA.',
+   mercado:'Alta dos yields americanos costuma fortalecer o dólar e pressionar bolsas e moedas emergentes.'},
+  int:{conceito:'O yield é a taxa de retorno do título; preço e yield andam em sentidos opostos. A curva americana (2 anos x 10 anos) é observada como termômetro de ciclo.',
+   importa:'Curva invertida (curtos acima dos longos) historicamente antecedeu recessões nos EUA, mas não é regra mecânica.',
+   exemplo:'Se o yield de 2 anos sobe mais que o de 10, o mercado espera juros curtos altos por mais tempo.',
+   mercado:'Fluxo estrangeiro para a bolsa brasileira responde ao diferencial de juros e ao apetite global por risco.'},
+  adv:{conceito:'O yield nominal combina juro real esperado, inflação esperada e prêmio de prazo. Movimentos do prêmio de prazo podem mover os longos sem mudança na política do Fed.',
+   importa:'Choques de prêmio de prazo se transmitem globalmente, inclusive para a curva brasileira.',
+   exemplo:'Leilões de Treasuries com demanda fraca podem elevar o prêmio de prazo.',
+   mercado:'Ativos de duration longa (empresas de crescimento, imóveis, prefixados longos) sofrem mais com yields reais altos.'}},
+ mapa:{centro:'Treasuries',ramos:[['O que são','Títulos do Tesouro dos EUA'],['Yield','Sobe quando o preço cai'],['Curva','2 anos x 10 anos'],['Dólar','Yields altos fortalecem'],['Emergentes','Disputa por capital'],['Brasil','Juros, real e bolsa']]},
+ flash:[['O que acontece com o preço de um título quando o yield sobe?','O preço cai.'],['O que é curva invertida?','Juros curtos acima dos longos.'],['Por que Treasuries afetam emergentes?','Porque são a referência de retorno com baixo risco.']],
+ quiz:[['Yields dos EUA em alta tendem a:',['Enfraquecer o dólar','Fortalecer o dólar e pressionar emergentes','Não afetar o Brasil','Zerar a inflação'],1,'Retorno maior nos EUA atrai capital e valoriza o dólar.'],
+  ['Preço e yield de um título prefixado:',['Andam juntos','Andam em sentidos opostos','Não se relacionam','São sempre iguais'],1,'Se o yield sobe, o preço do título já emitido cai.']],
+ glossario:[['Yield','Taxa de retorno de um título.'],['Prêmio de prazo','Retorno extra por emprestar por mais tempo.'],['Duration','Sensibilidade do preço a mudanças de juros.']]});
+
+tema({id:'ciclos-recessao',mod:'glob',titulo:'Recessão e ciclos econômicos',
+ um:'A economia alterna fases de expansão e contração. Recessão é uma queda ampla e duradoura da atividade.',
+ niveis:{
+  ini:{conceito:'Ciclo econômico é a alternância entre crescimento (expansão), pico, queda (contração) e retomada. Recessão é quando a atividade cai de forma ampla por um período, com efeitos em renda e emprego.',
+   importa:'Lucros das empresas, desemprego e juros mudam conforme a fase do ciclo.',
+   exemplo:'Em contração, empresas adiam investimentos e contratações; na retomada, voltam a contratar.',
+   mercado:'A bolsa costuma antecipar as fases: pode cair antes da recessão aparecer nos dados e subir antes da retomada.'},
+  int:{conceito:'Uma regra prática usa dois trimestres seguidos de queda do PIB, mas comitês oficiais (como o NBER nos EUA e o CODACE no Brasil) analisam vários indicadores para datar ciclos.',
+   importa:'Pouso suave é quando a inflação cai sem recessão; é o cenário buscado pelos bancos centrais.',
+   exemplo:'Juros altos por muito tempo podem levar a uma desaceleração mais forte que o planejado.',
+   mercado:'Setores cíclicos (bancos, construção, varejo) e defensivos (energia elétrica, saneamento) se comportam diferente ao longo do ciclo.'},
+  adv:{conceito:'Indicadores antecedentes (curva de juros, confiança, pedidos industriais, PMI) ajudam a antecipar mudanças de fase, mas com sinais falsos frequentes.',
+   importa:'Datar ciclos é feito depois dos fatos; decisões de investimento usam probabilidades, não certezas.',
+   exemplo:'Um PMI abaixo de 50 por vários meses sinaliza contração industrial, sem garantir recessão.',
+   mercado:'Rotação setorial acompanha a mudança de expectativas sobre o ciclo, antes da confirmação nos dados.'}},
+ mapa:{centro:'Ciclo econômico',ramos:[['Expansão','Produção e emprego sobem'],['Pico','Economia aquecida'],['Contração','Atividade cai'],['Recessão','Queda ampla'],['Pouso suave','Inflação cai sem recessão'],['Mercado','Antecipa as fases']]},
+ flash:[['O que é pouso suave?','Queda da inflação sem recessão.'],['Quem data ciclos no Brasil?','O CODACE, da FGV.'],['O que é um setor defensivo?','Setor cuja demanda varia pouco com o ciclo.']],
+ quiz:[['A bolsa costuma:',['Reagir só depois dos dados','Antecipar as fases do ciclo','Ignorar o ciclo','Subir só em recessão'],1,'Preços incorporam expectativas sobre o futuro.'],
+  ['PMI abaixo de 50 indica:',['Expansão','Contração da atividade pesquisada','Inflação alta','Juros baixos'],1,'Abaixo de 50, a maioria das empresas relata piora.']],
+ glossario:[['PMI','Índice de gerentes de compras; acima de 50 indica expansão.'],['Cíclico','Setor sensível às fases da economia.'],['NBER','Instituição que data ciclos nos EUA.']]});
+
+tema({id:'economia-mercado',mod:'glob',titulo:'Economia e mercado financeiro',
+ um:'Preços de ativos refletem expectativas sobre crescimento, juros, inflação e risco. O mercado reage ao que é novo.',
+ niveis:{
+  ini:{conceito:'Ações, juros e moedas são precificados a partir do que o mercado espera da economia. Notícias mudam essas expectativas e, por isso, mudam os preços.',
+   importa:'Entender a economia ajuda a interpretar por que o mercado sobe ou cai em um dia de notícia.',
+   exemplo:'Uma inflação abaixo do esperado pode fazer juros futuros caírem e a bolsa subir no mesmo dia.',
+   mercado:'Fato, interpretação e hipótese são coisas diferentes: o número divulgado é fato; o que ele significa é interpretação; o que pode acontecer é hipótese.'},
+  int:{conceito:'O valor de uma ação depende dos lucros futuros trazidos a valor presente por uma taxa de desconto ligada aos juros e ao risco. Por isso juros e crescimento afetam o preço.',
+   importa:'A mesma notícia pode ter efeitos diferentes conforme o que já estava precificado.',
+   exemplo:'Um corte de juros já esperado pode gerar pouca reação; o tom da comunicação pode importar mais.',
+   mercado:'Mapas de transmissão ajudam: surpresa → juros → câmbio/risco → ativos e setores.'},
+  adv:{conceito:'Correlação entre ativos muda com o regime: em choques de inflação, ações e títulos podem cair juntos; em choques de crescimento, títulos costumam proteger.',
+   importa:'Diversificação depende do tipo de choque dominante, não de uma correlação fixa.',
+   exemplo:'Em um choque inflacionário, prefixados e bolsa podem cair ao mesmo tempo.',
+   mercado:'Impacto econômico não é recomendação operacional: cenários precisam de condições, sinais de invalidação e gestão de risco.'}},
+ mapa:{centro:'Economia x mercado',ramos:[['Expectativas','O que já está no preço'],['Surpresa','O que é novo'],['Juros','Taxa de desconto'],['Lucros','Crescimento e margens'],['Risco','Prêmio exigido'],['Leitura','Fato, interpretação, hipótese']]},
+ flash:[['O que move o preço após uma notícia?','A surpresa em relação ao que era esperado.'],['Qual a diferença entre fato e hipótese?','Fato é o dado divulgado; hipótese é o que pode acontecer a partir dele.'],['Por que juros afetam ações?','Porque mudam a taxa usada para trazer lucros futuros a valor presente.']],
+ quiz:[['Um corte de juros totalmente esperado tende a:',['Gerar reação enorme sempre','Gerar pouca reação, salvo mudança na comunicação','Derrubar a bolsa sempre','Zerar o dólar'],1,'O esperado já está no preço.'],
+  ['Em um choque de inflação, ações e prefixados podem:',['Cair juntos','Subir sempre juntos','Não reagir','Virar renda variável'],0,'Juros sobem e pressionam os dois ao mesmo tempo.']],
+ glossario:[['Precificado','Já incorporado ao preço.'],['Taxa de desconto','Taxa usada para trazer valores futuros ao presente.'],['Regime','Padrão dominante de comportamento dos mercados.']]});
+
+const POR_ID=Object.fromEntries(T.map(t=>[t.id,t]));
+w.CentralEcoConteudo=Object.freeze({versao:1,modulos:MODULOS,temas:T,tema:id=>POR_ID[id]||null,
+ niveis:[['ini','Iniciante'],['int','Intermediário'],['adv','Avançado']]});
+})(typeof window!=='undefined'?window:globalThis);
+/* v1079 — Central de Aprendizado (Estudos › Biblioteca › Economia).
+ * Renderizador único e vetorial (SVG/HTML/CSS) para: aula por nível, slides em tela cheia, mapa mental com
+ * zoom e arraste, flashcards, questionário com revisão de erros e exportação PNG (9:16, 1:1, 4:5, 16:9).
+ * Conteúdo pré-preparado (CentralEcoConteudo): nenhuma chamada de IA ao abrir. A Áurea Mentora só é usada
+ * quando o usuário pede (a pergunta é preenchida no chat e ele decide enviar).
+ * Progresso, favoritos e acertos ficam no Diário (S.centralEstudos), que já sincroniza entre aparelhos.
+ * Sem timers, sem polling; listeners delegados; o mapa remove os próprios listeners ao sair.
+ */
+;(function(w,d){
+'use strict';
+if(!d||w.CentralAprendizado)return;
+const ESV_ID='econ';
+const C=()=>w.CentralEcoConteudo;
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const IC={
+ voltar:'<path d="M15 18l-6-6 6-6"/>',prox:'<path d="M9 18l6-6-6-6"/>',
+ slides:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+ mapa:'<circle cx="12" cy="12" r="3"/><circle cx="4" cy="5" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="19" r="2"/><path d="M6 6l4 4M18 6l-4 4M6 18l4-4M18 18l-4-4"/>',
+ cards:'<rect x="3" y="5" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>',
+ quiz:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/>',
+ aula:'<path d="M4 5h11a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h6"/>',
+ estrela:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+ ok:'<path d="M5 12l5 5 9-11"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',
+ baixar:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',tela:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+ mais:'<path d="M12 5v14M5 12h14"/>',menos:'<path d="M5 12h14"/>',reset:'<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/>',fechar:'<path d="M6 6l12 12M18 6L6 18"/>'
+};
+const ic=(n,s=18)=>'<svg class="ca-ic" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(IC[n]||'')+'</svg>';
+
+/* ---------- estado e progresso ---------- */
+const UI={tema:null,aba:'aula',mod:'todos',slide:0,flash:0,virado:false,quiz:{},nivel:null};
+function prog(){
+ let p=null;
+ try{if(typeof S!=='undefined'&&S){if(!S.centralEstudos||typeof S.centralEstudos!=='object')S.centralEstudos={};p=S.centralEstudos;}}catch(_){}
+ if(!p){try{p=JSON.parse(localStorage.getItem('diario-central-estudos-v1079')||'{}')}catch(_){p={}}}
+ p.feitos=p.feitos||{};p.fav=p.fav||{};p.quiz=p.quiz||{};p.nivel=p.nivel||'ini';
+ return p;
+}
+function grava(){
+ const p=prog();
+ try{if(typeof S!=='undefined'&&S&&typeof save==='function'){save();return;}}catch(_){}
+ try{localStorage.setItem('diario-central-estudos-v1079',JSON.stringify(p))}catch(_){}
+}
+const nivel=()=>UI.nivel||prog().nivel||'ini';
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+
+/* ---------- vistas ---------- */
+function vistaTrilha(){
+ const c=C(),p=prog(),temas=c.temas,feitos=temas.filter(t=>p.feitos[t.id]).length;
+ const acertos=Object.values(p.quiz).reduce((s,q)=>s+(q.acertos||0),0),total=Object.values(p.quiz).reduce((s,q)=>s+(q.total||0),0);
+ const revisar=temas.filter(t=>(p.quiz[t.id]?.erros||[]).length);
+ const proximo=temas.find(t=>!p.feitos[t.id]);
+ const mods=[['todos','Todos']].concat(c.modulos.map(m=>[m[0],m[1]]));
+ const lista=temas.filter(t=>UI.mod==='todos'||t.mod===UI.mod);
+ return '<div class="ca-root" role="region" aria-label="Economia do zero">'+
+  '<div class="ca-head"><small>ESTUDOS / ECONOMIA DO ZERO</small><div class="ca-h" role="heading" aria-level="2">Trilha de economia</div>'+
+  '<p>Do básico ao avançado, em português claro. Cada tema tem aula, slides, mapa mental, flashcards e questionário.</p></div>'+
+  '<div class="ca-kpis">'+
+   '<div class="ca-kpi"><small>Temas concluídos</small><b>'+feitos+' de '+temas.length+'</b><span class="ca-bar"><i style="width:'+pct(feitos,temas.length)+'%"></i></span></div>'+
+   '<div class="ca-kpi"><small>Acertos nos questionários</small><b>'+(total?pct(acertos,total)+'%':'—')+'</b><span class="ca-sub">'+acertos+' de '+total+' questões</span></div>'+
+   '<div class="ca-kpi"><small>Para revisar</small><b>'+revisar.length+'</b><span class="ca-sub">'+(revisar.length?'temas com erros':'nenhum erro pendente')+'</span></div>'+
+  '</div>'+
+  (proximo?'<button type="button" class="ca-continuar" data-ca-tema="'+esc(proximo.id)+'">'+ic('prox')+'<span><small>PRÓXIMO TEMA</small><b>'+esc(proximo.titulo)+'</b></span></button>':'')+
+  nivelSeletor()+
+  '<div class="ca-chips" role="group" aria-label="Módulos">'+mods.map(([id,n])=>'<button type="button" data-ca-mod="'+id+'" class="'+(UI.mod===id?'on':'')+'" aria-pressed="'+(UI.mod===id)+'">'+esc(n)+'</button>').join('')+'</div>'+
+  '<div class="ca-grid">'+lista.map(t=>{const m=c.modulos.find(x=>x[0]===t.mod),q=p.quiz[t.id];
+   return '<button type="button" class="ca-tema'+(p.feitos[t.id]?' feito':'')+'" data-ca-tema="'+esc(t.id)+'">'+
+    '<small>'+esc(m?m[1]:'')+'</small><b>'+esc(t.titulo)+'</b><span>'+esc(t.um)+'</span>'+
+    '<em>'+(p.feitos[t.id]?ic('ok',14)+' Concluído':'Não iniciado')+(q&&q.total?' · '+pct(q.acertos,q.total)+'% no quiz':'')+(p.fav[t.id]?' · Favorito':'')+'</em></button>';}).join('')+'</div>'+
+  '<p class="ca-nota">Conteúdo didático preparado com base em fontes oficiais (BCB, IBGE, Tesouro Nacional, Federal Reserve, BLS, BEA). Exemplos são ilustrativos e não são recomendação de investimento.</p>'+
+ '</div>';
+}
+function nivelSeletor(){
+ return '<div class="ca-nivel" role="radiogroup" aria-label="Nível">'+C().niveis.map(([id,n])=>'<button type="button" role="radio" data-ca-nivel="'+id+'" class="'+(nivel()===id?'on':'')+'" aria-checked="'+(nivel()===id)+'">'+n+'</button>').join('')+'</div>';
+}
+function vistaTema(t){
+ const p=prog(),c=C(),m=c.modulos.find(x=>x[0]===t.mod),N=t.niveis[nivel()]||t.niveis.ini;
+ const abas=[['aula','Aula','aula'],['slides','Slides','slides'],['mapa','Mapa mental','mapa'],['flash','Flashcards','cards'],['quiz','Questionário','quiz']];
+ let corpo='';
+ if(UI.aba==='aula')corpo=aula(t,N);
+ else if(UI.aba==='slides')corpo=slidesInline(t);
+ else if(UI.aba==='mapa')corpo='<div class="ca-mapa-wrap"><div class="ca-mapa-tools"><button type="button" data-ca-zoom="1" aria-label="Aproximar">'+ic('mais')+'</button><button type="button" data-ca-zoom="-1" aria-label="Afastar">'+ic('menos')+'</button><button type="button" data-ca-zoom="0" aria-label="Centralizar">'+ic('reset')+'</button></div>'+mapaSvg(t,true)+'<p class="ca-dica">Arraste para mover; use dois dedos ou a roda do mouse para ampliar.</p></div>';
+ else if(UI.aba==='flash')corpo=flash(t);
+ else corpo=quiz(t);
+ return '<div class="ca-root ca-tema-page" role="region" aria-label="'+esc(t.titulo)+'">'+
+  '<button type="button" class="ca-voltar" data-ca-voltar="1">'+ic('voltar')+' Trilha de economia</button>'+
+  '<div class="ca-head"><small>ECONOMIA DO ZERO / '+esc((m?m[1]:'').toUpperCase())+'</small><div class="ca-h" role="heading" aria-level="2">'+esc(t.titulo)+'</div><p>'+esc(t.um)+'</p></div>'+
+  nivelSeletor()+
+  '<div class="ca-abas" role="group" aria-label="Formatos">'+abas.map(([id,n,i])=>'<button type="button" data-ca-aba="'+id+'" class="'+(UI.aba===id?'on':'')+'" aria-pressed="'+(UI.aba===id)+'">'+ic(i,16)+'<span>'+n+'</span></button>').join('')+'</div>'+
+  '<div class="ca-corpo">'+corpo+'</div>'+
+  '<div class="ca-acoes">'+
+   '<button type="button" class="ca-btn-prim" data-ca-feito="'+esc(t.id)+'">'+ic('ok',16)+(p.feitos[t.id]?' Concluído':' Marcar como concluído')+'</button>'+
+   '<button type="button" data-ca-fav="'+esc(t.id)+'" aria-pressed="'+!!p.fav[t.id]+'">'+ic('estrela',16)+(p.fav[t.id]?' Favorito':' Favoritar')+'</button>'+
+   '<button type="button" data-ca-aurea="'+esc(t.id)+'">'+ic('chat',16)+' Perguntar à Áurea</button>'+
+   '<button type="button" data-ca-exportar="'+esc(t.id)+'">'+ic('baixar',16)+' Exportar</button>'+
+  '</div>'+
+  '<div class="ca-export" hidden data-ca-export-box="1"><b>Exportar imagem</b><div class="ca-chips">'+
+   [['story','Vertical 9:16'],['quad','Quadrada 1:1'],['retrato','Retrato 4:5'],['wide','Horizontal 16:9'],['mapa','Mapa mental']].map(([f,n])=>'<button type="button" data-ca-png="'+f+'">'+n+'</button>').join('')+
+   '</div><small>A imagem leva só o conteúdo educativo e a marca Diário Trader; nenhum dado seu, patrimônio ou operação.</small></div>'+
+ '</div>';
+}
+function aula(t,N){
+ const bloco=(k,tit)=>'<div class="ca-card"><small>'+tit+'</small><p>'+esc(N[k])+'</p></div>';
+ return '<div class="ca-resumo"><small>RESUMO EM UM MINUTO</small><p>'+esc(t.um)+'</p></div>'+
+  '<div class="ca-cards">'+bloco('conceito','O QUE É')+bloco('importa','POR QUE IMPORTA')+bloco('exemplo','EXEMPLO DO DIA A DIA')+bloco('mercado','IMPACTO NO MERCADO')+'</div>'+
+  '<details class="ca-gloss" open><summary>Glossário</summary><dl>'+t.glossario.map(([a,b])=>'<dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd>').join('')+'</dl></details>';
+}
+function slidesDe(t){
+ const N=t.niveis[nivel()]||t.niveis.ini,c=C(),m=c.modulos.find(x=>x[0]===t.mod),nv=(c.niveis.find(x=>x[0]===nivel())||[])[1];
+ return [
+  {k:'ECONOMIA DO ZERO / '+(m?m[1]:'').toUpperCase(),t:t.titulo,b:t.um,capa:true,nv},
+  {k:'O QUE É',t:t.titulo,b:N.conceito},
+  {k:'POR QUE IMPORTA',t:'Por que isso importa',b:N.importa},
+  {k:'EXEMPLO',t:'No dia a dia',b:N.exemplo},
+  {k:'MERCADO',t:'Possíveis impactos',b:N.mercado},
+  {k:'MAPA',t:t.mapa.centro,mapa:true},
+  {k:'REVISÃO',t:'Para fixar',lista:t.flash.slice(0,3).map(f=>f[0]+' — '+f[1])}
+ ];
+}
+function slideHtml(s,t){
+ return '<div class="ca-slide'+(s.capa?' capa':'')+'"><small>'+esc(s.k)+(s.nv?' · '+esc(s.nv):'')+'</small><h3>'+esc(s.t)+'</h3>'+
+  (s.mapa?mapaSvg(t,false):s.lista?'<ul>'+s.lista.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p>'+esc(s.b)+'</p>')+
+  '<div class="ca-rodape">Diário Trader · Central de Aprendizado</div></div>';
+}
+function slidesInline(t){
+ const L=slidesDe(t),i=Math.max(0,Math.min(UI.slide,L.length-1));
+ return '<div class="ca-slides">'+slideHtml(L[i],t)+
+  '<div class="ca-slides-nav"><button type="button" data-ca-slide="-1" aria-label="Anterior" '+(i===0?'disabled':'')+'>'+ic('voltar')+'</button>'+
+  '<span class="ca-num">'+(i+1)+' / '+L.length+'</span><span class="ca-bar"><i style="width:'+pct(i+1,L.length)+'%"></i></span>'+
+  '<button type="button" data-ca-slide="1" aria-label="Próximo" '+(i===L.length-1?'disabled':'')+'>'+ic('prox')+'</button>'+
+  '<button type="button" data-ca-tela="1" aria-label="Tela cheia">'+ic('tela')+'</button></div></div>';
+}
+function flash(t){
+ const i=((UI.flash%t.flash.length)+t.flash.length)%t.flash.length,f=t.flash[i];
+ return '<div class="ca-flash"><button type="button" class="ca-flash-card'+(UI.virado?' virado':'')+'" data-ca-virar="1" aria-label="Virar cartão">'+
+  '<small>'+(UI.virado?'RESPOSTA':'PERGUNTA')+' · '+(i+1)+' de '+t.flash.length+'</small><b>'+esc(UI.virado?f[1]:f[0])+'</b><em>'+(UI.virado?'Toque para ver a pergunta':'Toque para ver a resposta')+'</em></button>'+
+  '<div class="ca-slides-nav"><button type="button" data-ca-flash="-1" aria-label="Anterior">'+ic('voltar')+'</button><span class="ca-num">'+(i+1)+' / '+t.flash.length+'</span><button type="button" data-ca-flash="1" aria-label="Próximo">'+ic('prox')+'</button></div></div>';
+}
+function quiz(t){
+ const p=prog(),R=UI.quiz[t.id]||{},hist=p.quiz[t.id];
+ const respondidas=Object.keys(R).length;
+ return '<div class="ca-quiz">'+(hist&&hist.total?'<p class="ca-sub">Última tentativa: '+hist.acertos+' de '+hist.total+' ('+pct(hist.acertos,hist.total)+'%).'+((hist.erros||[]).length?' Revise as questões marcadas.':'')+'</p>':'')+
+  t.quiz.map((q,qi)=>{const r=R[qi],erroAntes=(hist?.erros||[]).includes(qi);
+   return '<fieldset class="ca-q'+(erroAntes&&r==null?' revisar':'')+'"><legend>'+(qi+1)+'. '+esc(q[0])+(erroAntes&&r==null?' <span class="ca-tag">revisar</span>':'')+'</legend>'+
+    q[1].map((op,oi)=>{const cls=r==null?'':oi===q[2]?' certa':oi===r?' errada':'';
+     return '<button type="button" class="ca-op'+cls+'" data-ca-resp="'+qi+':'+oi+'" '+(r!=null?'disabled':'')+'>'+esc(op)+'</button>';}).join('')+
+    (r!=null?'<p class="ca-exp'+(r===q[2]?' ok':'')+'">'+(r===q[2]?'Correto. ':'Resposta: '+esc(q[1][q[2]])+'. ')+esc(q[3])+'</p>':'')+'</fieldset>';}).join('')+
+  (respondidas===t.quiz.length?'<button type="button" class="ca-btn-sec" data-ca-refazer="'+esc(t.id)+'">'+ic('reset',16)+' Refazer questionário</button>':'')+'</div>';
+}
+
+/* ---------- mapa mental (SVG) ---------- */
+function quebra(s,n){const out=[];let l='';for(const p of String(s).split(/\s+/)){if((l+' '+p).trim().length>n&&l){out.push(l);l=p}else l=(l+' '+p).trim()}if(l)out.push(l);return out.slice(0,3)}
+function mapaSvg(t,interativo){
+ const R=t.mapa.ramos,W=900,H=560,cx=W/2,cy=H/2,bw=220,bh=74;
+ const pos=R.map((_,i)=>{const lado=i<R.length/2?-1:1,idx=lado<0?i:i-Math.ceil(R.length/2),n=lado<0?Math.ceil(R.length/2):Math.floor(R.length/2);
+  return {x:cx+lado*300,y:cy+(idx-(n-1)/2)*130};});
+ const linhas=pos.map(p=>'<path d="M'+cx+' '+cy+' C '+(cx+(p.x-cx)*0.5)+' '+cy+', '+(cx+(p.x-cx)*0.5)+' '+p.y+', '+p.x+' '+p.y+'" class="ca-ln"/>').join('');
+ const nos=R.map((r,i)=>{const p=pos[i],tl=quebra(r[0],22),sl=quebra(r[1],28);
+  return '<g transform="translate('+(p.x-bw/2)+','+(p.y-bh/2)+')"><rect width="'+bw+'" height="'+bh+'" rx="12" class="ca-no"/>'+
+   tl.map((l,k)=>'<text x="16" y="'+(26+k*18)+'" class="ca-no-t">'+esc(l)+'</text>').join('')+
+   sl.map((l,k)=>'<text x="16" y="'+(26+tl.length*18+4+k*16)+'" class="ca-no-s">'+esc(l)+'</text>').join('')+'</g>';}).join('');
+ const ct=quebra(t.mapa.centro,16);
+ const centro='<g transform="translate('+(cx-90)+','+(cy-34)+')"><rect width="180" height="68" rx="12" class="ca-centro"/>'+ct.map((l,k)=>'<text x="90" y="'+(40-((ct.length-1)*10)+k*20)+'" text-anchor="middle" class="ca-centro-t">'+esc(l)+'</text>').join('')+'</g>';
+ return '<svg class="ca-mapa'+(interativo?' interativo':'')+'" viewBox="0 0 '+W+' '+H+'" '+(interativo?'data-ca-mapa="1" data-vb="0 0 '+W+' '+H+'"':'')+' role="img" aria-label="Mapa mental: '+esc(t.mapa.centro)+'" xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif">'+linhas+nos+centro+'</svg>';
+}
+function vb(svg){return (svg.getAttribute('viewBox')||'0 0 900 560').split(/\s+/).map(Number)}
+function zoom(svg,f,px,py){const [x,y,ww,hh]=vb(svg),nw=Math.min(1800,Math.max(220,ww/f)),nh=nw*hh/ww,cxp=px==null?x+ww/2:px,cyp=py==null?y+hh/2:py;
+ svg.setAttribute('viewBox',[cxp-(cxp-x)*nw/ww,cyp-(cyp-y)*nh/hh,nw,nh].join(' '))}
+function ligarMapa(){
+ const svg=d.querySelector('svg[data-ca-mapa]');if(!svg||svg.__ca)return;svg.__ca=1;
+ const pts=new Map();let ultimo=null,dist0=0;
+ const pt=(e)=>{const r=svg.getBoundingClientRect(),[x,y,ww,hh]=vb(svg);return [x+(e.clientX-r.left)/r.width*ww,y+(e.clientY-r.top)/r.height*hh]};
+ svg.addEventListener('pointerdown',e=>{svg.setPointerCapture?.(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);ultimo=[e.clientX,e.clientY];
+  if(pts.size===2){const [a,b]=[...pts.values()];dist0=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+ svg.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2){const [a,b]=[...pts.values()],dd=Math.hypot(a[0]-b[0],a[1]-b[1]);if(dist0>0){zoom(svg,dd/dist0);dist0=dd}return}
+  const r=svg.getBoundingClientRect(),[x,y,ww,hh]=vb(svg);const dx=(e.clientX-ultimo[0])/r.width*ww,dy=(e.clientY-ultimo[1])/r.height*hh;ultimo=[e.clientX,e.clientY];
+  svg.setAttribute('viewBox',[x-dx,y-dy,ww,hh].join(' '))});
+ const fim=e=>{pts.delete(e.pointerId);dist0=0;if(pts.size===1)ultimo=[...pts.values()][0]};
+ svg.addEventListener('pointerup',fim);svg.addEventListener('pointercancel',fim);
+ svg.addEventListener('wheel',e=>{e.preventDefault();const [px,py]=pt(e);zoom(svg,e.deltaY<0?1.15:1/1.15,px,py)},{passive:false});
+}
+
+/* ---------- slides em tela cheia ---------- */
+let telaAberta=null;
+function abrirTela(t){
+ fecharTela();const L=slidesDe(t);let i=Math.max(0,Math.min(UI.slide,L.length-1));
+ const el=d.createElement('div');el.className='ca-fs';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Slides: '+t.titulo);
+ const pinta=()=>{el.innerHTML='<div class="ca-fs-in">'+slideHtml(L[i],t)+'</div><div class="ca-fs-nav"><button type="button" data-fs="-1" aria-label="Anterior" '+(i===0?'disabled':'')+'>'+ic('voltar',22)+'</button><span class="ca-num">'+(i+1)+' / '+L.length+'</span><span class="ca-bar"><i style="width:'+pct(i+1,L.length)+'%"></i></span><button type="button" data-fs="1" aria-label="Próximo" '+(i===L.length-1?'disabled':'')+'>'+ic('prox',22)+'</button><button type="button" data-fs="x" aria-label="Fechar">'+ic('fechar',22)+'</button></div>';UI.slide=i};
+ const tecla=e=>{if(e.key==='ArrowRight'&&i<L.length-1){i++;pinta()}else if(e.key==='ArrowLeft'&&i>0){i--;pinta()}else if(e.key==='Escape')fecharTela()};
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-fs]');if(!b)return;const v=b.dataset.fs;if(v==='x')return fecharTela();i=Math.max(0,Math.min(L.length-1,i+Number(v)));pinta()});
+ let x0=null;el.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
+ el.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>50){i=Math.max(0,Math.min(L.length-1,i+(dx<0?1:-1)));pinta()}},{passive:true});
+ d.addEventListener('keydown',tecla);pinta();d.body.appendChild(el);
+ telaAberta={el,tecla};try{el.requestFullscreen?.().catch(()=>{})}catch(_){}
+}
+function fecharTela(){if(!telaAberta)return;d.removeEventListener('keydown',telaAberta.tecla);try{if(d.fullscreenElement)d.exitFullscreen?.()}catch(_){}telaAberta.el.remove();telaAberta=null;repinta()}
+
+/* ---------- exportação PNG (Canvas, no aparelho) ---------- */
+const FORMATOS={story:[1080,1920],quad:[1080,1080],retrato:[1080,1350],wide:[1920,1080]};
+function linhasCanvas(ctx,txt,max){const out=[];let l='';for(const p of String(txt).split(/\s+/)){const t=(l+' '+p).trim();if(ctx.measureText(t).width>max&&l){out.push(l);l=p}else l=t}if(l)out.push(l);return out}
+async function pngCard(t,fmt){
+ const [W,H]=FORMATOS[fmt],cv=d.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+ const N=t.niveis[nivel()]||t.niveis.ini,pad=Math.round(W*0.08),m=C().modulos.find(x=>x[0]===t.mod);
+ g.fillStyle='#0E1420';g.fillRect(0,0,W,H);
+ const grad=g.createLinearGradient(0,0,W,H);grad.addColorStop(0,'rgba(251,191,36,0.10)');grad.addColorStop(1,'rgba(99,102,241,0.06)');g.fillStyle=grad;g.fillRect(0,0,W,H);
+ g.fillStyle='#FBBF24';g.fillRect(pad,pad,64,6);
+ let y=pad+60;g.fillStyle='#94A3B8';g.font='600 '+Math.round(W*0.022)+'px Inter, system-ui, sans-serif';g.fillText(('ECONOMIA DO ZERO / '+(m?m[1]:'')).toUpperCase(),pad,y);
+ y+=Math.round(W*0.075);g.fillStyle='#FFFFFF';const ft=Math.round(W*(fmt==='wide'?0.04:0.062));g.font='800 '+ft+'px Inter, system-ui, sans-serif';
+ for(const l of linhasCanvas(g,t.titulo,W-pad*2)){g.fillText(l,pad,y);y+=Math.round(ft*1.18)}
+ const corpo=(rot,txt,maxL)=>{y+=Math.round(W*0.03);g.fillStyle='#FBBF24';g.font='700 '+Math.round(W*0.02)+'px Inter, system-ui, sans-serif';g.fillText(rot,pad,y);y+=Math.round(W*0.04);
+  const fs=Math.round(W*(fmt==='wide'?0.02:0.03));g.fillStyle='#E2E8F0';g.font='400 '+fs+'px Inter, system-ui, sans-serif';
+  for(const l of linhasCanvas(g,txt,W-pad*2).slice(0,maxL)){if(y>H-pad-80)break;g.fillText(l,pad,y);y+=Math.round(fs*1.42)}};
+ corpo('O QUE É',N.conceito,fmt==='quad'?5:8);
+ if(fmt==='story')corpo('POR QUE IMPORTA',N.importa,5);
+ if(fmt!=='quad')corpo('EXEMPLO',N.exemplo,4);
+ corpo('IMPACTO NO MERCADO',N.mercado,fmt==='story'?6:3);
+ g.fillStyle='#64748B';g.font='600 '+Math.round(W*0.018)+'px Inter, system-ui, sans-serif';g.fillText('Diário Trader · Central de Aprendizado · conteúdo educativo',pad,H-pad);
+ return cv;
+}
+async function pngMapa(t){
+ const svgTxt=mapaSvg(t,false).replace('class="ca-mapa"','width="1800" height="1120"');
+ const estilo='<style>.ca-ln{fill:none;stroke:#5B8FB9;stroke-width:2}.ca-no{fill:#16202F;stroke:#2B3A52}.ca-no-t{fill:#F1F5F9;font-size:17px;font-weight:700}.ca-no-s{fill:#94A3B8;font-size:13px}.ca-centro{fill:#FBBF24}.ca-centro-t{fill:#1B1204;font-size:20px;font-weight:800}</style>';
+ const s=svgTxt.replace(/(<svg[^>]*>)/,'$1'+estilo+'<rect width="100%" height="100%" fill="#0E1420"/>');
+ const img=new Image();const url=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));
+ try{await new Promise((ok,err)=>{img.onload=ok;img.onerror=err;img.src=url});const cv=d.createElement('canvas');cv.width=1800;cv.height=1120;const g=cv.getContext('2d');g.drawImage(img,0,0,1800,1120);
+  g.fillStyle='#64748B';g.font='600 22px Inter, system-ui, sans-serif';g.fillText('Diário Trader · Central de Aprendizado',40,1090);return cv}finally{URL.revokeObjectURL(url)}
+}
+async function exportar(t,fmt){
+ const cv=fmt==='mapa'?await pngMapa(t):await pngCard(t,fmt);
+ const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)throw Error('Não foi possível gerar a imagem.');
+ const nome='diario-trader-'+t.id+'-'+fmt+'.png',file=new File([blob],nome,{type:'image/png'});
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:t.titulo});return}}catch(e){if(e&&e.name==='AbortError')return}
+ const a=d.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;d.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+}
+
+/* ---------- Áurea Mentora (sob demanda) ---------- */
+function perguntarAurea(t){
+ const N=t.niveis[nivel()]||t.niveis.ini,nv=(C().niveis.find(x=>x[0]===nivel())||[])[1]||'Iniciante';
+ const txt='Estou estudando "'+t.titulo+'" (nível '+nv.toLowerCase()+'). Resumo que li: '+N.conceito.slice(0,280)+' Pode me explicar com outro exemplo e dizer o que observar no mercado?';
+ const abre=d.querySelector('[data-ia-topo]')||d.querySelector('#economista-flutuante .wf-chat-launcher');
+ const painel=d.getElementById('wf-chat-panel');
+ if(painel&&painel.hidden&&abre)abre.click();else if(!painel&&abre)abre.click();
+ let n=0;const tenta=()=>{const ta=d.querySelector('#wf-chat-panel textarea');if(ta){ta.value=txt;ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();return}if(++n<10)requestAnimationFrame(tenta)};tenta();
+}
+
+/* ---------- integração com Estudos ---------- */
+function vista(){if(!C())return '<p class="ca-nota">Conteúdo indisponível.</p>';const t=UI.tema&&C().tema(UI.tema);return t?vistaTema(t):vistaTrilha()}
+function repinta(){
+ const raiz=d.querySelector('.ca-root');if(!raiz){try{if(typeof render==='function')render()}catch(_){}return}
+ const y=w.scrollY;const tmp=d.createElement('div');tmp.innerHTML=vista();raiz.replaceWith(tmp.firstElementChild);ligarMapa();
+ try{w.scrollTo(0,y)}catch(_){}
+}
+const ativo=()=>{try{return typeof tab!=='undefined'&&tab==='estudos'&&typeof ESV!=='undefined'&&ESV===ESV_ID}catch(_){return false}};
+const original=typeof vEstudos==='function'?vEstudos:null;
+if(original){vEstudos=function(){if(!ativo())return original.apply(this,arguments);setTimeout(ligarMapa,0);return '<h1>Estudos</h1>'+vista()}}
+d.addEventListener('click',async e=>{
+ const b=e.target.closest&&e.target.closest('[data-ca-tema],[data-ca-mod],[data-ca-nivel],[data-ca-aba],[data-ca-voltar],[data-ca-slide],[data-ca-tela],[data-ca-flash],[data-ca-virar],[data-ca-resp],[data-ca-refazer],[data-ca-feito],[data-ca-fav],[data-ca-aurea],[data-ca-exportar],[data-ca-png],[data-ca-zoom]');
+ if(!b||!ativo())return;
+ const t=UI.tema&&C().tema(UI.tema),p=prog(),ds=b.dataset;
+ if(ds.caTema){UI.tema=ds.caTema;UI.aba='aula';UI.slide=0;UI.flash=0;UI.virado=false;repinta();try{d.querySelector('.ca-root')?.scrollIntoView({block:'start'})}catch(_){}return}
+ if(ds.caVoltar){UI.tema=null;repinta();return}
+ if(ds.caMod){UI.mod=ds.caMod;repinta();return}
+ if(ds.caNivel){UI.nivel=ds.caNivel;p.nivel=ds.caNivel;grava();repinta();return}
+ if(ds.caAba){UI.aba=ds.caAba;UI.virado=false;repinta();return}
+ if(ds.caSlide){UI.slide+=Number(ds.caSlide);repinta();return}
+ if(ds.caTela&&t){abrirTela(t);return}
+ if(ds.caFlash){UI.flash+=Number(ds.caFlash);UI.virado=false;repinta();return}
+ if(ds.caVirar){UI.virado=!UI.virado;repinta();return}
+ if(ds.caResp&&t){const [qi,oi]=ds.caResp.split(':').map(Number);const R=UI.quiz[t.id]=UI.quiz[t.id]||{};R[qi]=oi;
+  if(Object.keys(R).length===t.quiz.length){const ac=t.quiz.filter((q,i)=>R[i]===q[2]).length;p.quiz[t.id]={acertos:ac,total:t.quiz.length,erros:t.quiz.map((q,i)=>R[i]===q[2]?null:i).filter(x=>x!=null),em:new Date().toISOString().slice(0,10)};grava()}
+  repinta();return}
+ if(ds.caRefazer){delete UI.quiz[ds.caRefazer];repinta();return}
+ if(ds.caFeito){if(p.feitos[ds.caFeito])delete p.feitos[ds.caFeito];else p.feitos[ds.caFeito]=new Date().toISOString().slice(0,10);grava();repinta();return}
+ if(ds.caFav){if(p.fav[ds.caFav])delete p.fav[ds.caFav];else p.fav[ds.caFav]=1;grava();repinta();return}
+ if(ds.caAurea&&t){perguntarAurea(t);return}
+ if(ds.caExportar){const box=d.querySelector('[data-ca-export-box]');if(box)box.hidden=!box.hidden;return}
+ if(ds.caPng&&t){b.disabled=true;try{await exportar(t,ds.caPng)}catch(err){alert(err.message||'Falha ao exportar.')}finally{b.disabled=false}return}
+ if(ds.caZoom!=null){const svg=d.querySelector('svg[data-ca-mapa]');if(!svg)return;const z=Number(ds.caZoom);if(z===0)svg.setAttribute('viewBox',svg.dataset.vb);else zoom(svg,z>0?1.25:0.8);return}
+},true);
+
+/* ---------- estilos (tokens Liquid Glass; sem vidro dentro de vidro) ---------- */
+const css=d.createElement('style');css.id='ca1079-css';css.textContent=`
+.ca-root{display:grid;gap:16px;min-width:0;color:#E2E8F0;width:100%;max-width:none!important;box-sizing:border-box}
+.ca-root>*{max-width:none!important;min-width:0}
+#app .ca-root,.ca-root{width:100%!important;max-width:none!important;column-span:all!important;break-inside:avoid}
+.ca-root button{white-space:nowrap!important;flex:0 0 auto!important;width:auto;word-break:normal!important}
+.ca-root .ca-tema,.ca-root .ca-op,.ca-root .ca-continuar,.ca-root .ca-flash-card{white-space:normal!important;width:auto!important}
+.ca-slide h3{text-transform:none!important;letter-spacing:normal!important}
+.ca-root .ca-h{margin:4px 0 6px;font-size:clamp(20px,3.2vw,28px)!important;font-weight:800;letter-spacing:0!important;text-transform:none!important;color:#E2E8F0;line-height:1.2}
+.ca-head{border:0!important;padding:0!important}
+.ca-head small,.ca-card small,.ca-resumo small,.ca-slide small{font-size:11px;letter-spacing:.08em;font-weight:700;color:#64748B}
+.ca-head p{margin:0;color:#94A3B8;max-width:72ch!important;line-height:1.5;border:0!important}
+.ca-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.ca-kpi{background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));border-radius:12px;padding:12px 14px;display:grid;gap:6px;min-width:0}
+.ca-kpi small,.ca-sub{color:#64748B;font-size:12px}.ca-kpi b{font-size:22px;color:#fff;font-variant-numeric:tabular-nums}
+.ca-bar{display:block;height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;flex:1;min-width:60px}.ca-bar i{display:block;height:100%;background:#10B981}
+.ca-continuar{display:flex;align-items:center;gap:12px;text-align:left;min-height:56px;padding:12px 16px;border-radius:12px;border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.08);color:#E2E8F0;cursor:pointer}
+.ca-continuar small{display:block;color:#FBBF24;font-size:11px;letter-spacing:.08em;font-weight:700}.ca-continuar b{font-size:16px}
+.ca-nivel,.ca-chips{display:flex;gap:8px;flex-wrap:wrap}
+.ca-nivel button,.ca-chips button,.ca-abas button,.ca-acoes button,.ca-voltar,.ca-btn-sec{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.1));background:transparent;color:#CBD5E1;font:inherit;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.ca-nivel button.on,.ca-chips button.on,.ca-abas button.on{background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.45);color:#FDE68A}
+.ca-abas{display:flex!important;gap:8px;overflow-x:auto;padding-bottom:2px;visibility:visible!important}
+.ca-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.ca-tema{display:grid;gap:6px;text-align:left;padding:14px;border-radius:12px;background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));color:#E2E8F0;cursor:pointer;min-width:0}
+.ca-tema small{color:#64748B;font-size:11px;letter-spacing:.06em;text-transform:uppercase}.ca-tema b{font-size:15px}.ca-tema span{color:#94A3B8;font-size:13px;line-height:1.45}
+.ca-tema em{font-style:normal;font-size:12px;color:#64748B;display:inline-flex;gap:4px;align-items:center}.ca-tema.feito em{color:#10B981}
+.ca-voltar{justify-self:start;border-radius:10px}
+.ca-resumo{border-left:3px solid #FBBF24;padding:10px 14px;background:rgba(251,191,36,.06);border-radius:0 12px 12px 0}.ca-resumo p{margin:4px 0 0;line-height:1.55}
+.ca-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.ca-card{background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));border-radius:12px;padding:14px;min-width:0}.ca-card p{margin:6px 0 0;line-height:1.6;color:#CBD5E1}
+.ca-gloss summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center}.ca-gloss dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:6px 0 0}.ca-gloss dt{font-weight:700;color:#E2E8F0}.ca-gloss dd{margin:0;color:#94A3B8}
+.ca-slides{display:grid;gap:10px}
+.ca-slide{aspect-ratio:16/9;width:100%;box-sizing:border-box;border-radius:12px;padding:clamp(18px,4vw,48px);background:linear-gradient(135deg,#111827,#0E1420);border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));display:flex;flex-direction:column;gap:12px;overflow:hidden;position:relative}
+.ca-slide.capa{background:linear-gradient(135deg,#14213A,#0E1420)}
+.ca-slide h3{margin:0;font-size:clamp(18px,3.4vw,40px);color:#fff;line-height:1.15}.ca-slide p,.ca-slide li{font-size:clamp(14px,1.9vw,22px);line-height:1.5;color:#CBD5E1;margin:0}
+.ca-slide ul{margin:0;padding-left:20px;display:grid;gap:8px}.ca-slide .ca-rodape{margin-top:auto;font-size:12px;color:#64748B}
+.ca-slide .ca-mapa{flex:1;min-height:0}
+.ca-slides-nav{display:flex;align-items:center;gap:10px}.ca-slides-nav button,.ca-mapa-tools button{width:40px;height:40px;border-radius:10px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.1));background:transparent;color:#E2E8F0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.ca-slides-nav button:disabled{opacity:.35;cursor:default}.ca-num{font-variant-numeric:tabular-nums;color:#94A3B8;font-size:13px;white-space:nowrap}
+.ca-mapa-wrap{position:relative;border-radius:12px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));background:#0E1420;overflow:hidden}
+.ca-mapa-tools{position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:1}
+.ca-mapa{width:100%;height:auto;display:block}.ca-mapa.interativo{height:min(62vh,560px);touch-action:none;cursor:grab}
+.ca-ln{fill:none;stroke:#5B8FB9;stroke-width:2;opacity:.7}.ca-no{fill:#16202F;stroke:#2B3A52}.ca-no-t{fill:#F1F5F9;font-size:17px;font-weight:700}.ca-no-s{fill:#94A3B8;font-size:13px}
+.ca-centro{fill:#FBBF24}.ca-centro-t{fill:#1B1204;font-size:20px;font-weight:800}
+.ca-dica{margin:0;padding:8px 12px;font-size:12px;color:#64748B}
+.ca-flash{display:grid;gap:10px}.ca-flash-card{min-height:220px;border-radius:12px;padding:20px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.1));background:var(--lg-l2,rgba(255,255,255,.035));color:#E2E8F0;display:grid;gap:12px;align-content:center;text-align:center;cursor:pointer;font:inherit}
+.ca-flash-card.virado{border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.06)}.ca-flash-card b{font-size:clamp(16px,2.4vw,22px);line-height:1.4}.ca-flash-card em{font-style:normal;color:#64748B;font-size:12px}.ca-flash-card small{color:#64748B;font-size:11px;letter-spacing:.08em}
+.ca-quiz{display:grid;gap:12px}.ca-q{border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));border-radius:12px;padding:12px 14px;display:grid;gap:8px;margin:0}
+.ca-q.revisar{border-color:rgba(251,191,36,.45)}.ca-q legend{font-weight:700;padding:0 4px;line-height:1.45}
+.ca-tag{font-size:11px;color:#FBBF24;border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:1px 8px;margin-left:6px;font-weight:600}
+.ca-op{min-height:44px;text-align:left;padding:8px 12px;border-radius:10px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.1));background:transparent;color:#CBD5E1;font:inherit;cursor:pointer}
+html body #app .dt393-native .ca-root .ca-op.certa,.ca-root .ca-op.certa:disabled{border-color:rgba(16,185,129,.7)!important;background:rgba(16,185,129,.14)!important;color:#D1FAE5!important;opacity:1!important}html body #app .dt393-native .ca-root .ca-op.errada,.ca-root .ca-op.errada:disabled{border-color:rgba(239,68,68,.7)!important;background:rgba(239,68,68,.14)!important;color:#FEE2E2!important;opacity:1!important}.ca-root .ca-op:disabled{opacity:.6}.ca-btn-sec{justify-self:start}
+html[data-v427-tema=claro] .ca-root .ca-op.certa{color:#065F46!important}html[data-v427-tema=claro] .ca-root .ca-op.errada{color:#991B1B!important}
+.ca-exp{margin:0;font-size:13px;line-height:1.5;color:#FCA5A5}.ca-exp.ok{color:#6EE7B7}
+.ca-acoes{display:flex;gap:8px;flex-wrap:wrap}.ca-btn-prim{background:linear-gradient(180deg,#FBBF24,#F59E0B)!important;color:#1B1204!important;border-color:transparent!important;font-weight:700!important}
+.ca-export{display:grid;gap:8px;padding:12px 14px;border-radius:12px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07))}.ca-export small{color:#64748B}
+.ca-nota{font-size:12px;color:#64748B;margin:0}
+.ca-fs{position:fixed;inset:0;z-index:2147483000;background:#0B0F17;display:grid;grid-template-rows:1fr auto;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+.ca-fs-in{display:grid;place-items:center;min-height:0}.ca-fs-in .ca-slide{max-height:100%;max-width:calc((100vh - 120px)*16/9)}
+.ca-fs-nav{display:flex;align-items:center;gap:12px;justify-content:center;padding-top:12px}.ca-fs-nav button{width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#E2E8F0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.ca-fs-nav button:disabled{opacity:.35}.ca-fs-nav .ca-bar{max-width:280px}
+@media (max-width:640px){.ca-grid{grid-template-columns:1fr}.ca-slide{aspect-ratio:4/5}.ca-fs-in .ca-slide{aspect-ratio:9/16;max-width:100%}.ca-gloss dl{grid-template-columns:1fr}}
+html[data-v427-tema=claro] .ca-root{color:#1E293B}
+html[data-v427-tema=claro] .ca-root .ca-h,html[data-v427-tema=claro] .ca-tema,html[data-v427-tema=claro] .ca-flash-card,html[data-v427-tema=claro] .ca-gloss dt{color:#0F172A}
+html[data-v427-tema=claro] .ca-kpi,html[data-v427-tema=claro] .ca-tema,html[data-v427-tema=claro] .ca-card,html[data-v427-tema=claro] .ca-flash-card{background:#fff;border-color:#E2E8F0}
+html[data-v427-tema=claro] .ca-kpi b{color:#0F172A}html[data-v427-tema=claro] .ca-card p,html[data-v427-tema=claro] .ca-op{color:#334155}
+html[data-v427-tema=claro] .ca-nivel button,html[data-v427-tema=claro] .ca-chips button,html[data-v427-tema=claro] .ca-abas button,html[data-v427-tema=claro] .ca-acoes button,html[data-v427-tema=claro] .ca-voltar{color:#334155;border-color:#CBD5E1}
+html[data-v427-tema=claro] .ca-nivel button.on,html[data-v427-tema=claro] .ca-chips button.on,html[data-v427-tema=claro] .ca-abas button.on{color:#7A5C32;background:rgba(201,166,107,.18);border-color:#C9A66B}
+html[data-v427-tema=claro] .ca-continuar{color:#0F172A}
+@media print{.ca-acoes,.ca-abas,.ca-nivel,.ca-chips{display:none}}`;
+(d.head||d.documentElement).appendChild(css);
+w.CentralAprendizado=Object.freeze({versao:1079,esv:ESV_ID,progresso:prog,_ui:UI,_exportar:exportar,_slides:slidesDe,_mapa:mapaSvg});
+})(window,document);
 /* Estudos · arquivos locais e backup portátil. Nada deste serviço envia conteúdo à rede. */
 ;(function(){
  'use strict';
