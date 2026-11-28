@@ -2762,6 +2762,10 @@ try {
                 term: Nt,
               },
               l = r.createElement("div");
+            /* v1081: tela única — se uma montagem anterior foi interrompida antes de marcar o #app,
+               remove a página antiga em vez de empilhar uma segunda cópia (sub-abas duplicadas). */
+            t.querySelectorAll(":scope > [data-dt393-pagina]").forEach((x) => x.remove());
+            l.dataset.dt393Pagina = "1";
             if (
               ((l.innerHTML = d[tab]()), t.appendChild(l), tab === "estudos")
             ) {
