@@ -37,15 +37,17 @@
   if(T.ALIAS){T.ALIAS.WEIF=T.ALIAS.WEIF||'WEI';T.ALIAS.MATRIZ=T.ALIAS.MATRIZ||'FXC'}
  }
 
- /* ---------- menus numerados ---------- */
+ /* ---------- menus numerados (Etapa 1 — v1087: 9 categorias institucionais dentro do próprio .trm) ---------- */
  const SETORES=[
-  ['AÇÕES',[['MOST','Mais negociadas'],['MOST ALTA','Maiores altas'],['MOST BAIXA','Maiores baixas'],['IMAP','Mapa de calor da B3'],['SETORES','Setores'],['EQS','Filtro de ações'],['ADR','ADRs brasileiras'],['TECH','Perto de suporte ou resistência'],['PESQ','Comparar empresas'],['PORT','Sua carteira']]],
-  ['ÍNDICES',[['WEI','Bolsas do mundo e futuros'],['GLOBAL','Radar global'],['WMAP','Mapa mundial'],['MON','Seu monitor'],['REL','Relações entre mercados']]],
-  ['MOEDAS',[['FX','Moedas'],['FXC','Matriz de moedas'],['CRYP','Cripto ao vivo']]],
-  ['COMMOD',[['CMDTY','Commodities'],['HIST','Biblioteca histórica']]],
-  ['JUROS',[['DIFUT','Curva DI'],['GC','Curvas de juros (DI e Treasuries)'],['BTMM','Juros e mercado monetário'],['WIRP','Probabilidade do Copom e do Fed'],['CENB','Bancos centrais'],['TD','Tesouro Direto']]],
-  ['ECONOMIA',[['ECO','Agenda econômica'],['ECST','Indicadores de 6 países'],['ECFC','Projeções do Focus'],['CEN','Cenários'],['EVT','Eventos relevantes']]],
-  ['NOTÍCIAS',[['TOP','Manchetes'],['FIRST','Agências'],['NEWSBR','Brasil'],['NEWSUS','EUA e mundo'],['NEWS','Central de notícias']]],
+  ['MERCADOS',[['GLOBAL','Radar global'],['WEI','Bolsas do mundo e futuros'],['MON','Monitor de ativos'],['MOST','Mais negociadas'],['MOST ALTA','Maiores altas'],['MOST BAIXA','Maiores baixas'],['FX','Moedas e dólar'],['FXC','Matriz cambial'],['CRYP','Criptomoedas ao vivo'],['CMDTY','Commodities'],['ADR','ADRs brasileiras'],['PORT','Sua carteira']]],
+  ['GRÁFICOS',[['@mode:GP','Gráfico principal'],['COMP','Comparar ativos'],['HP','Histórico de preços'],['TECH','Análise técnica e S/R'],['HIST','Sazonalidade e histórico'],['TM','Máquina do tempo']]],
+  ['MACRO',[['WMAP','Mapa mundial interativo'],['WEI','Bolsas mundiais'],['GLOBAL','Radar global'],['FXC','Matriz cambial'],['DIFUT','Curva DI'],['GC','Curvas de juros (DI e Treasuries)'],['TD','Tesouro Direto'],['BTMM','Juros e mercado monetário'],['WIRP','Probabilidades Copom e Fed'],['CENB','Bancos centrais'],['ECFC','Projeções do Focus'],['ECST','Indicadores de 6 países'],['ECO','Agenda econômica']]],
+  ['RESEARCH',[['IMAP','Mapa de calor da B3'],['SETORES','Setores'],['EQS','Filtro de ações'],['PESQ','Comparar empresas'],['TECH','Scanner técnico (S/R)'],['OMON','Grade de opções'],['OV','Precificação de opções']]],
+  ['INTELIGÊNCIA',[['IA','Central de inteligência'],['REL','Relações entre mercados'],['CEN','Cenários econômicos'],['EVT','Eventos relevantes'],['HIST','Biblioteca histórica'],['TM','Máquina do tempo']]],
+  ['NOTÍCIAS',[['TOP','Manchetes'],['FIRST','Agências'],['NEWSBR','Brasil'],['NEWSUS','EUA e mundo'],['NEWS','Central de notícias'],['EVT','Eventos corporativos']]],
+  ['WORKSPACES',[['@mode:WORKSPACES','Meus painéis (Workspaces)'],['MESA','Trocar de espaço'],['@action:@manage','Gerenciar espaços'],['@action:@organize','Organizar painéis'],['@action:@add','Adicionar painel'],['@action:@focus','Modo foco']]],
+  ['FERRAMENTAS',[['MON','Monitor de ativos'],['ALRT','Alertas de preço'],['AUTO','Automações'],['@action:@plan','Planejar sessão'],['@action:@favorite','Favoritar painel atual'],['@action:@commands','Buscar comandos']]],
+  ['SISTEMA',[['DQ','Central de dados'],['STAT','Status das fontes'],['AUD','Auditoria e origem dos dados'],['HELP','Ajuda e lista de comandos']]],
  ];
  const DO_ATIVO=['DES','GP','GIP','N','FA','ERN','DVD','HP','ANR','RV','OMON','OV','TRAN'];
  let menu=null;
@@ -57,8 +59,14 @@
   desenhaMenu();
  }
  function menuSetor(i){
-  const [nome,L]=SETORES[i],T=root.TRM;
-  menu={titulo:nome,sub:'Mercado',setor:i,itens:L.filter(([c])=>{const k=c.split(' ')[0];return T&&(T.FN[k]||T.EXT[k])&&permitido(c)}).map(([c,l])=>({code:c,sigla:c,label:l}))};
+  const [nome,L]=SETORES[i],T=root.TRM,A=root.TerminalAcoes;
+  const itens=L.filter(([c])=>{
+   if(c.startsWith('@mode:'))return true;
+   if(c.startsWith('@action:')){const id=c.slice(8);return (!root.TerminalCommandPolicy||root.TerminalCommandPolicy.allowsAction(id))&&(!A||A.disponivel(id)||true)}
+   const k=c.split(' ')[0];
+   return T&&(T.FN[k]||T.EXT[k]||T.FN_TK?.[k])&&permitido(c);
+  }).map(([c,l])=>({code:c,sigla:c.startsWith('@mode:')?c.slice(6):c.startsWith('@action:')?'AÇÃO':c,label:l}));
+  menu={titulo:nome,sub:'Menu do Terminal',setor:i,itens};
   desenhaMenu();
  }
  function fechaMenu(){menu=null;desenhaMenu()}
@@ -75,6 +83,18 @@
  }
  function roda(code){
   fechaMenu();
+  if(typeof code==='string'&&code.startsWith('@mode:')){
+   app()?.querySelector('[data-tf415-nav="'+code.slice(6)+'"]')?.click();
+   return;
+  }
+  if(typeof code==='string'&&code.startsWith('@action:')){
+   const id=code.slice(8),A=root.TerminalAcoes;
+   if(id!=='@plan'&&id!=='@commands')g(()=>root.TraderTerminalV413?.view('advanced'));
+   if(A?.disponivel?.(id)){A.executar(id);return}
+   const map={'@manage':'[data-ws321-open]','@organize':'[data-tr="org"]','@add':'[data-tr="addp"]','@focus':'[data-tr327-focus]','@plan':'[data-pre328]','@favorite':'.trquick-strip .trquick-chip[aria-pressed]','@commands':'[data-quick-open]'};
+   app()?.querySelector(map[id])?.click();
+   return;
+  }
   g(()=>root.TraderTerminalV413?.view('advanced'));
   if(root.DiarioTerminalTools?.run)root.DiarioTerminalTools.run(code);else g(()=>root.TRM.roda(code));
  }
