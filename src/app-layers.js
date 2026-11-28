@@ -34797,7 +34797,8 @@ function navReset(){
 }
 function svg(){
   const iv=ivOf();
-  const A=navInit(resample(bars(st.a,iv))),B=st.b?(isEcon(st.b)?bars(st.b,iv):resample(bars(st.b,iv))):[];
+  lastGeom=null;
+  const all=resample(bars(st.a,iv)),A=navInit(all),B=st.b?(isEcon(st.b)?bars(st.b,iv):resample(bars(st.b,iv))):[];
   const plotEl=doc.querySelector('#v421-gp .gp-plot');
   const W=Math.max(720,Math.round(plotEl?.clientWidth||980));
   const H=Math.max(360,Math.round(plotEl?.clientHeight||440));
@@ -34858,7 +34859,7 @@ function svg(){
   const tagL=lastB!=null?(mode==='dual'?`<g class="gp-tag gp-tag-b"><rect x="2" y="${(YB(lastB)-9).toFixed(1)}" width="${L-4}" height="18" rx="2"/><text x="${L/2}" y="${(YB(lastB)+4).toFixed(1)}" text-anchor="middle">${fmtAx(lastB)}</text></g>`:`<g class="gp-tag gp-tag-b"><rect x="${W-R+2}" y="${(YA(lastB)-9).toFixed(1)}" width="${R-4}" height="18" rx="2"/><text x="${W-R/2}" y="${(YA(lastB)+4).toFixed(1)}" text-anchor="middle">${fmtAx(lastB)}</text></g>`):'';
   const legendRows=[[labelA,mode==='dual'?'R1':'',sa[sa.length-1],'#FF9F1C']].concat(sb?[[labelB,mode==='dual'?'L1':'',lastB,'#6d9ac1']]:[]);
   const legend=`<g class="gp-legend"><rect x="${L+8}" y="${T+6}" width="210" height="${18+legendRows.length*16}" rx="3"/><text class="gp-lt" x="${L+113}" y="${T+19}" text-anchor="middle">${mode==='base'?'Base 100':mode==='ratio'?'Razão (base 100)':isCandles?'Candles OHLC':'Último preço'}</text>${legendRows.map((r,i)=>`<rect x="${L+16}" y="${T+26+i*16}" width="9" height="9" fill="${r[3]}"/><text class="gp-lv" x="${L+30}" y="${T+34+i*16}">${esc(r[0])}${r[1]?' ('+r[1]+')':''}</text><text class="gp-lv" x="${L+210}" y="${T+34+i*16}" text-anchor="end">${fmtAx(r[2])}</text>`).join('')}</g>`;
-  lastGeom={xs,A,B:pairs,sa,sb,X,YA,L,R,W,T,chh,mode,fmtAx};
+  lastGeom={xs,A,B:pairs,sa,sb,X,YA,L,R,W,T,chh,mode,fmtAx,all,start:all.length-A.length-gpView.offset,symbol:st.a,interval:iv,frequency:st.freq};
   return {html:`<svg class="gp-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Gráfico de ${esc(labelA)}${sb?' e '+esc(labelB):''}, período ${esc(st.per)}">
     <defs><clipPath id="gp421-plot-clip"><rect x="${L}" y="${T}" width="${cw}" height="${chh}"/></clipPath></defs>
     <rect class="gp-bg" x="${L}" y="${T}" width="${cw}" height="${chh}"/>${grid}
@@ -35054,8 +35055,10 @@ function gpPointerMove(e){
   const p=[...d.points.values()][0],start=[...d.starts.values()][0];
   const dx=p.x-start.x,dy=p.y-start.y;
   const mode=st.navMode||'hand';
-  const x=mode==='price'?0:clip(dx/d.rect.width*720,-720,720);
-  const y=mode==='time'?0:clip(dy/d.rect.height*360,-360,360);
+  const vb=d.svg.getAttribute('viewBox')?.split(/\s+/).map(Number)||[];
+  const width=vb[2]>0?vb[2]:720,height=vb[3]>0?vb[3]:360;
+  const x=mode==='price'?0:clip(dx/d.rect.width*width,-width,width);
+  const y=mode==='time'?0:clip(dy/d.rect.height*height,-height,height);
   const series=d.svg.querySelector('.gp-view-series');
   if(series)series.setAttribute('transform','translate('+x.toFixed(2)+','+y.toFixed(2)+')');
 }
@@ -35139,7 +35142,9 @@ hook();
 setInterval(()=>{if(doc.hidden)return;if(g(()=>tab,'')==='term'||g(()=>root.V428_gpHost&&root.V428_gpHost(),null)){if(!root.render0?.__v421)hook();mount()}},2500);
 // atualiza o preço do cabeçalho e o gráfico sem redesenhar a página
 setInterval(()=>{if(!doc.hidden&&g(()=>tab,'')==='term'&&doc.getElementById('v421-gp'))load(false)},60000);
-root.DIARIO_GP421={paint,load,state:()=>st,view:()=>({...gpView}),reset:navReset};
+// Expose a read-only snapshot of the exact displayed OHLCV window and its warm-up history.
+function indicatorData(){const z=lastGeom;if(!z||z.symbol!==st.a||z.interval!==ivOf()||z.frequency!==st.freq)return null;return {symbol:z.symbol,interval:z.interval,frequency:z.frequency,width:z.W,left:z.L,right:z.R,start:z.start,visible:z.A.map(r=>r.slice()),history:z.all.slice(0,z.start+z.A.length).map(r=>r.slice()),isEconomic:isEcon(st.a)};}
+root.DIARIO_GP421={paint,load,state:()=>st,view:()=>({...gpView}),reset:navReset,indicatorData};
 })(window);
 } catch (e) {
   console.error("[v522] falha em terminal-gp-v421.js", e);
