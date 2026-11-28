@@ -88,6 +88,9 @@ test('v1067/v1068: 4 graficos do Livermore abrem ampliados e fecham sem fechar o
  assert.match(src,/stopImmediatePropagation/);
  assert.match(src,/closedAt/);
  assert.match(layers,/!document\.getElementById\("liv-lightbox"\)/);
+ const ct=read('src/domains/layers/02-carteira-e-terminal.js');
+ assert.match(ct,/!a\.target\.closest\?\.\("#liv-lightbox"\)/);
+ assert.match(ct,/!document\.getElementById\("liv-lightbox"\)/);
  assert.ok(!/onclick=/i.test(src),'Nao pode usar inline onclick (CSP)');
 });
 

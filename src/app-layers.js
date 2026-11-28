@@ -28395,6 +28395,7 @@ try {
             n &&
             !n.contains(a.target) &&
             !a.target.closest?.("#economista-flutuante .wf-chat-launcher") &&
+            !a.target.closest?.("#liv-lightbox") &&
             (f(), c());
         },
         !0,
@@ -28402,7 +28403,7 @@ try {
         document.addEventListener(
           "keydown",
           (a) => {
-            a.key === "Escape" && m() && (f(), c(), a.preventDefault());
+            a.key === "Escape" && m() && !document.getElementById("liv-lightbox") && (f(), c(), a.preventDefault());
           },
           !0,
         ));
