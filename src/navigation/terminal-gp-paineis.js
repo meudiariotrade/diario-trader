@@ -416,7 +416,7 @@
         const active=id==='magnet'?drawing?.magnet:drawing?.tool===id;
         return `<button type="button" class="${active?'on':''}" data-gpp-tool="${id}" aria-pressed="${Boolean(active)}" title="${tit}${disabled?' — indisponível neste gráfico':''}"${disabled?' disabled aria-disabled="true"':''}>${svg}</button>`;
       }).join('')+`<button type="button" data-gpp-drawaction="undo" title="Desfazer último desenho"${drawing?.count?'':' disabled'}>↶</button><button type="button" data-gpp-drawaction="redo" title="Refazer desenho"${drawing?.redo?'':' disabled'}>↷</button>`;
-      const info=stage.querySelector('.gp-drawing-status')||doc.createElement('div');
+      const info=gp.querySelector('.gp-drawing-status')||doc.createElement('div');
       info.className='gp-drawing-status';info.setAttribute('role','status');
       const msg=drawing?.message||(drawing?.needed?('Desenho: ponto '+(drawing.pending+1)+' de '+drawing.needed+' · Esc cancela'):'');
       if(info.textContent!==msg)info.textContent=msg;
