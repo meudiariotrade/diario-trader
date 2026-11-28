@@ -8224,3 +8224,33 @@ html[data-v427-tema=claro] #v421-gp .gp-gold-cta{background:#E8C66D;color:#1F160
 
 
 
+
+/* v1097 — Diretório de funções sob demanda; nenhum novo Terminal. */
+@media(min-width:861px){
+ html:root:root body.trmon #app#app #bbg-keys .bbg-k:is(.bbg-amarela,.bbg-menu-k){background:#181C26!important;border:1px solid #262C3A!important;color:#CFD6E4!important;border-radius:4px!important;font:600 11px/1 system-ui,sans-serif!important}
+ html:root:root body.trmon #app#app #bbg-keys .bbg-k[aria-pressed="true"]{border-color:#D4A017!important;color:#D4A017!important}
+ html:root:root body.trmon #app#app .trm .trp .trph{background:#141821!important;color:#E2E8F0!important;border-color:#262C3A!important}
+ #v421-gp .gp-pro-tools button:disabled{opacity:.35;cursor:not-allowed}
+ .ti539-palette-dialog{width:min(620px,calc(100vw - 32px));max-height:82dvh;padding:0;border:1px solid #303744;border-radius:8px;background:#11141B;color:#E2E8F0;overflow:auto;box-shadow:0 14px 44px #0007}
+ .ti539-palette-dialog::backdrop{background:#0008}
+ .ti539-palette-dialog .ti539-palette{padding:12px;font:12px system-ui,sans-serif}
+ .ti539-palette-dialog .ti539-heading{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+ .ti539-palette-dialog h2{font-size:15px;margin:0;flex:1}
+ .ti539-palette-dialog .ti539-signature,.ti539-palette-dialog .ti539-foot{display:none}
+ .ti539-palette-dialog .ti539-palette-close{font-size:22px;padding:0 8px;background:transparent;color:inherit;border:0;cursor:pointer}
+ .ti539-palette-dialog .ti539-field{display:flex;gap:6px;margin:4px 0 8px}
+ .ti539-palette-dialog input,.ti539-palette-dialog select{min-width:0;background:#0A0C10;color:#E2E8F0;border:1px solid #303744;padding:8px;font-size:12px;border-radius:4px}
+ .ti539-palette-dialog input{flex:1}
+ .ti539-palette-dialog .ti539-field button{padding:5px 12px;background:#D4A017;color:#0A0C10;border:0;border-radius:4px}
+ .ti539-palette-dialog .ti539-columns{display:block}
+ .ti539-palette-dialog .ti539-group h3{font-size:12px;color:#D4A017;margin:10px 0 4px}
+ .ti539-palette-dialog .ti539-row{width:100%;display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:7px;min-height:32px;padding:5px 6px;color:#E2E8F0;background:transparent;border:0;border-bottom:1px solid #252A34;text-align:left;cursor:pointer;font-size:12px}
+ .ti539-palette-dialog .ti539-row:hover,.ti539-palette-dialog .ti539-row:focus-visible{background:#202634;outline:1px solid #D4A017}
+ .ti539-palette-dialog .ti539-code{color:#D4A017}
+ html[data-v427-tema=claro] .ti539-palette-dialog{background:#F4F6F9;color:#1E293B;border-color:#CBD5E1}
+ html[data-v427-tema=claro] .ti539-palette-dialog :is(input,select){background:#FFF;color:#1E293B;border-color:#CBD5E1}
+ html[data-v427-tema=claro] .ti539-palette-dialog .ti539-row{color:#1E293B;border-color:#DCE2EC}
+ html[data-v427-tema=claro] .ti539-palette-dialog .ti539-row:hover{background:#E9EDF3}
+ html[data-v427-tema=claro] body.trmon #app#app #bbg-keys .bbg-k:is(.bbg-amarela,.bbg-menu-k){background:#F4F6F9!important;color:#1E293B!important;border-color:#CBD5E1!important}
+ html[data-v427-tema=claro] body.trmon #app#app .trm .trp .trph{background:#EEF1F6!important;color:#0F172A!important;border-color:#D8DEE9!important}
+}

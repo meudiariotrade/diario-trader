@@ -128,7 +128,7 @@
    const brand=el('span',null,'bbg-brand');
    brand.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D4A017" stroke-width="2" aria-hidden="true"><path d="M4 18V8M10 18V4M16 18v-7M21 18v-4"/></svg><b>DIÁRIO TERMINAL PRO</b>';
    k.append(brand);
-   const m=el('button','MENU','bbg-k bbg-menu-k');m.type='button';m.dataset.bbgVoltar='1';m.title='Volta ao Menu de funções (Esc)';k.append(m);
+   const m=el('button','Buscar','bbg-k bbg-menu-k');m.type='button';m.dataset.bbgVoltar='1';m.title='Buscar funções e comandos (Ctrl+K)';k.append(m);
    SETORES.forEach(([nome],i)=>{const b=el('button',nome,'bbg-k bbg-amarela');b.type='button';b.dataset.bbgSetor=i;b.setAttribute('aria-pressed','false');k.append(b)});
    const f=el('form',null,'bbg-cmdw');f.setAttribute('role','search');
    const inp=el('input',null,'bbg-cmd');inp.id='bbg-cmd';inp.autocomplete='off';inp.spellcheck=false;inp.setAttribute('autocapitalize','characters');inp.setAttribute('aria-label','Linha de comando');inp.placeholder='Buscar ativo, função ou comando… Ctrl+K';inp.setAttribute('list','bbg-lista-cmd');
@@ -195,25 +195,26 @@
   const on=noTerminal(),a=app(),trm=on?a?.querySelector('.trm'):null;
   const full=on&&cheia();if(doc.body.classList.contains('bbg-full')!==full)doc.body.classList.toggle('bbg-full',full);
   const clean=on&&!root.DIARIO_DEMO;
+  if(!on)autoGpDone=false;
   if(doc.body.classList.contains('tpro-clean-chrome')!==clean)doc.body.classList.toggle('tpro-clean-chrome',clean);
   if(!trm){if(menu){menu=null;doc.getElementById('bbg-menu')?.remove()}return}
   if(!trm.classList.contains('bbg'))trm.classList.add('bbg');
   teclas(trm);status(trm);if(menu&&!doc.getElementById('bbg-menu'))desenhaMenu();
   // Seção 7: Ao abrir o Terminal (fora de demo/testes), iniciar diretamente em Gráfico Pro (GP)
-  if(clean&&!autoGpDone){
-   autoGpDone=true;
+  if(clean&&!autoGpDone&&root.DIARIO_V428){
    const gpBtn=trm.querySelector('[data-tf415-nav="GP"]');
-   if(gpBtn&&!trm.querySelector('#v421-gp')?.offsetParent)setTimeout(()=>gpBtn.click(),40);
+   if(gpBtn){autoGpDone=true;if(root.DIARIO_V428.page!=='GP'||doc.body.classList.contains('tf413-advanced'))gpBtn.click()}
   }
  }
  const agenda=()=>{if(!fila){fila=true;requestAnimationFrame(monta)}};
 
  doc.addEventListener('click',e=>{
+  if(menu&&!e.target.closest?.('#bbg-menu,#bbg-keys'))fechaMenu();
   const t=e.target.closest?.('[data-bbg-setor],[data-bbg-item],[data-bbg-fecha],[data-bbg-voltar],[data-bbg-cheia],[data-bbg-dens],[data-bbg-win],[data-bbg-copy],[data-bbg-ws],[data-bbg-aurea]');if(!t)return;
   if(t.dataset.bbgSetor!=null){const i=+t.dataset.bbgSetor;menu&&menu.setor===i?fechaMenu():menuSetor(i)}
   else if(t.dataset.bbgItem!=null){const it=menu?.itens[+t.dataset.bbgItem];if(it)roda(it.code)}
   else if(t.dataset.bbgFecha)fechaMenu();
-  else if(t.dataset.bbgVoltar){if(menu)fechaMenu();else app()?.querySelector('[data-tf415-nav="HOME"]')?.click()}
+  else if(t.dataset.bbgVoltar){if(menu)fechaMenu();else if(root.DiarioTerminalInicio?.open)root.DiarioTerminalInicio.open();else app()?.querySelector('[data-tf415-nav="HOME"]')?.click()}
   else if(t.dataset.bbgCheia){try{localStorage.setItem(CHEIA,cheia()?'0':'1')}catch{}monta()}
   else if(t.dataset.bbgDens){const order=['compact','normal','comfortable'],nxt=order[(order.indexOf(dens())+1)%order.length];try{localStorage.setItem(DENS,nxt)}catch{}monta()}
   else if(t.dataset.bbgWin){const W=root.DiarioTerminalWindow;if(W){W.isDedicated()?W.backToApp():W.open()}}
@@ -230,7 +231,7 @@
  /* número + GO e ativo sozinho também nas linhas de comando que já existiam (Início e Painéis) */
  root.addEventListener('submit',e=>{
   const f=e.target;if(!f.matches?.('.ti539-search')||!noTerminal())return;
-  const inp=f.querySelector('input');if(inp&&trata(inp.value)){e.preventDefault();e.stopImmediatePropagation();inp.value='';inp.dispatchEvent(new Event('input',{bubbles:true}))}
+  const inp=f.querySelector('input');if(inp&&trata(inp.value)){e.preventDefault();e.stopImmediatePropagation();root.DiarioTerminalInicio?.close?.();inp.value='';inp.dispatchEvent(new Event('input',{bubbles:true}))}
  },true);
  root.addEventListener('keydown',e=>{
   if(!noTerminal())return;

@@ -1,0 +1,4 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
+const read=p=>fs.readFileSync(p,'utf8');
+test('v1097: catálogo desktop é diálogo sob demanda; catálogo e comandos preservados',()=>{const s=read('terminal-inicio.js');new vm.Script(s);assert.match(s,/d\.showModal\(\)/);assert.match(s,/t\.querySelector\('#terminal-inicio'\)\?\.remove\(\)/);assert.match(s,/closePalette/);assert.match(s,/Object\.entries\(root\.TRM\?\.FN/);});
+test('v1097: busca e gráfico reaproveitados; controles não implementados sinalizados',()=>{const b=read('terminal-bbg.js'),g=read('src/navigation/terminal-gp-paineis.js');new vm.Script(b);new vm.Script(g);assert.match(b,/DiarioTerminalInicio\.open\(\)/);assert.match(g,/tools\.dataset\.html !== toolHtml/);assert.match(g,/disabled aria-disabled/);assert.match(g,/lastSig = '';\s*stage =/);assert.match(g,/diários indisponíveis neste período/);});

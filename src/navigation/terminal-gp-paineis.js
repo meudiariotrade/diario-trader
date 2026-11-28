@@ -189,7 +189,7 @@
     }).join('');
     const lastV = vols[vols.length - 1];
     const lbl = fmtVol(lastV);
-    return `<div class="gp-sub-card"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Volume Financeiro">${rects}<text x="8" y="13" fill="#CBD5E1" font-size="10.5" font-weight="600">Volume  <tspan fill="#10B981">${E(lbl)}</tspan></text><rect x="${W - padR + 2}" y="24" width="${padR - 6}" height="16" rx="3" fill="#10B981"/><text x="${W - padR + 6}" y="35.5" fill="#0A0C10" font-size="9.5" font-weight="800">${E(lbl)}</text></svg></div>`;
+    return `<div class="gp-sub-card"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Volume">${rects}<text x="8" y="13" fill="#CBD5E1" font-size="10.5" font-weight="600">Volume  <tspan fill="#10B981">${E(lbl)}</tspan></text><rect x="${W - padR + 2}" y="24" width="${padR - 6}" height="16" rx="3" fill="#10B981"/><text x="${W - padR + 6}" y="35.5" fill="#0A0C10" font-size="9.5" font-weight="800">${E(lbl)}</text></svg></div>`;
   }
 
   function getContextualNews(sym) {
@@ -372,7 +372,7 @@
       const nav = gp.querySelector('.gp-navigation');
       if (nav) nav.after(bar); else gp.prepend(bar);
     }
-    bar.innerHTML =
+    const barHtml =
       `<select class="gp-pro-tpl" data-gpp-tpl="1" aria-label="Template operacional">${Object.entries(TEMPLATES).map(([k, v]) => `<option value="${k}"${pref.template === k ? ' selected' : ''}>${E(v.nome)}</option>`).join('')}</select>` +
       `<button type="button" class="gp-btn${pref.obv ? ' on' : ''}" data-gpp-toggle="obv">OBV</button>` +
       `<button type="button" class="gp-btn${pref.vol ? ' on' : ''}" data-gpp-toggle="vol">Volume</button>` +
@@ -381,11 +381,14 @@
       `<button type="button" class="gp-btn${pref.bottomState !== 'collapsed' ? ' on' : ''}" data-gpp-bottoggle="1">Fundamentos</button>` +
       `<button type="button" class="gp-btn" data-gpp-cmd="WMAP">Mapa Mundial</button>`;
 
+    if (bar.dataset.html !== barHtml) { bar.dataset.html = barHtml; bar.innerHTML = barHtml; }
+
     // 2. Estrutura única: Barra de Ferramentas SVG (esq) + Gráfico+Subpainéis+Rodapé (centro) + Lateral 3-cards (dir)
     const plot = gp.querySelector('.gp-plot');
     if (!plot) return;
     let stage = gp.querySelector('.gp-pro-stage');
     if (!stage) {
+      lastSig = '';
       stage = doc.createElement('div');
       stage.className = 'gp-pro-stage';
       const tools = doc.createElement('aside');
@@ -406,22 +409,26 @@
 
     const tools = stage.querySelector('.gp-pro-tools');
     if (tools) {
-      tools.innerHTML = TOOLS_SVG.map(([id, tit, svg]) => `<button type="button" class="${pref.tool === id ? 'on' : ''}" data-gpp-tool="${id}" title="${tit}">${svg}</button>`).join('');
+      const toolHtml = TOOLS_SVG.map(([id, tit, svg]) => `<button type="button" class="${id === 'cursor' ? 'on' : ''}" data-gpp-tool="${id}" title="${tit}${id === 'cursor' ? '' : ' — ainda não implementado'}"${id === 'cursor' ? '' : ' disabled aria-disabled="true"'}>${svg}</button>`).join('');
+      if (tools.dataset.html !== toolHtml) { tools.dataset.html = toolHtml; tools.innerHTML = toolHtml; }
     }
 
     // 3. Subpainéis sincronizados OBV (dourado) + Volume Financeiro (barras) + RSI
     const subs = stage.querySelector('.gp-pro-subs');
     let subHtml = '';
-    if (pref.obv && bars.length >= 10) subHtml += renderLineSubchart('OBV', computeObv(bars), { color: '#D4A017', fmt: fmtVol });
-    if (pref.vol && bars.length >= 10) subHtml += renderVolSubchart(bars);
-    if (pref.rsi && bars.length >= 16) subHtml += renderLineSubchart('RSI(14)', computeRsi(bars), { color: '#60A5FA', fixedMin: 0, fixedMax: 100, refs: [70, 30] });
+    const daily = st.freq === 'D' && !['1D','3D'].includes(st.per);
+    if (daily && pref.obv && bars.length >= 10) subHtml += renderLineSubchart('OBV · últimos 120 diários', computeObv(bars), { color: '#D4A017', fmt: fmtVol });
+    if (daily && pref.vol && bars.length >= 10) subHtml += renderVolSubchart(bars);
+    if (daily && pref.rsi && bars.length >= 16) subHtml += renderLineSubchart('RSI(14) · últimos 120 diários', computeRsi(bars), { color: '#60A5FA', fixedMin: 0, fixedMax: 100, refs: [70, 30] });
+    if (!daily && (pref.obv||pref.vol||pref.rsi)) subHtml='<p class="gp-muted">Indicadores auxiliares diários indisponíveis neste período; integração ao eixo do gráfico pendente.</p>';
     if (subs.dataset.html !== subHtml) { subs.dataset.html = subHtml; subs.innerHTML = subHtml; }
 
     // 4. Painel Lateral 3-cards e Painel Inferior horizontal
     const sideHost = stage.querySelector('.gp-pro-sidehost');
     const botHost = stage.querySelector('.gp-pro-bothost');
     stage.classList.toggle('has-side', Boolean(pref.sideOpen));
-    const sig = [sym, bars.length, pref.sideOpen, pref.topSideTab, pref.newsFilter, pref.bottomState, pref.bottomTab].join('|');
+    const lastBar=bars[bars.length-1]||[];
+    const sig = [sym, bars.length, lastBar.join(','), pref.sideOpen, pref.topSideTab, pref.newsFilter, pref.bottomState, pref.bottomTab].join('|');
     if (sig !== lastSig) {
       lastSig = sig;
       const prevMon = sideHost.querySelector('.gp-mon-scroll')?.scrollTop || 0;
@@ -439,7 +446,7 @@
     const t = e.target?.closest?.('[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-topside],[data-gpp-nfilt],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert],[data-gpp-tool]');
     if (!t) return;
     e.preventDefault();
-    if (t.dataset.gppTool) { pref.tool = t.dataset.gppTool; savePref(); sync(); return; }
+    if (t.dataset.gppTool) { if(t.dataset.gppTool !== 'cursor') return; pref.tool = 'cursor'; savePref(); sync(); return; }
     if (t.dataset.gppToggle) { pref[t.dataset.gppToggle] = !pref[t.dataset.gppToggle]; savePref(); lastSig = ''; sync(); if (t.dataset.gppToggle === 'sideOpen') requestAnimationFrame(() => root.DIARIO_GP421?.paint?.()); return; }
     if (t.dataset.gppBottoggle) { pref.bottomState = pref.bottomState === 'collapsed' ? 'partial' : 'collapsed'; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppTopside) { pref.topSideTab = t.dataset.gppTopside; savePref(); lastSig = ''; sync(); return; }
@@ -487,7 +494,7 @@
 
   if (typeof MutationObserver !== 'undefined' && doc.body) {
     new MutationObserver(records => {
-      if (records.some(r => r.target?.id === 'v421-gp' || r.target?.closest?.('#v421-gp .gp-head'))) schedule();
+      if (records.some(r => r.target?.id === 'v421-gp' || r.target?.closest?.('#v421-gp .gp-head,#v421-gp .gp-plot'))) schedule();
     }).observe(doc.body, { childList: true, subtree: true });
   }
   root.TraderUI?.onRender?.('terminal-gp-paineis-v1094', schedule);
