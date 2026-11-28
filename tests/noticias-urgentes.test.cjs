@@ -75,7 +75,9 @@ test('hash no push_log impede segunda notificação e respeita o link', async ()
   assert.equal(a.enviados, 1); assert.equal(b.enviados, 0);
   assert.equal(envios.length, 1);
   assert.match(envios[0].chave, /^sub1\|urg\|[a-f0-9]{32}$/);
-  assert.equal(envios[0].payload.title, 'Fed mantém juros');
+  assert.equal(envios[0].payload.title, 'Alerta de Mercado');
+  assert.match(envios[0].payload.body, /Fed mantém juros/);
+  assert.doesNotMatch(envios[0].payload.body, /https?:\/\//);
   assert.equal(envios[0].payload.data.url, 'https://www.reuters.com/world/fed/');
 });
 
@@ -92,7 +94,9 @@ test('evita dois pushes quando fontes em português e inglês noticiam o mesmo e
   const cliente = { from: () => ({ select: () => ({ like: () => ({ gte: () => ({ order: () => ({ limit: async () => ({ data: [], error: null }) }) }) }) }) }) };
   const r = await dispararNoticias({ cliente, subs: [{ id: 'sub1' }], enviar: async (_, payload) => { enviados.push(payload); return true; }, token: 'ficticia', agora, fetcher });
   assert.equal(r.enviados, 1);
-  assert.equal(enviados[0].title, 'Fed mantém juros');
+  assert.equal(enviados[0].title, 'Alerta de Mercado');
+  assert.match(enviados[0].body, /Fed mantém juros/);
+  assert.doesNotMatch(enviados[0].body, /https?:\/\//);
 });
 
 test('filtro rejeita conselho pessoal mesmo com palavra Fed', async () => {

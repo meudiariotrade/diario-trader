@@ -1,7 +1,7 @@
 // Notícias urgentes v649 — isolado da rotina de alertas já existente.
 // O banco push_log reserva por inscrição+hash, com retry e deduplicação persistente.
 export type NoticiaUrgente = {
-  titulo: string; link: string; fonte: string; publicado: number; assinatura: string;
+  titulo: string; link: string; fonte: string; publicado: number; assinatura: string; resumo?: string;
 };
 type Fonte = { nome: string; urls: string[] };
 type Fetcher = typeof fetch;
@@ -27,11 +27,31 @@ const limpaHtml = (s: unknown) => String(s || '')
   .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 export function tituloLimpo(t: unknown): string {
   let s = limpaHtml(t);
-  s = s.replace(new RegExp('\\s*\\(\\s*' + PORTAIS + '\\s*\\)\\s*$', 'i'), '')
+  s = s.replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\b(?:pic\.twitter\.com|t\.co)\/\S+/gi, ' ')
+    .replace(new RegExp('\\s*\\(\\s*' + PORTAIS + '\\s*\\)\\s*$', 'i'), '')
     .replace(new RegExp('\\s*[-|–—]\\s*' + PORTAIS + '\\s*$', 'i'), '')
-    .replace(/^\s*(?:BREAKING|URGENT|FLASH|PLANTÃO)\s*[:\-–]\s*/i, '')
+    .replace(/^\s*(?:BREAKING|URGENT|FLASH|PLANTÃO|JUST IN|ALERT)\s*[:\-–]\s*/i, '')
     .replace(/\s+/g, ' ').trim();
   return s.slice(0, 240);
+}
+export function resumoLimpo(desc: unknown, titulo = ''): string {
+  let s = limpaHtml(desc)
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\b(?:pic\.twitter\.com|t\.co)\/\S+/gi, ' ')
+    .replace(/(?:^|\s)@[a-z0-9_]{2,30}\b/gi, ' ')
+    .replace(/^\s*(?:BREAKING|URGENT|FLASH|PLANTÃO|JUST IN|ALERT|RT)\s*[:\-–]?\s*/i, '')
+    .replace(/\s+/g, ' ').trim();
+  if (s.length < 25) return '';
+  const nt = normal(titulo), ns = normal(s);
+  if (nt && (ns === nt || ns.startsWith(nt.slice(0, 40)) || nt.startsWith(ns.slice(0, 40)))) return '';
+  return s.length > 220 ? s.slice(0, 217).replace(/\s+\S*$/, '') + '…' : s;
+}
+export function pareceIngles(texto: string): boolean {
+  const s = String(texto || '').trim();
+  if (!s || /[áàâãéêíóôõúç]/i.test(s)) return false;
+  const hits = s.match(/\b(?:the|and|with|after|amid|says|said|oil|crude|rates|shares|stocks|ministry|ukraine|russia|china|trump|fed|cuts|rises|falls|drops|jumps|reports|warns|plans|talks|deal|bank|market|price|inflation|tariff|tariffs|sanctions|attack|strikes|energy|gas|output|opec|treasury|dollar|yields|earnings|growth)\b/gi);
+  return (hits?.length || 0) >= 2;
 }
 const normal = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const PESSOAL = /\b(?:moneyist|dear penny|husband|wife|wedding|horoscope|boyfriend|girlfriend|divorce|marriage|zodiac|astrology|mpox|monkeypox|measles|celebrity|fashion|relationship|retire at|should i marry|should i divorce|should i retire|personal advice|my spouse|my wife|my husband)\b/i;
@@ -112,7 +132,8 @@ export function lerRSS(xml: string, fonte: string): NoticiaUrgente[] {
     const pub = tag(bloco, 'pubDate') || tag(bloco, 'published') || tag(bloco, 'updated') || tag(bloco, 'dc:date');
     const publicado = Date.parse(pub);
     if (titulo.length < 12 || !link || !Number.isFinite(publicado)) continue;
-    itens.push({ titulo, link, fonte, publicado, assinatura: assinaturaNoticia(titulo) });
+    const resumo = resumoLimpo(tag(bloco, 'description') || tag(bloco, 'summary'), titulo);
+    itens.push({ titulo, link, fonte, publicado, assinatura: assinaturaNoticia(titulo), ...(resumo ? { resumo } : {}) });
   }
   return itens;
 }
@@ -165,7 +186,8 @@ async function fonteFinnhub(categoria: string, chave: string, fetcher: Fetcher):
   return j.slice(0, 100).map((x: any) => {
     const titulo = tituloLimpo(x.headline), link = linkSeguro(x.url);
     const publicado = Number(x.datetime) * 1000;
-    return { titulo, link, fonte: 'Finnhub ' + categoria, publicado, assinatura: assinaturaNoticia(titulo) };
+    const resumo = resumoLimpo(x.summary, titulo);
+    return { titulo, link, fonte: 'Finnhub ' + categoria, publicado, assinatura: assinaturaNoticia(titulo), ...(resumo ? { resumo } : {}) };
   }).filter((x: NoticiaUrgente) => x.titulo.length >= 12 && x.link && Number.isFinite(x.publicado));
 }
 // Coleta RSS compartilhada do Cloudflare. Sem token, sem acesso ao banco.
@@ -186,8 +208,9 @@ export async function buscarCloudflareNoticias(agora = new Date(), fetcher: Fetc
     if(titulo.length<12||!link||!Number.isFinite(publicado)||publicado>ms+120000||
        publicado<ms-24*3600000)continue;
     const assinatura=assinaturaNoticia(titulo);
+    const resumo=resumoLimpo(n.resumo||n.desc||n.summary||'',titulo);
     if(assinatura)validos.push({titulo,link,publicado,
-      fonte:String(n.fonte||'Cloudflare').slice(0,60),assinatura});
+      fonte:String(n.fonte||'Cloudflare').slice(0,60),assinatura,...(resumo?{resumo}:{})});
   }
   if(!validos.length)throw Error('Cloudflare sem notícias válidas');
   return validos;
@@ -241,16 +264,48 @@ async function hashCompleto(s: string): Promise<string> {
   const v = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
   return [...v].map(x => x.toString(16).padStart(2, '0')).join('');
 }
-async function tituloEmPortugues(n: NoticiaUrgente, fetcher: Fetcher): Promise<string> {
-  if (!/(?:Finnhub|X @|CNBC|Reuters)/.test(n.fonte)) return n.titulo;
+const FONTE_INTERNACIONAL = /(?:Finnhub|X\s*[·\-]?\s*@|FirstSquawk|DeItaone|CNBC|Reuters|MarketWatch|Bloomberg\b(?!\s*L[ií]nea))/i;
+async function traduzirTextoPT(texto: string, fonte: string, fetcher: Fetcher): Promise<string> {
+  const s = String(texto || '').trim();
+  if (!s || (!FONTE_INTERNACIONAL.test(fonte) && !pareceIngles(s))) return s;
   try {
-    const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=pt&dt=t&q=' + encodeURIComponent(n.titulo);
+    const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=pt&dt=t&q=' + encodeURIComponent(s);
     const r = await fetcher(url, { signal: AbortSignal.timeout(4000) });
-    if (!r.ok) return n.titulo;
+    if (!r.ok) return s;
     const j = await r.json();
     const traduzido = Array.isArray(j?.[0]) ? j[0].map((x: any) => String(x?.[0] || '')).join('').trim() : '';
-    return traduzido.length >= 10 ? tituloLimpo(traduzido) : n.titulo;
-  } catch { return n.titulo; }
+    return traduzido.length >= 10 ? tituloLimpo(traduzido) : s;
+  } catch { return s; }
+}
+async function tituloEmPortugues(n: NoticiaUrgente, fetcher: Fetcher): Promise<string> {
+  return traduzirTextoPT(n.titulo, n.fonte, fetcher);
+}
+export function formatarPushNoticia(op: {
+  titulo: string; resumo?: string; tema?: string; ativos?: string[]; publicado?: number | string;
+}): { title: string; body: string } {
+  const titLimpo = tituloLimpo(op.titulo);
+  const resLimpo = resumoLimpo(op.resumo || '', titLimpo);
+  const nomesTema: Record<string, string> = {
+    petroleo: 'Petróleo · Alerta de Mercado',
+    minerio: 'Minério · Alerta de Mercado',
+    acoes: 'Ações · Alerta de Mercado',
+    politica: 'Macro & Política · Alerta',
+  };
+  const title = (Array.isArray(op.ativos) && op.ativos.length
+    ? op.ativos.slice(0, 3).join(', ') + ' · Alerta de Ativo'
+    : (nomesTema[String(op.tema || '')] || 'Alerta de Mercado')).slice(0, 64);
+  const ts = typeof op.publicado === 'number' ? op.publicado : Date.parse(String(op.publicado || ''));
+  const horaBRT = Number.isFinite(ts)
+    ? new Date(ts).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }) + ' BRT'
+    : '';
+  let corpo = titLimpo;
+  if (resLimpo) {
+    const sep = /[.!?…]$/.test(corpo) ? ' ' : ' — ';
+    corpo = corpo + sep + resLimpo;
+  }
+  if (corpo.length > 260) corpo = corpo.slice(0, 257).replace(/\s+\S*$/, '') + '…';
+  if (horaBRT && corpo.length + horaBRT.length + 3 <= 290) corpo = corpo + ' · ' + horaBRT;
+  return { title, body: corpo.slice(0, 290) };
 }
 /** Dados públicos agregados. A lista privada de ativos nunca é enviada à Cloudflare. */
 export type EventoPublico = {
@@ -293,8 +348,10 @@ export async function dispararNoticias(op: {
   if (op.subs.some(s=>s.prefs?.on?.intel===true && Array.isArray(s.prefs?.intelAtivos) && s.prefs.intelAtivos.length))
     try {eventosPublicos=await buscarEventosPublicos(agora,op.fetcher||fetch);}catch{/* mantém notificações atuais */}
   const dados = await coletarNoticias(op.token, agora, op.fetcher || fetch, 'leve');
-  // Traduz uma vez por notícia (sem alterar a assinatura usada para deduplicar).
-  const titulos = await Promise.all(dados.noticias.map((n) => tituloEmPortugues(n, op.fetcher || fetch)));
+  // Traduz título e resumo uma vez por notícia (sem alterar a assinatura usada para deduplicar).
+  const fetcher = op.fetcher || fetch;
+  const titulos = await Promise.all(dados.noticias.map((n) => tituloEmPortugues(n, fetcher)));
+  const resumos = await Promise.all(dados.noticias.map((n) => n.resumo ? traduzirTextoPT(n.resumo, n.fonte, fetcher) : Promise.resolve('')));
   const assinaturasPT = titulos.map(assinaturaNoticia);
   // Agrupa a mesma notícia também quando uma fonte a publicou em inglês e outra em português.
   const indices: number[] = [];
@@ -319,7 +376,7 @@ export async function dispararNoticias(op: {
     // Limites de notificação por aparelho: 12 notícias/dia e 3 a cada ciclo, sem spam.
     if (jaEnviados >= 12) return { n: 0, erros: 0 };
     const assinaturas = (anteriores || []).flatMap((x: any) => [
-      String(x.payload?.data?.assinatura || assinaturaNoticia(String(x.payload?.title || ''))),
+      String(x.payload?.data?.assinatura || assinaturaNoticia(String(x.payload?.body || x.payload?.title || ''))),
       String(x.payload?.data?.assinatura_original || assinaturaNoticia(String(x.payload?.data?.titulo_original || ''))),
     ]).filter(Boolean);
     let n = 0, erros = 0;
@@ -334,11 +391,11 @@ export async function dispararNoticias(op: {
       if(!afetados.length)continue;
       const fonte=evento.fontes?.find(f=>!!linkSeguro(f.url));
       if(!fonte)continue;
-      const titulo='['+afetados.slice(0,3).join(', ')+'] '+evento.titulo;
-      const hora=new Date(evento.ultimaAtualizacao).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+      const tituloPT = await traduzirTextoPT(evento.titulo, fonte.nome || '', fetcher);
+      const fmt = formatarPushNoticia({ titulo: tituloPT, ativos: afetados, publicado: evento.ultimaAtualizacao });
       const payload={
-        title:titulo.slice(0,120),
-        body:(fonte.nome+' · '+hora+' · Impacto potencial no ativo. Confira a fonte e o contexto.').slice(0,290),
+        title:fmt.title,
+        body:fmt.body,
         tag:'int-'+evento.id,
         data:{go:'mercado',r:'noticias',evento_id:evento.id,ativo:afetados[0],url:fonte.url}
       };
@@ -373,11 +430,10 @@ export async function dispararNoticias(op: {
         if (!(await reservas.get(chave)!)) continue;
       }
       const tema = temaPrioritario(item.titulo);
-      const nomes: Record<string,string> = {petroleo:'PETRÓLEO',minerio:'MINÉRIO',acoes:'AÇÕES',politica:'POLÍTICA / MERCADO'};
-      const prefixo = nomes[tema] ? '[' + nomes[tema] + '] ' : '';
+      const fmt = formatarPushNoticia({ titulo: titulos[i], resumo: resumos[i], tema, publicado: item.publicado });
       const payload = {
-        title: (prefixo + titulos[i]).slice(0, 120),
-        body: ('Urgente · ' + item.fonte + ' · ' + item.link).slice(0, 500),
+        title: fmt.title,
+        body: fmt.body,
         tag: 'urg-' + id,
         data: { go: 'mercado', r: 'noticias', url: item.link, noticia_id: id, tema, assinatura, assinatura_original: item.assinatura, titulo_original: item.titulo },
       };

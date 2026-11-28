@@ -213,24 +213,81 @@
     el.innerHTML='<div class="top"><b>'+escape(title)+'</b></div><div data-intel-content class="sm">'+escape(desc)+'</div>';
     return el;
   }
+  function mercadosAbertosAgora(context,futUS){
+    const c=context||w.DiarioSessoes?.context?.();
+    const fut=futUS||futurosEuaStatus();
+    const b3St=String(c?.b3?.state||'');
+    const usSt=String(c?.us?.state||'');
+    const b3Aberto=b3St==='regular'||b3St==='leilao';
+    const usAberto=usSt==='regular'||usSt==='pre'||usSt==='post';
+    const futurosAberto=Boolean(fut?.aberto);
+    const criptoAberto=true;
+    const abertos=[];
+    if(b3Aberto)abertos.push('B3');
+    if(usAberto)abertos.push(usSt==='pre'?'EUA (Pré-mercado)':usSt==='post'?'EUA (Pós-mercado)':'NYSE/Nasdaq');
+    if(futurosAberto)abertos.push('Futuros EUA');
+    abertos.push('Cripto 24/7');
+    return {
+      b3Aberto,usAberto,futurosAberto,criptoAberto,
+      ewzAdrsAbertos:usAberto,
+      apenasCripto:!b3Aberto&&!usAberto&&!futurosAberto,
+      abertos
+    };
+  }
   function mercadoPlan() {
     const p=state.mercado;
-    if (!p || !p.mercados || !Array.isArray(p.mercados.grupos)) return {nome:'Sem leitura validada',confianca:null,motivo:'Fonte pública ainda sem snapshot verificável.',divergencias:[],entries:[]};
+    const ab=mercadosAbertosAgora();
     const central=w.DiarioMarketData;
-    const entries=p.mercados.grupos.flatMap(g=>(g.itens||[]).map(x=>{const key=central?.key(x.s)||central?.key(x.simboloFonte);const q=key?central.get(key):x;return {name:String(x.n||''),change:q?.d1==null||q.d1===''?null:Number(q.d1),fonte:q?.fonte||q?.source||p.fonte};}))
-      .concat((p.adrs||[]).map(x=>({name:String(x.s||''),change:x.chp==null||x.chp===''?null:Number(x.chp),fonte:p.fonte})))
-      .filter(x=>number(x.change)&&Math.abs(x.change)<=60);
+    const rawEntries=p&&p.mercados&&Array.isArray(p.mercados.grupos)
+      ?p.mercados.grupos.flatMap(g=>(g.itens||[]).map(x=>{const key=central?.key(x.s)||central?.key(x.simboloFonte);const q=key?central.get(key):x;return {name:String(x.n||''),grupo:String(g.titulo||g.n||''),change:q?.d1==null||q.d1===''?null:Number(q.d1),fonte:q?.fonte||q?.source||p.fonte};}))
+        .concat((p.adrs||[]).map(x=>({name:String(x.s||''),grupo:'ADRs',change:x.chp==null||x.chp===''?null:Number(x.chp),fonte:p.fonte})))
+        .filter(x=>number(x.change)&&Math.abs(x.change)<=60)
+      :[];
+    const rxCripto=/\b(?:btc|bitcoin|eth|ethereum|sol|solana|xrp|bnb|ada|doge)\b/i;
+    const rxFut=/fut\.?|\b(?:es1|nq1|ym1|brent|wti|ouro|gold|fef2|min[eé]rio)\b/i;
+    const rxBr=/\b(?:ibov|bvsp|usd\/?brl|d[oó]lar|di1|ifix|win|wdo)\b/i;
+    const rxUsCash=/^(?:s&p\s*500|nasdaq(?:\s+composite)?|dow|dxy|ewz|pbr|vale|itub|bbd|abev)$/i;
+    const pickCriptoLive=()=>{
+      const out=rawEntries.filter(x=>rxCripto.test(x.name));
+      for(const [nm,tks] of [['BTC',['BTC-USD','BTCUSDT','BTC']],['ETH',['ETH-USD','ETHUSDT','ETH']],['SOL',['SOL-USD','SOLUSDT','SOL']]]){
+        if(out.some(x=>new RegExp('\\b'+nm+'\\b','i').test(x.name)))continue;
+        const q=central?tks.map(k=>central.get(k)).find(Boolean):null;
+        const d1=q&&number(q.d1)?Number(q.d1):tks.map(k=>cotacaoApp(k)).find(c=>c&&number(c.d1))?.d1;
+        if(number(d1)&&Math.abs(d1)<=60)out.push({name:nm,grupo:'Cripto',change:Number(d1),fonte:'Cripto 24/7'});
+      }
+      return out;
+    };
+    if(ab.apenasCripto){
+      const cr=pickCriptoLive();
+      if(cr.length<2)return {nome:'Amostra insuficiente',confianca:null,motivo:'Bolsas e futuros fechados; dados de Cripto 24/7 insuficientes no momento.',divergencias:[],entries:cr,baseAbertos:'Cripto 24/7',apenasCripto:true};
+      const media=cr.reduce((a,x)=>a+x.change,0)/cr.length;
+      const posC=cr.filter(x=>x.change>0).length/cr.length;
+      let nome='Lateralização em Cripto 24/7';
+      if(media>=0.8&&posC>=0.66)nome='Viés comprador em Cripto 24/7';
+      else if(media<=-0.8&&posC<=0.34)nome='Pressão vendedora em Cripto 24/7';
+      else if(cr.reduce((a,x)=>a+Math.abs(x.change),0)/cr.length>3.0)nome='Alta volatilidade em Cripto 24/7';
+      return {nome,confianca:null,motivo:'Leitura baseada exclusivamente em Cripto 24/7 (único mercado aberto agora). Bolsas e futuros fechados não são usados para projetar abertura.',divergencias:[],entries:cr,baseAbertos:'Cripto 24/7',apenasCripto:true};
+    }
+    if (!p || !p.mercados || !Array.isArray(p.mercados.grupos)) return {nome:'Sem leitura validada',confianca:null,motivo:'Fonte pública ainda sem snapshot verificável.',divergencias:[],entries:[],baseAbertos:ab.abertos.join(', '),apenasCripto:false};
+    const entries=rawEntries.filter(x=>{
+      if(rxCripto.test(x.name))return true;
+      if(rxFut.test(x.name))return ab.futurosAberto||ab.usAberto;
+      if(rxBr.test(x.name))return ab.b3Aberto;
+      if(x.grupo==='ADRs'||rxUsCash.test(x.name))return ab.usAberto;
+      return ab.usAberto||ab.b3Aberto;
+    });
     const relevant=entries.filter(x=>!/ouro/i.test(x.name));
-    if(relevant.length<6)return {nome:'Amostra insuficiente',confianca:null,motivo:'São necessários pelo menos 6 instrumentos com variações verificadas.',divergencias:[],entries};
+    const minReq=(!ab.b3Aberto&&!ab.usAberto&&ab.futurosAberto)?3:6;
+    if(relevant.length<minReq)return {nome:'Amostra insuficiente',confianca:null,motivo:'Amostra insuficiente nos mercados abertos agora ('+ab.abertos.join(', ')+').',divergencias:[],entries,baseAbertos:ab.abertos.join(', '),apenasCripto:false};
     const pos=relevant.filter(x=>x.change>0).length/relevant.length;
     const magnitude=relevant.reduce((a,x)=>a+Math.abs(x.change),0)/relevant.length;
     const find=re=>entries.find(x=>re.test(x.name))?.change;
-    const ewz=find(/EWZ/i),dxy=find(/^DXY$/i),dolar=find(/USD\/BRL/i),petroleo=find(/Brent|WTI/i),pbr=find(/^PBR$/i),sp=find(/S&P 500/i),nq=find(/Nasdaq$/i);
+    const ewz=ab.usAberto?find(/EWZ/i):null,dxy=ab.usAberto||ab.futurosAberto?find(/^DXY$/i):null,dolar=ab.b3Aberto?find(/USD\/BRL/i):null,petroleo=(ab.usAberto||ab.futurosAberto)?find(/Brent|WTI/i):null,pbr=ab.usAberto?find(/^PBR$/i):null,sp=find(/S&P/i),nq=find(/Nasdaq/i);
     let nome='Lateralização / Consolidação';
     if(number(dxy)&&number(ewz)&&dxy>0.4&&ewz< -0.6)nome='Aversão ao Risco';
-    else if(magnitude>2.2&&pos>0.35&&pos<0.65)nome='Alta Volatilidade (proxy diária)';
-    else if(pos>=0.67)nome='Tendência de Alta (amplitude diária)';
-    else if(pos<=0.33)nome='Tendência de Baixa (amplitude diária)';
+    else if(magnitude>2.2&&pos>0.35&&pos<0.65)nome='Alta Volatilidade';
+    else if(pos>=0.67)nome='Viés Comprador';
+    else if(pos<=0.33)nome='Viés Vendedor';
 
     const confianca=null; // Não atribuir confiança percentual sem validação estatística.
     const divergencias=[];
@@ -240,7 +297,7 @@
       divergencias.push('DXY '+format(dxy)+'% × USD/BRL '+format(dolar)+'% — direções divergentes.');
     if(number(sp)&&number(nq)&&Math.sign(sp)!==Math.sign(nq)&&Math.abs(sp-nq)>0.6)
       divergencias.push('S&P 500 '+format(sp)+'% × Nasdaq '+format(nq)+'% — forças relativas diferentes.');
-    return {nome,confianca,motivo:'Classificação heurística por amplitude e direção diária; não mede volatilidade intradiária nem prevê preços.',divergencias,entries};
+    return {nome,confianca,motivo:'Leitura restrita aos mercados abertos agora ('+ab.abertos.join(', ')+'); não usa fechamento anterior para projetar abertura.',divergencias,entries,baseAbertos:ab.abertos.join(', '),apenasCripto:false};
   }
   function timeline() {
     const out=state.eventos;
@@ -931,41 +988,77 @@
     const cripto=[pickLive('BTC',['BTC-USD','BTCUSDT'],/\bbtc\b|bitcoin/i,['BTC','BTCUSD','BTCUSDT']),pickLive('ETH',['ETH-USD','ETHUSDT'],/\beth\b|ethereum/i,['ETH','ETHUSD','ETHUSDT']),pickLive('SOL',['SOL-USD','SOLUSDT'],/\bsol\b|solana/i,['SOL','SOLUSD'])].filter(Boolean);
     const uniq=L=>{const seen=new Set();return L.filter(x=>{if(!x||seen.has(x.n))return false;seen.add(x.n);return true;});};
     const brU=uniq(br),usU=uniq(us),futU=uniq(futuros),crU=uniq(cripto).slice(0,3);
+    const ab=typeof mercadosAbertosAgora==='function'?mercadosAbertosAgora():{b3Aberto:true,usAberto:true,futurosAberto:true,criptoAberto:true,ewzAdrsAbertos:true,apenasCripto:false,abertos:['B3','NYSE/Nasdaq','Futuros EUA','Cripto 24/7']};
     const texto=[
-      brU.length?'Brasil: '+brU.map(fmtP).join(' · '):'',
-      usU.length?'Exterior: '+usU.map(fmtP).join(' · '):'',
-      futU.length?'Futuros: '+futU.map(fmtP).join(' · '):'',
-      crU.length?'Cripto: '+crU.map(fmtP).join(' · '):''
+      brU.length?'Brasil'+(ab.b3Aberto?'':' (fechado · últ. pregão)')+': '+brU.map(fmtP).join(' · '):'',
+      usU.length?'Exterior'+(ab.usAberto?'':' (fechado · últ. pregão)')+': '+usU.map(fmtP).join(' · '):'',
+      futU.length?'Futuros'+(ab.futurosAberto?'':' (fechado)')+': '+futU.map(fmtP).join(' · '):'',
+      crU.length?'Cripto 24/7 (aberto): '+crU.map(fmtP).join(' · '):''
     ].filter(Boolean).join(' | ');
-    /* Termômetro Risk-On / Risk-Off (-100 a +100) + Detector de Divergência Intraday */
-    const usClosed=['post','fechado'].includes(w.DiarioSessoes?.context()?.us?.state);
-    const sp=(usClosed?futU.find(x=>/^S&P/.test(x.n)):null)?.d1??usU.find(x=>/^S&P/.test(x.n))?.d1??futU.find(x=>/^S&P/.test(x.n))?.d1,nq=(usClosed?futU.find(x=>/^Nasdaq/.test(x.n)):null)?.d1??usU.find(x=>/^Nasdaq/.test(x.n))?.d1??futU.find(x=>/^Nasdaq/.test(x.n))?.d1,dxy=usU.find(x=>x.n==='DXY')?.d1,oil=usU.find(x=>/^(Brent|WTI)$/.test(x.n))?.d1,btc=crU.find(x=>x.n==='BTC')?.d1;
-    const ibv=brU.find(x=>x.n==='IBOV')?.d1,dol=brU.find(x=>/^(USD\/BRL|WDO)$/.test(x.n))?.d1,di=pick(/di1|juros/i)?.d1;
+    const textoAbertos=[
+      ab.b3Aberto&&brU.length?'Brasil: '+brU.map(fmtP).join(' · '):'',
+      ab.usAberto&&usU.length?'Exterior: '+usU.map(fmtP).join(' · '):'',
+      ab.futurosAberto&&futU.length?'Futuros EUA: '+futU.map(fmtP).join(' · '):'',
+      crU.length?'Cripto 24/7: '+crU.map(fmtP).join(' · '):''
+    ].filter(Boolean).join(' | ');
+    const textoFechados=[
+      !ab.b3Aberto&&brU.length?'Brasil (últ. fechamento): '+brU.map(fmtP).join(' · '):'',
+      !ab.usAberto&&usU.length?'Exterior (últ. fechamento): '+usU.map(fmtP).join(' · '):'',
+      !ab.futurosAberto&&futU.length?'Futuros EUA (últ. fechamento): '+futU.map(fmtP).join(' · '):''
+    ].filter(Boolean).join(' | ');
+    /* Termômetro Risk-On / Risk-Off (-100 a +100) baseado EXCLUSIVAMENTE nos mercados abertos agora */
+    const spFut=futU.find(x=>/^S&P/.test(x.n))?.d1,nqFut=futU.find(x=>/^Nasdaq/.test(x.n))?.d1;
+    const spCash=usU.find(x=>/^S&P/.test(x.n))?.d1,nqCash=usU.find(x=>/^Nasdaq/.test(x.n))?.d1;
+    const sp=ab.usAberto?(spCash??spFut):ab.futurosAberto?spFut:null;
+    const nq=ab.usAberto?(nqCash??nqFut):ab.futurosAberto?nqFut:null;
+    const dxy=(ab.usAberto||ab.futurosAberto)?usU.find(x=>x.n==='DXY')?.d1:null;
+    const oil=(ab.usAberto||ab.futurosAberto)?usU.find(x=>/^(Brent|WTI)$/.test(x.n))?.d1:null;
+    const btc=crU.find(x=>x.n==='BTC')?.d1,eth=crU.find(x=>x.n==='ETH')?.d1,sol=crU.find(x=>x.n==='SOL')?.d1;
+    const ibv=ab.b3Aberto?brU.find(x=>x.n==='IBOV')?.d1:null,dol=ab.b3Aberto?brU.find(x=>/^(USD\/BRL|WDO)$/.test(x.n))?.d1:null,di=ab.b3Aberto?pick(/di1|juros/i)?.d1:null;
     let pts=0,pesos=0;
     const add=(v,wgt)=>{if(Number.isFinite(v)){pts+=Math.max(-3,Math.min(3,v))*wgt;pesos+=wgt;}};
-    add(sp,30);add(nq,25);add(dxy!=null?-dxy*1.4:null,15);add(oil!=null?oil*0.5:null,10);add(btc!=null?btc*0.35:null,10);add(dol!=null?-dol*1.2:null,10);
+    let riskContext='Mercados Abertos';
+    if(ab.apenasCripto){
+      riskContext='Cripto 24/7';
+      add(btc,50);add(eth,30);add(sol,20);
+    }else if(ab.futurosAberto&&!ab.usAberto&&!ab.b3Aberto){
+      riskContext='Futuros EUA & Cripto';
+      add(sp,35);add(nq,30);add(oil!=null?oil*0.5:null,15);add(btc!=null?btc*0.4:null,20);
+    }else{
+      add(sp,30);add(nq,25);add(dxy!=null?-dxy*1.4:null,15);add(oil!=null?oil*0.5:null,10);add(btc!=null?btc*0.35:null,10);add(dol!=null?-dol*1.2:null,10);
+    }
     const riskScore=pesos?Math.max(-100,Math.min(100,Math.round((pts/pesos)*45))):null;
     const riskLabel=riskScore==null?'':riskScore>=25?'Apetite a Risco (Risk-On)':riskScore<=-25?'Aversão a Risco (Risk-Off)':'Neutro / Misto';
     let divergencia='';
-    if(Number.isFinite(sp)&&Number.isFinite(dol)){
+    if(ab.b3Aberto&&Number.isFinite(sp)&&Number.isFinite(dol)){
       if(sp>=0.45&&dol>=0.45&&(ibv==null||ibv<0.1))divergencia='🔗 Divergência local: exterior positivo (S&P '+sinalNum(sp)+'), mas dólar pressionado ('+sinalNum(dol)+') — fluxo fiscal/local mandando na B3.';
       else if(sp<=-0.45&&dol<=-0.45&&(ibv==null||ibv>-0.1))divergencia='🔗 Divergência positiva: exterior fraco (S&P '+sinalNum(sp)+'), mas dólar cedendo ('+sinalNum(dol)+') — fluxo gringo/commodities segurando o Brasil.';
       else if(Number.isFinite(di)&&di>=0.5&&sp>=0.3)divergencia='🔗 Atenção aos juros: S&P sobe lá fora, mas curva de DI abre forte — cuidado com compras esticadas no WIN.';
     }
-    return {br:brU,us:usU,futuros:futU,cripto:crU,texto,riskScore,riskLabel,divergencia};
+    return {br:brU,us:usU,futuros:futU,cripto:crU,texto,textoAbertos,textoFechados,abertos:ab,riskScore,riskLabel,riskContext,divergencia};
   }
   function sinalNum(v){return (v>=0?'+':'')+Number(v).toFixed(2).replace('.',',')+'%';}
   function aureaPulsoV1027(pulso,m){
-    const riskBar=pulso.riskScore!=null?'<div class="sm dt987-risk"><span>🧭 Humor Global: <b style="color:'+(pulso.riskScore>=25?'#10B981':pulso.riskScore<=-25?'#EF4444':'#C9A66B')+'">'+escape(pulso.riskLabel)+'</b></span><span style="display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums"><span style="display:inline-block;width:72px;height:6px;border-radius:99px;background:rgba(128,128,128,.22);overflow:hidden"><i style="display:block;height:100%;width:'+Math.round((pulso.riskScore+100)/2)+'%;background:'+(pulso.riskScore>=25?'#10B981':pulso.riskScore<=-25?'#EF4444':'#C9A66B')+'"></i></span><b>'+(pulso.riskScore>0?'+':'')+pulso.riskScore+'</b></span></div>':'';
+    const ab=pulso.abertos||(typeof mercadosAbertosAgora==='function'?mercadosAbertosAgora():{b3Aberto:true,usAberto:true,futurosAberto:true,criptoAberto:true,ewzAdrsAbertos:true,apenasCripto:false,abertos:['B3','NYSE/Nasdaq','Futuros EUA','Cripto 24/7']});
+    const riskTit=pulso.riskContext==='Cripto 24/7'?'Humor (Cripto 24/7)':pulso.riskContext==='Futuros EUA & Cripto'?'Humor (Futuros & Cripto)':'Humor Global (Abertos)';
+    const riskBar=pulso.riskScore!=null?'<div class="sm dt987-risk"><span>🧭 '+riskTit+': <b style="color:'+(pulso.riskScore>=25?'#10B981':pulso.riskScore<=-25?'#EF4444':'#C9A66B')+'">'+escape(pulso.riskLabel)+'</b></span><span style="display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums"><span style="display:inline-block;width:72px;height:6px;border-radius:99px;background:rgba(128,128,128,.22);overflow:hidden"><i style="display:block;height:100%;width:'+Math.round((pulso.riskScore+100)/2)+'%;background:'+(pulso.riskScore>=25?'#10B981':pulso.riskScore<=-25?'#EF4444':'#C9A66B')+'"></i></span><b>'+(pulso.riskScore>0?'+':'')+pulso.riskScore+'</b></span></div>':'';
     const divLine=pulso.divergencia?'<p class="sm" style="margin:6px 0;padding:7px 9px;border-radius:8px;border:1px solid rgba(201,166,107,.45);background:rgba(201,166,107,.09)">'+escape(pulso.divergencia)+'</p>':'';
     const mkGrp=(tit,arr)=>arr.length?'<div class="dt987-grp"><span class="dt987-gtit">'+tit+'</span><div class="dt987-chips">'+arr.map(x=>'<span class="dt987-pill '+(x.d1>0?'pos':x.d1<0?'neg':'')+'"><span>'+escape(x.n)+((x.n==='Brent'&&x.quoteStatus==='referencia_anterior'||x.n==='SGX FEF2!'&&x.quoteStatus==='referencia_mensal')?' (ref.)':'')+'</span><b>'+sinalNum(x.d1)+'</b></span>').join('')+'</div></div>':'';
-    const doisMkts=(pulso.br.length||pulso.us.length||pulso.futuros?.length||pulso.cripto.length)?'<div class="dt987-pulso">'+mkGrp('Brasil',pulso.br)+mkGrp('Exterior',pulso.us)+mkGrp('Futuros EUA',pulso.futuros||[])+mkGrp('Cripto 24/7',pulso.cripto)+'</div>':'';
-    const timestamps=[...pulso.br,...pulso.us,...(pulso.futuros||[]),...pulso.cripto].map(q=>Date.parse(q.priceAt||'')).filter(t=>Number.isFinite(t)&&t<=Date.now()+60000);
+    const doisMkts=(pulso.br.length||pulso.us.length||pulso.futuros?.length||pulso.cripto.length)?'<div class="dt987-pulso">'+
+      mkGrp(ab.b3Aberto?'Brasil · Aberto':'Brasil · Fechado (últ. pregão)',pulso.br)+
+      mkGrp(ab.usAberto?'Exterior · Aberto':'Exterior · Fechado (últ. pregão)',pulso.us)+
+      mkGrp(ab.futurosAberto?'Futuros EUA · Aberto':'Futuros EUA · Fechado',pulso.futuros||[])+
+      mkGrp('Cripto 24/7 · Aberto',pulso.cripto)+'</div>':'';
+    const ativosAbertosTs=[...(ab.b3Aberto?pulso.br:[]),...(ab.usAberto?pulso.us:[]),...(ab.futurosAberto?(pulso.futuros||[]):[]),...pulso.cripto];
+    const fonteTs=ativosAbertosTs.length?ativosAbertosTs:[...pulso.br,...pulso.us,...(pulso.futuros||[]),...pulso.cripto];
+    const timestamps=fonteTs.map(q=>Date.parse(q.priceAt||'')).filter(t=>Number.isFinite(t)&&t<=Date.now()+60000);
     const atualizado=timestamps.length?Math.max(...timestamps):null;
-    
     const semLeitura=(m.nome==='Sem leitura validada'||m.nome==='Amostra insuficiente');
-    const resumo=semLeitura?tag('indisponivel')+'Dados insuficientes para caracterizar o mercado nesta sessão.':
-      tag('interpretacao')+'Variações disponíveis indicam: '+escape(m.nome)+'. A classificação não prevê preços.';
+    const baseTxt=m.baseAbertos||ab.abertos.join(', ');
+    const resumo=semLeitura?tag('indisponivel')+'Dados insuficientes nos mercados abertos agora ('+escape(baseTxt)+').':
+      ab.apenasCripto
+        ?tag('interpretacao')+'Base exclusiva no mercado aberto (Cripto 24/7): '+escape(m.nome)+'. Bolsas e futuros fechados — sem projeção de abertura pelo pregão anterior.'
+        :tag('interpretacao')+'Base nos mercados abertos ('+escape(baseTxt)+'): '+escape(m.nome)+'.';
     return {risk:riskBar+divLine,chips:doisMkts,summary:'<b>'+resumo+'</b>'+(atualizado!==null?' · última cotação '+when(atualizado):'')};
   }
   function atualizarPulsoV1027(){
@@ -1332,6 +1425,7 @@
         fechamento:'Edição de Fechamento (Pós-pregão)'
       };
       const c=w.DiarioSessoes?.context(),p=pulsoDoisMercados(),m=mercadoPlan(),adrTxt=resumoParidadeAdrs();
+      const ab=p.abertos||mercadosAbertosAgora(c,futUS);
       const {domingo,fimdesemana,b3Fechada}=contextoResumao956(c);
       const horaSP=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
       const horaNY=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/New_York'});
@@ -1343,22 +1437,27 @@
       const topNews=timeline().filter(e=>e.prioridade==='alta').slice(0,3).map(e=>tit(e)).join(' | ');
       const prompt='@schwartz Monte o resumão executivo detalhado da Áurea — '+(nomes[ed]||ed)+
         ' (data: '+hojeIso+'; agora: '+horaSP+' Brasília / '+horaNY+' Nova York). '+
-        'Status dos mercados agora: B3='+(c?.b3?.state||'—')+', NYSE/Nasdaq à vista='+(c?.us?.state||'—')+', Futuros EUA (CME Globex: ES/NQ/YM/Ouro/Petróleo)='+futUS.label+'. '+
-        (b3Fechada?'IMPORTANTE: o mercado à vista da B3 está fechado agora; em dias de pregão, WIN/WDO normalmente abrem às 09:00 e à vista às 10:00 Brasília. Respeite a fase atual dos futuros locais. NÃO diga que IBOV/WIN estão "com dados indisponíveis": explique que o pregão local está fechado e use o EWZ, as ADRs brasileiras (PBR, VALE, ITUB, BBD) e o USD/BRL abaixo para projetar uma possível abertura aqui. ':'')+
+        'MERCADOS ABERTOS AGORA: '+ab.abertos.join(', ')+'. '+
+        'Status detalhado: B3='+(c?.b3?.state||'—')+', NYSE/Nasdaq à vista='+(c?.us?.state||'—')+', Futuros EUA (CME Globex)='+futUS.label+', Cripto 24/7=Aberto. '+
+        'REGRA CRÍTICA: baseie a análise ativa EXCLUSIVAMENTE nos mercados ABERTOS agora. NUNCA use o fechamento do dia anterior ou ativos de bolsas fechadas para prever ou projetar possível abertura. '+
+        (ab.apenasCripto?'ATENÇÃO: B3, NYSE/Nasdaq, EWZ/ADRs e Futuros EUA estão TODOS FECHADOS agora. Apenas Cripto 24/7 está negociando ao vivo. Não faça projeção de abertura de B3 ou Wall Street usando dados do último pregão — trate os fechamentos anteriores apenas como contexto histórico encerrado. ':'')+
+        (b3Fechada&&ab.ewzAdrsAbertos?'IMPORTANTE: a B3 está fechada agora, mas a bolsa americana está ativa; use EWZ e ADRs brasileiras (PBR, VALE, ITUB, BBD) apenas como referência externa em andamento, sem tratar como leilão oficial. ':'')+
+        (b3Fechada&&!ab.ewzAdrsAbertos&&!ab.apenasCripto?'IMPORTANTE: B3 e bolsa americana à vista estão fechadas agora; baseie a leitura ativa nos Futuros EUA e em Cripto 24/7, sem usar fechamento anterior da B3/EWZ para prever abertura. ':'')+
         (futUS.aberto&&domingo?'IMPORTANTE: os Futuros EUA na CME Globex já estão abertos; considere os futuros e cripto 24/7, com atenção à liquidez menor da sessão de domingo. ':'')+
-        (p.riskLabel?'Humor Global: '+p.riskLabel+' ('+p.riskScore+'). ':'')+
-        (p.divergencia?'Divergência detectada: '+p.divergencia+' ':'')+
-        (p.texto?'Cotações no painel: '+p.texto+'. Use apenas estes valores observados; não substitua por outros preços nem trate ausência como zero. ':'')+
-        (adrTxt?'Termômetro externo de Brasil (EWZ e Paridade de ADRs): '+adrTxt+'. ':'')+
-        (m.nome?'Leitura de amplitude: '+m.nome+'. ':'')+
+        (p.riskLabel?'Humor ('+(p.riskContext||'Mercados Abertos')+'): '+p.riskLabel+' ('+p.riskScore+'). ':'')+
+        (p.divergencia?'Divergência detectada (B3 aberta): '+p.divergencia+' ':'')+
+        (p.textoAbertos?'Cotações em negociação ABERTA agora: '+p.textoAbertos+'. ':'')+
+        (p.textoFechados?'Referência histórica encerrada (FECHADOS — não usar para prever abertura): '+p.textoFechados+'. ':'')+
+        (ab.ewzAdrsAbertos&&adrTxt?'Termômetro externo de Brasil (EWZ e Paridade de ADRs em negociação): '+adrTxt+'. ':'')+
+        (m.nome?'Leitura dos mercados abertos: '+m.nome+'. ':'')+
         (agEvs.length?'Agenda alto impacto BR/EUA: '+agEvs.join(' · ')+'. ':'')+
         (meus.length?'Ativos acompanhados pelo trader: '+meus.join(', ')+'. ':'')+
         (topNews?'Principais manchetes: '+topNews+'. ':'')+
         'Traga detalhes práticos e objetivos em 4 blocos: '+
-        '1) Exterior, Futuros EUA e Cripto (humor de risco, principais vetores em índices/commodities/cripto'+(domingo?' e cuidado com liquidez baixa de domingo':'')+'), '+
-        '2) Impacto no Brasil (IBOV, WIN, WDO e Juros — se B3 fechada, cite EWZ e ADRs como PBR/VALE/ITUB/BBD para estimar a direção provável da abertura), '+
-        '3) Agenda Crítica BR/EUA (quais horários e dados podem virar o pregão), '+
-        '4) Plano Prático e Riscos (o que observar na abertura, pontos de atenção em WIN/WDO e nos ativos acompanhados).';
+        '1) Mercados Abertos Agora ('+ab.abertos.join(', ')+(domingo?' — atenção à liquidez reduzida de domingo':'')+'), '+
+        '2) Contexto Brasil (IBOV, WIN, WDO e Juros — '+(ab.b3Aberto?'leitura do pregão aberto':ab.ewzAdrsAbertos?'B3 fechada; cite EWZ/ADRs abertos como referência externa em andamento':'B3 e bolsas EUA fechadas; foque em cenário estrutural e catalisadores sem projetar abertura pelo dia anterior')+'), '+
+        '3) Agenda Crítica BR/EUA (quais horários e dados podem mover o próximo pregão), '+
+        '4) Plano Prático e Riscos (preparação objetiva e pontos de atenção nos ativos acompanhados).';
       // v904: a resposta volta à tela pela Cloudflare, nunca pela função analise do Supabase.
       // Indisponibilidade do provedor gratuito apresenta um resumo LOCAL identificado.
       state.resumaoBusy=true;
@@ -1381,19 +1480,19 @@
           formatarTextoEditorial(j.text);
       }catch(err){
         const stale=state.mercado?.atualizadoEm?'Último registro: '+when(state.mercado.atualizadoEm)+'.':'Sem carimbo de atualização.';
-        const riskExpl=p.riskScore==null?'Sem leitura consolidada de apetite a risco.':
-          p.riskScore>=25?'Ambiente de **Apetite a Risco (Risk-On, +'+p.riskScore+')**: bolsas e ativos de risco tendem a receber fluxo comprador, mas fique atento a realizações em pontos de resistência.':
-          p.riskScore<=-25?'Ambiente de **Aversão a Risco (Risk-Off, '+p.riskScore+')**: capital migra para proteção (dólar/ouro/Treasuries), exigindo mão reduzida em compras no Brasil.':
-          'Ambiente **Neutro/Misto ('+(p.riskScore>0?'+':'')+p.riskScore+')**: mercado sem direção única global — prefira operações seletivas nos seus melhores níveis.';
+        const riskExpl=p.riskScore==null?'Sem leitura consolidada nos mercados abertos.':
+          p.riskScore>=25?'Humor nos mercados abertos ('+(p.riskContext||'Abertos')+'): **Apetite a Risco (Risk-On, +'+p.riskScore+')**.':
+          p.riskScore<=-25?'Humor nos mercados abertos ('+(p.riskContext||'Abertos')+'): **Aversão a Risco (Risk-Off, '+p.riskScore+')**.':
+          'Humor nos mercados abertos ('+(p.riskContext||'Abertos')+'): **Neutro/Misto ('+(p.riskScore>0?'+':'')+p.riskScore+')**.';
         let alsTxt='';
         try{const als=typeof w.DiarioAlertasDisparados==='function'?w.DiarioAlertasDisparados():[];if(als.length)alsTxt=' **Alertas disparados agora:** '+als.slice(0,3).map(a=>a.tk+' ('+a.msg+')').join(' · ')+'.';}catch(_){}
         const blocos=[
-          '1) Exterior, Futuros EUA e Cripto\nStatus CME Globex: **'+futUS.label+'**. '+riskExpl+(p.texto?'\nCotações capturadas: '+p.texto+'.':''),
-          '2) Impacto no Brasil (IBOV, WIN, WDO e Juros)\n'+(b3Fechada?'Mercado à vista da B3 fechado neste horário. Em dias de pregão, WIN/WDO normalmente às 09:00 e à vista às 10:00. ':'')+(adrTxt?'Termômetro por EWZ e ADRs: **'+adrTxt+'**. ':'')+(m.nome&&!/insuficiente|Sem leitura/i.test(m.nome)?'Amplitude: **'+m.nome+'**. ':'')+(p.divergencia?'\n'+p.divergencia:'Quando exterior, ADRs e câmbio apontam na mesma direção, o fluxo tende a ser mais limpo na abertura.'),
+          '1) Mercados Abertos Agora ('+ab.abertos.join(', ')+')\nStatus Futuros EUA: **'+futUS.label+'**. '+riskExpl+(p.textoAbertos?'\nEm negociação agora: '+p.textoAbertos+'.':''),
+          '2) Contexto Brasil (IBOV, WIN, WDO e Juros)\n'+(ab.b3Aberto?'Pregão da B3 aberto. ':(ab.ewzAdrsAbertos?'B3 fechada neste horário; referência externa em andamento por EWZ e ADRs: **'+adrTxt+'**. ':'B3, NYSE/Nasdaq e ADRs fechados neste momento — sem projeção de abertura baseada no pregão anterior. '))+(m.nome&&!/insuficiente|Sem leitura/i.test(m.nome)?'Leitura dos abertos: **'+m.nome+'**. ':'')+(p.divergencia?'\n'+p.divergencia:''),
           '3) Agenda Crítica BR/EUA\n'+(agEvs.length?agEvs.map(x=>'• '+x).join('\n'):'Nenhum evento de alto impacto nos próximos horários. Acompanhe o fluxo técnico e as manchetes corporativas.'),
-          '4) Plano Prático e Riscos\nEvite abrir posição nos 10 minutos anteriores a dados de alto impacto.'+alsTxt+(meus.length?' Ativos no seu radar: **'+meus.slice(0,6).join(', ')+'**.':'')
+          '4) Plano Prático e Riscos\nEvite operar nos 10 minutos anteriores a dados de alto impacto.'+alsTxt+(meus.length?' Ativos no seu radar: **'+meus.slice(0,6).join(', ')+'**.':'')
         ];
-        state.resumaoHtml='<div style="margin-bottom:10px"><div style="font-size:13px;font-weight:700;color:var(--gold,#C9A66B)">✦ Resumão Local · Leitura Direta dos Dados</div>'+
+        state.resumaoHtml='<div style="margin-bottom:10px"><div style="font-size:13px;font-weight:700;color:var(--gold,#C9A66B)">✦ Resumão Local · Leitura Direta dos Mercados Abertos</div>'+
           '<div class="mut sm" style="margin-top:2px">'+escape(String(err?.message||'IA indisponível').slice(0,140))+' · '+escape(stale)+'</div></div>'+
           formatarTextoEditorial(blocos.join('\n\n'));
       }finally{
