@@ -495,10 +495,16 @@
    const holdoutWins=holdout.filter(x=>x.r>0).length;
    const meanWin=wins.length?mean(wins.map(x=>x.r)):null;
    const meanLoss=losses.length?Math.abs(mean(losses.map(x=>x.r))):null;
+   const grossWin=wins.reduce((acc,x)=>acc+x.r,0),grossLoss=Math.abs(losses.reduce((acc,x)=>acc+x.r,0));
+   const profitFactor=grossLoss>0?round(grossWin/grossLoss,2):grossWin>0?9.99:null;
+   let eq=0,peak=0,maxDd=0;
+   for(const tr of a){eq+=tr.r;if(eq>peak)peak=eq;const dd=peak-eq;if(dd>maxDd)maxDd=dd;}
    const enough=n>=30&&holdout.length>=10,verified=opts.adjustedVerified===true;
    stats[key]={status:!enough?'amostra insuficiente':verified?'exploratório (custos não verificados)':'ajuste corporativo não comprovado',
     trades:n,winRate:enough?round(wins.length/n*100,2):null,
     payoff:enough&&meanWin!==null&&meanLoss>0?round(meanWin/meanLoss,3):null,
+    profitFactor:enough?profitFactor:null,
+    maxDrawdownR:n>0?round(maxDd,2):null,
     expectancyR:enough?round(mean(a.map(x=>x.r)),4):null,
     confidence95:enough?wilson(wins.length,n):null,
     outOfSample:{trades:holdout.length,winRate:holdout.length>=10?round(holdoutWins/holdout.length*100,2):null,
@@ -551,7 +557,14 @@
    {id:'volume',name:'Volume & Fluxo',weight:20,score:mean([rvol>1?1:0,dry?1:0])},
    {id:'fibo',name:'Fibonaccing / Volatilidade / Risco',weight:20,score:mean([fib.zone?1:0,fib.cluster?1:0,turn.confirmed&&turn.cisd?1:0,vol>3?1:0])}
   ];
-  const score=round(pillars.reduce((a,x)=>a+x.score*x.weight/10,0),1);
+  const rawScore=round(pillars.reduce((a,x)=>a+x.score*x.weight/10,0),1);
+  const penalties=[];
+  if(fib.exhausted||stretched)penalties.push({label:'Preço esticado / exaustão',delta:-0.8});
+  if(rvol!==null&&rvol<0.85)penalties.push({label:'Volume abaixo da média',delta:-0.5});
+  if(!obvConfirmed)penalties.push({label:'OBV sem rompimento',delta:-0.4});
+  if(mtf===false)penalties.push({label:'Timeframe superior desalinhado',delta:-0.5});
+  const score=rawScore;
+  const scoreDetail={rawScore,penalties,adjustedScore:round(Math.max(0,Math.min(10,rawScore+penalties.reduce((a,x)=>a+x.delta,0))),1)};
   const entry=turn.confirmed&&turn.reference?turn.reference:pivot,riskBase=Math.max(atr14*.9,p*.005),st=dir===1?Math.min(p-riskBase,s20-atr14*.4,fib.defense?.[0]??p-riskBase):Math.max(p+riskBase,s20+atr14*.4,fib.defense?.[1]??p+riskBase);
   const stop=st>0?st:null,risk=stop===null?null:(entry-stop)*dir,
    segments=fib.segments[0]||fib.segments[1],ext=segments?.ext||[],target=r=>ext.find(x=>x.r===r)?.price??null;
@@ -563,8 +576,37 @@
   const dow=analyzeDow(c,sw);
   const impulseCorrection=analyzeImpulseCorrection(c,sw,dir,atr14,fib);
   const fractal=fractality(dailyBase,{weekly:weeklySeries});
-  return {valid:true,dir,price:round(p),score,pillars,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
-   timestamp:last.t,barCount:c.length,closedValidated:true,
+  const distPivotPct=pivot>0?((pivot-p)*dir)/pivot*100:null;
+  const nearPivot=distPivotPct!==null&&distPivotPct>=0&&distPivotPct<=2.8;
+  const box20=c.slice(-20);
+  const boxRangePct=box20.length>=15&&p>0?(Math.max(...box20.map(x=>x.h))-Math.min(...box20.map(x=>x.l)))/p*100:null;
+  const obvPrev10=o.length>=22?o[o.length-11]:null;
+  const pxPrev10=c.length>=22?c[c.length-11].c:null;
+  const rsiPrev=c.length>=22?rsi(c.slice(0,-10)):null;
+  const divBull=dir===1&&pxPrev10!==null&&p<pxPrev10&&((obvPrev10!==null&&o.at(-1)>obvPrev10)||(rsiPrev!==null&&rsi14>rsiPrev+3));
+  const divBear=dir===-1&&pxPrev10!==null&&p>pxPrev10&&((obvPrev10!==null&&o.at(-1)<obvPrev10)||(rsiPrev!==null&&rsi14<rsiPrev-3));
+  const falsoRomp=(dir===1&&last.h>pivot&&last.c<pivot)||(dir===-1&&last.l<pivot&&last.c>pivot);
+  const radars={
+   obvAntecipador:Boolean(obvConfirmed&&!breakout&&nearPivot),
+   fiboEstrutural:Boolean(fib.retracement&&(fib.projection?.status==='confirmada'||fib.projection?.status==='potencial')),
+   preRompimento:Boolean(trend&&!breakout&&nearPivot&&(dry||vcpPass||bollinger.squeeze||obvConfirmed)),
+   pullback:Boolean(trend&&(pullback||fib.zone)&&!breakout),
+   acumulacao:Boolean(dir===1&&boxRangePct!==null&&boxRangePct<=13&&(obvAligned||vcpPass)),
+   distribuicao:Boolean(dir===-1&&boxRangePct!==null&&boxRangePct<=13&&obvAligned&&p<s20),
+   divergencia:Boolean(divBull||divBear),
+   lideranca:Boolean(trend&&rs!==null&&(dir===1?rs>=80:rs<=20)),
+   exaustao:Boolean(fib.exhausted||stretched||(dir===1?rsi14>=75:rsi14<=25)),
+   falsoRompimento:Boolean(falsoRomp)
+  };
+  const stage=(active&&!trap&&mtf!==false)?'confirmado'
+   :radars.exaustao?'exaustao'
+   :radars.preRompimento?'pre_rompimento'
+   :radars.pullback?'pullback'
+   :(fib.projection?.status==='invalidada'||(!trend&&!radars.acumulacao&&!radars.distribuicao&&!radars.divergencia))?'invalidado'
+   :'em_formacao';
+  const sparkline=c.slice(-30).map(x=>round(x.c,2));
+  return {valid:true,dir,price:round(p),score,scoreDetail,stage,radars,sparkline,pillars,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
+   timestamp:last.t,barCount:c.length,closedValidated:true,candleMode:opts.dropLastForming?'fechado_estrito':'fechado_referencia',
    metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),rs,mtf},
    fib,turn,structure:{dow,impulseCorrection,resumption:impulseCorrection.resumption,fractality:fractal},
    pisani:{breakout:active,power:active&&rvol>=1.5&&turn.cisd,away:away>=2.5,pullback},minervini:template,vcp:vcpPass,elliott:elliott(sw,dir),bollinger:{...bollinger,breakout:bollinger.breakout&&rvol>1.5},

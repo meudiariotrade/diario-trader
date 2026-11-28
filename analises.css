@@ -582,5 +582,47 @@ html[data-v427-tema=claro] .an-ver.neu{color:#8B6524}
 .an-history-body{padding:0 14px 14px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--border,rgba(255,255,255,.08));padding-top:10px}
 html[data-v427-tema=claro] .an-empty-slim{border-color:rgba(28,25,23,.16);color:#57534E}
 html[data-v427-tema=claro] .an-history-summary::before{color:#8B6524}
-
-
+/* v1082: Scanner Técnico Quantitativo — Painel de Oportunidades, Cobertura e Cards Mobile */
+#an-root .tech-opp-board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0 14px}
+#an-root .tech-opp-card{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--tech-rule,#262b38);background:var(--tech-card,#121620);color:#e2e8f0;text-align:left;cursor:pointer;min-height:58px;transition:border-color .15s,background .15s}
+#an-root .tech-opp-card span{font-size:11px;color:#94a3b8;line-height:1.2}
+#an-root .tech-opp-card b{font-size:18px;font-variant-numeric:tabular-nums;color:#fff}
+#an-root .tech-opp-card.up b{color:#10b981}
+#an-root .tech-opp-card.dn b{color:#ef4444}
+#an-root .tech-opp-card.gold b{color:#d4a017}
+#an-root .tech-opp-card.on,#an-root .tech-opp-card:hover{border-color:#d4a017;background:rgba(212,160,23,.1)}
+#an-root .tech-controls-v1082{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+#an-root .tech-cov-box{margin:10px 0 14px;padding:10px 12px;border-radius:10px;border:1px solid var(--tech-rule,#262b38);background:var(--tech-card,#121620)}
+#an-root .tech-cov-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#cbd5e1;margin-bottom:7px}
+#an-root .tech-cov-bar{height:5px;border-radius:99px;background:rgba(148,163,184,.18);overflow:hidden;margin-bottom:8px}
+#an-root .tech-cov-bar i{display:block;height:100%;background:linear-gradient(90deg,#d4a017,#f59e0b)}
+#an-root .tech-cov-pills{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:#94a3b8}
+#an-root .tech-cov-pills b{color:#fff;font-variant-numeric:tabular-nums;margin-left:3px}
+#an-root .tech-st-pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:650;white-space:nowrap;border:1px solid rgba(148,163,184,.25);color:#cbd5e1;background:rgba(148,163,184,.08)}
+#an-root .tech-st-confirmado{color:#10b981;border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.12)}
+#an-root .tech-st-pre_rompimento,#an-root .tech-st-pullback{color:#f59e0b;border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.12)}
+#an-root .tech-st-exaustao,#an-root .tech-st-invalidado{color:#ef4444;border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.1)}
+#an-root .tech-penalties{margin:8px 0;padding:8px 10px;border-radius:8px;border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.08);font-size:12px;color:#e2e8f0}
+#an-root .tech-detail-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#an-root .tech-cards-mobile{display:none}
+#an-root .tech-mcard{padding:12px;border-radius:12px;border:1px solid var(--tech-rule,#262b38);background:var(--tech-card,#121620);display:flex;flex-direction:column;gap:8px}
+#an-root .tech-mcard-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#an-root .tech-mcard-id{display:flex;align-items:center;gap:8px;min-width:0}
+#an-root .tech-mcard-id b{display:block;font-size:14px;color:#fff}
+#an-root .tech-mcard-id small{display:block;font-size:10.5px;color:#94a3b8}
+#an-root .tech-mcard-badges{display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+#an-root .tech-spark{width:100%;height:64px;display:block;border-radius:6px;background:rgba(8,9,13,.45);border:1px solid rgba(255,255,255,.05)}
+#an-root .tech-mcard-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#an-root .tech-mcard-grid div{padding:6px 7px;border-radius:6px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05)}
+#an-root .tech-mcard-grid span{display:block;font-size:10px;color:#94a3b8}
+#an-root .tech-mcard-grid b{display:block;font-size:12.5px;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+#an-root .tech-mcard-tags{display:flex;flex-wrap:wrap;gap:4px}
+#an-root .tech-mcard-acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#an-root .tech-mcard-acts button{min-height:40px;padding:4px 4px;border-radius:6px;border:1px solid #343b48;background:var(--dt-hover,#181c26);color:#dec28a;font:inherit;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
+#an-root .tech-mcard-acts button.on{border-color:#d4a017;background:rgba(212,160,23,.18);color:#fff}
+@media(max-width:1024px){#an-root .tech-opp-board{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:859px){#an-root .tech-desk-table{display:none}#an-root .tech-cards-mobile{display:grid;grid-template-columns:1fr;gap:10px}#an-root .tech-opp-board{grid-template-columns:repeat(2,minmax(0,1fr))}#an-root .tech-mcard-acts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+html[data-v427-tema=claro] #an-root .tech-opp-card,html[data-v427-tema=claro] #an-root .tech-cov-box,html[data-v427-tema=claro] #an-root .tech-mcard{background:#FFFDF9;border-color:rgba(28,25,23,.14);color:#1C1917}
+html[data-v427-tema=claro] #an-root .tech-opp-card b,html[data-v427-tema=claro] #an-root .tech-cov-pills b,html[data-v427-tema=claro] #an-root .tech-mcard-id b,html[data-v427-tema=claro] #an-root .tech-mcard-grid b{color:#1C1917}
+html[data-v427-tema=claro] #an-root .tech-spark{background:#F5F1E8;border-color:rgba(28,25,23,.1)}
+html[data-v427-tema=claro] #an-root .tech-mcard-acts button{background:#F0ECE2;border-color:rgba(28,25,23,.18);color:#78551C}

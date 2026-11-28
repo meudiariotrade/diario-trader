@@ -82,7 +82,7 @@ self.onmessage=function(event){
  }
  if(data.action!=='RUN')return;
  try{
-  const list=Array.isArray(data.assets)?data.assets.slice(0,120):[];
+  const list=Array.isArray(data.assets)?data.assets.slice(0,650):[];
   const benchmark=data.benchmarks||{};
   const scores=list.map(x=>({ticker:safeText(x.ticker),group:x.market==='CRYPTO'?'CRYPTO':x.market==='US'?'US':'BR',raw:perf(x.adjustedDaily||x.daily||x.candles)}));
    const rsUniverse=data.rsUniverse||{},rsAsOf=String(data.rsAsOf||'');
@@ -96,7 +96,7 @@ self.onmessage=function(event){
     const rs=complete?percentile(strengths[i].relative,peers.map(x=>x.relative)):null;
    const opts={tf:data.tf||'1d',daily:asset.daily||asset.candles,
     higher:asset.higher||(data.tf==='1d'?M.aggregateWeekly(asset.daily||asset.candles):null),
-    rs,market:group};
+    rs,market:group,dropLastForming:data.dropLastForming===true};
    const result=M.examine(asset.candles,opts);
    const licensed=Econ&&asset.economatica?Econ.normalize(asset.economatica,{ticker:asset.ticker,asOf:data.asOf||new Date().toISOString().slice(0,10)}):null;
    const corporate=Adjust&&Array.isArray(asset.corporateActions)?Adjust.adjust(M.normalize(asset.daily||asset.candles),asset.corporateActions,

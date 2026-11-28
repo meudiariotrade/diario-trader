@@ -7,14 +7,35 @@ const pairs=['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','ADAUSDT','DOGEUS
 const basicBR=['PETR4','VALE3','ITUB4','BBDC4','BBAS3','WEGE3','ABEV3','B3SA3','PRIO3','RENT3','SUZB3','ELET3','BPAC11','RADL3','GGBR4','VIVT3'];
 const basicUS=['AAPL','MSFT','NVDA','AMZN','GOOGL','META','AVGO','TSLA','AMD','NFLX','JPM','V','XOM','CVX','PBR','LLY','COST','UNH'];
 const presets=[['todos','Todos (Nota Geral)'],['fibo','Fibonaccing · Filé Mignon + 4-Barras'],['pisani','Pisani · Breakout + OBV Rompido'],['minervini','Minervini · 8/8 + VCP'],['dupla','Dupla Confluência · Fundam. + Técnico'],['afastamento','Pisani · Afastamento SMA20'],['squeeze','Bollinger · Squeeze'],['protecao','Proteção de Carteira · Exaustão'],['oneil','O\'Neil: CAN SLIM + Cup & Handle / Flat Base'],['pocket','O\'Neil: Pocket Pivot (Entrada Antecipada)'],['stormer','Stormer: Setup 9.1/9.2/9.3 & PFR'],['stormer-trap','Stormer: Trap / Armadilha'],['lemos','Lemos: Cruzamento EMA 9 x 21 + 1-2-3'],['pring','Pring: KST + Virada de Momentum']];
-const create=()=>({tf:'1d',dir:'both',filter:'all',preset:'todos',search:'',rows:[],universe:[],next:0,loading:false,worker:null,workerReject:null,abort:null,error:'',info:'',detail:'',updatedAt:'',busyPDF:false,progress:0,token:0,source:'',owner:''});
+const radarPresets=[['radar-obv','Radar · OBV Antecipador'],['radar-fibo','Radar · Fibonacci Estrutural'],['radar-pre','Radar · Pré-rompimentos'],['radar-pullback','Radar · Pullbacks em Tendência'],['radar-acum','Radar · Acumulação'],['radar-dist','Radar · Distribuição'],['radar-div','Radar · Divergências (OBV/RSI)'],['radar-lider','Radar · Liderança Relativa (RS ≥ 80)'],['radar-exaustao','Radar · Exaustão / Esticados'],['radar-falso','Radar · Falsos Rompimentos / Traps']];
+const stageOptions=[['all','Todos os estágios'],['confirmado','Confirmados'],['pre_rompimento','Pré-rompimentos'],['pullback','Pullbacks'],['em_formacao','Em formação'],['exaustao','Exaustão'],['invalidado','Invalidados']];
+const stageLabels={confirmado:'Confirmado',pre_rompimento:'Pré-rompimento',pullback:'Pullback',em_formacao:'Em formação',exaustao:'Exaustão',invalidado:'Invalidado'};
+const marketMeta=mkt=>mkt==='CRYPTO'?{label:'Cripto 24/7',currency:'USDT',symbol:'US$',benchmark:'BTCUSDT',session:'24/7'}:mkt==='US'?{label:'EUA (NYSE/Nasdaq)',currency:'USD',symbol:'US$',benchmark:'S&P 500',session:'NYSE/Nasdaq'}:{label:'Brasil (B3)',currency:'BRL',symbol:'R$',benchmark:'IBOV',session:'B3'};
+const fmtMoney=(v,mkt)=>{if(v==null||!Number.isFinite(Number(v)))return 'N/D';const p=marketMeta(mkt).symbol;return p+' '+fmt(v,2);};
+const create=()=>({tf:'1d',dir:'both',filter:'all',preset:'todos',stage:'all',search:'',rows:[],universe:[],next:0,loading:false,autoScan:false,worker:null,workerReject:null,abort:null,error:'',info:'',detail:'',updatedAt:'',busyPDF:false,progress:0,token:0,source:'',owner:'',unavailable:[],coverage:{totalUniverso:0,elegiveis:0,filtrados:0,analisados:0,pendentes:0,indisponiveis:0}});
 const states={br:create(),world:create()};
 /* v866: color linking — abre o detalhe técnico do ativo vindo de outro painel do mesmo grupo. */
 for(const m of ['br','world'])w.DiarioColorLink?.registrar('tec-'+m,{nome:m==='br'?'Técnico Brasil':'Técnico EUA & Cripto',aplicar(tk){const s=states[m],r=s.rows.find(x=>x.ticker===tk||String(x.ticker).replace(/USDT$/,'')===tk);if(!r)return;s.detail=r.ticker;if(current===m){render();void historicoNoDetalhe(m,s.detail)}}});
 let current='',observer=null;
 const owner=()=>typeof SESS!=='undefined'&&SESS?.uid?SESS.uid:'local';
 const holdings=()=>{try{return w.DiarioScreeners?.holdings?.()||[]}catch{return []}};
-function markHoldings(rows){const own=new Set(holdings().map(x=>String(x.ticker).toUpperCase()));return rows.map(x=>({...x,holding:own.has(x.ticker)||own.has(x.bdr)}))}
+const watchList=()=>{try{return Array.isArray(w.S?.watch)?w.S.watch.map(x=>String(x).toUpperCase()):[]}catch{return []}};
+function toggleWatch(tk){
+ const t=String(tk||'').toUpperCase();if(!t)return false;
+ try{
+  if(typeof w.S==='object'&&w.S){
+   w.S.watch=Array.isArray(w.S.watch)?w.S.watch:[];
+   const has=w.S.watch.map(x=>String(x).toUpperCase()).includes(t);
+   if(has)w.S.watch=w.S.watch.filter(x=>String(x).toUpperCase()!==t);
+   else w.S.watch.push(t);
+   if(typeof w.save==='function')w.save();
+   if(typeof w.toast==='function')w.toast(has?t+' removido da watchlist.':t+' adicionado à watchlist.');
+   return !has;
+  }
+ }catch{}
+ return false;
+}
+function markHoldings(rows){const own=new Set(holdings().map(x=>String(x.ticker).toUpperCase())),wl=new Set(watchList());return rows.map(x=>({...x,holding:own.has(x.ticker)||own.has(x.bdr),watching:wl.has(x.ticker)}))}
 function db(){
  return new Promise(resolve=>{
   if(!w.indexedDB)return resolve(null);
@@ -49,12 +70,15 @@ function edgeBase(){
 }
 const validTicker=(v,market)=>market==='BR'?/^[A-Z]{4}\d{1,2}$/.test(v):/^[A-Z]{1,5}(?:\.[A-Z])?$/.test(v);
 function candidates(s,m,snapshot){
- const region=m==='br'?'BR':'US',data=(snapshot?.universe_rows||[]),from=data.map(row=>{
+ const region=m==='br'?'BR':'US',data=(snapshot?.universe_rows||[]);
+ const minLiq=region==='BR'?1e6:2e6;
+ const mapped=data.map(row=>{
   const ticker=String(row.ticker||'').toUpperCase(),market=region;
   const liq=Number(region==='BR'?row.liquidez_diaria_brl:row.avg_daily_volume_usd);
   return {ticker,market,name:row.empresa||row.company_name||ticker,bdr:row.bdr_ticker||'',liquidity:Number.isFinite(liq)?liq:0,fund:Number(row[region==='BR'?'score_quant_br':'score_quant_us'])||null,
    fundamentals:Object.fromEntries(['eps_growth_yoy','eps_growth_qoq','eps_growth_annual_3y','roe','institutional_sponsorship_verified'].map(k=>[k,typeof row[k]==='number'&&Number.isFinite(row[k])?row[k]:row[k]===true?true:null]))};
- }).filter(x=>validTicker(x.ticker,x.market)&&x.liquidity>=(region==='BR'?1e6:2e6));
+ });
+ const from=mapped.filter(x=>validTicker(x.ticker,x.market)&&x.liquidity>=minLiq);
  const pool=data.length?from:((region==='BR'?basicBR:basicUS).map(ticker=>({ticker,market:region,name:ticker,bdr:'',liquidity:0,fund:null})));
  const merged=new Map(pool.map(x=>[x.ticker,x]));
  for(const h of holdings()){
@@ -63,7 +87,17 @@ function candidates(s,m,snapshot){
  }
  const listed=[...merged.values()].sort((a,b)=>b.liquidity-a.liquidity);
  const crypto=pairs.map(ticker=>({ticker,market:'CRYPTO',name:ticker.replace('USDT',' / USDT'),bdr:'',liquidity:0,fund:null}));
- return m==='br'?listed:listed.slice(0,60).concat(crypto.slice(0,20),listed.slice(60));
+ const result=m==='br'?listed:listed.slice(0,60).concat(crypto.slice(0,20),listed.slice(60));
+ const totalRaw=data.length?(data.length+(m==='br'?0:crypto.length)):result.length;
+ s.coverage={
+  totalUniverso:Math.max(totalRaw,result.length),
+  elegiveis:result.length,
+  filtrados:Math.max(0,totalRaw-result.length),
+  analisados:s.rows.length,
+  pendentes:Math.max(0,result.length-s.next),
+  indisponiveis:(s.unavailable||[]).length
+ };
+ return result;
 }
 function barrasRecentes(rows,asset,tf){
  if(!Array.isArray(rows)||rows.length<250)return false;
@@ -122,11 +156,21 @@ function side(r,s){
  if(s.dir==='sell')return ['sell',r.sell];
  const a=r.buy?.score??-1,b=r.sell?.score??-1;return a>=b?['buy',r.buy]:['sell',r.sell];
 }
+function stageOf(x){
+ if(!x?.valid)return 'invalidado';
+ if(x.stage)return x.stage;
+ if(x.eligible)return 'confirmado';
+ if(x.fib?.exhausted||(x.flags||[]).includes('Esticado'))return 'exaustao';
+ if(x.pisani?.pullback)return 'pullback';
+ return 'em_formacao';
+}
 function qualifies(r,s){
  const [key,x]=side(r,s),valid=x?.valid;
  if(!valid)return false;
  if(s.filter==='us'&&r.market!=='US'||s.filter==='crypto'&&r.market!=='CRYPTO')return false;
+ if(s.stage&&s.stage!=='all'&&stageOf(x)!==s.stage)return false;
  if(s.search&&!r.ticker.includes(s.search.toUpperCase())&&!r.name.toUpperCase().includes(s.search.toUpperCase()))return false;
+ const rad=x.radars||{};
  switch(s.preset){
   case 'fibo':return x.fib.zone&&(x.fib.cluster||x.turn.armed);
   case 'pisani':return x.pisani.breakout&&x.metrics.obvConfirmed;
@@ -141,6 +185,16 @@ function qualifies(r,s){
   case 'stormer-trap':return !!x.institutional?.stormer?.trap?.armed;
   case 'lemos':return !!(x.institutional?.lemos?.ema921?.armed||x.institutional?.lemos?.reversal123?.armed);
   case 'pring':return !!x.institutional?.pring?.armed;
+  case 'radar-obv':return !!rad.obvAntecipador;
+  case 'radar-fibo':return !!rad.fiboEstrutural;
+  case 'radar-pre':return !!rad.preRompimento;
+  case 'radar-pullback':return !!rad.pullback;
+  case 'radar-acum':return !!rad.acumulacao;
+  case 'radar-dist':return !!rad.distribuicao;
+  case 'radar-div':return !!rad.divergencia;
+  case 'radar-lider':return !!rad.lideranca;
+  case 'radar-exaustao':return !!rad.exaustao;
+  case 'radar-falso':return !!rad.falsoRompimento;
   default:return true;
  }
 }
@@ -166,7 +220,99 @@ function avisoPdfInsuficiente(s,quantidade){
  s.error=message;render();if(typeof w.alert==='function')w.alert(message);
 }
 
-function badges(r,x){return (x.eligible?'<span class="tech-tag">SETUP CONDICIONAL</span>':'')+(x.metrics?.obvConfirmed?'<span class="tech-tag good">'+E(x.metrics.obvSignal||'OBV CONFIRMADO')+'</span>':'')+(x.metrics?.mtf===true?'<span class="tech-tag">MTF ALINHADO</span>':'')+(x.fib?.cluster?'<span class="tech-tag">FIBONACCING CLUSTER</span>':'')+(x.flags||[]).map(y=>'<span class="tech-tag bad">'+E(y)+'</span>').join('')}
+function badges(r,x){
+ const st=stageOf(x);
+ const stTag='<span class="tech-tag tech-st-'+st+'">'+E(stageLabels[st]||st)+'</span>';
+ return stTag+(x.eligible?'<span class="tech-tag good">SETUP CONFIRMADO</span>':'')+(x.metrics?.obvConfirmed?'<span class="tech-tag good">'+E(x.metrics.obvSignal||'OBV CONFIRMADO')+'</span>':'')+(x.metrics?.mtf===true?'<span class="tech-tag">MTF ALINHADO</span>':'')+(x.fib?.cluster?'<span class="tech-tag">FIBO CLUSTER</span>':'')+(x.radars?.obvAntecipador?'<span class="tech-tag">OBV ANTECIPADOR</span>':'')+(x.radars?.falsoRompimento?'<span class="tech-tag bad">FALSO ROMPIMENTO</span>':'')+(x.flags||[]).map(y=>'<span class="tech-tag bad">'+E(y)+'</span>').join('');
+}
+function opportunityBoard(s){
+ const base=s.rows.filter(r=>(s.filter==='us'?r.market==='US':s.filter==='crypto'?r.market==='CRYPTO':true));
+ const buys=base.filter(r=>r.buy?.eligible).length;
+ const sells=base.filter(r=>r.sell?.eligible).length;
+ const pre=base.filter(r=>stageOf(side(r,s)[1])==='pre_rompimento').length;
+ const pb=base.filter(r=>stageOf(side(r,s)[1])==='pullback').length;
+ const form=base.filter(r=>stageOf(side(r,s)[1])==='em_formacao').length;
+ const ex=base.filter(r=>{const st=stageOf(side(r,s)[1]);return st==='exaustao'||st==='invalidado'}).length;
+ const cards=[
+  ['confirmado','buy','Compras confirmadas',buys,'up'],
+  ['confirmado','sell','Vendas confirmadas',sells,'dn'],
+  ['pre_rompimento','','Pré-rompimentos',pre,'gold'],
+  ['pullback','','Pullbacks',pb,'gold'],
+  ['em_formacao','','Em formação',form,'mut'],
+  ['exaustao','','Exaustão / Inv.',ex,'dn']
+ ];
+ return '<div class="tech-opp-board" role="group" aria-label="Painel geral de oportunidades">'+cards.map(([st,dir,label,val,tone])=>{
+  const on=(s.stage===st&&(!dir||s.dir===dir));
+  return '<button type="button" class="tech-opp-card '+tone+(on?' on':'')+'" data-tech-board-stage="'+st+'" data-tech-board-dir="'+dir+'"><span>'+label+'</span><b>'+val+'</b></button>';
+ }).join('')+'</div>';
+}
+function coverageBar(s,m){
+ const cov=s.coverage||{};
+ const eleg=cov.elegiveis||s.universe.length||0;
+ const analis=s.rows.length;
+ const indisp=(s.unavailable||[]).length;
+ const pend=Math.max(0,eleg-s.next);
+ const filt=cov.filtrados||0;
+ const donePct=eleg?Math.min(100,Math.round((Math.min(s.next,eleg)/eleg)*100)):0;
+ const meta=m==='br'?marketMeta('BR'):s.filter==='crypto'?marketMeta('CRYPTO'):s.filter==='us'?marketMeta('US'):{label:'EUA & Cripto',currency:'USD / USDT',benchmark:'S&P 500 · BTCUSDT',session:'NYSE/Nasdaq · 24/7'};
+ return '<div class="tech-cov-box">'+
+  '<div class="tech-cov-top"><span><b>'+E(meta.label)+'</b> · Moeda '+E(meta.currency)+' · Benchmark '+E(meta.benchmark)+' · Validação em candles fechados</span><span class="tech-num">'+donePct+'% varrido</span></div>'+
+  '<div class="tech-cov-bar"><i style="width:'+donePct+'%"></i></div>'+
+  '<div class="tech-cov-pills">'+
+   '<span>Elegíveis <b>'+eleg+'</b></span>'+
+   '<span>Filtrados (liquidez) <b>'+filt+'</b></span>'+
+   '<span>Analisados <b>'+analis+'</b></span>'+
+   '<span>Pendentes <b>'+pend+'</b></span>'+
+   '<span>Indisponíveis <b>'+indisp+'</b></span>'+
+  '</div></div>';
+}
+function miniChartSvg(x,direction){
+ const pts=Array.isArray(x.sparkline)&&x.sparkline.length>=5?x.sparkline:null;
+ if(!pts)return '';
+ const plan=x.plan||{};
+ const vals=[...pts,plan.entry,plan.stop,plan.target1].filter(v=>Number.isFinite(Number(v))&&Number(v)>0).map(Number);
+ const min=Math.min(...vals),max=Math.max(...vals),span=Math.max(max-min,max*0.005,0.01);
+ const W=260,H=64,pad=5;
+ const toX=i=>pad+(i/(pts.length-1))*(W-pad*2);
+ const toY=v=>H-pad-((v-min)/span)*(H-pad*2);
+ const line=pts.map((v,i)=>toX(i).toFixed(1)+','+toY(v).toFixed(1)).join(' ');
+ const area=line+' '+toX(pts.length-1).toFixed(1)+','+(H-pad)+' '+toX(0).toFixed(1)+','+(H-pad);
+ const col=direction==='buy'?'#10B981':'#EF4444';
+ const refLine=(val,stroke)=>Number.isFinite(Number(val))&&Number(val)>0?'<line x1="'+pad+'" x2="'+(W-pad)+'" y1="'+toY(Number(val)).toFixed(1)+'" y2="'+toY(Number(val)).toFixed(1)+'" stroke="'+stroke+'" stroke-width="1" stroke-dasharray="3 3" opacity="0.8"/>':'';
+ return '<svg viewBox="0 0 '+W+' '+H+'" class="tech-spark" role="img" aria-label="Gráfico de candles fechados">'+
+  refLine(plan.target1,'#10B981')+refLine(plan.entry,'#D4A017')+refLine(plan.stop,'#EF4444')+
+  '<polygon points="'+area+'" fill="'+col+'" opacity="0.12"/>'+
+  '<polyline points="'+line+'" fill="none" stroke="'+col+'" stroke-width="1.6" stroke-linejoin="round"/>'+
+  '</svg>';
+}
+function mobileCards(rows,s){
+ if(!rows.length)return '';
+ return '<div class="tech-cards-mobile">'+rows.slice(0,40).map(r=>{
+  const [key,x]=side(r,s),pl=x.plan||{},st=stageOf(x),mkt=r.market||'BR';
+  return '<article class="tech-mcard" data-tk="'+E(r.ticker)+'">'+
+   '<div class="tech-mcard-head">'+
+    '<div class="tech-mcard-id">'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),22)||'')+'<div><b>'+E(r.ticker)+'</b><small>'+E(marketMeta(mkt).currency)+(r.holding?' · CARTEIRA':'')+(r.watching?' · WATCHLIST':'')+'</small></div></div>'+
+    '<div class="tech-mcard-badges"><span class="tech821-dir '+(key==='buy'?'up':'dn')+'">'+(key==='buy'?'COMPRA':'VENDA')+'</span><span class="tech-st-pill tech-st-'+st+'">'+E(stageLabels[st]||st)+'</span></div>'+
+   '</div>'+
+   miniChartSvg(x,key)+
+   '<div class="tech-mcard-grid">'+
+    '<div><span>Nota</span><b>'+fmt(x.score,1)+'/10</b></div>'+
+    '<div><span>RS</span><b>'+fmt(x.metrics?.rs,0)+'</b></div>'+
+    '<div><span>R/R</span><b>'+fmt(pl.rr,2)+'</b></div>'+
+    '<div><span>Gatilho</span><b>'+fmtMoney(pl.entry,mkt)+'</b></div>'+
+    '<div><span>Stop</span><b>'+fmtMoney(pl.stop,mkt)+'</b></div>'+
+    '<div><span>Alvo 1</span><b>'+fmtMoney(pl.target1,mkt)+'</b></div>'+
+   '</div>'+
+   '<div class="tech-mcard-tags">'+badges(r,x)+'</div>'+
+   '<div class="tech-mcard-acts">'+
+    '<button type="button" data-tech-detail="'+E(r.ticker)+'">Plano</button>'+
+    '<button type="button" data-dt815="foco" data-tk="'+E(r.ticker)+'">Terminal</button>'+
+    '<button type="button" data-tech-conselho="ativo" data-tech-tk="'+E(r.ticker)+'">Áurea</button>'+
+    '<button type="button" data-tech-watch="'+E(r.ticker)+'" class="'+(r.watching?'on':'')+'">'+(r.watching?'Na Watchlist':'Watchlist')+'</button>'+
+    '<button type="button" data-tech-alerta="'+E(r.ticker)+'" data-tech-px="'+(pl.entry??'')+'">Alerta</button>'+
+   '</div></article>';
+ }).join('')+'</div>';
+}
 function kpis(s){
  const good=s.rows.filter(r=>r.buy?.eligible).length,short=s.rows.filter(r=>r.sell?.eligible).length,both=s.rows.filter(r=>r.buy?.metrics?.obvConfirmed&&r.buy?.metrics?.rvol>1||r.sell?.metrics?.obvConfirmed&&r.sell?.metrics?.rvol>1).length,
  confl=s.rows.filter(r=>(r.buy?.fib?.cluster||r.sell?.fib?.cluster)&&(r.buy?.pisani?.breakout||r.sell?.pisani?.breakout||r.buy?.minervini?.score===8)).length;
@@ -220,45 +366,59 @@ function resultadoBacktest(r){
  if(!bt)return 'Walk-forward: clique no plano para calcular sobre os candles locais; nenhuma taxa de acerto presumida.';
  if(!bt.setups)return 'Walk-forward indisponível: '+E(bt.reason||'amostra insuficiente');
  const labels={pisani:'Pisani',minervini:'Minervini',fibonaccing:'Fibonaccing',elliott:'Elliott'};
- return 'Walk-forward (exploratório, custos estimados; até 250 decisões, sem look-ahead): '+
+ return 'Walk-forward (custos/slippage estimados; até 250 decisões, sem look-ahead): '+
   Object.entries(bt.setups).map(([k,v])=>labels[k]+': '+v.trades+' trades · '+
    (v.winRate===null?'acerto N/D':'acerto '+fmt(v.winRate,1)+'%')+
-   ' · payoff '+fmt(v.payoff,2)+' · expectativa '+fmt(v.expectancyR,3)+'R ('+E(v.status)+')').join(' | ');
+   ' · PF '+fmt(v.profitFactor,2)+' · DD '+fmt(v.maxDrawdownR,2)+'R · payoff '+fmt(v.payoff,2)+' · exp. '+fmt(v.expectancyR,3)+'R ('+E(v.status)+')').join(' | ');
 }
 function detail(s,rows){
  const r=rows.find(x=>x.ticker===s.detail)||markHoldings(s.rows).find(x=>x.ticker===s.detail);if(!r)return '';
  const [direction,x]=side(r,s);if(!x?.valid)return '';
- const number=v=>fmt(v,2),plan=x.plan||{};
- return '<section class="scr-panel tech-detail" id="tech-detail"><div class="scr-head"><h3>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),22)||'')+E(r.ticker)+' · '+(direction==='buy'?'Compra':'Venda/Short')+'</h3><button type="button" data-fa-abrir="'+E(r.ticker)+'">Ficha completa</button><button type="button" data-tech-close="1" aria-label="Fechar detalhes">Fechar</button></div>'+
- '<div class="tech-tags">'+badges(r,x)+'</div><p>Leitura estrutural (VCP, Elliott, RMC/CISD e Fibonaccing) · validação condicional.</p><p>Candles analisados: '+x.barCount+' · atualização: '+E(r.updatedAt||'recente')+'</p>'+
- '<div class="tech-metrics">'+[['SMA 20',x.metrics.sma20],['SMA 50',x.metrics.sma50],['SMA 150',x.metrics.sma150],['SMA 200',x.metrics.sma200],['ATR 14',x.metrics.atr14],['RS Rating',x.metrics.rs],['IFR 14',x.metrics.rsi14],['Volume relativo',x.metrics.rvol],['HV Semanal %',x.metrics.hvWeek],['Minervini',x.minervini.score==null?'N/D':x.minervini.score+'/8']].map(a=>'<div><span>'+a[0]+'</span><b>'+E(String(a[1]??'N/D'))+'</b></div>').join('')+'</div>'+
- '<h4>Contribuição dos quatro pilares (0 a 10)</h4>'+x.pillars.map(p=>'<div class="tech-pillar"><span>'+E(p.name)+' ('+p.weight+'%)</span><b>'+fmt(p.score*p.weight/10,2)+'</b><i><em style="width:'+Math.round(p.score*100)+'%"></em></i></div>').join('')+
- '<div class="tech-trade-plan"><h4>Plano técnico condicional</h4><div>Gatilho <b>'+number(plan.entry)+'</b> · Stop <b>'+number(plan.stop)+'</b> · Alvo 1 (111%) <b>'+number(plan.target1)+'</b> · Alvo 2 (127,2%) <b>'+number(plan.target2a)+'</b> · Alvo 3 (141,4%) <b>'+number(plan.target2)+'</b> · Final (161,8%) <b>'+number(plan.targetFinal)+'</b> · R/R <b>'+number(plan.rr)+'</b> · R/R líquido estimado <b>'+number(plan.rrNet)+'</b></div><small>Custos estimados de ida+volta: '+number(plan.costEstimateBps)+' bps. '+resultadoBacktest(r)+'</small></div>'+
+ const mkt=r.market||'BR',money=v=>fmtMoney(v,mkt),number=v=>fmt(v,2),plan=x.plan||{};
+ const penHtml=Array.isArray(x.scoreDetail?.penalties)&&x.scoreDetail.penalties.length
+  ?'<p class="tech-penalties">Penalidades quantitativas: '+x.scoreDetail.penalties.map(p=>E(p.label)+' ('+fmt(p.delta,1)+')').join(' · ')+' · Nota ajustada: <b>'+fmt(x.scoreDetail.adjustedScore,1)+'/10</b></p>':'';
+ return '<section class="scr-panel tech-detail" id="tech-detail"><div class="scr-head"><h3>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),22)||'')+E(r.ticker)+' · '+(direction==='buy'?'Compra':'Venda/Short')+' · '+E(marketMeta(mkt).label)+'</h3><button type="button" data-fa-abrir="'+E(r.ticker)+'">Ficha completa</button><button type="button" data-tech-close="1" aria-label="Fechar detalhes">Fechar</button></div>'+
+ '<div class="tech-tags">'+badges(r,x)+'</div><p>Leitura estrutural (VCP, Elliott, RMC/CISD e Fibonaccing) · validação por candles fechados.</p><p>Candles analisados: '+x.barCount+' · atualização: '+E(r.updatedAt||'recente')+'</p>'+
+ '<div class="tech-metrics">'+[['SMA 20',money(x.metrics.sma20)],['SMA 50',money(x.metrics.sma50)],['SMA 150',money(x.metrics.sma150)],['SMA 200',money(x.metrics.sma200)],['ATR 14',money(x.metrics.atr14)],['RS Rating',x.metrics.rs],['IFR 14',x.metrics.rsi14],['Volume relativo',x.metrics.rvol],['HV Semanal %',x.metrics.hvWeek],['Minervini',x.minervini.score==null?'N/D':x.minervini.score+'/8']].map(a=>'<div><span>'+a[0]+'</span><b>'+E(String(a[1]??'N/D'))+'</b></div>').join('')+'</div>'+
+ '<h4>Contribuição dos quatro pilares (0 a 10)</h4>'+x.pillars.map(p=>'<div class="tech-pillar"><span>'+E(p.name)+' ('+p.weight+'%)</span><b>'+fmt(p.score*p.weight/10,2)+'</b><i><em style="width:'+Math.round(p.score*100)+'%"></em></i></div>').join('')+penHtml+
+ '<div class="tech-trade-plan"><h4>Plano técnico condicional</h4><div>Gatilho <b>'+money(plan.entry)+'</b> · Stop <b>'+money(plan.stop)+'</b> · Alvo 1 (111%) <b>'+money(plan.target1)+'</b> · Alvo 2 (127,2%) <b>'+money(plan.target2a)+'</b> · Alvo 3 (141,4%) <b>'+money(plan.target2)+'</b> · Final (161,8%) <b>'+money(plan.targetFinal)+'</b> · R/R <b>'+number(plan.rr)+'</b> · R/R líquido estimado <b>'+number(plan.rrNet)+'</b></div><small>Custos estimados de ida+volta: '+number(plan.costEstimateBps)+' bps. '+resultadoBacktest(r)+'</small></div>'+
  '<p>Fibonaccing: '+(x.fib.zone?'zona de mitigação':'fora da zona')+' · '+(x.fib.cluster?'cluster presente':'sem cluster')+' · '+(x.fib.fibogap?'Fibogap na defesa '+(x.fib.gapZone||[]).map(v=>fmt(v,2)).join('–'):'sem Fibogap aberto')+' · RMC: '+(x.turn.confirmed?'confirmado':'aguardando')+' · CISD: '+(x.turn.cisd?'confirmado':'não confirmado')+'</p>'+
  '<p>Elliott: '+E(x.elliott.label)+' — '+E(x.elliott.reason)+'</p>'+
+ '<div class="tech-detail-acts">'+
  '<button class="btn s" type="button" data-niv822="'+E(r.ticker)+'" data-e="'+(plan.entry??'')+'" data-s="'+(plan.stop??'')+'" data-a="'+[plan.target1,plan.target2a,plan.target2].filter(v=>v!=null).join('|')+'" data-o="tecnico">Levar para o plano</button> '+
+ '<button class="btn s" type="button" data-tech-watch="'+E(r.ticker)+'">'+(r.watching?'Remover Watchlist':'Adicionar Watchlist')+'</button> '+
+ '<button class="btn s" type="button" data-tech-alerta="'+E(r.ticker)+'" data-tech-px="'+(plan.entry??'')+'">Criar Alerta no Gatilho</button> '+
  '<button class="btn s" type="button" data-tech-livermore="'+E(r.ticker)+'">4 Gráficos Livermore</button> '+
  '<button class="btn s" type="button" data-tech-liv-pdf="'+E(r.ticker)+'">PDF Livermore</button> '+
- '<button class="btn s" type="button" data-tech-conselho="ativo" data-tech-tk="'+E(r.ticker)+'">✦ Parecer Técnico</button> '+
- '<button class="btn s" type="button" data-tech-conselho="munger" data-tech-tk="'+E(r.ticker)+'">Testar com Munger</button>'+
+ '<button class="btn s" type="button" data-tech-conselho="ativo" data-tech-tk="'+E(r.ticker)+'">Parecer Técnico</button> '+
+ '<button class="btn s" type="button" data-tech-conselho="munger" data-tech-tk="'+E(r.ticker)+'">Testar com Munger</button></div>'+
  '<div data-liv-panel="'+E(r.ticker)+'"></div></section>';
 }
 function view(m){
  const s=states[m],title=m==='br'?'Técnico Brasil':'Técnico EUA & Cripto',rows=selectedRows(s),top=autoTop(s);
  const option=(v,label,sel)=>'<option value="'+v+'"'+(sel===v?' selected':'')+'>'+E(label)+'</option>';
  const choice=(name,opts,val)=>'<select data-tech-change="'+name+'">'+opts.map(x=>option(x[0],x[1],val)).join('')+'</select>';
- return '<div data-tech-root="'+m+'" data-cl-src="tec-'+m+'"><header class="an-header"><div><p class="an-kicker">SCREENING TÉCNICO</p><h1 id="an-title" class="cl-head">'+(w.DiarioColorLink?.chip('tec-'+m)||'')+title+'</h1><p>Fibonaccing · Pisani · Minervini · Elliott · validação por candles fechados</p></div><span class="an-badge">'+s.rows.length+' analisados</span></header>'+
- (w.DiarioFiboVisual?.view(m)||'')+'<div class="tech-controls"><label>Direção '+choice('dir',[['buy','Compra · Alta'],['sell','Venda / Short · Baixa'],['both','Ambos']],s.dir)+'</label>'+
- '<label>Timeframe '+choice('tf',[['1d','Diário (1D)'],['1h','60 minutos (1H)'],['15m','15 minutos (15M)']],s.tf)+'</label>'+
- (m==='world'?'<label>Mercado '+choice('filter',[['all','Todos'],['us','Ações EUA'],['crypto','Cripto']],s.filter)+'</label>':'')+
+ const presetSelect='<select data-tech-change="preset">'+
+  '<optgroup label="Estratégias Operacionais">'+presets.map(x=>option(x[0],x[1],s.preset)).join('')+'</optgroup>'+
+  '<optgroup label="Radares Quantitativos">'+radarPresets.map(x=>option(x[0],x[1],s.preset)).join('')+'</optgroup></select>';
+ const pend=Math.max(0,s.universe.length-s.next);
+ return '<div data-tech-root="'+m+'" data-cl-src="tec-'+m+'"><header class="an-header"><div><p class="an-kicker">SCANNER TÉCNICO QUANTITATIVO</p><h1 id="an-title" class="cl-head">'+(w.DiarioColorLink?.chip('tec-'+m)||'')+title+'</h1><p>Fibonaccing · Pisani · Minervini · Elliott · Radares estruturais · candles fechados</p></div><span class="an-badge">'+s.rows.length+' analisados</span></header>'+
+ (w.DiarioFiboVisual?.view(m)||'')+
+ opportunityBoard(s)+
+ '<div class="tech-controls tech-controls-v1082">'+
+ '<label>Estratégia / Radar '+presetSelect+'</label>'+
+ '<label>Estágio '+choice('stage',stageOptions,s.stage)+'</label>'+
+ '<label>Direção '+choice('dir',[['both','Ambos'],['buy','Compra · Alta'],['sell','Venda / Short']],s.dir)+'</label>'+
+ '<label>Timeframe '+choice('tf',[['1d','Diário (1D)'],['1h','60 min (1H)'],['15m','15 min (15M)']],s.tf)+'</label>'+
+ (m==='world'?'<label>Mercado '+choice('filter',[['all','Todos'],['us','Ações EUA (USD)'],['crypto','Cripto (USDT)']],s.filter)+'</label>':'')+
  '<label>Busca <input data-tech-search type="search" value="'+E(s.search)+'" placeholder="Ticker / nome" autocomplete="off"></label></div>'+
- '<div class="tech-presets" role="group" aria-label="Cenários técnicos">'+presets.map(x=>'<button type="button" data-tech-preset="'+x[0]+'" class="'+(s.preset===x[0]?'selected':'')+'">'+E(x[1])+'</button>').join('')+'</div>'+
- '<div class="scr-top"><span role="status" aria-live="polite">'+(s.loading?'Coletando candles sob demanda: '+s.progress+' ativo(s)…':s.error?E(s.error):E(s.info||'Snapshot local com prazo de validade.'))+'</span><div class="tech-action-grid"><button class="btn s" type="button" data-tech-reload="1" '+(s.loading?'disabled':'')+'>Atualizar</button> <button class="btn s" type="button" data-tech-more="1" '+(s.loading||s.next>=s.universe.length?'disabled':'')+'>Carregar mais</button> <button class="btn s" type="button" data-tech-pdf="1" '+(s.busyPDF||top.length<10?'disabled':'')+' title="'+(top.length<10?'Rode a varredura: o dossiê precisa de 10 ativos validados ('+top.length+' agora).':'Gerar o Dossiê PDF com os 10 melhores')+'">'+(top.length<10?'Dossiê PDF · rode a varredura':'Dossiê PDF Top 10')+'</button></div></div>'+
- '<p class="tech-note">Cobertura: '+s.rows.length+' de '+s.universe.length+' ativos candidatos · filtragem mínima B3 R$ 1 milhão/dia; EUA US$ 2 milhões/dia. RS usa o universo fixo inicial (até 60 BR, 60 EUA e 20 cripto), com benchmark e data; sem cobertura total o RS é Não confirmado.</p>'+
- '<section class="scr-panel tech-panel"><div class="scr-head"><h3>Ranking · '+rows.length+' no cenário</h3><span class="scr-hint">Nota de 0 a 10 · top automático exige confirmação e não estar esticado</span></div>'+
- '<div class="scr-table-wrap"><table class="tech-table"><thead><tr><th>Ativo</th><th>Direção</th><th>Nota / 10</th><th>RS</th><th>Vol. relativo</th><th>Fibo / OBV</th><th>Estado</th><th>Detalhe</th></tr></thead><tbody>'+
- rows.slice(0,60).map(r=>{const [key,x]=side(r,s);return '<tr data-tk="'+E(r.ticker)+'"><th>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),18)||'')+E(r.ticker)+(r.bdr?' <small>BDR '+E(r.bdr)+'</small>':'')+(r.holding?' <small>CARTEIRA</small>':'')+'</th><td><span class="tech821-dir '+(key==='buy'?'up':'dn')+'">'+(key==='buy'?'COMPRA':'SHORT')+'</span></td><td class="tech-num">'+techScore(x.score)+'</td><td class="tech-num">'+fmt(x.metrics.rs,0)+'</td><td class="tech-num">'+fmt(x.metrics.rvol,2)+'x</td><td>'+ (x.fib.cluster?'CLUSTER · ':'')+(x.metrics.obvConfirmed?'OBV ✓':'OBV pendente')+'</td><td>'+E(x.flags.join(', ')|| (x.eligible?'Elegível':'Em avaliação'))+'</td><td><button type="button" data-tech-detail="'+E(r.ticker)+'">Ver plano</button> <button type="button" data-dt815="foco" data-tk="'+E(r.ticker)+'">Terminal</button></td></tr>'}).join('')+
- '</tbody></table></div>'+(rows.length?'':'<p class="scr-empty">Nenhum setup com candles e critérios confirmados para este filtro.</p>')+'</section>'+
+ '<div class="scr-top"><span role="status" aria-live="polite">'+(s.loading?(s.autoScan?'Varredura em lotes: ':'Coletando candles: ')+s.progress+' ativo(s) no lote…':s.error?E(s.error):E(s.info||'Snapshot local com prazo de validade.'))+'</span><div class="tech-action-grid"><button class="btn s" type="button" data-tech-reload="1" '+(s.loading&&!s.autoScan?'disabled':'')+'>Atualizar</button> <button class="btn s" type="button" data-tech-more="1" '+(s.loading||pend<=0?'disabled':'')+'>+ Lote</button> <button class="btn s" type="button" data-tech-scan-all="1" '+(pend<=0&&!s.autoScan?'disabled':'')+'>'+(s.autoScan?'Pausar varredura':'Varrer todos ('+pend+')')+'</button> <button class="btn s" type="button" data-tech-pdf="1" '+(s.busyPDF||top.length<10?'disabled':'')+' title="'+(top.length<10?'Rode a varredura: o dossiê precisa de 10 ativos validados ('+top.length+' agora).':'Gerar o Dossiê PDF com os 10 melhores')+'">'+(top.length<10?'Dossiê PDF ('+top.length+'/10)':'Dossiê PDF Top 10')+'</button></div></div>'+
+ coverageBar(s,m)+
+ '<section class="scr-panel tech-panel"><div class="scr-head"><h3>Oportunidades · '+rows.length+' no filtro</h3><span class="scr-hint">Nota 0–10 · confirmação em candles fechados</span></div>'+
+ mobileCards(rows,s)+
+ '<div class="scr-table-wrap tech-desk-table"><table class="tech-table"><thead><tr><th>Ativo</th><th>Direção</th><th>Estágio</th><th>Nota / 10</th><th>RS</th><th>R/R</th><th>Vol. rel.</th><th>Confluências</th><th>Ações</th></tr></thead><tbody>'+
+ rows.slice(0,80).map(r=>{const [key,x]=side(r,s),st=stageOf(x),pl=x.plan||{};return '<tr data-tk="'+E(r.ticker)+'"><th>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),18)||'')+E(r.ticker)+(r.bdr?' <small>BDR '+E(r.bdr)+'</small>':'')+(r.holding?' <small>CARTEIRA</small>':'')+(r.watching?' <small>WL</small>':'')+'</th><td><span class="tech821-dir '+(key==='buy'?'up':'dn')+'">'+(key==='buy'?'COMPRA':'SHORT')+'</span></td><td><span class="tech-st-pill tech-st-'+st+'">'+E(stageLabels[st]||st)+'</span></td><td class="tech-num">'+techScore(x.score)+'</td><td class="tech-num">'+fmt(x.metrics.rs,0)+'</td><td class="tech-num">'+fmt(pl.rr,2)+'</td><td class="tech-num">'+fmt(x.metrics.rvol,2)+'x</td><td>'+(x.fib.cluster?'Fibo · ':'')+(x.radars?.obvAntecipador?'OBV Antec. · ':'')+(x.metrics.obvConfirmed?'OBV OK':'OBV pend.')+'</td><td><button type="button" data-tech-detail="'+E(r.ticker)+'">Plano</button> <button type="button" data-dt815="foco" data-tk="'+E(r.ticker)+'">Terminal</button> <button type="button" data-tech-watch="'+E(r.ticker)+'">'+(r.watching?'WL ✓':'+WL')+'</button></td></tr>'}).join('')+
+ '</tbody></table></div>'+(rows.length?'':'<p class="scr-empty">Nenhum setup com candles fechados e critérios confirmados para este filtro.</p>')+'</section>'+
  kpis(s)+graph(rows,s)+
  detail(s,rows)+'</div>';
 }
@@ -267,7 +427,7 @@ function techScore(v){const n=Number(v);if(!isFinite(n))return fmt(v);const c=n>
 function leave(){
  w.DiarioFiboVisual?.leave?.();
  w.DiarioBinanceAnalises?.stop();
- if(current){const s=states[current];s.token++;s.abort?.abort();s.abort=null;s.workerReject?.(Error('Análise técnica interrompida ao sair da aba'));s.workerReject=null;s.worker?.terminate();s.worker=null;s.backtestReject?.(Error('Aba fechada'));s.backtestWorker?.terminate();s.backtestWorker=null;s.backtestReject=null;s.loading=false;s.busyPDF=false;}
+ if(current){const s=states[current];s.token++;s.autoScan=false;s.abort?.abort();s.abort=null;s.workerReject?.(Error('Análise técnica interrompida ao sair da aba'));s.workerReject=null;s.worker?.terminate();s.worker=null;s.backtestReject?.(Error('Aba fechada'));s.backtestWorker?.terminate();s.backtestWorker=null;s.backtestReject=null;s.loading=false;s.busyPDF=false;}
  current='';observer?.disconnect();observer=null;
 }
 function watch(){
@@ -280,17 +440,28 @@ async function enter(m){
  if(current&&current!==m)leave();current=m;watch();
  if(m==='world'&&!d.hidden)w.DiarioBinanceAnalises?.start(['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT']);
  const s=states[m],u=owner();
- if(s.owner!==u){s.owner=u;s.rows=[];s.universe=[];s.next=0;s.detail='';}
+ if(s.owner!==u){s.owner=u;s.rows=[];s.universe=[];s.next=0;s.detail='';s.unavailable=[];s.autoScan=false;}
  if(s.rows.length||s.loading)return;
  const cached=await read('snapshot|'+m+'|'+s.tf,15*60000);
  if(current!==m||owner()!==u)return;
- if(cached?.rows?.length&&cached.rsUniversoFixo==='v779'){s.rows=markHoldings(cached.rows);s.universe=cached.universe||[];s.next=cached.next||s.rows.length;s.updatedAt=cached.updatedAt||'';s.info='Snapshot local · '+s.updatedAt;render();return}
+ if(cached?.rows?.length&&cached.rsUniversoFixo==='v779'){
+  s.rows=markHoldings(cached.rows);s.universe=cached.universe||[];s.next=cached.next||s.rows.length;
+  s.unavailable=Array.isArray(cached.unavailable)?cached.unavailable:[];
+  s.coverage=cached.coverage||{totalUniverso:s.universe.length,elegiveis:s.universe.length,filtrados:0,analisados:s.rows.length,pendentes:Math.max(0,s.universe.length-s.next),indisponiveis:s.unavailable.length};
+  s.updatedAt=cached.updatedAt||'';s.info='Snapshot local · '+s.updatedAt;render();return;
+ }
  void load(m);
+}
+function isMarketOpenNow(m){
+ try{
+  const c=w.DiarioSessoes?.context?.();
+  return m==='br'?c?.b3?.state==='regular':c?.us?.state==='regular';
+ }catch{return false}
 }
 async function load(m,more=false){
  const s=states[m],u=owner();s.token++;const token=s.token;s.abort?.abort();s.workerReject?.(Error('Substituída por nova análise'));s.workerReject=null;s.worker?.terminate();s.worker=null;
  const ac=new AbortController();s.abort=ac;s.loading=true;s.error='';s.progress=0;
- if(!more){s.rows=[];s.next=0;s.universe=[]}render();
+ if(!more){s.rows=[];s.next=0;s.universe=[];s.unavailable=[];}render();
  try{
   if(!s.universe.length){
    const fundamentals=await fundamental(m==='br'?'BR':'US',ac.signal);
@@ -298,10 +469,13 @@ async function load(m,more=false){
    // Fundamentalista: apenas leitura do snapshot já existente.
    s.fundData=Object.fromEntries((fundamentals?.universe_rows||[]).map(r=>[r.ticker,Number(r[m==='br'?'score_quant_br':'score_quant_us'])||null]));
   }
-  const chunk=s.universe.slice(s.next,s.next+(more?12:(m==='br'?60:80)));
-  if(!chunk.length){s.info='Todos os candidatos locais já foram examinados.';return}
+  const isMobile=(w.innerWidth||1200)<860;
+  const lotSize=more?(isMobile?16:24):(m==='br'?60:80);
+  const chunk=s.universe.slice(s.next,s.next+lotSize);
+  if(!chunk.length){s.autoScan=false;s.info='Varredura concluída: todos os '+s.universe.length+' ativos elegíveis examinados.';return}
   const collected=[],failures=[];
   let index=0;
+  const concurrency=isMobile?4:8;
   const worker=async()=>{
    while(index<chunk.length&&token===s.token&&!ac.signal.aborted){
     const asset=chunk[index++];
@@ -318,14 +492,17 @@ async function load(m,more=false){
     s.progress++;if(token===s.token)render();
    }
   };
-  await Promise.all(Array.from({length:8},()=>worker()));
+  await Promise.all(Array.from({length:concurrency},()=>worker()));
   if(ac.signal.aborted||token!==s.token||current!==m||owner()!==u)return;
   s.next+=chunk.length;
+  const unavSet=new Set(s.unavailable||[]);
+  for(const f of failures)unavSet.add(String(f).split(':')[0]);
+  for(const ok of collected)unavSet.delete(ok.ticker);
+  s.unavailable=[...unavSet];
   if(collected.length){
    // Reavalia também ativos já analisados usando somente o IndexedDB local.
-   // A força relativa compara pares do conjunto acumulado, e não apenas 12 ativos de um lote.
    const previous=[];
-   for(const prior of s.rows.slice(-108)){
+   for(const prior of s.rows.slice(-550)){
     if(ac.signal.aborted||token!==s.token)break;
     const asset=s.universe.find(x=>x.ticker===prior.ticker);
     if(!asset)continue;
@@ -335,11 +512,12 @@ async function load(m,more=false){
     if(head?.candles?.length>=210&&daily?.candles?.length>=210)
      previous.push({...asset,candles:head.candles,daily:daily.candles,higher:higher?.candles||null,source:head.source,updatedAt:head.fetchedAt});
    }
-   const batch=[...previous,...collected].slice(-120);
+   const batch=[...previous,...collected].slice(-650);
    if(ac.signal.aborted||token!==s.token)return;
    const bench={};
-   // Sem benchmark real no cache não inventar RS; a nota sinaliza a lacuna.
-   for(const key of ['BR','US','CRYPTO'])try{const symbol=key==='BR'?'IBOV':key==='US'?'SPX':'BTCUSDT';let b=await read('candles|'+key+'|'+symbol+'|1d',6*3600000);if(!b?.candles)b=await candles({market:key,ticker:symbol},'1d',ac.signal);if(b?.candles)bench[key]=b.candles}catch{}
+   // Isolamento de mercados: só consulta o benchmark do mercado ativo.
+   const benchKeys=m==='br'?['BR']:['US','CRYPTO'];
+   for(const key of benchKeys)try{const symbol=key==='BR'?'IBOV':key==='US'?'SPX':'BTCUSDT';let b=await read('candles|'+key+'|'+symbol+'|1d',6*3600000);if(!b?.candles)b=await candles({market:key,ticker:symbol},'1d',ac.signal);if(b?.candles)bench[key]=b.candles}catch{}
    const result=await new Promise((resolve,reject)=>{
     try{
      const wk=new Worker('tecnico-worker.js?v=779');s.worker=wk;s.workerReject=reject;
@@ -349,35 +527,61 @@ async function load(m,more=false){
       const rsUniverse={BR:fixed.filter(x=>x.market==='BR').map(x=>x.ticker),
        US:fixed.filter(x=>x.market==='US').map(x=>x.ticker),
        CRYPTO:fixed.filter(x=>x.market==='CRYPTO').map(x=>x.ticker)};
-      wk.postMessage({action:'RUN',reqId:token,tf:s.tf,assets:batch,benchmarks:bench,rsUniverse,rsAsOf:new Date().toISOString()});
+      wk.postMessage({action:'RUN',reqId:token,tf:s.tf,assets:batch,benchmarks:bench,rsUniverse,rsAsOf:new Date().toISOString(),dropLastForming:isMarketOpenNow(m)});
     }catch(e){reject(e)}
    }).finally(()=>{s.worker?.terminate();s.worker=null;s.workerReject=null});
    if(ac.signal.aborted||token!==s.token)return;
    const fund=s.fundData||{};
    const merged=result.map(x=>({...x,fund:fund[x.ticker]??s.universe.find(y=>y.ticker===x.ticker)?.fund??null}));
    const replaced=new Set(merged.map(x=>x.ticker));s.rows=markHoldings(s.rows.filter(x=>!replaced.has(x.ticker)).concat(merged));
-   s.updatedAt=new Date().toLocaleString('pt-BR');s.info='Cálculo local · '+s.updatedAt+' · '+failures.length+' indisponível(is)';
-   void store('snapshot|'+m+'|'+s.tf,{rows:s.rows.map(x=>({...x,holding:false})),universe:s.universe,next:s.next,updatedAt:s.updatedAt,rsUniversoFixo:'v779'});
-  }else s.error='Nenhum candle histórico válido nesta amostra. '+failures.slice(0,2).join('; ')+'. Tente atualizar novamente em alguns instantes.';
- }catch(e){if(!ac.signal.aborted&&token===s.token)s.error=String(e.message||e).slice(0,240)}
- finally{if(token===s.token){s.loading=false;s.abort=null;render()}}
+   s.coverage={...(s.coverage||{}),elegiveis:s.universe.length,analisados:s.rows.length,pendentes:Math.max(0,s.universe.length-s.next),indisponiveis:s.unavailable.length};
+   s.updatedAt=new Date().toLocaleString('pt-BR');s.info='Cálculo local · '+s.updatedAt+' · '+s.unavailable.length+' indisponível(is)';
+   void store('snapshot|'+m+'|'+s.tf,{rows:s.rows.map(x=>({...x,holding:false})),universe:s.universe,next:s.next,unavailable:s.unavailable,coverage:s.coverage,updatedAt:s.updatedAt,rsUniversoFixo:'v779'});
+  }else if(!s.rows.length)s.error='Nenhum candle histórico válido nesta amostra. '+failures.slice(0,2).join('; ')+'. Tente atualizar novamente em alguns instantes.';
+ }catch(e){if(!ac.signal.aborted&&token===s.token){s.autoScan=false;s.error=String(e.message||e).slice(0,240)}}
+ finally{
+  if(token===s.token){
+   s.loading=false;s.abort=null;render();
+   if(s.autoScan&&current===m&&s.next<s.universe.length&&!d.hidden){
+    queueMicrotask(()=>{if(s.autoScan&&current===m&&!s.loading)void load(m,true);});
+   }else if(s.next>=s.universe.length){s.autoScan=false;render();}
+  }
+ }
 }
 d.addEventListener('change',e=>{
  const el=e.target?.closest?.('[data-tech-change]');if(!el||!active())return;
  const s=states[current],key=el.dataset.techChange;
- if(!['tf','dir','filter'].includes(key))return;
+ if(!['tf','dir','filter','preset','stage'].includes(key))return;
  s[key]=el.value;s.detail='';
- if(key==='tf'){s.rows=[];s.universe=[];s.next=0;void load(current)}else render();
+ if(key==='tf'){s.autoScan=false;s.rows=[];s.universe=[];s.next=0;s.unavailable=[];void load(current)}else render();
 });
 d.addEventListener('input',e=>{if(!e.target?.matches?.('[data-tech-search]')||!active())return;const s=states[current];s.search=e.target.value;// Refiltrar sem requisição externa.
  // A pesquisa completa é aplicada no próximo redesenho, sem timer em segundo plano.
  if(e.target.value.length===0||e.target.value.length>=2){const sel=e.target.selectionStart;render();const field=d.querySelector('[data-tech-search]');if(field){field.focus();field.setSelectionRange(sel,sel)}}
 });
 d.addEventListener('click',async e=>{
- const el=e.target.closest('[data-tech-preset],[data-tech-reload],[data-tech-more],[data-tech-detail],[data-tech-point],[data-tech-close],[data-tech-pdf],[data-tech-ai],[data-tech-conselho]');
+ const el=e.target.closest('[data-tech-preset],[data-tech-reload],[data-tech-more],[data-tech-scan-all],[data-tech-board-stage],[data-tech-watch],[data-tech-alerta],[data-tech-detail],[data-tech-point],[data-tech-close],[data-tech-pdf],[data-tech-ai],[data-tech-conselho]');
  if(!el||!active())return;e.preventDefault();const m=current,s=states[m];
  if(el.dataset.techPreset){s.preset=el.dataset.techPreset;s.detail='';render();return}
- if(el.hasAttribute('data-tech-reload')){void load(m);return}
+ if(el.dataset.techBoardStage){
+  const st=el.dataset.techBoardStage,dir=el.dataset.techBoardDir||'';
+  if(s.stage===st&&(!dir||s.dir===dir)){s.stage='all';if(dir)s.dir='both';}
+  else{s.stage=st;if(dir)s.dir=dir;}
+  s.detail='';render();return;
+ }
+ if(el.dataset.techWatch){toggleWatch(el.dataset.techWatch);render();return}
+ if(el.dataset.techAlerta){
+  const tk=el.dataset.techAlerta,px=el.dataset.techPx||'';
+  if(typeof w.abrirAlertaRapido==='function'){w.abrirAlertaRapido(tk,px);return}
+  try{localStorage.setItem('dt-alerta-draft',JSON.stringify({tk,px,at:Date.now()}))}catch{}
+  if(typeof w.toast==='function')w.toast('Gatilho de '+tk+(px?' ('+px+')':'')+' copiado para alertas.');
+  return;
+ }
+ if(el.hasAttribute('data-tech-scan-all')){
+  if(s.autoScan){s.autoScan=false;s.abort?.abort();render();return}
+  s.autoScan=true;if(!s.loading)void load(m,s.next>0);else render();return;
+ }
+ if(el.hasAttribute('data-tech-reload')){s.autoScan=false;void load(m);return}
  if(el.hasAttribute('data-tech-more')){void load(m,true);return}
  if(el.dataset.techDetail||el.dataset.techPoint){s.detail=el.dataset.techDetail||el.dataset.techPoint;render();void historicoNoDetalhe(m,s.detail);d.getElementById('tech-detail')?.scrollIntoView({block:'start',behavior:'smooth'});return}
  if(el.hasAttribute('data-tech-close')){s.detail='';render();return}
