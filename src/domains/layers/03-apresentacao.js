@@ -3792,8 +3792,10 @@ function gpPointerMove(e){
   const p=[...d.points.values()][0],start=[...d.starts.values()][0];
   const dx=p.x-start.x,dy=p.y-start.y;
   const mode=st.navMode||'hand';
-  const x=mode==='price'?0:clip(dx/d.rect.width*720,-720,720);
-  const y=mode==='time'?0:clip(dy/d.rect.height*360,-360,360);
+  const vb=d.svg.getAttribute('viewBox')?.split(/\s+/).map(Number)||[];
+  const width=vb[2]>0?vb[2]:720,height=vb[3]>0?vb[3]:360;
+  const x=mode==='price'?0:clip(dx/d.rect.width*width,-width,width);
+  const y=mode==='time'?0:clip(dy/d.rect.height*height,-height,height);
   const series=d.svg.querySelector('.gp-view-series');
   if(series)series.setAttribute('transform','translate('+x.toFixed(2)+','+y.toFixed(2)+')');
 }

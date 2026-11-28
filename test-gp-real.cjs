@@ -146,6 +146,24 @@ async function run(){
  d2.querySelector('[data-gp-nav="reset"]').click();
  assert.equal(w2.DIARIO_GP421.view().offset,0,'Reset não mantém o deslocamento');
  w2.close();
+ // Integração com os painéis novos sobre o MESMO GP, não um gráfico paralelo.
+ w.eval(fs.readFileSync('src/navigation/terminal-gp-paineis.js','utf8'));
+ w.DIARIO_V421.set({a:'IBOV',b:'',per:'1A',freq:'D',table:false});
+ w.DiarioTerminalGpPaineis.sync();
+ assert.equal(d.querySelectorAll('#v421-gp').length,1);
+ assert.equal(root.querySelectorAll('.gp-pro-stage').length,1);
+ assert.equal(root.querySelectorAll('.gp-plot').length,1);
+ assert(root.querySelector('.gp-pro-subs svg[aria-label="OBV"]'),'OBV real usa a janela do GP');
+ assert(root.querySelector('.gp-pro-subs svg[aria-label="Volume"]'),'Volume real usa a janela do GP');
+ assert.equal(root.querySelector('.gp-pro-subs svg').getAttribute('viewBox').split(' ')[2],String(w.DIARIO_GP421.indicatorData().width));
+ root.querySelector('[data-gpp-toggle="rsi"]').click();
+ assert(root.querySelector('.gp-pro-subs svg[aria-label="RSI(14)"]'));
+ w.DIARIO_V421.set({per:'1D'});
+ w.DiarioTerminalGpPaineis.sync();
+ assert.equal(w.DIARIO_GP421.indicatorData().interval,'5m');
+ assert(root.querySelector('.gp-pro-subs svg[aria-label="OBV"]'),'OBV também no intradiário com candles disponíveis');
+ w.DiarioTerminalGpPaineis.sync();
+ assert.equal(root.querySelectorAll('.gp-pro-stage').length,1);
  assert.equal(err.length,0,'Sem erros inesperados de DOM: '+err.join('; '));
  console.log('✅ GP principal real: controles visíveis, dados históricos, preço, tempo, zoom, reset, toque e integração do bundle v522.');
  w.close();
