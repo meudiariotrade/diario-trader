@@ -158,6 +158,8 @@ async function run(){
  assert.equal(root.querySelector('.gp-pro-subs svg').getAttribute('viewBox').split(' ')[2],String(w.DIARIO_GP421.indicatorData().width));
  root.querySelector('[data-gpp-toggle="rsi"]').click();
  assert(root.querySelector('.gp-pro-subs svg[aria-label="RSI(14)"]'));
+ const intraday=Array.from({length:60},(_,i)=>[Math.floor(Date.UTC(2026,10,27,13,0)/1000)+i*300,125000+i,125002+i,124999+i,125001+i,500+i]);
+ w.TRM.tec.velas=(sym,iv)=>({L:iv==='5m'&&sym==='IBOV'?intraday:rows[sym]||[],nota:'fonte de teste'});
  w.DIARIO_V421.set({per:'1D'});
  w.DiarioTerminalGpPaineis.sync();
  assert.equal(w.DIARIO_GP421.indicatorData().interval,'5m');
