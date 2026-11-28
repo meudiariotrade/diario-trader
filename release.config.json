@@ -1,5 +1,5 @@
 {
-  "version": 1078,
+  "version": 1079,
   "coreExtra": [
     "pdf-lib.min.js",
     "fontkit.umd.min.js",
@@ -123,6 +123,8 @@
       "src/studies/eco-abnt-v684.js",
       "src/studies/eco-estilos.js",
       "src/studies/eco-quant-estilos-v684.js",
+      "src/studies/central-conteudo-economia.js",
+      "src/studies/central-aprendizado.js",
       "src/studies/armazenamento-local.js",
       "src/studies/resumo-local-v709.js",
       "src/studies/tecnica-conteudo.js",
