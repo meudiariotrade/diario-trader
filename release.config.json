@@ -1,5 +1,5 @@
 {
-  "version": 1072,
+  "version": 1073,
   "coreExtra": [
     "pdf-lib.min.js",
     "fontkit.umd.min.js",

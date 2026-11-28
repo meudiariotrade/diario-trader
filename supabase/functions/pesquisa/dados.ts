@@ -62,19 +62,53 @@ async function brapi(tk: string, env: Env, fetcher: typeof fetch) {
   return q;
 }
 
+let CVM_CACHE: { data: any; ts: number } | null = null;
+const CVM_HIST_URL = 'https://meudiariotrade.github.io/diario-trader/dados-publicos/cvm-historico.json';
+async function cvmHistoricoB3(tk: string, fetcher: typeof fetch) {
+  try {
+    if (!CVM_CACHE || Date.now() - CVM_CACHE.ts > 3600_000) {
+      const r = await fetcher(CVM_HIST_URL, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
+      if (!r.ok) return null;
+      const j = await r.json();
+      if (!j?.tickers || !j?.empresas) return null;
+      CVM_CACHE = { data: j, ts: Date.now() };
+    }
+    const cnpj = CVM_CACHE.data.tickers[tk];
+    const emp = cnpj ? CVM_CACHE.data.empresas[cnpj] : null;
+    if (!emp?.a) return null;
+    const anos = Object.keys(emp.a).map(Number).filter(Number.isFinite).sort((a, b) => a - b).slice(-5);
+    if (!anos.length) return null;
+    const ult = emp.a[String(anos.at(-1))];
+    return {
+      cnpj,
+      anos,
+      ultimo_ano: anos.at(-1),
+      ultimo: ult,
+      anual: {
+        totalRevenue: anos.filter((y) => num(emp.a[String(y)]?.rec) != null).map((y) => ({ data: `${y}-12-31`, valor: Number(emp.a[String(y)].rec) })),
+        netIncome: anos.filter((y) => num(emp.a[String(y)]?.luc) != null).map((y) => ({ data: `${y}-12-31`, valor: Number(emp.a[String(y)].luc) })),
+        stockholdersEquity: anos.filter((y) => num(emp.a[String(y)]?.pl) != null).map((y) => ({ data: `${y}-12-31`, valor: Number(emp.a[String(y)].pl) })),
+      },
+    };
+  } catch { return null; }
+}
+
 export type Ficha = Record<string, any>;
 
 /** Ficha completa de um ativo: cotação, perfil, múltiplos, balanços trimestrais/anuais, proventos e ETF. */
 export async function coletaAtivo(tk: string, env: Env, fetcher: typeof fetch = fetch): Promise<Ficha> {
   const sym = simbolo(tk), mercado = mercadoDe(tk), erros: string[] = [], fontes: { titulo: string; url: string }[] = [];
-  let S: any = null, ts: any = null, bq: any = null;
+  let S: any = null, ts: any = null, bq: any = null, cvm: any = null;
   try { S = (await yJson(`https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(sym)}?modules=${MODS}`, fetcher))?.quoteSummary?.result?.[0] || null; }
   catch (e) { erros.push((e as Error).message); }
   try {
     const p2 = Math.floor(Date.now() / 1000), p1 = p2 - 6 * 365 * 86400;
     ts = await yJson(`https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(sym)}?symbol=${encodeURIComponent(sym)}&type=${[...TIPOS_Q, ...TIPOS_A].join(',')}&period1=${p1}&period2=${p2}`, fetcher);
   } catch (e) { erros.push('Balanços: ' + (e as Error).message); }
-  if (mercado === 'B3') { try { bq = await brapi(tk, env, fetcher); } catch (e) { erros.push((e as Error).message); } }
+  if (mercado === 'B3') {
+    try { bq = await brapi(tk, env, fetcher); } catch (e) { erros.push((e as Error).message); }
+    cvm = await cvmHistoricoB3(tk, fetcher);
+  }
   const div = await dividendos(sym, fetcher);
   const P = S?.price || {}, SD = S?.summaryDetail || {}, K = S?.defaultKeyStatistics || {}, F = S?.financialData || {}, A = S?.assetProfile || {}, FP = S?.fundProfile || {};
   const BK = bq?.defaultKeyStatistics || {}, BF = bq?.financialData || {}, BS = bq?.summaryProfile || {};
@@ -86,15 +120,29 @@ export async function coletaAtivo(tk: string, env: Env, fetcher: typeof fetch = 
   const doze = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10), div12 = div.filter((d: any) => d.data >= doze).reduce((s: number, d: any) => s + d.valor, 0);
   const Q = Object.fromEntries(TIPOS_Q.map((t) => [t.replace('quarterly', '').replace(/^./, (c) => c.toLowerCase()), serie(ts, t)]));
   const AN = Object.fromEntries(TIPOS_A.map((t) => [t.replace('annual', '').replace(/^./, (c) => c.toLowerCase()), serie(ts, t)]));
+  if (cvm && !etf) {
+    if ((AN.totalRevenue || []).length < 3 && cvm.anual.totalRevenue.length) AN.totalRevenue = cvm.anual.totalRevenue;
+    if ((AN.netIncome || []).length < 3 && cvm.anual.netIncome.length) AN.netIncome = cvm.anual.netIncome;
+    if ((AN.stockholdersEquity || []).length < 3 && cvm.anual.stockholdersEquity.length) AN.stockholdersEquity = cvm.anual.stockholdersEquity;
+  }
+  const cvmUlt = !etf ? cvm?.ultimo || null : null;
   const valor_mercado = num(P.marketCap) ?? num(SD.marketCap) ?? num(bq?.marketCap);
   const plRaw = num(SD.trailingPE) ?? num(bq?.priceEarnings);
   const pvp = num(K.priceToBook) ?? num(BK.priceToBook);
-  const lpa = num(K.trailingEps) ?? num(BK.trailingEps) ?? num(bq?.earningsPerShare) ?? (plRaw && plRaw > 0 ? preco / plRaw : null);
+  const acoes = num(K.sharesOutstanding) ?? num(BK.sharesOutstanding) ?? num(cvmUlt?.acoes) ?? (valor_mercado && preco > 0 ? Math.round(valor_mercado / preco) : null);
+  const lpa = num(K.trailingEps) ?? num(BK.trailingEps) ?? num(bq?.earningsPerShare) ?? (plRaw && plRaw > 0 ? preco / plRaw : null) ?? (num(cvmUlt?.luc) != null && acoes && acoes > 0 ? Number(cvmUlt.luc) / acoes : null);
   const pl = plRaw ?? (lpa && lpa > 0 ? preco / lpa : null);
-  const vpa = num(K.bookValue) ?? num(BK.bookValue) ?? (pvp && pvp > 0 ? preco / pvp : null);
-  const acoes = num(K.sharesOutstanding) ?? num(BK.sharesOutstanding) ?? (valor_mercado && preco > 0 ? Math.round(valor_mercado / preco) : null);
+  const vpa = num(K.bookValue) ?? num(BK.bookValue) ?? (pvp && pvp > 0 ? preco / pvp : null) ?? (num(cvmUlt?.pl) != null && acoes && acoes > 0 ? Number(cvmUlt.pl) / acoes : null);
   const dy = num(SD.trailingAnnualDividendYield) ?? num(SD.dividendYield) ?? num(SD.yield) ?? (div12 > 0 && preco > 0 ? div12 / preco : null);
   const payout = num(SD.payoutRatio) ?? (div12 > 0 && lpa && lpa > 0 ? div12 / lpa : null);
+  const divida_total = num(F.totalDebt) ?? num(BF.totalDebt) ?? num(cvmUlt?.div);
+  const caixa = num(F.totalCash) ?? num(BF.totalCash) ?? num(cvmUlt?.cx);
+  let cvm_divergencia: string | null = null;
+  if (cvmUlt && num(cvmUlt.luc) != null && Number(cvmUlt.luc) > 0 && lpa && lpa > 0 && acoes && acoes > 0) {
+    const lucroMkt = lpa * acoes, lucroCvm = Number(cvmUlt.luc);
+    const diff = Math.abs(lucroMkt - lucroCvm) / lucroCvm;
+    if (diff > 0.35) cvm_divergencia = `Lucro implícito de mercado diverge ${(diff * 100).toFixed(0)}% do último balanço anual oficial CVM (${cvm.ultimo_ano}) — conferir trimestre mais recente no RI.`;
+  }
   return {
     ticker: tk, simbolo: sym, mercado, moeda: String(P.currency || bq?.currency || moedaDe(tk)), etf, tipo: etf ? 'ETF' : tipo || 'EQUITY',
     nome: String(P.longName || P.shortName || bq?.longName || tk), setor: A.sector || BS.sector || null, industria: A.industry || BS.industry || null,
@@ -104,9 +152,10 @@ export async function coletaAtivo(tk: string, env: Env, fetcher: typeof fetch = 
     pl, pvp, ev_ebitda: num(K.enterpriseToEbitda) ?? num(BK.enterpriseToEbitda),
     lpa, vpa, acoes,
     roe: num(F.returnOnEquity) ?? num(BF.returnOnEquity), margem_liquida: num(F.profitMargins) ?? num(BF.profitMargins), margem_ebitda: num(F.ebitdaMargins) ?? num(BF.ebitdaMargins),
-    divida_total: num(F.totalDebt) ?? num(BF.totalDebt), caixa: num(F.totalCash) ?? num(BF.totalCash), fcl: num(F.freeCashflow) ?? num(BF.freeCashflow), fco: num(F.operatingCashflow) ?? num(BF.operatingCashflow),
+    divida_total, caixa, fcl: num(F.freeCashflow) ?? num(BF.freeCashflow), fco: num(F.operatingCashflow) ?? num(BF.operatingCashflow),
     moeda_balanco: F.financialCurrency || null,
     dy, payout, dividendos_12m: div12 || null, dividendos: div.slice(-20),
+    cvm_divergencia,
     proximo_resultado: S?.calendarEvents?.earnings?.earningsDate?.[0] ? new Date(num(S.calendarEvents.earnings.earningsDate[0])! * 1000).toISOString().slice(0, 10) : null,
     data_com: S?.calendarEvents?.exDividendDate ? new Date(num(S.calendarEvents.exDividendDate)! * 1000).toISOString().slice(0, 10) : null,
     trimestral: Q, anual: AN,

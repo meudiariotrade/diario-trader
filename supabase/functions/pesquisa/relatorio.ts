@@ -79,6 +79,7 @@ export function qualidadeLucro(f: any) {
   if (ok(conversaoCaixa) && conversaoCaixa < 0.7) alertas.push('Conversão de caixa abaixo de 0,7x (lucro contábil não vira caixa na mesma proporção).');
   if (ok(divLiqFco) && divLiqFco > 3.5) alertas.push('Dívida líquida superior a 3,5x o FCO anual (alavancagem elevada).');
   if (f?.moeda_balanco && f?.moeda && f.moeda_balanco !== f.moeda) alertas.push(`Moeda do balanço (${f.moeda_balanco}) difere da cotação (${f.moeda}).`);
+  if (f?.cvm_divergencia) alertas.push(String(f.cvm_divergencia));
   return { conversaoCaixa, divLiq, divLiqFco, tendenciaLucro, alertas };
 }
 

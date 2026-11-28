@@ -88,3 +88,17 @@ test('v1071 Etapa 5: Bateria de auditoria CVM cobre blue chips B3 sem N/D no Baz
   assert.ok(Number.isFinite(val.methods.bazinDinamico)&&val.methods.bazinDinamico>0,tk+' Bazin Dinamico valido');
  }
 });
+
+test('v1073: rodape m623-src limpo sem provedores e CVM conectada direto no Worker de Pesquisa Cloudflare',()=>{
+ const diag=read('src/domains/core/13-diagnostico-e-relatorios.js');
+ const line=diag.split('\n').find(l=>l.includes('class="m623-src"'))||'';
+ assert.ok(line.length>0,'Linha m623-src deve existir');
+ assert.ok(!/TradingView|Profit|Finnhub|Binance/i.test(line),'m623-src nao deve citar nomes de provedores');
+ const dados=read('supabase/functions/pesquisa/dados.ts');
+ assert.match(dados,/async function cvmHistoricoB3/);
+ assert.match(dados,/cvm-historico\.json/);
+ assert.match(dados,/cvm_divergencia/);
+ const R=loadRelatorio();
+ const ql=R.qualidadeLucro({cvm_divergencia:'Lucro diverge 40% da CVM'});
+ assert.ok(ql.alertas.some(a=>a.includes('Lucro diverge 40% da CVM')));
+});
