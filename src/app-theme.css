@@ -7902,5 +7902,123 @@ body.trmon.bbg-full .trm{width:100vw!important;max-width:none!important;border-r
  body.trmon #v421-gp [data-gp-free]{font-size:16px!important}
 }
 
+/* ============================================================================
+   ETAPAS 5, 6 e 7 (v1092) — Painéis Contextuais integrados ao próprio #v421-gp
+   ============================================================================ */
+#v421-gp .gp-pro-bar{
+ display:flex;align-items:center;gap:5px;flex-wrap:wrap;
+ padding:4px 8px;background:#11141B;border-top:1px solid #1E232E;border-bottom:1px solid #1E232E;
+}
+#v421-gp .gp-pro-tpl{
+ background:#181C26;color:#E6EAF2;border:1px solid #262C3A;border-radius:5px;
+ padding:3px 7px;font-size:11.5px;font-weight:600;
+}
+#v421-gp .gp-pro-stage{
+ display:flex;align-items:stretch;width:100%;min-width:0;
+}
+#v421-gp .gp-pro-main{
+ flex:1 1 auto;min-width:0;display:flex;flex-direction:column;
+}
+#v421-gp .gp-pro-subs{display:flex;flex-direction:column;gap:4px;padding:4px 8px 0}
+#v421-gp .gp-sub-card{
+ background:#0D1017;border:1px solid #1E232E;border-radius:6px;overflow:hidden;height:74px;
+}
+#v421-gp .gp-sub-card svg{display:block;width:100%;height:100%}
+#v421-gp .gp-pro-sidehost{display:none}
+#v421-gp .gp-pro-stage.has-side .gp-pro-sidehost{
+ display:flex;flex:0 0 290px;width:290px;max-width:28%;border-left:1px solid #1E232E;background:#11141B;min-width:0;
+}
+#v421-gp .gp-ctx-side{display:flex;flex-direction:column;width:100%;min-width:0}
+#v421-gp .gp-ctx-tabs{
+ display:flex;gap:2px;padding:5px 6px;background:#141821;border-bottom:1px solid #1E232E;
+ overflow-x:auto;scrollbar-width:none;
+}
+#v421-gp .gp-ctx-tabs::-webkit-scrollbar{display:none}
+#v421-gp .gp-ctx-tabs button{
+ border:1px solid transparent;background:transparent;color:#8B94A6;
+ padding:3px 7px;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;
+}
+#v421-gp .gp-ctx-tabs button.on{background:#181C26;border-color:#262C3A;color:#D4A017}
+#v421-gp .gp-ctx-sbody{padding:8px;overflow-y:auto;max-height:540px;font-size:12px}
+#v421-gp .gp-side-sec{margin-bottom:10px}
+#v421-gp .gp-side-sec h4{
+ margin:0 0 6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;
+ color:#D4A017;border-bottom:1px solid #1E232E;padding-bottom:3px;
+}
+#v421-gp .gp-news-it{
+ padding:6px 7px;background:#0D1017;border:1px solid #1E232E;border-radius:6px;margin-bottom:5px;
+}
+#v421-gp .gp-news-it a{display:block;color:#E6EAF2;text-decoration:none;font-size:11.5px;line-height:1.35;margin-bottom:4px;font-weight:600}
+#v421-gp .gp-news-it a:hover{color:#D4A017}
+#v421-gp .gp-news-it>div{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#v421-gp .gp-news-it small{color:#8B94A6;font-size:10.5px}
+#v421-gp .gp-news-it button{
+ background:#181C26;border:1px solid #262C3A;color:#D4A017;border-radius:4px;
+ padding:2px 6px;font-size:10.5px;font-weight:600;cursor:pointer;
+}
+#v421-gp .gp-mon{display:flex;flex-direction:column;gap:4px}
+#v421-gp .gp-mon-r{
+ display:flex;align-items:center;gap:6px;width:100%;padding:6px 7px;
+ background:#0D1017;border:1px solid #1E232E;border-radius:6px;color:#E6EAF2;cursor:pointer;text-align:left;font-size:11.5px;
+}
+#v421-gp .gp-mon-r:hover,#v421-gp .gp-mon-r.on{border-color:#D4A017;background:#181C26}
+#v421-gp .gp-mon-r span{flex:1;color:#8B94A6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#v421-gp .gp-mon-r small{color:#D4A017;font-size:10px;font-weight:700}
+#v421-gp .gp-al-box,#v421-gp .gp-aurea-list{display:flex;flex-direction:column;gap:5px}
+#v421-gp .gp-aurea-list button{
+ width:100%;text-align:left;padding:7px 8px;background:#0D1017;border:1px solid #1E232E;
+ border-radius:6px;color:#E6EAF2;font-size:11.5px;font-weight:600;cursor:pointer;
+}
+#v421-gp .gp-aurea-list button:hover{border-color:#D4A017;color:#D4A017}
+#v421-gp .gp-al-row{display:flex;justify-content:space-between;padding:4px 6px;border-bottom:1px solid #1E232E;font-size:11.5px}
+
+/* Painel Inferior Recolhível e Adaptativo */
+#v421-gp .gp-ctx-bottom{background:#11141B;border-top:1px solid #1E232E}
+#v421-gp .gp-ctx-bbar{
+ display:flex;align-items:center;justify-content:space-between;gap:6px;background:#141821;border-bottom:1px solid #1E232E;padding-right:8px;
+}
+#v421-gp .gp-ctx-bbar .gp-ctx-tabs{border-bottom:0}
+#v421-gp .gp-ctx-bctrls{display:flex;gap:3px;flex-shrink:0}
+#v421-gp .gp-ctx-bctrls button{
+ width:24px;height:22px;background:#0D1017;border:1px solid #262C3A;color:#8B94A6;border-radius:4px;cursor:pointer;font-size:11px;
+}
+#v421-gp .gp-ctx-bctrls button:hover{border-color:#D4A017;color:#D4A017}
+#v421-gp .gp-ctx-bbody{padding:10px;overflow-y:auto;font-size:12px}
+#v421-gp .gp-bot-partial .gp-ctx-bbody{max-height:190px}
+#v421-gp .gp-bot-expanded .gp-ctx-bbody{max-height:380px}
+#v421-gp .gp-bot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-bottom:8px}
+#v421-gp .gp-bot-grid>div{background:#0D1017;border:1px solid #1E232E;border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:2px}
+#v421-gp .gp-bot-grid small{font-size:10px;color:#8B94A6;text-transform:uppercase}
+#v421-gp .gp-bot-grid b{font-size:12.5px;font-variant-numeric:tabular-nums;color:#E6EAF2}
+#v421-gp .gp-bot-acts{display:flex;gap:6px;flex-wrap:wrap}
+
+/* Tema claro equivalente */
+html[data-v427-tema=claro] #v421-gp .gp-pro-bar,
+html[data-v427-tema=claro] #v421-gp .gp-ctx-bottom,
+html[data-v427-tema=claro] #v421-gp .gp-pro-stage.has-side .gp-pro-sidehost{background:#F8FAFC;border-color:#D8DEE9}
+html[data-v427-tema=claro] #v421-gp .gp-ctx-tabs,
+html[data-v427-tema=claro] #v421-gp .gp-ctx-bbar{background:#EEF1F6;border-color:#D8DEE9}
+html[data-v427-tema=claro] #v421-gp .gp-pro-tpl,
+html[data-v427-tema=claro] #v421-gp .gp-news-it,
+html[data-v427-tema=claro] #v421-gp .gp-mon-r,
+html[data-v427-tema=claro] #v421-gp .gp-aurea-list button,
+html[data-v427-tema=claro] #v421-gp .gp-bot-grid>div,
+html[data-v427-tema=claro] #v421-gp .gp-sub-card{background:#FFFFFF;border-color:#CBD5E1;color:#0F172A}
+html[data-v427-tema=claro] #v421-gp .gp-news-it a,
+html[data-v427-tema=claro] #v421-gp .gp-bot-grid b{color:#0F172A}
+
+/* Mobile (< 860px): empilha lateral abaixo do gráfico sem overflow */
+@media(max-width:860px){
+ #v421-gp .gp-pro-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+ #v421-gp .gp-pro-bar::-webkit-scrollbar{display:none}
+ #v421-gp .gp-pro-stage{flex-direction:column}
+ #v421-gp .gp-pro-stage.has-side .gp-pro-sidehost{
+  width:100%;max-width:none;flex:0 0 auto;border-left:0;border-top:1px solid #1E232E;
+ }
+ #v421-gp .gp-ctx-sbody{max-height:300px}
+ #v421-gp .gp-bot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+
 
 
