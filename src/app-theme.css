@@ -7804,47 +7804,4 @@ html body #app .og1054 li.og-vazio{display:block;color:var(--ui-label,#64748B);f
  }
 }
 
-/* ============================================================================
-   TERMINAL PRO — ETAPA 2 (v1088): Ampliação do gráfico existente (#v421-gp)
-   e Modo Imersivo dentro do próprio Terminal (.trm) — zero duplicação
-   ============================================================================ */
-body.trmon #app #v421-gp{
- width:100%!important;max-width:none!important;margin:0!important;
- border-radius:8px;
-}
-body.trmon #app #v421-gp .gp-head{padding:6px 10px}
-body.trmon #app #v421-gp :is(.gp-bar1,.gp-bar2,.gp-bar3,.gp-navigation){
- padding:4px 8px;gap:5px;
-}
-body.trmon #app #v421-gp .gp-plot{
- width:100%;min-width:0;overflow:hidden;
-}
-@media(min-width:861px){
- body.trmon #app #v421-gp .gp-svg{
-  width:100%!important;height:clamp(460px,58vh,680px)!important;min-height:460px!important;
- }
- body.trmon.bbg-full #app #v421-gp .gp-svg{
-  height:clamp(540px,70vh,820px)!important;min-height:540px!important;
- }
-}
-/* Modo Imersivo (reutiliza body.bbg-full existente no terminal-bbg.js) */
-body.trmon.bbg-full #ctx-barra,
-body.trmon.bbg-full .v500-rail,
-body.trmon.bbg-full #org-side,
-body.trmon.bbg-full nav:not(.tf415-nav){display:none!important}
-body.trmon.bbg-full #app{
- padding:0!important;margin:0!important;max-width:none!important;width:100vw!important;
-}
-body.trmon.bbg-full .trm{width:100vw!important;max-width:none!important;border-radius:0!important}
-/* Faixa de menus (#bbg-keys) compacta e sem overflow horizontal no mobile */
-body.trmon #bbg-keys{
- max-width:100%;overflow-x:auto;scrollbar-width:none;
-}
-body.trmon #bbg-keys::-webkit-scrollbar{display:none}
-@media(max-width:760px){
- body.trmon #bbg-keys .bbg-cmd{font-size:16px!important}
- body.trmon #v421-gp [data-gp-free]{font-size:16px!important}
-}
-
-
 
