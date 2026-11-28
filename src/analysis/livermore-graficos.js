@@ -9,7 +9,7 @@
  const CHARTS=Object.freeze([
   {id:'01',kind:'trend',title:'01 · Tendência, Médias e OBV',subtitle:'MM20, MM50, MM200 diário, referências semanais e fluxo OBV'},
   {id:'02',kind:'retracement',title:'02 · Retração de Fibonacci',subtitle:'Âncoras A/B/C nos pavios reais e zona de defesa 61,8%–78,6%'},
-  {id:'03',kind:'projection',title:'03 · Projeção de Fibonacci',subtitle:'Perna A–B projetada simetricamente a partir de C (100% a 161,8%)'},
+  {id:'03',kind:'projection',title:'03 · Projeção de Fibonacci',subtitle:'Perna A–B projetada simetricamente a partir de C (61,8%, 100%, 127,2% e 161,8%)'},
   {id:'04',kind:'structure',title:'04 · Topos, Fundos, Dow, Elliott e Polaridade',subtitle:'Sequência HH/HL/LH/LL, pivô de reversão, hipóteses e zona de polaridade'}
  ]);
 
@@ -293,8 +293,13 @@
   const supTrigger=pickBoundary(close,belowPool,'below',candles);
   const projAlta=buySide?.fib?.projection?.ready?buySide.fib.projection:null;
   const projBaixa=sellSide?.fib?.projection?.ready?sellSide.fib.projection:null;
-  const buyTarget=projAlta?.levels?.[0]?.price??(pos(buySide?.plan?.target2a)?buySide.plan.target2a:null);
-  const sellTarget=projBaixa?.levels?.[0]?.price??(pos(sellSide?.plan?.target2a)?sellSide.plan.target2a:null);
+  const lvOf=(proj,r)=>proj?.levels?.find(l=>l.ratio===r)?.price??null;
+  const buyTarget=lvOf(projAlta,1)??projAlta?.levels?.[0]?.price??(pos(buySide?.plan?.target2a)?buySide.plan.target2a:null);
+  const buyTarget2=lvOf(projAlta,1.272)??lvOf(projAlta,1.618);
+  const sellTarget=lvOf(projBaixa,1)??projBaixa?.levels?.[0]?.price??(pos(sellSide?.plan?.target2a)?sellSide.plan.target2a:null);
+  const sellTarget2=lvOf(projBaixa,1.272)??lvOf(projBaixa,1.618);
+  const buyProjTag=projAlta?(projAlta.confirmed?'Projeção confirmada (pivô rompido)':'Projeção potencial (pivô em formação)'):'Projeção condicional';
+  const sellProjTag=projBaixa?(projBaixa.confirmed?'Projeção confirmada (pivô rompido)':'Projeção potencial (pivô em formação)'):'Projeção condicional';
   const buyInvalid=pos(buySide?.fib?.retracement?.defenseZone?.[0])&&buySide.fib.retracement.defenseZone[0]<close
    ?buySide.fib.retracement.defenseZone[0]
    :supTrigger;
@@ -313,7 +318,7 @@
    comprador:{
     titulo:'Cenário Comprador',
     gatilho:'Fechamento acima de '+fmt(resTrigger)+' com volume acima da média (RVOL ≥ 1,3x), ou defesa em pullback sobre suporte/polaridade com retomada',
-    alvo:buyTarget?'Projeção condicional em '+fmt(buyTarget)+(projAlta?.levels?.[1]?' e '+fmt(projAlta.levels[1].price):''):'Próxima resistência estrutural relevante',
+    alvo:buyTarget?buyProjTag+' em '+fmt(buyTarget)+(buyTarget2?' e '+fmt(buyTarget2):''):'Próxima resistência estrutural relevante',
     invalidacao:buyInvalid?'Perda por fechamento abaixo de '+fmt(buyInvalid):'Perda do último fundo confirmado'
    },
    neutro:{
@@ -325,7 +330,7 @@
    vendedor:{
     titulo:'Cenário Vendedor',
     gatilho:'Fechamento abaixo de '+fmt(supTrigger)+' com expansão de volume (RVOL ≥ 1,3x), ou rejeição em pullback na resistência/polaridade rompida',
-    alvo:sellTarget?'Projeção condicional em '+fmt(sellTarget)+(projBaixa?.levels?.[1]?' e '+fmt(projBaixa.levels[1].price):''):'Próximo suporte estrutural relevante',
+    alvo:sellTarget?sellProjTag+' em '+fmt(sellTarget)+(sellTarget2?' e '+fmt(sellTarget2):''):'Próximo suporte estrutural relevante',
     invalidacao:sellInvalid?'Recuperação por fechamento acima de '+fmt(sellInvalid):'Superação do último topo confirmado'
    }
   };
@@ -379,12 +384,17 @@
   if(kind==='projection'){
    const p=fib.projection;
    const opp=x.dir===1?both?.sell?.fib?.projection:both?.buy?.fib?.projection;
-   if(!p||!p.ready)return `Ainda não há ponto C confirmado nos pavios fechados de ${ticker} para projetar a perna A–B. Sem pivô de correção concluído, não se antecipam alvos artificiais; aguardar validação de C em candles fechados para liberar projeções compradoras e vendedoras.`;
+   if(p?.status==='invalidada')return `A estrutura anterior de ${ticker} foi invalidada porque a correção ultrapassou a origem A do impulso. Sem pivô válido de continuidade, não se projetam alvos artificiais; aguardar a formação de uma nova onda impulsiva e de um ponto C que respeite a origem.`;
+   if(!p||!p.ready)return `Ainda não há ponto C válido nos pavios fechados de ${ticker} para projetar a perna A–B. Sem pivô de correção concluído respeitando a origem A, não se antecipam alvos artificiais; aguardar validação de C em candles fechados para liberar projeções compradoras e vendedoras.`;
    const lv=p.levels.map(l=>l.label+' em '+fmt(l.price)).join(' · ');
-   const oppTxt=opp?.ready&&opp.levels?.length?` Pelo lado oposto (${opp.direction}), uma confirmação contrária a partir de ${fmt(opp.anchors.C.price)} projeta 100% em ${fmt(opp.levels[0].price)} e 127,2% em ${fmt(opp.levels[1]?.price)}.`:'';
-   return `A projeção simétrica de ${p.direction} replica a amplitude A–B (${fmt(p.legAmplitude)}) a partir do pivô C em ${fmt(p.anchors.C.price)}: ${lv}.${oppTxt} `+
-    `Separada da retração, essa escala delimita onde a expansão tende a encontrar realização parcial (100%–127,2%) ou risco de exaustão (141,4%–161,8%). `+
-    `A projeção ganha tração com fechamento além de B (${fmt(p.anchors.B.price)}) e é invalidada se o preço fechar além de C (${fmt(p.anchors.C.price)}), o que reabre o cenário na direção contrária.`;
+   const statusTxt=p.confirmed
+    ?`Projeção CONFIRMADA pelo rompimento fechado do pivô B (${fmt(p.anchors.B.price)})`
+    :`Projeção POTENCIAL (pivô em formação — aguarda rompimento fechado de B em ${fmt(p.anchors.B.price)})`;
+   const opp100=opp?.levels?.find(l=>l.ratio===1)?.price,opp127=opp?.levels?.find(l=>l.ratio===1.272)?.price;
+   const oppTxt=opp?.ready&&pos(opp100)?` Pelo lado oposto (${opp.direction}, ${opp.confirmed?'confirmada':'potencial'}), a partir de ${fmt(opp.anchors.C.price)} projeta 100% em ${fmt(opp100)}`+(pos(opp127)?` e 127,2% em ${fmt(opp127)}.`:'.'):'';
+   return `${statusTxt}: a perna A–B (${fmt(p.legAmplitude)}) projetada a partir de C (${fmt(p.anchors.C.price)}) aponta alvos em ${lv}.${oppTxt} `+
+    `Separada da retração, essa escala delimita o primeiro objetivo parcial (61,8%), a expansão simétrica (100%–127,2%) e a zona de exaustão (161,8%). `+
+    `A continuidade permanece válida acima/além de C (${fmt(p.anchors.C.price)}) e é invalidada se a correção perder a origem A (${fmt(p.anchors.A.price)}), o que reabre o cenário na direção contrária.`;
   }
   const seq=(dow.sequence||[]).map(s=>`${s.tag} (${fmt(s.p)})`).join(' → ');
   const el=x.elliott||{};
@@ -411,7 +421,15 @@
   const ctx=canvas.getContext('2d');
   if(!ctx)return {id:metaDef.id,kind:metaDef.kind,title:metaDef.title,subtitle:metaDef.subtitle,png:null,width:1600,height:1000,reading};
 
-  const view=candles.slice(-90),offset=candles.length-view.length;
+  let viewLen=90;
+  if(metaDef.kind==='retracement'||metaDef.kind==='projection'){
+   const ancA=metaDef.kind==='retracement'?x.fib?.retracement?.anchors?.A:x.fib?.projection?.anchors?.A;
+   if(ancA&&Number.isInteger(ancA.index)){
+    const needed=candles.length-ancA.index+5;
+    if(needed>90&&needed<=150)viewLen=needed;
+   }
+  }
+  const view=candles.slice(-viewLen),offset=candles.length-view.length;
   const W=canvas.width,H=canvas.height,L=82,R=236,T=86,B=74;
   const right=W-R,isTrend=metaDef.kind==='trend';
   const volTop=isTrend?685:0,chartBottom=isTrend?650:H-B,plotW=right-L;
@@ -548,10 +566,11 @@
   }else if(metaDef.kind==='projection'){
    const p=fib.projection;
    if(p?.ready){
+    text(p.confirmed?'PROJEÇÃO CONFIRMADA (pivô B rompido)':'PROJEÇÃO POTENCIAL (pivô em formação)',L+12,T+22,14,p.confirmed?pal.rise:pal.gold,'left',true);
     hLine(p.anchors.C.price,'C · Base proj.',pal.rise,true);
     for(const lv of p.levels){
-     const col=lv.ratio>=1.414?pal.gold:'#2563EB';
-     hLine(lv.price,'Proj '+lv.label,col,lv.ratio>1);
+     const col=lv.ratio>=1.414?pal.gold:lv.ratio===0.618?'#0EA5E9':'#2563EB';
+     hLine(lv.price,'Proj '+lv.label,col,lv.ratio!==1);
     }
     const pts=[];
     for(const [lbl,anc,col] of [['A',p.anchors.A,'#64748B'],['B',p.anchors.B,'#2563EB'],['C',p.anchors.C,pal.rise]]){
@@ -563,7 +582,7 @@
     }
     if(pts.length>=2)trace(pts,'#2563EB',2.5,[6,4]);
    }else{
-    text('Aguardando ponto C confirmado nos pavios fechados para projeção',L+16,T+34,18,pal.muted);
+    text(p?.status==='invalidada'?'Estrutura anterior invalidada (perdeu origem A) — aguardando novo impulso':'Aguardando ponto C confirmado nos pavios fechados para projeção',L+16,T+34,18,pal.muted);
    }
   }else if(metaDef.kind==='structure'){
    const seq=(dow.sequence||[]).filter(s=>s.i>=offset);

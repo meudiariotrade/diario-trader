@@ -8,7 +8,7 @@
  const VERSION='tecnico-787.1';
  const ENGINE_EDITION='v1057';
  const FIB_RET=[0,.236,.382,.5,.618,.764,.786,1],FIB_RET_LEVELS=[.236,.382,.5,.618,.764,.786];
- const FIB_EXT=[1.11,1.272,1.414,1.618],FIB_PROJ=[1,1.272,1.414,1.618];
+ const FIB_EXT=[1.11,1.272,1.414,1.618],FIB_PROJ=[.618,1,1.272,1.414,1.618];
  const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
  const mean=v=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
  const round=(v,n=4)=>Number.isFinite(v)?Number(v.toFixed(n)):null;
@@ -78,23 +78,41 @@
   // Ancoragem em ZigZag MACRO confirmado nos pavios reais (2 candles fechados posteriores observados).
   // Eixo da grade macro: 0%=início da perna (A), 100%=fim da perna (B); negativos são espelhamentos.
   // Retração (A→B→C) e Projeção simétrica (A–B projetado a partir de C) ficam separadas em objetos próprios.
+  // Validação estrutural (v1077): se a correção após B ultrapassar a origem A, a perna é invalidada para continuidade
+  // e o motor busca automaticamente uma estrutura mais recente e válida.
   const window=Math.min(c.length,250),minIndex=c.length-window;
   const macroTurns=sw.filter(x=>x.i>=minIndex&&x.i<=c.length-3);
   const threshold=Math.max((atr(c)||0)*2,c.at(-1).c*.025);
+  const findC=(bIdx,bPrice)=>{
+   let cIdx=-1,cPrice=null;
+   for(let i=bIdx+1;i<c.length;i++){
+    const wick=dir===1?c[i].l:c[i].h;
+    if(dir===1?(wick<bPrice&&(cPrice===null||wick<cPrice)):(wick>bPrice&&(cPrice===null||wick>cPrice))){
+     cPrice=wick;cIdx=i;
+    }
+   }
+   return {cIdx,cPrice};
+  };
   const candidates=[];
   for(let i=1;i<macroTurns.length;i++){
    const a=macroTurns[i-1],b=macroTurns[i];
    if(a.d!==-dir||b.d!==dir||dir*(b.p-a.p)<=threshold)continue;
    const span=Math.abs(b.p-a.p),age=c.length-1-b.i;
-   // Maior amplitude domina. Recência desempata sem substituir por microperna.
-   candidates.push({from:a,to:b,length:span,age,score:span*(1-age/(window*2))});
+   const {cIdx,cPrice}=findC(b.i,b.p);
+   const invalidatedByOrigin=cPrice!==null&&(dir===1?cPrice<a.p:cPrice>a.p);
+   candidates.push({from:a,to:b,length:span,age,cIdx,cPrice,invalidatedByOrigin,score:span*(1-age/(window*2))});
   }
-  candidates.sort((a,b)=>b.length-a.length||b.to.i-a.to.i);
-  const best=candidates[0];
-  if(!best)return {zone:false,cluster:false,segments:[null,null],levels:[],
-   exhausted:false,defense:null,macroConfirmed:false,
-   retracement:null,projection:null,
-   reason:'Sem par ZigZag macro confirmado com amplitude mínima (250 candles)'};
+  const validCandidates=candidates.filter(x=>!x.invalidatedByOrigin);
+  validCandidates.sort((a,b)=>b.length-a.length||b.to.i-a.to.i);
+  const best=validCandidates[0];
+  if(!best){
+   const hadInvalid=candidates.length>0;
+   return {zone:false,cluster:false,segments:[null,null],levels:[],
+    exhausted:false,defense:null,macroConfirmed:false,
+    retracement:null,
+    projection:hadInvalid?{ready:false,confirmed:false,status:'invalidada',pivotState:'invalidado',direction:dir===1?'alta':'baixa',anchors:null,legAmplitude:null,levels:[],reason:'A correção ultrapassou a origem A do impulso anterior; estrutura de continuidade invalidada.'}:null,
+    reason:hadInvalid?'Perna anterior invalidada por perda da origem A; aguardando nova estrutura válida':'Sem par ZigZag macro confirmado com amplitude mínima (250 candles)'};
+  }
   const a=best.from,b=best.to,length=best.length,floor=.01;
   const normalized=r=>({r,price:round(Math.max(floor,a.p+dir*length*r)),anchor:'macro',macroFrom:a.i,macroTo:b.i});
   const negatives=[-.618,-.414,-.272,-.118].map(normalized);
@@ -114,14 +132,7 @@
   const gaps=fibogaps(c,dir),relevantGap=gaps.slice().reverse().find(x=>x.low<=max&&x.high>=min)||null;
   const gapZone=relevantGap?[round(Math.max(min,relevantGap.low)),round(Math.min(max,relevantGap.high))]:null;
   const expansion=(price-a.p)*dir/length;
-  // Ponto C real nos pavios fechados posteriores a B (correção da perna A→B):
-  let cIdx=-1,cPrice=null;
-  for(let i=b.i+1;i<c.length;i++){
-   const wick=dir===1?c[i].l:c[i].h;
-   if(dir===1?(wick<b.p&&(cPrice===null||wick<cPrice)):(wick>b.p&&(cPrice===null||wick>cPrice))){
-    cPrice=wick;cIdx=i;
-   }
-  }
+  const {cIdx,cPrice}=best;
   const anchorA={index:a.i,time:c[a.i]?.t??null,price:round(a.p),wick:dir===1?'low':'high'};
   const anchorB={index:b.i,time:c[b.i]?.t??null,price:round(b.p),wick:dir===1?'high':'low'};
   const anchorC=cIdx>=0?{index:cIdx,time:c[cIdx]?.t??null,price:round(cPrice),wick:dir===1?'low':'high'}:null;
@@ -133,13 +144,15 @@
   const p786=retLevels.find(x=>x.ratio===.786)?.price;
   const defZone786=valid(p618)&&valid(p786)?[Math.min(p618,p786),Math.max(p618,p786)]:[min,max];
   const depthPct=anchorC?round(((b.p-anchorC.price)*dir/length)*100,1):null;
+  const brokenB=!!(anchorC&&c.slice(anchorC.index+1).some(bar=>dir===1?bar.c>b.p:bar.c<b.p));
   const retracement={
    direction:dir===1?'alta':'baixa',
    anchors:{A:anchorA,B:anchorB,C:anchorC},
    levels:retLevels,
    defenseZone:defZone786,
    inDefenseZone:price>=defZone786[0]&&price<=defZone786[1],
-   depthPct
+   depthPct,
+   originRespected:true
   };
   const projLevels=anchorC?FIB_PROJ.map(ratio=>({
    ratio,label:(ratio*100).toFixed(1).replace(',0','').replace('.',',')+'%',
@@ -147,6 +160,9 @@
   })):[];
   const projection={
    ready:!!anchorC,
+   confirmed:brokenB,
+   status:!anchorC?'aguardando_c':brokenB?'confirmada':'potencial',
+   pivotState:!anchorC?'sem_c':brokenB?'confirmado':'em_formacao',
    direction:dir===1?'alta':'baixa',
    anchors:{A:anchorA,B:anchorB,C:anchorC},
    legAmplitude:round(length),
