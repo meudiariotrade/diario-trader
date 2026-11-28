@@ -8254,3 +8254,13 @@ html[data-v427-tema=claro] #v421-gp .gp-gold-cta{background:#E8C66D;color:#1F160
  html[data-v427-tema=claro] body.trmon #app#app #bbg-keys .bbg-k:is(.bbg-amarela,.bbg-menu-k){background:#F4F6F9!important;color:#1E293B!important;border-color:#CBD5E1!important}
  html[data-v427-tema=claro] body.trmon #app#app .trm .trp .trph{background:#EEF1F6!important;color:#0F172A!important;border-color:#D8DEE9!important}
 }
+
+/* v1097 — restore existing chart navigation and comparison, align indicator x-axis. */
+body.trmon #app #v421-gp .gp-pro-subs{padding:4px 0 0;gap:3px}
+body.trmon #app #v421-gp .gp-sub-card{border:0;border-bottom:1px solid #1E232E;border-radius:0}
+@media(min-width:861px){
+ html:root:root body.trmon.tpro-clean-chrome #app#app #v421-gp :is(.gp-navigation,.gp-bar3){display:flex!important;flex-wrap:wrap;align-items:center;gap:4px;padding:3px 8px!important;min-height:0!important}
+ html:root:root body.trmon.tpro-clean-chrome #app#app #v421-gp :is(.gp-navigation,.gp-bar3) button{min-height:26px!important;padding:3px 8px!important;font-size:11px!important}
+ html:root:root body.trmon.tpro-clean-chrome #app#app #v421-gp .gp-plot{height:clamp(320px,49vh,700px)!important;min-height:320px!important}
+ html:root:root body.trmon.tpro-clean-chrome #app#app #v421-gp .gp-svg{min-height:320px!important}
+}

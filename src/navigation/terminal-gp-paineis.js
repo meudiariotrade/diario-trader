@@ -141,21 +141,21 @@
       if (d > 0) gain += d; else loss -= d;
     }
     let ag = gain / period, al = loss / period;
-    out[period] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+    out[period] = al === 0 ? (ag === 0 ? 50 : 100) : 100 - 100 / (1 + ag / al);
     for (let i = period + 1; i < bars.length; i++) {
       const d = bars[i][4] - bars[i - 1][4];
       ag = (ag * (period - 1) + (d > 0 ? d : 0)) / period;
       al = (al * (period - 1) + (d < 0 ? -d : 0)) / period;
-      out[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+      out[i] = al === 0 ? (ag === 0 ? 50 : 100) : 100 - 100 / (1 + ag / al);
     }
     return out;
   }
 
   function renderLineSubchart(title, series, opts) {
-    const slice = series.slice(-120);
+    const slice = series;
     const valid = slice.filter(v => v != null && Number.isFinite(v));
     if (valid.length < 3) return '';
-    const W = 820, H = 68, padL = 6, padR = 62, cw = W - padL - padR;
+    const W = opts.geometry.width, H = 68, padL = opts.geometry.left, padR = opts.geometry.right, cw = W - padL - padR;
     const mn = opts.fixedMin != null ? opts.fixedMin : Math.min(...valid);
     const mx = opts.fixedMax != null ? opts.fixedMax : Math.max(...valid);
     const sp = mx - mn || 1;
@@ -174,18 +174,18 @@
     return `<div class="gp-sub-card"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="${E(title)}">${refs}<path d="${path}" fill="none" stroke="${opts.color}" stroke-width="1.5"/><text x="8" y="13" fill="#CBD5E1" font-size="10.5" font-weight="600">${E(title)}  <tspan fill="${opts.color}">${E(lbl)}</tspan></text><rect x="${W - padR + 2}" y="${(ly - 8).toFixed(1)}" width="${padR - 6}" height="16" rx="3" fill="${opts.color}"/><text x="${W - padR + 6}" y="${(ly + 3.5).toFixed(1)}" fill="#0A0C10" font-size="9.5" font-weight="800">${E(lbl)}</text></svg></div>`;
   }
 
-  function renderVolSubchart(bars) {
-    const slice = bars.slice(-120);
+  function renderVolSubchart(bars, geometry) {
+    const slice = bars;
     if (slice.length < 3) return '';
     const vols = slice.map(b => Number(b[5]) || 0);
     const mx = Math.max(...vols);
     if (mx <= 0) return '';
-    const W = 820, H = 64, padL = 6, padR = 62, cw = W - padL - padR;
-    const bw = cw / slice.length;
+    const W = geometry.width, H = 64, padL = geometry.left, padR = geometry.right, cw = W - padL - padR;
+    const bw = cw / Math.max(1,slice.length - 1);
     const rects = slice.map((b, i) => {
-      const h = Math.max(1, ((Number(b[5]) || 0) / mx) * (H - 16));
+      const h = ((Number(b[5]) || 0) / mx) * (H - 16);
       const up = b[4] >= b[1];
-      return `<rect x="${(padL + i * bw + bw * 0.15).toFixed(1)}" y="${(H - 4 - h).toFixed(1)}" width="${Math.max(1.2, bw * 0.7).toFixed(1)}" height="${h.toFixed(1)}" fill="${up ? '#10B981' : '#EF4444'}" opacity="0.72"/>`;
+      return `<rect x="${(padL + i * bw - Math.min(14,bw * 0.68)/2).toFixed(1)}" y="${(H - 4 - h).toFixed(1)}" width="${Math.min(14,bw * 0.68).toFixed(1)}" height="${h.toFixed(1)}" fill="${up ? '#10B981' : '#EF4444'}" opacity="0.72"/>`;
     }).join('');
     const lastV = vols[vols.length - 1];
     const lbl = fmtVol(lastV);
@@ -416,11 +416,20 @@
     // 3. Subpainéis sincronizados OBV (dourado) + Volume Financeiro (barras) + RSI
     const subs = stage.querySelector('.gp-pro-subs');
     let subHtml = '';
-    const daily = st.freq === 'D' && !['1D','3D','1M'].includes(st.per);
-    if (daily && pref.obv && bars.length >= 10) subHtml += renderLineSubchart('OBV · últimos 120 diários', computeObv(bars), { color: '#D4A017', fmt: fmtVol });
-    if (daily && pref.vol && bars.length >= 10) subHtml += renderVolSubchart(bars);
-    if (daily && pref.rsi && bars.length >= 16) subHtml += renderLineSubchart('RSI(14) · últimos 120 diários', computeRsi(bars), { color: '#60A5FA', fixedMin: 0, fixedMax: 100, refs: [70, 30] });
-    if (!daily && (pref.obv||pref.vol||pref.rsi)) subHtml='<p class="gp-muted">Indicadores auxiliares diários indisponíveis neste período; integração ao eixo do gráfico pendente.</p>';
+    const geometry = root.DIARIO_GP421?.indicatorData?.();
+    if (geometry && geometry.symbol === sym && geometry.visible.length >= 3) {
+      const {visible,history,start}=geometry;
+      const end=start+visible.length;
+      const hasVolume=!geometry.isEconomic && visible.some(b=>Number.isFinite(b[5])&&b[5]>0);
+      const validVolume=hasVolume && history.every(b=>Number.isFinite(b[5])&&b[5]>=0);
+      if(pref.obv && validVolume)subHtml+=renderLineSubchart('OBV',computeObv(history).slice(start,end),{geometry,color:'#D4A017',fmt:fmtVol});
+      if(pref.vol && hasVolume)subHtml+=renderVolSubchart(visible,geometry);
+      if(pref.rsi && history.length>=15)subHtml+=renderLineSubchart('RSI(14)',computeRsi(history).slice(start,end),{geometry,color:'#60A5FA',fixedMin:0,fixedMax:100,refs:[70,30]});
+      if((pref.obv||pref.vol)&&!hasVolume)subHtml+='<p class="gp-muted">Volume indisponível para este ativo/período.</p>';
+      else if(pref.obv&&!validVolume)subHtml+='<p class="gp-muted">OBV indisponível: histórico de volume incompleto.</p>';
+    } else if ((pref.obv||pref.vol||pref.rsi) && !st.table) {
+      subHtml='<p class="gp-muted">Aguardando histórico do gráfico para os indicadores.</p>';
+    }
     if (subs.dataset.html !== subHtml) { subs.dataset.html = subHtml; subs.innerHTML = subHtml; }
 
     // 4. Painel Lateral 3-cards e Painel Inferior horizontal
