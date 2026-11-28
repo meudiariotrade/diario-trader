@@ -29,8 +29,8 @@
   wrap(root.TerminalResearch,'open',function(old,args){if(active()){notice();return}return old.apply(this,args)});
   if(active()){
    const app=doc.querySelector('#app:not(.v503-fantasma)');
-   // Os adaptadores ficam ocultos: alguns módulos antigos os recriam se forem removidos.
-   for(const n of app?.querySelectorAll('.trm [data-trtela],.trm [data-terminal-window],.trm [data-tr="pop"],.trm [data-tr="menu"],.trm [data-tr="sair"],.trm .trinst,.trm [data-research-open],.trm [data-flow-open],.trm [data-consulta325],.trm [data-ti330],.trm [data-radar332],.trm [data-tr-qualidade-v374],.trm [data-tc326-menu],.trm [data-tc326-status],.trm [data-v329-open],.trm [data-t369-suggest],.trm [data-obs328],.trm .dtval-open')||[]){n.hidden=true;n.inert=true;n.dataset.terminalExternal='1';n.style.setProperty('display','none','important')};
+   // v1090 (Etapa 1): [data-terminal-window] (?terminal=1) e [data-tr="pop"] (janela dedicada) liberados.
+   for(const n of app?.querySelectorAll('.trm [data-trtela],.trm [data-tr="menu"],.trm [data-tr="sair"],.trm .trinst,.trm [data-research-open],.trm [data-flow-open],.trm [data-consulta325],.trm [data-ti330],.trm [data-radar332],.trm [data-tr-qualidade-v374],.trm [data-tc326-menu],.trm [data-tc326-status],.trm [data-v329-open],.trm [data-t369-suggest],.trm [data-obs328],.trm .dtval-open')||[]){n.hidden=true;n.inert=true;n.dataset.terminalExternal='1';n.style.setProperty('display','none','important')};
    for(const n of app?.querySelectorAll('.trm [data-trgo],.trm [data-trcmd]')||[]){const value=n.getAttribute('data-trgo')||n.getAttribute('data-trcmd');if(value&&!allows(value)){n.hidden=true;n.inert=true;n.dataset.terminalExternal='1';n.style.setProperty('display','none','important')}}
   }
   root.DiarioTerminalInicio?.mount?.();
@@ -38,9 +38,9 @@
  let queued=false;function schedule(){if(!queued){queued=true;requestAnimationFrame(install)}}
  // Estes listeners são registrados antes dos adaptadores antigos de comando.
  root.addEventListener('click',event=>{
-  if(!active())return;const target=event.target.closest?.('[data-tr="go"],[data-trgo],[data-trcmd],[data-trtela],[data-terminal-window],[data-tr="pop"],[data-tr="menu"],[data-tr="sair"]');if(!target)return;
+  if(!active())return;const target=event.target.closest?.('[data-tr="go"],[data-trgo],[data-trcmd],[data-trtela],[data-tr="menu"],[data-tr="sair"]');if(!target)return;
   const raw=target.matches('[data-tr="go"]')?doc.getElementById('trcmd')?.value:target.getAttribute('data-trgo')||target.getAttribute('data-trcmd')||target.getAttribute('data-trtela');
-  if(target.matches('[data-trtela],[data-terminal-window],[data-tr="pop"],[data-tr="menu"],[data-tr="sair"]')||raw&&!allows(raw)){event.preventDefault();event.stopImmediatePropagation();notice();return}
+  if(target.matches('[data-trtela],[data-tr="menu"],[data-tr="sair"]')||raw&&!allows(raw)){event.preventDefault();event.stopImmediatePropagation();notice();return}
   if(raw&&token(raw)==='GUIA'){event.preventDefault();event.stopImmediatePropagation();root.TRM?.roda('HELP')}
  },true);
  root.addEventListener('keydown',event=>{if(active()&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'&&!event.isComposing){event.preventDefault();event.stopImmediatePropagation();(doc.querySelector('#tf413.ti539-start #ti539-search')||doc.getElementById('trcmd'))?.focus();return}if(!active()||event.key!=='Enter'||event.isComposing||!['trcmd','trvcmd'].includes(event.target.id))return;const value=event.target.value;if(!allows(value)){event.preventDefault();event.stopImmediatePropagation();notice()}else if(token(value)==='GUIA'){event.preventDefault();event.stopImmediatePropagation();root.TRM?.roda('HELP')}},true);

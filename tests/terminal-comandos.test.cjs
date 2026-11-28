@@ -22,7 +22,7 @@ test('Terminal não oferece nem executa atalhos para telas externas, inclusive F
  const quick=await p.evaluate(()=>DiarioTerminalTools.catalog(''));for(const row of quick)assert.ok(await p.evaluate(cmd=>TerminalCommandPolicy.allows(cmd),row.cmd));
  await p.keyboard.press('Control+Space');await p.locator('.trquick-search').fill('FLUXO');await expect(p.locator('.trquick-dialog [data-command]')).toHaveCount(0);await p.keyboard.press('Escape');
  await p.evaluate(()=>{const b=document.createElement('button');b.dataset.trtela='FLUXO';document.querySelector('#app:not(.v503-fantasma) .trm').append(b);b.click()});assert.equal(await p.evaluate(()=>tab),'term');
- await expect(app.locator('.trm [data-trtela]:visible,.trm [data-terminal-window]:visible,.trm [data-tr="pop"]:visible')).toHaveCount(0);
+ await expect(app.locator('.trm [data-trtela]:visible')).toHaveCount(0);
  await app.locator('#trcmd').fill('ECO');await app.locator('#trcmd').press('Enter');await expect(app.locator('#trgrid')).toBeVisible();assert.equal(await p.evaluate(()=>tab),'term');
  await app.locator('#trcmd').fill('EWZ');await app.locator('#trcmd').press('Enter');assert.equal(await p.evaluate(()=>tab),'term');assert.equal(await p.locator('dialog[open]').count(),0);
  await p.locator('[data-dt393-action="menu"]').first().click().then(()=>p.locator('#dt394-drawer [data-dt393-route="mercado"]').first().click());await p.evaluate(()=>TerminalResearch.open('fluxo'));await expect(p.locator('dialog[open]')).toHaveCount(1);

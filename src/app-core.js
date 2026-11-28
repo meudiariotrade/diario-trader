@@ -93529,13 +93529,16 @@ function net188() {
       _ = Object.keys(e.profit).length,
       ye = e.ws && e.ws.readyState === 1,
       Oe = e.fh && e.fh.readyState === 1,
+      S = window.DiarioSessoes,
+      b3Open = S ? S.session("B3").state === "regular" : false,
+      nyOpen = S ? S.session("NYSE").state === "regular" : false,
       partes = [];
-    if (P > 0) partes.push(`<b class="tg">${P} ao vivo</b>`);
-    else if (B > 0) partes.push(`<b class="am">${B} atualizados</b>`);
-    if (_) partes.push(`<i class="tg">●</i> Profit (${_})`);
-    if (ye) partes.push('<i class="tg">●</i> Cripto ao vivo');
-    if (Oe) partes.push('<i class="tg">●</i> EUA ao vivo');
-    if (!partes.length) partes.push('Dados de mercado em espera');
+    if (P > 0 && (b3Open || nyOpen || ye)) partes.push(`<b class="tg">${P} ao vivo</b>`);
+    else if (B > 0 || P > 0) partes.push(`<b class="am">${B + P} atualizados</b>`);
+    if (_) partes.push(b3Open ? `<i class="tg">●</i> Profit B3 ao vivo (${_})` : `<i class="am">●</i> Profit conectado · B3 fechada (${_})`);
+    if (ye) partes.push('<i class="tg">●</i> Cripto 24/7 ao vivo');
+    if (Oe) partes.push(nyOpen ? '<i class="tg">●</i> EUA ao vivo' : '<i class="am">●</i> EUA fechado · fonte conectada');
+    if (!partes.length) partes.push('Último dado disponível');
     return (
       partes.join(' · ') +
       ' · <button class="trlk" data-trcmd="STAT">Fontes</button>'
@@ -94197,16 +94200,23 @@ function net188() {
     );
   }
   function me(E, P, B) {
-    const G = b("noticias", E ? { q: E } : {});
-    if (!G.v) return at(G.err);
-    let te = G.v.itens;
+    let G = b("noticias", E ? { q: E } : {});
+    if ((!G.v || !Array.isArray(G.v.itens)) && E) G = b("noticias", {});
+    let te = Array.isArray(G.v?.itens) ? G.v.itens.slice() : [];
+    if (!te.length && Array.isArray(window.NT?.v?.itens)) te = window.NT.v.itens.slice();
+    if (!te.length && !G.v) return at(G.err);
+    if (E && !b("noticias", { q: E }).v) {
+      const qL = String(E).toLowerCase();
+      const filt = te.filter((x) => (String(x.t || "") + " " + (x.tags || []).join(" ")).toLowerCase().includes(qL));
+      if (filt.length) te = filt;
+    }
     if ((P && (te = te.filter((_) => _.ag)), B)) {
       const _ = B.toLowerCase();
       te = te.filter(
         (ye) =>
           (ye.tags || []).some((Oe) =>
             Oe.toLowerCase().startsWith(_.slice(0, 4)),
-          ) || ye.t.toLowerCase().includes(_),
+          ) || String(ye.t || "").toLowerCase().includes(_),
       );
     }
     return `<div class="trnews">${
@@ -94214,10 +94224,10 @@ function net188() {
         .slice(0, 60)
         .map(
           (_) =>
-            `<a href="${d(_.l)}" target="_blank" rel="noopener"><span class="num mut">${f(_.d)}</span><span class="am">${d(_.f)}</span><span>${d(_.t)}</span></a>`,
+            `<a href="${d(_.l)}" target="_blank" rel="noopener"><span class="num mut">${f(_.d)}</span><span class="am">${d(_.f || _.fonte || "Fonte")}</span><span>${d(_.t)}</span></a>`,
         )
-        .join("") || '<div class="trload">Nada agora.</div>'
-    }</div><div class="trfont">Só manchete e link · ${d((G.v.fontes || []).length)} fontes${G.v.falharam && G.v.falharam.length ? " · fora do ar: " + d(G.v.falharam.join(", ")) : ""}</div>`;
+        .join("") || '<div class="trload">Sem manchetes para este filtro agora.</div>'
+    }</div><div class="trfont">Só manchete e link · ${d((G.v?.fontes || []).length || "feed integrado")} fontes${G.v?.falharam && G.v.falharam.length ? " · fora do ar: " + d(G.v.falharam.join(", ")) : ""}</div>`;
   }
   function be() {
     const E = e.eqs,
@@ -96048,8 +96058,10 @@ Dados do terminal agora:
           .replace(/^.*:/, ""),
         F = {
           IBOV: ["WIN", 1, "Ibovespa à vista"],
-          WINFUT: ["WIN", 1, ""],
-          WDOFUT: ["WDO", 1, ""],
+          WIN: ["WIN", 1, "Série de referência: Ibovespa à vista (contrato futuro ao vivo via Profit)"],
+          WINFUT: ["WIN", 1, "Série de referência: Ibovespa à vista (contrato futuro ao vivo via Profit)"],
+          WDO: ["WDO", 1, "Série de referência: Dólar à vista × 1000 (contrato futuro ao vivo via Profit)"],
+          WDOFUT: ["WDO", 1, "Série de referência: Dólar à vista × 1000 (contrato futuro ao vivo via Profit)"],
           USDBRL: ["WDO", 0.001, "Dólar à vista"],
           DOLAR: ["WDO", 0.001, "Dólar à vista"],
           SPX: ["US500", 1, "Futuro do S&P 500"],
@@ -96144,6 +96156,7 @@ Dados do terminal agora:
           ["m50", "50"],
           ["m200", "200"],
           ["vol", "Vol"],
+          ["obv", "OBV"],
           ["rsi", "RSI"],
           ["macd", "MACD"],
           ["atr", "ATR"],
@@ -96156,7 +96169,7 @@ Dados do terminal agora:
           )
           .join(
             "",
-          )}<span class="g9sep"></span><button class="g9b${(window.TraderTerminalChartStyle || "line") === "line" ? " on" : ""}" data-g9="style|line|${L}" title="Gráfico de linha">Linha</button><button class="g9b${window.TraderTerminalChartStyle === "candles" ? " on" : ""}" data-g9="style|candles|${L}" title="Exibir candles originais">Candles</button><span class="g9sep"></span><button class="g9b" data-g9="zoom|-|${L}" title="Reduzir zoom">−</button><button class="g9b" data-g9="zoom|+|${L}" title="Ampliar zoom">+</button><button class="g9b" data-g9="page|0.5|${L}" aria-label="Histórico anterior">←</button><button class="g9b" data-g9="page|-0.5|${L}" aria-label="Histórico seguinte">→</button><button class="g9b" data-g9="latest|0|${L}">Último</button><button class="g9b" data-g9="reset|0|${L}">Ajustar</button><button class="g9b" data-g9axis="scale" data-panel="${L}" aria-label="Alternar escala logarítmica">${window.TerminalChart.axis(L).log ? "LOG" : "Linear"}</button><button class="g9b" data-g9axis="priceauto" data-panel="${L}">Auto preço</button><input class="trin g9cmp" data-g9cmpin="${L}" placeholder="Comparar com…" aria-label="Comparar com outro ativo"></div>`;
+          )}<span class="g9sep"></span><button class="g9b${(window.TraderTerminalChartStyle || "line") === "line" ? " on" : ""}" data-g9="style|line|${L}" title="Gráfico de linha">Linha</button><button class="g9b${window.TraderTerminalChartStyle === "candles" ? " on" : ""}" data-g9="style|candles|${L}" title="Exibir candles originais">Candles</button><span class="g9sep"></span><button class="g9b" data-g9="zoom|-|${L}" title="Reduzir zoom">−</button><button class="g9b" data-g9="zoom|+|${L}" title="Ampliar zoom">+</button><button class="g9b" data-g9="page|0.5|${L}" aria-label="Histórico anterior">←</button><button class="g9b" data-g9="page|-0.5|${L}" aria-label="Histórico seguinte">→</button><button class="g9b" data-g9="latest|0|${L}">Último</button><button class="g9b" data-g9="reset|0|${L}">Ajustar</button><button class="g9b" data-g9axis="scale" data-panel="${L}" aria-label="Alternar escala logarítmica">${window.TerminalChart.axis(L).log ? "LOG" : "Linear"}</button><button class="g9b" data-g9axis="priceauto" data-panel="${L}">Auto preço</button><input class="trin g9cmp" data-g9cmpin="${L}" placeholder="Comparar com…" aria-label="Comparar com outro ativo"></div>${ne && ne.nota ? `<div class="trnote" style="margin:2px 0 4px;font-size:11px">${v(ne.nota)}</div>` : ""}`;
       if (!ne || !ne.L.length)
         return (
           I(F) +
@@ -96180,11 +96193,23 @@ Dados do terminal agora:
         _ = Ge(E),
         ye = Ce(E),
         Oe = Qe(ge),
+        obvArr = (() => {
+          const out = new Array(ge.length).fill(0);
+          let acc = 0;
+          for (let i = 1; i < ge.length; i++) {
+            const vol = Number(ge[i][5]) || 0;
+            if (ge[i][4] > ge[i - 1][4]) acc += vol;
+            else if (ge[i][4] < ge[i - 1][4]) acc -= vol;
+            out[i] = acc;
+          }
+          return out;
+        })(),
+        obvMa = we(obvArr, 20),
         De = Ve(ge, je),
         Ne = document.getElementById("trb" + L),
         _e = Math.max(240, Math.round(((Ne && Ne.clientWidth) || 620) - 14)),
         lt = Math.max(260, Math.round(((Ne && Ne.clientHeight) || 420) - 118)),
-        et = (Ee.rsi ? 1 : 0) + (Ee.macd ? 1 : 0),
+        et = (Ee.obv ? 1 : 0) + (Ee.rsi ? 1 : 0) + (Ee.macd ? 1 : 0),
         nt = et ? Math.max(52, Math.round(lt * 0.17)) : 0,
         it = lt - et * (nt + 6),
         xt = _e,
@@ -96306,6 +96331,24 @@ Dados do terminal agora:
       const Pt = E[E.length - 1];
       St += `<line x1="0" x2="${tt}" y1="${At(Pt)}" y2="${At(Pt)}" stroke="#FF9F1C" stroke-dasharray="2 3"/><rect x="${tt + 1}" y="${At(Pt) - 9}" width="${bt - 2}" height="18" rx="2" fill="#FF9F1C"/><text x="${tt + 5}" y="${At(Pt) + 4}" class="g9tx g9last-px" style="fill:#000000!important;font-weight:800">${g(Pt, Dt)}</text>`;
       let qt = it + 6;
+      if (Ee.obv) {
+        const sl = obvArr.slice(ce, ce + $t),
+          mn = Math.min(...sl),
+          mx = Math.max(...sl),
+          sp = mx - mn || 1,
+          yO = (val) => qt + 4 + ((mx - val) / sp) * (nt - 8);
+        let pO = "",
+          pM = "";
+        for (let mt = 0; mt < $t; mt++) {
+          const vo = obvArr[ce + mt],
+            vm = obvMa[ce + mt];
+          pO += (pO ? "L" : "M") + pt(mt).toFixed(1) + "," + yO(vo).toFixed(1);
+          if (vm != null)
+            pM += (pM ? "L" : "M") + pt(mt).toFixed(1) + "," + yO(vm).toFixed(1);
+        }
+        St += `<rect x="0" y="${qt}" width="${tt}" height="${nt}" class="g9sub"/><path d="${pO}" fill="none" stroke="#D4A017" stroke-width="1.35"/>${pM ? `<path d="${pM}" fill="none" stroke="#86abcb" stroke-width="1" stroke-dasharray="3 2"/>` : ""}<text x="4" y="${qt + 12}" class="g9tx">OBV: ${y(obvArr[obvArr.length - 1])}</text>`;
+        qt += nt + 6;
+      }
       if (Ee.rsi) {
         const ct = (mt) => qt + 4 + ((100 - mt) / 100) * (nt - 8);
         St += `<rect x="0" y="${qt}" width="${tt}" height="${nt}" class="g9sub"/><line x1="0" x2="${tt}" y1="${ct(70)}" y2="${ct(70)}" class="g9gr2"/><line x1="0" x2="${tt}" y1="${ct(30)}" y2="${ct(30)}" class="g9gr2"/>`;
@@ -103837,9 +103880,24 @@ Validação do app: atenção a ` +
     }
     ((s.SAZSENT = "Painel de sazonalidade e sentimento"),
       (o.SAZSENT = {
-        body: () => '<div class="trnote">Abrindo o painel…</div>',
-        load: () => {
-          ((MKT.tab = "lab"), irPara("mercado"), scrollTo(0, 0));
+        load: async () => {
+          await d("sentimento", {}, 18e4);
+        },
+        body: () => {
+          const sent = c("sentimento").v || window.SENT?.v || null;
+          const mes = new Date().toLocaleDateString("pt-BR", { month: "long" });
+          const b3 = sent?.b3,
+            us = sent?.eua,
+            cr = sent?.cripto;
+          const card = (tit, obj) =>
+            `<div class="trkv"><span>${tit} <b>${obj?.valor ?? obj?.score ?? "—"}</b></span><span>Regime <b>${v(obj?.rotulo || obj?.label || "Indisponível")}</b></span></div>`;
+          return (
+            `<div class="trsec">Sazonalidade &amp; Sentimento (${v(mes)})</div>` +
+            (sent
+              ? card("Brasil (B3)", b3) + card("EUA", us) + card("Cripto", cr)
+              : '<p class="trnote">Consultando indicadores de sentimento de mercado…</p>') +
+            '<div class="trrow" style="margin-top:8px"><button class="trbtn" data-trcmd="HIST">Abrir Biblioteca Histórica &amp; Sazonalidade (HIST)</button></div>'
+          );
         },
       }));
     {
