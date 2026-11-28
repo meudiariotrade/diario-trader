@@ -614,8 +614,11 @@ function viewTeses(){
   '<button type="button" class="btn s" data-ap-aladd="1">+ Criar alerta</button></div>'+
   (als.length?'<div style="display:grid;gap:6px;margin-top:10px">'+als.map(a=>{const r=checkAlerta(a);return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;border:1px solid '+(r.hit?'rgba(16,185,129,.55)':'var(--bd)')+';background:'+(r.hit?'rgba(16,185,129,.10)':'var(--bg)')+';font-size:12.5px"><span><b>'+E(a.tk)+'</b> · '+(a.tipo==='pvp'?'P/VP':'Preço')+' '+E(a.op)+' <b>'+fmt(a.alvo,2)+'</b>'+(r.val!=null?' <small class="ap-mut">(atual: '+fmt(r.val,2)+')</small>':'')+(r.hit?' <b class="ap-g">· DISPARADO!</b>':'')+'</span><button type="button" class="btn s" data-ap-aldel="'+E(a.id)+'">✕</button></div>'}).join('')+'</div>':'<p class="ap-mut" style="margin:8px 0 0;font-size:12px">Ex.: HGLG11 · P/VP ≤ 0,88 ou PETR4 · Preço ≤ 36,00. Conferido automaticamente com Profit e Cloudflare.</p>')+
   '</details>';
- return '<div class="ap-teses"><header class="ap-bar ap-teses-head"><div><h3>Minhas teses</h3><p class="ap-mut">'+l.length+' tese(s) · salvas neste aparelho (inclua no backup)</p></div>'+(ed?'':'<button type="button" class="ui-cta" data-noclaro data-ap-novatese="">+ Nova tese</button>')+'</header>'+alertasHtml+form+
+ const manualHtml='<div class="ap-teses"><header class="ap-bar ap-teses-head"><div><h3>Minhas teses manuais</h3><p class="ap-mut">'+l.length+' tese(s) · salvas neste aparelho (inclua no backup)</p></div>'+(ed?'':'<button type="button" class="ui-cta" data-noclaro data-ap-novatese="">+ Nova tese</button>')+'</header>'+alertasHtml+form+
   (l.length?'<div class="ap-tgrid">'+l.sort((a,b)=>(a.status==='ativa'?0:1)-(b.status==='ativa'?0:1)).map(card).join('')+'</div>':ed?'':'<section class="ap-card ap-vazio"><h4>Nenhuma tese documentada</h4><p class="ap-mut">Faça o valuation na página do ativo, registre aqui o preço-alvo e os critérios e acompanhe a evolução.</p></section>')+'</div>';
+ if(st.rows?.rows?.length)try{w.DiarioResearchTeses?.syncFromFundamentalRows?.(st.rows.rows,{market:'BR'});}catch{}
+ if(ed)return manualHtml;
+ return w.DiarioResearchTeses?.renderCentralTeses?w.DiarioResearchTeses.renderCentralTeses(manualHtml):manualHtml;
 }
 
 /* ---------- render ---------- */

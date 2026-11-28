@@ -1,5 +1,5 @@
 {
-  "version": 1082,
+  "version": 1083,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -43,6 +43,8 @@
     "tecnico-engine.js": "src/analysis/tecnico-engine.js",
     "tecnico-worker.js": "src/analysis/tecnico-worker.js",
     "tecnico-ui.js": "src/analysis/tecnico-ui.js",
+    "estrategias-biblioteca.js": "src/analysis/estrategias-biblioteca.js",
+    "research-teses-quant.js": "src/analysis/research-teses-quant.js",
     "livermore-graficos.js": "src/analysis/livermore-graficos.js",
     "tecnico-pdf.js": "src/analysis/tecnico-pdf.js",
     "pesquisa-pdf.js": "src/analysis/pesquisa-pdf.js",
