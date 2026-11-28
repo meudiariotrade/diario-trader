@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 70c9399b686dbd23e962d1fb05f53eb66bc8de7334d79a419f7c10166d5a7fff */
+/* Gerado de src/app-theme.css · SHA256 ee09fd346439c7340e6b6825fea3807af300d76fc621f9fbe6793f3979710222 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -7803,4 +7803,102 @@ html body #app .og1054 li.og-vazio{display:block;color:var(--ui-label,#64748B);f
  html:root body:not([data-v4route=term]) #app#app :is(.v4-panel,.v4-page,.dt393-workspace,#an-root){
   width:100%!important;max-width:none!important;min-width:0!important
  }
+}
+
+/* ============================================================================
+   DIÁRIO TERMINAL PRO (v1091) — Densidade Profit Pro, Identidade Institucional,
+   Janela Independente (?terminal=1) e Gráfico Protagonista (#v421-gp)
+   ============================================================================ */
+/* 1. Identidade institucional: elimina botões amarelos preenchidos em excesso e cabeçalhos azuis intensos */
+body.trmon #bbg-keys{
+ display:flex;align-items:center;gap:4px;max-width:100%;overflow-x:auto;scrollbar-width:none;
+ background:#11141B!important;border-bottom:1px solid #1E232E!important;padding:4px 8px!important;
+}
+body.trmon #bbg-keys::-webkit-scrollbar{display:none}
+body.trmon #bbg-keys .bbg-k{
+ background:#181C26!important;color:#CFD6E4!important;border:1px solid #262C3A!important;
+ border-radius:5px!important;font-weight:600!important;letter-spacing:.03em;white-space:nowrap;
+ transition:border-color .12s,color .12s,background .12s;
+}
+body.trmon #bbg-keys .bbg-k:hover,
+body.trmon #bbg-keys .bbg-k[aria-pressed="true"]{
+ background:#202634!important;border-color:#D4A017!important;color:#D4A017!important;
+}
+body.trmon #bbg-keys .bbg-menu-k{color:#D4A017!important;border-color:#3A311B!important}
+body.trmon #bbg-keys .bbg-cmd{
+ background:#0A0C10!important;color:#E6EAF2!important;border:1px solid #262C3A!important;border-radius:5px!important;
+}
+body.trmon #bbg-keys .bbg-cmd:focus{border-color:#D4A017!important;outline:none}
+body.trmon #bbg-keys .bbg-go{
+ background:#D4A017!important;color:#0A0C10!important;border:0!important;border-radius:5px!important;font-weight:800!important;
+}
+/* Elimina cabeçalhos azuis intensos dos painéis (.trph) */
+body.trmon .trm .trph{
+ background:#141821!important;border-bottom:1px solid #1E232E!important;color:#E2E8F0!important;
+}
+body.trmon .trm .trp.foco .trph{border-bottom-color:#D4A017!important}
+body.trmon .trm .trph>b{background:#1F2533!important;color:#D4A017!important}
+
+/* Tema claro equivalente */
+html[data-v427-tema=claro] body.trmon #bbg-keys{
+ background:#F4F6F9!important;border-bottom-color:#D8DEE9!important;
+}
+html[data-v427-tema=claro] body.trmon #bbg-keys .bbg-k{
+ background:#FFFFFF!important;color:#1E293B!important;border-color:#CBD5E1!important;
+}
+html[data-v427-tema=claro] body.trmon #bbg-keys .bbg-k:hover,
+html[data-v427-tema=claro] body.trmon #bbg-keys .bbg-k[aria-pressed="true"]{
+ border-color:#B47B00!important;color:#B47B00!important;background:#FEF9E7!important;
+}
+html[data-v427-tema=claro] body.trmon .trm .trph{
+ background:#EEF1F6!important;border-bottom-color:#D8DEE9!important;color:#0F172A!important;
+}
+
+/* 2. Densidade visual Profit Pro exclusiva para Desktop (>= 861px) */
+@media(min-width:861px){
+ html[data-term-density="compact"] body.trmon #bbg-keys .bbg-k,
+ html:not([data-term-density]) body.trmon #bbg-keys .bbg-k{
+  height:28px;min-height:28px;padding:0 8px;font-size:11px!important;line-height:26px;
+ }
+ html[data-term-density="compact"] body.trmon #bbg-keys .bbg-cmd,
+ html[data-term-density="compact"] body.trmon #bbg-keys .bbg-go{
+  height:28px;min-height:28px;font-size:11.5px!important;
+ }
+ html[data-term-density="compact"] body.trmon .trm .trph{
+  min-height:28px!important;padding:3px 7px!important;font-size:12px!important;
+ }
+ html[data-term-density="compact"] body.trmon .trm table{font-size:12px!important}
+ html[data-term-density="compact"] body.trmon .trm .trnote,
+ html[data-term-density="compact"] body.trmon .trm .trfont{font-size:11px!important}
+ html[data-term-density="normal"] body.trmon #bbg-keys .bbg-k{height:32px;padding:0 10px;font-size:12px!important}
+ html[data-term-density="comfortable"] body.trmon #bbg-keys .bbg-k{height:36px;padding:0 12px;font-size:13px!important}
+
+ /* 3. Gráfico Protagonista (#v421-gp) ocupando a largura e altura útil no Desktop */
+ body.trmon #app #v421-gp{width:100%!important;max-width:none!important;margin:0!important}
+ body.trmon #app #v421-gp .gp-head{padding:5px 10px}
+ body.trmon #app #v421-gp :is(.gp-bar1,.gp-bar2,.gp-bar3,.gp-navigation){padding:3px 8px;gap:4px}
+ body.trmon #app #v421-gp .gp-svg{
+  width:100%!important;height:clamp(480px,62vh,720px)!important;min-height:480px!important;
+ }
+ body.trmon:is(.bbg-full) #app #v421-gp .gp-svg,
+ html.terminal-window body.trmon #app #v421-gp .gp-svg{
+  height:clamp(540px,70vh,840px)!important;min-height:540px!important;
+ }
+}
+
+/* 4. Modo Tela Cheia / Imersivo (body.bbg-full) */
+body.trmon.bbg-full #ctx-barra,
+body.trmon.bbg-full .v500-rail,
+body.trmon.bbg-full #org-side,
+body.trmon.bbg-full nav:not(.tf415-nav){display:none!important}
+body.trmon.bbg-full #app{padding:0!important;margin:0!important;max-width:none!important;width:100vw!important}
+body.trmon.bbg-full .trm{width:100vw!important;max-width:none!important;border-radius:0!important}
+
+/* 5. Mobile / iPhone (< 860px): previne zoom automático e preserva alvos de toque */
+@media(max-width:860px){
+ body.trmon #bbg-keys .bbg-dens,
+ body.trmon #bbg-keys .bbg-win,
+ body.trmon #bbg-keys .bbg-copy{display:none!important}
+ body.trmon #bbg-keys .bbg-cmd,
+ body.trmon #v421-gp [data-gp-free]{font-size:16px!important}
 }

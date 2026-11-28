@@ -37,15 +37,17 @@
   if(T.ALIAS){T.ALIAS.WEIF=T.ALIAS.WEIF||'WEI';T.ALIAS.MATRIZ=T.ALIAS.MATRIZ||'FXC'}
  }
 
- /* ---------- menus numerados ---------- */
+ /* ---------- menus numerados (v1091: 9 categorias definitivas no próprio #bbg-keys) ---------- */
  const SETORES=[
-  ['AÇÕES',[['MOST','Mais negociadas'],['MOST ALTA','Maiores altas'],['MOST BAIXA','Maiores baixas'],['IMAP','Mapa de calor da B3'],['SETORES','Setores'],['EQS','Filtro de ações'],['ADR','ADRs brasileiras'],['TECH','Perto de suporte ou resistência'],['PESQ','Comparar empresas'],['PORT','Sua carteira']]],
-  ['ÍNDICES',[['WEI','Bolsas do mundo e futuros'],['GLOBAL','Radar global'],['WMAP','Mapa mundial'],['MON','Seu monitor'],['REL','Relações entre mercados']]],
-  ['MOEDAS',[['FX','Moedas'],['FXC','Matriz de moedas'],['CRYP','Cripto ao vivo']]],
-  ['COMMOD',[['CMDTY','Commodities'],['HIST','Biblioteca histórica']]],
-  ['JUROS',[['DIFUT','Curva DI'],['GC','Curvas de juros (DI e Treasuries)'],['BTMM','Juros e mercado monetário'],['WIRP','Probabilidade do Copom e do Fed'],['CENB','Bancos centrais'],['TD','Tesouro Direto']]],
-  ['ECONOMIA',[['ECO','Agenda econômica'],['ECST','Indicadores de 6 países'],['ECFC','Projeções do Focus'],['CEN','Cenários'],['EVT','Eventos relevantes']]],
-  ['NOTÍCIAS',[['TOP','Manchetes'],['FIRST','Agências'],['NEWSBR','Brasil'],['NEWSUS','EUA e mundo'],['NEWS','Central de notícias']]],
+  ['MERCADOS',[['GLOBAL','Radar global'],['WMAP','Mapa mundial interativo'],['WEI','Bolsas do mundo e futuros'],['MON','Monitor de ativos'],['MOST','Mais negociadas'],['MOST ALTA','Maiores altas'],['MOST BAIXA','Maiores baixas'],['FX','Moedas e dólar'],['FXC','Matriz cambial'],['ADR','ADRs brasileiras'],['CMDTY','Commodities'],['CRYP','Criptomoedas ao vivo'],['IMAP','Mapa de calor da B3'],['@action:@radar','Configurar lista do radar']]],
+  ['GRÁFICOS',[['@mode:GP','Gráfico principal (GP)'],['COMP','Comparar ativos'],['HP','Histórico de preços'],['TECH','Análise técnica e S/R'],['HIST','Histórico e sazonalidade'],['SAZSENT','Sazonalidade e sentimento'],['TM','Máquina do tempo']]],
+  ['ECONOMIA',[['ECO','Agenda econômica'],['ECST','Indicadores econômicos (6 países)'],['DIFUT','Curva DI'],['GC','Curvas de juros (DI e Treasuries)'],['BTMM','Juros e mercado monetário'],['ECFC','Projeções do Focus'],['CENB','Bancos centrais (Copom e Fed)'],['WIRP','Probabilidades Copom e Fed'],['TD','Tesouro Direto']]],
+  ['RESEARCH',[['PESQ','Pesquisa empresarial'],['EQS','Filtro de ações'],['SETORES','Comparação entre setores'],['PORT','Carteira aberta'],['OMON','Grade de opções'],['OV','Precificação de opções'],['TECH','Scanner técnico (S/R)']]],
+  ['INTELIGÊNCIA',[['IA','Central de inteligência'],['ASKB','Pergunte à IA'],['BI','Relatório setorial'],['REL','Relações entre mercados'],['CEN','Cenários condicionais'],['EVT','Eventos relevantes'],['PANO','Foto automática do panorama']]],
+  ['NOTÍCIAS',[['NEWS','Central de notícias'],['TOP','Manchetes'],['NEWSBR','Brasil'],['NEWSUS','EUA e mundo'],['FIRST','Agências'],['EVT','Fatos e eventos relevantes']]],
+  ['FERRAMENTAS',[['ALRT','Alertas de preço'],['ALC','Alertas combinados'],['CALC','Calculadora de posição'],['AUTO','Automações'],['@action:@plan','Planejar sessão'],['@action:@focus','Modo foco']]],
+  ['WORKSPACES',[['@mode:WORKSPACES','Retomar painéis (Workspaces)'],['MESA','Trocar de espaço'],['@action:@manage','Gerenciar espaços'],['@action:@organize','Organizar painéis'],['@action:@add','Adicionar painel'],['@action:@favorite','Favoritar painel atual'],['@action:@layout','Layouts por horário'],['@action:@auto','Troca automática de layout']]],
+  ['SISTEMA',[['DQ','Central de dados'],['STAT','Status das fontes'],['AUD','Auditoria dos dados'],['VARR','Varredura'],['PERFIL','Perfil de uso'],['HELP','Ajuda e comandos'],['@action:@commands','Busca universal de comandos']]],
  ];
  const DO_ATIVO=['DES','GP','GIP','N','FA','ERN','DVD','HP','ANR','RV','OMON','OV','TRAN'];
  let menu=null;
@@ -57,8 +59,14 @@
   desenhaMenu();
  }
  function menuSetor(i){
-  const [nome,L]=SETORES[i],T=root.TRM;
-  menu={titulo:nome,sub:'Mercado',setor:i,itens:L.filter(([c])=>{const k=c.split(' ')[0];return T&&(T.FN[k]||T.EXT[k])&&permitido(c)}).map(([c,l])=>({code:c,sigla:c,label:l}))};
+  const [nome,L]=SETORES[i],T=root.TRM,A=root.TerminalAcoes;
+  const itens=L.filter(([c])=>{
+   if(c.startsWith('@mode:'))return true;
+   if(c.startsWith('@action:')){const id=c.slice(8);return !root.TerminalCommandPolicy||root.TerminalCommandPolicy.allowsAction(id)}
+   const k=c.split(' ')[0];
+   return T&&(T.FN[k]||T.EXT[k]||T.FN_TK?.[k])&&permitido(c);
+  }).map(([c,l])=>({code:c,sigla:c.startsWith('@mode:')?c.slice(6):c.startsWith('@action:')?'AÇÃO':c,label:l}));
+  menu={titulo:nome,sub:'Diário Terminal',setor:i,itens};
   desenhaMenu();
  }
  function fechaMenu(){menu=null;desenhaMenu()}
@@ -70,11 +78,23 @@
   let cot='';if(menu.tk){const T=root.TRM,r=g(()=>T.trGet('cot',{s:[menu.tk]}),null),x=r?.v?.itens?.[0];if(x&&x.px!=null)cot=`<span class="bbg-cot"><b>${nf(x.px)}</b> <i class="${x.d1>0?'up':x.d1<0?'dn':''}">${Number.isFinite(+x.d1)?(x.d1>0?'+':'')+nf(x.d1)+'%':''}</i> <small>${esc(x.n||'')}</small></span>`}
   box.innerHTML=`<header><div><small>${esc(menu.sub)}</small><h3>${esc(menu.titulo)}</h3>${cot}</div><button type="button" class="bbg-x" data-bbg-fecha aria-label="Fechar menu">MENU ✕</button></header>
 <div class="bbg-lista">${menu.itens.map((it,i)=>`<button type="button" class="bbg-item" data-bbg-item="${i}"><span class="bbg-n">${i+1})</span><span class="bbg-l">${esc(it.label)}</span><span class="bbg-c">${esc(it.sigla)}</span></button>`).join('')||'<p class="bbg-vazio">Nenhuma função disponível.</p>'}</div>
-<footer>Digite o número e GO, ou toque na linha · MENU volta</footer>`;
+<footer>Digite o número e GO, ou toque na linha · Esc fecha</footer>`;
   for(const b of doc.querySelectorAll('#bbg-keys [data-bbg-setor]'))b.setAttribute('aria-pressed',String(menu.setor===+b.dataset.bbgSetor));
  }
  function roda(code){
   fechaMenu();
+  if(typeof code==='string'&&code.startsWith('@mode:')){
+   app()?.querySelector('[data-tf415-nav="'+code.slice(6)+'"]')?.click();
+   return;
+  }
+  if(typeof code==='string'&&code.startsWith('@action:')){
+   const id=code.slice(8),A=root.TerminalAcoes;
+   if(id!=='@plan'&&id!=='@commands')g(()=>root.TraderTerminalV413?.view('advanced'));
+   if(A?.disponivel?.(id)){A.executar(id);return}
+   const map={'@manage':'[data-ws321-open]','@organize':'[data-tr="org"]','@add':'[data-tr="addp"]','@focus':'[data-tr327-focus]','@plan':'[data-pre328]','@favorite':'.trquick-strip .trquick-chip[aria-pressed]','@commands':'[data-quick-open]','@radar':'[data-radar-picker]','@layout':'[data-auto322-open]','@auto':'[data-t369-auto]'};
+   app()?.querySelector(map[id])?.click();
+   return;
+  }
   g(()=>root.TraderTerminalV413?.view('advanced'));
   if(root.DiarioTerminalTools?.run)root.DiarioTerminalTools.run(code);else g(()=>root.TRM.roda(code));
  }
@@ -94,24 +114,36 @@
   return false;
  }
 
- /* ---------- faixa de teclas ---------- */
+ /* ---------- faixa de teclas + janela independente + densidade Profit Pro ---------- */
  const CHEIA='diario-bbg-cheia';
+ const DENS='diario-term-density';
  const cheia=()=>g(()=>localStorage.getItem(CHEIA)==='1',false);
+ const dens=()=>g(()=>localStorage.getItem(DENS)||'compact','compact');
+ const applyDens=()=>{const d=dens();if(doc.documentElement.dataset.termDensity!==d)doc.documentElement.dataset.termDensity=d};
  function teclas(trm){
+  applyDens();
   let k=trm.querySelector('#bbg-keys');
   if(!k){
    k=el('div',null,'bbg-keys');k.id='bbg-keys';k.setAttribute('role','toolbar');k.setAttribute('aria-label','Mercados e comandos');
    const m=el('button','MENU','bbg-k bbg-menu-k');m.type='button';m.dataset.bbgVoltar='1';m.title='Volta ao Menu de funções (Esc)';k.append(m);
    SETORES.forEach(([nome],i)=>{const b=el('button',nome,'bbg-k bbg-amarela');b.type='button';b.dataset.bbgSetor=i;b.setAttribute('aria-pressed','false');k.append(b)});
    const f=el('form',null,'bbg-cmdw');f.setAttribute('role','search');
-   const inp=el('input',null,'bbg-cmd');inp.id='bbg-cmd';inp.autocomplete='off';inp.spellcheck=false;inp.setAttribute('autocapitalize','characters');inp.setAttribute('aria-label','Linha de comando');inp.placeholder='PETR4 <GO> · WEI · ECO · 3';inp.setAttribute('list','bbg-lista-cmd');
+   const inp=el('input',null,'bbg-cmd');inp.id='bbg-cmd';inp.autocomplete='off';inp.spellcheck=false;inp.setAttribute('autocapitalize','characters');inp.setAttribute('aria-label','Linha de comando');inp.placeholder='PETR4 <GO> · WMAP · ECO · Ctrl+K';inp.setAttribute('list','bbg-lista-cmd');
    const go=el('button','GO','bbg-go');go.type='submit';f.append(inp,go);k.append(f);
+   const dn=el('button','','bbg-k bbg-dens');dn.type='button';dn.dataset.bbgDens='1';dn.title='Alternar densidade (Compacta / Normal / Confortável)';k.append(dn);
+   const wn=el('button','','bbg-k bbg-win');wn.type='button';wn.dataset.bbgWin='1';k.append(wn);
+   const cp=el('button','Link','bbg-k bbg-copy');cp.type='button';cp.dataset.bbgCopy='1';cp.title='Copiar endereço direto (?terminal=1)';k.append(cp);
    const t=el('button','','bbg-k bbg-cheia');t.type='button';t.dataset.bbgCheia='1';k.append(t);
    const dl=el('datalist');dl.id='bbg-lista-cmd';k.append(dl);
   }
   const nav=trm.querySelector('#tf413 .tf415-nav');if(nav){if(k.previousElementSibling!==nav)nav.after(k)}else if(!k.isConnected)trm.prepend(k);
+  const dn=k.querySelector('[data-bbg-dens]');
+  if(dn){const lbl={compact:'Compacta',normal:'Normal',comfortable:'Confortável'}[dens()]||'Compacta';if(dn.textContent!==lbl)dn.textContent=lbl}
+  const wn=k.querySelector('[data-bbg-win]'),cp=k.querySelector('[data-bbg-copy]'),ded=g(()=>root.DiarioTerminalWindow?.isDedicated?.(),false);
+  if(wn){const lbl=ded?'Voltar ao Diário':'Nova janela';if(wn.textContent!==lbl)wn.textContent=lbl;wn.title=ded?'Retornar ao Diário Trader':'Abrir Terminal em janela independente (?terminal=1)'}
+  if(cp)cp.hidden=!ded;
   const t=k.querySelector('[data-bbg-cheia]'),ehCheia=cheia();
-  const fsIco=ehCheia?'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="vertical-align:-2px;margin-right:5px"><path d="M3 3l10 10M13 3L3 13"/></svg>Sair da tela cheia':'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="vertical-align:-2px;margin-right:5px"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>Tela cheia';
+  const fsIco=ehCheia?'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><path d="M3 3l10 10M13 3L3 13"/></svg>Sair':'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>Tela cheia';
   if(t.dataset.bbgState!==(ehCheia?'1':'0')){t.dataset.bbgState=ehCheia?'1':'0';t.innerHTML=fsIco;}
   const dl=k.querySelector('datalist');
   if(!dl.childElementCount&&root.TRM?.FN){for(const [c,d]of Object.entries(root.TRM.FN)){if(typeof d!=='string'||!permitido(c))continue;const o=el('option');o.value=c;o.label=d.split(' · ')[0];dl.append(o)}}
@@ -121,10 +153,9 @@
  const aberto=(tz,ini,fim)=>{const x=hm(tz);return !/Sat|Sun/.test(x.d)&&x.m>=ini&&x.m<fim};
  function status(trm){
   let s=trm.querySelector('#bbg-status');
-  if(!s){s=el('div',null,'bbg-status');s.id='bbg-status';s.setAttribute('role','status');s.append(el('span','','bbg-hora'),el('span','','bbg-b3'),el('span','','bbg-ny'),el('span','','bbg-fontes'),el('span','F2 comando · Esc menu','bbg-dica'));trm.append(s)}
+  if(!s){s=el('div',null,'bbg-status');s.id='bbg-status';s.setAttribute('role','status');s.append(el('span','','bbg-hora'),el('span','','bbg-b3'),el('span','','bbg-ny'),el('span','','bbg-fontes'),el('span','Ctrl+K busca · Esc menu','bbg-dica'));trm.append(s)}
   const [hora,b3,ny,fontes]=s.children;
   const agora=new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'})+' BRT';if(hora.textContent!==agora)hora.textContent=agora;
-  /* v820: mesma fonte da barra de contexto (calendário B3/NYSE com feriados); a conta por horário simples ficou só como reserva. */
   const S=root.DiarioSessoes,sB3=S?S.session('B3').state==='regular':aberto('America/Sao_Paulo',600,1075),sNY=S?S.session('NYSE').state==='regular':aberto('America/New_York',570,960);
   const tb='B3 '+(sB3?'ABERTA':'FECHADA'),tn='NY '+(sNY?'ABERTA':'FECHADA');
   if(b3.textContent!==tb)b3.textContent=tb;b3.className='bbg-b3 '+(sB3?'on':'off');if(ny.textContent!==tn)ny.textContent=tn;ny.className='bbg-ny '+(sNY?'on':'off');
@@ -144,12 +175,15 @@
  const agenda=()=>{if(!fila){fila=true;requestAnimationFrame(monta)}};
 
  doc.addEventListener('click',e=>{
-  const t=e.target.closest?.('[data-bbg-setor],[data-bbg-item],[data-bbg-fecha],[data-bbg-voltar],[data-bbg-cheia]');if(!t)return;
+  const t=e.target.closest?.('[data-bbg-setor],[data-bbg-item],[data-bbg-fecha],[data-bbg-voltar],[data-bbg-cheia],[data-bbg-dens],[data-bbg-win],[data-bbg-copy]');if(!t)return;
   if(t.dataset.bbgSetor!=null){const i=+t.dataset.bbgSetor;menu&&menu.setor===i?fechaMenu():menuSetor(i)}
   else if(t.dataset.bbgItem!=null){const it=menu?.itens[+t.dataset.bbgItem];if(it)roda(it.code)}
   else if(t.dataset.bbgFecha)fechaMenu();
   else if(t.dataset.bbgVoltar){if(menu)fechaMenu();else app()?.querySelector('[data-tf415-nav="HOME"]')?.click()}
   else if(t.dataset.bbgCheia){try{localStorage.setItem(CHEIA,cheia()?'0':'1')}catch{}monta()}
+  else if(t.dataset.bbgDens){const order=['compact','normal','comfortable'],nxt=order[(order.indexOf(dens())+1)%order.length];try{localStorage.setItem(DENS,nxt)}catch{}monta()}
+  else if(t.dataset.bbgWin){const W=root.DiarioTerminalWindow;if(W){W.isDedicated()?W.backToApp():W.open()}}
+  else if(t.dataset.bbgCopy){root.DiarioTerminalWindow?.copyUrl?.()}
  });
  /* linha de comando própria (aparece em Gráficos) */
  doc.addEventListener('submit',e=>{

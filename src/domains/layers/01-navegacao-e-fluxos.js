@@ -16991,18 +16991,41 @@ html.au-aberto,html.au-aberto body{overflow:hidden}
           F.addEventListener("click", O),
           o.appendChild(F));
       }
+      function copyUrl() {
+        const u = new URL(location.pathname, location.origin);
+        u.searchParams.set("terminal", "1");
+        if (window.DIARIO_DEMO) u.searchParams.set("demo", "1");
+        try {
+          navigator.clipboard?.writeText?.(u.href);
+          typeof toast == "function" && toast("Endereço direto do Terminal copiado.");
+        } catch {
+          typeof toast == "function" && toast(u.href);
+        }
+        return u.href;
+      }
+      function backToApp() {
+        const u = new URL(location.pathname, location.origin);
+        if (window.DIARIO_DEMO) u.searchParams.set("demo", "1");
+        location.href = u.href;
+      }
+      window.DiarioTerminalWindow = Object.freeze({
+        open: O,
+        isDedicated: () => j,
+        copyUrl,
+        backToApp,
+      });
       if (j) {
         document.documentElement.classList.add("terminal-window");
         const o = document.createElement("style");
         ((o.textContent =
-          ".terminal-window #mbtn,.terminal-window #fab,.terminal-window #fabm,.terminal-window nav{display:none!important}.terminal-window #app{padding-bottom:12px!important}"),
+          ".terminal-window #mbtn,.terminal-window #fab,.terminal-window #fabm,.terminal-window nav:not(.tf415-nav),.terminal-window #dt393-global-head,.terminal-window #org-side,.terminal-window .v500-rail,.terminal-window .dt393-sidebar,.terminal-window #ctx-barra,.terminal-window #v4-bnav,.terminal-window #bnav,.terminal-window #btop{display:none!important}.terminal-window #app{padding:0!important;margin:0!important;max-width:none!important;width:100vw!important}.terminal-window .trm{width:100vw!important;max-width:none!important;border-radius:0!important}"),
           document.head.appendChild(o));
         const F = render;
         render = function () {
           const N = typeof SESS < "u" && !!SESS?.uid;
           tab = N || window.DIARIO_DEMO ? "term" : "conta";
           const e = F.apply(this, arguments);
-          return ((document.title = "Terminal · Diário Trader"), G(), e);
+          return ((document.title = "Diário Terminal Pro"), G(), e);
         };
       }
       if (window.TraderUI) window.TraderUI.onRender("terminal-desktop-v320", G);
