@@ -25,7 +25,9 @@
   ],
   "alias": {
     "npm:web-push@3.6.7": "./webpush-v1062.mjs",
-    "npm:@supabase/supabase-js@2": "@supabase/supabase-js"
+    "npm:@supabase/supabase-js@2": "@supabase/supabase-js",
+    "npm:@supabase/supabase-js@2.95.0": "@supabase/supabase-js",
+    "npm:fflate@0.8.2": "fflate"
   },
   "d1_databases": [
     {

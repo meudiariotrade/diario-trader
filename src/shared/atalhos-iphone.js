@@ -16,7 +16,8 @@
     return [
       ['Panorama das 07:00 (WhatsApp)', b + 'daily-panorama?token=' + tk + '&turno=manha'],
       ['Panorama das 18:30 (WhatsApp)', b + 'daily-panorama?token=' + tk + '&turno=fechamento'],
-      ['Alerta do checklist (08:40)', b + 'check-morning-status?token=' + tk],
+      // v1063: o alerta do checklist roda na Cloudflare (Worker diario-radar).
+      ['Alerta do checklist (08:40)', 'https://diario-radar.lucianosilva43567.workers.dev/v1/fn/check-morning-status?token=' + tk],
       ['Nota de corretagem (compartilhar PDF)', b + 'inbound-btg-note?token=' + tk],
     ];
   }

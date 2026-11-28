@@ -12,10 +12,22 @@ test('v1054: resposta do Worker sai marcada como Cloudflare',async()=>{
  const r=await w.fetch(URLF,{headers:{apikey:'x'}});
  assert.equal(r.headers.get('x-diario-origem'),'cloudflare');assert.equal((await r.json()).versao,'v563');
 });
-test('v1054: Worker sem chaves (503) cai no Supabase e sai marcada como Supabase',async()=>{
- const {w,chamadas}=ponte(()=>new Response('{}',{status:503}));
+test('v1063: sem reserva — erro do Worker chega ao app e nada vai ao Supabase',async()=>{
+ const {w,chamadas}=ponte(()=>new Response('{"error":"x"}',{status:503}));
  const r=await w.fetch(URLF,{headers:{apikey:'x'}});
- assert.equal(r.headers.get('x-diario-origem'),'supabase');assert.equal(chamadas.length,2);
+ assert.equal(r.status,503);assert.equal(r.headers.get('x-diario-origem'),'cloudflare');
+ assert.equal(chamadas.length,1);assert.ok(chamadas.every(u=>!u.includes('supabase.co')));
+});
+test('v1063: falha de rede do Worker não cai no Supabase',async()=>{
+ const {w,chamadas}=ponte(()=>{throw new TypeError('rede')});
+ await assert.rejects(()=>w.fetch(URLF,{}),/rede/);
+ assert.ok(chamadas.every(u=>!u.includes('supabase.co')));
+});
+test('v1063: push, voz/imagens das aulas e checklist vão para o Worker diario-radar',async()=>{
+ const {w,chamadas}=ponte(()=>new Response('{}',{status:200}));
+ for(const n of ['notificar','aulas-voz','aulas-visuais','check-morning-status'])await w.fetch('https://vdzwydizostutukppcsj.supabase.co/functions/v1/'+n,{method:'POST',body:'{}'});
+ await w.fetch('https://vdzwydizostutukppcsj.supabase.co/functions/v1/conta',{method:'POST',body:'{}'});
+ assert.deepEqual(chamadas,['notificar','aulas-voz','aulas-visuais','check-morning-status'].map(n=>'https://diario-radar.lucianosilva43567.workers.dev/v1/fn/'+n).concat('https://diario-trader.lucianosilva43567.workers.dev/v1/fn/conta'));
 });
 test('v1054: Status do sistema mostra a origem',()=>{
  assert.match(fs.readFileSync('src/domains/core/08-terminal-e-sazonalidade.js','utf8'),/x-diario-origem[\s\S]{0,120}Cloudflare/);

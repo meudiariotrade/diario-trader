@@ -19,6 +19,12 @@
     }
   ],
   "keep_vars": true,
+  "services": [
+    {
+      "binding": "RADAR",
+      "service": "diario-radar"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "HISTORICO",

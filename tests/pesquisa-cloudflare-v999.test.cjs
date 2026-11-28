@@ -21,5 +21,5 @@ test('Pesquisa mantém os oito modos, migra apenas a rota e não altera o layout
  const {MODOS,comando}=await import('../supabase/functions/pesquisa/contrato.ts');
  assert.equal(MODOS.length,8);
  for(const cmd of ['ANALISE ABBV','RESULTADO AAPL','COMPARE AAPL MSFT','TECNICO PETR4','CARTEIRA PETR4 AAPL','AGENDA','MODO PROVA CT1','EXPLIQUE RSI'])assert.ok(MODOS.includes(comando(cmd).modo));
- const src=fs.readFileSync('src/analysis/analises.js','utf8');assert.match(src,/PESQUISA_EDGE\+'\/health'/);assert.match(src,/fetch\(destino,/);
+ const src=fs.readFileSync('src/analysis/analises.js','utf8');assert.doesNotMatch(src,/functions\/v1\/pesquisa/,'v1063: sem reserva no Supabase');assert.match(src,/return PESQUISA_EDGE\}/);assert.match(src,/fetch\(destino,/);
 });

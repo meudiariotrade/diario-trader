@@ -80,6 +80,25 @@ No app:
 - O link do parceiro chama direto a RPC `parceiro_ver` (a função `parceiro-leitura` não existe mais; cada abertura gerava um 404).
 - `insiders` (18 kB) e `movimentos` (≈30 linhas, cache de 10 min no aparelho) continuam lidos do Supabase: volume desprezível.
 
+## v1072 — sem reserva no Supabase (decisão do dono do app)
+
+"Não quero nada no Supabase como reserva." A partir da v1072:
+- **App** (`src/shared/funcoes-cloudflare-v1042.js`): as funções vão só para os Workers; se o Worker falhar,
+  o erro aparece na tela (nada é repetido no Supabase). A **Pesquisa** vai direto ao Worker, sem teste de saúde.
+- **Agendador** (`diario-radar`): se a rotina falhar na Cloudflare, a rodada fica como erro em `agenda_runs_v932`
+  e a próxima rodada tenta de novo.
+- Também saíram do Supabase: `movimentos`, `resumo` (tick), `analise` (pedida pela rotina), `email-semana`,
+  `insiders`, `aulas-voz`, `aulas-visuais`, `check-morning-status` e as ações manuais de `notificar`
+  (ativar/testar push) — todas no Worker `diario-radar` (`/v1/fn/<nome>` para o app).
+- Chamadas de uma função a outra também ficam na Cloudflare (ligações internas `SELF`, `NOTICIAS` e `RADAR`).
+- `movimentos`: no plano gratuito cada execução tem até 50 chamadas externas; em dia muito agitado, o que
+  não couber fica para a rodada seguinte (5 min depois), porque cada alerta só é marcado como enviado depois de sair.
+
+Ficam no Supabase só **Auth (login) e as tabelas/RPC/Storage (dados)**, mais duas funções que estouram o limite
+de processamento do plano gratuito de Workers (10 ms de CPU): `daily-panorama` (desenha a imagem do panorama)
+e `inbound-btg-note` (lê o PDF da nota de corretagem). Rodam só quando você usa os atalhos do iPhone
+ou abre a imagem do panorama de fim de semana no app.
+
 ## Publicação dos Workers
 
 Quem publica os Workers é o **GitHub Actions** (`.github/workflows/cloudflare-*.yml`).
