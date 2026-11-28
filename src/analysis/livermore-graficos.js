@@ -239,6 +239,43 @@
   return close;
  }
 
+ function detectUnadjustedJump(candles){
+  if(!Array.isArray(candles)||candles.length<25)return null;
+  const recent=candles.slice(-120);
+  for(let i=1;i<recent.length;i++){
+   const prev=recent[i-1],cur=recent[i];
+   if(!pos(prev?.c)||!pos(cur?.c))continue;
+   const chg=Math.abs(cur.c/prev.c-1);
+   if(chg>0.25){
+    const avgV=recent.slice(Math.max(0,i-10),i).reduce((a,b)=>a+(b.v||0),0)/Math.max(1,Math.min(10,i));
+    if(!avgV||cur.v<avgV*2.5){
+     return {date:new Date(cur.t).toLocaleDateString('pt-BR'),pct:Number(((cur.c/prev.c-1)*100).toFixed(1))};
+    }
+   }
+  }
+  return null;
+ }
+
+ function calcRvol(candles){
+  if(!Array.isArray(candles)||candles.length<21)return null;
+  const lastV=candles.at(-1)?.v;
+  const prev20=candles.slice(-21,-1).map(b=>b.v).filter(v=>ok(v)&&v>0);
+  if(!ok(lastV)||!prev20.length)return null;
+  const avg=prev20.reduce((a,b)=>a+b,0)/prev20.length;
+  return avg>0?Number((lastV/avg).toFixed(2)):null;
+ }
+
+ function weeklySlopeLabel(candles){
+  const eng=getEngine();
+  if(!eng||candles.length<65)return '';
+  const w=eng.aggregateWeekly(candles);
+  if(w.length<13)return '';
+  const cur=eng.sma(w,10,w.length-1),prev=eng.sma(w,10,w.length-4);
+  if(!pos(cur)||!pos(prev))return '';
+  const diff=(cur-prev)/prev;
+  return diff>0.006?' (subindo)':diff<-0.006?' (caindo)':' (lateral)';
+ }
+
  function buildOperationalSynthesis(ticker,analysisInput,rawCandles,tf='1d'){
   const candles=normalizeBars(rawCandles);
   const both=examineBoth(candles);
@@ -268,11 +305,14 @@
   const obvResumo=obvBuy&&!obvSell?'OBV apoia a pressão compradora (sem equivaler isoladamente a prova de fluxo institucional)'
    :obvSell&&!obvBuy?'OBV antecipa/confirma pressão vendedora (sem equivaler isoladamente a prova de fluxo institucional)'
    :'OBV neutro ou divergente nos dois sentidos, exigindo confirmação do preço por fechamento';
+  const rvol=pos(met.rvol)?met.rvol:calcRvol(candles);
+  const rvolTxt=pos(rvol)?(rvol>=1.3?`volume relativo forte (${fmt(rvol,2)}x a média, valida rompimentos)`:rvol<0.85?`volume relativo fraco (${fmt(rvol,2)}x a média, eleva risco de falso rompimento)`:`volume relativo na média (${fmt(rvol,2)}x)`):'';
+  const splitAlert=detectUnadjustedJump(candles);
 
   const cenarios={
    comprador:{
     titulo:'Cenário Comprador',
-    gatilho:'Fechamento acima de '+fmt(resTrigger)+' (ou defesa em pullback sobre suporte/polaridade com retomada)',
+    gatilho:'Fechamento acima de '+fmt(resTrigger)+' com volume acima da média (RVOL ≥ 1,3x), ou defesa em pullback sobre suporte/polaridade com retomada',
     alvo:buyTarget?'Projeção condicional em '+fmt(buyTarget)+(projAlta?.levels?.[1]?' e '+fmt(projAlta.levels[1].price):''):'Próxima resistência estrutural relevante',
     invalidacao:buyInvalid?'Perda por fechamento abaixo de '+fmt(buyInvalid):'Perda do último fundo confirmado'
    },
@@ -284,7 +324,7 @@
    },
    vendedor:{
     titulo:'Cenário Vendedor',
-    gatilho:'Fechamento abaixo de '+fmt(supTrigger)+' (ou rejeição em pullback na resistência/polaridade rompida)',
+    gatilho:'Fechamento abaixo de '+fmt(supTrigger)+' com expansão de volume (RVOL ≥ 1,3x), ou rejeição em pullback na resistência/polaridade rompida',
     alvo:sellTarget?'Projeção condicional em '+fmt(sellTarget)+(projBaixa?.levels?.[1]?' e '+fmt(projBaixa.levels[1].price):''):'Próximo suporte estrutural relevante',
     invalidacao:sellInvalid?'Recuperação por fechamento acima de '+fmt(sellInvalid):'Superação do último topo confirmado'
    }
@@ -294,14 +334,15 @@
   const fracText=frac.summary||'fractalidade em avaliação';
   const phaseText=ic.phase==='retomada'?'retomada confirmada por fechamento':ic.phase==='impulso'?'movimento de impulso':ic.phase==='correcao'?'movimento corretivo':'estrutura em definição';
   const topConf=confluencias[0];
-  const fechamento=`Em ${ticker||'Ativo'} (${String(tf||'1d').toUpperCase()}), o último fechamento em ${fmt(close)} mantém tendência primária ${trendLabel}, ${phaseText} e ${fracText.toLowerCase()}. `+
-   `Nas médias (MM20 em ${fmt(met.sma20)}, MM50 em ${fmt(met.sma50)}, MM200 em ${fmt(met.sma200)}), ${obvResumo.toLowerCase()}, com IFR14 em ${fmt(met.rsi14,1)}. `+
+  const fechamento=(splitAlert?`Atenção: variação abrupta de ${fmt(splitAlert.pct,1)}% em ${splitAlert.date} sem volume proporcional (possível evento corporativo/desdobramento não ajustado — conferir gráfico antes de usar Fibonacci). `:'')+
+   `Em ${ticker||'Ativo'} (${String(tf||'1d').toUpperCase()}), o último fechamento em ${fmt(close)} mantém tendência primária ${trendLabel}, ${phaseText} e ${fracText.toLowerCase()}. `+
+   `Nas médias (MM20 em ${fmt(met.sma20)}, MM50 em ${fmt(met.sma50)}, MM200 em ${fmt(met.sma200)}), ${obvResumo.toLowerCase()}, com IFR14 em ${fmt(met.rsi14,1)}${rvolTxt?' e '+rvolTxt:''}. `+
    (topConf?`A confluência mais próxima concentra ${topConf.fatores.join(', ')} na faixa de ${fmt(topConf.faixa[0])} a ${fmt(topConf.faixa[1])}. `:'')+
    (pol?`${pol.kind} em ${fmt(pol.price)}. `:'')+
    `Pelo lado comprador, fechamento acima de ${fmt(resTrigger)} libera projeção para ${buyTarget?fmt(buyTarget):'o topo seguinte'} (invalidação abaixo de ${fmt(buyInvalid||supTrigger)}). `+
    `Pelo lado vendedor, perda fechada de ${fmt(supTrigger)} abre cenário baixista rumo a ${sellTarget?fmt(sellTarget):'o suporte seguinte'} (invalidação acima de ${fmt(sellInvalid||resTrigger)}).`;
 
-  return {ticker:ticker||'',tf,price:close,confluencias,cenarios,fechamento,polaridade:pol,fractality:frac,projAlta,projBaixa,obvResumo};
+  return {ticker:ticker||'',tf,price:close,confluencias,cenarios,fechamento,polaridade:pol,fractality:frac,projAlta,projBaixa,obvResumo,rvol,splitAlert};
  }
 
  function chartReading(kind,ticker,x,candles){
@@ -311,24 +352,29 @@
   if(kind==='trend'){
    const pos20=pos(met.sma20)?(close>=met.sma20?'acima':'abaixo')+' da MM20 ('+fmt(met.sma20)+')':'sem MM20';
    const pos200=pos(met.sma200)?(close>=met.sma200?'acima':'abaixo')+' da MM200 ('+fmt(met.sma200)+')':'sem MM200';
-   const sem=pos(met.sma10w)&&pos(met.sma40w)?` No semanal, MM10 em ${fmt(met.sma10w)} e MM40 em ${fmt(met.sma40w)}.`:'';
+   const wSlope=weeklySlopeLabel(candles);
+   const sem=pos(met.sma10w)?` No semanal, MM10 em ${fmt(met.sma10w)}${wSlope}`+(pos(met.sma40w)?` e MM40 em ${fmt(met.sma40w)}.`:'.'):'';
+   const rvol=pos(met.rvol)?met.rvol:calcRvol(candles);
+   const rvolPart=pos(rvol)?` O volume relativo está em ${fmt(rvol,2)}x a média de 20 pregões.`:'';
    const obvBuy=!!both?.buy?.metrics?.obvConfirmed,obvSell=!!both?.sell?.metrics?.obvConfirmed;
    const obvTxt=obvSell&&!obvBuy?'o OBV pressiona para baixo e pode antecipar perda de suporte, sem provar isoladamente fluxo institucional'
     :obvBuy&&!obvSell?'o OBV acompanha a pressão compradora, sem provar isoladamente fluxo institucional'
     :'o OBV segue sem rompimento decisivo e pede confirmação do preço';
-   return `${ticker} fechou em ${fmt(close)}, ${pos20} e ${pos200}, com MM50 em ${fmt(met.sma50)} e IFR14 em ${fmt(met.rsi14,1)}.${sem} `+
+   return `${ticker} fechou em ${fmt(close)}, ${pos20} e ${pos200}, com MM50 em ${fmt(met.sma50)} e IFR14 em ${fmt(met.rsi14,1)}.${sem}${rvolPart} `+
     `Na leitura combinada de tendência e volume, ${frac.summary?.toLowerCase()||'o alinhamento segue em avaliação'} e ${obvTxt}. `+
     `Isso define o terreno bilateral: sustentação acima da MM20 preserva o ritmo comprador, enquanto perda da MM20 com OBV cedendo aumenta a chance de aceleração vendedora. `+
     `Confirmação compradora exige fechamento firme acima da média curta; invalidação do lado comprador e gatilho de pressão vendedora passam pela perda das médias com aumento de volume.`;
   }
   if(kind==='retracement'){
    const r=fib.retracement;
-   if(!r)return `Ainda não há perna macro confirmada nos pavios fechados de ${ticker} para ancorar retração de Fibonacci sem distorção. Sem amplitude dominante validada, evita-se forçar níveis artificiais; o próximo passo é aguardar pivôs A e B confirmados para mapear defesa e polaridade nos dois sentidos.`;
+   const jump=detectUnadjustedJump(candles);
+   const jumpWarn=jump?` Alerta de série: salto de ${fmt(jump.pct,1)}% em ${jump.date} sem volume proporcional — confirmar se houve desdobramento/evento corporativo não ajustado antes de operar os níveis.`:'';
+   if(!r)return `Ainda não há perna macro confirmada nos pavios fechados de ${ticker} para ancorar retração de Fibonacci sem distorção. Sem amplitude dominante validada, evita-se forçar níveis artificiais; o próximo passo é aguardar pivôs A e B confirmados para mapear defesa e polaridade nos dois sentidos.${jumpWarn}`;
    const def=r.defenseZone||[];
    const lv=r.levels.map(l=>l.label+' ('+fmt(l.price)+')').join(', ');
    return `A perna dominante de ${r.direction} foi ancorada nos pavios reais de A (${fmt(r.anchors.A.price)}) a B (${fmt(r.anchors.B.price)}), demarcando retrações em ${lv}`+(r.anchors.C?` e ponto C em ${fmt(r.anchors.C.price)} (${fmt(r.depthPct,1)}% de correção).`:'.')+
     ` A zona de defesa entre 61,8% e 78,6% concentra-se de ${fmt(def[0])} a ${fmt(def[1])}`+(r.inDefenseZone?', região onde o preço testa equilíbrio agora.':', funcionando como último filtro antes da reversão estrutural.')+
-    ` Se houver defesa nessa faixa, abre-se oportunidade condicional a favor da perna original; se perder a zona de defesa por fechamento, o fluxo tende a migrar para a ponta oposta até a origem A (${fmt(r.anchors.A.price)}).`;
+    ` Se houver defesa nessa faixa, abre-se oportunidade condicional a favor da perna original; se perder a zona de defesa por fechamento, o fluxo tende a migrar para a ponta oposta até a origem A (${fmt(r.anchors.A.price)}).${jumpWarn}`;
   }
   if(kind==='projection'){
    const p=fib.projection;

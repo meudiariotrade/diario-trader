@@ -351,11 +351,12 @@
       const anosObj=cnpj&&emps[cnpj]?.a;
       if(!anosObj)continue;
       const anos=Object.keys(anosObj).map(Number).filter(Number.isFinite).sort((a,b)=>a-b).slice(-5);
+      const acoesAtual=Number(anosObj[String(anos.at(-1))]?.acoes)||Number(r.total_acoes)||(Number(r.valor_mercado_brl)>0&&Number(r.preco_referencia)>0?Number(r.valor_mercado_brl)/Number(r.preco_referencia):0);
       const hist=[];
       for(const ano of anos){
        const rec=anosObj[String(ano)];
        const dvd=Number(rec?.dvd);
-       const acoes=Number(rec?.acoes)||Number(r.total_acoes)||(Number(r.valor_mercado_brl)>0&&Number(r.preco_referencia)>0?Number(r.valor_mercado_brl)/Number(r.preco_referencia):0);
+       const acoes=acoesAtual>0?acoesAtual:Number(rec?.acoes);
        if(Number.isFinite(dvd)&&dvd>=0&&Number.isFinite(acoes)&&acoes>0){
         hist.push({ano,dpa:dvd/acoes});
        }
