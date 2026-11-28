@@ -78,3 +78,26 @@ test('v1080: navegação ganha só a sub-aba Estúdio e o pacote inclui o módul
  assert.match(nav,/\["estd", "Estúdio"\]/);
  assert.ok(JSON.stringify(JSON.parse(fs.readFileSync('release.config.json','utf8'))).includes('src/studies/central-pratica.js'));
 });
+
+test('v1081: PowerPoint editável sob demanda, com licença e publicado como arquivo estático',()=>{
+ const rel=JSON.parse(fs.readFileSync('release.config.json','utf8'));
+ assert.ok(rel.coreExtra.includes('pptxgen.bundle.js')&&rel.coreExtra.includes('LICENSE-pptxgenjs.txt'));
+ assert.match(fs.readFileSync('LICENSE-pptxgenjs.txt','utf8'),/MIT/);
+ assert.match(fs.readFileSync('pptxgen.bundle.js','utf8').slice(0,80),/PptxGenJS 3\.12\.0/);
+ const src=fs.readFileSync('src/studies/central-pratica.js','utf8');
+ assert.match(src,/carregarScript\('pptxgen\.bundle\.js','PptxGenJS'\)/,'carregado só ao exportar');
+ assert.match(src,/\['pptx','PowerPoint editável'\]/);
+});
+test('v1081: imagem anexada é reduzida no aparelho e a IA lê só o que é legível',()=>{
+ const app=fs.readFileSync('src/studies/central-pratica.js','utf8'),fn=fs.readFileSync('supabase/functions/conhecimento-ia/index.ts','utf8');
+ assert.match(app,/Math\.min\(1,1280\/Math\.max/);assert.match(app,/url\.length>1100000/);
+ assert.match(fn,/Extraia SOMENTE o que é legível/);assert.match(fn,/Não invente valores/);
+});
+test('v1081: sumário dos livros fica no Diário sincronizado e vira um botão por capítulo',()=>{
+ const app=fs.readFileSync('src/studies/central-pratica.js','utf8');
+ assert.match(app,/p\.sumarios=p\.sumarios\|\|\{\}/);assert.match(app,/data-cp-cap=/);
+});
+test('v1081: Estudos remonta sem empilhar uma segunda página (tela única)',()=>{
+ const nav=fs.readFileSync('src/domains/layers/02-carteira-e-terminal.js','utf8');
+ assert.match(nav,/querySelectorAll\(":scope > \[data-dt393-pagina\]"\)\.forEach\(\(x\) => x\.remove\(\)\)/);
+});

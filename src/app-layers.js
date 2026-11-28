@@ -24802,6 +24802,10 @@ try {
                 term: Nt,
               },
               l = r.createElement("div");
+            /* v1081: tela única — se uma montagem anterior foi interrompida antes de marcar o #app,
+               remove a página antiga em vez de empilhar uma segunda cópia (sub-abas duplicadas). */
+            t.querySelectorAll(":scope > [data-dt393-pagina]").forEach((x) => x.remove());
+            l.dataset.dt393Pagina = "1";
             if (
               ((l.innerHTML = d[tab]()), t.appendChild(l), tab === "estudos")
             ) {
@@ -47168,12 +47172,12 @@ async function gerar(params){
  const at=await token();const c=typeof cfg==='function'?cfg():null;if(!c)throw Error('Configure o acesso à conta.');
  ctrl?.abort();ctrl=new AbortController();
  const r=await fetch(c.url+'/functions/v1/conhecimento-ia',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+at},
-  body:JSON.stringify({acao:'material',tipo:params.tipo,nivel:params.nivel,tema:params.tema||'',entrada:params.entrada||'',obra:params.obra||'',formato:params.formato||''}),signal:AbortSignal.any?AbortSignal.any([ctrl.signal,AbortSignal.timeout(65000)]):ctrl.signal});
+  body:JSON.stringify({acao:'material',tipo:params.tipo,nivel:params.nivel,tema:params.tema||'',entrada:params.entrada||'',obra:params.obra||'',formato:params.formato||'',...(params.imagem?{imagem:params.imagem}:{})}),signal:AbortSignal.any?AbortSignal.any([ctrl.signal,AbortSignal.timeout(65000)]):ctrl.signal});
  const j=await r.json().catch(()=>({}));
  if(!r.ok)throw Error(j.erro||j.error||'Não foi possível gerar agora.');
  return normaliza(j.resultado,{...params,fontes:j.fontes});
 }
-async function idDe(p){const b=new TextEncoder().encode(JSON.stringify([p.tipo,p.nivel,p.tema||'',p.entrada||'',p.obra||'',p.formato||'']));
+async function idDe(p){const b=new TextEncoder().encode(JSON.stringify([p.tipo,p.nivel,p.tema||'',p.entrada||'',p.obra||'',p.formato||'',p.imagem||'']));
  const h=new Uint8Array(await crypto.subtle.digest('SHA-256',b));return [...h].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('')}
 
 /* ---------- biblioteca pessoal (Cloudflare privado + cópia offline) ---------- */
@@ -47222,6 +47226,32 @@ async function exportarPng(m,fmt){const k=K();
   m.fatos.length?['Fatos',m.fatos.slice(0,3).join(' · '),fmt==='story'?6:3]:null,m.cenarios.length?['Cenários',m.cenarios.map(c=>c.nome+': '+c.condicao).join(' · '),fmt==='story'?7:3]:null,
   m.impactos.length&&fmt!=='quad'?['Possíveis impactos',m.impactos.map(i=>i.mercado+': '+i.efeito).join(' · '),4]:null].filter(Boolean)},fmt);
  return k.salvarCanvas(cv,'diario-trader-'+(m.id||'material').slice(0,12)+'-'+fmt+'.png',m.titulo)}
+async function carregarScript(src,global){if(w[global])return w[global];await new Promise((ok,err)=>{const s=d.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>err(Error('Não consegui carregar '+src+'.'));d.head.appendChild(s)});if(!w[global])throw Error('Biblioteca indisponível.');return w[global]}
+/* v1081: apresentação PPTX editável (PptxGenJS, MIT), gerada no aparelho; textos, mapa e cenários são objetos editáveis. */
+async function exportarPptx(m){
+ const P=await carregarScript('pptxgen.bundle.js','PptxGenJS'),pres=new P();pres.layout='LAYOUT_16x9';pres.author='Diário Trader';pres.company='Diário Trader';pres.title=m.titulo;
+ const F='Arial',BG='0E1420',AM='FBBF24',TX='E2E8F0',MU='94A3B8';
+ const base=(kicker,titulo)=>{const sl=pres.addSlide();sl.background={color:BG};sl.addShape(pres.ShapeType.rect,{x:0.5,y:0.42,w:0.5,h:0.05,fill:{color:AM},line:{color:AM}});
+  sl.addText(String(kicker||'').toUpperCase(),{x:0.5,y:0.55,w:9,h:0.3,fontFace:F,fontSize:10,bold:true,color:MU});
+  sl.addText(titulo||'',{x:0.5,y:0.85,w:9,h:0.9,fontFace:F,fontSize:26,bold:true,color:'FFFFFF',valign:'top',fit:'shrink'});
+  sl.addText('Diário Trader · Central de Aprendizado',{x:0.5,y:5.2,w:6,h:0.3,fontFace:F,fontSize:9,color:'64748B'});return sl};
+ const corpo=(sl,t,y)=>sl.addText(t||'',{x:0.5,y:y||1.85,w:9,h:3.2,fontFace:F,fontSize:16,color:TX,valign:'top',fit:'shrink',paraSpaceAfter:6});
+ corpo(base(TIPOS[m.tipo]||'Central de Aprendizado',m.titulo),m.resumo);
+ for(const [i,s] of m.slides.entries())corpo(base('Slide '+(i+1),s.titulo||m.titulo),s.texto);
+ if(m.fatos.length||m.interpretacoes.length||m.hipoteses.length){const sl=base('Leitura','Fatos, interpretações e hipóteses');
+  [['FATOS',m.fatos],['INTERPRETAÇÕES',m.interpretacoes],['HIPÓTESES',m.hipoteses]].forEach(([t,l],k)=>{sl.addText([{text:t,options:{bold:true,color:AM,fontSize:11,breakLine:true}}].concat(l.slice(0,4).map(x=>({text:x,options:{bullet:true,color:TX,fontSize:12,breakLine:true}}))),{x:0.5+k*3.05,y:1.85,w:2.9,h:3.2,fontFace:F,valign:'top',fit:'shrink'})})}
+ if(m.mapa.ramos.length){const sl=base('Mapa mental',m.mapa.centro),cx=5,cy=3.35,R=m.mapa.ramos,meio=Math.ceil(R.length/2);
+  R.forEach((r,i)=>{const esq=i<meio,idx=esq?i:i-meio,n=esq?meio:R.length-meio,x=esq?0.5:7.0,y=cy-((n-1)/2)*0.95+idx*0.95-0.35;
+   sl.addShape(pres.ShapeType.line,{x:esq?x+2.5:cx+0.95,y:Math.min(y+0.35,cy),w:esq?cx-0.95-(x+2.5):x-(cx+0.95),h:Math.abs(y+0.35-cy)||0.01,line:{color:'5B8FB9',width:1.25},flipV:(y+0.35)>cy?false:true});
+   sl.addText([{text:r[0],options:{bold:true,color:'F1F5F9',fontSize:12,breakLine:true}},{text:r[1]||'',options:{color:MU,fontSize:10}}],{x,y,w:2.5,h:0.7,fontFace:F,shape:pres.ShapeType.roundRect,rectRadius:0.08,fill:{color:'16202F'},line:{color:'2B3A52'},valign:'middle',margin:6})});
+  sl.addText(m.mapa.centro,{x:cx-0.95,y:cy-0.32,w:1.9,h:0.64,fontFace:F,fontSize:14,bold:true,color:'1B1204',align:'center',valign:'middle',shape:pres.ShapeType.roundRect,rectRadius:0.08,fill:{color:AM},line:{color:AM}})}
+ if(m.cenarios.length){const sl=base('Cenários condicionais','Mapa de cenários');
+  const rows=[[{text:'Cenário',options:{bold:true,color:AM}},{text:'Condição',options:{bold:true,color:AM}},{text:'Possíveis efeitos',options:{bold:true,color:AM}},{text:'O que invalida',options:{bold:true,color:AM}}]].concat(m.cenarios.map(c=>[c.nome,c.condicao,c.efeitos,c.invalidacao||'—'].map(t=>({text:t,options:{color:TX}}))));
+  sl.addTable(rows,{x:0.5,y:1.85,w:9,colW:[1.8,2.4,2.8,2.0],fontFace:F,fontSize:11,border:{type:'solid',color:'2B3A52',pt:0.75},fill:{color:'111827'},valign:'top'})}
+ if(m.quiz.length){const sl=base('Revisão','Questionário');sl.addText(m.quiz.slice(0,4).map((q,i)=>({text:(i+1)+'. '+q[0]+'  (resposta: '+q[1][q[2]]+')',options:{color:TX,fontSize:12,breakLine:true,paraSpaceAfter:6}})),{x:0.5,y:1.85,w:9,h:3.2,fontFace:F,valign:'top',fit:'shrink'})}
+ const blob=await pres.write({outputType:'blob'}),nome='diario-trader-'+(m.id||'material').slice(0,12)+'.pptx',file=new File([blob],nome,{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:m.titulo});return}}catch(e){if(e&&e.name==='AbortError')return}
+ const a=d.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;d.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 async function carregarPdfLib(){if(w.PDFLib)return w.PDFLib;await new Promise((ok,err)=>{const s=d.createElement('script');s.src='pdf-lib.min.js';s.onload=ok;s.onerror=()=>err(Error('Não consegui carregar o gerador de PDF.'));d.head.appendChild(s)});return w.PDFLib}
 async function exportarPdf(m){
  const P=await carregarPdfLib(),pdf=await P.PDFDocument.create(),k=K();
@@ -47278,8 +47308,8 @@ function vistaMaterial(m,o={}){
    '<button type="button" data-cp-exp="1">'+ic('baixar',16)+' Exportar</button>'+
    '<button type="button" data-cp-link="1">'+ic('prox',16)+' Compartilhar link</button></div>'+
    '<div class="ca-export" hidden data-cp-aprof-box="1"><b>Aprofundar um tópico</b><div class="ca-chips">'+m.mapa.ramos.concat(m.conceitos.map(c=>[c[0]])).slice(0,10).map(r=>'<button type="button" data-cp-aprofundar="'+esc(r[0])+'">'+esc(r[0])+'</button>').join('')+'</div><small>Gera um novo material salvo na sua biblioteca.</small></div>'+
-   '<div class="ca-export" hidden data-cp-exp-box="1"><b>Exportar</b><div class="ca-chips">'+[['story','Vertical 9:16'],['quad','Quadrada 1:1'],['retrato','Retrato 4:5'],['wide','Horizontal 16:9'],['mapa','Mapa mental'],['pdf','PDF (slides)']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+n+'</button>').join('')+
-   '</div><small>Leva só o conteúdo educativo e a marca Diário Trader. Apresentação PPTX editável não está disponível no aparelho; use o PDF.</small></div>')+
+   '<div class="ca-export" hidden data-cp-exp-box="1"><b>Exportar</b><div class="ca-chips">'+[['story','Vertical 9:16'],['quad','Quadrada 1:1'],['retrato','Retrato 4:5'],['wide','Horizontal 16:9'],['mapa','Mapa mental'],['pdf','PDF (slides)'],['pptx','PowerPoint editável']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+n+'</button>').join('')+
+   '</div><small>Leva só o conteúdo educativo e a marca Diário Trader. O PowerPoint sai com textos, mapa e tabela editáveis.</small></div>')+
  '</div>';
 }
 function slidesDe(m){return [{k:TIPOS[m.tipo]||'Central de Aprendizado',t:m.titulo,b:m.resumo,capa:true}].concat(m.slides.map((s,i)=>({k:'SLIDE '+(i+1),t:s.titulo||m.titulo,b:s.texto})),
@@ -47336,13 +47366,14 @@ function vistaEstudio(){
  if(ST.secao==='criar')corpo='<div class="ca-card"><small>PERGUNTA, TEMA OU TEXTO</small><textarea class="cp-in" data-cp-pergunta="1" rows="5" maxlength="6000" placeholder="Ex.: Como a Selic afeta o dólar? Cole também um texto ou o conteúdo de uma notícia."></textarea>'+
   '<div class="ca-chips">'+['Como a Selic afeta o dólar?','Qual a diferença entre CPI e PCE?','Explique a ata do Fed','O que é curva de juros invertida?'].map(x=>'<button type="button" data-cp-exemplo="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div></div>'+
   '<div class="ca-card"><small>FORMATO PRINCIPAL</small><div class="ca-chips">'+FORMATOS.map(f=>'<button type="button" data-cp-formato="'+esc(f)+'" class="'+(ST.formato===f?'on':'')+'">'+esc(f)+'</button>').join('')+'</div></div>'+nivelSel()+
+  '<div class="ca-card"><small>IMAGEM, GRÁFICO OU PRINT (OPCIONAL)</small><label class="cp-anexo"><input type="file" accept="image/png,image/jpeg,image/webp" data-cp-imagem="1"><span>'+ic('baixar',16)+(ST.imagem?' Trocar imagem':' Anexar imagem')+'</span></label>'+(ST.imagem?'<div class="cp-thumb"><img src="'+ST.imagem+'" alt="Imagem anexada"><button type="button" data-cp-tirar-img="1">Remover</button></div>':'')+'<small class="ca-nota">A IA lê só o que estiver legível (textos, eixos, números) e não inventa valores.</small></div>'+
   '<button type="button" class="ca-btn-prim cp-gerar" data-cp-gerar="1">'+ic('ok',16)+' Criar material</button>'+
-  '<p class="ca-nota">Cada material inclui resumo, slides, mapa mental, flashcards e questionário; o formato escolhido recebe prioridade. Imagens e gráficos anexados ainda não são lidos pelo Estúdio: descreva-os em texto.</p>';
+  '<p class="ca-nota">Cada material inclui resumo, slides, mapa mental, flashcards e questionário; o formato escolhido recebe prioridade. A imagem anexada é reduzida no aparelho antes do envio e não é guardada.</p>';
  else if(ST.secao==='livros'){
   if(!ST.obras&&!ST.carregando)setTimeout(()=>carregarObras(),0);
-  corpo='<p class="ca-nota">As aulas usam somente os trechos que você importou no Cérebro IA. O Cérebro guarda trechos, não o sumário dos livros: informe o capítulo ou tópico que quer estudar. Nada é inventado; se faltar material, a aula diz o que não cobre.</p>'+
+  corpo='<p class="ca-nota">As aulas usam somente os trechos que você importou no Cérebro IA. Cadastre o sumário de cada livro (um capítulo por linha) para gerar uma aula por capítulo. Nada é inventado; se faltar material, a aula diz o que não cobre.</p>'+
    (ST.obras&&ST.obras.length?'<div class="cp-lista">'+ST.obras.map((o,i)=>'<div class="cp-item cp-obra"><div><b>'+esc(o.titulo_obra)+'</b><span class="cp-meta">'+esc([o.autor,(o.categoria||'').replace(/_/g,' '),o.blocos+' trechos'].filter(Boolean).join(' · '))+'</span>'+
-    '<input class="cp-in" data-cp-topico="'+i+'" maxlength="160" placeholder="Capítulo ou tópico (opcional)" aria-label="Capítulo ou tópico de '+esc(o.titulo_obra)+'"></div><button type="button" data-cp-obra="'+i+'">Gerar aula</button></div>').join('')+'</div>':
+    capitulosHtml(o,i)+'<input class="cp-in" data-cp-topico="'+i+'" maxlength="160" placeholder="Outro tópico (opcional)" aria-label="Tópico de '+esc(o.titulo_obra)+'"></div><button type="button" data-cp-obra="'+i+'">Gerar aula</button></div>').join('')+'</div>':
     '<p class="ca-nota">'+(ST.carregando?'Carregando seus livros…':logado()?'Nenhum livro no Cérebro ainda. Importe em Estudos › Cérebro IA.':'Entre na sua conta para ver seus livros.')+'</p>');
  }else{
   if(!ST.indice&&!ST.carregando)setTimeout(()=>carregarIndice().then(()=>repinta()).catch(()=>{}),0);
@@ -47359,6 +47390,11 @@ function vistaEstudio(){
  return '<div class="ca-root" role="region" aria-label="Estúdio de conhecimento"><div class="ca-head"><small>ESTUDOS / ESTÚDIO</small><div class="ca-h" role="heading" aria-level="2">Estúdio de conhecimento</div><p>Pergunte, cole um texto ou escolha um livro do Cérebro e transforme em mapa, slides, cards, cenários, flashcards e questionário.</p></div>'+
   '<div class="ca-chips" role="group" aria-label="Seções do Estúdio">'+segs.map(([id,n])=>'<button type="button" data-cp-secao="'+id+'" class="'+(ST.secao===id?'on':'')+'" aria-pressed="'+(ST.secao===id)+'">'+n+'</button>').join('')+'</div>'+aviso()+corpo+'</div>';
 }
+/* v1081: sumário informado pelo usuário (um capítulo por linha), guardado no Diário sincronizado. */
+function sumarios(){const p=w.CentralAprendizado&&w.CentralAprendizado.progresso();if(!p)return {};p.sumarios=p.sumarios||{};return p.sumarios}
+function capitulosHtml(o,i){const caps=sumarios()[o.titulo_obra]||[];
+ return (caps.length?'<div class="ca-chips cp-caps" role="group" aria-label="Capítulos">'+caps.map((c,k)=>'<button type="button" data-cp-cap="'+i+':'+k+'">'+esc(c)+'</button>').join('')+'</div>':'')+
+  '<details class="cp-sumario"><summary>'+(caps.length?'Editar sumário ('+caps.length+' capítulos)':'Cadastrar sumário')+'</summary><textarea class="cp-in" data-cp-sum="'+i+'" rows="5" maxlength="4000" placeholder="Capítulo 1 — Introdução&#10;Capítulo 2 — ...">'+esc(caps.join('\n'))+'</textarea><button type="button" data-cp-sum-salvar="'+i+'">Salvar sumário</button></details>'}
 async function carregarObras(){
  if(!logado()){repinta();return}
  ST.carregando='Carregando seus livros…';repinta();
@@ -47379,7 +47415,7 @@ async function executar(params,voltar){
  catch(e){if(e&&e.name==='AbortError'){ST.carregando='';return}ST.erro=e.message||'Não foi possível gerar agora.'}
  ST.carregando='';repinta();try{d.querySelector('.ca-root')?.scrollIntoView({block:'start'})}catch(_){}}
 d.addEventListener('click',async e=>{
- const b=e.target.closest&&e.target.closest('[data-cp-nivel],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-aurea],[data-cp-exp],[data-cp-png],[data-cp-link]');
+ const b=e.target.closest&&e.target.closest('[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-aurea],[data-cp-exp],[data-cp-png],[data-cp-link]');
  if(!b)return;const pub=!!b.closest('.cp-publico');if(!pub&&!['econ','estd'].includes(esv()))return;
  const ds=b.dataset,m=pub?w.__cpPublico:ST.material,voltar=esv()==='econ'?'pratica':'estd';
  const rp=()=>pub?pintaPublico():repinta();
@@ -47388,8 +47424,9 @@ d.addEventListener('click',async e=>{
   if(ds.cpSecao){ST.secao=ds.cpSecao;ST.erro='';rp();return}
   if(ds.cpExemplo){const t=d.querySelector('[data-cp-pergunta]');if(t)t.value=ds.cpExemplo;return}
   if(ds.cpFormato){ST.formato=ds.cpFormato;d.querySelectorAll('[data-cp-formato]').forEach(x=>x.classList.toggle('on',x===b));return}
-  if(ds.cpGerar){const q=(d.querySelector('[data-cp-pergunta]')?.value||'').trim();if(q.length<3){ST.erro='Escreva uma pergunta ou cole um texto.';rp();return}
-   return executar({tipo:'estudio',nivel:ST.nivel,tema:q.length<=400?q:q.slice(0,120),entrada:q.length>400?q:'',formato:ST.formato},'estd')}
+  if(ds.cpGerar){const q=(d.querySelector('[data-cp-pergunta]')?.value||'').trim();if(q.length<3&&!ST.imagem){ST.erro='Escreva uma pergunta, cole um texto ou anexe uma imagem.';rp();return}
+   const img=ST.imagem;ST.imagem=null;return executar({tipo:'estudio',nivel:ST.nivel,tema:(q||'Explique a imagem anexada').length<=400?(q||'Explique a imagem anexada'):q.slice(0,120),entrada:q.length>400?q:'',formato:ST.formato,...(img?{imagem:img}:{})},'estd')}
+  if(ds.cpTirarImg){ST.imagem=null;rp();return}
   if(ds.cpEvento!=null){const ev=ST._evs&&ST._evs[Number(ds.cpEvento)];if(!ev)return;const f=fase(ev);
    const ent=['Evento: '+ev.t+(ev.orig?' ('+ev.orig+')':''),'País: '+(ev.p||''),'Data e hora (Brasília): '+hora(ev.em),ev.per?'Período: '+ev.per:'',ev.proj?'Projeção: '+ev.proj:'',ev.ant?'Anterior: '+ev.ant:'',valorEvento(ev)?'Divulgado: '+valorEvento(ev):'Ainda não divulgado.','Momento atual: '+({antes:'antes da divulgação',durante:'logo após a divulgação',depois:'depois da divulgação'})[f]+'.'].filter(Boolean).join('\n');
    return executar({tipo:'evento',nivel:ST.nivel,tema:ev.t,entrada:ent,fonte:'Agenda econômica',data:hora(ev.em)},'pratica')}
@@ -47397,6 +47434,10 @@ d.addEventListener('click',async e=>{
    return executar({tipo:'noticia',nivel:ST.nivel,tema:n.t.slice(0,300),entrada:'Título: '+n.t+'\nFonte: '+(n.fonte||'')+'\nData: '+hora(n.d)+(n.l?'\nLink: '+n.l:''),fonte:n.fonte,data:hora(n.d),link:n.l},'pratica')}
   if(ds.cpColarIr){const q=(d.querySelector('[data-cp-colar]')?.value||'').trim();if(q.length<20){ST.erro='Cole o texto ou o link da notícia (pelo menos 20 caracteres).';rp();return}
    return executar({tipo:'noticia',nivel:ST.nivel,tema:q.slice(0,200),entrada:q,link:/^https:\/\/\S+$/.test(q)?q:''},'pratica')}
+  if(ds.cpSumSalvar!=null){const o=ST.obras&&ST.obras[Number(ds.cpSumSalvar)];if(!o)return;const v=(d.querySelector('[data-cp-sum="'+ds.cpSumSalvar+'"]')?.value||'');
+   const caps=[...new Set(v.split(/\n+/).map(x=>txt(x,160)).filter(Boolean))].slice(0,80);const S=sumarios();if(caps.length)S[o.titulo_obra]=caps;else delete S[o.titulo_obra];w.CentralAprendizado.grava();rp();return}
+  if(ds.cpCap){const [oi,ci]=ds.cpCap.split(':').map(Number),o=ST.obras&&ST.obras[oi],c=o&&(sumarios()[o.titulo_obra]||[])[ci];if(!c)return;
+   return executar({tipo:'livro',nivel:ST.nivel,tema:c,obra:o.titulo_obra},'estd')}
   if(ds.cpObra!=null){const o=ST.obras&&ST.obras[Number(ds.cpObra)];if(!o)return;const top=(d.querySelector('[data-cp-topico="'+ds.cpObra+'"]')?.value||'').trim();
    return executar({tipo:'livro',nivel:ST.nivel,tema:top||('Visão geral de '+o.titulo_obra),obra:o.titulo_obra},'estd')}
   if(ds.cpAbrir){ST.carregando='Abrindo…';rp();const mm=await abrirMaterial(ds.cpAbrir);ST.material=mm;ST.voltar='estd';ST.aba='resumo';ST.slide=0;ST.carregando='';rp();return}
@@ -47422,10 +47463,22 @@ d.addEventListener('click',async e=>{
   if(ds.cpAprofundar&&m){return executar({tipo:'estudio',nivel:ST.nivel,tema:'Aprofundar "'+ds.cpAprofundar+'" no contexto de: '+m.titulo,entrada:m.resumo.slice(0,800)},voltar)}
   if(ds.cpAurea&&m){K().aureaTexto('Estou estudando "'+m.titulo+'". Resumo: '+m.resumo.slice(0,300)+' Pode me explicar melhor e dar outro exemplo?');return}
   if(ds.cpExp){const x=d.querySelector('[data-cp-exp-box]');if(x)x.hidden=!x.hidden;return}
-  if(ds.cpPng&&m){b.disabled=true;try{ds.cpPng==='pdf'?await exportarPdf(m):await exportarPng(m,ds.cpPng)}finally{b.disabled=false}return}
+  if(ds.cpPng&&m){b.disabled=true;try{ds.cpPng==='pdf'?await exportarPdf(m):ds.cpPng==='pptx'?await exportarPptx(m):await exportarPng(m,ds.cpPng)}finally{b.disabled=false}return}
   if(ds.cpLink&&m){b.disabled=true;try{await compartilhar(m)}finally{b.disabled=false}return}
  }catch(err){ST.carregando='';ST.erro=err.message||'Falha na operação.';rp()}
 },true);
+
+/* v1081: imagem anexada no Estúdio — reduzida no aparelho (máx. 1280 px, JPEG) antes de enviar. */
+async function reduzirImagem(file){
+ if(!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('Use uma imagem PNG, JPEG ou WEBP.');
+ if(file.size>15*1024*1024)throw Error('Imagem muito grande (máximo 15 MB).');
+ const bmp=await createImageBitmap(file),esc=Math.min(1,1280/Math.max(bmp.width,bmp.height)),cv=d.createElement('canvas');
+ cv.width=Math.round(bmp.width*esc);cv.height=Math.round(bmp.height*esc);const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(bmp,0,0,cv.width,cv.height);bmp.close?.();
+ let q=0.85,url=cv.toDataURL('image/jpeg',q);while(url.length>1100000&&q>0.4){q-=0.15;url=cv.toDataURL('image/jpeg',q)}
+ if(url.length>1150000)throw Error('Não foi possível reduzir a imagem o suficiente.');return url}
+d.addEventListener('change',async e=>{const el=e.target;if(!el||!el.matches||!el.matches('[data-cp-imagem]')||esv()!=='estd')return;const f=el.files&&el.files[0];if(!f)return;
+ const q=d.querySelector('[data-cp-pergunta]')?.value||'';
+ try{ST.imagem=await reduzirImagem(f);ST.erro=''}catch(err){ST.erro=err.message}repinta();const t=d.querySelector('[data-cp-pergunta]');if(t&&q)t.value=q});
 
 /* ---------- visualizador público de link compartilhado (sem login) ---------- */
 function pintaPublico(){const el=d.getElementById('cp-publico');if(!el||!w.__cpPublico)return;
@@ -47463,6 +47516,9 @@ const css=d.createElement('style');css.id='cp1080-css';css.textContent=`
 .cp-editor input,.cp-editor textarea{width:100%;box-sizing:border-box;min-height:40px;padding:8px 10px;border-radius:10px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12));background:rgba(0,0,0,.18);color:#E2E8F0;font:inherit;font-size:16px}
 .cp-ed-item{display:grid;gap:6px;padding:10px;border-radius:12px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07))}.cp-ed-2{grid-template-columns:1fr 1fr}
 .cp-gerar{justify-self:start;min-height:44px}
+.cp-anexo{display:inline-flex;margin-top:8px}.cp-anexo input{position:absolute;opacity:0;width:1px;height:1px}.cp-anexo span{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12));cursor:pointer;color:#CBD5E1}
+.cp-thumb{display:flex;align-items:center;gap:10px;margin-top:8px}.cp-thumb img{max-width:160px;max-height:110px;border-radius:10px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12))}
+.cp-sumario summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-size:13px;color:#FDE68A}.cp-caps{margin-top:6px}
 .cp-publico{position:fixed;inset:0;z-index:2147482000;background:#0B0F17;overflow:auto;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
 .cp-pub-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 auto 12px;max-width:1100px;color:#E2E8F0}.cp-pub-top button{width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#E2E8F0;display:inline-flex;align-items:center;justify-content:center}
 .cp-pub-corpo{max-width:1100px;margin:0 auto}

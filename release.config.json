@@ -1,7 +1,9 @@
 {
-  "version": 1080,
+  "version": 1081,
   "coreExtra": [
     "pdf-lib.min.js",
+    "pptxgen.bundle.js",
+    "LICENSE-pptxgenjs.txt",
     "fontkit.umd.min.js",
     "pdf-sans.ttf",
     "pdf-sans-bold.ttf",
