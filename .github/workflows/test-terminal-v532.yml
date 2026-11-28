@@ -4,6 +4,11 @@ on:
     branches: [main, feature/terminal-v522-pos-v531-refinamento]
     paths:
       - 'terminal-gp-v421.js'
+      - 'src/domains/layers/03-apresentacao.js'
+      - 'src/navigation/terminal-gp-paineis.js'
+      - 'terminal-inicio.js'
+      - 'terminal-bbg.js'
+      - 'tests/terminal-navegacao-v1097.test.cjs'
       - 'camadas-v560.js'
       - 'estilo-v560.css'
       - 'terminal-gestos-seguros.js'
@@ -20,6 +25,11 @@ on:
     branches: [main]
     paths:
       - 'terminal-gp-v421.js'
+      - 'src/domains/layers/03-apresentacao.js'
+      - 'src/navigation/terminal-gp-paineis.js'
+      - 'terminal-inicio.js'
+      - 'terminal-bbg.js'
+      - 'tests/terminal-navegacao-v1097.test.cjs'
       - 'camadas-v560.js'
       - 'estilo-v560.css'
       - 'terminal-gestos-seguros.js'
@@ -43,6 +53,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: node --test tests/terminal-navegacao-v1097.test.cjs tests/evolucao-v1092-terminal-etapas5a7.test.cjs
       - run: node --check terminal-gp-v421.js
       - run: node --check camadas-v560.js
       - run: node --check test-gp-real.cjs

@@ -51,6 +51,7 @@ async function run(){
  assert(current.max>current.count,'Histórico completo permite arrastar para dados anteriores');
  assert.equal(current.offset,0);
  const firstCount=current.count;
+ const series=w.DIARIO_GP421.indicatorData();assert.equal(series.visible.length,firstCount);assert.equal(series.history.length,series.start+series.visible.length);assert.equal(series.interval,'1d');assert.deepEqual(Array.from(series.visible,r=>r[0]),Array.from(series.history.slice(series.start),r=>r[0]));
  const firstPrices=[...root.querySelectorAll('text.gp-ax')].slice(0,5).map(x=>x.textContent).join('|');
  const click=cmd=>{const btn=d.querySelector('[data-gp-nav="'+cmd+'"]');assert(btn);btn.click();};
  const pointer=(type,x,y,id=1)=>{
@@ -67,6 +68,7 @@ async function run(){
  pointer('pointerup',245,120);
  current=w.DIARIO_GP421.view();
  assert(current.offset>0,'Arrasto horizontal deve revelar candles históricos anteriores');
+ const shifted=w.DIARIO_GP421.indicatorData();assert(shifted.visible.at(-1)[0]<series.visible.at(-1)[0]);
  assert.equal(current.priceShift,0,'Modo Tempo não desloca preços');
  const oldOffset=current.offset;
  click('price');
@@ -81,7 +83,7 @@ async function run(){
  assert.notEqual(afterPrices,firstPrices,'Rótulos do eixo são recalculados, não apenas traduzidos visualmente');
  click('zin');
  const zoomed=w.DIARIO_GP421.view();
- assert(zoomed.count<firstCount,'Zoom reduz quantidade visível de candles');
+ assert(zoomed.count<firstCount,'Zoom reduz quantidade visível de candles');assert.equal(w.DIARIO_GP421.indicatorData().visible.length,zoomed.count);
  click('zout');
  assert(w.DIARIO_GP421.view().count>zoomed.count,'Zoom menos amplia a janela');
  click('hand');
@@ -134,7 +136,7 @@ async function run(){
  const warn=d2.querySelector('[data-gp-source-status]');
  assert(warn&&!warn.hidden,'Falha da fonte exposta ao usuário');
  assert.match(warn.textContent,/VIX.*Yahoo 404/,'O diagnóstico preserva o código original');
- assert.equal(d2.querySelector('#v421-gp .gp-svg'),null,'Sem candles o gráfico não desenha preços fictícios');
+ assert.equal(d2.querySelector('#v421-gp .gp-svg'),null,'Sem candles o gráfico não desenha preços fictícios');assert.equal(w2.DIARIO_GP421.indicatorData(),null,'Não reutiliza candles de outro ativo');
  const reload=d2.querySelector('[data-gp="reload"]');assert(reload,'Botão atualizar ainda disponível');
  reload.click();
  assert(vixCalls>0,'Atualizar histórico tenta novamente consultar o VIX');
@@ -144,6 +146,26 @@ async function run(){
  d2.querySelector('[data-gp-nav="reset"]').click();
  assert.equal(w2.DIARIO_GP421.view().offset,0,'Reset não mantém o deslocamento');
  w2.close();
+ // Integração com os painéis novos sobre o MESMO GP, não um gráfico paralelo.
+ w.eval(fs.readFileSync('src/navigation/terminal-gp-paineis.js','utf8'));
+ w.DIARIO_V421.set({a:'IBOV',b:'',per:'1A',freq:'D',table:false});
+ w.DiarioTerminalGpPaineis.sync();
+ assert.equal(d.querySelectorAll('#v421-gp').length,1);
+ assert.equal(root.querySelectorAll('.gp-pro-stage').length,1);
+ assert.equal(root.querySelectorAll('.gp-plot').length,1);
+ assert(root.querySelector('.gp-pro-subs svg[aria-label="OBV"]'),'OBV real usa a janela do GP');
+ assert(root.querySelector('.gp-pro-subs svg[aria-label="Volume"]'),'Volume real usa a janela do GP');
+ assert.equal(root.querySelector('.gp-pro-subs svg').getAttribute('viewBox').split(' ')[2],String(w.DIARIO_GP421.indicatorData().width));
+ root.querySelector('[data-gpp-toggle="rsi"]').click();
+ assert(root.querySelector('.gp-pro-subs svg[aria-label="RSI(14)"]'));
+ const intraday=Array.from({length:60},(_,i)=>[Math.floor(Date.UTC(2026,10,27,13,0)/1000)+i*300,125000+i,125002+i,124999+i,125001+i,500+i]);
+ w.TRM.tec.velas=(sym,iv)=>({L:iv==='5m'&&sym==='IBOV'?intraday:rows[sym]||[],nota:'fonte de teste'});
+ w.DIARIO_V421.set({per:'1D'});
+ w.DiarioTerminalGpPaineis.sync();
+ assert.equal(w.DIARIO_GP421.indicatorData().interval,'5m');
+ assert(root.querySelector('.gp-pro-subs svg[aria-label="OBV"]'),'OBV também no intradiário com candles disponíveis');
+ w.DiarioTerminalGpPaineis.sync();
+ assert.equal(root.querySelectorAll('.gp-pro-stage').length,1);
  assert.equal(err.length,0,'Sem erros inesperados de DOM: '+err.join('; '));
  console.log('✅ GP principal real: controles visíveis, dados históricos, preço, tempo, zoom, reset, toque e integração do bundle v522.');
  w.close();
