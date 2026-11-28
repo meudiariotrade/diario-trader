@@ -90,3 +90,15 @@ test('v1067/v1068: 4 graficos do Livermore abrem ampliados e fecham sem fechar o
  assert.match(layers,/!document\.getElementById\("liv-lightbox"\)/);
  assert.ok(!/onclick=/i.test(src),'Nao pode usar inline onclick (CSP)');
 });
+
+test('v1069: analise fundamentalista nao mistura analise tecnica nem expoe modelo de IA',()=>{
+ const motor=read('supabase/functions/pesquisa/motor.ts');
+ const rel=read('supabase/functions/pesquisa/relatorio.ts');
+ const an=read('src/analysis/analises.js');
+ const layers=read('src/domains/layers/01-navegacao-e-fluxos.js');
+ assert.match(motor,/ANALISE:'Escreva a "Leitura fundamentalista"[\s\S]*NÃO inclua análise técnica/);
+ assert.match(rel,/if \(modo === 'TECNICO' \|\| modo === 'CARTEIRA'\) partes\.push\('### Análise técnica/);
+ assert.ok(!/result\.modelo/.test(an.slice(0,2600)),'Research nao deve exibir nome do modelo de IA no topo do relatorio');
+ assert.match(an,/Teoria de Dow\|Ondas de Elliott\|Price action/);
+ assert.match(layers,/if\(pedeFund&&!pedeTec\)return "";/);
+});

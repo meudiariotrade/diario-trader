@@ -73,11 +73,11 @@ Use SOMENTE esses números: não invente valores, datas, notícias, consensos ou
 Seja objetivo: cada subtítulo com 1 parágrafo de 3 a 5 frases. Separe fatos, interpretação e riscos. Sem recomendação individual: não diga "compre/venda"; use cenários condicionais ("se fechar acima de X...").
 Moeda nativa: R$ para B3 e US$ para EUA. Não afirme possuir certificação profissional. Não use HTML.`;
 const PEDIDO:Record<string,string>={
- ANALISE:'Escreva a "Leitura analítica" com estes subtítulos (###): Fundamentos e valuation; 1. Teoria de Dow e alinhamento multi-timeframe (Dow / Pring / Elder); 2. Ondas de Elliott e Fibonacci (Elliott / Flávio Lemos); 3. Price action e momentum (Brooks / Volman); 4. Cenários condicionais e invalidação; Contexto para opções; Riscos.',
+ ANALISE:'Escreva a "Leitura fundamentalista" com estes subtítulos (###): 1. Fundamentos e qualidade do negócio (receita, margens, ROE, ROIC); 2. Geração de caixa, endividamento e balanço; 3. Valuation e margem de segurança (múltiplos, Graham, Bazin, DCF); 4. Proventos e retorno ao acionista (DY, payout); 5. Riscos, tese contrária e o que monitorar nos próximos balanços. NÃO inclua análise técnica (Teoria de Dow, Ondas de Elliott, Fibonacci, médias móveis, RSI, price action ou opções).',
  TECNICO:'Escreva a "Leitura técnica" com estes subtítulos (###): 1. Teoria de Dow e alinhamento multi-timeframe (Dow / Pring / Elder); 2. Ondas de Elliott e Fibonacci (Elliott / Flávio Lemos); 3. Price action e momentum (Brooks / Volman); 4. Cenários condicionais e invalidação; Contexto para opções.',
- RESULTADO:'Escreva a "Leitura do resultado" com subtítulos (###): Evolução dos trimestres; Rentabilidade e proventos (ROE, payout, DY); Valuation (Graham, Bazin, DCF e margem de segurança); Pontos de atenção. Para ETF: Macro/setorial, câmbio e nota tributária.',
- COMPARE:'Escreva a "Leitura comparativa": diferenças de valuation, rentabilidade, momento técnico e câmbio entre os ativos, e em que cenário cada um se destaca. Sem eleger vencedor como recomendação.',
- CARTEIRA:'Escreva o "Diagnóstico": exposição cambial, concentração por setor/mercado, momento técnico dos ativos e pontos de ajuste educacionais (sem supor pesos não informados).',
+ RESULTADO:'Escreva a "Leitura do resultado" com subtítulos (###): Evolução dos trimestres; Rentabilidade e proventos (ROE, payout, DY); Valuation (Graham, Bazin, DCF e margem de segurança); Pontos de atenção. Para ETF: Macro/setorial, câmbio e nota tributária. NÃO inclua análise técnica.',
+ COMPARE:'Escreva a "Leitura comparativa": diferenças de valuation, rentabilidade, qualidade operacional e câmbio entre os ativos, e em que cenário cada um se destaca. Sem eleger vencedor como recomendação.',
+ CARTEIRA:'Escreva o "Diagnóstico": exposição cambial, concentração por setor/mercado, risco estrutural dos ativos e pontos de ajuste educacionais (sem supor pesos não informados).',
  AGENDA:'Escreva "O que observar na semana": eventos de maior impacto, vencimentos B3 e como podem afetar índice, dólar e juros.'};
 
 function agendaMd(a:any){const DS=['dom','seg','ter','qua','qui','sex','sáb'],dia=(d:string)=>DS[new Date(d+'T12:00:00Z').getUTCDay()]+' '+d.slice(8,10)+'/'+d.slice(5,7),P:any={BR:'Brasil',US:'EUA',CN:'China',EU:'Zona do Euro'};
@@ -218,7 +218,7 @@ ${dados.slice(0,24000)}`,env,{ate,fetcher,livermoreEUA,reservaIA,validar(texto){
  const falhaVisivel=semHistorico?'Histórico técnico insuficiente. Os dados disponíveis estão abaixo; gere uma nova análise quando a fonte estiver disponível.':'A leitura da IA não foi validada. A síntese abaixo foi gerada exclusivamente pelo código, sem estimativas inventadas.';
  const resumo=leitura?'':sintesePesquisa(cmd,p,c);
  if(!leitura&&resumo)modelo='síntese do código (sem IA)';
- const texto=(leitura?'## Leitura analítica\n\n'+leitura+cerebroMd+'\n\n---\n\n':'> **'+(semHistorico?'Histórico insuficiente':'Leitura automática do código')+':** '+falhaVisivel+'\n\n'+(resumo?resumo+'\n\n---\n\n':''))+'# Dados e cálculos\n\n'+dados+`\n\nData dos dados: ${p.consultado_em} · cálculo: ${c?.calculado_em||gerado}\n\n_${leitura?'IA: '+modelo:'Sem interpretação de IA'}_\n\n${AVISO}`;
+ const texto=(leitura?'## Leitura analítica\n\n'+leitura+cerebroMd+'\n\n---\n\n':'> **'+(semHistorico?'Histórico insuficiente':'Leitura automática do código')+':** '+falhaVisivel+'\n\n'+(resumo?resumo+'\n\n---\n\n':''))+'# Dados e cálculos\n\n'+dados+`\n\nData dos dados: ${p.consultado_em} · cálculo: ${c?.calculado_em||gerado}\n\n${AVISO}`;
  const atualidade=confirmarAtualidade(cmd,p,Date.now());
   return {texto,referencias_cerebro:[...new Set(refsCerebro)],fontes:p.fontes,documentos:[],
   graficos_pdf:(c?.tecnico||[]).filter((t:any)=>t.serie_pdf).map((t:any)=>({

@@ -3425,6 +3425,12 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
       function graficosAutomaticosLivermoreV1061(M,E){
         const modo=M?.modo||(window.DiarioAureaUI?.modoConselho?.()||"objetivo");
         if(modo!=="completo")return "";
+        const por=String(M?.por||"").toLowerCase();
+        const qNorm=String(M?.q||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+        const pedeTec=/\b(tecnic\w*|grafico|suporte|resistencia|fibonacci|fibo|media movel|mm\d+|obv|ifr|rsi|elliott|dow|livermore|candle|rompimento|pivo)\b/.test(qNorm);
+        const pedeFund=/\b(fundamentalist\w*|fundamentos?|valuation|balanco|balancos|dividend\w*|provento\w*|preco justo|preco teto|margem de seguranca|p\/?l|p\/?vp|roe|roic|ebitda|graham|bazin|dcf)\b/.test(qNorm);
+        if(por&&!["livermore","dow","conselho","aurea"].includes(por)&&!pedeTec)return "";
+        if(pedeFund&&!pedeTec)return "";
         const d=E?.dossie_v1048;
         if(!d||!Array.isArray(d._candles)||d._candles.length<30||!window.DiarioLivermoreGraficos?.renderHtmlPanel)return "";
         try{return window.DiarioLivermoreGraficos.renderHtmlPanel({ticker:d.ticker,candles:d._candles,tf:"1d",theme:"dark"});}
