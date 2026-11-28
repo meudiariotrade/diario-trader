@@ -125,10 +125,13 @@
   let k=trm.querySelector('#bbg-keys');
   if(!k){
    k=el('div',null,'bbg-keys');k.id='bbg-keys';k.setAttribute('role','toolbar');k.setAttribute('aria-label','Mercados e comandos');
+   const brand=el('span',null,'bbg-brand');
+   brand.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D4A017" stroke-width="2" aria-hidden="true"><path d="M4 18V8M10 18V4M16 18v-7M21 18v-4"/></svg><b>DIÁRIO TERMINAL PRO</b>';
+   k.append(brand);
    const m=el('button','MENU','bbg-k bbg-menu-k');m.type='button';m.dataset.bbgVoltar='1';m.title='Volta ao Menu de funções (Esc)';k.append(m);
    SETORES.forEach(([nome],i)=>{const b=el('button',nome,'bbg-k bbg-amarela');b.type='button';b.dataset.bbgSetor=i;b.setAttribute('aria-pressed','false');k.append(b)});
    const f=el('form',null,'bbg-cmdw');f.setAttribute('role','search');
-   const inp=el('input',null,'bbg-cmd');inp.id='bbg-cmd';inp.autocomplete='off';inp.spellcheck=false;inp.setAttribute('autocapitalize','characters');inp.setAttribute('aria-label','Linha de comando');inp.placeholder='PETR4 <GO> · WMAP · ECO · Ctrl+K';inp.setAttribute('list','bbg-lista-cmd');
+   const inp=el('input',null,'bbg-cmd');inp.id='bbg-cmd';inp.autocomplete='off';inp.spellcheck=false;inp.setAttribute('autocapitalize','characters');inp.setAttribute('aria-label','Linha de comando');inp.placeholder='Buscar ativo, função ou comando… Ctrl+K';inp.setAttribute('list','bbg-lista-cmd');
    const go=el('button','GO','bbg-go');go.type='submit';f.append(inp,go);k.append(f);
    const dn=el('button','','bbg-k bbg-dens');dn.type='button';dn.dataset.bbgDens='1';dn.title='Alternar densidade (Compacta / Normal / Confortável)';k.append(dn);
    const wn=el('button','','bbg-k bbg-win');wn.type='button';wn.dataset.bbgWin='1';k.append(wn);
@@ -137,6 +140,29 @@
    const dl=el('datalist');dl.id='bbg-lista-cmd';k.append(dl);
   }
   const nav=trm.querySelector('#tf413 .tf415-nav');if(nav){if(k.previousElementSibling!==nav)nav.after(k)}else if(!k.isConnected)trm.prepend(k);
+  // Faixa de Workspaces (#bbg-wsbar) inspirada nas referências institucionais
+  let ws=trm.querySelector('#bbg-wsbar');
+  if(!ws){
+   ws=el('div',null,'bbg-wsbar');ws.id='bbg-wsbar';ws.setAttribute('role','tablist');ws.setAttribute('aria-label','Workspaces do Terminal');
+   const tabs=[
+    ['@mode:GP','Gráfico Pro','gp'],
+    ['WMAP','Macro Global','macro'],
+    ['GC','Economia e Juros','eco'],
+    ['PESQ','Research','res'],
+    ['@mode:WORKSPACES','Terminal Clássico','ws'],
+    ['@action:@manage','Meus Workspaces','manage']
+   ];
+   tabs.forEach(([cmd,lbl,id])=>{
+    const b=el('button',lbl,'bbg-wst');b.type='button';b.dataset.bbgWs=cmd;b.dataset.bbgWsid=id;ws.append(b);
+   });
+   const au=el('button','Áurea','bbg-wst bbg-ws-aurea');au.type='button';au.dataset.bbgAurea='1';ws.append(au);
+  }
+  if(ws.previousElementSibling!==k)k.after(ws);
+  const inGp=Boolean(trm.querySelector('#v421-gp')&&!trm.querySelector('#v421-gp').hidden&&getComputedStyle(trm.querySelector('#v421-gp')).display!=='none');
+  ws.querySelectorAll('[data-bbg-wsid]').forEach(b=>{
+   const id=b.dataset.bbgWsid;
+   b.classList.toggle('on',(id==='gp'&&inGp)||(id==='ws'&&!inGp&&doc.body.classList.contains('tf413-advanced')));
+  });
   const dn=k.querySelector('[data-bbg-dens]');
   if(dn){const lbl={compact:'Compacta',normal:'Normal',comfortable:'Confortável'}[dens()]||'Compacta';if(dn.textContent!==lbl)dn.textContent=lbl}
   const wn=k.querySelector('[data-bbg-win]'),cp=k.querySelector('[data-bbg-copy]'),ded=g(()=>root.DiarioTerminalWindow?.isDedicated?.(),false);
@@ -175,7 +201,7 @@
  const agenda=()=>{if(!fila){fila=true;requestAnimationFrame(monta)}};
 
  doc.addEventListener('click',e=>{
-  const t=e.target.closest?.('[data-bbg-setor],[data-bbg-item],[data-bbg-fecha],[data-bbg-voltar],[data-bbg-cheia],[data-bbg-dens],[data-bbg-win],[data-bbg-copy]');if(!t)return;
+  const t=e.target.closest?.('[data-bbg-setor],[data-bbg-item],[data-bbg-fecha],[data-bbg-voltar],[data-bbg-cheia],[data-bbg-dens],[data-bbg-win],[data-bbg-copy],[data-bbg-ws],[data-bbg-aurea]');if(!t)return;
   if(t.dataset.bbgSetor!=null){const i=+t.dataset.bbgSetor;menu&&menu.setor===i?fechaMenu():menuSetor(i)}
   else if(t.dataset.bbgItem!=null){const it=menu?.itens[+t.dataset.bbgItem];if(it)roda(it.code)}
   else if(t.dataset.bbgFecha)fechaMenu();
@@ -184,6 +210,8 @@
   else if(t.dataset.bbgDens){const order=['compact','normal','comfortable'],nxt=order[(order.indexOf(dens())+1)%order.length];try{localStorage.setItem(DENS,nxt)}catch{}monta()}
   else if(t.dataset.bbgWin){const W=root.DiarioTerminalWindow;if(W){W.isDedicated()?W.backToApp():W.open()}}
   else if(t.dataset.bbgCopy){root.DiarioTerminalWindow?.copyUrl?.()}
+  else if(t.dataset.bbgWs){roda(t.dataset.bbgWs)}
+  else if(t.dataset.bbgAurea){const sym=g(()=>root.DIARIO_GP421?.state?.().a,'IBOV');root.DiarioConselhoIA?.('livermore','Terminal Pro · '+sym,'Análise técnica e contextual completa para '+sym+'.')}
  });
  /* linha de comando própria (aparece em Gráficos) */
  doc.addEventListener('submit',e=>{

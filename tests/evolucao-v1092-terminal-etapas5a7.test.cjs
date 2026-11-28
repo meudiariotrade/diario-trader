@@ -26,13 +26,17 @@ function loadGpPaineis() {
   return { api: mod.exports, src };
 }
 
-test('v1092 Etapas 5-7: terminal-gp-paineis compila, enriquece apenas #v421-gp, sem inline handlers nem emojis', () => {
+test('v1092/v1094 Etapas 5-7: terminal-gp-paineis compila, enriquece apenas #v421-gp, sem inline handlers nem emojis', () => {
   const { api, src } = loadGpPaineis();
-  assert.equal(api.VERSION, 'v1092');
+  assert.equal(api.VERSION, 'v1094');
   assert.doesNotMatch(src, /\bonclick\s*=/i);
   assert.doesNotMatch(src, /[\u{1F300}-\u{1FAFF}]/u);
   assert.doesNotMatch(src, /tpro-root/);
   assert.match(src, /getElementById\('v421-gp'\)/);
+  assert.match(src, /TOOLS_SVG/);
+  assert.match(src, /renderVolSubchart/);
+  assert.match(src, /gp-mon-tbl/);
+  assert.match(src, /gp-bot-strip/);
 });
 
 test('v1092 Etapas 5-7: calcula OBV e RSI(14) deterministicamente sobre candles OHLCV reais', () => {

@@ -1,30 +1,53 @@
-/* DIÁRIO TERMINAL PRO — ETAPAS 5, 6 e 7 (v1092)
-   Enriquece EXCLUSIVAMENTE o gráfico existente (#v421-gp) dentro do único Terminal (.trm).
-   Zero segundo Terminal. Zero segundo gráfico principal. Zero polling no Supabase.
-   Zero inline handlers (CSP estrita). Zero emojis (ícones limpos e tipografia institucional). */
+/* DIÁRIO TERMINAL PRO — ESTAÇÃO GRÁFICO PRO NO #v421-gp (v1094)
+   Fiel às referências visuais (Profit Pro + TradingView + Bloomberg + Economatica):
+   - Barra vertical esquerda SVG (ferramentas gráficas)
+   - Gráfico principal (#v421-gp .gp-plot) + OBV (dourado) + Volume Financeiro (barras verde/vermelho) + RSI
+   - Painel direito 3-cards empilhados (Monitor + Notícias com filtros + Áurea Análise do Ativo / Mapa Global)
+   - Painel inferior horizontal compacto (Fundamentos / Resultados / Dividendos / Valuation / Teses / Evidências + Dossiê Completo)
+   Zero segundo Terminal. Zero segundo gráfico principal. Zero inline handlers. Zero emojis. */
 (function (root, doc) {
   'use strict';
   if (root.DiarioTerminalGpPaineis) return;
 
-  const K_PREF = 'diario-gp-paineis-v1092';
+  const K_PREF = 'diario-gp-paineis-v1094';
   const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nf = (v, d = 2) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const fmtVol = v => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return '—';
+    const a = Math.abs(n);
+    if (a >= 1e9) return (n / 1e9).toFixed(2).replace('.', ',') + 'B';
+    if (a >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + 'M';
+    if (a >= 1e3) return (n / 1e3).toFixed(1).replace('.', ',') + 'K';
+    return Math.round(n).toLocaleString('pt-BR');
+  };
   const g = (fn, fb) => { try { const v = fn(); return v === undefined ? fb : v; } catch { return fb; } };
 
+  const TOOLS_SVG = [
+    ['cursor', 'Cursor / Mira', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3l14 9-7 1-3 7z"/></svg>'],
+    ['cross', 'Mira', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="12" y1="3" x2="12" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/></svg>'],
+    ['trend', 'Linha de tendência', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="18" x2="20" y2="6"/><circle cx="4" cy="18" r="1.8"/><circle cx="20" cy="6" r="1.8"/></svg>'],
+    ['hline', 'Linha horizontal', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="12" x2="21" y2="12"/><circle cx="12" cy="12" r="2"/></svg>'],
+    ['rect', 'Retângulo / Zona S/R', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg>'],
+    ['fibo', 'Fibonacci', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="5" x2="21" y2="5"/><line x1="3" y1="10" x2="21" y2="10" stroke-dasharray="3 2"/><line x1="3" y1="15" x2="21" y2="15" stroke-dasharray="3 2"/><line x1="3" y1="20" x2="21" y2="20"/></svg>'],
+    ['measure', 'Medição %', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l14-14 4 4-14 14H3z"/></svg>'],
+    ['magnet', 'Ímã nos candles', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 5v7a6 6 0 0 0 12 0V5"/><line x1="6" y1="9" x2="9" y2="9"/><line x1="15" y1="9" x2="18" y2="9"/></svg>']
+  ];
+
   const TEMPLATES = {
-    meu_operacional: { nome: 'Meu operacional', ma: [20, 50, 200], obv: true, rsi: true },
-    limpo: { nome: 'Gráfico limpo', ma: [], obv: false, rsi: false },
-    pisani: { nome: 'Pisani', ma: [20, 200], obv: true, rsi: false },
-    fibonaccing: { nome: 'Fibonaccing', ma: [20], obv: true, rsi: true },
-    minervini: { nome: 'Minervini', ma: [50, 200], obv: false, rsi: false },
-    lemos: { nome: 'Lemos', ma: [20], obv: false, rsi: false },
-    oneil: { nome: "O'Neil", ma: [50, 200], obv: false, rsi: false },
-    pring: { nome: 'Pring', ma: [50], obv: true, rsi: true },
-    bollinger: { nome: 'Bollinger', ma: [20], obv: false, rsi: false },
-    completa: { nome: 'Análise técnica completa', ma: [20, 50, 200], obv: true, rsi: true },
-    daytrade: { nome: 'Day trade', ma: [20], obv: true, rsi: false },
-    swing: { nome: 'Swing trade', ma: [20, 50], obv: true, rsi: true },
-    macro: { nome: 'Análise macroeconômica', ma: [50, 200], obv: false, rsi: false }
+    meu_operacional: { nome: 'Meu operacional', ma: [20, 50, 200], obv: true, vol: true, rsi: false },
+    limpo: { nome: 'Gráfico limpo', ma: [], obv: false, vol: false, rsi: false },
+    pisani: { nome: 'Pisani', ma: [20, 200], obv: true, vol: true, rsi: false },
+    fibonaccing: { nome: 'Fibonaccing', ma: [20], obv: true, vol: true, rsi: true },
+    minervini: { nome: 'Minervini', ma: [50, 200], obv: false, vol: true, rsi: false },
+    lemos: { nome: 'Lemos', ma: [20], obv: false, vol: true, rsi: false },
+    oneil: { nome: "O'Neil", ma: [50, 200], obv: false, vol: true, rsi: false },
+    pring: { nome: 'Pring', ma: [50], obv: true, vol: false, rsi: true },
+    bollinger: { nome: 'Bollinger', ma: [20], obv: false, vol: true, rsi: false },
+    completa: { nome: 'Análise técnica completa', ma: [20, 50, 200], obv: true, vol: true, rsi: true },
+    daytrade: { nome: 'Day trade', ma: [20], obv: true, vol: true, rsi: false },
+    swing: { nome: 'Swing trade', ma: [20, 50], obv: true, vol: true, rsi: true },
+    macro: { nome: 'Análise macroeconômica', ma: [50, 200], obv: false, vol: false, rsi: false }
   };
 
   const MONITOR_BASE = [
@@ -37,19 +60,21 @@
     ['WEGE3', 'WEG ON', 'B3'],
     ['SPX', 'S&P 500', 'EUA'],
     ['NDX', 'Nasdaq 100', 'EUA'],
-    ['DXY', 'Índice Dólar', 'FX'],
     ['BRENT', 'Petróleo Brent', 'Comm'],
-    ['OURO', 'Ouro', 'Comm'],
     ['BTCUSD', 'Bitcoin', 'Cripto']
   ];
 
+  const isDeskInit = typeof innerWidth === 'number' && innerWidth >= 1024;
   const DEFAULT_PREF = {
-    sideOpen: false,
-    sideTab: 'noticias',
-    bottomState: 'collapsed', // collapsed | partial | expanded (Seção 16: inicia recolhido)
+    sideOpen: isDeskInit,
+    topSideTab: 'monitor', // monitor | alertas
+    newsFilter: 'todas',   // todas | empresa | setor | macro
+    bottomState: isDeskInit ? 'partial' : 'collapsed',
     bottomTab: 'fundamentos',
-    obv: false,
+    obv: true,
+    vol: true,
     rsi: false,
+    tool: 'cursor',
     template: 'meu_operacional'
   };
 
@@ -57,11 +82,8 @@
     try {
       const saved = JSON.parse(localStorage.getItem(K_PREF) || 'null');
       if (saved && typeof saved === 'object') return { ...DEFAULT_PREF, ...saved };
-      const isDesk = typeof innerWidth === 'number' && innerWidth >= 1100;
-      return { ...DEFAULT_PREF, sideOpen: isDesk };
-    } catch {
       return { ...DEFAULT_PREF };
-    }
+    } catch { return { ...DEFAULT_PREF }; }
   })();
   const savePref = () => { try { localStorage.setItem(K_PREF, JSON.stringify(pref)); } catch {} };
 
@@ -84,7 +106,7 @@
     if (classe === 'fii') return [['fii', 'FII · P/VP & DY'], ['evidencias', 'Evidências'], ['teses', 'Teses'], ['conselho', 'Conselho IA']];
     if (classe === 'etf') return [['etf', 'ETF · Benchmark'], ['evidencias', 'Evidências'], ['teses', 'Teses'], ['conselho', 'Conselho IA']];
     if (['moeda', 'indice', 'commodity'].includes(classe)) return [['macro', 'Contexto Macro'], ['evidencias', 'Evidências'], ['teses', 'Teses'], ['conselho', 'Conselho IA']];
-    return [['fundamentos', 'Fundamentos'], ['evidencias', 'Evidências'], ['teses', 'Teses'], ['conselho', 'Conselho IA']];
+    return [['fundamentos', 'Fundamentos'], ['resultados', 'Resultados'], ['dividendos', 'Dividendos'], ['valuation', 'Valuation'], ['teses', 'Teses'], ['evidencias', 'Evidências']];
   }
 
   function getActiveState() {
@@ -129,11 +151,11 @@
     return out;
   }
 
-  function renderSubchartSvg(title, series, opts) {
+  function renderLineSubchart(title, series, opts) {
     const slice = series.slice(-120);
     const valid = slice.filter(v => v != null && Number.isFinite(v));
     if (valid.length < 3) return '';
-    const W = 800, H = 74, padL = 6, padR = 54, cw = W - padL - padR;
+    const W = 820, H = 68, padL = 6, padR = 62, cw = W - padL - padR;
     const mn = opts.fixedMin != null ? opts.fixedMin : Math.min(...valid);
     const mx = opts.fixedMax != null ? opts.fixedMax : Math.max(...valid);
     const sp = mx - mn || 1;
@@ -146,13 +168,33 @@
       path += (path ? 'L' : 'M') + xAt(i).toFixed(1) + ',' + yAt(v).toFixed(1);
     }
     const last = valid[valid.length - 1];
-    const refs = (opts.refs || []).map(r => `<line x1="${padL}" x2="${W - padR}" y1="${yAt(r).toFixed(1)}" y2="${yAt(r).toFixed(1)}" stroke="#262C3A" stroke-dasharray="3 3"/><text x="${W - padR + 4}" y="${(yAt(r) + 3).toFixed(1)}" fill="#8B94A6" font-size="9.5">${r}</text>`).join('');
-    return `<div class="gp-sub-card"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="${E(title)}">${refs}<path d="${path}" fill="none" stroke="${opts.color}" stroke-width="1.5"/><text x="8" y="13" fill="#CBD5E1" font-size="10.5" font-weight="600">${E(title)}: ${E(opts.fmt ? opts.fmt(last) : nf(last, 1))}</text></svg></div>`;
+    const lbl = opts.fmt ? opts.fmt(last) : nf(last, 1);
+    const ly = Math.max(12, Math.min(H - 10, yAt(last)));
+    const refs = (opts.refs || []).map(r => `<line x1="${padL}" x2="${W - padR}" y1="${yAt(r).toFixed(1)}" y2="${yAt(r).toFixed(1)}" stroke="#262C3A" stroke-dasharray="3 3"/>`).join('');
+    return `<div class="gp-sub-card"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="${E(title)}">${refs}<path d="${path}" fill="none" stroke="${opts.color}" stroke-width="1.5"/><text x="8" y="13" fill="#CBD5E1" font-size="10.5" font-weight="600">${E(title)}  <tspan fill="${opts.color}">${E(lbl)}</tspan></text><rect x="${W - padR + 2}" y="${(ly - 8).toFixed(1)}" width="${padR - 6}" height="16" rx="3" fill="${opts.color}"/><text x="${W - padR + 6}" y="${(ly + 3.5).toFixed(1)}" fill="#0A0C10" font-size="9.5" font-weight="800">${E(lbl)}</text></svg></div>`;
+  }
+
+  function renderVolSubchart(bars) {
+    const slice = bars.slice(-120);
+    if (slice.length < 3) return '';
+    const vols = slice.map(b => Number(b[5]) || 0);
+    const mx = Math.max(...vols);
+    if (mx <= 0) return '';
+    const W = 820, H = 64, padL = 6, padR = 62, cw = W - padL - padR;
+    const bw = cw / slice.length;
+    const rects = slice.map((b, i) => {
+      const h = Math.max(1, ((Number(b[5]) || 0) / mx) * (H - 16));
+      const up = b[4] >= b[1];
+      return `<rect x="${(padL + i * bw + bw * 0.15).toFixed(1)}" y="${(H - 4 - h).toFixed(1)}" width="${Math.max(1.2, bw * 0.7).toFixed(1)}" height="${h.toFixed(1)}" fill="${up ? '#10B981' : '#EF4444'}" opacity="0.72"/>`;
+    }).join('');
+    const lastV = vols[vols.length - 1];
+    const lbl = fmtVol(lastV);
+    return `<div class="gp-sub-card"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Volume Financeiro">${rects}<text x="8" y="13" fill="#CBD5E1" font-size="10.5" font-weight="600">Volume  <tspan fill="#10B981">${E(lbl)}</tspan></text><rect x="${W - padR + 2}" y="24" width="${padR - 6}" height="16" rx="3" fill="#10B981"/><text x="${W - padR + 6}" y="35.5" fill="#0A0C10" font-size="9.5" font-weight="800">${E(lbl)}</text></svg></div>`;
   }
 
   function getContextualNews(sym) {
     const raw = g(() => root.TRM?.trGet?.('noticias', {})?.v?.itens, null) || g(() => root.NT?.v?.itens, null) || [];
-    if (!Array.isArray(raw) || !raw.length) return { direta: [], macro: [] };
+    if (!Array.isArray(raw) || !raw.length) return [];
     const kwMap = {
       PETR4: ['petrobras', 'petroleo', 'brent', 'wti', 'combustivel', 'diesel'],
       VALE3: ['vale', 'minerio', 'china', 'siderurgia', 'ferro'],
@@ -163,13 +205,30 @@
       USDBRL: ['dolar', 'cambio', 'ptax', 'fiscal', 'fed']
     };
     const kws = kwMap[sym] || [sym.toLowerCase()];
-    const direta = raw.filter(it => {
-      const txt = (String(it.t || '') + ' ' + (it.tags || []).join(' ')).toLowerCase();
-      return kws.some(k => txt.includes(k));
-    }).slice(0, 8);
+    if (pref.newsFilter === 'empresa') {
+      const d = raw.filter(it => (String(it.t || '') + ' ' + (it.tags || []).join(' ')).toLowerCase().includes(kws[0]));
+      return d.slice(0, 6);
+    }
+    if (pref.newsFilter === 'setor') {
+      const d = raw.filter(it => kws.some(k => (String(it.t || '') + ' ' + (it.tags || []).join(' ')).toLowerCase().includes(k)));
+      return d.slice(0, 6);
+    }
+    if (pref.newsFilter === 'macro') {
+      return raw.filter(it => !kws.some(k => String(it.t || '').toLowerCase().includes(k))).slice(0, 6);
+    }
+    const direta = raw.filter(it => kws.some(k => (String(it.t || '') + ' ' + (it.tags || []).join(' ')).toLowerCase().includes(k))).slice(0, 4);
     const seen = new Set(direta.map(x => x.t));
-    const macro = raw.filter(it => !seen.has(it.t)).slice(0, 8);
-    return { direta, macro };
+    return [...direta, ...raw.filter(it => !seen.has(it.t))].slice(0, 6);
+  }
+
+  function quoteOf(tk) {
+    const b = getBars(tk);
+    if (b.length >= 2) {
+      const last = b[b.length - 1][4], prev = b[b.length - 2][4];
+      return { px: last, chg: prev > 0 ? ((last / prev) - 1) * 100 : null };
+    }
+    const p = g(() => root.TRM?.TR?.profit?.[tk]?.px, null);
+    return { px: p, chg: null };
   }
 
   function buildEvidencias(sym, bars) {
@@ -181,35 +240,59 @@
   }
 
   function renderSideHtml(sym, bars) {
-    const tabs = [['noticias', 'Notícias'], ['monitor', 'Monitor'], ['teses', 'Teses'], ['alertas', 'Alertas'], ['aurea', 'Áurea']];
-    let body = '';
-    if (pref.sideTab === 'noticias') {
-      const { direta, macro } = getContextualNews(sym);
-      const itemHtml = it => `<article class="gp-news-it"><a href="${E(it.l || '#')}" target="_blank" rel="noopener">${E(it.t)}</a><div><small>${E(it.f || it.fonte || 'Fonte')}</small><button type="button" data-gpp-newsai="${E(it.t)}">Analisar</button></div></article>`;
-      body = `<div class="gp-side-sec"><h4>Diretas e Setor · ${E(sym)}</h4>${direta.length ? direta.map(itemHtml).join('') : '<p class="gp-muted">Sem manchetes diretas recentes para ' + E(sym) + '.</p>'}</div>` +
-        `<div class="gp-side-sec"><h4>Macro e Mercado</h4>${macro.length ? macro.map(itemHtml).join('') : '<p class="gp-muted">Abra Notícias ou atualize o feed do mercado.</p>'}</div>`;
-    } else if (pref.sideTab === 'monitor') {
-      body = `<div class="gp-mon">${MONITOR_BASE.map(([tk, nm, mk]) => `<button type="button" class="gp-mon-r${tk === sym ? ' on' : ''}" data-gpp-pick="${E(tk)}"><b>${E(tk)}</b><span>${E(nm)}</span><small>${E(mk)}</small></button>`).join('')}</div>`;
-    } else if (pref.sideTab === 'teses') {
-      const html = g(() => root.DiarioResearchTeses?.renderCentralTeses?.(sym), '');
-      body = html || '<p class="gp-muted">Nenhuma tese ativa para ' + E(sym) + '. Acesse Research para gerar e acompanhar teses.</p>';
-    } else if (pref.sideTab === 'alertas') {
-      const last = bars.length ? bars[bars.length - 1][4] : null;
-      const list = (g(() => root.S?.ax?.alpx, []) || []).filter(a => !a.fired).slice(-8).reverse();
-      body = `<div class="gp-al-box"><p class="gp-muted">Ativo em foco: <b>${E(sym)}</b> (${nf(last)})</p><button type="button" class="gp-btn" data-gpp-alert="${E(sym)}">Criar alerta no nível atual</button><button type="button" class="gp-btn" data-gpp-cmd="ALRT">Abrir Central de Alertas</button></div>` +
-        (list.length ? `<div class="gp-side-sec"><h4>Alertas ativos (${list.length})</h4>${list.map(a => `<div class="gp-al-row"><b>${E(a.c || a.s)}</b><span>${E(a.op)} ${nf(a.v)}</span></div>`).join('')}</div>` : '<p class="gp-muted">Sem alertas ativos.</p>');
-    } else {
-      body = `<div class="gp-aurea-list">
-        <button type="button" data-gpp-ask="livermore" data-gpp-q="Análise técnica completa (Dow, OBV, RSI, S/R e Fibonacci)">Análise técnica completa (${E(sym)})</button>
-        <button type="button" data-gpp-ask="livermore" data-gpp-q="Identifique cenários compradores e vendedores com gatilho, stop, alvos e invalidação">Cenários comprador e vendedor</button>
-        <button type="button" data-gpp-ask="graham" data-gpp-q="Avalie fundamentos, valuation e margem de segurança">Fundamentos e valuation</button>
-        <button type="button" data-gpp-ask="munger" data-gpp-q="Aplique inversão de risco: o que pode dar errado nesta tese?">Inversão de risco (Munger)</button>
-        <button type="button" data-gpp-ask="dalio" data-gpp-q="Avalie regime macroeconômico e sensibilidade do ativo">Contexto macro (Dalio)</button>
-      </div>`;
-    }
+    // Card 1: Monitor / Alertas
+    const listAl = (g(() => root.S?.ax?.alpx, []) || []).filter(a => !a.fired).slice(-6).reverse();
+    const card1Body = pref.topSideTab === 'monitor'
+      ? `<table class="gp-mon-tbl"><thead><tr><th>Ativo</th><th class="num">Último</th><th class="num">Var. %</th></tr></thead><tbody>${MONITOR_BASE.map(([tk, nm]) => {
+          const q = quoteOf(tk);
+          const cls = q.chg == null ? '' : q.chg >= 0 ? 'up' : 'dn';
+          return `<tr class="${tk === sym ? 'on' : ''}" data-gpp-pick="${E(tk)}" title="${E(nm)}"><td><b>${E(tk)}</b></td><td class="num">${nf(q.px, q.px >= 1000 ? 0 : 2)}</td><td class="num ${cls}">${q.chg == null ? '—' : (q.chg >= 0 ? '+' : '') + nf(q.chg, 2) + '%'}</td></tr>`;
+        }).join('')}</tbody></table>`
+      : `<div class="gp-al-box"><button type="button" class="gp-btn" data-gpp-alert="${E(sym)}">Criar alerta em ${E(sym)}</button><button type="button" class="gp-btn" data-gpp-cmd="ALRT">Central de Alertas</button>${listAl.map(a => `<div class="gp-al-row"><b>${E(a.c || a.s)}</b><span>${E(a.op)} ${nf(a.v)}</span></div>`).join('') || '<p class="gp-muted">Sem alertas ativos.</p>'}</div>`;
+
+    // Card 2: Notícias com filtros Todas / Empresa / Setor / Macro
+    const news = getContextualNews(sym);
+    const newsHtml = news.length
+      ? news.map(it => {
+          const hr = it.d ? new Date(it.d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+          return `<article class="gp-news-it"><span class="gp-news-hr">${E(hr)}</span><div><a href="${E(it.l || '#')}" target="_blank" rel="noopener">${E(it.t)}</a><small>${E(it.f || it.fonte || 'Mercado')} · <button type="button" data-gpp-newsai="${E(it.t)}">Analisar</button></small></div></article>`;
+        }).join('')
+      : '<p class="gp-muted">Sem manchetes carregadas para este filtro.</p>';
+
+    // Card 3: Áurea — Análise do Ativo + Mapa Global (WMAP)
+    const last = bars.length ? bars[bars.length - 1][4] : null;
+    const sma20 = bars.length >= 20 ? bars.slice(-20).reduce((s, b) => s + b[4], 0) / 20 : null;
+    const hi20 = bars.length >= 20 ? Math.max(...bars.slice(-20).map(b => b[2])) : null;
+    const lo20 = bars.length >= 20 ? Math.min(...bars.slice(-20).map(b => b[3])) : null;
+    const bias = last && sma20 ? (last >= sma20 ? 'Comprador' : 'Vendedor') : 'Neutro';
+
     return `<aside class="gp-ctx-side" aria-label="Painel lateral contextual">
-      <div class="gp-ctx-tabs">${tabs.map(([k, l]) => `<button type="button" class="${pref.sideTab === k ? 'on' : ''}" data-gpp-sidetab="${k}">${l}</button>`).join('')}</div>
-      <div class="gp-ctx-sbody">${body}</div>
+      <section class="gp-scard">
+        <div class="gp-ctx-tabs">
+          <button type="button" class="${pref.topSideTab === 'monitor' ? 'on' : ''}" data-gpp-topside="monitor">Monitor</button>
+          <button type="button" class="${pref.topSideTab === 'alertas' ? 'on' : ''}" data-gpp-topside="alertas">Alertas</button>
+          <button type="button" class="gp-side-x" data-gpp-toggle="sideOpen" title="Recolher lateral">×</button>
+        </div>
+        <div class="gp-scard-body gp-mon-scroll">${card1Body}</div>
+      </section>
+      <section class="gp-scard">
+        <div class="gp-ctx-tabs">
+          <span class="gp-scard-tit">Notícias · ${E(sym)}</span>
+        </div>
+        <div class="gp-nfilt">${[['todas', 'Todas'], ['empresa', 'Empresa'], ['setor', 'Setor'], ['macro', 'Macro']].map(([k, l]) => `<button type="button" class="${pref.newsFilter === k ? 'on' : ''}" data-gpp-nfilt="${k}">${l}</button>`).join('')}</div>
+        <div class="gp-scard-body gp-news-scroll">${newsHtml}</div>
+      </section>
+      <section class="gp-scard gp-aurea-card">
+        <div class="gp-ctx-tabs">
+          <span class="gp-scard-tit gp-gold">Áurea — Análise do Ativo</span>
+          <button type="button" class="gp-map-lk" data-gpp-cmd="WMAP">Mapa Global ↗</button>
+        </div>
+        <div class="gp-scard-body">
+          <div class="gp-bias ${bias === 'Comprador' ? 'up' : bias === 'Vendedor' ? 'dn' : ''}">Viés estrutural: <b>${bias}</b></div>
+          <p class="gp-aurea-txt">${last ? `${E(sym)} em <b>${nf(last)}</b> (${sma20 ? (last >= sma20 ? 'acima' : 'abaixo') + ' da MM20 em ' + nf(sma20) : 'MM20 indisponível'}). Resistência 20d: <b>${nf(hi20)}</b> · Suporte 20d: <b>${nf(lo20)}</b>.` : 'Selecione um ativo com histórico carregado para leitura estrutural.'}</p>
+          <button type="button" class="gp-gold-cta" data-gpp-ask="livermore" data-gpp-q="Análise técnica completa com Dow, OBV, Fibonacci, gatilhos, alvos e invalidação">Análise completa ›</button>
+        </div>
+      </section>
     </aside>`;
   }
 
@@ -236,23 +319,23 @@
         </div>`;
       } else {
         const last = bars.length ? bars[bars.length - 1][4] : null;
-        const ret21 = bars.length > 21 ? ((bars[bars.length - 1][4] / bars[bars.length - 22][4]) - 1) * 100 : null;
+        const prev = bars.length >= 2 ? bars[bars.length - 2][4] : null;
+        const chg = last && prev ? ((last / prev) - 1) * 100 : null;
         const ret250 = bars.length > 250 ? ((bars[bars.length - 1][4] / bars[bars.length - 251][4]) - 1) * 100 : null;
         const rsi = computeRsi(bars).at(-1);
         const hi = bars.length ? Math.max(...bars.slice(-252).map(b => b[2])) : null;
         const dd = last && hi ? ((last / hi) - 1) * 100 : null;
-        body = `<div class="gp-bot-grid">
-          <div><small>Ativo / Classe</small><b>${E(sym)} · ${E(classe.replace('_', ' ').toUpperCase())}</b></div>
-          <div><small>Último fechamento</small><b>${nf(last)}</b></div>
-          <div><small>Retorno 1M / 12M</small><b>${ret21 != null ? (ret21 >= 0 ? '+' : '') + nf(ret21, 1) + '%' : '—'} / ${ret250 != null ? (ret250 >= 0 ? '+' : '') + nf(ret250, 1) + '%' : '—'}</b></div>
+        const vol = bars.length ? bars[bars.length - 1][5] : null;
+        body = `<div class="gp-bot-strip">
+          <div class="gp-bot-id"><b>${E(sym)}</b><small>${E(classe.replace('_', ' ').toUpperCase())}</small></div>
+          <div><small>Preço</small><b class="${chg == null ? '' : chg >= 0 ? 'up' : 'dn'}">${nf(last)} ${chg != null ? `<em>${chg >= 0 ? '+' : ''}${nf(chg, 2)}%</em>` : ''}</b></div>
+          <div><small>Variação (12M)</small><b class="${ret250 == null ? '' : ret250 >= 0 ? 'up' : 'dn'}">${ret250 != null ? (ret250 >= 0 ? '+' : '') + nf(ret250, 1) + '%' : '—'}</b></div>
+          <div><small>Volume</small><b>${fmtVol(vol)}</b></div>
           <div><small>Drawdown 52s</small><b>${dd != null ? nf(dd, 1) + '%' : '—'}</b></div>
           <div><small>RSI(14)</small><b>${nf(rsi, 1)}</b></div>
-        </div>
-        <div class="gp-bot-acts">
-          ${classe.startsWith('acao') || classe === 'fii' ? `<button type="button" class="gp-btn" data-fa-abrir="${E(sym)}">Abrir Ficha Completa</button><button type="button" class="gp-btn" data-gpp-cmd="${E(sym)} FA">Comando ${E(sym)} FA</button><button type="button" class="gp-btn" data-gpp-cmd="${E(sym)} DVD">Dividendos</button>` : ''}
-          <button type="button" class="gp-btn" data-gpp-cmd="${E(sym)} HP">Histórico (HP)</button>
-          <button type="button" class="gp-btn" data-gpp-cmd="WMAP">Mapa Mundial (WMAP)</button>
-          <button type="button" class="gp-btn" data-eb-open="fibo">Biblioteca de Estratégias</button>
+          <div class="gp-bot-cta">
+            ${classe.startsWith('acao') || classe === 'fii' ? `<button type="button" class="gp-gold-cta" data-fa-abrir="${E(sym)}">Dossiê Completo ›</button>` : `<button type="button" class="gp-gold-cta" data-gpp-cmd="${E(sym)} HP">Histórico (HP) ›</button>`}
+          </div>
         </div>`;
       }
     }
@@ -281,7 +364,7 @@
     const sym = st.a;
     const bars = getBars(sym);
 
-    // 1. Barra compacta de recursos Pro integrada ao #v421-gp (sem duplicar .gp-bar1/2/3)
+    // 1. Barra compacta de indicadores/templates integrada ao #v421-gp
     let bar = gp.querySelector('.gp-pro-bar');
     if (!bar) {
       bar = doc.createElement('div');
@@ -292,72 +375,75 @@
     bar.innerHTML =
       `<select class="gp-pro-tpl" data-gpp-tpl="1" aria-label="Template operacional">${Object.entries(TEMPLATES).map(([k, v]) => `<option value="${k}"${pref.template === k ? ' selected' : ''}>${E(v.nome)}</option>`).join('')}</select>` +
       `<button type="button" class="gp-btn${pref.obv ? ' on' : ''}" data-gpp-toggle="obv">OBV</button>` +
+      `<button type="button" class="gp-btn${pref.vol ? ' on' : ''}" data-gpp-toggle="vol">Volume</button>` +
       `<button type="button" class="gp-btn${pref.rsi ? ' on' : ''}" data-gpp-toggle="rsi">RSI</button>` +
       `<button type="button" class="gp-btn${pref.sideOpen ? ' on' : ''}" data-gpp-toggle="sideOpen">Lateral</button>` +
-      `<button type="button" class="gp-btn${pref.bottomState !== 'collapsed' ? ' on' : ''}" data-gpp-bottoggle="1">Fundamentos &amp; Evidências</button>` +
-      `<button type="button" class="gp-btn" data-gpp-ask="livermore" data-gpp-q="Analise o gráfico completo com evidências">Áurea</button>` +
+      `<button type="button" class="gp-btn${pref.bottomState !== 'collapsed' ? ' on' : ''}" data-gpp-bottoggle="1">Fundamentos</button>` +
       `<button type="button" class="gp-btn" data-gpp-cmd="WMAP">Mapa Mundial</button>`;
 
-    // 2. Envolve o próprio .gp-plot em .gp-pro-stage (75% gráfico + 25% lateral recolhível)
+    // 2. Estrutura única: Barra de Ferramentas SVG (esq) + Gráfico+Subpainéis+Rodapé (centro) + Lateral 3-cards (dir)
     const plot = gp.querySelector('.gp-plot');
     if (!plot) return;
     let stage = gp.querySelector('.gp-pro-stage');
     if (!stage) {
       stage = doc.createElement('div');
       stage.className = 'gp-pro-stage';
+      const tools = doc.createElement('aside');
+      tools.className = 'gp-pro-tools';
+      tools.setAttribute('aria-label', 'Ferramentas gráficas');
       const main = doc.createElement('div');
       main.className = 'gp-pro-main';
       const subs = doc.createElement('div');
       subs.className = 'gp-pro-subs';
+      const botHost = doc.createElement('div');
+      botHost.className = 'gp-pro-bothost';
       const sideHost = doc.createElement('div');
       sideHost.className = 'gp-pro-sidehost';
       plot.before(stage);
-      main.append(plot, subs);
-      stage.append(main, sideHost);
+      main.append(plot, subs, botHost);
+      stage.append(tools, main, sideHost);
     }
 
-    // 3. Subpainéis sincronizados OBV / RSI abaixo do gráfico principal
+    const tools = stage.querySelector('.gp-pro-tools');
+    if (tools) {
+      tools.innerHTML = TOOLS_SVG.map(([id, tit, svg]) => `<button type="button" class="${pref.tool === id ? 'on' : ''}" data-gpp-tool="${id}" title="${tit}">${svg}</button>`).join('');
+    }
+
+    // 3. Subpainéis sincronizados OBV (dourado) + Volume Financeiro (barras) + RSI
     const subs = stage.querySelector('.gp-pro-subs');
     let subHtml = '';
-    if (pref.obv && bars.length >= 10) {
-      subHtml += renderSubchartSvg('OBV · ' + sym, computeObv(bars), { color: '#D4A017', fmt: v => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.round(v).toLocaleString('pt-BR') });
-    }
-    if (pref.rsi && bars.length >= 16) {
-      subHtml += renderSubchartSvg('RSI(14) · ' + sym, computeRsi(bars), { color: '#60A5FA', fixedMin: 0, fixedMax: 100, refs: [70, 30] });
-    }
+    if (pref.obv && bars.length >= 10) subHtml += renderLineSubchart('OBV', computeObv(bars), { color: '#D4A017', fmt: fmtVol });
+    if (pref.vol && bars.length >= 10) subHtml += renderVolSubchart(bars);
+    if (pref.rsi && bars.length >= 16) subHtml += renderLineSubchart('RSI(14)', computeRsi(bars), { color: '#60A5FA', fixedMin: 0, fixedMax: 100, refs: [70, 30] });
     if (subs.dataset.html !== subHtml) { subs.dataset.html = subHtml; subs.innerHTML = subHtml; }
 
-    // 4. Painel Lateral Multifuncional (preserva scroll ao atualizar)
+    // 4. Painel Lateral 3-cards e Painel Inferior horizontal
     const sideHost = stage.querySelector('.gp-pro-sidehost');
+    const botHost = stage.querySelector('.gp-pro-bothost');
     stage.classList.toggle('has-side', Boolean(pref.sideOpen));
-    const sig = [sym, bars.length, pref.sideOpen, pref.sideTab, pref.bottomState, pref.bottomTab].join('|');
+    const sig = [sym, bars.length, pref.sideOpen, pref.topSideTab, pref.newsFilter, pref.bottomState, pref.bottomTab].join('|');
     if (sig !== lastSig) {
       lastSig = sig;
-      const prevScroll = sideHost.querySelector('.gp-ctx-sbody')?.scrollTop || 0;
+      const prevMon = sideHost.querySelector('.gp-mon-scroll')?.scrollTop || 0;
+      const prevNews = sideHost.querySelector('.gp-news-scroll')?.scrollTop || 0;
       sideHost.innerHTML = pref.sideOpen ? renderSideHtml(sym, bars) : '';
-      const sb = sideHost.querySelector('.gp-ctx-sbody');
-      if (sb && prevScroll) sb.scrollTop = prevScroll;
-
-      // 5. Painel Inferior Recolhível e Adaptativo
-      let botHost = gp.querySelector('.gp-pro-bothost');
-      if (!botHost) {
-        botHost = doc.createElement('div');
-        botHost.className = 'gp-pro-bothost';
-        stage.after(botHost);
-      }
-      botHost.innerHTML = renderBottomHtml(sym, bars);
+      const ms = sideHost.querySelector('.gp-mon-scroll'); if (ms && prevMon) ms.scrollTop = prevMon;
+      const ns = sideHost.querySelector('.gp-news-scroll'); if (ns && prevNews) ns.scrollTop = prevNews;
+      if (botHost) botHost.innerHTML = renderBottomHtml(sym, bars);
     }
   }
 
   const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(sync); } };
 
   doc.addEventListener('click', e => {
-    const t = e.target?.closest?.('[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-sidetab],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert]');
+    const t = e.target?.closest?.('[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-topside],[data-gpp-nfilt],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert],[data-gpp-tool]');
     if (!t) return;
     e.preventDefault();
+    if (t.dataset.gppTool) { pref.tool = t.dataset.gppTool; savePref(); sync(); return; }
     if (t.dataset.gppToggle) { pref[t.dataset.gppToggle] = !pref[t.dataset.gppToggle]; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppBottoggle) { pref.bottomState = pref.bottomState === 'collapsed' ? 'partial' : 'collapsed'; savePref(); lastSig = ''; sync(); return; }
-    if (t.dataset.gppSidetab) { pref.sideTab = t.dataset.gppSidetab; savePref(); lastSig = ''; sync(); return; }
+    if (t.dataset.gppTopside) { pref.topSideTab = t.dataset.gppTopside; savePref(); lastSig = ''; sync(); return; }
+    if (t.dataset.gppNfilt) { pref.newsFilter = t.dataset.gppNfilt; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppBottab) { pref.bottomTab = t.dataset.gppBottab; if (pref.bottomState === 'collapsed') pref.bottomState = 'partial'; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppBotstate) { pref.bottomState = t.dataset.gppBotstate; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppPick) { root.DIARIO_V421?.set?.({ a: t.dataset.gppPick }); lastSig = ''; schedule(); return; }
@@ -391,6 +477,7 @@
     if (!tpl) return;
     pref.template = sel.value;
     pref.obv = Boolean(tpl.obv);
+    pref.vol = Boolean(tpl.vol);
     pref.rsi = Boolean(tpl.rsi);
     savePref();
     root.DIARIO_V421?.set?.({ ma: [...tpl.ma] });
@@ -403,10 +490,10 @@
       if (records.some(r => r.target?.id === 'v421-gp' || r.target?.closest?.('#v421-gp .gp-head'))) schedule();
     }).observe(doc.body, { childList: true, subtree: true });
   }
-  root.TraderUI?.onRender?.('terminal-gp-paineis-v1092', schedule);
+  root.TraderUI?.onRender?.('terminal-gp-paineis-v1094', schedule);
   root.DiarioColorLink?.registrar?.('gp-paineis', { nome: 'Gráfico Terminal', aplicar(tk) { if (g(() => tab, '') === 'term' && tk) { root.DIARIO_V421?.set?.({ a: tk }); lastSig = ''; schedule(); } } });
 
-  const api = Object.freeze({ VERSION: 'v1092', sync, classifyAsset, bottomTabsForClass, TEMPLATES, computeObv, computeRsi });
+  const api = Object.freeze({ VERSION: 'v1094', sync, classifyAsset, bottomTabsForClass, TEMPLATES, computeObv, computeRsi });
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DiarioTerminalGpPaineis = api;
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : {});
