@@ -1,5 +1,5 @@
 {
-  "version": 1083,
+  "version": 1084,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -41,6 +41,7 @@
     "organizacao.js": "src/navigation/organizacao.js",
     "analises-modelo.js": "src/analysis/analises-modelo.js",
     "tecnico-engine.js": "src/analysis/tecnico-engine.js",
+    "evidencias-engine.js": "src/analysis/evidencias-engine.js",
     "tecnico-worker.js": "src/analysis/tecnico-worker.js",
     "tecnico-ui.js": "src/analysis/tecnico-ui.js",
     "estrategias-biblioteca.js": "src/analysis/estrategias-biblioteca.js",

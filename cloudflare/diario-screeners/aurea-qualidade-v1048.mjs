@@ -33,7 +33,9 @@ export function conferirNumerosV1048(texto,fonte){
  });
 }
 
-export const PROTOCOLO_EDITORIAL_V1057=' COMUNICAÇÃO EDITORIAL OBRIGATÓRIA: conduza toda análise no fluxo natural Fato relevante → interpretação → consequência → condição de confirmação ou invalidação, sem rótulos mecânicos repetitivos. VISÃO OPERACIONAL BILATERAL OBRIGATÓRIA: pense como trader que opera na compra e na venda — apresente sempre cenários compradores, vendedores e neutros, com gatilhos, alvos, suportes, resistências, pullback, polaridade e invalidações para ambos os sentidos, explorando oportunidades condicionais em vez de apenas mandar aguardar. OBV: interprete antecipações, confirmações e divergências tanto na alta quanto na baixa, sem nunca tratar o OBV isoladamente como comprovação de fluxo institucional. Não insira metodologias opcionais como Fear-Setting a menos que o usuário peça explicitamente. Nunca mencione nomes de provedores ou fontes de cotação (Yahoo, TradingView, Brapi, Finnhub, Binance, Cloudflare, Twelve Data, Sina, Profit), modelos de IA (Gemini, Groq, Mistral, OpenRouter, IA gratuita), "calculado no aparelho", siglas OHLC/OHLCV, SHA-256, versões de fórmula, mesa proprietária ou avisos burocráticos.';
+export const REGRA_UNIVERSAL_EVIDENCIAS_V1084=' REGRA UNIVERSAL DE EVIDÊNCIAS: Nenhum adjetivo relevante sem evidência. Nenhum número sem contexto. Nenhuma conclusão sem fundamentação. Nenhum cenário sem critérios de confirmação e invalidação. Nenhuma estatística sem amostra e período de referência. PROIBIDO usar expressões genéricas como "volume alto", "suporte importante", "resistência forte", "ativo esticado", "empresa barata", "dívida elevada", "fundamento forte" ou "risco elevado" sem quantificação (quanto, comparado com o quê, em qual período, percentil/amostra e evidências contrárias). Diferencie fato observado, cálculo matemático, evidência histórica/estatística, ensinamento metodológico e cenário condicional. Quando a amostra for pequena ou insuficiente, informe explicitamente e nunca trate frequência histórica como probabilidade garantida.';
+
+export const PROTOCOLO_EDITORIAL_V1057=' COMUNICAÇÃO EDITORIAL OBRIGATÓRIA: conduza toda análise no fluxo natural Fato relevante → interpretação → consequência → condição de confirmação ou invalidação, sem rótulos mecânicos repetitivos. VISÃO OPERACIONAL BILATERAL OBRIGATÓRIA: pense como trader que opera na compra e na venda — apresente sempre cenários compradores, vendedores e neutros, com gatilhos, alvos, suportes, resistências, pullback, polaridade e invalidações para ambos os sentidos, explorando oportunidades condicionais em vez de apenas mandar aguardar. OBV: interprete antecipações, confirmações e divergências tanto na alta quanto na baixa, sem nunca tratar o OBV isoladamente como comprovação de fluxo institucional. Não insira metodologias opcionais como Fear-Setting a menos que o usuário peça explicitamente. Nunca mencione nomes de provedores ou fontes de cotação (Yahoo, TradingView, Brapi, Finnhub, Binance, Cloudflare, Twelve Data, Sina, Profit), modelos de IA (Gemini, Groq, Mistral, OpenRouter, IA gratuita), "calculado no aparelho", siglas OHLC/OHLCV, SHA-256, versões de fórmula, mesa proprietária ou avisos burocráticos.'+REGRA_UNIVERSAL_EVIDENCIAS_V1084;
 
 export const PROTOCOLO_VEREDITO_V1048=' VEREDITO OBRIGATÓRIO: responda primeiro à pergunta real do usuário em resultado.veredito: {"decisao":"favoravel|desfavoravel|aguardar|inconclusivo","texto":"2 frases diretas com visão bilateral: qual lado tem vantagem condicional agora e qual rompimento ativa o lado oposto, citando preço, tendência e nível dos Dados","direcao":"alta|baixa|lateral|null","gatilho_preco":numero ou null,"invalidacao_preco":numero ou null}. gatilho_preco e invalidacao_preco só com níveis presentes nos Dados (suportes, resistências, pivôs, médias). Use os NÚMEROS do DOSSIÊ TÉCNICO e dos dados fornecidos como fatos: cite preço, médias, IFR, ATR, volatilidade histórica, suportes e resistências; não invente outros números. Opções: compare volatilidade histórica com a implícita só se a implícita for fornecida; sem ela, diga que a decisão depende dela e qual faixa tornaria a opção cara. Quando houver leitura de OBV × pivôs, avalie antecipação, confirmação ou divergência tanto na alta quanto na baixa (ex.: OBV perdendo fundo antes do preço antecipa risco de rompimento baixista e abre cenário vendedor se o preço confirmar), sem tratar o OBV isoladamente como prova de fluxo institucional. Considere theta, prazo até o vencimento e distância do strike ao suporte/resistência mais próximo. Sem notação R; fale em R$, % ou "vezes o risco".'+PROTOCOLO_EDITORIAL_V1057;
 
@@ -45,4 +47,33 @@ export function normalizarVereditoV1048(raw,fonte){
  const base=numerosDaFonteV1048(fonte);
  const preco=x=>{const n=Number(x);return Number.isFinite(n)&&n>0&&base.some(b=>Math.abs(b-n)<=Math.max(.051,b*.005))?n:null;};
  return {decisao,texto,direcao:['alta','baixa','lateral'].includes(raw.direcao)?raw.direcao:null,gatilho_preco:preco(raw.gatilho_preco),invalidacao_preco:preco(raw.invalidacao_preco)};
+}
+
+const GENERICOS_RX=/\b(?:volume (?:alto|elevado)|suporte importante|resist[êe]ncia forte|ativo esticado|empresa barata|d[ií]vida elevada|fundamento forte|risco elevado|tend[êe]ncia significativa)\b/gi;
+const CERTEZA_RX=/\b(?:garantido|certeza absoluta|100%\s+de\s+chance|vai subir com certeza|vai cair com certeza)\b/gi;
+const VAZAMENTO_RX=/\b(?:Yahoo Finance|Brapi|Finnhub|Twelve Data|OHLCV?|SHA-256|Gemini|Groq|Mistral|OpenRouter)\b/gi;
+
+export function validarRespostaIAV1084(texto,fonte){
+ const raw=typeof texto==='string'?texto.trim():'';
+ if(!raw)return {ok:false,scoreQualidade:0,alertas:['Resposta vazia'],textoValidado:''};
+ const alertas=[];
+ let score=100;
+ // 1. Conferência determinística de números contra os dados fornecidos
+ const conferido=fonte?conferirNumerosV1048(raw,fonte):raw;
+ const semLastro=(conferido.match(/\(nº não conferido\)/g)||[]).length;
+ if(semLastro>0){alertas.push(semLastro+' número(s) sem lastro nos dados fornecidos');score-=Math.min(30,semLastro*8);}
+ // 2. Adjetivos genéricos sem quantificação numérica na vizinhança (±70 caracteres)
+ for(const m of raw.matchAll(GENERICOS_RX)){
+  const trecho=raw.slice(Math.max(0,m.index-55),Math.min(raw.length,m.index+m[0].length+75));
+  if(!/\d/.test(trecho)){alertas.push('Adjetivo sem quantificação: "'+m[0]+'"');score-=10;}
+ }
+ // 3. Afirmações categóricas / probabilidades inventadas
+ if(CERTEZA_RX.test(raw)){alertas.push('Linguagem categórica indevida detectada');score-=20;}
+ // 4. Critérios de confirmação ou invalidação em textos analíticos longos
+ if(raw.length>=220&&!/(?:invalida[çc][ãa]o|invalida|perder|romper|fechamento|gatilho|stop)/i.test(raw)){
+  alertas.push('Ausência de critério explícito de confirmação ou invalidação');score-=15;
+ }
+ // 5. Limpeza de vazamento de provedores/modelos internos
+ let limpo=conferido.replace(VAZAMENTO_RX,(m)=>{alertas.push('Termo interno removido: '+m);score-=10;return 'base de dados';});
+ return {ok:score>=60,scoreQualidade:Math.max(0,score),alertas,textoValidado:limpo};
 }

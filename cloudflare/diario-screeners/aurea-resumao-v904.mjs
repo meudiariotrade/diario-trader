@@ -1,5 +1,5 @@
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
-import {PROTOCOLO_EDITORIAL_V1057} from './aurea-qualidade-v1048.mjs';
+import {PROTOCOLO_EDITORIAL_V1057,validarRespostaIAV1084} from './aurea-qualidade-v1048.mjs';
 /* Resumão da Áurea (v904) — Gemini gratuito via Cloudflare, autenticado pelo Supabase Auth.
  * Sem PostgREST, Edge Functions, Storage ou dados pessoais em cache público.
  */
@@ -61,7 +61,12 @@ export async function generate(env,prompt,edition,validarResultado=null){
  const prazoGemini=Date.now()+14000;
  function aceitar(text,model){
   if(typeof text!=='string')return null;
-  if(!estruturado)return text.trim().length>=60?{text:text.trim().slice(0,7500),model}:null;
+  if(!estruturado){
+   const trimmed=text.trim();
+   if(trimmed.length<60)return null;
+   const val=validarRespostaIAV1084(trimmed);
+   return {text:(val.textoValidado||trimmed).slice(0,7500),model,qualidade:val.scoreQualidade};
+  }
   try{
    const obj=JSON.parse(text.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,''));
    if(!obj?.resultado||typeof obj.resultado!=='object'||Array.isArray(obj.resultado)||!Object.keys(obj.resultado).length)return null;

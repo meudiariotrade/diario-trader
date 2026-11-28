@@ -690,4 +690,14 @@ html[data-v427-tema=claro] .eb-head h3,html[data-v427-tema=claro] .rtq-head h2,h
 html[data-v427-tema=claro] .eb-cols section,html[data-v427-tema=claro] .eb-mbox,html[data-v427-tema=claro] .eb-slide,html[data-v427-tema=claro] .eb-chart-wrap{background:#F5F1E8;border-color:rgba(28,25,23,.12);color:#1C1917}
 html[data-v427-tema=claro] .eb-lead,html[data-v427-tema=claro] .eb-cols ul,html[data-v427-tema=claro] .rtq-meta{color:#44403C}
 html[data-v427-tema=claro] .eb-picker select{background:#FFFDF9;color:#1C1917;border-color:rgba(28,25,23,.2)}
+/* v1084: Evidências Quantitativas expansíveis */
+.ev-box{margin:10px 0;padding:10px 12px;border-radius:10px;border:1px solid rgba(212,160,23,.28);background:rgba(212,160,23,.05)}
+.ev-box summary{cursor:pointer;font-size:12.5px;font-weight:700;color:#D4A017}
+.ev-body{margin-top:8px;display:flex;flex-direction:column;gap:5px;font-size:12px;line-height:1.5;color:#CBD5E1;font-variant-numeric:tabular-nums}
+.ev-body p{margin:0}
+.ev-body b{color:#fff}
+html[data-v427-tema=claro] .ev-box{background:#F8F4EA;border-color:rgba(139,101,36,.28)}
+html[data-v427-tema=claro] .ev-box summary{color:#78551C}
+html[data-v427-tema=claro] .ev-body{color:#44403C}
+html[data-v427-tema=claro] .ev-body b{color:#1C1917}
 

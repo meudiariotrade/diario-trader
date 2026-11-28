@@ -354,11 +354,16 @@ async function backtestFor(s,r,raw,tf){
 }
 async function historicoNoDetalhe(m,ticker){
  const s=states[m],token=s.token,r=s.rows.find(x=>x.ticker===ticker);
- if(!r||r.backtest||s.busyPDF)return;
+ if(!r||(r.backtest&&r.evidencias)||s.busyPDF)return;
  const data=await read('candles|'+r.market+'|'+ticker+'|1d',6*3600000);
  if(token!==s.token||current!==m)return;
- try{r.backtest=await backtestFor(s,r,data?.adjustedCandles||data?.candles,'1d')}
- catch(e){r.backtest={status:'não comprovado',reason:String(e.message||e).slice(0,90),setups:null}}
+ if(!r.evidencias&&data?.candles?.length&&w.DiarioEvidenciasEngine?.analyzeTechnicalAsset){
+  try{r.evidencias=w.DiarioEvidenciasEngine.analyzeTechnicalAsset(data.candles,{ticker,market:r.market,tf:'1d',dir:side(r,s)[0]==='sell'?-1:1})}catch{}
+ }
+ if(!r.backtest){
+  try{r.backtest=await backtestFor(s,r,data?.adjustedCandles||data?.candles,'1d')}
+  catch(e){r.backtest={status:'não comprovado',reason:String(e.message||e).slice(0,90),setups:null}}
+ }
  if(token===s.token&&current===m&&s.detail===ticker)render();
 }
 function resultadoBacktest(r){
@@ -384,6 +389,7 @@ function detail(s,rows){
  '<div class="tech-trade-plan"><h4>Plano técnico condicional</h4><div>Gatilho <b>'+money(plan.entry)+'</b> · Stop <b>'+money(plan.stop)+'</b> · Alvo 1 (111%) <b>'+money(plan.target1)+'</b> · Alvo 2 (127,2%) <b>'+money(plan.target2a)+'</b> · Alvo 3 (141,4%) <b>'+money(plan.target2)+'</b> · Final (161,8%) <b>'+money(plan.targetFinal)+'</b> · R/R <b>'+number(plan.rr)+'</b> · R/R líquido estimado <b>'+number(plan.rrNet)+'</b></div><small>Custos estimados de ida+volta: '+number(plan.costEstimateBps)+' bps. '+resultadoBacktest(r)+'</small></div>'+
  '<p>Fibonaccing: '+(x.fib.zone?'zona de mitigação':'fora da zona')+' · '+(x.fib.cluster?'cluster presente':'sem cluster')+' · '+(x.fib.fibogap?'Fibogap na defesa '+(x.fib.gapZone||[]).map(v=>fmt(v,2)).join('–'):'sem Fibogap aberto')+' · RMC: '+(x.turn.confirmed?'confirmado':'aguardando')+' · CISD: '+(x.turn.cisd?'confirmado':'não confirmado')+'</p>'+
  '<p>Elliott: '+E(x.elliott.label)+' — '+E(x.elliott.reason)+'</p>'+
+ (w.DiarioEvidenciasEngine?.renderEvidenceHtml?.(r.evidencias)||'')+
  '<div class="tech-detail-acts">'+
  '<button class="btn s" type="button" data-niv822="'+E(r.ticker)+'" data-e="'+(plan.entry??'')+'" data-s="'+(plan.stop??'')+'" data-a="'+[plan.target1,plan.target2a,plan.target2].filter(v=>v!=null).join('|')+'" data-o="tecnico">Levar para o plano</button> '+
  '<button class="btn s" type="button" data-tech-watch="'+E(r.ticker)+'">'+(r.watching?'Remover Watchlist':'Adicionar Watchlist')+'</button> '+
@@ -606,6 +612,7 @@ d.addEventListener('click',async e=>{
     'RS='+fmt(x.metrics.rs,0)+' · IFR14='+rsiTxt+' · RVOL='+fmt(x.metrics.rvol,2)+'x · Minervini='+(x.minervini.score??'N/D')+'/8',
     'Plano condicional: Gatilho '+fmt(pl.entry,2)+' · Stop '+fmt(pl.stop,2)+' · Alvo 1 '+fmt(pl.target1,2)+' · Alvo 2 '+fmt(pl.target2,2)+' · R/R '+fmt(pl.rr,2)+' (líquido '+fmt(pl.rrNet,2)+')',
     'Estrutura: Fib '+(x.fib.zone?'em zona':'fora da zona')+(x.fib.cluster?' + cluster':'')+' · RMC '+(x.turn.confirmed?'OK':'pendente')+' · CISD '+(x.turn.cisd?'OK':'não')+' · Elliott: '+(x.elliott.label||'—'),
+    r.evidencias&&w.DiarioEvidenciasEngine?.buildEvidenceBrief?w.DiarioEvidenciasEngine.buildEvidenceBrief(r.evidencias):'',
     r.backtest?'Backtest: '+resultadoBacktest(r):''].filter(Boolean).join('\n');
    const titulo=ed==='munger'?'Munger (Crítico) · '+r.ticker:'Parecer Técnico · '+r.ticker;
    const pr=(ed==='munger'?'Ataque este setup técnico no modo crítico/inversão (o que invalida, risco de violinada/armadilha, qualidade do R/R e volume) sem citar livros e sem usar asteriscos de itálico:\n':'Faça um parecer técnico direto deste setup (força real da tendência, qualidade do ponto de entrada/stop/R-R, volume e riscos de execução) sem citar livros e sem usar asteriscos de itálico:\n')+ctx;
