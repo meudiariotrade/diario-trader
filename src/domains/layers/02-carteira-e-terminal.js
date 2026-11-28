@@ -2347,14 +2347,14 @@ try {
       GRUPOS596 = {
         est: ["est", "foco", "reg", "ciclo", "edital", "conq"],
         aul: ["aul", "playlists"],
-        liv: ["liv", "cnpi", "fac", "pl", "pr", "resumos", "eco", "econ"],
+        liv: ["liv", "cnpi", "fac", "pl", "pr", "resumos", "eco", "econ", "estd"],
         desemp: ["desemp", "sim", "treino", "ing"],
         rpy: ["rpy"],
       },
       SUB596 = {
         est: [["est", "← Hoje"], ["foco", "Modo foco"], ["reg", "Registrar estudo"], ["ciclo", "Ciclo"]],
         /* v1079: Central de Aprendizado — trilha "Economia do zero" (iniciante como padrão). */
-        liv: [["liv", "Livros"], ["econ", "Economia"], ["pl", "Planos de leitura"], ["pr", "Prompts"], ["eco", "Laboratório"]],
+        liv: [["liv", "Livros"], ["econ", "Economia"], ["estd", "Estúdio"], ["pl", "Planos de leitura"], ["pr", "Prompts"], ["eco", "Laboratório"]],
         /* v597: Inglês (trilha estilo Duolingo) separado do treino técnico de mercado. */
         desemp: [["desemp", "Progresso"], ["sim", "Simulado CNPI-T"], ["treino", "Treino de mercado"], ["ing", "Inglês"]],
       };
@@ -2668,7 +2668,7 @@ try {
         </section>` : ""}
       </section>`
           : "";
-      const h2Est = w === "est" ? "" : `<header><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulados", juros: "Juros", foco: "Foco", treino: "Treino", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de mercado", eco: "Laboratório de Economia", econ: "Economia do zero", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas" }[w] || "Minha biblioteca")}</h2></header>`;
+      const h2Est = w === "est" ? "" : `<header><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulados", juros: "Juros", foco: "Foco", treino: "Treino", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de mercado", eco: "Laboratório de Economia", econ: "Economia do zero", estd: "Estúdio de conhecimento", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas" }[w] || "Minha biblioteca")}</h2></header>`;
       return `<div class="dt393-page dt397-studies dt399-studies dt-est-interno" data-vista="${c(w)}" aria-label="Central de Estudos">
       <div class="dt401-category-shell v596-shell">
         <nav class="dt397-category" aria-label="Seções de Estudos">${wt()}</nav>

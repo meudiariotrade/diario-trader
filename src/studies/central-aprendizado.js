@@ -52,7 +52,7 @@ function vistaTrilha(){
  const mods=[['todos','Todos']].concat(c.modulos.map(m=>[m[0],m[1]]));
  const lista=temas.filter(t=>UI.mod==='todos'||t.mod===UI.mod);
  return '<div class="ca-root" role="region" aria-label="Economia do zero">'+
-  '<div class="ca-head"><small>ESTUDOS / ECONOMIA DO ZERO</small><div class="ca-h" role="heading" aria-level="2">Trilha de economia</div>'+
+  modoToggle()+'<div class="ca-head"><small>ESTUDOS / ECONOMIA DO ZERO</small><div class="ca-h" role="heading" aria-level="2">Trilha de economia</div>'+
   '<p>Do básico ao avançado, em português claro. Cada tema tem aula, slides, mapa mental, flashcards e questionário.</p></div>'+
   '<div class="ca-kpis">'+
    '<div class="ca-kpi"><small>Temas concluídos</small><b>'+feitos+' de '+temas.length+'</b><span class="ca-bar"><i style="width:'+pct(feitos,temas.length)+'%"></i></span></div>'+
@@ -182,8 +182,8 @@ function ligarMapa(){
 
 /* ---------- slides em tela cheia ---------- */
 let telaAberta=null;
-function abrirTela(t){
- fecharTela();const L=slidesDe(t);let i=Math.max(0,Math.min(UI.slide,L.length-1));
+function abrirTela(t,lista){
+ fecharTela();const L=lista||slidesDe(t);let i=Math.max(0,Math.min(UI.slide,L.length-1));
  const el=d.createElement('div');el.className='ca-fs';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Slides: '+t.titulo);
  const pinta=()=>{el.innerHTML='<div class="ca-fs-in">'+slideHtml(L[i],t)+'</div><div class="ca-fs-nav"><button type="button" data-fs="-1" aria-label="Anterior" '+(i===0?'disabled':'')+'>'+ic('voltar',22)+'</button><span class="ca-num">'+(i+1)+' / '+L.length+'</span><span class="ca-bar"><i style="width:'+pct(i+1,L.length)+'%"></i></span><button type="button" data-fs="1" aria-label="Próximo" '+(i===L.length-1?'disabled':'')+'>'+ic('prox',22)+'</button><button type="button" data-fs="x" aria-label="Fechar">'+ic('fechar',22)+'</button></div>';UI.slide=i};
  const tecla=e=>{if(e.key==='ArrowRight'&&i<L.length-1){i++;pinta()}else if(e.key==='ArrowLeft'&&i>0){i--;pinta()}else if(e.key==='Escape')fecharTela()};
@@ -193,29 +193,30 @@ function abrirTela(t){
  d.addEventListener('keydown',tecla);pinta();d.body.appendChild(el);
  telaAberta={el,tecla};try{el.requestFullscreen?.().catch(()=>{})}catch(_){}
 }
-function fecharTela(){if(!telaAberta)return;d.removeEventListener('keydown',telaAberta.tecla);try{if(d.fullscreenElement)d.exitFullscreen?.()}catch(_){}telaAberta.el.remove();telaAberta=null;repinta()}
+function fecharTela(){if(!telaAberta)return;d.removeEventListener('keydown',telaAberta.tecla);try{if(d.fullscreenElement)d.exitFullscreen?.()}catch(_){}telaAberta.el.remove();telaAberta=null;if(ativo())repinta()}
 
 /* ---------- exportação PNG (Canvas, no aparelho) ---------- */
 const FORMATOS={story:[1080,1920],quad:[1080,1080],retrato:[1080,1350],wide:[1920,1080]};
 function linhasCanvas(ctx,txt,max){const out=[];let l='';for(const p of String(txt).split(/\s+/)){const t=(l+' '+p).trim();if(ctx.measureText(t).width>max&&l){out.push(l);l=p}else l=t}if(l)out.push(l);return out}
-async function pngCard(t,fmt){
- const [W,H]=FORMATOS[fmt],cv=d.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
- const N=t.niveis[nivel()]||t.niveis.ini,pad=Math.round(W*0.08),m=C().modulos.find(x=>x[0]===t.mod);
+/** Cartão editorial genérico: {kicker,titulo,blocos:[[rótulo,texto,maxLinhas]]}. */
+function cardCanvas(c,fmt){
+ const [W,H]=FORMATOS[fmt],cv=d.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d'),pad=Math.round(W*0.08);
  g.fillStyle='#0E1420';g.fillRect(0,0,W,H);
  const grad=g.createLinearGradient(0,0,W,H);grad.addColorStop(0,'rgba(251,191,36,0.10)');grad.addColorStop(1,'rgba(99,102,241,0.06)');g.fillStyle=grad;g.fillRect(0,0,W,H);
  g.fillStyle='#FBBF24';g.fillRect(pad,pad,64,6);
- let y=pad+60;g.fillStyle='#94A3B8';g.font='600 '+Math.round(W*0.022)+'px Inter, system-ui, sans-serif';g.fillText(('ECONOMIA DO ZERO / '+(m?m[1]:'')).toUpperCase(),pad,y);
+ let y=pad+60;g.fillStyle='#94A3B8';g.font='600 '+Math.round(W*0.022)+'px Inter, system-ui, sans-serif';g.fillText(String(c.kicker||'').toUpperCase().slice(0,60),pad,y);
  y+=Math.round(W*0.075);g.fillStyle='#FFFFFF';const ft=Math.round(W*(fmt==='wide'?0.04:0.062));g.font='800 '+ft+'px Inter, system-ui, sans-serif';
- for(const l of linhasCanvas(g,t.titulo,W-pad*2)){g.fillText(l,pad,y);y+=Math.round(ft*1.18)}
- const corpo=(rot,txt,maxL)=>{y+=Math.round(W*0.03);g.fillStyle='#FBBF24';g.font='700 '+Math.round(W*0.02)+'px Inter, system-ui, sans-serif';g.fillText(rot,pad,y);y+=Math.round(W*0.04);
+ for(const l of linhasCanvas(g,c.titulo||'',W-pad*2).slice(0,3)){g.fillText(l,pad,y);y+=Math.round(ft*1.18)}
+ for(const [rot,txt,maxL] of c.blocos||[]){if(!txt)continue;if(y>H-pad-140)break;
+  y+=Math.round(W*0.03);g.fillStyle='#FBBF24';g.font='700 '+Math.round(W*0.02)+'px Inter, system-ui, sans-serif';g.fillText(String(rot).toUpperCase(),pad,y);y+=Math.round(W*0.04);
   const fs=Math.round(W*(fmt==='wide'?0.02:0.03));g.fillStyle='#E2E8F0';g.font='400 '+fs+'px Inter, system-ui, sans-serif';
-  for(const l of linhasCanvas(g,txt,W-pad*2).slice(0,maxL)){if(y>H-pad-80)break;g.fillText(l,pad,y);y+=Math.round(fs*1.42)}};
- corpo('O QUE É',N.conceito,fmt==='quad'?5:8);
- if(fmt==='story')corpo('POR QUE IMPORTA',N.importa,5);
- if(fmt!=='quad')corpo('EXEMPLO',N.exemplo,4);
- corpo('IMPACTO NO MERCADO',N.mercado,fmt==='story'?6:3);
+  for(const l of linhasCanvas(g,txt,W-pad*2).slice(0,maxL||6)){if(y>H-pad-80)break;g.fillText(l,pad,y);y+=Math.round(fs*1.42)}}
  g.fillStyle='#64748B';g.font='600 '+Math.round(W*0.018)+'px Inter, system-ui, sans-serif';g.fillText('Diário Trader · Central de Aprendizado · conteúdo educativo',pad,H-pad);
  return cv;
+}
+async function pngCard(t,fmt){
+ const N=t.niveis[nivel()]||t.niveis.ini,m=C().modulos.find(x=>x[0]===t.mod);
+ return cardCanvas({kicker:'Economia do zero / '+(m?m[1]:''),titulo:t.titulo,blocos:[['O que é',N.conceito,fmt==='quad'?5:8],fmt==='story'?['Por que importa',N.importa,5]:null,fmt!=='quad'?['Exemplo',N.exemplo,4]:null,['Impacto no mercado',N.mercado,fmt==='story'?6:3]].filter(Boolean)},fmt);
 }
 async function pngMapa(t){
  const svgTxt=mapaSvg(t,false).replace('class="ca-mapa"','width="1800" height="1120"');
@@ -227,16 +228,21 @@ async function pngMapa(t){
 }
 async function exportar(t,fmt){
  const cv=fmt==='mapa'?await pngMapa(t):await pngCard(t,fmt);
+ return salvarCanvas(cv,'diario-trader-'+t.id+'-'+fmt+'.png',t.titulo);
+}
+async function salvarCanvas(cv,nome,titulo){
  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)throw Error('Não foi possível gerar a imagem.');
- const nome='diario-trader-'+t.id+'-'+fmt+'.png',file=new File([blob],nome,{type:'image/png'});
- try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:t.titulo});return}}catch(e){if(e&&e.name==='AbortError')return}
+ const file=new File([blob],nome,{type:'image/png'});
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:titulo});return}}catch(e){if(e&&e.name==='AbortError')return}
  const a=d.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;d.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
 }
 
 /* ---------- Áurea Mentora (sob demanda) ---------- */
 function perguntarAurea(t){
  const N=t.niveis[nivel()]||t.niveis.ini,nv=(C().niveis.find(x=>x[0]===nivel())||[])[1]||'Iniciante';
- const txt='Estou estudando "'+t.titulo+'" (nível '+nv.toLowerCase()+'). Resumo que li: '+N.conceito.slice(0,280)+' Pode me explicar com outro exemplo e dizer o que observar no mercado?';
+ aureaTexto('Estou estudando "'+t.titulo+'" (nível '+nv.toLowerCase()+'). Resumo que li: '+N.conceito.slice(0,280)+' Pode me explicar com outro exemplo e dizer o que observar no mercado?');
+}
+function aureaTexto(txt){
  const abre=d.querySelector('[data-ia-topo]')||d.querySelector('#economista-flutuante .wf-chat-launcher');
  const painel=d.getElementById('wf-chat-panel');
  if(painel&&painel.hidden&&abre)abre.click();else if(!painel&&abre)abre.click();
@@ -244,20 +250,25 @@ function perguntarAurea(t){
 }
 
 /* ---------- integração com Estudos ---------- */
-function vista(){if(!C())return '<p class="ca-nota">Conteúdo indisponível.</p>';const t=UI.tema&&C().tema(UI.tema);return t?vistaTema(t):vistaTrilha()}
+function modoToggle(){return '<div class="ca-chips ca-modo" role="group" aria-label="Economia">'+[['trilha','Trilha de economia'],['pratica','Economia na prática']].map(([id,n])=>'<button type="button" data-ca-modo="'+id+'" class="'+((UI.modo||'trilha')===id?'on':'')+'" aria-pressed="'+((UI.modo||'trilha')===id)+'">'+n+'</button>').join('')+'</div>'}
+function vista(){if(!C())return '<p class="ca-nota">Conteúdo indisponível.</p>';if(UI.modo==='pratica'&&w.CentralPratica)return w.CentralPratica.vistaPratica();const t=UI.tema&&C().tema(UI.tema);return t?vistaTema(t):vistaTrilha()}
 function repinta(){
  const raiz=d.querySelector('.ca-root');if(!raiz){try{if(typeof render==='function')render()}catch(_){}return}
  const y=w.scrollY;const tmp=d.createElement('div');tmp.innerHTML=vista();raiz.replaceWith(tmp.firstElementChild);ligarMapa();
  try{w.scrollTo(0,y)}catch(_){}
 }
 const ativo=()=>{try{return typeof tab!=='undefined'&&tab==='estudos'&&typeof ESV!=='undefined'&&ESV===ESV_ID}catch(_){return false}};
+const ativoKit=()=>{try{return typeof tab!=='undefined'&&tab==='estudos'&&typeof ESV!=='undefined'&&(ESV===ESV_ID||ESV==='estd')}catch(_){return false}};
 const original=typeof vEstudos==='function'?vEstudos:null;
 if(original){vEstudos=function(){if(!ativo())return original.apply(this,arguments);setTimeout(ligarMapa,0);return '<h1>Estudos</h1>'+vista()}}
 d.addEventListener('click',async e=>{
- const b=e.target.closest&&e.target.closest('[data-ca-tema],[data-ca-mod],[data-ca-nivel],[data-ca-aba],[data-ca-voltar],[data-ca-slide],[data-ca-tela],[data-ca-flash],[data-ca-virar],[data-ca-resp],[data-ca-refazer],[data-ca-feito],[data-ca-fav],[data-ca-aurea],[data-ca-exportar],[data-ca-png],[data-ca-zoom]');
- if(!b||!ativo())return;
+ const b=e.target.closest&&e.target.closest('[data-ca-tema],[data-ca-mod],[data-ca-nivel],[data-ca-aba],[data-ca-voltar],[data-ca-slide],[data-ca-tela],[data-ca-flash],[data-ca-virar],[data-ca-resp],[data-ca-refazer],[data-ca-feito],[data-ca-fav],[data-ca-aurea],[data-ca-exportar],[data-ca-png],[data-ca-zoom],[data-ca-modo]');
+ if(!b)return;
+ if(b.dataset.caZoom!=null&&(ativoKit()||b.closest('.cp-publico'))){const svg=d.querySelector('svg[data-ca-mapa]');if(!svg)return;const z=Number(b.dataset.caZoom);if(z===0)svg.setAttribute('viewBox',svg.dataset.vb);else zoom(svg,z>0?1.25:0.8);return}
+ if(!ativo())return;
  const t=UI.tema&&C().tema(UI.tema),p=prog(),ds=b.dataset;
  if(ds.caTema){UI.tema=ds.caTema;UI.aba='aula';UI.slide=0;UI.flash=0;UI.virado=false;repinta();try{d.querySelector('.ca-root')?.scrollIntoView({block:'start'})}catch(_){}return}
+ if(ds.caModo){UI.modo=ds.caModo;UI.tema=null;repinta();return}
  if(ds.caVoltar){UI.tema=null;repinta();return}
  if(ds.caMod){UI.mod=ds.caMod;repinta();return}
  if(ds.caNivel){UI.nivel=ds.caNivel;p.nivel=ds.caNivel;grava();repinta();return}
@@ -348,5 +359,6 @@ html[data-v427-tema=claro] .ca-nivel button.on,html[data-v427-tema=claro] .ca-ch
 html[data-v427-tema=claro] .ca-continuar{color:#0F172A}
 @media print{.ca-acoes,.ca-abas,.ca-nivel,.ca-chips{display:none}}`;
 (d.head||d.documentElement).appendChild(css);
-w.CentralAprendizado=Object.freeze({versao:1079,esv:ESV_ID,progresso:prog,_ui:UI,_exportar:exportar,_slides:slidesDe,_mapa:mapaSvg});
+w.CentralAprendizado=Object.freeze({versao:1080,esv:ESV_ID,progresso:prog,grava,_ui:UI,_exportar:exportar,_slides:slidesDe,_mapa:mapaSvg,
+ kit:Object.freeze({esc,ic,mapaSvg,ligarMapa,abrirTela,slideHtml,cardCanvas,salvarCanvas,pngMapa,aureaTexto,modoToggle,repinta,FORMATOS,ativoKit})});
 })(window,document);
