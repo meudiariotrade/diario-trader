@@ -30,8 +30,9 @@ async function run(){
   const px=base+Math.sin(i*.03)*10+i*.12;
   return [Math.floor((start+i*86400000)/1000),px-.4,px+1.6,px-2.1,px,10000+i];
  });
- const rows={IBOV:makeRows(125000),SPX:makeRows(5500)};
- w.TRM={tec:{velas:(sym,iv)=>({L:rows[sym]||[],nota:'fonte de teste'}),pegaVelas:async()=>null,erroVelas:()=>''}};
+ const rows={IBOV:makeRows(125000),SPX:makeRows(5500),BTCUSD:makeRows(60000)};
+ const volumeMeta={};
+ w.TRM={tec:{velas:(sym,iv)=>({L:rows[sym]||[],nota:'fonte de teste',...(volumeMeta[sym]||{})}),pegaVelas:async()=>null,erroVelas:()=>''}};
  w.SVGElement.prototype.getBoundingClientRect=function(){
   if(this.matches?.('.gp-svg'))return {left:10,top:20,right:510,bottom:320,width:500,height:300};
   return {left:0,top:0,right:0,bottom:0,width:0,height:0};
@@ -52,6 +53,11 @@ async function run(){
  assert.equal(current.offset,0);
  const firstCount=current.count;
  const series=w.DIARIO_GP421.indicatorData();assert.equal(series.visible.length,firstCount);assert.equal(series.history.length,series.start+series.visible.length);assert.equal(series.interval,'1d');assert.deepEqual(Array.from(series.visible,r=>r[0]),Array.from(series.history.slice(series.start),r=>r[0]));
+ assert.equal(series.volume.kind,'raw');assert.equal(series.volumeValues.at(-1),series.visible.at(-1)[5]);
+ volumeMeta.BTCUSD={volumeUnit:'quote',volumeCurrency:'USD'};
+ w.DIARIO_V421.set({a:'BTCUSD'});let z=w.DIARIO_GP421.indicatorData();assert.equal(z.volume.kind,'quote');assert.equal(z.volumeValues.at(-1),z.visible.at(-1)[5],'Volume monetário não é multiplicado novamente');
+ volumeMeta.BTCUSD={volumeUnit:'base',volumeCurrency:'USD'};w.DIARIO_GP421.paint();z=w.DIARIO_GP421.indicatorData();assert.equal(z.volume.kind,'estimate');assert.equal(z.volumeValues.at(-1),z.visible.at(-1)[4]*z.visible.at(-1)[5]);
+ w.DIARIO_V421.set({a:'IBOV'});
  const firstPrices=[...root.querySelectorAll('text.gp-ax')].slice(0,5).map(x=>x.textContent).join('|');
  const click=cmd=>{const btn=d.querySelector('[data-gp-nav="'+cmd+'"]');assert(btn);btn.click();};
  const pointer=(type,x,y,id=1)=>{
