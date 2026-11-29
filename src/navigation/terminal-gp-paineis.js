@@ -392,15 +392,17 @@
       // Guardar os pais para restaurar o desktop ao redimensionar.
       if(asset){const marker=doc.createElement('span');marker.className='gp-mobile-asset-anchor';asset.before(marker);compact.append(asset)}
       if(freq){const marker=doc.createElement('span');marker.className='gp-mobile-freq-anchor';freq.before(marker);compact.append(freq)}
-      const full=doc.createElement('button');full.type='button';full.dataset.gp='full';full.className='gp-mobile-full';full.setAttribute('aria-label','Tela cheia');full.textContent='⤢';compact.append(full);wrap.append(compact);
+      const full=doc.createElement('button');full.type='button';full.dataset.gp='full';full.className='gp-mobile-full';full.setAttribute('aria-label','Tela cheia');full.title='Tela cheia';full.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg>';compact.append(full);wrap.append(compact);
       const grid=doc.createElement('div');grid.className='gp-mobile-actions';
-      const section=(label,key,nodes)=>{const d=doc.createElement('details');d.className='gp-mobile-drawer';d.dataset.gpMobileDrawer=key;const s=doc.createElement('summary');s.textContent=label;d.append(s);for(const n of nodes)if(n)d.append(n);grid.append(d);return d};
+      const glyphs={period:'<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v6m8-6v6M4 11h16"/>',chart:'<path d="M3 19h18M6 15V9m6 6V4m6 10V7"/><path d="M4 11h4v3H4zm6-4h4v5h-4zm6 2h4v3h-4z"/>',ind:'<path d="M3 17l5-6 5 3 8-9M3 21h18"/>',draw:'<path d="m4 20 3-7L17 3l4 4-10 10-7 3Zm3-7 4 4m3-11 4 4"/>'};
+      const section=(label,key,nodes)=>{const d=doc.createElement('details');d.className='gp-mobile-drawer';d.dataset.gpMobileDrawer=key;const s=doc.createElement('summary');s.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+glyphs[key]+'</svg>';const caption=doc.createElement('span');caption.textContent=label;s.append(caption);d.append(s);for(const n of nodes)if(n)d.append(n);grid.append(d);return d};
       section('Período','period',[gp.querySelector('.gp-bar2')]);
       section('Gráfico','chart',[gp.querySelector('.gp-bar1'),gp.querySelector('.gp-bar3'),gp.querySelector('.gp-navigation')]);
       section('Indicadores','ind',[bar]);
       section('Desenhos','draw',[stage.querySelector('.gp-pro-tools')]);
       wrap.append(grid);gp.querySelector('.gp-head')?.after(wrap);
       grid.addEventListener('toggle',e=>{const d=e.target;if(d.tagName==='DETAILS'&&d.open)for(const other of grid.querySelectorAll('details[open]'))if(other!==d)other.open=false},true);
+      grid.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const active=grid.querySelector('details[open]');if(active){active.open=false;active.querySelector('summary')?.focus({preventScroll:true});e.stopPropagation()}});
     }
   }
   function sync() {
