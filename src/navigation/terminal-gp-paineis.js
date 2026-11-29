@@ -162,7 +162,7 @@
     const mn = opts.fixedMin != null ? opts.fixedMin : Math.min(...valid);
     const mx = opts.fixedMax != null ? opts.fixedMax : Math.max(...valid);
     const sp = mx - mn || 1;
-    const xAt = i => padL + (i / Math.max(1, slice.length - 1)) * cw;
+    const xAt = i => padL + i * (opts.geometry.step || cw / Math.max(1, slice.length - 1));
     const yAt = v => 10 + ((mx - v) / sp) * (H - 18);
     let path = '';
     for (let i = 0; i < slice.length; i++) {
@@ -186,7 +186,7 @@
     const mx = Math.max(...vols);
     if (mx <= 0) return '';
     const W = geometry.width, H = 64, padL = geometry.left, padR = geometry.right, cw = W - padL - padR;
-    const bw = cw / Math.max(1,slice.length - 1);
+    const bw = geometry.step || cw / Math.max(1,slice.length - 1);
     const rects = slice.map((b, i) => {
       const h = (vols[i] / mx) * (H - 16);
       const up = b[4] >= b[1];

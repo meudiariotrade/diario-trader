@@ -95,7 +95,10 @@ async function run(){
  click('reset');
  const beforeCancel=w.DIARIO_GP421.view();
  pointer('pointerdown',100,100,81);pointer('pointerdown',250,100,82);
- pointer('pointermove',330,100,82);pointer('pointercancel',100,100,81);pointer('pointerup',330,100,82);
+ pointer('pointermove',330,100,82);
+ await new Promise(ok=>w.setTimeout(ok,60));
+ assert(w.DIARIO_GP421.view().count<beforeCancel.count,'Pinça atualiza janela antes de soltar os dedos');
+ pointer('pointercancel',100,100,81);pointer('pointerup',330,100,82);
  assert.equal(w.DIARIO_GP421.view().count,beforeCancel.count,'Pinça cancelada não altera zoom');
  assert.equal(w.DIARIO_GP421.view().offset,beforeCancel.offset,'Pinça cancelada não altera janela');
  click('reset');
@@ -103,6 +106,15 @@ async function run(){
  assert.equal(current.offset,0,'Restauração retorna ao último candle');
  assert.equal(current.priceShift,0,'Restauração zera ajuste de preço');
  assert.equal(current.count,firstCount,'Restauração recompõe período padrão');
+ click('time');pointer('pointerdown',300,120,83);pointer('pointermove',170,120,83);
+ await new Promise(ok=>w.setTimeout(ok,60));
+ assert(w.DIARIO_GP421.view().offset<0,'Arrasto à esquerda abre margem futura durante gesto');
+ pointer('pointerup',170,120,83);
+ const future=w.DIARIO_GP421.indicatorData();
+ assert(future.future>0);assert.equal(future.visible.length+future.future,w.DIARIO_GP421.view().count);
+ assert.equal(future.visible.at(-1)[0],series.visible.at(-1)[0],'Margem futura não cria candles');
+ assert.equal(future.history.length,future.start+future.visible.length);
+ click('reset');assert.equal(w.DIARIO_GP421.view().offset,0);
  w.DIARIO_GP421.paint();
  assert(root.querySelector('[data-gp-nav="hand"]'),'Controles persistem após atualizar dados');
  assert.equal(root.querySelectorAll('.gp-navigation').length,1,'Controles não duplicam');
