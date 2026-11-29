@@ -96,6 +96,7 @@ function gateAtualiza() {
   };
 }
 (setInterval(() => {
+  if (document.hidden) return;
   try {
     gateAtualiza();
   } catch {}

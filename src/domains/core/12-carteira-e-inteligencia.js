@@ -4801,7 +4801,7 @@ function filaPinta() {
       (o.innerHTML = `${quota ? "⚠️" : a ? "📴" : "⏳"} ${t} alteração(ões) aguardando sincronização${quota ? " · Supabase temporariamente bloqueado" : a ? " · sem internet" : " · toque para enviar"}`));
   } catch {}
 }
-(setInterval(filaPinta, 5e3),
+(setInterval(() => { if (!document.hidden) filaPinta(); }, 5e3),
   addEventListener("online", filaPinta),
   addEventListener("offline", filaPinta));
 {

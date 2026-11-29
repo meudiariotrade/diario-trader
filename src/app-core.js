@@ -20832,7 +20832,7 @@ function lvPaint() {
       : "–";
   }
 }
-setInterval(lvPoll, 15000);
+setInterval(() => { if (!document.hidden && tab === "live") lvPoll(); }, 15000);
 document.addEventListener("diario:tela", () => { if (tab === "live") lvPoll(); });
 document.addEventListener("click", event => {
   const button = event.target?.closest?.("[data-lvpf-refresh]");
@@ -42278,7 +42278,7 @@ async function olPrecos(e) {
     } catch {}
   }
 }
-if ((setInterval(() => olPrecos(!1), 15e3), typeof vLive == "function")) {
+if ((setInterval(() => { if (!document.hidden) olPrecos(!1); }, 15e3), typeof vLive == "function")) {
   const e = vLive;
   vLive = function () {
     return (
@@ -62883,6 +62883,7 @@ function pgFecha() {
   }
 }),
   setInterval(() => {
+    if (document.hidden) return;
     document.querySelectorAll("[data-pgcd]").forEach((e) => {
       const t = +e.dataset.pgcd - Date.now();
       e.textContent = t > 0 ? trMin(t) : "pronto";
@@ -68293,7 +68294,7 @@ function filaPinta() {
       (o.innerHTML = `${quota ? "⚠️" : a ? "📴" : "⏳"} ${t} alteração(ões) aguardando sincronização${quota ? " · Supabase temporariamente bloqueado" : a ? " · sem internet" : " · toque para enviar"}`));
   } catch {}
 }
-(setInterval(filaPinta, 5e3),
+(setInterval(() => { if (!document.hidden) filaPinta(); }, 5e3),
   addEventListener("online", filaPinta),
   addEventListener("offline", filaPinta));
 {
@@ -71411,6 +71412,7 @@ function agFalta(e) {
     : `em ${Math.floor(a / 24)}d ${a % 24}h`;
 }
 setInterval(() => {
+  if (document.hidden) return;
   document.querySelectorAll("[data-agcd]").forEach((e) => {
     e.textContent = agFalta(+e.dataset.agcd);
   });
@@ -83811,6 +83813,7 @@ function gateAtualiza() {
   };
 }
 (setInterval(() => {
+  if (document.hidden) return;
   try {
     gateAtualiza();
   } catch {}

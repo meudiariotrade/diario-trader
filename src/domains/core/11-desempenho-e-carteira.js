@@ -4400,6 +4400,7 @@ function pgFecha() {
   }
 }),
   setInterval(() => {
+    if (document.hidden) return;
     document.querySelectorAll("[data-pgcd]").forEach((e) => {
       const t = +e.dataset.pgcd - Date.now();
       e.textContent = t > 0 ? trMin(t) : "pronto";

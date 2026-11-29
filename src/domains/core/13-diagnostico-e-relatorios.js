@@ -3084,6 +3084,7 @@ function agFalta(e) {
     : `em ${Math.floor(a / 24)}d ${a % 24}h`;
 }
 setInterval(() => {
+  if (document.hidden) return;
   document.querySelectorAll("[data-agcd]").forEach((e) => {
     e.textContent = agFalta(+e.dataset.agcd);
   });

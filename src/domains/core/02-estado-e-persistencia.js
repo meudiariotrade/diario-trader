@@ -961,7 +961,7 @@ function lvPaint() {
       : "–";
   }
 }
-setInterval(lvPoll, 15000);
+setInterval(() => { if (!document.hidden && tab === "live") lvPoll(); }, 15000);
 document.addEventListener("diario:tela", () => { if (tab === "live") lvPoll(); });
 document.addEventListener("click", event => {
   const button = event.target?.closest?.("[data-lvpf-refresh]");

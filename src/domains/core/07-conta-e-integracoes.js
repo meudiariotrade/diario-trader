@@ -2007,7 +2007,7 @@ async function olPrecos(e) {
     } catch {}
   }
 }
-if ((setInterval(() => olPrecos(!1), 15e3), typeof vLive == "function")) {
+if ((setInterval(() => { if (!document.hidden) olPrecos(!1); }, 15e3), typeof vLive == "function")) {
   const e = vLive;
   vLive = function () {
     return (
