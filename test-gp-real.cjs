@@ -191,6 +191,23 @@ async function run(){
  assert(drawing.select('projection'));
  for(const [i,x,y] of [[31,100,170],[32,230,100],[33,320,145]]){pointer('pointerdown',x,y,i);pointer('pointerup',x,y,i)}
  assert.equal(root.querySelectorAll('[data-gp-drawing="projection"] line').length,6);
+ assert(drawing.choose(0));assert.equal(root.querySelectorAll('.gp-drawing.selected .gp-draw-anchor').length,2);
+ assert(drawing.action('lock'));assert.equal(drawing.action('delete'),false);
+ assert(drawing.action('lock'));assert(drawing.action('hide'));assert(!root.querySelector('[data-gp-drawing="trend"]'));
+ assert(drawing.action('hide'));assert(root.querySelector('[data-gp-drawing="trend"]'));
+ assert(drawing.action('delete'));assert.equal(drawing.state().count,1);assert(root.querySelector('[data-gp-drawing="projection"]'));
+ assert(drawing.action('undo'));assert.equal(drawing.state().count,2);
+ assert(drawing.action('redo'));assert.equal(drawing.state().count,1);
+ assert(drawing.action('undo'));assert(drawing.choose(0));
+ const anchor=root.querySelector('.gp-drawing.selected [data-gp-anchor="0"]');
+ const oldPoint=JSON.parse(w.localStorage.getItem('diario-gp-draw-v1098:IBOV|1d|D'))[0].points[0];
+ const down=new w.Event('pointerdown',{bubbles:true,cancelable:true});Object.assign(down,{clientX:100,clientY:100,pointerId:67,button:0,pointerType:'touch'});anchor.dispatchEvent(down);
+ pointer('pointerup',200,130,67);
+ const newPoint=JSON.parse(w.localStorage.getItem('diario-gp-draw-v1098:IBOV|1d|D'))[0].points[0];
+ assert.notDeepEqual(newPoint,oldPoint,'Arrastar âncora edita desenho persistido');
+ assert(drawing.action('undo'));assert.deepEqual(JSON.parse(w.localStorage.getItem('diario-gp-draw-v1098:IBOV|1d|D'))[0].points[0],oldPoint);
+ assert(drawing.action('clear'));assert.equal(drawing.state().count,0);
+ assert(drawing.action('undo'));assert.equal(drawing.state().count,2);
  // Painéis v1099: conteúdo único e seleção persistente; snapshot estritamente local.
  w.DiarioFicha={fundamentosLocais:async()=>({roe:17,pl:9,dividend_yield:6})};
  w.DIARIO_V421.set({a:'PETR4',b:'',per:'1A',freq:'D'});
