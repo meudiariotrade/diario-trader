@@ -8478,3 +8478,33 @@ html body.trmon.tpro-clean-chrome #app #v421-gp .gp-ma{stroke-dasharray:none!imp
  html:root body.trmon.tpro-mobile #app #v421-gp:not(.gp-full) .gp-pro-main{padding-bottom:50px}
  html:root body.trmon.tpro-mobile #app #v421-gp.gp-full .gp-mobile-dock{bottom:0}
 }
+
+/* v1108 — estação GP mobile: uma única faixa superior e área útil contínua. */
+@media(max-width:860px){
+ html:root:root body.trmon.tpro-mobile[data-t428="GP"] #dt815-ctx,
+ html:root:root body.trmon.tpro-mobile[data-t428="GP"] #app#app #bbg-mobile{display:none!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-primary{min-height:42px!important;padding:2px 8px!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions{min-height:39px!important;padding:0 4px!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions>.gp-per>button:not(.on){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions>.gp-per>button{min-height:32px!important;height:32px!important;border-radius:3px!important;padding:0 5px!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions>.gp-per>button.on{background:rgba(212,166,74,.12)!important;border-color:var(--gp-accent)!important;color:var(--gp-accent)!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-full,
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-dock>button{background:transparent!important;box-shadow:none!important;border:0!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-head .gp-l2{font:500 10px system-ui!important;min-height:24px!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-head .gp-l2 em{font:inherit!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-pro-stage{flex:0 0 auto!important;min-height:0!important;height:auto!important;gap:0!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-pro-main{display:flex!important;flex-direction:column!important;min-height:0!important;height:auto!important;gap:0!important;background:var(--gp-surface)!important;padding-bottom:0!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp:not(.gp-full) .gp-plot{flex:0 0 auto!important;height:clamp(220px,32dvh,340px)!important;min-height:220px!important;max-height:none!important;background:var(--gp-surface)!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-pro-subs{background:var(--gp-surface)!important;flex:0 0 auto!important;min-height:0!important;gap:0!important;padding:0!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-pro-subs .gp-sub-card{background:var(--gp-surface)!important;border:0!important;border-top:1px solid var(--gp-border)!important;border-radius:0!important;height:clamp(44px,7dvh,65px)!important;min-height:0!important;box-shadow:none!important;margin:0!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-area{opacity:.12!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-legend rect:first-child{fill:var(--gp-surface)!important;opacity:.86!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-drawer[open] .gp533-status,
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-drawer[open] .gp-foot{font:500 11px system-ui!important;display:flex!important;flex-wrap:wrap!important;padding:4px 6px!important;min-height:0!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-drawer:not([open]) :is(.gp533-status,.gp-foot){display:none!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-dock{min-height:42px!important;padding:8px 4px 0!important;gap:0!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-dock>button{flex:1;font:600 11px system-ui!important;min-height:34px!important;margin:0!important;padding:0 2px!important}
+ html:root:root body.trmon.tpro-mobile[data-t428="GP"] #app#app{padding-bottom:calc(118px + env(safe-area-inset-bottom,0px))!important}
+ html:root:root body.trmon.tpro-mobile[data-t428="GP"] #app#app .trm>.intel-compact{margin:4px 0!important;padding:0 8px!important;min-height:0!important}
+ html:root:root body.trmon.tpro-mobile[data-t428="GP"] #app#app .trm>.intel-compact>summary{font:500 11px system-ui!important;min-height:26px!important;padding:4px 0!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
