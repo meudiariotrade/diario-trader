@@ -1,30 +1,30 @@
 {
-  "processedAt": "2026-11-29T18:33:49.368Z",
+  "processedAt": "2026-11-29T18:34:17.355Z",
   "mode": "rotina",
   "records": {
     "BR": 174,
     "US": 624
   },
   "changed": {
-    "BR": 204,
-    "US": 857
+    "BR": 0,
+    "US": 557
   },
   "metrics": {
-    "universo_novos_BR": 15,
+    "universo_novos_BR": 0,
     "scanner": {
       "BR": {
-        "updates": 174,
+        "updates": 0,
         "errors": [],
         "blocked": false
       },
       "US": {
-        "updates": 294,
+        "updates": 267,
         "errors": [],
         "blocked": false
       }
     },
     "cvm": {
-      "updates": 15,
+      "updates": 0,
       "unverified": 0,
       "source": "CVM DRE + cadastro CNPJ",
       "registry": 646,
@@ -36,7 +36,7 @@
       "source": "SEC company_tickers"
     },
     "sec": {
-      "updates": 551,
+      "updates": 278,
       "companies": 596,
       "asOf": "2026-11-28T15:51:49.624Z"
     },
