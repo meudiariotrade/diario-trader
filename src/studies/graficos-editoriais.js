@@ -50,7 +50,7 @@
    markers=[{i:2,label:'Topo'},{i:4,label:'Fundo'},{i:6,label:'Topo'},{i:8,label:'Fundo'},{i:10,label:'Topo'},{i:12,label:'Fundo'}];
    note='Topos e fundos sucessivamente mais altos definem a estrutura de alta; na baixa, são sucessivamente mais baixos. Uma correção isolada não comprova reversão.';
   }
-  if(sign<0){p=p.map(v=>250-v);levels=levels.map(l=>({...l,value:250-l.value,label:k==='polaridade'?'Suporte / possível resistência':'Suporte'}));}
+  if(sign<0){p=p.map(v=>250-v);levels=levels.map(l=>({...l,value:250-l.value,label:k==='polaridade'?'Suporte / possível resistência':'Suporte'}));if(k==='obv')note='O OBV soma volume nos fechamentos de alta e subtrai nos de baixa. O preço pode fazer nova mínima enquanto o OBV não confirma.';if(k==='polaridade')note='Depois de perder o suporte, o preço pode retornar à região e encontrar resistência. Isso não é uma garantia.';if(k==='falso')note='O preço perde o suporte, mas retorna à faixa anterior. A falta de continuidade torna o rompimento suspeito.';}
   if(anchors.length){
    const [A,B,C]=anchors.map(a=>p[a.i]);
    levels=(k==='retracao'?[0,.236,.382,.5,.618,.786,1]:[.618,1,1.272,1.618]).map(r=>({ratio:r,value:k==='retracao'?B-(B-A)*r:C+(B-A)*r,label:(r*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%'}));
@@ -68,8 +68,8 @@
   return {k,dir,prices:p,markers,levels,series,obv,note};
  }
  function desenhar(k,dir='alta',doc=w.document){
-  const m=exemplo(k,dir),canvas=doc.createElement('canvas');canvas.width=1400;canvas.height=m.obv?1050:850;const c=canvas.getContext('2d');
-  const W=canvas.width,H=canvas.height,L=94,R=240,T=135,B=m.obv?610:H-110;
+  const m=exemplo(k,dir),canvas=doc.createElement('canvas');canvas.width=1400;canvas.height=m.obv?1130:950;const c=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height,L=94,R=240,T=135,B=m.obv?610:H-210;
   c.fillStyle='#10151f';c.fillRect(0,0,W,H);
   const text=(t,x,y,col='#e2e8f0',size=23,align='left')=>{c.fillStyle=col;c.font=size+'px Arial';c.textAlign=align;c.fillText(t,x,y)};
   const line=(pts,color,width=2,dash=[])=>{c.beginPath();c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke();c.setLineDash([])};
@@ -86,8 +86,9 @@
   m.levels.forEach(l=>{line([[L,y(l.value)],[W-R,y(l.value)]],'#d5ad61',2,[8,6]);text(l.label+' '+f(l.value),W-R+12,y(l.value)-5,'#d5ad61',19)});
   line(p.map((v,i)=>[x(i),y(v)]),'#37c9a0',4);
   m.markers.forEach(a=>{const i=a.i-start;if(i<0)return;const xx=x(i),yy=y(p[i]);c.beginPath();c.arc(xx,yy,6,0,Math.PI*2);c.fillStyle='#d5ad61';c.fill();text(a.label,xx,yy-16,'#f1cb82',22,'center')});
-  if(m.obv){const a=m.obv,lo=Math.min(...a),hi=Math.max(...a),oy=v=>H-125-(v-lo)/Math.max(1,hi-lo)*200;line([[L,H-125],[W-R,H-125]],'#2c3644');line(a.map((v,i)=>[x(i),oy(v)]),'#d5ad61',4);text('OBV · volume simulado',L,690,'#d5ad61',24)}
-  text('Valores fictícios, sem ativo ou data de mercado. Não representam previsão.',L,H-35,'#a6b2c5',22);
+  if(m.obv){const a=m.obv,lo=Math.min(...a),hi=Math.max(...a),oy=v=>H-220-(v-lo)/Math.max(1,hi-lo)*200;line([[L,H-220],[W-R,H-220]],'#2c3644');line(a.map((v,i)=>[x(i),oy(v)]),'#d5ad61',4);text('OBV · volume simulado',L,690,'#d5ad61',24)}
+  const words=m.note.split(' ');let row='',yy=H-100;c.font='25px Arial';for(const word of words){const next=(row+' '+word).trim();if(row&&c.measureText(next).width>W-L-70){text(row,L,yy,'#e2e8f0',25);yy+=30;row=word}else row=next}if(row)text(row,L,yy,'#e2e8f0',25);
+  text('Valores fictícios, sem ativo ou data de mercado. Não representam previsão.',L,H-24,'#a6b2c5',20);
   return {title:title(k),png:canvas.toDataURL('image/png'),reading:m.note};
  }
  let pending=null;
