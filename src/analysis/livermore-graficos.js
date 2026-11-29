@@ -386,15 +386,26 @@
    const opp=x.dir===1?both?.sell?.fib?.projection:both?.buy?.fib?.projection;
    if(p?.status==='invalidada')return `A estrutura anterior de ${ticker} foi invalidada porque a correção ultrapassou a origem A do impulso. Sem pivô válido de continuidade, não se projetam alvos artificiais; aguardar a formação de uma nova onda impulsiva e de um ponto C que respeite a origem.`;
    if(!p||!p.ready)return `Ainda não há ponto C válido nos pavios fechados de ${ticker} para projetar a perna A–B. Sem pivô de correção concluído respeitando a origem A, não se antecipam alvos artificiais; aguardar validação de C em candles fechados para liberar projeções compradoras e vendedoras.`;
-   const lv=p.levels.map(l=>l.label+' em '+fmt(l.price)).join(' · ');
-   const statusTxt=p.confirmed
+   const lv=p.levels.map(l=>l.label+' em '+fmt(l.price)+(l.hit?' (alcançado)':'')).join(' · ');
+   // v1111: ciclo de vida — objetivos alcançados não são reapresentados como oportunidade atual.
+   const pct=r=>(r*100).toFixed(1).replace('.0','').replace('.',',')+'%';
+   const ating=(p.targetsHit||[]).filter(r=>r<=1.618).map(pct),pend=(p.targetsPending||[]).filter(r=>r<=1.618).map(pct);
+   if(p.status==='concluida'||p.status==='projecao_invalidada'){
+    const base=`A estrutura ${p.scale||'operacional'} de ${p.direction} de ${ticker} (A ${fmt(p.anchors.A.price)} → B ${fmt(p.anchors.B.price)} → C ${fmt(p.anchors.C.price)}) `;
+    return p.status==='concluida'
+     ?base+`já alcançou os objetivos ${ating.join(', ')}; a projeção está CONCLUÍDA e não é tratada como oportunidade vigente. Os níveis passam a servir apenas como referência de polaridade (${lv}). O próximo passo é acompanhar a formação de uma nova estrutura — um novo impulso com correção confirmada em candles fechados — sem antecipar pivôs.`
+     :base+`teve a projeção INVALIDADA pela perda de C (${fmt(p.anchors.C.price)}) por fechamento. A estrutura original só é invalidada se perder A (${fmt(p.anchors.A.price)})`+(p.invalidation?.lostA?', o que já ocorreu.':'; até lá, a leitura passa a ser de correção mais profunda.');
+   }
+   const statusTxt=p.status==='parcialmente_realizada'
+    ?`Projeção PARCIALMENTE REALIZADA: rompimento de B (${fmt(p.anchors.B.price)}) confirmado e objetivos ${ating.join(', ')} já alcançados; pendentes ${pend.join(', ')||'nenhum'}`
+    :p.confirmed
     ?`Projeção CONFIRMADA pelo rompimento fechado do pivô B (${fmt(p.anchors.B.price)})`
     :`Projeção POTENCIAL (pivô em formação — aguarda rompimento fechado de B em ${fmt(p.anchors.B.price)})`;
    const opp100=opp?.levels?.find(l=>l.ratio===1)?.price,opp127=opp?.levels?.find(l=>l.ratio===1.272)?.price;
    const oppTxt=opp?.ready&&pos(opp100)?` Pelo lado oposto (${opp.direction}, ${opp.confirmed?'confirmada':'potencial'}), a partir de ${fmt(opp.anchors.C.price)} projeta 100% em ${fmt(opp100)}`+(pos(opp127)?` e 127,2% em ${fmt(opp127)}.`:'.'):'';
    return `${statusTxt}: a perna A–B (${fmt(p.legAmplitude)}) projetada a partir de C (${fmt(p.anchors.C.price)}) aponta alvos em ${lv}.${oppTxt} `+
     `Separada da retração, essa escala delimita o primeiro objetivo parcial (61,8%), a expansão simétrica (100%–127,2%) e a zona de exaustão (161,8%). `+
-    `A continuidade permanece válida acima/além de C (${fmt(p.anchors.C.price)}) e é invalidada se a correção perder a origem A (${fmt(p.anchors.A.price)}), o que reabre o cenário na direção contrária.`;
+    `A projeção operacional perde validade com fechamento além de C (${fmt(p.anchors.C.price)}); a estrutura original só é invalidada se perder a origem A (${fmt(p.anchors.A.price)}), o que reabre o cenário na direção contrária.`;
   }
   const seq=(dow.sequence||[]).map(s=>`${s.tag} (${fmt(s.p)})`).join(' → ');
   const el=x.elliott||{};
