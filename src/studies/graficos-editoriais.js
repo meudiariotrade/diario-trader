@@ -12,7 +12,7 @@
   const s=String(tema||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   if(/projec|extens/.test(s)&&/fibo/.test(s))return 'projecao';
   if(/fibo|retracao/.test(s))return 'retracao';
-  if(/media mov|ema|sma|elastico/.test(s))return 'medias';
+  if(/medias?\s+mov|\b(?:ema|sma)\b|elastico/.test(s))return 'medias';
   if(/obv|volume|divergencia/.test(s))return 'obv';
   if(/elliott/.test(s))return 'elliott';
   if(/polaridade|suporte|resistencia/.test(s))return 'polaridade';
