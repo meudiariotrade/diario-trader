@@ -70,10 +70,10 @@
   const isDeskInit = typeof innerWidth === 'number' && innerWidth >= 1024;
   const DEFAULT_PREF = {
     sideOpen: isDeskInit,
-    topSideTab: 'noticias', // monitor | noticias | aurea | alertas
-    sideWidth: 290,
+    topSideTab: isDeskInit ? 'monitor' : 'noticias', // monitor | noticias | aurea | alertas
+    sideWidth: isDeskInit ? 360 : 290,
     newsFilter: 'todas',   // todas | empresa | setor | macro
-    bottomState: 'collapsed',
+    bottomState: isDeskInit ? 'partial' : 'collapsed',
     bottomTab: 'fundamentos',
     obv: true,
     vol: true,
@@ -475,6 +475,7 @@
       const nav = gp.querySelector('.gp-navigation');
       if (nav) nav.after(bar); else gp.prepend(bar);
     }
+    const guides=root.DIARIO_GP421?.guides?.()||{vertical:false,horizontal:false,gridVertical:true,gridHorizontal:true};
     const barHtml =
       `<select class="gp-pro-tpl" data-gpp-tpl="1" aria-label="Template operacional">${Object.entries(TEMPLATES).map(([k, v]) => `<option value="${k}"${pref.template === k ? ' selected' : ''}>${E(v.nome)}</option>`).join('')}</select>` +
       `<button type="button" class="gp-btn${pref.obv ? ' on' : ''}" data-gpp-toggle="obv">OBV</button>` +
@@ -482,9 +483,10 @@
       `<button type="button" class="gp-btn${pref.rsi ? ' on' : ''}" data-gpp-toggle="rsi">RSI</button>` +
       `<button type="button" class="gp-btn${pref.sideOpen ? ' on' : ''}" data-gpp-toggle="sideOpen">Lateral</button>` +
       `<button type="button" class="gp-btn${pref.bottomState !== 'collapsed' ? ' on' : ''}" data-gpp-bottoggle="1">Fundamentos</button>` +
+      '<details class="gp-guide-settings"><summary>Cursor e grade</summary><div class="gp-guide-options">'+[['vertical','Guia vertical'],['horizontal','Guia horizontal'],['gridVertical','Grade vertical'],['gridHorizontal','Grade horizontal']].map(([key,label])=>'<button type="button" data-gpp-guide="'+key+'" aria-pressed="'+Boolean(guides[key])+'" class="gp-btn'+(guides[key]?' on':'')+'">'+label+' · '+(guides[key]?'Ligada':'Desligada')+'</button>').join('')+'</div></details>'+ 
       `<button type="button" class="gp-btn" data-gpp-cmd="WMAP">Mapa Mundial</button>`;
 
-    if (bar.dataset.html !== barHtml) { bar.dataset.html = barHtml; bar.innerHTML = barHtml; }
+    if (bar.dataset.html !== barHtml) { const open=bar.querySelector('.gp-guide-settings')?.open;bar.dataset.html = barHtml; bar.innerHTML = barHtml;if(open)bar.querySelector('.gp-guide-settings').open=true; }
 
     // 2. Estrutura única: Barra de Ferramentas SVG (esq) + Gráfico+Subpainéis+Rodapé (centro) + Lateral 3-cards (dir)
     const plot = gp.querySelector('.gp-plot');
@@ -588,13 +590,13 @@
     }
   });
   doc.addEventListener('pointerdown',e=>{
-    const active=doc.querySelector('#v421-gp .gp-mobile-actions details[open]');
-    if(active&&!active.contains(e.target))active.open=false;
+    for(const active of doc.querySelectorAll('#v421-gp .gp-mobile-actions details[open],#v421-gp .gp-guide-settings[open]'))if(!active.contains(e.target))active.open=false;
   },true);
   doc.addEventListener('click', e => {
-    const t = e.target?.closest?.('[data-gpp-single],[data-gpp-sheet],[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-topside],[data-gpp-nfilt],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert],[data-gpp-choose],[data-gpp-tool],[data-gpp-drawaction],[data-gpp-fundreload]');
+    const t = e.target?.closest?.('[data-gpp-guide],[data-gpp-single],[data-gpp-sheet],[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-topside],[data-gpp-nfilt],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert],[data-gpp-choose],[data-gpp-tool],[data-gpp-drawaction],[data-gpp-fundreload]');
     if (!t) return;
     e.preventDefault();
+    if(t.dataset.gppGuide){const key=t.dataset.gppGuide,api=root.DIARIO_GP421;if(api?.guides&&Object.hasOwn(api.guides(),key)){api.setGuides({[key]:!api.guides()[key]});sync();}return;}
     if(t.dataset.gppSingle){root.DIARIO_V421?.set?.({b:'',mode:'single'});const d=t.closest('details');if(d)d.open=false;lastSig='';schedule();return;}
     if(t.dataset.gppSheet){const key=t.dataset.gppSheet;if(key==='menu'){root.DiarioTerminalInicio?.open?.();return}mobileSheet=mobileSheet===key?'':key;if(mobileSheet==='news')pref.topSideTab='noticias';if(mobileSheet==='context'&&pref.bottomState==='collapsed')pref.bottomState='partial';lastSig='';sync();return;}
     if(t.dataset.gppFundreload){localFund={symbol:'',state:'idle',data:null,token:localFund.token+1};lastSig='';sync();return;}
