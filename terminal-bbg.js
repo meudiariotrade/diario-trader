@@ -124,6 +124,17 @@
  const applyDens=()=>{const d=dens();if(doc.documentElement.dataset.termDensity!==d)doc.documentElement.dataset.termDensity=d};
  function teclas(trm){
   applyDens();
+  const mobile=root.matchMedia?.('(max-width: 860px)').matches&&!root.DIARIO_DEMO;
+  if(mobile){
+   trm.querySelector('#bbg-keys')?.remove();trm.querySelector('#bbg-wsbar')?.remove();
+   let bar=trm.querySelector('#bbg-mobile');if(!bar){bar=el('div',null,'bbg-mobile');bar.id='bbg-mobile';bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','Terminal');
+    const chart=el('button','Gráfico','bbg-mobile-chart');chart.type='button';chart.dataset.bbgWs='@mode:GP';
+    const title=el('span','Terminal Pro','bbg-mobile-title');
+    const menuBtn=el('button',null,'bbg-mobile-menu');menuBtn.type='button';menuBtn.dataset.bbgVoltar='1';menuBtn.setAttribute('aria-label','Menu do Terminal');menuBtn.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span>';
+    bar.append(chart,title,menuBtn);trm.prepend(bar);
+   }return;
+  }
+  trm.querySelector('#bbg-mobile')?.remove();
   let k=trm.querySelector('#bbg-keys');
   if(!k){
    k=el('div',null,'bbg-keys');k.id='bbg-keys';k.setAttribute('role','toolbar');k.setAttribute('aria-label','Mercados e comandos');
@@ -207,13 +218,15 @@
  function monta(){
   fila=false;registra();
   const on=noTerminal(),a=app(),trm=on?a?.querySelector('.trm'):null;
+  const mobile=on&&root.matchMedia?.('(max-width: 860px)').matches&&!root.DIARIO_DEMO;
+  doc.body.classList.toggle('tpro-mobile',Boolean(mobile));
   const full=on&&cheia();if(doc.body.classList.contains('bbg-full')!==full)doc.body.classList.toggle('bbg-full',full);
   const clean=on&&!root.DIARIO_DEMO;
   if(!on)autoGpDone=false;
   if(doc.body.classList.contains('tpro-clean-chrome')!==clean)doc.body.classList.toggle('tpro-clean-chrome',clean);
   if(!trm){if(menu){menu=null;doc.getElementById('bbg-menu')?.remove()}return}
   if(!trm.classList.contains('bbg'))trm.classList.add('bbg');
-  teclas(trm);status(trm);if(menu&&!doc.getElementById('bbg-menu'))desenhaMenu();
+  teclas(trm);if(mobile){trm.querySelector('#bbg-status')?.remove();if(menu)fechaMenu()}else{status(trm);if(menu&&!doc.getElementById('bbg-menu'))desenhaMenu()}
   // Seção 7: Ao abrir o Terminal (fora de demo/testes), iniciar diretamente em Gráfico Pro (GP)
   if(clean&&!autoGpDone&&root.DIARIO_V428){
    const gpBtn=trm.querySelector('[data-tf415-nav="GP"]');
@@ -221,9 +234,10 @@
   }
  }
  const agenda=()=>{if(!fila){fila=true;requestAnimationFrame(monta)}};
+ root.matchMedia?.('(max-width: 860px)').addEventListener?.('change',agenda);
 
  doc.addEventListener('click',e=>{
-  if(menu&&!e.target.closest?.('#bbg-menu,#bbg-keys'))fechaMenu();
+  if(menu&&!e.target.closest?.('#bbg-menu,#bbg-keys,#bbg-mobile'))fechaMenu();
   const t=e.target.closest?.('[data-bbg-setor],[data-bbg-item],[data-bbg-fecha],[data-bbg-voltar],[data-bbg-cheia],[data-bbg-dens],[data-bbg-win],[data-bbg-copy],[data-bbg-ws],[data-bbg-aurea]');if(!t)return;
   if(t.dataset.bbgSetor!=null){const i=+t.dataset.bbgSetor;menu&&menu.setor===i?fechaMenu():menuSetor(i)}
   else if(t.dataset.bbgItem!=null){const it=menu?.itens[+t.dataset.bbgItem];if(it)roda(it.code)}

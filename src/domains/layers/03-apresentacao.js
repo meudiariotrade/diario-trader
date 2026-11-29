@@ -3577,9 +3577,10 @@ function svg(){
   lastGeom=null;
   const all=resample(bars(st.a,iv)),A=navInit(all),B=st.b?(isEcon(st.b)?bars(st.b,iv):resample(bars(st.b,iv))):[];
   const plotEl=doc.querySelector('#v421-gp .gp-plot');
-  const W=Math.max(720,Math.round(plotEl?.clientWidth||980));
-  const H=Math.max(360,Math.round(plotEl?.clientHeight||440));
-  const L=56,R=62,T=14,Bm=34;const cw=W-L-R,chh=H-T-Bm;
+  const mobile=g(()=>tab,'')==='term'&&root.matchMedia?.('(max-width: 860px)').matches;
+  const W=Math.max(mobile?280:720,Math.round(plotEl?.clientWidth||(mobile?360:980)));
+  const H=Math.max(doc.documentElement.classList.contains('terminal-window')?220:360,Math.round(plotEl?.clientHeight||440));
+  const L=mobile&&!st.b?8:56,R=62,T=14,Bm=34;const cw=W-L-R,chh=H-T-Bm;
   if(A.length<2){
     const e=errOf(st.a,iv);const login=/conta|login|401/i.test(e)||g(()=>!SESS,false);
     return {html:`<div class="gp-empty"><b>Sem histórico de ${esc(name(st.a))} para ${esc(st.per)}.</b><span>${esc(e||'O app ainda não recebeu os candles deste ativo.')}</span>${login?'<button type="button" data-dt414-go="conta">Entrar na conta</button>':'<button type="button" data-gp="reload">Carregar histórico</button>'}</div>`,ok:false};
@@ -3617,7 +3618,7 @@ function svg(){
   ticks(ra0,ra1).forEach(v=>{const y=YA(v).toFixed(1);grid+=`<path class="gp-g" d="M${L} ${y}H${W-R}"/>`;ax+=`<text class="gp-ax" x="${W-R+8}" y="${(+y+4)}">${fmtAx(v)}</text><path class="gp-tick" d="M${W-R} ${y}h5"/>`});
   if(sb&&mode==='dual')ticks(rb0,rb1).forEach(v=>{const y=YB(v).toFixed(1);ax+=`<text class="gp-ax gp-axl" x="${L-8}" y="${(+y+4)}" text-anchor="end">${fmtAx(v)}</text><path class="gp-tick" d="M${L-5} ${y}h5"/>`});
   // eixo do tempo
-  let xl='';const nX=6;
+  let xl='';const nX=mobile?4:6;
   for(let i=0;i<nX;i++){const idx=Math.round(i*(xs.length-1)/(nX-1));const d=new Date(xs[idx]*1000);const x=X(idx).toFixed(1);
     const lab=iv==='1d'?d.toLocaleDateString('pt-BR',{month:'short',timeZone:'America/Sao_Paulo'}).replace('.',''):d.toLocaleString('pt-BR',{day:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
     const yr=iv==='1d'&&(i===0||new Date(xs[Math.round((i-1)*(xs.length-1)/(nX-1))]*1000).getFullYear()!==d.getFullYear())?d.getFullYear():'';
@@ -3641,7 +3642,7 @@ function svg(){
     <defs><clipPath id="gp421-plot-clip"><rect x="${L}" y="${T}" width="${cw}" height="${chh}"/></clipPath></defs>
     <rect class="gp-bg" x="${L}" y="${T}" width="${cw}" height="${chh}"/>${grid}
     <g class="gp-view-series" clip-path="url(#gp421-plot-clip)">${seriesSvg}${mas}${evg}${drawLayer(lastGeom)}</g>
-    <path class="gp-frame" d="M${L} ${T}V${T+chh}H${W-R}V${T}"/>${ax}${xl}${tagR}${tagL}${legend}
+    <path class="gp-frame" d="M${L} ${T}V${T+chh}H${W-R}V${T}"/>${ax}${xl}${tagR}${tagL}${mobile&&!st.b?'':legend}
     <g class="gp-cross" hidden><path class="gp-cv" d=""/><path class="gp-ch" d="" stroke="#FF9F1C" stroke-dasharray="3 3" opacity="0.6"/><circle class="gp-cdot" r="3.5" fill="#FF9F1C" stroke="#000" stroke-width="1.2"/><rect class="gp-cbox" rx="3"/><text class="gp-ct"></text></g></svg>`,ok:true};
 }
 function table(){
