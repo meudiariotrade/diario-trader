@@ -1025,10 +1025,39 @@ function avaliarAtivo(tk){
  if(/^[A-Z]{4}11B?$/.test(clean)&&!st.fiis&&!st.fiiLoading)setTimeout(()=>carregarFiis(false),0);
  return null;
 }
+/* v1111: Duelo aceita qualquer ticker. Fora da base de fundamentos do Screener, o lado técnico vem do
+ * histórico diário real (mesmo endpoint do Research, na Cloudflare) e o lado Graham aparece como sem dados. */
+const tecCache=new Map();
+function rsi14(c){if(c.length<15)return null;let g=0,l=0;for(let i=c.length-14;i<c.length;i++){const d=c[i]-c[i-1];if(d>0)g+=d;else l-=d}return l===0?100:100-100/(1+g/l)}
+function pedirTecnico(tk){
+ const k=String(tk||'').trim().toUpperCase();if(!/^[A-Z0-9.]{3,12}$/.test(k))return {estado:'invalido'};
+ const h=tecCache.get(k);if(h&&(h.estado!=='erro'||Date.now()-h.em<5*60000))return h;
+ const it={estado:'carregando',em:Date.now()};tecCache.set(k,it);
+ const br=/^[A-Z][A-Z0-9]{2}[A-Z]\d{1,2}$/.test(k);
+ const url='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/tecnico-candles?market='+(br?'BR':'US')+'&ticker='+encodeURIComponent(k)+'&tf=1d';
+ fetch(url,{credentials:'omit',signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(j=>{
+  const c=(j&&j.ok&&Array.isArray(j.candles)?j.candles:[]).map(x=>Number(x[4])).filter(x=>x>0);
+  if(c.length<220){tecCache.set(k,{estado:'erro',em:Date.now(),motivo:j&&j.error?String(j.error).slice(0,90):'histórico insuficiente'});return}
+  const px=c.at(-1),mm=c.slice(-200).reduce((a,v)=>a+v,0)/200,p252=c.at(-253)||c[0],p21=c.at(-22);
+  tecCache.set(k,{estado:'ok',em:Date.now(),preco:px,mm200:(px/mm-1)*100,momentum:p252>0&&p21>0?((p21/p252)-1)*100:null,rsi:rsi14(c),moeda:br?'R$':'US$'});
+ }).catch(()=>tecCache.set(k,{estado:'erro',em:Date.now(),motivo:'histórico indisponível agora'})).finally(()=>{try{d.dispatchEvent(new CustomEvent('diario:duelo-pronto'))}catch(_){}});
+ return it;
+}
+function avaliarTecnico(tk){
+ const k=String(tk||'').trim().toUpperCase(),t=pedirTecnico(k);if(t.estado!=='ok')return null;
+ let lPts=0;const lFatos=['MM200 '+sinal(t.mm200,1)];lPts+=t.mm200>0&&t.mm200<25?1:t.mm200<=-8||t.mm200>=30?-1:0;
+ if(t.momentum!=null){lFatos.push('Momentum 12-1 '+sinal(t.momentum,1));lPts+=t.momentum>2?1:t.momentum<-10?-1:0}
+ if(t.rsi!=null){lFatos.push('RSI '+fmt(t.rsi,0));lPts+=t.rsi>=45&&t.rsi<=68?1:t.rsi>=72||t.rsi<=30?-1:0}
+ return {ticker:k,empresa:'',setor:'',preco:t.preco,moeda:t.moeda,soTecnico:true,
+  graham:{veredito:'Sem dados',pts:null,fatos:['Fora da base de fundamentos do Screener: sem P/L, ROE e margem para comparar']},
+  livermore:{veredito:lPts>=2?'Favorável':lPts<=-1?'Cautela':'Neutro',pts:lPts,fatos:lFatos},munger:{veredito:'Sem dados',riscos:[]}};
+}
+function tickersBase(){return (st.rows?.rows||[]).map(r=>String(r.ticker||'').toUpperCase()).filter(Boolean).sort()}
+function estadoDuelo(tk){const k=String(tk||'').trim().toUpperCase(),t=tecCache.get(k);return t?t.estado:'carregando'}
 function dueloAtivos(t1,t2){
- const a=avaliarAtivo(t1),b=avaliarAtivo(t2);
- if(!a||!b)return null;
- const win=(x,y)=>x>y?a.ticker:y>x?b.ticker:'Empate';
+ const a=avaliarAtivo(t1)||avaliarTecnico(t1),b=avaliarAtivo(t2)||avaliarTecnico(t2);
+ if(!a||!b){const falta=[[t1,a],[t2,b]].filter(x=>!x[1]).map(([t])=>{const k=String(t||'').trim().toUpperCase(),h=tecCache.get(k);return {ticker:k,estado:h?h.estado:'carregando',motivo:h&&h.motivo||''}});return {pendente:falta}}
+ const win=(x,y)=>x==null||y==null?'Sem comparação (falta fundamento)':x>y?a.ticker:y>x?b.ticker:'Empate';
  let mkNota='Compare peso setorial na sua Carteira antes de escolher.';
  try{
   const calc=typeof w.carCalc==='function'?w.carCalc():null;
@@ -1061,5 +1090,5 @@ function prepararBusca949(tipo,id){
 }
 function garantirFiis(){return carregarFiis(false)}
 function temDadosBusca(){return !!(st.rows?.rows?.length)}
-w.DiarioAnalisesPlus={view,enter,abrir,briefing,avaliarAtivo,dueloAtivos,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,TABS:['rankpro','radar','teses','guia','ativo']};
+w.DiarioAnalisesPlus={view,enter,abrir,briefing,avaliarAtivo,dueloAtivos,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,TABS:['rankpro','radar','teses','guia','ativo']};
 })(window,document);

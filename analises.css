@@ -701,3 +701,10 @@ html[data-v427-tema=claro] .ev-box summary{color:#78551C}
 html[data-v427-tema=claro] .ev-body{color:#44403C}
 html[data-v427-tema=claro] .ev-body b{color:#1C1917}
 
+/* v1111 — Duelo: formulário em grade, uma linha no PC e duas no iPhone */
+.an-duelo-form{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;margin-top:10px}
+.an-duelo-form input{width:100%!important;min-width:0;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(201,166,107,.45);background:var(--surface-2,#181C28);color:inherit;font-weight:700;font-size:16px;text-transform:uppercase;font-variant-numeric:tabular-nums}
+.an-duelo-troca{width:44px;height:44px;border-radius:10px;border:1px solid var(--border,rgba(255,255,255,.12));background:transparent;color:inherit;font-size:18px;cursor:pointer}
+.an-duelo-go{min-height:44px;padding:0 18px}
+.an-duelo-pend{display:grid;gap:4px}
+@media(max-width:767px){.an-duelo-form{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr)}.an-duelo-go{grid-column:1/-1;width:100%}}
