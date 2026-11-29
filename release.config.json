@@ -1,5 +1,5 @@
 {
-  "version": 1112,
+  "version": 1113,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
