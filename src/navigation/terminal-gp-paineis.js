@@ -627,7 +627,25 @@
       lastSig = ''; sync(); return;
     }
     if (t.dataset.gppAsk && typeof root.DiarioConselhoIA === 'function') {
-      const st = getActiveState(), bars = getBars(st.a), ev = buildEvidencias(st.a, bars);
+      const st = getActiveState();
+      if (t.dataset.gppAsk === 'livermore') {
+        const series = root.DIARIO_GP421?.indicatorData?.();
+        const tf = series?.interval === '1d' ? ({S:'1w',M:'1mo'}[series.frequency] || '1d') : series?.interval;
+        const charts = { ticker: st.a, tf, candles: series?.symbol === st.a && !series.isEconomic ? series.history : [], style: 'line' };
+        const analysis = root.DiarioLivermoreGraficos?.analise?.(charts);
+        if (!analysis?.ok) {
+          if (typeof toast === 'function') toast('Carregue pelo menos 20 barras do ativo no período selecionado para analisar.');
+          return;
+        }
+        const summary = analysis.sintese;
+        root.DiarioConselhoIA('livermore', 'Áurea · ' + st.a + ' · ' + tf,
+          (t.dataset.gppQ || 'Análise técnica completa') + ' para ' + st.a + ' em ' + tf +
+          '. Use somente os níveis e cenários do recorte exibido no Gráfico Pro. Explique os dois lados sem recalcular as marcações.\n' +
+          summary.fechamento + '\n' + analysis.orquestrador.texto + '\n' + JSON.stringify(summary.cenarios),
+          {...charts, central: analysis});
+        return;
+      }
+      const bars = getBars(st.a), ev = buildEvidencias(st.a, bars);
       const brief = ev && root.DiarioEvidenciasEngine?.buildEvidenceBrief ? root.DiarioEvidenciasEngine.buildEvidenceBrief(ev) : '';
       root.DiarioConselhoIA(t.dataset.gppAsk, 'Terminal · ' + st.a, (t.dataset.gppQ || 'Análise completa') + ' para ' + st.a + '.\n' + brief);
       return;

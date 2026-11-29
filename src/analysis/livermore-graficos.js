@@ -98,7 +98,7 @@
   return out;
  }
 
- function buildFallbackSide(eng,candles,dir){
+ function buildFallbackSide(eng,candles,dir,tf){
   if(!eng||candles.length<20)return null;
   const last=candles.at(-1),p=last.c;
   const s20=eng.sma(candles,20),s50=eng.sma(candles,50),s200=eng.sma(candles,200);
@@ -110,11 +110,11 @@
   const sw=eng.swings(candles);
   const fib=eng.fibo(candles,dir,sw);
   const dow=eng.analyzeDow(candles,sw);
-  const weekly=eng.aggregateWeekly(candles);
+  const weekly=tf==='1d'?eng.aggregateWeekly(candles):[];
   const sma10w=weekly.length>=10?eng.sma(weekly,10):null;
   const sma40w=weekly.length>=40?eng.sma(weekly,40):null;
   const impulseCorrection=eng.analyzeImpulseCorrection(candles,sw,dir,atr14,fib);
-  const fractal=patchFractality(eng,candles,eng.fractality(candles,{weekly}));
+  const fractal=tf==='1d'?patchFractality(eng,candles,eng.fractality(candles,{weekly})):{};
   const el=eng.elliott(sw,dir);
   const trendOk=dir===1?(ok(s20)&&p>s20&&(ok(s50)?p>s50:true)):(ok(s20)&&p<s20&&(ok(s50)?p<s50:true));
   const score=(trendOk?4:0)+(fib?.macroConfirmed?3:0)+(macroOBV?2:0)+(dow.primaryTrend===(dir===1?'alta':'baixa')?2:0);
@@ -129,27 +129,27 @@
  // v1113: objeto de análise único — mesmo snapshot (ativo/período/último candle) = mesmo resultado para
  // gráficos, leituras, síntese, PDF, Research, Áurea e Terminal. Cache pequeno em memória, sem timers.
  const CACHE=new Map();
- const assinatura=c=>c.length?c.length+'|'+c[0].t+'|'+c.at(-1).t+'|'+c.at(-1).c+'|'+c.at(-1).v:'';
- function examineBoth(candles){
-  const k=assinatura(candles);
+ const assinatura=c=>c.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v].join(',')).join('|');
+ function examineBoth(candles,tf='1d'){
+  const k=tf+'|'+assinatura(candles);
   if(k&&CACHE.has(k))return CACHE.get(k);
-  const r=examineBothRaw(candles);
+  const r=examineBothRaw(candles,tf);
   if(k){CACHE.set(k,r);if(CACHE.size>24)CACHE.delete(CACHE.keys().next().value)}
   return r;
  }
- function examineBothRaw(candles){
+ function examineBothRaw(candles,tf){
   const eng=getEngine();
   if(!eng||candles.length<20)return null;
-  let res=candles.length>=210?eng.examine(candles,{tf:'1d',daily:candles}):null;
-  const buy=res?.buy?.valid?{...res.buy,structure:{...res.buy.structure,fractality:patchFractality(eng,candles,res.buy.structure?.fractality)}}:buildFallbackSide(eng,candles,1);
-  const sell=res?.sell?.valid?{...res.sell,structure:{...res.sell.structure,fractality:patchFractality(eng,candles,res.sell.structure?.fractality)}}:buildFallbackSide(eng,candles,-1);
+  const res=tf==='1d'&&candles.length>=210?eng.examine(candles,{tf,daily:candles}):null;
+  const buy=res?.buy?.valid?{...res.buy,structure:{...res.buy.structure,fractality:patchFractality(eng,candles,res.buy.structure?.fractality)}}:buildFallbackSide(eng,candles,1,tf);
+  const sell=res?.sell?.valid?{...res.sell,structure:{...res.sell.structure,fractality:patchFractality(eng,candles,res.sell.structure?.fractality)}}:buildFallbackSide(eng,candles,-1,tf);
   if(!buy&&!sell)return null;
   return {buy,sell};
  }
 
- function ensureAnalysis(candles,analysis,dirHint){
+ function ensureAnalysis(candles,analysis,dirHint,tf='1d'){
   if(analysis?.valid&&analysis?.structure&&analysis?.fib)return analysis;
-  const both=examineBoth(candles);
+  const both=examineBoth(candles,tf);
   if(both){
    if(dirHint===-1&&both.sell?.valid)return both.sell;
    if(dirHint===1&&both.buy?.valid)return both.buy;
@@ -289,8 +289,8 @@
 
  function buildOperationalSynthesis(ticker,analysisInput,rawCandles,tf='1d'){
   const candles=normalizeBars(rawCandles);
-  const both=examineBoth(candles);
-  const x=ensureAnalysis(candles,analysisInput);
+  const both=examineBoth(candles,tf);
+  const x=ensureAnalysis(candles,analysisInput,undefined,tf);
   const buySide=both?.buy?.valid?both.buy:x;
   const sellSide=both?.sell?.valid?both.sell:x;
   const met=x.metrics||{},fib=x.fib||{},dow=x.structure?.dow||{},ic=x.structure?.impulseCorrection||{},frac=x.structure?.fractality||{};
@@ -364,17 +364,17 @@
   return {ticker:ticker||'',tf,price:close,confluencias,cenarios,fechamento,polaridade:pol,fractality:frac,projAlta,projBaixa,obvResumo,rvol,splitAlert};
  }
 
- function chartReading(kind,ticker,x,candles){
+ function chartReading(kind,ticker,x,candles,tf='1d'){
   const met=x.metrics||{},fib=x.fib||{},dow=x.structure?.dow||{},ic=x.structure?.impulseCorrection||{},frac=x.structure?.fractality||{};
-  const both=examineBoth(candles);
+  const both=examineBoth(candles,tf);
   const close=pos(x.price)?x.price:candles.at(-1)?.c;
   if(kind==='trend'){
    const pos20=pos(met.sma20)?(close>=met.sma20?'acima':'abaixo')+' da MM20 ('+fmt(met.sma20)+')':'sem MM20';
    const pos200=pos(met.sma200)?(close>=met.sma200?'acima':'abaixo')+' da MM200 ('+fmt(met.sma200)+')':'sem MM200';
-   const wSlope=weeklySlopeLabel(candles);
+   const wSlope=tf==='1d'?weeklySlopeLabel(candles):'';
    const sem=pos(met.sma10w)?` No semanal, MM10 em ${fmt(met.sma10w)}${wSlope}`+(pos(met.sma40w)?` e MM40 em ${fmt(met.sma40w)}.`:'.'):'';
    const rvol=pos(met.rvol)?met.rvol:calcRvol(candles);
-   const rvolPart=pos(rvol)?` O volume relativo está em ${fmt(rvol,2)}x a média de 20 pregões.`:'';
+   const rvolPart=pos(rvol)?` O volume relativo está em ${fmt(rvol,2)}x a média de 20 barras.`:'';
    const obvBuy=!!both?.buy?.metrics?.obvConfirmed,obvSell=!!both?.sell?.metrics?.obvConfirmed;
    const obvTxt=obvSell&&!obvBuy?'o OBV pressiona para baixo e pode antecipar perda de suporte, sem provar isoladamente fluxo institucional'
     :obvBuy&&!obvSell?'o OBV acompanha a pressão compradora, sem provar isoladamente fluxo institucional'
@@ -437,8 +437,8 @@
   const tf=String(opts.tf||'1d').toUpperCase();
   const theme=opts.theme==='dark'?'dark':'light';
   const candles=normalizeBars(opts.candles);
-  const x=ensureAnalysis(candles,opts.analysis,opts.dir);
-  const reading=chartReading(metaDef.kind,ticker,x,candles);
+  const x=ensureAnalysis(candles,opts.analysis,opts.dir,opts.tf);
+  const reading=chartReading(metaDef.kind,ticker,x,candles,opts.tf);
   const doc=opts.document||(typeof document!=='undefined'?document:null);
   if(!doc||candles.length<20)return {id:metaDef.id,kind:metaDef.kind,title:metaDef.title,subtitle:metaDef.subtitle,png:null,width:1600,height:1000,reading};
   const canvas=doc.createElement('canvas');
@@ -505,7 +505,8 @@
   }
   trace([[right,T],[right,chartBottom]],pal.axis,1.2);
 
-  for(let i=0;i<view.length;i++){
+  if(opts.style==='line')trace(view.map((c,i)=>[candlesX(i),py(c.c)]),pal.rise,2);
+  else for(let i=0;i<view.length;i++){
    const c=view[i],xv=candlesX(i),col=c.c>=c.o?pal.rise:pal.fall,bw=Math.max(3,plotW/view.length*0.56);
    ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1.8;ctx.beginPath();
    ctx.moveTo(xv,py(c.h));ctx.lineTo(xv,py(c.l));ctx.stroke();
@@ -669,10 +670,10 @@
  function analise(opts){
   const candles=normalizeBars(opts.candles),ticker=String(opts.ticker||'').toUpperCase(),tf=opts.tf||'1d';
   if(candles.length<20)return {ticker,tf,ok:false,motivo:'Histórico insuficiente ('+candles.length+' candles fechados).'};
-  const both=examineBoth(candles),analysis=ensureAnalysis(candles,opts.analysis,opts.dir);
+  const both=examineBoth(candles,tf),analysis=ensureAnalysis(candles,opts.analysis,opts.dir,opts.tf);
   const synthesis=buildOperationalSynthesis(ticker,analysis,candles,tf),orq=orquestrar(candles,both);
   const eng=getEngine(),zig=eng?.zigzagAdaptativo?Object.fromEntries(['macro','intermediaria','operacional'].map(k=>[k,eng.zigzagAdaptativo(candles,{escala:k})])):null;
-  const obj={ticker,tf,ok:true,snapshot:assinatura(candles),ultimoCandle:new Date(candles.at(-1).t).toISOString().slice(0,10),preco:candles.at(-1).c,
+  const obj={ticker,tf,ok:true,snapshot:[candles.length,candles[0].t,candles.at(-1).t,candles.at(-1).c,candles.at(-1).v].join('|'),ultimoCandle:new Date(candles.at(-1).t).toISOString().slice(0,10),preco:candles.at(-1).c,
    compra:both?.buy||null,venda:both?.sell||null,principal:analysis,estruturas:{compra:both?.buy?.fib?.structures||null,venda:both?.sell?.fib?.structures||null},
    zigzag:zig,orquestrador:orq,sintese:synthesis};
   try{if(typeof root.dispatchEvent==='function'&&root.CustomEvent){root.DiarioAnaliseTecnica=root.DiarioAnaliseTecnica||{};root.DiarioAnaliseTecnica[ticker+'|'+tf]=obj}}catch(_){}
@@ -680,9 +681,9 @@
  }
  function renderAll(opts){
   const candles=normalizeBars(opts.candles);
-  const analysis=ensureAnalysis(candles,opts.analysis,opts.dir);
+  const central=opts.central||analise(opts);
+  const analysis=central.principal||ensureAnalysis(candles,opts.analysis,opts.dir,opts.tf);
   const charts=CHARTS.map(c=>renderChart({...opts,kind:c.kind,candles,analysis}));
-  const central=analise({...opts,candles:opts.candles});
   const synthesis=central.ok?central.sintese:buildOperationalSynthesis(opts.ticker,analysis,candles,opts.tf||'1d');
   return {ticker:String(opts.ticker||'').toUpperCase(),tf:opts.tf||'1d',analysis,charts,synthesis,central};
  }
@@ -738,7 +739,7 @@
    if(pct)pct.textContent=Math.round(scale*100)+'%';
    if(nav)nav.style.display=items.length>1?'inline-flex':'none';
   };
-  const open=(list,startIdx)=>{
+  const open=(list,startIdx,dialog)=>{
    close();
    items=list;idx=Math.max(0,Math.min(startIdx,list.length-1));scale=1;
    overlay=document.createElement('div');
@@ -764,7 +765,8 @@
     '<div data-liv-lb-stage style="flex:1 1 auto;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center;-webkit-overflow-scrolling:touch;touch-action:pinch-zoom pan-x pan-y">'+
      '<img data-liv-lb-img alt="" style="max-width:none;height:auto;border-radius:10px;border:1px solid rgba(255,255,255,.12);display:block;margin:auto">'+
     '</div>';
-   document.body.appendChild(overlay);
+   (dialog||document.body).appendChild(overlay);
+   if(dialog)dialog.addEventListener('close',()=>{if(dialog.contains(overlay))close();},{once:true});
    apply();
   };
   document.addEventListener('pointerdown',ev=>{
@@ -811,7 +813,7 @@
    const imgs=suite?Array.from(suite.querySelectorAll('img[data-liv-zoom="1"]')):[img];
    const list=imgs.map(el=>({src:el.src,title:el.getAttribute('data-liv-title')||el.alt||'Gráfico'}));
    const start=Math.max(0,imgs.indexOf(img));
-   open(list,start);
+   open(list,start,img.closest('dialog[open]'));
   },true);
   document.addEventListener('keydown',ev=>{
    if(!overlay)return;

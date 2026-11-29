@@ -315,7 +315,7 @@
   function anexarGraficosLivermore(host, opts) {
     if (!host || !window.DiarioLivermoreGraficos || !opts || !opts.candles) return false;
     var box = doc.createElement('div');
-    box.innerHTML = window.DiarioLivermoreGraficos.renderHtmlPanel({ ticker: opts.ticker, analysis: opts.analysis, candles: opts.candles, tf: opts.tf || '1d', theme: 'dark', dir: opts.dir });
+    box.innerHTML = window.DiarioLivermoreGraficos.renderHtmlPanel({ ...opts, theme: 'dark' });
     host.appendChild(box);
     return true;
   }
