@@ -89,7 +89,7 @@ function publico(m){const c=JSON.parse(JSON.stringify(m));delete c.links;delete 
 async function trechosEstudo(params){
  const api=w.DiarioCerebroIA?.api;
  if(!api)throw Error('Biblioteca local indisponível.');
- const j=await api({acao:'buscar_estudo',consulta:((params.obra||'')+' '+(params.tema||params.entrada||'')).slice(0,480),obra:params.obra||'',obra_id:params.obra_id||''});
+ const j=await api({acao:'buscar_estudio',consulta:((params.obra||'')+' '+(params.tema||params.entrada||'')).slice(0,480),obra:params.obra||'',obra_id:params.obra_id||''});
  const trechos=j.trechos||[];
  if(params.tipo==='livro'&&!trechos.length)throw Error('Nenhum trecho relevante da obra neste aparelho.');
  return trechos;
@@ -167,29 +167,23 @@ async function exportarPptx(m){
   sl.addText(titulo||'',{x:0.5,y:0.85,w:9,h:0.9,fontFace:F,fontSize:26,bold:true,color:'FFFFFF',valign:'top',fit:'shrink'});
   sl.addText('Diário Trader · Central de Aprendizado',{x:0.5,y:5.2,w:6,h:0.3,fontFace:F,fontSize:9,color:'64748B'});return sl};
  const corpo=(sl,t,y)=>sl.addText(t||'',{x:0.5,y:y||1.85,w:9,h:3.2,fontFace:F,fontSize:16,color:TX,valign:'top',fit:'shrink',paraSpaceAfter:6});
- corpo(base(TIPOS[m.tipo]||'Central de Aprendizado',m.titulo),m.resumo);
- for(const [i,s] of m.slides.entries())corpo(base('Slide '+(i+1),s.titulo||m.titulo),s.texto);
- if(m.fatos.length||m.interpretacoes.length||m.hipoteses.length){const sl=base('Leitura','Fatos, interpretações e hipóteses');
-  [['FATOS',m.fatos],['INTERPRETAÇÕES',m.interpretacoes],['HIPÓTESES',m.hipoteses]].forEach(([t,l],k)=>{sl.addText([{text:t,options:{bold:true,color:AM,fontSize:11,breakLine:true}}].concat(l.slice(0,4).map(x=>({text:x,options:{bullet:true,color:TX,fontSize:12,breakLine:true}}))),{x:0.5+k*3.05,y:1.85,w:2.9,h:3.2,fontFace:F,valign:'top',fit:'shrink'})})}
+ const editorial=w.DiarioExportacoesEditoriais;if(!editorial)throw Error('Exportação editorial indisponível.');
+ const paginas=editorial.paginas(m,w.DiarioGraficosEditorais?.graficosDe(m)||[]);
+ editorial.pptxPaginas(pres,m,paginas);
  if(m.mapa.ramos.length){const sl=base('Mapa mental',m.mapa.centro),cx=5,cy=3.35,R=m.mapa.ramos,meio=Math.ceil(R.length/2);
   R.forEach((r,i)=>{const esq=i<meio,idx=esq?i:i-meio,n=esq?meio:R.length-meio,x=esq?0.5:7.0,y=cy-((n-1)/2)*0.95+idx*0.95-0.35;
    sl.addShape(pres.ShapeType.line,{x:esq?x+2.5:cx+0.95,y:Math.min(y+0.35,cy),w:esq?cx-0.95-(x+2.5):x-(cx+0.95),h:Math.abs(y+0.35-cy)||0.01,line:{color:'5B8FB9',width:1.25},flipV:(y+0.35)>cy?false:true});
    sl.addText([{text:r[0],options:{bold:true,color:'F1F5F9',fontSize:12,breakLine:true}},{text:r[1]||'',options:{color:MU,fontSize:10}}],{x,y,w:2.5,h:0.7,fontFace:F,shape:pres.ShapeType.roundRect,rectRadius:0.08,fill:{color:'16202F'},line:{color:'2B3A52'},valign:'middle',margin:6})});
   sl.addText(m.mapa.centro,{x:cx-0.95,y:cy-0.32,w:1.9,h:0.64,fontFace:F,fontSize:14,bold:true,color:'1B1204',align:'center',valign:'middle',shape:pres.ShapeType.roundRect,rectRadius:0.08,fill:{color:AM},line:{color:AM}})}
- if(m.cenarios.length){const sl=base('Cenários condicionais','Mapa de cenários');
-  const rows=[[{text:'Cenário',options:{bold:true,color:AM}},{text:'Condição',options:{bold:true,color:AM}},{text:'Possíveis efeitos',options:{bold:true,color:AM}},{text:'O que invalida',options:{bold:true,color:AM}}]].concat(m.cenarios.map(c=>[c.nome,c.condicao,c.efeitos,c.invalidacao||'—'].map(t=>({text:t,options:{color:TX}}))));
-  sl.addTable(rows,{x:0.5,y:1.85,w:9,colW:[1.8,2.4,2.8,2.0],fontFace:F,fontSize:11,border:{type:'solid',color:'2B3A52',pt:0.75},fill:{color:'111827'},valign:'top'})}
- if(m.quiz.length){const sl=base('Revisão','Questionário');sl.addText(m.quiz.slice(0,4).map((q,i)=>({text:(i+1)+'. '+q[0]+'  (resposta: '+q[1][q[2]]+')',options:{color:TX,fontSize:12,breakLine:true,paraSpaceAfter:6}})),{x:0.5,y:1.85,w:9,h:3.2,fontFace:F,valign:'top',fit:'shrink'})}
  const blob=await pres.write({outputType:'blob'}),nome='diario-trader-'+(m.id||'material').slice(0,12)+'.pptx',file=new File([blob],nome,{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:m.titulo});return}}catch(e){if(e&&e.name==='AbortError')return}
  const a=d.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;d.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 async function carregarPdfLib(){if(w.PDFLib)return w.PDFLib;await new Promise((ok,err)=>{const s=d.createElement('script');s.src='pdf-lib.min.js';s.onload=ok;s.onerror=()=>err(Error('Não consegui carregar o gerador de PDF.'));d.head.appendChild(s)});return w.PDFLib}
 async function exportarPdf(m){
- const P=await carregarPdfLib(),pdf=await P.PDFDocument.create(),k=K();
- const paginas=[{kicker:TIPOS[m.tipo]||'Central de Aprendizado',titulo:m.titulo,blocos:[['Resumo',m.resumo,10]]}].concat(
-  m.slides.map((s,i)=>({kicker:'Slide '+(i+1),titulo:s.titulo,blocos:[['',s.texto,12]]})),
-  m.cenarios.length?[{kicker:'Cenários condicionais',titulo:'Mapa de cenários',blocos:m.cenarios.map(c=>[c.nome,'Condição: '+c.condicao+' Possíveis efeitos: '+c.efeitos+(c.invalidacao?' Invalidação: '+c.invalidacao:''),4])}]:[]);
- for(const pg of paginas){const cv=k.cardCanvas(pg,'wide');const bytes=await new Promise(r=>cv.toBlob(b=>b.arrayBuffer().then(r),'image/png'));const img=await pdf.embedPng(bytes);const p=pdf.addPage([960,540]);p.drawImage(img,{x:0,y:0,width:960,height:540})}
+ const P=await carregarPdfLib(),pdf=await P.PDFDocument.create(),k=K(),editorial=w.DiarioExportacoesEditoriais;
+ if(!editorial)throw Error('Exportação editorial indisponível.');
+ const paginas=editorial.paginas(m,w.DiarioGraficosEditorais?.graficosDe(m)||[]);
+ for(const pg of paginas){const cv=await editorial.canvas(pg,m,k,d);const bytes=await new Promise((resolve,reject)=>cv.toBlob(b=>b?b.arrayBuffer().then(resolve,reject):reject(Error('Não foi possível exportar a página.')),'image/png'));const img=await pdf.embedPng(bytes);const p=pdf.addPage([960,540]);p.drawImage(img,{x:0,y:0,width:960,height:540});cv.width=1;cv.height=1}
  pdf.setTitle(m.titulo);pdf.setCreator('Diário Trader · Central de Aprendizado');pdf.setProducer('Diário Trader');
  const blob=new Blob([await pdf.save()],{type:'application/pdf'}),nome='diario-trader-'+(m.id||'material').slice(0,12)+'.pdf',file=new File([blob],nome,{type:'application/pdf'});
  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:m.titulo});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -210,7 +204,7 @@ function vistaMaterial(m,o={}){
  if(!abas.some(a=>a[0]===ST.aba))ST.aba='resumo';
  let corpo='';
  if(ST.editar&&!o.publico)corpo=editor(m);
- else if(ST.aba==='graficos')corpo=w.DiarioGraficosEditorais.painel(m.titulo);
+ else if(ST.aba==='graficos')corpo=w.DiarioGraficosEditorais.painel(m.titulo,m);
  else if(ST.aba==='publicacao')corpo='<div class="ca-card"><small>CONTEÚDO EDITORIAL</small><p style="white-space:pre-wrap;line-height:1.7">'+esc(m.publicacao)+'</p>'+(!o.publico?'<p class="ca-nota">Revise antes de compartilhar. Exemplos simulados devem estar identificados.</p><textarea class="cp-in" data-cp-ed-publicacao="1" rows="12" maxlength="6000" aria-label="Editar publicação">'+esc(m.publicacao)+'</textarea><div class="ca-chips"><button type="button" data-cp-salvar-publicacao="1">Salvar revisão</button><button type="button" data-cp-copiar-publicacao="1">Copiar texto</button></div>':'')+'</div>';
  else if(ST.aba==='resumo')corpo=(m.resumo?'<div class="ca-resumo"><small>EM POUCAS PALAVRAS</small><p>'+esc(m.resumo)+'</p></div>':'')+
   '<div class="ca-cards">'+lista('FATOS (divulgado)',m.fatos)+lista('INTERPRETAÇÕES',m.interpretacoes)+lista('HIPÓTESES (pode acontecer)',m.hipoteses)+lista('O QUE OBSERVAR',m.observar)+'</div>'+
@@ -243,8 +237,8 @@ function vistaMaterial(m,o={}){
    '<button type="button" data-cp-exp="1">'+ic('baixar',16)+' Exportar</button>'+
    '<button type="button" data-cp-link="1">'+ic('prox',16)+' Compartilhar link</button></div>'+
    '<div class="ca-export" hidden data-cp-aprof-box="1"><b>Aprofundar um tópico</b><div class="ca-chips">'+m.mapa.ramos.concat(m.conceitos.map(c=>[c[0]])).slice(0,10).map(r=>'<button type="button" data-cp-aprofundar="'+esc(r[0])+'">'+esc(r[0])+'</button>').join('')+'</div><small>Gera um novo material salvo na sua biblioteca.</small></div>'+
-   '<div class="ca-export" hidden data-cp-exp-box="1"><b>Exportar</b><div class="ca-chips">'+[['story','Vertical 9:16'],['quad','Quadrada 1:1'],['retrato','Retrato 4:5'],['wide','Horizontal 16:9'],['mapa','Mapa mental'],['pdf','PDF (slides)'],['pptx','PowerPoint editável']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+n+'</button>').join('')+
-   '</div><small>Leva só o conteúdo educativo e a marca Diário Trader. O PowerPoint sai com textos, mapa e tabela editáveis.</small></div>')+
+   '<div class="ca-export" hidden data-cp-exp-box="1"><b>Exportar</b><div class="ca-chips">'+[['story','Vertical 9:16'],['quad','Quadrada 1:1'],['retrato','Retrato 4:5'],['wide','Horizontal 16:9'],['mapa','Mapa mental'],['pdf','PDF completo'],['pptx','PowerPoint editável']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+n+'</button>').join('')+
+   '</div><small>Leva só o conteúdo educativo e a marca Diário Trader. PDF e PowerPoint incluem explicações completas, estruturas dos slides e os gráficos gerados neste material. Os cards PNG são resumos; o PowerPoint mantém textos e mapa editáveis.</small></div>')+
  '</div>';
 }
 function slidesDe(m){
@@ -358,7 +352,7 @@ function capitulosHtml(o,i){const caps=sumarios()[o.titulo_obra]||[];
 async function carregarObras(){
  ST.carregando='Carregando seus livros…';repinta();
  try{const titular=owner(),api=w.DiarioCerebroIA?.api;if(!api)throw Error('Biblioteca local indisponível.');
-  const j=await api({acao:'obras_estudo'});
+  const j=await api({acao:'obras_estudio'});
   if(owner()!==titular)throw Error('A conta mudou durante a consulta.');
   ST.obras=(j.obras||[]).filter(o=>o&&o.titulo_obra).slice(0,80);
  }catch(e){ST.obras=[];ST.erro='Não foi possível carregar os livros: '+e.message}
