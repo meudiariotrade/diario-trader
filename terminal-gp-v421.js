@@ -170,7 +170,7 @@ function viewStore(){
 function viewRestore(key){
   const v=savedViews[key];if(!v||typeof v!=='object')return false;
   gpView.count=Number(v.count)||gpView.count;
-  gpView.offset=Number(v.offset)||0;
+  gpView.offset=Math.max(0,Number(v.offset)||0); // v1139: espaço "no futuro" vale só na sessão; nunca reabre com o gráfico deslocado
   gpView.priceZoom=clip(v.priceZoom,.2,6);
   gpView.priceShift=clip(v.priceShift,-10,10);
   gpView.fraction=0;
@@ -394,7 +394,7 @@ function svg(){
   lastGeom={xs,A,B:pairs,sa,sb,X,YA,L,R,W,H,T,chh,step,slots,low:ra0,high:ra1,mode,fmtAx,all,start,volume,volumeValues,symbol:st.a,interval:iv,frequency:st.freq};
   return {html:`<svg class="gp-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Gráfico de ${esc(labelA)}${sb?' e '+esc(labelB):''}, período ${esc(st.per)}">
     <defs><clipPath id="gp421-plot-clip"><rect x="${L}" y="${T}" width="${cw}" height="${chh}"/></clipPath></defs>
-    <rect class="gp-bg" x="${L}" y="${T}" width="${cw}" height="${chh}"/>${grid}${!sb?`<g class="gp-wm" aria-hidden="true"><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42).toFixed(1)}" text-anchor="middle" class="gp-wm1">${esc(labelA)} · ${esc(iv==='1d'?(st.freq==='S'?'1S':st.freq==='M'?'1M':'1D'):iv)}</text><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42+26).toFixed(1)}" text-anchor="middle" class="gp-wm2">${esc(root.TraderAssetIdentity?.resolve?.(labelA)?.name||name(labelA))}</text></g>`:''}
+    <rect class="gp-bg" x="${L}" y="${T}" width="${cw}" height="${chh}"/>${grid}${!sb?`<g class="gp-wm" aria-hidden="true"><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42).toFixed(1)}" text-anchor="middle" class="gp-wm1">${esc(labelA)} · ${esc(st.per)}</text><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42+26).toFixed(1)}" text-anchor="middle" class="gp-wm2">${esc(root.TraderAssetIdentity?.resolve?.(labelA)?.name||name(labelA))} · candles ${iv==='1d'?(st.freq==='S'?'semanais':st.freq==='M'?'mensais':'diários'):'de '+iv.replace('m',' min').replace('60 min','1 h')}</text></g>`:''}
     <g class="gp-view-series" clip-path="url(#gp421-plot-clip)">${seriesSvg}${mas}${evg}${drawLayer(lastGeom)}</g>
     <path class="gp-frame" d="M${L} ${T}V${T+chh}H${W-R}V${T}"/>${ax}${xl}${tagR}${tagL}${mobile&&!st.b?'':legend}
     <g class="gp-cross" hidden><path class="gp-cv" d=""/><path class="gp-ch" d="" stroke="#FF9F1C" stroke-dasharray="3 3" opacity="0.6"/><circle class="gp-cdot" r="3.5" fill="#FF9F1C" stroke="#000" stroke-width="1.2"/><rect class="gp-cbox" rx="3"/><text class="gp-ct"></text><g class="gp-cross-price"><rect width="${R-2}" height="18" rx="2"/><text x="${(R-2)/2}" y="12" text-anchor="middle"></text></g></g></svg>`,ok:true};

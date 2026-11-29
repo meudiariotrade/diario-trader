@@ -35,8 +35,11 @@
   };
   const ic = (n, s = 18) => '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[n] || '') + '</svg>';
   const nomeDe = sym => g(() => root.TraderAssetIdentity?.resolve?.(sym)?.name, '') || g(() => ({ IBOV: 'Ibovespa', SPX: 'S&P 500', NDX: 'Nasdaq 100', USDBRL: 'Dólar (USD/BRL)', DXY: 'Índice do dólar', VIX: 'VIX', BRENT: 'Petróleo Brent', WTI: 'Petróleo WTI', OURO: 'Ouro', COBRE: 'Cobre', PRATA: 'Prata', EWZ: 'iShares MSCI Brazil', BTCUSD: 'Bitcoin' })[sym], '') || sym;
-  const bolsa = sym => B3.test(sym) ? 'B3' : INDICES.has(sym) ? 'Índice' : /^[A-Z.]{1,6}$/.test(sym) ? 'EUA' : '';
-  const intervalo = () => { const s = state(); const per = s.per || '1A'; const iv = g(() => ({ '1D': '5m', '3D': '15m', '5D': '15m', '1M': '60m' })[per], '1d') || '1d'; return iv === '1d' ? (s.freq === 'S' ? '1S' : s.freq === 'M' ? '1M' : '1D') : iv; };
+  const CRIPTO = /^(BTC|ETH|SOL|XRP|BNB|ADA|DOGE|LTC|LINK|AVAX)(USD|USDT)?$/;
+  const MOEDA = new Set(['USDBRL', 'DXY', 'EURUSD', 'EURBRL']), COMMOD = new Set(['BRENT', 'WTI', 'OURO', 'COBRE', 'PRATA']);
+  const bolsa = sym => B3.test(sym) ? 'B3' : CRIPTO.test(sym) ? 'Cripto' : MOEDA.has(sym) ? 'Câmbio' : COMMOD.has(sym) ? 'Commodity' : INDICES.has(sym) ? 'Índice' : /^[A-Z.]{1,6}$/.test(sym) ? 'EUA' : '';
+  // v1139: mostra o período escolhido e o tamanho de cada candle ("3M · diário"), em vez de só "1D", que confundia com o período 1D.
+  const intervalo = () => { const s = state(); const per = s.per || '1A'; const iv = g(() => ({ '1D': '5m', '3D': '15m', '5D': '15m', '1M': '60m' })[per], '1d') || '1d'; const vela = iv === '1d' ? (s.freq === 'S' ? 'semanal' : s.freq === 'M' ? 'mensal' : 'diário') : iv === '60m' ? '1 h' : iv.replace('m', ' min'); return per + ' · ' + vela; };
 
   /* ---------- leitura do cabeçalho original (mesmos números do gráfico) ---------- */
   function cotacao(gp) {
