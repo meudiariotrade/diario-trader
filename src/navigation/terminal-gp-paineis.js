@@ -730,7 +730,7 @@
   root.matchMedia?.('(max-width: 860px)').addEventListener?.('change',schedule);
   root.DiarioColorLink?.registrar?.('gp-paineis', { nome: 'Gráfico Terminal', aplicar(tk) { if (g(() => tab, '') === 'term' && tk) { root.DIARIO_V421?.set?.({ a: tk }); lastSig = ''; schedule(); } } });
 
-  const api = Object.freeze({ VERSION: 'v1132', sync, openPanel, closePanel, classifyAsset, bottomTabsForClass, TEMPLATES, computeObv, computeRsi, volumePresentation, fmtVol });
+  const api = Object.freeze({ VERSION: 'v1094', sync, openPanel, closePanel, classifyAsset, bottomTabsForClass, TEMPLATES, computeObv, computeRsi, volumePresentation, fmtVol });
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DiarioTerminalGpPaineis = api;
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : {});
