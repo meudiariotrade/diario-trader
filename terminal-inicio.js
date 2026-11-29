@@ -64,18 +64,19 @@
  function draw(home){
   const list=home.querySelector('.ti539-columns');if(!list)return;
   const all=catalog(),q=norm(query.trim()),filter=home.querySelector('[data-ti539-category]');
-  const items=q?all.filter(e=>matches(e,q)):filter?all.filter(e=>e.group===Number(filter.value)):all;
+  const activeFilter=filter&&filter.value!=='';
+  const items=q?all.filter(e=>matches(e,q)):activeFilter?all.filter(e=>e.group===Number(filter.value)):all;
   list.replaceChildren();const columns=[node('div',null,'ti539-column'),node('div',null,'ti539-column')];let count=0;
   groups.forEach((label,group)=>{
    const relevant=items.filter(e=>e.group===group);if(!relevant.length)return;
    const section=node('section',null,'ti539-group');section.append(node('h3',label));
-   const top=q||filter?relevant:primary[group].map(id=>relevant.find(e=>e.id===id)).filter(Boolean),extra=q||filter?[]:relevant.filter(e=>!top.includes(e));
+   const top=q||activeFilter?relevant:primary[group].map(id=>relevant.find(e=>e.id===id)).filter(Boolean),extra=q||activeFilter?[]:relevant.filter(e=>!top.includes(e));
    top.forEach(e=>section.append(row(e,count++)));
    if(extra.length){const more=node('details',null,'ti539-more');more.append(node('summary','Mais funções · '+extra.length));extra.forEach(e=>more.append(row(e,null)));section.append(more)}
-   columns[filter?0:group<3?0:1].append(section);
+   columns[activeFilter?0:group<3?0:1].append(section);
   });
   if(!items.length)list.append(node('p','Nenhuma função encontrada. Tente “juros”, “gráfico” ou um comando como PETR4 G.','ti539-empty'));
-  else list.append(...(filter?[columns[0]]:columns));
+  else list.append(...(activeFilter?[columns[0]]:columns));
   const status=home.querySelector('[role="status"]');status.textContent=q?items.length+' funções encontradas.':'';
  }
  function create(){
@@ -99,7 +100,7 @@
   const input=home.querySelector('input');input.id='ti539-palette-search';home.querySelector('label').htmlFor=input.id;
   home.querySelector('h2').id='ti539-palette-title';home.setAttribute('aria-labelledby','ti539-palette-title');
   const close=node('button','×','ti539-palette-close');close.type='button';close.setAttribute('aria-label','Fechar busca');close.addEventListener('click',closePalette);home.querySelector('header').append(close);
-  const sel=node('select');sel.dataset.ti539Category='1';sel.setAttribute('aria-label','Categoria de funções');groups.forEach((label,n)=>{const o=node('option',label);o.value=String(n);sel.append(o)});sel.addEventListener('change',()=>draw(home));home.querySelector('form').after(sel);
+  const sel=node('select');sel.dataset.ti539Category='1';sel.setAttribute('aria-label','Categoria de funções');if(!desktop()){const all=node('option','Todas as categorias');all.value='';sel.append(all)}groups.forEach((label,n)=>{const o=node('option',label);o.value=String(n);sel.append(o)});sel.addEventListener('change',()=>draw(home));home.querySelector('form').after(sel);
   if(!desktop()){
    const quick=node('div',null,'ti539-mobile-quick');
    for(const [label,kind] of [['Gráfico Pro','gp'],['Macro Global','macro'],['Economia e Juros','eco'],['Research','res'],['Terminal Clássico','classic']]){const b=node('button',label);b.type='button';b.addEventListener('click',()=>{closePalette();if(kind==='gp')nav('GP');else root.DiarioTerminalBBG?.openWorkspace?.(kind)});quick.append(b)}
