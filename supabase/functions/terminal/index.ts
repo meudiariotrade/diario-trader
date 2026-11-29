@@ -1157,7 +1157,8 @@ async function fredChave(): Promise<string | null> {
   if (FRED_CHAVE !== undefined) return FRED_CHAVE;
   let k = Deno.env.get('FRED_API_KEY') || '';
   if (!k) { try { const { envComVault } = await import('../_shared/ai-router.ts'); k = (await envComVault())('FRED_API_KEY') || ''; } catch { /* sem Vault */ } }
-  FRED_CHAVE = /^[a-z0-9]{32}$/i.test(k) ? k : null;
+  k = String(k || '').trim().replace(/^['"]|['"]$/g, '');
+  FRED_CHAVE = /^[A-Za-z0-9]{20,64}$/.test(k) ? k : null;
   return FRED_CHAVE;
 }
 async function fredApi(id: string, chave: string): Promise<Ponto[]> {
@@ -1170,10 +1171,13 @@ async function fredApi(id: string, chave: string): Promise<Ponto[]> {
 }
 const fred = (id: string) => cacheado('fred|' + id, 6 * 3600_000, () => fredVez(async () => {
   const chave = await fredChave();
-  if (chave) { try { return await fredApi(id, chave); } catch { /* cai no CSV público */ } }
+  let erroApi = '';
+  if (chave) { try { return await fredApi(id, chave); } catch (e) { erroApi = 'API FRED: ' + String((e as Error)?.message || e).slice(0, 80); } }
+  else erroApi = 'sem FRED_API_KEY no Worker';
   const u = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${anosAtras(4)}`;
   try { const L = leFRED(await (await pega(u, { Accept: 'text/csv,*/*' }, 20_000)).text()); if (L.length) return L; throw new Error('FRED ' + id + ' vazio'); }
-  catch { await new Promise((r) => setTimeout(r, 1500)); const L = leFRED(await (await pega(u, { Accept: 'text/csv,*/*' }, 25_000)).text()); if (!L.length) throw new Error('FRED ' + id + ' vazio'); return L; }
+  catch { try { await new Promise((r) => setTimeout(r, 1500)); const L = leFRED(await (await pega(u, { Accept: 'text/csv,*/*' }, 25_000)).text()); if (!L.length) throw new Error('FRED ' + id + ' vazio'); return L; }
+    catch (e2) { throw new Error((erroApi ? erroApi + ' · ' : '') + 'CSV: ' + String((e2 as Error)?.message || e2).slice(0, 80)); } }
 }));
 const bis = (flow: string, key: string) => cacheado(`bis|${flow}|${key}`, 6 * 3600_000, async () => leSdmxCsv(await (await pega(`https://stats.bis.org/api/v2/data/dataflow/BIS/${flow}/1.0/${key}?lastNObservations=40&format=csv`)).text()));
 const oecd = (flow: string, key: string, n: number) => cacheado(`oecd|${flow}|${key}`, 6 * 3600_000, async () => leOecd(await (await pega(`https://sdmx.oecd.org/public/rest/data/${flow}/${key}?lastNObservations=${n}&dimensionAtObservation=AllDimensions&format=jsondata`, { Accept: 'application/json' })).json()));

@@ -5329,7 +5329,7 @@ function net188() {
             case "ECST":
             case "ECFC":
             case "CENB":
-              (await h("macro", {}, 30 * 6e4),
+              (await h("macro", {}, (b("macro").v?.falhas?.length ? 5 : 30) * 6e4),
                 B.f === "CENB" &&
                   (await Promise.all([
                     h("copom", {}, 6e4),
@@ -5726,7 +5726,7 @@ function net188() {
           .map(([G, te]) => `<b>${d(G)}</b> (${te.length})`)
           .join(
             " · ",
-          )}. O servidor tenta de novo em 5 minutos; a causa está na VARR (varredura das fontes).</div>`
+          )}. O servidor tenta de novo em 5 minutos; a causa está na VARR (varredura das fontes).${P[0] && P[0].erro ? `<br><small>Motivo: ${d(String(P[0].erro).slice(0, 160))}</small>` : ""}</div>`
       );
     };
   ((window.trMacVal = Re), (window.trMacFalhas = K));
