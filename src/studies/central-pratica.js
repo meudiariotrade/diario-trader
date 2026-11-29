@@ -308,10 +308,10 @@ function vistaPratica(){
  if(!ST.agenda&&!ST.carregando)setTimeout(()=>carregarPratica().catch(()=>{}),0);
  const evs=(ST.agenda||[]).filter(e=>e&&e.t&&e.em).sort((a,b)=>(Number(b.imp)||0)-(Number(a.imp)||0)||Date.parse(a.em)-Date.parse(b.em)).slice(0,10).sort((a,b)=>Date.parse(a.em)-Date.parse(b.em));
  const ECON=/macro|economia|politica_economica|juros|infla|fiscal|cambio|commodit|bancos?_centra|mercado/i;
- const nots=(ST.noticias||[]).filter(n=>n&&n.t&&(!n.tema||ECON.test(n.tema))).slice(0,12);
+ const nots=w.DiarioMercadoPratica.noticias((ST.noticias||[]).filter(n=>n&&n.t&&(!n.tema||ECON.test(n.tema))).map(n=>{let titulo=n.t;try{if(typeof MK_TRADUCOES!=='undefined')titulo=MK_TRADUCOES.get(n.t)||n.t}catch(_){}return {...n,t:titulo}})).slice(0,12);
  ST._evs=evs;ST._nots=nots;
  const F={antes:'Agendado',durante:'Divulgado recentemente',depois:'Divulgado',pendente:'Sem resultado confirmado',indefinido:'Data indefinida'};
- const modo=ST.praticaModo==='publicacao'?'Publicar':'Estudar',P=ST.panoramaPublico;
+ const modo=ST.praticaModo==='publicacao'?'Publicar':'Estudar',P=ST.panoramaPublico&&Date.now()-Date.parse(ST.panoramaPublico.coleta)<=30*60000?ST.panoramaPublico:null;
  return '<div class="ca-root" role="region" aria-label="Mercado na prática">'+K().modoToggle()+
   '<div class="ca-head"><small>ESTUDOS / MERCADO NA PRÁTICA</small><div class="ca-h" role="heading" aria-level="2">Aprenda com o que está acontecendo</div><p>Transforme notícias, indicadores, panoramas e movimentos de mercado em estudos ou publicações educativas. Separe fatos confirmados de hipóteses.</p></div>'+
   nivelSel()+aviso()+
@@ -320,7 +320,7 @@ function vistaPratica(){
   '<div class="ca-card"><small>EVENTOS DA SEMANA</small>'+(evs.length?'<div class="cp-lista">'+evs.map((e,i)=>{const f=fase(e),v=valorEvento(e);return '<div class="cp-item"><div><b>'+esc(e.t)+'</b><span class="cp-meta">'+esc([e.p,hora(e.em),e.per].filter(Boolean).join(' · '))+'</span>'+
    '<span class="cp-num">'+[e.proj?'Proj. '+esc(e.proj):'',e.ant?'Ant. '+esc(e.ant):'',w.DiarioMercadoPratica.has(v)&&f!=='antes'?'Saiu '+esc(v):''].filter(Boolean).join(' · ')+'</span></div><span class="cp-fase f-'+f+'">'+F[f]+'</span><button type="button" data-cp-evento="'+i+'">'+modo+'</button></div>'}).join('')+'</div>':'<p class="ca-nota">'+(ST.carregando?'Carregando…':'Sem eventos na agenda desta semana.')+'</p>')+'</div>'+
   '<div class="ca-card"><small>NOTÍCIAS ECONÔMICAS</small>'+(ST.noticiasAntigas?'<p class="ca-nota">Cache anterior: confira a data das manchetes. Não são notícias ao vivo.</p>':'')+(nots.length?'<div class="cp-lista">'+nots.map((n,i)=>'<div class="cp-item"><div><b>'+esc(n.t)+'</b><span class="cp-meta">'+esc([n.fonte,hora(n.d)].filter(Boolean).join(' · '))+'</span></div><button type="button" data-cp-noticia="'+i+'">'+modo+'</button></div>').join('')+'</div>':'<p class="ca-nota">'+(ST.carregando?'Carregando…':'Nenhuma notícia econômica agora.')+'</p>')+'</div>'+
-  '<div class="ca-card"><small>COLAR NOTÍCIA OU TEXTO</small><textarea class="cp-in" data-cp-colar="1" rows="4" maxlength="6000" placeholder="Cole o texto ou o link de uma notícia econômica"></textarea><button type="button" class="ca-btn-prim" data-cp-colar-ir="1">'+ic('ok',16)+' Explicar esta notícia</button></div>'+
+  '<div class="ca-card"><small>COLAR NOTÍCIA OU TEXTO</small><textarea class="cp-in" data-cp-colar="1" rows="4" maxlength="6000" placeholder="Cole a manchete ou o texto de uma notícia econômica"></textarea><button type="button" class="ca-btn-prim" data-cp-colar-ir="1">'+ic('ok',16)+' Explicar esta notícia</button></div>'+
   '</div>';
 }
 
@@ -443,7 +443,7 @@ d.addEventListener('click',async e=>{
   if(ds.cpTirarImg){ST.imagem=null;rp();return}
   if(ds.cpPraticaModo){ST.praticaModo=ds.cpPraticaModo==='publicacao'?'publicacao':'estudo';rp();return}
   if(ds.cpPraticaRefresh){if(ST.carregando)return;ST.praticaEm=0;ST.erro='';await carregarPratica();return}
-  if(ds.cpPanorama){const P=ST.panoramaPublico;if(!P||ST.carregando)return;return executar({tipo:'estudio',nivel:ST.nivel,tema:'Panorama de mercado',entrada:w.DiarioMercadoPratica.entradaPanorama(P),modo:ST.praticaModo,data:hora(P.coleta)},'pratica')}
+  if(ds.cpPanorama){const P=ST.panoramaPublico;if(!P||ST.carregando)return;if(Date.now()-Date.parse(P.coleta)>30*60000){ST.erro='Snapshot anterior. Atualize antes de gerar.';rp();return}return executar({tipo:'estudio',nivel:ST.nivel,tema:'Panorama de mercado',entrada:w.DiarioMercadoPratica.entradaPanorama(P),modo:ST.praticaModo,data:hora(P.coleta)},'pratica')}
   if(ds.cpPanoramaColar){const q=(d.querySelector('[data-cp-panorama-texto]')?.value||'').trim();if(q.length<40){ST.erro='Cole o panorama com data e contexto (mínimo 40 caracteres).';rp();return}return executar({tipo:'estudio',nivel:ST.nivel,tema:'Panorama de mercado explicado',entrada:'Texto importado pelo usuário; não verificado externamente. Não trate como dado atual sem data explícita. Não invente retornos ou eventos.\n'+q,modo:ST.praticaModo},'pratica')}
   if(ds.cpEvento!=null){const ev=ST._evs&&ST._evs[Number(ds.cpEvento)];if(!ev||ST.carregando)return;
    return executar({tipo:'evento',nivel:ST.nivel,tema:ev.t,entrada:w.DiarioMercadoPratica.entradaEvento(ev),fonte:'Agenda econômica',data:hora(ev.em),modo:ST.praticaModo},'pratica')}
