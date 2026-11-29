@@ -34736,6 +34736,14 @@ function events(t0,t1,sym){
   return out.sort((a,b)=>a.t-b.t).slice(-40);
 }
 let lastGeom=null;
+const guideDefaults={vertical:false,horizontal:false,gridVertical:true,gridHorizontal:true};
+let guidePrefs={...guideDefaults};
+try{const saved=JSON.parse(localStorage.getItem('diario-gp-guides-v1129')||'null');for(const key of Object.keys(guideDefaults))if(typeof saved?.[key]==='boolean')guidePrefs[key]=saved[key]}catch(_){}
+function setGuides(patch){
+  for(const key of Object.keys(guideDefaults))if(typeof patch?.[key]==='boolean')guidePrefs[key]=patch[key];
+  try{localStorage.setItem('diario-gp-guides-v1129',JSON.stringify(guidePrefs))}catch(_){}
+  paint();return {...guidePrefs}
+}
 
 /* v526 — Janela do GP: mantém os candles originais, exibe tempo deslocável e
    eixo de preço ajustável sem alterar os dados carregados. */
@@ -34950,7 +34958,7 @@ function svg(){
   const ticks=(a0,a1,n=6)=>Array.from({length:n},(_,i)=>a0+(a1-a0)*i/(n-1));
   const fmtAx=v=>mode==='base'||mode==='ratio'?nf(v,1):nf(v,Math.abs(v)>=1000?0:Math.abs(v)<10?2:1);
   let grid='',ax='';
-  ticks(ra0,ra1).forEach(v=>{const y=YA(v).toFixed(1);grid+=`<path class="gp-g" d="M${L} ${y}H${W-R}"/>`;ax+=`<text class="gp-ax" x="${W-R+8}" y="${(+y+4)}">${fmtAx(v)}</text><path class="gp-tick" d="M${W-R} ${y}h5"/>`});
+  ticks(ra0,ra1).forEach(v=>{const y=YA(v).toFixed(1);if(guidePrefs.gridHorizontal)grid+=`<path class="gp-g gp-grid-h" d="M${L} ${y}H${W-R}"/>`;ax+=`<text class="gp-ax" x="${W-R+8}" y="${(+y+4)}">${fmtAx(v)}</text><path class="gp-tick" d="M${W-R} ${y}h5"/>`});
   if(sb&&mode==='dual')ticks(rb0,rb1).forEach(v=>{const y=YB(v).toFixed(1);ax+=`<text class="gp-ax gp-axl" x="${L-8}" y="${(+y+4)}" text-anchor="end">${fmtAx(v)}</text><path class="gp-tick" d="M${L-5} ${y}h5"/>`});
   // eixo do tempo
   let xl='';const nX=mobile?4:6;
@@ -34958,14 +34966,14 @@ function svg(){
     const fmtD=t=>new Date(t*1000).toLocaleDateString('pt-BR',{day:'2-digit',timeZone:'America/Sao_Paulo'});
     const mesDe=t=>{const d=new Date(t*1000);return d.toLocaleDateString('pt-BR',{month:'short',timeZone:'America/Sao_Paulo'}).replace('.','')+'/'+String(d.getFullYear()).slice(2)};
     const nD=Math.min(5,xs.length);for(let i=0;i<nD;i++){const idx=Math.round(i*(xs.length-1)/Math.max(1,nD-1));const x=X(idx).toFixed(1);
-      grid+=`<path class="gp-g" d="M${x} ${T}V${T+chh}"/>`;xl+=`<text class="gp-ax" x="${x}" y="${H-Bm+15}" text-anchor="middle">${fmtD(xs[idx])}</text>`}
+      if(guidePrefs.gridVertical)grid+=`<path class="gp-g gp-grid-v" d="M${x} ${T}V${T+chh}"/>`;xl+=`<text class="gp-ax" x="${x}" y="${H-Bm+15}" text-anchor="middle">${fmtD(xs[idx])}</text>`}
     let ini=0;const yb=H-Bm+22,hb=18;
     for(let i=1;i<=xs.length;i++){if(i===xs.length||mesDe(xs[i])!==mesDe(xs[ini])){const x0=X(ini)-(i>ini+1?0:2),x1=Math.min(W-R,i===xs.length?X(i-1)+step/2:X(i));
       xl+=`<g class="gp-mband"><rect x="${x0.toFixed(1)}" y="${yb}" width="${Math.max(1,x1-x0-1).toFixed(1)}" height="${hb}" rx="2"/>${x1-x0>34?`<text x="${((x0+x1)/2).toFixed(1)}" y="${yb+13}" text-anchor="middle">${mesDe(xs[ini])}</text>`:''}</g>`;ini=i}}
   }else for(let i=0;i<nX;i++){const idx=Math.round(i*(xs.length-1)/(nX-1));const d=new Date(xs[idx]*1000);const x=X(idx).toFixed(1);
     const lab=iv==='1d'?d.toLocaleDateString('pt-BR',{month:'short',timeZone:'America/Sao_Paulo'}).replace('.',''):d.toLocaleString('pt-BR',{day:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
     const yr=iv==='1d'&&(i===0||new Date(xs[Math.round((i-1)*(xs.length-1)/(nX-1))]*1000).getFullYear()!==d.getFullYear())?d.getFullYear():'';
-    grid+=`<path class="gp-g" d="M${x} ${T}V${T+chh}"/>`;xl+=`<text class="gp-ax" x="${x}" y="${H-Bm+16}" text-anchor="middle">${lab}</text>${yr?`<text class="gp-ax gp-yr" x="${x}" y="${H-Bm+31}" text-anchor="middle">${yr}</text>`:''}`}
+    if(guidePrefs.gridVertical)grid+=`<path class="gp-g gp-grid-v" d="M${x} ${T}V${T+chh}"/>`;xl+=`<text class="gp-ax" x="${x}" y="${H-Bm+16}" text-anchor="middle">${lab}</text>${yr?`<text class="gp-ax gp-yr" x="${x}" y="${H-Bm+31}" text-anchor="middle">${yr}</text>`:''}`}
   // médias móveis da série principal (em preço; não em razão)
   let mas='';const colors={20:'#FF9F1C',50:'#94A3B8',200:'#F87171'};
   if(mode!=='ratio')st.ma.forEach(n=>{const m=sma(all.slice(0,start+A.length).map(r=>r[4]),n).slice(start,start+A.length).map(v=>v==null?null:(mode==='base'?v/pa[0]*100:v));if(m.filter(v=>v!=null).length>1)mas+=`<path class="gp-ma" stroke="${colors[n]}" d="${path(m,YA)}"/>`});
@@ -35292,8 +35300,8 @@ function track(ev,force=false){
   const y=drawTool==='cross'||force?clip(vy,G.T,G.T+G.chh):closeY;
   const price=G.high-(y-G.T)/G.chh*(G.high-G.low);
   const c=svgEl.querySelector('.gp-cross');if(!c)return;c.hidden=false;c.removeAttribute('hidden');
-  c.querySelector('.gp-cv').setAttribute('d',`M${x.toFixed(1)} ${G.T}V${G.T+G.chh}`);
-  const ch=c.querySelector('.gp-ch');if(ch)ch.setAttribute('d',`M${G.L} ${y.toFixed(1)}H${G.W-G.R}`);
+  c.querySelector('.gp-cv').setAttribute('d',guidePrefs.vertical?`M${x.toFixed(1)} ${G.T}V${G.T+G.chh}`:'');
+  const ch=c.querySelector('.gp-ch');if(ch)ch.setAttribute('d',guidePrefs.horizontal?`M${G.L} ${y.toFixed(1)}H${G.W-G.R}`:'');
   const dot=c.querySelector('.gp-cdot');if(dot){dot.setAttribute('cx',x.toFixed(1));dot.setAttribute('cy',closeY.toFixed(1));}
   const d=new Date(G.xs[i]*1000).toLocaleString('pt-BR',ivOf()==='1d'?{day:'2-digit',month:'2-digit',year:'numeric'}:{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   const bar=G.A[i],vb=G.B?.[i]?.[1]?.[4];
@@ -35301,7 +35309,7 @@ function track(ev,force=false){
   const txt=`${d} · ${st.a}${ohlc}${vb!=null?' · '+st.b+' '+nf(vb):''}`;
   const tEl=c.querySelector('.gp-ct');tEl.textContent=txt;
   const priceTag=c.querySelector('.gp-cross-price');if(priceTag){priceTag.setAttribute('transform','translate('+(G.W-G.R+1)+' '+clip(y-9,G.T,G.T+G.chh-18)+')');priceTag.querySelector('text').textContent=G.fmtAx(price)}
-  cursorNotify(x);
+  cursorNotify(guidePrefs.vertical?x:null);
   const w=Math.min(G.W-20,txt.length*6.3+18);let bx=x+12;if(bx+w>G.W-G.R)bx=Math.max(G.L+4,x-12-w);
   const by=Math.max(G.T+6,Math.min(G.T+G.chh-26,y-12));
   tEl.setAttribute('x',(bx+9).toFixed(1));tEl.setAttribute('y',(by+15).toFixed(1));
@@ -35323,7 +35331,7 @@ setInterval(()=>{if(doc.hidden)return;if(g(()=>tab,'')==='term'||g(()=>root.V428
 setInterval(()=>{if(!doc.hidden&&g(()=>tab,'')==='term'&&doc.getElementById('v421-gp'))load(false)},60000);
 // Expose a read-only snapshot of the exact displayed OHLCV window and its warm-up history.
 function indicatorData(){const z=lastGeom;if(!z||z.symbol!==st.a||z.interval!==ivOf()||z.frequency!==st.freq)return null;return {symbol:z.symbol,interval:z.interval,frequency:z.frequency,width:z.W,left:z.L,right:z.R,step:z.step,future:Math.max(0,z.slots-z.A.length),start:z.start,visible:z.A.map(r=>r.slice()),history:z.all.slice(0,z.start+z.A.length).map(r=>r.slice()),isEconomic:isEcon(st.a),volume:{...z.volume},volumeValues:z.volumeValues.slice()};}
-root.DIARIO_GP421={paint,load,state:()=>st,view:()=>({...gpView}),reset:navReset,indicatorData,drawing:{state:drawState,select:drawSelect,choose:drawChoose,action:drawAction,configure:drawConfigure,fibLevels}};
+root.DIARIO_GP421={paint,load,state:()=>st,view:()=>({...gpView}),reset:navReset,indicatorData,guides:()=>({...guidePrefs}),setGuides,drawing:{state:drawState,select:drawSelect,choose:drawChoose,action:drawAction,configure:drawConfigure,fibLevels}};
 })(window);
 } catch (e) {
   console.error("[v522] falha em terminal-gp-v421.js", e);
