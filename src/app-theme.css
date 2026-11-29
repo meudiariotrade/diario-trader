@@ -8958,3 +8958,10 @@ html:root body #app[data-tela="imposto"] h2{
 #v421-gp .gp-cross{pointer-events:none}
 #v421-gp .gp-ax{cursor:ns-resize}
 #v421-gp .gp-mband{cursor:ew-resize}
+
+/* v1126: níveis configuráveis e caminho A-B-C da ferramenta de Fibonacci. */
+#v421-gp .gp-fib-impulse{stroke:currentColor;fill:none;stroke-dasharray:4 3;opacity:.7;pointer-events:none}
+#v421-gp .gp-fib-config{position:relative;max-width:100%}
+#v421-gp .gp-fib-config[open]{display:grid;gap:4px;flex:1 1 100%}
+#v421-gp .gp-drawing-status:not([hidden]){flex-wrap:wrap}
+#v421-gp .gp-fib-config input{width:100%;max-width:100%;box-sizing:border-box;color:inherit;background:var(--gp-surface,#111720);border:1px solid #4b5563;padding:6px}

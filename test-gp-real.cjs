@@ -219,7 +219,17 @@ async function run(){
  w.DIARIO_V421.set({a:'IBOV'});assert.equal(drawing.state().count,1);
  assert(drawing.select('projection'));
  for(const [i,x,y] of [[31,100,170],[32,230,100],[33,320,145]]){pointer('pointerdown',x,y,i);pointer('pointerup',x,y,i)}
- assert.equal(root.querySelectorAll('[data-gp-drawing="projection"] line').length,6);
+ assert(root.querySelector('[data-gp-drawing="projection"] .gp-fib-level'));
+ const calc=(type,prices)=>Array.from(drawing.fibLevels(type,prices.map(p=>({p}))),r=>[r.ratio,r.price]);
+ assert.deepEqual(calc('fibo',[40,50]).find(r=>r[0]===.5),[.5,45]);
+ assert.deepEqual(calc('fibo',[50,40]).find(r=>r[0]===.618),[.618,46.18]);
+ assert.deepEqual(calc('projection',[40,50,44]).find(r=>r[0]===1),[1,54]);
+ assert.deepEqual(calc('projection',[50,40,46]).find(r=>r[0]===1),[1,36]);
+ assert.deepEqual(calc('projection',[40,50,44]).find(r=>r[0]===0),[0,44]);
+ assert.equal(calc('fibo',[40,40]).length,0);
+ assert(drawing.choose(1));assert(drawing.configure([0,.5,1,1.618]));
+ assert.deepEqual(Array.from(drawing.state().items[1].levels),[0,.5,1,1.618]);
+ assert(drawing.action('undo'));assert.equal(drawing.state().items[1].levels.length,7);
  assert(drawing.choose(0));assert.equal(root.querySelectorAll('.gp-drawing.selected .gp-draw-anchor').length,2);
  assert(drawing.action('lock'));assert.equal(drawing.action('delete'),false);
  assert(drawing.action('lock'));assert(drawing.action('hide'));assert(!root.querySelector('[data-gp-drawing="trend"]'));

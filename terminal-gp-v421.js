@@ -217,6 +217,20 @@ function navReset(){
 
 // v1098 — desenhos manuais no SVG existente. Âncoras em tempo/preço, não pixels.
 const DRAW_TYPES={hline:1,trend:2,rect:2,fibo:2,projection:3,measure:2};
+const FIB_DEFAULT={fibo:[0,.236,.382,.5,.618,.786,1],projection:[0,.618,1,1.272,1.618,2,2.618]};
+function fibLevels(type,points,levels){
+  if(!FIB_DEFAULT[type]||!Array.isArray(points)||points.length!==DRAW_TYPES[type])return [];
+  const [a,b,c]=points;if(!points.every(p=>Number.isFinite(p.p)&&p.p>0)||a.p===b.p)return [];
+  const ratios=Array.isArray(levels)?[...new Set(levels.filter(v=>Number.isFinite(v)&&v>=0&&v<=5))].sort((a,b)=>a-b).slice(0,16):FIB_DEFAULT[type];
+  return ratios.map(r=>({ratio:r,price:type==='fibo'?b.p-(b.p-a.p)*r:c.p+(b.p-a.p)*r})).filter(v=>Number.isFinite(v.price)&&v.price>0)
+}
+function drawConfigure(levels){
+  drawSyncContext();const rows=drawRead(),d=rows[drawSelected];
+  if(!d||d.locked||!FIB_DEFAULT[d.type]||!Array.isArray(levels))return false;
+  const values=[...new Set(levels.filter(v=>Number.isFinite(v)&&v>=0&&v<=5))].sort((a,b)=>a-b);
+  if(!values.length||values.length>16)return false;
+  drawBefore(drawKey(),rows);d.levels=values;drawSave(drawKey());paint();return true
+}
 let drawTool='cursor',drawPending=[],drawContext='',drawPress=null,drawMagnet=false,drawMessage='',drawRedo=new Map(),drawUndo=new Map(),drawCache=new Map(),drawSelected=-1;
 const drawKey=()=>[st.a,ivOf(),ivOf()==='1d'?st.freq:'D'].join('|');
 const drawAllowed=()=>g(()=>tab,'')==='term'&&!st.table&&lastGeom&&lastGeom.symbol===st.a&&lastGeom.interval===ivOf()&&lastGeom.frequency===st.freq&&['single','dual'].includes(lastGeom.mode)&&!isEcon(st.a);
@@ -226,8 +240,8 @@ function drawRead(key=drawKey()){
 }
 function drawSave(key){try{localStorage.setItem('diario-gp-draw-v1098:'+key,JSON.stringify(drawRead(key)));drawMessage='';return true}catch(_){drawMessage='Desenho mantido nesta sessão; armazenamento local indisponível.';return false}}
 function drawSyncContext(){const key=drawKey();if(key!==drawContext){drawContext=key;drawSelected=-1;drawPending=[];drawPress=null;drawTool='cursor';drawMessage=''}}
-function drawState(){drawSyncContext();const rows=drawRead(),selected=rows[drawSelected];return {tool:drawTool,magnet:drawMagnet,pending:drawPending.length,needed:DRAW_TYPES[drawTool]||0,allowed:Boolean(drawAllowed()),count:rows.length,undo:(drawUndo.get(drawKey())||[]).length,redo:(drawRedo.get(drawKey())||[]).length,selected:selected?drawSelected:-1,items:rows.map((d,i)=>({index:i,type:d.type,hidden:!!d.hidden,locked:!!d.locked})),message:drawMessage}}
-function drawSnapshot(rows){return rows.map(d=>({...d,points:d.points.map(p=>({...p}))}))}
+function drawState(){drawSyncContext();const rows=drawRead(),selected=rows[drawSelected];return {tool:drawTool,magnet:drawMagnet,pending:drawPending.length,needed:DRAW_TYPES[drawTool]||0,allowed:Boolean(drawAllowed()),count:rows.length,undo:(drawUndo.get(drawKey())||[]).length,redo:(drawRedo.get(drawKey())||[]).length,selected:selected?drawSelected:-1,items:rows.map((d,i)=>({index:i,type:d.type,hidden:!!d.hidden,locked:!!d.locked,levels:FIB_DEFAULT[d.type]?(d.levels||FIB_DEFAULT[d.type]).slice():null})),message:drawMessage}}
+function drawSnapshot(rows){return rows.map(d=>({...d,points:d.points.map(p=>({...p})),...(Array.isArray(d.levels)?{levels:d.levels.slice()}: {})}))}
 function drawPush(map,key,rows){const stack=map.get(key)||[];stack.push(drawSnapshot(rows));if(stack.length>50)stack.shift();map.set(key,stack)}
 function drawBefore(key,rows){drawPush(drawUndo,key,rows);drawRedo.set(key,[])}
 function drawChoose(index){drawSyncContext();const n=Number(index);if(!Number.isInteger(n)||!drawRead()[n])return false;drawSelected=n;drawTool='cursor';drawPending=[];drawPress=null;paint();return true}
@@ -248,7 +262,7 @@ function drawAction(action){
   paint();return true
 }
 function drawPoint(e,svg){const G=lastGeom,r=svg.getBoundingClientRect();if(!G||!r.width||!r.height)return null;const x=(e.clientX-r.left)/r.width*G.W,y=(e.clientY-r.top)/r.height*G.H;if(x<G.L||x>G.W-G.R||y<G.T||y>G.T+G.chh)return null;const i=Math.round((x-G.L)/G.step);const b=G.A[i];if(!b)return null;let p=G.high-(y-G.T)/G.chh*(G.high-G.low);if(drawMagnet){const vals=b.slice(1,5).filter(v=>Number.isFinite(v)&&v>0);if(vals.length)p=vals.reduce((a,v)=>Math.abs(v-p)<Math.abs(a-p)?v:a,vals[0])}return Number.isFinite(p)&&p>0?{t:b[0],p}:null}
-function drawComplete(point){if(!point||!DRAW_TYPES[drawTool])return;const key=drawKey();drawPending.push(point);if(drawPending.length===DRAW_TYPES[drawTool]){const rows=drawRead(key);if(rows.length>=100){drawMessage='Limite de 100 desenhos neste ativo/período. Desfaça um desenho antes de adicionar.'}else{drawBefore(key,rows);rows.push({type:drawTool,points:drawPending.map(p=>({...p}))});drawSave(key)}drawPending=[];drawTool='cursor'}paint()}
+function drawComplete(point){if(!point||!DRAW_TYPES[drawTool])return;const key=drawKey();drawPending.push(point);if(drawPending.length===DRAW_TYPES[drawTool]){const rows=drawRead(key);if(rows.length>=100){drawMessage='Limite de 100 desenhos neste ativo/período. Desfaça um desenho antes de adicionar.'}else if(FIB_DEFAULT[drawTool]&&!fibLevels(drawTool,drawPending).length){drawMessage='Impulso inválido: início e fim devem ter preços diferentes.'}else{drawBefore(key,rows);rows.push({type:drawTool,points:drawPending.map(p=>({...p}))});drawSave(key)}drawPending=[];drawTool='cursor'}paint()}
 function drawLayer(G){
   drawSyncContext();if(!drawAllowed())return '';
   const px=t=>{let lo=0,hi=G.all.length-1;while(lo<hi){const mid=Math.floor((lo+hi)/2);if(G.all[mid][0]<t)lo=mid+1;else hi=mid}if(G.all[lo][0]!==t)return null;return G.L+(lo-G.start)*G.step};
@@ -264,8 +278,14 @@ function drawLayer(G){
       if(d.type==='trend')s=line(x,y,u,v);
       if(d.type==='rect')s='<rect x="'+Math.min(x,u)+'" y="'+Math.min(y,v)+'" width="'+Math.abs(u-x)+'" height="'+Math.abs(v-y)+'" fill-opacity=".09"/>';
       if(d.type==='measure')s=line(x,y,u,v)+label((x+u)/2,(y+v)/2-6,pc((b.p/a.p-1)*100));
-      if(d.type==='fibo')for(const k of [0,.236,.382,.5,.618,.786,1]){const p=b.p-(b.p-a.p)*k,z=G.YA(p);s+=line(Math.min(x,u),z,G.W-G.R,z)+label(Math.max(G.L+4,Math.min(x,u)+4),z-3,nf(k*100,1)+'% · '+nf(p))}
-      if(d.type==='projection'&&c&&px(c.t)!==null)for(const k of [.618,1,1.272,1.618,2,2.618]){const p=c.p+(b.p-a.p)*k,z=G.YA(p);s+=line(px(c.t),z,G.W-G.R,z)+label(Math.max(G.L+4,px(c.t)+4),z-3,nf(k*100,1)+'% · '+nf(p))}
+      if(FIB_DEFAULT[d.type]&&(d.type==='fibo'||c&&px(c.t)!==null)){
+        const from=Math.max(G.L,d.type==='fibo'?Math.min(x,u):px(c.t));
+        if(from<G.W-G.R)for(const {ratio,price} of fibLevels(d.type,d.points,d.levels)){
+          const z=G.YA(price);if(z<G.T||z>G.T+G.chh)continue;
+          s+='<g class="gp-fib-level" data-fib-ratio="'+ratio+'" data-fib-price="'+price+'">'+line(from,z,G.W-G.R,z)+label(from+4,z-3,nf(ratio*100,1)+'% · '+nf(price))+'</g>'
+        }
+        if(index===drawSelected){s+='<path class="gp-fib-impulse" d="M'+x+' '+y+'L'+u+' '+v+(c?'L'+px(c.t)+' '+G.YA(c.p):'')+'"/>'}
+      }
     }
     if(s){const active=index===drawSelected;const handles=active?d.points.map((p,j)=>{const x=px(p.t);return x===null?'':'<circle class="gp-draw-anchor" data-gp-anchor="'+j+'" cx="'+x+'" cy="'+G.YA(p.p)+'" r="5"/>'}).join(''):'';out+='<g class="gp-drawing'+(active?' selected':'')+(d.locked?' locked':'')+'" data-gp-drawing="'+d.type+'" data-gp-draw-index="'+index+'">'+s+handles+'</g>'}
   }
@@ -692,5 +712,5 @@ setInterval(()=>{if(doc.hidden)return;if(g(()=>tab,'')==='term'||g(()=>root.V428
 setInterval(()=>{if(!doc.hidden&&g(()=>tab,'')==='term'&&doc.getElementById('v421-gp'))load(false)},60000);
 // Expose a read-only snapshot of the exact displayed OHLCV window and its warm-up history.
 function indicatorData(){const z=lastGeom;if(!z||z.symbol!==st.a||z.interval!==ivOf()||z.frequency!==st.freq)return null;return {symbol:z.symbol,interval:z.interval,frequency:z.frequency,width:z.W,left:z.L,right:z.R,step:z.step,future:Math.max(0,z.slots-z.A.length),start:z.start,visible:z.A.map(r=>r.slice()),history:z.all.slice(0,z.start+z.A.length).map(r=>r.slice()),isEconomic:isEcon(st.a)};}
-root.DIARIO_GP421={paint,load,state:()=>st,view:()=>({...gpView}),reset:navReset,indicatorData,drawing:{state:drawState,select:drawSelect,choose:drawChoose,action:drawAction}};
+root.DIARIO_GP421={paint,load,state:()=>st,view:()=>({...gpView}),reset:navReset,indicatorData,drawing:{state:drawState,select:drawSelect,choose:drawChoose,action:drawAction,configure:drawConfigure,fibLevels}};
 })(window);
