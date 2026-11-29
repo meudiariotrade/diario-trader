@@ -201,6 +201,7 @@ const aviso=()=>(ST.carregando?'<p class="cp-status" role="status">'+esc(ST.carr
 const lista=(t,itens)=>itens.length?'<div class="ca-card"><small>'+t+'</small><ul class="cp-ul">'+itens.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'';
 function vistaMaterial(m,o={}){
  const abas=[['resumo','Resumo','aula'],['slides','Slides','slides'],['mapa','Mapa mental','mapa']];
+ if(!o.publico&&w.DiarioGraficosEditorais)abas.push(['graficos','Gráficos','aula']);
  if(m.publicacao)abas.unshift(['publicacao','Publicação','aula']);
  if(m.cenarios.length||m.impactos.length)abas.push(['cenarios','Cenários','quiz']);
  if(m.antes||m.durante||m.depois)abas.push(['evento','Antes, durante e depois','aula']);
@@ -209,6 +210,7 @@ function vistaMaterial(m,o={}){
  if(!abas.some(a=>a[0]===ST.aba))ST.aba='resumo';
  let corpo='';
  if(ST.editar&&!o.publico)corpo=editor(m);
+ else if(ST.aba==='graficos')corpo=w.DiarioGraficosEditorais.painel(m.titulo);
  else if(ST.aba==='publicacao')corpo='<div class="ca-card"><small>CONTEÚDO EDITORIAL</small><p style="white-space:pre-wrap;line-height:1.7">'+esc(m.publicacao)+'</p>'+(!o.publico?'<p class="ca-nota">Revise antes de compartilhar. Exemplos simulados devem estar identificados.</p><textarea class="cp-in" data-cp-ed-publicacao="1" rows="12" maxlength="6000" aria-label="Editar publicação">'+esc(m.publicacao)+'</textarea><div class="ca-chips"><button type="button" data-cp-salvar-publicacao="1">Salvar revisão</button><button type="button" data-cp-copiar-publicacao="1">Copiar texto</button></div>':'')+'</div>';
  else if(ST.aba==='resumo')corpo=(m.resumo?'<div class="ca-resumo"><small>EM POUCAS PALAVRAS</small><p>'+esc(m.resumo)+'</p></div>':'')+
   '<div class="ca-cards">'+lista('FATOS (divulgado)',m.fatos)+lista('INTERPRETAÇÕES',m.interpretacoes)+lista('HIPÓTESES (pode acontecer)',m.hipoteses)+lista('O QUE OBSERVAR',m.observar)+'</div>'+
