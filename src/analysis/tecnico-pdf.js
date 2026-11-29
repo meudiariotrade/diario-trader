@@ -439,6 +439,7 @@ async function buildLivermore(ticker,analysis,rawCandles,opts={}){
  newPage('Análise técnica · último fechamento '+n(x.price,2),'Período '+tf.toUpperCase()+' · Gerado em '+new Date().toLocaleDateString('pt-BR'),true);
  write('SÍNTESE DA ANÁLISE',M,y,10,bold,col.gold);y+=22;
  y=wrap(bundle.synthesis.fechamento,M,y,W-2*M,10,15,reg,col.ink,10)+18;
+ if(bundle.central?.orquestrador?.texto){write('CONFLUÊNCIA DOS MOTORES',M,y,10,bold,col.gold);y+=20;y=wrap(bundle.central.orquestrador.texto,M,y,W-2*M,9.5,14,reg,col.ink,6)+16}
  // v1111: sem o painel de tabelas — o PDF abre com identificação, preço e síntese e segue direto para os gráficos.
  footer();
  // 1 página dedicada para cada um dos 4 Gráficos Oficiais do Livermore

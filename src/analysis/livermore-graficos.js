@@ -126,7 +126,18 @@
   };
  }
 
+ // v1113: objeto de análise único — mesmo snapshot (ativo/período/último candle) = mesmo resultado para
+ // gráficos, leituras, síntese, PDF, Research, Áurea e Terminal. Cache pequeno em memória, sem timers.
+ const CACHE=new Map();
+ const assinatura=c=>c.length?c.length+'|'+c[0].t+'|'+c.at(-1).t+'|'+c.at(-1).c+'|'+c.at(-1).v:'';
  function examineBoth(candles){
+  const k=assinatura(candles);
+  if(k&&CACHE.has(k))return CACHE.get(k);
+  const r=examineBothRaw(candles);
+  if(k){CACHE.set(k,r);if(CACHE.size>24)CACHE.delete(CACHE.keys().next().value)}
+  return r;
+ }
+ function examineBothRaw(candles){
   const eng=getEngine();
   if(!eng||candles.length<20)return null;
   let res=candles.length>=210?eng.examine(candles,{tf:'1d',daily:candles}):null;
@@ -621,12 +632,59 @@
   return {id:metaDef.id,kind:metaDef.kind,title:metaDef.title,subtitle:metaDef.subtitle,png:canvas.toDataURL('image/png'),width:W,height:H,reading};
  }
 
+ /* v1113 — Orquestrador de confluências: cada motor vira uma evidência com lado e peso; o viés só é declarado
+  * quando a diferença é clara e o histórico é íntegro. Conflitos entre motores e entre escalas ficam explícitos. */
+ function orquestrar(candles,both){
+  const eng=getEngine(),ev=[],add=(motor,lado,peso,texto)=>ev.push({motor,lado,peso,texto});
+  const b=both?.buy||{},sl=both?.sell||{},x=b.valid?b:sl,met=x.metrics||{},dow=x.structure?.dow||{},close=candles.at(-1)?.c;
+  const integ=eng?.integridade?eng.integridade(candles):{ok:true,alertas:[],resumo:''};
+  if(dow.primaryTrend==='alta')add('Dow','comprador',2,'tendência primária de alta');else if(dow.primaryTrend==='baixa')add('Dow','vendedor',2,'tendência primária de baixa');
+  if(dow.secondaryTrend&&dow.primaryTrend&&dow.secondaryTrend!==dow.primaryTrend)add('Dow','neutro',0,'secundária ('+dow.secondaryTrend+') contra a primária ('+dow.primaryTrend+')');
+  const mm=[met.sma20,met.sma50,met.sma200].filter(pos);
+  if(mm.length===3&&pos(close)){const ac=mm.filter(v=>close>v).length;if(ac===3)add('Médias','comprador',2,'preço acima de MM20, MM50 e MM200');else if(ac===0)add('Médias','vendedor',2,'preço abaixo de MM20, MM50 e MM200');else add('Médias','neutro',0,'preço entre as médias ('+ac+' de 3 abaixo do preço)')}
+  if(b.metrics?.obvConfirmed&&!sl.metrics?.obvConfirmed)add('OBV','comprador',1.5,'OBV rompeu a máxima recente');
+  else if(sl.metrics?.obvConfirmed&&!b.metrics?.obvConfirmed)add('OBV','vendedor',1.5,'OBV rompeu a mínima recente');
+  if(pos(met.rsi14)){if(met.rsi14>=70)add('RSI','vendedor',.5,'IFR14 em '+fmt(met.rsi14,1)+' (sobrecompra)');else if(met.rsi14<=30)add('RSI','comprador',.5,'IFR14 em '+fmt(met.rsi14,1)+' (sobrevenda)');else if(met.rsi14>=50)add('RSI','comprador',.5,'IFR14 acima de 50');else add('RSI','vendedor',.5,'IFR14 abaixo de 50')}
+  const atr=met.atr14;if(pos(atr)&&pos(met.sma20)&&pos(close)){const el=(close-met.sma20)/atr;if(Math.abs(el)>=3)add('Elástico',el>0?'vendedor':'comprador',.5,'preço a '+fmt(Math.abs(el),1)+' ATR da MM20 (esticado, risco de retorno à média)')}
+  const pr=(f,lado)=>{const p=f?.projection;if(!p?.ready)return;if(p.operationalActive===false)add('Fibonacci','neutro',0,'projeção de '+p.direction+' '+(p.status==='concluida'?'concluída':'sem vigência')+'; aguardando nova estrutura');
+   else if(p.confirmed)add('Fibonacci',lado,1.5,'projeção de '+p.direction+' confirmada pelo rompimento de B');else add('Fibonacci',lado,.5,'projeção de '+p.direction+' potencial (B ainda não rompido)')};
+  pr(b.fib,'comprador');pr(sl.fib,'vendedor');
+  const elv=(e,lado)=>{if(e&&e.valid===true)add('Elliott',lado,.5,'contagem impulsiva válida na direção '+(lado==='comprador'?'de alta':'de baixa'))};
+  elv(b.elliott,'comprador');elv(sl.elliott,'vendedor');
+  const frac=x.structure?.fractality;if(frac?.alignment==='alinhado_alta')add('Tempos gráficos','comprador',1.5,'mensal, semanal e diário em alta');else if(frac?.alignment==='alinhado_baixa')add('Tempos gráficos','vendedor',1.5,'mensal, semanal e diário em baixa');else if(frac?.summary)add('Tempos gráficos','neutro',0,frac.summary.toLowerCase());
+  const rv=calcRvol(candles);if(pos(rv)&&rv>=1.3){const up=candles.at(-1).c>=candles.at(-1).o;add('Volume',up?'comprador':'vendedor',1,'volume relativo de '+fmt(rv,2)+'x no último candle '+(up?'de alta':'de baixa'))}
+  const soma=l=>ev.filter(e=>e.lado===l).reduce((a,e)=>a+e.peso,0),cp=soma('comprador'),vd=soma('vendedor');
+  const conflitos=[];const ld=m=>new Set(ev.filter(e=>e.motor===m&&e.lado!=='neutro').map(e=>e.lado));
+  const lados=['Dow','Médias','OBV','Tempos gráficos','Fibonacci'].map(m=>[m,[...ld(m)]]).filter(([,l])=>l.length===1);
+  for(let i=0;i<lados.length;i++)for(let j=i+1;j<lados.length;j++)if(lados[i][1][0]!==lados[j][1][0])conflitos.push(lados[i][0]+' ('+lados[i][1][0]+') × '+lados[j][0]+' ('+lados[j][1][0]+')');
+  const total=cp+vd,dif=total?Math.abs(cp-vd)/total:0;
+  const vies=!integ.ok?'indefinido':total<2||dif<.25?'indefinido':cp>vd?'comprador':'vendedor';
+  const texto='Confluência dos motores: '+fmt(cp,1)+' pontos compradores × '+fmt(vd,1)+' vendedores. '+
+   (vies==='indefinido'?'Sem evidência suficiente para um viés direcional'+(integ.ok?'':' (histórico exige conferência: '+integ.resumo+')')+'; os dois cenários seguem condicionais.':'Viés '+vies+' pelo conjunto das evidências, condicionado aos gatilhos e invalidações.')+
+   (conflitos.length?' Conflitos: '+conflitos.slice(0,3).join('; ')+'.':'');
+  return {evidencias:ev,pontos:{comprador:round2(cp),vendedor:round2(vd)},vies,conflitos,integridade:integ,texto};
+ }
+ const round2=v=>Math.round(v*100)/100;
+ /* Objeto central de análise técnica (mesmo ativo + período + snapshot = mesmo resultado em todas as telas). */
+ function analise(opts){
+  const candles=normalizeBars(opts.candles),ticker=String(opts.ticker||'').toUpperCase(),tf=opts.tf||'1d';
+  if(candles.length<20)return {ticker,tf,ok:false,motivo:'Histórico insuficiente ('+candles.length+' candles fechados).'};
+  const both=examineBoth(candles),analysis=ensureAnalysis(candles,opts.analysis,opts.dir);
+  const synthesis=buildOperationalSynthesis(ticker,analysis,candles,tf),orq=orquestrar(candles,both);
+  const eng=getEngine(),zig=eng?.zigzagAdaptativo?Object.fromEntries(['macro','intermediaria','operacional'].map(k=>[k,eng.zigzagAdaptativo(candles,{escala:k})])):null;
+  const obj={ticker,tf,ok:true,snapshot:assinatura(candles),ultimoCandle:new Date(candles.at(-1).t).toISOString().slice(0,10),preco:candles.at(-1).c,
+   compra:both?.buy||null,venda:both?.sell||null,principal:analysis,estruturas:{compra:both?.buy?.fib?.structures||null,venda:both?.sell?.fib?.structures||null},
+   zigzag:zig,orquestrador:orq,sintese:synthesis};
+  try{if(typeof root.dispatchEvent==='function'&&root.CustomEvent){root.DiarioAnaliseTecnica=root.DiarioAnaliseTecnica||{};root.DiarioAnaliseTecnica[ticker+'|'+tf]=obj}}catch(_){}
+  return obj;
+ }
  function renderAll(opts){
   const candles=normalizeBars(opts.candles);
   const analysis=ensureAnalysis(candles,opts.analysis,opts.dir);
   const charts=CHARTS.map(c=>renderChart({...opts,kind:c.kind,candles,analysis}));
-  const synthesis=buildOperationalSynthesis(opts.ticker,analysis,candles,opts.tf||'1d');
-  return {ticker:String(opts.ticker||'').toUpperCase(),tf:opts.tf||'1d',analysis,charts,synthesis};
+  const central=analise({...opts,candles:opts.candles});
+  const synthesis=central.ok?central.sintese:buildOperationalSynthesis(opts.ticker,analysis,candles,opts.tf||'1d');
+  return {ticker:String(opts.ticker||'').toUpperCase(),tf:opts.tf||'1d',analysis,charts,synthesis,central};
  }
 
  function renderHtmlPanel(opts){
@@ -652,7 +710,8 @@
   return '<section class="liv-suite" data-liv-suite="'+esc(bundle.ticker)+'" style="margin-top:14px;font-variant-numeric:tabular-nums">'+
    '<header style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px"><h4 style="margin:0;color:#E2E8F0;font-size:15px">'+esc(bundle.ticker)+' · análise técnica Livermore</h4>'+
    '<span style="color:#FFFFFF;font-weight:700;font-size:15px">'+fmt(s.price)+' <small style="color:#64748B;font-weight:500;font-size:11px">'+esc(String(s.tf||'1d').toUpperCase())+(ultima?' · '+esc(ultima):'')+'</small></span></header>'+
-   '<p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#E2E8F0">'+esc(s.fechamento)+'</p>'+
+   '<p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#E2E8F0">'+esc(s.fechamento)+'</p>'+
+   (bundle.central?.orquestrador?'<p style="margin:0 0 12px;font-size:12.5px;line-height:1.55;color:#CBD5E1;border-left:2px solid #F59E0B;padding-left:10px">'+esc(bundle.central.orquestrador.texto)+'</p>':'')+
    chartsHtml+
    '<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;margin-top:12px">'+
    '<h5 style="margin:0 0 8px;color:#F59E0B;font-size:12.5px;text-transform:uppercase">Conclusão técnica · os dois lados</h5>'+
@@ -770,5 +829,5 @@
  }
  bindLightbox();
 
- return Object.freeze({CHARTS,renderChart,renderAll,renderHtmlPanel,buildOperationalSynthesis,buildConfluenceMap,chartReading});
+ return Object.freeze({CHARTS,renderChart,renderAll,renderHtmlPanel,buildOperationalSynthesis,buildConfluenceMap,chartReading,analise,orquestrar});
 });
