@@ -121,12 +121,12 @@
   const signature=catalog().map(i=>[i.id,i.code,i.label].join(':')).join('|');if(home.dataset.catalog!==signature){home.dataset.catalog=signature;draw(home)};
   for(const [key,label]of [['HOME','Início'],['GP','Gráficos'],['WORKSPACES','Painéis']]){const b=t.querySelector('[data-tf415-nav="'+key+'"]');if(b&&b.textContent!==label)b.textContent=label}
  }
- function queue(){if(!queued){queued=true;requestAnimationFrame(mount)}}
+ function queue(){if(!doc.body.classList.contains('trmon')&&!palette)return;if(!queued){queued=true;requestAnimationFrame(mount)}}
  root.addEventListener('click',e=>{const b=e.target.closest?.('[data-tr341-menu]');if(b&&doc.body.classList.contains('trmon')){e.preventDefault();e.stopImmediatePropagation();openPalette()}},true);
  root.addEventListener('click',e=>{if(doc.body.classList.contains('trmon')&&e.target.closest?.('.trquick-dialog [data-command]'))panels()},true);
  root.addEventListener('keydown',e=>{if(!doc.body.classList.contains('trmon')||e.isComposing)return;if(e.key==='Enter'&&e.target.matches?.('.trquick-search'))panels();if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();e.stopImmediatePropagation();openPalette();return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&app()?.querySelector('#tf413.ti539-start')){e.preventDefault();e.stopImmediatePropagation();app()?.querySelector('#ti539-search')?.focus()}},true);
  doc.addEventListener('click',e=>{if(e.target.closest?.('[data-tf415-nav]')){if(e.target.closest('[data-tf415-nav="HOME"]'))reset();queue();setTimeout(queue,80)}});
- new MutationObserver(records=>{if(records.some(r=>r.target.closest?.('.trbar,.trquick-strip')||[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('.trm,#tf413,.trbar,.dtval-open')||n.querySelector?.('#tf413,.trbar')))))queue()}).observe(doc.body,{childList:true,subtree:true});
+ new MutationObserver(records=>{if(!doc.body.classList.contains('trmon')&&!palette)return;if(records.some(r=>r.target.closest?.('.trbar,.trquick-strip')||[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('.trm,#tf413,.trbar,.dtval-open')||n.querySelector?.('#tf413,.trbar')))))queue()}).observe(doc.body,{childList:true,subtree:true});
  new MutationObserver(queue).observe(doc.body,{attributes:true,attributeFilter:['class']});
  root.TraderUI?.onRender?.('terminal-inicio-v539',queue);
  root.DiarioTerminalInicio={mount,catalog,open:openPalette,close:closePalette};queue();
