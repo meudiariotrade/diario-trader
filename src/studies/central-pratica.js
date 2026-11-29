@@ -153,6 +153,12 @@ async function revogar(id){const at=await token();const r=await fetch(SYNC+'/v1/
 
 /* ---------- exportações ---------- */
 async function exportarPng(m,fmt){const k=K();
+ if(fmt==='grafico-card'){
+  const graficos=w.DiarioGraficosEditorais?.graficosDe(m)||[];
+  if(!graficos.length)throw Error('Gere primeiro um gráfico na aba Gráficos.');
+  const cv=await w.DiarioExportacoesEditoriais.cardGrafico(m,graficos[0],d);
+  return k.salvarCanvas(cv,'diario-trader-grafico-comentado.png',m.titulo);
+ }
  const cv=fmt==='mapa'?await k.pngMapa(m):k.cardCanvas({kicker:TIPOS[m.tipo]||'Central de Aprendizado',titulo:m.titulo,blocos:[['Resumo',m.resumo,fmt==='quad'?5:8],
   m.fatos.length?['Fatos',m.fatos.slice(0,3).join(' · '),fmt==='story'?6:3]:null,m.cenarios.length?['Cenários',m.cenarios.map(c=>c.nome+': '+c.condicao).join(' · '),fmt==='story'?7:3]:null,
   m.impactos.length&&fmt!=='quad'?['Possíveis impactos',m.impactos.map(i=>i.mercado+': '+i.efeito).join(' · '),4]:null].filter(Boolean)},fmt);
@@ -237,7 +243,7 @@ function vistaMaterial(m,o={}){
    '<button type="button" data-cp-exp="1">'+ic('baixar',16)+' Exportar</button>'+
    '<button type="button" data-cp-link="1">'+ic('prox',16)+' Compartilhar link</button></div>'+
    '<div class="ca-export" hidden data-cp-aprof-box="1"><b>Aprofundar um tópico</b><div class="ca-chips">'+m.mapa.ramos.concat(m.conceitos.map(c=>[c[0]])).slice(0,10).map(r=>'<button type="button" data-cp-aprofundar="'+esc(r[0])+'">'+esc(r[0])+'</button>').join('')+'</div><small>Gera um novo material salvo na sua biblioteca.</small></div>'+
-   '<div class="ca-export" hidden data-cp-exp-box="1"><b>Exportar</b><div class="ca-chips">'+[['story','Vertical 9:16'],['quad','Quadrada 1:1'],['retrato','Retrato 4:5'],['wide','Horizontal 16:9'],['mapa','Mapa mental'],['pdf','PDF completo'],['pptx','PowerPoint editável']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+n+'</button>').join('')+
+   '<div class="ca-export" hidden data-cp-exp-box="1"><b>Exportar</b><div class="ca-chips">'+[['story','Vertical 9:16'],['quad','Quadrada 1:1'],['retrato','Retrato 4:5'],['wide','Horizontal 16:9'],['mapa','Mapa mental'],['grafico-card','Card do primeiro gráfico (4:5)'],['pdf','PDF completo'],['pptx','PowerPoint editável']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+n+'</button>').join('')+
    '</div><small>Leva só o conteúdo educativo e a marca Diário Trader. PDF e PowerPoint incluem explicações completas, estruturas dos slides e os gráficos gerados neste material. Os cards PNG são resumos; o PowerPoint mantém textos e mapa editáveis.</small></div>')+
  '</div>';
 }
