@@ -42,3 +42,23 @@ test('v1102: montagem estável do Terminal não realimenta observador de classe'
   obs.disconnect();
  }finally{dom.window.close()}
 });
+
+test('v1103: menu e barra do Terminal não agendam frames em outras abas',async()=>{
+ const {JSDOM}=require('jsdom');const dom=new JSDOM('<!doctype html><body><main id="app"></main></body>',{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true});
+ try{
+  const w=dom.window,d=w.document,frames=[],renders={};
+  w.tab='inicio';w.matchMedia=()=>({matches:true});w.requestAnimationFrame=fn=>{frames.push(fn);return frames.length};
+  w.TraderUI={onRender:(name,fn)=>renders[name]=fn};
+  w.eval(read('terminal-inicio.js'));w.eval(read('terminal-bbg.js'));
+  for(let i=0;i<10;i++){d.getElementById('app').append(d.createElement('div'));Object.values(renders).forEach(fn=>fn())}
+  await Promise.resolve();assert.equal(frames.length,0,'fora do Terminal nenhum frame deve ser agendado');
+  w.tab='term';d.body.classList.add('trmon');Object.values(renders).forEach(fn=>fn());
+  assert.equal(frames.length,2,'ao entrar os dois módulos devem montar');
+  while(frames.length)frames.shift()();
+  w.tab='inicio';d.body.classList.remove('trmon');Object.values(renders).forEach(fn=>fn());
+  assert.equal(frames.length,1,'ao sair a barra ainda precisa limpar o estado');
+  while(frames.length)frames.shift()();
+  assert(!d.body.classList.contains('tpro-mobile'));assert(!d.body.classList.contains('tpro-clean-chrome'));
+  Object.values(renders).forEach(fn=>fn());await Promise.resolve();assert.equal(frames.length,0);
+ }finally{dom.window.close()}
+});
