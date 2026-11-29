@@ -8214,49 +8214,37 @@ html:not([data-v427-tema=claro]) body #app[data-tela="config"] :is(.card,.v4-car
 html:root body #app .dt981-bkp{padding:8px 12px!important;margin-bottom:8px!important}
 html:root body #app .dt670-opening{padding:12px 14px!important;margin-bottom:10px!important}
 
-/* 4. Mercado Mobile (<= 760px): Pulso do Pregão em faixa única compacta (~44px em vez de ~115px) para a 1ª cotação subir acima da dobra */
+/* 4. Mercado Mobile (<= 760px): Pulso do Pregão compacto (topo clima+Carteira, 4 pílulas em grade 4 colunas logo abaixo, ~68px total) */
 @media (max-width:760px){
  html:root body.mkt549 #app#app #dt962-pulso{
   padding:6px 8px!important;
   margin:4px 0 6px!important
  }
  html:root body.mkt549 #app#app #dt962-pulso .dt962-pulso-row{
-  display:flex!important;
-  flex-wrap:nowrap!important;
-  align-items:center!important;
-  gap:6px!important;
-  overflow-x:auto!important;
-  scrollbar-width:none;
-  -webkit-overflow-scrolling:touch
+  gap:5px!important
  }
- html:root body.mkt549 #app#app #dt962-pulso .dt962-pulso-row::-webkit-scrollbar{display:none}
  html:root body.mkt549 #app#app #dt962-pulso .dt962-pills{
-  display:flex!important;
-  flex-wrap:nowrap!important;
-  gap:5px!important;
-  flex:0 0 auto!important;
-  width:auto!important
+  display:grid!important;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:4px!important;
+  width:100%!important
  }
  html:root body.mkt549 #app#app #dt962-pulso .dt962-pill{
-  flex:0 0 auto!important;
-  flex-direction:row!important;
-  padding:4px 8px!important;
-  min-height:30px!important;
-  font-size:11.5px!important;
-  white-space:nowrap!important
+  padding:4px 3px!important;
+  min-height:0!important;
+  gap:2px!important;
+  font-size:10.5px!important;
+  justify-content:center!important
  }
  html:root body.mkt549 #app#app #dt962-pulso .dt962-clima{
-  flex:0 0 auto!important;
-  padding:4px 9px!important;
-  min-height:30px!important;
+  padding:3px 9px!important;
+  min-height:26px!important;
   font-size:10.5px!important
  }
  html:root body.mkt549 #app#app #dt962-pulso .dt962-cart-btn{
-  flex:0 0 auto!important;
-  min-height:30px!important;
+  min-height:28px!important;
   padding:0 10px!important;
-  font-size:11.5px!important;
-  white-space:nowrap!important
+  font-size:11.5px!important
  }
  html:root body.mkt549 #app#app .market-tools{
   margin:6px 0 6px!important;
