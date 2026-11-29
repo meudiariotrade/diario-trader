@@ -38,7 +38,18 @@ function normaliza(v,meta){
   resumo:txt(v.resumo,1400),fatos:arr(v.fatos,10).map(x=>txt(x,320)).filter(Boolean),interpretacoes:arr(v.interpretacoes,8).map(x=>txt(x,320)).filter(Boolean),
   hipoteses:arr(v.hipoteses,8).map(x=>txt(x,320)).filter(Boolean),
   conceitos:arr(v.conceitos,12).map(c=>Array.isArray(c)?[txt(c[0],60),txt(c[1],260)]:[txt(c&&c.termo,60),txt(c&&c.definicao,260)]).filter(c=>c[0]&&c[1]),
-  slides:arr(v.slides,12).map(s=>({titulo:txt(s&&s.titulo,90),texto:txt(s&&s.texto,520)})).filter(s=>s.titulo||s.texto),
+  slides:arr(v.slides,12).map(s=>{
+   if(!s||typeof s!=='object')return null;
+   const o={titulo:txt(s.titulo,90),texto:txt(s.texto,520)};
+   if(s.layout)o.layout=txt(s.layout,24);
+   if(s.kicker)o.kicker=txt(s.kicker,40);
+   if(Array.isArray(s.pilares)){const p=s.pilares.slice(0,4).map(x=>({titulo:txt(x&&x.titulo,60),detalhe:txt(x&&x.detalhe,180),cor:txt(x&&x.cor,16)})).filter(x=>x.titulo||x.detalhe);if(p.length)o.pilares=p}
+   if(Array.isArray(s.fluxo)){const f=s.fluxo.slice(0,5).map(x=>txt(x,80)).filter(Boolean);if(f.length>=2)o.fluxo=f}
+   if(s.matriz&&Array.isArray(s.matriz.linhas)){const ls=s.matriz.linhas.slice(0,5).map(l=>({item:txt(l&&l.item,50),esq:txt(l&&l.esq,120),dir:txt(l&&l.dir,120)})).filter(l=>l.item&&(l.esq||l.dir));if(ls.length)o.matriz={esq_titulo:txt(s.matriz.esq_titulo,50)||'Cenário A',dir_titulo:txt(s.matriz.dir_titulo,50)||'Cenário B',linhas:ls}}
+   if(s.destaque)o.destaque=txt(s.destaque,180);
+   if(s.aprofundamento)o.aprofundamento=txt(s.aprofundamento,600);
+   return (o.titulo||o.texto||o.pilares||o.fluxo||o.matriz)?o:null;
+  }).filter(Boolean),
   cenarios:arr(v.cenarios,4).map(c=>({nome:txt(c&&c.nome,80),condicao:txt(c&&c.condicao,260),efeitos:txt(c&&c.efeitos,320),invalidacao:txt(c&&c.invalidacao,220)})).filter(c=>c.nome&&(c.condicao||c.efeitos)),
   impactos:arr(v.impactos,8).map(i=>({mercado:txt(i&&i.mercado,40),efeito:txt(i&&i.efeito,260)})).filter(i=>i.mercado&&i.efeito),
   observar:arr(v.observar,8).map(x=>txt(x,240)).filter(Boolean),antes:txt(v.antes,700),durante:txt(v.durante,700),depois:txt(v.depois,700),
@@ -188,8 +199,8 @@ function vistaMaterial(m,o={}){
   (m.conceitos.length?'<details class="ca-gloss" open><summary>Conceitos e glossário</summary><dl>'+m.conceitos.map(c=>'<dt>'+esc(c[0])+'</dt><dd>'+esc(c[1])+'</dd>').join('')+'</dl></details>':'')+
   (m.lacunas?'<p class="ca-nota">O que o material não cobre: '+esc(m.lacunas)+'</p>':'')
  else if(ST.aba==='slides'){const L=slidesDe(m),i=Math.max(0,Math.min(ST.slide,L.length-1));
-  corpo='<div class="ca-slides">'+K().slideHtml(L[i],m)+'<div class="ca-slides-nav"><button type="button" data-cp-slide="-1" aria-label="Anterior" '+(i===0?'disabled':'')+'>'+ic('voltar')+'</button><span class="ca-num">'+(i+1)+' / '+L.length+'</span><span class="ca-bar"><i style="width:'+Math.round((i+1)/L.length*100)+'%"></i></span><button type="button" data-cp-slide="1" aria-label="Próximo" '+(i===L.length-1?'disabled':'')+'>'+ic('prox')+'</button><button type="button" data-cp-tela="1" aria-label="Tela cheia">'+ic('tela')+'</button></div></div>'}
- else if(ST.aba==='mapa')corpo='<div class="ca-mapa-wrap"><div class="ca-mapa-tools"><button type="button" data-ca-zoom="1" aria-label="Aproximar">'+ic('mais')+'</button><button type="button" data-ca-zoom="-1" aria-label="Afastar">'+ic('menos')+'</button><button type="button" data-ca-zoom="0" aria-label="Centralizar">'+ic('reset')+'</button></div>'+K().mapaSvg(m,true)+'<p class="ca-dica">Arraste para mover; use dois dedos ou a roda do mouse para ampliar.'+(o.publico?'':' Toque em "Aprofundar" para estudar um ramo.')+'</p></div>'+guiaMapa(m)
+  corpo='<div class="ca-slides">'+K().slideHtml(L[i],m)+'<div class="ca-slides-nav"><button type="button" data-cp-slide="-1" aria-label="Anterior" '+(i===0?'disabled':'')+'>'+ic('voltar')+'</button><button type="button" data-cp-slide="1" aria-label="Próximo" '+(i===L.length-1?'disabled':'')+'>'+ic('prox')+'</button>'+K().barraSegmentada(i,L.length)+'<span class="ca-num">'+(i+1)+'/'+L.length+'</span><button type="button" data-cp-tela="1" aria-label="Tela cheia">'+ic('tela')+'</button></div></div>'}
+ else if(ST.aba==='mapa')corpo=K().mapaInterativoHtml(m,!o.publico)+guiaMapa(m)
  else if(ST.aba==='cenarios')corpo='<p class="ca-nota">Cenários são condicionais e didáticos: não são previsão nem recomendação. A reação depende do que já estava no preço.</p>'+
   '<div class="ca-cards">'+m.cenarios.map(c=>'<div class="ca-card"><small>'+esc(c.nome.toUpperCase())+'</small><p><b>Condição:</b> '+esc(c.condicao)+'</p><p><b>Possíveis efeitos:</b> '+esc(c.efeitos)+'</p>'+(c.invalidacao?'<p><b>O que invalida:</b> '+esc(c.invalidacao)+'</p>':'')+'</div>').join('')+'</div>'+
   (m.impactos.length?'<div class="cp-tabela" role="table" aria-label="Possíveis impactos">'+m.impactos.map(i=>'<div role="row"><span role="cell">'+esc(i.mercado)+'</span><span role="cell">'+esc(i.efeito)+'</span></div>').join('')+'</div>':'')+
@@ -218,8 +229,33 @@ function vistaMaterial(m,o={}){
    '</div><small>Leva só o conteúdo educativo e a marca Diário Trader. O PowerPoint sai com textos, mapa e tabela editáveis.</small></div>')+
  '</div>';
 }
-function slidesDe(m){return [{k:TIPOS[m.tipo]||'Central de Aprendizado',t:m.titulo,b:m.resumo,capa:true}].concat(m.slides.map((s,i)=>({k:'SLIDE '+(i+1),t:s.titulo||m.titulo,b:s.texto})),
- m.mapa.ramos.length?[{k:'MAPA',t:m.mapa.centro,mapa:true}]:[],m.cenarios.length?[{k:'CENÁRIOS',t:'Cenários condicionais',lista:m.cenarios.map(c=>c.nome+' — '+c.condicao)}]:[])}
+function slidesDe(m){
+ const nv=(NIVEIS.find(n=>n[0]===m.nivel)||[])[1]||'';
+ const base=[{k:TIPOS[m.tipo]||'Central de Aprendizado',nv,t:m.titulo,b:m.resumo,capa:true}].concat(
+  m.slides.map((s,i)=>({
+   k:s.kicker||('SLIDE '+(i+1)),nv,t:s.titulo||m.titulo,b:s.texto,
+   layout:s.layout,pilares:s.pilares,fluxo:s.fluxo,matriz:s.matriz,destaque:s.destaque,aprofundamento:s.aprofundamento
+  })),
+  m.mapa.ramos.length?[{k:'MAPA',nv,t:m.mapa.centro,mapa:true}]:[]
+ );
+ if(m.cenarios.length>=2){
+  const [c1,c2]=m.cenarios;
+  base.push({k:'MATRIZ',nv,t:'Cenários condicionais',matriz:{
+   esq_titulo:c1.nome,dir_titulo:c2.nome,
+   linhas:[
+    {item:'Condição',esq:c1.condicao,dir:c2.condicao},
+    {item:'Possíveis efeitos',esq:c1.efeitos,dir:c2.efeitos},
+    ...(c1.invalidacao||c2.invalidacao?[{item:'Invalidação',esq:c1.invalidacao||'—',dir:c2.invalidacao||'—'}]:[])
+   ]
+  },destaque:'Cenários condicionais não são previsão; a reação depende do que já está no preço.'});
+ }else if(m.cenarios.length===1){
+  base.push({k:'CENÁRIOS',nv,t:'Cenário condicional',lista:m.cenarios.map(c=>c.nome+' — '+c.condicao)});
+ }
+ if(m.antes&&m.durante&&m.depois){
+  base.push({k:'CRONOLOGIA',nv,t:'Antes, durante e depois',fluxo:['Antes: '+m.antes.slice(0,75),'Durante: '+m.durante.slice(0,75),'Depois: '+m.depois.slice(0,75)],aprofundamento:'Antes: '+m.antes+' Durante: '+m.durante+' Depois: '+m.depois});
+ }
+ return base;
+}
 function editor(m){
  return '<div class="cp-editor" data-cp-editor="1"><label>Título<input data-cp-ed="titulo" value="'+esc(m.titulo)+'" maxlength="140"></label>'+
   '<label>Resumo<textarea data-cp-ed="resumo" rows="4" maxlength="1400">'+esc(m.resumo)+'</textarea></label>'+
@@ -230,7 +266,7 @@ function editor(m){
 }
 function lerEditor(m){const v=k=>d.querySelector('[data-cp-ed="'+k+'"]')?.value??'';
  m.titulo=txt(v('titulo'),140)||m.titulo;m.resumo=txt(v('resumo'),1400);
- m.slides=m.slides.map((s,i)=>({titulo:txt(v('slide-t-'+i),90),texto:txt(v('slide-x-'+i),520)})).filter(s=>s.titulo||s.texto);
+ m.slides=m.slides.map((s,i)=>({...s,titulo:txt(v('slide-t-'+i),90),texto:txt(v('slide-x-'+i),520)})).filter(s=>s.titulo||s.texto||s.pilares||s.fluxo||s.matriz);
  m.mapa.ramos=m.mapa.ramos.map((r,i)=>[txt(v('ramo-t-'+i),40),txt(v('ramo-s-'+i),70),r[2]||'',Array.isArray(r[3])?r[3]:[]]).filter(r=>r[0]);m.editado=true;return m}
 
 /* Economia na prática: agenda e notícias reais */
@@ -272,7 +308,7 @@ function vistaEstudio(){
  if(ST.secao==='criar')corpo='<div class="ca-card"><small>PERGUNTA, TEMA OU TEXTO</small><textarea class="cp-in" data-cp-pergunta="1" rows="5" maxlength="6000" placeholder="Ex.: Como a Selic afeta o dólar? Cole também um texto ou o conteúdo de uma notícia."></textarea>'+
   '<div class="ca-chips">'+['Como a Selic afeta o dólar?','Qual a diferença entre CPI e PCE?','Explique a ata do Fed','O que é curva de juros invertida?'].map(x=>'<button type="button" data-cp-exemplo="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div></div>'+
   '<div class="ca-card"><small>FORMATO PRINCIPAL</small><div class="ca-chips">'+FORMATOS.map(f=>'<button type="button" data-cp-formato="'+esc(f)+'" class="'+(ST.formato===f?'on':'')+'">'+esc(f)+'</button>').join('')+'</div></div>'+nivelSel()+
-  '<div class="ca-card"><small>IMAGEM, GRÁFICO OU PRINT (OPCIONAL)</small><label class="cp-anexo"><input type="file" accept="image/png,image/jpeg,image/webp" data-cp-imagem="1"><span>'+ic('baixar',16)+(ST.imagem?' Trocar imagem':' Anexar imagem')+'</span></label>'+(ST.imagem?'<div class="cp-thumb"><img src="'+ST.imagem+'" alt="Imagem anexada"><button type="button" data-cp-tirar-img="1">Remover</button></div>':'')+'<small class="ca-nota">A IA lê só o que estiver legível (textos, eixos, números) e não inventa valores.</small></div>'+
+  '<div class="ca-card"><small>IMAGEM, GRÁFICO OU PRINT (OPCIONAL)</small><div class="cp-anexo-row"><label class="cp-anexo"><input type="file" accept="image/png,image/jpeg,image/webp" data-cp-imagem="1"><span>'+ic('baixar',16)+(ST.imagem?' Trocar imagem':' Anexar imagem')+'</span></label><small class="ca-nota">A IA lê só o que estiver legível (textos, eixos, números) e não inventa valores.</small></div>'+(ST.imagem?'<div class="cp-thumb"><img src="'+ST.imagem+'" alt="Imagem anexada"><button type="button" data-cp-tirar-img="1">Remover</button></div>':'')+'</div>'+
   '<button type="button" class="ca-btn-prim cp-gerar" data-cp-gerar="1">'+ic('ok',16)+' Criar material</button>'+
   '<p class="ca-nota">Cada material inclui resumo, slides, mapa mental, flashcards e questionário; o formato escolhido recebe prioridade. A imagem anexada é reduzida no aparelho antes do envio e não é guardada.</p>';
  else if(ST.secao==='livros'){
@@ -293,7 +329,7 @@ function vistaEstudio(){
     '<button type="button" data-cp-fav="'+i.id+'" aria-pressed="'+!!i.fav+'">'+ic('estrela',16)+(i.fav?' Favorito':' Favoritar')+'</button><button type="button" data-cp-abrir="'+i.id+'">Abrir</button><button type="button" data-cp-remover="'+i.id+'">Remover</button></div>').join('')+'</div>':'<p class="ca-nota">Sua biblioteca está vazia. Crie um material no Estúdio ou transforme uma notícia em estudo.</p>')+
    '<div class="ca-card"><small>LINKS COMPARTILHADOS</small>'+(ST.links?ST.links.length?'<div class="cp-lista">'+ST.links.map(l=>'<div class="cp-item"><div><b>'+esc(l.titulo||'Material')+'</b><span class="cp-meta">'+esc((l.criado||'').slice(0,10).split('-').reverse().join('/'))+'</span></div><button type="button" data-cp-copiar="'+esc(l.id)+'">Copiar link</button><button type="button" data-cp-revogar="'+esc(l.id)+'">Revogar</button></div>').join('')+'</div>':'<p class="ca-nota">Nenhum link ativo.</p>':'<button type="button" data-cp-links="1">Ver links ativos</button>')+'</div>';
  }
- return '<div class="ca-root" role="region" aria-label="Estúdio de conhecimento"><div class="ca-head"><small>ESTUDOS / ESTÚDIO</small><div class="ca-h" role="heading" aria-level="2">Estúdio de conhecimento</div><p>Pergunte, cole um texto ou escolha um livro do Cérebro e transforme em mapa, slides, cards, cenários, flashcards e questionário.</p></div>'+
+ return '<div class="ca-root" role="region" aria-label="Estúdio de conhecimento"><div class="ca-head"><small>ESTUDOS / ESTÚDIO</small><div class="ca-h" role="heading" aria-level="2">Transforme qualquer tema em estudo</div><p>Pergunte, cole um texto ou escolha um livro do Cérebro para gerar mapa mental, slides, cenários, flashcards e questionário.</p></div>'+
   '<div class="ca-chips" role="group" aria-label="Seções do Estúdio">'+segs.map(([id,n])=>'<button type="button" data-cp-secao="'+id+'" class="'+(ST.secao===id?'on':'')+'" aria-pressed="'+(ST.secao===id)+'">'+n+'</button>').join('')+'</div>'+aviso()+corpo+'</div>';
 }
 /* v1081: sumário informado pelo usuário (um capítulo por linha), guardado no Diário sincronizado. */
@@ -428,17 +464,18 @@ const css=d.createElement('style');css.id='cp1080-css';css.textContent=`
 .cp-editor{display:grid;gap:10px}.cp-editor label{display:grid;gap:4px;font-size:12px;color:#94A3B8}
 .cp-editor input,.cp-editor textarea{width:100%;box-sizing:border-box;min-height:40px;padding:8px 10px;border-radius:10px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12));background:rgba(0,0,0,.18);color:#E2E8F0;font:inherit;font-size:16px}
 .cp-ed-item{display:grid;gap:6px;padding:10px;border-radius:12px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07))}.cp-ed-2{grid-template-columns:1fr 1fr}
-.cp-gerar{justify-self:start;min-height:44px}
-.cp-anexo{display:inline-flex;margin-top:8px}.cp-anexo input{position:absolute;opacity:0;width:1px;height:1px}.cp-anexo span{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12));cursor:pointer;color:#CBD5E1}
+.cp-gerar{justify-self:start;min-height:46px;padding:0 22px}
+.cp-anexo-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}.cp-anexo-row .ca-nota{margin:0;flex:1 1 200px}
+.cp-anexo{display:inline-flex}.cp-anexo input{position:absolute;opacity:0;width:1px;height:1px}.cp-anexo span{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12));cursor:pointer;color:#CBD5E1;white-space:nowrap}
 .cp-thumb{display:flex;align-items:center;gap:10px;margin-top:8px}.cp-thumb img{max-width:160px;max-height:110px;border-radius:10px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12))}
 .cp-sumario summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-size:13px;color:#FDE68A}.cp-caps{margin-top:6px}
 .cp-publico{position:fixed;inset:0;z-index:2147482000;background:#0B0F17;overflow:auto;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
 .cp-pub-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 auto 12px;max-width:1100px;color:#E2E8F0}.cp-pub-top button{width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#E2E8F0;display:inline-flex;align-items:center;justify-content:center}
 .cp-pub-corpo{max-width:1100px;margin:0 auto}
-@media (max-width:640px){.cp-ed-2{grid-template-columns:1fr}.cp-item button{min-height:40px}}
+@media (max-width:640px){.cp-ed-2{grid-template-columns:1fr}.cp-item button{min-height:40px}.cp-gerar{width:100%;justify-content:center}}
 html[data-v427-tema=claro] .cp-item{background:#fff;border-color:#E2E8F0}html[data-v427-tema=claro] .cp-item b,html[data-v427-tema=claro] .cp-tabela span:first-child{color:#0F172A}
 html[data-v427-tema=claro] .ca-root .cp-in,html[data-v427-tema=claro] .cp-editor input,html[data-v427-tema=claro] .cp-editor textarea{background:#fff;color:#0F172A;border-color:#CBD5E1}
 html[data-v427-tema=claro] .cp-ul,html[data-v427-tema=claro] .cp-tabela span:last-child,html[data-v427-tema=claro] .cp-linha span{color:#334155}`;
 (d.head||d.documentElement).appendChild(css);
-w.CentralPratica=Object.freeze({versao:1080,vistaPratica,vistaEstudio,_normaliza:normaliza,_publico:publico,_estado:ST,_idDe:idDe});
+w.CentralPratica=Object.freeze({versao:1114,vistaPratica,vistaEstudio,_normaliza:normaliza,_publico:publico,_estado:ST,_idDe:idDe,_repinta:()=>d.getElementById('cp-publico')?pintaPublico():repinta(),_atual:()=>d.getElementById('cp-publico')?w.__cpPublico:ST.material});
 })(window,document);
