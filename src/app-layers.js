@@ -24708,7 +24708,13 @@ try {
       const rec982 = recomenda598();
       const hoje596 =
         w === "est"
-          ? `<section class="v596-hoje" aria-label="Atalhos de hoje">
+          ? `<div class="dt1119-est-quick" role="group" aria-label="Acesso direto de Estudos">
+        <button type="button" class="dt1119-eq-btn on" data-dt397-view="estd"><b>Estúdio</b><small>Slides e Mapa Mental</small></button>
+        <button type="button" class="dt1119-eq-btn" data-dt397-view="econ"><b>Economia</b><small>Trilha do zero</small></button>
+        <button type="button" class="dt1119-eq-btn" data-dt397-view="liv"><b>Cérebro IA</b><small>Livros e biblioteca</small></button>
+        <button type="button" class="dt1119-eq-btn" data-dt397-view="rpy"><b>Replay</b><small>Treino de mercado</small></button>
+      </div>
+      <section class="v596-hoje" aria-label="Atalhos de hoje">
         ${rec982}
         <section class="dt982-est-hero">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
@@ -31563,7 +31569,7 @@ try {
         const v=viva(k);if(!v||!(+v.px>0))return null;const c=v.chg==null||v.chg===""?null:+v.chg;const eua=/^(\^GSPC|\^IXIC|EWZ)$/.test(k)&&+v.fechamentoAnterior>0?baseEua:"";
         return {rotulo:n,valor:q(v.px),detalhe:c==null?"variação indisponível":Q(c)+eua+(v.fechado?" · fechado":""),tom:c==null?"":c>=0?"g":"r"};
       }).filter(Boolean);
-      return '<section class="v4-summary v829-kpis" aria-label="Resumo do mercado">'+(itens.length?U.kpis(itens):'<p class="v4-sub">Cotações carregando na barra superior.</p>')+'</section>';
+      return '<section class="v4-summary v829-kpis" aria-label="Resumo do mercado"'+(itens.length?'':' data-v1119-empty="1"')+'>'+(itens.length?U.kpis(itens):'<p class="v4-sub">Cotações carregando na barra superior.</p>')+'</section>';
     }
     /* v829: KPIs pessoais no topo do Meu dia (resultado, limites, risco disponível, trades). */
     function v829DiaKpis(resultado,meta,perdaMax,trades) {
@@ -49312,7 +49318,9 @@ s.textContent += `
       if (resumo) { if (card.previousElementSibling !== resumo) resumo.after(card); }
       else if (dest.root.firstElementChild !== card) dest.root.prepend(card);
     } else if (dest.root.firstElementChild !== card) dest.root.prepend(card);
-    const conteudo = html(capturar());
+    const dados = capturar();
+    card.dataset.compact = (dados.winPct === null && dados.wdoPct === null) ? "1" : "0";
+    const conteudo = html(dados);
     atualizarCard(card,conteudo);
   }
   /* v811: variação observada de WIN/WDO no dia (mesmas fontes e validade), para a memória previsto × ocorrido. */

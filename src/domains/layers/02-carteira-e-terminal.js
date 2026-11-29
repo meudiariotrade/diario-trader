@@ -2645,7 +2645,13 @@ try {
       const rec982 = recomenda598();
       const hoje596 =
         w === "est"
-          ? `<section class="v596-hoje" aria-label="Atalhos de hoje">
+          ? `<div class="dt1119-est-quick" role="group" aria-label="Acesso direto de Estudos">
+        <button type="button" class="dt1119-eq-btn on" data-dt397-view="estd"><b>Estúdio</b><small>Slides e Mapa Mental</small></button>
+        <button type="button" class="dt1119-eq-btn" data-dt397-view="econ"><b>Economia</b><small>Trilha do zero</small></button>
+        <button type="button" class="dt1119-eq-btn" data-dt397-view="liv"><b>Cérebro IA</b><small>Livros e biblioteca</small></button>
+        <button type="button" class="dt1119-eq-btn" data-dt397-view="rpy"><b>Replay</b><small>Treino de mercado</small></button>
+      </div>
+      <section class="v596-hoje" aria-label="Atalhos de hoje">
         ${rec982}
         <section class="dt982-est-hero">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">

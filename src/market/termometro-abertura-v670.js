@@ -310,7 +310,9 @@
       if (resumo) { if (card.previousElementSibling !== resumo) resumo.after(card); }
       else if (dest.root.firstElementChild !== card) dest.root.prepend(card);
     } else if (dest.root.firstElementChild !== card) dest.root.prepend(card);
-    const conteudo = html(capturar());
+    const dados = capturar();
+    card.dataset.compact = (dados.winPct === null && dados.wdoPct === null) ? "1" : "0";
+    const conteudo = html(dados);
     atualizarCard(card,conteudo);
   }
   /* v811: variação observada de WIN/WDO no dia (mesmas fontes e validade), para a memória previsto × ocorrido. */
