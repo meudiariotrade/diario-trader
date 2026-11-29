@@ -90,3 +90,18 @@ test('v1105: categorias desktop permanecem acessíveis e botão alterna expansã
   assert.equal(d.querySelectorAll('#bbg-categories').length,1);
  }finally{dom.window.close()}
 });
+
+test('v1127: comandos de gráfico explícitos convergem para o GP sem capturar dados e tabelas',()=>{
+ const {JSDOM}=require('jsdom');const dom=new JSDOM('<!doctype html><body class="trmon"><main id="app"><button data-trgo="PETR4 G">Gráfico</button></main></body>',{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true});
+ try{
+  const w=dom.window,seen=[],legacy=[];w.tab='term';w.TRM={FN:{FX:'Moedas',MON:'Monitor',ECO:'Agenda'},EXT:{},ALIAS:{},roda:c=>legacy.push(c)};
+  w.DIARIO_V428={openGraph:o=>{seen.push(o);return true}};w.trRoda=c=>legacy.push(c);w.DiarioTerminalTools={run:c=>legacy.push(c)};
+  w.eval(read('terminal-comandos.js'));w.TRM.roda('PETR4 GP');w.trRoda('BTCUSD G');w.DiarioTerminalTools.run('VALE3 GIP');w.document.querySelector('button').click();w.TRM.roda('COMP');
+  assert.equal(seen.length,5);assert.equal(seen[0].symbol,'PETR4');assert.equal(seen[1].symbol,'BTCUSD');assert.equal(seen[2].intraday,true);assert.equal(seen[3].symbol,'PETR4');assert.equal(seen[4].compare,true);
+  for(const cmd of ['FX','MON','ECO','PETR4 HP','PETR4 DES'])w.TRM.roda(cmd);
+  assert.deepEqual(legacy,['FX','MON','ECO','PETR4 HP','PETR4 DES']);
+  assert.equal(w.TerminalCommandPolicy.graphRequest('PETR4'),null);
+  assert.equal(w.TerminalCommandPolicy.graphRequest('GRAF'),null);
+  w.document.body.classList.remove('trmon');w.tab='home';w.trRoda('PETR4 G');assert.equal(legacy.at(-1),'PETR4 G');
+ }finally{dom.window.close()}
+});

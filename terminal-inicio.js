@@ -49,6 +49,7 @@
  function execute(item){
   closePalette();
   if(item.mode){nav(item.mode);return}
+  if(item.code&&root.TerminalCommandPolicy?.openGraph?.(item.code))return;
   if(item.code==='WMAP'&&root.DiarioTerminalBBG?.openWorkspace?.('macro'))return;
   const A=root.TerminalAcoes;if(item.selector&&A?.disponivel(item.id)){if(item.group===3)panels();A.executar(item.id);return}
   panels();
@@ -88,7 +89,7 @@
   const status=node('p',null,'ti539-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   home.append(header,form,status,node('div',null,'ti539-columns'),node('p','Busque pelo nome ou use um comando. Seus gráficos ficam em Gráficos e seus espaços em Painéis.','ti539-foot'));
   input.addEventListener('input',()=>{query=input.value;draw(home)});
-  form.addEventListener('submit',e=>{e.preventDefault();const value=input.value.trim();if(!value){input.focus();return}const results=catalog().filter(i=>matches(i,value));const exact=results.find(i=>norm(i.code)===norm(value)||norm(i.label)===norm(value));if(exact){execute(exact);return}const first=value.toUpperCase().split(/\s+/)[0];if(/^[A-Z]{4}[0-9]{1,2}$/.test(first)||/^(WIN|WDO|WINFUT|WDOFUT|IBOV|EWZ|DXY|AAPL|MSFT|NVDA|AMZN|META|TSLA|SPY|QQQ)$/.test(first)||Object.hasOwn(root.TRM?.FN||{},first)){closePalette();panels();root.DiarioTerminalTools?.run(value);return}if(results.length===1){execute(results[0]);return}if(results.length){home.querySelector('.ti539-row')?.focus();return}if(/^[\w.!:^=/-]+(?:\s+[\w.!:^=/-]+){0,6}$/i.test(value)){closePalette();panels();root.DiarioTerminalTools?.run(value)}else{status.textContent='Use um nome de função ou um comando como PETR4 G.'}});
+  form.addEventListener('submit',e=>{e.preventDefault();const value=input.value.trim();if(!value){input.focus();return}if(root.TerminalCommandPolicy?.graphRequest?.(value)){closePalette();if(root.TerminalCommandPolicy.openGraph(value))return;}const results=catalog().filter(i=>matches(i,value));const exact=results.find(i=>norm(i.code)===norm(value)||norm(i.label)===norm(value));if(exact){execute(exact);return}const first=value.toUpperCase().split(/\s+/)[0];if(/^[A-Z]{4}[0-9]{1,2}$/.test(first)||/^(WIN|WDO|WINFUT|WDOFUT|IBOV|EWZ|DXY|AAPL|MSFT|NVDA|AMZN|META|TSLA|SPY|QQQ)$/.test(first)||Object.hasOwn(root.TRM?.FN||{},first)){closePalette();panels();root.DiarioTerminalTools?.run(value);return}if(results.length===1){execute(results[0]);return}if(results.length){home.querySelector('.ti539-row')?.focus();return}if(/^[\w.!:^=/-]+(?:\s+[\w.!:^=/-]+){0,6}$/i.test(value)){closePalette();panels();root.DiarioTerminalTools?.run(value)}else{status.textContent='Use um nome de função ou um comando como PETR4 G.'}});
   draw(home);return home;
  }
  function closePalette(){if(palette){const d=palette;palette=null;if(d.open)d.close();d.remove();query=''}}
