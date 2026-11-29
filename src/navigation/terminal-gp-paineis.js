@@ -505,15 +505,18 @@
     const tools = gp.querySelector('.gp-pro-tools');
     if (tools) {
       const drawing=root.DIARIO_GP421?.drawing?.state?.();
+      const selected=drawing?.items?.find(d=>d.index===drawing.selected);
+      const names={hline:'Horizontal',trend:'Linha de tendência',rect:'Retângulo',fibo:'Retração',projection:'Projeção',measure:'Medida'};
+      const trash='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7m4-7v7"/></svg>';
       const toolHtml = TOOLS_SVG.map(([id, tit, svg]) => {
         const disabled=!drawing||(!drawing.allowed&&!['cursor','cross','magnet'].includes(id));
         const active=id==='magnet'?drawing?.magnet:drawing?.tool===id;
         return `<button type="button" class="${active?'on':''}" data-gpp-tool="${id}" aria-pressed="${Boolean(active)}" title="${tit}${disabled?' — indisponível neste gráfico':''}"${disabled?' disabled aria-disabled="true"':''}>${svg}</button>`;
-      }).join('')+`<button type="button" data-gpp-drawaction="undo" title="Desfazer último desenho"${drawing?.count?'':' disabled'}>↶</button><button type="button" data-gpp-drawaction="redo" title="Refazer desenho"${drawing?.redo?'':' disabled'}>↷</button>`;
+      }).join('')+`<button type="button" data-gpp-drawaction="undo" title="Desfazer último desenho"${drawing?.undo?'':' disabled'}>↶</button><button type="button" data-gpp-drawaction="redo" title="Refazer desenho"${drawing?.redo?'':' disabled'}>↷</button><button type="button" data-gpp-drawaction="delete" aria-label="Excluir selecionado" title="Excluir selecionado"${selected&&!selected.locked?'':' disabled'}>${trash}</button><button type="button" data-gpp-drawaction="clear" title="Limpar desenhos"${drawing?.count?'':' disabled'}>Limpar</button><div class="gp-draw-list">${(drawing?.items||[]).map(d=>'<button type="button" data-gpp-choose="'+d.index+'" aria-pressed="'+(d.index===drawing.selected)+'">'+E(names[d.type]||d.type)+' '+(d.index+1)+(d.hidden?' · Oculto':'')+(d.locked?' · Bloqueado':'')+'</button>').join('')}</div>`;
       const info=gp.querySelector('.gp-drawing-status')||doc.createElement('div');
       info.className='gp-drawing-status';info.setAttribute('role','status');
-      const msg=drawing?.message||(drawing?.needed?('Desenho: ponto '+(drawing.pending+1)+' de '+drawing.needed):'');
-      const statusText=E(msg)+(drawing?.needed?'<button type="button" data-gpp-drawaction="cancel" aria-label="Cancelar desenho">Cancelar</button>':'');
+      const msg=drawing?.message||(drawing?.needed?('Desenho: ponto '+(drawing.pending+1)+' de '+drawing.needed):selected?names[selected.type]||'Desenho selecionado':'');
+      const statusText=E(msg)+(drawing?.needed?'<button type="button" data-gpp-drawaction="cancel" aria-label="Cancelar desenho">Cancelar</button>':selected?'<span class="gp-draw-selection-actions"><button type="button" data-gpp-drawaction="hide">'+(selected.hidden?'Mostrar':'Ocultar')+'</button><button type="button" data-gpp-drawaction="lock">'+(selected.locked?'Desbloquear':'Bloquear')+'</button><button type="button" data-gpp-drawaction="delete" aria-label="Excluir desenho"'+(selected.locked?' disabled':'')+'>'+trash+'</button><button type="button" data-gpp-drawaction="cancel" aria-label="Fechar seleção">×</button></span>':'');
       if(info.dataset.html!==statusText){info.dataset.html=statusText;info.innerHTML=statusText}
       info.hidden=!msg;
       // A instrução fica visível mesmo depois de fechar a gaveta de desenhos.
@@ -570,14 +573,15 @@
     if(active&&!active.contains(e.target))active.open=false;
   },true);
   doc.addEventListener('click', e => {
-    const t = e.target?.closest?.('[data-gpp-single],[data-gpp-sheet],[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-topside],[data-gpp-nfilt],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert],[data-gpp-tool],[data-gpp-drawaction],[data-gpp-fundreload]');
+    const t = e.target?.closest?.('[data-gpp-single],[data-gpp-sheet],[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-topside],[data-gpp-nfilt],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert],[data-gpp-choose],[data-gpp-tool],[data-gpp-drawaction],[data-gpp-fundreload]');
     if (!t) return;
     e.preventDefault();
     if(t.dataset.gppSingle){root.DIARIO_V421?.set?.({b:'',mode:'single'});const d=t.closest('details');if(d)d.open=false;lastSig='';schedule();return;}
     if(t.dataset.gppSheet){const key=t.dataset.gppSheet;if(key==='menu'){root.DiarioTerminalInicio?.open?.();return}mobileSheet=mobileSheet===key?'':key;if(mobileSheet==='news')pref.topSideTab='noticias';if(mobileSheet==='context'&&pref.bottomState==='collapsed')pref.bottomState='partial';lastSig='';sync();return;}
     if(t.dataset.gppFundreload){localFund={symbol:'',state:'idle',data:null,token:localFund.token+1};lastSig='';sync();return;}
     if (t.dataset.gppTool) { root.DIARIO_GP421?.drawing?.select?.(t.dataset.gppTool); const drawer=t.closest('details');if(drawer)drawer.open=false;sync(); return; }
-    if (t.dataset.gppDrawaction) { root.DIARIO_GP421?.drawing?.action?.(t.dataset.gppDrawaction); sync(); return; }
+    if(t.dataset.gppChoose!=null){root.DIARIO_GP421?.drawing?.choose?.(Number(t.dataset.gppChoose));const drawer=t.closest('details');if(drawer)drawer.open=false;sync();return;}
+    if (t.dataset.gppDrawaction) { const action=t.dataset.gppDrawaction;if(action==='clear'&&!root.confirm('Apagar todos os desenhos deste ativo e período?'))return;root.DIARIO_GP421?.drawing?.action?.(action); sync(); return; }
     if(t.dataset.gppToggle==='sideOpen'&&doc.body.classList.contains('tpro-mobile')){mobileSheet=mobileSheet==='news'?'':'news';sync();return;}
     if(t.dataset.gppBottoggle&&doc.body.classList.contains('tpro-mobile')){mobileSheet=mobileSheet==='context'?'':'context';if(mobileSheet&&pref.bottomState==='collapsed')pref.bottomState='partial';lastSig='';sync();return;}
     if (t.dataset.gppToggle) { pref[t.dataset.gppToggle] = !pref[t.dataset.gppToggle]; savePref(); lastSig = ''; sync(); if (t.dataset.gppToggle === 'sideOpen') requestAnimationFrame(() => root.DIARIO_GP421?.paint?.()); return; }
