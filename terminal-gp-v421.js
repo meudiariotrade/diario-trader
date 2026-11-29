@@ -415,6 +415,8 @@ function shell(){
   <div class="gp-bar1">
     <div class="gp-seg gp-style-seg" role="group" aria-label="Tipo de gráfico"><button type="button" data-gp-style="line" aria-pressed="${(st.style||'line')==='line'}">Linha</button><button type="button" data-gp-style="candles" aria-pressed="${st.style==='candles'}">Candles</button></div>
     <label class="gp-sel gp-a"><span class="sr">Ativo principal</span><select data-gp-a>${opt(st.a)}</select></label>
+    <form class="gp-free" data-gp-primary-form><input type="text" name="ticker" placeholder="Digite o ativo" aria-label="Ticker do ativo principal" maxlength="24" autocapitalize="characters" spellcheck="false" required><button type="submit">Abrir ativo</button></form>
+    <button type="button" class="gp-btn" data-gp="single">Encerrar comparação</button>
     <div class="gp-menuwrap"><button type="button" class="gp-btn" data-gp="presets" aria-expanded="false">Gráficos prontos ▾</button><div class="gp-menu" data-gp-menu hidden>${PRESETS.map(([a,b,l],i)=>`<button type="button" data-gp-preset="${i}">${esc(l)}</button>`).join('')}</div></div>
     <div class="gp-seg" role="group" aria-label="Escala"><button type="button" data-gp-mode="dual">Eixo duplo</button><button type="button" data-gp-mode="base">Base 100</button><button type="button" data-gp-mode="ratio">Razão A/B</button></div>
   </div>
@@ -449,6 +451,7 @@ function shell(){
   </section>`;
 }
 function syncControls(el){
+  el.querySelector('[data-gp="single"]').hidden=!st.b;
   el.querySelectorAll('[data-gp-nav="hand"],[data-gp-nav="price"],[data-gp-nav="time"]').forEach(b=>
     b.setAttribute('aria-pressed',String((st.navMode||'hand')===b.dataset.gpNav)));
   el.querySelectorAll('[data-gp-per]').forEach(b=>b.classList.toggle('on',b.dataset.gpPer===st.per));
@@ -532,6 +535,7 @@ doc.addEventListener('click',e=>{
   if(t.dataset.gpMa){const n=+t.dataset.gpMa;st.ma=st.ma.includes(n)?st.ma.filter(x=>x!==n):[...st.ma,n];save();paint();return}
   if(t.dataset.gpPreset!=null){const p=PRESETS[+t.dataset.gpPreset];st.a=p[0];st.b=p[1];if(st.mode==='single')st.mode='dual';save();el.querySelector('[data-gp-menu]').hidden=true;el.querySelector('[data-gp="presets"]').setAttribute('aria-expanded','false');load(false);return}
   const a=t.dataset.gp;
+  if(a==='single'){openPrimary(st.a);return}
   if(a==='presets'){const m=el.querySelector('[data-gp-menu]');m.hidden=!m.hidden;t.setAttribute('aria-expanded',String(!m.hidden));if(!m.hidden){const r=t.getBoundingClientRect();const w=Math.min(260,innerWidth-16);m.style.width=w+'px';m.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';const below=r.bottom+4;const h=m.offsetHeight;m.style.top=(below+h>innerHeight-8?Math.max(8,r.top-h-4):below)+'px'}return}
   if(a==='rel'){const m=el.querySelector('[data-gp-relmenu]');m.innerHTML=`<p class="gp-menuhead">Comparar ${esc(st.a)} com</p>`+related(st.a).map(x=>`<button type="button" data-gp-rel="${esc(x)}">${esc(isEcon(x)?ECON[x][1]:x+' · '+name(x))}</button>`).join('');m.hidden=!m.hidden;t.setAttribute('aria-expanded',String(!m.hidden));if(!m.hidden){const r=t.getBoundingClientRect();const w=Math.min(280,innerWidth-16);m.style.width=w+'px';m.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';const h=m.offsetHeight;m.style.top=(r.bottom+4+h>innerHeight-8?Math.max(8,r.top-h-4):r.bottom+4)+'px'}return}
   if(a==='ev'){st.ev=!st.ev;save();paint();return}
@@ -539,12 +543,28 @@ doc.addEventListener('click',e=>{
   if(a==='reload'){load(true);return}
   if(a==='help'){const h=doc.querySelector('#tf413 .tf413-main [data-tf413-cmd="HELP"]');if(h)h.click();else{const i=doc.getElementById('trcmd');if(i){i.value='HELP';i.closest('.trcmdw')?.querySelector('[data-tr="go"]')?.click()}}return}
   if(a==='full'){el.classList.toggle('gp-full');doc.body.classList.toggle('gp-noscroll',el.classList.contains('gp-full'));paint();return}
-  if(a==='free'){const i=el.querySelector('[data-gp-free]');const v=String(i.value||'').trim().toUpperCase().replace(/[^A-Z0-9=.^:!-]/g,'').slice(0,16);if(v){st.b=v;save();i.value='';load(false)}return}
+  if(a==='free'){const i=el.querySelector('[data-gp-free]');const v=String(i.value||'').trim().toUpperCase().replace(/[^A-Z0-9=.^:!-]/g,'').slice(0,16);if(v){st.b=v;if(st.mode==='single')st.mode='dual';save();i.value='';load(false)}return}
+});
+function openPrimary(symbol){
+  st.a=symbol;
+  st.b='';
+  st.mode='single';
+  save();
+  load(false);
+}
+doc.addEventListener('submit',e=>{
+  if(!e.target.matches('#v421-gp [data-gp-primary-form]'))return;
+  e.preventDefault();
+  const input=e.target.elements.ticker;
+  const ticker=input.value.trim().toUpperCase();
+  if(!/^[A-Z0-9=.^:!-]{1,24}$/.test(ticker))return;
+  openPrimary(ticker);
+  input.value='';
 });
 doc.addEventListener('change',e=>{
   const el=e.target.closest('#v421-gp');if(!el)return;
-  if(e.target.matches('[data-gp-a]')){st.a=e.target.value;save();load(false)}
-  if(e.target.matches('[data-gp-b]')){st.b=e.target.value||'';save();load(false)}
+  if(e.target.matches('[data-gp-a]')){openPrimary(e.target.value)}
+  if(e.target.matches('[data-gp-b]')){st.b=e.target.value||'';st.mode=st.b?(st.mode==='single'?'dual':st.mode):'single';save();load(false)}
   if(e.target.matches('[data-gp-freq]')){st.freq=e.target.value;save();paint()}
 });
 addEventListener('scroll',()=>{const rm=doc.querySelector('#v421-gp [data-gp-relmenu]');if(rm&&!rm.hidden)rm.hidden=true;const m=doc.querySelector('#v421-gp [data-gp-menu]');if(m&&!m.hidden){m.hidden=true;doc.querySelector('#v421-gp [data-gp="presets"]')?.setAttribute('aria-expanded','false')}},{passive:true});
