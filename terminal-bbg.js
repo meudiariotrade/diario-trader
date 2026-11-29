@@ -215,11 +215,13 @@
 
  /* ---------- montagem ---------- */
  let fila=false,autoGpDone=false;
+ let wasTerminal=false;
  function monta(){
   fila=false;registra();
   const on=noTerminal(),a=app(),trm=on?a?.querySelector('.trm'):null;
   const mobile=on&&root.matchMedia?.('(max-width: 860px)').matches&&!root.DIARIO_DEMO;
-  doc.body.classList.toggle('tpro-mobile',Boolean(mobile));
+  wasTerminal=on;
+  if(doc.body.classList.contains('tpro-mobile')!==Boolean(mobile))doc.body.classList.toggle('tpro-mobile',Boolean(mobile));
   const full=on&&cheia();if(doc.body.classList.contains('bbg-full')!==full)doc.body.classList.toggle('bbg-full',full);
   const clean=on&&!root.DIARIO_DEMO;
   if(!on)autoGpDone=false;
@@ -233,7 +235,7 @@
    if(gpBtn){autoGpDone=true;if(root.DIARIO_V428.page!=='GP'||doc.body.classList.contains('tf413-advanced'))gpBtn.click()}
   }
  }
- const agenda=()=>{if(!fila){fila=true;requestAnimationFrame(monta)}};
+ const agenda=()=>{if(!noTerminal()&&!wasTerminal)return;if(!fila){fila=true;requestAnimationFrame(monta)}};
  root.matchMedia?.('(max-width: 860px)').addEventListener?.('change',agenda);
 
  doc.addEventListener('click',e=>{
@@ -275,5 +277,5 @@
  new MutationObserver(agenda).observe(doc.body,{attributes:true,attributeFilter:['class']});
  if(root.TraderUI?.onRender)root.TraderUI.onRender('terminal-bbg',agenda);
  setInterval(()=>{if(noTerminal()&&!doc.hidden)agenda()},20000);
- root.DiarioTerminalBBG={monta,menuAtivo,menuSetor,fechaMenu,trata,registra,openWorkspace:kind=>{if(root.TRM?.openProWorkspace?.(kind)){fechaMenu();agenda();return true}return false}};agenda();
+ root.DiarioTerminalBBG={monta,menuAtivo,menuSetor,fechaMenu,trata,registra,openWorkspace:kind=>{if(root.TRM?.openProWorkspace?.(kind)){fechaMenu();agenda();return true}return false}};registra();agenda();
 })(window,document);

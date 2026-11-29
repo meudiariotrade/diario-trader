@@ -516,7 +516,7 @@
 
   }
 
-  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(sync); } };
+  const schedule = () => { if (g(() => tab, '') !== 'term' && !observedPlot) return; if (!queued) { queued = true; requestAnimationFrame(sync); } };
 
   doc.addEventListener('click', e => {
     const t = e.target?.closest?.('[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-topside],[data-gpp-nfilt],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert],[data-gpp-tool],[data-gpp-drawaction],[data-gpp-fundreload]');
@@ -574,6 +574,7 @@
 
   if (typeof MutationObserver !== 'undefined' && doc.body) {
     new MutationObserver(records => {
+      if (g(() => tab, '') !== 'term' && !observedPlot) return;
       if (records.some(r => r.target?.id === 'v421-gp' || r.target?.closest?.('#v421-gp .gp-head,#v421-gp .gp-plot'))) schedule();
     }).observe(doc.body, { childList: true, subtree: true });
   }
