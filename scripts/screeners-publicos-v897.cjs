@@ -323,7 +323,7 @@ async function main(){
   const u=us.universe_rows,chunk=330,start=(rotate%Math.ceil(u.length/chunk))*chunk;
   // v1135: inclui ações líquidas da B3 que faltavam no universo (PRIO3, B3SA3…). Só entram se o scanner trouxer
   // dados reais suficientes; as que vierem vazias são descartadas (nada é inventado).
-  const novos=EXTRA_BR.filter(t=>!b.some(r=>r.ticker===t)).map(t=>({ticker:t}));
+  const novos=EXTRA_BR.filter(t=>!b.some(r=>r.ticker===t)).map(t=>({ticker:t,ativo_elegivel:true,dados_status:'scanner'}));
   if(novos.length){b.push(...novos)}
   const [rb,ru]=await Promise.all([scanner('BR',b),scanner('US',u.slice(start,start+chunk))]);
   if(novos.length){const vazio=new Set(novos.filter(r=>!(finite(r.preco_referencia)>0&&r.empresa)).map(r=>r.ticker));
