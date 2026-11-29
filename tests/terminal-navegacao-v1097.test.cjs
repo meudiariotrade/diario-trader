@@ -76,3 +76,17 @@ test('v1104: validação clássica carrega uma vez sob demanda e permanece no ca
  classes.add('tf413-advanced');ctx.load({querySelector:()=>null});assert.equal(loads.length,0);
  ctx.load(grid);ctx.load(grid);assert.deepEqual(loads,['validacao-terminal.js']);
 });
+
+test('v1105: categorias desktop permanecem acessíveis e botão alterna expansão',()=>{
+ const {JSDOM}=require('jsdom');const dom=new JSDOM('<!doctype html><body class="trmon"><main id="app"><div class="trm"><div id="tf413"><div class="tf415-nav"></div><div id="v421-gp"></div></div></div></main></body>',{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true});
+ try{
+  const w=dom.window,d=w.document;w.tab='term';w.matchMedia=()=>({matches:false});
+  w.eval(read('terminal-bbg.js'));w.DiarioTerminalBBG.monta();
+  const toggle=d.querySelector('[data-bbg-categories-toggle]'),categories=d.getElementById('bbg-categories');
+  assert(toggle&&categories);assert(categories.querySelectorAll('[data-bbg-setor]').length>=7);
+  assert.equal(toggle.getAttribute('aria-expanded'),'false');
+  toggle.click();assert.equal(toggle.getAttribute('aria-expanded'),'true');
+  toggle.click();assert.equal(toggle.getAttribute('aria-expanded'),'false');
+  assert.equal(d.querySelectorAll('#bbg-categories').length,1);
+ }finally{dom.window.close()}
+});

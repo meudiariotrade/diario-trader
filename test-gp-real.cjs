@@ -213,6 +213,8 @@ async function run(){
  w.DiarioTerminalGpPaineis.sync();w.DIARIO_GP421.paint();w.DiarioTerminalGpPaineis.sync();
  assert.equal(root.querySelector('.gp-mobile-primary [data-gp-a]'),assetSelect);
  assert.equal(root.querySelectorAll('.gp-mobile-drawer').length,4);
+ assert.equal(root.querySelectorAll('.gp-mobile-drawer>summary>svg').length,4);
+ assert.equal(root.querySelectorAll('.gp-mobile-full svg').length,1);
  assert.equal(root.querySelectorAll('.gp-plot').length,1);
  assert.equal(w.DIARIO_GP421.indicatorData().width,360);
  root.querySelector('[data-gp-mobile-drawer="draw"]').open=true;

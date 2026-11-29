@@ -142,7 +142,9 @@
    brand.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D4A017" stroke-width="2" aria-hidden="true"><path d="M4 18V8M10 18V4M16 18v-7M21 18v-4"/></svg><b>DIÁRIO TERMINAL PRO</b>';
    k.append(brand);
    const m=el('button','Buscar','bbg-k bbg-menu-k');m.type='button';m.dataset.bbgVoltar='1';m.title='Buscar funções e comandos (Ctrl+K)';k.append(m);
-   SETORES.forEach(([nome],i)=>{const b=el('button',nome,'bbg-k bbg-amarela');b.type='button';b.dataset.bbgSetor=i;b.setAttribute('aria-pressed','false');k.append(b)});
+   const categoriesToggle=el('button','Categorias','bbg-k bbg-category-toggle');categoriesToggle.type='button';categoriesToggle.dataset.bbgCategoriesToggle='1';categoriesToggle.setAttribute('aria-expanded','false');categoriesToggle.setAttribute('aria-controls','bbg-categories');k.append(categoriesToggle);
+   const categories=el('div',null,'bbg-categories');categories.id='bbg-categories';
+   SETORES.forEach(([nome],i)=>{const b=el('button',nome,'bbg-k bbg-amarela');b.type='button';b.dataset.bbgSetor=i;b.setAttribute('aria-pressed','false');categories.append(b)});k.append(categories);
    const f=el('form',null,'bbg-cmdw');f.setAttribute('role','search');
    const inp=el('input',null,'bbg-cmd');inp.id='bbg-cmd';inp.autocomplete='off';inp.spellcheck=false;inp.setAttribute('autocapitalize','characters');inp.setAttribute('aria-label','Linha de comando');inp.placeholder='Buscar ativo, função ou comando… Ctrl+K';inp.setAttribute('list','bbg-lista-cmd');
    const go=el('button','GO','bbg-go');go.type='submit';f.append(inp,go);k.append(f);
@@ -246,7 +248,8 @@
 
  doc.addEventListener('click',e=>{
   if(menu&&!e.target.closest?.('#bbg-menu,#bbg-keys,#bbg-mobile'))fechaMenu();
-  const t=e.target.closest?.('[data-bbg-setor],[data-bbg-item],[data-bbg-fecha],[data-bbg-voltar],[data-bbg-cheia],[data-bbg-dens],[data-bbg-win],[data-bbg-copy],[data-bbg-ws],[data-bbg-aurea]');if(!t)return;
+  const t=e.target.closest?.('[data-bbg-categories-toggle],[data-bbg-setor],[data-bbg-item],[data-bbg-fecha],[data-bbg-voltar],[data-bbg-cheia],[data-bbg-dens],[data-bbg-win],[data-bbg-copy],[data-bbg-ws],[data-bbg-aurea]');if(!t)return;
+  if(t.dataset.bbgCategoriesToggle){const open=t.getAttribute('aria-expanded')==='true';t.setAttribute('aria-expanded',String(!open));if(open&&menu)fechaMenu();return;}
   if(t.dataset.bbgSetor!=null){const i=+t.dataset.bbgSetor;menu&&menu.setor===i?fechaMenu():menuSetor(i)}
   else if(t.dataset.bbgItem!=null){const it=menu?.itens[+t.dataset.bbgItem];if(it)roda(it.code)}
   else if(t.dataset.bbgFecha)fechaMenu();
