@@ -360,7 +360,7 @@ async function main(){
   throw Error('Snapshot de saída incompleto; não alterar nenhum mercado');
  for(const [m,d] of [['BR',bFinal],['US',uFinal]]){
   fs.writeFileSync(path.join(output,m+'.json'),JSON.stringify(d));
-  if(fs.statSync(path.join(output,m+'.json')).size>1800000)throw Error('Snapshot maior que a borda: '+m);
+  if(fs.statSync(path.join(output,m+'.json')).size>3000000)throw Error('Snapshot maior que a borda: '+m);
  }
  const status={processedAt:new Date().toISOString(),mode,records:{BR:bFinal.universe_rows.length,US:uFinal.universe_rows.length},
   changed:{BR:changedBR,US:changedUS},metrics,

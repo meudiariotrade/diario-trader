@@ -66,7 +66,7 @@ export async function refreshMarket(market,env,fetcher=fetch){
  const res=await fetcher(ORIGIN+market+'.json',{
   method:'GET',headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(18000)});
  if(!res.ok)throw Error('Origem de '+market+' HTTP '+res.status);
- const body=await res.text();if(body.length>1800000)throw Error('Snapshot acima de 1.8MB');
+ const body=await res.text();if(body.length>3000000)throw Error('Snapshot acima de 3MB');
  let data;try{data=JSON.parse(body)}catch{throw Error('Resposta não JSON')}
  if(data?.ok!==true||data?.market!==market||data?.universe_complete!==true||data?.pipeline_origin!=='github-actions-public'||
    !Array.isArray(data.universe_rows)||!data.universe_rows.length||!Array.isArray(data.rows)||
