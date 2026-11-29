@@ -251,7 +251,7 @@ function svg(){
   const plotEl=doc.querySelector('#v421-gp .gp-plot');
   const mobile=g(()=>tab,'')==='term'&&root.matchMedia?.('(max-width: 860px)').matches;
   const W=Math.max(mobile?280:720,Math.round(plotEl?.clientWidth||(mobile?360:980)));
-  const H=Math.max(doc.documentElement.classList.contains('terminal-window')?220:360,Math.round(plotEl?.clientHeight||440));
+  const H=Math.max(mobile?250:doc.documentElement.classList.contains('terminal-window')?220:360,Math.round(plotEl?.clientHeight||440));
   const L=mobile&&!st.b?8:56,R=62,T=14,Bm=34;const cw=W-L-R,chh=H-T-Bm;
   if(A.length<2){
     const e=errOf(st.a,iv);const login=/conta|login|401/i.test(e)||g(()=>!SESS,false);
