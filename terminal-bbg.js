@@ -215,7 +215,12 @@
 
  /* ---------- montagem ---------- */
  let fila=false,autoGpDone=false;
- let wasTerminal=false;
+ let wasTerminal=false,validationLoad=null;
+ function loadClassicValidation(trm){
+  if(validationLoad||!trm?.querySelector('#trgrid')||!root.DiarioChunks?.load)return;
+  if(!doc.body.classList.contains('tf413-advanced')&&root.DIARIO_V428?.page!=='WORKSPACES'&&!root.DIARIO_DEMO)return;
+  validationLoad=root.DiarioChunks.load('validacao-terminal.js').catch(()=>{validationLoad=null});
+ }
  function monta(){
   fila=false;registra();
   const on=noTerminal(),a=app(),trm=on?a?.querySelector('.trm'):null;
@@ -228,6 +233,7 @@
   if(doc.body.classList.contains('tpro-clean-chrome')!==clean)doc.body.classList.toggle('tpro-clean-chrome',clean);
   if(!trm){if(menu){menu=null;doc.getElementById('bbg-menu')?.remove()}return}
   if(!trm.classList.contains('bbg'))trm.classList.add('bbg');
+  loadClassicValidation(trm);
   teclas(trm);if(mobile){trm.querySelector('#bbg-status')?.remove();if(menu)fechaMenu()}else{status(trm);if(menu&&!doc.getElementById('bbg-menu'))desenhaMenu()}
   // Seção 7: Ao abrir o Terminal (fora de demo/testes), iniciar diretamente em Gráfico Pro (GP)
   if(clean&&!autoGpDone&&root.DIARIO_V428){

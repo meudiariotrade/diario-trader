@@ -62,3 +62,17 @@ test('v1103: menu e barra do Terminal não agendam frames em outras abas',async(
   Object.values(renders).forEach(fn=>fn());await Promise.resolve();assert.equal(frames.length,0);
  }finally{dom.window.close()}
 });
+
+test('v1104: validação clássica carrega uma vez sob demanda e permanece no cache offline',()=>{
+ const html=read('src/index.html'),sw=read('src/service-worker.js'),source=read('terminal-bbg.js');
+ assert.doesNotMatch(html,/<script[^>]+src="validacao-terminal\.js/);
+ assert.match(sw,/"validacao-terminal\.js"/);
+ const start=source.indexOf(' let wasTerminal=false,validationLoad=null;'),end=source.indexOf(' function monta(){',start);
+ assert(start>=0&&end>start);
+ const loads=[],classes=new Set(),ctx=vm.createContext({doc:{body:{classList:{contains:k=>classes.has(k)}}},root:{DIARIO_V428:{page:'GP'},DiarioChunks:{load:file=>{loads.push(file);return Promise.resolve()}}}});
+ vm.runInContext(source.slice(start,end)+'\nthis.load=loadClassicValidation;',ctx);
+ const grid={querySelector:()=>({})};
+ ctx.load(grid);assert.equal(loads.length,0);
+ classes.add('tf413-advanced');ctx.load({querySelector:()=>null});assert.equal(loads.length,0);
+ ctx.load(grid);ctx.load(grid);assert.deepEqual(loads,['validacao-terminal.js']);
+});

@@ -274,7 +274,7 @@ function handleInput(e){
  const t=e.target;if(t.id==='dtval-search'){search=t.value;const p=t.selectionStart;paint();const n=overlay.querySelector('#dtval-search');n?.focus();n?.setSelectionRange(p,p);}
 }
 function attachEntry(){
- if(d.querySelector('.dtval-open'))return;
+ if(!d.body.classList.contains('trmon')||d.querySelector('.dtval-open'))return;
  const panel=d.querySelector('#trgrid');
  if(!panel||!panel.parentElement)return;
  const b=d.createElement('button');b.type='button';b.className='dtval-open';b.textContent='☑ Testes e validação do Terminal';
@@ -282,7 +282,7 @@ function attachEntry(){
  panel.parentElement.insertBefore(b,panel);
 }
 let frame=false;
-function schedule(){if(frame)return;frame=true;w.requestAnimationFrame(()=>{frame=false;attachEntry();});}
+function schedule(){if(frame||!d.body.classList.contains('trmon'))return;frame=true;w.requestAnimationFrame(()=>{frame=false;if(d.body.classList.contains('trmon'))attachEntry();});}
 function init(){
  attachEntry();
  // Registra apenas gestos recentes para preencher o relato; jamais bloqueia arrastos reais.
