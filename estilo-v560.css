@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 bf28ca729bbf498ef4f03eeeda93f841721b88389d7973902741d65c6b547b1c */
+/* Gerado de src/app-theme.css · SHA256 fc765b82fed83471d50e4c49ae07aaa3f0364edbf22c44cc2fff010ffd88f08c */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -8951,3 +8951,11 @@ html:root body #app[data-tela="imposto"] h2{
 #v421-gp .gp-draw-selection-actions{display:flex;flex-wrap:wrap;gap:4px}
 @media(min-width:861px){#v421-gp .gp-pro-stage>.gp-pro-tools .gp-draw-list{max-height:90px}#v421-gp .gp-pro-stage>.gp-pro-tools .gp-draw-list button{font-size:9px;overflow-wrap:anywhere}}
 @media(max-width:860px){html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-popover .gp-pro-tools>.gp-draw-list>button{width:100%!important;min-height:36px!important}}
+
+/* v1125: escalas independentes e cursor dos subgráficos. */
+#v421-gp .gp-cross-price rect{fill:#374151;stroke:none}
+#v421-gp .gp-cross-price text{font:600 10px system-ui;fill:#fff;stroke:none}
+#v421-gp .gp-sub-cross{stroke:#aab5c3;stroke-width:1;stroke-dasharray:3 3;pointer-events:none;vector-effect:non-scaling-stroke}
+#v421-gp .gp-cross{pointer-events:none}
+#v421-gp .gp-ax{cursor:ns-resize}
+#v421-gp .gp-mband{cursor:ew-resize}
