@@ -248,8 +248,8 @@
   const sideTab=()=>SIDE_TABS.some(([k])=>k===pref.topSideTab)?pref.topSideTab:'noticias';
   const sideWidth=()=>[240,290,360,420].includes(Number(pref.sideWidth))?Number(pref.sideWidth):290;
   function safeNewsUrl(value){try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}}
-  function renderSideHtml(sym,bars){
-    const selected=sideTab();let body='';
+  function renderSideHtml(sym,bars,onlyBody){
+    const selected=onlyBody||sideTab();let body='';
     if(selected==='monitor'){
       body='<p class="gp-muted">Cotações disponíveis no app; sem garantia de tempo real.</p><table class="gp-mon-tbl"><thead><tr><th>Ativo</th><th class="num">Último</th><th class="num">Var. %</th></tr></thead><tbody>'+MONITOR_BASE.map(([tk,nm])=>{
         const q=quoteOf(tk),cl=q.chg==null?'':q.chg>=0?'up':'dn';
@@ -268,7 +268,10 @@
       const list=(g(()=>root.S?.ax?.alpx,[])||[]).filter(a=>!a.fired).slice(-6).reverse();
       body='<div class="gp-al-box"><button type="button" class="gp-btn" data-gpp-cmd="ALRT">Abrir central de alertas</button>'+ (list.map(a=>'<div class="gp-al-row"><b>'+E(a.c||a.s)+'</b><span>'+E(a.op)+' '+nf(a.v)+'</span></div>').join('')||'<p class="gp-muted">Nenhum alerta ativo disponível.</p>')+'</div>';
     }
-    return '<aside class="gp-ctx-side gp-side-single" aria-label="Painel lateral contextual"><div class="gp-side-head"><b>'+E(sym)+'</b><label class="gp-side-size">Largura <select data-gpp-width aria-label="Largura do painel lateral">'+[240,290,360,420].map(n=>'<option value="'+n+'"'+(sideWidth()===n?' selected':'')+'>'+n+' px</option>').join('')+'</select></label><button type="button" class="gp-side-x" data-gpp-toggle="sideOpen" aria-label="Recolher lateral">×</button></div><div class="gp-ctx-tabs">'+SIDE_TABS.map(([k,l])=>'<button type="button" class="'+(selected===k?'on':'')+'" aria-pressed="'+(selected===k)+'" data-gpp-topside="'+k+'">'+l+'</button>').join('')+'</div><section class="gp-scard gp-side-content" data-gpp-side-view="'+selected+'"><div class="gp-scard-body gp-side-scroll">'+body+'</div></section></aside>';
+    if(onlyBody)return body;
+    const desktop=doc.body.classList.contains('tpro-clean-chrome')&&!doc.body.classList.contains('tpro-mobile');
+    const extras=desktop?['monitor','noticias','aurea'].filter(k=>k!==selected).map(k=>'<section class="gp-scard gp-side-extra"><h3 class="gp-scard-tit">'+E(k==='monitor'?'Monitor':k==='noticias'?'Notícias · '+sym:'Áurea · Contexto do ativo')+'</h3><div class="gp-scard-body">'+renderSideHtml(sym,bars,k)+'</div></section>').join(''):'';
+    return '<aside class="gp-ctx-side gp-side-single" aria-label="Painel lateral contextual"><div class="gp-side-head"><b>'+E(sym)+'</b><label class="gp-side-size">Largura <select data-gpp-width aria-label="Largura do painel lateral">'+[240,290,360,420].map(n=>'<option value="'+n+'"'+(sideWidth()===n?' selected':'')+'>'+n+' px</option>').join('')+'</select></label><button type="button" class="gp-side-x" data-gpp-toggle="sideOpen" aria-label="Recolher lateral">×</button></div><div class="gp-ctx-tabs">'+SIDE_TABS.map(([k,l])=>'<button type="button" class="'+(selected===k?'on':'')+'" aria-pressed="'+(selected===k)+'" data-gpp-topside="'+k+'">'+l+'</button>').join('')+'</div><section class="gp-scard gp-side-content" data-gpp-side-view="'+selected+'"><div class="gp-scard-body gp-side-scroll">'+body+'</div></section>'+extras+'</aside>';
   }
 
   // Somente snapshot local já utilizado pela ficha. Sem fetch, polling ou novas fontes.
@@ -377,33 +380,59 @@
   }
 
   // Move os controles originais para gavetas no mobile; não clona botões nem gráficos.
+  let mobileSheet='';
   function mobileControls(gp,bar,stage){
     const mobile=doc.body.classList.contains('tpro-mobile');
     let wrap=gp.querySelector('.gp-mobile-controls');
     const selectors=['.gp-bar1','.gp-bar2','.gp-bar3','.gp-navigation','.gp-pro-bar'];
     if(!mobile){
-      if(wrap){const asset=wrap.querySelector('.gp-a'),freq=wrap.querySelector('.gp-freq');wrap.querySelector('.gp-mobile-asset-anchor')?.replaceWith(asset);wrap.querySelector('.gp-mobile-freq-anchor')?.replaceWith(freq);for(const sel of selectors){const n=wrap.querySelector(sel);if(n)wrap.before(n)}const tools=wrap.querySelector('.gp-pro-tools');if(tools)stage.prepend(tools);wrap.remove()}
+      if(wrap){const asset=wrap.querySelector('.gp-a'),freq=wrap.querySelector('.gp-freq'),periods=wrap.querySelector('.gp-per');if(asset)wrap.querySelector('.gp-mobile-asset-anchor')?.replaceWith(asset);if(freq)wrap.querySelector('.gp-mobile-freq-anchor')?.replaceWith(freq);if(periods)wrap.querySelector('.gp-mobile-per-anchor')?.replaceWith(periods);for(const sel of selectors){const n=wrap.querySelector(sel);if(n)wrap.before(n)}const tools=wrap.querySelector('.gp-pro-tools');if(tools)stage.prepend(tools);wrap.remove()}
+      gp.querySelector('.gp-mobile-dock')?.remove();mobileSheet='';delete gp.dataset.gpSheet;
+      if(doc.body.classList.contains('tpro-clean-chrome')&&!gp.querySelector('.gp-desktop-more')){
+        const more=doc.createElement('details');more.className='gp-desktop-more';
+        const summary=doc.createElement('summary');summary.textContent='Comparar · Ajustes';more.append(summary);
+        const compare=gp.querySelector('.gp-bar3'),nav=gp.querySelector('.gp-navigation');
+        if(compare)more.append(compare);if(nav)more.append(nav);bar.after(more);
+      }
       return;
     }
     if(!wrap){
+      const more=gp.querySelector('.gp-desktop-more');if(more){for(const sel of ['.gp-bar3','.gp-navigation']){const n=more.querySelector(sel);if(n)more.before(n)}more.remove()}
       wrap=doc.createElement('div');wrap.className='gp-mobile-controls';
       const compact=doc.createElement('div');compact.className='gp-mobile-primary';
       const asset=gp.querySelector('.gp-bar1 .gp-a');const freq=gp.querySelector('.gp-bar2 .gp-freq');
       // Guardar os pais para restaurar o desktop ao redimensionar.
       if(asset){const marker=doc.createElement('span');marker.className='gp-mobile-asset-anchor';asset.before(marker);compact.append(asset)}
       if(freq){const marker=doc.createElement('span');marker.className='gp-mobile-freq-anchor';freq.before(marker);compact.append(freq)}
-      const full=doc.createElement('button');full.type='button';full.dataset.gp='full';full.className='gp-mobile-full';full.setAttribute('aria-label','Tela cheia');full.title='Tela cheia';full.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg>';compact.append(full);wrap.append(compact);
+      const quote=doc.createElement('div');quote.className='gp-mobile-quote';quote.setAttribute('aria-label','Cotação do ativo');compact.append(quote);
+      const full=doc.createElement('button');full.type='button';full.dataset.gp='full';full.className='gp-mobile-full';full.setAttribute('aria-label','Tela cheia');full.title='Tela cheia';full.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg>';wrap.append(compact);
       const grid=doc.createElement('div');grid.className='gp-mobile-actions';
+      const periods=gp.querySelector('.gp-bar2 .gp-per');
+      if(periods){const marker=doc.createElement('span');marker.className='gp-mobile-per-anchor';periods.before(marker);grid.append(periods)}
+      // Frequência continua acessível dentro da gaveta de períodos.
+      if(freq)gp.querySelector('.gp-bar2')?.append(freq);
       const glyphs={period:'<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v6m8-6v6M4 11h16"/>',chart:'<path d="M3 19h18M6 15V9m6 6V4m6 10V7"/><path d="M4 11h4v3H4zm6-4h4v5h-4zm6 2h4v3h-4z"/>',ind:'<path d="M3 17l5-6 5 3 8-9M3 21h18"/>',draw:'<path d="m4 20 3-7L17 3l4 4-10 10-7 3Zm3-7 4 4m3-11 4 4"/>'};
       const section=(label,key,nodes)=>{const d=doc.createElement('details');d.className='gp-mobile-drawer';d.dataset.gpMobileDrawer=key;const s=doc.createElement('summary');s.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+glyphs[key]+'</svg>';const caption=doc.createElement('span');caption.textContent=label;s.append(caption);d.append(s);for(const n of nodes)if(n)d.append(n);grid.append(d);return d};
       section('Período','period',[gp.querySelector('.gp-bar2')]);
       section('Gráfico','chart',[gp.querySelector('.gp-bar1'),gp.querySelector('.gp-bar3'),gp.querySelector('.gp-navigation')]);
       section('Indicadores','ind',[bar]);
       section('Desenhos','draw',[stage.querySelector('.gp-pro-tools')]);
-      wrap.append(grid);gp.querySelector('.gp-head')?.after(wrap);
+      grid.append(full);wrap.append(grid);gp.querySelector('.gp-head')?.after(wrap);
       grid.addEventListener('toggle',e=>{const d=e.target;if(d.tagName==='DETAILS'&&d.open)for(const other of grid.querySelectorAll('details[open]'))if(other!==d)other.open=false},true);
       grid.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const active=grid.querySelector('details[open]');if(active){active.open=false;active.querySelector('summary')?.focus({preventScroll:true});e.stopPropagation()}});
     }
+    const quote=wrap.querySelector('.gp-mobile-quote');
+    const head=gp.querySelector('.gp-head'),px=head?.querySelector('.gp-px'),chg=head?.querySelector('.gp-ch');
+    const quoteHtml='<b>'+E(px?.textContent||'—')+'</b><small class="'+(chg?.classList.contains('up')?'up':chg?.classList.contains('dn')?'dn':'')+'">'+E(chg?.textContent||'')+'</small>';
+    if(quote&&quote.dataset.html!==quoteHtml){quote.dataset.html=quoteHtml;quote.innerHTML=quoteHtml}
+    const main=stage.querySelector('.gp-pro-main');
+    if(main&&!main.querySelector('.gp-mobile-dock')){
+      const dock=doc.createElement('div');dock.className='gp-mobile-dock';
+      dock.innerHTML='<button type="button" data-gpp-sheet="menu" aria-label="Menu do Terminal"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu</button><button type="button" data-gpp-sheet="news">Notícias</button><button type="button" data-gpp-sheet="context">Fundamentos</button>';
+      main.querySelector('.gp-pro-bothost')?.before(dock);
+    }
+    gp.dataset.gpSheet=mobileSheet;
+    gp.querySelectorAll('[data-gpp-sheet]').forEach(b=>{const active=b.dataset.gppSheet===mobileSheet;if(b.getAttribute('aria-expanded')!==String(active))b.setAttribute('aria-expanded',String(active))});
   }
   function sync() {
     queued = false;
@@ -501,9 +530,11 @@
     // 4. Painel Lateral 3-cards e Painel Inferior horizontal
     const sideHost = stage.querySelector('.gp-pro-sidehost');
     const botHost = stage.querySelector('.gp-pro-bothost');
-    stage.classList.toggle('has-side', Boolean(pref.sideOpen));
+    const mobile=doc.body.classList.contains('tpro-mobile');
+    const showSide=mobile?mobileSheet==='news':Boolean(pref.sideOpen);
+    if(stage.classList.contains('has-side')!==showSide)stage.classList.toggle('has-side',showSide);
     stage.style.setProperty('--gp-side-width',sideWidth()+'px');
-    const sideHtml=pref.sideOpen?renderSideHtml(sym,bars):'';
+    const sideHtml=showSide?renderSideHtml(sym,bars):'';
     if(sideHost.dataset.html!==sideHtml){
       const old=sideHost.querySelector('.gp-side-scroll'),prev=old&&sideHost.querySelector('[data-gpp-side-view]')?.dataset.gppSideView===sideTab()?old.scrollTop:0;
       const active=doc.activeElement,focus=active&&sideHost.contains(active)?Array.from(active.attributes).find(a=>a.name.startsWith('data-gpp-')):null;
@@ -521,17 +552,21 @@
   const schedule = () => { if (g(() => tab, '') !== 'term' && !observedPlot) return; if (!queued) { queued = true; requestAnimationFrame(sync); } };
 
   doc.addEventListener('click', e => {
-    const t = e.target?.closest?.('[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-topside],[data-gpp-nfilt],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert],[data-gpp-tool],[data-gpp-drawaction],[data-gpp-fundreload]');
+    const t = e.target?.closest?.('[data-gpp-sheet],[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-topside],[data-gpp-nfilt],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert],[data-gpp-tool],[data-gpp-drawaction],[data-gpp-fundreload]');
     if (!t) return;
     e.preventDefault();
+    if(t.dataset.gppSheet){const key=t.dataset.gppSheet;if(key==='menu'){root.DiarioTerminalInicio?.open?.();return}mobileSheet=mobileSheet===key?'':key;if(mobileSheet==='news')pref.topSideTab='noticias';if(mobileSheet==='context'&&pref.bottomState==='collapsed')pref.bottomState='partial';lastSig='';sync();return;}
     if(t.dataset.gppFundreload){localFund={symbol:'',state:'idle',data:null,token:localFund.token+1};lastSig='';sync();return;}
     if (t.dataset.gppTool) { root.DIARIO_GP421?.drawing?.select?.(t.dataset.gppTool); const drawer=t.closest('details');if(drawer)drawer.open=false;sync(); return; }
     if (t.dataset.gppDrawaction) { root.DIARIO_GP421?.drawing?.action?.(t.dataset.gppDrawaction); sync(); return; }
+    if(t.dataset.gppToggle==='sideOpen'&&doc.body.classList.contains('tpro-mobile')){mobileSheet=mobileSheet==='news'?'':'news';sync();return;}
+    if(t.dataset.gppBottoggle&&doc.body.classList.contains('tpro-mobile')){mobileSheet=mobileSheet==='context'?'':'context';if(mobileSheet&&pref.bottomState==='collapsed')pref.bottomState='partial';lastSig='';sync();return;}
     if (t.dataset.gppToggle) { pref[t.dataset.gppToggle] = !pref[t.dataset.gppToggle]; savePref(); lastSig = ''; sync(); if (t.dataset.gppToggle === 'sideOpen') requestAnimationFrame(() => root.DIARIO_GP421?.paint?.()); return; }
     if (t.dataset.gppBottoggle) { pref.bottomState = pref.bottomState === 'collapsed' ? 'partial' : 'collapsed'; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppTopside && SIDE_TABS.some(([k])=>k===t.dataset.gppTopside)) { pref.topSideTab = t.dataset.gppTopside; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppNfilt) { pref.newsFilter = t.dataset.gppNfilt; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppBottab) { pref.bottomTab = t.dataset.gppBottab; if (pref.bottomState === 'collapsed') pref.bottomState = 'partial'; savePref(); lastSig = ''; sync(); return; }
+    if(t.dataset.gppBotstate==='collapsed'&&doc.body.classList.contains('tpro-mobile'))mobileSheet='';
     if (t.dataset.gppBotstate) { pref.bottomState = t.dataset.gppBotstate; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppPick) { root.DIARIO_V421?.set?.({ a: t.dataset.gppPick }); lastSig = ''; schedule(); return; }
     if (t.dataset.gppCmd) {
