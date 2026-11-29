@@ -113,7 +113,7 @@
  function mount(){
   queued=false;if(!doc.body.classList.contains('trmon'))closePalette();const t=app()?.querySelector('#tf413');if(!t)return;
   if(!watched.has(t)){watched.add(t);new MutationObserver(queue).observe(t,{attributes:true,attributeFilter:['class']})}
-  if(doc.body.classList.contains('tpro-clean-chrome')){t.querySelector('#terminal-inicio')?.remove();t.classList.remove('ti539-start');return;}
+  if(doc.body.classList.contains('tpro-clean-chrome')){t.querySelector('#terminal-inicio')?.remove();if(t.classList.contains('ti539-start'))t.classList.remove('ti539-start');return;}
   let home=t.querySelector('#terminal-inicio');if(!home){home=create();t.querySelector('.tf415-nav')?.after(home)}
   const start=!doc.body.classList.contains('tf413-advanced')&&(t.classList.contains('t428-p-HOME')||!root.DIARIO_V428||root.DIARIO_V428.page==='HOME');
   if(t.classList.contains('ti539-start')!==start)t.classList.toggle('ti539-start',start);
