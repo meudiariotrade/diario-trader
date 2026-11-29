@@ -105,3 +105,4 @@ test('v1127: comandos de gráfico explícitos convergem para o GP sem capturar d
   w.document.body.classList.remove('trmon');w.tab='home';w.trRoda('PETR4 G');assert.equal(legacy.at(-1),'PETR4 G');
  }finally{dom.window.close()}
 });
+

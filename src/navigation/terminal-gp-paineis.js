@@ -13,13 +13,15 @@
   const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nf = (v, d = 2) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }));
   const fmtVol = v => {
+    if(v==null)return '—';
     const n = Number(v);
     if (!Number.isFinite(n)) return '—';
     const a = Math.abs(n);
+    if (a >= 1e12) return (n / 1e12).toFixed(2).replace('.', ',') + 'T';
     if (a >= 1e9) return (n / 1e9).toFixed(2).replace('.', ',') + 'B';
     if (a >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + 'M';
     if (a >= 1e3) return (n / 1e3).toFixed(1).replace('.', ',') + 'K';
-    return Math.round(n).toLocaleString('pt-BR');
+    return n.toLocaleString('pt-BR',{maximumFractionDigits:a<1?6:2});
   };
   const g = (fn, fb) => { try { const v = fn(); return v === undefined ? fb : v; } catch { return fb; } };
 
@@ -124,10 +126,11 @@
   }
 
   function computeObv(bars) {
+    if(!bars.every(b=>Number.isFinite(b[4])&&Number.isFinite(b[5])&&b[5]>=0))return new Array(bars.length).fill(null);
     const out = new Array(bars.length).fill(0);
     let acc = 0;
     for (let i = 1; i < bars.length; i++) {
-      const vol = Number(bars[i][5]) || 0;
+      const vol = bars[i][5];
       if (bars[i][4] > bars[i - 1][4]) acc += vol;
       else if (bars[i][4] < bars[i - 1][4]) acc -= vol;
       out[i] = acc;
@@ -164,37 +167,44 @@
     const sp = mx - mn || 1;
     const xAt = i => padL + i * (opts.geometry.step || cw / Math.max(1, slice.length - 1));
     const yAt = v => 10 + ((mx - v) / sp) * (H - 18);
-    let path = '';
+    let path = '', pen=false;
     for (let i = 0; i < slice.length; i++) {
       const v = slice[i];
-      if (v == null || !Number.isFinite(v)) continue;
-      path += (path ? 'L' : 'M') + xAt(i).toFixed(1) + ',' + yAt(v).toFixed(1);
+      if (v == null || !Number.isFinite(v)){pen=false;continue;}
+      path += (pen ? 'L' : 'M') + xAt(i).toFixed(1) + ',' + yAt(v).toFixed(1);pen=true;
     }
-    const last = valid[valid.length - 1];
+    const last = slice.at(-1);
     const lbl = opts.fmt ? opts.fmt(last) : nf(last, 1);
-    const ly = Math.max(12, Math.min(H - 10, yAt(last)));
+    const ly = Number.isFinite(last)?Math.max(12, Math.min(H - 10, yAt(last))):24;
     const refs = (opts.refs || []).map(r => `<line x1="${padL}" x2="${W - padR}" y1="${yAt(r).toFixed(1)}" y2="${yAt(r).toFixed(1)}" stroke="#262C3A" stroke-dasharray="3 3"/>`).join('');
     return `<div class="gp-sub-card"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="${E(title)}">${refs}<path d="${path}" fill="none" stroke="${opts.color}" stroke-width="1.5"/><text x="8" y="13" fill="#CBD5E1" font-size="10.5" font-weight="600">${E(title)}  <tspan fill="${opts.color}">${E(lbl)}</tspan></text><rect x="${W - padR + 2}" y="${(ly - 8).toFixed(1)}" width="${padR - 6}" height="16" rx="3" fill="${opts.color}"/><text x="${W - padR + 6}" y="${(ly + 3.5).toFixed(1)}" fill="#0A0C10" font-size="9.5" font-weight="800">${E(lbl)}</text></svg></div>`;
   }
 
+  function volumePresentation(bars,geometry){
+    const kind=geometry?.volume?.kind||'raw',currency=geometry?.volume?.currency||'';
+    const source=Array.isArray(geometry?.volumeValues)&&geometry.volumeValues.length===bars.length?geometry.volumeValues:bars.map(b=>b[5]);
+    const vals=source.map(v=>Number.isFinite(v)&&v>=0?v:null);
+    const financial=kind==='quote'||kind==='estimate';
+    const title=kind==='estimate'?'Volume Financeiro estim.':kind==='quote'?'Volume Financeiro':'Volume';
+    return {vals,title,aria:financial?'Volume financeiro':'Volume',currency,estimated:kind==='estimate'};
+  }
   function renderVolSubchart(bars, geometry) {
     const slice = bars;
     if (slice.length < 3) return '';
-    /* v1109: no celular, Volume Financeiro (quantidade × fechamento), como nas referências. */
-    const fin = doc.body.classList.contains('tpro-mobile');
-    const vols = slice.map(b => (Number(b[5]) || 0) * (fin ? (Number(b[4]) || 0) : 1));
-    const mx = Math.max(...vols);
+    const view=volumePresentation(slice,geometry),vols=view.vals;
+    const mx = Math.max(0,...vols.filter(Number.isFinite));
     if (mx <= 0) return '';
     const W = geometry.width, H = 64, padL = geometry.left, padR = geometry.right, cw = W - padL - padR;
     const bw = geometry.step || cw / Math.max(1,slice.length - 1);
     const rects = slice.map((b, i) => {
+      if(vols[i]==null)return '';
       const h = (vols[i] / mx) * (H - 16);
       const up = b[4] >= b[1];
       return `<rect x="${(padL + i * bw - Math.min(14,bw * 0.68)/2).toFixed(1)}" y="${(H - 4 - h).toFixed(1)}" width="${Math.min(14,bw * 0.68).toFixed(1)}" height="${h.toFixed(1)}" fill="${up ? '#10B981' : '#EF4444'}" opacity="0.72"/>`;
     }).join('');
     const lastV = vols[vols.length - 1];
-    const lbl = fin ? Math.round(lastV).toLocaleString('pt-BR') : fmtVol(lastV);
-    return `<div class="gp-sub-card"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="${fin ? 'Volume financeiro' : 'Volume'}">${rects}<text x="8" y="13" fill="#CBD5E1" font-size="10.5" font-weight="600">${fin ? 'Volume Financeiro' : 'Volume'}  <tspan fill="#10B981">${E(lbl)}</tspan></text><rect x="${W - padR + 2}" y="24" width="${padR - 6}" height="16" rx="3" fill="#10B981"/><text x="${W - padR + 6}" y="35.5" fill="#0A0C10" font-size="9.5" font-weight="800">${E(lbl)}</text></svg></div>`;
+    const lbl = fmtVol(lastV);const full=lastV==null?'—':lastV.toLocaleString('pt-BR',{maximumFractionDigits:6});
+    return `<div class="gp-sub-card"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="${view.aria}"><title>${E(view.title+(view.currency?' · '+view.currency:'')+' · '+full+(view.estimated?' (fechamento × quantidade)':''))}</title>${rects}<text x="8" y="13" fill="#CBD5E1" font-size="10.5" font-weight="600">${E(view.title+(view.currency?' · '+view.currency:''))}  <tspan fill="#10B981">${E(lbl)}</tspan></text><rect x="${W - padR + 2}" y="24" width="${padR - 6}" height="16" rx="3" fill="#10B981"/><text x="${W - padR + 6}" y="35.5" fill="#0A0C10" font-size="9.5" font-weight="800">${E(lbl)}</text></svg></div>`;
   }
 
   function getContextualNews(sym) {
@@ -536,7 +546,7 @@
       const end=start+visible.length;
       const hasVolume=!geometry.isEconomic && visible.some(b=>Number.isFinite(b[5])&&b[5]>0);
       const validVolume=hasVolume && history.every(b=>Number.isFinite(b[5])&&b[5]>=0);
-      if(pref.obv && validVolume)subHtml+=renderLineSubchart('OBV',computeObv(history).slice(start,end),{geometry,color:'#D4A017',fmt:fmtVol});
+      if(pref.obv && validVolume)subHtml+=renderLineSubchart(geometry.volume?.kind==='quote'?'OBV financeiro':'OBV',computeObv(history).slice(start,end),{geometry,color:'#D4A017',fmt:fmtVol});
       if(pref.vol && hasVolume)subHtml+=renderVolSubchart(visible,geometry);
       if(pref.rsi && history.length>=15)subHtml+=renderLineSubchart('RSI(14)',computeRsi(history).slice(start,end),{geometry,color:'#60A5FA',fixedMin:0,fixedMax:100,refs:[70,30]});
       if((pref.obv||pref.vol)&&!hasVolume)subHtml+='<p class="gp-muted">Volume indisponível para este ativo/período.</p>';
@@ -652,7 +662,7 @@
   root.matchMedia?.('(max-width: 860px)').addEventListener?.('change',schedule);
   root.DiarioColorLink?.registrar?.('gp-paineis', { nome: 'Gráfico Terminal', aplicar(tk) { if (g(() => tab, '') === 'term' && tk) { root.DIARIO_V421?.set?.({ a: tk }); lastSig = ''; schedule(); } } });
 
-  const api = Object.freeze({ VERSION: 'v1094', sync, classifyAsset, bottomTabsForClass, TEMPLATES, computeObv, computeRsi });
+  const api = Object.freeze({ VERSION: 'v1094', sync, classifyAsset, bottomTabsForClass, TEMPLATES, computeObv, computeRsi, volumePresentation, fmtVol });
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DiarioTerminalGpPaineis = api;
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : {});
