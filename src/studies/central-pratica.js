@@ -329,7 +329,7 @@ function vistaEstudio(){
   '<div class="ca-card"><small>IMAGEM, GRÁFICO OU PRINT (OPCIONAL)</small><div class="cp-anexo-row"><label class="cp-anexo"><input type="file" accept="image/png,image/jpeg,image/webp" data-cp-imagem="1"><span>'+ic('baixar',16)+(ST.imagem?' Trocar imagem':' Anexar imagem')+'</span></label><small class="ca-nota">A IA lê só o que estiver legível (textos, eixos, números) e não inventa valores.</small></div>'+(ST.imagem?'<div class="cp-thumb"><img src="'+ST.imagem+'" alt="Imagem anexada"><button type="button" data-cp-tirar-img="1">Remover</button></div>':'')+'</div>'+
   '<button type="button" class="ca-btn-prim cp-gerar" data-cp-gerar="1">'+ic('ok',16)+(ST.modo==='publicacao'?' Criar publicação':' Criar material')+'</button>'+
   '<p class="ca-nota">Cada material inclui resumo, slides, mapa mental, flashcards e questionário; o formato escolhido recebe prioridade. A imagem anexada é reduzida no aparelho antes do envio e não é guardada.</p>';
- else if(ST.secao==='academia')corpo=w.DiarioAcademiaMercado?.painel(owner(),ST.academia)||'<p class="ca-nota">Academia indisponível.</p>';
+ else if(ST.secao==='academia')corpo=(ST.academia.aula?'<div class="ca-card"><small>NÍVEL DO MATERIAL A GERAR</small>'+nivelSel()+'</div>':'')+(w.DiarioAcademiaMercado?.painel(owner(),ST.academia)||'<p class="ca-nota">Academia indisponível.</p>');
  else if(ST.secao==='livros'){
   if(!ST.obras&&!ST.carregando)setTimeout(()=>carregarObras(),0);
   corpo='<p class="ca-nota">As aulas usam somente os trechos que você importou no Cérebro IA. Cadastre o sumário de cada livro (um capítulo por linha) para gerar uma aula por capítulo. Nada é inventado; se faltar material, a aula diz o que não cobre.</p>'+
