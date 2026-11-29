@@ -63,3 +63,14 @@ test('v1058 Etapa 05: integração no bundle, index.html, tecnico-pdf.js e tecni
  assert.match(ui,/data-tech-liv-pdf=/);
  assert.doesNotMatch(ui,/Feed local Profit\/Finnhub\/Binance/);
 });
+
+test('Histórico sem volume preserva a estrutura de preço e identifica a ausência de OBV',()=>{
+ const candles=sampleCandles(90).map(({v,...bar})=>bar);
+ const bundle=G.renderAll({ticker:'IBOV',candles});
+ assert.equal(bundle.central.ok,true);
+ assert.equal(bundle.central.preco,candles.at(-1).c);
+ assert.match(bundle.synthesis.obvResumo,/OBV indisponível/);
+ assert.match(bundle.charts[0].reading,/não há dados de volume/);
+ assert.ok(bundle.synthesis.cenarios.comprador);
+ assert.ok(bundle.synthesis.cenarios.vendedor);
+});

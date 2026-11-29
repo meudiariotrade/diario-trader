@@ -16,6 +16,7 @@
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const ok=v=>typeof v==='number'&&Number.isFinite(v);
  const pos=v=>ok(v)&&v>0;
+ const hasVolume=bars=>bars.some(b=>b.v>0);
  const fmt=(v,d=2)=>ok(v)?Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:Math.abs(v)<2&&d<4?4:d}):'N/D';
 
  function normalizeBars(raw){
@@ -27,7 +28,7 @@
    if(t<1e11)t*=1000;
    const o=Number(a?row[1]:row?.o??row?.open),h=Number(a?row[2]:row?.h??row?.high),
     l=Number(a?row[3]:row?.l??row?.low),c=Number(a?row[4]:row?.c??row?.close),
-    v=Number(a?row[5]:row?.v??row?.volume);
+    v=Number((a?row[5]:row?.v??row?.volume)??0);
    if(![t,o,h,l,c,v].every(ok)||t<=0||o<=0||c<=0||l<=0||h<Math.max(o,c,l)||l>Math.min(o,c,h)||v<0)continue;
    out.push({t,o,h,l,c,v});
   }
@@ -321,7 +322,8 @@
    ?sellSide.fib.retracement.defenseZone[1]
    :resTrigger;
   const obvBuy=!!buySide?.metrics?.obvConfirmed,obvSell=!!sellSide?.metrics?.obvConfirmed;
-  const obvResumo=obvBuy&&!obvSell?'OBV apoia a pressão compradora (sem equivaler isoladamente a prova de fluxo institucional)'
+  const obvResumo=!hasVolume(candles)?'OBV indisponível neste histórico'
+   :obvBuy&&!obvSell?'OBV apoia a pressão compradora (sem equivaler isoladamente a prova de fluxo institucional)'
    :obvSell&&!obvBuy?'OBV antecipa/confirma pressão vendedora (sem equivaler isoladamente a prova de fluxo institucional)'
    :'OBV neutro ou divergente nos dois sentidos, exigindo confirmação do preço por fechamento';
   const rvol=pos(met.rvol)?met.rvol:calcRvol(candles);
@@ -376,12 +378,14 @@
    const rvol=pos(met.rvol)?met.rvol:calcRvol(candles);
    const rvolPart=pos(rvol)?` O volume relativo está em ${fmt(rvol,2)}x a média de 20 barras.`:'';
    const obvBuy=!!both?.buy?.metrics?.obvConfirmed,obvSell=!!both?.sell?.metrics?.obvConfirmed;
-   const obvTxt=obvSell&&!obvBuy?'o OBV pressiona para baixo e pode antecipar perda de suporte, sem provar isoladamente fluxo institucional'
+   const volumeAvailable=hasVolume(candles);
+   const obvTxt=!volumeAvailable?'não há dados de volume para avaliar o OBV'
+    :obvSell&&!obvBuy?'o OBV pressiona para baixo e pode antecipar perda de suporte, sem provar isoladamente fluxo institucional'
     :obvBuy&&!obvSell?'o OBV acompanha a pressão compradora, sem provar isoladamente fluxo institucional'
     :'o OBV segue sem rompimento decisivo e pede confirmação do preço';
    return `${ticker} fechou em ${fmt(close)}, ${pos20} e ${pos200}, com MM50 em ${fmt(met.sma50)} e IFR14 em ${fmt(met.rsi14,1)}.${sem}${rvolPart} `+
     `Na leitura combinada de tendência e volume, ${frac.summary?.toLowerCase()||'o alinhamento segue em avaliação'} e ${obvTxt}. `+
-    `Isso define o terreno bilateral: sustentação acima da MM20 preserva o ritmo comprador, enquanto perda da MM20 com OBV cedendo aumenta a chance de aceleração vendedora. `+
+    `Isso define o terreno bilateral: sustentação acima da MM20 preserva o ritmo comprador, enquanto perda da MM20${volumeAvailable?' com OBV cedendo':''} aumenta a chance de aceleração vendedora. `+
     `Confirmação compradora exige fechamento firme acima da média curta; invalidação do lado comprador e gatilho de pressão vendedora passam pela perda das médias com aumento de volume.`;
   }
   if(kind==='retracement'){
@@ -549,17 +553,20 @@
    });
    if(pos(x.metrics?.sma10w))hLine(x.metrics.sma10w,'MM10 Sem','#0EA5E9',true);
    if(pos(x.metrics?.sma40w))hLine(x.metrics.sma40w,'MM40 Sem','#8B5CF6',true);
-   const obv=obvSeries(candles),obv90=obv.slice(-view.length);
-   const oMin=Math.min(...obv90),oMax=Math.max(...obv90),oSpan=Math.max(1,oMax-oMin);
-   const oy=v=>mapY(v,volTop+28,H-B,oMin-oSpan*0.1,oMax+oSpan*0.1);
-   text('OBV · Fluxo acumulado de volume',L,volTop+18,16,pal.muted);
-   for(let z=0;z<=2;z++){const y=volTop+32+z*(H-B-volTop-36)/2;trace([[L,y],[right,y]],pal.grid,1)}
-   trace(obv90.map((v,i)=>[candlesX(i),oy(v)]),pal.gold,2.6);
-   const prior=obv.slice(-26,-1);
-   if(prior.length){
-    const ref=x.dir===-1?Math.min(...prior):Math.max(...prior);
-    trace([[L,oy(ref)],[right,oy(ref)]],x.metrics?.obvConfirmed?pal.rise:pal.fall,1.5,[7,5]);
-    text(x.metrics?.obvSignal||'OBV',right-6,volTop+18,14,x.metrics?.obvConfirmed?pal.rise:pal.muted,'right',true);
+   if(!hasVolume(candles))text('OBV indisponível neste histórico',L,volTop+18,16,pal.muted);
+   else{
+    const obv=obvSeries(candles),obv90=obv.slice(-view.length);
+    const oMin=Math.min(...obv90),oMax=Math.max(...obv90),oSpan=Math.max(1,oMax-oMin);
+    const oy=v=>mapY(v,volTop+28,H-B,oMin-oSpan*0.1,oMax+oSpan*0.1);
+    text('OBV · Fluxo acumulado de volume',L,volTop+18,16,pal.muted);
+    for(let z=0;z<=2;z++){const y=volTop+32+z*(H-B-volTop-36)/2;trace([[L,y],[right,y]],pal.grid,1)}
+    trace(obv90.map((v,i)=>[candlesX(i),oy(v)]),pal.gold,2.6);
+    const prior=obv.slice(-26,-1);
+    if(prior.length){
+     const ref=x.dir===-1?Math.min(...prior):Math.max(...prior);
+     trace([[L,oy(ref)],[right,oy(ref)]],x.metrics?.obvConfirmed?pal.rise:pal.fall,1.5,[7,5]);
+     text(x.metrics?.obvSignal||'OBV',right-6,volTop+18,14,x.metrics?.obvConfirmed?pal.rise:pal.muted,'right',true);
+    }
    }
   }else if(metaDef.kind==='retracement'){
    const r=fib.retracement;
@@ -689,7 +696,7 @@
  }
 
  function renderHtmlPanel(opts){
-  const bundle=renderAll({...opts,theme:opts.theme||'dark'});
+  const bundle=renderAll({...opts,style:opts.style||'line',theme:opts.theme||'dark'});
   const s=bundle.synthesis;
   const chartsHtml=bundle.charts.map(c=>
    '<article class="liv-chart-card" data-liv-chart="'+esc(c.id)+'" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;margin-bottom:12px">'+
@@ -717,7 +724,6 @@
    '<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;margin-top:12px">'+
    '<h5 style="margin:0 0 8px;color:#F59E0B;font-size:12.5px;text-transform:uppercase">Conclusão técnica · os dois lados</h5>'+
    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px">'+side('comprador')+side('vendedor')+'</div>'+
-   '<p style="margin:10px 0 0;font-size:11.5px;color:#64748B">Cenários condicionais calculados dos candles fechados; não são recomendação. Quando faltam dados, o gráfico correspondente informa a limitação.</p>'+
    '</div></section>';
  }
 
