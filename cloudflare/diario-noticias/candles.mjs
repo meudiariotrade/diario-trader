@@ -17,7 +17,8 @@ export function mapa(ativo, sub = '') {
     const base = String(sub || '').toUpperCase().trim() || s.slice(0, 4) + '3';
     return px(base.replace(/F$/, '') + '.SA', `Opção: o gráfico é do ativo-objeto (${base}), não do prêmio da opção.`);
   }
-  if (/^[A-Z]{4}\d{1,2}F?$/.test(s)) return ok(s.replace(/F$/, '') + '.SA');
+  // v1110: B3 com dígito na raiz (ex.: B3SA3) também é ação brasileira.
+  if (/^[A-Z][A-Z0-9]{2}[A-Z]\d{1,2}F?$/.test(s)) return ok(s.replace(/F$/, '') + '.SA');
   const idx = { US30: 'YM=F', DJ30: 'YM=F', NAS100: 'NQ=F', US100: 'NQ=F', USTEC: 'NQ=F', US500: 'ES=F', SPX500: 'ES=F', GER40: '^GDAXI', DE40: '^GDAXI', XAUUSD: 'GC=F', XAGUSD: 'SI=F', USOIL: 'CL=F', WTI: 'CL=F', UKOIL: 'BZ=F' };
   for (const [k, y] of Object.entries(idx)) if (s.startsWith(k)) return ok(y, k.startsWith('XAU') || k.includes('OIL') || k === 'WTI' ? 'Contrato futuro de referência: o preço do CFD pode diferir um pouco.' : 'Índice futuro de referência: o preço do CFD pode diferir um pouco.');
   if (/^(BTC|ETH|SOL|XRP)/.test(s)) return ok(s.slice(0, 3) + '-USD');

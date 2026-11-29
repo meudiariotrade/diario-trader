@@ -13,6 +13,7 @@ on:
       - 'cloudflare/diario-noticias/cotacoes-v954.mjs'
       - 'tests/cotacoes-v954.test.cjs'
       - 'cloudflare/diario-noticias/index.mjs'
+      - 'cloudflare/diario-noticias/candles.mjs'
       - 'cloudflare/diario-noticias/dados-publicos.mjs'
       - 'cloudflare/diario-noticias/sentimento-v964.mjs'
       - 'tests/cloudflare-dados-publicos-v811.test.cjs'
