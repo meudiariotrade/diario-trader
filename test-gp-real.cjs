@@ -45,7 +45,7 @@ async function run(){
  assert.equal(root.querySelector('.gp-navigation + .gp-plot')?.getAttribute('data-gp-plot'),'',
  'Controles ficam imediatamente antes da área plotada');
  assert.deepEqual([...nav.querySelectorAll('[data-gp-nav]')].map(b=>b.dataset.gpNav),
- ['hand','price','time','zin','zout','reset']);
+ ['hand','price','time','zin','zout','reset','auto','latest']);
  assert(root.querySelector('.gp-svg'), 'Gráfico SVG realmente desenhado');
  let current=w.DIARIO_GP421.view();
  assert(current.max>current.count,'Histórico completo permite arrastar para dados anteriores');
@@ -115,6 +115,16 @@ async function run(){
  assert.equal(future.visible.at(-1)[0],series.visible.at(-1)[0],'Margem futura não cria candles');
  assert.equal(future.history.length,future.start+future.visible.length);
  click('reset');assert.equal(w.DIARIO_GP421.view().offset,0);
+ const beforeAxis=w.DIARIO_GP421.view();
+ pointer('pointerdown',490,100,84);pointer('pointermove',490,155,84);pointer('pointerup',490,155,84);
+ assert(w.DIARIO_GP421.view().priceZoom>beforeAxis.priceZoom,'Arrastar eixo de preço altera amplitude');
+ assert.equal(w.DIARIO_GP421.view().count,beforeAxis.count);
+ click('auto');assert.equal(w.DIARIO_GP421.view().priceZoom,1);assert.equal(w.DIARIO_GP421.view().priceShift,0);
+ pointer('pointerdown',180,310,85);pointer('pointermove',270,310,85);pointer('pointerup',270,310,85);
+ assert(w.DIARIO_GP421.view().count<beforeAxis.count,'Arrastar eixo temporal ajusta zoom');
+ const axisCount=w.DIARIO_GP421.view().count;click('latest');
+ assert.equal(w.DIARIO_GP421.view().offset,0);assert.equal(w.DIARIO_GP421.view().count,axisCount);
+ click('reset');
  w.DIARIO_GP421.paint();
  assert(root.querySelector('[data-gp-nav="hand"]'),'Controles persistem após atualizar dados');
  assert.equal(root.querySelectorAll('.gp-navigation').length,1,'Controles não duplicam');
@@ -174,6 +184,13 @@ async function run(){
  assert.equal(root.querySelectorAll('.gp-pro-stage').length,1);
  assert.equal(root.querySelectorAll('.gp-plot').length,1);
  assert(root.querySelector('.gp-pro-subs svg[aria-label="OBV"]'),'OBV real usa a janela do GP');
+ assert(w.DIARIO_GP421.drawing.select('cross'));
+ pointer('pointerdown',200,130,95);
+ assert(!root.querySelector('.gp-cross').hasAttribute('hidden'));
+ assert.equal(root.querySelectorAll('.gp-sub-cross').length,root.querySelectorAll('.gp-pro-subs svg').length);
+ assert(root.querySelector('.gp-cross-price text').textContent);
+ w.DIARIO_GP421.drawing.select('cursor');
+ assert.equal(root.querySelectorAll('.gp-sub-cross').length,0);
  assert(root.querySelector('.gp-pro-subs svg[aria-label="Volume"]'),'Volume real usa a janela do GP');
  assert.equal(root.querySelector('.gp-pro-subs svg').getAttribute('viewBox').split(' ')[2],String(w.DIARIO_GP421.indicatorData().width));
  root.querySelector('[data-gpp-toggle="rsi"]').click();

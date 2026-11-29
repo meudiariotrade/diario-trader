@@ -3530,6 +3530,13 @@ function navZoom(factor,anchor,persist=true){
   gpView.count=next;gpView.fraction=0;
   if(persist)viewStore();
 }
+function navPriceZoom(factor,anchor=.5,persist=true){
+  const old=gpView.priceZoom,next=clip(old*factor,.2,6);
+  gpView.priceShift=clip(gpView.priceShift+(.5-clip(anchor,0,1))*(old-next),-10,10);
+  gpView.priceZoom=next;if(persist)viewStore();
+}
+function navAutoPrice(){gpView.priceZoom=1;gpView.priceShift=0;viewStore()}
+function navLatest(){gpView.offset=0;gpView.fraction=0;viewStore()}
 function navReset(){
   delete savedViews[gpKey()];viewWrite();
   gpView.key='';gpView.offset=0;gpView.count=0;gpView.max=0;
@@ -3676,7 +3683,7 @@ function svg(){
     <rect class="gp-bg" x="${L}" y="${T}" width="${cw}" height="${chh}"/>${grid}${mobile&&!sb?`<g class="gp-wm" aria-hidden="true"><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42).toFixed(1)}" text-anchor="middle" class="gp-wm1">${esc(labelA)} · ${esc(iv==='1d'?(st.freq==='S'?'1S':st.freq==='M'?'1M':'1D'):iv)}</text><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42+26).toFixed(1)}" text-anchor="middle" class="gp-wm2">${esc(root.TraderAssetIdentity?.resolve?.(labelA)?.name||name(labelA))}</text></g>`:''}
     <g class="gp-view-series" clip-path="url(#gp421-plot-clip)">${seriesSvg}${mas}${evg}${drawLayer(lastGeom)}</g>
     <path class="gp-frame" d="M${L} ${T}V${T+chh}H${W-R}V${T}"/>${ax}${xl}${tagR}${tagL}${mobile&&!st.b?'':legend}
-    <g class="gp-cross" hidden><path class="gp-cv" d=""/><path class="gp-ch" d="" stroke="#FF9F1C" stroke-dasharray="3 3" opacity="0.6"/><circle class="gp-cdot" r="3.5" fill="#FF9F1C" stroke="#000" stroke-width="1.2"/><rect class="gp-cbox" rx="3"/><text class="gp-ct"></text></g></svg>`,ok:true};
+    <g class="gp-cross" hidden><path class="gp-cv" d=""/><path class="gp-ch" d="" stroke="#FF9F1C" stroke-dasharray="3 3" opacity="0.6"/><circle class="gp-cdot" r="3.5" fill="#FF9F1C" stroke="#000" stroke-width="1.2"/><rect class="gp-cbox" rx="3"/><text class="gp-ct"></text><g class="gp-cross-price"><rect width="${R-2}" height="18" rx="2"/><text x="${(R-2)/2}" y="12" text-anchor="middle"></text></g></g></svg>`,ok:true};
 }
 function table(){
   const iv=ivOf();const A=resample(cut(bars(st.a,iv))),B=st.b?(isEcon(st.b)?bars(st.b,iv):resample(cut(bars(st.b,iv)))):[];
@@ -3719,6 +3726,8 @@ function shell(){
     <button type="button" data-gp-nav="zin" title="Ampliar o período visível" aria-label="Mais zoom">＋</button>
     <button type="button" data-gp-nav="zout" title="Afastar o gráfico" aria-label="Menos zoom">－</button>
     <button type="button" data-gp-nav="reset" title="Restaurar preço e tempo" aria-label="Restaurar gráfico">⟲</button>
+    <button type="button" data-gp-nav="auto" title="Ajustar escala vertical automaticamente">Auto</button>
+    <button type="button" data-gp-nav="latest" title="Voltar ao último candle sem perder zoom">Último</button>
   </div>
   <div class="gp-plot" data-gp-plot></div>
   <div class="gp-source-warning" data-gp-source-status role="status" aria-live="polite" hidden></div>
@@ -3739,7 +3748,7 @@ function syncControls(el){
 }
 function paint(){
   const el=doc.getElementById('v421-gp');if(!el)return;
-  syncControls(el);
+  cursorClear();syncControls(el);
   el.querySelector('[data-gp-head]').innerHTML=header(st.a);
   const plot=el.querySelector('[data-gp-plot]');
   if(st.table){plot.innerHTML=table();lastGeom=null}else{const r=svg();plot.innerHTML=r.html}
@@ -3799,6 +3808,8 @@ doc.addEventListener('click',e=>{
     if(mode==='zin')navZoom(.75,.5);
     if(mode==='zout')navZoom(1.33,.5);
     if(mode==='reset')navReset();
+    if(mode==='auto')navAutoPrice();
+    if(mode==='latest')navLatest();
     paint();return;
   }
   if(t.dataset.gpRel){st.b=t.dataset.gpRel;if(st.mode==='single')st.mode='dual';save();const m=el.querySelector('[data-gp-relmenu]');m.hidden=true;el.querySelector('[data-gp="rel"]').setAttribute('aria-expanded','false');load(false);return}
@@ -3836,6 +3847,16 @@ let gpDrag=null,gpWheel=null,gpWheelFrame=0,gpGestureFrame=0;
 function cancelGpWheel(){if(gpWheelFrame)root.cancelAnimationFrame?.(gpWheelFrame);gpWheelFrame=0;gpWheel=null}
 const pointOf=e=>({x:e.clientX,y:e.clientY});
 const gapOf=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function gestureRegion(e,rect,G){
+  if(!G||!rect.width||!rect.height)return 'plot';
+  const x=(e.clientX-rect.left)/rect.width*G.W,y=(e.clientY-rect.top)/rect.height*G.H;
+  if(y>=G.T+G.chh&&x>=G.L&&x<=G.W-G.R)return 'time';
+  if(x>=G.W-G.R&&y>=G.T&&y<=G.T+G.chh)return 'price';
+  return 'plot'
+}
+function cursorNotify(x=null){doc.dispatchEvent(new root.CustomEvent('diario:gp-cursor',{detail:{x}}))}
+function cursorClear(){const c=doc.querySelector('#v421-gp .gp-cross');if(c){c.hidden=true;c.setAttribute('hidden','')}cursorNotify()}
+
 // Captura no contêiner estável: o SVG é substituído a cada frame.
 function gestureCancelFrame(){if(gpGestureFrame)root.cancelAnimationFrame?.(gpGestureFrame);gpGestureFrame=0}
 function gestureRender(d){
@@ -3859,7 +3880,9 @@ function gestureApply(d){
     const p=[...d.points.values()][0];if(!p||!start)return false;
     const dx=p.x-start.x,dy=p.y-start.y;
     if(Math.hypot(dx,dy)<3){if(d.previewed)return gestureRender(d);return false;}
-    navPan(dx,dy,usableW,usableH,st.navMode||'hand',false)
+    if(d.region==='price')navPriceZoom(Math.exp(clip(dy/usableH*2,-3,3)),d.anchorY,false);
+    else if(d.region==='time')navZoom(Math.exp(clip(-dx/usableW*2,-3,3)),d.anchorX,false);
+    else navPan(dx,dy,usableW,usableH,st.navMode||'hand',false)
   }
   d.previewed=true;return gestureRender(d)
 }
@@ -3870,9 +3893,12 @@ function gpPointerDown(e){
   if(!svgEl||e.button>0||st.table)return;
   cancelGpWheel();
   drawSyncContext();
-  if(DRAW_TYPES[drawTool]&&drawAllowed()){drawPress={id:e.pointerId,x:e.clientX,y:e.clientY,key:drawKey(),tool:drawTool};try{svgEl.setPointerCapture?.(e.pointerId)}catch(_){}if(e.cancelable)e.preventDefault();e.stopPropagation();return}
+  const rect0=svgEl.getBoundingClientRect(),region=gestureRegion(e,rect0,lastGeom);
+  if(region==='plot'&&drawTool==='cross'&&!gpDrag){track(e,true);if(e.cancelable)e.preventDefault();e.stopPropagation();return;}
+  cursorClear();
+  if(region==='plot'&&DRAW_TYPES[drawTool]&&drawAllowed()){drawPress={id:e.pointerId,x:e.clientX,y:e.clientY,key:drawKey(),tool:drawTool};try{svgEl.setPointerCapture?.(e.pointerId)}catch(_){}if(e.cancelable)e.preventDefault();e.stopPropagation();return}
   const hit=e.target.closest?.('[data-gp-draw-index]');
-  if(!gpDrag&&drawAllowed()&&drawTool==='cursor'&&hit){
+  if(region==='plot'&&!gpDrag&&drawAllowed()&&drawTool==='cursor'&&hit){
     const index=Number(hit.dataset.gpDrawIndex),d=drawRead()[index],anchor=e.target.closest?.('[data-gp-anchor]');
     if(d&&!d.hidden){drawPress={id:e.pointerId,x:e.clientX,y:e.clientY,key:drawKey(),tool:drawTool,index,anchor:anchor&&index===drawSelected&&!d.locked?Number(anchor.dataset.gpAnchor):null};try{svgEl.setPointerCapture?.(e.pointerId)}catch(_){}if(e.cancelable)e.preventDefault();e.stopPropagation();return}
   }
@@ -3880,11 +3906,11 @@ function gpPointerDown(e){
   if(rect.width<20||rect.height<20)return;
   const plot=svgEl.closest('[data-gp-plot]');if(!plot||!lastGeom)return;
   if(gpDrag&&gpDrag.plot!==plot)gestureAbort(gpDrag);
-  if(!gpDrag)gpDrag={svg:svgEl,plot,rect,key:gpKey(),before:{...gpView},bounds:{W:lastGeom.W,H:lastGeom.H,L:lastGeom.L,R:lastGeom.R,chh:lastGeom.chh},points:new Map(),starts:new Map(),pinch:false,startPinch:null,finalPinch:null};
+  if(!gpDrag)gpDrag={svg:svgEl,plot,rect,key:gpKey(),region,anchorX:clip(((e.clientX-rect.left)/rect.width*lastGeom.W-lastGeom.L)/(lastGeom.W-lastGeom.L-lastGeom.R),0,1),anchorY:clip(((e.clientY-rect.top)/rect.height*lastGeom.H-lastGeom.T)/lastGeom.chh,0,1),before:{...gpView},bounds:{W:lastGeom.W,H:lastGeom.H,L:lastGeom.L,R:lastGeom.R,chh:lastGeom.chh},points:new Map(),starts:new Map(),pinch:false,startPinch:null,finalPinch:null};
   gpDrag.points.set(e.pointerId,pointOf(e));
   gpDrag.starts.set(e.pointerId,pointOf(e));
   if(gpDrag.points.size===2&&!gpDrag.pinch){
-    gpDrag.pinch=true;
+    gpDrag.pinch=true;gpDrag.region='plot';
     gpDrag.startPinch=[...gpDrag.points.values()].map(p=>({...p}));
     gpDrag.finalPinch=gpDrag.startPinch;
     gestureCancelFrame();gpDrag.before={...gpView};
@@ -3927,8 +3953,9 @@ doc.addEventListener('pointerup',e=>gpPointerFinish(e,false),true);
 doc.addEventListener('pointercancel',e=>gpPointerFinish(e,true),true);
 root.addEventListener('blur',()=>{
   if(gpDrag)gestureAbort(gpDrag);
-  drawPress=null;cancelGpWheel();
+  drawPress=null;cancelGpWheel();cursorClear();
 });
+doc.addEventListener('dblclick',e=>{const svgEl=e.target.closest?.('#v421-gp .gp-svg');if(!svgEl||!lastGeom||gpDrag||drawPress)return;const region=gestureRegion(e,svgEl.getBoundingClientRect(),lastGeom);if(region==='plot')return;e.preventDefault();if(region==='price')navAutoPrice();else navLatest();paint()});
 doc.addEventListener('wheel',e=>{
   const svgEl=e.target.closest?.('#v421-gp .gp-svg');
   if(!svgEl)return;
@@ -3937,34 +3964,41 @@ doc.addEventListener('wheel',e=>{
   e.stopImmediatePropagation();
   if(!Number.isFinite(e.deltaY)||!e.deltaY||gpDrag||drawPress)return;
   const key=gpKey();
-  if(!gpWheel||gpWheel.key!==key||gpWheel.svg!==svgEl)gpWheel={key,svg:svgEl,factor:1,anchor:.5};
+  const region=gestureRegion(e,rect,lastGeom);
+  if(!gpWheel||gpWheel.key!==key||gpWheel.svg!==svgEl||gpWheel.region!==region)gpWheel={key,svg:svgEl,factor:1,anchor:.5,region};
   const G=lastGeom,screenX=(e.clientX-rect.left)/Math.max(20,rect.width);
   gpWheel.anchor=G?clip((screenX*G.W-G.L)/Math.max(1,G.W-G.L-G.R),0,1):clip(screenX,0,1);
+  if(region==='price'&&G)gpWheel.anchor=clip(((e.clientY-rect.top)/rect.height*G.H-G.T)/G.chh,0,1);
   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?rect.height:1);
   gpWheel.factor=clip(gpWheel.factor*Math.exp(clip(delta,-240,240)*.002),.4,2.5);
   if(!gpWheelFrame)gpWheelFrame=root.requestAnimationFrame(()=>{
     const pending=gpWheel;gpWheel=null;gpWheelFrame=0;
     if(!pending||!pending.svg.isConnected||pending.key!==gpKey()||gpDrag||drawPress||doc.hidden)return;
-    navZoom(pending.factor,pending.anchor);paint();
+    if(pending.region==='price')navPriceZoom(pending.factor,pending.anchor);else navZoom(pending.factor,pending.anchor);paint();
   });
 },{capture:true,passive:false});
 
 // acompanhamento (Track) por toque ou mouse — crosshair horizontal + vertical + tooltip limpo
-function track(ev){
+function track(ev,force=false){
   const svgEl=ev.target.closest?.('#v421-gp .gp-svg');if(!svgEl||!lastGeom||gpDrag||drawPress)return;
   const pt=(ev.touches?ev.touches[0]:ev);const r=svgEl.getBoundingClientRect();if(!pt||r.width<20||r.height<20)return;
-  const G=lastGeom;const vx=(pt.clientX-r.left)/r.width*G.W;
-  let i=Math.round((vx-G.L)/G.step);if(i>G.xs.length-1){const cross=svgEl.querySelector('.gp-cross');if(cross){cross.hidden=true;cross.setAttribute('hidden','')}return}i=Math.max(0,i);
-  const x=G.X(i);const va=G.sa[i]??G.A[i][4];const y=G.YA?G.YA(va):G.T+G.chh/2;
+  const G=lastGeom;const vx=(pt.clientX-r.left)/r.width*G.W,vy=(pt.clientY-r.top)/r.height*G.H;
+  if(vx<G.L||vx>G.W-G.R||vy<G.T||vy>G.T+G.chh){cursorClear();return}
+  let i=Math.round((vx-G.L)/G.step);if(i>G.xs.length-1){cursorClear();return}i=Math.max(0,i);
+  const x=G.X(i);const va=G.sa[i]??G.A[i][4];const closeY=G.YA?G.YA(va):G.T+G.chh/2;
+  const y=drawTool==='cross'||force?clip(vy,G.T,G.T+G.chh):closeY;
+  const price=G.high-(y-G.T)/G.chh*(G.high-G.low);
   const c=svgEl.querySelector('.gp-cross');if(!c)return;c.hidden=false;c.removeAttribute('hidden');
   c.querySelector('.gp-cv').setAttribute('d',`M${x.toFixed(1)} ${G.T}V${G.T+G.chh}`);
   const ch=c.querySelector('.gp-ch');if(ch)ch.setAttribute('d',`M${G.L} ${y.toFixed(1)}H${G.W-G.R}`);
-  const dot=c.querySelector('.gp-cdot');if(dot){dot.setAttribute('cx',x.toFixed(1));dot.setAttribute('cy',y.toFixed(1));}
+  const dot=c.querySelector('.gp-cdot');if(dot){dot.setAttribute('cx',x.toFixed(1));dot.setAttribute('cy',closeY.toFixed(1));}
   const d=new Date(G.xs[i]*1000).toLocaleString('pt-BR',ivOf()==='1d'?{day:'2-digit',month:'2-digit',year:'numeric'}:{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   const bar=G.A[i],vb=G.B?.[i]?.[1]?.[4];
   const ohlc=(st.style==='candles'&&bar)?` A:${nf(bar[1])} M:${nf(bar[2])} m:${nf(bar[3])} F:${nf(bar[4])}`:` ${nf(bar[4])}`;
   const txt=`${d} · ${st.a}${ohlc}${vb!=null?' · '+st.b+' '+nf(vb):''}`;
   const tEl=c.querySelector('.gp-ct');tEl.textContent=txt;
+  const priceTag=c.querySelector('.gp-cross-price');if(priceTag){priceTag.setAttribute('transform','translate('+(G.W-G.R+1)+' '+clip(y-9,G.T,G.T+G.chh-18)+')');priceTag.querySelector('text').textContent=G.fmtAx(price)}
+  cursorNotify(x);
   const w=Math.min(G.W-20,txt.length*6.3+18);let bx=x+12;if(bx+w>G.W-G.R)bx=Math.max(G.L+4,x-12-w);
   const by=Math.max(G.T+6,Math.min(G.T+G.chh-26,y-12));
   tEl.setAttribute('x',(bx+9).toFixed(1));tEl.setAttribute('y',(by+15).toFixed(1));
@@ -3972,7 +4006,7 @@ function track(ev){
 }
 doc.addEventListener('pointermove',track,{passive:true});
 if(!root.PointerEvent)doc.addEventListener('touchmove',e=>{if(e.target.closest?.('#v421-gp .gp-svg'))track(e)},{passive:true});
-doc.addEventListener('pointerleave',e=>{const c=doc.querySelector('#v421-gp .gp-cross');if(c&&(e.target===doc.documentElement||e.target.matches?.('#v421-gp .gp-svg'))){c.hidden=true;c.setAttribute('hidden','')}},true);
+doc.addEventListener('pointerleave',e=>{const c=doc.querySelector('#v421-gp .gp-cross');if(c&&(e.target===doc.documentElement||e.target.matches?.('#v421-gp .gp-svg')))cursorClear()},true);
 
 /* ---------- montagem ---------- */
 function hook(){
