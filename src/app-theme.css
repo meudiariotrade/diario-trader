@@ -8950,3 +8950,11 @@ html:root body #app[data-tela="imposto"] h2{
 #v421-gp .gp-draw-selection-actions{display:flex;flex-wrap:wrap;gap:4px}
 @media(min-width:861px){#v421-gp .gp-pro-stage>.gp-pro-tools .gp-draw-list{max-height:90px}#v421-gp .gp-pro-stage>.gp-pro-tools .gp-draw-list button{font-size:9px;overflow-wrap:anywhere}}
 @media(max-width:860px){html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-popover .gp-pro-tools>.gp-draw-list>button{width:100%!important;min-height:36px!important}}
+
+/* v1125: escalas independentes e cursor dos subgráficos. */
+#v421-gp .gp-cross-price rect{fill:#374151;stroke:none}
+#v421-gp .gp-cross-price text{font:600 10px system-ui;fill:#fff;stroke:none}
+#v421-gp .gp-sub-cross{stroke:#aab5c3;stroke-width:1;stroke-dasharray:3 3;pointer-events:none;vector-effect:non-scaling-stroke}
+#v421-gp .gp-cross{pointer-events:none}
+#v421-gp .gp-ax{cursor:ns-resize}
+#v421-gp .gp-mband{cursor:ew-resize}
