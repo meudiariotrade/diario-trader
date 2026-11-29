@@ -1,18 +1,55 @@
 {
-  "processedAt": "2026-11-28T17:12:53.469Z",
-  "mode": "catalogo",
+  "processedAt": "2026-11-29T18:33:49.368Z",
+  "mode": "rotina",
   "records": {
-    "BR": 159,
+    "BR": 174,
     "US": 624
   },
   "changed": {
-    "BR": 0,
-    "US": 0
+    "BR": 204,
+    "US": 857
   },
   "metrics": {
-    "catalogo": {
-      "BR": 372,
-      "US": 6740
+    "universo_novos_BR": 15,
+    "scanner": {
+      "BR": {
+        "updates": 174,
+        "errors": [],
+        "blocked": false
+      },
+      "US": {
+        "updates": 294,
+        "errors": [],
+        "blocked": false
+      }
+    },
+    "cvm": {
+      "updates": 15,
+      "unverified": 0,
+      "source": "CVM DRE + cadastro CNPJ",
+      "registry": 646,
+      "docs": 646
+    },
+    "cik": {
+      "updates": 0,
+      "available": 10400,
+      "source": "SEC company_tickers"
+    },
+    "sec": {
+      "updates": 551,
+      "companies": 596,
+      "asOf": "2026-11-28T15:51:49.624Z"
+    },
+    "documentos": {
+      "updates": 0,
+      "blocked": false,
+      "checked": 12
+    },
+    "finnhub": {
+      "updates": 12,
+      "blocked": false,
+      "attempted": 12,
+      "enabled": true
     }
   },
   "supabase_requests": 0,
