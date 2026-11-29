@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 3ff2e73721987a4ed3b5a7fb577d09e1772b664deb5ff7d1871afa704bf2cee0 */
+/* Gerado de src/app-theme.css · SHA256 ad492356af34ee72d049bffa1f610bb23bd8db55e2f9f38df2d2c749c70db233 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -8509,3 +8509,120 @@ html body.trmon.tpro-clean-chrome #app #v421-gp .gp-ma{stroke-dasharray:none!imp
  html:root:root body.trmon.tpro-mobile[data-t428="GP"] #app#app .trm>.intel-compact{margin:4px 0!important;padding:0 8px!important;min-height:0!important}
  html:root:root body.trmon.tpro-mobile[data-t428="GP"] #app#app .trm>.intel-compact>summary{font:500 11px system-ui!important;min-height:26px!important;padding:4px 0!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+
+/* v1109 — Terminal no celular conforme as referências (só body.tpro-mobile; PC intacto). */
+@media(max-width:860px){
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-primary{min-height:52px!important;padding:4px 10px!important;gap:8px!important}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-primary:has(.tm9-head)>:not(.tm9-head){display:none!important}
+ #v421-gp .tm9-head{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
+ #v421-gp .tm9-asset{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;flex:1 1 auto;background:none;border:0;padding:0;color:#E2E8F0;text-align:left;cursor:pointer}
+ #v421-gp .tm9-logo{flex:none;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;overflow:hidden;background:#181C26;color:#D4A017;font:700 12px system-ui}
+ #v421-gp .tm9-logo>*{width:100%!important;height:100%!important;border-radius:8px}
+ #v421-gp .tm9-id{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+ #v421-gp .tm9-id b{display:flex;align-items:center;gap:3px;font:700 17px system-ui;color:#FFFFFF;white-space:nowrap}
+ #v421-gp .tm9-id b svg{color:#94A3B8}
+ #v421-gp .tm9-id small{font:500 12px system-ui;color:#94A3B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #v421-gp .tm9-quote,.tm9-sheet .tm9-quote{margin-left:auto;text-align:right;white-space:nowrap;line-height:1.15;font-variant-numeric:tabular-nums}
+ #v421-gp .tm9-quote b,.tm9-sheet .tm9-quote b{display:block;font:700 19px system-ui;color:#FFFFFF}
+ #v421-gp .tm9-quote span,.tm9-sheet .tm9-quote span{font:600 12px system-ui;color:#94A3B8}
+ .tm9-sheet .up,#v421-gp .tm9-quote .up,#v421-gp .tm9-line .up{color:#10B981!important}
+ .tm9-sheet .dn,#v421-gp .tm9-quote .dn,#v421-gp .tm9-line .dn{color:#EF4444!important}
+ /* barra de períodos: só 1D 5D 1M 3M 6M 1A; gaveta "Período" vira o botão de candles */
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions>.gp-per>button:is([data-gp-per="3D"],[data-gp-per="YTD"],[data-gp-per="2A"],[data-gp-per="Máx"]){display:none!important}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions>[data-gp-mobile-drawer="period"]{display:none!important}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions>.gp-per>button{font:600 13px system-ui!important;padding:0 8px!important;min-height:34px!important;height:34px!important;font-variant-numeric:tabular-nums}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions>.gp-per>button.on{background:#181C26!important;border-color:#2A3140!important;color:#FFFFFF!important;border-radius:6px!important}
+ #v421-gp .tm9-style{flex:0 0 36px;min-width:36px;min-height:42px;display:grid;place-items:center;background:none;border:0;color:#E2E8F0;padding:0}
+ #v421-gp .tm9-style[aria-pressed="true"]{color:#D4A017}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-drawer{flex:0 0 36px!important}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-full{flex:0 0 36px!important}
+ #v421-gp .gp-mobile-drawer>summary .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ /* linha de cotação "ITUB4 · 1D · B3 ● A M m F" */
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp:has(.tm9-line) .gp-head .gp-l2{display:none!important}
+ #v421-gp .tm9-line{order:-1;display:flex;align-items:center;gap:7px;padding:5px 10px;min-height:26px;font:500 11.5px system-ui;color:#CBD5E1;white-space:nowrap;overflow-x:auto;scrollbar-width:none;font-variant-numeric:tabular-nums;background:#0A0C10}
+ #v421-gp .tm9-line::-webkit-scrollbar{display:none}
+ #v421-gp .tm9-line b{font-weight:600;color:#E2E8F0}
+ #v421-gp .tm9-line em{font-style:normal;color:#64748B;margin-right:3px}
+ #v421-gp .tm9-dot{width:7px;height:7px;border-radius:50%;background:#10B981;flex:none}
+ /* gráfico de candles mais alto */
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp:not(.gp-full) .gp-plot{height:clamp(300px,50svh,560px)!important;min-height:300px!important}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-pro-subs .gp-sub-card{height:clamp(56px,8.5svh,78px)!important}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-tag-a rect{fill:#E2E8F0!important}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-tag-a text{fill:#0A0C10!important}
+ #v421-gp .gp-wm text{fill:#E2E8F0;opacity:.07;pointer-events:none}
+ #v421-gp .gp-wm .gp-wm1{font:700 26px system-ui}
+ #v421-gp .gp-wm .gp-wm2{font:600 14px system-ui}
+ #v421-gp .gp-mband rect{fill:#11141B;stroke:#1E232E}
+ #v421-gp .gp-mband text{fill:#94A3B8;font:600 10px system-ui}
+ /* puxador no lugar do dock */
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-dock.tm9-dock{min-height:30px!important;padding:0!important;border-radius:14px 14px 0 0;justify-content:center}
+ #v421-gp .gp-mobile-dock.tm9-dock::before{display:none}
+ #v421-gp .tm9-handle{flex:1;min-height:40px!important;display:grid;place-items:center;background:none!important;border:0;padding:0}
+ #v421-gp .tm9-handle i,.tm9-sh-handle i{display:block;width:40px;height:5px;border-radius:3px;background:#475569}
+ html:root:root body.trmon.tpro-mobile[data-t428="GP"] #app#app{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))!important}
+}
+/* sobreposições do Terminal no celular (seletor de ativo e gavetas): paleta do Terminal, sem vidro */
+.tm9-picker,.tm9-sheet{position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.tm9-pk-in,.tm9-sh-in{width:100%;max-width:640px;box-sizing:border-box;background:#11141B;border:1px solid #1E232E;border-bottom:0;border-radius:16px 16px 0 0;color:#E2E8F0;font-family:system-ui;padding:6px 14px calc(14px + env(safe-area-inset-bottom,0px));max-height:86svh;overflow:auto;overscroll-behavior:contain}
+.tm9-pk-in{height:86svh;display:flex;flex-direction:column;padding-top:14px}
+.tm9-pk-top{display:flex;gap:8px;align-items:center}
+.tm9-pk-busca{flex:1;display:flex;align-items:center;gap:8px;background:#0A0C10;border:1px solid #1E232E;border-radius:10px;padding:0 10px;min-height:44px;color:#64748B}
+.tm9-pk-busca input{flex:1;min-width:0;background:none;border:0;outline:0;color:#FFFFFF;font:500 16px system-ui;min-height:42px}
+.tm9-pk-top>button,.tm9-sh-busca{width:44px;height:44px;display:grid;place-items:center;background:#181C26;border:1px solid #1E232E;border-radius:10px;color:#E2E8F0}
+.tm9-pk-list{overflow:auto;margin-top:8px;flex:1}
+.tm9-pk-sec{margin:12px 2px 4px;font:600 11px system-ui;letter-spacing:.06em;text-transform:uppercase;color:#64748B}
+.tm9-pk-list button{display:flex;align-items:baseline;gap:10px;width:100%;min-height:44px;background:none;border:0;border-bottom:1px solid #1E232E;color:#E2E8F0;text-align:left;padding:8px 2px}
+.tm9-pk-list button b{font:700 15px system-ui;min-width:72px;color:#FFFFFF}
+.tm9-pk-list button small{font:500 13px system-ui;color:#94A3B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tm9-sh-handle{display:grid;place-items:center;width:100%;min-height:26px;background:none;border:0;padding:4px 0 8px}
+.tm9-sh-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.tm9-sh-head h2{margin:0;font:700 19px system-ui;color:#FFFFFF}
+.tm9-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tm9-blk{background:#0A0C10;border:1px solid #1E232E;border-radius:12px;padding:6px;min-width:0}
+.tm9-blk-h{display:flex;align-items:center;gap:6px;width:100%;min-height:40px;background:none;border:0;border-bottom:1px solid #1E232E;color:#D4A017;padding:0 4px;text-align:left}
+.tm9-blk-h b{flex:1;font:700 13px system-ui;color:#E2E8F0}
+.tm9-blk-h svg:last-child{color:#64748B}
+.tm9-it{display:flex;align-items:center;gap:6px;width:100%;min-height:40px;background:none;border:0;color:#CBD5E1;padding:0 4px;text-align:left}
+.tm9-it span{flex:1;min-width:0;font:500 12.5px system-ui;line-height:1.2}
+.tm9-it svg{flex:none;color:#94A3B8}
+.tm9-it svg:last-child{color:#475569}
+@media(max-width:420px){.tm9-menu{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tm9-sh-ativo{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.tm9-sh-ativo>div:first-child{display:flex;flex-direction:column;min-width:0}
+.tm9-sh-ativo b{font:700 17px system-ui;color:#FFFFFF}
+.tm9-sh-ativo small{font:500 12px system-ui;color:#94A3B8}
+.tm9-abas{display:flex;gap:4px;border-bottom:1px solid #1E232E;margin-bottom:10px}
+.tm9-abas button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;background:none;border:0;border-bottom:2px solid transparent;color:#94A3B8;font:600 13px system-ui}
+.tm9-abas button.on{color:#D4A017;border-bottom-color:#D4A017}
+.tm9-cols{display:grid;grid-template-columns:1fr;gap:8px}
+@media(min-width:520px){.tm9-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.tm9-card{background:#0A0C10;border:1px solid #1E232E;border-radius:12px;padding:10px;min-width:0}
+.tm9-card-h{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.tm9-card-h b{font:700 14px system-ui;color:#E2E8F0}
+.tm9-card-h button{display:flex;align-items:center;gap:2px;background:none;border:0;color:#D4A017;font:600 12px system-ui;min-height:36px}
+.tm9-card-h span{color:#64748B}
+.tm9-news{padding:8px 0;border-bottom:1px solid #1E232E}
+.tm9-news:last-child{border-bottom:0}
+.tm9-news a,.tm9-news b{display:block;font:600 13px/1.3 system-ui;color:#E2E8F0;text-decoration:none}
+.tm9-news small{display:block;margin-top:3px;font:500 11px system-ui;color:#64748B}
+.tm9-fl{display:flex;align-items:center;gap:8px;min-height:36px;border-bottom:1px solid #1E232E;color:#94A3B8}
+.tm9-fl span{flex:1;min-width:0;font:500 13px system-ui}
+.tm9-fl b{font:700 14px system-ui;color:#FFFFFF;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tm9-nota{margin:8px 0 0;font:500 11.5px/1.35 system-ui;color:#64748B}
+.tm9-cta{margin-top:10px;width:100%;min-height:44px;border:0;border-radius:10px;background:#D4A017;color:#1B1204;font:700 14px system-ui}
+@media(max-width:860px){
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp :is(.tm9-head,.tm9-head *,.tm9-line,.tm9-line *,.gp-mobile-actions>.gp-per>button){font-family:system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif!important;letter-spacing:0!important}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .tm9-asset{background:transparent!important;box-shadow:none!important;border:0!important}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-dock.tm9-dock{min-height:26px!important}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .tm9-handle{min-height:26px!important}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions .tm9-style{background:transparent!important;box-shadow:none!important;border:0!important}
+}
+.tm9-picker,.tm9-sheet,.tm9-picker *,.tm9-sheet *{font-family:system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif!important;letter-spacing:0!important}
+@media(max-width:860px){
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions>.gp-per>button{padding:0 7px!important;font-size:12.5px!important}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp :is(.gp-mobile-drawer,.gp-mobile-full){flex:0 0 33px!important;min-width:33px!important}
+ #v421-gp .tm9-style{flex:0 0 33px;min-width:33px}
+ html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp :is(.gp-wm text,.gp-mband text){font-family:system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif!important}
+}
+html:root:root .tm9-sheet .tm9-sh-head h2{margin:0!important;font:700 19px system-ui,-apple-system,sans-serif!important;color:#FFFFFF!important;text-transform:none!important;letter-spacing:0!important}
+.tm9-menu{align-items:start}
