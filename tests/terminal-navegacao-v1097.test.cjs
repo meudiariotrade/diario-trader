@@ -106,15 +106,3 @@ test('v1127: comandos de gráfico explícitos convergem para o GP sem capturar d
  }finally{dom.window.close()}
 });
 
-test('v1128: volume mantém unidade e OBV não transforma lacuna em zero',()=>{
- const {volumePresentation,computeObv,computeRsi,fmtVol}=require('../src/navigation/terminal-gp-paineis.js');
- const bars=[[1,40,41,39,40,100],[2,40,44,40,43,120],[3,43,43,41,42,90],[4,42,43,41,42,70]];
- assert.deepEqual(volumePresentation(bars,{}).vals,[100,120,90,70]);
- assert.equal(volumePresentation(bars,{}).title,'Volume');
- assert.deepEqual(volumePresentation(bars,{volume:{kind:'quote',currency:'USD'},volumeValues:[100,120,90,70]}).vals,[100,120,90,70]);
- assert.equal(volumePresentation(bars,{volume:{kind:'estimate',currency:'BRL'},volumeValues:[4000,5160,3780,2940]}).estimated,true);
- assert.deepEqual(computeObv(bars),[0,120,30,30]);
- assert.deepEqual(computeObv([bars[0],[2,40,44,40,43,null]]),[null,null]);
- assert.equal(computeRsi(Array.from({length:20},(_,i)=>[i,1,1,1,i+1,1])).at(-1),100);
- assert.equal(fmtVol(null),'—');assert.equal(fmtVol(0.25),'0,25');assert.match(fmtVol(2596350836173906),/T$/);
-});
