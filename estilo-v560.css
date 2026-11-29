@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 fc765b82fed83471d50e4c49ae07aaa3f0364edbf22c44cc2fff010ffd88f08c */
+/* Gerado de src/app-theme.css · SHA256 0fc9ac685a45502492361e3b82df4669d03680f64d93e72ee41eba0571fb9210 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -8959,3 +8959,10 @@ html:root body #app[data-tela="imposto"] h2{
 #v421-gp .gp-cross{pointer-events:none}
 #v421-gp .gp-ax{cursor:ns-resize}
 #v421-gp .gp-mband{cursor:ew-resize}
+
+/* v1126: níveis configuráveis e caminho A-B-C da ferramenta de Fibonacci. */
+#v421-gp .gp-fib-impulse{stroke:currentColor;fill:none;stroke-dasharray:4 3;opacity:.7;pointer-events:none}
+#v421-gp .gp-fib-config{position:relative;max-width:100%}
+#v421-gp .gp-fib-config[open]{display:grid;gap:4px;flex:1 1 100%}
+#v421-gp .gp-drawing-status:not([hidden]){flex-wrap:wrap}
+#v421-gp .gp-fib-config input{width:100%;max-width:100%;box-sizing:border-box;color:inherit;background:var(--gp-surface,#111720);border:1px solid #4b5563;padding:6px}
