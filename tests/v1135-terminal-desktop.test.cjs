@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 test('v1135: relógio de tempo gráfico e logo só no PC, sem timers',()=>{
  const s=fs.readFileSync('src/navigation/terminal-desktop-v1135.js','utf8');
- assert.match(s,/!doc\.body\.classList\.contains\('tpro-mobile'\)/);assert.match(s,/data-td9-tempo/);assert.doesNotMatch(s,/setInterval/);
+ assert.match(s,/!doc\.body\.classList\.contains\('tpro-mobile'\)/);assert.match(s,/data-td9-abre/);assert.match(s,/'ind', 'Indicadores e camadas'/);assert.doesNotMatch(s,/setInterval/);
  assert.match(fs.readFileSync('src/index.html','utf8'),/terminal-desktop-v1135\.js\?v=__APP_VERSION__/);
 });
 test('v1135: eventos-chave sem linha vertical no gráfico e desligados por padrão',()=>{
