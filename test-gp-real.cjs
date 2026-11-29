@@ -193,13 +193,13 @@ async function run(){
  assert(w.DIARIO_GP421.drawing.select('cross'));
  pointer('pointerdown',200,130,95);
  assert(!root.querySelector('.gp-cross').hasAttribute('hidden'));
- assert.equal(root.querySelector('.gp-cv').getAttribute('d'),'');assert.equal(root.querySelector('.gp-ch').getAttribute('d'),'');
+ assert.equal(root.querySelector('.gp-cv').getAttribute('d'),'');assert.equal(root.querySelector('.gp-cross .gp-ch').getAttribute('d'),'');
  assert.equal(root.querySelectorAll('.gp-sub-cross').length,0,'Guias desligadas por padrão');
  root.querySelector('[data-gpp-guide="vertical"]').click();
  pointer('pointerdown',200,130,96);
- assert(root.querySelector('.gp-cv').getAttribute('d'));assert.equal(root.querySelector('.gp-ch').getAttribute('d'),'');
+ assert(root.querySelector('.gp-cv').getAttribute('d'));assert.equal(root.querySelector('.gp-cross .gp-ch').getAttribute('d'),'');
  assert.equal(root.querySelectorAll('.gp-sub-cross').length,root.querySelectorAll('.gp-pro-subs svg').length);
- root.querySelector('[data-gpp-guide="horizontal"]').click();pointer('pointerdown',200,130,97);assert(root.querySelector('.gp-ch').getAttribute('d'));
+ root.querySelector('[data-gpp-guide="horizontal"]').click();pointer('pointerdown',200,130,97);assert(root.querySelector('.gp-cross .gp-ch').getAttribute('d'));
  w.DIARIO_GP421.setGuides({gridHorizontal:false,gridVertical:false});assert.equal(root.querySelectorAll('.gp-grid-h,.gp-grid-v').length,0);
  w.DIARIO_GP421.setGuides({gridHorizontal:true,gridVertical:true,vertical:false,horizontal:false});assert(root.querySelector('.gp-grid-h'));assert(root.querySelector('.gp-grid-v'));
  assert.deepEqual(JSON.parse(w.localStorage.getItem('diario-gp-guides-v1129')),{vertical:false,horizontal:false,gridVertical:true,gridHorizontal:true});
