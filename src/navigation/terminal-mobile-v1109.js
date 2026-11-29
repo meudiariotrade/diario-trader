@@ -223,12 +223,13 @@
     const a = doc.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })); a.download = 'diario-trader-' + sym + '.csv'; doc.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
   function executar(a) {
-    if (a === 'gp') { fecharSheet(); return; }
+    if (a === 'gp') { fecharSheet(); root.TerminalCommandPolicy?.openGraph?.('GP'); return; }
     if (a === 'exportar') { exportarCsv(); return; }
     if (a.startsWith('ativo:')) { aba = a.slice(6); abrirSheet('ativo'); return; }
     fecharSheet();
     if (a.startsWith('ws:')) { if (root.DiarioTerminalBBG?.openWorkspace?.(a.slice(3))) return; a = 'cmd:' + (a === 'ws:macro' ? 'WMAP' : 'GC'); }
     const code = a.slice(4);
+    if(root.TerminalCommandPolicy?.openGraph?.(code))return;
     root.TraderTerminalV413?.view?.('advanced');
     setTimeout(() => { if (typeof root.DiarioTerminalTools?.run === 'function') root.DiarioTerminalTools.run(code); else root.TRM?.roda?.(code); }, 40);
   }
