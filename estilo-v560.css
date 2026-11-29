@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 e047998984c83975587f6d7cb6161f0f0b64df3e975560d0c7668fcb8c3ee174 */
+/* Gerado de src/app-theme.css · SHA256 20b1a921db58410c38bcf9dffa0847c785006a2a49249a9eb51b202b394a6682 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9083,3 +9083,44 @@ html:root body.trmon #app#app #v421-gp[data-gp-panel] .gp-pro-stage{
 #v421-gp .gp-l1 .td9-logo>*{width:100%!important;height:100%!important}
 #v421-gp .gp-monitor-pick{display:inline-flex;align-items:center;gap:6px}
 #v421-gp .gp-monitor-pick .ta-avatar{flex:none}
+
+/* v1137 — Terminal no PC: uma faixa de menu, uma faixa do gráfico e menus suspensos (estilo Profit). */
+@media (min-width:861px){
+ html:root:root body:not(.tpro-mobile) #tf413.td9-topo>.bbg-wsbar{display:none!important}
+ html:root:root body:not(.tpro-mobile) #tf413.td9-topo>.bbg-keys{flex:1 1 100%!important}
+ html:root:root body:not(.tpro-mobile) #v421-gp.td9-compacto>:is(.gp-bar2,.gp-pro-bar,.gp-desktop-more,.td9-quebra){display:none!important}
+ html:root:root body:not(.tpro-mobile) #v421-gp.td9-compacto>.gp-bar1{border-bottom:1px solid #1E232E!important}
+}
+.td9-menu{position:relative;flex:none;display:inline-flex}
+.td9-menu-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;border:1px solid #2A3140;background:#181C26;color:#E2E8F0;font:600 12px system-ui;font-variant-numeric:tabular-nums;cursor:pointer;white-space:nowrap}
+.td9-menu-btn[aria-expanded="true"]{border-color:#D4A017;color:#D4A017}
+.td9-pop{position:fixed;z-index:1300;min-width:260px;max-width:340px;max-height:70vh;overflow:auto;padding:10px;border-radius:10px;background:#11141B;border:1px solid #1E232E;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.td9-pop[hidden]{display:none}
+.td9-pop .td9-sec{flex:0 0 100%;margin:6px 0 0;font:600 10.5px system-ui;letter-spacing:.06em;text-transform:uppercase;color:#64748B}
+.td9-pop .td9-sec:first-child{margin-top:0}
+.td9-pop>*:not(.td9-sec){max-width:100%}
+.td9-pop .gp-per{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;flex:0 0 100%;margin:0!important}
+.td9-pop .gp-per button{height:30px;min-width:0;padding:0 4px}
+.td9-pop :is(.gp-freq,.gp-pro-tpl,.bbg-saved){flex:0 0 100%;width:100%;height:32px}
+.td9-pop .bbg-wst{flex:0 0 100%;text-align:left;justify-content:flex-start}
+.td9-pop :is(.gp-bar3,.gp-navigation,.gp-seg,.gp-ma-group){display:flex!important;flex-wrap:wrap;gap:4px;flex:0 0 100%;border:0!important;padding:0!important;margin:0!important;min-height:0!important}
+/* gráfico: sem linhas de grade e com marca d'água também no PC */
+#v421-gp .gp-g{display:none!important}
+#v421-gp .gp-wm text{fill:#E2E8F0;opacity:.06;pointer-events:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (min-width:861px){#v421-gp .gp-wm .gp-wm1{font:800 64px system-ui}#v421-gp .gp-wm .gp-wm2{font:600 26px system-ui}}
+@media (min-width:861px){
+ html:root:root body:not(.tpro-mobile) #tf413.td9-topo>.bbg-keys :is(.bbg-k,.bbg-categories button,.td9-menu-btn){padding:0 8px!important;font-size:11px!important;height:28px!important;min-height:28px!important;letter-spacing:0!important}
+ html:root:root body:not(.tpro-mobile) #tf413.td9-topo>.bbg-keys .bbg-cmdw input{width:170px!important;min-width:0!important}
+ html:root:root body:not(.tpro-mobile) #tf413.td9-topo>.bbg-keys .bbg-brand{font-size:10.5px!important;margin-right:4px}
+ html:root:root body:not(.tpro-mobile) #v421-gp.td9-compacto>.gp-bar1 .gp-a select{width:150px!important;max-width:150px}
+ html:root:root body:not(.tpro-mobile) #v421-gp.td9-compacto>.gp-bar1 .gp-free input{width:120px!important;min-width:0!important}
+ html:root:root body:not(.tpro-mobile) #v421-gp.td9-compacto>.gp-head .gp-l1 svg:not(.td9-logo *){display:none}
+ html:root:root body:not(.tpro-mobile) #v421-gp.td9-compacto>.gp-head .gp-hdr{gap:8px!important}
+ html:root:root body:not(.tpro-mobile) #v421-gp.td9-compacto>.gp-bar1{gap:4px!important}
+}
+@media (min-width:861px){
+ html:root:root body:not(.tpro-mobile) #v421-gp.td9-compacto>.gp-bar1 .gp-a{display:none!important}
+ html:root:root body:not(.tpro-mobile) #v421-gp.td9-compacto>.gp-bar1{flex-wrap:wrap!important;overflow:visible!important;row-gap:4px!important}
+ html:root:root body:not(.tpro-mobile) #tf413.td9-topo>.bbg-keys{flex-wrap:wrap!important;overflow:visible!important;row-gap:4px}
+ html:root:root body:not(.tpro-mobile) #v421-gp.td9-compacto>.gp-head .gp-l2 :is(.gp-prev,.gp-at){display:none}
+}
