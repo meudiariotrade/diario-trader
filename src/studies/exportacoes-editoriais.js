@@ -116,5 +116,24 @@
    sl.addText('Diário de Trader · Mercado explicado',{x:.5,y:5.25,w:9,h:.2,fontSize:9,color:mu});
   }
  }
- return Object.freeze({partir,paginas,canvas,pptxPaginas});
+ async function cardGrafico(m,g,doc=w.document){
+  if(!g?.png)throw Error('Gere um gráfico na aba Gráficos antes de exportar.');
+  const im=await imagem(g.png),cv=doc.createElement('canvas');cv.width=1080;cv.height=1350;const c=cv.getContext('2d');
+  c.fillStyle='#10151f';c.fillRect(0,0,1080,1350);
+  const text=(t,x,y,fs,color,bold=false)=>{c.font=(bold?'700 ':'400 ')+fs+'px Arial';c.fillStyle=color;c.fillText(t,x,y)};
+  text('DIÁRIO DE TRADER / MERCADO EXPLICADO',54,72,24,'#d5ad61',true);
+  c.font='700 44px Arial';let y=140;
+  for(const l of linhas(c,g.title||m.titulo,972)){text(l,54,y,44,'#f8fafc',true);y+=52}
+  c.font='400 23px Arial';for(const l of linhas(c,g.origem||'',972)){text(l,54,y,23,'#d5ad61');y+=29}
+  const iw=im.naturalWidth,ih=im.naturalHeight,scale=Math.min(972/iw,650/ih);
+  c.drawImage(im,(1080-iw*scale)/2,y+20,iw*scale,ih*scale);y+=ih*scale+70;
+  let fs=28,lh=38;const reading=str(g.reading);
+  c.font=fs+'px Arial';while(y+linhas(c,reading,972).length*lh>1260&&fs>18){fs--;lh=Math.ceil(fs*1.32);c.font=fs+'px Arial'}
+  if(y+linhas(c,reading,972).length*lh>1260)throw Error('Leitura longa: use PDF completo para não cortar conteúdo.');
+  text('LEITURA DO GRÁFICO',54,y-10,23,'#d5ad61',true);y+=30;
+  c.font=fs+'px Arial';for(const l of linhas(c,reading,972)){text(l,54,y,fs,'#e2e8f0');y+=lh}
+  text('Conhecimento, método e disciplina',54,1310,20,'#94a3b8');
+  return cv;
+ }
+ return Object.freeze({partir,paginas,canvas,pptxPaginas,cardGrafico});
 });
