@@ -47,10 +47,28 @@ function normaliza(v,meta){
   quiz:arr(v.quiz,6).map(q=>{if(Array.isArray(q))return q;const al=arr(q&&q.alternativas,5).map(a=>txt(a,160));const c=Number(q&&q.correta);return [txt(q&&q.pergunta,260),al,c,txt(q&&q.explicacao,320)]})
    .filter(q=>q[0]&&Array.isArray(q[1])&&q[1].length>=2&&q[1].every(Boolean)&&Number.isInteger(q[2])&&q[2]>=0&&q[2]<q[1].length),
   lacunas:txt(v.lacunas,400),fontes:arr(meta.fontes||v.fontes,8).map(x=>txt(x,120)).filter(Boolean),editado:!!v.editado};
- const ramos=(v.mapa&&Array.isArray(v.mapa.ramos)?v.mapa.ramos:[]).map(r=>Array.isArray(r)?[txt(r[0],40),txt(r[1],60)]:[txt(r&&r.titulo,40),txt(r&&r.sub,60)]).filter(r=>r[0]).slice(0,8);
- m.mapa={centro:txt(v.mapa&&v.mapa.centro,40)||m.titulo.slice(0,40),ramos:ramos.length>=3?ramos:m.conceitos.slice(0,6).map(c=>[c[0],c[1].slice(0,58)])};
+ // v1110: cada ramo = [título, subtítulo, explicação, subtópicos [[nome, definição]]] — mapa em dois níveis e guia por ramo.
+ const itens=x=>arr(x,5).map(f=>Array.isArray(f)?[txt(f[0],40),txt(f[1],220)]:[txt(f&&(f.nome||f.termo||f.titulo),40),txt(f&&(f.definicao||f.explicacao||f.sub),220)]).filter(f=>f[0]).slice(0,4);
+ const ramos=(v.mapa&&Array.isArray(v.mapa.ramos)?v.mapa.ramos:[]).map(r=>Array.isArray(r)?[txt(r[0],40),txt(r[1],70),txt(r[2],520),itens(r[3])]:[txt(r&&r.titulo,40),txt(r&&r.sub,70),txt(r&&(r.explicacao||r.descricao),520),itens(r&&(r.itens||r.filhos||r.subtopicos))]).filter(r=>r[0]).slice(0,8);
+ m.mapa={centro:txt(v.mapa&&v.mapa.centro,40)||m.titulo.slice(0,40),ramos:ramos.length>=3?ramos:m.conceitos.slice(0,6).map(c=>[c[0],c[1].slice(0,68),c[1],[]])};
+ // Materiais antigos sem explicação: usa só o que o próprio material já traz (glossário com o mesmo nome).
+ const chave=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,'').trim();
+ for(const r of m.mapa.ramos){if(r[2])continue;const k=chave(r[0]);const c=m.conceitos.find(c=>{const n=chave(c[0]);return n&&k&&(n===k||n.includes(k)||k.includes(n))});if(c)r[2]=c[1]}
  if(!m.slides.length){m.slides=[{titulo:m.titulo,texto:m.resumo}].concat(m.fatos.slice(0,3).map(f=>({titulo:'Fato',texto:f})));}
  return m;
+}
+/* v1110: guia do mapa — cada ramo explicado, com os subtópicos definidos (nada fora do material). */
+function guiaMapa(m){
+ const R=m.mapa.ramos||[];if(!R.length)return '';
+ const faltam=R.filter(r=>!r[2]&&!(r[3]||[]).length).length;
+ return '<section class="cp-guia" aria-label="Guia do mapa"><h3>Guia do mapa: '+esc(m.mapa.centro)+'</h3>'+
+  '<p class="ca-nota">Leia do centro para fora: cada ramo é uma parte do tema; os itens à direita detalham o ramo.</p>'+
+  R.map((r,i)=>'<details class="cp-ramo"'+(i===0?' open':'')+'><summary><span class="cp-ramo-n">'+(i+1)+'</span><b>'+esc(r[0])+'</b>'+(r[1]?'<small>'+esc(r[1])+'</small>':'')+'</summary>'+
+   (r[2]?'<p>'+esc(r[2])+'</p>':'')+
+   ((r[3]||[]).length?'<dl>'+r[3].map(f=>'<dt>'+esc(f[0])+'</dt>'+(f[1]?'<dd>'+esc(f[1])+'</dd>':'')).join('')+'</dl>':'')+
+   (!r[2]&&!(r[3]||[]).length?'<p class="ca-nota">Este material não traz explicação para este ramo. Use "Aprofundar" para gerar um estudo só dele.</p>':'')+
+  '</details>').join('')+
+  (faltam?'<p class="ca-nota">Materiais gerados antes desta versão têm mapa resumido; gere de novo para ter os subtópicos.</p>':'')+'</section>';
 }
 /* Só conteúdo educativo vai para links e arquivos (sem a entrada original, conta ou dados do diário). */
 function publico(m){const c=JSON.parse(JSON.stringify(m));delete c.links;delete c.id;c.origem={fonte:m.origem.fonte,data:m.origem.data,link:m.origem.link,obra:m.origem.obra};return c}
@@ -171,7 +189,7 @@ function vistaMaterial(m,o={}){
   (m.lacunas?'<p class="ca-nota">O que o material não cobre: '+esc(m.lacunas)+'</p>':'')
  else if(ST.aba==='slides'){const L=slidesDe(m),i=Math.max(0,Math.min(ST.slide,L.length-1));
   corpo='<div class="ca-slides">'+K().slideHtml(L[i],m)+'<div class="ca-slides-nav"><button type="button" data-cp-slide="-1" aria-label="Anterior" '+(i===0?'disabled':'')+'>'+ic('voltar')+'</button><span class="ca-num">'+(i+1)+' / '+L.length+'</span><span class="ca-bar"><i style="width:'+Math.round((i+1)/L.length*100)+'%"></i></span><button type="button" data-cp-slide="1" aria-label="Próximo" '+(i===L.length-1?'disabled':'')+'>'+ic('prox')+'</button><button type="button" data-cp-tela="1" aria-label="Tela cheia">'+ic('tela')+'</button></div></div>'}
- else if(ST.aba==='mapa')corpo='<div class="ca-mapa-wrap"><div class="ca-mapa-tools"><button type="button" data-ca-zoom="1" aria-label="Aproximar">'+ic('mais')+'</button><button type="button" data-ca-zoom="-1" aria-label="Afastar">'+ic('menos')+'</button><button type="button" data-ca-zoom="0" aria-label="Centralizar">'+ic('reset')+'</button></div>'+K().mapaSvg(m,true)+'<p class="ca-dica">Arraste para mover; use dois dedos ou a roda do mouse para ampliar.'+(o.publico?'':' Toque em "Aprofundar" para estudar um ramo.')+'</p></div>'
+ else if(ST.aba==='mapa')corpo='<div class="ca-mapa-wrap"><div class="ca-mapa-tools"><button type="button" data-ca-zoom="1" aria-label="Aproximar">'+ic('mais')+'</button><button type="button" data-ca-zoom="-1" aria-label="Afastar">'+ic('menos')+'</button><button type="button" data-ca-zoom="0" aria-label="Centralizar">'+ic('reset')+'</button></div>'+K().mapaSvg(m,true)+'<p class="ca-dica">Arraste para mover; use dois dedos ou a roda do mouse para ampliar.'+(o.publico?'':' Toque em "Aprofundar" para estudar um ramo.')+'</p></div>'+guiaMapa(m)
  else if(ST.aba==='cenarios')corpo='<p class="ca-nota">Cenários são condicionais e didáticos: não são previsão nem recomendação. A reação depende do que já estava no preço.</p>'+
   '<div class="ca-cards">'+m.cenarios.map(c=>'<div class="ca-card"><small>'+esc(c.nome.toUpperCase())+'</small><p><b>Condição:</b> '+esc(c.condicao)+'</p><p><b>Possíveis efeitos:</b> '+esc(c.efeitos)+'</p>'+(c.invalidacao?'<p><b>O que invalida:</b> '+esc(c.invalidacao)+'</p>':'')+'</div>').join('')+'</div>'+
   (m.impactos.length?'<div class="cp-tabela" role="table" aria-label="Possíveis impactos">'+m.impactos.map(i=>'<div role="row"><span role="cell">'+esc(i.mercado)+'</span><span role="cell">'+esc(i.efeito)+'</span></div>').join('')+'</div>':'')+
@@ -213,7 +231,7 @@ function editor(m){
 function lerEditor(m){const v=k=>d.querySelector('[data-cp-ed="'+k+'"]')?.value??'';
  m.titulo=txt(v('titulo'),140)||m.titulo;m.resumo=txt(v('resumo'),1400);
  m.slides=m.slides.map((s,i)=>({titulo:txt(v('slide-t-'+i),90),texto:txt(v('slide-x-'+i),520)})).filter(s=>s.titulo||s.texto);
- m.mapa.ramos=m.mapa.ramos.map((r,i)=>[txt(v('ramo-t-'+i),40),txt(v('ramo-s-'+i),60)]).filter(r=>r[0]);m.editado=true;return m}
+ m.mapa.ramos=m.mapa.ramos.map((r,i)=>[txt(v('ramo-t-'+i),40),txt(v('ramo-s-'+i),70),r[2]||'',Array.isArray(r[3])?r[3]:[]]).filter(r=>r[0]);m.editado=true;return m}
 
 /* Economia na prática: agenda e notícias reais */
 const hora=iso=>{try{return new Date(iso).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(_){return ''}};
@@ -387,6 +405,13 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',()=>setTimeout
 w.addEventListener('hashchange',()=>{if(/#aprender=/.test(location.hash||''))abrirPublico()});
 
 const css=d.createElement('style');css.id='cp1080-css';css.textContent=`
+.cp-guia{margin-top:12px;display:grid;gap:8px}.cp-guia h3{margin:0;font-size:15px;color:#E2E8F0}
+.cp-ramo{border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));border-radius:12px;background:var(--lg-l2,rgba(255,255,255,.035));padding:0 12px}
+.cp-ramo>summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:44px;cursor:pointer;list-style:none}.cp-ramo>summary::-webkit-details-marker{display:none}
+.cp-ramo>summary b{font-size:14px;color:#E2E8F0}.cp-ramo>summary small{flex-basis:100%;margin:-6px 0 8px 32px;font-size:12px;color:#94A3B8}
+.cp-ramo-n{width:22px;height:22px;border-radius:999px;display:inline-grid;place-items:center;font-size:12px;font-weight:700;color:#1B1204;background:#FBBF24;font-variant-numeric:tabular-nums}
+.cp-ramo p{margin:0 0 10px;font-size:13.5px;line-height:1.55;color:#CBD5E1}.cp-ramo dl{margin:0 0 12px;display:grid;gap:6px}
+.cp-ramo dt{font-size:13px;font-weight:700;color:#E2E8F0}.cp-ramo dd{margin:0 0 4px;font-size:13px;line-height:1.5;color:#94A3B8}
 .cp-status{margin:0;color:#94A3B8;font-size:13px}.cp-erro{margin:0;color:#FCA5A5;font-size:13px}
 .cp-lista{display:grid;gap:8px;margin-top:8px}
 .cp-item{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));background:var(--lg-l2,rgba(255,255,255,.035));min-width:0}

@@ -46997,17 +46997,27 @@ function quiz(t){
 /* ---------- mapa mental (SVG) ---------- */
 function quebra(s,n){const out=[];let l='';for(const p of String(s).split(/\s+/)){if((l+' '+p).trim().length>n&&l){out.push(l);l=p}else l=(l+' '+p).trim()}if(l)out.push(l);return out.slice(0,3)}
 function mapaSvg(t,interativo){
- const R=t.mapa.ramos,W=900,H=560,cx=W/2,cy=H/2,bw=220,bh=74;
- const pos=R.map((_,i)=>{const lado=i<R.length/2?-1:1,idx=lado<0?i:i-Math.ceil(R.length/2),n=lado<0?Math.ceil(R.length/2):Math.floor(R.length/2);
-  return {x:cx+lado*300,y:cy+(idx-(n-1)/2)*130};});
+ const R=t.mapa.ramos,comItens=R.some(r=>Array.isArray(r[3])&&r[3].length);
+ // v1110: ramos com subtópicos (r[3] = [[nome, definição]]) viram um mapa em dois níveis.
+ const W=comItens?1620:900,bw=comItens?250:220,cw=260,ch=30,gap=36;
+ const meio=Math.ceil(R.length/2),lados=[R.slice(0,meio),R.slice(meio)];
+ const altBloco=r=>Math.max(comItens?96:130,comItens?((r[3]||[]).length*gap+24):0);
+ const altLado=L=>L.reduce((a,r)=>a+altBloco(r),0);
+ const H=Math.max(560,Math.max(altLado(lados[0]),altLado(lados[1]))+80),cx=W/2,cy=H/2;
+ const pos=[];lados.forEach((L,ld)=>{const lado=ld?1:-1;let y=cy-altLado(L)/2;for(const r of L){const h=altBloco(r);pos.push({x:cx+lado*(comItens?330:300),y:y+h/2,lado});y+=h}});
  const linhas=pos.map(p=>'<path d="M'+cx+' '+cy+' C '+(cx+(p.x-cx)*0.5)+' '+cy+', '+(cx+(p.x-cx)*0.5)+' '+p.y+', '+p.x+' '+p.y+'" class="ca-ln"/>').join('');
- const nos=R.map((r,i)=>{const p=pos[i],tl=quebra(r[0],22),sl=quebra(r[1],28);
-  return '<g transform="translate('+(p.x-bw/2)+','+(p.y-bh/2)+')"><rect width="'+bw+'" height="'+bh+'" rx="12" class="ca-no"/>'+
+ let filhos='';
+ const nos=R.map((r,i)=>{const p=pos[i],tl=quebra(r[0],24),sl=quebra(r[1],30).slice(0,2),bh=Math.max(64,22+tl.length*18+sl.length*16+12);
+  const it=comItens?(r[3]||[]):[];
+  it.forEach((f,k)=>{const yy=p.y+(k-(it.length-1)/2)*gap,x0=p.x+p.lado*bw/2,xc=p.x+p.lado*(bw/2+60+cw/2),x1=xc-p.lado*cw/2;
+   filhos+='<path d="M'+x0+' '+p.y+' C '+(x0+p.lado*30)+' '+p.y+', '+(x1-p.lado*30)+' '+yy+', '+x1+' '+yy+'" class="ca-ln ca-ln2"/>'+
+    '<g transform="translate('+(xc-cw/2)+','+(yy-ch/2)+')"><rect width="'+cw+'" height="'+ch+'" rx="8" class="ca-no2"/><text x="12" y="20" class="ca-no2-t">'+esc(quebra(f[0],32)[0])+'</text></g>'});
+  return '<g data-ca-ramo="'+i+'" transform="translate('+(p.x-bw/2)+','+(p.y-bh/2)+')"><rect width="'+bw+'" height="'+bh+'" rx="12" class="ca-no"/>'+
    tl.map((l,k)=>'<text x="16" y="'+(26+k*18)+'" class="ca-no-t">'+esc(l)+'</text>').join('')+
    sl.map((l,k)=>'<text x="16" y="'+(26+tl.length*18+4+k*16)+'" class="ca-no-s">'+esc(l)+'</text>').join('')+'</g>';}).join('');
  const ct=quebra(t.mapa.centro,16);
  const centro='<g transform="translate('+(cx-90)+','+(cy-34)+')"><rect width="180" height="68" rx="12" class="ca-centro"/>'+ct.map((l,k)=>'<text x="90" y="'+(40-((ct.length-1)*10)+k*20)+'" text-anchor="middle" class="ca-centro-t">'+esc(l)+'</text>').join('')+'</g>';
- return '<svg class="ca-mapa'+(interativo?' interativo':'')+'" viewBox="0 0 '+W+' '+H+'" '+(interativo?'data-ca-mapa="1" data-vb="0 0 '+W+' '+H+'"':'')+' role="img" aria-label="Mapa mental: '+esc(t.mapa.centro)+'" xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif">'+linhas+nos+centro+'</svg>';
+ return '<svg class="ca-mapa'+(interativo?' interativo':'')+'" viewBox="0 0 '+W+' '+H+'" '+(interativo?'data-ca-mapa="1" data-vb="0 0 '+W+' '+H+'"':'')+' role="img" aria-label="Mapa mental: '+esc(t.mapa.centro)+'" xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif">'+linhas+filhos+nos+centro+'</svg>';
 }
 function vb(svg){return (svg.getAttribute('viewBox')||'0 0 900 560').split(/\s+/).map(Number)}
 function zoom(svg,f,px,py){const [x,y,ww,hh]=vb(svg),nw=Math.min(1800,Math.max(220,ww/f)),nh=nw*hh/ww,cxp=px==null?x+ww/2:px,cyp=py==null?y+hh/2:py;
@@ -47066,12 +47076,14 @@ async function pngCard(t,fmt){
  return cardCanvas({kicker:'Economia do zero / '+(m?m[1]:''),titulo:t.titulo,blocos:[['O que é',N.conceito,fmt==='quad'?5:8],fmt==='story'?['Por que importa',N.importa,5]:null,fmt!=='quad'?['Exemplo',N.exemplo,4]:null,['Impacto no mercado',N.mercado,fmt==='story'?6:3]].filter(Boolean)},fmt);
 }
 async function pngMapa(t){
- const svgTxt=mapaSvg(t,false).replace('class="ca-mapa"','width="1800" height="1120"');
- const estilo='<style>.ca-ln{fill:none;stroke:#5B8FB9;stroke-width:2}.ca-no{fill:#16202F;stroke:#2B3A52}.ca-no-t{fill:#F1F5F9;font-size:17px;font-weight:700}.ca-no-s{fill:#94A3B8;font-size:13px}.ca-centro{fill:#FBBF24}.ca-centro-t{fill:#1B1204;font-size:20px;font-weight:800}</style>';
+ const bruto=mapaSvg(t,false),vbx=(/viewBox="0 0 (\d+) (\d+)"/.exec(bruto)||[0,900,560]).slice(1).map(Number);
+ const CW=1800,CH=Math.round(CW*vbx[1]/vbx[0])+60;
+ const svgTxt=bruto.replace('class="ca-mapa"','width="'+CW+'" height="'+(CH-60)+'"');
+ const estilo='<style>.ca-ln{fill:none;stroke:#5B8FB9;stroke-width:2}.ca-no{fill:#16202F;stroke:#2B3A52}.ca-no-t{fill:#F1F5F9;font-size:17px;font-weight:700}.ca-no-s{fill:#94A3B8;font-size:13px}.ca-ln2{stroke-width:1.5;opacity:.55}.ca-no2{fill:#111827;stroke:#243246}.ca-no2-t{fill:#CBD5E1;font-size:13px}.ca-centro{fill:#FBBF24}.ca-centro-t{fill:#1B1204;font-size:20px;font-weight:800}</style>';
  const s=svgTxt.replace(/(<svg[^>]*>)/,'$1'+estilo+'<rect width="100%" height="100%" fill="#0E1420"/>');
  const img=new Image();const url=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));
- try{await new Promise((ok,err)=>{img.onload=ok;img.onerror=err;img.src=url});const cv=d.createElement('canvas');cv.width=1800;cv.height=1120;const g=cv.getContext('2d');g.drawImage(img,0,0,1800,1120);
-  g.fillStyle='#64748B';g.font='600 22px Inter, system-ui, sans-serif';g.fillText('Diário Trader · Central de Aprendizado',40,1090);return cv}finally{URL.revokeObjectURL(url)}
+ try{await new Promise((ok,err)=>{img.onload=ok;img.onerror=err;img.src=url});const cv=d.createElement('canvas');cv.width=CW;cv.height=CH;const g=cv.getContext('2d');g.fillStyle='#0E1420';g.fillRect(0,0,CW,CH);g.drawImage(img,0,0,CW,CH-60);
+  g.fillStyle='#64748B';g.font='600 22px Inter, system-ui, sans-serif';g.fillText('Diário Trader · Central de Aprendizado',40,CH-24);return cv}finally{URL.revokeObjectURL(url)}
 }
 async function exportar(t,fmt){
  const cv=fmt==='mapa'?await pngMapa(t):await pngCard(t,fmt);
@@ -47179,6 +47191,7 @@ const css=d.createElement('style');css.id='ca1079-css';css.textContent=`
 .ca-mapa-tools{position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:1}
 .ca-mapa{width:100%;height:auto;display:block}.ca-mapa.interativo{height:min(62vh,560px);touch-action:none;cursor:grab}
 .ca-ln{fill:none;stroke:#5B8FB9;stroke-width:2;opacity:.7}.ca-no{fill:#16202F;stroke:#2B3A52}.ca-no-t{fill:#F1F5F9;font-size:17px;font-weight:700}.ca-no-s{fill:#94A3B8;font-size:13px}
+.ca-ln2{stroke-width:1.5;opacity:.5}.ca-no2{fill:#111827;stroke:#243246}.ca-no2-t{fill:#CBD5E1;font-size:13px}
 .ca-centro{fill:#FBBF24}.ca-centro-t{fill:#1B1204;font-size:20px;font-weight:800}
 .ca-dica{margin:0;padding:8px 12px;font-size:12px;color:#64748B}
 .ca-flash{display:grid;gap:10px}.ca-flash-card{min-height:220px;border-radius:12px;padding:20px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.1));background:var(--lg-l2,rgba(255,255,255,.035));color:#E2E8F0;display:grid;gap:12px;align-content:center;text-align:center;cursor:pointer;font:inherit}
@@ -47258,10 +47271,28 @@ function normaliza(v,meta){
   quiz:arr(v.quiz,6).map(q=>{if(Array.isArray(q))return q;const al=arr(q&&q.alternativas,5).map(a=>txt(a,160));const c=Number(q&&q.correta);return [txt(q&&q.pergunta,260),al,c,txt(q&&q.explicacao,320)]})
    .filter(q=>q[0]&&Array.isArray(q[1])&&q[1].length>=2&&q[1].every(Boolean)&&Number.isInteger(q[2])&&q[2]>=0&&q[2]<q[1].length),
   lacunas:txt(v.lacunas,400),fontes:arr(meta.fontes||v.fontes,8).map(x=>txt(x,120)).filter(Boolean),editado:!!v.editado};
- const ramos=(v.mapa&&Array.isArray(v.mapa.ramos)?v.mapa.ramos:[]).map(r=>Array.isArray(r)?[txt(r[0],40),txt(r[1],60)]:[txt(r&&r.titulo,40),txt(r&&r.sub,60)]).filter(r=>r[0]).slice(0,8);
- m.mapa={centro:txt(v.mapa&&v.mapa.centro,40)||m.titulo.slice(0,40),ramos:ramos.length>=3?ramos:m.conceitos.slice(0,6).map(c=>[c[0],c[1].slice(0,58)])};
+ // v1110: cada ramo = [título, subtítulo, explicação, subtópicos [[nome, definição]]] — mapa em dois níveis e guia por ramo.
+ const itens=x=>arr(x,5).map(f=>Array.isArray(f)?[txt(f[0],40),txt(f[1],220)]:[txt(f&&(f.nome||f.termo||f.titulo),40),txt(f&&(f.definicao||f.explicacao||f.sub),220)]).filter(f=>f[0]).slice(0,4);
+ const ramos=(v.mapa&&Array.isArray(v.mapa.ramos)?v.mapa.ramos:[]).map(r=>Array.isArray(r)?[txt(r[0],40),txt(r[1],70),txt(r[2],520),itens(r[3])]:[txt(r&&r.titulo,40),txt(r&&r.sub,70),txt(r&&(r.explicacao||r.descricao),520),itens(r&&(r.itens||r.filhos||r.subtopicos))]).filter(r=>r[0]).slice(0,8);
+ m.mapa={centro:txt(v.mapa&&v.mapa.centro,40)||m.titulo.slice(0,40),ramos:ramos.length>=3?ramos:m.conceitos.slice(0,6).map(c=>[c[0],c[1].slice(0,68),c[1],[]])};
+ // Materiais antigos sem explicação: usa só o que o próprio material já traz (glossário com o mesmo nome).
+ const chave=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,'').trim();
+ for(const r of m.mapa.ramos){if(r[2])continue;const k=chave(r[0]);const c=m.conceitos.find(c=>{const n=chave(c[0]);return n&&k&&(n===k||n.includes(k)||k.includes(n))});if(c)r[2]=c[1]}
  if(!m.slides.length){m.slides=[{titulo:m.titulo,texto:m.resumo}].concat(m.fatos.slice(0,3).map(f=>({titulo:'Fato',texto:f})));}
  return m;
+}
+/* v1110: guia do mapa — cada ramo explicado, com os subtópicos definidos (nada fora do material). */
+function guiaMapa(m){
+ const R=m.mapa.ramos||[];if(!R.length)return '';
+ const faltam=R.filter(r=>!r[2]&&!(r[3]||[]).length).length;
+ return '<section class="cp-guia" aria-label="Guia do mapa"><h3>Guia do mapa: '+esc(m.mapa.centro)+'</h3>'+
+  '<p class="ca-nota">Leia do centro para fora: cada ramo é uma parte do tema; os itens à direita detalham o ramo.</p>'+
+  R.map((r,i)=>'<details class="cp-ramo"'+(i===0?' open':'')+'><summary><span class="cp-ramo-n">'+(i+1)+'</span><b>'+esc(r[0])+'</b>'+(r[1]?'<small>'+esc(r[1])+'</small>':'')+'</summary>'+
+   (r[2]?'<p>'+esc(r[2])+'</p>':'')+
+   ((r[3]||[]).length?'<dl>'+r[3].map(f=>'<dt>'+esc(f[0])+'</dt>'+(f[1]?'<dd>'+esc(f[1])+'</dd>':'')).join('')+'</dl>':'')+
+   (!r[2]&&!(r[3]||[]).length?'<p class="ca-nota">Este material não traz explicação para este ramo. Use "Aprofundar" para gerar um estudo só dele.</p>':'')+
+  '</details>').join('')+
+  (faltam?'<p class="ca-nota">Materiais gerados antes desta versão têm mapa resumido; gere de novo para ter os subtópicos.</p>':'')+'</section>';
 }
 /* Só conteúdo educativo vai para links e arquivos (sem a entrada original, conta ou dados do diário). */
 function publico(m){const c=JSON.parse(JSON.stringify(m));delete c.links;delete c.id;c.origem={fonte:m.origem.fonte,data:m.origem.data,link:m.origem.link,obra:m.origem.obra};return c}
@@ -47382,7 +47413,7 @@ function vistaMaterial(m,o={}){
   (m.lacunas?'<p class="ca-nota">O que o material não cobre: '+esc(m.lacunas)+'</p>':'')
  else if(ST.aba==='slides'){const L=slidesDe(m),i=Math.max(0,Math.min(ST.slide,L.length-1));
   corpo='<div class="ca-slides">'+K().slideHtml(L[i],m)+'<div class="ca-slides-nav"><button type="button" data-cp-slide="-1" aria-label="Anterior" '+(i===0?'disabled':'')+'>'+ic('voltar')+'</button><span class="ca-num">'+(i+1)+' / '+L.length+'</span><span class="ca-bar"><i style="width:'+Math.round((i+1)/L.length*100)+'%"></i></span><button type="button" data-cp-slide="1" aria-label="Próximo" '+(i===L.length-1?'disabled':'')+'>'+ic('prox')+'</button><button type="button" data-cp-tela="1" aria-label="Tela cheia">'+ic('tela')+'</button></div></div>'}
- else if(ST.aba==='mapa')corpo='<div class="ca-mapa-wrap"><div class="ca-mapa-tools"><button type="button" data-ca-zoom="1" aria-label="Aproximar">'+ic('mais')+'</button><button type="button" data-ca-zoom="-1" aria-label="Afastar">'+ic('menos')+'</button><button type="button" data-ca-zoom="0" aria-label="Centralizar">'+ic('reset')+'</button></div>'+K().mapaSvg(m,true)+'<p class="ca-dica">Arraste para mover; use dois dedos ou a roda do mouse para ampliar.'+(o.publico?'':' Toque em "Aprofundar" para estudar um ramo.')+'</p></div>'
+ else if(ST.aba==='mapa')corpo='<div class="ca-mapa-wrap"><div class="ca-mapa-tools"><button type="button" data-ca-zoom="1" aria-label="Aproximar">'+ic('mais')+'</button><button type="button" data-ca-zoom="-1" aria-label="Afastar">'+ic('menos')+'</button><button type="button" data-ca-zoom="0" aria-label="Centralizar">'+ic('reset')+'</button></div>'+K().mapaSvg(m,true)+'<p class="ca-dica">Arraste para mover; use dois dedos ou a roda do mouse para ampliar.'+(o.publico?'':' Toque em "Aprofundar" para estudar um ramo.')+'</p></div>'+guiaMapa(m)
  else if(ST.aba==='cenarios')corpo='<p class="ca-nota">Cenários são condicionais e didáticos: não são previsão nem recomendação. A reação depende do que já estava no preço.</p>'+
   '<div class="ca-cards">'+m.cenarios.map(c=>'<div class="ca-card"><small>'+esc(c.nome.toUpperCase())+'</small><p><b>Condição:</b> '+esc(c.condicao)+'</p><p><b>Possíveis efeitos:</b> '+esc(c.efeitos)+'</p>'+(c.invalidacao?'<p><b>O que invalida:</b> '+esc(c.invalidacao)+'</p>':'')+'</div>').join('')+'</div>'+
   (m.impactos.length?'<div class="cp-tabela" role="table" aria-label="Possíveis impactos">'+m.impactos.map(i=>'<div role="row"><span role="cell">'+esc(i.mercado)+'</span><span role="cell">'+esc(i.efeito)+'</span></div>').join('')+'</div>':'')+
@@ -47424,7 +47455,7 @@ function editor(m){
 function lerEditor(m){const v=k=>d.querySelector('[data-cp-ed="'+k+'"]')?.value??'';
  m.titulo=txt(v('titulo'),140)||m.titulo;m.resumo=txt(v('resumo'),1400);
  m.slides=m.slides.map((s,i)=>({titulo:txt(v('slide-t-'+i),90),texto:txt(v('slide-x-'+i),520)})).filter(s=>s.titulo||s.texto);
- m.mapa.ramos=m.mapa.ramos.map((r,i)=>[txt(v('ramo-t-'+i),40),txt(v('ramo-s-'+i),60)]).filter(r=>r[0]);m.editado=true;return m}
+ m.mapa.ramos=m.mapa.ramos.map((r,i)=>[txt(v('ramo-t-'+i),40),txt(v('ramo-s-'+i),70),r[2]||'',Array.isArray(r[3])?r[3]:[]]).filter(r=>r[0]);m.editado=true;return m}
 
 /* Economia na prática: agenda e notícias reais */
 const hora=iso=>{try{return new Date(iso).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(_){return ''}};
@@ -47598,6 +47629,13 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',()=>setTimeout
 w.addEventListener('hashchange',()=>{if(/#aprender=/.test(location.hash||''))abrirPublico()});
 
 const css=d.createElement('style');css.id='cp1080-css';css.textContent=`
+.cp-guia{margin-top:12px;display:grid;gap:8px}.cp-guia h3{margin:0;font-size:15px;color:#E2E8F0}
+.cp-ramo{border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));border-radius:12px;background:var(--lg-l2,rgba(255,255,255,.035));padding:0 12px}
+.cp-ramo>summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:44px;cursor:pointer;list-style:none}.cp-ramo>summary::-webkit-details-marker{display:none}
+.cp-ramo>summary b{font-size:14px;color:#E2E8F0}.cp-ramo>summary small{flex-basis:100%;margin:-6px 0 8px 32px;font-size:12px;color:#94A3B8}
+.cp-ramo-n{width:22px;height:22px;border-radius:999px;display:inline-grid;place-items:center;font-size:12px;font-weight:700;color:#1B1204;background:#FBBF24;font-variant-numeric:tabular-nums}
+.cp-ramo p{margin:0 0 10px;font-size:13.5px;line-height:1.55;color:#CBD5E1}.cp-ramo dl{margin:0 0 12px;display:grid;gap:6px}
+.cp-ramo dt{font-size:13px;font-weight:700;color:#E2E8F0}.cp-ramo dd{margin:0 0 4px;font-size:13px;line-height:1.5;color:#94A3B8}
 .cp-status{margin:0;color:#94A3B8;font-size:13px}.cp-erro{margin:0;color:#FCA5A5;font-size:13px}
 .cp-lista{display:grid;gap:8px;margin-top:8px}
 .cp-item{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));background:var(--lg-l2,rgba(255,255,255,.035));min-width:0}

@@ -17,7 +17,7 @@
   const ativo = () => g(() => tab, '') === 'term' && doc.body.classList.contains('tpro-mobile');
   const state = () => g(() => root.DIARIO_GP421?.state?.(), null) || g(() => root.DIARIO_V421?.get?.(), null) || { a: 'IBOV', per: '1A', freq: 'D' };
   const setA = sym => { g(() => root.DIARIO_V421?.set?.({ a: sym, b: '', mode: 'single' })); };
-  const B3 = /^[A-Z]{4}\d{1,2}F?$/;
+  const B3 = /^[A-Z][A-Z0-9]{2}[A-Z]\d{1,2}F?$/;
   const INDICES = new Set(['IBOV', 'SPX', 'NDX', 'DXY', 'VIX', 'USDBRL', 'BRENT', 'WTI', 'OURO', 'COBRE', 'PRATA', 'EWZ', 'BTCUSD']);
   const ICON = {
     down: '<path d="M6 9l6 6 6-6"/>', candle: '<path d="M8 4v3m0 10v3M16 4v6m0 8v2"/><rect x="5.5" y="7" width="5" height="10" rx="1"/><rect x="13.5" y="10" width="5" height="8" rx="1"/>',

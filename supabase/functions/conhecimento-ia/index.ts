@@ -245,12 +245,13 @@ Deno.serve(async(req:Request)=>{
     estudio:'Responda ao pedido do usuário como material didático. Use os trechos como base conceitual quando ajudarem; se o tema exigir dados atuais que não estão na entrada, diga que não há dado em vez de inventar.'
    };
    const schema='{"titulo":"","resumo":"3 a 5 frases","fatos":[""],"interpretacoes":[""],"hipoteses":[""],"conceitos":[{"termo":"","definicao":""}],'+
-    '"mapa":{"centro":"","ramos":[{"titulo":"","sub":""}]},"slides":[{"titulo":"","texto":""}],"cenarios":[{"nome":"","condicao":"","efeitos":"","invalidacao":""}],'+
+    '"mapa":{"centro":"","ramos":[{"titulo":"","sub":"","explicacao":"","itens":[{"nome":"","definicao":""}]}]},"slides":[{"titulo":"","texto":""}],"cenarios":[{"nome":"","condicao":"","efeitos":"","invalidacao":""}],'+
     '"impactos":[{"mercado":"bolsa|dólar|juros|commodities|setor","efeito":""}],"observar":[""],"antes":"","durante":"","depois":"",'+
     '"linha_do_tempo":[{"quando":"","fato":""}],"flash":[{"pergunta":"","resposta":""}],"quiz":[{"pergunta":"","alternativas":["","","",""],"correta":0,"explicacao":""}],"lacunas":""}';
    const sys='Você é professor de economia e mercado financeiro do Diário Trader. Escreva em português do Brasil, claro, sem emojis, sem recomendação de compra ou venda e sem mencionar provedores ou modelos de IA. Responda SOMENTE com JSON válido.';
    const prompt=REGRAS[tipo]+'\nNÍVEL: '+nivel+' (adapte vocabulário e profundidade).'+(formato?'\nFORMATO PRIORITÁRIO: '+formato+'.':'')+
-    '\nLimites: mapa com 4 a 8 ramos curtos; 5 a 9 slides com uma ideia cada; 2 a 3 cenários; 3 a 6 flashcards; 3 a 5 questões. Campos sem conteúdo podem ficar vazios.'+
+    '\nMAPA MENTAL: os ramos dividem o tema em partes completas e sem sobreposição, na ordem lógica (definição/fundamento → componentes → como identificar na prática → aplicação e limites). Nada aleatório ou genérico. Cada ramo tem: titulo curto; sub com até 8 palavras; explicacao com 2 a 4 frases (o que é, por que importa e como reconhecer); itens com 2 a 4 subtópicos, cada um com nome curto e definicao objetiva de 1 a 2 frases. Use apenas conceitos do tema, da entrada ou dos trechos; não invente números nem citações.'+
+    '\nLimites: mapa com 4 a 6 ramos; 5 a 9 slides com uma ideia cada; 2 a 3 cenários; 3 a 6 flashcards; 3 a 5 questões. Campos sem conteúdo podem ficar vazios.'+
     '\nJSON: '+schema+'\n\nTEMA: '+(tema||'(ver entrada)')+(obra?'\nOBRA: '+obra:'')+(entrada?'\nENTRADA:\n'+entrada:'')+(ctx?'\n\nTRECHOS DA BIBLIOTECA:\n'+ctx:'');
    const r=await gerarTexto(sys,prompt,{json:true,temp:0.3,ate:Date.now()+50000});
    let v;try{v=JSON.parse(String(r.texto||'').replace(/^```json\s*|```$/g,''))}catch{return response(req,{erro:'A IA não retornou um material válido. Tente de novo.'},502)}
