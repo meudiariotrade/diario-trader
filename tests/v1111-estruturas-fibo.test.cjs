@@ -75,3 +75,9 @@ test('integridade: detecta desdobramento provável e lacunas, sem criar candles'
  assert.equal(r.candles,c.length);
  const g=serie(FLRY).filter((_,i)=>i<50||i>60);const r2=E.integridade(g);assert.ok(r2.alertas.some(a=>a.tipo==='lacuna'));
 });
+test('v1112: PDF sem painel de tabelas e com conclusão bilateral; alvo concluído não vira objetivo',()=>{
+ const pdf=require('node:fs').readFileSync('src/analysis/tecnico-pdf.js','utf8');
+ assert.doesNotMatch(pdf,/PAINEL DE REFERÊNCIAS|MAPA DE CONFLUÊNCIAS/);assert.match(pdf,/SÍNTESE DA ANÁLISE/);assert.match(pdf,/Conclusão técnica · /);
+ const src=require('node:fs').readFileSync('src/analysis/livermore-graficos.js','utf8');
+ assert.match(src,/proj\.operationalActive!==false\?proj\.levels\.filter\(l=>!l\.hit/);
+});

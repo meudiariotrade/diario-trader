@@ -293,13 +293,16 @@
   const supTrigger=pickBoundary(close,belowPool,'below',candles);
   const projAlta=buySide?.fib?.projection?.ready?buySide.fib.projection:null;
   const projBaixa=sellSide?.fib?.projection?.ready?sellSide.fib.projection:null;
-  const lvOf=(proj,r)=>proj?.levels?.find(l=>l.ratio===r)?.price??null;
-  const buyTarget=lvOf(projAlta,1)??projAlta?.levels?.[0]?.price??(pos(buySide?.plan?.target2a)?buySide.plan.target2a:null);
-  const buyTarget2=lvOf(projAlta,1.272)??lvOf(projAlta,1.618);
-  const sellTarget=lvOf(projBaixa,1)??projBaixa?.levels?.[0]?.price??(pos(sellSide?.plan?.target2a)?sellSide.plan.target2a:null);
-  const sellTarget2=lvOf(projBaixa,1.272)??lvOf(projBaixa,1.618);
-  const buyProjTag=projAlta?(projAlta.confirmed?'Projeção confirmada (pivô rompido)':'Projeção potencial (pivô em formação)'):'Projeção condicional';
-  const sellProjTag=projBaixa?(projBaixa.confirmed?'Projeção confirmada (pivô rompido)':'Projeção potencial (pivô em formação)'):'Projeção condicional';
+  // v1111: alvo = próximo objetivo ainda NÃO alcançado, na direção do cenário; projeção concluída não vira alvo.
+  const pend=(proj,dir)=>proj&&proj.operationalActive!==false?proj.levels.filter(l=>!l.hit&&pos(l.price)&&dir*(l.price-close)>0).sort((p,q)=>dir*(p.price-q.price)).map(l=>l.price):[];
+  const pa=pend(projAlta,1),pb=pend(projBaixa,-1);
+  const lvOf=(proj,r)=>(proj===projAlta?pa:pb).includes(proj?.levels?.find(l=>l.ratio===r)?.price)?proj.levels.find(l=>l.ratio===r).price:null;
+  const buyTarget=pa[0]??(pos(buySide?.plan?.target2a)&&buySide.plan.target2a>close?buySide.plan.target2a:null);
+  const buyTarget2=pa[1]??null;
+  const sellTarget=pb[0]??(pos(sellSide?.plan?.target2a)&&sellSide.plan.target2a<close?sellSide.plan.target2a:null);
+  const sellTarget2=pb[1]??null;
+  const buyProjTag=projAlta&&projAlta.operationalActive===false?'Estrutura anterior concluída':projAlta?(projAlta.confirmed?'Projeção confirmada (pivô rompido)':'Projeção potencial (pivô em formação)'):'Projeção condicional';
+  const sellProjTag=projBaixa&&projBaixa.operationalActive===false?'Estrutura anterior concluída':projBaixa?(projBaixa.confirmed?'Projeção confirmada (pivô rompido)':'Projeção potencial (pivô em formação)'):'Projeção condicional';
   const buyInvalid=pos(buySide?.fib?.retracement?.defenseZone?.[0])&&buySide.fib.retracement.defenseZone[0]<close
    ?buySide.fib.retracement.defenseZone[0]
    :supTrigger;
@@ -636,35 +639,25 @@
    '<p style="margin:10px 0 0;font-size:12.5px;line-height:1.5;color:#E2E8F0">'+esc(c.reading)+'</p>'+
    '</article>'
   ).join('');
-  const confHtml=s.confluencias.length
-   ?'<ul style="margin:6px 0 0;padding-left:18px;font-size:12.5px;line-height:1.5;color:#E2E8F0">'+s.confluencias.map(c=>'<li><b>'+fmt(c.faixa[0])+' – '+fmt(c.faixa[1])+'</b> ('+(c.distanciaPct>=0?'+':'')+fmt(c.distanciaPct,1)+'%): '+esc(c.fatores.join(' + '))+'</li>').join('')+'</ul>'
-   :'<p style="margin:6px 0 0;font-size:12.5px;color:#94A3B8">Nenhuma sobreposição densa de níveis identificada próximo ao fechamento atual.</p>';
-  const scenHtml=['comprador','neutro','vendedor'].map(k=>{
-   const sc=s.cenarios[k];
-   const accent=k==='comprador'?'#10B981':k==='vendedor'?'#EF4444':'#F59E0B';
-   return '<div style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08);border-left:3px solid '+accent+';border-radius:10px;padding:10px">'+
-    '<b style="color:'+accent+';font-size:12.5px">'+esc(sc.titulo)+'</b>'+
-    '<p style="margin:4px 0 0;font-size:12px;color:#E2E8F0"><b>Gatilho:</b> '+esc(sc.gatilho)+'</p>'+
-    '<p style="margin:3px 0 0;font-size:12px;color:#E2E8F0"><b>Referência:</b> '+esc(sc.alvo)+'</p>'+
-    '<p style="margin:3px 0 0;font-size:12px;color:#94A3B8"><b>Invalidação:</b> '+esc(sc.invalidacao)+'</p></div>';
-  }).join('');
-  const frac=s.fractality||{};
-  const mtfHtml=[['Mensal',frac.mensal],['Semanal',frac.semanal],['Diário',frac.diario]].map(([lbl,fr])=>{
-   const tr=fr?.available?fr.trend:'indisponível';
-   const col=tr==='alta'?'#10B981':tr==='baixa'?'#EF4444':'#F59E0B';
-   return '<div style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:8px 10px"><small style="color:#94A3B8">'+lbl+'</small><div style="color:'+col+';font-weight:700;font-size:12.5px;text-transform:capitalize">'+esc(tr)+'</div></div>';
-  }).join('');
+  // v1111: análise na ordem pedida — identificação, síntese, gráficos 01–04 com a leitura logo abaixo e
+  // conclusão bilateral (comprador e vendedor). Sem tabelas, provedores, SHA ou mensagens internas.
+  const side=k=>{const sc=s.cenarios[k],accent=k==='comprador'?'#10B981':'#EF4444';
+   return '<div style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08);border-left:3px solid '+accent+';border-radius:10px;padding:10px;min-width:0">'+
+    '<b style="color:'+accent+';font-size:13px">'+esc(sc.titulo)+'</b>'+
+    '<p style="margin:6px 0 0;font-size:12.5px;line-height:1.5;color:#E2E8F0"><b>Confirmação e gatilho:</b> '+esc(sc.gatilho)+'</p>'+
+    '<p style="margin:4px 0 0;font-size:12.5px;line-height:1.5;color:#E2E8F0"><b>Objetivos:</b> '+esc(sc.alvo)+'</p>'+
+    '<p style="margin:4px 0 0;font-size:12.5px;line-height:1.5;color:#E2E8F0"><b>Evidência de fluxo:</b> '+esc(s.obvResumo)+'</p>'+
+    '<p style="margin:4px 0 0;font-size:12.5px;line-height:1.5;color:#94A3B8"><b>Invalidação:</b> '+esc(sc.invalidacao)+'</p></div>';};
+  const ultima=bundle.charts?.[0]?.lastDate||'';
   return '<section class="liv-suite" data-liv-suite="'+esc(bundle.ticker)+'" style="margin-top:14px;font-variant-numeric:tabular-nums">'+
-   '<h4 style="margin:0 0 10px;color:#F59E0B;font-size:13px;letter-spacing:.04em;text-transform:uppercase">4 Gráficos Oficiais · Livermore</h4>'+
+   '<header style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px"><h4 style="margin:0;color:#E2E8F0;font-size:15px">'+esc(bundle.ticker)+' · análise técnica Livermore</h4>'+
+   '<span style="color:#FFFFFF;font-weight:700;font-size:15px">'+fmt(s.price)+' <small style="color:#64748B;font-weight:500;font-size:11px">'+esc(String(s.tf||'1d').toUpperCase())+(ultima?' · '+esc(ultima):'')+'</small></span></header>'+
+   '<p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#E2E8F0">'+esc(s.fechamento)+'</p>'+
    chartsHtml+
    '<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;margin-top:12px">'+
-   '<h5 style="margin:0;color:#F59E0B;font-size:12.5px;text-transform:uppercase">Mapa de Confluências</h5>'+confHtml+
-   '<h5 style="margin:14px 0 8px;color:#F59E0B;font-size:12.5px;text-transform:uppercase">Múltiplos Tempos Gráficos</h5>'+
-   '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'+mtfHtml+'</div>'+
-   '<h5 style="margin:14px 0 8px;color:#F59E0B;font-size:12.5px;text-transform:uppercase">Cenários Condicionais</h5>'+
-   '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px">'+scenHtml+'</div>'+
-   '<h5 style="margin:14px 0 6px;color:#F59E0B;font-size:12.5px;text-transform:uppercase">Fechamento Consolidado</h5>'+
-   '<p style="margin:0;font-size:12.5px;line-height:1.55;color:#E2E8F0">'+esc(s.fechamento)+'</p>'+
+   '<h5 style="margin:0 0 8px;color:#F59E0B;font-size:12.5px;text-transform:uppercase">Conclusão técnica · os dois lados</h5>'+
+   '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px">'+side('comprador')+side('vendedor')+'</div>'+
+   '<p style="margin:10px 0 0;font-size:11.5px;color:#64748B">Cenários condicionais calculados dos candles fechados; não são recomendação. Quando faltam dados, o gráfico correspondente informa a limitação.</p>'+
    '</div></section>';
  }
 

@@ -43,9 +43,10 @@ test('v1058 Etapa 05: Síntese operacional (Mapa de Confluências + Cenários Co
 
  const html=G.renderHtmlPanel({ticker:'VALE3',analysis,candles,tf:'1d',theme:'dark'});
  assert.match(html,/data-liv-suite="VALE3"/);
- assert.match(html,/Mapa de Confluências/);
- assert.match(html,/Cenários Condicionais/);
- assert.match(html,/Fechamento Consolidado/);
+ // v1111: layout pedido pelo dono — síntese, 4 gráficos com leitura e conclusão bilateral (sem tabelas).
+ assert.match(html,/Conclusão técnica · os dois lados/);
+ assert.match(html,/Cenário Comprador/);assert.match(html,/Cenário Vendedor/);
+ assert.doesNotMatch(html,/Mapa de Confluências|Múltiplos Tempos Gráficos/);
  assert.doesNotMatch(html,/\sonclick=/i,'proibido inline onclick por CSP');
 });
 

@@ -36,10 +36,10 @@ test('v1061 Validação 1: simulação em Alta, Baixa e Lateralização com cen�
   assert.match(syn.obvResumo,/sem equivaler isoladamente a prova de fluxo institucional|confirmação do preço/i);
 
   const html=G.renderHtmlPanel({ticker:tk,candles,tf:'1d',theme:'dark',dir:regime==='baixa'?-1:1});
-  assert.match(html,/Múltiplos Tempos Gráficos/);
-  assert.match(html,/Mapa de Confluências/);
-  assert.match(html,/Cenários Condicionais/);
-  assert.match(html,/Fechamento Consolidado/);
+  // v1111: layout pedido pelo dono — síntese, 4 gráficos com leitura e conclusão bilateral (sem tabelas).
+  assert.match(html,/Conclusão técnica · os dois lados/);
+  assert.match(html,/Cenário Comprador/);assert.match(html,/Cenário Vendedor/);
+  assert.doesNotMatch(html,/Mapa de Confluências|Múltiplos Tempos Gráficos/);
   assert.doesNotMatch(html,/\sonclick=/i);
   assert.doesNotMatch(html,/\b(Yahoo|TradingView|Brapi|Finnhub|Binance|Cloudflare|Twelve Data|Profit|Gemini|Groq|Mistral|OpenRouter|OHLC|OHLCV|SHA-256|calculado no aparelho)\b/i);
  }
