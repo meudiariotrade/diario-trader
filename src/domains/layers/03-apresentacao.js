@@ -3858,10 +3858,10 @@ function gestureApply(d){
   }else{
     const p=[...d.points.values()][0];if(!p||!start)return false;
     const dx=p.x-start.x,dy=p.y-start.y;
-    if(Math.hypot(dx,dy)<3)return false;
+    if(Math.hypot(dx,dy)<3){if(d.previewed)return gestureRender(d);return false;}
     navPan(dx,dy,usableW,usableH,st.navMode||'hand',false)
   }
-  return gestureRender(d)
+  d.previewed=true;return gestureRender(d)
 }
 function gestureQueue(d){if(gpGestureFrame)return;gpGestureFrame=root.requestAnimationFrame(()=>{gpGestureFrame=0;if(gpDrag===d&&!doc.hidden)gestureApply(d)})}
 function gestureAbort(d){gestureCancelFrame();gpDrag=null;if(d&&d.key===gpKey()){Object.assign(gpView,d.before);gestureRender(d)}}
@@ -3918,7 +3918,7 @@ function gpPointerFinish(e,cancelled){
   if(d.points.size>1){d.points.delete(e.pointerId);return;}
   gestureCancelFrame();
   const start=[...d.starts.values()][0];
-  if(d.pinch||Math.hypot(e.clientX-start.x,e.clientY-start.y)>=3){gestureApply(d);if(d.key===gpKey())viewStore()}
+  if(d.pinch||d.previewed||Math.hypot(e.clientX-start.x,e.clientY-start.y)>=3){gestureApply(d);if(d.key===gpKey())viewStore()}
   gpDrag=null;
 }
 doc.addEventListener('pointerdown',gpPointerDown,true);
