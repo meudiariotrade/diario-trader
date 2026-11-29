@@ -1150,7 +1150,27 @@ async function fredVez<T>(fn: () => Promise<T>): Promise<T> {
   fredAtivos++;
   try { return await fn(); } finally { fredAtivos--; const nx = fredFila.shift(); if (nx) nx(); }
 }
+// v1135: o CSV público do FRED recusa servidores (Cloudflare) com frequência — era a causa dos 10 indicadores dos EUA
+// "sem resposta". Com FRED_API_KEY (gratuita, Secret do Worker ou Vault) usa a API oficial; sem chave, tenta o CSV.
+let FRED_CHAVE: string | null | undefined;
+async function fredChave(): Promise<string | null> {
+  if (FRED_CHAVE !== undefined) return FRED_CHAVE;
+  let k = Deno.env.get('FRED_API_KEY') || '';
+  if (!k) { try { const { envComVault } = await import('../_shared/ai-router.ts'); k = (await envComVault())('FRED_API_KEY') || ''; } catch { /* sem Vault */ } }
+  FRED_CHAVE = /^[a-z0-9]{32}$/i.test(k) ? k : null;
+  return FRED_CHAVE;
+}
+async function fredApi(id: string, chave: string): Promise<Ponto[]> {
+  const u = `https://api.stlouisfed.org/fred/series/observations?series_id=${encodeURIComponent(id)}&api_key=${chave}&file_type=json&observation_start=${anosAtras(4)}`;
+  const j = await (await pega(u, { Accept: 'application/json' }, 20_000)).json();
+  const out: Ponto[] = [];
+  for (const o of (Array.isArray(j?.observations) ? j.observations : [])) { const n = num(o?.value); if (/^\d{4}-\d{2}-\d{2}$/.test(String(o?.date || '')) && n != null) out.push([o.date, n]); }
+  if (!out.length) throw new Error('FRED API ' + id + ' vazio');
+  return out;
+}
 const fred = (id: string) => cacheado('fred|' + id, 6 * 3600_000, () => fredVez(async () => {
+  const chave = await fredChave();
+  if (chave) { try { return await fredApi(id, chave); } catch { /* cai no CSV público */ } }
   const u = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${anosAtras(4)}`;
   try { const L = leFRED(await (await pega(u, { Accept: 'text/csv,*/*' }, 20_000)).text()); if (L.length) return L; throw new Error('FRED ' + id + ' vazio'); }
   catch { await new Promise((r) => setTimeout(r, 1500)); const L = leFRED(await (await pega(u, { Accept: 'text/csv,*/*' }, 25_000)).text()); if (!L.length) throw new Error('FRED ' + id + ' vazio'); return L; }
