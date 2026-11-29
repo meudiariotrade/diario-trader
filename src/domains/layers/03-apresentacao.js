@@ -3407,13 +3407,24 @@ function cut(list){
   }
   return list.filter(x=>x[0]>=from);
 }
+// v1128: só converte volume quando o contrato do histórico declara a unidade.
+const validVolume=v=>Number.isFinite(v)&&v>=0;
+function volumeContract(sym,iv){
+  const data=g(()=>tec().velas(sym,iv),null)||{};
+  const unit=String(data.volumeUnit||data.volume_unit||'').toLowerCase();
+  const currency=String(data.volumeCurrency||data.volume_currency||'').toUpperCase();
+  const money=/^(BRL|USD|USDT|USDC|EUR|GBP|JPY|CAD|AUD|CHF|CNY|HKD)$/.test(currency)?currency:'';
+  if(['quote','quote_currency','financial','notional'].includes(unit))return {kind:'quote',currency:money};
+  if(money&&['shares','base','base_asset','quantity'].includes(unit))return {kind:'estimate',currency:money};
+  return {kind:'raw',currency:''}
+}
 function resample(list){
   if(st.freq==='D'||ivOf()!=='1d')return list;
   const m=new Map();
   for(const r of list){const d=new Date(r[0]*1000);let k;
     if(st.freq==='M')k=d.getUTCFullYear()+'-'+d.getUTCMonth();
     else{const t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()));t.setUTCDate(t.getUTCDate()-((t.getUTCDay()+6)%7));k=t.toISOString().slice(0,10)}
-    const c=m.get(k);if(!c)m.set(k,[r[0],r[1],r[2],r[3],r[4],r[5]||0]);else{c[0]=r[0];c[2]=Math.max(c[2],r[2]);c[3]=Math.min(c[3],r[3]);c[4]=r[4];c[5]+=r[5]||0}}
+    const c=m.get(k);if(!c)m.set(k,[r[0],r[1],r[2],r[3],r[4],validVolume(r[5])?r[5]:null]);else{c[0]=r[0];c[2]=Math.max(c[2],r[2]);c[3]=Math.min(c[3],r[3]);c[4]=r[4];c[5]=validVolume(c[5])&&validVolume(r[5])?c[5]+r[5]:null}}
   return [...m.values()];
 }
 const sma=(vals,n)=>vals.map((_,i)=>i<n-1?null:vals.slice(i-n+1,i+1).reduce((s,v)=>s+v,0)/n);
@@ -3624,7 +3635,10 @@ function drawLayer(G){
 function svg(){
   const iv=ivOf();
   lastGeom=null;
-  const all=resample(bars(st.a,iv)),A=navInit(all),B=st.b?(isEcon(st.b)?bars(st.b,iv):resample(bars(st.b,iv))):[];
+  const raw=bars(st.a,iv),volume=volumeContract(st.a,iv),all=resample(raw),A=navInit(all),B=st.b?(isEcon(st.b)?bars(st.b,iv):resample(bars(st.b,iv))):[];
+  const start=all.length-gpView.count-gpView.offset;
+  // Estimativa antes da agregação: soma de preço de fechamento × quantidade de cada candle.
+  const volumeValues=volume.kind==='estimate'?resample(raw.map(r=>[...r.slice(0,5),validVolume(r[5])&&Number.isFinite(r[4]*r[5])?r[4]*r[5]:null])).slice(start,start+A.length).map(r=>r[5]):A.map(r=>validVolume(r[5])?r[5]:null);
   const plotEl=doc.querySelector('#v421-gp .gp-plot');
   const mobile=g(()=>tab,'')==='term'&&root.matchMedia?.('(max-width: 860px)').matches;
   const W=Math.max(mobile?280:720,Math.round(plotEl?.clientWidth||(mobile?360:980)));
@@ -3685,7 +3699,7 @@ function svg(){
     grid+=`<path class="gp-g" d="M${x} ${T}V${T+chh}"/>`;xl+=`<text class="gp-ax" x="${x}" y="${H-Bm+16}" text-anchor="middle">${lab}</text>${yr?`<text class="gp-ax gp-yr" x="${x}" y="${H-Bm+31}" text-anchor="middle">${yr}</text>`:''}`}
   // médias móveis da série principal (em preço; não em razão)
   let mas='';const colors={20:'#FF9F1C',50:'#94A3B8',200:'#F87171'};
-  if(mode!=='ratio')st.ma.forEach(n=>{const m=sma(pa,n).map(v=>v==null?null:(mode==='base'?v/pa[0]*100:v));if(m.filter(v=>v!=null).length>1)mas+=`<path class="gp-ma" stroke="${colors[n]}" d="${path(m,YA)}"/>`});
+  if(mode!=='ratio')st.ma.forEach(n=>{const m=sma(all.slice(0,start+A.length).map(r=>r[4]),n).slice(start,start+A.length).map(v=>v==null?null:(mode==='base'?v/pa[0]*100:v));if(m.filter(v=>v!=null).length>1)mas+=`<path class="gp-ma" stroke="${colors[n]}" d="${path(m,YA)}"/>`});
   // eventos-chave
   const evs=events(t0,t1,st.a);let evg='';
   evs.forEach((e,i)=>{let j=0;while(j<xs.length-1&&xs[j+1]<=e.t)j++;const x=X(j).toFixed(1);
@@ -3697,7 +3711,7 @@ function svg(){
   const tagL=lastB!=null?(mode==='dual'?`<g class="gp-tag gp-tag-b"><rect x="2" y="${(YB(lastB)-9).toFixed(1)}" width="${L-4}" height="18" rx="2"/><text x="${L/2}" y="${(YB(lastB)+4).toFixed(1)}" text-anchor="middle">${fmtAx(lastB)}</text></g>`:`<g class="gp-tag gp-tag-b"><rect x="${W-R+2}" y="${(YA(lastB)-9).toFixed(1)}" width="${R-4}" height="18" rx="2"/><text x="${W-R/2}" y="${(YA(lastB)+4).toFixed(1)}" text-anchor="middle">${fmtAx(lastB)}</text></g>`):'';
   const legendRows=[[labelA,mode==='dual'?'R1':'',sa[sa.length-1],'#FF9F1C']].concat(sb?[[labelB,mode==='dual'?'L1':'',lastB,'#6d9ac1']]:[]);
   const legend=`<g class="gp-legend"><rect x="${L+8}" y="${T+6}" width="210" height="${18+legendRows.length*16}" rx="3"/><text class="gp-lt" x="${L+113}" y="${T+19}" text-anchor="middle">${mode==='base'?'Base 100':mode==='ratio'?'Razão (base 100)':isCandles?'Candles OHLC':'Último candle visível'}</text>${legendRows.map((r,i)=>`<rect x="${L+16}" y="${T+26+i*16}" width="9" height="9" fill="${r[3]}"/><text class="gp-lv" x="${L+30}" y="${T+34+i*16}">${esc(r[0])}${r[1]?' ('+r[1]+')':''}</text><text class="gp-lv" x="${L+210}" y="${T+34+i*16}" text-anchor="end">${fmtAx(r[2])}</text>`).join('')}</g>`;
-  lastGeom={xs,A,B:pairs,sa,sb,X,YA,L,R,W,H,T,chh,step,slots,low:ra0,high:ra1,mode,fmtAx,all,start:all.length-gpView.count-gpView.offset,symbol:st.a,interval:iv,frequency:st.freq};
+  lastGeom={xs,A,B:pairs,sa,sb,X,YA,L,R,W,H,T,chh,step,slots,low:ra0,high:ra1,mode,fmtAx,all,start,volume,volumeValues,symbol:st.a,interval:iv,frequency:st.freq};
   return {html:`<svg class="gp-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Gráfico de ${esc(labelA)}${sb?' e '+esc(labelB):''}, período ${esc(st.per)}">
     <defs><clipPath id="gp421-plot-clip"><rect x="${L}" y="${T}" width="${cw}" height="${chh}"/></clipPath></defs>
     <rect class="gp-bg" x="${L}" y="${T}" width="${cw}" height="${chh}"/>${grid}${mobile&&!sb?`<g class="gp-wm" aria-hidden="true"><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42).toFixed(1)}" text-anchor="middle" class="gp-wm1">${esc(labelA)} · ${esc(iv==='1d'?(st.freq==='S'?'1S':st.freq==='M'?'1M':'1D'):iv)}</text><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42+26).toFixed(1)}" text-anchor="middle" class="gp-wm2">${esc(root.TraderAssetIdentity?.resolve?.(labelA)?.name||name(labelA))}</text></g>`:''}
@@ -4039,7 +4053,7 @@ setInterval(()=>{if(doc.hidden)return;if(g(()=>tab,'')==='term'||g(()=>root.V428
 // atualiza o preço do cabeçalho e o gráfico sem redesenhar a página
 setInterval(()=>{if(!doc.hidden&&g(()=>tab,'')==='term'&&doc.getElementById('v421-gp'))load(false)},60000);
 // Expose a read-only snapshot of the exact displayed OHLCV window and its warm-up history.
-function indicatorData(){const z=lastGeom;if(!z||z.symbol!==st.a||z.interval!==ivOf()||z.frequency!==st.freq)return null;return {symbol:z.symbol,interval:z.interval,frequency:z.frequency,width:z.W,left:z.L,right:z.R,step:z.step,future:Math.max(0,z.slots-z.A.length),start:z.start,visible:z.A.map(r=>r.slice()),history:z.all.slice(0,z.start+z.A.length).map(r=>r.slice()),isEconomic:isEcon(st.a)};}
+function indicatorData(){const z=lastGeom;if(!z||z.symbol!==st.a||z.interval!==ivOf()||z.frequency!==st.freq)return null;return {symbol:z.symbol,interval:z.interval,frequency:z.frequency,width:z.W,left:z.L,right:z.R,step:z.step,future:Math.max(0,z.slots-z.A.length),start:z.start,visible:z.A.map(r=>r.slice()),history:z.all.slice(0,z.start+z.A.length).map(r=>r.slice()),isEconomic:isEcon(st.a),volume:{...z.volume},volumeValues:z.volumeValues.slice()};}
 root.DIARIO_GP421={paint,load,state:()=>st,view:()=>({...gpView}),reset:navReset,indicatorData,drawing:{state:drawState,select:drawSelect,choose:drawChoose,action:drawAction,configure:drawConfigure,fibLevels}};
 })(window);
 } catch (e) {
