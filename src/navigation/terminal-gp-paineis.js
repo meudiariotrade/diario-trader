@@ -180,19 +180,21 @@
   function renderVolSubchart(bars, geometry) {
     const slice = bars;
     if (slice.length < 3) return '';
-    const vols = slice.map(b => Number(b[5]) || 0);
+    /* v1109: no celular, Volume Financeiro (quantidade × fechamento), como nas referências. */
+    const fin = doc.body.classList.contains('tpro-mobile');
+    const vols = slice.map(b => (Number(b[5]) || 0) * (fin ? (Number(b[4]) || 0) : 1));
     const mx = Math.max(...vols);
     if (mx <= 0) return '';
     const W = geometry.width, H = 64, padL = geometry.left, padR = geometry.right, cw = W - padL - padR;
     const bw = cw / Math.max(1,slice.length - 1);
     const rects = slice.map((b, i) => {
-      const h = ((Number(b[5]) || 0) / mx) * (H - 16);
+      const h = (vols[i] / mx) * (H - 16);
       const up = b[4] >= b[1];
       return `<rect x="${(padL + i * bw - Math.min(14,bw * 0.68)/2).toFixed(1)}" y="${(H - 4 - h).toFixed(1)}" width="${Math.min(14,bw * 0.68).toFixed(1)}" height="${h.toFixed(1)}" fill="${up ? '#10B981' : '#EF4444'}" opacity="0.72"/>`;
     }).join('');
     const lastV = vols[vols.length - 1];
-    const lbl = fmtVol(lastV);
-    return `<div class="gp-sub-card"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Volume">${rects}<text x="8" y="13" fill="#CBD5E1" font-size="10.5" font-weight="600">Volume  <tspan fill="#10B981">${E(lbl)}</tspan></text><rect x="${W - padR + 2}" y="24" width="${padR - 6}" height="16" rx="3" fill="#10B981"/><text x="${W - padR + 6}" y="35.5" fill="#0A0C10" font-size="9.5" font-weight="800">${E(lbl)}</text></svg></div>`;
+    const lbl = fin ? Math.round(lastV).toLocaleString('pt-BR') : fmtVol(lastV);
+    return `<div class="gp-sub-card"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="${fin ? 'Volume financeiro' : 'Volume'}">${rects}<text x="8" y="13" fill="#CBD5E1" font-size="10.5" font-weight="600">${fin ? 'Volume Financeiro' : 'Volume'}  <tspan fill="#10B981">${E(lbl)}</tspan></text><rect x="${W - padR + 2}" y="24" width="${padR - 6}" height="16" rx="3" fill="#10B981"/><text x="${W - padR + 6}" y="35.5" fill="#0A0C10" font-size="9.5" font-weight="800">${E(lbl)}</text></svg></div>`;
   }
 
   function getContextualNews(sym) {

@@ -3348,7 +3348,7 @@ const PRESETS=[
  ['PETR4','BRENT','Petrobras × Brent'],['VALE3','COBRE','Vale × Cobre (metais)'],['NDX','VIX','Nasdaq × VIX'],
  ['USDBRL','DXY','Dólar × DXY'],['OURO','DXY','Ouro × DXY'],
  ['IBOV','BC:SELIC','Ibovespa × Selic'],['IBOV','BC:IPCA12','Ibovespa × IPCA 12 meses'],['IBOV','BC:IBCBR','Ibovespa × IBC-Br'],['USDBRL','BC:SELIC','Dólar × Selic']];
-const PER=[['1D','5m',1],['3D','15m',3],['1M','60m',31],['6M','1d',183],['YTD','1d',-1],['1A','1d',366],['2A','1d',731],['Máx','1d',99999]];
+const PER=[['1D','5m',1],['3D','15m',3],['5D','15m',5],['1M','60m',31],['3M','1d',92],['6M','1d',183],['YTD','1d',-1],['1A','1d',366],['2A','1d',731],['Máx','1d',99999]];
 const def={a:'IBOV',b:'',per:'1A',freq:'D',mode:'single',style:'line',ma:[],ev:true,table:false};
 let st=(()=>{try{const o=Object.assign({},def,JSON.parse(localStorage.getItem(KEY)||'{}'));if(!['line','candles'].includes(o.style))o.style='line';return o}catch(e){return {...def}}})();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
@@ -3581,7 +3581,9 @@ function svg(){
   const mobile=g(()=>tab,'')==='term'&&root.matchMedia?.('(max-width: 860px)').matches;
   const W=Math.max(mobile?280:720,Math.round(plotEl?.clientWidth||(mobile?360:980)));
   const H=Math.max(mobile?250:doc.documentElement.classList.contains('terminal-window')?220:360,Math.round(plotEl?.clientHeight||440));
-  const L=mobile&&!st.b?8:56,R=62,T=14,Bm=34;const cw=W-L-R,chh=H-T-Bm;
+  /* v1109: no celular, eixo de datas com faixa de meses (dias + mês/ano), como nas referências. */
+  const band=mobile&&ivOf()==='1d';
+  const L=mobile&&!st.b?8:56,R=62,T=14,Bm=band?46:34;const cw=W-L-R,chh=H-T-Bm;
   if(A.length<2){
     const e=errOf(st.a,iv);const login=/conta|login|401/i.test(e)||g(()=>!SESS,false);
     return {html:`<div class="gp-empty"><b>Sem histórico de ${esc(name(st.a))} para ${esc(st.per)}.</b><span>${esc(e||'O app ainda não recebeu os candles deste ativo.')}</span>${login?'<button type="button" data-dt414-go="conta">Entrar na conta</button>':'<button type="button" data-gp="reload">Carregar histórico</button>'}</div>`,ok:false};
@@ -3620,7 +3622,15 @@ function svg(){
   if(sb&&mode==='dual')ticks(rb0,rb1).forEach(v=>{const y=YB(v).toFixed(1);ax+=`<text class="gp-ax gp-axl" x="${L-8}" y="${(+y+4)}" text-anchor="end">${fmtAx(v)}</text><path class="gp-tick" d="M${L-5} ${y}h5"/>`});
   // eixo do tempo
   let xl='';const nX=mobile?4:6;
-  for(let i=0;i<nX;i++){const idx=Math.round(i*(xs.length-1)/(nX-1));const d=new Date(xs[idx]*1000);const x=X(idx).toFixed(1);
+  if(band){
+    const fmtD=t=>new Date(t*1000).toLocaleDateString('pt-BR',{day:'2-digit',timeZone:'America/Sao_Paulo'});
+    const mesDe=t=>{const d=new Date(t*1000);return d.toLocaleDateString('pt-BR',{month:'short',timeZone:'America/Sao_Paulo'}).replace('.','')+'/'+String(d.getFullYear()).slice(2)};
+    const nD=Math.min(5,xs.length);for(let i=0;i<nD;i++){const idx=Math.round(i*(xs.length-1)/Math.max(1,nD-1));const x=X(idx).toFixed(1);
+      grid+=`<path class="gp-g" d="M${x} ${T}V${T+chh}"/>`;xl+=`<text class="gp-ax" x="${x}" y="${H-Bm+15}" text-anchor="middle">${fmtD(xs[idx])}</text>`}
+    let ini=0;const yb=H-Bm+22,hb=18;
+    for(let i=1;i<=xs.length;i++){if(i===xs.length||mesDe(xs[i])!==mesDe(xs[ini])){const x0=X(ini)-(i>ini+1?0:2),x1=i===xs.length?W-R:X(i);
+      xl+=`<g class="gp-mband"><rect x="${x0.toFixed(1)}" y="${yb}" width="${Math.max(1,x1-x0-1).toFixed(1)}" height="${hb}" rx="2"/>${x1-x0>34?`<text x="${((x0+x1)/2).toFixed(1)}" y="${yb+13}" text-anchor="middle">${mesDe(xs[ini])}</text>`:''}</g>`;ini=i}}
+  }else for(let i=0;i<nX;i++){const idx=Math.round(i*(xs.length-1)/(nX-1));const d=new Date(xs[idx]*1000);const x=X(idx).toFixed(1);
     const lab=iv==='1d'?d.toLocaleDateString('pt-BR',{month:'short',timeZone:'America/Sao_Paulo'}).replace('.',''):d.toLocaleString('pt-BR',{day:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
     const yr=iv==='1d'&&(i===0||new Date(xs[Math.round((i-1)*(xs.length-1)/(nX-1))]*1000).getFullYear()!==d.getFullYear())?d.getFullYear():'';
     grid+=`<path class="gp-g" d="M${x} ${T}V${T+chh}"/>`;xl+=`<text class="gp-ax" x="${x}" y="${H-Bm+16}" text-anchor="middle">${lab}</text>${yr?`<text class="gp-ax gp-yr" x="${x}" y="${H-Bm+31}" text-anchor="middle">${yr}</text>`:''}`}
@@ -3641,7 +3651,7 @@ function svg(){
   lastGeom={xs,A,B:pairs,sa,sb,X,YA,L,R,W,H,T,chh,low:ra0,high:ra1,mode,fmtAx,all,start:all.length-A.length-gpView.offset,symbol:st.a,interval:iv,frequency:st.freq};
   return {html:`<svg class="gp-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Gráfico de ${esc(labelA)}${sb?' e '+esc(labelB):''}, período ${esc(st.per)}">
     <defs><clipPath id="gp421-plot-clip"><rect x="${L}" y="${T}" width="${cw}" height="${chh}"/></clipPath></defs>
-    <rect class="gp-bg" x="${L}" y="${T}" width="${cw}" height="${chh}"/>${grid}
+    <rect class="gp-bg" x="${L}" y="${T}" width="${cw}" height="${chh}"/>${grid}${mobile&&!sb?`<g class="gp-wm" aria-hidden="true"><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42).toFixed(1)}" text-anchor="middle" class="gp-wm1">${esc(labelA)} · ${esc(iv==='1d'?(st.freq==='S'?'1S':st.freq==='M'?'1M':'1D'):iv)}</text><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42+26).toFixed(1)}" text-anchor="middle" class="gp-wm2">${esc(root.TraderAssetIdentity?.resolve?.(labelA)?.name||name(labelA))}</text></g>`:''}
     <g class="gp-view-series" clip-path="url(#gp421-plot-clip)">${seriesSvg}${mas}${evg}${drawLayer(lastGeom)}</g>
     <path class="gp-frame" d="M${L} ${T}V${T+chh}H${W-R}V${T}"/>${ax}${xl}${tagR}${tagL}${mobile&&!st.b?'':legend}
     <g class="gp-cross" hidden><path class="gp-cv" d=""/><path class="gp-ch" d="" stroke="#FF9F1C" stroke-dasharray="3 3" opacity="0.6"/><circle class="gp-cdot" r="3.5" fill="#FF9F1C" stroke="#000" stroke-width="1.2"/><rect class="gp-cbox" rx="3"/><text class="gp-ct"></text></g></svg>`,ok:true};
