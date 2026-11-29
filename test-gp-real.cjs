@@ -223,6 +223,11 @@ async function run(){
  assert.equal(root.querySelectorAll('.gp-mobile-full svg').length,1);
  assert(root.querySelector('.gp-mobile-actions>.gp-per'));
  assert(root.querySelector('.gp-mobile-quote'));
+ assert(root.querySelector('[data-gp-mobile-drawer="chart"] .gp-foot'));
+ assert(root.querySelector('[data-gpp-single]'));
+ w.DIARIO_V421.set({b:'SPX',mode:'dual'});w.DiarioTerminalGpPaineis.sync();
+ root.querySelector('[data-gpp-single]').click();assert.equal(w.DIARIO_V421.get().b,'');
+ w.DiarioTerminalGpPaineis.sync();
  assert(root.querySelector('[data-gpp-sheet="menu"]'));
  assert(root.querySelector('[data-gpp-sheet="context"]'));
  root.querySelector('[data-gpp-sheet="context"]').click();assert.equal(root.dataset.gpSheet,'context');
@@ -242,6 +247,7 @@ async function run(){
  assert(!root.querySelector('.gp-mobile-controls'));
  assert.equal(root.querySelector('.gp-bar1 [data-gp-a]'),assetSelect);
  assert(root.querySelector('.gp-bar2 .gp-per'));assert(!root.querySelector('.gp-mobile-dock'));
+ assert(!root.querySelector('.gp-foot').closest('details'));
  assert.equal(root.querySelectorAll('.gp-navigation').length,1);
  assert.equal(root.querySelectorAll('.gp-pro-tools').length,1);
  assert.equal(err.length,0,'Sem erros inesperados de DOM: '+err.join('; '));
