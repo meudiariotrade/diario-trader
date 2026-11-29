@@ -436,22 +436,10 @@ async function buildLivermore(ticker,analysis,rawCandles,opts={}){
   else{write(title,M,84,16,serif,col.ink);y=110;y=wrap(subtitle,M,y,W-2*M,9,13,reg,col.muted,2)+16}
  }
  const x=bundle.analysis||{},met=x.metrics||{},dow=x.structure?.dow||{},frac=x.structure?.fractality||{};
- newPage('Relatório Técnico Completo · 4 Gráficos Oficiais','Período '+tf.toUpperCase()+' · Gerado em '+new Date().toLocaleDateString('pt-BR'),true);
- write('RESUMO ESTRUTURAL',M,y,10,bold,col.gold);y+=22;
+ newPage('Análise técnica · último fechamento '+n(x.price,2),'Período '+tf.toUpperCase()+' · Gerado em '+new Date().toLocaleDateString('pt-BR'),true);
+ write('SÍNTESE DA ANÁLISE',M,y,10,bold,col.gold);y+=22;
  y=wrap(bundle.synthesis.fechamento,M,y,W-2*M,10,15,reg,col.ink,10)+18;
- write('PAINEL DE REFERÊNCIAS',M,y,10,bold,col.gold);y+=22;
- const rowsInfo=[
-  ['Último fechamento',n(x.price,2)],
-  ['Tendência Dow (Primária / Secundária)',(dow.primaryTrend||'indefinida')+' / '+(dow.secondaryTrend||'indefinida')],
-  ['Fractalidade (Mensal / Semanal / Diário)',frac.summary||'em avaliação'],
-  ['MM20 / MM50 / MM200 (diário)',[met.sma20,met.sma50,met.sma200].map(v=>n(v,2)).join(' · ')],
-  ['MM10 / MM40 (semanal)',[met.sma10w,met.sma40w].map(v=>n(v,2)).join(' · ')],
-  ['IFR 14 / ATR 14 / OBV',n(met.rsi14,1)+' · '+n(met.atr14,2)+' · '+(met.obvSignal||'em observação')]
- ];
- for(const [k,v] of rowsInfo){
-  rect(M,y-4,W-2*M,24,color(P,'#F8F9FA'));
-  write(k,M+8,y+2,8.5,reg,col.muted);write(v,W-M-8,y+2,8.5,bold,col.ink,true);y+=27;
- }
+ // v1111: sem o painel de tabelas — o PDF abre com identificação, preço e síntese e segue direto para os gráficos.
  footer();
  // 1 página dedicada para cada um dos 4 Gráficos Oficiais do Livermore
  for(const chart of bundle.charts){
@@ -466,27 +454,19 @@ async function buildLivermore(ticker,analysis,rawCandles,opts={}){
   y=wrap(chart.reading,M,y,W-2*M,9.5,14.5,reg,col.ink,14);
   footer();
  }
- // Página final: Síntese Operacional
- newPage('Síntese Operacional · '+tk,'Mapa de confluências, cenários condicionais e fechamento consolidado');
- write('MAPA DE CONFLUÊNCIAS',M,y,10,bold,col.gold);y+=18;
- if(bundle.synthesis.confluencias.length){
-  for(const c of bundle.synthesis.confluencias){
-   write(n(c.faixa[0],2)+' – '+n(c.faixa[1],2)+' ('+(c.distanciaPct>=0?'+':'')+n(c.distanciaPct,1)+'%)',M,y,9,bold,col.ink);
-   y=wrap(c.fatores.join(' + '),M+155,y,W-2*M-155,8.5,12.5,reg,col.muted,2)+8;
-  }
- }else{
-  y=wrap('Nenhuma sobreposição densa de níveis identificada próximo ao fechamento atual.',M,y,W-2*M,9,13,reg,col.muted,2)+10;
- }
- y+=12;write('CENÁRIOS CONDICIONAIS',M,y,10,bold,col.gold);y+=20;
- for(const key of ['comprador','neutro','vendedor']){
+ // Página final: conclusão técnica com os dois lados (sem mapa de confluências em tabela).
+ newPage('Conclusão técnica · '+tk,'Cenários comprador e vendedor com gatilho, objetivos e invalidação');
+ for(const key of ['comprador','vendedor']){
   const sc=bundle.synthesis.cenarios[key];
-  const barCol=key==='comprador'?col.green:key==='vendedor'?col.red:col.gold;
-  rect(M,y-2,3,54,barCol);
-  write(sc.titulo,M+12,y,9.5,bold,barCol);y+=15;
-  y=wrap('Gatilho: '+sc.gatilho+' · Referência: '+sc.alvo+' · Invalidação: '+sc.invalidacao,M+12,y,W-2*M-12,8.5,12.5,reg,col.ink,4)+12;
+  const barCol=key==='comprador'?col.green:col.red;
+  rect(M,y-2,3,70,barCol);
+  write(sc.titulo,M+12,y,10.5,bold,barCol);y+=17;
+  y=wrap('Confirmação e gatilho: '+sc.gatilho,M+12,y,W-2*M-12,9,13.5,reg,col.ink,4)+4;
+  y=wrap('Objetivos: '+sc.alvo,M+12,y,W-2*M-12,9,13.5,reg,col.ink,3)+4;
+  y=wrap('Evidência de fluxo: '+bundle.synthesis.obvResumo,M+12,y,W-2*M-12,9,13.5,reg,col.ink,3)+4;
+  y=wrap('Invalidação: '+sc.invalidacao,M+12,y,W-2*M-12,9,13.5,reg,col.muted,3)+18;
  }
- y+=8;write('FECHAMENTO CONSOLIDADO',M,y,10,bold,col.gold);y+=18;
- y=wrap(bundle.synthesis.fechamento,M,y,W-2*M,9.5,14.5,reg,col.ink,10);
+ y=wrap('Cenários condicionais calculados dos candles fechados; não são recomendação de investimento.',M,y,W-2*M,8.5,12.5,reg,col.muted,2);
  footer();
  doc.setTitle('Livermore Técnico '+tk+' · Diário de Trader');doc.setAuthor('Diário de Trader');
  return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Livermore-Tecnico-'+tk+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount()};
