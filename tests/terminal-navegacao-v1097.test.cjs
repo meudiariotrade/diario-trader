@@ -25,3 +25,20 @@ test('v1101: menu mobile usa diálogo sobre o gráfico; não monta o diretório 
  const {JSDOM}=require('jsdom');const dom=new JSDOM('<!doctype html><body class="trmon tpro-clean-chrome tpro-mobile"><main id="app"><div id="tf413"><div class="tf415-nav"><button data-tf415-nav="GP">Gráfico</button></div><div id="v421-gp">gráfico original</div></div></main></body>',{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true});
  try{const w=dom.window,d=w.document;w.matchMedia=()=>({matches:false});w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};w.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new w.Event('close'))};w.TRM={FN:{WMAP:'Mapa mundial',ECO:'Agenda'}};w.eval(read('terminal-inicio.js'));w.DiarioTerminalInicio.mount();assert(!d.querySelector('#terminal-inicio'));w.DiarioTerminalInicio.open();assert(d.querySelector('dialog[open]'));assert(d.querySelector('.ti539-mobile-quick'));assert(d.querySelector('#v421-gp'));assert.equal(d.querySelectorAll('dialog').length,1);w.DiarioTerminalInicio.close();assert(!d.querySelector('dialog'));}finally{dom.window.close()}
 });
+
+test('v1102: montagem estável do Terminal não realimenta observador de classe',()=>{
+ const {JSDOM}=require('jsdom');
+ const dom=new JSDOM('<!doctype html><body class="trmon tpro-clean-chrome tpro-mobile"><main id="app"><div id="tf413" class="ti539-start"><div class="tf415-nav"></div></div></main></body>',{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true});
+ try{
+  const w=dom.window,d=w.document,t=d.getElementById('tf413');
+  w.matchMedia=()=>({matches:false});w.TRM={FN:{}};
+  w.eval(read('terminal-inicio.js'));
+  w.DiarioTerminalInicio.mount();
+  assert(!t.classList.contains('ti539-start'));
+  const obs=new w.MutationObserver(()=>{});
+  obs.observe(t,{attributes:true,attributeFilter:['class']});
+  for(let i=0;i<10;i++)w.DiarioTerminalInicio.mount();
+  assert.equal(obs.takeRecords().length,0,'mount sem mudança não deve reativar MutationObserver');
+  obs.disconnect();
+ }finally{dom.window.close()}
+});
