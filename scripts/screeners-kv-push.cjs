@@ -16,7 +16,7 @@ function valida(data,m){
 const etag=body=>'"'+crypto.createHash('sha256').update(body).digest().subarray(0,12).toString('hex')+'"';
 async function push(m){
  const file=path.join(dir,m+'.json');if(!fs.existsSync(file))return {market:m,skip:'sem arquivo'};
- const body=fs.readFileSync(file,'utf8');if(body.length>1800000)return {market:m,skip:'acima de 1,8 MB'};
+ const body=fs.readFileSync(file,'utf8');if(body.length>3000000)return {market:m,skip:'acima de 3 MB'};
  const data=JSON.parse(body);valida(data,m);
  const now=Date.now(),meta={etag:etag(body),expiresAt:now+FRESH_MS,fetchedAt:now,generatedAt:data.last_update,source:'github-actions-public-v897'};
  const fd=new FormData();fd.append('value',body);fd.append('metadata',JSON.stringify(meta));
