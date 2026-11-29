@@ -4935,6 +4935,30 @@ try {
         ((a.dataset.p = o),
         (a.innerHTML = `<div><b>Painel avançado ${m(n.m)}</b><small>A versão completa por comandos, com mais colunas, filtros e exportação (CSV).</small></div><button type="button" data-t428-adv="${m(s)}">Abrir painel avançado</button>`));
     }
+    // v1127: entrada explícita no GP, sem abrir outra implementação de gráfico.
+    function openGraph(request = {}) {
+      if (b() !== "term" || !i.DIARIO_V421 || !i.TraderTerminalV413?.view) return false;
+      const api = i.DIARIO_V421, previous = D(api.get());
+      if (l) d[l] = previous;
+      s = "GP"; p.set("diario-v428-tpage", s);
+      const next = { ...(d["T:GP"] || previous), table: false };
+      if (request.symbol) {
+        next.a = request.symbol;
+        if (next.b === next.a) next.b = "";
+        if (!next.b) next.mode = "single";
+      }
+      if (request.intraday) next.per = "1D";
+      if (request.compare) {
+        next.b = next.b && next.b !== next.a ? next.b : (next.a === "IBOV" ? "SPX" : "IBOV");
+        next.mode = "dual";
+      }
+      d["T:GP"] = next; p.set("diario-v428-ctx", d);
+      l = "T:GP";
+      i.TraderTerminalV413.view("overview");
+      S(); api.set(next);
+      r.getElementById("v421-gp")?.scrollIntoView?.({block:"start"});
+      return true;
+    }
     function S() {
       const t = r.getElementById("tf413");
       if (!E()) {
@@ -5065,6 +5089,7 @@ try {
           return s;
         },
         applyPage: S,
+        openGraph,
         decorate: u,
         context: y,
       }));
