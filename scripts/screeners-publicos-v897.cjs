@@ -94,6 +94,12 @@ function scannerFields(m,ticker,item){
  }
  return Object.fromEntries(Object.entries(common).filter(([k,v])=>v!==null&&v!==undefined&&v!==''));
 }
+const EXTRA_BR=['PRIO3','B3SA3','RECV3','RRRP3','CSAN3','UGPA3','VBBR3','PETR3','VALE3','ITUB4','ITSA4','BBDC3','BBDC4','BBAS3','SANB11','BPAC11',
+ 'ABEV3','WEGE3','RENT3','LREN3','MGLU3','RADL3','RDOR3','HAPV3','FLRY3','SUZB3','KLBN11','GGBR4','GOAU4','CSNA3','USIM5','CMIN3','BRAP4',
+ 'ELET3','ELET6','EQTL3','CPLE6','CMIG4','TAEE11','EGIE3','ENGI11','SBSP3','CPFE3','NEOE3','AURE3','TIMS3','VIVT3','EMBR3','RAIL3','CCRO3',
+ 'MULT3','CYRE3','EZTC3','MRVE3','JBSS3','BRFS3','MRFG3','BEEF3','SMTO3','SLCE3','ASAI3','CRFB3','PCAR3','NTCO3','AZZA3','ALOS3','COGN3',
+ 'YDUQ3','HYPE3','TOTS3','LWSA3','CXSE3','BBSE3','IRBR3','PSSA3','CIEL3','SULA11','BRKM5','UNIP6','DXCO3','POMO4','TUPY3','GMAT3','VAMO3',
+ 'PETZ3','SOMA3','AZUL4','GOLL4','STBP3','PORT3','ENEV3','ALUP11','TRPL4','SAPR11','CSMG3','ODPV3','QUAL3','FESA4','KEPL3','INTB3'];
 async function scanner(m,rows){
  const chunkSize=40,now=new Date().toISOString().slice(0,10);
  const errors=[];let updates=0,blocked=false;
@@ -315,7 +321,13 @@ async function main(){
   const rotate=Math.floor(Date.now()/(12*3600000));
   const b=br.universe_rows;
   const u=us.universe_rows,chunk=330,start=(rotate%Math.ceil(u.length/chunk))*chunk;
+  // v1135: inclui ações líquidas da B3 que faltavam no universo (PRIO3, B3SA3…). Só entram se o scanner trouxer
+  // dados reais suficientes; as que vierem vazias são descartadas (nada é inventado).
+  const novos=EXTRA_BR.filter(t=>!b.some(r=>r.ticker===t)).map(t=>({ticker:t}));
+  if(novos.length){b.push(...novos)}
   const [rb,ru]=await Promise.all([scanner('BR',b),scanner('US',u.slice(start,start+chunk))]);
+  if(novos.length){const vazio=new Set(novos.filter(r=>!(finite(r.preco_referencia)>0&&r.empresa)).map(r=>r.ticker));
+   br.universe_rows=b.filter(r=>!vazio.has(r.ticker));metrics.universo_novos_BR=novos.length-vazio.size;changedBR+=novos.length-vazio.size}
   metrics.scanner={BR:rb,US:ru};changedBR+=rb.updates;changedUS+=ru.updates;
  }
  if(['rotina','cvm','documentos','fundamentos'].includes(mode)){
