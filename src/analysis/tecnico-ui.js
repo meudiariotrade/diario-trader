@@ -687,5 +687,12 @@ function serie(ticker,market='br'){
  });
  series.set(k,{at:Date.now(),p});p.catch(()=>series.delete(k));return p;
 }
-w.DiarioTecnico={view,enter,leave,load,getQuote,serie};
+// API de leitura para o Estúdio: usa a mesma validação e cache do Técnico.
+async function historicoEstudio(ticker,market='BR',tf='1d',signal){
+ ticker=String(ticker||'').trim().toUpperCase();market=String(market||'').toUpperCase();
+ if(!/^[A-Z0-9.^=\-]{1,20}$/.test(ticker)||!['BR','US','CRYPTO'].includes(market)||!['1d','1h','15m'].includes(tf))throw Error('Ativo ou período inválido.');
+ const r=await candles({ticker,market},tf,signal||AbortSignal.timeout(20000));
+ return {ticker,market,tf,candles:r.candles,fetchedAt:r.fetchedAt};
+}
+w.DiarioTecnico={view,enter,leave,load,getQuote,serie,historicoEstudio};
 })(window,document);

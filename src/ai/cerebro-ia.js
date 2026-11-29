@@ -17,11 +17,13 @@
  /* v924: arquivos e trechos SEMPRE locais. Consultas de IA somente por comando explícito. */
  function normal(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
  function palavras(t){return [...new Set((normal(t).match(/[a-z0-9]{3,}/g)||[]).filter(x=>!['para','como','uma','com','das','dos','por','que','qual','quais','mais','menos','onde','entre','esse','esta','sobre','aqui','meu','meus','seus','mercado'].includes(x)))].slice(0,24)}
- async function buscarLocal(pergunta,maximo=8,categoria=null){
+ async function buscarLocal(pergunta,maximo=8,categoria=null,editorial=null){
   const termos=palavras(pergunta);if(!termos.length)return [];
   const obras=await all(),encontrados=[];
   for(const obra of obras){
    if(categoria&&obra.categoria!==categoria)continue;
+   // Publicações consultam somente arquivos importados, nunca histórico ou lições pessoais.
+   if(editorial&&(obra.tipo!=='Livro_PDF'||(editorial.obra_id&&obra.id!==editorial.obra_id)||(editorial.obra&&!editorial.obra_id&&obra.titulo!==editorial.obra)))continue;
    const fonte=Array.isArray(obra.trechosLocais)&&obra.trechosLocais.length?obra.trechosLocais:chunks(obra.texto||'');
    const excluidos=new Set(obra.excluidos||[]);
    const titulo=normal(obra.titulo||''),autor=normal(obra.autor||''),peso=termos.filter(t=>titulo.includes(t)).length,autorRelevante=termos.some(t=>autor.split(/\W+/).includes(t));
@@ -73,6 +75,12 @@
  async function api(payload,signal){
   const acao=String(payload?.acao||'');
   if(acao==='buscar')return {trechos:await buscarLocal(payload.consulta,10)};
+  if(acao==='obras_estudio')return {obras:(await all()).filter(o=>o.tipo==='Livro_PDF').map(o=>({obra_id:o.id,titulo_obra:o.titulo,autor:o.autor,categoria:o.categoria,blocos:o.blocos}))};
+  if(acao==='buscar_estudio'){
+   const titular=owner();const hits=await buscarLocal(String(payload.consulta||'').slice(0,480),6,null,{obra_id:payload.obra_id||'',obra:payload.obra||''});
+   if(owner()!==titular)throw Error('A conta mudou durante a consulta');
+   return {trechos:hits.map(x=>({obra:x.titulo_obra,trecho:x.conteudo_chunk.slice(0,900)}))};
+  }
   if(acao==='cobertura'){
    const categorias={},obras={};let total=0;
    for(const obra of await all()){

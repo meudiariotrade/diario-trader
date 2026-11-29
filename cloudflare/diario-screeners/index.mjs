@@ -1,3 +1,4 @@
+import {materialEstudoV1140} from './material-estudo-v1140.mjs';
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
 import {servePublicSnapshot,refreshBoth,SCREENER_CRON} from './snapshot-cache-v896.mjs';
 import {resumoAurea} from './aurea-resumao-v904.mjs';
@@ -62,6 +63,7 @@ const screenersWorker={
   if(url.pathname==='/v1/aurea-debate')return debateV1013(request,env,{ctx,fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
   if(url.pathname==='/v1/ia-estatisticas')return estatisticasV932(request,env);
   if(url.pathname==='/v1/ia-explica')return explicarV932(request,env);
+  if(url.pathname==='/v1/material-estudo')return materialEstudoV1140(request,env);
   if(url.pathname==='/v1/ia-estudos')return estudosV932(request,env);
   if(url.pathname==='/v1/ia-diario')return diarioIaV933(request,env);
   if(url.pathname==='/v1/ia-extras')return extrasV936(request,env);
