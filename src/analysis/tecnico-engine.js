@@ -74,46 +74,70 @@
   }
   return result.slice(-12);
  }
+ // v1111 — ciclo de vida de uma estrutura A→B→C (sem olhar candles além do último fechado).
+ // C = extremo da correção ENTRE B e o primeiro fechamento além de B (rompimento); nunca de uma onda posterior.
+ function lifecycle(c,dir,a,b,len){
+  let cIdx=-1,cPrice=null,breakIdx=-1;
+  for(let i=b.i+1;i<c.length;i++){
+   const bar=c[i],wick=dir===1?bar.l:bar.h;
+   if(dir===1?bar.c>b.p:bar.c<b.p){if(cIdx>=0){breakIdx=i;break}continue}
+   if(dir===1?(wick<b.p&&(cPrice===null||wick<cPrice)):(wick>b.p&&(cPrice===null||wick>cPrice))){cPrice=wick;cIdx=i}
+  }
+  const lostA=cPrice!==null&&(dir===1?cPrice<a.p:cPrice>a.p);
+  const out={cIdx,cPrice,breakIdx,invalidatedByOrigin:lostA,hits:[],pending:[],status:'em_formacao',lostC:false,lostAAfter:false,maxExcursion:null};
+  if(lostA){out.status='invalidada';return out}
+  if(cIdx<0)return out;
+  const ratios=[.618,1,1.272,1.414,1.618,2,2.618],lvl=r=>cPrice+dir*len*r;
+  let ext=null;
+  for(let i=cIdx+1;i<c.length;i++){const w=dir===1?c[i].h:c[i].l;ext=ext===null?w:dir===1?Math.max(ext,w):Math.min(ext,w)}
+  out.maxExcursion=ext===null?null:round(ext);
+  for(const r of ratios){const hit=ext!==null&&breakIdx>=0&&dir*(ext-lvl(r))>=0;(hit?out.hits:out.pending).push(r)}
+  const from=breakIdx>=0?breakIdx:cIdx+1;
+  out.lostC=c.slice(from).some(x=>dir===1?x.c<cPrice:x.c>cPrice);
+  out.lostAAfter=c.slice(from).some(x=>dir===1?x.c<a.p:x.c>a.p);
+  const recentC=c.length-1-cIdx<2;
+  out.status=out.lostAAfter?'invalidada':out.lostC?'projecao_invalidada':breakIdx<0?(recentC?'em_correcao':'potencial'):
+   out.hits.includes(1.618)?'concluida':out.hits.includes(1)?'parcialmente_realizada':'confirmada';
+  return out;
+ }
+ const ATIVA=new Set(['em_formacao','em_correcao','potencial','confirmada','parcialmente_realizada']);
  function fibo(c,dir,sw){
   // Ancoragem em ZigZag MACRO confirmado nos pavios reais (2 candles fechados posteriores observados).
   // Eixo da grade macro: 0%=início da perna (A), 100%=fim da perna (B); negativos são espelhamentos.
   // Retração (A→B→C) e Projeção simétrica (A–B projetado a partir de C) ficam separadas em objetos próprios.
-  // Validação estrutural (v1077): se a correção após B ultrapassar a origem A, a perna é invalidada para continuidade
-  // e o motor busca automaticamente uma estrutura mais recente e válida.
+  // v1077: correção que ultrapassa a origem A invalida a perna. v1111: três escalas (macro, intermediária e
+  // operacional) com ciclo de vida; a retração/projeção exibida é a estrutura operacional (mais recente válida)
+  // com seu estado — nunca a primeira perna antiga do histórico. A macro segue em structures.macro e na grade.
   const window=Math.min(c.length,250),minIndex=c.length-window;
   const macroTurns=sw.filter(x=>x.i>=minIndex&&x.i<=c.length-3);
-  const threshold=Math.max((atr(c)||0)*2,c.at(-1).c*.025);
-  const findC=(bIdx,bPrice)=>{
-   let cIdx=-1,cPrice=null;
-   for(let i=bIdx+1;i<c.length;i++){
-    const wick=dir===1?c[i].l:c[i].h;
-    if(dir===1?(wick<bPrice&&(cPrice===null||wick<cPrice)):(wick>bPrice&&(cPrice===null||wick>cPrice))){
-     cPrice=wick;cIdx=i;
-    }
-   }
-   return {cIdx,cPrice};
-  };
+  const atrV=atr(c)||0,threshold=Math.max(atrV*2,c.at(-1).c*.025);
   const candidates=[];
   for(let i=1;i<macroTurns.length;i++){
    const a=macroTurns[i-1],b=macroTurns[i];
    if(a.d!==-dir||b.d!==dir||dir*(b.p-a.p)<=threshold)continue;
-   const span=Math.abs(b.p-a.p),age=c.length-1-b.i;
-   const {cIdx,cPrice}=findC(b.i,b.p);
-   const invalidatedByOrigin=cPrice!==null&&(dir===1?cPrice<a.p:cPrice>a.p);
-   candidates.push({from:a,to:b,length:span,age,cIdx,cPrice,invalidatedByOrigin,score:span*(1-age/(window*2))});
+   const span=Math.abs(b.p-a.p),age=c.length-1-b.i,life=lifecycle(c,dir,a,b,span);
+   candidates.push({from:a,to:b,length:span,age,cIdx:life.cIdx,cPrice:life.cPrice,invalidatedByOrigin:life.invalidatedByOrigin,life,
+    atrUnits:atrV>0?span/atrV:null,score:span*(1-age/(window*2))});
   }
   const validCandidates=candidates.filter(x=>!x.invalidatedByOrigin);
-  validCandidates.sort((a,b)=>b.length-a.length||b.to.i-a.to.i);
-  const best=validCandidates[0];
-  if(!best){
+  const bySize=validCandidates.slice().sort((a,b)=>b.length-a.length||b.to.i-a.to.i);
+  const macro=bySize[0];
+  if(!macro){
    const hadInvalid=candidates.length>0;
    return {zone:false,cluster:false,segments:[null,null],levels:[],
     exhausted:false,defense:null,macroConfirmed:false,
     retracement:null,
     projection:hadInvalid?{ready:false,confirmed:false,status:'invalidada',pivotState:'invalidado',direction:dir===1?'alta':'baixa',anchors:null,legAmplitude:null,levels:[],reason:'A correção ultrapassou a origem A do impulso anterior; estrutura de continuidade invalidada.'}:null,
+    structures:{macro:null,intermediaria:null,operacional:null},
     reason:hadInvalid?'Perna anterior invalidada por perda da origem A; aguardando nova estrutura válida':'Sem par ZigZag macro confirmado com amplitude mínima (250 candles)'};
   }
-  const a=best.from,b=best.to,length=best.length,floor=.01;
+  const recent=validCandidates.slice().sort((a,b)=>b.to.i-a.to.i);
+  const operacional=recent[0];
+  const intermediaria=bySize.find(x=>x!==macro&&x!==operacional&&x.to.i>=c.length-120)||null;
+  // Estrutura exibida: sempre a operacional (a mais recente válida), com seu estado. Se já foi concluída,
+  // aparece como concluída — não se troca por uma perna antiga só porque ela ainda não atingiu os alvos.
+  const best=operacional;
+  const a=macro.from,b=macro.to,length=macro.length,floor=.01;
   const normalized=r=>({r,price:round(Math.max(floor,a.p+dir*length*r)),anchor:'macro',macroFrom:a.i,macroTo:b.i});
   const negatives=[-.618,-.414,-.272,-.118].map(normalized);
   const ret=FIB_RET.map(normalized),ext=FIB_EXT.map(normalized);
@@ -123,28 +147,29 @@
   const micro=microLast.length===2&&microLast[0].d===-dir&&microLast[1].d===dir?
    {from:microLast[0].p,to:microLast[1].p,age:c.length-1-microLast[1].i,
     role:'gatilho RMC/CISD — não redesenha grade macro'}:null;
-  const segment={from:a.p,to:b.p,age:best.age,length,ret,ext,neg:negatives,
+  const segment={from:a.p,to:b.p,age:macro.age,length,ret,ext,neg:negatives,
    anchorFromIndex:a.i,anchorToIndex:b.i,macroConfirmed:true};
-  // Retração de 61,8–76,4% (grade macro legada) e 61,8–78,6% (objeto dedicado de retração):
+  // Grade macro legada (61,8–76,4%) e zona de defesa usada pelos setups: preservadas na perna macro.
   const retreat=[ret.find(z=>z.r===.382).price,ret.find(z=>z.r===.236).price];
   const defense=[Math.min(...retreat),Math.max(...retreat)];
   const min=Math.min(...defense),max=Math.max(...defense),price=c.at(-1).c;
   const gaps=fibogaps(c,dir),relevantGap=gaps.slice().reverse().find(x=>x.low<=max&&x.high>=min)||null;
   const gapZone=relevantGap?[round(Math.max(min,relevantGap.low)),round(Math.min(max,relevantGap.high))]:null;
   const expansion=(price-a.p)*dir/length;
-  const {cIdx,cPrice}=best;
-  const anchorA={index:a.i,time:c[a.i]?.t??null,price:round(a.p),wick:dir===1?'low':'high'};
-  const anchorB={index:b.i,time:c[b.i]?.t??null,price:round(b.p),wick:dir===1?'high':'low'};
-  const anchorC=cIdx>=0?{index:cIdx,time:c[cIdx]?.t??null,price:round(cPrice),wick:dir===1?'low':'high'}:null;
-  const retLevels=FIB_RET_LEVELS.map(ratio=>({
+  // Retração e projeção da estrutura selecionada (fórmulas: B−(B−A)·r e C+(B−A)·r, espelhadas na baixa).
+  const sa=best.from,sb=best.to,sl=best.length,L=best.life;
+  const anchorA={index:sa.i,time:c[sa.i]?.t??null,price:round(sa.p),wick:dir===1?'low':'high'};
+  const anchorB={index:sb.i,time:c[sb.i]?.t??null,price:round(sb.p),wick:dir===1?'high':'low'};
+  const anchorC=L.cIdx>=0?{index:L.cIdx,time:c[L.cIdx]?.t??null,price:round(L.cPrice),wick:dir===1?'low':'high'}:null;
+  const retLevels=[0,...FIB_RET_LEVELS,1].map(ratio=>({
    ratio,label:(ratio*100).toFixed(1).replace('.',',')+'%',
-   price:round(Math.max(floor,b.p-dir*length*ratio))
+   price:round(Math.max(floor,sb.p-dir*sl*ratio))
   }));
   const p618=retLevels.find(x=>x.ratio===.618)?.price;
   const p786=retLevels.find(x=>x.ratio===.786)?.price;
   const defZone786=valid(p618)&&valid(p786)?[Math.min(p618,p786),Math.max(p618,p786)]:[min,max];
-  const depthPct=anchorC?round(((b.p-anchorC.price)*dir/length)*100,1):null;
-  const brokenB=!!(anchorC&&c.slice(anchorC.index+1).some(bar=>dir===1?bar.c>b.p:bar.c<b.p));
+  const depthPct=anchorC?round(((sb.p-anchorC.price)*dir/sl)*100,1):null;
+  const brokenB=L.breakIdx>=0;
   const retracement={
    direction:dir===1?'alta':'baixa',
    anchors:{A:anchorA,B:anchorB,C:anchorC},
@@ -152,28 +177,41 @@
    defenseZone:defZone786,
    inDefenseZone:price>=defZone786[0]&&price<=defZone786[1],
    depthPct,
-   originRespected:true
+   originRespected:true,
+   scale:best===macro?'macro':best===intermediaria?'intermediaria':'operacional'
   };
-  const projLevels=anchorC?FIB_PROJ.map(ratio=>({
+  const projRatios=L.hits.includes(1.618)?[...FIB_PROJ,2,2.618]:FIB_PROJ;
+  const projLevels=anchorC?projRatios.map(ratio=>({
    ratio,label:(ratio*100).toFixed(1).replace(',0','').replace('.',',')+'%',
-   price:round(Math.max(floor,anchorC.price+dir*length*ratio))
+   price:round(Math.max(floor,anchorC.price+dir*sl*ratio)),
+   hit:L.hits.includes(ratio)
   })):[];
+  const status=!anchorC?'aguardando_c':['potencial','em_correcao','em_formacao'].includes(L.status)?'potencial':L.status==='confirmada'?'confirmada':L.status;
   const projection={
    ready:!!anchorC,
    confirmed:brokenB,
-   status:!anchorC?'aguardando_c':brokenB?'confirmada':'potencial',
+   status,
+   lifecycle:L.status,
    pivotState:!anchorC?'sem_c':brokenB?'confirmado':'em_formacao',
    direction:dir===1?'alta':'baixa',
    anchors:{A:anchorA,B:anchorB,C:anchorC},
-   legAmplitude:round(length),
-   levels:projLevels
+   legAmplitude:round(sl),
+   levels:projLevels,
+   targetsHit:L.hits,targetsPending:L.pending,
+   invalidation:{projection:anchorC?anchorC.price:null,structure:round(sa.p),lostC:L.lostC,lostA:L.lostAAfter},
+   scale:retracement.scale,
+   operationalActive:ATIVA.has(L.status),
+   note:ATIVA.has(L.status)?null:L.status==='concluida'?'Projeção concluída: objetivos principais já alcançados; aguardando a próxima estrutura confirmada.':'Estrutura sem projeção vigente; aguardando a próxima estrutura confirmada.'
   };
+  const resumo=x=>x?{A:round(x.from.p),B:round(x.to.p),C:x.cPrice===null?null:round(x.cPrice),indexA:x.from.i,indexB:x.to.i,
+   amplitude:round(x.length),atrUnits:x.atrUnits===null?null:round(x.atrUnits,1),status:x.life.status,hits:x.life.hits,pending:x.life.pending}:null;
   return {zone:price>=min&&price<=max,cluster:false,clusters:[],
    fibogap:relevantGap!==null,gapZone,segments:[segment,micro],levels,
    macroConfirmed:true,macroSpan:window,anchor:{from:a.p,to:b.p,fromIndex:a.i,toIndex:b.i},
    expansion:round(expansion,3),exhausted:expansion>=1.414&&expansion<=1.618,
    defense:[min,max],defenseRetracement:[.618,.764],negativeBase:negatives,stopTolerance:negatives.find(z=>z.r===-.118)?.price,
-   files:defense.map(z=>round(z)),retracement,projection};
+   files:defense.map(z=>round(z)),retracement,projection,
+   structures:{macro:resumo(macro),intermediaria:resumo(intermediaria),operacional:resumo(operacional)}};
  }
 
  function turn4(c,dir,zone){
@@ -615,6 +653,57 @@
     rr:round(rr,2),rrAlvo3:round(rrAlvo3,2),rrNet:net?.rrNet??null,
     costEstimateBps:net?.roundTripBps??null,costsVerified:false}};
  }
- function examine(c,opts={}){return {buy:one(c,1,opts),sell:one(c,-1,opts)}}
- return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,costScenario,riskNet,walkForward});
+ /* v1111 — ZigZag adaptativo por ATR em três escalas. Limiar = ATR × multiplicador da escala × regime de
+  * volatilidade (ATR atual ÷ mediana do ATR em 100 barras), com piso percentual e distância mínima entre pivôs.
+  * O último pivô é PROVISÓRIO até o preço reverter o limiar a partir dele; os anteriores são confirmados e estáveis. */
+ const ESCALAS={macro:{mult:3.2,minPct:.06,minBars:8},intermediaria:{mult:2.2,minPct:.035,minBars:5},operacional:{mult:1.3,minPct:.015,minBars:3}};
+ function atrSerie(c,n=14){const tr=c.map((v,i)=>i?Math.max(v.h-v.l,Math.abs(v.h-c[i-1].c),Math.abs(v.l-c[i-1].c)):v.h-v.l),out=[];let s=0;for(let i=0;i<tr.length;i++){s+=tr[i];if(i>=n)s-=tr[i-n];out.push(i>=n-1?s/n:null)}return out}
+ function zigzagAdaptativo(input,opts={}){
+  const c=Array.isArray(input)&&input.length&&valid(input[0]?.h)?input:normalize(input);
+  const cfg=ESCALAS[opts.escala||'intermediaria']||ESCALAS.intermediaria;
+  if(c.length<20)return {escala:opts.escala||'intermediaria',pivots:[],threshold:null,regime:null};
+  const at=atrSerie(c),hist=at.slice(-100).filter(valid).sort((a,b)=>a-b),med=hist[Math.floor(hist.length/2)]||at.at(-1);
+  const regime=clamp((at.at(-1)||med)/(med||1),.7,1.5);
+  const thr=i=>Math.max((at[i]??med)*cfg.mult*regime,c[i].c*cfg.minPct);
+  const piv=[];let dir=0,ext=0,extI=0;
+  for(let i=1;i<c.length;i++){
+   const b=c[i];
+   if(dir===0){if(b.h-c[0].l>=thr(i)){dir=1;piv.push({i:0,p:c[0].l,d:-1});ext=b.h;extI=i}else if(c[0].h-b.l>=thr(i)){dir=-1;piv.push({i:0,p:c[0].h,d:1});ext=b.l;extI=i}continue}
+   if(dir===1){if(b.h>=ext){ext=b.h;extI=i}else if(ext-b.l>=thr(extI)&&i-extI>=1&&extI-(piv.at(-1)?.i??0)>=cfg.minBars){piv.push({i:extI,p:ext,d:1});dir=-1;ext=b.l;extI=i}}
+   else{if(b.l<=ext){ext=b.l;extI=i}else if(b.h-ext>=thr(extI)&&i-extI>=1&&extI-(piv.at(-1)?.i??0)>=cfg.minBars){piv.push({i:extI,p:ext,d:-1});dir=1;ext=b.h;extI=i}}
+  }
+  const pivots=piv.map(p=>({...p,t:c[p.i].t,p:round(p.p),type:p.d===1?'H':'L',confirmado:true}));
+  if(dir!==0)pivots.push({i:extI,t:c[extI].t,p:round(ext),d:dir,type:dir===1?'H':'L',confirmado:false});
+  return {escala:opts.escala||'intermediaria',pivots,threshold:round(thr(c.length-1)),regime:round(regime,2),atr:round(at.at(-1))};
+ }
+ /* v1111 — integridade do histórico: só aponta, nunca cria candles. */
+ function integridade(input,opts={}){
+  const raw=Array.isArray(input)?input:[];
+  const c=Array.isArray(input)&&input.length&&valid(input[0]?.h)?input:normalize(input);
+  const alertas=[];
+  if(c.length<60)alertas.push({tipo:'historico_insuficiente',detalhe:c.length+' candles válidos'});
+  const ts=raw.map(r=>Number(Array.isArray(r)?r[0]:r?.t)).filter(valid);
+  const dup=ts.length-new Set(ts).size;if(dup>0)alertas.push({tipo:'duplicados',detalhe:dup+' candle(s) com o mesmo horário descartado(s)'});
+  const diario=(opts.tf||'1d')==='1d';
+  const at=atrSerie(c);
+  for(let i=1;i<c.length;i++){
+   const dias=(c[i].t-c[i-1].t)/864e5;
+   if(diario&&dias>6)alertas.push({tipo:'lacuna',indice:i,data:new Date(c[i].t).toISOString().slice(0,10),detalhe:Math.round(dias)+' dias sem candles'});
+   const salto=c[i].o/c[i-1].c-1,atrPct=(at[i-1]||0)/c[i-1].c;
+   if(Math.abs(salto)>Math.max(.18,atrPct*8)){
+    const f=salto>0?c[i].o/c[i-1].c:c[i-1].c/c[i].o,fator=[2,3,4,5,10].find(k=>Math.abs(f-k)/k<.06);
+    alertas.push({tipo:fator?'possivel_evento_societario':'gap_anormal',indice:i,data:new Date(c[i].t).toISOString().slice(0,10),
+     detalhe:(salto*100).toFixed(1)+'% entre fechamento e abertura'+(fator?' (fator próximo de '+(salto>0?'1:':'')+fator+(salto<0?':1':'')+'; conferir desdobramento/grupamento)':'')});
+   }
+  }
+  const semVol=c.filter(x=>!(x.v>0)).length;if(semVol>c.length*.1)alertas.push({tipo:'volume_inconsistente',detalhe:semVol+' candles sem volume'});
+  const graves=alertas.filter(a=>a.tipo==='possivel_evento_societario'||a.tipo==='historico_insuficiente');
+  return {ok:!graves.length,candles:c.length,alertas:alertas.slice(-20),resumo:graves.length?'Histórico exige conferência antes de validar estruturas: '+graves.map(a=>a.detalhe).join('; '):alertas.length?'Histórico utilizável, com observações.':'Histórico íntegro.'};
+ }
+ function examine(c,opts={}){
+  const out={buy:one(c,1,opts),sell:one(c,-1,opts)};
+  try{const bars=normalize(c);out.integridade=integridade(c,opts);out.zigzag=Object.fromEntries(Object.keys(ESCALAS).map(k=>[k,zigzagAdaptativo(bars,{escala:k})]))}catch(_){}
+  return out;
+ }
+ return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward});
 });
