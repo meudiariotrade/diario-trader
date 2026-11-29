@@ -221,6 +221,14 @@ async function run(){
  w.DiarioTerminalGpPaineis.sync();w.DIARIO_GP421.paint();w.DiarioTerminalGpPaineis.sync();
  assert.equal(root.querySelector('.gp-mobile-primary [data-gp-a]'),assetSelect);
  assert.equal(root.querySelectorAll('.gp-mobile-drawer').length,4);
+ assert.equal(root.querySelectorAll('.gp-mobile-drawer>.gp-mobile-popover').length,4);
+ const indDrawer=root.querySelector('[data-gp-mobile-drawer="ind"]');
+ assert(indDrawer.querySelector('.gp-mobile-popover .gp-pro-bar'));
+ indDrawer.open=true;
+ pointer('pointerdown',100,100,91);pointer('pointercancel',100,100,91);
+ assert(!indDrawer.open,'Toque fora fecha painel sem substituir gráfico');
+ assert.equal(root.querySelector('.gp-plot'),plot);
+ assert(root.querySelector('[data-gp-mobile-drawer="draw"] .gp-mobile-popover .gp-pro-tools'));
  assert.equal(root.querySelectorAll('.gp-mobile-drawer>summary>svg').length,4);
  assert.equal(root.querySelectorAll('.gp-mobile-full svg').length,1);
  assert(root.querySelector('.gp-mobile-actions>.gp-per'));
