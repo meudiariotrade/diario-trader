@@ -93,6 +93,12 @@ async function run(){
  assert.equal(w.DIARIO_GP421.state().navMode,'hand');
  assert(root.querySelector('[data-gp-nav="hand"]').getAttribute('aria-pressed')==='true');
  click('reset');
+ const beforeCancel=w.DIARIO_GP421.view();
+ pointer('pointerdown',100,100,81);pointer('pointerdown',250,100,82);
+ pointer('pointermove',330,100,82);pointer('pointercancel',100,100,81);pointer('pointerup',330,100,82);
+ assert.equal(w.DIARIO_GP421.view().count,beforeCancel.count,'Pinça cancelada não altera zoom');
+ assert.equal(w.DIARIO_GP421.view().offset,beforeCancel.offset,'Pinça cancelada não altera janela');
+ click('reset');
  current=w.DIARIO_GP421.view();
  assert.equal(current.offset,0,'Restauração retorna ao último candle');
  assert.equal(current.priceShift,0,'Restauração zera ajuste de preço');
