@@ -9123,3 +9123,8 @@ html:root body.trmon #app#app #v421-gp[data-gp-panel] .gp-pro-stage{
  html:root:root body:not(.tpro-mobile) #tf413.td9-topo>.bbg-keys{flex-wrap:wrap!important;overflow:visible!important;row-gap:4px}
  html:root:root body:not(.tpro-mobile) #v421-gp.td9-compacto>.gp-head .gp-l2 :is(.gp-prev,.gp-at){display:none}
 }
+/* v1138 — selo de atualização do Gráfico Pro */
+#v421-gp .gp-vivo{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:1px 7px;border-radius:999px;border:1px solid #2A3140;color:#94A3B8;font:600 10px system-ui;letter-spacing:.04em;white-space:nowrap}
+#v421-gp .gp-vivo:empty{display:none}
+#v421-gp .gp-vivo.on{color:#10B981;border-color:rgba(16,185,129,.45)}
+#v421-gp .gp-vivo.on::before{content:"";width:6px;height:6px;border-radius:50%;background:#10B981}
