@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 ad492356af34ee72d049bffa1f610bb23bd8db55e2f9f38df2d2c749c70db233 */
+/* Gerado de src/app-theme.css · SHA256 a767b7e8d41cb822dcee74813f0c13715604ca1f2bade1803c3e7663150b5522 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -8626,3 +8626,131 @@ html body.trmon.tpro-clean-chrome #app #v421-gp .gp-ma{stroke-dasharray:none!imp
 }
 html:root:root .tm9-sheet .tm9-sh-head h2{margin:0!important;font:700 19px system-ui,-apple-system,sans-serif!important;color:#FFFFFF!important;text-transform:none!important;letter-spacing:0!important}
 .tm9-menu{align-items:start}
+
+/* ============================================================================
+   v1115 — ESTABILIDADE TOTAL (ZERO TREMOR NO CELULAR) + ESPAÇAMENTO LIMPO NO PC
+   ============================================================================ */
+/* 1. Travamento de eixo X + zero scroll-anchoring jitter em TODAS as telas (Início, Mercado, Rotina, Trades, Carteira...) */
+html,body{overflow-x:clip!important;overscroll-behavior-x:none!important}
+html:root body:not([data-v4route=term]) #app:not(.v503-fantasma){
+ overflow-x:clip!important;
+ overflow-anchor:none!important
+}
+html:root body #app :is(.v4-page,.dt395-native-mercado,.market-quotes,.m623-term,.v829-home,.v829-split,.dt395-native-carteiras){
+ overflow-anchor:none!important
+}
+html:root body #app:is([data-tela="home"],[data-tela="mercado"],[data-tela="dia"],[data-tela="ops"],[data-tela="carteiras"]){
+ animation:none!important;
+ transition:none!important
+}
+/* Números tabulares fixos em contadores, risco, pulso do pregão e cotações (zero tremor horizontal nos ticks) */
+html:root body :is(.dt393-topbar,.v4-status,.dt962-pulso,.dt962-pill,.dt962-val,.cqr,.cqp,.cqv,.v829-kpis,.dt670-opening){
+ font-variant-numeric:tabular-nums!important
+}
+html:root body #app .cqr{
+ contain:layout style;
+ transition:none!important
+}
+/* Pulso do Pregão (#dt962-pulso): alinhamento vertical da badge NEUTRO e respiro entre label e valor */
+html:root body #app .dt962-clima{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1!important
+}
+html:root body #app .dt962-pill{
+ display:inline-flex!important;align-items:center!important;gap:6px!important
+}
+
+/* 2. Mobile (<= 900px): elimina GPU compositor thrashing (backdrop-filter em cards roláveis) e animações contínuas que tremem no iOS */
+@media (max-width:900px){
+ html:root body:not([data-v4route=term]) #app :is(.card,.v4-card,.ui-card,.dt670-opening,.dt975-iacard,.dt966-orb,.dt966-pill,.cqr,.m623-card,.v4-kpi,.ui-kpi,.dt981-bkp,.i833-card,.dt962-pulso){
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important
+ }
+ html:root body:not([data-v4route=term]) #app :is(.uim-tide::after,.bnc-up,.bnc-dn,.cp-ouro){
+  animation:none!important
+ }
+ /* Mercado Mobile: 5 abas primárias cabem 100% na largura sem corte nem tremor lateral */
+ html:root:root body.mkt549 #app#app .dt395-native-mercado nav.m403-primary-tabs{
+  display:grid!important;
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  gap:2px!important;
+  overflow-x:hidden!important
+ }
+ html:root:root body.mkt549 #app#app .dt395-native-mercado nav.m403-primary-tabs button{
+  min-width:0!important;
+  padding:0 2px!important;
+  font-size:11px!important;
+  text-align:center!important;
+  justify-content:center!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important
+ }
+}
+
+/* 3. Desktop / PC (>= 1024px): elimina vazios gigantes à direita e devolve espaçamentos consistentes */
+@media (min-width:1024px){
+ /* Mercado PC: espaçamento entre Buscar, Atualizar, Ordem padrão, Mapa, Panorama e Modo Monitor */
+ html:root body #app .market-quotes .market-tools{
+  gap:8px!important;
+  margin-bottom:12px!important
+ }
+ html:root body #app .m623-term{
+  gap:12px!important
+ }
+ /* Início PC: se a coluna direita só tiver um <details> fechado (ex.: Pontos de atenção), expande para largura cheia sem vazio de 1000px */
+ html:root body:not([data-v4route=term]) #app .v829-home .v829-split:not(:has(> .ui-aside > :not(details))):not(:has(> .ui-aside > details[open])){
+  grid-template-columns:minmax(0,1fr)!important
+ }
+ html:root body:not([data-v4route=term]) #app .v829-home .v829-split:not(:has(> .ui-aside > :not(details))):not(:has(> .ui-aside > details[open])) > .ui-aside{
+  position:static!important;
+  max-width:none!important;
+  width:100%!important
+ }
+ /* Início PC: respiro vertical consistente entre seletor, KPIs e Termômetro */
+ html:root body #app .v829-home .v829-kpis{
+  margin:8px 0 4px!important
+ }
+ /* Carteira PC: evita coluna direita de 380px com 1350px de vazio preto abaixo do Radar de risco */
+ html:root body:not([data-v4route=term]) #app#app .dt395-native-carteiras{
+  grid-template-columns:minmax(0,1fr)!important;
+  gap:14px!important
+ }
+ html:root body:not([data-v4route=term]) #app#app .dt395-native-carteiras > .pf,
+ html:root body:not([data-v4route=term]) #app#app .dt395-native-carteiras > section.card:first-child{
+  grid-column:1 / -1!important;
+  grid-row:auto!important;
+  position:static!important;
+  max-width:none!important;
+  width:100%!important
+ }
+ /* Rotina PC: colunas equilibradas com respiro consistente */
+ html:root body:not([data-v4route=term]) #app[data-tela="dia"] .v829-split{
+  grid-template-columns:minmax(0,1.15fr) minmax(360px,0.85fr)!important;
+  gap:18px!important
+ }
+ html:root body:not([data-v4route=term]) #app .v829-split > :is(.ui-main,.ui-aside){
+  display:flex;
+  flex-direction:column;
+  gap:14px
+ }
+ /* Estudos PC: alinha altura dos dois cards do topo sem buraco preto abaixo de "Continuar estudo" */
+ html:root body:not([data-v4route=term]) #app[data-tela="estudos"] .v596-hoje{
+  align-items:stretch!important;
+  gap:16px!important
+ }
+ html:root body:not([data-v4route=term]) #app[data-tela="estudos"] .v596-hoje > *{
+  height:100%
+ }
+ html:root body:not([data-v4route=term]) #app[data-tela="estudos"] .dt982-est-hero{
+  height:100%;
+  margin-bottom:0!important;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between
+ }
+ /* Research PC: pílulas do Conselho quebram linha com folga em vez de cortar na borda direita */
+ html:root body:not([data-v4route=term]) #app #an-root .an-conselho-bar{
+  flex-wrap:wrap!important;
+  overflow-x:visible!important;
+  gap:8px!important
+ }
+}
