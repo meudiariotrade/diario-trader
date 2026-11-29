@@ -362,6 +362,19 @@
 
   let lastSig = '';
   let queued = false;
+  let observedPlot=null,plotObserver=null,plotSize='';
+  function observePlot(plot){
+    if(observedPlot===plot)return;
+    plotObserver?.disconnect();observedPlot=plot;plotSize='';
+    if(!plot||typeof root.ResizeObserver!=='function')return;
+    plotObserver=new root.ResizeObserver(()=>{
+      if(!plot.isConnected||g(()=>tab,'')!=='term')return;
+      const size=plot.clientWidth+'x'+plot.clientHeight;
+      if(size===plotSize||!plot.clientWidth||!plot.clientHeight)return;
+      plotSize=size;requestAnimationFrame(()=>{if(plot.isConnected&&observedPlot===plot&&g(()=>tab,'')==='term')root.DIARIO_GP421?.paint?.()});
+    });
+    plotObserver.observe(plot);
+  }
 
   // Move os controles originais para gavetas no mobile; não clona botões nem gráficos.
   function mobileControls(gp,bar,stage){
@@ -392,9 +405,9 @@
   }
   function sync() {
     queued = false;
-    if (g(() => tab, '') !== 'term') return;
+    if (g(() => tab, '') !== 'term') {observePlot(null);return;}
     const gp = doc.getElementById('v421-gp');
-    if (!gp) return;
+    if (!gp) {observePlot(null);return;}
     const st = getActiveState();
     const sym = st.a;
     const bars = getBars(sym);
@@ -443,6 +456,7 @@
     }
 
     mobileControls(gp,bar,stage);
+    observePlot(plot);
     const tools = gp.querySelector('.gp-pro-tools');
     if (tools) {
       const drawing=root.DIARIO_GP421?.drawing?.state?.();
@@ -453,10 +467,13 @@
       }).join('')+`<button type="button" data-gpp-drawaction="undo" title="Desfazer último desenho"${drawing?.count?'':' disabled'}>↶</button><button type="button" data-gpp-drawaction="redo" title="Refazer desenho"${drawing?.redo?'':' disabled'}>↷</button>`;
       const info=gp.querySelector('.gp-drawing-status')||doc.createElement('div');
       info.className='gp-drawing-status';info.setAttribute('role','status');
-      const msg=drawing?.message||(drawing?.needed?('Desenho: ponto '+(drawing.pending+1)+' de '+drawing.needed+' · Esc cancela'):'');
-      if(info.textContent!==msg)info.textContent=msg;
+      const msg=drawing?.message||(drawing?.needed?('Desenho: ponto '+(drawing.pending+1)+' de '+drawing.needed):'');
+      const statusText=E(msg)+(drawing?.needed?'<button type="button" data-gpp-drawaction="cancel" aria-label="Cancelar desenho">Cancelar</button>':'');
+      if(info.dataset.html!==statusText){info.dataset.html=statusText;info.innerHTML=statusText}
       info.hidden=!msg;
-      if(!info.isConnected)bar.after(info);
+      // A instrução fica visível mesmo depois de fechar a gaveta de desenhos.
+      const anchor=gp.querySelector('.gp-mobile-controls')||bar;
+      if(anchor.nextElementSibling!==info)anchor.after(info);
       if (tools.dataset.html !== toolHtml) { tools.dataset.html = toolHtml; tools.innerHTML = toolHtml; }
     }
 

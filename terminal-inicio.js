@@ -111,7 +111,7 @@
   d.showModal();if(desktop())input.focus();else close.focus({preventScroll:true});
  }
  function mount(){
-  queued=false;const t=app()?.querySelector('#tf413');if(!t){if(!doc.body.classList.contains('trmon'))closePalette();return;}
+  queued=false;if(!doc.body.classList.contains('trmon'))closePalette();const t=app()?.querySelector('#tf413');if(!t)return;
   if(!watched.has(t)){watched.add(t);new MutationObserver(queue).observe(t,{attributes:true,attributeFilter:['class']})}
   if(doc.body.classList.contains('tpro-clean-chrome')){t.querySelector('#terminal-inicio')?.remove();t.classList.remove('ti539-start');return;}
   let home=t.querySelector('#terminal-inicio');if(!home){home=create();t.querySelector('.tf415-nav')?.after(home)}

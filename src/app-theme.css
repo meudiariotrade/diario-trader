@@ -8373,3 +8373,8 @@ html[data-v427-tema=claro] body.trmon #app .trm #bbg-wsbar .bbg-saved{background
  html:root:root.terminal-window body.trmon.tf413-home[data-t428="GP"] #v421-gp .gp-svg{height:100%!important;min-height:0!important;max-height:none!important}
  html:root:root.terminal-window body.trmon.tf413-home[data-t428="GP"] #v421-gp .gp-pro-sidehost{overflow:auto;min-height:0}
 }
+
+/* v1101: instruções de desenho não desaparecem com a gaveta recolhida. */
+#v421-gp .gp-drawing-status:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px}
+#v421-gp .gp-drawing-status button{min-height:32px;background:transparent;border:1px solid #D4A017;color:inherit;border-radius:4px;padding:3px 8px}
+@media(max-width:860px){#v421-gp .gp-drawing-status button{min-height:40px}}
