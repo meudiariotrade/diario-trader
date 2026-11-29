@@ -689,7 +689,7 @@
  }
 
  function renderHtmlPanel(opts){
-  const bundle=renderAll({...opts,theme:opts.theme||'dark'});
+  const bundle=renderAll({...opts,style:opts.style||'line',theme:opts.theme||'dark'});
   const s=bundle.synthesis;
   const chartsHtml=bundle.charts.map(c=>
    '<article class="liv-chart-card" data-liv-chart="'+esc(c.id)+'" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;margin-bottom:12px">'+
@@ -717,7 +717,6 @@
    '<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;margin-top:12px">'+
    '<h5 style="margin:0 0 8px;color:#F59E0B;font-size:12.5px;text-transform:uppercase">Conclusão técnica · os dois lados</h5>'+
    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px">'+side('comprador')+side('vendedor')+'</div>'+
-   '<p style="margin:10px 0 0;font-size:11.5px;color:#64748B">Cenários condicionais calculados dos candles fechados; não são recomendação. Quando faltam dados, o gráfico correspondente informa a limitação.</p>'+
    '</div></section>';
  }
 
