@@ -415,7 +415,7 @@
       // Frequência continua acessível dentro da gaveta de períodos.
       if(freq)gp.querySelector('.gp-bar2')?.append(freq);
       const glyphs={period:'<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v6m8-6v6M4 11h16"/>',chart:'<path d="M3 19h18M6 15V9m6 6V4m6 10V7"/><path d="M4 11h4v3H4zm6-4h4v5h-4zm6 2h4v3h-4z"/>',ind:'<path d="M3 17l5-6 5 3 8-9M3 21h18"/>',draw:'<path d="m4 20 3-7L17 3l4 4-10 10-7 3Zm3-7 4 4m3-11 4 4"/>'};
-      const section=(label,key,nodes)=>{const d=doc.createElement('details');d.className='gp-mobile-drawer';d.dataset.gpMobileDrawer=key;const s=doc.createElement('summary');s.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+glyphs[key]+'</svg>';const caption=doc.createElement('span');caption.textContent=label;s.append(caption);d.append(s);for(const n of nodes)if(n)d.append(n);grid.append(d);return d};
+      const section=(label,key,nodes)=>{const d=doc.createElement('details');d.className='gp-mobile-drawer';d.dataset.gpMobileDrawer=key;const s=doc.createElement('summary');s.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+glyphs[key]+'</svg>';const caption=doc.createElement('span');caption.textContent=label;s.append(caption);d.append(s);const panel=doc.createElement('div');panel.className='gp-mobile-popover';panel.setAttribute('aria-label',label);for(const n of nodes)if(n)panel.append(n);d.append(panel);grid.append(d);return d};
       section('Período','period',[gp.querySelector('.gp-bar2')]);
       section('Gráfico','chart',[gp.querySelector('.gp-bar1'),gp.querySelector('.gp-bar3'),gp.querySelector('.gp-navigation')]);
       section('Indicadores','ind',[bar]);
@@ -428,10 +428,10 @@
     if(chartDrawer){
       for(const [sel,cls] of [['.gp-foot','gp-mobile-foot-anchor'],['.gp533-status','gp-mobile-status-anchor']]){
         const n=gp.querySelector(sel);
-        if(n&&!chartDrawer.contains(n)){const marker=doc.createElement('span');marker.className=cls;marker.hidden=true;n.before(marker);chartDrawer.append(n)}
+        if(n&&!chartDrawer.contains(n)){const marker=doc.createElement('span');marker.className=cls;marker.hidden=true;n.before(marker);chartDrawer.querySelector('.gp-mobile-popover').append(n)}
       }
       if(!chartDrawer.querySelector('[data-gpp-single]')){
-        const one=doc.createElement('button');one.type='button';one.dataset.gppSingle='1';one.className='gp-btn gp-mobile-single';one.textContent='Somente ativo';chartDrawer.prepend(one);chartDrawer.querySelector('summary')?.after(one);
+        const one=doc.createElement('button');one.type='button';one.dataset.gppSingle='1';one.className='gp-btn gp-mobile-single';one.textContent='Somente ativo';chartDrawer.querySelector('.gp-mobile-popover').prepend(one);
       }
       const one=chartDrawer.querySelector('[data-gpp-single]');if(one)one.setAttribute('aria-pressed',String(!getActiveState().b));
     }
@@ -565,6 +565,10 @@
 
   const schedule = () => { if (g(() => tab, '') !== 'term' && !observedPlot) return; if (!queued) { queued = true; requestAnimationFrame(sync); } };
 
+  doc.addEventListener('pointerdown',e=>{
+    const active=doc.querySelector('#v421-gp .gp-mobile-actions details[open]');
+    if(active&&!active.contains(e.target))active.open=false;
+  },true);
   doc.addEventListener('click', e => {
     const t = e.target?.closest?.('[data-gpp-single],[data-gpp-sheet],[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-topside],[data-gpp-nfilt],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert],[data-gpp-tool],[data-gpp-drawaction],[data-gpp-fundreload]');
     if (!t) return;
