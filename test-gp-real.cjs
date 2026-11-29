@@ -147,8 +147,10 @@ async function run(){
  reload.click();
  assert(vixCalls>0,'Atualizar histórico tenta novamente consultar o VIX');
  // Reset apaga somente o enquadramento do contexto atual.
- w2.DIARIO_V421.set({a:'IBOV',b:'SPX'});
- assert.equal(w2.DIARIO_GP421.view().offset,saved.offset,'Voltar ao ativo recupera sua janela');
+ w2.DIARIO_V421.set({a:'IBOV',b:'SPX',mode:'dual'});
+ assert.equal(w2.DIARIO_GP421.view().offset,0,'Comparativo tem enquadramento independente');
+ w2.DIARIO_V421.set({a:'IBOV',b:'',mode:'single'});
+ assert.equal(w2.DIARIO_GP421.view().offset,saved.offset,'Voltar ao mesmo ativo e contexto recupera sua janela');
  d2.querySelector('[data-gp-nav="reset"]').click();
  assert.equal(w2.DIARIO_GP421.view().offset,0,'Reset não mantém o deslocamento');
  w2.close();
@@ -223,6 +225,11 @@ async function run(){
  assert.equal(root.querySelectorAll('.gp-mobile-full svg').length,1);
  assert(root.querySelector('.gp-mobile-actions>.gp-per'));
  assert(root.querySelector('.gp-mobile-quote'));
+ assert(root.querySelector('[data-gp-mobile-drawer="chart"] .gp-foot'));
+ assert(root.querySelector('[data-gpp-single]'));
+ w.DIARIO_V421.set({b:'SPX',mode:'dual'});w.DiarioTerminalGpPaineis.sync();
+ root.querySelector('[data-gpp-single]').click();assert.equal(w.DIARIO_V421.get().b,'');
+ w.DiarioTerminalGpPaineis.sync();
  assert(root.querySelector('[data-gpp-sheet="menu"]'));
  assert(root.querySelector('[data-gpp-sheet="context"]'));
  root.querySelector('[data-gpp-sheet="context"]').click();assert.equal(root.dataset.gpSheet,'context');
@@ -242,6 +249,7 @@ async function run(){
  assert(!root.querySelector('.gp-mobile-controls'));
  assert.equal(root.querySelector('.gp-bar1 [data-gp-a]'),assetSelect);
  assert(root.querySelector('.gp-bar2 .gp-per'));assert(!root.querySelector('.gp-mobile-dock'));
+ assert(!root.querySelector('.gp-foot').closest('details'));
  assert.equal(root.querySelectorAll('.gp-navigation').length,1);
  assert.equal(root.querySelectorAll('.gp-pro-tools').length,1);
  assert.equal(err.length,0,'Sem erros inesperados de DOM: '+err.join('; '));
