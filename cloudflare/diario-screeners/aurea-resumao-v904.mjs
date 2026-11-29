@@ -60,8 +60,10 @@ export async function generate(env,prompt,edition,validarResultado=null){
  if(edition==='public'&&env.ALLOW_PUBLIC_AI_FALLBACK==='1')
   reservas.push({nome:'Pollinations',url:'https://text.pollinations.ai/openai',model:'openai'});
  // Mantém o prazo dos clientes existentes (34s), incluindo as reservas.
- const prazoTotal=Date.now()+(material?54000:31500);
- const prazoGemini=Date.now()+(material?28000:14000);
+ let prazoTotal=Date.now()+31500;
+ if(material)prazoTotal+=22500;
+ let prazoGemini=Date.now()+14000;
+ if(material)prazoGemini+=14000;
  function aceitar(text,model){
   if(typeof text!=='string')return null;
   if(!estruturado){
