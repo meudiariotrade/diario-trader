@@ -8935,3 +8935,18 @@ html:root body #app[data-tela="imposto"] h2{
  html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-popover .gp-pro-tools>button{flex:0 0 40px!important;width:40px!important;height:40px!important;padding:0!important}
  html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-popover :is(.gp-freq,.gp-pro-tpl,.gp-b){max-width:100%!important;min-width:0!important}
 }
+
+/* v1123: desenhos editáveis; área de toque ampliada sem alterar a aparência. */
+#v421-gp .gp-manual-drawings{pointer-events:none}
+#v421-gp .gp-drawing{pointer-events:visiblePainted}
+#v421-gp .gp-drawing .gp-draw-hit{fill:none;stroke:transparent;stroke-width:16;vector-effect:non-scaling-stroke;pointer-events:stroke}
+#v421-gp .gp-drawing.selected{color:#69B9F2}
+#v421-gp .gp-draw-anchor{fill:var(--gp-surface,#101720);stroke:#69B9F2;stroke-width:2;pointer-events:all;cursor:grab}
+#v421-gp .gp-drawing.locked .gp-draw-anchor{cursor:default;opacity:.6}
+#v421-gp .gp-draw-list{display:grid;gap:4px;max-height:180px;overflow:auto;width:100%}
+#v421-gp .gp-draw-list:empty{display:none}
+#v421-gp .gp-draw-list button{width:100%;height:auto;min-height:30px;text-align:left;font:500 11px system-ui}
+#v421-gp .gp-draw-list button[aria-pressed="true"]{color:#69B9F2}
+#v421-gp .gp-draw-selection-actions{display:flex;flex-wrap:wrap;gap:4px}
+@media(min-width:861px){#v421-gp .gp-pro-stage>.gp-pro-tools .gp-draw-list{max-height:90px}#v421-gp .gp-pro-stage>.gp-pro-tools .gp-draw-list button{font-size:9px;overflow-wrap:anywhere}}
+@media(max-width:860px){html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-popover .gp-pro-tools>.gp-draw-list>button{width:100%!important;min-height:36px!important}}
