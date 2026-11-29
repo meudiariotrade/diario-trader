@@ -1,5 +1,5 @@
 {
-  "version": 1134,
+  "version": 1135,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -56,6 +56,7 @@
     "terminal-fonte-v533.js": "src/navigation/terminal-fonte.js",
     "terminal-gp-paineis.js": "src/navigation/terminal-gp-paineis.js",
     "terminal-mobile-v1109.js": "src/navigation/terminal-mobile-v1109.js",
+    "terminal-desktop-v1135.js": "src/navigation/terminal-desktop-v1135.js",
     "screeners-inteligencia.js": "src/analysis/screeners-inteligencia.js",
     "screeners-relatorio.js": "src/analysis/screeners-relatorio.js",
     "screeners-grafico.js": "src/analysis/screeners-grafico.js",

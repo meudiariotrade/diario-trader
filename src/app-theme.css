@@ -9043,3 +9043,42 @@ html:root body.trmon #app#app #v421-gp[data-gp-panel] .gp-pro-stage{
  #v421-gp .gp-command-head :is(button,select){min-height:44px}
  #v421-gp .gp-command-content :is(input,select){font-size:16px}
 }
+
+/* v1135 — Gráfico Pro no PC no estilo Profit: menus em faixas únicas e o máximo de tela para o gráfico (celular intacto). */
+@media (min-width:861px){
+ html:root:root body:not(.tpro-mobile) #tf413.t428-p-GP{display:flex!important;flex-wrap:wrap;align-items:stretch}
+ html:root:root body:not(.tpro-mobile) #tf413.t428-p-GP>*{flex:0 0 100%;min-width:0}
+ html:root:root body:not(.tpro-mobile) #tf413.t428-p-GP>.bbg-keys{flex:1 1 0!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid #1E232E}
+ html:root:root body:not(.tpro-mobile) #tf413.t428-p-GP>.bbg-keys>*{flex:none}
+ html:root:root body:not(.tpro-mobile) #tf413.t428-p-GP>.bbg-wsbar{flex:0 1 auto!important;max-width:46%;min-height:37px!important;padding:3px 6px!important;overflow-x:auto;flex-wrap:nowrap!important;scrollbar-width:none;border-bottom:1px solid #1E232E}
+ html:root:root body:not(.tpro-mobile) #tf413.t428-p-GP>.bbg-wsbar>*{flex:none}
+ html:root:root body:not(.tpro-mobile) #tf413.t428-p-GP>.bbg-wsbar button,html:root:root body:not(.tpro-mobile) #tf413.t428-p-GP>.bbg-wsbar input{min-height:30px!important;height:30px!important;padding-top:0!important;padding-bottom:0!important}
+ html:root:root body:not(.tpro-mobile) #v421-gp{display:flex!important;flex-wrap:wrap!important;align-items:center}
+ html:root:root body:not(.tpro-mobile) #v421-gp>*{flex:0 0 100%;min-width:0}
+ html:root:root body:not(.tpro-mobile) #v421-gp>.td9-quebra{flex:0 0 100%!important;height:0;margin:0;padding:0}
+ /* faixa 1: ativo (logo, preço, OHLC) + seleção do ativo */
+ html:root:root body:not(.tpro-mobile) #v421-gp>.gp-head{flex:0 1 auto!important;min-height:0!important;padding:2px 10px!important;border:0!important}
+ html:root:root body:not(.tpro-mobile) #v421-gp>.gp-head .gp-hdr{display:flex!important;align-items:baseline;gap:12px;padding:0!important;min-height:0!important;flex-wrap:nowrap;white-space:nowrap}
+ html:root:root body:not(.tpro-mobile) #v421-gp>.gp-head .gp-l1,html:root:root body:not(.tpro-mobile) #v421-gp>.gp-head .gp-l2{display:flex!important;align-items:center;gap:8px;margin:0!important;min-height:0!important}
+ html:root:root body:not(.tpro-mobile) #v421-gp>.gp-bar1{flex:1 1 0!important;min-height:38px!important;padding:3px 6px!important;border:0!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}
+ /* faixa 2: tempo gráfico (relógio), médias, indicadores e ajustes */
+ html:root:root body:not(.tpro-mobile) #v421-gp>.gp-bar2{flex:0 1 auto!important;min-height:36px!important;padding:2px 6px!important;border-top:1px solid #1E232E!important;border-bottom:1px solid #1E232E!important;flex-wrap:nowrap!important}
+ html:root:root body:not(.tpro-mobile) #v421-gp>.gp-pro-bar{flex:1 1 0!important;min-height:36px!important;padding:2px 6px!important;border-top:1px solid #1E232E!important;border-bottom:1px solid #1E232E!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}
+ html:root:root body:not(.tpro-mobile) #v421-gp>.gp-desktop-more{flex:0 0 auto!important;align-self:stretch;border-top:1px solid #1E232E;border-bottom:1px solid #1E232E}
+ html:root:root body:not(.tpro-mobile) #v421-gp>.gp-desktop-more[open]{flex:0 0 100%!important}
+ html:root:root body:not(.tpro-mobile) #v421-gp :is(.gp-bar1,.gp-bar2,.gp-pro-bar) :is(button,select,input,summary){min-height:28px!important;height:28px;font-size:12px!important}
+ html:root:root body:not(.tpro-mobile) #v421-gp .gp-bar2 .gp-chk i{flex:none}
+}
+#v421-gp .td9-tempo{position:relative;flex:none}
+#v421-gp .td9-tempo-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;border:1px solid #2A3140;background:#181C26;color:#E2E8F0;font:600 12px system-ui;font-variant-numeric:tabular-nums;cursor:pointer;white-space:nowrap}
+#v421-gp .td9-tempo-btn[aria-expanded="true"]{border-color:#D4A017;color:#D4A017}
+#v421-gp .td9-tempo-pop{position:fixed;z-index:1300;top:calc(100% + 6px);left:0;width:300px;padding:10px;border-radius:10px;background:#11141B;border:1px solid #1E232E;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#v421-gp .td9-tempo-pop[hidden]{display:none}
+#v421-gp .td9-tempo-pop .td9-sec{margin:2px 0 6px;font:600 10.5px system-ui;letter-spacing:.06em;text-transform:uppercase;color:#64748B}
+#v421-gp .td9-tempo-pop .gp-per{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0 0 10px!important;flex-wrap:wrap}
+#v421-gp .td9-tempo-pop .gp-per button{height:30px;min-width:0;padding:0 4px}
+#v421-gp .td9-tempo-pop .gp-freq{width:100%;height:32px}
+#v421-gp .gp-l1 .td9-logo{display:inline-flex;width:22px;height:22px;border-radius:6px;overflow:hidden;flex:none}
+#v421-gp .gp-l1 .td9-logo>*{width:100%!important;height:100%!important}
+#v421-gp .gp-monitor-pick{display:inline-flex;align-items:center;gap:6px}
+#v421-gp .gp-monitor-pick .ta-avatar{flex:none}

@@ -207,9 +207,17 @@
     return `<div class="gp-sub-card"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="${view.aria}"><title>${E(view.title+(view.currency?' · '+view.currency:'')+' · '+full+(view.estimated?' (fechamento × quantidade)':''))}</title>${rects}<text x="8" y="13" fill="#CBD5E1" font-size="10.5" font-weight="600">${E(view.title+(view.currency?' · '+view.currency:''))}  <tspan fill="#10B981">${E(lbl)}</tspan></text><rect x="${W - padR + 2}" y="24" width="${padR - 6}" height="16" rx="3" fill="#10B981"/><text x="${W - padR + 6}" y="35.5" fill="#0A0C10" font-size="9.5" font-weight="800">${E(lbl)}</text></svg></div>`;
   }
 
+  // v1135: o painel só lia manchetes já carregadas por outra tela; agora pede o feed público (Cloudflare) ao abrir,
+  // no máximo 1 vez a cada 3 min, e redesenha quando chega. Sem polling.
+  let newsAt=0,newsBusy=false;
+  function ensureNews(){
+    if(newsBusy||Date.now()-newsAt<18e4||typeof root.TRM?.trFn!=='function')return;
+    newsAt=Date.now();newsBusy=true;
+    Promise.resolve().then(()=>root.TRM.trFn('noticias',{},18e4)).catch(()=>{}).finally(()=>{newsBusy=false;if(g(()=>tab,'')==='term')schedule()});
+  }
   function getContextualNews(sym) {
     const raw = g(() => root.TRM?.trGet?.('noticias', {})?.v?.itens, null) || g(() => root.NT?.v?.itens, null) || [];
-    if (!Array.isArray(raw) || !raw.length) return [];
+    if (!Array.isArray(raw) || !raw.length) { ensureNews(); return []; }
     const kwMap = {
       PETR4: ['petrobras', 'petroleo', 'brent', 'wti', 'combustivel', 'diesel'],
       VALE3: ['vale', 'minerio', 'china', 'siderurgia', 'ferro'],
@@ -265,14 +273,14 @@
     if(selected==='monitor'){
       body='<p class="gp-muted">Cotações disponíveis no app; sem garantia de tempo real.</p><table class="gp-mon-tbl"><thead><tr><th>Ativo</th><th class="num">Último</th><th class="num">Var. %</th></tr></thead><tbody>'+MONITOR_BASE.map(([tk,nm])=>{
         const q=quoteOf(tk),cl=q.chg==null?'':q.chg>=0?'up':'dn';
-        return '<tr class="'+(tk===sym?'on':'')+'"><td><button type="button" class="gp-monitor-pick" data-gpp-pick="'+E(tk)+'" title="'+E(nm)+'">'+E(tk)+'</button></td><td class="num" title="'+E(q.label)+'">'+nf(q.px,q.px>=1000?0:2)+'</td><td class="num '+cl+'">'+(q.chg==null?'—':(q.chg>=0?'+':'')+nf(q.chg,2)+'%')+'</td></tr>';
+        return '<tr class="'+(tk===sym?'on':'')+'"><td><button type="button" class="gp-monitor-pick" data-gpp-pick="'+E(tk)+'" title="'+E(nm)+'">'+(g(()=>root.TraderAssetIdentity.avatar(tk,{small:true})?.outerHTML,'')||'')+E(tk)+'</button></td><td class="num" title="'+E(q.label)+'">'+nf(q.px,q.px>=1000?0:2)+'</td><td class="num '+cl+'">'+(q.chg==null?'—':(q.chg>=0?'+':'')+nf(q.chg,2)+'%')+'</td></tr>';
       }).join('')+'</tbody></table>';
     }else if(selected==='noticias'){
       const news=getContextualNews(sym);
       body='<div class="gp-nfilt">'+[['todas','Todas'],['empresa','Ativo'],['setor','Relacionadas'],['macro','Macro']].map(([k,l])=>'<button type="button" class="'+(pref.newsFilter===k?'on':'')+'" aria-pressed="'+(pref.newsFilter===k)+'" data-gpp-nfilt="'+k+'">'+l+'</button>').join('')+'</div><div class="gp-news-scroll">'+(news.length?news.map(it=>{
         const url=safeNewsUrl(it.l),date=it.d?new Date(it.d):null,hr=date&&Number.isFinite(date.getTime())?date.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
         return '<article class="gp-news-it"><span class="gp-news-hr">'+E(hr)+'</span><div>'+(url?'<a href="'+E(url)+'" target="_blank" rel="noopener noreferrer">'+E(it.t)+'</a>':'<strong>'+E(it.t)+'</strong>')+'<small>'+E(it.f||it.fonte||'Mercado')+' · <button type="button" data-gpp-newsai="'+E(it.t)+'">Analisar</button></small></div></article>';
-      }).join(''):'<p class="gp-muted">Nenhuma manchete disponível neste filtro.</p>')+'</div><button type="button" class="gp-btn" data-gpp-cmd="NEWS">Central de notícias</button>';
+      }).join(''):'<p class="gp-muted">'+(newsBusy?'Carregando manchetes…':'Nenhuma manchete disponível neste filtro.')+'</p>')+'</div><button type="button" class="gp-btn" data-gpp-cmd="NEWS">Central de notícias</button>';
     }else if(selected==='aurea'){
       const last=bars.at(-1)?.[4],sma20=bars.length>=20?bars.slice(-20).reduce((s,b)=>s+b[4],0)/20:null,hi20=bars.length>=20?Math.max(...bars.slice(-20).map(b=>b[2])):null,lo20=bars.length>=20?Math.min(...bars.slice(-20).map(b=>b[3])):null;
       body='<p class="gp-muted">Contexto diário calculado · não é parecer da IA.</p><p class="gp-aurea-txt">'+(last?E(sym)+' · último fechamento '+nf(last)+(sma20?' · '+(last>=sma20?'acima':'abaixo')+' da MM20 ('+nf(sma20)+')':'')+'<br>Máxima / mínima dos últimos 20 candles: '+nf(hi20)+' / '+nf(lo20):'Histórico diário indisponível.')+'</p><button type="button" class="gp-gold-cta" data-gpp-ask="livermore" data-gpp-q="Análise técnica bilateral completa com Dow, OBV, Fibonacci, gatilhos, alvos e invalidação">Análise técnica completa</button><button type="button" class="gp-btn" data-gpp-cmd="WMAP">Mapa mundial</button>';

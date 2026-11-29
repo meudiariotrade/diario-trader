@@ -47,6 +47,12 @@ jobs:
           modo=rotina
           if [ "$TRIGGER_CRON" = '45 8 * * 6' ]; then modo=catalogo; fi
           SCREENERS_MODE="$modo" node scripts/screeners-publicos-v897.cjs
+      - name: Gravar snapshots no KV da Cloudflare (app lê daqui)
+        env:
+          SCREENERS_OUTPUT_DIR: .screeners-output
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/screeners-kv-push.cjs
       - name: Publicar só os dados públicos no ramo screeners-dados
         shell: bash
         run: |

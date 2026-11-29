@@ -434,6 +434,20 @@
    `O pivô de reversão está em ${fmt(dow.reversalPivot?.price)}: ${dow.brokenByClose?'o fechamento já violou essa marca e abre espaço para a ponta oposta após pullback':'mantê-lo preserva a tendência vigente, enquanto fechamento além dele ativa o cenário contrário'}.`;
  }
 
+ /* v1135 — validação matemática e visual antes de desenhar Fibonacci: A/B/C precisam cair em candles reais,
+  * nos pavios corretos, em ordem cronológica e na direção da estrutura; os níveis precisam bater com as fórmulas
+  * B−(B−A)·r (retração) e C+(B−A)·r (projeção). Se algo não confere, o gráfico não desenha e avisa. */
+ function validarAncoras(candles,obj,tipo){
+  const m=[];if(!obj?.anchors)return {ok:false,motivos:['sem âncoras']};
+  const {A,B,C}=obj.anchors,alta=obj.direction==='alta',tol=v=>Math.max(1e-6,Math.abs(v)*1e-4);
+  const pav=(anc,lado)=>{const c=candles[anc?.index];if(!c)return 'fora do histórico';const w=lado==='low'?c.l:c.h;return Math.abs(w-anc.price)<=tol(w)?null:'preço '+fmt(anc.price)+' ≠ pavio '+fmt(w)};
+  for(const [nome,anc,lado] of [['A',A,alta?'low':'high'],['B',B,alta?'high':'low'],['C',C,alta?'low':'high']]){if(!anc){if(nome!=='C')m.push(nome+' ausente');continue}const e=pav(anc,lado);if(e)m.push(nome+': '+e)}
+  if(A&&B&&!(A.index<B.index))m.push('A depois de B');if(B&&C&&!(B.index<C.index))m.push('C antes de B');
+  if(A&&B&&(alta?B.price<=A.price:B.price>=A.price))m.push('direção A→B incoerente');
+  if(A&&B){const len=Math.abs(B.price-A.price),d=alta?1:-1;
+   for(const l of obj.levels||[]){const esp=tipo==='retracement'?B.price-d*len*l.ratio:(C?C.price+d*len*l.ratio:null);if(esp!=null&&Math.abs(Math.max(.01,esp)-l.price)>tol(esp)*10)m.push('nível '+l.label+' fora da fórmula')}}
+  return {ok:!m.length,motivos:m};
+ }
  function renderChart(opts){
   const kind=opts.kind||'trend';
   const metaDef=CHARTS.find(c=>c.kind===kind||c.id===kind)||CHARTS[0];
@@ -569,7 +583,9 @@
     }
    }
   }else if(metaDef.kind==='retracement'){
-   const r=fib.retracement;
+   const vr=fib.retracement?validarAncoras(candles,fib.retracement,'retracement'):null;
+   const r=vr&&vr.ok?fib.retracement:null;
+   if(vr&&!vr.ok)text('Retração não desenhada: '+vr.motivos.slice(0,2).join('; '),L+16,T+58,15,pal.fall);
    if(r){
     const d=r.defenseZone;
     if(Array.isArray(d)&&d.length===2&&d.every(pos)){
@@ -597,7 +613,9 @@
     text('Perna macro A–B ainda não confirmada para retração',L+16,T+34,18,pal.muted);
    }
   }else if(metaDef.kind==='projection'){
-   const p=fib.projection;
+   const vp=fib.projection?.ready?validarAncoras(candles,fib.projection,'projection'):null;
+   const p=vp&&!vp.ok?null:fib.projection;
+   if(vp&&!vp.ok)text('Projeção não desenhada: '+vp.motivos.slice(0,2).join('; '),L+16,T+58,15,pal.fall);
    if(p?.ready){
     text(p.confirmed?'PROJEÇÃO CONFIRMADA (pivô B rompido)':'PROJEÇÃO POTENCIAL (pivô em formação)',L+12,T+22,14,p.confirmed?pal.rise:pal.gold,'left',true);
     hLine(p.anchors.C.price,'C · Base proj.',pal.rise,true);
@@ -837,5 +855,5 @@
  }
  bindLightbox();
 
- return Object.freeze({CHARTS,renderChart,renderAll,renderHtmlPanel,buildOperationalSynthesis,buildConfluenceMap,chartReading,analise,orquestrar});
+ return Object.freeze({CHARTS,renderChart,renderAll,renderHtmlPanel,buildOperationalSynthesis,buildConfluenceMap,chartReading,analise,orquestrar,validarAncoras});
 });
