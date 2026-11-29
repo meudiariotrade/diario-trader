@@ -21,7 +21,7 @@ const PRESETS=[
  ['USDBRL','DXY','Dólar × DXY'],['OURO','DXY','Ouro × DXY'],
  ['IBOV','BC:SELIC','Ibovespa × Selic'],['IBOV','BC:IPCA12','Ibovespa × IPCA 12 meses'],['IBOV','BC:IBCBR','Ibovespa × IBC-Br'],['USDBRL','BC:SELIC','Dólar × Selic']];
 const PER=[['1D','5m',1],['3D','15m',3],['1M','60m',31],['6M','1d',183],['YTD','1d',-1],['1A','1d',366],['2A','1d',731],['Máx','1d',99999]];
-const def={a:'IBOV',b:'SPX',per:'1A',freq:'D',mode:'dual',style:'line',ma:[],ev:true,table:false};
+const def={a:'IBOV',b:'',per:'1A',freq:'D',mode:'single',style:'line',ma:[],ev:true,table:false};
 let st=(()=>{try{const o=Object.assign({},def,JSON.parse(localStorage.getItem(KEY)||'{}'));if(!['line','candles'].includes(o.style))o.style='line';return o}catch(e){return {...def}}})();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -101,8 +101,9 @@ function align(A,B){
 function header(sym){
   const d=bars(sym,'1d');const intr=bars(sym,'5m');
   if(!d.length&&!intr.length)return `<div class="gp-hdr"><b class="gp-tk">${esc(sym)}</b><span class="gp-muted">${esc(name(sym))} · sem dados ainda</span></div>`;
-  const last=intr.length?intr[intr.length-1]:d[d.length-1];
-  const today=d[d.length-1],prev=d.length>1?d[d.length-2][4]:null;
+  const daily=d.at(-1),intra=intr.at(-1);
+  const last=intra&&(!daily||intra[0]>=daily[0])?intra:daily;
+  const today=daily||last,prev=d.length>1?d[d.length-2][4]:null;
   // candle diário do dia pode estar incompleto: usa intradiário quando houver
   const dayKey=new Date((last[0])*1000).toISOString().slice(0,10);
   const dayBars=intr.filter(x=>new Date(x[0]*1000).toISOString().slice(0,10)===dayKey);
@@ -308,7 +309,7 @@ function svg(){
   const tagR=`<g class="gp-tag gp-tag-a"><rect x="${W-R+2}" y="${(YA(lastA)-9).toFixed(1)}" width="${R-4}" height="18" rx="2" fill="#FF9F1C"/><text x="${W-R/2}" y="${(YA(lastA)+4).toFixed(1)}" text-anchor="middle" style="fill:#000000;font-weight:800">${fmtAx(lastA)}</text></g>`;
   const tagL=lastB!=null?(mode==='dual'?`<g class="gp-tag gp-tag-b"><rect x="2" y="${(YB(lastB)-9).toFixed(1)}" width="${L-4}" height="18" rx="2"/><text x="${L/2}" y="${(YB(lastB)+4).toFixed(1)}" text-anchor="middle">${fmtAx(lastB)}</text></g>`:`<g class="gp-tag gp-tag-b"><rect x="${W-R+2}" y="${(YA(lastB)-9).toFixed(1)}" width="${R-4}" height="18" rx="2"/><text x="${W-R/2}" y="${(YA(lastB)+4).toFixed(1)}" text-anchor="middle">${fmtAx(lastB)}</text></g>`):'';
   const legendRows=[[labelA,mode==='dual'?'R1':'',sa[sa.length-1],'#FF9F1C']].concat(sb?[[labelB,mode==='dual'?'L1':'',lastB,'#6d9ac1']]:[]);
-  const legend=`<g class="gp-legend"><rect x="${L+8}" y="${T+6}" width="210" height="${18+legendRows.length*16}" rx="3"/><text class="gp-lt" x="${L+113}" y="${T+19}" text-anchor="middle">${mode==='base'?'Base 100':mode==='ratio'?'Razão (base 100)':isCandles?'Candles OHLC':'Último preço'}</text>${legendRows.map((r,i)=>`<rect x="${L+16}" y="${T+26+i*16}" width="9" height="9" fill="${r[3]}"/><text class="gp-lv" x="${L+30}" y="${T+34+i*16}">${esc(r[0])}${r[1]?' ('+r[1]+')':''}</text><text class="gp-lv" x="${L+210}" y="${T+34+i*16}" text-anchor="end">${fmtAx(r[2])}</text>`).join('')}</g>`;
+  const legend=`<g class="gp-legend"><rect x="${L+8}" y="${T+6}" width="210" height="${18+legendRows.length*16}" rx="3"/><text class="gp-lt" x="${L+113}" y="${T+19}" text-anchor="middle">${mode==='base'?'Base 100':mode==='ratio'?'Razão (base 100)':isCandles?'Candles OHLC':'Último candle visível'}</text>${legendRows.map((r,i)=>`<rect x="${L+16}" y="${T+26+i*16}" width="9" height="9" fill="${r[3]}"/><text class="gp-lv" x="${L+30}" y="${T+34+i*16}">${esc(r[0])}${r[1]?' ('+r[1]+')':''}</text><text class="gp-lv" x="${L+210}" y="${T+34+i*16}" text-anchor="end">${fmtAx(r[2])}</text>`).join('')}</g>`;
   lastGeom={xs,A,B:pairs,sa,sb,X,YA,L,R,W,H,T,chh,low:ra0,high:ra1,mode,fmtAx,all,start:all.length-A.length-gpView.offset,symbol:st.a,interval:iv,frequency:st.freq};
   return {html:`<svg class="gp-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Gráfico de ${esc(labelA)}${sb?' e '+esc(labelB):''}, período ${esc(st.per)}">
     <defs><clipPath id="gp421-plot-clip"><rect x="${L}" y="${T}" width="${cw}" height="${chh}"/></clipPath></defs>
