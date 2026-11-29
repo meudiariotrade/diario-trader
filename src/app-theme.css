@@ -8472,3 +8472,9 @@ html body.trmon.tpro-clean-chrome #app #v421-gp .gp-ma{stroke-dasharray:none!imp
  .ti539-palette-dialog .ti539-number{display:none}
  .ti539-palette-dialog .ti539-code{font-size:9px}
 }
+
+@media(max-width:860px){
+ html:root body.trmon.tpro-mobile #app #v421-gp:not(.gp-full) .gp-mobile-dock{position:fixed;inset:auto 0 calc(70px + env(safe-area-inset-bottom,0px));z-index:61;box-sizing:border-box}
+ html:root body.trmon.tpro-mobile #app #v421-gp:not(.gp-full) .gp-pro-main{padding-bottom:50px}
+ html:root body.trmon.tpro-mobile #app #v421-gp.gp-full .gp-mobile-dock{bottom:0}
+}
