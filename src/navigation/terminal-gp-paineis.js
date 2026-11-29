@@ -458,9 +458,54 @@
     gp.dataset.gpSheet=mobileSheet;
     gp.querySelectorAll('[data-gpp-sheet]').forEach(b=>{const active=b.dataset.gppSheet===mobileSheet;if(b.getAttribute('aria-expanded')!==String(active))b.setAttribute('aria-expanded',String(active))});
   }
+  let activePanel = null;
+  const resizeGraph=()=>requestAnimationFrame(()=>root.DIARIO_GP421?.paint?.());
+  function closePanel() {
+    activePanel = null;
+    root.TRM?.setProPanel?.('');
+    const gp = doc.getElementById('v421-gp');
+    gp?.removeAttribute('data-gp-panel');
+    gp?.querySelector('.gp-pro-command')?.remove();
+  }
+
+  function openPanel(command, entries) {
+    const api = root.TRM;
+    if (!api?.setProPanel) return false;
+    if (g(() => tab, '') !== 'term') return false;
+    if (root.DIARIO_V428?.page !== 'GP' || doc.body.classList.contains('tf413-advanced')) {
+      if (!root.TerminalCommandPolicy?.openGraph?.('GP')) return false;
+    }
+    activePanel = { command, entries, remount:true };
+    sync();
+    return true;
+  }
+
+  function syncPanel(gp, main) {
+    if (!activePanel) return;
+    if (main.querySelector('.gp-pro-command')?.dataset.command === activePanel.command && !activePanel.remount) return;
+    main.querySelector('.gp-pro-command')?.remove();
+    activePanel.remount = false;
+    gp.dataset.gpPanel = '1';
+    const pane = doc.createElement('section');
+    pane.className = 'gp-pro-command';
+    pane.dataset.command = activePanel.command;
+    const parsed = root.TRM.parse(activePanel.command);
+    const names = {WMAP:'Mapa Mundial',MON:'Monitor de Ativos',GLOBAL:'Radar Global',GC:'Economia e Juros',PESQ:'Research',FX:'Moedas e Dólar',ADR:'ADRs Brasileiras'};
+    const title = names[parsed.f] || String(root.TRM.FN[parsed.f] || root.TRM.FN_TK[parsed.f] || parsed.f).split(':')[0];
+    const options = activePanel.entries?.length > 1 ? '<select data-gpp-panel-entry aria-label="Painel do workspace">'+activePanel.entries.map(cmd=>'<option'+(cmd===activePanel.command?' selected':'')+'>'+E(cmd)+'</option>').join('')+'</select>' : '';
+    pane.innerHTML = '<header class="gp-command-head"><h2>'+E(title)+'</h2><div>'+options+
+      '<button class="gp-btn" type="button" data-gpp-panel-action="menu">Menu</button>'+
+      '<button class="gp-btn" type="button" data-gpp-panel-action="graph">Voltar ao gráfico</button>'+
+      '<button class="gp-btn" type="button" data-tr="att" data-i="-1">Atualizar</button>'+
+      '<button class="gp-btn" type="button" data-tr="csv" data-i="-1">CSV</button>'+
+      '</div></header><div class="trpb gp-command-content" id="trb-1"></div>';
+    main.prepend(pane);
+    root.TRM.setProPanel(activePanel.command);
+  }
+
   function sync() {
     queued = false;
-    if (g(() => tab, '') !== 'term') {observePlot(null);return;}
+    if (g(() => tab, '') !== 'term') {if(activePanel)closePanel();observePlot(null);return;}
     const gp = doc.getElementById('v421-gp');
     if (!gp) {observePlot(null);return;}
     const st = getActiveState();
@@ -513,6 +558,7 @@
     }
 
     mobileControls(gp,bar,stage);
+    syncPanel(gp,stage.querySelector('.gp-pro-main'));
     observePlot(plot);
     const tools = gp.querySelector('.gp-pro-tools');
     if (tools) {
@@ -593,6 +639,10 @@
     for(const active of doc.querySelectorAll('#v421-gp .gp-mobile-actions details[open],#v421-gp .gp-guide-settings[open]'))if(!active.contains(e.target))active.open=false;
   },true);
   doc.addEventListener('click', e => {
+    if(activePanel&&e.target?.closest?.('[data-tf415-nav="GP"]')){closePanel();resizeGraph();}
+    const action=e.target?.closest?.('[data-gpp-panel-action]')?.dataset.gppPanelAction;
+    if(action==='menu'){root.DiarioTerminalInicio?.open?.();return;}
+    if(action==='graph'){closePanel();resizeGraph();return;}
     const t = e.target?.closest?.('[data-gpp-guide],[data-gpp-single],[data-gpp-sheet],[data-gpp-toggle],[data-gpp-bottoggle],[data-gpp-topside],[data-gpp-nfilt],[data-gpp-bottab],[data-gpp-botstate],[data-gpp-pick],[data-gpp-cmd],[data-gpp-ask],[data-gpp-newsai],[data-gpp-alert],[data-gpp-choose],[data-gpp-tool],[data-gpp-drawaction],[data-gpp-fundreload]');
     if (!t) return;
     e.preventDefault();
@@ -614,10 +664,7 @@
     if (t.dataset.gppBotstate) { pref.bottomState = t.dataset.gppBotstate; savePref(); lastSig = ''; sync(); return; }
     if (t.dataset.gppPick) { root.DIARIO_V421?.set?.({ a: t.dataset.gppPick }); lastSig = ''; schedule(); return; }
     if (t.dataset.gppCmd) {
-      if(root.TerminalCommandPolicy?.openGraph?.(t.dataset.gppCmd))return;
-      if(t.dataset.gppCmd==='WMAP'&&root.DiarioTerminalBBG?.openWorkspace?.('macro'))return;
-      root.TraderTerminalV413?.view?.('advanced');
-      setTimeout(() => {if(typeof root.DiarioTerminalTools?.run==='function')root.DiarioTerminalTools.run(t.dataset.gppCmd);else root.TRM?.roda?.(t.dataset.gppCmd)}, 40);
+      root.TerminalCommandPolicy?.open?.(t.dataset.gppCmd);
       return;
     }
     if (t.dataset.gppAlert) {
@@ -657,6 +704,7 @@
   });
 
   doc.addEventListener('change', e => {
+    if(e.target.matches?.('[data-gpp-panel-entry]')){root.TerminalCommandPolicy?.open?.(e.target.value,activePanel?.entries);return;}
     const width=e.target?.closest?.('[data-gpp-width]');if(width){const n=Number(width.value);if([240,290,360,420].includes(n)){pref.sideWidth=n;savePref();sync();requestAnimationFrame(()=>root.DIARIO_GP421?.paint?.())}return;}
     const sel = e.target?.closest?.('[data-gpp-tpl]');
     if (!sel) return;
@@ -682,7 +730,7 @@
   root.matchMedia?.('(max-width: 860px)').addEventListener?.('change',schedule);
   root.DiarioColorLink?.registrar?.('gp-paineis', { nome: 'Gráfico Terminal', aplicar(tk) { if (g(() => tab, '') === 'term' && tk) { root.DIARIO_V421?.set?.({ a: tk }); lastSig = ''; schedule(); } } });
 
-  const api = Object.freeze({ VERSION: 'v1094', sync, classifyAsset, bottomTabsForClass, TEMPLATES, computeObv, computeRsi, volumePresentation, fmtVol });
+  const api = Object.freeze({ VERSION: 'v1132', sync, openPanel, closePanel, classifyAsset, bottomTabsForClass, TEMPLATES, computeObv, computeRsi, volumePresentation, fmtVol });
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DiarioTerminalGpPaineis = api;
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : {});
