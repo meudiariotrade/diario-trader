@@ -34618,8 +34618,8 @@ const PRESETS=[
  ['USDBRL','DXY','Dólar × DXY'],['OURO','DXY','Ouro × DXY'],
  ['IBOV','BC:SELIC','Ibovespa × Selic'],['IBOV','BC:IPCA12','Ibovespa × IPCA 12 meses'],['IBOV','BC:IBCBR','Ibovespa × IBC-Br'],['USDBRL','BC:SELIC','Dólar × Selic']];
 const PER=[['1D','5m',1],['3D','15m',3],['5D','15m',5],['1M','60m',31],['3M','1d',92],['6M','1d',183],['YTD','1d',-1],['1A','1d',366],['2A','1d',731],['Máx','1d',99999]];
-const def={a:'IBOV',b:'',per:'1A',freq:'D',mode:'single',style:'line',ma:[],ev:true,table:false};
-let st=(()=>{try{const o=Object.assign({},def,JSON.parse(localStorage.getItem(KEY)||'{}'));if(!['line','candles'].includes(o.style))o.style='line';return o}catch(e){return {...def}}})();
+const def={a:'IBOV',b:'',per:'1A',freq:'D',mode:'single',style:'line',ma:[],ev:false,table:false};
+let st=(()=>{try{const o=Object.assign({},def,JSON.parse(localStorage.getItem(KEY)||'{}'));if(!['line','candles'].includes(o.style))o.style='line';try{if(!localStorage.getItem('gp-ev-v1135')){o.ev=false;localStorage.setItem('gp-ev-v1135','1')}}catch(_){}return o}catch(e){return {...def}}})();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fin=n=>typeof n==='number'&&Number.isFinite(n);
@@ -34980,7 +34980,7 @@ function svg(){
   // eventos-chave
   const evs=events(t0,t1,st.a);let evg='';
   evs.forEach((e,i)=>{let j=0;while(j<xs.length-1&&xs[j+1]<=e.t)j++;const x=X(j).toFixed(1);
-    if(e.k==='ev')evg+=`<g class="gp-ev" data-gp-ev="${i}"><path d="M${x} ${T}V${T+chh}"/><rect x="${+x-6}" y="${T+chh-12}" width="12" height="12" rx="2"/><text x="${x}" y="${T+chh-3}" text-anchor="middle">E</text><title>${esc(e.l)}</title></g>`;
+    if(e.k==='ev')evg+=`<g class="gp-ev" data-gp-ev="${i}"><rect x="${+x-6}" y="${T+chh-12}" width="12" height="12" rx="2"/><text x="${x}" y="${T+chh-3}" text-anchor="middle">E</text><title>${esc(e.l)}</title></g>`;
     else{const y=YA(sa[j]??sa[sa.length-1]);evg+=`<g class="gp-trade ${e.k}"><path d="${e.k==='buy'?`M${x} ${(y+6).toFixed(1)}l-6 10h12z`:`M${x} ${(y-6).toFixed(1)}l-6 -10h12z`}"/><title>${esc(e.l)}</title></g>`}});
   // etiquetas do último valor nos eixos (preto sobre âmbar para alto contraste)
   const lastA=sa[sa.length-1],lastB=sb?[...sb].reverse().find(v=>v!=null):null;
