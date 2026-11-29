@@ -147,8 +147,10 @@ async function run(){
  reload.click();
  assert(vixCalls>0,'Atualizar histórico tenta novamente consultar o VIX');
  // Reset apaga somente o enquadramento do contexto atual.
- w2.DIARIO_V421.set({a:'IBOV',b:'SPX'});
- assert.equal(w2.DIARIO_GP421.view().offset,saved.offset,'Voltar ao ativo recupera sua janela');
+ w2.DIARIO_V421.set({a:'IBOV',b:'SPX',mode:'dual'});
+ assert.equal(w2.DIARIO_GP421.view().offset,0,'Comparativo tem enquadramento independente');
+ w2.DIARIO_V421.set({a:'IBOV',b:'',mode:'single'});
+ assert.equal(w2.DIARIO_GP421.view().offset,saved.offset,'Voltar ao mesmo ativo e contexto recupera sua janela');
  d2.querySelector('[data-gp-nav="reset"]').click();
  assert.equal(w2.DIARIO_GP421.view().offset,0,'Reset não mantém o deslocamento');
  w2.close();
