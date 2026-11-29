@@ -59,7 +59,7 @@ function normaliza(v,meta){
    .filter(q=>q[0]&&Array.isArray(q[1])&&q[1].length>=2&&q[1].every(Boolean)&&Number.isInteger(q[2])&&q[2]>=0&&q[2]<q[1].length),
   lacunas:txt(v.lacunas,400),fontes:arr(meta.fontes||v.fontes,8).map(x=>txt(x,120)).filter(Boolean),editado:!!v.editado};
  // v1110: cada ramo = [título, subtítulo, explicação, subtópicos [[nome, definição]]] — mapa em dois níveis e guia por ramo.
- const itens=x=>arr(x,5).map(f=>Array.isArray(f)?[txt(f[0],40),txt(f[1],220)]:[txt(f&&(f.nome||f.termo||f.titulo),40),txt(f&&(f.definicao||f.explicacao||f.sub),220)]).filter(f=>f[0]).slice(0,4);
+ const itens=x=>arr(x,12).map(f=>Array.isArray(f)?[txt(f[0],50),txt(f[1],240)]:[txt(f&&(f.nome||f.termo||f.titulo),50),txt(f&&(f.definicao||f.explicacao||f.sub),240)]).filter(f=>f[0]).slice(0,12);
  const ramos=(v.mapa&&Array.isArray(v.mapa.ramos)?v.mapa.ramos:[]).map(r=>Array.isArray(r)?[txt(r[0],40),txt(r[1],70),txt(r[2],520),itens(r[3])]:[txt(r&&r.titulo,40),txt(r&&r.sub,70),txt(r&&(r.explicacao||r.descricao),520),itens(r&&(r.itens||r.filhos||r.subtopicos))]).filter(r=>r[0]).slice(0,8);
  m.mapa={centro:txt(v.mapa&&v.mapa.centro,40)||m.titulo.slice(0,40),ramos:ramos.length>=3?ramos:m.conceitos.slice(0,6).map(c=>[c[0],c[1].slice(0,68),c[1],[]])};
  // Materiais antigos sem explicação: usa só o que o próprio material já traz (glossário com o mesmo nome).
@@ -356,8 +356,42 @@ async function executar(params,voltar){
  try{const m=await obterOuGerar(params);ST.material=m;ST.voltar=voltar;ST.aba='resumo';ST.slide=0;ST.flash=0;ST.editar=false}
  catch(e){if(e&&e.name==='AbortError'){ST.carregando='';return}ST.erro=e.message||'Não foi possível gerar agora.'}
  ST.carregando='';repinta();try{d.querySelector('.ca-root')?.scrollIntoView({block:'start'})}catch(_){}}
+async function expandirMapaRamo(m,ri,si){
+ const r=m&&m.mapa&&m.mapa.ramos&&m.mapa.ramos[ri];if(!r)return;
+ const sub=Number.isInteger(si)&&Array.isArray(r[3])&&r[3][si]?r[3][si][0]:'';
+ const exist=(Array.isArray(r[3])?r[3]:[]).map(x=>x[0]);
+ ST.erro='';ST.carregando='Expandindo novas linhas em "'+(sub||r[0])+'"…';repinta();
+ try{
+  const at=await token(),c=typeof cfg==='function'?cfg():null;if(!c)throw Error('Configure o acesso à conta.');
+  ctrl?.abort();ctrl=new AbortController();
+  let novos=[];
+  const res=await fetch(c.url+'/functions/v1/conhecimento-ia',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+at},
+   body:JSON.stringify({acao:'expandir_mapa',tema:m.titulo,ramo:r[0],subtopico:sub,nivel:m.nivel||ST.nivel,existentes:exist}),
+   signal:AbortSignal.any?AbortSignal.any([ctrl.signal,AbortSignal.timeout(40000)]):ctrl.signal});
+  const j=await res.json().catch(()=>({}));
+  if(res.ok&&Array.isArray(j.itens)&&j.itens.length){
+   novos=j.itens.map(x=>[txt(x.nome||x.titulo,50),txt(x.definicao||x.explicacao,240)]).filter(x=>x[0]);
+  }else if(res.status===400&&/desconhecida/i.test(String(j.erro||''))){
+   // Fallback caso a Edge Function ainda não tenha sido republicada com acao=expandir_mapa
+   const m2=await gerar({tipo:'estudio',nivel:m.nivel||ST.nivel,tema:'Subtópicos práticos de "'+(sub||r[0])+'" em '+m.titulo,entrada:m.resumo.slice(0,500),formato:'Mapa mental'});
+   novos=(m2.mapa?.ramos||[]).slice(0,4).map(x=>[txt(x[0],50),txt(x[2]||x[1],240)]).filter(x=>x[0]);
+  }else{
+   throw Error(j.erro||j.error||'Não foi possível expandir este ramo agora.');
+  }
+  const vistos=new Set(exist.map(x=>x.toLowerCase()));
+  const add=novos.filter(x=>!vistos.has(x[0].toLowerCase()));
+  if(!add.length)throw Error('Nenhum subtópico novo retornado para este ramo.');
+  r[3]=(Array.isArray(r[3])?r[3]:[]).concat(add).slice(0,12);
+  K()?.abrirRamoMapa?.(ri);
+  if(m.id&&m.id!=='pub')await salvarMaterial(m).catch(()=>{});
+ }catch(e){
+  if(e&&e.name==='AbortError'){ST.carregando='';return}
+  ST.erro=e.message||'Não foi possível expandir este ramo agora.';
+ }
+ ST.carregando='';repinta();
+}
 d.addEventListener('click',async e=>{
- const b=e.target.closest&&e.target.closest('[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-aurea],[data-cp-exp],[data-cp-png],[data-cp-link]');
+ const b=e.target.closest&&e.target.closest('[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-expand-map],[data-cp-aurea],[data-cp-exp],[data-cp-png],[data-cp-link]');
  if(!b)return;const pub=!!b.closest('.cp-publico');if(!pub&&!['econ','estd'].includes(esv()))return;
  const ds=b.dataset,m=pub?w.__cpPublico:ST.material,voltar=esv()==='econ'?'pratica':'estd';
  const rp=()=>pub?pintaPublico():repinta();
@@ -403,6 +437,7 @@ d.addEventListener('click',async e=>{
   if(ds.cpSalvarEd&&m){lerEditor(m);ST.editar=false;ST.carregando='Salvando…';rp();await salvarMaterial(m);ST.carregando='';rp();return}
   if(ds.cpAprof){const x=d.querySelector('[data-cp-aprof-box]');if(x)x.hidden=!x.hidden;return}
   if(ds.cpAprofundar&&m){return executar({tipo:'estudio',nivel:ST.nivel,tema:'Aprofundar "'+ds.cpAprofundar+'" no contexto de: '+m.titulo,entrada:m.resumo.slice(0,800)},voltar)}
+  if(ds.cpExpandMap!=null&&m&&!pub){const pts=String(ds.cpExpandMap).split(':');return expandirMapaRamo(m,Number(pts[0]),pts.length>1?Number(pts[1]):null)}
   if(ds.cpAurea&&m){K().aureaTexto('Estou estudando "'+m.titulo+'". Resumo: '+m.resumo.slice(0,300)+' Pode me explicar melhor e dar outro exemplo?');return}
   if(ds.cpExp){const x=d.querySelector('[data-cp-exp-box]');if(x)x.hidden=!x.hidden;return}
   if(ds.cpPng&&m){b.disabled=true;try{ds.cpPng==='pdf'?await exportarPdf(m):ds.cpPng==='pptx'?await exportarPptx(m):await exportarPng(m,ds.cpPng)}finally{b.disabled=false}return}

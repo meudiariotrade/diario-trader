@@ -97,14 +97,20 @@ test('v1114: mapaInterativoHtml usa árvore vertical no mobile e SVG semântico 
   assert.match(mob, /ca-mtree/, 'mobile abre direto em árvore vertical');
   assert.match(mob, /ca-mt-root/);
   assert.match(mob, /ca-mt-branch/);
-  assert.match(mob, /ca-mt-detail/);
-  assert.match(mob, /data-cp-aprofundar=/, 'botão de aprofundar presente no modo privado');
+  assert.match(mob, /data-ca-map-png="1"/, 'botão Exportar PNG direto na barra do mapa');
+  assert.match(mob, /data-cp-expand-map=/, 'botão de expandir novas linhas direto no mapa no modo privado');
   assert.match(mob, /data-ca-mapmode="svg"/, 'toggle para modo Mapa SVG presente');
 
   const desk = carregarModulos(1280).A.kit.mapaInterativoHtml(tema, false);
   assert.match(desk, /<svg class="ca-mapa interativo"/, 'desktop abre no SVG horizontal colorido');
+  assert.match(desk, /data-ca-map-png="1"/, 'botão Exportar PNG presente no modo SVG');
   assert.match(desk, /data-ca-mapmode="tree"/, 'toggle para modo Vertical presente');
-  assert.doesNotMatch(desk, /data-cp-aprofundar=/, 'modo público não mostra botão de aprofundar');
+  assert.doesNotMatch(desk, /data-cp-expand-map=/, 'modo público não mostra botão de expandir');
+
+  const fn = fs.readFileSync('supabase/functions/conhecimento-ia/index.ts', 'utf8');
+  assert.match(fn, /b\.acao==='expandir_mapa'/);
+  const claude = fs.readFileSync('CLAUDE.md', 'utf8');
+  assert.match(claude, /Estabilidade Visual \(Zero Tela Trêmula\)/);
 });
 
 test('v1114: CentralPratica normaliza slides ricos, exporta hooks de repintura e mantém zero emojis/inline handlers', () => {

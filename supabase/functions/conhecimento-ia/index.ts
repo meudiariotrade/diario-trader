@@ -262,9 +262,30 @@ Deno.serve(async(req:Request)=>{
     '\nLimites: mapa com 4 a 6 ramos; 6 a 9 slides ricos e variados; 2 a 3 cenários; 3 a 6 flashcards; 3 a 5 questões. Campos sem conteúdo podem ficar vazios.'+
     '\nJSON: '+schema+'\n\nTEMA: '+(tema||'(ver entrada)')+(obra?'\nOBRA: '+obra:'')+(entrada?'\nENTRADA:\n'+entrada:'')+(ctx?'\n\nTRECHOS DA BIBLIOTECA:\n'+ctx:'');
    const r=await gerarTexto(sys,prompt,{json:true,temp:0.3,ate:Date.now()+50000});
-   let v;try{v=JSON.parse(String(r.texto||'').replace(/^```json\s*|```$/g,''))}catch{return response(req,{erro:'A IA não retornou um material válido. Tente de novo.'},502)}
+   const rawTxt=String(r.texto||'').replace(/^```json\s*|```$/g,'').trim();
+   const jsonSlice=(()=>{const a=rawTxt.indexOf('{'),z=rawTxt.lastIndexOf('}');return a>=0&&z>a?rawTxt.slice(a,z+1):rawTxt})();
+   let v;try{v=JSON.parse(jsonSlice)}catch{return response(req,{erro:'A IA não retornou um material válido. Tente de novo.'},502)}
    if(!v||typeof v!=='object'||!String(v.titulo||'').trim())return response(req,{erro:'Material incompleto. Tente de novo.'},502);
    return response(req,{tipo,nivel:b.nivel||'ini',resultado:v,fontes:[...new Set(trechos.map((t:any)=>t.titulo_obra))]});
+  }
+  /* v1116: expandir_mapa — gera 3 a 4 subtópicos novos para abrir mais linhas direto no mapa mental atual. */
+  if(b.acao==='expandir_mapa'){
+   const tema=short(b.tema,240),ramo=short(b.ramo,120),sub=short(b.subtopico,120);
+   if(!ramo)return response(req,{erro:'Informe o ramo do mapa para expandir.'},400);
+   const nivel=({ini:'iniciante',int:'intermediário',adv:'avançado'} as Record<string,string>)[String(b.nivel||'ini')]||'iniciante';
+   const exist=Array.isArray(b.existentes)?b.existentes.slice(0,12).map((x:any)=>short(x,60)).filter(Boolean):[];
+   const sys='Você é professor de economia e mercado financeiro do Diário Trader. Escreva em português do Brasil, claro, sem emojis, sem recomendação de compra ou venda e sem mencionar provedores ou modelos de IA. Responda SOMENTE com JSON válido.';
+   const prompt='Expanda um ramo do mapa mental criando 3 a 4 NOVOS subtópicos objetivos e aprofundados, sem repetir os já existentes.\n'+
+    'TEMA DO MAPA: '+tema+'\nRAMO A EXPANDIR: '+ramo+(sub?'\nFOCO ESPECÍFICO: '+sub:'')+'\nNÍVEL: '+nivel+
+    (exist.length?'\nJÁ EXISTENTES (NÃO REPETIR): '+exist.join(', '):'')+
+    '\nResponda SOMENTE JSON no formato: {"itens":[{"nome":"até 5 palavras","definicao":"1 a 2 frases práticas e claras"}]}';
+   const r=await gerarTexto(sys,prompt,{json:true,temp:0.35,ate:Date.now()+35000});
+   const rawTxt=String(r.texto||'').replace(/^```json\s*|```$/g,'').trim();
+   const jsonSlice=(()=>{const a=rawTxt.indexOf('{'),z=rawTxt.lastIndexOf('}');return a>=0&&z>a?rawTxt.slice(a,z+1):rawTxt})();
+   let v;try{v=JSON.parse(jsonSlice)}catch{return response(req,{erro:'Não foi possível expandir este ramo agora. Tente de novo.'},502)}
+   const itens=(Array.isArray(v?.itens)?v.itens:[]).map((x:any)=>({nome:short(x?.nome||x?.titulo,50),definicao:short(x?.definicao||x?.explicacao,240)})).filter((x:any)=>x.nome).slice(0,4);
+   if(!itens.length)return response(req,{erro:'Nenhum subtópico retornado.'},502);
+   return response(req,{itens});
   }
   /* v845: cobertura — quantos trechos por categoria e por obra, para mostrar onde falta material. */
   if(b.acao==='cobertura'){

@@ -77,3 +77,22 @@ Ferramenta profissional de mesa proprietária e gestão de risco, com acabamento
 - **Proibição de adjetivos vazios:** Nunca usar "volume alto", "suporte importante", "resistência forte", "ativo esticado", "empresa barata", "dívida elevada", "fundamento forte", "risco elevado" ou "tendência significativa" sem quantificação objetiva (quanto, comparado com o quê, em qual período, percentil/relevância histórica, amostra e evidências contrárias).
 - **Código calcula, IA interpreta:** Todos os cálculos estatísticos, percentis, estudos históricos de eventos (com cooldown/independência e sem look-ahead), testes de estresse e validações determinísticas devem rodar no motor central (`src/analysis/evidencias-engine.js` e `cloudflare/diario-screeners/aurea-qualidade-v1048.mjs`), nunca inventados pela IA.
 - **Hierarquia explícita e rigor amostral:** Diferenciar fato observado, cálculo matemático, evidência histórica/estatística, ensinamento metodológico, interpretação e cenário condicional. Informar explicitamente quando a amostra for pequena ou insuficiente e nunca tratar frequência histórica como probabilidade garantida.
+
+## 10. Estabilidade Visual (Zero Tela Trêmula) e Aproveitamento de Tela no PC (Zero Espaços Vazios)
+**Obrigatória antes de concluir qualquer alteração de UI/CSS/layout no PC ou no celular.**
+
+### 10.1. Blindagem Anti-Tremor (especialmente Mobile iOS/PWA, Início e Mercado)
+- **Eixo X travado:** `html`, `body` e `#app` devem manter `overflow-x: clip` e `overscroll-behavior-x: none`. Nenhum elemento visível pode ultrapassar `window.innerWidth` (`document.documentElement.scrollWidth <= window.innerWidth`).
+- **Zero scroll-anchoring jitter:** manter `overflow-anchor: none` em `#app` e nos containers de listas vivas (`Início`, `Mercado`, `Rotina`, `Trades`, `Carteira`, `Estudos`) para impedir micro-saltos verticais quando cotações, relógios ou alertas atualizam.
+- **Zero compositor thrashing no mobile (`<= 900px`):** `backdrop-filter` só é permitido em barras fixas (topbar, bottom nav, modais). **Nunca** aplicar `backdrop-filter` em cards roláveis (`.card`, `.v4-card`, `.ui-card`, `.cqr`, pílulas de mercado) nem animações contínuas decorativas (`animation: ... infinite`) em telas móveis.
+- **Números estáveis e contenção de reflow:** contadores, risco, pulso do pregão e cotações devem usar `font-variant-numeric: tabular-nums`; linhas de cotação (`.cqr`) devem usar `contain: layout style` e `transition: none`.
+- **Abas primárias no mobile sem corte lateral:** barras de abas fixas (como `nav.m403-primary-tabs` em Mercado) devem caber 100% na largura da tela sem cortar rótulos e sem rolagem lateral acidental.
+
+### 10.2. Aproveitamento de Tela no PC (`>= 1024px`) — Zero Espaços Vazios e Espaçamento Limpo
+- **Proibido colunas laterais desequilibradas:** em grids de 2 colunas (`.v829-split`, `.dt395-native-carteiras`, `.v596-hoje`), nunca deixar uma coluna vazia ou apenas com um `<details>` recolhido criando um vazio preto maior que `200px` ao lado do conteúdo principal. Quando a coluna lateral estiver vazia ou recolhida, o grid deve colapsar para `minmax(0, 1fr)` em largura cheia.
+- **Alinhamento de cards em linha:** cards lado a lado no topo de uma seção (ex.: Estudos › Hoje) devem usar `align-items: stretch` para não deixar buracos visuais abaixo do card menor.
+- **Espaçamento consistente:** barras de ferramentas (`.market-tools`), pílulas de pulso (`.dt962-pill`) e barras de chips no desktop (`.an-conselho-bar`) devem ter `gap` explícito (`6px` a `12px`) e `flex-wrap: wrap` no PC para nunca colar botões nem cortar chips na borda direita.
+
+### 10.3. Verificação Obrigatória (PC + Celular)
+- Sempre que alterar layout, CSS ou componentes de tela, rodar verificação automatizada em **Desktop (`1440×900`)** e **Mobile (`390×844`)** conferindo: `overflowX === 0`, `CLS === 0`, ausência de corte lateral em abas/botões e ausência de grandes vazios desbalanceados no PC.
+
