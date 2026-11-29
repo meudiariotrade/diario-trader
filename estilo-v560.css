@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 9c26bede9e09815b18a61432323f3065b66525df317bad526fd5ee5cede703be */
+/* Gerado de src/app-theme.css · SHA256 e2695e49226a7a7467f260914c8c71c3bc9dcea113d3047136eb001e42c612df */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9009,4 +9009,38 @@ html:root body #app[data-tela="imposto"] h2{
 }
 @media(min-width:861px){
  html.terminal-window:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp:not(.gp-full) .gp-plot{flex:1 0 220px;height:auto!important;min-height:220px!important}
+}
+
+/* The active terminal panel replaces the chart within the Pro work area. */
+html:root body.trmon #app#app #v421-gp[data-gp-panel] :is(.gp-head,.gp-bar1,.gp-bar2,.gp-bar3,.gp-navigation,.gp-pro-bar,.gp-mobile-controls,.gp-mobile-primary,.gp-mobile-actions,.gp-drawing-status,.gp-foot,.gp-source-warning,.gp-pro-tools,.gp-pro-sidehost,.gp-plot,.gp-pro-subs,.gp-pro-bothost,.gp-mobile-dock,.tm9-line){
+ display:none!important;
+}
+html:root body.trmon #app#app #v421-gp[data-gp-panel] .gp-pro-stage{
+ display:block!important;
+ min-height:0;
+}
+#v421-gp .gp-pro-command{
+ min-width:0;
+ color:var(--gp-ink,inherit);
+ background:var(--gp-surface,var(--gp-desktop-panel,#11141b));
+ border-radius:5px;
+}
+#v421-gp .gp-command-head{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ flex-wrap:wrap;
+ gap:8px;
+ padding:10px 12px;
+ border-bottom:1px solid var(--gp-desktop-border,#303641);
+}
+#v421-gp .gp-command-head h2{font-size:15px;margin:0}
+#v421-gp .gp-command-head>div{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+#v421-gp .gp-command-head :is(button,select){min-height:40px;max-width:100%}
+#v421-gp .gp-command-content{overflow:auto;min-width:0;padding:10px 12px}
+#v421-gp .gp-command-content svg{max-width:100%;height:auto}
+#v421-gp .gp-command-content :is(input,select){max-width:100%;min-width:0}
+@media(max-width:860px){
+ #v421-gp .gp-command-head :is(button,select){min-height:44px}
+ #v421-gp .gp-command-content :is(input,select){font-size:16px}
 }
