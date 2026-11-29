@@ -7,7 +7,7 @@ function serie(pontos){ // interpola entre [indice, preço] e marca pavios exato
  const out=[],t0=Date.UTC(2025,0,2);
  for(let k=1;k<pontos.length;k++){const [i0,p0]=pontos[k-1],[i1,p1]=pontos[k];for(let i=i0;i<i1;i++){const p=p0+(p1-p0)*(i-i0)/(i1-i0);out.push(p)}}
  out.push(pontos.at(-1)[1]);
- const c=out.map((p,i)=>({t:t0+i*864e5,o:+(i?out[i-1]:p).toFixed(2),h:+(p+.005).toFixed(3),l:+(p-.005).toFixed(3),c:+p.toFixed(2),v:1e6}));
+ const c=out.map((p,i)=>({t:t0+i*864e5,o:+p.toFixed(3),h:+(p+.005).toFixed(3),l:+(p-.005).toFixed(3),c:+p.toFixed(2),v:1e6}));
  for(let k=0;k<pontos.length;k++){const [i,p]=pontos[k],ant=k?pontos[k-1][1]:p,pos=k<pontos.length-1?pontos[k+1][1]:p;if(p<=ant&&p<=pos){c[i].l=p;c[i].c=Math.max(c[i].c,p)}else if(p>=ant&&p>=pos){c[i].h=p;c[i].c=Math.min(c[i].c,p)}}
  return c;
 }
@@ -80,4 +80,15 @@ test('v1112: PDF sem painel de tabelas e com conclusão bilateral; alvo concluí
  assert.doesNotMatch(pdf,/PAINEL DE REFERÊNCIAS|MAPA DE CONFLUÊNCIAS/);assert.match(pdf,/SÍNTESE DA ANÁLISE/);assert.match(pdf,/Conclusão técnica · /);
  const src=require('node:fs').readFileSync('src/analysis/livermore-graficos.js','utf8');
  assert.match(src,/proj\.operationalActive!==false\?proj\.levels\.filter\(l=>!l\.hit/);
+});
+test('v1113: objeto de análise único e orquestrador sem viés forçado',()=>{
+ const c=serie(FLRY).map(x=>({...x}));
+ const a1=G.analise({ticker:'FLRY3',candles:c,tf:'1d'}),a2=G.analise({ticker:'FLRY3',candles:c,tf:'1d'});
+ assert.equal(a1.ok,true);assert.equal(a1.snapshot,a2.snapshot);assert.strictEqual(a1.compra,a2.compra,'mesmo snapshot reaproveita o mesmo cálculo');
+ const o=a1.orquestrador;assert.ok(['comprador','vendedor','indefinido'].includes(o.vies));
+ assert.ok(o.evidencias.every(e=>e.motor&&['comprador','vendedor','neutro'].includes(e.lado)));
+ assert.match(o.texto,/Confluência dos motores/);
+ const b=G.renderAll({ticker:'FLRY3',candles:c,tf:'1d',theme:'dark'});assert.strictEqual(b.central.compra,a1.compra,'gráficos e síntese usam o objeto central');
+ const lat=serie([[0,10],[40,10.2],[80,9.9],[120,10.1],[160,10]]);const ol=G.analise({ticker:'X',candles:lat}).orquestrador;
+ assert.equal(ol.vies,'indefinido','lateral não força conclusão');
 });
