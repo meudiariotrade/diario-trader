@@ -416,7 +416,7 @@ const screenersWorker={
    if(!['BR','US','CRYPTO'].includes(market)||!['1d','1h','15m'].includes(tf)||
       [...url.searchParams.keys()].some(x=>!['ticker','market','tf'].includes(x))||
       !/^[A-Z0-9.-]{2,12}$/.test(ticker)||
-      (market==='BR'&&ticker!=='IBOV'&&!/^[A-Z]{4}\d{1,2}$/.test(ticker))||
+      (market==='BR'&&ticker!=='IBOV'&&!/^[A-Z][A-Z0-9]{2}[A-Z]\d{1,2}$/.test(ticker))||
       (market==='US'&&!/^[A-Z]{1,5}(?:\.[A-Z])?$/.test(ticker))||
       (market==='CRYPTO'&&!/^(BTC|ETH|SOL|XRP|BNB|ADA|DOGE|LINK|AVAX|DOT|LTC|BCH|UNI|TRX|XLM|ATOM|NEAR|APT|SUI|TON)USDT$/.test(ticker)))
      return json({error:'Símbolo/intervalo não autorizado'},400);
@@ -480,7 +480,8 @@ const screenersWorker={
      for(const h of ['query1.finance.yahoo.com','query2.finance.yahoo.com']){
       try{
        const u='https://'+h+'/v8/finance/chart/'+encodeURIComponent(symbol)+'?range='+range+'&interval='+interval+'&includePrePost=false';
-       const response=await fetch(u,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(7000)});
+       // v1110: sem User-Agent o Yahoo devolve 429 para a borda (era a causa dos 155 indisponíveis no Research).
+       const response=await fetch(u,{headers:{Accept:'application/json','User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(7000)});
        if(!response.ok){attempts.push('Yahoo '+response.status);continue}
        const obj=await response.json(),series=obj?.chart?.result?.[0],q=series?.indicators?.quote?.[0];
        if(!Array.isArray(series?.timestamp)||!q)continue;
