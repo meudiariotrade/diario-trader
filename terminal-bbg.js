@@ -81,13 +81,23 @@
 <footer>Digite o número e GO, ou toque na linha · Esc fecha</footer>`;
   for(const b of doc.querySelectorAll('#bbg-keys [data-bbg-setor]'))b.setAttribute('aria-pressed',String(menu.setor===+b.dataset.bbgSetor));
  }
+ function openWorkspace(kind, id){
+  const api=root.TRM;
+  const commands={macro:'WMAP',eco:'GC',res:'PESQ'};
+  if(commands[kind])return root.TerminalCommandPolicy?.open?.(commands[kind])===true;
+  if(!api||!['classic','saved'].includes(kind))return false;
+  const entries=(kind==='saved'?api.TS()?.wss?.[id]?.p:api.layAtual()?.p)?.filter(cmd=>root.TerminalCommandPolicy?.allows(cmd));
+  const panel=entries?.find(cmd=>!root.TerminalCommandPolicy.graphRequest(cmd));
+  return panel?root.TerminalCommandPolicy.open(panel,entries):root.TerminalCommandPolicy?.openGraph?.(entries?.[0]||'GP')===true;
+ }
  function roda(code){
   fechaMenu();
-  if(root.TerminalCommandPolicy?.openGraph?.(code))return true;
+  if(!String(code).startsWith('@')&&root.TerminalCommandPolicy?.open?.(code))return true;
   const view=typeof code==='string'?(code.startsWith('@workspace:')?code.slice(11):/^WMAP$/i.test(code.trim())?'macro':null):null;
-  if(view&&root.TRM?.openProWorkspace?.(view)){agenda();return true}
+  if(view&&openWorkspace(view)){agenda();return true}
   if(typeof code==='string'&&code.startsWith('@mode:')){
-   app()?.querySelector('[data-tf415-nav="'+code.slice(6)+'"]')?.click();
+   if(code==='@mode:GP')return root.TerminalCommandPolicy?.openGraph?.('GP');
+   if(code==='@mode:WORKSPACES')return openWorkspace('classic');
    return;
   }
   if(typeof code==='string'&&code.startsWith('@action:')){
@@ -165,7 +175,7 @@
     ['@workspace:macro','Macro Global','macro'],
     ['@workspace:eco','Economia e Juros','eco'],
     ['@workspace:res','Research','res'],
-    ['@workspace:classic','Terminal Clássico','ws']
+    ['@workspace:classic','Meus painéis','ws']
    ];
    tabs.forEach(([cmd,lbl,id])=>{
     const b=el('button',lbl,'bbg-wst');b.type='button';b.dataset.bbgWs=cmd;b.dataset.bbgWsid=id;ws.append(b);
@@ -262,7 +272,7 @@
   else if(t.dataset.bbgWs){roda(t.dataset.bbgWs)}
   else if(t.dataset.bbgAurea){const sym=g(()=>root.DIARIO_GP421?.state?.().a,'IBOV');root.DiarioConselhoIA?.('livermore','Terminal Pro · '+sym,'Análise técnica e contextual completa para '+sym+'.')}
  });
- doc.addEventListener('change',e=>{const sel=e.target.closest?.('[data-bbg-saved]');if(sel?.value&&root.TRM?.openProWorkspace?.('saved',sel.value))agenda()});
+ doc.addEventListener('change',e=>{const sel=e.target.closest?.('[data-bbg-saved]');if(sel?.value&&openWorkspace('saved',sel.value))agenda()});
  /* linha de comando própria (aparece em Gráficos) */
  doc.addEventListener('submit',e=>{
   const f=e.target;if(!f.matches?.('.bbg-cmdw'))return;e.preventDefault();
@@ -287,5 +297,5 @@
  new MutationObserver(agenda).observe(doc.body,{attributes:true,attributeFilter:['class']});
  if(root.TraderUI?.onRender)root.TraderUI.onRender('terminal-bbg',agenda);
  setInterval(()=>{if(noTerminal()&&!doc.hidden)agenda()},20000);
- root.DiarioTerminalBBG={monta,menuAtivo,menuSetor,fechaMenu,trata,registra,openWorkspace:kind=>{if(root.TRM?.openProWorkspace?.(kind)){fechaMenu();agenda();return true}return false}};registra();agenda();
+ root.DiarioTerminalBBG={monta,menuAtivo,menuSetor,fechaMenu,trata,registra,openWorkspace:(kind,id)=>{if(openWorkspace(kind,id)){fechaMenu();agenda();return true}return false}};registra();agenda();
 })(window,document);

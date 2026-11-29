@@ -5100,7 +5100,19 @@ function net188() {
     else render();
     return true;
   }
+  // O conteúdo usa os mesmos renderizadores e carregadores dos painéis salvos.
+  // O índice negativo reserva um painel de leitura sem editar a mesa do usuário.
+  const proPanelIndex = -1;
+  let proPanelCommand = "";
+  function setProPanel(command) {
+    proPanelCommand = command || "";
+    if (proPanelCommand) {
+      Ye(proPanelIndex);
+      void ot(proPanelIndex);
+    }
+  }
   function Be(E, P) {
+    if (P === proPanelIndex && window.TerminalCommandPolicy?.open?.(E)) return;
     const B = he(E);
     if (!B) {
       toast("Comando vazio.");
@@ -5239,7 +5251,8 @@ function net188() {
     const P = document.getElementById("trb" + E);
     if (!P) return;
     const B = i(),
-      G = B.p[E];
+      G = E === proPanelIndex ? proPanelCommand : B.p[E];
+    if (!G) return;
     P.innerHTML = rt(G, E);
     const te = document.querySelector(`#trp${E} .trpc`);
     te && (te.textContent = G);
@@ -5248,11 +5261,12 @@ function net188() {
   }
   function Xe() {
     i().p.forEach((P, B) => Ye(B));
+    if (proPanelCommand) Ye(proPanelIndex);
     const E = document.getElementById("trst");
     E && (E.innerHTML = Je());
   }
   async function ot(E) {
-    const P = i().p[E],
+    const P = E === proPanelIndex ? proPanelCommand : i().p[E],
       B = he(P);
     if (B) {
       try {
@@ -6795,10 +6809,15 @@ Dados do terminal agora:
         return;
       }
       if ((G = B("[data-trcmd]"))) {
+        if (G.closest(".gp-pro-command") && window.TerminalCommandPolicy?.open?.(G.dataset.trcmd)) return;
         Be(G.dataset.trcmd);
         return;
       }
       if ((G = B("[data-trgo]"))) {
+        if (G.closest(".gp-pro-command")) {
+          window.TerminalCommandPolicy?.open?.(G.dataset.trgo + " G");
+          return;
+        }
         const _ = G.closest("[data-trp]"),
           ye = _ ? +_.dataset.trp : e.foco,
           Oe = i().p.length;
@@ -7042,6 +7061,7 @@ Dados do terminal agora:
             i().p.forEach((Ne, _e) => {
               Ne === "MON" && ot(_e);
             }));
+          if (proPanelCommand === "MON") void ot(proPanelIndex);
           return;
         }
         if (_ === "monrm") {
@@ -7051,6 +7071,7 @@ Dados do terminal agora:
             i().p.forEach((De, Ne) => {
               De === "MON" && (Ye(Ne), ot(Ne));
             }));
+          if (proPanelCommand === "MON") { Ye(proPanelIndex); void ot(proPanelIndex); }
           return;
         }
         if (_ === "eqs") {
@@ -7305,6 +7326,8 @@ Dados do terminal agora:
       roda: Be,
       layAtual: i,
       openProWorkspace,
+      setProPanel,
+      proPanelCommand: () => proPanelCommand,
       ehPC: l,
       parse: he,
       statusFontes: Je,
@@ -7449,7 +7472,7 @@ Dados do terminal agora:
       },
       he = (q) => {
         const L = Pe().p.length;
-        return Me() && L > 1 ? (q + 1) % L : q;
+        return q >= 0 && Me() && L > 1 ? (q + 1) % L : q;
       },
       we = (q, L) => {
         const F = new Array(q.length).fill(null);
@@ -10006,7 +10029,7 @@ Dados do terminal agora:
         const [O, ne, Ee, Ae] = F.dataset.g9.split("|"),
           ge = +Ee,
           je = Pe(),
-          Ze = e.parse(je.p[ge] || "");
+          Ze = e.parse((ge < 0 ? e.proPanelCommand?.() : je.p[ge]) || "");
         if (O === "style") {
           window.TraderTerminalChartStyle =
             ne === "candles" ? "candles" : "line";
@@ -15582,9 +15605,9 @@ Validação do app: atenção a ` +
             us = sent?.eua,
             cr = sent?.cripto;
           const card = (tit, obj) =>
-            `<div class="trkv"><span>${tit} <b>${obj?.valor ?? obj?.score ?? "—"}</b></span><span>Regime <b>${v(obj?.rotulo || obj?.label || "Indisponível")}</b></span></div>`;
+            `<div class="trkv"><span>${tit} <b>${obj?.valor ?? obj?.score ?? "—"}</b></span><span>Regime <b>${l(obj?.rotulo || obj?.label || "Indisponível")}</b></span></div>`;
           return (
-            `<div class="trsec">Sazonalidade &amp; Sentimento (${v(mes)})</div>` +
+            `<div class="trsec">Sazonalidade &amp; Sentimento (${l(mes)})</div>` +
             (sent
               ? card("Brasil (B3)", b3) + card("EUA", us) + card("Cripto", cr)
               : '<p class="trnote">Consultando indicadores de sentimento de mercado…</p>') +

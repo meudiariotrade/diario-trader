@@ -44,13 +44,11 @@
   return entries;
  }
  function reset(){query='';const h=app()?.querySelector('#terminal-inicio');if(h){h.querySelector('input').value='';draw(h)}}
- function nav(mode){app()?.querySelector('[data-tf415-nav="'+mode+'"]')?.click()}
  function panels(){root.TraderTerminalV413?.view('advanced')}
  function execute(item){
   closePalette();
-  if(item.mode){nav(item.mode);return}
-  if(item.code&&root.TerminalCommandPolicy?.openGraph?.(item.code))return;
-  if(item.code==='WMAP'&&root.DiarioTerminalBBG?.openWorkspace?.('macro'))return;
+  if(item.mode){if(item.mode==='GP')root.TerminalCommandPolicy?.openGraph?.('GP');else root.DiarioTerminalBBG?.openWorkspace?.('classic');return}
+  if(item.code&&root.TerminalCommandPolicy?.open?.(item.code))return;
   const A=root.TerminalAcoes;if(item.selector&&A?.disponivel(item.id)){if(item.group===3)panels();A.executar(item.id);return}
   panels();
   if(item.selector){const button=source(item.selector);if(button){button.click();return}}
@@ -89,7 +87,7 @@
   const status=node('p',null,'ti539-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   home.append(header,form,status,node('div',null,'ti539-columns'),node('p','Busque pelo nome ou use um comando. Seus gráficos ficam em Gráficos e seus espaços em Painéis.','ti539-foot'));
   input.addEventListener('input',()=>{query=input.value;draw(home)});
-  form.addEventListener('submit',e=>{e.preventDefault();const value=input.value.trim();if(!value){input.focus();return}if(root.TerminalCommandPolicy?.graphRequest?.(value)){closePalette();if(root.TerminalCommandPolicy.openGraph(value))return;}const results=catalog().filter(i=>matches(i,value));const exact=results.find(i=>norm(i.code)===norm(value)||norm(i.label)===norm(value));if(exact){execute(exact);return}const first=value.toUpperCase().split(/\s+/)[0];if(/^[A-Z]{4}[0-9]{1,2}$/.test(first)||/^(WIN|WDO|WINFUT|WDOFUT|IBOV|EWZ|DXY|AAPL|MSFT|NVDA|AMZN|META|TSLA|SPY|QQQ)$/.test(first)||Object.hasOwn(root.TRM?.FN||{},first)){closePalette();panels();root.DiarioTerminalTools?.run(value);return}if(results.length===1){execute(results[0]);return}if(results.length){home.querySelector('.ti539-row')?.focus();return}if(/^[\w.!:^=/-]+(?:\s+[\w.!:^=/-]+){0,6}$/i.test(value)){closePalette();panels();root.DiarioTerminalTools?.run(value)}else{status.textContent='Use um nome de função ou um comando como PETR4 G.'}});
+  form.addEventListener('submit',e=>{e.preventDefault();const value=input.value.trim();if(!value){input.focus();return}if(root.TerminalCommandPolicy?.graphRequest?.(value)&&root.TerminalCommandPolicy.open(value)){closePalette();return;}const results=catalog().filter(i=>matches(i,value));const exact=results.find(i=>norm(i.code)===norm(value)||norm(i.label)===norm(value));if(exact){execute(exact);return}const first=value.toUpperCase().split(/\s+/)[0];if(/^[A-Z]{4}[0-9]{1,2}$/.test(first)||/^(WIN|WDO|WINFUT|WDOFUT|IBOV|EWZ|DXY|AAPL|MSFT|NVDA|AMZN|META|TSLA|SPY|QQQ)$/.test(first)||Object.hasOwn(root.TRM?.FN||{},first)){closePalette();if(!root.TerminalCommandPolicy?.open?.(value)){panels();root.DiarioTerminalTools?.run(value);}return}if(results.length===1){execute(results[0]);return}if(results.length){home.querySelector('.ti539-row')?.focus();return}if(/^[\w.!:^=/-]+(?:\s+[\w.!:^=/-]+){0,6}$/i.test(value)){closePalette();panels();root.DiarioTerminalTools?.run(value)}else{status.textContent='Use um nome de função ou um comando como PETR4 G.'}});
   draw(home);return home;
  }
  function closePalette(){if(palette){const d=palette;palette=null;if(d.open)d.close();d.remove();query=''}}
@@ -104,8 +102,8 @@
   const sel=node('select');sel.dataset.ti539Category='1';sel.setAttribute('aria-label','Categoria de funções');if(!desktop()){const all=node('option','Todas as categorias');all.value='';sel.append(all)}groups.forEach((label,n)=>{const o=node('option',label);o.value=String(n);sel.append(o)});sel.addEventListener('change',()=>draw(home));home.querySelector('form').after(sel);
   if(!desktop()){
    const quick=node('div',null,'ti539-mobile-quick');
-   for(const [label,kind] of [['Gráfico Pro','gp'],['Macro Global','macro'],['Economia e Juros','eco'],['Research','res'],['Terminal Clássico','classic']]){const b=node('button',label);b.type='button';b.addEventListener('click',()=>{closePalette();if(kind==='gp')nav('GP');else root.DiarioTerminalBBG?.openWorkspace?.(kind)});quick.append(b)}
-   const state=root.TRM?.TS?.(),entries=Object.entries(state?.wss||{});if(entries.length){const saved=node('select');saved.setAttribute('aria-label','Meus workspaces');const first=node('option','Meus workspaces');first.value='';saved.append(first);for(const [id,x]of entries){const o=node('option',x.n||id);o.value=id;saved.append(o)}saved.addEventListener('change',()=>{if(saved.value){closePalette();root.TRM?.openProWorkspace?.('saved',saved.value)}});quick.append(saved)}
+   for(const [label,kind] of [['Gráfico Pro','gp'],['Macro Global','macro'],['Economia e Juros','eco'],['Research','res'],['Meus painéis','classic']]){const b=node('button',label);b.type='button';b.addEventListener('click',()=>{closePalette();if(kind==='gp')root.TerminalCommandPolicy?.openGraph?.('GP');else root.DiarioTerminalBBG?.openWorkspace?.(kind)});quick.append(b)}
+   const state=root.TRM?.TS?.(),entries=Object.entries(state?.wss||{});if(entries.length){const saved=node('select');saved.setAttribute('aria-label','Meus workspaces');const first=node('option','Meus workspaces');first.value='';saved.append(first);for(const [id,x]of entries){const o=node('option',x.n||id);o.value=id;saved.append(o)}saved.addEventListener('change',()=>{if(saved.value){closePalette();root.DiarioTerminalBBG?.openWorkspace?.('saved',saved.value)}});quick.append(saved)}
    home.querySelector('header').after(quick);
   }
   d.append(home);doc.body.append(d);palette=d;draw(home);
@@ -131,7 +129,6 @@
   if(e.key==='Escape'&&palette?.open){
    e.preventDefault();e.stopImmediatePropagation();closePalette();return;
   }
-  if(e.key==='Enter'&&e.target.matches?.('.trquick-search'))panels();
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
    e.preventDefault();e.stopImmediatePropagation();openPalette();
   }

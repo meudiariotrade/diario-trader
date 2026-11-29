@@ -21,7 +21,16 @@
  function openGraph(value){
   const request=typeof value==='string'?graphRequest(value):value;
   if(!active()||!request||typeof root.DIARIO_V428?.openGraph!=='function')return false;
-  return root.DIARIO_V428.openGraph(request)===true;
+  const ok=root.DIARIO_V428.openGraph(request)===true;
+  if(ok)root.DiarioTerminalGpPaineis?.closePanel?.();
+  return ok;
+ }
+ function open(value, entries){
+  if(!active()||root.TRPOP||!allows(value))return false;
+  if(openGraph(value))return true;
+  const parsed=root.TRM?.parse?.(value);
+  if(!parsed||(!root.TRM.FN?.[parsed.f]&&!root.TRM.FN_TK?.[parsed.f]))return false;
+  return root.DiarioTerminalGpPaineis?.openPanel?.(String(value).trim(),entries)===true;
  }
  const notice=()=>{try{const notify=typeof toast==='function'?toast:root.toast;notify?.('Esse comando abre outra área e foi retirado do Terminal. Escolha uma função dos painéis.')}catch{}};
  const unavailable=()=>'<div class="trsec">Comando externo retirado</div><p class="trnote">Esta função abria outra área do aplicativo. Use o menu do Terminal para escolher uma função disponível nos painéis.</p>';
@@ -38,7 +47,7 @@
    wrap(actions,'execute',function(old,args){if(active()){if(!allows(args[0])){notice();return true}if(token(args[0])==='GUIA'){api.roda('HELP');return true}}return old.apply(this,args)})}
   wrap(api,'roda',function(old,args){if(active()&&openGraph(args[0]))return true;if(active()&&!allows(args[0])){notice();return}if(active()&&token(args[0])==='GUIA')args[0]='HELP';return old.apply(this,args)});
   wrap(root,'trRoda',function(old,args){if(active()&&openGraph(args[0]))return true;if(active()&&!allows(args[0])){notice();return}if(active()&&token(args[0])==='GUIA')args[0]='HELP';return old.apply(this,args)});
-  wrap(root.DiarioTerminalTools,'run',function(old,args){if(active()&&openGraph(args[0]))return true;return old.apply(this,args)});
+  wrap(root.DiarioTerminalTools,'run',function(old,args){if(active()&&open(args[0]))return true;return old.apply(this,args)});
   wrap(root,'trTela',function(old,args){return active()?false:old.apply(this,args)});
   // Uma cotação por ticker deve abrir o painel Q, não a pesquisa em uma tela separada.
   wrap(root,'trAtivo',function(old,args){return active()?false:old.apply(this,args)});
@@ -57,12 +66,12 @@
   if(!active())return;const target=event.target.closest?.('[data-tr="go"],[data-trgo],[data-trcmd],[data-trtela],[data-tr="menu"],[data-tr="sair"]');if(!target)return;
   const raw=target.matches('[data-tr="go"]')?doc.getElementById('trcmd')?.value:target.getAttribute('data-trgo')||target.getAttribute('data-trcmd')||target.getAttribute('data-trtela');
   if(target.matches('[data-trtela],[data-tr="menu"],[data-tr="sair"]')||raw&&!allows(raw)){event.preventDefault();event.stopImmediatePropagation();notice();return}
-  if(raw&&openGraph(raw)){event.preventDefault();event.stopImmediatePropagation();return}
+  if(raw&&(target.matches('[data-tr="go"]')?open(raw):openGraph(raw))){event.preventDefault();event.stopImmediatePropagation();return}
   if(raw&&token(raw)==='GUIA'){event.preventDefault();event.stopImmediatePropagation();root.TRM?.roda('HELP')}
  },true);
- root.addEventListener('keydown',event=>{if(active()&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'&&!event.isComposing){event.preventDefault();event.stopImmediatePropagation();if(root.DiarioTerminalInicio?.open)root.DiarioTerminalInicio.open();else (doc.querySelector('#tf413.ti539-start #ti539-search')||doc.getElementById('trcmd'))?.focus();return}if(!active()||event.key!=='Enter'||event.isComposing||!['trcmd','trvcmd'].includes(event.target.id))return;const value=event.target.value;if(openGraph(value)){event.preventDefault();event.stopImmediatePropagation();return}if(!allows(value)){event.preventDefault();event.stopImmediatePropagation();notice()}else if(token(value)==='GUIA'){event.preventDefault();event.stopImmediatePropagation();root.TRM?.roda('HELP')}},true);
+ root.addEventListener('keydown',event=>{if(active()&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'&&!event.isComposing){event.preventDefault();event.stopImmediatePropagation();if(root.DiarioTerminalInicio?.open)root.DiarioTerminalInicio.open();else (doc.querySelector('#tf413.ti539-start #ti539-search')||doc.getElementById('trcmd'))?.focus();return}if(!active()||event.key!=='Enter'||event.isComposing||!['trcmd','trvcmd'].includes(event.target.id))return;const value=event.target.value;if(open(value)){event.preventDefault();event.stopImmediatePropagation();return}if(!allows(value)){event.preventDefault();event.stopImmediatePropagation();notice()}else if(token(value)==='GUIA'){event.preventDefault();event.stopImmediatePropagation();root.TRM?.roda('HELP')}},true);
  const style=doc.createElement('style');style.textContent='html body.trmon #app#app#app .trm [data-terminal-external]{display:none!important}';doc.head.append(style);
  new MutationObserver(schedule).observe(doc.body,{childList:true,subtree:true});
  doc.addEventListener('DOMContentLoaded',install,{once:true});
- root.TerminalCommandPolicy={allows,graphRequest,openGraph,allowsAction:id=>internalActions.has(id),get blocked(){return [...blocked]},install};install();
+ root.TerminalCommandPolicy={allows,graphRequest,openGraph,open,allowsAction:id=>internalActions.has(id),get blocked(){return [...blocked]},install};install();
 })(window,document);
