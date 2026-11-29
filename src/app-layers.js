@@ -47635,6 +47635,361 @@ html[data-v427-tema=claro] .ca-continuar{color:#0F172A}
 w.CentralAprendizado=Object.freeze({versao:1116,esv:ESV_ID,progresso:prog,grava,_ui:UI,_exportar:exportar,_slides:slidesDe,_mapa:mapaSvg,
  kit:Object.freeze({esc,ic,mapaSvg,mapaInterativoHtml,barraSegmentada,ligarMapa,ligarSlides,abrirTela,slideHtml,cardCanvas,salvarCanvas,pngMapa,aureaTexto,modoToggle,repinta,FORMATOS,ativoKit,abrirRamoMapa:i=>MAP_UI.abertos.add(i)})});
 })(window,document);
+/* Estúdio: exemplos originais e históricos somente leitura. Cálculos reais pelo motor técnico. */
+;(function(root,factory){
+ const api=factory(root);
+ if(typeof module==='object'&&module.exports)module.exports=api;else root.DiarioGraficosEditorais=api;
+})(typeof window==='undefined'?globalThis:window,function(w){
+ 'use strict';
+ const temas=Object.freeze([['dow','Tendências e pivôs'],['medias','Médias móveis'],['retracao','Retração de Fibonacci'],['projecao','Projeção de Fibonacci'],['obv','OBV e divergências'],['elliott','Ondas de Elliott'],['polaridade','Polaridade'],['falso','Falso rompimento']]);
+ const engine=()=>w.DiarioTecnicoEngine||(typeof require==='function'?require('../analysis/tecnico-engine.js'):null);
+ const esc=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ const title=k=>temas.find(t=>t[0]===k)?.[1]||temas[0][1];
+ function assunto(tema){
+  const s=String(tema||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  if(/projec|extens/.test(s)&&/fibo/.test(s))return 'projecao';
+  if(/fibo|retracao/.test(s))return 'retracao';
+  if(/medias?\s+mov|\b(?:ema|sma)\b|elastico/.test(s))return 'medias';
+  if(/obv|volume|divergencia/.test(s))return 'obv';
+  if(/elliott/.test(s))return 'elliott';
+  if(/polaridade|suporte|resistencia/.test(s))return 'polaridade';
+  if(/falso rompimento|armadilha/.test(s))return 'falso';
+  return 'dow';
+ }
+ function exemplo(k,dir='alta'){
+  const E=engine();if(!E)throw Error('Motor técnico indisponível.');
+  const sign=dir==='baixa'?-1:1;
+  let p=[100,105,110,107,104,112,120,115,111,118,124,121,117,125,130];
+  let anchors=[],levels=[],note='',series=[],markers=[];
+  if(k==='retracao'||k==='projecao'){
+   p=[102,100,108,120,132,140,133,125,120,126,133,143,149];
+   anchors=[{i:1,label:'A'},{i:5,label:'B'},{i:8,label:'C'}];
+   note=k==='retracao'?'A retração mede a devolução do impulso A–B a partir de B. O fundo C não é previsto pela grade.':'A projeção mede a amplitude A–B a partir de C. Os níveis são referências condicionais, não previsões.';
+  }else if(k==='elliott'){
+   p=[100,110,104,125,116,132,122,128,114];
+   markers=[{i:1,label:'1'},{i:2,label:'2'},{i:3,label:'3'},{i:4,label:'4'},{i:5,label:'5'},{i:6,label:'A'},{i:7,label:'B'},{i:8,label:'C'}];
+   note='Contagem esquemática de um impulso de cinco ondas e uma correção ABC. Em gráficos reais, a contagem é uma hipótese sujeita a invalidação.';
+  }else if(k==='polaridade'){
+   p=[100,110,103,110,105,117,122,110,116,125];
+   levels=[{value:110,label:'Resistência / possível suporte'}];markers=[{i:7,label:'Reteste'}];
+   note='Depois de romper a resistência, o preço pode retornar à região e encontrar suporte. Isso não é uma garantia.';
+  }else if(k==='falso'){
+   p=[100,110,103,110,105,115,108,102,98];
+   levels=[{value:110,label:'Resistência'}];markers=[{i:5,label:'Rompimento'},{i:6,label:'Retorno'}];
+   note='O preço supera a resistência, mas retorna à faixa anterior. A falta de continuidade torna o rompimento suspeito.';
+  }else if(k==='obv'){
+   p=[100,106,110,106,103,109,112,108,105,110,115];
+   note='O OBV soma volume nos fechamentos de alta e subtrai nos de baixa. Preço pode fazer nova máxima enquanto OBV não confirma.';
+  }else if(k==='medias'){
+   p=Array.from({length:240},(_,i)=>100+i*.09+Math.sin(i/6)*2.5);
+   note='As médias suavizam os fechamentos e respondem com atraso. A inclinação e o alinhamento ajudam a contextualizar, mas não garantem tendência.';
+  }else{
+   markers=[{i:2,label:'Topo'},{i:4,label:'Fundo'},{i:6,label:'Topo'},{i:8,label:'Fundo'},{i:10,label:'Topo'},{i:12,label:'Fundo'}];
+   note='Topos e fundos sucessivamente mais altos definem a estrutura de alta; na baixa, são sucessivamente mais baixos. Uma correção isolada não comprova reversão.';
+  }
+  if(sign<0){p=p.map(v=>250-v);levels=levels.map(l=>({...l,value:250-l.value,label:k==='polaridade'?'Suporte / possível resistência':'Suporte'}));if(k==='obv')note='O OBV soma volume nos fechamentos de alta e subtrai nos de baixa. O preço pode fazer nova mínima enquanto o OBV não confirma.';if(k==='polaridade')note='Depois de perder o suporte, o preço pode retornar à região e encontrar resistência. Isso não é uma garantia.';if(k==='falso')note='O preço perde o suporte, mas retorna à faixa anterior. A falta de continuidade torna o rompimento suspeito.';}
+  if(anchors.length){
+   const [A,B,C]=anchors.map(a=>p[a.i]);
+   levels=(k==='retracao'?[0,.236,.382,.5,.618,.786,1]:[.618,1,1.272,1.618]).map(r=>({ratio:r,value:k==='retracao'?B-(B-A)*r:C+(B-A)*r,label:(r*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%'}));
+   markers=anchors;
+  }
+  if(k==='medias'){
+   const bars=p.map(c=>({c}));
+   series=[9,21,50,200].map(n=>({label:'MMS '+n,values:bars.map((_,i)=>E.sma(bars,n,i))}));
+  }
+  let obv=null;
+  if(k==='obv'){
+   const volume=[100,100,100,240,240,100,100,250,250,100,100];
+   obv=E.obv(p.map((c,i)=>({c,v:volume[i]})));
+  }
+  return {k,dir,prices:p,markers,levels,series,obv,note};
+ }
+ function desenhar(k,dir='alta',doc=w.document){
+  const m=exemplo(k,dir),canvas=doc.createElement('canvas');canvas.width=1400;canvas.height=m.obv?1130:950;const c=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height,L=94,R=240,T=135,B=m.obv?610:H-210;
+  c.fillStyle='#10151f';c.fillRect(0,0,W,H);
+  const text=(t,x,y,col='#e2e8f0',size=23,align='left')=>{c.fillStyle=col;c.font=size+'px Arial';c.textAlign=align;c.fillText(t,x,y)};
+  const line=(pts,color,width=2,dash=[])=>{c.beginPath();c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke();c.setLineDash([])};
+  const start=Math.max(0,m.prices.length-65),p=m.prices.slice(start);
+  const vals=p.concat(m.levels.map(l=>l.value),...m.series.map(s=>s.values.slice(start).filter(Number.isFinite)));
+  const min=Math.min(...vals),max=Math.max(...vals),pad=Math.max(1,(max-min)*.08);
+  const x=i=>L+(W-L-R)*i/(p.length-1),y=v=>B-(v-min+pad)/(max-min+2*pad)*(B-T);
+  const f=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:2,minimumFractionDigits:2});
+  text('DIÁRIO DE TRADER  /  MERCADO EXPLICADO',L,44,'#d5ad61',24);
+  text(title(k),L,96,'#f8fafc',40);text('EXEMPLO DIDÁTICO SIMULADO',W-35,44,'#a6b2c5',20,'right');
+  for(let i=0;i<=4;i++){const v=min-pad+(max-min+2*pad)*i/4;line([[L,y(v)],[W-R,y(v)]],'#2c3644');text(f(v),W-R+12,y(v)+7,'#9caabd',19)}
+  const colors=['#d5ad61','#77a6f7','#bd9cea','#b3bcca'];
+  m.series.forEach((s,i)=>{const a=s.values.slice(start).map((v,j)=>Number.isFinite(v)?[x(j),y(v)]:null).filter(Boolean);line(a,colors[i],3);text(s.label,L+i*165,B+42,colors[i],21)});
+  m.levels.forEach(l=>{line([[L,y(l.value)],[W-R,y(l.value)]],'#d5ad61',2,[8,6]);text(l.label+' '+f(l.value),W-R+12,y(l.value)-5,'#d5ad61',19)});
+  line(p.map((v,i)=>[x(i),y(v)]),'#37c9a0',4);
+  m.markers.forEach(a=>{const i=a.i-start;if(i<0)return;const xx=x(i),yy=y(p[i]);c.beginPath();c.arc(xx,yy,6,0,Math.PI*2);c.fillStyle='#d5ad61';c.fill();text(a.label,xx,yy-16,'#f1cb82',22,'center')});
+  if(m.obv){const a=m.obv,lo=Math.min(...a),hi=Math.max(...a),oy=v=>H-220-(v-lo)/Math.max(1,hi-lo)*200;line([[L,H-220],[W-R,H-220]],'#2c3644');line(a.map((v,i)=>[x(i),oy(v)]),'#d5ad61',4);text('OBV · volume simulado',L,690,'#d5ad61',24)}
+  const words=m.note.split(' ');let row='',yy=H-100;c.font='25px Arial';for(const word of words){const next=(row+' '+word).trim();if(row&&c.measureText(next).width>W-L-70){text(row,L,yy,'#e2e8f0',25);yy+=30;row=word}else row=next}if(row)text(row,L,yy,'#e2e8f0',25);
+  text('Valores fictícios, sem ativo ou data de mercado. Não representam previsão.',L,H-24,'#a6b2c5',20);
+  return {title:title(k),png:canvas.toDataURL('image/png'),reading:m.note};
+ }
+ let pending=null;
+ async function carregarMotor(){
+  if(w.DiarioTecnicoEngine)return;
+  if(!pending)pending=(w.DiarioChunks?.load?w.DiarioChunks.load('tecnico-engine.js'):new Promise((resolve,reject)=>{const el=w.document.createElement('script');el.src='tecnico-engine.js';el.onload=resolve;el.onerror=reject;w.document.head.appendChild(el)})).finally(()=>{pending=null});
+  await pending;if(!w.DiarioTecnicoEngine)throw Error('Motor técnico indisponível.');
+ }
+ async function real(ticker,market,tf,signal){
+  await carregarMotor();
+  if(!w.DiarioTecnico?.historicoEstudio||!w.DiarioLivermoreGraficos?.renderAll)throw Error('Histórico ou renderizador técnico indisponível.');
+  const r=await w.DiarioTecnico.historicoEstudio(ticker,market,tf,signal);
+  // Conservador: omite o último candle que pode estar em formação.
+  const candles=engine().closedOnly(r.candles,{dropLastForming:true});
+  if(candles.length<20)throw Error('Histórico fechado insuficiente.');
+  const bundle=w.DiarioLivermoreGraficos.renderAll({ticker:r.ticker,tf:r.tf,candles,theme:'dark',style:'candles'});
+  return {ticker:r.ticker,tf:r.tf,data:new Date(candles.at(-1).t).toISOString(),charts:bundle.charts.filter(c=>c.png).map(c=>({title:c.title,png:c.png,reading:c.reading}))};
+ }
+ const anexos=new WeakMap();let ativo=null;
+ const graficosDe=m=>anexos.get(m)||[];
+ function painel(tema,material){
+  ativo=material||null;
+  return '<div class="ca-card"><small>GRÁFICOS EDUCACIONAIS</small><p>Exemplo original simulado ou histórico validado do Terminal. Os cálculos são locais; a IA não posiciona os níveis.</p><label>Conceito <select data-eg-kind>'+temas.map(([k,t])=>'<option value="'+k+'"'+(k===assunto(tema)?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><label>Direção <select data-eg-dir><option value="alta">Alta</option><option value="baixa">Baixa</option></select></label><button type="button" data-eg-create="simulado">Gerar exemplo didático</button><hr><label>Ativo <input data-eg-ticker maxlength="20" placeholder="Ex.: VALE3"></label><label>Mercado <select data-eg-market><option value="BR">Brasil</option><option value="US">EUA</option><option value="CRYPTO">Cripto</option></select></label><label>Período <select data-eg-tf><option value="1d">Diário</option><option value="1h">60 min</option><option value="15m">15 min</option></select></label><button type="button" data-eg-create="real">Buscar histórico do Terminal</button><div data-eg-result aria-live="polite"></div></div>';
+ }
+ if(w.document)w.document.addEventListener('click',async e=>{
+  const btn=e.target.closest?.('[data-eg-create]');if(!btn)return;const host=btn.closest('.ca-card'),out=host?.querySelector('[data-eg-result]');if(!out)return;
+  const material=ativo;const val=k=>host.querySelector('[data-eg-'+k+']')?.value;btn.disabled=true;out.textContent='Preparando gráfico…';
+  try{
+   await carregarMotor();
+   const isReal=btn.dataset.egCreate==='real';
+   const result=isReal?await real(val('ticker'),val('market'),val('tf'),AbortSignal.timeout(25000)):{charts:[desenhar(val('kind'),val('dir'))]};
+   if(!out.isConnected||material!==ativo)return;
+   if(material&&typeof material==='object')anexos.set(material,result.charts.map(g=>({...g,origem:isReal?'Histórico real · '+result.ticker+' · '+result.tf+' · '+result.data.slice(0,10):'Exemplo didático simulado'})));
+   out.innerHTML=(isReal?'<p><b>Histórico real · '+esc(result.ticker)+' · '+esc(result.tf)+'</b><br>Último candle utilizado: '+esc(result.data.slice(0,10))+'</p>':'<p><b>Exemplo simulado</b></p>')+result.charts.map(g=>'<article style="margin-top:12px"><b>'+esc(g.title)+'</b><img alt="'+esc(g.title)+'" src="'+g.png+'" style="width:100%;height:auto;display:block;margin:8px 0"><p>'+esc(g.reading)+'</p><a href="'+g.png+'" download="diario-trader-grafico.png">Salvar PNG</a></article>').join('');
+  }catch(err){out.textContent=err.message||'Não foi possível gerar.'}finally{btn.disabled=false}
+ });
+ return Object.freeze({temas,assunto,exemplo,desenhar,real,painel,graficosDe});
+});
+/* Exportações editoriais: mesma sequência de conteúdo, sem IA ou requisições. */
+;(function(w,factory){
+ const api=factory(w);
+ if(typeof module==='object'&&module.exports)module.exports=api;else w.DiarioExportacoesEditoriais=api;
+})(typeof window==='undefined'?globalThis:window,function(w){
+ 'use strict';
+ const str=v=>String(v??'').trim();
+ const list=v=>Array.isArray(v)?v:[];
+ function partir(text,max=450){
+  let s=str(text),out=[];
+  while(s.length>max){let i=s.lastIndexOf(' ',max);if(i<max/2)i=max;out.push(s.slice(0,i).trim());s=s.slice(i).trim()}
+  if(s)out.push(s);return out;
+ }
+ function paginas(m,graficos=[]){
+  const out=[];
+  function secao(kicker,titulo,blocos){
+   const bs=blocos.flatMap(([rot,txt])=>partir(txt).map((p,i)=>[rot+(i?' (continuação)':''),p]));
+   let grupo=[],len=0;
+   for(const b of bs){
+    const peso=b[0].length+b[1].length+70;
+    if(grupo.length&&(len+peso>1000||grupo.length>=4)){out.push({kicker,titulo,blocos:grupo});grupo=[];len=0}
+    grupo.push(b);len+=peso;
+   }
+   if(grupo.length)out.push({kicker,titulo,blocos:grupo});
+  }
+  secao('Mercado explicado',m.titulo,[['Resumo',m.resumo]]);
+  if(m.publicacao)secao('Publicação editorial',m.titulo,[['',m.publicacao]]);
+  for(const g of list(graficos).slice(0,4)){
+   if(typeof g.png!=='string'||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(g.png))continue;
+   out.push({kicker:'Gráfico comentado',titulo:g.title||m.titulo,imagem:g.png,origem:str(g.origem),blocos:[]});
+   secao('Leitura do gráfico',g.title||m.titulo,[['Contexto',g.origem],['Interpretação',g.reading]]);
+  }
+  list(m.slides).forEach((s,i)=>{
+   const b=[['Conceito',s.texto]];
+   for(const p of list(s.pilares))b.push([p.titulo,p.detalhe]);
+   if(list(s.fluxo).length)b.push(['Sequência',s.fluxo.join(' → ')]);
+   if(s.matriz)for(const l of list(s.matriz.linhas))b.push([l.item,[s.matriz.esq_titulo+': '+l.esq,s.matriz.dir_titulo+': '+l.dir].join('   |   ')]);
+   b.push(['Destaque',s.destaque],['Aprofundamento',s.aprofundamento]);
+   secao(s.kicker||'Aula '+(i+1),s.titulo||m.titulo,b);
+  });
+  for(const [name,key] of [['Fatos','fatos'],['Interpretações','interpretacoes'],['Hipóteses','hipoteses'],['O que observar','observar']])secao('Leitura',name,list(m[key]).map((s,i)=>[String(i+1),s]));
+  secao('Glossário','Conceitos',list(m.conceitos));
+  if(list(m.mapa?.ramos).length){
+   out.push({kicker:'Mapa mental',titulo:m.mapa.centro||m.titulo,mapa:true,blocos:[]});
+   for(const r of m.mapa.ramos)secao('Guia do mapa',r[0],[[r[0],[r[1],r[2]].filter(Boolean).join(' ')],...list(r[3])]);
+  }
+  for(const c of list(m.cenarios))secao('Cenário condicional',c.nome,[['Condição',c.condicao],['Possíveis efeitos',c.efeitos],['Invalidação',c.invalidacao]]);
+  secao('Mercados','Possíveis impactos',list(m.impactos).map(x=>[x.mercado,x.efeito]));
+  secao('Agenda','Antes, durante e depois',[['Antes',m.antes],['Durante',m.durante],['Depois',m.depois]]);
+  secao('Cronologia','Linha do tempo',list(m.linha).map(x=>[x.quando,x.fato]));
+  secao('Revisão','Flashcards',list(m.flash));
+  list(m.quiz).forEach((q,i)=>secao('Exercício '+(i+1),q[0],[['Alternativas',list(q[1]).map((v,j)=>String.fromCharCode(65+j)+') '+v).join('\n')],['Resposta',q[1]?.[q[2]]],['Explicação',q[3]]]));
+  secao('Limitações','O que o estudo não cobre',[['',m.lacunas]]);
+  return out.length?out:[{kicker:'Estudo',titulo:m.titulo,blocos:[]}];
+ }
+ function linhas(g,text,max){
+  const out=[];
+  for(const paragraph of str(text).split(/\n/)){
+   let line='';
+   for(let word of paragraph.split(/\s+/)){
+    while(g.measureText(word).width>max&&word.length>1){
+     if(line){out.push(line);line=''}
+     let n=word.length-1;while(n>1&&g.measureText(word.slice(0,n)).width>max)n--;
+     out.push(word.slice(0,n));word=word.slice(n);
+    }
+    if(line&&g.measureText(line+' '+word).width>max){out.push(line);line=word}else line=(line+' '+word).trim();
+   }
+   if(line)out.push(line);
+  }
+  return out;
+ }
+ async function imagem(src){return new Promise((ok,no)=>{const im=new w.Image();im.onload=()=>ok(im);im.onerror=()=>no(Error('Não foi possível abrir o gráfico.'));im.src=src})}
+ async function canvas(pg,m,k,doc=w.document){
+  const cv=doc.createElement('canvas');cv.width=1600;cv.height=900;const g=cv.getContext('2d'),W=cv.width,H=cv.height;
+  const text=(t,x,y,col,size,bold=false)=>{g.fillStyle=col;g.font=(bold?'700 ':'400 ')+size+'px Arial';g.fillText(t,x,y)};
+  g.fillStyle='#10151f';g.fillRect(0,0,W,H);g.fillStyle='#d5ad61';g.fillRect(74,46,58,5);
+  text(str(pg.kicker).toUpperCase(),74,91,'#d5ad61',23,true);
+  let y=151;g.font='700 43px Arial';for(const l of linhas(g,pg.titulo,W-148)){text(l,74,y,'#f8fafc',43,true);y+=52}
+  if(pg.imagem||pg.mapa){
+   const im=pg.imagem?await imagem(pg.imagem):await k.pngMapa(m);
+   const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height;
+   if(!iw||!ih)throw Error('Imagem sem dimensões.');
+   const scale=Math.min((W-148)/iw,(H-y-108)/ih),dw=iw*scale,dh=ih*scale;
+   g.drawImage(im,(W-dw)/2,y,dw,dh);
+   if(pg.origem)text(pg.origem,74,H-73,'#d5ad61',22);
+  }else{
+   const top=y+20,limit=H-90;
+   let fs=30,lh=41;
+   const measure=()=>{let h=0;for(const [r,t] of pg.blocos){g.font='700 23px Arial';if(r)h+=linhas(g,r,W-148).length*29+8;g.font=fs+'px Arial';h+=linhas(g,t,W-148).length*lh+25}return h};
+   while(top+measure()>limit&&fs>20){fs--;lh=Math.ceil(fs*1.32)}
+   if(top+measure()>limit)throw Error('Conteúdo excede a página de exportação.');
+   y=top;
+   for(const [r,t] of pg.blocos){
+    if(r){g.font='700 23px Arial';for(const l of linhas(g,r,W-148)){text(l,74,y,'#d5ad61',23,true);y+=29}y+=8}
+    g.font=fs+'px Arial';for(const l of linhas(g,t,W-148)){text(l,74,y,'#e2e8f0',fs);y+=lh}y+=25;
+   }
+  }
+  text('DIÁRIO DE TRADER  /  CONHECIMENTO, MÉTODO E DISCIPLINA',74,H-30,'#94a3b8',18);
+  return cv;
+ }
+ function pptxPaginas(pres,m,pages){
+  const tx='E2E8F0',am='D5AD61',mu='94A3B8';
+  for(const pg of pages){
+   if(pg.mapa)continue; // mapa nativo editável permanece no exportador original.
+   const sl=pres.addSlide();sl.background={color:'10151F'};
+   sl.addText(pg.kicker.toUpperCase(),{x:.5,y:.35,w:9,h:.3,fontSize:12,bold:true,color:am});
+   sl.addText(pg.titulo,{x:.5,y:.77,w:9,h:.85,fontSize:25,bold:true,color:'FFFFFF',fit:'shrink',valign:'top'});
+   if(pg.imagem){
+    const dims=pres.imageSizingContain(pg.imagem,.5,1.65,9,3.15);
+    sl.addImage({data:pg.imagem,...dims});
+    sl.addText(pg.origem||'',{x:.5,y:4.85,w:9,h:.26,fontSize:11,color:am,fit:'shrink'});
+   }else{
+    const runs=pg.blocos.flatMap(([r,t])=>[...(r?[{text:r,options:{bold:true,color:am,fontSize:12,breakLine:true}}]:[]),{text:t,options:{color:tx,fontSize:16,breakLine:true,paraSpaceAfter:10}}]);
+    sl.addText(runs,{x:.5,y:1.65,w:9,h:3.35,fontFace:'Arial',valign:'top',fit:'shrink'});
+   }
+   sl.addText('Diário de Trader · Mercado explicado',{x:.5,y:5.25,w:9,h:.2,fontSize:9,color:mu});
+  }
+ }
+ async function cardGrafico(m,g,doc=w.document){
+  if(!g?.png)throw Error('Gere um gráfico na aba Gráficos antes de exportar.');
+  const im=await imagem(g.png),cv=doc.createElement('canvas');cv.width=1080;cv.height=1350;const c=cv.getContext('2d');
+  c.fillStyle='#10151f';c.fillRect(0,0,1080,1350);
+  const text=(t,x,y,fs,color,bold=false)=>{c.font=(bold?'700 ':'400 ')+fs+'px Arial';c.fillStyle=color;c.fillText(t,x,y)};
+  text('DIÁRIO DE TRADER / MERCADO EXPLICADO',54,72,24,'#d5ad61',true);
+  c.font='700 44px Arial';let y=140;
+  for(const l of linhas(c,g.title||m.titulo,972)){text(l,54,y,44,'#f8fafc',true);y+=52}
+  c.font='400 23px Arial';for(const l of linhas(c,g.origem||'',972)){text(l,54,y,23,'#d5ad61');y+=29}
+  const iw=im.naturalWidth,ih=im.naturalHeight,scale=Math.min(972/iw,650/ih);
+  c.drawImage(im,(1080-iw*scale)/2,y+20,iw*scale,ih*scale);y+=ih*scale+70;
+  let fs=28,lh=38;const reading=str(g.reading);
+  c.font=fs+'px Arial';while(y+linhas(c,reading,972).length*lh>1260&&fs>18){fs--;lh=Math.ceil(fs*1.32);c.font=fs+'px Arial'}
+  if(y+linhas(c,reading,972).length*lh>1260)throw Error('Leitura longa: use PDF completo para não cortar conteúdo.');
+  text('LEITURA DO GRÁFICO',54,y-10,23,'#d5ad61',true);y+=30;
+  c.font=fs+'px Arial';for(const l of linhas(c,reading,972)){text(l,54,y,fs,'#e2e8f0');y+=lh}
+  text('Conhecimento, método e disciplina',54,1310,20,'#94a3b8');
+  return cv;
+ }
+ return Object.freeze({partir,paginas,canvas,pptxPaginas,cardGrafico});
+});
+/* Academia de Mercado: currículo original, estático, progresso por conta e sem dependências remotas. */
+;(function(w,factory){
+ const api=factory(w);if(typeof module==='object'&&module.exports)module.exports=api;else w.DiarioAcademiaMercado=api;
+})(typeof window==='undefined'?globalThis:window,function(w){
+ 'use strict';
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ // [id, título, conceito, exemplo hipotético, erro comum, exercício, resposta]
+ const raw=[
+ ['tecnica','Análise técnica',[
+ ['dow','Tendências e Teoria de Dow','Uma tendência de alta apresenta topos e fundos relevantes ascendentes; na baixa, descendentes. Uma correção não muda sozinha a estrutura. A escala temporal deve ser definida antes de classificar o movimento.','Topos 110 e 120, fundos 100 e 105: estrutura ascendente nessa escala.','Confundir qualquer candle vermelho com reversão.','Se o próximo fundo ficar em 108, ele é mais alto que 105?','Sim. Isso preserva a sequência dos fundos, mas ainda é preciso observar os topos.'],
+ ['pivos','Topos, fundos e pivôs','Um pivô representa uma inflexão relevante do preço. O critério de confirmação deve ser definido previamente; candles posteriores podem ser necessários.','Com dois candles de cada lado, um topo local só é confirmado depois dos dois seguintes.','Marcar pivô como conhecido antes da confirmação.','É possível usar candles futuros numa operação passada?','Não. Isso introduz viés de antecipação.'],
+ ['impulso','Impulso, correção e rompimento','Impulso é a perna direcional; correção é o movimento contrário. Rompimento é a superação de uma região de referência. Volume e fechamento podem auxiliar na confirmação.','A 100, B 140, C 120; superar 140 pode confirmar continuidade de alta segundo o critério escolhido.','Tratar toda correção como reversão ou todo rompimento como válido.','Qual é a amplitude A–B?','40 unidades.'],
+ ['polaridade','Suporte, resistência e polaridade','Suporte e resistência são regiões de interesse, não barreiras exatas. Após ruptura, uma antiga resistência pode atuar como suporte, e vice-versa.','Resistência próxima de 50; após romper, o preço retorna a 50 e reage.','Presumir que todo reteste vai funcionar.','O retorno ao nível garante continuidade?','Não. A reação e o contexto precisam ser observados.'],
+ ['falso','Falsos rompimentos','Um falso rompimento ocorre quando o preço ultrapassa uma referência, mas retorna à faixa sem sustentar a ruptura. A definição precisa de janela e critério objetivos.','Resistência 50, máxima 53, fechamento de volta abaixo de 50.','Classificar retroativamente sem regra definida.','O toque em 53 garante rompimento sustentado?','Não. É necessário observar a sustentação segundo o critério definido.'],
+ ['medias','Médias móveis simples e exponenciais','A MMS atribui pesos iguais aos fechamentos da janela; a MME dá peso maior aos mais recentes. A inclinação e o alinhamento contextualizam o movimento, mas ambas atrasam.','MMS3 dos preços 10, 12 e 14 = 12.','Comprar apenas pelo cruzamento sem avaliar estrutura e custos.','Quanto vale a MMS3 de 12, 14 e 16?','14, pois (12 + 14 + 16) / 3 = 14.'],
+ ['alinhamento','Alinhamento e efeito elástico','Médias curtas acima das longas e ascendentes podem acompanhar força compradora. A distância do preço em relação à média pode indicar extensão, não reversão garantida.','Preço 110 e média 100: afastamento de 10% em relação à média.','Vender só porque o preço está distante da média.','Como medir o afastamento percentual?','(Preço / média − 1) × 100.'],
+ ['retracao','Retração de Fibonacci','A retração mede a devolução do impulso A–B a partir de B. Fórmula: B − (B − A) × r, também válida para impulso de baixa. 50% é nível convencional, não razão de Fibonacci.','A 100, B 140: retração de 50% em 120.','Ancorar nos pontos errados ou chamar um nível de suporte garantido.','Onde está a retração de 38,2%?','124,72.'],
+ ['projecao','Projeção de Fibonacci','A projeção transporta a amplitude A–B a partir de C: C + (B − A) × r. É uma referência condicional; se a estrutura for invalidada, o cenário perde sentido.','A 100, B 140, C 120: projeção de 100% em 160.','Projetar a partir de B em vez de C.','Quanto vale a projeção de 61,8%?','144,72.'],
+ ['obv','Volume, OBV e divergências','O OBV acumula volume positivo quando o fechamento sobe e negativo quando cai; no fechamento igual, não muda. Divergência é falta de confirmação entre preço e indicador.','OBV inicial 0; alta com volume 100 e baixa com 150 resultam em −50.','Tratar divergência como sinal infalível ou usar volume ausente como zero real.','Se o preço fecha igual com volume 200, o OBV muda?','Não. O fechamento igual ao anterior mantém o OBV inalterado.'],
+ ['rsi','RSI e força do movimento','O RSI compara ganhos e perdas suavizados em uma janela, geralmente 14 períodos. Oscila entre 0 e 100; extremos indicam intensidade relativa, não obrigação de reversão.','RSI acima de 70 pode persistir em uma tendência forte.','Confundir sobrecompra com ordem automática de venda.','RSI 75 significa que o preço precisa cair?','Não. Um RSI elevado pode persistir enquanto a tendência permanece forte.'],
+ ['elliott','Ondas de Elliott','O modelo clássico descreve impulsos em cinco ondas e correções, frequentemente ABC. A contagem depende da escala e é uma hipótese que deve respeitar as regras do padrão escolhido.','Uma onda 2 não ultrapassa a origem da onda 1 em um impulso clássico.','Forçar contagens ou tratar alvos como certezas.','Qual é o papel de uma invalidação?','Rejeitar uma contagem incompatível com o movimento observado.']
+ ]],
+ ['mercado','Mercado financeiro',[
+ ['ativos','Ações, índices e contratos','A ação representa participação em empresa; o índice resume uma cesta por metodologia; o futuro é contrato padronizado com vencimento e ajuste.','Uma ação pode cair enquanto o índice sobe por causa dos pesos e demais componentes.','Confundir índice com ativo negociado diretamente.','Comprar um futuro equivale a comprar cada ação do índice?','Não; é uma exposição contratual.'],
+ ['livro','Liquidez, spread e livro de ofertas','Liquidez é a capacidade de negociar com baixo impacto. Spread é a distância entre melhor compra e melhor venda. A profundidade e o tamanho da ordem também importam.','Compra 99,90, venda 100,10: spread 0,20.','Assumir execução integral ao último preço.','Uma ordem a mercado garante preço?','Não; prioriza execução, sujeita à liquidez.'],
+ ['futuros','Margem e ajuste diário','Contratos futuros exigem garantias e sofrem ajustes. A margem não é o valor máximo que se pode perder. A exposição nominal pode ser muito maior.','Exposição 100 mil e margem 10 mil: uma oscilação de 1% da exposição equivale a mil.','Confundir margem com risco máximo.','Uma perda pode superar a margem inicial?','Sim. A exposição nominal pode gerar perdas superiores à margem inicial.'],
+ ['ordens','Ordens e slippage','Ordens limitadas controlam o preço limite, mas podem não executar; ordens a mercado buscam execução. Slippage é diferença entre preço esperado e realizado.','Uma compra esperada a 100 executada a 100,20 teve slippage de 0,20 por unidade.','Simular execução sem spread e sem slippage.','Uma ordem limitada garante execução?','Não. A ordem pode permanecer sem execução se não houver contraparte no preço limite.']
+ ]],
+ ['risco','Gestão de risco',[
+ ['stop','Stop e risco por operação','Stop é uma referência de saída ou ordem condicionada. Risco estimado é distância até a saída vezes quantidade, mais custos; gaps podem ampliar a perda.','Entrada 50, stop 48, 100 ações: risco bruto de 200.','Aumentar a posição sem calcular exposição.','Qual o risco bruto com 50 ações?','100 unidades monetárias.'],
+ ['retorno','Relação risco-retorno','A relação compara ganho potencial e perda planejada. Não informa sozinha a probabilidade de sucesso nem o resultado líquido.','Arriscar 2 para buscar 6: retorno potencial de 3R.','Ignorar a taxa de acerto e os custos.','Uma relação 3R garante expectativa positiva?','Não. A expectativa também depende da frequência de ganhos, perdas e custos.'],
+ ['expectativa','Expectativa matemática','Expectativa = probabilidade de ganho × ganho médio − probabilidade de perda × perda média − custos médios. Ela é uma estimativa baseada em amostra.','40% × 3R − 60% × 1R = 0,6R antes dos custos.','Usar apenas a taxa de acerto como indicador.','Com custo de 0,1R, qual a expectativa do exemplo?','0,5R, descontando 0,1R da expectativa bruta de 0,6R.'],
+ ['tamanho','Dimensionamento de posição','Quantidade é limitada pelo orçamento de risco dividido pelo risco por unidade, considerando multiplicador, custos e liquidez. Arredonde para baixo conforme lote.','Orçamento 200; risco por ação 2: até 100 ações antes de custos.','Usar toda margem disponível como posição.','Se o risco unitário dobrar, qual a quantidade teórica?','50 ações, antes de custos.'],
+ ['drawdown','Drawdown e recuperação','Drawdown mede a queda do pico até um valor posterior. Perdas percentuais e recuperação não são simétricas.','De 100 para 80: queda de 20%; para voltar a 100, alta de 25%.','Avaliar somente o retorno final.','Após perder 50%, quanto é necessário recuperar?','100% sobre o capital restante.']
+ ]],
+ ['psicologia','Psicologia operacional',[
+ ['fomo','FOMO e impulsividade','FOMO é medo de perder oportunidade, que pode levar à ação fora do plano. A qualidade da decisão é separada do resultado de uma operação.','Entrar depois de uma alta por receio de ficar de fora, sem condição definida.','Julgar uma entrada impulsiva como correta só porque deu lucro.','Qual medida reduz decisões impulsivas?','Um checklist com critérios prévios e limite de risco.'],
+ ['tilt','Tilt e perseguição de perdas','Após perdas, a tentativa de recuperar imediatamente pode alterar tamanho, frequência e disciplina. Limites pré-definidos ajudam a interromper o ciclo.','Dobrar quantidade depois de um stop sem previsão no plano.','Aumentar risco para recuperar perdas rapidamente.','O prejuízo anterior altera a validade do próximo setup?','Não por si só.'],
+ ['vies','Viés de confirmação','É a tendência de privilegiar evidências que apoiam uma crença e ignorar as contrárias. Uma hipótese operacional precisa de condições de refutação.','Anotar somente notícias favoráveis à posição e omitir sinais contrários.','Confundir convicção com evidência.','Como testar uma hipótese de alta?','Definir também evidências que a invalidariam.'],
+ ['diario','Diário e disciplina','Um diário registra contexto, plano, execução, resultado e desvios. Revisão de amostra ajuda a separar qualidade de processo e sorte.','Comparar operações que respeitaram o plano com as que não respeitaram.','Mudar o método após uma única perda.','O que registrar além do lucro?','Critérios, risco, execução, contexto e desvios.']
+ ]],
+ ['fundamentos','Análise fundamentalista',[
+ ['balanco','Balanço, DRE e fluxo de caixa','O balanço mostra posição patrimonial; a DRE resume desempenho por competência; o fluxo de caixa acompanha entradas e saídas. As três demonstrações se complementam.','Uma venda a prazo pode gerar receita antes de entrar dinheiro no caixa.','Confundir lucro com caixa disponível.','Uma empresa lucrativa pode ter dificuldade de caixa?','Sim. Receitas reconhecidas por competência podem ainda não ter sido recebidas.'],
+ ['margem','Margens e rentabilidade','Margens relacionam resultado e receita; ROE relaciona lucro ao patrimônio; ROIC avalia retorno sobre capital investido conforme definição adotada.','Lucro 10 e receita 100: margem líquida 10%.','Comparar empresas sem considerar setor e itens não recorrentes.','Qual a margem líquida de 15 sobre 100?','15%, resultado de 15 dividido por 100.'],
+ ['divida','Endividamento e cobertura','O risco financeiro depende de dívida, caixa, prazos, custo e geração de resultados. Índices são úteis, mas precisam de contexto.','Dívida bruta 100 e caixa 30: dívida líquida simplificada 70.','Concluir solvência olhando somente um múltiplo.','Por que vencimentos importam?','Porque uma empresa pode enfrentar pressão de liquidez antes de gerar caixa suficiente.'],
+ ['valuation','Valor e preço','Valuation estima valor sob hipóteses de fluxo, crescimento e risco. Preço é a cotação observada. Múltiplos e fluxo descontado oferecem lentes diferentes.','Receber 110 em um ano com desconto de 10% equivale a 100 hoje.','Tratar preço justo como valor exato e garantido.','Uma taxa de desconto maior tende a aumentar o valor presente?','Não, mantendo os fluxos constantes.']
+ ]],
+ ['investimentos','Investimentos e carteira',[
+ ['renda-fixa','Renda fixa e marcação a mercado','Renda fixa tem regras de remuneração definidas, mas pode oscilar antes do vencimento. Taxas de mercado e risco de crédito afetam preços.','Título prefixado tende a cair de preço quando a taxa exigida sobe, mantendo demais fatores.','Achar que renda fixa nunca tem perda.','Taxa de mercado maior tende a fazer o preço de um prefixado subir?','Não. O preço de um prefixado tende a cair quando a taxa exigida aumenta.'],
+ ['fiis','Fundos imobiliários','FIIs reúnem recursos para estratégias imobiliárias ou ativos ligados ao setor. Rendimentos e cotas podem variar; vacância, crédito e gestão importam.','Um imóvel desocupado pode reduzir a receita do fundo.','Escolher somente pelo dividend yield.','Rendimento passado garante rendimento futuro?','Não. Rendimentos futuros dependem dos resultados e das condições do fundo.'],
+ ['etfs','ETFs e diversificação','ETFs negociados em bolsa buscam exposição a uma carteira ou estratégia. Índice, taxas, liquidez e concentração definem parte de seu comportamento.','Um ETF setorial pode concentrar risco mesmo contendo várias empresas.','Confundir quantidade de ativos com diversificação efetiva.','Dois ETFs com os mesmos ativos diversificam muito entre si?','Não necessariamente.'],
+ ['rebalancear','Alocação e rebalanceamento','Alocação distribui capital entre exposições conforme objetivos e risco. Rebalancear aproxima os pesos atuais dos desejados, considerando custos e tributos.','Carteira alvo 60/40 tornou-se 75/25 após altas; rebalanceamento revê os pesos.','Rebalancear sem observar custos e horizonte.','Qual o objetivo do rebalanceamento?','Restaurar a exposição planejada ao risco.']
+ ]],
+ ['opcoes','Mercado de opções',[
+ ['call-put','Calls, puts e prêmio','Call concede ao titular direito de compra e put direito de venda nas condições do contrato. O lançador assume obrigação quando exercido.','Call strike 100, preço final 110: valor intrínseco 10.','Confundir valor intrínseco com lucro líquido do prêmio.','Se o prêmio pago foi 3, qual o resultado no vencimento do exemplo antes de custos?','7 por unidade.'],
+ ['vol','Volatilidade implícita','Volatilidade implícita é o parâmetro que faz um modelo de precificação reproduzir o preço observado. Não é uma previsão certa do movimento.','Com demais fatores constantes, maior volatilidade costuma elevar o valor de opções simples.','Confundir volatilidade histórica com implícita.','Uma volatilidade implícita alta garante grande movimento futuro?','Não. A volatilidade implícita reflete a precificação do risco, sem garantir o movimento futuro.'],
+ ['gregas','Delta, gamma, theta e vega','As gregas descrevem sensibilidades locais: preço do ativo, variação do delta, tempo e volatilidade. Mudam com as condições.','Delta 0,50 sugere variação de cerca de 0,50 na opção para alta unitária pequena do ativo, ceteris paribus.','Tratar delta como constante ou probabilidade exata.','Qual grega mede sensibilidade à volatilidade?','Vega, que mede a sensibilidade do preço da opção à volatilidade implícita.'],
+ ['travas','Travas e risco limitado','Uma trava vertical combina opções do mesmo tipo e vencimento em strikes diferentes. Prêmios e multiplicadores determinam ganhos e perdas máximos na estrutura simples.','Compra call 100 por 5 e vende call 110 por 2: débito 3, ganho máximo bruto de 7 no vencimento.','Ignorar exercício, liquidez e custos.','Qual o prejuízo máximo teórico no vencimento do exemplo?','3 por unidade, antes de custos, supondo a estrutura mantida.']
+ ]],
+ ['quant','Análise quantitativa',[
+ ['prob','Probabilidade e amostra','Frequência observada estima probabilidade com incerteza. Amostras pequenas e eventos dependentes dificultam conclusões.','6 acertos em 10 observações é frequência de 60%, não prova de taxa futura.','Generalizar resultados de poucos exemplos.','10 operações bastam para garantir taxa verdadeira de 60%?','Não. Uma amostra pequena envolve elevada incerteza estatística.'],
+ ['backtest','Backtest e vieses','Backtest aplica regras ao histórico. Para ser útil, evita antecipação de dados, viés de sobrevivência e ajuste excessivo, incluindo custos realistas.','Usar o fechamento para decidir uma entrada executada antes desse fechamento cria antecipação.','Otimizar parâmetros até o passado parecer perfeito.','Por que separar amostra de teste?','Para avaliar desempenho em dados não usados para ajustar regras.'],
+ ['correlacao','Correlação e dependência','Correlação mede associação linear, não causalidade. Pode mudar conforme janela, regime e frequência.','Ativos com correlação positiva podem cair simultaneamente em um choque.','Assumir correlação histórica constante.','Correlação zero garante independência?','Não. Pode haver dependência não linear mesmo com correlação zero.'],
+ ['walkforward','Validação walk-forward','O método ajusta parâmetros em janela de treinamento e testa na janela seguinte, repetindo em ordem temporal. Não usa resultados futuros para escolher regras passadas.','Treinar de janeiro a junho e testar julho; depois avançar a janela.','Misturar dados de treino e teste.','Qual janela deve determinar os parâmetros?','Somente a janela de treinamento anterior.']
+ ]],
+ ['intermercados','Análise intermercados',[
+ ['juros','Juros e ativos','Taxas de desconto influenciam preços de ativos; crescimento, inflação e prêmio de risco também importam. A relação não é mecânica.','Alta do juro exigido reduz valor presente de fluxo fixo, mantendo o restante constante.','Prever bolsa apenas pela direção dos juros.','Por que ações podem subir apesar de juros maiores?','Outras expectativas, como crescimento de lucros, podem compensar.'],
+ ['dolar','Câmbio e fluxo de capital','O câmbio reflete oferta e demanda por moedas, expectativas de juros, risco e comércio. O diferencial de juros é uma das variáveis.','Um choque de aversão a risco pode fortalecer o dólar apesar de juros locais maiores.','Tratar câmbio como função exclusiva da Selic.','Juros locais maiores garantem valorização da moeda?','Não. Câmbio também depende de risco, fluxos e expectativas.'],
+ ['commodities','Commodities e empresas','Preços de commodities afetam receitas, custos e margens de produtores e consumidores, dependendo de contratos, câmbio e proteção.','Petróleo mais caro pode favorecer receita de produtora e pressionar custo de companhia aérea.','Ignorar hedges e custos.','O mesmo choque afeta todos os setores igualmente?','Não. O impacto depende da exposição de cada setor a receitas e custos.'],
+ ['adrs','ADRs, EWZ e sessões','ADRs representam exposição a empresas estrangeiras nos EUA; EWZ é um ETF de ações brasileiras. Mudanças durante sessões sobrepostas podem já estar incorporadas na B3.','Uma queda em ADR durante o pregão brasileiro não é automaticamente informação nova para a próxima abertura.','Usar fechamentos antigos como cotação ao vivo.','Qual referência temporal é necessária?','Verificar a sessão e o momento em que a informação ocorreu.']
+ ]]
+ ];
+ const trilhas=Object.freeze(raw.map(([id,titulo,items])=>Object.freeze({id,titulo,aulas:Object.freeze(items.map(([slug,titulo,conceito,exemplo,erro,pergunta,resposta],i)=>Object.freeze({id:id+'-'+slug,trilha:id,titulo,conceito,exemplo,erro,pergunta,resposta,ordem:i+1}))) })));
+ const aulas=Object.freeze(trilhas.flatMap(t=>t.aulas));
+ const get=id=>aulas.find(a=>a.id===id);
+ const key=owner=>'diario-academia-v1140:'+encodeURIComponent(String(owner||'local'));
+ function progresso(owner){try{const o=JSON.parse(w.localStorage.getItem(key(owner))||'{}');return Object.fromEntries(aulas.filter(a=>o[a.id]===true).map(a=>[a.id,true]))}catch{return {}}}
+ function marcar(owner,id){if(!get(id))return false;const p=progresso(owner);if(p[id])delete p[id];else p[id]=true;try{w.localStorage.setItem(key(owner),JSON.stringify(p));return true}catch{return false}}
+ function entrada(a){return ['Aula original da Academia de Mercado: '+a.titulo,'Conceito: '+a.conceito,'Exemplo hipotético: '+a.exemplo,'Erro comum: '+a.erro,'Exercício: '+a.pergunta,'Resposta: '+a.resposta].join('\n')}
+ function painel(owner,ui){
+  const p=progresso(owner),a=get(ui.aula),t=trilhas.find(x=>x.id===ui.trilha),n=aulas.filter(x=>p[x.id]).length;
+  if(a)return '<div class="ca-card"><button type="button" data-ac-voltar="1">Voltar às aulas</button><small>'+esc(trilhas.find(t=>t.id===a.trilha).titulo)+' · Aula '+a.ordem+'</small><h2>'+esc(a.titulo)+'</h2>'+[['Conceito',a.conceito],['Exemplo hipotético',a.exemplo],['Erro comum',a.erro]].map(([k,v])=>'<div class="ca-card"><small>'+k+'</small><p>'+esc(v)+'</p></div>').join('')+'<details class="ca-card"><summary>Exercício: '+esc(a.pergunta)+'</summary><p>'+esc(a.resposta)+'</p></details><div class="ca-chips"><button type="button" data-ac-concluir="'+a.id+'">'+(p[a.id]?'Marcar como não concluída':'Concluir aula')+'</button><button type="button" data-ac-gerar="estudo" data-ac-id="'+a.id+'">Aprofundar no Estúdio</button><button type="button" data-ac-gerar="publicacao" data-ac-id="'+a.id+'">Transformar em publicação</button></div></div>';
+  const prox=(t?.aulas||aulas).find(a=>!p[a.id]);
+  return '<div class="ca-head"><small>ACADEMIA DE MERCADO</small><div class="ca-h">Aprenda e transforme conhecimento em conteúdo</div><p>Aulas essenciais disponíveis offline. Gere materiais aprofundados somente quando desejar.</p></div><div class="ca-kpis"><div class="ca-kpi"><small>Trilhas</small><b>'+trilhas.length+'</b></div><div class="ca-kpi"><small>Aulas concluídas</small><b>'+n+' de '+aulas.length+'</b><span class="ca-bar"><i style="width:'+Math.round(n/aulas.length*100)+'%"></i></span></div></div>'+(prox?'<button type="button" class="ca-continuar" data-ac-aula="'+prox.id+'"><span><small>PRÓXIMA AULA</small><b>'+esc(prox.titulo)+'</b></span></button>':'')+'<div class="ca-chips"><button type="button" data-ac-trilha="todos" class="'+(!t?'on':'')+'">Todas</button>'+trilhas.map(x=>'<button type="button" data-ac-trilha="'+x.id+'" class="'+(t===x?'on':'')+'">'+esc(x.titulo)+'</button>').join('')+'</div>'+(t?'<div class="ca-grid">'+t.aulas.map(x=>'<button type="button" class="ca-tema'+(p[x.id]?' feito':'')+'" data-ac-aula="'+x.id+'"><small>AULA '+x.ordem+'</small><b>'+esc(x.titulo)+'</b><span>'+esc(x.conceito)+'</span><em>'+(p[x.id]?'Concluída':'Não iniciada')+'</em></button>').join('')+'</div>':'<div class="ca-grid">'+trilhas.map(x=>'<button type="button" class="ca-tema" data-ac-trilha="'+x.id+'"><small>TRILHA</small><b>'+esc(x.titulo)+'</b><span>'+x.aulas.length+' aulas</span><em>'+x.aulas.filter(a=>p[a.id]).length+' concluídas</em></button>').join('')+'</div>')+'<p class="ca-nota">Economia do Zero continua na aba Economia. Exemplos da Academia são hipotéticos; o progresso fica neste dispositivo.</p>';
+ }
+ return Object.freeze({trilhas,aulas,get,progresso,marcar,entrada,painel});
+});
 /* v1080 — Central de Aprendizado, etapas 3 a 5.
  * - Economia na prática: notícias e agenda reais (cache público da Cloudflare) viram estudo com
  *   fatos x interpretações x hipóteses, cenários condicionais e antes/durante/depois.
@@ -47653,9 +48008,10 @@ const K=()=>w.CentralAprendizado&&w.CentralAprendizado.kit;
 const SYNC='https://diario-sync.lucianosilva43567.workers.dev';
 const CF='https://diario-trader.lucianosilva43567.workers.dev';
 const APP='https://meudiariotrade.github.io/diario-trader/';
+const MATERIAL='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/material-estudo';
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic=(n,s)=>K()?K().ic(n,s):'';
-const ST={secao:'criar',material:null,voltar:null,aba:'resumo',slide:0,flash:0,virado:false,quiz:{},editar:false,carregando:'',erro:'',
+const ST={modo:'estudo',secao:'criar',academia:{trilha:'todos',aula:null},material:null,voltar:null,aba:'resumo',slide:0,flash:0,virado:false,quiz:{},editar:false,carregando:'',erro:'',
  noticias:null,agenda:null,praticaEm:0,obras:null,indice:null,links:null,nivel:'ini',formato:'Mapa mental',aprofundar:''};
 let ctrl=null;
 const owner=()=>{try{return typeof SESS!=='undefined'&&SESS&&SESS.uid?String(SESS.uid):'local'}catch(_){return 'local'}};
@@ -47672,7 +48028,7 @@ function normaliza(v,meta){
  v=v&&typeof v==='object'?v:{};
  const m={id:meta.id||'',titulo:txt(v.titulo,140)||'Material de estudo',tipo:meta.tipo||'estudio',nivel:meta.nivel||'ini',criado:meta.criado||new Date().toISOString(),
   origem:{tema:txt(meta.tema,200),obra:txt(meta.obra,160),fonte:txt(meta.fonte,120),data:txt(meta.data,40),link:/^https:\/\//.test(meta.link||'')?txt(meta.link,400):''},
-  resumo:txt(v.resumo,1400),fatos:arr(v.fatos,10).map(x=>txt(x,320)).filter(Boolean),interpretacoes:arr(v.interpretacoes,8).map(x=>txt(x,320)).filter(Boolean),
+  publicacao:String(v.publicacao||'').trim().slice(0,6000),resumo:txt(v.resumo,1400),fatos:arr(v.fatos,10).map(x=>txt(x,320)).filter(Boolean),interpretacoes:arr(v.interpretacoes,8).map(x=>txt(x,320)).filter(Boolean),
   hipoteses:arr(v.hipoteses,8).map(x=>txt(x,320)).filter(Boolean),
   conceitos:arr(v.conceitos,12).map(c=>Array.isArray(c)?[txt(c[0],60),txt(c[1],260)]:[txt(c&&c.termo,60),txt(c&&c.definicao,260)]).filter(c=>c[0]&&c[1]),
   slides:arr(v.slides,12).map(s=>{
@@ -47722,16 +48078,27 @@ function guiaMapa(m){
 function publico(m){const c=JSON.parse(JSON.stringify(m));delete c.links;delete c.id;c.origem={fonte:m.origem.fonte,data:m.origem.data,link:m.origem.link,obra:m.origem.obra};return c}
 
 /* ---------- IA: Cérebro na Cloudflare (roteador com fallback) ---------- */
+async function trechosEstudo(params){
+ const api=w.DiarioCerebroIA?.api;
+ if(!api)throw Error('Biblioteca local indisponível.');
+ const j=await api({acao:'buscar_estudio',consulta:((params.obra||'')+' '+(params.tema||params.entrada||'')).slice(0,480),obra:params.obra||'',obra_id:params.obra_id||''});
+ const trechos=j.trechos||[];
+ if(params.tipo==='livro'&&!trechos.length)throw Error('Nenhum trecho relevante da obra neste aparelho.');
+ return trechos;
+}
 async function gerar(params){
- const at=await token();const c=typeof cfg==='function'?cfg():null;if(!c)throw Error('Configure o acesso à conta.');
+ const titular=owner(),at=await token();
  ctrl?.abort();ctrl=new AbortController();
- const r=await fetch(c.url+'/functions/v1/conhecimento-ia',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+at},
-  body:JSON.stringify({acao:'material',tipo:params.tipo,nivel:params.nivel,tema:params.tema||'',entrada:params.entrada||'',obra:params.obra||'',formato:params.formato||'',...(params.imagem?{imagem:params.imagem}:{})}),signal:AbortSignal.any?AbortSignal.any([ctrl.signal,AbortSignal.timeout(65000)]):ctrl.signal});
+ const trechos=params.trechos||await trechosEstudo(params);
+ if(owner()!==titular)throw Error('A conta mudou durante a consulta.');
+ const r=await fetch(MATERIAL,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+at},
+  body:JSON.stringify({acao:'material',tipo:params.tipo,nivel:params.nivel,tema:params.tema||'',entrada:params.entrada||'',obra:params.obra||'',formato:params.formato||'',modo:params.modo||'estudo',trechos,...(params.imagem?{imagem:params.imagem}:{})}),signal:AbortSignal.any?AbortSignal.any([ctrl.signal,AbortSignal.timeout(100000)]):ctrl.signal});
  const j=await r.json().catch(()=>({}));
+ if(owner()!==titular)throw Error('A conta mudou durante a consulta.');
  if(!r.ok)throw Error(j.erro||j.error||'Não foi possível gerar agora.');
  return normaliza(j.resultado,{...params,fontes:j.fontes});
 }
-async function idDe(p){const b=new TextEncoder().encode(JSON.stringify([p.tipo,p.nivel,p.tema||'',p.entrada||'',p.obra||'',p.formato||'',p.imagem||'']));
+async function idDe(p){const b=new TextEncoder().encode(JSON.stringify(['v1140',p.tipo,p.nivel,p.tema||'',p.entrada||'',p.obra||'',p.obra_id||'',p.formato||'',p.modo||'estudo',p.imagem||'',p.trechos||[]]));
  const h=new Uint8Array(await crypto.subtle.digest('SHA-256',b));return [...h].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('')}
 
 /* ---------- biblioteca pessoal (Cloudflare privado + cópia offline) ---------- */
@@ -47757,6 +48124,8 @@ async function abrirMaterial(id){const L=local();if(L.mats[id])return L.mats[id]
 async function removerMaterial(id){ST.indice.itens=ST.indice.itens.filter(i=>i.id!==id);const L=local();delete L.mats[id];L.indice=ST.indice;gravaLocal(L);
  if(logado()){await arquivo('indice.json','PUT',JSON.stringify(ST.indice));await arquivo(id+'.json','PUT','{"removido":true}')}}
 async function obterOuGerar(params){
+ const titular=owner();params={...params,trechos:await trechosEstudo(params)};
+ if(owner()!==titular)throw Error('A conta mudou durante a consulta.');
  const id=await idDe(params);await carregarIndice();
  if(ST.indice.itens.some(i=>i.id===id)){try{return await abrirMaterial(id)}catch(_){}}
  const m=await gerar(params);m.id=id;await salvarMaterial(m).catch(e=>{ST.erro='Material criado, mas não salvo na nuvem: '+e.message});return m}
@@ -47776,6 +48145,12 @@ async function revogar(id){const at=await token();const r=await fetch(SYNC+'/v1/
 
 /* ---------- exportações ---------- */
 async function exportarPng(m,fmt){const k=K();
+ if(fmt==='grafico-card'){
+  const graficos=w.DiarioGraficosEditorais?.graficosDe(m)||[];
+  if(!graficos.length)throw Error('Gere primeiro um gráfico na aba Gráficos.');
+  const cv=await w.DiarioExportacoesEditoriais.cardGrafico(m,graficos[0],d);
+  return k.salvarCanvas(cv,'diario-trader-grafico-comentado.png',m.titulo);
+ }
  const cv=fmt==='mapa'?await k.pngMapa(m):k.cardCanvas({kicker:TIPOS[m.tipo]||'Central de Aprendizado',titulo:m.titulo,blocos:[['Resumo',m.resumo,fmt==='quad'?5:8],
   m.fatos.length?['Fatos',m.fatos.slice(0,3).join(' · '),fmt==='story'?6:3]:null,m.cenarios.length?['Cenários',m.cenarios.map(c=>c.nome+': '+c.condicao).join(' · '),fmt==='story'?7:3]:null,
   m.impactos.length&&fmt!=='quad'?['Possíveis impactos',m.impactos.map(i=>i.mercado+': '+i.efeito).join(' · '),4]:null].filter(Boolean)},fmt);
@@ -47790,29 +48165,23 @@ async function exportarPptx(m){
   sl.addText(titulo||'',{x:0.5,y:0.85,w:9,h:0.9,fontFace:F,fontSize:26,bold:true,color:'FFFFFF',valign:'top',fit:'shrink'});
   sl.addText('Diário Trader · Central de Aprendizado',{x:0.5,y:5.2,w:6,h:0.3,fontFace:F,fontSize:9,color:'64748B'});return sl};
  const corpo=(sl,t,y)=>sl.addText(t||'',{x:0.5,y:y||1.85,w:9,h:3.2,fontFace:F,fontSize:16,color:TX,valign:'top',fit:'shrink',paraSpaceAfter:6});
- corpo(base(TIPOS[m.tipo]||'Central de Aprendizado',m.titulo),m.resumo);
- for(const [i,s] of m.slides.entries())corpo(base('Slide '+(i+1),s.titulo||m.titulo),s.texto);
- if(m.fatos.length||m.interpretacoes.length||m.hipoteses.length){const sl=base('Leitura','Fatos, interpretações e hipóteses');
-  [['FATOS',m.fatos],['INTERPRETAÇÕES',m.interpretacoes],['HIPÓTESES',m.hipoteses]].forEach(([t,l],k)=>{sl.addText([{text:t,options:{bold:true,color:AM,fontSize:11,breakLine:true}}].concat(l.slice(0,4).map(x=>({text:x,options:{bullet:true,color:TX,fontSize:12,breakLine:true}}))),{x:0.5+k*3.05,y:1.85,w:2.9,h:3.2,fontFace:F,valign:'top',fit:'shrink'})})}
+ const editorial=w.DiarioExportacoesEditoriais;if(!editorial)throw Error('Exportação editorial indisponível.');
+ const paginas=editorial.paginas(m,w.DiarioGraficosEditorais?.graficosDe(m)||[]);
+ editorial.pptxPaginas(pres,m,paginas);
  if(m.mapa.ramos.length){const sl=base('Mapa mental',m.mapa.centro),cx=5,cy=3.35,R=m.mapa.ramos,meio=Math.ceil(R.length/2);
   R.forEach((r,i)=>{const esq=i<meio,idx=esq?i:i-meio,n=esq?meio:R.length-meio,x=esq?0.5:7.0,y=cy-((n-1)/2)*0.95+idx*0.95-0.35;
    sl.addShape(pres.ShapeType.line,{x:esq?x+2.5:cx+0.95,y:Math.min(y+0.35,cy),w:esq?cx-0.95-(x+2.5):x-(cx+0.95),h:Math.abs(y+0.35-cy)||0.01,line:{color:'5B8FB9',width:1.25},flipV:(y+0.35)>cy?false:true});
    sl.addText([{text:r[0],options:{bold:true,color:'F1F5F9',fontSize:12,breakLine:true}},{text:r[1]||'',options:{color:MU,fontSize:10}}],{x,y,w:2.5,h:0.7,fontFace:F,shape:pres.ShapeType.roundRect,rectRadius:0.08,fill:{color:'16202F'},line:{color:'2B3A52'},valign:'middle',margin:6})});
   sl.addText(m.mapa.centro,{x:cx-0.95,y:cy-0.32,w:1.9,h:0.64,fontFace:F,fontSize:14,bold:true,color:'1B1204',align:'center',valign:'middle',shape:pres.ShapeType.roundRect,rectRadius:0.08,fill:{color:AM},line:{color:AM}})}
- if(m.cenarios.length){const sl=base('Cenários condicionais','Mapa de cenários');
-  const rows=[[{text:'Cenário',options:{bold:true,color:AM}},{text:'Condição',options:{bold:true,color:AM}},{text:'Possíveis efeitos',options:{bold:true,color:AM}},{text:'O que invalida',options:{bold:true,color:AM}}]].concat(m.cenarios.map(c=>[c.nome,c.condicao,c.efeitos,c.invalidacao||'—'].map(t=>({text:t,options:{color:TX}}))));
-  sl.addTable(rows,{x:0.5,y:1.85,w:9,colW:[1.8,2.4,2.8,2.0],fontFace:F,fontSize:11,border:{type:'solid',color:'2B3A52',pt:0.75},fill:{color:'111827'},valign:'top'})}
- if(m.quiz.length){const sl=base('Revisão','Questionário');sl.addText(m.quiz.slice(0,4).map((q,i)=>({text:(i+1)+'. '+q[0]+'  (resposta: '+q[1][q[2]]+')',options:{color:TX,fontSize:12,breakLine:true,paraSpaceAfter:6}})),{x:0.5,y:1.85,w:9,h:3.2,fontFace:F,valign:'top',fit:'shrink'})}
  const blob=await pres.write({outputType:'blob'}),nome='diario-trader-'+(m.id||'material').slice(0,12)+'.pptx',file=new File([blob],nome,{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:m.titulo});return}}catch(e){if(e&&e.name==='AbortError')return}
  const a=d.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;d.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 async function carregarPdfLib(){if(w.PDFLib)return w.PDFLib;await new Promise((ok,err)=>{const s=d.createElement('script');s.src='pdf-lib.min.js';s.onload=ok;s.onerror=()=>err(Error('Não consegui carregar o gerador de PDF.'));d.head.appendChild(s)});return w.PDFLib}
 async function exportarPdf(m){
- const P=await carregarPdfLib(),pdf=await P.PDFDocument.create(),k=K();
- const paginas=[{kicker:TIPOS[m.tipo]||'Central de Aprendizado',titulo:m.titulo,blocos:[['Resumo',m.resumo,10]]}].concat(
-  m.slides.map((s,i)=>({kicker:'Slide '+(i+1),titulo:s.titulo,blocos:[['',s.texto,12]]})),
-  m.cenarios.length?[{kicker:'Cenários condicionais',titulo:'Mapa de cenários',blocos:m.cenarios.map(c=>[c.nome,'Condição: '+c.condicao+' Possíveis efeitos: '+c.efeitos+(c.invalidacao?' Invalidação: '+c.invalidacao:''),4])}]:[]);
- for(const pg of paginas){const cv=k.cardCanvas(pg,'wide');const bytes=await new Promise(r=>cv.toBlob(b=>b.arrayBuffer().then(r),'image/png'));const img=await pdf.embedPng(bytes);const p=pdf.addPage([960,540]);p.drawImage(img,{x:0,y:0,width:960,height:540})}
+ const P=await carregarPdfLib(),pdf=await P.PDFDocument.create(),k=K(),editorial=w.DiarioExportacoesEditoriais;
+ if(!editorial)throw Error('Exportação editorial indisponível.');
+ const paginas=editorial.paginas(m,w.DiarioGraficosEditorais?.graficosDe(m)||[]);
+ for(const pg of paginas){const cv=await editorial.canvas(pg,m,k,d);const bytes=await new Promise((resolve,reject)=>cv.toBlob(b=>b?b.arrayBuffer().then(resolve,reject):reject(Error('Não foi possível exportar a página.')),'image/png'));const img=await pdf.embedPng(bytes);const p=pdf.addPage([960,540]);p.drawImage(img,{x:0,y:0,width:960,height:540});cv.width=1;cv.height=1}
  pdf.setTitle(m.titulo);pdf.setCreator('Diário Trader · Central de Aprendizado');pdf.setProducer('Diário Trader');
  const blob=new Blob([await pdf.save()],{type:'application/pdf'}),nome='diario-trader-'+(m.id||'material').slice(0,12)+'.pdf',file=new File([blob],nome,{type:'application/pdf'});
  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:m.titulo});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -47824,6 +48193,8 @@ const aviso=()=>(ST.carregando?'<p class="cp-status" role="status">'+esc(ST.carr
 const lista=(t,itens)=>itens.length?'<div class="ca-card"><small>'+t+'</small><ul class="cp-ul">'+itens.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'';
 function vistaMaterial(m,o={}){
  const abas=[['resumo','Resumo','aula'],['slides','Slides','slides'],['mapa','Mapa mental','mapa']];
+ if(!o.publico&&w.DiarioGraficosEditorais)abas.push(['graficos','Gráficos','aula']);
+ if(m.publicacao)abas.unshift(['publicacao','Publicação','aula']);
  if(m.cenarios.length||m.impactos.length)abas.push(['cenarios','Cenários','quiz']);
  if(m.antes||m.durante||m.depois)abas.push(['evento','Antes, durante e depois','aula']);
  if(m.linha.length)abas.push(['linha','Linha do tempo','aula']);
@@ -47831,6 +48202,8 @@ function vistaMaterial(m,o={}){
  if(!abas.some(a=>a[0]===ST.aba))ST.aba='resumo';
  let corpo='';
  if(ST.editar&&!o.publico)corpo=editor(m);
+ else if(ST.aba==='graficos')corpo=w.DiarioGraficosEditorais.painel(m.titulo,m);
+ else if(ST.aba==='publicacao')corpo='<div class="ca-card"><small>CONTEÚDO EDITORIAL</small><p style="white-space:pre-wrap;line-height:1.7">'+esc(m.publicacao)+'</p>'+(!o.publico?'<p class="ca-nota">Revise antes de compartilhar. Exemplos simulados devem estar identificados.</p><textarea class="cp-in" data-cp-ed-publicacao="1" rows="12" maxlength="6000" aria-label="Editar publicação">'+esc(m.publicacao)+'</textarea><div class="ca-chips"><button type="button" data-cp-salvar-publicacao="1">Salvar revisão</button><button type="button" data-cp-copiar-publicacao="1">Copiar texto</button></div>':'')+'</div>';
  else if(ST.aba==='resumo')corpo=(m.resumo?'<div class="ca-resumo"><small>EM POUCAS PALAVRAS</small><p>'+esc(m.resumo)+'</p></div>':'')+
   '<div class="ca-cards">'+lista('FATOS (divulgado)',m.fatos)+lista('INTERPRETAÇÕES',m.interpretacoes)+lista('HIPÓTESES (pode acontecer)',m.hipoteses)+lista('O QUE OBSERVAR',m.observar)+'</div>'+
   (m.conceitos.length?'<details class="ca-gloss" open><summary>Conceitos e glossário</summary><dl>'+m.conceitos.map(c=>'<dt>'+esc(c[0])+'</dt><dd>'+esc(c[1])+'</dd>').join('')+'</dl></details>':'')+
@@ -47862,8 +48235,8 @@ function vistaMaterial(m,o={}){
    '<button type="button" data-cp-exp="1">'+ic('baixar',16)+' Exportar</button>'+
    '<button type="button" data-cp-link="1">'+ic('prox',16)+' Compartilhar link</button></div>'+
    '<div class="ca-export" hidden data-cp-aprof-box="1"><b>Aprofundar um tópico</b><div class="ca-chips">'+m.mapa.ramos.concat(m.conceitos.map(c=>[c[0]])).slice(0,10).map(r=>'<button type="button" data-cp-aprofundar="'+esc(r[0])+'">'+esc(r[0])+'</button>').join('')+'</div><small>Gera um novo material salvo na sua biblioteca.</small></div>'+
-   '<div class="ca-export" hidden data-cp-exp-box="1"><b>Exportar</b><div class="ca-chips">'+[['story','Vertical 9:16'],['quad','Quadrada 1:1'],['retrato','Retrato 4:5'],['wide','Horizontal 16:9'],['mapa','Mapa mental'],['pdf','PDF (slides)'],['pptx','PowerPoint editável']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+n+'</button>').join('')+
-   '</div><small>Leva só o conteúdo educativo e a marca Diário Trader. O PowerPoint sai com textos, mapa e tabela editáveis.</small></div>')+
+   '<div class="ca-export" hidden data-cp-exp-box="1"><b>Exportar</b><div class="ca-chips">'+[['story','Vertical 9:16'],['quad','Quadrada 1:1'],['retrato','Retrato 4:5'],['wide','Horizontal 16:9'],['mapa','Mapa mental'],['grafico-card','Card do primeiro gráfico (4:5)'],['pdf','PDF completo'],['pptx','PowerPoint editável']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+n+'</button>').join('')+
+   '</div><small>Leva só o conteúdo educativo e a marca Diário Trader. PDF e PowerPoint incluem explicações completas, estruturas dos slides e os gráficos gerados neste material. Os cards PNG são resumos; o PowerPoint mantém textos e mapa editáveis.</small></div>')+
  '</div>';
 }
 function slidesDe(m){
@@ -47940,14 +48313,15 @@ function vistaPratica(){
 /* Estúdio de conhecimento */
 function vistaEstudio(){
  if(ST.material&&ST.voltar==='estd')return vistaMaterial(ST.material);
- const segs=[['criar','Criar'],['livros','Livros do Cérebro'],['biblioteca','Minha biblioteca']];
+ const segs=[['criar','Criar'],['academia','Academia de Mercado'],['livros','Livros do Cérebro'],['biblioteca','Minha biblioteca']];
  let corpo='';
- if(ST.secao==='criar')corpo='<div class="ca-card"><small>PERGUNTA, TEMA OU TEXTO</small><textarea class="cp-in" data-cp-pergunta="1" rows="5" maxlength="6000" placeholder="Ex.: Como a Selic afeta o dólar? Cole também um texto ou o conteúdo de uma notícia."></textarea>'+
-  '<div class="ca-chips">'+['Como a Selic afeta o dólar?','Qual a diferença entre CPI e PCE?','Explique a ata do Fed','O que é curva de juros invertida?'].map(x=>'<button type="button" data-cp-exemplo="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div></div>'+
+ if(ST.secao==='criar')corpo='<div class="ca-card"><small>FINALIDADE</small><div class="ca-chips">'+[['estudo','Estudar'],['publicacao','Publicar']].map(([id,t])=>'<button type="button" data-cp-modo="'+id+'" class="'+(ST.modo===id?'on':'')+'" aria-pressed="'+(ST.modo===id)+'">'+t+'</button>').join('')+'</div><p class="ca-nota">Publicar prepara um texto educativo completo para o grupo, junto dos materiais de estudo.</p></div><div class="ca-card"><small>PERGUNTA, TEMA OU TEXTO</small><textarea class="cp-in" data-cp-pergunta="1" rows="5" maxlength="6000" placeholder="Ex.: Como a Selic afeta o dólar? Cole também um texto ou o conteúdo de uma notícia."></textarea>'+
+  '<div class="ca-chips">'+['O que é uma tendência?','Como funcionam as médias móveis?','O que é um falso rompimento?','Como a Selic afeta o dólar?'].map(x=>'<button type="button" data-cp-exemplo="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div></div>'+
   '<div class="ca-card"><small>FORMATO PRINCIPAL</small><div class="ca-chips">'+FORMATOS.map(f=>'<button type="button" data-cp-formato="'+esc(f)+'" class="'+(ST.formato===f?'on':'')+'">'+esc(f)+'</button>').join('')+'</div></div>'+nivelSel()+
   '<div class="ca-card"><small>IMAGEM, GRÁFICO OU PRINT (OPCIONAL)</small><div class="cp-anexo-row"><label class="cp-anexo"><input type="file" accept="image/png,image/jpeg,image/webp" data-cp-imagem="1"><span>'+ic('baixar',16)+(ST.imagem?' Trocar imagem':' Anexar imagem')+'</span></label><small class="ca-nota">A IA lê só o que estiver legível (textos, eixos, números) e não inventa valores.</small></div>'+(ST.imagem?'<div class="cp-thumb"><img src="'+ST.imagem+'" alt="Imagem anexada"><button type="button" data-cp-tirar-img="1">Remover</button></div>':'')+'</div>'+
-  '<button type="button" class="ca-btn-prim cp-gerar" data-cp-gerar="1">'+ic('ok',16)+' Criar material</button>'+
+  '<button type="button" class="ca-btn-prim cp-gerar" data-cp-gerar="1">'+ic('ok',16)+(ST.modo==='publicacao'?' Criar publicação':' Criar material')+'</button>'+
   '<p class="ca-nota">Cada material inclui resumo, slides, mapa mental, flashcards e questionário; o formato escolhido recebe prioridade. A imagem anexada é reduzida no aparelho antes do envio e não é guardada.</p>';
+ else if(ST.secao==='academia')corpo=(ST.academia.aula?'<div class="ca-card"><small>NÍVEL DO MATERIAL A GERAR</small>'+nivelSel()+'</div>':'')+(w.DiarioAcademiaMercado?.painel(owner(),ST.academia)||'<p class="ca-nota">Academia indisponível.</p>');
  else if(ST.secao==='livros'){
   if(!ST.obras&&!ST.carregando)setTimeout(()=>carregarObras(),0);
   corpo='<p class="ca-nota">As aulas usam somente os trechos que você importou no Cérebro IA. Cadastre o sumário de cada livro (um capítulo por linha) para gerar uma aula por capítulo. Nada é inventado; se faltar material, a aula diz o que não cobre.</p>'+
@@ -47975,11 +48349,12 @@ function capitulosHtml(o,i){const caps=sumarios()[o.titulo_obra]||[];
  return (caps.length?'<div class="ca-chips cp-caps" role="group" aria-label="Capítulos">'+caps.map((c,k)=>'<button type="button" data-cp-cap="'+i+':'+k+'">'+esc(c)+'</button>').join('')+'</div>':'')+
   '<details class="cp-sumario"><summary>'+(caps.length?'Editar sumário ('+caps.length+' capítulos)':'Cadastrar sumário')+'</summary><textarea class="cp-in" data-cp-sum="'+i+'" rows="5" maxlength="4000" placeholder="Capítulo 1 — Introdução&#10;Capítulo 2 — ...">'+esc(caps.join('\n'))+'</textarea><button type="button" data-cp-sum-salvar="'+i+'">Salvar sumário</button></details>'}
 async function carregarObras(){
- if(!logado()){repinta();return}
  ST.carregando='Carregando seus livros…';repinta();
- try{const at=await token(),c=cfg();const r=await fetch(c.url+'/functions/v1/conhecimento-ia',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+at},body:JSON.stringify({acao:'obras'}),signal:AbortSignal.timeout(20000)});
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.erro||'HTTP '+r.status);
-  ST.obras=(j.obras||[]).filter(o=>o&&o.titulo_obra).slice(0,80)}catch(e){ST.obras=[];ST.erro='Não foi possível carregar os livros: '+e.message}
+ try{const titular=owner(),api=w.DiarioCerebroIA?.api;if(!api)throw Error('Biblioteca local indisponível.');
+  const j=await api({acao:'obras_estudio'});
+  if(owner()!==titular)throw Error('A conta mudou durante a consulta.');
+  ST.obras=(j.obras||[]).filter(o=>o&&o.titulo_obra).slice(0,80);
+ }catch(e){ST.obras=[];ST.erro='Não foi possível carregar os livros: '+e.message}
  ST.carregando='';repinta()}
 
 /* ---------- integração ---------- */
@@ -47990,7 +48365,7 @@ const original=typeof vEstudos==='function'?vEstudos:null;
 if(original){vEstudos=function(){if(esv()!=='estd')return original.apply(this,arguments);setTimeout(()=>K()&&K().ligarMapa(),0);return '<h1>Estudos</h1>'+vistaEstudio()}}
 async function executar(params,voltar){
  ST.erro='';ST.carregando='Preparando o material… isso leva até um minuto na primeira vez.';repinta();
- try{const m=await obterOuGerar(params);ST.material=m;ST.voltar=voltar;ST.aba='resumo';ST.slide=0;ST.flash=0;ST.editar=false}
+ try{const m=await obterOuGerar(params);ST.material=m;ST.voltar=voltar;ST.aba=m.publicacao?'publicacao':'resumo';ST.slide=0;ST.flash=0;ST.editar=false}
  catch(e){if(e&&e.name==='AbortError'){ST.carregando='';return}ST.erro=e.message||'Não foi possível gerar agora.'}
  ST.carregando='';repinta();try{d.querySelector('.ca-root')?.scrollIntoView({block:'start'})}catch(_){}}
 async function expandirMapaRamo(m,ri,si){
@@ -47999,12 +48374,13 @@ async function expandirMapaRamo(m,ri,si){
  const exist=(Array.isArray(r[3])?r[3]:[]).map(x=>x[0]);
  ST.erro='';ST.carregando='Expandindo novas linhas em "'+(sub||r[0])+'"…';repinta();
  try{
-  const at=await token(),c=typeof cfg==='function'?cfg():null;if(!c)throw Error('Configure o acesso à conta.');
+  const at=await token();
   ctrl?.abort();ctrl=new AbortController();
   let novos=[];
-  const res=await fetch(c.url+'/functions/v1/conhecimento-ia',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+at},
-   body:JSON.stringify({acao:'expandir_mapa',tema:m.titulo,ramo:r[0],subtopico:sub,nivel:m.nivel||ST.nivel,existentes:exist}),
-   signal:AbortSignal.any?AbortSignal.any([ctrl.signal,AbortSignal.timeout(40000)]):ctrl.signal});
+  const trechos=await trechosEstudo({tema:m.titulo+' '+r[0]+' '+sub});
+  const res=await fetch(MATERIAL,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+at},
+   body:JSON.stringify({acao:'expandir_mapa',tema:m.titulo,ramo:r[0],subtopico:sub,nivel:m.nivel||ST.nivel,existentes:exist,trechos}),
+   signal:AbortSignal.any?AbortSignal.any([ctrl.signal,AbortSignal.timeout(65000)]):ctrl.signal});
   const j=await res.json().catch(()=>({}));
   if(res.ok&&Array.isArray(j.itens)&&j.itens.length){
    novos=j.itens.map(x=>[txt(x.nome||x.titulo,50),txt(x.definicao||x.explicacao,240)]).filter(x=>x[0]);
@@ -48028,17 +48404,28 @@ async function expandirMapaRamo(m,ri,si){
  ST.carregando='';repinta();
 }
 d.addEventListener('click',async e=>{
- const b=e.target.closest&&e.target.closest('[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-expand-map],[data-cp-aurea],[data-cp-exp],[data-cp-png],[data-cp-link]');
+ const b=e.target.closest&&e.target.closest('[data-ac-trilha],[data-ac-aula],[data-ac-voltar],[data-ac-concluir],[data-ac-gerar],[data-cp-modo],[data-cp-salvar-publicacao],[data-cp-copiar-publicacao],[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-expand-map],[data-cp-aurea],[data-cp-exp],[data-cp-png],[data-cp-link]');
  if(!b)return;const pub=!!b.closest('.cp-publico');if(!pub&&!['econ','estd'].includes(esv()))return;
  const ds=b.dataset,m=pub?w.__cpPublico:ST.material,voltar=esv()==='econ'?'pratica':'estd';
  const rp=()=>pub?pintaPublico():repinta();
  try{
+  if(!pub&&esv()==='estd'&&ST.secao==='academia'&&!ST.material&&w.DiarioAcademiaMercado){
+   const A=w.DiarioAcademiaMercado;
+   if(ds.acTrilha){ST.academia.trilha=ds.acTrilha;ST.academia.aula=null;rp();return}
+   if(ds.acAula){const a=A.get(ds.acAula);if(a){ST.academia.aula=a.id;ST.academia.trilha=a.trilha;rp()}return}
+   if(ds.acVoltar){ST.academia.aula=null;rp();return}
+   if(ds.acConcluir){if(!A.marcar(owner(),ds.acConcluir))ST.erro='Não foi possível guardar o progresso neste aparelho.';rp();return}
+   if(ds.acGerar){const a=A.get(ds.acId);if(!a||ST.carregando)return;return executar({tipo:'estudio',nivel:ST.nivel,tema:a.titulo,entrada:A.entrada(a),formato:ST.formato,modo:ds.acGerar==='publicacao'?'publicacao':'estudo'},'estd')}
+  }
+  if(ds.cpModo){ST.modo=ds.cpModo==='publicacao'?'publicacao':'estudo';d.querySelectorAll('[data-cp-modo]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b))});const btn=d.querySelector('[data-cp-gerar]');if(btn)btn.textContent=ST.modo==='publicacao'?'Criar publicação':'Criar material';return}
+  if(ds.cpSalvarPublicacao&&m&&!pub){m.publicacao=String(d.querySelector('[data-cp-ed-publicacao]')?.value||'').trim().slice(0,6000);await salvarMaterial(m);rp();return}
+  if(ds.cpCopiarPublicacao&&m&&!pub){const texto=String(d.querySelector('[data-cp-ed-publicacao]')?.value||m.publicacao||'').trim();if(texto)await navigator.clipboard.writeText(texto);return}
   if(ds.cpNivel){ST.nivel=ds.cpNivel;rp();return}
-  if(ds.cpSecao){ST.secao=ds.cpSecao;ST.erro='';rp();return}
+  if(ds.cpSecao){ST.secao=ds.cpSecao;if(ST.secao==='livros')ST.obras=null;ST.erro='';rp();return}
   if(ds.cpExemplo){const t=d.querySelector('[data-cp-pergunta]');if(t)t.value=ds.cpExemplo;return}
   if(ds.cpFormato){ST.formato=ds.cpFormato;d.querySelectorAll('[data-cp-formato]').forEach(x=>x.classList.toggle('on',x===b));return}
   if(ds.cpGerar){const q=(d.querySelector('[data-cp-pergunta]')?.value||'').trim();if(q.length<3&&!ST.imagem){ST.erro='Escreva uma pergunta, cole um texto ou anexe uma imagem.';rp();return}
-   const img=ST.imagem;ST.imagem=null;return executar({tipo:'estudio',nivel:ST.nivel,tema:(q||'Explique a imagem anexada').length<=400?(q||'Explique a imagem anexada'):q.slice(0,120),entrada:q.length>400?q:'',formato:ST.formato,...(img?{imagem:img}:{})},'estd')}
+   const img=ST.imagem;ST.imagem=null;return executar({tipo:'estudio',nivel:ST.nivel,tema:(q||'Explique a imagem anexada').length<=400?(q||'Explique a imagem anexada'):q.slice(0,120),entrada:q.length>400?q:'',formato:ST.formato,modo:ST.modo,...(img?{imagem:img}:{})},'estd')}
   if(ds.cpTirarImg){ST.imagem=null;rp();return}
   if(ds.cpEvento!=null){const ev=ST._evs&&ST._evs[Number(ds.cpEvento)];if(!ev)return;const f=fase(ev);
    const ent=['Evento: '+ev.t+(ev.orig?' ('+ev.orig+')':''),'País: '+(ev.p||''),'Data e hora (Brasília): '+hora(ev.em),ev.per?'Período: '+ev.per:'',ev.proj?'Projeção: '+ev.proj:'',ev.ant?'Anterior: '+ev.ant:'',valorEvento(ev)?'Divulgado: '+valorEvento(ev):'Ainda não divulgado.','Momento atual: '+({antes:'antes da divulgação',durante:'logo após a divulgação',depois:'depois da divulgação'})[f]+'.'].filter(Boolean).join('\n');
@@ -48050,9 +48437,9 @@ d.addEventListener('click',async e=>{
   if(ds.cpSumSalvar!=null){const o=ST.obras&&ST.obras[Number(ds.cpSumSalvar)];if(!o)return;const v=(d.querySelector('[data-cp-sum="'+ds.cpSumSalvar+'"]')?.value||'');
    const caps=[...new Set(v.split(/\n+/).map(x=>txt(x,160)).filter(Boolean))].slice(0,80);const S=sumarios();if(caps.length)S[o.titulo_obra]=caps;else delete S[o.titulo_obra];w.CentralAprendizado.grava();rp();return}
   if(ds.cpCap){const [oi,ci]=ds.cpCap.split(':').map(Number),o=ST.obras&&ST.obras[oi],c=o&&(sumarios()[o.titulo_obra]||[])[ci];if(!c)return;
-   return executar({tipo:'livro',nivel:ST.nivel,tema:c,obra:o.titulo_obra},'estd')}
+   return executar({tipo:'livro',nivel:ST.nivel,tema:c,obra:o.titulo_obra,obra_id:o.obra_id},'estd')}
   if(ds.cpObra!=null){const o=ST.obras&&ST.obras[Number(ds.cpObra)];if(!o)return;const top=(d.querySelector('[data-cp-topico="'+ds.cpObra+'"]')?.value||'').trim();
-   return executar({tipo:'livro',nivel:ST.nivel,tema:top||('Visão geral de '+o.titulo_obra),obra:o.titulo_obra},'estd')}
+   return executar({tipo:'livro',nivel:ST.nivel,tema:top||('Visão geral de '+o.titulo_obra),obra:o.titulo_obra,obra_id:o.obra_id},'estd')}
   if(ds.cpAbrir){ST.carregando='Abrindo…';rp();const mm=await abrirMaterial(ds.cpAbrir);ST.material=mm;ST.voltar='estd';ST.aba='resumo';ST.slide=0;ST.carregando='';rp();return}
   if(ds.cpRemover){if(!confirm('Remover este material da sua biblioteca?'))return;await removerMaterial(ds.cpRemover);rp();return}
   if(ds.cpFav){const it=ST.indice.itens.find(i=>i.id===ds.cpFav);if(it){it.fav=!it.fav;await salvarIndice()}rp();return}
