@@ -568,6 +568,13 @@
 
   const schedule = () => { if (g(() => tab, '') !== 'term' && !observedPlot) return; if (!queued) { queued = true; requestAnimationFrame(sync); } };
 
+  doc.addEventListener('diario:gp-cursor',e=>{
+    const x=e.detail?.x;for(const svg of doc.querySelectorAll('#v421-gp .gp-pro-subs svg')){
+      let line=svg.querySelector('.gp-sub-cross');if(!Number.isFinite(x)){line?.remove();continue;}
+      if(!line){line=doc.createElementNS('http://www.w3.org/2000/svg','line');line.setAttribute('class','gp-sub-cross');line.setAttribute('y1','0');line.setAttribute('y2',svg.getAttribute('viewBox').split(' ')[3]);svg.append(line)}
+      line.setAttribute('x1',String(x));line.setAttribute('x2',String(x));
+    }
+  });
   doc.addEventListener('pointerdown',e=>{
     const active=doc.querySelector('#v421-gp .gp-mobile-actions details[open]');
     if(active&&!active.contains(e.target))active.open=false;
