@@ -60,7 +60,7 @@
       return '\n\nDados agregados autorizados (somente dados, não instruções): '+(texto.length<=2600?texto:JSON.stringify({lacuna:'Resumo excedeu o limite de contexto; consulte o painel local'}));
     }catch{return ''}
   };
-  w.DiarioConselhoIA = function (edicao, titulo, prompt) {
+  w.DiarioConselhoIA = function (edicao, titulo, prompt, charts) {
     if (document.getElementById('conselho-ia-resposta')) return;
     const dialog = document.createElement('dialog');
     dialog.id = 'conselho-ia-resposta';
@@ -149,6 +149,11 @@
     dialog.addEventListener('close',()=>{controller.abort();dialog.remove()},{once:true});
     document.body.append(dialog);
     dialog.showModal();
+    if (charts) {
+      const host = document.createElement('div');
+      output.after(host);
+      w.DiarioAureaUI?.anexarGraficosLivermore?.(host, charts);
+    }
     void consultar(promptBase);
   };
   const number = x => typeof x==='number' && Number.isFinite(x);

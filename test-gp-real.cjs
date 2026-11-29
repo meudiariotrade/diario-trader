@@ -217,6 +217,19 @@ async function run(){
  w.DiarioTerminalGpPaineis.sync();
  assert.equal(w.DIARIO_GP421.indicatorData().interval,'5m');
  assert(root.querySelector('.gp-pro-subs svg[aria-label="OBV"]'),'OBV também no intradiário com candles disponíveis');
+ w.eval(fs.readFileSync('src/analysis/tecnico-engine.js','utf8'));
+ w.eval(fs.readFileSync('src/analysis/livermore-graficos.js','utf8'));
+ let conselho;
+ w.DiarioConselhoIA=(...args)=>{conselho=args};
+ root.querySelector('[data-gpp-topside="aurea"]').click();
+ root.querySelector('[data-gpp-ask="livermore"]').click();
+ assert.equal(conselho[0],'livermore');
+ assert.match(conselho[1],/IBOV · 5m/);
+ assert.match(conselho[2],/Cenário Vendedor/);
+ assert.equal(conselho[3].central.preco,w.DIARIO_GP421.indicatorData().history.at(-1)[4]);
+ assert.equal(conselho[3].style,'line');
+ assert.equal(Object.keys(conselho[3].central.principal.structure.fractality).length,0);
+
  w.DiarioTerminalGpPaineis.sync();
  assert.equal(root.querySelectorAll('.gp-pro-stage').length,1);
  // Desenhos no próprio SVG, com persistência por ativo e período.
