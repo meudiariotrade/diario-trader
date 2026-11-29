@@ -83,6 +83,7 @@
  }
  function roda(code){
   fechaMenu();
+  if(root.TerminalCommandPolicy?.openGraph?.(code))return true;
   const view=typeof code==='string'?(code.startsWith('@workspace:')?code.slice(11):/^WMAP$/i.test(code.trim())?'macro':null):null;
   if(view&&root.TRM?.openProWorkspace?.(view)){agenda();return true}
   if(typeof code==='string'&&code.startsWith('@mode:')){
