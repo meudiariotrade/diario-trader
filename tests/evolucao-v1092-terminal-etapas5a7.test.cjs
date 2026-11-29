@@ -82,3 +82,16 @@ test('v1092 Etapas 5-7: entrega todos os 13 templates operacionais e integraçã
   assert.match(read('src/service-worker.js'), /"terminal-gp-paineis\.js"/);
   assert.match(read('src/app-theme.css'), /#v421-gp \.gp-pro-stage\.has-side \.gp-pro-sidehost/);
 });
+
+test('v1128: volume mantém unidade e OBV não transforma lacuna em zero',()=>{
+ const {volumePresentation,computeObv,computeRsi,fmtVol}=loadGpPaineis().api;
+ const bars=[[1,40,41,39,40,100],[2,40,44,40,43,120],[3,43,43,41,42,90],[4,42,43,41,42,70]];
+ assert.deepEqual(Array.from(volumePresentation(bars,{}).vals),[100,120,90,70]);
+ assert.equal(volumePresentation(bars,{}).title,'Volume');
+ assert.deepEqual(Array.from(volumePresentation(bars,{volume:{kind:'quote',currency:'USD'},volumeValues:[100,120,90,70]}).vals),[100,120,90,70]);
+ assert.equal(volumePresentation(bars,{volume:{kind:'estimate',currency:'BRL'},volumeValues:[4000,5160,3780,2940]}).estimated,true);
+ assert.deepEqual(Array.from(computeObv(bars)),[0,120,30,30]);
+ assert.deepEqual(Array.from(computeObv([bars[0],[2,40,44,40,43,null]])),[null,null]);
+ assert.equal(computeRsi(Array.from({length:20},(_,i)=>[i,1,1,1,i+1,1])).at(-1),100);
+ assert.equal(fmtVol(null),'—');assert.equal(fmtVol(0.25),'0,25');assert.match(fmtVol(2596350836173906),/T$/);
+});
