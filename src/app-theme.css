@@ -8395,3 +8395,80 @@ html[data-v427-tema=claro] body.trmon #app .trm #bbg-wsbar .bbg-saved{background
  #v421-gp .gp-mobile-full{display:inline-flex;align-items:center;justify-content:center}
  #v421-gp .gp-mobile-drawer>summary:focus-visible,#v421-gp .gp-mobile-full:focus-visible{outline:2px solid #D4A017;outline-offset:-2px}
 }
+
+/* v1107: estação gráfica compacta, tema claro e escuro, mesmos controles e dados. */
+html body.trmon.tpro-clean-chrome #app #v421-gp{--gp-surface:#0D121A;--gp-border:#29313D;--gp-text:#E2E8F0;--gp-muted2:#98A3B2;--gp-accent:#D4A64A;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+html[data-v427-tema=claro] body.trmon.tpro-clean-chrome #app #v421-gp{--gp-surface:#F8FAFC;--gp-border:#D9E1EB;--gp-text:#17212E;--gp-muted2:#667587;--gp-accent:#996B15}
+html body.trmon.tpro-clean-chrome #app #v421-gp :is(button,select,input,.gp-hdr,.gp-l1,.gp-l2,.gp-ax,.gp-scard,.gp-ctx-tabs){font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;letter-spacing:0!important}
+html body.trmon.tpro-clean-chrome #app #v421-gp :is(.gp-bg){fill:var(--gp-surface)!important}
+html body.trmon.tpro-clean-chrome #app #v421-gp .gp-g{stroke:var(--gp-border)!important;stroke-dasharray:none!important;opacity:.55}
+html body.trmon.tpro-clean-chrome #app #v421-gp .gp-frame{stroke:var(--gp-border)!important}
+html body.trmon.tpro-clean-chrome #app #v421-gp .gp-ax{fill:var(--gp-muted2)!important;font-size:11px!important}
+html body.trmon.tpro-clean-chrome #app #v421-gp .gp-ma{stroke-dasharray:none!important}
+#v421-gp .gp-mobile-dock{display:none}
+@media(min-width:861px){
+ html:root body.trmon.tpro-clean-chrome #app#app .trm[data-bbg-workspace="gp"] #bbg-keys .bbg-categories{display:contents}
+ html:root body.trmon.tpro-clean-chrome #app#app .trm[data-bbg-workspace="gp"] #bbg-keys .bbg-category-toggle{display:none!important}
+ html:root body.trmon.tpro-clean-chrome #app#app #v421-gp{margin:0!important;padding:0!important;border-radius:4px!important}
+ html:root body.trmon.tpro-clean-chrome #app#app #v421-gp :is(.gp-bar1,.gp-bar2,.gp-pro-bar){padding:3px 6px!important;gap:4px!important;min-height:30px!important}
+ html:root body.trmon.tpro-clean-chrome #app#app #v421-gp :is(.gp-bar1,.gp-bar2,.gp-pro-bar) :is(button,select){min-height:28px!important;height:28px!important;font-size:11px!important}
+ html body.trmon.tpro-clean-chrome #app#app #v421-gp .gp-desktop-more{background:var(--gp-surface);color:var(--gp-text);border-bottom:1px solid var(--gp-border);padding:0 6px}
+ #v421-gp .gp-desktop-more>summary{min-height:26px;display:flex;align-items:center;cursor:pointer;font:600 11px system-ui;color:var(--gp-accent)}
+ html:root:root body.trmon.tpro-clean-chrome #app#app #v421-gp .gp-desktop-more[open] :is(.gp-bar3,.gp-navigation){display:flex!important;flex-wrap:wrap;gap:4px;padding:4px 0!important}
+ html body.trmon #app #v421-gp .gp-desktop-more:not([open])>:not(summary){display:none!important}
+ html:root body.trmon.tpro-clean-chrome #app#app #v421-gp .gp-pro-tools{width:38px;flex:0 0 38px;padding:4px 2px}
+ html:root body.trmon.tpro-clean-chrome #app#app #v421-gp .gp-pro-stage.has-side .gp-pro-sidehost{flex:0 0 var(--gp-side-width,290px);width:var(--gp-side-width,290px);max-width:32%;padding:4px;overflow:auto}
+ #v421-gp .gp-side-extra .gp-scard-body{max-height:175px;overflow:auto}
+ #v421-gp .gp-side-extra .gp-scard-tit{margin:0;padding:6px 8px;color:var(--gp-accent);border-bottom:1px solid var(--gp-border)}
+ #v421-gp .gp-side-extra .gp-news-scroll{max-height:130px}
+ #v421-gp .gp-ctx-side{gap:4px}
+ #v421-gp .gp-ctx-bbody{padding:6px 8px}
+ #v421-gp .gp-ctx-bbar .gp-ctx-tabs button{min-height:30px;font-size:11px}
+}
+@media(max-width:860px){
+ html:root:root body.trmon.tpro-mobile #ctx-barra{display:none!important;visibility:hidden!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp{position:relative;display:flex!important;flex-direction:column;min-width:0;overflow:visible!important;background:var(--gp-surface);color:var(--gp-text)}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-controls{order:-2;background:var(--gp-surface)!important;border-bottom:1px solid var(--gp-border)}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-head{order:-1;padding:0!important;background:var(--gp-surface)!important;min-height:0!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-head .gp-l1{display:none!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-head .gp-l2{padding:3px 6px!important;font:500 10px system-ui!important;min-height:0!important;gap:5px!important;white-space:nowrap;overflow:auto;scrollbar-width:none}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-head .gp-hdr{padding:0!important;margin:0!important;min-height:0!important;background:transparent!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-primary{min-height:46px;gap:8px;padding:4px 8px;border-bottom:1px solid var(--gp-border)}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-primary .gp-a{flex:1;min-width:0;max-width:60%;margin:0!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-primary select{width:100%;border:0!important;box-shadow:none!important;background:transparent!important;color:var(--gp-text)!important;font:650 16px system-ui!important;min-height:38px!important;padding:0 2px!important}
+ #v421-gp .gp-mobile-quote{margin-left:auto;text-align:right;white-space:nowrap;line-height:1.15}
+ #v421-gp .gp-mobile-quote b{font:700 18px system-ui;color:var(--gp-text)}
+ #v421-gp .gp-mobile-quote small{display:block;font:600 11px system-ui}
+ #v421-gp .gp-mobile-quote .up{color:#19B88C}#v421-gp .gp-mobile-quote .dn{color:#EF6468}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions{display:flex;flex-wrap:nowrap;gap:1px;padding:0 4px;min-height:43px;overflow:visible}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions>.gp-per{display:flex!important;flex:1 1 0;min-width:0;overflow-x:auto;scrollbar-width:none;gap:1px;white-space:nowrap;background:none;border:0;margin:0!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions>.gp-per button{flex:none;min-height:36px!important;padding:0 6px!important;font:600 11px system-ui!important;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--gp-text)}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions>.gp-per button.on{color:var(--gp-accent);background:#D4A64A22;border-color:var(--gp-accent)}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-drawer{flex:0 0 31px!important;position:static;min-width:0}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-drawer>summary{display:grid;place-items:center;min-height:42px!important;padding:0!important;list-style:none;color:var(--gp-text);border:0!important}
+ #v421-gp .gp-mobile-drawer>summary::marker{content:""}
+ #v421-gp .gp-mobile-drawer>summary::before,#v421-gp .gp-mobile-drawer>summary::after{display:none!important;content:none!important}
+ #v421-gp .gp-mobile-drawer>summary>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-drawer[open]>summary{color:var(--gp-accent)}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-drawer[open]>:not(summary){position:relative;width:100%!important;max-width:none!important;display:flex!important;flex-wrap:wrap!important;background:var(--gp-surface);border:0!important;padding:4px!important;box-sizing:border-box}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-actions:has(details[open]){flex-wrap:wrap}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-drawer[open]{flex:1 1 100%!important;order:2}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-full{flex:0 0 32px;min-width:32px!important;min-height:42px!important;color:var(--gp-text)}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-plot{height:clamp(250px,37dvh,460px)!important;min-height:250px!important;max-height:none!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-svg{height:100%!important;min-height:0!important}
+ html:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-pro-main{width:100%;min-width:0;overflow:visible!important}
+ #v421-gp .gp-pro-subs .gp-sub-card{height:60px!important;min-height:0!important}
+ #v421-gp .gp-mobile-dock{display:flex;justify-content:space-evenly;align-items:center;gap:4px;position:sticky;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:20;background:var(--gp-surface);border:1px solid var(--gp-border);border-radius:14px 14px 0 0;padding:10px 4px 2px;min-height:40px}
+ #v421-gp .gp-mobile-dock::before{content:"";position:absolute;top:5px;left:calc(50% - 17px);width:34px;height:4px;border-radius:3px;background:var(--gp-muted2)}
+ #v421-gp .gp-mobile-dock button{display:flex;align-items:center;justify-content:center;gap:3px;background:none;border:0;color:var(--gp-text);min-height:38px;font:600 11px system-ui}
+ #v421-gp .gp-mobile-dock button[aria-expanded="true"]{color:var(--gp-accent)}
+ #v421-gp:not([data-gp-sheet="context"]) .gp-pro-bothost{display:none!important}
+ #v421-gp[data-gp-sheet="context"] .gp-pro-bothost,#v421-gp[data-gp-sheet="news"] .gp-pro-sidehost{position:fixed!important;inset:auto 0 calc(120px + env(safe-area-inset-bottom,0px))!important;width:100%!important;max-width:none!important;max-height:45dvh;overflow:auto!important;z-index:60;background:var(--gp-surface);border:1px solid var(--gp-border);border-radius:14px 14px 0 0;box-sizing:border-box}
+ #v421-gp .gp-ctx-bbar .gp-ctx-tabs{overflow-x:auto;scrollbar-width:none}
+ #v421-gp .gp-ctx-bbar .gp-ctx-tabs button{min-height:36px;white-space:nowrap}
+ .ti539-palette-dialog .ti539-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .ti539-palette-dialog .ti539-group{border:1px solid #303744;border-radius:8px;padding:4px}
+ .ti539-palette-dialog .ti539-row{grid-template-columns:minmax(0,1fr) auto;gap:2px;font-size:11px;line-height:1.25}
+ .ti539-palette-dialog .ti539-number{display:none}
+ .ti539-palette-dialog .ti539-code{font-size:9px}
+}
