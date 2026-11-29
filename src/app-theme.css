@@ -8965,3 +8965,47 @@ html:root body #app[data-tela="imposto"] h2{
 #v421-gp .gp-fib-config[open]{display:grid;gap:4px;flex:1 1 100%}
 #v421-gp .gp-drawing-status:not([hidden]){flex-wrap:wrap}
 #v421-gp .gp-fib-config input{width:100%;max-width:100%;box-sizing:border-box;color:inherit;background:var(--gp-surface,#111720);border:1px solid #4b5563;padding:6px}
+
+/* v1129 — Figma Desktop 1536×864, layout real do Gráfico Pro.
+   Escopo exclusivo desktop; preserva a estrutura e controles existentes. */
+#v421-gp .gp-guide-settings{position:relative;flex:0 0 auto;color:var(--gp-text,#E5EAF0)}
+#v421-gp .gp-guide-settings>summary{cursor:pointer;font:600 11px system-ui;padding:6px 8px;border:1px solid var(--gp-border,#293442);border-radius:4px;white-space:nowrap}
+#v421-gp .gp-guide-settings[open]>.gp-guide-options{display:grid;gap:4px;padding:6px;background:var(--gp-surface,#101720);border:1px solid var(--gp-border,#293442);border-radius:5px}
+#v421-gp .gp-guide-options button{text-align:left;white-space:normal}
+@media(min-width:861px){
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp{
+  --gp-desktop-panel:#101720;--gp-desktop-border:#293442;--gp-desktop-bg:#0A0E14;--gp-desktop-fg:#E5EAF0;--gp-desktop-muted:#9AA9B9;--gp-desktop-gold:#D8B460;
+  background:var(--gp-desktop-bg)!important;border:1px solid var(--gp-desktop-border)!important;border-radius:5px!important;min-width:0;font-family:Inter,system-ui,sans-serif!important;
+ }
+ html[data-v427-tema="claro"]:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp{
+  --gp-desktop-panel:#fff;--gp-desktop-border:#D8DEE6;--gp-desktop-bg:#EDF0F4;--gp-desktop-fg:#192431;--gp-desktop-muted:#657386;--gp-desktop-gold:#A47A28;
+ }
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-pro-stage{gap:5px;padding:4px;box-sizing:border-box;align-items:stretch}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-pro-main{border:1px solid var(--gp-desktop-border);border-radius:5px;background:var(--gp-desktop-panel);gap:0}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp:not(.gp-full) .gp-plot{height:clamp(250px,40vh,630px)!important;min-height:250px!important;max-height:none!important}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-pro-tools{background:var(--gp-desktop-panel)!important;border:1px solid var(--gp-desktop-border)!important;border-radius:5px;width:40px;flex:0 0 40px;gap:3px;padding:4px 2px;box-sizing:border-box}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-pro-tools>button{width:32px;height:30px;min-height:30px;color:var(--gp-desktop-fg);background:transparent;border-color:transparent}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-pro-tools>button.on{background:color-mix(in srgb,var(--gp-desktop-gold) 15%,transparent);color:var(--gp-desktop-gold);border-color:var(--gp-desktop-gold)}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-pro-subs{gap:0;padding:0!important}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-sub-card{height:clamp(52px,8.7vh,84px);background:var(--gp-desktop-panel);border:0;border-top:1px solid var(--gp-desktop-border);border-radius:0}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-pro-stage.has-side .gp-pro-sidehost{flex:0 0 var(--gp-side-width,360px);width:var(--gp-side-width,360px);max-width:29%;padding:0!important;border:0;background:transparent;overflow:auto}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-side-single{gap:5px;background:transparent}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-side-single .gp-scard{border:1px solid var(--gp-desktop-border);border-radius:5px;background:var(--gp-desktop-panel);color:var(--gp-desktop-fg);overflow:hidden}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-side-single .gp-scard-body{padding:4px 7px;max-height:clamp(115px,23vh,230px);overflow:auto}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp :is(.gp-side-head,.gp-ctx-tabs,.gp-ctx-bbar,.gp-pro-bar,.gp-desktop-more){background:var(--gp-desktop-panel)!important;border-color:var(--gp-desktop-border)!important;color:var(--gp-desktop-fg)}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-ctx-tabs button{border:0;border-radius:0;color:var(--gp-desktop-muted);font-size:11px}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-ctx-tabs button.on{color:var(--gp-desktop-gold);border-bottom:2px solid var(--gp-desktop-gold);background:transparent}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-mon-tbl{font-size:12px;font-variant-numeric:tabular-nums}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-mon-tbl td{padding:4px 5px;border-bottom:1px solid var(--gp-desktop-border)}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-mon-tbl tr.on{background:color-mix(in srgb,var(--gp-desktop-gold) 15%,transparent)}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-news-it{background:transparent;border:0;border-bottom:1px solid var(--gp-desktop-border);margin:0;padding:6px 2px}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-news-it a{color:var(--gp-desktop-fg);font:600 11.5px/1.35 Inter,system-ui,sans-serif}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-ctx-bottom{margin-top:5px;background:var(--gp-desktop-panel);border:1px solid var(--gp-desktop-border);border-radius:5px}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-bot-strip{gap:8px;align-items:center;font-variant-numeric:tabular-nums}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-bot-strip>div{flex:1 1 75px;min-width:65px}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-guide-settings[open]>.gp-guide-options{position:absolute;top:100%;right:0;width:170px;z-index:50;box-shadow:0 6px 20px #0004}
+ html:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp .gp-pro-bar{overflow:visible!important;position:relative;z-index:5}
+}
+@media(min-width:861px){
+ html.terminal-window:root:root body.trmon.tpro-clean-chrome:not(.tpro-mobile)[data-t428="GP"] #app#app #v421-gp:not(.gp-full) .gp-plot{flex:1 0 220px;height:auto!important;min-height:220px!important}
+}
