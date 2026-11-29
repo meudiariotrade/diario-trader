@@ -8378,3 +8378,20 @@ html[data-v427-tema=claro] body.trmon #app .trm #bbg-wsbar .bbg-saved{background
 #v421-gp .gp-drawing-status:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px}
 #v421-gp .gp-drawing-status button{min-height:32px;background:transparent;border:1px solid #D4A017;color:inherit;border-radius:4px;padding:3px 8px}
 @media(max-width:860px){#v421-gp .gp-drawing-status button{min-height:40px}}
+
+/* v1105 — ações gráficas compactas sem duplicação de comandos. */
+@media(min-width:861px){
+ html body.trmon #app #bbg-keys .bbg-categories{display:contents}
+ html body.trmon #app #bbg-keys .bbg-category-toggle{display:none!important}
+ html body.trmon #app .trm[data-bbg-workspace="gp"] #bbg-keys .bbg-category-toggle{display:inline-flex!important;align-items:center;gap:4px}
+ html body.trmon #app .trm[data-bbg-workspace="gp"] #bbg-keys .bbg-category-toggle[aria-expanded="false"]+.bbg-categories{display:none}
+ html body.trmon #app #bbg-keys .bbg-category-toggle::after{content:"";display:block;width:5px;height:5px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg);margin:0 3px 3px}
+ html body.trmon #app #bbg-keys .bbg-category-toggle[aria-expanded="true"]::after{transform:rotate(225deg);margin:3px 3px 0}
+}
+@media(max-width:860px){
+ #v421-gp .gp-mobile-drawer>summary{flex-direction:column;gap:3px;min-height:48px;font-size:10px;line-height:1.2}
+ #v421-gp .gp-mobile-drawer>summary svg{flex:none}
+ #v421-gp .gp-mobile-drawer[open]>summary{border-bottom:1px solid #D4A017}
+ #v421-gp .gp-mobile-full{display:inline-flex;align-items:center;justify-content:center}
+ #v421-gp .gp-mobile-drawer>summary:focus-visible,#v421-gp .gp-mobile-full:focus-visible{outline:2px solid #D4A017;outline-offset:-2px}
+}
