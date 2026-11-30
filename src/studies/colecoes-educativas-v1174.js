@@ -33,9 +33,7 @@ function montar(m,tipo='aula'){
  }else if(tipo==='exercicios'){
   const quiz=arr(m.quiz).filter(q=>Array.isArray(q)&&txt(q[0])&&Array.isArray(q[1])&&q[1].length>=2&&q[1].every(a=>txt(a))&&Number.isInteger(q[2])&&q[2]>=0&&q[2]<q[1].length).slice(0,6);
   if(quiz.length)quiz.forEach((q,i)=>{
-   add('Exercício '+(i+1),q[0],q[1].slice(0,3).map((a,j)=>[String.fromCharCode(65+j),a]),q[1].length>3?'As demais alternativas constam no material completo.':'');
-   // A pergunta conserva todas as alternativas, inclusive D/E, no resumo quando necessário.
-   const last=out.at(-1);if(q[1].length>3){last.material.resumo=q[0]+' '+q[1].map((a,j)=>String.fromCharCode(65+j)+') '+a).join(' · ');last.material.conceitos=[];last.material.observar=[]}
+   add('Exercício '+(i+1),q[0],q[1].map((a,j)=>[String.fromCharCode(65+j),a]));
    add('Resposta '+(i+1),String.fromCharCode(65+q[2])+') '+q[1][q[2]],txt(q[3])?[['Explicação',q[3]]]:[]);
   });
   else arr(m.flash).slice(0,6).forEach((f,i)=>{if(Array.isArray(f)&&txt(f[0])&&txt(f[1])){add('Pergunta '+(i+1),f[0]);add('Resposta '+(i+1),f[1])}});
@@ -43,11 +41,11 @@ function montar(m,tipo='aula'){
   const re=tipo==='erros'?/\b(erros?|armadilhas?|equivocos?|enganos?)\b/:/\b(mitos?|verdades?|fatos ou ficcao)\b/;
   for(const s of arr(m.slides).filter(s=>s&&(re.test(norm(s.titulo))||(tipo==='erros'&&s.layout==='armadilhas'))).slice(0,12))slideCard(s);
  }
- return out.slice(0,13).map((x,i,a)=>({...x,numero:i+1,total:a.length}));
+ return out.slice(0,13).map((x,i,a)=>({...x,numero:i+1,total:a.length,estiloBase:w.DiarioCardsEducativos?.selecionarEstilo(m)||'didatico'}));
 }
 function render(item,fmt='retrato',doc=w.document,estilo='auto',config={}){
  if(!item||!Object.hasOwn(FORMATOS,fmt))throw Error('Card ou formato inválido.');
- return w.DiarioCardsEducativos.canvas(item.material,fmt,doc,estilo,null,{...config,sequencia:item.numero+'/'+item.total,resumoCompleto:true});
+ return w.DiarioCardsEducativos.canvas(item.material,fmt,doc,estilo==='auto'?item.estiloBase:estilo,null,{...config,sequencia:item.numero+'/'+item.total,resumoCompleto:true});
 }
 const CRC_TABLE=Uint32Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):c>>>1;return c>>>0});
 function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=CRC_TABLE[(c^b)&255]^(c>>>8);return(c^0xffffffff)>>>0}
