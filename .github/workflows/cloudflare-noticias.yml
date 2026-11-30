@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
     paths:
+      - 'cloudflare/diario-noticias/macro-gerado.mjs'
+      - 'scripts/gerar-worker-macro.cjs'
+      - 'tests/cvm-teses-eua-v1167.test.cjs'
       - 'cloudflare/diario-noticias/producao-snapshot-v894.mjs'
       - 'cloudflare/diario-noticias/pesquisa-v999.mjs'
       - 'supabase/functions/pesquisa/**'
@@ -57,6 +60,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: node --check cloudflare/diario-noticias/macro-gerado.mjs
+      - run: node --test tests/cvm-teses-eua-v1167.test.cjs tests/research-teses-quant-v1122.test.cjs
+      - run: node scripts/gerar-worker-macro.cjs && git diff --exit-code -- cloudflare/diario-noticias/macro-gerado.mjs
       - run: node --check cloudflare/diario-noticias/producao-snapshot-v894.mjs
       - run: node --check cloudflare/diario-noticias/finnhub-v940.mjs
       - run: node --check cloudflare/diario-noticias/cotacoes-v954.mjs
