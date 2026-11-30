@@ -39,6 +39,7 @@ test('Worker usa a Cboe pública quando não há feed configurado',()=>{
  assert.doesNotMatch(b,/if\(!t\.EWZ_OPTIONS_URL\)/);
  assert.doesNotMatch(b,/if\(!e\.EWZ_OPTIONS_URL\|\|/);
  assert.match(b,/atraso_min:e\.EWZ_OPTIONS_URL\?null:15/);
+ assert.match(b,/redirect:cb\?"follow":"manual"/,'a Cboe responde com 307: segue o redirecionamento só dentro da Cboe');
 });
 test('navegação: grade em Research › Opções e Fluxo EWZ no Mercado',()=>{
  const an=fs.readFileSync('src/analysis/analises.js','utf8'),core=fs.readFileSync('src/domains/core/18-carteira-e-exportacoes.js','utf8'),ap=fs.readFileSync('src/domains/layers/03-apresentacao.js','utf8');
