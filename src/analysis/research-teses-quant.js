@@ -1094,7 +1094,9 @@ function rebalancearCarteiraUS(usRows,opts={}){
    preco:px,
    justo:N(r.justo)??(graham?R(graham,2):null),
    dy,
-   liquidez:N(r.liquidez_diaria_usd??r.liquidez_diaria_brl??r.liquidez)||50e6
+   div_liq_ebitda:N(r.net_debt_ebitda??r.div_liq_ebitda),
+   g1:N(r.eps_growth_yoy??r.g1),
+   liquidez:N(r.avg_daily_volume_usd??r.liquidez_diaria_usd??r.liquidez)
   };
  });
 
