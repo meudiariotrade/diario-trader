@@ -149,7 +149,7 @@ async function receive(asset,tf,signal){
 const active=()=>current&&d.querySelector('#an-root [data-tech-root="'+current+'"]');
 function render(){
  if(!current||!active()||typeof tab!=='undefined'&&tab!=='analises')return;
- const root=d.getElementById('an-root');if(root){root.outerHTML=w.DiarioAnalises.view();}
+ const root=d.getElementById('an-root');if(root){w.DiarioScrollAbas?.capture(root);root.outerHTML=w.DiarioAnalises.view();w.DiarioScrollAbas?.restore(d.getElementById('an-root'))}
 }
 function side(r,s){
  if(s.dir==='buy')return ['buy',r.buy];

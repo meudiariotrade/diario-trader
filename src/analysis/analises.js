@@ -8,7 +8,7 @@
  // v621: logos circulares (AssetLogo) e carteira automática
  const logos=(tks,tam)=>(Array.isArray(tks)?tks:[]).slice(0,4).map(t=>{try{return w.DiarioLogos?w.DiarioLogos.html(t,tam):''}catch{return ''}}).join('');
  function comCarteira(txt){const t=String(txt||'').trim();if(!/^CARTEIRA\s*$/i.test(t))return t;let tks=[];try{tks=[...new Set((pfCalc().pos||[]).map(p=>String(p.tk||'').toUpperCase().replace(/\.SA$/,'').replace(/F$/,'')).filter(x=>/^[A-Z]{4}\d{1,2}$/.test(x)||/^[A-Z]{1,5}(?:[.-][A-Z])?$/.test(x)))].slice(0,12)}catch{}if(!tks.length)throw Error('Sua aba Carteira não tem ativos. Escreva, por exemplo: CARTEIRA IAU, BOVA11, PETR4.');return 'CARTEIRA '+tks.join(', ')}
- const update=()=>{if(typeof tab!=='undefined'&&tab==='analises'){const root=d.querySelector('#an-root');if(root)root.outerHTML=view();afterRender()}};
+ const update=()=>{if(typeof tab!=='undefined'&&tab==='analises'){const root=d.querySelector('#an-root');if(root){w.DiarioScrollAbas?.capture(root);root.outerHTML=view();w.DiarioScrollAbas?.restore(d.getElementById('an-root'))}afterRender()}};
  function syncAccount(){const now=owner();if(now===account)return;controller?.abort();runId++;account=now;jobs=[];current=null;busy=false;loading=false;loadedFor='';input=context()?.get('analises.comando')||'ANALISE PETR4';message='';premissas=context()?.get('analises.premissas')||{wacc:'',crescimento:'',perpetuidade:'',anos:'5'}}
  const PESQUISA_EDGE='https://diario-trader.lucianosilva43567.workers.dev/v1/pesquisa';
  // v1063: a Pesquisa roda só na Cloudflare (sem reserva no Supabase, a pedido do dono do app).
@@ -783,7 +783,7 @@ opts(m,s)+
 (s.data?coverage(m,s)+kpis(m,s)+topTen(m,s)+detail(m,s)+selections(m,s)+stats(m,s)+chart(m,s)+table(m,s):'<section class="scr-panel scr-empty">'+(s.loading?'Carregando indicadores…':E(s.error||'Aguardando dados do catálogo.'))+'</section>')+'</div>';
 }
 function render(){try{if(typeof tab==='undefined'||tab!=='analises')return;const root=d.getElementById('an-root');if(!root)return;const active=d.activeElement,searchFocused=!!active?.matches?.('[data-scr-search]'),ss=searchFocused?{pos:active.selectionStart,end:active.selectionEnd}:null;
-root.outerHTML=w.DiarioAnalises.view();d.querySelectorAll('.scr847-sim').forEach(b=>{try{simula(b)}catch{}});if(searchFocused){const target=d.querySelector('[data-scr-search]');if(target){target.focus();if(ss?.pos!=null)try{target.setSelectionRange(ss.pos,ss.end)}catch{}}}}catch(e){console.warn('Screener render',e)}}
+w.DiarioScrollAbas?.capture(root);root.outerHTML=w.DiarioAnalises.view();w.DiarioScrollAbas?.restore(d.getElementById('an-root'));d.querySelectorAll('.scr847-sim').forEach(b=>{try{simula(b)}catch{}});if(searchFocused){const target=d.querySelector('[data-scr-search]');if(target){target.focus();if(ss?.pos!=null)try{target.setSelectionRange(ss.pos,ss.end)}catch{}}}}catch(e){console.warn('Screener render',e)}}
 
 /* Cache v753: snapshot público por mercado, persistido em IndexedDB (sem dados de custódia).
  * Filtros são calculados somente quando o universo elegível completo foi obtido. */

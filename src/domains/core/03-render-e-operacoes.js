@@ -1,3 +1,64 @@
+/* v1165: preservação universal da rolagem horizontal de todos os menus e sub-abas móveis do app */
+window.DiarioScrollAbas = (() => {
+  const SEL = [
+    ".an830-seg",
+    ".rtq-tabs",
+    ".eb-tabs",
+    ".an-conselho-bar",
+    ".an-modebar",
+    ".m403-primary-tabs",
+    ".m406-switch-tabs",
+    ".cqtabs",
+    ".market-categories",
+    ".pftabs",
+    ".org-pfextra",
+    ".org-opsnav",
+    ".v4-primary",
+    ".seg",
+    ".mk-seg",
+    ".jrinds",
+    "[role='tablist']",
+  ].join(",");
+  const mem = new Map();
+  const keyOf = (el, idx) => {
+    const t = typeof tab !== "undefined" ? tab : "";
+    const id = el.id || el.getAttribute("aria-label") || String(el.className || "").trim().split(/\s+/).slice(0, 2).join(".");
+    return t + "|" + id + "|" + idx;
+  };
+  const capture = (root) => {
+    const scope = root || document.getElementById("app") || document;
+    const list = scope.querySelectorAll ? scope.querySelectorAll(SEL) : [];
+    list.forEach((el, i) => {
+      if (el.scrollWidth > el.clientWidth + 2) mem.set(keyOf(el, i), el.scrollLeft);
+    });
+  };
+  const restore = (root) => {
+    const scope = root || document.getElementById("app") || document;
+    const list = scope.querySelectorAll ? scope.querySelectorAll(SEL) : [];
+    list.forEach((el, i) => {
+      const k = keyOf(el, i);
+      if (mem.has(k)) {
+        const saved = mem.get(k);
+        if (saved > 0) el.scrollLeft = saved;
+      }
+    });
+  };
+  document.addEventListener(
+    "scroll",
+    (ev) => {
+      const el = ev.target;
+      if (!el || el.nodeType !== 1 || !el.matches?.(SEL)) return;
+      if (el.scrollWidth <= el.clientWidth + 2) return;
+      const scope = document.getElementById("app") || document;
+      const list = [...scope.querySelectorAll(SEL)];
+      const idx = list.indexOf(el);
+      if (idx >= 0) mem.set(keyOf(el, idx), el.scrollLeft);
+    },
+    { capture: true, passive: true },
+  );
+  return Object.freeze({ capture, restore, SEL });
+})();
+
 function render0() {
   window.DiarioCiclos?.enter(tab);
   if (typeof SCA !== "undefined" && SCA && (tab !== "swing" || VW.S !== "sc")) {
@@ -6,6 +67,7 @@ function render0() {
   if (typeof mdoAutoCiclo === "function") mdoAutoCiclo();
   (fixS(), window.DiarioDados?.observe(diarioDaysCanonical()));
   const e = $("#app");
+  window.DiarioScrollAbas?.capture(e);
   // Laboratório é local: não desmontar formulários/controles durante repinturas
   // globais de cotações ou sincronização. Ao trocar de aba/sub-aba, desmontar normalmente.
   const keepEco = tab === "estudos" && typeof ESV !== "undefined" && ESV === "eco" && !!e.querySelector(".eco-root");
@@ -86,13 +148,15 @@ function render0() {
     fabVis(),
     lvPaint(),
     lvcPaint(),
-    tab === "live" && lvPoll());
+    tab === "live" && lvPoll(),
+    window.DiarioScrollAbas?.restore(e));
 }
 function render() {
   try {
     render0();
     /* v811: avisa módulos com ciclo de vida por tela (ex.: faixa do Terminal) sem polling. */
     try { window.dispatchEvent(new Event("diario:render")); } catch {}
+    window.DiarioScrollAbas?.restore($("#app"));
   } catch (e) {
     console.error(e);
     const t = $("#app");

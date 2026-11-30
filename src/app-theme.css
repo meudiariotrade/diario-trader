@@ -9311,6 +9311,15 @@ html:root[data-v427-tema="claro"] .jrcard .jr-subtabs button.on{background:#fef3
   html body #app .rtq-tabs button{flex:0 0 auto!important;white-space:nowrap!important}
 }
 
+/* v1165: rolagem horizontal fluida e sem travamento em todos os menus e sub-abas móveis do app */
+@media (max-width:900px){
+  #app :is([role="tablist"],.an830-seg,.rtq-tabs,.eb-tabs,.an-conselho-bar,.an-modebar,.cqtabs,.market-categories,.pftabs,.org-pfextra,.org-opsnav,.v4-primary,.seg,.mk-seg,.jrinds){
+    touch-action:pan-x pan-y!important;
+    overscroll-behavior-x:contain!important;
+    -webkit-overflow-scrolling:touch!important;
+  }
+}
+
 
 
 

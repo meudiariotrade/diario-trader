@@ -267,7 +267,7 @@ function renderModal(){
  el.innerHTML='<div class="eb-dialog" role="dialog" aria-modal="true" aria-label="Biblioteca de Estratégias">'+
   '<header class="eb-head"><div><p class="eb-kicker">BIBLIOTECA DE ESTRATÉGIAS</p><h3>'+E(st.nome)+'</h3></div><button type="button" class="btn s" data-eb-close="1" aria-label="Fechar">Fechar</button></header>'+
   '<div class="eb-picker"><label>Estratégia <select data-eb-select="1">'+CATALOGO.map(x=>'<option value="'+x.id+'"'+(x.id===st.id?' selected':'')+'>'+E(x.nome)+'</option>').join('')+'</select></label></div>'+
-  '<nav class="eb-tabs" role="tablist">'+tabs.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(modalState.tab===k)+'" class="'+(modalState.tab===k?'on':'')+'" data-eb-tab="'+k+'">'+E(lbl)+'</button>').join('')+'</nav>'+
+  '<div class="eb-tabs" role="tablist">'+tabs.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(modalState.tab===k)+'" class="'+(modalState.tab===k?'on':'')+'" data-eb-tab="'+k+'">'+E(lbl)+'</button>').join('')+'</div>'+
   '<div class="eb-body">'+body+(modalState.aiOut?'<div class="eb-ai-out"><h4>Estudo com Cérebro IA</h4><div>'+modalState.aiOut+'</div></div>':'')+'</div>'+
   '<footer class="eb-foot">'+
    '<button type="button" class="btn s" data-eb-ai="1" '+(modalState.aiBusy?'disabled':'')+'>'+(modalState.aiBusy?'Consultando Cérebro IA…':'Aprofundar com Cérebro IA')+'</button>'+
