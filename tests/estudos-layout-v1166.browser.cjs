@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {withApp}=require('./helpers/app.cjs');
-test('Estúdio, Academia e Editorial: desktop e mobile, tema claro/escuro e rolagem horizontal',{timeout:150000},async()=>withApp(async(browser,base)=>{
+test('Estúdio, Academia e Editorial: desktop e mobile, tema claro/escuro e rolagem horizontal',{timeout:200000},async()=>withApp(async(browser,base)=>{
  for(const [width,height] of [[1440,900],[390,844]]){
   const p=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
   await p.route('https://**',r=>r.abort());
@@ -23,6 +23,14 @@ test('Estúdio, Academia e Editorial: desktop e mobile, tema claro/escuro e rola
    const pos=await p.evaluate(()=>{const b=document.querySelector('.de-secoes');b.scrollLeft=b.scrollWidth;const x=b.scrollLeft;window.CentralPratica._repinta();return [x,document.querySelector('.de-secoes').scrollLeft]});assert.equal(pos[0],pos[1]);
    await p.evaluate(()=>{window.DiarioIdentidadeEditorial.previewPNG('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XioAAAAASUVORK5CYII=')});
    await p.locator('#de-png-preview').waitFor({state:'visible'});await p.locator('#de-png-preview button').first().click();assert.equal(await p.locator('#de-png-preview').count(),0);
+   await p.evaluate(()=>{const S=window.CentralPratica._estado,now=Date.now();S.noticias=[{t:'Inflação e expectativas de juros',d:new Date(now-60000).toISOString(),tema:'macro',l:'https://example.com/noticia'}];S.agenda=[{t:'IPCA',p:'BR',em:new Date(now+3600000).toISOString(),proj:0,ant:0,imp:3}];S.panoramaPublico={coleta:new Date(now).toISOString(),ativos:[{nome:'Ibovespa',grupo:'Brasil',preco:135000,variacao:0,priceAt:new Date(now-60000).toISOString()}]};S.praticaEm=now;window.CentralAprendizado._ui.modo='pratica';tab='estudos';ESV='econ';render()});
+   const mercado=p.locator('.ca-root[aria-label="Mercado na prática"]');await mercado.waitFor({state:'visible'});
+   for(const [tipo,fmt,size] of [['noticia','quad',[1080,1080]],['evento','retrato',[1080,1350]],['panorama','story',[1080,1920]]]){
+    await mercado.locator('[data-cp-pratica-fmt="'+fmt+'"]').click();
+    await mercado.locator('[data-cp-pratica-card="'+tipo+':0"]').click();
+    const modal=p.locator('#de-png-preview');await modal.waitFor({state:'visible'});await modal.locator('img').evaluate(im=>im.decode());assert.deepEqual(await modal.locator('img').evaluate(im=>[im.naturalWidth,im.naturalHeight]),size);await modal.locator('button').first().click();
+   }
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }finally{await p.close()}
  }
 }));
