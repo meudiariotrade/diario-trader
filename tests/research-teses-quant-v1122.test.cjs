@@ -317,11 +317,47 @@ test('v1151: Bom Dia Mercado (WhatsApp Broadcast) e Estudio de Publicacao (PNG 1
   localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('rel'));
   localStorage.setItem('diario-relatorios-teses-v1122', JSON.stringify('bomdia'));
   const html = teses.renderCentralTeses('');
-  assert.match(html, /ESTÚDIO DE PUBLICAÇÃO · BOM DIA MERCADO/);
+  assert.match(html, /ESTÚDIO.*BOM DIA MERCADO/);
   assert.match(html, /Copiar p\/ WhatsApp/);
-  assert.match(html, /Baixar Card PNG \(1080×1350\)/);
+  assert.match(html, /Baixar Card PNG \(1080×1350\)|Card PNG \(1080×1350\)/);
   assert.doesNotMatch(html, /onclick=/i);
 });
+
+test('v1152: Fase 2 — Fechamento do Pregao (18h30), Thread X (<=280 chars) e Carrossel (5 PNGs)', () => {
+  localStorage.clear();
+  const sample = makeSampleUniverse().map((r, i) => ({ ...r, d1: i % 2 === 0 ? 3.5 - i * 0.2 : -2.4 + i * 0.1 }));
+  teses.syncMesaQuant(sample, { market: 'BR' });
+
+  const fc = teses.gerarFechamentoPregao(sample, {
+    macro: {
+      grupos: [{ g: 'Bolsas', itens: [{ s: '^BVSP', n: 'Ibovespa', p: 131500, v: 1.42 }, { s: 'BRL=X', n: 'Dólar', p: 5.68, v: -0.9 }] }],
+    },
+  });
+  assert.match(fc.textoWhatsapp, /Ibovespa fecha em forte alta/);
+  assert.match(fc.textoWhatsapp, /Maiores altas:/);
+  assert.match(fc.textoWhatsapp, /Maiores quedas:/);
+
+  for (const modo of ['bomdia', 'fechamento', 'semanal', 'mensal']) {
+    const th = teses.formatarThreadX(modo);
+    const tweets = th.split('\n\n');
+    assert.ok(tweets.length >= 3, `Thread ${modo} deve ter >= 3 posts`);
+    for (const tw of tweets) {
+      assert.ok(tw.length <= 280, `Tweet excedeu 280 chars em ${modo}: ${tw.length}`);
+    }
+  }
+
+  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('rel'));
+  localStorage.setItem('diario-relatorios-teses-v1122', JSON.stringify('fechamento'));
+  const htmlFc = teses.renderCentralTeses('');
+  assert.match(htmlFc, /FECHAMENTO DO PREGÃO/);
+  assert.match(htmlFc, /Copiar Thread X/);
+
+  localStorage.setItem('diario-relatorios-teses-v1122', JSON.stringify('semanal'));
+  const htmlSem = teses.renderCentralTeses('');
+  assert.match(htmlSem, /Carrossel \(5 PNGs\)/);
+  assert.match(htmlSem, /Copiar Thread X/);
+});
+
 
 
 

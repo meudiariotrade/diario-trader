@@ -1498,29 +1498,44 @@ function renderCentralTeses(manualHtml){
    rk.map(r=>'<tr><th>'+E(r.nome)+'</th><td class="tech-num">'+r.prospectivo.total+' ('+r.prospectivo.encerradas+' enc.)</td><td class="tech-num">'+(r.prospectivo.winRate!=null?fmt(r.prospectivo.winRate,1)+'%':'N/D')+'</td><td class="tech-num">'+(r.prospectivo.expectancyR!=null?fmt(r.prospectivo.expectancyR,3)+'R':'N/D')+'</td><td class="tech-num">'+(r.prospectivo.profitFactor!=null?fmt(r.prospectivo.profitFactor,2):'N/D')+'</td><td class="tech-num">'+fmt(r.prospectivo.maxDrawdownR,2)+'R</td><td>'+E(r.consistencia)+'</td></tr>').join('')+'</tbody></table></div>'+
    (evs.length?'<section class="rtq-events"><h4>Acompanhamento Inteligente da Áurea ('+evs.length+' eventos)</h4>'+evs.slice(0,6).map(ev=>'<div class="rtq-ev"><b>'+E(ev.titulo)+'</b><span>'+E(ev.detalhe)+'</span></div>').join('')+'</section>':'');
  }else if(sub==='rel'){
-  const modoRel=relP==='bomdia'?'bomdia':relP==='mensal'?'mensal':'semanal';
+  const modoRel=['bomdia','fechamento','mensal','semanal'].includes(relP)?relP:'semanal';
   const navRel='<div class="rtq-hacts" style="margin-bottom:10px">'+
    '<button type="button" class="btn s'+(modoRel==='bomdia'?' on':'')+'" data-rtq-relp="bomdia">Bom Dia Mercado</button>'+
+   '<button type="button" class="btn s'+(modoRel==='fechamento'?' on':'')+'" data-rtq-relp="fechamento">Fechamento (18h30)</button>'+
    '<button type="button" class="btn s'+(modoRel==='semanal'?' on':'')+'" data-rtq-relp="semanal">Boletim Semanal (7d)</button>'+
    '<button type="button" class="btn s'+(modoRel==='mensal'?' on':'')+'" data-rtq-relp="mensal">Boletim Mensal (30d)</button></div>';
 
   if(modoRel==='bomdia'){
    const bd=gerarBomDiaMercado(__bdCache);
-   body='<section class="rtq-desk-banner rtq-desk-mensal"><div><span class="rtq-desk-tag rtq-tag-mensal">ESTÚDIO DE PUBLICAÇÃO · BOM DIA MERCADO</span><strong>Notas estilo Broadcast prontas p/ WhatsApp e Instagram</strong></div><p>Dados ao vivo via Cloudflare (Ásia, Exterior, Focus, Agenda e Manchetes — zero Supabase). Copie pro WhatsApp ou baixe o Card PNG 1080×1350.</p></section>'+
+   body='<section class="rtq-desk-banner rtq-desk-mensal"><div><span class="rtq-desk-tag rtq-tag-mensal">ESTÚDIO · BOM DIA MERCADO</span><strong>Notas estilo Broadcast prontas p/ WhatsApp, X e Instagram</strong></div><p>Dados ao vivo via Cloudflare (Ásia, Exterior, Focus, Agenda e Manchetes — zero Supabase).</p></section>'+
     navRel+
     '<div class="rtq-hacts" style="margin-bottom:10px">'+
     '<button type="button" class="btn s" data-rtq-bd-refresh="1">Atualizar agora</button>'+
     '<button type="button" class="btn s" data-rtq-copiar-rel="bomdia">Copiar p/ WhatsApp</button>'+
-    '<button type="button" class="btn s" data-rtq-png-rel="bomdia">Baixar Card PNG (1080×1350)</button></div>'+
+    '<button type="button" class="btn s" data-rtq-thread-rel="bomdia">Copiar Thread X</button>'+
+    '<button type="button" class="btn s" data-rtq-png-rel="bomdia">Card PNG (1080×1350)</button></div>'+
     '<div class="rtq-kpis">'+bd.kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
     '<pre class="rtq-rel-pre">'+E(bd.textoWhatsapp)+'</pre>';
+  }else if(modoRel==='fechamento'){
+   const fc=gerarFechamentoPregao(__ultRows,__bdCache);
+   body='<section class="rtq-desk-banner rtq-desk-swing"><div><span class="rtq-desk-tag rtq-tag-swing">ESTÚDIO · FECHAMENTO DO PREGÃO (18H30)</span><strong>Resumo do dia na B3, maiores altas/baixas e gatilhos da Mesa</strong></div><p>Consolida fechamento de IBOV, Dólar, destaques do pregão e status de Swing Trade + Opções (zero Supabase).</p></section>'+
+    navRel+
+    '<div class="rtq-hacts" style="margin-bottom:10px">'+
+    '<button type="button" class="btn s" data-rtq-bd-refresh="1">Atualizar agora</button>'+
+    '<button type="button" class="btn s" data-rtq-copiar-rel="fechamento">Copiar p/ WhatsApp</button>'+
+    '<button type="button" class="btn s" data-rtq-thread-rel="fechamento">Copiar Thread X</button>'+
+    '<button type="button" class="btn s" data-rtq-png-rel="fechamento">Card PNG (1080×1350)</button></div>'+
+    '<div class="rtq-kpis">'+fc.kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+    '<pre class="rtq-rel-pre">'+E(fc.textoWhatsapp)+'</pre>';
   }else{
    const rel=gerarRelatorioPeriodo(modoRel);
-   body='<section class="rtq-desk-banner rtq-desk-us"><div><span class="rtq-desk-tag rtq-tag-us">ESTÚDIO DE PUBLICAÇÃO · MESA QUANT</span><strong>Boletim '+(modoRel==='mensal'?'Mensal (30d)':'Semanal (7d)')+' Consolidado (6 Carteiras)</strong></div><p>Texto estruturado com altas e quedas (transparência total), pronto para WhatsApp, Card PNG 1080×1350 ou PDF.</p></section>'+
+   body='<section class="rtq-desk-banner rtq-desk-us"><div><span class="rtq-desk-tag rtq-tag-us">ESTÚDIO · MESA QUANT</span><strong>Boletim '+(modoRel==='mensal'?'Mensal (30d)':'Semanal (7d)')+' Consolidado (6 Carteiras)</strong></div><p>Texto estruturado com altas e quedas (transparência total), pronto para WhatsApp, Thread X, Card PNG, Carrossel (5 slides) ou PDF.</p></section>'+
     navRel+
     '<div class="rtq-hacts" style="margin-bottom:10px">'+
     '<button type="button" class="btn s" data-rtq-copiar-rel="'+E(modoRel)+'">Copiar p/ WhatsApp</button>'+
-    '<button type="button" class="btn s" data-rtq-png-rel="'+E(modoRel)+'">Baixar Card PNG (1080×1350)</button>'+
+    '<button type="button" class="btn s" data-rtq-thread-rel="'+E(modoRel)+'">Copiar Thread X</button>'+
+    '<button type="button" class="btn s" data-rtq-png-rel="'+E(modoRel)+'">Card PNG</button>'+
+    '<button type="button" class="btn s" data-rtq-carrossel-rel="'+E(modoRel)+'">Carrossel (5 PNGs)</button>'+
     '<button type="button" class="btn s" data-rtq-pdf-rel="'+E(modoRel)+'">Exportar PDF</button></div>'+
     '<div class="rtq-kpis">'+
     [['Carteira BR',(rel.retMensal>=0?'+':'')+fmt(rel.retMensal,2)+'%'],['Ações EUA',(rel.retUS>=0?'+':'')+fmt(rel.retUS,2)+'%'],['FIIs (cota)',(rel.retFii>=0?'+':'')+fmt(rel.retFii,2)+'%'],['ETFs',(rel.retEtf>=0?'+':'')+fmt(rel.retEtf,2)+'%'],['Swing Trade',rel.metSwing.total+' ('+rel.metSwing.abertas+' ab.)'],['Opções ('+rel.opsProfit+' Profit)',(rel.retOps>=0?'+':'')+fmt(rel.retOps,1)+'%']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
@@ -1653,7 +1668,81 @@ function gerarBomDiaMercado(dados){
  return {dataCurta,dataStr,tomAsia,kpis,textoWhatsapp,manchetes,agendaHoje};
 }
 
-function gerarCardPublicacaoPng(tipo='bomdia'){
+/* ---------- v1152: FECHAMENTO DO PREGÃO (18H30), THREAD X/LINKEDIN E CARROSSEL (5 PNGs) ---------- */
+function gerarFechamentoPregao(rows,dados){
+ const d=new Date();
+ const dd=String(d.getDate()).padStart(2,'0'),mm=String(d.getMonth()+1).padStart(2,'0'),yy=String(d.getFullYear()).slice(-2);
+ const dataCurta=dd+'/'+mm+'/'+yy,dataStr=d.toLocaleDateString('pt-BR');
+ const idx=extrairIndicesMacro(dados?.macro);
+ const findIbov=()=>{
+  const arr=[];
+  if(Array.isArray(dados?.macro?.grupos))dados.macro.grupos.forEach(g=>{if(Array.isArray(g?.itens))arr.push(...g.itens)});
+  const it=arr.find(x=>/ibovespa|bvsp/i.test(String(x.n||'')+' '+String(x.s||'')));
+  return it?{p:N(it.p??it.ult),v:N(it.v??it.var)}:null;
+ };
+ const ibov=findIbov();
+ const fmtVar=x=>x&&x.v!=null?(x.v>=0?'+':'')+fmt(x.v,2)+'%':'N/D';
+ const liqs=(Array.isArray(rows)?rows:[]).filter(r=>r&&r.ticker&&N(r.d1??r.var_1d)!==null&&(N(r.liquidez??r.liquidez_diaria_brl)||0)>=5e6);
+ const ord=[...liqs].sort((a,b)=>(N(b.d1??b.var_1d)||0)-(N(a.d1??a.var_1d)||0));
+ const altas=ord.slice(0,3).map(r=>({ticker:String(r.ticker).toUpperCase(),v:N(r.d1??r.var_1d)}));
+ const quedas=ord.slice(-3).reverse().map(r=>({ticker:String(r.ticker).toUpperCase(),v:N(r.d1??r.var_1d)}));
+
+ const mens=lsGet(K.MENSAL,null),tecs=lsGet(K.TEC,[]),ops=lsGet(K.OPCOES,[]);
+ const posM=mens?.posicoes||[];
+ const retM=posM.length?R(posM.reduce((s,p)=>s+(p.retornoPct||0),0)/posM.length,2):0;
+ const swAtv=tecs.filter(t=>t.status==='ativa').length,opAtv=ops.filter(o=>o.status==='ativa').length;
+ const fmtLista=a=>a.length?a.map(x=>x.ticker+' ('+(x.v>=0?'+':'')+fmt(x.v,2)+'%)').join(', '):'aguardando cotações do dia';
+
+ const tom=ibov&&ibov.v!=null?(ibov.v>=1?'Ibovespa fecha em forte alta':'Ibovespa fecha no campo '+(ibov.v>=0?'positivo':'negativo')):'Fechamento do Pregão B3';
+ const textoWhatsapp=[
+  '*'+tom+' · Resumo do Pregão*',
+  '',
+  '['+dataCurta+'] Ibovespa: '+(ibov&&ibov.p!=null?fmt(ibov.p,0)+' pts ('+fmtVar(ibov)+')':fmtVar(ibov))+' · Dólar: '+(idx.dolar&&idx.dolar.p!=null?'R$ '+fmt(idx.dolar.p,2)+' ('+fmtVar(idx.dolar)+')':'N/D')+' · S&P 500: '+fmtVar(idx.sp500)+'.',
+  '',
+  '*Destaques da B3 (alta liquidez)*',
+  'Maiores altas: '+fmtLista(altas)+'.',
+  'Maiores quedas: '+fmtLista(quedas)+'.',
+  '',
+  '*Mesa Quantitativa no fechamento*',
+  'Carteira Mensal BR: '+(retM>=0?'+':'')+fmt(retM,2)+'% ('+posM.length+' ações) · Swing Trade: '+swAtv+' abertas · Opções (risco definido): '+opAtv+' travas ativas.',
+  '',
+  '_Diário de Trader · Fechamento do Pregão (informativo e educativo)_'
+ ].join('\n');
+
+ const kpis=[
+  ['Ibovespa',fmtVar(ibov)],
+  ['Dólar',idx.dolar&&idx.dolar.p!=null?'R$ '+fmt(idx.dolar.p,2):'N/D'],
+  ['Carteira BR',(retM>=0?'+':'')+fmt(retM,2)+'%'],
+  ['Swing / Opções',swAtv+' / '+opAtv]
+ ];
+ return {dataCurta,dataStr,tom,kpis,altas,quedas,textoWhatsapp};
+}
+
+function formatarThreadX(modo='semanal'){
+ const cortes=[];
+ if(modo==='bomdia'){
+  const bd=gerarBomDiaMercado(__bdCache);
+  cortes.push('1/3 '+bd.tomAsia+' ('+bd.dataCurta+'): '+bd.kpis.slice(0,4).map(([l,v])=>l+' '+v).join(' | '));
+  cortes.push('2/3 Agenda e destaques da manhã: '+(bd.agendaHoje.map(a=>a.t).join('; ')||'juros futuros, câmbio e fluxo estrangeiro')+(bd.manchetes[0]?'. Radar: '+bd.manchetes[0]:'')+'.');
+  cortes.push('3/3 Regime da Mesa Quant: '+(bd.kpis[4]?.[1]||'Neutro')+'. Acompanhamento 100% quantitativo e educativo. #MercadoFinanceiro #B3');
+ }else if(modo==='fechamento'){
+  const fc=gerarFechamentoPregao(__ultRows,__bdCache);
+  cortes.push('1/3 Fechamento B3 ('+fc.dataCurta+'): '+fc.kpis.map(([l,v])=>l+' '+v).join(' | '));
+  cortes.push('2/3 Destaques líquidos do dia — Altas: '+(fc.altas.map(x=>x.ticker+' +'+fmt(x.v,1)+'%').join(', ')||'—')+' | Quedas: '+(fc.quedas.map(x=>x.ticker+' '+fmt(x.v,1)+'%').join(', ')||'—')+'.');
+  cortes.push('3/3 Resumo auditável gerado no Diário de Trader (ambiente simulado e educativo). #Ibovespa #B3');
+ }else{
+  const rel=gerarRelatorioPeriodo(modo);
+  const tit=modo==='mensal'?'Boletim Mensal (30d)':'Boletim Semanal (7d)';
+  cortes.push('1/5 '+tit+' da Mesa Quant ('+rel.dataStr+') — Regime: '+(rel.regime?.rotulo||'Neutro')+'. Carteira BR: '+(rel.retMensal>=0?'+':'')+fmt(rel.retMensal,2)+'% (Alpha IBOV '+(rel.bench.alphaIbov>=0?'+':'')+fmt(rel.bench.alphaIbov,2)+'pp).');
+  cortes.push('2/5 Destaques de alta na Carteira BR: '+(rel.melhores.map(x=>x.ticker+' ('+(x.retornoPct>=0?'+':'')+fmt(x.retornoPct,1)+'%)').join(', ')||'—')+'. Seleção por Saúde 0–5, Piotroski e Magic Formula.');
+  cortes.push('3/5 Transparência total — Maiores quedas no período: '+(rel.piores.map(x=>x.ticker+' ('+(x.retornoPct>=0?'+':'')+fmt(x.retornoPct,1)+'%)').join(', ')||'—')+'.');
+  cortes.push('4/5 Multi-Ativo: Ações EUA '+(rel.retUS>=0?'+':'')+fmt(rel.retUS,2)+'% · FIIs cota '+(rel.retFii>=0?'+':'')+fmt(rel.retFii,2)+'% · ETFs All Weather '+(rel.retEtf>=0?'+':'')+fmt(rel.retEtf,2)+'%.');
+  cortes.push('5/5 Tático: Swing Trade ('+rel.metSwing.total+' sinais · '+rel.metSwing.abertas+' ab.) e Opções de risco definido ('+rel.opsAtv.length+' travas ativas). Ambiente simulado e educativo. #Quant #B3');
+ }
+ return cortes.map(t=>t.length>280?t.slice(0,277)+'…':t).join('\n\n');
+}
+
+function desenharSlideCanvas({kicker,dataStr,titulo,kpis,paragrafos,slideInfo,filename}){
  if(typeof document==='undefined')return false;
  const W=1080,H=1350;
  const cv=document.createElement('canvas');
@@ -1661,33 +1750,22 @@ function gerarCardPublicacaoPng(tipo='bomdia'){
  const ctx=cv.getContext('2d');
  if(!ctx)return false;
 
- // Fundo Liquid Glass escuro premium
  const grad=ctx.createLinearGradient(0,0,0,H);
  grad.addColorStop(0,'#070b14');grad.addColorStop(0.55,'#0e172a');grad.addColorStop(1,'#060911');
  ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
-
- // Borda dourada sutil + faixa superior
  ctx.fillStyle='#d4af6a';ctx.fillRect(0,0,W,10);
  ctx.strokeStyle='rgba(212,175,106,0.32)';ctx.lineWidth=2;
  ctx.strokeRect(36,36,W-72,H-72);
 
- const isBd=tipo==='bomdia';
- const bd=isBd?gerarBomDiaMercado(__bdCache):null;
- const rel=!isBd?gerarRelatorioPeriodo(tipo):null;
-
- // Kicker + Título
  ctx.fillStyle='#d4af6a';
  ctx.font='700 22px Inter, system-ui, sans-serif';
- ctx.fillText(isBd?'DIÁRIO DE TRADER · BOM DIA MERCADO':'DIÁRIO DE TRADER · MESA QUANTITATIVA',72,102);
+ ctx.fillText(String(kicker||'DIÁRIO DE TRADER'),72,102);
 
  ctx.fillStyle='#94a3b8';
  ctx.font='600 20px Inter, system-ui, sans-serif';
- const dtLbl=isBd?bd.dataStr:rel.dataStr;
+ const dtLbl=String(dataStr||'');
  ctx.fillText(dtLbl,W-72-ctx.measureText(dtLbl).width,102);
 
- ctx.fillStyle='#f8fafc';
- ctx.font='800 40px Inter, system-ui, sans-serif';
- const titulo=isBd?bd.tomAsia:(tipo==='mensal'?'Boletim Mensal · 6 Carteiras Quant':'Boletim Semanal · 6 Carteiras Quant');
  const wrap=(txt,x,y,maxW,lh,maxLines)=>{
   const words=String(txt||'').split(/\s+/);
   let line='',cy=y,nLines=0;
@@ -1701,48 +1779,115 @@ function gerarCardPublicacaoPng(tipo='bomdia'){
   if(line&&(!maxLines||nLines<maxLines)){ctx.fillText(line,x,cy);cy+=lh;}
   return cy;
  };
+
+ ctx.fillStyle='#f8fafc';
+ ctx.font='800 40px Inter, system-ui, sans-serif';
  let y=wrap(titulo,72,164,W-144,50,2)+16;
 
- // 4 Cards KPI
- const kpis=(isBd?bd.kpis.slice(0,4):[
-  ['Carteira BR',(rel.retMensal>=0?'+':'')+fmt(rel.retMensal,2)+'%'],
-  ['Ações EUA',(rel.retUS>=0?'+':'')+fmt(rel.retUS,2)+'%'],
-  ['FIIs B3',(rel.retFii>=0?'+':'')+fmt(rel.retFii,2)+'%'],
-  ['ETFs Macro',(rel.retEtf>=0?'+':'')+fmt(rel.retEtf,2)+'%']
- ]);
- const kw=(W-144-36)/4;
- kpis.forEach(([lbl,val],i)=>{
-  const x=72+i*(kw+12);
-  ctx.fillStyle='rgba(255,255,255,0.05)';ctx.fillRect(x,y,kw,112);
-  ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.lineWidth=1.5;ctx.strokeRect(x,y,kw,112);
-  ctx.fillStyle='#94a3b8';ctx.font='600 18px Inter, system-ui, sans-serif';ctx.fillText(String(lbl),x+16,y+38);
-  ctx.fillStyle='#f8fafc';ctx.font='800 28px Inter, system-ui, sans-serif';ctx.fillText(String(val),x+16,y+84);
- });
- y+=154;
-
- // Corpo editorial limpo
- const corpoBruto=(isBd?bd.textoWhatsapp:rel.texto).replace(/\*/g,'').replace(/_{1}/g,'');
- const paragrafos=corpoBruto.split('\n').filter(l=>l.trim()&&!/^={5,}/.test(l.trim()));
- ctx.font='500 23px Inter, system-ui, sans-serif';
- for(const p of paragrafos){
-  if(y>H-140)break;
-  const isHead=/^\d\)|^REGIME|^Vai rolar|^Bolsas da Ásia/i.test(p.trim());
-  ctx.fillStyle=isHead?'#f5d07a':'#cbd5e1';
-  ctx.font=isHead?'700 24px Inter, system-ui, sans-serif':'500 22px Inter, system-ui, sans-serif';
-  y=wrap(p.trim(),72,y,W-144,34,4)+(isHead?6:10);
+ if(Array.isArray(kpis)&&kpis.length){
+  const list=kpis.slice(0,4);
+  const kw=(W-144-(list.length-1)*12)/list.length;
+  list.forEach(([lbl,val],i)=>{
+   const x=72+i*(kw+12);
+   ctx.fillStyle='rgba(255,255,255,0.05)';ctx.fillRect(x,y,kw,112);
+   ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.lineWidth=1.5;ctx.strokeRect(x,y,kw,112);
+   ctx.fillStyle='#94a3b8';ctx.font='600 18px Inter, system-ui, sans-serif';ctx.fillText(String(lbl),x+16,y+38);
+   ctx.fillStyle='#f8fafc';ctx.font='800 26px Inter, system-ui, sans-serif';ctx.fillText(String(val),x+16,y+84);
+  });
+  y+=154;
  }
 
- // Rodapé
+ for(const p of (paragrafos||[])){
+  if(y>H-140)break;
+  const s=String(p||'').trim();if(!s)continue;
+  const isHead=/^\d\)|^REGIME|^Vai rolar|^Bolsas da Ásia|^Destaques|^Mesa Quant|^Slide /i.test(s);
+  ctx.fillStyle=isHead?'#f5d07a':'#cbd5e1';
+  ctx.font=isHead?'700 25px Inter, system-ui, sans-serif':'500 23px Inter, system-ui, sans-serif';
+  y=wrap(s,72,y,W-144,35,4)+(isHead?8:12);
+ }
+
  ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.beginPath();ctx.moveTo(72,H-98);ctx.lineTo(W-72,H-98);ctx.stroke();
  ctx.fillStyle='#94a3b8';ctx.font='600 18px Inter, system-ui, sans-serif';
  ctx.fillText('Ambiente simulado e educativo · não constitui recomendação de investimento.',72,H-60);
+ if(slideInfo){
+  ctx.fillStyle='#d4af6a';ctx.font='700 20px Inter, system-ui, sans-serif';
+  ctx.fillText(slideInfo,W-72-ctx.measureText(slideInfo).width,H-60);
+ }
 
- const url=cv.toDataURL('image/png');
  const a=document.createElement('a');
- a.href=url;
- a.download=(isBd?'bom-dia-mercado-':'mesa-quant-'+tipo+'-')+new Date().toISOString().slice(0,10)+'.png';
+ a.href=cv.toDataURL('image/png');
+ a.download=filename||('diario-trader-'+new Date().toISOString().slice(0,10)+'.png');
  a.click();
  return true;
+}
+
+function gerarCardPublicacaoPng(tipo='bomdia'){
+ const dtIso=new Date().toISOString().slice(0,10);
+ if(tipo==='bomdia'){
+  const bd=gerarBomDiaMercado(__bdCache);
+  return desenharSlideCanvas({
+   kicker:'DIÁRIO DE TRADER · BOM DIA MERCADO',dataStr:bd.dataStr,titulo:bd.tomAsia,
+   kpis:bd.kpis.slice(0,4),
+   paragrafos:bd.textoWhatsapp.replace(/[*_]/g,'').split('\n').filter(l=>l.trim()),
+   filename:'bom-dia-mercado-'+dtIso+'.png'
+  });
+ }
+ if(tipo==='fechamento'){
+  const fc=gerarFechamentoPregao(__ultRows,__bdCache);
+  return desenharSlideCanvas({
+   kicker:'DIÁRIO DE TRADER · FECHAMENTO DO PREGÃO',dataStr:fc.dataStr,titulo:fc.tom,
+   kpis:fc.kpis,
+   paragrafos:fc.textoWhatsapp.replace(/[*_]/g,'').split('\n').filter(l=>l.trim()),
+   filename:'fechamento-pregao-'+dtIso+'.png'
+  });
+ }
+ const rel=gerarRelatorioPeriodo(tipo);
+ return desenharSlideCanvas({
+  kicker:'DIÁRIO DE TRADER · MESA QUANTITATIVA',dataStr:rel.dataStr,
+  titulo:tipo==='mensal'?'Boletim Mensal · 6 Carteiras Quant':'Boletim Semanal · 6 Carteiras Quant',
+  kpis:[['Carteira BR',(rel.retMensal>=0?'+':'')+fmt(rel.retMensal,2)+'%'],['Ações EUA',(rel.retUS>=0?'+':'')+fmt(rel.retUS,2)+'%'],['FIIs B3',(rel.retFii>=0?'+':'')+fmt(rel.retFii,2)+'%'],['ETFs Macro',(rel.retEtf>=0?'+':'')+fmt(rel.retEtf,2)+'%']],
+  paragrafos:rel.texto.split('\n').filter(l=>l.trim()&&!/^={5,}/.test(l.trim())),
+  filename:'mesa-quant-'+tipo+'-'+dtIso+'.png'
+ });
+}
+
+function gerarCarrosselPng(modo='semanal'){
+ const rel=gerarRelatorioPeriodo(modo==='mensal'?'mensal':'semanal');
+ const dtIso=new Date().toISOString().slice(0,10);
+ const pref='carrossel-'+modo+'-'+dtIso;
+ const slides=[
+  {
+   kicker:'MESA QUANTITATIVA · CAPA',titulo:(modo==='mensal'?'Boletim Mensal':'Boletim Semanal')+' · 6 Carteiras Auditáveis',
+   kpis:[['Carteira BR',(rel.retMensal>=0?'+':'')+fmt(rel.retMensal,2)+'%'],['Alpha IBOV',(rel.bench.alphaIbov>=0?'+':'')+fmt(rel.bench.alphaIbov,2)+'pp'],['Ações EUA',(rel.retUS>=0?'+':'')+fmt(rel.retUS,2)+'%'],['Regime',rel.regime?.rotulo||'Neutro']],
+   paragrafos:['Seleção 100% determinística por código: Saúde Financeira 0–5, Piotroski F-Score, Magic Formula e All Weather.','Deslize para ver as maiores altas, as quedas (transparência total) e o radar tático de Swing Trade e Opções.']
+  },
+  {
+   kicker:'CARTEIRA BR · DESTAQUES DE ALTA',titulo:'Top 3 Maiores Altas do Período',
+   kpis:rel.melhores.map(x=>[x.ticker,(x.retornoPct>=0?'+':'')+fmt(x.retornoPct,1)+'%']),
+   paragrafos:rel.melhores.length?rel.melhores.map((x,i)=>(i+1)+') '+x.ticker+' ('+(x.retornoPct>=0?'+':'')+fmt(x.retornoPct,2)+'%) — '+(x.explicacao||x.motivo)):['Carteira recém-montada aguardando próximos pregões.']
+  },
+  {
+   kicker:'TRANSPARÊNCIA · GESTÃO DE RISCO',titulo:'Maiores Quedas e Drawdown Controlado',
+   kpis:[['Max Drawdown',fmt(rel.bench.maxDdPct,2)+'%'],['IBOV',(rel.bench.ibovPct>=0?'+':'')+fmt(rel.bench.ibovPct,2)+'%'],['CDI','+'+fmt(rel.bench.cdiPct,2)+'%']],
+   paragrafos:rel.piores.length?rel.piores.map((x,i)=>(i+1)+') '+x.ticker+' ('+(x.retornoPct>=0?'+':'')+fmt(x.retornoPct,2)+'%) — Monitorada pela regra de histerese mensal (sai apenas se perder Top 25 ou Saúde < 2,5).'):['Sem quedas registradas até o momento.']
+  },
+  {
+   kicker:'RADAR TÁTICO · SWING TRADE & OPÇÕES',titulo:'Forward Test e Travas de Risco Definido',
+   kpis:[['Sinais Swing',rel.metSwing.total],['Abertas',rel.metSwing.abertas],['Travas Opções',rel.opsAtv.length],['Profit',rel.opsProfit+' reais']],
+   paragrafos:['Swing Trade: acerto '+(rel.metSwing.winRate!=null?fmt(rel.metSwing.winRate,1)+'%':'em formação')+' · Expectativa '+(rel.metSwing.expectancyR!=null?fmt(rel.metSwing.expectancyR,2)+'R':'N/D')+' (regra stop-first conservadora).','Opções: 100% travas verticais de risco definido (Call/Put) — zero venda descoberta.']
+  },
+  {
+   kicker:'MULTI-ATIVO · RESUMO EXECUTIVO',titulo:'Todas as 6 Carteiras em Um Só Painel',
+   kpis:[['BR (12)',(rel.retMensal>=0?'+':'')+fmt(rel.retMensal,2)+'%'],['EUA (10)',(rel.retUS>=0?'+':'')+fmt(rel.retUS,2)+'%'],['FIIs (8)',(rel.retFii>=0?'+':'')+fmt(rel.retFii,2)+'%'],['ETFs',(rel.retEtf>=0?'+':'')+fmt(rel.retEtf,2)+'%']],
+   paragrafos:['1) Ações BR: Top 12 pesos iguais · 1 código por empresa.','2) Ações EUA: Top 10 em dólar (S&P / Nasdaq).','3) FIIs B3: Top 8 Tijolo + Papel com renda mensal isenta.','4) ETFs All Weather: alocação macro ajustada ao regime de mercado.']
+  }
+ ];
+ slides.forEach((sl,idx)=>{
+  setTimeout(()=>{
+   desenharSlideCanvas({...sl,dataStr:rel.dataStr,slideInfo:(idx+1)+' / '+slides.length,filename:pref+'-slide-'+(idx+1)+'.png'});
+  },idx*180);
+ });
+ return slides.length;
 }
 
 function listarOportunidadesPorEstrategia(stratId){
@@ -1760,7 +1905,7 @@ if(typeof document!=='undefined'){
   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
  });
  document.addEventListener('click',e=>{
-  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-bd-refresh],[data-rtq-open-bd],[data-rtq-profit-opc],[data-rtq-aporte-preset]');
+  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-open-bd],[data-rtq-profit-opc],[data-rtq-aporte-preset]');
   if(!el)return;
   e.preventDefault();
   if(el.dataset.rtqOpenBd){
@@ -1778,6 +1923,17 @@ if(typeof document!=='undefined'){
    gerarCardPublicacaoPng(el.dataset.rtqPngRel);
    return;
   }
+  if(el.dataset.rtqCarrosselRel){
+   gerarCarrosselPng(el.dataset.rtqCarrosselRel);
+   el.textContent='Baixando 5 PNGs...';
+   setTimeout(()=>{el.textContent='Carrossel (5 PNGs)'},2200);
+   return;
+  }
+  if(el.dataset.rtqThreadRel){
+   const txt=formatarThreadX(el.dataset.rtqThreadRel);
+   try{navigator.clipboard.writeText(txt);el.textContent='Thread copiada';setTimeout(()=>{el.textContent='Copiar Thread X'},1800)}catch{prompt('Copie a Thread:',txt)}
+   return;
+  }
   if(el.dataset.rtqAportePreset){
    const k=el.dataset.rtqAportePreset,v=Math.max(0,Number(el.dataset.rtqVal)||0);
    const ap=getAportes();ap[k]=v;lsSet(K.APORTE,ap);
@@ -1786,7 +1942,7 @@ if(typeof document!=='undefined'){
   }
   if(el.dataset.rtqSub){
    lsSet(K.SUB,el.dataset.rtqSub);
-   if(el.dataset.rtqSub==='rel'&&lsGet(K.REL,'semanal')==='bomdia'&&!__bdCache){
+   if(el.dataset.rtqSub==='rel'&&['bomdia','fechamento'].includes(lsGet(K.REL,'semanal'))&&!__bdCache){
     carregarDadosBomDia(false).then(()=>{if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses')});
    }
    if(el.dataset.rtqSub==='opcoes'&&typeof root.opgCarrega==='function'&&(!root.OPG?.rows||!root.OPG.rows.length)){
@@ -1812,7 +1968,7 @@ if(typeof document!=='undefined'){
   }
   if(el.dataset.rtqRelp){
    lsSet(K.REL,el.dataset.rtqRelp);
-   if(el.dataset.rtqRelp==='bomdia'&&!__bdCache){
+   if(['bomdia','fechamento'].includes(el.dataset.rtqRelp)&&!__bdCache){
     carregarDadosBomDia(false).then(()=>{if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses')});
    }
    if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
@@ -1820,7 +1976,9 @@ if(typeof document!=='undefined'){
   }
   if(el.dataset.rtqCopiarRel){
    const modo=el.dataset.rtqCopiarRel;
-   const txt=modo==='bomdia'?gerarBomDiaMercado(__bdCache).textoWhatsapp:gerarRelatorioPeriodo(modo).texto;
+   const txt=modo==='bomdia'?gerarBomDiaMercado(__bdCache).textoWhatsapp
+    :modo==='fechamento'?gerarFechamentoPregao(__ultRows,__bdCache).textoWhatsapp
+    :gerarRelatorioPeriodo(modo).texto;
    try{navigator.clipboard.writeText(txt);el.textContent='Copiado p/ WhatsApp';setTimeout(()=>{el.textContent='Copiar p/ WhatsApp'},1800)}catch{prompt('Copie o texto:',txt)}
    return;
   }
@@ -1856,13 +2014,13 @@ if(typeof document!=='undefined'){
 }
 
 const api=Object.freeze({
- VERSION:'v1151',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
+ VERSION:'v1152',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
  classificarDuplaConfluencia,calcularMetricasForward,resumoPorEstrategia,
  rankingEstrategias,carteirasVirtuais,renderCentralTeses,listarOportunidadesPorEstrategia,
  avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
  rebalancearCarteiraFiis,rebalancearCarteiraEtfs,rebalancearCarteiraUS,
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
- simularAporte,carteiraRealMap,carregarDadosBomDia,gerarBomDiaMercado,gerarCardPublicacaoPng
+ simularAporte,carteiraRealMap,carregarDadosBomDia,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else{root.DiarioResearchTeses=api;root.DiarioResearchForward=api;}
