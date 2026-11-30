@@ -20,8 +20,8 @@
  function hoje(now=new Date()){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);const o=Object.fromEntries(p.map(x=>[x.type,x.value]));return o.year+'-'+o.month+'-'+o.day}
  function somar(d,n){const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
  function segunda(d){const x=new Date(d+'T12:00:00Z');return somar(d,-((x.getUTCDay()+6)%7))}
- function vazio(){return {pautas:[],materiais:{}}}
- function ler(owner){try{const s=JSON.parse(w.localStorage.getItem(key(owner))||'null');if(s&&Array.isArray(s.pautas)&&s.materiais&&typeof s.materiais==='object')return s}catch{}return vazio()}
+ function vazio(){return {pautas:[],materiais:{},historico:[]}}
+ function ler(owner){try{const s=JSON.parse(w.localStorage.getItem(key(owner))||'null');if(s&&Array.isArray(s.pautas)&&s.materiais&&typeof s.materiais==='object')return {...s,historico:Array.isArray(s.historico)?s.historico:[]}}catch{}return vazio()}
  function gravar(owner,s){try{w.localStorage.setItem(key(owner),JSON.stringify(s));return s}catch{throw Error('Não foi possível salvar o planejamento neste aparelho.')}}
  function nomeSerie(id){return series.find(s=>s[0]===id)?.[1]||series[0][1]}
  function cadastrar(owner,{tema,serie,data},id){
@@ -34,7 +34,7 @@
   if(!dateOK(d))throw Error('Data inválida.');
   const s=ler(owner),inicio=segunda(d);let adicionadas=0;
   for(let i=0;i<7;i++){
-   const [serie,index]=semana[i],tema=pautas.filter(p=>p[0]===serie)[index][1],data=somar(inicio,i);
+   const [serie,index]=semana[i],candidatas=pautas.filter(p=>p[0]===serie),usadas=new Set(s.pautas.map(p=>p.tema)),tema=(candidatas.slice(index).concat(candidatas.slice(0,index)).find(p=>!usadas.has(p[1]))||candidatas[index])[1],data=somar(inicio,i);
    if(s.pautas.some(p=>p.data===data))continue;
    if(s.pautas.length>=200)break;
    s.pautas.push({id:w.crypto.randomUUID(),tema,serie,data,materialId:''});adicionadas++;
@@ -51,10 +51,10 @@
   if(r.status==='publicado')throw Error('O texto publicado já está registrado.');
   s.materiais[id]={...r,status:selecionados.length===checks.length?'pronto':'revisao',checks:selecionados};gravar(owner,s);return s.materiais[id];
  }
- function publicado(owner,id,text,agora=new Date()){
+ function publicado(owner,id,text,agora=new Date(),titulo=''){
   const s=ler(owner),r=registro(s,id,text);
   if(r.status!=='pronto'||r.checks.length!==checks.length)throw Error('Conclua a revisão do texto salvo antes de registrar publicação.');
-  s.materiais[id]={...r,status:'publicado',publicadoEm:agora.toISOString()};gravar(owner,s);return s.materiais[id];
+  s.materiais[id]={...r,status:'publicado',publicadoEm:agora.toISOString()};s.historico.unshift({id,versao:r.versao,titulo:clean(titulo,140)||'Publicação',data:agora.toISOString()});s.historico=s.historico.slice(0,300);gravar(owner,s);return s.materiais[id];
  }
  function vincular(owner,pautaId,materialId,text){
   if(!idOK(materialId)||!clean(text,6000))throw Error('Material sem publicação.');
@@ -74,7 +74,7 @@
   Array.from({length:7},(_,i)=>{const dia=somar(ini,i),ps=sem.filter(p=>p.data===dia);return '<div class="cp-item"><div><b>'+['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'][i]+' · '+dateLabel(dia)+'</b>'+(!ps.length?'<span class="cp-meta">Sem pauta</span>':'')+'</div></div>'+ps.map(p=>'<div class="cp-item"><div><b>'+esc(p.tema)+'</b><span class="cp-meta">'+esc(nomeSerie(p.serie))+' · '+labels[estadoPauta(s,p,itens)]+'</span></div>'+(p.materialId&&itens.some(x=>x.id===p.materialId)?'<button type="button" data-cp-abrir="'+esc(p.materialId)+'">Abrir</button>':'<button type="button" data-ce-gerar="'+esc(p.id)+'">Criar rascunho</button>')+'<button type="button" data-ce-remover="'+esc(p.id)+'" aria-label="Remover pauta">Remover</button></div>').join('')}).join('')+'</div>'+
   '<div class="ca-card"><small>NOVA PAUTA</small><label>Tema<input class="cp-in" data-ce-tema maxlength="180" placeholder="Ex.: O que é tendência?"></label><label>Série<select data-ce-serie>'+series.map(([id,n])=>'<option value="'+id+'">'+esc(n)+'</option>').join('')+'</select></label><label>Data<input type="date" data-ce-data value="'+d+'"></label><button type="button" data-ce-adicionar="1">Adicionar pauta</button></div>'+
   '<details class="ca-card"><summary>Banco de ideias · '+pautas.length+' pautas</summary>'+pautas.map(([id,t],i)=>'<div class="cp-item"><div><b>'+esc(t)+'</b><span class="cp-meta">'+esc(nomeSerie(id))+'</span></div><button type="button" data-ce-ideia="'+i+'">Usar pauta</button></div>').join('')+'</details>'+
-  '<div class="ca-card"><small>PUBLICAÇÕES DA BIBLIOTECA</small>'+(pubs.length?pubs.map(i=>'<div class="cp-item"><div><b>'+esc(i.titulo)+'</b><span class="cp-meta">'+labels[status(i)]+(s.materiais[i.id]?.publicadoEm?' · '+esc(s.materiais[i.id].publicadoEm.slice(0,10)):'')+'</span></div><button type="button" data-cp-abrir="'+esc(i.id)+'">Abrir</button></div>').join(''):'<p class="ca-nota">Crie uma publicação ou abra uma anterior na biblioteca para iniciar a revisão.</p>')+'</div><p class="ca-nota">Calendário e revisão ficam neste aparelho, separados da biblioteca privada sincronizada.</p>';
+  '<div class="ca-card"><small>PUBLICAÇÕES DA BIBLIOTECA</small>'+(pubs.length?pubs.map(i=>'<div class="cp-item"><div><b>'+esc(i.titulo)+'</b><span class="cp-meta">'+labels[status(i)]+(s.materiais[i.id]?.publicadoEm?' · '+esc(s.materiais[i.id].publicadoEm.slice(0,10)):'')+'</span></div><button type="button" data-cp-abrir="'+esc(i.id)+'">Abrir</button></div>').join(''):'<p class="ca-nota">Crie uma publicação ou abra uma anterior na biblioteca para iniciar a revisão.</p>')+'</div><details class="ca-card"><summary>Histórico de publicações · '+s.historico.length+'</summary>'+(s.historico.length?s.historico.map(h=>'<div class="cp-item"><div><b>'+esc(h.titulo)+'</b><span class="cp-meta">'+esc(h.data.slice(0,10))+' · Registro manual</span></div></div>').join(''):'<p class="ca-nota">Nenhuma publicação registrada.</p>')+'</details><p class="ca-nota">Calendário e revisão ficam neste aparelho, separados da biblioteca privada sincronizada.</p>';
  }
  function painelRevisao(owner,m){
   const r=estado(owner,m.id,m.publicacao),locked=r.status==='publicado';
