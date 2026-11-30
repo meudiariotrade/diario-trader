@@ -338,13 +338,13 @@ export default {
     if(path==='/v1/macro'){
       const u=new URL(request.url),q=u.searchParams,c={modo:q.get('modo')||'',aba:q.get('aba')||'',semana:q.get('semana')||''};
       const TTL={painel:60,cotacoes:ttlCotacoesV1022(c.aba),setores:300,ranking:600,fluxo:1800,agenda:1800,balancos:21600,sazonal:43200,sazonal_us:43200,'':120};
-      const ttl=TTL[c.modo],cache=globalThis.caches?.default,chave=new Request(u.origin+'/v1/macro?modo='+encodeURIComponent(c.modo)+'&aba='+encodeURIComponent(c.aba)+'&semana='+encodeURIComponent(c.semana)+'&qv='+(c.modo==='cotacoes'?'1029':'1029'));
+      const ttl=TTL[c.modo],cache=globalThis.caches?.default,chave=new Request(u.origin+'/v1/macro?modo='+encodeURIComponent(c.modo)+'&aba='+encodeURIComponent(c.aba)+'&semana='+encodeURIComponent(c.semana)+'&qv='+(c.modo==='balancos'?'1167':'1029'));
       if(ttl==null)return json({error:'modo_nao_suportado'},request,env,400);
       const cot=c.modo==='cotacoes',cacheControl=cot?'public, max-age='+Math.min(ttl,30)+', must-revalidate':null;
       if(cot&&!['fut','idx','br','us','adr','fx','cmd','cri','jur'].includes(c.aba))return json({error:'categoria_nao_suportada'},request,env,400,'no-store');
       if(cache){const hit=await cache.match(chave);if(hit)return json(await hit.json(),request,env,200,cacheControl);}
       const load=async()=>{const r=await macroResponder(c);
-        if(r.status===200&&cache&&(!cot||Array.isArray(r.body?.itens)&&r.body.itens.length))await cache.put(chave,new Response(JSON.stringify(r.body),{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age='+ttl}}));
+        if(r.status===200&&cache&&(!cot||Array.isArray(r.body?.itens)&&r.body.itens.length))await cache.put(chave,new Response(JSON.stringify(r.body),{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age='+((c.modo==='balancos'&&r.body?.fontes?.some(x=>String(x.nome).startsWith('CVM')&&!x.ok))?900:ttl)}}));
         return r;};
       let r;
       if(cot){
