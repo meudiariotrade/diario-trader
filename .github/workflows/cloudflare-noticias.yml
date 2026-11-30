@@ -101,6 +101,8 @@ jobs:
           workingDirectory: cloudflare/diario-noticias
           wranglerVersion: '4.166.0'
           command: deploy --config wrangler.jsonc
+      - name: Validar balanços e carteira EUA em produção
+        run: node scripts/verificar-producao-v1169.cjs --publicado
       - name: Validar rota Pesquisa em produção sem sessão
         run: |
           node -e "(async()=>{const base='https://diario-trader.lucianosilva43567.workers.dev/v1/pesquisa';const r=await fetch(base+'/health');const j=await r.json();if(!r.ok||j.ok!==true||j.servico!=='pesquisa-cloudflare'||j.contrato!==1)throw Error('health da pesquisa indisponível');const p=await fetch(base,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(p.status!==401||!p.headers.get('cache-control')?.includes('no-store'))throw Error('proteção da rota inválida');console.log('Pesquisa Cloudflare publicada e protegida')})().catch(e=>{console.error(e.message);process.exitCode=1})"
