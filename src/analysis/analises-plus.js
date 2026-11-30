@@ -140,7 +140,7 @@ function validarUniversoUS(j,now=Date.now()){
  const contrato=w.DiarioSnapshotContrato?.check(j,{market:'US'});if(contrato&&!contrato.valid)throw Error(contrato.reason);
  return j;
 }
-function estadoUS(){return {loading:!!st.usLoading,error:st.usErr||'',rows:st.usRows?.length||0,reference:st.usReference||null,eligible:st.usEligible??null}}
+function estadoUS(){return {loading:!!st.usLoading,error:st.usErr||'',rows:st.usRows?.length||0,reference:st.usReference||null,eligible:st.usEligible??null,comPrecoPL:st.usRows?.filter(r=>N(r.preco_referencia??r.preco??r.price)>0&&N(r.pl)>0).length??0}}
 async function carregarUS(forcar=false){
  if(usPromise)return usPromise;
  if(!forcar&&st.usRows?.length&&Date.now()-(st.usLoadedAt||0)<30*60000)return estadoUS();
