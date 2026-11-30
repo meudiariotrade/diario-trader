@@ -21932,10 +21932,9 @@ async function rq(e, t = {}, a = !0) {
   // Cota de projeto antigo/expirada nunca bloqueia autenticação no projeto novo.
   if(quota && (quota.projeto !== s.url || quota.ate <= Date.now())) window.DiarioNuvemQuota=null;
   const consultaOpcional = t.consultaOpcional ?? podeCache;
-  if (!ehAuth && (
-    (consultaOpcional && (RQ_PAUSA_CONSULTAS.get(s.url) || 0) > Date.now()) ||
-    (window.DiarioNuvemQuota?.projeto === s.url && window.DiarioNuvemQuota.ate > Date.now())
-  )) {
+  const bloqueioGeral = !ehAuth && window.DiarioNuvemQuota?.projeto === s.url && window.DiarioNuvemQuota.ate > Date.now();
+  const pausaOpcional = !ehAuth && consultaOpcional && (RQ_PAUSA_CONSULTAS.get(s.url) || 0) > Date.now();
+  if (bloqueioGeral || pausaOpcional) {
     const erro = new Error("Supabase temporariamente bloqueado por limite de transferência. Seus dados continuam salvos neste aparelho.");
     erro.status = 402;
     erro.code = "EGRESS_QUOTA";
