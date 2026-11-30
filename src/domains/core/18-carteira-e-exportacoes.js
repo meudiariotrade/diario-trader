@@ -3239,3 +3239,19 @@ try {
  };
  document.addEventListener('click',ev=>{const el=ev.target.closest?.('[data-brain-open]');if(!el||tab!=='estudos')return;ev.preventDefault();ESV='brain';render();void window.DiarioCerebroIA?.enter?.();});
 })();
+
+/* v1143 — Grade ao vivo vai para Research › Opções e Fluxo EWZ volta ao Mercado (saem de Trades › Opções).
+ * Os atalhos antigos (comandos, Áurea, alertas) continuam funcionando e passam a abrir o lugar novo. */
+(()=>{
+ try{if(typeof MOD_SUB==='object'&&Array.isArray(MOD_SUB.op))MOD_SUB.op=MOD_SUB.op.filter(([k])=>k!=='grade'&&k!=='fl')}catch(_){}
+ try{if(typeof segOps==='function'){const antes=segOps;segOps=function(){if(tab==='opgrade')return window.DiarioAnalises?.subnavOpcoes?.()||'';if(tab==='opfluxo')return '';return antes.apply(this,arguments)}}}catch(_){}
+ const abreFluxo=()=>{try{MKT.tab='fl'}catch(_){}if(typeof irPara==='function')irPara('mercado');scrollTo(0,0)};
+ try{if(typeof modVai==='function'){const antes=modVai;modVai=function(t,a){if(t==='op'&&a==='fl'){abreFluxo();return}return antes.apply(this,arguments)}}}catch(_){}
+ try{if(typeof GOR==='object')GOR.ewz=abreFluxo}catch(_){}
+ try{
+  if(typeof HUB_M!=='undefined'&&!HUB_M.some(a=>a[0]==='mercado:fl')){const i=HUB_M.findIndex(a=>a[0]==='mercado:opc');HUB_M.splice(i<0?HUB_M.length:i+1,0,['mercado:fl','Fluxo EWZ'])}
+  if(typeof MGRP!=='undefined'){const g=MGRP.find(a=>a[0]==='Ações')||MGRP[0];if(g&&!g[1].includes('mercado:fl'))g[1].push('mercado:fl')}
+ }catch(_){}
+ // quem ainda abrir a aba antiga "opfluxo" cai direto no Mercado › Fluxo EWZ
+ try{if(typeof irPara==='function'){const antes=irPara;irPara=function(t){if(t==='opfluxo'){try{MKT.tab='fl'}catch(_){}return antes.call(this,'mercado')}return antes.apply(this,arguments)}}}catch(_){}
+})();
