@@ -117,16 +117,16 @@
   }
  }
  // v1172: preserva a imagem original, sem recriar as âncoras ou cortar eixos.
- async function cardGrafico(m,g,doc=w.document,fmt='retrato',preferencia='auto'){
+ async function cardGrafico(m,g,doc=w.document,fmt='retrato',preferencia='auto',edicao={},config={}){
   if(!g?.png||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(g.png))throw Error('Gere um gráfico na aba Gráficos antes de exportar.');
   const formatos={quad:[1080,1080],retrato:[1080,1350],story:[1080,1920]};
   if(!Object.hasOwn(formatos,fmt))throw Error('Formato inválido.');
   const origem=str(g.origem);if(!origem)throw Error('Gráfico sem identificação de origem.');
   const im=await imagem(g.png),cv=doc.createElement('canvas');[cv.width,cv.height]=formatos[fmt];const c=cv.getContext('2d'),W=cv.width,H=cv.height;
-  const cards=w.DiarioCardsEducativos,estilo=preferencia==='auto'?'tecnico':preferencia,P=cards?.ESTILOS[estilo]||{paper:'#101820',header:'#19242F',headInk:'#F0F6FC',headSub:'#CBD6E2',accent:'#5BD6C1',ink:'#E1EAF2',panel:'#1C2935',key:'#78E2CC',footer:'#B6CAD9'};
+  const cards=w.DiarioCardsEducativos,estilo=preferencia==='auto'?'tecnico':preferencia,P=(cards?.ESTILOS[estilo]?cards.paleta(estilo,config):null)||{paper:'#101820',header:'#19242F',headInk:'#F0F6FC',headSub:'#CBD6E2',accent:'#5BD6C1',ink:'#E1EAF2',panel:'#1C2935',key:'#78E2CC',footer:'#B6CAD9'};
   const pad=42,inner=W-pad*2,lim=H-pad-54,iw=im.naturalWidth,ih=im.naturalHeight;
   if(!iw||!ih)throw Error('Imagem sem dimensões.');
-  const title=str(g.title||m.titulo),reading=str(g.reading);
+  const opt=cards?.opcoes(config)||{tamanho:'normal',assinatura:true},title=str(edicao.titulo).slice(0,180)||str(g.title||m.titulo),reading=typeof edicao.reading==='string'?str(edicao.reading).slice(0,1800)||str(g.reading):str(g.reading);
   function text(t,x,y,size,color,bold=false,draw=false){c.font=(bold?'700 ':'400 ')+size+'px system-ui, -apple-system, sans-serif';const L=linhas(c,t,inner-32);if(draw){c.fillStyle=color;c.textBaseline='top';for(let i=0;i<L.length;i++)c.fillText(L[i],x,y+i*size*1.24)}return L.length*size*1.24}
   function layout(size,draw=false){
    let y=pad;
@@ -142,10 +142,10 @@
    if(reading&&draw){c.fillStyle=P.panel;c.fillRect(pad,y,inner,readH);let t=y+16;t+=text('LEITURA DO GRÁFICO',pad+16,t,22,P.key,true,true)+8;text(reading,pad+16,t,size,P.ink,false,true)}
    return true;
   }
-  let size=fmt==='quad'?30:fmt==='story'?40:34;while(size>=24&&!layout(size))size--;
+  let size=(fmt==='quad'?30:fmt==='story'?40:34)+(opt.tamanho==='grande'?5:opt.tamanho==='compacto'?-4:0);while(size>=24&&!layout(size))size--;
   if(size<24)throw Error('Gráfico e leitura não cabem com legibilidade. Escolha Retrato, Stories ou PDF.');
   c.fillStyle=P.paper;c.fillRect(0,0,W,H);layout(size,true);
-  c.fillStyle=P.footer;c.fillRect(pad,H-pad-40,inner,2);text('DIÁRIO DE TRADER  /  CONTEÚDO EDUCATIVO',pad,H-pad-28,20,P.footer,true,true);
+  c.fillStyle=P.footer;c.fillRect(pad,H-pad-40,inner,2);text(opt.assinatura?'DIÁRIO DE TRADER  /  CONTEÚDO EDUCATIVO':'CONTEÚDO EDUCATIVO',pad,H-pad-28,20,P.footer,true,true);
   return cv;
  }
  return Object.freeze({partir,paginas,canvas,pptxPaginas,cardGrafico});
