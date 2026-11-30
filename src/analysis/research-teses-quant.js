@@ -1409,7 +1409,7 @@ function renderCentralTeses(manualHtml){
    renderHistoricoTrocas(mens?.historico,'Histórico de trocas da Carteira Mensal','R$');
  }else if(sub==='us'){
   const estado=root.DiarioAnalisesPlus?.estadoUS?.()||{},pos=us?.posicoes||[];
-  const msgUS=estado.loading?'Consultando base americana…':estado.error?'Não foi possível atualizar a base americana. '+(pos.length?'Carteira anterior mantida. ':'')+'Tente Atualizar / Rebalancear.':estado.rows&&!pos.length?'Base recebida: '+estado.rows+' ativos; nenhum atende aos critérios atuais.':estado.reference?'Base de referência: '+String(estado.reference).slice(0,10)+' · '+estado.rows+' ativos consultados.':'Aguardando consulta à base americana.';
+  const msgUS=estado.loading?'Consultando base americana…':estado.error?'Não foi possível atualizar a base americana. '+(pos.length?'Carteira anterior mantida. ':'')+'Tente Atualizar / Rebalancear.':estado.rows&&!pos.length?'Base recebida: '+estado.rows+' ativos; '+(estado.comPrecoPL===0?'faltam preço e P/L na base pública.':'nenhum atende aos critérios atuais.'):estado.reference?'Base de referência: '+String(estado.reference).slice(0,10)+' · '+estado.rows+' ativos consultados.':'Aguardando consulta à base americana.';
   const retTot=pos.length?R(pos.reduce((s,p)=>s+(p.retornoPct||0),0)/pos.length,2):0;
   const mediaSaude=pos.length?R(pos.reduce((s,p)=>s+(p.saude5||0),0)/pos.length,2):0;
   const sim=simularAporte(pos,aportes.us,'igual');
