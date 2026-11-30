@@ -10,14 +10,27 @@ test('Cards educativos: comparativo, conceitos, três proporções, preview inte
     const out=Object.entries(C.FORMATOS).map(([f,size])=>{const cv=C.canvas(m,f),ctx=cv.getContext('2d');return {f,actual:[cv.width,cv.height],size,png:cv.toDataURL().length,pixel:[...ctx.getImageData(50,50,1,1).data]}});return {out,model:C.modelo(m),other:C.modelo({...m,slides:[]}),neutral:C.modelo({...m,slides:[{matriz:{...m.slides[0].matriz,esq_titulo:'Call',dir_titulo:'Put'}}]})}},material);
    assert.equal(info.model.tipo,'comparativo');assert.equal(info.model.colunas[0].pal[2],'up');assert.equal(info.model.colunas[1].pal[2],'down');assert.equal(info.other.tipo,'conceito');assert.equal(info.neutral.colunas[0].pal[2],'compare');
    for(const x of info.out){assert.deepEqual(x.actual,x.size);assert.ok(x.png>15000);assert.equal(x.pixel[3],255)}
+   const styles=await p.evaluate(async m=>{const C=window.DiarioCardsEducativos;
+    const cases={didatico:m,tecnico:{...m,titulo:'Retração de Fibonacci',slides:[]},conceitual:{...m,titulo:'Como a Selic afeta o crédito',slides:[{fluxo:['Juros aumentam','Crédito fica mais caro','Consumo tende a desacelerar']}]},institucional:{...m,titulo:'Valuation avançado',nivel:'adv',slides:[]},minimalista:{...m,titulo:'Definição de ativo',slides:[]},editorial:{...m,tipo:'noticia'}};
+    const auto=Object.entries(cases).map(([id,v])=>[id,C.selecionarEstilo(v)]);
+    const colors=[],hashes=[];
+    for(const id of Object.keys(C.ESTILOS)){for(const fmt of Object.keys(C.FORMATOS)){const cv=C.canvas(cases[id],fmt,document,id);if(cv.width!==C.FORMATOS[fmt][0]||cv.height!==C.FORMATOS[fmt][1])throw Error('Dimensões '+id);if(fmt==='retrato'){colors.push([...cv.getContext('2d').getImageData(5,5,1,1).data].join(','));hashes.push(cv.toDataURL().length)}}}
+    return {auto,colors,hashes,manual:C.selecionarEstilo(cases.tecnico,'editorial'),invalid:C.selecionarEstilo(m,'invalido')};
+   },material);
+   assert.ok(styles.auto.every(([id,got])=>id===got),JSON.stringify(styles.auto));assert.equal(new Set(styles.colors).size,6);assert.equal(new Set(styles.hashes).size,6);assert.equal(styles.manual,'editorial');assert.equal(styles.invalid,'didatico');
    await p.evaluate(m=>{tab='estudos';ESV='estd';render();const CP=window.CentralPratica;CP._estado.material=CP._normaliza(m,{id:'teste-cards',tipo:'estudio',nivel:'ini'});CP._estado.voltar='estd';CP._estado.aba='cards';CP._repinta()},material);
    const root=p.locator('.ca-root.de-editorial.cp-mat');await root.waitFor({state:'visible'});
    assert.match(await root.innerText(),/CARDS PARA COMPARTILHAR/);
+   assert.equal(await root.locator('[data-cp-card-estilo]').count(),7);
+   await root.locator('[data-cp-card-estilo="institucional"]').click();
+   assert.equal(await root.locator('[data-cp-card-estilo="institucional"]').getAttribute('aria-pressed'),'true');
+   assert.match(await root.innerText(),/Estilo selecionado: Institucional/);
    for(const f of ['retrato','quad','story']){
     await root.locator('.ca-corpo [data-cp-png="'+f+'"]').click();
     const modal=p.locator('#de-png-preview');await modal.waitFor({state:'visible'});
     await modal.locator('img').evaluate(im=>im.decode());
     const size=await modal.locator('img').evaluate(im=>[im.naturalWidth,im.naturalHeight]);assert.deepEqual(size,info.out.find(x=>x.f===f).size);
+    const pixel=await modal.locator('img').evaluate(im=>{const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(im,5,5,1,1,0,0,1,1);return [...g.getImageData(0,0,1,1).data]});assert.deepEqual(pixel,[11,25,44,255]);
     await modal.locator('button').first().click();assert.equal(await modal.count(),0);
    }
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
