@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {withApp}=require('./helpers/app.cjs');
-test('Estúdio, Academia e Editorial: desktop e mobile, tema claro/escuro e rolagem horizontal',{timeout:200000},async()=>withApp(async(browser,base)=>{
+test('Estúdio, Academia e Editorial: desktop e mobile, tema claro/escuro e rolagem horizontal',{timeout:260000},async()=>withApp(async(browser,base)=>{
  for(const [width,height] of [[1440,900],[390,844]]){
   const p=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
   await p.route('https://**',r=>r.abort());
@@ -18,11 +18,19 @@ test('Estúdio, Academia e Editorial: desktop e mobile, tema claro/escuro e rola
     }
    }
    await root.locator('[data-cp-secao="academia"]').click();await root.locator('[data-ac-trilha="tecnica"]').first().click();await root.locator('[data-ac-aula="tecnica-medias"]').click();assert.match(await root.innerText(),/Médias móveis/);
+   assert.equal(await root.locator('.pa-bloco').count(),3);assert.equal(await root.locator('[data-ac-professor]').count(),4);assert.equal(await root.locator('.pa-capa svg').count(),1);
+   await root.locator('[data-ac-card="retrato"]').click();let pm=p.locator('#de-png-preview');await pm.waitFor({state:'visible'});await pm.locator('img').evaluate(im=>im.decode());assert.deepEqual(await pm.locator('img').evaluate(im=>[im.naturalWidth,im.naturalHeight]),[1080,1350]);await pm.locator('button').first().click();
+   await root.locator('[data-ac-grafico="alta"]').click();await pm.waitFor({state:'visible'});await pm.locator('img').evaluate(im=>im.decode());assert.equal(await pm.locator('img').evaluate(im=>im.naturalWidth),1400);await pm.locator('button').first().click();
+   await root.locator('[data-ac-colecao]').click();await pm.waitFor({state:'visible'});assert.match(await pm.innerText(),/4 imagens PNG/);await pm.locator('button').first().click();
    await root.locator('[data-ac-concluir="tecnica-medias"]').click();assert.match(await root.innerText(),/Marcar como não concluída/);
    await root.locator('[data-cp-secao="editorial"]').click();await root.locator('[data-ce-planejar]').click();assert.equal(await root.locator('[data-ce-gerar]').count(),7);
    const pos=await p.evaluate(()=>{const b=document.querySelector('.de-secoes');b.scrollLeft=b.scrollWidth;const x=b.scrollLeft;window.CentralPratica._repinta();return [x,document.querySelector('.de-secoes').scrollLeft]});assert.equal(pos[0],pos[1]);
    await p.evaluate(()=>{window.DiarioIdentidadeEditorial.previewPNG('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XioAAAAASUVORK5CYII=')});
    await p.locator('#de-png-preview').waitFor({state:'visible'});await p.locator('#de-png-preview button').first().click();assert.equal(await p.locator('#de-png-preview').count(),0);
+   await p.evaluate(()=>{tab='estudos';ESV='econ';window.CentralAprendizado._ui.modo='trilha';window.CentralAprendizado._ui.tema='micro-macro';render()});
+   const lesson=p.locator('.ca-root.ca-tema-page');await lesson.waitFor({state:'visible'});assert.equal(await lesson.locator('.pa-bloco').count(),4);assert.equal(await lesson.locator('[data-ca-professor]').count(),4);
+   await lesson.locator('[data-ca-card="story"]').click();await pm.waitFor({state:'visible'});await pm.locator('img').evaluate(im=>im.decode());assert.deepEqual(await pm.locator('img').evaluate(im=>[im.naturalWidth,im.naturalHeight]),[1080,1920]);await pm.locator('button').first().click();
+   await lesson.locator('[data-ca-aba="quiz"]').click();assert.ok(await lesson.locator('.ca-corpo').innerText());assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await p.evaluate(()=>{const S=window.CentralPratica._estado,now=Date.now();S.noticias=[{t:'Inflação e expectativas de juros',d:new Date(now-60000).toISOString(),tema:'macro',l:'https://example.com/noticia'}];S.agenda=[{t:'IPCA',p:'BR',em:new Date(now+3600000).toISOString(),proj:0,ant:0,imp:3}];S.panoramaPublico={coleta:new Date(now).toISOString(),ativos:[{nome:'Ibovespa',grupo:'Brasil',preco:135000,variacao:0,priceAt:new Date(now-60000).toISOString()}]};S.praticaEm=now;window.CentralAprendizado._ui.modo='pratica';tab='estudos';ESV='econ';render()});
    const mercado=p.locator('.ca-root[aria-label="Mercado na prática"]');await mercado.waitFor({state:'visible'});
    for(const [tipo,fmt,size] of [['noticia','quad',[1080,1080]],['evento','retrato',[1080,1350]],['panorama','story',[1080,1920]]]){

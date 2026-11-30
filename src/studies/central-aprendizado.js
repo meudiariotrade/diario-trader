@@ -64,7 +64,7 @@ function vistaTrilha(){
   '<div class="ca-chips" role="group" aria-label="Módulos">'+mods.map(([id,n])=>'<button type="button" data-ca-mod="'+id+'" class="'+(UI.mod===id?'on':'')+'" aria-pressed="'+(UI.mod===id)+'">'+esc(n)+'</button>').join('')+'</div>'+
   '<div class="ca-grid">'+lista.map(t=>{const m=c.modulos.find(x=>x[0]===t.mod),q=p.quiz[t.id];
    return '<button type="button" class="ca-tema'+(p.feitos[t.id]?' feito':'')+'" data-ca-tema="'+esc(t.id)+'">'+
-    '<small>'+esc(m?m[1]:'')+'</small><b>'+esc(t.titulo)+'</b><span>'+esc(t.um)+'</span>'+
+    '<small>'+esc(m?m[1]:'')+'</small>'+(w.DiarioProfessorAurea?.icone(t.mod)||'')+'<b>'+esc(t.titulo)+'</b><span>'+esc(t.um)+'</span>'+
     '<em>'+(p.feitos[t.id]?ic('ok',14)+' Concluído':'Não iniciado')+(q&&q.total?' · '+pct(q.acertos,q.total)+'% no quiz':'')+(p.fav[t.id]?' · Favorito':'')+'</em></button>';}).join('')+'</div>'+
   '<p class="ca-nota">Conteúdo didático preparado com base em fontes oficiais (BCB, IBGE, Tesouro Nacional, Federal Reserve, BLS, BEA). Exemplos são ilustrativos e não são recomendação de investimento.</p>'+
  '</div>';
@@ -81,12 +81,12 @@ function vistaTema(t){
  else if(UI.aba==='mapa')corpo=mapaInterativoHtml(t,false);
  else if(UI.aba==='flash')corpo=flash(t);
  else corpo=quiz(t);
- return '<div class="ca-root ca-tema-page" role="region" aria-label="'+esc(t.titulo)+'">'+
+ return '<div class="ca-root de-editorial ca-tema-page" role="region" aria-label="'+esc(t.titulo)+'">'+
   '<button type="button" class="ca-voltar" data-ca-voltar="1">'+ic('voltar')+' Trilha de economia</button>'+
-  '<div class="ca-head"><small>ECONOMIA DO ZERO / '+esc((m?m[1]:'').toUpperCase())+'</small><div class="ca-h" role="heading" aria-level="2">'+esc(t.titulo)+'</div><p>'+esc(t.um)+'</p></div>'+
+  (w.DiarioProfessorAurea?.capa(t.mod,t.titulo,'ECONOMIA DO ZERO / '+(m?m[1]:''),t.um)||'<div class="ca-head"><div class="ca-h">'+esc(t.titulo)+'</div><p>'+esc(t.um)+'</p></div>')+
   nivelSeletor()+
   '<div class="ca-abas" role="group" aria-label="Formatos">'+abas.map(([id,n,i])=>'<button type="button" data-ca-aba="'+id+'" class="'+(UI.aba===id?'on':'')+'" aria-pressed="'+(UI.aba===id)+'">'+ic(i,16)+'<span>'+n+'</span></button>').join('')+'</div>'+
-  '<div class="ca-corpo">'+corpo+'</div>'+
+  '<div class="ca-corpo">'+corpo+'</div>'+(UI.aba==='aula'?(w.DiarioProfessorAurea?.painel('ca')||'')+'<div class="ca-card"><small>COMPARTILHAR A AULA</small><div class="ca-chips"><button type="button" data-ca-card="retrato">Card 4:5</button><button type="button" data-ca-card="quad">Card 1:1</button><button type="button" data-ca-card="story">Stories 9:16</button><button type="button" data-ca-colecao="1">Carrossel da aula</button></div></div>':'')+
   '<div class="ca-acoes">'+
    '<button type="button" class="ca-btn-prim" data-ca-feito="'+esc(t.id)+'">'+ic('ok',16)+(p.feitos[t.id]?' Concluído':' Marcar como concluído')+'</button>'+
    '<button type="button" data-ca-fav="'+esc(t.id)+'" aria-pressed="'+!!p.fav[t.id]+'">'+ic('estrela',16)+(p.fav[t.id]?' Favorito':' Favoritar')+'</button>'+
@@ -99,9 +99,9 @@ function vistaTema(t){
  '</div>';
 }
 function aula(t,N){
- const bloco=(k,tit)=>'<div class="ca-card"><small>'+tit+'</small><p>'+esc(N[k])+'</p></div>';
+ const P=w.DiarioProfessorAurea,bloco=(k,tit,num)=>P?P.bloco(num,tit,N[k]):'<div class="ca-card"><small>'+tit+'</small><p>'+esc(N[k])+'</p></div>';
  return '<div class="ca-resumo"><small>RESUMO EM UM MINUTO</small><p>'+esc(t.um)+'</p></div>'+
-  '<div class="ca-cards">'+bloco('conceito','O QUE É')+bloco('importa','POR QUE IMPORTA')+bloco('exemplo','EXEMPLO DO DIA A DIA')+bloco('mercado','IMPACTO NO MERCADO')+'</div>'+
+  '<div class="pa-roteiro"><span>Entender</span><span>Aplicar</span><span>Revisar</span></div><div class="pa-blocos">'+bloco('conceito','O que é','01')+bloco('importa','Por que importa','02')+bloco('exemplo','Exemplo do dia a dia','03')+bloco('mercado','Impacto no mercado','04')+'</div>'+
   '<details class="ca-gloss" open><summary>Glossário</summary><dl>'+t.glossario.map(([a,b])=>'<dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd>').join('')+'</dl></details>';
 }
 function slidesDe(t){
@@ -436,7 +436,7 @@ const ativoKit=()=>{try{return typeof tab!=='undefined'&&tab==='estudos'&&typeof
 const original=typeof vEstudos==='function'?vEstudos:null;
 if(original){vEstudos=function(){if(!ativo())return original.apply(this,arguments);setTimeout(ligarMapa,0);return '<h1>Estudos</h1>'+vista()}}
 d.addEventListener('click',async e=>{
- const b=e.target.closest&&e.target.closest('[data-ca-tema],[data-ca-mod],[data-ca-nivel],[data-ca-aba],[data-ca-voltar],[data-ca-slide],[data-ca-tela],[data-ca-flash],[data-ca-virar],[data-ca-resp],[data-ca-refazer],[data-ca-feito],[data-ca-fav],[data-ca-aurea],[data-ca-exportar],[data-ca-png],[data-ca-zoom],[data-ca-modo],[data-ca-mapmode],[data-ca-mtog],[data-ca-msel],[data-ca-map-png],[data-ca-ramo]');
+ const b=e.target.closest&&e.target.closest('[data-ca-tema],[data-ca-mod],[data-ca-nivel],[data-ca-aba],[data-ca-voltar],[data-ca-slide],[data-ca-tela],[data-ca-flash],[data-ca-virar],[data-ca-resp],[data-ca-refazer],[data-ca-feito],[data-ca-fav],[data-ca-aurea],[data-ca-professor],[data-ca-card],[data-ca-colecao],[data-ca-exportar],[data-ca-png],[data-ca-zoom],[data-ca-modo],[data-ca-mapmode],[data-ca-mtog],[data-ca-msel],[data-ca-map-png],[data-ca-ramo]');
  if(!b)return;
  const isPub=!!b.closest('.cp-publico');
  const repMap=()=>{if(isPub)w.CentralPratica?._repinta?.();else if(ativo())repinta();else w.CentralPratica?._repinta?.();};
@@ -487,6 +487,7 @@ d.addEventListener('click',async e=>{
  if(ds.caFeito){if(p.feitos[ds.caFeito])delete p.feitos[ds.caFeito];else p.feitos[ds.caFeito]=new Date().toISOString().slice(0,10);grava();repinta();return}
  if(ds.caFav){if(p.fav[ds.caFav])delete p.fav[ds.caFav];else p.fav[ds.caFav]=1;grava();repinta();return}
  if(ds.caAurea&&t){perguntarAurea(t);return}
+ if(t&&(ds.caProfessor||ds.caCard||ds.caColecao)&&!isPub){const P=w.DiarioProfessorAurea,mat=P.materialEconomia(t,nivel());if(ds.caProfessor){aureaTexto(P.pergunta(mat,ds.caProfessor));return}b.disabled=true;try{if(ds.caCard){await salvarCanvas(w.DiarioCardsEducativos.canvas(mat,ds.caCard,d,'auto',null,{resumoCompleto:true}),'diario-trader-'+t.id+'-'+ds.caCard+'.png',t.titulo)}else{const C=w.DiarioColecoesEducativas,items=C.montar(mat,'aula'),owner=()=>typeof SESS!=='undefined'?SESS?.uid:'local',titular=owner(),valid=()=>ativo()&&UI.tema===t.id&&owner()===titular;const blob=await C.preparar(items,'retrato',d,'auto',{},()=>{},valid);if(valid())w.DiarioIdentidadeEditorial.previewZIP(blob,'diario-trader-'+t.id+'.zip',items.length)}}catch(err){alert(err.message||'Falha ao exportar.')}finally{b.disabled=false}return}
  if(ds.caExportar){const box=d.querySelector('[data-ca-export-box]');if(box)box.hidden=!box.hidden;return}
  if(ds.caPng&&t){b.disabled=true;try{await exportar(t,ds.caPng)}catch(err){alert(err.message||'Falha ao exportar.')}finally{b.disabled=false}return}
  if(ds.caZoom!=null){const svg=d.querySelector('svg[data-ca-mapa]');if(!svg)return;const z=Number(ds.caZoom);if(z===0)svg.setAttribute('viewBox',svg.dataset.vb);else zoom(svg,z>0?1.25:0.8);return}
