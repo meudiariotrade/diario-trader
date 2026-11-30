@@ -1,0 +1,23 @@
+name: Homologação real CVM e Teses EUA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/verificar-dados-reais-v1168.cjs'
+      - 'scripts/screeners-publicos-v897.cjs'
+      - 'cloudflare/diario-noticias/macro-gerado.mjs'
+      - 'src/analysis/research-teses-quant.js'
+      - '.github/workflows/dados-reais-v1168.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dados:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/verificar-dados-reais-v1168.cjs
