@@ -156,7 +156,7 @@ async function carregarUS(forcar=false){
   if(!j)throw Error(erro||'Base americana indisponível');
   const motor=w.DiarioResearchTeses?.rebalancearCarteiraUS;if(typeof motor!=='function')throw Error('Motor de seleção indisponível');
   const carteira=motor(j.universe_rows,{forcar,reference:j.last_update});
-  st.usRows=j.universe_rows;st.usReference=j.last_update;st.usLoadedAt=Date.now();st.usEligible=carteira?.posicoes?.length||0;
+  st.usRows=j.universe_rows;st.usReference=j.last_update;st.usLoadedAt=Date.now();st.usEligible=carteira?.posicoes?.length||0;if(carteira?.ultimaFalha)st.usErr=carteira.ultimaFalha;
   return carteira;
  })().catch(e=>{st.usErr=e.message||'Falha ao carregar base americana';return null}).finally(()=>{st.usLoading=false;usPromise=null;if(st.tab==='teses'&&!st.tk)render()});
  return usPromise;
@@ -650,7 +650,7 @@ function viewTeses(){
  const etfsLive=ETFS_B3.map(e=>{const c=P[e.tk]||(typeof CQ==='object'&&CQ?.d?.[e.tk])||null;return {...e,px:N(c?.ult??c?.px),d1:N(c?.var??c?.d1)};});
  if(!st.fiis?.rows?.length&&!st.fiiLoading&&!st.fiiErr)setTimeout(()=>carregarFiis(false),0);
  if(!st.usRows?.length&&!st.usLoading&&!st.usErr)void carregarUS(false);
- if(st.rows?.rows?.length)try{w.DiarioResearchTeses?.syncMesaQuant?.(st.rows.rows,{market:'BR',fiis:st.fiis?.rows,ntnb:st.fiis?.ntnb_ref,etfs:etfsLive,us:st.usRows});}catch{}
+ if(st.rows?.rows?.length)try{w.DiarioResearchTeses?.syncMesaQuant?.(st.rows.rows,{market:'BR',fiis:st.fiis?.rows,ntnb:st.fiis?.ntnb_ref,etfs:etfsLive});}catch{}
  if(ed)return manualHtml;
  return w.DiarioResearchTeses?.renderCentralTeses?w.DiarioResearchTeses.renderCentralTeses(manualHtml):manualHtml;
 }
