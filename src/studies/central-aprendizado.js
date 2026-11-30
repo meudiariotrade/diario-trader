@@ -51,7 +51,7 @@ function vistaTrilha(){
  const proximo=temas.find(t=>!p.feitos[t.id]);
  const mods=[['todos','Todos']].concat(c.modulos.map(m=>[m[0],m[1]]));
  const lista=temas.filter(t=>UI.mod==='todos'||t.mod===UI.mod);
- return '<div class="ca-root" role="region" aria-label="Economia do zero">'+
+ return '<div class="ca-root de-editorial" role="region" aria-label="Economia do zero">'+
   modoToggle()+'<div class="ca-head"><small>ESTUDOS / ECONOMIA DO ZERO</small><div class="ca-h" role="heading" aria-level="2">Trilha de economia</div>'+
   '<p>Do básico ao avançado, em português claro. Cada tema tem aula, slides, mapa mental, flashcards e questionário.</p></div>'+
   '<div class="ca-kpis">'+
@@ -403,6 +403,7 @@ async function exportar(t,fmt){
  return salvarCanvas(cv,'diario-trader-'+t.id+'-'+fmt+'.png',t.titulo);
 }
 async function salvarCanvas(cv,nome,titulo){
+ if(w.DiarioIdentidadeEditorial)return w.DiarioIdentidadeEditorial.previewPNG(cv.toDataURL('image/png'),nome);
  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)throw Error('Não foi possível gerar a imagem.');
  const file=new File([blob],nome,{type:'image/png'});
  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:titulo});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -422,10 +423,11 @@ function aureaTexto(txt){
 }
 
 /* ---------- integração com Estudos ---------- */
-function modoToggle(){return '<div class="ca-chips ca-modo" role="group" aria-label="Economia">'+[['trilha','Trilha de economia'],['pratica','Economia na prática']].map(([id,n])=>'<button type="button" data-ca-modo="'+id+'" class="'+((UI.modo||'trilha')===id?'on':'')+'" aria-pressed="'+((UI.modo||'trilha')===id)+'">'+n+'</button>').join('')+'</div>'}
+function modoToggle(){return '<div class="ca-chips ca-modo" role="group" aria-label="Economia">'+[['trilha','Trilha de economia'],['pratica','Mercado na prática']].map(([id,n])=>'<button type="button" data-ca-modo="'+id+'" class="'+((UI.modo||'trilha')===id?'on':'')+'" aria-pressed="'+((UI.modo||'trilha')===id)+'">'+n+'</button>').join('')+'</div>'}
 function vista(){if(!C())return '<p class="ca-nota">Conteúdo indisponível.</p>';if(UI.modo==='pratica'&&w.CentralPratica)return w.CentralPratica.vistaPratica();const t=UI.tema&&C().tema(UI.tema);return t?vistaTema(t):vistaTrilha()}
 function repinta(){
  const raiz=d.querySelector('.ca-root');if(!raiz){try{if(typeof render==='function')render()}catch(_){}return}
+ if(w.DiarioIdentidadeEditorial)return w.DiarioIdentidadeEditorial.repor(raiz,vista(),ligarMapa);
  const y=w.scrollY;const tmp=d.createElement('div');tmp.innerHTML=vista();raiz.replaceWith(tmp.firstElementChild);ligarMapa();
  try{w.scrollTo(0,y)}catch(_){}
 }
