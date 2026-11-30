@@ -5,7 +5,7 @@ const src=fs.readFileSync('src/navigation/ewz-alertas-v1143.js','utf8');
 const w={},doc={};
 new Function('window','document',src)(w,doc);
 const A=w.DiarioEwzAlertas;
-const base={spot:30,gerado:'2026-11-30T15:00:00Z',atraso_min:15,ny:{dia:'2026-11-30'},volC:20000,volP:10000,pcVol:0.5,pcOi:0.55};
+const base={fonte:'Cboe · atrasado 15 min e Yahoo',spot:30,gerado:'2026-11-30T15:00:00Z',atraso_min:15,ny:{dia:'2026-11-30'},volC:20000,volP:10000,pcVol:0.5,pcOi:0.55};
 
 test('volume acima do OI com prêmio mínimo vira sinal',()=>{
  const s=A.avalia({...base,top:[{s:'EWZ1',t:'C',k:32,venc:'2026-12-19',vol:5000,oi:800,premio:400000,lado:'C'}]});
@@ -38,7 +38,7 @@ test('Worker usa a Cboe pública quando não há feed configurado',()=>{
  assert.match(b,/new URL\(t\.EWZ_OPTIONS_URL\|\|"https:\/\/cdn\.cboe\.com\/api\/global\/delayed_quotes\/options\/EWZ\.json"\)/);
  assert.doesNotMatch(b,/if\(!t\.EWZ_OPTIONS_URL\)/);
  assert.doesNotMatch(b,/if\(!e\.EWZ_OPTIONS_URL\|\|/);
- assert.match(b,/atraso_min:e\.EWZ_OPTIONS_URL\?null:15/);
+ assert.match(b,/atraso_min:e\.TRADIER_TOKEN\?\(\/api\\\.tradier\/\.test\(e\.TRADIER_BASE\|\|""\)\?null:15\):e\.EWZ_OPTIONS_URL\?null:15/);
  assert.match(b,/s=await e\(o,cb\?\{headers:n,signal:AbortSignal\.timeout\(2e4\)\}:\{redirect:"manual",/,'a Cboe responde com 307: segue o redirecionamento só dentro da Cboe');
 });
 test('navegação: grade em Research › Opções e Fluxo EWZ no Mercado',()=>{
@@ -58,4 +58,27 @@ test('v1144: erro no /v1/ewz não vira laço de "Carregando" (espera 55 s ou o b
  const c=fs.readFileSync('src/domains/core/10-fiscal-e-simulacoes.js','utf8');
  assert.match(c,/if \(FLW\.busy \|\| \(!e && Date\.now\(\) - FLW\.ts < 55e3 && \(FLW\.d \|\| FLW\.err\)\)\) return;/);
  assert.match(c,/Fluxo de opções indisponível agora[\s\S]{0,200}data-flw-rf="1"[^>]*>Tentar de novo/);
+});
+test('v1145: Tradier vira a fonte quando há TRADIER_TOKEN e converte para o formato do motor',async()=>{
+ const b=fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs','utf8');
+ const i=b.indexOf('async function tradierEwzV1145('),j=b.indexOf('async function Lo(e,t){');
+ assert.ok(i>0&&j>i);assert.match(b.slice(j,j+80),/if\(t\.TRADIER_TOKEN\)return tradierEwzV1145\(e,t\)/);
+ const fn=new Function(b.slice(i,j)+';return tradierEwzV1145;')();
+ const venc=new Date(Date.now()+20*864e5).toISOString().slice(0,10),yy=venc.slice(2,4)+venc.slice(5,7)+venc.slice(8,10),chamadas=[];
+ const fake=async(url,opt)=>{chamadas.push([url,opt.headers.Authorization]);const r=o=>({ok:true,status:200,json:async()=>o});
+  if(url.includes('/expirations'))return r({expirations:{date:[venc,'2000-01-01']}});
+  if(url.includes('/quotes'))return r({quotes:{quote:{symbol:'EWZ',last:30.5}}});
+  return r({options:{option:[{symbol:'EWZ'+yy+'C00032000',last:0.5,volume:1200,bid:0.48,ask:0.52,open_interest:300,greeks:{delta:0.3,gamma:0.1,mid_iv:0.31}},{symbol:'EWZ'+yy+'P00029000',last:0.7,volume:10,bid:0.6,ask:0.8,open_interest:5000,greeks:{delta:-0.3,gamma:0.09,smv_vol:0.33}}]}});};
+ const out=await fn(fake,{TRADIER_TOKEN:'tok'});
+ assert.equal(out.spot,30.5);assert.equal(out.ops.length,2);
+ assert.deepEqual(out.ops[0],{option:'EWZ'+yy+'C00032000',last_trade_price:0.5,volume:1200,bid:0.48,ask:0.52,open_interest:300,iv:0.31,delta:0.3,gamma:0.1});
+ assert.equal(out.ops[1].iv,0.33);
+ assert.ok(chamadas.every(([u,a])=>u.startsWith('https://sandbox.tradier.com/v1/')&&a==='Bearer tok'));
+ assert.ok(!chamadas.some(([u])=>u.includes('2000-01-01')),'ignora vencimento passado');
+ await assert.rejects(fn(fake,{TRADIER_TOKEN:'tok',TRADIER_BASE:'https://evil.example/v1'}),/inválido/);
+ await assert.rejects(fn(async()=>({ok:false,status:401}),{TRADIER_TOKEN:'x'}),/401/);
+ assert.doesNotMatch(b,/TRADIER_TOKEN\s*[:=]\s*["'][A-Za-z0-9]{8,}/,'nenhuma chave no repositório');
+});
+test('v1145: cartão mostra o provedor certo',()=>{
+ assert.match(A.cartao({...base,fonte:'Tradier · atrasado 15 min e Yahoo'}),/atrasado 15 min · Tradier/);
 });
