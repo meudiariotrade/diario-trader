@@ -21,8 +21,8 @@ function selecionarEstilo(m,preferencia='auto'){
  const title=norm(m?.titulo);
  const slides=rows(m?.slides);
  if(slides.some(s=>txt(s?.matriz?.esq_titulo)&&txt(s?.matriz?.dir_titulo)&&rows(s?.matriz?.linhas).filter(l=>txt(l?.item)&&txt(l?.esq)&&txt(l?.dir)).length>=2))return 'didatico';
- if(/\\b(fibonacci|elliott|obv|candles?|candlesticks?|suportes?|resistencias?|medias moveis|rompimentos?|pivos?|rsi|macd|tendencia|topos e fundos)\\b/.test(title))return 'tecnico';
- if(slides.some(s=>rows(s?.fluxo).filter(x=>txt(x)).length>=2)||/\\b(selic|inflacao|juros|politica monetaria|pib|cambio|credito|liquidez)\\b/.test(title))return 'conceitual';
+ if(/\b(fibonacci|elliott|obv|candles?|candlesticks?|suportes?|resistencias?|medias moveis|rompimentos?|pivos?|rsi|macd|tendencia|topos e fundos)\b/.test(title))return 'tecnico';
+ if(slides.some(s=>rows(s?.fluxo).filter(x=>txt(x)).length>=2)||/\b(selic|inflacao|juros|politica monetaria|pib|cambio|credito|liquidez)\b/.test(title))return 'conceitual';
  if(m?.nivel==='adv')return 'institucional';
  if(rows(m?.conceitos).length===1&&slides.length<=2)return 'minimalista';
  return 'didatico';
@@ -77,7 +77,7 @@ function canvas(m,fmt='retrato',doc=globalThis.document,preferencia='auto'){
  const fluxo=!isComp&&P.mode==='flow'?rows(rows(m?.slides).find(s=>rows(s?.fluxo).filter(x=>txt(x)).length>=2)?.fluxo).filter(x=>txt(x)).slice(0,4):[];
  if(fluxo.length)model.itens=fluxo.map((x,i)=>['ETAPA '+(i+1),txt(x)]);
  const palCol=(col,i)=>P.dark?[col.pal[2]==='up'?'#176644':col.pal[2]==='down'?'#A32A3A':i?'#244C70':'#225B5B',P.panel,col.pal[2],col.pal[2]==='up'?'#8FE3B8':col.pal[2]==='down'?'#FFB1B9':P.key]:[col.pal[0],P.mode==='minimal'||P.mode==='news'?P.panel:col.pal[1],col.pal[2],col.pal[0]];
- const kicker=P.kicker+'  /  '+model.nivel;
+ const kicker=(estilo==='tecnico'&&!/\b(fibonacci|elliott|obv|candles?|candlesticks?|suportes?|resistencias?|medias moveis|rompimentos?|pivos?|rsi|macd|tendencia|topos e fundos)\b/.test(norm(model.titulo))?'ESTUDOS':P.kicker)+'  /  '+model.nivel;
  function line(x,y,w,color){g.fillStyle=color;g.fillRect(x,y,w,2)}
 
  function medir(s,draw=false){
