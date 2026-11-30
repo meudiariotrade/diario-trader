@@ -494,7 +494,7 @@ d.addEventListener('click',async e=>{
     const a=A.get(ST.academia.aula),P=w.DiarioProfessorAurea;if(!a||!P)return;const mat=P.materialAcademia(a),titular=owner();
     if(ds.acProfessor)return K().aureaTexto(P.pergunta(mat,ds.acProfessor));
     if(ds.acCard)return K().salvarCanvas(w.DiarioCardsEducativos.canvas(mat,ds.acCard,d,'auto',null,{resumoCompleto:true}),'diario-trader-'+a.id+'-'+ds.acCard+'.png',a.titulo);
-    if(ds.acGrafico){const kind=P.grafico(a.id);if(!kind)return;const g=w.DiarioGraficosEditorais.desenhar(kind,ds.acGrafico,d);return w.DiarioIdentidadeEditorial.previewPNG(g.png,'diario-trader-'+a.id+'-'+ds.acGrafico+'.png')}
+    if(ds.acGrafico){const kind=P.grafico(a.id);if(!kind)return;b.disabled=true;try{await w.DiarioGraficosEditorais.carregarMotor();if(owner()!==titular||ST.academia.aula!==a.id||ST.secao!=='academia'||esv()!=='estd')return;const g=w.DiarioGraficosEditorais.desenhar(kind,ds.acGrafico,d);return w.DiarioIdentidadeEditorial.previewPNG(g.png,'diario-trader-'+a.id+'-'+ds.acGrafico+'.png')}finally{b.disabled=false}}
     if(ds.acColecao){b.disabled=true;try{const C=w.DiarioColecoesEducativas,items=C.montar(mat,'aula'),valid=()=>owner()===titular&&ST.academia.aula===a.id&&ST.secao==='academia'&&esv()==='estd';const blob=await C.preparar(items,'retrato',d,'auto',{},()=>{},valid);if(valid())w.DiarioIdentidadeEditorial.previewZIP(blob,'diario-trader-'+a.id+'.zip',items.length)}finally{b.disabled=false}return}
    }
    if(ds.acGerar){const a=A.get(ds.acId);if(!a||ST.carregando)return;return executar({tipo:'estudio',nivel:ST.nivel,tema:a.titulo,entrada:A.entrada(a),formato:ST.formato,modo:ds.acGerar==='publicacao'?'publicacao':'estudo'},'estd')}
@@ -569,7 +569,7 @@ d.addEventListener('click',async e=>{
   if(ds.cpAurea&&m){K().aureaTexto('Estou estudando "'+m.titulo+'". Resumo: '+m.resumo.slice(0,300)+' Pode me explicar melhor e dar outro exemplo?');return}
   if(ds.cpExp){const x=d.querySelector('[data-cp-exp-box]');if(x)x.hidden=!x.hidden;return}
   if(m&&!pub&&w.DiarioColecoesEducativas&&(ds.cpColTipo||ds.cpColFmt||ds.cpColMove||ds.cpColIndex!==undefined||ds.cpColPreview||ds.cpColZip)){
-   const C=w.DiarioColecoesEducativas,S=colecaoState(m),D=cardDraft(m),items=C.montar(m,S.tipo),titular=owner(),valid=()=>owner()===titular&&ST.material===m;
+   const C=w.DiarioColecoesEducativas,S=colecaoState(m),D=cardDraft(m),items=C.montar(m,S.tipo),titular=owner(),valid=()=>owner()===titular&&ST.material===m&&ST.aba==='colecoes'&&K().ativoKit();
    if(S.busy)return;
    if(ds.cpColTipo&&Object.hasOwn(C.TIPOS,ds.cpColTipo)){S.tipo=ds.cpColTipo;S.i=0;rp();return}
    if(ds.cpColFmt&&Object.hasOwn(C.FORMATOS,ds.cpColFmt)){S.fmt=ds.cpColFmt;rp();return}

@@ -39,7 +39,7 @@ function modelo(m,opts={}){
  const nota=txt(rows(m?.observar)[0])||txt(m?.lacunas)||txt(slides.find(s=>txt(s?.destaque))?.destaque);
  const nivel=({ini:'INICIANTE',int:'INTERMEDIÁRIO',adv:'AVANÇADO'})[m?.nivel]||'ESTUDO';
  if(matrix){
-  const linhas=matrix.linhas.filter(l=>txt(l?.item)&&txt(l?.esq)&&txt(l?.dir)).slice(0,3);
+  const linhas=matrix.linhas.filter(l=>txt(l?.item)&&txt(l?.esq)&&txt(l?.dir)).slice(0,opts.resumoCompleto?5:3);
   const a=norm(matrix.esq_titulo),b=norm(matrix.dir_titulo);
   const alta=x=>/\b(alta|ascendente|bullish)\b/.test(x),baixa=x=>/\b(baixa|descendente|bearish)\b/.test(x);
   const direcional=(alta(a)&&baixa(b))||(baixa(a)&&alta(b));
@@ -69,7 +69,7 @@ function modeloEstilo(m,preferencia='auto',config={}){
 }
 function aplicarEdicao(base,ed){
  if(!ed)return base;
- const field=(v,original,max,required=false)=>typeof v==='string'?(txt(v).slice(0,max)||(required?original:'')):original;
+ const field=(v,original,max,required=false)=>typeof v==='string'&&txt(v)!==txt(original)?(txt(v).slice(0,Math.max(max,txt(original).length))||(required?original:'')):original;
  const a={...base,titulo:field(ed.titulo,base.titulo,180,true),resumo:field(ed.resumo,base.resumo,900),nota:field(ed.nota,base.nota,400)};
  if(base.tipo==='comparativo'){
   a.colunas=base.colunas.map((col,i)=>{const e=ed.colunas?.[i],titulo=field(e?.titulo,col.titulo,80,true);
@@ -96,7 +96,7 @@ function simbolo(g,x,y,kind,color){g.save();g.translate(x,y);g.strokeStyle=color
  if(kind==='up'||kind==='down'){const d=kind==='up'?1:-1;g.beginPath();g.moveTo(0,40+d*20);g.lineTo(24,40-d*3);g.lineTo(42,40+d*7);g.lineTo(72,40-d*24);g.stroke();g.beginPath();g.moveTo(53,40-d*24);g.lineTo(72,40-d*24);g.lineTo(72,40-d*5);g.stroke()}
  else{g.beginPath();g.moveTo(8,21);g.lineTo(66,21);g.moveTo(54,9);g.lineTo(66,21);g.lineTo(54,33);g.moveTo(66,52);g.lineTo(8,52);g.moveTo(20,40);g.lineTo(8,52);g.lineTo(20,64);g.stroke()}g.restore()}
 function canvas(m,fmt='retrato',doc=globalThis.document,preferencia='auto',edicao=null,config={}){
- if(!FORMATOS[fmt])throw Error('Formato de card inválido.');
+ if(!Object.hasOwn(FORMATOS,fmt))throw Error('Formato de card inválido.');
  const cv=doc.createElement('canvas');[cv.width,cv.height]=FORMATOS[fmt];const g=cv.getContext('2d'),W=cv.width,H=cv.height,model=aplicarEdicao(modeloEstilo(m,preferencia,config),edicao);
  if(!model.resumo&&!model.itens?.length&&!model.colunas?.length)throw Error('O material não tem conteúdo para o card.');
  const estilo=selecionarEstilo(m,preferencia),P=paleta(estilo,config),opt=opcoes(config),pad=36,gap=20,inner=W-2*pad,stack=fmt==='story',isComp=model.tipo==='comparativo';
