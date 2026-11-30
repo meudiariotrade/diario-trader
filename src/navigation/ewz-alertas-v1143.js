@@ -48,7 +48,8 @@
     return out.sort((a, b) => b.forca - a.forca).slice(0, 6);
   }
 
-  const atrasoTxt = d => (d && d.atraso_min ? 'atrasado ' + d.atraso_min + ' min · Cboe' : 'Cboe');
+  const provedor = d => (/tradier/i.test(d?.fonte || '') ? 'Tradier' : /cboe/i.test(d?.fonte || '') ? 'Cboe' : String(d?.fonte || 'Feed').replace(/ e Yahoo$/, ''));
+  const atrasoTxt = d => (d && d.atraso_min ? 'atrasado ' + d.atraso_min + ' min · ' + provedor(d) : provedor(d));
   const regrasTxt = `Regras: volume ≥ ${R.volOi}× OI (mín. ${R.volMin} contratos e ${us(R.premVolOi)}), bloco ≥ ${us(R.bloco)} por série, put/call do dia ≥ ${f2(R.pcFator)}× ou ≤ ${f2(1 / R.pcFator)}× a do OI (mín. ${R.pcVolMin.toLocaleString('pt-BR')} contratos). Frequência não é garantia de direção.`;
 
   function cartao(d) {
