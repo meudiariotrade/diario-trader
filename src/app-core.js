@@ -56765,7 +56765,8 @@ const FLW_ADR_LIST = "EWZ,PBR,VALE,ITUB,BBD,ABEV,GGB,SID,SUZ,WEGZY,BBSEY,BDORY";
 const FLW_ADR_B3 = { PBR: "PETR4", VALE: "VALE3", ITUB: "ITUB4", BBD: "BBDC4", ABEV: "ABEV3", GGB: "GGBR4", SID: "CSNA3", SUZ: "SUZB3", WEGZY: "WEGE3", BBSEY: "BBAS3", BDORY: "BBDC3" };
 const FLW_ADR_PESO = { VALE: 14, PBR: 13, ITUB: 10, BBD: 6, BBSEY: 5, WEGZY: 4, ABEV: 4, SUZ: 3, GGB: 3, SID: 2, BDORY: 2 };
 async function flwCarrega(e) {
-  if (FLW.busy || (!e && Date.now() - FLW.ts < 55e3 && FLW.d)) return;
+  // v1144: depois de um erro, espera 55 s (ou o botão) antes de tentar de novo; antes cada redesenho refazia a consulta e a tela ficava presa em "Carregando".
+  if (FLW.busy || (!e && Date.now() - FLW.ts < 55e3 && (FLW.d || FLW.err))) return;
   ((FLW.busy = 1), (FLW.err = ""), flwPinta());
   try {
     const u = new URL("https://diario-trader.lucianosilva43567.workers.dev/v1/ewz");
@@ -56873,7 +56874,7 @@ function flwOiHtml(e, t) {
 function flwHtml() {
   const e = FLW.d;
   if ((setTimeout(() => flwCarrega(!1), 0), !e))
-    return `<div id="flwbox"><div class="card sm" style="color:var(--mut)">${FLW.err ? esc(FLW.err) : "Carregando o fluxo do EWZ…"}</div>${flwSobre()}</div>`;
+    return `<div id="flwbox"><div class="card sm" style="color:var(--mut)">${FLW.err && !FLW.busy ? `<b style="color:var(--tx,#E2E8F0)">Fluxo de opções indisponível agora</b><div style="margin:4px 0 8px">${esc(FLW.err)}</div><button type="button" class="btn s" data-flw-rf="1" style="min-height:40px">Tentar de novo</button>` : "Carregando o fluxo do EWZ…"}</div>${flwSobre()}</div>`;
   if (e.status === "sem_feed_opcoes") {
     const spot = Number(e.spot || 0);
     const hvNum = e.vol && e.vol.hv20 != null && Number.isFinite(+e.vol.hv20) ? +e.vol.hv20 : null;

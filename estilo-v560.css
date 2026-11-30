@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 5a2c6ff79ea96bd60f4eb8a9c4aea5cf6d223c9714ba72dee3c7f07d50f428f8 */
+/* Gerado de src/app-theme.css · SHA256 c3db685031dedb835ee5533e5867c166242c7624b53ba96439b27f7b886cf39d */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9142,3 +9142,12 @@ html:root body.trmon #app#app #v421-gp[data-gp-panel] .gp-pro-stage{
 /* v1143 — Research › Opções: botão Analisar não quebra a palavra */
 #oacard [data-oago=""]{flex:0 0 auto;white-space:nowrap;min-height:44px;padding-inline:16px}
 #oacard #oatk{flex:1 1 auto;min-width:0}
+/* v1144 — Mercado com 6 subabas: no celular cabem numa linha só; rótulos longos viram curtos (L&S, EWZ). Seletor reforçado (#app#app#app) só para vencer as regras antigas com !important */
+@media (max-width:900px){
+  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-flow:row!important;overflow-x:hidden!important;gap:2px!important}
+  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button{min-width:0!important;width:auto!important;padding-inline:2px!important;overflow:hidden!important;text-overflow:clip!important}
+}
+@media (max-width:520px){
+  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button[data-curto]{font-size:0!important;letter-spacing:0!important}
+  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button[data-curto]::after{content:attr(data-curto);font-size:11px;letter-spacing:normal}
+}
