@@ -4603,11 +4603,10 @@ function net188() {
     e.pTs = Date.now();
     const E = performance.now();
     try {
-      // v1039: cache único e incremental da ponte (antes: tabela inteira a cada 2,5 s).
-      const P = (window.DiarioCotacoesPonte ? await window.DiarioCotacoesPonte.ler() : await (
-        await rq("/rest/v1/cotacoes?select=*&user_id=eq." + SESS.uid)
-      ).json());
-      e.pf.todas = (P || []).map((_) => ({
+      const owner = syncOwner(),
+        P = await window.ProfitCotacoes552?.ler();
+      if (!P || owner !== syncOwner() || tab !== "term") return;
+     e.pf.todas = (P || []).map((_) => ({
         tk: String(_.ticker).toUpperCase(),
         up: Date.parse(_.updated_at) || 0,
         px: +_.ult,

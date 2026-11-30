@@ -19,7 +19,7 @@ test('egress: ponte local preferida e leitura remota limitada a 15 minutos',()=>
  assert.match(src,/CQ\.cloudTs/);
  assert.match(src,/15 \* 6e4/);
  assert.doesNotMatch(src,/original\.apply\(this/);
- assert.match(src,/select=ticker,ult,var,updated_at,dat,hor&limit=250&user_id=eq\./);
+ assert.match(src,/select=ticker,ult,var,updated_at,dat,hor,abe,max,min,fec,neg&limit=250&user_id=eq\./);
  assert.match(src,/\/v1\/profit-quotes/);assert.match(src,/CQ\.cloudTs \|\| 0/);
  assert.match(src,/manual \? 15e3 : 15 \* 6e4/);
  const conn=read('src/domains/layers/01-navegacao-e-fluxos.js');
@@ -42,4 +42,33 @@ test('egress: Mentor mantem aulas, textos e audio locais; nunca pre-carrega vide
  assert.match(aulas,/vozCacheSalvar/);assert.match(aulas,/vozCacheLer/);
  assert.match(aulas,/preload="none"/);assert.match(aulas,/keepPlayer/);
  assert.doesNotMatch(aulas,/browserVoice\(/);
+});
+
+test('HTTP 402 pausa consultas opcionais sem prolongar o bloqueio das gravações',async()=>{
+ const vm=require('node:vm');
+ const source=read('src/domains/core/02-estado-e-persistencia.js');
+ const core=source.slice(source.indexOf('const LEITURAS_TTL'),source.indexOf('// v756: deduplicar GETs'));
+ let now=1000000, sent=0, overQuota=true, project='https://a.supabase.co';
+ const context={
+  Date:{now:()=>now}, Response, AbortSignal, window:{}, localStorage:{getItem:()=>null,setItem(){}},
+  SESS:{uid:'uid',at:'jwt'}, cfg:()=>({url:project,key:'key'}), syncOwner:()=>'uid',
+  assertSyncOwner(){}, tok:async()=>{},
+  fetch:async()=>{sent++;return Response.json({}, {status:overQuota?402:200})}
+ };
+ vm.createContext(context);
+ vm.runInContext(core,context);
+ const quotes='/rest/v1/cotacoes?select=ticker&user_id=eq.uid';
+ await assert.rejects(context.rq(quotes),{status:402});
+ now+=121000;
+ overQuota=false;
+ await context.rq('/rest/v1/diario',{method:'POST'});
+ await assert.rejects(context.rq(quotes),{status:402});
+ assert.equal(sent,2);
+ project='https://b.supabase.co';
+ await context.rq(quotes);
+ assert.equal(sent,3);
+ project='https://a.supabase.co';
+ now+=15*60*1000;
+ await context.rq(quotes);
+ assert.equal(sent,4);
 });

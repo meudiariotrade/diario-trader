@@ -27,7 +27,7 @@ function app(){
   requestAnimationFrame:fn=>fn(),
   rq:async(url)=>{
    requests++;
-   assert.match(url,/^\/rest\/v1\/cotacoes\?select=ticker,ult,var,updated_at,dat,hor&limit=250&user_id=eq\.usuario-privado$/);
+   assert.match(url,/^\/rest\/v1\/cotacoes\?select=ticker,ult,var,updated_at,dat,hor,abe,max,min,fec,neg&limit=250&user_id=eq\.usuario-privado$/);
    return {ok:true,json:async()=>[{ticker:'WINFUT',ult:155000+requests,var:0.25,updated_at:now},
      {ticker:'PETR4',ult:45.6,var:-0.3,updated_at:now}]};
   }
@@ -108,4 +108,41 @@ test('v945: TradingView é usado se Profit estiver indisponível ou antigo, incl
  assert.equal(c.cqEscolha(quote,'br'),null,'Profit mesmo recente não mascara TradingView após fechamento');
  c.CQ.saved.PETR4={...saved,em:new Date(Date.now()+20000).toISOString()};
  assert.equal(c.cqEscolha(quote,'br').fechado,true,'preservar fechamento se TV comprovadamente mais antigo');
+});
+
+test('Terminal e Estudos compartilham a reserva do Profit e descartam a conta anterior', async () => {
+ const {context:c}=app();
+ let release;
+ let requests=0;
+ c.rq=async()=>{
+   requests++;
+   if(requests===1)await new Promise(resolve=>{release=resolve});
+   return {json:async()=>[{ticker:'PETR4',ult:30+requests,abe:29,fec:28,updated_at:new Date().toISOString()}]};
+ };
+ const a=c.ProfitCotacoes552.ler();
+ const b=c.ProfitCotacoes552.ler();
+ assert.equal(requests,1);
+ release();
+ for(const rows of await Promise.all([a,b])){
+   assert.equal(rows[0].ult,31);
+   assert.equal(rows[0].abe,29);
+ }
+ c.SESS={uid:'outra-conta'};
+ const rows=await c.ProfitCotacoes552.ler();
+ assert.equal(requests,2);
+ assert.equal(rows[0].ult,32);
+
+ c.SESS={uid:'conta-sem-rede'};
+ c.rq=async()=>{throw Error('offline')};
+ assert.equal((await c.ProfitCotacoes552.ler()).length,0);
+});
+
+test('Início não abre a reserva Supabase quando o canal de borda está indisponível', async () => {
+ const {context:c,requests}=app();
+ c.tab='home';
+ c.fetch=async()=>({ok:false});
+ c.SESS.at='token';
+ c.AbortController=AbortController;
+ assert.equal((await c.ProfitCotacoes552.ler(true)).length,0);
+ assert.equal(requests(),0);
 });

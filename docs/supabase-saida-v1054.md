@@ -115,3 +115,37 @@ Supabase, a função antiga pode ser desligada no painel do Supabase.
   no **Início**. O teste segue disponível no botão *Status do sistema*, sem as
   6 funções que já saíram do Supabase.
 - Verificado: abrir o Início sem login faz **0** requisições ao Supabase.
+
+## v1151 — contenção do egress residual
+
+Terminal e Estudos compartilham a amostra privada do Profit. O fluxo aproveita
+Cloudflare e ponte local, com uma leitura compacta de reserva no Supabase a
+cada 15 minutos. Uma ação explícita de atualização pode revalidar após 15 s.
+O Início continua sem iniciar essa reserva. A amostra respeita a conta e o
+projeto e usa o horário do negócio quando disponível. Séries do BCB e logos
+usam o Worker público.
+
+Um HTTP 402 coloca consultas opcionais em espera por 15 minutos por projeto.
+O bloqueio anterior de dois minutos para as demais operações e a fila do
+Diário conservam o comportamento existente. Se a RPC compacta de Movimentos
+Fortes falhar, o Worker preserva os alertas gerais e deixa de ler os diários.
+
+O checkout v1150 já encaminha o Terminal a `/v1/fn/terminal` no Worker.
+O Worker carrega a fonte em `supabase/functions/terminal`. O mesmo vale para
+outros módulos em `funcoes-v1042.mjs` e `funcoes-locais-v1062.mjs`.
+A retirada de uma implantação antiga do Supabase deve preservar esses
+arquivos usados no bundle.
+
+A primeira fila de retirada contém `screener`, `screeners-quant`,
+`screeners-sync`, `screeners-finnhub`, `screeners-sec`, `screeners-sec-docs`
+e `screeners-cvm-docs`. É necessário confirmar as rotas publicadas
+(`node scripts/verify-cutover-screeners-v1001.cjs`), uma rodada dos snapshots
+e os metadados dos agendamentos antes de excluir cada implantação. Registrar a
+revisão reaplicável e testar o substituto após cada retirada. A validação
+local sozinha não confirma essas condições. Auth, dados, gatilhos e buckets
+ficam fora da retirada de funções.
+
+A escrita legada do Profit ainda alimenta o gatilho do Replay de 1 min.
+`daily-panorama` e `inbound-btg-note` ainda têm consumidores diretos.
+O corte desses fluxos depende de paridade dos candles e homologação do
+processamento de imagens e PDFs, respectivamente.

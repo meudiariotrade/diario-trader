@@ -3371,16 +3371,12 @@ async function fetchEcon(sym,force){
   if(!force&&have&&Date.now()-(have.ts||0)<6*36e5)return;
   if(!force&&Date.now()-(asked.get(k)||0)<90000)return;asked.set(k,Date.now());
   try{
-    /* v823: séries do Banco Central vêm da Cloudflare (cache de 6 h); Supabase só como reserva. */
-    const desde823=new Date().getFullYear()-6;
-    let pub=null;
-    if(window.DiarioPublico&&!window.DIARIO_DEMO){try{pub=await window.DiarioPublico.get('/v1/series?serie='+id+'&desde='+desde823,{ttl:6*36e5});}catch{}}
-    if(pub&&Array.isArray(pub.pontos)&&pub.pontos.length){econ.set(k,{...pub,ts:Date.now()});econErr.delete(k);econSave();return;}
-    if(typeof rq!=='function')throw Error('Conexão do app indisponível.');
-    const r=await rq('/functions/v1/series',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({serie:id,desde:new Date().getFullYear()-6})});
-    const j=await r.json();if(!Array.isArray(j.pontos))throw Error(j.error||'Resposta inesperada.');
+    if(window.DIARIO_DEMO||!window.DiarioPublico)throw Error('Série indisponível nesta sessão.');
+    const desde=new Date().getFullYear()-6;
+    const j=await window.DiarioPublico.get('/v1/series?serie='+id+'&desde='+desde,{ttl:6*36e5});
+    if(!Array.isArray(j?.pontos)||!j.pontos.length)throw Error('A fonte não retornou pontos para a série.');
     econ.set(k,{...j,ts:Date.now()});econErr.delete(k);econSave();
-  }catch(e){econErr.set(k,e&&e.status===404?'A função "series" ainda não foi publicada no Supabase.':(e&&e.status===401?'Entre na sua conta para carregar os indicadores.':String(e&&e.message||e)))}
+  }catch(e){econErr.set(k,String(e?.message||e))}
 }
 function bars(sym,iv){
   if(isEcon(sym)){const v=econ.get(sym);return (v?.pontos||[]).map(p=>[p[0],p[1],p[1],p[1],p[1],0])}

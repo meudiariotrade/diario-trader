@@ -238,11 +238,10 @@ async function hojeVivoPoll() {
   ) {
     HLV.busy = 1;
     try {
-      // v1039: cache único e incremental da ponte (antes: tabela inteira a cada 3 s).
-      const e = (window.DiarioCotacoesPonte ? await window.DiarioCotacoesPonte.ler() : await (
-          await rq("/rest/v1/cotacoes?select=*&user_id=eq." + SESS.uid)
-        ).json()),
-        t = {};
+      const owner = syncOwner(),
+        e = await window.ProfitCotacoes552?.ler(true),
+       t = {};
+      if (!e?.length || owner !== syncOwner()) return;
       (e.forEach(
         (a) =>
           (t[String(a.ticker).toUpperCase()] = {
@@ -255,8 +254,10 @@ async function hojeVivoPoll() {
         (LV.all = e),
         (LV.ts = Date.now()),
         (HLV.ts = Date.now()));
-    } catch {}
-    ((HLV.busy = 0), hojeVivoPinta());
+    } catch {} finally {
+      HLV.busy = 0;
+      hojeVivoPinta();
+    }
   }
 }
 function hojeVivoPinta() {

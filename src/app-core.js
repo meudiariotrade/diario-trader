@@ -21887,7 +21887,8 @@ function assertSyncOwner(e) {
 // Cache protegido por usuário, limitado e com validade de 15 min somente para
 // leituras de consulta. Transações, autenticação, diário e ordens NÃO são cacheados.
 const LEITURAS_TTL = 15 * 60 * 1000, LEITURAS_CACHE = new Map();
-function leituraCacheKey(path) { return 'diario:leitura:v706:' + syncOwner() + ':' + path; }
+const RQ_PAUSA_CONSULTAS = new Map();
+function leituraCacheKey(path) { return 'diario:leitura:v1151:' + (cfg()?.url || '') + ':' + syncOwner() + ':' + path; }
 function leituraSnapshot(path) {
   const key = leituraCacheKey(path);
   let item = LEITURAS_CACHE.get(key);
@@ -21930,7 +21931,11 @@ async function rq(e, t = {}, a = !0) {
   const quota = window.DiarioNuvemQuota;
   // Cota de projeto antigo/expirada nunca bloqueia autenticação no projeto novo.
   if(quota && (quota.projeto !== s.url || quota.ate <= Date.now())) window.DiarioNuvemQuota=null;
-  if (!ehAuth && window.DiarioNuvemQuota?.projeto === s.url && window.DiarioNuvemQuota.ate > Date.now()) {
+  const consultaOpcional = t.consultaOpcional ?? podeCache;
+  if (!ehAuth && (
+    (consultaOpcional && (RQ_PAUSA_CONSULTAS.get(s.url) || 0) > Date.now()) ||
+    (window.DiarioNuvemQuota?.projeto === s.url && window.DiarioNuvemQuota.ate > Date.now())
+  )) {
     const erro = new Error("Supabase temporariamente bloqueado por limite de transferência. Seus dados continuam salvos neste aparelho.");
     erro.status = 402;
     erro.code = "EGRESS_QUOTA";
@@ -21968,6 +21973,7 @@ async function rq(e, t = {}, a = !0) {
       ? "Supabase temporariamente bloqueado por limite de transferência. Dados locais preservados; tente sincronizar após a liberação do serviço."
       : l || (ehAuth ? "Erro de autenticação HTTP " + i.status + ". Confira a conta do projeto atual." : "Erro " + i.status));
     if (bloqueado) {
+      RQ_PAUSA_CONSULTAS.set(s.url, Date.now() + LEITURAS_TTL);
       window.DiarioNuvemQuota = { projeto:s.url, ate: Date.now() + 120000, motivo: "limite-de-transferencia" };
       d.code = "EGRESS_QUOTA";
     }
@@ -74333,11 +74339,10 @@ async function hojeVivoPoll() {
   ) {
     HLV.busy = 1;
     try {
-      // v1039: cache único e incremental da ponte (antes: tabela inteira a cada 3 s).
-      const e = (window.DiarioCotacoesPonte ? await window.DiarioCotacoesPonte.ler() : await (
-          await rq("/rest/v1/cotacoes?select=*&user_id=eq." + SESS.uid)
-        ).json()),
-        t = {};
+      const owner = syncOwner(),
+        e = await window.ProfitCotacoes552?.ler(true),
+       t = {};
+      if (!e?.length || owner !== syncOwner()) return;
       (e.forEach(
         (a) =>
           (t[String(a.ticker).toUpperCase()] = {
@@ -74350,8 +74355,10 @@ async function hojeVivoPoll() {
         (LV.all = e),
         (LV.ts = Date.now()),
         (HLV.ts = Date.now()));
-    } catch {}
-    ((HLV.busy = 0), hojeVivoPinta());
+    } catch {} finally {
+      HLV.busy = 0;
+      hojeVivoPinta();
+    }
   }
 }
 function hojeVivoPinta() {
@@ -92960,11 +92967,10 @@ function net188() {
     e.pTs = Date.now();
     const E = performance.now();
     try {
-      // v1039: cache único e incremental da ponte (antes: tabela inteira a cada 2,5 s).
-      const P = (window.DiarioCotacoesPonte ? await window.DiarioCotacoesPonte.ler() : await (
-        await rq("/rest/v1/cotacoes?select=*&user_id=eq." + SESS.uid)
-      ).json());
-      e.pf.todas = (P || []).map((_) => ({
+      const owner = syncOwner(),
+        P = await window.ProfitCotacoes552?.ler();
+      if (!P || owner !== syncOwner() || tab !== "term") return;
+     e.pf.todas = (P || []).map((_) => ({
         tk: String(_.ticker).toUpperCase(),
         up: Date.parse(_.updated_at) || 0,
         px: +_.ult,

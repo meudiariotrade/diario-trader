@@ -21,19 +21,26 @@
       dia+'/'+mes+'/'+ano ? new Date(n).toISOString() : null;
   };
   const EDGE='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/profit-quotes';
-  let edgePending=null,ponteBusy=false;
+  let edgePending=null,pontePending=null,projeto=null;
+  let amostra=new Map();
   const edgeInterval=()=>{try{const s=root.DiarioSessoes?.session?.('WIN');return s?.verified&&!s.tradable?30000:2000;}catch{return 2000}};
   // O wrapper nunca volta ao polling antigo do Supabase após falha local.
-  cqPonte = async function (force = false, edgeOnly = false) {
-    if(ponteBusy)return;ponteBusy=true;
+  async function atualizaPonte(force, edgeOnly) {
     try {
-      if (typeof SESS === 'undefined' || !SESS?.uid) { CQ.pf={}; CQ.saved={}; CQ.owner=null; return; }
-      if (CQ.owner !== SESS.uid) { if(edgePending)edgePending.abort(); CQ.pf={}; CQ.saved={}; CQ.pfTs=0; CQ.cloudTs=0; CQ.edgeTs=0; CQ.legacyTs=0; CQ.edgeOk=false; CQ.edgeOwner=null; CQ.owner=SESS.uid; }
+      const owner = SESS?.uid;
+      const destino = SESS?.projectUrl || '';
+      if (CQ.owner !== owner || projeto !== destino) {
+        if(edgePending)edgePending.abort();
+        amostra=new Map();
+        Object.assign(CQ,{pf:{},saved:{},pfTs:0,cloudTs:0,edgeTs:0,legacyTs:0,edgeOk:false,edgeOwner:null,owner});
+        projeto=destino;
+      }
+      if (!owner || root.DIARIO_DEMO) return;
+      const mesmaSessao=()=>SESS?.uid===owner&&(SESS?.projectUrl||'')===destino;
       const configured = root.DIARIO_PONTE_LOCAL?.cotacoesUrl || '';
       // v945: consultas automáticas ao Supabase seguem a cada 15min.
       // Ação explícita de Atualizar pode revalidar antes, limitada a uma vez a cada 15s.
       const manual = force === true;
-      const owner = SESS.uid;
       let linhas = null, edge=false;
       // Apenas o canal privado Cloudflare é consultado em segundos. A sessão já existente é reutilizada.
       if (SESS.at && !root.DIARIO_DEMO && CQ.edgeOk && Date.now()-(CQ.edgeTs||0)<edgeInterval())return;
@@ -42,19 +49,17 @@
         const controller=new AbortController();edgePending=controller;CQ.edgeTs=Date.now();
         try {
           if(typeof tok==='function'&&Number(SESS.exp)-Date.now()<60000)await tok();
-          if(SESS?.uid!==owner||controller.signal.aborted)return;
+          if(!mesmaSessao()||controller.signal.aborted)return;
           const response=await fetch(EDGE,{headers:{Authorization:'Bearer '+SESS.at},credentials:'omit',cache:'no-store',redirect:'manual',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(3500)])});
           if(response.ok){
             const result=await response.json(), age=Date.now()-Date.parse(result.received_at);
             if(result.ok===true&&Array.isArray(result.cotacoes)&&result.cotacoes.length&&age>=-60000&&age<=45000){linhas=result.cotacoes;edge=true}
           }
-          if(SESS?.uid===owner)CQ.edgeOk=edge;
-        }catch{if(controller.signal.aborted)return;if(SESS?.uid===owner)CQ.edgeOk=false}
+          if(mesmaSessao())CQ.edgeOk=edge;
+        }catch{if(controller.signal.aborted)return;if(mesmaSessao())CQ.edgeOk=false}
         finally{if(edgePending===controller)edgePending=null}
       }
-      if(SESS?.uid!==owner)return;
-      // Início: somente Cloudflare/ponte local existente. Não iniciar reserva Supabase.
-      if(edgeOnly&&!edge&&!configured)return;
+      if(!mesmaSessao() || (edgeOnly && !edge && !configured)) return;
       if(!edge && Date.now() - ((CQ.edgeOwner===owner?CQ.legacyTs:CQ.pfTs) || 0) < (configured ? 2000 : manual ? 15e3 : 15 * 6e4)) return;
       CQ.pfTs = Date.now();if(!edge)CQ.legacyTs=CQ.pfTs;
       if (!edge && configured) {
@@ -68,19 +73,28 @@
       }
       // Apenas snapshot de reserva: no máximo uma consulta a cada 15 minutos, nunca por segundo.
       if (!Array.isArray(linhas)) {
-        if(edgeOnly)return;
+        if (edgeOnly || !mesmaSessao()) return;
         if (Date.now() - (CQ.cloudTs || 0) < (manual ? 15e3 : 15 * 6e4)) return;
         CQ.cloudTs = Date.now();
-        linhas = await (await rq('/rest/v1/cotacoes?select=ticker,ult,var,updated_at,dat,hor&limit=250&user_id=eq.' + SESS.uid,{signal:AbortSignal.timeout(4000)})).json();
+        linhas = await (await rq('/rest/v1/cotacoes?select=ticker,ult,var,updated_at,dat,hor,abe,max,min,fec,neg&limit=250&user_id=eq.' + encodeURIComponent(owner),{
+          signal:AbortSignal.timeout(4000),cacheRefresh:manual,consultaOpcional:!manual
+        })).json();
       }
-      if (SESS?.uid !== owner || !Array.isArray(linhas)) return;
+      if (!mesmaSessao() || !Array.isArray(linhas)) return;
       const t = {}, saved = {}, vig = { WIN: codFut('WIN'), WDO: codFut('WDO'), IND: codFut('IND'), DOL: codFut('DOL') };
+      const atual = new Map();
       (linhas || []).forEach(o => {
         const s = String(o.ticker || '').toUpperCase();
         if (!(+o.ult > 0) || !Number.isFinite(Date.parse(o.updated_at)) || Date.parse(o.updated_at) > Date.now()+60000) return;
         const real=horarioNegocio(o);
         if(edge&&!real)return;
         const negociadoEm = real || o.updated_at;
+        const anterior = amostra.get(s);
+        const linha = atual.get(s);
+        if (!linha || Date.parse(negociadoEm) >= Date.parse(linha.updated_at)) {
+          atual.set(s, anterior && Date.parse(anterior.updated_at) > Date.parse(negociadoEm)
+            ? anterior : {...o,ticker:s,updated_at:negociadoEm});
+        }
         const n = { px: +o.ult, d1: o.var != null && isFinite(+o.var) ? +o.var : null,
           tk: s, em: negociadoEm, recebidoEm: o.updated_at };
         const older = saved[s];
@@ -108,6 +122,10 @@
         }
       }
       if(edge)CQ.edgeOwner=owner;
+      for(const s of Object.keys(saved)){
+        if(!s.startsWith('@')&&!atual.has(s)&&amostra.has(s))atual.set(s,amostra.get(s));
+      }
+      amostra=atual;
       const sig=o=>JSON.stringify(Object.entries(o||{}).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,v.px,v.d1,v.em]));
       const mudou=sig(CQ.pf)!==sig(t)||sig(CQ.saved)!==sig(saved);
       CQ.pf = t; CQ.saved = saved;if(mudou)CQ.profitRevision1022=(CQ.profitRevision1022||0)+1;
@@ -117,7 +135,11 @@
         doc.dispatchEvent(new root.CustomEvent('diario:profit-cotacoes',{
           detail:{uid:owner,aoVivo:Object.keys(t).length,fechamento:Object.keys(saved).length}
         }));
-    } catch { return; /* falha da ponte não religa consultas rápidas do legado */ } finally{ponteBusy=false}
+    } catch { return; /* falha da ponte não religa consultas rápidas do legado */ }
+  }
+  cqPonte = function(force=false,edgeOnly=false) {
+    if(!pontePending)pontePending=atualizaPonte(force,edgeOnly).finally(()=>{pontePending=null});
+    return pontePending;
   };
   // Ação humana no botão Atualizar, sem criar polling rápido no Supabase.
   doc.addEventListener('click', event => {
@@ -160,6 +182,15 @@
   }
   let q = false;
   new MutationObserver(() => { if (!q) { q = true; requestAnimationFrame(() => { q = false; fonte(); ciclo(); }); } }).observe(doc.body, { childList: true, subtree: true });
-  root.ProfitCotacoes552 = Object.freeze({ FUT });
+  root.ProfitCotacoes552 = Object.freeze({
+    FUT,
+    async ler(edgeOnly=false) {
+      const owner=g(()=>SESS?.uid,null), destino=g(()=>SESS?.projectUrl,'')||'';
+      if(!owner||root.DIARIO_DEMO)return [];
+      await cqPonte(false,edgeOnly);
+      return owner===SESS?.uid&&owner===CQ.owner&&(SESS?.projectUrl||'')===destino&&projeto===destino
+        ? [...amostra.values()] : [];
+    }
+  });
   ciclo();
 })(window, document);
