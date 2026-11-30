@@ -774,37 +774,49 @@ const semTag = (x        ) => String(x || '').replace(/<[^>]*>/g, ' ').replace(/
 export function radLinhas(raw        )           {
   return String(raw || '').split('&*').map((row) => row.split('$&')).filter((c) => c.length >= 11).map((c) => {
     const ent = semTag(c[6]).replace(/^\d{8}\s*/, ''), m = /^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/.exec(ent);
-    const pr = /OpenDownloadDocumentos\(\s*'(\d+)'\s*,\s*'(\d+)'\s*,\s*'(\d+)'\s*,\s*'([^']+)'\s*\)/.exec(c[10] || '');
+    const pr = /OpenDownloadDocumentos\(\s*'(\d+)'\s*,\s*'(\d+)'\s*,\s*'([A-Za-z0-9-]+)'\s*,\s*'([^']+)'\s*\)/.exec(c[10] || '');
     return { cvm: semTag(c[0]), empresa: semTag(c[1]), cat: semTag(c[2]), tipo: semTag(c[3]), esp: semTag(c[4]), ref: (/(\d{2})\/(\d{2})\/(\d{4})/.exec(semTag(c[5])) || []).slice(1).reverse().join('-'), versao: semTag(c[8]), entrega: m ? `${m[3]}-${m[2]}-${m[1]}T${m[4] || '00'}:${m[5] || '00'}` : '', assunto: semTag(c[11] || ''), protocolo: pr ? pr[3] : '', seq: pr ? pr[1] : '', ver: pr ? pr[2] : '', desc: pr ? pr[4] : '' };
   }).filter((d) => d.empresa && d.entrega);
 }
-async function radBusca(periodo        , de = '', ate = '')                    {
-  let cookie = '';
-  try { const g = await fetch(RAD + 'frmConsultaExternaCVM.aspx', { headers: { 'User-Agent': BAL_UA }, signal: AbortSignal.timeout(8_000) }); cookie = (g.headers.get('set-cookie') || '').split(/,(?=[^ ;]+=)/).map((c) => c.split(';')[0]).join('; '); await g.text().catch(() => ''); } catch { /* segue sem cookie */ }
+async function radBusca(periodo, de = '', ate = '') {
+  // A consulta oficial espelhada na B3 tem o mesmo contrato e foi validada por POST real.
+  const bases = ['https://enet.b3.com.br/ENETweb/', RAD];
+  const erros = [];
   const body = { dataDe: de, dataAte: ate, empresa: '', setorAtividade: '-1', categoriaEmissor: '-1', situacaoEmissor: 'A', tipoParticipante: '1', dataReferencia: '', categoria: '', periodo, horaIni: '', horaFim: '', palavraChave: '', ultimaDtRef: 'false', tipoEmpresa: '2', token: '', versaoCaptcha: 'V3' };
-  const r = await fetch(RAD + 'frmConsultaExternaCVM.aspx/ListarDocumentos', { method: 'POST', signal: AbortSignal.timeout(15_000),
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest', 'User-Agent': BAL_UA, Origin: 'https://www.rad.cvm.gov.br', Referer: RAD + 'frmConsultaExternaCVM.aspx', ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error('CVM ' + r.status);
-  const dados = (await r.json())?.d?.dados;
-  if (typeof dados !== 'string') throw new Error('CVM resposta incompatível');
-  const L = radLinhas(dados);
-  if (dados.trim() && !L.length) throw new Error('CVM resposta sem documentos reconhecíveis');
-  return L;
+  for (const base of bases) {
+    try {
+      const url = base + 'frmConsultaExternaCVM.aspx';
+      const g = await fetch(url, { headers: { 'User-Agent': BAL_UA }, signal: AbortSignal.timeout(6000) });
+      if (!g.ok) throw Error('HTTP ' + g.status);
+      const cookie = (g.headers.get('set-cookie') || '').split(/,(?=[^ ;]+=)/).map(c => c.split(';')[0]).join('; ');
+      await g.text().catch(() => '');
+      const r = await fetch(url + '/ListarDocumentos', { method: 'POST', signal: AbortSignal.timeout(9000),
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest', 'User-Agent': BAL_UA, Origin: new URL(base).origin, Referer: url, ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) });
+      if (!r.ok) throw Error('HTTP ' + r.status);
+      const d = (await r.json())?.d;
+      if (d?.temErro || d?.expirouSessao || typeof d?.dados !== 'string') throw Error('resposta incompatível');
+      const L = radLinhas(d.dados);
+      if (d.dados.trim() && !L.length) throw Error('documentos não reconhecidos');
+      return L.map(doc => ({ ...doc, radBase: base }));
+    } catch(e) { erros.push(new URL(base).hostname + ': ' + String(e.message || e).slice(0,70)); }
+  }
+  throw Error('CVM/B3 ' + erros.join(' | '));
 }
 /** Link do documento. O visualizador da CVM (frmExibirArquivoIPEExterno) abre em branco no iPhone, então:
  *  press-release/comunicado (IPE) = baixa o PDF direto; ITR/DFP = a página do formulário em HTML. */
 export const RAD_LINK = (d                          ) => {
   if (typeof d === 'string') return d ? RAD + 'frmExibirArquivoIPEExterno.aspx?NumeroProtocoloEntrega=' + d : '';
-  if (d.seq && d.protocolo && /^IPE$/i.test(d.desc || '')) return `${RAD}frmDownloadDocumento.aspx?Tela=ext&numSequencia=${d.seq}&numVersao=${d.ver || '1'}&numProtocolo=${d.protocolo}&descTipo=IPE&CodigoInstituicao=1`;
-  if (d.seq && /^(ITR|DFP)$/i.test(d.desc || d.cat || '')) return `${RAD}frmGerenciaPaginaFRE.aspx?NumeroSequencialDocumento=${d.seq}&CodigoTipoInstituicao=1`;
-  return d.protocolo ? RAD + 'frmExibirArquivoIPEExterno.aspx?NumeroProtocoloEntrega=' + d.protocolo : '';
+  const base = d.radBase === 'https://enet.b3.com.br/ENETweb/' ? d.radBase : RAD;
+  if (d.seq && d.protocolo && /^IPE$/i.test(d.desc || '')) return `${base}frmDownloadDocumento.aspx?Tela=ext&numSequencia=${d.seq}&numVersao=${d.ver || '1'}&numProtocolo=${encodeURIComponent(d.protocolo)}&descTipo=IPE&CodigoInstituicao=1`;
+  if (d.seq && /^(ITR|DFP)\b/i.test(d.desc || d.cat || '')) return `${base}frmGerenciaPaginaFRE.aspx?NumeroSequencialDocumento=${d.seq}&CodigoTipoInstituicao=1`;
+  return d.protocolo ? base + 'frmExibirArquivoIPEExterno.aspx?NumeroProtocoloEntrega=' + encodeURIComponent(d.protocolo) : '';
 };
 const quandoDe = (h        ) => (h < 10 ? 'antes' : h >= 17 ? 'depois' : 'durante')                                  ;
 /** Balanço que saiu: ITR, DFP ou press-release de resultados entregue à CVM. */
 export function radSaiu(L          )        {
   const recente = (d        ) => !d.ref || (Date.parse(d.entrega.slice(0, 10)) - Date.parse(d.ref)) / 864e5 <= 100;
   const rel = (d        ) => (/release|resultado/i.test(d.tipo + ' ' + d.assunto) ? 1 : 0);
-  return [...L].sort((a, b) => rel(a) - rel(b)).filter((d) => recente(d) && !/reapresenta/i.test(d.tipo + ' ' + d.esp + ' ' + d.assunto)).filter((d) => /^(ITR|DFP)$/i.test(d.cat) || (/econ[oô]mico.financeir/i.test(d.cat) && /release|resultado/i.test(d.tipo + ' ' + d.assunto)))
+  return [...L].sort((a, b) => rel(a) - rel(b)).filter((d) => recente(d) && !/reapresenta/i.test(d.tipo + ' ' + d.esp + ' ' + d.assunto)).filter((d) => /^(ITR|DFP)\b/i.test(d.cat) || (/econ[oô]mico.financeir/i.test(d.cat) && /release|resultado/i.test(d.tipo + ' ' + d.assunto)))
     .map((d) => { const h = +d.entrega.slice(11, 13), mi = d.entrega.slice(14, 16); return { tk: '', nome: d.empresa, d: d.entrega.slice(0, 10), cap: 0, hora: `${d.entrega.slice(11, 13)}:${mi}`, quando: quandoDe(h), conf: 'cvm'         , link: RAD_LINK(d) }; });
 }
 /** Data confirmada em comunicado ("divulgação dos resultados do 3T26 em 05/11/2026, após o fechamento"). */
@@ -891,7 +903,8 @@ export async function balancos(dias = 7) {
   ]);
   const ok =    (x                           ) => (x.status === 'fulfilled' ? x.value : []);
   const err = (x                               ) => (x.status === 'rejected' ? String((x.reason         )?.message || x.reason).slice(0, 80) : '');
-  const docs = [...ok(r1), ...ok(r2)].filter((d, i, a) => a.findIndex((e) => e.protocolo && e.protocolo === d.protocolo) === i);
+  const docKey = d => d.protocolo || [d.cvm,d.empresa,d.cat,d.ref,d.entrega,d.versao,d.assunto].join('|');
+  const docs = [...new Map([...ok(r1), ...ok(r2)].map(d => [docKey(d),d])).values()];
   if ([o1, p1, y1].every((x) => x.status === 'rejected') && !docs.length) { if (cBal) return cBal.v; throw new Error('Calendário de balanços indisponível agora (CVM, TradingView e Yahoo).'); }
   const T = ok(tk), saiu = poeTicker(radSaiu(docs), T), com = poeTicker(radComunicados(docs, hoje), T), yh = ok(y1);
   const ont = juntaConf(juntaBal(ok(o1), yh.filter((x) => x.d <= hoje)), saiu), prox = juntaConf(juntaBal(ok(p1), yh.filter((x) => x.d >= hoje)), com);
