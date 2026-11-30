@@ -47744,13 +47744,19 @@ w.CentralAprendizado=Object.freeze({versao:1116,esv:ESV_ID,progresso:prog,grava,
   const candles=engine().closedOnly(r.candles,{dropLastForming:true});
   if(candles.length<20)throw Error('Histórico fechado insuficiente.');
   const bundle=w.DiarioLivermoreGraficos.renderAll({ticker:r.ticker,tf:r.tf,candles,theme:'dark',style:'candles'});
-  return {ticker:r.ticker,tf:r.tf,data:new Date(candles.at(-1).t).toISOString(),charts:bundle.charts.filter(c=>c.png).map(c=>({title:c.title,png:c.png,reading:c.reading}))};
+  if(!bundle.charts?.some(c=>c.png))throw Error('Nenhum gráfico válido foi gerado.');
+  return {ticker:r.ticker,tf:r.tf,data:new Date(candles.at(-1).t).toISOString(),charts:bundle.charts.filter(c=>c.png).map(c=>({kind:c.kind,title:c.title,png:c.png,reading:c.reading}))};
  }
  const anexos=new WeakMap();let ativo=null;
  const graficosDe=m=>anexos.get(m)||[];
+ function resultados(material){
+  const charts=graficosDe(material);
+  if(!charts.length)return '';
+  return '<p class="ca-nota">Gráficos desta sessão. Escolha o gráfico e o formato do card. O texto acompanha a imagem, sem alterar as marcações.</p>'+charts.map((g,i)=>'<article style="margin-top:12px"><b>'+esc(g.title)+'</b><p class="ca-nota">'+esc(g.origem)+'</p><img alt="'+esc(g.title)+'" src="'+g.png+'" style="width:100%;height:auto;display:block;margin:8px 0"><p>'+esc(g.reading)+'</p><div class="ca-chips"><button type="button" data-eg-preview="1">Ver gráfico</button>'+[['retrato','Card 4:5'],['quad','Card 1:1'],['story','Card 9:16']].map(([fmt,n])=>'<button type="button" data-cp-png="grafico-'+i+'-'+fmt+'">'+n+'</button>').join('')+'</div></article>').join('');
+ }
  function painel(tema,material){
   ativo=material||null;
-  return '<div class="ca-card"><small>GRÁFICOS EDUCACIONAIS</small><p>Exemplo original simulado ou histórico validado do Terminal. Os cálculos são locais; a IA não posiciona os níveis.</p><label>Conceito <select data-eg-kind>'+temas.map(([k,t])=>'<option value="'+k+'"'+(k===assunto(tema)?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><label>Direção <select data-eg-dir><option value="alta">Alta</option><option value="baixa">Baixa</option></select></label><button type="button" data-eg-create="simulado">Gerar exemplo didático</button><hr><label>Ativo <input data-eg-ticker maxlength="20" placeholder="Ex.: VALE3"></label><label>Mercado <select data-eg-market><option value="BR">Brasil</option><option value="US">EUA</option><option value="CRYPTO">Cripto</option></select></label><label>Período <select data-eg-tf><option value="1d">Diário</option><option value="1h">60 min</option><option value="15m">15 min</option></select></label><button type="button" data-eg-create="real">Buscar histórico do Terminal</button><div data-eg-result aria-live="polite"></div></div>';
+  return '<div class="ca-card"><small>GRÁFICOS EDUCACIONAIS</small><p>Exemplo original simulado ou histórico validado do Terminal. Os cálculos são locais; a IA não posiciona os níveis.</p><label>Conceito <select data-eg-kind>'+temas.map(([k,t])=>'<option value="'+k+'"'+(k===assunto(tema)?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><label>Direção <select data-eg-dir><option value="alta">Alta</option><option value="baixa">Baixa</option></select></label><button type="button" data-eg-create="simulado">Gerar exemplo didático</button><hr><label>Ativo <input data-eg-ticker maxlength="20" placeholder="Ex.: VALE3"></label><label>Mercado <select data-eg-market><option value="BR">Brasil</option><option value="US">EUA</option><option value="CRYPTO">Cripto</option></select></label><label>Período <select data-eg-tf><option value="1d">Diário</option><option value="1h">60 min</option><option value="15m">15 min</option></select></label><button type="button" data-eg-create="real">Buscar histórico do Terminal</button><div data-eg-result aria-live="polite">'+resultados(material)+'</div></div>';
  }
  if(w.document)w.document.addEventListener('click',async e=>{
   const preview=e.target.closest?.('[data-eg-preview]');if(preview){e.preventDefault();w.DiarioIdentidadeEditorial?.previewPNG(preview.closest('article').querySelector('img').src,'diario-trader-grafico.png');return;}
@@ -47761,8 +47767,8 @@ w.CentralAprendizado=Object.freeze({versao:1116,esv:ESV_ID,progresso:prog,grava,
    const isReal=btn.dataset.egCreate==='real';
    const result=isReal?await real(val('ticker'),val('market'),val('tf'),AbortSignal.timeout(25000)):{charts:[desenhar(val('kind'),val('dir'))]};
    if(!out.isConnected||material!==ativo)return;
-   if(material&&typeof material==='object')anexos.set(material,result.charts.map(g=>({...g,origem:isReal?'Histórico real · '+result.ticker+' · '+result.tf+' · '+result.data.slice(0,10):'Exemplo didático simulado'})));
-   out.innerHTML=(isReal?'<p><b>Histórico real · '+esc(result.ticker)+' · '+esc(result.tf)+'</b><br>Último candle utilizado: '+esc(result.data.slice(0,10))+'</p>':'<p><b>Exemplo simulado</b></p>')+result.charts.map(g=>'<article style="margin-top:12px"><b>'+esc(g.title)+'</b><img alt="'+esc(g.title)+'" src="'+g.png+'" style="width:100%;height:auto;display:block;margin:8px 0"><p>'+esc(g.reading)+'</p><a href="'+g.png+'" data-eg-preview="1" download="diario-trader-grafico.png">Salvar PNG</a></article>').join('');
+   if(material&&typeof material==='object')anexos.set(material,result.charts.map(g=>({...g,origem:isReal?'Histórico real · '+result.ticker+' · '+result.tf+' · último candle '+result.data.slice(0,10):'Exemplo didático simulado'})));
+   out.innerHTML=resultados(material);
   }catch(err){out.textContent=err.message||'Não foi possível gerar.'}finally{btn.disabled=false}
  });
  return Object.freeze({temas,assunto,exemplo,desenhar,real,painel,graficosDe});
@@ -47885,23 +47891,36 @@ w.CentralAprendizado=Object.freeze({versao:1116,esv:ESV_ID,progresso:prog,grava,
    sl.addText('Diário de Trader · Mercado explicado',{x:.5,y:5.25,w:9,h:.2,fontSize:9,color:mu});
   }
  }
- async function cardGrafico(m,g,doc=w.document){
-  if(!g?.png)throw Error('Gere um gráfico na aba Gráficos antes de exportar.');
-  const im=await imagem(g.png),cv=doc.createElement('canvas');cv.width=1080;cv.height=1350;const c=cv.getContext('2d');
-  c.fillStyle='#10151f';c.fillRect(0,0,1080,1350);
-  const text=(t,x,y,fs,color,bold=false)=>{c.font=(bold?'700 ':'400 ')+fs+'px Arial';c.fillStyle=color;c.fillText(t,x,y)};
-  text('DIÁRIO DE TRADER / MERCADO EXPLICADO',54,72,24,'#d5ad61',true);
-  c.font='700 44px Arial';let y=140;
-  for(const l of linhas(c,g.title||m.titulo,972)){text(l,54,y,44,'#f8fafc',true);y+=52}
-  c.font='400 23px Arial';for(const l of linhas(c,g.origem||'',972)){text(l,54,y,23,'#d5ad61');y+=29}
-  const iw=im.naturalWidth,ih=im.naturalHeight,scale=Math.min(972/iw,650/ih);
-  c.drawImage(im,(1080-iw*scale)/2,y+20,iw*scale,ih*scale);y+=ih*scale+70;
-  let fs=28,lh=38;const reading=str(g.reading);
-  c.font=fs+'px Arial';while(y+linhas(c,reading,972).length*lh>1260&&fs>18){fs--;lh=Math.ceil(fs*1.32);c.font=fs+'px Arial'}
-  if(y+linhas(c,reading,972).length*lh>1260)throw Error('Leitura longa: use PDF completo para não cortar conteúdo.');
-  text('LEITURA DO GRÁFICO',54,y-10,23,'#d5ad61',true);y+=30;
-  c.font=fs+'px Arial';for(const l of linhas(c,reading,972)){text(l,54,y,fs,'#e2e8f0');y+=lh}
-  text('Conhecimento, método e disciplina',54,1310,20,'#94a3b8');
+ // v1172: preserva a imagem original, sem recriar as âncoras ou cortar eixos.
+ async function cardGrafico(m,g,doc=w.document,fmt='retrato',preferencia='auto'){
+  if(!g?.png||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(g.png))throw Error('Gere um gráfico na aba Gráficos antes de exportar.');
+  const formatos={quad:[1080,1080],retrato:[1080,1350],story:[1080,1920]};
+  if(!Object.hasOwn(formatos,fmt))throw Error('Formato inválido.');
+  const origem=str(g.origem);if(!origem)throw Error('Gráfico sem identificação de origem.');
+  const im=await imagem(g.png),cv=doc.createElement('canvas');[cv.width,cv.height]=formatos[fmt];const c=cv.getContext('2d'),W=cv.width,H=cv.height;
+  const cards=w.DiarioCardsEducativos,estilo=preferencia==='auto'?'tecnico':preferencia,P=cards?.ESTILOS[estilo]||{paper:'#101820',header:'#19242F',headInk:'#F0F6FC',headSub:'#CBD6E2',accent:'#5BD6C1',ink:'#E1EAF2',panel:'#1C2935',key:'#78E2CC',footer:'#B6CAD9'};
+  const pad=42,inner=W-pad*2,lim=H-pad-54,iw=im.naturalWidth,ih=im.naturalHeight;
+  if(!iw||!ih)throw Error('Imagem sem dimensões.');
+  const title=str(g.title||m.titulo),reading=str(g.reading);
+  function text(t,x,y,size,color,bold=false,draw=false){c.font=(bold?'700 ':'400 ')+size+'px system-ui, -apple-system, sans-serif';const L=linhas(c,t,inner-32);if(draw){c.fillStyle=color;c.textBaseline='top';for(let i=0;i<L.length;i++)c.fillText(L[i],x,y+i*size*1.24)}return L.length*size*1.24}
+  function layout(size,draw=false){
+   let y=pad;
+   const label='GRÁFICO COMENTADO  /  ESTUDOS',titleSize=size*1.35,headH=16+text(label,0,0,22,P.accent,true)+8+text(title,0,0,titleSize,P.headInk,true)+8+text(origem,0,0,size*.84,P.headSub)+18;
+   if(draw){c.fillStyle=P.header;c.fillRect(pad,y,inner,headH);let t=y+16;t+=text(label,pad+16,t,22,P.accent,true,true)+8;t+=text(title,pad+16,t,titleSize,P.headInk,true,true)+8;text(origem,pad+16,t,size*.84,P.headSub,false,true)}
+   y+=headH+20;
+   const readH=reading?16+text('LEITURA DO GRÁFICO',0,0,22,P.key,true)+8+text(reading,0,0,size,P.ink)+20:0;
+   const scale=Math.min(inner/iw,(lim-y-readH-(reading?20:0))/ih);
+   if(!(scale>0)||iw*scale<inner*.70)return false;
+   const dw=iw*scale,dh=ih*scale;
+   if(draw)c.drawImage(im,(W-dw)/2,y,dw,dh);
+   y+=dh+20;
+   if(reading&&draw){c.fillStyle=P.panel;c.fillRect(pad,y,inner,readH);let t=y+16;t+=text('LEITURA DO GRÁFICO',pad+16,t,22,P.key,true,true)+8;text(reading,pad+16,t,size,P.ink,false,true)}
+   return true;
+  }
+  let size=fmt==='quad'?30:fmt==='story'?40:34;while(size>=24&&!layout(size))size--;
+  if(size<24)throw Error('Gráfico e leitura não cabem com legibilidade. Escolha Retrato, Stories ou PDF.');
+  c.fillStyle=P.paper;c.fillRect(0,0,W,H);layout(size,true);
+  c.fillStyle=P.footer;c.fillRect(pad,H-pad-40,inner,2);text('DIÁRIO DE TRADER  /  CONTEÚDO EDUCATIVO',pad,H-pad-28,20,P.footer,true,true);
   return cv;
  }
  return Object.freeze({partir,paginas,canvas,pptxPaginas,cardGrafico});
@@ -48413,11 +48432,13 @@ async function revogar(id){const at=await token();const r=await fetch(SYNC+'/v1/
 
 /* ---------- exportações ---------- */
 async function exportarPng(m,fmt){const k=K();
- if(fmt==='grafico-card'){
-  const graficos=w.DiarioGraficosEditorais?.graficosDe(m)||[];
-  if(!graficos.length)throw Error('Gere primeiro um gráfico na aba Gráficos.');
-  const cv=await w.DiarioExportacoesEditoriais.cardGrafico(m,graficos[0],d);
-  return k.salvarCanvas(cv,'diario-trader-grafico-comentado.png',m.titulo);
+ const graf=fmt==='grafico-card'?['',0,'retrato']:/^grafico-(\d+)-(quad|retrato|story)$/.exec(fmt);
+ if(graf){
+  const graficos=w.DiarioGraficosEditorais?.graficosDe(m)||[],g=graficos[Number(graf[1])],titular=owner();
+  if(!g)throw Error('Gere primeiro o gráfico na aba Gráficos.');
+  const cv=await w.DiarioExportacoesEditoriais.cardGrafico(m,g,d,graf[2],ST.cardEstilo);
+  if(owner()!==titular||ST.material!==m)throw Error('Material alterado durante a exportação.');
+  return k.salvarCanvas(cv,'diario-trader-grafico-'+(Number(graf[1])+1)+'-'+graf[2]+'.png',m.titulo);
  }
  if(w.DiarioCardsEducativos?.FORMATOS[fmt]){const cv=w.DiarioCardsEducativos.canvas(m,fmt,d,ST.cardEstilo);return k.salvarCanvas(cv,'diario-trader-card-'+w.DiarioCardsEducativos.selecionarEstilo(m,ST.cardEstilo)+'-'+fmt+'.png',m.titulo)}
  const cv=fmt==='mapa'?await k.pngMapa(m):k.cardCanvas({kicker:TIPOS[m.tipo]||'Central de Aprendizado',titulo:m.titulo,blocos:[['Resumo',m.resumo,fmt==='quad'?5:8],
@@ -48472,7 +48493,7 @@ function vistaMaterial(m,o={}){
  if(!abas.some(a=>a[0]===ST.aba))ST.aba='resumo';
  let corpo='';
  if(ST.editar&&!o.publico)corpo=editor(m);
- else if(ST.aba==='cards'){const C=w.DiarioCardsEducativos,modelo=C.modelo(m),estilo=C.selecionarEstilo(m,ST.cardEstilo);corpo='<div class="ca-card"><small>CARDS PARA COMPARTILHAR</small><h2>'+esc(m.titulo)+'</h2><p>'+esc(modelo.tipo==='comparativo'?'Comparativo visual.':'Explicação visual de conceitos.')+'</p><small>ESTILO VISUAL</small><div class="ca-chips">'+[['auto',{nome:'Automático'}],...Object.entries(C.ESTILOS)].map(([id,v])=>'<button type="button" data-cp-card-estilo="'+id+'" class="'+(ST.cardEstilo===id?'on':'')+'" aria-pressed="'+(ST.cardEstilo===id)+'">'+esc(v.nome)+'</button>').join('')+'</div><p class="ca-nota">'+esc((ST.cardEstilo==='auto'?'Estilo sugerido: ':'Estilo selecionado: ')+C.ESTILOS[estilo].nome+' — '+C.ESTILOS[estilo].desc)+'</p><small>FORMATO</small><div class="ca-chips">'+[['retrato','Retrato 4:5 · recomendado'],['quad','Quadrado 1:1'],['story','Stories 9:16']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+esc(n)+'</button>').join('')+'</div><p class="ca-nota">Revise o conteúdo na prévia antes de compartilhar. O estilo técnico utiliza grade e ícones ilustrativos; gráficos de ativos serão integrados na etapa seguinte.</p></div>'}
+ else if(ST.aba==='cards'){const C=w.DiarioCardsEducativos,modelo=C.modelo(m),estilo=C.selecionarEstilo(m,ST.cardEstilo);corpo='<div class="ca-card"><small>CARDS PARA COMPARTILHAR</small><h2>'+esc(m.titulo)+'</h2><p>'+esc(modelo.tipo==='comparativo'?'Comparativo visual.':'Explicação visual de conceitos.')+'</p><small>ESTILO VISUAL</small><div class="ca-chips">'+[['auto',{nome:'Automático'}],...Object.entries(C.ESTILOS)].map(([id,v])=>'<button type="button" data-cp-card-estilo="'+id+'" class="'+(ST.cardEstilo===id?'on':'')+'" aria-pressed="'+(ST.cardEstilo===id)+'">'+esc(v.nome)+'</button>').join('')+'</div><p class="ca-nota">'+esc((ST.cardEstilo==='auto'?'Estilo sugerido: ':'Estilo selecionado: ')+C.ESTILOS[estilo].nome+' — '+C.ESTILOS[estilo].desc)+'</p><small>FORMATO</small><div class="ca-chips">'+[['retrato','Retrato 4:5 · recomendado'],['quad','Quadrado 1:1'],['story','Stories 9:16']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+esc(n)+'</button>').join('')+'</div><p class="ca-nota">Revise o conteúdo na prévia antes de compartilhar. Para incluir um gráfico real ou simulado, abra Gráficos. Selecione qualquer gráfico e exporte no formato desejado.</p><button type="button" data-cp-aba="graficos">'+ic('aula',16)+' Criar card com gráfico</button></div>'}
  else if(ST.aba==='graficos')corpo=w.DiarioGraficosEditorais.painel(m.titulo,m);
  else if(ST.aba==='publicacao')corpo='<div class="ca-card"><small>CONTEÚDO EDITORIAL</small><p style="white-space:pre-wrap;line-height:1.7">'+esc(m.publicacao)+'</p>'+(!o.publico?'<p class="ca-nota">Revise antes de compartilhar. Exemplos simulados devem estar identificados.</p><textarea class="cp-in" data-cp-ed-publicacao="1" rows="12" maxlength="6000" aria-label="Editar publicação">'+esc(m.publicacao)+'</textarea><div class="ca-chips"><button type="button" data-cp-salvar-publicacao="1">Salvar revisão</button><button type="button" data-cp-copiar-publicacao="1">Copiar texto</button></div>':'')+'</div>'+(!o.publico&&w.DiarioCentralEditorial?w.DiarioCentralEditorial.painelRevisao(owner(),m):'');
  else if(ST.aba==='resumo')corpo=(m.resumo?'<div class="ca-resumo"><small>EM POUCAS PALAVRAS</small><p>'+esc(m.resumo)+'</p></div>':'')+
@@ -48506,7 +48527,7 @@ function vistaMaterial(m,o={}){
    '<button type="button" data-cp-exp="1">'+ic('baixar',16)+' Exportar</button>'+
    '<button type="button" data-cp-link="1">'+ic('prox',16)+' Compartilhar link</button></div>'+
    '<div class="ca-export" hidden data-cp-aprof-box="1"><b>Aprofundar um tópico</b><div class="ca-chips">'+m.mapa.ramos.concat(m.conceitos.map(c=>[c[0]])).slice(0,10).map(r=>'<button type="button" data-cp-aprofundar="'+esc(r[0])+'">'+esc(r[0])+'</button>').join('')+'</div><small>Gera um novo material salvo na sua biblioteca.</small></div>'+
-   '<div class="ca-export" hidden data-cp-exp-box="1"><b>Exportar</b><div class="ca-chips">'+[['story','Vertical 9:16'],['quad','Quadrada 1:1'],['retrato','Retrato 4:5'],['wide','Horizontal 16:9'],['mapa','Mapa mental'],['grafico-card','Card do primeiro gráfico (4:5)'],['pdf','PDF completo'],['pptx','PowerPoint editável']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+n+'</button>').join('')+
+   '<div class="ca-export" hidden data-cp-exp-box="1"><b>Exportar</b><div class="ca-chips">'+[['story','Vertical 9:16'],['quad','Quadrada 1:1'],['retrato','Retrato 4:5'],['wide','Horizontal 16:9'],['mapa','Mapa mental'],['grafico-card','Primeiro gráfico (4:5)'],['pdf','PDF completo'],['pptx','PowerPoint editável']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+n+'</button>').join('')+
    '</div><small>Leva só o conteúdo educativo e a marca Diário Trader. PDF e PowerPoint incluem explicações completas, estruturas dos slides e os gráficos gerados neste material. Os cards PNG são resumos; o PowerPoint mantém textos e mapa editáveis.</small></div>')+
  '</div>';
 }
