@@ -9,7 +9,7 @@ const groups={
  cmd:['SGX:FEF2!','DCE:I1!','ICEEUR:BRN1!','NYMEX:CL1!','TVC:GOLD'],
  fut:['CME_MINI:ES1!','CME_MINI:NQ1!'],
  fx:['FX_IDC:USDBRL','TVC:DXY'],
- idx:['BMFBOVESPA:IBOV','TVC:NI225','XETR:DAX'],
+ idx:['BMFBOVESPA:IBOV','TVC:NI225','KRX:KOSPI','TWSE:TAIEX','SSE:000001','SZSE:399001','TVC:HSI','TVC:VIX','XETR:DAX'],
  cri:['BITSTAMP:BTCUSD','BITSTAMP:ETHUSD']
 };
 const make=(fail=[],window={})=>{
@@ -25,10 +25,10 @@ const make=(fail=[],window={})=>{
  vm.runInContext(section+'\nthis.api={imgQ,imgDados,imgListasV1025,imgSimbolosPublicos}',ctx);
  return {calls,CQ,IMG,api:ctx.api,MDO};
 };
-test('v1025 card frio usa as cinco listas da aba Mercado e resolve todos os 14 ativos',async()=>{
+test('v1025 card frio usa as cinco listas da aba Mercado e resolve todos os 20 ativos',async()=>{
  const {calls,api,IMG}=make();await api.imgDados();
  assert.equal(calls.length,5);assert.equal(new Set(calls).size,5);
- assert.equal(Object.keys(api.imgSimbolosPublicos).length,14);
+ assert.equal(Object.keys(api.imgSimbolosPublicos).length,20);
  for(const s of Object.keys(api.imgSimbolosPublicos)){assert.equal(api.imgQ(s).px,100,s);assert.equal(api.imgQ(s).d1,1,s)}
  assert.equal(IMG.aviso,'');
 });
