@@ -116,23 +116,36 @@
    sl.addText('Diário de Trader · Mercado explicado',{x:.5,y:5.25,w:9,h:.2,fontSize:9,color:mu});
   }
  }
- async function cardGrafico(m,g,doc=w.document){
-  if(!g?.png)throw Error('Gere um gráfico na aba Gráficos antes de exportar.');
-  const im=await imagem(g.png),cv=doc.createElement('canvas');cv.width=1080;cv.height=1350;const c=cv.getContext('2d');
-  c.fillStyle='#10151f';c.fillRect(0,0,1080,1350);
-  const text=(t,x,y,fs,color,bold=false)=>{c.font=(bold?'700 ':'400 ')+fs+'px Arial';c.fillStyle=color;c.fillText(t,x,y)};
-  text('DIÁRIO DE TRADER / MERCADO EXPLICADO',54,72,24,'#d5ad61',true);
-  c.font='700 44px Arial';let y=140;
-  for(const l of linhas(c,g.title||m.titulo,972)){text(l,54,y,44,'#f8fafc',true);y+=52}
-  c.font='400 23px Arial';for(const l of linhas(c,g.origem||'',972)){text(l,54,y,23,'#d5ad61');y+=29}
-  const iw=im.naturalWidth,ih=im.naturalHeight,scale=Math.min(972/iw,650/ih);
-  c.drawImage(im,(1080-iw*scale)/2,y+20,iw*scale,ih*scale);y+=ih*scale+70;
-  let fs=28,lh=38;const reading=str(g.reading);
-  c.font=fs+'px Arial';while(y+linhas(c,reading,972).length*lh>1260&&fs>18){fs--;lh=Math.ceil(fs*1.32);c.font=fs+'px Arial'}
-  if(y+linhas(c,reading,972).length*lh>1260)throw Error('Leitura longa: use PDF completo para não cortar conteúdo.');
-  text('LEITURA DO GRÁFICO',54,y-10,23,'#d5ad61',true);y+=30;
-  c.font=fs+'px Arial';for(const l of linhas(c,reading,972)){text(l,54,y,fs,'#e2e8f0');y+=lh}
-  text('Conhecimento, método e disciplina',54,1310,20,'#94a3b8');
+ // v1172: preserva a imagem original, sem recriar as âncoras ou cortar eixos.
+ async function cardGrafico(m,g,doc=w.document,fmt='retrato',preferencia='auto'){
+  if(!g?.png||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(g.png))throw Error('Gere um gráfico na aba Gráficos antes de exportar.');
+  const formatos={quad:[1080,1080],retrato:[1080,1350],story:[1080,1920]};
+  if(!Object.hasOwn(formatos,fmt))throw Error('Formato inválido.');
+  const origem=str(g.origem);if(!origem)throw Error('Gráfico sem identificação de origem.');
+  const im=await imagem(g.png),cv=doc.createElement('canvas');[cv.width,cv.height]=formatos[fmt];const c=cv.getContext('2d'),W=cv.width,H=cv.height;
+  const cards=w.DiarioCardsEducativos,estilo=preferencia==='auto'?'tecnico':preferencia,P=cards?.ESTILOS[estilo]||{paper:'#101820',header:'#19242F',headInk:'#F0F6FC',headSub:'#CBD6E2',accent:'#5BD6C1',ink:'#E1EAF2',panel:'#1C2935',key:'#78E2CC',footer:'#B6CAD9'};
+  const pad=42,inner=W-pad*2,lim=H-pad-54,iw=im.naturalWidth,ih=im.naturalHeight;
+  if(!iw||!ih)throw Error('Imagem sem dimensões.');
+  const title=str(g.title||m.titulo),reading=str(g.reading);
+  function text(t,x,y,size,color,bold=false,draw=false){c.font=(bold?'700 ':'400 ')+size+'px system-ui, -apple-system, sans-serif';const L=linhas(c,t,inner-32);if(draw){c.fillStyle=color;c.textBaseline='top';for(let i=0;i<L.length;i++)c.fillText(L[i],x,y+i*size*1.24)}return L.length*size*1.24}
+  function layout(size,draw=false){
+   let y=pad;
+   const label='GRÁFICO COMENTADO  /  ESTUDOS',titleSize=size*1.35,headH=16+text(label,0,0,22,P.accent,true)+8+text(title,0,0,titleSize,P.headInk,true)+8+text(origem,0,0,size*.84,P.headSub)+18;
+   if(draw){c.fillStyle=P.header;c.fillRect(pad,y,inner,headH);let t=y+16;t+=text(label,pad+16,t,22,P.accent,true,true)+8;t+=text(title,pad+16,t,titleSize,P.headInk,true,true)+8;text(origem,pad+16,t,size*.84,P.headSub,false,true)}
+   y+=headH+20;
+   const readH=reading?16+text('LEITURA DO GRÁFICO',0,0,22,P.key,true)+8+text(reading,0,0,size,P.ink)+20:0;
+   const scale=Math.min(inner/iw,(lim-y-readH-(reading?20:0))/ih);
+   if(!(scale>0)||iw*scale<inner*.70)return false;
+   const dw=iw*scale,dh=ih*scale;
+   if(draw)c.drawImage(im,(W-dw)/2,y,dw,dh);
+   y+=dh+20;
+   if(reading&&draw){c.fillStyle=P.panel;c.fillRect(pad,y,inner,readH);let t=y+16;t+=text('LEITURA DO GRÁFICO',pad+16,t,22,P.key,true,true)+8;text(reading,pad+16,t,size,P.ink,false,true)}
+   return true;
+  }
+  let size=fmt==='quad'?30:fmt==='story'?40:34;while(size>=24&&!layout(size))size--;
+  if(size<24)throw Error('Gráfico e leitura não cabem com legibilidade. Escolha Retrato, Stories ou PDF.');
+  c.fillStyle=P.paper;c.fillRect(0,0,W,H);layout(size,true);
+  c.fillStyle=P.footer;c.fillRect(pad,H-pad-40,inner,2);text('DIÁRIO DE TRADER  /  CONTEÚDO EDUCATIVO',pad,H-pad-28,20,P.footer,true,true);
   return cv;
  }
  return Object.freeze({partir,paginas,canvas,pptxPaginas,cardGrafico});
