@@ -21,7 +21,7 @@ test('Jornal e Notícias sem sub-aba Giro, duplicação ou tela antiga após vol
   for(let i=0;i<3;i++){
    w.MKT.tab='nt';w.render();await tick();
    assert.equal(w.document.querySelectorAll('.m406-section-switch').length,1);
-   assert.deepEqual(rot(),['Notícias','Balanços da B3','Jornal do Pregão']);
+   assert.deepEqual(rot(),['Notícias','Balanços da B3','Jornal do Pregão','Bom Dia']);
    assert.equal(w.document.querySelector('[data-m406-select="giro"]'),null);
    // Notícias abre o Jornal sem ressuscitar a sub-aba removida.
    w.document.querySelector('[data-m550-jornal="jornal"]').click();await tick();

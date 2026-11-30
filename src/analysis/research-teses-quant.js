@@ -1507,6 +1507,7 @@ function renderCentralTeses(manualHtml){
   const modoRel=relP==='mensal'?'mensal':'semanal';
   const pubCfg=getPubConfig(),dimLbl=pubCfg.formato==='stories'?'1080×1920':'1080×1350';
   const navRel='<div class="rtq-hacts" style="margin-bottom:10px">'+
+   '<button type="button" class="btn s" data-rtq-sub="geral">← Ver as 6 Carteiras</button>'+
    '<button type="button" class="btn s'+(modoRel==='semanal'?' on':'')+'" data-rtq-relp="semanal">Boletim Semanal (7d)</button>'+
    '<button type="button" class="btn s'+(modoRel==='mensal'?' on':'')+'" data-rtq-relp="mensal">Boletim Mensal (30d)</button></div>'+
    renderBarraEstudio(pubCfg);
