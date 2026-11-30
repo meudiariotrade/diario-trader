@@ -35,7 +35,7 @@
         Object.assign(CQ,{pf:{},saved:{},pfTs:0,cloudTs:0,edgeTs:0,legacyTs:0,edgeOk:false,edgeOwner:null,owner});
         projeto=destino;
       }
-      if (!owner || root.DIARIO_DEMO) return;
+      if (!owner) return;
       const mesmaSessao=()=>SESS?.uid===owner&&(SESS?.projectUrl||'')===destino;
       const configured = root.DIARIO_PONTE_LOCAL?.cotacoesUrl || '';
       // v945: consultas automáticas ao Supabase seguem a cada 15min.
@@ -59,7 +59,8 @@
         }catch{if(controller.signal.aborted)return;if(mesmaSessao())CQ.edgeOk=false}
         finally{if(edgePending===controller)edgePending=null}
       }
-      if(!mesmaSessao() || (edgeOnly && !edge && !configured)) return;
+      if(!mesmaSessao())return;
+      if(edgeOnly&&!edge&&!configured)return;
       if(!edge && Date.now() - ((CQ.edgeOwner===owner?CQ.legacyTs:CQ.pfTs) || 0) < (configured ? 2000 : manual ? 15e3 : 15 * 6e4)) return;
       CQ.pfTs = Date.now();if(!edge)CQ.legacyTs=CQ.pfTs;
       if (!edge && configured) {
@@ -72,8 +73,9 @@
         } catch { /* servidor local indisponível; último fechamento permanece disponível */ }
       }
       // Apenas snapshot de reserva: no máximo uma consulta a cada 15 minutos, nunca por segundo.
+      if (!mesmaSessao()) return;
       if (!Array.isArray(linhas)) {
-        if (edgeOnly || !mesmaSessao()) return;
+        if(edgeOnly)return;
         if (Date.now() - (CQ.cloudTs || 0) < (manual ? 15e3 : 15 * 6e4)) return;
         CQ.cloudTs = Date.now();
         linhas = await (await rq('/rest/v1/cotacoes?select=ticker,ult,var,updated_at,dat,hor,abe,max,min,fec,neg&limit=250&user_id=eq.' + encodeURIComponent(owner),{
