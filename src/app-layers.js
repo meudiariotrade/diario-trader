@@ -47075,7 +47075,7 @@ function vistaTrilha(){
   '<div class="ca-chips" role="group" aria-label="Módulos">'+mods.map(([id,n])=>'<button type="button" data-ca-mod="'+id+'" class="'+(UI.mod===id?'on':'')+'" aria-pressed="'+(UI.mod===id)+'">'+esc(n)+'</button>').join('')+'</div>'+
   '<div class="ca-grid">'+lista.map(t=>{const m=c.modulos.find(x=>x[0]===t.mod),q=p.quiz[t.id];
    return '<button type="button" class="ca-tema'+(p.feitos[t.id]?' feito':'')+'" data-ca-tema="'+esc(t.id)+'">'+
-    '<small>'+esc(m?m[1]:'')+'</small><b>'+esc(t.titulo)+'</b><span>'+esc(t.um)+'</span>'+
+    '<small>'+esc(m?m[1]:'')+'</small>'+(w.DiarioProfessorAurea?.icone(t.mod)||'')+'<b>'+esc(t.titulo)+'</b><span>'+esc(t.um)+'</span>'+
     '<em>'+(p.feitos[t.id]?ic('ok',14)+' Concluído':'Não iniciado')+(q&&q.total?' · '+pct(q.acertos,q.total)+'% no quiz':'')+(p.fav[t.id]?' · Favorito':'')+'</em></button>';}).join('')+'</div>'+
   '<p class="ca-nota">Conteúdo didático preparado com base em fontes oficiais (BCB, IBGE, Tesouro Nacional, Federal Reserve, BLS, BEA). Exemplos são ilustrativos e não são recomendação de investimento.</p>'+
  '</div>';
@@ -47092,12 +47092,12 @@ function vistaTema(t){
  else if(UI.aba==='mapa')corpo=mapaInterativoHtml(t,false);
  else if(UI.aba==='flash')corpo=flash(t);
  else corpo=quiz(t);
- return '<div class="ca-root ca-tema-page" role="region" aria-label="'+esc(t.titulo)+'">'+
+ return '<div class="ca-root de-editorial ca-tema-page" role="region" aria-label="'+esc(t.titulo)+'">'+
   '<button type="button" class="ca-voltar" data-ca-voltar="1">'+ic('voltar')+' Trilha de economia</button>'+
-  '<div class="ca-head"><small>ECONOMIA DO ZERO / '+esc((m?m[1]:'').toUpperCase())+'</small><div class="ca-h" role="heading" aria-level="2">'+esc(t.titulo)+'</div><p>'+esc(t.um)+'</p></div>'+
+  (w.DiarioProfessorAurea?.capa(t.mod,t.titulo,'ECONOMIA DO ZERO / '+(m?m[1]:''),t.um)||'<div class="ca-head"><div class="ca-h">'+esc(t.titulo)+'</div><p>'+esc(t.um)+'</p></div>')+
   nivelSeletor()+
   '<div class="ca-abas" role="group" aria-label="Formatos">'+abas.map(([id,n,i])=>'<button type="button" data-ca-aba="'+id+'" class="'+(UI.aba===id?'on':'')+'" aria-pressed="'+(UI.aba===id)+'">'+ic(i,16)+'<span>'+n+'</span></button>').join('')+'</div>'+
-  '<div class="ca-corpo">'+corpo+'</div>'+
+  '<div class="ca-corpo">'+corpo+'</div>'+(UI.aba==='aula'?(w.DiarioProfessorAurea?.painel('ca')||'')+'<div class="ca-card"><small>COMPARTILHAR A AULA</small><div class="ca-chips"><button type="button" data-ca-card="retrato">Card 4:5</button><button type="button" data-ca-card="quad">Card 1:1</button><button type="button" data-ca-card="story">Stories 9:16</button><button type="button" data-ca-colecao="1">Carrossel da aula</button></div></div>':'')+
   '<div class="ca-acoes">'+
    '<button type="button" class="ca-btn-prim" data-ca-feito="'+esc(t.id)+'">'+ic('ok',16)+(p.feitos[t.id]?' Concluído':' Marcar como concluído')+'</button>'+
    '<button type="button" data-ca-fav="'+esc(t.id)+'" aria-pressed="'+!!p.fav[t.id]+'">'+ic('estrela',16)+(p.fav[t.id]?' Favorito':' Favoritar')+'</button>'+
@@ -47110,9 +47110,9 @@ function vistaTema(t){
  '</div>';
 }
 function aula(t,N){
- const bloco=(k,tit)=>'<div class="ca-card"><small>'+tit+'</small><p>'+esc(N[k])+'</p></div>';
+ const P=w.DiarioProfessorAurea,bloco=(k,tit,num)=>P?P.bloco(num,tit,N[k]):'<div class="ca-card"><small>'+tit+'</small><p>'+esc(N[k])+'</p></div>';
  return '<div class="ca-resumo"><small>RESUMO EM UM MINUTO</small><p>'+esc(t.um)+'</p></div>'+
-  '<div class="ca-cards">'+bloco('conceito','O QUE É')+bloco('importa','POR QUE IMPORTA')+bloco('exemplo','EXEMPLO DO DIA A DIA')+bloco('mercado','IMPACTO NO MERCADO')+'</div>'+
+  '<div class="pa-roteiro"><span>Entender</span><span>Aplicar</span><span>Revisar</span></div><div class="pa-blocos">'+bloco('conceito','O que é','01')+bloco('importa','Por que importa','02')+bloco('exemplo','Exemplo do dia a dia','03')+bloco('mercado','Impacto no mercado','04')+'</div>'+
   '<details class="ca-gloss" open><summary>Glossário</summary><dl>'+t.glossario.map(([a,b])=>'<dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd>').join('')+'</dl></details>';
 }
 function slidesDe(t){
@@ -47447,7 +47447,7 @@ const ativoKit=()=>{try{return typeof tab!=='undefined'&&tab==='estudos'&&typeof
 const original=typeof vEstudos==='function'?vEstudos:null;
 if(original){vEstudos=function(){if(!ativo())return original.apply(this,arguments);setTimeout(ligarMapa,0);return '<h1>Estudos</h1>'+vista()}}
 d.addEventListener('click',async e=>{
- const b=e.target.closest&&e.target.closest('[data-ca-tema],[data-ca-mod],[data-ca-nivel],[data-ca-aba],[data-ca-voltar],[data-ca-slide],[data-ca-tela],[data-ca-flash],[data-ca-virar],[data-ca-resp],[data-ca-refazer],[data-ca-feito],[data-ca-fav],[data-ca-aurea],[data-ca-exportar],[data-ca-png],[data-ca-zoom],[data-ca-modo],[data-ca-mapmode],[data-ca-mtog],[data-ca-msel],[data-ca-map-png],[data-ca-ramo]');
+ const b=e.target.closest&&e.target.closest('[data-ca-tema],[data-ca-mod],[data-ca-nivel],[data-ca-aba],[data-ca-voltar],[data-ca-slide],[data-ca-tela],[data-ca-flash],[data-ca-virar],[data-ca-resp],[data-ca-refazer],[data-ca-feito],[data-ca-fav],[data-ca-aurea],[data-ca-professor],[data-ca-card],[data-ca-colecao],[data-ca-exportar],[data-ca-png],[data-ca-zoom],[data-ca-modo],[data-ca-mapmode],[data-ca-mtog],[data-ca-msel],[data-ca-map-png],[data-ca-ramo]');
  if(!b)return;
  const isPub=!!b.closest('.cp-publico');
  const repMap=()=>{if(isPub)w.CentralPratica?._repinta?.();else if(ativo())repinta();else w.CentralPratica?._repinta?.();};
@@ -47498,6 +47498,7 @@ d.addEventListener('click',async e=>{
  if(ds.caFeito){if(p.feitos[ds.caFeito])delete p.feitos[ds.caFeito];else p.feitos[ds.caFeito]=new Date().toISOString().slice(0,10);grava();repinta();return}
  if(ds.caFav){if(p.fav[ds.caFav])delete p.fav[ds.caFav];else p.fav[ds.caFav]=1;grava();repinta();return}
  if(ds.caAurea&&t){perguntarAurea(t);return}
+ if(t&&(ds.caProfessor||ds.caCard||ds.caColecao)&&!isPub){const P=w.DiarioProfessorAurea,mat=P.materialEconomia(t,nivel());if(ds.caProfessor){aureaTexto(P.pergunta(mat,ds.caProfessor));return}b.disabled=true;try{if(ds.caCard){await salvarCanvas(w.DiarioCardsEducativos.canvas(mat,ds.caCard,d,'auto',null,{resumoCompleto:true}),'diario-trader-'+t.id+'-'+ds.caCard+'.png',t.titulo)}else{const C=w.DiarioColecoesEducativas,items=C.montar(mat,'aula'),owner=()=>typeof SESS!=='undefined'?SESS?.uid:'local',titular=owner(),valid=()=>ativo()&&UI.tema===t.id&&owner()===titular;const blob=await C.preparar(items,'retrato',d,'auto',{},()=>{},valid);if(valid())w.DiarioIdentidadeEditorial.previewZIP(blob,'diario-trader-'+t.id+'.zip',items.length)}}catch(err){alert(err.message||'Falha ao exportar.')}finally{b.disabled=false}return}
  if(ds.caExportar){const box=d.querySelector('[data-ca-export-box]');if(box)box.hidden=!box.hidden;return}
  if(ds.caPng&&t){b.disabled=true;try{await exportar(t,ds.caPng)}catch(err){alert(err.message||'Falha ao exportar.')}finally{b.disabled=false}return}
  if(ds.caZoom!=null){const svg=d.querySelector('svg[data-ca-mapa]');if(!svg)return;const z=Number(ds.caZoom);if(z===0)svg.setAttribute('viewBox',svg.dataset.vb);else zoom(svg,z>0?1.25:0.8);return}
@@ -48155,6 +48156,46 @@ async function preparar(items,fmt,doc,estilo,config,onProgress=()=>{},valid=()=>
 }
 return Object.freeze({TIPOS,FORMATOS,montar,render,crc32,zip,preparar});
 });
+/* v1176 — identidade didática e adaptação das aulas estáticas, sem modificar o currículo. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.DiarioProfessorAurea=api})(typeof window==='undefined'?globalThis:window,function(){
+'use strict';
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MODOS=Object.freeze({explicar:['Explicar melhor','Explique o conceito em etapas, com um exemplo diferente, explicitamente hipotético.'],praticar:['Aplicar na prática','Proponha um exercício prático hipotético com condições, unidades e limites claros.'],revisar:['Revisar','Faça uma revisão curta, com os pontos essenciais e erros comuns.'],avaliar:['Testar conhecimento','Faça uma pergunta por vez, sem antecipar a resposta. Corrija minha resposta explicando o raciocínio.']});
+const temas=Object.freeze({
+ mercado:['#7DB6F4','M3 27V5m0 22h26M8 22v-9m6 9V7m6 15V11m6 11V3'],
+ tecnica:['#64D6C2','M3 21V4m0 17h26M7 16l6-6 5 4 10-10M23 4h5v5'],
+ risco:['#F2C978','M16 3l11 5v8c0 6-5 10-11 13C10 26 5 22 5 16V8zM11 16l4 4 7-8'],
+ psicologia:['#C0A7F7','M16 3a8 8 0 0 0-8 8c-4 2-4 8 0 10v4h8V3m0 0a8 8 0 0 1 8 8c4 2 4 8 0 10v4h-8M9 12h4m6 0h4'],
+ fundamentos:['#F2C978','M5 3h22v26H5zM10 9h12M10 14h12M10 19h5M10 24h12'],
+ investimentos:['#7DB6F4','M16 4v12h12A12 12 0 0 0 16 4zM12 6a11 11 0 1 0 14 14H12z'],
+ opcoes:['#C0A7F7','M4 27V4m0 23h24M8 21h9l10-13M8 10l9 11h10'],
+ quant:['#7DB6F4','M4 27V5m0 22h24M7 23l4-10 5 5 5-12 6 9'],
+ intermercados:['#64D6C2','M3 16h26M16 3a13 13 0 1 0 0 26 13 13 0 0 0 0-26zm0 0c-7 8-7 18 0 26m0-26c7 8 7 18 0 26'],
+ fund:['#F2C978','M3 27h26M6 27V14h5v13m5 0V8h5v19m5 0V3h3'],
+ moeda:['#64D6C2','M16 3v26m7-21H12a5 5 0 0 0 0 10h8a5 5 0 0 1 0 10H9'],
+ bc:['#7DB6F4','M3 10l13-7 13 7M4 12h24M7 13v12m6-12v12m6-12v12m6-12v12M3 28h26'],
+ ind:['#64D6C2','M4 27V5m0 22h25M8 21l5-7 6 2 9-11'],
+ pol:['#F2C978','M5 28V4h22v24zM10 10h12M10 15h12M10 20h7'],
+ glob:['#7DB6F4','M3 16h26M16 3a13 13 0 1 0 0 26 13 13 0 0 0 0-26zm0 0c-7 8-7 18 0 26m0-26c7 8 7 18 0 26']
+});
+function icone(id){const [color,path]=temas[id]||temas.fund;return '<svg aria-hidden="true" viewBox="0 0 32 32" width="44" height="44" fill="none" stroke="'+color+'" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'}
+function capa(trilha,titulo,meta,resumo=''){return '<header class="pa-capa"><div class="pa-capa-icon">'+icone(trilha)+'</div><div><small>'+esc(meta)+'</small><h2>'+esc(titulo)+'</h2>'+(resumo?'<p>'+esc(resumo)+'</p>':'')+'</div></header>'}
+function bloco(numero,titulo,texto){return '<article class="pa-bloco"><span class="pa-num">'+esc(numero)+'</span><div><h3>'+esc(titulo)+'</h3><p>'+esc(texto)+'</p></div></article>'}
+function painel(prefix){if(!['ac','ca'].includes(prefix))return '';return '<section class="ca-card pa-professor"><small>PROFESSOR ÁUREA</small><h3>Estudo guiado</h3><p>Escolha como aprofundar esta aula. A conversa abre com o contexto do conteúdo e você decide quando enviar.</p><div class="ca-chips">'+Object.entries(MODOS).map(([k,v])=>'<button type="button" data-'+prefix+'-professor="'+k+'">'+esc(v[0])+'</button>').join('')+'</div></section>'}
+function materialAcademia(a){
+ return {titulo:a.titulo,tipo:'estudio',nivel:'ini',resumo:a.conceito,conceitos:[['Exemplo hipotético',a.exemplo]],observar:[a.erro],slides:[{titulo:'Conceito',texto:a.conceito},{titulo:'Exemplo hipotético',texto:a.exemplo},{titulo:'Erro comum',texto:a.erro}],flash:[[a.pergunta,a.resposta]]};
+}
+function materialEconomia(t,nivel='ini'){
+ const N=t.niveis[nivel]||t.niveis.ini;
+ return {titulo:t.titulo,tipo:'estudio',nivel,resumo:t.um,conceitos:[['O que é',N.conceito],['Por que importa',N.importa],['Exemplo do dia a dia',N.exemplo]],observar:[N.mercado],slides:[{titulo:'O que é',texto:N.conceito},{titulo:'Por que importa',texto:N.importa},{titulo:'Exemplo do dia a dia',texto:N.exemplo},{titulo:'Impacto no mercado',texto:N.mercado}],flash:t.flash,quiz:t.quiz};
+}
+function pergunta(m,modo){
+ if(!Object.hasOwn(MODOS,modo))throw Error('Modo de estudo inválido.');
+ return ['Atue como Professor Áurea, tutor de finanças e economia. Tema: '+m.titulo+'. Nível: '+({ini:'iniciante',int:'intermediário',adv:'avançado'}[m.nivel]||'iniciante')+'.','Conteúdo original da aula: '+[m.resumo,...(m.slides||[]).map(s=>s.titulo+': '+s.texto)].filter(Boolean).join('\n'),MODOS[modo][1],'Separe o conteúdo da aula de complementos. Não atribua afirmações a livros sem trechos disponíveis, não invente dados atuais, não trate hipóteses como fatos.'].join('\n\n');
+}
+const graficos=Object.freeze({'tecnica-dow':'dow','tecnica-pivos':'dow','tecnica-polaridade':'polaridade','tecnica-falso':'falso','tecnica-medias':'medias','tecnica-retracao':'retracao','tecnica-projecao':'projecao','tecnica-obv':'obv','tecnica-elliott':'elliott'});
+return Object.freeze({MODOS,icone,capa,bloco,painel,materialAcademia,materialEconomia,pergunta,grafico:id=>graficos[id]||''});
+});
 /* Academia de Mercado: currículo original, estático, progresso por conta e sem dependências remotas. */
 ;(function(w,factory){
  const api=factory(w);if(typeof module==='object'&&module.exports)module.exports=api;else w.DiarioAcademiaMercado=api;
@@ -48236,9 +48277,12 @@ return Object.freeze({TIPOS,FORMATOS,montar,render,crc32,zip,preparar});
  function entrada(a){return ['Aula original da Academia de Mercado: '+a.titulo,'Conceito: '+a.conceito,'Exemplo hipotético: '+a.exemplo,'Erro comum: '+a.erro,'Exercício: '+a.pergunta,'Resposta: '+a.resposta].join('\n')}
  function painel(owner,ui){
   const p=progresso(owner),a=get(ui.aula),t=trilhas.find(x=>x.id===ui.trilha),n=aulas.filter(x=>p[x.id]).length;
-  if(a)return '<div class="ca-card"><button type="button" data-ac-voltar="1">Voltar às aulas</button><small>'+esc(trilhas.find(t=>t.id===a.trilha).titulo)+' · Aula '+a.ordem+'</small><h2>'+esc(a.titulo)+'</h2>'+[['Conceito',a.conceito],['Exemplo hipotético',a.exemplo],['Erro comum',a.erro]].map(([k,v])=>'<div class="ca-card"><small>'+k+'</small><p>'+esc(v)+'</p></div>').join('')+'<details class="ca-card"><summary>Exercício: '+esc(a.pergunta)+'</summary><p>'+esc(a.resposta)+'</p></details><div class="ca-chips"><button type="button" data-ac-concluir="'+a.id+'">'+(p[a.id]?'Marcar como não concluída':'Concluir aula')+'</button><button type="button" data-ac-gerar="estudo" data-ac-id="'+a.id+'">Aprofundar no Estúdio</button><button type="button" data-ac-gerar="publicacao" data-ac-id="'+a.id+'">Transformar em publicação</button></div></div>';
+  if(a){
+   const P=w.DiarioProfessorAurea||(typeof require==='function'?require('./professor-aurea-v1176.js'):null),cover=P?.capa(a.trilha,a.titulo,trilhas.find(t=>t.id===a.trilha).titulo+' · Aula '+a.ordem,p[a.id]?'Concluída':'Aula essencial'),blocks=P?P.bloco('01','Conceito',a.conceito)+P.bloco('02','Exemplo hipotético',a.exemplo)+P.bloco('03','Erro comum',a.erro):'';
+   return '<div class="pa-aula"><button type="button" data-ac-voltar="1">Voltar às aulas</button>'+cover+'<div class="pa-roteiro"><span>Entender</span><span>Aplicar</span><span>Revisar</span></div><div class="pa-blocos">'+blocks+'</div>'+(P?.grafico(a.id)?'<div class="ca-card"><small>EXEMPLO VISUAL</small><p>Gráfico didático simulado do mesmo tema, separado dos dados reais.</p><div class="ca-chips"><button type="button" data-ac-grafico="alta">Ver exemplo de alta</button><button type="button" data-ac-grafico="baixa">Ver exemplo de baixa</button></div></div>':'')+'<details class="ca-card pa-exercicio"><summary>04 · Exercício: '+esc(a.pergunta)+'</summary><p>'+esc(a.resposta)+'</p></details>'+P.painel('ac')+'<div class="ca-card"><small>COMPARTILHAR A AULA</small><div class="ca-chips">'+[['retrato','Card 4:5'],['quad','Card 1:1'],['story','Stories 9:16']].map(([f,n])=>'<button type="button" data-ac-card="'+f+'">'+n+'</button>').join('')+'<button type="button" data-ac-colecao="1">Carrossel da aula</button></div></div><div class="ca-chips"><button type="button" data-ac-concluir="'+a.id+'">'+(p[a.id]?'Marcar como não concluída':'Concluir aula')+'</button><button type="button" data-ac-gerar="estudo" data-ac-id="'+a.id+'">Aprofundar no Estúdio</button><button type="button" data-ac-gerar="publicacao" data-ac-id="'+a.id+'">Transformar em publicação</button></div></div>';
+  }
   const prox=(t?.aulas||aulas).find(a=>!p[a.id]);
-  return '<div class="ca-head"><small>ACADEMIA DE MERCADO</small><div class="ca-h">Aprenda e transforme conhecimento em conteúdo</div><p>Aulas essenciais disponíveis offline. Gere materiais aprofundados somente quando desejar.</p></div><div class="ca-kpis"><div class="ca-kpi"><small>Trilhas</small><b>'+trilhas.length+'</b></div><div class="ca-kpi"><small>Aulas concluídas</small><b>'+n+' de '+aulas.length+'</b><span class="ca-bar"><i style="width:'+Math.round(n/aulas.length*100)+'%"></i></span></div></div>'+(prox?'<button type="button" class="ca-continuar" data-ac-aula="'+prox.id+'"><span><small>PRÓXIMA AULA</small><b>'+esc(prox.titulo)+'</b></span></button>':'')+'<div class="ca-chips"><button type="button" data-ac-trilha="todos" class="'+(!t?'on':'')+'">Todas</button>'+trilhas.map(x=>'<button type="button" data-ac-trilha="'+x.id+'" class="'+(t===x?'on':'')+'">'+esc(x.titulo)+'</button>').join('')+'</div>'+(t?'<div class="ca-grid">'+t.aulas.map(x=>'<button type="button" class="ca-tema'+(p[x.id]?' feito':'')+'" data-ac-aula="'+x.id+'"><small>AULA '+x.ordem+'</small><b>'+esc(x.titulo)+'</b><span>'+esc(x.conceito)+'</span><em>'+(p[x.id]?'Concluída':'Não iniciada')+'</em></button>').join('')+'</div>':'<div class="ca-grid">'+trilhas.map(x=>'<button type="button" class="ca-tema" data-ac-trilha="'+x.id+'"><small>TRILHA</small><b>'+esc(x.titulo)+'</b><span>'+x.aulas.length+' aulas</span><em>'+x.aulas.filter(a=>p[a.id]).length+' concluídas</em></button>').join('')+'</div>')+'<p class="ca-nota">Economia do Zero continua na aba Economia. Exemplos da Academia são hipotéticos; o progresso fica neste dispositivo.</p>';
+  return '<div class="ca-head"><small>ACADEMIA DE MERCADO</small><div class="ca-h">Aprenda e transforme conhecimento em conteúdo</div><p>Aulas essenciais disponíveis offline. Gere materiais aprofundados somente quando desejar.</p></div><div class="ca-kpis"><div class="ca-kpi"><small>Trilhas</small><b>'+trilhas.length+'</b></div><div class="ca-kpi"><small>Aulas concluídas</small><b>'+n+' de '+aulas.length+'</b><span class="ca-bar"><i style="width:'+Math.round(n/aulas.length*100)+'%"></i></span></div></div>'+(prox?'<button type="button" class="ca-continuar" data-ac-aula="'+prox.id+'"><span><small>PRÓXIMA AULA</small><b>'+esc(prox.titulo)+'</b></span></button>':'')+'<div class="ca-chips"><button type="button" data-ac-trilha="todos" class="'+(!t?'on':'')+'">Todas</button>'+trilhas.map(x=>'<button type="button" data-ac-trilha="'+x.id+'" class="'+(t===x?'on':'')+'">'+esc(x.titulo)+'</button>').join('')+'</div>'+(t?'<div class="ca-grid">'+t.aulas.map(x=>'<button type="button" class="ca-tema'+(p[x.id]?' feito':'')+'" data-ac-aula="'+x.id+'"><small>AULA '+x.ordem+'</small>'+(w.DiarioProfessorAurea?.icone(x.trilha)||'')+'<b>'+esc(x.titulo)+'</b><span>'+esc(x.conceito)+'</span><em>'+(p[x.id]?'Concluída':'Não iniciada')+'</em></button>').join('')+'</div>':'<div class="ca-grid">'+trilhas.map(x=>'<button type="button" class="ca-tema" data-ac-trilha="'+x.id+'"><small>TRILHA</small>'+(w.DiarioProfessorAurea?.icone(x.id)||'')+'<b>'+esc(x.titulo)+'</b><span>'+x.aulas.length+' aulas</span><em>'+x.aulas.filter(a=>p[a.id]).length+' concluídas</em></button>').join('')+'</div>')+'<p class="ca-nota">Economia do Zero continua na aba Economia. Exemplos da Academia são hipotéticos; o progresso fica neste dispositivo.</p>';
  }
  return Object.freeze({trilhas,aulas,get,progresso,marcar,entrada,painel});
 });
@@ -48896,7 +48940,7 @@ async function expandirMapaRamo(m,ri,si){
  ST.carregando='';repinta();
 }
 d.addEventListener('click',async e=>{
- const b=e.target.closest&&e.target.closest('[data-ce-semana],[data-ce-planejar],[data-ce-adicionar],[data-ce-ideia],[data-ce-gerar],[data-ce-remover],[data-ce-revisar],[data-ce-publicado],[data-cp-pratica-fmt],[data-cp-pratica-card],[data-cp-pratica-modo],[data-cp-pratica-refresh],[data-cp-panorama],[data-cp-panorama-colar],[data-ac-trilha],[data-ac-aula],[data-ac-voltar],[data-ac-concluir],[data-ac-gerar],[data-cp-modo],[data-cp-salvar-publicacao],[data-cp-copiar-publicacao],[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-expand-map],[data-cp-aurea],[data-cp-exp],[data-cp-col-tipo],[data-cp-col-fmt],[data-cp-col-move],[data-cp-col-index],[data-cp-col-preview],[data-cp-col-zip],[data-cp-card-estilo],[data-cp-card-save],[data-cp-card-reset],[data-cp-png],[data-cp-link]');
+ const b=e.target.closest&&e.target.closest('[data-ce-semana],[data-ce-planejar],[data-ce-adicionar],[data-ce-ideia],[data-ce-gerar],[data-ce-remover],[data-ce-revisar],[data-ce-publicado],[data-cp-pratica-fmt],[data-cp-pratica-card],[data-cp-pratica-modo],[data-cp-pratica-refresh],[data-cp-panorama],[data-cp-panorama-colar],[data-ac-trilha],[data-ac-aula],[data-ac-voltar],[data-ac-concluir],[data-ac-professor],[data-ac-card],[data-ac-colecao],[data-ac-grafico],[data-ac-gerar],[data-cp-modo],[data-cp-salvar-publicacao],[data-cp-copiar-publicacao],[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-expand-map],[data-cp-aurea],[data-cp-exp],[data-cp-col-tipo],[data-cp-col-fmt],[data-cp-col-move],[data-cp-col-index],[data-cp-col-preview],[data-cp-col-zip],[data-cp-card-estilo],[data-cp-card-save],[data-cp-card-reset],[data-cp-png],[data-cp-link]');
  if(!b)return;const pub=!!b.closest('.cp-publico');if(!pub&&verificarTitular()){repinta();return}if(!pub&&!['econ','estd'].includes(esv()))return;
  const ds=b.dataset,m=pub?w.__cpPublico:ST.material,voltar=esv()==='econ'?'pratica':'estd';
  const rp=()=>pub?pintaPublico():repinta();
@@ -48907,6 +48951,13 @@ d.addEventListener('click',async e=>{
    if(ds.acAula){const a=A.get(ds.acAula);if(a){ST.academia.aula=a.id;ST.academia.trilha=a.trilha;rp()}return}
    if(ds.acVoltar){ST.academia.aula=null;rp();return}
    if(ds.acConcluir){if(!A.marcar(owner(),ds.acConcluir))ST.erro='Não foi possível guardar o progresso neste aparelho.';rp();return}
+   if(ds.acProfessor||ds.acCard||ds.acColecao||ds.acGrafico){
+    const a=A.get(ST.academia.aula),P=w.DiarioProfessorAurea;if(!a||!P)return;const mat=P.materialAcademia(a),titular=owner();
+    if(ds.acProfessor)return K().aureaTexto(P.pergunta(mat,ds.acProfessor));
+    if(ds.acCard)return K().salvarCanvas(w.DiarioCardsEducativos.canvas(mat,ds.acCard,d,'auto',null,{resumoCompleto:true}),'diario-trader-'+a.id+'-'+ds.acCard+'.png',a.titulo);
+    if(ds.acGrafico){const kind=P.grafico(a.id);if(!kind)return;const g=w.DiarioGraficosEditorais.desenhar(kind,ds.acGrafico,d);return w.DiarioIdentidadeEditorial.previewPNG(g.png,'diario-trader-'+a.id+'-'+ds.acGrafico+'.png')}
+    if(ds.acColecao){b.disabled=true;try{const C=w.DiarioColecoesEducativas,items=C.montar(mat,'aula'),valid=()=>owner()===titular&&ST.academia.aula===a.id&&ST.secao==='academia'&&esv()==='estd';const blob=await C.preparar(items,'retrato',d,'auto',{},()=>{},valid);if(valid())w.DiarioIdentidadeEditorial.previewZIP(blob,'diario-trader-'+a.id+'.zip',items.length)}finally{b.disabled=false}return}
+   }
    if(ds.acGerar){const a=A.get(ds.acId);if(!a||ST.carregando)return;return executar({tipo:'estudio',nivel:ST.nivel,tema:a.titulo,entrada:A.entrada(a),formato:ST.formato,modo:ds.acGerar==='publicacao'?'publicacao':'estudo'},'estd')}
   }
   const CE=w.DiarioCentralEditorial;
@@ -49120,6 +49171,20 @@ html[data-v427-tema=claro] .ca-root.de-editorial{--de-bg:#f6f8fa;--de-panel:#fff
 .ca-root.de-editorial :is(.ca-card,.ca-kpi,.ca-tema,.cp-item,.cp-ramo){border:1px solid var(--de-line);background:var(--de-panel);border-radius:12px;box-shadow:none;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .ca-root.de-editorial :is(.ca-card p,.cp-ul,.cp-ramo p,.cp-linha span){color:var(--de-text)}
 .ca-root.de-editorial :is(.ca-kpi b,.ca-tema b,.cp-item b,.ca-card h2,.cp-guia h3){color:var(--de-title);overflow-wrap:anywhere}
+.ca-root.de-editorial .pa-aula{display:grid;gap:16px;min-width:0}
+.ca-root.de-editorial .pa-aula>button{justify-self:start;min-height:44px;border:1px solid var(--de-line);border-radius:8px;background:var(--de-panel);color:var(--de-text);padding:8px 12px}
+.ca-root.de-editorial .pa-capa{display:flex;align-items:center;gap:18px;min-width:0;padding:clamp(18px,4vw,32px);border-radius:16px;background:linear-gradient(135deg,#172a40,#0d1827);color:#f8fafc;border:1px solid #344b65}
+.ca-root.de-editorial .pa-capa>div{min-width:0}.ca-root.de-editorial .pa-capa-icon{flex:0 0 64px;width:64px;height:64px;display:grid;place-items:center;background:#20364f;border-radius:12px}
+.ca-root.de-editorial .pa-capa small{color:#e2c58d;font-size:11px;font-weight:700;letter-spacing:.075em}.ca-root.de-editorial .pa-capa h2{color:#fff;font-size:clamp(23px,4vw,34px);line-height:1.18;letter-spacing:-.02em;margin:6px 0;overflow-wrap:anywhere}.ca-root.de-editorial .pa-capa p{color:#d4e1ee;line-height:1.5;margin:8px 0 0}
+.ca-root.de-editorial .pa-roteiro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;color:var(--de-muted);font-size:12px}
+.ca-root.de-editorial .pa-roteiro span{border-top:3px solid var(--de-gold);padding:9px 2px;background:var(--de-panel);border-radius:4px;overflow-wrap:anywhere}
+.ca-root.de-editorial .pa-blocos{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.ca-root.de-editorial .pa-bloco{display:flex;align-items:flex-start;gap:12px;min-width:0;background:var(--de-panel);border:1px solid var(--de-line);border-radius:12px;padding:16px}
+.ca-root.de-editorial .pa-bloco>div{min-width:0}.ca-root.de-editorial .pa-num{color:var(--de-gold);font-size:20px;font-weight:750;flex:none}
+.ca-root.de-editorial .pa-bloco h3,.ca-root.de-editorial .pa-professor h3{margin:0 0 8px;color:var(--de-title);font-size:17px;text-transform:none;letter-spacing:normal}.ca-root.de-editorial .pa-bloco p{margin:0;color:var(--de-text);line-height:1.65;overflow-wrap:anywhere}
+.ca-root.de-editorial .pa-professor{border-left:3px solid var(--de-gold)}.ca-root.de-editorial .pa-exercicio summary{cursor:pointer;min-height:44px;line-height:1.5;color:var(--de-title)}
+.ca-root.de-editorial .ca-tema>svg{width:32px;height:32px;stroke:var(--de-gold);margin:4px 0}
+@media(max-width:480px){.ca-root.de-editorial .pa-capa{align-items:flex-start;gap:12px;padding:16px}.ca-root.de-editorial .pa-capa-icon{width:48px;height:48px;flex-basis:48px}.ca-root.de-editorial .pa-capa-icon svg{width:32px;height:32px}}
 .ca-root.de-editorial .ca-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));align-items:stretch}
 .ca-root.de-editorial .ca-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));align-items:stretch}
 .ca-root.de-editorial .ca-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));align-items:stretch}
