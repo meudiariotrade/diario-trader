@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {withApp}=require('./helpers/app.cjs');
-test('Cards educativos: comparativo, conceitos, três proporções, preview integrado no Estúdio',{timeout:220000},async()=>withApp(async(browser,base)=>{
+test('Cards educativos: comparativo, conceitos, três proporções, preview integrado no Estúdio',{timeout:260000},async()=>withApp(async(browser,base)=>{
  const material={titulo:'Tendência de alta x tendência de baixa',resumo:'A tendência descreve a direção predominante do preço. Compare topos e fundos para compreender a estrutura.',slides:[{titulo:'Comparação',texto:'Estruturas de preço',matriz:{esq_titulo:'Alta',dir_titulo:'Baixa',linhas:[{item:'Definição',esq:'Topos e fundos ascendentes.',dir:'Topos e fundos descendentes.'},{item:'Sinais comuns',esq:'Rompimentos com continuação e fundos mais altos.',dir:'Perda de suportes e topos mais baixos.'},{item:'Exemplo',esq:'Correção seguida de retomada da alta.',dir:'Repique seguido de retomada da queda.'}]}}],conceitos:[['Tendência','Direção predominante do preço.']],observar:['Nenhum sinal garante resultado. Confirme com contexto e gestão de risco.']};
  for(const [width,height] of [[1440,900],[390,844]]){
   const p=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});await p.route('https://**',r=>r.abort());
@@ -33,6 +33,24 @@ test('Cards educativos: comparativo, conceitos, três proporções, preview inte
     const pixel=await modal.locator('img').evaluate(im=>{const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(im,5,5,1,1,0,0,1,1);return [...g.getImageData(0,0,1,1).data]});assert.deepEqual(pixel,[11,25,44,255]);
     await modal.locator('button').first().click();assert.equal(await modal.count(),0);
    }
+   // Editor: rascunho independente do material, reset e personalização refletida no PNG.
+   const editor=root.locator('[data-cp-card-editor]');
+   await editor.locator('summary').click();
+   const original=await p.evaluate(()=>JSON.stringify(window.CentralPratica._estado.material));
+   await editor.locator('[data-cp-card-field="titulo"]').fill('Minha aula de tendências');
+   await editor.locator('[data-cp-card-field="c0-0-1"]').fill('Exemplo revisado para o grupo.');
+   await editor.locator('[data-cp-card-option="cor"]').selectOption('azul');
+   await editor.locator('[data-cp-card-option="tamanho"]').selectOption('grande');
+   await editor.locator('[data-cp-card-option="assinatura"]').uncheck();
+   await editor.locator('[data-cp-card-save]').click();
+   assert.equal(await editor.evaluate(el=>el.open),false);
+   const draft=await p.evaluate(()=>{const S=window.CentralPratica._estado,C=window.DiarioCardsEducativos,D=S.cardDraft,model=C.aplicarEdicao(C.modeloEstilo(S.material,S.cardEstilo),D.edicoes.institucional);return {model,config:D.config,original:JSON.stringify(S.material),expected:C.canvas(S.material,'retrato',document,S.cardEstilo,D.edicoes.institucional,D.config).toDataURL()}});
+   assert.equal(draft.model.titulo,'Minha aula de tendências');assert.equal(draft.model.colunas[0].itens[0][1],'Exemplo revisado para o grupo.');
+   assert.equal(draft.config.cor,'azul');assert.equal(draft.config.tamanho,'grande');assert.equal(draft.config.assinatura,false);assert.equal(draft.original,original);
+   await root.locator('.ca-corpo [data-cp-png="retrato"]').click();
+   let preview=p.locator('#de-png-preview');await preview.waitFor({state:'visible'});assert.equal(await preview.locator('img').getAttribute('src'),draft.expected);await preview.locator('button').first().click();
+   await editor.locator('summary').click();await editor.locator('[data-cp-card-reset]').click();
+   assert.equal(await root.locator('[data-cp-card-field="titulo"]').inputValue(),material.titulo);
    // Mesmo painel existente, sem nova consulta para cada exportação.
    await root.locator('.ca-corpo [data-cp-aba="graficos"]').click();
    await root.locator('[data-eg-kind]').selectOption('retracao');
@@ -48,6 +66,10 @@ test('Cards educativos: comparativo, conceitos, três proporções, preview inte
     assert.deepEqual(await modal.locator('img').evaluate(im=>[im.naturalWidth,im.naturalHeight]),sizes[fmt]);
     await modal.locator('button').first().click();
    }
+   const graph=results.locator('article').first(),originalGraph=await p.evaluate(()=>JSON.stringify(window.DiarioGraficosEditorais.graficosDe(window.CentralPratica._estado.material)[0]));
+   await graph.locator('details summary').click();await graph.locator('[data-eg-ed-title]').fill('Exemplo de retração revisado');await graph.locator('[data-eg-ed-reading]').fill('Leitura revisada, sem alterar os níveis.');
+   await graph.locator('[data-cp-png="grafico-0-retrato"]').click();const editedPreview=p.locator('#de-png-preview');await editedPreview.waitFor({state:'visible'});
+   assert.equal(await p.evaluate(()=>JSON.stringify(window.DiarioGraficosEditorais.graficosDe(window.CentralPratica._estado.material)[0])),originalGraph);await editedPreview.locator('button').first().click();
    // Troca de abas preserva a imagem desta sessão e permite voltar ao card.
    await root.locator('.ca-abas [data-cp-aba="cards"]').click();await root.locator('.ca-corpo [data-cp-aba="graficos"]').click();
    assert.equal(await results.locator('article').count(),1);
