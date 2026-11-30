@@ -907,9 +907,11 @@ const JRN = { v: null, busy: 0, err: "", ab: {}, fala: 0, tent: {} },
     Câmbio: "#339966",
   },
   jrCor = (e) => JR_COR[e] || "var(--ac)";
+let JRN_BUSY_AT = 0;
 async function jrCarrega(e) {
+  if (JRN.busy && Date.now() - JRN_BUSY_AT > 35000) JRN.busy = 0;
   if (!JRN.busy && !(!e && JRN.v && JRN.v.dia + JRN.v.edicao === jrAgoraK())) {
-    ((JRN.busy = 1), (JRN.err = ""), jrPinta());
+    ((JRN.busy = 1), (JRN_BUSY_AT = Date.now()), (JRN.err = ""), jrPinta());
     try {
       const t = await anxCall({ modo: "jornal", force: !!e });
       if (t.erro) throw new Error(t.erro);
@@ -925,6 +927,7 @@ async function jrCarrega(e) {
       JRN.err = /modo|desconhecid|404|analise/i.test(String(t.message || t))
         ? 'Para ler o jornal, publique a função "analise" nova (v210) no Supabase.'
         : String(t.message || t);
+      if (e && typeof toast === "function") toast("Jornal: " + JRN.err);
     }
     ((JRN.busy = 0), jrPinta());
   }
@@ -935,9 +938,19 @@ try {
 } catch {}
 function jrPinta() {
   if (tab === "mercado" && MKT.tab === "jr") {
+    const rf = document.querySelector(".jrcard [data-jrrf]");
+    if (rf && JR_MODO === "edicao") rf.textContent = JRN.busy ? "Atualizando…" : "Atualizar";
+    if (JR_MODO !== "edicao") return;
     const e = document.getElementById("jrbox");
-    if (e) e.innerHTML = jrCorpo();
-    else {
+    if (e) {
+      if (JRN.busy && JRN.v && e.innerHTML.trim()) return;
+      const html = jrCorpo();
+      const sig = String(html.length) + ":" + (JRN.v?.dia || "") + ":" + (JRN.v?.edicao || "") + ":" + (JRN.err || "");
+      if (e.dataset.jrHash !== sig) {
+        e.dataset.jrHash = sig;
+        e.innerHTML = html;
+      }
+    } else {
       const t = scrollY;
       (render(), scrollTo(0, t));
     }

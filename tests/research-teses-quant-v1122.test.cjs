@@ -309,7 +309,7 @@ test('v1151: Bom Dia Mercado (WhatsApp Broadcast) e Estudio de Publicacao (PNG 1
 
   const bd = teses.gerarBomDiaMercado(mockDados);
   assert.match(bd.textoWhatsapp, /\*Bolsas da Ásia fecham com fortes ganhos/);
-  assert.match(bd.textoWhatsapp, /Kospi \(Seul\) subiu 6,21%/);
+  assert.match(bd.textoWhatsapp, /Kospi \(Seul\), que avançou 6,21%|Kospi \(Seul\) subiu 6,21%/);
   assert.match(bd.textoWhatsapp, /Nikkei \(Japão\) subiu 2,32%/);
   assert.match(bd.textoWhatsapp, /\*Vai rolar hoje: Brasil, Agenda e Destaques\*/);
   assert.match(bd.textoWhatsapp, /Relatório Focus \(BCB\)/);

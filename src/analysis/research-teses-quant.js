@@ -1350,9 +1350,9 @@ function renderCentralTeses(manualHtml){
   '<header class="rtq-head"><div><p class="rtq-kicker">MESA QUANTITATIVA MULTIATIVO &amp; CENTRAL DE TESES · SIMULADO</p><h2>Ações BR, EUA, FIIs, ETFs, Swing Trade e Opções</h2><p class="rtq-sub">Seleção determinística por código (1 ação por empresa · Saúde 0–5 · Piotroski · Magic Formula · All Weather · Grade Profit) · PC + celular.</p>'+
   (regime?'<div class="rtq-regime-bar"><span class="rtq-pill '+regCls+'">Regime: '+E(regime.rotulo)+'</span><small>'+E(fmt(regime.pctAcimaMM200,0)+'% acima MM200 · '+regime.regra)+'</small></div>':'')+
   '</div>'+
-  '<div class="rtq-hacts"><button type="button" class="btn s" data-rtq-rebal="1">Atualizar / Rebalancear</button><button type="button" class="btn s" data-eb-open="fibo">Estratégias</button></div></header>'+
+  '<div class="rtq-hacts">'+(sub!=='geral'?'<button type="button" class="btn s" data-rtq-sub="geral">← Visão Geral</button>':'')+'<button type="button" class="btn s" data-rtq-rebal="1">Atualizar / Rebalancear</button><button type="button" class="btn s" data-eb-open="fibo">Estratégias</button></div></header>'+
   (avisoVirada?'<div class="rtq-alert-banner">'+E(avisoVirada)+'</div>':'')+
-  '<nav class="rtq-tabs" role="tablist" aria-label="Sub-abas da Central de Teses">'+nav.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</nav>';
+  '<div class="rtq-tabs" role="tablist" aria-label="Sub-abas da Central de Teses">'+nav.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</div>';
 
  let body='';
  if(sub==='geral'){
@@ -1640,9 +1640,34 @@ function extrairIndicesMacro(macro){
   nasdaq:pick(/nasdaq|ixic|ndx|nq=f/i,'Nasdaq'),
   dax:pick(/\bdax\b|gdaxi/i,'DAX'),
   dolar:pick(/d[oó]lar|brl=x|usdbrl|usd\/brl/i,'Dólar'),
+  brent:pick(/brent|bz=f|brn1/i,'Petróleo Brent'),
+  minerio:pick(/min[eé]rio|fef2|tio=f|dalian|dce:i/i,'Minério de Ferro'),
   ouro:pick(/ouro|gold|gc=f/i,'Ouro'),
   vix:pick(/\bvix\b/i,'VIX')
  };
+}
+
+function filtrarManchetesPtBr(newsRaw){
+ const arr=Array.isArray(newsRaw)?newsRaw:[];
+ const ruído=/\b(52 semanas|52-week|target price|price target|reitera compra|downgrades?|upgrades?|oil prices|stocks?|shares?|fed's|trump's|sec filing|form 4|insider|dividendo extraordin[aá]rio da)\b/i;
+ const macroRe=/\b(brasil|ibovespa|b3|d[oó]lar|juros|selic|copom|bc\b|banco central|focus|ipca|infla[cç][aã]o|pib|fiscal|fazenda|lula|haddad|trabuco|governo|petrobras|vale|petr[oó]leo|opep|min[eé]rio|china|fed\b|payroll|eua|wall street|europa|alemanha|bolsas?|c[aâ]mbio|tesouro)\b/i;
+ const inglesRe=/\b(the |and |for |with |from |after |says |amid |as |set for |rises |falls |drops )\b/i;
+ const scored=arr.map(n=>{
+  const t=String(n?.t||n?.titulo||'').trim();
+  if(!t||t.length<18)return null;
+  let score=0;
+  if(macroRe.test(t))score+=5;
+  if(/[ãõçáéíóúâêô]/i.test(t))score+=3;
+  if(inglesRe.test(t)&&!/[ãõçáéíóúâêô]/i.test(t))score-=8;
+  if(ruído.test(t))score-=6;
+  return {t,score};
+ }).filter(x=>x&&x.score>=0).sort((a,b)=>b.score-a.score);
+ const out=[];
+ for(const s of scored){
+  if(out.length>=3)break;
+  if(!out.some(p=>p.slice(0,24).toLowerCase()===s.t.slice(0,24).toLowerCase()))out.push(s.t);
+ }
+ return out;
 }
 
 function gerarBomDiaMercado(dados){
@@ -1660,35 +1685,60 @@ function gerarBomDiaMercado(dados){
   :asiaMedia<=-0.2?'Bolsas da Ásia recuam em sessão de cautela'
   :'Bolsas da Ásia fecham mistas à espera de catalisadores';
 
- const corpoAsia=asiaList.length
-  ?'Na Ásia, '+asiaList.map(x=>x.nome+' '+(x.v>=0?'subiu ':'recuou ')+fmt(Math.abs(x.v),2)+'%').join('; ')+'. '
-  :'Dados asiáticos em sincronização pela borda Cloudflare (clique em "Atualizar agora"). ';
+ let corpoAsia='Dados asiáticos em sincronização pela borda Cloudflare (clique em "Atualizar agora"). ';
+ if(asiaList.length){
+  const ord=[...asiaList].sort((a,b)=>Math.abs(b.v)-Math.abs(a.v));
+  const dest=ord[0];
+  const outros=asiaList.filter(x=>x!==dest);
+  corpoAsia='As bolsas asiáticas '+((asiaMedia||0)>=0.2?'encerraram o pregão no positivo':(asiaMedia||0)<=-0.2?'fecharam no negativo':'tiveram sessão mista')+
+   ', com destaque para '+dest.nome+', que '+(dest.v>=0?'avançou ':'recuou ')+fmt(Math.abs(dest.v),2)+'%'+
+   (outros.length?'. Na região, '+outros.map(x=>x.nome+' '+(x.v>=0?'subiu ':'recuou ')+fmt(Math.abs(x.v),2)+'%').join('; '):'')+'. ';
+ }
  const extList=[idx.sp500,idx.nasdaq,idx.dax].filter(x=>x&&x.v!=null);
  const corpoExt=extList.length
-  ?'No Ocidente, '+extList.map(x=>x.nome+' opera em '+fmtVar(x)).join(', ')+'. '
+  ?'No Ocidente, os índices apontam '+extList.map(x=>x.nome+' ('+fmtVar(x)+')').join(', ')+'. '
   :'';
  const ativosTerm=[];
  if(idx.dolar&&idx.dolar.p!=null)ativosTerm.push('Dólar a R$ '+fmt(idx.dolar.p,2)+(idx.dolar.v!=null?' ('+fmtVar(idx.dolar)+')':''));
+ if(idx.brent&&idx.brent.p!=null)ativosTerm.push('Brent a US$ '+fmt(idx.brent.p,2)+(idx.brent.v!=null?' ('+fmtVar(idx.brent)+')':''));
+ if(idx.minerio&&idx.minerio.v!=null)ativosTerm.push('Minério '+fmtVar(idx.minerio));
  if(idx.ouro&&idx.ouro.p!=null)ativosTerm.push('Ouro em US$ '+fmt(idx.ouro.p,0)+(idx.ouro.v!=null?' ('+fmtVar(idx.ouro)+')':''));
  if(idx.vix&&idx.vix.p!=null)ativosTerm.push('VIX em '+fmt(idx.vix.p,1));
  const corpoTerm=ativosTerm.length?'Termômetro: '+ativosTerm.join(' · ')+'.':'';
 
- // Agenda + manchetes reais da Cloudflare
- const agendaRaw=Array.isArray(dados?.macro?.agenda)?dados.macro.agenda:[];
+ // Agenda real (Cloudflare + AG.v do app em memória)
  const hojeIso=d.toISOString().slice(0,10);
+ let agendaRaw=Array.isArray(dados?.macro?.agenda)?dados.macro.agenda:[];
+ try{
+  const ag=(typeof AG!=='undefined'?AG:root.AG);
+  if(!agendaRaw.length&&Array.isArray(ag?.v?.eventos))agendaRaw=ag.v.eventos;
+ }catch{}
  const agendaHoje=agendaRaw.filter(a=>!a.em||String(a.em).slice(0,10)===hojeIso).slice(0,4);
  const agendaTxt=agendaHoje.length
-  ?'Na agenda do dia: '+agendaHoje.map(a=>(a.p?a.p+' · ':'')+a.t).join('; ')+'. '
-  :'Na agenda: acompanhe abertura de juros futuros (DI), fluxo estrangeiro e calendário macro. ';
+  ?'Na agenda de hoje: '+agendaHoje.map(a=>{
+   const hr=a.em&&String(a.em).includes('T')?new Date(a.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
+   return (hr?hr+' ':'')+(a.p?a.p+' · ':'')+a.t+(a.proj?' (proj. '+a.proj+')':'');
+  }).join('; ')+'. '
+  :'Na agenda de hoje, atenção à abertura da curva de juros futuros (DI), câmbio e fluxo estrangeiro na B3. ';
+
+ // Fluxo estrangeiro B3 em memória (FE.v)
+ let fluxoTxt='';
+ try{
+  const fe=(typeof FE!=='undefined'?FE:root.FE);
+  if(fe?.v?.ultimo&&Number.isFinite(Number(fe.v.ultimo.est))){
+   const vDia=Number(fe.v.ultimo.est),vMes=Number(fe.v.mes);
+   const fmtBi=v=>(v>=0?'+R$ ':'-R$ ')+fmt(Math.abs(v)/1e3,2)+' bi';
+   fluxoTxt='Fluxo estrangeiro na B3: '+(vDia>=0?'entrada de ':'saída de ')+fmtBi(vDia)+' no último pregão'+(Number.isFinite(vMes)?' ('+fmtBi(vMes)+' no mês)':'')+'. ';
+  }
+ }catch{}
 
  const newsRaw=Array.isArray(dados?.noticias?.itens)?dados.noticias.itens:[];
- const manchetes=newsRaw.slice(0,3).map(n=>String(n.t||'').trim()).filter(Boolean);
+ const manchetes=filtrarManchetesPtBr(newsRaw);
  const newsTxt=manchetes.length
-  ?'Principais manchetes da manhã: '+manchetes.join(' | ')+'. '
+  ?'No radar da manhã: '+manchetes.join(' · ')+'.'
   :'';
 
  const regime=lsGet(K.REGIME,null);
- const regTxt=regime?'Mesa Quant em regime '+regime.rotulo+' ('+fmt(regime.pctAcimaMM200,0)+'% das ações líquidas acima da MM200).':'';
 
  const textoWhatsapp=[
   '*'+tomAsia+'*',
@@ -1697,7 +1747,7 @@ function gerarBomDiaMercado(dados){
   '',
   '*Vai rolar hoje: Brasil, Agenda e Destaques*',
   '',
-  '['+dataCurta+'] '+agendaTxt+newsTxt+regTxt,
+  '['+dataCurta+'] '+agendaTxt+fluxoTxt+newsTxt,
   '',
   '_'+assinaturaPub()+' · Bom Dia Mercado (informativo e educativo)_'
  ].join('\n');
@@ -1863,12 +1913,44 @@ function desenharSlideCanvas({kicker,dataStr,titulo,kpis,paragrafos,slideInfo,fi
   ctx.fillText(slideInfo,W-72-ctx.measureText(slideInfo).width,footY+38);
  }
 
- const a=document.createElement('a');
- a.href=cv.toDataURL('image/png');
+ const dataUrl=cv.toDataURL('image/png');
  const fn=filename||('diario-trader-'+new Date().toISOString().slice(0,10)+'.png');
- a.download=isStories?fn.replace(/\.png$/,'-stories.png'):fn;
- a.click();
+ const outName=isStories?fn.replace(/\.png$/,'-stories.png'):fn;
+ if(slideInfo){
+  const a=document.createElement('a');a.href=dataUrl;a.download=outName;a.click();
+  return true;
+ }
+ mostrarPreviewPngModal(dataUrl,outName);
  return true;
+}
+
+function mostrarPreviewPngModal(dataUrl,filename){
+ if(typeof document==='undefined')return;
+ document.getElementById('rtq-png-modal')?.remove();
+ const ov=document.createElement('div');
+ ov.id='rtq-png-modal';
+ ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(4,7,14,.96);display:flex;flex-direction:column;align-items:center;padding:max(14px,env(safe-area-inset-top)) 14px max(20px,env(safe-area-inset-bottom));overflow:auto;-webkit-overflow-scrolling:touch;gap:12px';
+ ov.innerHTML='<div style="width:100%;max-width:480px;display:flex;gap:10px;align-items:center">'+
+  '<button type="button" data-rtq-png-close="1" style="min-height:44px;padding:0 16px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#161b26;color:#f8fafc;font:700 14px Inter,system-ui,sans-serif;cursor:pointer">← Voltar</button>'+
+  '<button type="button" data-rtq-png-share="1" style="flex:1;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid rgba(212,175,105,.55);background:linear-gradient(180deg,#262d3d,#151923);color:#fde68a;font:700 14px Inter,system-ui,sans-serif;cursor:pointer">Compartilhar / salvar</button></div>'+
+  '<img src="'+dataUrl+'" alt="Card PNG" style="width:100%;max-width:480px;height:auto;border-radius:14px;border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 48px rgba(0,0,0,.6)">'+
+  '<p style="margin:0;max-width:480px;text-align:center;font:500 12.5px/1.4 Inter,system-ui,sans-serif;color:#94a3b8">No iPhone: toque em Compartilhar / salvar → Salvar imagem, ou segure o dedo sobre o card.</p>';
+ ov.addEventListener('click',async ev=>{
+  if(ev.target.closest('[data-rtq-png-close]')||ev.target===ov){ov.remove();return;}
+  if(ev.target.closest('[data-rtq-png-share]')){
+   try{
+    const res=await fetch(dataUrl);
+    const blob=await res.blob();
+    const file=new File([blob],filename,{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+     await navigator.share({files:[file],title:'Diário de Trader'});
+     return;
+    }
+   }catch(err){if(err&&err.name==='AbortError')return;}
+   const a=document.createElement('a');a.href=dataUrl;a.download=filename;a.click();
+  }
+ });
+ document.body.appendChild(ov);
 }
 
 function gerarCardPublicacaoPng(tipo='bomdia'){
