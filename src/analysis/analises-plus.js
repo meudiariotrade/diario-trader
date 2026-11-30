@@ -616,7 +616,19 @@ function viewTeses(){
   '</details>';
  const manualHtml='<div class="ap-teses"><header class="ap-bar ap-teses-head"><div><h3>Minhas teses manuais</h3><p class="ap-mut">'+l.length+' tese(s) · salvas neste aparelho (inclua no backup)</p></div>'+(ed?'':'<button type="button" class="ui-cta" data-noclaro data-ap-novatese="">+ Nova tese</button>')+'</header>'+alertasHtml+form+
   (l.length?'<div class="ap-tgrid">'+l.sort((a,b)=>(a.status==='ativa'?0:1)-(b.status==='ativa'?0:1)).map(card).join('')+'</div>':ed?'':'<section class="ap-card ap-vazio"><h4>Nenhuma tese documentada</h4><p class="ap-mut">Faça o valuation na página do ativo, registre aqui o preço-alvo e os critérios e acompanhe a evolução.</p></section>')+'</div>';
- if(st.rows?.rows?.length)try{w.DiarioResearchTeses?.syncMesaQuant?.(st.rows.rows,{market:'BR'});}catch{}
+ const P=pf();
+ const etfsLive=ETFS_B3.map(e=>{const c=P[e.tk]||(typeof CQ==='object'&&CQ?.d?.[e.tk])||null;return {...e,px:N(c?.ult??c?.px),d1:N(c?.var??c?.d1)};});
+ if(!st.fiis?.rows?.length&&!st.fiiLoading&&!st.fiiErr)setTimeout(()=>carregarFiis(false),0);
+ if(!st.usRows?.length&&!st.usLoading&&!st.usErr){
+  st.usLoading=true;
+  const uUrl='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=US&snapshot=1&universe=1&v=v1149-'+Math.floor(Date.now()/(30*60000));
+  fetch(uUrl,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)})
+   .then(r=>r.ok?r.json():null)
+   .then(j=>{if(Array.isArray(j?.universe_rows)&&j.universe_rows.length){st.usRows=j.universe_rows;if(st.tab==='teses')render();}else if(typeof w.DiarioScreeners?.universo==='function'){return w.DiarioScreeners.universo('us').then(x=>{if(x?.rows?.length){st.usRows=x.rows;if(st.tab==='teses')render();}});}})
+   .catch(()=>{st.usErr=1;})
+   .finally(()=>{st.usLoading=false;});
+ }
+ if(st.rows?.rows?.length)try{w.DiarioResearchTeses?.syncMesaQuant?.(st.rows.rows,{market:'BR',fiis:st.fiis?.rows,ntnb:st.fiis?.ntnb_ref,etfs:etfsLive,us:st.usRows});}catch{}
  if(ed)return manualHtml;
  return w.DiarioResearchTeses?.renderCentralTeses?w.DiarioResearchTeses.renderCentralTeses(manualHtml):manualHtml;
 }

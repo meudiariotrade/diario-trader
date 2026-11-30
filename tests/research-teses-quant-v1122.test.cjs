@@ -205,3 +205,42 @@ test('v1148: renderCentralTeses separa visualmente as 3 carteiras, mostra explic
   assert.match(htmlRel, /Exportar PDF/);
 });
 
+test('v1149: Carteira FIIs, ETFs All Weather e Acoes EUA (sem GOOG+GOOGL) montam e entram nos relatorios e UI', () => {
+  localStorage.clear();
+  const fiiRows = [
+    { ticker: 'HGLG11', tipo: 'Tijolo', segmento: 'Logistica', cotacao: 158, p_vp: 0.96, dy: 8.6, spread_ntnb: 1.8, vacancia: 5.5, liquidez: 8e6, score: 88 },
+    { ticker: 'XPLG11', tipo: 'Tijolo', segmento: 'Logistica', cotacao: 102, p_vp: 0.91, dy: 9.2, spread_ntnb: 2.4, vacancia: 4.1, liquidez: 6e6, score: 86 },
+    { ticker: 'XPML11', tipo: 'Tijolo', segmento: 'Shoppings', cotacao: 108, p_vp: 0.95, dy: 9.8, spread_ntnb: 3.0, vacancia: 4.8, liquidez: 9e6, score: 87 },
+    { ticker: 'KNCR11', tipo: 'Papel', segmento: 'CRI CDI', cotacao: 104, p_vp: 1.02, dy: 11.4, spread_ntnb: 4.6, vacancia: null, liquidez: 12e6, score: 90 },
+    { ticker: 'MXRF11', tipo: 'Papel', segmento: 'CRI Hibrido', cotacao: 9.8, p_vp: 1.01, dy: 12.1, spread_ntnb: 5.3, vacancia: null, liquidez: 14e6, score: 84 },
+    { ticker: 'BTLG11', tipo: 'Tijolo', segmento: 'Logistica', cotacao: 99, p_vp: 0.94, dy: 9.4, spread_ntnb: 2.6, vacancia: 3.0, liquidez: 7e6, score: 85 },
+    { ticker: 'TRAP11', tipo: 'Papel', segmento: 'CRI High Yield', cotacao: 50, p_vp: 0.55, dy: 22.0, spread_ntnb: 15.0, vacancia: null, liquidez: 1e6, score: 95 },
+  ];
+  const usRows = [
+    { ticker: 'MSFT', company_name: 'Microsoft', sector: 'Technology', preco_referencia: 420, pl: 32, pvp: 11, roe: 36, roic: 28, fcf_yield: 3.5, dividend_yield: 0.7, div_liq_ebitda: 0.1, margem_liquida: 35, score_quant_us: 88 },
+    { ticker: 'GOOGL', company_name: 'Alphabet A', sector: 'Technology', preco_referencia: 175, pl: 21, pvp: 6.2, roe: 31, roic: 26, fcf_yield: 4.4, dividend_yield: 0.5, div_liq_ebitda: -0.5, margem_liquida: 27, liquidez_diaria_usd: 4e9, score_quant_us: 90 },
+    { ticker: 'GOOG', company_name: 'Alphabet C', sector: 'Technology', preco_referencia: 176, pl: 21, pvp: 6.2, roe: 31, roic: 26, fcf_yield: 4.4, dividend_yield: 0.5, div_liq_ebitda: -0.5, margem_liquida: 27, liquidez_diaria_usd: 2e9, score_quant_us: 90 },
+    { ticker: 'JPM', company_name: 'JPMorgan Chase', sector: 'Financials', preco_referencia: 210, pl: 12.5, pvp: 1.9, roe: 17, roic: 0, dividend_yield: 2.3, margem_liquida: 32, score_quant_us: 84 },
+    { ticker: 'UNH', company_name: 'UnitedHealth', sector: 'Healthcare', preco_referencia: 560, pl: 20, pvp: 5.5, roe: 24, roic: 18, fcf_yield: 5.0, dividend_yield: 1.5, div_liq_ebitda: 1.6, margem_liquida: 6.5, score_quant_us: 82 },
+  ];
+
+  const res = teses.syncMesaQuant(makeSampleUniverse(), { market: 'BR', fiis: fiiRows, ntnb: 6.8, us: usRows });
+  assert.ok(res.fiis.posicoes.length === 5, 'Deve filtrar TRAP11 (P/VP < 0.62 e DY > 17%) e limitar Logistica a max 2');
+  assert.ok(!res.fiis.posicoes.some((p) => p.ticker === 'TRAP11'));
+  assert.ok(res.etfs.posicoes.reduce((s, p) => s + p.pesoPct, 0) === 100, 'Carteira ETFs deve somar 100%');
+  assert.ok(res.us.posicoes.some((p) => p.ticker === 'GOOGL') && !res.us.posicoes.some((p) => p.ticker === 'GOOG'), 'Nao pode duplicar GOOGL e GOOG');
+
+  const rel = teses.gerarRelatorioPeriodo('mensal');
+  assert.match(rel.texto, /CARTEIRA AÇÕES EUA/);
+  assert.match(rel.texto, /CARTEIRA FIIs B3/);
+  assert.match(rel.texto, /CARTEIRA ETFs ALL WEATHER/);
+
+  for (const sub of ['us', 'fiis', 'etfs']) {
+    localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify(sub));
+    const html = teses.renderCentralTeses('');
+    assert.match(html, /Por que foi escolhid/);
+    assert.doesNotMatch(html, /onclick=/i);
+  }
+});
+
+

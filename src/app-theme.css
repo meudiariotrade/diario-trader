@@ -9199,4 +9199,17 @@ html:root[data-v427-tema="claro"] .rtq-alert-banner{background:#fef3c7;border-co
 html:root[data-v427-tema="claro"] .rtq-tag-mensal{background:#fef3c7;color:#92400e;border-color:#f59e0b}
 html:root[data-v427-tema="claro"] .rtq-tag-swing{background:#e0f2fe;color:#075985;border-color:#38bdf8}
 html:root[data-v427-tema="claro"] .rtq-tag-opcoes{background:#ede9fe;color:#5b21b6;border-color:#a78bfa}
+.rtq-desk-us{border-left:3px solid #818cf8}
+.rtq-desk-fiis{border-left:3px solid #34d399}
+.rtq-desk-etfs{border-left:3px solid #2dd4bf}
+.rtq-tag-us{background:rgba(129,140,248,.18);color:#c7d2fe;border:1px solid rgba(129,140,248,.42)}
+.rtq-tag-fiis{background:rgba(52,211,153,.16);color:#6ee7b7;border:1px solid rgba(52,211,153,.4)}
+.rtq-tag-etfs{background:rgba(45,212,191,.16);color:#5eead4;border:1px solid rgba(45,212,191,.4)}
+.rtq-card-us{border-top:2px solid rgba(129,140,248,.55)}
+.rtq-card-fiis{border-top:2px solid rgba(52,211,153,.55)}
+.rtq-card-etfs{border-top:2px solid rgba(45,212,191,.55)}
+html:root[data-v427-tema="claro"] .rtq-tag-us{background:#e0e7ff;color:#3730a3;border-color:#818cf8}
+html:root[data-v427-tema="claro"] .rtq-tag-fiis{background:#d1fae5;color:#065f46;border-color:#34d399}
+html:root[data-v427-tema="claro"] .rtq-tag-etfs{background:#ccfbf1;color:#115e59;border-color:#2dd4bf}
+
 
