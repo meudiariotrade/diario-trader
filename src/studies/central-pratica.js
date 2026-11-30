@@ -163,6 +163,7 @@ async function exportarPng(m,fmt){const k=K();
   const cv=await w.DiarioExportacoesEditoriais.cardGrafico(m,graficos[0],d);
   return k.salvarCanvas(cv,'diario-trader-grafico-comentado.png',m.titulo);
  }
+ if(w.DiarioCardsEducativos?.FORMATOS[fmt]){const cv=w.DiarioCardsEducativos.canvas(m,fmt,d);return k.salvarCanvas(cv,'diario-trader-card-'+fmt+'.png',m.titulo)}
  const cv=fmt==='mapa'?await k.pngMapa(m):k.cardCanvas({kicker:TIPOS[m.tipo]||'Central de Aprendizado',titulo:m.titulo,blocos:[['Resumo',m.resumo,fmt==='quad'?5:8],
   m.fatos.length?['Fatos',m.fatos.slice(0,3).join(' · '),fmt==='story'?6:3]:null,m.cenarios.length?['Cenários',m.cenarios.map(c=>c.nome+': '+c.condicao).join(' · '),fmt==='story'?7:3]:null,
   m.impactos.length&&fmt!=='quad'?['Possíveis impactos',m.impactos.map(i=>i.mercado+': '+i.efeito).join(' · '),4]:null].filter(Boolean)},fmt);
@@ -205,6 +206,7 @@ const aviso=()=>(ST.carregando?'<p class="cp-status" role="status">'+esc(ST.carr
 const lista=(t,itens)=>itens.length?'<div class="ca-card"><small>'+t+'</small><ul class="cp-ul">'+itens.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'';
 function vistaMaterial(m,o={}){
  const abas=[['resumo','Resumo','aula'],['slides','Slides','slides'],['mapa','Mapa mental','mapa']];
+ if(!o.publico&&w.DiarioCardsEducativos)abas.push(['cards','Cards educativos','cards']);
  if(!o.publico&&w.DiarioGraficosEditorais)abas.push(['graficos','Gráficos','aula']);
  if(m.publicacao)abas.unshift(['publicacao','Publicação','aula']);
  if(m.cenarios.length||m.impactos.length)abas.push(['cenarios','Cenários','quiz']);
@@ -214,6 +216,7 @@ function vistaMaterial(m,o={}){
  if(!abas.some(a=>a[0]===ST.aba))ST.aba='resumo';
  let corpo='';
  if(ST.editar&&!o.publico)corpo=editor(m);
+ else if(ST.aba==='cards'){const C=w.DiarioCardsEducativos,modelo=C.modelo(m);corpo='<div class="ca-card"><small>CARDS PARA COMPARTILHAR</small><h2>'+esc(m.titulo)+'</h2><p>'+esc(modelo.tipo==='comparativo'?'Comparativo visual em duas colunas, com conceitos e ponto de atenção.':'Explicação visual com conceitos e ponto de atenção.')+'</p><p class="ca-nota">Revise o conteúdo e escolha o formato. A prévia abre em tela cheia para compartilhar ou salvar. O card é um recorte do material completo.</p><div class="ca-chips">'+[['retrato','Retrato 4:5 · recomendado'],['quad','Quadrado 1:1'],['story','Stories 9:16']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+esc(n)+'</button>').join('')+'</div></div>'}
  else if(ST.aba==='graficos')corpo=w.DiarioGraficosEditorais.painel(m.titulo,m);
  else if(ST.aba==='publicacao')corpo='<div class="ca-card"><small>CONTEÚDO EDITORIAL</small><p style="white-space:pre-wrap;line-height:1.7">'+esc(m.publicacao)+'</p>'+(!o.publico?'<p class="ca-nota">Revise antes de compartilhar. Exemplos simulados devem estar identificados.</p><textarea class="cp-in" data-cp-ed-publicacao="1" rows="12" maxlength="6000" aria-label="Editar publicação">'+esc(m.publicacao)+'</textarea><div class="ca-chips"><button type="button" data-cp-salvar-publicacao="1">Salvar revisão</button><button type="button" data-cp-copiar-publicacao="1">Copiar texto</button></div>':'')+'</div>'+(!o.publico&&w.DiarioCentralEditorial?w.DiarioCentralEditorial.painelRevisao(owner(),m):'');
  else if(ST.aba==='resumo')corpo=(m.resumo?'<div class="ca-resumo"><small>EM POUCAS PALAVRAS</small><p>'+esc(m.resumo)+'</p></div>':'')+
@@ -388,7 +391,7 @@ if(original){vEstudos=function(){if(esv()!=='estd')return original.apply(this,ar
 async function executar(params,voltar,pautaId){
  const titular=owner();
  ST.erro='';ST.carregando='Preparando o material… isso leva até um minuto na primeira vez.';repinta();
- try{const m=await obterOuGerar(params);if(owner()!==titular)throw Error('A conta mudou durante a geração.');if(pautaId&&m.publicacao)w.DiarioCentralEditorial.vincular(titular,pautaId,m.id,m.publicacao);ST.material=m;ST.voltar=voltar;ST.aba=m.publicacao?'publicacao':'resumo';ST.slide=0;ST.flash=0;ST.editar=false}
+ try{const m=await obterOuGerar(params);if(owner()!==titular)throw Error('A conta mudou durante a geração.');if(pautaId&&m.publicacao)w.DiarioCentralEditorial.vincular(titular,pautaId,m.id,m.publicacao);ST.material=m;ST.voltar=voltar;ST.aba=params.formato==='Cards educativos'?'cards':m.publicacao?'publicacao':'resumo';ST.slide=0;ST.flash=0;ST.editar=false}
  catch(e){if(e&&e.name==='AbortError'){ST.carregando='';return}ST.erro=e.message||'Não foi possível gerar agora.'}
  ST.carregando='';repinta();try{d.querySelector('.ca-root')?.scrollIntoView({block:'start'})}catch(_){}}
 async function expandirMapaRamo(m,ri,si){

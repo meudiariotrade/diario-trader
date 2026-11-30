@@ -1,5 +1,5 @@
 {
-  "version": 1169,
+  "version": 1170,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -137,6 +137,7 @@
       "src/studies/central-aprendizado.js",
       "src/studies/graficos-editoriais.js",
       "src/studies/exportacoes-editoriais.js",
+      "src/studies/cards-educativos-v1170.js",
       "src/studies/academia-mercado.js",
       "src/studies/mercado-pratica.js",
       "src/studies/central-editorial.js",
