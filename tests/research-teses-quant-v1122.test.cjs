@@ -120,7 +120,7 @@ test('v1122: renderCentralTeses exibe novas abas sem emojis e sem inline onclick
   for (const sub of ['mensal', 'tec', 'opcoes', 'rel']) {
     localStorage.setItem('diario_rtq_subtab', JSON.stringify(sub));
     const html = teses.renderCentralTeses('');
-    assert.match(html, /Carteira Mensal/);
+    assert.match(html, /Carteira (BR|Mensal)/);
     assert.match(html, /Swing Trade/);
     assert.match(html, /Opções/);
     assert.match(html, /Relatórios/);
@@ -242,5 +242,44 @@ test('v1149: Carteira FIIs, ETFs All Weather e Acoes EUA (sem GOOG+GOOGL) montam
     assert.doesNotMatch(html, /onclick=/i);
   }
 });
+
+test('v1150: Visao Geral (6 mesas), Simulador de Aporte (qtd + renda FIIs), cruzamento Carteira Real e Historico', () => {
+  localStorage.clear();
+  // Simula carteira real do usuario com PETR4 ja comprada
+  global.pfCalc = () => ({
+    pos: [{ tk: 'PETR4', mk: 'BR', q: 100, custo: 3500, v: 3800 }],
+    v: 3800,
+  });
+
+  const sim = teses.simularAporte(
+    [
+      { ticker: 'HGLG11', precoAtual: 150, dyMensal: 0.75 },
+      { ticker: 'KNCR11', precoAtual: 100, dyMensal: 1.0 },
+    ],
+    10000,
+    'igual'
+  );
+  assert.equal(sim.porTicker.get('HGLG11').qtd, 33);
+  assert.equal(sim.porTicker.get('KNCR11').qtd, 50);
+  assert.ok(sim.totalInvestido === 9950 && sim.sobra === 50);
+  assert.ok(sim.rendaMensalTotal > 80, 'Deve estimar renda mensal total em R$');
+
+  teses.syncMesaQuant(makeSampleUniverse(), { market: 'BR' });
+
+  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('geral'));
+  const htmlGeral = teses.renderCentralTeses('');
+  assert.match(htmlGeral, /Visão Geral/);
+  assert.match(htmlGeral, /6 mesas/);
+  assert.match(htmlGeral, /Abrir mesa/);
+
+  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('mensal'));
+  const htmlMensal = teses.renderCentralTeses('');
+  assert.match(htmlMensal, /Simular aporte/);
+  assert.match(htmlMensal, /Na sua carteira/);
+  assert.match(htmlMensal, /Histórico de trocas da Carteira Mensal/);
+
+  delete global.pfCalc;
+});
+
 
 
