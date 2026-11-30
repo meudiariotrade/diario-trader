@@ -23,7 +23,21 @@
   }catch(e){if(e.name!=='AbortError')status.textContent='Não foi possível compartilhar. Mantenha a imagem pressionada para salvar.'}};
   back.focus();
  }
- w.DiarioIdentidadeEditorial=Object.freeze({palette,repor,previewPNG});
+ function previewZIP(blob,nome,total){
+  if(!(blob instanceof Blob)||blob.type!=='application/zip')throw Error('Coleção inválida.');
+  d.getElementById('de-png-preview')?.remove();
+  const modal=d.createElement('div');modal.id='de-png-preview';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label','Coleção pronta');
+  const top=d.createElement('div'),back=d.createElement('button'),share=d.createElement('button'),heading=d.createElement('h2'),info=d.createElement('p'),status=d.createElement('p');
+  back.type=share.type='button';back.textContent='Voltar';share.textContent='Compartilhar / salvar ZIP';heading.textContent='Coleção pronta';info.textContent=total+' imagens PNG numeradas em um arquivo ZIP.';status.setAttribute('role','status');
+  top.append(back,share);modal.append(top,heading,info,status);d.body.appendChild(modal);
+  const anterior=d.activeElement,file=new File([blob],nome,{type:'application/zip'});back.onclick=()=>{modal.remove();anterior?.focus?.()};
+  modal.addEventListener('keydown',e=>{if(e.key==='Escape')back.click();if(e.key==='Tab'){e.preventDefault();(d.activeElement===back?share:back).focus()}});
+  share.onclick=async()=>{try{if(w.navigator.canShare?.({files:[file]})){await w.navigator.share({files:[file]});return}
+   const url=URL.createObjectURL(blob),a=d.createElement('a');a.href=url;a.download=nome;d.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent='ZIP preparado para download. Abra-o no app Arquivos para acessar os PNGs.';
+  }catch(e){if(e.name!=='AbortError')status.textContent='Não foi possível salvar o ZIP neste navegador. Compartilhe os cards individualmente.'}};
+  back.focus();
+ }
+ w.DiarioIdentidadeEditorial=Object.freeze({palette,repor,previewPNG,previewZIP});
  if(!d||d.getElementById('de-identidade-v1166'))return;
  const css=d.createElement('style');css.id='de-identidade-v1166';css.textContent=`
 .ca-root.de-editorial{--de-bg:#10151f;--de-panel:#161e2b;--de-line:#2c3644;--de-gold:#d5ad61;--de-text:#e2e8f0;--de-title:#f8fafc;--de-muted:#a6b2c5;gap:14px;min-width:0;overflow-anchor:none;font-variant-numeric:tabular-nums}
@@ -45,6 +59,10 @@ html[data-v427-tema=claro] .ca-root.de-editorial{--de-bg:#f6f8fa;--de-panel:#fff
 .ca-root.de-editorial .ca-btn-prim{background:#d5ad61;color:#10151f;border:1px solid #d5ad61;border-radius:8px;min-height:46px;white-space:normal!important}
 .ca-root.de-editorial .ca-continuar{color:var(--de-title);background:var(--de-panel);border-color:var(--de-gold);box-shadow:none}
 .ca-root.de-editorial .ca-continuar small{color:var(--de-gold)}
+.ca-root.de-editorial .cp-col-preview{display:block;width:min(100%,560px);height:auto;margin:14px auto;border-radius:8px;border:1px solid var(--de-line)}
+.ca-root.de-editorial .cp-col-list{display:grid;gap:6px;padding-left:22px;color:var(--de-text)}
+.ca-root.de-editorial .cp-col-list button{width:100%;text-align:left;padding:10px;min-height:44px;background:var(--de-panel);color:var(--de-text);border:1px solid var(--de-line);border-radius:8px}
+.ca-root.de-editorial .cp-col-list button[aria-current=true]{border-color:var(--de-gold);color:var(--de-gold)}
 .ca-root.de-editorial [data-cp-card-editor] summary,.ca-root.de-editorial [data-eg-result] details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 .ca-root.de-editorial [data-cp-card-editor] :is(input:not([type=checkbox]),textarea,select),.ca-root.de-editorial [data-eg-result] :is(input[data-eg-ed-title],textarea[data-eg-ed-reading]){display:block;width:100%;max-width:100%;box-sizing:border-box;margin:6px 0 10px;min-height:44px;background:var(--de-bg);color:var(--de-title);border:1px solid var(--de-line);border-radius:8px;padding:10px;font-size:16px}
 .ca-root.de-editorial [data-cp-card-editor] input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:var(--de-gold)}
