@@ -278,8 +278,8 @@ html body #app[data-tela=import] .dt395-native-import>h1{font-size:20px!importan
   }catch(e){console.warn('[org v573]',e)}
  }
  const agenda=()=>{if(!agendado){agendado=true;requestAnimationFrame(aplica)}};
- doc.addEventListener('diario:render',agenda);
- doc.addEventListener('diario:contexto',()=>{modo=root.DiarioContexto?.get('ops.modo','dia')||'dia';agenda()});
+ doc.addEventListener('diario:render',aplica);
+ doc.addEventListener('diario:contexto',()=>{modo=root.DiarioContexto?.get('ops.modo','dia')||'dia';aplica()});
  root.addEventListener('resize',agenda);
  root.addEventListener('click',e=>{const m=e.target.closest?.('#app [data-mkt549="mais"]');if(!m)return;const lab=$('#app:not(.v503-fantasma) [data-mkt549-ir="lab"]');if(!lab)return;e.preventDefault();e.stopImmediatePropagation();lab.click()},true);
  root.addEventListener('scroll',()=>doc.body.classList.toggle('org-rolou',root.scrollY>600),{passive:true});

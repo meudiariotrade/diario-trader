@@ -144,6 +144,8 @@
   }, true);
   doc.addEventListener('keydown', e => { if (e.key === 'Escape' && st.mais) { st.mais = false; agenda(); } });
   new MutationObserver(agenda).observe(doc.body, { childList: true, subtree: true });
+  if (root.TraderUI?.onRender) root.TraderUI.onRender('mercado-simples-v549', run);
+  doc.addEventListener('diario:render', run);
   root.MercadoSimples549 = Object.freeze({ run, estado: st });
   agenda();
 })(window, document);

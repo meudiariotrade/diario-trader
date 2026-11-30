@@ -9237,5 +9237,19 @@ html:root[data-v427-tema="claro"] .rtq-aporte-chips button.on{background:#fef3c7
 html:root[data-v427-tema="claro"] .rtq-own-pill{background:#d1fae5;color:#065f46;border-color:#10b981}
 html:root[data-v427-tema="claro"] .rtq-new-pill{background:#e2e8f0;color:#334155;border-color:#94a3b8}
 
+/* v1155: elimina pisca/fade-in ao trocar abas e sub-abas em todo o app */
+html body #app,
+html.pro #app,
+html.pro #app > .card,
+html.pro #app > section > .card,
+#app .dt395-native-mercado,
+#app .dt395-native-mercado > .card,
+#app .mk-seg,
+#app .mk-seg + .card,
+#app #an-root,
+#app #an-root > *{
+  animation:none!important
+}
+
 
 

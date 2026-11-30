@@ -133,8 +133,8 @@
   else if(t.dataset.msGrupo){const k=t.dataset.msGrupo;abertos.has(k)?abertos.delete(k):abertos.add(k);aplica()}
  });
  doc.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('h2[data-ms-grupo]')){e.preventDefault();e.target.click()}});
- doc.addEventListener('diario:render',agenda);
- doc.addEventListener('diario:contexto',()=>{passoEscolhido=root.DiarioContexto?.get('dia.passo')||null;agenda()});
- if(root.TraderUI?.onRender)root.TraderUI.onRender('modo-simples',agenda);
+ doc.addEventListener('diario:render',aplica);
+ doc.addEventListener('diario:contexto',()=>{passoEscolhido=root.DiarioContexto?.get('dia.passo')||null;aplica()});
+ if(root.TraderUI?.onRender)root.TraderUI.onRender('modo-simples',aplica);
  root.DiarioModoSimples={modo,define,aplica};agenda();
 })(window,document);

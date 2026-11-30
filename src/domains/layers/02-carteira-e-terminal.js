@@ -2997,8 +2997,17 @@ try {
         },
         !0,
       ),
-      typeof render0 == "function")
+      window.TraderUI?.onRender)
     ) {
+      window.TraderUI.onRender("design-v402", {
+        before: () => {
+          r.getElementById("app")?.removeAttribute("data-dt393-decorated");
+        },
+        after: () => {
+          j();
+        },
+      });
+    } else if (typeof render0 == "function") {
       const t = render0;
       render0 = function () {
         r.getElementById("app")?.removeAttribute("data-dt393-decorated");
@@ -7760,7 +7769,7 @@ try {
     };
     const getIco = (k) => ICONS[k] || svgIco('<rect x="4" y="4" width="16" height="16" rx="3"/>');
     const isCotacoes = () => {
-      if (!isMob() || !d.body.classList.contains("mkt549")) return false;
+      if (!isMob() || !d.body.classList.contains("mkt549") || (typeof tab !== "undefined" && tab !== "mercado")) return false;
       const app = getApp();
       let sub = "";
       if (typeof MKT === "object" && MKT?.tab) sub = MKT.tab;
@@ -8035,7 +8044,7 @@ try {
     };
 
     const getMode = (app) => {
-      if (!d.body.classList.contains("mkt549") || d.body.classList.contains("v512-lsv") || !app) return "";
+      if (!d.body.classList.contains("mkt549") || d.body.classList.contains("v512-lsv") || !app || (typeof tab !== "undefined" && tab !== "mercado")) return "";
       const mkt = getMkt();
       const wrap = app.querySelector(".dt395-native-mercado");
       const sub = mkt?.tab || wrap?.dataset.m403Sub || "";
@@ -8721,7 +8730,7 @@ try {
     let syncing = false, timer = null;
 
     const getLabMode = (app) => {
-      if (!isMob() || !d.body.classList.contains("mkt549") || !app) return "";
+      if (!isMob() || !d.body.classList.contains("mkt549") || !app || (typeof tab !== "undefined" && tab !== "mercado")) return "";
       const mkt = getMkt();
       const wrap = app.querySelector(".dt395-native-mercado");
       const sub = mkt?.tab || wrap?.dataset.m403Sub || "";
@@ -8939,7 +8948,7 @@ try {
     let syncing = false, timer = null;
 
     const getMode = (app) => {
-      if (!isMob() || !d.body.classList.contains("mkt549") || !app) return "";
+      if (!isMob() || !d.body.classList.contains("mkt549") || !app || (typeof tab !== "undefined" && tab !== "mercado")) return "";
       const mkt = getMkt();
       const wrap = app.querySelector(".dt395-native-mercado");
       const sub = mkt?.tab || wrap?.dataset.m403Sub || "";

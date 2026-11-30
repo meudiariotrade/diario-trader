@@ -113,9 +113,9 @@
  let queued=false;
  function mount(){queued=false;welcome();const app=active();if(app){home(app);terminal(app);market(app);marketSignals(app)}chat()}
  function queue(){if(!queued){queued=true;requestAnimationFrame(mount)}}
- doc.addEventListener("diario:render",queue);
+ doc.addEventListener("diario:render",mount);
  new MutationObserver(queue).observe(doc.body,{attributes:true,attributeFilter:['class']});
- if(root.TraderUI?.onRender)root.TraderUI.onRender('navegacao-simples',queue);
+ if(root.TraderUI?.onRender)root.TraderUI.onRender('navegacao-simples',mount);
  doc.addEventListener('click',e=>{if(e.target.closest('[data-tf415-nav]'))queue()});
  doc.addEventListener('toggle',e=>{const d=e.target;if(!d.isConnected||d.closest?.('.v503-fantasma'))return;if(d.dataset?.simpleKey)expanded.set(d.dataset.simpleKey,d.open);if(d.matches?.('.simple-comparison[open]'))root.DIARIO_GP421?.paint?.()},true);
  // Memoriza no clique antes que uma atualização do app substitua a tela.

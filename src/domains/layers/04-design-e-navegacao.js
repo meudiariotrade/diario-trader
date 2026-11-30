@@ -2785,6 +2785,8 @@ body.v512-lsv #app .dt395-native-mercado>:not(.m403-section-header):not(#v512-ls
       else {  MKT.tab = 'ls'; irPara('mercado'); }
       J();
     }
+    if (m.TraderUI?.onRender) m.TraderUI.onRender('mercado-v512-ls', J);
+    m.addEventListener('diario:render', J);
     n.addEventListener('diario:render', J);
     m.addEventListener(
       "click",

@@ -26957,10 +26957,7 @@ function render0() {
   // Laboratório é local: não desmontar formulários/controles durante repinturas
   // globais de cotações ou sincronização. Ao trocar de aba/sub-aba, desmontar normalmente.
   const keepEco = tab === "estudos" && typeof ESV !== "undefined" && ESV === "eco" && !!e.querySelector(".eco-root");
-  if (!keepEco) ((e.style.animation = "none"),
-    e.offsetWidth,
-    (e.style.animation = ""),
-    (e.innerHTML = {
+  if (!keepEco) (e.innerHTML = {
       home: vHome,
       mercado: () => segM("mercado:" + MKT.tab) + vMercado(),
       juros: () => segM("juros") + vJuros(),
@@ -26997,7 +26994,7 @@ function render0() {
       swbt: () => segT("swbt") + vSwBt(),
       dtrpy: () => segT("dtrpy") + vDtReplay(),
       term: () => vTerm(),
-    }[tab]()));
+    }[tab]());
   const t =
     {
       home: "home",

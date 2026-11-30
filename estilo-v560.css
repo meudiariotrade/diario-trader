@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 fb1218a07e404f2cbbaa688af8243ef60938e90a7c035045a022c586d9926787 */
+/* Gerado de src/app-theme.css · SHA256 541390593e5725add428bf58659839dbf7983f0e0cd14dc01a4eb72acb318643 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9237,3 +9237,17 @@ html:root[data-v427-tema="claro"] .rtq-aporte-chips button{background:#fff;borde
 html:root[data-v427-tema="claro"] .rtq-aporte-chips button.on{background:#fef3c7;border-color:#f59e0b;color:#92400e}
 html:root[data-v427-tema="claro"] .rtq-own-pill{background:#d1fae5;color:#065f46;border-color:#10b981}
 html:root[data-v427-tema="claro"] .rtq-new-pill{background:#e2e8f0;color:#334155;border-color:#94a3b8}
+
+/* v1155: elimina pisca/fade-in ao trocar abas e sub-abas em todo o app */
+html body #app,
+html.pro #app,
+html.pro #app > .card,
+html.pro #app > section > .card,
+#app .dt395-native-mercado,
+#app .dt395-native-mercado > .card,
+#app .mk-seg,
+#app .mk-seg + .card,
+#app #an-root,
+#app #an-root > *{
+  animation:none!important
+}

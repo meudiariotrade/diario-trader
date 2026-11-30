@@ -80,6 +80,8 @@
   });
 
   new MutationObserver(agenda).observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  if (window.TraderUI?.onRender) window.TraderUI.onRender('mercado-v565', run);
+  doc.addEventListener('diario:render', run);
   window.Mercado565 = { run: run };
   agenda();
 })();
