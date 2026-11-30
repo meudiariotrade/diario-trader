@@ -46352,6 +46352,12 @@ const imgSimbolosPublicos = {
   "DX-Y.NYB": ["TVC:DXY"],
   "^BVSP": ["BMFBOVESPA:IBOV"],
   "^N225": ["TVC:NI225"],
+  "^KS11": ["KRX:KOSPI", "TVC:KOSPI"],
+  "^TWII": ["TWSE:TAIEX", "TVC:TAIEX"],
+  "000001.SS": ["SSE:000001", "TVC:SHCOMP"],
+  "399001.SZ": ["SZSE:399001"],
+  "^HSI": ["TVC:HSI", "HSI:HSI"],
+  "^VIX": ["TVC:VIX", "CBOE:VIX"],
   "^GDAXI": ["XETR:DAX"],
   "GC=F": ["TVC:GOLD"],
   "BTC-USD": ["BITSTAMP:BTCUSD"],
@@ -46365,9 +46371,10 @@ function imgQ(e) {
   const aliases=imgSimbolosPublicos[e]||[];
   const rows=IMG.cotacoesPublicas||[];
   const macro=(MDO.v?.mercados?.grupos||[]).flatMap(g=>g.itens||[]);
-  // A lista usada pelo usuário é a fonte primária; macro legado somente reserva local.
-  const q=rows.find(r=>aliases.includes(r.s)&&imgValidaV1025(r)) ||
-    (!IMG.central1026&&macro.find(r=>(aliases.includes(r.s)||(r.s===e&&(e!=="TIO=F"||r.simboloFonte==="SGX:FEF2!")))&&imgValidaV1025(r)));
+  // A lista usada pelo usuário é a fonte primária; macro Cloudflare entra como reserva para índices (ex.: Kospi/Taiex/Shenzhen/Hang Seng/VIX).
+  const estrito=IMG.central1026&&(e==="BZ=F"||e==="TIO=F");
+  const q=rows.find(r=>(aliases.includes(r.s)||r.s===e)&&imgValidaV1025(r)) ||
+    (!estrito&&macro.find(r=>(aliases.includes(r.s)||(r.s===e&&(e!=="TIO=F"||r.simboloFonte==="SGX:FEF2!")))&&imgValidaV1025(r)));
   if(e==="BZ=F"&&IMG.brent955&&imgValidaV1025(IMG.brent955)){
     const newer=q&&/^ICEEUR:BRN[FGHJKMNQUVXZ]\d{4}$/.test(q.simboloFonte||"")&&q.quoteStatus==="coerente"&&Number.isFinite(q.d1)&&q.fechamentoAnterior>0&&Math.abs((q.px/q.fechamentoAnterior-1)*100-q.d1)<=0.08&&Date.parse(q.horarioPreco||q.priceAt)>Date.parse(IMG.brent955.horarioPreco||IMG.brent955.priceAt);
     if(!newer)return IMG.brent955;
