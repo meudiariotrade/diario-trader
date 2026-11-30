@@ -22,7 +22,8 @@ const K={
  FIIS:'diario-carteira-fiis-v1149',
  ETFS:'diario-carteira-etfs-v1149',
  US:'diario-carteira-us-v1149',
- APORTE:'diario-aporte-mesa-v1150'
+ APORTE:'diario-aporte-mesa-v1150',
+ PUB:'diario-pub-config-v1153'
 };
 const COST_BPS={BR:28,US:18,CRYPTO:36};
 const SLIP_BPS={BR:12,US:8,CRYPTO:18};
@@ -1499,21 +1500,23 @@ function renderCentralTeses(manualHtml){
    (evs.length?'<section class="rtq-events"><h4>Acompanhamento Inteligente da Áurea ('+evs.length+' eventos)</h4>'+evs.slice(0,6).map(ev=>'<div class="rtq-ev"><b>'+E(ev.titulo)+'</b><span>'+E(ev.detalhe)+'</span></div>').join('')+'</section>':'');
  }else if(sub==='rel'){
   const modoRel=['bomdia','fechamento','mensal','semanal'].includes(relP)?relP:'semanal';
+  const pubCfg=getPubConfig(),dimLbl=pubCfg.formato==='stories'?'1080×1920':'1080×1350';
   const navRel='<div class="rtq-hacts" style="margin-bottom:10px">'+
    '<button type="button" class="btn s'+(modoRel==='bomdia'?' on':'')+'" data-rtq-relp="bomdia">Bom Dia Mercado</button>'+
    '<button type="button" class="btn s'+(modoRel==='fechamento'?' on':'')+'" data-rtq-relp="fechamento">Fechamento (18h30)</button>'+
    '<button type="button" class="btn s'+(modoRel==='semanal'?' on':'')+'" data-rtq-relp="semanal">Boletim Semanal (7d)</button>'+
-   '<button type="button" class="btn s'+(modoRel==='mensal'?' on':'')+'" data-rtq-relp="mensal">Boletim Mensal (30d)</button></div>';
+   '<button type="button" class="btn s'+(modoRel==='mensal'?' on':'')+'" data-rtq-relp="mensal">Boletim Mensal (30d)</button></div>'+
+   renderBarraEstudio(pubCfg);
 
   if(modoRel==='bomdia'){
    const bd=gerarBomDiaMercado(__bdCache);
-   body='<section class="rtq-desk-banner rtq-desk-mensal"><div><span class="rtq-desk-tag rtq-tag-mensal">ESTÚDIO · BOM DIA MERCADO</span><strong>Notas estilo Broadcast prontas p/ WhatsApp, X e Instagram</strong></div><p>Dados ao vivo via Cloudflare (Ásia, Exterior, Focus, Agenda e Manchetes — zero Supabase).</p></section>'+
+   body='<section class="rtq-desk-banner rtq-desk-mensal"><div><span class="rtq-desk-tag rtq-tag-mensal">ESTÚDIO · BOM DIA MERCADO</span><strong>Notas estilo Broadcast prontas p/ WhatsApp, X e Instagram</strong></div><p>Dados ao vivo via Cloudflare (Ásia completa, Exterior, Focus, Agenda e Manchetes — zero Supabase).</p></section>'+
     navRel+
     '<div class="rtq-hacts" style="margin-bottom:10px">'+
     '<button type="button" class="btn s" data-rtq-bd-refresh="1">Atualizar agora</button>'+
     '<button type="button" class="btn s" data-rtq-copiar-rel="bomdia">Copiar p/ WhatsApp</button>'+
     '<button type="button" class="btn s" data-rtq-thread-rel="bomdia">Copiar Thread X</button>'+
-    '<button type="button" class="btn s" data-rtq-png-rel="bomdia">Card PNG (1080×1350)</button></div>'+
+    '<button type="button" class="btn s" data-rtq-png-rel="bomdia">Card PNG ('+dimLbl+')</button></div>'+
     '<div class="rtq-kpis">'+bd.kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
     '<pre class="rtq-rel-pre">'+E(bd.textoWhatsapp)+'</pre>';
   }else if(modoRel==='fechamento'){
@@ -1524,7 +1527,7 @@ function renderCentralTeses(manualHtml){
     '<button type="button" class="btn s" data-rtq-bd-refresh="1">Atualizar agora</button>'+
     '<button type="button" class="btn s" data-rtq-copiar-rel="fechamento">Copiar p/ WhatsApp</button>'+
     '<button type="button" class="btn s" data-rtq-thread-rel="fechamento">Copiar Thread X</button>'+
-    '<button type="button" class="btn s" data-rtq-png-rel="fechamento">Card PNG (1080×1350)</button></div>'+
+    '<button type="button" class="btn s" data-rtq-png-rel="fechamento">Card PNG ('+dimLbl+')</button></div>'+
     '<div class="rtq-kpis">'+fc.kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
     '<pre class="rtq-rel-pre">'+E(fc.textoWhatsapp)+'</pre>';
   }else{
@@ -1534,7 +1537,7 @@ function renderCentralTeses(manualHtml){
     '<div class="rtq-hacts" style="margin-bottom:10px">'+
     '<button type="button" class="btn s" data-rtq-copiar-rel="'+E(modoRel)+'">Copiar p/ WhatsApp</button>'+
     '<button type="button" class="btn s" data-rtq-thread-rel="'+E(modoRel)+'">Copiar Thread X</button>'+
-    '<button type="button" class="btn s" data-rtq-png-rel="'+E(modoRel)+'">Card PNG</button>'+
+    '<button type="button" class="btn s" data-rtq-png-rel="'+E(modoRel)+'">Card PNG ('+dimLbl+')</button>'+
     '<button type="button" class="btn s" data-rtq-carrossel-rel="'+E(modoRel)+'">Carrossel (5 PNGs)</button>'+
     '<button type="button" class="btn s" data-rtq-pdf-rel="'+E(modoRel)+'">Exportar PDF</button></div>'+
     '<div class="rtq-kpis">'+
@@ -1543,6 +1546,28 @@ function renderCentralTeses(manualHtml){
   }
  }
  return head+'<div class="rtq-body">'+body+'</div></div>';
+}
+
+/* ---------- v1153: CONFIGURAÇÃO DA MARCA/@ E FORMATO (FEED 4:5 vs STORIES 9:16) ---------- */
+function getPubConfig(){
+ const raw=lsGet(K.PUB,{})||{};
+ const marca=String(raw.marca||'Diário de Trader').trim().slice(0,48)||'Diário de Trader';
+ const arroba=String(raw.arroba||'').trim().slice(0,32);
+ const formato=raw.formato==='stories'?'stories':'feed';
+ return {marca,arroba,formato};
+}
+function assinaturaPub(){
+ const c=getPubConfig();
+ return c.marca+(c.arroba?' · '+(c.arroba.startsWith('@')?c.arroba:'@'+c.arroba):'');
+}
+function renderBarraEstudio(cfg){
+ const c=cfg||getPubConfig();
+ return '<div class="rtq-aporte-bar"><div class="rtq-aporte-ctrl">'+
+  '<label>Marca: <input type="text" maxlength="40" value="'+E(c.marca)+'" data-rtq-pub-inp="marca" placeholder="Diário de Trader" style="width:140px"></label>'+
+  '<label>Seu @: <input type="text" maxlength="28" value="'+E(c.arroba)+'" data-rtq-pub-inp="arroba" placeholder="@seuperfil" style="width:120px"></label></div>'+
+  '<div class="rtq-aporte-chips">'+
+  '<button type="button" class="'+(c.formato==='feed'?'on':'')+'" data-rtq-pub-fmt="feed">Feed 4:5 (1080×1350)</button>'+
+  '<button type="button" class="'+(c.formato==='stories'?'on':'')+'" data-rtq-pub-fmt="stories">Stories 9:16 (1080×1920)</button></div></div>';
 }
 
 /* ---------- v1151: BOM DIA MERCADO & ESTÚDIO DE PUBLICAÇÃO (100% CLOUDFLARE + CANVAS 2D · ZERO SUPABASE) ---------- */
@@ -1655,7 +1680,7 @@ function gerarBomDiaMercado(dados){
   '',
   '['+dataCurta+'] '+agendaTxt+newsTxt+regTxt,
   '',
-  '_Diário de Trader · Bom Dia Mercado (informativo e educativo)_'
+  '_'+assinaturaPub()+' · Bom Dia Mercado (informativo e educativo)_'
  ].join('\n');
 
  const kpis=[
@@ -1706,7 +1731,7 @@ function gerarFechamentoPregao(rows,dados){
   '*Mesa Quantitativa no fechamento*',
   'Carteira Mensal BR: '+(retM>=0?'+':'')+fmt(retM,2)+'% ('+posM.length+' ações) · Swing Trade: '+swAtv+' abertas · Opções (risco definido): '+opAtv+' travas ativas.',
   '',
-  '_Diário de Trader · Fechamento do Pregão (informativo e educativo)_'
+  '_'+assinaturaPub()+' · Fechamento do Pregão (informativo e educativo)_'
  ].join('\n');
 
  const kpis=[
@@ -1744,7 +1769,8 @@ function formatarThreadX(modo='semanal'){
 
 function desenharSlideCanvas({kicker,dataStr,titulo,kpis,paragrafos,slideInfo,filename}){
  if(typeof document==='undefined')return false;
- const W=1080,H=1350;
+ const pub=getPubConfig(),isStories=pub.formato==='stories';
+ const W=1080,H=isStories?1920:1350;
  const cv=document.createElement('canvas');
  cv.width=W;cv.height=H;
  const ctx=cv.getContext('2d');
@@ -1757,14 +1783,16 @@ function desenharSlideCanvas({kicker,dataStr,titulo,kpis,paragrafos,slideInfo,fi
  ctx.strokeStyle='rgba(212,175,106,0.32)';ctx.lineWidth=2;
  ctx.strokeRect(36,36,W-72,H-72);
 
+ const topPad=isStories?180:102;
+ const kickerFinal=String(kicker||pub.marca).replace(/^DIÁRIO DE TRADER/i,pub.marca.toUpperCase());
  ctx.fillStyle='#d4af6a';
  ctx.font='700 22px Inter, system-ui, sans-serif';
- ctx.fillText(String(kicker||'DIÁRIO DE TRADER'),72,102);
+ ctx.fillText(kickerFinal,72,topPad);
 
  ctx.fillStyle='#94a3b8';
  ctx.font='600 20px Inter, system-ui, sans-serif';
  const dtLbl=String(dataStr||'');
- ctx.fillText(dtLbl,W-72-ctx.measureText(dtLbl).width,102);
+ ctx.fillText(dtLbl,W-72-ctx.measureText(dtLbl).width,topPad);
 
  const wrap=(txt,x,y,maxW,lh,maxLines)=>{
   const words=String(txt||'').split(/\s+/);
@@ -1781,42 +1809,45 @@ function desenharSlideCanvas({kicker,dataStr,titulo,kpis,paragrafos,slideInfo,fi
  };
 
  ctx.fillStyle='#f8fafc';
- ctx.font='800 40px Inter, system-ui, sans-serif';
- let y=wrap(titulo,72,164,W-144,50,2)+16;
+ ctx.font='800 '+(isStories?46:40)+'px Inter, system-ui, sans-serif';
+ let y=wrap(titulo,72,topPad+64,W-144,isStories?58:50,2)+(isStories?28:16);
 
  if(Array.isArray(kpis)&&kpis.length){
   const list=kpis.slice(0,4);
   const kw=(W-144-(list.length-1)*12)/list.length;
   list.forEach(([lbl,val],i)=>{
    const x=72+i*(kw+12);
-   ctx.fillStyle='rgba(255,255,255,0.05)';ctx.fillRect(x,y,kw,112);
-   ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.lineWidth=1.5;ctx.strokeRect(x,y,kw,112);
-   ctx.fillStyle='#94a3b8';ctx.font='600 18px Inter, system-ui, sans-serif';ctx.fillText(String(lbl),x+16,y+38);
-   ctx.fillStyle='#f8fafc';ctx.font='800 26px Inter, system-ui, sans-serif';ctx.fillText(String(val),x+16,y+84);
+   ctx.fillStyle='rgba(255,255,255,0.05)';ctx.fillRect(x,y,kw,118);
+   ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.lineWidth=1.5;ctx.strokeRect(x,y,kw,118);
+   ctx.fillStyle='#94a3b8';ctx.font='600 18px Inter, system-ui, sans-serif';ctx.fillText(String(lbl),x+16,y+40);
+   ctx.fillStyle='#f8fafc';ctx.font='800 26px Inter, system-ui, sans-serif';ctx.fillText(String(val),x+16,y+88);
   });
-  y+=154;
+  y+=isStories?178:158;
  }
 
+ const bodyFont=isStories?26:23,headFont=isStories?28:25,lh=isStories?42:35;
  for(const p of (paragrafos||[])){
-  if(y>H-140)break;
+  if(y>H-(isStories?190:140))break;
   const s=String(p||'').trim();if(!s)continue;
   const isHead=/^\d\)|^REGIME|^Vai rolar|^Bolsas da Ásia|^Destaques|^Mesa Quant|^Slide /i.test(s);
   ctx.fillStyle=isHead?'#f5d07a':'#cbd5e1';
-  ctx.font=isHead?'700 25px Inter, system-ui, sans-serif':'500 23px Inter, system-ui, sans-serif';
-  y=wrap(s,72,y,W-144,35,4)+(isHead?8:12);
+  ctx.font=(isHead?'700 '+headFont:'500 '+bodyFont)+'px Inter, system-ui, sans-serif';
+  y=wrap(s,72,y,W-144,lh,isStories?6:4)+(isHead?10:14);
  }
 
- ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.beginPath();ctx.moveTo(72,H-98);ctx.lineTo(W-72,H-98);ctx.stroke();
+ const footY=H-(isStories?130:98);
+ ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.beginPath();ctx.moveTo(72,footY);ctx.lineTo(W-72,footY);ctx.stroke();
  ctx.fillStyle='#94a3b8';ctx.font='600 18px Inter, system-ui, sans-serif';
- ctx.fillText('Ambiente simulado e educativo · não constitui recomendação de investimento.',72,H-60);
+ ctx.fillText(assinaturaPub()+' · Simulado e educativo (não é recomendação).',72,footY+38);
  if(slideInfo){
   ctx.fillStyle='#d4af6a';ctx.font='700 20px Inter, system-ui, sans-serif';
-  ctx.fillText(slideInfo,W-72-ctx.measureText(slideInfo).width,H-60);
+  ctx.fillText(slideInfo,W-72-ctx.measureText(slideInfo).width,footY+38);
  }
 
  const a=document.createElement('a');
  a.href=cv.toDataURL('image/png');
- a.download=filename||('diario-trader-'+new Date().toISOString().slice(0,10)+'.png');
+ const fn=filename||('diario-trader-'+new Date().toISOString().slice(0,10)+'.png');
+ a.download=isStories?fn.replace(/\.png$/,'-stories.png'):fn;
  a.click();
  return true;
 }
@@ -1898,6 +1929,14 @@ function listarOportunidadesPorEstrategia(stratId){
 
 if(typeof document!=='undefined'){
  document.addEventListener('change',e=>{
+  const pubInp=e.target?.closest?.('[data-rtq-pub-inp]');
+  if(pubInp){
+   const cfg=getPubConfig();
+   cfg[pubInp.dataset.rtqPubInp]=String(pubInp.value||'').trim();
+   lsSet(K.PUB,cfg);
+   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   return;
+  }
   const inp=e.target?.closest?.('[data-rtq-aporte-inp]');
   if(!inp)return;
   const k=inp.dataset.rtqAporteInp,v=Math.max(0,Number(inp.value)||0);
@@ -1905,9 +1944,16 @@ if(typeof document!=='undefined'){
   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
  });
  document.addEventListener('click',e=>{
-  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-open-bd],[data-rtq-profit-opc],[data-rtq-aporte-preset]');
+  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-open-bd],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt]');
   if(!el)return;
   e.preventDefault();
+  if(el.dataset.rtqPubFmt){
+   const cfg=getPubConfig();
+   cfg.formato=el.dataset.rtqPubFmt==='stories'?'stories':'feed';
+   lsSet(K.PUB,cfg);
+   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   return;
+  }
   if(el.dataset.rtqOpenBd){
    lsSet(K.SUB,'rel');lsSet(K.REL,'bomdia');
    if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
@@ -2014,13 +2060,14 @@ if(typeof document!=='undefined'){
 }
 
 const api=Object.freeze({
- VERSION:'v1152',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
+ VERSION:'v1153',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
  classificarDuplaConfluencia,calcularMetricasForward,resumoPorEstrategia,
  rankingEstrategias,carteirasVirtuais,renderCentralTeses,listarOportunidadesPorEstrategia,
  avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
  rebalancearCarteiraFiis,rebalancearCarteiraEtfs,rebalancearCarteiraUS,
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
- simularAporte,carteiraRealMap,carregarDadosBomDia,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng
+ simularAporte,carteiraRealMap,carregarDadosBomDia,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
+ getPubConfig,assinaturaPub
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else{root.DiarioResearchTeses=api;root.DiarioResearchForward=api;}

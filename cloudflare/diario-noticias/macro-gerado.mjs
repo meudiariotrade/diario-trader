@@ -137,7 +137,7 @@ async function sazonalidadeUs() {
 // supabase/functions/macro/calc.ts — Mapa do mercado, pré-abertura da B3 e Brasil em números (funções puras, testadas em calc.test.ts).
                                                             
 export const MERCADOS                                  = [
-  { g: 'Bolsas', itens: [{ s: '^BVSP', n: 'Ibovespa' }, { s: '^GSPC', n: 'S&P 500' }, { s: '^IXIC', n: 'Nasdaq' }, { s: '^DJI', n: 'Dow Jones' }, { s: '^GDAXI', n: 'DAX' }, { s: '^FTSE', n: 'FTSE 100' }, { s: '^STOXX50E', n: 'Euro Stoxx 50' }, { s: '^N225', n: 'Nikkei' }, { s: '^HSI', n: 'Hang Seng' }, { s: '000001.SS', n: 'Xangai' }] },
+  { g: 'Bolsas', itens: [{ s: '^BVSP', n: 'Ibovespa' }, { s: '^GSPC', n: 'S&P 500' }, { s: '^IXIC', n: 'Nasdaq' }, { s: '^DJI', n: 'Dow Jones' }, { s: '^GDAXI', n: 'DAX' }, { s: '^FTSE', n: 'FTSE 100' }, { s: '^STOXX50E', n: 'Euro Stoxx 50' }, { s: '^N225', n: 'Nikkei' }, { s: '^HSI', n: 'Hang Seng' }, { s: '000001.SS', n: 'Xangai' }, { s: '399001.SZ', n: 'Shenzhen' }, { s: '^KS11', n: 'Kospi' }, { s: '^TWII', n: 'Taiex' }] },
   { g: 'Futuros e ADR', itens: [{ s: 'ES=F', n: 'S&P futuro' }, { s: 'NQ=F', n: 'Nasdaq futuro' }, { s: 'EWZ', n: 'EWZ (Brasil em NY)' }] },
   { g: 'Moedas', itens: [{ s: 'BRL=X', n: 'USD/BRL' }, { s: 'DX-Y.NYB', n: 'DXY' }, { s: 'EURUSD=X', n: 'EUR/USD' }, { s: 'JPY=X', n: 'USD/JPY' }, { s: 'GBPUSD=X', n: 'GBP/USD' }, { s: 'AUDUSD=X', n: 'AUD/USD' }, { s: 'CNY=X', n: 'USD/CNY' }, { s: 'MXN=X', n: 'USD/MXN' }] },
   { g: 'Commodities', itens: [{ s: 'BZ=F', n: 'Petróleo Brent' }, { s: 'CL=F', n: 'Petróleo WTI' }, { s: 'TIO=F', n: 'Minério de ferro' }, { s: 'DCE:I', n: 'Minério Dalian (China)' }, { s: 'GC=F', n: 'Ouro' }, { s: 'SI=F', n: 'Prata' }, { s: 'HG=F', n: 'Cobre' }, { s: 'ZS=F', n: 'Soja' }, { s: 'ZC=F', n: 'Milho' }, { s: 'KC=F', n: 'Café' }] },
@@ -158,7 +158,7 @@ export function resumo(c          , juro = false) {
 /** Tickers do TradingView para cada ativo (tenta na ordem). */
 export const TV                           = {
   '^BVSP': ['BMFBOVESPA:IBOV'], '^GSPC': ['SP:SPX'], '^IXIC': ['NASDAQ:IXIC'], '^DJI': ['DJ:DJI'], '^GDAXI': ['XETR:DAX'], '^FTSE': ['TVC:UKX'],
-  '^STOXX50E': ['TVC:SX5E'], '^N225': ['TVC:NI225'], '^HSI': ['TVC:HSI'], '000001.SS': ['SSE:000001'],
+  '^STOXX50E': ['TVC:SX5E'], '^N225': ['TVC:NI225'], '^HSI': ['TVC:HSI'], '000001.SS': ['SSE:000001'], '399001.SZ': ['SZSE:399001'], '^KS11': ['KRX:KOSPI'], '^TWII': ['TWSE:TAIEX'],
   'ES=F': ['CME_MINI:ES1!'], 'NQ=F': ['CME_MINI:NQ1!'], EWZ: ['AMEX:EWZ'],
   'BRL=X': ['FX_IDC:USDBRL'], 'DX-Y.NYB': ['TVC:DXY'], 'EURUSD=X': ['FX:EURUSD'], 'JPY=X': ['FX:USDJPY'], 'GBPUSD=X': ['FX:GBPUSD'], 'AUDUSD=X': ['FX:AUDUSD'],
   'CNY=X': ['FX_IDC:USDCNY'], 'MXN=X': ['FX:USDMXN'],

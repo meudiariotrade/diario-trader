@@ -358,6 +358,28 @@ test('v1152: Fase 2 — Fechamento do Pregao (18h30), Thread X (<=280 chars) e C
   assert.match(htmlSem, /Copiar Thread X/);
 });
 
+test('v1153: Fase 3 — Marca/@ personalizavel, seletor Stories 9:16 e Asia completa no Cloudflare (zero Supabase)', () => {
+  localStorage.clear();
+  localStorage.setItem('diario-pub-config-v1153', JSON.stringify({ marca: 'Mesa Alpha', arroba: 'mesaalpha', formato: 'stories' }));
+  assert.equal(teses.assinaturaPub(), 'Mesa Alpha · @mesaalpha');
+
+  const bd = teses.gerarBomDiaMercado(null);
+  assert.match(bd.textoWhatsapp, /Mesa Alpha · @mesaalpha/);
+
+  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('rel'));
+  localStorage.setItem('diario-relatorios-teses-v1122', JSON.stringify('bomdia'));
+  const html = teses.renderCentralTeses('');
+  assert.match(html, /Stories 9:16 \(1080×1920\)/);
+  assert.match(html, /Card PNG \(1080×1920\)/);
+  assert.match(html, /Mesa Alpha/);
+
+  const cfMacro = fs.readFileSync('cloudflare/diario-noticias/macro-gerado.mjs', 'utf8');
+  assert.match(cfMacro, /KRX:KOSPI/);
+  assert.match(cfMacro, /TWSE:TAIEX/);
+  assert.match(cfMacro, /SZSE:399001/);
+});
+
+
 
 
 
