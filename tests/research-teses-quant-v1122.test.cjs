@@ -281,5 +281,48 @@ test('v1150: Visao Geral (6 mesas), Simulador de Aporte (qtd + renda FIIs), cruz
   delete global.pfCalc;
 });
 
+test('v1151: Bom Dia Mercado (WhatsApp Broadcast) e Estudio de Publicacao (PNG 1080x1350 · zero Supabase)', () => {
+  localStorage.clear();
+  const mockDados = {
+    macro: {
+      grupos: [
+        {
+          g: 'Bolsas',
+          itens: [
+            { s: '^KS11', n: 'Kospi', p: 2800, v: 6.21 },
+            { s: '^N225', n: 'Nikkei', p: 60120, v: 2.32 },
+            { s: '^HSI', n: 'Hang Seng', p: 20400, v: 0.92 },
+            { s: '^GSPC', n: 'S&P 500', p: 6050, v: 0.85 },
+            { s: 'BRL=X', n: 'Dólar', p: 5.72, v: -0.65 },
+          ],
+        },
+      ],
+      agenda: [{ p: 'BR', t: 'Relatório Focus (BCB)', em: new Date().toISOString() }],
+    },
+    noticias: {
+      itens: [
+        { t: 'Mercado monitora plano fiscal e expectativas do Focus', fonte: 'Cloudflare' },
+        { t: 'Payroll dos EUA na sexta antecede decisão do Fed', fonte: 'Cloudflare' },
+      ],
+    },
+  };
+
+  const bd = teses.gerarBomDiaMercado(mockDados);
+  assert.match(bd.textoWhatsapp, /\*Bolsas da Ásia fecham com fortes ganhos/);
+  assert.match(bd.textoWhatsapp, /Kospi \(Seul\) subiu 6,21%/);
+  assert.match(bd.textoWhatsapp, /Nikkei \(Japão\) subiu 2,32%/);
+  assert.match(bd.textoWhatsapp, /\*Vai rolar hoje: Brasil, Agenda e Destaques\*/);
+  assert.match(bd.textoWhatsapp, /Relatório Focus \(BCB\)/);
+
+  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('rel'));
+  localStorage.setItem('diario-relatorios-teses-v1122', JSON.stringify('bomdia'));
+  const html = teses.renderCentralTeses('');
+  assert.match(html, /ESTÚDIO DE PUBLICAÇÃO · BOM DIA MERCADO/);
+  assert.match(html, /Copiar p\/ WhatsApp/);
+  assert.match(html, /Baixar Card PNG \(1080×1350\)/);
+  assert.doesNotMatch(html, /onclick=/i);
+});
+
+
 
 
