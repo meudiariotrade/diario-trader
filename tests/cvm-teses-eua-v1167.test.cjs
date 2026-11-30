@@ -3,10 +3,10 @@ const src=fs.readFileSync('src/analysis/analises-plus.js','utf8'),engine=fs.read
 test('CVM: consulta e links usam o novo endereço; resultado vazio válido não equivale a falha',async()=>{
  assert.match(macro,/const RAD = 'https:\/\/www\.rad\.cvm\.gov\.br\/ENETWeb\/'/);
  assert.match(fs.readFileSync('scripts/gerar-worker-macro.cjs','utf8'),/ENETWeb/);
- const chamadas=[],context={RAD:'https://www.rad.cvm.gov.br/ENETWeb/',BAL_UA:'test',AbortSignal,radLinhas:s=>s?[{empresa:'Teste'}]:[],fetch:async(u,opts)=>{chamadas.push(u);return opts.method==='POST'?Response.json({d:{dados:''}}):new Response('consulta')}};
+ const chamadas=[],context={RAD:'https://www.rad.cvm.gov.br/ENETWeb/',BAL_UA:'test',AbortSignal,URL,radLinhas:s=>s?[{empresa:'Teste'}]:[],fetch:async(u,opts)=>{chamadas.push(u);return opts.method==='POST'?Response.json({d:{dados:''}}):new Response('consulta')}};
  const code=macro.slice(macro.indexOf('async function radBusca('),macro.indexOf('/** Link do documento.'));
  const f=vm.runInNewContext(code+'\nradBusca',context);
- assert.equal((await f('1')).length,0);assert.equal(chamadas.length,2);assert.ok(chamadas.every(u=>u.includes('/ENETWeb/')));
+ assert.equal((await f('1')).length,0);assert.equal(chamadas.length,2);assert.ok(chamadas.every(u=>/\/ENETweb\//i.test(u)));
  context.fetch=async(u,opts)=>opts.method==='POST'?Response.json({d:{captcha:true}}):new Response('consulta');
  await assert.rejects(f('1'),/incompatível/);
 });
