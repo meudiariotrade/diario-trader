@@ -11,13 +11,13 @@ test('CVM: consulta e links usam o novo endereço; resultado vazio válido não 
  await assert.rejects(f('1'),/incompatível/);
 });
 test('EUA: falha inicial usa snapshot público independente; nova tentativa após falha',async()=>{
- const code=src.slice(src.indexOf('const URL_SCREENER_US='),src.indexOf('const URL_SCREENER_BR='));
+ const code=src.split('\n').find(line=>line.startsWith('const N='))+'\n'+src.slice(src.indexOf('const URL_SCREENER_US='),src.indexOf('const URL_SCREENER_BR='));
  const st={tab:'teses'},calls=[];let fail=true,reb=0;
- const j={ok:true,market:'US',universe_complete:true,pipeline_origin:'github-actions-public',last_update:new Date().toISOString(),universe_rows:[{ticker:'AAPL'}]};
+ const j={ok:true,market:'US',universe_complete:true,pipeline_origin:'github-actions-public',last_update:new Date().toISOString(),universe_rows:[{ticker:'AAPL',preco_referencia:40,pl:8}]};
  const context={st,AbortSignal,Date,render(){},w:{DiarioResearchTeses:{rebalancearCarteiraUS(rows,opts){reb++;assert.equal(rows[0].ticker,'AAPL');return {posicoes:rows}}}},fetch:async u=>{calls.push(u);return fail||u.includes('workers.dev')?new Response('',{status:503}):Response.json(j)}};
  const f=vm.runInNewContext(code+'\n({carregarUS,estadoUS,validarUniversoUS})',context);
  await f.carregarUS();assert.ok(f.estadoUS().error);assert.equal(f.estadoUS().loading,false);
- fail=false;await f.carregarUS(true);assert.equal(f.estadoUS().rows,1);assert.equal(reb,1);assert.equal(f.estadoUS().error,'');assert.ok(calls.some(u=>u.includes('screeners-dados')));
+ fail=false;await f.carregarUS(true);assert.equal(f.estadoUS().rows,1);assert.equal(f.estadoUS().comPrecoPL,1);assert.equal(reb,1);assert.equal(f.estadoUS().error,'');assert.ok(calls.some(u=>u.includes('screeners-dados')));
  assert.throws(()=>f.validarUniversoUS({...j,market:'BR'}));assert.throws(()=>f.validarUniversoUS({...j,last_update:'2000-01-01'}));
 });
 test('EUA: carteira anterior não é apagada quando os novos dados não passam pelos filtros',()=>{
