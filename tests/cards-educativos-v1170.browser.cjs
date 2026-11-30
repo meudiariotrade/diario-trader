@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {withApp}=require('./helpers/app.cjs');
-test('Cards educativos: comparativo, conceitos, três proporções, preview integrado no Estúdio',{timeout:150000},async()=>withApp(async(browser,base)=>{
+test('Cards educativos: comparativo, conceitos, três proporções, preview integrado no Estúdio',{timeout:220000},async()=>withApp(async(browser,base)=>{
  const material={titulo:'Tendência de alta x tendência de baixa',resumo:'A tendência descreve a direção predominante do preço. Compare topos e fundos para compreender a estrutura.',slides:[{titulo:'Comparação',texto:'Estruturas de preço',matriz:{esq_titulo:'Alta',dir_titulo:'Baixa',linhas:[{item:'Definição',esq:'Topos e fundos ascendentes.',dir:'Topos e fundos descendentes.'},{item:'Sinais comuns',esq:'Rompimentos com continuação e fundos mais altos.',dir:'Perda de suportes e topos mais baixos.'},{item:'Exemplo',esq:'Correção seguida de retomada da alta.',dir:'Repique seguido de retomada da queda.'}]}}],conceitos:[['Tendência','Direção predominante do preço.']],observar:['Nenhum sinal garante resultado. Confirme com contexto e gestão de risco.']};
  for(const [width,height] of [[1440,900],[390,844]]){
   const p=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});await p.route('https://**',r=>r.abort());
@@ -33,6 +33,36 @@ test('Cards educativos: comparativo, conceitos, três proporções, preview inte
     const pixel=await modal.locator('img').evaluate(im=>{const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(im,5,5,1,1,0,0,1,1);return [...g.getImageData(0,0,1,1).data]});assert.deepEqual(pixel,[11,25,44,255]);
     await modal.locator('button').first().click();assert.equal(await modal.count(),0);
    }
+   // Mesmo painel existente, sem nova consulta para cada exportação.
+   await root.locator('.ca-corpo [data-cp-aba="graficos"]').click();
+   await root.locator('[data-eg-kind]').selectOption('retracao');
+   await root.locator('[data-eg-create="simulado"]').click();
+   const results=root.locator('[data-eg-result]');
+   await results.locator('article').waitFor({state:'visible'});
+   assert.match(await results.innerText(),/Exemplo didático simulado/);
+   const sizes={quad:[1080,1080],retrato:[1080,1350],story:[1080,1920]};
+   for(const fmt of Object.keys(sizes)){
+    await results.locator('[data-cp-png="grafico-0-'+fmt+'"]').click();
+    const modal=p.locator('#de-png-preview');await modal.waitFor({state:'visible'});
+    await modal.locator('img').evaluate(im=>im.decode());
+    assert.deepEqual(await modal.locator('img').evaluate(im=>[im.naturalWidth,im.naturalHeight]),sizes[fmt]);
+    await modal.locator('button').first().click();
+   }
+   // Troca de abas preserva a imagem desta sessão e permite voltar ao card.
+   await root.locator('.ca-abas [data-cp-aba="cards"]').click();await root.locator('.ca-corpo [data-cp-aba="graficos"]').click();
+   assert.equal(await results.locator('article').count(),1);
+   // Fixture OHLC conhecida, mas usa os motores reais, sem rede em CI.
+   await p.evaluate(()=>{window.__egCalls=0;window.DiarioTecnico.historicoEstudio=async(ticker,market,tf)=>{
+    window.__egCalls++;const candles=Array.from({length:240},(_,i)=>{const c=25+i*.055+Math.sin(i/5)*2;return {t:Date.UTC(2025,0,2)+i*86400000,o:c-.1,h:c+.5,l:c-.5,c,v:1e6+i*1000}});
+    return {ticker,market,tf,candles};
+   }});
+   await root.locator('[data-eg-ticker]').fill('VALE3');await root.locator('[data-eg-create="real"]').click();
+   await results.locator('article').nth(3).waitFor({state:'visible'});
+   const meta=await p.evaluate(()=>window.DiarioGraficosEditorais.graficosDe(window.CentralPratica._estado.material).map(g=>({title:g.title,kind:g.kind,origem:g.origem,png:g.png.startsWith('data:image/png;base64,')})));
+   assert.equal(meta.length,4);assert.deepEqual(meta.map(x=>x.kind),['trend','retracement','projection','structure']);assert.ok(meta.every(x=>x.png&&x.origem.includes('VALE3')&&x.origem.includes('2025-08-28')));
+   await results.locator('[data-cp-png="grafico-2-story"]').click();const modal=p.locator('#de-png-preview');await modal.waitFor({state:'visible'});await modal.locator('img').evaluate(im=>im.decode());
+   assert.deepEqual(await modal.locator('img').evaluate(im=>[im.naturalWidth,im.naturalHeight]),sizes.story);
+   await modal.locator('button').first().click();assert.equal(await p.evaluate(()=>window.__egCalls),1);
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }finally{await p.close()}
  }
