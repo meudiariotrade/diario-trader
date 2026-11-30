@@ -10,6 +10,7 @@ on:
       - 'tests/colecoes-educativas-v1174.browser.cjs'
       - 'tests/mercado-pratica-v1141.test.cjs'
       - 'tests/professor-aurea-v1176.test.cjs'
+      - 'tests/estudos-auditoria-v1177.test.cjs'
       - 'tests/academia-mercado-v1140.test.cjs'
       - '.github/workflows/estudos-final-v1166.yml'
   workflow_dispatch:
@@ -27,4 +28,4 @@ jobs:
       - run: npm ci
       - run: npm run build && npm run check
       - run: npx playwright install --with-deps chromium
-      - run: node --test tests/professor-aurea-v1176.test.cjs tests/academia-mercado-v1140.test.cjs tests/mercado-pratica-v1141.test.cjs tests/estudos-layout-v1166.browser.cjs tests/cards-educativos-v1170.browser.cjs tests/colecoes-educativas-v1174.browser.cjs
+      - run: node --test tests/estudos-auditoria-v1177.test.cjs tests/professor-aurea-v1176.test.cjs tests/academia-mercado-v1140.test.cjs tests/mercado-pratica-v1141.test.cjs tests/estudos-layout-v1166.browser.cjs tests/cards-educativos-v1170.browser.cjs tests/colecoes-educativas-v1174.browser.cjs
