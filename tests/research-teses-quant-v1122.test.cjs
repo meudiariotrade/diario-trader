@@ -314,10 +314,8 @@ test('v1151: Bom Dia Mercado (WhatsApp Broadcast) e Estudio de Publicacao (PNG 1
   assert.match(bd.textoWhatsapp, /\*Vai rolar hoje: Brasil, Agenda e Destaques\*/);
   assert.match(bd.textoWhatsapp, /Relatório Focus \(BCB\)/);
 
-  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('rel'));
-  localStorage.setItem('diario-relatorios-teses-v1122', JSON.stringify('bomdia'));
-  const html = teses.renderCentralTeses('');
-  assert.match(html, /ESTÚDIO.*BOM DIA MERCADO/);
+  const html = teses.renderEstudioJornal('bomdia');
+  assert.match(html, /BOM DIA MERCADO/);
   assert.match(html, /Copiar p\/ WhatsApp/);
   assert.match(html, /Baixar Card PNG \(1080×1350\)|Card PNG \(1080×1350\)/);
   assert.doesNotMatch(html, /onclick=/i);
@@ -346,12 +344,11 @@ test('v1152: Fase 2 — Fechamento do Pregao (18h30), Thread X (<=280 chars) e C
     }
   }
 
-  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('rel'));
-  localStorage.setItem('diario-relatorios-teses-v1122', JSON.stringify('fechamento'));
-  const htmlFc = teses.renderCentralTeses('');
+  const htmlFc = teses.renderEstudioJornal('fechamento');
   assert.match(htmlFc, /FECHAMENTO DO PREGÃO/);
   assert.match(htmlFc, /Copiar Thread X/);
 
+  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('rel'));
   localStorage.setItem('diario-relatorios-teses-v1122', JSON.stringify('semanal'));
   const htmlSem = teses.renderCentralTeses('');
   assert.match(htmlSem, /Carrossel \(5 PNGs\)/);
@@ -366,9 +363,7 @@ test('v1153: Fase 3 — Marca/@ personalizavel, seletor Stories 9:16 e Asia comp
   const bd = teses.gerarBomDiaMercado(null);
   assert.match(bd.textoWhatsapp, /Mesa Alpha · @mesaalpha/);
 
-  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('rel'));
-  localStorage.setItem('diario-relatorios-teses-v1122', JSON.stringify('bomdia'));
-  const html = teses.renderCentralTeses('');
+  const html = teses.renderEstudioJornal('bomdia');
   assert.match(html, /Stories 9:16 \(1080×1920\)/);
   assert.match(html, /Card PNG \(1080×1920\)/);
   assert.match(html, /Mesa Alpha/);
@@ -393,6 +388,34 @@ test('v1154: Fase 4 — Panorama imagem com Asia completa (Kospi/Taiex/Xangai/Sh
   assert.doesNotMatch(script, /supabase\.co/i, 'Zero Supabase no disparo automatico');
   assert.match(wf, /cron:\s*'30 10 \* \* 1-5'/);
   assert.match(wf, /cron:\s*'0 11 \* \* 1'/);
+});
+
+test('v1156: Bom Dia Mercado e Fechamento movidos de Research para Mercado -> Jornal do Pregao + fix N/D e altura do Panorama', () => {
+  localStorage.clear();
+  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('rel'));
+  const htmlResearch = teses.renderCentralTeses('');
+  assert.doesNotMatch(htmlResearch, /data-rtq-open-bd/);
+  assert.doesNotMatch(htmlResearch, /data-rtq-relp="bomdia"/);
+  assert.doesNotMatch(htmlResearch, /data-rtq-relp="fechamento"/);
+
+  // extrairIndicesMacro le payload aninhado macro.mercados.grupos (formato real do /v1/macro)
+  const idx = teses.extrairIndicesMacro({
+    mercados: {
+      grupos: [{ itens: [{ s: '^N225', n: 'Nikkei', p: 60071, d1: 2.32 }, { s: 'BRL=X', n: 'Dólar', p: 5.5552, d1: -0.05 }, { s: 'ES=F', n: 'S&P fut.', p: 7344.25, d1: 0.49 }] }],
+    },
+  });
+  assert.equal(idx.nikkei.v, 2.32);
+  assert.equal(idx.dolar.p, 5.5552);
+  assert.equal(idx.sp500.v, 0.49);
+
+  const jr = fs.readFileSync('src/domains/core/15-jornal-e-agenda.js', 'utf8');
+  assert.match(jr, /data-jr-modo="edicao"/);
+  assert.match(jr, /data-jr-modo="bomdia"/);
+  assert.match(jr, /data-jr-modo="fechamento"/);
+  assert.match(jr, /id="jr-estudio-host"/);
+
+  const pan = fs.readFileSync('src/domains/core/08-terminal-e-sazonalidade.js', 'utf8');
+  assert.match(pan, /s =\s*1724 \+/);
 });
 
 

@@ -1345,7 +1345,7 @@ function renderCentralTeses(manualHtml){
   '<header class="rtq-head"><div><p class="rtq-kicker">MESA QUANTITATIVA MULTIATIVO &amp; CENTRAL DE TESES · SIMULADO</p><h2>Ações BR, EUA, FIIs, ETFs, Swing Trade e Opções</h2><p class="rtq-sub">Seleção determinística por código (1 ação por empresa · Saúde 0–5 · Piotroski · Magic Formula · All Weather · Grade Profit) · PC + celular.</p>'+
   (regime?'<div class="rtq-regime-bar"><span class="rtq-pill '+regCls+'">Regime: '+E(regime.rotulo)+'</span><small>'+E(fmt(regime.pctAcimaMM200,0)+'% acima MM200 · '+regime.regra)+'</small></div>':'')+
   '</div>'+
-  '<div class="rtq-hacts"><button type="button" class="btn s" data-rtq-open-bd="1">Bom Dia Mercado</button><button type="button" class="btn s" data-rtq-rebal="1">Atualizar / Rebalancear</button><button type="button" class="btn s" data-eb-open="fibo">Estratégias</button></div></header>'+
+  '<div class="rtq-hacts"><button type="button" class="btn s" data-rtq-rebal="1">Atualizar / Rebalancear</button><button type="button" class="btn s" data-eb-open="fibo">Estratégias</button></div></header>'+
   (avisoVirada?'<div class="rtq-alert-banner">'+E(avisoVirada)+'</div>':'')+
   '<nav class="rtq-tabs" role="tablist" aria-label="Sub-abas da Central de Teses">'+nav.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</nav>';
 
@@ -1499,53 +1499,53 @@ function renderCentralTeses(manualHtml){
    rk.map(r=>'<tr><th>'+E(r.nome)+'</th><td class="tech-num">'+r.prospectivo.total+' ('+r.prospectivo.encerradas+' enc.)</td><td class="tech-num">'+(r.prospectivo.winRate!=null?fmt(r.prospectivo.winRate,1)+'%':'N/D')+'</td><td class="tech-num">'+(r.prospectivo.expectancyR!=null?fmt(r.prospectivo.expectancyR,3)+'R':'N/D')+'</td><td class="tech-num">'+(r.prospectivo.profitFactor!=null?fmt(r.prospectivo.profitFactor,2):'N/D')+'</td><td class="tech-num">'+fmt(r.prospectivo.maxDrawdownR,2)+'R</td><td>'+E(r.consistencia)+'</td></tr>').join('')+'</tbody></table></div>'+
    (evs.length?'<section class="rtq-events"><h4>Acompanhamento Inteligente da Áurea ('+evs.length+' eventos)</h4>'+evs.slice(0,6).map(ev=>'<div class="rtq-ev"><b>'+E(ev.titulo)+'</b><span>'+E(ev.detalhe)+'</span></div>').join('')+'</section>':'');
  }else if(sub==='rel'){
-  const modoRel=['bomdia','fechamento','mensal','semanal'].includes(relP)?relP:'semanal';
+  const modoRel=relP==='mensal'?'mensal':'semanal';
   const pubCfg=getPubConfig(),dimLbl=pubCfg.formato==='stories'?'1080×1920':'1080×1350';
   const navRel='<div class="rtq-hacts" style="margin-bottom:10px">'+
-   '<button type="button" class="btn s'+(modoRel==='bomdia'?' on':'')+'" data-rtq-relp="bomdia">Bom Dia Mercado</button>'+
-   '<button type="button" class="btn s'+(modoRel==='fechamento'?' on':'')+'" data-rtq-relp="fechamento">Fechamento (18h30)</button>'+
    '<button type="button" class="btn s'+(modoRel==='semanal'?' on':'')+'" data-rtq-relp="semanal">Boletim Semanal (7d)</button>'+
    '<button type="button" class="btn s'+(modoRel==='mensal'?' on':'')+'" data-rtq-relp="mensal">Boletim Mensal (30d)</button></div>'+
    renderBarraEstudio(pubCfg);
-
-  if(modoRel==='bomdia'){
-   const bd=gerarBomDiaMercado(__bdCache);
-   body='<section class="rtq-desk-banner rtq-desk-mensal"><div><span class="rtq-desk-tag rtq-tag-mensal">ESTÚDIO · BOM DIA MERCADO</span><strong>Notas estilo Broadcast prontas p/ WhatsApp, X e Instagram</strong></div><p>Dados ao vivo via Cloudflare (Ásia completa, Exterior, Focus, Agenda e Manchetes — zero Supabase).</p></section>'+
-    navRel+
-    '<div class="rtq-hacts" style="margin-bottom:10px">'+
-    '<button type="button" class="btn s" data-rtq-bd-refresh="1">Atualizar agora</button>'+
-    '<button type="button" class="btn s" data-rtq-copiar-rel="bomdia">Copiar p/ WhatsApp</button>'+
-    '<button type="button" class="btn s" data-rtq-thread-rel="bomdia">Copiar Thread X</button>'+
-    '<button type="button" class="btn s" data-rtq-png-rel="bomdia">Card PNG ('+dimLbl+')</button></div>'+
-    '<div class="rtq-kpis">'+bd.kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
-    '<pre class="rtq-rel-pre">'+E(bd.textoWhatsapp)+'</pre>';
-  }else if(modoRel==='fechamento'){
-   const fc=gerarFechamentoPregao(__ultRows,__bdCache);
-   body='<section class="rtq-desk-banner rtq-desk-swing"><div><span class="rtq-desk-tag rtq-tag-swing">ESTÚDIO · FECHAMENTO DO PREGÃO (18H30)</span><strong>Resumo do dia na B3, maiores altas/baixas e gatilhos da Mesa</strong></div><p>Consolida fechamento de IBOV, Dólar, destaques do pregão e status de Swing Trade + Opções (zero Supabase).</p></section>'+
-    navRel+
-    '<div class="rtq-hacts" style="margin-bottom:10px">'+
-    '<button type="button" class="btn s" data-rtq-bd-refresh="1">Atualizar agora</button>'+
-    '<button type="button" class="btn s" data-rtq-copiar-rel="fechamento">Copiar p/ WhatsApp</button>'+
-    '<button type="button" class="btn s" data-rtq-thread-rel="fechamento">Copiar Thread X</button>'+
-    '<button type="button" class="btn s" data-rtq-png-rel="fechamento">Card PNG ('+dimLbl+')</button></div>'+
-    '<div class="rtq-kpis">'+fc.kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
-    '<pre class="rtq-rel-pre">'+E(fc.textoWhatsapp)+'</pre>';
-  }else{
-   const rel=gerarRelatorioPeriodo(modoRel);
-   body='<section class="rtq-desk-banner rtq-desk-us"><div><span class="rtq-desk-tag rtq-tag-us">ESTÚDIO · MESA QUANT</span><strong>Boletim '+(modoRel==='mensal'?'Mensal (30d)':'Semanal (7d)')+' Consolidado (6 Carteiras)</strong></div><p>Texto estruturado com altas e quedas (transparência total), pronto para WhatsApp, Thread X, Card PNG, Carrossel (5 slides) ou PDF.</p></section>'+
-    navRel+
-    '<div class="rtq-hacts" style="margin-bottom:10px">'+
-    '<button type="button" class="btn s" data-rtq-copiar-rel="'+E(modoRel)+'">Copiar p/ WhatsApp</button>'+
-    '<button type="button" class="btn s" data-rtq-thread-rel="'+E(modoRel)+'">Copiar Thread X</button>'+
-    '<button type="button" class="btn s" data-rtq-png-rel="'+E(modoRel)+'">Card PNG ('+dimLbl+')</button>'+
-    '<button type="button" class="btn s" data-rtq-carrossel-rel="'+E(modoRel)+'">Carrossel (5 PNGs)</button>'+
-    '<button type="button" class="btn s" data-rtq-pdf-rel="'+E(modoRel)+'">Exportar PDF</button></div>'+
-    '<div class="rtq-kpis">'+
-    [['Carteira BR',(rel.retMensal>=0?'+':'')+fmt(rel.retMensal,2)+'%'],['Ações EUA',(rel.retUS>=0?'+':'')+fmt(rel.retUS,2)+'%'],['FIIs (cota)',(rel.retFii>=0?'+':'')+fmt(rel.retFii,2)+'%'],['ETFs',(rel.retEtf>=0?'+':'')+fmt(rel.retEtf,2)+'%'],['Swing Trade',rel.metSwing.total+' ('+rel.metSwing.abertas+' ab.)'],['Opções ('+rel.opsProfit+' Profit)',(rel.retOps>=0?'+':'')+fmt(rel.retOps,1)+'%']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
-    '<pre class="rtq-rel-pre">'+E(rel.texto)+'</pre>';
-  }
+  const rel=gerarRelatorioPeriodo(modoRel);
+  body='<section class="rtq-desk-banner rtq-desk-us"><div><span class="rtq-desk-tag rtq-tag-us">ESTÚDIO · MESA QUANT</span><strong>Boletim '+(modoRel==='mensal'?'Mensal (30d)':'Semanal (7d)')+' Consolidado (6 Carteiras)</strong></div><p>Texto estruturado com altas e quedas (transparência total), pronto para WhatsApp, Thread X, Card PNG, Carrossel (5 slides) ou PDF.</p></section>'+
+   navRel+
+   '<div class="rtq-hacts" style="margin-bottom:10px">'+
+   '<button type="button" class="btn s" data-rtq-copiar-rel="'+E(modoRel)+'">Copiar p/ WhatsApp</button>'+
+   '<button type="button" class="btn s" data-rtq-thread-rel="'+E(modoRel)+'">Copiar Thread X</button>'+
+   '<button type="button" class="btn s" data-rtq-png-rel="'+E(modoRel)+'">Card PNG ('+dimLbl+')</button>'+
+   '<button type="button" class="btn s" data-rtq-carrossel-rel="'+E(modoRel)+'">Carrossel (5 PNGs)</button>'+
+   '<button type="button" class="btn s" data-rtq-pdf-rel="'+E(modoRel)+'">Exportar PDF</button></div>'+
+   '<div class="rtq-kpis">'+
+   [['Carteira BR',(rel.retMensal>=0?'+':'')+fmt(rel.retMensal,2)+'%'],['Ações EUA',(rel.retUS>=0?'+':'')+fmt(rel.retUS,2)+'%'],['FIIs (cota)',(rel.retFii>=0?'+':'')+fmt(rel.retFii,2)+'%'],['ETFs',(rel.retEtf>=0?'+':'')+fmt(rel.retEtf,2)+'%'],['Swing Trade',rel.metSwing.total+' ('+rel.metSwing.abertas+' ab.)'],['Opções ('+rel.opsProfit+' Profit)',(rel.retOps>=0?'+':'')+fmt(rel.retOps,1)+'%']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+   '<pre class="rtq-rel-pre">'+E(rel.texto)+'</pre>';
  }
  return head+'<div class="rtq-body">'+body+'</div></div>';
+}
+
+/* ---------- v1156: RENDERIZADOR DO ESTÚDIO DENTRO DE MERCADO -> JORNAL DO PREGÃO ---------- */
+function renderEstudioJornal(modo='bomdia'){
+ const pubCfg=getPubConfig(),dimLbl=pubCfg.formato==='stories'?'1080×1920':'1080×1350';
+ if(modo==='fechamento'){
+  const fc=gerarFechamentoPregao(__ultRows,__bdCache);
+  return '<section class="rtq-desk-banner rtq-desk-swing"><div><span class="rtq-desk-tag rtq-tag-swing">FECHAMENTO DO PREGÃO · 18H30</span><strong>Resumo do dia na B3, maiores altas/baixas e gatilhos da Mesa</strong></div><p>Consolida fechamento de IBOV, Dólar, destaques do pregão e status de Swing Trade + Opções.</p></section>'+
+   renderBarraEstudio(pubCfg)+
+   '<div class="rtq-hacts" style="margin-bottom:10px">'+
+   '<button type="button" class="btn s" data-rtq-bd-refresh="1">Atualizar agora</button>'+
+   '<button type="button" class="btn s" data-rtq-copiar-rel="fechamento">Copiar p/ WhatsApp</button>'+
+   '<button type="button" class="btn s" data-rtq-thread-rel="fechamento">Copiar Thread X</button>'+
+   '<button type="button" class="btn s" data-rtq-png-rel="fechamento">Card PNG ('+dimLbl+')</button></div>'+
+   '<div class="rtq-kpis">'+fc.kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+   '<pre class="rtq-rel-pre">'+E(fc.textoWhatsapp)+'</pre>';
+ }
+ const bd=gerarBomDiaMercado(__bdCache);
+ return '<section class="rtq-desk-banner rtq-desk-mensal"><div><span class="rtq-desk-tag rtq-tag-mensal">BOM DIA MERCADO · ABERTURA</span><strong>Notas estilo Broadcast prontas p/ WhatsApp, X e Instagram</strong></div><p>Dados ao vivo da borda Cloudflare e cotações do app (Ásia completa, Exterior, Dólar, Agenda e Manchetes).</p></section>'+
+  renderBarraEstudio(pubCfg)+
+  '<div class="rtq-hacts" style="margin-bottom:10px">'+
+  '<button type="button" class="btn s" data-rtq-bd-refresh="1">Atualizar agora</button>'+
+  '<button type="button" class="btn s" data-rtq-copiar-rel="bomdia">Copiar p/ WhatsApp</button>'+
+  '<button type="button" class="btn s" data-rtq-thread-rel="bomdia">Copiar Thread X</button>'+
+  '<button type="button" class="btn s" data-rtq-png-rel="bomdia">Card PNG ('+dimLbl+')</button></div>'+
+  '<div class="rtq-kpis">'+bd.kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+  '<pre class="rtq-rel-pre">'+E(bd.textoWhatsapp)+'</pre>';
 }
 
 /* ---------- v1153: CONFIGURAÇÃO DA MARCA/@ E FORMATO (FEED 4:5 vs STORIES 9:16) ---------- */
@@ -1596,15 +1596,28 @@ function extrairIndicesMacro(macro){
  const itens=[];
  const pushArr=arr=>{if(Array.isArray(arr))arr.forEach(x=>{if(x&&(x.n||x.nome||x.s))itens.push(x)});};
  if(Array.isArray(macro?.grupos))macro.grupos.forEach(g=>pushArr(g?.itens));
+ if(Array.isArray(macro?.mercados?.grupos))macro.mercados.grupos.forEach(g=>pushArr(g?.itens));
  if(Array.isArray(macro?.itens))pushArr(macro.itens);
  if(Array.isArray(macro?.indices))pushArr(macro.indices);
- // Fallback: lê cache em memória do próprio app (CQ.d / MKT)
+ // Fallback em memória: lê MDO.v, IMG.cotacoesPublicas e CQ.d do próprio app (evita N/D na abertura)
  try{
-  if(!itens.length&&root.CQ?.d){
+  const mdo=(typeof MDO!=='undefined'?MDO:root.MDO);
+  if(Array.isArray(mdo?.v?.mercados?.grupos))mdo.v.mercados.grupos.forEach(g=>pushArr(g?.itens));
+ }catch{}
+ try{
+  const img=(typeof IMG!=='undefined'?IMG:root.IMG);
+  if(Array.isArray(img?.cotacoesPublicas))pushArr(img.cotacoesPublicas);
+ }catch{}
+ try{
+  if(root.CQ?.d){
    Object.entries(root.CQ.d).forEach(([k,v])=>{if(v&&Number.isFinite(Number(v.var??v.d1)))itens.push({s:k,n:k,p:v.ult??v.px,v:v.var??v.d1});});
   }
  }catch{}
- const find=rx=>itens.find(x=>rx.test(String(x.n||x.nome||'')+' '+String(x.s||x.c||'')));
+ const find=rx=>itens.find(x=>{
+  const ok=rx.test(String(x.n||x.nome||'')+' '+String(x.s||x.c||''));
+  if(!ok)return false;
+  return N(x.v??x.var??x.d1??x.pct)!=null||N(x.p??x.ult??x.px??x.preco)!=null;
+ });
  const pick=(rx,rotulo)=>{
   const it=find(rx);if(!it)return null;
   const v=N(it.v??it.var??it.d1??it.pct),p=N(it.p??it.ult??it.px??it.preco);
@@ -1617,10 +1630,10 @@ function extrairIndicesMacro(macro){
   xangai:pick(/xangai|shanghai|000001\.ss|shcomp/i,'Xangai'),
   shenzhen:pick(/shenzhen|399001/i,'Shenzhen'),
   hangseng:pick(/hang ?seng|hsi/i,'Hang Seng (HK)'),
-  sp500:pick(/s&p ?500|gspc|spx/i,'S&P 500'),
-  nasdaq:pick(/nasdaq|ixic|ndx/i,'Nasdaq'),
+  sp500:pick(/s&p ?500|s&p fut|gspc|spx|es=f/i,'S&P 500'),
+  nasdaq:pick(/nasdaq|ixic|ndx|nq=f/i,'Nasdaq'),
   dax:pick(/\bdax\b|gdaxi/i,'DAX'),
-  dolar:pick(/d[oó]lar|brl=x|usdbrl/i,'Dólar'),
+  dolar:pick(/d[oó]lar|brl=x|usdbrl|usd\/brl/i,'Dólar'),
   ouro:pick(/ouro|gold|gc=f/i,'Ouro'),
   vix:pick(/\bvix\b/i,'VIX')
  };
@@ -1927,6 +1940,15 @@ function listarOportunidadesPorEstrategia(stratId){
  }));
 }
 
+function repintarEstudioUi(){
+ const host=typeof document!=='undefined'?document.getElementById('jr-estudio-host'):null;
+ if(host&&!host.hidden&&host.dataset.jrModo){
+  host.innerHTML=renderEstudioJornal(host.dataset.jrModo);
+  return;
+ }
+ if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+}
+
 if(typeof document!=='undefined'){
  document.addEventListener('change',e=>{
   const pubInp=e.target?.closest?.('[data-rtq-pub-inp]');
@@ -1934,7 +1956,7 @@ if(typeof document!=='undefined'){
    const cfg=getPubConfig();
    cfg[pubInp.dataset.rtqPubInp]=String(pubInp.value||'').trim();
    lsSet(K.PUB,cfg);
-   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   repintarEstudioUi();
    return;
   }
   const inp=e.target?.closest?.('[data-rtq-aporte-inp]');
@@ -1944,25 +1966,19 @@ if(typeof document!=='undefined'){
   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
  });
  document.addEventListener('click',e=>{
-  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-open-bd],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt]');
+  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt]');
   if(!el)return;
   e.preventDefault();
   if(el.dataset.rtqPubFmt){
    const cfg=getPubConfig();
    cfg.formato=el.dataset.rtqPubFmt==='stories'?'stories':'feed';
    lsSet(K.PUB,cfg);
-   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
-   return;
-  }
-  if(el.dataset.rtqOpenBd){
-   lsSet(K.SUB,'rel');lsSet(K.REL,'bomdia');
-   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
-   carregarDadosBomDia(false).then(()=>{if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses')});
+   repintarEstudioUi();
    return;
   }
   if(el.dataset.rtqBdRefresh){
    el.textContent='Atualizando...';
-   carregarDadosBomDia(true).finally(()=>{if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses')});
+   carregarDadosBomDia(true).finally(()=>{repintarEstudioUi()});
    return;
   }
   if(el.dataset.rtqPngRel){
@@ -1988,9 +2004,6 @@ if(typeof document!=='undefined'){
   }
   if(el.dataset.rtqSub){
    lsSet(K.SUB,el.dataset.rtqSub);
-   if(el.dataset.rtqSub==='rel'&&['bomdia','fechamento'].includes(lsGet(K.REL,'semanal'))&&!__bdCache){
-    carregarDadosBomDia(false).then(()=>{if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses')});
-   }
    if(el.dataset.rtqSub==='opcoes'&&typeof root.opgCarrega==='function'&&(!root.OPG?.rows||!root.OPG.rows.length)){
     Promise.resolve(root.opgCarrega(false)).finally(()=>{
      if(__ultRows&&__ultRows.length)syncRadarOpcoes(__ultRows,{market:'BR'});
@@ -2014,9 +2027,6 @@ if(typeof document!=='undefined'){
   }
   if(el.dataset.rtqRelp){
    lsSet(K.REL,el.dataset.rtqRelp);
-   if(['bomdia','fechamento'].includes(el.dataset.rtqRelp)&&!__bdCache){
-    carregarDadosBomDia(false).then(()=>{if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses')});
-   }
    if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
    return;
   }
@@ -2060,13 +2070,13 @@ if(typeof document!=='undefined'){
 }
 
 const api=Object.freeze({
- VERSION:'v1153',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
+ VERSION:'v1156',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
  classificarDuplaConfluencia,calcularMetricasForward,resumoPorEstrategia,
- rankingEstrategias,carteirasVirtuais,renderCentralTeses,listarOportunidadesPorEstrategia,
+ rankingEstrategias,carteirasVirtuais,renderCentralTeses,renderEstudioJornal,listarOportunidadesPorEstrategia,
  avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
  rebalancearCarteiraFiis,rebalancearCarteiraEtfs,rebalancearCarteiraUS,
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
- simularAporte,carteiraRealMap,carregarDadosBomDia,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
+ simularAporte,carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub
 });
 if(typeof module==='object'&&module.exports)module.exports=api;

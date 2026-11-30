@@ -9251,5 +9251,20 @@ html.pro #app > section > .card,
   animation:none!important
 }
 
+/* v1156: Jornal do Pregão organizado + Bom Dia Mercado / Fechamento integrados */
+.jrcard .jr-head-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.jrcard .jr-kicker{display:block;font-size:10px;font-weight:700;letter-spacing:.08em;color:#f59e0b;text-transform:uppercase;margin-bottom:2px}
+.jrcard .jr-title-main{font-size:18px;font-weight:800;letter-spacing:-.02em;color:#f8fafc}
+.jrcard .jr-subtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:4px;margin:0 0 14px;border-radius:12px;background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.1)}
+.jrcard .jr-subtabs button{min-height:36px;padding:6px 8px;border:1px solid transparent;border-radius:9px;background:transparent;color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s,border-color .15s}
+.jrcard .jr-subtabs button.on{background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.48);color:#fde68a}
+#jr-estudio-host{margin-top:4px}
+html:root[data-v427-tema="claro"] .jrcard .jr-title-main{color:#0f172a}
+html:root[data-v427-tema="claro"] .jrcard .jr-kicker{color:#b45309}
+html:root[data-v427-tema="claro"] .jrcard .jr-subtabs{background:#f1f5f9;border-color:rgba(15,23,42,.12)}
+html:root[data-v427-tema="claro"] .jrcard .jr-subtabs button{color:#475569}
+html:root[data-v427-tema="claro"] .jrcard .jr-subtabs button.on{background:#fef3c7;border-color:#f59e0b;color:#92400e}
+
+
 
 

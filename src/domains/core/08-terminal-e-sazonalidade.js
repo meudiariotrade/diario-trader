@@ -1408,7 +1408,7 @@ function imgDesenha() {
     a = e.some((Ce) => t(Ce)),
     o = 1080,
     s =
-      1604 +
+      1724 +
       (a ? Math.ceil(e.length / 2) * 22 : 0) +
       (window.TraderPreOpen?.height() || 0),
     n = document.createElement("canvas");
