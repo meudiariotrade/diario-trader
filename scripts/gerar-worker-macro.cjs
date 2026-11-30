@@ -32,6 +32,9 @@ corpo=corpo.replace("'TIO=F': ['SGX:FEF1!', 'COMEX:TIO1!']","'TIO=F': ['SGX:FEF2
 corpo=corpo
  .replace("{ s: '000001.SS', n: 'Xangai' }]", "{ s: '000001.SS', n: 'Xangai' }, { s: '399001.SZ', n: 'Shenzhen' }, { s: '^KS11', n: 'Kospi' }, { s: '^TWII', n: 'Taiex' }]")
  .replace("'000001.SS': ['SSE:000001'],", "'000001.SS': ['SSE:000001'], '399001.SZ': ['SZSE:399001'], '^KS11': ['KRX:KOSPI'], '^TWII': ['TWSE:TAIEX'],");
+// v1167: a consulta pública ENET foi descontinuada em 06/07/2026. Só altera a borda.
+corpo=corpo.replace("const RAD = 'https://www.rad.cvm.gov.br/ENET/';","const RAD = 'https://www.rad.cvm.gov.br/ENETWeb/';")
+ .replace("const L = radLinhas((await r.json())?.d?.dados || '');\n  if (!L.length) throw new Error('CVM sem documentos');\n  return L;","const dados = (await r.json())?.d?.dados;\n  if (typeof dados !== 'string') throw new Error('CVM resposta incompatível');\n  const L = radLinhas(dados);\n  if (dados.trim() && !L.length) throw new Error('CVM resposta sem documentos reconhecíveis');\n  return L;");
 const out = "import {scanMercadoV954,cotacaoMetaV954} from './cotacoes-v954.mjs';\n" + '/* GERADO por scripts/gerar-worker-macro.cjs a partir de supabase/functions/macro — não edite aqui. */\n' + saz + '\n' + corpo + desp;
 fs.writeFileSync(path.join(raiz, 'cloudflare/diario-noticias/macro-gerado.mjs'), out);
 console.log('macro-gerado.mjs', out.length, 'bytes');
