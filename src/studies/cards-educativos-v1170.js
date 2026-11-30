@@ -46,7 +46,7 @@ function modelo(m,opts={}){
   const palette=(x,i)=>direcional?(alta(x)?[C.green,C.greenBg,'up']:[C.red,C.redBg,'down']):i===0?[C.teal,C.tealBg,'compare']:[C.blue,C.blueBg,'compare'];
   return {titulo,resumo,nota,nivel,tipo:'comparativo',colunas:[{titulo:txt(matrix.esq_titulo),itens:linhas.map(l=>[txt(l.item),txt(l.esq)]),pal:palette(a,0)},{titulo:txt(matrix.dir_titulo),itens:linhas.map(l=>[txt(l.item),txt(l.dir)]),pal:palette(b,1)}]};
  }
- const conceitos=rows(m?.conceitos).filter(c=>Array.isArray(c)&&txt(c[0])&&txt(c[1])).slice(0,3).map(c=>[txt(c[0]),txt(c[1])]);
+ const conceitos=rows(m?.conceitos).filter(c=>Array.isArray(c)&&txt(c[0])&&txt(c[1])).slice(0,opts.resumoCompleto?5:3).map(c=>[txt(c[0]),txt(c[1])]);
  const pilares=slides.flatMap(s=>rows(s?.pilares)).filter(p=>txt(p?.titulo)&&txt(p?.detalhe)).slice(0,3).map(p=>[txt(p.titulo),txt(p.detalhe)]);
  const itens=conceitos.length?conceitos:pilares.length?pilares:slides.filter(s=>txt(s?.texto)&&txt(s.texto)!==resumo).slice(0,2).map(s=>[txt(s.titulo)||'Conceito',txt(s.texto)]);
  return {titulo,resumo,nota,nivel,tipo:'conceito',itens};
@@ -63,7 +63,7 @@ function paleta(estilo,o={}){
 }
 function modeloEstilo(m,preferencia='auto',config={}){
  const base=modelo(m,config),P=ESTILOS[selecionarEstilo(m,preferencia)];
- const fluxo=base.tipo!=='comparativo'&&P.mode==='flow'?rows(rows(m?.slides).find(s=>rows(s?.fluxo).filter(x=>txt(x)).length>=2)?.fluxo).filter(x=>txt(x)).slice(0,4):[];
+ const fluxo=base.tipo!=='comparativo'&&P.mode==='flow'?rows(rows(m?.slides).find(s=>rows(s?.fluxo).filter(x=>txt(x)).length>=2)?.fluxo).filter(x=>txt(x)).slice(0,config.resumoCompleto?5:4):[];
  if(fluxo.length)base.itens=fluxo.map((x,i)=>['ETAPA '+(i+1),txt(x)]);
  return {...base,fluxo:fluxo.length>0};
 }
