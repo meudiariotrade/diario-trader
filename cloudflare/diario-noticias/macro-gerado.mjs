@@ -768,7 +768,7 @@ export function juntaBal(tv       , yh       )        {
 }
 // ---------- fonte oficial: documentos entregues à CVM (sistema RAD/ENET, o mesmo do site da CVM, em tempo real) ----------
 // ITR/DFP e press-release entregues = o balanço saiu de fato. Comunicado com a data dos resultados = data confirmada pela empresa.
-const RAD = 'https://www.rad.cvm.gov.br/ENET/';
+const RAD = 'https://www.rad.cvm.gov.br/ENETWeb/';
                                                                                                                                                                                                                            
 const semTag = (x        ) => String(x || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 export function radLinhas(raw        )           {
@@ -785,8 +785,10 @@ async function radBusca(periodo        , de = '', ate = '')                    {
   const r = await fetch(RAD + 'frmConsultaExternaCVM.aspx/ListarDocumentos', { method: 'POST', signal: AbortSignal.timeout(15_000),
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest', 'User-Agent': BAL_UA, Origin: 'https://www.rad.cvm.gov.br', Referer: RAD + 'frmConsultaExternaCVM.aspx', ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error('CVM ' + r.status);
-  const L = radLinhas((await r.json())?.d?.dados || '');
-  if (!L.length) throw new Error('CVM sem documentos');
+  const dados = (await r.json())?.d?.dados;
+  if (typeof dados !== 'string') throw new Error('CVM resposta incompatível');
+  const L = radLinhas(dados);
+  if (dados.trim() && !L.length) throw new Error('CVM resposta sem documentos reconhecíveis');
   return L;
 }
 /** Link do documento. O visualizador da CVM (frmExibirArquivoIPEExterno) abre em branco no iPhone, então:

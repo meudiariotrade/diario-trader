@@ -1129,7 +1129,8 @@ function rebalancearCarteiraUS(usRows,opts={}){
    magicScore:av.magicScore,scoreMensal:av.scoreMensal,motivo:av.motivo,explicacao:expUS
   });
  }
- const nova={mesRef,criadaEm:atual?.criadaEm||agoraIso,atualizadaEm:agoraIso,posicoes:escolhidas};
+ if(!escolhidas.length&&atual?.posicoes?.length)return {...atual,ultimaFalha:'Nenhuma empresa elegível no novo snapshot; carteira anterior preservada.'};
+ const nova={mesRef,criadaEm:atual?.criadaEm||agoraIso,atualizadaEm:agoraIso,reference:opts.reference||null,posicoes:escolhidas};
  lsSet(K.US,nova);
  return nova;
 }
@@ -1405,14 +1406,15 @@ function renderCentralTeses(manualHtml){
     :'<p class="rtq-empty">Clique em "Atualizar / Rebalancear" acima para montar automaticamente a 1ª Carteira Mensal Quant (Top 12 da B3).</p>')+
    renderHistoricoTrocas(mens?.historico,'Histórico de trocas da Carteira Mensal','R$');
  }else if(sub==='us'){
-  const pos=us?.posicoes||[];
+  const estado=root.DiarioAnalisesPlus?.estadoUS?.()||{},pos=us?.posicoes||[];
+  const msgUS=estado.loading?'Consultando base americana…':estado.error?'Não foi possível atualizar a base americana. '+(pos.length?'Carteira anterior mantida. ':'')+'Tente Atualizar / Rebalancear.':estado.rows&&!pos.length?'Base recebida: '+estado.rows+' ativos; nenhum atende aos critérios atuais.':estado.reference?'Base de referência: '+String(estado.reference).slice(0,10)+' · '+estado.rows+' ativos consultados.':'Aguardando consulta à base americana.';
   const retTot=pos.length?R(pos.reduce((s,p)=>s+(p.retornoPct||0),0)/pos.length,2):0;
   const mediaSaude=pos.length?R(pos.reduce((s,p)=>s+(p.saude5||0),0)/pos.length,2):0;
   const sim=simularAporte(pos,aportes.us,'igual');
   body='<section class="rtq-desk-banner rtq-desk-us"><div><span class="rtq-desk-tag rtq-tag-us">AÇÕES EUA · US$</span><strong>Carteira Americana Quant (Top 10 · Dólar · S&amp;P / Nasdaq)</strong></div><p>Seleção em dólar por Saúde Financeira (0–5), Piotroski F-Score e Magic Formula, com 1 classe por empresa (sem GOOG+GOOGL) e máx. 3 por setor.</p></section>'+
    '<div class="rtq-kpis">'+
-   [['Mês referência',us?.mesRef||'—'],['Ações EUA',pos.length+' (pesos iguais)'],['Retorno (US$)',(retTot>=0?'+':'')+fmt(retTot,2)+'%'],['Saúde média',fmt(mediaSaude,2)+' / 5']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
-   renderBarraAporte('us',aportes.us,'US$',sim,false)+
+   [['Mês referência',us?.mesRef||'—'],['Ações EUA',pos.length+' (pesos iguais)'],['Retorno (US$)',pos.length?(retTot>=0?'+':'')+fmt(retTot,2)+'%':'—'],['Saúde média',pos.length?fmt(mediaSaude,2)+' / 5':'—']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+   '<p class="rtq-empty" role="status">'+E(msgUS)+'</p>'+renderBarraAporte('us',aportes.us,'US$',sim,false)+
    (pos.length?'<div class="rtq-grid">'+pos.map((p,idx)=>{
     const ap=sim.porTicker.get(p.ticker);
     return '<article class="rtq-card rtq-card-us"><div class="rtq-card-top"><div><span class="rtq-desk-tag rtq-tag-us">AÇÕES EUA</span> '+seloCarteiraReal(p.ticker,realMap,'US$')+' <b>#'+(idx+1)+' '+E(p.ticker)+'</b> <small>'+E(p.empresa)+' · '+E(p.setor)+'</small></div><span class="rtq-pill '+(p.retornoPct>=0?'ativa':'stopada')+'">'+(p.retornoPct>=0?'+':'')+fmt(p.retornoPct,2)+'%</span></div>'+
@@ -1420,7 +1422,7 @@ function renderCentralTeses(manualHtml){
      '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(p.explicacao||p.motivo)+'</div>'+
      '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(p.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(p.ticker)+'" data-rtq-tipo="munger">Munger Crítico</button></div></article>';
    }).join('')+'</div>'
-    :'<p class="rtq-empty">Carregando universo de Ações Americanas (US)… Clique em "Atualizar / Rebalancear" caso demore.</p>');
+    :'');
  }else if(sub==='fiis'){
   const pos=fiis?.posicoes||[];
   const retTot=pos.length?R(pos.reduce((s,p)=>s+(p.retornoPct||0),0)/pos.length,2):0;
@@ -2130,6 +2132,11 @@ if(typeof document!=='undefined'){
    return;
   }
   if(el.dataset.rtqRebal){
+   const somenteUS=lsGet(K.SUB,'geral')==='us';
+   if(typeof root.DiarioAnalisesPlus?.carregarUS==='function'){
+    el.disabled=true;Promise.resolve(root.DiarioAnalisesPlus.carregarUS(true)).finally(()=>{el.disabled=false});
+    if(somenteUS)return;
+   }
    const done=()=>{
     if(__ultRows&&__ultRows.length){
      syncMesaQuant(__ultRows,{market:'BR',forcar:true});
