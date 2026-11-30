@@ -9141,3 +9141,12 @@ html:root body.trmon #app#app #v421-gp[data-gp-panel] .gp-pro-stage{
 /* v1143 — Research › Opções: botão Analisar não quebra a palavra */
 #oacard [data-oago=""]{flex:0 0 auto;white-space:nowrap;min-height:44px;padding-inline:16px}
 #oacard #oatk{flex:1 1 auto;min-width:0}
+/* v1144 — Mercado com 6 subabas: no celular cabem numa linha só; rótulos longos viram curtos (L&S, EWZ). Seletor reforçado (#app#app#app) só para vencer as regras antigas com !important */
+@media (max-width:900px){
+  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-flow:row!important;overflow-x:hidden!important;gap:2px!important}
+  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button{min-width:0!important;width:auto!important;padding-inline:2px!important;overflow:hidden!important;text-overflow:clip!important}
+}
+@media (max-width:520px){
+  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button[data-curto]{font-size:0!important;letter-spacing:0!important}
+  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button[data-curto]::after{content:attr(data-curto);font-size:11px;letter-spacing:normal}
+}

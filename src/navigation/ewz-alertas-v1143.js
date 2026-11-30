@@ -111,22 +111,6 @@
     }
   } catch {}
 
-  /* Atalho em Mercado › Cotações (logo depois do radar): abre o Fluxo EWZ e resume os sinais já carregados. */
-  function atalho() {
-    if (g(() => tab, '') !== 'mercado' || g(() => MKT.tab, '') !== 'cq') return;
-    const radar = doc.getElementById('m406-radar-details'), monitor = doc.querySelector('#app section.market-monitor'); if (!radar && !monitor) return;
-    const d = g(() => (flwFresco() ? FLW.d : null), null), s = d ? avalia(d) : [];
-    const txt = s.length ? s[0].tipo + ': ' + s[0].txt + (s.length > 1 ? ' · +' + (s.length - 1) : '') : 'Net premium, boletas, open interest, volatilidade e alertas de atividade incomum · Cboe, atrasado 15 min';
-    let el = doc.getElementById('ewz143-atalho');
-    if (!el) {
-      el = doc.createElement('button'); el.type = 'button'; el.id = 'ewz143-atalho'; el.className = 'ewz143-atalho';
-      el.dataset.navroute = 'mercado:fl';
-      el.addEventListener('click', e => { e.preventDefault(); if (root.DIARIO_NAV?.navigate) root.DIARIO_NAV.navigate('mercado:fl'); else { try { MKT.tab = 'fl'; } catch {} g(() => irPara('mercado')); } scrollTo(0, 0); });
-    }
-    const h = `<span class="ewz143-at-t">🐋 Fluxo de opções do EWZ${s.length ? ' <b class="chip am">' + s.length + (s.length > 1 ? ' sinais' : ' sinal') + '</b>' : ''}</span><span class="ewz143-at-s">${esc(txt)}</span>`;
-    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
-    if (radar) { if (radar.nextElementSibling !== el) radar.after(el); } else if (monitor.previousElementSibling !== el) monitor.before(el);
-  }
   /* Research › Opções: a aba ativa fica visível na barra rolável do celular. */
   function abaOpcoes() {
     if (g(() => tab, '') !== 'opgrade') return;
@@ -134,7 +118,7 @@
     const b = doc.querySelector('[data-an-sub="opcoes"]'), bar = b?.parentElement;
     if (b && bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2);
   }
-  root.TraderUI?.onRender?.('ewz-alertas-v1143', () => { g(atalho, null); g(abaOpcoes, null); setTimeout(() => { g(atalho, null); g(abaOpcoes, null); }, 800); }); // uma repetição curta: o radar de Cotações é montado logo depois do render
+  root.TraderUI?.onRender?.('ewz-alertas-v1143', () => { g(abaOpcoes, null); setTimeout(() => { g(abaOpcoes, null); }, 800); }); // uma repetição curta: a barra do Research termina de montar logo depois do render
 
   root.DiarioEwzAlertas = Object.freeze({ VERSION: 'v1143', REGRAS: R, avalia, cartao, resumo });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
