@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const scanner=require('../scripts/screeners-publicos-v897.cjs');
 test('scanner US preserva preço, P/L TTM, P/VP e campos necessários ao motor',()=>{
- const values=['AAA','Example','Technology',1e10,24,18,16,1.1,10,1e9,4e9,2.5,2,0.7,60,90,25,2,200000,12,15,2,8,22,35];
+ const values=['AAA','Example','Technology',1e10,24,18,16,1.1,10,1e9,4e9,2.5,2,0.7,60,20,25,25,2,200000,12,15,2,8,22,35];
  const row=scanner.scannerFields('US','AAA',{d:values});assert.equal(row.preco_referencia,values[16]);assert.equal(row.pl,15);assert.equal(row.pvp,2);assert.equal(row.ev_ebitda,8);assert.equal(row.margem_liquida,22);assert.equal(row.fcf_yield,10);
 });
 test('RAD reconhece categoria e protocolo observados no endpoint real B3',async()=>{
