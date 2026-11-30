@@ -55,7 +55,7 @@
   function cartao(d) {
     const s = avalia(d);
     if (!d || d.status === 'sem_feed_opcoes') return '';
-    const quando = d.gerado ? new Date(d.gerado).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+    const quando = (d.coletado_em || d.gerado) ? new Date(d.coletado_em || d.gerado).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
     const corpo = s.length
       ? s.map(x => `<li><b>${esc(x.tipo)}</b> · ${esc(x.txt)}</li>`).join('')
       : '<li class="mut">Nenhuma série passou dos limites abaixo agora.</li>';
