@@ -8,6 +8,7 @@ on:
       - 'tests/estudos-layout-v1166.browser.cjs'
       - 'tests/cards-educativos-v1170.browser.cjs'
       - 'tests/colecoes-educativas-v1174.browser.cjs'
+      - 'tests/mercado-pratica-v1141.test.cjs'
       - '.github/workflows/estudos-final-v1166.yml'
   workflow_dispatch:
 permissions:
@@ -24,4 +25,4 @@ jobs:
       - run: npm ci
       - run: npm run build && npm run check
       - run: npx playwright install --with-deps chromium
-      - run: node --test tests/estudos-layout-v1166.browser.cjs tests/cards-educativos-v1170.browser.cjs tests/colecoes-educativas-v1174.browser.cjs
+      - run: node --test tests/mercado-pratica-v1141.test.cjs tests/estudos-layout-v1166.browser.cjs tests/cards-educativos-v1170.browser.cjs tests/colecoes-educativas-v1174.browser.cjs
