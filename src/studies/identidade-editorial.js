@@ -50,6 +50,20 @@ html[data-v427-tema=claro] .ca-root.de-editorial{--de-bg:#f6f8fa;--de-panel:#fff
 .ca-root.de-editorial :is(.ca-card,.ca-kpi,.ca-tema,.cp-item,.cp-ramo){border:1px solid var(--de-line);background:var(--de-panel);border-radius:12px;box-shadow:none;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .ca-root.de-editorial :is(.ca-card p,.cp-ul,.cp-ramo p,.cp-linha span){color:var(--de-text)}
 .ca-root.de-editorial :is(.ca-kpi b,.ca-tema b,.cp-item b,.ca-card h2,.cp-guia h3){color:var(--de-title);overflow-wrap:anywhere}
+.ca-root.de-editorial .pa-aula{display:grid;gap:16px;min-width:0}
+.ca-root.de-editorial .pa-aula>button{justify-self:start;min-height:44px;border:1px solid var(--de-line);border-radius:8px;background:var(--de-panel);color:var(--de-text);padding:8px 12px}
+.ca-root.de-editorial .pa-capa{display:flex;align-items:center;gap:18px;min-width:0;padding:clamp(18px,4vw,32px);border-radius:16px;background:linear-gradient(135deg,#172a40,#0d1827);color:#f8fafc;border:1px solid #344b65}
+.ca-root.de-editorial .pa-capa>div{min-width:0}.ca-root.de-editorial .pa-capa-icon{flex:0 0 64px;width:64px;height:64px;display:grid;place-items:center;background:#20364f;border-radius:12px}
+.ca-root.de-editorial .pa-capa small{color:#e2c58d;font-size:11px;font-weight:700;letter-spacing:.075em}.ca-root.de-editorial .pa-capa h2{color:#fff;font-size:clamp(23px,4vw,34px);line-height:1.18;letter-spacing:-.02em;margin:6px 0;overflow-wrap:anywhere}.ca-root.de-editorial .pa-capa p{color:#d4e1ee;line-height:1.5;margin:8px 0 0}
+.ca-root.de-editorial .pa-roteiro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;color:var(--de-muted);font-size:12px}
+.ca-root.de-editorial .pa-roteiro span{border-top:3px solid var(--de-gold);padding:9px 2px;background:var(--de-panel);border-radius:4px;overflow-wrap:anywhere}
+.ca-root.de-editorial .pa-blocos{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.ca-root.de-editorial .pa-bloco{display:flex;align-items:flex-start;gap:12px;min-width:0;background:var(--de-panel);border:1px solid var(--de-line);border-radius:12px;padding:16px}
+.ca-root.de-editorial .pa-bloco>div{min-width:0}.ca-root.de-editorial .pa-num{color:var(--de-gold);font-size:20px;font-weight:750;flex:none}
+.ca-root.de-editorial .pa-bloco h3,.ca-root.de-editorial .pa-professor h3{margin:0 0 8px;color:var(--de-title);font-size:17px;text-transform:none;letter-spacing:normal}.ca-root.de-editorial .pa-bloco p{margin:0;color:var(--de-text);line-height:1.65;overflow-wrap:anywhere}
+.ca-root.de-editorial .pa-professor{border-left:3px solid var(--de-gold)}.ca-root.de-editorial .pa-exercicio summary{cursor:pointer;min-height:44px;line-height:1.5;color:var(--de-title)}
+.ca-root.de-editorial .ca-tema>svg{width:32px;height:32px;stroke:var(--de-gold);margin:4px 0}
+@media(max-width:480px){.ca-root.de-editorial .pa-capa{align-items:flex-start;gap:12px;padding:16px}.ca-root.de-editorial .pa-capa-icon{width:48px;height:48px;flex-basis:48px}.ca-root.de-editorial .pa-capa-icon svg{width:32px;height:32px}}
 .ca-root.de-editorial .ca-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));align-items:stretch}
 .ca-root.de-editorial .ca-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));align-items:stretch}
 .ca-root.de-editorial .ca-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));align-items:stretch}
