@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'scripts/verificar-dados-reais-v1168.cjs'
+      - 'scripts/verificar-producao-v1169.cjs'
+      - 'cloudflare/diario-noticias/producao-snapshot-v894.mjs'
+      - 'src/analysis/snapshot-contract-v800.js'
       - 'scripts/screeners-publicos-v897.cjs'
       - 'cloudflare/diario-noticias/macro-gerado.mjs'
       - 'src/analysis/research-teses-quant.js'
@@ -20,4 +23,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node scripts/verificar-dados-reais-v1168.cjs
+      - run: node --test tests/producao-cvm-eua-v1169.test.cjs
+      - run: node scripts/verificar-producao-v1169.cjs

@@ -147,7 +147,7 @@ async function carregarUS(forcar=false){
  st.usLoading=true;st.usErr='';
  usPromise=(async()=>{
   let j=null,erro='';
-  for(const url of [URL_SCREENER_US+'&v=v1167-'+Math.floor(Date.now()/(30*60000)),URL_SCREENER_US_BACKUP]){
+  for(const url of [URL_SCREENER_US+'&v=v1169-'+Math.floor(Date.now()/(30*60000)),URL_SCREENER_US_BACKUP]){
    try{const res=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)});
     if(!res.ok)throw Error('HTTP '+res.status);
     j=validarUniversoUS(await res.json());break;

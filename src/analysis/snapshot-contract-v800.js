@@ -19,7 +19,9 @@
    return fail('Universo declarado completo sem linhas');
   let bytes;
   try{bytes=JSON.stringify(data).length}catch{return fail('Payload não serializável')}
-  if(bytes>1800000)return fail('Payload acima de 1,8 MB');
+  // v1169: o contrato público US acompanha o limite de 3 MB do pipeline/KV.
+  const limite=market==='US'?3000000:1800000;
+  if(bytes>limite)return fail(market==='US'?'Payload acima de 3 MB':'Payload acima de 1,8 MB');
   const arrays=[data.rows,data.universe_rows||[],data.top10||[]];
   for(const row of [data,...arrays.flat()]){
    if(!row||typeof row!=='object'||Array.isArray(row))return fail('Linha pública malformada');
