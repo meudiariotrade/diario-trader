@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 f6251e1806f633d504da408367e826b2ca9678885b8d5b0f1bb306056157897d */
+/* Gerado de src/app-theme.css · SHA256 5a2c6ff79ea96bd60f4eb8a9c4aea5cf6d223c9714ba72dee3c7f07d50f428f8 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9129,3 +9129,16 @@ html:root body.trmon #app#app #v421-gp[data-gp-panel] .gp-pro-stage{
 #v421-gp .gp-vivo:empty{display:none}
 #v421-gp .gp-vivo.on{color:#10B981;border-color:rgba(16,185,129,.45)}
 #v421-gp .gp-vivo.on::before{content:"";width:6px;height:6px;border-radius:50%;background:#10B981}
+
+/* v1143 — Fluxo EWZ no Mercado: atalho em Cotações e lista de atividade incomum (L2, sem desfoque) */
+.ewz143-atalho{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;min-height:44px;margin:8px 0;padding:10px 14px;text-align:left;background:var(--lg-l2);border:1px solid var(--lg-stroke-2);border-radius:var(--lg-r2);color:#E2E8F0;cursor:pointer;min-width:0}
+.ewz143-atalho:hover{background:var(--lg-l2-hover)}
+.ewz143-at-t{font-weight:600;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ewz143-at-s{font-size:12px;color:#94A3B8;line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ewz143 .ewz143-l{margin:8px 0;padding-left:18px;font-variant-numeric:tabular-nums;line-height:1.5}
+.ewz143 .ewz143-l li{margin:3px 0;overflow-wrap:anywhere}
+.ewz143 .top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.ewz143-atraso{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* v1143 — Research › Opções: botão Analisar não quebra a palavra */
+#oacard [data-oago=""]{flex:0 0 auto;white-space:nowrap;min-height:44px;padding-inline:16px}
+#oacard #oatk{flex:1 1 auto;min-width:0}

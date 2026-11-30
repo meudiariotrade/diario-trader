@@ -34032,8 +34032,7 @@ try {
         opc: "ops",
         ativos: "ops",
         fx: "ops",
-        opgrade: "ops",
-        opfluxo: "ops",
+        opgrade: "analises", // v1143: Grade ao vivo agora é Research › Opções
         opcart: "ops",
         swbt: "ops",
         dtrpy: "ops",
