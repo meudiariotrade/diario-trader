@@ -9,7 +9,7 @@ const rows=x=>Array.isArray(x)?x:[];
 function modelo(m){
  const titulo=txt(m?.titulo)||'Material de estudo',original=txt(m?.resumo);
  // Card é uma síntese: usa somente frases completas do material, nunca termina uma afirmação pela metade.
- const frases=original.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g)||[];
+ const frases=original.match(/.+?(?:[.!?]+(?=\s|$)|$)/g)||[];
  let resumo=original;
  if(original.length>300&&frases.length&&txt(frases[0]).length<=300){
   resumo=txt(frases[0]);if(frases[1]&&resumo.length+txt(frases[1]).length+1<=300)resumo+=' '+txt(frases[1]);
