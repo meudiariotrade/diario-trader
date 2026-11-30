@@ -4909,7 +4909,7 @@ try {
       } catch {}
     });
 } catch {}
-const M623_LOGO = { "FTSE 100": "UKX", "Nikkei 225": "N225", "Hang Seng": "HSI", Shanghai: "SHCOMP", "IBEX 35": "PAIS:ES", "CAC 40": "PAIS:FR", KOSPI: "PAIS:KR", DAX: "PAIS:DE", US2Y: "PAIS:US", US10Y: "PAIS:US", US30Y: "PAIS:US", DE10Y: "PAIS:DE", JP10Y: "PAIS:JP", MINERIO: "MINÉRIO DE FERRO", NG: "GÁS NATURAL", HQ: "QUAL", LV: "USMV", MO: "MTUM", YD: "DVY", YV: "VLUE" };
+const M623_LOGO = { "FTSE 100": "UKX", "Nikkei 225": "N225", "Hang Seng": "HSI", Shanghai: "SHCOMP", Xangai: "SHCOMP", Shenzhen: "PAIS:CN", "IBEX 35": "PAIS:ES", "CAC 40": "PAIS:FR", KOSPI: "PAIS:KR", Kospi: "PAIS:KR", Taiex: "PAIS:TW", DAX: "PAIS:DE", US2Y: "PAIS:US", US10Y: "PAIS:US", US30Y: "PAIS:US", DE10Y: "PAIS:DE", JP10Y: "PAIS:JP", MINERIO: "MINÉRIO DE FERRO", NG: "GÁS NATURAL", HQ: "QUAL", LV: "USMV", MO: "MTUM", YD: "DVY", YV: "VLUE" };
 function m623Aberto(it) {
   if (it.tz) {
     const t = m606Hora(it.tz);

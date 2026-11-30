@@ -379,6 +379,23 @@ test('v1153: Fase 3 — Marca/@ personalizavel, seletor Stories 9:16 e Asia comp
   assert.match(cfMacro, /SZSE:399001/);
 });
 
+test('v1154: Fase 4 — Panorama imagem com Asia completa (Kospi/Taiex/Xangai/Shenzhen/Hang Seng) e GitHub Actions zero Supabase', () => {
+  const pan = fs.readFileSync('src/domains/core/08-terminal-e-sazonalidade.js', 'utf8');
+  assert.match(pan, /\["Kospi",\s*imgQ\("\^KS11"\)/);
+  assert.match(pan, /\["Taiex",\s*imgQ\("\^TWII"\)/);
+  assert.match(pan, /\["Xangai",\s*imgQ\("000001\.SS"\)/);
+  assert.match(pan, /\["Shenzhen",\s*imgQ\("399001\.SZ"\)/);
+  assert.match(pan, /\["Hang Seng",\s*imgQ\("\^HSI"\)/);
+
+  const script = fs.readFileSync('scripts/publicar-boletim-auto.mjs', 'utf8');
+  const wf = fs.readFileSync('.github/workflows/boletim-automatico.yml', 'utf8');
+  assert.match(script, /research-teses-quant\.js/);
+  assert.doesNotMatch(script, /supabase\.co/i, 'Zero Supabase no disparo automatico');
+  assert.match(wf, /cron:\s*'30 10 \* \* 1-5'/);
+  assert.match(wf, /cron:\s*'0 11 \* \* 1'/);
+});
+
+
 
 
 

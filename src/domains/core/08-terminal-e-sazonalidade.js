@@ -1648,28 +1648,34 @@ function imgDesenha() {
     ),
     (A += 48 + 4 * he + 20 + 30),
     Be(
-      "Bolsas",
+      "Bolsas & Ásia",
       [
         ["Ibovespa", imgQ("^BVSP"), 0],
         ["Nikkei", imgQ("^N225"), 0],
-        ["DAX", imgQ("^GDAXI"), 0],
+        ["Kospi", imgQ("^KS11"), 0],
+        ["Taiex", imgQ("^TWII"), 0],
+        ["Xangai", imgQ("000001.SS"), 0],
+        ["Shenzhen", imgQ("399001.SZ"), 0],
       ],
       36,
       Ge,
-      3,
+      6,
     ),
     Be(
-      "Ouro e cripto",
+      "Global, ouro e cripto",
       [
+        ["Hang Seng", imgQ("^HSI"), 0],
+        ["DAX", imgQ("^GDAXI"), 0],
         ["Ouro", imgQ("GC=F"), 1],
         ["Bitcoin", imgQ("BTC-USD"), 0],
         ["Ethereum", imgQ("ETH-USD"), 2],
+        ["VIX", imgQ("^VIX"), 2],
       ],
       36 + Ge + 20,
       Ge,
-      3,
+      6,
     ),
-    (A += 48 + 3 * he + 20 + 30),
+    (A += 48 + 6 * he + 20 + 30),
     k && k.itens && k.itens.length && A < s - 150)
   ) {
     const Ce = k.itens.filter((Qe) => Qe.d1 != null).slice(0, 3);

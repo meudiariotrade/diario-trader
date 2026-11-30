@@ -1,0 +1,54 @@
+name: Boletim Automático (Bom Dia e Semanal)
+
+on:
+  schedule:
+    # 07h30 Brasília (10h30 UTC) de segunda a sexta — Bom Dia Mercado
+    - cron: '30 10 * * 1-5'
+    # 08h00 Brasília (11h00 UTC) toda segunda-feira — Boletim Semanal da Mesa Quant
+    - cron: '0 11 * * 1'
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'Tipo de boletim para gerar/enviar'
+        required: true
+        default: 'bomdia'
+        type: choice
+        options:
+          - bomdia
+          - semanal
+          - mensal
+
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Definir modo do boletim
+        id: cfg
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "modo=${{ inputs.modo }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 11 * * 1" ]; then
+            echo "modo=semanal" >> "$GITHUB_OUTPUT"
+          else
+            echo "modo=bomdia" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Gerar e publicar boletim (Cloudflare · Zero Supabase)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PUB_MARCA: ${{ vars.PUB_MARCA }}
+          PUB_ARROBA: ${{ vars.PUB_ARROBA }}
+        run: node scripts/publicar-boletim-auto.mjs --modo=${{ steps.cfg.outputs.modo }}
