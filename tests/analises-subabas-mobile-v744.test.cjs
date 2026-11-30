@@ -11,7 +11,8 @@ test('iPhone: Análises numa aba só — telas e mercado no topo, O Conselho inc
  const nav=page.locator('#an-root nav.an-subs');
  await expect(nav).toHaveCount(1);
  await expect(nav).toBeVisible();
- await expect(nav.locator('[data-an-sub]')).toHaveCount(7);
+ await expect(nav.locator('[data-an-sub]')).toHaveCount(8); // v1143: + Opções (Grade ao vivo)
+ await expect(nav.locator('[data-an-sub="opcoes"]')).toHaveText('Opções');
  const pesquisa=nav.locator('[data-an-sub="pesquisa"]');
  await expect(pesquisa).toHaveText('Conselho');
  await expect(pesquisa).toHaveAttribute('aria-label',/O Conselho — especialistas de mercado/);
@@ -50,7 +51,7 @@ test('iPhone: Análises numa aba só — telas e mercado no topo, O Conselho inc
 }));
 test('Sub-abas nao alteram telas e mantem apenas um container principal',()=>{
  const source=fs.readFileSync('src/analysis/analises.js','utf8');
- assert.match(source,/function subnav\(\)/);
+ assert.match(source,/function subnav\(forcar\)/);
  assert.match(source,/\$\{subnav\(\)\}<\/div>\$\{conselhoBar\(\)\}<header class="an-header an-conselho-hero"/);
  assert.match(source,/an-screener-switch/);
  assert.doesNotMatch(source,/\$\{subnav\(\)\}<header class="an-header"/);

@@ -39,6 +39,7 @@ test('Worker usa a Cboe pública quando não há feed configurado',()=>{
  assert.doesNotMatch(b,/if\(!t\.EWZ_OPTIONS_URL\)/);
  assert.doesNotMatch(b,/if\(!e\.EWZ_OPTIONS_URL\|\|/);
  assert.match(b,/atraso_min:e\.EWZ_OPTIONS_URL\?null:15/);
+ assert.match(b,/s=await e\(o,cb\?\{headers:n,signal:AbortSignal\.timeout\(2e4\)\}:\{redirect:"manual",/,'a Cboe responde com 307: segue o redirecionamento só dentro da Cboe');
 });
 test('navegação: grade em Research › Opções e Fluxo EWZ no Mercado',()=>{
  const an=fs.readFileSync('src/analysis/analises.js','utf8'),core=fs.readFileSync('src/domains/core/18-carteira-e-exportacoes.js','utf8'),ap=fs.readFileSync('src/domains/layers/03-apresentacao.js','utf8');
@@ -46,4 +47,15 @@ test('navegação: grade em Research › Opções e Fluxo EWZ no Mercado',()=>{
  assert.match(core,/MOD_SUB\.op=MOD_SUB\.op\.filter\(\(\[k\]\)=>k!=='grade'&&k!=='fl'\)/);
  assert.match(core,/\['mercado:fl','Fluxo EWZ'\]/);
  assert.match(ap,/opgrade: "analises"/);
+});
+test('v1144: Fluxo EWZ é subaba do Mercado ao lado de Long & Short, com rótulo curto no celular',()=>{
+ const l=fs.readFileSync('src/domains/layers/02-carteira-e-terminal.js','utf8'),css=fs.readFileSync('src/app-theme.css','utf8');
+ assert.match(l,/\["ls", "Long & Short"\],\n\s*\["fl", "Fluxo EWZ"\]/);
+ assert.match(l,/fl: ' data-curto="EWZ" aria-label="Fluxo EWZ"'/);
+ assert.match(css,/nav\.m403-primary-tabs\.m403-primary-tabs\{display:grid!important;grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
+});
+test('v1144: erro no /v1/ewz não vira laço de "Carregando" (espera 55 s ou o botão)',()=>{
+ const c=fs.readFileSync('src/domains/core/10-fiscal-e-simulacoes.js','utf8');
+ assert.match(c,/if \(FLW\.busy \|\| \(!e && Date\.now\(\) - FLW\.ts < 55e3 && \(FLW\.d \|\| FLW\.err\)\)\) return;/);
+ assert.match(c,/Fluxo de opções indisponível agora[\s\S]{0,200}data-flw-rf="1"[^>]*>Tentar de novo/);
 });
