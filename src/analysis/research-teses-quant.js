@@ -1313,8 +1313,13 @@ function renderHistoricoTrocas(lista,titulo,cur='R$'){
 
 /* ---------- ETAPA 11: UI DA CENTRAL INTELIGENTE DE TESES ---------- */
 function renderCentralTeses(manualHtml){
- const sub=lsGet(K.SUB,'geral');
- const relP=lsGet(K.REL,'semanal');
+ let sub=lsGet(K.SUB,'geral');
+ let relP=lsGet(K.REL,'semanal');
+ // v1159: se o usuário ficou salvo no antigo Bom Dia/Fechamento (movido para Mercado -> Jornal), volta para Visão Geral (6 carteiras)
+ if(sub==='rel'&&['bomdia','fechamento'].includes(relP)){
+  sub='geral';relP='semanal';
+  lsSet(K.SUB,'geral');lsSet(K.REL,'semanal');
+ }
  const mens=lsGet(K.MENSAL,null),ops=lsGet(K.OPCOES,[]);
  const fiis=lsGet(K.FIIS,null),etfs=lsGet(K.ETFS,null),us=lsGet(K.US,null);
  const tecs=lsGet(K.TEC,[]),funds=lsGet(K.FUND,[]),duplas=lsGet(K.DUPLA,[]),fwds=lsGet(K.FWD,[]),mems=lsGet(K.MEM,[]),evs=lsGet(K.EV,[]);

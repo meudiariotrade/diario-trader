@@ -9292,6 +9292,15 @@ html:root[data-v427-tema="claro"] .jrcard .jr-subtabs button.on{background:#fef3
     mask-image:none!important;
     padding-right:3px!important;
   }
+  html body #app .rtq-tabs{
+    flex-wrap:nowrap!important;
+    overflow-x:auto!important;
+    -webkit-overflow-scrolling:touch!important;
+    scrollbar-width:none!important;
+    padding:4px 2px 10px!important;
+  }
+  html body #app .rtq-tabs::-webkit-scrollbar{display:none}
+  html body #app .rtq-tabs button{flex:0 0 auto!important;white-space:nowrap!important}
 }
 
 
