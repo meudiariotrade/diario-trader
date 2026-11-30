@@ -91,7 +91,7 @@ test('v1146: Actions grava a cadeia da Cboe no KV e o Worker lê dali',async()=>
  const src=fs.readFileSync('scripts/ewz-cboe-kv-push.cjs','utf8');
  assert.doesNotMatch(src,/Referer|Origin|supabase\.co/i,'sem disfarce de navegador e sem Supabase');
  const wf=fs.readFileSync('.github/workflows/ewz-cboe-kv.yml','utf8');
- assert.match(wf,/cron: '\*\/15 13-21 \* \* 1-5'/);assert.match(wf,/secrets\.CLOUDFLARE_API_TOKEN/);
+ assert.doesNotMatch(wf,/^\s*schedule:/m,'agendamento desligado: a Cboe responde 403 também ao Actions');assert.match(wf,/workflow_dispatch/);assert.match(wf,/secrets\.CLOUDFLARE_API_TOKEN/);
  const b=fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs','utf8');
  assert.match(b,/t\.NEWS_CACHE\.get\("diario:ewz:cboe:v1","json"\)/);assert.match(b,/coletado_em:s\.coletado\|\|null/);
 });
