@@ -45,6 +45,9 @@ html[data-v427-tema=claro] .ca-root.de-editorial{--de-bg:#f6f8fa;--de-panel:#fff
 .ca-root.de-editorial .ca-btn-prim{background:#d5ad61;color:#10151f;border:1px solid #d5ad61;border-radius:8px;min-height:46px;white-space:normal!important}
 .ca-root.de-editorial .ca-continuar{color:var(--de-title);background:var(--de-panel);border-color:var(--de-gold);box-shadow:none}
 .ca-root.de-editorial .ca-continuar small{color:var(--de-gold)}
+.ca-root.de-editorial [data-cp-card-editor] summary,.ca-root.de-editorial [data-eg-result] details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.ca-root.de-editorial [data-cp-card-editor] :is(input:not([type=checkbox]),textarea,select),.ca-root.de-editorial [data-eg-result] :is(input[data-eg-ed-title],textarea[data-eg-ed-reading]){display:block;width:100%;max-width:100%;box-sizing:border-box;margin:6px 0 10px;min-height:44px;background:var(--de-bg);color:var(--de-title);border:1px solid var(--de-line);border-radius:8px;padding:10px;font-size:16px}
+.ca-root.de-editorial [data-cp-card-editor] input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:var(--de-gold)}
 .ca-root.de-editorial .ca-card label{display:block;max-width:100%;margin:8px 0;color:var(--de-text);line-height:1.5}
 .ca-root.de-editorial :is(input:not([type=checkbox]):not([type=file]),select,textarea){width:100%;max-width:100%;min-width:0;min-height:44px;box-sizing:border-box;border:1px solid var(--de-line);border-radius:8px;background:var(--de-bg);color:var(--de-text);padding:10px;font-size:16px}
 .ca-root.de-editorial input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:#a87d37}
