@@ -109,7 +109,7 @@ test('v1122: syncMesaQuant + gerarRelatorioPeriodo (semanal e mensal) consolidam
   assert.match(men.texto, /RELATÓRIO MENSAL/);
   assert.match(sem.texto, /CARTEIRA MENSAL QUANT/);
   assert.match(sem.texto, /SWING TRADE & FORWARD TEST/);
-  assert.match(sem.texto, /CARTEIRA DE OPÇÕES \(RISCO DEFINIDO\)/);
+  assert.match(sem.texto, /CARTEIRA DE OPÇÕES \(RISCO DEFINIDO/);
   assert.match(sem.texto, /Maiores quedas \(transparência\)/);
 });
 
@@ -133,3 +133,75 @@ test('v1122: renderCentralTeses exibe novas abas sem emojis e sem inline onclick
   assert.match(plus, /syncMesaQuant/);
   assert.match(css, /\.rtq-rel-pre/);
 });
+
+test('v1148: anti-duplicacao por raiz impede PETR4 e PETR3 juntas e limpa duplicadas antigas', () => {
+  localStorage.clear();
+  const base = makeSampleUniverse();
+  // Adiciona PETR3 e ITUB3 com liquidez menor que PETR4 e ITUB4
+  const comDuplicadas = [
+    ...base,
+    { ticker: 'PETR3', empresa: 'Petrobras ON', setor: 'Petroleo e Gas', preco: 41.0, justo: 52.0, nota: 3.6, roe: 24.0, roic: 18.5, pl: 5.0, pvp: 1.2, dy: 14.0, div_liq_ebitda: 0.9, margem_liq: 21, liquidez: 320e6, mm200: 9.0, mom: 15.0, rsi: 57 },
+    { ticker: 'ITUB3', empresa: 'Itau ON', setor: 'Bancos', preco: 31.0, justo: 45.0, nota: 3.4, roe: 21.5, roic: 0, pl: 8.2, pvp: 1.7, dy: 6.9, div_liq_ebitda: 0, margem_liq: 20, liquidez: 90e6, mm200: 8.0, mom: 14.0, rsi: 54 },
+  ];
+
+  const c = teses.rebalancearCarteiraMensal(comDuplicadas, { market: 'BR' });
+  const raizes = c.posicoes.map((p) => teses.raizCodigo(p.ticker));
+  assert.equal(new Set(raizes).size, raizes.length, 'Nenhuma raiz de codigo pode se repetir (ex: PETR4 + PETR3)');
+  assert.ok(c.posicoes.some((p) => p.ticker === 'PETR4'), 'Deve preferir PETR4 (mais liquida) sobre PETR3');
+  assert.ok(!c.posicoes.some((p) => p.ticker === 'PETR3'), 'PETR3 nao deve entrar junto com PETR4');
+  assert.ok(c.posicoes.every((p) => p.explicacao && p.explicacao.length > 25), 'Cada acao deve ter explicacao clara');
+  assert.ok(c.bench && typeof c.bench.alphaIbov === 'number', 'Deve calcular benchmark IBOV/CDI');
+});
+
+test('v1148: syncRadarOpcoes puxa grade real do Profit (OPG.rows) com codigos e bid/ask reais', () => {
+  localStorage.clear();
+  const base = makeSampleUniverse();
+  const futureVenc = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const opgRows = [
+    {
+      ativo: 'PETR4',
+      spot: 38.0,
+      updated_at: new Date().toISOString(),
+      series: [
+        { c: 'PETRA380', t: 'C', v: futureVenc, k: 38.0, b: 1.55, a: 1.65, ivp: 31.2 },
+        { c: 'PETRA410', t: 'C', v: futureVenc, k: 41.0, b: 0.55, a: 0.62, ivp: 29.8 },
+      ],
+    },
+  ];
+
+  const ops = teses.syncRadarOpcoes(base, { market: 'BR', opgRows });
+  const petr = ops.find((o) => o.ticker === 'PETR4');
+  assert.ok(petr, 'Deve montar trava real para PETR4');
+  assert.equal(petr.codCompra, 'PETRA380');
+  assert.equal(petr.codVenda, 'PETRA410');
+  assert.equal(petr.debito, 1.1, 'Debito real deve ser buy.a (1.65) - sell.b (0.55) = 1.10');
+  assert.equal(petr.fonte, 'Profit ao vivo');
+  assert.match(petr.explicacao, /Profit/);
+});
+
+test('v1148: renderCentralTeses separa visualmente as 3 carteiras, mostra explicacao, curva SVG e Exportar PDF', () => {
+  localStorage.clear();
+  teses.syncMesaQuant(makeSampleUniverse(), { market: 'BR' });
+
+  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('mensal'));
+  const htmlMensal = teses.renderCentralTeses('');
+  assert.match(htmlMensal, /CARTEIRA MENSAL/);
+  assert.match(htmlMensal, /Por que foi escolhida:/);
+  assert.match(htmlMensal, /Curva Comparativa \(Base 100\)/);
+  assert.match(htmlMensal, /<svg /);
+
+  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('tec'));
+  const htmlSwing = teses.renderCentralTeses('');
+  assert.match(htmlSwing, /SWING TRADE/);
+  assert.match(htmlSwing, /Por que foi escolhida:/);
+
+  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('opcoes'));
+  const htmlOps = teses.renderCentralTeses('');
+  assert.match(htmlOps, /Puxar Grade do Profit/);
+  assert.match(htmlOps, /Por que foi escolhida:/);
+
+  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('rel'));
+  const htmlRel = teses.renderCentralTeses('');
+  assert.match(htmlRel, /Exportar PDF/);
+});
+

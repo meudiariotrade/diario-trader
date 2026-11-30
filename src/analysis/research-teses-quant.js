@@ -17,7 +17,8 @@ const K={
  SUB:'diario-teses-subtab-v1083',
  MENSAL:'diario-carteira-mensal-v1122',
  OPCOES:'diario-carteira-opcoes-v1122',
- REL:'diario-relatorios-teses-v1122'
+ REL:'diario-relatorios-teses-v1122',
+ REGIME:'diario-regime-mesa-v1148'
 };
 const COST_BPS={BR:28,US:18,CRYPTO:36};
 const SLIP_BPS={BR:12,US:8,CRYPTO:18};
@@ -31,10 +32,65 @@ const normNota100=r=>{
  return n<=5?n*25:n;
 };
 const ehBanco=r=>/financ|banc|segur/i.test(String(r?.setor||r?.sector||'')+' '+String(r?.segmento||''));
-const OPCOES_LIQUIDAS=new Set(['PETR4','VALE3','BBAS3','ITUB4','B3SA3','BBDC4','WEGE3','PRIO3','VBBR3','RENT3','ABEV3','GGBR4','EMBR3','SBSP3','ELET3','SUZB3','CSNA3','LREN3','RADL3','ITSA4','BBSE3','CMIG4','CPLE6','CSAN3','CYRE3','EQTL3','HAPV3','HYPE3','JBSS3','KLBN11','MGLU3','MRFG3','MULT3','NTCO3','PETR3','PSSA3','RAIL3','RDOR3','SANB11','TIMS3','TOTS3','UGPA3','USIM5','VIVT3','ASAI3','ENGI11','FLRY3','SAPR11','GMAT3']);
+const raizCodigo=tk=>{
+ const s=String(tk||'').toUpperCase().trim();
+ const m=s.match(/^([A-Z]{4})\d{1,2}[A-Z]?$/);
+ return m?m[1]:s;
+};
+const dedupPorRaiz=list=>{
+ const byRoot=new Map();
+ for(const item of (list||[])){
+  const tk=String(item?.ticker||'').toUpperCase();
+  if(!tk)continue;
+  const rz=raizCodigo(tk);
+  const prev=byRoot.get(rz);
+  if(!prev){byRoot.set(rz,item);continue;}
+  const liqA=N(item?.liquidez??item?.liquidez_diaria_brl)||0;
+  const liqB=N(prev?.liquidez??prev?.liquidez_diaria_brl)||0;
+  const scA=N(item?.scoreMensal)??0,scB=N(prev?.scoreMensal)??0;
+  // Prefere a classe mais líquida (ex: PETR4 sobre PETR3, ITUB4 sobre ITUB3); empate vai para maior score
+  if(liqA>liqB*1.05||(Math.abs(liqA-liqB)<=liqB*0.05&&scA>scB))byRoot.set(rz,item);
+ }
+ return [...byRoot.values()];
+};
+const OPCOES_LIQUIDAS=new Set(['PETR4','VALE3','BBAS3','ITUB4','B3SA3','BBDC4','WEGE3','PRIO3','VBBR3','RENT3','ABEV3','GGBR4','EMBR3','SBSP3','ELET3','SUZB3','CSNA3','LREN3','RADL3','ITSA4','BBSE3','CMIG4','CPLE6','CSAN3','CYRE3','EQTL3','HAPV3','HYPE3','JBSS3','KLBN11','MGLU3','MRFG3','MULT3','NTCO3','PSSA3','RAIL3','RDOR3','SANB11','TIMS3','TOTS3','UGPA3','USIM5','VIVT3','ASAI3','ENGI11','FLRY3','SAPR11','GMAT3']);
 
 function lsGet(k,def){try{const raw=localStorage.getItem(k);return raw?JSON.parse(raw):def}catch{return def}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+
+let __ultCloudSave=0;
+function hidratarNuvemMesa(){
+ try{
+  const S=root.S;if(!S||!S.ax||!S.ax.mesaQuant)return false;
+  const mq=S.ax.mesaQuant;
+  const locM=lsGet(K.MENSAL,null);
+  const tsNuv=Date.parse(mq.atualizadoEm||0)||0;
+  const tsLoc=Date.parse(locM?.atualizadaEm||0)||0;
+  if(tsNuv>tsLoc&&mq.mensal&&Array.isArray(mq.mensal.posicoes)){
+   lsSet(K.MENSAL,mq.mensal);
+   if(Array.isArray(mq.opcoes))lsSet(K.OPCOES,mq.opcoes);
+   if(mq.regime)lsSet(K.REGIME,mq.regime);
+   return true;
+  }
+ }catch{}
+ return false;
+}
+function salvarNuvemMesa(forcar=false){
+ try{
+  const S=root.S;if(!S)return;
+  const now=Date.now();
+  if(!forcar&&now-__ultCloudSave<20000)return;
+  __ultCloudSave=now;
+  S.ax=S.ax||{};
+  S.ax.mesaQuant={
+   atualizadoEm:new Date().toISOString(),
+   mensal:lsGet(K.MENSAL,null),
+   opcoes:(lsGet(K.OPCOES,[])||[]).slice(0,40),
+   regime:lsGet(K.REGIME,null)
+  };
+  if(typeof root.save==='function')root.save();
+ }catch{}
+}
 
 function strategyIdOf(r,x,dir){
  if(x.minervini?.score===8&&x.vcp)return 'minervini';
@@ -464,8 +520,22 @@ function avaliarQuantAcao(r){
  if(margem!==null&&margem>0)tags.push('Margem +'+fmt(margem,0)+'%');
  if(dy!==null&&dy>=5)tags.push('DY '+fmt(dy,1)+'%');
 
+ // 6. Explicação clara em português ("Por que foi escolhida") baseada 100% em números
+ const raz=[];
+ if(margem!==null&&margem>=10)raz.push('negocia com desconto de '+fmt(margem,0)+'% frente ao valor justo estimado (R$ '+fmt(justo)+')');
+ else if(pl!==null&&pl>0&&pl<=12)raz.push('múltiplo comprimido (P/L '+fmt(pl,1)+'x'+(ev>0?', EV/EBITDA '+fmt(ev,1)+'x':'')+')');
+ if(roe!==null&&roe>=15)raz.push('alta rentabilidade sobre patrimônio (ROE '+fmt(roe,1)+'%'+(roic>=12?', ROIC '+fmt(roic,1)+'%':'')+')');
+ if(fcf!==null&&fcf>=6)raz.push('geração de caixa forte (FCF Yield '+fmt(fcf,1)+'%)');
+ else if(ml!==null&&ml>=15)raz.push('margem líquida robusta ('+fmt(ml,1)+'%)');
+ if(banco)raz.push('perfil financeiro avaliado por ROE e P/VP ('+fmt(pvp,2)+'x)');
+ else if(dl!==null&&dl<=1.5)raz.push('balanço conservador (Dív.Líq./EBITDA '+fmt(dl,2)+'x)');
+ if(dy!==null&&dy>=6)raz.push('carrego atrativo de dividendos (DY '+fmt(dy,1)+'%)');
+ if(mm200!==null&&mm200>0)raz.push('tendência primária positiva (+'+fmt(mm200,1)+'% acima da MM200)');
+ const tkU=String(r?.ticker||'').toUpperCase();
+ const explicacao='Selecionada com Saúde '+fmt(saude5,2)+'/5, Piotroski '+fscore+'/9 e Magic '+fmt(magicScore,0)+': '+(raz.slice(0,3).join('; ')||'equilíbrio entre qualidade operacional e preço')+'.';
+
  return {
-  ticker:String(r?.ticker||'').toUpperCase(),
+  ticker:tkU,raiz:raizCodigo(tkU),
   empresa:String(r?.empresa||r?.company_name||r?.ticker||''),
   setor:String(r?.setor||r?.sector||'Outros'),
   preco:R(px,2),justo:R(justo,2),margem:R(margem,1),
@@ -473,113 +543,177 @@ function avaliarQuantAcao(r){
   pl:R(pl,1),ev:R(ev,1),roe:R(roe,1),roic:R(roic,1),fcf:R(fcf,1),dy:R(dy,1),dl:R(dl,2),
   mom:R(mom,1),mm200:R(mm200,1),rsi:R(rsi,1),
   fscore,saude5,magicScore,scoreMensal,banco,
-  motivo:tags.slice(0,5).join(' · ')
+  motivo:tags.slice(0,5).join(' · '),explicacao
  };
 }
 
-/* ---------- v1122: CARTEIRA MENSAL QUANT (12 AÇÕES · PESOS IGUAIS · HISTERESE DIA 1º) ---------- */
+/* ---------- v1148: FILTRO DE REGIME DE MERCADO (BREADTH B3 + MOMENTUM) ---------- */
+function detectarRegimeMercado(rows){
+ const base=(Array.isArray(rows)?rows:[]).filter(r=>(N(r?.liquidez??r?.liquidez_diaria_brl)||0)>=3e6&&N(r?.preco??r?.price)>0);
+ if(!base.length)return {codigo:'neutro',rotulo:'Neutro / Seletivo',pctAcimaMM200:50,momMediana:0,regra:'Critério padrão de qualidade e valuation.'};
+ const comMM=base.filter(r=>N(r?.mm200??r?.dist_mm200_pct)!==null);
+ const acima=comMM.filter(r=>N(r?.mm200??r?.dist_mm200_pct)>0).length;
+ const pctAcima=comMM.length?R((acima/comMM.length)*100,1):50;
+ const moms=base.map(r=>N(r?.momentum??r?.momentum_12_1??r?.mom)).filter(v=>v!==null).sort((a,b)=>a-b);
+ const momMed=moms.length?R(moms[Math.floor(moms.length/2)],1):0;
+ let codigo='neutro',rotulo='Neutro / Seletivo',regra='Equilíbrio entre valor, qualidade e momentum.';
+ if(pctAcima>=58&&momMed>=4){
+  codigo='risco_on';rotulo='Risco On (Alta)';regra='Tendência favorável: prioridade para crescimento com qualidade + Travas de Alta.';
+ }else if(pctAcima<=38||momMed<=-6){
+  codigo='defensivo';rotulo='Defensivo (Proteção)';regra='Mercado pressionado: filtro reforçado (Saúde ≥ 3,3/5, DY e baixa dívida) + foco em Travas de Baixa (Put).';
+ }
+ const out={codigo,rotulo,pctAcimaMM200:pctAcima,momMediana:momMed,regra,em:new Date().toISOString()};
+ lsSet(K.REGIME,out);
+ return out;
+}
+
+/* ---------- v1148: CARTEIRA MENSAL QUANT (TOP 12 · SEM RAIZ DUPLICADA · BENCHMARK IBOV/CDI) ---------- */
+function atualizarCurvaBenchmark(cart,retMensal,rows){
+ const hoje=new Date().toISOString().slice(0,10);
+ const hist=Array.isArray(cart.histBench)?[...cart.histBench]:[];
+ // Referência de variação média ponderada da bolsa / IBOV para o dia
+ const liqs=(Array.isArray(rows)?rows:[]).filter(r=>N(r?.d1??r?.var_1d)!==null&&(N(r?.liquidez??r?.liquidez_diaria_brl)||0)>=10e6);
+ const ibovD1=liqs.length?liqs.reduce((s,r)=>s+(N(r?.d1??r?.var_1d)||0),0)/liqs.length:0;
+ const cdiDia=0.042; // ~10,75%–11% a.a. em dias úteis
+ if(!hist.length){
+  hist.push({d:hoje,cart:R(100*(1+(retMensal||0)/100),2),ibov:100,cdi:100});
+ }else{
+  const ult=hist[hist.length-1];
+  const valCart=R(100*(1+(retMensal||0)/100),2);
+  if(ult.d===hoje){
+   ult.cart=valCart;
+  }else{
+   hist.push({
+    d:hoje,
+    cart:valCart,
+    ibov:R(ult.ibov*(1+ibovD1/100),2),
+    cdi:R(ult.cdi*(1+cdiDia/100),2)
+   });
+  }
+ }
+ cart.histBench=hist.slice(-90);
+ const p0=cart.histBench[0],pN=cart.histBench[cart.histBench.length-1];
+ const rIbov=p0&&pN&&p0.ibov?R(((pN.ibov/p0.ibov)-1)*100,2):0;
+ const rCdi=p0&&pN&&p0.cdi?R(((pN.cdi/p0.cdi)-1)*100,2):0;
+ let pico=100,maxDd=0;
+ for(const pt of cart.histBench){if(pt.cart>pico)pico=pt.cart;const dd=((pico-pt.cart)/pico)*100;if(dd>maxDd)maxDd=dd;}
+ cart.bench={ibovPct:rIbov,cdiPct:rCdi,alphaIbov:R((retMensal||0)-rIbov,2),alphaCdi:R((retMensal||0)-rCdi,2),maxDdPct:R(maxDd,2)};
+}
+
 function rebalancearCarteiraMensal(rows,opts={}){
  if(!Array.isArray(rows)||!rows.length)return lsGet(K.MENSAL,null);
  const agora=new Date(),mesRef=agora.toISOString().slice(0,7),agoraIso=agora.toISOString();
  const atual=lsGet(K.MENSAL,null);
- const forcar=!!opts.forcar;
+ const regime=opts.regime||detectarRegimeMercado(rows);
+ // Se a carteira salva anteriormente tiver códigos da mesma raiz (ex: PETR4 + PETR3), força saneamento automático
+ const temRaizDup=atual?.posicoes?.length?(new Set(atual.posicoes.map(p=>raizCodigo(p.ticker))).size<atual.posicoes.length):false;
+ const forcar=!!opts.forcar||temRaizDup;
+ const minSaude=regime.codigo==='defensivo'?3.2:2.7;
 
- const avaliados=rows.map(avaliarQuantAcao).filter(a=>
-  a.ticker&&a.preco>0&&a.liquidez>=1e6&&a.pl>0&&a.pl<=35&&a.saude5>=2.7&&(a.banco||a.dl===null||a.dl<=3.8)
- ).sort((a,b)=>b.scoreMensal-a.scoreMensal);
+ // Deduplica por raiz (4 letras) ANTES de ranquear — nunca entra PETR4 e PETR3 juntas
+ const avaliadosBruto=dedupPorRaiz(rows.map(avaliarQuantAcao)).filter(a=>
+  a.ticker&&a.preco>0&&a.liquidez>=1e6&&a.pl>0&&a.pl<=35&&a.saude5>=minSaude&&(a.banco||a.dl===null||a.dl<=3.8)
+ );
+ // No regime defensivo, dá bônus a DY e baixa dívida no ordenamento
+ const avaliados=avaliadosBruto.sort((a,b)=>{
+  const bonus=x=>regime.codigo==='defensivo'?((x.dy||0)*0.6+(x.saude5>=3.8?4:0)):0;
+  return (b.scoreMensal+bonus(b))-(a.scoreMensal+bonus(a));
+ });
  const mapaAtual=new Map(avaliados.map((a,idx)=>[a.ticker,{...a,rank:idx+1}]));
  const mapaBruto=new Map(rows.map(r=>[String(r?.ticker||'').toUpperCase(),N(r?.preco??r?.price)]));
 
- // Se já existe carteira neste mês e não foi pedido rebalanceamento forçado: apenas atualiza cotações ao vivo
+ // Se já existe carteira neste mês, sem raízes duplicadas e sem forçar: apenas atualiza cotações, explicações e benchmark
  if(atual&&atual.mesRef===mesRef&&atual.posicoes?.length&&!forcar){
-  let ch=false;
   for(const p of atual.posicoes){
    const px=mapaBruto.get(p.ticker)??mapaAtual.get(p.ticker)?.preco;
-   if(px>0&&px!==p.precoAtual){
-    p.precoAtual=R(px,2);
-    p.retornoPct=R(((px/p.precoEntrada)-1)*100,2);
-    ch=true;
-   }
+   const av=mapaAtual.get(p.ticker);
+   if(px>0){p.precoAtual=R(px,2);p.retornoPct=R(((px/p.precoEntrada)-1)*100,2);}
+   if(av&&!p.explicacao)p.explicacao=av.explicacao;
   }
+  const retM=R(atual.posicoes.reduce((s,p)=>s+(p.retornoPct||0),0)/atual.posicoes.length,2);
+  atualizarCurvaBenchmark(atual,retM,rows);
+  atual.regime=regime.codigo;
   atual.atualizadaEm=agoraIso;
-  if(ch)lsSet(K.MENSAL,atual);
+  lsSet(K.MENSAL,atual);
   return atual;
  }
 
- // Montagem da 1ª carteira ou Rebalanceamento mensal com Histerese (entra Top 12, sai apenas se < Top 25 ou saúde < 2.5)
- const alvoN=12,maxSetor=3;
- const escolhidas=[],setorCnt={};
+ // Montagem da 1ª carteira ou Rebalanceamento mensal com Histerese + 1 ação por raiz de código + máx. 3 por setor
+ const alvoN=opts.topN||12,maxSetor=opts.maxSetor||3;
+ const escolhidas=[],setorCnt={},raizesUsadas=new Set();
  const hist=Array.isArray(atual?.historico)?[...atual.historico]:[];
  const logRebal=Array.isArray(atual?.rebalanceamentos)?[...atual.rebalanceamentos]:[];
 
- // 1) Preservar posições já existentes que continuam saudáveis e no Top 25 (histerese anti-giro)
+ // 1) Preservar posições existentes saudáveis, no Top 25 e sem duplicar raiz
  if(atual?.posicoes?.length){
   for(const p of atual.posicoes){
+   const rz=raizCodigo(p.ticker);
    const av=mapaAtual.get(p.ticker);
    const px=mapaBruto.get(p.ticker)??av?.preco??p.precoAtual??p.precoEntrada;
    const ret=R(((px/p.precoEntrada)-1)*100,2);
-   if(av&&av.rank<=25&&av.saude5>=2.5&&(setorCnt[av.setor]||0)<maxSetor&&escolhidas.length<alvoN){
+   if(!raizesUsadas.has(rz)&&av&&av.rank<=25&&av.saude5>=2.5&&(setorCnt[av.setor]||0)<maxSetor&&escolhidas.length<alvoN){
+    raizesUsadas.add(rz);
     setorCnt[av.setor]=(setorCnt[av.setor]||0)+1;
-    escolhidas.push({...p,precoAtual:R(px,2),retornoPct:ret,saude5:av.saude5,fscore:av.fscore,scoreMensal:av.scoreMensal,motivo:av.motivo,mantida:true});
+    escolhidas.push({...p,raiz:rz,precoAtual:R(px,2),retornoPct:ret,saude5:av.saude5,fscore:av.fscore,scoreMensal:av.scoreMensal,motivo:av.motivo,explicacao:av.explicacao,mantida:true});
    }else{
-    hist.unshift({ticker:p.ticker,empresa:p.empresa,entradaEm:p.entradaEm,saidaEm:agoraIso,precoEntrada:p.precoEntrada,precoSaida:R(px,2),retornoPct:R(ret-0.4,2),motivoSaida:av?'Saiu do Top 25 (rank #'+av.rank+') ou saúde '+fmt(av.saude5,1)+'/5':'Fora dos critérios de liquidez/fundamentos'});
+    const mot=raizesUsadas.has(rz)?'Removida por duplicidade de código-raiz ('+rz+')':av?'Saiu do Top 25 (rank #'+av.rank+') ou saúde '+fmt(av.saude5,1)+'/5':'Fora dos critérios de liquidez/fundamentos';
+    hist.unshift({ticker:p.ticker,empresa:p.empresa,entradaEm:p.entradaEm,saidaEm:agoraIso,precoEntrada:p.precoEntrada,precoSaida:R(px,2),retornoPct:R(ret-0.4,2),motivoSaida:mot});
    }
   }
  }
 
- // 2) Preencher vagas abertas com as melhores do ranking (máx. 3 por setor)
- const jaTem=new Set(escolhidas.map(x=>x.ticker));
+ // 2) Preencher vagas abertas com melhores do ranking (1 por raiz, máx. 3 por setor)
  const entradasNovas=[];
  for(const av of avaliados){
   if(escolhidas.length>=alvoN)break;
-  if(jaTem.has(av.ticker))continue;
+  if(raizesUsadas.has(av.raiz))continue;
   if((setorCnt[av.setor]||0)>=maxSetor)continue;
+  raizesUsadas.add(av.raiz);
   setorCnt[av.setor]=(setorCnt[av.setor]||0)+1;
-  jaTem.add(av.ticker);
-  const pos={
-   ticker:av.ticker,empresa:av.empresa,setor:av.setor,
+  escolhidas.push({
+   ticker:av.ticker,raiz:av.raiz,empresa:av.empresa,setor:av.setor,
    entradaEm:agoraIso,mesEntrada:mesRef,
    precoEntrada:av.preco,precoAtual:av.preco,retornoPct:0,
    justo:av.justo,margem:av.margem,saude5:av.saude5,fscore:av.fscore,
-   magicScore:av.magicScore,scoreMensal:av.scoreMensal,motivo:av.motivo,mantida:false
-  };
-  escolhidas.push(pos);
+   magicScore:av.magicScore,scoreMensal:av.scoreMensal,motivo:av.motivo,explicacao:av.explicacao,mantida:false
+  });
   entradasNovas.push(av.ticker);
  }
 
- logRebal.unshift({mes:mesRef,em:agoraIso,entradas:entradasNovas,total:escolhidas.length});
+ logRebal.unshift({mes:mesRef,em:agoraIso,entradas:entradasNovas,total:escolhidas.length,regime:regime.codigo});
  const nova={
-  mesRef,criadaEm:atual?.criadaEm||agoraIso,atualizadaEm:agoraIso,
-  posicoes:escolhidas,historico:hist.slice(0,120),rebalanceamentos:logRebal.slice(0,36)
+  mesRef,criadaEm:atual?.criadaEm||agoraIso,atualizadaEm:agoraIso,regime:regime.codigo,
+  posicoes:escolhidas,historico:hist.slice(0,120),rebalanceamentos:logRebal.slice(0,36),
+  histBench:Array.isArray(atual?.histBench)?atual.histBench:[]
  };
+ const retTot=escolhidas.length?R(escolhidas.reduce((s,p)=>s+(p.retornoPct||0),0)/escolhidas.length,2):0;
+ atualizarCurvaBenchmark(nova,retTot,rows);
  lsSet(K.MENSAL,nova);
  if(entradasNovas.length){
   pushAureaEvent({
    tipo:'carteira_mensal',ticker:entradasNovas[0],teseId:'mensal-'+mesRef,
-   titulo:'Carteira Mensal Quant ('+mesRef+') montada com '+escolhidas.length+' ações',
+   titulo:'Carteira Mensal Quant ('+mesRef+') montada com '+escolhidas.length+' ações únicas',
    detalhe:'Entradas: '+entradasNovas.slice(0,6).join(', ')+(entradasNovas.length>6?' (+'+(entradasNovas.length-6)+')':'')+'.'
   });
  }
  return nova;
 }
 
-/* ---------- v1122: SWING TRADE AUTOMÁTICO (PELA BASE DO SCREENER QUANDO HÁ CONFLUÊNCIA) ---------- */
+/* ---------- v1148: SWING TRADE AUTOMÁTICO (1 POR RAIZ + EXPLICAÇÃO CLARA) ---------- */
 function syncSwingOportunidades(rows,opts={}){
  if(!Array.isArray(rows)||!rows.length)return {criadas:0};
  const mkt=String(opts.market||'BR').toUpperCase(),agora=new Date().toISOString();
- const tecs=lsGet(K.TEC,[]),fwds=lsGet(K.FWD,[]);
+ const tecs=lsGet(K.TEC,[]);
  const ativasHoje=tecs.filter(t=>t.status==='ativa');
  let criadas=0;
 
- // Atualiza cotações das teses ativas com os preços atuais do snapshot
  const pxMap=new Map(rows.map(r=>[String(r?.ticker||'').toUpperCase(),N(r?.preco??r?.price)]));
  for(const t of ativasHoje){
   const px=pxMap.get(t.ticker);
   if(px>0)monitorWithQuote(t.ticker,{c:px,h:px,l:px,o:px});
  }
 
- // Candidatas de Swing Trade (Momentum positivo + acima MM200 + RSI em zona de retomada 42–68 + Saúde ≥ 3.0 + Liquidez ≥ 3M)
- const cands=rows.map(avaliarQuantAcao).filter(a=>
+ const cands=dedupPorRaiz(rows.map(avaliarQuantAcao)).filter(a=>
   a.ticker&&a.preco>0&&a.liquidez>=3e6&&a.saude5>=2.9&&
   a.mm200!==null&&a.mm200>0&&a.mm200<22&&
   a.mom!==null&&a.mom>=4&&
@@ -587,23 +721,26 @@ function syncSwingOportunidades(rows,opts={}){
  ).sort((a,b)=>b.scoreMensal-a.scoreMensal).slice(0,8);
 
  const tecs2=lsGet(K.TEC,[]),fwds2=lsGet(K.FWD,[]);
+ const raizesAtivas=new Set(tecs2.filter(t=>t.status==='ativa').map(t=>raizCodigo(t.ticker)));
  for(const a of cands){
   const dedupKey=a.ticker+'|dupla|buy|1d';
-  if(tecs2.some(t=>t.dedup===dedupKey&&t.status==='ativa'))continue;
+  if(raizesAtivas.has(a.raiz)||tecs2.some(t=>t.dedup===dedupKey&&t.status==='ativa'))continue;
+  raizesAtivas.add(a.raiz);
   const entry=a.preco;
   const stop=R(entry*0.93,2);
   const t1=R(entry*1.12,2);
   const t2=R(Math.max(entry*1.18,a.justo&&a.justo>entry*1.12?Math.min(a.justo,entry*1.30):entry*1.18),2);
   const rr=R((t2-entry)/(entry-stop),2);
+  const explicacao='Entrada de Swing Trade em tendência primária de alta (+'+fmt(a.mm200,1)+'% acima da MM200) com momentum de +'+fmt(a.mom,1)+'%'+(a.rsi!==null?', RSI em '+fmt(a.rsi,0)+' (sem sobrecompra)':'')+', Saúde '+fmt(a.saude5,2)+'/5 e Risco/Retorno de '+fmt(rr,2)+'x até o alvo de R$ '+fmt(t2)+'.';
   const id='swg-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);
   const tese={
    id,tipo:'tecnica',dedup:dedupKey,status:'ativa',simulada:true,
-   ticker:a.ticker,market:mkt,tf:'1d',estrategia:'dupla',dir:'buy',
+   ticker:a.ticker,raiz:a.raiz,market:mkt,tf:'1d',estrategia:'dupla',dir:'buy',
    criadaEm:agora,expiraEm:new Date(Date.now()+25*86400000).toISOString(),validadeDias:25,
    cotacaoConfirmacao:entry,cotacaoAtual:entry,
    originais:{entrada:entry,gatilho:entry,stop,alvos:[t1,t2],rr,nota:R(a.scoreMensal/10,1),costBps:28,slipBps:12},
    confluencias:['Acima MM200 (+'+fmt(a.mm200,1)+'%)','Momentum +'+fmt(a.mom,1)+'%',a.rsi!==null?'RSI '+fmt(a.rsi,0):'Fluxo alinhado','Saúde '+fmt(a.saude5,1)+'/5'],
-   estrutura:'Tendência primária de alta · Retomada Swing',
+   estrutura:'Tendência primária de alta · Retomada Swing',explicacao,
    sparkline:[],ajustes:[],mfeR:0,maeR:0,resultadoR:null,motivoEncerramento:null,encerradaEm:null
   };
   tecs2.unshift(tese);
@@ -621,12 +758,11 @@ function syncSwingOportunidades(rows,opts={}){
  return {criadas};
 }
 
-/* ---------- v1122: CARTEIRA & RADAR DE OPÇÕES (RISCO DEFINIDO · ZERO VENDA DESCOBERTA) ---------- */
+/* ---------- v1148: CARTEIRA & RADAR DE OPÇÕES (PUXA GRADE REAL DO PROFIT OPG.rows + FALLBACK) ---------- */
 function proximoVencimentoOpcoes(){
  const d=new Date();
  let y=d.getFullYear(),m=d.getMonth()+1;
  if(m>11){m=0;y++}
- // 3ª sexta-feira do mês seguinte (padrão B3)
  let fridays=0;
  for(let day=1;day<=28;day++){
   const dt=new Date(y,m,day);
@@ -637,69 +773,168 @@ function proximoVencimentoOpcoes(){
 function passoStrike(px){return px>=50?1:px>=15?0.5:0.25}
 function roundStrike(px){const s=passoStrike(px);return R(Math.round(px/s)*s,2)}
 
+function montarTravaProfit(opgRow,tipo){
+ if(!opgRow||!Array.isArray(opgRow.series)||!(Number(opgRow.spot)>0))return null;
+ const spot=Number(opgRow.spot);
+ const today=new Date().toISOString().slice(0,10);
+ const tp=tipo==='alta'?'C':'P';
+ const validas=opgRow.series.filter(s=>
+  s&&s.t===tp&&typeof s.v==='string'&&s.v>today&&
+  Number(s.k)>0&&Number(s.b)>0&&Number(s.a)>=Number(s.b)&&
+  (Number(s.a)-Number(s.b))/((Number(s.a)+Number(s.b))/2)<=0.35
+ );
+ if(validas.length<2)return null;
+ // Agrupa por vencimento e escolhe vencimento ideal (15 a 65 dias) ou o mais próximo disponível
+ const byVenc=new Map();
+ for(const s of validas){if(!byVenc.has(s.v))byVenc.set(s.v,[]);byVenc.get(s.v).push(s);}
+ const vencs=[...byVenc.keys()].sort((a,b)=>{
+  const da=(Date.parse(a)-Date.now())/86400000,db=(Date.parse(b)-Date.now())/86400000;
+  const sc=d=>(d>=15&&d<=65)?Math.abs(d-32):Math.abs(d-32)+100;
+  return sc(da)-sc(db);
+ });
+ let melhor=null;
+ for(const v of vencs.slice(0,3)){
+  const arr=byVenc.get(v).sort((a,b)=>Math.abs(a.k-spot)-Math.abs(b.k-spot)).slice(0,20);
+  for(const buy of arr){
+   for(const sell of arr){
+    if(buy.c===sell.c)continue;
+    if(tipo==='alta'?(buy.k>=sell.k||buy.k<spot*0.95||buy.k>spot*1.05||sell.k>spot*1.16):(buy.k<=sell.k||buy.k>spot*1.05||buy.k<spot*0.95||sell.k<spot*0.84))continue;
+    const largura=R(Math.abs(sell.k-buy.k),2);
+    const debito=R(Number(buy.a)-Number(sell.b),2);
+    if(!(debito>0.03)||!(largura>debito))continue;
+    const ganhoMax=R(largura-debito,2);
+    const payoff=R(ganhoMax/debito,2);
+    if(payoff<1.0||payoff>8.0)continue;
+    const be=tipo==='alta'?R(buy.k+debito,2):R(buy.k-debito,2);
+    const spRel=(buy.a-buy.b)/((buy.a+buy.b)/2)+(sell.a-sell.b)/((sell.a+sell.b)/2);
+    const score=payoff*10-spRel*8-Math.abs(buy.k-spot)/spot*20;
+    if(!melhor||score>melhor.score){
+     const ageMin=opgRow.updated_at?(Date.now()-Date.parse(opgRow.updated_at))/60000:999;
+     melhor={
+      score,spot:R(spot,2),vencimento:v,
+      codCompra:String(buy.c),codVenda:String(sell.c),
+      strikeCompra:R(buy.k,2),strikeVenda:R(sell.k,2),
+      premioCompra:R(buy.a,2),premioVenda:R(sell.b,2),
+      ivCompra:Number(buy.ivp)>0?R(Number(buy.ivp)>3?Number(buy.ivp):Number(buy.ivp)*100,1):null,
+      largura,debito,riscoMax:debito,ganhoMax,breakeven:be,payoff,
+      fonte:ageMin<=15?'Profit ao vivo':'Profit · fechamento',
+      profitUpdatedAt:opgRow.updated_at||null
+     };
+    }
+   }
+  }
+ }
+ return melhor;
+}
+
 function syncRadarOpcoes(rows,opts={}){
  if(!Array.isArray(rows)||!rows.length)return lsGet(K.OPCOES,[]);
- const agora=new Date().toISOString(),venc=proximoVencimentoOpcoes();
+ const agora=new Date().toISOString(),vencFallback=proximoVencimentoOpcoes();
  const ops=lsGet(K.OPCOES,[]);
+ const regime=opts.regime||lsGet(K.REGIME,null)||{codigo:'neutro'};
+ const opgRows=Array.isArray(opts.opgRows)?opts.opgRows:(typeof root.OPG!=='undefined'&&Array.isArray(root.OPG.rows)?root.OPG.rows:[]);
+ const opgMap=new Map(opgRows.filter(r=>r&&r.ativo).map(r=>[String(r.ativo).toUpperCase(),r]));
  const pxMap=new Map(rows.map(r=>[String(r?.ticker||'').toUpperCase(),N(r?.preco??r?.price)]));
 
- // 1) Atualizar marcação simulada das estruturas abertas pelo preço do subjacente
+ // 1) Atualizar marcação das estruturas abertas (prefere Bid/Ask real do Profit quando disponível)
  for(const o of ops){
-  const px=pxMap.get(o.ticker);
+  const opgRow=opgMap.get(o.ticker);
+  const px=opgRow&&Number(opgRow.spot)>0?Number(opgRow.spot):pxMap.get(o.ticker);
   if(!(px>0))continue;
   o.spotAtual=R(px,2);
   if(o.status!=='ativa')continue;
-  const intr=o.estrutura==='Trava de Alta (Call)'
-   ?Math.max(0,Math.min(o.largura,px-o.strikeCompra))
-   :o.estrutura==='Trava de Baixa (Put)'
-   ?Math.max(0,Math.min(o.largura,o.strikeCompra-px))
-   :Math.max(0,px-o.spotEntrada);
-  if(o.debito>0){
-   const valEst=o.estrutura==='Collar Protetor'?o.debito+(px-o.spotEntrada):Math.max(0,intr*0.85+(o.debito*0.25));
+  let marcouProfit=false;
+  if(opgRow&&Array.isArray(opgRow.series)&&o.codCompra&&o.codVenda&&o.debito>0){
+   const sC=opgRow.series.find(s=>s.c===o.codCompra);
+   const sV=opgRow.series.find(s=>s.c===o.codVenda);
+   if(sC&&sV&&Number(sC.b)>0&&Number(sV.a)>0){
+    const valLiq=Math.max(0,Number(sC.b)-Number(sV.a));
+    o.retornoPct=R(((valLiq/o.debito)-1)*100,1);
+    o.fonte='Profit ao vivo';
+    marcouProfit=true;
+   }
+  }
+  if(!marcouProfit&&o.debito>0){
+   const intr=o.estrutura==='Trava de Alta (Call)'
+    ?Math.max(0,Math.min(o.largura,px-o.strikeCompra))
+    :Math.max(0,Math.min(o.largura,o.strikeCompra-px));
+   const valEst=Math.max(0,intr*0.85+(o.debito*0.25));
    o.retornoPct=R(((valEst/o.debito)-1)*100,1);
   }
   if(Date.parse(o.vencimento)<=Date.now()){
    o.status='encerrada';
-   const payoffFinal=o.estrutura==='Collar Protetor'?Math.max(-o.riscoMax,Math.min(o.ganhoMax,px-o.spotEntrada)):(intr-o.debito);
-   o.retornoPct=o.riscoMax>0?R((payoffFinal/o.riscoMax)*100,1):0;
+   const intr=o.estrutura==='Trava de Alta (Call)'
+    ?Math.max(0,Math.min(o.largura,px-o.strikeCompra))
+    :Math.max(0,Math.min(o.largura,o.strikeCompra-px));
+   o.retornoPct=o.riscoMax>0?R(((intr-o.debito)/o.riscoMax)*100,1):0;
    o.encerradaEm=agora;
   }
  }
 
- // 2) Selecionar novas oportunidades em ativos líquidos de opções (risco estritamente definido)
- const elegiveis=rows.map(avaliarQuantAcao).filter(a=>
-  a.preco>=5&&(OPCOES_LIQUIDAS.has(a.ticker)||a.liquidez>=15e6)&&a.saude5>=2.5
+ // 2) Selecionar oportunidades únicas por raiz (prioriza papéis presentes na grade do Profit!)
+ const elegiveis=dedupPorRaiz(rows.map(avaliarQuantAcao)).filter(a=>
+  a.preco>=5&&(opgMap.has(a.ticker)||OPCOES_LIQUIDAS.has(a.ticker)||a.liquidez>=15e6)&&a.saude5>=2.4
  );
- const altas=elegiveis.filter(a=>a.saude5>=3.1&&(a.mm200===null||a.mm200>-3)&&(a.mom===null||a.mom>=0)).sort((a,b)=>b.scoreMensal-a.scoreMensal).slice(0,4);
- const baixas=elegiveis.filter(a=>a.mm200!==null&&a.mm200<-6&&a.mom!==null&&a.mom<-8).sort((a,b)=>a.scoreMensal-b.scoreMensal).slice(0,2);
+ const rankComProfit=(a,b)=>((opgMap.has(b.ticker)?15:0)+b.scoreMensal)-((opgMap.has(a.ticker)?15:0)+a.scoreMensal);
+ const nAltas=regime.codigo==='defensivo'?2:4;
+ const nBaixas=regime.codigo==='defensivo'?4:2;
+ const altas=elegiveis.filter(a=>a.saude5>=3.1&&(a.mm200===null||a.mm200>-3)&&(a.mom===null||a.mom>=0)).sort(rankComProfit).slice(0,nAltas);
+ const baixas=elegiveis.filter(a=>a.mm200!==null&&a.mm200<-6&&a.mom!==null&&a.mom<-8).sort((a,b)=>(opgMap.has(b.ticker)?-15:0)+a.scoreMensal-((opgMap.has(a.ticker)?-15:0)+b.scoreMensal)).slice(0,nBaixas);
 
+ const raizesOpsAtivas=new Set(ops.filter(x=>x.status==='ativa').map(x=>raizCodigo(x.ticker)+'|'+x.direcao));
  const criarEstrutura=(a,tipo)=>{
+  const opgRow=opgMap.get(a.ticker);
+  const real=montarTravaProfit(opgRow,tipo);
+  const venc=real?real.vencimento:vencFallback;
   const dedup=a.ticker+'|'+tipo+'|'+venc;
-  if(ops.some(x=>x.dedup===dedup))return;
+  if(ops.some(x=>x.dedup===dedup)||raizesOpsAtivas.has(a.raiz+'|'+tipo))return;
+  raizesOpsAtivas.add(a.raiz+'|'+tipo);
+
+  if(real){
+   const est=tipo==='alta'?'Trava de Alta (Call)':'Trava de Baixa (Put)';
+   const explicacao='Montada com prêmios reais da grade do seu Profit ('+real.codCompra+' a R$ '+fmt(real.premioCompra)+' / '+real.codVenda+' a R$ '+fmt(real.premioVenda)+'). Risco máximo travado em R$ '+fmt(real.riscoMax)+' para ganho potencial de R$ '+fmt(real.ganhoMax)+' (payoff '+fmt(real.payoff,2)+'x)'+(real.ivCompra?' · IV '+fmt(real.ivCompra,1)+'%':'')+'. '+a.motivo+'.';
+   ops.unshift({
+    id:'opc-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,5),dedup,
+    ticker:a.ticker,raiz:a.raiz,empresa:a.empresa,estrutura:est,direcao:tipo,status:'ativa',simulada:true,
+    fonte:real.fonte,codCompra:real.codCompra,codVenda:real.codVenda,ivCompra:real.ivCompra,
+    criadaEm:agora,vencimento:venc,spotEntrada:real.spot,spotAtual:real.spot,
+    strikeCompra:real.strikeCompra,strikeVenda:real.strikeVenda,largura:real.largura,
+    debito:real.debito,riscoMax:real.riscoMax,ganhoMax:real.ganhoMax,breakeven:real.breakeven,
+    payoff:real.payoff,retornoPct:0,
+    tese:'Compra '+real.codCompra+' (K '+fmt(real.strikeCompra)+') / Venda '+real.codVenda+' (K '+fmt(real.strikeVenda)+')',
+    explicacao
+   });
+   return;
+  }
+
   const step=passoStrike(a.preco);
   if(tipo==='alta'){
    const k1=roundStrike(a.preco),k2=roundStrike(a.preco+Math.max(step*2,a.preco*0.06));
    const largura=R(k2-k1,2);if(!(largura>0))return;
-   const debito=R(largura*0.38,2),ganhoMax=R(largura-debito,2),be=R(k1+debito,2);
+   const debito=R(largura*0.38,2),ganhoMax=R(largura-debito,2),be=R(k1+debito,2),payoff=R(ganhoMax/debito,2);
    ops.unshift({
     id:'opc-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,5),dedup,
-    ticker:a.ticker,empresa:a.empresa,estrutura:'Trava de Alta (Call)',direcao:'alta',status:'ativa',simulada:true,
+    ticker:a.ticker,raiz:a.raiz,empresa:a.empresa,estrutura:'Trava de Alta (Call)',direcao:'alta',status:'ativa',simulada:true,
+    fonte:'Estimativa (conecte Profit)',codCompra:null,codVenda:null,ivCompra:null,
     criadaEm:agora,vencimento:venc,spotEntrada:a.preco,spotAtual:a.preco,
     strikeCompra:k1,strikeVenda:k2,largura,debito,riscoMax:debito,ganhoMax,breakeven:be,
-    payoff:R(ganhoMax/debito,2),retornoPct:0,
-    tese:'Compra Call '+fmt(k1)+' / Venda Call '+fmt(k2)+' · '+a.motivo
+    payoff,retornoPct:0,
+    tese:'Compra Call K '+fmt(k1)+' / Venda Call K '+fmt(k2),
+    explicacao:'Trava de Alta de risco definido escolhida pela confluência de Saúde '+fmt(a.saude5,2)+'/5 e tendência positiva. Risco máximo travado em R$ '+fmt(debito)+' para payoff estimado de '+fmt(payoff,2)+'x acima de R$ '+fmt(be)+' (abra a Grade do Profit para prêmios exatos de tela).'
    });
   }else{
    const k1=roundStrike(a.preco),k2=roundStrike(a.preco-Math.max(step*2,a.preco*0.06));
    const largura=R(k1-k2,2);if(!(largura>0))return;
-   const debito=R(largura*0.38,2),ganhoMax=R(largura-debito,2),be=R(k1-debito,2);
+   const debito=R(largura*0.38,2),ganhoMax=R(largura-debito,2),be=R(k1-debito,2),payoff=R(ganhoMax/debito,2);
    ops.unshift({
     id:'opc-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,5),dedup,
-    ticker:a.ticker,empresa:a.empresa,estrutura:'Trava de Baixa (Put)',direcao:'baixa',status:'ativa',simulada:true,
+    ticker:a.ticker,raiz:a.raiz,empresa:a.empresa,estrutura:'Trava de Baixa (Put)',direcao:'baixa',status:'ativa',simulada:true,
+    fonte:'Estimativa (conecte Profit)',codCompra:null,codVenda:null,ivCompra:null,
     criadaEm:agora,vencimento:venc,spotEntrada:a.preco,spotAtual:a.preco,
     strikeCompra:k1,strikeVenda:k2,largura,debito,riscoMax:debito,ganhoMax,breakeven:be,
-    payoff:R(ganhoMax/debito,2),retornoPct:0,
-    tese:'Compra Put '+fmt(k1)+' / Venda Put '+fmt(k2)+' · Abaixo MM200 ('+fmt(a.mm200,1)+'%) · Mom '+fmt(a.mom,1)+'%'
+    payoff,retornoPct:0,
+    tese:'Compra Put K '+fmt(k1)+' / Venda Put K '+fmt(k2),
+    explicacao:'Trava de Baixa (proteção/tendência de queda) escolhida por negociar '+fmt(a.mm200,1)+'% abaixo da MM200 com momentum '+fmt(a.mom,1)+'%. Risco limitado ao débito de R$ '+fmt(debito)+' com breakeven em R$ '+fmt(be)+'.'
    });
   }
  };
@@ -710,50 +945,89 @@ function syncRadarOpcoes(rows,opts={}){
  return ops;
 }
 
-/* ---------- v1122: RELATÓRIO SEMANAL E MENSAL CONSOLIDADO ---------- */
+/* ---------- v1148: RELATÓRIO SEMANAL E MENSAL CONSOLIDADO ---------- */
 function gerarRelatorioPeriodo(periodo='semanal'){
  const dias=periodo==='mensal'?30:7;
  const corte=Date.now()-dias*86400000;
  const mens=lsGet(K.MENSAL,null),fwds=lsGet(K.FWD,[]),ops=lsGet(K.OPCOES,[]),funds=lsGet(K.FUND,[]);
+ const regime=lsGet(K.REGIME,null);
  const posM=mens?.posicoes||[];
  const retMensal=posM.length?R(posM.reduce((s,p)=>s+(p.retornoPct||0),0)/posM.length,2):0;
  const ordM=[...posM].sort((a,b)=>(b.retornoPct||0)-(a.retornoPct||0));
  const melhores=ordM.slice(0,3),piores=ordM.slice(-3).reverse();
+ const bench=mens?.bench||{ibovPct:0,cdiPct:0,alphaIbov:retMensal,alphaCdi:retMensal,maxDdPct:0};
 
  const fwdPer=fwds.filter(f=>Date.parse(f.abertaEm||0)>=corte||Date.parse(f.encerradaEm||0)>=corte);
  const metSwing=calcularMetricasForward(fwdPer.length?fwdPer:fwds);
  const opsAtv=ops.filter(o=>o.status==='ativa'),opsEnc=ops.filter(o=>o.status==='encerrada');
+ const opsProfit=ops.filter(o=>String(o.fonte||'').startsWith('Profit')).length;
  const retOps=ops.length?R(ops.reduce((s,o)=>s+(o.retornoPct||0),0)/ops.length,2):0;
  const dataStr=new Date().toLocaleDateString('pt-BR');
 
  const texto=[
   'DIÁRIO TRADER · RELATÓRIO '+(periodo==='mensal'?'MENSAL':'SEMANAL')+' DA MESA QUANT ('+dataStr+')',
   '==================================================',
-  '1) CARTEIRA MENSAL QUANT ('+(mens?.mesRef||'—')+' · '+posM.length+' ações · pesos iguais)',
-  '   Retorno acumulado: '+(retMensal>=0?'+':'')+fmt(retMensal,2)+'%',
+  'REGIME DE MERCADO: '+(regime?.rotulo||'Neutro / Seletivo')+(regime?' ('+fmt(regime.pctAcimaMM200,0)+'% acima MM200 · Mom mediano '+fmt(regime.momMediana,1)+'%)':''),
+  '1) CARTEIRA MENSAL QUANT ('+(mens?.mesRef||'—')+' · '+posM.length+' ações únicas · pesos iguais)',
+  '   Retorno acumulado: '+(retMensal>=0?'+':'')+fmt(retMensal,2)+'% | IBOV: '+(bench.ibovPct>=0?'+':'')+fmt(bench.ibovPct,2)+'% | CDI: +'+fmt(bench.cdiPct,2)+'%',
+  '   Alpha vs IBOV: '+(bench.alphaIbov>=0?'+':'')+fmt(bench.alphaIbov,2)+'pp | Max DD: '+fmt(bench.maxDdPct,2)+'%',
   '   Destaques de alta: '+(melhores.map(x=>x.ticker+' ('+(x.retornoPct>=0?'+':'')+fmt(x.retornoPct,1)+'%)').join(', ')||'—'),
   '   Maiores quedas (transparência): '+(piores.map(x=>x.ticker+' ('+(x.retornoPct>=0?'+':'')+fmt(x.retornoPct,1)+'%)').join(', ')||'—'),
   '2) SWING TRADE & FORWARD TEST',
   '   Sinais: '+metSwing.total+' ('+metSwing.abertas+' abertos · '+metSwing.encerradas+' encerrados)',
   '   Acerto: '+(metSwing.winRate!=null?fmt(metSwing.winRate,1)+'%':'N/D')+' · Expectativa: '+(metSwing.expectancyR!=null?fmt(metSwing.expectancyR,2)+'R':'N/D')+' · Profit Factor: '+(metSwing.profitFactor!=null?fmt(metSwing.profitFactor,2):'N/D'),
-  '3) CARTEIRA DE OPÇÕES (RISCO DEFINIDO)',
-  '   Estruturas: '+opsAtv.length+' ativas · '+opsEnc.length+' encerradas · Retorno médio est.: '+(retOps>=0?'+':'')+fmt(retOps,1)+'%',
+  '3) CARTEIRA DE OPÇÕES (RISCO DEFINIDO · '+opsProfit+' c/ grade Profit)',
+  '   Estruturas: '+opsAtv.length+' ativas · '+opsEnc.length+' encerradas · Retorno médio: '+(retOps>=0?'+':'')+fmt(retOps,1)+'%',
   '4) TESES FUNDAMENTALISTAS MONITORADAS: '+funds.length+' ativa(s)',
   'Observação: ambiente 100% simulado e auditável; desempenho passado não garante retorno futuro.'
  ].join('\n');
 
- return {periodo,dataStr,mesRef:mens?.mesRef||'—',retMensal,posM,melhores,piores,metSwing,opsAtv,opsEnc,retOps,fundsCount:funds.length,texto};
+ return {periodo,dataStr,mesRef:mens?.mesRef||'—',retMensal,bench,regime,posM,melhores,piores,metSwing,opsAtv,opsEnc,opsProfit,retOps,fundsCount:funds.length,texto};
 }
 
 let __ultRows=null;
 function syncMesaQuant(rows,opts={}){
  if(!Array.isArray(rows)||!rows.length)return null;
  __ultRows=rows;
- const f=syncFromFundamentalRows(rows,opts);
- const m=rebalancearCarteiraMensal(rows,opts);
- const s=syncSwingOportunidades(rows,opts);
- const o=syncRadarOpcoes(rows,opts);
- return {fund:f,mensal:m,swing:s,opcoes:o};
+ hidratarNuvemMesa();
+ const regime=detectarRegimeMercado(rows);
+ const o2={...opts,regime};
+ const f=syncFromFundamentalRows(rows,o2);
+ const m=rebalancearCarteiraMensal(rows,o2);
+ const s=syncSwingOportunidades(rows,o2);
+ const o=syncRadarOpcoes(rows,o2);
+ salvarNuvemMesa(!!opts.forcar);
+ return {regime,fund:f,mensal:m,swing:s,opcoes:o};
+}
+
+/* ---------- v1148: GRÁFICO SVG CARTEIRA MENSAL × IBOV × CDI ---------- */
+function renderBenchmarkSvg(hist){
+ if(!Array.isArray(hist)||hist.length<1)return '';
+ const pts=hist.length===1?[hist[0],{...hist[0],d:'Atual'}]:hist;
+ const W=560,H=132,P=16;
+ const all=pts.flatMap(p=>[p.cart,p.ibov,p.cdi]).filter(Number.isFinite);
+ const mn=Math.min(...all,98),mx=Math.max(...all,102),span=Math.max(1,mx-mn);
+ const sx=i=>R(P+(i/(pts.length-1))*(W-P*2),1);
+ const sy=v=>R(H-P-((v-mn)/span)*(H-P*2),1);
+ const path=k=>pts.map((p,i)=>(i?'L':'M')+sx(i)+','+sy(p[k])).join(' ');
+ return '<div class="rtq-bench-box"><div class="rtq-bench-hd"><b>Curva Comparativa (Base 100)</b><span><i class="rtq-dot rtq-dot-cart"></i>Carteira Mensal <i class="rtq-dot rtq-dot-ibov"></i>IBOV <i class="rtq-dot rtq-dot-cdi"></i>CDI</span></div>'+
+  '<svg viewBox="0 0 '+W+' '+H+'" class="rtq-bench-svg" role="img" aria-label="Curva Carteira Mensal versus IBOV e CDI">'+
+  '<line x1="'+P+'" y1="'+sy(100)+'" x2="'+(W-P)+'" y2="'+sy(100)+'" stroke="currentColor" stroke-opacity="0.18" stroke-dasharray="4 4"/>'+
+  '<path d="'+path('cdi')+'" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="3 3"/>'+
+  '<path d="'+path('ibov')+'" fill="none" stroke="#38bdf8" stroke-width="1.8"/>'+
+  '<path d="'+path('cart')+'" fill="none" stroke="#f59e0b" stroke-width="2.4"/>'+
+  '</svg></div>';
+}
+
+function exportarRelatorioPdf(periodo){
+ const r=gerarRelatorioPeriodo(periodo);
+ if(typeof window==='undefined')return r;
+ const w=window.open('','_blank','width=860,height=720');
+ if(!w){try{window.print()}catch{}return r;}
+ w.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório '+E(periodo==='mensal'?'Mensal':'Semanal')+' · Mesa Quant</title><style>body{font-family:Inter,system-ui,sans-serif;padding:28px;color:#0f172a;background:#fff;max-width:780px;margin:0 auto}h1{font-size:18px;margin:0 0 6px}p.sub{color:#475569;font-size:12px;margin:0 0 18px}pre{white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.55;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:16px}@media print{button{display:none}}</style></head><body><h1>Diário de Trader · Relatório '+E(periodo==='mensal'?'Mensal (30d)':'Semanal (7d)')+'</h1><p class="sub">Mesa Quantitativa &amp; Central de Teses · Gerado em '+E(r.dataStr)+'</p><pre>'+E(r.texto)+'</pre><p style="margin-top:14px"><button onclick="window.print()">Salvar em PDF / Imprimir</button></p></body></html>');
+ w.document.close();
+ try{setTimeout(()=>{w.focus();w.print()},250)}catch{}
+ return r;
 }
 
 /* ---------- ETAPA 11: UI DA CENTRAL INTELIGENTE DE TESES ---------- */
@@ -762,6 +1036,12 @@ function renderCentralTeses(manualHtml){
  const relP=lsGet(K.REL,'semanal');
  const mens=lsGet(K.MENSAL,null),ops=lsGet(K.OPCOES,[]);
  const tecs=lsGet(K.TEC,[]),funds=lsGet(K.FUND,[]),duplas=lsGet(K.DUPLA,[]),fwds=lsGet(K.FWD,[]),mems=lsGet(K.MEM,[]),evs=lsGet(K.EV,[]);
+ const regime=lsGet(K.REGIME,null);
+ const agora=new Date(),mesHoje=agora.toISOString().slice(0,7);
+ const avisoVirada=mens&&mens.mesRef&&mens.mesRef!==mesHoje
+  ?'Novo mês detectado ('+mesHoje+'): clique em "Atualizar / Rebalancear" para rodar o rebalanceamento mensal com histerese.'
+  :(agora.getDay()===1?'Segunda-feira: seu Relatório Semanal (7d) está pronto na aba Relatórios para revisão e exportação em PDF.':'');
+
  const nav=[
   ['mensal','Carteira Mensal ('+(mens?.posicoes?.length||0)+')'],
   ['tec','Swing Trade ('+tecs.length+')'],
@@ -772,9 +1052,13 @@ function renderCentralTeses(manualHtml){
   ['rel','Relatórios'],
   ['manual','Manuais']
  ];
+ const regCls=regime?.codigo==='defensivo'?'stopada':regime?.codigo==='risco_on'?'ativa':'';
  const head='<div class="rtq-shell">'+
-  '<header class="rtq-head"><div><p class="rtq-kicker">MESA QUANTITATIVA &amp; CENTRAL DE TESES · AMBIENTE SIMULADO</p><h2>Carteira Mensal, Swing Trade, Opções e Relatórios</h2><p class="rtq-sub">Seleção determinística por código (Saúde 0–5, F-Score, Magic Formula, Momentum e Risco Definido) · sem ordens reais.</p></div>'+
+  '<header class="rtq-head"><div><p class="rtq-kicker">MESA QUANTITATIVA &amp; CENTRAL DE TESES · AMBIENTE SIMULADO</p><h2>Carteira Mensal, Swing Trade, Opções e Relatórios</h2><p class="rtq-sub">Seleção determinística por código (1 ação por empresa · Saúde 0–5 · Piotroski · Magic Formula · Grade Profit) · sincronizado PC + celular.</p>'+
+  (regime?'<div class="rtq-regime-bar"><span class="rtq-pill '+regCls+'">Regime: '+E(regime.rotulo)+'</span><small>'+E(fmt(regime.pctAcimaMM200,0)+'% acima MM200 · '+regime.regra)+'</small></div>':'')+
+  '</div>'+
   '<div class="rtq-hacts"><button type="button" class="btn s" data-rtq-rebal="1">Atualizar / Rebalancear</button><button type="button" class="btn s" data-eb-open="fibo">Estratégias</button></div></header>'+
+  (avisoVirada?'<div class="rtq-alert-banner">'+E(avisoVirada)+'</div>':'')+
   '<nav class="rtq-tabs" role="tablist" aria-label="Sub-abas da Central de Teses">'+nav.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</nav>';
 
  let body='';
@@ -784,35 +1068,46 @@ function renderCentralTeses(manualHtml){
   const pos=mens?.posicoes||[];
   const retTot=pos.length?R(pos.reduce((s,p)=>s+(p.retornoPct||0),0)/pos.length,2):0;
   const mediaSaude=pos.length?R(pos.reduce((s,p)=>s+(p.saude5||0),0)/pos.length,2):0;
-  body='<div class="rtq-kpis">'+
-   [['Mês referência',mens?.mesRef||'—'],['Ações selecionadas',pos.length+' (pesos iguais)'],['Retorno acumulado',(retTot>=0?'+':'')+fmt(retTot,2)+'%'],['Saúde média',fmt(mediaSaude,2)+' / 5'],['Saídas históricas',mens?.historico?.length||0]].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
-   (pos.length?'<div class="rtq-grid">'+pos.map((p,idx)=>'<article class="rtq-card"><div class="rtq-card-top"><div><b>#'+(idx+1)+' '+E(p.ticker)+'</b> <small>'+E(p.empresa)+' · '+E(p.setor)+'</small></div><span class="rtq-pill '+(p.retornoPct>=0?'ativa':'stopada')+'">'+(p.retornoPct>=0?'+':'')+fmt(p.retornoPct,2)+'%</span></div>'+
+  const bench=mens?.bench||{ibovPct:0,cdiPct:0,alphaIbov:retTot,alphaCdi:retTot,maxDdPct:0};
+  body='<section class="rtq-desk-banner rtq-desk-mensal"><div><span class="rtq-desk-tag rtq-tag-mensal">CARTEIRA MENSAL</span><strong>Posição Mensal Quant (Top 12 · Pesos Iguais)</strong></div><p>Horizonte mensal com rebalanceamento no 1º pregão, limite de 1 código por empresa (sem PETR4+PETR3) e máx. 3 ações por setor.</p></section>'+
+   '<div class="rtq-kpis">'+
+   [['Mês referência',mens?.mesRef||'—'],['Ações únicas',pos.length+' (pesos iguais)'],['Carteira vs IBOV',(retTot>=0?'+':'')+fmt(retTot,2)+'% vs '+(bench.ibovPct>=0?'+':'')+fmt(bench.ibovPct,2)+'%'],['Alpha vs IBOV',(bench.alphaIbov>=0?'+':'')+fmt(bench.alphaIbov,2)+'pp'],['Saúde média',fmt(mediaSaude,2)+' / 5']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+   renderBenchmarkSvg(mens?.histBench)+
+   (pos.length?'<div class="rtq-grid">'+pos.map((p,idx)=>'<article class="rtq-card rtq-card-mensal"><div class="rtq-card-top"><div><span class="rtq-desk-tag rtq-tag-mensal">CARTEIRA MENSAL</span> <b>#'+(idx+1)+' '+E(p.ticker)+'</b> <small>'+E(p.empresa)+' · '+E(p.setor)+'</small></div><span class="rtq-pill '+(p.retornoPct>=0?'ativa':'stopada')+'">'+(p.retornoPct>=0?'+':'')+fmt(p.retornoPct,2)+'%</span></div>'+
     '<div class="rtq-kv"><div><span>Entrada ('+E((p.entradaEm||'').slice(5,10).split('-').reverse().join('/'))+')</span><b>R$ '+fmt(p.precoEntrada)+'</b></div><div><span>Atual</span><b>R$ '+fmt(p.precoAtual)+'</b></div><div><span>Valor Justo</span><b>'+(p.justo?'R$ '+fmt(p.justo):'—')+'</b></div><div><span>Saúde · F-Score</span><b>'+fmt(p.saude5,2)+'/5 · '+p.fscore+'/9</b></div><div><span>Magic · Score</span><b>'+fmt(p.magicScore,0)+' · '+fmt(p.scoreMensal,1)+'</b></div><div><span>Status</span><b>'+(p.mantida?'Mantida':'Nova entrada')+'</b></div></div>'+
-    '<p class="rtq-meta">'+E(p.motivo)+'</p>'+
+    '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(p.explicacao||p.motivo)+'</div>'+
     '<div class="rtq-acts"><button type="button" class="btn s" data-fa-abrir="'+E(p.ticker)+'">Ficha</button><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(p.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(p.ticker)+'" data-rtq-tipo="munger">Munger Crítico</button></div></article>').join('')+'</div>'
     :'<p class="rtq-empty">Clique em "Atualizar / Rebalancear" acima para montar automaticamente a 1ª Carteira Mensal Quant (Top 12 da B3).</p>');
  }else if(sub==='opcoes'){
   const atv=ops.filter(o=>o.status==='ativa');
   const retM=ops.length?R(ops.reduce((s,o)=>s+(o.retornoPct||0),0)/ops.length,1):0;
-  body='<div class="rtq-kpis">'+
-   [['Estruturas ativas',atv.length],['Total backtest',ops.length],['Retorno médio est.',(retM>=0?'+':'')+fmt(retM,1)+'%'],['Regra de risco','100% risco definido']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
-   (ops.length?'<div class="rtq-grid">'+ops.slice(0,24).map(o=>'<article class="rtq-card"><div class="rtq-card-top"><div><b>'+E(o.ticker)+'</b> <small>'+E(o.estrutura)+' · Venc. '+E(o.vencimento.split('-').reverse().join('/'))+'</small></div><span class="rtq-pill '+(o.retornoPct>=0?'ativa':'stopada')+'">'+(o.retornoPct>=0?'+':'')+fmt(o.retornoPct,1)+'%</span></div>'+
-    '<div class="rtq-kv"><div><span>Spot ent. / atual</span><b>R$ '+fmt(o.spotEntrada)+' / '+fmt(o.spotAtual)+'</b></div><div><span>Strikes (C / V)</span><b>'+fmt(o.strikeCompra)+' / '+fmt(o.strikeVenda)+'</b></div><div><span>Risco máx. (Débito)</span><b>R$ '+fmt(o.riscoMax)+'</b></div><div><span>Ganho máx.</span><b>R$ '+fmt(o.ganhoMax)+'</b></div><div><span>Breakeven</span><b>R$ '+fmt(o.breakeven)+'</b></div><div><span>Payoff</span><b>'+fmt(o.payoff,2)+'×</b></div></div>'+
-    '<p class="rtq-meta">'+E(o.tese)+'</p>'+
-    '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="opcoes">Avaliar c/ Áurea</button></div></article>').join('')+'</div>'
-    :'<p class="rtq-empty">Nenhuma estrutura de opções simulada ainda. Clique em "Atualizar / Rebalancear" para gerar o radar de travas de risco definido.</p>');
+  const nProf=ops.filter(o=>String(o.fonte||'').startsWith('Profit')).length;
+  body='<section class="rtq-desk-banner rtq-desk-opcoes"><div><span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · RISCO DEFINIDO</span><strong>Radar &amp; Carteira de Travas Verticais (Grade do seu Profit)</strong></div><p>Puxa strikes, códigos e prêmios reais (Bid/Ask) da ponte do Profit quando conectada; 100% travas de risco definido e zero venda descoberta.</p><div class="rtq-hacts" style="margin-top:8px"><button type="button" class="btn s" data-rtq-profit-opc="1">Puxar Grade do Profit</button><button type="button" class="btn s" data-an-sub="opcoes">Abrir Grade ao Vivo</button></div></section>'+
+   '<div class="rtq-kpis">'+
+   [['Estruturas ativas',atv.length],['Com grade Profit',nProf+' / '+ops.length],['Retorno médio',(retM>=0?'+':'')+fmt(retM,1)+'%'],['Regra de risco','100% risco definido']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+   (ops.length?'<div class="rtq-grid">'+ops.slice(0,24).map(o=>{
+    const isProf=String(o.fonte||'').startsWith('Profit');
+    return '<article class="rtq-card rtq-card-opcoes"><div class="rtq-card-top"><div><span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · '+(isProf?'PROFIT':'ESTIMATIVA')+'</span> <b>'+E(o.ticker)+'</b> <small>'+E(o.estrutura)+' · Venc. '+E(o.vencimento.split('-').reverse().join('/'))+'</small></div><span class="rtq-pill '+(o.retornoPct>=0?'ativa':'stopada')+'">'+(o.retornoPct>=0?'+':'')+fmt(o.retornoPct,1)+'%</span></div>'+
+     '<div class="rtq-kv"><div><span>Spot ent. / atual</span><b>R$ '+fmt(o.spotEntrada)+' / '+fmt(o.spotAtual)+'</b></div><div><span>Strikes (C / V)</span><b>'+fmt(o.strikeCompra)+' / '+fmt(o.strikeVenda)+'</b></div><div><span>Risco máx. (Débito)</span><b>R$ '+fmt(o.riscoMax)+'</b></div><div><span>Ganho máx.</span><b>R$ '+fmt(o.ganhoMax)+'</b></div><div><span>Breakeven</span><b>R$ '+fmt(o.breakeven)+'</b></div><div><span>Payoff'+(o.ivCompra?' · IV':'')+'</span><b>'+fmt(o.payoff,2)+'×'+(o.ivCompra?' · '+fmt(o.ivCompra,0)+'%':'')+'</b></div></div>'+
+     (o.codCompra&&o.codVenda?'<p class="rtq-meta">Contratos Profit: <b>'+E(o.codCompra)+'</b> (Compra) / <b>'+E(o.codVenda)+'</b> (Venda) · '+E(o.fonte)+'</p>':'<p class="rtq-meta">'+E(o.tese)+' · '+E(o.fonte||'Estimativa')+'</p>')+
+     '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(o.explicacao||o.tese)+'</div>'+
+     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="opcoes">Avaliar c/ Áurea</button></div></article>';
+   }).join('')+'</div>'
+    :'<p class="rtq-empty">Nenhuma estrutura de opções simulada ainda. Clique em "Puxar Grade do Profit" ou "Atualizar / Rebalancear".</p>');
  }else if(sub==='tec'){
-  body=tecs.length?'<div class="rtq-grid">'+tecs.slice(0,40).map(t=>{
-   const o=t.originais||{},cur=CURR[t.market]||'R$';
-   return '<article class="rtq-card"><div class="rtq-card-top"><div><b>'+E(t.ticker)+'</b> <small>'+E(t.market)+' · '+E(t.tf)+' · '+E(t.estrategia)+'</small></div><span class="rtq-pill '+E(t.status)+'">'+E(t.status.replace('_',' '))+'</span></div>'+
-    '<div class="rtq-kv"><div><span>Entrada sim.</span><b>'+cur+' '+fmt(o.entrada)+'</b></div><div><span>Atual</span><b>'+cur+' '+fmt(t.cotacaoAtual)+'</b></div><div><span>Stop orig.</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo orig.</span><b>'+cur+' '+fmt(o.alvos?.[1]||o.alvos?.[0])+'</b></div><div><span>R/R · Nota</span><b>'+fmt(o.rr)+' · '+fmt(o.nota,1)+'</b></div><div><span>Resultado</span><b>'+(t.resultadoR!=null?(t.resultadoR>=0?'+':'')+fmt(t.resultadoR)+'R':'Em aberto')+'</b></div></div>'+
-    '<p class="rtq-meta">Confluências: '+E((t.confluencias||[]).join(' · ')||'—')+' · Validade: '+E(t.validadeDias)+'d</p>'+
-    '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-eb-open="'+E(t.estrategia)+'">Estratégia</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Parecer Áurea</button></div></article>';
-  }).join('')+'</div>':'<p class="rtq-empty">Nenhuma entrada de Swing Trade registrada ainda. Clique em "Atualizar / Rebalancear" ou rode o Scanner Técnico.</p>';
+  body='<section class="rtq-desk-banner rtq-desk-swing"><div><span class="rtq-desk-tag rtq-tag-swing">SWING TRADE</span><strong>Entradas Táticas (5 a 25 dias · Stop-First no Forward Test)</strong></div><p>Separa ações em tendência acima da MM200 com momentum positivo, RSI saudável e Risco/Retorno ≥ 1,8× — 1 código por empresa.</p></section>'+
+   (tecs.length?'<div class="rtq-grid">'+tecs.slice(0,40).map(t=>{
+    const o=t.originais||{},cur=CURR[t.market]||'R$';
+    const why=t.explicacao||('Setup '+t.estrategia+' confirmado com confluências: '+((t.confluencias||[]).join(', ')||'estrutura de tendência')+' e R/R '+fmt(o.rr)+'×.');
+    return '<article class="rtq-card rtq-card-swing"><div class="rtq-card-top"><div><span class="rtq-desk-tag rtq-tag-swing">SWING TRADE</span> <b>'+E(t.ticker)+'</b> <small>'+E(t.market)+' · '+E(t.tf)+' · '+E(t.estrategia)+'</small></div><span class="rtq-pill '+E(t.status)+'">'+E(t.status.replace('_',' '))+'</span></div>'+
+     '<div class="rtq-kv"><div><span>Entrada sim.</span><b>'+cur+' '+fmt(o.entrada)+'</b></div><div><span>Atual</span><b>'+cur+' '+fmt(t.cotacaoAtual)+'</b></div><div><span>Stop orig.</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo orig.</span><b>'+cur+' '+fmt(o.alvos?.[1]||o.alvos?.[0])+'</b></div><div><span>R/R · Nota</span><b>'+fmt(o.rr)+' · '+fmt(o.nota,1)+'</b></div><div><span>Resultado</span><b>'+(t.resultadoR!=null?(t.resultadoR>=0?'+':'')+fmt(t.resultadoR)+'R':'Em aberto')+'</b></div></div>'+
+     '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(why)+'</div>'+
+     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-eb-open="'+E(t.estrategia)+'">Estratégia</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Parecer Áurea</button></div></article>';
+   }).join('')+'</div>':'<p class="rtq-empty">Nenhuma entrada de Swing Trade registrada ainda. Clique em "Atualizar / Rebalancear" ou rode o Scanner Técnico.</p>');
  }else if(sub==='fund'){
   body=funds.length?'<div class="rtq-grid">'+funds.slice(0,40).map(t=>'<article class="rtq-card"><div class="rtq-card-top"><div><b>'+E(t.ticker)+'</b> <small>'+E(t.empresa)+' · '+E(t.setor)+'</small></div><span class="rtq-pill ativa">Margem '+fmt(t.margemSeguranca,1)+'%</span></div>'+
    '<div class="rtq-kv"><div><span>Preço inicial</span><b>R$ '+fmt(t.precoInicial)+'</b></div><div><span>Atual</span><b>R$ '+fmt(t.cotacaoAtual)+'</b></div><div><span>Valor justo</span><b>R$ '+fmt(t.valorJusto)+'</b></div><div><span>ROE / P/L</span><b>'+fmt(t.fundamentos?.roe,1)+'% / '+fmt(t.fundamentos?.pl,1)+'</b></div></div>'+
-   '<p class="rtq-meta">Premissas: '+E(t.premissas)+'</p><p class="rtq-meta">Riscos: '+E((t.riscos||[]).join(' · '))+'</p>'+
+   '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(t.premissas)+'</div><p class="rtq-meta">Riscos: '+E((t.riscos||[]).join(' · '))+'</p>'+
    (t.alertaDeterioracao?'<p class="rtq-warn">'+E(t.alertaDeterioracao)+'</p>':'')+
    '<div class="rtq-acts"><button type="button" class="btn s" data-fa-abrir="'+E(t.ticker)+'">Ficha</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="munger">Munger Crítico</button></div></article>').join('')+'</div>'
    :'<p class="rtq-empty">Nenhuma tese fundamentalista automática gerada ainda. Clique em "Atualizar / Rebalancear" para sincronizar.</p>';
@@ -835,9 +1130,10 @@ function renderCentralTeses(manualHtml){
   body='<div class="rtq-hacts" style="margin-bottom:10px">'+
    '<button type="button" class="btn s'+(relP==='semanal'?' on':'')+'" data-rtq-relp="semanal">Relatório Semanal (7d)</button>'+
    '<button type="button" class="btn s'+(relP==='mensal'?' on':'')+'" data-rtq-relp="mensal">Relatório Mensal (30d)</button>'+
-   '<button type="button" class="btn s" data-rtq-copiar-rel="'+E(relP)+'">Copiar relatório</button></div>'+
+   '<button type="button" class="btn s" data-rtq-copiar-rel="'+E(relP)+'">Copiar relatório</button>'+
+   '<button type="button" class="btn s" data-rtq-pdf-rel="'+E(relP)+'">Exportar PDF</button></div>'+
    '<div class="rtq-kpis">'+
-   [['Carteira Mensal',(rel.retMensal>=0?'+':'')+fmt(rel.retMensal,2)+'%'],['Swing Trade (sinais)',rel.metSwing.total+' ('+rel.metSwing.abertas+' ab.)'],['Opções (est.)',(rel.retOps>=0?'+':'')+fmt(rel.retOps,1)+'%'],['Teses Fund.',rel.fundsCount]].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+   [['Carteira Mensal',(rel.retMensal>=0?'+':'')+fmt(rel.retMensal,2)+'%'],['Alpha vs IBOV',(rel.bench.alphaIbov>=0?'+':'')+fmt(rel.bench.alphaIbov,2)+'pp'],['Swing Trade',rel.metSwing.total+' ('+rel.metSwing.abertas+' ab.)'],['Opções ('+rel.opsProfit+' Profit)',(rel.retOps>=0?'+':'')+fmt(rel.retOps,1)+'%']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
    '<pre class="rtq-rel-pre">'+E(rel.texto)+'</pre>';
  }
  return head+'<div class="rtq-body">'+body+'</div></div>';
@@ -851,12 +1147,30 @@ function listarOportunidadesPorEstrategia(stratId){
 
 if(typeof document!=='undefined'){
  document.addEventListener('click',e=>{
-  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-relp],[data-rtq-copiar-rel]');
+  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-pdf-rel],[data-rtq-profit-opc]');
   if(!el)return;
   e.preventDefault();
   if(el.dataset.rtqSub){
    lsSet(K.SUB,el.dataset.rtqSub);
+   if(el.dataset.rtqSub==='opcoes'&&typeof root.opgCarrega==='function'&&(!root.OPG?.rows||!root.OPG.rows.length)){
+    Promise.resolve(root.opgCarrega(false)).finally(()=>{
+     if(__ultRows&&__ultRows.length)syncRadarOpcoes(__ultRows,{market:'BR'});
+     if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+    });
+   }
    if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   return;
+  }
+  if(el.dataset.rtqProfitOpc){
+   const run=()=>{
+    if(__ultRows&&__ultRows.length)syncRadarOpcoes(__ultRows,{market:'BR'});
+    salvarNuvemMesa(true);
+    if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   };
+   if(typeof root.opgCarrega==='function'){
+    el.textContent='Sincronizando Profit...';
+    Promise.resolve(root.opgCarrega(true)).finally(run);
+   }else{run();}
    return;
   }
   if(el.dataset.rtqRelp){
@@ -869,13 +1183,22 @@ if(typeof document!=='undefined'){
    try{navigator.clipboard.writeText(r.texto);el.textContent='Copiado';setTimeout(()=>{el.textContent='Copiar relatório'},1800)}catch{prompt('Copie o relatório:',r.texto)}
    return;
   }
+  if(el.dataset.rtqPdfRel){
+   exportarRelatorioPdf(el.dataset.rtqPdfRel);
+   return;
+  }
   if(el.dataset.rtqRebal){
-   if(__ultRows&&__ultRows.length){
-    syncMesaQuant(__ultRows,{market:'BR',forcar:true});
-    if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
-   }else if(typeof root.DiarioAnalisesPlus?.garantirDados==='function'){
-    root.DiarioAnalisesPlus.garantirDados().then(()=>{if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses')});
-   }
+   const done=()=>{
+    if(__ultRows&&__ultRows.length){
+     syncMesaQuant(__ultRows,{market:'BR',forcar:true});
+     if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+    }else if(typeof root.DiarioAnalisesPlus?.garantirDados==='function'){
+     root.DiarioAnalisesPlus.garantirDados().then(()=>{if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses')});
+    }
+   };
+   if(typeof root.opgCarrega==='function'&&(!root.OPG?.rows||!root.OPG.rows.length)){
+    Promise.resolve(root.opgCarrega(false)).finally(done);
+   }else{done();}
    return;
   }
   if(el.dataset.rtqAurea&&typeof root.DiarioConselhoIA==='function'){
@@ -892,10 +1215,11 @@ if(typeof document!=='undefined'){
 }
 
 const api=Object.freeze({
- VERSION:'v1147',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
+ VERSION:'v1148',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
  classificarDuplaConfluencia,calcularMetricasForward,resumoPorEstrategia,
  rankingEstrategias,carteirasVirtuais,renderCentralTeses,listarOportunidadesPorEstrategia,
- avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant
+ avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
+ raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else{root.DiarioResearchTeses=api;root.DiarioResearchForward=api;}

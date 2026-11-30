@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 39c89464b7af4f491e5a6ed61b1a64e1d3cd41b1649132350437f2bfb761e04e */
+/* Gerado de src/app-theme.css · SHA256 8c2f74887c0f7022a665043a8ddc8bb1dfab5b8a0cefe4159dcba0e9a31b1668 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9160,3 +9160,43 @@ html:root body.trmon #app#app #v421-gp[data-gp-panel] .gp-pro-stage{
   html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button[data-curto]{font-size:0!important;letter-spacing:0!important}
   html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button[data-curto]::after{content:attr(data-curto);font-size:11px;letter-spacing:normal}
 }
+
+/* v1148 — Mesa Quantitativa (Carteira Mensal, Swing Trade, Opções Profit, Explicação e Curva IBOV/CDI) */
+.rtq-regime-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.rtq-regime-bar small{font-size:12px;color:#94a3b8;line-height:1.4}
+.rtq-alert-banner{margin:10px 0;padding:10px 14px;border-radius:12px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.36);color:#fde68a;font-size:12.5px;line-height:1.45}
+.rtq-desk-banner{margin:0 0 12px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:rgba(15,23,42,.55)}
+.rtq-desk-banner>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:4px}
+.rtq-desk-banner strong{font-size:14px;color:#f8fafc}
+.rtq-desk-banner p{margin:0;font-size:12.5px;color:#94a3b8;line-height:1.45}
+.rtq-desk-mensal{border-left:3px solid #f59e0b}
+.rtq-desk-swing{border-left:3px solid #38bdf8}
+.rtq-desk-opcoes{border-left:3px solid #a78bfa}
+.rtq-desk-tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;vertical-align:middle}
+.rtq-tag-mensal{background:rgba(245,158,11,.16);color:#fbbf24;border:1px solid rgba(245,158,11,.38)}
+.rtq-tag-swing{background:rgba(56,189,248,.16);color:#7dd3fc;border:1px solid rgba(56,189,248,.38)}
+.rtq-tag-opcoes{background:rgba(167,139,250,.18);color:#ddd6fe;border:1px solid rgba(167,139,250,.4)}
+.rtq-card-mensal{border-top:2px solid rgba(245,158,11,.55)}
+.rtq-card-swing{border-top:2px solid rgba(56,189,248,.55)}
+.rtq-card-opcoes{border-top:2px solid rgba(167,139,250,.55)}
+.rtq-why{margin:8px 0 10px;padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font-size:12.5px;line-height:1.48;color:#cbd5e1}
+.rtq-why b{color:#f8fafc}
+.rtq-bench-box{margin:0 0 12px;padding:12px 14px;border-radius:14px;background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.09)}
+.rtq-bench-hd{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:12px;color:#cbd5e1}
+.rtq-bench-svg{width:100%;height:auto;display:block}
+.rtq-dot{display:inline-block;width:8px;height:8px;border-radius:999px;margin:0 4px 0 10px;vertical-align:middle}
+.rtq-dot-cart{background:#f59e0b}
+.rtq-dot-ibov{background:#38bdf8}
+.rtq-dot-cdi{background:#94a3b8}
+html:root[data-v427-tema="claro"] .rtq-desk-banner,
+html:root[data-v427-tema="claro"] .rtq-bench-box{background:#f8fafc;border-color:rgba(15,23,42,.12)}
+html:root[data-v427-tema="claro"] .rtq-desk-banner strong,
+html:root[data-v427-tema="claro"] .rtq-why b{color:#0f172a}
+html:root[data-v427-tema="claro"] .rtq-desk-banner p,
+html:root[data-v427-tema="claro"] .rtq-regime-bar small,
+html:root[data-v427-tema="claro"] .rtq-bench-hd{color:#475569}
+html:root[data-v427-tema="claro"] .rtq-why{background:#f1f5f9;border-color:rgba(15,23,42,.1);color:#334155}
+html:root[data-v427-tema="claro"] .rtq-alert-banner{background:#fef3c7;border-color:#f59e0b;color:#78350f}
+html:root[data-v427-tema="claro"] .rtq-tag-mensal{background:#fef3c7;color:#92400e;border-color:#f59e0b}
+html:root[data-v427-tema="claro"] .rtq-tag-swing{background:#e0f2fe;color:#075985;border-color:#38bdf8}
+html:root[data-v427-tema="claro"] .rtq-tag-opcoes{background:#ede9fe;color:#5b21b6;border-color:#a78bfa}
