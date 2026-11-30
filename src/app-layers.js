@@ -47062,7 +47062,7 @@ function vistaTrilha(){
  const proximo=temas.find(t=>!p.feitos[t.id]);
  const mods=[['todos','Todos']].concat(c.modulos.map(m=>[m[0],m[1]]));
  const lista=temas.filter(t=>UI.mod==='todos'||t.mod===UI.mod);
- return '<div class="ca-root" role="region" aria-label="Economia do zero">'+
+ return '<div class="ca-root de-editorial" role="region" aria-label="Economia do zero">'+
   modoToggle()+'<div class="ca-head"><small>ESTUDOS / ECONOMIA DO ZERO</small><div class="ca-h" role="heading" aria-level="2">Trilha de economia</div>'+
   '<p>Do básico ao avançado, em português claro. Cada tema tem aula, slides, mapa mental, flashcards e questionário.</p></div>'+
   '<div class="ca-kpis">'+
@@ -47414,6 +47414,7 @@ async function exportar(t,fmt){
  return salvarCanvas(cv,'diario-trader-'+t.id+'-'+fmt+'.png',t.titulo);
 }
 async function salvarCanvas(cv,nome,titulo){
+ if(w.DiarioIdentidadeEditorial)return w.DiarioIdentidadeEditorial.previewPNG(cv.toDataURL('image/png'),nome);
  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)throw Error('Não foi possível gerar a imagem.');
  const file=new File([blob],nome,{type:'image/png'});
  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:titulo});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -47433,10 +47434,11 @@ function aureaTexto(txt){
 }
 
 /* ---------- integração com Estudos ---------- */
-function modoToggle(){return '<div class="ca-chips ca-modo" role="group" aria-label="Economia">'+[['trilha','Trilha de economia'],['pratica','Economia na prática']].map(([id,n])=>'<button type="button" data-ca-modo="'+id+'" class="'+((UI.modo||'trilha')===id?'on':'')+'" aria-pressed="'+((UI.modo||'trilha')===id)+'">'+n+'</button>').join('')+'</div>'}
+function modoToggle(){return '<div class="ca-chips ca-modo" role="group" aria-label="Economia">'+[['trilha','Trilha de economia'],['pratica','Mercado na prática']].map(([id,n])=>'<button type="button" data-ca-modo="'+id+'" class="'+((UI.modo||'trilha')===id?'on':'')+'" aria-pressed="'+((UI.modo||'trilha')===id)+'">'+n+'</button>').join('')+'</div>'}
 function vista(){if(!C())return '<p class="ca-nota">Conteúdo indisponível.</p>';if(UI.modo==='pratica'&&w.CentralPratica)return w.CentralPratica.vistaPratica();const t=UI.tema&&C().tema(UI.tema);return t?vistaTema(t):vistaTrilha()}
 function repinta(){
  const raiz=d.querySelector('.ca-root');if(!raiz){try{if(typeof render==='function')render()}catch(_){}return}
+ if(w.DiarioIdentidadeEditorial)return w.DiarioIdentidadeEditorial.repor(raiz,vista(),ligarMapa);
  const y=w.scrollY;const tmp=d.createElement('div');tmp.innerHTML=vista();raiz.replaceWith(tmp.firstElementChild);ligarMapa();
  try{w.scrollTo(0,y)}catch(_){}
 }
@@ -47751,6 +47753,7 @@ w.CentralAprendizado=Object.freeze({versao:1116,esv:ESV_ID,progresso:prog,grava,
   return '<div class="ca-card"><small>GRÁFICOS EDUCACIONAIS</small><p>Exemplo original simulado ou histórico validado do Terminal. Os cálculos são locais; a IA não posiciona os níveis.</p><label>Conceito <select data-eg-kind>'+temas.map(([k,t])=>'<option value="'+k+'"'+(k===assunto(tema)?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><label>Direção <select data-eg-dir><option value="alta">Alta</option><option value="baixa">Baixa</option></select></label><button type="button" data-eg-create="simulado">Gerar exemplo didático</button><hr><label>Ativo <input data-eg-ticker maxlength="20" placeholder="Ex.: VALE3"></label><label>Mercado <select data-eg-market><option value="BR">Brasil</option><option value="US">EUA</option><option value="CRYPTO">Cripto</option></select></label><label>Período <select data-eg-tf><option value="1d">Diário</option><option value="1h">60 min</option><option value="15m">15 min</option></select></label><button type="button" data-eg-create="real">Buscar histórico do Terminal</button><div data-eg-result aria-live="polite"></div></div>';
  }
  if(w.document)w.document.addEventListener('click',async e=>{
+  const preview=e.target.closest?.('[data-eg-preview]');if(preview){e.preventDefault();w.DiarioIdentidadeEditorial?.previewPNG(preview.closest('article').querySelector('img').src,'diario-trader-grafico.png');return;}
   const btn=e.target.closest?.('[data-eg-create]');if(!btn)return;const host=btn.closest('.ca-card'),out=host?.querySelector('[data-eg-result]');if(!out)return;
   const material=ativo;const val=k=>host.querySelector('[data-eg-'+k+']')?.value;btn.disabled=true;out.textContent='Preparando gráfico…';
   try{
@@ -47759,7 +47762,7 @@ w.CentralAprendizado=Object.freeze({versao:1116,esv:ESV_ID,progresso:prog,grava,
    const result=isReal?await real(val('ticker'),val('market'),val('tf'),AbortSignal.timeout(25000)):{charts:[desenhar(val('kind'),val('dir'))]};
    if(!out.isConnected||material!==ativo)return;
    if(material&&typeof material==='object')anexos.set(material,result.charts.map(g=>({...g,origem:isReal?'Histórico real · '+result.ticker+' · '+result.tf+' · '+result.data.slice(0,10):'Exemplo didático simulado'})));
-   out.innerHTML=(isReal?'<p><b>Histórico real · '+esc(result.ticker)+' · '+esc(result.tf)+'</b><br>Último candle utilizado: '+esc(result.data.slice(0,10))+'</p>':'<p><b>Exemplo simulado</b></p>')+result.charts.map(g=>'<article style="margin-top:12px"><b>'+esc(g.title)+'</b><img alt="'+esc(g.title)+'" src="'+g.png+'" style="width:100%;height:auto;display:block;margin:8px 0"><p>'+esc(g.reading)+'</p><a href="'+g.png+'" download="diario-trader-grafico.png">Salvar PNG</a></article>').join('');
+   out.innerHTML=(isReal?'<p><b>Histórico real · '+esc(result.ticker)+' · '+esc(result.tf)+'</b><br>Último candle utilizado: '+esc(result.data.slice(0,10))+'</p>':'<p><b>Exemplo simulado</b></p>')+result.charts.map(g=>'<article style="margin-top:12px"><b>'+esc(g.title)+'</b><img alt="'+esc(g.title)+'" src="'+g.png+'" style="width:100%;height:auto;display:block;margin:8px 0"><p>'+esc(g.reading)+'</p><a href="'+g.png+'" data-eg-preview="1" download="diario-trader-grafico.png">Salvar PNG</a></article>').join('');
   }catch(err){out.textContent=err.message||'Não foi possível gerar.'}finally{btn.disabled=false}
  });
  return Object.freeze({temas,assunto,exemplo,desenhar,real,painel,graficosDe});
@@ -48151,6 +48154,8 @@ const ST={editorial:{data:null},modo:'estudo',praticaModo:'estudo',panoramaPubli
  noticias:null,agenda:null,praticaEm:0,obras:null,indice:null,links:null,nivel:'ini',formato:'Mapa mental',aprofundar:''};
 let ctrl=null;
 const owner=()=>{try{return typeof SESS!=='undefined'&&SESS&&SESS.uid?String(SESS.uid):'local'}catch(_){return 'local'}};
+let donoEstado=owner();
+function verificarTitular(){const atual=owner();if(donoEstado===atual)return false;donoEstado=atual;ctrl?.abort();Object.assign(ST,{material:null,voltar:null,indice:null,obras:null,links:null,imagem:null,quiz:{},erro:'',carregando:'',editar:false,aba:'resumo',editorial:{data:null},academia:{trilha:'todos',aula:null},secao:'criar'});return true}
 const logado=()=>{try{return typeof SESS!=='undefined'&&!!(SESS&&SESS.at)}catch(_){return false}};
 async function token(){if(!logado())throw Error('Entre na sua conta para usar esta função.');try{if(typeof tok==='function')await tok()}catch(_){}return SESS.at}
 const txt=(x,n)=>String(x==null?'':x).replace(/\s+/g,' ').trim().slice(0,n);
@@ -48211,7 +48216,7 @@ function guiaMapa(m){
   (faltam?'<p class="ca-nota">Materiais gerados antes desta versão têm mapa resumido; gere de novo para ter os subtópicos.</p>':'')+'</section>';
 }
 /* Só conteúdo educativo vai para links e arquivos (sem a entrada original, conta ou dados do diário). */
-function publico(m){const c=JSON.parse(JSON.stringify(m));delete c.links;delete c.id;c.origem={fonte:m.origem.fonte,data:m.origem.data,link:m.origem.link,obra:m.origem.obra};return c}
+function publico(m){const c=normaliza(m,{tipo:m.tipo,nivel:m.nivel,fontes:[],data:m.origem?.data});delete c.id;delete c.criado;delete c.editado;delete c.fontes;c.origem={data:c.origem.data};return c}
 
 /* ---------- IA: Cérebro na Cloudflare (roteador com fallback) ---------- */
 async function trechosEstudo(params){
@@ -48242,29 +48247,31 @@ const LK=()=>'diario-aprender-v1080:'+owner();
 function local(){try{const v=JSON.parse(localStorage.getItem(LK())||'null');if(v&&v.indice)return v}catch(_){}return {indice:{itens:[]},mats:{}}}
 function gravaLocal(v){const ids=v.indice.itens.map(i=>i.id).slice(0,25);const mats={};for(const id of ids)if(v.mats[id])mats[id]=v.mats[id];
  try{localStorage.setItem(LK(),JSON.stringify({indice:v.indice,mats}))}catch(_){try{localStorage.setItem(LK(),JSON.stringify({indice:v.indice,mats:{}}))}catch(__){}}}
-async function arquivo(nome,metodo,corpo){const at=await token();
+async function arquivo(nome,metodo,corpo){const titular=owner(),at=await token();if(owner()!==titular)throw Error('Conta alterada.');
  const r=await fetch(SYNC+'/v1/files/aprender/'+encodeURIComponent(nome),{method:metodo||'GET',headers:{Authorization:'Bearer '+at,...(corpo?{'Content-Type':'application/json'}:{})},body:corpo,mode:'cors',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000)});
  if(metodo==='PUT'){if(!r.ok)throw Error('Não foi possível salvar na nuvem (HTTP '+r.status+').');return true}
  if(r.status===404)return null;if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 async function carregarIndice(forcar){
+ verificarTitular();const titular=owner();
  if(ST.indice&&!forcar)return ST.indice;const L=local();ST.indice=L.indice;
- if(logado()){try{const remoto=await arquivo('indice.json');if(remoto&&Array.isArray(remoto.itens)){ST.indice=remoto;L.indice=remoto;gravaLocal(L)}}catch(_){/* offline: fica com a cópia local */}}
- return ST.indice}
+ if(logado()){try{const remoto=await arquivo('indice.json');if(owner()!==titular)throw Error('Conta alterada.');if(remoto&&Array.isArray(remoto.itens)){ST.indice=remoto;L.indice=remoto;gravaLocal(L)}}catch(_){/* offline: fica com a cópia local */}}
+ if(owner()!==titular)throw Error('Conta alterada.');return ST.indice}
 async function salvarMaterial(m){
+ verificarTitular();const titular=owner();
  const L=local();L.mats[m.id]=m;const it={id:m.id,titulo:m.titulo,tipo:m.tipo,nivel:m.nivel,criado:m.criado,publicacao:!!m.publicacao,fav:!!(ST.indice&&ST.indice.itens.find(i=>i.id===m.id)?.fav),quiz:ST.indice?.itens.find(i=>i.id===m.id)?.quiz||null};
  const idx=(ST.indice||L.indice);idx.itens=[it].concat((idx.itens||[]).filter(i=>i.id!==m.id)).slice(0,300);ST.indice=idx;L.indice=idx;gravaLocal(L);
- if(logado()){await arquivo(m.id+'.json','PUT',JSON.stringify(m));await arquivo('indice.json','PUT',JSON.stringify(idx))}
+ if(logado()){await arquivo(m.id+'.json','PUT',JSON.stringify(m));if(owner()!==titular)throw Error('Conta alterada.');await arquivo('indice.json','PUT',JSON.stringify(idx))}
 }
 async function salvarIndice(){const L=local();L.indice=ST.indice;gravaLocal(L);if(logado())await arquivo('indice.json','PUT',JSON.stringify(ST.indice))}
-async function abrirMaterial(id){const L=local();if(L.mats[id])return L.mats[id];const m=await arquivo(id+'.json');if(!m||!m.titulo)throw Error('Material indisponível offline.');L.mats[id]=m;gravaLocal(L);return m}
+async function abrirMaterial(id){verificarTitular();const titular=owner(),L=local();if(L.mats[id])return L.mats[id];const m=await arquivo(id+'.json');if(owner()!==titular)throw Error('Conta alterada.');if(!m||!m.titulo)throw Error('Material indisponível offline.');L.mats[id]=m;gravaLocal(L);return m}
 async function removerMaterial(id){ST.indice.itens=ST.indice.itens.filter(i=>i.id!==id);const L=local();delete L.mats[id];L.indice=ST.indice;gravaLocal(L);
  if(logado()){await arquivo('indice.json','PUT',JSON.stringify(ST.indice));await arquivo(id+'.json','PUT','{"removido":true}')}}
 async function obterOuGerar(params){
  const titular=owner();params={...params,trechos:await trechosEstudo(params)};
  if(owner()!==titular)throw Error('A conta mudou durante a consulta.');
- const id=await idDe(params);await carregarIndice();
+ const id=await idDe(params);await carregarIndice();if(owner()!==titular)throw Error('Conta alterada.');
  if(ST.indice.itens.some(i=>i.id===id)){try{return await abrirMaterial(id)}catch(_){}}
- const m=await gerar(params);m.id=id;await salvarMaterial(m).catch(e=>{ST.erro='Material criado, mas não salvo na nuvem: '+e.message});return m}
+ const m=await gerar(params);if(owner()!==titular)throw Error('Conta alterada.');m.id=id;await salvarMaterial(m).catch(e=>{ST.erro='Material criado, mas não salvo na nuvem: '+e.message});return m}
 
 /* ---------- links compartilháveis (revogáveis) ---------- */
 async function compartilhar(m){
@@ -48295,7 +48302,7 @@ async function carregarScript(src,global){if(w[global])return w[global];await ne
 /* v1081: apresentação PPTX editável (PptxGenJS, MIT), gerada no aparelho; textos, mapa e cenários são objetos editáveis. */
 async function exportarPptx(m){
  const P=await carregarScript('pptxgen.bundle.js','PptxGenJS'),pres=new P();pres.layout='LAYOUT_16x9';pres.author='Diário Trader';pres.company='Diário Trader';pres.title=m.titulo;
- const F='Arial',BG='0E1420',AM='FBBF24',TX='E2E8F0',MU='94A3B8';
+ const F='Arial',BG='10151F',AM='D5AD61',TX='E2E8F0',MU='94A3B8';
  const base=(kicker,titulo)=>{const sl=pres.addSlide();sl.background={color:BG};sl.addShape(pres.ShapeType.rect,{x:0.5,y:0.42,w:0.5,h:0.05,fill:{color:AM},line:{color:AM}});
   sl.addText(String(kicker||'').toUpperCase(),{x:0.5,y:0.55,w:9,h:0.3,fontFace:F,fontSize:10,bold:true,color:MU});
   sl.addText(titulo||'',{x:0.5,y:0.85,w:9,h:0.9,fontFace:F,fontSize:26,bold:true,color:'FFFFFF',valign:'top',fit:'shrink'});
@@ -48358,7 +48365,7 @@ function vistaMaterial(m,o={}){
  else if(ST.aba==='quiz'){const R=ST.quiz[m.id||'pub']||{};
   corpo='<div class="ca-quiz">'+m.quiz.map((q,qi)=>{const r=R[qi];return '<fieldset class="ca-q"><legend>'+(qi+1)+'. '+esc(q[0])+'</legend>'+q[1].map((op,oi)=>'<button type="button" class="ca-op'+(r==null?'':oi===q[2]?' certa':oi===r?' errada':'')+'" data-cp-resp="'+qi+':'+oi+'" '+(r!=null?'disabled':'')+'>'+esc(op)+'</button>').join('')+(r!=null?'<p class="ca-exp'+(r===q[2]?' ok':'')+'">'+(r===q[2]?'Correto. ':'Resposta: '+esc(q[1][q[2]])+'. ')+esc(q[3])+'</p>':'')+'</fieldset>'}).join('')+'</div>'}
  const meta=[TIPOS[m.tipo],(NIVEIS.find(n=>n[0]===m.nivel)||[])[1],m.origem.fonte,m.origem.data].filter(Boolean).join(' · ');
- return '<div class="ca-root cp-mat" role="region" aria-label="'+esc(m.titulo)+'">'+(o.topo||'')+
+ return '<div class="ca-root de-editorial cp-mat" role="region" aria-label="'+esc(m.titulo)+'">'+(o.topo||'')+
   (o.publico?'':'<button type="button" class="ca-voltar" data-cp-fechar="1">'+ic('voltar')+' Voltar</button>')+
   '<div class="ca-head"><small>'+esc(meta.toUpperCase())+'</small><div class="ca-h" role="heading" aria-level="2">'+esc(m.titulo)+'</div>'+
   (m.fontes.length?'<p>Base: '+esc(m.fontes.join(', '))+'</p>':'')+(m.origem.link?'<p><a href="'+esc(m.origem.link)+'" target="_blank" rel="noopener noreferrer">Ver a fonte original</a></p>':'')+'</div>'+aviso()+
@@ -48432,6 +48439,7 @@ async function carregarPratica(){
  ST.praticaEm=Date.now();ST.carregando='';if(!ST.agenda.length&&!ST.noticias.length)ST.erro='Agenda e notícias indisponíveis agora. Você ainda pode colar uma notícia abaixo.';
  if(K().ativoKit())K().repinta()}
 function vistaPratica(){
+ verificarTitular();
  if(ST.material&&ST.voltar==='pratica')return vistaMaterial(ST.material,{topo:K().modoToggle()});
  if(!ST.agenda&&!ST.carregando)setTimeout(()=>carregarPratica().catch(()=>{}),0);
  const evs=(ST.agenda||[]).filter(e=>e&&e.t&&e.em).sort((a,b)=>(Number(b.imp)||0)-(Number(a.imp)||0)||Date.parse(a.em)-Date.parse(b.em)).slice(0,10).sort((a,b)=>Date.parse(a.em)-Date.parse(b.em));
@@ -48440,7 +48448,7 @@ function vistaPratica(){
  ST._evs=evs;ST._nots=nots;
  const F={antes:'Agendado',durante:'Divulgado recentemente',depois:'Divulgado',pendente:'Sem resultado confirmado',indefinido:'Data indefinida'};
  const modo=ST.praticaModo==='publicacao'?'Publicar':'Estudar',P=ST.panoramaPublico&&Date.now()-Date.parse(ST.panoramaPublico.coleta)<=30*60000?ST.panoramaPublico:null;
- return '<div class="ca-root" role="region" aria-label="Mercado na prática">'+K().modoToggle()+
+ return '<div class="ca-root de-editorial" role="region" aria-label="Mercado na prática">'+K().modoToggle()+
   '<div class="ca-head"><small>ESTUDOS / MERCADO NA PRÁTICA</small><div class="ca-h" role="heading" aria-level="2">Aprenda com o que está acontecendo</div><p>Transforme notícias, indicadores, panoramas e movimentos de mercado em estudos ou publicações educativas. Separe fatos confirmados de hipóteses.</p></div>'+
   nivelSel()+aviso()+
   '<div class="ca-card"><small>FINALIDADE</small><div class="ca-chips">'+[['estudo','Estudar'],['publicacao','Publicar']].map(([id,t])=>'<button type="button" data-cp-pratica-modo="'+id+'" class="'+(ST.praticaModo===id?'on':'')+'" aria-pressed="'+(ST.praticaModo===id)+'">'+t+'</button>').join('')+'<button type="button" data-cp-pratica-refresh="1">Atualizar</button></div></div>'+
@@ -48454,6 +48462,7 @@ function vistaPratica(){
 
 /* Estúdio de conhecimento */
 function vistaEstudio(){
+ verificarTitular();
  if(ST.material&&ST.voltar==='estd')return vistaMaterial(ST.material);
  const segs=[['criar','Criar'],['academia','Academia de Mercado'],['editorial','Central Editorial'],['livros','Livros do Cérebro'],['biblioteca','Minha biblioteca']];
  let corpo='';
@@ -48483,8 +48492,8 @@ function vistaEstudio(){
     '<button type="button" data-cp-fav="'+i.id+'" aria-pressed="'+!!i.fav+'">'+ic('estrela',16)+(i.fav?' Favorito':' Favoritar')+'</button><button type="button" data-cp-abrir="'+i.id+'">Abrir</button><button type="button" data-cp-remover="'+i.id+'">Remover</button></div>').join('')+'</div>':'<p class="ca-nota">Sua biblioteca está vazia. Crie um material no Estúdio ou transforme uma notícia em estudo.</p>')+
    '<div class="ca-card"><small>LINKS COMPARTILHADOS</small>'+(ST.links?ST.links.length?'<div class="cp-lista">'+ST.links.map(l=>'<div class="cp-item"><div><b>'+esc(l.titulo||'Material')+'</b><span class="cp-meta">'+esc((l.criado||'').slice(0,10).split('-').reverse().join('/'))+'</span></div><button type="button" data-cp-copiar="'+esc(l.id)+'">Copiar link</button><button type="button" data-cp-revogar="'+esc(l.id)+'">Revogar</button></div>').join('')+'</div>':'<p class="ca-nota">Nenhum link ativo.</p>':'<button type="button" data-cp-links="1">Ver links ativos</button>')+'</div>';
  }
- return '<div class="ca-root" role="region" aria-label="Estúdio de conhecimento"><div class="ca-head"><small>ESTUDOS / ESTÚDIO</small><div class="ca-h" role="heading" aria-level="2">Transforme qualquer tema em estudo</div><p>Pergunte, cole um texto ou escolha um livro do Cérebro para gerar mapa mental, slides, cenários, flashcards e questionário.</p></div>'+
-  '<div class="ca-chips" role="group" aria-label="Seções do Estúdio">'+segs.map(([id,n])=>'<button type="button" data-cp-secao="'+id+'" class="'+(ST.secao===id?'on':'')+'" aria-pressed="'+(ST.secao===id)+'">'+n+'</button>').join('')+'</div>'+aviso()+corpo+'</div>';
+ return '<div class="ca-root de-editorial" role="region" aria-label="Estúdio de conhecimento"><div class="ca-head"><small>ESTUDOS / ESTÚDIO</small><div class="ca-h" role="heading" aria-level="2">Estúdio de conhecimento</div><p>Aprenda, organize suas pautas e transforme conhecimento em publicações. Crie materiais a partir de temas, livros ou acontecimentos do mercado.</p></div>'+
+  '<div class="ca-chips de-secoes" role="group" aria-label="Seções do Estúdio">'+segs.map(([id,n])=>'<button type="button" data-cp-secao="'+id+'" class="'+(ST.secao===id?'on':'')+'" aria-pressed="'+(ST.secao===id)+'">'+n+'</button>').join('')+'</div>'+aviso()+corpo+'</div>';
 }
 /* v1081: sumário informado pelo usuário (um capítulo por linha), guardado no Diário sincronizado. */
 function sumarios(){const p=w.CentralAprendizado&&w.CentralAprendizado.progresso();if(!p)return {};p.sumarios=p.sumarios||{};return p.sumarios}
@@ -48503,6 +48512,7 @@ async function carregarObras(){
 /* ---------- integração ---------- */
 const esv=()=>{try{return typeof tab!=='undefined'&&tab==='estudos'&&typeof ESV!=='undefined'?ESV:''}catch(_){return ''}};
 function repinta(){if(esv()==='econ')return K().repinta();const raiz=d.querySelector('.ca-root');if(!raiz||esv()!=='estd'){try{if(typeof render==='function')render()}catch(_){}return}
+ if(w.DiarioIdentidadeEditorial)return w.DiarioIdentidadeEditorial.repor(raiz,vistaEstudio(),()=>K().ligarMapa());
  const y=w.scrollY,tmp=d.createElement('div');tmp.innerHTML=vistaEstudio();raiz.replaceWith(tmp.firstElementChild);K().ligarMapa();try{w.scrollTo(0,y)}catch(_){}}
 const original=typeof vEstudos==='function'?vEstudos:null;
 if(original){vEstudos=function(){if(esv()!=='estd')return original.apply(this,arguments);setTimeout(()=>K()&&K().ligarMapa(),0);return '<h1>Estudos</h1>'+vistaEstudio()}}
@@ -48549,7 +48559,7 @@ async function expandirMapaRamo(m,ri,si){
 }
 d.addEventListener('click',async e=>{
  const b=e.target.closest&&e.target.closest('[data-ce-semana],[data-ce-planejar],[data-ce-adicionar],[data-ce-ideia],[data-ce-gerar],[data-ce-remover],[data-ce-revisar],[data-ce-publicado],[data-cp-pratica-modo],[data-cp-pratica-refresh],[data-cp-panorama],[data-cp-panorama-colar],[data-ac-trilha],[data-ac-aula],[data-ac-voltar],[data-ac-concluir],[data-ac-gerar],[data-cp-modo],[data-cp-salvar-publicacao],[data-cp-copiar-publicacao],[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-expand-map],[data-cp-aurea],[data-cp-exp],[data-cp-png],[data-cp-link]');
- if(!b)return;const pub=!!b.closest('.cp-publico');if(!pub&&!['econ','estd'].includes(esv()))return;
+ if(!b)return;const pub=!!b.closest('.cp-publico');if(!pub&&verificarTitular()){repinta();return}if(!pub&&!['econ','estd'].includes(esv()))return;
  const ds=b.dataset,m=pub?w.__cpPublico:ST.material,voltar=esv()==='econ'?'pratica':'estd';
  const rp=()=>pub?pintaPublico():repinta();
  try{
@@ -48602,7 +48612,7 @@ d.addEventListener('click',async e=>{
    return executar({tipo:'livro',nivel:ST.nivel,tema:c,obra:o.titulo_obra,obra_id:o.obra_id},'estd')}
   if(ds.cpObra!=null){const o=ST.obras&&ST.obras[Number(ds.cpObra)];if(!o)return;const top=(d.querySelector('[data-cp-topico="'+ds.cpObra+'"]')?.value||'').trim();
    return executar({tipo:'livro',nivel:ST.nivel,tema:top||('Visão geral de '+o.titulo_obra),obra:o.titulo_obra,obra_id:o.obra_id},'estd')}
-  if(ds.cpAbrir){ST.carregando='Abrindo…';rp();const mm=await abrirMaterial(ds.cpAbrir);ST.material=mm;ST.voltar='estd';ST.aba=mm.publicacao?'publicacao':'resumo';ST.slide=0;ST.carregando='';rp();return}
+  if(ds.cpAbrir){const titular=owner();ST.carregando='Abrindo…';rp();const mm=await abrirMaterial(ds.cpAbrir);if(owner()!==titular)throw Error('Conta alterada.');ST.material=mm;ST.voltar='estd';ST.aba=mm.publicacao?'publicacao':'resumo';ST.slide=0;ST.carregando='';rp();return}
   if(ds.cpRemover){if(!confirm('Remover este material da sua biblioteca?'))return;await removerMaterial(ds.cpRemover);rp();return}
   if(ds.cpFav){const it=ST.indice.itens.find(i=>i.id===ds.cpFav);if(it){it.fav=!it.fav;await salvarIndice()}rp();return}
   if(ds.cpLinks){ST.links=await listarLinks();rp();return}
@@ -48627,7 +48637,7 @@ d.addEventListener('click',async e=>{
   if(ds.cpAurea&&m){K().aureaTexto('Estou estudando "'+m.titulo+'". Resumo: '+m.resumo.slice(0,300)+' Pode me explicar melhor e dar outro exemplo?');return}
   if(ds.cpExp){const x=d.querySelector('[data-cp-exp-box]');if(x)x.hidden=!x.hidden;return}
   if(ds.cpPng&&m){b.disabled=true;try{ds.cpPng==='pdf'?await exportarPdf(m):ds.cpPng==='pptx'?await exportarPptx(m):await exportarPng(m,ds.cpPng)}finally{b.disabled=false}return}
-  if(ds.cpLink&&m){b.disabled=true;try{await compartilhar(m)}finally{b.disabled=false}return}
+  if(ds.cpLink&&m){if(m.publicacao&&CE&&!['pronto','publicado'].includes(CE.estado(owner(),m.id,m.publicacao).status))throw Error('Revise a publicação antes de criar um link público.');b.disabled=true;try{await compartilhar(m)}finally{b.disabled=false}return}
  }catch(err){ST.carregando='';ST.erro=err.message||'Falha na operação.';rp()}
 },true);
 
@@ -48699,6 +48709,79 @@ html[data-v427-tema=claro] .ca-root .cp-in,html[data-v427-tema=claro] .cp-editor
 html[data-v427-tema=claro] .cp-ul,html[data-v427-tema=claro] .cp-tabela span:last-child,html[data-v427-tema=claro] .cp-linha span{color:#334155}`;
 (d.head||d.documentElement).appendChild(css);
 w.CentralPratica=Object.freeze({versao:1114,vistaPratica,vistaEstudio,_normaliza:normaliza,_publico:publico,_estado:ST,_idDe:idDe,_repinta:()=>d.getElementById('cp-publico')?pintaPublico():repinta(),_atual:()=>d.getElementById('cp-publico')?w.__cpPublico:ST.material});
+})(window,document);
+/* v1166 — identidade visual exclusiva da Central de Estudos. Sem efeitos contínuos ou dependências externas. */
+;(function(w,d){
+ 'use strict';
+ const palette=Object.freeze({bg:'#10151f',panel:'#161e2b',line:'#2c3644',gold:'#d5ad61',text:'#e2e8f0',heading:'#f8fafc',muted:'#94a3b8'});
+ function repor(root,html,ligar){
+  const y=w.scrollY;const barras=['.de-secoes','.ca-abas','.ca-modo'];const pos=barras.map(sel=>root.querySelector(sel)?.scrollLeft||0);w.DiarioScrollAbas?.capture(root);
+  const tmp=d.createElement('div');tmp.innerHTML=html;const next=tmp.firstElementChild;if(!next)return;
+  root.replaceWith(next);w.DiarioScrollAbas?.restore(next);barras.forEach((sel,i)=>{const bar=next.querySelector(sel);if(bar)bar.scrollLeft=pos[i]});ligar?.();try{w.scrollTo(0,y)}catch(_){}
+ }
+ function previewPNG(src,nome='diario-trader.png'){
+  if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(src))throw Error('Imagem PNG inválida.');
+  d.getElementById('de-png-preview')?.remove();
+  const modal=d.createElement('div');modal.id='de-png-preview';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label','Prévia do material');
+  const top=d.createElement('div'),back=d.createElement('button'),share=d.createElement('button'),img=d.createElement('img'),status=d.createElement('p');
+  back.type=share.type='button';back.textContent='Voltar';share.textContent='Compartilhar / salvar';img.src=src;img.alt='Prévia do material educativo';status.setAttribute('role','status');
+  top.append(back,share);modal.append(top,img,status);d.body.appendChild(modal);
+  const anterior=d.activeElement;back.onclick=()=>{modal.remove();anterior?.focus?.()};
+  modal.addEventListener('keydown',e=>{if(e.key==='Escape')back.click();if(e.key==='Tab'){e.preventDefault();(d.activeElement===back?share:back).focus()}});
+  // Construir o File antes do clique, preservando a ativação transitória do Safari.
+  const bytes=Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0)),file=new File([bytes],nome,{type:'image/png'});
+  share.onclick=async()=>{try{if(w.navigator.canShare?.({files:[file]})){await w.navigator.share({files:[file]});return}
+   const a=d.createElement('a');a.href=src;a.download=nome;d.body.appendChild(a);a.click();a.remove();status.textContent='Se o download não abrir, mantenha a imagem pressionada para salvar.';
+  }catch(e){if(e.name!=='AbortError')status.textContent='Não foi possível compartilhar. Mantenha a imagem pressionada para salvar.'}};
+  back.focus();
+ }
+ w.DiarioIdentidadeEditorial=Object.freeze({palette,repor,previewPNG});
+ if(!d||d.getElementById('de-identidade-v1166'))return;
+ const css=d.createElement('style');css.id='de-identidade-v1166';css.textContent=`
+.ca-root.de-editorial{--de-bg:#10151f;--de-panel:#161e2b;--de-line:#2c3644;--de-gold:#d5ad61;--de-text:#e2e8f0;--de-title:#f8fafc;--de-muted:#a6b2c5;gap:14px;min-width:0;overflow-anchor:none;font-variant-numeric:tabular-nums}
+html[data-v427-tema=claro] .ca-root.de-editorial{--de-bg:#f6f8fa;--de-panel:#fff;--de-line:#d5dce5;--de-gold:#78571e;--de-text:#334155;--de-title:#172234;--de-muted:#526276}
+#app .ca-root.de-editorial,.ca-root.de-editorial{color:var(--de-text);max-width:100%!important}
+.ca-root.de-editorial .ca-head{border-bottom:1px solid var(--de-line)!important;padding:4px 0 16px!important}
+.ca-root.de-editorial .ca-h{color:var(--de-title)!important;line-height:1.25;letter-spacing:-.025em!important;font-weight:750}
+.ca-root.de-editorial :is(.ca-head,.ca-card,.ca-kpi,.ca-tema)>small{color:var(--de-gold);font-weight:700;letter-spacing:.065em}
+.ca-root.de-editorial :is(.ca-head p,.ca-nota,.cp-meta,.ca-sub,.ca-tema span,.ca-tema em){color:var(--de-muted);line-height:1.5}
+.ca-root.de-editorial :is(.ca-card,.ca-kpi,.ca-tema,.cp-item,.cp-ramo){border:1px solid var(--de-line);background:var(--de-panel);border-radius:12px;box-shadow:none;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ca-root.de-editorial :is(.ca-card p,.cp-ul,.cp-ramo p,.cp-linha span){color:var(--de-text)}
+.ca-root.de-editorial :is(.ca-kpi b,.ca-tema b,.cp-item b,.ca-card h2,.cp-guia h3){color:var(--de-title);overflow-wrap:anywhere}
+.ca-root.de-editorial .ca-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));align-items:stretch}
+.ca-root.de-editorial .ca-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));align-items:stretch}
+.ca-root.de-editorial .ca-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));align-items:stretch}
+.ca-root.de-editorial :is(.ca-chips,.ca-nivel,.ca-abas,.ca-acoes){gap:8px;min-width:0;max-width:100%;position:static!important;visibility:visible!important;display:flex!important;flex-wrap:wrap}
+.ca-root.de-editorial :is(.ca-chips,.ca-nivel,.ca-abas,.ca-acoes,.cp-item) button,.ca-root.de-editorial .ca-card>button{min-height:44px;max-width:100%;padding:8px 12px;border-radius:8px;border:1px solid var(--de-line);background:var(--de-panel);color:var(--de-text);font-size:13px;line-height:1.3;white-space:normal!important;text-align:center;overflow-wrap:anywhere}
+.ca-root.de-editorial :is(.ca-chips,.ca-nivel,.ca-abas) button.on{border-color:var(--de-gold);color:var(--de-gold);background:color-mix(in srgb,var(--de-gold) 10%,var(--de-panel))}
+.ca-root.de-editorial .ca-btn-prim{background:#d5ad61;color:#10151f;border:1px solid #d5ad61;border-radius:8px;min-height:46px;white-space:normal!important}
+.ca-root.de-editorial .ca-continuar{color:var(--de-title);background:var(--de-panel);border-color:var(--de-gold);box-shadow:none}
+.ca-root.de-editorial .ca-continuar small{color:var(--de-gold)}
+.ca-root.de-editorial .ca-card label{display:block;max-width:100%;margin:8px 0;color:var(--de-text);line-height:1.5}
+.ca-root.de-editorial :is(input:not([type=checkbox]):not([type=file]),select,textarea){width:100%;max-width:100%;min-width:0;min-height:44px;box-sizing:border-box;border:1px solid var(--de-line);border-radius:8px;background:var(--de-bg);color:var(--de-text);padding:10px;font-size:16px}
+.ca-root.de-editorial input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:#a87d37}
+.ca-root.de-editorial :is(button,input,textarea,select):focus-visible{outline:2px solid var(--de-gold);outline-offset:2px}
+.ca-root.de-editorial .ca-slide{background:#10151f;border:1px solid #2c3644;box-shadow:none;animation:none;min-width:0;overflow-wrap:anywhere}
+.ca-root.de-editorial .ca-slide :is(h3,.ca-sp-card b){color:#f8fafc}
+.ca-root.de-editorial .ca-slide :is(.ca-s-lead,.ca-s-sub,.ca-sp-card span){color:#e2e8f0}
+.ca-root.de-editorial .cp-item>div{flex:1 1 200px}
+.ca-root.de-editorial :is(img,canvas,svg){max-width:100%}
+.ca-root.de-editorial .ca-gloss dl{grid-template-columns:minmax(0,1fr) minmax(0,2fr);overflow-wrap:anywhere}
+.ca-root.de-editorial .ca-mapa-tools{max-width:calc(100% - 20px);flex-wrap:wrap}
+.ca-root.de-editorial .ca-slides-nav{flex-wrap:wrap}
+.ca-root.de-editorial [data-eg-result] article{border-top:1px solid var(--de-line);padding:14px 0}
+.ca-root.de-editorial [data-eg-result] img{display:block;width:100%;height:auto;border-radius:8px}
+#de-png-preview{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;gap:12px;background:#10151f;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));overflow:auto;color:#e2e8f0;overscroll-behavior:contain}
+#de-png-preview>div{display:flex;justify-content:space-between;gap:8px}#de-png-preview button{min-height:44px;padding:8px 12px;background:#161e2b;color:#e2e8f0;border:1px solid #2c3644;border-radius:8px;font-size:14px}
+#de-png-preview img{display:block;width:auto;max-width:100%;max-height:calc(100dvh - 125px);object-fit:contain;margin:auto}
+@media(max-width:900px){.ca-root.de-editorial :is(.ca-card,.ca-kpi,.ca-tema,.cp-item,.ca-slide){backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}
+.ca-root.de-editorial :is(.de-secoes,.ca-abas){flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain!important;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y!important;scrollbar-width:thin;padding:3px 0 6px}
+.ca-root.de-editorial :is(.de-secoes,.ca-abas) button{white-space:nowrap!important;flex:0 0 auto!important}
+.ca-root.de-editorial .ca-card{padding:12px}.ca-root.de-editorial .ca-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ca-root.de-editorial .ca-grid{grid-template-columns:1fr}
+.ca-root.de-editorial .cp-item>div{flex-basis:100%}.ca-root.de-editorial .ca-gloss dl{grid-template-columns:1fr}.ca-root.de-editorial .ca-mapa-tools button{font-size:11px}
+}
+`;
+ (d.head||d.documentElement).appendChild(css);
 })(window,document);
 /* Estudos · arquivos locais e backup portátil. Nada deste serviço envia conteúdo à rede. */
 ;(function(){
