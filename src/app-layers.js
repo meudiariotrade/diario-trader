@@ -46928,7 +46928,7 @@ tema({id:'divida-fiscal',mod:'pol',titulo:'Dívida pública e risco fiscal',
    importa:'Se a dívida cresce sem controle, os investidores pedem juros maiores para emprestar ao governo.',
    exemplo:'Como uma família que pega empréstimos para pagar contas do mês: se a renda não acompanha, o crédito fica mais caro.',
    mercado:'Risco fiscal maior costuma elevar juros longos, enfraquecer o real e pesar na bolsa.'},
-  int:{conceito:'A dinâmica da dívida depende de juros reais, crescimento do PIB e resultado primário. Juros acima do crescimento exigem superávits para estabilizar a dívida/PIB.',
+  int:{conceito:'A dinâmica da dívida depende de juros reais, crescimento do PIB e resultado primário. No modelo simplificado, sem outros ajustes patrimoniais, juros efetivos acima do crescimento exigem superávit primário para estabilizar a dívida/PIB.',
    importa:'A credibilidade das regras fiscais influencia o prêmio de risco cobrado pelo mercado.',
    exemplo:'Uma revisão para pior da meta fiscal pode subir as taxas de títulos longos no mesmo dia.',
    mercado:'O CDS (seguro contra calote) e os juros longos são termômetros do risco percebido.'},
@@ -46938,20 +46938,20 @@ tema({id:'divida-fiscal',mod:'pol',titulo:'Dívida pública e risco fiscal',
    mercado:'O prêmio de risco fiscal se espalha para o custo de capital das empresas e para o valuation de ações.'}},
  mapa:{centro:'Dívida pública',ramos:[['O que é','O que o governo deve'],['Títulos','Tesouro Nacional'],['Dívida/PIB','Medida de peso'],['Dinâmica','Juros, PIB, primário'],['Prêmio','Juros longos e CDS'],['Mercado','Real, bolsa e curva']]},
  flash:[['Como o governo se financia?','Emitindo títulos públicos.'],['Por que se usa dívida/PIB?','Para comparar a dívida com o tamanho da economia.'],['O que é CDS?','Um seguro contra o risco de calote, usado como termômetro de risco.']],
- quiz:[['Para estabilizar a dívida/PIB com juros reais acima do crescimento, é preciso:',['Déficit primário','Superávit primário','Câmbio fixo','Selic zero'],1,'Com juros maiores que o crescimento, sem superávit a dívida/PIB tende a subir.'],
+ quiz:[['No modelo simplificado, sem outros ajustes, para estabilizar a dívida/PIB com juros reais acima do crescimento, é preciso:',['Déficit primário','Superávit primário','Câmbio fixo','Selic zero'],1,'Com juros maiores que o crescimento, sem superávit a dívida/PIB tende a subir.'],
   ['Risco fiscal maior tende a:',['Baixar juros longos','Elevar juros longos','Não afetar','Zerar a dívida'],1,'Investidores exigem mais prêmio para emprestar a prazos longos.']],
  glossario:[['Rolagem','Trocar títulos que vencem por novos.'],['Prêmio de risco','Retorno extra exigido pela incerteza.'],['Dívida/PIB','Dívida dividida pelo PIB.']]});
 
 tema({id:'treasuries-emergentes',mod:'glob',titulo:'Treasuries e mercados emergentes',
  um:'Treasuries são os títulos do governo dos EUA, referência de juros do mundo. Quando eles pagam mais, o dinheiro tende a sair de emergentes.',
  niveis:{
-  ini:{conceito:'Treasuries são títulos emitidos pelo Tesouro americano. São considerados os ativos de menor risco do mundo e servem de referência para outras taxas.',
+  ini:{conceito:'Treasuries são títulos emitidos pelo Tesouro americano. São referência de baixo risco de crédito em dólares, mas têm risco de taxa de juros, inflação e câmbio para investidores de outras moedas.',
    importa:'Se um título americano rende mais, investidores exigem retorno maior para aplicar em países mais arriscados, como o Brasil.',
    exemplo:'Com o rendimento do título de 10 anos dos EUA em alta, parte dos investidores prefere ficar nos EUA.',
    mercado:'Alta dos yields americanos costuma fortalecer o dólar e pressionar bolsas e moedas emergentes.'},
   int:{conceito:'O yield é a taxa de retorno do título; preço e yield andam em sentidos opostos. A curva americana (2 anos x 10 anos) é observada como termômetro de ciclo.',
    importa:'Curva invertida (curtos acima dos longos) historicamente antecedeu recessões nos EUA, mas não é regra mecânica.',
-   exemplo:'Se o yield de 2 anos sobe mais que o de 10, o mercado espera juros curtos altos por mais tempo.',
+   exemplo:'Se o yield de 2 anos sobe mais que o de 10, a curva fica menos inclinada; uma possível explicação é a revisão das expectativas de juros curtos, mas os prêmios de prazo também importam.',
    mercado:'Fluxo estrangeiro para a bolsa brasileira responde ao diferencial de juros e ao apetite global por risco.'},
   adv:{conceito:'O yield nominal combina juro real esperado, inflação esperada e prêmio de prazo. Movimentos do prêmio de prazo podem mover os longos sem mudança na política do Fed.',
    importa:'Choques de prêmio de prazo se transmitem globalmente, inclusive para a curva brasileira.',
@@ -47660,6 +47660,7 @@ w.CentralAprendizado=Object.freeze({versao:1116,esv:ESV_ID,progresso:prog,grava,
   return 'dow';
  }
  function exemplo(k,dir='alta'){
+  if(!temas.some(t=>t[0]===k)||!['alta','baixa'].includes(dir))throw Error('Conceito ou direção inválida.');
   const E=engine();if(!E)throw Error('Motor técnico indisponível.');
   const sign=dir==='baixa'?-1:1;
   let p=[100,105,110,107,104,112,120,115,111,118,124,121,117,125,130];
@@ -47690,7 +47691,7 @@ w.CentralAprendizado=Object.freeze({versao:1116,esv:ESV_ID,progresso:prog,grava,
    markers=[{i:2,label:'Topo'},{i:4,label:'Fundo'},{i:6,label:'Topo'},{i:8,label:'Fundo'},{i:10,label:'Topo'},{i:12,label:'Fundo'}];
    note='Topos e fundos sucessivamente mais altos definem a estrutura de alta; na baixa, são sucessivamente mais baixos. Uma correção isolada não comprova reversão.';
   }
-  if(sign<0){p=p.map(v=>250-v);levels=levels.map(l=>({...l,value:250-l.value,label:k==='polaridade'?'Suporte / possível resistência':'Suporte'}));if(k==='obv')note='O OBV soma volume nos fechamentos de alta e subtrai nos de baixa. O preço pode fazer nova mínima enquanto o OBV não confirma.';if(k==='polaridade')note='Depois de perder o suporte, o preço pode retornar à região e encontrar resistência. Isso não é uma garantia.';if(k==='falso')note='O preço perde o suporte, mas retorna à faixa anterior. A falta de continuidade torna o rompimento suspeito.';}
+  if(sign<0){p=p.map(v=>250-v);markers=markers.map(a=>({...a,label:a.label==='Topo'?'Fundo':a.label==='Fundo'?'Topo':a.label}));levels=levels.map(l=>({...l,value:250-l.value,label:k==='polaridade'?'Suporte / possível resistência':'Suporte'}));if(k==='obv')note='O OBV soma volume nos fechamentos de alta e subtrai nos de baixa. O preço pode fazer nova mínima enquanto o OBV não confirma.';if(k==='polaridade')note='Depois de perder o suporte, o preço pode retornar à região e encontrar resistência. Isso não é uma garantia.';if(k==='falso')note='O preço perde o suporte, mas retorna à faixa anterior. A falta de continuidade torna o rompimento suspeito.';}
   if(anchors.length){
    const [A,B,C]=anchors.map(a=>p[a.i]);
    levels=(k==='retracao'?[0,.236,.382,.5,.618,.786,1]:[.618,1,1.272,1.618]).map(r=>({ratio:r,value:k==='retracao'?B-(B-A)*r:C+(B-A)*r,label:(r*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%'}));
@@ -47723,8 +47724,12 @@ w.CentralAprendizado=Object.freeze({versao:1116,esv:ESV_ID,progresso:prog,grava,
   for(let i=0;i<=4;i++){const v=min-pad+(max-min+2*pad)*i/4;line([[L,y(v)],[W-R,y(v)]],'#2c3644');text(f(v),W-R+12,y(v)+7,'#9caabd',19)}
   const colors=['#d5ad61','#77a6f7','#bd9cea','#b3bcca'];
   m.series.forEach((s,i)=>{const a=s.values.slice(start).map((v,j)=>Number.isFinite(v)?[x(j),y(v)]:null).filter(Boolean);line(a,colors[i],3);text(s.label,L+i*165,B+42,colors[i],21)});
-  m.levels.forEach(l=>{line([[L,y(l.value)],[W-R,y(l.value)]],'#d5ad61',2,[8,6]);text(l.label+' '+f(l.value),W-R+12,y(l.value)-5,'#d5ad61',19)});
-  line(p.map((v,i)=>[x(i),y(v)]),'#37c9a0',4);
+  // Distribui rótulos sem sobrepor níveis próximos; a linha permanece no preço exato.
+  const labels=m.levels.map(l=>({l,yy:y(l.value),labelY:y(l.value)})).sort((a,b)=>a.yy-b.yy);
+  for(let i=0;i<labels.length;i++)labels[i].labelY=Math.max(labels[i].yy,i?labels[i-1].labelY+25:T+8);
+  if(labels.length&&labels.at(-1).labelY>B-8){labels.at(-1).labelY=B-8;for(let i=labels.length-2;i>=0;i--)labels[i].labelY=Math.min(labels[i].labelY,labels[i+1].labelY-25)}
+  labels.forEach(({l,yy,labelY})=>{line([[L,yy],[W-R,yy]],'#d5ad61',2,[8,6]);line([[W-R,yy],[W-R+10,labelY]],'#d5ad61',1);const name=l.label+' '+f(l.value);let size=19;c.font=size+'px Arial';while(size>12&&c.measureText(name).width>R-24){size--;c.font=size+'px Arial'}text(name,W-R+12,labelY+5,'#d5ad61',size)});
+  line(p.map((v,i)=>[x(i),y(v)]),dir==='baixa'?'#f28b96':'#37c9a0',4);
   m.markers.forEach(a=>{const i=a.i-start;if(i<0)return;const xx=x(i),yy=y(p[i]);c.beginPath();c.arc(xx,yy,6,0,Math.PI*2);c.fillStyle='#d5ad61';c.fill();text(a.label,xx,yy-16,'#f1cb82',22,'center')});
   if(m.obv){const a=m.obv,lo=Math.min(...a),hi=Math.max(...a),oy=v=>H-220-(v-lo)/Math.max(1,hi-lo)*200;line([[L,H-220],[W-R,H-220]],'#2c3644');line(a.map((v,i)=>[x(i),oy(v)]),'#d5ad61',4);text('OBV · volume simulado',L,690,'#d5ad61',24)}
   const words=m.note.split(' ');let row='',yy=H-100;c.font='25px Arial';for(const word of words){const next=(row+' '+word).trim();if(row&&c.measureText(next).width>W-L-70){text(row,L,yy,'#e2e8f0',25);yy+=30;row=word}else row=next}if(row)text(row,L,yy,'#e2e8f0',25);
@@ -47772,7 +47777,7 @@ w.CentralAprendizado=Object.freeze({versao:1116,esv:ESV_ID,progresso:prog,grava,
    out.innerHTML=resultados(material);
   }catch(err){out.textContent=err.message||'Não foi possível gerar.'}finally{btn.disabled=false}
  });
- return Object.freeze({temas,assunto,exemplo,desenhar,real,painel,graficosDe});
+ return Object.freeze({temas,assunto,exemplo,desenhar,carregarMotor,real,painel,graficosDe});
 });
 /* Exportações editoriais: mesma sequência de conteúdo, sem IA ou requisições. */
 ;(function(w,factory){
@@ -47967,7 +47972,7 @@ function modelo(m,opts={}){
  const nota=txt(rows(m?.observar)[0])||txt(m?.lacunas)||txt(slides.find(s=>txt(s?.destaque))?.destaque);
  const nivel=({ini:'INICIANTE',int:'INTERMEDIÁRIO',adv:'AVANÇADO'})[m?.nivel]||'ESTUDO';
  if(matrix){
-  const linhas=matrix.linhas.filter(l=>txt(l?.item)&&txt(l?.esq)&&txt(l?.dir)).slice(0,3);
+  const linhas=matrix.linhas.filter(l=>txt(l?.item)&&txt(l?.esq)&&txt(l?.dir)).slice(0,opts.resumoCompleto?5:3);
   const a=norm(matrix.esq_titulo),b=norm(matrix.dir_titulo);
   const alta=x=>/\b(alta|ascendente|bullish)\b/.test(x),baixa=x=>/\b(baixa|descendente|bearish)\b/.test(x);
   const direcional=(alta(a)&&baixa(b))||(baixa(a)&&alta(b));
@@ -47997,7 +48002,7 @@ function modeloEstilo(m,preferencia='auto',config={}){
 }
 function aplicarEdicao(base,ed){
  if(!ed)return base;
- const field=(v,original,max,required=false)=>typeof v==='string'?(txt(v).slice(0,max)||(required?original:'')):original;
+ const field=(v,original,max,required=false)=>typeof v==='string'&&txt(v)!==txt(original)?(txt(v).slice(0,Math.max(max,txt(original).length))||(required?original:'')):original;
  const a={...base,titulo:field(ed.titulo,base.titulo,180,true),resumo:field(ed.resumo,base.resumo,900),nota:field(ed.nota,base.nota,400)};
  if(base.tipo==='comparativo'){
   a.colunas=base.colunas.map((col,i)=>{const e=ed.colunas?.[i],titulo=field(e?.titulo,col.titulo,80,true);
@@ -48024,7 +48029,7 @@ function simbolo(g,x,y,kind,color){g.save();g.translate(x,y);g.strokeStyle=color
  if(kind==='up'||kind==='down'){const d=kind==='up'?1:-1;g.beginPath();g.moveTo(0,40+d*20);g.lineTo(24,40-d*3);g.lineTo(42,40+d*7);g.lineTo(72,40-d*24);g.stroke();g.beginPath();g.moveTo(53,40-d*24);g.lineTo(72,40-d*24);g.lineTo(72,40-d*5);g.stroke()}
  else{g.beginPath();g.moveTo(8,21);g.lineTo(66,21);g.moveTo(54,9);g.lineTo(66,21);g.lineTo(54,33);g.moveTo(66,52);g.lineTo(8,52);g.moveTo(20,40);g.lineTo(8,52);g.lineTo(20,64);g.stroke()}g.restore()}
 function canvas(m,fmt='retrato',doc=globalThis.document,preferencia='auto',edicao=null,config={}){
- if(!FORMATOS[fmt])throw Error('Formato de card inválido.');
+ if(!Object.hasOwn(FORMATOS,fmt))throw Error('Formato de card inválido.');
  const cv=doc.createElement('canvas');[cv.width,cv.height]=FORMATOS[fmt];const g=cv.getContext('2d'),W=cv.width,H=cv.height,model=aplicarEdicao(modeloEstilo(m,preferencia,config),edicao);
  if(!model.resumo&&!model.itens?.length&&!model.colunas?.length)throw Error('O material não tem conteúdo para o card.');
  const estilo=selecionarEstilo(m,preferencia),P=paleta(estilo,config),opt=opcoes(config),pad=36,gap=20,inner=W-2*pad,stack=fmt==='story',isComp=model.tipo==='comparativo';
@@ -48253,7 +48258,7 @@ return Object.freeze({MODOS,icone,capa,bloco,painel,materialAcademia,materialEco
  ['call-put','Calls, puts e prêmio','Call concede ao titular direito de compra e put direito de venda nas condições do contrato. O lançador assume obrigação quando exercido.','Call strike 100, preço final 110: valor intrínseco 10.','Confundir valor intrínseco com lucro líquido do prêmio.','Se o prêmio pago foi 3, qual o resultado no vencimento do exemplo antes de custos?','7 por unidade.'],
  ['vol','Volatilidade implícita','Volatilidade implícita é o parâmetro que faz um modelo de precificação reproduzir o preço observado. Não é uma previsão certa do movimento.','Com demais fatores constantes, maior volatilidade costuma elevar o valor de opções simples.','Confundir volatilidade histórica com implícita.','Uma volatilidade implícita alta garante grande movimento futuro?','Não. A volatilidade implícita reflete a precificação do risco, sem garantir o movimento futuro.'],
  ['gregas','Delta, gamma, theta e vega','As gregas descrevem sensibilidades locais: preço do ativo, variação do delta, tempo e volatilidade. Mudam com as condições.','Delta 0,50 sugere variação de cerca de 0,50 na opção para alta unitária pequena do ativo, ceteris paribus.','Tratar delta como constante ou probabilidade exata.','Qual grega mede sensibilidade à volatilidade?','Vega, que mede a sensibilidade do preço da opção à volatilidade implícita.'],
- ['travas','Travas e risco limitado','Uma trava vertical combina opções do mesmo tipo e vencimento em strikes diferentes. Prêmios e multiplicadores determinam ganhos e perdas máximos na estrutura simples.','Compra call 100 por 5 e vende call 110 por 2: débito 3, ganho máximo bruto de 7 no vencimento.','Ignorar exercício, liquidez e custos.','Qual o prejuízo máximo teórico no vencimento do exemplo?','3 por unidade, antes de custos, supondo a estrutura mantida.']
+ ['travas','Travas e risco limitado','Uma trava vertical combina opções do mesmo tipo e vencimento em strikes diferentes. Prêmios e multiplicadores determinam ganhos e perdas máximos na estrutura simples.','Compra call 100 por 5 e vende call 110 por 2: débito 3, ganho máximo de 7 por unidade no vencimento, líquido dos prêmios e antes de custos.','Ignorar exercício, liquidez e custos.','Qual o prejuízo máximo teórico no vencimento do exemplo?','3 por unidade, antes de custos, supondo a estrutura mantida.']
  ]],
  ['quant','Análise quantitativa',[
  ['prob','Probabilidade e amostra','Frequência observada estima probabilidade com incerteza. Amostras pequenas e eventos dependentes dificultam conclusões.','6 acertos em 10 observações é frequência de 60%, não prova de taxa futura.','Generalizar resultados de poucos exemplos.','10 operações bastam para garantir taxa verdadeira de 60%?','Não. Uma amostra pequena envolve elevada incerteza estatística.'],
@@ -48291,10 +48296,10 @@ return Object.freeze({MODOS,icone,capa,bloco,painel,materialAcademia,materialEco
  'use strict';
  const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
  const clean=(s,max=400)=>String(s??'').trim().slice(0,max);
- const val=e=>e.atual??e.at??e.saiu??e.real??'';
- const has=v=>v!==null&&v!==undefined&&String(v).trim()!=='';
+ const val=e=>[e?.atual,e?.at,e?.saiu,e?.real].find(has)??'';
+ const has=v=>(typeof v==='string'&&v.trim()!=='')||(typeof v==='number'&&Number.isFinite(v));
  function fase(e,now=Date.now()){
-  const t=Date.parse(e.em);
+  const t=Date.parse(e?.em);
   if(!Number.isFinite(t))return 'indefinido';
   if(now<t)return 'antes';
   if(!has(val(e)))return 'pendente';
@@ -48318,13 +48323,14 @@ return Object.freeze({MODOS,icone,capa,bloco,painel,materialAcademia,materialEco
   if(!Array.isArray(groups))return null;
   const out=[];
   const add=(x,g)=>{
+   if(!x||typeof x!=='object')return;
    const d=x.d1??x.chp;
    if(typeof x.px!=='number'||!Number.isFinite(x.px)||x.px<=0||typeof d!=='number'||!Number.isFinite(d)||Math.abs(d)>60)return;
    if(!x.s||!dataValida(x.priceAt,now)||now-Date.parse(x.priceAt)>7*86400000)return;
    out.push({nome:clean(x.n||x.s,70),simbolo:clean(x.s,30),grupo:clean(g,40),preco:x.px,variacao:d,priceAt:x.priceAt});
   };
-  groups.forEach(g=>{if(Array.isArray(g.itens))g.itens.forEach(x=>add(x,g.g))});
-  (raw?.ad?.itens||raw?.adrs||[]).forEach(x=>add(x,'ADRs'));
+  groups.forEach(g=>{if(Array.isArray(g?.itens))g.itens.forEach(x=>add(x,g.g))});
+  const ad=raw?.ad?.itens??raw?.adrs;if(Array.isArray(ad))ad.forEach(x=>add(x,'ADRs'));
   if(!out.length)return null;
   return {coleta:new Date(t).toISOString(),ativos:out.slice(0,24)};
  }
@@ -48332,7 +48338,7 @@ return Object.freeze({MODOS,icone,capa,bloco,painel,materialAcademia,materialEco
   return ['Snapshot público histórico, com atraso; não é cotação ao vivo. Data de coleta: '+p.coleta,'Os percentuais são variações do feed, não retornos semanais. Não inferir horário ou estado da sessão a partir da coleta. Não atribuir causalidade nem efeito futuro sem evidências.',...p.ativos.map(a=>a.nome+' ('+a.simbolo+') | '+a.grupo+' | preço '+a.preco+' | variação '+a.variacao+'% | instante do preço '+a.priceAt)].join('\n');
  }
  function entradaEvento(e,now=Date.now()){
-  const f=fase(e,now),div=has(val(e));
+  const f=fase(e,now),div=['durante','depois'].includes(f)&&has(val(e));
   return ['Evento: '+clean(e.t),'País: '+clean(e.p),'Data agendada: '+clean(e.em),'Período: '+clean(e.per),has(e.proj)?'Projeção: '+clean(e.proj):'',has(e.ant)?'Anterior: '+clean(e.ant):'',f==='antes'?'Divulgação futura; não tratar como resultado realizado.':div?'Resultado informado: '+clean(val(e)):'Resultado ainda não confirmado na agenda. Não inferir surpresa nem reação.', 'Fase: '+f].filter(Boolean).join('\n');
  }
  function entradaNoticia(n){return ['Apenas manchete pública, não conteúdo integral. Não afirme que leu o artigo nem invente causas ou números. Explique o mecanismo em termos condicionais.','Título: '+clean(n.t,500),n.fonte?'Veículo: '+clean(n.fonte,80):'','Data: '+clean(n.d,50),n.l?'Link de referência não consultado: '+clean(n.l,400):''].filter(Boolean).join('\n')}
@@ -48363,7 +48369,7 @@ return Object.freeze({MODOS,icone,capa,bloco,painel,materialAcademia,materialEco
   }
   if(tipo==='panorama'){
    const stamp=Date.parse(dado?.coleta);if(!Number.isFinite(stamp)||stamp>now+300000||now-stamp>30*60000)throw Error('Snapshot anterior ou inválido. Atualize antes de criar.');
-   const ativos=(Array.isArray(dado.ativos)?dado.ativos:[]).filter(a=>typeof a.preco==='number'&&Number.isFinite(a.preco)&&a.preco>0&&typeof a.variacao==='number'&&Number.isFinite(a.variacao)&&Math.abs(a.variacao)<=60&&dataValida(a.priceAt,now)&&now-Date.parse(a.priceAt)<=7*86400000).slice(0,3);
+   const ativos=(Array.isArray(dado.ativos)?dado.ativos:[]).filter(a=>a&&typeof a.preco==='number'&&Number.isFinite(a.preco)&&a.preco>0&&typeof a.variacao==='number'&&Number.isFinite(a.variacao)&&Math.abs(a.variacao)<=60&&dataValida(a.priceAt,now)&&now-Date.parse(a.priceAt)<=7*86400000).slice(0,3);
    if(!ativos.length)throw Error('Nenhum ativo com dados válidos.');
    return {...base,titulo:'Panorama de mercado',resumo:'Recorte de '+ativos.length+' ativos · coleta em '+dataBR(dado.coleta)+' · snapshot com atraso.',conceitos:ativos.map(a=>[clean(a.nome||a.simbolo,70),numero(a.preco)+' | '+(a.variacao>0?'+':'')+numero(a.variacao)+'% · preço de '+dataBR(a.priceAt)]),observar:['Variações informadas pelo feed, não retornos semanais. Cada ativo tem seu próprio horário. Não são cotações ao vivo nem previsão.']};
   }
@@ -48955,7 +48961,7 @@ d.addEventListener('click',async e=>{
     const a=A.get(ST.academia.aula),P=w.DiarioProfessorAurea;if(!a||!P)return;const mat=P.materialAcademia(a),titular=owner();
     if(ds.acProfessor)return K().aureaTexto(P.pergunta(mat,ds.acProfessor));
     if(ds.acCard)return K().salvarCanvas(w.DiarioCardsEducativos.canvas(mat,ds.acCard,d,'auto',null,{resumoCompleto:true}),'diario-trader-'+a.id+'-'+ds.acCard+'.png',a.titulo);
-    if(ds.acGrafico){const kind=P.grafico(a.id);if(!kind)return;const g=w.DiarioGraficosEditorais.desenhar(kind,ds.acGrafico,d);return w.DiarioIdentidadeEditorial.previewPNG(g.png,'diario-trader-'+a.id+'-'+ds.acGrafico+'.png')}
+    if(ds.acGrafico){const kind=P.grafico(a.id);if(!kind)return;b.disabled=true;try{await w.DiarioGraficosEditorais.carregarMotor();if(owner()!==titular||ST.academia.aula!==a.id||ST.secao!=='academia'||esv()!=='estd')return;const g=w.DiarioGraficosEditorais.desenhar(kind,ds.acGrafico,d);return w.DiarioIdentidadeEditorial.previewPNG(g.png,'diario-trader-'+a.id+'-'+ds.acGrafico+'.png')}finally{b.disabled=false}}
     if(ds.acColecao){b.disabled=true;try{const C=w.DiarioColecoesEducativas,items=C.montar(mat,'aula'),valid=()=>owner()===titular&&ST.academia.aula===a.id&&ST.secao==='academia'&&esv()==='estd';const blob=await C.preparar(items,'retrato',d,'auto',{},()=>{},valid);if(valid())w.DiarioIdentidadeEditorial.previewZIP(blob,'diario-trader-'+a.id+'.zip',items.length)}finally{b.disabled=false}return}
    }
    if(ds.acGerar){const a=A.get(ds.acId);if(!a||ST.carregando)return;return executar({tipo:'estudio',nivel:ST.nivel,tema:a.titulo,entrada:A.entrada(a),formato:ST.formato,modo:ds.acGerar==='publicacao'?'publicacao':'estudo'},'estd')}
@@ -49030,7 +49036,7 @@ d.addEventListener('click',async e=>{
   if(ds.cpAurea&&m){K().aureaTexto('Estou estudando "'+m.titulo+'". Resumo: '+m.resumo.slice(0,300)+' Pode me explicar melhor e dar outro exemplo?');return}
   if(ds.cpExp){const x=d.querySelector('[data-cp-exp-box]');if(x)x.hidden=!x.hidden;return}
   if(m&&!pub&&w.DiarioColecoesEducativas&&(ds.cpColTipo||ds.cpColFmt||ds.cpColMove||ds.cpColIndex!==undefined||ds.cpColPreview||ds.cpColZip)){
-   const C=w.DiarioColecoesEducativas,S=colecaoState(m),D=cardDraft(m),items=C.montar(m,S.tipo),titular=owner(),valid=()=>owner()===titular&&ST.material===m;
+   const C=w.DiarioColecoesEducativas,S=colecaoState(m),D=cardDraft(m),items=C.montar(m,S.tipo),titular=owner(),valid=()=>owner()===titular&&ST.material===m&&ST.aba==='colecoes'&&K().ativoKit();
    if(S.busy)return;
    if(ds.cpColTipo&&Object.hasOwn(C.TIPOS,ds.cpColTipo)){S.tipo=ds.cpColTipo;S.i=0;rp();return}
    if(ds.cpColFmt&&Object.hasOwn(C.FORMATOS,ds.cpColFmt)){S.fmt=ds.cpColFmt;rp();return}
