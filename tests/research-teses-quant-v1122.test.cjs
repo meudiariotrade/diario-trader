@@ -415,7 +415,7 @@ test('v1156: Bom Dia Mercado e Fechamento movidos de Research para Mercado -> Jo
   assert.match(jr, /id="jr-estudio-host"/);
 
   const pan = fs.readFileSync('src/domains/core/08-terminal-e-sazonalidade.js', 'utf8');
-  assert.match(pan, /s =\s*1724 \+/);
+  assert.match(pan, /s =\s*1796 \+/);
 });
 
 

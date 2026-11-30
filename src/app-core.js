@@ -46465,7 +46465,7 @@ function imgDesenha() {
     a = e.some((Ce) => t(Ce)),
     o = 1080,
     s =
-      1724 +
+      1796 +
       (a ? Math.ceil(e.length / 2) * 22 : 0) +
       (window.TraderPreOpen?.height() || 0),
     n = document.createElement("canvas");
@@ -79189,7 +79189,7 @@ function vJornal() {
       });
     }, 0);
   }
-  return `<div class="card jrcard"><div class="top jr-head-bar"><div><span class="jr-kicker">MERCADO · REDAÇÃO E PUBLICAÇÃO</span><b class="jr-title-main">Jornal do Pregão</b></div><button type="button" class="btn s" data-jrrf="1">${JRN.busy && isEd ? "…" : "Atualizar"}</button></div><nav class="jr-subtabs" role="tablist" aria-label="Seções do Jornal do Pregão"><button type="button" role="tab" aria-selected="${isEd ? "true" : "false"}" class="${isEd ? "on" : ""}" data-jr-modo="edicao">Edição do Dia</button><button type="button" role="tab" aria-selected="${JR_MODO === "bomdia" ? "true" : "false"}" class="${JR_MODO === "bomdia" ? "on" : ""}" data-jr-modo="bomdia">Bom Dia Mercado</button><button type="button" role="tab" aria-selected="${JR_MODO === "fechamento" ? "true" : "false"}" class="${JR_MODO === "fechamento" ? "on" : ""}" data-jr-modo="fechamento">Fechamento (18h30)</button></nav><div id="jrbox"${isEd ? "" : " hidden"}>${jrCorpo()}</div><div id="jr-estudio-host" data-jr-modo="${isEd ? "" : JR_MODO}"${isEd ? " hidden" : ""}>${isEd ? "" : jrRenderEstudio(JR_MODO)}</div></div>`;
+  return `<div class="card jrcard"><div class="top jr-head-bar"><div><span class="jr-kicker">MERCADO · REDAÇÃO E PUBLICAÇÃO</span><b class="jr-title-main">Jornal do Pregão</b></div><button type="button" class="btn s" data-jrrf="1">${JRN.busy && isEd ? "…" : "Atualizar"}</button></div><div class="jr-subtabs" role="tablist" aria-label="Seções do Jornal do Pregão"><button type="button" role="tab" aria-selected="${isEd ? "true" : "false"}" class="${isEd ? "on" : ""}" data-jr-modo="edicao">Edição do Dia</button><button type="button" role="tab" aria-selected="${JR_MODO === "bomdia" ? "true" : "false"}" class="${JR_MODO === "bomdia" ? "on" : ""}" data-jr-modo="bomdia">Bom Dia Mercado</button><button type="button" role="tab" aria-selected="${JR_MODO === "fechamento" ? "true" : "false"}" class="${JR_MODO === "fechamento" ? "on" : ""}" data-jr-modo="fechamento">Fechamento (18h30)</button></div><div id="jrbox"${isEd ? "" : " hidden"}>${jrCorpo()}</div><div id="jr-estudio-host" data-jr-modo="${isEd ? "" : JR_MODO}"${isEd ? " hidden" : ""}>${isEd ? "" : jrRenderEstudio(JR_MODO)}</div></div>`;
 }
 var jrAgoraK;
 {
