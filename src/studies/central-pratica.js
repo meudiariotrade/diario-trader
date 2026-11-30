@@ -19,7 +19,7 @@ const APP='https://meudiariotrade.github.io/diario-trader/';
 const MATERIAL='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/material-estudo';
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic=(n,s)=>K()?K().ic(n,s):'';
-const ST={modo:'estudo',praticaModo:'estudo',panoramaPublico:null,secao:'criar',academia:{trilha:'todos',aula:null},material:null,voltar:null,aba:'resumo',slide:0,flash:0,virado:false,quiz:{},editar:false,carregando:'',erro:'',
+const ST={editorial:{data:null},modo:'estudo',praticaModo:'estudo',panoramaPublico:null,secao:'criar',academia:{trilha:'todos',aula:null},material:null,voltar:null,aba:'resumo',slide:0,flash:0,virado:false,quiz:{},editar:false,carregando:'',erro:'',
  noticias:null,agenda:null,praticaEm:0,obras:null,indice:null,links:null,nivel:'ini',formato:'Mapa mental',aprofundar:''};
 let ctrl=null;
 const owner=()=>{try{return typeof SESS!=='undefined'&&SESS&&SESS.uid?String(SESS.uid):'local'}catch(_){return 'local'}};
@@ -123,7 +123,7 @@ async function carregarIndice(forcar){
  if(logado()){try{const remoto=await arquivo('indice.json');if(remoto&&Array.isArray(remoto.itens)){ST.indice=remoto;L.indice=remoto;gravaLocal(L)}}catch(_){/* offline: fica com a cópia local */}}
  return ST.indice}
 async function salvarMaterial(m){
- const L=local();L.mats[m.id]=m;const it={id:m.id,titulo:m.titulo,tipo:m.tipo,nivel:m.nivel,criado:m.criado,fav:!!(ST.indice&&ST.indice.itens.find(i=>i.id===m.id)?.fav),quiz:ST.indice?.itens.find(i=>i.id===m.id)?.quiz||null};
+ const L=local();L.mats[m.id]=m;const it={id:m.id,titulo:m.titulo,tipo:m.tipo,nivel:m.nivel,criado:m.criado,publicacao:!!m.publicacao,fav:!!(ST.indice&&ST.indice.itens.find(i=>i.id===m.id)?.fav),quiz:ST.indice?.itens.find(i=>i.id===m.id)?.quiz||null};
  const idx=(ST.indice||L.indice);idx.itens=[it].concat((idx.itens||[]).filter(i=>i.id!==m.id)).slice(0,300);ST.indice=idx;L.indice=idx;gravaLocal(L);
  if(logado()){await arquivo(m.id+'.json','PUT',JSON.stringify(m));await arquivo('indice.json','PUT',JSON.stringify(idx))}
 }
@@ -211,7 +211,7 @@ function vistaMaterial(m,o={}){
  let corpo='';
  if(ST.editar&&!o.publico)corpo=editor(m);
  else if(ST.aba==='graficos')corpo=w.DiarioGraficosEditorais.painel(m.titulo,m);
- else if(ST.aba==='publicacao')corpo='<div class="ca-card"><small>CONTEÚDO EDITORIAL</small><p style="white-space:pre-wrap;line-height:1.7">'+esc(m.publicacao)+'</p>'+(!o.publico?'<p class="ca-nota">Revise antes de compartilhar. Exemplos simulados devem estar identificados.</p><textarea class="cp-in" data-cp-ed-publicacao="1" rows="12" maxlength="6000" aria-label="Editar publicação">'+esc(m.publicacao)+'</textarea><div class="ca-chips"><button type="button" data-cp-salvar-publicacao="1">Salvar revisão</button><button type="button" data-cp-copiar-publicacao="1">Copiar texto</button></div>':'')+'</div>';
+ else if(ST.aba==='publicacao')corpo='<div class="ca-card"><small>CONTEÚDO EDITORIAL</small><p style="white-space:pre-wrap;line-height:1.7">'+esc(m.publicacao)+'</p>'+(!o.publico?'<p class="ca-nota">Revise antes de compartilhar. Exemplos simulados devem estar identificados.</p><textarea class="cp-in" data-cp-ed-publicacao="1" rows="12" maxlength="6000" aria-label="Editar publicação">'+esc(m.publicacao)+'</textarea><div class="ca-chips"><button type="button" data-cp-salvar-publicacao="1">Salvar revisão</button><button type="button" data-cp-copiar-publicacao="1">Copiar texto</button></div>':'')+'</div>'+(!o.publico&&w.DiarioCentralEditorial?w.DiarioCentralEditorial.painelRevisao(owner(),m):'');
  else if(ST.aba==='resumo')corpo=(m.resumo?'<div class="ca-resumo"><small>EM POUCAS PALAVRAS</small><p>'+esc(m.resumo)+'</p></div>':'')+
   '<div class="ca-cards">'+lista('FATOS (divulgado)',m.fatos)+lista('INTERPRETAÇÕES',m.interpretacoes)+lista('HIPÓTESES (pode acontecer)',m.hipoteses)+lista('O QUE OBSERVAR',m.observar)+'</div>'+
   (m.conceitos.length?'<details class="ca-gloss" open><summary>Conceitos e glossário</summary><dl>'+m.conceitos.map(c=>'<dt>'+esc(c[0])+'</dt><dd>'+esc(c[1])+'</dd>').join('')+'</dl></details>':'')+
@@ -327,7 +327,7 @@ function vistaPratica(){
 /* Estúdio de conhecimento */
 function vistaEstudio(){
  if(ST.material&&ST.voltar==='estd')return vistaMaterial(ST.material);
- const segs=[['criar','Criar'],['academia','Academia de Mercado'],['livros','Livros do Cérebro'],['biblioteca','Minha biblioteca']];
+ const segs=[['criar','Criar'],['academia','Academia de Mercado'],['editorial','Central Editorial'],['livros','Livros do Cérebro'],['biblioteca','Minha biblioteca']];
  let corpo='';
  if(ST.secao==='criar')corpo='<div class="ca-card"><small>FINALIDADE</small><div class="ca-chips">'+[['estudo','Estudar'],['publicacao','Publicar']].map(([id,t])=>'<button type="button" data-cp-modo="'+id+'" class="'+(ST.modo===id?'on':'')+'" aria-pressed="'+(ST.modo===id)+'">'+t+'</button>').join('')+'</div><p class="ca-nota">Publicar prepara um texto educativo completo para o grupo, junto dos materiais de estudo.</p></div><div class="ca-card"><small>PERGUNTA, TEMA OU TEXTO</small><textarea class="cp-in" data-cp-pergunta="1" rows="5" maxlength="6000" placeholder="Ex.: Como a Selic afeta o dólar? Cole também um texto ou o conteúdo de uma notícia."></textarea>'+
   '<div class="ca-chips">'+['O que é uma tendência?','Como funcionam as médias móveis?','O que é um falso rompimento?','Como a Selic afeta o dólar?'].map(x=>'<button type="button" data-cp-exemplo="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div></div>'+
@@ -335,6 +335,7 @@ function vistaEstudio(){
   '<div class="ca-card"><small>IMAGEM, GRÁFICO OU PRINT (OPCIONAL)</small><div class="cp-anexo-row"><label class="cp-anexo"><input type="file" accept="image/png,image/jpeg,image/webp" data-cp-imagem="1"><span>'+ic('baixar',16)+(ST.imagem?' Trocar imagem':' Anexar imagem')+'</span></label><small class="ca-nota">A IA lê só o que estiver legível (textos, eixos, números) e não inventa valores.</small></div>'+(ST.imagem?'<div class="cp-thumb"><img src="'+ST.imagem+'" alt="Imagem anexada"><button type="button" data-cp-tirar-img="1">Remover</button></div>':'')+'</div>'+
   '<button type="button" class="ca-btn-prim cp-gerar" data-cp-gerar="1">'+ic('ok',16)+(ST.modo==='publicacao'?' Criar publicação':' Criar material')+'</button>'+
   '<p class="ca-nota">Cada material inclui resumo, slides, mapa mental, flashcards e questionário; o formato escolhido recebe prioridade. A imagem anexada é reduzida no aparelho antes do envio e não é guardada.</p>';
+ else if(ST.secao==='editorial'){if(!ST.indice&&!ST.carregando)setTimeout(()=>carregarIndice().then(()=>repinta()).catch(()=>{}),0);corpo=w.DiarioCentralEditorial?.painel(owner(),ST.editorial,ST.indice?.itens||[])||'<p>Central Editorial indisponível.</p>'}
  else if(ST.secao==='academia')corpo=(ST.academia.aula?'<div class="ca-card"><small>NÍVEL DO MATERIAL A GERAR</small>'+nivelSel()+'</div>':'')+(w.DiarioAcademiaMercado?.painel(owner(),ST.academia)||'<p class="ca-nota">Academia indisponível.</p>');
  else if(ST.secao==='livros'){
   if(!ST.obras&&!ST.carregando)setTimeout(()=>carregarObras(),0);
@@ -377,9 +378,10 @@ function repinta(){if(esv()==='econ')return K().repinta();const raiz=d.querySele
  const y=w.scrollY,tmp=d.createElement('div');tmp.innerHTML=vistaEstudio();raiz.replaceWith(tmp.firstElementChild);K().ligarMapa();try{w.scrollTo(0,y)}catch(_){}}
 const original=typeof vEstudos==='function'?vEstudos:null;
 if(original){vEstudos=function(){if(esv()!=='estd')return original.apply(this,arguments);setTimeout(()=>K()&&K().ligarMapa(),0);return '<h1>Estudos</h1>'+vistaEstudio()}}
-async function executar(params,voltar){
+async function executar(params,voltar,pautaId){
+ const titular=owner();
  ST.erro='';ST.carregando='Preparando o material… isso leva até um minuto na primeira vez.';repinta();
- try{const m=await obterOuGerar(params);ST.material=m;ST.voltar=voltar;ST.aba=m.publicacao?'publicacao':'resumo';ST.slide=0;ST.flash=0;ST.editar=false}
+ try{const m=await obterOuGerar(params);if(owner()!==titular)throw Error('A conta mudou durante a geração.');if(pautaId&&m.publicacao)w.DiarioCentralEditorial.vincular(titular,pautaId,m.id,m.publicacao);ST.material=m;ST.voltar=voltar;ST.aba=m.publicacao?'publicacao':'resumo';ST.slide=0;ST.flash=0;ST.editar=false}
  catch(e){if(e&&e.name==='AbortError'){ST.carregando='';return}ST.erro=e.message||'Não foi possível gerar agora.'}
  ST.carregando='';repinta();try{d.querySelector('.ca-root')?.scrollIntoView({block:'start'})}catch(_){}}
 async function expandirMapaRamo(m,ri,si){
@@ -418,7 +420,7 @@ async function expandirMapaRamo(m,ri,si){
  ST.carregando='';repinta();
 }
 d.addEventListener('click',async e=>{
- const b=e.target.closest&&e.target.closest('[data-cp-pratica-modo],[data-cp-pratica-refresh],[data-cp-panorama],[data-cp-panorama-colar],[data-ac-trilha],[data-ac-aula],[data-ac-voltar],[data-ac-concluir],[data-ac-gerar],[data-cp-modo],[data-cp-salvar-publicacao],[data-cp-copiar-publicacao],[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-expand-map],[data-cp-aurea],[data-cp-exp],[data-cp-png],[data-cp-link]');
+ const b=e.target.closest&&e.target.closest('[data-ce-semana],[data-ce-planejar],[data-ce-adicionar],[data-ce-ideia],[data-ce-gerar],[data-ce-remover],[data-ce-revisar],[data-ce-publicado],[data-cp-pratica-modo],[data-cp-pratica-refresh],[data-cp-panorama],[data-cp-panorama-colar],[data-ac-trilha],[data-ac-aula],[data-ac-voltar],[data-ac-concluir],[data-ac-gerar],[data-cp-modo],[data-cp-salvar-publicacao],[data-cp-copiar-publicacao],[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-expand-map],[data-cp-aurea],[data-cp-exp],[data-cp-png],[data-cp-link]');
  if(!b)return;const pub=!!b.closest('.cp-publico');if(!pub&&!['econ','estd'].includes(esv()))return;
  const ds=b.dataset,m=pub?w.__cpPublico:ST.material,voltar=esv()==='econ'?'pratica':'estd';
  const rp=()=>pub?pintaPublico():repinta();
@@ -431,9 +433,24 @@ d.addEventListener('click',async e=>{
    if(ds.acConcluir){if(!A.marcar(owner(),ds.acConcluir))ST.erro='Não foi possível guardar o progresso neste aparelho.';rp();return}
    if(ds.acGerar){const a=A.get(ds.acId);if(!a||ST.carregando)return;return executar({tipo:'estudio',nivel:ST.nivel,tema:a.titulo,entrada:A.entrada(a),formato:ST.formato,modo:ds.acGerar==='publicacao'?'publicacao':'estudo'},'estd')}
   }
+  const CE=w.DiarioCentralEditorial;
+  if(!pub&&CE&&esv()==='estd'&&ST.secao==='editorial'&&!m){
+   if(ds.ceSemana!=null){const n=Number(ds.ceSemana);ST.editorial.data=n?CE.somar(ST.editorial.data||CE.hoje(),n):CE.hoje();rp();return}
+   if(ds.cePlanejar){CE.planejarSemana(owner(),ST.editorial.data||CE.hoje());rp();return}
+   if(ds.ceIdeia!=null){const p=CE.pautas[Number(ds.ceIdeia)];if(p){d.querySelector('[data-ce-tema]').value=p[1];d.querySelector('[data-ce-serie]').value=p[0];d.querySelector('[data-ce-tema]').focus()}return}
+   if(ds.ceAdicionar){const get=k=>d.querySelector('[data-ce-'+k+']')?.value;const p=CE.cadastrar(owner(),{tema:get('tema'),serie:get('serie'),data:get('data')});ST.editorial.data=p.data;rp();return}
+   if(ds.ceRemover){if(confirm('Remover esta pauta? O material criado permanece na biblioteca.')){CE.remover(owner(),ds.ceRemover);rp()}return}
+   if(ds.ceGerar){const p=CE.ler(owner()).pautas.find(x=>x.id===ds.ceGerar);if(!p||ST.carregando)return;return executar({tipo:'estudio',nivel:ST.nivel,tema:p.tema,entrada:'Série editorial: '+CE.series.find(s=>s[0]===p.serie)?.[1]+'. Explique o tema com exemplos, limitações e erros comuns.',formato:ST.formato,modo:'publicacao'},'estd',p.id)}
+  }
+  if(!pub&&m&&CE&&(ds.ceRevisar||ds.cePublicado)){
+   const atual=d.querySelector('[data-cp-ed-publicacao]')?.value.trim();
+   if(atual!==m.publicacao)throw Error('Salve as alterações do texto antes da revisão.');
+   if(ds.ceRevisar){CE.revisar(owner(),m.id,m.publicacao,[...d.querySelectorAll('[data-ce-check]:checked')].map(x=>x.dataset.ceCheck));rp();return}
+   if(ds.cePublicado&&confirm('Confirma que você já compartilhou este texto fora do app?')){CE.publicado(owner(),m.id,m.publicacao,new Date(),m.titulo);rp();return}
+  }
   if(ds.cpModo){ST.modo=ds.cpModo==='publicacao'?'publicacao':'estudo';d.querySelectorAll('[data-cp-modo]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b))});const btn=d.querySelector('[data-cp-gerar]');if(btn)btn.textContent=ST.modo==='publicacao'?'Criar publicação':'Criar material';return}
-  if(ds.cpSalvarPublicacao&&m&&!pub){m.publicacao=String(d.querySelector('[data-cp-ed-publicacao]')?.value||'').trim().slice(0,6000);await salvarMaterial(m);rp();return}
-  if(ds.cpCopiarPublicacao&&m&&!pub){const texto=String(d.querySelector('[data-cp-ed-publicacao]')?.value||m.publicacao||'').trim();if(texto)await navigator.clipboard.writeText(texto);return}
+  if(ds.cpSalvarPublicacao&&m&&!pub){const texto=String(d.querySelector('[data-cp-ed-publicacao]')?.value||'').trim().slice(0,6000);if(!texto)throw Error('O texto não pode ficar vazio.');m.publicacao=texto;await salvarMaterial(m);CE?.invalidate(owner(),m.id,texto);rp();return}
+  if(ds.cpCopiarPublicacao&&m&&!pub){const texto=String(d.querySelector('[data-cp-ed-publicacao]')?.value||m.publicacao||'').trim();if(!texto)return;if(texto!==m.publicacao)throw Error('Salve o texto antes de copiar.');if(CE&&!['pronto','publicado'].includes(CE.estado(owner(),m.id,texto).status))throw Error('Conclua o checklist de revisão antes de copiar.');await navigator.clipboard.writeText(texto);return}
   if(ds.cpNivel){ST.nivel=ds.cpNivel;rp();return}
   if(ds.cpSecao){ST.secao=ds.cpSecao;if(ST.secao==='livros')ST.obras=null;ST.erro='';rp();return}
   if(ds.cpExemplo){const t=d.querySelector('[data-cp-pergunta]');if(t)t.value=ds.cpExemplo;return}
@@ -457,7 +474,7 @@ d.addEventListener('click',async e=>{
    return executar({tipo:'livro',nivel:ST.nivel,tema:c,obra:o.titulo_obra,obra_id:o.obra_id},'estd')}
   if(ds.cpObra!=null){const o=ST.obras&&ST.obras[Number(ds.cpObra)];if(!o)return;const top=(d.querySelector('[data-cp-topico="'+ds.cpObra+'"]')?.value||'').trim();
    return executar({tipo:'livro',nivel:ST.nivel,tema:top||('Visão geral de '+o.titulo_obra),obra:o.titulo_obra,obra_id:o.obra_id},'estd')}
-  if(ds.cpAbrir){ST.carregando='Abrindo…';rp();const mm=await abrirMaterial(ds.cpAbrir);ST.material=mm;ST.voltar='estd';ST.aba='resumo';ST.slide=0;ST.carregando='';rp();return}
+  if(ds.cpAbrir){ST.carregando='Abrindo…';rp();const mm=await abrirMaterial(ds.cpAbrir);ST.material=mm;ST.voltar='estd';ST.aba=mm.publicacao?'publicacao':'resumo';ST.slide=0;ST.carregando='';rp();return}
   if(ds.cpRemover){if(!confirm('Remover este material da sua biblioteca?'))return;await removerMaterial(ds.cpRemover);rp();return}
   if(ds.cpFav){const it=ST.indice.itens.find(i=>i.id===ds.cpFav);if(it){it.fav=!it.fav;await salvarIndice()}rp();return}
   if(ds.cpLinks){ST.links=await listarLinks();rp();return}

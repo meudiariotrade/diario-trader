@@ -36,7 +36,7 @@ jobs:
       - run: node --test tests/v904-aurea-panorama.test.cjs tests/aurea-jwks.test.cjs tests/v930-reserva-ia-cloudflare.test.cjs
       - run: node --check cloudflare/diario-screeners/index.mjs
       - run: node --check cloudflare/diario-screeners/material-estudo-v1140.mjs
-      - run: node --test tests/material-estudo-v1140.test.cjs tests/graficos-editoriais-v1140.test.cjs tests/exportacoes-editoriais-v1140.test.cjs tests/academia-mercado-v1140.test.cjs tests/mercado-pratica-v1141.test.cjs tests/central-pratica-v1080.test.cjs tests/evolucao-v1114-slides-mapa-mental.test.cjs
+      - run: node --test tests/material-estudo-v1140.test.cjs tests/graficos-editoriais-v1140.test.cjs tests/exportacoes-editoriais-v1140.test.cjs tests/academia-mercado-v1140.test.cjs tests/mercado-pratica-v1141.test.cjs tests/central-editorial-v1142.test.cjs tests/central-pratica-v1080.test.cjs tests/evolucao-v1114-slides-mapa-mental.test.cjs
       - run: node --test tests/aurea-imagem-v1004.test.cjs tests/aurea-multigraficos-v1011.test.cjs tests/aurea-pivos-v1012.test.cjs tests/aurea-debate-v1013.test.cjs tests/graham-fundamentos-v1014.test.cjs tests/aurea-commodities-v1015.test.cjs tests/aurea-renda-fixa-v1016.test.cjs tests/aurea-opcoes-v1017.test.cjs tests/aurea-auditoria-v1018.test.cjs
       - run: node --check cloudflare/diario-screeners/aurea-resumao-v904.mjs
       - run: node --test tests/v904-aurea-panorama.test.cjs tests/mistral-panorama-v956.test.cjs
