@@ -446,7 +446,7 @@ d.addEventListener('click',async e=>{
    const atual=d.querySelector('[data-cp-ed-publicacao]')?.value.trim();
    if(atual!==m.publicacao)throw Error('Salve as alterações do texto antes da revisão.');
    if(ds.ceRevisar){CE.revisar(owner(),m.id,m.publicacao,[...d.querySelectorAll('[data-ce-check]:checked')].map(x=>x.dataset.ceCheck));rp();return}
-   if(ds.cePublicado&&confirm('Confirma que você já compartilhou este texto fora do app?')){CE.publicado(owner(),m.id,m.publicacao);rp();return}
+   if(ds.cePublicado&&confirm('Confirma que você já compartilhou este texto fora do app?')){CE.publicado(owner(),m.id,m.publicacao,new Date(),m.titulo);rp();return}
   }
   if(ds.cpModo){ST.modo=ds.cpModo==='publicacao'?'publicacao':'estudo';d.querySelectorAll('[data-cp-modo]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b))});const btn=d.querySelector('[data-cp-gerar]');if(btn)btn.textContent=ST.modo==='publicacao'?'Criar publicação':'Criar material';return}
   if(ds.cpSalvarPublicacao&&m&&!pub){const texto=String(d.querySelector('[data-cp-ed-publicacao]')?.value||'').trim().slice(0,6000);if(!texto)throw Error('O texto não pode ficar vazio.');m.publicacao=texto;await salvarMaterial(m);CE?.invalidate(owner(),m.id,texto);rp();return}
