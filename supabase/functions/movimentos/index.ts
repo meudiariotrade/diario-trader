@@ -168,18 +168,6 @@ Deno.serve(async (req) => {
           meus[uid] = new Set((Array.isArray(row.ativos) ? row.ativos : [])
             .map((tk: any) => String(tk || '').trim().toUpperCase()).filter(Boolean));
         }
-      } else {
-        // Reserva compatível se a migration não estiver aplicada.
-        // Não inventar watchlist nem interromper alertas em caso de falha da RPC.
-        const D = (await db('diario?select=user_id,data').catch(() => [])) || [];
-        for (const d of D) {
-          const S = new Set<string>();
-          for (const t of (d.data?.trades || []).slice(-400))
-            S.add(String(t.ativo || '').toUpperCase().replace(/F$/, ''));
-          for (const o of d.data?.olho || [])
-            S.add(String(o.a || '').toUpperCase());
-          meus[d.user_id] = S;
-        }
       }
       const cache: Record<string, { M: any[]; m: string }> = {}; let enviados = 0;
       for (const a of A) {

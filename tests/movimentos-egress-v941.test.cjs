@@ -16,13 +16,14 @@ test('v941: RPC com RLS invoker, nunca acessível a anônimos, auth ou PUBLIC',(
  assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.movimentos_ativos_v941\(\) TO service_role/);
  assert.doesNotMatch(sql,/SECURITY DEFINER/);
 });
-test('v941: Movimentos usa apenas tickers com fallback de compatibilidade e não muda alertas',()=>{
+test('Movimentos mantém alertas gerais sem ler o Diário inteiro quando a RPC falha',()=>{
  const start=edge.indexOf('const ativosRPC = await db');
  assert.ok(start>0);
  const section=edge.slice(start,start+1500);
  assert.match(section,/rpc\/movimentos_ativos_v941/);
  assert.match(section,/Array\.isArray\(ativosRPC\)/);
- assert.match(section,/const D = \(await db\('diario\?select=user_id,data'\)/);
+ assert.doesNotMatch(edge,/diario\?select=user_id,data/);
+ assert.match(section,/const L = meu \? Math\.min\(3, base\) : base/);
  assert.match(edge,/for \(const a of A\)/);
  assert.match(edge,/await manda\(s,/);
  assert.match(edge,/s\.prefs\?\.on\?\.acs !== false/);
