@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 b07cc80bc29f061ff81f8934288759d2f3013373d0184ee1123d4daec3d395ca */
+/* Gerado de src/app-theme.css · SHA256 f52550c25443887fa951b07ae5192bfb02e288450dbe9409f1fd3043214261e9 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9260,9 +9260,14 @@ html.pro #app > section > .card,
 .jrcard .jr-kicker{display:block;font-size:10px;font-weight:700;letter-spacing:.08em;color:#f59e0b;text-transform:uppercase;margin-bottom:2px}
 .jrcard .jr-title-main{font-size:18px;font-weight:800;letter-spacing:-.02em;color:#f8fafc}
 .jrcard .jr-subtabs{display:grid!important;position:static!important;visibility:visible!important;opacity:1!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;padding:4px!important;margin:0 0 14px!important;border-radius:12px!important;background:rgba(15,23,42,.55)!important;border:1px solid rgba(255,255,255,.1)!important}
-.jrcard .jr-subtabs button{min-height:36px!important;padding:6px 8px!important;border:1px solid transparent!important;border-radius:9px!important;background:transparent!important;color:#94a3b8!important;font-size:12px!important;font-weight:700!important;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s,border-color .15s}
+.jrcard .jr-subtabs button{min-height:36px!important;padding:6px 6px!important;border:1px solid transparent!important;border-radius:9px!important;background:transparent!important;color:#94a3b8!important;font-size:12px!important;font-weight:700!important;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s,border-color .15s}
 .jrcard .jr-subtabs button.on{background:rgba(245,158,11,.18)!important;border-color:rgba(245,158,11,.48)!important;color:#fde68a!important}
 #jr-estudio-host{margin-top:4px}
+#jr-estudio-host[hidden],#jrbox[hidden]{display:none!important}
+body.jr-modo-estudio #app .dt968-jr-rev,
+body.jr-modo-estudio #app #v519-ouv,
+body.jr-modo-estudio #app .jrcard .m404-section-kicker,
+body.jr-modo-estudio #app #jrbox{display:none!important}
 html:root[data-v427-tema="claro"] .jrcard .jr-title-main{color:#0f172a}
 html:root[data-v427-tema="claro"] .jrcard .jr-kicker{color:#b45309}
 html:root[data-v427-tema="claro"] .jrcard .jr-subtabs{background:#f1f5f9;border-color:rgba(15,23,42,.12)}

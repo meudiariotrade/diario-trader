@@ -1020,23 +1020,35 @@ function jrRenderEstudio(modo) {
   }
   return api.renderEstudioJornal(m);
 }
+function jrSyncBodyClass() {
+  const emEstudio = typeof tab !== "undefined" && tab === "mercado" && typeof MKT !== "undefined" && MKT.tab === "jr" && JR_MODO !== "edicao";
+  document.body?.classList?.toggle("jr-modo-estudio", !!emEstudio);
+}
+window.addEventListener("diario:render", jrSyncBodyClass);
 function jrPintaModo() {
+  jrSyncBodyClass();
   const card = document.querySelector(".jrcard");
   if (!card) return;
   const box = card.querySelector("#jrbox");
   const host = card.querySelector("#jr-estudio-host");
+  card.classList.toggle("jr-card-estudio", JR_MODO !== "edicao");
   card.querySelectorAll("[data-jr-modo]").forEach((b) => {
     const on = b.dataset.jrModo === JR_MODO;
     b.classList.toggle("on", on);
     b.setAttribute("aria-selected", on ? "true" : "false");
   });
+  const titleEl = card.querySelector(".jr-title-main");
+  if (titleEl) titleEl.textContent = JR_MODO === "bomdia" ? "Bom Dia Mercado" : JR_MODO === "fechamento" ? "Fechamento do Pregão" : "Jornal do Pregão";
   const rf = card.querySelector("[data-jrrf]");
   if (JR_MODO === "edicao") {
-    if (box) box.hidden = false;
-    if (host) { host.hidden = true; host.dataset.jrModo = ""; }
+    if (box) {
+      box.hidden = false;
+      if (!box.innerHTML.trim()) box.innerHTML = jrCorpo();
+    }
+    if (host) { host.hidden = true; host.dataset.jrModo = ""; host.innerHTML = ""; }
     if (rf) rf.textContent = JRN.busy ? "…" : "Atualizar";
   } else {
-    if (box) box.hidden = true;
+    if (box) { box.hidden = true; box.innerHTML = ""; }
     if (host) {
       host.hidden = false;
       host.dataset.jrModo = JR_MODO;
@@ -1075,16 +1087,18 @@ document.addEventListener("click", (ev) => {
   }
 }, true);
 function vJornal() {
-  if (!JRN.v && !JRN.busy && !JRN.err) setTimeout(() => jrCarrega(!1), 0);
-  else if (JRN.v && !JRN.busy) {
-    const e = JRN.v.dia + JRN.v.edicao,
-      t = jrAgoraK();
-    e !== t &&
-      !JRN.tent[t] &&
-      ((JRN.tent[t] = 1), setTimeout(() => jrCarrega(!1), 0));
-  }
   const isEd = JR_MODO === "edicao";
-  if (!isEd) {
+  setTimeout(jrSyncBodyClass, 0);
+  if (isEd) {
+    if (!JRN.v && !JRN.busy && !JRN.err) setTimeout(() => jrCarrega(!1), 0);
+    else if (JRN.v && !JRN.busy) {
+      const e = JRN.v.dia + JRN.v.edicao,
+        t = jrAgoraK();
+      e !== t &&
+        !JRN.tent[t] &&
+        ((JRN.tent[t] = 1), setTimeout(() => jrCarrega(!1), 0));
+    }
+  } else {
     setTimeout(() => {
       window.DiarioResearchTeses?.carregarDadosBomDia?.(false)?.then(() => {
         const h = document.getElementById("jr-estudio-host");
@@ -1092,7 +1106,8 @@ function vJornal() {
       });
     }, 0);
   }
-  return `<div class="card jrcard"><div class="top jr-head-bar"><div><span class="jr-kicker">MERCADO · REDAÇÃO E PUBLICAÇÃO</span><b class="jr-title-main">Jornal do Pregão</b></div><button type="button" class="btn s" data-jrrf="1">${JRN.busy && isEd ? "…" : "Atualizar"}</button></div><div class="jr-subtabs" role="tablist" aria-label="Seções do Jornal do Pregão"><button type="button" role="tab" aria-selected="${isEd ? "true" : "false"}" class="${isEd ? "on" : ""}" data-jr-modo="edicao">Edição do Dia</button><button type="button" role="tab" aria-selected="${JR_MODO === "bomdia" ? "true" : "false"}" class="${JR_MODO === "bomdia" ? "on" : ""}" data-jr-modo="bomdia">Bom Dia Mercado</button><button type="button" role="tab" aria-selected="${JR_MODO === "fechamento" ? "true" : "false"}" class="${JR_MODO === "fechamento" ? "on" : ""}" data-jr-modo="fechamento">Fechamento (18h30)</button></div><div id="jrbox"${isEd ? "" : " hidden"}>${jrCorpo()}</div><div id="jr-estudio-host" data-jr-modo="${isEd ? "" : JR_MODO}"${isEd ? " hidden" : ""}>${isEd ? "" : jrRenderEstudio(JR_MODO)}</div></div>`;
+  const titulo = JR_MODO === "bomdia" ? "Bom Dia Mercado" : JR_MODO === "fechamento" ? "Fechamento do Pregão" : "Jornal do Pregão";
+  return `<div class="card jrcard${isEd ? "" : " jr-card-estudio"}"><div class="top jr-head-bar"><div><span class="jr-kicker">MERCADO · REDAÇÃO E PUBLICAÇÃO</span><b class="jr-title-main">${titulo}</b></div><button type="button" class="btn s" data-jrrf="1">${JRN.busy && isEd ? "…" : "Atualizar"}</button></div><div class="jr-subtabs" role="tablist" aria-label="Seções do Jornal do Pregão"><button type="button" role="tab" aria-selected="${isEd ? "true" : "false"}" class="${isEd ? "on" : ""}" data-jr-modo="edicao">Jornal</button><button type="button" role="tab" aria-selected="${JR_MODO === "bomdia" ? "true" : "false"}" class="${JR_MODO === "bomdia" ? "on" : ""}" data-jr-modo="bomdia">Bom Dia</button><button type="button" role="tab" aria-selected="${JR_MODO === "fechamento" ? "true" : "false"}" class="${JR_MODO === "fechamento" ? "on" : ""}" data-jr-modo="fechamento">Fechamento</button></div><div id="jrbox"${isEd ? "" : " hidden"}>${isEd ? jrCorpo() : ""}</div><div id="jr-estudio-host" data-jr-modo="${isEd ? "" : JR_MODO}"${isEd ? " hidden" : ""}>${isEd ? "" : jrRenderEstudio(JR_MODO)}</div></div>`;
 }
 var jrAgoraK;
 {
