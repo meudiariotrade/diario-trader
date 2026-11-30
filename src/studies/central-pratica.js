@@ -19,12 +19,12 @@ const APP='https://meudiariotrade.github.io/diario-trader/';
 const MATERIAL='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/material-estudo';
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic=(n,s)=>K()?K().ic(n,s):'';
-const ST={cardEstilo:'auto',editorial:{data:null},modo:'estudo',praticaModo:'estudo',panoramaPublico:null,secao:'criar',academia:{trilha:'todos',aula:null},material:null,voltar:null,aba:'resumo',slide:0,flash:0,virado:false,quiz:{},editar:false,carregando:'',erro:'',
+const ST={cardEstilo:'auto',cardDraft:null,editorial:{data:null},modo:'estudo',praticaModo:'estudo',panoramaPublico:null,secao:'criar',academia:{trilha:'todos',aula:null},material:null,voltar:null,aba:'resumo',slide:0,flash:0,virado:false,quiz:{},editar:false,carregando:'',erro:'',
  noticias:null,agenda:null,praticaEm:0,obras:null,indice:null,links:null,nivel:'ini',formato:'Mapa mental',aprofundar:''};
 let ctrl=null;
 const owner=()=>{try{return typeof SESS!=='undefined'&&SESS&&SESS.uid?String(SESS.uid):'local'}catch(_){return 'local'}};
 let donoEstado=owner();
-function verificarTitular(){const atual=owner();if(donoEstado===atual)return false;donoEstado=atual;ctrl?.abort();Object.assign(ST,{cardEstilo:'auto',material:null,voltar:null,indice:null,obras:null,links:null,imagem:null,quiz:{},erro:'',carregando:'',editar:false,aba:'resumo',editorial:{data:null},academia:{trilha:'todos',aula:null},secao:'criar'});return true}
+function verificarTitular(){const atual=owner();if(donoEstado===atual)return false;donoEstado=atual;ctrl?.abort();Object.assign(ST,{cardEstilo:'auto',cardDraft:null,material:null,voltar:null,indice:null,obras:null,links:null,imagem:null,quiz:{},erro:'',carregando:'',editar:false,aba:'resumo',editorial:{data:null},academia:{trilha:'todos',aula:null},secao:'criar'});return true}
 const logado=()=>{try{return typeof SESS!=='undefined'&&!!(SESS&&SESS.at)}catch(_){return false}};
 async function token(){if(!logado())throw Error('Entre na sua conta para usar esta função.');try{if(typeof tok==='function')await tok()}catch(_){}return SESS.at}
 const txt=(x,n)=>String(x==null?'':x).replace(/\s+/g,' ').trim().slice(0,n);
@@ -156,16 +156,41 @@ async function listarLinks(){const at=await token();const r=await fetch(SYNC+'/v
 async function revogar(id){const at=await token();const r=await fetch(SYNC+'/v1/aprender/compartilhar/'+id,{method:'DELETE',headers:{Authorization:'Bearer '+at},mode:'cors',credentials:'omit',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Não foi possível revogar.')}
 
 /* ---------- exportações ---------- */
-async function exportarPng(m,fmt){const k=K();
+// Rascunhos permanecem apenas em memória, por material e conta.
+function cardDraft(m){
+ if(ST.cardDraft?.material!==m)ST.cardDraft={material:m,config:{},edicoes:Object.create(null)};
+ return ST.cardDraft;
+}
+function cardEditor(m){
+ const C=w.DiarioCardsEducativos,D=cardDraft(m),style=C.selecionarEstilo(m,ST.cardEstilo),base=C.modeloEstilo(m,style),edit=C.aplicarEdicao(base,D.edicoes[style]),o=C.opcoes(D.config);
+ const field=(label,key,val,max,multi=false)=>'<label>'+esc(label)+(multi?'<textarea class="cp-in" rows="3" maxlength="'+max+'" data-cp-card-field="'+key+'">'+esc(val||'')+'</textarea>':'<input class="cp-in" maxlength="'+max+'" data-cp-card-field="'+key+'" value="'+esc(val||'')+'">')+'</label>';
+ const select=(label,key,options,value)=>'<label>'+label+' <select class="cp-in" data-cp-card-option="'+key+'">'+Object.entries(options).map(([k,n])=>'<option value="'+k+'"'+(k===value?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>';
+ let body=field('Título','titulo',edit.titulo,180)+field('Resumo','resumo',edit.resumo,900,true)+field('Ponto de atenção','nota',edit.nota,400,true);
+ if(edit.tipo==='comparativo')body+=edit.colunas.map((col,i)=>'<div class="ca-card">'+field('Título da coluna '+(i+1),'c'+i,col.titulo,80)+col.itens.map(([k,v],j)=>field('Rótulo','c'+i+'-'+j+'-0',k,80)+field('Explicação / exemplo','c'+i+'-'+j+'-1',v,300,true)).join('')+'</div>').join('');
+ else body+=edit.itens.map(([k,v],i)=>'<div class="ca-card">'+field('Conceito '+(i+1),'i'+i+'-0',k,80)+field('Explicação / exemplo','i'+i+'-1',v,350,true)+'</div>').join('');
+ return '<details class="ca-card" data-cp-card-editor><summary><b>Personalizar card</b></summary><p class="ca-nota">Edite apenas a imagem de compartilhamento. A aula original não é alterada. Revise a versão final antes de enviar.</p>'+body+select('Cor de destaque','cor',C.PALETAS,o.cor)+select('Tamanho das letras','tamanho',C.TAMANHOS,o.tamanho)+'<label><input type="checkbox" data-cp-card-option="assinatura"'+(o.assinatura?' checked':'')+'> Exibir assinatura Diário de Trader</label><div class="ca-chips"><button type="button" data-cp-card-save="1">Aplicar e fechar</button><button type="button" data-cp-card-reset="1">Restaurar original</button></div></details>';
+}
+function salvarCardDraft(m,host){
+ const panel=host?.querySelector('[data-cp-card-editor]');if(!panel)return;
+ const C=w.DiarioCardsEducativos,D=cardDraft(m),style=C.selecionarEstilo(m,ST.cardEstilo),base=C.modeloEstilo(m,style);
+ const get=k=>panel.querySelector('[data-cp-card-field="'+k+'"]')?.value;
+ const ed={titulo:get('titulo'),resumo:get('resumo'),nota:get('nota')};
+ if(base.tipo==='comparativo')ed.colunas=base.colunas.map((col,i)=>({titulo:get('c'+i),itens:col.itens.map((_,j)=>[get('c'+i+'-'+j+'-0'),get('c'+i+'-'+j+'-1')])}));
+ else ed.itens=base.itens.map((_,i)=>[get('i'+i+'-0'),get('i'+i+'-1')]);
+ D.edicoes[style]=ed;D.config=C.opcoes({cor:panel.querySelector('[data-cp-card-option="cor"]')?.value,tamanho:panel.querySelector('[data-cp-card-option="tamanho"]')?.value,assinatura:panel.querySelector('[data-cp-card-option="assinatura"]')?.checked});
+}
+async function exportarPng(m,fmt,btn){const k=K();
  const graf=fmt==='grafico-card'?['',0,'retrato']:/^grafico-(\d+)-(quad|retrato|story)$/.exec(fmt);
  if(graf){
   const graficos=w.DiarioGraficosEditorais?.graficosDe(m)||[],g=graficos[Number(graf[1])],titular=owner();
   if(!g)throw Error('Gere primeiro o gráfico na aba Gráficos.');
-  const cv=await w.DiarioExportacoesEditoriais.cardGrafico(m,g,d,graf[2],ST.cardEstilo);
+  const article=btn?.closest('article'),title=article?.querySelector('[data-eg-ed-title]')?.value,reading=article?.querySelector('[data-eg-ed-reading]')?.value;
+  const edit={titulo:title,reading},config=cardDraft(m).config;
+  const cv=await w.DiarioExportacoesEditoriais.cardGrafico(m,g,d,graf[2],ST.cardEstilo,edit,config);
   if(owner()!==titular||ST.material!==m)throw Error('Material alterado durante a exportação.');
   return k.salvarCanvas(cv,'diario-trader-grafico-'+(Number(graf[1])+1)+'-'+graf[2]+'.png',m.titulo);
  }
- if(w.DiarioCardsEducativos?.FORMATOS[fmt]){const cv=w.DiarioCardsEducativos.canvas(m,fmt,d,ST.cardEstilo);return k.salvarCanvas(cv,'diario-trader-card-'+w.DiarioCardsEducativos.selecionarEstilo(m,ST.cardEstilo)+'-'+fmt+'.png',m.titulo)}
+ if(w.DiarioCardsEducativos?.FORMATOS[fmt]){const C=w.DiarioCardsEducativos,D=cardDraft(m),cv=C.canvas(m,fmt,d,ST.cardEstilo,D.edicoes[C.selecionarEstilo(m,ST.cardEstilo)],D.config);return k.salvarCanvas(cv,'diario-trader-card-'+w.DiarioCardsEducativos.selecionarEstilo(m,ST.cardEstilo)+'-'+fmt+'.png',m.titulo)}
  const cv=fmt==='mapa'?await k.pngMapa(m):k.cardCanvas({kicker:TIPOS[m.tipo]||'Central de Aprendizado',titulo:m.titulo,blocos:[['Resumo',m.resumo,fmt==='quad'?5:8],
   m.fatos.length?['Fatos',m.fatos.slice(0,3).join(' · '),fmt==='story'?6:3]:null,m.cenarios.length?['Cenários',m.cenarios.map(c=>c.nome+': '+c.condicao).join(' · '),fmt==='story'?7:3]:null,
   m.impactos.length&&fmt!=='quad'?['Possíveis impactos',m.impactos.map(i=>i.mercado+': '+i.efeito).join(' · '),4]:null].filter(Boolean)},fmt);
@@ -218,7 +243,7 @@ function vistaMaterial(m,o={}){
  if(!abas.some(a=>a[0]===ST.aba))ST.aba='resumo';
  let corpo='';
  if(ST.editar&&!o.publico)corpo=editor(m);
- else if(ST.aba==='cards'){const C=w.DiarioCardsEducativos,modelo=C.modelo(m),estilo=C.selecionarEstilo(m,ST.cardEstilo);corpo='<div class="ca-card"><small>CARDS PARA COMPARTILHAR</small><h2>'+esc(m.titulo)+'</h2><p>'+esc(modelo.tipo==='comparativo'?'Comparativo visual.':'Explicação visual de conceitos.')+'</p><small>ESTILO VISUAL</small><div class="ca-chips">'+[['auto',{nome:'Automático'}],...Object.entries(C.ESTILOS)].map(([id,v])=>'<button type="button" data-cp-card-estilo="'+id+'" class="'+(ST.cardEstilo===id?'on':'')+'" aria-pressed="'+(ST.cardEstilo===id)+'">'+esc(v.nome)+'</button>').join('')+'</div><p class="ca-nota">'+esc((ST.cardEstilo==='auto'?'Estilo sugerido: ':'Estilo selecionado: ')+C.ESTILOS[estilo].nome+' — '+C.ESTILOS[estilo].desc)+'</p><small>FORMATO</small><div class="ca-chips">'+[['retrato','Retrato 4:5 · recomendado'],['quad','Quadrado 1:1'],['story','Stories 9:16']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+esc(n)+'</button>').join('')+'</div><p class="ca-nota">Revise o conteúdo na prévia antes de compartilhar. Para incluir um gráfico real ou simulado, abra Gráficos. Selecione qualquer gráfico e exporte no formato desejado.</p><button type="button" data-cp-aba="graficos">'+ic('aula',16)+' Criar card com gráfico</button></div>'}
+ else if(ST.aba==='cards'){const C=w.DiarioCardsEducativos,modelo=C.modelo(m),estilo=C.selecionarEstilo(m,ST.cardEstilo);corpo='<div class="ca-card"><small>CARDS PARA COMPARTILHAR</small><h2>'+esc(m.titulo)+'</h2><p>'+esc(modelo.tipo==='comparativo'?'Comparativo visual.':'Explicação visual de conceitos.')+'</p><small>ESTILO VISUAL</small><div class="ca-chips">'+[['auto',{nome:'Automático'}],...Object.entries(C.ESTILOS)].map(([id,v])=>'<button type="button" data-cp-card-estilo="'+id+'" class="'+(ST.cardEstilo===id?'on':'')+'" aria-pressed="'+(ST.cardEstilo===id)+'">'+esc(v.nome)+'</button>').join('')+'</div><p class="ca-nota">'+esc((ST.cardEstilo==='auto'?'Estilo sugerido: ':'Estilo selecionado: ')+C.ESTILOS[estilo].nome+' — '+C.ESTILOS[estilo].desc)+'</p><small>FORMATO</small><div class="ca-chips">'+[['retrato','Retrato 4:5 · recomendado'],['quad','Quadrado 1:1'],['story','Stories 9:16']].map(([f,n])=>'<button type="button" data-cp-png="'+f+'">'+esc(n)+'</button>').join('')+'</div><p class="ca-nota">Revise o conteúdo na prévia antes de compartilhar. Para incluir um gráfico real ou simulado, abra Gráficos. Selecione qualquer gráfico e exporte no formato desejado.</p><button type="button" data-cp-aba="graficos">'+ic('aula',16)+' Criar card com gráfico</button></div>'+cardEditor(m)}
  else if(ST.aba==='graficos')corpo=w.DiarioGraficosEditorais.painel(m.titulo,m);
  else if(ST.aba==='publicacao')corpo='<div class="ca-card"><small>CONTEÚDO EDITORIAL</small><p style="white-space:pre-wrap;line-height:1.7">'+esc(m.publicacao)+'</p>'+(!o.publico?'<p class="ca-nota">Revise antes de compartilhar. Exemplos simulados devem estar identificados.</p><textarea class="cp-in" data-cp-ed-publicacao="1" rows="12" maxlength="6000" aria-label="Editar publicação">'+esc(m.publicacao)+'</textarea><div class="ca-chips"><button type="button" data-cp-salvar-publicacao="1">Salvar revisão</button><button type="button" data-cp-copiar-publicacao="1">Copiar texto</button></div>':'')+'</div>'+(!o.publico&&w.DiarioCentralEditorial?w.DiarioCentralEditorial.painelRevisao(owner(),m):'');
  else if(ST.aba==='resumo')corpo=(m.resumo?'<div class="ca-resumo"><small>EM POUCAS PALAVRAS</small><p>'+esc(m.resumo)+'</p></div>':'')+
@@ -393,7 +418,7 @@ if(original){vEstudos=function(){if(esv()!=='estd')return original.apply(this,ar
 async function executar(params,voltar,pautaId){
  const titular=owner();
  ST.erro='';ST.carregando='Preparando o material… isso leva até um minuto na primeira vez.';repinta();
- try{const m=await obterOuGerar(params);if(owner()!==titular)throw Error('A conta mudou durante a geração.');if(pautaId&&m.publicacao)w.DiarioCentralEditorial.vincular(titular,pautaId,m.id,m.publicacao);ST.cardEstilo='auto';ST.material=m;ST.voltar=voltar;ST.aba=params.formato==='Cards educativos'?'cards':m.publicacao?'publicacao':'resumo';ST.slide=0;ST.flash=0;ST.editar=false}
+ try{const m=await obterOuGerar(params);if(owner()!==titular)throw Error('A conta mudou durante a geração.');if(pautaId&&m.publicacao)w.DiarioCentralEditorial.vincular(titular,pautaId,m.id,m.publicacao);ST.cardEstilo='auto';ST.cardDraft=null;ST.material=m;ST.voltar=voltar;ST.aba=params.formato==='Cards educativos'?'cards':m.publicacao?'publicacao':'resumo';ST.slide=0;ST.flash=0;ST.editar=false}
  catch(e){if(e&&e.name==='AbortError'){ST.carregando='';return}ST.erro=e.message||'Não foi possível gerar agora.'}
  ST.carregando='';repinta();try{d.querySelector('.ca-root')?.scrollIntoView({block:'start'})}catch(_){}}
 async function expandirMapaRamo(m,ri,si){
@@ -432,7 +457,7 @@ async function expandirMapaRamo(m,ri,si){
  ST.carregando='';repinta();
 }
 d.addEventListener('click',async e=>{
- const b=e.target.closest&&e.target.closest('[data-ce-semana],[data-ce-planejar],[data-ce-adicionar],[data-ce-ideia],[data-ce-gerar],[data-ce-remover],[data-ce-revisar],[data-ce-publicado],[data-cp-pratica-modo],[data-cp-pratica-refresh],[data-cp-panorama],[data-cp-panorama-colar],[data-ac-trilha],[data-ac-aula],[data-ac-voltar],[data-ac-concluir],[data-ac-gerar],[data-cp-modo],[data-cp-salvar-publicacao],[data-cp-copiar-publicacao],[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-expand-map],[data-cp-aurea],[data-cp-exp],[data-cp-card-estilo],[data-cp-png],[data-cp-link]');
+ const b=e.target.closest&&e.target.closest('[data-ce-semana],[data-ce-planejar],[data-ce-adicionar],[data-ce-ideia],[data-ce-gerar],[data-ce-remover],[data-ce-revisar],[data-ce-publicado],[data-cp-pratica-modo],[data-cp-pratica-refresh],[data-cp-panorama],[data-cp-panorama-colar],[data-ac-trilha],[data-ac-aula],[data-ac-voltar],[data-ac-concluir],[data-ac-gerar],[data-cp-modo],[data-cp-salvar-publicacao],[data-cp-copiar-publicacao],[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-expand-map],[data-cp-aurea],[data-cp-exp],[data-cp-card-estilo],[data-cp-card-save],[data-cp-card-reset],[data-cp-png],[data-cp-link]');
  if(!b)return;const pub=!!b.closest('.cp-publico');if(!pub&&verificarTitular()){repinta();return}if(!pub&&!['econ','estd'].includes(esv()))return;
  const ds=b.dataset,m=pub?w.__cpPublico:ST.material,voltar=esv()==='econ'?'pratica':'estd';
  const rp=()=>pub?pintaPublico():repinta();
@@ -486,14 +511,14 @@ d.addEventListener('click',async e=>{
    return executar({tipo:'livro',nivel:ST.nivel,tema:c,obra:o.titulo_obra,obra_id:o.obra_id},'estd')}
   if(ds.cpObra!=null){const o=ST.obras&&ST.obras[Number(ds.cpObra)];if(!o)return;const top=(d.querySelector('[data-cp-topico="'+ds.cpObra+'"]')?.value||'').trim();
    return executar({tipo:'livro',nivel:ST.nivel,tema:top||('Visão geral de '+o.titulo_obra),obra:o.titulo_obra,obra_id:o.obra_id},'estd')}
-  if(ds.cpAbrir){const titular=owner();ST.carregando='Abrindo…';rp();const mm=await abrirMaterial(ds.cpAbrir);if(owner()!==titular)throw Error('Conta alterada.');ST.cardEstilo='auto';ST.material=mm;ST.voltar='estd';ST.aba=mm.publicacao?'publicacao':'resumo';ST.slide=0;ST.carregando='';rp();return}
+  if(ds.cpAbrir){const titular=owner();ST.carregando='Abrindo…';rp();const mm=await abrirMaterial(ds.cpAbrir);if(owner()!==titular)throw Error('Conta alterada.');ST.cardEstilo='auto';ST.cardDraft=null;ST.material=mm;ST.voltar='estd';ST.aba=mm.publicacao?'publicacao':'resumo';ST.slide=0;ST.carregando='';rp();return}
   if(ds.cpRemover){if(!confirm('Remover este material da sua biblioteca?'))return;await removerMaterial(ds.cpRemover);rp();return}
   if(ds.cpFav){const it=ST.indice.itens.find(i=>i.id===ds.cpFav);if(it){it.fav=!it.fav;await salvarIndice()}rp();return}
   if(ds.cpLinks){ST.links=await listarLinks();rp();return}
   if(ds.cpCopiar){const u=APP+'#aprender='+ds.cpCopiar;try{await navigator.clipboard.writeText(u);alert('Link copiado.')}catch(_){prompt('Copie o link:',u)}return}
   if(ds.cpRevogar){if(!confirm('Revogar o link? Quem tiver o endereço não verá mais o material.'))return;await revogar(ds.cpRevogar);ST.links=await listarLinks();rp();return}
-  if(ds.cpFechar){ST.material=null;ST.editar=false;ST.erro='';rp();return}
-  if(ds.cpAba){ST.aba=ds.cpAba;ST.editar=false;ST.virado=false;rp();return}
+  if(ds.cpFechar){ST.cardDraft=null;ST.material=null;ST.editar=false;ST.erro='';rp();return}
+  if(ds.cpAba){if(m&&!pub)salvarCardDraft(m,b.closest('.ca-root'));ST.aba=ds.cpAba;ST.editar=false;ST.virado=false;rp();return}
   if(ds.cpSlide){ST.slide+=Number(ds.cpSlide);rp();return}
   if(ds.cpTela&&m){K().abrirTela(m,slidesDe(m));return}
   if(ds.cpVirar){ST.virado=!ST.virado;rp();return}
@@ -510,8 +535,9 @@ d.addEventListener('click',async e=>{
   if(ds.cpExpandMap!=null&&m&&!pub){const pts=String(ds.cpExpandMap).split(':');return expandirMapaRamo(m,Number(pts[0]),pts.length>1?Number(pts[1]):null)}
   if(ds.cpAurea&&m){K().aureaTexto('Estou estudando "'+m.titulo+'". Resumo: '+m.resumo.slice(0,300)+' Pode me explicar melhor e dar outro exemplo?');return}
   if(ds.cpExp){const x=d.querySelector('[data-cp-exp-box]');if(x)x.hidden=!x.hidden;return}
-  if(ds.cpCardEstilo&&m&&!pub){if(ds.cpCardEstilo==='auto'||Object.hasOwn(w.DiarioCardsEducativos.ESTILOS,ds.cpCardEstilo)){ST.cardEstilo=ds.cpCardEstilo;rp()}return}
-  if(ds.cpPng&&m){b.disabled=true;try{ds.cpPng==='pdf'?await exportarPdf(m):ds.cpPng==='pptx'?await exportarPptx(m):await exportarPng(m,ds.cpPng)}finally{b.disabled=false}return}
+  if((ds.cpCardSave||ds.cpCardReset)&&m&&!pub){const D=cardDraft(m);if(ds.cpCardReset){delete D.edicoes[w.DiarioCardsEducativos.selecionarEstilo(m,ST.cardEstilo)];D.config={};rp()}else{salvarCardDraft(m,b.closest('.ca-root'));b.closest('details').open=false}return}
+  if(ds.cpCardEstilo&&m&&!pub){salvarCardDraft(m,b.closest('.ca-root'));if(ds.cpCardEstilo==='auto'||Object.hasOwn(w.DiarioCardsEducativos.ESTILOS,ds.cpCardEstilo)){ST.cardEstilo=ds.cpCardEstilo;rp()}return}
+  if(ds.cpPng&&m){if(!pub)salvarCardDraft(m,b.closest('.ca-root'));b.disabled=true;try{ds.cpPng==='pdf'?await exportarPdf(m):ds.cpPng==='pptx'?await exportarPptx(m):await exportarPng(m,ds.cpPng,b)}finally{b.disabled=false}return}
   if(ds.cpLink&&m){if(m.publicacao&&CE&&!['pronto','publicado'].includes(CE.estado(owner(),m.id,m.publicacao).status))throw Error('Revise a publicação antes de criar um link público.');b.disabled=true;try{await compartilhar(m)}finally{b.disabled=false}return}
  }catch(err){ST.carregando='';ST.erro=err.message||'Falha na operação.';rp()}
 },true);
