@@ -403,6 +403,7 @@ async function exportar(t,fmt){
  return salvarCanvas(cv,'diario-trader-'+t.id+'-'+fmt+'.png',t.titulo);
 }
 async function salvarCanvas(cv,nome,titulo){
+ if(w.DiarioIdentidadeEditorial)return w.DiarioIdentidadeEditorial.previewPNG(cv.toDataURL('image/png'),nome);
  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)throw Error('Não foi possível gerar a imagem.');
  const file=new File([blob],nome,{type:'image/png'});
  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:titulo});return}}catch(e){if(e&&e.name==='AbortError')return}
