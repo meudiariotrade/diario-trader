@@ -8917,6 +8917,15 @@ html:root body #app[data-tela="imposto"] h2{
  font-weight:700!important;
  color:#E2E8F0
 }
+.rtq-rel-pre{
+ margin:12px 0 0;padding:14px 16px;border-radius:14px;
+ border:1px solid var(--lg-stroke,rgba(255,255,255,.11));
+ background:rgba(8,11,18,.82);color:#E2E8F0;
+ font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;
+ white-space:pre-wrap;word-break:break-word;font-variant-numeric:tabular-nums
+}
+html[data-v427-tema=claro] .rtq-rel-pre{background:#F8FAFC;color:#0F172A;border-color:#CBD5E1}
+
 
 
 

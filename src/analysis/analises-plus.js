@@ -616,7 +616,7 @@ function viewTeses(){
   '</details>';
  const manualHtml='<div class="ap-teses"><header class="ap-bar ap-teses-head"><div><h3>Minhas teses manuais</h3><p class="ap-mut">'+l.length+' tese(s) · salvas neste aparelho (inclua no backup)</p></div>'+(ed?'':'<button type="button" class="ui-cta" data-noclaro data-ap-novatese="">+ Nova tese</button>')+'</header>'+alertasHtml+form+
   (l.length?'<div class="ap-tgrid">'+l.sort((a,b)=>(a.status==='ativa'?0:1)-(b.status==='ativa'?0:1)).map(card).join('')+'</div>':ed?'':'<section class="ap-card ap-vazio"><h4>Nenhuma tese documentada</h4><p class="ap-mut">Faça o valuation na página do ativo, registre aqui o preço-alvo e os critérios e acompanhe a evolução.</p></section>')+'</div>';
- if(st.rows?.rows?.length)try{w.DiarioResearchTeses?.syncFromFundamentalRows?.(st.rows.rows,{market:'BR'});}catch{}
+ if(st.rows?.rows?.length)try{w.DiarioResearchTeses?.syncMesaQuant?.(st.rows.rows,{market:'BR'});}catch{}
  if(ed)return manualHtml;
  return w.DiarioResearchTeses?.renderCentralTeses?w.DiarioResearchTeses.renderCentralTeses(manualHtml):manualHtml;
 }
