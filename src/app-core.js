@@ -79106,6 +79106,9 @@ ${(e.fontes || []).length ? `<div class="sm mut jrfont">Fontes: ${e.fontes.map((
 <div class="sm mut" style="margin-top:8px">Edição escrita pela IA${e.ia ? " (" + esc(e.ia) + ")" : ""} com pesquisa na internet e os números do app. Confira os fatos antes de repassar. Não é recomendação de investimento.</div>`;
 }
 let JR_MODO = "edicao";
+window.DiarioJornalModo = (m) => {
+  if (["edicao", "bomdia", "fechamento"].includes(m)) JR_MODO = m;
+};
 function jrRenderEstudio(modo) {
   const m = modo === "fechamento" ? "fechamento" : "bomdia";
   const api = window.DiarioResearchTeses;

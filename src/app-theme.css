@@ -9265,6 +9265,35 @@ html:root[data-v427-tema="claro"] .jrcard .jr-subtabs{background:#f1f5f9;border-
 html:root[data-v427-tema="claro"] .jrcard .jr-subtabs button{color:#475569}
 html:root[data-v427-tema="claro"] .jrcard .jr-subtabs button.on{background:#fef3c7;border-color:#f59e0b;color:#92400e}
 
+/* v1158: Research mobile — barra principal ocupa largura total e Brasil/EUA quebra para a 2a linha sem travar rolagem em Teses */
+@media (max-width:767px){
+  html body #app nav.an-subs.an830-bar{
+    flex-wrap:wrap!important;
+    overflow:visible!important;
+    gap:8px!important;
+  }
+  html body #app nav.an-subs.an830-bar > .an830-seg:first-of-type{
+    flex:1 1 calc(100% - 42px)!important;
+    max-width:calc(100% - 42px)!important;
+    min-width:0!important;
+    overflow-x:auto!important;
+    -webkit-overflow-scrolling:touch!important;
+    order:1!important;
+  }
+  html body #app nav.an-subs.an830-bar > button.an881-guia-btn{
+    order:2!important;
+    margin-left:0!important;
+  }
+  html body #app nav.an-subs.an830-bar > .an830-seg:nth-of-type(2){
+    flex:0 0 auto!important;
+    max-width:100%!important;
+    order:3!important;
+    -webkit-mask-image:none!important;
+    mask-image:none!important;
+    padding-right:3px!important;
+  }
+}
+
 
 
 

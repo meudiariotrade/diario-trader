@@ -45,15 +45,15 @@
     const aba = g(() => MKT.tab, '');
     const btn = (attr, val, txt) => { const b = doc.createElement('button'); b.type = 'button'; b.className = 'm406-switch-button'; b.dataset[attr] = val; b.setAttribute('aria-pressed', 'false'); b.textContent = txt; return b; };
     if (aba === 'jr') {
-      $$('[data-m550-jornal]', m).forEach(b => b.remove());
+      $$('[data-m550-jornal],[data-m550-bomdia]', m).forEach(b => b.remove());
       const tabs = $('.m406-section-switch[data-m406-switch="jr"] .m406-switch-tabs', m);
       if (tabs && !$('[data-m550-nt]', tabs)) { tabs.setAttribute('aria-label', 'Seção de Notícias'); tabs.prepend(btn('m550Nt', 'noticias', 'Notícias'), btn('m550Nt', 'balancos', 'Balanços da B3')); }
       return;
     }
-    if (aba !== 'nt') { $$('[data-m550-jornal]', m).forEach(b => b.remove()); return; }
+    if (aba !== 'nt') { $$('[data-m550-jornal],[data-m550-bomdia]', m).forEach(b => b.remove()); return; }
     const sw = $('.m406-section-switch[data-m406-switch="nt"]', m); if (!sw || $('[data-m550-jornal]', sw)) return;
     const tabs = $('.m406-switch-tabs', sw) || sw;
-    tabs.append(btn('m550Jornal', 'jornal', 'Jornal do Pregão'));
+    tabs.append(btn('m550Jornal', 'jornal', 'Jornal do Pregão'), btn('m550Bomdia', 'bomdia', 'Bom Dia'));
   }
 
   /* ---------------- Início: primeiro acesso em 3 passos ---------------- */
@@ -163,7 +163,8 @@
     if ((el = t.closest('.m550-sanf > .sw9t'))) { alternaBloco(el); return; }
     const ntv = t.closest('[data-m550-nt]');
     if (ntv) { e.preventDefault(); e.stopPropagation(); try { ntv.dataset.m550Nt === 'balancos' ? GOR.bal() : GOR.noticias ? GOR.noticias() : ((MKT.tab = 'nt'), render()); scrollTo(0, 0); } catch {} return; }
-    if ((el = t.closest('[data-m550-jornal]'))) { e.preventDefault(); e.stopPropagation(); try { sessionStorage.setItem('diario-mercado-jornal-secao', 'jornal'); } catch {} try { MKT.tab = 'jr'; render(); scrollTo(0, 0); } catch {} return; }
+    if ((el = t.closest('[data-m550-jornal]'))) { e.preventDefault(); e.stopPropagation(); try { sessionStorage.setItem('diario-mercado-jornal-secao', 'jornal'); } catch {} try { root.DiarioJornalModo?.('edicao'); MKT.tab = 'jr'; render(); scrollTo(0, 0); } catch {} return; }
+    if ((el = t.closest('[data-m550-bomdia]'))) { e.preventDefault(); e.stopPropagation(); try { sessionStorage.setItem('diario-mercado-jornal-secao', 'jornal'); } catch {} try { root.DiarioJornalModo?.('bomdia'); MKT.tab = 'jr'; render(); scrollTo(0, 0); } catch {} return; }
     if ((el = t.closest('[data-m550-passo]'))) { e.preventDefault(); irPasso(el.dataset.m550Passo); agenda(); return; }
     if (t.closest('[data-m550-pular]')) { const st = ax().guia550 ||= {}; st.fim = Date.now(); salvar(); agenda(); return; }
     if (t.closest('[data-m550-continuar]')) { e.preventDefault(); abrirUltimo(); return; }
