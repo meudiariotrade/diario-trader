@@ -131,6 +131,36 @@ function rotacaoArquivo(D,X){const R=X?.retornos;if(!R||!Object.keys(R).length)r
   const val=(r,k)=>k==='1D'&&r.profit&&r.d1!=null?r.d1:R[r.ticker]?.[k];for(const[k]of PER){const q=v.filter(r=>val(r,k)!=null),tw=q.reduce((a,r)=>a+r.cap,0);o[k]=tw?q.reduce((a,r)=>a+r.cap*val(r,k),0)/tw:null}
   v.forEach(r=>{if(R[r.ticker].data>data)data=R[r.ticker].data});s[setor]=o}
  return {at:Date.parse(X.gerado_em)||Date.now(),s,arquivo:1,data}}
+const URL_SCREENER_US='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=US&snapshot=1&universe=1';
+const URL_SCREENER_US_BACKUP='https://raw.githubusercontent.com/meudiariotrade/diario-trader/screeners-dados/dados-publicos/screeners-US.json';
+let usPromise=null;
+function validarUniversoUS(j,now=Date.now()){
+ const at=Date.parse(j?.last_update||'');
+ if(j?.ok!==true||j.market!=='US'||j.universe_complete!==true||j.pipeline_origin!=='github-actions-public'||!Array.isArray(j.universe_rows)||!j.universe_rows.length||j.user_id!==undefined||!Number.isFinite(at)||at>now+60000||now-at>7*86400000)throw Error('Base americana inválida ou desatualizada.');
+ const contrato=w.DiarioSnapshotContrato?.check(j,{market:'US'});if(contrato&&!contrato.valid)throw Error(contrato.reason);
+ return j;
+}
+function estadoUS(){return {loading:!!st.usLoading,error:st.usErr||'',rows:st.usRows?.length||0,reference:st.usReference||null,eligible:st.usEligible??null}}
+async function carregarUS(forcar=false){
+ if(usPromise)return usPromise;
+ if(!forcar&&st.usRows?.length&&Date.now()-(st.usLoadedAt||0)<30*60000)return estadoUS();
+ st.usLoading=true;st.usErr='';
+ usPromise=(async()=>{
+  let j=null,erro='';
+  for(const url of [URL_SCREENER_US+'&v=v1167-'+Math.floor(Date.now()/(30*60000)),URL_SCREENER_US_BACKUP]){
+   try{const res=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)});
+    if(!res.ok)throw Error('HTTP '+res.status);
+    j=validarUniversoUS(await res.json());break;
+   }catch(e){erro=e.message||'Falha de consulta';j=null}
+  }
+  if(!j)throw Error(erro||'Base americana indisponível');
+  const motor=w.DiarioResearchTeses?.rebalancearCarteiraUS;if(typeof motor!=='function')throw Error('Motor de seleção indisponível');
+  const carteira=motor(j.universe_rows,{forcar,reference:j.last_update});
+  st.usRows=j.universe_rows;st.usReference=j.last_update;st.usLoadedAt=Date.now();st.usEligible=carteira?.posicoes?.length||0;
+  return carteira;
+ })().catch(e=>{st.usErr=e.message||'Falha ao carregar base americana';return null}).finally(()=>{st.usLoading=false;usPromise=null;if(st.tab==='teses'&&!st.tk)render()});
+ return usPromise;
+}
 const URL_SCREENER_BR='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=BR&snapshot=1&universe=1';
 async function screenerCloudflare(){
  // Revalida em nova entrada após 30 min ou toque do usuário, sem timer nem Supabase.
@@ -619,15 +649,7 @@ function viewTeses(){
  const P=pf();
  const etfsLive=ETFS_B3.map(e=>{const c=P[e.tk]||(typeof CQ==='object'&&CQ?.d?.[e.tk])||null;return {...e,px:N(c?.ult??c?.px),d1:N(c?.var??c?.d1)};});
  if(!st.fiis?.rows?.length&&!st.fiiLoading&&!st.fiiErr)setTimeout(()=>carregarFiis(false),0);
- if(!st.usRows?.length&&!st.usLoading&&!st.usErr){
-  st.usLoading=true;
-  const uUrl='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=US&snapshot=1&universe=1&v=v1149-'+Math.floor(Date.now()/(30*60000));
-  fetch(uUrl,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)})
-   .then(r=>r.ok?r.json():null)
-   .then(j=>{if(Array.isArray(j?.universe_rows)&&j.universe_rows.length){st.usRows=j.universe_rows;if(st.tab==='teses')render();}else if(typeof w.DiarioScreeners?.universo==='function'){return w.DiarioScreeners.universo('us').then(x=>{if(x?.rows?.length){st.usRows=x.rows;if(st.tab==='teses')render();}});}})
-   .catch(()=>{st.usErr=1;})
-   .finally(()=>{st.usLoading=false;});
- }
+ if(!st.usRows?.length&&!st.usLoading&&!st.usErr)void carregarUS(false);
  if(st.rows?.rows?.length)try{w.DiarioResearchTeses?.syncMesaQuant?.(st.rows.rows,{market:'BR',fiis:st.fiis?.rows,ntnb:st.fiis?.ntnb_ref,etfs:etfsLive,us:st.usRows});}catch{}
  if(ed)return manualHtml;
  return w.DiarioResearchTeses?.renderCentralTeses?w.DiarioResearchTeses.renderCentralTeses(manualHtml):manualHtml;
@@ -636,6 +658,7 @@ function viewTeses(){
 /* ---------- render ---------- */
 function corpo(){
  if(st.tk&&st.rankTipo==='fiis'){const fii=st.fiis?.rows?.find(x=>x.ticker===st.tk);if(fii)return viewFiiAtivo(fii);if(st.fiiLoading)return '<p class="ap-mut">Carregando ficha de '+E(st.tk)+'…</p>';}
+ if(st.tab==='teses'&&!st.tk)return viewTeses();
  if(st.erro&&!st.rows)return '<section class="ap-card ap-vazio"><p>'+E(st.erro)+'</p><button type="button" class="btn s" data-ap-recarregar>Tentar de novo</button></section>';
  if(!st.rows)return '<section class="ap-card ap-vazio"><p class="ap-mut">Carregando universo do Screener Brasil…</p></section>';
  if(st.tk&&st.tab!=='guia')return viewAtivo();
@@ -651,6 +674,7 @@ function enter(tab){
  if(tab!=='ativo'&&st._ultimaEntrada!==tab&&!st._abrindo)st.tk='';
  st._ultimaEntrada=tab;
  st._abrindo=0;
+ if(tab==='teses'&&!st.tk)void carregarUS(false);
  carregar().then(render);
  // Na entrada, reaproveita o limitador da ponte; evento atualiza a tela sem polling.
  if(typeof cqPonte==='function'&&typeof SESS!=='undefined'&&SESS?.uid)
@@ -1102,5 +1126,5 @@ function prepararBusca949(tipo,id){
 }
 function garantirFiis(){return carregarFiis(false)}
 function temDadosBusca(){return !!(st.rows?.rows?.length)}
-w.DiarioAnalisesPlus={view,enter,abrir,briefing,avaliarAtivo,dueloAtivos,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,TABS:['rankpro','radar','teses','guia','ativo']};
+w.DiarioAnalisesPlus={view,enter,abrir,briefing,carregarUS,estadoUS,avaliarAtivo,dueloAtivos,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,TABS:['rankpro','radar','teses','guia','ativo']};
 })(window,document);
