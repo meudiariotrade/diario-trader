@@ -3,9 +3,30 @@
 'use strict';
 const FORMATOS=Object.freeze({quad:[1080,1080],retrato:[1080,1350],story:[1080,1920]});
 const C={navy:'#102942',gold:'#F4CE69',paper:'#F5F7F9',ink:'#132638',muted:'#45596D',green:'#087847',greenBg:'#E5F5EB',red:'#B62435',redBg:'#FCE9EB',blue:'#175887',blueBg:'#E7F1F9',teal:'#08736D',tealBg:'#E5F4F2'};
+// Estilos são decisões de apresentação, não interpretações novas do conteúdo.
+const ESTILOS=Object.freeze({
+ didatico:{nome:'Didático ilustrado',desc:'Colorido, comparativos e leitura simples',paper:'#F5F7F9',header:'#102942',headInk:'#FFFFFF',headSub:'#E7EEF5',accent:'#F4CE69',ink:'#132638',panel:'#E5F4F2',alternate:'#E7F1F9',key:'#08736D',note:'#102942',noteInk:'#FFFFFF',noteAccent:'#F4CE69',footer:'#102942',radius:24,kicker:'ESTUDOS',mode:'cards'},
+ institucional:{nome:'Institucional',desc:'Research em azul-marinho e dourado',paper:'#0B192C',header:'#14263C',headInk:'#F7F9FC',headSub:'#CFDCEB',accent:'#DFBC76',ink:'#E7EDF5',panel:'#172B43',alternate:'#1C334C',key:'#E4C385',note:'#172B43',noteInk:'#E7EDF5',noteAccent:'#E4C385',footer:'#DFBC76',radius:8,kicker:'RESEARCH EDUCACIONAL',mode:'cards',dark:true},
+ tecnico:{nome:'Gráfico técnico',desc:'Grade escura e detalhes de análise técnica',paper:'#101820',header:'#19242F',headInk:'#F0F6FC',headSub:'#CBD6E2',accent:'#5BD6C1',ink:'#E1EAF2',panel:'#1C2935',alternate:'#243440',key:'#78E2CC',note:'#1C2935',noteInk:'#E1EAF2',noteAccent:'#78E2CC',footer:'#B6CAD9',radius:6,kicker:'ANÁLISE TÉCNICA',mode:'grid',dark:true},
+ minimalista:{nome:'Minimalista',desc:'Fundo claro, tipografia e espaço',paper:'#FFFFFF',header:'#FFFFFF',headInk:'#172638',headSub:'#36475A',accent:'#465A6D',ink:'#243447',panel:'#F2F5F7',alternate:'#F8F9FA',key:'#354F65',note:'#EEF2F5',noteInk:'#243447',noteAccent:'#354F65',footer:'#465A6D',radius:4,kicker:'CONCEITO ESSENCIAL',mode:'minimal'},
+ conceitual:{nome:'Ilustrado conceitual',desc:'Relações e fluxos do material',paper:'#FFF8EE',header:'#134F58',headInk:'#FFFFFF',headSub:'#E1F5F2',accent:'#FFE2A0',ink:'#233C40',panel:'#DFF1E8',alternate:'#F9E6CB',key:'#1D655B',note:'#134F58',noteInk:'#FFFFFF',noteAccent:'#FFE2A0',footer:'#134F58',radius:26,kicker:'ENTENDA O MECANISMO',mode:'flow'},
+ editorial:{nome:'Editorial',desc:'Hierarquia de jornal econômico',paper:'#F6F1E8',header:'#FCFAF5',headInk:'#172B3B',headSub:'#3E505E',accent:'#8E632F',ink:'#263946',panel:'#F0E9DB',alternate:'#E6EDF0',key:'#77532C',note:'#203549',noteInk:'#FFFFFF',noteAccent:'#EACF9A',footer:'#203549',radius:2,kicker:'MERCADO EXPLICADO',mode:'news'}
+});
 const txt=x=>typeof x==='string'?x.replace(/\s+/g,' ').trim():'';
 const norm=x=>txt(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const rows=x=>Array.isArray(x)?x:[];
+function selecionarEstilo(m,preferencia='auto'){
+ if(Object.hasOwn(ESTILOS,preferencia))return preferencia;
+ if(['noticia','evento'].includes(m?.tipo))return 'editorial';
+ const title=norm(m?.titulo);
+ const slides=rows(m?.slides);
+ if(slides.some(s=>txt(s?.matriz?.esq_titulo)&&txt(s?.matriz?.dir_titulo)&&rows(s?.matriz?.linhas).filter(l=>txt(l?.item)&&txt(l?.esq)&&txt(l?.dir)).length>=2))return 'didatico';
+ if(/\b(fibonacci|elliott|obv|candles?|candlesticks?|suportes?|resistencias?|medias moveis|rompimentos?|pivos?|rsi|macd|tendencia|topos e fundos)\b/.test(title))return 'tecnico';
+ if(slides.some(s=>rows(s?.fluxo).filter(x=>txt(x)).length>=2)||/\b(selic|inflacao|juros|politica monetaria|pib|cambio|credito|liquidez)\b/.test(title))return 'conceitual';
+ if(m?.nivel==='adv')return 'institucional';
+ if(rows(m?.conceitos).length===1&&slides.length<=2)return 'minimalista';
+ return 'didatico';
+}
 function modelo(m){
  const titulo=txt(m?.titulo)||'Material de estudo',original=txt(m?.resumo);
  // Card é uma síntese: usa somente frases completas do material, nunca termina uma afirmação pela metade.
@@ -47,44 +68,58 @@ function texto(g,text,x,y,w,size,color,bold=false,draw=true){const l=linhas(g,te
 function simbolo(g,x,y,kind,color){g.save();g.translate(x,y);g.strokeStyle=color;g.fillStyle=color;g.lineWidth=7;g.lineCap='round';g.lineJoin='round';
  if(kind==='up'||kind==='down'){const d=kind==='up'?1:-1;g.beginPath();g.moveTo(0,40+d*20);g.lineTo(24,40-d*3);g.lineTo(42,40+d*7);g.lineTo(72,40-d*24);g.stroke();g.beginPath();g.moveTo(53,40-d*24);g.lineTo(72,40-d*24);g.lineTo(72,40-d*5);g.stroke()}
  else{g.beginPath();g.moveTo(8,21);g.lineTo(66,21);g.moveTo(54,9);g.lineTo(66,21);g.lineTo(54,33);g.moveTo(66,52);g.lineTo(8,52);g.moveTo(20,40);g.lineTo(8,52);g.lineTo(20,64);g.stroke()}g.restore()}
-function canvas(m,fmt='retrato',doc=globalThis.document){
+function canvas(m,fmt='retrato',doc=globalThis.document,preferencia='auto'){
  if(!FORMATOS[fmt])throw Error('Formato de card inválido.');
  const cv=doc.createElement('canvas');[cv.width,cv.height]=FORMATOS[fmt];const g=cv.getContext('2d'),W=cv.width,H=cv.height,model=modelo(m);
  if(!model.resumo&&!model.itens?.length&&!model.colunas?.length)throw Error('O material não tem conteúdo para o card.');
- const pad=36,gap=20,inner=W-2*pad,stack=fmt==='story',isComp=model.tipo==='comparativo';
+ const estilo=selecionarEstilo(m,preferencia),P=ESTILOS[estilo],pad=36,gap=20,inner=W-2*pad,stack=fmt==='story',isComp=model.tipo==='comparativo';
+ // Fluxo vem exclusivamente de um slide que já o contém. Não cria causalidade a partir de uma lista de conceitos.
+ const fluxo=!isComp&&P.mode==='flow'?rows(rows(m?.slides).find(s=>rows(s?.fluxo).filter(x=>txt(x)).length>=2)?.fluxo).filter(x=>txt(x)).slice(0,4):[];
+ if(fluxo.length)model.itens=fluxo.map((x,i)=>['ETAPA '+(i+1),txt(x)]);
+ const palCol=(col,i)=>P.dark?[col.pal[2]==='up'?'#176644':col.pal[2]==='down'?'#A32A3A':i?'#244C70':'#225B5B',P.panel,col.pal[2],col.pal[2]==='up'?'#8FE3B8':col.pal[2]==='down'?'#FFB1B9':P.key]:[col.pal[0],P.mode==='minimal'||P.mode==='news'?P.panel:col.pal[1],col.pal[2],col.pal[0]];
+ const kicker=(estilo==='tecnico'&&!/\b(fibonacci|elliott|obv|candles?|candlesticks?|suportes?|resistencias?|medias moveis|rompimentos?|pivos?|rsi|macd|tendencia|topos e fundos)\b/.test(norm(model.titulo))?'ESTUDOS':P.kicker)+'  /  '+model.nivel;
+ function line(x,y,w,color){g.fillStyle=color;g.fillRect(x,y,w,2)}
+
  function medir(s,draw=false){
-  const title=s*1.52,body=s,small=s*.88,label=s*.9;
+  const title=s*(P.mode==='news'?1.65:1.52),body=s,small=s*.88,label=s*.9;
   let y=pad;
-  const headerH=28+texto(g,'ESTUDOS  /  '+model.nivel,pad+24,y+16,inner-48,small,C.gold,true,false)+10+texto(g,model.titulo,pad+24,0,inner-48,title,'#fff',true,false)+20+(model.resumo?texto(g,model.resumo,pad+24,0,inner-48,body,'#E7EEF5',false,false)+22:8);
-  if(draw){caixa(g,pad,y,inner,headerH,24,C.navy);let yy=y+18;yy+=texto(g,'ESTUDOS  /  '+model.nivel,pad+24,yy,inner-48,small,C.gold,true)+10;yy+=texto(g,model.titulo,pad+24,yy,inner-48,title,'#fff',true)+14;if(model.resumo)texto(g,model.resumo,pad+24,yy,inner-48,body,'#E7EEF5')}
+  const headerH=28+texto(g,kicker,pad+24,y+16,inner-48,small,P.accent,true,false)+10+texto(g,model.titulo,pad+24,0,inner-48,title,'#fff',true,false)+20+(model.resumo?texto(g,model.resumo,pad+24,0,inner-48,body,'#E7EEF5',false,false)+22:8);
+  if(draw){caixa(g,pad,y,inner,headerH,P.radius,P.header);let yy=y+18;yy+=texto(g,kicker,pad+24,yy,inner-48,small,P.accent,true)+10;yy+=texto(g,model.titulo,pad+24,yy,inner-48,title,P.headInk,true)+14;if(model.resumo)texto(g,model.resumo,pad+24,yy,inner-48,body,P.headSub);if(P.mode==='news'||P.mode==='minimal')line(pad,y+headerH,inner,P.accent)}
   y+=headerH+gap;
   if(isComp){
    const cw=stack?inner:(inner-gap)/2;
    const head=col=>Math.max(94,48+texto(g,col.titulo,0,0,cw-48-84,s*1.2,'#fff',true,false));
-   const itemH=([k,v],col)=>16+texto(g,k,0,0,cw-48,label,col.pal[0],true,false)+7+texto(g,v,0,0,cw-48,body,C.ink,false,false)+16;
+   const itemH=([k,v],col)=>16+texto(g,k,0,0,cw-48,label,P.key,true,false)+7+texto(g,v,0,0,cw-48,body,P.ink,false,false)+16;
    const heads=model.colunas.map(head),commonHead=Math.max(...heads);
    const commonItems=model.colunas[0].itens.map((_,j)=>Math.max(...model.colunas.map(col=>itemH(col.itens[j],col))));
    const heights=model.colunas.map((col,i)=>(stack?heads[i]:commonHead)+col.itens.reduce((a,it,j)=>a+(stack?itemH(it,col):commonItems[j]),0)+12);
-   for(let i=0;i<2;i++){const col=model.colunas[i],x=pad+(stack?0:i*(cw+gap)),yy=y+(stack&&i?heights[0]+gap:0),h=heights[i],hh=stack?heads[i]:commonHead;
-    if(draw){caixa(g,x,yy,cw,h,22,col.pal[1]);caixa(g,x,yy,cw,hh,22,col.pal[0]);texto(g,col.titulo,x+24,yy+20,cw-48-84,s*1.2,'#fff',true);simbolo(g,x+cw-92,yy+12,col.pal[2],'#fff');let t=yy+hh;
-     for(const [j,[k,v]] of col.itens.entries()){const base=t;t+=16;t+=texto(g,k,x+24,t,cw-48,label,col.pal[0],true)+7;t+=texto(g,v,x+24,t,cw-48,body,C.ink);t=base+(stack?itemH([k,v],col):commonItems[j]);if(j<col.itens.length-1){g.fillStyle=col.pal[0];g.globalAlpha=.18;g.fillRect(x+24,t,cw-48,2);g.globalAlpha=1}}
+   for(let i=0;i<2;i++){const col=model.colunas[i],x=pad+(stack?0:i*(cw+gap)),yy=y+(stack&&i?heights[0]+gap:0),h=heights[i],hh=stack?heads[i]:commonHead,pal=palCol(col,i);
+    if(draw){caixa(g,x,yy,cw,h,P.radius,pal[1]);caixa(g,x,yy,cw,hh,P.radius,pal[0]);texto(g,col.titulo,x+24,yy+20,cw-48-84,s*1.2,'#fff',true);if(P.mode!=='minimal')simbolo(g,x+cw-92,yy+12,pal[2],'#fff');let t=yy+hh;
+     for(const [j,[k,v]] of col.itens.entries()){const base=t;t+=16;t+=texto(g,k,x+24,t,cw-48,label,pal[3],true)+7;t+=texto(g,v,x+24,t,cw-48,body,P.ink);t=base+(stack?itemH([k,v],col):commonItems[j]);if(j<col.itens.length-1){g.fillStyle=pal[3];g.globalAlpha=.22;g.fillRect(x+24,t,cw-48,2);g.globalAlpha=1}}
     }
    }y+=stack?heights[0]+gap+heights[1]:heights[0];
   }else{
    for(const [i,it] of model.itens.entries()){const [k,v]=it,h=30+texto(g,k,0,0,inner-100,s*1.13,C.teal,true,false)+8+texto(g,v,0,0,inner-100,body,C.ink,false,false)+18;
-    if(draw){caixa(g,pad,y,inner,h,20,i%2?C.blueBg:C.tealBg);caixa(g,pad+17,y+18,44,44,12,C.navy);texto(g,String(i+1).padStart(2,'0'),pad+24,y+27,38,small,'#fff',true);let yy=y+18;yy+=texto(g,k,pad+78,yy,inner-100,s*1.13,C.teal,true)+8;texto(g,v,pad+78,yy,inner-100,body,C.ink)}
+    if(draw){caixa(g,pad,y,inner,h,P.radius,i%2?P.alternate:P.panel);
+     if(P.mode==='minimal'||P.mode==='news'){g.fillStyle=P.accent;g.fillRect(pad,y+10,4,h-20);texto(g,String(i+1).padStart(2,'0'),pad+17,y+21,48,small,P.key,true)}
+     else{caixa(g,pad+17,y+18,44,44,Math.min(P.radius,22),P.dark?P.paper:P.header);texto(g,String(i+1).padStart(2,'0'),pad+21,y+27,40,Math.min(small,26),P.dark?P.accent:P.headInk,true)}
+     let yy=y+18;yy+=texto(g,k,pad+78,yy,inner-100,s*1.13,P.key,true)+8;texto(g,v,pad+78,yy,inner-100,body,P.ink);
+     if(fluxo.length&&i<model.itens.length-1){g.strokeStyle=P.key;g.lineWidth=3;g.beginPath();g.moveTo(W/2,y+h+2);g.lineTo(W/2,y+h+15);g.lineTo(W/2-6,y+h+9);g.moveTo(W/2,y+h+15);g.lineTo(W/2+6,y+h+9);g.stroke()}
+    }
     y+=h+gap;
    }
    if(model.itens.length)y-=gap;
   }
-  if(model.nota){y+=gap;const h=26+texto(g,'PONTO DE ATENÇÃO',0,0,inner-48,label,C.gold,true,false)+8+texto(g,model.nota,0,0,inner-48,body,'#fff',false,false)+20;if(draw){caixa(g,pad,y,inner,h,20,C.navy);let t=y+14;t+=texto(g,'PONTO DE ATENÇÃO',pad+24,t,inner-48,label,C.gold,true)+8;texto(g,model.nota,pad+24,t,inner-48,body,'#fff')}y+=h}
+  if(model.nota){y+=gap;const h=26+texto(g,'PONTO DE ATENÇÃO',0,0,inner-48,label,C.gold,true,false)+8+texto(g,model.nota,0,0,inner-48,body,'#fff',false,false)+20;if(draw){caixa(g,pad,y,inner,h,P.radius,P.note);let t=y+14;t+=texto(g,'PONTO DE ATENÇÃO',pad+24,t,inner-48,label,P.noteAccent,true)+8;texto(g,model.nota,pad+24,t,inner-48,body,P.noteInk)}y+=h}
   return y+58;
  }
  let size=fmt==='quad'?34:fmt==='story'?50:42;while(size>=24&&medir(size)>H-pad)size--;
  if(size<24)throw Error('O conteúdo é longo demais para este formato. Experimente Retrato ou Stories.');
- g.fillStyle=C.paper;g.fillRect(0,0,W,H);medir(size,true);
- g.fillStyle=C.navy;g.fillRect(pad,H-pad-42,inner,2);texto(g,'DIÁRIO DE TRADER  /  CONTEÚDO EDUCATIVO',pad,H-pad-30,inner,20,C.navy,true);
+ g.fillStyle=P.paper;g.fillRect(0,0,W,H);
+ if(P.mode==='grid'){g.strokeStyle='#263542';g.lineWidth=1;g.beginPath();for(let x=0;x<W;x+=48){g.moveTo(x,0);g.lineTo(x,H)}for(let y=0;y<H;y+=48){g.moveTo(0,y);g.lineTo(W,y)}g.stroke()}
+ medir(size,true);
+ line(pad,H-pad-42,inner,P.footer);texto(g,'DIÁRIO DE TRADER  /  CONTEÚDO EDUCATIVO',pad,H-pad-30,inner,20,P.footer,true);
  return cv;
 }
-return Object.freeze({FORMATOS,modelo,canvas});
+return Object.freeze({FORMATOS,ESTILOS,selecionarEstilo,modelo,canvas});
 });
