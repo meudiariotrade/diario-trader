@@ -329,7 +329,7 @@ async function main(){
   // dados reais suficientes; as que vierem vazias são descartadas (nada é inventado).
   const novos=EXTRA_BR.filter(t=>!b.some(r=>r.ticker===t)).map(t=>({ticker:t,ativo_elegivel:true,dados_status:'scanner'}));
   if(novos.length){b.push(...novos)}
-  const [rb,ru]=await Promise.all([scanner('BR',b),scanner('US',u.some(r=>!(finite(r.preco_referencia)>0)||finite(r.pl)===null)?u:u.slice(start,start+chunk))]);
+  const [rb,ru]=await Promise.all([scanner('BR',b),scanner('US',u.filter(r=>finite(r.preco_referencia)>0).length<u.length*0.8?u:u.slice(start,start+chunk))]);
   if(novos.length){const vazio=new Set(novos.filter(r=>!(finite(r.preco_referencia)>0&&r.empresa)).map(r=>r.ticker));
    br.universe_rows=b.filter(r=>!vazio.has(r.ticker));metrics.universo_novos_BR=novos.length-vazio.size;changedBR+=novos.length-vazio.size}
   metrics.scanner={BR:rb,US:ru};changedBR+=rb.updates;changedUS+=ru.updates;
@@ -374,4 +374,4 @@ async function main(){
  console.log(JSON.stringify(status));
 }
 if(require.main===module)main().catch(e=>{console.error('COLETA BLOQUEADA: '+String(e.message||e));process.exitCode=1});
-module.exports={valid,scannerFields,computeSnapshot,secEvidence,enrichBR,mapCik,score,update};
+module.exports={valid,scanner,scannerFields,computeSnapshot,secEvidence,enrichBR,mapCik,score,update};
