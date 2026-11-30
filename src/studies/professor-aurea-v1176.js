@@ -4,6 +4,7 @@
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MODOS=Object.freeze({explicar:['Explicar melhor','Explique o conceito em etapas, com um exemplo diferente, explicitamente hipotético.'],praticar:['Aplicar na prática','Proponha um exercício prático hipotético com condições, unidades e limites claros.'],revisar:['Revisar','Faça uma revisão curta, com os pontos essenciais e erros comuns.'],avaliar:['Testar conhecimento','Faça uma pergunta por vez, sem antecipar a resposta. Corrija minha resposta explicando o raciocínio.']});
 const temas=Object.freeze({
+ mercado:['#7DB6F4','M3 27V5m0 22h26M8 22v-9m6 9V7m6 15V11m6 11V3'],
  tecnica:['#64D6C2','M3 21V4m0 17h26M7 16l6-6 5 4 10-10M23 4h5v5'],
  risco:['#F2C978','M16 3l11 5v8c0 6-5 10-11 13C10 26 5 22 5 16V8zM11 16l4 4 7-8'],
  psicologia:['#C0A7F7','M16 3a8 8 0 0 0-8 8c-4 2-4 8 0 10v4h8V3m0 0a8 8 0 0 1 8 8c4 2 4 8 0 10v4h-8M9 12h4m6 0h4'],
