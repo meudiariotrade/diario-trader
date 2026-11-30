@@ -105,13 +105,19 @@
   const candles=engine().closedOnly(r.candles,{dropLastForming:true});
   if(candles.length<20)throw Error('Histórico fechado insuficiente.');
   const bundle=w.DiarioLivermoreGraficos.renderAll({ticker:r.ticker,tf:r.tf,candles,theme:'dark',style:'candles'});
-  return {ticker:r.ticker,tf:r.tf,data:new Date(candles.at(-1).t).toISOString(),charts:bundle.charts.filter(c=>c.png).map(c=>({title:c.title,png:c.png,reading:c.reading}))};
+  if(!bundle.charts?.some(c=>c.png))throw Error('Nenhum gráfico válido foi gerado.');
+  return {ticker:r.ticker,tf:r.tf,data:new Date(candles.at(-1).t).toISOString(),charts:bundle.charts.filter(c=>c.png).map(c=>({kind:c.kind,title:c.title,png:c.png,reading:c.reading}))};
  }
  const anexos=new WeakMap();let ativo=null;
  const graficosDe=m=>anexos.get(m)||[];
+ function resultados(material){
+  const charts=graficosDe(material);
+  if(!charts.length)return '';
+  return '<p class="ca-nota">Gráficos desta sessão. Escolha o gráfico e o formato do card. O texto acompanha a imagem, sem alterar as marcações.</p>'+charts.map((g,i)=>'<article style="margin-top:12px"><b>'+esc(g.title)+'</b><p class="ca-nota">'+esc(g.origem)+'</p><img alt="'+esc(g.title)+'" src="'+g.png+'" style="width:100%;height:auto;display:block;margin:8px 0"><p>'+esc(g.reading)+'</p><div class="ca-chips"><button type="button" data-eg-preview="1">Ver gráfico</button>'+[['retrato','Card 4:5'],['quad','Card 1:1'],['story','Card 9:16']].map(([fmt,n])=>'<button type="button" data-cp-png="grafico-'+i+'-'+fmt+'">'+n+'</button>').join('')+'</div></article>').join('');
+ }
  function painel(tema,material){
   ativo=material||null;
-  return '<div class="ca-card"><small>GRÁFICOS EDUCACIONAIS</small><p>Exemplo original simulado ou histórico validado do Terminal. Os cálculos são locais; a IA não posiciona os níveis.</p><label>Conceito <select data-eg-kind>'+temas.map(([k,t])=>'<option value="'+k+'"'+(k===assunto(tema)?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><label>Direção <select data-eg-dir><option value="alta">Alta</option><option value="baixa">Baixa</option></select></label><button type="button" data-eg-create="simulado">Gerar exemplo didático</button><hr><label>Ativo <input data-eg-ticker maxlength="20" placeholder="Ex.: VALE3"></label><label>Mercado <select data-eg-market><option value="BR">Brasil</option><option value="US">EUA</option><option value="CRYPTO">Cripto</option></select></label><label>Período <select data-eg-tf><option value="1d">Diário</option><option value="1h">60 min</option><option value="15m">15 min</option></select></label><button type="button" data-eg-create="real">Buscar histórico do Terminal</button><div data-eg-result aria-live="polite"></div></div>';
+  return '<div class="ca-card"><small>GRÁFICOS EDUCACIONAIS</small><p>Exemplo original simulado ou histórico validado do Terminal. Os cálculos são locais; a IA não posiciona os níveis.</p><label>Conceito <select data-eg-kind>'+temas.map(([k,t])=>'<option value="'+k+'"'+(k===assunto(tema)?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><label>Direção <select data-eg-dir><option value="alta">Alta</option><option value="baixa">Baixa</option></select></label><button type="button" data-eg-create="simulado">Gerar exemplo didático</button><hr><label>Ativo <input data-eg-ticker maxlength="20" placeholder="Ex.: VALE3"></label><label>Mercado <select data-eg-market><option value="BR">Brasil</option><option value="US">EUA</option><option value="CRYPTO">Cripto</option></select></label><label>Período <select data-eg-tf><option value="1d">Diário</option><option value="1h">60 min</option><option value="15m">15 min</option></select></label><button type="button" data-eg-create="real">Buscar histórico do Terminal</button><div data-eg-result aria-live="polite">'+resultados(material)+'</div></div>';
  }
  if(w.document)w.document.addEventListener('click',async e=>{
   const preview=e.target.closest?.('[data-eg-preview]');if(preview){e.preventDefault();w.DiarioIdentidadeEditorial?.previewPNG(preview.closest('article').querySelector('img').src,'diario-trader-grafico.png');return;}
@@ -122,8 +128,8 @@
    const isReal=btn.dataset.egCreate==='real';
    const result=isReal?await real(val('ticker'),val('market'),val('tf'),AbortSignal.timeout(25000)):{charts:[desenhar(val('kind'),val('dir'))]};
    if(!out.isConnected||material!==ativo)return;
-   if(material&&typeof material==='object')anexos.set(material,result.charts.map(g=>({...g,origem:isReal?'Histórico real · '+result.ticker+' · '+result.tf+' · '+result.data.slice(0,10):'Exemplo didático simulado'})));
-   out.innerHTML=(isReal?'<p><b>Histórico real · '+esc(result.ticker)+' · '+esc(result.tf)+'</b><br>Último candle utilizado: '+esc(result.data.slice(0,10))+'</p>':'<p><b>Exemplo simulado</b></p>')+result.charts.map(g=>'<article style="margin-top:12px"><b>'+esc(g.title)+'</b><img alt="'+esc(g.title)+'" src="'+g.png+'" style="width:100%;height:auto;display:block;margin:8px 0"><p>'+esc(g.reading)+'</p><a href="'+g.png+'" data-eg-preview="1" download="diario-trader-grafico.png">Salvar PNG</a></article>').join('');
+   if(material&&typeof material==='object')anexos.set(material,result.charts.map(g=>({...g,origem:isReal?'Histórico real · '+result.ticker+' · '+result.tf+' · último candle '+result.data.slice(0,10):'Exemplo didático simulado'})));
+   out.innerHTML=resultados(material);
   }catch(err){out.textContent=err.message||'Não foi possível gerar.'}finally{btn.disabled=false}
  });
  return Object.freeze({temas,assunto,exemplo,desenhar,real,painel,graficosDe});
