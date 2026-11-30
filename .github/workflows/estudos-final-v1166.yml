@@ -1,0 +1,25 @@
+name: QA final Estudos v1166
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/studies/**'
+      - 'release.config.json'
+      - 'tests/estudos-layout-v1166.browser.cjs'
+      - '.github/workflows/estudos-final-v1166.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  estudos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run build && npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/estudos-layout-v1166.browser.cjs
