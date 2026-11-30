@@ -18,7 +18,7 @@ const columns={
  'price_earnings_forward_fy','price_earnings_growth_ttm','enterprise_value_to_free_cash_flow_ttm',
  'free_cash_flow_ttm','total_revenue_ttm','price_sales_current','dividends_yield_current',
  'net_debt_to_ebitda_fq','RSI','EMA200','close','Perf.1Y','Perf.1M','average_volume_30d_calc',
- 'earnings_per_share_diluted_yoy_growth_ttm']
+ 'earnings_per_share_diluted_yoy_growth_ttm','price_earnings_ttm','price_book_fq','enterprise_value_ebitda_current','net_margin_ttm','dividend_payout_ratio_ttm']
 };
 function readJson(p){try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch{return null}}
 function clean(x){return String(x??'').trim().toUpperCase()}
@@ -83,9 +83,13 @@ function scannerFields(m,ticker,item){
    div_liq_ebitda:n('net_debt_to_ebitda_fq'),margem_liquida:n('net_margin_ttm'),
    liquidez_diaria_brl:price>0&&n('average_volume_30d_calc')!=null?dec(price*n('average_volume_30d_calc'),2):null});
  }else{
-  const rev=n('total_revenue_ttm'),fcf=n('free_cash_flow_ttm');
+  const rev=n('total_revenue_ttm'),fcf=n('free_cash_flow_ttm'),cap=n('market_cap_basic');
   Object.assign(common,{company_name:text('description')?.slice(0,180),sector:text('sector'),
-   market_cap_usd:n('market_cap_basic'),forward_pe:n('price_earnings_forward_fy'),
+   market_cap_usd:cap,forward_pe:n('price_earnings_forward_fy'),
+   preco_referencia:price>0?price:null,pl:n('price_earnings_ttm'),pvp:n('price_book_fq'),
+   ev_ebitda:n('enterprise_value_ebitda_current'),margem_liquida:n('net_margin_ttm'),
+   fcf_yield:cap>0&&fcf!=null?dec(fcf/cap*100):null,payout_implicito:n('dividend_payout_ratio_ttm'),
+   preco_referencia_em:price>0?new Date().toISOString():null,
    peg_ratio:n('price_earnings_growth_ttm'),ev_fcf:n('enterprise_value_to_free_cash_flow_ttm'),
    price_sales:n('price_sales_current'),fcf_margin:rev>0&&fcf!=null?dec(fcf/rev*100):null,
    eps_growth_yoy:n('earnings_per_share_diluted_yoy_growth_ttm'),
@@ -106,7 +110,7 @@ async function scanner(m,rows){
  for(let k=0;k<rows.length;k+=chunkSize){
   const part=rows.slice(k,k+chunkSize);
   const tickers=m==='BR'?part.map(r=>'BMFBOVESPA:'+r.ticker):
-   part.flatMap(r=>[r.exchange==='NYSE'?'NYSE:'+r.ticker:'NASDAQ:'+r.ticker]);
+   part.flatMap(r=>{const ex=String(r.exchange||'').toUpperCase();return ['NYSE','NASDAQ','AMEX'].includes(ex)?[ex+':'+r.ticker]:['NYSE:'+r.ticker,'NASDAQ:'+r.ticker,'AMEX:'+r.ticker]});
   try{
    const r=await request('https://scanner.tradingview.com/'+(m==='BR'?'brazil':'america')+'/scan',{
     method:'POST',headers:{'Content-Type':'application/json',Origin:'https://www.tradingview.com',
@@ -325,7 +329,7 @@ async function main(){
   // dados reais suficientes; as que vierem vazias são descartadas (nada é inventado).
   const novos=EXTRA_BR.filter(t=>!b.some(r=>r.ticker===t)).map(t=>({ticker:t,ativo_elegivel:true,dados_status:'scanner'}));
   if(novos.length){b.push(...novos)}
-  const [rb,ru]=await Promise.all([scanner('BR',b),scanner('US',u.slice(start,start+chunk))]);
+  const [rb,ru]=await Promise.all([scanner('BR',b),scanner('US',u.filter(r=>finite(r.preco_referencia)>0).length<u.length*0.8?u:u.slice(start,start+chunk))]);
   if(novos.length){const vazio=new Set(novos.filter(r=>!(finite(r.preco_referencia)>0&&r.empresa)).map(r=>r.ticker));
    br.universe_rows=b.filter(r=>!vazio.has(r.ticker));metrics.universo_novos_BR=novos.length-vazio.size;changedBR+=novos.length-vazio.size}
   metrics.scanner={BR:rb,US:ru};changedBR+=rb.updates;changedUS+=ru.updates;
@@ -362,11 +366,12 @@ async function main(){
   fs.writeFileSync(path.join(output,m+'.json'),JSON.stringify(d));
   if(fs.statSync(path.join(output,m+'.json')).size>3000000)throw Error('Snapshot maior que a borda: '+m);
  }
- const status={processedAt:new Date().toISOString(),mode,records:{BR:bFinal.universe_rows.length,US:uFinal.universe_rows.length},
+ const coberturaTesesUS=uFinal.universe_rows.filter(r=>finite(r.preco_referencia)>0&&finite(r.pl)>0).length;
+ const status={coberturaTesesUS,processedAt:new Date().toISOString(),mode,records:{BR:bFinal.universe_rows.length,US:uFinal.universe_rows.length},
   changed:{BR:changedBR,US:changedUS},metrics,
   supabase_requests:0,cache_source:'GitHub Actions -> Cloudflare KV'};
  fs.writeFileSync(path.join(output,'status.json'),JSON.stringify(status,null,2));
  console.log(JSON.stringify(status));
 }
 if(require.main===module)main().catch(e=>{console.error('COLETA BLOQUEADA: '+String(e.message||e));process.exitCode=1});
-module.exports={valid,scannerFields,computeSnapshot,secEvidence,enrichBR,mapCik,score,update};
+module.exports={valid,scanner,scannerFields,computeSnapshot,secEvidence,enrichBR,mapCik,score,update};
