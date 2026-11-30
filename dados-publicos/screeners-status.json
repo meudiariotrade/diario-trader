@@ -1,5 +1,5 @@
 {
-  "processedAt": "2026-11-29T18:34:17.355Z",
+  "processedAt": "2026-11-30T08:45:39.496Z",
   "mode": "rotina",
   "records": {
     "BR": 174,
@@ -7,7 +7,7 @@
   },
   "changed": {
     "BR": 0,
-    "US": 557
+    "US": 653
   },
   "metrics": {
     "universo_novos_BR": 0,
@@ -18,7 +18,7 @@
         "blocked": false
       },
       "US": {
-        "updates": 267,
+        "updates": 328,
         "errors": [],
         "blocked": false
       }
@@ -36,7 +36,7 @@
       "source": "SEC company_tickers"
     },
     "sec": {
-      "updates": 278,
+      "updates": 313,
       "companies": 596,
       "asOf": "2026-11-28T15:51:49.624Z"
     },
