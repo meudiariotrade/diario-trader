@@ -47990,6 +47990,58 @@ w.CentralAprendizado=Object.freeze({versao:1116,esv:ESV_ID,progresso:prog,grava,
  }
  return Object.freeze({trilhas,aulas,get,progresso,marcar,entrada,painel});
 });
+/* Mercado na prática: evidências públicas, sessões e notícias sem acesso a dados privados. */
+;(function(w,factory){const api=factory(w);if(typeof module==='object'&&module.exports)module.exports=api;else w.DiarioMercadoPratica=api;})(typeof window==='undefined'?globalThis:window,function(w){
+ 'use strict';
+ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+ const clean=(s,max=400)=>String(s??'').trim().slice(0,max);
+ const val=e=>e.atual??e.at??e.saiu??e.real??'';
+ const has=v=>v!==null&&v!==undefined&&String(v).trim()!=='';
+ function fase(e,now=Date.now()){
+  const t=Date.parse(e.em);
+  if(!Number.isFinite(t))return 'indefinido';
+  if(now<t)return 'antes';
+  if(!has(val(e)))return 'pendente';
+  return now-t<10800000?'durante':'depois';
+ }
+ function dataValida(v,now){const t=Date.parse(v);return Number.isFinite(t)&&t<=now+300000}
+ function urlKey(s){try{const u=new URL(s);if(!['http:','https:'].includes(u.protocol))return '';return u.hostname.replace(/^www\./,'')+u.pathname.replace(/\/$/,'')}catch{return ''}}
+ function noticias(rows,now=Date.now()){
+  const selected=[],titles=new Set(),urls=new Set();
+  for(const n of (Array.isArray(rows)?rows:[]).filter(n=>n&&n.t&&dataValida(n.d,now)).sort((a,b)=>Date.parse(b.d)-Date.parse(a.d))){
+   const t=norm(n.t),u=urlKey(n.l);
+   if(!t||titles.has(t)||(u&&urls.has(u)))continue;
+   titles.add(t);if(u)urls.add(u);selected.push(n);
+  }
+  return selected;
+ }
+ function panorama(raw,now=Date.now()){
+  const stamp=raw?.geradoEm??raw?.atualizadoEm,t=Date.parse(stamp);
+  if(!dataValida(stamp,now)||now-t>30*60000)return null;
+  const groups=raw?.mdo?.mercados?.grupos??raw?.mercados?.grupos;
+  if(!Array.isArray(groups))return null;
+  const out=[];
+  const add=(x,g)=>{
+   const d=x.d1??x.chp;
+   if(typeof x.px!=='number'||!Number.isFinite(x.px)||x.px<=0||typeof d!=='number'||!Number.isFinite(d)||Math.abs(d)>60)return;
+   if(!x.s||!dataValida(x.priceAt,now)||now-Date.parse(x.priceAt)>7*86400000)return;
+   out.push({nome:clean(x.n||x.s,70),simbolo:clean(x.s,30),grupo:clean(g,40),preco:x.px,variacao:d,priceAt:x.priceAt});
+  };
+  groups.forEach(g=>{if(Array.isArray(g.itens))g.itens.forEach(x=>add(x,g.g))});
+  (raw?.ad?.itens||raw?.adrs||[]).forEach(x=>add(x,'ADRs'));
+  if(!out.length)return null;
+  return {coleta:new Date(t).toISOString(),ativos:out.slice(0,24)};
+ }
+ function entradaPanorama(p){
+  return ['Snapshot público histórico, com atraso; não é cotação ao vivo. Data de coleta: '+p.coleta,'Os percentuais são variações do feed, não retornos semanais. Não inferir horário ou estado da sessão a partir da coleta. Não atribuir causalidade nem efeito futuro sem evidências.',...p.ativos.map(a=>a.nome+' ('+a.simbolo+') | '+a.grupo+' | preço '+a.preco+' | variação '+a.variacao+'% | instante do preço '+a.priceAt)].join('\n');
+ }
+ function entradaEvento(e,now=Date.now()){
+  const f=fase(e,now),div=has(val(e));
+  return ['Evento: '+clean(e.t),'País: '+clean(e.p),'Data agendada: '+clean(e.em),'Período: '+clean(e.per),has(e.proj)?'Projeção: '+clean(e.proj):'',has(e.ant)?'Anterior: '+clean(e.ant):'',f==='antes'?'Divulgação futura; não tratar como resultado realizado.':div?'Resultado informado: '+clean(val(e)):'Resultado ainda não confirmado na agenda. Não inferir surpresa nem reação.', 'Fase: '+f].filter(Boolean).join('\n');
+ }
+ function entradaNoticia(n){return ['Apenas manchete pública, não conteúdo integral. Não afirme que leu o artigo nem invente causas ou números. Explique o mecanismo em termos condicionais.','Título: '+clean(n.t,500),n.fonte?'Veículo: '+clean(n.fonte,80):'','Data: '+clean(n.d,50),n.l?'Link de referência não consultado: '+clean(n.l,400):''].filter(Boolean).join('\n')}
+ return Object.freeze({fase,valorEvento:val,has,noticias,panorama,entradaPanorama,entradaEvento,entradaNoticia});
+});
 /* v1080 — Central de Aprendizado, etapas 3 a 5.
  * - Economia na prática: notícias e agenda reais (cache público da Cloudflare) viram estudo com
  *   fatos x interpretações x hipóteses, cenários condicionais e antes/durante/depois.
@@ -48011,7 +48063,7 @@ const APP='https://meudiariotrade.github.io/diario-trader/';
 const MATERIAL='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/material-estudo';
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic=(n,s)=>K()?K().ic(n,s):'';
-const ST={modo:'estudo',secao:'criar',academia:{trilha:'todos',aula:null},material:null,voltar:null,aba:'resumo',slide:0,flash:0,virado:false,quiz:{},editar:false,carregando:'',erro:'',
+const ST={modo:'estudo',praticaModo:'estudo',panoramaPublico:null,secao:'criar',academia:{trilha:'todos',aula:null},material:null,voltar:null,aba:'resumo',slide:0,flash:0,virado:false,quiz:{},editar:false,carregando:'',erro:'',
  noticias:null,agenda:null,praticaEm:0,obras:null,indice:null,links:null,nivel:'ini',formato:'Mapa mental',aprofundar:''};
 let ctrl=null;
 const owner=()=>{try{return typeof SESS!=='undefined'&&SESS&&SESS.uid?String(SESS.uid):'local'}catch(_){return 'local'}};
@@ -48281,15 +48333,18 @@ function lerEditor(m){const v=k=>d.querySelector('[data-cp-ed="'+k+'"]')?.value?
 
 /* Economia na prática: agenda e notícias reais */
 const hora=iso=>{try{return new Date(iso).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(_){return ''}};
-function fase(e){const t=Date.parse(e.em);if(!Number.isFinite(t))return 'antes';const agora=Date.now(),saiu=e.atual||e.at||e.saiu||e.real;return agora<t?'antes':saiu&&agora-t<3*3600e3?'durante':'depois'}
+function fase(e){return w.DiarioMercadoPratica?.fase(e)||'indefinido'}
 const valorEvento=e=>e.atual??e.at??e.saiu??e.real??'';
 async function carregarPratica(){
  if(Date.now()-ST.praticaEm<5*60e3&&ST.noticias&&ST.agenda)return;
  ST.carregando='Carregando agenda e notícias…';K().repinta();
  const sinal=AbortSignal.timeout(15000);
- const [ag,no]=await Promise.allSettled([fetch(CF+'/v1/macro?modo=agenda&semana=0',{credentials:'omit',signal:sinal}).then(r=>r.json()),fetch(CF+'/v1/noticias',{credentials:'omit',signal:sinal}).then(r=>r.json())]);
+ const obter=async path=>{const r=await fetch(CF+path,{credentials:'omit',signal:sinal});if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
+ const [ag,no,pa]=await Promise.allSettled([obter('/v1/macro?modo=agenda&semana=0'),obter('/v1/noticias'),obter('/v1/panorama')]);
+ ST.panoramaPublico=pa.status==='fulfilled'?w.DiarioMercadoPratica?.panorama(pa.value)||null:null;
+ ST.noticiasAntigas=no.status==='fulfilled'&&(no.value?.desatualizado===true||!Number.isFinite(Date.parse(no.value?.atualizadoEm))||Date.now()-Date.parse(no.value.atualizadoEm)>15*60000);
  ST.agenda=ag.status==='fulfilled'&&Array.isArray(ag.value?.eventos)?ag.value.eventos:[];
- ST.noticias=no.status==='fulfilled'&&Array.isArray(no.value?.itens)?no.value.itens:[];
+ ST.noticias=no.status==='fulfilled'&&Array.isArray(no.value?.itens)?w.DiarioMercadoPratica.noticias(no.value.itens):[];
  ST.praticaEm=Date.now();ST.carregando='';if(!ST.agenda.length&&!ST.noticias.length)ST.erro='Agenda e notícias indisponíveis agora. Você ainda pode colar uma notícia abaixo.';
  if(K().ativoKit())K().repinta()}
 function vistaPratica(){
@@ -48297,16 +48352,19 @@ function vistaPratica(){
  if(!ST.agenda&&!ST.carregando)setTimeout(()=>carregarPratica().catch(()=>{}),0);
  const evs=(ST.agenda||[]).filter(e=>e&&e.t&&e.em).sort((a,b)=>(Number(b.imp)||0)-(Number(a.imp)||0)||Date.parse(a.em)-Date.parse(b.em)).slice(0,10).sort((a,b)=>Date.parse(a.em)-Date.parse(b.em));
  const ECON=/macro|economia|politica_economica|juros|infla|fiscal|cambio|commodit|bancos?_centra|mercado/i;
- const nots=(ST.noticias||[]).filter(n=>n&&n.t&&(!n.tema||ECON.test(n.tema))).slice(0,12);
+ const nots=w.DiarioMercadoPratica.noticias((ST.noticias||[]).filter(n=>n&&n.t&&(!n.tema||ECON.test(n.tema))).map(n=>{let titulo=n.t;try{if(typeof MK_TRADUCOES!=='undefined')titulo=MK_TRADUCOES.get(n.t)||n.t}catch(_){}return {...n,t:titulo}})).slice(0,12);
  ST._evs=evs;ST._nots=nots;
- const F={antes:'Antes',durante:'Saiu agora',depois:'Depois'};
- return '<div class="ca-root" role="region" aria-label="Economia na prática">'+K().modoToggle()+
-  '<div class="ca-head"><small>ESTUDOS / ECONOMIA NA PRÁTICA</small><div class="ca-h" role="heading" aria-level="2">Aprenda com o que está acontecendo</div><p>Eventos da agenda e notícias reais viram aula com fatos, interpretações, hipóteses e cenários condicionais. Nada aqui é recomendação.</p></div>'+
+ const F={antes:'Agendado',durante:'Divulgado recentemente',depois:'Divulgado',pendente:'Sem resultado confirmado',indefinido:'Data indefinida'};
+ const modo=ST.praticaModo==='publicacao'?'Publicar':'Estudar',P=ST.panoramaPublico&&Date.now()-Date.parse(ST.panoramaPublico.coleta)<=30*60000?ST.panoramaPublico:null;
+ return '<div class="ca-root" role="region" aria-label="Mercado na prática">'+K().modoToggle()+
+  '<div class="ca-head"><small>ESTUDOS / MERCADO NA PRÁTICA</small><div class="ca-h" role="heading" aria-level="2">Aprenda com o que está acontecendo</div><p>Transforme notícias, indicadores, panoramas e movimentos de mercado em estudos ou publicações educativas. Separe fatos confirmados de hipóteses.</p></div>'+
   nivelSel()+aviso()+
+  '<div class="ca-card"><small>FINALIDADE</small><div class="ca-chips">'+[['estudo','Estudar'],['publicacao','Publicar']].map(([id,t])=>'<button type="button" data-cp-pratica-modo="'+id+'" class="'+(ST.praticaModo===id?'on':'')+'" aria-pressed="'+(ST.praticaModo===id)+'">'+t+'</button>').join('')+'<button type="button" data-cp-pratica-refresh="1">Atualizar</button></div></div>'+
+  '<div class="ca-card"><small>PANORAMA DE MERCADO</small>'+(P?'<p>Snapshot com atraso · '+esc(hora(P.coleta))+' · '+P.ativos.length+' ativos com horário de preço identificado.</p><div class="cp-lista">'+P.ativos.slice(0,6).map(a=>'<div class="cp-item"><div><b>'+esc(a.nome)+'</b><span class="cp-meta">'+esc(a.grupo)+'</span></div><span>'+esc(a.variacao.toFixed(2).replace('.',','))+'%</span></div>').join('')+'</div><button type="button" data-cp-panorama="1">'+modo+' panorama</button>':'<p class="ca-nota">Snapshot recente indisponível. Você pode colar abaixo o panorama diário ou de fim de semana.</p>')+'<textarea class="cp-in" data-cp-panorama-texto="1" rows="4" maxlength="6000" placeholder="Cole o panorama com a data, sessão e contexto."></textarea><button type="button" data-cp-panorama-colar="1">'+modo+' panorama importado</button></div>'+
   '<div class="ca-card"><small>EVENTOS DA SEMANA</small>'+(evs.length?'<div class="cp-lista">'+evs.map((e,i)=>{const f=fase(e),v=valorEvento(e);return '<div class="cp-item"><div><b>'+esc(e.t)+'</b><span class="cp-meta">'+esc([e.p,hora(e.em),e.per].filter(Boolean).join(' · '))+'</span>'+
-   '<span class="cp-num">'+[e.proj?'Proj. '+esc(e.proj):'',e.ant?'Ant. '+esc(e.ant):'',v?'Saiu '+esc(v):''].filter(Boolean).join(' · ')+'</span></div><span class="cp-fase f-'+f+'">'+F[f]+'</span><button type="button" data-cp-evento="'+i+'">Explicar</button></div>'}).join('')+'</div>':'<p class="ca-nota">'+(ST.carregando?'Carregando…':'Sem eventos na agenda desta semana.')+'</p>')+'</div>'+
-  '<div class="ca-card"><small>NOTÍCIAS ECONÔMICAS</small>'+(nots.length?'<div class="cp-lista">'+nots.map((n,i)=>'<div class="cp-item"><div><b>'+esc(n.t)+'</b><span class="cp-meta">'+esc([n.fonte,hora(n.d)].filter(Boolean).join(' · '))+'</span></div><button type="button" data-cp-noticia="'+i+'">Transformar em estudo</button></div>').join('')+'</div>':'<p class="ca-nota">'+(ST.carregando?'Carregando…':'Nenhuma notícia econômica agora.')+'</p>')+'</div>'+
-  '<div class="ca-card"><small>COLAR NOTÍCIA OU TEXTO</small><textarea class="cp-in" data-cp-colar="1" rows="4" maxlength="6000" placeholder="Cole o texto ou o link de uma notícia econômica"></textarea><button type="button" class="ca-btn-prim" data-cp-colar-ir="1">'+ic('ok',16)+' Explicar esta notícia</button></div>'+
+   '<span class="cp-num">'+[e.proj?'Proj. '+esc(e.proj):'',e.ant?'Ant. '+esc(e.ant):'',w.DiarioMercadoPratica.has(v)&&f!=='antes'?'Saiu '+esc(v):''].filter(Boolean).join(' · ')+'</span></div><span class="cp-fase f-'+f+'">'+F[f]+'</span><button type="button" data-cp-evento="'+i+'">'+modo+'</button></div>'}).join('')+'</div>':'<p class="ca-nota">'+(ST.carregando?'Carregando…':'Sem eventos na agenda desta semana.')+'</p>')+'</div>'+
+  '<div class="ca-card"><small>NOTÍCIAS ECONÔMICAS</small>'+(ST.noticiasAntigas?'<p class="ca-nota">Cache anterior: confira a data das manchetes. Não são notícias ao vivo.</p>':'')+(nots.length?'<div class="cp-lista">'+nots.map((n,i)=>'<div class="cp-item"><div><b>'+esc(n.t)+'</b><span class="cp-meta">'+esc([n.fonte,hora(n.d)].filter(Boolean).join(' · '))+'</span></div><button type="button" data-cp-noticia="'+i+'">'+modo+'</button></div>').join('')+'</div>':'<p class="ca-nota">'+(ST.carregando?'Carregando…':'Nenhuma notícia econômica agora.')+'</p>')+'</div>'+
+  '<div class="ca-card"><small>COLAR NOTÍCIA OU TEXTO</small><textarea class="cp-in" data-cp-colar="1" rows="4" maxlength="6000" placeholder="Cole a manchete ou o texto de uma notícia econômica"></textarea><button type="button" class="ca-btn-prim" data-cp-colar-ir="1">'+ic('ok',16)+' Explicar esta notícia</button></div>'+
   '</div>';
 }
 
@@ -48404,7 +48462,7 @@ async function expandirMapaRamo(m,ri,si){
  ST.carregando='';repinta();
 }
 d.addEventListener('click',async e=>{
- const b=e.target.closest&&e.target.closest('[data-ac-trilha],[data-ac-aula],[data-ac-voltar],[data-ac-concluir],[data-ac-gerar],[data-cp-modo],[data-cp-salvar-publicacao],[data-cp-copiar-publicacao],[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-expand-map],[data-cp-aurea],[data-cp-exp],[data-cp-png],[data-cp-link]');
+ const b=e.target.closest&&e.target.closest('[data-cp-pratica-modo],[data-cp-pratica-refresh],[data-cp-panorama],[data-cp-panorama-colar],[data-ac-trilha],[data-ac-aula],[data-ac-voltar],[data-ac-concluir],[data-ac-gerar],[data-cp-modo],[data-cp-salvar-publicacao],[data-cp-copiar-publicacao],[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-expand-map],[data-cp-aurea],[data-cp-exp],[data-cp-png],[data-cp-link]');
  if(!b)return;const pub=!!b.closest('.cp-publico');if(!pub&&!['econ','estd'].includes(esv()))return;
  const ds=b.dataset,m=pub?w.__cpPublico:ST.material,voltar=esv()==='econ'?'pratica':'estd';
  const rp=()=>pub?pintaPublico():repinta();
@@ -48427,13 +48485,16 @@ d.addEventListener('click',async e=>{
   if(ds.cpGerar){const q=(d.querySelector('[data-cp-pergunta]')?.value||'').trim();if(q.length<3&&!ST.imagem){ST.erro='Escreva uma pergunta, cole um texto ou anexe uma imagem.';rp();return}
    const img=ST.imagem;ST.imagem=null;return executar({tipo:'estudio',nivel:ST.nivel,tema:(q||'Explique a imagem anexada').length<=400?(q||'Explique a imagem anexada'):q.slice(0,120),entrada:q.length>400?q:'',formato:ST.formato,modo:ST.modo,...(img?{imagem:img}:{})},'estd')}
   if(ds.cpTirarImg){ST.imagem=null;rp();return}
-  if(ds.cpEvento!=null){const ev=ST._evs&&ST._evs[Number(ds.cpEvento)];if(!ev)return;const f=fase(ev);
-   const ent=['Evento: '+ev.t+(ev.orig?' ('+ev.orig+')':''),'País: '+(ev.p||''),'Data e hora (Brasília): '+hora(ev.em),ev.per?'Período: '+ev.per:'',ev.proj?'Projeção: '+ev.proj:'',ev.ant?'Anterior: '+ev.ant:'',valorEvento(ev)?'Divulgado: '+valorEvento(ev):'Ainda não divulgado.','Momento atual: '+({antes:'antes da divulgação',durante:'logo após a divulgação',depois:'depois da divulgação'})[f]+'.'].filter(Boolean).join('\n');
-   return executar({tipo:'evento',nivel:ST.nivel,tema:ev.t,entrada:ent,fonte:'Agenda econômica',data:hora(ev.em)},'pratica')}
-  if(ds.cpNoticia!=null){const n=ST._nots&&ST._nots[Number(ds.cpNoticia)];if(!n)return;
-   return executar({tipo:'noticia',nivel:ST.nivel,tema:n.t.slice(0,300),entrada:'Título: '+n.t+'\nFonte: '+(n.fonte||'')+'\nData: '+hora(n.d)+(n.l?'\nLink: '+n.l:''),fonte:n.fonte,data:hora(n.d),link:n.l},'pratica')}
-  if(ds.cpColarIr){const q=(d.querySelector('[data-cp-colar]')?.value||'').trim();if(q.length<20){ST.erro='Cole o texto ou o link da notícia (pelo menos 20 caracteres).';rp();return}
-   return executar({tipo:'noticia',nivel:ST.nivel,tema:q.slice(0,200),entrada:q,link:/^https:\/\/\S+$/.test(q)?q:''},'pratica')}
+  if(ds.cpPraticaModo){ST.praticaModo=ds.cpPraticaModo==='publicacao'?'publicacao':'estudo';rp();return}
+  if(ds.cpPraticaRefresh){if(ST.carregando)return;ST.praticaEm=0;ST.erro='';await carregarPratica();return}
+  if(ds.cpPanorama){const P=ST.panoramaPublico;if(!P||ST.carregando)return;if(Date.now()-Date.parse(P.coleta)>30*60000){ST.erro='Snapshot anterior. Atualize antes de gerar.';rp();return}return executar({tipo:'estudio',nivel:ST.nivel,tema:'Panorama de mercado',entrada:w.DiarioMercadoPratica.entradaPanorama(P),modo:ST.praticaModo,data:hora(P.coleta)},'pratica')}
+  if(ds.cpPanoramaColar){const q=(d.querySelector('[data-cp-panorama-texto]')?.value||'').trim();if(q.length<40){ST.erro='Cole o panorama com data e contexto (mínimo 40 caracteres).';rp();return}return executar({tipo:'estudio',nivel:ST.nivel,tema:'Panorama de mercado explicado',entrada:'Texto importado pelo usuário; não verificado externamente. Não trate como dado atual sem data explícita. Não invente retornos ou eventos.\n'+q,modo:ST.praticaModo},'pratica')}
+  if(ds.cpEvento!=null){const ev=ST._evs&&ST._evs[Number(ds.cpEvento)];if(!ev||ST.carregando)return;
+   return executar({tipo:'evento',nivel:ST.nivel,tema:ev.t,entrada:w.DiarioMercadoPratica.entradaEvento(ev),fonte:'Agenda econômica',data:hora(ev.em),modo:ST.praticaModo},'pratica')}
+  if(ds.cpNoticia!=null){const n=ST._nots&&ST._nots[Number(ds.cpNoticia)];if(!n||ST.carregando)return;
+   return executar({tipo:'noticia',nivel:ST.nivel,tema:n.t.slice(0,300),entrada:w.DiarioMercadoPratica.entradaNoticia(n),fonte:n.fonte,data:hora(n.d),link:n.l,modo:ST.praticaModo},'pratica')}
+  if(ds.cpColarIr){const q=(d.querySelector('[data-cp-colar]')?.value||'').trim();if(q.length<20||/^https?:\/\/\S+$/.test(q)){ST.erro='Cole a manchete ou texto da notícia, não apenas o link.';rp();return}
+   return executar({tipo:'noticia',nivel:ST.nivel,tema:q.slice(0,200),entrada:q,modo:ST.praticaModo},'pratica')}
   if(ds.cpSumSalvar!=null){const o=ST.obras&&ST.obras[Number(ds.cpSumSalvar)];if(!o)return;const v=(d.querySelector('[data-cp-sum="'+ds.cpSumSalvar+'"]')?.value||'');
    const caps=[...new Set(v.split(/\n+/).map(x=>txt(x,160)).filter(Boolean))].slice(0,80);const S=sumarios();if(caps.length)S[o.titulo_obra]=caps;else delete S[o.titulo_obra];w.CentralAprendizado.grava();rp();return}
   if(ds.cpCap){const [oi,ci]=ds.cpCap.split(':').map(Number),o=ST.obras&&ST.obras[oi],c=o&&(sumarios()[o.titulo_obra]||[])[ci];if(!c)return;
