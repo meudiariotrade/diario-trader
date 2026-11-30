@@ -1,0 +1,32 @@
+name: EWZ opções (Cboe → KV)
+
+# v1146 — Cadeia de opções do EWZ (Cboe, atraso de 15 min) no KV da Cloudflare durante o pregão de Nova York.
+# A Cboe recusa o Worker (403); o Actions faz a mesma requisição simples que a função antiga do Supabase fazia.
+on:
+  schedule:
+    - cron: '*/15 13-21 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ewz-cboe-kv
+  cancel-in-progress: true
+
+jobs:
+  coletar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Gravar a cadeia do EWZ no KV
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ewz-cboe-kv-push.cjs

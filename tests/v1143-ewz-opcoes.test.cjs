@@ -82,3 +82,16 @@ test('v1145: Tradier vira a fonte quando há TRADIER_TOKEN e converte para o for
 test('v1145: cartão mostra o provedor certo',()=>{
  assert.match(A.cartao({...base,fonte:'Tradier · atrasado 15 min e Yahoo'}),/atrasado 15 min · Tradier/);
 });
+test('v1146: Actions grava a cadeia da Cboe no KV e o Worker lê dali',async()=>{
+ const {enxuga,KEY}=require('../scripts/ewz-cboe-kv-push.cjs');
+ const snap=enxuga({timestamp:'2026-11-30 15:00:00',data:{current_price:30.1,options:[{option:'EWZ261219C00032000',last_trade_price:'0.5',volume:10,bid:.4,ask:.6,open_interest:100,iv:.3,delta:.3,gamma:.1,theta:-.01,extra:'x'},{option:'XYZ',iv:1}]}},Date.parse('2026-11-30T15:00:00Z'));
+ assert.equal(KEY,'diario:ewz:cboe:v1');assert.equal(snap.data.options.length,1);assert.equal(snap.data.options[0].last_trade_price,0.5);
+ assert.equal(snap.data.options[0].theta,undefined,'só os campos usados');assert.equal(snap.coletado_em,'2026-11-30T15:00:00.000Z');
+ assert.throws(()=>enxuga({data:{options:[{option:'EWZ261219C00032000',iv:0}]}}),/sem gregas/);
+ const src=fs.readFileSync('scripts/ewz-cboe-kv-push.cjs','utf8');
+ assert.doesNotMatch(src,/Referer|Origin|supabase\.co/i,'sem disfarce de navegador e sem Supabase');
+ const wf=fs.readFileSync('.github/workflows/ewz-cboe-kv.yml','utf8');
+ assert.match(wf,/cron: '\*\/15 13-21 \* \* 1-5'/);assert.match(wf,/secrets\.CLOUDFLARE_API_TOKEN/);
+ const b=fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs','utf8');
+ assert.match(b,/t\.NEWS_CACHE\.get\("diario:ewz:cboe:v1","json"\)/);assert.match(b,/coletado_em:s\.coletado\|\|null/);
+});
