@@ -10,7 +10,7 @@ test('Cards educativos: comparativo, conceitos, três proporções, preview inte
     const out=Object.entries(C.FORMATOS).map(([f,size])=>{const cv=C.canvas(m,f),ctx=cv.getContext('2d');return {f,actual:[cv.width,cv.height],size,png:cv.toDataURL().length,pixel:[...ctx.getImageData(50,50,1,1).data]}});return {out,model:C.modelo(m),other:C.modelo({...m,slides:[]}),neutral:C.modelo({...m,slides:[{matriz:{...m.slides[0].matriz,esq_titulo:'Call',dir_titulo:'Put'}}]})}},material);
    assert.equal(info.model.tipo,'comparativo');assert.equal(info.model.colunas[0].pal[2],'up');assert.equal(info.model.colunas[1].pal[2],'down');assert.equal(info.other.tipo,'conceito');assert.equal(info.neutral.colunas[0].pal[2],'compare');
    for(const x of info.out){assert.deepEqual(x.actual,x.size);assert.ok(x.png>15000);assert.equal(x.pixel[3],255)}
-   await p.evaluate(m=>{tab='estudos';ESV='estd';render();const CP=window.CentralPratica;CP._estado.material=CP._normaliza(m,{id:'teste-cards',tipo:'estudio',nivel:'ini'});CP._estado.aba='cards';CP._repinta()},material);
+   await p.evaluate(m=>{tab='estudos';ESV='estd';render();const CP=window.CentralPratica;CP._estado.material=CP._normaliza(m,{id:'teste-cards',tipo:'estudio',nivel:'ini'});CP._estado.voltar='estd';CP._estado.aba='cards';CP._repinta()},material);
    const root=p.locator('.ca-root.de-editorial.cp-mat');await root.waitFor({state:'visible'});
    assert.match(await root.innerText(),/CARDS PARA COMPARTILHAR/);
    for(const f of ['retrato','quad','story']){
