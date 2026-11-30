@@ -3,9 +3,9 @@
  'use strict';
  const palette=Object.freeze({bg:'#10151f',panel:'#161e2b',line:'#2c3644',gold:'#d5ad61',text:'#e2e8f0',heading:'#f8fafc',muted:'#94a3b8'});
  function repor(root,html,ligar){
-  const y=w.scrollY;w.DiarioScrollAbas?.capture(root);
+  const y=w.scrollY;const barras=['.de-secoes','.ca-abas','.ca-modo'];const pos=barras.map(sel=>root.querySelector(sel)?.scrollLeft||0);w.DiarioScrollAbas?.capture(root);
   const tmp=d.createElement('div');tmp.innerHTML=html;const next=tmp.firstElementChild;if(!next)return;
-  root.replaceWith(next);w.DiarioScrollAbas?.restore(next);ligar?.();try{w.scrollTo(0,y)}catch(_){}
+  root.replaceWith(next);w.DiarioScrollAbas?.restore(next);barras.forEach((sel,i)=>{const bar=next.querySelector(sel);if(bar)bar.scrollLeft=pos[i]});ligar?.();try{w.scrollTo(0,y)}catch(_){}
  }
  function previewPNG(src,nome='diario-trader.png'){
   if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(src))throw Error('Imagem PNG inválida.');
