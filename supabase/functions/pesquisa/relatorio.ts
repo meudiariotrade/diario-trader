@@ -117,6 +117,23 @@ function tabela(cab: string[], linhas: any[][]) {
   return '| ' + cab.join(' | ') + ' |\n|' + cab.map(() => '---').join('|') + '|\n' + linhas.map((l) => '| ' + l.map((x) => String(x ?? 'n/d').replace(/\|/g, '/')).join(' | ') + ' |').join('\n');
 }
 
+export function aberturaLivermore(ticker: string, mapa: any, moeda: string) {
+  const p = mapa?.analysis?.fib?.projection;
+  if (!mapa) return '';
+  const alvo = p?.levels?.find((nivel: any) => nivel.ratio === 1)?.price;
+  if (!p?.ready || p.operationalActive === false || !ok(alvo))
+    return '**' + ticker + '** · Sem projeção vigente com alvo de 100%.';
+  const { B, C } = p.anchors;
+  const baixa = p.direction === 'baixa';
+  const preco = (v: number) => dinPreco(v, moeda);
+  const gatilho = (baixa ? 'abaixo de ' : 'acima de ') + preco(B.price);
+  const invalidacao = (baixa ? 'acima de ' : 'abaixo de ') + preco(C.price);
+  return '**' + ticker + '** · ' + (baixa ? 'Cenário de baixa. ' : 'Cenário de alta. ') +
+    (p.confirmed ? 'Gatilho confirmado por fechamento ' : 'Projeção potencial, à espera de fechamento ') +
+    gatilho + '. Alvo de 100% em ' + preco(alvo) +
+    '. Invalidação operacional por fechamento ' + invalidacao + '.';
+}
+
 function livermoreMd(mapa: any, moeda: string) {
   const p=mapa.analysis?.fib?.projection;
   const alvo=p?.levels?.find((nivel: any)=>nivel.ratio===1)?.price;
@@ -222,6 +239,7 @@ export function ativoMd(modo: string, f: any, calc: any) {
   const partes = [cab];
   if (modo !== 'TECNICO') partes.push('### Fundamentos e valuation\n' + (f.etf ? etfMd(f, calc) : fundamentosMd(f, v)));
   if (modo === 'TECNICO' || modo === 'CARTEIRA') partes.push('### Análise técnica (Dow, Elliott, Fibonacci, price action)\n' + (calc?.serie_pdf?.mapa ? livermoreMd(calc.serie_pdf.mapa, f.moeda) : tecnicoMd(f.ticker, e, f.moeda)));
+  if(calc?.serie_pdf?.base_preco==='sem_proventos')partes.push('Série diária sem ajuste por proventos. Desdobramentos seguem os preços históricos do provedor.');
   if(modo==='TECNICO'&&calc?.historico?.metodologia)partes.push('_Histórico: '+calc.historico.metodologia+' · '+String(calc.historico.fonte||'')+'_');
   if (f.mercado === 'EUA' && !f.etf && modo !== 'TECNICO') partes.push('**Nota tributária:** ' + NOTA_FISCAL.EUA);
   if (f.avisos?.length) partes.push('_Avisos de coleta: ' + f.avisos.join(' · ').slice(0, 300) + '_');

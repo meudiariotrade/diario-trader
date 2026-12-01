@@ -13,7 +13,7 @@ test('v841: IA da análise técnica, fundamentalista, Economista e Pesquisa cons
  const a=fs.readFileSync('supabase/functions/analise/index.ts','utf8');
  assert.match(a,/contextoPrivadoTrading\(req, tksRag/);assert.match(a,/contextoPrivadoTrading\(req, 'macro '/);assert.match(a,/referencias_cerebro: refsCerebro/);
  const p=fs.readFileSync('supabase/functions/pesquisa/index.ts','utf8');assert.match(p,/consulta:consultaCerebro\(job\.comando\)/);assert.match(p,/similarity\)>=0\.35/);
- assert.match(fs.readFileSync('supabase/functions/pesquisa/motor.ts','utf8'),/Referências do Cérebro usadas/);
+ assert.match(fs.readFileSync('supabase/functions/pesquisa/motor.ts','utf8'),/referencias_cerebro:/);
  assert.match(fs.readFileSync('src/domains/core/16-rotina-e-disciplina.js','utf8'),/refs: \[\.\.\.new Set/);
 });
 test('v841: Jornal com medo e ganância cripto, fluxo do EWZ, setores, placar da semana e seus ativos',()=>{

@@ -431,8 +431,12 @@
   const seq=(dow.sequence||[]).map(s=>`${s.tag} (${fmt(s.p)})`).join(' → ');
   const el=x.elliott||{};
   const pol=detectPolarity(candles,dow);
+  const hipotese=String(el.hipotesePrincipal||el.label||'indefinida').toLowerCase();
+  const leituraElliott=hipotese.startsWith('indefinida')
+   ?'Elliott: contagem ainda indefinida. '
+   :`Elliott: ${hipotese}. Alternativa: ${String(el.hipoteseAlternativa||'aguardar definição').toLowerCase()}. `;
   return `A estrutura de Dow em ${ticker} registra sequência ${seq||'em formação'}, com tendência primária ${dow.primaryTrend||'indefinida'} e secundária ${dow.secondaryTrend||'indefinida'}. `+
-   `Em Elliott, a hipótese principal é ${String(el.hipotesePrincipal||el.label||'indefinida').toLowerCase()}, mantendo como alternativa ${String(el.hipoteseAlternativa||'aguardar definição').toLowerCase()}. `+
+   leituraElliott+
    (pol?`Há referência de polaridade em ${fmt(pol.price)} (${pol.kind.toLowerCase()}), ponto-chave para avaliar pullback antes de qualquer entrada. `:'')+
    `O pivô de reversão está em ${fmt(dow.reversalPivot?.price)}: ${dow.brokenByClose?'o fechamento já violou essa marca e abre espaço para a ponta oposta após pullback':'mantê-lo preserva a tendência vigente, enquanto fechamento além dele ativa o cenário contrário'}.`;
  }

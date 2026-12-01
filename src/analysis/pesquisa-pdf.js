@@ -23,7 +23,7 @@ async function hashSnapshot(input){
 // Preços teóricos são referências horizontais condicionais, NUNCA candles futuros ou previsões certas.
 function candlesConferidos(asset){
  const raw=asset?.candles;
- if(!asset?.ajustado||!/^https:\/\/query1\.finance\.yahoo\.com\/v8\/finance\/chart\//.test(String(asset?.fonte||''))||
+ if((!asset?.ajustado&&asset?.base_preco!=='sem_proventos')||!/^https:\/\/query1\.finance\.yahoo\.com\/v8\/finance\/chart\//.test(String(asset?.fonte||''))||
   !Array.isArray(raw)||raw.length<289||!asset.as_of||!Number.isFinite(Date.parse(asset.as_of)))return null;
  const c=raw.map(z=>Array.isArray(z)&&z.length===6?z.map(Number):null);
  if(c.some((z,i)=>!z||z.some(x=>!Number.isFinite(x))||z[0]<=0||z[1]<=0||z[3]<=0||
@@ -156,7 +156,7 @@ function graficoPDF(asset,kind){
    x(i),H-24,16,muted,'center');
  const safe=v=>pos(v)?fPrice(v):'não calculável';
  const explanation=kind==='trend'?
-  'MM20/50/200 calculadas sobre '+all.length+' candles ajustados. OBV acumulado do volume real; rompimento é comparado com as 20 barras anteriores. O alinhamento das médias e a confirmação devem ser conferidos no relatório técnico.':
+  'MM20/50/200 calculadas sobre '+all.length+' candles '+(asset.base_preco==='sem_proventos'?'sem ajuste por proventos':'ajustados')+'. OBV acumulado do volume real; rompimento é comparado com as 20 barras anteriores. O alinhamento das médias e a confirmação devem ser conferidos no relatório técnico.':
   kind==='fibo'?'Retrações ancoradas na perna documentada de '+safe(anchors.de)+' a '+safe(anchors.ate)+
    '. Gatilho '+safe(trigger)+'; stop '+safe(stop)+
    '; base da projeção C '+safe(projection.baseC)+'; extensões da Pesquisa: '+(extensions.map(v=>v.label+' em '+safe(v.v)).join(' · ')||'não calculáveis')+'.':
@@ -190,33 +190,38 @@ async function build(job){
   if(wordLine)draw(wordLine);else y-=6;
  }
  add();
- const content=String(r.texto).replace(/<[^>]+>/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1');
- for(const text of content.split('\n').slice(0,3500)){
-  const heading=/^#{1,4}\s/.test(text),plain=text.replace(/^#{1,4}\s*/,'').replace(/^[>*-]\s*/,'').replace(/\*\*|[_\`]/g,'').replace(/\|/g,'   ');
-  if(plain.trim()){
-   line(plain,heading);
-   if(heading&&/^Dados e cálculos$/i.test(plain)&&r.graficos_pdf?.some(chart=>!chart.mapa))
-    line('Os níveis deste bloco correspondem ao cálculo original da Pesquisa. As páginas do Livermore identificam a estrutura do próprio gráfico. Compare as âncoras antes de relacionar níveis ou alvos entre as duas leituras.');
-  }else y-=5;
- }
- // Gráficos oficiais (1 página por gráfico): usa DiarioLivermoreGraficos (4 gráficos) quando disponível.
  const charts=Array.isArray(r.graficos_pdf)?r.graficos_pdf.slice(0,5):[];
+ const fitEditorial=job.comando?.modo==='TECNICO'&&charts.some(chart=>chart.mapa);
+ const readings=new Set(charts.flatMap(chart=>Object.values(chart.mapa?.leituras||{})));
+ const options=[];
+ const content=String(r.texto).replace(/<[^>]+>/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1')
+  .replace(/^.*(?:_IA:|Referências do Cérebro usadas:|Leitura automática do código|A leitura da IA não foi validada)[^\n]*$/gim,'');
+ const partes=content.split(/(?=^# Dados e cálculos$)/m);
+ function writeReport(markdown){
+  for(const text of markdown.split('\n').slice(0,3500)){
+   const heading=/^#{1,4}\s/.test(text),plain=text.replace(/^#{1,4}\s*/,'').replace(/^[>*-]\s*/,'').replace(/\*\*|[_`]/g,'').replace(/\|/g,'   ');
+   if(plain.trim())line(plain,heading);else y-=5;
+  }
+ }
+ if(fitEditorial)writeReport(partes[0]);
+ else writeReport(content);
  if(charts.length&&w.DiarioLivermoreGraficos?.renderAll)await garantirMotorTecnico();
  let chartCount=0;
  for(const chart of charts){
   if(!candlesConferidos(chart))continue;
   if(w.DiarioLivermoreGraficos?.renderAll){
    const bundle=w.DiarioLivermoreGraficos.renderAll({ticker:chart.ticker||'ATIVO',candles:chart.candles,analysis:chart.mapa?.analysis,tf:'1d',theme:'light'});
-   for(const ch of bundle.charts){
+   const ordered=fitEditorial?[...bundle.charts].sort((a,b)=>Number(b.kind==='projection')-Number(a.kind==='projection')):bundle.charts;
+   for(const ch of ordered){
     if(!ch.png)continue;
     const picture=await doc.embedPng(ch.png);
-    add();chartCount++;
+    if(!fitEditorial||chartCount||y<630)add();
+    chartCount++;
     line(String(chart.ticker||'')+' · '+ch.title,true);
     if(bundle.central?.ultimoCandle)line('Livermore · Diário · Última barra da série: '+bundle.central.ultimoCandle);
     const width=W-2*M,height=width*ch.height/ch.width;
     page.drawImage(picture,{x:M,y:y-height-6,width,height});
     y-=height+26;
-    line('LEITURA TÉCNICA',true);
     line(chart.mapa?.leituras?.[ch.kind]||ch.reading);
    }
   }else if(!chart.mapa){
@@ -233,6 +238,13 @@ async function build(job){
     if(chart.as_of)line('Última barra: '+String(chart.as_of));
    }
   }
+ }
+ if(fitEditorial){
+  const detalhes=(partes[1]||'').replace(/^### Contexto para estruturação com opções\n[\s\S]*?(?=^#{1,4} |^Data dos dados:|$(?![\s\S]))/gm,section=>{
+   options.push(section.trim());return '';
+  });
+  if(detalhes.trim())writeReport(detalhes.split('\n').filter(text=>!readings.has(text.trim())).join('\n'));
+  if(options.length)writeReport(options.join('\n\n'));
  }
  if(!chartCount){add();line('GRÁFICOS NÃO DISPONÍVEIS PARA ESTE ESTUDO',true);
   line('Este estudo ainda não possui histórico diário suficiente para desenhar os gráficos técnicos.');

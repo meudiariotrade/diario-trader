@@ -11,10 +11,10 @@ test('reproduz Gemini indisponível e resposta com 0 e 100; reserva independente
  const r=await redigir({modo:'ANALISE',texto:'ANALISE ABBV',tickers:['ABBV']},data(),calc,env,fetcher,async()=>narrative);
  assert.ok(chamadas>=2);assert.match(r.modelo,/Cloudflare Workers AI/);assert.equal(r.ia_erro,null);assert.ok(!r.texto.includes('high demand'));
 });
-test('reserva inválida mantém síntese determinística, sem expor mensagens de provedores',async()=>{
+test('relatório técnico usa síntese determinística sem chamar provedores',async()=>{
  const {redigir}=await import('../supabase/functions/pesquisa/motor.ts');
  const r=await redigir({modo:'TECNICO',texto:'TECNICO ABBV',tickers:['ABBV']},data(),calc,env,async()=>Response.json({error:{message:'secret provider debug'}},{status:503}),async()=>narrative+' preço 999');
- assert.match(r.modelo,/sem IA/);assert.ok(r.ia_erro);assert.match(r.texto,/Estrutura diária: alta/);assert.doesNotMatch(r.texto,/secret provider debug|preço 999|HTTP 503/);
+ assert.match(r.modelo,/sem IA/);assert.equal(r.ia_erro,null);assert.match(r.texto,/Estrutura diária: alta/);assert.doesNotMatch(r.texto,/secret provider debug|preço 999|HTTP 503/);
 });
 test('indicadores e ticker não liberam preços arbitrários',async()=>{
  const {semIdentificadoresPesquisa}=await import('../supabase/functions/pesquisa/motor.ts');
