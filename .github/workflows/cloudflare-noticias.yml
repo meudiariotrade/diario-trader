@@ -9,6 +9,8 @@ on:
       - 'cloudflare/diario-noticias/producao-snapshot-v894.mjs'
       - 'cloudflare/diario-noticias/pesquisa-v999.mjs'
       - 'supabase/functions/pesquisa/**'
+      - 'src/analysis/tecnico-engine.js'
+      - 'src/analysis/livermore-graficos.js'
       - 'supabase/functions/_shared/ai-router.ts'
       - 'tests/pesquisa-cloudflare-v999.test.cjs'
       - 'tests/pesquisa-ia-v1000.test.cjs'

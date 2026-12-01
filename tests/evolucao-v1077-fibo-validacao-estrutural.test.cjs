@@ -88,3 +88,19 @@ test('v1077: diferencia projecao POTENCIAL (em formacao) de CONFIRMADA (apos rom
  const rdConf=G.chartReading('projection','TEST4',{dir:1,price:31.2,fib:fConf,metrics:{},structure:{}},cConf);
  assert.match(rdConf,/Projeção CONFIRMADA/);
 });
+
+test('retração estrutural usa a perna maior e preserva as âncoras da projeção recente',()=>{
+ for(const dir of [-1,1]){
+  const prices=[60,50,40,44,48,49,45,40,39,43,44,43,42];
+  const candles=makeSeries(dir===-1?prices:prices.map(price=>100-price));
+  const swings=[0,2,5,8].map((i,j)=>{
+   const d=j%2?dir:-dir;
+   return {i,d,p:d===1?candles[i].h:candles[i].l};
+  });
+  const fib=E.fibo(candles,dir,swings);
+  assert.equal(fib.structuralRetracement.anchors.A.index,0);
+  assert.equal(fib.structuralRetracement.anchors.B.index,2);
+  assert.equal(fib.projection.anchors.A.index,5);
+  assert.equal(fib.projection.anchors.B.index,8);
+ }
+});

@@ -714,11 +714,24 @@
  function leituraPesquisa(opts){
   const candles=normalizeBars(opts.candles);
   const central=analise(opts);
-  const analysis=central.principal;
-  if(!analysis?.valid)return null;
+  const principal=central.principal;
+  if(!principal?.valid)return null;
+  const estrutural=principal.fib?.structuralRetracement;
+  const analysis=estrutural?{...principal,fib:{...principal.fib,retracement:estrutural}}:principal;
   const leituras=Object.fromEntries(CHARTS.map(chart=>[
    chart.kind,chartReading(chart.kind,central.ticker,analysis,candles,central.tf)
   ]));
+  const rotulo=ancora=>fmt(ancora.price)+' em '+(Number.isFinite(ancora.time)
+   ? new Date(ancora.time < 1e11 ? ancora.time*1000 : ancora.time).toISOString().slice(0,10).split('-').reverse().join('/')
+   : 'data indisponível');
+  if(estrutural){
+   leituras.retracement='Retração estrutural. A em '+rotulo(estrutural.anchors.A)+' e B em '+rotulo(estrutural.anchors.B)+'. '+leituras.retracement;
+  }
+  const projecao=analysis.fib?.projection;
+  if(projecao?.ready&&projecao.anchors?.C){
+   const {A,B,C}=projecao.anchors;
+   leituras.projection='Projeção operacional. A em '+rotulo(A)+', B em '+rotulo(B)+' e C em '+rotulo(C)+'. '+leituras.projection;
+  }
   return {analysis,leituras,ultimoCandle:central.ultimoCandle};
  }
 
