@@ -1680,23 +1680,23 @@ function gerarBomDiaMercado(dados){
  const idx=extrairIndicesMacro(dados?.macro);
  const fmtVar=x=>x&&x.v!=null?(x.v>=0?'+':'')+fmt(x.v,2)+'%':'N/D';
  const asiaList=[idx.kospi,idx.taiex,idx.nikkei,idx.xangai,idx.shenzhen,idx.hangseng].filter(x=>x&&x.v!=null);
- const asiaMedia=asiaList.length?asiaList.reduce((s,x)=>s+x.v,0)/asiaList.length:null;
- const tomAsia=asiaMedia===null?'Bolsas da Ásia e Exterior no radar da abertura'
-  :asiaMedia>=1.2?'Bolsas da Ásia fecham com fortes ganhos e apetite por risco'
-  :asiaMedia>=0.2?'Bolsas da Ásia fecham em alta na esteira do exterior'
-  :asiaMedia<=-1.2?'Bolsas da Ásia fecham em queda firme com aversão a risco'
-  :asiaMedia<=-0.2?'Bolsas da Ásia recuam em sessão de cautela'
-  :'Bolsas da Ásia fecham mistas à espera de catalisadores';
-
- let corpoAsia='Dados asiáticos em sincronização pela borda Cloudflare (clique em "Atualizar agora"). ';
- if(asiaList.length){
-  const ord=[...asiaList].sort((a,b)=>Math.abs(b.v)-Math.abs(a.v));
-  const dest=ord[0];
-  const outros=asiaList.filter(x=>x!==dest);
-  corpoAsia='As bolsas asiáticas '+((asiaMedia||0)>=0.2?'encerraram o pregão no positivo':(asiaMedia||0)<=-0.2?'fecharam no negativo':'tiveram sessão mista')+
-   ', com destaque para '+dest.nome+', que '+(dest.v>=0?'avançou ':'recuou ')+fmt(Math.abs(dest.v),2)+'%'+
-   (outros.length?'. Na região, '+outros.map(x=>x.nome+' '+(x.v>=0?'subiu ':'recuou ')+fmt(Math.abs(x.v),2)+'%').join('; '):'')+'. ';
- }
+ const altas=asiaList.filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+ const baixas=asiaList.filter(x=>x.v<0).sort((a,b)=>a.v-b.v);
+ const estaveis=asiaList.filter(x=>x.v===0);
+ const movimento=x=>x.nome+' '+(x.v>0?'subiu ':x.v<0?'recuou ':'ficou estável')+(x.v?fmt(Math.abs(x.v),2)+'%':'');
+ const listar=grupo=>new Intl.ListFormat('pt-BR',{type:'conjunction'}).format(grupo.map(movimento));
+ let tomAsia='Bolsas da Ásia no radar da abertura';
+ if(altas.length&&baixas.length)tomAsia='Bolsas da Ásia têm sessão mista, com alta em '+altas[0].nome+' e queda em '+baixas[0].nome;
+ else if(altas.length)tomAsia=altas.every(x=>x.v>=0.9)&&altas.length>=3?'Bolsas da Ásia fecham com fortes ganhos':'Ásia registra alta nos índices acompanhados';
+ else if(baixas.length)tomAsia='Índices asiáticos acompanhados recuam';
+ else if(estaveis.length)tomAsia='Índices asiáticos acompanhados ficam estáveis';
+ const paragrafosAsia=[];
+ if(altas.length)paragrafosAsia.push('Entre as altas, '+listar(altas)+'.');
+ if(baixas.length)paragrafosAsia.push('Do lado das quedas, '+listar(baixas)+'.');
+ if(estaveis.length)paragrafosAsia.push(listar(estaveis)+'.');
+ const noticiaAsia=filtrarManchetesPtBr((dados?.noticias?.itens||[]).filter(n=>/coreia|seul|taiwan|china|hong kong|xangai|shenzhen|japão|tóquio|ásia/i.test(n?.t||n?.titulo||'')))[0];
+ if(noticiaAsia)paragrafosAsia.push(noticiaAsia.replace(/[.!?]?$/,'.'));
+ const corpoAsia=paragrafosAsia.join('\n\n')||'As cotações asiáticas ainda estão em atualização.';
  const extList=[idx.sp500,idx.nasdaq,idx.dax].filter(x=>x&&x.v!=null);
  const corpoExt=extList.length
   ?'No Ocidente, os índices apontam '+extList.map(x=>x.nome+' ('+fmtVar(x)+')').join(', ')+'. '
@@ -1736,7 +1736,7 @@ function gerarBomDiaMercado(dados){
  }catch{}
 
  const newsRaw=Array.isArray(dados?.noticias?.itens)?dados.noticias.itens:[];
- const manchetes=filtrarManchetesPtBr(newsRaw);
+ const manchetes=filtrarManchetesPtBr(newsRaw).filter(t=>t!==noticiaAsia);
  const newsTxt=manchetes.length
   ?'No radar da manhã: '+manchetes.join(' · ')+'.'
   :'';
@@ -1746,7 +1746,7 @@ function gerarBomDiaMercado(dados){
  const textoWhatsapp=[
   '*'+tomAsia+'*',
   '',
-  '['+dataCurta+'] '+corpoAsia+corpoExt+corpoTerm,
+  '['+dataCurta+'] '+[corpoAsia,(corpoExt+corpoTerm).trim()].filter(Boolean).join('\n\n'),
   '',
   '*Vai rolar hoje: Brasil, Agenda e Destaques*',
   '',
@@ -1839,15 +1839,40 @@ function formatarThreadX(modo='semanal'){
  return cortes.map(t=>t.length>280?t.slice(0,277)+'…':t).join('\n\n');
 }
 
-function desenharSlideCanvas({kicker,dataStr,titulo,kpis,paragrafos,slideInfo,filename}){
+function desenharSlideCanvas({kicker,dataStr,titulo,kpis,paragrafos,slideInfo,filename,textoIntegral=false}){
  if(typeof document==='undefined')return false;
  const pub=getPubConfig(),isStories=pub.formato==='stories';
- const W=1080,H=isStories?1920:1350;
+ const W=1080;
+ let H=isStories?1920:1350;
  const cv=document.createElement('canvas');
  cv.width=W;cv.height=H;
  const ctx=cv.getContext('2d');
  if(!ctx)return false;
 
+ const ehCabecalho=s=>/^\d\)|^REGIME|^Vai rolar|^Bolsas da Ásia|^Destaques|^Mesa Quant|^Slide /i.test(s);
+ const linhas=txt=>{
+  const resultado=[];
+  let linha='';
+  for(const palavra of String(txt||'').trim().split(/\s+/)){
+   const proxima=linha?linha+' '+palavra:palavra;
+   if(linha&&ctx.measureText(proxima).width>W-144){resultado.push(linha);linha=palavra;}
+   else linha=proxima;
+  }
+  if(linha)resultado.push(linha);
+  return resultado;
+ };
+ if(textoIntegral){
+  ctx.font='800 '+(isStories?46:40)+'px Inter, system-ui, sans-serif';
+  let altura=(isStories?180:102)+64+linhas(titulo).length*(isStories?58:50)+(isStories?28:16);
+  if(kpis?.length)altura+=isStories?178:158;
+  for(const p of paragrafos){
+   const cab=ehCabecalho(p);
+   ctx.font=(cab?'700 '+(isStories?28:25):'500 '+(isStories?26:23))+'px Inter, system-ui, sans-serif';
+   altura+=linhas(p).length*(isStories?42:35)+(cab?10:14);
+  }
+  H=Math.max(H,altura+(isStories?130:98));
+  cv.height=H;
+ }
  const grad=ctx.createLinearGradient(0,0,0,H);
  grad.addColorStop(0,'#070b14');grad.addColorStop(0.55,'#0e172a');grad.addColorStop(1,'#060911');
  ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
@@ -1867,17 +1892,11 @@ function desenharSlideCanvas({kicker,dataStr,titulo,kpis,paragrafos,slideInfo,fi
  ctx.fillText(dtLbl,W-72-ctx.measureText(dtLbl).width,topPad);
 
  const wrap=(txt,x,y,maxW,lh,maxLines)=>{
-  const words=String(txt||'').split(/\s+/);
-  let line='',cy=y,nLines=0;
-  for(const w of words){
-   const test=line?line+' '+w:w;
-   if(ctx.measureText(test).width>maxW&&line){
-    ctx.fillText(line,x,cy);cy+=lh;nLines++;line=w;
-    if(maxLines&&nLines>=maxLines)return cy;
-   }else{line=test;}
+  const todas=linhas(txt);
+  for(const linha of (textoIntegral?todas:todas.slice(0,maxLines))){
+   ctx.fillText(linha,x,y);y+=lh;
   }
-  if(line&&(!maxLines||nLines<maxLines)){ctx.fillText(line,x,cy);cy+=lh;}
-  return cy;
+  return y;
  };
 
  ctx.fillStyle='#f8fafc';
@@ -1899,9 +1918,9 @@ function desenharSlideCanvas({kicker,dataStr,titulo,kpis,paragrafos,slideInfo,fi
 
  const bodyFont=isStories?26:23,headFont=isStories?28:25,lh=isStories?42:35;
  for(const p of (paragrafos||[])){
-  if(y>H-(isStories?190:140))break;
+  if(!textoIntegral&&y>H-(isStories?190:140))break;
   const s=String(p||'').trim();if(!s)continue;
-  const isHead=/^\d\)|^REGIME|^Vai rolar|^Bolsas da Ásia|^Destaques|^Mesa Quant|^Slide /i.test(s);
+  const isHead=ehCabecalho(s);
   ctx.fillStyle=isHead?'#f5d07a':'#cbd5e1';
   ctx.font=(isHead?'700 '+headFont:'500 '+bodyFont)+'px Inter, system-ui, sans-serif';
   y=wrap(s,72,y,W-144,lh,isStories?6:4)+(isHead?10:14);
@@ -1961,7 +1980,7 @@ function gerarCardPublicacaoPng(tipo='bomdia'){
  if(tipo==='bomdia'){
   const bd=gerarBomDiaMercado(__bdCache);
   return desenharSlideCanvas({
-   kicker:'DIÁRIO DE TRADER · BOM DIA MERCADO',dataStr:bd.dataStr,titulo:bd.tomAsia,
+   textoIntegral:true, kicker:'DIÁRIO DE TRADER · BOM DIA MERCADO',dataStr:bd.dataStr,titulo:bd.tomAsia,
    kpis:bd.kpis.slice(0,4),
    paragrafos:bd.textoWhatsapp.replace(/[*_]/g,'').split('\n').filter(l=>l.trim()),
    filename:'bom-dia-mercado-'+dtIso+'.png'

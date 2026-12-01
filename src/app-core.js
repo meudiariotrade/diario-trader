@@ -46490,6 +46490,15 @@ async function imgDados() {
   const dados=listas.status==="fulfilled"?listas.value:{rows:[],reserva:imgAbasV1025};
   if(IMG.central1026){const snap=window.DiarioMarketData.snapshot(Object.keys(imgSimbolosPublicos));IMG.snapshot1026=snap.id;dados.rows=Object.values(snap.rows);}
   IMG.cotacoesPublicas=dados.rows;
+  const indicesAsia=["^KS11","^TWII","399001.SZ"];
+  if(indicesAsia.some(s=>!imgQ(s))){
+    try{
+      const res=await window.DiarioPublico?.get?.("/v1/macro",{ttl:60000});
+      const grupos=res?.mercados?.grupos||res?.grupos||[];
+      const indices=grupos.flatMap(g=>g.itens||[]).filter(q=>indicesAsia.includes(q.s)&&imgValidaV1025(q));
+      IMG.cotacoesPublicas=[...dados.rows,...indices];
+    }catch{}
+  }
   const ausentes=Object.keys(imgSimbolosPublicos).filter(s=>!imgQ(s));
   const macroReserva=Object.keys(imgSimbolosPublicos).some(s=>imgQ(s)&&!dados.rows.some(q=>imgSimbolosPublicos[s].includes(q.s)&&imgValidaV1025(q)));
   const brent=imgQ("BZ=F");
@@ -46777,7 +46786,7 @@ function imgDesenha() {
         ["Taiex", imgQ("^TWII"), 0],
         ["Xangai", imgQ("000001.SS"), 0],
         ["Shenzhen", imgQ("399001.SZ"), 0],
-      ],
+      ].filter(([,cotacao])=>cotacao),
       36,
       Ge,
       6,
