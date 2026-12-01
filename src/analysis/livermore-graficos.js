@@ -383,10 +383,13 @@
     :obvSell&&!obvBuy?'o OBV pressiona para baixo e pode antecipar perda de suporte, sem provar isoladamente fluxo institucional'
     :obvBuy&&!obvSell?'o OBV acompanha a pressão compradora, sem provar isoladamente fluxo institucional'
     :'o OBV segue sem rompimento decisivo e pede confirmação do preço';
-   return `${ticker} fechou em ${fmt(close)}, ${pos20} e ${pos200}, com MM50 em ${fmt(met.sma50)} e IFR14 em ${fmt(met.rsi14,1)}.${sem}${rvolPart} `+
-    `Na leitura combinada de tendência e volume, ${frac.summary?.toLowerCase()||'o alinhamento segue em avaliação'} e ${obvTxt}. `+
-    `Isso define o terreno bilateral: sustentação acima da MM20 preserva o ritmo comprador, enquanto perda da MM20${volumeAvailable?' com OBV cedendo':''} aumenta a chance de aceleração vendedora. `+
-    `Confirmação compradora exige fechamento firme acima da média curta; invalidação do lado comprador e gatilho de pressão vendedora passam pela perda das médias com aumento de volume.`;
+   const leituraMM20=pos(met.sma20)&&pos(close)
+    ?close<met.sma20
+     ?' A MM20 está acima do preço e funciona como referência de recuperação. Rejeição nessa região mantém a pressão vendedora. Fechamento acima da média abre espaço para reavaliar essa leitura.'
+     :' A MM20 está abaixo ou junto ao preço. Sustentação acima dela favorece a recuperação. Perda por fechamento enfraquece essa leitura.'
+    :'';
+   return `${ticker} registra ${fmt(close)} na última barra da série, ${pos20} e ${pos200}, com MM50 em ${fmt(met.sma50)} e IFR14 em ${fmt(met.rsi14,1)}.${sem}${rvolPart} `+
+    `Na leitura combinada de tendência e volume, ${frac.summary?.toLowerCase()||'o alinhamento segue em avaliação'} e ${obvTxt}.${leituraMM20}`;
   }
   if(kind==='retracement'){
    const r=fib.retracement;
@@ -704,6 +707,17 @@
   try{if(typeof root.dispatchEvent==='function'&&root.CustomEvent){root.DiarioAnaliseTecnica=root.DiarioAnaliseTecnica||{};root.DiarioAnaliseTecnica[ticker+'|'+tf]=obj}}catch(_){}
   return obj;
  }
+ function leituraPesquisa(opts){
+  const candles=normalizeBars(opts.candles);
+  const central=analise(opts);
+  const analysis=central.principal;
+  if(!analysis?.valid)return null;
+  const leituras=Object.fromEntries(CHARTS.map(chart=>[
+   chart.kind,chartReading(chart.kind,central.ticker,analysis,candles,central.tf)
+  ]));
+  return {analysis,leituras,ultimoCandle:central.ultimoCandle};
+ }
+
  function renderAll(opts){
   const candles=normalizeBars(opts.candles);
   const central=opts.central||analise(opts);
@@ -855,5 +869,5 @@
  }
  bindLightbox();
 
- return Object.freeze({CHARTS,renderChart,renderAll,renderHtmlPanel,buildOperationalSynthesis,buildConfluenceMap,chartReading,analise,orquestrar,validarAncoras});
+ return Object.freeze({CHARTS,leituraPesquisa,renderChart,renderAll,renderHtmlPanel,buildOperationalSynthesis,buildConfluenceMap,chartReading,analise,orquestrar,validarAncoras});
 });

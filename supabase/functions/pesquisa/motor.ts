@@ -7,6 +7,9 @@ import {coletaAtivo,candles,candlesLivermoreEUA} from './dados.ts';
 import {estudo} from './estrutura.ts';
 import {valuation,ativoMd,compareMd,carteiraMd,correlacao} from './relatorio.ts';
 import {gerarIA,jsonDe,QUESTOES,GLOSSARIO,type ReservaPesquisaIA} from './ia.ts';
+import * as moduloMotor from '../../../src/analysis/tecnico-engine.js';
+import * as moduloLivermore from '../../../src/analysis/livermore-graficos.js';
+
 type Env=(key:string)=>string|undefined;
 
 // Calendário de vencimentos B3 — o mesmo da aba Operações > Opções (datas oficiais, com feriados).
@@ -44,6 +47,10 @@ async function dolar(fetcher:typeof fetch){if(DOLAR&&Date.now()-DOLAR.t<30*60000
 
 /** Etapa 2: cálculos de um lote de ativos (o index chama um ativo por vez). */
 export async function calcular(cmd:any,fetcher=fetch,pesquisa:any={}){
+ const motores=globalThis as any;
+ const motorTecnico=(moduloMotor as any).default;
+ if(motorTecnico&&!motores.DiarioTecnicoEngine)motores.DiarioTecnicoEngine=motorTecnico;
+ const livermore=motores.DiarioLivermoreGraficos||(moduloLivermore as any).default;
  const tecnico:any[]=[];
  for(const t of cmd.tickers||[]){
   const f=pesquisa?.dados?.[t];if(!f){tecnico.push({ticker:t,erro:'sem dados coletados'});continue}
@@ -57,12 +64,13 @@ export async function calcular(cmd:any,fetcher=fetch,pesquisa:any={}){
    q[0]>0&&q[1]>0&&q[3]>0&&q[4]>0&&q[2]>=Math.max(q[1],q[3],q[4])&&
    q[3]<=Math.min(q[1],q[4])&&q[5]>=0&&
    (i===0||q[0]>hist[i-1][0]));
+  const mapa=serieValida?livermore?.leituraPesquisa({ticker:t,candles:hist,tf:'1d'}):null;
   tecnico.push({ticker:t,estudo:e,valuation:v,corrDolar,candles:(c.diario||[]).length,
    ...(['TECNICO','ANALISE','COMPARE','CARTEIRA'].includes(cmd.modo)&&f.mercado==='EUA'?{historico:{fonte:meta.fonte||null,metodologia:meta.metodologia||null,ultimo:meta.ultimo||null}}:{}),
    serie_pdf:serieValida?{timeframe:'1d',fonte:meta.fonte,
     ajuste:meta.metodologia,ajustado:meta.ajustado,referencia_ohlcv:meta.ultimo,
     as_of:new Date(hist.at(-1)![0]*1000).toISOString(),candles:hist,
-    estudo:e}:null});
+    estudo:e,mapa}:null});
  }
  return {tecnico,calculado_em:new Date().toISOString()};
 }
@@ -167,7 +175,9 @@ export function sintesePesquisa(cmd:any,p:any,c:any){
   }
   if(cmd.modo!=='RESULTADO'){
    const e=x?.estudo;
-   if(e){const trend=(v:any)=>['alta','baixa','indefinida','não avaliada'].includes(v)?v:'não avaliada';
+   const leituraEstrutura=x?.serie_pdf?.mapa?.leituras?.structure;
+   if(leituraEstrutura)partes.push(leituraEstrutura);
+   else if(e){const trend=(v:any)=>['alta','baixa','indefinida','não avaliada'].includes(v)?v:'não avaliada';
     partes.push('Estrutura diária: '+trend(e.dailyTrend)+'; semanal: '+trend(e.weeklyTrend)+'. '+(Number.isFinite(e.rsi)?'Momentum do RSI: '+(e.rsi>=70?'sobrecompra':e.rsi<=30?'sobrevenda':'neutro')+'. ':'')+'Confirme os níveis e a invalidação na tabela técnica antes de avaliar um cenário.');
    }else partes.push('Sem histórico suficiente para concluir sobre tendência, suportes ou resistências.');
   }

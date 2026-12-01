@@ -68,9 +68,12 @@ function graficoPDF(asset,kind){
  const fibValid=pos(high)&&pos(low)&&high>low&&['alta','baixa'].includes(anchors.direcao);
  const amplitude=fibValid?high-low:null;
  const retrace=f=>!fibValid?null:side==='alta'?high-amplitude*f:low+amplitude*f;
- const expand=f=>!fibValid?null:side==='alta'?low+amplitude*f:high-amplitude*f;
  const fibRetr=[0,.236,.382,.5,.618,.764,1].map(f=>({label:(f*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%',v:retrace(f)})).filter(p=>pos(p.v));
- const extensions=[1.11,1.272,1.414,1.618].map(f=>({label:(f*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%',v:expand(f)})).filter(p=>pos(p.v));
+ const projection=tech.elliott||{};
+ const extensions=[
+  {label:'100%',v:projection.ext100},
+  {label:'161,8%',v:projection.ext1618}
+ ].filter(p=>pos(p.v));
  const trigger=tech.elliott?.gatilho,stop=tech.invalidacao?.v;
  const piv=pivotsConfirmados(c),confirmed=piv.slice(-6);
  const extra=kind==='fibo'?[...fibRetr,...extensions,{v:trigger},{v:stop}].map(z=>z.v).filter(pos):
@@ -156,7 +159,7 @@ function graficoPDF(asset,kind){
   'MM20/50/200 calculadas sobre '+all.length+' candles ajustados. OBV acumulado do volume real; rompimento é comparado com as 20 barras anteriores. O alinhamento das médias e a confirmação devem ser conferidos no relatório técnico.':
   kind==='fibo'?'Retrações ancoradas na perna documentada de '+safe(anchors.de)+' a '+safe(anchors.ate)+
    '. Gatilho '+safe(trigger)+'; stop '+safe(stop)+
-   '; expansões 111/127,2/141,4/161,8% somente quando positivas. Padrão 4-Barras e CISD dependem de confirmação específica, não inferida pelo desenho.':
+   '; base da projeção C '+safe(projection.baseC)+'; extensões da Pesquisa: '+(extensions.map(v=>v.label+' em '+safe(v.v)).join(' · ')||'não calculáveis')+'.':
    'Pivôs ZigZag confirmados com duas barras à direita. A hipótese Elliott é experimental: '+
    String(tech.elliott?.fase||'sem identificação de onda')+
    '. Invalidação '+safe(tech.invalidacao?.v)+'. Rótulos P1…P6 são pivôs observados, não contagem certificada.';
@@ -190,7 +193,11 @@ async function build(job){
  const content=String(r.texto).replace(/<[^>]+>/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1');
  for(const text of content.split('\n').slice(0,3500)){
   const heading=/^#{1,4}\s/.test(text),plain=text.replace(/^#{1,4}\s*/,'').replace(/^[>*-]\s*/,'').replace(/\*\*|[_\`]/g,'').replace(/\|/g,'   ');
-  if(plain.trim())line(plain,heading);else y-=5;
+  if(plain.trim()){
+   line(plain,heading);
+   if(heading&&/^Dados e cálculos$/i.test(plain)&&r.graficos_pdf?.some(chart=>!chart.mapa))
+    line('Os níveis deste bloco correspondem ao cálculo original da Pesquisa. As páginas do Livermore identificam a estrutura do próprio gráfico. Compare as âncoras antes de relacionar níveis ou alvos entre as duas leituras.');
+  }else y-=5;
  }
  // Gráficos oficiais (1 página por gráfico): usa DiarioLivermoreGraficos (4 gráficos) quando disponível.
  const charts=Array.isArray(r.graficos_pdf)?r.graficos_pdf.slice(0,5):[];
@@ -199,19 +206,20 @@ async function build(job){
  for(const chart of charts){
   if(!candlesConferidos(chart))continue;
   if(w.DiarioLivermoreGraficos?.renderAll){
-   const bundle=w.DiarioLivermoreGraficos.renderAll({ticker:chart.ticker||'ATIVO',candles:chart.candles,tf:'1d',theme:'light'});
+   const bundle=w.DiarioLivermoreGraficos.renderAll({ticker:chart.ticker||'ATIVO',candles:chart.candles,analysis:chart.mapa?.analysis,tf:'1d',theme:'light'});
    for(const ch of bundle.charts){
     if(!ch.png)continue;
     const picture=await doc.embedPng(ch.png);
     add();chartCount++;
     line(String(chart.ticker||'')+' · '+ch.title,true);
+    if(bundle.central?.ultimoCandle)line('Livermore · Diário · Última barra da série: '+bundle.central.ultimoCandle);
     const width=W-2*M,height=width*ch.height/ch.width;
     page.drawImage(picture,{x:M,y:y-height-6,width,height});
     y-=height+26;
     line('LEITURA TÉCNICA',true);
-    line(ch.reading);
+    line(chart.mapa?.leituras?.[ch.kind]||ch.reading);
    }
-  }else{
+  }else if(!chart.mapa){
    for(const kind of ['trend','fibo','elliott']){
     const visual=graficoPDF(chart,kind);if(!visual)continue;
     const picture=await doc.embedPng(visual.png);

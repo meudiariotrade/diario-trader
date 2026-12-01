@@ -117,6 +117,25 @@ function tabela(cab: string[], linhas: any[][]) {
   return '| ' + cab.join(' | ') + ' |\n|' + cab.map(() => '---').join('|') + '|\n' + linhas.map((l) => '| ' + l.map((x) => String(x ?? 'n/d').replace(/\|/g, '/')).join(' | ') + ' |').join('\n');
 }
 
+function livermoreMd(mapa: any, moeda: string) {
+  const p=mapa.analysis?.fib?.projection;
+  const alvo=p?.levels?.find((nivel: any)=>nivel.ratio===1)?.price;
+  const op=p?.ready&&p.operationalActive!==false&&p.anchors?.B&&p.anchors?.C&&ok(alvo)
+    ? tabela(['Referência do subjacente para estudo com opções', 'Nível'], [
+      ['Cenário direcional', p.direction==='baixa'?'Baixa (puts)':'Alta (calls)'],
+      ['Gatilho por fechamento no pivô B', dinPreco(p.anchors.B.price, moeda)],
+      ['Alvo de 100%', dinPreco(alvo, moeda)],
+      ['Invalidação operacional em C', dinPreco(p.anchors.C.price, moeda)],
+    ])
+    : 'Sem projeção ativa com alvo de 100% para associar a um cenário com opções.';
+  return [
+    'Última barra da série diária: '+mapa.ultimoCandle,
+    ...Object.values(mapa.leituras),
+    '### Contexto para estruturação com opções',
+    op
+  ].join('\n\n');
+}
+
 function tecnicoMd(tk: string, e: any, moeda: string) {
   if (!e) return `Sem candles suficientes para ${tk}.`;
   const t = e.tech || {}, D = t.dow || {}, E = t.elliott || {}, o = e.opcoes || {};
@@ -131,13 +150,13 @@ function tecnicoMd(tk: string, e: any, moeda: string) {
       t.fiboMacroGrade.every((q: any) => ok(q.r) && ok(q.price))
        ? t.fiboMacroGrade.map((q: any) => fmt(q.r * 100, 1) + '%: ' + din(q.price, moeda)).join(' · ')
        : 'n/d — ancoragem ZigZag macro não certificada no motor de Pesquisa'],
-    ['Elliott · ciclo', E.fase || 'n/d'], ['Extensões 100% · 161,8%', `${fmt(E.ext100)} · ${fmt(E.ext1618)} (se romper ${fmt(E.gatilho)})`],
+    ['Elliott · ciclo', E.fase || 'n/d'], ['Base da projeção (C)', fmt(E.baseC)], ['Extensões 100% · 161,8%', `${fmt(E.ext100)} · ${fmt(E.ext1618)} (se romper ${fmt(E.gatilho)})`],
     ['Elástico MM20 · MM10s', `${pp(t.elastico20)} · ${pp(t.elastico10s)} (${t.zonaValor || 'n/d'})`],
     ['Últimos 5 candles', (t.pa || []).length ? t.pa.map((q: any) => q.tipo + ' ' + dm(q.dia).slice(0, 5)).join(' · ') : 'sem inside bar ou pavio de rejeição'],
     ['Polaridade', t.pol ? `${t.pol.tipo} em ${fmt(t.pol.nivel)}` : 'sem nível rompido próximo'],
     ['Confluências (até 1%)', (t.conf || []).length ? t.conf.map((q: any) => `${q.nivel} ${fmt(q.valor)} + ${q.com.join(', ')}`).join(' · ') : 'nenhuma'],
     ['Referência acima / abaixo', `${t.refAlta ? fmt(t.refAlta[1]) + ' (' + t.refAlta[0] + ')' : 'n/d'} / ${t.refBaixa ? fmt(t.refBaixa[1]) + ' (' + t.refBaixa[0] + ')' : 'n/d'}`],
-    ['Invalidação do cenário', t.invalidacao ? `${fmt(t.invalidacao.v)} (${t.invalidacao.tipo})` : 'n/d'],
+    ['Invalidação estrutural da Pesquisa', t.invalidacao ? `${fmt(t.invalidacao.v)} (${t.invalidacao.tipo})` : 'n/d'],
   ];
   const op = [
     ['Venda coberta (strike de referência acima do preço)', o.venda_coberta != null ? dinPreco(o.venda_coberta, moeda) : 'sem resistência próxima'],
@@ -202,7 +221,7 @@ export function ativoMd(modo: string, f: any, calc: any) {
   const v = calc?.valuation, e = calc?.estudo, cab = `## ${f.ticker} · ${f.nome}\n${f.mercado === 'B3' ? 'B3' : 'Exterior (EUA)'} · ${f.etf ? 'ETF' : 'Ação'} · moeda ${f.moeda} · cotação ${din(f.preco, f.moeda)}${ok(f.variacao_dia) ? ` (${pp(f.variacao_dia)} no dia)` : ''}`;
   const partes = [cab];
   if (modo !== 'TECNICO') partes.push('### Fundamentos e valuation\n' + (f.etf ? etfMd(f, calc) : fundamentosMd(f, v)));
-  if (modo === 'TECNICO' || modo === 'CARTEIRA') partes.push('### Análise técnica (Dow, Elliott, Fibonacci, price action)\n' + tecnicoMd(f.ticker, e, f.moeda));
+  if (modo === 'TECNICO' || modo === 'CARTEIRA') partes.push('### Análise técnica (Dow, Elliott, Fibonacci, price action)\n' + (calc?.serie_pdf?.mapa ? livermoreMd(calc.serie_pdf.mapa, f.moeda) : tecnicoMd(f.ticker, e, f.moeda)));
   if(modo==='TECNICO'&&calc?.historico?.metodologia)partes.push('_Histórico: '+calc.historico.metodologia+' · '+String(calc.historico.fonte||'')+'_');
   if (f.mercado === 'EUA' && !f.etf && modo !== 'TECNICO') partes.push('**Nota tributária:** ' + NOTA_FISCAL.EUA);
   if (f.avisos?.length) partes.push('_Avisos de coleta: ' + f.avisos.join(' · ').slice(0, 300) + '_');
