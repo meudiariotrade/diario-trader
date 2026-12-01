@@ -157,29 +157,40 @@
   const gapZone=relevantGap?[round(Math.max(min,relevantGap.low)),round(Math.min(max,relevantGap.high))]:null;
   const expansion=(price-a.p)*dir/length;
   // Retração e projeção da estrutura selecionada (fórmulas: B−(B−A)·r e C+(B−A)·r, espelhadas na baixa).
-  const sa=best.from,sb=best.to,sl=best.length,L=best.life;
-  const anchorA={index:sa.i,time:c[sa.i]?.t??null,price:round(sa.p),wick:dir===1?'low':'high'};
-  const anchorB={index:sb.i,time:c[sb.i]?.t??null,price:round(sb.p),wick:dir===1?'high':'low'};
-  const anchorC=L.cIdx>=0?{index:L.cIdx,time:c[L.cIdx]?.t??null,price:round(L.cPrice),wick:dir===1?'low':'high'}:null;
-  const retLevels=[0,...FIB_RET_LEVELS,1].map(ratio=>({
-   ratio,label:(ratio*100).toFixed(1).replace('.',',')+'%',
-   price:round(Math.max(floor,sb.p-dir*sl*ratio))
-  }));
-  const p618=retLevels.find(x=>x.ratio===.618)?.price;
-  const p786=retLevels.find(x=>x.ratio===.786)?.price;
-  const defZone786=valid(p618)&&valid(p786)?[Math.min(p618,p786),Math.max(p618,p786)]:[min,max];
-  const depthPct=anchorC?round(((sb.p-anchorC.price)*dir/sl)*100,1):null;
-  const brokenB=L.breakIdx>=0;
-  const retracement={
-   direction:dir===1?'alta':'baixa',
-   anchors:{A:anchorA,B:anchorB,C:anchorC},
-   levels:retLevels,
-   defenseZone:defZone786,
-   inDefenseZone:price>=defZone786[0]&&price<=defZone786[1],
-   depthPct,
-   originRespected:true,
-   scale:best===macro?'macro':best===intermediaria?'intermediaria':'operacional'
+  const anchorsFor=leg=>{
+   const {from,to,life}=leg;
+   return {
+    A:{index:from.i,time:c[from.i]?.t??null,price:round(from.p),wick:dir===1?'low':'high'},
+    B:{index:to.i,time:c[to.i]?.t??null,price:round(to.p),wick:dir===1?'high':'low'},
+    C:life.cIdx>=0?{index:life.cIdx,time:c[life.cIdx]?.t??null,price:round(life.cPrice),wick:dir===1?'low':'high'}:null
+   };
   };
+  const retracementFor=(leg,scale)=>{
+   const {A:anchorA,B:anchorB,C:anchorC}=anchorsFor(leg);
+   const sb=leg.to,sl=leg.length;
+   const retLevels=[0,...FIB_RET_LEVELS,1].map(ratio=>({
+    ratio,label:(ratio*100).toFixed(1).replace('.',',')+'%',
+    price:round(Math.max(floor,sb.p-dir*sl*ratio))
+   }));
+   const p618=retLevels.find(x=>x.ratio===.618)?.price;
+   const p786=retLevels.find(x=>x.ratio===.786)?.price;
+   const defZone786=valid(p618)&&valid(p786)?[Math.min(p618,p786),Math.max(p618,p786)]:[min,max];
+   const depthPct=anchorC?round(((sb.p-anchorC.price)*dir/sl)*100,1):null;
+   return {
+    direction:dir===1?'alta':'baixa',
+    anchors:{A:anchorA,B:anchorB,C:anchorC},
+    levels:retLevels,
+    defenseZone:defZone786,
+    inDefenseZone:price>=defZone786[0]&&price<=defZone786[1],
+    depthPct,
+    originRespected:true,
+    scale:scale
+   };
+  };
+  const retracement=retracementFor(best,best===macro?'macro':'operacional');
+  const structuralRetracement=best===macro?retracement:retracementFor(macro,'macro');
+  const {A:anchorA,B:anchorB,C:anchorC}=retracement.anchors;
+  const sa=best.from,sl=best.length,L=best.life,brokenB=L.breakIdx>=0;
   const projRatios=L.hits.includes(1.618)?[...FIB_PROJ,2,2.618]:FIB_PROJ;
   const projLevels=anchorC?projRatios.map(ratio=>({
    ratio,label:(ratio*100).toFixed(1).replace(',0','').replace('.',',')+'%',
@@ -210,7 +221,7 @@
    macroConfirmed:true,macroSpan:window,anchor:{from:a.p,to:b.p,fromIndex:a.i,toIndex:b.i},
    expansion:round(expansion,3),exhausted:expansion>=1.414&&expansion<=1.618,
    defense:[min,max],defenseRetracement:[.618,.764],negativeBase:negatives,stopTolerance:negatives.find(z=>z.r===-.118)?.price,
-   files:defense.map(z=>round(z)),retracement,projection,
+   files:defense.map(z=>round(z)),retracement,structuralRetracement,projection,
    structures:{macro:resumo(macro),intermediaria:resumo(intermediaria),operacional:resumo(operacional)}};
  }
 
