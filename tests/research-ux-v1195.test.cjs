@@ -46,3 +46,14 @@ test('v1195: analises.css corrige altura dos cards do Radar no mobile e oculta p
   assert.match(css, /height:\s*auto\s*!important/);
   assert.match(css, /\.ap-presets-desk\s*\{\s*display:\s*none\s*!important/);
 });
+
+test('v1196: ETFs incluem ativos EUA (IVV, IAU, QQQ, VOO, VT, SCHD, TLT, SGOV, IBIT, EWZ) com cotacao ao vivo via Cloudflare e score_quant_us em Acoes EUA', () => {
+  const src = read('src/analysis/analises-plus.js');
+  for (const tk of ['IVV', 'VOO', 'QQQ', 'VT', 'SCHD', 'IAU', 'TLT', 'SGOV', 'IBIT', 'EWZ']) {
+    assert.match(src, new RegExp(`tk:'${tk}',mkt:'US'`));
+  }
+  assert.match(src, /async function carregarEtfs/);
+  assert.match(src, /diario-trader\.lucianosilva43567\.workers\.dev\/v1\/adrs/);
+  assert.match(src, /data-ap-etfmkt=/);
+  assert.match(src, /score_quant_us/);
+});

@@ -305,17 +305,50 @@ function cardMob(r){
   '<div class="ap-mc-met"><span>P/L <b>'+(r.pl==null?'—':fmt(r.pl,1)+'x')+'</b></span><span>DY <b>'+pct(r.dy)+'</b></span><span>ROE <b>'+pct(r.roe)+'</b></span><span>DL/EB <b>'+(r.div_liq_ebitda==null?'—':fmt(r.div_liq_ebitda,1)+'x')+'</b></span></div></article>';
 }
 const ETFS_B3=[
- {tk:'IVVB11',nome:'iShares S&P 500 BRL',cat:'EUA · Dólar',tx:'0,23%',quad:'Crescimento ↑ · Dólar',desc:'Replica o S&P 500 com exposição cambial ao dólar.'},
- {tk:'WRLD11',nome:'Investo FTSE Global (VT)',cat:'Global · Dólar',tx:'0,30%',quad:'Crescimento ↑ · Diversificação',desc:'Mais de 9.000 empresas globais (EUA, Europa, Ásia e emergentes).'},
- {tk:'NASD11',nome:'Trend Nasdaq 100',cat:'Tech EUA · Dólar',tx:'0,30%',quad:'Crescimento ↑ · Juros ↓',desc:'As 100 maiores não-financeiras da Nasdaq em dólar.'},
- {tk:'BOVA11',nome:'iShares Ibovespa',cat:'Brasil · Ações',tx:'0,10%',quad:'Crescimento ↑ · Brasil',desc:'Replica o índice Ibovespa com altíssima liquidez na B3.'},
- {tk:'DIVO11',nome:'It Now IDIV Dividendos',cat:'Brasil · Dividendos',tx:'0,50%',quad:'Estabilidade · Renda',desc:'Empresas pagadoras de dividendos da B3 (reinveste proventos).'},
- {tk:'SMAL11',nome:'iShares Small Cap',cat:'Brasil · Small Caps',tx:'0,50%',quad:'Juros ↓ · Ciclo Local',desc:'Empresas menores da B3, mais sensíveis à queda da Selic.'},
- {tk:'GOLD11',nome:'Trend Ouro (IAU)',cat:'Ouro · Proteção',tx:'0,30%',quad:'Inflação ↑ · Crise Geopolítica',desc:'Ouro físico em dólar — proteção clássica do All Weather de Dalio.'},
- {tk:'B5P211',nome:'It Now IMA-B5 P2',cat:'Renda Fixa · IPCA+',tx:'0,20%',quad:'Inflação ↑ · Curto Prazo',desc:'Tesouro IPCA+ até 5 anos com alíquota fixa de 15% e sem come-cotas.'},
- {tk:'IMAB11',nome:'It Now IMA-B',cat:'Renda Fixa · IPCA+',tx:'0,25%',quad:'Inflação ↑ · Juros ↓',desc:'Cesta completa de NTN-Bs (Tesouro IPCA+ curto e longo).'},
- {tk:'HASH11',nome:'Hashdex Nasdaq Crypto',cat:'Cripto · Dólar',tx:'1,30%',quad:'Liquidez Global ↑',desc:'Cesta regulada na B3 liderada por Bitcoin e Ethereum.'}
+ {tk:'IVVB11',mkt:'BR',sym:'IVVB11.SA',nome:'iShares S&P 500 BRL',cat:'EUA · Dólar (B3)',tx:'0,23%',quad:'Crescimento ↑ · Dólar',desc:'Replica o S&P 500 com exposição cambial ao dólar na B3.'},
+ {tk:'WRLD11',mkt:'BR',sym:'WRLD11.SA',nome:'Investo FTSE Global (VT)',cat:'Global · Dólar (B3)',tx:'0,30%',quad:'Crescimento ↑ · Diversificação',desc:'Mais de 9.000 empresas globais (EUA, Europa, Ásia e emergentes).'},
+ {tk:'NASD11',mkt:'BR',sym:'NASD11.SA',nome:'Trend Nasdaq 100',cat:'Tech EUA · Dólar (B3)',tx:'0,30%',quad:'Crescimento ↑ · Juros ↓',desc:'As 100 maiores não-financeiras da Nasdaq em dólar na B3.'},
+ {tk:'BOVA11',mkt:'BR',sym:'BOVA11.SA',nome:'iShares Ibovespa',cat:'Brasil · Ações (B3)',tx:'0,10%',quad:'Crescimento ↑ · Brasil',desc:'Replica o índice Ibovespa com altíssima liquidez na B3.'},
+ {tk:'DIVO11',mkt:'BR',sym:'DIVO11.SA',nome:'It Now IDIV Dividendos',cat:'Brasil · Dividendos (B3)',tx:'0,50%',quad:'Estabilidade · Renda',desc:'Empresas pagadoras de dividendos da B3 (reinveste proventos).'},
+ {tk:'SMAL11',mkt:'BR',sym:'SMAL11.SA',nome:'iShares Small Cap',cat:'Brasil · Small Caps (B3)',tx:'0,50%',quad:'Juros ↓ · Ciclo Local',desc:'Empresas menores da B3, mais sensíveis à queda da Selic.'},
+ {tk:'GOLD11',mkt:'BR',sym:'GOLD11.SA',nome:'Trend Ouro (IAU)',cat:'Ouro · Proteção (B3)',tx:'0,30%',quad:'Inflação ↑ · Crise Geopolítica',desc:'Ouro físico em dólar — proteção clássica do All Weather de Dalio.'},
+ {tk:'B5P211',mkt:'BR',sym:'B5P211.SA',nome:'It Now IMA-B5 P2',cat:'Renda Fixa · IPCA+ (B3)',tx:'0,20%',quad:'Inflação ↑ · Curto Prazo',desc:'Tesouro IPCA+ até 5 anos com alíquota fixa de 15% e sem come-cotas.'},
+ {tk:'IMAB11',mkt:'BR',sym:'IMAB11.SA',nome:'It Now IMA-B',cat:'Renda Fixa · IPCA+ (B3)',tx:'0,25%',quad:'Inflação ↑ · Juros ↓',desc:'Cesta completa de NTN-Bs (Tesouro IPCA+ curto e longo).'},
+ {tk:'HASH11',mkt:'BR',sym:'HASH11.SA',nome:'Hashdex Nasdaq Crypto',cat:'Cripto · Dólar (B3)',tx:'1,30%',quad:'Liquidez Global ↑',desc:'Cesta regulada na B3 liderada por Bitcoin e Ethereum.'},
+ {tk:'IVV',mkt:'US',sym:'IVV',nome:'iShares Core S&P 500 ETF',cat:'EUA · S&P 500 (NYSE)',tx:'0,03%',quad:'Crescimento ↑ · S&P 500',desc:'As 500 maiores empresas americanas com taxa mínima institucional.'},
+ {tk:'VOO',mkt:'US',sym:'VOO',nome:'Vanguard S&P 500 ETF',cat:'EUA · S&P 500 (NYSE)',tx:'0,03%',quad:'Crescimento ↑ · S&P 500',desc:'Referência Vanguard para o índice S&P 500 em dólar.'},
+ {tk:'QQQ',mkt:'US',sym:'QQQ',nome:'Invesco QQQ (Nasdaq 100)',cat:'Tech EUA · Nasdaq',tx:'0,20%',quad:'Crescimento ↑ · Juros ↓',desc:'As 100 maiores empresas não-financeiras de tecnologia e inovação dos EUA.'},
+ {tk:'VT',mkt:'US',sym:'VT',nome:'Vanguard Total World Stock',cat:'Global · Ações (NYSE)',tx:'0,07%',quad:'Crescimento ↑ · Global',desc:'Ações do mundo inteiro em um único ETF (EUA + desenvolvidos + emergentes).'},
+ {tk:'SCHD',mkt:'US',sym:'SCHD',nome:'Schwab US Dividend Equity',cat:'EUA · Dividendos (NYSE)',tx:'0,06%',quad:'Estabilidade · Dividendos EUA',desc:'100 pagadoras americanas com histórico consistente de dividendos e caixa forte.'},
+ {tk:'IAU',mkt:'US',sym:'IAU',nome:'iShares Gold Trust',cat:'Ouro · Proteção (NYSE)',tx:'0,25%',quad:'Inflação ↑ · Proteção Ouro',desc:'Lastreado em ouro físico nos EUA — hedge clássico contra inflação e risco sistêmico.'},
+ {tk:'TLT',mkt:'US',sym:'TLT',nome:'iShares 20+ Year Treasury',cat:'Renda Fixa · Treasuries Longos',tx:'0,15%',quad:'Juros ↓ · Deflação',desc:'Títulos longos do Tesouro americano — proteção em recessões e cortes de juros do Fed.'},
+ {tk:'SGOV',mkt:'US',sym:'SGOV',nome:'iShares 0-3 Month Treasury',cat:'Caixa Dólar · T-Bills',tx:'0,09%',quad:'Caixa · Juros Altos',desc:'Títulos curtíssimos do Tesouro americano (reserva de liquidez em dólar).'},
+ {tk:'IBIT',mkt:'US',sym:'IBIT',nome:'iShares Bitcoin Trust',cat:'Cripto · Bitcoin Spot (Nasdaq)',tx:'0,25%',quad:'Liquidez Global ↑ · Bitcoin',desc:'ETF spot de Bitcoin da BlackRock negociado na Nasdaq.'},
+ {tk:'EWZ',mkt:'US',sym:'EWZ',nome:'iShares MSCI Brazil',cat:'Brasil em Dólar (NYSE)',tx:'0,59%',quad:'Fluxo Gringo · Brasil USD',desc:'Principal termômetro do investidor estrangeiro para a bolsa brasileira.'}
 ];
+const URL_ETFS_QUOTES='https://diario-trader.lucianosilva43567.workers.dev/v1/adrs';
+let etfPromise=null;
+async function carregarEtfs(forcar=false){
+ if(etfPromise)return etfPromise;
+ if(!forcar&&st.etfQuotes&&Object.keys(st.etfQuotes).length&&Date.now()-(st.etfLoadedAt||0)<5*60000)return st.etfQuotes;
+ st.etfLoading=true;st.etfErr='';
+ const syms=ETFS_B3.map(e=>e.sym).join(',');
+ etfPromise=fetch(URL_ETFS_QUOTES+'?s='+encodeURIComponent(syms),{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(14000)})
+  .then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()})
+  .then(j=>{
+   const map={};
+   for(const it of j?.itens||[]){
+    const s=String(it?.s||'').toUpperCase(),tk=s.replace(/\.SA$/,'');
+    const px=N(it?.px??it?.regular?.px),chp=N(it?.chp??it?.regular?.chp);
+    if(tk&&px!=null)map[tk]={px,d1:chp,at:it?.regular?.at||j?.consultedAt||''};
+   }
+   st.etfQuotes=map;st.etfLoadedAt=Date.now();st.etfConsultedAt=j?.consultedAt||'';
+   return map;
+  })
+  .catch(e=>{st.etfErr=e.message||'Falha ao buscar cotações dos ETFs';return st.etfQuotes||{}})
+  .finally(()=>{st.etfLoading=false;etfPromise=null;if(st.tab==='rankpro'&&st.rankTipo==='etfs'&&!st.tk)render()});
+ return etfPromise;
+}
 function rankSwitcher(){
  return '<div class="ap-seg ap-seg-vis" role="group" aria-label="Classe de ativos">'+
   '<button type="button" class="'+(st.rankTipo==='acoes'?'on':'')+'" data-ap-ranktipo="acoes">Ações BR</button>'+
@@ -339,10 +372,11 @@ function viewUsRank(){
  const qTxt=String(uf.q||'').trim().toUpperCase();
  let list=st.usRows.filter(r=>r&&r.ticker&&(!qTxt||String(r.ticker).toUpperCase().includes(qTxt)||String(r.empresa||r.company_name||'').toUpperCase().includes(qTxt)||String(r.setor||r.sector||'').toUpperCase().includes(qTxt)));
  if(uf.preset&&PRESETS_US[uf.preset])list=list.filter(PRESETS_US[uf.preset].f);
- list=[...list].sort((a,b)=>(N(b.score_total??b.score??b.roic)??-999)-(N(a.score_total??a.score??a.roic)??-999));
+ list=[...list].sort((a,b)=>(N(b.score_quant_us??b.score_total??b.score??b.roic)??-999)-(N(a.score_quant_us??a.score_total??a.score??a.roic)??-999));
  const top=list.slice(0,50);
  const usd=v=>v==null?'—':'US$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
- const scNota=r=>{const s=N(r.score_total??r.score);return s!=null?(s>4?(s/25).toFixed(1):s.toFixed(1)):'—'};
+ const scRaw=r=>N(r.score_quant_us??r.score_total??r.score);
+ const scNota=r=>{const s=scRaw(r);return s!=null?(s>4?(s/25).toFixed(1):s.toFixed(1)):'—'};
  return sw+
   '<div class="ap-bar ap-bar-top"><input type="search" placeholder="Buscar ticker ou empresa EUA (ex: AAPL, NVDA)…" value="'+E(uf.q||'')+'" data-ap-usq class="ap-busca"></div>'+
   '<div class="ap-meta-line"><div class="ap-meta-l">'+(st.usReference?'<small class="ap-mut">NYSE/Nasdaq · '+E(String(st.usReference).slice(0,10))+'</small>':'')+'<button type="button" class="ap-link" data-ap-usrf>↻ Atualizar EUA</button></div><div class="ap-meta-r"><span class="ap-mut ap-pag-info">'+top.length+' de '+list.length+' ativos</span></div></div>'+
@@ -352,21 +386,30 @@ function viewUsRank(){
    return '<article class="ap-mcard" data-ap-us-conselho="'+E(r.ticker)+'"><div class="ap-mc-top"><span class="ap-nota" style="--p:'+(N(nota)?Math.min(100,N(nota)*25):50)+'">'+E(nota)+'</span><div class="ap-mc-id"><b>'+logo(r.ticker)+E(r.ticker)+'</b><small>'+E(r.empresa||r.company_name||r.setor||'')+'</small></div><div class="ap-mc-px"><b>'+E(usd(px))+'</b><small class="ap-mut">'+E(r.setor||r.sector||'EUA')+'</small></div></div>'+
     '<div class="ap-mc-met"><span>Fwd P/E <b>'+(pe!=null?fmt(pe,1)+'x':'—')+'</b></span><span>ROIC <b>'+(roic!=null?pct(roic):'—')+'</b></span><span>FCF <b>'+(fcfm!=null?pct(fcfm):'—')+'</b></span><span>Yield <b>'+(tsy!=null?pct(tsy):'—')+'</b></span></div></article>';
   }).join(''):'<p class="ap-card ap-vazio ap-mut">Nenhuma ação americana passa nesses filtros.</p>')+'</div>'+
-  '<div class="ap-scroll ap-fii-desk"><table class="ap-t"><thead><tr><th class="ap-stk">Ativo EUA</th><th>Setor</th><th class="ap-n">Preço</th><th class="ap-n">Fwd P/E</th><th class="ap-n">PEG</th><th class="ap-n">ROIC</th><th class="ap-n">FCF Marg.</th><th class="ap-n">Total Yield</th><th class="ap-n">Mom 12m</th></tr></thead><tbody>'+
-  (top.length?top.map(r=>'<tr data-ap-us-conselho="'+E(r.ticker)+'"><td class="ap-stk">'+logo(r.ticker)+'<b>'+E(r.ticker)+'</b><small>'+E(r.empresa||r.company_name||'')+'</small></td><td>'+E(r.setor||r.sector||'—')+'</td><td class="ap-n">'+E(usd(N(r.preco_referencia??r.preco??r.price)))+'</td><td class="ap-n">'+(N(r.forward_pe??r.pl)!=null?fmt(N(r.forward_pe??r.pl),1)+'x':'—')+'</td><td class="ap-n">'+(N(r.peg_ratio)!=null?fmt(N(r.peg_ratio),2):'—')+'</td><td class="ap-n">'+(N(r.roic)!=null?pct(N(r.roic)):'—')+'</td><td class="ap-n">'+(N(r.fcf_margin)!=null?pct(N(r.fcf_margin)):'—')+'</td><td class="ap-n">'+(N(r.total_shareholder_yield??r.dividend_yield)!=null?pct(N(r.total_shareholder_yield??r.dividend_yield)):'—')+'</td><td class="ap-n '+cor(N(r.momentum_12_1))+'">'+sinal(N(r.momentum_12_1),1)+'</td></tr>').join(''):'<tr><td colspan="9" class="ap-vazio">Nenhuma ação americana passa nesses filtros.</td></tr>')+'</tbody></table></div>';
+  '<div class="ap-scroll ap-fii-desk"><table class="ap-t"><thead><tr><th class="ap-stk">Ativo EUA</th><th>Setor</th><th class="ap-n">Nota</th><th class="ap-n">Preço</th><th class="ap-n">Fwd P/E</th><th class="ap-n">PEG</th><th class="ap-n">ROIC</th><th class="ap-n">FCF Marg.</th><th class="ap-n">Total Yield</th><th class="ap-n">Mom 12m</th></tr></thead><tbody>'+
+  (top.length?top.map(r=>'<tr data-ap-us-conselho="'+E(r.ticker)+'"><td class="ap-stk">'+logo(r.ticker)+'<b>'+E(r.ticker)+'</b><small>'+E(r.empresa||r.company_name||'')+'</small></td><td>'+E(r.setor||r.sector||'—')+'</td><td class="ap-n"><b>'+E(scNota(r))+'</b></td><td class="ap-n">'+E(usd(N(r.preco_referencia??r.preco??r.price)))+'</td><td class="ap-n">'+(N(r.forward_pe??r.pl)!=null?fmt(N(r.forward_pe??r.pl),1)+'x':'—')+'</td><td class="ap-n">'+(N(r.peg_ratio)!=null?fmt(N(r.peg_ratio),2):'—')+'</td><td class="ap-n">'+(N(r.roic)!=null?pct(N(r.roic)):'—')+'</td><td class="ap-n">'+(N(r.fcf_margin)!=null?pct(N(r.fcf_margin)):'—')+'</td><td class="ap-n">'+(N(r.total_shareholder_yield??r.dividend_yield)!=null?pct(N(r.total_shareholder_yield??r.dividend_yield)):'—')+'</td><td class="ap-n '+cor(N(r.momentum_12_1))+'">'+sinal(N(r.momentum_12_1),1)+'</td></tr>').join(''):'<tr><td colspan="10" class="ap-vazio">Nenhuma ação americana passa nesses filtros.</td></tr>')+'</tbody></table></div>';
 }
 function viewEtfsRank(){
- const P=pf();
- const rows=ETFS_B3.map(e=>{
-  const c=P[e.tk]||(typeof CQ==='object'&&CQ?.d?.[e.tk])||null;
-  const px=N(c?.ult??c?.px),d1=N(c?.var??c?.d1);
+ if(!st.etfQuotes&&!st.etfLoading&&!st.etfErr)setTimeout(()=>carregarEtfs(false),0);
+ const P=pf(),Q=st.etfQuotes||{},mktF=st.etfMkt||'';
+ const usd=v=>v==null?'—':'US$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const fmtPx=(r)=>r.px==null?'—':(r.mkt==='US'?usd(r.px):brl(r.px));
+ const lista=ETFS_B3.filter(e=>!mktF||e.mkt===mktF);
+ const rows=lista.map(e=>{
+  const pLive=e.mkt==='BR'?(P[e.tk]||(typeof CQ==='object'&&CQ?.d?.[e.tk])||null):null;
+  const q=Q[e.tk]||null;
+  const px=N(pLive?.ult??pLive?.px??q?.px),d1=N(pLive?.var??pLive?.d1??q?.d1);
   return {...e,px,d1};
  });
+ const nBr=ETFS_B3.filter(e=>e.mkt==='BR').length,nUs=ETFS_B3.filter(e=>e.mkt==='US').length;
  return '<div class="ap-bar" style="margin-bottom:10px">'+rankSwitcher()+'</div>'+
-  '<p class="ap-mut ap-leg">ETFs líquidos da B3 alinhados aos 4 quadrantes do All Weather (Dalio). Toque em Avaliar para consultar Dalio &amp; Markowitz.</p>'+
-  '<div class="ap-mcards">'+rows.map(r=>'<article class="ap-mcard"><div class="ap-mc-top"><div class="ap-mc-id"><b>'+logo(r.tk)+E(r.tk)+'</b><small>'+E(r.nome)+' · '+E(r.cat)+'</small></div><div class="ap-mc-px"><b>'+(r.px?brl(r.px):'—')+'</b>'+(r.d1!=null?'<small class="'+cor(r.d1)+'">'+sinal(r.d1,2)+'</small>':'')+'</div></div><div class="ap-mc-met"><span>Taxa adm <b>'+E(r.tx)+'</b></span><span>Quadrante <b>'+E(r.quad)+'</b></span></div><p class="ap-mut" style="margin:6px 0 8px;font-size:12px">'+E(r.desc)+'</p><button type="button" class="btn s" data-ap-etf-conselho="'+E(r.tk)+'">✦ Avaliar com Dalio &amp; Markowitz</button></article>').join('')+'</div>'+
+  '<div class="ap-meta-line"><div class="ap-meta-l"><div class="ap-mpresets" style="display:flex;margin:0" aria-label="Mercado ETFs">'+
+  [['','Todos ('+ETFS_B3.length+')'],['BR','B3 ('+nBr+')'],['US','EUA ('+nUs+')']].map(([k,t])=>'<button type="button" class="ap-chip'+(mktF===k?' on':'')+'" data-ap-etfmkt="'+k+'">'+t+'</button>').join('')+
+  '</div></div><div class="ap-meta-r">'+(st.etfLoading?'<small class="ap-mut">Atualizando…</small>':'<button type="button" class="ap-link" data-ap-etfrf>↻ Preços</button>')+'</div></div>'+
+  '<p class="ap-mut ap-leg">ETFs líquidos da B3 e EUA (NYSE/Nasdaq) alinhados aos 4 quadrantes do All Weather (Dalio). Toque em Conselho para consultar Dalio &amp; Markowitz.</p>'+
+  '<div class="ap-mcards">'+rows.map(r=>'<article class="ap-mcard"><div class="ap-mc-top"><div class="ap-mc-id"><b>'+logo(r.tk)+E(r.tk)+'</b><small>'+E(r.nome)+' · '+E(r.cat)+'</small></div><div class="ap-mc-px"><b>'+fmtPx(r)+'</b>'+(r.d1!=null?'<small class="'+cor(r.d1)+'">'+sinal(r.d1,2)+'</small>':'')+'</div></div><div class="ap-mc-met"><span>Taxa adm <b>'+E(r.tx)+'</b></span><span>Quadrante <b>'+E(r.quad)+'</b></span></div><p class="ap-mut" style="margin:6px 0 8px;font-size:12px">'+E(r.desc)+'</p><button type="button" class="btn s" data-ap-etf-conselho="'+E(r.tk)+'">✦ Avaliar com Dalio &amp; Markowitz</button></article>').join('')+'</div>'+
   '<div class="ap-scroll ap-fii-desk"><table class="ap-t"><thead><tr><th class="ap-stk">ETF</th><th>Categoria</th><th class="ap-n">Cotação</th><th class="ap-n">Var.</th><th class="ap-n">Taxa</th><th>Quadrante All Weather</th><th>Ação</th></tr></thead><tbody>'+
-  rows.map(r=>'<tr><td class="ap-stk">'+logo(r.tk)+'<b>'+E(r.tk)+'</b><small>'+E(r.nome)+'</small></td><td>'+E(r.cat)+'</td><td class="ap-n">'+(r.px?brl(r.px):'—')+'</td><td class="ap-n '+cor(r.d1)+'">'+(r.d1!=null?sinal(r.d1,2):'—')+'</td><td class="ap-n">'+E(r.tx)+'</td><td>'+E(r.quad)+'</td><td><button type="button" class="btn s" data-ap-etf-conselho="'+E(r.tk)+'">✦ Conselho</button></td></tr>').join('')+'</tbody></table></div>';
+  rows.map(r=>'<tr><td class="ap-stk">'+logo(r.tk)+'<b>'+E(r.tk)+'</b><small>'+E(r.nome)+'</small></td><td>'+E(r.cat)+'</td><td class="ap-n">'+fmtPx(r)+'</td><td class="ap-n '+cor(r.d1)+'">'+(r.d1!=null?sinal(r.d1,2):'—')+'</td><td class="ap-n">'+E(r.tx)+'</td><td>'+E(r.quad)+'</td><td><button type="button" class="btn s" data-ap-etf-conselho="'+E(r.tk)+'">✦ Conselho</button></td></tr>').join('')+'</tbody></table></div>';
 }
 function viewFiisRank(){
  const sw='<div class="ap-bar" style="margin-bottom:10px">'+rankSwitcher()+'<button type="button" class="btn s" data-ap-fiirf>↻ Atualizar FIIs</button></div>';
@@ -758,7 +801,7 @@ d.addEventListener('focusout',()=>{if(profitRenderPendente)requestAnimationFrame
 function abrir(tk){st.tk=String(tk||'').toUpperCase();st.sub='visao';st._abrindo=1}
 const salvaF=()=>ls.set(K_FILT,{...st.f,q:'',page:0});
 
-d.addEventListener('click',async ev=>{const t=ev.target.closest?.('[data-ap-q],[data-ap-qx],[data-ap-guia],.ap-qbox,[data-ap-voltar],[data-ap-ativo],[data-ap-sort],[data-ap-preset],[data-ap-limpar],[data-ap-page],[data-ap-csv],[data-ap-rot],[data-ap-rporte],[data-ap-setor],[data-ap-sub],[data-ap-per],[data-ap-ibov],[data-ap-justo],[data-ap-colmode],[data-ap-novatese],[data-ap-tsalvar],[data-ap-tcancel],[data-ap-tedit],[data-ap-tdel],[data-ap-ia],[data-ap-cetico],[data-ap-recarregar],[data-ap-profit-refresh],[data-ap-faltam],[data-ap-serie],[data-ap-ranktipo],[data-ap-fiirf],[data-ap-fiipreset],[data-ap-fiitipo],[data-ap-fiisel],[data-ap-fiiabrir],[data-ap-fii-conselho],[data-ap-fiitese],[data-ap-etf-conselho],[data-ap-aladd],[data-ap-aldel],[data-ap-usrf],[data-ap-uspreset],[data-ap-us-conselho],[data-scr-zoom],[data-scr-pan],[data-scr-reset],[data-scr-point],[data-scr-analyze],.ap-scatter-wrap > summary');
+d.addEventListener('click',async ev=>{const t=ev.target.closest?.('[data-ap-q],[data-ap-qx],[data-ap-guia],.ap-qbox,[data-ap-voltar],[data-ap-ativo],[data-ap-sort],[data-ap-preset],[data-ap-limpar],[data-ap-page],[data-ap-csv],[data-ap-rot],[data-ap-rporte],[data-ap-setor],[data-ap-sub],[data-ap-per],[data-ap-ibov],[data-ap-justo],[data-ap-colmode],[data-ap-novatese],[data-ap-tsalvar],[data-ap-tcancel],[data-ap-tedit],[data-ap-tdel],[data-ap-ia],[data-ap-cetico],[data-ap-recarregar],[data-ap-profit-refresh],[data-ap-faltam],[data-ap-serie],[data-ap-ranktipo],[data-ap-fiirf],[data-ap-fiipreset],[data-ap-fiitipo],[data-ap-fiisel],[data-ap-fiiabrir],[data-ap-fii-conselho],[data-ap-fiitese],[data-ap-etf-conselho],[data-ap-etfmkt],[data-ap-etfrf],[data-ap-aladd],[data-ap-aldel],[data-ap-usrf],[data-ap-uspreset],[data-ap-us-conselho],[data-scr-zoom],[data-scr-pan],[data-scr-reset],[data-scr-point],[data-scr-analyze],.ap-scatter-wrap > summary');
  if(!t||!t.closest('#ap-root'))return;const ds=t.dataset;
  if(t.matches?.('.ap-scatter-wrap > summary')){st.radChartOpen=!t.parentElement?.open;return;}
  if('scrZoom' in ds){st.radChartOpen=true;st.radZoom=ds.scrZoom==='in'?Math.min(6,(st.radZoom||1)*1.5):Math.max(1,(st.radZoom||1)/1.5);render();return;}
@@ -769,6 +812,8 @@ d.addEventListener('click',async ev=>{const t=ev.target.closest?.('[data-ap-q],[
  if('apUsrf' in ds){carregarUS(true);render();return;}
  if('apUspreset' in ds){st.usF=st.usF||{q:'',preset:''};st.usF.preset=st.usF.preset===ds.apUspreset?'':ds.apUspreset;render();return;}
  if('apUsConselho' in ds){const tk=String(ds.apUsConselho||'').toUpperCase();w.DiarioAnalises?.command?.('ANALISE '+tk,'munger');d.querySelector('[data-an-sub="pesquisa"]')?.click();return;}
+ if('apEtfmkt' in ds){st.etfMkt=ds.apEtfmkt;render();return;}
+ if('apEtfrf' in ds){carregarEtfs(true);render();return;}
  if('apAladd' in ds){
   const tk=String(d.getElementById('ap-al-tk')?.value||'').trim().toUpperCase();
   const tipo=d.getElementById('ap-al-tipo')?.value==='pvp'?'pvp':'preco';
@@ -798,7 +843,7 @@ d.addEventListener('click',async ev=>{const t=ev.target.closest?.('[data-ap-q],[
  if('apGuia' in ds){st.q='';d.querySelector('[data-an-sub="guia"]')?.click();return}
  if('apQx' in ds||t.classList?.contains('ap-qbox')){if(ev.target.closest('.ap-qcard')&&!('apQx' in ds))return;st.q='';render();return}
  if('apIa' in ds){w.DiarioAnalises?.command?.('ANALISE '+ds.apIa,ds.apMembro||'graham');d.querySelector('[data-an-sub="pesquisa"]')?.click();return}
- if('apRanktipo' in ds){st.rankTipo=ds.apRanktipo;if(st.rankTipo==='fiis')carregarFiis(false);if(st.rankTipo==='us')carregarUS(false);render();return}
+ if('apRanktipo' in ds){st.rankTipo=ds.apRanktipo;if(st.rankTipo==='fiis')carregarFiis(false);if(st.rankTipo==='us')carregarUS(false);if(st.rankTipo==='etfs')carregarEtfs(false);render();return}
  if('apFiirf' in ds){carregarFiis(true);return}
  if('apFiipreset' in ds){st.fiiF.preset=ds.apFiipreset;render();return}
  if('apFiitipo' in ds){st.fiiF.tipo=ds.apFiitipo;render();return}
