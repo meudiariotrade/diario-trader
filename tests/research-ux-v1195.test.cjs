@@ -84,4 +84,15 @@ test('v1198: fix sincronizacao D1 quando tabela legado diario retorna permission
   assert.match(css, /\.ap-amplya/);
 });
 
+test('v1199: Acoes EUA paginadas (todas as 624), ordenacao prioriza nota valida e botao ? circular sem seletor nav legado', () => {
+  const plus = read('src/analysis/analises-plus.js');
+  const css = read('analises.css');
+  assert.match(plus, /data-ap-uspage="-1"/);
+  assert.match(plus, /data-ap-uspage="1"/);
+  assert.match(plus, /if\('apUspage' in ds\)/);
+  assert.doesNotMatch(css, /nav\.an-subs\.an830-bar/);
+  assert.match(css, /\.an-subs\.an830-bar > button\.an881-guia-btn/);
+});
+
+
 
