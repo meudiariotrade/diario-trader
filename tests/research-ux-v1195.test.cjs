@@ -68,3 +68,20 @@ test('v1197: logos institucionais presentes nos cards de Carteiras, Radar e esti
   assert.match(css, /#an-root \.dl-logo:not\(\.dl-par\)/);
 });
 
+test('v1198: fix sincronizacao D1 quando tabela legado diario retorna permission denied + painel AmplyA + grafico comparativo + logos redondos limpos', () => {
+  const d1 = read('src/shared/diario-d1-principal-v903.js');
+  const plus = read('src/analysis/analises-plus.js');
+  const rtq = read('src/analysis/research-teses-quant.js');
+  const css = read('analises.css');
+  assert.match(d1, /legacyBlocked/);
+  assert.match(d1, /ativos\.add\(uid\);return true/);
+  assert.match(plus, /function gaugeSvg\(/);
+  assert.match(plus, /function painelAmplya\(/);
+  assert.match(plus, /if\(st\.sub==='visao'\)body=painelAmplya\(r\)\+/);
+  assert.match(rtq, /rtq-bbar-list/);
+  assert.match(rtq, /Curva diária aparece a partir do 3º pregão/);
+  assert.match(css, /object-fit:cover!important/);
+  assert.match(css, /\.ap-amplya/);
+});
+
+

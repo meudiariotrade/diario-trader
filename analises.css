@@ -731,17 +731,44 @@ html:root body.mkt549 #app #ap-root .ap-lista > .ap-chips > button{
 html:root body.mkt549 #app #ap-root .ap-lista > .ap-chips > button small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:900px){#ap-root .ap-presets-desk{display:none!important}}
 
-/* v1197 — Logos institucionais nos cards de Carteiras, Rankings e Radar */
+/* v1198 — Logos redondinhos limpos (igual Mercado) + Barras Comparativas + Painel AmplyA */
 .rtq-id-row{display:flex;align-items:center;gap:10px;min-width:0}
 .rtq-id-row > div{min-width:0}
 #an-root .dl-logo:not(.dl-par){
-  border:1px solid rgba(148,163,184,.28);
-  background:#ffffff;
-  box-shadow:0 1px 3px rgba(0,0,0,.14);
-  border-radius:50%;
+  border:none!important;background:transparent!important;box-shadow:none!important;
+  border-radius:50%!important;overflow:hidden!important;padding:0!important;
 }
-#an-root .dl-logo:not(.dl-par) > img{padding:2px;box-sizing:border-box;object-fit:contain}
+#an-root .dl-logo:not(.dl-par) > img{padding:0!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
 #an-root .rtq-id-row .dl-logo{--dl:30px;margin-right:0}
 #an-root .ap-lista > .ap-chips > button b,#an-root .ap-tops li b{display:inline-flex;align-items:center;gap:6px}
 #an-root .ap-lista > .ap-chips > button .dl-logo,#an-root .ap-tops li .dl-logo{--dl:18px;margin-right:0}
-html[data-v427-tema=claro] #an-root .dl-logo:not(.dl-par){border-color:rgba(28,25,23,.14);box-shadow:0 1px 2px rgba(28,25,23,.08)}
+.rtq-bbar-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.rtq-bbar-row{display:grid;grid-template-columns:120px 1fr 68px;align-items:center;gap:10px;font-size:12.5px}
+.rtq-bbar-track{height:8px;border-radius:999px;background:rgba(148,163,184,.18);overflow:hidden}
+.rtq-bbar-fill{display:block;height:100%;border-radius:999px}
+.rtq-bbar-fill.cart{background:#f59e0b}.rtq-bbar-fill.ibov{background:#38bdf8}.rtq-bbar-fill.cdi{background:#94a3b8}
+.rtq-bbar-row b{text-align:right;font-variant-numeric:tabular-nums}
+.ap-amplya{display:flex;flex-direction:column;gap:12px;margin-bottom:14px}
+.ap-amp-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.ap-amp-hd h3{margin:0;font-size:14px}
+.ap-g-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.ap-gauge{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 6px;border-radius:10px;background:rgba(148,163,184,.06);border:1px solid rgba(148,163,184,.14)}
+.ap-g-lbl{font-size:11px;font-weight:600;opacity:.78;margin-bottom:2px}
+.ap-g-svg{width:86px;max-width:100%;height:auto;display:block}
+.ap-gauge b{font-size:13.5px;margin-top:2px;font-variant-numeric:tabular-nums}
+.ap-amp-row{display:grid;grid-template-columns:1.05fr 1fr;gap:12px}
+.ap-pbar-list{display:flex;flex-direction:column;gap:9px;margin-top:4px}
+.ap-pbar-row{display:grid;grid-template-columns:92px 1fr 78px;align-items:center;gap:8px;font-size:12.5px}
+.ap-pbar-track{height:12px;border-radius:6px;background:rgba(148,163,184,.15);overflow:hidden}
+.ap-pbar-track i{display:block;height:100%;border-radius:6px}
+.ap-pbar-row b{text-align:right;font-variant-numeric:tabular-nums}
+.ap-amp-aval-grid{display:grid;grid-template-columns:1fr 96px;align-items:center;gap:10px}
+.ap-amp-rad svg{max-height:175px;width:100%}
+.ap-ring-wrap{position:relative;width:86px;height:86px;margin:0 auto}
+.ap-ring-svg{width:86px;height:86px;display:block}
+.ap-ring-txt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.ap-ring-txt b{font-size:18px;font-variant-numeric:tabular-nums}
+.ap-ring-txt small{font-size:10px;opacity:.65}
+@media(max-width:960px){.ap-g-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ap-amp-row{grid-template-columns:1fr}}
+@media(max-width:520px){.ap-g-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ap-amp-aval-grid{grid-template-columns:1fr}.rtq-bbar-row{grid-template-columns:96px 1fr 58px}}
+

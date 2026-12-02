@@ -36,7 +36,19 @@
   if(ativos.has(uid))return true;
   if(verificando.has(uid))return verificando.get(uid);
   const job=(async()=>{
-   const [cloud,oldRows]=await Promise.all([get(token),readLegacy()]);
+   const cloud=await get(token);
+   let oldRows=null,legacyBlocked=false;
+   try{
+    oldRows=await readLegacy();
+   }catch(_err){
+    legacyBlocked=true;
+   }
+   // v1198: se o Supabase legado estiver bloqueado/revogado (ex.: permission denied for table diario),
+   // ativa D1 imediatamente assim que o Worker Cloudflare D1 responder OK.
+   if(legacyBlocked){
+    if(cloud&&typeof cloud==='object'){ativos.add(uid);return true;}
+    return false;
+   }
    if(!cloud?.exists||!cloud.data||!Number.isFinite(Number(cloud.source_mt)))return false;
    const legacy=Array.isArray(oldRows)?oldRows[0]?.data:null;
    const oldTime=Number(legacy?.mt||0);

@@ -1400,22 +1400,45 @@ function syncMesaQuant(rows,opts={}){
  return {regime,fund:f,mensal:m,swing:s,opcoes:o,fiis:fi,etfs:et,us};
 }
 
-/* ---------- v1148: GRÁFICO SVG CARTEIRA MENSAL × IBOV × CDI ---------- */
+/* ---------- v1198: GRÁFICO COMPARATIVO CARTEIRA MENSAL × IBOV × CDI ---------- */
 function renderBenchmarkSvg(hist){
  if(!Array.isArray(hist)||hist.length<1)return '';
- const pts=hist.length===1?[hist[0],{...hist[0],d:'Atual'}]:hist;
- const W=560,H=132,P=16;
+ const last=hist[hist.length-1];
+ const dCart=R((N(last?.cart)??100)-100,2),dIbov=R((N(last?.ibov)??100)-100,2),dCdi=R((N(last?.cdi)??100)-100,2);
+ if(hist.length<3){
+  const maxAbs=Math.max(1,Math.abs(dCart),Math.abs(dIbov),Math.abs(dCdi));
+  const bar=(lbl,val,cls)=>{
+   const w=Math.max(4,Math.min(100,Math.round((Math.abs(val)/maxAbs)*100)));
+   return '<div class="rtq-bbar-row"><span>'+lbl+'</span><div class="rtq-bbar-track"><i class="rtq-bbar-fill '+cls+'" style="width:'+w+'%"></i></div><b class="'+(val>=0?'ap-g':'ap-r')+'">'+(val>=0?'+':'')+fmt(val,2)+'%</b></div>';
+  };
+  return '<div class="rtq-bench-box"><div class="rtq-bench-hd"><b>Curva Comparativa (Base 100)</b><small class="ap-mut">Curva diária aparece a partir do 3º pregão</small></div>'+
+   '<div class="rtq-bbar-list">'+bar('Carteira Mensal',dCart,'cart')+bar('IBOV',dIbov,'ibov')+bar('CDI',dCdi,'cdi')+'</div>'+
+   '<svg width="0" height="0" aria-hidden="true" style="position:absolute"></svg></div>';
+ }
+ const pts=hist;
+ const W=620,H=168,PL=42,PR=54,PT=14,PB=24;
  const all=pts.flatMap(p=>[p.cart,p.ibov,p.cdi]).filter(Number.isFinite);
- const mn=Math.min(...all,98),mx=Math.max(...all,102),span=Math.max(1,mx-mn);
- const sx=i=>R(P+(i/(pts.length-1))*(W-P*2),1);
- const sy=v=>R(H-P-((v-mn)/span)*(H-P*2),1);
+ const mn=Math.min(...all,99),mx=Math.max(...all,101),span=Math.max(1,mx-mn);
+ const sx=i=>R(PL+(i/(pts.length-1))*(W-PL-PR),1);
+ const sy=v=>R(H-PB-((v-mn)/span)*(H-PT-PB),1);
  const path=k=>pts.map((p,i)=>(i?'L':'M')+sx(i)+','+sy(p[k])).join(' ');
- return '<div class="rtq-bench-box"><div class="rtq-bench-hd"><b>Curva Comparativa (Base 100)</b><span><i class="rtq-dot rtq-dot-cart"></i>Carteira Mensal <i class="rtq-dot rtq-dot-ibov"></i>IBOV <i class="rtq-dot rtq-dot-cdi"></i>CDI</span></div>'+
+ const areaCart=path('cart')+' L'+sx(pts.length-1)+','+(H-PB)+' L'+sx(0)+','+(H-PB)+' Z';
+ const ticks=[mn,mn+span/2,mx];
+ const fmtD=s=>String(s||'').slice(5,10).split('-').reverse().join('/');
+ const midIdx=Math.floor((pts.length-1)/2);
+ return '<div class="rtq-bench-box"><div class="rtq-bench-hd"><b>Curva Comparativa (Base 100)</b><span><i class="rtq-dot rtq-dot-cart"></i>Carteira ('+(dCart>=0?'+':'')+fmt(dCart,2)+'%) <i class="rtq-dot rtq-dot-ibov"></i>IBOV ('+(dIbov>=0?'+':'')+fmt(dIbov,2)+'%) <i class="rtq-dot rtq-dot-cdi"></i>CDI ('+(dCdi>=0?'+':'')+fmt(dCdi,2)+'%)</span></div>'+
   '<svg viewBox="0 0 '+W+' '+H+'" class="rtq-bench-svg" role="img" aria-label="Curva Carteira Mensal versus IBOV e CDI">'+
-  '<line x1="'+P+'" y1="'+sy(100)+'" x2="'+(W-P)+'" y2="'+sy(100)+'" stroke="currentColor" stroke-opacity="0.18" stroke-dasharray="4 4"/>'+
-  '<path d="'+path('cdi')+'" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="3 3"/>'+
-  '<path d="'+path('ibov')+'" fill="none" stroke="#38bdf8" stroke-width="1.8"/>'+
-  '<path d="'+path('cart')+'" fill="none" stroke="#f59e0b" stroke-width="2.4"/>'+
+  '<defs><linearGradient id="rtq-cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f59e0b" stop-opacity=".22"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/></linearGradient></defs>'+
+  ticks.map(v=>'<line x1="'+PL+'" y1="'+sy(v)+'" x2="'+(W-PR)+'" y2="'+sy(v)+'" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="3 3"/><text x="'+(PL-6)+'" y="'+(sy(v)+3)+'" text-anchor="end" font-size="10" fill="currentColor" opacity=".55">'+fmt(v,1)+'</text>').join('')+
+  '<path d="'+areaCart+'" fill="url(#rtq-cg)"/>'+
+  '<path d="'+path('cdi')+'" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3"/>'+
+  '<path d="'+path('ibov')+'" fill="none" stroke="#38bdf8" stroke-width="1.9"/>'+
+  '<path d="'+path('cart')+'" fill="none" stroke="#f59e0b" stroke-width="2.5"/>'+
+  '<circle cx="'+sx(pts.length-1)+'" cy="'+sy(last.cart)+'" r="3.5" fill="#f59e0b"/>'+
+  '<text x="'+(W-PR+6)+'" y="'+(sy(last.cart)+3)+'" font-size="10" font-weight="700" fill="#f59e0b">'+fmt(last.cart,1)+'</text>'+
+  '<text x="'+PL+'" y="'+(H-6)+'" font-size="10" fill="currentColor" opacity=".55">'+E(fmtD(pts[0].d))+'</text>'+
+  '<text x="'+sx(midIdx)+'" y="'+(H-6)+'" text-anchor="middle" font-size="10" fill="currentColor" opacity=".55">'+E(fmtD(pts[midIdx].d))+'</text>'+
+  '<text x="'+(W-PR)+'" y="'+(H-6)+'" text-anchor="end" font-size="10" fill="currentColor" opacity=".55">'+E(fmtD(last.d))+'</text>'+
   '</svg></div>';
 }
 

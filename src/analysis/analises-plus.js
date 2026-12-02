@@ -680,6 +680,46 @@ function viewFiiAtivo(fii){
   '<div class="ap-acoes"><button type="button" class="ui-cta" data-noclaro data-dt815="foco" data-tk="'+E(fii.ticker)+'">Gráfico no Terminal</button><div class="ap-acoes-sec"><button type="button" class="btn s ap-btn-acc" data-ap-fii-conselho="'+E(fii.ticker)+'">✦ Parecer Graham + Munger</button><button type="button" class="btn s" data-ap-fiitese="'+E(fii.ticker)+'">+ Salvar Tese</button><button type="button" class="btn s ap-btn-acc" data-ap-cetico="'+E(fii.ticker)+'" data-ap-cetico-tipo="fii">Testar com Munger</button></div></div></header>'+
   '<div class="ap-subs" role="tablist">'+subs.map(([k,t])=>'<button type="button" role="tab" data-ap-sub="'+k+'" class="'+(st.sub===k?'on':'')+'">'+t+'</button>').join('')+'</div>'+body+'</div>';
 }
+function gaugeSvg(lbl,val,min,max,unit,inv=false){
+ const ok=val!=null&&Number.isFinite(Number(val));
+ const v=ok?Number(val):0;
+ const t=ok?Math.max(0,Math.min(1,(v-min)/Math.max(1e-6,max-min))):0.5;
+ const ang=Math.PI*(1-t),r=38,cx=50,cy=48;
+ const nx=cx+Math.cos(ang)*(r-6),ny=cy-Math.sin(ang)*(r-6);
+ const score=inv?(1-t):t;
+ const col=!ok?'#64748b':score>=0.6?'#10b981':score>=0.35?'#f59e0b':'#ef4444';
+ const txt=!ok?'—':(unit==='%'?fmt(v,1)+'%':unit==='x'?fmt(v,1)+'x':fmt(v,1));
+ return '<div class="ap-gauge"><span class="ap-g-lbl">'+E(lbl)+'</span><svg viewBox="0 0 100 58" class="ap-g-svg" aria-label="'+E(lbl)+' '+E(txt)+'">'+
+  '<path d="M 12 48 A 38 38 0 0 1 88 48" fill="none" stroke="currentColor" stroke-opacity=".14" stroke-width="7" stroke-linecap="round"/>'+
+  (inv
+   ?'<path d="M 12 48 A 38 38 0 0 1 36 13" fill="none" stroke="#10b981" stroke-width="7" stroke-linecap="round"/><path d="M 38 12 A 38 38 0 0 1 62 12" fill="none" stroke="#f59e0b" stroke-width="7"/><path d="M 64 13 A 38 38 0 0 1 88 48" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>'
+   :'<path d="M 12 48 A 38 38 0 0 1 36 13" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/><path d="M 38 12 A 38 38 0 0 1 62 12" fill="none" stroke="#f59e0b" stroke-width="7"/><path d="M 64 13 A 38 38 0 0 1 88 48" fill="none" stroke="#10b981" stroke-width="7" stroke-linecap="round"/>')+
+  (ok?'<line x1="'+cx+'" y1="'+cy+'" x2="'+nx.toFixed(1)+'" y2="'+ny.toFixed(1)+'" stroke="'+col+'" stroke-width="2.5" stroke-linecap="round"/><circle cx="'+cx+'" cy="'+cy+'" r="3.5" fill="'+col+'"/>':'')+
+  '</svg><b style="color:'+col+'">'+E(txt)+'</b></div>';
+}
+function painelAmplya(r){
+ const mg=r.justo&&r.preco?(r.justo/r.preco-1)*100:null;
+ const precos=[['Atual',r.preco,'#38bdf8'],['Justo médio',r.justo,'#f59e0b'],['Graham',r.graham,'#10b981'],['Bazin',r.bazin,'#8b5cf6'],['Gordon',r.gordon,'#06b6d4']].filter(x=>x[1]!=null&&x[1]>0);
+ const maxP=Math.max(1,...precos.map(x=>x[1]));
+ const scorePct=r.nota!=null?Math.max(0,Math.min(100,Math.round((r.nota/4)*100))):0;
+ const circ=2*Math.PI*34,dash=(circ*scorePct/100).toFixed(1);
+ return '<div class="ap-amplya">'+
+  '<section class="ap-card ap-amp-gauges"><header class="ap-amp-hd"><h3>Painel de Indicadores</h3><small class="ap-mut">Leitura rápida · vermelho = atenção · verde = forte</small></header>'+
+  '<div class="ap-g-grid">'+
+   gaugeSvg('ROIC',r.roic,0,30,'%',false)+
+   gaugeSvg('ROE',r.roe,0,30,'%',false)+
+   gaugeSvg('Dividend Yield',r.dy,0,14,'%',false)+
+   gaugeSvg('Cresc. Lucro',r.g1,-20,40,'%',false)+
+   gaugeSvg('DL / EBITDA',r.div_liq_ebitda,0,4.5,'x',true)+
+   gaugeSvg('P / L',r.pl,0,30,'x',true)+
+  '</div></section>'+
+  '<div class="ap-amp-row">'+
+   '<section class="ap-card"><header class="ap-amp-hd"><h3>Estimativas de Preço</h3>'+(mg!=null?'<span class="ap-tag '+(mg>=0?'st-ativa':'')+'">'+(mg>=0?'Desconto ':'Sobrepreço ')+sinal(mg,1)+'</span>':'')+'</header>'+
+   '<div class="ap-pbar-list">'+(precos.length?precos.map(([l,v,c])=>'<div class="ap-pbar-row"><span>'+l+'</span><div class="ap-pbar-track"><i style="width:'+Math.max(6,Math.round(v/maxP*100))+'%;background:'+c+'"></i></div><b>'+brl(v)+'</b></div>').join(''):'<p class="ap-mut">Sem estimativas calculadas.</p>')+'</div></section>'+
+   '<section class="ap-card ap-amp-aval"><header class="ap-amp-hd"><h3>Avaliação Geral</h3><small class="ap-mut">5 pilares · Raio-X</small></header>'+
+   '<div class="ap-amp-aval-grid"><div class="ap-amp-rad">'+radarSvg(r)+'</div><div class="ap-ring-wrap"><svg viewBox="0 0 84 84" class="ap-ring-svg"><circle cx="42" cy="42" r="34" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="7"/><circle cx="42" cy="42" r="34" fill="none" stroke="'+(scorePct>=65?'#10b981':scorePct>=45?'#f59e0b':'#ef4444')+'" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+dash+' '+circ.toFixed(1)+'" transform="rotate(-90 42 42)"/></svg><div class="ap-ring-txt"><b>'+(r.nota!=null?fmt(r.nota,1):'—')+'</b><small>de 4,0</small></div></div></div></section>'+
+  '</div></div>';
+}
 function viewAtivo(){
  const r=st.rows.map.get(st.tk);
  if(!r){
@@ -691,7 +731,7 @@ function viewAtivo(){
  const u=r.justo&&r.preco?(r.justo/r.preco-1)*100:null,tese=teses().find(t=>t.tk===r.ticker&&t.status==='ativa');
  const subs=[['visao','Visão geral'],['raiox','Raio-X'],['div','Dividendos e preço justo'],['empresa','Empresa']];
  let body='';
- if(st.sub==='visao')body='<div class="ap-2 ap-2w"><section class="ap-card"><h3>Cotação</h3>'+(r.profitFechado?'<small class="ap-mut">Profit · FECHADO · '+E(new Date(r.precoEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</small>':r.profit?'<small class="ap-mut">Profit ao vivo</small>':'<small class="ap-mut">Screener · referência</small>')+grafico(r)+'</section><section class="ap-card"><h3>Resumo</h3><div class="ap-kv">'+
+ if(st.sub==='visao')body=painelAmplya(r)+'<div class="ap-2 ap-2w"><section class="ap-card"><h3>Cotação</h3>'+(r.profitFechado?'<small class="ap-mut">Profit · FECHADO · '+E(new Date(r.precoEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</small>':r.profit?'<small class="ap-mut">Profit ao vivo</small>':'<small class="ap-mut">Screener · referência</small>')+grafico(r)+'</section><section class="ap-card"><h3>Resumo</h3><div class="ap-kv">'+
   [['Nota Raio-X',r.nota==null?'—':fmt(r.nota,2)+' / 4'],['P/L',r.pl==null?'—':fmt(r.pl,1)+'x'],['P/VP',r.pvp==null?'—':fmt(r.pvp,2)+'x'],['DY',pct(r.dy)],['ROE',pct(r.roe)],['ROIC',pct(r.roic)],
    ['DL/EBITDA',r.div_liq_ebitda==null?'—':fmt(r.div_liq_ebitda,1)+'x'],['Momentum 12m',sinal(r.momentum)],['RSI 14',fmt(r.rsi,0)],['Crowded',r.crowded==null?'—':fmt(r.crowded,0)+'%']].map(([k,v])=>'<div><span>'+k+(KQ[k]?q(KQ[k]):'')+'</span><b>'+v+'</b></div>').join('')+'</div>'+
   '<h4>Preço justo'+q('justo')+'</h4><div class="ap-kv">'+[['Graham',r.graham],['Bazin',r.bazin],['Gordon',r.gordon],['Teto próprio',r.proprio]].map(([k,v])=>'<div><span>'+k+'</span><b>'+(v==null?'—':'~'+fmt(v)+' <small class="'+cor(r.preco?(v/r.preco-1):null)+'">'+sinal(r.preco?(v/r.preco-1)*100:null,0)+'</small>')+'</b></div>').join('')+'</div>'+
