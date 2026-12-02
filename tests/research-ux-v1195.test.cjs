@@ -57,3 +57,14 @@ test('v1196: ETFs incluem ativos EUA (IVV, IAU, QQQ, VOO, VT, SCHD, TLT, SGOV, I
   assert.match(src, /data-ap-etfmkt=/);
   assert.match(src, /score_quant_us/);
 });
+
+test('v1197: logos institucionais presentes nos cards de Carteiras, Radar e estilizados em analises.css', () => {
+  const rtq = read('src/analysis/research-teses-quant.js');
+  const plus = read('src/analysis/analises-plus.js');
+  const css = read('analises.css');
+  assert.match(rtq, /class="rtq-id-row">'\+logoTk\(/);
+  assert.match(plus, /<b>'\+logo\(r\.ticker\)\+r\.ticker\+'<\/b>/);
+  assert.match(css, /\.rtq-id-row/);
+  assert.match(css, /#an-root \.dl-logo:not\(\.dl-par\)/);
+});
+

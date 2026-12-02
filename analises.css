@@ -731,3 +731,17 @@ html:root body.mkt549 #app #ap-root .ap-lista > .ap-chips > button{
 html:root body.mkt549 #app #ap-root .ap-lista > .ap-chips > button small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:900px){#ap-root .ap-presets-desk{display:none!important}}
 
+/* v1197 — Logos institucionais nos cards de Carteiras, Rankings e Radar */
+.rtq-id-row{display:flex;align-items:center;gap:10px;min-width:0}
+.rtq-id-row > div{min-width:0}
+#an-root .dl-logo:not(.dl-par){
+  border:1px solid rgba(148,163,184,.28);
+  background:#ffffff;
+  box-shadow:0 1px 3px rgba(0,0,0,.14);
+  border-radius:50%;
+}
+#an-root .dl-logo:not(.dl-par) > img{padding:2px;box-sizing:border-box;object-fit:contain}
+#an-root .rtq-id-row .dl-logo{--dl:30px;margin-right:0}
+#an-root .ap-lista > .ap-chips > button b,#an-root .ap-tops li b{display:inline-flex;align-items:center;gap:6px}
+#an-root .ap-lista > .ap-chips > button .dl-logo,#an-root .ap-tops li .dl-logo{--dl:18px;margin-right:0}
+html[data-v427-tema=claro] #an-root .dl-logo:not(.dl-par){border-color:rgba(28,25,23,.14);box-shadow:0 1px 2px rgba(28,25,23,.08)}

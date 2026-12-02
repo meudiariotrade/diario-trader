@@ -485,7 +485,7 @@ function listasRadar(){
 function cardsLista(t,desc,l,met,tone,k){
  if(!l.length)return '<section class="ap-lista ap-lista-empty'+(tone?' '+tone:'')+'"><h3>'+t+q(k)+' <span>(0)</span></h3><p class="ap-mut">Nenhum ativo detectado no filtro atual.</p></section>';
  return '<section class="ap-lista'+(tone?' '+tone:'')+'"><header><h3>'+t+q(k)+' <span>('+l.length+')</span></h3><p>'+desc+'</p></header><div class="ap-chips">'+
-  l.slice(0,80).map(r=>'<button type="button" data-ap-ativo="'+r.ticker+'"><b>'+r.ticker+'</b><small>'+E(r.setor)+'</small><em>'+met(r)+'</em></button>').join('')+'</div></section>';
+  l.slice(0,80).map(r=>'<button type="button" data-ap-ativo="'+r.ticker+'"><b>'+logo(r.ticker)+r.ticker+'</b><small>'+E(r.setor)+'</small><em>'+met(r)+'</em></button>').join('')+'</div></section>';
 }
 const PER=[['1D',1],['7D',5],['1M',21],['6M',126],['12M',252],['YTD',0]];
 function retornos(cl){if(!cl?.length)return null;const u=cl[cl.length-1].c,ano=String(new Date().getFullYear()),o={};
@@ -505,7 +505,7 @@ function radarFiisHtml(){
  const tijDesc=base.filter(r=>r.tipo==='Tijolo'&&r.p_vp>=0.65&&r.p_vp<=0.93&&(r.vacancia==null||r.vacancia<=10)&&r.dy>=7.5&&r.dy<=16.5).sort((a,b)=>b.score-a.score).slice(0,12);
  const papBom=base.filter(r=>r.tipo==='Papel'&&r.p_vp>=0.88&&r.p_vp<=1.03&&r.dy>=10&&r.dy<=16.5).sort((a,b)=>b.score-a.score).slice(0,12);
  const armad=base.filter(r=>(r.dy>17.5)||(r.tipo==='Tijolo'&&r.vacancia>18)).sort((a,b)=>(b.dy||0)-(a.dy||0)).slice(0,12);
- const chip=(l,met,tone,t,desc)=>'<section class="ap-lista'+(tone?' '+tone:'')+'"><header><h3>'+t+' <span>('+l.length+')</span></h3><p>'+desc+'</p></header>'+(l.length?'<div class="ap-chips">'+l.map(r=>'<button type="button" data-ap-fiiabrir="'+E(r.ticker)+'"><b>'+E(r.ticker)+'</b><small>'+E(r.tipo)+' · P/VP '+fmt(r.p_vp,2)+'</small><em>'+met(r)+'</em></button>').join('')+'</div>':'<p class="ap-mut">Nenhum FII neste critério agora.</p>')+'</section>';
+ const chip=(l,met,tone,t,desc)=>'<section class="ap-lista'+(tone?' '+tone:'')+'"><header><h3>'+t+' <span>('+l.length+')</span></h3><p>'+desc+'</p></header>'+(l.length?'<div class="ap-chips">'+l.map(r=>'<button type="button" data-ap-fiiabrir="'+E(r.ticker)+'"><b>'+logo(r.ticker)+E(r.ticker)+'</b><small>'+E(r.tipo)+' · P/VP '+fmt(r.p_vp,2)+'</small><em>'+met(r)+'</em></button>').join('')+'</div>':'<p class="ap-mut">Nenhum FII neste critério agora.</p>')+'</section>';
  return '<h3 class="ap-h" style="margin-top:16px">Radar de FIIs <small>Tijolo vs Papel · liquidez ≥ R$ 500k/dia</small></h3>'+
   chip(tijDesc,r=>'DY '+pct(r.dy)+' · Vac '+(r.vacancia!=null?fmt(r.vacancia,0)+'%':'—'),'dest','Tijolo com desconto + vacância baixa','P/VP entre 0,65 e 0,93 com vacância ≤ 10% e rendimento saudável.')+
   chip(papBom,r=>'DY '+pct(r.dy)+' · Score '+r.score,'','Papel (CRI) perto do VP com bom yield','P/VP entre 0,88 e 1,03 e DY 12m entre 10% e 16,5% (sem ágio excessivo).')+
@@ -535,7 +535,7 @@ function viewRadar(){
   cardsLista('Small caps ignoradas','Small e Micro com crowded < 80% e nota ≥ 2: pouca cobertura, possível ineficiência.',R.ign,r=>'Crowded '+fmt(r.crowded,0)+'%','','ign')+
   cardsLista('Riscos elevados','DL/EBITDA > 3,5x, ou momentum < −10% com DL/EBITDA > 2x.',R.ris,r=>'DL/EBITDA '+fmt(r.div_liq_ebitda,1),'risco','ris')+
   '<h3 class="ap-h">Rankings <small>Top 20 por métrica, sem riscos elevados</small></h3><div class="ap-tops">'+R.tops.map(([t,s,l,m])=>'<section class="ap-card"><h4>'+t+'</h4><p class="ap-mut">'+s+'</p><ol>'+
-  l.map(r=>'<li data-ap-ativo="'+r.ticker+'"><b>'+r.ticker+'</b><span>'+m(r)+'</span></li>').join('')+'</ol></section>').join('')+'</div>'+
+  l.map(r=>'<li data-ap-ativo="'+r.ticker+'"><b>'+logo(r.ticker)+r.ticker+'</b><span>'+m(r)+'</span></li>').join('')+'</ol></section>').join('')+'</div>'+
   scatterHtml+
   radarFiisHtml()+
   '<p class="ap-mut">Filtros estatísticos para investigar, não recomendação de compra ou venda.</p></div>';
