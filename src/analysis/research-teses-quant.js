@@ -2446,15 +2446,77 @@ if(typeof document!=='undefined'){
  });
 }
 
+/* ---------- v1188: PAINEL EXECUTIVO — RESUMO DA MESA (TOP 3 CONVICÇÕES + ALERTAS + MUDANÇAS) ---------- */
+function resumoExecutivoMesa(opts={}){
+ const mens=opts.mensal||lsGet(K.MENSAL,null);
+ const tecs=opts.tecs||lsGet(K.TEC,[]);
+ const regime=opts.regime||lsGet(K.REGIME,null)||{codigo:'neutro',rotulo:'Neutro / Seletivo'};
+ const posM=Array.isArray(mens?.posicoes)?mens.posicoes:[];
+ const tecAtv=(Array.isArray(tecs)?tecs:[]).filter(t=>t&&t.status==='ativa');
+ const swMap=new Map(tecAtv.map(t=>[String(t.ticker||'').toUpperCase(),t]));
+
+ // 1) Top 3 Convicções (prioriza ativos da Carteira Mensal com saúde forte e/ou confluência técnica)
+ const conviccoes=[...posM].filter(p=>p&&p.ticker&&(p.saude5==null||p.saude5>=3.0)).sort((a,b)=>{
+  const ca=swMap.has(a.ticker)?12:0,cb=swMap.has(b.ticker)?12:0;
+  return (cb+(b.scoreMensal||0))-(ca+(a.scoreMensal||0));
+ }).slice(0,3).map(p=>{
+  const sw=swMap.get(p.ticker);
+  const px=N(p.precoAtual??p.precoEntrada)||0;
+  const inv=sw?.originais?.stop??(px>0?R(px*0.93,2):null);
+  return {
+   ticker:p.ticker,empresa:p.empresa||p.ticker,setor:p.setor||'',
+   preco:px,justo:p.justo||null,saude5:p.saude5??null,fscore:p.fscore??null,
+   dupla:!!sw,gatilho:sw?.originais?.entrada??px,invalidacao:inv,
+   resumo:p.motivo||('Saúde '+fmt(p.saude5,2)+'/5')
+  };
+ });
+
+ // 2) Top 3 Alertas (Carteira Real + Quant: concentração macro, balanço em 5d, queda >= 10% ou Value Trap)
+ const alertas=[];
+ const ex=posM.length?analisarExposicaoFatores(posM):null;
+ if(ex?.alertas?.length){
+  for(const al of ex.alertas)alertas.push({tipo:'concentracao',ticker:'CARTEIRA',texto:al});
+ }
+ const realMap=opts.realMap||carteiraRealMap();
+ const tickersMonitor=[...new Set([...realMap.keys(),...posM.map(p=>p.ticker)])];
+ for(const tk of tickersMonitor){
+  const bal=proximoBalancoDias(tk,opts);
+  if(bal.bloqueado){
+   alertas.push({tipo:'balanco',ticker:tk,texto:tk+': divulgação de balanço em '+bal.diasAteBalanco+' dia(s) ('+bal.dataBalanco+') — risco de gap.'});
+  }
+ }
+ for(const p of posM){
+  if(N(p.retornoPct)!==null&&p.retornoPct<=-10){
+   alertas.push({tipo:'drawdown',ticker:p.ticker,texto:p.ticker+': queda acumulada de '+fmt(p.retornoPct,1)+'% na posição — revisar tese e invalidação.'});
+  }
+ }
+
+ // 3) Mudanças da Semana (último rebalanceamento e trocas recentes)
+ const ultReb=Array.isArray(mens?.rebalanceamentos)&&mens.rebalanceamentos.length?mens.rebalanceamentos[0]:null;
+ const saidasRec=Array.isArray(mens?.historico)?mens.historico.slice(0,3).map(h=>({ticker:h.ticker,motivo:h.motivoSaida||'Troca mensal',retornoPct:h.retornoPct})):[];
+ const mudancas={
+  mesRef:mens?.mesRef||null,
+  entradas:Array.isArray(ultReb?.entradas)?ultReb.entradas.slice(0,5):[],
+  saidas:saidasRec
+ };
+ return {
+  regime:regime.rotulo||'Neutro / Seletivo',
+  conviccoes,
+  alertas:alertas.slice(0,3),
+  mudancas,
+  bench:mens?.bench||null
+ };
+}
+
 const api=Object.freeze({
- VERSION:'v1187',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
+ VERSION:'v1188',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
  classificarDuplaConfluencia,calcularMetricasForward,resumoPorEstrategia,
  rankingEstrategias,carteirasVirtuais,renderCentralTeses,renderEstudioJornal,listarOportunidadesPorEstrategia,
  avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
  rebalancearCarteiraFiis,rebalancearCarteiraEtfs,rebalancearCarteiraUS,
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
- mapearFatorMacro,analisarExposicaoFatores,calcularPesosInvVol,
+ mapearFatorMacro,analisarExposicaoFatores,calcularPesosInvVol,resumoExecutivoMesa,
  simularAporte,carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub
 });
