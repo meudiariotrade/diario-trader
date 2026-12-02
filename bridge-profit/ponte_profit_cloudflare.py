@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Ponte Profit -> Cloudflare (100% Cloudflare · Zero escrita no Supabase).
 
-Lê cotações em tempo real do Profit (RTD COM / DDE no Windows) e envia:
-  1) Cotações ao vivo -> POST https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/profit-quotes
-  2) Candles 1 minuto (Replay) -> POST https://diario-sync.lucianosilva43567.workers.dev/v1/profit-candles
+Lê dados em tempo real do Profit (RTD COM no Windows) e envia 100% pela Cloudflare:
+  1) Cotações ao vivo   -> POST https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/profit-quotes
+  2) Candles 1m Replay  -> POST https://diario-sync.lucianosilva43567.workers.dev/v1/profit-candles
+  3) Fluxo de Ações     -> POST https://diario-sync.lucianosilva43567.workers.dev/v1/records/fluxo_acoes
+  4) Grade de Opções    -> POST https://diario-sync.lucianosilva43567.workers.dev/v1/records/opcoes_grade
 
 Requisitos no Windows:
   - Python 3.10+
@@ -16,7 +18,7 @@ from __future__ import annotations
 import getpass
 import json
 import os
-import sys
+import re
 import time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -30,6 +32,7 @@ except ImportError:
 BASE_DIR = Path(__file__).resolve().parent
 SESSAO_FILE = BASE_DIR / "sessao_ponte.json"
 ATIVOS_FILE = BASE_DIR / "ativos_ponte.txt"
+OPCOES_FILE = BASE_DIR / "opcoes_ponte.txt"
 
 # Auth (somente emissão/renovação do JWT da sua conta — ZERO escrita no banco Supabase)
 AUTH_URL = os.environ.get("DIARIO_AUTH_URL", "https://vdzwydizostutukppcsj.supabase.co").rstrip("/")
@@ -38,12 +41,19 @@ AUTH_KEY = os.environ.get("DIARIO_AUTH_KEY", "sb_publishable_LjeuewTU7OjYrNiRzM2
 # Endpoints 100% Cloudflare
 CF_QUOTES_URL = "https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/profit-quotes"
 CF_CANDLES_URL = "https://diario-sync.lucianosilva43567.workers.dev/v1/profit-candles"
+CF_RECORDS_URL = "https://diario-sync.lucianosilva43567.workers.dev/v1/records"
 
 TZ_BRT = timezone(timedelta(hours=-3))
 INTERVALO_QUOTES_S = 2.5
+INTERVALO_FLUXO_S = 20.0
+INTERVALO_OPCOES_S = 15.0
 INTERVALO_CANDLES_S = 30.0
 MAX_LOTE_QUOTES = 250
 MAX_LOTE_CANDLES = 100
+
+# Mês de vencimento B3 por letra (Call A-L, Put M-X)
+MES_CALL = {c: i + 1 for i, c in enumerate("ABCDEFGHIJKL")}
+MES_PUT = {c: i + 1 for i, c in enumerate("MNOPQRSTUVWX")}
 
 ATIVOS_PADRAO = [
     # Futuros & Índices
@@ -82,6 +92,42 @@ def carregar_ativos() -> list[str]:
         if tk and tk.isalnum() and 1 <= len(tk) <= 20 and tk not in ativos:
             ativos.append(tk)
     return ativos[:MAX_LOTE_QUOTES]
+
+
+def carregar_opcoes() -> list[dict[str, Any]]:
+    """Lê opcoes_ponte.txt no formato: ATIVO:CODIGO:STRIKE[:YYYY-MM-DD]
+    Exemplo: PETR4:PETRL420:42.00:2026-12-18
+    """
+    if not OPCOES_FILE.exists():
+        OPCOES_FILE.write_text(
+            "# Grade de Opções opcional (1 série por linha) -> formato:\n"
+            "# ATIVO:CODIGO_OPCAO:STRIKE:VENCIMENTO(opcional YYYY-MM-DD)\n"
+            "# Exemplo (descomente e ajuste para os códigos do mês atual):\n"
+            "# PETR4:PETRL420:42.00:2026-12-18\n"
+            "# VALE3:VALEL580:58.00:2026-12-18\n",
+            encoding="utf-8",
+        )
+        return []
+    out: list[dict[str, Any]] = []
+    for linha in OPCOES_FILE.read_text(encoding="utf-8").splitlines():
+        raw = linha.split("#", 1)[0].strip().upper()
+        if not raw:
+            continue
+        partes = [p.strip() for p in raw.split(":")]
+        if len(partes) < 3:
+            continue
+        ativo, cod, k_str = partes[0], partes[1], partes[2]
+        venc = partes[3] if len(partes) >= 4 else ""
+        k = to_float(k_str)
+        if not ativo or not cod or k is None or k <= 0:
+            continue
+        # Deduz tipo (C/P) e mês (1-12) pela 5ª letra do código B3
+        m_cod = re.match(r"^[A-Z]{4}([A-X])\d+", cod)
+        letra = m_cod.group(1) if m_cod else "A"
+        tipo = "P" if letra in MES_PUT else "C"
+        mes = MES_PUT.get(letra) or MES_CALL.get(letra) or datetime.now(TZ_BRT).month
+        out.append({"ativo": ativo, "c": cod, "t": tipo, "k": k, "m": mes, "v": venc})
+    return out
 
 
 class AuthSession:
@@ -192,13 +238,17 @@ class ProfitRTDReader:
     """Leitor RTD nativo via COM (rtdtrading.rtdserver) no Windows."""
 
     PROGIDS = ("rtdtrading.rtdserver", "ProfitRTD.RTDServer", "Nelogica.RTDServer")
-    CAMPOS = ("ULT", "VAR", "ABE", "MAX", "MIN", "FEC", "NEG", "DAT", "HOR")
+    CAMPOS_ATIVO = ("ULT", "VAR", "ABE", "MAX", "MIN", "FEC", "NEG", "VOL", "DAT", "HOR")
+    CAMPOS_OPCAO = ("ULT", "OCP", "OVD", "FEC", "NEG")
 
-    def __init__(self, ativos: list[str]) -> None:
+    def __init__(self, ativos: list[str], opcoes: list[dict[str, Any]]) -> None:
         self.ativos = ativos
+        self.opcoes = opcoes
         self.rtd = None
         self.topics: dict[int, tuple[str, str]] = {}
         self.dados: dict[str, dict[str, Any]] = {tk: {} for tk in ativos}
+        for op in opcoes:
+            self.dados.setdefault(op["c"], {})
         self._conectar()
 
     def _conectar(self) -> None:
@@ -228,11 +278,10 @@ class ProfitRTDReader:
                 f"Detalhe: {ultimo_erro}"
             )
 
-        # Assina cada tópico (ticker + campo)
         tid = 1
         for tk in self.ativos:
             sym = f"{tk}_B_0"
-            for campo in self.CAMPOS:
+            for campo in self.CAMPOS_ATIVO:
                 try:
                     val = self.rtd.ConnectData(tid, [sym, campo], True)
                     self.topics[tid] = (tk, campo)
@@ -241,14 +290,25 @@ class ProfitRTDReader:
                     tid += 1
                 except Exception:
                     pass
-        log(f"Assinados {len(self.ativos)} ativos ({len(self.topics)} tópicos RTD).")
+        for op in self.opcoes:
+            cod = op["c"]
+            sym = f"{cod}_B_0"
+            for campo in self.CAMPOS_OPCAO:
+                try:
+                    val = self.rtd.ConnectData(tid, [sym, campo], True)
+                    self.topics[tid] = (cod, campo)
+                    if val is not None:
+                        self.dados[cod][campo] = val
+                    tid += 1
+                except Exception:
+                    pass
+        log(f"Assinados {len(self.ativos)} ativos + {len(self.opcoes)} opções ({len(self.topics)} tópicos RTD).")
 
-    def ler_lote(self) -> list[dict[str, Any]]:
+    def atualizar_rtd(self) -> None:
         if self.rtd is None:
-            return []
+            return
         try:
             atualizacoes = self.rtd.RefreshData(0)
-            # RefreshData retorna (count, ((tid1, tid2, ...), (val1, val2, ...)))
             if isinstance(atualizacoes, tuple) and len(atualizacoes) == 2:
                 matriz = atualizacoes[1]
                 if isinstance(matriz, tuple) and len(matriz) == 2:
@@ -261,6 +321,8 @@ class ProfitRTDReader:
         except Exception:
             pass
 
+    def ler_lote(self) -> list[dict[str, Any]]:
+        self.atualizar_rtd()
         agora_brt = datetime.now(TZ_BRT)
         lote: list[dict[str, Any]] = []
         for tk in self.ativos:
@@ -281,6 +343,95 @@ class ProfitRTDReader:
                     item[k_out] = num
             lote.append(item)
         return lote
+
+    def ler_grade_opcoes(self) -> list[dict[str, Any]]:
+        if not self.opcoes:
+            return []
+        por_ativo: dict[str, list[dict[str, Any]]] = {}
+        for op in self.opcoes:
+            d = self.dados.get(op["c"]) or {}
+            u = to_float(d.get("ULT"))
+            b = to_float(d.get("OCP"))
+            a = to_float(d.get("OVD"))
+            f = to_float(d.get("FEC"))
+            n = to_float(d.get("NEG")) or 0
+            if u is None and b is None and a is None and f is None:
+                continue
+            item = {"c": op["c"], "t": op["t"], "k": op["k"], "m": op["m"], "n": int(n)}
+            if op["v"]:
+                item["v"] = op["v"]
+            if b is not None and b > 0:
+                item["b"] = b
+            if a is not None and a > 0:
+                item["a"] = a
+            if u is not None and u > 0:
+                item["u"] = u
+            if f is not None and f > 0:
+                item["f"] = f
+            por_ativo.setdefault(op["ativo"], []).append(item)
+
+        agora_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        grades: list[dict[str, Any]] = []
+        for ativo, series in por_ativo.items():
+            spot = to_float((self.dados.get(ativo) or {}).get("ULT"))
+            if not spot or spot <= 0:
+                continue
+            grades.append({"ativo": ativo, "spot": spot, "series": series, "updated_at": agora_iso})
+        return grades
+
+
+class FluxoTracker:
+    """Estima fluxo direcional (compra vs venda) a partir da variação de preço e volume RTD."""
+
+    def __init__(self) -> None:
+        self.estado: dict[str, dict[str, float]] = {}
+
+    def atualizar(self, leitor: ProfitRTDReader) -> None:
+        for tk in leitor.ativos:
+            d = leitor.dados.get(tk) or {}
+            ult = to_float(d.get("ULT"))
+            vol = to_float(d.get("VOL")) or 0.0
+            neg = to_float(d.get("NEG")) or 0.0
+            var = to_float(d.get("VAR")) or 0.0
+            if ult is None or ult <= 0:
+                continue
+            st = self.estado.get(tk)
+            if st is None:
+                self.estado[tk] = {"ult": ult, "vol": vol, "neg": neg, "var": var, "compra": 0.0, "venda": 0.0}
+                continue
+            dv = max(0.0, vol - st["vol"])
+            if dv > 0:
+                if ult > st["ult"]:
+                    st["compra"] += dv
+                elif ult < st["ult"]:
+                    st["venda"] += dv
+                else:
+                    st["compra"] += dv * 0.5
+                    st["venda"] += dv * 0.5
+            st["ult"], st["vol"], st["neg"], st["var"] = ult, vol, neg, var
+
+    def snapshot(self) -> list[dict[str, Any]]:
+        dia = datetime.now(TZ_BRT).strftime("%Y-%m-%d")
+        agora_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rows: list[dict[str, Any]] = []
+        for tk, st in self.estado.items():
+            if st["vol"] <= 0 and st["neg"] <= 0:
+                continue
+            rows.append(
+                {
+                    "dia": dia,
+                    "ativo": tk,
+                    "ult": round(st["ult"], 4),
+                    "var": round(st["var"], 2),
+                    "neg": int(st["neg"]),
+                    "vol": round(st["vol"], 2),
+                    "compra": round(st["compra"], 2),
+                    "venda": round(st["venda"], 2),
+                    "saldo": round(st["compra"] - st["venda"], 2),
+                    "updated_at": agora_iso,
+                }
+            )
+        return rows[:50]
 
 
 class CandleAggregator1m:
@@ -316,7 +467,6 @@ class CandleAggregator1m:
         itens = [self.atual[k] for k in list(self.sujos)[:MAX_LOTE_CANDLES] if k in self.atual]
         for k in list(self.sujos)[:MAX_LOTE_CANDLES]:
             self.sujos.discard(k)
-        # Mantém apenas últimos 5 minutos em memória
         corte = ((int(time.time()) // 60) - 5) * 60
         for k in [k for k in self.atual if k[1] < corte]:
             self.atual.pop(k, None)
@@ -358,24 +508,46 @@ def enviar_candles(auth: AuthSession, candles: list[dict[str, Any]]) -> tuple[bo
     return False, f"HTTP {r.status_code}: {r.text[:120]}"
 
 
+def enviar_records_d1(auth: AuthSession, colecao: str, registros: list[dict[str, Any]]) -> tuple[bool, str]:
+    if not registros:
+        return True, "0"
+    r = requests.post(
+        f"{CF_RECORDS_URL}/{colecao}",
+        headers={
+            "Authorization": f"Bearer {auth.token()}",
+            "Content-Type": "application/json",
+            "Prefer": "resolution=merge-duplicates",
+        },
+        json=registros[:50],
+        timeout=15,
+    )
+    if r.ok:
+        return True, f"{len(registros[:50])} registro(s) em {colecao}"
+    return False, f"HTTP {r.status_code}: {r.text[:120]}"
+
+
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1204)")
-    print("  Cotações ao vivo + Candles 1m (Replay) · Zero Supabase DB")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1205)")
+    print("  Cotações + Replay 1m + Fluxo + Grade de Opções (Zero SB)")
     print("============================================================\n")
 
     ativos = carregar_ativos()
     if not ativos:
         raise SystemExit("Nenhum ativo encontrado em ativos_ponte.txt.")
+    opcoes = carregar_opcoes()
 
     auth = AuthSession()
     auth.token()
 
-    leitor = ProfitRTDReader(ativos)
+    leitor = ProfitRTDReader(ativos, opcoes)
     agregador = CandleAggregator1m()
+    fluxo = FluxoTracker()
 
     ultimo_sent_at = 0
     ultimo_flush_candles = time.time()
+    ultimo_flush_fluxo = time.time()
+    ultimo_flush_opcoes = time.time()
     ciclos = 0
 
     log("Ponte ativa! Pressione Ctrl+C para encerrar.\n")
@@ -385,6 +557,7 @@ def main() -> None:
             cotacoes = leitor.ler_lote()
             if cotacoes:
                 agregador.atualizar(cotacoes)
+                fluxo.atualizar(leitor)
                 ok, ultimo_sent_at, info = enviar_quotes(auth, cotacoes, ultimo_sent_at)
                 ciclos += 1
                 if not ok or ciclos % 10 == 1:
@@ -394,12 +567,27 @@ def main() -> None:
                     log("Aguardando ticks do Profit RTD (verifique se o mercado/Profit RTD está ativo)…")
                 ciclos += 1
 
-            if time.time() - ultimo_flush_candles >= INTERVALO_CANDLES_S:
+            agora = time.time()
+            if agora - ultimo_flush_opcoes >= INTERVALO_OPCOES_S:
+                grades = leitor.ler_grade_opcoes()
+                if grades:
+                    ok_o, info_o = enviar_records_d1(auth, "opcoes_grade", grades)
+                    log(f"Opções D1: {info_o}" if ok_o else f"Opções D1 aviso: {info_o}")
+                ultimo_flush_opcoes = agora
+
+            if agora - ultimo_flush_fluxo >= INTERVALO_FLUXO_S:
+                f_rows = fluxo.snapshot()
+                if f_rows:
+                    ok_f, info_f = enviar_records_d1(auth, "fluxo_acoes", f_rows)
+                    log(f"Fluxo D1: {info_f}" if ok_f else f"Fluxo D1 aviso: {info_f}")
+                ultimo_flush_fluxo = agora
+
+            if agora - ultimo_flush_candles >= INTERVALO_CANDLES_S:
                 candles = agregador.drenar()
                 if candles:
                     ok_c, info_c = enviar_candles(auth, candles)
-                    log(f"Replay D1 Cloudflare: {info_c}" if ok_c else f"Replay D1 aviso: {info_c}")
-                ultimo_flush_candles = time.time()
+                    log(f"Replay D1: {info_c}" if ok_c else f"Replay D1 aviso: {info_c}")
+                ultimo_flush_candles = agora
         except KeyboardInterrupt:
             log("Ponte encerrada pelo usuário.")
             break
