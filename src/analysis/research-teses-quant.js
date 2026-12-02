@@ -481,8 +481,32 @@ function carteirasVirtuais(){
  ];
 }
 
-/* ---------- v1122: MODELOS QUANTITATIVOS (SAÚDE 0–5, PIOTROSKI 0–9, MAGIC FORMULA) ---------- */
-function avaliarQuantAcao(r){
+/* ---------- v1186: TRAVA DE CALENDÁRIO DE BALANÇOS (EARNINGS GAP) ---------- */
+function proximoBalancoDias(ticker,opts={}){
+ const tk=String(ticker||'').toUpperCase(),rz=raizCodigo(tk);
+ const nowMs=Number.isFinite(opts.nowMs)?opts.nowMs:Date.now();
+ const cal=opts.calendarioBalancos||root.DiarioCalendarioBalancos||null;
+ if(!cal)return {bloqueado:false,diasAteBalanco:null,dataBalanco:null};
+ let dataStr=null;
+ if(Array.isArray(cal)){
+  const hit=cal.find(x=>{
+   const t=String(x?.ticker||x?.codigo||'').toUpperCase();
+   return t===tk||(rz&&raizCodigo(t)===rz);
+  });
+  dataStr=hit?.data||hit?.date||hit?.divulgacao||null;
+ }else if(typeof cal==='object'){
+  dataStr=cal[tk]||cal[rz]||null;
+ }
+ if(!dataStr)return {bloqueado:false,diasAteBalanco:null,dataBalanco:null};
+ const dtMs=Date.parse(String(dataStr).length===10?dataStr+'T12:00:00Z':dataStr);
+ if(!Number.isFinite(dtMs))return {bloqueado:false,diasAteBalanco:null,dataBalanco:null};
+ const dias=Math.ceil((dtMs-nowMs)/86400000);
+ const janela=Number.isFinite(opts.janelaBalancoDias)?opts.janelaBalancoDias:5;
+ return {bloqueado:dias>=0&&dias<=janela,diasAteBalanco:dias,dataBalanco:String(dataStr).slice(0,10)};
+}
+
+/* ---------- v1122/v1186: MODELOS QUANTITATIVOS (SAÚDE 0–5, PIOTROSKI 0–9, MAGIC FORMULA, ACCRUALS & RS) ---------- */
+function avaliarQuantAcao(r,opts={}){
  const px=N(r?.preco??r?.price),pl=N(r?.pl),pvp=N(r?.pvp),ev=N(r?.ev_ebitda),dy=N(r?.dy);
  const roe=N(r?.roe),roic=N(r?.roic),ml=N(r?.margem_liquida??r?.margem_liq),fcf=N(r?.fcf_yield);
  const dl=N(r?.div_liq_ebitda??r?.dl_ebitda??r?.divida_ebitda),pay=N(r?.payout??r?.payout_implicito);
@@ -492,12 +516,27 @@ function avaliarQuantAcao(r){
  const margem=justo>0&&px>0?((justo/px)-1)*100:null;
  const banco=ehBanco(r);
 
+ // v1186: Qualidade de caixa (Accruals: FCF Yield vs Earnings Yield), idade do balanço e Força Relativa (RS)
+ const eyPL=pl!==null&&pl>0?(100/pl):null;
+ let conversaoCaixa=null,qualidadeCaixa='neutra';
+ if(!banco&&fcf!==null&&eyPL!==null&&eyPL>0){
+  conversaoCaixa=R(fcf/eyPL,2);
+  if(conversaoCaixa>=0.8)qualidadeCaixa='alta';
+  else if(conversaoCaixa<0.35||fcf<0)qualidadeCaixa='baixa';
+ }
+ const balRaw=r?.balanco||r?.data_competencia_balanco||r?.fundamentais_em||null;
+ const nowMs=Number.isFinite(opts?.nowMs)?opts.nowMs:Date.now();
+ const balMs=balRaw?Date.parse(String(balRaw).length===10?balRaw+'T12:00:00Z':balRaw):NaN;
+ const balancoDias=Number.isFinite(balMs)?Math.max(0,Math.floor((nowMs-balMs)/86400000)):null;
+ const balancoDefasado=balancoDias!==null&&balancoDias>120;
+ const rsIndicePct=N(r?.rs_ibov??r?.rsIndicePct)??(opts?.momIndice!=null&&mom!==null?R(mom-opts.momIndice,1):null);
+
  // 1. Piotroski Proxy / Qualidade Operacional (0 a 9)
  let fscore=0;
  if(pl!==null&&pl>0)fscore++;
  if(roe!==null&&roe>=12)fscore++;
  if((banco&&roe!==null&&roe>=15)||(roic!==null&&roic>=10))fscore++;
- if(fcf!==null&&fcf>=4)fscore++;
+ if(fcf!==null&&fcf>=4&&qualidadeCaixa!=='baixa')fscore++;
  if(ml!==null&&ml>=8)fscore++;
  if(banco||(dl!==null&&dl<=2.5))fscore++;
  if((g1!==null&&g1>0)||(cagr3!==null&&cagr3>0))fscore++;
@@ -522,13 +561,16 @@ function avaliarQuantAcao(r){
  const reguaDura=SI?.sectorRiskAssessment?SI.sectorRiskAssessment(r,root.DiarioMacroFiscal||{}):null;
  const prof=reguaDura?.profile||null;
 
- // 4. Score Mensal Composto (0 a 100) com ajuste pelo risco estrutural do setor
+ // 4. Score Mensal Composto (0 a 100) com ajuste setorial, accruals, balanço e força relativa
  const sBase=normNota100(r)??50;
  const sVal=margem!==null?clamp(50+margem*1.1,0,100):(pVal*20);
  const sMom=clamp(50+(mom??0)*0.7+(mm200!==null&&mm200>0?8:0),0,100);
  const penSetor=prof?Number(prof.penalidadeScore||0):0;
  const penTrap=reguaDura?.valueTrap?.risco==='alto'?-15:reguaDura?.valueTrap?.risco==='moderado'?-5:0;
- const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap,0,100),1);
+ const ajCaixa=qualidadeCaixa==='alta'?2:qualidadeCaixa==='baixa'?-4:0;
+ const ajBal=balancoDefasado?-2:0;
+ const ajRs=rsIndicePct!==null?(rsIndicePct>=8?2:rsIndicePct<=-12?-2:0):0;
+ const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap+ajCaixa+ajBal+ajRs,0,100),1);
 
  // 5. Justificativa objetiva em 1 linha (zero adjetivo sem número)
  const tags=[];
@@ -541,6 +583,9 @@ function avaliarQuantAcao(r){
  if(peg!==null&&peg>0&&peg<2.5)tags.push('PEG '+fmt(peg,2));
  if(margem!==null&&margem>0)tags.push('Margem +'+fmt(margem,0)+'%');
  if(dy!==null&&dy>=5)tags.push('DY '+fmt(dy,1)+'%');
+ if(qualidadeCaixa==='baixa')tags.push('Accrual elevado');
+ if(balancoDefasado)tags.push('Balanço >120d');
+ if(rsIndicePct!==null&&rsIndicePct>=5)tags.push('RS +'+fmt(rsIndicePct,0)+'%');
  if(prof&&prof.riscoNivel>=3)tags.push(prof.riscoRotulo);
  if(reguaDura?.valueTrap?.risco==='alto')tags.push('Alerta Value Trap');
 
@@ -569,6 +614,7 @@ function avaliarQuantAcao(r){
   minFScoreSetor:prof?.minFScore??5,exigeFcfPositivo:!!prof?.exigeFcfPositivo,
   vereditoReguaDura:reguaDura?.vereditoReguaDura||'aprovado',
   valueTrapRisco:reguaDura?.valueTrap?.risco||'baixo',
+  conversaoCaixa,qualidadeCaixa,balancoDias,balancoDefasado,rsIndicePct,
   preco:R(px,2),justo:R(justo,2),margem:R(margem,1),
   liquidez:N(r?.liquidez??r?.liquidez_diaria_brl)||0,
   pl:R(pl,1),ev:R(ev,1),roe:R(roe,1),roic:R(roic,1),fcf:R(fcf,1),dy:R(dy,1),dl:R(dl,2),
@@ -850,12 +896,19 @@ function syncSwingOportunidades(rows,opts={}){
   if(px>0)monitorWithQuote(t.ticker,{c:px,h:px,l:px,o:px});
  }
 
- const cands=dedupPorRaiz(rows.map(avaliarQuantAcao)).filter(a=>
+ const candsBruto=dedupPorRaiz(rows.map(r=>avaliarQuantAcao(r,opts))).filter(a=>
   a.ticker&&a.preco>0&&a.liquidez>=3e6&&a.saude5>=2.9&&
   a.mm200!==null&&a.mm200>0&&a.mm200<22&&
   a.mom!==null&&a.mom>=4&&
   (a.rsi===null||(a.rsi>=40&&a.rsi<=68))
- ).sort((a,b)=>b.scoreMensal-a.scoreMensal).slice(0,8);
+ ).sort((a,b)=>b.scoreMensal-a.scoreMensal);
+ let bloqueadasBalanco=0;
+ const cands=[];
+ for(const a of candsBruto){
+  if(proximoBalancoDias(a.ticker,opts).bloqueado){bloqueadasBalanco++;continue;}
+  cands.push(a);
+  if(cands.length>=8)break;
+ }
 
  const tecs2=lsGet(K.TEC,[]),fwds2=lsGet(K.FWD,[]);
  const raizesAtivas=new Set(tecs2.filter(t=>t.status==='ativa').map(t=>raizCodigo(t.ticker)));
@@ -892,7 +945,7 @@ function syncSwingOportunidades(rows,opts={}){
   lsSet(K.TEC,tecs2.slice(0,250));
   lsSet(K.FWD,fwds2.slice(0,400));
  }
- return {criadas};
+ return {criadas,bloqueadasBalanco};
 }
 
 /* ---------- v1148: CARTEIRA & RADAR DE OPÇÕES (PUXA GRADE REAL DO PROFIT OPG.rows + FALLBACK) ---------- */
@@ -1008,9 +1061,9 @@ function syncRadarOpcoes(rows,opts={}){
   }
  }
 
- // 2) Selecionar oportunidades únicas por raiz (prioriza papéis presentes na grade do Profit!)
- const elegiveis=dedupPorRaiz(rows.map(avaliarQuantAcao)).filter(a=>
-  a.preco>=5&&(opgMap.has(a.ticker)||OPCOES_LIQUIDAS.has(a.ticker)||a.liquidez>=15e6)&&a.saude5>=2.4
+ // 2) Selecionar oportunidades únicas por raiz (prioriza papéis presentes na grade do Profit e bloqueia semana de balanço)
+ const elegiveis=dedupPorRaiz(rows.map(r=>avaliarQuantAcao(r,opts))).filter(a=>
+  a.preco>=5&&(opgMap.has(a.ticker)||OPCOES_LIQUIDAS.has(a.ticker)||a.liquidez>=15e6)&&a.saude5>=2.4&&!proximoBalancoDias(a.ticker,opts).bloqueado
  );
  const rankComProfit=(a,b)=>((opgMap.has(b.ticker)?15:0)+b.scoreMensal)-((opgMap.has(a.ticker)?15:0)+a.scoreMensal);
  const nAltas=regime.codigo==='defensivo'?2:4;
@@ -2318,13 +2371,13 @@ if(typeof document!=='undefined'){
 }
 
 const api=Object.freeze({
- VERSION:'v1184',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
+ VERSION:'v1186',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
  classificarDuplaConfluencia,calcularMetricasForward,resumoPorEstrategia,
  rankingEstrategias,carteirasVirtuais,renderCentralTeses,renderEstudioJornal,listarOportunidadesPorEstrategia,
  avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
  rebalancearCarteiraFiis,rebalancearCarteiraEtfs,rebalancearCarteiraUS,
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
- cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,
+ cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
  simularAporte,carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub
 });
