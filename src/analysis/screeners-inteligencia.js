@@ -629,6 +629,67 @@
   };
  }
 
+ /* ---------- v1185: VALUATION DINÂMICO (KE PELA SELIC/JURO REAL + JUSTIFIED P/B BANCOS) ---------- */
+ function dynamicValuationBR(row={},macro={},sectorStats={}){
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const fin=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null};
+  const preco=finitePositive(row.preco_referencia??row.preco);
+  const pl=finitePositive(row.pl),pvp=finitePositive(row.pvp);
+  const dy=fin(row.dividend_yield??row.dy),roe=fin(row.roe),ev=finitePositive(row.ev_ebitda);
+  const prof=sectorProfile(row);
+  const selic=clamp(fin(macro?.brasil?.selic_meta?.valor)??14.25,6,22);
+  const ipca=clamp(fin(macro?.brasil?.ipca_12m?.valor)??4.8,1,15);
+  const juroReal=clamp(fin(macro?.brasil?.juro_real_expost)??(selic-ipca),2,12);
+  const keRealPct=Number(clamp(juroReal+4.5,8.5,16).toFixed(2));
+  const keNominalPct=Number(clamp(selic+3.5,11.5,22).toFixed(2));
+  const yieldBazin=clamp((juroReal+1.5)/100,0.06,0.11);
+  const gordonG=0.04;
+  const gordonKe=Math.max(keNominalPct/100,gordonG+0.04);
+
+  const lpa=preco&&pl?preco/pl:finitePositive(row.lpa);
+  const vpa=preco&&pvp?preco/pvp:finitePositive(row.vpa);
+  const dpa=preco&&dy&&dy>0?preco*dy/100:finitePositive(row.dpa_12m);
+
+  const graham=lpa&&vpa?Math.sqrt(22.5*lpa*vpa):null;
+  const bazinDin=dpa?dpa/yieldBazin:null;
+  const gordonDin=dpa?dpa*(1+gordonG)/(gordonKe-gordonG):null;
+
+  let justifiedPB=null,precoJustoPB=null;
+  if(prof.id==='bancos_seguros'&&roe!==null&&vpa){
+   const roeDec=roe/100,gBank=0.05,keBank=Math.max(keNominalPct/100,gBank+0.04);
+   if(roeDec>gBank){
+    justifiedPB=Number(clamp((roeDec-gBank)/(keBank-gBank),0.35,3.5).toFixed(2));
+    precoJustoPB=vpa*justifiedPB;
+   }
+  }
+
+  let met=[];
+  let metodoLabel='Graham + Bazin/Gordon Dinâmico';
+  if(prof.id==='bancos_seguros'){
+   met=[precoJustoPB,bazinDin,gordonDin].filter(x=>x!=null&&Number.isFinite(x)&&x>0);
+   metodoLabel='Justified P/B + Dividendos (Ke '+keNominalPct.toFixed(1)+'%)';
+  }else if(prof.id==='varejo_consumo_ciclico'||prof.id==='construcao_aereas_educacao'||prof.id==='tech_software'){
+   met=[graham].filter(x=>x!=null&&Number.isFinite(x)&&x>0);
+   metodoLabel='Graham (sem dividendos)';
+  }else if(prof.id==='commodities_ciclicas'){
+   met=[graham,bazinDin].filter(x=>x!=null&&Number.isFinite(x)&&x>0);
+   metodoLabel='Graham + Bazin Dinâmico ('+(yieldBazin*100).toFixed(1)+'%)';
+  }else{
+   met=[graham,bazinDin,gordonDin].filter(x=>x!=null&&Number.isFinite(x)&&x>0);
+   metodoLabel='Graham + Bazin/Gordon (Ke '+keNominalPct.toFixed(1)+'%)';
+  }
+  const justo=met.length?met.reduce((a,b)=>a+b,0)/met.length:null;
+  const medPL=finitePositive(sectorStats?.medPL),medEV=finitePositive(sectorStats?.medEV);
+  const relativoPLPct=pl&&medPL?Number((((pl/medPL)-1)*100).toFixed(1)):null;
+  const relativoEVPct=ev&&medEV?Number((((ev/medEV)-1)*100).toFixed(1)):null;
+
+  return {
+   keNominalPct,keRealPct,yieldBazinPct:Number((yieldBazin*100).toFixed(2)),
+   graham,bazinDin,gordonDin,justifiedPB,precoJustoPB,justo,
+   relativoPLPct,relativoEVPct,metodoLabel
+  };
+ }
+
  function methodology(m){return (weights[m==='US'?'US':'BR']).map(g=>g.name+' '+g.weight+'%').join(' • ')}
- return Object.freeze({diagnostics,qualityFlags,methodology,weights,financeWeights,financialSubtype,groupsFor,definitions:defs,calculate:item,valuationBR,precoTeto:(lucro,payout,acoes,y)=>{const l=finitePositive(lucro),p=pctRatio(payout),a=finitePositive(acoes),r=finitePositive(y);return l!==null&&p!==null&&p>0&&a!==null&&r!==null?l*p/a/r:null},dividendYears,auditLineage,blendValuationBR,auditValuationEvidenceBR,reconcileValuationBR,SECTOR_PROFILES,sectorProfile,sectorRiskAssessment,version:'v2.3-setor'});
+ return Object.freeze({diagnostics,qualityFlags,methodology,weights,financeWeights,financialSubtype,groupsFor,definitions:defs,calculate:item,valuationBR,dynamicValuationBR,precoTeto:(lucro,payout,acoes,y)=>{const l=finitePositive(lucro),p=pctRatio(payout),a=finitePositive(acoes),r=finitePositive(y);return l!==null&&p!==null&&p>0&&a!==null&&r!==null?l*p/a/r:null},dividendYears,auditLineage,blendValuationBR,auditValuationEvidenceBR,reconcileValuationBR,SECTOR_PROFILES,sectorProfile,sectorRiskAssessment,version:'v2.4-valdin'});
 });
