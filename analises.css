@@ -717,3 +717,17 @@ html[data-v427-tema=claro] .ev-body b{color:#1C1917}
 .an-duelo-go{min-height:44px;padding:0 18px}
 .an-duelo-pend{display:grid;gap:4px}
 @media(max-width:767px){.an-duelo-form{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr)}.an-duelo-go{grid-column:1/-1;width:100%}}
+
+/* v1195 — Corrige override global de estilo-v560.css que esmagava cards do Radar em 32px no mobile */
+html:root body.mkt549 #app #ap-root .ap-lista > .ap-chips{
+  display:grid!important;grid-template-columns:repeat(auto-fill,minmax(145px,1fr))!important;
+  flex-wrap:wrap!important;overflow-x:visible!important;gap:8px!important;padding:2px 0!important;
+}
+html:root body.mkt549 #app #ap-root .ap-lista > .ap-chips > button{
+  height:auto!important;min-height:66px!important;padding:9px 11px!important;
+  border-radius:10px!important;white-space:normal!important;line-height:1.35!important;
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:2px!important;
+}
+html:root body.mkt549 #app #ap-root .ap-lista > .ap-chips > button small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:900px){#ap-root .ap-presets-desk{display:none!important}}
+

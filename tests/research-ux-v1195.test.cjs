@@ -1,0 +1,48 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+test('v1195: subnav usa div[role="navigation"], consolida abas (sem EUA duplicado, Carteiras) e permite fechar guia (?)', () => {
+  const src = read('src/analysis/analises.js');
+  assert.match(src, /<div class="an-subs an830-bar" role="navigation"/);
+  assert.doesNotMatch(src, /<nav class="an-subs/);
+  assert.match(src, /bt\('teses','Carteiras'/);
+  assert.doesNotMatch(src, /bt\('us','EUA'/);
+  assert.match(src, /prevScreenTab/);
+  assert.match(src, /voltar_guia/);
+  assert.match(src, /tela==='guia'\?'✕':'\?'/);
+});
+
+test('v1195: viewGuia possui botao Fechar guia e viewRank integra Acoes EUA, remove Screener/PDF e Profit FECHADO', () => {
+  const src = read('src/analysis/analises-plus.js');
+  assert.match(src, /data-an-sub="voltar_guia"/);
+  assert.match(src, /Fechar guia/);
+  assert.match(src, /data-ap-ranktipo="us">Ações EUA<\/button>/);
+  assert.match(src, /const PRESETS_US=/);
+  assert.match(src, /function viewUsRank\(\)/);
+  assert.match(src, /if\(st\.rankTipo==='us'\)return viewUsRank\(\);/);
+  assert.match(src, /<div class="ap-presets-desk">/);
+  assert.doesNotMatch(src, /Screener \/ PDF/);
+  assert.doesNotMatch(src, /<span class="ap-tag">Profit · FECHADO<\/span>/);
+});
+
+test('v1195: Radar incorpora Dispersao Quantitativa B3 e remove botao debug e emojis', () => {
+  const src = read('src/analysis/analises-plus.js');
+  assert.match(src, /Dispersão Quantitativa B3/);
+  assert.match(src, /DiarioScreenersGrafico\?\.plot/);
+  assert.match(src, /'scrZoom' in ds/);
+  assert.match(src, /'scrChart' in t\.dataset/);
+  assert.doesNotMatch(src, /Copiar tickers sem cotação/);
+  assert.doesNotMatch(src, /🏢 Radar de FIIs/);
+});
+
+test('v1195: analises.css corrige altura dos cards do Radar no mobile e oculta presets duplicados em Filtros', () => {
+  const css = read('analises.css');
+  assert.match(css, /\.ap-lista\s*>\s*\.ap-chips\s*>\s*button/);
+  assert.match(css, /height:\s*auto\s*!important/);
+  assert.match(css, /\.ap-presets-desk\s*\{\s*display:\s*none\s*!important/);
+});
