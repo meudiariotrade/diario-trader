@@ -290,7 +290,7 @@ def descobrir_opcoes_automatico(manuais: list[dict[str, Any]]) -> list[dict[str,
             cache = json.loads(OPCOES_AUTO_CACHE.read_text(encoding="utf-8"))
             if (
                 isinstance(cache, dict)
-                and int(cache.get("ver") or 0) >= 1216
+                and int(cache.get("ver") or 0) >= 1218
                 and time.time() - float(cache.get("ts") or 0) < OPCOES_CACHE_TTL_S
             ):
                 rows_c = cache.get("opcoes")
@@ -673,33 +673,37 @@ class ProfitRTDReader:
         import comtypes.client
 
         unwrap = getattr(self, "_unwrap_com", lambda x: x)
-        vencs = _proximos_vencimentos_b3(datetime.now(TZ_BRT), qtd=2)
+        vencs = _proximos_vencimentos_b3(datetime.now(TZ_BRT), qtd=3)
         ja_tem = {op["c"] for op in self.opcoes}
         candidatos: list[dict[str, Any]] = []
         vistos_cand: set[str] = set()
 
-        gigantes_div = {"PETR4", "VALE3", "ITUB4", "BBAS3", "BBDC4", "BOVA11"}
+        gigantes_div = {
+            "PETR4", "VALE3", "ITUB4", "BBAS3", "BBDC4", "BOVA11",
+            "PRIO3", "ABEV3", "B3SA3", "WEGE3", "ELET3", "RENT3",
+            "SUZB3", "GGBR4", "EMBR3", "MGLU3",
+        }
         for ativo in OPCOES_ATIVOS_BASE:
             spot = to_float((self.dados.get(ativo) or {}).get("ULT")) or to_float((self.dados.get(ativo) or {}).get("FEC"))
             if not spot or spot <= 0:
                 continue
             raiz = ativo[:4]
-            if ativo in gigantes_div and 10 <= spot <= 90:
-                # Varredura fina (0.1 = todos os códigos de 3 dígitos em ±7% do spot) para pegar séries ajustadas por dividendos (ex: PETRL414, PETRL419)
-                k_min = max(1.0, spot * 0.93)
-                k_max = spot * 1.07
+            if ativo in gigantes_div and 5 <= spot <= 95:
+                # Varredura fina (passo 0.1 = todos os códigos de 3 dígitos em ±12% do spot) para grade completa + dividendos
+                k_min = max(1.0, spot * 0.88)
+                k_max = spot * 1.12
                 strikes = [round(x / 10.0, 2) for x in range(int(round(k_min * 10)), int(round(k_max * 10)) + 1)]
             else:
-                if spot < 12:
+                if spot < 15:
+                    passo = 0.25
+                elif spot < 60:
                     passo = 0.5
-                elif spot < 55:
-                    passo = 1.0
                 elif spot < 120:
-                    passo = 2.0
+                    passo = 1.0
                 else:
-                    passo = 2.5
-                k_min = max(passo, spot * 0.88)
-                k_max = spot * 1.12
+                    passo = 2.0
+                k_min = max(passo, spot * 0.85)
+                k_max = spot * 1.15
                 strikes = []
                 k_cur = round(round(k_min / passo) * passo, 2)
                 while k_cur <= k_max + 1e-6:
@@ -789,7 +793,7 @@ class ProfitRTDReader:
             ativos_ok = sorted({op["ativo"] for op in encontradas})
             try:
                 OPCOES_AUTO_CACHE.write_text(
-                    json.dumps({"ver": 1216, "ts": time.time(), "opcoes": self.opcoes}, ensure_ascii=False),
+                    json.dumps({"ver": 1218, "ts": time.time(), "opcoes": self.opcoes}, ensure_ascii=False),
                     encoding="utf-8",
                 )
             except Exception:
@@ -1513,8 +1517,8 @@ def _garantir_instancia_unica() -> None:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1216)")
-    print("  250 Ativos + 24 Opções (PETR4/Dividendos + IVP/CAB) + Lock")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1218)")
+    print("  250 Ativos + 24 Opções (3 Vencimentos + Grade Completa)")
     print("============================================================\n")
 
     _garantir_instancia_unica()
