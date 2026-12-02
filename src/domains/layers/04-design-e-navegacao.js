@@ -4257,8 +4257,23 @@ try {
               (n) =>
                 a.filter((i) => i.mes === n && Math.abs(i.liquido) >= 2e5)
                   .length >= 3,
-            ) || s[0],
-          c = g(),
+            ) || s[0];
+        // v1193: expõe cache somente leitura de Insiders (CVM 44) para o Research (zero fetch extra)
+        try {
+          const porTicker = {};
+          a.filter((n) => n.mes === o).forEach((n) => {
+            String(n.tickers || "").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean).forEach((tk) => {
+              const cur = porTicker[tk] || { ticker: tk, mes: o, compras: 0, vendas: 0, liquido: 0, cargos: [] };
+              cur.compras += Number(n.compras || 0);
+              cur.vendas += Number(n.vendas || 0);
+              cur.liquido += Number(n.liquido || 0);
+              if (n.cargo && !cur.cargos.includes(n.cargo)) cur.cargos.push(n.cargo);
+              porTicker[tk] = cur;
+            });
+          });
+          window.DiarioInsidersCache = { mes: o, porTicker, atualizadoEm: Date.now() };
+        } catch {}
+        const c = g(),
           d = a
             .filter((n) => n.mes === o && Math.abs(n.liquido) >= 2e5)
             .sort(

@@ -73,12 +73,37 @@ async function yahooUlt(sym) {
   return null;
 }
 
+async function tesouroNtnbReal() {
+  try {
+    const r = await fetch('https://www.tesourodireto.com.br/json/br/com/b3/tesourodireto/service/api/treasurybondsinfo.json', {
+      headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const list = j?.response?.TrsrBdTradgList || [];
+    const ipcas = list
+      .map((x) => x?.TrsrBd)
+      .filter((b) => b && /IPCA\+/i.test(b.nm || '') && Number(b.anulInvstmtRate) > 0)
+      .sort((a, b) => String(a.mtrtyDt || '').localeCompare(String(b.mtrtyDt || '')));
+    if (!ipcas.length) return null;
+    const alvo = ipcas[Math.floor(ipcas.length / 2)] || ipcas[0];
+    return {
+      valor: +Number(alvo.anulInvstmtRate).toFixed(2),
+      titulo: String(alvo.nm || 'Tesouro IPCA+'),
+      data: new Date().toLocaleDateString('pt-BR'),
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function main() {
   let prev = {};
   try { if (fs.existsSync(OUT)) prev = JSON.parse(fs.readFileSync(OUT, 'utf8')) || {}; } catch {}
   const pb = prev.brasil || {};
 
-  const [selic, ipca12, ipcaMes, pnad, ibcBr, igpm12, ptax, divBruta, divLiq, reservas, tnx, dxy] = await Promise.all([
+  const [selic, ipca12, ipcaMes, pnad, ibcBr, igpm12, ptax, divBruta, divLiq, reservas, ntnbReal, tnx, dxy] = await Promise.all([
     bcbUlt(432).catch(() => null),
     bcbUlt(13522).catch(() => null),
     bcbUlt(433).catch(() => null),
@@ -89,6 +114,7 @@ async function main() {
     bcbUlt(13762).catch(() => null),
     bcbUlt(4513).catch(() => null),
     bcbUlt(3546).catch(() => null),
+    tesouroNtnbReal().catch(() => null),
     yahooUlt('^TNX').catch(() => null),
     yahooUlt('DX-Y.NYB').catch(() => null),
   ]);
@@ -103,7 +129,7 @@ async function main() {
   const payload = {
     versao: 2,
     gerado_em: new Date().toISOString(),
-    fonte: 'Banco Central do Brasil (SGS oficial) · Yahoo Finance (^TNX / DXY) · Referência FMI (WEO)',
+    fonte: 'Banco Central do Brasil (SGS oficial) · Tesouro Direto (NTN-B) · Yahoo Finance (^TNX / DXY) · Referência FMI (WEO)',
     brasil: {
       selic_meta: selicF,
       ipca_12m: ipca12F,
@@ -112,6 +138,7 @@ async function main() {
       ibc_br_12m: ibcBr || pb.ibc_br_12m || null,
       igpm_12m: igpm12 || pb.igpm_12m || null,
       dolar_ptax: ptax || pb.dolar_ptax || null,
+      ntnb_real: ntnbReal || pb.ntnb_real || null,
       juro_real_expost: juroReal,
       divida_bruta_pib: divBruta || pb.divida_bruta_pib || null,
       divida_liquida_pib: divLiq || pb.divida_liquida_pib || null,

@@ -639,7 +639,8 @@
   const prof=sectorProfile(row);
   const selic=clamp(fin(macro?.brasil?.selic_meta?.valor)??14.25,6,22);
   const ipca=clamp(fin(macro?.brasil?.ipca_12m?.valor)??4.8,1,15);
-  const juroReal=clamp(fin(macro?.brasil?.juro_real_expost)??(selic-ipca),2,12);
+  const ntnbReal=fin(macro?.brasil?.ntnb_real?.valor??macro?.brasil?.ntnb_real);
+  const juroReal=clamp(ntnbReal??fin(macro?.brasil?.juro_real_expost)??(selic-ipca),2,12);
   const keRealPct=Number(clamp(juroReal+4.5,8.5,16).toFixed(2));
   const keNominalPct=Number(clamp(selic+3.5,11.5,22).toFixed(2));
   const yieldBazin=clamp((juroReal+1.5)/100,0.06,0.11);

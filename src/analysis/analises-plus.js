@@ -1078,6 +1078,11 @@ function avaliarAtivo(tk){
    if(r.dy>0){gFatos.push('DY '+pct(r.dy));if(r.dy>=6)gPts+=1}
    if(mg!=null){gFatos.push((mg>=0?'Margem +':'Acima do justo ')+fmt(Math.abs(mg),0)+'%');gPts+=mg>=minMg?1:mg<-20?-1:0}
    if(r.div_liq_ebitda!=null&&limDiv!=null){gFatos.push('DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x (teto '+fmt(limDiv,1)+'x)');if(r.div_liq_ebitda>limDiv)gPts-=2}
+   const ins=w.DiarioInsidersCache?.porTicker?.[r.ticker]||null;
+   if(ins&&Math.abs(ins.liquido)>=1e6){
+    gFatos.push('Insiders CVM ('+ins.mes+'): '+(ins.liquido>0?'compra líquida ':'venda líquida ')+cmp(Math.abs(ins.liquido)));
+    if(ins.liquido>=1e6)gPts+=1;
+   }
    const gVer=rg?.vereditoReguaDura==='reprovado'?'Cautela':gPts>=3?'Favorável':gPts<=0?'Cautela':'Neutro';
    let lPts=0;const lFatos=[];
    if(r.mm200!=null){lFatos.push('MM200 '+sinal(r.mm200,1));lPts+=r.mm200>0&&r.mm200<25?1:r.mm200<=-8||r.mm200>=30?-1:0}
@@ -1085,6 +1090,7 @@ function avaliarAtivo(tk){
    if(r.rsi!=null){lFatos.push('RSI '+fmt(r.rsi,0));lPts+=r.rsi>=45&&r.rsi<=68?1:r.rsi>=72||r.rsi<=30?-1:0}
    const lVer=lPts>=2?'Favorável':lPts<=-1?'Cautela':'Neutro';
    const riscos=[];
+   if(ins&&ins.liquido<=-2e6)riscos.push('Venda líquida relevante de insiders (CVM 44 · '+ins.mes+'): '+cmp(Math.abs(ins.liquido))+' — checar motivação.');
    if(rg?.valueTrap?.risco==='alto')riscos.push('Alerta Value Trap: '+rg.valueTrap.sinais.slice(0,2).join('; ')+'.');
    else if(rg?.valueTrap?.risco==='moderado')riscos.push('Atenção Value Trap: '+rg.valueTrap.sinais.slice(0,2).join('; ')+'.');
    if(rg?.flags?.length)for(const fl of rg.flags.slice(0,2))riscos.push(fl);

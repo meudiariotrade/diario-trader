@@ -570,7 +570,10 @@ function avaliarQuantAcao(r,opts={}){
  const ajCaixa=qualidadeCaixa==='alta'?2:qualidadeCaixa==='baixa'?-4:0;
  const ajBal=balancoDefasado?-2:0;
  const ajRs=rsIndicePct!==null?(rsIndicePct>=8?2:rsIndicePct<=-12?-2:0):0;
- const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap+ajCaixa+ajBal+ajRs,0,100),1);
+ const tkUp=String(r?.ticker||'').toUpperCase();
+ const insCvm=opts?.insidersCache?.porTicker?.[tkUp]??root.DiarioInsidersCache?.porTicker?.[tkUp]??null;
+ const ajIns=insCvm?(insCvm.liquido>=1e6?3:insCvm.liquido<=-2e6?-3:0):0;
+ const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap+ajCaixa+ajBal+ajRs+ajIns,0,100),1);
 
  // 5. Justificativa objetiva em 1 linha (zero adjetivo sem número)
  const tags=[];
@@ -583,6 +586,8 @@ function avaliarQuantAcao(r,opts={}){
  if(peg!==null&&peg>0&&peg<2.5)tags.push('PEG '+fmt(peg,2));
  if(margem!==null&&margem>0)tags.push('Margem +'+fmt(margem,0)+'%');
  if(dy!==null&&dy>=5)tags.push('DY '+fmt(dy,1)+'%');
+ if(insCvm&&insCvm.liquido>=1e6)tags.push('Insider compra (CVM)');
+ else if(insCvm&&insCvm.liquido<=-2e6)tags.push('Insider venda (CVM)');
  if(qualidadeCaixa==='baixa')tags.push('Accrual elevado');
  if(balancoDefasado)tags.push('Balanço >120d');
  if(rsIndicePct!==null&&rsIndicePct>=5)tags.push('RS +'+fmt(rsIndicePct,0)+'%');
@@ -1607,14 +1612,36 @@ function analisarExposicaoFatores(posicoes,pesosMap=null){
   }
  };
 }
+function atribuicaoPerformance(posicoes){
+ const list=Array.isArray(posicoes)?posicoes:[];
+ if(!list.length)return {retornoTotalPct:0,porSetor:[]};
+ const n=list.length;
+ const mapa=new Map();
+ let total=0;
+ for(const p of list){
+  const set=String(p.setor||'Outros');
+  const ret=N(p.retornoTotalPct??p.retornoPct)||0;
+  const contrib=ret/n;
+  total+=contrib;
+  const cur=mapa.get(set)||{setor:set,qtd:0,pesoPct:0,contribuicaoPp:0};
+  cur.qtd++;cur.pesoPct+=100/n;cur.contribuicaoPp+=contrib;
+  mapa.set(set,cur);
+ }
+ const porSetor=[...mapa.values()].map(x=>({
+  setor:x.setor,qtd:x.qtd,pesoPct:R(x.pesoPct,1),contribuicaoPp:R(x.contribuicaoPp,2)
+ })).sort((a,b)=>b.contribuicaoPp-a.contribuicaoPp);
+ return {retornoTotalPct:R(total,2),porSetor};
+}
 function renderBlocoFatoresStress(posicoes){
  if(!Array.isArray(posicoes)||!posicoes.length)return '';
  const ex=analisarExposicaoFatores(posicoes);
+ const at=atribuicaoPerformance(posicoes);
  const itens=Object.entries(ex.fatores).map(([k,v])=>'<div class="rtq-kpi"><span>'+E(ex.rotulos[k])+'</span><b>'+fmt(v,1)+'%</b></div>').join('');
  const st=ex.stress;
  const stHtml='<div class="rtq-meta" style="margin-top:6px"><b>Stress Test estimado:</b> DI +100 bps: <b>'+(st.di_mais_100bps>=0?'+':'')+fmt(st.di_mais_100bps,2)+'%</b> · Dólar +10%: <b>'+(st.dolar_mais_10pct>=0?'+':'')+fmt(st.dolar_mais_10pct,2)+'%</b> · IBOV -10%: <b>'+fmt(st.ibov_menos_10pct,2)+'%</b></div>';
+ const atHtml=at.porSetor.length?'<div class="rtq-meta" style="margin-top:4px"><b>Atribuição por setor:</b> '+at.porSetor.slice(0,5).map(x=>E(x.setor)+' '+(x.contribuicaoPp>=0?'+':'')+fmt(x.contribuicaoPp,2)+'pp').join(' · ')+'</div>':'';
  const alHtml=ex.alertas.length?'<div class="rtq-meta" style="margin-top:4px;color:var(--warn,#d97706)">'+ex.alertas.map(a=>E(a)).join(' · ')+'</div>':'';
- return '<div class="rtq-bench-box" style="margin-top:10px"><div class="rtq-bench-hd"><b>Exposição por Fator Macro &amp; Stress Test</b><span>Carteira Mensal</span></div><div class="rtq-kpis" style="margin-top:6px">'+itens+'</div>'+stHtml+alHtml+'</div>';
+ return '<div class="rtq-bench-box" style="margin-top:10px"><div class="rtq-bench-hd"><b>Exposição por Fator Macro, Atribuição &amp; Stress Test</b><span>Carteira Mensal</span></div><div class="rtq-kpis" style="margin-top:6px">'+itens+'</div>'+stHtml+atHtml+alHtml+'</div>';
 }
 
 function simularAporte(posicoes,valorTotal,modoPeso='igual'){
@@ -2618,14 +2645,14 @@ async function carregarTrackRecordAuditavel(url='./dados-publicos/quant-track-re
 }
 
 const api=Object.freeze({
- VERSION:'v1191',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
+ VERSION:'v1193',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
  classificarDuplaConfluencia,calcularMetricasForward,resumoPorEstrategia,
  rankingEstrategias,carteirasVirtuais,renderCentralTeses,renderEstudioJornal,listarOportunidadesPorEstrategia,
  avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
  rebalancearCarteiraFiis,rebalancearCarteiraEtfs,rebalancearCarteiraUS,
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
- mapearFatorMacro,analisarExposicaoFatores,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,
+ mapearFatorMacro,analisarExposicaoFatores,atribuicaoPerformance,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,
  simularAporte,carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub
 });
