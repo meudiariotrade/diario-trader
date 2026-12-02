@@ -94,5 +94,21 @@ test('v1199: Acoes EUA paginadas (todas as 624), ordenacao prioriza nota valida 
   assert.match(css, /\.an-subs\.an830-bar > button\.an881-guia-btn/);
 });
 
+test('v1200: Ficha dedicada Acoes EUA (viewUsAtivo) + graficos historicos 10 anos (DY%, ROE%, DRE) inline na ficha BR e EUA', () => {
+  const plus = read('src/analysis/analises-plus.js');
+  const hf = read('src/analysis/historico-fundamentos.js');
+  const css = read('analises.css');
+  assert.match(hf, /async function carregar\(tk,market\)/);
+  assert.match(hf, /return \{calcular,velocimetro,html,abrir,fechar,carregar\}/);
+  assert.match(plus, /function histFundHtml\(/);
+  assert.match(plus, /function viewUsAtivo\(/);
+  assert.match(plus, /data-ap-usabrir="/);
+  assert.match(plus, /if\('apUsabrir' in ds\)/);
+  assert.match(plus, /histFundHtml\(r\.ticker,'BR'\)/);
+  assert.match(plus, /histFundHtml\(tk,'US'\)/);
+  assert.match(css, /\.ap-hist-grid/);
+});
+
+
 
 

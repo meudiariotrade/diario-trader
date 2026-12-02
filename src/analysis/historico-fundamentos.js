@@ -150,5 +150,13 @@
   /* Tela única: trocar de aba fecha a avaliação e cancela a carga pendente. */
   w.document.addEventListener('diario:render',()=>{try{if(typeof tab!=='undefined'&&tab!=='analises')fechar()}catch{}});
  }
- return {calcular,velocimetro,html,abrir,fechar};
+ async function carregar(tk,market){
+  const us=market==='US'||(!/^[A-Z]{4}\d{1,2}$/.test(tk)&&/^[A-Z]{1,5}(?:[.-][A-Z])?$/.test(tk));
+  const [h,p]=await Promise.all([
+   obter((us?'/v1/sec-historico':'/v1/cvm-historico')+'?ticker='+encodeURIComponent(tk)),
+   obter('/v1/historico-preco?market='+(us?'US':'BR')+'&ticker='+encodeURIComponent(tk)).catch(()=>({meses:[],dividendos:[]}))
+  ]);
+  return {tk,us,meta:h,c:calcular(h,p)};
+ }
+ return {calcular,velocimetro,html,abrir,fechar,carregar};
 });
