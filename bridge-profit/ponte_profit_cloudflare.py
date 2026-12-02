@@ -288,7 +288,11 @@ def descobrir_opcoes_automatico(manuais: list[dict[str, Any]]) -> list[dict[str,
     if OPCOES_AUTO_CACHE.exists():
         try:
             cache = json.loads(OPCOES_AUTO_CACHE.read_text(encoding="utf-8"))
-            if isinstance(cache, dict) and time.time() - float(cache.get("ts") or 0) < OPCOES_CACHE_TTL_S:
+            if (
+                isinstance(cache, dict)
+                and int(cache.get("ver") or 0) >= 1216
+                and time.time() - float(cache.get("ts") or 0) < OPCOES_CACHE_TTL_S
+            ):
                 rows_c = cache.get("opcoes")
                 if isinstance(rows_c, list) and rows_c:
                     auto_list = rows_c
@@ -674,26 +678,33 @@ class ProfitRTDReader:
         candidatos: list[dict[str, Any]] = []
         vistos_cand: set[str] = set()
 
+        gigantes_div = {"PETR4", "VALE3", "ITUB4", "BBAS3", "BBDC4", "BOVA11"}
         for ativo in OPCOES_ATIVOS_BASE:
             spot = to_float((self.dados.get(ativo) or {}).get("ULT")) or to_float((self.dados.get(ativo) or {}).get("FEC"))
             if not spot or spot <= 0:
                 continue
             raiz = ativo[:4]
-            if spot < 12:
-                passo = 0.5
-            elif spot < 55:
-                passo = 1.0
-            elif spot < 120:
-                passo = 2.0
+            if ativo in gigantes_div and 10 <= spot <= 90:
+                # Varredura fina (0.1 = todos os códigos de 3 dígitos em ±7% do spot) para pegar séries ajustadas por dividendos (ex: PETRL414, PETRL419)
+                k_min = max(1.0, spot * 0.93)
+                k_max = spot * 1.07
+                strikes = [round(x / 10.0, 2) for x in range(int(round(k_min * 10)), int(round(k_max * 10)) + 1)]
             else:
-                passo = 2.5
-            k_min = max(passo, spot * 0.88)
-            k_max = spot * 1.12
-            strikes: list[float] = []
-            k_cur = round(round(k_min / passo) * passo, 2)
-            while k_cur <= k_max + 1e-6:
-                strikes.append(round(k_cur, 2))
-                k_cur = round(k_cur + passo, 2)
+                if spot < 12:
+                    passo = 0.5
+                elif spot < 55:
+                    passo = 1.0
+                elif spot < 120:
+                    passo = 2.0
+                else:
+                    passo = 2.5
+                k_min = max(passo, spot * 0.88)
+                k_max = spot * 1.12
+                strikes = []
+                k_cur = round(round(k_min / passo) * passo, 2)
+                while k_cur <= k_max + 1e-6:
+                    strikes.append(round(k_cur, 2))
+                    k_cur = round(k_cur + passo, 2)
 
             for mes, venc_iso in vencs:
                 letra_c = LETRAS_CALL[mes - 1]
@@ -778,7 +789,7 @@ class ProfitRTDReader:
             ativos_ok = sorted({op["ativo"] for op in encontradas})
             try:
                 OPCOES_AUTO_CACHE.write_text(
-                    json.dumps({"ts": time.time(), "opcoes": self.opcoes}, ensure_ascii=False),
+                    json.dumps({"ver": 1216, "ts": time.time(), "opcoes": self.opcoes}, ensure_ascii=False),
                     encoding="utf-8",
                 )
             except Exception:
@@ -1472,12 +1483,41 @@ class ProfitCsvWatcher:
             self.enviados.add(str(op["id_externo"]))
 
 
+def _garantir_instancia_unica() -> None:
+    """Encerra instância anterior da ponte (via ponte.pid) para evitar 2 janelas disputando a Cloudflare (HTTP 429)."""
+    pid_file = BASE_DIR / "ponte.pid"
+    meu_pid = os.getpid()
+    if pid_file.exists():
+        try:
+            old_pid = int(pid_file.read_text(encoding="utf-8").strip())
+            if old_pid and old_pid != meu_pid:
+                if os.name == "nt":
+                    import subprocess
+                    subprocess.run(
+                        ["taskkill", "/F", "/PID", str(old_pid)],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        check=False,
+                    )
+                else:
+                    os.kill(old_pid, 15)
+                log(f"Instância anterior da ponte (PID {old_pid}) encerrada automaticamente.")
+                time.sleep(0.5)
+        except Exception:
+            pass
+    try:
+        pid_file.write_text(str(meu_pid), encoding="utf-8")
+    except Exception:
+        pass
+
+
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1215)")
-    print("  250 Ativos + 24 Opções (IVP/CAB/DEXxGEX) + Auto-Reconnect")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1216)")
+    print("  250 Ativos + 24 Opções (PETR4/Dividendos + IVP/CAB) + Lock")
     print("============================================================\n")
 
+    _garantir_instancia_unica()
     auth = AuthSession()
     auth.token()
 
@@ -1524,6 +1564,8 @@ def main() -> None:
                 ciclos += 1
                 if not ok or ciclos == 1:
                     log(f"Quotes Cloudflare: {info} ({ultima_lat_ms}ms)")
+                if not ok and "429" in info:
+                    leitor.aguardar(1.5)
             else:
                 if ciclos % 10 == 0:
                     log("Aguardando ticks do Profit RTD (verifique se o mercado/Profit RTD está ativo)…")
