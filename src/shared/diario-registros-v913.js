@@ -7,7 +7,8 @@
  // Só ativar tabelas nas quais o próprio app controla os escritores.
  // Radar, email, push, corretora e IA ficam fora até migrar seus escritores.
  const DEVICE_TABLES=new Set(['carteira_cfg','estado_diario','fluxo_acoes','fluxo_negocios',
-   'limpeza_backup','profit_prints','atalhos_tokens','aulas_glossario_tts']);
+   'limpeza_backup','profit_prints','atalhos_tokens','aulas_glossario_tts',
+   'opcoes_grade','operacoes_profit']);
  // Cotacoes tem escritor externo legado: não retornar snapshot D1 como preço atual.
  const READ_ONLY_D1=new Set(['diario_backup']);
  function route(path,method='GET',uid=null){
