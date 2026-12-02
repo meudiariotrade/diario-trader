@@ -145,30 +145,48 @@
     } catch {}
   }
 
+  const LS_CACHE = 'dt-liq-sys-cache-v1';
+  const DATA_URLS = [
+    'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/macro-fiscal.json',
+    'https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/macro-fiscal',
+    './dados-publicos/macro-fiscal.json',
+  ];
+
   async function carregar() {
     if (dados) return dados;
+    if (window.DIARIO_DEMO || /[?&]demo=1\b/.test(location.search)) return null;
     if (window.DiarioMacroFiscal?.liquidez_sistemica) {
       dados = window.DiarioMacroFiscal.liquidez_sistemica;
       if (dados.alertas?.length) ativoId = dados.alertas[0].id;
       notificarSeNovo(dados);
       return dados;
     }
-    if (carregando) return null;
-    carregando = true;
     try {
-      const r = await fetch('./dados-publicos/macro-fiscal.json', { cache: 'no-cache' });
-      if (r.ok) {
-        const j = await r.json();
-        if (j) {
-          window.DiarioMacroFiscal = j;
-          if (j.liquidez_sistemica) {
-            dados = j.liquidez_sistemica;
-            if (dados.alertas?.length) ativoId = dados.alertas[0].id;
-            notificarSeNovo(dados);
-          }
-        }
+      const c = JSON.parse(localStorage.getItem(LS_CACHE) || 'null');
+      if (c && c.itens && Date.now() - (c._ts || 0) < 30 * 60 * 1000) {
+        dados = c;
+        if (dados.alertas?.length) ativoId = dados.alertas[0].id;
+        notificarSeNovo(dados);
+        return dados;
       }
     } catch {}
+    if (carregando) return null;
+    carregando = true;
+    for (const url of DATA_URLS) {
+      try {
+        const r = await fetch(url, { cache: 'no-cache', credentials: 'omit' });
+        if (!r.ok) continue;
+        const j = await r.json();
+        if (j && j.liquidez_sistemica && j.liquidez_sistemica.itens) {
+          window.DiarioMacroFiscal = j;
+          dados = j.liquidez_sistemica;
+          if (dados.alertas?.length) ativoId = dados.alertas[0].id;
+          try { localStorage.setItem(LS_CACHE, JSON.stringify({ ...dados, _ts: Date.now() })); } catch {}
+          notificarSeNovo(dados);
+          break;
+        }
+      } catch {}
+    }
     carregando = false;
     agendar();
     return dados;
