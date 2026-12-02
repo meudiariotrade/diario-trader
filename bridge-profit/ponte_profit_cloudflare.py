@@ -1517,8 +1517,8 @@ def _garantir_instancia_unica() -> None:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1218)")
-    print("  250 Ativos + 24 Opções (3 Vencimentos + Grade Completa)")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1219)")
+    print("  Auto-Update + Espera Profit + 250 Ativos + 24 Opções (3V)")
     print("============================================================\n")
 
     _garantir_instancia_unica()
@@ -1530,7 +1530,17 @@ def main() -> None:
         raise SystemExit("Nenhum ativo encontrado.")
     opcoes = descobrir_opcoes_automatico(carregar_opcoes())
 
-    leitor = ProfitRTDReader(ativos, opcoes)
+    leitor = None
+    while leitor is None:
+        try:
+            leitor = ProfitRTDReader(ativos, opcoes)
+        except KeyboardInterrupt:
+            log("Ponte encerrada pelo usuário.")
+            return
+        except Exception as err:
+            log(f"Aguardando o Profit abrir com RTD ativo (nova tentativa em 10s)… [{err}]")
+            time.sleep(10)
+
     if len(leitor.opcoes) < 10:
         leitor.descobrir_opcoes_via_rtd()
     agregador = CandleAggregator1m()
