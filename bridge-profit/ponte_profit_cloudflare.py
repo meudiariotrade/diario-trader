@@ -239,23 +239,6 @@ def to_float(val: Any) -> float | None:
         return None
 
 
-class RTDCallback:
-    """Callback COM mínimo exigido pelo protocolo IRtdServer (ServerStart) do Profit."""
-
-    _public_methods_ = ["UpdateNotify", "Disconnect"]
-    _public_attrs_ = ["HeartbeatInterval"]
-
-    def __init__(self) -> None:
-        self.HeartbeatInterval = 15000
-        self.notified = False
-
-    def UpdateNotify(self) -> None:
-        self.notified = True
-
-    def Disconnect(self) -> None:
-        pass
-
-
 FUTUROS_PREFIX = ("WIN", "WDO", "IND", "DOL", "DI1", "CCM", "BGI", "BIT", "WSP", "ISP", "DAP", "ICF", "SJC")
 
 
@@ -264,7 +247,7 @@ def bolsa_sufixo(tk: str) -> str:
 
 
 class ProfitRTDReader:
-    """Leitor RTD nativo via COM (rtdtrading.rtdserver) no Windows."""
+    """Leitor RTD nativo via comtypes (IRtdServer / IRTDUpdateEvent COM vtable) no Windows."""
 
     PROGIDS = ("rtdtrading.rtdserver", "ProfitRTD.RTDServer", "Nelogica.RTDServer")
     CAMPOS_ATIVO = ("ULT", "VAR", "ABE", "MAX", "MIN", "FEC", "NEG", "VOL", "DAT", "HOR")
@@ -275,6 +258,7 @@ class ProfitRTDReader:
         self.opcoes = opcoes
         self.rtd = None
         self.cb_obj = None
+        self.comtypes_mod = None
         self.topics: dict[int, tuple[str, str]] = {}
         self.dados: dict[str, dict[str, Any]] = {tk: {} for tk in ativos}
         for op in opcoes:
@@ -285,17 +269,65 @@ class ProfitRTDReader:
         if os.name != "nt":
             raise RuntimeError("A leitura do Profit (RTD COM) requer Windows com Profit aberto.")
         try:
-            import pythoncom
-            import win32com.client
-            import win32com.server.util
+            import ctypes
+            import comtypes
+            import comtypes.automation
+            import comtypes.client
+            from comtypes import COMMETHOD, GUID, HRESULT
         except ImportError as exc:
-            raise RuntimeError("Pacote pywin32 não instalado. Execute INSTALAR_E_INICIAR.bat.") from exc
+            raise RuntimeError("Pacote comtypes não instalado. Execute INSTALAR_E_INICIAR.bat.") from exc
 
-        pythoncom.CoInitialize()
+        self.comtypes_mod = comtypes
+        comtypes.CoInitialize()
+
+        # Interfaces oficiais Microsoft Excel RTD (IRTDUpdateEvent + IRtdServer)
+        class IRTDUpdateEvent(comtypes.automation.IDispatch):
+            _iid_ = GUID("{A43788C1-D91B-11D3-8F39-00C04F3651B8}")
+            _idlflags_ = ["dual", "oleautomation"]
+            _methods_ = [
+                COMMETHOD([comtypes.dispid(10)], HRESULT, "UpdateNotify"),
+                COMMETHOD([comtypes.dispid(11), "propget"], HRESULT, "HeartbeatInterval", (["out", "retval"], ctypes.POINTER(ctypes.c_long), "plRetVal")),
+                COMMETHOD([comtypes.dispid(11), "propput"], HRESULT, "HeartbeatInterval", (["in"], ctypes.c_long, "plRetVal")),
+                COMMETHOD([comtypes.dispid(12)], HRESULT, "Disconnect"),
+            ]
+
+        class IRtdServer(comtypes.automation.IDispatch):
+            _iid_ = GUID("{EC0E6191-DB51-11D3-8F3E-00C04F3651B8}")
+            _idlflags_ = ["dual", "oleautomation"]
+            _methods_ = [
+                COMMETHOD([comtypes.dispid(10)], HRESULT, "ServerStart", (["in"], ctypes.POINTER(IRTDUpdateEvent), "CallbackObject"), (["out", "retval"], ctypes.POINTER(ctypes.c_long), "pfRes")),
+                COMMETHOD([comtypes.dispid(11)], HRESULT, "ConnectData", (["in"], ctypes.c_long, "TopicID"), (["in"], ctypes.POINTER(comtypes.automation._midlSAFEARRAY(comtypes.automation.VARIANT)), "Strings"), (["in", "out"], ctypes.POINTER(comtypes.automation.VARIANT_BOOL), "GetNewValues"), (["out", "retval"], ctypes.POINTER(comtypes.automation.VARIANT), "pvarOut")),
+                COMMETHOD([comtypes.dispid(12)], HRESULT, "RefreshData", (["in", "out"], ctypes.POINTER(ctypes.c_long), "TopicCount"), (["out", "retval"], ctypes.POINTER(comtypes.automation._midlSAFEARRAY(comtypes.automation.VARIANT)), "parrayOut")),
+                COMMETHOD([comtypes.dispid(13)], HRESULT, "DisconnectData", (["in"], ctypes.c_long, "TopicID")),
+                COMMETHOD([comtypes.dispid(14)], HRESULT, "Heartbeat", (["out", "retval"], ctypes.POINTER(ctypes.c_long), "pfRes")),
+                COMMETHOD([comtypes.dispid(15)], HRESULT, "ServerTerminate"),
+            ]
+
+        class RTDUpdateCallback(comtypes.COMObject):
+            _com_interfaces_ = [IRTDUpdateEvent]
+
+            def __init__(self) -> None:
+                super().__init__()
+                self._hb = 15000
+                self.notified = False
+
+            def UpdateNotify(self) -> int:
+                self.notified = True
+                return 0
+
+            def _get_HeartbeatInterval(self) -> int:
+                return self._hb
+
+            def _set_HeartbeatInterval(self, val: int) -> None:
+                self._hb = int(val)
+
+            def Disconnect(self) -> int:
+                return 0
+
         ultimo_erro = None
         for progid in self.PROGIDS:
             try:
-                srv = win32com.client.Dispatch(progid)
+                srv = comtypes.client.CreateObject(progid, interface=IRtdServer)
                 self.rtd = srv
                 log(f"Conectado ao servidor RTD do Profit ({progid}).")
                 break
@@ -309,76 +341,108 @@ class ProfitRTDReader:
                 f"Detalhe: {ultimo_erro}"
             )
 
-        # Protocolo IRtdServer exige ServerStart(callback) ANTES de ConnectData
-        try:
-            self.cb_obj = RTDCallback()
-            cb_com = win32com.server.util.wrap(self.cb_obj)
-            res_start = self.rtd.ServerStart(cb_com)
-            log(f"RTD ServerStart OK (retorno={res_start}).")
-        except Exception as err:
-            log(f"Aviso ServerStart: {err} (tentando continuar com ConnectData)")
+        self.cb_obj = RTDUpdateCallback()
+        cb_ptr = self.cb_obj.QueryInterface(IRTDUpdateEvent)
+        res_start = self.rtd.ServerStart(cb_ptr)
+        log(f"RTD ServerStart OK (retorno={res_start}).")
 
+        SA_VAR = comtypes.automation._midlSAFEARRAY(comtypes.automation.VARIANT)
         tid = 1
         iniciais = 0
+        primeiro_erro = None
+        modo_connect = [0]  # 0=auto, 1=(sa, True), 2=(byref(sa), True), 3=(byref(sa), byref(vb))
+
+        def chamar_connect(topic_id: int, sym: str, campo: str) -> Any:
+            sa = SA_VAR.from_param([sym, campo])
+            if modo_connect[0] == 1:
+                return self.rtd.ConnectData(topic_id, sa, True)
+            if modo_connect[0] == 2:
+                return self.rtd.ConnectData(topic_id, ctypes.byref(sa), True)
+            if modo_connect[0] == 3:
+                return self.rtd.ConnectData(topic_id, ctypes.byref(sa), ctypes.byref(comtypes.automation.VARIANT_BOOL(True)))
+            last_exc: Exception | None = None
+            for idx, fn in (
+                (1, lambda: self.rtd.ConnectData(topic_id, sa, True)),
+                (2, lambda: self.rtd.ConnectData(topic_id, ctypes.byref(sa), True)),
+                (3, lambda: self.rtd.ConnectData(topic_id, ctypes.byref(sa), ctypes.byref(comtypes.automation.VARIANT_BOOL(True)))),
+            ):
+                try:
+                    out = fn()
+                    modo_connect[0] = idx
+                    return out
+                except Exception as exc:
+                    last_exc = exc
+            raise last_exc or RuntimeError("Falha em ConnectData")
+
+        def assinar(tk_destino: str, sym: str, campo: str) -> None:
+            nonlocal tid, iniciais, primeiro_erro
+            try:
+                res = chamar_connect(tid, sym, campo)
+                val = res[1] if isinstance(res, tuple) and len(res) >= 2 else res
+                self.topics[tid] = (tk_destino, campo)
+                if val is not None and str(val).strip() != "":
+                    self.dados[tk_destino][campo] = val
+                    iniciais += 1
+                tid += 1
+            except Exception as err:
+                if primeiro_erro is None:
+                    primeiro_erro = err
+
         for tk in self.ativos:
             sym = f"{tk}{bolsa_sufixo(tk)}"
             for campo in self.CAMPOS_ATIVO:
-                try:
-                    res = self.rtd.ConnectData(tid, [sym, campo], True)
-                    val = res[0] if isinstance(res, tuple) and len(res) >= 1 else res
-                    self.topics[tid] = (tk, campo)
-                    if val is not None and str(val).strip() != "":
-                        self.dados[tk][campo] = val
-                        iniciais += 1
-                    tid += 1
-                except Exception:
-                    pass
+                assinar(tk, sym, campo)
         for op in self.opcoes:
             cod = op["c"]
             sym = f"{cod}_B_0"
             for campo in self.CAMPOS_OPCAO:
-                try:
-                    res = self.rtd.ConnectData(tid, [sym, campo], True)
-                    val = res[0] if isinstance(res, tuple) and len(res) >= 1 else res
-                    self.topics[tid] = (cod, campo)
-                    if val is not None and str(val).strip() != "":
-                        self.dados[cod][campo] = val
-                        iniciais += 1
-                    tid += 1
-                except Exception:
-                    pass
-        pythoncom.PumpWaitingMessages()
+                assinar(cod, sym, campo)
+
+        if primeiro_erro is not None:
+            log(f"Aviso ConnectData: {primeiro_erro}")
+        comtypes.client.PumpEvents(0.25)
         log(f"Assinados {len(self.ativos)} ativos + {len(self.opcoes)} opções ({len(self.topics)} tópicos, {iniciais} valores iniciais).")
+
+    def aguardar(self, segundos: float) -> None:
+        if segundos <= 0:
+            return
+        try:
+            import comtypes.client
+            comtypes.client.PumpEvents(segundos)
+        except Exception:
+            time.sleep(segundos)
 
     def atualizar_rtd(self) -> None:
         if self.rtd is None:
             return
         try:
-            import pythoncom
-            pythoncom.PumpWaitingMessages()
-        except Exception:
-            pass
-        try:
-            atualizacoes = self.rtd.RefreshData(0)
-            # pywin32 pode retornar (matriz, count) ou (count, matriz) dependendo da typelib
-            matriz = None
-            if isinstance(atualizacoes, tuple) and len(atualizacoes) == 2:
-                a, b = atualizacoes
-                if isinstance(a, (tuple, list)) and len(a) == 2:
-                    matriz = a
-                elif isinstance(b, (tuple, list)) and len(b) == 2:
-                    matriz = b
-            elif isinstance(atualizacoes, (tuple, list)) and len(atualizacoes) == 2:
-                matriz = atualizacoes
-            if matriz is not None:
+            import ctypes
+            import comtypes.client
+            comtypes.client.PumpEvents(0.15)
+            try:
+                res = self.rtd.RefreshData(0)
+            except TypeError:
+                cnt = ctypes.c_long(0)
+                res = self.rtd.RefreshData(ctypes.byref(cnt))
+            # res pode ser (topic_count, matriz_2d) ou matriz_2d diretamente
+            matriz = res[1] if isinstance(res, tuple) and len(res) == 2 and isinstance(res[0], int) else res
+            if not matriz:
+                return
+            # Formato 2D: matriz = ((tid1, tid2, ...), (val1, val2, ...)) ou lista de pares
+            if isinstance(matriz, (tuple, list)) and len(matriz) == 2 and isinstance(matriz[0], (tuple, list)):
                 tids, vals = matriz[0], matriz[1]
-                if not isinstance(tids, (tuple, list)):
-                    tids, vals = (tids,), (vals,)
                 for tid, val in zip(tids, vals):
                     par = self.topics.get(int(tid))
                     if par and val is not None:
                         tk, campo = par
                         self.dados[tk][campo] = val
+            elif isinstance(matriz, (tuple, list)):
+                for item in matriz:
+                    if isinstance(item, (tuple, list)) and len(item) == 2:
+                        par = self.topics.get(int(item[0]))
+                        if par and item[1] is not None:
+                            tk, campo = par
+                            self.dados[tk][campo] = item[1]
         except Exception:
             pass
 
@@ -740,7 +804,7 @@ class ProfitCsvWatcher:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1207)")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1208)")
     print("  Cotações + Replay 1m + Fluxo + Opções + CSV->Trades")
     print("============================================================\n")
 
@@ -823,7 +887,7 @@ def main() -> None:
             log(f"Aviso no ciclo: {err}")
 
         espera = max(1.1, INTERVALO_QUOTES_S - (time.time() - inicio))
-        time.sleep(espera)
+        leitor.aguardar(espera)
 
 
 if __name__ == "__main__":

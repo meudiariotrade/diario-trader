@@ -1,4 +1,4 @@
-DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1206)
+DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1208)
 =======================================================
 
 COMO INSTALAR E USAR NO WINDOWS (3 PASSOS):
@@ -8,7 +8,7 @@ COMO INSTALAR E USAR NO WINDOWS (3 PASSOS):
 
 2. Dê dois cliques em:
    INSTALAR_E_INICIAR.bat
-   (Ele instala pywin32 e requests automaticamente se precisar.)
+   (Ele instala comtypes e requests automaticamente se precisar.)
 
 3. Na primeira vez, digite o E-mail e a Senha da sua conta do Diário de Trader.
    - O login fica salvo localmente em "sessao_ponte.json" e renova sozinho.

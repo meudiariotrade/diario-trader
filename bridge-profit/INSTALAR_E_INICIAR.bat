@@ -19,8 +19,8 @@ if not defined PYCMD (
     exit /b 1
 )
 
-echo Verificando dependencias (pywin32 e requests)...
-%PYCMD% -m pip install --upgrade --quiet pywin32 requests
+echo Verificando dependencias (comtypes e requests)...
+%PYCMD% -m pip install --upgrade --quiet comtypes requests
 if errorlevel 1 (
     echo.
     echo [AVISO] Nao consegui instalar dependencias automaticamente.
