@@ -94248,7 +94248,57 @@ function net188() {
       E.atual == null
         ? `<span class="am" title="${d(E.erro || "sem dado")}">sem resposta</span>`
         : `<b>${c(E.atual, E.un === "mil" ? 0 : 2)}</b>${E.un === "%" ? "%" : ""}`,
+    hidratarBrasilMacroFallback = (E) => {
+      if (!E || !Array.isArray(E.paises)) return E;
+      if (!window.DiarioMacroFiscal && !window.__mfTermLoad && typeof fetch === "function") {
+        window.__mfTermLoad = true;
+        fetch("./dados-publicos/macro-fiscal.json", { cache: "no-cache" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => {
+            if (j && j.brasil) {
+              window.DiarioMacroFiscal = j;
+              if (typeof render === "function") try { render(); } catch {}
+            }
+          })
+          .catch(() => {});
+      }
+      const br = window.DiarioMacroFiscal && window.DiarioMacroFiscal.brasil;
+      if (!br) return E;
+      const pick = (nome) => {
+        const s = String(nome || "").toLowerCase();
+        if (/selic/.test(s)) return br.selic_meta;
+        if (/ipca.*12/.test(s)) return br.ipca_12m;
+        if (/ipca.*m[eê]s/.test(s)) return br.ipca_mes;
+        if (/desemprego|pnad/.test(s)) return br.desemprego_pnad;
+        if (/ibc-?br/.test(s)) return br.ibc_br_12m;
+        if (/igp-?m/.test(s)) return br.igpm_12m;
+        if (/ptax/.test(s)) return br.dolar_ptax;
+        if (/d[ií]vida\s+l[ií]quida/.test(s)) return br.divida_liquida_pib;
+        if (/d[ií]vida\s+bruta/.test(s)) return br.divida_bruta_pib;
+        return null;
+      };
+      const resolvidos = new Set();
+      E.paises.forEach((G) => {
+        if (!/brasil/i.test(G.nome || G.id || "")) return;
+        (G.itens || []).forEach((it) => {
+          if (it.atual != null) return;
+          const fb = pick(it.nome);
+          if (fb && fb.valor != null) {
+            it.atual = fb.valor;
+            if (fb.anterior != null && it.anterior == null) it.anterior = fb.anterior;
+            if (fb.data && !it.periodo) it.periodo = fb.data;
+            it.erro = null;
+            resolvidos.add(String(it.nome || "").toLowerCase());
+          }
+        });
+      });
+      if (resolvidos.size && Array.isArray(E.falhas)) {
+        E.falhas = E.falhas.filter((f) => !(/brasil/i.test(f.pais || "") && resolvidos.has(String(f.nome || "").toLowerCase())));
+      }
+      return E;
+    },
     K = (E) => {
+      hidratarBrasilMacroFallback(E);
       const P =
         (E && E.falhas) ||
         (E && E.paises
@@ -94278,7 +94328,7 @@ function net188() {
           )}. O servidor tenta de novo em 5 minutos; a causa está na VARR (varredura das fontes).${P[0] && P[0].erro ? `<br><small>Motivo: ${d(String(P[0].erro).slice(0, 160))}</small>` : ""}</div>`
       );
     };
-  ((window.trMacVal = Re), (window.trMacFalhas = K));
+  ((window.trMacVal = Re), (window.trMacFalhas = K), (window.trHidratarBrasilMacroFallback = hidratarBrasilMacroFallback));
   function pe() {
     const E = b("macro");
     return E.v

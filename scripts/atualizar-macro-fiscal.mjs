@@ -9,8 +9,8 @@ import path from 'node:path';
 
 const OUT = path.resolve('dados-publicos/macro-fiscal.json');
 
-async function bcbUlt(serie) {
-  const url = `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie}/dados/ultimos/2?formato=json`;
+async function bcbUlt(serie, n = 2) {
+  const url = `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie}/dados/ultimos/${n}?formato=json`;
   const r = await fetch(url, {
     headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1.0' },
     signal: AbortSignal.timeout(15000),
@@ -18,12 +18,36 @@ async function bcbUlt(serie) {
   if (!r.ok) throw new Error(`BCB ${serie} HTTP ${r.status}`);
   const arr = await r.json();
   if (!Array.isArray(arr) || !arr.length) return null;
-  const ult = arr[arr.length - 1];
-  const ant = arr.length > 1 ? arr[arr.length - 2] : null;
-  const v = Number(String(ult.valor || '').replace(',', '.'));
-  const vAnt = ant ? Number(String(ant.valor || '').replace(',', '.')) : null;
-  if (!Number.isFinite(v)) return null;
-  return { valor: v, anterior: Number.isFinite(vAnt) ? vAnt : null, data: String(ult.data || '') };
+  if (n === 2) {
+    const ult = arr[arr.length - 1];
+    const ant = arr.length > 1 ? arr[arr.length - 2] : null;
+    const v = Number(String(ult.valor || '').replace(',', '.'));
+    const vAnt = ant ? Number(String(ant.valor || '').replace(',', '.')) : null;
+    if (!Number.isFinite(v)) return null;
+    return { valor: v, anterior: Number.isFinite(vAnt) ? vAnt : null, data: String(ult.data || '') };
+  }
+  return arr.map((x) => ({ valor: Number(String(x.valor || '').replace(',', '.')), data: String(x.data || '') })).filter((x) => Number.isFinite(x.valor));
+}
+
+async function bcbComp12m(serie) {
+  const arr = await bcbUlt(serie, 13);
+  if (!Array.isArray(arr) || arr.length < 12) return null;
+  const calc = (slice) => +((slice.reduce((acc, x) => acc * (1 + x.valor / 100), 1) - 1) * 100).toFixed(2);
+  const ult12 = arr.slice(-12);
+  const ant12 = arr.length >= 13 ? arr.slice(-13, -1) : null;
+  return { valor: calc(ult12), anterior: ant12 ? calc(ant12) : null, data: ult12[ult12.length - 1].data };
+}
+
+async function bcbYoY(serie) {
+  const arr = await bcbUlt(serie, 14);
+  if (!Array.isArray(arr) || arr.length < 13) return null;
+  const n = arr.length;
+  const cur = arr[n - 1], cur12 = arr[n - 13];
+  const prev = n >= 14 ? arr[n - 2] : null, prev12 = n >= 14 ? arr[n - 14] : null;
+  if (!(cur12.valor > 0)) return null;
+  const val = +(((cur.valor / cur12.valor) - 1) * 100).toFixed(2);
+  const ant = prev && prev12 && prev12.valor > 0 ? +(((prev.valor / prev12.valor) - 1) * 100).toFixed(2) : null;
+  return { valor: val, anterior: ant, data: cur.data };
 }
 
 async function yahooUlt(sym) {
@@ -50,9 +74,18 @@ async function yahooUlt(sym) {
 }
 
 async function main() {
-  const [selic, ipca12, divBruta, divLiq, reservas, tnx, dxy] = await Promise.all([
+  let prev = {};
+  try { if (fs.existsSync(OUT)) prev = JSON.parse(fs.readFileSync(OUT, 'utf8')) || {}; } catch {}
+  const pb = prev.brasil || {};
+
+  const [selic, ipca12, ipcaMes, pnad, ibcBr, igpm12, ptax, divBruta, divLiq, reservas, tnx, dxy] = await Promise.all([
     bcbUlt(432).catch(() => null),
     bcbUlt(13522).catch(() => null),
+    bcbUlt(433).catch(() => null),
+    bcbUlt(24369).catch(() => null),
+    bcbYoY(24363).catch(() => null),
+    bcbComp12m(189).catch(() => null),
+    bcbUlt(1).catch(() => null),
     bcbUlt(13762).catch(() => null),
     bcbUlt(4513).catch(() => null),
     bcbUlt(3546).catch(() => null),
@@ -60,26 +93,33 @@ async function main() {
     yahooUlt('DX-Y.NYB').catch(() => null),
   ]);
 
+  const selicF = selic || pb.selic_meta || null;
+  const ipca12F = ipca12 || pb.ipca_12m || null;
   const juroReal =
-    selic?.valor != null && ipca12?.valor != null
-      ? +(((1 + selic.valor / 100) / (1 + ipca12.valor / 100) - 1) * 100).toFixed(2)
-      : null;
+    selicF?.valor != null && ipca12F?.valor != null
+      ? +(((1 + selicF.valor / 100) / (1 + ipca12F.valor / 100) - 1) * 100).toFixed(2)
+      : pb.juro_real_expost ?? null;
 
   const payload = {
-    versao: 1,
+    versao: 2,
     gerado_em: new Date().toISOString(),
     fonte: 'Banco Central do Brasil (SGS oficial) · Yahoo Finance (^TNX / DXY) · Referência FMI (WEO)',
     brasil: {
-      selic_meta: selic,
-      ipca_12m: ipca12,
+      selic_meta: selicF,
+      ipca_12m: ipca12F,
+      ipca_mes: ipcaMes || pb.ipca_mes || null,
+      desemprego_pnad: pnad || pb.desemprego_pnad || null,
+      ibc_br_12m: ibcBr || pb.ibc_br_12m || null,
+      igpm_12m: igpm12 || pb.igpm_12m || null,
+      dolar_ptax: ptax || pb.dolar_ptax || null,
       juro_real_expost: juroReal,
-      divida_bruta_pib: divBruta,
-      divida_liquida_pib: divLiq,
-      reservas_usd_bi: reservas ? { valor: +(reservas.valor / 1000).toFixed(1), data: reservas.data } : null,
+      divida_bruta_pib: divBruta || pb.divida_bruta_pib || null,
+      divida_liquida_pib: divLiq || pb.divida_liquida_pib || null,
+      reservas_usd_bi: reservas ? { valor: +(reservas.valor / 1000).toFixed(1), data: reservas.data } : (pb.reservas_usd_bi || null),
     },
     mundo: {
-      us_10y: tnx,
-      dxy,
+      us_10y: tnx || prev.mundo?.us_10y || null,
+      dxy: dxy || prev.mundo?.dxy || null,
       divida_pib_ref: [
         { pais: 'EUA', pct: 122, fonte: 'FMI / US Treasury' },
         { pais: 'Japão', pct: 250, fonte: 'FMI WEO' },
@@ -92,12 +132,14 @@ async function main() {
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(payload, null, 2) + '\n', 'utf8');
   console.log('Macro-fiscal atualizado:', JSON.stringify({
-    selic: selic?.valor,
-    ipca12: ipca12?.valor,
-    juroReal,
-    divBruta: divBruta?.valor,
-    divLiq: divLiq?.valor,
-    us10y: tnx?.valor,
+    selic: payload.brasil.selic_meta?.valor,
+    ipca12: payload.brasil.ipca_12m?.valor,
+    ipcaMes: payload.brasil.ipca_mes?.valor,
+    pnad: payload.brasil.desemprego_pnad?.valor,
+    ibcBr: payload.brasil.ibc_br_12m?.valor,
+    igpm12: payload.brasil.igpm_12m?.valor,
+    ptax: payload.brasil.dolar_ptax?.valor,
+    divLiq: payload.brasil.divida_liquida_pib?.valor,
   }));
 }
 
