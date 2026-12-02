@@ -2635,7 +2635,9 @@ html:root body #app .m406-section-switch .m406-switch-tabs:has([data-m550-nt],[d
 /* v618: sem o bloco "Sobre esta tela" no Mercado */
 html:root body #app .dt395-native-mercado :is(.simple-market-about,.m404-overview){display:none!important}
 /* v621: Análises — histórico com logos, lixeira discreta e título do relatório com logos */
-html:root body #app .an-history-tools{display:flex;gap:8px;align-items:center}
+html:root body #app .an-history-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:100%}
+html:root body #app .rtq-hacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:100%}
+html:root body #app .rtq-hacts>button.btn{font-size:13px;padding:7px 12px;min-height:38px;white-space:nowrap;width:auto}
 html:root body #app .an-history-row{display:flex;align-items:stretch;gap:4px;min-width:0}
 html:root body #app .an-history-row>.an-history-item{flex:1;min-width:0}
 html:root body #app .an-history-item b{display:flex;align-items:center;gap:6px;min-width:0}
