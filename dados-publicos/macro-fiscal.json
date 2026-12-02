@@ -1,6 +1,6 @@
 {
-  "versao": 1,
-  "gerado_em": "2026-12-01T11:07:41.474Z",
+  "versao": 2,
+  "gerado_em": "2026-12-02T12:25:58.061Z",
   "fonte": "Banco Central do Brasil (SGS oficial) · Yahoo Finance (^TNX / DXY) · Referência FMI (WEO)",
   "brasil": {
     "selic_meta": {
@@ -12,6 +12,31 @@
       "valor": 4.63,
       "anterior": 4.58,
       "data": "01/10/2026"
+    },
+    "ipca_mes": {
+      "valor": 0.14,
+      "anterior": 0.82,
+      "data": "01/10/2026"
+    },
+    "desemprego_pnad": {
+      "valor": 5.1,
+      "anterior": 5.2,
+      "data": "01/10/2026"
+    },
+    "ibc_br_12m": {
+      "valor": -0.01,
+      "anterior": 0.94,
+      "data": "01/09/2026"
+    },
+    "igpm_12m": {
+      "valor": 6.26,
+      "anterior": 5.25,
+      "data": "01/11/2026"
+    },
+    "dolar_ptax": {
+      "valor": 5.5686,
+      "anterior": 5.5501,
+      "data": "01/12/2026"
     },
     "juro_real_expost": 8.72,
     "divida_bruta_pib": {
@@ -31,12 +56,12 @@
   },
   "mundo": {
     "us_10y": {
-      "valor": 4.92,
-      "var_pct": 0.1
+      "valor": 5.05,
+      "var_pct": 3.06
     },
     "dxy": {
-      "valor": 104.16,
-      "var_pct": 0.48
+      "valor": 104.72,
+      "var_pct": 1.02
     },
     "divida_pib_ref": [
       {
