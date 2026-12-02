@@ -2595,15 +2595,37 @@ function resumoExecutivoMesa(opts={}){
  };
 }
 
+/* ---------- v1191: TRACK RECORD AUDITÁVEL VIA GIT (dados-publicos/quant-track-record.json) ---------- */
+let __trCache=null;
+async function carregarTrackRecordAuditavel(url='./dados-publicos/quant-track-record.json'){
+ if(__trCache&&Date.now()-__trCache.em<30*60000)return __trCache.d;
+ if(typeof fetch!=='function')return null;
+ try{
+  const r=await fetch(url,{cache:'no-cache'});
+  if(!r.ok)return null;
+  const d=await r.json();
+  if(!d||!Array.isArray(d.histBench))return null;
+  __trCache={em:Date.now(),d};
+  const atual=lsGet(K.MENSAL,null);
+  if(atual&&d.histBench.length>(atual.histBench?.length||0)){
+   atual.histBench=d.histBench.slice(-90);
+   atual.auditavelGit=true;
+   if(d.bench)atual.bench={...(atual.bench||{}),...d.bench};
+   lsSet(K.MENSAL,atual);
+  }
+  return d;
+ }catch{return null;}
+}
+
 const api=Object.freeze({
- VERSION:'v1190',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
+ VERSION:'v1191',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
  classificarDuplaConfluencia,calcularMetricasForward,resumoPorEstrategia,
  rankingEstrategias,carteirasVirtuais,renderCentralTeses,renderEstudioJornal,listarOportunidadesPorEstrategia,
  avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
  rebalancearCarteiraFiis,rebalancearCarteiraEtfs,rebalancearCarteiraUS,
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
- mapearFatorMacro,analisarExposicaoFatores,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,
+ mapearFatorMacro,analisarExposicaoFatores,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,
  simularAporte,carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub
 });

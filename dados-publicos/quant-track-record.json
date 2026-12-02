@@ -1,0 +1,23 @@
+{
+  "versao": "v1191",
+  "atualizadoEm": null,
+  "mesRef": null,
+  "selicRef": 14.25,
+  "posicoes": [],
+  "histBench": [],
+  "bench": {
+    "ibovPct": 0,
+    "cdiPct": 0,
+    "totalReturnPct": 0,
+    "alphaIbov": 0,
+    "alphaCdi": 0,
+    "maxDdPct": 0,
+    "volAnualPct": null,
+    "sharpe": null,
+    "sortino": null,
+    "beta": null,
+    "infoRatio": null
+  },
+  "rebalanceamentos": [],
+  "historico": []
+}
