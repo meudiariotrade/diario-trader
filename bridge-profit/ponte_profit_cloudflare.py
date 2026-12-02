@@ -1016,16 +1016,17 @@ class ProfitRTDReader:
             ven_raw = str(d.get("VEN") or "").strip()
             if u is None and b is None and a is None and f is None:
                 continue
-            k_final = pex if (pex is not None and pex > 0) else op["k"]
-            item: dict[str, Any] = {"c": op["c"], "t": op["t"], "k": k_final, "m": op["m"], "n": int(n)}
-            if pex is None or pex <= 0:
-                item["ke"] = True
             venc_iso = op["v"]
             m_ven = re.match(r"^(\d{2})/(\d{2})/(\d{4})", ven_raw)
             if m_ven:
                 venc_iso = f"{m_ven.group(3)}-{m_ven.group(2)}-{m_ven.group(1)}"
             elif re.match(r"^\d{4}-\d{2}-\d{2}", ven_raw):
                 venc_iso = ven_raw[:10]
+            m_key = venc_iso[:7] if (venc_iso and len(venc_iso) >= 7) else str(op["m"])
+            k_final = pex if (pex is not None and pex > 0) else op["k"]
+            item: dict[str, Any] = {"c": op["c"], "t": op["t"], "k": k_final, "m": m_key, "n": int(n)}
+            if pex is None or pex <= 0:
+                item["ke"] = True
             if venc_iso:
                 item["v"] = venc_iso
             if b is not None and b > 0:
@@ -1517,7 +1518,7 @@ def _garantir_instancia_unica() -> None:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1219)")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1220)")
     print("  Auto-Update + Espera Profit + 250 Ativos + 24 Opções (3V)")
     print("============================================================\n")
 

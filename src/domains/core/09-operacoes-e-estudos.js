@@ -1860,7 +1860,7 @@ function opgPinta() {
   e && (e.outerHTML = opgHtml());
 }
 function opgVenc(e, t) {
-  const a = (e.series || []).find((o) => o.m === t && o.v);
+  const a = (e.series || []).find((o) => String(o.m) === String(t) && o.v);
   return a ? a.v : opVencMes(t);
 }
 const opgIVp = (e) => {
@@ -1875,7 +1875,7 @@ function opgSeries(e, t) {
     n = loc().slice(0, 10);
   return (
     (e.series || [])
-      .filter((r) => r.m === t)
+      .filter((r) => String(r.m) === String(t))
       .forEach((r) => {
         const i = r.t + "|" + r.k,
           l =
@@ -2016,9 +2016,11 @@ function opgHtml() {
     return `<div class="card" id="opgbox"><b>Opções</b><div class="sm" style="margin-top:4px;color:var(${OPG.err ? "--am" : "--mut"})">${esc(OPG.err || (OPG.busy || !OPG.ts ? "Carregando…" : "Nenhuma grade ainda. Com a ponte do Profit Cloudflare (v1212+) rodando, as opções dos 24 ativos mais líquidos da B3 (PETR4, VALE3, BOVA11, ITUB4, BBAS3, BBDC4, PRIO3, WEGE3, ELET3, RENT3, SUZB3, ABEV3, B3SA3, GGBR4, EMBR3, MGLU3 e mais) aparecem aqui automaticamente em segundos."))}</div><div class="sm" style="margin-top:6px;color:var(--mut)">Atualizado: ${OPG.ts ? new Date(OPG.ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "–"}</div></div>`;
   const t = e.find((b) => b.ativo === OPG.a) ? OPG.a : e[0].ativo,
     a = e.find((b) => b.ativo === t),
-    o = [...new Set((a.series || []).map((b) => b.m))].sort(),
-    s = o.includes(OPG.m)
-      ? OPG.m
+    o = [...new Set((a.series || []).map((b) => String(b.m)))].sort((x, y) =>
+      String(opgVenc(a, x)).localeCompare(String(opgVenc(a, y))),
+    ),
+    s = o.includes(String(OPG.m))
+      ? String(OPG.m)
       : o.find((b) => opDias(loc().slice(0, 10), opgVenc(a, b)) >= 3) || o[0],
     n = s ? opgSeries(a, s) : [],
     r = +a.spot,
