@@ -16625,34 +16625,42 @@ html.au-aberto,html.au-aberto body{overflow:hidden}
           d.fill());
       }
       function panoramaPreservado(d) {
-        const F=images,G=files,q=panoramaTexto,H=panoramaBox;
+        const q=panoramaTexto,H=panoramaBox;
         const $ = d.getContext("2d"),
           w = d.width,
-          b = (d.__folga && typeof IMG_FOLGA < "u" ? IMG_FOLGA.top : 0) + 150,
-          y = F.get(G.mercado);
-        ($.save(),
-          ($.fillStyle = r.bg),
-          $.fillRect(0, 0, w, b),
-          y && $.drawImage(y, 0, 0, w, b));
-        const C = $.createLinearGradient(0, 0, w * 0.72, 0);
-        (C.addColorStop(0, "rgba(15,16,17,0.94)"),
-          C.addColorStop(0.76, "rgba(15,16,17,0.6)"),
-          C.addColorStop(1, "rgba(15,16,17,0)"),
-          ($.fillStyle = C),
-          $.fillRect(0, 0, w, b),
-          q(
-            $,
-            s.DIARIO_DEMO
-              ? "DIÁRIO DE TRADER / DADOS FICTÍCIOS"
-              : "DIÁRIO DE TRADER / BRASIL + EUA",
-            48,
-            40,
-            20,
-            r.ac,
-            700,
-            w - 96,
-          ),
-          q($, "Panorama do mercado", 48, 94, 42, r.tx, 750, w * 0.65));
+          b = (d.__folga && typeof IMG_FOLGA < "u" ? IMG_FOLGA.top : 0) + 150;
+        $.save();
+        // v1189: Topo editorial dark institucional (sem clipart 3D)
+        const bgGrad = $.createLinearGradient(0, 0, w, b);
+        bgGrad.addColorStop(0, "#141824");
+        bgGrad.addColorStop(0.55, "#0E1017");
+        bgGrad.addColorStop(1, "#0B0D13");
+        $.fillStyle = bgGrad;
+        $.fillRect(0, 0, w, b);
+
+        // Brilho dourado sutil no canto superior direito
+        const glow = $.createRadialGradient(w - 140, 20, 10, w - 140, 20, 380);
+        glow.addColorStop(0, "rgba(201,166,107,0.13)");
+        glow.addColorStop(1, "rgba(201,166,107,0)");
+        $.fillStyle = glow;
+        $.fillRect(0, 0, w, b);
+
+        // Filete vertical dourado ao lado do título
+        H($, 48, 28, 5, 108, r.ac || "#C9A66B", 3);
+
+        q(
+          $,
+          s.DIARIO_DEMO
+            ? "DIÁRIO DE TRADER · DADOS FICTÍCIOS"
+            : "DIÁRIO DE TRADER · BRASIL + EUA",
+          68,
+          44,
+          19,
+          r.ac || "#C9A66B",
+          700,
+          w - 340,
+        );
+        q($, "Panorama do mercado", 68, 94, 42, r.tx, 750, w * 0.62);
         const V = new Date().toLocaleString("pt-BR", {
           timeZone: "America/Sao_Paulo",
           day: "2-digit",
@@ -16661,12 +16669,22 @@ html.au-aberto,html.au-aberto body{overflow:hidden}
           hour: "2-digit",
           minute: "2-digit",
         });
-        (q($, V + " · Brasília", 48, 134, 23, r.mut, 500, w * 0.64),
-          q($, "B3 · BRASIL", w - 48, 37, 17, "#eceae7", 700, 220, "right"),
-          q($, "NYSE · NASDAQ", w - 48, 65, 17, "#eceae7", 650, 220, "right"));
+        q($, V + " · Brasília", 68, 130, 22, r.mut, 500, w * 0.62);
+
+        // Selo institucional limpo à direita (B3 · NYSE · NASDAQ)
+        const bx = w - 264, by = 32, bw = 216, bh = 74;
+        H($, bx, by, bw, bh, "rgba(255,255,255,0.035)", 12);
+        $.strokeStyle = "rgba(201,166,107,0.34)";
+        $.lineWidth = 1.25;
+        $.beginPath();
+        $.roundRect(bx, by, bw, bh, 12);
+        $.stroke();
+        q($, "B3 · BRASIL", bx + bw / 2, by + 30, 17, "#F3F1ED", 700, bw - 24, "center");
+        q($, "NYSE · NASDAQ", bx + bw / 2, by + 55, 16, r.ac || "#C9A66B", 600, bw - 24, "center");
+
         const X = typeof MDO < "u" && MDO.v?.mercados?.pre?.vies;
-        (X &&
-          (H($, 48, 157, 225, 39, "rgba(24,25,28,0.92)", 19),
+        if (X) {
+          H($, 48, 157, 225, 39, "rgba(24,25,28,0.92)", 19);
           q(
             $,
             "Viés " + X,
@@ -16677,10 +16695,16 @@ html.au-aberto,html.au-aberto body{overflow:hidden}
             650,
             200,
             "center",
-          )),
-          ($.fillStyle = r.line),
-          $.fillRect(48, b - 1, w - 96, 1),
-          $.restore());
+          );
+        }
+        // Linha divisória sutil com acento dourado
+        const lineGrad = $.createLinearGradient(48, 0, w - 48, 0);
+        lineGrad.addColorStop(0, r.ac || "#C9A66B");
+        lineGrad.addColorStop(0.28, "rgba(201,166,107,0.28)");
+        lineGrad.addColorStop(1, "rgba(255,255,255,0.08)");
+        $.fillStyle = lineGrad;
+        $.fillRect(48, b - 2, w - 96, 2);
+        $.restore();
       }
   if(typeof imgDados==='function'){const anterior=imgDados;imgDados=async function(){await Promise.all([anterior.apply(this,arguments),load('mercado')])}}
   load('mercado');
@@ -22705,6 +22729,11 @@ try {
         DOLAR: "USDBRL",
         NIKKEI: "NIKKEI",
         DAX: "DAX",
+        "HANG SENG": "HSI",
+        XANGAI: "SHCOMP",
+        KOSPI: "KOSPI",
+        TAIEX: "TAIEX",
+        SHENZHEN: "SHENZHEN",
       },
       v = Object.freeze({
         indice: { mark: "▥", color: "#5d626b", name: "Índice" },

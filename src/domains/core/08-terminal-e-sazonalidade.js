@@ -1459,7 +1459,7 @@ function imgDesenha() {
         (r.fillStyle = Se.c || "#17191b"),
         (r.textAlign = Se.al || "left"),
         (r.textBaseline = "alphabetic"),
-        r.fillText(Ce, Qe, de));
+        Se.maxW ? r.fillText(Ce, Qe, de, Se.maxW) : r.fillText(Ce, Qe, de));
     },
     h = (Ce, Qe, de, Se, Ve, Je, Ye) => {
       (r.beginPath(),
@@ -1639,59 +1639,50 @@ function imgDesenha() {
         }));
     },
     Ge = (o - 72 - 20) / 2;
+  Be(
+    "Commodities",
+    [
+      [imgQ("TIO=F")?.quoteStatus==="referencia_mensal"?"SGX FEF2! (ref.)":"SGX FEF2!", imgQ("TIO=F"), 2],
+      ["Minério Dalian", imgQ("DCE:I"), 1],
+      ["Petróleo Brent", imgQ("BZ=F"), 2],
+      ["Petróleo WTI", imgQ("CL=F"), 2],
+    ],
+    36,
+    Ge,
+  );
+  Be(
+    "Futuros e dólar",
+    [
+      ["S&P fut.", imgQ("ES=F"), 2],
+      ["Nasdaq fut.", imgQ("NQ=F"), 2],
+      ["Dólar", imgQ("BRL=X"), 4],
+      ["DXY", imgQ("DX-Y.NYB"), 2],
+    ],
+    36 + Ge + 20,
+    Ge,
+  );
+  A += 48 + 4 * he + 20 + 30;
+  const asiaItens = [
+      ["Ibovespa", imgQ("^BVSP"), 0],
+      ["Nikkei", imgQ("^N225"), 0],
+      ["Hang Seng", imgQ("^HSI"), 0],
+      ["Xangai", imgQ("000001.SS"), 0],
+      ["Kospi", imgQ("^KS11"), 0],
+      ["Taiex", imgQ("^TWII"), 0],
+      ["Shenzhen", imgQ("399001.SZ"), 0],
+    ].filter(([, cotacao]) => cotacao);
+  const globalItens = [
+      ["DAX", imgQ("^GDAXI"), 0],
+      ["Ouro", imgQ("GC=F"), 1],
+      ["Bitcoin", imgQ("BTC-USD"), 0],
+      ["Ethereum", imgQ("ETH-USD"), 2],
+      ["VIX", imgQ("^VIX"), 2],
+    ].filter(([, cotacao]) => cotacao);
+  const linhasMeio = Math.max(asiaItens.length, globalItens.length, 4);
   if (
-    (Be(
-      "Commodities",
-      [
-        [imgQ("TIO=F")?.quoteStatus==="referencia_mensal"?"SGX FEF2! (ref.)":"SGX FEF2!", imgQ("TIO=F"), 2],
-        ["Minério Dalian", imgQ("DCE:I"), 1],
-        ["Petróleo Brent", imgQ("BZ=F"), 2],
-        ["Petróleo WTI", imgQ("CL=F"), 2],
-      ],
-      36,
-      Ge,
-    ),
-    Be(
-      "Futuros e dólar",
-      [
-        ["S&P fut.", imgQ("ES=F"), 2],
-        ["Nasdaq fut.", imgQ("NQ=F"), 2],
-        ["Dólar", imgQ("BRL=X"), 4],
-        ["DXY", imgQ("DX-Y.NYB"), 2],
-      ],
-      36 + Ge + 20,
-      Ge,
-    ),
-    (A += 48 + 4 * he + 20 + 30),
-    Be(
-      "Bolsas & Ásia",
-      [
-        ["Ibovespa", imgQ("^BVSP"), 0],
-        ["Nikkei", imgQ("^N225"), 0],
-        ["Kospi", imgQ("^KS11"), 0],
-        ["Taiex", imgQ("^TWII"), 0],
-        ["Xangai", imgQ("000001.SS"), 0],
-        ["Shenzhen", imgQ("399001.SZ"), 0],
-      ].filter(([,cotacao])=>cotacao),
-      36,
-      Ge,
-      6,
-    ),
-    Be(
-      "Global, ouro e cripto",
-      [
-        ["Hang Seng", imgQ("^HSI"), 0],
-        ["DAX", imgQ("^GDAXI"), 0],
-        ["Ouro", imgQ("GC=F"), 1],
-        ["Bitcoin", imgQ("BTC-USD"), 0],
-        ["Ethereum", imgQ("ETH-USD"), 2],
-        ["VIX", imgQ("^VIX"), 2],
-      ],
-      36 + Ge + 20,
-      Ge,
-      6,
-    ),
-    (A += 48 + 6 * he + 20 + 30),
+    (Be("Bolsas & Ásia", asiaItens, 36, Ge, linhasMeio),
+    Be("Global, ouro e cripto", globalItens, 36 + Ge + 20, Ge, linhasMeio),
+    (A += 48 + linhasMeio * he + 20 + 30),
     k && k.itens && k.itens.length && A < s - 150)
   ) {
     const Ce = k.itens.filter((Qe) => Qe.d1 != null).slice(0, 3);
@@ -1717,20 +1708,29 @@ function imgDesenha() {
           (A += 38));
       }));
   }
+  const fontesLimpas = IMG.central1026
+    ? [
+        ...new Set(
+          (IMG.cotacoesPublicas || [])
+            .map((q) => String(q.fonte || q.source || "").replace(/\s*\(.*?\)/g, "").trim())
+            .filter(Boolean),
+        ),
+      ].join(" · ")
+    : "TradingView · Yahoo Finance · Sina";
   return (
     (r.fillStyle = m),
     r.fillRect(48, s - 84, o - 96, 2),
     g(
-      IMG.central1026 ? "Fontes: "+[...new Set((IMG.cotacoesPublicas||[]).map(q=>q.fonte||q.source).filter(Boolean))].join(" · ").slice(0,110)+"; ADRs: fonte própria." : "Fontes: TradingView, Yahoo Finance e Sina (Dalian), com atraso.",
+      "Fontes: " + fontesLimpas + " · ADRs próprias (com atraso).",
       o / 2,
       s - 50,
-      { s: 21, c: d, al: "center" },
+      { s: 19, c: d, al: "center", maxW: o - 96 },
     ),
     g(
       "Material informativo, não é recomendação de investimento.",
       o / 2,
       s - 20,
-      { s: 21, c: d, al: "center" },
+      { s: 19, c: d, al: "center", maxW: o - 96 },
     ),
     window.TraderExportBrand
       ? window.TraderExportBrand.compactPanorama(n, A)
@@ -1756,16 +1756,17 @@ async function imgGera() {
     let imagem=imgDesenha();
     if(!imagem?.toBlob)throw Error('Canvas de imagem indisponível.');
     if(IMG.aviso){
-      // Aviso como rodapé EXTRA: não cobre o layout nem os preços do panorama.
+      // v1189: Aviso discreto em tema dark institucional (sem faixa amarela gritante).
       const aviso=document.createElement('canvas');
-      aviso.width=imagem.width;aviso.height=imagem.height+80;
+      aviso.width=imagem.width;aviso.height=imagem.height+56;
       const c=aviso.getContext('2d');
       if(c){
         c.drawImage(imagem,0,0);
-        c.fillStyle='#fff6dc';c.fillRect(0,imagem.height,aviso.width,80);
-        c.fillStyle='#65450d';c.font='700 22px -apple-system,Arial,sans-serif';
+        c.fillStyle='#0E1017';c.fillRect(0,imagem.height,aviso.width,56);
+        c.fillStyle='rgba(201,166,107,0.28)';c.fillRect(48,imagem.height,aviso.width-96,1);
+        c.fillStyle='#8E95A5';c.font='600 17px -apple-system,Arial,sans-serif';
         c.textBaseline='middle';c.textAlign='center';
-        c.fillText(IMG.aviso,imagem.width/2,imagem.height+40,imagem.width-50);
+        c.fillText(IMG.aviso,imagem.width/2,imagem.height+28,imagem.width-96);
         imagem=aviso;
       }
     }
@@ -2539,11 +2540,11 @@ function imgBalListas() {
             }),
             (ve += we.h + 14));
         };
-        (j && he(j, "📅  Divulgam hoje", f, "#efeeeb", "#d6d3ce", "#282a2e"),
+        (j && he(j, "•  Divulgam hoje", f, "#efeeeb", "#d6d3ce", "#282a2e"),
           k &&
             he(
               k,
-              "✅  Já divulgaram (" +
+              "•  Já divulgaram (" +
                 a.dO.slice(8, 10) +
                 "/" +
                 a.dO.slice(5, 7) +

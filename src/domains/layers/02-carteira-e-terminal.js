@@ -642,6 +642,11 @@ try {
         DOLAR: "USDBRL",
         NIKKEI: "NIKKEI",
         DAX: "DAX",
+        "HANG SENG": "HSI",
+        XANGAI: "SHCOMP",
+        KOSPI: "KOSPI",
+        TAIEX: "TAIEX",
+        SHENZHEN: "SHENZHEN",
       },
       v = Object.freeze({
         indice: { mark: "▥", color: "#5d626b", name: "Índice" },
