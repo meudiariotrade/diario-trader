@@ -35,7 +35,9 @@ except ImportError:
 BASE_DIR = Path(__file__).resolve().parent
 SESSAO_FILE = BASE_DIR / "sessao_ponte.json"
 ATIVOS_FILE = BASE_DIR / "ativos_ponte.txt"
+ATIVOS_AUTO_CACHE = BASE_DIR / "ativos_auto_cache.txt"
 OPCOES_FILE = BASE_DIR / "opcoes_ponte.txt"
+OPCOES_AUTO_CACHE = BASE_DIR / "opcoes_auto_cache.json"
 RELATORIOS_DIR = Path(os.environ.get("PASTA_CSV_PROFIT") or (BASE_DIR / "relatorios_profit"))
 
 # Auth (somente emissão/renovação do JWT da sua conta — ZERO escrita no banco Supabase)
@@ -44,6 +46,7 @@ AUTH_KEY = os.environ.get("DIARIO_AUTH_KEY", "sb_publishable_LjeuewTU7OjYrNiRzM2
 
 # Endpoints 100% Cloudflare
 CF_QUOTES_URL = "https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/profit-quotes"
+CF_SCREENER_BR_URL = "https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=BR&snapshot=1&universe=1"
 CF_CANDLES_URL = "https://diario-sync.lucianosilva43567.workers.dev/v1/profit-candles"
 CF_RECORDS_URL = "https://diario-sync.lucianosilva43567.workers.dev/v1/records"
 
@@ -55,14 +58,21 @@ INTERVALO_OPCOES_S = 15.0
 INTERVALO_CANDLES_S = 30.0
 MAX_LOTE_QUOTES = 250
 MAX_LOTE_CANDLES = 100
+OPCOES_CACHE_TTL_S = 12 * 3600
 
 # Mês de vencimento B3 por letra (Call A-L, Put M-X)
 MES_CALL = {c: i + 1 for i, c in enumerate("ABCDEFGHIJKL")}
 MES_PUT = {c: i + 1 for i, c in enumerate("MNOPQRSTUVWX")}
 
+OPCOES_ATIVOS_BASE = (
+    "PETR4", "VALE3", "BOVA11", "BBAS3", "ITUB4", "BBDC4",
+    "PRIO3", "WEGE3", "ELET3", "RENT3", "SUZB3", "ABEV3",
+    "B3SA3", "GGBR4", "EMBR3", "MGLU3",
+)
+
 ATIVOS_PADRAO = [
     # Futuros & Índices
-    "WINFUT", "WDOFUT", "INDG26", "DOLG26",
+    "WINFUT", "WDOFUT", "INDG26", "DOLG26", "BITFUT", "CCMFUT", "BGIFUT", "DI1F27", "DI1F29",
     # Blue chips B3
     "PETR4", "VALE3", "ITUB4", "BBDC4", "BBAS3", "WEGE3", "ABEV3", "RENT3",
     "SUZB3", "PRIO3", "B3SA3", "ELET3", "RADL3", "EQTL3", "SBSP3", "CPLE6",
@@ -82,21 +92,123 @@ def log(msg: str) -> None:
     print(f"[{agora}] {msg}", flush=True)
 
 
+def _norm_ticker(raw: Any) -> str:
+    tk = str(raw or "").split("#", 1)[0].strip().upper()
+    if tk.endswith(".SA"):
+        tk = tk[:-3]
+    return tk if tk and tk.isalnum() and 3 <= len(tk) <= 12 else ""
+
+
 def carregar_ativos() -> list[str]:
     if not ATIVOS_FILE.exists():
         ATIVOS_FILE.write_text(
-            "# Um ticker por linha (linhas com # são ignoradas). Edite à vontade!\n"
+            "# Ativos extras opcionais (1 ticker por linha).\n"
+            "# A ponte ja busca AUTOMATICAMENTE todos os ativos liquidos da B3 + sua carteira (ate 250)!\n"
             + "\n".join(ATIVOS_PADRAO)
             + "\n",
             encoding="utf-8",
         )
-        log(f"Arquivo de ativos criado em {ATIVOS_FILE.name} ({len(ATIVOS_PADRAO)} ativos).")
+        log(f"Arquivo de ativos criado em {ATIVOS_FILE.name} ({len(ATIVOS_PADRAO)} ativos base).")
     ativos: list[str] = []
     for linha in ATIVOS_FILE.read_text(encoding="utf-8").splitlines():
-        tk = linha.split("#", 1)[0].strip().upper()
-        if tk and tk.isalnum() and 1 <= len(tk) <= 20 and tk not in ativos:
+        tk = _norm_ticker(linha)
+        if tk and tk not in ativos:
             ativos.append(tk)
     return ativos[:MAX_LOTE_QUOTES]
+
+
+def descobrir_ativos_automatico(auth: "AuthSession") -> list[str]:
+    """Combina: ativos_ponte.txt + carteira/trades da Cloudflare D1 + universo B3 completo do app (até 250)."""
+    combinados: list[str] = []
+    vistos: set[str] = set()
+
+    def add(tk_raw: Any) -> None:
+        if len(combinados) >= MAX_LOTE_QUOTES:
+            return
+        tk = _norm_ticker(tk_raw)
+        if tk and tk not in vistos:
+            vistos.add(tk)
+            combinados.append(tk)
+
+    # 1) Manuais do usuário + Futuros/ETFs/FIIs base
+    manuais = carregar_ativos()
+    for tk in manuais:
+        add(tk)
+    for tk in ATIVOS_PADRAO:
+        add(tk)
+
+    # 2) Ativos da sua conta na Cloudflare D1 (carteira_cfg + operacoes_profit)
+    conta_count = 0
+    try:
+        tok = auth.token()
+        headers = {"Authorization": f"Bearer {tok}"}
+        for colecao in ("carteira_cfg", "operacoes_profit"):
+            try:
+                r = requests.get(f"{CF_RECORDS_URL}/{colecao}", headers=headers, timeout=8)
+                if not r.ok:
+                    continue
+                payload = r.json()
+                rows = payload.get("rows") if isinstance(payload, dict) else (payload if isinstance(payload, list) else [])
+                for row in rows or []:
+                    if not isinstance(row, dict):
+                        continue
+                    for k in ("ativo", "ticker", "papel", "symbol"):
+                        tk = _norm_ticker(row.get(k))
+                        if tk and tk not in vistos and len(combinados) < MAX_LOTE_QUOTES:
+                            add(tk)
+                            conta_count += 1
+                    # carteira_cfg pode guardar lista de ativos em campos JSON/array
+                    for k in ("ativos", "tickers", "papeis"):
+                        arr = row.get(k)
+                        if isinstance(arr, list):
+                            for item in arr:
+                                tk = _norm_ticker(item.get("ticker") if isinstance(item, dict) else item)
+                                if tk and tk not in vistos and len(combinados) < MAX_LOTE_QUOTES:
+                                    add(tk)
+                                    conta_count += 1
+            except Exception:
+                continue
+    except Exception:
+        pass
+
+    # 3) Universo completo B3 do app via Cloudflare Screener (ordenado por liquidez)
+    universo_count = 0
+    try:
+        r = requests.get(CF_SCREENER_BR_URL, timeout=12)
+        if r.ok:
+            data = r.json()
+            u_rows = data.get("universe_rows") or data.get("rows") or []
+            if isinstance(u_rows, list):
+                def _liq(row: Any) -> float:
+                    if not isinstance(row, dict):
+                        return 0.0
+                    for k in ("liq_diaria", "liquidez", "volume", "vol", "market_cap", "mkt_cap"):
+                        v = to_float(row.get(k))
+                        if v is not None and v > 0:
+                            return v
+                    return 0.0
+                for row in sorted(u_rows, key=_liq, reverse=True):
+                    if len(combinados) >= MAX_LOTE_QUOTES:
+                        break
+                    if not isinstance(row, dict):
+                        continue
+                    tk = _norm_ticker(row.get("ticker") or row.get("symbol") or row.get("ativo"))
+                    if tk and tk not in vistos:
+                        add(tk)
+                        universo_count += 1
+    except Exception as err:
+        log(f"Aviso universo automático B3 (usando lista local): {err}")
+
+    try:
+        ATIVOS_AUTO_CACHE.write_text("\n".join(combinados) + "\n", encoding="utf-8")
+    except Exception:
+        pass
+
+    log(
+        f"Ativos automáticos carregados: {len(combinados)}/{MAX_LOTE_QUOTES} "
+        f"(base/manual={len(manuais)}, conta D1=+{conta_count}, universo B3 Cloudflare=+{universo_count})."
+    )
+    return combinados
 
 
 def carregar_opcoes() -> list[dict[str, Any]]:
@@ -105,11 +217,10 @@ def carregar_opcoes() -> list[dict[str, Any]]:
     """
     if not OPCOES_FILE.exists():
         OPCOES_FILE.write_text(
-            "# Grade de Opções opcional (1 série por linha) -> formato:\n"
-            "# ATIVO:CODIGO_OPCAO:STRIKE:VENCIMENTO(opcional YYYY-MM-DD)\n"
-            "# Exemplo (descomente e ajuste para os códigos do mês atual):\n"
-            "# PETR4:PETRL420:42.00:2026-12-18\n"
-            "# VALE3:VALEL580:58.00:2026-12-18\n",
+            "# Grade de Opções extras (opcional — a ponte ja descobre opcoes liquidas automaticamente!)\n"
+            "# Formato: ATIVO:CODIGO_OPCAO:STRIKE:VENCIMENTO(opcional YYYY-MM-DD)\n"
+            "# Exemplo:\n"
+            "# PETR4:PETRL420:42.00:2026-12-18\n",
             encoding="utf-8",
         )
         return []
@@ -126,13 +237,99 @@ def carregar_opcoes() -> list[dict[str, Any]]:
         k = to_float(k_str)
         if not ativo or not cod or k is None or k <= 0:
             continue
-        # Deduz tipo (C/P) e mês (1-12) pela 5ª letra do código B3
         m_cod = re.match(r"^[A-Z]{4}([A-X])\d+", cod)
         letra = m_cod.group(1) if m_cod else "A"
         tipo = "P" if letra in MES_PUT else "C"
         mes = MES_PUT.get(letra) or MES_CALL.get(letra) or datetime.now(TZ_BRT).month
         out.append({"ativo": ativo, "c": cod, "t": tipo, "k": k, "m": mes, "v": venc})
     return out
+
+
+def descobrir_opcoes_automatico(manuais: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Descobre automaticamente as séries mais líquidas de opções B3 (2 próximos vencimentos) + mescla com manuais."""
+    auto_list: list[dict[str, Any]] = []
+
+    # Tenta cache local (válido por 12h) para inicialização instantânea
+    usar_cache = False
+    if OPCOES_AUTO_CACHE.exists():
+        try:
+            cache = json.loads(OPCOES_AUTO_CACHE.read_text(encoding="utf-8"))
+            if isinstance(cache, dict) and time.time() - float(cache.get("ts") or 0) < OPCOES_CACHE_TTL_S:
+                rows_c = cache.get("opcoes")
+                if isinstance(rows_c, list) and rows_c:
+                    auto_list = rows_c
+                    usar_cache = True
+        except Exception:
+            pass
+
+    if not usar_cache:
+        hoje_iso = datetime.now(TZ_BRT).strftime("%Y-%m-%d")
+        sess = requests.Session()
+        sess.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DiarioTrader/1209"})
+        for ativo in OPCOES_ATIVOS_BASE:
+            try:
+                url = f"https://opcoes.net.br/listaopcoes/completa?idAcao={ativo}&listarVencimentos=true&cotacoes=true"
+                r = sess.get(url, timeout=6)
+                if not r.ok:
+                    continue
+                payload = r.json()
+                data = payload.get("data") if isinstance(payload, dict) else None
+                rows = data.get("cotacoesOpcoes") if isinstance(data, dict) else None
+                if not isinstance(rows, list):
+                    continue
+                candidatas: list[tuple[float, dict[str, Any]]] = []
+                vencs_validos: set[str] = set()
+                for row in rows:
+                    if not isinstance(row, list) or len(row) < 6:
+                        continue
+                    raw_id = str(row[0] or "").strip().upper()
+                    if "_" in raw_id:
+                        cod, venc = raw_id.split("_", 1)
+                    else:
+                        cod, venc = raw_id, ""
+                    if not re.match(r"^[A-Z]{4}[A-X]\d+$", cod):
+                        continue
+                    if venc and venc < hoje_iso:
+                        continue
+                    if venc:
+                        vencs_validos.add(venc)
+                    k = to_float(row[5]) or to_float(row[4])
+                    if k is None or k <= 0:
+                        continue
+                    letra = cod[4]
+                    tipo = "P" if letra in MES_PUT else "C"
+                    mes = MES_PUT.get(letra) or MES_CALL.get(letra) or datetime.now(TZ_BRT).month
+                    neg = to_float(row[9]) if len(row) > 9 else 0.0
+                    vol = to_float(row[10]) if len(row) > 10 else 0.0
+                    score_liq = (neg or 0.0) * 1000.0 + (vol or 0.0)
+                    candidatas.append((score_liq, {"ativo": ativo, "c": cod, "t": tipo, "k": k, "m": mes, "v": venc}))
+                # Limita aos 2 próximos vencimentos + top 10 séries mais líquidas por ativo
+                prox_vencs = set(sorted(vencs_validos)[:2])
+                filtradas = [c for c in candidatas if not prox_vencs or not c[1]["v"] or c[1]["v"] in prox_vencs]
+                filtradas.sort(key=lambda x: x[0], reverse=True)
+                for _, item in filtradas[:10]:
+                    auto_list.append(item)
+            except Exception:
+                continue
+        if auto_list:
+            try:
+                OPCOES_AUTO_CACHE.write_text(
+                    json.dumps({"ts": time.time(), "opcoes": auto_list}, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+            except Exception:
+                pass
+
+    # Mescla manuais (prioridade) + automáticas sem duplicar código
+    finais: list[dict[str, Any]] = []
+    vistos: set[str] = set()
+    for item in [*manuais, *auto_list]:
+        cod = str(item.get("c") or "").upper()
+        if cod and cod not in vistos:
+            vistos.add(cod)
+            finais.append(item)
+    log(f"Opções automáticas carregadas: {len(finais)} séries ({len(manuais)} manuais + {len(auto_list)} automáticas).")
+    return finais
 
 
 class AuthSession:
@@ -804,17 +1001,17 @@ class ProfitCsvWatcher:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1208)")
-    print("  Cotações + Replay 1m + Fluxo + Opções + CSV->Trades")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1209)")
+    print("  Ativos B3 Auto (até 250) + Opções Auto + Replay + Trades")
     print("============================================================\n")
-
-    ativos = carregar_ativos()
-    if not ativos:
-        raise SystemExit("Nenhum ativo encontrado em ativos_ponte.txt.")
-    opcoes = carregar_opcoes()
 
     auth = AuthSession()
     auth.token()
+
+    ativos = descobrir_ativos_automatico(auth)
+    if not ativos:
+        raise SystemExit("Nenhum ativo encontrado.")
+    opcoes = descobrir_opcoes_automatico(carregar_opcoes())
 
     leitor = ProfitRTDReader(ativos, opcoes)
     agregador = CandleAggregator1m()
