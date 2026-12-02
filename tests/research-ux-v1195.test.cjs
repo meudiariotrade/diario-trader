@@ -115,6 +115,14 @@ test('v1201: hotfix valueTrap usa motivos com fallback seguro e nunca chama valu
   assert.match(plus, /rg\?\.valueTrap\?\.motivos\|\|rg\?\.valueTrap\?\.sinais\|\|\[\]/);
 });
 
+test('v1202: modo Duelo e Mesa Redonda ocultam formulario de Especialistas (Dow/MODO PROVA)', () => {
+  const an = read('src/analysis/analises.js');
+  assert.match(an, /ehEsp=conselhoModo==='especialistas'/);
+  assert.match(an, /const espHero=ehEsp\?/);
+  assert.match(an, /const espBody=ehEsp\?/);
+});
+
+
 
 
 
