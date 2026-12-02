@@ -15,11 +15,14 @@ Requisitos no Windows:
 
 from __future__ import annotations
 
+import csv
 import getpass
+import hashlib
 import json
 import os
 import re
 import time
+import unicodedata
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any
@@ -33,6 +36,7 @@ BASE_DIR = Path(__file__).resolve().parent
 SESSAO_FILE = BASE_DIR / "sessao_ponte.json"
 ATIVOS_FILE = BASE_DIR / "ativos_ponte.txt"
 OPCOES_FILE = BASE_DIR / "opcoes_ponte.txt"
+RELATORIOS_DIR = Path(os.environ.get("PASTA_CSV_PROFIT") or (BASE_DIR / "relatorios_profit"))
 
 # Auth (somente emissão/renovação do JWT da sua conta — ZERO escrita no banco Supabase)
 AUTH_URL = os.environ.get("DIARIO_AUTH_URL", "https://vdzwydizostutukppcsj.supabase.co").rstrip("/")
@@ -45,6 +49,7 @@ CF_RECORDS_URL = "https://diario-sync.lucianosilva43567.workers.dev/v1/records"
 
 TZ_BRT = timezone(timedelta(hours=-3))
 INTERVALO_QUOTES_S = 2.5
+INTERVALO_CSV_S = 10.0
 INTERVALO_FLUXO_S = 20.0
 INTERVALO_OPCOES_S = 15.0
 INTERVALO_CANDLES_S = 30.0
@@ -526,10 +531,161 @@ def enviar_records_d1(auth: AuthSession, colecao: str, registros: list[dict[str,
     return False, f"HTTP {r.status_code}: {r.text[:120]}"
 
 
+class ProfitCsvWatcher:
+    """Monitora CSVs do Profit (Relatório de Performance / Operações) em relatorios_profit/
+    e envia automaticamente para a aba Trades via Cloudflare D1 (/v1/records/operacoes_profit).
+    """
+
+    def __init__(self, pasta: Path) -> None:
+        self.pasta = pasta
+        self.pasta.mkdir(parents=True, exist_ok=True)
+        self.vistos: dict[str, float] = {}
+        self.enviados: set[str] = set()
+
+    @staticmethod
+    def _norm(s: str) -> str:
+        s = unicodedata.normalize("NFD", str(s or ""))
+        s = "".join(c for c in s if unicodedata.category(c) != "Mn")
+        return re.sub(r"\s+", " ", s.lower()).strip()
+
+    @staticmethod
+    def _lado(s: str) -> str | None:
+        v = str(s or "").strip().upper()
+        if v.startswith("C") or v in ("BUY", "LONG"):
+            return "C"
+        if v.startswith("V") or v in ("SELL", "SHORT"):
+            return "V"
+        return None
+
+    @staticmethod
+    def _dt_iso(raw: str) -> str | None:
+        s = str(raw or "").strip()
+        for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
+            try:
+                dt = datetime.strptime(s[:19], fmt).replace(tzinfo=TZ_BRT)
+                return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            except ValueError:
+                continue
+        return None
+
+    def _ler_arquivo(self, arq: Path) -> list[dict[str, Any]]:
+        texto = ""
+        for enc in ("utf-8-sig", "cp1252", "latin-1"):
+            try:
+                texto = arq.read_text(encoding=enc)
+                break
+            except Exception:
+                continue
+        if not texto:
+            return []
+        linhas = [l for l in texto.splitlines() if l.strip()]
+        sep = ";" if any(";" in l for l in linhas[:10]) else ","
+        header_idx = -1
+        cols: list[str] = []
+        for idx, linha in enumerate(linhas[:25]):
+            partes = [self._norm(c) for c in next(csv.reader([linha], delimiter=sep))]
+            if any("ativo" in c or "papel" in c or "ticker" in c for c in partes) and any(
+                "abertura" in c or "data" in c for c in partes
+            ):
+                header_idx = idx
+                cols = partes
+                break
+        if header_idx < 0:
+            return []
+
+        def acha(*pats: str, nao: tuple[str, ...] = ()) -> int:
+            for i, c in enumerate(cols):
+                if any(p in c for p in pats) and not any(n in c for n in nao):
+                    return i
+            return -1
+
+        i_ativo = acha("ativo", "papel", "ticker")
+        i_lado = acha("lado", "tipo", "operacao")
+        i_qtd = acha("qtd compra", "qtd venda", "qtd", "quant")
+        i_ab = acha("abertura", "data entrada", "data")
+        i_fe = acha("fechamento", "data saida")
+        i_ent = acha("preco compra", "preco entrada", "entrada", "preco medio", "preco", nao=("data", "hora"))
+        i_sai = acha("preco venda", "preco saida", "saida", nao=("data", "hora"))
+        i_res = acha("res. operacao", "resultado", "res. intervalo")
+        i_cus = acha("custo", "taxa", "corretagem")
+        if i_ativo < 0 or i_ab < 0 or i_ent < 0:
+            return []
+
+        ops: list[dict[str, Any]] = []
+        agora_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        reader = csv.reader(linhas[header_idx + 1 :], delimiter=sep)
+        for row in reader:
+            if len(row) <= max(i_ativo, i_ab, i_ent):
+                continue
+            ativo = re.sub(r"[^A-Z0-9]", "", str(row[i_ativo] or "").upper())
+            if not ativo or len(ativo) < 4:
+                continue
+            ab = self._dt_iso(row[i_ab])
+            if not ab:
+                continue
+            fe = self._dt_iso(row[i_fe]) if i_fe >= 0 and i_fe < len(row) else None
+            lado = self._lado(row[i_lado]) if i_lado >= 0 and i_lado < len(row) else "C"
+            if not lado:
+                lado = "C"
+            qtd = to_float(row[i_qtd]) if i_qtd >= 0 and i_qtd < len(row) else 1.0
+            ent = to_float(row[i_ent])
+            sai = to_float(row[i_sai]) if i_sai >= 0 and i_sai < len(row) else None
+            # Em CSV do Profit com Preço Compra / Preço Venda, se lado for Venda, entrada = Preço Venda
+            if lado == "V" and i_ent >= 0 and "compra" in cols[i_ent] and sai is not None:
+                ent, sai = sai, ent
+            if ent is None or ent <= 0 or qtd is None or qtd <= 0:
+                continue
+            res = to_float(row[i_res]) if i_res >= 0 and i_res < len(row) else None
+            cus = to_float(row[i_cus]) if i_cus >= 0 and i_cus < len(row) else None
+            chave = f"{ativo}|{lado}|{qtd}|{ent}|{sai or ''}|{ab}"
+            ext_id = "imp" + hashlib.sha1(chave.encode("utf-8")).hexdigest()[:14]
+            if ext_id in self.enviados:
+                continue
+            rec: dict[str, Any] = {
+                "id": ext_id,
+                "id_externo": ext_id,
+                "ativo": ativo,
+                "lado": lado,
+                "qtd": abs(qtd),
+                "preco_entrada": ent,
+                "abertura": ab,
+                "importado": False,
+                "criado": agora_iso,
+            }
+            if sai is not None and sai >= 0:
+                rec["preco_saida"] = sai
+            if fe:
+                rec["fechamento"] = fe
+            if res is not None:
+                rec["resultado"] = res
+            if cus is not None:
+                rec["custos"] = abs(cus)
+            ops.append(rec)
+        return ops
+
+    def verificar(self) -> list[dict[str, Any]]:
+        novos: list[dict[str, Any]] = []
+        for arq in sorted(self.pasta.glob("*.csv")):
+            try:
+                mtime = arq.stat().st_mtime
+            except OSError:
+                continue
+            key = str(arq.resolve())
+            if self.vistos.get(key) == mtime:
+                continue
+            self.vistos[key] = mtime
+            novos.extend(self._ler_arquivo(arq))
+        return novos
+
+    def marcar_enviados(self, ops: list[dict[str, Any]]) -> None:
+        for op in ops:
+            self.enviados.add(str(op["id_externo"]))
+
+
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1205)")
-    print("  Cotações + Replay 1m + Fluxo + Grade de Opções (Zero SB)")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1206)")
+    print("  Cotações + Replay 1m + Fluxo + Opções + CSV->Trades")
     print("============================================================\n")
 
     ativos = carregar_ativos()
@@ -543,8 +699,11 @@ def main() -> None:
     leitor = ProfitRTDReader(ativos, opcoes)
     agregador = CandleAggregator1m()
     fluxo = FluxoTracker()
+    csv_watcher = ProfitCsvWatcher(RELATORIOS_DIR)
+    log(f"Monitorando CSVs do Profit para aba Trades em: {RELATORIOS_DIR}")
 
     ultimo_sent_at = 0
+    ultimo_flush_csv = 0.0
     ultimo_flush_candles = time.time()
     ultimo_flush_fluxo = time.time()
     ultimo_flush_opcoes = time.time()
@@ -568,6 +727,19 @@ def main() -> None:
                 ciclos += 1
 
             agora = time.time()
+            if agora - ultimo_flush_csv >= INTERVALO_CSV_S:
+                novas_ops = csv_watcher.verificar()
+                if novas_ops:
+                    for i in range(0, len(novas_ops), 50):
+                        bloco = novas_ops[i : i + 50]
+                        ok_t, info_t = enviar_records_d1(auth, "operacoes_profit", bloco)
+                        if ok_t:
+                            csv_watcher.marcar_enviados(bloco)
+                            log(f"Trades CSV -> Cloudflare D1: {info_t}")
+                        else:
+                            log(f"Trades CSV aviso: {info_t}")
+                ultimo_flush_csv = agora
+
             if agora - ultimo_flush_opcoes >= INTERVALO_OPCOES_S:
                 grades = leitor.ler_grade_opcoes()
                 if grades:

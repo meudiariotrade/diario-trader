@@ -1,4 +1,4 @@
-DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1205)
+DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1206)
 =======================================================
 
 COMO INSTALAR E USAR NO WINDOWS (3 PASSOS):
@@ -14,8 +14,9 @@ COMO INSTALAR E USAR NO WINDOWS (3 PASSOS):
    - O login fica salvo localmente em "sessao_ponte.json" e renova sozinho.
    - Os ativos monitorados ficam em "ativos_ponte.txt" (edite à vontade).
    - Para alimentar a Grade de Opções ao vivo, preencha "opcoes_ponte.txt"
-     (gerado automaticamente) no formato:
-       PETR4:PETRL420:42.00:2026-12-18
-   - 100% dos dados (Cotações ao vivo, Candles 1m Replay, Fluxo de Ações e
-     Grade de Opções) vão direto para a Cloudflare, sem nenhuma escrita no
-     banco Supabase.
+     no formato: PETR4:PETRL420:42.00:2026-12-18
+   - Para mandar suas operações automaticamente para a aba Trades:
+     basta salvar o CSV do Relatório de Performance do Profit dentro da pasta
+     "relatorios_profit\" (criada automaticamente ao lado da ponte).
+     A ponte detecta em até 10 segundos e envia sem duplicar!
+   - 100% dos dados vão direto para a Cloudflare (zero escrita no Supabase).
