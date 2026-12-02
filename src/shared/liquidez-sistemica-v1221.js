@@ -116,13 +116,35 @@
     </svg>`;
   }
 
+  function garantirEstilo() {
+    if (document.getElementById('liq-sys-style')) return;
+    const st = document.createElement('style');
+    st.id = 'liq-sys-style';
+    st.textContent = `
+#liq-sys-panel,#liq-sys-panel *{box-sizing:border-box}
+#liq-sys-panel .liq-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin-top:10px!important;overflow:visible!important}
+@media (min-width:720px){#liq-sys-panel .liq-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+#liq-sys-panel .liq-card{display:flex!important;flex-direction:column!important;justify-content:space-between!important;gap:5px!important;padding:10px!important;border-radius:10px!important;height:auto!important;min-height:80px!important;max-height:none!important;overflow:visible!important;cursor:pointer;min-width:0!important;white-space:normal!important;text-align:left!important;user-select:none;-webkit-tap-highlight-color:transparent}
+#liq-sys-panel .liq-card:focus-visible{outline:2px solid var(--ac,#d4af69);outline-offset:2px}
+#liq-sys-panel .liq-top{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
+#liq-sys-panel .liq-code{font-size:9.5px;font-weight:700;letter-spacing:.03em;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#liq-sys-panel .liq-badge{font-size:8.5px;font-weight:700;padding:1px 5px;border-radius:999px;white-space:nowrap;flex-shrink:0;line-height:1.35}
+#liq-sys-panel .liq-name{font-size:11.5px;font-weight:600;color:var(--tx);line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#liq-sys-panel .liq-bot{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:2px;min-width:0}
+#liq-sys-panel .liq-val{font-size:12.5px;font-weight:700;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+#liq-sys-panel .liq-spark{display:block;flex-shrink:0;width:54px;height:20px}
+@media (max-width:400px){#liq-sys-panel .liq-card{padding:8px 9px!important}#liq-sys-panel .liq-val{font-size:12px}#liq-sys-panel .liq-spark{width:44px;height:18px}}
+`;
+    document.head.appendChild(st);
+  }
+
   function svgSpark(hist, corStroke) {
     if (!Array.isArray(hist) || hist.length < 2) return '';
     const vals = hist.map((p) => Number(p[1]));
     const min = Math.min(...vals), max = Math.max(...vals), span = max - min || 1;
-    const W = 68, H = 22;
+    const W = 54, H = 20;
     const d = vals.map((v, i) => (i ? 'L' : 'M') + ((i * (W - 2)) / (vals.length - 1) + 1).toFixed(1) + ',' + (H - 2 - ((v - min) / span) * (H - 4)).toFixed(1)).join(' ');
-    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;flex-shrink:0"><path d="${d}" fill="none" stroke="${corStroke}" stroke-width="1.6"/></svg>`;
+    return `<svg class="liq-spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="${d}" fill="none" stroke="${corStroke}" stroke-width="1.6"/></svg>`;
   }
 
   function chaveAlerta(liq) {
@@ -194,6 +216,7 @@
 
   function renderPanelHtml() {
     if (!dados || !dados.itens) return '';
+    garantirEstilo();
     const geral = corNivel(dados.nivel_geral || 'normal');
     const selMeta = META.find((m) => m.id === ativoId) || META[0];
     const selItem = dados.itens[selMeta.id];
@@ -208,17 +231,17 @@
       const cor = corNivel(niv);
       const on = m.id === selMeta.id;
       const valTxt = temVal ? m.fmt(it.valor, it) : '–';
-      return `<button type="button" data-liq-sel="${m.id}" style="text-align:left;padding:10px 11px;border-radius:10px;border:1px solid ${on ? cor.tx : 'var(--bd)'};background:${on ? cor.bg : 'var(--bg)'};cursor:pointer;display:flex;flex-direction:column;gap:4px;min-width:0">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-          <span style="font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--mut)">${m.reg} · ${esc(m.code)}</span>
-          <span style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:999px;background:${cor.bg};color:${cor.tx};border:1px solid ${cor.bd}">${cor.lb}</span>
+      return `<div role="button" tabindex="0" aria-pressed="${on ? 'true' : 'false'}" class="liq-card" data-liq-sel="${m.id}" style="border:1px solid ${on ? cor.tx : 'var(--bd)'};background:${on ? cor.bg : 'var(--bg)'}">
+        <div class="liq-top">
+          <span class="liq-code">${m.reg} · ${esc(m.code)}</span>
+          <span class="liq-badge" style="background:${cor.bg};color:${cor.tx};border:1px solid ${cor.bd}">${cor.lb}</span>
         </div>
-        <div style="font-size:12px;font-weight:600;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.nome)}</div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px">
-          <b class="mono" style="font-size:13.5px;color:${niv === 'normal' ? 'var(--tx)' : cor.tx}">${esc(valTxt)}</b>
+        <div class="liq-name">${esc(m.nome)}</div>
+        <div class="liq-bot">
+          <b class="mono liq-val" style="color:${niv === 'normal' ? 'var(--tx)' : cor.tx}">${esc(valTxt)}</b>
           ${svgSpark(it?.hist, cor.tx)}
         </div>
-      </button>`;
+      </div>`;
     }).join('');
 
     const alertasHtml = (dados.alertas || []).length
@@ -242,7 +265,7 @@
       </div>
     </div>
     ${alertasHtml}
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;margin-top:10px">${cardsHtml}</div>
+    <div class="liq-grid">${cardsHtml}</div>
     <div style="margin-top:12px;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg)">
       <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <div>
@@ -362,8 +385,17 @@
     }
   });
 
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const sel = ev.target.closest?.('[data-liq-sel]');
+    if (!sel) return;
+    ev.preventDefault();
+    ativoId = sel.getAttribute('data-liq-sel') || 'fed_repo';
+    agendar();
+  });
+
   if (window.TraderUI?.onRender) window.TraderUI.onRender('liquidez-sistemica-v1221', agendar);
   document.addEventListener('diario:render', agendar);
-  window.DiarioLiquidezSistemica = Object.freeze({ carregar, run, versao: 1221 });
+  window.DiarioLiquidezSistemica = Object.freeze({ carregar, run, versao: 1226 });
   setTimeout(agendar, 400);
 })();
