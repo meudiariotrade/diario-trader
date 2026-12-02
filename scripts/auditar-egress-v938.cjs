@@ -11,8 +11,7 @@ const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 const publicas=['ewz','macro','precos','candles','juros','sentimento','adrs','noticias'];
 const serverWritten={
  notas_inbox:'inbound-btg-note',
- operacoes_profit:'notificar/ponte Profit',
- opcoes_grade:'ponte Profit (notificar lê)',
+ // v1217: operacoes_profit e opcoes_grade migradas para Cloudflare D1 pela ponte Profit Cloudflare.
  carteira_relatorios:'analise',
  weekly_reports:'email-semana',
  aulas:'aulas',
