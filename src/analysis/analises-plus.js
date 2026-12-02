@@ -1246,8 +1246,8 @@ function briefing(){
   const sa=regua(a)?.valueTrap?.score||0,sb=regua(b)?.valueTrap?.score||0;
   return (sb-sa)||((b.div_liq_ebitda??0)-(a.div_liq_ebitda??0));
  }).slice(0,4).map(r=>{
-  const m=margem(r),rg=regua(r),raz=[];
-  if(rg?.valueTrap?.risco==='alto')raz.push('Alerta Value Trap ('+rg.valueTrap.sinais.slice(0,2).join('; ')+')');
+  const m=margem(r),rg=regua(r),raz=[],vtMot=(rg?.valueTrap?.motivos||rg?.valueTrap?.sinais||[]).slice(0,2);
+  if(rg?.valueTrap?.risco==='alto')raz.push('Alerta Value Trap'+(vtMot.length?' ('+vtMot.join('; ')+')':''));
   if(rg?.flags?.length)raz.push(...rg.flags.slice(0,2));
   if(!raz.length&&r.div_liq_ebitda!=null&&r.div_liq_ebitda>3.5)raz.push('DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x (alavancagem elevada)');
   else if(!raz.length&&r.momentum!=null&&r.momentum<-10&&r.div_liq_ebitda>2)raz.push('Queda '+sinal(r.momentum,0)+' com DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x');
@@ -1339,8 +1339,9 @@ function avaliarAtivo(tk){
    const lVer=lPts>=2?'Favorável':lPts<=-1?'Cautela':'Neutro';
    const riscos=[];
    if(ins&&ins.liquido<=-2e6)riscos.push('Venda líquida relevante de insiders (CVM 44 · '+ins.mes+'): '+cmp(Math.abs(ins.liquido))+' — checar motivação.');
-   if(rg?.valueTrap?.risco==='alto')riscos.push('Alerta Value Trap: '+rg.valueTrap.sinais.slice(0,2).join('; ')+'.');
-   else if(rg?.valueTrap?.risco==='moderado')riscos.push('Atenção Value Trap: '+rg.valueTrap.sinais.slice(0,2).join('; ')+'.');
+   const vtMot=(rg?.valueTrap?.motivos||rg?.valueTrap?.sinais||[]).slice(0,2);
+   if(rg?.valueTrap?.risco==='alto')riscos.push('Alerta Value Trap'+(vtMot.length?': '+vtMot.join('; '):'')+'.');
+   else if(rg?.valueTrap?.risco==='moderado')riscos.push('Atenção Value Trap'+(vtMot.length?': '+vtMot.join('; '):'')+'.');
    if(rg?.flags?.length)for(const fl of rg.flags.slice(0,2))riscos.push(fl);
    if(limDiv!=null&&r.div_liq_ebitda!=null&&r.div_liq_ebitda>limDiv&&!riscos.some(x=>/DL\/EBITDA|alavancagem/i.test(x)))riscos.push('Alavancagem alta (DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x > teto '+fmt(limDiv,1)+'x) pressiona em juros elevados.');
    if(mg!=null&&mg<-15)riscos.push('Negocia '+fmt(Math.abs(mg),0)+'% acima do justo médio — margem de segurança comprimida.');

@@ -109,6 +109,13 @@ test('v1200: Ficha dedicada Acoes EUA (viewUsAtivo) + graficos historicos 10 ano
   assert.match(css, /\.ap-hist-grid/);
 });
 
+test('v1201: hotfix valueTrap usa motivos com fallback seguro e nunca chama valueTrap.sinais.slice diretamente', () => {
+  const plus = read('src/analysis/analises-plus.js');
+  assert.doesNotMatch(plus, /valueTrap\.sinais\.slice/);
+  assert.match(plus, /rg\?\.valueTrap\?\.motivos\|\|rg\?\.valueTrap\?\.sinais\|\|\[\]/);
+});
+
+
 
 
 
