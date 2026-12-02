@@ -571,13 +571,32 @@ class ProfitRTDReader:
                     last_exc = exc
             raise last_exc or RuntimeError("Falha em ConnectData")
 
+        def _unwrap_com(v: Any) -> Any:
+            if v is None or isinstance(v, (int, float, str, bool)):
+                return v
+            if hasattr(v, "value"):
+                try:
+                    return _unwrap_com(v.value)
+                except Exception:
+                    return v
+            return v
+
+        self._unwrap_com = _unwrap_com
+        self._refresh_err_logged = False
+        self._diag_logged = False
+        amostra_connect: str | None = None
+
         def assinar(tk_destino: str, sym: str, campo: str) -> None:
-            nonlocal tid, iniciais, primeiro_erro
+            nonlocal tid, iniciais, primeiro_erro, amostra_connect
             try:
                 res = chamar_connect(tid, sym, campo)
-                val = res[1] if isinstance(res, tuple) and len(res) >= 2 else res
+                raw_val = res[1] if isinstance(res, tuple) and len(res) >= 2 else res
+                val = _unwrap_com(raw_val)
                 self.topics[tid] = (tk_destino, campo)
-                if val is not None and str(val).strip() != "":
+                if amostra_connect is None and campo == "ULT":
+                    amostra_connect = f"{tk_destino}.ULT={val!r} (res={type(res).__name__})"
+                s_val = "" if val is None else str(val).strip()
+                if s_val and s_val not in ("...", "--", "-", "N/D", "N/A"):
                     self.dados[tk_destino][campo] = val
                     iniciais += 1
                 tid += 1
@@ -599,6 +618,8 @@ class ProfitRTDReader:
             log(f"Aviso ConnectData: {primeiro_erro}")
         comtypes.client.PumpEvents(0.25)
         log(f"Assinados {len(self.ativos)} ativos + {len(self.opcoes)} opções ({len(self.topics)} tópicos, {iniciais} valores iniciais).")
+        if amostra_connect:
+            log(f"Amostra inicial RTD: {amostra_connect}")
 
     def aguardar(self, segundos: float) -> None:
         if segundos <= 0:
@@ -622,26 +643,61 @@ class ProfitRTDReader:
                 cnt = ctypes.c_long(0)
                 res = self.rtd.RefreshData(ctypes.byref(cnt))
             # res pode ser (topic_count, matriz_2d) ou matriz_2d diretamente
-            matriz = res[1] if isinstance(res, tuple) and len(res) == 2 and isinstance(res[0], int) else res
+            if isinstance(res, tuple) and len(res) == 2 and isinstance(res[0], int):
+                qtd_ret, matriz = res[0], res[1]
+            else:
+                qtd_ret, matriz = -1, res
             if not matriz:
+                if not self._diag_logged:
+                    self._diag_logged = True
+                    log(f"Diagnóstico RefreshData: qtd={qtd_ret}, matriz={matriz!r}, notify={getattr(self.cb_obj, 'notified', None)}")
                 return
-            # Formato 2D: matriz = ((tid1, tid2, ...), (val1, val2, ...)) ou lista de pares
-            if isinstance(matriz, (tuple, list)) and len(matriz) == 2 and isinstance(matriz[0], (tuple, list)):
-                tids, vals = matriz[0], matriz[1]
-                for tid, val in zip(tids, vals):
-                    par = self.topics.get(int(tid))
-                    if par and val is not None:
-                        tk, campo = par
-                        self.dados[tk][campo] = val
-            elif isinstance(matriz, (tuple, list)):
-                for item in matriz:
-                    if isinstance(item, (tuple, list)) and len(item) == 2:
-                        par = self.topics.get(int(item[0]))
-                        if par and item[1] is not None:
-                            tk, campo = par
-                            self.dados[tk][campo] = item[1]
-        except Exception:
-            pass
+            unwrap = getattr(self, "_unwrap_com", lambda x: x)
+            pares: list[tuple[int, Any]] = []
+            if isinstance(matriz, (tuple, list)) and len(matriz) > 0:
+                if isinstance(matriz[0], (tuple, list)):
+                    # Decide entre formato (2, N) [linha0=tids, linha1=vals] e formato (N, 2) [(tid, val), ...]
+                    eh_2xN = False
+                    if len(matriz) == 2 and len(matriz[0]) == len(matriz[1]):
+                        if len(matriz[0]) != 2:
+                            eh_2xN = True
+                        else:
+                            # Caso N==2: se matriz[0][1] for um topic_id válido e matriz[1][0] NÃO for, é (2, 2) por linhas
+                            t00 = unwrap(matriz[0][0])
+                            t01 = unwrap(matriz[0][1])
+                            t10 = unwrap(matriz[1][0])
+                            eh_2xN = (
+                                isinstance(t00, int) and t00 in self.topics
+                                and isinstance(t01, int) and t01 in self.topics
+                                and not (isinstance(t10, int) and t10 in self.topics)
+                            )
+                    if eh_2xN:
+                        for raw_tid, raw_val in zip(matriz[0], matriz[1]):
+                            tid_v = unwrap(raw_tid)
+                            if isinstance(tid_v, (int, float)):
+                                pares.append((int(tid_v), unwrap(raw_val)))
+                    else:
+                        for item in matriz:
+                            if isinstance(item, (tuple, list)) and len(item) >= 2:
+                                tid_v = unwrap(item[0])
+                                if isinstance(tid_v, (int, float)):
+                                    pares.append((int(tid_v), unwrap(item[1])))
+            aplicados = 0
+            for tid, val in pares:
+                par = self.topics.get(tid)
+                if par and val is not None:
+                    tk, campo = par
+                    self.dados[tk][campo] = val
+                    aplicados += 1
+            if not self._diag_logged and aplicados > 0:
+                self._diag_logged = True
+                ex = pares[0]
+                tk0, cp0 = self.topics.get(ex[0], ("?", "?"))
+                log(f"RefreshData ativo: {aplicados} atualizações (ex: {tk0}.{cp0}={ex[1]!r}).")
+        except Exception as err:
+            if not self._refresh_err_logged:
+                self._refresh_err_logged = True
+                log(f"Aviso RefreshData: {err}")
 
     def ler_lote(self) -> list[dict[str, Any]]:
         self.atualizar_rtd()
@@ -1001,7 +1057,7 @@ class ProfitCsvWatcher:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1209)")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1210)")
     print("  Ativos B3 Auto (até 250) + Opções Auto + Replay + Trades")
     print("============================================================\n")
 
