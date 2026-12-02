@@ -1467,13 +1467,100 @@ function mapearFatorMacro(p){
  if(profId==='utilities_perenes'||profId==='bancos_seguros'||profId==='saude_nao_ciclico'||/energ|eletric|saneam|telecom|banco|segur|saude|saúde|financ|itau|bradesco|engie|taesa|sabesp/.test(txt))return 'defensivo_utilities';
  return 'juros_domestico';
 }
-function calcularPesosInvVol(posicoes){
+/* ---------- v1190: VOLATILIDADE REALIZADA, MATRIZ DE CORRELAÇÃO REAL & IV RANK (OPÇÕES) ---------- */
+function calcularVolECorrelacaoReal(seriesPorTicker,janela=60){
+ const src=seriesPorTicker&&typeof seriesPorTicker==='object'?seriesPorTicker:{};
+ const retMap=new Map();
+ const volPorTicker={};
+ for(const [tkRaw,closes] of Object.entries(src)){
+  const tk=String(tkRaw||'').toUpperCase();
+  if(!Array.isArray(closes)||closes.length<5)continue;
+  const slice=closes.slice(-(janela+1)).map(Number).filter(x=>Number.isFinite(x)&&x>0);
+  if(slice.length<5)continue;
+  const rets=[];
+  for(let i=1;i<slice.length;i++)rets.push((slice[i]/slice[i-1])-1);
+  if(rets.length<4)continue;
+  const m=rets.reduce((s,x)=>s+x,0)/rets.length;
+  const v=rets.reduce((s,x)=>s+(x-m)*(x-m),0)/(rets.length-1);
+  volPorTicker[tk]=R(Math.sqrt(Math.max(0,v))*Math.sqrt(252)*100,2);
+  retMap.set(tk,rets);
+ }
+ const ativos=[...retMap.keys()].filter(k=>!/^(IBOV|\^BVSP|BOVA11)$/.test(k));
+ const pearson=(a,b)=>{
+  const n=Math.min(a.length,b.length);
+  if(n<4)return null;
+  const sa=a.slice(-n),sb=b.slice(-n);
+  const ma=sa.reduce((s,x)=>s+x,0)/n,mb=sb.reduce((s,x)=>s+x,0)/n;
+  let num=0,da=0,db=0;
+  for(let i=0;i<n;i++){const xa=sa[i]-ma,xb=sb[i]-mb;num+=xa*xb;da+=xa*xa;db+=xb*xb;}
+  return da>1e-12&&db>1e-12?R(num/Math.sqrt(da*db),2):null;
+ };
+ const matriz={};
+ const paresAltos=[];
+ let somaCorr=0,cntCorr=0;
+ for(let i=0;i<ativos.length;i++){
+  const a=ativos[i];matriz[a]=matriz[a]||{};matriz[a][a]=1;
+  for(let j=i+1;j<ativos.length;j++){
+   const b=ativos[j];
+   const c=pearson(retMap.get(a),retMap.get(b));
+   if(c!==null){
+    matriz[a][b]=c;matriz[b]=matriz[b]||{};matriz[b][a]=c;
+    somaCorr+=c;cntCorr++;
+    if(c>=0.70)paresAltos.push({a,b,corr:c});
+   }
+  }
+ }
+ paresAltos.sort((x,y)=>y.corr-x.corr);
+ // Beta realizado vs IBOV/BOVA11 se presente no mapa
+ const ibovKey=['IBOV','^BVSP','BOVA11'].find(k=>retMap.has(k));
+ const betaPorTicker={};
+ if(ibovKey){
+  const rI=retMap.get(ibovKey);
+  for(const tk of ativos){
+   const rA=retMap.get(tk);
+   const n=Math.min(rA.length,rI.length);
+   if(n<4)continue;
+   const sa=rA.slice(-n),si=rI.slice(-n);
+   const ma=sa.reduce((s,x)=>s+x,0)/n,mi=si.reduce((s,x)=>s+x,0)/n;
+   let cov=0,vi=0;
+   for(let i=0;i<n;i++){cov+=(sa[i]-ma)*(si[i]-mi);vi+=(si[i]-mi)*(si[i]-mi);}
+   if(vi>1e-12)betaPorTicker[tk]=R(cov/vi,2);
+  }
+ }
+ return {
+  volPorTicker,betaPorTicker,matriz,
+  correlMedia:cntCorr?R(somaCorr/cntCorr,2):null,
+  paresAltos
+ };
+}
+
+function ivRankHistorico(ivAtual,serieIv){
+ const cur=N(ivAtual);
+ const arr=(Array.isArray(serieIv)?serieIv:[]).map(Number).filter(x=>Number.isFinite(x)&&x>0);
+ if(cur===null||!(cur>0)||arr.length<5){
+  return {ivAtual:cur,ivRank:null,ivPercentile:null,regime:'indisponivel',bloqueiaDebito:false};
+ }
+ const min=Math.min(...arr),max=Math.max(...arr);
+ const rank=max>min?R(((cur-min)/(max-min))*100,1):50;
+ const abaixo=arr.filter(x=>x<cur).length;
+ const pct=R((abaixo/arr.length)*100,1);
+ const regime=rank>=70?'esticada':rank<=30?'baixa':'neutra';
+ return {
+  ivAtual:R(cur,1),ivMin:R(min,1),ivMax:R(max,1),
+  ivRank:Math.max(0,Math.min(100,rank)),
+  ivPercentile:pct,regime,
+  bloqueiaDebito:rank>=75
+ };
+}
+
+function calcularPesosInvVol(posicoes,volRealMap=null){
  const list=Array.isArray(posicoes)?posicoes:[];
  const out=new Map();
  if(!list.length)return out;
  const vols=list.map(p=>{
-  const vDir=N(p.volAnualPct);
-  if(vDir&&vDir>=8&&vDir<=120)return vDir;
+  const vReal=volRealMap&&typeof volRealMap==='object'?N(volRealMap[p.ticker]):null;
+  const vDir=vReal??N(p.volAnualPct);
+  if(vDir!==null&&vDir>0&&vDir<=250)return Math.max(6,vDir);
   const f=mapearFatorMacro(p);
   const base=f==='defensivo_utilities'?20:f==='dolar_export'?27:f==='commodities_china'?34:42;
   const est=N(p.mm200)!=null?Math.min(10,Math.abs(N(p.mm200))*0.2):0;
@@ -2509,14 +2596,14 @@ function resumoExecutivoMesa(opts={}){
 }
 
 const api=Object.freeze({
- VERSION:'v1188',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
+ VERSION:'v1190',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
  classificarDuplaConfluencia,calcularMetricasForward,resumoPorEstrategia,
  rankingEstrategias,carteirasVirtuais,renderCentralTeses,renderEstudioJornal,listarOportunidadesPorEstrategia,
  avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
  rebalancearCarteiraFiis,rebalancearCarteiraEtfs,rebalancearCarteiraUS,
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
- mapearFatorMacro,analisarExposicaoFatores,calcularPesosInvVol,resumoExecutivoMesa,
+ mapearFatorMacro,analisarExposicaoFatores,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,
  simularAporte,carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub
 });
