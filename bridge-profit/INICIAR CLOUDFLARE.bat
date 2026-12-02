@@ -1,4 +1,3 @@
 @echo off
 cd /d "%~dp0"
-python ponte_profit_cloudflare.py
-pause
+call "%~dp0INSTALAR_E_INICIAR.bat"

@@ -1,0 +1,18 @@
+DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE
+===============================================
+
+COMO INSTALAR E USAR NO WINDOWS (3 PASSOS):
+
+1. No Profit, ative o servidor RTD:
+   Menu "Ferramentas" -> "Exportar em Tempo Real" -> marque "RTD".
+
+2. Dê dois cliques em:
+   INSTALAR_E_INICIAR.bat
+   (Ele instala pywin32 e requests automaticamente se precisar.)
+
+3. Na primeira vez, digite o E-mail e a Senha da sua conta do Diário de Trader.
+   - O login fica salvo localmente em "sessao_ponte.json" e renova sozinho.
+   - Os ativos monitorados ficam em "ativos_ponte.txt" (você pode adicionar ou
+     remover qualquer ticker da B3 e reiniciar a ponte).
+   - 100% dos dados (cotações ao vivo + candles 1m do Replay) vão direto para
+     a Cloudflare, sem nenhuma escrita no banco Supabase.
