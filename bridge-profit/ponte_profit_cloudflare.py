@@ -103,8 +103,10 @@ def _proximos_vencimentos_b3(agora: datetime, qtd: int = 2) -> list[tuple[int, s
     return out
 
 ATIVOS_PADRAO = [
-    # Futuros & Índices
-    "WINFUT", "WDOFUT", "INDG26", "DOLG26", "BITFUT", "CCMFUT", "BGIFUT", "DI1F27", "DI1F29",
+    # Futuros, Curva DI1 & Commodities B3
+    "WINFUT", "WDOFUT", "INDG26", "DOLG26", "BITFUT", "WSPFUT",
+    "CCMFUT", "BGIFUT", "ICFFUT", "SJCFUT",
+    "DI1F26", "DI1F27", "DI1F28", "DI1F29", "DI1F30", "DI1F31", "DI1F33",
     # Blue chips B3
     "PETR4", "VALE3", "ITUB4", "BBDC4", "BBAS3", "WEGE3", "ABEV3", "RENT3",
     "SUZB3", "PRIO3", "B3SA3", "ELET3", "RADL3", "EQTL3", "SBSP3", "CPLE6",
@@ -479,8 +481,8 @@ class ProfitRTDReader:
     """Leitor RTD nativo via comtypes (IRtdServer / IRTDUpdateEvent COM vtable) no Windows."""
 
     PROGIDS = ("rtdtrading.rtdserver", "ProfitRTD.RTDServer", "Nelogica.RTDServer")
-    CAMPOS_ATIVO = ("ULT", "VAR", "ABE", "MAX", "MIN", "FEC", "NEG", "VOL", "DAT", "HOR")
-    CAMPOS_OPCAO = ("ULT", "OCP", "OVD", "FEC", "NEG", "PEX")
+    CAMPOS_ATIVO = ("ULT", "VAR", "ABE", "MAX", "MIN", "FEC", "NEG", "VOL", "DAT", "HOR", "OCP", "OVD", "QOC", "QOV")
+    CAMPOS_OPCAO = ("ULT", "OCP", "OVD", "FEC", "NEG", "PEX", "IVP", "CAB", "QOC", "QOV", "VEN")
 
     def __init__(self, ativos: list[str], opcoes: list[dict[str, Any]]) -> None:
         self.ativos = ativos
@@ -490,6 +492,7 @@ class ProfitRTDReader:
         self.comtypes_mod = None
         self._next_tid = 1
         self._chamar_connect = None
+        self.ultimo_tick_ts = time.time()
         self.topics: dict[int, tuple[str, str]] = {}
         self.dados: dict[str, dict[str, Any]] = {tk: {} for tk in ativos}
         for op in self.opcoes:
@@ -541,6 +544,7 @@ class ProfitRTDReader:
                 super().__init__()
                 self._hb = 15000
                 self.notified = False
+                self.disconnected = False
 
             def UpdateNotify(self) -> int:
                 self.notified = True
@@ -553,6 +557,7 @@ class ProfitRTDReader:
                 self._hb = int(val)
 
             def Disconnect(self) -> int:
+                self.disconnected = True
                 return 0
 
         ultimo_erro = None
@@ -752,11 +757,11 @@ class ProfitRTDReader:
                 except Exception:
                     pass
 
-        # Assina os demais campos (OCP, OVD, NEG, PEX) apenas para as séries reais encontradas
+        # Assina os demais campos institucionais apenas para as séries reais encontradas
         for op in encontradas:
             cod = op["c"]
             sym = f"{cod}_B_0"
-            for campo in ("OCP", "OVD", "NEG", "PEX"):
+            for campo in ("OCP", "OVD", "NEG", "PEX", "IVP", "CAB", "QOC", "QOV", "VEN"):
                 t_id = self._next_tid
                 self._next_tid += 1
                 try:
@@ -844,6 +849,36 @@ class ProfitRTDReader:
         log(f"Opção avulsa assinada sob demanda no Profit RTD: {cod} (ativo {sub}).")
         return True
 
+    def heartbeat_ok(self) -> bool:
+        if self.rtd is None:
+            return False
+        if getattr(self.cb_obj, "disconnected", False):
+            return False
+        try:
+            hb = self.rtd.Heartbeat()
+            return int(hb) > 0
+        except Exception:
+            return False
+
+    def reconectar(self) -> bool:
+        log("Reiniciando conexão COM RTD com o Profit…")
+        try:
+            if self.rtd is not None:
+                try:
+                    self.rtd.ServerTerminate()
+                except Exception:
+                    pass
+            self.rtd = None
+            self.cb_obj = None
+            self.topics.clear()
+            self._next_tid = 1
+            self._conectar()
+            self.ultimo_tick_ts = time.time()
+            return True
+        except Exception as err:
+            log(f"Reconexão RTD adiada (Profit fechado?): {err}")
+            return False
+
     def aguardar(self, segundos: float) -> None:
         if segundos <= 0:
             return
@@ -912,6 +947,8 @@ class ProfitRTDReader:
                     tk, campo = par
                     self.dados[tk][campo] = val
                     aplicados += 1
+            if aplicados > 0:
+                self.ultimo_tick_ts = time.time()
             if not self._diag_logged and aplicados > 0:
                 self._diag_logged = True
                 ex = pares[0]
@@ -956,11 +993,26 @@ class ProfitRTDReader:
             a = to_float(d.get("OVD"))
             f = to_float(d.get("FEC"))
             n = to_float(d.get("NEG")) or 0
+            pex = to_float(d.get("PEX"))
+            ivp = to_float(d.get("IVP"))
+            cab = to_float(d.get("CAB"))
+            qoc = to_float(d.get("QOC"))
+            qov = to_float(d.get("QOV"))
+            ven_raw = str(d.get("VEN") or "").strip()
             if u is None and b is None and a is None and f is None:
                 continue
-            item = {"c": op["c"], "t": op["t"], "k": op["k"], "m": op["m"], "n": int(n)}
-            if op["v"]:
-                item["v"] = op["v"]
+            k_final = pex if (pex is not None and pex > 0) else op["k"]
+            item: dict[str, Any] = {"c": op["c"], "t": op["t"], "k": k_final, "m": op["m"], "n": int(n)}
+            if pex is None or pex <= 0:
+                item["ke"] = True
+            venc_iso = op["v"]
+            m_ven = re.match(r"^(\d{2})/(\d{2})/(\d{4})", ven_raw)
+            if m_ven:
+                venc_iso = f"{m_ven.group(3)}-{m_ven.group(2)}-{m_ven.group(1)}"
+            elif re.match(r"^\d{4}-\d{2}-\d{2}", ven_raw):
+                venc_iso = ven_raw[:10]
+            if venc_iso:
+                item["v"] = venc_iso
             if b is not None and b > 0:
                 item["b"] = b
             if a is not None and a > 0:
@@ -969,6 +1021,14 @@ class ProfitRTDReader:
                 item["u"] = u
             if f is not None and f > 0:
                 item["f"] = f
+            if ivp is not None and ivp > 0:
+                item["ivp"] = ivp
+            if cab is not None and cab > 0:
+                item["oi"] = int(round(cab))
+            if qoc is not None and qoc > 0:
+                item["qoc"] = int(round(qoc))
+            if qov is not None and qov > 0:
+                item["qov"] = int(round(qov))
             por_ativo.setdefault(op["ativo"], []).append(item)
 
         agora_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1065,20 +1125,44 @@ class FluxoTracker:
 
 
 class ProfitPrintWatcher:
-    """Monitora prints do Profit em prints_profit/ -> sobe para Cloudflare R2 e registra em profit_prints (D1)."""
+    """Monitora prints do Profit em prints_profit/ e capturas novas do Windows -> Cloudflare R2 + profit_prints (D1)."""
 
     EXTS = (".jpg", ".jpeg", ".png", ".webp")
 
     def __init__(self, pasta: Path) -> None:
         self.pasta = pasta
         self.pasta.mkdir(parents=True, exist_ok=True)
+        self.inicio_ts = time.time() - 5.0
         self.enviados: set[str] = set()
+        home = Path.home()
+        self.pastas_extras = [
+            p for p in (
+                home / "Pictures" / "Screenshots",
+                home / "Imagens" / "Capturas de tela",
+                home / "OneDrive" / "Pictures" / "Screenshots",
+                home / "OneDrive" / "Imagens" / "Capturas de tela",
+            )
+            if p.exists() and p.is_dir()
+        ]
+
+    def _candidatos(self) -> list[Path]:
+        out: list[Path] = []
+        for arq in sorted(self.pasta.iterdir()):
+            if arq.is_file() and arq.suffix.lower() in self.EXTS:
+                out.append(arq)
+        for extra in self.pastas_extras:
+            try:
+                for arq in sorted(extra.iterdir()):
+                    if arq.is_file() and arq.suffix.lower() in self.EXTS:
+                        if arq.stat().st_mtime >= self.inicio_ts:
+                            out.append(arq)
+            except OSError:
+                continue
+        return out
 
     def verificar_e_enviar(self, auth: AuthSession) -> int:
         enviados_agora = 0
-        for arq in sorted(self.pasta.iterdir()):
-            if not arq.is_file() or arq.suffix.lower() not in self.EXTS:
-                continue
+        for arq in self._candidatos():
             key_path = str(arq.resolve())
             if key_path in self.enviados:
                 continue
@@ -1390,8 +1474,8 @@ class ProfitCsvWatcher:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1214)")
-    print("  250 Ativos + 24 Opções + Analisar + Fluxo + Prints + CSV")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1215)")
+    print("  250 Ativos + 24 Opções (IVP/CAB/DEXxGEX) + Auto-Reconnect")
     print("============================================================\n")
 
     auth = AuthSession()
@@ -1419,6 +1503,10 @@ def main() -> None:
     ultimo_flush_candles = time.time()
     ultimo_flush_fluxo = time.time()
     ultimo_flush_opcoes = 0.0
+    ultimo_hb = time.time()
+    ultimo_status = time.time()
+    ultima_lat_ms = 0
+    ultimos_ativos_ok = 0
     ciclos = 0
 
     log("Ponte ativa! Pressione Ctrl+C para encerrar.\n")
@@ -1429,16 +1517,28 @@ def main() -> None:
             if cotacoes:
                 agregador.atualizar(cotacoes)
                 fluxo.atualizar(leitor)
+                t0 = time.time()
                 ok, ultimo_sent_at, info = enviar_quotes(auth, cotacoes, ultimo_sent_at)
+                ultima_lat_ms = int((time.time() - t0) * 1000)
+                ultimos_ativos_ok = len(cotacoes)
                 ciclos += 1
-                if not ok or ciclos % 10 == 1:
-                    log(f"Quotes Cloudflare: {info}")
+                if not ok or ciclos == 1:
+                    log(f"Quotes Cloudflare: {info} ({ultima_lat_ms}ms)")
             else:
                 if ciclos % 10 == 0:
                     log("Aguardando ticks do Profit RTD (verifique se o mercado/Profit RTD está ativo)…")
                 ciclos += 1
 
             agora = time.time()
+            # Auto-reconexão via Heartbeat + detecção de queda/Profit reiniciado
+            if agora - ultimo_hb >= 30.0:
+                hora_brt = datetime.now(TZ_BRT).hour
+                sem_tick = agora - leitor.ultimo_tick_ts
+                if not leitor.heartbeat_ok() or (9 <= hora_brt <= 18 and sem_tick > 120.0):
+                    log("Profit RTD desconectado ou sem ticks — tentando reconectar automaticamente…")
+                    leitor.reconectar()
+                ultimo_hb = agora
+
             if agora - ultimo_flush_pedidos >= INTERVALO_PEDIDOS_S:
                 novos_ped = verificar_pedidos_opcoes(auth, leitor)
                 if novos_ped > 0:
@@ -1466,14 +1566,16 @@ def main() -> None:
                 grades = leitor.ler_grade_opcoes()
                 if grades:
                     ok_o, info_o = enviar_records_d1(auth, "opcoes_grade", grades)
-                    log(f"Opções D1: {info_o}" if ok_o else f"Opções D1 aviso: {info_o}")
+                    if not ok_o or ciclos <= 2:
+                        log(f"Opções D1: {info_o}" if ok_o else f"Opções D1 aviso: {info_o}")
                 ultimo_flush_opcoes = agora
 
             if agora - ultimo_flush_fluxo >= INTERVALO_FLUXO_S:
                 f_rows = fluxo.snapshot()
                 if f_rows:
                     ok_f, info_f = enviar_records_d1(auth, "fluxo_acoes", f_rows)
-                    log(f"Fluxo D1: {info_f}" if ok_f else f"Fluxo D1 aviso: {info_f}")
+                    if not ok_f:
+                        log(f"Fluxo D1 aviso: {info_f}")
                 neg_rows = fluxo.drenar_negocios()
                 if neg_rows:
                     for i in range(0, len(neg_rows), 60):
@@ -1488,8 +1590,22 @@ def main() -> None:
                 candles = agregador.drenar()
                 if candles:
                     ok_c, info_c = enviar_candles(auth, candles)
-                    log(f"Replay D1: {info_c}" if ok_c else f"Replay D1 aviso: {info_c}")
+                    if not ok_c:
+                        log(f"Replay D1 aviso: {info_c}")
                 ultimo_flush_candles = agora
+
+            if agora - ultimo_status >= 60.0:
+                op_com_inst = sum(
+                    1 for op in leitor.opcoes
+                    if to_float((leitor.dados.get(op["c"]) or {}).get("CAB"))
+                    or to_float((leitor.dados.get(op["c"]) or {}).get("IVP"))
+                )
+                hb_txt = "OK" if leitor.heartbeat_ok() else "reconectando"
+                log(
+                    f"Status: {ultimos_ativos_ok} ativos | {len(leitor.opcoes)} opções "
+                    f"({op_com_inst} c/ CAB/IVP) | Cloudflare {ultima_lat_ms}ms | RTD {hb_txt}"
+                )
+                ultimo_status = agora
         except KeyboardInterrupt:
             log("Ponte encerrada pelo usuário.")
             break

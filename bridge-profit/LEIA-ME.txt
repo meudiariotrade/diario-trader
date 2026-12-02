@@ -1,4 +1,4 @@
-DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1214)
+DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1215)
 =======================================================
 
 COMO INSTALAR E USAR NO WINDOWS (3 PASSOS):
@@ -12,13 +12,18 @@ COMO INSTALAR E USAR NO WINDOWS (3 PASSOS):
 
 3. Na primeira vez, digite o E-mail e a Senha da sua conta do Diário de Trader.
    - O login fica salvo localmente em "sessao_ponte.json" e renova sozinho.
-   - ATIVOS AUTOMÁTICOS (até 250): carteira D1 + futuros + ETFs + FIIs + universo B3.
-   - OPÇÕES AUTOMÁTICAS (24 ATIVOS B3): descobertas direto no seu Profit RTD com
-     strike real (PEX) e enviadas para Research -> Opções.
-   - ANALISAR OPÇÃO AVULSA: digite qualquer código no app ("🔎 Analisar uma opção")
-     e a ponte assina e responde ao vivo em segundos!
-   - FLUXO + NEGÓCIOS (Times & Trades) + REPLAY 1m: enviados automaticamente para D1.
-   - TRADES CSV: salve o CSV do Profit em "relatorios_profit\" -> sobe para Trades.
-   - PRINTS DO PROFIT: salve imagens (.jpg/.png) em "prints_profit\" -> sobem para
-     a Cloudflare R2 e anexam automaticamente nos seus trades por horário!
-   - 100% Cloudflare (D1 + R2 + Durable Object) — ZERO escrita no Supabase.
+
+RECURSOS COMPLETOS (100% CLOUDFLARE — ZERO SUPABASE):
+- ATIVOS AUTOMÁTICOS (até 250): carteira D1 + Curva DI1 (26-33) + Futuros +
+  Commodities + ETFs + FIIs + universo líquido B3 + topo de livro (OCP/OVD/QOC/QOV).
+- OPÇÕES INSTITUCIONAIS (24 ATIVOS B3): descobertas direto no seu Profit RTD com
+  strike real (PEX), Volatilidade Implícita (IVP), Contratos em Aberto (CAB/OI para
+  o DEX x GEX!), book (QOC/QOV) e vencimento exato (VEN).
+- ANALISAR OPÇÃO AVULSA: digite qualquer código no app ("🔎 Analisar uma opção")
+  e a ponte responde ao vivo em segundos.
+- AUTO-RECONEXÃO: se o Profit fechar/reabrir ou o PC hibernar, reconecta sozinha!
+- TRADES CSV: monitora "relatorios_profit\" + CSVs novos do Profit em Downloads/Documentos.
+- PRINTS DO PROFIT (Cloudflare R2): use "TIRAR_PRINT_PROFIT.bat", Win+PrintScreen
+  ou salve em "prints_profit\" — sobe pro R2 e cola automaticamente no trade!
+- INÍCIO AUTOMÁTICO: rode "ATIVAR_INICIO_AUTOMATICO.bat" (ou DESATIVAR).
+- ATUALIZAR EM 1 CLIQUE: rode "ATUALIZAR_PONTE.bat" sempre que quiser a versão nova!
