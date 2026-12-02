@@ -241,7 +241,7 @@
 
   function montarBanner(app) {
     const existing = document.getElementById('liq-sys-banner');
-    if (!dados || !dados.alertas || !dados.alertas.length) {
+    if (window.DIARIO_DEMO || /[?&]demo=1\b/.test(location.search) || !dados || !dados.alertas || !dados.alertas.length) {
       if (existing) existing.remove();
       return;
     }
