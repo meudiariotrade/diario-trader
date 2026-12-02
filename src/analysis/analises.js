@@ -110,11 +110,21 @@
    '<p><b>2. Prevenir:</b> '+E(fs.prevenir)+'</p>'+
    '<p><b>3. Reparar:</b> '+E(fs.reparar)+'</p>'+
    '<p><b>4. Custo da inação / Assimetria:</b> '+E(fs.inacao)+'</p></div>':'';
+  const rg=av?.reguaDura||null,prof=av?.setorPerfil||rg?.profile||null;
+  const reguaBadge=r=>{
+   if(!r)return '';
+   const v=r.vereditoReguaDura,cls=v==='aprovado'?'ok':v==='reprovado'?'warn':'neu';
+   const lbl=v==='aprovado'?'Régua Dura: Aprovado':v==='reprovado'?'Régua Dura: Reprovado':'Régua Dura: Ressalvas';
+   const vm=r.ventoMacro==='favoravel'?'Vento Macro: Favorável':r.ventoMacro==='contra'?'Vento Macro: Contra':'Vento Macro: Neutro';
+   const vt=r.valueTrap?.risco==='alto'?' · <span class="an-ver warn">⚠ Value Trap ('+r.valueTrap.score+'/100)</span>':'';
+   return '<p class="an-mesa-consenso" style="margin-top:4px"><span class="an-ver '+cls+'">'+E(lbl)+'</span> · <b>'+E(r.profile?.nome||'')+'</b> ('+E(r.profile?.riscoRotulo||'')+') · '+E(vm)+vt+'</p>';
+  };
+  const ctxSetor=rg?(' Enquadramento setorial: '+rg.resumo+'. Regras do setor: '+(prof?.resumo||'')+'.'):'';
   const body=!w.DiarioAnalisesPlus?.briefing?.()?'<p class="mut">Carregando dados de Rankings, Radar e Screener…</p>':
    !av?'<p class="mut">Ativo <b>'+E(mesaTk)+'</b> não encontrado na base B3 carregada. Tente um ticker como PETR4, VALE3, ITUB4 ou WEGE3.</p>':
    '<div class="an-mesa-head"><div><h3>'+logos([av.ticker],22)+'<span>'+E(av.ticker)+'</span> <small>'+E(av.empresa||'')+' · '+E(av.setor||'')+' · R$ '+Number(av.preco||0).toFixed(2).replace('.',',')+'</small></h3>'+
-   '<p class="an-mesa-consenso">✦ <b>Placar Áurea:</b> '+av.aurea.fav+' Favorável · '+av.aurea.neu+' Neutro · '+av.aurea.cau+' Cautela — '+E(av.aurea.resumo)+'</p></div>'+
-   '<div class="an-br-acts"><button type="button" class="btn s" data-an-br-cmd="ANALISE '+E(av.ticker)+'">Dossiê completo</button><button type="button" class="btn s" data-an-aurea-prompt="@helmer Analise os 7 Powers (Hamilton Helmer) de '+E(av.ticker)+' ('+E(av.empresa||av.setor||'')+'): classifique cada um dos 7 poderes (Presente/Parcial/Ausente), explique Benefício + Barreira e o principal risco de erosão nos próximos 3 a 5 anos.">7 Powers (Helmer)</button><button type="button" class="btn s" data-an-aurea-prompt="@munger Faça o Fear-Setting completo (Definir 1-10, Prevenir, Reparar e Custo da Inação) para '+E(av.ticker)+' considerando '+E(av.graham.fatos.join(', '))+'; '+E(av.livermore.fatos.join(', '))+'.">Fear-Setting (Munger)</button><button type="button" class="btn s" data-an-mesa-pdf="'+E(av.ticker)+'">PDF</button></div></div>'+
+   '<p class="an-mesa-consenso">✦ <b>Placar Áurea:</b> '+av.aurea.fav+' Favorável · '+av.aurea.neu+' Neutro · '+av.aurea.cau+' Cautela — '+E(av.aurea.resumo)+'</p>'+reguaBadge(rg)+'</div>'+
+   '<div class="an-br-acts"><button type="button" class="btn s" data-an-br-cmd="ANALISE '+E(av.ticker)+'">Dossiê completo</button><button type="button" class="btn s" data-an-aurea-prompt="@helmer Analise os 7 Powers (Hamilton Helmer) de '+E(av.ticker)+' ('+E(av.empresa||av.setor||'')+') com régua dura de analista sênior:'+E(ctxSetor)+' Classifique cada um dos 7 poderes (Presente/Parcial/Ausente), explique Benefício + Barreira e o principal risco de erosão nos próximos 3 a 5 anos.">7 Powers (Helmer)</button><button type="button" class="btn s" data-an-aurea-prompt="@munger Faça o Fear-Setting completo (Definir 1-10, Prevenir, Reparar e Custo da Inação) para '+E(av.ticker)+' com régua dura de gestor de carteira:'+E(ctxSetor)+' Considere '+E(av.graham.fatos.join(', '))+'; '+E(av.livermore.fatos.join(', '))+'.">Fear-Setting (Munger)</button><button type="button" class="btn s" data-an-mesa-pdf="'+E(av.ticker)+'">PDF</button></div></div>'+
    '<div class="an-mesa-grid">'+
     '<article class="an-mesa-col"><header><b>G · Graham</b>'+badge(av.graham.veredito)+'</header><ul>'+(av.graham.fatos.map(f=>'<li>'+E(f)+'</li>').join('')||'<li>Sem múltiplos carregados.</li>')+'</ul></article>'+
     '<article class="an-mesa-col"><header><b>L · Livermore</b>'+badge(av.livermore.veredito)+'</header><ul>'+(av.livermore.fatos.map(f=>'<li>'+E(f)+'</li>').join('')||'<li>Sem indicadores técnicos carregados.</li>')+'</ul></article>'+
@@ -122,24 +132,29 @@
    '</div>'+fsHtml;
   return '<section class="an-section an-briefing"><header class="an-br-head"><div><p class="an-kicker">MESA REDONDA DO CONSELHO · DEBATE 3 EM 1</p><h3>Graham, Livermore e Munger sobre o mesmo ativo</h3></div>'+
    '<div class="an-mesa-form"><input id="an-mesa-tk" value="'+E(mesaTk)+'" placeholder="PETR4" maxlength="10" autocapitalize="characters"><button type="button" class="btn s" data-an-mesa-run="1">Reunir O Conselho</button></div></header>'+body+
-   '<p class="an-br-nota">Leitura instantânea com os dados públicos já carregados no app. Não é recomendação.</p></section>';
+   '<p class="an-br-nota">Leitura instantânea com enquadramento setorial e régua dura sobre os dados carregados no app.</p></section>';
  }
  function dueloCard(){
   const d=w.DiarioAnalisesPlus?.dueloAtivos?.(dueloA,dueloB);
   const badge=v=>'<span class="an-ver '+(v==='Favorável'?'ok':v==='Cautela'?'warn':'neu')+'">'+E(v)+'</span>';
+  const seloSetor=av=>{
+   const r=av?.reguaDura;if(!r)return '';
+   const v=r.vereditoReguaDura,cls=v==='aprovado'?'ok':v==='reprovado'?'warn':'neu';
+   return '<p><b>Setor:</b> <span class="an-ver '+cls+'">'+E(v.toUpperCase())+'</span> <small>'+E(r.profile?.nome||'')+(r.valueTrap?.risco==='alto'?' · ⚠ Value Trap':'')+'</small></p>';
+  };
   const body=!w.DiarioAnalisesPlus?.briefing?.()?'<p class="mut">Carregando dados da B3…</p>':
    !d?'<p class="mut">Informe dois tickers (ex.: PETR4 e PRIO3) para duelar.</p>':
    d.pendente?'<div class="an-duelo-pend">'+d.pendente.map(p=>'<p class="mut">'+(p.estado==='carregando'?'Carregando o histórico de <b>'+E(p.ticker)+'</b>…':p.estado==='invalido'?'<b>'+E(p.ticker||'?')+'</b> não é um ticker válido.':'<b>'+E(p.ticker)+'</b>: '+E(p.motivo||'sem dados para comparar')+'. Confira o código (ex.: PRIO3, B3SA3, AAPL).')+'</p>').join('')+'</div>':
    '<div class="an-duelo-grid">'+
-    '<div class="an-mesa-col"><header><b>'+logos([d.a.ticker],18)+'<span>'+E(d.a.ticker)+'</span></b><small>R$ '+Number(d.a.preco||0).toFixed(2).replace('.',',')+'</small></header><p><b>Graham:</b> '+badge(d.a.graham.veredito)+'<br><small>'+E(d.a.graham.fatos.slice(0,4).join(' · '))+'</small></p><p><b>Livermore:</b> '+badge(d.a.livermore.veredito)+'<br><small>'+E(d.a.livermore.fatos.join(' · '))+'</small></p></div>'+
-    '<div class="an-mesa-col"><header><b>'+logos([d.b.ticker],18)+'<span>'+E(d.b.ticker)+'</span></b><small>R$ '+Number(d.b.preco||0).toFixed(2).replace('.',',')+'</small></header><p><b>Graham:</b> '+badge(d.b.graham.veredito)+'<br><small>'+E(d.b.graham.fatos.slice(0,4).join(' · '))+'</small></p><p><b>Livermore:</b> '+badge(d.b.livermore.veredito)+'<br><small>'+E(d.b.livermore.fatos.join(' · '))+'</small></p></div>'+
+    '<div class="an-mesa-col"><header><b>'+logos([d.a.ticker],18)+'<span>'+E(d.a.ticker)+'</span></b><small>R$ '+Number(d.a.preco||0).toFixed(2).replace('.',',')+'</small></header>'+seloSetor(d.a)+'<p><b>Graham:</b> '+badge(d.a.graham.veredito)+'<br><small>'+E(d.a.graham.fatos.slice(0,4).join(' · '))+'</small></p><p><b>Livermore:</b> '+badge(d.a.livermore.veredito)+'<br><small>'+E(d.a.livermore.fatos.join(' · '))+'</small></p></div>'+
+    '<div class="an-mesa-col"><header><b>'+logos([d.b.ticker],18)+'<span>'+E(d.b.ticker)+'</span></b><small>R$ '+Number(d.b.preco||0).toFixed(2).replace('.',',')+'</small></header>'+seloSetor(d.b)+'<p><b>Graham:</b> '+badge(d.b.graham.veredito)+'<br><small>'+E(d.b.graham.fatos.slice(0,4).join(' · '))+'</small></p><p><b>Livermore:</b> '+badge(d.b.livermore.veredito)+'<br><small>'+E(d.b.livermore.fatos.join(' · '))+'</small></p></div>'+
    '</div>'+
    '<div class="an-duelo-sum"><p><b>G · Fundamentos:</b> vantagem <b>'+E(d.vencedorGraham)+'</b> · <b>L · Técnico:</b> vantagem <b>'+E(d.vencedorLivermore)+'</b></p><p><b>Mk · Markowitz (sua Carteira):</b> '+E(d.markowitz)+'</p>'+
-   '<div class="an-br-acts"><button type="button" class="btn s" data-an-br-cmd="COMPARE '+E(d.a.ticker)+' '+E(d.b.ticker)+'">Comparação completa com IA</button><button type="button" class="btn s" data-an-aurea-prompt="@helmer Compare os 7 Powers (Hamilton Helmer) de '+E(d.a.ticker)+' vs '+E(d.b.ticker)+': qual das duas empresas possui fosso mais durável (Benefício + Barreira), qual está melhor posicionada nos próximos 3–5 anos e qual métrica financeira comprova essa vantagem?">7 Powers: '+E(d.a.ticker)+' × '+E(d.b.ticker)+' (Helmer)</button></div></div>';
+   '<div class="an-br-acts"><button type="button" class="btn s" data-an-br-cmd="COMPARE '+E(d.a.ticker)+' '+E(d.b.ticker)+'">Comparação completa com IA</button><button type="button" class="btn s" data-an-aurea-prompt="@helmer Compare os 7 Powers (Hamilton Helmer) de '+E(d.a.ticker)+' ('+E(d.a.reguaDura?.resumo||d.a.setor)+') vs '+E(d.b.ticker)+' ('+E(d.b.reguaDura?.resumo||d.b.setor)+') com régua dura de gestor: qual possui fosso mais durável, menor risco setorial nos próximos 3–5 anos e qual métrica financeira comprova essa vantagem?">7 Powers: '+E(d.a.ticker)+' × '+E(d.b.ticker)+' (Helmer)</button></div></div>';
   return '<section class="an-section an-briefing"><header class="an-br-head"><div><p class="an-kicker">DUELO DE ATIVOS · GRAHAM × LIVERMORE × MARKOWITZ</p><h3>Compare dois ativos lado a lado</h3></div>'+
    '<form class="an-duelo-form" data-an-duelo-form="1" autocomplete="off"><input id="an-duelo-a" value="'+E(dueloA)+'" placeholder="PETR4" maxlength="12" autocapitalize="characters" spellcheck="false" list="an-duelo-lista" aria-label="Primeiro ativo"><button type="button" class="an-duelo-troca" data-an-duelo-troca="1" aria-label="Inverter os ativos" title="Inverter">⇄</button><input id="an-duelo-b" value="'+E(dueloB)+'" placeholder="VALE3" maxlength="12" autocapitalize="characters" spellcheck="false" list="an-duelo-lista" aria-label="Segundo ativo"><button type="submit" class="btn s an-duelo-go" data-an-duelo-run="1">Duelar</button></form>'+
    '<datalist id="an-duelo-lista">'+(w.DiarioAnalisesPlus?.tickersBase?.()||[]).map(t=>'<option value="'+E(t)+'">').join('')+'</datalist></header>'+body+
-   '<p class="an-br-nota">Cruza fundamentos, momento gráfico e diversificação da sua Carteira. Não é recomendação.</p></section>';
+   '<p class="an-br-nota">Cruza fundamentos, risco setorial, momento gráfico e diversificação da sua Carteira.</p></section>';
  }
  function dalioBriefingCard(){
   if(!macroFiscal&&!mfLoading)setTimeout(()=>carregarMacroFiscal(false),0);
@@ -420,12 +435,17 @@
   section('PLACAR ÁUREA');
   wrap([aurea.fav||0,'Favorável ·',aurea.neu||0,'Neutro ·',aurea.cau||0,'Cautela'].join(' '),10,true);
   wrap(aurea.resumo||'Placar sem conclusão disponível.',9);
+  if(av.reguaDura){
+   const rg=av.reguaDura;
+   section('ENQUADRAMENTO SETORIAL E RÉGUA DURA');
+   wrap([rg.profile?.nome||av.setor,rg.profile?.riscoRotulo||'', 'Veredito: '+String(rg.vereditoReguaDura||'').toUpperCase(), 'Vento macro: '+rg.ventoMacro, 'Risco Value Trap: '+rg.valueTrap?.risco+' ('+rg.valueTrap?.score+'/100)'].filter(Boolean).join(' · '),8.8,true);
+   if(rg.profile?.resumo)wrap(rg.profile.resumo,8.5,false,muted);
+  }
   section('GRAHAM  ·  '+String(graham.veredito||'Indeterminado'));facts(graham.fatos);
   section('LIVERMORE  ·  '+String(livermore.veredito||'Indeterminado'));facts(livermore.fatos);
   section('MUNGER  ·  '+String(munger.veredito||'Indeterminado'));facts(munger.riscos);
   section('FEAR-SETTING  ·  LIVERMORE E MUNGER');
   for(const [label,value] of [['1. Pior cenário',fs.definir],['2. Prevenir',fs.prevenir],['3. Reparar',fs.reparar],['4. Custo da inação',fs.inacao]]){line(label,8.9,true);wrap(value||'Não informado',8.7)}
-  y-=14;wrap('Material educacional. Não constitui recomendação de investimento. Confirme preço, fontes e datas do snapshot antes de decidir.',8,false,muted);
   for(const p of pdf.getPages()){p.drawRectangle({x:M,y:35,width:maxW,height:1,color:paper});p.drawText('Diário de Trader  ·  Mesa Redonda  ·  '+new Date().toLocaleDateString('pt-BR'),{x:M,y:22,size:7,font:normal,color:muted})}
   const file={blob:new Blob([await pdf.save()],{type:'application/pdf'}),name:'Mesa-Redonda-'+String(av.ticker||'ativo').replace(/[^A-Z0-9-]/gi,'').slice(0,20)+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:pdf.getPageCount()};
   return w.DiarioPDFiOS.deliver(file,'Mesa Redonda '+String(av.ticker||'')+' — Diário de Trader',ticket);
