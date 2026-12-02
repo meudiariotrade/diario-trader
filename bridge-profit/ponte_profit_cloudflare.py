@@ -39,6 +39,7 @@ ATIVOS_AUTO_CACHE = BASE_DIR / "ativos_auto_cache.txt"
 OPCOES_FILE = BASE_DIR / "opcoes_ponte.txt"
 OPCOES_AUTO_CACHE = BASE_DIR / "opcoes_auto_cache.json"
 RELATORIOS_DIR = Path(os.environ.get("PASTA_CSV_PROFIT") or (BASE_DIR / "relatorios_profit"))
+PRINTS_DIR = Path(os.environ.get("PASTA_PRINTS_PROFIT") or (BASE_DIR / "prints_profit"))
 
 # Auth (somente emissão/renovação do JWT da sua conta — ZERO escrita no banco Supabase)
 AUTH_URL = os.environ.get("DIARIO_AUTH_URL", "https://vdzwydizostutukppcsj.supabase.co").rstrip("/")
@@ -49,10 +50,14 @@ CF_QUOTES_URL = "https://diario-screeners-quant.lucianosilva43567.workers.dev/v1
 CF_SCREENER_BR_URL = "https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=BR&snapshot=1&universe=1"
 CF_CANDLES_URL = "https://diario-sync.lucianosilva43567.workers.dev/v1/profit-candles"
 CF_RECORDS_URL = "https://diario-sync.lucianosilva43567.workers.dev/v1/records"
+CF_DIARIO_URL = "https://diario-sync.lucianosilva43567.workers.dev/v1/diario"
+CF_FILES_URL = "https://diario-sync.lucianosilva43567.workers.dev/v1/files"
 
 TZ_BRT = timezone(timedelta(hours=-3))
 INTERVALO_QUOTES_S = 2.5
 INTERVALO_CSV_S = 10.0
+INTERVALO_PRINTS_S = 10.0
+INTERVALO_PEDIDOS_S = 12.0
 INTERVALO_FLUXO_S = 20.0
 INTERVALO_OPCOES_S = 15.0
 INTERVALO_CANDLES_S = 30.0
@@ -779,6 +784,66 @@ class ProfitRTDReader:
             log("Nenhuma série de opção ativa encontrada na varredura RTD agora.")
         return len(encontradas)
 
+    def assinar_opcao_avulsa(self, cod_raw: str, sub_raw: str = "") -> bool:
+        """Assina sob demanda uma opção pedida no app ('Analisar uma opção') e seu subjacente."""
+        if self.rtd is None or self._chamar_connect is None:
+            return False
+        cod = _norm_ticker(cod_raw)
+        if not cod or not re.match(r"^[A-Z]{4}[A-X]\d+$", cod):
+            return False
+        if any(op["c"] == cod for op in self.opcoes):
+            return False
+        sub = _norm_ticker(sub_raw)
+        if not sub:
+            raiz = cod[:4]
+            sub = next((tk for tk in self.ativos if tk.startswith(raiz)), raiz + "4")
+
+        unwrap = getattr(self, "_unwrap_com", lambda x: x)
+        # Garante que o ativo subjacente também tenha cotação no RTD
+        if sub not in self.dados:
+            self.dados[sub] = {}
+            sym_sub = f"{sub}{bolsa_sufixo(sub)}"
+            for campo in ("ULT", "FEC"):
+                t_id = self._next_tid
+                self._next_tid += 1
+                try:
+                    res = self._chamar_connect(t_id, sym_sub, campo)
+                    val = unwrap(res[1] if isinstance(res, (tuple, list)) and len(res) >= 2 else res)
+                    self.topics[t_id] = (sub, campo)
+                    if val is not None and str(val).strip() not in ("", "...", "--", "-", "N/D", "N/A"):
+                        self.dados[sub][campo] = val
+                except Exception:
+                    continue
+
+        self.dados.setdefault(cod, {})
+        sym = f"{cod}_B_0"
+        for campo in self.CAMPOS_OPCAO:
+            t_id = self._next_tid
+            self._next_tid += 1
+            try:
+                res = self._chamar_connect(t_id, sym, campo)
+                val = unwrap(res[1] if isinstance(res, (tuple, list)) and len(res) >= 2 else res)
+                self.topics[t_id] = (cod, campo)
+                if val is not None and str(val).strip() not in ("", "...", "--", "-", "N/D", "N/A"):
+                    self.dados[cod][campo] = val
+            except Exception:
+                continue
+
+        letra = cod[4]
+        tipo = "P" if letra in MES_PUT else "C"
+        mes = MES_PUT.get(letra) or MES_CALL.get(letra) or datetime.now(TZ_BRT).month
+        num_str = cod[5:]
+        k_est = float(num_str) / 10.0 if len(num_str) >= 3 and int(num_str) > 150 else float(num_str)
+        ano = datetime.now(TZ_BRT).year
+        venc_dt = _terceira_sexta(ano, mes)
+        if venc_dt.date() < datetime.now(TZ_BRT).date():
+            venc_dt = _terceira_sexta(ano + 1, mes)
+        self.opcoes.append(
+            {"ativo": sub, "c": cod, "t": tipo, "k": round(k_est, 2), "m": mes, "v": venc_dt.strftime("%Y-%m-%d")}
+        )
+        log(f"Opção avulsa assinada sob demanda no Profit RTD: {cod} (ativo {sub}).")
+        return True
+
     def aguardar(self, segundos: float) -> None:
         if segundos <= 0:
             return
@@ -917,12 +982,15 @@ class ProfitRTDReader:
 
 
 class FluxoTracker:
-    """Estima fluxo direcional (compra vs venda) a partir da variação de preço e volume RTD."""
+    """Estima fluxo direcional (compra vs venda) e negócios (fluxo_negocios) a partir do RTD."""
 
     def __init__(self) -> None:
         self.estado: dict[str, dict[str, float]] = {}
+        self.negocios: list[dict[str, Any]] = []
+        self._seq = 0
 
     def atualizar(self, leitor: ProfitRTDReader) -> None:
+        agora_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         for tk in leitor.ativos:
             d = leitor.dados.get(tk) or {}
             ult = to_float(d.get("ULT"))
@@ -936,15 +1004,41 @@ class FluxoTracker:
                 self.estado[tk] = {"ult": ult, "vol": vol, "neg": neg, "var": var, "compra": 0.0, "venda": 0.0}
                 continue
             dv = max(0.0, vol - st["vol"])
+            dn = max(0.0, neg - st["neg"])
             if dv > 0:
                 if ult > st["ult"]:
                     st["compra"] += dv
+                    side = "buy"
                 elif ult < st["ult"]:
                     st["venda"] += dv
+                    side = "sell"
                 else:
                     st["compra"] += dv * 0.5
                     st["venda"] += dv * 0.5
+                    side = "buy" if var >= 0 else "sell"
+                if dn > 0 and len(self.negocios) < 300:
+                    self._seq += 1
+                    qty = max(1, int(round(dv / max(ult, 0.01))))
+                    tid_str = f"rtd_{tk}_{int(time.time() * 1000)}_{self._seq}"
+                    self.negocios.append(
+                        {
+                            "trade_id": tid_str,
+                            "ticker": tk,
+                            "traded_at": agora_iso,
+                            "price": round(ult, 4),
+                            "quantity": qty,
+                            "side": side,
+                            "buyer": "RTD",
+                            "seller": "RTD",
+                            "source": "profit_rtd_cf",
+                        }
+                    )
             st["ult"], st["vol"], st["neg"], st["var"] = ult, vol, neg, var
+
+    def drenar_negocios(self) -> list[dict[str, Any]]:
+        out = self.negocios[:120]
+        self.negocios = self.negocios[120:]
+        return out
 
     def snapshot(self) -> list[dict[str, Any]]:
         dia = datetime.now(TZ_BRT).strftime("%Y-%m-%d")
@@ -968,6 +1062,87 @@ class FluxoTracker:
                 }
             )
         return rows[:50]
+
+
+class ProfitPrintWatcher:
+    """Monitora prints do Profit em prints_profit/ -> sobe para Cloudflare R2 e registra em profit_prints (D1)."""
+
+    EXTS = (".jpg", ".jpeg", ".png", ".webp")
+
+    def __init__(self, pasta: Path) -> None:
+        self.pasta = pasta
+        self.pasta.mkdir(parents=True, exist_ok=True)
+        self.enviados: set[str] = set()
+
+    def verificar_e_enviar(self, auth: AuthSession) -> int:
+        enviados_agora = 0
+        for arq in sorted(self.pasta.iterdir()):
+            if not arq.is_file() or arq.suffix.lower() not in self.EXTS:
+                continue
+            key_path = str(arq.resolve())
+            if key_path in self.enviados:
+                continue
+            try:
+                raw = arq.read_bytes()
+                if not raw or len(raw) > 8 * 1024 * 1024:
+                    self.enviados.add(key_path)
+                    continue
+                mtime = arq.stat().st_mtime
+                h = hashlib.sha1(raw).hexdigest()[:14]
+                chave = f"pp_{int(mtime)}_{h}"
+                tirada_iso = datetime.fromtimestamp(mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                ctype = "image/png" if arq.suffix.lower() == ".png" else ("image/webp" if arq.suffix.lower() == ".webp" else "image/jpeg")
+                tok = auth.token()
+                r_up = requests.put(
+                    f"{CF_FILES_URL}/fotos/{chave}.jpg",
+                    headers={"Authorization": f"Bearer {tok}", "Content-Type": ctype},
+                    data=raw,
+                    timeout=25,
+                )
+                if not r_up.ok:
+                    log(f"Print R2 aviso ({arq.name}): HTTP {r_up.status_code}")
+                    continue
+                rec = {"id": chave, "chave": chave, "tirada": tirada_iso, "usado": False}
+                ok_d1, info_d1 = enviar_records_d1(auth, "profit_prints", [rec])
+                if ok_d1:
+                    self.enviados.add(key_path)
+                    enviados_agora += 1
+                    log(f"Print Profit -> Cloudflare R2+D1: {arq.name} ({info_d1})")
+                else:
+                    log(f"Print D1 aviso ({arq.name}): {info_d1}")
+            except Exception as err:
+                log(f"Print erro ({arq.name}): {err}")
+        return enviados_agora
+
+
+def verificar_pedidos_opcoes(auth: AuthSession, leitor: ProfitRTDReader) -> int:
+    """Lê pedidos do campo 'Analisar uma opção' (S.ax.ponteOpc) na Cloudflare D1 e assina no Profit RTD."""
+    novos = 0
+    try:
+        tok = auth.token()
+        r = requests.get(CF_DIARIO_URL, headers={"Authorization": f"Bearer {tok}"}, timeout=10)
+        if not r.ok:
+            return 0
+        payload = r.json()
+        data = payload.get("data") if isinstance(payload, dict) else None
+        ax = data.get("ax") if isinstance(data, dict) else None
+        pedidos = ax.get("ponteOpc") if isinstance(ax, dict) else None
+        if not isinstance(pedidos, list):
+            return 0
+        agora_ms = int(time.time() * 1000)
+        for p in pedidos:
+            if not isinstance(p, dict):
+                continue
+            em = int(p.get("em") or 0)
+            if em and agora_ms - em > 3 * 3600 * 1000:
+                continue
+            tk = str(p.get("tk") or "").strip().upper()
+            sub = str(p.get("sub") or "").strip().upper()
+            if tk and leitor.assinar_opcao_avulsa(tk, sub):
+                novos += 1
+    except Exception:
+        pass
+    return novos
 
 
 class CandleAggregator1m:
@@ -1215,8 +1390,8 @@ class ProfitCsvWatcher:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1212)")
-    print("  Ativos B3 Auto (até 250) + Opções RTD (24 ativos) + Trades")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1214)")
+    print("  250 Ativos + 24 Opções + Analisar + Fluxo + Prints + CSV")
     print("============================================================\n")
 
     auth = AuthSession()
@@ -1233,10 +1408,14 @@ def main() -> None:
     agregador = CandleAggregator1m()
     fluxo = FluxoTracker()
     csv_watcher = ProfitCsvWatcher(RELATORIOS_DIR)
+    print_watcher = ProfitPrintWatcher(PRINTS_DIR)
     log(f"Monitorando CSVs do Profit para aba Trades em: {RELATORIOS_DIR}")
+    log(f"Monitorando Prints do Profit (Cloudflare R2) em: {PRINTS_DIR}")
 
     ultimo_sent_at = 0
     ultimo_flush_csv = 0.0
+    ultimo_flush_prints = 0.0
+    ultimo_flush_pedidos = 0.0
     ultimo_flush_candles = time.time()
     ultimo_flush_fluxo = time.time()
     ultimo_flush_opcoes = 0.0
@@ -1260,6 +1439,12 @@ def main() -> None:
                 ciclos += 1
 
             agora = time.time()
+            if agora - ultimo_flush_pedidos >= INTERVALO_PEDIDOS_S:
+                novos_ped = verificar_pedidos_opcoes(auth, leitor)
+                if novos_ped > 0:
+                    ultimo_flush_opcoes = 0.0
+                ultimo_flush_pedidos = agora
+
             if agora - ultimo_flush_csv >= INTERVALO_CSV_S:
                 novas_ops = csv_watcher.verificar()
                 if novas_ops:
@@ -1273,6 +1458,10 @@ def main() -> None:
                             log(f"Trades CSV aviso: {info_t}")
                 ultimo_flush_csv = agora
 
+            if agora - ultimo_flush_prints >= INTERVALO_PRINTS_S:
+                print_watcher.verificar_e_enviar(auth)
+                ultimo_flush_prints = agora
+
             if agora - ultimo_flush_opcoes >= INTERVALO_OPCOES_S:
                 grades = leitor.ler_grade_opcoes()
                 if grades:
@@ -1285,6 +1474,14 @@ def main() -> None:
                 if f_rows:
                     ok_f, info_f = enviar_records_d1(auth, "fluxo_acoes", f_rows)
                     log(f"Fluxo D1: {info_f}" if ok_f else f"Fluxo D1 aviso: {info_f}")
+                neg_rows = fluxo.drenar_negocios()
+                if neg_rows:
+                    for i in range(0, len(neg_rows), 60):
+                        bloco_n = neg_rows[i : i + 60]
+                        ok_n, info_n = enviar_records_d1(auth, "fluxo_negocios", bloco_n)
+                        if not ok_n:
+                            log(f"Negócios D1 aviso: {info_n}")
+                            break
                 ultimo_flush_fluxo = agora
 
             if agora - ultimo_flush_candles >= INTERVALO_CANDLES_S:

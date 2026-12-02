@@ -65626,22 +65626,36 @@ function oaPede() {
   } catch {}
 }
 async function oaBusca() {
-  // A grade de opções faz uma consulta quando abre e apenas snapshots espaçados.
-  if (OA.ts && Date.now() - OA.ts < 15 * 6e4) { oaPinta(); return; }
-  if (!(!OA.tk || typeof SESS > "u" || !SESS || !cfg())) {
-    try {
-      const e = await rq(
-          `/rest/v1/cotacoes?select=ticker,ult,fec,var,updated_at,ocp,ovd,qoc,qov,pex,ven,ivp,cab,abe,max,min,neg,hor,dat&limit=4&user_id=eq.${SESS.uid}&ticker=in.(${encodeURIComponent(OA.tk)},${encodeURIComponent(OA.sub)})`,
-        ),
-        t = await e.json();
-      ((OA.row = t.find((a) => a.ticker === OA.tk) || OA.row),
-        (OA.srow = t.find((a) => a.ticker === OA.sub) || OA.srow),
-        (OA.err = ""));
-    } catch (e) {
-      OA.err = e.message || String(e);
+  // v1214: lê direto da Cloudflare D1 (opcoes_grade) + cotações ao vivo da ponte Cloudflare (zero Supabase).
+  if (!OA.tk || typeof SESS > "u" || !SESS) { oaPinta(); return; }
+  try {
+    if (typeof opgCarrega === "function") await opgCarrega(!0);
+    const g = oaGrade(OA.tk);
+    if (g && g.x) {
+      OA.row = {
+        ticker: OA.tk,
+        ult: g.x.u ?? g.x.p ?? null,
+        fec: g.x.f ?? null,
+        ocp: g.x.b ?? null,
+        ovd: g.x.a ?? null,
+        pex: g.x.k ?? null,
+        ven: g.x.v ?? "",
+        neg: g.x.n ?? 0,
+        updated_at: g.row?.updated_at || new Date().toISOString(),
+      };
+      if (g.row?.spot > 0) {
+        OA.srow = { ticker: OA.sub, ult: g.row.spot, updated_at: g.row.updated_at };
+      }
     }
-    ((OA.ts = Date.now()), oaPinta());
+    if ((!OA.srow || !(OA.srow.ult > 0)) && typeof LV !== "undefined" && Array.isArray(LV.all)) {
+      const s = LV.all.find((x) => String(x.ticker || "").toUpperCase() === OA.sub);
+      if (s && +s.ult > 0) OA.srow = { ticker: OA.sub, ult: +s.ult, updated_at: s.updated_at || new Date().toISOString() };
+    }
+    OA.err = "";
+  } catch (e) {
+    OA.err = e.message || String(e);
   }
+  ((OA.ts = Date.now()), oaPinta());
 }
 function oaDados() {
   const e = oaParse(OA.tk);

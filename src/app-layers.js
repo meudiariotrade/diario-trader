@@ -43949,15 +43949,27 @@ try {
             const a = h(i, Date.parse(t.tirada));
             if (a)
               try {
-                const u = await (
-                  await rq(
-                    "/storage/v1/object/authenticated/fotos/" +
-                      SESS.uid +
-                      "/" +
-                      t.chave +
-                      ".jpg",
-                  )
-                ).blob();
+                let u = null;
+                if (window.DiarioArquivosPrivados?.get && SESS?.at) {
+                  try {
+                    u = await window.DiarioArquivosPrivados.get(
+                      "fotos",
+                      t.chave + ".jpg",
+                      SESS.at,
+                    );
+                  } catch {}
+                }
+                if (!u) {
+                  u = await (
+                    await rq(
+                      "/storage/v1/object/authenticated/fotos/" +
+                        SESS.uid +
+                        "/" +
+                        t.chave +
+                        ".jpg",
+                    )
+                  ).blob();
+                }
                 ((M[t.chave] = u),
                   await idb("img", "put", u, t.chave),
                   (S.up = S.up || {}),

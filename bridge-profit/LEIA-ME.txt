@@ -1,4 +1,4 @@
-DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1212)
+DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1214)
 =======================================================
 
 COMO INSTALAR E USAR NO WINDOWS (3 PASSOS):
@@ -12,14 +12,13 @@ COMO INSTALAR E USAR NO WINDOWS (3 PASSOS):
 
 3. Na primeira vez, digite o E-mail e a Senha da sua conta do Diário de Trader.
    - O login fica salvo localmente em "sessao_ponte.json" e renova sozinho.
-   - ATIVOS AUTOMÁTICOS: a ponte busca sozinha todos os ativos da sua carteira
-     + futuros + ETFs + FIIs + todo o universo líquido B3 do app (até 250 ativos).
-     Você ainda pode adicionar ativos extras em "ativos_ponte.txt".
-   - OPÇÕES AUTOMÁTICAS (24 ATIVOS B3): a ponte descobre as séries líquidas
-     direto no seu Profit RTD (PETR4, VALE3, BOVA11, ITUB4, BBAS3, BBDC4,
-     PRIO3, WEGE3, ELET3, RENT3, SUZB3, ABEV3, B3SA3, GGBR4, EMBR3, MGLU3,
-     CSNA3, USIM5, JBSS3, BRAV3, CMIG4, BPAC11, KLBN11, EQTL3) e envia para
-     Research -> Opções na Cloudflare! Séries extras podem ir em "opcoes_ponte.txt".
-   - TRADES AUTOMÁTICOS: salve o CSV do Relatório de Performance do Profit na
-     pasta "relatorios_profit\" (criada ao lado da ponte). Envio em até 10s!
-   - 100% dos dados vão direto para a Cloudflare (zero escrita no Supabase).
+   - ATIVOS AUTOMÁTICOS (até 250): carteira D1 + futuros + ETFs + FIIs + universo B3.
+   - OPÇÕES AUTOMÁTICAS (24 ATIVOS B3): descobertas direto no seu Profit RTD com
+     strike real (PEX) e enviadas para Research -> Opções.
+   - ANALISAR OPÇÃO AVULSA: digite qualquer código no app ("🔎 Analisar uma opção")
+     e a ponte assina e responde ao vivo em segundos!
+   - FLUXO + NEGÓCIOS (Times & Trades) + REPLAY 1m: enviados automaticamente para D1.
+   - TRADES CSV: salve o CSV do Profit em "relatorios_profit\" -> sobe para Trades.
+   - PRINTS DO PROFIT: salve imagens (.jpg/.png) em "prints_profit\" -> sobem para
+     a Cloudflare R2 e anexam automaticamente nos seus trades por horário!
+   - 100% Cloudflare (D1 + R2 + Durable Object) — ZERO escrita no Supabase.
