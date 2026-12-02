@@ -517,11 +517,18 @@ function avaliarQuantAcao(r){
  const ey=ev!==null&&ev>1?(100/ev):(pl!==null&&pl>1?(100/pl):0);
  const magicScore=R(clamp(ey*2.2,0,50)+clamp((roic??roe??0)*2.0,0,50),1);
 
- // 4. Score Mensal Composto (0 a 100)
+ // v1182: Avaliação setorial com régua dura (8 perfis econômicos + detector de Value Trap)
+ const SI=root.DiarioScreenersInteligencia;
+ const reguaDura=SI?.sectorRiskAssessment?SI.sectorRiskAssessment(r,root.DiarioMacroFiscal||{}):null;
+ const prof=reguaDura?.profile||null;
+
+ // 4. Score Mensal Composto (0 a 100) com ajuste pelo risco estrutural do setor
  const sBase=normNota100(r)??50;
  const sVal=margem!==null?clamp(50+margem*1.1,0,100):(pVal*20);
  const sMom=clamp(50+(mom??0)*0.7+(mm200!==null&&mm200>0?8:0),0,100);
- const scoreMensal=R(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10,1);
+ const penSetor=prof?Number(prof.penalidadeScore||0):0;
+ const penTrap=reguaDura?.valueTrap?.risco==='alto'?-15:reguaDura?.valueTrap?.risco==='moderado'?-5:0;
+ const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap,0,100),1);
 
  // 5. Justificativa objetiva em 1 linha (zero adjetivo sem número)
  const tags=[];
@@ -534,6 +541,8 @@ function avaliarQuantAcao(r){
  if(peg!==null&&peg>0&&peg<2.5)tags.push('PEG '+fmt(peg,2));
  if(margem!==null&&margem>0)tags.push('Margem +'+fmt(margem,0)+'%');
  if(dy!==null&&dy>=5)tags.push('DY '+fmt(dy,1)+'%');
+ if(prof&&prof.riscoNivel>=3)tags.push(prof.riscoRotulo);
+ if(reguaDura?.valueTrap?.risco==='alto')tags.push('Alerta Value Trap');
 
  // 6. Explicação clara em português ("Por que foi escolhida") baseada 100% em números
  const raz=[];
@@ -546,6 +555,7 @@ function avaliarQuantAcao(r){
  else if(dl!==null&&dl<=1.5)raz.push('balanço conservador (Dív.Líq./EBITDA '+fmt(dl,2)+'x)');
  if(dy!==null&&dy>=6)raz.push('carrego atrativo de dividendos (DY '+fmt(dy,1)+'%)');
  if(mm200!==null&&mm200>0)raz.push('tendência primária positiva (+'+fmt(mm200,1)+'% acima da MM200)');
+ if(prof)raz.push('perfil '+prof.nome+' ('+prof.riscoRotulo+')');
  const tkU=String(r?.ticker||'').toUpperCase();
  const explicacao='Selecionada com Saúde '+fmt(saude5,2)+'/5, Piotroski '+fscore+'/9 e Magic '+fmt(magicScore,0)+': '+(raz.slice(0,3).join('; ')||'equilíbrio entre qualidade operacional e preço')+'.';
 
@@ -553,6 +563,12 @@ function avaliarQuantAcao(r){
   ticker:tkU,raiz:raizCodigo(tkU),
   empresa:String(r?.empresa||r?.company_name||r?.ticker||''),
   setor:String(r?.setor||r?.sector||'Outros'),
+  profId:prof?.id||'outros',profNome:prof?.nome||'Diversos',
+  riscoNivel:prof?.riscoNivel??2,maxNaCarteira:prof?.maxNaCarteira??2,
+  limiteDivida:prof?prof.limiteDivida:3.8,minSaudeSetor:prof?.minSaude??2.7,
+  minFScoreSetor:prof?.minFScore??5,exigeFcfPositivo:!!prof?.exigeFcfPositivo,
+  vereditoReguaDura:reguaDura?.vereditoReguaDura||'aprovado',
+  valueTrapRisco:reguaDura?.valueTrap?.risco||'baixo',
   preco:R(px,2),justo:R(justo,2),margem:R(margem,1),
   liquidez:N(r?.liquidez??r?.liquidez_diaria_brl)||0,
   pl:R(pl,1),ev:R(ev,1),roe:R(roe,1),roic:R(roic,1),fcf:R(fcf,1),dy:R(dy,1),dl:R(dl,2),
@@ -626,8 +642,14 @@ function rebalancearCarteiraMensal(rows,opts={}){
  const minSaude=regime.codigo==='defensivo'?3.2:2.7;
 
  // Deduplica por raiz (4 letras) ANTES de ranquear — nunca entra PETR4 e PETR3 juntas
+ // v1182: Régua dura por setor — bloqueia Value Trap alto, alavancagem acima do teto setorial e exige saúde/F-Score do perfil
  const avaliadosBruto=dedupPorRaiz(rows.map(avaliarQuantAcao)).filter(a=>
-  a.ticker&&a.preco>0&&a.liquidez>=1e6&&a.pl>0&&a.pl<=35&&a.saude5>=minSaude&&(a.banco||a.dl===null||a.dl<=3.8)
+  a.ticker&&a.preco>0&&a.liquidez>=1e6&&a.pl>0&&a.pl<=35&&
+  a.vereditoReguaDura!=='reprovado'&&a.valueTrapRisco!=='alto'&&
+  a.saude5>=Math.max(minSaude,a.minSaudeSetor||minSaude)&&
+  a.fscore>=(a.minFScoreSetor||5)&&
+  (!a.exigeFcfPositivo||a.fcf===null||a.fcf>0)&&
+  (a.banco||a.limiteDivida===null||a.dl===null||a.dl<=a.limiteDivida)
  );
  // No regime defensivo, dá bônus a DY e baixa dívida no ordenamento
  const avaliados=avaliadosBruto.sort((a,b)=>{
@@ -653,11 +675,19 @@ function rebalancearCarteiraMensal(rows,opts={}){
   return atual;
  }
 
- // Montagem da 1ª carteira ou Rebalanceamento mensal com Histerese + 1 ação por raiz de código + máx. 3 por setor
+ // Montagem da 1ª carteira ou Rebalanceamento mensal com Histerese + 1 ação por raiz + teto dinâmico por perfil setorial
  const alvoN=opts.topN||12,maxSetor=opts.maxSetor||3;
- const escolhidas=[],setorCnt={},raizesUsadas=new Set();
+ const escolhidas=[],setorCnt={},profCnt={},raizesUsadas=new Set();
  const hist=Array.isArray(atual?.historico)?[...atual.historico]:[];
  const logRebal=Array.isArray(atual?.rebalanceamentos)?[...atual.rebalanceamentos]:[];
+ const podeEntrarSetor=av=>{
+  const tetoProf=av.profId==='outros'?Infinity:Math.min(maxSetor,av.maxNaCarteira||maxSetor);
+  return (setorCnt[av.setor]||0)<maxSetor&&(profCnt[av.profId]||0)<tetoProf;
+ };
+ const marcarSetor=av=>{
+  setorCnt[av.setor]=(setorCnt[av.setor]||0)+1;
+  profCnt[av.profId]=(profCnt[av.profId]||0)+1;
+ };
 
  // 1) Preservar posições existentes saudáveis, no Top 25 e sem duplicar raiz
  if(atual?.posicoes?.length){
@@ -666,25 +696,25 @@ function rebalancearCarteiraMensal(rows,opts={}){
    const av=mapaAtual.get(p.ticker);
    const px=mapaBruto.get(p.ticker)??av?.preco??p.precoAtual??p.precoEntrada;
    const ret=R(((px/p.precoEntrada)-1)*100,2);
-   if(!raizesUsadas.has(rz)&&av&&av.rank<=25&&av.saude5>=2.5&&(setorCnt[av.setor]||0)<maxSetor&&escolhidas.length<alvoN){
+   if(!raizesUsadas.has(rz)&&av&&av.rank<=25&&av.saude5>=2.8&&podeEntrarSetor(av)&&escolhidas.length<alvoN){
     raizesUsadas.add(rz);
-    setorCnt[av.setor]=(setorCnt[av.setor]||0)+1;
+    marcarSetor(av);
     escolhidas.push({...p,raiz:rz,precoAtual:R(px,2),retornoPct:ret,saude5:av.saude5,fscore:av.fscore,scoreMensal:av.scoreMensal,motivo:av.motivo,explicacao:av.explicacao,mantida:true});
    }else{
-    const mot=raizesUsadas.has(rz)?'Removida por duplicidade de código-raiz ('+rz+')':av?'Saiu do Top 25 (rank #'+av.rank+') ou saúde '+fmt(av.saude5,1)+'/5':'Fora dos critérios de liquidez/fundamentos';
+    const mot=raizesUsadas.has(rz)?'Removida por duplicidade de código-raiz ('+rz+')':av?'Saiu do Top 25 (rank #'+av.rank+') ou saúde '+fmt(av.saude5,1)+'/5':'Reprovada pela régua dura setorial/fundamentos';
     hist.unshift({ticker:p.ticker,empresa:p.empresa,entradaEm:p.entradaEm,saidaEm:agoraIso,precoEntrada:p.precoEntrada,precoSaida:R(px,2),retornoPct:R(ret-0.4,2),motivoSaida:mot});
    }
   }
  }
 
- // 2) Preencher vagas abertas com melhores do ranking (1 por raiz, máx. 3 por setor)
+ // 2) Preencher vagas abertas com melhores do ranking (1 por raiz, teto dinâmico por perfil setorial)
  const entradasNovas=[];
  for(const av of avaliados){
   if(escolhidas.length>=alvoN)break;
   if(raizesUsadas.has(av.raiz))continue;
-  if((setorCnt[av.setor]||0)>=maxSetor)continue;
+  if(!podeEntrarSetor(av))continue;
   raizesUsadas.add(av.raiz);
-  setorCnt[av.setor]=(setorCnt[av.setor]||0)+1;
+  marcarSetor(av);
   escolhidas.push({
    ticker:av.ticker,raiz:av.raiz,empresa:av.empresa,setor:av.setor,
    entradaEm:agoraIso,mesEntrada:mesRef,
@@ -1113,19 +1143,28 @@ function rebalancearCarteiraUS(usRows,opts={}){
  }
 
  const avaliados=dedupPorRaiz(normUS.map(avaliarQuantAcao)).filter(a=>
-  a.ticker&&a.preco>=5&&a.pl>0&&a.pl<=45&&a.saude5>=2.8&&(a.banco||a.dl===null||a.dl<=3.8)
+  a.ticker&&a.preco>=5&&a.pl>0&&a.pl<=45
+  &&a.vereditoReguaDura!=='reprovado'
+  &&a.valueTrapRisco!=='alto'
+  &&a.saude5>=Math.max(2.8,a.minSaudeSetor||2.8)
+  &&a.fscore>=(a.minFScoreSetor||5)
+  &&(!a.exigeFcfPositivo||a.fcf===null||a.fcf>0)
+  &&(a.banco||a.limiteDivida===null||a.dl===null||a.dl<=a.limiteDivida)
  ).sort((a,b)=>b.scoreMensal-a.scoreMensal);
 
- const alvoN=opts.topN||10,maxSetor=3,escolhidas=[],setorCnt={},raizes=new Set();
+ const alvoN=opts.topN||10,maxSetor=3,escolhidas=[],setorCnt={},profCnt={},raizes=new Set();
  for(const av of avaliados){
   if(escolhidas.length>=alvoN)break;
   if(raizes.has(av.raiz))continue;
   if((setorCnt[av.setor]||0)>=maxSetor)continue;
+  const tetoProf=av.profId==='outros'?Infinity:Math.min(maxSetor,av.maxNaCarteira||maxSetor);
+  if((profCnt[av.profId]||0)>=tetoProf)continue;
   raizes.add(av.raiz);
   setorCnt[av.setor]=(setorCnt[av.setor]||0)+1;
+  profCnt[av.profId]=(profCnt[av.profId]||0)+1;
   const expUS=av.explicacao.replace(/R\$/g,'US$');
   escolhidas.push({
-   ticker:av.ticker,raiz:av.raiz,empresa:av.empresa,setor:av.setor,market:'US',
+   ticker:av.ticker,raiz:av.raiz,empresa:av.empresa,setor:av.setor,profId:av.profId,setorRisco:av.setorRisco,market:'US',
    entradaEm:agoraIso,precoEntrada:av.preco,precoAtual:av.preco,retornoPct:0,
    justo:av.justo,margem:av.margem,saude5:av.saude5,fscore:av.fscore,
    magicScore:av.magicScore,scoreMensal:av.scoreMensal,motivo:av.motivo,explicacao:expUS

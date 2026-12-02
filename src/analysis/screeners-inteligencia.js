@@ -416,6 +416,219 @@
   return result;
  }
 
+ /* v1182: Motor de Inteligência Setorial (régua dura de analista sênior).
+  * Classifica cada ativo em 8 perfis econômicos reais com teto de alavancagem, exigência de caixa,
+  * margem de segurança mínima, sensibilidade macro (Selic/Juro Real/Dólar) e detector de Value Trap. */
+ const SECTOR_PROFILES=Object.freeze({
+  bancos_seguros:Object.freeze({
+   id:'bancos_seguros',nome:'Bancos & Seguros',risco:'baixo',riscoNivel:1,riscoRotulo:'Risco Estrutural Baixo',
+   maxNaCarteira:3,limiteDivida:null,margemSegurancaMin:15,minSaude:3.0,minFScore:5,
+   sensibilidadeJuros:'positiva_controlada',sensibilidadeDolar:'neutra',
+   valuationPreferido:['pvp_roe','bazin','graham'],exigeFcfPositivo:false,alertaCiclo:false,bloqueioJuroAlto:false,penalidadeScore:0,
+   resumo:'Avaliar por ROE, P/VP, solvência e inadimplência; DL/EBITDA não se aplica.'
+  }),
+  utilities_perenes:Object.freeze({
+   id:'utilities_perenes',nome:'Utilities & Perenes',risco:'baixo',riscoNivel:1,riscoRotulo:'Risco Estrutural Baixo',
+   maxNaCarteira:3,limiteDivida:3.5,margemSegurancaMin:15,minSaude:3.0,minFScore:5,
+   sensibilidadeJuros:'moderada_negativa',sensibilidadeDolar:'neutra',
+   valuationPreferido:['bazin_dinamico','ev_ebitda','proprio'],exigeFcfPositivo:false,alertaCiclo:false,bloqueioJuroAlto:false,penalidadeScore:0,
+   resumo:'Receita previsível e contratos indexados; tolera DL/EBITDA até 3,5x com foco em DY real e EV/EBITDA.'
+  }),
+  saude_nao_ciclico:Object.freeze({
+   id:'saude_nao_ciclico',nome:'Saúde & Consumo Não-Cíclico',risco:'moderado',riscoNivel:2,riscoRotulo:'Risco Estrutural Moderado',
+   maxNaCarteira:2,limiteDivida:2.5,margemSegurancaMin:20,minSaude:3.2,minFScore:5,
+   sensibilidadeJuros:'moderada_negativa',sensibilidadeDolar:'neutra',
+   valuationPreferido:['graham','ev_ebitda','fcf'],exigeFcfPositivo:true,alertaCiclo:false,bloqueioJuroAlto:false,penalidadeScore:0,
+   resumo:'Demanda resiliente; exigir ROIC consistente, conversão de caixa e DL/EBITDA <= 2,5x.'
+  }),
+  industria_bens_capital:Object.freeze({
+   id:'industria_bens_capital',nome:'Indústria & Bens de Capital',risco:'moderado',riscoNivel:2,riscoRotulo:'Risco Estrutural Moderado',
+   maxNaCarteira:2,limiteDivida:2.2,margemSegurancaMin:22,minSaude:3.2,minFScore:6,
+   sensibilidadeJuros:'moderada_negativa',sensibilidadeDolar:'positiva',
+   valuationPreferido:['ev_ebitda','peg','graham'],exigeFcfPositivo:true,alertaCiclo:false,bloqueioJuroAlto:false,penalidadeScore:0,
+   resumo:'Foco em ROIC, margens operacionais, geração de caixa e disciplina de capital (DL/EBITDA <= 2,2x).'
+  }),
+  commodities_ciclicas:Object.freeze({
+   id:'commodities_ciclicas',nome:'Commodities Cíclicas',risco:'alto',riscoNivel:3,riscoRotulo:'Risco Estrutural Alto (Cíclico)',
+   maxNaCarteira:2,limiteDivida:2.0,margemSegurancaMin:30,minSaude:3.3,minFScore:6,
+   sensibilidadeJuros:'baixa',sensibilidadeDolar:'positiva',
+   valuationPreferido:['ev_ebitda','fcf'],exigeFcfPositivo:true,alertaCiclo:true,bloqueioJuroAlto:false,penalidadeScore:-4,
+   resumo:'Preço do produto dita o lucro: P/L muito baixo pode ser topo de ciclo. Exigir FCF forte e DL/EBITDA <= 2,0x.'
+  }),
+  tech_software:Object.freeze({
+   id:'tech_software',nome:'Tech & Software',risco:'alto',riscoNivel:3,riscoRotulo:'Risco Estrutural Alto',
+   maxNaCarteira:2,limiteDivida:1.5,margemSegurancaMin:25,minSaude:3.3,minFScore:6,
+   sensibilidadeJuros:'alta_negativa',sensibilidadeDolar:'neutra',
+   valuationPreferido:['peg','ev_fcf'],exigeFcfPositivo:true,alertaCiclo:false,bloqueioJuroAlto:false,penalidadeScore:-2,
+   resumo:'Avaliar por crescimento rentável, margem de FCF e PEG; exige caixa líquido ou DL/EBITDA <= 1,5x.'
+  }),
+  varejo_consumo_ciclico:Object.freeze({
+   id:'varejo_consumo_ciclico',nome:'Varejo & Consumo Cíclico',risco:'muito_alto',riscoNivel:4,riscoRotulo:'Risco Estrutural Muito Alto',
+   maxNaCarteira:1,limiteDivida:1.5,margemSegurancaMin:35,minSaude:3.6,minFScore:7,
+   sensibilidadeJuros:'extrema_negativa',sensibilidadeDolar:'negativa',
+   valuationPreferido:['fcf','ev_ebitda'],exigeFcfPositivo:true,alertaCiclo:true,bloqueioJuroAlto:true,penalidadeScore:-10,
+   resumo:'Margem comprimida, guerra de preço, risco de estoque e alta sensibilidade à Selic. Régua dura: DL/EBITDA <= 1,5x, FCF positivo e margem >= 35%.'
+  }),
+  construcao_aereas_educacao:Object.freeze({
+   id:'construcao_aereas_educacao',nome:'Construção, Aéreas & Educação',risco:'muito_alto',riscoNivel:4,riscoRotulo:'Risco Estrutural Muito Alto',
+   maxNaCarteira:1,limiteDivida:1.5,margemSegurancaMin:35,minSaude:3.6,minFScore:7,
+   sensibilidadeJuros:'extrema_negativa',sensibilidadeDolar:'negativa',
+   valuationPreferido:['fcf','pvp'],exigeFcfPositivo:true,alertaCiclo:true,bloqueioJuroAlto:true,penalidadeScore:-10,
+   resumo:'Alta alavancagem operacional e dependência de crédito/juros. Régua dura: DL/EBITDA <= 1,5x, FCF positivo e margem >= 35%.'
+  }),
+  outros:Object.freeze({
+   id:'outros',nome:'Diversos',risco:'moderado',riscoNivel:2,riscoRotulo:'Risco Estrutural Moderado',
+   maxNaCarteira:2,limiteDivida:2.2,margemSegurancaMin:25,minSaude:3.2,minFScore:6,
+   sensibilidadeJuros:'moderada_negativa',sensibilidadeDolar:'neutra',
+   valuationPreferido:['graham','ev_ebitda'],exigeFcfPositivo:true,alertaCiclo:false,bloqueioJuroAlto:false,penalidadeScore:-2,
+   resumo:'Exigir geração de caixa, balanço conservador (DL/EBITDA <= 2,2x) e margem de segurança >= 25%.'
+  })
+ });
+
+ function sectorProfile(row={}){
+  if(financialSubtype(row))return SECTOR_PROFILES.bancos_seguros;
+  const rawSetor=String(row?.setor||row?.sector||'').trim();
+  const rawSeg=String(row?.segmento||row?.industry||'').trim();
+  const rawEmp=String(row?.empresa||row?.company_name||'').trim();
+  const tk=String(row?.ticker||'').trim().toUpperCase();
+  const txt=(rawSetor+' '+rawSeg+' '+rawEmp).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+
+  if(/^(itub|bbdc|bbas|sanb|bpac|bbse|cxse|irbr|pssa|brsr|abcb|bmgb|pine|jpm|bac|wfc|c\b|gs\b|ms\b|cb\b|pgr|trv|all\b)/i.test(tk)||
+   /\b(banco|bancos|seguradora|seguros|resseguro|previdencia|financial services|banks?|insurance)\b/i.test(txt))
+   return SECTOR_PROFILES.bancos_seguros;
+
+  if(/^(taee|trpl|isae|egie|cpfe|cmig|eelt|elet|eqtl|enge|neoe|auren|aure|alup|sbsp|csmg|sapr|vivt|tims|nee|duk|so\b|d\b)/i.test(tk)||
+   /\b(utilidade|utilities|energia eletrica|eletric|saneamento|agua|esgoto|transmissao|geracao|distribuicao de energia|telecomunicac|telecom)\b/i.test(txt))
+   return SECTOR_PROFILES.utilities_perenes;
+
+  if(/^(mglu|bhia|viia|lren|amer|ceab|guar|soma|arzz|azte|viva|petz|pcar|asai|crfb|gmats?|gmat|sbfg|vulc|grnd|alpa|ljqq|espa|ntco|mlas|wmt|tgt|cost|hd\b|low\b|amzn|meli|bby|m\b|kss|nke)/i.test(tk)||
+   /\b(varejo|comercio|lojas|vestuario|calcados|supermercado|atacarejo|ecommerce|e-commerce|consumo ciclico|consumer cyclical|consumer discretionary|retail|apparel|department store|eletrodomest)\b/i.test(txt))
+   return SECTOR_PROFILES.varejo_consumo_ciclico;
+
+  if(/^(azul|goll|cvcb|cyre|mrve|ezte|tenda|tend|dirr|cury|plpl|lavv|even|trxf|jhsf|mrv|cogna|cogn|yduq|ser|seer|anim|vtru|aal|ual|dal|luv|len|dhi|phm)/i.test(tk)||
+   /\b(construcao|incorporacao|imobiliario|homebuilding|aerea|aereas|aviacao|airline|turismo|viagens|hotelaria|educacao|ensino|real estate development)\b/i.test(txt))
+   return SECTOR_PROFILES.construcao_aereas_educacao;
+
+  if(/^(petr|prio|recv|brava|brav|rrrp|ugpa|csan|vbbr|vale|csna|ggbr|goau|usim|suzb|klbn|rni|jbss|mrfg|brfs|beef|slce|smto|agro|brkm|unip|xom|cvx|cop|fcx|bhp|rio|nem)/i.test(tk)||
+   /\b(petroleo|gas|biocombust|mineracao|siderurgia|metalurgia|papel e celulose|celulose|quimico|petroquim|frigorifico|carnes|acucar|etanol|agronegocio|materiais basicos|basic materials|energy|oil|mining|steel)\b/i.test(txt))
+   return SECTOR_PROFILES.commodities_ciclicas;
+
+  if(/^(tots|lwsa|pos|posi|intb|cash|mosa|meli|stne|pags|aapl|msft|nvda|goog|googl|meta|crm|orcl|adbe|now|snow|pltr|amd|avgo|intc|tsm)/i.test(tk)||
+   /\b(tecnologia|software|saas|semicondutor|semiconductor|tecnologia da informacao|information technology|technology|cloud|internet|fintech|meios de pagamento)\b/i.test(txt))
+   return SECTOR_PROFILES.tech_software;
+
+  if(/^(rdor|hapv|flry|radl|hype|pnm|pnmv|odpv|qual|matd|abev|mdia|camil|caml|jnj|unh|lly|pfe|abbv|mrk|pg\b|ko\b|pep)/i.test(tk)||
+   /\b(saude|healthcare|health care|farmac|hospital|diagnostico|laboratorio|consumo nao ciclico|consumer defensive|consumer staples|bebidas|alimentos processados)\b/i.test(txt))
+   return SECTOR_PROFILES.saude_nao_ciclico;
+
+  if(/^(wege|embr|rapt|tupy|pom|pomo|kepl|fras|romi|rail|ccro|ecor|stbp|rent|movi|vamos|vamo|cat|de\b|hon|ge\b|lmt|rtx|unp)/i.test(tk)||
+   /\b(bens industriais|industria|industrials|bens de capital|maquinas|equipamentos|automotivo|autopecas|logistica|ferrovia|rodovia|transporte|locacao de veiculos|aeroespacial)\b/i.test(txt))
+   return SECTOR_PROFILES.industria_bens_capital;
+
+  return SECTOR_PROFILES.outros;
+ }
+
+ function sectorRiskAssessment(row={},macro={}){
+  const prof=sectorProfile(row);
+  const num=k=>{
+   const raw=row?.[k];
+   return raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(Number(raw))?Number(raw):null;
+  };
+  const pl=num('pl'),pvp=num('pvp'),ev=num('ev_ebitda'),roe=num('roe'),roic=num('roic');
+  const ml=num('margem_liquida')??num('margem_liq'),fcf=num('fcf_yield');
+  const dl=num('div_liq_ebitda')??num('net_debt_ebitda')??num('dl_ebitda')??num('divida_liquida_ebitda');
+  const mm200=num('mm200')??num('dist_mm200_pct'),g1=num('g1'),cagr3=num('cagr3'),mom=num('momentum')??num('momentum_12_1');
+  const macroObj=typeof macro==='function'?(macro()||{}):(macro||{});
+  const selicRaw=macroObj.selic??macroObj.brasil?.selic_meta?.valor;
+  const juroRealRaw=macroObj.juroReal??macroObj.brasil?.juro_real_expost;
+  const selic=selicRaw!=null&&selicRaw!==''&&Number.isFinite(Number(selicRaw))?Number(selicRaw):null;
+  const juroReal=juroRealRaw!=null&&juroRealRaw!==''&&Number.isFinite(Number(juroRealRaw))?Number(juroRealRaw):null;
+  const juroAlto=(juroReal!==null&&juroReal>=6.5)||(selic!==null&&selic>=12);
+
+  const flags=[];
+  let trapScore=0;
+  const trapMotivos=[];
+
+  // 1) Trava de alavancagem por setor (régua dura)
+  if(prof.limiteDivida!==null&&dl!==null&&dl>prof.limiteDivida){
+   flags.push('Alavancagem acima do limite do setor '+prof.nome+' (DL/EBITDA '+dl.toFixed(1)+'x > '+prof.limiteDivida.toFixed(1)+'x).');
+   trapScore+=prof.riscoNivel>=3?28:18;
+   trapMotivos.push('dívida acima do teto setorial ('+dl.toFixed(1)+'x)');
+  }
+
+  // 2) Exigência de geração de caixa real
+  if(prof.exigeFcfPositivo&&fcf!==null&&fcf<=0){
+   flags.push('Fluxo de caixa livre não positivo ('+fcf.toFixed(1)+'%) em setor que exige geração de caixa real.');
+   trapScore+=22;
+   trapMotivos.push('FCF negativo/zerado ('+fcf.toFixed(1)+'%)');
+  }
+
+  // 3) Margem comprimida em setor de alto risco
+  if(prof.riscoNivel>=4&&ml!==null&&ml<5){
+   flags.push('Margem líquida apertada ('+ml.toFixed(1)+'%) em setor de '+prof.riscoRotulo.toLowerCase()+'.');
+   trapScore+=18;
+   trapMotivos.push('margem comprimida ('+ml.toFixed(1)+'%)');
+  }
+
+  // 4) Alerta de ciclo em commodities
+  if(prof.alertaCiclo&&prof.id==='commodities_ciclicas'&&pl!==null&&pl>0&&pl<6){
+   flags.push('Atenção ao ciclo: P/L muito comprimido ('+pl.toFixed(1)+'x) em commodity pode sinalizar topo de lucros.');
+   trapScore+=14;
+   trapMotivos.push('possível pico de ciclo em commodity (P/L '+pl.toFixed(1)+'x)');
+  }
+
+  // 5) Deterioração operacional + múltiplo baixo = clássico Value Trap
+  const lucroCaindo=(g1!==null&&g1<-10)||(cagr3!==null&&cagr3<-5);
+  if(lucroCaindo){
+   flags.push('Deterioração de lucros detectada ('+(g1!==null?'1A '+g1.toFixed(0)+'%':'CAGR 3A '+cagr3.toFixed(0)+'%')+').');
+   trapScore+=22;
+   trapMotivos.push('lucro em contração');
+  }
+  if(pl!==null&&pl>0&&pl<9&&(lucroCaindo||(mm200!==null&&mm200<-10))){
+   trapScore+=16;
+   trapMotivos.push('múltiplo barato (P/L '+pl.toFixed(1)+'x) com tendência/lucro fracos');
+  }
+  if(mm200!==null&&mm200<-12&&(mom===null||mom<-10)){
+   trapScore+=14;
+   trapMotivos.push('preço '+mm200.toFixed(0)+'% abaixo da MM200');
+  }
+  if(prof.riscoNivel>=4)trapScore+=12;
+
+  // 6) Vento Macro × Setor
+  let ventoMacro='neutro',ventoMotivo='Cenário macro sem pressão extrema mapeada para o setor.';
+  if(juroAlto){
+   if(prof.sensibilidadeJuros==='extrema_negativa'){
+    ventoMacro='contra';
+    ventoMotivo='Juro real/Selic elevados pressionam diretamente crédito, demanda e despesa financeira em '+prof.nome+'.';
+    flags.push('Vento macro contra: '+ventoMotivo);
+    trapScore+=14;
+    trapMotivos.push('juros altos contra o setor');
+   }else if(prof.sensibilidadeJuros==='alta_negativa'){
+    ventoMacro='contra';
+    ventoMotivo='Juros altos comprimem múltiplos de crescimento em '+prof.nome+'.';
+   }else if(prof.sensibilidadeJuros==='positiva_controlada'){
+    ventoMacro='favoravel';
+    ventoMotivo='Juros elevados favorecem resultado financeiro/float em '+prof.nome+' (monitorar inadimplência).';
+   }
+  }
+
+  trapScore=Math.max(0,Math.min(100,Math.round(trapScore)));
+  const trapRisco=trapScore>=55?'alto':trapScore>=30?'moderado':'baixo';
+  const reprovado=trapRisco==='alto'||(prof.limiteDivida!==null&&dl!==null&&dl>prof.limiteDivida*1.25)||(prof.bloqueioJuroAlto&&juroAlto&&dl!==null&&dl>1.2);
+  const ressalvas=!reprovado&&(flags.length>0||prof.riscoNivel>=3||trapRisco==='moderado');
+  const vereditoReguaDura=reprovado?'reprovado':ressalvas?'ressalvas':'aprovado';
+
+  return {
+   profile:prof,
+   flags,
+   ventoMacro,
+   ventoMotivo,
+   valueTrap:{risco:trapRisco,score:trapScore,motivos:trapMotivos},
+   vereditoReguaDura,
+   resumo:prof.nome+' ('+prof.riscoRotulo+') · Vento macro: '+ventoMacro+' · Risco Value Trap: '+trapRisco+(flags.length?' · '+flags[0]:'')
+  };
+ }
+
  function methodology(m){return (weights[m==='US'?'US':'BR']).map(g=>g.name+' '+g.weight+'%').join(' • ')}
- return Object.freeze({diagnostics,qualityFlags,methodology,weights,financeWeights,financialSubtype,groupsFor,definitions:defs,calculate:item,valuationBR,precoTeto:(lucro,payout,acoes,y)=>{const l=finitePositive(lucro),p=pctRatio(payout),a=finitePositive(acoes),r=finitePositive(y);return l!==null&&p!==null&&p>0&&a!==null&&r!==null?l*p/a/r:null},dividendYears,auditLineage,blendValuationBR,auditValuationEvidenceBR,reconcileValuationBR,version:'v2.2-val'});
+ return Object.freeze({diagnostics,qualityFlags,methodology,weights,financeWeights,financialSubtype,groupsFor,definitions:defs,calculate:item,valuationBR,precoTeto:(lucro,payout,acoes,y)=>{const l=finitePositive(lucro),p=pctRatio(payout),a=finitePositive(acoes),r=finitePositive(y);return l!==null&&p!==null&&p>0&&a!==null&&r!==null?l*p/a/r:null},dividendYears,auditLineage,blendValuationBR,auditValuationEvidenceBR,reconcileValuationBR,SECTOR_PROFILES,sectorProfile,sectorRiskAssessment,version:'v2.3-setor'});
 });

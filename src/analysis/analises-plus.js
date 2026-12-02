@@ -53,14 +53,19 @@ const median=a=>{const v=a.filter(x=>x!=null&&Number.isFinite(x)).sort((x,y)=>x-
 function rankPct(rows,key,desc){const v=rows.filter(r=>r[key]!=null).sort((a,b)=>desc?a[key]-b[key]:b[key]-a[key]),n=v.length,m=new Map();v.forEach((r,i)=>m.set(r.ticker,n>1?i/(n-1):.5));return m}
 function porte(cap){return cap==null?null:cap>=2e10?'Large':cap>=5e9?'Mid':cap>=1e9?'Small':'Micro'}
 function enrich(raw,X){const CR=X?.crescimento||{};
+ const SI=w.DiarioScreenersInteligencia;
  const rows=raw.filter(r=>r&&r.ticker).map(r=>{
   const preco=N(r.preco_referencia),pl=N(r.pl),pvp=N(r.pvp),dy=N(r.dividend_yield),cap=N(r.valor_mercado_brl),liq=N(r.liquidez_diaria_brl);
   const lpa=preco&&pl>0?preco/pl:null,vpa=preco&&pvp>0?preco/pvp:null,dpa=preco&&dy>0?preco*dy/100:null;
   const graham=lpa>0&&vpa>0?Math.sqrt(22.5*lpa*vpa):null,bazin=dpa?dpa/.06:null,gordon=dpa?dpa*1.04/(.10-.04):null;
-  const met=[graham,bazin,gordon].filter(x=>x!=null),justo=met.length?met.reduce((a,b)=>a+b,0)/met.length:null;
-  let proprio=null;try{proprio=w.DiarioScreenersInteligencia?.valuationBR?.(r,{yieldAceitavel:.07})?.methods?.proprio??null}catch{}
+  const prof=SI?.sectorProfile?SI.sectorProfile(r):null;
+  /* v1182: Valuation respeita o perfil econômico do setor (não mistura Bazin/Gordon em varejo, construção ou tech). */
+  const semDivVal=prof&&(prof.id==='varejo_consumo_ciclico'||prof.id==='construcao_aereas_educacao'||prof.id==='tech_software');
+  const met=semDivVal?[graham].filter(x=>x!=null):prof?.id==='commodities_ciclicas'?[graham,bazin].filter(x=>x!=null):[graham,bazin,gordon].filter(x=>x!=null);
+  const justo=met.length?met.reduce((a,b)=>a+b,0)/met.length:null;
+  let proprio=null;try{proprio=SI?.valuationBR?.(r,{yieldAceitavel:.07})?.methods?.proprio??null}catch{}
   return {raw:r,ticker:String(r.ticker).toUpperCase(),empresa:r.empresa||r.company_name||'',setor:r.setor||r.sector||'Outros',segmento:r.segmento||'',
-   preco,pl,pvp,dy,cap,liquidez:liq,lpa,vpa,dpa,graham,bazin,gordon,justo,proprio,ev_ebitda:N(r.ev_ebitda),payout:N(r.payout_implicito),
+   setorPerfil:prof,preco,pl,pvp,dy,cap,liquidez:liq,lpa,vpa,dpa,graham,bazin,gordon,justo,proprio,ev_ebitda:N(r.ev_ebitda),payout:N(r.payout_implicito),
    roe:N(r.roe),roic:N(r.roic),margem_liquida:N(r.margem_liquida),fcf_yield:N(r.fcf_yield),div_liq_ebitda:N(r.div_liq_ebitda??r.divida_liquida_ebitda),
    momentum:N(r.momentum_12_1),mm200:N(r.dist_mm200_pct),rsi:N(r.rsi_14),peg:N(r.peg_ratio),balanco:r.data_competencia_balanco||r.fundamentais_em||'',porte:porte(cap),
    giro:cap>0&&liq!=null?liq/cap:null,...(()=>{const c=CR[String(r.ticker).toUpperCase()];if(!c)return {};
@@ -73,9 +78,17 @@ function enrich(raw,X){const CR=X?.crescimento||{};
  const av=(...ms)=>t=>{const v=ms.map(m=>m.get(t)).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length*4:null};
  const eixos={Valuation:av(pl,pvp,ev),Rentabilidade:av(roe,roic),Margens:av(ml,fcf),Endividamento:av(dl),Dividendos:av(dy),Momentum:av(mo,m2)};
  rows.forEach(r=>{if(!(r.pl>0))pl.delete(r.ticker);r.eixos={};for(const[k,f]of Object.entries(eixos))r.eixos[k]=f(r.ticker);
-  const v=Object.values(r.eixos).filter(x=>x!=null);r.nota=v.length>=4?v.reduce((a,b)=>a+b,0)/v.length:null});
+  const v=Object.values(r.eixos).filter(x=>x!=null);r.nota=v.length>=4?v.reduce((a,b)=>a+b,0)/v.length:null;
+  r.reguaDura=SI?.sectorRiskAssessment?SI.sectorRiskAssessment(r,w.DiarioMacroFiscal||{}):null;
+ });
  const porSetor={};rows.forEach(r=>(porSetor[r.setor]=porSetor[r.setor]||[]).push(r));
- const medPL={};for(const[s,l]of Object.entries(porSetor))medPL[s]=median(l.map(r=>r.pl>0?r.pl:null));
+ const medPL={};
+ for(const[s,l]of Object.entries(porSetor)){
+  medPL[s]=median(l.map(r=>r.pl>0?r.pl:null));
+  /* v1182: Nota relativa aos pares do mesmo setor (0 a 4) para evitar distorção entre setores distintos. */
+  const comNota=l.filter(r=>r.nota!=null).sort((a,b)=>a.nota-b.nota);
+  comNota.forEach((r,i)=>{r.notaSetor=comNota.length>1?(i/(comNota.length-1))*4:r.nota});
+ }
  return {rows,porSetor,medPL,map:new Map(rows.map(r=>[r.ticker,r]))};
 }
 async function extra(){const c=ls.get(K_EXTRA,null);if(c&&Date.now()-c.at<12*3600000)return c.d;
@@ -940,20 +953,36 @@ html[data-v427-tema=claro] .ap-del{color:#B91C1C!important;border-color:rgba(185
 function briefing(){
  if(!st.rows)return null;
  aplicaProfit();
+ const SI=w.DiarioScreenersInteligencia;
+ const macro=w.DiarioMacroFiscal||{};
  const rows=st.rows.rows.filter(r=>r.preco>0);
- const risco=r=>(r.div_liq_ebitda!=null&&r.div_liq_ebitda>3.5)||(r.momentum!=null&&r.momentum<-10&&r.div_liq_ebitda!=null&&r.div_liq_ebitda>2);
+ const regua=r=>SI?.sectorRiskAssessment?SI.sectorRiskAssessment(r,macro):(r.reguaDura||null);
+ const risco=r=>{
+  const rg=regua(r);
+  if(rg&&(rg.vereditoReguaDura==='reprovado'||rg.valueTrap?.risco==='alto'))return true;
+  const lim=rg?.profile?.limiteDivida;
+  if(lim!=null&&r.div_liq_ebitda!=null&&r.div_liq_ebitda>lim)return true;
+  return (r.div_liq_ebitda!=null&&r.div_liq_ebitda>3.5)||(r.momentum!=null&&r.momentum<-10&&r.div_liq_ebitda!=null&&r.div_liq_ebitda>2);
+ };
  const margem=r=>r.justo&&r.preco?(r.justo/r.preco-1)*100:null;
  const liqOk=rows.filter(r=>r.liquidez==null||r.liquidez>=5e5);
  const pool=liqOk.length>=6?liqOk:rows;
- const avaliar=pool.filter(r=>!risco(r)&&r.nota!=null).map(r=>({r,m:margem(r),sc:(r.nota||0)*25+Math.max(-30,Math.min(80,margem(r)||0))*.35+(r.dy>6?8:0)+(r.roe>15?8:0)}))
-  .sort((a,b)=>b.sc-a.sc).slice(0,4).map(({r,m})=>({
-   ticker:r.ticker,empresa:r.empresa,setor:r.setor,preco:r.preco,nota:r.nota,pl:r.pl,dy:r.dy,roe:r.roe,dl:r.div_liq_ebitda,margem:m,
-   motivo:['Nota '+fmt(r.nota,2)+'/4',r.pl>0?'P/L '+fmt(r.pl,1)+'x':null,r.roe!=null?'ROE '+pct(r.roe):null,r.dy>0?'DY '+pct(r.dy):null,m!=null&&m>0?'Margem '+sinal(m,0):null].filter(Boolean).join(' · ')
+ const avaliar=pool.filter(r=>!risco(r)&&r.nota!=null).map(r=>{
+  const rg=regua(r),pen=rg?.profile?.penalidadeScore||0;
+  return {r,rg,m:margem(r),sc:(r.nota||0)*25+Math.max(-30,Math.min(80,margem(r)||0))*.35+(r.dy>6?8:0)+(r.roe>15?8:0)+pen};
+ }).sort((a,b)=>b.sc-a.sc).slice(0,4).map(({r,rg,m})=>({
+   ticker:r.ticker,empresa:r.empresa,setor:r.setor,preco:r.preco,nota:r.nota,notaSetor:r.notaSetor,pl:r.pl,dy:r.dy,roe:r.roe,dl:r.div_liq_ebitda,margem:m,
+   motivo:['Nota '+fmt(r.nota,2)+'/4'+(r.notaSetor!=null?' (Setor '+fmt(r.notaSetor,1)+'/4)':''),r.pl>0?'P/L '+fmt(r.pl,1)+'x':null,r.roe!=null?'ROE '+pct(r.roe):null,r.dy>0?'DY '+pct(r.dy):null,m!=null&&m>0?'Margem '+sinal(m,0):null,rg?.profile?.riscoNivel>=3?rg.profile.riscoRotulo:null].filter(Boolean).join(' · ')
   }));
- const cautela=pool.filter(r=>risco(r)||(margem(r)!=null&&margem(r)<-35)).sort((a,b)=>(b.div_liq_ebitda??0)-(a.div_liq_ebitda??0)).slice(0,4).map(r=>{
-  const m=margem(r),raz=[];
-  if(r.div_liq_ebitda!=null&&r.div_liq_ebitda>3.5)raz.push('DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x (alavancagem elevada)');
-  else if(r.momentum!=null&&r.momentum<-10&&r.div_liq_ebitda>2)raz.push('Queda '+sinal(r.momentum,0)+' com DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x');
+ const cautela=pool.filter(r=>risco(r)||(margem(r)!=null&&margem(r)<-35)).sort((a,b)=>{
+  const sa=regua(a)?.valueTrap?.score||0,sb=regua(b)?.valueTrap?.score||0;
+  return (sb-sa)||((b.div_liq_ebitda??0)-(a.div_liq_ebitda??0));
+ }).slice(0,4).map(r=>{
+  const m=margem(r),rg=regua(r),raz=[];
+  if(rg?.valueTrap?.risco==='alto')raz.push('Alerta Value Trap ('+rg.valueTrap.sinais.slice(0,2).join('; ')+')');
+  if(rg?.flags?.length)raz.push(...rg.flags.slice(0,2));
+  if(!raz.length&&r.div_liq_ebitda!=null&&r.div_liq_ebitda>3.5)raz.push('DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x (alavancagem elevada)');
+  else if(!raz.length&&r.momentum!=null&&r.momentum<-10&&r.div_liq_ebitda>2)raz.push('Queda '+sinal(r.momentum,0)+' com DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x');
   if(m!=null&&m<-35)raz.push('Preço '+fmt(Math.abs(m),0)+'% acima do justo médio');
   if(!raz.length)raz.push('Sinal de risco fundamentalista');
   return {ticker:r.ticker,empresa:r.empresa,setor:r.setor,preco:r.preco,nota:r.nota,dl:r.div_liq_ebitda,margem:m,motivo:raz.join(' · ')};
@@ -1014,32 +1043,41 @@ function avaliarAtivo(tk){
   aplicaProfit();
   const r=st.rows.rows.find(x=>String(x.ticker||'').toUpperCase()===clean);
   if(r){
+   const SI=w.DiarioScreenersInteligencia,macro=w.DiarioMacroFiscal||{};
+   const rg=SI?.sectorRiskAssessment?SI.sectorRiskAssessment(r,macro):(r.reguaDura||null);
+   const prof=rg?.profile||r.setorPerfil||null;
    const mg=r.justo&&r.preco?(r.justo/r.preco-1)*100:null;
+   const minMg=prof?.margemSegurancaMin??15;
+   const limDiv=prof?prof.limiteDivida:3.5;
    let gPts=0;const gFatos=[];
-   if(r.nota!=null){gFatos.push('Nota '+fmt(r.nota,2)+'/4');gPts+=r.nota>=2.6?2:r.nota>=1.8?1:-1}
+   if(prof)gFatos.push(prof.nome+' · '+prof.riscoRotulo);
+   if(r.nota!=null){gFatos.push('Nota '+fmt(r.nota,2)+'/4'+(r.notaSetor!=null?' (Setor '+fmt(r.notaSetor,1)+'/4)':''));gPts+=r.nota>=2.6?2:r.nota>=1.8?1:-1}
    if(r.pl>0){gFatos.push('P/L '+fmt(r.pl,1)+'x');gPts+=r.pl<=12?1:r.pl>25?-1:0}
    if(r.roe!=null){gFatos.push('ROE '+pct(r.roe));gPts+=r.roe>=15?1:r.roe<8?-1:0}
    if(r.dy>0){gFatos.push('DY '+pct(r.dy));if(r.dy>=6)gPts+=1}
-   if(mg!=null){gFatos.push((mg>=0?'Margem +':'Acima do justo ')+fmt(Math.abs(mg),0)+'%');gPts+=mg>=10?1:mg<-20?-1:0}
-   if(r.div_liq_ebitda!=null){gFatos.push('DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x');if(r.div_liq_ebitda>3.5)gPts-=2}
-   const gVer=gPts>=3?'Favorável':gPts<=0?'Cautela':'Neutro';
+   if(mg!=null){gFatos.push((mg>=0?'Margem +':'Acima do justo ')+fmt(Math.abs(mg),0)+'%');gPts+=mg>=minMg?1:mg<-20?-1:0}
+   if(r.div_liq_ebitda!=null&&limDiv!=null){gFatos.push('DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x (teto '+fmt(limDiv,1)+'x)');if(r.div_liq_ebitda>limDiv)gPts-=2}
+   const gVer=rg?.vereditoReguaDura==='reprovado'?'Cautela':gPts>=3?'Favorável':gPts<=0?'Cautela':'Neutro';
    let lPts=0;const lFatos=[];
    if(r.mm200!=null){lFatos.push('MM200 '+sinal(r.mm200,1));lPts+=r.mm200>0&&r.mm200<25?1:r.mm200<=-8||r.mm200>=30?-1:0}
    if(r.momentum!=null){lFatos.push('Momentum '+sinal(r.momentum,1));lPts+=r.momentum>2?1:r.momentum<-10?-1:0}
    if(r.rsi!=null){lFatos.push('RSI '+fmt(r.rsi,0));lPts+=r.rsi>=45&&r.rsi<=68?1:r.rsi>=72||r.rsi<=30?-1:0}
    const lVer=lPts>=2?'Favorável':lPts<=-1?'Cautela':'Neutro';
    const riscos=[];
-   if(r.div_liq_ebitda!=null&&r.div_liq_ebitda>3)riscos.push('Alavancagem alta (DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x) pressiona em juros elevados.');
+   if(rg?.valueTrap?.risco==='alto')riscos.push('Alerta Value Trap: '+rg.valueTrap.sinais.slice(0,2).join('; ')+'.');
+   else if(rg?.valueTrap?.risco==='moderado')riscos.push('Atenção Value Trap: '+rg.valueTrap.sinais.slice(0,2).join('; ')+'.');
+   if(rg?.flags?.length)for(const fl of rg.flags.slice(0,2))riscos.push(fl);
+   if(limDiv!=null&&r.div_liq_ebitda!=null&&r.div_liq_ebitda>limDiv&&!riscos.some(x=>/DL\/EBITDA|alavancagem/i.test(x)))riscos.push('Alavancagem alta (DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x > teto '+fmt(limDiv,1)+'x) pressiona em juros elevados.');
    if(mg!=null&&mg<-15)riscos.push('Negocia '+fmt(Math.abs(mg),0)+'% acima do justo médio — margem de segurança comprimida.');
    if(r.momentum!=null&&r.momentum<-10)riscos.push('Queda recente ('+sinal(r.momentum,0)+') pode esconder deterioração operacional ("faca caindo").');
    if(r.rsi!=null&&r.rsi>=70)riscos.push('RSI esticado ('+fmt(r.rsi,0)+') aumenta risco de realização no curto prazo.');
    if(r.liquidez!=null&&r.liquidez<5e5)riscos.push('Liquidez diária reduzida pode dificultar saída sem spread.');
    if(r.roe!=null&&r.roe<10)riscos.push('Retorno sobre patrimônio baixo (ROE '+pct(r.roe)+') abaixo do custo de capital.');
    if(!riscos.length)riscos.push('Sem alertas numéricos críticos nos dados carregados — valide governança e fatos relevantes antes de decidir.');
-   const mVer=riscos.length>=3?'Cautela':riscos.length===2?'Neutro':'Favorável';
+   const mVer=(rg?.vereditoReguaDura==='reprovado'||rg?.valueTrap?.risco==='alto'||riscos.length>=3)?'Cautela':riscos.length===2?'Neutro':'Favorável';
    const votos=[gVer,lVer,mVer];
    const fav=votos.filter(v=>v==='Favorável').length,cau=votos.filter(v=>v==='Cautela').length,neu=votos.filter(v=>v==='Neutro').length;
-   const resumo=fav>=2?'Consenso construtivo ('+fav+'/3 favoráveis), mas valide riscos com Munger e fatos relevantes.':cau>=2?'Conselho em modo defensivo ('+cau+'/3 em cautela) — exige margem de segurança extra.':'Visões divididas no Conselho — bom caso para aprofundar antes de alocar.';
+   const resumo=rg?.vereditoReguaDura==='reprovado'?'Reprovado na régua setorial ('+(prof?.nome||r.setor)+') — alto risco de deterioração ou Value Trap.':fav>=2?'Consenso construtivo ('+fav+'/3 favoráveis), mas valide riscos com Munger e fatos relevantes.':cau>=2?'Conselho em modo defensivo ('+cau+'/3 em cautela) — exige margem de segurança extra.':'Visões divididas no Conselho — bom caso para aprofundar antes de alocar.';
    const fearSetting={
     definir:riscos[0],
     prevenir:r.mm200!=null&&r.mm200<0?'Aguardar retomada da tendência ou entrar com posição fracionada e stop técnico definido.':'Definir stop/invalidação antes da entrada e limitar o peso na carteira.',
@@ -1047,10 +1085,10 @@ function avaliarAtivo(tk){
     inacao:mg!=null&&mg>15?'Custo da inação: ficar paralisado pode fazer perder uma margem de segurança de '+fmt(mg,0)+'% — se o risco é temporário e limitado, teste com mão pequena.':'Evitar negação otimista: só aja com assimetria clara entre ganho provável e perda limitada.'
    };
    return {
-    ticker:r.ticker,empresa:r.empresa,setor:r.setor,preco:r.preco,nota:r.nota,margem:mg,dy:r.dy,
+    ticker:r.ticker,empresa:r.empresa,setor:r.setor,setorPerfil:prof,reguaDura:rg,preco:r.preco,nota:r.nota,notaSetor:r.notaSetor,margem:mg,dy:r.dy,
     graham:{veredito:gVer,pts:gPts,fatos:gFatos},
     livermore:{veredito:lVer,pts:lPts,fatos:lFatos},
-    munger:{veredito:mVer,riscos:riscos.slice(0,3)},
+    munger:{veredito:mVer,riscos:riscos.slice(0,4)},
     fearSetting,
     aurea:{fav,neu,cau,resumo}
    };
