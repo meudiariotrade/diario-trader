@@ -1456,6 +1456,80 @@ function seloCarteiraReal(tk,realMap,cur='R$'){
 function getAportes(){
  return Object.assign({br:10000,us:5000,fiis:10000,etfs:10000},lsGet(K.APORTE,{}));
 }
+/* ---------- v1187: EXPOSIÇÃO POR FATOR MACRO, STRESS TEST E VOLATILIDADE INVERSA ---------- */
+function mapearFatorMacro(p){
+ if(!p)return 'juros_domestico';
+ if(String(p.market||'').toUpperCase()==='US')return 'dolar_export';
+ const profId=String(p.profId||p.setorPerfil?.id||'').toLowerCase();
+ const txt=(String(p.setor||'')+' '+String(p.empresa||'')+' '+String(p.ticker||'')).toLowerCase();
+ if(profId==='commodities_ciclicas'||/petr|miner|sider|papel|celul|agro|frigor|commodit|vale|prio|suzano|klabin|gerdau/.test(txt))return 'commodities_china';
+ if(profId==='industria_bens_capital'||profId==='tech_software'||/weg|embraer|export|tech|software|ti\b/.test(txt))return 'dolar_export';
+ if(profId==='utilities_perenes'||profId==='bancos_seguros'||profId==='saude_nao_ciclico'||/energ|eletric|saneam|telecom|banco|segur|saude|saúde|financ|itau|bradesco|engie|taesa|sabesp/.test(txt))return 'defensivo_utilities';
+ return 'juros_domestico';
+}
+function calcularPesosInvVol(posicoes){
+ const list=Array.isArray(posicoes)?posicoes:[];
+ const out=new Map();
+ if(!list.length)return out;
+ const vols=list.map(p=>{
+  const vDir=N(p.volAnualPct);
+  if(vDir&&vDir>=8&&vDir<=120)return vDir;
+  const f=mapearFatorMacro(p);
+  const base=f==='defensivo_utilities'?20:f==='dolar_export'?27:f==='commodities_china'?34:42;
+  const est=N(p.mm200)!=null?Math.min(10,Math.abs(N(p.mm200))*0.2):0;
+  return base+est;
+ });
+ const invs=vols.map(v=>1/Math.max(10,v));
+ const soma=invs.reduce((s,x)=>s+x,0)||1;
+ list.forEach((p,i)=>{out.set(p.ticker,R((invs[i]/soma)*100,2));});
+ return out;
+}
+function analisarExposicaoFatores(posicoes,pesosMap=null){
+ const list=Array.isArray(posicoes)?posicoes:[];
+ const rotulos={
+  commodities_china:'Commodities / China',
+  dolar_export:'Dólar / Exportadoras',
+  defensivo_utilities:'Defensivo / Bancos & Utilities',
+  juros_domestico:'Juros / Doméstico'
+ };
+ const acc={commodities_china:0,dolar_export:0,defensivo_utilities:0,juros_domestico:0};
+ if(!list.length){
+  return {fatores:acc,rotulos,alertas:[],stress:{di_mais_100bps:0,dolar_mais_10pct:0,ibov_menos_10pct:0}};
+ }
+ let somaPeso=0;
+ for(const p of list){
+  const w=pesosMap?.get?.(p.ticker)??(N(p.pesoPct)>0?N(p.pesoPct):(100/list.length));
+  const f=mapearFatorMacro(p);
+  acc[f]+=w;somaPeso+=w;
+ }
+ for(const k of Object.keys(acc))acc[k]=somaPeso>0?R((acc[k]/somaPeso)*100,1):0;
+ const alertas=[];
+ for(const [k,v] of Object.entries(acc)){
+  if(v>=45)alertas.push('Concentração elevada em '+rotulos[k]+' ('+fmt(v,1)+'%) — risco correlacionado.');
+ }
+ const sDI={commodities_china:-0.5,dolar_export:0.3,defensivo_utilities:-1.2,juros_domestico:-4.5};
+ const sUSD={commodities_china:5.5,dolar_export:7.5,defensivo_utilities:-0.3,juros_domestico:-2.5};
+ const sIBOV={commodities_china:-10.5,dolar_export:-8.5,defensivo_utilities:-6.5,juros_domestico:-12.5};
+ const calcStress=mapa=>R(Object.keys(acc).reduce((s,k)=>s+(acc[k]/100)*mapa[k],0),2);
+ return {
+  fatores:acc,rotulos,alertas,
+  stress:{
+   di_mais_100bps:calcStress(sDI),
+   dolar_mais_10pct:calcStress(sUSD),
+   ibov_menos_10pct:calcStress(sIBOV)
+  }
+ };
+}
+function renderBlocoFatoresStress(posicoes){
+ if(!Array.isArray(posicoes)||!posicoes.length)return '';
+ const ex=analisarExposicaoFatores(posicoes);
+ const itens=Object.entries(ex.fatores).map(([k,v])=>'<div class="rtq-kpi"><span>'+E(ex.rotulos[k])+'</span><b>'+fmt(v,1)+'%</b></div>').join('');
+ const st=ex.stress;
+ const stHtml='<div class="rtq-meta" style="margin-top:6px"><b>Stress Test estimado:</b> DI +100 bps: <b>'+(st.di_mais_100bps>=0?'+':'')+fmt(st.di_mais_100bps,2)+'%</b> · Dólar +10%: <b>'+(st.dolar_mais_10pct>=0?'+':'')+fmt(st.dolar_mais_10pct,2)+'%</b> · IBOV -10%: <b>'+fmt(st.ibov_menos_10pct,2)+'%</b></div>';
+ const alHtml=ex.alertas.length?'<div class="rtq-meta" style="margin-top:4px;color:var(--warn,#d97706)">'+ex.alertas.map(a=>E(a)).join(' · ')+'</div>':'';
+ return '<div class="rtq-bench-box" style="margin-top:10px"><div class="rtq-bench-hd"><b>Exposição por Fator Macro &amp; Stress Test</b><span>Carteira Mensal</span></div><div class="rtq-kpis" style="margin-top:6px">'+itens+'</div>'+stHtml+alHtml+'</div>';
+}
+
 function simularAporte(posicoes,valorTotal,modoPeso='igual'){
  const val=Math.max(0,N(valorTotal)||0);
  const porTicker=new Map();
@@ -1463,9 +1537,10 @@ function simularAporte(posicoes,valorTotal,modoPeso='igual'){
   return {valor:val,totalInvestido:0,sobra:val,rendaMensalTotal:0,porTicker};
  }
  const n=posicoes.length;
+ const invVolMap=modoPeso==='inv_vol'?calcularPesosInvVol(posicoes):null;
  let totalInvestido=0,rendaMensalTotal=0;
  for(const p of posicoes){
-  const peso=modoPeso==='peso'?(N(p.pesoPct)||0)/100:(1/n);
+  const peso=modoPeso==='peso'?(N(p.pesoPct)||0)/100:modoPeso==='inv_vol'?((invVolMap.get(p.ticker)||0)/100):(1/n);
   const alvo=val*peso;
   const px=N(p.precoAtual??p.precoEntrada);
   const qtd=px>0?Math.floor(alvo/px):0;
@@ -1474,7 +1549,7 @@ function simularAporte(posicoes,valorTotal,modoPeso='igual'){
   const rendaMensal=dyM>0?R(alocado*(dyM/100),2):0;
   totalInvestido+=alocado;
   rendaMensalTotal+=rendaMensal;
-  porTicker.set(p.ticker,{qtd,alocado,alvo:R(alvo,2),rendaMensal});
+  porTicker.set(p.ticker,{qtd,alocado,alvo:R(alvo,2),pesoPct:R(peso*100,2),rendaMensal});
  }
  totalInvestido=R(totalInvestido,2);
  return {valor:val,totalInvestido,sobra:R(Math.max(0,val-totalInvestido),2),rendaMensalTotal:R(rendaMensalTotal,2),porTicker};
@@ -1584,6 +1659,7 @@ function renderCentralTeses(manualHtml){
    [['Mês referência',mens?.mesRef||'—'],['Ações únicas',pos.length+' (pesos iguais)'],['Total Return vs IBOV',(retTr>=0?'+':'')+fmt(retTr,2)+'% vs '+(bench.ibovPct>=0?'+':'')+fmt(bench.ibovPct,2)+'%'],['Alpha vs IBOV',(bench.alphaIbov>=0?'+':'')+fmt(bench.alphaIbov,2)+'pp'],['Risco (Sharpe · Vol)',riscoTxt],['Saúde média',fmt(mediaSaude,2)+' / 5']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
    renderBarraAporte('br',aportes.br,'R$',sim,false)+
    renderBenchmarkSvg(mens?.histBench)+
+   renderBlocoFatoresStress(pos)+
    (pos.length?'<div class="rtq-grid">'+pos.map((p,idx)=>{
     const ap=sim.porTicker.get(p.ticker);
     return '<article class="rtq-card rtq-card-mensal"><div class="rtq-card-top"><div><span class="rtq-desk-tag rtq-tag-mensal">CARTEIRA MENSAL</span> '+seloCarteiraReal(p.ticker,realMap,'R$')+' <b>#'+(idx+1)+' '+E(p.ticker)+'</b> <small>'+E(p.empresa)+' · '+E(p.setor)+'</small></div><span class="rtq-pill '+(p.retornoPct>=0?'ativa':'stopada')+'">'+(p.retornoPct>=0?'+':'')+fmt(p.retornoPct,2)+'%</span></div>'+
@@ -2371,13 +2447,14 @@ if(typeof document!=='undefined'){
 }
 
 const api=Object.freeze({
- VERSION:'v1186',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
+ VERSION:'v1187',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
  classificarDuplaConfluencia,calcularMetricasForward,resumoPorEstrategia,
  rankingEstrategias,carteirasVirtuais,renderCentralTeses,renderEstudioJornal,listarOportunidadesPorEstrategia,
  avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
  rebalancearCarteiraFiis,rebalancearCarteiraEtfs,rebalancearCarteiraUS,
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
+ mapearFatorMacro,analisarExposicaoFatores,calcularPesosInvVol,
  simularAporte,carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub
 });
