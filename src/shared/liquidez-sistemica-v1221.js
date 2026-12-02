@@ -277,7 +277,7 @@
     const mktTab = typeof MKT !== 'undefined' ? MKT.tab : '';
     const host = app.querySelector('.dt395-native-mercado') || app;
     const existing = document.getElementById('liq-sys-panel');
-    if (t !== 'mercado' || (mktTab && mktTab !== 'mu')) {
+    if (t !== 'mercado' || (mktTab && !['cq', 'lab', 'mu'].includes(mktTab))) {
       if (existing) existing.remove();
       return;
     }
@@ -324,14 +324,14 @@
     }
     if (ev.target.closest?.('[data-liq-ir]')) {
       try {
-        if (typeof MKT !== 'undefined') MKT.tab = 'mu';
+        if (typeof MKT !== 'undefined') MKT.tab = 'cq';
         if (typeof irPara === 'function') irPara('mercado');
         else if (typeof render === 'function') render();
       } catch {}
       setTimeout(() => {
         run();
         document.getElementById('liq-sys-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 120);
+      }, 140);
       return;
     }
     if (ev.target.closest?.('[data-liq-notif]')) {
