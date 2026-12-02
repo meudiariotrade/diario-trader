@@ -239,6 +239,30 @@ def to_float(val: Any) -> float | None:
         return None
 
 
+class RTDCallback:
+    """Callback COM mínimo exigido pelo protocolo IRtdServer (ServerStart) do Profit."""
+
+    _public_methods_ = ["UpdateNotify", "Disconnect"]
+    _public_attrs_ = ["HeartbeatInterval"]
+
+    def __init__(self) -> None:
+        self.HeartbeatInterval = 15000
+        self.notified = False
+
+    def UpdateNotify(self) -> None:
+        self.notified = True
+
+    def Disconnect(self) -> None:
+        pass
+
+
+FUTUROS_PREFIX = ("WIN", "WDO", "IND", "DOL", "DI1", "CCM", "BGI", "BIT", "WSP", "ISP", "DAP", "ICF", "SJC")
+
+
+def bolsa_sufixo(tk: str) -> str:
+    return "_F_0" if tk.startswith(FUTUROS_PREFIX) else "_B_0"
+
+
 class ProfitRTDReader:
     """Leitor RTD nativo via COM (rtdtrading.rtdserver) no Windows."""
 
@@ -250,6 +274,7 @@ class ProfitRTDReader:
         self.ativos = ativos
         self.opcoes = opcoes
         self.rtd = None
+        self.cb_obj = None
         self.topics: dict[int, tuple[str, str]] = {}
         self.dados: dict[str, dict[str, Any]] = {tk: {} for tk in ativos}
         for op in opcoes:
@@ -262,6 +287,7 @@ class ProfitRTDReader:
         try:
             import pythoncom
             import win32com.client
+            import win32com.server.util
         except ImportError as exc:
             raise RuntimeError("Pacote pywin32 não instalado. Execute INSTALAR_E_INICIAR.bat.") from exc
 
@@ -283,15 +309,27 @@ class ProfitRTDReader:
                 f"Detalhe: {ultimo_erro}"
             )
 
+        # Protocolo IRtdServer exige ServerStart(callback) ANTES de ConnectData
+        try:
+            self.cb_obj = RTDCallback()
+            cb_com = win32com.server.util.wrap(self.cb_obj)
+            res_start = self.rtd.ServerStart(cb_com)
+            log(f"RTD ServerStart OK (retorno={res_start}).")
+        except Exception as err:
+            log(f"Aviso ServerStart: {err} (tentando continuar com ConnectData)")
+
         tid = 1
+        iniciais = 0
         for tk in self.ativos:
-            sym = f"{tk}_B_0"
+            sym = f"{tk}{bolsa_sufixo(tk)}"
             for campo in self.CAMPOS_ATIVO:
                 try:
-                    val = self.rtd.ConnectData(tid, [sym, campo], True)
+                    res = self.rtd.ConnectData(tid, [sym, campo], True)
+                    val = res[0] if isinstance(res, tuple) and len(res) >= 1 else res
                     self.topics[tid] = (tk, campo)
-                    if val is not None:
+                    if val is not None and str(val).strip() != "":
                         self.dados[tk][campo] = val
+                        iniciais += 1
                     tid += 1
                 except Exception:
                     pass
@@ -300,29 +338,47 @@ class ProfitRTDReader:
             sym = f"{cod}_B_0"
             for campo in self.CAMPOS_OPCAO:
                 try:
-                    val = self.rtd.ConnectData(tid, [sym, campo], True)
+                    res = self.rtd.ConnectData(tid, [sym, campo], True)
+                    val = res[0] if isinstance(res, tuple) and len(res) >= 1 else res
                     self.topics[tid] = (cod, campo)
-                    if val is not None:
+                    if val is not None and str(val).strip() != "":
                         self.dados[cod][campo] = val
+                        iniciais += 1
                     tid += 1
                 except Exception:
                     pass
-        log(f"Assinados {len(self.ativos)} ativos + {len(self.opcoes)} opções ({len(self.topics)} tópicos RTD).")
+        pythoncom.PumpWaitingMessages()
+        log(f"Assinados {len(self.ativos)} ativos + {len(self.opcoes)} opções ({len(self.topics)} tópicos, {iniciais} valores iniciais).")
 
     def atualizar_rtd(self) -> None:
         if self.rtd is None:
             return
         try:
+            import pythoncom
+            pythoncom.PumpWaitingMessages()
+        except Exception:
+            pass
+        try:
             atualizacoes = self.rtd.RefreshData(0)
+            # pywin32 pode retornar (matriz, count) ou (count, matriz) dependendo da typelib
+            matriz = None
             if isinstance(atualizacoes, tuple) and len(atualizacoes) == 2:
-                matriz = atualizacoes[1]
-                if isinstance(matriz, tuple) and len(matriz) == 2:
-                    tids, vals = matriz
-                    for tid, val in zip(tids, vals):
-                        par = self.topics.get(int(tid))
-                        if par:
-                            tk, campo = par
-                            self.dados[tk][campo] = val
+                a, b = atualizacoes
+                if isinstance(a, (tuple, list)) and len(a) == 2:
+                    matriz = a
+                elif isinstance(b, (tuple, list)) and len(b) == 2:
+                    matriz = b
+            elif isinstance(atualizacoes, (tuple, list)) and len(atualizacoes) == 2:
+                matriz = atualizacoes
+            if matriz is not None:
+                tids, vals = matriz[0], matriz[1]
+                if not isinstance(tids, (tuple, list)):
+                    tids, vals = (tids,), (vals,)
+                for tid, val in zip(tids, vals):
+                    par = self.topics.get(int(tid))
+                    if par and val is not None:
+                        tk, campo = par
+                        self.dados[tk][campo] = val
         except Exception:
             pass
 
@@ -684,7 +740,7 @@ class ProfitCsvWatcher:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1206)")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1207)")
     print("  Cotações + Replay 1m + Fluxo + Opções + CSV->Trades")
     print("============================================================\n")
 
