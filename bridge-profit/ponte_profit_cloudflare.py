@@ -590,11 +590,11 @@ class ProfitRTDReader:
             nonlocal tid, iniciais, primeiro_erro, amostra_connect
             try:
                 res = chamar_connect(tid, sym, campo)
-                raw_val = res[1] if isinstance(res, tuple) and len(res) >= 2 else res
+                raw_val = res[1] if isinstance(res, (tuple, list)) and len(res) >= 2 else res
                 val = _unwrap_com(raw_val)
                 self.topics[tid] = (tk_destino, campo)
                 if amostra_connect is None and campo == "ULT":
-                    amostra_connect = f"{tk_destino}.ULT={val!r} (res={type(res).__name__})"
+                    amostra_connect = f"{tk_destino}.ULT={val!r}"
                 s_val = "" if val is None else str(val).strip()
                 if s_val and s_val not in ("...", "--", "-", "N/D", "N/A"):
                     self.dados[tk_destino][campo] = val
@@ -642,8 +642,8 @@ class ProfitRTDReader:
             except TypeError:
                 cnt = ctypes.c_long(0)
                 res = self.rtd.RefreshData(ctypes.byref(cnt))
-            # res pode ser (topic_count, matriz_2d) ou matriz_2d diretamente
-            if isinstance(res, tuple) and len(res) == 2 and isinstance(res[0], int):
+            # res pode ser [topic_count, matriz_2d], (topic_count, matriz_2d) ou matriz_2d diretamente
+            if isinstance(res, (tuple, list)) and len(res) == 2 and isinstance(res[0], int):
                 qtd_ret, matriz = res[0], res[1]
             else:
                 qtd_ret, matriz = -1, res
@@ -1057,7 +1057,7 @@ class ProfitCsvWatcher:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1210)")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1211)")
     print("  Ativos B3 Auto (até 250) + Opções Auto + Replay + Trades")
     print("============================================================\n")
 
