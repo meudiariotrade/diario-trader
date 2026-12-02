@@ -65,10 +65,37 @@ MES_CALL = {c: i + 1 for i, c in enumerate("ABCDEFGHIJKL")}
 MES_PUT = {c: i + 1 for i, c in enumerate("MNOPQRSTUVWX")}
 
 OPCOES_ATIVOS_BASE = (
-    "PETR4", "VALE3", "BOVA11", "BBAS3", "ITUB4", "BBDC4",
+    "PETR4", "VALE3", "BOVA11", "ITUB4", "BBAS3", "BBDC4",
     "PRIO3", "WEGE3", "ELET3", "RENT3", "SUZB3", "ABEV3",
-    "B3SA3", "GGBR4", "EMBR3", "MGLU3",
+    "B3SA3", "GGBR4", "EMBR3", "MGLU3", "CSNA3", "USIM5",
+    "JBSS3", "BRAV3", "CMIG4", "BPAC11", "KLBN11", "EQTL3",
 )
+LETRAS_CALL = "ABCDEFGHIJKL"
+LETRAS_PUT = "MNOPQRSTUVWX"
+
+
+def _terceira_sexta(ano: int, mes: int) -> datetime:
+    d = datetime(ano, mes, 1, tzinfo=TZ_BRT)
+    # weekday(): 4 = sexta-feira
+    delta = (4 - d.weekday()) % 7
+    dia = 1 + delta + 14
+    return datetime(ano, mes, dia, tzinfo=TZ_BRT)
+
+
+def _proximos_vencimentos_b3(agora: datetime, qtd: int = 2) -> list[tuple[int, str]]:
+    """Retorna [(mes, 'YYYY-MM-DD'), ...] dos próximos vencimentos mensais B3 (3ª sexta-feira)."""
+    out: list[tuple[int, str]] = []
+    ano, mes = agora.year, agora.month
+    hoje_d = agora.date()
+    while len(out) < qtd:
+        v = _terceira_sexta(ano, mes)
+        if v.date() >= hoje_d:
+            out.append((mes, v.strftime("%Y-%m-%d")))
+        mes += 1
+        if mes > 12:
+            mes = 1
+            ano += 1
+    return out
 
 ATIVOS_PADRAO = [
     # Futuros & Índices
@@ -448,17 +475,19 @@ class ProfitRTDReader:
 
     PROGIDS = ("rtdtrading.rtdserver", "ProfitRTD.RTDServer", "Nelogica.RTDServer")
     CAMPOS_ATIVO = ("ULT", "VAR", "ABE", "MAX", "MIN", "FEC", "NEG", "VOL", "DAT", "HOR")
-    CAMPOS_OPCAO = ("ULT", "OCP", "OVD", "FEC", "NEG")
+    CAMPOS_OPCAO = ("ULT", "OCP", "OVD", "FEC", "NEG", "PEX")
 
     def __init__(self, ativos: list[str], opcoes: list[dict[str, Any]]) -> None:
         self.ativos = ativos
-        self.opcoes = opcoes
+        self.opcoes = list(opcoes)
         self.rtd = None
         self.cb_obj = None
         self.comtypes_mod = None
+        self._next_tid = 1
+        self._chamar_connect = None
         self.topics: dict[int, tuple[str, str]] = {}
         self.dados: dict[str, dict[str, Any]] = {tk: {} for tk in ativos}
-        for op in opcoes:
+        for op in self.opcoes:
             self.dados.setdefault(op["c"], {})
         self._conectar()
 
@@ -616,10 +645,139 @@ class ProfitRTDReader:
 
         if primeiro_erro is not None:
             log(f"Aviso ConnectData: {primeiro_erro}")
+        self._next_tid = tid
+        self._chamar_connect = chamar_connect
         comtypes.client.PumpEvents(0.25)
         log(f"Assinados {len(self.ativos)} ativos + {len(self.opcoes)} opções ({len(self.topics)} tópicos, {iniciais} valores iniciais).")
         if amostra_connect:
             log(f"Amostra inicial RTD: {amostra_connect}")
+
+    def descobrir_opcoes_via_rtd(self) -> int:
+        """Descobre séries reais de opções dos 24 ativos B3 direto no Profit RTD (sem depender de sites externos)."""
+        if self.rtd is None or self._chamar_connect is None:
+            return 0
+        import comtypes.client
+
+        unwrap = getattr(self, "_unwrap_com", lambda x: x)
+        vencs = _proximos_vencimentos_b3(datetime.now(TZ_BRT), qtd=2)
+        ja_tem = {op["c"] for op in self.opcoes}
+        candidatos: list[dict[str, Any]] = []
+        vistos_cand: set[str] = set()
+
+        for ativo in OPCOES_ATIVOS_BASE:
+            spot = to_float((self.dados.get(ativo) or {}).get("ULT")) or to_float((self.dados.get(ativo) or {}).get("FEC"))
+            if not spot or spot <= 0:
+                continue
+            raiz = ativo[:4]
+            if spot < 12:
+                passo = 0.5
+            elif spot < 55:
+                passo = 1.0
+            elif spot < 120:
+                passo = 2.0
+            else:
+                passo = 2.5
+            k_min = max(passo, spot * 0.88)
+            k_max = spot * 1.12
+            strikes: list[float] = []
+            k_cur = round(round(k_min / passo) * passo, 2)
+            while k_cur <= k_max + 1e-6:
+                strikes.append(round(k_cur, 2))
+                k_cur = round(k_cur + passo, 2)
+
+            for mes, venc_iso in vencs:
+                letra_c = LETRAS_CALL[mes - 1]
+                letra_p = LETRAS_PUT[mes - 1]
+                for tipo, letra in (("C", letra_c), ("P", letra_p)):
+                    for k in strikes:
+                        sufixos: list[str] = []
+                        if k < 10:
+                            sufixos.append(str(int(round(k * 100))))
+                            sufixos.append(str(int(round(k * 10))))
+                        elif abs(k - round(k)) < 1e-6:
+                            ki = int(round(k))
+                            sufixos.append(str(ki * 10))
+                            sufixos.append(str(ki))
+                        else:
+                            sufixos.append(str(int(round(k * 10))))
+                        for suf in sufixos:
+                            cod = f"{raiz}{letra}{suf}"
+                            if cod in ja_tem or cod in vistos_cand:
+                                continue
+                            vistos_cand.add(cod)
+                            candidatos.append({"ativo": ativo, "c": cod, "t": tipo, "k": k, "m": mes, "v": venc_iso})
+
+        if not candidatos:
+            return 0
+
+        log(f"Procurando séries de opções ativas direto no Profit RTD ({len(OPCOES_ATIVOS_BASE)} ativos, {len(candidatos)} códigos)…")
+        encontradas: list[dict[str, Any]] = []
+        # Testa ULT + FEC em lotes rápidos no próprio Profit RTD
+        probe_tids: list[tuple[int, int, dict[str, Any]]] = []
+        for cand in candidatos:
+            sym = f"{cand['c']}_B_0"
+            t_ult = self._next_tid
+            self._next_tid += 1
+            t_fec = self._next_tid
+            self._next_tid += 1
+            try:
+                r1 = self._chamar_connect(t_ult, sym, "ULT")
+                v1 = to_float(unwrap(r1[1] if isinstance(r1, (tuple, list)) and len(r1) >= 2 else r1))
+                r2 = self._chamar_connect(t_fec, sym, "FEC")
+                v2 = to_float(unwrap(r2[1] if isinstance(r2, (tuple, list)) and len(r2) >= 2 else r2))
+                if (v1 is not None and v1 > 0) or (v2 is not None and v2 > 0):
+                    encontradas.append(cand)
+                    self.dados.setdefault(cand["c"], {})
+                    if v1 is not None and v1 > 0:
+                        self.dados[cand["c"]]["ULT"] = v1
+                    if v2 is not None and v2 > 0:
+                        self.dados[cand["c"]]["FEC"] = v2
+                    self.topics[t_ult] = (cand["c"], "ULT")
+                    self.topics[t_fec] = (cand["c"], "FEC")
+                else:
+                    probe_tids.append((t_ult, t_fec, cand))
+            except Exception:
+                continue
+
+        # Desconecta candidatos inexistentes para não pesar o RTD do Profit
+        for t_ult, t_fec, _ in probe_tids:
+            for tid_rm in (t_ult, t_fec):
+                try:
+                    self.rtd.DisconnectData(tid_rm)
+                except Exception:
+                    pass
+
+        # Assina os demais campos (OCP, OVD, NEG, PEX) apenas para as séries reais encontradas
+        for op in encontradas:
+            cod = op["c"]
+            sym = f"{cod}_B_0"
+            for campo in ("OCP", "OVD", "NEG", "PEX"):
+                t_id = self._next_tid
+                self._next_tid += 1
+                try:
+                    res = self._chamar_connect(t_id, sym, campo)
+                    val = unwrap(res[1] if isinstance(res, (tuple, list)) and len(res) >= 2 else res)
+                    self.topics[t_id] = (cod, campo)
+                    if val is not None and str(val).strip() not in ("", "...", "--", "-", "N/D", "N/A"):
+                        self.dados[cod][campo] = val
+                except Exception:
+                    continue
+
+        if encontradas:
+            self.opcoes.extend(encontradas)
+            ativos_ok = sorted({op["ativo"] for op in encontradas})
+            try:
+                OPCOES_AUTO_CACHE.write_text(
+                    json.dumps({"ts": time.time(), "opcoes": self.opcoes}, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+            except Exception:
+                pass
+            comtypes.client.PumpEvents(0.2)
+            log(f"Opções descobertas direto no Profit RTD: {len(encontradas)} séries em {len(ativos_ok)} ativos ({', '.join(ativos_ok[:10])}{'…' if len(ativos_ok) > 10 else ''}).")
+        else:
+            log("Nenhuma série de opção ativa encontrada na varredura RTD agora.")
+        return len(encontradas)
 
     def aguardar(self, segundos: float) -> None:
         if segundos <= 0:
@@ -1057,8 +1215,8 @@ class ProfitCsvWatcher:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1211)")
-    print("  Ativos B3 Auto (até 250) + Opções Auto + Replay + Trades")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1212)")
+    print("  Ativos B3 Auto (até 250) + Opções RTD (24 ativos) + Trades")
     print("============================================================\n")
 
     auth = AuthSession()
@@ -1070,6 +1228,8 @@ def main() -> None:
     opcoes = descobrir_opcoes_automatico(carregar_opcoes())
 
     leitor = ProfitRTDReader(ativos, opcoes)
+    if len(leitor.opcoes) < 10:
+        leitor.descobrir_opcoes_via_rtd()
     agregador = CandleAggregator1m()
     fluxo = FluxoTracker()
     csv_watcher = ProfitCsvWatcher(RELATORIOS_DIR)
@@ -1079,7 +1239,7 @@ def main() -> None:
     ultimo_flush_csv = 0.0
     ultimo_flush_candles = time.time()
     ultimo_flush_fluxo = time.time()
-    ultimo_flush_opcoes = time.time()
+    ultimo_flush_opcoes = 0.0
     ciclos = 0
 
     log("Ponte ativa! Pressione Ctrl+C para encerrar.\n")

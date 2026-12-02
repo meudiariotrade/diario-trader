@@ -2013,7 +2013,7 @@ ${[
 function opgHtml() {
   const e = OPG.rows || [];
   if (!e.length)
-    return `<div class="card" id="opgbox"><b>Opções</b><div class="sm" style="margin-top:4px;color:var(${OPG.err ? "--am" : "--mut"})">${esc(OPG.err || (OPG.busy || !OPG.ts ? "Carregando…" : "Nenhuma grade ainda. Com a ponte do Profit rodando, as opções de PETR4, VALE3, BOVA11, ITUB4 e BBAS3 aparecem aqui assim que ela terminar de procurar as séries (uns 6 minutos na primeira vez do dia). A tela atualiza sozinha a cada minuto."))}</div><div class="sm" style="margin-top:6px;color:var(--mut)">Atualizado: ${OPG.ts ? new Date(OPG.ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "–"}</div></div>`;
+    return `<div class="card" id="opgbox"><b>Opções</b><div class="sm" style="margin-top:4px;color:var(${OPG.err ? "--am" : "--mut"})">${esc(OPG.err || (OPG.busy || !OPG.ts ? "Carregando…" : "Nenhuma grade ainda. Com a ponte do Profit Cloudflare (v1212+) rodando, as opções dos 24 ativos mais líquidos da B3 (PETR4, VALE3, BOVA11, ITUB4, BBAS3, BBDC4, PRIO3, WEGE3, ELET3, RENT3, SUZB3, ABEV3, B3SA3, GGBR4, EMBR3, MGLU3 e mais) aparecem aqui automaticamente em segundos."))}</div><div class="sm" style="margin-top:6px;color:var(--mut)">Atualizado: ${OPG.ts ? new Date(OPG.ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "–"}</div></div>`;
   const t = e.find((b) => b.ativo === OPG.a) ? OPG.a : e[0].ativo,
     a = e.find((b) => b.ativo === t),
     o = [...new Set((a.series || []).map((b) => b.m))].sort(),
