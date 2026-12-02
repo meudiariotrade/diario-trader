@@ -374,12 +374,12 @@ function viewRank(){
   '<label class="ap-lbl">Porte<select data-ap-f="porte"><option value="">Todos</option>'+['Large','Mid','Small','Micro'].map(s=>'<option'+(f.porte===s?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'+
   '<label class="ap-lbl">Nota Raio-X mínima <b>'+fmt(f.nota,1)+'</b><input type="range" min="0" max="4" step=".25" value="'+f.nota+'" data-ap-f="nota"></label>'+
   '<label class="ap-lbl">Liquidez diária mínima<select data-ap-f="liq">'+[[0,'Qualquer'],[1e5,'R$ 100 mil'],[1e6,'R$ 1 mi'],[5e6,'R$ 5 mi'],[2e7,'R$ 20 mi']].map(([v,t])=>'<option value="'+v+'"'+(Number(f.liq)===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
+  '<div class="ap-mob-only ap-mob-tools"><label class="ap-lbl">Ativos por página<select data-ap-f="pg">'+[30,50,100].map(n=>'<option value="'+n+'"'+(pg===n?' selected':'')+'>'+n+'/pág</option>').join('')+'</select></label><div class="ap-mob-tools-row"><button type="button" class="btn s" data-an-sub="br">Screener / PDF</button><button type="button" class="btn s" data-ap-csv>Exportar CSV</button></div></div>'+
   '</details></aside><section class="ap-tabela"><div class="ap-bar ap-bar-top"><input type="search" placeholder="Buscar ticker ou empresa…" value="'+E(f.q)+'" data-ap-f="q" class="ap-busca">'+
   '<div class="ap-seg" role="group" aria-label="Modo de colunas"><button type="button" class="'+(st.colMode==='essencial'?'on':'')+'" data-ap-colmode="essencial">Essencial</button><button type="button" class="'+(st.colMode!=='essencial'?'on':'')+'" data-ap-colmode="completo">Completo</button></div>'+
   '<details class="ap-cols"><summary class="btn s">Colunas</summary><div>'+COLS.map(c=>'<label><input type="checkbox" data-ap-col="'+c[0]+'"'+(vis.includes(c[0])?' checked':'')+'> '+c[1]+'</label>').join('')+'</div></details>'+
   '<select class="ap-desk-only" data-ap-f="pg">'+[30,50,100].map(n=>'<option value="'+n+'"'+(pg===n?' selected':'')+'>'+n+'/pág</option>').join('')+'</select>'+
-  '<button type="button" class="btn s ap-desk-only" data-an-sub="br" title="Gráfico de dispersão e PDF comparativo B3">Screener / PDF</button><button type="button" class="btn s ap-desk-only" data-ap-csv>CSV</button>'+
-  '<details class="ap-mob-more"><summary class="btn s" aria-label="Mais opções">Opções</summary><div class="ap-mob-more-menu"><button type="button" class="btn s" data-an-sub="br">Screener / PDF</button><button type="button" class="btn s" data-ap-csv>Exportar CSV</button><label class="ap-lbl">Por página<select data-ap-f="pg">'+[30,50,100].map(n=>'<option value="'+n+'"'+(pg===n?' selected':'')+'>'+n+'/pág</option>').join('')+'</select></label></div></details></div>'+
+  '<button type="button" class="btn s ap-desk-only" data-an-sub="br" title="Gráfico de dispersão e PDF comparativo B3">Screener / PDF</button><button type="button" class="btn s ap-desk-only" data-ap-csv>CSV</button></div>'+
   '<div class="ap-meta-line"><div class="ap-meta-l">'+(st.nProfit?'<span class="ap-tag st-ativa">Profit · '+st.nProfit+'</span>':'')+(st.nProfitFechado?'<span class="ap-tag">Profit · FECHADO</span>':'')+(st.snapshotEm?'<small class="ap-mut">Base '+E(new Date(st.snapshotEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</small>':'')+'<button type="button" class="ap-link" data-ap-profit-refresh title="Revalidar cotações Profit e base do Research">↻ Preços</button></div>'+
   '<div class="ap-meta-r"><span class="ap-mut ap-pag-info">'+(tot?f.page*pg+1:0)+'–'+Math.min(tot,f.page*pg+pg)+' de '+tot+'</span><button type="button" class="btn s ap-pag-b" data-ap-page="-1"'+(f.page?'':' disabled')+'>‹</button><button type="button" class="btn s ap-pag-b" data-ap-page="1"'+(f.page<pages-1?'':' disabled')+'>›</button></div></div>'+
   mobPresets+
@@ -947,20 +947,20 @@ html[data-v427-tema=claro] .ap-del{color:#B91C1C!important;border-color:rgba(185
 .ap-meta-line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 8px;padding:4px 2px;font-size:11.5px;border-bottom:1px solid var(--ln)}
 .ap-meta-l,.ap-meta-r{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 #ap-root .ap-pag-b{min-height:26px!important;height:26px!important;padding:0 8px!important;font-size:13px!important;line-height:24px!important}
-.ap-mob-more{display:none;position:relative}
-.ap-mob-more>summary{list-style:none;cursor:pointer}.ap-mob-more>summary::-webkit-details-marker{display:none}
-.ap-mob-more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:190px;padding:10px;border-radius:10px;border:1px solid var(--ln);background:var(--b1,#12151E);box-shadow:0 10px 28px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:8px}
+.ap-mob-only{display:none}
+.ap-mob-tools{margin-top:10px;padding-top:10px;border-top:1px solid var(--ln)}
+.ap-mob-tools-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 @media(max-width:900px){
  .ap-qbox{align-items:flex-end;padding:0}.ap-qcard{max-width:none;border-radius:10px 10px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
  .ap-rank,.ap-2,.ap-2w,.ap-rotgrid,.ap-hero{grid-template-columns:minmax(0,1fr)}
  .ap-filtros details{position:static}.ap-filtros details:not([open]){padding:7px 10px}
  .ap-mpresets{display:flex}
- .ap-mob-more{display:inline-block}
+ .ap-mob-only{display:block}
  .ap-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ap-hk{gap:18px}
  .ap-acoes-sec{display:grid;grid-template-columns:1fr 1fr;gap:8px}
  .ap input,.ap select,.ap textarea{font-size:16px}.ap-cols>div{width:280px}
  .ap-justo-tg{margin-left:0}
- #ap-root .ap-bar .ap-busca{font-size:16px}#ap-root .ap-leg,.ap-desk-only{display:none}
+ #ap-root .ap-bar .ap-busca{font-size:16px;width:100%!important}#ap-root .ap-leg,#ap-root .ap-desk-only{display:none!important}
  #ap-root .ap-t td.ap-stk{min-width:120px}#ap-root .ap-stk small{max-width:120px}#ap-root .ap-t td,#ap-root .ap-t th{padding:6px 8px}
 }
 @media(max-width:767px){

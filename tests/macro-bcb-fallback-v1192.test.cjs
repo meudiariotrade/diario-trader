@@ -19,8 +19,9 @@ test('v1192: Terminal Brasil (17-fontes-e-balancos.js) hidrata fallback de macro
   assert.match(src, /igpm_12m/);
 });
 
-test('v1192: Rankings mobile compacta barra superior com menu Opções e linha única de metadados', () => {
+test('v1192: Rankings mobile compacta barra superior com ferramentas dentro de Filtros e linha única de metadados', () => {
   const src = fs.readFileSync('src/analysis/analises-plus.js', 'utf8');
-  assert.match(src, /ap-mob-more/);
+  assert.match(src, /ap-mob-tools/);
   assert.match(src, /ap-meta-line/);
+  assert.match(src, /#ap-root \.ap-desk-only\{display:none!important\}/);
 });
