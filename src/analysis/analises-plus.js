@@ -1041,6 +1041,9 @@ function viewUsAtivo(r){
  const recMap={strong_buy:'STRONG BUY',buy:'BUY',hold:'HOLD',sell:'SELL',strong_sell:'STRONG SELL'};
  const recLbl=cons?.recChave?(recMap[cons.recChave]||cons.recChave.toUpperCase()):'—';
  const recCls=cons?.recChave==='strong_buy'||cons?.recChave==='buy'?'st-ativa':cons?.recChave==='sell'||cons?.recChave==='strong_sell'?'st-invalidada':'';
+ const diasBal=cons?.proxBalanco?Math.ceil((Date.parse(cons.proxBalanco+'T12:00:00Z')-Date.now())/86400000):null;
+ const balProx=diasBal!=null&&diasBal>=0&&diasBal<=10;
+ const epsSurp=cons?.epsSurpresaPct??null;
  const waccUsd=9.0,spreadUsd=roic!=null?roic-waccUsd:null;
  const pQual=[],pAlert=[];
  if(roic!=null&&roic>=18)pQual.push('retorno sobre capital de elite (ROIC '+fmt(roic,1)+'% vs WACC 9% em USD)');
@@ -1048,17 +1051,20 @@ function viewUsAtivo(r){
  if(fcfm!=null&&fcfm>=15)pQual.push('forte conversão em caixa livre (FCF Margin '+fmt(fcfm,1)+'%)');
  if(r40!=null&&r40>=40)pQual.push('passa na Regra dos 40 ('+fmt(r40,0)+'%)');
  if(peg!=null&&peg>0&&peg<=1.5)pQual.push('crescimento a preço razoável (PEG '+fmt(peg,2)+')');
+ if(epsSurp!=null&&epsSurp>=5)pQual.push('bateu o consenso de lucro no último trimestre (+'+fmt(epsSurp,1)+'%)');
  if(consUp!=null&&consUp>=10)pQual.push('Wall Street vê +'+fmt(consUp,0)+'% de potencial (alvo '+usd(cons.alvoMedio)+')');
  if(tsy!=null&&tsy>=3)pQual.push('retorno ao acionista (dividendos + recompras) de '+fmt(tsy,1)+'%');
+ if(balProx)pAlert.push('balanço em '+diasBal+' dia(s) ('+cons.proxBalanco+') — risco de gap pós-resultado');
+ if(epsSurp!=null&&epsSurp<=-5)pAlert.push('frustrou o consenso de EPS no último resultado ('+fmt(epsSurp,1)+'%)');
  if(spreadUsd!=null&&spreadUsd<0)pAlert.push('ROIC abaixo do custo de capital em dólar (~9%)');
  if(pe!=null&&pe>=45)pAlert.push('múltiplo esticado (Forward P/E '+fmt(pe,1)+'x)');
  if(consUp!=null&&consUp<=-8)pAlert.push('negocia acima do alvo médio de Wall Street ('+usd(cons.alvoMedio)+')');
- const leituraUs='<section class="ap-card" style="margin-bottom:12px"><div class="ap-inst-head"><h3>🧠 Leitura do Analista (Wall Street)</h3>'+(cons?.recChave?'<span class="ap-tag '+recCls+'">'+E(recLbl)+'</span>':'')+'</div>'+
+ const leituraUs='<section class="ap-card" style="margin-bottom:12px"><div class="ap-inst-head"><h3>🧠 Leitura do Analista (Wall Street)</h3><div style="display:flex;gap:6px;flex-wrap:wrap">'+(balProx?'<span class="ap-tag st-invalidada">⚠ Balanço em '+diasBal+'d</span>':'')+(cons?.recChave?'<span class="ap-tag '+recCls+'">'+E(recLbl)+'</span>':'')+'</div></div>'+
   '<p style="margin:6px 0 0;font-size:13px;line-height:1.45"><b>'+(pQual.length?'Tese construtiva:':'Leitura equilibrada:')+'</b> '+(pQual.length?E(pQual.slice(0,3).join(', ')+'.'):'Acompanhe a evolução de margens, ROIC e múltiplos nos próximos resultados da SEC.')+'</p>'+
   (pAlert.length?'<p class="ap-mut" style="margin:5px 0 0;font-size:12.5px"><b>Ponto de atenção:</b> '+E(pAlert.join('; ')+'.')+'</p>':'')+'</section>';
- const consCard='<section class="ap-card" style="margin-bottom:12px"><div class="ap-inst-head"><div><h3>🏛️ Consenso de Wall Street (NYSE / Nasdaq)</h3><p class="ap-mut" style="margin:2px 0 0">Alvo de 12 meses e recomendação consolidada de casas internacionais (atualização diária).</p></div><span class="ap-tag '+recCls+'">'+E(recLbl)+'</span></div>'+
-  (cons?'<div class="ap-kv" style="margin-top:8px"><div><span>Alvo Médio (12m)</span><b>'+E(usd(cons.alvoMedio))+(consUp!=null?' <small class="'+cor(consUp)+'">'+sinal(consUp,1)+'</small>':'')+'</b></div><div><span>Faixa (Mín – Máx)</span><b>'+E(usd(cons.alvoMin))+' – '+E(usd(cons.alvoMax))+'</b></div><div><span>Forward P/E</span><b>'+(pe!=null?fmt(pe,1)+'x':'—')+'</b></div><div><span>Cresc. Rec. / EPS</span><b>'+sinal(cons.crescRecPct??N(r.revenue_growth_yoy),1)+' / '+sinal(cons.crescLucroPct??N(r.eps_growth_yoy),1)+'</b></div></div>'
-  :'<p class="ap-mut" style="margin:8px 0 0;font-size:12px">Consenso de Wall Street disponível para as ~250 maiores empresas listadas na NYSE/Nasdaq.</p>')+'</section>';
+ const consCard='<section class="ap-card" style="margin-bottom:12px"><div class="ap-inst-head"><div><h3>🏛️ Consenso de Wall Street (NYSE / Nasdaq)</h3><p class="ap-mut" style="margin:2px 0 0">Alvo de 12 meses, surpresa de lucro (EPS Beat/Miss) e calendário de balanço.</p></div><span class="ap-tag '+recCls+'">'+E(recLbl)+'</span></div>'+
+  (cons?'<div class="ap-kv" style="margin-top:8px"><div><span>Alvo Médio (12m)</span><b>'+E(usd(cons.alvoMedio))+(consUp!=null?' <small class="'+cor(consUp)+'">'+sinal(consUp,1)+'</small>':'')+'</b></div><div><span>Faixa (Mín – Máx)</span><b>'+E(usd(cons.alvoMin))+' – '+E(usd(cons.alvoMax))+'</b></div><div><span>Último EPS (Beat/Miss)</span><b class="'+(epsSurp!=null?cor(epsSurp):'')+'">'+(epsSurp!=null?(epsSurp>=0?'Beat +':'Miss ')+fmt(epsSurp,1)+'%':'—')+'</b></div><div><span>Próximo Balanço</span><b>'+(cons.proxBalanco?E(cons.proxBalanco)+(balProx?' <small class="ap-r">(em '+diasBal+'d)</small>':''):'—')+'</b></div><div><span>Forward P/E</span><b>'+(pe!=null?fmt(pe,1)+'x':'—')+'</b></div><div><span>Cresc. Rec. / EPS</span><b>'+sinal(cons.crescRecPct??N(r.revenue_growth_yoy),1)+' / '+sinal(cons.crescLucroPct??N(r.eps_growth_yoy),1)+'</b></div></div>'
+  :'<p class="ap-mut" style="margin:8px 0 0;font-size:12px">Consenso de Wall Street disponível para as ~260 maiores empresas listadas na NYSE/Nasdaq.</p>')+'</section>';
  const capUsd=N(r.market_cap_usd),fcfYieldUs=N(r.fcf_yield),fcfBi=capUsd>0&&fcfYieldUs>0?(capUsd*(fcfYieldUs/100))/1e9:null;
  const acMi=capUsd>0&&px>0?(capUsd/px)/1e6:null;
  const gUsDef=Math.max(3,Math.min(18,Math.round(N(r.eps_growth_yoy??r.revenue_growth_yoy)??9)));

@@ -41,6 +41,14 @@ function recChavePorNota(nota) {
   return 'strong_sell';
 }
 
+const isoFromSec = (v) => {
+  const n = num(v);
+  if (!(n > 1e9)) return null;
+  const ms = n > 1e12 ? n : n * 1000;
+  const dt = new Date(ms);
+  return Number.isFinite(dt.getTime()) ? dt.toISOString().slice(0, 10) : null;
+};
+
 async function coletarConsensoTradingView(tickers) {
   const out = {};
   const cols = [
@@ -53,6 +61,9 @@ async function coletarConsensoTradingView(tickers) {
     'earnings_per_share_diluted_yoy_growth_ttm',
     'total_revenue_yoy_growth_ttm',
     'close',
+    'earnings_release_next_date',
+    'earnings_per_share_fq',
+    'earnings_per_share_forecast_fq',
   ];
   const chunkSize = 50;
   for (let i = 0; i < tickers.length; i += chunkSize) {
@@ -90,8 +101,12 @@ async function coletarConsensoTradingView(tickers) {
         const forwardPE = num(d[5]);
         const crescLucro = num(d[6]);
         const crescRec = num(d[7]);
+        const proxBalanco = isoFromSec(d[9]);
+        const epsReal = num(d[10]);
+        const epsEst = num(d[11]);
+        const epsSurpresaPct = epsReal != null && epsEst != null && Math.abs(epsEst) > 0.01 ? +(((epsReal - epsEst) / Math.abs(epsEst)) * 100).toFixed(1) : null;
         const recChave = recChavePorNota(recNota);
-        if (alvoMedio != null || forwardPE != null || recChave) {
+        if (alvoMedio != null || forwardPE != null || recChave || proxBalanco) {
           out[tk] = {
             alvoMedio: alvoMedio != null && alvoMedio > 0 ? +alvoMedio.toFixed(2) : null,
             alvoMin: alvoMin != null && alvoMin > 0 ? +alvoMin.toFixed(2) : null,
@@ -100,6 +115,8 @@ async function coletarConsensoTradingView(tickers) {
             forwardPE: forwardPE != null && forwardPE > 0 && forwardPE < 150 ? +forwardPE.toFixed(1) : null,
             crescLucroPct: crescLucro != null ? +crescLucro.toFixed(1) : null,
             crescRecPct: crescRec != null ? +crescRec.toFixed(1) : null,
+            proxBalanco,
+            epsSurpresaPct,
             recChave,
             recNota: recNota != null ? +recNota.toFixed(2) : null,
             fonte: 'TradingView',
@@ -128,6 +145,9 @@ async function coletarConsensoUsTradingView() {
     'earnings_per_share_diluted_yoy_growth_ttm',
     'total_revenue_yoy_growth_ttm',
     'close',
+    'earnings_release_next_date',
+    'earnings_per_share_fq',
+    'earnings_per_share_forecast_fq',
   ];
   try {
     const r = await fetch('https://scanner.tradingview.com/america/scan', {
@@ -170,8 +190,12 @@ async function coletarConsensoUsTradingView() {
       const crescLucro = num(d[7]);
       const crescRec = num(d[8]);
       const close = num(d[9]);
+      const proxBalanco = isoFromSec(d[10]);
+      const epsReal = num(d[11]);
+      const epsEst = num(d[12]);
+      const epsSurpresaPct = epsReal != null && epsEst != null && Math.abs(epsEst) > 0.01 ? +(((epsReal - epsEst) / Math.abs(epsEst)) * 100).toFixed(1) : null;
       const recChave = recChavePorNota(recNota);
-      if (alvoMedio != null || forwardPE != null || recChave) {
+      if (alvoMedio != null || forwardPE != null || recChave || proxBalanco) {
         out[tk] = {
           alvoMedio: alvoMedio != null && alvoMedio > 0 ? +alvoMedio.toFixed(2) : null,
           alvoMin: alvoMin != null && alvoMin > 0 ? +alvoMin.toFixed(2) : null,
@@ -180,6 +204,8 @@ async function coletarConsensoUsTradingView() {
           crescLucroPct: crescLucro != null ? +crescLucro.toFixed(1) : null,
           crescRecPct: crescRec != null ? +crescRec.toFixed(1) : null,
           close: close != null && close > 0 ? +close.toFixed(2) : null,
+          proxBalanco,
+          epsSurpresaPct,
           recChave,
           recNota: recNota != null ? +recNota.toFixed(2) : null,
           fonte: 'Wall St. / TradingView',
@@ -190,6 +216,77 @@ async function coletarConsensoUsTradingView() {
     console.warn('TradingView US scan erro:', e?.message || e);
   }
   console.log(`TradingView Consenso US OK: ${Object.keys(out).length} ativos`);
+  return out;
+}
+
+/* ---------- 1C. Derivativos Cripto (Funding Rate 8h + Open Interest USD · Bybit / OKX / Binance público) ---------- */
+const CRIPTO_TOP = [
+  'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'ADAUSDT', 'DOGEUSDT', 'AVAXUSDT',
+  'LINKUSDT', 'DOTUSDT', 'NEARUSDT', 'SUIUSDT', 'TONUSDT', 'APTUSDT', 'ARBUSDT', 'OPUSDT',
+  'INJUSDT', 'LTCUSDT', 'BCHUSDT', 'UNIUSDT', 'AAVEUSDT', 'ATOMUSDT', 'TRXUSDT', 'RENDERUSDT',
+];
+
+async function coletarCriptoDerivativos() {
+  const out = {};
+  const setTop = new Set(CRIPTO_TOP);
+  // 1) Bybit v5 linear tickers (1 único GET público com Funding Rate + Open Interest USD, sem geo-block)
+  try {
+    const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear', {
+      headers: { 'User-Agent': UA, Accept: 'application/json' },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (r.ok) {
+      const j = await r.json();
+      for (const it of j?.result?.list || []) {
+        const sym = String(it.symbol || '').toUpperCase();
+        if (!setTop.has(sym)) continue;
+        const fr = num(it.fundingRate);
+        const oiUsd = num(it.openInterestValue);
+        const mark = num(it.markPrice);
+        if (fr != null || oiUsd != null) {
+          out[sym] = {
+            fundingPct: fr != null ? +(fr * 100).toFixed(4) : null,
+            oiUsd: oiUsd != null && oiUsd > 0 ? Math.round(oiUsd) : null,
+            markPrice: mark != null && mark > 0 ? +mark.toFixed(4) : null,
+            fonte: 'Bybit Perp',
+          };
+        }
+      }
+    } else {
+      console.warn(`Bybit linear HTTP ${r.status}`);
+    }
+  } catch (e) {
+    console.warn('Bybit linear erro:', e?.message || e);
+  }
+  // 2) Fallback Binance Futures se Bybit falhar
+  if (Object.keys(out).length < 5) {
+    try {
+      const r = await fetch('https://fapi.binance.com/fapi/v1/premiumIndex', {
+        headers: { 'User-Agent': UA },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (r.ok) {
+        const arr = await r.json();
+        for (const it of Array.isArray(arr) ? arr : []) {
+          const sym = String(it.symbol || '').toUpperCase();
+          if (!setTop.has(sym)) continue;
+          const fr = num(it.lastFundingRate);
+          const mark = num(it.markPrice);
+          if (fr != null) {
+            out[sym] = {
+              fundingPct: +(fr * 100).toFixed(4),
+              oiUsd: null,
+              markPrice: mark != null && mark > 0 ? +mark.toFixed(4) : null,
+              fonte: 'Binance Perp',
+            };
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Binance fapi erro:', e?.message || e);
+    }
+  }
+  console.log(`Cripto Derivativos OK: ${Object.keys(out).length} pares`);
   return out;
 }
 
@@ -285,31 +382,35 @@ async function main() {
   let anterior = null;
   try { anterior = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch {}
 
-  const [consenso, consensoUs, btc] = await Promise.all([
+  const [consenso, consensoUs, criptoDeriv, btc] = await Promise.all([
     coletarConsensoTradingView(B3_LIQUIDAS),
     coletarConsensoUsTradingView(),
+    coletarCriptoDerivativos(),
     coletarBtcB3(),
   ]);
 
   const consFinal = Object.keys(consenso).length >= 10 ? consenso : (anterior?.consenso || consenso);
   const consUsFinal = Object.keys(consensoUs).length >= 20 ? consensoUs : (anterior?.consenso_us || consensoUs);
+  const criptoFinal = Object.keys(criptoDeriv).length >= 5 ? criptoDeriv : (anterior?.cripto_deriv || criptoDeriv);
   const btcFinal = Object.keys(btc.itens).length >= 20 ? btc.itens : (anterior?.btc || btc.itens);
 
   const payload = {
-    versao: 2,
+    versao: 3,
     atualizado_em: new Date().toISOString(),
     btc_data: btc.dataRef || anterior?.btc_data || null,
     consenso_cobertos: Object.keys(consFinal).length,
     consenso_us_cobertos: Object.keys(consUsFinal).length,
+    cripto_cobertos: Object.keys(criptoFinal).length,
     btc_cobertos: Object.keys(btcFinal).length,
     consenso: consFinal,
     consenso_us: consUsFinal,
+    cripto_deriv: criptoFinal,
     btc: btcFinal,
   };
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(payload));
-  console.log(`consenso-btc.json: consenso_br=${payload.consenso_cobertos}, consenso_us=${payload.consenso_us_cobertos}, btc=${payload.btc_cobertos} (${(fs.statSync(OUT).size / 1024).toFixed(1)} KB)`);
+  console.log(`consenso-btc.json: consenso_br=${payload.consenso_cobertos}, consenso_us=${payload.consenso_us_cobertos}, cripto=${payload.cripto_cobertos}, btc=${payload.btc_cobertos} (${(fs.statSync(OUT).size / 1024).toFixed(1)} KB)`);
 }
 
 main().catch((e) => {

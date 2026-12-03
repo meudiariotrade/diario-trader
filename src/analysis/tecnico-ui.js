@@ -402,7 +402,42 @@ function statusGatilhoVivo(plan,direction,px){
 }
 function confluenciaInst(r,direction,pxVivo){
  const tk=String(r?.ticker||'').toUpperCase();
- if((r?.market||'BR')!=='BR')return {total:false,squeeze:false,shortAlto:false,pills:[],resumo:''};
+ const mkt=String(r?.market||'BR').toUpperCase();
+ const buy=direction!=='sell';
+ const pills=[],partes=[];
+ let total=false,squeeze=false,shortAlto=false,balProx=false;
+ if(mkt==='CRYPTO'){
+  const cd=w.DiarioConsensoBtc?.cripto_deriv?.[tk]||null;
+  if(cd){
+   const fr=cd.fundingPct,oi=cd.oiUsd;
+   if(fr!=null){
+    partes.push('Funding 8h '+(fr>=0?'+':'')+fmt(fr,4)+'%');
+    if(buy&&fr<=-0.01){squeeze=true;pills.push('<span class="tech-st-pill" style="background:rgba(245,158,11,.18);color:#f59e0b;border:1px solid rgba(245,158,11,.4)">⚡ Short Squeeze Cripto</span>');}
+    else if(buy&&fr>=0.05){pills.push('<span class="tech-st-pill" style="background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.35)">⚠ Funding Alto ('+fmt(fr,3)+'%)</span>');}
+   }
+   if(oi>0){
+    const oiTxt=oi>=1e9?'US$ '+fmt(oi/1e9,2)+' bi':'US$ '+fmt(oi/1e6,0)+' mi';
+    partes.push('Open Interest '+oiTxt+' ('+E(cd.fonte||'Perp')+')');
+   }
+  }
+  return {total,squeeze,shortAlto,balProx,pills,resumo:partes.join(' · ')};
+ }
+ if(mkt==='US'){
+  const cons=w.DiarioConsensoBtc?.consenso_us?.[tk]||null;
+  const px=pxVivo||Number(cons?.close)||null;
+  const consUpside=cons?.alvoMedio&&px>0?((cons.alvoMedio/px)-1)*100:null;
+  const diasBal=cons?.proxBalanco?Math.ceil((Date.parse(cons.proxBalanco+'T12:00:00Z')-Date.now())/86400000):null;
+  balProx=diasBal!=null&&diasBal>=0&&diasBal<=7;
+  if(buy&&consUpside!=null&&consUpside>=10&&(cons?.recChave==='strong_buy'||cons?.recChave==='buy')){
+   total=true;
+   pills.push('<span class="tech-st-pill" style="background:rgba(16,185,129,.18);color:#10b981;border:1px solid rgba(16,185,129,.4)">🔥 Confluência Wall St.</span>');
+  }
+  if(balProx)pills.push('<span class="tech-st-pill" style="background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.35)">⚠ Balanço em '+diasBal+'d</span>');
+  if(consUpside!=null)partes.push('Wall St. '+(consUpside>=0?'+':'')+fmt(consUpside,0)+'% (alvo US$ '+fmt(cons.alvoMedio,2)+')');
+  if(cons?.epsSurpresaPct!=null)partes.push('Último EPS '+(cons.epsSurpresaPct>=0?'Beat +':'Miss ')+fmt(cons.epsSurpresaPct,1)+'%');
+  if(balProx)partes.push('Balanço em '+diasBal+' dia(s) — risco de gap');
+  return {total,squeeze,shortAlto,balProx,pills,resumo:partes.join(' · '),consUpside};
+ }
  const fRow=w.DiarioAnalisesPlus?.rowsMap?.()?.get(tk)||null;
  const cons=w.DiarioConsensoBtc?.consenso?.[tk]||null;
  const btc=w.DiarioConsensoBtc?.btc?.[tk]||null;
@@ -411,20 +446,21 @@ function confluenciaInst(r,direction,pxVivo){
  const consUpside=cons?.alvoMedio&&px>0?((cons.alvoMedio/px)-1)*100:null;
  const cap=Number(fRow?.cap||0);
  const btcPctCap=btc?.volBrl>0&&cap>0?(btc.volBrl/cap)*100:null;
- const buy=direction!=='sell';
+ const diasBal=cons?.proxBalanco?Math.ceil((Date.parse(cons.proxBalanco+'T12:00:00Z')-Date.now())/86400000):null;
+ balProx=diasBal!=null&&diasBal>=0&&diasBal<=7;
  const fundForte=(notaFund!=null&&notaFund>=2.6)||(consUpside!=null&&consUpside>=15&&(cons?.recChave==='strong_buy'||cons?.recChave==='buy'));
- const total=buy&&fundForte;
- const shortAlto=btcPctCap!=null&&btcPctCap>=4;
- const squeeze=buy&&shortAlto;
- const pills=[];
+ total=buy&&fundForte;
+ shortAlto=btcPctCap!=null&&btcPctCap>=4;
+ squeeze=buy&&shortAlto;
  if(total)pills.push('<span class="tech-st-pill" style="background:rgba(16,185,129,.18);color:#10b981;border:1px solid rgba(16,185,129,.4)">🔥 Confluência Total</span>');
  if(squeeze)pills.push('<span class="tech-st-pill" style="background:rgba(245,158,11,.18);color:#f59e0b;border:1px solid rgba(245,158,11,.4)">⚡ Short Squeeze ('+fmt(btcPctCap,1)+'% BTC)</span>');
  else if(shortAlto)pills.push('<span class="tech-st-pill" style="background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.35)">⚠ Short BTC '+fmt(btcPctCap,1)+'%</span>');
- const partes=[];
+ if(balProx)pills.push('<span class="tech-st-pill" style="background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.35)">⚠ Balanço em '+diasBal+'d</span>');
  if(notaFund!=null)partes.push('Nota Fundamentalista '+fmt(notaFund,1)+'/4');
  if(consUpside!=null)partes.push('Consenso '+(consUpside>=0?'+':'')+fmt(consUpside,0)+'% (alvo R$ '+fmt(cons.alvoMedio,2)+')');
  if(btcPctCap!=null&&btcPctCap>=2)partes.push('Aluguel BTC '+fmt(btcPctCap,1)+'% do cap');
- return {total,squeeze,shortAlto,pills,resumo:partes.join(' · '),notaFund,consUpside,btcPctCap};
+ if(balProx)partes.push('Balanço em '+diasBal+' dia(s) — atenção a gap');
+ return {total,squeeze,shortAlto,balProx,pills,resumo:partes.join(' · '),notaFund,consUpside,btcPctCap};
 }
 function leituraHumanaTec(r,x,direction,conf,stVivo,money){
  const buy=direction!=='sell';
@@ -520,7 +556,7 @@ function view(m){
  '<section class="scr-panel tech-panel"><div class="scr-head"><h3>Oportunidades · '+rows.length+' no filtro</h3><span class="scr-hint">Nota 0–10 · confirmação em candles fechados</span></div>'+
  mobileCards(rows,s)+
  '<div class="scr-table-wrap tech-desk-table"><table class="tech-table"><thead><tr><th>Ativo</th><th>Direção</th><th>Estágio</th><th>Nota / 10</th><th>RS</th><th>R/R</th><th>Vol. rel.</th><th>Confluências</th><th>Ações</th></tr></thead><tbody>'+
- rows.slice(0,80).map(r=>{const [key,x]=side(r,s),st=stageOf(x),pl=x.plan||{},vivo=cotacaoVivaTec(r.ticker,x.price),stV=statusGatilhoVivo(pl,key,vivo.px),cf=confluenciaInst(r,key,vivo.px);return '<tr data-tk="'+E(r.ticker)+'"><th>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),18)||'')+E(r.ticker)+(r.bdr?' <small>BDR '+E(r.bdr)+'</small>':'')+(r.holding?' <small>CARTEIRA</small>':'')+(r.watching?' <small>WL</small>':'')+'</th><td><span class="tech821-dir '+(key==='buy'?'up':'dn')+'">'+(key==='buy'?'COMPRA':'SHORT')+'</span></td><td><span class="tech-st-pill tech-st-'+st+'">'+E(stageLabels[st]||st)+'</span>'+(stV?' <small style="display:block;font-size:10.5px">'+E(stV.txt)+'</small>':'')+'</td><td class="tech-num">'+techScore(x.score)+'</td><td class="tech-num">'+fmt(x.metrics.rs,0)+'</td><td class="tech-num">'+fmt(pl.rr,2)+'</td><td class="tech-num">'+fmt(x.metrics.rvol,2)+'x</td><td>'+(cf.total?'🔥 Conf. Total · ':'')+(cf.squeeze?'⚡ Squeeze · ':'')+(x.divergencia?.tipo?'Div. '+(x.divergencia.tipo==='alta'?'Alta':'Baixa')+' · ':'')+(x.fib.cluster?'Fibo · ':'')+(x.radars?.obvAntecipador?'OBV Antec. · ':'')+(x.metrics.obvConfirmed?'OBV OK':'OBV pend.')+'</td><td><button type="button" data-tech-detail="'+E(r.ticker)+'">Plano</button> <button type="button" data-dt815="foco" data-tk="'+E(r.ticker)+'">Terminal</button> <button type="button" data-tech-watch="'+E(r.ticker)+'">'+(r.watching?'WL ✓':'+WL')+'</button></td></tr>'}).join('')+
+ rows.slice(0,80).map(r=>{const [key,x]=side(r,s),st=stageOf(x),pl=x.plan||{},vivo=cotacaoVivaTec(r.ticker,x.price),stV=statusGatilhoVivo(pl,key,vivo.px),cf=confluenciaInst(r,key,vivo.px);return '<tr data-tk="'+E(r.ticker)+'"><th>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),18)||'')+E(r.ticker)+(r.bdr?' <small>BDR '+E(r.bdr)+'</small>':'')+(r.holding?' <small>CARTEIRA</small>':'')+(r.watching?' <small>WL</small>':'')+'</th><td><span class="tech821-dir '+(key==='buy'?'up':'dn')+'">'+(key==='buy'?'COMPRA':'SHORT')+'</span></td><td><span class="tech-st-pill tech-st-'+st+'">'+E(stageLabels[st]||st)+'</span>'+(stV?' <small style="display:block;font-size:10.5px">'+E(stV.txt)+'</small>':'')+'</td><td class="tech-num">'+techScore(x.score)+'</td><td class="tech-num">'+fmt(x.metrics.rs,0)+'</td><td class="tech-num">'+fmt(pl.rr,2)+'</td><td class="tech-num">'+fmt(x.metrics.rvol,2)+'x</td><td>'+(cf.total?'🔥 Conf. Total · ':'')+(cf.squeeze?'⚡ Squeeze · ':'')+(cf.balProx?'⚠ Bal. · ':'')+(x.divergencia?.tipo?'Div. '+(x.divergencia.tipo==='alta'?'Alta':'Baixa')+' · ':'')+(x.fib.cluster?'Fibo · ':'')+(x.radars?.obvAntecipador?'OBV Antec. · ':'')+(x.metrics.obvConfirmed?'OBV OK':'OBV pend.')+'</td><td><button type="button" data-tech-detail="'+E(r.ticker)+'">Plano</button> <button type="button" data-dt815="foco" data-tk="'+E(r.ticker)+'">Terminal</button> <button type="button" data-tech-watch="'+E(r.ticker)+'">'+(r.watching?'WL ✓':'+WL')+'</button></td></tr>'}).join('')+
  '</tbody></table></div>'+(rows.length?'':'<p class="scr-empty">Nenhum setup com candles fechados e critérios confirmados para este filtro.</p>')+'</section>'+
  kpis(s)+graph(rows,s)+
  detail(s,rows)+'</div>';
@@ -541,7 +577,7 @@ function watch(){
 async function enter(m){
  if(!states[m])return;
  if(current&&current!==m)leave();current=m;watch();
- if(m==='br')void w.DiarioAnalisesPlus?.carregarConsensoBtc?.(false)?.then?.(()=>{if(current==='br'&&active())render()});
+ void w.DiarioAnalisesPlus?.carregarConsensoBtc?.(false)?.then?.(()=>{if(current===m&&active())render()});
  if(m==='world'&&!d.hidden)w.DiarioBinanceAnalises?.start(['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT']);
  const s=states[m],u=owner();
  if(s.owner!==u){s.owner=u;s.rows=[];s.universe=[];s.next=0;s.detail='';s.unavailable=[];s.autoScan=false;}
