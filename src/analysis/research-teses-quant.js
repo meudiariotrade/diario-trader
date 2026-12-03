@@ -579,7 +579,10 @@ function avaliarQuantAcao(r,opts={}){
  const tkUp=String(r?.ticker||'').toUpperCase();
  const insCvm=opts?.insidersCache?.porTicker?.[tkUp]??root.DiarioInsidersCache?.porTicker?.[tkUp]??null;
  const ajIns=insCvm?(insCvm.liquido>=1e6?3:insCvm.liquido<=-2e6?-3:0):0;
- const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap+ajCaixa+ajRoicWacc+ajComps+ajBal+ajRs+ajIns,0,100),1);
+ /* v1234: Ajuste qualitativo disciplinado pelo tom dos releases oficiais CVM (IPE) */
+ const cvmRel=root.DiarioCvmReleases?.itens?.[tkUp]||null;
+ const ajTom=cvmRel&&cvmRel.deltaTom!=null?(cvmRel.deltaTom>=10?2:cvmRel.deltaTom<=-10?-3:0):0;
+ const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap+ajCaixa+ajRoicWacc+ajComps+ajBal+ajRs+ajIns+ajTom,0,100),1);
 
  // 5. Justificativa objetiva em 1 linha (zero adjetivo sem número)
  const tags=[];
@@ -595,6 +598,8 @@ function avaliarQuantAcao(r,opts={}){
  if(spreadRoic!==null&&spreadRoic>=3)tags.push('ROIC>WACC');
  else if(spreadRoic!==null&&spreadRoic<-2)tags.push('ROIC<WACC');
  if(dRelSetor!==null&&dRelSetor<=-15)tags.push('Desconto vs pares');
+ if(cvmRel?.deltaTom>=10)tags.push('Tom CVM +'+cvmRel.deltaTom);
+ else if(cvmRel?.deltaTom<=-10)tags.push('Tom defensivo CVM');
  if(insCvm&&insCvm.liquido>=1e6)tags.push('Insider compra (CVM)');
  else if(insCvm&&insCvm.liquido<=-2e6)tags.push('Insider venda (CVM)');
  if(qualidadeCaixa==='baixa')tags.push('Alerta FCF/Lucro');
@@ -603,20 +608,26 @@ function avaliarQuantAcao(r,opts={}){
  if(prof&&prof.riscoNivel>=3)tags.push(prof.riscoRotulo);
  if(reguaDura?.valueTrap?.risco==='alto')tags.push('Alerta Value Trap');
 
- // 6. Explicação clara em português ("Por que foi escolhida") baseada 100% em números
- const raz=[];
- if(margem!==null&&margem>=10)raz.push('negocia com desconto de '+fmt(margem,0)+'% frente ao valor justo estimado (R$ '+fmt(justo)+')');
- else if(pl!==null&&pl>0&&pl<=12)raz.push('múltiplo comprimido (P/L '+fmt(pl,1)+'x'+(ev>0?', EV/EBITDA '+fmt(ev,1)+'x':'')+')');
- if(roe!==null&&roe>=15)raz.push('alta rentabilidade sobre patrimônio (ROE '+fmt(roe,1)+'%'+(roic>=12?', ROIC '+fmt(roic,1)+'%':'')+')');
- if(fcf!==null&&fcf>=6)raz.push('geração de caixa forte (FCF Yield '+fmt(fcf,1)+'%)');
- else if(ml!==null&&ml>=15)raz.push('margem líquida robusta ('+fmt(ml,1)+'%)');
- if(banco)raz.push('perfil financeiro avaliado por ROE e P/VP ('+fmt(pvp,2)+'x)');
- else if(dl!==null&&dl<=1.5)raz.push('balanço conservador (Dív.Líq./EBITDA '+fmt(dl,2)+'x)');
- if(dy!==null&&dy>=6)raz.push('carrego atrativo de dividendos (DY '+fmt(dy,1)+'%)');
- if(mm200!==null&&mm200>0)raz.push('tendência primária positiva (+'+fmt(mm200,1)+'% acima da MM200)');
- if(prof)raz.push('perfil '+prof.nome+' ('+prof.riscoRotulo+')');
+ // 6. Explicação humanizada em português de analista sênior ("Por que foi escolhida")
+ const raz=[],caut=[];
+ if(roe!==null&&roe>=15)raz.push('negócio rentável (ROE '+fmt(roe,1)+'%'+(roic>=12?', ROIC '+fmt(roic,1)+'%':'')+')');
+ if(fcf!==null&&fcf>=6)raz.push('gera caixa de verdade (FCF '+fmt(fcf,1)+'%)');
+ else if(ml!==null&&ml>=15)raz.push('margem líquida sólida ('+fmt(ml,1)+'%)');
+ if(dRelSetor!==null&&dRelSetor<=-15)raz.push('negocia '+fmt(Math.abs(dRelSetor),0)+'% abaixo dos pares do setor');
+ else if(margem!==null&&margem>=10)raz.push('tem '+fmt(margem,0)+'% de margem frente ao valor justo (R$ '+fmt(justo)+')');
+ else if(pl!==null&&pl>0&&pl<=12)raz.push('preço atrativo (P/L '+fmt(pl,1)+'x)');
+ if(dy!==null&&dy>=6)raz.push('bom carrego de dividendos ('+fmt(dy,1)+'% a.a.)');
+ if(insCvm&&insCvm.liquido>=1e6)raz.push('diretoria comprando na CVM 44');
+ if(cvmRel?.deltaTom>=10)raz.push('gestão mais confiante no último release');
+ if(banco)raz.push('avaliada por ROE × P/VP ('+fmt(pvp,2)+'x)');
+ else if(dl!==null&&dl<=1.5)raz.push('dívida sob controle ('+fmt(dl,1)+'x EBITDA)');
+
+ if(qualidadeCaixa==='baixa')caut.push('conversão de caixa abaixo do lucro');
+ if(spreadRoic!==null&&spreadRoic<-2)caut.push('ROIC abaixo do custo de capital');
+ if(cvmRel?.deltaTom<=-10)caut.push('tom mais defensivo no último release CVM');
+ if(insCvm&&insCvm.liquido<=-2e6)caut.push('venda relevante de insiders');
  const tkU=String(r?.ticker||'').toUpperCase();
- const explicacao='Selecionada com Saúde '+fmt(saude5,2)+'/5, Piotroski '+fscore+'/9 e Magic '+fmt(magicScore,0)+': '+(raz.slice(0,3).join('; ')||'equilíbrio entre qualidade operacional e preço')+'.';
+ const explicacao=(raz.length?'Entrou porque combina '+raz.slice(0,3).join(', ')+'.':'Equilíbrio sólido entre qualidade operacional e preço.')+(caut.length?' Ponto de atenção: '+caut[0]+'.':'');
 
  return {
   ticker:tkU,raiz:raizCodigo(tkU),
