@@ -654,7 +654,8 @@
    :(fib.projection?.status==='invalidada'||(!trend&&!radars.acumulacao&&!radars.distribuicao&&!radars.divergencia))?'invalidado'
    :'em_formacao';
   const sparkline=c.slice(-30).map(x=>round(x.c,2));
-  return {valid:true,dir,price:round(p),score,scoreDetail,stage,radars,sparkline,pillars,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
+  const divergencia=divergenciaRsiObv(c,sw,o);
+  return {valid:true,dir,price:round(p),score,scoreDetail,stage,radars,sparkline,pillars,divergencia,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
    timestamp:last.t,barCount:c.length,closedValidated:true,candleMode:opts.dropLastForming?'fechado_estrito':'fechado_referencia',
    metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),rs,mtf},
    fib,turn,structure:{dow,impulseCorrection,resumption:impulseCorrection.resumption,fractality:fractal},
@@ -663,6 +664,44 @@
    plan:{entry:round(entry),stop:round(stop),target1:round(t1),target2a:round(t2a),target2:round(t2),targetFinal:round(t3),
     rr:round(rr,2),rrAlvo3:round(rrAlvo3,2),rrNet:net?.rrNet??null,
     costEstimateBps:net?.roundTripBps??null,costsVerified:false}};
+ }
+ /* v1236 — Divergência clássica de RSI-14 e OBV nos últimos dois pivôs fechados (sem repintura). */
+ function rsiSerie(c,n=14){
+  const out=new Array(c.length).fill(null);
+  if(c.length<n+1)return out;
+  const d=c.slice(1).map((v,i)=>v.c-c[i].c);
+  let ag=mean(d.slice(0,n).map(v=>Math.max(0,v))),al=mean(d.slice(0,n).map(v=>Math.max(0,-v)));
+  out[n]=ag===0&&al===0?50:al===0?100:100-100/(1+ag/al);
+  for(let i=n;i<d.length;i++){
+   ag=(ag*(n-1)+Math.max(0,d[i]))/n;al=(al*(n-1)+Math.max(0,-d[i]))/n;
+   out[i+1]=ag===0&&al===0?50:al===0?100:100-100/(1+ag/al);
+  }
+  return out;
+ }
+ function divergenciaRsiObv(c,sw,obvArr){
+  if(!Array.isArray(c)||c.length<40||!Array.isArray(sw)||sw.length<4)return {tipo:null,rsi:false,obv:false,resumo:'Sem divergência clara'};
+  const rS=rsiSerie(c,14),oS=Array.isArray(obvArr)&&obvArr.length===c.length?obvArr:obv(c);
+  const lows=sw.filter(p=>p.d===-1&&p.i>=14&&c.length-1-p.i<=45).slice(-2);
+  const highs=sw.filter(p=>p.d===1&&p.i>=14&&c.length-1-p.i<=45).slice(-2);
+  if(lows.length===2&&lows[1].p<lows[0].p*0.995){
+   const r1=rS[lows[0].i],r2=rS[lows[1].i],o1=oS[lows[0].i],o2=oS[lows[1].i];
+   const dRsi=valid(r1)&&valid(r2)&&r2>r1+2.5;
+   const dObv=valid(o1)&&valid(o2)&&o2>o1;
+   if(dRsi||dObv){
+    const lbl=[dRsi?'IFR':'',dObv?'OBV':''].filter(Boolean).join(' + ');
+    return {tipo:'alta',rsi:dRsi,obv:dObv,resumo:'Divergência altista ('+lbl+'): preço marcou fundo menor enquanto o fluxo/força segurou acima.'};
+   }
+  }
+  if(highs.length===2&&highs[1].p>highs[0].p*1.005){
+   const r1=rS[highs[0].i],r2=rS[highs[1].i],o1=oS[highs[0].i],o2=oS[highs[1].i];
+   const dRsi=valid(r1)&&valid(r2)&&r2<r1-2.5;
+   const dObv=valid(o1)&&valid(o2)&&o2<o1;
+   if(dRsi||dObv){
+    const lbl=[dRsi?'IFR':'',dObv?'OBV':''].filter(Boolean).join(' + ');
+    return {tipo:'baixa',rsi:dRsi,obv:dObv,resumo:'Divergência baixista ('+lbl+'): preço marcou topo maior sem confirmação de força/volume.'};
+   }
+  }
+  return {tipo:null,rsi:false,obv:false,resumo:'Sem divergência de exaustão nos pivôs recentes'};
  }
  /* v1111 — ZigZag adaptativo por ATR em três escalas. Limiar = ATR × multiplicador da escala × regime de
   * volatilidade (ATR atual ÷ mediana do ATR em 100 barras), com piso percentual e distância mínima entre pivôs.
@@ -716,5 +755,5 @@
   try{const bars=normalize(c);out.integridade=integridade(c,opts);out.zigzag=Object.fromEntries(Object.keys(ESCALAS).map(k=>[k,zigzagAdaptativo(bars,{escala:k})]))}catch(_){}
   return out;
  }
- return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward});
+ return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv});
 });

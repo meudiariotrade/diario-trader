@@ -582,7 +582,15 @@ function avaliarQuantAcao(r,opts={}){
  /* v1234: Ajuste qualitativo disciplinado pelo tom dos releases oficiais CVM (IPE) */
  const cvmRel=root.DiarioCvmReleases?.itens?.[tkUp]||null;
  const ajTom=cvmRel&&cvmRel.deltaTom!=null?(cvmRel.deltaTom>=10?2:cvmRel.deltaTom<=-10?-3:0):0;
- const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap+ajCaixa+ajRoicWacc+ajComps+ajBal+ajRs+ajIns+ajTom,0,100),1);
+ /* v1236: Consenso Sell-Side (TradingView) + Aluguel de Ações BTC (B3 BDI) */
+ const cons=root.DiarioConsensoBtc?.consenso?.[tkUp]||null;
+ const btc=root.DiarioConsensoBtc?.btc?.[tkUp]||null;
+ const consUpside=cons?.alvoMedio&&preco>0?R(((cons.alvoMedio/preco)-1)*100,1):null;
+ const capVal=N(r?.cap??r?.valor_mercado??r?.market_cap_brl);
+ const btcPctCap=btc?.volBrl>0&&capVal>0?R((btc.volBrl/capVal)*100,2):null;
+ const ajCons=cons?(consUpside!=null&&consUpside>=15&&(cons.recChave==='strong_buy'||cons.recChave==='buy')?3:(cons.recChave==='sell'||cons.recChave==='strong_sell'||(consUpside!=null&&consUpside<=-10)?-4:0)):0;
+ const ajBtc=btcPctCap!=null?(btcPctCap>=6?-4:btcPctCap>=4?-2:0):0;
+ const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap+ajCaixa+ajRoicWacc+ajComps+ajBal+ajRs+ajIns+ajTom+ajCons+ajBtc,0,100),1);
 
  // 5. Justificativa objetiva em 1 linha (zero adjetivo sem número)
  const tags=[];
@@ -598,6 +606,8 @@ function avaliarQuantAcao(r,opts={}){
  if(spreadRoic!==null&&spreadRoic>=3)tags.push('ROIC>WACC');
  else if(spreadRoic!==null&&spreadRoic<-2)tags.push('ROIC<WACC');
  if(dRelSetor!==null&&dRelSetor<=-15)tags.push('Desconto vs pares');
+ if(consUpside!==null&&consUpside>=12)tags.push('Consenso +'+fmt(consUpside,0)+'%');
+ if(btcPctCap!==null&&btcPctCap>=4)tags.push('⚠ Short BTC '+fmt(btcPctCap,1)+'%');
  if(cvmRel?.deltaTom>=10)tags.push('Tom CVM +'+cvmRel.deltaTom);
  else if(cvmRel?.deltaTom<=-10)tags.push('Tom defensivo CVM');
  if(insCvm&&insCvm.liquido>=1e6)tags.push('Insider compra (CVM)');
@@ -616,12 +626,14 @@ function avaliarQuantAcao(r,opts={}){
  if(dRelSetor!==null&&dRelSetor<=-15)raz.push('negocia '+fmt(Math.abs(dRelSetor),0)+'% abaixo dos pares do setor');
  else if(margem!==null&&margem>=10)raz.push('tem '+fmt(margem,0)+'% de margem frente ao valor justo (R$ '+fmt(justo)+')');
  else if(pl!==null&&pl>0&&pl<=12)raz.push('preço atrativo (P/L '+fmt(pl,1)+'x)');
+ if(consUpside!==null&&consUpside>=12)raz.push('consenso dos analistas projeta +'+fmt(consUpside,0)+'% (alvo R$ '+fmt(cons.alvoMedio)+')');
  if(dy!==null&&dy>=6)raz.push('bom carrego de dividendos ('+fmt(dy,1)+'% a.a.)');
  if(insCvm&&insCvm.liquido>=1e6)raz.push('diretoria comprando na CVM 44');
  if(cvmRel?.deltaTom>=10)raz.push('gestão mais confiante no último release');
  if(banco)raz.push('avaliada por ROE × P/VP ('+fmt(pvp,2)+'x)');
  else if(dl!==null&&dl<=1.5)raz.push('dívida sob controle ('+fmt(dl,1)+'x EBITDA)');
 
+ if(btcPctCap!==null&&btcPctCap>=4)caut.push('aluguel de ações (BTC) elevado em '+fmt(btcPctCap,1)+'% do valor de mercado');
  if(qualidadeCaixa==='baixa')caut.push('conversão de caixa abaixo do lucro');
  if(spreadRoic!==null&&spreadRoic<-2)caut.push('ROIC abaixo do custo de capital');
  if(cvmRel?.deltaTom<=-10)caut.push('tom mais defensivo no último release CVM');
@@ -2596,21 +2608,29 @@ if(typeof document!=='undefined'){
   }
   if(el.dataset.rtqRebal){
    const somenteUS=lsGet(K.SUB,'geral')==='us';
+   const origTxt=el.textContent;
+   el.disabled=true;el.textContent='Atualizando…';
+   const finalizar=()=>{el.disabled=false;el.textContent=origTxt;};
    if(typeof root.DiarioAnalisesPlus?.carregarUS==='function'){
-    el.disabled=true;Promise.resolve(root.DiarioAnalisesPlus.carregarUS(true)).finally(()=>{el.disabled=false});
-    if(somenteUS)return;
+    const pUS=Promise.resolve(root.DiarioAnalisesPlus.carregarUS(true));
+    if(somenteUS){pUS.finally(finalizar);return;}
    }
-   const done=()=>{
+   const tarefas=[];
+   if(typeof root.DiarioAnalisesPlus?.carregarConsensoBtc==='function')tarefas.push(Promise.resolve(root.DiarioAnalisesPlus.carregarConsensoBtc(true)).catch(()=>null));
+   if(typeof root.DiarioAnalisesPlus?.carregarCvmReleases==='function')tarefas.push(Promise.resolve(root.DiarioAnalisesPlus.carregarCvmReleases(true)).catch(()=>null));
+   if(typeof root.cqPonte==='function'&&typeof root.SESS!=='undefined'&&root.SESS?.uid)tarefas.push(Promise.resolve(root.cqPonte()).catch(()=>null));
+   if(typeof root.opgCarrega==='function'&&(!root.OPG?.rows||!root.OPG.rows.length))tarefas.push(Promise.resolve(root.opgCarrega(false)).catch(()=>null));
+   const timeout=new Promise(res=>setTimeout(res,3500));
+   Promise.race([Promise.allSettled(tarefas),timeout]).finally(()=>{
+    if(typeof root.DiarioAnalisesPlus?.aplicaProfit==='function')root.DiarioAnalisesPlus.aplicaProfit();
     if(__ultRows&&__ultRows.length){
      syncMesaQuant(__ultRows,{market:'BR',forcar:true});
      if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+     finalizar();
     }else if(typeof root.DiarioAnalisesPlus?.garantirDados==='function'){
-     root.DiarioAnalisesPlus.garantirDados().then(()=>{if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses')});
-    }
-   };
-   if(typeof root.opgCarrega==='function'&&(!root.OPG?.rows||!root.OPG.rows.length)){
-    Promise.resolve(root.opgCarrega(false)).finally(done);
-   }else{done();}
+     root.DiarioAnalisesPlus.garantirDados().then(()=>{if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses')}).finally(finalizar);
+    }else{finalizar();}
+   });
    return;
   }
   if(el.dataset.rtqAurea&&typeof root.DiarioConselhoIA==='function'){

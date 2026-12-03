@@ -116,13 +116,47 @@ function enrich(raw,X){const CR=X?.crescimento||{};
     if(!isB&&r.roic!=null){const wRef=r.porte==='Large'?13:r.porte==='Mid'?14:15;if(r.roic>=wRef+3)adj+=0.18;else if(r.roic<wRef-2)adj-=0.25;}
     const dRel=r.descontoEVSetorPct??r.descontoPLSetorPct;
     if(dRel!=null){if(dRel<=-15)adj+=0.15;else if(dRel>=35&&!(r.roe>=18))adj-=0.12;}
-    r.nota=Math.max(0,Math.min(4,+(r.nota+adj).toFixed(2)));
+    r._notaBase=Math.max(0,Math.min(4,+(r.nota+adj).toFixed(2)));
+    r.nota=r._notaBase;
    }
   });
   const comNota=l.filter(r=>r.nota!=null).sort((a,b)=>a.nota-b.nota);
   comNota.forEach((r,i)=>{r.notaSetor=comNota.length>1?(i/(comNota.length-1))*4:r.nota});
  }
- return {rows,porSetor,medPL,medEV,map:new Map(rows.map(r=>[r.ticker,r]))};
+ const res={rows,porSetor,medPL,medEV,map:new Map(rows.map(r=>[r.ticker,r]))};
+ aplicarSinaisExternosRanking(res);
+ return res;
+}
+function aplicarSinaisExternosRanking(box){
+ const B=box||st.rows;
+ if(!B?.rows?.length)return;
+ const consMap=w.DiarioConsensoBtc?.consenso||null;
+ const btcMap=w.DiarioConsensoBtc?.btc||null;
+ const cvmMap=w.DiarioCvmReleases?.itens||null;
+ if(!consMap&&!btcMap&&!cvmMap)return;
+ for(const r of B.rows){
+  if(r._notaBase==null)continue;
+  let ext=0;
+  const c=consMap?.[r.ticker];
+  if(c){
+   const u=c.alvoMedio&&r.preco>0?((c.alvoMedio/r.preco)-1)*100:null;
+   if(u!=null&&u>=15&&(c.recChave==='strong_buy'||c.recChave==='buy'))ext+=0.10;
+   else if(c.recChave==='sell'||c.recChave==='strong_sell'||(u!=null&&u<=-10))ext-=0.15;
+  }
+  const b=btcMap?.[r.ticker];
+  if(b&&b.volBrl>0&&r.cap>0){
+   const pctShort=(b.volBrl/r.cap)*100;
+   r.btcShortPct=+pctShort.toFixed(2);
+   if(pctShort>=6)ext-=0.16;
+   else if(pctShort>=4)ext-=0.10;
+  }
+  const cv=cvmMap?.[r.ticker];
+  if(cv&&cv.deltaTom!=null){
+   if(cv.deltaTom>=10)ext+=0.08;
+   else if(cv.deltaTom<=-10)ext-=0.12;
+  }
+  r.nota=Math.max(0,Math.min(4,+(r._notaBase+ext).toFixed(2)));
+ }
 }
 async function extra(){const c=ls.get(K_EXTRA,null);if(c&&Date.now()-c.at<12*3600000)return c.d;
  try{const r=await fetch(URL_EXTRA);if(!r.ok)throw 0;const j=await r.json();ls.set(K_EXTRA,{at:Date.now(),d:j});return j}catch{return c?.d||null}}
@@ -1020,23 +1054,27 @@ function viewUsAtivo(r){
 /* v1233/v1234: Releases automáticos (CVM IPE), Guidance (Prometeu x Entregou) e Mudança de Tom da Gestão (100% local + Áurea IA) */
 const K_GESTAO='dt-gestao-calls-v1233',K_CVMREL='dt-cvm-rel-cache-v1234',K_CONSBTC='dt-cons-btc-cache-v1235';
 let _cvmRelLoad=0,_consBtcLoad=0;
-function carregarCvmReleases(){
- if(w.DiarioCvmReleases?.itens||_cvmRelLoad||w.DIARIO_DEMO)return;
- try{const c=JSON.parse(localStorage.getItem(K_CVMREL)||'null');if(c&&c.itens&&Date.now()-(c._ts||0)<6*3600000){w.DiarioCvmReleases=c;return;}}catch{}
- _cvmRelLoad=1;
- fetch('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/cvm-releases.json',{cache:'no-cache',credentials:'omit'})
+function carregarCvmReleases(force){
+ if(!force&&w.DiarioCvmReleases?.itens)return Promise.resolve(w.DiarioCvmReleases);
+ if(w.DIARIO_DEMO)return Promise.resolve(null);
+ if(!force){try{const c=JSON.parse(localStorage.getItem(K_CVMREL)||'null');if(c&&c.itens&&Date.now()-(c._ts||0)<6*3600000){w.DiarioCvmReleases=c;aplicarSinaisExternosRanking();return Promise.resolve(c);}}catch{}}
+ if(_cvmRelLoad&&!force)return _cvmRelLoad;
+ _cvmRelLoad=fetch('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/cvm-releases.json',{cache:'no-cache',credentials:'omit'})
   .then(r=>r.ok?r.json():null)
-  .then(j=>{if(j&&j.itens){w.DiarioCvmReleases=j;try{localStorage.setItem(K_CVMREL,JSON.stringify({...j,_ts:Date.now()}))}catch{}if(st.tk)render();}})
-  .catch(()=>{}).finally(()=>{_cvmRelLoad=0});
+  .then(j=>{if(j&&j.itens){w.DiarioCvmReleases=j;try{localStorage.setItem(K_CVMREL,JSON.stringify({...j,_ts:Date.now()}))}catch{}aplicarSinaisExternosRanking();if(d.getElementById('ap-root'))render();}return j;})
+  .catch(()=>null).finally(()=>{_cvmRelLoad=0});
+ return _cvmRelLoad;
 }
-function carregarConsensoBtc(){
- if(w.DiarioConsensoBtc?.consenso||_consBtcLoad||w.DIARIO_DEMO)return;
- try{const c=JSON.parse(localStorage.getItem(K_CONSBTC)||'null');if(c&&(c.consenso||c.btc)&&Date.now()-(c._ts||0)<6*3600000){w.DiarioConsensoBtc=c;return;}}catch{}
- _consBtcLoad=1;
- fetch('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/consenso-btc.json',{cache:'no-cache',credentials:'omit'})
+function carregarConsensoBtc(force){
+ if(!force&&(w.DiarioConsensoBtc?.consenso||w.DiarioConsensoBtc?.btc))return Promise.resolve(w.DiarioConsensoBtc);
+ if(w.DIARIO_DEMO)return Promise.resolve(null);
+ if(!force){try{const c=JSON.parse(localStorage.getItem(K_CONSBTC)||'null');if(c&&(c.consenso||c.btc)&&Date.now()-(c._ts||0)<6*3600000){w.DiarioConsensoBtc=c;aplicarSinaisExternosRanking();return Promise.resolve(c);}}catch{}}
+ if(_consBtcLoad&&!force)return _consBtcLoad;
+ _consBtcLoad=fetch('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/consenso-btc.json',{cache:'no-cache',credentials:'omit'})
   .then(r=>r.ok?r.json():null)
-  .then(j=>{if(j&&(j.consenso||j.btc)){w.DiarioConsensoBtc=j;try{localStorage.setItem(K_CONSBTC,JSON.stringify({...j,_ts:Date.now()}))}catch{}if(st.tk)render();}})
-  .catch(()=>{}).finally(()=>{_consBtcLoad=0});
+  .then(j=>{if(j&&(j.consenso||j.btc)){w.DiarioConsensoBtc=j;try{localStorage.setItem(K_CONSBTC,JSON.stringify({...j,_ts:Date.now()}))}catch{}aplicarSinaisExternosRanking();if(d.getElementById('ap-root'))render();}return j;})
+  .catch(()=>null).finally(()=>{_consBtcLoad=0});
+ return _consBtcLoad;
 }
 function getGestao(tk){
  const all=ls.get(K_GESTAO,{});
@@ -1237,6 +1275,8 @@ function enter(tab){
  st._ultimaEntrada=tab;
  st._abrindo=0;
  if(tab==='teses'&&!st.tk)void carregarUS(false);
+ void carregarCvmReleases(false);
+ void carregarConsensoBtc(false);
  carregar().then(render);
  // Na entrada, reaproveita o limitador da ponte; evento atualiza a tela sem polling.
  if(typeof cqPonte==='function'&&typeof SESS!=='undefined'&&SESS?.uid)
@@ -1829,5 +1869,5 @@ function prepararBusca949(tipo,id){
 }
 function garantirFiis(){return carregarFiis(false)}
 function temDadosBusca(){return !!(st.rows?.rows?.length)}
-w.DiarioAnalisesPlus={view,enter,abrir,briefing,carregarUS,estadoUS,avaliarAtivo,dueloAtivos,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,TABS:['rankpro','radar','teses','guia','ativo']};
+w.DiarioAnalisesPlus={view,enter,abrir,briefing,carregarUS,estadoUS,avaliarAtivo,dueloAtivos,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,carregarCvmReleases,carregarConsensoBtc,aplicaProfit,rowsMap:()=>st.rows?.map||null,TABS:['rankpro','radar','teses','guia','ativo']};
 })(window,document);

@@ -376,19 +376,114 @@ function resultadoBacktest(r){
    (v.winRate===null?'acerto N/D':'acerto '+fmt(v.winRate,1)+'%')+
    ' · PF '+fmt(v.profitFactor,2)+' · DD '+fmt(v.maxDrawdownR,2)+'R · payoff '+fmt(v.payoff,2)+' · exp. '+fmt(v.expectancyR,3)+'R ('+E(v.status)+')').join(' | ');
 }
+/* v1236 — Camada institucional técnica: Gatilho ao Vivo (Profit → TV), Confluência Fundamento/BTC, Leitura Humana e Calculadora de Mão */
+const K_TEC_RISCO='diario_tec_risco_v1';
+function riscoSalvo(){try{const v=Number(localStorage.getItem(K_TEC_RISCO));return Number.isFinite(v)&&v>0?v:500}catch{return 500}}
+function cotacaoVivaTec(tk,fallbackPx){
+ const k=String(tk||'').toUpperCase();
+ try{
+  if(typeof CQ!=='undefined'&&CQ){
+   const pf=CQ.pf?.[k];if(pf&&Number(pf.px)>0)return {px:Number(pf.px),src:'Profit'};
+   const sv=CQ.saved?.[k];if(sv&&Number(sv.px)>0)return {px:Number(sv.px),src:'Profit'};
+   const m=CQ.d?.[k];const p=Number(m?.preco??m?.px??m?.close);if(p>0)return {px:p,src:'Mercado'};
+  }
+ }catch{}
+ return {px:Number(fallbackPx)>0?Number(fallbackPx):null,src:'Candle'};
+}
+function statusGatilhoVivo(plan,direction,px){
+ const e=Number(plan?.entry),st=Number(plan?.stop);
+ if(!(px>0)||!(e>0))return null;
+ const buy=direction!=='sell';
+ if(st>0&&((buy&&px<=st)||(!buy&&px>=st)))return {txt:'🔴 Stop perdido',cls:'dn',distPct:((px/e)-1)*100};
+ if((buy&&px>=e)||(!buy&&px<=e))return {txt:'🟢 Acionado',cls:'up',distPct:((px/e)-1)*100};
+ const dist=Math.abs((e-px)/px)*100;
+ if(dist<=1.5)return {txt:'🎯 Próx. gatilho ('+fmt(dist,1)+'%)',cls:'warn',distPct:dist};
+ return null;
+}
+function confluenciaInst(r,direction,pxVivo){
+ const tk=String(r?.ticker||'').toUpperCase();
+ if((r?.market||'BR')!=='BR')return {total:false,squeeze:false,shortAlto:false,pills:[],resumo:''};
+ const fRow=w.DiarioAnalisesPlus?.rowsMap?.()?.get(tk)||null;
+ const cons=w.DiarioConsensoBtc?.consenso?.[tk]||null;
+ const btc=w.DiarioConsensoBtc?.btc?.[tk]||null;
+ const px=pxVivo||Number(fRow?.preco)||null;
+ const notaFund=fRow?.nota??null;
+ const consUpside=cons?.alvoMedio&&px>0?((cons.alvoMedio/px)-1)*100:null;
+ const cap=Number(fRow?.cap||0);
+ const btcPctCap=btc?.volBrl>0&&cap>0?(btc.volBrl/cap)*100:null;
+ const buy=direction!=='sell';
+ const fundForte=(notaFund!=null&&notaFund>=2.6)||(consUpside!=null&&consUpside>=15&&(cons?.recChave==='strong_buy'||cons?.recChave==='buy'));
+ const total=buy&&fundForte;
+ const shortAlto=btcPctCap!=null&&btcPctCap>=4;
+ const squeeze=buy&&shortAlto;
+ const pills=[];
+ if(total)pills.push('<span class="tech-st-pill" style="background:rgba(16,185,129,.18);color:#10b981;border:1px solid rgba(16,185,129,.4)">🔥 Confluência Total</span>');
+ if(squeeze)pills.push('<span class="tech-st-pill" style="background:rgba(245,158,11,.18);color:#f59e0b;border:1px solid rgba(245,158,11,.4)">⚡ Short Squeeze ('+fmt(btcPctCap,1)+'% BTC)</span>');
+ else if(shortAlto)pills.push('<span class="tech-st-pill" style="background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.35)">⚠ Short BTC '+fmt(btcPctCap,1)+'%</span>');
+ const partes=[];
+ if(notaFund!=null)partes.push('Nota Fundamentalista '+fmt(notaFund,1)+'/4');
+ if(consUpside!=null)partes.push('Consenso '+(consUpside>=0?'+':'')+fmt(consUpside,0)+'% (alvo R$ '+fmt(cons.alvoMedio,2)+')');
+ if(btcPctCap!=null&&btcPctCap>=2)partes.push('Aluguel BTC '+fmt(btcPctCap,1)+'% do cap');
+ return {total,squeeze,shortAlto,pills,resumo:partes.join(' · '),notaFund,consUpside,btcPctCap};
+}
+function leituraHumanaTec(r,x,direction,conf,stVivo,money){
+ const buy=direction!=='sell';
+ const fr=x.structure?.fractality;
+ const alin=fr?.alignedCount>=3?'alinhada nos 3 tempos gráficos (Mensal, Semanal e Diário)':fr?.alignedCount===2?'com 2 tempos gráficos alinhados':'ainda mista entre prazos';
+ const p1=(buy?'Viés de alta ':'Viés vendedor ')+alin+'.';
+ const sinais=[];
+ if(x.fib?.zone)sinais.push('preço em zona de retração de Fibonacci'+(x.fib.cluster?' com cluster':''));
+ if(x.vcp)sinais.push('contração de volatilidade (VCP)');
+ if(x.bollinger?.squeeze)sinais.push('Bollinger comprimido (squeeze)');
+ if(x.turn?.cisd)sinais.push('virada estrutural confirmada (CISD)');
+ if(x.divergencia?.tipo)sinais.push(x.divergencia.resumo.toLowerCase());
+ const p2=sinais.length?'Destaques do gráfico: '+sinais.slice(0,3).join(', ')+'.':'Estrutura em acompanhamento por candles fechados.';
+ const pl=x.plan||{};
+ const p3=(pl.entry&&pl.stop?'Plano condicional com gatilho em '+money(pl.entry)+', stop em '+money(pl.stop)+' e R/R líquido de '+fmt(pl.rrNet??pl.rr,2)+'x.':'Sem plano completo definido.')+
+  (stVivo?' Status ao vivo: '+stVivo.txt+'.':'')+
+  (conf?.resumo?' Cruzamento fundamental: '+conf.resumo+'.':'');
+ return '<div style="margin:10px 0;padding:10px 12px;border-radius:10px;border:1px solid var(--ln);background:var(--b2);font-size:12.5px;line-height:1.45"><b>🧠 Leitura Humana do Gráfico</b><div style="margin-top:4px">'+E(p1+' '+p2)+'</div><div class="scr-hint" style="margin-top:4px;opacity:.9">'+E(p3)+'</div></div>';
+}
+function calcMaoDados(risco,plan,direction){
+ const e=Number(plan?.entry),st=Number(plan?.stop),t1=Number(plan?.target1),tf=Number(plan?.targetFinal);
+ const dist=Math.abs(e-st);
+ if(!(risco>0)||!(e>0)||!(dist>0))return null;
+ const qtd=Math.max(1,Math.floor(risco/dist));
+ const cap=qtd*e;
+ const parcialQtd=Math.floor(qtd/2);
+ const buy=direction!=='sell';
+ const ganhoA1=t1>0?parcialQtd*(buy?t1-e:e-t1):null;
+ const ganhoFin=tf>0?qtd*(buy?tf-e:e-tf):null;
+ return {qtd,cap,parcialQtd,ganhoA1,ganhoFin,riscoReal:qtd*dist};
+}
+function calcMaoHtml(plan,direction,mkt){
+ const risco=riscoSalvo(),d0=calcMaoDados(risco,plan,direction),money=v=>fmtMoney(v,mkt);
+ const resumo=d0
+  ?'Qtd: <b>'+d0.qtd.toLocaleString('pt-BR')+'</b> · Capital: <b>'+money(d0.cap)+'</b> · Risco real: <b>'+money(d0.riscoReal)+'</b>'+(d0.ganhoA1!=null?' · Parcial 50% no Alvo 1: <b>+'+money(d0.ganhoA1)+'</b> (sobe stop p/ breakeven)':'')+(d0.ganhoFin!=null?' · Alvo final: <b>+'+money(d0.ganhoFin)+'</b>':'')
+  :'Informe um risco válido para calcular o tamanho da mão.';
+ return '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--ln);display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px">'+
+  '<label style="display:inline-flex;align-items:center;gap:6px"><span>Risco/trade:</span><input type="number" min="10" step="50" value="'+risco+'" data-tech-risco="1" data-e="'+(plan?.entry??'')+'" data-s="'+(plan?.stop??'')+'" data-t1="'+(plan?.target1??'')+'" data-tf="'+(plan?.targetFinal??'')+'" data-dir="'+E(direction)+'" data-mkt="'+E(mkt)+'" style="width:92px;padding:3px 6px"></label>'+
+  '<span data-tech-mao-out="1">'+resumo+'</span></div>';
+}
 function detail(s,rows){
  const r=rows.find(x=>x.ticker===s.detail)||markHoldings(s.rows).find(x=>x.ticker===s.detail);if(!r)return '';
  const [direction,x]=side(r,s);if(!x?.valid)return '';
  const mkt=r.market||'BR',money=v=>fmtMoney(v,mkt),number=v=>fmt(v,2),plan=x.plan||{};
+ const vivo=cotacaoVivaTec(r.ticker,x.price);
+ const stVivo=statusGatilhoVivo(plan,direction,vivo.px);
+ const conf=confluenciaInst(r,direction,vivo.px);
  const penHtml=Array.isArray(x.scoreDetail?.penalties)&&x.scoreDetail.penalties.length
   ?'<p class="tech-penalties">Penalidades quantitativas: '+x.scoreDetail.penalties.map(p=>E(p.label)+' ('+fmt(p.delta,1)+')').join(' · ')+' · Nota ajustada: <b>'+fmt(x.scoreDetail.adjustedScore,1)+'/10</b></p>':'';
- return '<section class="scr-panel tech-detail" id="tech-detail"><div class="scr-head"><h3>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),22)||'')+E(r.ticker)+' · '+(direction==='buy'?'Compra':'Venda/Short')+' · '+E(marketMeta(mkt).label)+'</h3><button type="button" data-fa-abrir="'+E(r.ticker)+'">Ficha completa</button><button type="button" data-tech-close="1" aria-label="Fechar detalhes">Fechar</button></div>'+
- '<div class="tech-tags">'+badges(r,x)+'</div><p>Leitura estrutural (VCP, Elliott, RMC/CISD e Fibonaccing) · validação por candles fechados.</p><p>Candles analisados: '+x.barCount+' · atualização: '+E(r.updatedAt||'recente')+'</p>'+
+ const divHtml=x.divergencia?'<p>Divergência IFR/OBV: <b>'+E(x.divergencia.tipo==='alta'?'Altista':x.divergencia.tipo==='baixa'?'Baixista':'Neutra')+'</b> — '+E(x.divergencia.resumo)+'</p>':'';
+ return '<section class="scr-panel tech-detail" id="tech-detail"><div class="scr-head"><h3>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),22)||'')+E(r.ticker)+' · '+(direction==='buy'?'Compra':'Venda/Short')+' · '+E(marketMeta(mkt).label)+(vivo.px?' · <small style="font-weight:600;opacity:.85">'+money(vivo.px)+' ('+E(vivo.src)+')</small>':'')+'</h3><button type="button" data-fa-abrir="'+E(r.ticker)+'">Ficha completa</button><button type="button" data-tech-close="1" aria-label="Fechar detalhes">Fechar</button></div>'+
+ '<div class="tech-tags">'+badges(r,x)+conf.pills.join('')+(stVivo?'<span class="tech-st-pill">'+E(stVivo.txt)+'</span>':'')+'</div>'+
+ leituraHumanaTec(r,x,direction,conf,stVivo,money)+
+ '<p>Candles analisados: '+x.barCount+' · atualização: '+E(r.updatedAt||'recente')+'</p>'+
  '<div class="tech-metrics">'+[['SMA 20',money(x.metrics.sma20)],['SMA 50',money(x.metrics.sma50)],['SMA 150',money(x.metrics.sma150)],['SMA 200',money(x.metrics.sma200)],['ATR 14',money(x.metrics.atr14)],['RS Rating',x.metrics.rs],['IFR 14',x.metrics.rsi14],['Volume relativo',x.metrics.rvol],['HV Semanal %',x.metrics.hvWeek],['Minervini',x.minervini.score==null?'N/D':x.minervini.score+'/8']].map(a=>'<div><span>'+a[0]+'</span><b>'+E(String(a[1]??'N/D'))+'</b></div>').join('')+'</div>'+
  '<h4>Contribuição dos quatro pilares (0 a 10)</h4>'+x.pillars.map(p=>'<div class="tech-pillar"><span>'+E(p.name)+' ('+p.weight+'%)</span><b>'+fmt(p.score*p.weight/10,2)+'</b><i><em style="width:'+Math.round(p.score*100)+'%"></em></i></div>').join('')+penHtml+
- '<div class="tech-trade-plan"><h4>Plano técnico condicional</h4><div>Gatilho <b>'+money(plan.entry)+'</b> · Stop <b>'+money(plan.stop)+'</b> · Alvo 1 (111%) <b>'+money(plan.target1)+'</b> · Alvo 2 (127,2%) <b>'+money(plan.target2a)+'</b> · Alvo 3 (141,4%) <b>'+money(plan.target2)+'</b> · Final (161,8%) <b>'+money(plan.targetFinal)+'</b> · R/R <b>'+number(plan.rr)+'</b> · R/R líquido estimado <b>'+number(plan.rrNet)+'</b></div><small>Custos estimados de ida+volta: '+number(plan.costEstimateBps)+' bps. '+resultadoBacktest(r)+'</small></div>'+
+ '<div class="tech-trade-plan"><h4>Plano técnico condicional'+(stVivo?' · '+E(stVivo.txt):'')+'</h4><div>Gatilho <b>'+money(plan.entry)+'</b> · Stop <b>'+money(plan.stop)+'</b> · Alvo 1 (111%) <b>'+money(plan.target1)+'</b> · Alvo 2 (127,2%) <b>'+money(plan.target2a)+'</b> · Alvo 3 (141,4%) <b>'+money(plan.target2)+'</b> · Final (161,8%) <b>'+money(plan.targetFinal)+'</b> · R/R <b>'+number(plan.rr)+'</b> · R/R líquido estimado <b>'+number(plan.rrNet)+'</b></div>'+calcMaoHtml(plan,direction,mkt)+'<small style="display:block;margin-top:6px">Custos estimados de ida+volta: '+number(plan.costEstimateBps)+' bps. '+resultadoBacktest(r)+'</small></div>'+
  '<p>Fibonaccing: '+(x.fib.zone?'zona de mitigação':'fora da zona')+' · '+(x.fib.cluster?'cluster presente':'sem cluster')+' · '+(x.fib.fibogap?'Fibogap na defesa '+(x.fib.gapZone||[]).map(v=>fmt(v,2)).join('–'):'sem Fibogap aberto')+' · RMC: '+(x.turn.confirmed?'confirmado':'aguardando')+' · CISD: '+(x.turn.cisd?'confirmado':'não confirmado')+'</p>'+
- '<p>Elliott: '+E(x.elliott.label)+' — '+E(x.elliott.reason)+'</p>'+
+ '<p>Elliott: '+E(x.elliott.label)+' — '+E(x.elliott.reason)+'</p>'+divHtml+
  (w.DiarioEvidenciasEngine?.renderEvidenceHtml?.(r.evidencias)||'')+
  '<div class="tech-detail-acts">'+
  '<button class="btn s" type="button" data-niv822="'+E(r.ticker)+'" data-e="'+(plan.entry??'')+'" data-s="'+(plan.stop??'')+'" data-a="'+[plan.target1,plan.target2a,plan.target2].filter(v=>v!=null).join('|')+'" data-o="tecnico">Levar para o plano</button> '+
@@ -423,7 +518,7 @@ function view(m){
  '<section class="scr-panel tech-panel"><div class="scr-head"><h3>Oportunidades · '+rows.length+' no filtro</h3><span class="scr-hint">Nota 0–10 · confirmação em candles fechados</span></div>'+
  mobileCards(rows,s)+
  '<div class="scr-table-wrap tech-desk-table"><table class="tech-table"><thead><tr><th>Ativo</th><th>Direção</th><th>Estágio</th><th>Nota / 10</th><th>RS</th><th>R/R</th><th>Vol. rel.</th><th>Confluências</th><th>Ações</th></tr></thead><tbody>'+
- rows.slice(0,80).map(r=>{const [key,x]=side(r,s),st=stageOf(x),pl=x.plan||{};return '<tr data-tk="'+E(r.ticker)+'"><th>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),18)||'')+E(r.ticker)+(r.bdr?' <small>BDR '+E(r.bdr)+'</small>':'')+(r.holding?' <small>CARTEIRA</small>':'')+(r.watching?' <small>WL</small>':'')+'</th><td><span class="tech821-dir '+(key==='buy'?'up':'dn')+'">'+(key==='buy'?'COMPRA':'SHORT')+'</span></td><td><span class="tech-st-pill tech-st-'+st+'">'+E(stageLabels[st]||st)+'</span></td><td class="tech-num">'+techScore(x.score)+'</td><td class="tech-num">'+fmt(x.metrics.rs,0)+'</td><td class="tech-num">'+fmt(pl.rr,2)+'</td><td class="tech-num">'+fmt(x.metrics.rvol,2)+'x</td><td>'+(x.fib.cluster?'Fibo · ':'')+(x.radars?.obvAntecipador?'OBV Antec. · ':'')+(x.metrics.obvConfirmed?'OBV OK':'OBV pend.')+'</td><td><button type="button" data-tech-detail="'+E(r.ticker)+'">Plano</button> <button type="button" data-dt815="foco" data-tk="'+E(r.ticker)+'">Terminal</button> <button type="button" data-tech-watch="'+E(r.ticker)+'">'+(r.watching?'WL ✓':'+WL')+'</button></td></tr>'}).join('')+
+ rows.slice(0,80).map(r=>{const [key,x]=side(r,s),st=stageOf(x),pl=x.plan||{},vivo=cotacaoVivaTec(r.ticker,x.price),stV=statusGatilhoVivo(pl,key,vivo.px),cf=confluenciaInst(r,key,vivo.px);return '<tr data-tk="'+E(r.ticker)+'"><th>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),18)||'')+E(r.ticker)+(r.bdr?' <small>BDR '+E(r.bdr)+'</small>':'')+(r.holding?' <small>CARTEIRA</small>':'')+(r.watching?' <small>WL</small>':'')+'</th><td><span class="tech821-dir '+(key==='buy'?'up':'dn')+'">'+(key==='buy'?'COMPRA':'SHORT')+'</span></td><td><span class="tech-st-pill tech-st-'+st+'">'+E(stageLabels[st]||st)+'</span>'+(stV?' <small style="display:block;font-size:10.5px">'+E(stV.txt)+'</small>':'')+'</td><td class="tech-num">'+techScore(x.score)+'</td><td class="tech-num">'+fmt(x.metrics.rs,0)+'</td><td class="tech-num">'+fmt(pl.rr,2)+'</td><td class="tech-num">'+fmt(x.metrics.rvol,2)+'x</td><td>'+(cf.total?'🔥 Conf. Total · ':'')+(cf.squeeze?'⚡ Squeeze · ':'')+(x.divergencia?.tipo?'Div. '+(x.divergencia.tipo==='alta'?'Alta':'Baixa')+' · ':'')+(x.fib.cluster?'Fibo · ':'')+(x.radars?.obvAntecipador?'OBV Antec. · ':'')+(x.metrics.obvConfirmed?'OBV OK':'OBV pend.')+'</td><td><button type="button" data-tech-detail="'+E(r.ticker)+'">Plano</button> <button type="button" data-dt815="foco" data-tk="'+E(r.ticker)+'">Terminal</button> <button type="button" data-tech-watch="'+E(r.ticker)+'">'+(r.watching?'WL ✓':'+WL')+'</button></td></tr>'}).join('')+
  '</tbody></table></div>'+(rows.length?'':'<p class="scr-empty">Nenhum setup com candles fechados e critérios confirmados para este filtro.</p>')+'</section>'+
  kpis(s)+graph(rows,s)+
  detail(s,rows)+'</div>';
@@ -444,6 +539,7 @@ function watch(){
 async function enter(m){
  if(!states[m])return;
  if(current&&current!==m)leave();current=m;watch();
+ if(m==='br')void w.DiarioAnalisesPlus?.carregarConsensoBtc?.(false)?.then?.(()=>{if(current==='br'&&active())render()});
  if(m==='world'&&!d.hidden)w.DiarioBinanceAnalises?.start(['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT']);
  const s=states[m],u=owner();
  if(s.owner!==u){s.owner=u;s.rows=[];s.universe=[];s.next=0;s.detail='';s.unavailable=[];s.autoScan=false;}
@@ -668,6 +764,24 @@ d.addEventListener('click',async e=>{
   }catch(e){ticket?.close?.();s.error='PDF: '+String(e.message||e).slice(0,190)}
   finally{s.busyPDF=false;render()}
  }
+});
+d.addEventListener('input',e=>{
+ const inp=e.target?.closest?.('[data-tech-risco]');
+ if(!inp)return;
+ const v=Number(inp.value);
+ if(Number.isFinite(v)&&v>0){try{localStorage.setItem(K_TEC_RISCO,String(v))}catch{}}
+ const box=inp.closest('.tech-trade-plan')?.querySelector('[data-tech-mao-out]');
+ if(!box)return;
+ const pl={entry:Number(inp.dataset.e),stop:Number(inp.dataset.s),target1:Number(inp.dataset.t1),targetFinal:Number(inp.dataset.tf)};
+ const d0=calcMaoDados(v,pl,inp.dataset.dir||'buy'),money=x=>fmtMoney(x,inp.dataset.mkt||'BR');
+ box.innerHTML=d0
+  ?'Qtd: <b>'+d0.qtd.toLocaleString('pt-BR')+'</b> · Capital: <b>'+money(d0.cap)+'</b> · Risco real: <b>'+money(d0.riscoReal)+'</b>'+(d0.ganhoA1!=null?' · Parcial 50% no Alvo 1: <b>+'+money(d0.ganhoA1)+'</b> (sobe stop p/ breakeven)':'')+(d0.ganhoFin!=null?' · Alvo final: <b>+'+money(d0.ganhoFin)+'</b>':'')
+  :'Informe um risco válido para calcular o tamanho da mão.';
+});
+d.addEventListener('diario:profit-cotacoes',()=>{
+ if(!active()||!d.querySelector('[data-tech-root]'))return;
+ if(d.activeElement?.matches?.('[data-tech-root] input, [data-tech-root] select'))return;
+ render();
 });
 d.addEventListener('keydown',e=>{if(!['Enter',' '].includes(e.key)||!e.target.matches?.('[data-tech-point]'))return;e.preventDefault();e.target.click()});
 d.addEventListener('visibilitychange',()=>{
