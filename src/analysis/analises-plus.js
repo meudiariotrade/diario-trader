@@ -984,6 +984,55 @@ function viewUsAtivo(r){
    '</div></div>'+
   histFundHtml(tk,'US')+'</div>';
 }
+/* v1233: Releases, Guidance (Prometeu x Entregou) e Mudança de Tom da Gestão entre Calls (100% local + Áurea IA) */
+const K_GESTAO='dt-gestao-calls-v1233';
+function getGestao(tk){
+ const all=ls.get(K_GESTAO,{});
+ const g=all[tk]||{calls:[],guidances:[]};
+ return {calls:Array.isArray(g.calls)?g.calls:[],guidances:Array.isArray(g.guidances)?g.guidances:[]};
+}
+function setGestao(tk,g){
+ const all=ls.get(K_GESTAO,{});
+ all[tk]=g;
+ ls.set(K_GESTAO,all);
+}
+function analisarTomTexto(txt){
+ const s=String(txt||'').toLowerCase();
+ const posRx=/\b(recorde|expans[aã]o|acelera[cç][aã]o|crescimento forte|ganho de margem|gera[cç][aã]o de caixa|desalavancagem|efici[eê]ncia|disciplina|supera\w*|confian[cç]a|s[oó]lid\w*|robusto|otimista|upside|guidance acima|retomada|strong growth|record|margin expansion|outperform|confident|accelerating)\b/g;
+ const negRx=/\b(desafiador\w*|press[aã]o|volatilidade|posterga\w*|desacelera\w*|cautela|incerteza|restri[cç][aã]o|deteriora\w*|revis[aã]o para baixo|n[aã]o[- ]recorrente|headwind\w*|challenging|pressure|cautious|slowdown|uncertainty|margin compression|downgrade|delay\w*|impairment)\b/g;
+ const pos=[...(s.match(posRx)||[])],neg=[...(s.match(negRx)||[])];
+ const tot=pos.length+neg.length;
+ const score=tot?Math.round((pos.length/tot)*100):50;
+ const topUniq=arr=>[...new Set(arr)].slice(0,5);
+ return {score,posN:pos.length,negN:neg.length,posTop:topUniq(pos),negTop:topUniq(neg)};
+}
+function gestaoHtml(r){
+ const tk=r.ticker,g=getGestao(tk);
+ const calls=g.calls,guids=g.guidances;
+ const ult=calls[0]||null,ant=calls[1]||null;
+ const deltaTom=ult&&ant?ult.tom.score-ant.tom.score:null;
+ const tomBadge=!ult?{cls:'',tx:'Sem calls salvos'}:deltaTom==null?{cls:'',tx:'Tom '+ult.tom.score+'/100'}:deltaTom>=8?{cls:'st-ativa',tx:'TOM +'+deltaTom+' pts (Mais confiante)'}:deltaTom<=-8?{cls:'st-invalidada',tx:'TOM '+deltaTom+' pts (Mais defensiva ⚠)'}:{cls:'',tx:'TOM ESTÁVEL ('+(deltaTom>=0?'+':'')+deltaTom+' pts)'};
+ const avaliados=guids.filter(x=>x.st==='entregou'||x.st==='parcial'||x.st==='furou');
+ const ptsG=avaliados.reduce((s,x)=>s+(x.st==='entregou'?1:x.st==='parcial'?0.5:0),0);
+ const credPct=avaliados.length?Math.round((ptsG/avaliados.length)*100):null;
+ const credBadge=credPct==null?{cls:'',tx:guids.length?guids.length+' em andamento':'Sem promessas'}:credPct>=75?{cls:'st-ativa',tx:'CREDIBILIDADE '+credPct+'%'}:credPct>=45?{cls:'',tx:'CREDIBILIDADE '+credPct+'%'}:{cls:'st-invalidada',tx:'⚠ CREDIBILIDADE '+credPct+'%'};
+ const stLbl={andamento:'⏳ Em andamento',entregou:'✅ Entregou',parcial:'🟡 Parcial',furou:'❌ Furou'};
+ return '<section class="ap-card" style="margin-top:12px"><div class="ap-inst-head"><div><h3>🎙️ Releases &amp; Mudança de Tom da Gestão</h3><p class="ap-mut" style="margin:2px 0 0">Cole o release ou transcrição do call (CVM/RI) para resumir em segundos com a Áurea e medir mudança de tom entre trimestres.</p></div><span class="ap-tag '+tomBadge.cls+'">'+tomBadge.tx+'</span></div>'+
+  '<div class="ap-bar" style="gap:8px;flex-wrap:wrap;margin-top:8px"><input id="ap-rel-tri" placeholder="Trimestre (ex: 4T26)" maxlength="12" style="width:140px"><button type="button" class="btn s" data-ap-rel-save="'+E(tk)+'">Salvar e medir tom</button><button type="button" class="btn s ap-btn-acc" data-ap-rel-ia="'+E(tk)+'">✨ Resumir release (Áurea)</button>'+(calls.length>=2?'<button type="button" class="btn s" data-ap-rel-tom="'+E(tk)+'">🔍 Comparar tom ('+E(calls[1].tri)+' → '+E(calls[0].tri)+')</button>':'')+'</div>'+
+  '<textarea id="ap-rel-txt" rows="4" style="width:100%;margin-top:8px;box-sizing:border-box" placeholder="Cole aqui os destaques do release de resultados ou falas do CEO/CFO no call..."></textarea>'+
+  (calls.length?'<div style="display:grid;gap:8px;margin-top:10px">'+calls.map((c,i)=>{
+   const prev=calls[i+1],d=prev?c.tom.score-prev.tom.score:null;
+   return '<div style="padding:9px 10px;border-radius:8px;border:1px solid var(--ln);background:var(--b2);font-size:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b>'+E(c.tri)+' · Tom '+c.tom.score+'/100'+(d!=null?' <span class="'+(d>=8?'ap-g':d<=-8?'ap-r':'ap-mut')+'">('+(d>=0?'+':'')+d+' vs '+E(prev.tri)+')</span>':'')+'</b><div style="display:flex;gap:6px;align-items:center"><small class="ap-mut">'+E((c.em||'').slice(0,10))+'</small><button type="button" class="btn s" data-ap-rel-del="'+E(tk)+'|'+E(c.id)+'" style="padding:2px 7px;min-height:26px">✕</button></div></div>'+
+    '<div class="ap-mut" style="margin-top:4px">Sinais positivos ('+c.tom.posN+'): <b>'+E(c.tom.posTop.join(', ')||'—')+'</b> · Cautela ('+c.tom.negN+'): <b>'+E(c.tom.negTop.join(', ')||'—')+'</b></div>'+
+    '<div style="margin-top:4px;opacity:.85;line-height:1.35">'+E(c.trecho)+'</div></div>';
+  }).join('')+'</div>':'')+
+  '</section>'+
+  '<section class="ap-card" style="margin-top:12px"><div class="ap-inst-head"><div><h3>🎯 Placar da Gestão (Prometeu × Entregou)</h3><p class="ap-mut" style="margin:2px 0 0">Registre guidances de Capex, Margem, Dívida ou Produção e acompanhe se a diretoria entrega o que promete.</p></div><span class="ap-tag '+credBadge.cls+'">'+credBadge.tx+'</span></div>'+
+  '<div class="ap-bar" style="gap:6px;flex-wrap:wrap;margin-top:8px"><input id="ap-gui-tri" placeholder="Prazo (ex: 2026)" maxlength="14" style="width:120px"><input id="ap-gui-txt" placeholder="Promessa / Guidance (ex: DL/EBITDA < 1,5x)" style="flex:1 1 200px;min-width:0"><button type="button" class="btn s" data-ap-gui-add="'+E(tk)+'">+ Registrar</button></div>'+
+  (guids.length?'<div style="display:grid;gap:6px;margin-top:10px">'+guids.map(x=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;border:1px solid var(--ln);background:var(--b2);font-size:12px"><div style="min-width:0;flex:1 1 180px"><b>'+E(x.tri)+'</b> · '+E(x.texto)+'</div><div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap"><button type="button" class="btn s" data-ap-gui-st="'+E(tk)+'|'+E(x.id)+'" style="padding:3px 8px;min-height:28px;font-size:11.5px">'+E(stLbl[x.st]||x.st)+'</button><button type="button" class="btn s" data-ap-gui-del="'+E(tk)+'|'+E(x.id)+'" style="padding:3px 7px;min-height:28px">✕</button></div></div>').join('')+'</div>'
+  :'<p class="ap-mut" style="margin:8px 0 0;font-size:12px">Toque no status para alternar: ⏳ Em andamento → ✅ Entregou → 🟡 Parcial → ❌ Furou.</p>')+
+  '</section>';
+}
 function viewAtivo(){
  const r=st.rows.map.get(st.tk);
  if(!r){
@@ -995,7 +1044,7 @@ function viewAtivo(){
   return '<p class="ap-mut">Ativo '+E(st.tk)+' fora do universo do Screener. <button type="button" class="ap-link" data-ap-voltar>Voltar</button></p>';
  }
  const u=r.justo&&r.preco?(r.justo/r.preco-1)*100:null,tese=teses().find(t=>t.tk===r.ticker&&t.status==='ativa');
- const subs=[['visao','Visão geral'],['raiox','Raio-X'],['div','Dividendos e preço justo'],['empresa','Empresa']];
+ const subs=[['visao','Visão geral'],['raiox','Raio-X'],['div','Dividendos e preço justo'],['empresa','Empresa & Calls']];
  let body='';
  if(st.sub==='visao')body=painelAmplya(r)+'<div class="ap-2 ap-2w"><section class="ap-card"><h3>Cotação</h3>'+(r.profitFechado?'<small class="ap-mut">Profit · FECHADO · '+E(new Date(r.precoEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</small>':r.profit?'<small class="ap-mut">Profit ao vivo</small>':'<small class="ap-mut">Screener · referência</small>')+grafico(r)+'</section><section class="ap-card"><h3>Resumo</h3><div class="ap-kv">'+
   [['Nota Raio-X',r.nota==null?'—':fmt(r.nota,2)+' / 4'],['P/L',r.pl==null?'—':fmt(r.pl,1)+'x'],['P/VP',r.pvp==null?'—':fmt(r.pvp,2)+'x'],['DY',pct(r.dy)],['ROE',pct(r.roe)],['ROIC',pct(r.roic)],
@@ -1005,7 +1054,7 @@ function viewAtivo(){
  else if(st.sub==='raiox')body=raiox(r);else if(st.sub==='div')body=calcs(r);
  else body='<section class="ap-card"><h3>'+E(r.empresa||r.ticker)+' · Auditoria &amp; Perfil CVM</h3><div class="ap-kv">'+[['Setor',r.setor],['Segmento',r.segmento||'—'],['Porte',r.porte||'—'],['Valor de mercado',cmp(r.cap)],['Liquidez diária',cmp(r.liquidez)],
   ['Ações (estimado)',r.cap&&r.preco?fmt(r.cap/r.preco,0):'—'],['Lucro 12m (estimado)',r.cap&&r.pl>0?cmp(r.cap/r.pl):'—'],['DL / EBITDA',r.div_liq_ebitda!=null?fmt(r.div_liq_ebitda,1)+'x':'—'],['FCF Yield',r.fcf_yield!=null?pct(r.fcf_yield):'—'],['Margem líquida',r.margem_liquida!=null?pct(r.margem_liquida):'—'],['Payout',r.payout!=null?pct(r.payout):'—'],['Balanço de referência',String(r.balanco).slice(0,10)||'—'],['Fonte',r.raw.fonte_principal||r.raw.source||'Screener público']].map(([k,v])=>'<div><span>'+k+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
-  '<div class="ap-bar" style="margin-top:12px;gap:8px;flex-wrap:wrap">'+(r.raw.documento_balanco_url?'<a class="btn s" href="'+E(r.raw.documento_balanco_url)+'" target="_blank" rel="noopener">Documento CVM ↗</a>':'')+'<a class="btn s" href="https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx" target="_blank" rel="noopener">Portal CVM (ITR/DFP) ↗</a><a class="btn s" href="https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/empresas-listadas.htm" target="_blank" rel="noopener">B3 Empresas Listadas ↗</a></div></section>';
+  '<div class="ap-bar" style="margin-top:12px;gap:8px;flex-wrap:wrap">'+(r.raw.documento_balanco_url?'<a class="btn s" href="'+E(r.raw.documento_balanco_url)+'" target="_blank" rel="noopener">Documento CVM ↗</a>':'')+'<a class="btn s" href="https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx" target="_blank" rel="noopener">Portal CVM (ITR/DFP) ↗</a><a class="btn s" href="https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/empresas-listadas.htm" target="_blank" rel="noopener">B3 Empresas Listadas ↗</a></div></section>'+gestaoHtml(r);
  return '<div class="ap-ativo"><div class="ap-bc" aria-label="Caminho"><button type="button" class="ap-link" data-ap-voltar>← Rankings</button><span>/</span><b>'+r.ticker+'</b></div>'+
   '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+logo(r.ticker)+r.ticker+'</h2><div class="ap-tags"><span class="ap-tag">'+E(r.setor)+'</span>'+(r.porte?'<span class="ap-tag">'+r.porte+' Cap</span>':'')+'</div></div><p class="ap-mut ap-hero-emp">'+E(r.empresa)+'</p>'+
   '<div class="ap-hk"><div><span>Cotação</span><b>'+brl(r.preco)+(r.profit&&r.d1!=null?' <small class="'+cor(r.d1)+'">'+sinal(r.d1,2)+'</small>':'')+'</b></div><div><span>Justo médio (3 métodos)</span><b>~'+fmt(r.justo)+' <small class="'+cor(u)+'">'+sinal(u,0)+'</small></b></div></div></div>'+
@@ -1112,8 +1161,50 @@ d.addEventListener('focusout',()=>{if(profitRenderPendente)requestAnimationFrame
 function abrir(tk){st.tk=String(tk||'').toUpperCase();st.sub='visao';st._abrindo=1}
 const salvaF=()=>ls.set(K_FILT,{...st.f,q:'',page:0});
 
-d.addEventListener('click',async ev=>{const t=ev.target.closest?.('[data-ap-q],[data-ap-qx],[data-ap-guia],.ap-qbox,[data-ap-voltar],[data-ap-ativo],[data-ap-sort],[data-ap-preset],[data-ap-limpar],[data-ap-page],[data-ap-uspage],[data-ap-csv],[data-ap-rot],[data-ap-rporte],[data-ap-setor],[data-ap-sub],[data-ap-per],[data-ap-ibov],[data-ap-justo],[data-ap-colmode],[data-ap-novatese],[data-ap-dcf-tese],[data-ap-cobpdf],[data-ap-tsalvar],[data-ap-tcancel],[data-ap-tedit],[data-ap-tdel],[data-ap-ia],[data-ap-cetico],[data-ap-recarregar],[data-ap-profit-refresh],[data-ap-faltam],[data-ap-serie],[data-ap-ranktipo],[data-ap-fiirf],[data-ap-fiipreset],[data-ap-fiitipo],[data-ap-fiisel],[data-ap-fiiabrir],[data-ap-fii-conselho],[data-ap-fiitese],[data-ap-etf-conselho],[data-ap-etfmkt],[data-ap-etfrf],[data-ap-aladd],[data-ap-aldel],[data-ap-usrf],[data-ap-uspreset],[data-ap-usabrir],[data-ap-us-conselho],[data-scr-zoom],[data-scr-pan],[data-scr-reset],[data-scr-point],[data-scr-analyze],.ap-scatter-wrap > summary');
+d.addEventListener('click',async ev=>{const t=ev.target.closest?.('[data-ap-q],[data-ap-qx],[data-ap-guia],.ap-qbox,[data-ap-voltar],[data-ap-ativo],[data-ap-sort],[data-ap-preset],[data-ap-limpar],[data-ap-page],[data-ap-uspage],[data-ap-csv],[data-ap-rot],[data-ap-rporte],[data-ap-setor],[data-ap-sub],[data-ap-per],[data-ap-ibov],[data-ap-justo],[data-ap-colmode],[data-ap-novatese],[data-ap-dcf-tese],[data-ap-cobpdf],[data-ap-rel-save],[data-ap-rel-ia],[data-ap-rel-tom],[data-ap-rel-del],[data-ap-gui-add],[data-ap-gui-st],[data-ap-gui-del],[data-ap-tsalvar],[data-ap-tcancel],[data-ap-tedit],[data-ap-tdel],[data-ap-ia],[data-ap-cetico],[data-ap-recarregar],[data-ap-profit-refresh],[data-ap-faltam],[data-ap-serie],[data-ap-ranktipo],[data-ap-fiirf],[data-ap-fiipreset],[data-ap-fiitipo],[data-ap-fiisel],[data-ap-fiiabrir],[data-ap-fii-conselho],[data-ap-fiitese],[data-ap-etf-conselho],[data-ap-etfmkt],[data-ap-etfrf],[data-ap-aladd],[data-ap-aldel],[data-ap-usrf],[data-ap-uspreset],[data-ap-usabrir],[data-ap-us-conselho],[data-scr-zoom],[data-scr-pan],[data-scr-reset],[data-scr-point],[data-scr-analyze],.ap-scatter-wrap > summary');
  if(!t||!t.closest('#ap-root'))return;const ds=t.dataset;
+ if('apRelSave' in ds){
+  const tk=ds.apRelSave,tri=(d.getElementById('ap-rel-tri')?.value||'').trim().toUpperCase()||new Date().toISOString().slice(0,7);
+  const txt=(d.getElementById('ap-rel-txt')?.value||'').trim();
+  if(txt.length<20){d.getElementById('ap-rel-txt')?.focus();return;}
+  const g=getGestao(tk),tom=analisarTomTexto(txt);
+  g.calls=[{id:Date.now().toString(36),tri,em:new Date().toISOString(),tom,trecho:txt.slice(0,280),texto:txt.slice(0,4500)},...g.calls].slice(0,8);
+  setGestao(tk,g);render();return;
+ }
+ if('apRelIa' in ds){
+  const tk=ds.apRelIa,tri=(d.getElementById('ap-rel-tri')?.value||'').trim().toUpperCase()||'trimestre atual';
+  const raw=(d.getElementById('ap-rel-txt')?.value||'').trim()||getGestao(tk).calls[0]?.texto||'';
+  if(!raw){d.getElementById('ap-rel-txt')?.focus();return;}
+  const prompt='Atue como analista sênior CNPI de Equity Research (padrão BTG). Resuma este release/call de '+tk+' ('+tri+') em 5 blocos curtos e diretos: 1) Destaques operacionais; 2) Recorrente vs. Não-recorrente; 3) Caixa, Dívida e Margens; 4) Promessas/Guidances feitos pela gestão; 5) Red flags ou sinais de cautela escondidos no texto.\n\nTEXTO:\n'+raw.slice(0,3800);
+  w.TraderChat?.open?.();if(typeof ecoPergunta==='function')void ecoPergunta(prompt,{pergunta:prompt});return;
+ }
+ if('apRelTom' in ds){
+  const tk=ds.apRelTom,g=getGestao(tk);
+  if(g.calls.length<2)return;
+  const c0=g.calls[0],c1=g.calls[1];
+  const prompt='Atue como analista sênior de Equity Research. Compare a MUDANÇA DE TOM DA GESTÃO de '+tk+' entre o call anterior ('+c1.tri+', tom '+c1.tom.score+'/100) e o call mais recente ('+c0.tri+', tom '+c0.tom.score+'/100). Aponte: 1) Onde o discurso ficou mais confiante; 2) Onde ficou mais defensivo ou vago; 3) Promessas antigas que sumiram do discurso; 4) Veredito: melhora ou piora qualitativa?\n\nCALL ANTERIOR ('+c1.tri+'):\n'+(c1.texto||c1.trecho).slice(0,1800)+'\n\nCALL ATUAL ('+c0.tri+'):\n'+(c0.texto||c0.trecho).slice(0,1800);
+  w.TraderChat?.open?.();if(typeof ecoPergunta==='function')void ecoPergunta(prompt,{pergunta:prompt});return;
+ }
+ if('apRelDel' in ds){
+  const [tk,id]=String(ds.apRelDel||'').split('|');const g=getGestao(tk);
+  g.calls=g.calls.filter(x=>x.id!==id);setGestao(tk,g);render();return;
+ }
+ if('apGuiAdd' in ds){
+  const tk=ds.apGuiAdd,tri=(d.getElementById('ap-gui-tri')?.value||'').trim()||'2026';
+  const txt=(d.getElementById('ap-gui-txt')?.value||'').trim();
+  if(!txt){d.getElementById('ap-gui-txt')?.focus();return;}
+  const g=getGestao(tk);g.guidances=[{id:Date.now().toString(36),tri,texto:txt,st:'andamento',em:new Date().toISOString()},...g.guidances].slice(0,20);
+  setGestao(tk,g);render();return;
+ }
+ if('apGuiSt' in ds){
+  const [tk,id]=String(ds.apGuiSt||'').split('|'),ord=['andamento','entregou','parcial','furou'];
+  const g=getGestao(tk);g.guidances=g.guidances.map(x=>x.id===id?{...x,st:ord[(ord.indexOf(x.st)+1)%ord.length]}:x);
+  setGestao(tk,g);render();return;
+ }
+ if('apGuiDel' in ds){
+  const [tk,id]=String(ds.apGuiDel||'').split('|');const g=getGestao(tk);
+  g.guidances=g.guidances.filter(x=>x.id!==id);setGestao(tk,g);render();return;
+ }
  if(t.matches?.('.ap-scatter-wrap > summary')){st.radChartOpen=!t.parentElement?.open;return;}
  if('scrZoom' in ds){st.radChartOpen=true;st.radZoom=ds.scrZoom==='in'?Math.min(6,(st.radZoom||1)*1.5):Math.max(1,(st.radZoom||1)/1.5);render();return;}
  if('scrPan' in ds){st.radChartOpen=true;st.radPanX=(st.radPanX||0)+(ds.scrPan==='right'?0.25:-0.25);render();return;}
