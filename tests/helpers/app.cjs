@@ -17,7 +17,7 @@ async function withApp(run) {
   let browser;
   try {
     const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
-    browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+    browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
     await run(browser, 'http://127.0.0.1:' + server.address().port);
   } finally {
     if (browser) await browser.close();
