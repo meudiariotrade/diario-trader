@@ -163,9 +163,9 @@ async function coletarBtcB3() {
         if (d <= 3) console.warn(`B3 BDI ${iso}: 0 linhas (keys=${Object.keys(p1.data || {}).join(',')})`);
         continue;
       }
-      const iTk = cols.findIndex((x) => x.includes('tckrsymb') || x.includes('ticker') || x.includes('codigo') || x.includes('ativo') || x === 'symbol' || x === 'asset');
-      const iQtd = cols.findIndex((x) => x.includes('balqty') || x.includes('qtd') || x.includes('quant') || x.includes('qty'));
-      const iVol = cols.findIndex((x) => x.includes('balval') || x.includes('vol') || x.includes('val') || x.includes('saldo'));
+      const iTk = cols.findIndex((x) => x === 'tckrsymb' || x.includes('ticker') || x.includes('codigo') || x.includes('ativo'));
+      const iQtd = cols.findIndex((x) => x === 'stockbalance' || x.includes('balqty') || x.includes('qtd') || x.includes('quant') || x.includes('qty'));
+      const iVol = cols.findIndex((x) => x === 'balance' || x.includes('balval') || x.includes('vol') || x.includes('val') || x.includes('saldo'));
       const totalPages = Math.min(10, Number(root?.pageCount || p1.data?.pageCount || 1));
       const allRows = [...rows1];
       for (let pg = 2; pg <= totalPages; pg++) {
