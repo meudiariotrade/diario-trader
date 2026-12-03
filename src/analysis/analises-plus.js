@@ -1275,8 +1275,8 @@ function enter(tab){
  st._ultimaEntrada=tab;
  st._abrindo=0;
  if(tab==='teses'&&!st.tk)void carregarUS(false);
- void carregarCvmReleases(false);
- void carregarConsensoBtc(false);
+ if(typeof carregarCvmReleases==='function')void carregarCvmReleases(false);
+ if(typeof carregarConsensoBtc==='function')void carregarConsensoBtc(false);
  carregar().then(render);
  // Na entrada, reaproveita o limitador da ponte; evento atualiza a tela sem polling.
  if(typeof cqPonte==='function'&&typeof SESS!=='undefined'&&SESS?.uid)

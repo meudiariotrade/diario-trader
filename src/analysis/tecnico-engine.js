@@ -655,15 +655,44 @@
    :'em_formacao';
   const sparkline=c.slice(-30).map(x=>round(x.c,2));
   const divergencia=divergenciaRsiObv(c,sw,o);
-  return {valid:true,dir,price:round(p),score,scoreDetail,stage,radars,sparkline,pillars,divergencia,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
+  const vp=volumeProfile(c,90,24);
+  return {valid:true,dir,price:round(p),score,scoreDetail,stage,radars,sparkline,pillars,divergencia,vp,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
    timestamp:last.t,barCount:c.length,closedValidated:true,candleMode:opts.dropLastForming?'fechado_estrito':'fechado_referencia',
-   metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),rs,mtf},
+   metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),rs,mtf,poc:vp?.poc??null,vah:vp?.vah??null,val:vp?.val??null},
    fib,turn,structure:{dow,impulseCorrection,resumption:impulseCorrection.resumption,fractality:fractal},
    pisani:{breakout:active,power:active&&rvol>=1.5&&turn.cisd,away:away>=2.5,pullback},minervini:template,vcp:vcpPass,elliott:elliott(sw,dir),bollinger:{...bollinger,breakout:bollinger.breakout&&rvol>1.5},
    flags:trap?[trap]:[],eligible:active&&!trap&&mtf!==false,
    plan:{entry:round(entry),stop:round(stop),target1:round(t1),target2a:round(t2a),target2:round(t2),targetFinal:round(t3),
     rr:round(rr,2),rrAlvo3:round(rrAlvo3,2),rrNet:net?.rrNet??null,
     costEstimateBps:net?.roundTripBps??null,costsVerified:false}};
+ }
+ /* v1236 — Volume Profile por faixa de preço (VPVR): POC (Point of Control) + Value Area 70% (VAL–VAH) sobre candles fechados. */
+ function volumeProfile(c,lookback=90,bins=24){
+  if(!Array.isArray(c)||c.length<20)return null;
+  const sub=c.slice(-Math.min(c.length,lookback));
+  let lo=Infinity,hi=-Infinity,totVol=0;
+  for(const b of sub){if(b.l<lo)lo=b.l;if(b.h>hi)hi=b.h;if(b.v>0)totVol+=b.v;}
+  if(!(hi>lo)||!(totVol>0))return null;
+  const step=(hi-lo)/bins,vol=new Array(bins).fill(0);
+  for(const b of sub){
+   if(!(b.v>0))continue;
+   const i0=Math.max(0,Math.min(bins-1,Math.floor((b.l-lo)/step)));
+   const i1=Math.max(0,Math.min(bins-1,Math.floor((b.h-lo)/step)));
+   const share=b.v/(i1-i0+1);
+   for(let i=i0;i<=i1;i++)vol[i]+=share;
+  }
+  let pocI=0;for(let i=1;i<bins;i++)if(vol[i]>vol[pocI])pocI=i;
+  let acc=vol[pocI],lI=pocI,rI=pocI,target=totVol*0.70;
+  while(acc<target&&(lI>0||rI<bins-1)){
+   const vL=lI>0?vol[lI-1]:-1,vR=rI<bins-1?vol[rI+1]:-1;
+   if(vR>=vL){rI++;acc+=vol[rI];}else{lI--;acc+=vol[lI];}
+  }
+  const poc=round(lo+(pocI+0.5)*step,2),val=round(lo+lI*step,2),vah=round(lo+(rI+1)*step,2);
+  const px=sub.at(-1).c;
+  const distPocPct=poc>0?round(((px/poc)-1)*100,1):null;
+  const posicao=px>vah?'acima_valor':px<val?'abaixo_valor':'dentro_valor';
+  const resumo=posicao==='acima_valor'?'Acima da Zona de Valor (VAH '+vah+' · POC '+poc+')':posicao==='abaixo_valor'?'Abaixo da Zona de Valor (VAL '+val+' · POC '+poc+')':'Dentro da Zona de Valor (VAL '+val+' – VAH '+vah+' · POC '+poc+')';
+  return {poc,val,vah,posicao,distPocPct,resumo};
  }
  /* v1236 — Divergência clássica de RSI-14 e OBV nos últimos dois pivôs fechados (sem repintura). */
  function rsiSerie(c,n=14){
@@ -755,5 +784,5 @@
   try{const bars=normalize(c);out.integridade=integridade(c,opts);out.zigzag=Object.fromEntries(Object.keys(ESCALAS).map(k=>[k,zigzagAdaptativo(bars,{escala:k})]))}catch(_){}
   return out;
  }
- return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv});
+ return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile});
 });
