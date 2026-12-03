@@ -229,61 +229,68 @@ const CRIPTO_TOP = [
 async function coletarCriptoDerivativos() {
   const out = {};
   const setTop = new Set(CRIPTO_TOP);
-  // 1) Bybit v5 linear tickers (1 único GET público com Funding Rate + Open Interest USD, sem geo-block)
+  // 1) Hyperliquid public API (global, sem geo-block nos runners EUA · Funding 1h→8h + Open Interest USD)
   try {
-    const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear', {
-      headers: { 'User-Agent': UA, Accept: 'application/json' },
+    const r = await fetch('https://api.hyperliquid.xyz/info', {
+      method: 'POST',
+      headers: { 'User-Agent': UA, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'metaAndAssetCtxs' }),
       signal: AbortSignal.timeout(15000),
     });
     if (r.ok) {
-      const j = await r.json();
-      for (const it of j?.result?.list || []) {
-        const sym = String(it.symbol || '').toUpperCase();
+      const [meta, ctxs] = await r.json();
+      const uni = meta?.universe || [];
+      for (let i = 0; i < uni.length && i < (ctxs?.length || 0); i++) {
+        const coin = String(uni[i]?.name || '').toUpperCase();
+        const sym = coin + 'USDT';
         if (!setTop.has(sym)) continue;
-        const fr = num(it.fundingRate);
-        const oiUsd = num(it.openInterestValue);
-        const mark = num(it.markPrice);
-        if (fr != null || oiUsd != null) {
+        const c = ctxs[i] || {};
+        const fr1h = num(c.funding);
+        const oiCoins = num(c.openInterest);
+        const mark = num(c.markPx);
+        const oiUsd = oiCoins != null && mark != null ? Math.round(oiCoins * mark) : null;
+        if (fr1h != null || oiUsd != null) {
           out[sym] = {
-            fundingPct: fr != null ? +(fr * 100).toFixed(4) : null,
-            oiUsd: oiUsd != null && oiUsd > 0 ? Math.round(oiUsd) : null,
+            fundingPct: fr1h != null ? +(fr1h * 8 * 100).toFixed(4) : null,
+            oiUsd: oiUsd > 0 ? oiUsd : null,
             markPrice: mark != null && mark > 0 ? +mark.toFixed(4) : null,
-            fonte: 'Bybit Perp',
+            fonte: 'Hyperliquid Perp',
           };
         }
       }
     } else {
-      console.warn(`Bybit linear HTTP ${r.status}`);
+      console.warn(`Hyperliquid HTTP ${r.status}`);
     }
   } catch (e) {
-    console.warn('Bybit linear erro:', e?.message || e);
+    console.warn('Hyperliquid erro:', e?.message || e);
   }
-  // 2) Fallback Binance Futures se Bybit falhar
+  // 2) Fallback OKX / Bybit se Hyperliquid falhar
   if (Object.keys(out).length < 5) {
     try {
-      const r = await fetch('https://fapi.binance.com/fapi/v1/premiumIndex', {
-        headers: { 'User-Agent': UA },
-        signal: AbortSignal.timeout(12000),
+      const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear', {
+        headers: { 'User-Agent': UA, Accept: 'application/json' },
+        signal: AbortSignal.timeout(15000),
       });
       if (r.ok) {
-        const arr = await r.json();
-        for (const it of Array.isArray(arr) ? arr : []) {
+        const j = await r.json();
+        for (const it of j?.result?.list || []) {
           const sym = String(it.symbol || '').toUpperCase();
           if (!setTop.has(sym)) continue;
-          const fr = num(it.lastFundingRate);
+          const fr = num(it.fundingRate);
+          const oiUsd = num(it.openInterestValue);
           const mark = num(it.markPrice);
-          if (fr != null) {
+          if (fr != null || oiUsd != null) {
             out[sym] = {
-              fundingPct: +(fr * 100).toFixed(4),
-              oiUsd: null,
+              fundingPct: fr != null ? +(fr * 100).toFixed(4) : null,
+              oiUsd: oiUsd != null && oiUsd > 0 ? Math.round(oiUsd) : null,
               markPrice: mark != null && mark > 0 ? +mark.toFixed(4) : null,
-              fonte: 'Binance Perp',
+              fonte: 'Bybit Perp',
             };
           }
         }
       }
     } catch (e) {
-      console.warn('Binance fapi erro:', e?.message || e);
+      console.warn('Bybit linear erro:', e?.message || e);
     }
   }
   console.log(`Cripto Derivativos OK: ${Object.keys(out).length} pares`);
