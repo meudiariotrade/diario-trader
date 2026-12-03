@@ -590,8 +590,10 @@ function avaliarQuantAcao(r,opts={}){
  const capVal=N(r?.cap??r?.valor_mercado??r?.market_cap_brl);
  const btcPctCap=btc?.volBrl>0&&capVal>0?R((btc.volBrl/capVal)*100,2):null;
  const ajCons=cons?(consUpside!=null&&consUpside>=15&&(cons.recChave==='strong_buy'||cons.recChave==='buy')?3:(cons.recChave==='sell'||cons.recChave==='strong_sell'||(consUpside!=null&&consUpside<=-10)?-4:0)):0;
+ const ajEps=cons?.epsSurpresaPct!=null?(cons.epsSurpresaPct>=5?2:cons.epsSurpresaPct<=-5?-3:0):0;
+ const ajRev=cons?.rev30dPct!=null?(cons.rev30dPct>=5?3:cons.rev30dPct<=-5?-3:0):0;
  const ajBtc=btcPctCap!=null?(btcPctCap>=6?-4:btcPctCap>=4?-2:0):0;
- const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap+ajCaixa+ajRoicWacc+ajComps+ajBal+ajRs+ajIns+ajTom+ajCons+ajBtc,0,100),1);
+ const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap+ajCaixa+ajRoicWacc+ajComps+ajBal+ajRs+ajIns+ajTom+ajCons+ajEps+ajRev+ajBtc,0,100),1);
 
  // 5. Justificativa objetiva em 1 linha (zero adjetivo sem número)
  const tags=[];
@@ -608,6 +610,8 @@ function avaliarQuantAcao(r,opts={}){
  else if(spreadRoic!==null&&spreadRoic<-2)tags.push('ROIC<WACC');
  if(dRelSetor!==null&&dRelSetor<=-15)tags.push('Desconto vs pares');
  if(consUpside!==null&&consUpside>=12)tags.push('Consenso +'+fmt(consUpside,0)+'%');
+ if(cons?.epsSurpresaPct!=null&&cons.epsSurpresaPct>=5)tags.push('EPS Beat +'+fmt(cons.epsSurpresaPct,1)+'%');
+ if(cons?.rev30dPct!=null&&cons.rev30dPct>=5)tags.push('Rev. 30d +'+fmt(cons.rev30dPct,1)+'%');
  if(btcPctCap!==null&&btcPctCap>=4)tags.push('⚠ Short BTC '+fmt(btcPctCap,1)+'%');
  if(cvmRel?.deltaTom>=10)tags.push('Tom CVM +'+cvmRel.deltaTom);
  else if(cvmRel?.deltaTom<=-10)tags.push('Tom defensivo CVM');
@@ -627,7 +631,9 @@ function avaliarQuantAcao(r,opts={}){
  if(dRelSetor!==null&&dRelSetor<=-15)raz.push('negocia '+fmt(Math.abs(dRelSetor),0)+'% abaixo dos pares do setor');
  else if(margem!==null&&margem>=10)raz.push('tem '+fmt(margem,0)+'% de margem frente ao valor justo (R$ '+fmt(justo)+')');
  else if(pl!==null&&pl>0&&pl<=12)raz.push('preço atrativo (P/L '+fmt(pl,1)+'x)');
- if(consUpside!==null&&consUpside>=12)raz.push('consenso dos analistas projeta +'+fmt(consUpside,0)+'% (alvo R$ '+fmt(cons.alvoMedio)+')');
+ if(consUpside!==null&&consUpside>=12)raz.push('consenso dos analistas projeta +'+fmt(consUpside,0)+'% (alvo '+(isUs?'US$ ':'R$ ')+fmt(cons.alvoMedio)+')');
+ if(cons?.epsSurpresaPct!=null&&cons.epsSurpresaPct>=5)raz.push('bateu o consenso de lucro no último trimestre (+'+fmt(cons.epsSurpresaPct,1)+'%)');
+ if(cons?.rev30dPct!=null&&cons.rev30dPct>=5)raz.push('alvo revisado para cima (+'+fmt(cons.rev30dPct,1)+'% em 30d)');
  if(dy!==null&&dy>=6)raz.push('bom carrego de dividendos ('+fmt(dy,1)+'% a.a.)');
  if(insCvm&&insCvm.liquido>=1e6)raz.push('diretoria comprando na CVM 44');
  if(cvmRel?.deltaTom>=10)raz.push('gestão mais confiante no último release');
@@ -635,6 +641,8 @@ function avaliarQuantAcao(r,opts={}){
  else if(dl!==null&&dl<=1.5)raz.push('dívida sob controle ('+fmt(dl,1)+'x EBITDA)');
 
  if(btcPctCap!==null&&btcPctCap>=4)caut.push('aluguel de ações (BTC) elevado em '+fmt(btcPctCap,1)+'% do valor de mercado');
+ if(cons?.epsSurpresaPct!=null&&cons.epsSurpresaPct<=-5)caut.push('frustrou o consenso de lucro no último trimestre ('+fmt(cons.epsSurpresaPct,1)+'%)');
+ if(cons?.rev30dPct!=null&&cons.rev30dPct<=-5)caut.push('alvo de consenso revisado para baixo ('+fmt(cons.rev30dPct,1)+'% em 30d)');
  if(qualidadeCaixa==='baixa')caut.push('conversão de caixa abaixo do lucro');
  if(spreadRoic!==null&&spreadRoic<-2)caut.push('ROIC abaixo do custo de capital');
  if(cvmRel?.deltaTom<=-10)caut.push('tom mais defensivo no último release CVM');
@@ -802,14 +810,17 @@ function atualizarCurvaBenchmark(cart,retMensal,rows,opts={}){
  };
 }
 
+const MODELO_VER='v1241';
 function rebalancearCarteiraMensal(rows,opts={}){
  if(!Array.isArray(rows)||!rows.length)return lsGet(K.MENSAL,null);
  const agora=new Date(),mesRef=agora.toISOString().slice(0,7),agoraIso=agora.toISOString();
  const atual=lsGet(K.MENSAL,null);
  const regime=opts.regime||detectarRegimeMercado(rows);
- // Se a carteira salva anteriormente tiver códigos da mesma raiz (ex: PETR4 + PETR3), força saneamento automático
+ // Se a carteira salva anteriormente tiver códigos da mesma raiz (ex: PETR4 + PETR3) ou for de versão antiga do modelo, força saneamento automático
  const temRaizDup=atual?.posicoes?.length?(new Set(atual.posicoes.map(p=>raizCodigo(p.ticker))).size<atual.posicoes.length):false;
- const forcar=!!opts.forcar||temRaizDup;
+ const migrarModelo=atual?.modeloVer!==MODELO_VER;
+ const zerarHist=!!opts.zerarHisterese||migrarModelo;
+ const forcar=!!opts.forcar||temRaizDup||migrarModelo;
  const minSaude=regime.codigo==='defensivo'?3.2:2.7;
 
  // Deduplica por raiz (4 letras) ANTES de ranquear — nunca entra PETR4 e PETR3 juntas
@@ -841,7 +852,7 @@ function rebalancearCarteiraMensal(rows,opts={}){
     const rt=retornoTotalPosicao(p,agora.getTime());
     p.retornoPct=rt.retornoPct;p.dyCarryPct=rt.dyCarryPct;p.retornoTotalPct=rt.retornoTotalPct;
    }
-   if(av&&!p.explicacao)p.explicacao=av.explicacao;
+   if(av){p.explicacao=av.explicacao;p.motivo=av.motivo;p.scoreMensal=av.scoreMensal;}
   }
   const retM=R(atual.posicoes.reduce((s,p)=>s+(p.retornoPct||0),0)/atual.posicoes.length,2);
   atualizarCurvaBenchmark(atual,retM,rows,opts);
@@ -865,19 +876,20 @@ function rebalancearCarteiraMensal(rows,opts={}){
   profCnt[av.profId]=(profCnt[av.profId]||0)+1;
  };
 
- // 1) Preservar posições existentes saudáveis, no Top 25 e sem duplicar raiz
+ // 1) Preservar posições existentes saudáveis, no Top 25 e sem duplicar raiz (ou Top 12 se zerarHist)
+ const maxRankKeep=zerarHist?alvoN:25;
  if(atual?.posicoes?.length){
   for(const p of atual.posicoes){
    const rz=raizCodigo(p.ticker);
    const av=mapaAtual.get(p.ticker);
    const px=mapaBruto.get(p.ticker)??av?.preco??p.precoAtual??p.precoEntrada;
    const rt=retornoTotalPosicao({...p,precoAtual:px,dy:av?.dy??p.dy},agora.getTime());
-   if(!raizesUsadas.has(rz)&&av&&av.rank<=25&&av.saude5>=2.8&&podeEntrarSetor(av)&&escolhidas.length<alvoN){
+   if(!raizesUsadas.has(rz)&&av&&av.rank<=maxRankKeep&&av.saude5>=2.8&&podeEntrarSetor(av)&&escolhidas.length<alvoN){
     raizesUsadas.add(rz);
     marcarSetor(av);
     escolhidas.push({...p,raiz:rz,precoAtual:R(px,2),dy:av.dy??p.dy,retornoPct:rt.retornoPct,dyCarryPct:rt.dyCarryPct,retornoTotalPct:rt.retornoTotalPct,saude5:av.saude5,fscore:av.fscore,scoreMensal:av.scoreMensal,motivo:av.motivo,explicacao:av.explicacao,mantida:true});
    }else{
-    const mot=raizesUsadas.has(rz)?'Removida por duplicidade de código-raiz ('+rz+')':av?'Saiu do Top 25 (rank #'+av.rank+') ou saúde '+fmt(av.saude5,1)+'/5':'Reprovada pela régua dura setorial/fundamentos';
+    const mot=raizesUsadas.has(rz)?'Removida por duplicidade de código-raiz ('+rz+')':av?'Saiu do Top '+maxRankKeep+' (rank #'+av.rank+') ou saúde '+fmt(av.saude5,1)+'/5':'Reprovada pela régua dura setorial/fundamentos';
     hist.unshift({ticker:p.ticker,empresa:p.empresa,entradaEm:p.entradaEm,saidaEm:agoraIso,precoEntrada:p.precoEntrada,precoSaida:R(px,2),retornoPct:R(rt.retornoTotalPct-0.4,2),motivoSaida:mot});
    }
   }
@@ -903,7 +915,7 @@ function rebalancearCarteiraMensal(rows,opts={}){
 
  logRebal.unshift({mes:mesRef,em:agoraIso,entradas:entradasNovas,total:escolhidas.length,regime:regime.codigo});
  const nova={
-  mesRef,criadaEm:atual?.criadaEm||agoraIso,atualizadaEm:agoraIso,regime:regime.codigo,
+  mesRef,modeloVer:MODELO_VER,criadaEm:atual?.criadaEm||agoraIso,atualizadaEm:agoraIso,regime:regime.codigo,
   posicoes:escolhidas,historico:hist.slice(0,120),rebalanceamentos:logRebal.slice(0,36),
   histBench:Array.isArray(atual?.histBench)?atual.histBench:[]
  };
@@ -1315,7 +1327,8 @@ function rebalancearCarteiraUS(usRows,opts={}){
 
  const pxMap=new Map(normUS.map(r=>[r.ticker,r.preco]));
  const temDup=atual?.posicoes?.length?(new Set(atual.posicoes.map(p=>raizCodigo(p.ticker))).size<atual.posicoes.length):false;
- if(atual&&atual.mesRef===mesRef&&atual.posicoes?.length&&!forcar&&!temDup){
+ const migrarUs=atual?.modeloVer!==MODELO_VER;
+ if(atual&&atual.mesRef===mesRef&&atual.posicoes?.length&&!forcar&&!temDup&&!migrarUs){
   for(const p of atual.posicoes){
    const px=pxMap.get(p.ticker);
    if(px>0){p.precoAtual=R(px,2);p.retornoPct=R(((px/p.precoEntrada)-1)*100,2);}
@@ -1354,7 +1367,7 @@ function rebalancearCarteiraUS(usRows,opts={}){
   });
  }
  if(!escolhidas.length&&atual?.posicoes?.length)return {...atual,ultimaFalha:'Nenhuma empresa elegível no novo snapshot; carteira anterior preservada.'};
- const nova={mesRef,criadaEm:atual?.criadaEm||agoraIso,atualizadaEm:agoraIso,reference:opts.reference||null,posicoes:escolhidas};
+ const nova={mesRef,modeloVer:MODELO_VER,criadaEm:atual?.criadaEm||agoraIso,atualizadaEm:agoraIso,reference:opts.reference||null,posicoes:escolhidas};
  lsSet(K.US,nova);
  return nova;
 }
@@ -1429,7 +1442,7 @@ function syncMesaQuant(rows,opts={}){
  const fi=fiiRows&&fiiRows.length?rebalancearCarteiraFiis(fiiRows,{...o2,ntnb:o2.ntnb}):lsGet(K.FIIS,null);
  const et=rebalancearCarteiraEtfs(o2.etfs,o2);
  const us=Array.isArray(o2.us)&&o2.us.length?rebalancearCarteiraUS(o2.us,o2):lsGet(K.US,null);
- __ultOpts.forcar=false;
+ __ultOpts.forcar=false;__ultOpts.zerarHisterese=false;
  salvarNuvemMesa(!!opts.forcar);
  return {regime,fund:f,mensal:m,swing:s,opcoes:o,fiis:fi,etfs:et,us};
 }
@@ -1476,15 +1489,64 @@ function renderBenchmarkSvg(hist){
   '</svg></div>';
 }
 
-function exportarRelatorioPdf(periodo){
- const r=gerarRelatorioPeriodo(periodo);
- if(typeof window==='undefined')return r;
- const w=window.open('','_blank','width=860,height=720');
- if(!w){try{window.print()}catch{}return r;}
- w.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório '+E(periodo==='mensal'?'Mensal':'Semanal')+' · Mesa Quant</title><style>body{font-family:Inter,system-ui,sans-serif;padding:28px;color:#0f172a;background:#fff;max-width:780px;margin:0 auto}h1{font-size:18px;margin:0 0 6px}p.sub{color:#475569;font-size:12px;margin:0 0 18px}pre{white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.55;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:16px}@media print{button{display:none}}</style></head><body><h1>Diário de Trader · Relatório '+E(periodo==='mensal'?'Mensal (30d)':'Semanal (7d)')+'</h1><p class="sub">Mesa Quantitativa &amp; Central de Teses · Gerado em '+E(r.dataStr)+'</p><pre>'+E(r.texto)+'</pre><p style="margin-top:14px"><button onclick="window.print()">Salvar em PDF / Imprimir</button></p></body></html>');
+function exportarDossieCarteirasPdf(escopo='todas'){
+ if(typeof window==='undefined')return null;
+ const mens=lsGet(K.MENSAL,null),us=lsGet(K.US,null),fiis=lsGet(K.FIIS,null),etfs=lsGet(K.ETFS,null);
+ const tecs=(lsGet(K.TEC,[])||[]).filter(t=>t&&t.status==='ativa');
+ const reg=lsGet(K.REGIME,null);
+ const dataStr=new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+ const mesRef=mens?.mesRef||us?.mesRef||new Date().toISOString().slice(0,7);
+ const consBr=root.DiarioConsensoBtc?.consenso||{},consUs=root.DiarioConsensoBtc?.consenso_us||{},btcB3=root.DiarioConsensoBtc?.btc||{};
+ const cardAtivo=(p,cur='R$',tipo='br')=>{
+  const tk=String(p.ticker||'').toUpperCase();
+  const px=N(p.precoAtual??p.precoEntrada);
+  const cons=tipo==='us'?consUs[tk]:tipo==='br'?consBr[tk]:null;
+  const alvoCons=cons?.alvoMedio?cur+' '+fmt(cons.alvoMedio,2):null;
+  const upCons=cons?.alvoMedio&&px>0?R(((cons.alvoMedio/px)-1)*100,1):null;
+  const btc=tipo==='br'?btcB3[tk]:null;
+  const ret=N(p.retornoTotalPct??p.retornoPct);
+  const tags=[
+   p.saude5!=null?'Saúde '+fmt(p.saude5,2)+'/5':'',
+   p.fscore!=null?'F-Score '+p.fscore+'/9':'',
+   p.scoreMensal!=null?'Score '+fmt(p.scoreMensal,0)+'/100':'',
+   p.dy!=null?'DY '+fmt(p.dy,1)+'%':'',
+   p.justo>0?'Justo '+cur+' '+fmt(p.justo,2):'',
+   alvoCons?'Consenso '+alvoCons+(upCons!=null?' ('+(upCons>=0?'+':'')+fmt(upCons,0)+'%)':''):'',
+   cons?.epsSurpresaPct!=null?'EPS '+(cons.epsSurpresaPct>=0?'Beat +':'Miss ')+fmt(cons.epsSurpresaPct,1)+'%':'',
+   btc?.volBrl>0?'BTC R$ '+(btc.volBrl>=1e9?fmt(btc.volBrl/1e9,2)+' bi':fmt(btc.volBrl/1e6,0)+' mi'):''
+  ].filter(Boolean);
+  return '<article class="at-card"><div class="at-hd"><div><strong>'+E(tk)+'</strong> <span class="at-emp">'+E(p.empresa||p.nome||'')+'</span><div class="at-sec">'+E(p.setor||p.cat||p.segmento||'')+'</div></div><div class="at-px"><b>'+(px>0?cur+' '+fmt(px,2):'—')+'</b>'+(ret!=null?'<small class="'+(ret>=0?'up':'dn')+'">'+(ret>=0?'+':'')+fmt(ret,2)+'%</small>':'')+'</div></div>'+
+   (tags.length?'<div class="at-tags">'+tags.map(t=>'<span>'+E(t)+'</span>').join('')+'</div>':'')+
+   '<p class="at-exp"><b>Relatório da Tese:</b> '+E(p.explicacao||p.motivo||'Selecionada pelos critérios quantitativos e fundamentalistas da régua institucional.')+'</p></article>';
+ };
+ const secHtml=(titulo,sub,lista,cur,tipo)=>{
+  if(!Array.isArray(lista)||!lista.length)return '';
+  return '<section class="sec"><h2>'+E(titulo)+' <small>('+lista.length+' ativos)</small></h2><p class="sec-sub">'+E(sub)+'</p><div class="at-grid">'+lista.map(p=>cardAtivo(p,cur,tipo)).join('')+'</div></section>';
+ };
+ const swingSec=()=>{
+  if(!tecs.length)return '';
+  return '<section class="sec"><h2>Swing Trade Técnico <small>('+tecs.length+' ativos)</small></h2><p class="sec-sub">Setups ativos com gatilho, stop técnico e alvos em candles fechados.</p><div class="at-grid">'+tecs.map(t=>{
+   const o=t.originais||{};
+   return '<article class="at-card"><div class="at-hd"><div><strong>'+E(t.ticker)+'</strong> <span class="at-emp">'+E(t.empresa||'')+'</span></div><div class="at-px"><b>'+(t.precoAtual?'R$ '+fmt(t.precoAtual,2):'—')+'</b></div></div><div class="at-tags"><span>Gatilho R$ '+fmt(o.entrada,2)+'</span><span>Stop R$ '+fmt(o.stop,2)+'</span>'+(o.alvo1?'<span>Alvo 1 R$ '+fmt(o.alvo1,2)+'</span>':'')+'</div><p class="at-exp"><b>Setup:</b> '+E(t.motivo||t.explicacao||'Setup técnico validado em candles fechados.')+'</p></article>';
+  }).join('')+'</div></section>';
+ };
+ const titulos={todas:'Dossiê Institucional Completo · Todas as Carteiras',mensal:'Carteira Mensal Quant BR (Top 12)',us:'Carteira Ações Americanas (Top 10 · Wall St.)',fiis:'Carteira de Fundos Imobiliários (FIIs)',etfs:'Carteira All Weather (ETFs)',tec:'Carteira Swing Trade Técnico'};
+ let corpo='';
+ if(escopo==='todas'||escopo==='mensal')corpo+=secHtml('1. Carteira Mensal Quant BR (Top 12)','Seleção mensal automática com FCF/Lucro, ROIC − WACC, Pares, Consenso Sell-Side, BTC B3, CVM Releases e Insiders.',mens?.posicoes,'R$','br');
+ if(escopo==='todas'||escopo==='us')corpo+=secHtml('2. Carteira Internacional EUA (Top 10 · NYSE / Nasdaq)','Seleção mensal em USD com WACC 9%, ROIC, Rule of 40, Consenso de Wall Street, EPS Beat/Miss e SEC EDGAR.',us?.posicoes,'US$','us');
+ if(escopo==='todas'||escopo==='fiis')corpo+=secHtml('3. Carteira de Fundos Imobiliários (FIIs)','Seleção de renda imobiliária por DY, P/VP, liquidez e diversificação por segmento.',fiis?.posicoes,'R$','fii');
+ if(escopo==='todas'||escopo==='etfs')corpo+=secHtml('4. Carteira Macro / All Weather (ETFs)','Alocação estrutural em ETFs conforme o regime de mercado atual.',etfs?.posicoes,'R$','etf');
+ if(escopo==='todas'||escopo==='tec')corpo+=swingSec();
+ if(!corpo)corpo='<p>Nenhuma posição encontrada para exportar. Abra a carteira desejada para carregar os ativos primeiro.</p>';
+ const w=window.open('','_blank','width=960,height=800');
+ if(!w){try{window.print()}catch{}return null;}
+ w.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+E(titulos[escopo]||titulos.todas)+' · '+E(mesRef)+'</title><style>*{box-sizing:border-box}body{font-family:Inter,system-ui,-apple-system,sans-serif;padding:28px 34px;color:#0f172a;background:#fff;max-width:920px;margin:0 auto;line-height:1.45}.capa{border-bottom:2px solid #0f172a;padding-bottom:14px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}.kicker{font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#0284c7;text-transform:uppercase;margin:0 0 4px}h1{font-size:21px;margin:0 0 4px}.meta{font-size:12px;color:#475569;margin:0}.reg{font-size:11.5px;background:#f1f5f9;border:1px solid #cbd5e1;padding:6px 10px;border-radius:8px;text-align:right}.sec{margin-bottom:24px;page-break-inside:avoid}.sec h2{font-size:15.5px;margin:0 0 3px;color:#0f172a;border-left:4px solid #0284c7;padding-left:9px}.sec h2 small{font-weight:500;color:#64748b;font-size:12px}.sec-sub{font-size:12px;color:#475569;margin:0 0 12px 13px}.at-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.at-card{border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;background:#f8fafc;page-break-inside:avoid}.at-hd{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.at-hd strong{font-size:14px;color:#0f172a}.at-emp{font-size:11.5px;color:#334155}.at-sec{font-size:10.5px;color:#64748b}.at-px{text-align:right;white-space:nowrap}.at-px b{font-size:13px;display:block}.at-px small{font-size:11px;font-weight:700}.up{color:#059669}.dn{color:#dc2626}.at-tags{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.at-tags span{font-size:10px;padding:2px 6px;border-radius:99px;background:#e2e8f0;color:#1e293b;font-weight:600}.at-exp{font-size:11.5px;color:#1e293b;margin:6px 0 0}.foot{margin-top:24px;padding-top:10px;border-top:1px solid #cbd5e1;font-size:10.5px;color:#64748b;display:flex;justify-content:space-between}.no-print{margin-bottom:16px}@media print{.no-print{display:none}body{padding:10px 14px}@page{margin:12mm}}</style></head><body><div class="no-print"><button onclick="window.print()" style="padding:8px 14px;border-radius:8px;border:0;background:#0f172a;color:#fff;font-weight:600;cursor:pointer">Salvar como PDF / Imprimir</button></div><header class="capa"><div><p class="kicker">DIÁRIO DE TRADER · RESEARCH INSTITUCIONAL ('+E(MODELO_VER)+')</p><h1>'+E(titulos[escopo]||titulos.todas)+'</h1><p class="meta">Competência '+E(mesRef)+' · Gerado em '+E(dataStr)+' · Rebalanceamento mensal automático</p></div>'+(reg?'<div class="reg"><b>Regime: '+E(reg.rotulo)+'</b><div>'+fmt(reg.pctAcimaMM200,0)+'% acima MM200</div></div>':'')+'</header>'+corpo+'<footer class="foot"><span>Diário de Trader · Mesa Quantitativa &amp; Equity Research</span><span>Material analítico educacional / simulado — não constitui oferta ou recomendação individualizada.</span></footer></body></html>');
  w.document.close();
- try{setTimeout(()=>{w.focus();w.print()},250)}catch{}
- return r;
+ try{setTimeout(()=>{w.focus();w.print()},300)}catch{}
+ return true;
+}
+function exportarRelatorioPdf(periodo){
+ return exportarDossieCarteirasPdf('todas');
 }
 
 /* ---------- v1150: CRUZAMENTO CARTEIRA REAL, SIMULADOR DE APORTE E HISTÓRICO AUDITÁVEL ---------- */
@@ -1783,7 +1845,11 @@ function renderCentralTeses(manualHtml){
   '<header class="rtq-head"><div><p class="rtq-kicker">MESA QUANTITATIVA MULTIATIVO &amp; CENTRAL DE TESES · SIMULADO</p><h2>Ações BR, EUA, FIIs, ETFs, Swing Trade e Opções</h2><p class="rtq-sub">Seleção determinística por código (1 ação por empresa · Saúde 0–5 · Piotroski · Magic Formula · All Weather · Grade Profit) · PC + celular.</p>'+
   (regime?'<div class="rtq-regime-bar"><span class="rtq-pill '+regCls+'">Regime: '+E(regime.rotulo)+'</span><small>'+E(fmt(regime.pctAcimaMM200,0)+'% acima MM200 · '+regime.regra)+'</small></div>':'')+
   '</div>'+
-  '<div class="rtq-hacts">'+(sub!=='geral'?'<button type="button" class="btn s" data-rtq-sub="geral">← Visão Geral</button>':'')+'<button type="button" class="btn s" data-rtq-rebal="1">Atualizar / Rebalancear</button><button type="button" class="btn s" data-eb-open="fibo">Estratégias</button></div></header>'+
+  '<div class="rtq-hacts">'+(sub!=='geral'?'<button type="button" class="btn s" data-rtq-sub="geral">← Visão Geral</button>':'')+
+  '<button type="button" class="btn s" data-rtq-dossie-pdf="todas" title="Gera Dossiê PDF Unificado de todas as carteiras com relatório de cada ativo">📄 Dossiê PDF</button>'+
+  (['mensal','us','fiis','etfs','tec'].includes(sub)?'<button type="button" class="btn s" data-rtq-dossie-pdf="'+E(sub)+'" title="Gera PDF apenas desta carteira">PDF desta</button>':'')+
+  '<button type="button" class="btn s" data-rtq-rebal="1" title="Rebalanceamento mensal é automático; clique aqui para recalcular do zero agora">⚖️ Rebalancear</button>'+
+  '<button type="button" class="btn s" data-eb-open="fibo">Estratégias</button></div></header>'+
   (__rebalMsg&&Date.now()-__rebalMsg.ts<45000?'<div role="status" style="margin:0 0 10px;padding:8px 12px;border-radius:10px;background:rgba(16,185,129,.14);border:1px solid rgba(16,185,129,.4);color:#10b981;font-size:12.5px;font-weight:600">'+E(__rebalMsg.txt)+'</div>':'')+
   '<div class="rtq-tabs" role="tablist" aria-label="Sub-abas da Central de Teses">'+nav.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</div>';
 
@@ -2533,9 +2599,13 @@ if(typeof document!=='undefined'){
   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
  });
  document.addEventListener('click',e=>{
-  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt]');
+  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt]');
   if(!el)return;
   e.preventDefault();
+  if(el.dataset.rtqDossiePdf){
+   exportarDossieCarteirasPdf(el.dataset.rtqDossiePdf);
+   return;
+  }
   if(el.dataset.rtqPubFmt){
    const cfg=getPubConfig();
    cfg.formato=el.dataset.rtqPubFmt==='stories'?'stories':'feed';
@@ -2626,9 +2696,9 @@ if(typeof document!=='undefined'){
     if(typeof root.DiarioAnalisesPlus?.aplicaProfit==='function')root.DiarioAnalisesPlus.aplicaProfit();
     const usRows=root.DiarioAnalisesPlus?.estadoUS?.()?.rows||__ultOpts?.us||null;
     let resM=null,resUS=null;
-    if(Array.isArray(usRows)&&usRows.length)resUS=rebalancearCarteiraUS(usRows,{forcar:true});
+    if(Array.isArray(usRows)&&usRows.length)resUS=rebalancearCarteiraUS(usRows,{forcar:true,zerarHisterese:true});
     if(!somenteUS&&__ultRows&&__ultRows.length){
-     resM=syncMesaQuant(__ultRows,{market:'BR',forcar:true,us:usRows||undefined});
+     resM=syncMesaQuant(__ultRows,{market:'BR',forcar:true,zerarHisterese:true,us:usRows||undefined});
     }
     const ent=resM?.mensal?.rebalanceamentos?.[0]?.entradas?.length||0;
     const nBr=resM?.mensal?.posicoes?.length??(lsGet(K.MENSAL,null)?.posicoes?.length||0);

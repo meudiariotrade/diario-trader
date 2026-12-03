@@ -142,6 +142,8 @@ function aplicarSinaisExternosRanking(box){
    const u=c.alvoMedio&&r.preco>0?((c.alvoMedio/r.preco)-1)*100:null;
    if(u!=null&&u>=15&&(c.recChave==='strong_buy'||c.recChave==='buy'))ext+=0.10;
    else if(c.recChave==='sell'||c.recChave==='strong_sell'||(u!=null&&u<=-10))ext-=0.15;
+   if(c.epsSurpresaPct!=null){if(c.epsSurpresaPct>=5)ext+=0.06;else if(c.epsSurpresaPct<=-5)ext-=0.08;}
+   if(c.rev30dPct!=null){if(c.rev30dPct>=5)ext+=0.08;else if(c.rev30dPct<=-5)ext-=0.10;}
   }
   const b=btcMap?.[r.ticker];
   if(b&&b.volBrl>0&&r.cap>0){
