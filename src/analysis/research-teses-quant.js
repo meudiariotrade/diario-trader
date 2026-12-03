@@ -567,13 +567,19 @@ function avaliarQuantAcao(r,opts={}){
  const sMom=clamp(50+(mom??0)*0.7+(mm200!==null&&mm200>0?8:0),0,100);
  const penSetor=prof?Number(prof.penalidadeScore||0):0;
  const penTrap=reguaDura?.valueTrap?.risco==='alto'?-15:reguaDura?.valueTrap?.risco==='moderado'?-5:0;
- const ajCaixa=qualidadeCaixa==='alta'?2:qualidadeCaixa==='baixa'?-4:0;
+ /* v1232: Régua institucional nas Carteiras Quant — FCF/Lucro, Criação de Valor (ROIC − WACC) e Desconto vs Pares */
+ const ajCaixa=qualidadeCaixa==='alta'?3:qualidadeCaixa==='baixa'?-7:0;
+ const waccRef=r?.porte==='Large'?13:r?.porte==='Mid'?14:15;
+ const spreadRoic=!banco&&roic!==null?roic-waccRef:null;
+ const ajRoicWacc=spreadRoic!==null?(spreadRoic>=3?4:spreadRoic<-2?-6:0):0;
+ const dRelSetor=N(r?.descontoEVSetorPct??r?.descontoPLSetorPct);
+ const ajComps=dRelSetor!==null?(dRelSetor<=-15?4:(dRelSetor>=35&&!(roe!==null&&roe>=18)?-3:0)):0;
  const ajBal=balancoDefasado?-2:0;
  const ajRs=rsIndicePct!==null?(rsIndicePct>=8?2:rsIndicePct<=-12?-2:0):0;
  const tkUp=String(r?.ticker||'').toUpperCase();
  const insCvm=opts?.insidersCache?.porTicker?.[tkUp]??root.DiarioInsidersCache?.porTicker?.[tkUp]??null;
  const ajIns=insCvm?(insCvm.liquido>=1e6?3:insCvm.liquido<=-2e6?-3:0):0;
- const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap+ajCaixa+ajBal+ajRs+ajIns,0,100),1);
+ const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap+ajCaixa+ajRoicWacc+ajComps+ajBal+ajRs+ajIns,0,100),1);
 
  // 5. Justificativa objetiva em 1 linha (zero adjetivo sem número)
  const tags=[];
@@ -586,9 +592,12 @@ function avaliarQuantAcao(r,opts={}){
  if(peg!==null&&peg>0&&peg<2.5)tags.push('PEG '+fmt(peg,2));
  if(margem!==null&&margem>0)tags.push('Margem +'+fmt(margem,0)+'%');
  if(dy!==null&&dy>=5)tags.push('DY '+fmt(dy,1)+'%');
+ if(spreadRoic!==null&&spreadRoic>=3)tags.push('ROIC>WACC');
+ else if(spreadRoic!==null&&spreadRoic<-2)tags.push('ROIC<WACC');
+ if(dRelSetor!==null&&dRelSetor<=-15)tags.push('Desconto vs pares');
  if(insCvm&&insCvm.liquido>=1e6)tags.push('Insider compra (CVM)');
  else if(insCvm&&insCvm.liquido<=-2e6)tags.push('Insider venda (CVM)');
- if(qualidadeCaixa==='baixa')tags.push('Accrual elevado');
+ if(qualidadeCaixa==='baixa')tags.push('Alerta FCF/Lucro');
  if(balancoDefasado)tags.push('Balanço >120d');
  if(rsIndicePct!==null&&rsIndicePct>=5)tags.push('RS +'+fmt(rsIndicePct,0)+'%');
  if(prof&&prof.riscoNivel>=3)tags.push(prof.riscoRotulo);

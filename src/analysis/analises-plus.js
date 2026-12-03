@@ -66,13 +66,24 @@ function enrich(raw,X){const CR=X?.crescimento||{};
   const gordon=vd?vd.gordonDin:(dpa?dpa*1.04/(.14-.04):null);
   const semDivVal=prof&&(prof.id==='varejo_consumo_ciclico'||prof.id==='construcao_aereas_educacao'||prof.id==='tech_software');
   const met=semDivVal?[graham].filter(x=>x!=null):prof?.id==='commodities_ciclicas'?[graham,bazin].filter(x=>x!=null):[graham,bazin,gordon].filter(x=>x!=null);
-  const justo=vd?vd.justo:(met.length?met.reduce((a,b)=>a+b,0)/met.length:null);
+  let justo=vd?vd.justo:(met.length?met.reduce((a,b)=>a+b,0)/met.length:null);
+  /* v1232: Valuation setorial de meio de ciclo (EV/EBITDA 5,0x) para Commodities/Cíclicas — evita distorção de pico de ciclo */
+  const evEb=N(r.ev_ebitda),dlEb=N(r.div_liq_ebitda??r.divida_liquida_ebitda);
+  if(prof?.id==='commodities_ciclicas'&&cap>0&&preco>0&&evEb>0){
+   const ac=cap/preco;
+   const dlEst=(dlEb!=null&&evEb!==dlEb)?(cap*dlEb)/(evEb-dlEb):0;
+   const dlOk=Number.isFinite(dlEst)&&Math.abs(dlEst)<cap*3?dlEst:0;
+   const ebEst=(cap+dlOk)/evEb;
+   const eqCyc=ebEst*5.0-dlOk;
+   const cycJusto=eqCyc>0&&ac>0?eqCyc/ac:null;
+   if(cycJusto>0)justo=justo>0?(justo*0.35+cycJusto*0.65):cycJusto;
+  }
   let proprio=null;try{proprio=SI?.valuationBR?.(r,{yieldAceitavel:.07})?.methods?.proprio??null}catch{}
   return {raw:r,ticker:String(r.ticker).toUpperCase(),empresa:r.empresa||r.company_name||'',setor:r.setor||r.sector||'Outros',segmento:r.segmento||'',
    setorPerfil:prof,preco,pl,pvp,dy,cap,liquidez:liq,lpa,vpa,dpa,graham,bazin,gordon,justo,proprio,
    justifiedPB:vd?.justifiedPB??null,precoJustoPB:vd?.precoJustoPB??null,keNominalPct:vd?.keNominalPct??null,valDin:vd,
-   ev_ebitda:N(r.ev_ebitda),payout:N(r.payout_implicito),
-   roe:N(r.roe),roic:N(r.roic),margem_liquida:N(r.margem_liquida),fcf_yield:N(r.fcf_yield),div_liq_ebitda:N(r.div_liq_ebitda??r.divida_liquida_ebitda),
+   ev_ebitda:evEb,payout:N(r.payout_implicito),
+   roe:N(r.roe),roic:N(r.roic),margem_liquida:N(r.margem_liquida),fcf_yield:N(r.fcf_yield),div_liq_ebitda:dlEb,
    momentum:N(r.momentum_12_1),mm200:N(r.dist_mm200_pct),rsi:N(r.rsi_14),peg:N(r.peg_ratio),balanco:r.data_competencia_balanco||r.fundamentais_em||'',porte:porte(cap),
    giro:cap>0&&liq!=null?liq/cap:null,...(()=>{const c=CR[String(r.ticker).toUpperCase()];if(!c)return {};
    const pegC=pl>0&&c.cagr3>0&&!c.prejuizo4&&c.atualizado?pl/c.cagr3:null;return {g1:c.g1,cagr3:c.cagr3,pegC}})()};
@@ -92,13 +103,24 @@ function enrich(raw,X){const CR=X?.crescimento||{};
  for(const[s,l]of Object.entries(porSetor)){
   medPL[s]=median(l.map(r=>r.pl>0?r.pl:null));
   medEV[s]=median(l.map(r=>r.ev_ebitda>0?r.ev_ebitda:null));
-  /* v1182/v1185: Nota relativa e múltiplo relativo frente aos pares do mesmo setor. */
-  const comNota=l.filter(r=>r.nota!=null).sort((a,b)=>a.nota-b.nota);
-  comNota.forEach((r,i)=>{r.notaSetor=comNota.length>1?(i/(comNota.length-1))*4:r.nota});
   l.forEach(r=>{
    r.descontoPLSetorPct=r.pl>0&&medPL[s]>0?+(((r.pl/medPL[s])-1)*100).toFixed(1):null;
    r.descontoEVSetorPct=r.ev_ebitda>0&&medEV[s]>0?+(((r.ev_ebitda/medEV[s])-1)*100).toFixed(1):null;
+   /* v1232: Ajuste institucional na Nota Raio-X (Qualidade FCF/Lucro, Spread ROIC-WACC e Desconto relativo vs pares) */
+   if(r.nota!=null){
+    let adj=0;
+    const isB=r.setorPerfil?.id==='bancos'||/banc|financ|segur/i.test(String(r.setor||''));
+    const ey=r.pl>0?100/r.pl:null;
+    const conv=r.fcf_yield!=null&&ey>0?(r.fcf_yield/ey)*100:null;
+    if(conv!=null){if(conv>=75)adj+=0.10;else if(conv<40)adj-=0.28;}
+    if(!isB&&r.roic!=null){const wRef=r.porte==='Large'?13:r.porte==='Mid'?14:15;if(r.roic>=wRef+3)adj+=0.18;else if(r.roic<wRef-2)adj-=0.25;}
+    const dRel=r.descontoEVSetorPct??r.descontoPLSetorPct;
+    if(dRel!=null){if(dRel<=-15)adj+=0.15;else if(dRel>=35&&!(r.roe>=18))adj-=0.12;}
+    r.nota=Math.max(0,Math.min(4,+(r.nota+adj).toFixed(2)));
+   }
   });
+  const comNota=l.filter(r=>r.nota!=null).sort((a,b)=>a.nota-b.nota);
+  comNota.forEach((r,i)=>{r.notaSetor=comNota.length>1?(i/(comNota.length-1))*4:r.nota});
  }
  return {rows,porSetor,medPL,medEV,map:new Map(rows.map(r=>[r.ticker,r]))};
 }
