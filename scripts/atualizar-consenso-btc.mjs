@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'dados-publicos', 'consenso-btc.json');
-const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
 const B3_LIQUIDAS = [
   'PETR4', 'VALE3', 'ITUB4', 'BBDC4', 'BBAS3', 'WEGE3', 'ABEV3', 'RENT3', 'SUZB3', 'PRIO3',
@@ -30,31 +30,42 @@ const num = (v) => {
 
 /* ---------- 1. Yahoo Finance Cookie/Crumb + quoteSummary ---------- */
 async function obterYahooCrumb() {
-  try {
-    const r1 = await fetch('https://fc.yahoo.com', { headers: { 'User-Agent': UA }, redirect: 'manual', signal: AbortSignal.timeout(12000) });
-    const setCookie = r1.headers.getSetCookie ? r1.headers.getSetCookie() : [r1.headers.get('set-cookie') || ''];
-    const cookie = setCookie.map((c) => String(c).split(';')[0]).filter(Boolean).join('; ');
-    const r2 = await fetch('https://query2.finance.yahoo.com/v1/test/getcrumb', {
-      headers: { 'User-Agent': UA, Cookie: cookie },
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!r2.ok) return { cookie: '', crumb: '' };
-    const crumb = (await r2.text()).trim();
-    return { cookie, crumb };
-  } catch {
-    return { cookie: '', crumb: '' };
+  for (const host of ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']) {
+    try {
+      const r1 = await fetch('https://fc.yahoo.com', { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(12000) });
+      const setCookie = r1.headers.getSetCookie ? r1.headers.getSetCookie() : [r1.headers.get('set-cookie') || ''];
+      const cookie = setCookie.map((c) => String(c).split(';')[0]).filter(Boolean).join('; ');
+      await r1.text().catch(() => '');
+      const r2 = await fetch(`https://${host}/v1/test/getcrumb`, {
+        headers: { 'User-Agent': UA, Cookie: cookie },
+        signal: AbortSignal.timeout(12000),
+      });
+      const crumb = (await r2.text()).trim();
+      if (r2.ok && crumb && !crumb.includes('<')) {
+        console.log(`Yahoo crumb OK via ${host} (cookie=${cookie ? 'sim' : 'nao'})`);
+        return { cookie, crumb, host };
+      }
+      console.warn(`Yahoo crumb falhou via ${host}: HTTP ${r2.status} (${crumb.slice(0, 80)})`);
+    } catch (e) {
+      console.warn(`Yahoo crumb erro via ${host}:`, e?.message || e);
+    }
   }
+  return { cookie: '', crumb: '', host: 'query2.finance.yahoo.com' };
 }
 
 async function coletarConsensoYahoo(tickers, auth) {
   const out = {};
   if (!auth.crumb) return out;
+  let falhas = 0;
   for (const tk of tickers) {
     try {
       const sym = `${tk}.SA`;
       const url = `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(sym)}?modules=financialData,defaultKeyStatistics&crumb=${encodeURIComponent(auth.crumb)}`;
       const r = await fetch(url, { headers: { 'User-Agent': UA, Cookie: auth.cookie }, signal: AbortSignal.timeout(12000) });
-      if (!r.ok) continue;
+      if (!r.ok) {
+        if (falhas++ < 3) console.warn(`Yahoo ${sym}: HTTP ${r.status}`);
+        continue;
+      }
       const j = await r.json();
       const res = j?.quoteSummary?.result?.[0];
       if (!res) continue;
@@ -82,8 +93,10 @@ async function coletarConsensoYahoo(tickers, auth) {
           recNota: recNota != null ? +recNota.toFixed(2) : null,
         };
       }
-    } catch {}
-    await new Promise((r) => setTimeout(r, 120));
+    } catch (e) {
+      if (falhas++ < 3) console.warn(`Yahoo ${tk} erro:`, e?.message || e);
+    }
+    await new Promise((r) => setTimeout(r, 150));
   }
   return out;
 }
@@ -93,31 +106,56 @@ async function coletarBtcB3() {
   const out = {};
   let dataRef = null;
   const hoje = new Date();
-  for (let d = 1; d <= 7; d++) {
+  for (let d = 1; d <= 10; d++) {
     const dt = new Date(hoje.getTime() - d * 86400000);
     if (dt.getUTCDay() === 0 || dt.getUTCDay() === 6) continue;
     const iso = dt.toISOString().slice(0, 10);
     try {
       const reqUrl = `https://arquivos.b3.com.br/api/download/requestname?fileName=LendingOpenPositionFile&date=${iso}`;
-      const r1 = await fetch(reqUrl, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
-      if (!r1.ok) continue;
+      const r1 = await fetch(reqUrl, {
+        headers: { 'User-Agent': UA, Accept: 'application/json', Referer: 'https://arquivos.b3.com.br/' },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!r1.ok) {
+        console.warn(`B3 BTC ${iso} requestname HTTP ${r1.status}`);
+        continue;
+      }
       const j1 = await r1.json();
-      if (!j1?.token) continue;
+      if (!j1?.token) {
+        console.warn(`B3 BTC ${iso} sem token:`, JSON.stringify(j1).slice(0, 120));
+        continue;
+      }
       const r2 = await fetch(`https://arquivos.b3.com.br/api/download/?token=${encodeURIComponent(j1.token)}`, {
-        headers: { 'User-Agent': UA },
+        headers: { 'User-Agent': UA, Referer: 'https://arquivos.b3.com.br/' },
         signal: AbortSignal.timeout(25000),
       });
-      if (!r2.ok) continue;
+      if (!r2.ok) {
+        console.warn(`B3 BTC ${iso} download HTTP ${r2.status}`);
+        continue;
+      }
       const csv = await r2.text();
-      const lines = csv.replace(/^\uFEFF/, '').replace(/\r/g, '').split('\n').filter(Boolean);
-      if (lines.length < 5) continue;
-      const sep = lines[0].includes(';') ? ';' : ',';
-      const hdr = lines[0].split(sep).map((x) => x.trim().toLowerCase());
+      const lines = csv.replace(/^\uFEFF/, '').replace(/\r/g, '').split('\n').filter((l) => l.trim());
+      if (lines.length < 5) {
+        console.warn(`B3 BTC ${iso} CSV curto (${lines.length} linhas)`);
+        continue;
+      }
+      let hdrIdx = -1, sep = ';', hdr = [];
+      for (let k = 0; k < Math.min(5, lines.length); k++) {
+        const s = lines[k].includes(';') ? ';' : ',';
+        const cols = lines[k].split(s).map((x) => x.trim().toLowerCase());
+        if (cols.some((x) => x === 'tckrsymb' || x.includes('ticker') || x.includes('papel'))) {
+          hdrIdx = k; sep = s; hdr = cols; break;
+        }
+      }
+      if (hdrIdx < 0) {
+        console.warn(`B3 BTC ${iso} cabecalho nao reconhecido:`, lines[0].slice(0, 140));
+        continue;
+      }
       const iTk = hdr.findIndex((x) => x === 'tckrsymb' || x.includes('ticker') || x.includes('papel'));
       const iQtd = hdr.findIndex((x) => x === 'balqty' || x.includes('qtd') || x.includes('quantity'));
       const iVol = hdr.findIndex((x) => x === 'balval' || x.includes('val') || x.includes('volume'));
       if (iTk < 0 || iQtd < 0) continue;
-      for (let i = 1; i < lines.length; i++) {
+      for (let i = hdrIdx + 1; i < lines.length; i++) {
         const f = lines[i].split(sep);
         const tk = String(f[iTk] || '').trim().toUpperCase();
         if (!/^[A-Z]{4}\d{1,2}$/.test(tk)) continue;
@@ -131,9 +169,12 @@ async function coletarBtcB3() {
       }
       if (Object.keys(out).length >= 30) {
         dataRef = iso;
+        console.log(`B3 BTC OK (${iso}): ${Object.keys(out).length} ativos`);
         break;
       }
-    } catch {}
+    } catch (e) {
+      console.warn(`B3 BTC ${iso} erro:`, e?.message || e);
+    }
   }
   return { dataRef, itens: out };
 }
