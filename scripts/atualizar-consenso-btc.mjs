@@ -114,83 +114,89 @@ async function coletarConsensoTradingView(tickers) {
   return out;
 }
 
-/* ---------- 2. B3 Aluguel de Ações / Posições em Aberto (BTC) ---------- */
-async function baixarCsvB3(fileName, iso) {
-  const reqUrl = `https://arquivos.b3.com.br/api/download/requestname?fileName=${encodeURIComponent(fileName)}&date=${iso}`;
-  const r1 = await fetch(reqUrl, {
-    headers: { 'User-Agent': UA, Accept: 'application/json', Referer: 'https://arquivos.b3.com.br/' },
-    signal: AbortSignal.timeout(15000),
+/* ---------- 2. B3 BDI Oficial: Empréstimo de Ativos / Posições em Aberto (BTB/BTC) ---------- */
+async function bdiPost(tabela, iso, page = 1, pageSize = 1000) {
+  const url = `https://arquivos.b3.com.br/bdi/table/${tabela}/${iso}/${iso}/${page}/${pageSize}`;
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'User-Agent': UA,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Origin: 'https://arquivos.b3.com.br',
+      Referer: 'https://arquivos.b3.com.br/bdi/tabelas',
+    },
+    body: '{}',
+    signal: AbortSignal.timeout(20000),
   });
-  if (!r1.ok) return { ok: false, status: r1.status };
-  const j1 = await r1.json();
-  if (!j1?.token) return { ok: false, status: 204 };
-  const r2 = await fetch(`https://arquivos.b3.com.br/api/download/?token=${encodeURIComponent(j1.token)}`, {
-    headers: { 'User-Agent': UA, Referer: 'https://arquivos.b3.com.br/' },
-    signal: AbortSignal.timeout(25000),
-  });
-  if (!r2.ok) return { ok: false, status: r2.status };
-  const buf = await r2.arrayBuffer();
-  const csv = new TextDecoder('latin1').decode(buf);
-  return { ok: true, csv };
+  if (!r.ok) return { ok: false, status: r.status };
+  const j = await r.json();
+  return { ok: true, data: j };
+}
+
+function parseBrNum(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  const s = String(v ?? '').trim();
+  if (!s) return 0;
+  if (s.includes(',')) return Number(s.replace(/\./g, '').replace(',', '.')) || 0;
+  return Number(s) || 0;
 }
 
 async function coletarBtcB3() {
   const out = {};
   let dataRef = null;
   const hoje = new Date();
-  const nomes = ['LendingOpenPosition', 'LoanBalance', 'LendingOpenPositionFile'];
   for (let d = 1; d <= 10; d++) {
     const dt = new Date(hoje.getTime() - d * 86400000);
     if (dt.getUTCDay() === 0 || dt.getUTCDay() === 6) continue;
     const iso = dt.toISOString().slice(0, 10);
-    for (const fileName of nomes) {
-      try {
-        const res = await baixarCsvB3(fileName, iso);
-        if (!res.ok) {
-          if (d <= 2) console.warn(`B3 ${fileName} ${iso}: HTTP ${res.status}`);
-          continue;
-        }
-        const lines = res.csv.replace(/^\uFEFF/, '').replace(/\r/g, '').split('\n').filter((l) => l.trim());
-        if (lines.length < 5) continue;
-        let hdrIdx = -1, sep = ';', hdr = [];
-        for (let k = 0; k < Math.min(6, lines.length); k++) {
-          const s = lines[k].includes(';') ? ';' : ',';
-          const cols = lines[k].split(s).map((x) => x.trim().toLowerCase());
-          if (cols.some((x) => x === 'tckrsymb' || x.includes('ticker') || x.includes('papel') || x === 'asst')) {
-            hdrIdx = k; sep = s; hdr = cols; break;
-          }
-        }
-        if (hdrIdx < 0) {
-          console.warn(`B3 ${fileName} ${iso} cabecalho:`, lines[0].slice(0, 120));
-          continue;
-        }
-        const iTk = hdr.findIndex((x) => x === 'tckrsymb' || x.includes('ticker') || x.includes('papel'));
-        const iQtd = hdr.findIndex((x) => x === 'balqty' || x.includes('qtd') || x.includes('quantity') || x.includes('qty'));
-        const iVol = hdr.findIndex((x) => x === 'balval' || x.includes('val') || x.includes('volume'));
-        if (iTk < 0 || iQtd < 0) {
-          console.warn(`B3 ${fileName} ${iso} cols:`, hdr.join(','));
-          continue;
-        }
-        for (let i = hdrIdx + 1; i < lines.length; i++) {
-          const f = lines[i].split(sep);
-          const tk = String(f[iTk] || '').trim().toUpperCase();
-          if (!/^[A-Z]{4}\d{1,2}$/.test(tk)) continue;
-          const qtd = Number(String(f[iQtd] || '0').replace(/\./g, '').replace(',', '.'));
-          const vol = iVol >= 0 ? Number(String(f[iVol] || '0').replace(/\./g, '').replace(',', '.')) : 0;
-          if (!(qtd > 0)) continue;
-          const cur = out[tk] || { qtd: 0, volBrl: 0 };
-          cur.qtd += qtd;
-          cur.volBrl += Number.isFinite(vol) ? vol : 0;
-          out[tk] = cur;
-        }
-        if (Object.keys(out).length >= 30) {
-          dataRef = iso;
-          console.log(`B3 BTC OK (${fileName} · ${iso}): ${Object.keys(out).length} ativos`);
-          return { dataRef, itens: out };
-        }
-      } catch (e) {
-        if (d <= 2) console.warn(`B3 ${fileName} ${iso} erro:`, e?.message || e);
+    try {
+      const p1 = await bdiPost('BTBLendingOpenPosition', iso, 1, 1000);
+      if (!p1.ok) {
+        if (d <= 3) console.warn(`B3 BDI BTBLendingOpenPosition ${iso}: HTTP ${p1.status}`);
+        continue;
       }
+      const root = p1.data?.table || p1.data;
+      const cols = (root?.columns || []).map((c) => String(c?.name ?? c?.friendlyName ?? c ?? '').toLowerCase());
+      const rows1 = root?.values || root?.rows || [];
+      if (!rows1.length) {
+        if (d <= 3) console.warn(`B3 BDI ${iso}: 0 linhas (keys=${Object.keys(p1.data || {}).join(',')})`);
+        continue;
+      }
+      const iTk = cols.findIndex((x) => x.includes('tckrsymb') || x.includes('ticker') || x.includes('codigo') || x.includes('ativo') || x === 'symbol' || x === 'asset');
+      const iQtd = cols.findIndex((x) => x.includes('balqty') || x.includes('qtd') || x.includes('quant') || x.includes('qty'));
+      const iVol = cols.findIndex((x) => x.includes('balval') || x.includes('vol') || x.includes('val') || x.includes('saldo'));
+      const totalPages = Math.min(10, Number(root?.pageCount || p1.data?.pageCount || 1));
+      const allRows = [...rows1];
+      for (let pg = 2; pg <= totalPages; pg++) {
+        const pn = await bdiPost('BTBLendingOpenPosition', iso, pg, 1000);
+        if (pn.ok) {
+          const rN = (pn.data?.table || pn.data)?.values || (pn.data?.table || pn.data)?.rows || [];
+          allRows.push(...rN);
+        }
+      }
+      if (iTk < 0 || iQtd < 0) {
+        console.warn(`B3 BDI ${iso} colunas nao mapeadas: ${cols.join(' | ')} (amostra=${JSON.stringify(rows1[0]).slice(0, 140)})`);
+        continue;
+      }
+      for (const row of allRows) {
+        const tk = String(Array.isArray(row) ? row[iTk] : row?.[cols[iTk]] || '').trim().toUpperCase();
+        if (!/^[A-Z]{4}\d{1,2}$/.test(tk)) continue;
+        const qtd = parseBrNum(Array.isArray(row) ? row[iQtd] : row?.[cols[iQtd]]);
+        const vol = iVol >= 0 ? parseBrNum(Array.isArray(row) ? row[iVol] : row?.[cols[iVol]]) : 0;
+        if (!(qtd > 0)) continue;
+        const cur = out[tk] || { qtd: 0, volBrl: 0 };
+        cur.qtd += qtd;
+        cur.volBrl += vol;
+        out[tk] = cur;
+      }
+      if (Object.keys(out).length >= 30) {
+        dataRef = iso;
+        console.log(`B3 BDI BTC OK (${iso}, ${totalPages}p): ${Object.keys(out).length} ativos`);
+        return { dataRef, itens: out };
+      }
+    } catch (e) {
+      if (d <= 3) console.warn(`B3 BDI ${iso} erro:`, e?.message || e);
     }
   }
   return { dataRef, itens: out };
