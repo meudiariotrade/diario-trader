@@ -110,7 +110,86 @@ async function coletarConsensoTradingView(tickers) {
       console.warn('TradingView scan erro:', e?.message || e);
     }
   }
-  console.log(`TradingView Consenso OK: ${Object.keys(out).length} ativos`);
+  console.log(`TradingView Consenso BR OK: ${Object.keys(out).length} ativos`);
+  return out;
+}
+
+/* ---------- 1B. TradingView Scanner EUA: Consenso de Wall Street (Top 250 US por Market Cap) ---------- */
+async function coletarConsensoUsTradingView() {
+  const out = {};
+  const cols = [
+    'name',
+    'price_target_1y',
+    'price_target_average',
+    'price_target_low',
+    'price_target_high',
+    'recommendation_mark',
+    'price_earnings_forward_fy',
+    'earnings_per_share_diluted_yoy_growth_ttm',
+    'total_revenue_yoy_growth_ttm',
+    'close',
+  ];
+  try {
+    const r = await fetch('https://scanner.tradingview.com/america/scan', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': UA,
+        Origin: 'https://www.tradingview.com',
+        Referer: 'https://www.tradingview.com/',
+      },
+      body: JSON.stringify({
+        filter: [
+          { left: 'type', operation: 'equal', right: 'stock' },
+          { left: 'exchange', operation: 'in_range', right: ['NYSE', 'NASDAQ'] },
+          { left: 'market_cap_basic', operation: 'greater', right: 15000000000 },
+        ],
+        columns: cols,
+        sort: { sortBy: 'market_cap_basic', sortOrder: 'desc' },
+        range: [0, 260],
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!r.ok) {
+      const txt = await r.text().catch(() => '');
+      console.warn(`TradingView US scan HTTP ${r.status}: ${txt.slice(0, 140)}`);
+      return out;
+    }
+    const j = await r.json();
+    for (const item of j?.data || []) {
+      const d = item.d || [];
+      const tk = String(d[0] || String(item.s || '').split(':').pop() || '').toUpperCase();
+      if (!tk || out[tk]) continue;
+      const alvo1y = num(d[1]);
+      const alvoAvg = num(d[2]);
+      const alvoMedio = alvoAvg ?? alvo1y;
+      const alvoMin = num(d[3]);
+      const alvoMax = num(d[4]);
+      const recNota = num(d[5]);
+      const forwardPE = num(d[6]);
+      const crescLucro = num(d[7]);
+      const crescRec = num(d[8]);
+      const close = num(d[9]);
+      const recChave = recChavePorNota(recNota);
+      if (alvoMedio != null || forwardPE != null || recChave) {
+        out[tk] = {
+          alvoMedio: alvoMedio != null && alvoMedio > 0 ? +alvoMedio.toFixed(2) : null,
+          alvoMin: alvoMin != null && alvoMin > 0 ? +alvoMin.toFixed(2) : null,
+          alvoMax: alvoMax != null && alvoMax > 0 ? +alvoMax.toFixed(2) : null,
+          forwardPE: forwardPE != null && forwardPE > 0 && forwardPE < 150 ? +forwardPE.toFixed(1) : null,
+          crescLucroPct: crescLucro != null ? +crescLucro.toFixed(1) : null,
+          crescRecPct: crescRec != null ? +crescRec.toFixed(1) : null,
+          close: close != null && close > 0 ? +close.toFixed(2) : null,
+          recChave,
+          recNota: recNota != null ? +recNota.toFixed(2) : null,
+          fonte: 'Wall St. / TradingView',
+        };
+      }
+    }
+  } catch (e) {
+    console.warn('TradingView US scan erro:', e?.message || e);
+  }
+  console.log(`TradingView Consenso US OK: ${Object.keys(out).length} ativos`);
   return out;
 }
 
@@ -206,27 +285,31 @@ async function main() {
   let anterior = null;
   try { anterior = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch {}
 
-  const [consenso, btc] = await Promise.all([
+  const [consenso, consensoUs, btc] = await Promise.all([
     coletarConsensoTradingView(B3_LIQUIDAS),
+    coletarConsensoUsTradingView(),
     coletarBtcB3(),
   ]);
 
   const consFinal = Object.keys(consenso).length >= 10 ? consenso : (anterior?.consenso || consenso);
+  const consUsFinal = Object.keys(consensoUs).length >= 20 ? consensoUs : (anterior?.consenso_us || consensoUs);
   const btcFinal = Object.keys(btc.itens).length >= 20 ? btc.itens : (anterior?.btc || btc.itens);
 
   const payload = {
-    versao: 1,
+    versao: 2,
     atualizado_em: new Date().toISOString(),
     btc_data: btc.dataRef || anterior?.btc_data || null,
     consenso_cobertos: Object.keys(consFinal).length,
+    consenso_us_cobertos: Object.keys(consUsFinal).length,
     btc_cobertos: Object.keys(btcFinal).length,
     consenso: consFinal,
+    consenso_us: consUsFinal,
     btc: btcFinal,
   };
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(payload));
-  console.log(`consenso-btc.json: consenso=${payload.consenso_cobertos}, btc=${payload.btc_cobertos} (${(fs.statSync(OUT).size / 1024).toFixed(1)} KB)`);
+  console.log(`consenso-btc.json: consenso_br=${payload.consenso_cobertos}, consenso_us=${payload.consenso_us_cobertos}, btc=${payload.btc_cobertos} (${(fs.statSync(OUT).size / 1024).toFixed(1)} KB)`);
 }
 
 main().catch((e) => {

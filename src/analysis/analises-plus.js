@@ -784,6 +784,17 @@ function calcRun(root){if(!root)return;const p=Number(root.dataset.preco);root.q
     v=eq>0?eq/ac:null;
    }
    break}
+  case 'dcfus':{
+   const fcf=g('fcf'),g1=g('g1'),wacc=g('wacc'),gp=g('gp'),dl=g('dl'),ac=g('ac');
+   const base=dcfValor(fcf,g1,wacc,gp,dl,ac);
+   const bear=dcfValor(fcf,g1-2,wacc+1.5,Math.max(1.5,gp-0.5),dl,ac);
+   const bull=dcfValor(fcf,g1+2,Math.max(gp+1,wacc-1.2),gp+0.5,dl,ac);
+   if(base==null){custom='<p class="ap-mut">Informe FCF positivo (US$ bi), ações e WACC &gt; g.</p>';break}
+   const usdF=x=>'US$ '+Number(x).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+   const up=x=>x&&p?(x/p-1)*100:null;
+   const scen=(lb,val,note)=>{const u=up(val);return '<div class="ap-dcf-sc"><span>'+lb+'</span><b>'+(val?usdF(val):'—')+'</b><small class="'+cor(u)+'">'+(u==null?'—':sinal(u,1))+'</small><em>'+note+'</em></div>'};
+   custom='<div class="ap-dcf-grid">'+scen('Bear (Conservador)',bear,'g−2% · WACC+1,5%')+scen('Base (Wall St.)',base,'Premissas atuais')+scen('Bull (Otimista)',bull,'g+2% · WACC−1,2%')+'</div>';
+   break}
   case 'dcf':{
    const fcf=g('fcf'),g1=g('g1'),wacc=g('wacc'),gp=g('gp'),dl=g('dl'),ac=g('ac');
    const base=dcfValor(fcf,g1,wacc,gp,dl,ac);
@@ -1011,10 +1022,12 @@ function histFundHtml(tk,mkt){
   '</div></section>';
 }
 function viewUsAtivo(r){
+ if(typeof carregarConsensoBtc==='function')void carregarConsensoBtc(false);
  const tk=String(r.ticker||'').toUpperCase();
  const usd=v=>v==null?'—':'US$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
  const biUsd=v=>v==null||!Number.isFinite(Number(v))?'—':Math.abs(v)>=1e12?'US$ '+fmt(v/1e12,2)+' tri':Math.abs(v)>=1e9?'US$ '+fmt(v/1e9,1)+' bi':'US$ '+fmt(v/1e6,0)+' mi';
- const px=N(r.preco_referencia??r.preco??r.price),pe=N(r.forward_pe??r.pl),peg=N(r.peg_ratio),roic=N(r.roic),roe=N(r.roe),fcfm=N(r.fcf_margin),r40=N(r.rule_of_40),tsy=N(r.total_shareholder_yield??r.dividend_yield),sc=N(r.score_quant_us??r.score_total??r.score);
+ const cons=w.DiarioConsensoBtc?.consenso_us?.[tk]||null;
+ const px=N(cons?.close??r.preco_referencia??r.preco??r.price),pe=N(cons?.forwardPE??r.forward_pe??r.pl),peg=N(r.peg_ratio),roic=N(r.roic),roe=N(r.roe),fcfm=N(r.fcf_margin),r40=N(r.rule_of_40),tsy=N(r.total_shareholder_yield??r.dividend_yield),sc=N(r.score_quant_us??r.score_total??r.score);
  const sc100=sc!=null?Math.max(0,Math.min(100,Math.round(sc>4?sc:sc*25))):0;
  const circ=2*Math.PI*34,dash=(circ*sc100/100).toFixed(1);
  const eixosUs={
@@ -1024,10 +1037,39 @@ function viewUsAtivo(r){
   'Caixa/Yield':fcfm!=null?Math.max(0,Math.min(4,(fcfm+5)/7.5)):null,
   'Momentum':N(r.momentum_12_1)!=null?Math.max(0,Math.min(4,(N(r.momentum_12_1)+20)/20)):null
  };
+ const consUp=cons?.alvoMedio&&px>0?((cons.alvoMedio/px)-1)*100:null;
+ const recMap={strong_buy:'STRONG BUY',buy:'BUY',hold:'HOLD',sell:'SELL',strong_sell:'STRONG SELL'};
+ const recLbl=cons?.recChave?(recMap[cons.recChave]||cons.recChave.toUpperCase()):'—';
+ const recCls=cons?.recChave==='strong_buy'||cons?.recChave==='buy'?'st-ativa':cons?.recChave==='sell'||cons?.recChave==='strong_sell'?'st-invalidada':'';
+ const waccUsd=9.0,spreadUsd=roic!=null?roic-waccUsd:null;
+ const pQual=[],pAlert=[];
+ if(roic!=null&&roic>=18)pQual.push('retorno sobre capital de elite (ROIC '+fmt(roic,1)+'% vs WACC 9% em USD)');
+ else if(roic!=null&&roic>=12)pQual.push('boa criação de valor em dólar (ROIC '+fmt(roic,1)+'%)');
+ if(fcfm!=null&&fcfm>=15)pQual.push('forte conversão em caixa livre (FCF Margin '+fmt(fcfm,1)+'%)');
+ if(r40!=null&&r40>=40)pQual.push('passa na Regra dos 40 ('+fmt(r40,0)+'%)');
+ if(peg!=null&&peg>0&&peg<=1.5)pQual.push('crescimento a preço razoável (PEG '+fmt(peg,2)+')');
+ if(consUp!=null&&consUp>=10)pQual.push('Wall Street vê +'+fmt(consUp,0)+'% de potencial (alvo '+usd(cons.alvoMedio)+')');
+ if(tsy!=null&&tsy>=3)pQual.push('retorno ao acionista (dividendos + recompras) de '+fmt(tsy,1)+'%');
+ if(spreadUsd!=null&&spreadUsd<0)pAlert.push('ROIC abaixo do custo de capital em dólar (~9%)');
+ if(pe!=null&&pe>=45)pAlert.push('múltiplo esticado (Forward P/E '+fmt(pe,1)+'x)');
+ if(consUp!=null&&consUp<=-8)pAlert.push('negocia acima do alvo médio de Wall Street ('+usd(cons.alvoMedio)+')');
+ const leituraUs='<section class="ap-card" style="margin-bottom:12px"><div class="ap-inst-head"><h3>🧠 Leitura do Analista (Wall Street)</h3>'+(cons?.recChave?'<span class="ap-tag '+recCls+'">'+E(recLbl)+'</span>':'')+'</div>'+
+  '<p style="margin:6px 0 0;font-size:13px;line-height:1.45"><b>'+(pQual.length?'Tese construtiva:':'Leitura equilibrada:')+'</b> '+(pQual.length?E(pQual.slice(0,3).join(', ')+'.'):'Acompanhe a evolução de margens, ROIC e múltiplos nos próximos resultados da SEC.')+'</p>'+
+  (pAlert.length?'<p class="ap-mut" style="margin:5px 0 0;font-size:12.5px"><b>Ponto de atenção:</b> '+E(pAlert.join('; ')+'.')+'</p>':'')+'</section>';
+ const consCard='<section class="ap-card" style="margin-bottom:12px"><div class="ap-inst-head"><div><h3>🏛️ Consenso de Wall Street (NYSE / Nasdaq)</h3><p class="ap-mut" style="margin:2px 0 0">Alvo de 12 meses e recomendação consolidada de casas internacionais (atualização diária).</p></div><span class="ap-tag '+recCls+'">'+E(recLbl)+'</span></div>'+
+  (cons?'<div class="ap-kv" style="margin-top:8px"><div><span>Alvo Médio (12m)</span><b>'+E(usd(cons.alvoMedio))+(consUp!=null?' <small class="'+cor(consUp)+'">'+sinal(consUp,1)+'</small>':'')+'</b></div><div><span>Faixa (Mín – Máx)</span><b>'+E(usd(cons.alvoMin))+' – '+E(usd(cons.alvoMax))+'</b></div><div><span>Forward P/E</span><b>'+(pe!=null?fmt(pe,1)+'x':'—')+'</b></div><div><span>Cresc. Rec. / EPS</span><b>'+sinal(cons.crescRecPct??N(r.revenue_growth_yoy),1)+' / '+sinal(cons.crescLucroPct??N(r.eps_growth_yoy),1)+'</b></div></div>'
+  :'<p class="ap-mut" style="margin:8px 0 0;font-size:12px">Consenso de Wall Street disponível para as ~250 maiores empresas listadas na NYSE/Nasdaq.</p>')+'</section>';
+ const capUsd=N(r.market_cap_usd),fcfYieldUs=N(r.fcf_yield),fcfBi=capUsd>0&&fcfYieldUs>0?(capUsd*(fcfYieldUs/100))/1e9:null;
+ const acMi=capUsd>0&&px>0?(capUsd/px)/1e6:null;
+ const gUsDef=Math.max(3,Math.min(18,Math.round(N(r.eps_growth_yoy??r.revenue_growth_yoy)??9)));
+ const dcfUsCard=fcfBi>0&&acMi>0?'<div class="ap-calcs" data-preco="'+px+'" style="margin-bottom:12px"><section class="ap-card" data-calc="dcfus"><div class="ap-inst-head"><div><h3>🧮 DCF Institucional em USD (5 Anos)</h3><p class="ap-mut" style="margin:2px 0 0">Fluxo de Caixa Descontado em dólar (WACC padrão Wall Street 9,0% · Perpetuidade g = 3,0%).</p></div><span class="ap-tag">WACC 9% USD</span></div>'+
+  '<div class="ap-dcf-in"><label>FCF Base (US$ mi)<input type="number" step="100" data-ap-calc="fcf" value="'+Math.round(fcfBi*1000)+'"></label><label>Cresc. 5 anos (%)<input type="number" step="0.5" data-ap-calc="g1" value="'+gUsDef+'"></label><label>WACC USD (%)<input type="number" step="0.25" data-ap-calc="wacc" value="9.0"></label><label>Perpetuidade g (%)<input type="number" step="0.25" data-ap-calc="gp" value="3.0"></label><label>Dív. Líq. (US$ mi)<input type="number" step="100" data-ap-calc="dl" value="0"></label><label>Ações (mi)<input type="number" step="1" data-ap-calc="ac" value="'+Math.round(acMi)+'"></label></div>'+
+  '<div class="ap-calc-out" style="margin-top:10px"></div></section></div>':'';
  return '<div class="ap-ativo"><div class="ap-bc" aria-label="Caminho"><button type="button" class="ap-link" data-ap-voltar>← Rankings (Ações EUA)</button><span>/</span><b>'+E(tk)+'</b></div>'+
-  '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+logo(tk)+E(tk)+'</h2><div class="ap-tags"><span class="ap-tag">'+E(r.exchange||'EUA')+'</span><span class="ap-tag">'+E(r.sector||r.setor||'EUA')+'</span>'+(sc!=null?'<span class="ap-tag st-ativa">Score '+fmt(sc100,0)+'/100</span>':'')+'</div></div><p class="ap-mut ap-hero-emp">'+E(r.company_name||r.empresa||'')+'</p>'+
-  '<div class="ap-hk"><div><span>Cotação (USD)</span><b>'+E(usd(px))+'</b></div><div><span>Valor de Mercado</span><b>'+E(biUsd(N(r.market_cap_usd)))+'</b></div><div><span>Mom 12-1</span><b class="'+cor(N(r.momentum_12_1))+'">'+sinal(N(r.momentum_12_1),1)+'</b></div></div></div>'+
+  '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+logo(tk)+E(tk)+'</h2><div class="ap-tags"><span class="ap-tag">'+E(r.exchange||'EUA')+'</span><span class="ap-tag">'+E(r.sector||r.setor||'EUA')+'</span>'+(sc!=null?'<span class="ap-tag st-ativa">Score '+fmt(sc100,0)+'/100</span>':'')+(spreadUsd!=null&&spreadUsd>=5?'<span class="ap-tag st-ativa">ROIC &gt; WACC USD</span>':'')+'</div></div><p class="ap-mut ap-hero-emp">'+E(r.company_name||r.empresa||'')+'</p>'+
+  '<div class="ap-hk"><div><span>Cotação (USD)</span><b>'+E(usd(px))+'</b></div><div><span>Valor de Mercado</span><b>'+E(biUsd(capUsd))+'</b></div><div><span>Alvo Wall St.</span><b>'+(cons?.alvoMedio?E(usd(cons.alvoMedio))+' <small class="'+cor(consUp)+'">'+sinal(consUp,0)+'</small>':'—')+'</b></div></div></div>'+
   '<div class="ap-acoes"><button type="button" class="ui-cta" data-noclaro data-dt815="foco" data-tk="'+E(tk)+'">Gráfico no Terminal</button><div class="ap-acoes-sec"><button type="button" class="btn s" data-hf-abrir="'+E(tk)+'" data-hf-market="US">Histórico 10 anos</button><button type="button" class="btn s ap-btn-acc" data-ap-us-conselho="'+E(tk)+'">Parecer Munger (Conselho)</button></div></div></header>'+
+  leituraUs+consCard+dcfUsCard+
   '<div class="ap-amplya">'+
    '<section class="ap-card ap-amp-gauges"><header class="ap-amp-hd"><h3>Painel de Indicadores EUA</h3><small class="ap-mut">Padrão institucional NYSE / Nasdaq</small></header>'+
    '<div class="ap-g-grid">'+
@@ -1042,8 +1084,8 @@ function viewUsAtivo(r){
     '<section class="ap-card"><header class="ap-amp-hd"><h3>Indicadores Completos</h3>'+(r.documento_balanco_tipo?'<small class="ap-mut">SEC '+E(r.documento_balanco_tipo)+' · '+E(String(r.data_competencia_balanco||'').slice(0,10))+'</small>':'')+'</header>'+
     '<div class="ap-kv">'+
      [['Forward P/E',pe!=null?fmt(pe,1)+'x':'—'],['P/L (TTM)',N(r.pl)!=null?fmt(N(r.pl),1)+'x':'—'],['P/VP',N(r.pvp)!=null?fmt(N(r.pvp),2)+'x':'—'],['EV/EBITDA',N(r.ev_ebitda)!=null?fmt(N(r.ev_ebitda),1)+'x':'—'],
-      ['EV/FCF',N(r.ev_fcf)!=null?fmt(N(r.ev_fcf),1)+'x':'—'],['PEG Ratio',peg!=null?fmt(peg,2):'—'],['FCF Yield',pct(N(r.fcf_yield))],['Total Yield',pct(tsy)],
-      ['Dividend Yield',pct(N(r.dividend_yield))],['Margem Líq.',pct(N(r.margem_liquida))],['Cresc. Rec. YoY',sinal(N(r.revenue_growth_yoy),1)],['Cresc. EPS YoY',sinal(N(r.eps_growth_yoy),1)],
+      ['EV/FCF',N(r.ev_fcf)!=null?fmt(N(r.ev_fcf),1)+'x':'—'],['PEG Ratio',peg!=null?fmt(peg,2):'—'],['FCF Yield',pct(fcfYieldUs)],['Total Yield',pct(tsy)],
+      ['Spread ROIC−WACC',spreadUsd!=null?(spreadUsd>=0?'+':'')+fmt(spreadUsd,1)+' pp':'—'],['Dividend Yield',pct(N(r.dividend_yield))],['Margem Líq.',pct(N(r.margem_liquida))],['Cresc. Rec. YoY',sinal(N(r.revenue_growth_yoy),1)],['Cresc. EPS YoY',sinal(N(r.eps_growth_yoy),1)],
       ['DL / EBITDA',N(r.net_debt_ebitda)!=null?fmt(N(r.net_debt_ebitda),1)+'x':'—'],['RSI 14',fmt(N(r.rsi_14),0)],['Dist. MM200',sinal(N(r.dist_mm200_pct),1)],['Vol. Médio/dia',biUsd(N(r.avg_daily_volume_usd))]].map(([k,v])=>'<div><span>'+k+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
     (r.documento_balanco_url?'<p style="margin:10px 0 0"><a href="'+E(r.documento_balanco_url)+'" target="_blank" rel="noopener">Abrir balanço oficial na SEC EDGAR ↗</a></p>':'')+'</section>'+
     '<section class="ap-card ap-amp-aval"><header class="ap-amp-hd"><h3>Avaliação Geral EUA</h3><small class="ap-mut">5 pilares quantitativos</small></header>'+

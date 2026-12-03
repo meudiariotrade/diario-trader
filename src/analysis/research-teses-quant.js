@@ -569,7 +569,8 @@ function avaliarQuantAcao(r,opts={}){
  const penTrap=reguaDura?.valueTrap?.risco==='alto'?-15:reguaDura?.valueTrap?.risco==='moderado'?-5:0;
  /* v1232: Régua institucional nas Carteiras Quant — FCF/Lucro, Criação de Valor (ROIC − WACC) e Desconto vs Pares */
  const ajCaixa=qualidadeCaixa==='alta'?3:qualidadeCaixa==='baixa'?-7:0;
- const waccRef=r?.porte==='Large'?13:r?.porte==='Mid'?14:15;
+ const isUs=N(r?.market_cap_usd)>0||String(r?.exchange||'').match(/NYSE|NASDAQ/i);
+ const waccRef=isUs?9:(r?.porte==='Large'?13:r?.porte==='Mid'?14:15);
  const spreadRoic=!banco&&roic!==null?roic-waccRef:null;
  const ajRoicWacc=spreadRoic!==null?(spreadRoic>=3?4:spreadRoic<-2?-6:0):0;
  const dRelSetor=N(r?.descontoEVSetorPct??r?.descontoPLSetorPct);
@@ -582,9 +583,9 @@ function avaliarQuantAcao(r,opts={}){
  /* v1234: Ajuste qualitativo disciplinado pelo tom dos releases oficiais CVM (IPE) */
  const cvmRel=root.DiarioCvmReleases?.itens?.[tkUp]||null;
  const ajTom=cvmRel&&cvmRel.deltaTom!=null?(cvmRel.deltaTom>=10?2:cvmRel.deltaTom<=-10?-3:0):0;
- /* v1236: Consenso Sell-Side (TradingView) + Aluguel de Ações BTC (B3 BDI) */
- const cons=root.DiarioConsensoBtc?.consenso?.[tkUp]||null;
- const btc=root.DiarioConsensoBtc?.btc?.[tkUp]||null;
+ /* v1236/v1238: Consenso Sell-Side (BR + Wall Street US) + Aluguel de Ações BTC (B3 BDI) */
+ const cons=(isUs?root.DiarioConsensoBtc?.consenso_us?.[tkUp]:root.DiarioConsensoBtc?.consenso?.[tkUp])||root.DiarioConsensoBtc?.consenso?.[tkUp]||root.DiarioConsensoBtc?.consenso_us?.[tkUp]||null;
+ const btc=!isUs?(root.DiarioConsensoBtc?.btc?.[tkUp]||null):null;
  const consUpside=cons?.alvoMedio&&preco>0?R(((cons.alvoMedio/preco)-1)*100,1):null;
  const capVal=N(r?.cap??r?.valor_mercado??r?.market_cap_brl);
  const btcPctCap=btc?.volBrl>0&&capVal>0?R((btc.volBrl/capVal)*100,2):null;
@@ -1412,7 +1413,7 @@ function gerarRelatorioPeriodo(periodo='semanal'){
  return {periodo,dataStr,mesRef:mens?.mesRef||'—',retMensal,retUS,retFii,retEtf,bench,regime,posM,posUS,posFii,posEtf,melhores,piores,metSwing,opsAtv,opsEnc,opsProfit,retOps,fundsCount:funds.length,texto};
 }
 
-let __ultRows=null,__ultOpts={};
+let __ultRows=null,__ultOpts={},__rebalMsg=null;
 function syncMesaQuant(rows,opts={}){
  if(!Array.isArray(rows)||!rows.length)return null;
  __ultRows=rows;
@@ -1428,6 +1429,7 @@ function syncMesaQuant(rows,opts={}){
  const fi=fiiRows&&fiiRows.length?rebalancearCarteiraFiis(fiiRows,{...o2,ntnb:o2.ntnb}):lsGet(K.FIIS,null);
  const et=rebalancearCarteiraEtfs(o2.etfs,o2);
  const us=Array.isArray(o2.us)&&o2.us.length?rebalancearCarteiraUS(o2.us,o2):lsGet(K.US,null);
+ __ultOpts.forcar=false;
  salvarNuvemMesa(!!opts.forcar);
  return {regime,fund:f,mensal:m,swing:s,opcoes:o,fiis:fi,etfs:et,us};
 }
@@ -1782,6 +1784,7 @@ function renderCentralTeses(manualHtml){
   (regime?'<div class="rtq-regime-bar"><span class="rtq-pill '+regCls+'">Regime: '+E(regime.rotulo)+'</span><small>'+E(fmt(regime.pctAcimaMM200,0)+'% acima MM200 · '+regime.regra)+'</small></div>':'')+
   '</div>'+
   '<div class="rtq-hacts">'+(sub!=='geral'?'<button type="button" class="btn s" data-rtq-sub="geral">← Visão Geral</button>':'')+'<button type="button" class="btn s" data-rtq-rebal="1">Atualizar / Rebalancear</button><button type="button" class="btn s" data-eb-open="fibo">Estratégias</button></div></header>'+
+  (__rebalMsg&&Date.now()-__rebalMsg.ts<45000?'<div role="status" style="margin:0 0 10px;padding:8px 12px;border-radius:10px;background:rgba(16,185,129,.14);border:1px solid rgba(16,185,129,.4);color:#10b981;font-size:12.5px;font-weight:600">'+E(__rebalMsg.txt)+'</div>':'')+
   '<div class="rtq-tabs" role="tablist" aria-label="Sub-abas da Central de Teses">'+nav.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</div>';
 
  /* v1231: cotação ao vivo com prioridade Ponte Profit (CQ.pf / CQ.saved) -> Mercado/TradingView (CQ.d) -> fallback snapshot */
@@ -2610,26 +2613,33 @@ if(typeof document!=='undefined'){
    const somenteUS=lsGet(K.SUB,'geral')==='us';
    const origTxt=el.textContent;
    el.disabled=true;el.textContent='Atualizando…';
+   const hora=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
    const finalizar=()=>{el.disabled=false;el.textContent=origTxt;};
-   if(typeof root.DiarioAnalisesPlus?.carregarUS==='function'){
-    const pUS=Promise.resolve(root.DiarioAnalisesPlus.carregarUS(true));
-    if(somenteUS){pUS.finally(finalizar);return;}
-   }
    const tarefas=[];
    if(typeof root.DiarioAnalisesPlus?.carregarConsensoBtc==='function')tarefas.push(Promise.resolve(root.DiarioAnalisesPlus.carregarConsensoBtc(true)).catch(()=>null));
    if(typeof root.DiarioAnalisesPlus?.carregarCvmReleases==='function')tarefas.push(Promise.resolve(root.DiarioAnalisesPlus.carregarCvmReleases(true)).catch(()=>null));
+   if(typeof root.DiarioAnalisesPlus?.carregarUS==='function')tarefas.push(Promise.resolve(root.DiarioAnalisesPlus.carregarUS(true)).catch(()=>null));
    if(typeof root.cqPonte==='function'&&typeof root.SESS!=='undefined'&&root.SESS?.uid)tarefas.push(Promise.resolve(root.cqPonte()).catch(()=>null));
    if(typeof root.opgCarrega==='function'&&(!root.OPG?.rows||!root.OPG.rows.length))tarefas.push(Promise.resolve(root.opgCarrega(false)).catch(()=>null));
-   const timeout=new Promise(res=>setTimeout(res,3500));
+   const timeout=new Promise(res=>setTimeout(res,4000));
    Promise.race([Promise.allSettled(tarefas),timeout]).finally(()=>{
     if(typeof root.DiarioAnalisesPlus?.aplicaProfit==='function')root.DiarioAnalisesPlus.aplicaProfit();
-    if(__ultRows&&__ultRows.length){
-     syncMesaQuant(__ultRows,{market:'BR',forcar:true});
+    const usRows=root.DiarioAnalisesPlus?.estadoUS?.()?.rows||__ultOpts?.us||null;
+    let resM=null,resUS=null;
+    if(Array.isArray(usRows)&&usRows.length)resUS=rebalancearCarteiraUS(usRows,{forcar:true});
+    if(!somenteUS&&__ultRows&&__ultRows.length){
+     resM=syncMesaQuant(__ultRows,{market:'BR',forcar:true,us:usRows||undefined});
+    }
+    const ent=resM?.mensal?.rebalanceamentos?.[0]?.entradas?.length||0;
+    const nBr=resM?.mensal?.posicoes?.length??(lsGet(K.MENSAL,null)?.posicoes?.length||0);
+    const nUs=resUS?.posicoes?.length??(lsGet(K.US,null)?.posicoes?.length||0);
+    __rebalMsg={ts:Date.now(),txt:'✓ Rebalanceado às '+hora()+' · BR: '+nBr+' posições ('+(ent?ent+' troca(s)':'mantidas por histerese')+') · EUA: '+nUs+' posições · Consenso, BTC, CVM e Profit atualizados.'};
+    if(!somenteUS&&(!__ultRows||!__ultRows.length)&&typeof root.DiarioAnalisesPlus?.garantirDados==='function'){
+     root.DiarioAnalisesPlus.garantirDados().then(()=>{if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses')}).finally(finalizar);
+    }else{
      if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
      finalizar();
-    }else if(typeof root.DiarioAnalisesPlus?.garantirDados==='function'){
-     root.DiarioAnalisesPlus.garantirDados().then(()=>{if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses')}).finally(finalizar);
-    }else{finalizar();}
+    }
    });
    return;
   }
