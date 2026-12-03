@@ -656,15 +656,32 @@
   const sparkline=c.slice(-30).map(x=>round(x.c,2));
   const divergencia=divergenciaRsiObv(c,sw,o);
   const vp=volumeProfile(c,90,24);
-  return {valid:true,dir,price:round(p),score,scoreDetail,stage,radars,sparkline,pillars,divergencia,vp,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
+  const quant=regimeVolZscore(c);
+  return {valid:true,dir,price:round(p),score,scoreDetail,stage,radars,sparkline,pillars,divergencia,vp,quant,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
    timestamp:last.t,barCount:c.length,closedValidated:true,candleMode:opts.dropLastForming?'fechado_estrito':'fechado_referencia',
-   metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),rs,mtf,poc:vp?.poc??null,vah:vp?.vah??null,val:vp?.val??null},
+   metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),rs,mtf,poc:vp?.poc??null,vah:vp?.vah??null,val:vp?.val??null,zscore20:quant?.zscore20??null,volRatio:quant?.volRatio??null},
    fib,turn,structure:{dow,impulseCorrection,resumption:impulseCorrection.resumption,fractality:fractal},
    pisani:{breakout:active,power:active&&rvol>=1.5&&turn.cisd,away:away>=2.5,pullback},minervini:template,vcp:vcpPass,elliott:elliott(sw,dir),bollinger:{...bollinger,breakout:bollinger.breakout&&rvol>1.5},
    flags:trap?[trap]:[],eligible:active&&!trap&&mtf!==false,
    plan:{entry:round(entry),stop:round(stop),target1:round(t1),target2a:round(t2a),target2:round(t2),targetFinal:round(t3),
     rr:round(rr,2),rrAlvo3:round(rrAlvo3,2),rrNet:net?.rrNet??null,
     costEstimateBps:net?.roundTripBps??null,costsVerified:false}};
+ }
+ /* v1240 — Z-Score de Esticamento (20d) + Regime de Volatilidade (ATR atual ÷ mediana 100d) — filtro de prop desk. */
+ function regimeVolZscore(c){
+  if(!Array.isArray(c)||c.length<25)return null;
+  const cl20=c.slice(-20).map(x=>x.c),m20=mean(cl20),sd20=std(cl20),px=c.at(-1).c;
+  const zscore20=sd20>0?round((px-m20)/sd20,2):0;
+  const esticamento=zscore20>=2.2?'esticado_alta':zscore20<=-2.2?'esticado_baixa':'equilibrado';
+  const atS=atrSerie(c,14).slice(-100).filter(valid);
+  const atNow=atS.at(-1);
+  const sorted=[...atS].sort((a,b)=>a-b);
+  const atMed=sorted.length?sorted[Math.floor(sorted.length/2)]:atNow;
+  const volRatio=atMed>0&&atNow>0?round(atNow/atMed,2):1;
+  const volRegime=volRatio<=0.78?'compressao':volRatio>=1.38?'extrema':'normal';
+  const resumo=(esticamento==='esticado_alta'?'Esticado (+'+zscore20+'σ — risco de pullback, evite perseguir)':esticamento==='esticado_baixa'?'Muito esticado na baixa ('+zscore20+'σ — risco de repique)':'Distância saudável da MM20 ('+(zscore20>=0?'+':'')+zscore20+'σ)')+
+   ' · Volatilidade: '+(volRegime==='compressao'?'Compressão ('+volRatio+'x · ideal para rompimento)':volRegime==='extrema'?'Extrema ('+volRatio+'x · reduza a mão)':'Normal ('+volRatio+'x)');
+  return {zscore20,esticamento,volRatio,volRegime,resumo};
  }
  /* v1236 — Volume Profile por faixa de preço (VPVR): POC (Point of Control) + Value Area 70% (VAL–VAH) sobre candles fechados. */
  function volumeProfile(c,lookback=90,bins=24){
@@ -784,5 +801,5 @@
   try{const bars=normalize(c);out.integridade=integridade(c,opts);out.zigzag=Object.fromEntries(Object.keys(ESCALAS).map(k=>[k,zigzagAdaptativo(bars,{escala:k})]))}catch(_){}
   return out;
  }
- return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile});
+ return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore});
 });

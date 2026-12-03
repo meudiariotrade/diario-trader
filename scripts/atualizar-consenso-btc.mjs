@@ -385,39 +385,132 @@ async function coletarBtcB3() {
   return { dataRef, itens: out };
 }
 
+/* ---------- 3. Deribit Public API: Opções Cripto (BTC & ETH · IV %, Put/Call Ratio, OI USD) ---------- */
+async function coletarOpcoesDeribit() {
+  const out = {};
+  for (const cur of ['BTC', 'ETH']) {
+    try {
+      const r = await fetch(`https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=${cur}&kind=option`, {
+        headers: { 'User-Agent': UA, Accept: 'application/json' },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!r.ok) { console.warn(`Deribit ${cur} HTTP ${r.status}`); continue; }
+      const j = await r.json();
+      const arr = Array.isArray(j?.result) ? j.result : [];
+      let callOi = 0, putOi = 0, ivSum = 0, ivW = 0, pxRef = 0;
+      for (const it of arr) {
+        const oi = num(it.open_interest) || 0;
+        const name = String(it.instrument_name || '');
+        const iv = num(it.mark_iv);
+        const und = num(it.underlying_price);
+        if (und > 0) pxRef = und;
+        if (oi <= 0) continue;
+        if (name.endsWith('-C')) callOi += oi;
+        else if (name.endsWith('-P')) putOi += oi;
+        if (iv > 5 && iv < 300) { ivSum += iv * oi; ivW += oi; }
+      }
+      const totOi = callOi + putOi;
+      if (totOi > 0) {
+        out[cur + 'USDT'] = {
+          ivPct: ivW > 0 ? +(ivSum / ivW).toFixed(1) : null,
+          pcRatio: callOi > 0 ? +(putOi / callOi).toFixed(2) : null,
+          oiUsd: pxRef > 0 ? Math.round(totOi * pxRef) : null,
+          callOi: Math.round(callOi),
+          putOi: Math.round(putOi),
+          fonte: 'Deribit Options',
+        };
+      }
+    } catch (e) {
+      console.warn(`Deribit ${cur} erro:`, e?.message || e);
+    }
+  }
+  console.log(`Deribit Opções Cripto OK: ${Object.keys(out).length} moedas`);
+  return out;
+}
+
+/* ---------- 4. Histórico rolante (60d) para Revisões de Consenso 30d (Earnings/Target Revisions) ---------- */
+function atualizarHistoricoRevisoes(anteriorHist, consBr, consUs) {
+  const hoje = new Date().toISOString().slice(0, 10);
+  const hist = (anteriorHist && typeof anteriorHist === 'object') ? { ...anteriorHist } : {};
+  // Guarda snapshot diário compacto (apenas alvoMedio) e remove datas > 65 dias
+  const snapBr = {}, snapUs = {};
+  for (const [k, v] of Object.entries(consBr || {})) if (v?.alvoMedio > 0) snapBr[k] = v.alvoMedio;
+  for (const [k, v] of Object.entries(consUs || {})) if (v?.alvoMedio > 0) snapUs[k] = v.alvoMedio;
+  hist[hoje] = { br: snapBr, us: snapUs };
+  const datas = Object.keys(hist).sort();
+  const corte = Date.now() - 65 * 86400000;
+  for (const d of datas) {
+    if (Date.parse(d + 'T00:00:00Z') < corte) delete hist[d];
+  }
+  // Limita a 24 snapshots (mantém sempre o mais antigo dentro de 35d e os mais recentes)
+  const validas = Object.keys(hist).sort();
+  while (validas.length > 24) {
+    const rm = validas.splice(1, 1)[0];
+    delete hist[rm];
+  }
+  // Encontra data de referência ~30 dias atrás (ou mais antiga >= 5 dias atrás)
+  const hojeMs = Date.parse(hoje + 'T00:00:00Z');
+  let refData = null;
+  for (const d of validas) {
+    const diffD = Math.round((hojeMs - Date.parse(d + 'T00:00:00Z')) / 86400000);
+    if (diffD >= 5 && diffD <= 45) {
+      if (!refData || Math.abs(diffD - 30) < Math.abs(Math.round((hojeMs - Date.parse(refData + 'T00:00:00Z')) / 86400000) - 30)) {
+        refData = d;
+      }
+    }
+  }
+  if (refData && hist[refData]) {
+    const refBr = hist[refData].br || {}, refUs = hist[refData].us || {};
+    for (const [k, v] of Object.entries(consBr || {})) {
+      if (v?.alvoMedio > 0 && refBr[k] > 0) v.rev30dPct = +(((v.alvoMedio / refBr[k]) - 1) * 100).toFixed(1);
+    }
+    for (const [k, v] of Object.entries(consUs || {})) {
+      if (v?.alvoMedio > 0 && refUs[k] > 0) v.rev30dPct = +(((v.alvoMedio / refUs[k]) - 1) * 100).toFixed(1);
+    }
+  }
+  return { hist, refData };
+}
+
 async function main() {
   let anterior = null;
   try { anterior = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch {}
 
-  const [consenso, consensoUs, criptoDeriv, btc] = await Promise.all([
+  const [consenso, consensoUs, criptoDeriv, opcoesCripto, btc] = await Promise.all([
     coletarConsensoTradingView(B3_LIQUIDAS),
     coletarConsensoUsTradingView(),
     coletarCriptoDerivativos(),
+    coletarOpcoesDeribit(),
     coletarBtcB3(),
   ]);
 
   const consFinal = Object.keys(consenso).length >= 10 ? consenso : (anterior?.consenso || consenso);
   const consUsFinal = Object.keys(consensoUs).length >= 20 ? consensoUs : (anterior?.consenso_us || consensoUs);
   const criptoFinal = Object.keys(criptoDeriv).length >= 5 ? criptoDeriv : (anterior?.cripto_deriv || criptoDeriv);
+  const opcFinal = Object.keys(opcoesCripto).length >= 1 ? opcoesCripto : (anterior?.opcoes_cripto || opcoesCripto);
   const btcFinal = Object.keys(btc.itens).length >= 20 ? btc.itens : (anterior?.btc || btc.itens);
+  const { hist, refData } = atualizarHistoricoRevisoes(anterior?.hist_alvos, consFinal, consUsFinal);
 
   const payload = {
-    versao: 3,
+    versao: 4,
     atualizado_em: new Date().toISOString(),
     btc_data: btc.dataRef || anterior?.btc_data || null,
+    rev_ref_data: refData,
     consenso_cobertos: Object.keys(consFinal).length,
     consenso_us_cobertos: Object.keys(consUsFinal).length,
     cripto_cobertos: Object.keys(criptoFinal).length,
+    opcoes_cripto_cobertos: Object.keys(opcFinal).length,
     btc_cobertos: Object.keys(btcFinal).length,
     consenso: consFinal,
     consenso_us: consUsFinal,
     cripto_deriv: criptoFinal,
+    opcoes_cripto: opcFinal,
     btc: btcFinal,
+    hist_alvos: hist,
   };
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(payload));
-  console.log(`consenso-btc.json: consenso_br=${payload.consenso_cobertos}, consenso_us=${payload.consenso_us_cobertos}, cripto=${payload.cripto_cobertos}, btc=${payload.btc_cobertos} (${(fs.statSync(OUT).size / 1024).toFixed(1)} KB)`);
+  console.log(`consenso-btc.json: br=${payload.consenso_cobertos}, us=${payload.consenso_us_cobertos}, cripto=${payload.cripto_cobertos}, opc=${payload.opcoes_cripto_cobertos}, btc=${payload.btc_cobertos}, hist=${Object.keys(hist).length}d (${(fs.statSync(OUT).size / 1024).toFixed(1)} KB)`);
 }
 
 main().catch((e) => {

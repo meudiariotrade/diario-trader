@@ -740,9 +740,9 @@ function calcs(r){const lucro=r.cap&&r.pl>0?r.cap/r.pl:null,acoes=r.cap&&r.preco
   :isCicl
   ?'<section class="ap-card" data-calc="cyc_ev"><h4>⛏️ Modelo Cíclicas · EV/EBITDA Normalizado</h4><p class="ap-mut">Evita armadilha de P/L baixo no pico do ciclo (EV alvo − Dívida Líq.) ÷ Ações</p>'+inp('eb',ebitdaEstMi,'EBITDA normalizado (R$ mi)','10')+inp('mult',5.0,'EV/EBITDA meio de ciclo (x)','0.25')+inp('dl',dlClean,'Dívida Líq. (R$ mi)','10')+inp('ac',acoesMi,'Ações (milhões)','0.1')+'<p class="ap-res"></p></section>'
   :'';
- const proj3Card='<section class="ap-card ap-dcf-card" data-calc="proj3"><h4>📊 Projeção 3-Statements (DRE + Caixa · 3 Anos)</h4><p class="ap-mut">Projete Receita, Margem EBITDA, Margem Líquida e Capex para ver Lucro, FCF e P/L Forward implícito sem abrir Excel</p>'+
+ const proj3Card='<section class="ap-card ap-dcf-card" data-calc="proj3"><h4>📊 Projeção 3-Statements Integrada (DRE + Caixa + Balanço · 3 Anos)</h4><p class="ap-mut">Fecha DRE, FCF, Dividendos (Payout) e nova Dívida Líquida para ver desalavancagem (DL/EBITDA), P/L e DY Forward sem abrir Excel</p>'+
   '<div class="ap-dcf-inps">'+
-  inp('rec',recEstMi,'Receita Base (R$ mi)','10')+inp('gr',g1Def,'Cresc. Rec. (% a.a.)','0.5')+inp('meb',mgEbEst,'Margem EBITDA (%)','0.5')+inp('ml',r.margem_liquida??12,'Margem Líq. (%)','0.5')+inp('capex',6,'Capex (% Rec.)','0.5')+inp('ac',acoesMi,'Ações (milhões)','0.1')+
+  inp('rec',recEstMi,'Receita Base (R$ mi)','10')+inp('gr',g1Def,'Cresc. Rec. (% a.a.)','0.5')+inp('meb',mgEbEst,'Margem EBITDA (%)','0.5')+inp('ml',r.margem_liquida??12,'Margem Líq. (%)','0.5')+inp('capex',6,'Capex (% Rec.)','0.5')+inp('dl0',dlClean,'Dív. Líq. Atual (R$ mi)','10')+inp('pay',Math.min(100,Math.max(0,r.payout??40)),'Payout (%)','5')+inp('ac',acoesMi,'Ações (milhões)','0.1')+
   '</div><div class="ap-res"></div></section>';
  return '<div class="ap-calcs" data-preco="'+(r.preco||'')+'" data-tk="'+E(r.ticker)+'">'+
   '<section class="ap-card ap-dcf-card" data-calc="dcf"><div class="ap-inst-head"><div><h4>DCF Institucional (5 anos) + Matriz de Sensibilidade</h4><p class="ap-mut">Fluxo de Caixa Descontado (FCFF) com cenários Bear / Base / Bull e tabela WACC × Perpetuidade (g)</p></div><button type="button" class="btn s" data-ap-dcf-tese="'+E(r.ticker)+'">Levar Base → Tese</button></div>'+
@@ -760,14 +760,19 @@ function calcRun(root){if(!root)return;const p=Number(root.dataset.preco);root.q
  switch(s.dataset.calc){
   case 'proj3':{
    const rec0=g('rec'),gr=g('gr')/100,meb=g('meb')/100,ml=g('ml')/100,cpx=g('capex')/100,ac=g('ac');
+   const pay=Math.max(0,Math.min(1.5,(Number.isFinite(g('pay'))?g('pay'):40)/100));
+   let dlAcum=Number.isFinite(g('dl0'))?g('dl0'):0;
    if(!(rec0>0)||!(ac>0)){custom='<span class="ap-mut">Informe Receita Base e Ações (milhões)</span>';break}
    const rows=[1,2,3].map(a=>{
-    const rec=rec0*Math.pow(1+gr,a),eb=rec*meb,luc=rec*ml,fcf=eb*0.68-rec*cpx,lpa=luc/ac,plFwd=lpa>0&&p>0?p/lpa:null;
-    return {a,rec,eb,luc,fcf,lpa,plFwd};
+    const rec=rec0*Math.pow(1+gr,a),eb=rec*meb,luc=rec*ml,fcf=eb*0.68-rec*cpx;
+    const divs=luc>0?luc*pay:0;
+    dlAcum=dlAcum-(fcf-divs);
+    const dlEb=eb>0?dlAcum/eb:null,lpa=luc/ac,dpa=divs/ac,plFwd=lpa>0&&p>0?p/lpa:null,dyFwd=dpa>0&&p>0?(dpa/p)*100:null;
+    return {a,rec,eb,luc,fcf,dl:dlAcum,dlEb,lpa,plFwd,dyFwd};
    });
-   const mStr=x=>x>=1000?fmt(x/1000,1)+' bi':fmt(x,0)+' mi';
-   custom='<div class="ap-scroll"><table class="ap-t ap-sens"><thead><tr><th>Ano</th><th class="ap-n">Receita</th><th class="ap-n">EBITDA</th><th class="ap-n">Lucro</th><th class="ap-n">FCF est.</th><th class="ap-n">LPA</th><th class="ap-n">P/L Fwd</th></tr></thead><tbody>'+
-    rows.map(x=>'<tr><td><b>Ano '+x.a+'</b></td><td class="ap-n">R$ '+mStr(x.rec)+'</td><td class="ap-n">R$ '+mStr(x.eb)+'</td><td class="ap-n">R$ '+mStr(x.luc)+'</td><td class="ap-n '+(x.fcf>=0?'ap-g':'ap-r')+'">R$ '+mStr(x.fcf)+'</td><td class="ap-n">R$ '+fmt(x.lpa,2)+'</td><td class="ap-n"><b>'+(x.plFwd!=null?fmt(x.plFwd,1)+'x':'—')+'</b></td></tr>').join('')+
+   const mStr=x=>(x<0?'−':'')+(Math.abs(x)>=1000?fmt(Math.abs(x)/1000,1)+' bi':fmt(Math.abs(x),0)+' mi');
+   custom='<div class="ap-scroll"><table class="ap-t ap-sens"><thead><tr><th>Ano</th><th class="ap-n">Receita</th><th class="ap-n">EBITDA</th><th class="ap-n">Lucro</th><th class="ap-n">FCF est.</th><th class="ap-n">Dív. Líq.</th><th class="ap-n">DL/EB</th><th class="ap-n">P/L Fwd</th><th class="ap-n">DY Fwd</th></tr></thead><tbody>'+
+    rows.map(x=>'<tr><td><b>Ano '+x.a+'</b></td><td class="ap-n">R$ '+mStr(x.rec)+'</td><td class="ap-n">R$ '+mStr(x.eb)+'</td><td class="ap-n">R$ '+mStr(x.luc)+'</td><td class="ap-n '+(x.fcf>=0?'ap-g':'ap-r')+'">R$ '+mStr(x.fcf)+'</td><td class="ap-n '+(x.dl<=0?'ap-g':'')+'">R$ '+mStr(x.dl)+'</td><td class="ap-n '+(x.dlEb!=null&&x.dlEb<=1.5?'ap-g':x.dlEb>3?'ap-r':'')+'">'+(x.dlEb!=null?fmt(x.dlEb,1)+'x':'—')+'</td><td class="ap-n"><b>'+(x.plFwd!=null?fmt(x.plFwd,1)+'x':'—')+'</b></td><td class="ap-n">'+(x.dyFwd!=null?fmt(x.dyFwd,1)+'%':'—')+'</td></tr>').join('')+
     '</tbody></table></div>';
    break}
   case 'bank_pbv':{
@@ -1062,8 +1067,9 @@ function viewUsAtivo(r){
  const leituraUs='<section class="ap-card" style="margin-bottom:12px"><div class="ap-inst-head"><h3>🧠 Leitura do Analista (Wall Street)</h3><div style="display:flex;gap:6px;flex-wrap:wrap">'+(balProx?'<span class="ap-tag st-invalidada">⚠ Balanço em '+diasBal+'d</span>':'')+(cons?.recChave?'<span class="ap-tag '+recCls+'">'+E(recLbl)+'</span>':'')+'</div></div>'+
   '<p style="margin:6px 0 0;font-size:13px;line-height:1.45"><b>'+(pQual.length?'Tese construtiva:':'Leitura equilibrada:')+'</b> '+(pQual.length?E(pQual.slice(0,3).join(', ')+'.'):'Acompanhe a evolução de margens, ROIC e múltiplos nos próximos resultados da SEC.')+'</p>'+
   (pAlert.length?'<p class="ap-mut" style="margin:5px 0 0;font-size:12.5px"><b>Ponto de atenção:</b> '+E(pAlert.join('; ')+'.')+'</p>':'')+'</section>';
- const consCard='<section class="ap-card" style="margin-bottom:12px"><div class="ap-inst-head"><div><h3>🏛️ Consenso de Wall Street (NYSE / Nasdaq)</h3><p class="ap-mut" style="margin:2px 0 0">Alvo de 12 meses, surpresa de lucro (EPS Beat/Miss) e calendário de balanço.</p></div><span class="ap-tag '+recCls+'">'+E(recLbl)+'</span></div>'+
-  (cons?'<div class="ap-kv" style="margin-top:8px"><div><span>Alvo Médio (12m)</span><b>'+E(usd(cons.alvoMedio))+(consUp!=null?' <small class="'+cor(consUp)+'">'+sinal(consUp,1)+'</small>':'')+'</b></div><div><span>Faixa (Mín – Máx)</span><b>'+E(usd(cons.alvoMin))+' – '+E(usd(cons.alvoMax))+'</b></div><div><span>Último EPS (Beat/Miss)</span><b class="'+(epsSurp!=null?cor(epsSurp):'')+'">'+(epsSurp!=null?(epsSurp>=0?'Beat +':'Miss ')+fmt(epsSurp,1)+'%':'—')+'</b></div><div><span>Próximo Balanço</span><b>'+(cons.proxBalanco?E(cons.proxBalanco)+(balProx?' <small class="ap-r">(em '+diasBal+'d)</small>':''):'—')+'</b></div><div><span>Forward P/E</span><b>'+(pe!=null?fmt(pe,1)+'x':'—')+'</b></div><div><span>Cresc. Rec. / EPS</span><b>'+sinal(cons.crescRecPct??N(r.revenue_growth_yoy),1)+' / '+sinal(cons.crescLucroPct??N(r.eps_growth_yoy),1)+'</b></div></div>'
+ const rev30=cons?.rev30dPct??null;
+ const consCard='<section class="ap-card" style="margin-bottom:12px"><div class="ap-inst-head"><div><h3>🏛️ Consenso de Wall Street (NYSE / Nasdaq)</h3><p class="ap-mut" style="margin:2px 0 0">Alvo de 12 meses, revisão de consenso (30d), surpresa de lucro e calendário de balanço.</p></div><span class="ap-tag '+recCls+'">'+E(recLbl)+'</span></div>'+
+  (cons?'<div class="ap-kv" style="margin-top:8px"><div><span>Alvo Médio (12m)</span><b>'+E(usd(cons.alvoMedio))+(consUp!=null?' <small class="'+cor(consUp)+'">'+sinal(consUp,1)+'</small>':'')+'</b></div><div><span>Faixa (Mín – Máx)</span><b>'+E(usd(cons.alvoMin))+' – '+E(usd(cons.alvoMax))+'</b></div><div><span>Revisão Alvo (30d)</span><b class="'+(rev30!=null?cor(rev30):'')+'">'+(rev30!=null?(rev30>=0?'📈 +':'📉 ')+fmt(rev30,1)+'%':'Acumulando histórico')+'</b></div><div><span>Último EPS (Beat/Miss)</span><b class="'+(epsSurp!=null?cor(epsSurp):'')+'">'+(epsSurp!=null?(epsSurp>=0?'Beat +':'Miss ')+fmt(epsSurp,1)+'%':'—')+'</b></div><div><span>Próximo Balanço</span><b>'+(cons.proxBalanco?E(cons.proxBalanco)+(balProx?' <small class="ap-r">(em '+diasBal+'d)</small>':''):'—')+'</b></div><div><span>Forward P/E</span><b>'+(pe!=null?fmt(pe,1)+'x':'—')+'</b></div></div>'
   :'<p class="ap-mut" style="margin:8px 0 0;font-size:12px">Consenso de Wall Street disponível para as ~260 maiores empresas listadas na NYSE/Nasdaq.</p>')+'</section>';
  const capUsd=N(r.market_cap_usd),fcfYieldUs=N(r.fcf_yield),fcfBi=capUsd>0&&fcfYieldUs>0?(capUsd*(fcfYieldUs/100))/1e9:null;
  const acMi=capUsd>0&&px>0?(capUsd/px)/1e6:null;
