@@ -6,6 +6,7 @@ test('v1227: Análises mobile (390px) sem estouro horizontal nem botões cortado
   const p = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   await p.route('https://**', (r) => r.abort());
   await p.goto(base + '/?demo=1', { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => typeof render === 'function', { timeout: 15000 });
   await p.locator('#splash').waitFor({ state: 'hidden' });
   await p.evaluate(() => {
     if (typeof irPara === 'function') irPara('analises');

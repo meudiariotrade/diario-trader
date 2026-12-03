@@ -124,5 +124,141 @@ async function salvar(tk,c,meta,pos,ticket=null){
   const url=URL.createObjectURL(pdf.blob),a=document.createElement('a');a.href=url;a.download=pdf.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),300000);return {pages:pdf.pages};
  }catch(e){ticket?.close?.();throw e}
 }
-w.DiarioHistoricoPDF={gerar,salvar};
+/* v1230 — Relatório de Cobertura Institucional (PDF padrão casa de research) */
+async function gerarCobertura(d){
+ const P=await libs(),doc=await P.PDFDocument.create();doc.registerFontkit(w.fontkit);
+ const [sans,bold]=await Promise.all(['pdf-sans.ttf','pdf-sans-bold.ttf'].map(async n=>{const r=await fetch(n,{cache:'force-cache'});if(!r.ok)throw Error('Fonte PDF indisponível: '+n);return doc.embedFont(new Uint8Array(await r.arrayBuffer()),{subset:true})}));
+ const tk=String(d.ticker||'ATIVO').toUpperCase();
+ doc.setTitle('Relatório de Cobertura '+tk+' - Diário de Trader');doc.setAuthor('Diário de Trader · Equity Research');
+ const W=595.28,H=841.89,M=34,CW=W-2*M,rgb=P.rgb;
+ const C={
+  dark:rgb(.08,.10,.14),gold:rgb(.79,.65,.42),white:rgb(1,1,1),
+  tx:rgb(.08,.10,.14),mut:rgb(.40,.46,.54),rule:rgb(.84,.87,.91),bg:rgb(.96,.97,.98),
+  ok:rgb(.05,.55,.38),okBg:rgb(.91,.98,.94),neg:rgb(.82,.18,.18),negBg:rgb(.99,.92,.92),
+  at:rgb(.78,.48,.04),atBg:rgb(.99,.96,.89)
+ };
+ let pg=doc.addPage([W,H]),y=0;
+ const logos=await (w.DiarioPDFLogos?.carregar(doc,[tk])||new Map());
+ const txt=(s,x,t,o={})=>{const f=o.bold?bold:sans,size=o.size||8.8;let str=String(s??'');
+  if(o.max){while(str.length>1&&f.widthOfTextAtSize(str,size)>o.max)str=str.slice(0,-2)+'…'}
+  const wd=f.widthOfTextAtSize(str,size),xx=o.align==='right'?x-wd:o.align==='center'?x-wd/2:x;
+  pg.drawText(str,{x:xx,y:H-t-size,size,font:f,color:o.color||C.tx});return wd};
+ const wrap=(s,x,t,max,o={})=>{const f=o.bold?bold:sans,size=o.size||8.3,lead=o.lead||size*1.36;let line='',yy=t;
+  for(const w0 of String(s||'').split(/\s+/)){const tst=line?line+' '+w0:w0;if(f.widthOfTextAtSize(tst,size)>max&&line){txt(line,x,yy,o);yy+=lead;line=w0}else line=tst}
+  if(line){txt(line,x,yy,o);yy+=lead}return yy};
+ const rect=(x,t,wd,ht,color)=>pg.drawRectangle({x,y:H-t-ht,width:wd,height:ht,color});
+ const lin=(x1,t1,x2,t2,color=C.rule,th=.6)=>pg.drawLine({start:{x:x1,y:H-t1},end:{x:x2,y:H-t2},thickness:th,color});
+ const brl=v=>v==null||!Number.isFinite(v)?'—':'R$ '+fmt(v,2);
+ const sin=(v,c=1)=>v==null||!Number.isFinite(v)?'—':(v>0?'+':'')+fmt(v,c)+'%';
+ const rodape=()=>{
+  lin(M,H-34,W-M,H-34,C.rule,.6);
+  txt('Material analítico gerado no aparelho com dados públicos (CVM/Screener/Profit). Não constitui oferta ou recomendação oficial de investimento.',M,H-27,{size:6.4,color:C.mut,max:CW-120});
+  txt(new Date().toLocaleString('pt-BR')+' · Diário de Trader',W-M,H-27,{size:6.4,color:C.mut,align:'right'});
+ };
+ const ensure=need=>{if(y+need>H-42){rodape();pg=doc.addPage([W,H]);y=M}};
+ const sec=t=>{ensure(54);txt(t,M,y,{bold:true,size:10,color:C.dark});y+=14;lin(M,y,W-M,y,C.gold,1.1);y+=9};
+
+ // Faixa executiva superior
+ rect(0,0,W,86,C.dark);
+ const lw=w.DiarioPDFLogos?.desenhar(pg,logos,tk,M,18,28,H)||0;
+ txt('EQUITY RESEARCH · RELATÓRIO DE COBERTURA',M+(lw?lw+10:0),16,{bold:true,size:7.2,color:C.gold});
+ txt(tk+' · '+(d.empresa||''),M+(lw?lw+10:0),27,{bold:true,size:15,color:C.white,max:CW-175});
+ txt((d.setor||'—')+(d.porte?' · '+d.porte+' Cap':'')+' · Base '+new Date().toLocaleDateString('pt-BR'),M+(lw?lw+10:0),48,{size:8,color:rgb(.72,.76,.82),max:CW-175});
+
+ const rat=String(d.rating||'NEUTRO').toUpperCase();
+ const ratCol=rat.includes('COMPRA')?C.ok:rat.includes('VENDA')||rat.includes('CAUTELA')?C.neg:C.at;
+ const ratBg=rat.includes('COMPRA')?C.okBg:rat.includes('VENDA')||rat.includes('CAUTELA')?C.negBg:C.atBg;
+ rect(W-M-136,16,136,54,ratBg);
+ txt('RATING',W-M-68,21,{bold:true,size:6.8,color:C.mut,align:'center'});
+ txt(rat,W-M-68,31,{bold:true,size:11.5,color:ratCol,align:'center'});
+ txt('Alvo 12M: '+brl(d.alvo)+' ('+sin(d.upside,1)+')',W-M-68,50,{bold:true,size:7.6,color:C.tx,align:'center',max:128});
+ y=98;
+
+ // Barra de métricas-chave
+ const kpis=[['Cotação',brl(d.preco)],['P/L',d.pl>0?fmt(d.pl,1)+'x':'—'],['P/VP',d.pvp!=null?fmt(d.pvp,2)+'x':'—'],['EV/EBITDA',d.ev_ebitda!=null?fmt(d.ev_ebitda,1)+'x':'—'],['ROE',d.roe!=null?fmt(d.roe,1)+'%':'—'],['DY 12m',d.dy!=null?fmt(d.dy,1)+'%':'—'],['DL/EBITDA',d.dl_eb!=null?fmt(d.dl_eb,1)+'x':'—']];
+ const kw=CW/kpis.length;
+ rect(M,y,CW,38,C.bg);
+ kpis.forEach(([k,v],i)=>{const cx=M+i*kw+kw/2;txt(k,cx,y+7,{size:6.8,color:C.mut,align:'center'});txt(v,cx,y+19,{bold:true,size:9.5,align:'center'})});
+ y+=48;
+
+ // 1. Cenários DCF + Matriz de Sensibilidade
+ if(d.dcf){
+  sec('1. Valuation DCF (5 anos) — Cenários & Sensibilidade (WACC × g)');
+  const scW=(CW-16)/3;
+  const scs=[['BEAR (CONSERVADOR)',d.dcf.bear,C.negBg,C.neg,'g−2% · WACC+1,5%'],['BASE (ALVO 12M)',d.dcf.base,C.okBg,C.ok,'Premissas base'],['BULL (OTIMISTA)',d.dcf.bull,C.bg,C.tx,'g+2% · WACC−1,5%']];
+  scs.forEach(([lb,val,bg,col,nt],i)=>{
+   const sx=M+i*(scW+8),up=val&&d.preco?(val/d.preco-1)*100:null;
+   rect(sx,y,scW,48,bg);
+   txt(lb,sx+8,y+6,{bold:true,size:6.8,color:C.mut});
+   txt(brl(val),sx+8,y+17,{bold:true,size:11.5,color:col});
+   txt(sin(up,1)+' · '+nt,sx+8,y+34,{size:7,color:C.mut,max:scW-14});
+  });
+  y+=56;
+  if(d.dcf.ws?.length&&d.dcf.gs?.length){
+   const c0=58,cw=(CW-c0)/d.dcf.gs.length;
+   txt('WACC \\ g',M+4,y,{bold:true,size:7.2,color:C.mut});
+   d.dcf.gs.forEach((gCol,j)=>txt(fmt(gCol,1)+'%',M+c0+(j+1)*cw-4,y,{bold:true,size:7.2,color:C.mut,align:'right'}));
+   y+=12;lin(M,y,W-M,y);y+=3;
+   for(const row of d.dcf.mat||[]){
+    txt(fmt(row.w,1)+'%',M+4,y+2,{bold:true,size:7.5});
+    row.cells.forEach((cell,j)=>{
+     const cx=M+c0+j*cw,bg=cell.u==null?C.bg:cell.u>=15?C.okBg:cell.u<=-10?C.negBg:C.atBg;
+     rect(cx+1,y,cw-2,14,bg);
+     txt(cell.v?fmt(cell.v,2)+' ('+sin(cell.u,0)+')':'—',cx+cw-4,y+3,{bold:!!cell.mid,size:7,color:cell.u>=15?C.ok:cell.u<=-10?C.neg:C.tx,align:'right',max:cw-6});
+    });
+    y+=16;
+   }
+   y+=6;
+  }
+ }
+
+ // 2. Tabela de Pares (Comps)
+ if(d.comps?.length){
+  sec('2. Tabela de Pares (Comps) · '+(d.setor||'Setor'));
+  const cols=[['Ativo',74],['Preço',64],['P/L',54],['P/VP',54],['EV/EB',56],['ROE',58],['DY',54],['DL/EB',54]];
+  let x=M;cols.forEach(([n,wd],i)=>{txt(n,i?x+wd:x,y,{bold:true,size:7.4,color:C.mut,align:i?'right':'left'});x+=wd});
+  y+=12;lin(M,y,W-M,y);y+=4;
+  for(const p of d.comps){
+   ensure(18);
+   if(p.self)rect(M,y-2,CW,14,C.atBg);
+   x=M;[p.ticker+(p.self?' ★':''),brl(p.preco),p.pl>0?fmt(p.pl,1)+'x':'—',p.pvp!=null?fmt(p.pvp,2)+'x':'—',p.ev_ebitda!=null?fmt(p.ev_ebitda,1)+'x':'—',p.roe!=null?fmt(p.roe,1)+'%':'—',p.dy!=null?fmt(p.dy,1)+'%':'—',p.dl_eb!=null?fmt(p.dl_eb,1)+'x':'—'].forEach((v,i)=>{
+    txt(v,i?x+cols[i][1]:x,y,{bold:!!p.self||!!p.med,size:7.6,align:i?'right':'left'});x+=cols[i][1];
+   });
+   y+=14;
+  }
+  y+=6;
+ }
+
+ // 3. Qualidade do Lucro & Insiders CVM 44
+ sec('3. Qualidade do Lucro & Fluxo de Insiders (CVM 44)');
+ const qTxt='Earnings Yield: '+(d.ey!=null?fmt(d.ey,1)+'%':'—')+'   ·   FCF Yield: '+(d.fcf_yield!=null?fmt(d.fcf_yield,1)+'%':'—')+'   ·   Conversão FCF/Lucro: '+(d.convCaixa!=null?fmt(d.convCaixa,0)+'%':'—')+'   ·   Spread ROIC−WACC: '+(d.spreadRoic!=null?sin(d.spreadRoic,1):'—');
+ y=wrap(qTxt,M,y,CW,{bold:true,size:8.2});
+ if(d.qualMsg)y=wrap(d.qualMsg,M,y+2,CW,{size:8,color:C.mut});
+ y+=6;
+ if(d.ins){
+  y=wrap('Insiders CVM 44 ('+d.ins.mes+'): Compras '+bi(d.ins.compras)+' · Vendas '+bi(d.ins.vendas)+' · Saldo líquido '+(d.ins.liquido>0?'+':'')+bi(d.ins.liquido)+(d.ins.cargos?.length?' ('+d.ins.cargos.join(', ')+')':'')+'.',M,y,CW,{size:8.2,color:d.ins.liquido>0?C.ok:d.ins.liquido<0?C.neg:C.tx});
+ }else{
+  y=wrap('Insiders CVM 44: sem movimentação relevante no cache da sessão.',M,y,CW,{size:8,color:C.mut});
+ }
+ y+=6;
+
+ // 4. Tese, Catalisadores & Kill-Switch (Riscos)
+ if(d.tese){
+  sec('4. Tese de Investimento, Catalisadores & Riscos (Kill-Switch)');
+  if(d.tese.texto){txt('Tese:',M,y,{bold:true,size:8.2});y=wrap(d.tese.texto,M+34,y,CW-34,{size:8.2});y+=4}
+  if(d.tese.catalisadores){txt('Catalisadores:',M,y,{bold:true,size:8.2,color:C.ok});y=wrap(d.tese.catalisadores,M+66,y,CW-66,{size:8.2});y+=4}
+  if(d.tese.criterios){txt('Critérios:',M,y,{bold:true,size:8.2});y=wrap(String(d.tese.criterios).replace(/\n+/g,' · '),M+46,y,CW-46,{size:8.2});y+=4}
+  if(d.tese.riscos){txt('Riscos / Stop:',M,y,{bold:true,size:8.2,color:C.neg});y=wrap(d.tese.riscos+(d.tese.stop?' (Invalida abaixo de '+brl(Number(d.tese.stop))+')':''),M+66,y,CW-66,{size:8.2});y+=4}
+ }
+
+ rodape();
+ return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Cobertura-'+tk+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount()};
+}
+async function cobertura(data,ticket=null){
+ try{const pdf=await gerarCobertura(data);
+  if(w.DiarioPDFiOS?.deliver)return await w.DiarioPDFiOS.deliver(pdf,'Relatório de Cobertura '+data.ticker+' — Diário de Trader',ticket);
+  const url=URL.createObjectURL(pdf.blob),a=document.createElement('a');a.href=url;a.download=pdf.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),300000);return {pages:pdf.pages};
+ }catch(e){ticket?.close?.();throw e}
+}
+w.DiarioHistoricoPDF={gerar,salvar,cobertura};
 })(window);
