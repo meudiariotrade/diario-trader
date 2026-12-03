@@ -1,0 +1,32 @@
+name: Consenso Forward & Aluguel BTC B3
+
+on:
+  schedule:
+    - cron: '30 23 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Coletar Consenso Forward (BR) e Posições em Aberto BTC (B3)
+        run: node scripts/atualizar-consenso-btc.mjs
+      - name: Publicar dados-publicos/consenso-btc.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados-publicos/consenso-btc.json
+          if git diff --cached --quiet; then
+            echo "Sem alterações em consenso-btc.json"
+            exit 0
+          fi
+          git commit -m "dados: atualiza Consenso Forward e Aluguel BTC B3"
+          git pull --rebase origin main
+          git push origin main

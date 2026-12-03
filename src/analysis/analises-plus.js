@@ -649,6 +649,20 @@ function raiox(r){const pares=st.rows.porSetor[r.setor]||[],M=[['P/L','pl',0,'x'
    '</div>'+(ins.cargos?.length?'<p class="ap-mut" style="margin:8px 0 0">Envolvidos: <b>'+E(ins.cargos.join(', '))+'</b> · fonte: CVM Instrução 44.</p>':'')
    :'<p class="ap-mut" style="margin:0">'+(insCache?'Nenhuma movimentação relevante reportada por diretoria/controlador em '+E(insMes)+' (CVM 44).':'Cache CVM 44 ainda não carregado nesta sessão — abra a aba Início uma vez para sincronizar sem custo extra.')+'</p>')+
   '</section>';
+ /* v1235: Consenso Sell-Side (Forward) & Aluguel de Ações / Short Interest (BTC B3) */
+ const cb=w.DiarioConsensoBtc||null,cons=cb?.consenso?.[r.ticker]||null,btc=cb?.btc?.[r.ticker]||null;
+ const recMap={strong_buy:'COMPRA FORTE',buy:'COMPRA',hold:'NEUTRO',underperform:'ABAIXO',sell:'VENDA'};
+ const recTxt=cons?.recChave?(recMap[cons.recChave]||cons.recChave.toUpperCase()):'';
+ const upCons=cons?.alvoMedio&&r.preco?(cons.alvoMedio/r.preco-1)*100:null;
+ const shortPct=btc?.volBrl>0&&r.cap>0?(btc.volBrl/r.cap)*100:null;
+ const consBtcHtml=(cons||btc)?'<section class="ap-card ap-inst-qual"><div class="ap-inst-head"><h3>🏦 Consenso Sell-Side (Forward) &amp; Aluguel BTC (B3)</h3><div style="display:flex;gap:5px;flex-wrap:wrap">'+(recTxt?'<span class="ap-tag '+(recTxt.includes('COMPRA')?'st-ativa':recTxt.includes('VENDA')?'st-invalidada':'')+'">'+recTxt+(cons.nAnalistas?' ('+cons.nAnalistas+')':'')+'</span>':'')+(shortPct!=null&&shortPct>=4?'<span class="ap-tag st-invalidada">⚠ SHORT ALTO '+fmt(shortPct,1)+'%</span>':'')+'</div></div>'+
+  '<div class="ap-kv">'+
+  (cons?'<div><span>Alvo Consenso</span><b>'+brl(cons.alvoMedio)+' <small class="'+cor(upCons)+'">'+sinal(upCons,0)+'</small></b></div>'+
+   '<div><span>Faixa (Mín – Máx)</span><b>'+(cons.alvoMin&&cons.alvoMax?fmt(cons.alvoMin,2)+' – '+fmt(cons.alvoMax,2):'—')+'</b></div>'+
+   '<div><span>P/L Forward (12m)</span><b>'+(cons.forwardPE!=null?fmt(cons.forwardPE,1)+'x':'—')+'</b></div>':'')+
+  (btc?'<div><span>BTC Alugado (R$)</span><b>'+cmp(btc.volBrl)+'</b></div>'+
+   '<div><span>Short % Market Cap</span><b class="'+(shortPct!=null&&shortPct>=4?'ap-r':'')+'">'+(shortPct!=null?fmt(shortPct,2)+'%':'—')+'</b></div>':'')+
+  '</div><p class="ap-mut" style="margin:6px 0 0">Consenso público Yahoo Finance (Large/Mid Caps) + posições em aberto de empréstimo B3'+(cb?.btc_data?' ('+E(cb.btc_data)+')':'')+'.</p></section>':'';
  const outros=pares.filter(p=>p.ticker!==r.ticker).sort((a,b)=>(b.cap||0)-(a.cap||0)).slice(0,5);
  const comps=[r,...outros];
  const medC=k=>median(outros.map(p=>k==='pl'&&!(p.pl>0)?null:p[k]));
@@ -658,7 +672,7 @@ function raiox(r){const pares=st.rows.porSetor[r.setor]||[],M=[['P/L','pl',0,'x'
   '<tr class="ap-comp-med"><td><b>Mediana pares</b></td><td class="ap-n">—</td><td class="ap-n">'+(medC('pl')!=null?fmt(medC('pl'),1)+'x':'—')+'</td><td class="ap-n">'+(medC('pvp')!=null?fmt(medC('pvp'),2)+'x':'—')+'</td><td class="ap-n">'+(medC('ev_ebitda')!=null?fmt(medC('ev_ebitda'),1)+'x':'—')+'</td><td class="ap-n">'+(medC('roe')!=null?pct(medC('roe')):'—')+'</td><td class="ap-n">'+(medC('dy')!=null?pct(medC('dy')):'—')+'</td><td class="ap-n">'+(medC('div_liq_ebitda')!=null?fmt(medC('div_liq_ebitda'),1)+'x':'—')+'</td></tr>'+
   '<tr class="ap-comp-diff"><td><b>'+E(r.ticker)+' vs. pares</b></td><td class="ap-n">—</td><td class="ap-n">'+prem('pl',true)+'</td><td class="ap-n">'+prem('pvp',true)+'</td><td class="ap-n">'+prem('ev_ebitda',true)+'</td><td class="ap-n">'+prem('roe',false)+'</td><td class="ap-n">'+prem('dy',false)+'</td><td class="ap-n">'+prem('div_liq_ebitda',true)+'</td></tr>'+
   '</tbody></table></div></section>':'';
- return qualHtml+insHtml+compsHtml+'<div class="ap-2"><section class="ap-card"><h3>Nota Raio-X'+q('eixos')+' <b class="ap-big">'+(r.nota==null?'—':fmt(r.nota,2))+'</b><small>/ 4</small></h3>'+radarSvg(r,pares)+
+ return qualHtml+consBtcHtml+insHtml+compsHtml+'<div class="ap-2"><section class="ap-card"><h3>Nota Raio-X'+q('eixos')+' <b class="ap-big">'+(r.nota==null?'—':fmt(r.nota,2))+'</b><small>/ 4</small></h3>'+radarSvg(r,pares)+
   ((pares||[]).length>=3?'<p class="ap-mut"><span style="display:inline-block;width:14px;border-top:1.5px dashed #64748B;vertical-align:middle;margin-right:6px"></span>Mediana do setor '+E(r.setor)+'</p>':'')+
   '<p class="ap-mut">Cada eixo = percentil do ativo no mercado (0–4). Cálculo próprio do app com o snapshot do Screener; não é recomendação.</p></section>'+
   '<section class="ap-card"><h3>Comparar com pares · '+E(r.setor)+' <small>('+pares.length+')</small></h3><div class="ap-scroll"><table class="ap-t"><thead><tr><th>Métrica</th><th>'+r.ticker+'</th><th>Mediana setor</th><th>Posição'+q('pos')+'</th></tr></thead><tbody>'+
@@ -684,17 +698,24 @@ function calcs(r){const lucro=r.cap&&r.pl>0?r.cap/r.pl:null,acoes=r.cap&&r.preco
  const dlEstMi=(r.cap&&r.div_liq_ebitda!=null&&r.ev_ebitda>0&&r.div_liq_ebitda!==r.ev_ebitda)?((r.cap*r.div_liq_ebitda)/(r.ev_ebitda-r.div_liq_ebitda))/1e6:0;
  const dlClean=Number.isFinite(dlEstMi)&&Math.abs(dlEstMi)<(r.cap?r.cap/1e6*3:1e9)?Math.round(dlEstMi):0;
  const ebitdaEstMi=r.cap&&r.ev_ebitda>0?((r.cap/1e6+dlClean)/r.ev_ebitda):null;
+ const recEstMi=lucro>0&&r.margem_liquida>0?(lucro/(r.margem_liquida/100))/1e6:null;
+ const mgEbEst=recEstMi>0&&ebitdaEstMi>0?Math.min(85,Math.max(5,(ebitdaEstMi/recEstMi)*100)):25;
  const inp=(k,v,l,s='any')=>'<label>'+l+'<input type="number" step="'+s+'" data-ap-calc="'+k+'" value="'+(v==null?'':Math.round(v*1e2)/1e2)+'"></label>';
  const setorialCard=isBanco
   ?'<section class="ap-card" data-calc="bank_pbv"><h4>🏦 Modelo Bancos · P/VP Justo</h4><p class="ap-mut">P/VP Justo = (ROE − g) ÷ (Ke − g) × VPA — padrão institucional para bancos</p>'+inp('vpa',r.vpa,'VPA (R$)')+inp('roe',r.roe??16,'ROE sustentável (%)','0.5')+inp('ke',14.5,'Custo de capital Ke (%)','0.5')+inp('g',4.5,'Crescimento perp. g (%)','0.25')+'<p class="ap-res"></p></section>'
   :isCicl
   ?'<section class="ap-card" data-calc="cyc_ev"><h4>⛏️ Modelo Cíclicas · EV/EBITDA Normalizado</h4><p class="ap-mut">Evita armadilha de P/L baixo no pico do ciclo (EV alvo − Dívida Líq.) ÷ Ações</p>'+inp('eb',ebitdaEstMi,'EBITDA normalizado (R$ mi)','10')+inp('mult',5.0,'EV/EBITDA meio de ciclo (x)','0.25')+inp('dl',dlClean,'Dívida Líq. (R$ mi)','10')+inp('ac',acoesMi,'Ações (milhões)','0.1')+'<p class="ap-res"></p></section>'
   :'';
+ const proj3Card='<section class="ap-card ap-dcf-card" data-calc="proj3"><h4>📊 Projeção 3-Statements (DRE + Caixa · 3 Anos)</h4><p class="ap-mut">Projete Receita, Margem EBITDA, Margem Líquida e Capex para ver Lucro, FCF e P/L Forward implícito sem abrir Excel</p>'+
+  '<div class="ap-dcf-inps">'+
+  inp('rec',recEstMi,'Receita Base (R$ mi)','10')+inp('gr',g1Def,'Cresc. Rec. (% a.a.)','0.5')+inp('meb',mgEbEst,'Margem EBITDA (%)','0.5')+inp('ml',r.margem_liquida??12,'Margem Líq. (%)','0.5')+inp('capex',6,'Capex (% Rec.)','0.5')+inp('ac',acoesMi,'Ações (milhões)','0.1')+
+  '</div><div class="ap-res"></div></section>';
  return '<div class="ap-calcs" data-preco="'+(r.preco||'')+'" data-tk="'+E(r.ticker)+'">'+
   '<section class="ap-card ap-dcf-card" data-calc="dcf"><div class="ap-inst-head"><div><h4>DCF Institucional (5 anos) + Matriz de Sensibilidade</h4><p class="ap-mut">Fluxo de Caixa Descontado (FCFF) com cenários Bear / Base / Bull e tabela WACC × Perpetuidade (g)</p></div><button type="button" class="btn s" data-ap-dcf-tese="'+E(r.ticker)+'">Levar Base → Tese</button></div>'+
   '<div class="ap-dcf-inps">'+
   inp('fcf',fcfBaseMi,'FCF Base (R$ mi)','1')+inp('g1',g1Def,'Cresc. 5a (% a.a.)','0.5')+inp('wacc',waccDef,'WACC (% a.a.)','0.5')+inp('gp',4,'Perpetuidade g (%)','0.25')+inp('dl',dlClean,'Dívida Líq. (R$ mi)','1')+inp('ac',acoesMi,'Ações (milhões)','0.1')+
   '</div><div class="ap-res"></div></section>'+
+  proj3Card+
   setorialCard+
   '<section class="ap-card" data-calc="graham"><h4>Graham</h4><p class="ap-mut">√(22,5 × LPA × VPA)</p>'+inp('lpa',r.lpa,'LPA (R$)')+inp('vpa',r.vpa,'VPA (R$)')+'<p class="ap-res"></p></section>'+
   '<section class="ap-card" data-calc="bazin"><h4>Bazin</h4><p class="ap-mut">DPA ÷ yield mínimo</p>'+inp('dpa',r.dpa,'DPA 12m (R$)')+inp('y',6,'Yield mínimo (%)')+'<p class="ap-res"></p></section>'+
@@ -703,6 +724,18 @@ function calcs(r){const lucro=r.cap&&r.pl>0?r.cap/r.pl:null,acoes=r.cap&&r.preco
   '<p class="ap-mut">Valores pré-preenchidos com o snapshot (FCF = Market Cap × FCF Yield ou 75% do Lucro LTM). Edite qualquer premissa para simular em tempo real.</p>'}
 function calcRun(root){if(!root)return;const p=Number(root.dataset.preco);root.querySelectorAll('[data-calc]').forEach(s=>{const g=k=>Number(s.querySelector('[data-ap-calc="'+k+'"]')?.value);let v=null,custom=null;
  switch(s.dataset.calc){
+  case 'proj3':{
+   const rec0=g('rec'),gr=g('gr')/100,meb=g('meb')/100,ml=g('ml')/100,cpx=g('capex')/100,ac=g('ac');
+   if(!(rec0>0)||!(ac>0)){custom='<span class="ap-mut">Informe Receita Base e Ações (milhões)</span>';break}
+   const rows=[1,2,3].map(a=>{
+    const rec=rec0*Math.pow(1+gr,a),eb=rec*meb,luc=rec*ml,fcf=eb*0.68-rec*cpx,lpa=luc/ac,plFwd=lpa>0&&p>0?p/lpa:null;
+    return {a,rec,eb,luc,fcf,lpa,plFwd};
+   });
+   const mStr=x=>x>=1000?fmt(x/1000,1)+' bi':fmt(x,0)+' mi';
+   custom='<div class="ap-scroll"><table class="ap-t ap-sens"><thead><tr><th>Ano</th><th class="ap-n">Receita</th><th class="ap-n">EBITDA</th><th class="ap-n">Lucro</th><th class="ap-n">FCF est.</th><th class="ap-n">LPA</th><th class="ap-n">P/L Fwd</th></tr></thead><tbody>'+
+    rows.map(x=>'<tr><td><b>Ano '+x.a+'</b></td><td class="ap-n">R$ '+mStr(x.rec)+'</td><td class="ap-n">R$ '+mStr(x.eb)+'</td><td class="ap-n">R$ '+mStr(x.luc)+'</td><td class="ap-n '+(x.fcf>=0?'ap-g':'ap-r')+'">R$ '+mStr(x.fcf)+'</td><td class="ap-n">R$ '+fmt(x.lpa,2)+'</td><td class="ap-n"><b>'+(x.plFwd!=null?fmt(x.plFwd,1)+'x':'—')+'</b></td></tr>').join('')+
+    '</tbody></table></div>';
+   break}
   case 'bank_pbv':{
    const vpa=g('vpa'),roe=g('roe'),ke=g('ke'),gr=g('g');
    if(vpa>0&&ke>gr+0.25&&roe>gr){
@@ -985,8 +1018,8 @@ function viewUsAtivo(r){
   histFundHtml(tk,'US')+'</div>';
 }
 /* v1233/v1234: Releases automáticos (CVM IPE), Guidance (Prometeu x Entregou) e Mudança de Tom da Gestão (100% local + Áurea IA) */
-const K_GESTAO='dt-gestao-calls-v1233',K_CVMREL='dt-cvm-rel-cache-v1234';
-let _cvmRelLoad=0;
+const K_GESTAO='dt-gestao-calls-v1233',K_CVMREL='dt-cvm-rel-cache-v1234',K_CONSBTC='dt-cons-btc-cache-v1235';
+let _cvmRelLoad=0,_consBtcLoad=0;
 function carregarCvmReleases(){
  if(w.DiarioCvmReleases?.itens||_cvmRelLoad||w.DIARIO_DEMO)return;
  try{const c=JSON.parse(localStorage.getItem(K_CVMREL)||'null');if(c&&c.itens&&Date.now()-(c._ts||0)<6*3600000){w.DiarioCvmReleases=c;return;}}catch{}
@@ -995,6 +1028,15 @@ function carregarCvmReleases(){
   .then(r=>r.ok?r.json():null)
   .then(j=>{if(j&&j.itens){w.DiarioCvmReleases=j;try{localStorage.setItem(K_CVMREL,JSON.stringify({...j,_ts:Date.now()}))}catch{}if(st.tk)render();}})
   .catch(()=>{}).finally(()=>{_cvmRelLoad=0});
+}
+function carregarConsensoBtc(){
+ if(w.DiarioConsensoBtc?.consenso||_consBtcLoad||w.DIARIO_DEMO)return;
+ try{const c=JSON.parse(localStorage.getItem(K_CONSBTC)||'null');if(c&&(c.consenso||c.btc)&&Date.now()-(c._ts||0)<6*3600000){w.DiarioConsensoBtc=c;return;}}catch{}
+ _consBtcLoad=1;
+ fetch('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/consenso-btc.json',{cache:'no-cache',credentials:'omit'})
+  .then(r=>r.ok?r.json():null)
+  .then(j=>{if(j&&(j.consenso||j.btc)){w.DiarioConsensoBtc=j;try{localStorage.setItem(K_CONSBTC,JSON.stringify({...j,_ts:Date.now()}))}catch{}if(st.tk)render();}})
+  .catch(()=>{}).finally(()=>{_consBtcLoad=0});
 }
 function getGestao(tk){
  const all=ls.get(K_GESTAO,{});
@@ -1032,6 +1074,8 @@ function leituraHumana(r){
  if(ins&&ins.liquido>=1e6)pros.push('diretoria/controlador comprando ações na CVM 44');
  const cvmR=w.DiarioCvmReleases?.itens?.[r.ticker];
  if(cvmR?.deltaTom>=10)pros.push('discurso da gestão mais confiante no último release (+'+cvmR.deltaTom+' pts)');
+ const cs=w.DiarioConsensoBtc?.consenso?.[r.ticker],bt=w.DiarioConsensoBtc?.btc?.[r.ticker];
+ if(cs?.alvoMedio&&r.preco&&(cs.alvoMedio/r.preco-1)*100>=15)pros.push('consenso de analistas vê +'+fmt((cs.alvoMedio/r.preco-1)*100,0)+'% de upside (alvo '+brl(cs.alvoMedio)+')');
 
  if(conv!=null&&conv<40)cons.push('lucro contábil bem acima do caixa (FCF/Lucro '+fmt(conv,0)+'%) — validar não-recorrentes');
  if(!isB&&r.roic!=null&&r.roic<wRef-2)cons.push('ROIC ('+fmt(r.roic,1)+'%) abaixo do custo de capital estimado');
@@ -1039,6 +1083,7 @@ function leituraHumana(r){
  if(dRel!=null&&dRel>=35)cons.push('negocia com prêmio de +'+fmt(dRel,0)+'% frente aos concorrentes');
  if(ins&&ins.liquido<=-2e6)cons.push('venda líquida relevante de insiders (CVM 44)');
  if(cvmR?.deltaTom<=-10)cons.push('tom da gestão ficou mais defensivo no último release ('+cvmR.deltaTom+' pts)');
+ if(bt?.volBrl>0&&r.cap>0&&(bt.volBrl/r.cap)*100>=4)cons.push('aluguel de ações (BTC) elevado ('+fmt((bt.volBrl/r.cap)*100,1)+'% do valor de mercado)');
  const u=r.justo&&r.preco?(r.justo/r.preco-1)*100:null;
  const veredito=pros.length>=2&&cons.length===0&&u>=10?'Tese construtiva: qualidade operacional com margem de segurança.':cons.length>=2?'Exige cautela: confira os pontos de atenção antes de alocar.':'Caso equilibrado: vale comparar com os pares e validar o DCF.';
  return '<section class="ap-card" style="margin-bottom:12px"><div class="ap-inst-head"><h3>🧠 Leitura do Analista (resumo humano)</h3><span class="ap-tag '+(pros.length>=2&&cons.length===0?'st-ativa':cons.length>=2?'st-invalidada':'')+'">'+(pros.length>=2&&cons.length===0?'CONSTRUTIVO':cons.length>=2?'CAUTELA':'EQUILIBRADO')+'</span></div>'+
@@ -1091,6 +1136,7 @@ function viewAtivo(){
   return '<p class="ap-mut">Ativo '+E(st.tk)+' fora do universo do Screener. <button type="button" class="ap-link" data-ap-voltar>Voltar</button></p>';
  }
  carregarCvmReleases();
+ carregarConsensoBtc();
  const u=r.justo&&r.preco?(r.justo/r.preco-1)*100:null,tese=teses().find(t=>t.tk===r.ticker&&t.status==='ativa');
  const subs=[['visao','Visão geral'],['raiox','Raio-X'],['div','Dividendos e preço justo'],['empresa','Empresa & Calls']];
  let body='';
