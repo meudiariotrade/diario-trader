@@ -131,19 +131,22 @@ function pregaoB3(now){
 }
 function aplicaProfit(){
  if(!st.rows)return 0;
- const P=ponteCache('live'),F=ponteCache('saved'),now=Date.now(),aberto=pregaoB3(now);
+ const P=ponteCache('live'),F=ponteCache('saved'),M=(typeof CQ!=='undefined'&&CQ?.d)?CQ.d:{},now=Date.now(),aberto=pregaoB3(now);
  let vivos=0,fechados=0;
  for(const r of st.rows.rows){
   // Restaurar sempre o preço do snapshot em vez de perpetuar um overlay antigo.
   r.preco=N(r.raw?.preco_referencia);
   r.d1=null;r.profit=0;r.profitFechado=0;r.precoEm=null;r.precoFonte='Screener';
-  const vivo=P[r.ticker],ultimo=F[r.ticker]||vivo;
+  const vivo=P[r.ticker],ultimo=F[r.ticker]||vivo,mkt=M[r.ticker];
   if(aberto&&validoNegocio(vivo,now,180000)){
    r.preco=Number(vivo.px);r.d1=N(vivo.d1);
    r.profit=1;r.precoEm=vivo.em;r.precoFonte='Profit';vivos++;
   }else if(validoNegocio(ultimo,now,6*86400000)){
    r.preco=Number(ultimo.px);r.d1=N(ultimo.d1);
    r.profitFechado=1;r.precoEm=ultimo.em;r.precoFonte='Profit · FECHADO';fechados++;
+  }else if(mkt&&Number(mkt.px??mkt.ult)>0){
+   r.preco=Number(mkt.px??mkt.ult);r.d1=N(mkt.d1??mkt.var);
+   r.precoEm=mkt.em||null;r.precoFonte='Mercado / TV';
   }
  }
  st.nProfit=vivos;st.nProfitFechado=fechados;
