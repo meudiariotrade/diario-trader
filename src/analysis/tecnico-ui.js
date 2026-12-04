@@ -866,5 +866,5 @@ async function historicoEstudio(ticker,market='BR',tf='1d',signal){
  const r=await candles({ticker,market},tf,signal||AbortSignal.timeout(20000));
  return {ticker,market,tf,candles:r.candles,fetchedAt:r.fetchedAt};
 }
-w.DiarioTecnico={view,enter,leave,load,getQuote,serie,historicoEstudio};
+w.DiarioTecnico={view,enter,leave,load,getQuote,serie,historicoEstudio,candles:(asset,tf,signal)=>candles(asset,tf,signal)};
 })(window,document);

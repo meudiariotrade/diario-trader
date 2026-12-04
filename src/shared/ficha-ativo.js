@@ -28,6 +28,41 @@ function operacoes(tk){
  return L.map(t=>{let c=null;try{c=typeof calc==='function'?calc(t):null}catch{}return {t,res:c?.res??null}})
   .sort((a,b)=>String(b.t.dtx||b.t.dt||'').localeCompare(String(a.t.dtx||a.t.dt||'')));
 }
+/* v1266 — Técnico e entre mercados: candles diários pela Cloudflare (cache e auditoria do módulo Técnico),
+ * cálculo no motor central (evidencias-engine). Só roda quando a ficha abre. */
+async function tecnico(tk,sig){
+ const T=w.DiarioTecnico,EV=w.DiarioEvidenciasEngine;
+ if(!T?.candles||!EV?.resumoSuporte)return {erro:'Módulo técnico ainda carregando; feche e abra a ficha de novo.'};
+ const br=ehBR(tk);let loc;
+ try{loc=(await T.candles({ticker:tk,market:br?'BR':'US'},'1d',sig))?.candles}catch(e){return {erro:'Histórico diário indisponível agora ('+String(e?.message||e).slice(0,90)+').'}}
+ if(!Array.isArray(loc)||!loc.length)return {erro:'Histórico diário indisponível agora.'};
+ const ult=loc.at(-1),ant=loc.at(-2),cl=x=>Array.isArray(x)?+x[4]:+x?.c,tt=x=>Array.isArray(x)?+x[0]:+x?.t;
+ const fech={px:cl(ult),d1:ant&&cl(ant)>0?(cl(ult)/cl(ant)-1)*100:null,t:tt(ult)};
+ const sup=EV.resumoSuporte(loc,tk);let cross=null;
+ const par=br&&EV.PARES_ADR?.[tk];
+ if(par){
+  const us=t=>T.candles({ticker:t,market:'US'},'1d',sig).then(x=>x?.candles).catch(()=>null);
+  const [adr,...fat]=await Promise.all([us(par.adr),...par.fatores.map(us)]);
+  try{cross=adr?EV.analyzeCrossMarket({local:loc,adr,ticker:tk,adrTicker:par.adr,fatorNome:par.fatorNome,fatores:par.fatores.map((t,i)=>({ticker:t,candles:fat[i]})).filter(f=>f.candles)})
+   :{valido:false,motivo:'Histórico da ADR '+par.adr+' indisponível agora.'}}catch(e){cross={valido:false,motivo:String(e?.message||e).slice(0,120)}}
+ }
+ return {fech,sup,cross};
+}
+function dataDe(t){if(!Number.isFinite(t))return '';const ms=t<1e12?t*1000:t;return new Date(ms).toLocaleDateString('pt-BR')}
+function tecHtml(tk,x){
+ if(!x||x.erro)return '<p class="fa-mut">'+E(x?.erro||'Indisponível.')+'</p>';
+ const s=x.sup,mo=ehBR(tk)?'R$ ':'US$ ';
+ const est=!s?.valido?'<p class="fa-mut">Histórico curto demais para medir suporte (mínimo 60 pregões).</p>':
+  '<div class="fa-grid"><div class="fa-kv"><span>Estado</span><b class="'+(s.emSuporte?'fa-pos':'')+'">'+(s.emSuporte?'No suporte':'Fora do suporte')+'</b></div>'+
+  '<div class="fa-kv"><span>Suporte · toques</span><b>'+(s.nivel!=null?mo+N(s.nivel)+' · '+s.testes+'x':'—')+'</b></div>'+
+  '<div class="fa-kv"><span>Distância</span><b>'+(s.distAtr!=null?N(s.distAtr,2)+' ATR':'—')+'</b></div>'+
+  '<div class="fa-kv"><span>Variação 20 pregões</span><b class="'+((s.ret20Pct||0)>=0?'fa-pos':'fa-neg')+'">'+P(s.ret20Pct,1)+'</b></div></div>'+
+  '<p class="fa-mut">Suporte = fundo com 2+ toques (até 0,5 ATR) nos últimos 250 pregões; "no suporte" = até 1 ATR acima. Fechamento de '+E(dataDe(x.fech?.t))+'.</p>';
+ const cr=x.cross?(w.DiarioEvidenciasEngine?.renderCrossMarketHtml?.(x.cross)||''):'';
+ /* Com ADR válida, a tabela entre mercados já traz a linha da B3 (mesmas datas de NY); não repetir números calculados em outra base. */
+ return (x.cross?.valido?'':est)+cr+(!x.cross&&ehBR(tk)?'<p class="fa-mut">Sem ADR mapeada para '+E(tk)+'; a confirmação entre mercados cobre VALE3, PETR3/4, ITUB4, BBDC4, GGBR4, CSNA3, SUZB3 e ABEV3.</p>':'');
+}
+function pxFechado(f){return '<b>'+N(f.px)+'</b><small><span class="fa-badge">FECHADO</span> '+(f.d1!=null?'<span class="'+(f.d1>=0?'fa-pos':'fa-neg')+'">'+P(f.d1,2)+'</span> · ':'')+E(dataDe(f.t))+'</small>'}
 function noticias(tk){try{return w.DiarioInteligenciaEtapa1?.noticiasDo?.(tk)||[]}catch{return []}}
 async function proventos(tk,signal){
  const r=await fetch(BASE+'/v1/historico-preco?market='+(ehBR(tk)?'BR':'US')+'&ticker='+encodeURIComponent(tk),{signal});
@@ -91,15 +126,20 @@ async function montar(tk){
  const body=el.querySelector('.fa-body');
  const sec=(id,t,h)=>'<section class="fa-sec" data-fa-sec="'+id+'"><h3>'+t+'</h3><div class="fa-in">'+h+'</div></section>';
  body.innerHTML=
-  '<header class="fa-head"><div class="fa-tit">'+(w.DiarioLogos?.html?.(tk,28)||'')+'<div><b>'+E(tk)+'</b><small data-fa-nome></small></div></div><div class="fa-px">'+(q?'<b>'+N(q.px)+'</b><small class="'+((q.d1||0)>=0?'fa-pos':'fa-neg')+'">'+(q.d1!=null?P(q.d1,2):'')+' · '+E(q.fonte||'')+'</small>':'<small>Sem preço ao vivo agora</small>')+'</div></header>'+
+  '<header class="fa-head"><div class="fa-tit">'+(w.DiarioLogos?.html?.(tk,28)||'')+'<div><b>'+E(tk)+'</b><small data-fa-nome></small></div></div><div class="fa-px" data-fa-px>'+(q?'<b>'+N(q.px)+'</b><small class="'+((q.d1||0)>=0?'fa-pos':'fa-neg')+'">'+(q.d1!=null?P(q.d1,2):'')+' · '+E(q.fonte||'')+'</small>':'<small>Buscando último fechamento…</small>')+'</div></header>'+
   '<div class="fa-acts"><button type="button" data-fa-ir="hist">Avaliação 10 anos</button><button type="button" data-fa-ir="tec">Técnico</button><button type="button" data-fa-ir="pesq">Pesquisa com IA</button><button type="button" data-fa-ir="term">Gráfico no Terminal</button></div>'+
   (pos?sec('pos','Sua posição','<div class="fa-grid"><div class="fa-kv"><span>Quantidade</span><b>'+N(pos.q,0)+'</b></div><div class="fa-kv"><span>Valor</span><b>'+N(pos.v)+'</b></div><div class="fa-kv"><span>Peso na carteira</span><b>'+P(pos.peso)+'</b></div></div>'):'')+
   sec('ops','Suas operações',opsHtml(ops))+
+  sec('tec','Técnico e entre mercados','<p class="fa-mut">Calculando com o histórico diário…</p>')+
   sec('fund','Fundamentos','<p class="fa-mut">Carregando…</p>')+
   sec('agenda','Agenda e proventos','<p class="fa-mut">Carregando…</p>')+
   sec('news','Notícias ligadas',nt.length?'<ul class="fa-news">'+nt.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'<p class="fa-mut">Nenhuma notícia recente ligada a este ativo.</p>')+
   sec('vig','Vigia de preço',vigHtml(tk))+
   sec('comp','Comparar','<div class="fa-vig"><label>Ticker<input type="text" data-fa-comp-in placeholder="'+(ehBR(tk)?'VALE3':'MSFT')+'" autocapitalize="characters" autocomplete="off"></label><button type="button" data-fa-comp-add="1">Adicionar</button>'+(comparar.length?'<button type="button" data-fa-comp-limpar="1">Limpar</button>':'')+'</div><div data-fa-comp></div>');
+ tecnico(tk,sig).then(x=>{if(sig.aborted||aberto!==tk)return;
+  body.querySelector('[data-fa-sec="tec"] .fa-in').innerHTML=tecHtml(tk,x);
+  const px=body.querySelector('[data-fa-px]');if(!q&&px)px.innerHTML=x?.fech?.px>0?pxFechado(x.fech):'<small>Último fechamento indisponível</small>';
+ }).catch(()=>{});
  const f=await fund(tk);if(sig.aborted||aberto!==tk)return;
  const nm=body.querySelector('[data-fa-nome]');if(nm)nm.textContent=f?.empresa||f?.company_name||'';
  body.querySelector('[data-fa-sec="fund"] .fa-in').innerHTML=fundHtml(tk,f);
@@ -154,19 +194,22 @@ d.addEventListener('keydown',e=>{if(e.key==='Escape'&&aberto)fechar();if(e.key==
 const css=d.createElement('style');css.textContent=`
 #fa-sheet{position:fixed;inset:0;z-index:2147482000}
 #fa-sheet .fa-fundo{position:absolute;inset:0;background:rgba(8,9,13,.55)}
-#fa-sheet .fa-painel{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:#12151E;color:#E2E8F0;border-top:1px solid rgba(255,255,255,.06);border-radius:6px 6px 0 0;padding:0 14px calc(14px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums;overscroll-behavior:contain}
+#fa-sheet .fa-painel{overflow-x:hidden;position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:#12151E;color:#E2E8F0;border-top:1px solid rgba(255,255,255,.06);border-radius:16px 16px 0 0;padding:0 14px calc(14px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums;overscroll-behavior:contain}
 @media(min-width:900px){#fa-sheet .fa-painel{left:auto;top:0;bottom:0;width:460px;max-height:none;border-radius:0;border-left:1px solid #1E232E;border-top:0;padding-top:env(safe-area-inset-top)}}
 .fa-barra{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;background:#12151E;padding:10px 0;border-bottom:1px solid #1E232E;z-index:1}.fa-barra span{color:#64748B;font-size:12px}
-#fa-sheet button{min-height:40px;padding:8px 12px;border-radius:4px;border:1px solid #1E232E;background:#181C28;color:#E2E8F0;font-size:14px}
+#fa-sheet button{min-height:40px;padding:8px 12px;border-radius:10px;border:1px solid #1E232E;background:#181C28;color:#E2E8F0;font-size:14px}
 .fa-head{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0}.fa-tit{display:flex;gap:8px;align-items:center;min-width:0}.fa-tit b{font-size:20px;color:#fff}.fa-tit small{display:block;color:#64748B;font-size:12px}
 .fa-px{text-align:right}.fa-px b{display:block;font-size:20px;color:#fff}.fa-px small{font-size:12px;color:#64748B}
 .fa-acts{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px;border-bottom:1px solid #1E232E}
 .fa-sec{padding:12px 0;border-bottom:1px solid #1E232E}.fa-sec h3{margin:0 0 8px;font-size:13px;color:#E2E8F0;font-weight:600}
 .fa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}.fa-kv{display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:13px}.fa-kv span{color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fa-kv b{color:#fff;text-align:right;white-space:nowrap}
+.fa-badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 6px;border-radius:999px;background:rgba(100,116,139,.18);color:#94A3B8;margin-right:4px}
+#fa-sheet .ev-box{margin-top:10px}
+#fa-sheet .ev-cross-tab td,#fa-sheet .ev-cross-tab th{white-space:nowrap}
 .fa-pos{color:#10B981!important}.fa-neg{color:#EF4444!important}.fa-mut{color:#64748B;font-size:12px;margin:6px 0 0}
 .fa-list,.fa-news{list-style:none;margin:8px 0 0;padding:0}.fa-list li{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:6px 0;border-bottom:1px solid #1E232E}
 .fa-news li{font-size:13px;padding:6px 0;border-bottom:1px solid #1E232E;color:#E2E8F0}
-.fa-vig{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.fa-vig label{display:flex;flex-direction:column;font-size:12px;color:#64748B;flex:1 1 100px;min-width:0}.fa-vig input{font-size:16px;min-height:40px;padding:6px 8px;border-radius:4px;border:1px solid #1E232E;background:#08090D;color:#fff}
+.fa-vig{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.fa-vig label{display:flex;flex-direction:column;font-size:12px;color:#64748B;flex:1 1 100px;min-width:0}.fa-vig input{font-size:16px;min-height:40px;padding:6px 8px;border-radius:10px;border:1px solid #1E232E;background:#08090D;color:#fff}
 .fa-scroll{overflow-x:auto;margin-top:8px}.fa-comp{border-collapse:collapse;width:100%;font-size:13px}.fa-comp th,.fa-comp td{padding:6px 8px;border-bottom:1px solid #1E232E;white-space:nowrap}.fa-comp th{text-align:left;color:#64748B;font-weight:500}.fa-comp td{text-align:right;color:#fff}.fa-comp thead th{color:#F59E0B;text-align:right}.fa-comp thead th:first-child{text-align:left}
 body.fa-on{overflow:hidden}
 html.tema-claro #fa-sheet .fa-painel,body.light #fa-sheet .fa-painel{background:#fff;color:#0F172A}`;

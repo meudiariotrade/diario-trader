@@ -88,7 +88,7 @@
       '<span class="dt815-it"><span data-k="rot"></span> <b data-k="falta"></b></span>' +
       '<span class="dt815-it dt815-ev" hidden><b data-k="evq"></b> <span data-k="evt"></span></span>' +
       '<span class="dt815-sp"></span>' +
-      '<button type="button" class="dt815-it dt815-foco" data-dt815="foco">Foco <b data-k="foco"></b></button>' +
+      '<button type="button" class="dt815-it dt815-foco" data-dt815="foco" title="Abrir a ficha do ativo em foco" aria-label="Abrir a ficha do ativo em foco"><span class="dt815-fl">Foco</span> <b data-k="foco"></b></button>' +
       '<span class="dt815-it dt815-risco">Risco <b data-k="pct"></b><i aria-hidden="true"><u></u></i></span>' +
       '<button type="button" class="dt815-st" data-dt815="dia"></button>';
     alvo.insertAdjacentElement('afterend', el);
@@ -154,6 +154,9 @@
       var go = b.getAttribute('data-dt815') === 'foco' ? 'term' : 'dia';
       if (b.hasAttribute('data-tk')) definirFoco(b.getAttribute('data-tk'), 'clique');
       var tk = focoAtual();
+      /* v1266: Foco abre a ficha única do ativo (preço, posição, técnico, entre mercados, notícias);
+       * o Terminal continua a um toque dentro dela ("Gráfico no Terminal"). */
+      if (go === 'term' && tk && root.DiarioFicha && typeof root.DiarioFicha.abrir === 'function') { root.DiarioFicha.abrir(tk); return; }
       if (typeof root.irPara === 'function') root.irPara(go);
       /* Foco → Terminal já abre o gráfico do ativo (comando "TICKER G"). */
       if (go === 'term' && tk) setTimeout(function () { try { if (typeof root.trRoda === 'function') root.trRoda(tk + ' G'); } catch (x) { /* segue */ } }, 300);
