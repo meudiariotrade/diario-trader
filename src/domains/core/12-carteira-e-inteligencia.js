@@ -1832,8 +1832,9 @@ ${(r.mesas || []).length ? `<h2>Mesas proprietárias</h2><div class="card">${r.m
           ? `<div style="margin-top:8px"><div class="sm mut">${d}</div>${c.slice(0, 30).map(a).join("")}${c.length > 30 ? `<span class="sm mut"> +${c.length - 30}</span>` : ""}</div>`
           : "",
       n = e.fontes || [],
-      r = n.length
-        ? n
+      nVis = n.some((d) => d.ok) ? n.filter((d) => d.ok) : n,
+      r = nVis.length
+        ? nVis
             .map(
               (d) =>
                 `<span class="${d.ok ? "" : "r"}">${d.ok ? "✓" : "✗"} ${esc(d.nome)}${d.ok ? ` (${d.n})` : d.erro ? ": " + esc(d.erro) : ""}</span>`,

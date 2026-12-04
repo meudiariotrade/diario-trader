@@ -150,6 +150,7 @@ html:root body #app#app .mtv-vtab th:nth-child(4),html:root body #app#app .mtv-v
 html:root body #app#app .mtv-vtab th{font-size:10.5px;color:#64748B;text-transform:uppercase;letter-spacing:.02em}
 html:root body #app#app .mtv-vtab tr.is-pas{opacity:.42}
 html:root body #app#app .mtv-win{display:inline-block;padding:1px 4px;border-radius:5px;background:rgba(251,191,36,.16);color:#FBBF24;font:700 9.5px system-ui;font-style:normal;margin-left:2px}
+html:root body.mtv-ag-sub #app#app #dt970-ag-week,html:root body.mtv-ag-sub #app#app #dt970-ag-bar,html:root body.mtv-ag-sub #app#app #dt970-ag-next,html:root body.mtv-ag-sub #app#app #dt962-ag-cd{display:none!important}
 
 
 

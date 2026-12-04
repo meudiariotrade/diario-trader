@@ -641,6 +641,7 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       if (bar.dataset.h !== bHtml) { bar.dataset.h = bHtml; bar.innerHTML = bHtml; }
 
       const showEcon = st.agModo === 'econ';
+      doc.body.classList.toggle('mtv-ag-sub', !showEcon);
       let afterHost = false;
       for (const ch of [...parent.children]) {
         if (ch === hostExtra) { afterHost = true; continue; }
@@ -688,6 +689,7 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
         if (hostExtra.dataset.h !== vHtml) { hostExtra.dataset.h = vHtml; hostExtra.innerHTML = vHtml; }
       }
     } else {
+      doc.body.classList.remove('mtv-ag-sub');
       doc.getElementById('mtv-agbar')?.remove();
       doc.getElementById('mtv-ag-extra')?.remove();
     }
