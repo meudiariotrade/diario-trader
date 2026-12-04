@@ -3367,7 +3367,7 @@ html:root body #dt815-ctx .dt815-st{font-weight:700}
 html:root body #dt815-ctx .dt815-st.s-g{color:var(--dt-gain)}
 html:root body #dt815-ctx .dt815-st.s-a{color:var(--dt-gold)}
 html:root body #dt815-ctx .dt815-st.s-r{color:var(--dt-loss)}
-@media(max-width:640px){html:root body #dt815-ctx{gap:10px;padding:0 12px}html:root body #dt815-ctx .dt815-rel,html:root body #dt815-ctx .dt815-foco,html:root body #dt815-ctx [data-k=rot]{display:none}html:root body #dt815-ctx button{min-height:32px}}
+@media(max-width:640px){html:root body #dt815-ctx{gap:6px;padding:0 8px}html:root body #dt815-ctx button{padding:0 4px}html:root body #dt815-ctx .dt815-risco{gap:4px}html:root body #dt815-ctx .dt815-risco i{width:28px}html:root body #dt815-ctx .dt815-rel,html:root body #dt815-ctx .dt815-fl,html:root body #dt815-ctx [data-k=rot]{display:none}html:root body #dt815-ctx button{min-height:32px}}
 @media(min-width:641px){html:root body #dt815-ctx button.dt815-fase{min-height:20px!important;height:20px!important;line-height:20px}}
 html:root body #dt815-ctx .dt815-ev b{font-size:10px;letter-spacing:.04em;padding:2px 6px;border-radius:3px;background:rgba(239,68,68,.15);color:var(--dt-loss)}
 html:root body #dt815-ctx .dt815-ev span{color:var(--dt-tx);max-width:260px;overflow:hidden;text-overflow:clip;display:inline-block;vertical-align:bottom}

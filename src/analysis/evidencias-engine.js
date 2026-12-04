@@ -520,6 +520,8 @@ function analyzeCrossMarket({local,adr,fatores=[],ticker='',adrTicker='',fatorNo
   b3,ny,fatores:fat,efeitoCambioPp,leitura,estudo:{comAdr,semAdr},
   criterio:'Suporte = fundo de pivô (2 candles de cada lado) com 2+ toques em até 0,5 ATR nos últimos 250 pregões; "no suporte" = preço até 1 ATR acima. Queda = fechamento abaixo do de 10 pregões antes. Sem look-ahead; intervalo mínimo entre eventos de 5 pregões.'};
 }
+/* v1266 — Estado de suporte de um único ativo (para a ficha do ativo), mesmo critério da confirmação entre mercados. */
+function resumoSuporte(candles,ticker=''){const c=normCandles(candles);if(c.length<60)return {ticker,valido:false};return resumoEstado(c,estadosSuporte(c),ticker)}
 const dataBr=iso=>/^\d{4}-\d{2}-\d{2}$/.test(String(iso))?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):String(iso||'');
 function renderCrossMarketHtml(x){
  if(!x)return '';
@@ -532,7 +534,7 @@ function renderCrossMarketHtml(x){
   '<p>'+E(x.leitura)+'</p>'+
   '<div class="ev-cross-tab"><table><thead><tr><th>Ativo</th><th class="num">Preço</th><th>Estado</th><th class="num">Suporte · toques</th><th class="num">Distância · var.</th></tr></thead><tbody>'+
   linha(x.b3)+linha(x.ny)+(x.fatores||[]).map(linha).join('')+'</tbody></table></div>'+
-  '<p class="mut sm">Distância em ATR = (preço − suporte) ÷ volatilidade média de 14 pregões; 20d = variação em 20 pregões.</p>'+
+  '<p class="mut sm">Distância em ATR = (preço − suporte) ÷ volatilidade média de 14 pregões; 20d = variação nos últimos 20 pregões em comum entre B3 e NY (feriados de um só mercado ficam de fora).</p>'+
   (x.fatores?.length?'<p class="mut sm">Fator independente: '+E(x.fatorNome)+'.</p>':'')+
   '<p><b>Efeito do câmbio (20 pregões):</b> '+(x.efeitoCambioPp==null?'N/D':fmt(x.efeitoCambioPp,2)+' p.p. entre '+E(x.ticker)+' em reais e '+E(x.adrTicker)+' em dólar'+(x.efeitoCambioPp>0?' — o dólar subiu e amorteceu o movimento em reais':x.efeitoCambioPp<0?' — o dólar caiu e ampliou a queda em reais':''))+'.</p>'+
   '<p><b>Histórico ('+x.pregoesComuns+' pregões, '+E(dataBr(x.periodo[0]))+' a '+E(dataBr(x.periodo[1]))+'): '+E(x.ticker)+' em queda chegando ao suporte</b></p><ul>'+
@@ -548,7 +550,7 @@ const api=Object.freeze({
  analyzeFundamentalEvidence,stressTestFundamental,analyzeFiiEvidence,analyzeEtfEvidence,
  stressTestPortfolio,analyzeMacroSurprise,analyzeOperationalEvidence,
  analyzeTechnicalAsset,buildEvidenceBrief,renderEvidenceHtml,getAssetMemory,
- PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml
+ PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.DiarioEvidenciasEngine=api;
