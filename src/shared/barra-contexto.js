@@ -24,7 +24,7 @@
         var raw = JSON.parse(localStorage.getItem('diario-agenda') || 'null'), v = raw && (raw.v || raw);
         [0, 1].forEach(function (k) { var e = v && v[k] && v[k].eventos; if (Array.isArray(e)) agEventos = agEventos.concat(e); });
         agEventos = agEventos.filter(function (e) { return e && e.imp >= 1 && /^(BR|US)$/.test(e.p) && e.em; })
-          .map(function (e) { return { t: String(e.t || ''), at: Date.parse(e.em) }; })
+          .map(function (e) { return { t: String(e.t || ''), at: Date.parse(e.em), p: e.p, imp: e.imp }; })
           .filter(function (e) { return isFinite(e.at); }).sort(function (a, b) { return a.at - b.at; });
       } catch (e) { agEventos = []; }
     }
@@ -134,7 +134,10 @@
     if (d.ev) {
       var mins = Math.round((d.ev.at - Date.now()) / 60000);
       txt('evq', mins > 0 ? 'EM ' + mins + ' MIN' : 'AGORA');
-      txt('evt', hm(d.ev.at, 'America/Sao_Paulo') + ' · ' + d.ev.t);
+      /* v1271: diz quais dos seus ativos o evento afeta (por tema). */
+      var af = [];
+      try { af = root.DiarioAgendaAtivos ? root.DiarioAgendaAtivos.afetaMeus(d.ev).slice(0, 3) : []; } catch (x) { af = []; }
+      txt('evt', hm(d.ev.at, 'America/Sao_Paulo') + ' · ' + d.ev.t + (af.length ? ' · ' + af.join(', ') : ''));
       if (ev.hidden) ev.hidden = false;
     } else if (!ev.hidden) ev.hidden = true;
     var sb = el.querySelector('.dt815-st');

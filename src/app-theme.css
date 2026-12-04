@@ -9453,3 +9453,12 @@ body.mtv-nt-active .m406-section-switch,body.mtv-nt-active .m406-content-host{di
 .mtv-linha li{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.45}
 .mtv-tipo{font:700 10px system-ui;letter-spacing:.05em;color:#94A3B8;text-transform:uppercase}
 .mtv-forte{color:#F87171;font-size:11px}
+
+/* v1271 — Agenda ligada aos seus ativos: chips "Seus ativos" e linha de balanço previsto. */
+#agbox .ag-af{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+html:root:root:root body #app#app #agbox button.ag-afb{display:inline-flex!important;align-items:center!important;min-height:28px!important;min-width:0!important;width:auto!important;padding:2px 10px!important;margin:0!important;border-radius:999px!important;border:1px solid rgba(251,191,36,.35)!important;background:rgba(251,191,36,.10)!important;box-shadow:none!important;color:#FDE68A!important;font:600 12px/1 system-ui!important;font-variant-numeric:tabular-nums!important;white-space:nowrap!important;cursor:pointer}
+html:root:root:root body.mkt549.dt970-view-ag #app#app #agbox .ag-ev.meu{box-shadow:inset 3px 0 0 rgba(251,191,36,.55)!important}
+html:root:root:root body.mkt549.dt970-view-ag #app#app #agbox .ag-ev.ag-bal{background:rgba(251,191,36,.07)!important;border:1px solid rgba(251,191,36,.25)!important}
+#agbox .ag-bal .ag-h{color:#FBBF24}
+@media (max-width:900px){html:root:root:root body #app#app #agbox button.ag-afb{min-height:32px!important}}
+html:root:root:root[data-v427-tema="claro"] body #app#app #agbox button.ag-afb{color:#92400E!important;background:#FEF3C7!important;border-color:rgba(202,138,4,.4)!important}

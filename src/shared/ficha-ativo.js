@@ -289,7 +289,18 @@ function agendaHtml(f,pv){
  if(pv?.dividendos?.length){const ds=pv.dividendos.slice(-6).reverse(),ult=ds[0],ano=pv.dividendos.filter(([t])=>t*1000>Date.now()-365*864e5);
   out.push('<div class="fa-kv"><span>Último provento</span><b>'+new Date(ult[0]*1000).toLocaleDateString('pt-BR')+' · '+N(ult[1],2)+'</b></div><div class="fa-kv"><span>Pagamentos em 12 meses</span><b>'+ano.length+'</b></div>');}
  else if(pv)out.push('<div class="fa-kv"><span>Proventos</span><b>sem registros</b></div>');
- return out.length?'<div class="fa-grid">'+out.join('')+'</div><p class="fa-mut">Datas futuras de balanço e data-com não têm fonte aberta confiável; mostro o último registrado.</p>':'<p class="fa-mut">Carregando…</p>';
+ return out.length?'<div class="fa-grid">'+out.join('')+'</div><p class="fa-mut">Data-com futura não tem fonte aberta confiável; mostro o último provento registrado. O balanço previsto aparece em "Próximos eventos".</p>':'<p class="fa-mut">Carregando…</p>';
+}
+/* v1271: eventos da agenda ligados ao ativo (por tema) + balanço previsto; lido do aparelho, sem rede. */
+const PAIS={BR:'Brasil',US:'EUA',CN:'China',EU:'Zona do Euro'};
+function eventosHtml(tk){
+ const A=w.DiarioAgendaAtivos;if(!A)return '<p class="fa-mut">Agenda indisponível.</p>';
+ const L=A.proximos(tk,{dias:7,max:4}),b=A.proxBalanco(tk),out=[];
+ if(b)out.push('<li class="fa-ev'+(b.dias<=10?' perto':'')+'"><b>'+(b.dias===0?'hoje':b.dias===1?'amanhã':'em '+b.dias+' dias')+'</b><span>Balanço previsto · '+E(b.data.split('-').reverse().join('/'))+'</span></li>');
+ L.forEach(e=>{const dt=new Date(e.at),dia=dt.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'}),h=dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
+  out.push('<li class="fa-ev'+(e.imp>=1?' alta':'')+'"><b>'+E(dia)+' '+E(h)+'</b><span>'+E(PAIS[e.p]||e.p)+': '+E(e.titulos.join(' · '))+'</span><small>'+E(e.tema)+'</small></li>')});
+ if(!out.length)return '<p class="fa-mut">'+(A.eventos().length?'Nenhum evento ligado a '+E(tk)+' nos próximos 7 dias.':'Agenda ainda não carregada no aparelho: abra Mercado › Agenda uma vez.')+'</p>';
+ return '<ul class="fa-evs">'+out.join('')+'</ul><p class="fa-mut">Ligação por tema do evento (emprego, inflação, juros, petróleo, China), não por estatística de reação. Horário de Brasília.'+(b?' Data de balanço do consenso público; pode mudar.':'')+'</p>';
 }
 async function montar(tk){
  const el=d.getElementById('fa-sheet');if(!el)return;
@@ -303,6 +314,7 @@ async function montar(tk){
   '<div class="fa-acts"><button type="button" data-fa-ir="hist">Avaliação 10 anos</button><button type="button" data-fa-ir="tec">Técnico</button><button type="button" data-fa-ir="pesq">Pesquisa com IA</button><button type="button" data-fa-ir="term">Gráfico no Terminal</button></div>'+
   (pos?sec('pos','Sua posição','<div class="fa-grid"><div class="fa-kv"><span>Quantidade</span><b>'+N(pos.q,0)+'</b></div><div class="fa-kv"><span>Valor</span><b>'+N(pos.v)+'</b></div><div class="fa-kv"><span>Peso na carteira</span><b>'+P(pos.peso)+'</b></div></div>'):'')+
   sec('ops','Suas operações',opsHtml(ops))+
+  sec('ev','Próximos eventos',eventosHtml(tk))+
   sec('tec','Técnico e entre mercados','<p class="fa-mut">Calculando com o histórico diário…</p>')+
   sec('pos','Posição pelo risco','<div data-fa-posin><p class="fa-mut">Aguardando os níveis do técnico.</p></div>')+
   sec('fund','Fundamentos','<p class="fa-mut">Carregando…</p>')+
@@ -310,6 +322,7 @@ async function montar(tk){
   sec('news','Notícias ligadas',nt.length?'<ul class="fa-news">'+nt.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'<p class="fa-mut">Nenhuma notícia recente ligada a este ativo.</p>')+
   sec('vig','Vigia de preço',vigHtml(tk))+
   sec('comp','Comparar','<div class="fa-vig"><label>Ticker<input type="text" data-fa-comp-in placeholder="'+(ehBR(tk)?'VALE3':'MSFT')+'" autocapitalize="characters" autocomplete="off"></label><button type="button" data-fa-comp-add="1">Adicionar</button>'+(comparar.length?'<button type="button" data-fa-comp-limpar="1">Limpar</button>':'')+'</div><div data-fa-comp></div>');
+ if(!w.DiarioConsensoBtc&&!w.DIARIO_DEMO)Promise.resolve(w.DiarioAnalisesPlus?.carregarConsensoBtc?.(false)).then(()=>{const ev=body.querySelector('[data-fa-sec="ev"] .fa-in');if(!sig.aborted&&aberto===tk&&ev&&w.DiarioConsensoBtc)ev.innerHTML=eventosHtml(tk)}).catch(()=>{});
  tecnico(tk,sig).then(x=>{if(sig.aborted||aberto!==tk)return;
   body.querySelector('[data-fa-sec="tec"] .fa-in').innerHTML=tecHtml(tk,x);
   posNiveis=x?.niveis||null;posRender();
@@ -331,6 +344,7 @@ function montarFut(tk,key,el,sig){
  body.innerHTML=
   '<header class="fa-head"><div class="fa-tit"><div><b>'+E(tk)+'</b><small>'+E(F.nome)+'</small></div></div><div class="fa-px" data-fa-px>'+(q?'<b>'+N(q.px,q.px>=1000?0:2)+'</b><small class="'+((q.d1||0)>=0?'fa-pos':'fa-neg')+'">'+(q.d1!=null?P(q.d1,2):'')+' · '+E(q.fonte||'')+'</small>':'<small>Buscando último preço…</small>')+'</div></header>'+
   '<div class="fa-acts"><button type="button" data-fa-ir="term">Gráfico no Terminal</button></div>'+
+  sec('ev','Próximos eventos',eventosHtml(key))+
   sec('tec','Técnico','<div class="fa-seg" role="tablist" aria-label="Tempo gráfico">'+TFS.map(([k,l])=>'<button type="button" role="tab" data-fa-tf="'+k+'" aria-selected="'+(k===fx.tf)+'">'+l+'</button>').join('')+'</div><div data-fa-tecin></div>')+
   sec('conf','Confirmação entre mercados (diário)','<div data-fa-confin><p class="fa-mut">Comparando com '+E(CONF[key]?.parNome||'o par')+'…</p></div>')+
   sec('pos','Posição pelo risco','<div data-fa-posin><p class="fa-mut">Aguardando os níveis do técnico.</p></div>')+
@@ -435,7 +449,7 @@ const css=d.createElement('style');css.textContent=`
 .fa-head{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0}.fa-tit{display:flex;gap:8px;align-items:center;min-width:0}.fa-tit b{font-size:20px;color:#fff}.fa-tit small{display:block;color:#64748B;font-size:12px}
 .fa-px{text-align:right}.fa-px b{display:block;font-size:20px;color:#fff}.fa-px small{font-size:12px;color:#64748B}
 .fa-acts{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px;border-bottom:1px solid #1E232E}
-.fa-sec{padding:12px 0;border-bottom:1px solid #1E232E}.fa-sec h3{margin:0 0 8px;font-size:13px;color:#E2E8F0;font-weight:600}
+.fa-evs{list-style:none;margin:0;padding:0;display:grid;gap:6px}.fa-ev{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:2px 10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06)}.fa-ev b{font-variant-numeric:tabular-nums;color:#E2E8F0;font-size:12px;white-space:nowrap}.fa-ev span{min-width:0;font-size:13px;color:#E2E8F0}.fa-ev small{grid-column:2;color:#64748B;font-size:11px}.fa-ev.alta b,.fa-ev.perto b{color:#FBBF24}.fa-sec{padding:12px 0;border-bottom:1px solid #1E232E}.fa-sec h3{margin:0 0 8px;font-size:13px;color:#E2E8F0;font-weight:600}
 .fa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}.fa-kv{display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:13px}.fa-kv span{color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fa-kv b{color:#fff;text-align:right;white-space:nowrap}
 .fa-badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 6px;border-radius:999px;background:rgba(100,116,139,.18);color:#94A3B8;margin-right:4px}
 #fa-sheet .ev-box{margin-top:10px}
