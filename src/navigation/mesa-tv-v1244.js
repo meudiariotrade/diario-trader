@@ -726,7 +726,7 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       const aL = acoes.filter(d => d.startsWith(ano));
       const iL = ibov.filter(d => d.startsWith(ano));
       if (!aL.length) return '';
-      return `<div class="mtv-vano"><h4>Calendário B3 · ${ano}</h4><table class="mtv-vtab"><thead><tr><th>Mês</th><th>Opções Ações</th><th>Opções Ibov</th><th>Dólar WDO</th></tr></thead><tbody>${aL.map((s, idx) => {
+      return `<div class="mtv-vano"><h4>Calendário B3 · ${ano}</h4><table class="mtv-vtab"><thead><tr><th>Mês</th><th>Ações</th><th>Ibov · WIN</th><th>WDO</th></tr></thead><tbody>${aL.map((s, idx) => {
         const r = iL[idx] || '';
         const ym = s.slice(0, 7);
         const wd = dolFn ? dolFn(ym) : '';

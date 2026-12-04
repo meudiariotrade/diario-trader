@@ -139,14 +139,17 @@ html:root body #app#app .mtv-vkpi{padding:10px 12px;border-radius:12px;backgroun
 html:root body #app#app .mtv-vkpi span{font:600 11px system-ui;color:#94A3B8;text-transform:uppercase;letter-spacing:.04em}
 html:root body #app#app .mtv-vkpi b{font:700 18px system-ui;color:#FFFFFF}
 html:root body #app#app .mtv-vkpi em{font:600 11.5px system-ui;font-style:normal}
-html:root body #app#app .mtv-vano{margin-top:12px}
+html:root body #app#app .mtv-vano{margin-top:12px;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 html:root body #app#app .mtv-vano h4{margin:0 0 6px;font:700 13px system-ui;color:#FBBF24;letter-spacing:.03em}
-html:root body #app#app .mtv-vtab{width:100%;border-collapse:collapse;font:500 13px system-ui;font-variant-numeric:tabular-nums}
-html:root body #app#app .mtv-vtab th,html:root body #app#app .mtv-vtab td{padding:7px 6px;border-bottom:1px solid rgba(148,163,184,.14);text-align:right;white-space:nowrap}
-html:root body #app#app .mtv-vtab th:first-child,html:root body #app#app .mtv-vtab td:first-child{text-align:left;color:#E2E8F0;font-weight:600}
-html:root body #app#app .mtv-vtab th{font-size:11px;color:#64748B;text-transform:uppercase;letter-spacing:.04em}
+html:root body #app#app .mtv-vtab{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse;font:500 13px system-ui;font-variant-numeric:tabular-nums}
+html:root body #app#app .mtv-vtab th,html:root body #app#app .mtv-vtab td{padding:7px 4px!important;border-bottom:1px solid rgba(148,163,184,.14);border-right:0!important;text-align:right;white-space:nowrap}
+html:root body #app#app .mtv-vtab th:first-child,html:root body #app#app .mtv-vtab td:first-child{width:16%;text-align:left;color:#E2E8F0;font-weight:600;padding-left:0!important}
+html:root body #app#app .mtv-vtab th:nth-child(2),html:root body #app#app .mtv-vtab td:nth-child(2){width:24%}
+html:root body #app#app .mtv-vtab th:nth-child(3),html:root body #app#app .mtv-vtab td:nth-child(3){width:38%}
+html:root body #app#app .mtv-vtab th:nth-child(4),html:root body #app#app .mtv-vtab td:nth-child(4){width:22%;padding-right:0!important}
+html:root body #app#app .mtv-vtab th{font-size:10.5px;color:#64748B;text-transform:uppercase;letter-spacing:.02em}
 html:root body #app#app .mtv-vtab tr.is-pas{opacity:.42}
-html:root body #app#app .mtv-win{display:inline-block;padding:1px 5px;border-radius:5px;background:rgba(251,191,36,.16);color:#FBBF24;font:700 10px system-ui;font-style:normal;margin-left:3px}
+html:root body #app#app .mtv-win{display:inline-block;padding:1px 4px;border-radius:5px;background:rgba(251,191,36,.16);color:#FBBF24;font:700 9.5px system-ui;font-style:normal;margin-left:2px}
 
 
 
