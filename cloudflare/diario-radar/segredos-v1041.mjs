@@ -5,11 +5,33 @@
  * - A cópia usa a chave de serviço que o Worker já tem e a função public.segredos_cloudflare_v1041,
  *   executável apenas pelo service_role. Depois de copiadas, o Worker não consulta mais o Supabase.
  * - Não lê Logs/Analytics do Supabase.
+ * - Etapa de saída (auditoria 2026-12-03): se o dono provisionar o segredo como
+ *   binding do Worker (Cloudflare Secrets), o binding tem PRIORIDADE sobre a
+ *   cópia no D1 — diario_vapid_public→VAPID_PUBLIC (alias VAPID_PUBLIC_KEY),
+ *   diario_vapid_private→VAPID_PRIVATE (alias VAPID_PRIVATE_KEY),
+ *   diario_vapid_subject→VAPID_SUBJECT, diario_resend_api_key→RESEND_API_KEY.
+ *   Sem binding, vale o comportamento atual (memória → D1). A tabela
+ *   cf_segredos_v1041 só deve ser apagada numa etapa futura, depois que os
+ *   bindings estiverem provisionados e validados.
  */
 export const SEGREDOS_V1041=Object.freeze([
  'diario_vapid_public','diario_vapid_private','diario_vapid_subject','diario_resend_api_key'
 ]);
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+/** Bindings do Worker (Cloudflare Secrets) aceitos por chave, em ordem de prioridade. */
+const ENV_PREFERENCIAL_V1041=Object.freeze({
+ diario_vapid_public:['VAPID_PUBLIC','VAPID_PUBLIC_KEY'],
+ diario_vapid_private:['VAPID_PRIVATE','VAPID_PRIVATE_KEY'],
+ diario_vapid_subject:['VAPID_SUBJECT'],
+ diario_resend_api_key:['RESEND_API_KEY']
+});
+function doAmbienteV1041(env,nome){
+ for(const k of ENV_PREFERENCIAL_V1041[nome]||[]){
+  const v=env&&env[k];
+  if(typeof v==='string'&&v)return v;
+ }
+ return null;
+}
 const memoria=new Map();
 let tabelaOk=false;
 
@@ -27,9 +49,11 @@ export async function nomesGuardados(env){
  return (r.results||[]).map(x=>({nome:String(x.nome),em:Number(x.em)||0}));
 }
 
-/** Valor de uma chave (memória → D1). Retorna null se ainda não foi copiada. */
+/** Valor de uma chave (binding do Worker → memória → D1). Retorna null se ainda não foi copiada. */
 export async function segredoV1041(env,nome){
  if(!SEGREDOS_V1041.includes(nome))throw new Error('Chave não autorizada: '+nome);
+ const doEnv=doAmbienteV1041(env,nome);
+ if(doEnv)return doEnv;
  if(memoria.has(nome))return memoria.get(nome);
  if(!env.HISTORICO)return null;
  await garantirTabela(env);
