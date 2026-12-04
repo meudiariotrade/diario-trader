@@ -707,6 +707,18 @@ html[data-v427-tema=claro] .eb-picker select{background:#FFFDF9;color:#1C1917;bo
 .ev-body b{color:#fff}
 html[data-v427-tema=claro] .ev-box{background:#F8F4EA;border-color:rgba(139,101,36,.28)}
 html[data-v427-tema=claro] .ev-box summary{color:#78551C}
+/* v1264 — Confirmação entre mercados (B3 × ADR × fator): tabela compacta, números à direita e tabulares, rolagem só dentro do bloco */
+.ev-cross-tab{overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain;margin:8px 0}
+.ev-cross-tab table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:520px}
+.ev-cross-tab th{text-align:left;font-weight:600;color:#64748B;padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.08);white-space:nowrap}
+.ev-cross-tab td{padding:6px;border-bottom:1px solid rgba(255,255,255,.05);white-space:nowrap}
+.ev-cross-tab .num{text-align:right;font-variant-numeric:tabular-nums}
+.ev-cross .ev-ok{color:#10B981;font-weight:700}
+.ev-cross ul{margin:4px 0 8px 18px;padding:0;font-variant-numeric:tabular-nums}
+.ev-cross p,.ev-cross li{font-variant-numeric:tabular-nums}
+html[data-v427-tema=claro] .ev-cross-tab th{color:#64748B;border-color:rgba(0,0,0,.1)}
+html[data-v427-tema=claro] .ev-cross-tab td{border-color:rgba(0,0,0,.06)}
+@media (max-width:600px){.ev-cross-tab table{min-width:0;font-size:11.5px}.ev-cross-tab th,.ev-cross-tab td{white-space:normal;padding:5px 3px}.ev-cross-tab td:first-child,.ev-cross-tab .num{white-space:nowrap}}
 html[data-v427-tema=claro] .ev-body{color:#44403C}
 html[data-v427-tema=claro] .ev-body b{color:#1C1917}
 
