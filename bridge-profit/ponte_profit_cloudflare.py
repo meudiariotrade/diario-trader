@@ -287,16 +287,17 @@ def descobrir_opcoes_automatico(manuais: list[dict[str, Any]]) -> list[dict[str,
 
     # Tenta cache local (válido por 12h) para inicialização instantânea
     usar_cache = False
+    cache_fallback: list[dict[str, Any]] = []
     if OPCOES_AUTO_CACHE.exists():
         try:
             cache = json.loads(OPCOES_AUTO_CACHE.read_text(encoding="utf-8"))
-            if (
-                isinstance(cache, dict)
-                and int(cache.get("ver") or 0) >= 1218
-                and time.time() - float(cache.get("ts") or 0) < OPCOES_CACHE_TTL_S
-            ):
-                rows_c = cache.get("opcoes")
-                if isinstance(rows_c, list) and rows_c:
+            rows_c = cache.get("opcoes") if isinstance(cache, dict) else None
+            if isinstance(rows_c, list) and rows_c:
+                cache_fallback = rows_c
+                if (
+                    int(cache.get("ver") or 0) >= 1218
+                    and time.time() - float(cache.get("ts") or 0) < OPCOES_CACHE_TTL_S
+                ):
                     auto_list = rows_c
                     usar_cache = True
         except Exception:
@@ -305,11 +306,16 @@ def descobrir_opcoes_automatico(manuais: list[dict[str, Any]]) -> list[dict[str,
     if not usar_cache:
         hoje_iso = datetime.now(TZ_BRT).strftime("%Y-%m-%d")
         sess = requests.Session()
-        sess.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DiarioTrader/1209"})
+        sess.headers.update({
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept": "application/json, text/javascript, */*; q=0.01",
+            "Referer": "https://opcoes.net.br/opcoes/bovespa",
+            "X-Requested-With": "XMLHttpRequest",
+        })
         for ativo in OPCOES_ATIVOS_BASE:
             try:
                 url = f"https://opcoes.net.br/listaopcoes/completa?idAcao={ativo}&listarVencimentos=true&cotacoes=true"
-                r = sess.get(url, timeout=6)
+                r = sess.get(url, timeout=10)
                 if not r.ok:
                     continue
                 payload = r.json()
@@ -354,11 +360,14 @@ def descobrir_opcoes_automatico(manuais: list[dict[str, Any]]) -> list[dict[str,
         if auto_list:
             try:
                 OPCOES_AUTO_CACHE.write_text(
-                    json.dumps({"ts": time.time(), "opcoes": auto_list}, ensure_ascii=False),
+                    json.dumps({"ver": 1253, "ts": time.time(), "opcoes": auto_list}, ensure_ascii=False),
                     encoding="utf-8",
                 )
             except Exception:
                 pass
+        elif cache_fallback:
+            auto_list = [x for x in cache_fallback if not x.get("v") or str(x.get("v")) >= hoje_iso] or cache_fallback
+            log(f"Opções: usando cache local de fallback ({len(auto_list)} séries).")
 
     # Mescla manuais (prioridade) + automáticas sem duplicar código
     finais: list[dict[str, Any]] = []
