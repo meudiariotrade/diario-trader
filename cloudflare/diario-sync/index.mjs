@@ -574,6 +574,7 @@ async function reconciliarEspelhoV942(req,env,uid,origin){
   destino:'espelho_sem_cutover'},200,origin,env);
 }
 
+import {saudePonteV1245} from './interno-v1245.mjs';
 export default {
  async fetch(req,env){
   const origin=req.headers.get('origin');
@@ -593,6 +594,7 @@ export default {
    let m;try{m=JSON.parse(v)}catch{return out({error:'link_invalido'},404,origin,env)}
    return out({material:m.material,criado:m.criado},200,origin,env);
   }
+  if(url.pathname==='/v1/saude/ponte'&&req.method==='GET')return out(await saudePonteV1245(env.DB).catch(()=>({ok:false})),200,origin,env);
   if(url.pathname==='/health'&&req.method==='GET')return out({ok:!!env.DB,servico:'diario-sync',fase:'espelho'},env.DB?200:503,origin,env);
   const isDiary=url.pathname==='/v1/diario'&&['GET','PUT'].includes(req.method);
   const isFiles=url.pathname.startsWith('/v1/files/');
