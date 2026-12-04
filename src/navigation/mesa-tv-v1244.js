@@ -162,14 +162,12 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
     if (e.target.closest?.('[data-mtv-play]')) { e.preventDefault(); st.tocando = true; pinta(); }
   });
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden && (tabAtual() === 'home' || tabAtual() === 'mercado')) carrega(false); });
-  // A tela nativa (Início/Mercado) é montada logo depois do render: pinta agora e repete uma vez (sem polling).
-  let agendado = 0;
-  const depois = () => { if (tabAtual() !== 'home') st.tocando = false; pinta(); clearTimeout(agendado); agendado = setTimeout(pinta, 700); };
-  root.TraderUI?.onRender?.('mesa-tv-v1244', depois);
-  // Se a tela nativa for redesenhada e levar o bloco junto, recoloca (checagem barata, uma vez por quadro).
-  let quadro = 0;
-  const falta = () => { const t = tabAtual(); return (t === 'home' && !doc.getElementById('mtv-inicio') && doc.querySelector('#app .dt395-native-home')) || (t === 'mercado' && g(() => MKT.tab, '') === 'nt' && !doc.getElementById('mtv-nt') && doc.getElementById('dt968-nt-head')); };
-  if (typeof MutationObserver !== 'undefined' && doc.body) new MutationObserver(() => { if (quadro) return; quadro = requestAnimationFrame(() => { quadro = 0; if (falta()) pinta(); }); }).observe(doc.body, { childList: true, subtree: true });
-  setTimeout(depois, 1500);
+  // §10.4: decora a tela de forma síncrona nos ganchos de render do app (sem atrasos nem quadros adiados).
+  const aoRender = () => { if (tabAtual() !== 'home') st.tocando = false; pinta(); };
+  root.TraderUI?.onRender?.('mesa-tv-v1244', aoRender);
+  doc.addEventListener('diario:render', aoRender);
+  root.addEventListener?.('diario:render', aoRender);
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', aoRender, { once: true }); else aoRender();
+
   root.DiarioMesaTV = Object.freeze({ VERSION: 'v1244', pinta, estado: () => ({ itens: st.mesa?.itens?.length || 0, canal: st.canal, corte: st.corte }), _surpresa: surpresa, _card: card, CANAIS });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);

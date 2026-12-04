@@ -65,3 +65,8 @@ test('IA da mesa recebe glossário do mercado e proíbe frase genérica',()=>{
  assert.match(m,/payroll\/nonfarm payrolls = relatório oficial de emprego dos EUA/);assert.match(m,/nunca "pagamento de salários"/);
  assert.match(m,/Nunca escreva frases genéricas/);
 });
+test('§10.4: TV/mesa decoram a tela de forma síncrona (sem setTimeout/rAF/observer)',()=>{
+ const c=fs.readFileSync('src/navigation/mesa-tv-v1244.js','utf8');
+ assert.doesNotMatch(c,/requestAnimationFrame|MutationObserver|setTimeout\(pinta|setTimeout\(depois/);
+ assert.match(c,/TraderUI\?\.onRender\?\.\('mesa-tv-v1244', aoRender\)/);assert.match(c,/addEventListener\('diario:render', aoRender\)/);
+});
