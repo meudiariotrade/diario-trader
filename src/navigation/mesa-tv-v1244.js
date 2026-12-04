@@ -1,8 +1,9 @@
-/* v1244 — Mesa de notícias + TV de Mercado no Início.
+/* v1244/v1248 — Mesa de notícias nível Bloomberg + TV de Mercado flutuante (mini-player persistente).
  * - Lê /v1/mesa e /v1/agenda da Cloudflare (cache de borda de 60 s). Nada no Supabase.
  * - Sem polling: busca ao entrar no Início ou em Mercado › Notícias, no máximo a cada 2 min, e só com a aba visível.
  * - Nota de importância calculada no servidor por regras visíveis; a IA só escreve resumo e "por que importa".
- * - TV: no PC abre tocando sem som; no celular mostra o card AO VIVO e toca ao tocar. Ao sair do Início o vídeo é desmontado.
+ * - TV: no PC abre tocando sem som; no celular mostra o card AO VIVO e toca ao tocar. Mini-player flutuante mantém
+ *   vídeo e áudio ativos ao trocar de aba. Canais personalizados ficam salvos no localStorage.
  */
 (function (root, doc) {
   'use strict';
@@ -11,13 +12,15 @@
   const g = (fn, fb) => { try { const v = fn(); return v === undefined ? fb : v; } catch { return fb; } };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const hora = x => { const d = new Date(x); return Number.isFinite(+d) ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) : ''; };
+  const sem = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const celular = () => !!root.matchMedia?.('(max-width: 860px)').matches;
-  const CANAIS = [
+  const CANAIS_BASE = [
     { id: 'bmc', nome: 'BM&C News', lingua: 'Português', canal: 'UCoja0MNI4SIvXqJR3szbSfw', link: 'https://www.youtube.com/c/BMCNEWStv/live' },
     { id: 'bloomberg', nome: 'Bloomberg TV', lingua: 'Inglês', canal: 'UCIALMKvObZNtJ6AmdCLP7Lg', link: 'https://www.youtube.com/@markets/live' },
     { id: 'times', nome: 'Times Brasil | CNBC', lingua: 'Português', canal: '', link: 'https://www.youtube.com/@otimesbrasil/live' },
-    { id: 'link', nome: '🔗 Colar link', lingua: 'YouTube no app', canal: '', link: '' },
   ];
+  const CANAIS = CANAIS_BASE;
+
   function extrairYoutubeId(raw) {
     const s = String(raw || '').trim();
     if (!s) return '';
@@ -35,14 +38,36 @@
     } catch {}
     return '';
   }
-  const st = { mesa: null, agenda: null, em: 0, carregando: null, tocando: false, canal: 'bmc', corte: 60, aberto: '', customUrl: '', customId: '', linkErr: '' };
+
+  const st = {
+    mesa: null, agenda: null, em: 0, carregando: null,
+    tocando: false, comSom: false, dock: false, dockMin: false, dockKey: '',
+    canal: 'bmc', corte: 60, aberto: '',
+    salvos: [], overrides: {}, editando: false, linkErr: '',
+    // Estado da Central Editorial (Mercado > Notícias)
+    ntModo: 'mesa', // mesa | wire | cvm | carteira
+    ntDriver: '',   // '' | macro | fiscal | vivo | comm | emp | forte
+    ntFiltro: '',   // '' | crit | forte | vivo
+    ntBusca: '',
+    falando: false,
+  };
   try {
     const c = JSON.parse(localStorage.getItem('diario-mesa-v1244') || '{}');
-    if (CANAIS.some(x => x.id === c.canal)) st.canal = c.canal;
     if (c.corte >= 40 && c.corte <= 90) st.corte = c.corte;
-    if (typeof c.customUrl === 'string') { st.customUrl = c.customUrl.slice(0, 300); st.customId = extrairYoutubeId(st.customUrl); }
+    if (Array.isArray(c.salvos)) st.salvos = c.salvos.filter(x => x && x.id && x.nome && x.vid).slice(0, 8);
+    if (c.overrides && typeof c.overrides === 'object') st.overrides = c.overrides;
+    if (typeof c.customUrl === 'string' && !st.salvos.length) {
+      const vid = extrairYoutubeId(c.customUrl);
+      if (vid) st.salvos.push({ id: 'u1', nome: 'Minha Live', vid, url: c.customUrl.slice(0, 300), custom: true });
+    }
+    const todos = [...CANAIS_BASE, ...st.salvos];
+    if (todos.some(x => x.id === c.canal)) st.canal = c.canal;
   } catch {}
-  const salva = () => { try { localStorage.setItem('diario-mesa-v1244', JSON.stringify({ canal: st.canal, corte: st.corte, customUrl: st.customUrl })); } catch {} };
+  const salva = () => {
+    try { localStorage.setItem('diario-mesa-v1244', JSON.stringify({ canal: st.canal, corte: st.corte, salvos: st.salvos, overrides: st.overrides })); } catch {}
+  };
+  const listaCanais = () => [...CANAIS_BASE, ...st.salvos];
+  const canalAtivo = () => listaCanais().find(x => x.id === st.canal) || CANAIS_BASE[0];
 
   async function carrega(forca) {
     if (doc.hidden || root.DIARIO_DEMO) return;
@@ -65,6 +90,19 @@
     return st.carregando;
   }
 
+  /* ---------- carteira real (leitura local, zero rede) ---------- */
+  function meusAtivos() {
+    const out = new Set();
+    try {
+      const pf = root.pfCalc?.();
+      for (const p of pf?.pos || []) {
+        const tk = String(p?.tk || p?.ticker || '').toUpperCase().trim();
+        if (tk) out.add(tk);
+      }
+    } catch {}
+    return out;
+  }
+
   /* ---------- números do dado (código calcula) ---------- */
   const num = s => { const m = /^([+-]?\d+(?:[.,]\d+)?)\s*([KMB%]?)/i.exec(String(s ?? '').replace(/\./g, m2 => m2).trim()); if (!m) return null; const v = Number(m[1].replace(',', '.')); return Number.isFinite(v) ? v : null; };
   function surpresa(ev) {
@@ -82,7 +120,7 @@
   function dadosHoje(agora = Date.now()) {
     const ev = st.agenda?.eventos || [];
     return ev.filter(e => (e.imp | 0) >= 2 && e.atual != null && e.atual !== '' && agora - Date.parse(e.em) <= 18 * 3600000 && Date.parse(e.em) <= agora)
-      .sort((x, y) => Date.parse(y.em) - Date.parse(x.em)).slice(0, 4);
+      .sort((x, y) => Date.parse(y.em) - Date.parse(x.em)).slice(0, 6);
   }
 
   /* v1247: contexto ao vivo da Agenda (/v1/agenda) e Mesa (/v1/mesa) para a Áurea / Schwartz / Dalio. */
@@ -135,26 +173,45 @@
     } catch { return ''; }
   }
 
+  /* ---------- classificação de drivers (Bloomberg Top Themes) ---------- */
+  const DRIVERS = [
+    { id: 'macro', rot: 'Juros & Macro', re: /\b(copom|selic|ipca|caged|pib|payroll|nonfarm|cpi|pce|fomc|fed|juros|inflacao|dolar|treasur|yield)\b/ },
+    { id: 'fiscal', rot: 'Fiscal & BC', re: /\b(galipolo|haddad|banco central|tesouro|fazenda|arcabouco|fiscal|orcamento|divida|ldo)\b/ },
+    { id: 'vivo', rot: '🎙 Falas Ao Vivo', test: it => !!it.aoVivo },
+    { id: 'comm', rot: 'Commodities', re: /\b(petroleo|brent|wti|opep|opec|minerio|ouro|soja|petrobras|vale)\b/ },
+    { id: 'emp', rot: 'Empresas & CVM', test: it => /\b(fato relevante|balanco|resultado|lucro|dividendo|guidance|recompra|earnings|8 k|cvm|sec)\b/.test(sem(it.titulo + ' ' + (it.motivos || []).join(' '))) || (it.fontes || []).some(f => /^(CVM|SEC)$/i.test(f.nome || '')) },
+    { id: 'forte', rot: '⚡ Reação Forte', test: it => !!it.reacao?.forte },
+  ];
+  function casaDriver(it, d) {
+    if (!d) return true;
+    if (d.test) return d.test(it);
+    return d.re.test(sem((it.ia?.titulo_pt || '') + ' ' + it.titulo + ' ' + (it.tema || '')));
+  }
+
   /* ---------- cards ---------- */
   const corNota = n => (n >= 75 ? 'r' : n >= 60 ? 'am' : 'mut');
-  function card(it, aberto) {
+  function card(it, aberto, carteiraSet, comAcoes) {
     const t = it.ia?.titulo_pt || it.titulo, ativos = (it.ativos || []).slice(0, 5);
     const fontes = (it.fontes || []).filter(f => /^https:\/\//.test(f.url || '')).slice(0, 4);
-    return `<article class="mtv-card${aberto ? ' on' : ''}" data-mtv-item="${esc(it.id)}">
+    const naCart = carteiraSet && ativos.some(a => carteiraSet.has(a));
+    const tkPri = ativos.find(a => /^[A-Z]{4}\d{1,2}$|^[A-Z]{1,5}$/.test(a)) || '';
+    return `<article class="mtv-card${aberto ? ' on' : ''}${naCart ? ' is-cart' : ''}" data-mtv-item="${esc(it.id)}">
 <button type="button" class="mtv-cab" data-mtv-abre="${esc(it.id)}" aria-expanded="${aberto ? 'true' : 'false'}">
 <span class="mtv-nota ${corNota(it.nota)}" title="Nota de importância (0–100) calculada por regras">${it.nota}</span>
-<span class="mtv-tit">${it.aoVivo ? '<b class="mtv-vivo">AO VIVO</b> ' : ''}${esc(t)}</span>
+<span class="mtv-tit">${it.aoVivo ? '<b class="mtv-vivo">AO VIVO</b> ' : ''}${naCart ? '<b class="mtv-cart-tag">🛡 CARTEIRA</b> ' : ''}${it.reacao?.forte ? '<b class="mtv-forte-tag">⚡ REAÇÃO</b> ' : ''}${esc(t)}</span>
 <span class="mtv-hora">${esc(hora(it.ultima))}${it.nFontes > 1 ? ' · ' + it.nFontes + ' fontes' : ''}</span></button>
 ${aberto ? `<div class="mtv-corpo">
 ${it.ia?.resumo ? `<p><b>O que aconteceu.</b> ${esc(it.ia.resumo)}</p>` : `<p class="mut">${esc(it.titulo)}</p>`}
 ${it.ia?.porque ? `<p><b>Por que importa.</b> ${esc(it.ia.porque)}</p>` : ''}
 ${it.ia?.acompanhar ? `<p><b>Acompanhar.</b> ${esc(it.ia.acompanhar)}</p>` : ''}
 ${it.reacao ? `<p class="mtv-reacao"><b>Reação medida.</b> ${esc(it.reacao.texto || '')}</p>` : ''}
-${ativos.length ? `<div class="mtv-chips">${ativos.map(a => `<span class="chip">${esc(a)}</span>`).join('')}</div>` : ''}
+${ativos.length ? `<div class="mtv-chips">${ativos.map(a => `<button type="button" class="chip${carteiraSet?.has(a) ? ' g' : ''}" data-mtv-tk="${esc(a)}" title="Abrir ${esc(a)} no Research">${esc(a)}</button>`).join('')}</div>` : ''}
+${comAcoes ? `<div class="mtv-acts"><button type="button" class="mtv-act pri" data-mtv-aurea="${esc(it.id)}">✨ Perguntar à Áurea</button>${tkPri ? `<button type="button" class="mtv-act" data-mtv-tk="${esc(tkPri)}">📈 Ver ${esc(tkPri)}</button>` : ''}<button type="button" class="mtv-act" data-mtv-diario="${esc(it.id)}">📌 Salvar no Diário</button></div>` : ''}
 <p class="sm mut"><b>Por que essa nota:</b> ${esc((it.motivos || []).join(' · ') || 'sem sinais fortes')}.${it.ia?.resumo ? ' Texto escrito por IA a partir das fontes; confira nos links.' : ''}</p>
 <div class="mtv-fontes">${fontes.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.nome || 'Fonte')}</a>`).join('')}</div>
 </div>` : ''}</article>`;
   }
+
   /* E4: linha do tempo do dia — dados da agenda e notícias com nota alta, com a reação medida pelo servidor. */
   const pc = x => (x == null ? '' : (x > 0 ? '+' : '') + x.toFixed(2).replace('.', ',') + '%');
   function linhaDoTempo(agora = Date.now()) {
@@ -166,44 +223,171 @@ ${ativos.length ? `<div class="mtv-chips">${ativos.map(a => `<span class="chip">
     if (!L.length) return '';
     return `<div class="mtv-linha"><b>Linha do tempo de hoje</b><ol>${L.slice(-8).map(x => `<li><span class="mtv-hora">${esc(hora(x.t))}</span> <span class="mtv-tipo">${esc(x.tipo)}</span> ${esc(x.txt)}${x.r?.ativos ? ' ' + Object.entries(x.r.ativos).map(([k, v]) => `<span class="chip ${v.r15 > 0 ? 'g' : v.r15 < 0 ? 'r' : ''}" title="variação em 15 min; percentil ${v.percentil ?? '—'} dos últimos 5 pregões">${k === 'ibov' ? 'IBOV' : 'Dólar'} ${esc(pc(v.r15))}</span>`).join(' ') + (x.r.forte ? ' <b class="mtv-forte">reação forte</b>' : '') : ''}</li>`).join('')}</ol><p class="sm mut">Reação = variação em 15 min depois do horário, comparada com os últimos 5 pregões. Mesma janela não prova causa.</p></div>`;
   }
+
   function blocoMesa(limite, titulo) {
     const itens = (st.mesa?.itens || []).slice(0, limite);
     if (!st.mesa) return `<section class="card mtv-mesa" id="mtv-mesa"><b>${esc(titulo)}</b><p class="sm mut">Carregando a mesa de notícias…</p></section>`;
-    const dados = dadosHoje();
+    const dados = dadosHoje().slice(0, 4);
+    const cart = meusAtivos();
     return `<section class="card mtv-mesa" id="mtv-mesa"><div class="mtv-topo"><b>${esc(titulo)}</b><span class="sm mut">atualizada ${esc(hora(st.mesa.atualizadoEm))} · aviso no celular a partir da nota ${st.corte}</span></div>
 ${dados.length ? `<div class="mtv-dados">${dados.map(e => { const s = surpresa(e); return `<div class="mtv-dado"><span class="mtv-pais">${esc(e.p)}</span> <b>${esc(e.t)}</b> <span class="num">${esc(e.atual)}</span>${e.proj ? ` <span class="sm mut">proj. ${esc(e.proj)}</span>` : ''}${e.ant ? ` <span class="sm mut">ant. ${esc(e.ant)}</span>` : ''}${s ? ` <span class="chip ${s.dif > 0 ? 'g' : s.dif < 0 ? 'r' : ''}">${esc(s.txt)}</span>` : ''} <span class="sm mut">${esc(hora(e.em))}</span></div>`; }).join('')}</div>` : ''}
-${itens.length ? itens.map(it => card(it, st.aberto === it.id)).join('') : '<p class="sm mut">Nenhuma notícia com nota relevante agora.</p>'}
+${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join('') : '<p class="sm mut">Nenhuma notícia com nota relevante agora.</p>'}
 ${linhaDoTempo()}
 </section>`;
   }
 
-  /* ---------- TV ---------- */
-  function urlCanal(c) {
-    if (c.id === 'link') return st.customId ? 'https://www.youtube.com/embed/' + encodeURIComponent(st.customId) + '?autoplay=1&mute=1&playsinline=1&rel=0' : '';
-    return c.canal ? 'https://www.youtube.com/embed/live_stream?channel=' + encodeURIComponent(c.canal) + '&autoplay=1&mute=1&playsinline=1&rel=0' : '';
+  /* ---------- Central Editorial Bloomberg (Mercado > Notícias) ---------- */
+  function narrarBoletim() {
+    const sp = root.speechSynthesis;
+    if (!sp) return;
+    if (st.falando) { sp.cancel(); st.falando = false; pinta(); return; }
+    const dados = dadosHoje().slice(0, 4).map(e => `${e.p || ''} ${e.t}, divulgado ${e.atual}${e.proj ? ', projeção ' + e.proj : ''}.`).join(' ');
+    const news = (st.mesa?.itens || []).slice(0, 5).map((it, i) => `Notícia ${i + 1}: ${it.ia?.titulo_pt || it.titulo}. ${it.ia?.resumo || ''}`).join(' ');
+    const texto = `Boletim da Mesa de Notícias. ${dados} ${news}`.trim();
+    if (!texto) return;
+    sp.cancel();
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = 'pt-BR'; u.rate = 1.06;
+    u.onend = u.onerror = () => { st.falando = false; pinta(); };
+    st.falando = true; pinta();
+    sp.speak(u);
   }
+
+  function blocoCentralNoticias() {
+    const todos = st.mesa?.itens || [];
+    const cart = meusAtivos();
+    const dados = dadosHoje();
+    const prox = agendaAgora();
+    const q = sem(st.ntBusca);
+
+    const drvObj = DRIVERS.find(x => x.id === st.ntDriver) || null;
+    const filtrados = todos.filter(it => {
+      if (st.ntModo === 'cvm' && !casaDriver(it, DRIVERS.find(x => x.id === 'emp'))) return false;
+      if (st.ntModo === 'carteira' && !(it.ativos || []).some(a => cart.has(a))) return false;
+      if (drvObj && !casaDriver(it, drvObj)) return false;
+      if (st.ntFiltro === 'crit' && (it.nota | 0) < 75) return false;
+      if (st.ntFiltro === 'forte' && !it.reacao?.forte) return false;
+      if (st.ntFiltro === 'vivo' && !it.aoVivo) return false;
+      if (q && !sem((it.ia?.titulo_pt || '') + ' ' + it.titulo + ' ' + (it.ia?.resumo || '') + ' ' + (it.ativos || []).join(' ')).includes(q)) return false;
+      return true;
+    });
+
+    const nCart = todos.filter(it => (it.ativos || []).some(a => cart.has(a))).length;
+    const nCvm = todos.filter(it => casaDriver(it, DRIVERS.find(x => x.id === 'emp'))).length;
+    const driversHtml = DRIVERS.map(d => {
+      const n = todos.filter(it => casaDriver(it, d)).length;
+      if (!n) return '';
+      return `<button type="button" class="mtv-drv${st.ntDriver === d.id ? ' on' : ''}" data-mtv-drv="${d.id}">${esc(d.rot)} <b>${n}</b></button>`;
+    }).filter(Boolean).join('');
+
+    const modos = [
+      ['mesa', `⚡ Mesa IA (${todos.length})`],
+      ['wire', '📡 Wire (Todas)'],
+      ['cvm', `🏛 CVM / SEC (${nCvm})`],
+      ['carteira', `🛡 Carteira (${nCart})`],
+    ];
+
+    const listaHtml = st.ntModo === 'wire'
+      ? '<p class="sm mut" style="margin:6px 0 0">Exibindo o feed completo em tempo real logo abaixo.</p>'
+      : (!st.mesa
+        ? '<p class="sm mut">Carregando a redação de notícias…</p>'
+        : (filtrados.length
+          ? filtrados.slice(0, 25).map((it, idx) => card(it, st.aberto ? st.aberto === it.id : idx === 0, cart, true)).join('')
+          : `<p class="sm mut">${st.ntModo === 'carteira' ? 'Nenhuma notícia recente citou diretamente os ativos da sua Carteira Real.' : 'Nenhuma notícia encontrada para este filtro.'}</p>`));
+
+    return `<section class="card mtv-mesa mtv-hub" id="mtv-hub">
+<div class="mtv-edbar" role="group" aria-label="Edições do dia">
+  <button type="button" class="mtv-ed" data-mtv-jr="bomdia">☀️ Bom Dia Mercado</button>
+  <button type="button" class="mtv-ed" data-mtv-jr="edicao">📰 Jornal do Pregão</button>
+  <button type="button" class="mtv-ed" data-mtv-jr="fechamento">🌙 Fechamento</button>
+  <button type="button" class="mtv-ed${st.falando ? ' on' : ''}" data-mtv-audio="1">${st.falando ? '⏹ Parar áudio' : '🔊 Ouvir boletim'}</button>
+</div>
+<div class="mtv-topo" style="margin-top:8px">
+  <div><b>Central de Notícias</b> <span class="sm mut">${st.mesa ? 'atualizada ' + esc(hora(st.mesa.atualizadoEm)) : ''}</span></div>
+  <div class="mtv-tools">
+    <select class="mtv-corte" data-mtv-corte="1" aria-label="Sensibilidade de alertas" title="Nota mínima para alertas">
+      ${[55, 60, 75].map(v => `<option value="${v}"${st.corte === v ? ' selected' : ''}>🔔 Alerta ≥ ${v}</option>`).join('')}
+    </select>
+    <button type="button" class="mtv-rf" data-mtv-rf="1" title="Atualizar agora">${st.carregando ? '…' : '↻'}</button>
+  </div>
+</div>
+<div class="mtv-modos" role="tablist">${modos.map(([id, rot]) => `<button type="button" role="tab" aria-selected="${st.ntModo === id}" class="${st.ntModo === id ? 'on' : ''}" data-mtv-modo="${id}">${rot}</button>`).join('')}</div>
+${dados.length || prox.length ? `<div class="mtv-dados">${dados.map(e => { const s = surpresa(e); return `<div class="mtv-dado"><span class="mtv-pais">${esc(e.p)}</span> <b>${esc(e.t)}</b> <span class="num">${esc(e.atual)}</span>${e.proj ? ` <span class="sm mut">proj. ${esc(e.proj)}</span>` : ''}${e.ant ? ` <span class="sm mut">ant. ${esc(e.ant)}</span>` : ''}${s ? ` <span class="chip ${s.dif > 0 ? 'g' : s.dif < 0 ? 'r' : ''}">${esc(s.txt)}</span>` : ''} <span class="sm mut">${esc(hora(e.em))}</span></div>`; }).join('')}${prox.map(e => `<div class="mtv-dado is-prox"><span class="mtv-pais">⏰ ${esc(hora(e.em))}</span> <b>${esc(e.p)} · ${esc(e.t)}</b>${e.proj ? ` <span class="sm mut">proj. ${esc(e.proj)}</span>` : ''}</div>`).join('')}</div>` : ''}
+${st.ntModo !== 'wire' ? `
+${driversHtml ? `<div class="mtv-drvs"><span class="sm mut">Drivers:</span>${driversHtml}</div>` : ''}
+<div class="mtv-fbar">
+  <input type="search" class="mtv-busca" data-mtv-busca="1" value="${esc(st.ntBusca)}" placeholder="Filtrar ticker, Copom, Payroll, Trabuco…" autocomplete="off">
+  <button type="button" class="${st.ntFiltro === 'crit' ? 'on' : ''}" data-mtv-flt="crit">🔴 ≥75</button>
+  <button type="button" class="${st.ntFiltro === 'forte' ? 'on' : ''}" data-mtv-flt="forte">⚡ Reação</button>
+  <button type="button" class="${st.ntFiltro === 'vivo' ? 'on' : ''}" data-mtv-flt="vivo">🎙 Vivo</button>
+</div>` : ''}
+${listaHtml}
+${st.ntModo !== 'wire' ? linhaDoTempo() : ''}
+</section>`;
+  }
+
+  /* ---------- TV + Mini-Player Flutuante Persistente ---------- */
+  function urlCanal(c, comSom) {
+    const mute = comSom ? '0' : '1';
+    const ov = st.overrides[c.id];
+    const vid = c.vid || (ov ? extrairYoutubeId(ov) : '');
+    if (vid) return 'https://www.youtube.com/embed/' + encodeURIComponent(vid) + '?autoplay=1&mute=' + mute + '&playsinline=1&rel=0';
+    return c.canal ? 'https://www.youtube.com/embed/live_stream?channel=' + encodeURIComponent(c.canal) + '&autoplay=1&mute=' + mute + '&playsinline=1&rel=0' : '';
+  }
+  function urlCanalBase(c) { return urlCanal(c, false); } // mantém contrato 'autoplay=1&mute=1&playsinline=1'
+  void urlCanalBase;
+
+  function pintaDock() {
+    let dock = doc.getElementById('mtv-dock');
+    if (!st.dock) { if (dock) dock.remove(); st.dockKey = ''; return; }
+    const c = canalAtivo();
+    const src = urlCanal(c, true); // no mini-player (gesto do usuário), abre COM SOM e não reseta ao trocar de aba!
+    if (!src) { st.dock = false; if (dock) dock.remove(); st.dockKey = ''; return; }
+    if (!dock) {
+      dock = doc.createElement('aside');
+      dock.id = 'mtv-dock';
+      dock.className = 'mtv-dock';
+      dock.setAttribute('aria-label', 'TV de Mercado em mini-tela');
+      dock.setAttribute('data-noclaro', '1');
+      doc.body.appendChild(dock);
+    }
+    dock.classList.toggle('is-min', !!st.dockMin);
+    const key = c.id + '|' + src;
+    if (st.dockKey !== key || !dock.querySelector('iframe')) {
+      st.dockKey = key;
+      dock.innerHTML = `<div class="mtv-dock-hd"><b class="mtv-vivo">AO VIVO</b><span class="mtv-dock-nm">${esc(c.nome)}</span><button type="button" data-mtv-dock-min="1" title="Minimizar ou expandir">${st.dockMin ? '⤢' : '▬'}</button><button type="button" data-mtv-dock-off="1" title="Fechar mini-tela">✕</button></div><div class="mtv-dock-vid"><iframe src="${esc(src)}" title="${esc(c.nome)} ao vivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+    } else {
+      const btn = dock.querySelector('[data-mtv-dock-min]');
+      if (btn) btn.textContent = st.dockMin ? '⤢' : '▬';
+    }
+  }
+
   function blocoTV() {
-    const c = CANAIS.find(x => x.id === st.canal) || CANAIS[0], agora = agendaAgora();
+    const canais = listaCanais(), c = canalAtivo(), agora = agendaAgora();
     const vivo = (st.mesa?.itens || []).find(x => x.aoVivo && Date.now() - Date.parse(x.ultima) < 3 * 3600000);
     const faixa = (st.mesa?.itens || []).filter(x => x.nota >= 50).slice(0, 6).map(x => esc(x.ia?.titulo_pt || x.titulo)).join('   •   ');
     const tocar = st.tocando || !celular();
-    const src = urlCanal(c);
-    const linkBar = (c.id === 'link' || !src)
-      ? `<form class="mtv-linkbar" data-mtv-linkform="1"><input type="url" name="yt" value="${esc(st.customUrl)}" placeholder="Cole o link da live no YouTube para abrir aqui no app…" autocomplete="off" spellcheck="false"><button type="submit">▶ Abrir no app</button></form>${st.linkErr ? `<p class="sm r" style="margin:4px 0 0">${esc(st.linkErr)}</p>` : ''}`
+    const src = urlCanal(c, st.comSom);
+    const mostrarForm = st.editando || !src;
+    const linkVal = c.url || st.overrides[c.id] || '';
+    const linkBar = mostrarForm
+      ? `<form class="mtv-linkbar" data-mtv-linkform="1"><input type="text" name="nome" value="${esc(c.custom ? c.nome : '')}" placeholder="Nome (ex.: Bloomberg)" class="mtv-lnm" autocomplete="off"><input type="url" name="yt" value="${esc(linkVal)}" placeholder="Cole o link do YouTube para salvar no app…" autocomplete="off" spellcheck="false"><button type="submit">💾 Salvar e abrir</button></form>${st.linkErr ? `<p class="sm r" style="margin:4px 0 0">${esc(st.linkErr)}</p>` : ''}`
       : '';
     return `<section class="card mtv-tv" id="mtv-tv" aria-label="TV de Mercado ao vivo">
-<div class="mtv-tvtopo"><b class="mtv-vivo">AO VIVO</b> <b>TV de Mercado</b><div class="mtv-canais" role="tablist">${CANAIS.map(x => `<button type="button" role="tab" data-mtv-canal="${x.id}" aria-selected="${x.id === c.id}"${x.id === c.id ? ' class="on"' : ''}>${esc(x.nome)}</button>`).join('')}</div></div>
+<div class="mtv-tvtopo"><b class="mtv-vivo">AO VIVO</b> <b>TV de Mercado</b>
+<div class="mtv-canais" role="tablist">${canais.map(x => `<button type="button" role="tab" data-mtv-canal="${esc(x.id)}" aria-selected="${x.id === c.id}"${x.id === c.id ? ' class="on"' : ''}>${esc(x.nome)}${x.custom ? `<i class="mtv-delc" data-mtv-delc="${esc(x.id)}" title="Remover canal">×</i>` : ''}</button>`).join('')}<button type="button" class="mtv-addc${st.editando ? ' on' : ''}" data-mtv-edit="1" title="Salvar link permanente neste canal ou criar novo">＋ Salvar link</button>${src ? `<button type="button" class="mtv-pipb${st.dock ? ' on' : ''}" data-mtv-dock="1" title="Continuar assistindo com som enquanto navega pelo app">${st.dock ? '📌 Na mini-tela' : '📌 Mini-tela'}</button>` : ''}</div></div>
 ${agora.length ? `<div class="mtv-noar"><b>Agora/próximo:</b> ${agora.map(e => `${esc(hora(e.em))} ${esc(e.p)} · ${esc(e.t)}`).join(' · ')}</div>` : ''}
 ${vivo ? `<div class="mtv-noar"><b>Fala/coletiva:</b> ${esc(vivo.ia?.titulo_pt || vivo.titulo)}</div>` : ''}
 ${linkBar}
-<div class="mtv-tela">${src ? (tocar ? `<iframe src="${esc(src)}" title="${esc(c.nome)} ao vivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>` : `<button type="button" class="mtv-play" data-mtv-play="1">▶ Assistir ${esc(c.nome)} <span>(${esc(c.lingua)} · toca aqui no app)</span></button>`) : `<div class="mtv-play"><span>Cole o link da transmissão ao vivo acima para assistir direto aqui no app.</span></div>`}</div>
+<div class="mtv-tela">${st.dock ? `<div class="mtv-play"><b>📺 ${esc(c.nome)} tocando na mini-tela</b><span>Continue navegando nas abas — o vídeo e o som continuam ativos.</span><button type="button" class="mtv-act pri" data-mtv-dock-off="1" style="margin-top:6px">Trazer de volta para cá</button></div>` : (src ? (tocar ? `<iframe src="${esc(src)}" title="${esc(c.nome)} ao vivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>` : `<button type="button" class="mtv-play" data-mtv-play="1">▶ Assistir ${esc(c.nome)} com som <span>(abre em mini-tela flutuante · continua falando ao trocar de aba)</span></button>`) : `<div class="mtv-play"><span>Cole o link da live acima e toque em <b>Salvar e abrir</b> — fica salvo no app.</span></div>`)}</div>
 ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></div>` : ''}
-<p class="sm mut mtv-aviso">Player embutido no app. Se o canal oficial estiver fora do ar, use <b>🔗 Colar link</b> para abrir qualquer live do YouTube aqui dentro.</p></section>`;
+<p class="sm mut mtv-aviso">Toque em <b>📌 Mini-tela</b> para continuar ouvindo enquanto usa o app. Links salvos ficam gravados nos botões acima.</p></section>`;
   }
 
   /* ---------- montagem ---------- */
   const tabAtual = () => g(() => tab, '');
   function pinta() {
+    pintaDock();
     const app = doc.querySelector('#app:not(.v503-fantasma)') || doc.getElementById('app'); if (!app) return;
     if (tabAtual() === 'home') {
       const split = app.querySelector('.v829-home > .v829-split');
@@ -222,48 +406,173 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
         slotTv.dataset.h = tv; const tmp = doc.createElement('div'); tmp.innerHTML = tv;
         const velho = slotTv.querySelector('.mtv-tela'), novo = tmp.querySelector('.mtv-tela');
         if (velho && novo) novo.replaceWith(velho);
-        const inpVelho = slotTv.querySelector('.mtv-linkbar input'), inpNovo = tmp.querySelector('.mtv-linkbar input');
-        if (inpVelho && inpNovo && doc.activeElement === inpVelho) inpNovo.value = inpVelho.value;
         slotTv.replaceChildren(...tmp.childNodes);
       }
       const slotMesa = wrap.querySelector('.mtv-mesaslot'), mesa = blocoMesa(4, 'Mais importantes agora');
       if (slotMesa.dataset.h !== mesa) { slotMesa.dataset.h = mesa; slotMesa.innerHTML = mesa; }
       carrega(false);
     } else doc.getElementById('mtv-inicio')?.remove();
+
     if (tabAtual() === 'mercado' && g(() => MKT.tab, '') === 'nt') {
       const alvo = app.querySelector('#dt968-nt-head') || app.querySelector('.m406-content-host'); if (!alvo) return;
       let box = doc.getElementById('mtv-nt');
       if (!box) { box = doc.createElement('div'); box.id = 'mtv-nt'; }
       if (!box.isConnected || box.parentElement !== alvo.parentElement) alvo.after(box);
-      const html = blocoMesa(15, 'Mesa de notícias · mais importantes');
-      if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
+      const html = blocoCentralNoticias();
+      const focusedBusca = doc.activeElement?.matches?.('[data-mtv-busca]');
+      if (box.dataset.h !== html && !focusedBusca) { box.dataset.h = html; box.innerHTML = html; }
+      // Evitar 2 feeds duplicados: quando em Mesa IA / CVM / Carteira, oculta o card legado #mknews; mostra no modo Wire!
+      const mkCard = app.querySelector('#mknews')?.closest('.card, .v4-card');
+      if (mkCard) mkCard.style.display = st.ntModo === 'wire' ? '' : 'none';
+      const pulse = doc.getElementById('dt968-nt-pulse');
+      if (pulse) pulse.style.display = st.ntModo === 'wire' ? '' : 'none';
       carrega(false);
-    } else doc.getElementById('mtv-nt')?.remove();
+    } else {
+      doc.getElementById('mtv-nt')?.remove();
+    }
   }
+
+  /* ---------- ações operacionais das notícias ---------- */
+  function abrirNaAurea(it) {
+    if (!it) return;
+    const t = it.ia?.titulo_pt || it.titulo;
+    const resumo = it.ia?.resumo || '';
+    const prompt = `Analise o impacto prático desta notícia no mercado brasileiro (WIN, WDO, DI e ações): "${t}". ${resumo ? 'Resumo: ' + resumo : ''}`;
+    try {
+      if (typeof ECO !== 'undefined') ECO.rascunho = prompt;
+      const btnChat = doc.querySelector('[data-v4-chat], button[aria-label*="Áurea"], #v4-aurea');
+      if (btnChat) {
+        btnChat.click();
+        const inp = doc.getElementById('wf-chat-input') || doc.getElementById('eco_tx');
+        if (inp) { inp.value = prompt; inp.focus(); }
+        return;
+      }
+      if (typeof MKT !== 'undefined' && typeof render === 'function') { MKT.tab = 'eco'; render(); }
+    } catch {}
+  }
+
+  function salvarNoDiario(it) {
+    if (!it) return;
+    try {
+      const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+      const linha = `[${hora(it.ultima)}] ${it.ia?.titulo_pt || it.titulo}${it.ia?.porque ? ' — ' + it.ia.porque : ''}`;
+      if (typeof S !== 'undefined') {
+        S.dias = S.dias || {};
+        S.dias[hoje] = S.dias[hoje] || {};
+        const ant = String(S.dias[hoje].obs || '').trim();
+        if (!ant.includes(linha.slice(0, 45))) S.dias[hoje].obs = (ant ? ant + '\n' : '') + linha;
+        if (typeof save === 'function') save();
+      }
+      if (typeof toast === 'function') toast('📌 Notícia anexada ao seu Diário de hoje.');
+    } catch {}
+  }
+
   doc.addEventListener('submit', e => {
     const fm = e.target.closest?.('[data-mtv-linkform]');
     if (!fm) return;
     e.preventDefault();
     const raw = String(fm.querySelector('input[name="yt"]')?.value || '').trim();
+    const nome = String(fm.querySelector('input[name="nome"]')?.value || '').trim().slice(0, 28);
     const vid = extrairYoutubeId(raw);
     if (!vid) { st.linkErr = 'Link inválido — cole uma URL do YouTube (ex.: youtube.com/watch?v=... ou youtube.com/live/...).'; pinta(); return; }
-    st.linkErr = ''; st.customUrl = raw; st.customId = vid; st.canal = 'link'; st.tocando = true;
+    st.linkErr = '';
+    const c = canalAtivo();
+    if (nome && nome.toLowerCase() !== c.nome.toLowerCase()) {
+      const id = 'c' + Date.now().toString(36);
+      st.salvos.push({ id, nome, vid, url: raw, custom: true, lingua: 'Salvo no app' });
+      st.canal = id;
+    } else if (c.custom) {
+      c.vid = vid; c.url = raw; if (nome) c.nome = nome;
+    } else {
+      st.overrides[c.id] = raw;
+    }
+    st.editando = false; st.tocando = true; st.comSom = true; st.dock = true;
     salva(); pinta();
   });
+
+  doc.addEventListener('change', e => {
+    const sel = e.target.closest?.('[data-mtv-corte]');
+    if (sel) { st.corte = Number(sel.value) || 60; salva(); pinta(); }
+  });
+
+  doc.addEventListener('input', e => {
+    const inp = e.target.closest?.('[data-mtv-busca]');
+    if (!inp) return;
+    st.ntBusca = inp.value || '';
+    const box = doc.getElementById('mtv-nt');
+    if (box) {
+      const pos = inp.selectionStart;
+      box.dataset.h = ''; box.innerHTML = blocoCentralNoticias();
+      const novo = box.querySelector('[data-mtv-busca]');
+      if (novo) { novo.focus(); try { novo.setSelectionRange(pos, pos); } catch {} }
+    }
+  });
+
   doc.addEventListener('click', e => {
+    const delc = e.target.closest?.('[data-mtv-delc]');
+    if (delc) {
+      e.preventDefault(); e.stopPropagation();
+      const id = delc.dataset.mtvDelc;
+      st.salvos = st.salvos.filter(x => x.id !== id);
+      if (st.canal === id) st.canal = 'bmc';
+      salva(); pinta(); return;
+    }
     const ab = e.target.closest?.('[data-mtv-abre]');
     if (ab) { e.preventDefault(); st.aberto = st.aberto === ab.dataset.mtvAbre ? '' : ab.dataset.mtvAbre; pinta(); return; }
     const ca = e.target.closest?.('[data-mtv-canal]');
-    if (ca) { e.preventDefault(); st.canal = ca.dataset.mtvCanal; st.linkErr = ''; salva(); pinta(); return; }
-    if (e.target.closest?.('[data-mtv-play]')) { e.preventDefault(); st.tocando = true; pinta(); }
+    if (ca) { e.preventDefault(); st.canal = ca.dataset.mtvCanal; st.linkErr = ''; st.editando = false; salva(); pinta(); return; }
+    if (e.target.closest?.('[data-mtv-edit]')) { e.preventDefault(); st.editando = !st.editando; st.linkErr = ''; pinta(); return; }
+    if (e.target.closest?.('[data-mtv-play]')) { e.preventDefault(); st.tocando = true; st.comSom = true; st.dock = true; pinta(); return; }
+    if (e.target.closest?.('[data-mtv-dock]')) { e.preventDefault(); st.dock = !st.dock; if (st.dock) { st.tocando = true; st.comSom = true; st.dockMin = false; } pinta(); return; }
+    if (e.target.closest?.('[data-mtv-dock-off]')) { e.preventDefault(); st.dock = false; st.dockMin = false; pinta(); return; }
+    if (e.target.closest?.('[data-mtv-dock-min]')) { e.preventDefault(); st.dockMin = !st.dockMin; pintaDock(); return; }
+
+    // Ações da Central Editorial (Mercado > Notícias)
+    const modo = e.target.closest?.('[data-mtv-modo]');
+    if (modo) { e.preventDefault(); st.ntModo = modo.dataset.mtvModo; pinta(); return; }
+    const drv = e.target.closest?.('[data-mtv-drv]');
+    if (drv) { e.preventDefault(); st.ntDriver = st.ntDriver === drv.dataset.mtvDrv ? '' : drv.dataset.mtvDrv; pinta(); return; }
+    const flt = e.target.closest?.('[data-mtv-flt]');
+    if (flt) { e.preventDefault(); st.ntFiltro = st.ntFiltro === flt.dataset.mtvFlt ? '' : flt.dataset.mtvFlt; pinta(); return; }
+    if (e.target.closest?.('[data-mtv-rf]')) { e.preventDefault(); carrega(true); pinta(); return; }
+    if (e.target.closest?.('[data-mtv-audio]')) { e.preventDefault(); narrarBoletim(); return; }
+
+    const jr = e.target.closest?.('[data-mtv-jr]');
+    if (jr) {
+      e.preventDefault();
+      const m = jr.dataset.mtvJr;
+      try {
+        if (typeof MKT !== 'undefined') MKT.tab = 'jr';
+        if (typeof render === 'function') render();
+        const b = doc.querySelector('[data-jr-modo="' + m + '"]');
+        if (b) b.click();
+      } catch {}
+      return;
+    }
+    const au = e.target.closest?.('[data-mtv-aurea]');
+    if (au) { e.preventDefault(); abrirNaAurea((st.mesa?.itens || []).find(x => x.id === au.dataset.mtvAurea)); return; }
+    const di = e.target.closest?.('[data-mtv-diario]');
+    if (di) { e.preventDefault(); salvarNoDiario((st.mesa?.itens || []).find(x => x.id === di.dataset.mtvDiario)); return; }
+    const tk = e.target.closest?.('[data-mtv-tk]');
+    if (tk) {
+      e.preventDefault();
+      const sym = tk.dataset.mtvTk;
+      try {
+        if (typeof root.DiarioAnalises?.command === 'function') {
+          if (typeof irPara === 'function') irPara('analises');
+          root.DiarioAnalises.command('ANALISE ' + sym);
+        }
+      } catch {}
+    }
   });
+
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden && (tabAtual() === 'home' || tabAtual() === 'mercado')) carrega(false); });
   // §10.4: decora a tela de forma síncrona nos ganchos de render do app (sem atrasos nem quadros adiados).
-  const aoRender = () => { if (tabAtual() !== 'home') st.tocando = false; pinta(); };
+  const aoRender = () => { if (tabAtual() !== 'home' && !st.dock) st.tocando = false; pinta(); };
   root.TraderUI?.onRender?.('mesa-tv-v1244', aoRender);
   doc.addEventListener('diario:render', aoRender);
   root.addEventListener?.('diario:render', aoRender);
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', aoRender, { once: true }); else aoRender();
 
-  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1247', pinta, contextoAoVivo, extrairYoutubeId, estado: () => ({ itens: st.mesa?.itens?.length || 0, canal: st.canal, corte: st.corte, customId: st.customId }), _surpresa: surpresa, _card: card, CANAIS });
+  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1248', pinta, contextoAoVivo, extrairYoutubeId, estado: () => ({ itens: st.mesa?.itens?.length || 0, canal: st.canal, corte: st.corte, dock: st.dock, salvos: st.salvos.length }), _surpresa: surpresa, _card: card, CANAIS });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
