@@ -3347,6 +3347,7 @@ html:root body #app#app .an-subs>button.selected,html:root body #app#app .an-sub
 /* v815 — Barra de contexto única (cabeçalho raiz, todas as abas) */
 html:root body #dt815-ctx{display:flex;align-items:center;gap:16px;min-height:32px;padding:0 16px;border-top:1px solid var(--dt-line);border-bottom:1px solid var(--dt-line);background:var(--dt-bg);color:var(--dt-mut);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 html:root body #dt815-ctx::-webkit-scrollbar{display:none}
+html:root body #dt815-ctx [hidden]{display:none!important}
 html:root body #dt815-ctx b{color:var(--dt-tx);font-weight:600}
 html:root body #dt815-ctx>*{flex:none}
 html:root body #dt815-ctx .dt815-sp{flex:1 1 auto}

@@ -120,6 +120,8 @@
     if (ultimo.fase !== d.fase + d.cls) { ultimo.fase = d.fase + d.cls; fb.textContent = d.fase; fb.className = 'dt815-fase f-' + d.cls; }
     txt('b3', d.b3); txt('ny', d.ny); txt('rot', d.rot); txt('falta', d.falta);
     txt('foco', d.foco || '—');
+    /* v1269: sem ativo em foco o botão some (no celular o "—" empurrava o status para fora da barra). */
+    var fb2 = el.querySelector('.dt815-foco'); if (fb2 && fb2.hidden !== !d.foco) fb2.hidden = !d.foco;
     txt('pct', d.pct == null ? '—' : d.pct + '%');
     var rk = d.pct + '|' + corRisco(d.pct);
     if (ultimo.rk !== rk) {
