@@ -52,3 +52,11 @@ test('Cboe pelo Supabase continua desligada por padrão (cota grátis no limite)
  const b=fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs','utf8');
  assert.match(b,/if\(t\.EWZ_SUPABASE!=="1"\|\|!t\.NEWS_CACHE/);
 });
+test('IA: lê a resposta em qualquer formato da Workers AI e tenta de novo quando vem vazia',async()=>{
+ const {lerJsonIA}=await import('../cloudflare/diario-noticias/mesa-v1244.mjs');
+ const j={titulo_pt:'T',resumo:'R'};
+ assert.deepEqual(lerJsonIA({response:JSON.stringify(j)}),j);
+ assert.deepEqual(lerJsonIA({response:j}),j,'objeto já em JSON');
+ assert.deepEqual(lerJsonIA({choices:[{message:{content:'texto ```json\n'+JSON.stringify(j)+'\n```'}}]}),j,'padrão OpenAI');
+ assert.deepEqual(lerJsonIA({response:'sem json'}),{});
+});
