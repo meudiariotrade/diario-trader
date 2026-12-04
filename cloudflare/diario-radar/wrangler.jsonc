@@ -21,6 +21,16 @@
     {
       "binding": "NOTICIAS",
       "service": "diario-trader"
+    },
+    {
+      "binding": "SCREENERS_INTERNO",
+      "service": "diario-screeners-quant",
+      "entrypoint": "InternoV1245"
+    },
+    {
+      "binding": "SYNC_INTERNO",
+      "service": "diario-sync",
+      "entrypoint": "InternoV1245"
     }
   ],
   "alias": {

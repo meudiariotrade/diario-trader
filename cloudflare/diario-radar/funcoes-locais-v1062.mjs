@@ -24,6 +24,7 @@
 import { segredoV1041 } from './segredos-v1041.mjs';
 import { atenderInsidersV1064 } from './insiders-d1-v1064.mjs';
 import { atenderAtalhosV1065 } from './atalhos-d1-v1065.mjs';
+import { atenderProfitV1245 } from './profit-cloudflare-v1245.mjs';
 import { envComVault } from '../../supabase/functions/_shared/ai-router.ts';
 
 const FUNCOES = Object.freeze({
@@ -90,6 +91,8 @@ const CF_PUBLICO = 'https://diario-trader.lucianosilva43567.workers.dev';
 let publicoBinding = null; // NOTICIAS → Worker diario-trader (Worker não chama Worker pelo workers.dev)
 let selfBinding = null;    // SELF → este Worker (nova invocação)
 let historicoBinding = null; // HISTORICO → D1 do radar (Etapa 3, módulos insiders e check-morning-status)
+let screenersBinding = null; // v1245: SCREENERS_INTERNO → cotações do Profit (ponte nova)
+let syncBinding = null; // v1245: SYNC_INTERNO → grade de opções (ponte nova)
 let segredoCron = '';
 
 /** Dados públicos que as funções buscam em functions/v1/macro|adrs → cache público do diario-trader. */
@@ -123,6 +126,8 @@ export function criarFetchV1062(nativo, ligacoes) {
       return b ? b.fetch(input, init) : indisponivel('Ligação interna com o diario-trader indisponível.');
     }
     if (u && u.origin === PUBLICO.SUPABASE_URL && u.pathname.startsWith('/rest/v1/')) {
+      // v1245: cotações e grade de opções vêm da ponte nova na Cloudflare (ligações internas), não das tabelas paradas.
+      try { const { screeners, sync } = ligacoes(); const r = await atenderProfitV1245(input, init, { screeners, sync }); if (r) return r; } catch (_) { /* cai no caminho antigo */ }
       // Etapa 3 (insiders e check-morning-status): as tabelas dos módulos são atendidas pelo D1; o resto do REST segue no Supabase.
       const { historico } = ligacoes();
       if (historico) {
@@ -149,7 +154,7 @@ export function criarFetchV1062(nativo, ligacoes) {
 }
 function instalarFetch() {
   if (globalThis.fetch.__v1062) return;
-  globalThis.fetch = criarFetchV1062(globalThis.fetch.bind(globalThis), () => ({ publico: publicoBinding, self: selfBinding, segredo: segredoCron, historico: historicoBinding }));
+  globalThis.fetch = criarFetchV1062(globalThis.fetch.bind(globalThis), () => ({ publico: publicoBinding, self: selfBinding, segredo: segredoCron, historico: historicoBinding, screeners: screenersBinding, sync: syncBinding }));
 }
 
 function instalarDeno() {
@@ -195,6 +200,8 @@ async function executar(nome, request, env, ctx, opcoes) {
   publicoBinding = env?.NOTICIAS && typeof env.NOTICIAS.fetch === 'function' ? env.NOTICIAS : null;
   selfBinding = env?.SELF && typeof env.SELF.fetch === 'function' ? env.SELF : null;
   historicoBinding = env?.HISTORICO || null;
+  screenersBinding = env?.SCREENERS_INTERNO || null;
+  syncBinding = env?.SYNC_INTERNO || null;
   segredoCron = typeof env?.CRON_SECRET === 'string' ? env.CRON_SECRET : '';
   globalThis.EdgeRuntime = { waitUntil: (p) => { try { ctx?.waitUntil?.(Promise.resolve(p).catch(() => {})); } catch (_) { /* sem ctx */ } } };
   try {
