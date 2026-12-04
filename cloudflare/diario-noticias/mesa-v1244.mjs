@@ -44,7 +44,17 @@ export function notaEvento(e, agora = Date.now()) {
   return { nota: Math.max(0, Math.min(100, Math.round(nota))), motivos, diretos, nFontes: fontes.size, aoVivo: AO_VIVO.test(txt) };
 }
 
-function semIA(item) { return !item.ia || item.ia.titulo_pt == null; }
+// Sem título e sem resumo = texto não veio; tenta de novo (até 3 vezes por notícia).
+function semIA(item) { return !item.ia || (!item.ia.titulo_pt && !item.ia.resumo && (item.ia.tentativas || 0) < 3); }
+/** A Workers AI devolve o texto em formatos diferentes conforme o modelo/versão: string, objeto já em JSON ou no padrão OpenAI. */
+export function lerJsonIA(r) {
+  const cand = [r?.response, r?.result?.response, r?.choices?.[0]?.message?.content, r?.result?.choices?.[0]?.message?.content, r];
+  for (const c of cand) {
+    if (c && typeof c === 'object' && !Array.isArray(c) && ('titulo_pt' in c || 'resumo' in c || 'porque' in c)) return c;
+    if (typeof c === 'string') { const m = c.match(/\{[\s\S]*\}/); if (m) { try { return JSON.parse(m[0]); } catch {} } }
+  }
+  return {};
+}
 
 async function interpretar(env, item) {
   if (!env.AI || typeof env.AI.run !== 'function') return null;
@@ -58,8 +68,7 @@ async function interpretar(env, item) {
       env.AI.run(MODELO, { messages: [{ role: 'system', content: sistema }, { role: 'user', content: pedido }], max_tokens: 420, temperature: 0.1 }),
       new Promise((_, rej) => { timer = setTimeout(() => rej(Error('tempo')), 12000); }),
     ]);
-    const txt = String(r?.response ?? r?.result?.response ?? '');
-    const j = JSON.parse((txt.match(/\{[\s\S]*\}/) || ['{}'])[0]);
+    const j = lerJsonIA(r);
     const limpa = (s, n) => curto(String(s || '').replace(/\d{1,3}(?:[.,]\d+)?\s?%/g, m => item.titulo.includes(m) ? m : ''), n);
     return { titulo_pt: curto(j.titulo_pt, 140) || null, resumo: limpa(j.resumo, 320), porque: limpa(j.porque, 320), acompanhar: limpa(j.acompanhar, 180), em: new Date().toISOString(), modelo: MODELO };
   } catch { return null; } finally { clearTimeout(timer); }
@@ -137,7 +146,8 @@ export async function mesaCronV1244(env, snap, agora = Date.now()) {
   for (const it of itens) {
     if (feitas >= MAX_IA_POR_RODADA) break;
     if (it.nota < CORTE_IA || !semIA(it)) continue;
-    feitas++; it.ia = await interpretar(env, it) || { titulo_pt: null, falhou: true, em: new Date(agora).toISOString() };
+    const tent = (it.ia?.tentativas || 0) + 1;
+    feitas++; it.ia = { ...(await interpretar(env, it) || { titulo_pt: null, falhou: true, em: new Date(agora).toISOString() }), tentativas: tent };
   }
   const saida = { versao: 1244, corte_push: CORTE_PUSH, atualizadoEm: new Date(agora).toISOString(), regras: REGRAS.map(r => ({ peso: r.p, motivo: r.motivo })), itens: itens.slice(0, MAX_ITENS) };
   await env.NEWS_CACHE.put(MESA_KV, JSON.stringify(saida), { expirationTtl: 3 * 86400 });
