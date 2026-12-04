@@ -32289,13 +32289,13 @@ try {
                 `<li><i class="${w.d1 > 0 ? "dot-g" : "dot-r"}"></i><span><b>${b(c)}</b> ${w.d1 > 0 ? "subiu" : "caiu"} ${Q(w.d1)} ${["IBOV","PETR4","USD/BRL"].includes(c) && f(() => window.DiarioSessoes.session("B3").state !== "regular", !1) ? "no último pregão" : "hoje"}</span></li>`,
             ).join("")
           : '<li class="v4-none">Sem movimentos fortes nas cotações recebidas.</li>',
-        /* v1263: sem eventos, o card some (nada de "Sem eventos carregados" no Início). */
-        K = z.length ? C(
+        /* v1263: sem eventos carregados, fica só o cabeçalho com o atalho (nada de "Sem eventos carregados"). */
+        K = C(
           "cal",
-          B ? "Agenda · próximos eventos" : "Agenda do dia",
+          z.length ? (B ? "Agenda · próximos eventos" : "Agenda do dia") : "Agenda econômica",
           st("Ver agenda completa", 'data-v4mkt="ag"'),
-          `<ul class="v4-list">${ot}</ul>`,
-        ) : "",
+          z.length ? `<ul class="v4-list">${ot}</ul>` : "",
+        ),
         brief30Prompt = (() => {
           const term = f(() => window.TermometroAbertura670?.capturar?.(), null);
           const jrnTit = f(() => JRN?.v?.manchete?.titulo || "", "");
