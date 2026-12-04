@@ -232,6 +232,16 @@
   /* ---------- cards ---------- */
   const pc = x => (x == null ? '' : (x > 0 ? '+' : '') + x.toFixed(2).replace('.', ',') + '%');
   const corNota = n => (n >= 75 ? 'r' : n >= 60 ? 'am' : 'mut');
+  function tempoRel(x) {
+    const ms = Date.now() - Date.parse(x || 0);
+    if (!Number.isFinite(ms) || ms < 0) return hora(x);
+    const m = Math.round(ms / 60000);
+    if (m < 1) return 'agora';
+    if (m < 60) return `há ${m} min`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `há ${h}h`;
+    return hora(x);
+  }
   function card(it, aberto, carteiraSet, comAcoes) {
     const t = fmtTit(it.ia?.titulo_pt || it.titulo), ativos = (it.ativos || []).slice(0, 4);
     const fontes = (it.fontes || []).filter(f => /^https:\/\//.test(f.url || '')).slice(0, 4);
@@ -240,23 +250,32 @@
     const idadeMin = Math.max(0, (Date.now() - Date.parse(it.ultima || 0)) / 60000);
     const lida = st.lidas.includes(it.id);
     const nova = idadeMin <= 20 && !lida;
+    const tagCls = it.nota >= 75 ? 'r' : it.nota >= 60 ? 'am' : 'bl';
+    const tagTxt = it.nota >= 75 ? `${it.nota} · BREAKING` : it.nota >= 60 ? `${it.nota} · DESTAQUE` : `${it.nota} · MESA`;
     const reacChips = it.reacao?.ativos
       ? Object.entries(it.reacao.ativos).map(([k, v]) => `<span class="mtv-rc ${v.r15 > 0 ? 'g' : v.r15 < 0 ? 'r' : ''}">${k === 'ibov' ? 'IBOV' : 'USD'} ${esc(pc(v.r15))}</span>`).join('')
       : '';
-    return `<article class="mtv-card${aberto ? ' on' : ''}${naCart ? ' is-cart' : ''}${lida && !aberto ? ' is-lida' : ''}" data-mtv-item="${esc(it.id)}">
-<button type="button" class="mtv-cab" data-mtv-abre="${esc(it.id)}" aria-expanded="${aberto ? 'true' : 'false'}">
-<span class="mtv-nota ${corNota(it.nota)}" title="Nota de importância (0–100) calculada por regras">${it.nota}</span>
-<span class="mtv-maincol">
-  <span class="mtv-tit">${nova ? '<i class="mtv-dot-nova" title="Publicada nos últimos 20 min"></i>' : ''}${it.aoVivo ? '<b class="mtv-vivo">AO VIVO</b> ' : ''}${naCart ? '<b class="mtv-cart-tag">🛡 CARTEIRA</b> ' : ''}${esc(t)}</span>
-  <span class="mtv-meta">${esc(hora(it.ultima))}${it.nFontes > 1 ? ' · ' + it.nFontes + ' fontes' : ''}${ativos.length ? ' · ' + ativos.slice(0, 3).map(a => `<b class="mtv-mtk${carteiraSet?.has(a) ? ' g' : ''}">${esc(a)}</b>`).join(' ') : ''}${reacChips ? ' ' + reacChips : ''}</span>
-</span></button>
-${aberto ? `<div class="mtv-corpo">
+    return `<article class="mtv-ecard${aberto ? ' on' : ''}${naCart ? ' is-cart' : ''}${lida && !aberto ? ' is-lida' : ''}" data-mtv-item="${esc(it.id)}">
+<div class="mtv-ecard-tap" role="button" tabindex="0" data-mtv-abre="${esc(it.id)}" aria-expanded="${aberto ? 'true' : 'false'}">
+  <div class="mtv-ecard-tags">
+    <span class="mtv-etag ${tagCls}">${nova ? '<i class="mtv-dot-nova"></i>' : ''}${esc(tagTxt)}</span>
+    ${it.aoVivo ? '<span class="mtv-etag r">AO VIVO</span>' : ''}
+    ${naCart ? '<span class="mtv-etag am">🛡 CARTEIRA</span>' : ''}
+    ${reacChips}
+  </div>
+  <h4 class="mtv-ecard-tit">${esc(t)}</h4>
+  <div class="mtv-ecard-foot">
+    <span class="mtv-ecard-meta">${esc(tempoRel(it.ultima))}${it.nFontes > 1 ? ' · ' + it.nFontes + ' fontes' : ''}${ativos.length ? ' · ' + ativos.slice(0, 3).map(a => `<b class="mtv-mtk${carteiraSet?.has(a) ? ' g' : ''}">${esc(a)}</b>`).join(' ') : ''}</span>
+    ${comAcoes ? `<button type="button" class="mtv-eia" data-mtv-aurea="${esc(it.id)}" aria-label="Analisar com Áurea">✦ IA</button>` : ''}
+  </div>
+</div>
+${aberto ? `<div class="mtv-ecorpo">
 ${it.ia?.resumo ? `<p><b>O que aconteceu.</b> ${esc(it.ia.resumo)}</p>` : `<p class="mut">${esc(fmtTit(it.titulo))}</p>`}
 ${it.ia?.porque ? `<p><b>Por que importa.</b> ${esc(it.ia.porque)}</p>` : ''}
 ${it.ia?.acompanhar ? `<p><b>Acompanhar.</b> ${esc(it.ia.acompanhar)}</p>` : ''}
 ${it.reacao ? `<p class="mtv-reacao"><b>Reação medida.</b> ${esc(it.reacao.texto || '')}</p>` : ''}
 ${ativos.length ? `<div class="mtv-chips">${ativos.map(a => `<button type="button" class="chip${carteiraSet?.has(a) ? ' g' : ''}" data-mtv-tk="${esc(a)}" title="Abrir ${esc(a)} no Research">${esc(a)}</button>`).join('')}</div>` : ''}
-${comAcoes ? `<div class="mtv-acts"><button type="button" class="mtv-act pri" data-mtv-aurea="${esc(it.id)}">✨ Perguntar à Áurea</button>${tkPri ? `<button type="button" class="mtv-act" data-mtv-tk="${esc(tkPri)}">📈 Ver ${esc(tkPri)}</button>` : ''}<button type="button" class="mtv-act" data-mtv-diario="${esc(it.id)}">📌 Salvar no Diário</button></div>` : ''}
+${comAcoes ? `<div class="mtv-acts"><button type="button" class="mtv-act pri" data-mtv-aurea="${esc(it.id)}">✦ Perguntar à Áurea</button>${tkPri ? `<button type="button" class="mtv-act" data-mtv-tk="${esc(tkPri)}">📈 Ver ${esc(tkPri)}</button>` : ''}<button type="button" class="mtv-act" data-mtv-diario="${esc(it.id)}">📌 Salvar no Diário</button></div>` : ''}
 <p class="sm mut"><b>Por que essa nota:</b> ${esc((it.motivos || []).join(' · ') || 'sem sinais fortes')}.${it.ia?.resumo ? ' Texto escrito por IA a partir das fontes; confira nos links.' : ''}</p>
 <div class="mtv-fontes">${fontes.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.nome || 'Fonte')}</a>`).join('')}</div>
 </div>` : ''}</article>`;
@@ -375,7 +394,7 @@ ${linhaDoTempo()}
     const ehFeed = ['mesa', 'cvm', 'carteira'].includes(st.ntModo);
     let corpoHtml = '';
     if (st.ntModo === 'wire') {
-      corpoHtml = '<p class="sm mut" style="margin:6px 0 0">Feed completo (Wire) em tempo real logo abaixo.</p>';
+      corpoHtml = '';
     } else if (st.ntModo === 'jornal') {
       const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
       const edVivo = gerarEdicaoJornal();
@@ -665,6 +684,8 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       if (st.canal === id) st.canal = 'bmc';
       salva(); pinta(); return;
     }
+    const au = e.target.closest?.('[data-mtv-aurea]');
+    if (au) { e.preventDefault(); e.stopPropagation(); abrirNaAurea((st.mesa?.itens || []).find(x => x.id === au.dataset.mtvAurea)); return; }
     const ab = e.target.closest?.('[data-mtv-abre]');
     if (ab) {
       e.preventDefault();
@@ -704,8 +725,6 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
     if (e.target.closest?.('[data-mtv-rf]')) { e.preventDefault(); carrega(true); pinta(); return; }
     if (e.target.closest?.('[data-mtv-audio]')) { e.preventDefault(); narrarBoletim(); return; }
 
-    const au = e.target.closest?.('[data-mtv-aurea]');
-    if (au) { e.preventDefault(); abrirNaAurea((st.mesa?.itens || []).find(x => x.id === au.dataset.mtvAurea)); return; }
     const di = e.target.closest?.('[data-mtv-diario]');
     if (di) { e.preventDefault(); salvarNoDiario((st.mesa?.itens || []).find(x => x.id === di.dataset.mtvDiario)); return; }
     const tk = e.target.closest?.('[data-mtv-tk]');

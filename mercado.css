@@ -104,4 +104,21 @@ html:root body #app#app .mtv-modos,
 html:root body #app#app .mtv-strip{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y!important;overscroll-behavior-x:contain!important;scrollbar-width:none;gap:6px!important}
 html:root body #app#app .mtv-busca{font-size:16px!important;min-height:40px!important}
 html:root body #app#app .mtv-agbar{display:block!important;margin:0 0 10px!important}
+/* v1254: Cards editoriais Liquid Glass 3D unificados com o visual do Wire */
+html:root body #app#app .mtv-ecard{margin:10px 0!important;padding:14px!important;border-radius:14px!important;background:rgba(255,255,255,.035)!important;border:1px solid rgba(148,163,184,.18)!important;box-shadow:none!important}
+html:root body #app#app .mtv-ecard.is-cart{border-color:rgba(251,191,36,.45)!important}
+html:root body #app#app .mtv-ecard.is-lida .mtv-ecard-tit{opacity:.65}
+html:root body #app#app .mtv-ecard-tap{cursor:pointer;display:flex;flex-direction:column;gap:8px}
+html:root body #app#app .mtv-ecard-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+html:root body #app#app .mtv-etag{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font:700 10.5px system-ui;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+html:root body #app#app .mtv-etag.bl{background:rgba(56,189,248,.16);color:#7DD3FC;border:1px solid rgba(56,189,248,.35)}
+html:root body #app#app .mtv-etag.am{background:rgba(251,191,36,.16);color:#FBBF24;border:1px solid rgba(251,191,36,.38)}
+html:root body #app#app .mtv-etag.r{background:rgba(248,113,113,.16);color:#FCA5A5;border:1px solid rgba(248,113,113,.38)}
+html:root body #app#app .mtv-ecard-tit{margin:0!important;font:700 15.5px/1.38 system-ui!important;color:#F8FAFC!important;overflow-wrap:anywhere}
+html:root body #app#app .mtv-ecard-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
+html:root body #app#app .mtv-ecard-meta{font:500 12px system-ui;color:#94A3B8;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+html:root body #app#app .mtv-eia{flex:0 0 auto;min-height:32px!important;height:32px!important;padding:0 12px!important;border-radius:999px!important;border:1px solid rgba(251,191,36,.48)!important;background:rgba(251,191,36,.12)!important;color:#FBBF24!important;font:700 12px system-ui!important;white-space:nowrap}
+html:root body #app#app .mtv-ecorpo{margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,.16);font-size:14px;line-height:1.5;color:#CBD5E1}
+html:root body #app#app .mtv-ecorpo p{margin:6px 0}
+
 
