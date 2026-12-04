@@ -48,3 +48,7 @@ test('E4/E5: aviso de reação forte, linha do tempo e jornais alimentados pela 
  assert.match(c,/function linhaDoTempo\(/);assert.match(c,/Mesma janela não prova causa/);
  assert.match(a,/const mesa = await jrMesa\(desde\)/);assert.match(a,/v1\/mesa\?min=55/);
 });
+test('Cboe pelo Supabase continua desligada por padrão (cota grátis no limite)',()=>{
+ const b=fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs','utf8');
+ assert.match(b,/if\(t\.EWZ_SUPABASE!=="1"\|\|!t\.NEWS_CACHE/);
+});

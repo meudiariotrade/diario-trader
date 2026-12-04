@@ -2,9 +2,9 @@ name: EWZ opções (Cboe → KV)
 
 # v1146 — Cadeia de opções do EWZ (Cboe, atraso de 15 min) no KV da Cloudflare durante o pregão de Nova York.
 # A Cboe recusa o Worker (403); o Actions faz a mesma requisição simples que a função antiga do Supabase fazia.
+# Agendamento desligado: a Cboe também responde 403 ao GitHub Actions (teste manual em 30/11/2026).
+# Fica só a execução manual, para testar de novo se a Cboe liberar.
 on:
-  schedule:
-    - cron: '*/15 13-21 * * 1-5'
   workflow_dispatch:
 
 permissions:
