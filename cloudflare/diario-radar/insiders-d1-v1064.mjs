@@ -1,1 +1,232 @@
-LyoqCiAqIHYxMDY0IOKAlCBFdGFwYSAzIGRhIHNhw61kYSBkbyBTdXBhYmFzZSwgbcOzZHVsbyAxIChpbnNpZGVycyk6IG8gUkVTVCBkYXMgdGFiZWxhcwogKiBgaW5zaWRlcnNgIGUgZGFzIGNoYXZlcyBwcsOzcHJpYXMgKGBpbnM6YCBlIGBpbnN1cGQ6YCkgZGUgYHB1c2hfbG9nYCBwYXNzYSBhIHNlcgogKiBhdGVuZGlkbyBwZWxvIEQxIEhJU1RPUklDTyBkbyBkaWFyaW8tcmFkYXIsIHNlbSBzYWlyIGRhIENsb3VkZmxhcmUuCiAqIC0gVGFiZWxhcyBub3Zhcywgc8OzIGFkaXRpdmFzIChDUkVBVEUgVEFCTEUgSUYgTk9UIEVYSVNUUyk6IGBpbnNpZGVyc192MTA2NGAKICogICAoY2hhdmUgbmF0dXJhbCBlbXByZXNhK21lcytjYXJnbyksIGBwdXNoX2xvZ192MTA2NGAgKHPDsyBvcyBwcmVmaXhvcyBwcsOzcHJpb3MpCiAqICAgZSBgZXRhcGEzX2NvbnRyb2xlX3YxMDY0YCAobWFyY2EgZGEgc2VtZWFkdXJhKS4KICogLSBTZW1lYWR1cmEgw7puaWNhIGUgaWRlbXBvdGVudGU6IG5hIHByaW1laXJhIGNoYW1hZGEsIGNvcGlhIGRvIFN1cGFiYXNlIG8gcXVlCiAqICAgasOhIGV4aXN0ZSAoYSB0YWJlbGEgYGluc2lkZXJzYCBpbnRlaXJhIGUgbyBgcHVzaF9sb2dgIHPDsyBkb3MgcHJlZml4b3MKICogICBwcsOzcHJpb3MpLCBubyBtZXNtbyBlc3DDrXJpdG8gZGEgbWlncmHDp8OjbyBkbyBkaWFyaW8tc3luYy4gVXBzZXJ0IHBlbGEgY2hhdmUKICogICBuYXR1cmFsOyByb2RhciBkZSBub3ZvIG7Do28gZHVwbGljYSBuYWRhLgogKiAtIEVzcGVsaG8gdGVtcG9yw6FyaW8gZGUgZXNjcml0YSBubyBTdXBhYmFzZTogbyBhcHAgYWluZGEgbMOqIGBpbnNpZGVyc2AgZGlyZXRvCiAqICAgZG8gUG9zdGdSRVNULCBlbnTDo28gdG9kYSBlc2NyaXRhIGF0ZW5kaWRhIGFxdWkgw6kgcmVwZXRpZGEgbMOhIChtZWxob3IKICogICBlc2ZvcsOnbywgc2VtIGRlcnJ1YmFyIGEgZnVuw6fDo28gc2UgbyBlc3BlbGhvIGZhbGhhcikuIE8gY29ydGUgZG8gZXNwZWxobyBlCiAqICAgZGEgbGVpdHVyYSBkbyBhcHAgdmVtIG5vIFBSIHNlZ3VpbnRlIGRvIG3Ds2R1bG8sIGFww7NzIGEgcGFyaWRhZGUgZW0gcHJvZHXDp8Ojby4KICogLSBTZSBhIHByZXBhcmHDp8OjbyBkbyBEMSBmYWxoYXIsIGRldm9sdmUgbnVsbCBlIG8gZmV0Y2ggaW50ZXJjZXB0YWRvIHNlZ3VlIG8KICogICBjYW1pbmhvIGFudGlnbyAoU3VwYWJhc2UpLCBjb20gYSBmdW7Dp8OjbyBpbnRhY3RhLgogKiAtIEZvcmEgZGUgZXNjb3BvOiBsZWl0dXJhcyBkZSBgcHVzaF9zdWJzYC9gZGlhcmlvYCwgYSBSUEMKICogICBgZGlhcmlvX2FnZW5kYW1lbnRvX2NoYXZlYCBlIHF1YWxxdWVyIG91dHJhIHRhYmVsYSBzZWd1ZW0gbm8gU3VwYWJhc2UuCiAqLwpjb25zdCBQUkVGSVhPU19QUk9QUklPUyA9IE9iamVjdC5mcmVlemUoWydpbnM6JywgJ2luc3VwZDonXSk7CmNvbnN0IENPTFVOQVNfSU5TSURFUlMgPSBPYmplY3QuZnJlZXplKFsnZW1wcmVzYScsICdjbnBqJywgJ21lcycsICdjYXJnbycsICd0aWNrZXJzJywgJ2NvbXByYXMnLCAndmVuZGFzJywgJ2xpcXVpZG8nXSk7CmNvbnN0IENPTFVOQVNfUFVTSF9MT0cgPSBPYmplY3QuZnJlZXplKFsnY2hhdmUnLCAnZW0nXSk7CmNvbnN0IE1BUkNBX1NFTUVBRFVSQSA9ICdpbnNpZGVyc192MTA2NCc7Cgpjb25zdCBTUUxfQ1JJQVIgPSBPYmplY3QuZnJlZXplKFsKICAnQ1JFQVRFIFRBQkxFIElGIE5PVCBFWElTVFMgaW5zaWRlcnNfdjEwNjQgKGVtcHJlc2EgVEVYVCBOT1QgTlVMTCwgY25waiBURVhULCBtZXMgVEVYVCBOT1QgTlVMTCwgY2FyZ28gVEVYVCBOT1QgTlVMTCwgdGlja2VycyBURVhULCBjb21wcmFzIFJFQUwsIHZlbmRhcyBSRUFMLCBsaXF1aWRvIFJFQUwsIFBSSU1BUlkgS0VZIChlbXByZXNhLCBtZXMsIGNhcmdvKSknLAogICdDUkVBVEUgVEFCTEUgSUYgTk9UIEVYSVNUUyBwdXNoX2xvZ192MTA2NCAoY2hhdmUgVEVYVCBQUklNQVJZIEtFWSwgZW0gVEVYVCknLAogICdDUkVBVEUgVEFCTEUgSUYgTk9UIEVYSVNUUyBldGFwYTNfY29udHJvbGVfdjEwNjQgKG5vbWUgVEVYVCBQUklNQVJZIEtFWSwgZW0gVEVYVCBOT1QgTlVMTCknLApdKTsKY29uc3QgU1FMX1VQU0VSVF9JTlNJREVSUyA9ICdJTlNFUlQgSU5UTyBpbnNpZGVyc192MTA2NCAoZW1wcmVzYSwgY25waiwgbWVzLCBjYXJnbywgdGlja2VycywgY29tcHJhcywgdmVuZGFzLCBsaXF1aWRvKSBWQUxVRVMgKD8sID8sID8sID8sID8sID8sID8sID8pIE9OIENPTkZMSUNUIChlbXByZXNhLCBtZXMsIGNhcmdvKSBETyBVUERBVEUgU0VUIGNucGogPSBleGNsdWRlZC5jbnBqLCB0aWNrZXJzID0gZXhjbHVkZWQudGlja2VycywgY29tcHJhcyA9IGV4Y2x1ZGVkLmNvbXByYXMsIHZlbmRhcyA9IGV4Y2x1ZGVkLnZlbmRhcywgbGlxdWlkbyA9IGV4Y2x1ZGVkLmxpcXVpZG8nOwpjb25zdCBTUUxfVVBTRVJUX1BVU0hfTE9HID0gJ0lOU0VSVCBJTlRPIHB1c2hfbG9nX3YxMDY0IChjaGF2ZSwgZW0pIFZBTFVFUyAoPywgPykgT04gQ09ORkxJQ1QgKGNoYXZlKSBETyBVUERBVEUgU0VUIGVtID0gZXhjbHVkZWQuZW0nOwoKY29uc3QgdXJsRGUgPSAoaW5wdXQpID0+IHsgdHJ5IHsgcmV0dXJuIG5ldyBVUkwodHlwZW9mIGlucHV0ID09PSAnc3RyaW5nJyB8fCBpbnB1dCBpbnN0YW5jZW9mIFVSTCA/IFN0cmluZyhpbnB1dCkgOiBpbnB1dD8udXJsKTsgfSBjYXRjaCAoXykgeyByZXR1cm4gbnVsbDsgfSB9Owpjb25zdCBwcmVmaXhvUHJvcHJpbyA9IChjaGF2ZSkgPT4gdHlwZW9mIGNoYXZlID09PSAnc3RyaW5nJyAmJiBQUkVGSVhPU19QUk9QUklPUy5zb21lKChwKSA9PiBjaGF2ZS5zdGFydHNXaXRoKHApKTsKY29uc3QgbnVtZXJvID0gKHYpID0+ICh2ID09IG51bGwgfHwgdiA9PT0gJycgPyBudWxsIDogKE51bWJlci5pc0Zpbml0ZShOdW1iZXIodikpID8gTnVtYmVyKHYpIDogbnVsbCkpOwpjb25zdCB0ZXh0byA9ICh2KSA9PiAodiA9PSBudWxsID8gbnVsbCA6IFN0cmluZyh2KSk7CgpmdW5jdGlvbiBub3JtYWxpemFySW5zaWRlcihsKSB7CiAgaWYgKCFsIHx8IHR5cGVvZiBsICE9PSAnb2JqZWN0JykgcmV0dXJuIG51bGw7CiAgY29uc3QgZW1wcmVzYSA9IHRleHRvKGwuZW1wcmVzYSksIG1lcyA9IHRleHRvKGwubWVzKSwgY2FyZ28gPSB0ZXh0byhsLmNhcmdvKTsKICBpZiAoIWVtcHJlc2EgfHwgIW1lcyB8fCAhY2FyZ28pIHJldHVybiBudWxsOwogIHJldHVybiB7IGVtcHJlc2EsIGNucGo6IHRleHRvKGwuY25waiksIG1lcywgY2FyZ28sIHRpY2tlcnM6IHRleHRvKGwudGlja2VycyksIGNvbXByYXM6IG51bWVybyhsLmNvbXByYXMpLCB2ZW5kYXM6IG51bWVybyhsLnZlbmRhcyksIGxpcXVpZG86IG51bWVybyhsLmxpcXVpZG8pIH07Cn0KZnVuY3Rpb24gbm9ybWFsaXphclB1c2hMb2cobCkgewogIGlmICghbCB8fCB0eXBlb2YgbCAhPT0gJ29iamVjdCcgfHwgIXByZWZpeG9Qcm9wcmlvKGwuY2hhdmUpKSByZXR1cm4gbnVsbDsKICByZXR1cm4geyBjaGF2ZTogU3RyaW5nKGwuY2hhdmUpLCBlbTogdGV4dG8obC5lbSkgfTsKfQoKYXN5bmMgZnVuY3Rpb24gZXhlY3V0YXJUb2RvcyhkYiwgY29tYW5kb3MpIHsKICBpZiAoIWNvbWFuZG9zLmxlbmd0aCkgcmV0dXJuOwogIGlmICh0eXBlb2YgZGIuYmF0Y2ggPT09ICdmdW5jdGlvbicpIHsKICAgIGZvciAobGV0IGkgPSAwOyBpIDwgY29tYW5kb3MubGVuZ3RoOyBpICs9IDEwMCkgewogICAgICBhd2FpdCBkYi5iYXRjaChjb21hbmRvcy5zbGljZShpLCBpICsgMTAwKS5tYXAoKGMpID0+IGRiLnByZXBhcmUoYy5zcWwpLmJpbmQoLi4uYy52YWxvcmVzKSkpOwogICAgfQogICAgcmV0dXJuOwogIH0KICBmb3IgKGNvbnN0IGMgb2YgY29tYW5kb3MpIGF3YWl0IGRiLnByZXBhcmUoYy5zcWwpLmJpbmQoLi4uYy52YWxvcmVzKS5ydW4oKTsKfQoKYXN5bmMgZnVuY3Rpb24gZ3JhdmFySW5zaWRlcnMoZGIsIGxpbmhhcykgewogIGNvbnN0IHZhbGlkYXMgPSBsaW5oYXMubWFwKG5vcm1hbGl6YXJJbnNpZGVyKS5maWx0ZXIoQm9vbGVhbik7CiAgYXdhaXQgZXhlY3V0YXJUb2RvcyhkYiwgdmFsaWRhcy5tYXAoKGwpID0+ICh7IHNxbDogU1FMX1VQU0VSVF9JTlNJREVSUywgdmFsb3JlczogW2wuZW1wcmVzYSwgbC5jbnBqLCBsLm1lcywgbC5jYXJnbywgbC50aWNrZXJzLCBsLmNvbXByYXMsIGwudmVuZGFzLCBsLmxpcXVpZG9dIH0pKSk7CiAgcmV0dXJuIHZhbGlkYXM7Cn0KYXN5bmMgZnVuY3Rpb24gZ3JhdmFyUHVzaExvZyhkYiwgbGluaGFzKSB7CiAgY29uc3QgdmFsaWRhcyA9IGxpbmhhcy5tYXAobm9ybWFsaXphclB1c2hMb2cpLmZpbHRlcihCb29sZWFuKTsKICBhd2FpdCBleGVjdXRhclRvZG9zKGRiLCB2YWxpZGFzLm1hcCgobCkgPT4gKHsgc3FsOiBTUUxfVVBTRVJUX1BVU0hfTE9HLCB2YWxvcmVzOiBbbC5jaGF2ZSwgbC5lbV0gfSkpKTsKICByZXR1cm4gdmFsaWRhczsKfQoKLyoqIEPDs3BpYSBpbmljaWFsIGEgcGFydGlyIGRvIFN1cGFiYXNlIChzw7MgbGVpdHVyYSksIHVzYW5kbyBhcyBjcmVkZW5jaWFpcyBkYSBwcsOzcHJpYSBjaGFtYWRhLiAqLwphc3luYyBmdW5jdGlvbiBzZW1lYXIoZGIsIG5hdGl2bywgb3JpZ2VtLCBoZWFkZXJzKSB7CiAgY29uc3QgaCA9IHsgYXBpa2V5OiBoZWFkZXJzLmdldCgnYXBpa2V5JykgfHwgJycsIEF1dGhvcml6YXRpb246IGhlYWRlcnMuZ2V0KCdhdXRob3JpemF0aW9uJykgfHwgJycgfTsKICBjb25zdCBwYWdpbmEgPSAxMDAwOwogIGZvciAobGV0IG9mZnNldCA9IDA7IDsgb2Zmc2V0ICs9IHBhZ2luYSkgewogICAgY29uc3QgciA9IGF3YWl0IG5hdGl2byhvcmlnZW0gKyAnL3Jlc3QvdjEvaW5zaWRlcnM/c2VsZWN0PScgKyBDT0xVTkFTX0lOU0lERVJTLmpvaW4oJywnKSArICcmb3JkZXI9ZW1wcmVzYS5hc2MsbWVzLmFzYyxjYXJnby5hc2MmbGltaXQ9JyArIHBhZ2luYSArICcmb2Zmc2V0PScgKyBvZmZzZXQsIHsgaGVhZGVyczogaCB9KTsKICAgIGlmICghci5vaykgdGhyb3cgbmV3IEVycm9yKCdTZW1lYWR1cmEgZGUgaW5zaWRlcnMgZmFsaG91ICgnICsgci5zdGF0dXMgKyAnKS4nKTsKICAgIGNvbnN0IGxpbmhhcyA9IGF3YWl0IHIuanNvbigpOwogICAgaWYgKCFBcnJheS5pc0FycmF5KGxpbmhhcykpIHRocm93IG5ldyBFcnJvcignU2VtZWFkdXJhIGRlIGluc2lkZXJzOiByZXNwb3N0YSBpbnbDoWxpZGEuJyk7CiAgICBhd2FpdCBncmF2YXJJbnNpZGVycyhkYiwgbGluaGFzKTsKICAgIGlmIChsaW5oYXMubGVuZ3RoIDwgcGFnaW5hKSBicmVhazsKICB9CiAgZm9yIChjb25zdCBwcmVmaXhvIG9mIFBSRUZJWE9TX1BST1BSSU9TKSB7CiAgICBjb25zdCByID0gYXdhaXQgbmF0aXZvKG9yaWdlbSArICcvcmVzdC92MS9wdXNoX2xvZz9zZWxlY3Q9Y2hhdmUsZW0mY2hhdmU9bGlrZS4nICsgZW5jb2RlVVJJQ29tcG9uZW50KHByZWZpeG8gKyAnKicpLCB7IGhlYWRlcnM6IGggfSk7CiAgICBpZiAoIXIub2spIHRocm93IG5ldyBFcnJvcignU2VtZWFkdXJhIGRlIHB1c2hfbG9nIGZhbGhvdSAoJyArIHIuc3RhdHVzICsgJykuJyk7CiAgICBjb25zdCBsaW5oYXMgPSBhd2FpdCByLmpzb24oKTsKICAgIGlmICghQXJyYXkuaXNBcnJheShsaW5oYXMpKSB0aHJvdyBuZXcgRXJyb3IoJ1NlbWVhZHVyYSBkZSBwdXNoX2xvZzogcmVzcG9zdGEgaW52w6FsaWRhLicpOwogICAgYXdhaXQgZ3JhdmFyUHVzaExvZyhkYiwgbGluaGFzKTsKICB9Cn0KCmNvbnN0IHByZXBhcmFjb2VzID0gbmV3IFdlYWtNYXAoKTsKZnVuY3Rpb24gcHJlcGFyYXIoZGIsIG5hdGl2bywgb3JpZ2VtLCBoZWFkZXJzKSB7CiAgbGV0IHAgPSBwcmVwYXJhY29lcy5nZXQoZGIpOwogIGlmIChwKSByZXR1cm4gcDsKICBwID0gKGFzeW5jICgpID0+IHsKICAgIGZvciAoY29uc3Qgc3FsIG9mIFNRTF9DUklBUikgYXdhaXQgZGIucHJlcGFyZShzcWwpLnJ1bigpOwogICAgY29uc3QgbWFyY2EgPSBhd2FpdCBkYi5wcmVwYXJlKCdTRUxFQ1Qgbm9tZSBGUk9NIGV0YXBhM19jb250cm9sZV92MTA2NCBXSEVSRSBub21lID0gPycpLmJpbmQoTUFSQ0FfU0VNRUFEVVJBKS5maXJzdCgpOwogICAgaWYgKCFtYXJjYSkgewogICAgICBhd2FpdCBzZW1lYXIoZGIsIG5hdGl2bywgb3JpZ2VtLCBoZWFkZXJzKTsKICAgICAgYXdhaXQgZGIucHJlcGFyZSgnSU5TRVJUIElOVE8gZXRhcGEzX2NvbnRyb2xlX3YxMDY0IChub21lLCBlbSkgVkFMVUVTICg/LCA/KSBPTiBDT05GTElDVCAobm9tZSkgRE8gVVBEQVRFIFNFVCBlbSA9IGV4Y2x1ZGVkLmVtJykKICAgICAgICAuYmluZChNQVJDQV9TRU1FQURVUkEsIG5ldyBEYXRlKCkudG9JU09TdHJpbmcoKSkucnVuKCk7CiAgICB9CiAgfSkoKTsKICBwcmVwYXJhY29lcy5zZXQoZGIsIHApOwogIHAuY2F0Y2goKCkgPT4geyBpZiAocHJlcGFyYWNvZXMuZ2V0KGRiKSA9PT0gcCkgcHJlcGFyYWNvZXMuZGVsZXRlKGRiKTsgfSk7CiAgcmV0dXJuIHA7Cn0KCi8qKiBFc3BlbGhvIHRlbXBvcsOhcmlvIGRlIGVzY3JpdGEgbm8gU3VwYWJhc2UgKG1lbGhvciBlc2ZvcsOnbyk6IHJlcGV0ZSBhIGNoYW1hZGEgb3JpZ2luYWwuICovCmFzeW5jIGZ1bmN0aW9uIGVzcGVsaGFyKG5hdGl2bywgaW5wdXQsIGluaXQpIHsKICB0cnkgeyBhd2FpdCBuYXRpdm8oaW5wdXQsIGluaXQpOyB9IGNhdGNoIChfKSB7IC8qIG8gRDEgasOhIGdyYXZvdTsgYSBwYXJpZGFkZSDDqSBjb25mZXJpZGEgbmEgdmFsaWRhw6fDo28gZG8gbcOzZHVsbyAqLyB9Cn0KCmZ1bmN0aW9uIGNvbHVuYXNEb1NlbGVjdChicnV0bywgcGVybWl0aWRhcykgewogIGlmICghYnJ1dG8gfHwgYnJ1dG8udHJpbSgpID09PSAnKicpIHJldHVybiBbLi4ucGVybWl0aWRhc107CiAgY29uc3QgY29scyA9IGJydXRvLnNwbGl0KCcsJykubWFwKChjKSA9PiBjLnRyaW0oKSkuZmlsdGVyKEJvb2xlYW4pOwogIHJldHVybiBjb2xzLmxlbmd0aCAmJiBjb2xzLmV2ZXJ5KChjKSA9PiBwZXJtaXRpZGFzLmluY2x1ZGVzKGMpKSA/IGNvbHMgOiBudWxsOwp9CmZ1bmN0aW9uIG9yZGVtRG9QYXJhbWV0cm8oYnJ1dG8sIHBlcm1pdGlkYXMpIHsKICBpZiAoIWJydXRvKSByZXR1cm4gJyc7CiAgY29uc3QgcGFydGVzID0gW107CiAgZm9yIChjb25zdCBpdGVtIG9mIGJydXRvLnNwbGl0KCcsJykpIHsKICAgIGNvbnN0IHNlZyA9IGl0ZW0udHJpbSgpLnNwbGl0KCcuJyk7CiAgICBpZiAoIXBlcm1pdGlkYXMuaW5jbHVkZXMoc2VnWzBdKSkgcmV0dXJuIG51bGw7CiAgICBjb25zdCBkaXIgPSAoc2VnWzFdIHx8ICdhc2MnKS50b0xvd2VyQ2FzZSgpOwogICAgaWYgKGRpciAhPT0gJ2FzYycgJiYgZGlyICE9PSAnZGVzYycpIHJldHVybiBudWxsOwogICAgaWYgKHNlZ1syXSAmJiAhWydudWxsc2ZpcnN0JywgJ251bGxzbGFzdCddLmluY2x1ZGVzKHNlZ1syXS50b0xvd2VyQ2FzZSgpKSkgcmV0dXJuIG51bGw7CiAgICBwYXJ0ZXMucHVzaChzZWdbMF0gKyAnICcgKyBkaXIudG9VcHBlckNhc2UoKSk7CiAgfQogIHJldHVybiBwYXJ0ZXMubGVuZ3RoID8gJyBPUkRFUiBCWSAnICsgcGFydGVzLmpvaW4oJywgJykgOiAnJzsKfQpjb25zdCBpbnRlaXJvID0gKHYsIG1heCkgPT4geyBjb25zdCBuID0gTnVtYmVyLnBhcnNlSW50KHYsIDEwKTsgcmV0dXJuIE51bWJlci5pc0ludGVnZXIobikgJiYgbiA+PSAwID8gTWF0aC5taW4obiwgbWF4KSA6IG51bGw7IH07CgovKiogR0VUIGdlbsOpcmljbyBvIGJhc3RhbnRlIHBhcmEgb3MgdXNvcyBkYSBmdW7Dp8OjbyBpbnNpZGVyczsgcXVhbHF1ZXIgcGFyw6JtZXRybyBmb3JhIGRvIG1hcGEg4oaSIG51bGwuICovCmZ1bmN0aW9uIHBsYW5vR2V0KHRhYmVsYSwgcGFyYW1zKSB7CiAgY29uc3QgY29sdW5hcyA9IHRhYmVsYSA9PT0gJ2luc2lkZXJzJyA/IENPTFVOQVNfSU5TSURFUlMgOiBDT0xVTkFTX1BVU0hfTE9HOwogIGNvbnN0IGNvbHMgPSBjb2x1bmFzRG9TZWxlY3QocGFyYW1zLmdldCgnc2VsZWN0JyksIGNvbHVuYXMpOwogIGlmICghY29scykgcmV0dXJuIG51bGw7CiAgY29uc3Qgb3JkZW0gPSBvcmRlbURvUGFyYW1ldHJvKHBhcmFtcy5nZXQoJ29yZGVyJyksIGNvbHVuYXMpOwogIGlmIChvcmRlbSA9PT0gbnVsbCkgcmV0dXJuIG51bGw7CiAgY29uc3Qgb25kZSA9IFtdLCB2YWxvcmVzID0gW107CiAgZm9yIChjb25zdCBbaywgdl0gb2YgcGFyYW1zLmVudHJpZXMoKSkgewogICAgaWYgKFsnc2VsZWN0JywgJ29yZGVyJywgJ2xpbWl0JywgJ29mZnNldCcsICdvbl9jb25mbGljdCddLmluY2x1ZGVzKGspKSBjb250aW51ZTsKICAgIGlmICghY29sdW5hcy5pbmNsdWRlcyhrKSB8fCAhdi5zdGFydHNXaXRoKCdlcS4nKSkgcmV0dXJuIG51bGw7CiAgICBvbmRlLnB1c2goayArICcgPSA/Jyk7IHZhbG9yZXMucHVzaCh2LnNsaWNlKDMpKTsKICB9CiAgaWYgKHRhYmVsYSA9PT0gJ3B1c2hfbG9nJykgewogICAgY29uc3QgZmlsdHJvID0gcGFyYW1zLmdldCgnY2hhdmUnKTsKICAgIGlmICghZmlsdHJvIHx8ICFmaWx0cm8uc3RhcnRzV2l0aCgnZXEuJykgfHwgIXByZWZpeG9Qcm9wcmlvKGZpbHRyby5zbGljZSgzKSkpIHJldHVybiBudWxsOwogIH0KICBsZXQgc3FsID0gJ1NFTEVDVCAnICsgY29scy5qb2luKCcsICcpICsgJyBGUk9NICcgKyAodGFiZWxhID09PSAnaW5zaWRlcnMnID8gJ2luc2lkZXJzX3YxMDY0JyA6ICdwdXNoX2xvZ192MTA2NCcpOwogIGlmIChvbmRlLmxlbmd0aCkgc3FsICs9ICcgV0hFUkUgJyArIG9uZGUuam9pbignIEFORCAnKTsKICBzcWwgKz0gb3JkZW07CiAgY29uc3QgbGltaXRlID0gcGFyYW1zLmhhcygnbGltaXQnKSA/IGludGVpcm8ocGFyYW1zLmdldCgnbGltaXQnKSwgMTAwMDApIDogbnVsbDsKICBpZiAocGFyYW1zLmhhcygnbGltaXQnKSAmJiBsaW1pdGUgPT09IG51bGwpIHJldHVybiBudWxsOwogIGNvbnN0IHNhbHRvID0gcGFyYW1zLmhhcygnb2Zmc2V0JykgPyBpbnRlaXJvKHBhcmFtcy5nZXQoJ29mZnNldCcpLCAxMDAwMDAwKSA6IG51bGw7CiAgaWYgKHBhcmFtcy5oYXMoJ29mZnNldCcpICYmIHNhbHRvID09PSBudWxsKSByZXR1cm4gbnVsbDsKICBpZiAobGltaXRlICE9PSBudWxsKSB7IHNxbCArPSAnIExJTUlUID8nOyB2YWxvcmVzLnB1c2gobGltaXRlKTsgaWYgKHNhbHRvICE9PSBudWxsKSB7IHNxbCArPSAnIE9GRlNFVCA/JzsgdmFsb3Jlcy5wdXNoKHNhbHRvKTsgfSB9CiAgZWxzZSBpZiAoc2FsdG8gIT09IG51bGwpIHsgc3FsICs9ICcgTElNSVQgLTEgT0ZGU0VUID8nOyB2YWxvcmVzLnB1c2goc2FsdG8pOyB9CiAgcmV0dXJuIGFzeW5jIChkYikgPT4gewogICAgY29uc3QgeyByZXN1bHRzIH0gPSBhd2FpdCBkYi5wcmVwYXJlKHNxbCkuYmluZCguLi52YWxvcmVzKS5hbGwoKTsKICAgIHJldHVybiBSZXNwb25zZS5qc29uKHJlc3VsdHMgfHwgW10sIHsgaGVhZGVyczogeyAnQ2FjaGUtQ29udHJvbCc6ICduby1zdG9yZScgfSB9KTsKICB9Owp9CgpmdW5jdGlvbiBsaW5oYXNEb0NvcnBvKGNvcnBvKSB7CiAgaWYgKHR5cGVvZiBjb3JwbyAhPT0gJ3N0cmluZycgfHwgIWNvcnBvKSByZXR1cm4gbnVsbDsKICB0cnkgeyBjb25zdCBqID0gSlNPTi5wYXJzZShjb3Jwbyk7IHJldHVybiBBcnJheS5pc0FycmF5KGopID8gaiA6IFtqXTsgfSBjYXRjaCAoXykgeyByZXR1cm4gbnVsbDsgfQp9CgovKioKICogQXRlbmRlIGEgY2hhbWFkYSBSRVNUIGRlIGBpbnNpZGVyc2AvYHB1c2hfbG9nYCAocHJlZml4b3MgcHLDs3ByaW9zKSBhIHBhcnRpciBkbyBEMS4KICogRGV2b2x2ZSBhIFJlc3BvbnNlLCBvdSBudWxsIHF1YW5kbyBhIGNoYW1hZGEgbsOjbyDDqSBkZXN0ZSBtw7NkdWxvIChvdSBhIHByZXBhcmHDp8OjbwogKiBkbyBEMSBmYWxob3UpIOKAlCBuZXNzZSBjYXNvIG8gZmV0Y2ggaW50ZXJjZXB0YWRvIHNlZ3VlIG8gY2FtaW5obyBhbnRpZ28uCiAqLwpleHBvcnQgYXN5bmMgZnVuY3Rpb24gYXRlbmRlckluc2lkZXJzVjEwNjQoaW5wdXQsIGluaXQsIGRlcHMgPSB7fSkgewogIGNvbnN0IGRiID0gZGVwcy5kYiwgbmF0aXZvID0gZGVwcy5uYXRpdm87CiAgaWYgKCFkYiB8fCB0eXBlb2YgZGIucHJlcGFyZSAhPT0gJ2Z1bmN0aW9uJyB8fCB0eXBlb2YgbmF0aXZvICE9PSAnZnVuY3Rpb24nKSByZXR1cm4gbnVsbDsKICBjb25zdCB1ID0gdXJsRGUoaW5wdXQpOwogIGlmICghdSkgcmV0dXJuIG51bGw7CiAgY29uc3QgbSA9IC9eXC9yZXN0XC92MVwvKFthLXowLTlfXSspJC8uZXhlYyh1LnBhdGhuYW1lKTsKICBpZiAoIW0gfHwgKG1bMV0gIT09ICdpbnNpZGVycycgJiYgbVsxXSAhPT0gJ3B1c2hfbG9nJykpIHJldHVybiBudWxsOwogIGNvbnN0IHRhYmVsYSA9IG1bMV07CiAgY29uc3QgbWV0b2RvID0gU3RyaW5nKGluaXQ/Lm1ldGhvZCB8fCAoaW5wdXQgaW5zdGFuY2VvZiBSZXF1ZXN0ID8gaW5wdXQubWV0aG9kIDogJycpIHx8ICdHRVQnKS50b1VwcGVyQ2FzZSgpOwogIGNvbnN0IGhlYWRlcnMgPSBuZXcgSGVhZGVycyhpbml0Py5oZWFkZXJzIHx8IChpbnB1dCBpbnN0YW5jZW9mIFJlcXVlc3QgPyBpbnB1dC5oZWFkZXJzIDogdW5kZWZpbmVkKSk7CiAgY29uc3QgcGFyYW1zID0gdS5zZWFyY2hQYXJhbXM7CgogIGxldCBleGVjdXRhciA9IG51bGw7CiAgaWYgKG1ldG9kbyA9PT0gJ0dFVCcpIHsKICAgIGV4ZWN1dGFyID0gcGxhbm9HZXQodGFiZWxhLCBwYXJhbXMpOwogICAgaWYgKCFleGVjdXRhcikgcmV0dXJuIG51bGw7CiAgfSBlbHNlIGlmIChtZXRvZG8gPT09ICdQT1NUJyAmJiB0YWJlbGEgPT09ICdpbnNpZGVycycpIHsKICAgIGNvbnN0IGxpbmhhcyA9IGxpbmhhc0RvQ29ycG8oaW5pdD8uYm9keSk7CiAgICBpZiAoIWxpbmhhcyB8fCAhbGluaGFzLmxlbmd0aCB8fCBsaW5oYXMuc29tZSgobCkgPT4gIW5vcm1hbGl6YXJJbnNpZGVyKGwpKSkgcmV0dXJuIG51bGw7CiAgICBleGVjdXRhciA9IGFzeW5jIChiZCkgPT4gewogICAgICBjb25zdCBncmF2YWRhcyA9IGF3YWl0IGdyYXZhckluc2lkZXJzKGJkLCBsaW5oYXMpOwogICAgICBhd2FpdCBlc3BlbGhhcihuYXRpdm8sIGlucHV0LCBpbml0KTsKICAgICAgY29uc3QgcHJlZmVyID0gaGVhZGVycy5nZXQoJ3ByZWZlcicpIHx8ICcnOwogICAgICByZXR1cm4gcHJlZmVyLmluY2x1ZGVzKCdyZXR1cm49cmVwcmVzZW50YXRpb24nKQogICAgICAgID8gUmVzcG9uc2UuanNvbihncmF2YWRhcywgeyBzdGF0dXM6IDIwMSwgaGVhZGVyczogeyAnQ2FjaGUtQ29udHJvbCc6ICduby1zdG9yZScgfSB9KQogICAgICAgIDogbmV3IFJlc3BvbnNlKG51bGwsIHsgc3RhdHVzOiAyMDEsIGhlYWRlcnM6IHsgJ0NhY2hlLUNvbnRyb2wnOiAnbm8tc3RvcmUnIH0gfSk7CiAgICB9OwogIH0gZWxzZSBpZiAobWV0b2RvID09PSAnUE9TVCcgJiYgdGFiZWxhID09PSAncHVzaF9sb2cnKSB7CiAgICBjb25zdCBsaW5oYXMgPSBsaW5oYXNEb0NvcnBvKGluaXQ/LmJvZHkpOwogICAgaWYgKCFsaW5oYXMgfHwgIWxpbmhhcy5sZW5ndGggfHwgbGluaGFzLnNvbWUoKGwpID0+ICFub3JtYWxpemFyUHVzaExvZyhsKSkpIHJldHVybiBudWxsOwogICAgZXhlY3V0YXIgPSBhc3luYyAoYmQpID0+IHsKICAgICAgY29uc3QgZ3JhdmFkYXMgPSBhd2FpdCBncmF2YXJQdXNoTG9nKGJkLCBsaW5oYXMpOwogICAgICBhd2FpdCBlc3BlbGhhcihuYXRpdm8sIGlucHV0LCBpbml0KTsKICAgICAgY29uc3QgcHJlZmVyID0gaGVhZGVycy5nZXQoJ3ByZWZlcicpIHx8ICcnOwogICAgICByZXR1cm4gcHJlZmVyLmluY2x1ZGVzKCdyZXR1cm49cmVwcmVzZW50YXRpb24nKQogICAgICAgID8gUmVzcG9uc2UuanNvbihncmF2YWRhcywgeyBzdGF0dXM6IDIwMSwgaGVhZGVyczogeyAnQ2FjaGUtQ29udHJvbCc6ICduby1zdG9yZScgfSB9KQogICAgICAgIDogbmV3IFJlc3BvbnNlKG51bGwsIHsgc3RhdHVzOiAyMDEsIGhlYWRlcnM6IHsgJ0NhY2hlLUNvbnRyb2wnOiAnbm8tc3RvcmUnIH0gfSk7CiAgICB9OwogIH0gZWxzZSBpZiAobWV0b2RvID09PSAnREVMRVRFJyAmJiB0YWJlbGEgPT09ICdwdXNoX2xvZycpIHsKICAgIGNvbnN0IGZpbHRybyA9IHBhcmFtcy5nZXQoJ2NoYXZlJyk7CiAgICBpZiAoIWZpbHRybyB8fCAhZmlsdHJvLnN0YXJ0c1dpdGgoJ2VxLicpIHx8ICFwcmVmaXhvUHJvcHJpbyhmaWx0cm8uc2xpY2UoMykpKSByZXR1cm4gbnVsbDsKICAgIGZvciAoY29uc3QgayBvZiBwYXJhbXMua2V5cygpKSBpZiAoayAhPT0gJ2NoYXZlJykgcmV0dXJuIG51bGw7CiAgICBjb25zdCBjaGF2ZSA9IGZpbHRyby5zbGljZSgzKTsKICAgIGV4ZWN1dGFyID0gYXN5bmMgKGJkKSA9PiB7CiAgICAgIGF3YWl0IGJkLnByZXBhcmUoJ0RFTEVURSBGUk9NIHB1c2hfbG9nX3YxMDY0IFdIRVJFIGNoYXZlID0gPycpLmJpbmQoY2hhdmUpLnJ1bigpOwogICAgICBhd2FpdCBlc3BlbGhhcihuYXRpdm8sIGlucHV0LCBpbml0KTsKICAgICAgcmV0dXJuIG5ldyBSZXNwb25zZShudWxsLCB7IHN0YXR1czogMjA0LCBoZWFkZXJzOiB7ICdDYWNoZS1Db250cm9sJzogJ25vLXN0b3JlJyB9IH0pOwogICAgfTsKICB9IGVsc2UgewogICAgcmV0dXJuIG51bGw7CiAgfQoKICB0cnkgeyBhd2FpdCBwcmVwYXJhcihkYiwgbmF0aXZvLCB1Lm9yaWdpbiwgaGVhZGVycyk7IH0gY2F0Y2ggKF8pIHsgcmV0dXJuIG51bGw7IH0KICB0cnkgeyByZXR1cm4gYXdhaXQgZXhlY3V0YXIoZGIpOyB9IGNhdGNoIChfKSB7IHJldHVybiBudWxsOyB9Cn0K
+/**
+ * v1064 — Etapa 3 da saída do Supabase, módulo 1 (insiders): o REST das tabelas
+ * `insiders` e das chaves próprias (`ins:` e `insupd:`) de `push_log` passa a ser
+ * atendido pelo D1 HISTORICO do diario-radar, sem sair da Cloudflare.
+ * - Tabelas novas, só aditivas (CREATE TABLE IF NOT EXISTS): `insiders_v1064`
+ *   (chave natural empresa+mes+cargo), `push_log_v1064` (só os prefixos próprios)
+ *   e `etapa3_controle_v1064` (marca da semeadura).
+ * - Semeadura única e idempotente: na primeira chamada, copia do Supabase o que
+ *   já existe (a tabela `insiders` inteira e o `push_log` só dos prefixos
+ *   próprios), no mesmo espírito da migração do diario-sync. Upsert pela chave
+ *   natural; rodar de novo não duplica nada.
+ * - Espelho temporário de escrita no Supabase: o app ainda lê `insiders` direto
+ *   do PostgREST, então toda escrita atendida aqui é repetida lá (melhor
+ *   esforço, sem derrubar a função se o espelho falhar). O corte do espelho e
+ *   da leitura do app vem no PR seguinte do módulo, após a paridade em produção.
+ * - Se a preparação do D1 falhar, devolve null e o fetch interceptado segue o
+ *   caminho antigo (Supabase), com a função intacta.
+ * - Fora de escopo: leituras de `push_subs`/`diario`, a RPC
+ *   `diario_agendamento_chave` e qualquer outra tabela seguem no Supabase.
+ */
+const PREFIXOS_PROPRIOS = Object.freeze(['ins:', 'insupd:']);
+const COLUNAS_INSIDERS = Object.freeze(['empresa', 'cnpj', 'mes', 'cargo', 'tickers', 'compras', 'vendas', 'liquido']);
+const COLUNAS_PUSH_LOG = Object.freeze(['chave', 'em']);
+const MARCA_SEMEADURA = 'insiders_v1064';
+
+const SQL_CRIAR = Object.freeze([
+  'CREATE TABLE IF NOT EXISTS insiders_v1064 (empresa TEXT NOT NULL, cnpj TEXT, mes TEXT NOT NULL, cargo TEXT NOT NULL, tickers TEXT, compras REAL, vendas REAL, liquido REAL, PRIMARY KEY (empresa, mes, cargo))',
+  'CREATE TABLE IF NOT EXISTS push_log_v1064 (chave TEXT PRIMARY KEY, em TEXT)',
+  'CREATE TABLE IF NOT EXISTS etapa3_controle_v1064 (nome TEXT PRIMARY KEY, em TEXT NOT NULL)',
+]);
+const SQL_UPSERT_INSIDERS = 'INSERT INTO insiders_v1064 (empresa, cnpj, mes, cargo, tickers, compras, vendas, liquido) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (empresa, mes, cargo) DO UPDATE SET cnpj = excluded.cnpj, tickers = excluded.tickers, compras = excluded.compras, vendas = excluded.vendas, liquido = excluded.liquido';
+const SQL_UPSERT_PUSH_LOG = 'INSERT INTO push_log_v1064 (chave, em) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET em = excluded.em';
+
+const urlDe = (input) => { try { return new URL(typeof input === 'string' || input instanceof URL ? String(input) : input?.url); } catch (_) { return null; } };
+const prefixoProprio = (chave) => typeof chave === 'string' && PREFIXOS_PROPRIOS.some((p) => chave.startsWith(p));
+const numero = (v) => (v == null || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null));
+const texto = (v) => (v == null ? null : String(v));
+
+function normalizarInsider(l) {
+  if (!l || typeof l !== 'object') return null;
+  const empresa = texto(l.empresa), mes = texto(l.mes), cargo = texto(l.cargo);
+  if (!empresa || !mes || !cargo) return null;
+  return { empresa, cnpj: texto(l.cnpj), mes, cargo, tickers: texto(l.tickers), compras: numero(l.compras), vendas: numero(l.vendas), liquido: numero(l.liquido) };
+}
+function normalizarPushLog(l) {
+  if (!l || typeof l !== 'object' || !prefixoProprio(l.chave)) return null;
+  return { chave: String(l.chave), em: texto(l.em) };
+}
+
+async function executarTodos(db, comandos) {
+  if (!comandos.length) return;
+  if (typeof db.batch === 'function') {
+    for (let i = 0; i < comandos.length; i += 100) {
+      await db.batch(comandos.slice(i, i + 100).map((c) => db.prepare(c.sql).bind(...c.valores)));
+    }
+    return;
+  }
+  for (const c of comandos) await db.prepare(c.sql).bind(...c.valores).run();
+}
+
+async function gravarInsiders(db, linhas) {
+  const validas = linhas.map(normalizarInsider).filter(Boolean);
+  await executarTodos(db, validas.map((l) => ({ sql: SQL_UPSERT_INSIDERS, valores: [l.empresa, l.cnpj, l.mes, l.cargo, l.tickers, l.compras, l.vendas, l.liquido] })));
+  return validas;
+}
+async function gravarPushLog(db, linhas) {
+  const validas = linhas.map(normalizarPushLog).filter(Boolean);
+  await executarTodos(db, validas.map((l) => ({ sql: SQL_UPSERT_PUSH_LOG, valores: [l.chave, l.em] })));
+  return validas;
+}
+
+/** Cópia inicial a partir do Supabase (só leitura), usando as credenciais da própria chamada. */
+async function semear(db, nativo, origem, headers) {
+  const h = { apikey: headers.get('apikey') || '', Authorization: headers.get('authorization') || '' };
+  const pagina = 1000;
+  for (let offset = 0; ; offset += pagina) {
+    const r = await nativo(origem + '/rest/v1/insiders?select=' + COLUNAS_INSIDERS.join(',') + '&order=empresa.asc,mes.asc,cargo.asc&limit=' + pagina + '&offset=' + offset, { headers: h });
+    if (!r.ok) throw new Error('Semeadura de insiders falhou (' + r.status + ').');
+    const linhas = await r.json();
+    if (!Array.isArray(linhas)) throw new Error('Semeadura de insiders: resposta inválida.');
+    await gravarInsiders(db, linhas);
+    if (linhas.length < pagina) break;
+  }
+  for (const prefixo of PREFIXOS_PROPRIOS) {
+    const r = await nativo(origem + '/rest/v1/push_log?select=chave,em&chave=like.' + encodeURIComponent(prefixo + '*'), { headers: h });
+    if (!r.ok) throw new Error('Semeadura de push_log falhou (' + r.status + ').');
+    const linhas = await r.json();
+    if (!Array.isArray(linhas)) throw new Error('Semeadura de push_log: resposta inválida.');
+    await gravarPushLog(db, linhas);
+  }
+}
+
+const preparacoes = new WeakMap();
+function preparar(db, nativo, origem, headers) {
+  let p = preparacoes.get(db);
+  if (p) return p;
+  p = (async () => {
+    for (const sql of SQL_CRIAR) await db.prepare(sql).run();
+    const marca = await db.prepare('SELECT nome FROM etapa3_controle_v1064 WHERE nome = ?').bind(MARCA_SEMEADURA).first();
+    if (!marca) {
+      await semear(db, nativo, origem, headers);
+      await db.prepare('INSERT INTO etapa3_controle_v1064 (nome, em) VALUES (?, ?) ON CONFLICT (nome) DO UPDATE SET em = excluded.em')
+        .bind(MARCA_SEMEADURA, new Date().toISOString()).run();
+    }
+  })();
+  preparacoes.set(db, p);
+  p.catch(() => { if (preparacoes.get(db) === p) preparacoes.delete(db); });
+  return p;
+}
+
+/** Espelho temporário de escrita no Supabase (melhor esforço): repete a chamada original. */
+async function espelhar(nativo, input, init) {
+  try { await nativo(input, init); } catch (_) { /* o D1 já gravou; a paridade é conferida na validação do módulo */ }
+}
+
+function colunasDoSelect(bruto, permitidas) {
+  if (!bruto || bruto.trim() === '*') return [...permitidas];
+  const cols = bruto.split(',').map((c) => c.trim()).filter(Boolean);
+  return cols.length && cols.every((c) => permitidas.includes(c)) ? cols : null;
+}
+function ordemDoParametro(bruto, permitidas) {
+  if (!bruto) return '';
+  const partes = [];
+  for (const item of bruto.split(',')) {
+    const seg = item.trim().split('.');
+    if (!permitidas.includes(seg[0])) return null;
+    const dir = (seg[1] || 'asc').toLowerCase();
+    if (dir !== 'asc' && dir !== 'desc') return null;
+    if (seg[2] && !['nullsfirst', 'nullslast'].includes(seg[2].toLowerCase())) return null;
+    partes.push(seg[0] + ' ' + dir.toUpperCase());
+  }
+  return partes.length ? ' ORDER BY ' + partes.join(', ') : '';
+}
+const inteiro = (v, max) => { const n = Number.parseInt(v, 10); return Number.isInteger(n) && n >= 0 ? Math.min(n, max) : null; };
+
+/** GET genérico o bastante para os usos da função insiders; qualquer parâmetro fora do mapa → null. */
+function planoGet(tabela, params) {
+  const colunas = tabela === 'insiders' ? COLUNAS_INSIDERS : COLUNAS_PUSH_LOG;
+  const cols = colunasDoSelect(params.get('select'), colunas);
+  if (!cols) return null;
+  const ordem = ordemDoParametro(params.get('order'), colunas);
+  if (ordem === null) return null;
+  const onde = [], valores = [];
+  for (const [k, v] of params.entries()) {
+    if (['select', 'order', 'limit', 'offset', 'on_conflict'].includes(k)) continue;
+    if (!colunas.includes(k) || !v.startsWith('eq.')) return null;
+    onde.push(k + ' = ?'); valores.push(v.slice(3));
+  }
+  if (tabela === 'push_log') {
+    const filtro = params.get('chave');
+    if (!filtro || !filtro.startsWith('eq.') || !prefixoProprio(filtro.slice(3))) return null;
+  }
+  let sql = 'SELECT ' + cols.join(', ') + ' FROM ' + (tabela === 'insiders' ? 'insiders_v1064' : 'push_log_v1064');
+  if (onde.length) sql += ' WHERE ' + onde.join(' AND ');
+  sql += ordem;
+  const limite = params.has('limit') ? inteiro(params.get('limit'), 10000) : null;
+  if (params.has('limit') && limite === null) return null;
+  const salto = params.has('offset') ? inteiro(params.get('offset'), 1000000) : null;
+  if (params.has('offset') && salto === null) return null;
+  if (limite !== null) { sql += ' LIMIT ?'; valores.push(limite); if (salto !== null) { sql += ' OFFSET ?'; valores.push(salto); } }
+  else if (salto !== null) { sql += ' LIMIT -1 OFFSET ?'; valores.push(salto); }
+  return async (db) => {
+    const { results } = await db.prepare(sql).bind(...valores).all();
+    return Response.json(results || [], { headers: { 'Cache-Control': 'no-store' } });
+  };
+}
+
+function linhasDoCorpo(corpo) {
+  if (typeof corpo !== 'string' || !corpo) return null;
+  try { const j = JSON.parse(corpo); return Array.isArray(j) ? j : [j]; } catch (_) { return null; }
+}
+
+/**
+ * Atende a chamada REST de `insiders`/`push_log` (prefixos próprios) a partir do D1.
+ * Devolve a Response, ou null quando a chamada não é deste módulo (ou a preparação
+ * do D1 falhou) — nesse caso o fetch interceptado segue o caminho antigo.
+ */
+export async function atenderInsidersV1064(input, init, deps = {}) {
+  const db = deps.db, nativo = deps.nativo;
+  if (!db || typeof db.prepare !== 'function' || typeof nativo !== 'function') return null;
+  const u = urlDe(input);
+  if (!u) return null;
+  const m = /^\/rest\/v1\/([a-z0-9_]+)$/.exec(u.pathname);
+  if (!m || (m[1] !== 'insiders' && m[1] !== 'push_log')) return null;
+  const tabela = m[1];
+  const metodo = String(init?.method || (input instanceof Request ? input.method : '') || 'GET').toUpperCase();
+  const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
+  const params = u.searchParams;
+
+  let executar = null;
+  if (metodo === 'GET') {
+    executar = planoGet(tabela, params);
+    if (!executar) return null;
+  } else if (metodo === 'POST' && tabela === 'insiders') {
+    const linhas = linhasDoCorpo(init?.body);
+    if (!linhas || !linhas.length || linhas.some((l) => !normalizarInsider(l))) return null;
+    executar = async (bd) => {
+      const gravadas = await gravarInsiders(bd, linhas);
+      await espelhar(nativo, input, init);
+      const prefer = headers.get('prefer') || '';
+      return prefer.includes('return=representation')
+        ? Response.json(gravadas, { status: 201, headers: { 'Cache-Control': 'no-store' } })
+        : new Response(null, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+    };
+  } else if (metodo === 'POST' && tabela === 'push_log') {
+    const linhas = linhasDoCorpo(init?.body);
+    if (!linhas || !linhas.length || linhas.some((l) => !normalizarPushLog(l))) return null;
+    executar = async (bd) => {
+      const gravadas = await gravarPushLog(bd, linhas);
+      await espelhar(nativo, input, init);
+      const prefer = headers.get('prefer') || '';
+      return prefer.includes('return=representation')
+        ? Response.json(gravadas, { status: 201, headers: { 'Cache-Control': 'no-store' } })
+        : new Response(null, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+    };
+  } else if (metodo === 'DELETE' && tabela === 'push_log') {
+    const filtro = params.get('chave');
+    if (!filtro || !filtro.startsWith('eq.') || !prefixoProprio(filtro.slice(3))) return null;
+    for (const k of params.keys()) if (k !== 'chave') return null;
+    const chave = filtro.slice(3);
+    executar = async (bd) => {
+      await bd.prepare('DELETE FROM push_log_v1064 WHERE chave = ?').bind(chave).run();
+      await espelhar(nativo, input, init);
+      return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+    };
+  } else {
+    return null;
+  }
+
+  try { await preparar(db, nativo, u.origin, headers); } catch (_) { return null; }
+  try { return await executar(db); } catch (_) { return null; }
+}
