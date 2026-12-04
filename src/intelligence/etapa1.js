@@ -422,13 +422,20 @@
       '<ul class="i833-lig" style="margin-top:6px">'+lig.map(l=>'<li'+(l.tipo==='hipotese'?' class="i852-hip"':'')+'><b>'+escape(l.tk)+'</b> <span>'+escape(l.porque)+'</span></li>').join('')+'</ul>'+
       '<button type="button" class="i833-lab" data-intel-study="'+escape(e.id)+'">Abrir no laboratório</button></details>'
       :'<button type="button" class="i833-lab" style="margin-top:6px" data-intel-study="'+escape(e.id)+'">Abrir no laboratório</button>';
-    return '<div class="i833-estudo"><div class="sm" style="line-height:1.5"><b>Por que importa:</b> '+escape(transmissao(e))+'.</div>'+chips+detalhes+'</div>';
+    /* v1263: o motivo específico do seu ativo vem antes do texto geral; texto repetido na mesma lista não aparece de novo. */
+    const meus=new Set(meusAtivos()),meu=lig.find(l=>meus.has(l.tk)&&l.tipo!=='hipotese');
+    const pq=meu?meu.tk+': '+meu.porque.replace(/\.$/,''):transmissao(e).replace(/\.$/,'');
+    const vistos=estudo.vistos;const repetido=vistos&&vistos.has(pq);if(vistos)vistos.add(pq);
+    return '<div class="i833-estudo">'+(repetido?'':'<div class="sm" style="line-height:1.5"><b>Por que importa:</b> '+escape(pq)+'.</div>')+chips+detalhes+'</div>';
   }
+  /* v1263: no Início, o geral já está na mesa ("Mais importantes agora"); aqui ficam só notícias dos SEUS ativos.
+     Sem nenhuma, o bloco some. */
   function fatosHtml() {
-    const lista=timeline().filter(e=>importante(e)||minha(e)).sort((a,b)=>minha(b)-minha(a)).slice(0,5);
-    if(!lista.length)return '<header><h2>Fatos que importam hoje</h2></header><p class="mut sm">Nenhuma notícia importante ligada aos seus ativos ou ao mercado nas fontes carregadas.</p>';
-    return '<header><h2>Fatos que importam hoje</h2><span class="ui-badge">'+lista.length+' de '+timeline().length+' notícias</span></header>'+
-      lista.map(e=>'<article class="i833-fato">'+tag(oficial(e)?'fato':'publicada')+sentTag(e)+(minha(e)?'<span class="i838-meu">Seu ativo</span> ':'')+'<b>'+escape(tit(e))+'</b><div class="mut sm">'+when(e.ultimaAtualizacao)+' · '+escape((e.fontes||[]).at(-1)?.nome||'Fonte')+'</div>'+estudo(e)+'</article>').join('');
+    const lista=timeline().filter(minha).slice(0,5);
+    if(!lista.length)return '';
+    estudo.vistos=new Set();
+    try{return '<header><h2>Notícias dos seus ativos</h2><span class="ui-badge">'+lista.length+' de '+timeline().length+' notícias</span></header>'+
+      lista.map(e=>'<article class="i833-fato">'+tag(oficial(e)?'fato':'publicada')+sentTag(e)+(minha(e)?'<span class="i838-meu">Seu ativo</span> ':'')+'<b>'+escape(tit(e))+'</b><div class="mut sm">'+when(e.ultimaAtualizacao)+' · '+escape((e.fontes||[]).at(-1)?.nome||'Fonte')+'</div>'+estudo(e)+'</article>').join('');}finally{estudo.vistos=null;}
   }
   function analogiaHtml() {
     const a=state.analogia;
@@ -623,9 +630,11 @@
     if(sh){if(!si){si=document.createElement('section');si.id='i835-sinais';si.className='ui-card i833-card';(mktAnchor?mktAnchor.after(si):main.append(si));}if(si.innerHTML!==sh)si.innerHTML=sh;}else si?.remove();
     /* Bloco de Notícias: Fatos priorizados sempre DEPOIS dos blocos de mercado/movimentos */
     const newsAnchor=main.querySelector('#v520-fa')||main.querySelector('#v519-ins')||main.querySelector('#v518-mov')||si||mktAnchor;
-    let f=home.querySelector('#i833-fatos');if(!f){f=document.createElement('section');f.id='i833-fatos';f.className='ui-card i833-card';(newsAnchor?newsAnchor.after(f):main.append(f));}
-    const fh=fatosHtml();if(f.innerHTML!==fh)f.innerHTML=fh;
-    traduzirTitulos(timeline().slice(0,40),()=>{const h=fatosHtml();if(f.isConnected&&f.innerHTML!==h)f.innerHTML=h;});
+    let f=home.querySelector('#i833-fatos');const fh=fatosHtml();
+    if(fh){if(!f){f=document.createElement('section');f.id='i833-fatos';f.className='ui-card i833-card';(newsAnchor?newsAnchor.after(f):main.append(f));}
+      if(f.innerHTML!==fh)f.innerHTML=fh;
+      traduzirTitulos(timeline().slice(0,40),()=>{const h=fatosHtml();if(f.isConnected&&h&&f.innerHTML!==h)f.innerHTML=h;});
+    }else f?.remove();
     /* Bloco Complementar (menor prioridade): Pontos e Analogia recolhidos embaixo/lateral */
     const extraHost=aside||main;
     let po=home.querySelector('#i838-pontos');const ph=pontosHtml();

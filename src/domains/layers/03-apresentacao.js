@@ -333,10 +333,12 @@ try {
       const nts=f(()=>(MKT.items||[]).filter(v810NoticiaValida).filter(n=>re.test(n.t||n.titulo||"")).slice(0,3),[]);
       const fase={pre:"pré-mercado",regular:"pregão aberto",pos:"after-market",fechado:"fechado"}[us.state]||us.state;
       const texto=media==null?"":(media<=-1?"ADRs em queda forte":media>=1?"ADRs em alta forte":"ADRs sem direção forte")+" · média "+Q(media);
-      return C("bars","EUA e ADRs agora",'<span class="v4-muted">NY '+b(fase)+'</span>',
-        (idx?'<div class="v4-quotes">'+idx+'</div>':'')+
-        (adrs?'<p class="v4-sub">'+b(texto)+'</p><ul class="v827-adr">'+adrs+'</ul>':'<p class="v4-sub">ADRs: aguardando cotação.</p>')+
-        (nts.length?'<ul class="v4-list">'+nts.map(n=>'<li><time>'+b(new Date(Date.parse(n.d)).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"}))+'</time><span>'+b(n.t||n.titulo||"")+'</span></li>').join("")+'</ul>':''),
+      /* v1263: índices dos EUA já estão nos cards do topo e as manchetes na mesa ("Mais importantes agora");
+         aqui ficam só as ADRs brasileiras, sem repetir cotação nem notícia. */
+      void idx;void nts;
+      if(!adrs)return "";
+      return C("bars","ADRs brasileiras em NY",'<span class="v4-muted">NY '+b(fase)+'</span>',
+        '<p class="v4-sub">'+b(texto)+'</p><ul class="v827-adr">'+adrs+'</ul>',
         "v827-eua");
     }
     /* v825: níveis levados ao plano (Técnico / Fibonaccing) no Meu dia; tocar no ativo abre o Terminal. */
@@ -986,11 +988,12 @@ try {
                 `<li><i class="${w.d1 > 0 ? "dot-g" : "dot-r"}"></i><span><b>${b(c)}</b> ${w.d1 > 0 ? "subiu" : "caiu"} ${Q(w.d1)} ${["IBOV","PETR4","USD/BRL"].includes(c) && f(() => window.DiarioSessoes.session("B3").state !== "regular", !1) ? "no último pregão" : "hoje"}</span></li>`,
             ).join("")
           : '<li class="v4-none">Sem movimentos fortes nas cotações recebidas.</li>',
+        /* v1263: sem eventos carregados, fica só o cabeçalho com o atalho (nada de "Sem eventos carregados"). */
         K = C(
           "cal",
-          B ? "Agenda · próximos eventos" : "Agenda do dia",
+          z.length ? (B ? "Agenda · próximos eventos" : "Agenda do dia") : "Agenda econômica",
           st("Ver agenda completa", 'data-v4mkt="ag"'),
-          `<ul class="v4-list">${ot}</ul>`,
+          z.length ? `<ul class="v4-list">${ot}</ul>` : "",
         ),
         brief30Prompt = (() => {
           const term = f(() => window.TermometroAbertura670?.capturar?.(), null);

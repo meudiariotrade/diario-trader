@@ -450,13 +450,105 @@ function renderEvidenceHtml(rep){
   '</div></details>';
 }
 
+/* ---------- v1264 — CONFIRMAÇÃO ENTRE MERCADOS (B3 × ADR × câmbio × fator independente) ----------
+   Ação da B3 e sua ADR são a mesma empresa: a ADR em dólar separa o movimento da empresa do movimento do câmbio.
+   Tudo por código, sem look-ahead: no candle i só entram pivôs confirmados até i-2 e o ATR até i. */
+const PARES_ADR=Object.freeze({
+ VALE3:{adr:'VALE',fatores:['BHP','RIO'],fatorNome:'Mineradoras globais (BHP e Rio Tinto)'},
+ PETR4:{adr:'PBR',fatores:['BNO'],fatorNome:'Petróleo Brent (ETF BNO)'},
+ PETR3:{adr:'PBR',fatores:['BNO'],fatorNome:'Petróleo Brent (ETF BNO)'},
+ ITUB4:{adr:'ITUB',fatores:[]},BBDC4:{adr:'BBD',fatores:[]},GGBR4:{adr:'GGB',fatores:[]},
+ CSNA3:{adr:'SID',fatores:[]},SUZB3:{adr:'SUZ',fatores:[]},ABEV3:{adr:'ABEV',fatores:[]}
+});
+function dia(t){return new Date(t).toISOString().slice(0,10)}
+/* Alinha duas séries diárias pelas datas em comum (B3 e NY negociam no mesmo dia útil na maioria das vezes). */
+function alinharDiario(a,b){
+ const mb=new Map(b.map(x=>[dia(x.t),x])),A=[],B=[];
+ for(const x of a){const y=mb.get(dia(x.t));if(y){A.push(x);B.push(y);}}
+ return [A,B];
+}
+/* Estado de suporte de uma série em cada candle, sem olhar o futuro. */
+function estadosSuporte(c,opts={}){
+ const janela=opts.janela??250,minTestes=opts.minTestes??2,distMax=opts.distMaxAtr??1;
+ const n=c.length,tr=new Array(n).fill(null),out=new Array(n).fill(null);
+ for(let i=1;i<n;i++)tr[i]=Math.max(c[i].h-c[i].l,Math.abs(c[i].h-c[i-1].c),Math.abs(c[i].l-c[i-1].c));
+ const lows=[];for(let i=2;i<n-2;i++){const v=c[i].l;if(v<=c[i-2].l&&v<=c[i-1].l&&v<c[i+1].l&&v<c[i+2].l)lows.push({i,p:v});}
+ for(let i=16;i<n;i++){
+  let soma=0;for(let k=i-13;k<=i;k++)soma+=tr[k];const atr=soma/14;if(!(atr>0))continue;
+  const px=c[i].c,tol=atr*0.5;
+  const vis=lows.filter(l=>l.i<=i-2&&l.i>=i-janela);
+  let melhor=null;
+  for(const l of vis){
+   if(l.p>px+atr*0.25)continue;
+   const testes=vis.filter(o=>Math.abs(o.p-l.p)<=tol).length;
+   if(testes<minTestes)continue;
+   if(!melhor||l.p>melhor.nivel)melhor={nivel:l.p,testes};
+  }
+  if(!melhor){out[i]={emSuporte:false,atr};continue}
+  const distAtr=(px-melhor.nivel)/atr;
+  out[i]={emSuporte:distAtr<=distMax&&distAtr>=-0.5,nivel:melhor.nivel,testes:melhor.testes,distAtr,atr};
+ }
+ return out;
+}
+const ret=(c,i,k)=>i-k>=0&&c[i-k].c>0?((c[i].c/c[i-k].c)-1)*100:null;
+function resumoEstado(c,est,nome){
+ const i=c.length-1,e=est[i];
+ if(!e)return {ticker:nome,emSuporte:false,valido:false};
+ return {ticker:nome,valido:true,preco:R(c[i].c,2),emSuporte:!!e.emSuporte,nivel:e.nivel!=null?R(e.nivel,2):null,
+  testes:e.testes||0,distAtr:e.distAtr!=null?R(e.distAtr,2):null,ret20Pct:R(ret(c,i,20),2),data:dia(c[i].t)};
+}
+/** local/adr/fatores: candles diários (formato do app). Devolve fatos, efeito câmbio e estudo histórico. */
+function analyzeCrossMarket({local,adr,fatores=[],ticker='',adrTicker='',fatorNome=''}={}){
+ const L0=normCandles(local),A0=normCandles(adr);
+ if(L0.length<120||A0.length<120)return {valido:false,motivo:'Histórico insuficiente na B3 ou na ADR (mín. 120 pregões em comum).'};
+ const [L,A]=alinharDiario(L0,A0);
+ if(L.length<120)return {valido:false,motivo:'Poucos pregões em comum entre B3 e NY ('+L.length+').'};
+ const eL=estadosSuporte(L),eA=estadosSuporte(A);
+ const b3=resumoEstado(L,eL,ticker),ny=resumoEstado(A,eA,adrTicker);
+ const efeitoCambioPp=b3.ret20Pct!=null&&ny.ret20Pct!=null?R(b3.ret20Pct-ny.ret20Pct,2):null;
+ const fat=(fatores||[]).map(f=>{const c=normCandles(f.candles);if(c.length<120)return {ticker:f.ticker,valido:false};return resumoEstado(c,estadosSuporte(c),f.ticker)});
+ // Estudo: B3 em queda (10 pregões) chegando no suporte, com e sem a ADR também no suporte.
+ const queda=(i)=>{const r=ret(L,i,10);return r!=null&&r<0};
+ const comAdr=studyHistoricalEvents(L,(c,i)=>queda(i)&&eL[i]?.emSuporte&&eA[i]?.emSuporte,{horizons:[5,10],minIdx:30});
+ const semAdr=studyHistoricalEvents(L,(c,i)=>queda(i)&&eL[i]?.emSuporte&&eA[i]&&!eA[i].emSuporte,{horizons:[5,10],minIdx:30});
+ let leitura;
+ if(b3.emSuporte&&ny.emSuporte)leitura='Suporte nos dois mercados: '+ticker+' a '+fmt(b3.distAtr,2)+' ATR do suporte em R$ ('+b3.testes+' toques) e '+adrTicker+' a '+fmt(ny.distAtr,2)+' ATR do suporte em US$ ('+ny.testes+' toques). O suporte é da empresa, não só do câmbio.';
+ else if(b3.emSuporte&&!ny.emSuporte)leitura='Só a B3 está no suporte. Em dólar, '+adrTicker+(ny.distAtr!=null?' está a '+fmt(ny.distAtr,2)+' ATR do suporte mais próximo':' não tem suporte com 2+ toques por perto')+'. Parte do movimento em reais vem do câmbio'+(efeitoCambioPp!=null?' (diferença de '+fmt(efeitoCambioPp,2)+' p.p. em 20 pregões)':'')+'.';
+ else if(!b3.emSuporte&&ny.emSuporte)leitura='Só a ADR está no suporte em dólar; '+ticker+' em reais ainda não chegou ao suporte'+(b3.distAtr!=null?' ('+fmt(b3.distAtr,2)+' ATR)':'')+'.';
+ else leitura='Nenhum dos dois está em zona de suporte com 2+ toques (até 1 ATR de distância).';
+ return {valido:true,ticker,adrTicker,fatorNome,pregoesComuns:L.length,periodo:[dia(L[0].t),dia(L.at(-1).t)],
+  b3,ny,fatores:fat,efeitoCambioPp,leitura,estudo:{comAdr,semAdr},
+  criterio:'Suporte = fundo de pivô (2 candles de cada lado) com 2+ toques em até 0,5 ATR nos últimos 250 pregões; "no suporte" = preço até 1 ATR acima. Queda = fechamento abaixo do de 10 pregões antes. Sem look-ahead; intervalo mínimo entre eventos de 5 pregões.'};
+}
+const dataBr=iso=>/^\d{4}-\d{2}-\d{2}$/.test(String(iso))?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):String(iso||'');
+function renderCrossMarketHtml(x){
+ if(!x)return '';
+ if(!x.valido)return '<details class="ev-box ev-cross"><summary>Confirmação entre mercados</summary><div class="ev-body"><p class="mut sm">'+E(x.motivo||'Indisponível.')+'</p></div></details>';
+ const linha=s=>!s||!s.valido?'<tr><td>'+E(s?.ticker||'—')+'</td><td colspan="4" class="mut">sem histórico suficiente</td></tr>':
+  '<tr><td><b>'+E(s.ticker)+'</b></td><td class="num">'+fmt(s.preco,2)+'</td><td>'+(s.emSuporte?'<span class="ev-ok">No suporte</span>':'Fora')+'</td><td class="num">'+(s.nivel!=null?fmt(s.nivel,2)+' · '+s.testes+'x':'—')+'</td><td class="num">'+(s.distAtr!=null?fmt(s.distAtr,2)+' ATR':'—')+' · 20d '+fmt(s.ret20Pct,1)+'%</td></tr>';
+ const est=(nome,st)=>{const h=st?.horizontes?.[10],h5=st?.horizontes?.[5];
+  return '<li><b>'+E(nome)+':</b> '+(st&&st.ocorrencias?st.ocorrencias+' vezes; em 5 pregões média '+fmt(h5?.retornoMedioPct,2)+'% ('+fmt(h5?.positivosPct,0)+'% positivas); em 10 pregões média '+fmt(h?.retornoMedioPct,2)+'% ('+fmt(h?.positivosPct,0)+'% positivas) vs. '+fmt(h?.baselineMedioPct,2)+'% num dia qualquer.':'nenhuma ocorrência no período.')+' <span class="mut">'+E(st?.qualidade?.aviso||'')+'</span></li>'};
+ return '<details class="ev-box ev-cross" open><summary>Confirmação entre mercados · '+E(x.ticker)+' × '+E(x.adrTicker)+'</summary><div class="ev-body">'+
+  '<p>'+E(x.leitura)+'</p>'+
+  '<div class="ev-cross-tab"><table><thead><tr><th>Ativo</th><th class="num">Preço</th><th>Estado</th><th class="num">Suporte · toques</th><th class="num">Distância · var.</th></tr></thead><tbody>'+
+  linha(x.b3)+linha(x.ny)+(x.fatores||[]).map(linha).join('')+'</tbody></table></div>'+
+  '<p class="mut sm">Distância em ATR = (preço − suporte) ÷ volatilidade média de 14 pregões; 20d = variação em 20 pregões.</p>'+
+  (x.fatores?.length?'<p class="mut sm">Fator independente: '+E(x.fatorNome)+'.</p>':'')+
+  '<p><b>Efeito do câmbio (20 pregões):</b> '+(x.efeitoCambioPp==null?'N/D':fmt(x.efeitoCambioPp,2)+' p.p. entre '+E(x.ticker)+' em reais e '+E(x.adrTicker)+' em dólar'+(x.efeitoCambioPp>0?' — o dólar subiu e amorteceu o movimento em reais':x.efeitoCambioPp<0?' — o dólar caiu e ampliou a queda em reais':''))+'.</p>'+
+  '<p><b>Histórico ('+x.pregoesComuns+' pregões, '+E(dataBr(x.periodo[0]))+' a '+E(dataBr(x.periodo[1]))+'): '+E(x.ticker)+' em queda chegando ao suporte</b></p><ul>'+
+  est('Com a ADR também no suporte',x.estudo.comAdr)+est('Sem a ADR no suporte',x.estudo.semAdr)+'</ul>'+
+  '<p class="mut sm">'+E(x.criterio)+' Frequência histórica não é probabilidade garantida; não é recomendação.</p>'+
+  '</div></details>';
+}
+
 const api=Object.freeze({
  VERSION:'v1084',mean,median,stdDev,percentileRank,sampleQuality,
  studyHistoricalEvents,analyzeVolumeEvidence,analyzeObvEvidence,analyzeRsiEvidence,
  analyzeStructureEvidence,analyzeElasticEvidence,analyzeFiboBollingerEvidence,
  analyzeFundamentalEvidence,stressTestFundamental,analyzeFiiEvidence,analyzeEtfEvidence,
  stressTestPortfolio,analyzeMacroSurprise,analyzeOperationalEvidence,
- analyzeTechnicalAsset,buildEvidenceBrief,renderEvidenceHtml,getAssetMemory
+ analyzeTechnicalAsset,buildEvidenceBrief,renderEvidenceHtml,getAssetMemory,
+ PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.DiarioEvidenciasEngine=api;
