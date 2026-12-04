@@ -1384,10 +1384,11 @@ async function tick() {
   }
   // grade de opções (tabela opcoes_grade) de quem pediu alertas de IV ou de preço
   let grade: Record<string, any[]> | null = null;
-  // v1244: a grade (dezenas de KB por usuário) é lida no máximo a cada 15 min, não a cada tique de 5 min, para poupar egress do Supabase.
+  // v1245: a grade (dezenas de KB por usuário) é lida no máximo a cada 15 min e só se atualizada nos últimos 30 min.
+  // A ponte nova grava a grade na Cloudflare (D1); a tabela antiga no Supabase parou em 02/12, então a consulta volta vazia.
   if (util && agora >= 615 && agora <= 1020 && agora % 15 < 5) {
     const ids = [...new Set(subs.filter((x: any) => { const q = limpaPrefs(x.prefs); return x.user_id && q.on.opc && (q.opa.length || Object.keys(q.ivh).length); }).map((x: any) => x.user_id))];
-    if (ids.length) { const { data, error } = await (await db()).from('opcoes_grade').select('user_id,ativo,spot,series').in('user_id', ids); if (!error && data) { grade = {}; for (const r of data) (grade[r.user_id] ??= []).push(r); } }
+    if (ids.length) { const { data, error } = await (await db()).from('opcoes_grade').select('user_id,ativo,spot,series').in('user_id', ids).gte('updated_at', new Date(Date.now() - 30 * 60_000).toISOString()); if (!error && data) { grade = {}; for (const r of data) (grade[r.user_id] ??= []).push(r); } }
   }
   // opções abertas: preço do subjacente (Profit; sem ele, Yahoo com atraso) para o risco de exercício
   const opcTk: string[] = util && agora >= 600 && agora <= 1020 ? [...new Set<string>(subs.flatMap((x: any) => { const q = limpaPrefs(x.prefs); return q.on.opc ? q.opc.filter((o) => o.ven && o.sub).map((o) => o.sub) : []; }))] : [];
