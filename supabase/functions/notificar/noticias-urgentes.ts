@@ -223,14 +223,21 @@ export async function buscarMesa(agora = new Date(), fetcher: Fetcher = fetch, c
   const j = await r.json(), ms = agora.getTime(), out: NoticiaUrgente[] = [];
   for (const it of (Array.isArray(j?.itens) ? j.itens : []).slice(0, 20)) {
     const nota = Number(it?.nota), quando = Date.parse(it?.ultima || '');
-    if (!(nota >= corte) || !Number.isFinite(quando) || quando > ms + 120000 || ms - quando > 90 * 60000) continue;
+    if (!(nota >= corte) || !Number.isFinite(quando) || quando > ms + 120000 || ms - quando > 4 * 3600000) continue;
+    const recente = ms - quando <= 90 * 60000;
     const fonte = (it.fontes || []).find((f: any) => linkSeguro(f?.url));
     const link = fonte ? linkSeguro(fonte.url) : '';
     const titulo = tituloLimpo(it.ia?.titulo_pt || it.titulo);
     if (titulo.length < 12 || !link) continue;
     const partes = [it.ia?.resumo, it.ia?.porque ? 'Por que importa: ' + it.ia.porque : ''].filter(Boolean).join(' ');
     const resumo = resumoLimpo(partes || (it.motivos || []).slice(0, 2).join('; '), titulo);
-    out.push({ titulo, link, publicado: quando, fonte: 'Mesa · nota ' + Math.round(nota), assinatura: assinaturaNoticia(titulo), ...(resumo ? { resumo } : {}) });
+    if (recente) out.push({ titulo, link, publicado: quando, fonte: 'Mesa · nota ' + Math.round(nota), assinatura: assinaturaNoticia(titulo), ...(resumo ? { resumo } : {}) });
+    // E4: reação forte medida (|movimento de 15 min| no percentil >= 90 dos últimos 5 pregões) vira um segundo aviso.
+    if (it.reacao?.forte && typeof it.reacao.texto === 'string') {
+      // Título próprio (números da reação) para não ser descartado como repetição da notícia original.
+      const t2 = tituloLimpo('Reação forte do mercado: ' + String(it.reacao.texto).split(';')[0].split(', maior')[0]), em = Date.parse(it.reacao.em || '');
+      if (Number.isFinite(em) && ms - em <= 30 * 60000) out.push({ titulo: t2, link, publicado: em, fonte: 'Mesa · reação', assinatura: assinaturaNoticia(t2), resumo: resumoLimpo('Depois de: ' + titulo + '. ' + it.reacao.texto, t2) });
+    }
   }
   return out;
 }
