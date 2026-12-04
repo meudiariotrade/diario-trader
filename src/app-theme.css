@@ -7695,6 +7695,9 @@ html body #app .og1054 header{display:flex;flex-wrap:wrap;align-items:baseline;j
 html body #app .og1054 h2{margin:0;font-size:16px;color:var(--ui-title,#E2E8F0)}
 html body #app .og1054 header small{color:var(--ui-label,#64748B)}
 html body #app .og1054 .og-cols{display:grid;grid-template-columns:1fr;gap:14px}
+html body #app .og1054 .og-conf{margin-top:14px;padding-top:12px;border-top:1px solid var(--lg-stroke-2,rgba(255,255,255,.06))}
+html body #app .og1054 .og-conf>h3{margin:0 0 8px;font-size:13px;color:var(--ui-title,#E2E8F0)}
+html body #app .og1054 .og-nota{margin:8px 0 0;font-size:12px;color:var(--ui-label,#64748B)}
 @media (min-width:768px){html body #app .og1054 .og-cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 html body #app .og1054 h3{margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
 html body #app .og1054 h3.g{color:var(--ui-gain,#10B981)}html body #app .og1054 h3.r{color:var(--ui-loss,#EF4444)}

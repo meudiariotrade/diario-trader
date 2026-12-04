@@ -105,9 +105,20 @@ async function confFut(sig){
   const r=EV.analyzeConfluencia({alvo:al,par:pr,ticker:x.key,parTicker:C.par,parNome:C.parNome,parInverso:!!C.inv,fatoresNome:C.fatNome,
    fatores:C.fat.map((f,i)=>({ticker:f[0],candles:fs[i],inverso:!!f[1]})).filter(f=>f.candles),
    escala:F.profit?x.key+' no diário usa a referência pública ('+F.ref+'), não o contrato; os níveis do contrato aparecem no técnico de 15 min com a ponte ligada.':'Diário do '+F.ref+'.'});
-  box.innerHTML=EV.renderConfluenciaHtml(r);
+  box.innerHTML=EV.renderConfluenciaHtml(r);guardarCtx(x.key,r);
  }catch(e){if(!sig.aborted)box.innerHTML='<p class="fa-mut">'+E(String(e?.message||e).slice(0,120))+'</p>'}
 }
+/* v1270 — contexto de mercado para gravar junto da operação (só o essencial; vai para o diário sincronizado). */
+const CTX='dt-ctx-mercado-v1270';
+function sinalDe(r){
+ if(!r?.valido)return null;
+ if(r.tipo==='confluencia')return {sinal:r.sinal,leitura:r.leitura,par:r.parNome||r.parTicker};
+ const s=r.b3?.emSuporte&&r.ny?.emSuporte?'suporte_confirmado':r.b3?.emSuporte?'suporte_sozinho':'neutro';
+ return {sinal:s,leitura:r.leitura,par:r.adrTicker};
+}
+function guardarCtx(tk,r){const s=sinalDe(r);if(!s)return;try{const m=JSON.parse(localStorage.getItem(CTX)||'{}')||{};m[tk]={em:Date.now(),sinal:s.sinal,par:String(s.par||'').slice(0,40)};
+ for(const k of Object.keys(m))if(Date.now()-m[k].em>24*3600e3)delete m[k];localStorage.setItem(CTX,JSON.stringify(m))}catch{}}
+function ctxRecente(tk,maxMs=6*3600e3){try{const m=JSON.parse(localStorage.getItem(CTX)||'{}')||{},c=m[tk];return c&&Date.now()-c.em<=maxMs?c:null}catch{return null}}
 /* v1269 — confluência de um ativo sem abrir a ficha (para o alerta do Início). Mesmo motor e mesmas fontes. */
 async function confluenciaDe(tk,sig){
  const t=norm(tk),fk=futDe(t),EV=w.DiarioEvidenciasEngine;
@@ -116,10 +127,11 @@ async function confluenciaDe(tk,sig){
   const ld=a=>pubCandles(a,'1d',sig).then(v=>v.candles).catch(()=>null);
   const [al,pr,...fs]=await Promise.all([ld(F.ativo),ld(C.par),...C.fat.map(f=>ld(f[0]))]);
   if(!al||!pr)return null;
-  return EV.analyzeConfluencia({alvo:al,par:pr,ticker:fk,parTicker:C.par,parNome:C.parNome,parInverso:!!C.inv,fatores:C.fat.map((f,i)=>({ticker:f[0],candles:fs[i],inverso:!!f[1]})).filter(f=>f.candles)});
+  const r=EV.analyzeConfluencia({alvo:al,par:pr,ticker:fk,parTicker:C.par,parNome:C.parNome,parInverso:!!C.inv,fatores:C.fat.map((f,i)=>({ticker:f[0],candles:fs[i],inverso:!!f[1]})).filter(f=>f.candles)});
+  guardarCtx(fk,r);return r;
  }
  const x=await tecnico(t,sig);
- return x?.cross?.valido?x.cross:x?.conf?.valido?x.conf:null;
+ const r=x?.cross?.valido?x.cross:x?.conf?.valido?x.conf:null;if(r)guardarCtx(t,r);return r;
 }
 function futDe(tk){const t=String(tk||'').toUpperCase();
  if(/^WIN/.test(t))return 'WIN';if(/^IND[A-Z]?\d|^INDFUT/.test(t))return 'IND';if(/^WDO/.test(t))return 'WDO';if(/^DOL[A-Z]?\d|^DOLFUT/.test(t))return 'DOL';
@@ -301,6 +313,7 @@ async function montar(tk){
  tecnico(tk,sig).then(x=>{if(sig.aborted||aberto!==tk)return;
   body.querySelector('[data-fa-sec="tec"] .fa-in').innerHTML=tecHtml(tk,x);
   posNiveis=x?.niveis||null;posRender();
+  {const r=x?.cross?.valido?x.cross:x?.conf?.valido?x.conf:null;if(r)guardarCtx(tk,r);}
   const px=body.querySelector('[data-fa-px]');if(!q&&px)px.innerHTML=x?.fech?.px>0?pxFechado(x.fech):'<small>Último fechamento indisponível</small>';
  }).catch(()=>{});
  const f=await fund(tk);if(sig.aborted||aberto!==tk)return;
@@ -385,6 +398,33 @@ d.addEventListener('change',e=>{
 });
 d.addEventListener('keydown',e=>{if(e.key==='Escape'&&aberto)fechar();if(e.key==='Enter'&&e.target.matches?.('[data-fa-comp-in]')){e.preventDefault();d.querySelector('#fa-sheet [data-fa-comp-add]')?.click()}});
 
+/* v1270 — Ao salvar uma operação NOVA com data de hoje, grava o contexto de mercado (sinal de confluência) junto dela.
+ * Data antiga não recebe contexto (seria olhar o futuro). Sem cache recente, calcula uma vez e grava depois. */
+function hojeBR(){return new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})}
+function ctxPara(T){
+ const t=norm(T?.ativo),k=futDe(t)||t;if(!k)return null;
+ const c=ctxRecente(k);return c?{v:1270,em:new Date(c.em).toISOString(),sinal:c.sinal,par:c.par,tf:'1d'}:null;
+}
+function ligaCaptura(){
+ const WF=w.TraderWorkflow;if(!WF||typeof WF.captureTrade!=='function'||WF.captureTrade.__v1270)return;
+ const orig=WF.captureTrade;
+ const novo=function(T,o,isNew){
+  const r=orig.apply(this,arguments);
+  try{
+   if(isNew&&T&&!T.ctxMercado&&String(T.dtx||T.dt||'').slice(0,10)===hojeBR()){
+    const c=ctxPara(T);
+    if(c)T.ctxMercado=c;
+    else{const t=norm(T.ativo),id=T.id;
+     confluenciaDe(t,new AbortController().signal).then(()=>{const c2=ctxPara({ativo:t});if(!c2||typeof S==='undefined')return;
+      const x=(S.trades||[]).find(z=>z.id===id);if(x&&!x.ctxMercado){x.ctxMercado={...c2,tardio:1};x.u=Date.now();try{typeof save==='function'&&save()}catch{}}}).catch(()=>{});}
+   }
+  }catch{}
+  return r;
+ };
+ novo.__v1270=1;
+ try{WF.captureTrade=novo}catch{}
+}
+w.addEventListener('diario:render',ligaCaptura);
 const css=d.createElement('style');css.textContent=`
 #fa-sheet{position:fixed;inset:0;z-index:2147482000}
 #fa-sheet .fa-fundo{position:absolute;inset:0;background:rgba(8,9,13,.55)}
@@ -410,5 +450,5 @@ const css=d.createElement('style');css.textContent=`
 body.fa-on{overflow:hidden}
 html.tema-claro #fa-sheet .fa-painel,body.light #fa-sheet .fa-painel{background:#fff;color:#0F172A}`;
 d.head.appendChild(css);
-w.DiarioFicha=Object.freeze({abrir,fechar,vigia:vig,conferir,fundamentosLocais:tk=>fund(norm(tk)),futuro:futDe,FUTUROS:FUT,confluenciaDe,temPar:tk=>{const t=norm(tk);return !!futDe(t)||(!ehBR(t)&&/^[A-Z]{1,5}$/.test(t))||!!w.DiarioEvidenciasEngine?.PARES_ADR?.[t]}});
+w.DiarioFicha=Object.freeze({abrir,fechar,vigia:vig,conferir,fundamentosLocais:tk=>fund(norm(tk)),futuro:futDe,FUTUROS:FUT,confluenciaDe,sinalDe,ctxRecente,temPar:tk=>{const t=norm(tk);return !!futDe(t)||(!ehBR(t)&&/^[A-Z]{1,5}$/.test(t))||!!w.DiarioEvidenciasEngine?.PARES_ADR?.[t]}});
 })(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);
