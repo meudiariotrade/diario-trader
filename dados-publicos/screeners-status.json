@@ -1,6 +1,6 @@
 {
   "coberturaTesesUS": 558,
-  "processedAt": "2026-12-03T15:10:16.664Z",
+  "processedAt": "2026-12-04T13:28:30.290Z",
   "mode": "rotina",
   "records": {
     "BR": 174,
@@ -8,7 +8,7 @@
   },
   "changed": {
     "BR": 173,
-    "US": 865
+    "US": 585
   },
   "metrics": {
     "universo_novos_BR": 0,
@@ -37,7 +37,7 @@
       "source": "SEC company_tickers"
     },
     "sec": {
-      "updates": 558,
+      "updates": 278,
       "companies": 596,
       "asOf": "2026-12-03T08:10:59.761Z"
     },
