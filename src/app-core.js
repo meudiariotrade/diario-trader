@@ -106877,14 +106877,19 @@ Validação do app: atenção a ` +
             pfVelas(),
             pfRadar(),
             x().on && pfCfgSync(!1));
-          if (!_pfInstLoad && window.DiarioAnalisesPlus) {
+          if (!_pfInstLoad && window.DiarioAnalisesPlus && !window.DIARIO_DEMO) {
             _pfInstLoad = 1;
-            Promise.allSettled([
-              Promise.resolve(window.DiarioAnalisesPlus.carregarConsensoBtc?.(false)),
-              Promise.resolve(window.DiarioAnalisesPlus.carregarCvmReleases?.(false)),
-            ]).then(() => {
-              try { if (typeof tab !== "undefined" && tab === "carteiras") render(); } catch {}
-            }).finally(() => { _pfInstLoad = 0; });
+            const tinhaCons = !!(window.DiarioConsensoBtc?.consenso || window.DiarioConsensoBtc?.btc);
+            const tinhaCvm = !!window.DiarioCvmReleases?.itens;
+            if (!tinhaCons || !tinhaCvm) {
+              Promise.allSettled([
+                !tinhaCons ? Promise.resolve(window.DiarioAnalisesPlus.carregarConsensoBtc?.(false)) : null,
+                !tinhaCvm ? Promise.resolve(window.DiarioAnalisesPlus.carregarCvmReleases?.(false)) : null,
+              ]).then(() => {
+                const chegou = (!tinhaCons && !!(window.DiarioConsensoBtc?.consenso || window.DiarioConsensoBtc?.btc)) || (!tinhaCvm && !!window.DiarioCvmReleases?.itens);
+                try { if (chegou && typeof tab !== "undefined" && tab === "carteiras") render(); } catch {}
+              });
+            }
           }
         } catch (V) {
           console.warn(V);
