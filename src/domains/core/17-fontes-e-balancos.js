@@ -18296,6 +18296,7 @@ Validação do app: atenção a ` +
         q = Math.min(Y - 1, h[ae] || 21);
       return (le.c[Y - 1] / le.c[Y - 1 - q] - 1) * 100;
     }
+    let _pfInstLoad = 0;
     function rt() {
       setTimeout(() => {
         try {
@@ -18306,26 +18307,79 @@ Validação do app: atenção a ` +
             pfVelas(),
             pfRadar(),
             x().on && pfCfgSync(!1));
+          if (!_pfInstLoad && window.DiarioAnalisesPlus) {
+            _pfInstLoad = 1;
+            Promise.allSettled([
+              Promise.resolve(window.DiarioAnalisesPlus.carregarConsensoBtc?.(false)),
+              Promise.resolve(window.DiarioAnalisesPlus.carregarCvmReleases?.(false)),
+            ]).then(() => {
+              try { if (typeof tab !== "undefined" && tab === "carteiras") render(); } catch {}
+            }).finally(() => { _pfInstLoad = 0; });
+          }
         } catch (V) {
           console.warn(V);
         }
       }, 0);
+    }
+    function pfSinalInst(le) {
+      const tk = String(le?.tk || "").toUpperCase().replace(/\.SA$/, "");
+      const isUs = le?.mk === "US";
+      const cb = window.DiarioConsensoBtc || {};
+      const cons = isUs ? cb.consenso_us?.[tk] : cb.consenso?.[tk];
+      const btc = !isUs ? cb.btc?.[tk] : null;
+      const cvm = !isUs ? window.DiarioCvmReleases?.itens?.[tk] : null;
+      const fRow = !isUs ? window.DiarioAnalisesPlus?.rowsMap?.()?.get(tk) : null;
+      const px = +(le?.pa || cons?.close || 0);
+      const up = cons?.alvoMedio > 0 && px > 0 ? ((cons.alvoMedio / px) - 1) * 100 : null;
+      const diasBal = cons?.proxBalanco ? Math.ceil((Date.parse(cons.proxBalanco + "T12:00:00Z") - Date.now()) / 86400000) : null;
+      const balProx = diasBal != null && diasBal >= 0 && diasBal <= 10;
+      const cap = +(fRow?.cap || 0);
+      const btcPct = btc?.volBrl > 0 && cap > 0 ? (btc.volBrl / cap) * 100 : null;
+      const shortAlto = btcPct != null && btcPct >= 4;
+      const tomDef = cvm && cvm.deltaTom != null && cvm.deltaTom <= -10;
+      const eps = cons?.epsSurpresaPct ?? null;
+      const pills = [];
+      if (up != null) pills.push(`<span class="pf-ib ${up >= 12 ? "g" : up <= -5 ? "r" : ""}">Alvo ${up >= 0 ? "+" : ""}${Math.round(up)}%</span>`);
+      if (balProx) pills.push(`<span class="pf-ib r">⚠ Bal. ${diasBal}d</span>`);
+      if (shortAlto) pills.push(`<span class="pf-ib w">⚠ BTC ${y(btcPct)}%</span>`);
+      if (eps != null && Math.abs(eps) >= 5) pills.push(`<span class="pf-ib ${eps > 0 ? "g" : "r"}">${eps > 0 ? "Beat +" : "Miss "}${y(eps)}%</span>`);
+      if (tomDef) pills.push(`<span class="pf-ib w">Tom CVM ${cvm.deltaTom}</span>`);
+      return { tk, isUs, cons, up, diasBal, balProx, btcPct, shortAlto, tomDef, eps, pills };
+    }
+    function pfRadarInstHtml(V) {
+      if (!V?.pos?.length) return "";
+      const itens = V.pos.map((le) => ({ le, s: pfSinalInst(le) }));
+      const comUp = itens.filter((x) => x.s.up != null);
+      const alertas = [];
+      for (const { le, s } of itens) {
+        if (s.balProx) alertas.push({ tk: s.tk, cls: "r", txt: `${s.tk}: Balanço em ${s.diasBal}d (${s.cons.proxBalanco})` });
+        if (s.shortAlto) alertas.push({ tk: s.tk, cls: "w", txt: `${s.tk}: Short BTC alto (${y(s.btcPct)}% cap)` });
+        if (s.tomDef) alertas.push({ tk: s.tk, cls: "w", txt: `${s.tk}: Tom defensivo no release CVM` });
+        if (s.up != null && s.up <= -8) alertas.push({ tk: s.tk, cls: "w", txt: `${s.tk}: ${Math.round(Math.abs(s.up))}% acima do alvo do consenso` });
+      }
+      if (!comUp.length && !alertas.length) return "";
+      const pesoUp = comUp.reduce((a, x) => a + (+x.le.peso || 1), 0) || 1;
+      const upMed = comUp.length ? comUp.reduce((a, x) => a + x.s.up * (+x.le.peso || 1), 0) / pesoUp : null;
+      const melhorAporte = comUp.slice().sort((a, b) => b.s.up - a.s.up)[0];
+      return `<section class="pfc pf-inst-box"><div class="pf-inst-hd"><b>🛡️ Radar Institucional da Sua Carteira</b><span class="pfsm pfmut">Automático · Consenso BR/EUA · BTC B3 · CVM</span></div><div class="pf-inst-row">${upMed != null ? `<div><span>Potencial médio (Consenso)</span><b class="${upMed >= 0 ? "g" : "r"}">${upMed >= 0 ? "+" : ""}${y(upMed)}%</b><small class="pfmut">${comUp.length} de ${V.pos.length} posições cobertas</small></div>` : ""}${melhorAporte && melhorAporte.s.up > 5 ? `<div><span>Maior potencial para aporte</span><b><button type="button" class="pf-lnk" data-fa-abrir="${esc(melhorAporte.s.tk)}">${esc(melhorAporte.s.tk)} (+${Math.round(melhorAporte.s.up)}%)</button></b><small class="pfmut">Alvo ${melhorAporte.s.isUs ? "US$" : "R$"} ${y(melhorAporte.s.cons.alvoMedio)}</small></div>` : ""}<div><span>Alertas no seu patrimônio</span><b class="${alertas.length ? "r" : "g"}">${alertas.length ? alertas.length + " ativo(s)" : "Nenhum risco imediato"}</b><small class="pfmut">Balanço ≤10d · BTC ≥4% · CVM</small></div></div>${alertas.length ? `<div class="pf-inst-al">${alertas.slice(0, 6).map((a) => `<button type="button" class="pf-ib ${a.cls}" data-fa-abrir="${esc(a.tk)}">${esc(a.txt)} ↗</button>`).join("")}</div>` : ""}</section>`;
+    }
+    function vtCompact(V) {
+      return `<div class="pfks-mini"><span>Patrimônio <b>${I(V.v)}</b></span><span>Resultado <b class="${Pe(V.res)}">${I(V.res)} (${Ie(V.resPct)})</b></span><span>Dia <b class="${Pe(V.dia)}">${I(V.dia)} (${Ie(V.diaPct)})</b></span><span><b>${V.pos.length}</b> ativos</span></div>`;
     }
     function dt() {
       rt();
       const V = pfCalc(),
         ae = !c().length && !m().length;
       let ee = `<div class="pf"><div class="pfhd"><div class="pftit"><span class="pfico">${he(we.mala, 26)}</span><div><h1>Carteira</h1><p>Sua central de investimentos com inteligência</p></div></div>
-  <div class="pfacts"><span class="pfmut pfsm">${esc(e.qMsg || "")}${V.fx ? ` · dólar ${j(V.fx)}` : ""}</span><button class="pfbt" data-pf="att">${he(we.att, 15)}<span class="pfhl"> Atualizar</span></button><button class="pfbt" data-pf="form|C">${he(we.mais, 15)} Movimentação</button><button class="pfbt pfam" data-pf="aba|ia">${he(we.rel, 15)}<span class="pfhl"> ${x().on ? "Relatório agendado" : "Agendar relatório"}</span></button></div></div>`;
+  <div class="pfacts"><span class="pfmut pfsm">${esc(e.qMsg || "")}${V.fx ? ` · dólar ${j(V.fx)}` : ""}</span><button class="pfbt" data-pf="att">${he(we.att, 15)}<span class="pfhl"> Atualizar</span></button><button class="pfbt" data-pf="form|C">${he(we.mais, 15)} Movimentação</button><button class="pfbt pfam" data-pf="aba|ia">${he(we.rel, 15)}<span class="pfhl"> ${x().on ? "Relatório agendado" : "Agendar relatório"}</span></button></div></div>
+  <div class="pftabs pf-tabs-top" role="tablist" aria-label="Áreas da carteira">${Be.map(([le, Y, q]) => `<button role="tab" aria-selected="${e.aba === le}" class="${e.aba === le ? "on" : ""}" data-pf="aba|${le}">${he(q, 16)}<span>${Y}</span></button>`).join("")}</div>`;
       return (
         ae &&
           (ee +=
             '<section class="pfc pfvazia"><h3>Comece pela sua carteira</h3><p>Registre uma compra (ações, FIIs, ETFs, BDRs, ações e ETFs dos EUA, cripto, Tesouro ou renda fixa) ou acompanhe ativos na watchlist sem ter posição. A classe, o setor e a moeda são reconhecidos sozinhos.</p><div class="pfrow"><button class="pfbt pfam" data-pf="form|C">Registrar compra</button><button class="pfbt" data-pf="form|W">Adicionar à watchlist</button><button class="pfbt" data-pf="go|import">Importar notas do Profit</button></div></section>'),
-        (ee +=
-          vt(V) +
-          `<div class="pftabs" role="tablist" aria-label="Áreas da carteira">${Be.map(([le, Y, q]) => `<button role="tab" aria-selected="${e.aba === le}" class="${e.aba === le ? "on" : ""}" data-pf="aba|${le}">${he(q, 16)}<span>${Y}</span></button>`).join("")}</div>`),
         e.msg &&
           (ee += `<div class="pfmsg">${esc(e.msg)}${e.busy ? ' <span class="pfspin"></span>' : ""}<button class="pfx" data-pf="msgx" aria-label="fechar">${he(we.x, 14)}</button></div>`),
+        (ee += e.aba === "geral" ? vt(V) + pfRadarInstHtml(V) : vtCompact(V) + (e.aba === "ativos" ? pfRadarInstHtml(V) : "")),
         (ee +=
           { geral: ft, ativos: ze, ia: Q, des: X, radar: xe, hist: $e }[
             e.aba
@@ -18553,7 +18607,7 @@ Validação do app: atenção a ` +
       const ae = e.amb;
       let ee = `<div class="pfbar2"><div class="pfchs">${Ve("pos", ae, "Posições (" + V.pos.length + ")", "amb")}${Ve("wl", ae, "Watchlist (" + m().filter((le) => !le.virou).length + ")", "amb")}${Ve("mov", ae, "Movimentações (" + c().length + ")", "amb")}</div><div class="pfrow"><button class="pfbt pfam" data-pf="form|C">${he(we.mais, 15)} Movimentação</button><button class="pfbt" data-pf="form|W">${he(we.mais, 15)} Watchlist</button></div></div>`;
       if (ae === "pos")
-        ((ee += `<section class="pfc"><div class="pftw"><table class="pft"><thead><tr><th>Ativo</th><th>Classe</th><th class="n">Qtd</th><th class="n">Preço médio</th><th class="n">Custo</th><th class="n">Preço atual</th><th class="n">Valor (R$)</th><th class="n">Resultado</th><th class="n">Rent.</th><th class="n">Proventos</th><th class="n">Peso</th><th class="n">Dia</th><th>1ª compra</th></tr></thead><tbody>${V.pos.map((le) => `<tr data-pf="sel|${le.k}" tabindex="0"><td><b>${esc(le.tk)}</b><em>${esc(le.nome || le.setor)}</em></td><td><span class="pfcl" style="--c:${s[le.cl]}">${esc(o[le.cl] || le.cl)}</span></td><td class="n">${Me(le.q)}</td><td class="n">${se(le, le.pm)}</td><td class="n">${I(le.custo)}${le.mk === "US" ? `<em>${J(le.c)}</em>` : ""}</td><td class="n">${le.tem ? se(le, le.pa) : '<span class="pfmut" title="sem cotação: usando o preço médio">—</span>'}</td><td class="n">${I(le.v)}${le.mk === "US" ? `<em>${J(le.q * le.pa)}</em>` : ""}</td><td class="n ${Pe(le.lu)}">${I(le.lu)}</td><td class="n ${Pe(le.pc)}">${Ie(le.pc)}</td><td class="n">${le.provR ? I(le.provR) : "—"}</td><td class="n">${y(le.peso)}%</td><td class="n ${Pe(le.d1)}">${Ie(le.d1)}</td><td>${ue(le.first)}</td></tr>`).join("") || '<tr><td colspan="13" class="pfmut">Nenhuma posição.</td></tr>'}</tbody></table></div></section>`),
+        ((ee += `<section class="pfc"><div class="pftw"><table class="pft"><thead><tr><th>Ativo</th><th>Classe</th><th class="n">Qtd</th><th class="n">Preço médio</th><th class="n">Custo</th><th class="n">Preço atual</th><th class="n">Valor (R$)</th><th class="n">Resultado</th><th class="n">Rent.</th><th class="n">Proventos</th><th class="n">Peso</th><th class="n">Dia</th><th>1ª compra</th></tr></thead><tbody>${V.pos.map((le) => { const si = pfSinalInst(le); return `<tr data-pf="sel|${le.k}" tabindex="0"><td><b>${esc(le.tk)}</b><em>${esc(le.nome || le.setor)}</em>${si.pills.length ? `<div class="pf-ib-row">${si.pills.join("")}</div>` : ""}</td><td><span class="pfcl" style="--c:${s[le.cl]}">${esc(o[le.cl] || le.cl)}</span></td><td class="n">${Me(le.q)}</td><td class="n">${se(le, le.pm)}</td><td class="n">${I(le.custo)}${le.mk === "US" ? `<em>${J(le.c)}</em>` : ""}</td><td class="n">${le.tem ? se(le, le.pa) : '<span class="pfmut" title="sem cotação: usando o preço médio">—</span>'}</td><td class="n">${I(le.v)}${le.mk === "US" ? `<em>${J(le.q * le.pa)}</em>` : ""}</td><td class="n ${Pe(le.lu)}">${I(le.lu)}</td><td class="n ${Pe(le.pc)}">${Ie(le.pc)}</td><td class="n">${le.provR ? I(le.provR) : "—"}</td><td class="n">${y(le.peso)}%</td><td class="n ${Pe(le.d1)}">${Ie(le.d1)}</td><td>${ue(le.first)}</td></tr>`; }).join("") || '<tr><td colspan="13" class="pfmut">Nenhuma posição.</td></tr>'}</tbody></table></div></section>`),
           V.fech.length &&
             (ee += Se(
               "Posições encerradas",
