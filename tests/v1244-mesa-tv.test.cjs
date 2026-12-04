@@ -60,3 +60,8 @@ test('IA: lê a resposta em qualquer formato da Workers AI e tenta de novo quand
  assert.deepEqual(lerJsonIA({choices:[{message:{content:'texto ```json\n'+JSON.stringify(j)+'\n```'}}]}),j,'padrão OpenAI');
  assert.deepEqual(lerJsonIA({response:'sem json'}),{});
 });
+test('IA da mesa recebe glossário do mercado e proíbe frase genérica',()=>{
+ const m=fs.readFileSync('cloudflare/diario-noticias/mesa-v1244.mjs','utf8');
+ assert.match(m,/payroll\/nonfarm payrolls = relatório oficial de emprego dos EUA/);assert.match(m,/nunca "pagamento de salários"/);
+ assert.match(m,/Nunca escreva frases genéricas/);
+});
