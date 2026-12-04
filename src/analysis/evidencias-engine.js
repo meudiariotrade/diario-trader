@@ -523,14 +523,22 @@ function analyzeCrossMarket({local,adr,fatores=[],ticker='',adrTicker='',fatorNo
 /* v1266 — Estado de suporte de um único ativo (para a ficha do ativo), mesmo critério da confirmação entre mercados. */
 function resumoSuporte(candles,ticker=''){const c=normCandles(candles);if(c.length<60)return {ticker,valido:false};return resumoEstado(c,estadosSuporte(c),ticker)}
 /* v1267 — Suporte e resistência do mesmo ativo (resistência = mesmo critério aplicado à série espelhada). */
+/* Suporte e resistência sobrepostos (preço numa zona que já foi topo e fundo): vira um nível só,
+ * suporte se o preço está acima do meio da zona, resistência se está abaixo. */
+function resolverZona(o){
+ const s=o.suporte,r=o.resistencia;if(!s||!r||r.nivel>s.nivel)return o;
+ const meio=(s.nivel+r.nivel)/2,testes=s.testes+r.testes;
+ if(o.preco>=meio)return {...o,suporte:{...s,testes,zona:true},resistencia:null};
+ return {...o,suporte:null,resistencia:{...r,testes,zona:true}};
+}
 function espelhar(c){return c.map(x=>({t:x.t,o:-x.o,h:-x.l,l:-x.h,c:-x.c,v:x.v}))}
 function resumoNiveis(candles,ticker=''){
  const c=normCandles(candles);if(c.length<60)return {ticker,valido:false,barras:c.length};
  const i=c.length-1,eS=estadosSuporte(c),m=espelhar(c),eR=estadosSuporte(m);
  const s=eS[i]||{},r=eR[i]||{},atr=s.atr??r.atr??null;
- return {ticker,valido:true,barras:c.length,preco:R(c[i].c,4),data:dia(c[i].t),t:c[i].t,atr:atr!=null?R(atr,4):null,ret20Pct:R(ret(c,i,20),2),
+ return resolverZona({ticker,valido:true,barras:c.length,preco:R(c[i].c,4),data:dia(c[i].t),t:c[i].t,atr:atr!=null?R(atr,4):null,ret20Pct:R(ret(c,i,20),2),
   suporte:s.nivel!=null?{nivel:R(s.nivel,4),testes:s.testes,distAtr:R(s.distAtr,2),perto:!!s.emSuporte}:null,
-  resistencia:r.nivel!=null?{nivel:R(-r.nivel,4),testes:r.testes,distAtr:R(r.distAtr,2),perto:!!r.emSuporte}:null};
+  resistencia:r.nivel!=null?{nivel:R(-r.nivel,4),testes:r.testes,distAtr:R(r.distAtr,2),perto:!!r.emSuporte}:null});
 }
 /* Stop técnico e tamanho da posição pelo risco (código calcula; a tela só mostra).
  * Compra: stop = suporte − 0,5 ATR (sem suporte: preço − 1,5 ATR). Venda: espelhado na resistência. */
@@ -547,6 +555,79 @@ function planoPosicao({niveis,lado='compra',risco,valorPonto=1,lote=1}={}){
  return {valido:true,lado:compra?'compra':'venda',entrada:px,stop:R(stop,4),criterioStop:ok?(compra?'suporte':'resistência')+' '+(compra?'−':'+')+' 0,5 ATR':(compra?'preço − 1,5 ATR':'preço + 1,5 ATR')+(longe?' ('+(compra?'suporte':'resistência')+' a mais de 3 ATR)':' (sem '+(compra?'suporte':'resistência')+' com 2+ toques)'),
   distancia:R(dist,4),distAtr:R(dist/atr,2),riscoPorUnidade:R(porUnid,2),unidades:R(unid,4),riscoReal:R(unid*porUnid,2),
   alvo:alvoOk?alvoN.nivel:null,rr:alvoOk&&dist>0?R(Math.abs(alvoN.nivel-px)/dist,2):null};
+}
+/* v1268 — Confluência entre mercados genérica (futuros, CFDs e ações dos EUA × setor).
+ * Mesmo critério de suporte da confirmação B3×ADR; resistência = série espelhada; par "inverso" (ex.: ouro × dólar)
+ * confirma o suporte do alvo quando ele próprio está na resistência. Sem look-ahead; só séries diárias alinhadas por data. */
+const SETOR_EUA=Object.freeze((()=>{const m={},put=(etf,nome,l)=>l.split(' ').forEach(t=>{m[t]={etf,nome}});
+ put('SMH','Semicondutores (SMH)','NVDA AMD AVGO TSM INTC MU QCOM TXN AMAT LRCX KLAC ASML ARM MRVL ADI NXPI ON');
+ put('XLK','Tecnologia (XLK)','AAPL MSFT ORCL CRM ADBE CSCO IBM NOW INTU ACN PLTR');
+ put('XLC','Comunicação (XLC)','GOOGL GOOG META NFLX DIS TMUS VZ T');
+ put('XLY','Consumo discricionário (XLY)','AMZN TSLA HD MCD NKE SBUX LOW BKNG');
+ put('XLF','Financeiro (XLF)','JPM BAC WFC GS MS C V MA AXP BLK SCHW');
+ put('XLE','Energia (XLE)','XOM CVX COP OXY SLB EOG');
+ put('XLV','Saúde (XLV)','UNH JNJ LLY PFE MRK ABBV TMO ABT');
+ put('XLP','Consumo básico (XLP)','PG KO PEP WMT COST PM');
+ put('XLI','Indústria (XLI)','CAT BA GE HON UPS RTX DE LMT');
+ put('XLB','Materiais (XLB)','LIN FCX NEM');
+ put('XLU','Utilidades (XLU)','NEE DUK SO');
+ return m})());
+function estadosRes(c){return estadosSuporte(espelhar(c))}
+function niveisAlinhados(c,nome){
+ const i=c.length-1,s=estadosSuporte(c)[i]||{},r=estadosRes(c)[i]||{};
+ return resolverZona({ticker:nome,valido:true,preco:R(c[i].c,4),ret20Pct:R(ret(c,i,20),2),data:dia(c[i].t),
+  suporte:s.nivel!=null?{nivel:R(s.nivel,4),testes:s.testes,distAtr:R(s.distAtr,2),perto:!!s.emSuporte}:null,
+  resistencia:r.nivel!=null?{nivel:R(-r.nivel,4),testes:r.testes,distAtr:R(r.distAtr,2),perto:!!r.emSuporte}:null});
+}
+function analyzeConfluencia({alvo,par,fatores=[],ticker='',parTicker='',parNome='',parInverso=false,fatoresNome='',escala=''}={}){
+ const L0=normCandles(alvo),P0=normCandles(par);
+ if(L0.length<120||P0.length<120)return {valido:false,motivo:'Histórico diário insuficiente em '+(L0.length<120?ticker:parTicker)+' (mín. 120 pregões).'};
+ const [L,A]=alinharDiario(L0,P0);
+ if(L.length<120)return {valido:false,motivo:'Poucos pregões em comum entre '+ticker+' e '+parTicker+' ('+L.length+').'};
+ const alvoN=niveisAlinhados(L,ticker),parN={...niveisAlinhados(A,parTicker),inverso:!!parInverso,nome:parNome};
+ /* "favorável" = o par está no nível que confirma o movimento do alvo. */
+ const favSup=x=>x.inverso?!!x.resistencia?.perto:!!x.suporte?.perto,favRes=x=>x.inverso?!!x.suporte?.perto:!!x.resistencia?.perto;
+ const fat=(fatores||[]).map(f=>{const c=normCandles(f.candles);if(c.length<120)return {ticker:f.ticker,valido:false,inverso:!!f.inverso};
+  const [,Fc]=alinharDiario(L,c);return Fc.length>=120?{...niveisAlinhados(Fc,f.ticker),inverso:!!f.inverso}:{ticker:f.ticker,valido:false,inverso:!!f.inverso}});
+ const eLs=estadosSuporte(L),eLr=estadosRes(L),ePs=parInverso?estadosRes(A):estadosSuporte(A),ePr=parInverso?estadosSuporte(A):estadosRes(A);
+ const queda=i=>{const r=ret(L,i,10);return r!=null&&r<0},alta=i=>{const r=ret(L,i,10);return r!=null&&r>0};
+ const op={horizons:[5,10],minIdx:30};
+ const estudo={
+  supCom:studyHistoricalEvents(L,(c,i)=>queda(i)&&eLs[i]?.emSuporte&&ePs[i]?.emSuporte,op),
+  supSem:studyHistoricalEvents(L,(c,i)=>queda(i)&&eLs[i]?.emSuporte&&ePs[i]&&!ePs[i].emSuporte,op),
+  resCom:studyHistoricalEvents(L,(c,i)=>alta(i)&&eLr[i]?.emSuporte&&ePr[i]?.emSuporte,op),
+  resSem:studyHistoricalEvents(L,(c,i)=>alta(i)&&eLr[i]?.emSuporte&&ePr[i]&&!ePr[i].emSuporte,op)};
+ const fs=fat.filter(f=>f.valido),conta=fn=>fs.filter(fn).length;
+ let leitura,sinal='neutro';
+ const nomePar=parNome||parTicker,inv=parInverso?' (relação inversa: '+parTicker+' na resistência confirma o suporte de '+ticker+')':'';
+ if(alvoN.suporte?.perto&&favSup(parN)){sinal='suporte_confirmado';leitura=ticker+' está no suporte ('+fmt(alvoN.suporte.distAtr,2)+' ATR, '+alvoN.suporte.testes+' toques) e '+nomePar+' confirma'+inv+'.'+(fs.length?' Fatores a favor: '+conta(favSup)+' de '+fs.length+'.':'')}
+ else if(alvoN.resistencia?.perto&&favRes(parN)){sinal='resistencia_confirmada';leitura=ticker+' está na resistência ('+fmt(alvoN.resistencia.distAtr,2)+' ATR, '+alvoN.resistencia.testes+' toques) e '+nomePar+' também'+(parInverso?' está no nível que confirma (relação inversa)':'')+'.'+(fs.length?' Fatores a favor: '+conta(favRes)+' de '+fs.length+'.':'')}
+ else if(alvoN.suporte?.perto){sinal='suporte_sozinho';leitura='Só '+ticker+' está no suporte; '+nomePar+' não confirma agora'+inv+'.'}
+ else if(alvoN.resistencia?.perto){sinal='resistencia_sozinha';leitura='Só '+ticker+' está na resistência; '+nomePar+' não confirma agora.'}
+ else leitura=ticker+' não está a até 1 ATR de suporte ou resistência com 2+ toques no diário.';
+ return {valido:true,tipo:'confluencia',ticker,parTicker,parNome,parInverso:!!parInverso,fatoresNome,escala,sinal,leitura,
+  pregoesComuns:L.length,periodo:[dia(L[0].t),dia(L.at(-1).t)],alvo:alvoN,par:parN,fatores:fat,estudo,
+  criterio:'Diário. Suporte/resistência = fundo/topo de pivô (2 candles de cada lado) com 2+ toques em até 0,5 ATR nos últimos 250 pregões; "no nível" = até 1 ATR. Evento de suporte = queda em 10 pregões chegando ao suporte; de resistência = alta em 10 pregões chegando à resistência. Sem look-ahead; intervalo mínimo de 5 pregões entre eventos.'};
+}
+function renderConfluenciaHtml(x){
+ if(!x)return '';
+ if(!x.valido)return '<details class="ev-box ev-cross"><summary>Confirmação entre mercados</summary><div class="ev-body"><p class="mut sm">'+E(x.motivo||'Indisponível.')+'</p></div></details>';
+ const nv=(n)=>n?fmt(n.nivel,n.nivel>=1000?0:2)+' · '+n.testes+'x · '+fmt(n.distAtr,2)+' ATR':'—';
+ const lin=s=>!s||!s.valido?'<tr><td>'+E(s?.ticker||'—')+'</td><td colspan="4" class="mut">sem histórico suficiente</td></tr>':
+  '<tr><td><b>'+E(s.ticker)+'</b>'+(s.inverso?' <span class="mut">(inverso)</span>':'')+'</td><td class="num">'+fmt(s.preco,s.preco>=1000?0:2)+'</td><td class="num'+(s.suporte?.perto?' ev-ok':'')+'">'+nv(s.suporte)+'</td><td class="num'+(s.resistencia?.perto?' ev-bad':'')+'">'+nv(s.resistencia)+'</td><td class="num">'+fmt(s.ret20Pct,1)+'%</td></tr>';
+ const est=(nome,st,res)=>{const h=st?.horizontes?.[10],h5=st?.horizontes?.[5];
+  return '<li><b>'+E(nome)+':</b> '+(st&&st.ocorrencias?st.ocorrencias+' vezes; em 5 pregões média '+fmt(h5?.retornoMedioPct,2)+'% ('+fmt(h5?.positivosPct,0)+'% positivas); em 10 pregões média '+fmt(h?.retornoMedioPct,2)+'% ('+fmt(h?.positivosPct,0)+'% positivas) vs. '+fmt(h?.baselineMedioPct,2)+'% num dia qualquer'+(res?' (para quem vende, retorno negativo é a favor)':'')+'.':'nenhuma ocorrência no período.')+' <span class="mut">'+E(st?.qualidade?.aviso||'')+'</span></li>'};
+ return '<details class="ev-box ev-cross" open><summary>Confirmação entre mercados · '+E(x.ticker)+' × '+E(x.parNome||x.parTicker)+'</summary><div class="ev-body">'+
+  '<p>'+E(x.leitura)+'</p>'+
+  '<div class="ev-cross-tab"><table><thead><tr><th>Ativo</th><th class="num">Preço</th><th class="num">Suporte · toques · dist.</th><th class="num">Resistência · toques · dist.</th><th class="num">20 pregões</th></tr></thead><tbody>'+
+  lin(x.alvo)+lin(x.par)+(x.fatores||[]).map(lin).join('')+'</tbody></table></div>'+
+  (x.escala?'<p class="mut sm">'+E(x.escala)+'</p>':'')+
+  (x.fatores?.length?'<p class="mut sm">Fatores: '+E(x.fatoresNome||x.fatores.map(f=>f.ticker).join(', '))+'.</p>':'')+
+  '<p><b>Histórico ('+x.pregoesComuns+' pregões em comum, '+E(dataBr(x.periodo[0]))+' a '+E(dataBr(x.periodo[1]))+')</b></p><ul>'+
+  est(x.ticker+' em queda no suporte, com '+x.parTicker+' confirmando',x.estudo.supCom)+est('… sem '+x.parTicker+' confirmar',x.estudo.supSem)+
+  est(x.ticker+' em alta na resistência, com '+x.parTicker+' confirmando',x.estudo.resCom,1)+est('… sem '+x.parTicker+' confirmar',x.estudo.resSem,1)+'</ul>'+
+  '<p class="mut sm">'+E(x.criterio)+' Frequência histórica não é probabilidade garantida; não é recomendação.</p>'+
+  '</div></details>';
 }
 const dataBr=iso=>/^\d{4}-\d{2}-\d{2}$/.test(String(iso))?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):String(iso||'');
 function renderCrossMarketHtml(x){
@@ -576,7 +657,7 @@ const api=Object.freeze({
  analyzeFundamentalEvidence,stressTestFundamental,analyzeFiiEvidence,analyzeEtfEvidence,
  stressTestPortfolio,analyzeMacroSurprise,analyzeOperationalEvidence,
  analyzeTechnicalAsset,buildEvidenceBrief,renderEvidenceHtml,getAssetMemory,
- PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao
+ PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao,analyzeConfluencia,renderConfluenciaHtml,SETOR_EUA
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.DiarioEvidenciasEngine=api;

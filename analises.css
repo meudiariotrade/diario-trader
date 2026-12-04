@@ -714,6 +714,7 @@ html[data-v427-tema=claro] .ev-box summary{color:#78551C}
 .ev-cross-tab td{padding:6px;border-bottom:1px solid rgba(255,255,255,.05);white-space:nowrap}
 .ev-cross-tab .num{text-align:right;font-variant-numeric:tabular-nums}
 .ev-cross .ev-ok{color:#10B981;font-weight:700}
+.ev-cross .ev-bad{color:#EF4444;font-weight:700}
 .ev-cross ul{margin:4px 0 8px 18px;padding:0;font-variant-numeric:tabular-nums}
 .ev-cross p,.ev-cross li{font-variant-numeric:tabular-nums}
 html[data-v427-tema=claro] .ev-cross-tab th{color:#64748B;border-color:rgba(0,0,0,.1)}
