@@ -7,7 +7,7 @@ export const MESA_KV = 'diario:mesa:v1';
 /** Corte padrão para notificação (o app permite mudar). */
 export const CORTE_PUSH = 60;
 const MODELO = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
-const MAX_ITENS = 80, MAX_IA_POR_RODADA = 4, CORTE_IA = 55;
+const MAX_ITENS = 80, MAX_IA_POR_RODADA = 6, CORTE_IA = 35;
 
 const sem = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const ts = x => { const v = Date.parse(x || ''); return Number.isFinite(v) ? v : 0; };

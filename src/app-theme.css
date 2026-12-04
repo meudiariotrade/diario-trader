@@ -9374,26 +9374,37 @@ html:root[data-v427-tema="claro"] .jrcard .jr-subtabs button.on{background:#fef3
 .mtv-dock-vid{position:relative;aspect-ratio:16/9;background:#05070B}
 .mtv-dock-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 @media (min-width:900px){.mtv-dock{bottom:20px;right:20px;width:360px}}
-/* v1248: Central de Notícias Bloomberg */
-.mtv-edbar{display:flex;gap:6px;flex-wrap:wrap}
-.mtv-ed{min-height:34px;padding:0 11px;border-radius:999px;border:1px solid var(--lg-stroke-2);background:var(--lg-l2);color:#E2E8F0;font:600 12px system-ui;white-space:nowrap}
-.mtv-ed.on{color:#FBBF24;border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.12)}
-.mtv-tools{display:flex;gap:6px;align-items:center;flex-shrink:0}
-.mtv-corte,.mtv-rf{min-height:32px;padding:0 9px;border-radius:8px;border:1px solid var(--lg-stroke-2);background:var(--lg-l2);color:#CBD5E1;font-size:12px;white-space:nowrap}
-.mtv-rf.on{color:#FBBF24;border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.12)}
-.mtv-modos{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:8px 0;padding-bottom:2px}
-.mtv-modos::-webkit-scrollbar,.mtv-drvs::-webkit-scrollbar{display:none}
-.mtv-modos button{flex:0 0 auto;min-height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--lg-stroke-2);background:var(--lg-l2);color:#94A3B8;font:600 12.5px system-ui;white-space:nowrap}
+/* v1250: Central de Notícias Bloomberg 10/10 */
+.mtv-hd1{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.mtv-hd1-t{display:flex;align-items:baseline;gap:6px;min-width:0}
+.mtv-hd1-t b{font-size:15px;white-space:nowrap}
+.mtv-hd1-t span{font-size:12px;color:#64748B;font-variant-numeric:tabular-nums}
+.mtv-tools{display:flex;gap:5px;align-items:center;flex-shrink:0}
+.mtv-ic,.mtv-corte{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--lg-stroke-2);background:var(--lg-l2);color:#CBD5E1;font:600 11.5px system-ui;white-space:nowrap;width:auto!important}
+.mtv-ic.on{color:#FBBF24;border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.12)}
+.mtv-modos,.mtv-strip{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:6px 0;padding-bottom:2px}
+.mtv-modos::-webkit-scrollbar,.mtv-strip::-webkit-scrollbar{display:none}
+.mtv-modos button{flex:0 0 auto;min-height:33px;padding:0 11px;border-radius:9px;border:1px solid var(--lg-stroke-2);background:var(--lg-l2);color:#94A3B8;font:600 12px system-ui;white-space:nowrap}
 .mtv-modos button.on{color:#FBBF24;border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.12)}
-.mtv-drvs{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;align-items:center;margin:0 0 8px;padding-bottom:2px}
-.mtv-drvlbl{flex:0 0 auto;font:700 11px system-ui;text-transform:uppercase;letter-spacing:.05em;color:#64748B;white-space:nowrap;padding-right:2px}
-.mtv-drv{flex:0 0 auto;min-height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--lg-stroke-2);background:var(--lg-l2);color:#CBD5E1;font-size:12px;white-space:nowrap}
-.mtv-drv b{margin-left:3px;color:#FBBF24}
-.mtv-drv.on{border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.14);color:#FFF}
-.mtv-fbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;align-items:center}
-.mtv-busca{flex:1 1 180px;min-width:140px;min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--lg-stroke-2);background:var(--lg-l2);color:#E2E8F0;font-size:13px}
-.mtv-fbar button{flex:0 0 auto;min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--lg-stroke-2);background:var(--lg-l2);color:#94A3B8;font:600 12px system-ui;white-space:nowrap}
-.mtv-fbar button.on{color:#FBBF24;border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.12)}
+.mtv-chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:0 9px;border-radius:999px;border:1px solid var(--lg-stroke-2);background:var(--lg-l2);color:#CBD5E1;font:600 11.5px system-ui;white-space:nowrap}
+.mtv-chip b{color:#FBBF24}
+.mtv-chip.on{border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.14);color:#FFF}
+.mtv-pulso{display:flex;align-items:center;gap:10px;padding:5px 9px;margin:4px 0 6px;border-radius:8px;background:rgba(15,23,42,.55);border:1px solid var(--lg-stroke-2);font:600 11.5px system-ui;font-variant-numeric:tabular-nums;overflow:hidden}
+.mtv-pulso-top{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#FBBF24;font-weight:500}
+.mtv-novas-pill{display:block;width:100%;margin:4px 0 6px;padding:7px 10px;border-radius:999px;border:1px solid rgba(251,191,36,.55);background:rgba(251,191,36,.14);color:#FBBF24;font:700 12px system-ui;text-align:center}
+.mtv-fbar{display:flex;gap:6px;margin:4px 0 6px;align-items:center}
+.mtv-busca{flex:1 1 auto;min-width:0;min-height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--lg-stroke-2);background:var(--lg-l2);color:#E2E8F0;font-size:13px}
+.mtv-fbar button{flex:0 0 auto;min-height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--lg-stroke-2);background:var(--lg-l2);color:#94A3B8;font:600 12px system-ui}
+.mtv-maincol{display:flex;flex-direction:column;gap:3px;min-width:0}
+.mtv-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:11.5px;color:#64748B;font-variant-numeric:tabular-nums}
+.mtv-mtk{color:#CBD5E1;font-weight:600}
+.mtv-mtk.g{color:#FBBF24}
+.mtv-rc{padding:1px 5px;border-radius:5px;background:rgba(148,163,184,.12);font:700 10.5px system-ui}
+.mtv-rc.g{background:rgba(52,211,153,.14);color:#34D399}
+.mtv-rc.r{background:rgba(248,113,113,.14);color:#F87171}
+.mtv-dot-nova{display:inline-block;width:7px;height:7px;border-radius:999px;background:#FBBF24;margin-right:5px;vertical-align:middle}
+.mtv-card.is-lida .mtv-tit{opacity:.68}
+.mtv-agbar{margin:0 0 8px}
 .mtv-jr-inline{margin-top:8px}
 .mtv-cart-tag{display:inline-block;padding:1px 6px;border-radius:999px;background:rgba(251,191,36,.16);color:#FBBF24;font:700 10px system-ui;letter-spacing:.04em}
 .mtv-forte-tag{display:inline-block;padding:1px 6px;border-radius:999px;background:rgba(248,113,113,.16);color:#F87171;font:700 10px system-ui;letter-spacing:.04em}
