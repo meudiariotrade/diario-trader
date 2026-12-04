@@ -8,10 +8,10 @@ test('iPhone: Análises numa aba só — telas e mercado no topo, O Conselho inc
  await page.goto(base+'/?demo=1');
  await page.locator('#splash').waitFor({state:'hidden'});
  await page.evaluate(()=>{tab='analises';render();window.scrollTo(0,0)});
- const nav=page.locator('#an-root nav.an-subs');
+ const nav=page.locator('#an-root .an-subs');
  await expect(nav).toHaveCount(1);
  await expect(nav).toBeVisible();
- await expect(nav.locator('[data-an-sub]')).toHaveCount(8); // v1143: + Opções (Grade ao vivo)
+ await expect(nav.locator('[data-an-sub]')).toHaveCount(7); // v1195: Rankings, Radar, Técnico, Carteiras, Opções, Conselho e Guia
  await expect(nav.locator('[data-an-sub="opcoes"]')).toHaveText('Opções');
  const pesquisa=nav.locator('[data-an-sub="pesquisa"]');
  await expect(pesquisa).toHaveText('Conselho');
@@ -20,7 +20,7 @@ test('iPhone: Análises numa aba só — telas e mercado no topo, O Conselho inc
  await expect(membros).toHaveCount(8);
  await expect(membros.filter({hasText:'Dalio'})).toHaveAttribute('data-an-membro','dalio');
  await expect(pesquisa).toHaveAttribute('aria-selected','true');
- await expect(nav.locator('[data-an-sub="us"]')).toBeVisible();
+ await expect(nav.locator('[data-an-sub="rankpro"]')).toBeVisible();
  await expect(nav.locator('[data-an-sub="tecnico-br"]')).toHaveCount(1);
  const pos=await nav.evaluate(el=>({y:el.getBoundingClientRect().y,
    junto:el.closest('.an-screener-switch')!=null,
@@ -29,19 +29,19 @@ test('iPhone: Análises numa aba só — telas e mercado no topo, O Conselho inc
  assert.equal(pos.junto,true,'barra unica no local da selecao B3 & EUA');
  assert.ok(pos.antes,'sub-abas acima do cabeçalho do Conselho');
  assert.equal(pos.visible,true,'barra nao pode ficar oculta');
- const tap=await nav.locator('[data-an-sub="us"]').evaluate(el=>{
+ const tap=await nav.locator('[data-an-sub="tecnico-br"]').evaluate(el=>{
   const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
   return {acessivel:hit===el||el.contains(hit),y:r.y,viewport:innerHeight,sobreposto:hit?.closest?.('#v4-bnav')!=null};
  });
- assert.equal(tap.acessivel,true,'Screener EUA precisa aceitar toque sem sobreposicao: '+JSON.stringify(tap));
+ assert.equal(tap.acessivel,true,'Técnico precisa aceitar toque sem sobreposicao: '+JSON.stringify(tap));
  await nav.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
- await nav.locator('[data-an-sub="us"]').click();
- await expect(page.locator('#an-title')).toHaveText('Screener EUA');
- await expect(page.locator('#an-root nav.an-subs')).toHaveCount(1);
- await page.locator('#an-root nav.an-subs').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
- await expect(page.locator('#an-root nav.an-subs [data-an-sub="tecnico-world"]')).toHaveCount(1);
+ await nav.locator('[data-an-sub="tecnico-br"]').click();
+ await expect(page.locator('#an-title')).toHaveText('Técnico Brasil');
+ await expect(page.locator('#an-root .an-subs')).toHaveCount(1);
+ await page.locator('#an-root .an-subs').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ await expect(page.locator('#an-root .an-subs [data-an-sub="tecnico-world"]')).toHaveCount(1);
  await expect(page.locator('#an830-ficha')).toHaveCount(1);
- await page.locator('#an-root nav.an-subs').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ await page.locator('#an-root .an-subs').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
  await page.locator('[data-an-sub="pesquisa"]').click();
  await expect(page.locator('#an-title')).toHaveText('Graham — Dossiê de Empresas');
  await expect(page.locator('#an-command')).toBeVisible();
@@ -52,7 +52,7 @@ test('iPhone: Análises numa aba só — telas e mercado no topo, O Conselho inc
 test('Sub-abas nao alteram telas e mantem apenas um container principal',()=>{
  const source=fs.readFileSync('src/analysis/analises.js','utf8');
  assert.match(source,/function subnav\(forcar\)/);
- assert.match(source,/\$\{subnav\(\)\}<\/div>\$\{conselhoBar\(\)\}<header class="an-header an-conselho-hero"/);
+ assert.match(source,/\$\{subnav\(\)\}<\/div>\$\{conselhoBar\(\)\}(?:<header class="an-header an-conselho-hero"|\$\{espHero\})/);
  assert.match(source,/an-screener-switch/);
  assert.doesNotMatch(source,/\$\{subnav\(\)\}<header class="an-header"/);
  const cfg=JSON.parse(fs.readFileSync('release.config.json','utf8'));

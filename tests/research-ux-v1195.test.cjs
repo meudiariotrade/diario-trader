@@ -77,7 +77,7 @@ test('v1198: fix sincronizacao D1 quando tabela legado diario retorna permission
   assert.match(d1, /ativos\.add\(uid\);return true/);
   assert.match(plus, /function gaugeSvg\(/);
   assert.match(plus, /function painelAmplya\(/);
-  assert.match(plus, /if\(st\.sub==='visao'\)body=painelAmplya\(r\)\+/);
+  assert.match(plus, /if\(st\.sub==='visao'\)body=(?:leituraHumana\(r\)\+)?painelAmplya\(r\)\+/);
   assert.match(rtq, /rtq-bbar-list/);
   assert.match(rtq, /Curva diária aparece a partir do 3º pregão/);
   assert.match(css, /object-fit:cover!important/);

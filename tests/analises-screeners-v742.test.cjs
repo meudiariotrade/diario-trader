@@ -12,8 +12,8 @@ test('Análises mantém a Pesquisa e acrescenta dois Screeners sem outra aba',()
   assert.match(app,/ANALISE PETR4/);
   assert.match(app,/COMPARE PETR4 PBR/);
   assert.match(app,/screenTab='pesquisa'/);
-  assert.match(app,/Rankings completos B3/);assert.match(app,/Telas de Research/);
-  assert.match(app,/Screener EUA/);
+  assert.match(app,/Rankings completos(?:: Ações BR| B3)/);assert.match(app,/Telas de Research/);
+  assert.match(app,/Screener EUA|Ações BR, EUA/);
   assert.match(app,/DiarioAnalises\.command/);
 });
 test('Screeners consultam a Carteira sem lançar trades ou alterar S.cart',()=>{
