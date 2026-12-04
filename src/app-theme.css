@@ -9405,6 +9405,7 @@ html:root[data-v427-tema="claro"] .jrcard .jr-subtabs button.on{background:#fef3
 .mtv-dot-nova{display:inline-block;width:7px;height:7px;border-radius:999px;background:#FBBF24;margin-right:5px;vertical-align:middle}
 .mtv-card.is-lida .mtv-tit{opacity:.68}
 .mtv-agbar{margin:0 0 8px}
+body.mtv-nt-active .m406-section-switch,body.mtv-nt-active .m406-content-host{display:none!important}
 .mtv-jr-inline{margin-top:8px}
 .mtv-cart-tag{display:inline-block;padding:1px 6px;border-radius:999px;background:rgba(251,191,36,.16);color:#FBBF24;font:700 10px system-ui;letter-spacing:.04em}
 .mtv-forte-tag{display:inline-block;padding:1px 6px;border-radius:999px;background:rgba(248,113,113,.16);color:#F87171;font:700 10px system-ui;letter-spacing:.04em}

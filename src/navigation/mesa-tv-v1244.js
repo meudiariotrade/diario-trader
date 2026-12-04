@@ -518,20 +518,21 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       carrega(false);
     } else doc.getElementById('mtv-inicio')?.remove();
 
-    // 2) Mercado > Notícias — Central Editorial Única (oculta a barra redundante .m406-section-switch)
-    if (tabAtual() === 'mercado' && g(() => MKT.tab, '') === 'nt') {
-      const alvo = app.querySelector('#dt968-nt-head') || app.querySelector('.m406-content-host'); if (!alvo) return;
+    // 2) Mercado > Notícias — Central Editorial Única (oculta a barra redundante .m406-section-switch via classe no body)
+    const emNt = tabAtual() === 'mercado' && g(() => MKT.tab, '') === 'nt';
+    doc.body?.classList.toggle('mtv-nt-active', !!emNt);
+    if (emNt) {
+      const mkCard = app.querySelector('#mknews')?.closest('.card, .v4-card');
+      const alvo = mkCard || app.querySelector('.m406-content-host') || app.querySelector('.m406-section-switch');
+      if (!alvo) return;
       let box = doc.getElementById('mtv-nt');
       if (!box) { box = doc.createElement('div'); box.id = 'mtv-nt'; }
-      if (!box.isConnected || box.parentElement !== alvo.parentElement) alvo.after(box);
+      if (mkCard) { if (box.nextElementSibling !== mkCard) mkCard.before(box); }
+      else if (!box.isConnected || box.parentElement !== alvo.parentElement) alvo.after(box);
       const html = blocoCentralNoticias();
       const focusedBusca = doc.activeElement?.matches?.('[data-mtv-busca]');
       if (box.dataset.h !== html && !focusedBusca) { box.dataset.h = html; box.innerHTML = html; }
-      // Oculta a barra redundante (Notícias | Balanços da B3 | Jornal | Bom Dia) pois tudo agora está unificado!
-      const sw = app.querySelector('.m406-section-switch');
-      if (sw) sw.style.display = 'none';
       const showWire = st.ntModo === 'wire';
-      const mkCard = app.querySelector('#mknews')?.closest('.card, .v4-card');
       if (mkCard) mkCard.style.display = showWire ? '' : 'none';
       const pulse = doc.getElementById('dt968-nt-pulse');
       if (pulse) pulse.style.display = showWire ? '' : 'none';
@@ -544,20 +545,29 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       doc.getElementById('mtv-nt')?.remove();
     }
 
-    // 3) Mercado > Agenda — sub-abas [📅 Econômica | 📊 Balanços da B3]
+    // 3) Mercado > Agenda — sub-abas [📅 Agenda Econômica | 📊 Balanços da B3] LOGO ABAIXO das abas de Mercado
     if (tabAtual() === 'mercado' && g(() => MKT.tab, '') === 'ag') {
-      const wrapAg = app.querySelector('.dt395-native-mercado') || app.querySelector('.v4-page') || app;
-      if (!wrapAg) return;
+      const agCard = app.querySelector('#agbox, #mkcal')?.closest('.card, .v4-card') || app.querySelector('.dt395-native-mercado .card, .v4-page .card');
+      const anchor = doc.getElementById('dt962-ag-cd') || agCard;
+      if (!anchor || !anchor.parentElement) return;
+      const parent = anchor.parentElement;
       let bar = doc.getElementById('mtv-agbar');
-      if (!bar) { bar = doc.createElement('div'); bar.id = 'mtv-agbar'; bar.className = 'mtv-agbar'; wrapAg.prepend(bar); }
+      if (!bar) { bar = doc.createElement('div'); bar.id = 'mtv-agbar'; bar.className = 'mtv-agbar'; }
+      let hostBal = doc.getElementById('mtv-ag-bal');
+      if (!hostBal) { hostBal = doc.createElement('div'); hostBal.id = 'mtv-ag-bal'; }
+      if (bar.nextElementSibling !== hostBal || hostBal.nextElementSibling !== anchor) {
+        anchor.before(bar);
+        bar.after(hostBal);
+      }
       const bHtml = `<div class="mtv-modos" role="tablist" aria-label="Seções da Agenda"><button type="button" role="tab" aria-selected="${st.agModo === 'econ'}" class="${st.agModo === 'econ' ? 'on' : ''}" data-mtv-ag="econ">📅 Agenda Econômica</button><button type="button" role="tab" aria-selected="${st.agModo === 'balancos'}" class="${st.agModo === 'balancos' ? 'on' : ''}" data-mtv-ag="balancos">📊 Balanços da B3</button></div>`;
       if (bar.dataset.h !== bHtml) { bar.dataset.h = bHtml; bar.innerHTML = bHtml; }
-      let hostBal = doc.getElementById('mtv-ag-bal');
-      if (!hostBal) { hostBal = doc.createElement('div'); hostBal.id = 'mtv-ag-bal'; bar.after(hostBal); }
       const showBal = st.agModo === 'balancos';
-      for (const ch of [...wrapAg.children]) {
-        if (ch === bar || ch === hostBal || ch.classList?.contains('m406-section-switch')) continue;
-        if (ch.matches?.('.card, .v4-card, section, div')) ch.style.display = showBal ? 'none' : '';
+      const agCd = doc.getElementById('dt962-ag-cd');
+      if (agCd) agCd.style.display = showBal ? 'none' : '';
+      if (agCard) agCard.style.display = showBal ? 'none' : '';
+      for (const ch of [...parent.children]) {
+        if (ch === bar || ch === hostBal || ch === agCd || ch === agCard) continue;
+        if (ch.matches?.('.card, .v4-card') && !ch.querySelector('[data-mk="tab"]')) ch.style.display = showBal ? 'none' : '';
       }
       hostBal.hidden = !showBal;
       if (showBal) {
