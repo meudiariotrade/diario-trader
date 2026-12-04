@@ -6,7 +6,7 @@
   'use strict';
   var doc = document;
   doc.body.classList.add('mkt565');
-  var TITULOS = { lab: 'Análises', pn: 'Panorama', fl: 'Fluxo de opções', opc: 'Opções', rk: 'Altas e baixas' };
+  var TITULOS = { lab: 'Pulso', pn: 'Panorama', fl: 'Fluxo de opções', opc: 'Opções', rk: 'Altas e baixas' };
   var demo = /[?&]demo=1\b/.test(location.search);
   var agendado = 0;
 

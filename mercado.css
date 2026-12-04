@@ -151,6 +151,43 @@ html:root body #app#app .mtv-vtab th{font-size:10.5px;color:#64748B;text-transfo
 html:root body #app#app .mtv-vtab tr.is-pas{opacity:.42}
 html:root body #app#app .mtv-win{display:inline-block;padding:1px 4px;border-radius:5px;background:rgba(251,191,36,.16);color:#FBBF24;font:700 9.5px system-ui;font-style:normal;margin-left:2px}
 html:root body.mtv-ag-sub #app#app #dt970-ag-week,html:root body.mtv-ag-sub #app#app #dt970-ag-bar,html:root body.mtv-ag-sub #app#app #dt970-ag-next,html:root body.mtv-ag-sub #app#app #dt962-ag-cd{display:none!important}
+/* v1260: Pulso do Mercado — Veredito, Alertas de Medo & Ganância e links entre abas (Mobile + Desktop) */
+html:root body #app#app .mtv-phero{margin:0 0 12px!important;padding:14px!important;border-radius:16px!important;background:linear-gradient(145deg,rgba(30,41,59,.78),rgba(15,23,42,.88))!important;border:1px solid rgba(148,163,184,.22)!important;box-shadow:0 8px 24px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.06)!important;display:grid;gap:10px}
+html:root body #app#app .mtv-phero-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+html:root body #app#app .mtv-phero-l{min-width:0;flex:1 1 240px;display:grid;gap:4px}
+html:root body #app#app .mtv-phero-hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+html:root body #app#app .mtv-phero-hd b{font:700 14.5px system-ui;color:#F8FAFC}
+html:root body #app#app .mtv-pbdg{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font:700 11px system-ui;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+html:root body #app#app .mtv-pbdg.g{background:rgba(16,185,129,.16);color:#34D399;border:1px solid rgba(16,185,129,.38)}
+html:root body #app#app .mtv-pbdg.r{background:rgba(244,63,94,.16);color:#FB7185;border:1px solid rgba(244,63,94,.38)}
+html:root body #app#app .mtv-pbdg.am{background:rgba(251,191,36,.16);color:#FBBF24;border:1px solid rgba(251,191,36,.38)}
+html:root body #app#app .mtv-phero-txt{margin:0;font:500 13px/1.45 system-ui;color:#CBD5E1}
+html:root body #app#app .mtv-phero-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:0 0 auto}
+html:root body #app#app .mtv-pbtn{min-height:34px!important;height:34px!important;padding:0 11px!important;border-radius:999px!important;border:1px solid rgba(148,163,184,.26)!important;background:rgba(255,255,255,.04)!important;color:#CBD5E1!important;font:600 12px system-ui!important;white-space:nowrap;cursor:pointer}
+html:root body #app#app .mtv-pbtn.on{border-color:rgba(16,185,129,.42)!important;background:rgba(16,185,129,.12)!important;color:#34D399!important}
+html:root body #app#app .mtv-palerta{padding:9px 12px;border-radius:12px;font:500 12.5px/1.4 system-ui;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-variant-numeric:tabular-nums}
+html:root body #app#app .mtv-palerta.r{background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.36);color:#FECDD3}
+html:root body #app#app .mtv-palerta.am{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.36);color:#FDE68A}
+html:root body #app#app .mtv-plinks{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:6px;border-top:1px solid rgba(148,163,184,.14)}
+html:root body #app#app .mtv-plinks span{font:600 11px system-ui;color:#64748B;text-transform:uppercase;letter-spacing:.04em;margin-right:2px}
+html:root body #app#app .mtv-plink{min-height:28px!important;height:28px!important;padding:0 10px!important;border-radius:999px!important;border:1px solid rgba(148,163,184,.2)!important;background:rgba(255,255,255,.03)!important;color:#94A3B8!important;font:600 11.5px system-ui!important;white-space:nowrap;cursor:pointer}
+html:root body #app#app .mtv-phome{margin:0 0 10px!important;padding:10px 13px!important;border-radius:14px!important;background:linear-gradient(135deg,rgba(30,41,59,.72),rgba(15,23,42,.84))!important;border:1px solid rgba(148,163,184,.2)!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;gap:8px 12px!important;width:100%!important;text-align:left!important;cursor:pointer;font-variant-numeric:tabular-nums}
+html:root body #app#app .mtv-phome.is-ext{border-color:rgba(244,63,94,.42)!important;background:linear-gradient(135deg,rgba(136,19,55,.26),rgba(15,23,42,.88))!important}
+html:root body #app#app .mtv-phome-l{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;font:600 12.5px system-ui;color:#E2E8F0}
+html:root body #app#app .mtv-phome-r{font:600 12px system-ui;color:#FBBF24;white-space:nowrap;margin-left:auto}
+html:root body #app#app .mtv-pchip{min-height:26px!important;height:26px!important;padding:0 9px!important;border-radius:999px!important;border:1px solid rgba(148,163,184,.28)!important;background:rgba(255,255,255,.05)!important;color:#E2E8F0!important;font:600 11px system-ui!important;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums}
+html:root body #app#app .mtv-pchip.r{border-color:rgba(244,63,94,.46)!important;background:rgba(244,63,94,.14)!important;color:#FB7185!important}
+html:root body #app#app .mtv-pchip.am{border-color:rgba(251,191,36,.46)!important;background:rgba(251,191,36,.14)!important;color:#FBBF24!important}
+html:root body #app#app .mtv-pxbar{margin:0 0 10px!important;padding:9px 12px!important;border-radius:12px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;font:600 12.5px/1.35 system-ui;font-variant-numeric:tabular-nums}
+html:root body #app#app .mtv-pxbar.r{background:rgba(244,63,94,.14)!important;border:1px solid rgba(244,63,94,.4)!important;color:#FECDD3!important}
+html:root body #app#app .mtv-pxbar.am{background:rgba(251,191,36,.14)!important;border:1px solid rgba(251,191,36,.4)!important;color:#FDE68A!important}
+html:root body #app#app .mtv-pxbar-go{background:none!important;border:0!important;padding:0!important;color:inherit!important;font:inherit!important;text-align:left!important;cursor:pointer;flex:1 1 auto;min-width:0}
+html:root body #app#app .mtv-pxbar-x{min-width:28px!important;min-height:28px!important;border-radius:999px!important;border:0!important;background:rgba(255,255,255,.08)!important;color:inherit!important;font:700 12px system-ui!important;cursor:pointer;flex:0 0 auto}
+@media (min-width:900px){
+  html:root body #app#app .mtv-phero{padding:16px 20px!important}
+  html:root body #app#app .mtv-phero-top{flex-wrap:nowrap}
+  html:root body #app#app .mtv-phome{padding:11px 16px!important}
+}
 
 
 

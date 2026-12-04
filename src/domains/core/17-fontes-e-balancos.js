@@ -15523,8 +15523,16 @@ Validação do app: atenção a ` +
           : null,
         Fe = re.valor,
         w = (z && z.horas && z.horas.ibov) || [],
-        H = Math.max(...w.map((N) => N.media), 0.01);
-      return `<div class="sw9"><div class="sw9hd"><div><div class="sw9brand">✦ Painel de mercado</div><div class="sw9sub">Sazonalidade, sentimento e relações entre mercados · amostra, período e limitações em cada número</div></div>
+        H = Math.max(...w.map((N) => N.media), 0.01),
+        rgNow = oe ? oe.regime : rg6 ? rg6.regime : null,
+        picoH = w.length ? w.reduce((a, b) => (b.media > a.media ? b : a), w[0]) : null;
+      try {
+        const snap = { b3: Fe != null ? Math.round(Fe) : null, b3Rot: re.rotulo || "", us: ie.valor != null ? Math.round(ie.valor) : null, usRot: ie.rotulo || "", cr: R.valor != null ? Math.round(R.valor) : null, crRot: R.rotulo || "", regime: rgNow, corr: X != null && isFinite(X) ? +Number(X).toFixed(2) : null, vol: $e != null && isFinite($e) ? +Number($e).toFixed(1) : null, picoH: picoH ? { h: picoH.h, media: +Number(picoH.media).toFixed(2) } : null, nRel: oe ? oe.rel.length : 0, ts: Date.now() };
+        window.__pulsoSnap = snap;
+        localStorage.setItem("diario:pulso:v1", JSON.stringify(snap));
+      } catch {}
+      const sntPrev = [Fe != null ? "B3 " + Math.round(Fe) : "", ie.valor != null ? "EUA " + Math.round(ie.valor) : "", R.valor != null ? "Cripto " + Math.round(R.valor) : ""].filter(Boolean).join(" · ");
+      return `<div class="sw9"><div class="sw9hd"><div><div class="sw9brand">⚡ Pulso do Mercado</div><div class="sw9sub">Regime, medo e ganância, sazonalidade e correlações · Brasil e EUA</div></div>
     <div class="sw9tabs">${[
       ["REL", "Relações"],
       ["HIST", "Biblioteca"],
@@ -15533,10 +15541,10 @@ Validação do app: atenção a ` +
     ]
       .map(([N, W]) => `<button data-sw="${N}">${W}</button>`)
       .join("")}</div></div>
-  <div class="sw9ks">${ze("SENTIMENTO B3", Fe == null ? "—" : Math.round(Fe), l(re.rotulo || ""), me(Fe), Ue((re.hist || []).map((N) => N.v)))}${ze("MEDO & GANÂNCIA EUA", ie.valor == null ? "—" : Math.round(ie.valor), l(ie.rotulo || ""), me(ie.valor))}${ze("CRIPTO", R.valor == null ? "—" : Math.round(R.valor), l(R.rotulo || ""), me(R.valor))}${(() => { const rg = oe ? oe.regime : rg6 ? rg6.regime : null; return ze("REGIME AGORA", rg || "—", oe ? oe.rel.length + " relações" : rg6 ? "S&P, EWZ, DXY, dólar e BTC hoje" : "", rg === "risk-off" ? "tr" : rg === "risk-on" ? "tg" : "am"); })()}${ze("CORRELAÇÃO IBOV × DÓLAR", X == null ? "—" : d(X, 2), "60 dias", X != null && X < -0.4 ? "am" : "")}${ze("VOLATILIDADE IBOV", $e == null ? "—" : d($e, 1) + "%", "20 dias, anualizada")}</div>
+  <div class="sw9ks">${ze("SENTIMENTO B3", Fe == null ? "—" : Math.round(Fe), l(re.rotulo || ""), me(Fe), Ue((re.hist || []).map((N) => N.v)))}${ze("MEDO & GANÂNCIA EUA", ie.valor == null ? "—" : Math.round(ie.valor), l(ie.rotulo || ""), me(ie.valor))}${ze("CRIPTO", R.valor == null ? "—" : Math.round(R.valor), l(R.rotulo || ""), me(R.valor))}${ze("REGIME AGORA", rgNow || "—", oe ? oe.rel.length + " relações" : rg6 ? "S&P, EWZ, DXY, dólar e BTC hoje" : "", rgNow === "risk-off" ? "tr" : rgNow === "risk-on" ? "tg" : "am")}${ze("CORRELAÇÃO IBOV × DÓLAR", X == null ? "—" : d(X, 2), "60 dias", X != null && X < -0.4 ? "am" : "")}${ze("VOLATILIDADE IBOV", $e == null ? "—" : d($e, 1) + "%", "20 dias, anualizada")}</div>
   <div class="sw9grid">
    <div class="sw9c sw9big"><div class="sw9t">IBOVESPA NO ANO × SAZONALIDADE <span>retorno acumulado</span></div>${Re(760, 260)}</div>
-   <div class="sw9c"><div class="sw9t">RELAÇÕES AGORA <span>regras + histórico</span></div>${
+   <div class="sw9c"><div class="sw9t">RELAÇÕES AGORA <span>${oe ? oe.rel.length + " ativas · " + (rgNow || "neutro") : "regras + histórico"}</span></div>${
      oe
        ? (oe.rel
            .slice(0, 4)
@@ -15551,17 +15559,17 @@ Validação do app: atenção a ` +
            : "")
        : '<div class="sw9load">Carregando…</div>'
    }<button class="sw9lk" data-sw="REL">abrir no terminal ›</button></div>
-   <div class="sw9sec" id="sw9snt"><div class="sw9t">MEDO E GANÂNCIA <span>B3 calculado pelo app · EUA · cripto (alternative.me)</span></div><div class="sw9full">${typeof vSent == "function" ? vSent("") : ""}</div></div>
-   <div class="sw9sec" id="sw9saz"><div class="sw9t">SAZONALIDADE <span>Ibovespa, dólar e setores desde 2000: fim de ano, eleições, mês a mês e Copom</span></div><div class="sw9full">${typeof vSaz == "function" ? vSaz("") : ""}</div>${(() => {
+   <div class="sw9sec" id="sw9snt"><div class="sw9t">MEDO E GANÂNCIA <span>${sntPrev || "B3 · EUA · cripto"}</span></div><div class="sw9full">${typeof vSent == "function" ? vSent("") : ""}</div></div>
+   <div class="sw9sec" id="sw9saz"><div class="sw9t">SAZONALIDADE <span>Ibov, dólar, setores e Copom desde 2000</span></div><div class="sw9full">${typeof vSaz == "function" ? vSaz("") : ""}</div>${(() => {
      const N = z && Xe("copom", 1),
        W = N && N.find((Te) => Te.k === "IBOV");
      return W && W.n
        ? `<div class="sw9r"><b>Copom recente: últimas ${W.n} reuniões (2023–2026)</b><em>Ibovespa no dia seguinte: média <span class="${p(W.media)}">${c(W.media)}</span> · mexe ${d(W.absEv, 2)}% contra ${d(W.absTodos, 2)}% num dia comum</em></div>`
        : "";
    })()}</div>
-   <div class="sw9c"><div class="sw9t">CORRELAÇÃO ENTRE MERCADOS <span>1 ano</span></div>${fe ? rt(fe) : '<div class="sw9load">Carregando…</div>'}<button class="sw9lk" data-sw="HIST">biblioteca histórica ›</button></div>
-   <div class="sw9c"><div class="sw9t">VOLATILIDADE POR HORÁRIO <span>Ibovespa, 60 dias</span></div>${w.length ? w.map((N) => `<div class="sw9h"><span>${String(N.h).padStart(2, "0")}h</span><i style="width:${(N.media / H) * 100}%"></i><b>${d(N.media, 2)}%</b></div>`).join("") : '<div class="sw9load">Carregando…</div>'}</div>
-   <div class="sw9c"><div class="sw9t">CENÁRIOS CONDICIONAIS <span>o que costuma acontecer</span></div><div class="sw9cbs">${Object.entries(
+   <div class="sw9c"><div class="sw9t">CORRELAÇÃO ENTRE MERCADOS <span>${X != null ? "Ibov×Dólar " + d(X, 2) + " · 1 ano" : "1 ano"}</span></div>${fe ? rt(fe) : '<div class="sw9load">Carregando…</div>'}<button class="sw9lk" data-sw="HIST">biblioteca histórica ›</button></div>
+   <div class="sw9c"><div class="sw9t">VOLATILIDADE POR HORÁRIO <span>${picoH ? "pico " + String(picoH.h).padStart(2, "0") + "h (" + d(picoH.media, 2) + "%)" : "Ibovespa, 60 dias"}</span></div>${w.length ? w.map((N) => `<div class="sw9h"><span>${String(N.h).padStart(2, "0")}h</span><i style="width:${(N.media / H) * 100}%"></i><b>${d(N.media, 2)}%</b></div>`).join("") : '<div class="sw9load">Carregando…</div>'}</div>
+   <div class="sw9c"><div class="sw9t">CENÁRIOS CONDICIONAIS <span>${Object.keys(vt).length} cenários históricos</span></div><div class="sw9cbs">${Object.entries(
      vt,
    )
      .map(

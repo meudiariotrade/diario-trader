@@ -10,7 +10,7 @@ test('Mercado: lista pronta, busca preservada, quatro abas e layouts de 320 a 14
  const p=await open(b,base),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.evaluate(fixture);
  const app=p.locator('#app:not(.v503-fantasma)');
  await expect(app.locator('.market-quotes .cqr')).toHaveCount(4); // WIN, WDO e referências Nikkei/DAX
- await expect(app.locator('nav.m403-primary-tabs button:visible')).toHaveText(['Cotações','Notícias','Agenda','Análises','Long & Short','Fluxo EWZ']);
+ await expect(app.locator('nav.m403-primary-tabs button:visible')).toHaveText(['Cotações','Notícias','Agenda','Pulso','Long & Short','Fluxo EWZ']);
  await expect(app.locator('#m550-destaque,.m408-workspace,.m405-dashboard,.m408-empty,.cq388-searchbar')).toHaveCount(0);
  await p.locator('[data-market-search]').fill('WIN');await expect(app.locator('.cqr')).toHaveCount(1);
  await p.evaluate(()=>{CQ.d.fut.itens[0].px=173600;cqPinta()});
@@ -27,7 +27,7 @@ test('Mercado: lista pronta, busca preservada, quatro abas e layouts de 320 a 14
   assert.ok(await p.locator('[data-cqr]').evaluate(el=>el.getBoundingClientRect().height>=40));
   await p.screenshot({path:'test-results/mercado-v585-'+width+'.png'});
  }
- await p.setViewportSize({width:390,height:844});await app.getByRole('button',{name:'Análises',exact:true}).click();
+ await p.setViewportSize({width:390,height:844});await app.getByRole('button',{name:'Pulso',exact:true}).click();
  await expect.poll(()=>p.evaluate(()=>MKT.tab)).toBe('lab');
  await expect(app.locator('.sw9tabs>button')).toHaveCount(4);
  for(const box of await app.locator('.sw9tabs>button').all())assert.ok(await box.evaluate(el=>el.getBoundingClientRect().right<=innerWidth));

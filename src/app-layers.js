@@ -25133,7 +25133,7 @@ try {
         mu: "Cotações e Panorama",
         nt: "Notícias e balanços",
         ag: "Agenda",
-        lab: "Análises",
+        lab: "Pulso",
         jr: "Jornal e Giro",
         pn: "Painel",
         giro: "Jornal e Giro",
@@ -25143,7 +25143,7 @@ try {
         ["cq", "Cotações"],
         ["nt", "Notícias"],
         ["ag", "Agenda"],
-        ["lab", "Análises"],
+        ["lab", "Pulso"],
         ["ls", "Long & Short"],
         ["fl", "Fluxo EWZ"], // v1144: fluxo de opções do EWZ como subaba do Mercado
       ],

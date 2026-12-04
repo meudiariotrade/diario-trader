@@ -8,7 +8,7 @@ test('Mercado: quatro abas estáveis, categorias e ordenação única',{timeout:
  const app=p.locator('#app:not(.v503-fantasma)');
  await p.evaluate(()=>{tab='mercado';render()});
  const tabs=app.locator('nav.m403-primary-tabs button:visible');
- await expect(tabs).toHaveText(['Cotações','Notícias','Agenda','Análises','Long & Short','Fluxo EWZ']);
+ await expect(tabs).toHaveText(['Cotações','Notícias','Agenda','Pulso','Long & Short','Fluxo EWZ']);
  await expect(app.locator('.market-categories button[data-cqa]')).toHaveCount(10);
  await expect(app.locator('[data-market-order]')).toHaveValue('lista');
  await app.locator('[data-market-order]').selectOption('alta');

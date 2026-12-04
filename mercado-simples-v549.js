@@ -15,7 +15,7 @@
   const PRINCIPAIS = new Set(['fav', 'fut', 'br', 'idx']);
   const ORDEM = [['lista', 'Ordem padrão'], ['alta', 'Maiores altas'], ['baixa', 'Maiores quedas']];
   const MAIS = [
-    ['lab', 'Análises', 'Medo e ganância, sazonalidade, correlação e cenários'],
+    ['lab', 'Pulso', 'Medo e ganância, sazonalidade, correlação e cenários'],
     ['jr', 'Jornal do dia', 'Resumo do pregão e giro de notícias'],
     ['ls', 'Long & Short', 'Pares de ações e acompanhamento'],
     ['radar', 'Movimentos, insiders e fluxo', 'Ações que se moveram forte e quem comprou ou vendeu'],

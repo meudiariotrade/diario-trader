@@ -491,7 +491,7 @@ ${linhaDoTempo()}
 </div>
 <div class="mtv-modos" role="tablist" aria-label="Seções de Notícias">${modos.map(([id, rot]) => `<button type="button" role="tab" aria-selected="${st.ntModo === id}" class="${st.ntModo === id ? 'on' : ''}" data-mtv-modo="${id}">${rot}</button>`).join('')}</div>
 ${ehFeed && st.pendNovas > 0 ? `<button type="button" class="mtv-novas-pill" data-mtv-aplicar-novas="1">↑ ${st.pendNovas} nova${st.pendNovas > 1 ? 's notícias' : ' notícia'} — tocar para atualizar</button>` : ''}
-${ehFeed && pulso ? `<div class="mtv-pulso" aria-label="Pulso da redação"><span class="g">▲ ${pulso.pos}%</span><span class="mut">● ${pulso.neu}%</span><span class="r">▼ ${pulso.neg}%</span>${vivoChips}<button type="button" class="mtv-s10-btn${st.sinteseOn ? ' on' : ''}" data-mtv-sintese="1">⚡ 10s</button></div>` : ''}
+${ehFeed && pulso ? `<div class="mtv-pulso" aria-label="Pulso da redação"><span class="g">▲ ${pulso.pos}%</span><span class="mut">● ${pulso.neu}%</span><span class="r">▼ ${pulso.neg}%</span>${vivoChips}${chipPulsoNoticias()}<button type="button" class="mtv-s10-btn${st.sinteseOn ? ' on' : ''}" data-mtv-sintese="1">⚡ 10s</button></div>` : ''}
 ${ehFeed ? sintese10sHtml(todos, dados, cart, pulso) : ''}
 ${ehFeed ? `<div class="mtv-strip">
   <button type="button" class="mtv-chip${st.ntBuscaOn || st.ntBusca ? ' on' : ''}" data-mtv-busca-tog="1" aria-label="Buscar">${SVG_LUPA}</button>
@@ -593,8 +593,16 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       }
       const slotMesa = wrap.querySelector('.mtv-mesaslot'), mesa = blocoMesa(4, 'Mais importantes agora');
       if (slotMesa.dataset.h !== mesa) { slotMesa.dataset.h = mesa; slotMesa.innerHTML = mesa; }
+      const phHtml = blocoPulsoHome();
+      let ph = doc.getElementById('mtv-pulso-home');
+      if (phHtml) {
+        if (!ph) { ph = doc.createElement('div'); ph.id = 'mtv-pulso-home'; }
+        if (ph.nextElementSibling !== wrap) wrap.before(ph);
+        if (ph.dataset.h !== phHtml) { ph.dataset.h = phHtml; ph.innerHTML = phHtml; }
+      } else ph?.remove();
       carrega(false);
     } else doc.getElementById('mtv-inicio')?.remove();
+    if (tabAtual() !== 'home') doc.getElementById('mtv-pulso-home')?.remove();
 
     // 2) Mercado > Notícias — Central Editorial Única (oculta a barra redundante .m406-section-switch via classe no body)
     const emNt = tabAtual() === 'mercado' && g(() => MKT.tab, '') === 'nt';
@@ -693,6 +701,33 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       doc.getElementById('mtv-agbar')?.remove();
       doc.getElementById('mtv-ag-extra')?.remove();
     }
+
+    // 4) Mercado > Pulso — Veredito 5s + ✦ IA + Alertas de Medo & Ganância (Mobile + Desktop)
+    const emPulso = tabAtual() === 'mercado' && ['lab', 'saz', 'se', 'sazus'].includes(g(() => MKT.tab, ''));
+    if (emPulso) {
+      const alvoP = app.querySelector('.sw9 > .sw9ks') || app.querySelector('.us-seasonality');
+      if (alvoP) {
+        let hero = doc.getElementById('mtv-pulso-hero');
+        if (!hero) { hero = doc.createElement('div'); hero.id = 'mtv-pulso-hero'; }
+        if (hero.nextElementSibling !== alvoP) alvoP.before(hero);
+        const hHtml = blocoPulsoHero();
+        if (hero.dataset.h !== hHtml) { hero.dataset.h = hHtml; hero.innerHTML = hHtml; }
+      }
+    } else {
+      doc.getElementById('mtv-pulso-hero')?.remove();
+    }
+
+    // 5) Alerta cross-tab de Medo/Ganância Extremos em Carteiras e Trades (zero ruído em dias normais)
+    const emCart = ['carteiras', 'trades', 'ops', 'swing', 'opc'].includes(tabAtual());
+    const xHtml = emCart ? blocoPulsoAlerta() : '';
+    let xBar = doc.getElementById('mtv-pulso-alerta');
+    if (xHtml) {
+      if (!xBar) { xBar = doc.createElement('div'); xBar.id = 'mtv-pulso-alerta'; }
+      if (xBar.parentElement !== app || app.firstElementChild !== xBar) app.prepend(xBar);
+      if (xBar.dataset.h !== xHtml) { xBar.dataset.h = xHtml; xBar.innerHTML = xHtml; }
+    } else {
+      xBar?.remove();
+    }
   }
 
   function blocoVencimentosB3() {
@@ -743,6 +778,127 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
 ${tabelaAno('2026')}${tabelaAno('2027')}
 <p class="sm mut" style="margin-top:8px">Fonte: B3 (já ajustado para feriados). Ações: 3ª sexta-feira · Ibovespa/WIN (meses pares): 4ª mais próxima do dia 15 · Dólar WDO: 1º dia útil.</p>
 </section>`;
+  }
+
+  /* ---------- v1260: Pulso do Mercado — Veredito, Alertas Medo & Ganância e links entre abas ---------- */
+  const PULSO_AL_KEY = 'diario:pulso:alertas';
+  const PULSO_X_KEY = 'diario:pulso:alerta-disp';
+  const pulsoAlertasOn = () => { try { return localStorage.getItem(PULSO_AL_KEY) !== '0'; } catch { return true; } };
+  const hojeBr = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const pulsoDispHoje = () => { try { return localStorage.getItem(PULSO_X_KEY) === hojeBr(); } catch { return false; } };
+
+  function lerPulso() {
+    let p = root.__pulsoSnap || null;
+    if (!p) {
+      try {
+        const raw = JSON.parse(localStorage.getItem('diario:pulso:v1') || 'null');
+        if (raw && raw.ts && Date.now() - raw.ts < 12 * 3600e3) p = raw;
+      } catch {}
+    }
+    const sv = g(() => root.SENT?.v, null);
+    if (sv) {
+      p = Object.assign({}, p || {}, {
+        b3: p?.b3 ?? (sv.br?.valor != null ? Math.round(sv.br.valor) : null),
+        us: p?.us ?? (sv.us?.valor != null ? Math.round(sv.us.valor) : null),
+        cr: p?.cr ?? (sv.cr?.valor != null ? Math.round(sv.cr.valor) : null),
+      });
+    }
+    return p;
+  }
+
+  function analisarPulso(p) {
+    if (!p) return null;
+    const extremos = [];
+    const chk = (nome, v) => {
+      if (v == null || !isFinite(v)) return;
+      if (v <= 25) extremos.push({ nome, v, tipo: 'medo', cls: 'r', rot: `Medo Extremo (${nome} ${v})`, dica: 'zona histórica de exaustão vendedora — evite vender no fundo e reduza alavancagem' });
+      else if (v >= 75) extremos.push({ nome, v, tipo: 'ganancia', cls: 'am', rot: `Ganância Extrema (${nome} ${v})`, dica: 'euforia elevada — proteja lucro com parciais e evite perseguir rompimentos esticados' });
+    };
+    chk('B3', p.b3); chk('EUA', p.us); chk('Cripto', p.cr);
+    const temMedo = extremos.some(x => x.tipo === 'medo');
+    const temGan = extremos.some(x => x.tipo === 'ganancia');
+    const rg = p.regime || 'neutro';
+    const volAlta = p.vol != null && p.vol >= 22;
+    let badge = 'Neutro · Seletivo', cls = 'am', postura = 'Sem direção extrema — priorize setups A+, respeite os horários de maior liquidez e evite overtrading.';
+    if (rg === 'risk-off' || temMedo) {
+      badge = temMedo ? 'Medo Extremo · Defensivo' : 'Risk-Off · Defensivo';
+      cls = 'r';
+      postura = volAlta
+        ? 'Aversão a risco com volatilidade alta — reduza o tamanho de mão, use stops objetivos e atenção a repiques violentos.'
+        : 'Fluxo global defensivo — prefira operações seletivas, mão controlada e proteção de capital.';
+    } else if (temGan) {
+      badge = 'Ganância Extrema · Cautela';
+      cls = 'am';
+      postura = 'Mercado esticado em euforia — favoreça realização parcial, trailing stop e evite entradas atrasadas.';
+    } else if (rg === 'risk-on') {
+      badge = 'Risk-On · Construtivo';
+      cls = 'g';
+      postura = 'Apetite a risco alinhado — cenário favorável a continuidade de tendência e rompimentos com volume.';
+    }
+    return { extremos, badge, cls, postura, rg };
+  }
+
+  function chipPulsoNoticias() {
+    const p = lerPulso(), an = analisarPulso(p);
+    if (!p || !an) return '<button type="button" class="mtv-pchip" data-mtv-ir-pulso="1">⚡ Pulso</button>';
+    const ext = an.extremos[0];
+    if (ext) return `<button type="button" class="mtv-pchip ${ext.cls}" data-mtv-ir-pulso="1" title="Abrir Mercado → Pulso">⚠ ${esc(ext.nome)} ${ext.v}</button>`;
+    const lbl = p.b3 != null ? `⚡ Pulso · B3 ${p.b3}` : `⚡ ${an.rg}`;
+    return `<button type="button" class="mtv-pchip" data-mtv-ir-pulso="1" title="Abrir Mercado → Pulso">${esc(lbl)}</button>`;
+  }
+
+  function blocoPulsoHero() {
+    const p = lerPulso(), an = analisarPulso(p);
+    const alOn = pulsoAlertasOn();
+    const bdg = an ? `<span class="mtv-pbdg ${an.cls}">${esc(an.badge)}</span>` : '<span class="mtv-pbdg am">Carregando</span>';
+    const txt = an ? an.postura : 'Consolidando Sentimento B3, Medo & Ganância EUA, Cripto e Regime global…';
+    const alertasHtml = alOn && an?.extremos?.length
+      ? an.extremos.map(x => `<div class="mtv-palerta ${x.cls}"><b>⚠ Alerta · ${esc(x.rot)}</b><span>${esc(x.dica)}</span></div>`).join('')
+      : '';
+    return `<section class="mtv-phero" aria-label="Veredito do Pulso">
+<div class="mtv-phero-top">
+  <div class="mtv-phero-l">
+    <div class="mtv-phero-hd"><b>⚡ Veredito do Pulso</b>${bdg}</div>
+    <p class="mtv-phero-txt">${esc(txt)}</p>
+  </div>
+  <div class="mtv-phero-acts">
+    <button type="button" class="mtv-eia" data-mtv-pulso-ia="1" title="Pedir plano operacional à Áurea com os números do Pulso">✦ IA</button>
+    <button type="button" class="mtv-pbtn${alOn ? ' on' : ''}" data-mtv-pulso-alerta-tog="1" title="Alertar quando B3, EUA ou Cripto cruzarem ≤25 ou ≥75">${alOn ? '🔔 Alertas ON' : '🔕 Alertas OFF'}</button>
+  </div>
+</div>
+${alertasHtml}
+<div class="mtv-plinks"><span>Ir para</span><button type="button" class="mtv-plink" data-mtv-ir-mkt="nt">Notícias</button><button type="button" class="mtv-plink" data-mtv-ir-mkt="ag">Agenda</button><button type="button" class="mtv-plink" data-mtv-ir-mkt="ls">Long &amp; Short</button></div>
+</section>`;
+  }
+
+  function blocoPulsoHome() {
+    const p = lerPulso(), an = analisarPulso(p);
+    if (!p || !an) {
+      return `<button type="button" class="mtv-phome" data-mtv-ir-pulso="1"><span class="mtv-phome-l"><b>⚡ Pulso do Mercado</b><span class="mut">Regime · Medo &amp; Ganância · Sazonalidade</span></span><span class="mtv-phome-r">Abrir ›</span></button>`;
+    }
+    const ext = an.extremos[0];
+    const metas = [
+      p.b3 != null ? `B3 ${p.b3}` : '',
+      p.us != null ? `EUA ${p.us}` : '',
+      p.vol != null ? `Vol ${String(p.vol).replace('.', ',')}%` : '',
+    ].filter(Boolean).join(' · ');
+    return `<button type="button" class="mtv-phome${ext ? ' is-ext' : ''}" data-mtv-ir-pulso="1"><span class="mtv-phome-l"><b>⚡ Pulso</b><span class="mtv-pbdg ${an.cls}">${esc(ext ? ext.rot : an.rg)}</span>${metas ? `<span class="mut">${esc(metas)}</span>` : ''}</span><span class="mtv-phome-r">Abrir ›</span></button>`;
+  }
+
+  function blocoPulsoAlerta() {
+    if (!pulsoAlertasOn() || pulsoDispHoje()) return '';
+    const p = lerPulso(), an = analisarPulso(p);
+    const ext = an?.extremos?.[0];
+    if (!ext) return '';
+    return `<div class="mtv-pxbar ${ext.cls}" role="status"><button type="button" class="mtv-pxbar-go" data-mtv-ir-pulso="1">⚠ Pulso em <b>${esc(ext.rot)}</b> — revisar gestão de risco e ver cenários ›</button><button type="button" class="mtv-pxbar-x" data-mtv-pulso-alerta-x="1" aria-label="Dispensar alerta hoje">✕</button></div>`;
+  }
+
+  function irParaPulso() {
+    try {
+      if (typeof MKT !== 'undefined') MKT.tab = 'lab';
+      if (typeof irPara === 'function') irPara('mercado');
+      else { root.tab = 'mercado'; if (typeof render === 'function') render(); }
+    } catch {}
   }
 
   /* ---------- ações operacionais das notícias ---------- */
@@ -881,6 +1037,35 @@ ${tabelaAno('2026')}${tabelaAno('2027')}
     if (e.target.closest?.('[data-mtv-rf]')) { e.preventDefault(); carrega(true); pinta(); return; }
     if (e.target.closest?.('[data-mtv-audio]')) { e.preventDefault(); narrarBoletim(); return; }
 
+    if (e.target.closest?.('[data-mtv-ir-pulso]')) { e.preventDefault(); irParaPulso(); return; }
+    const irm = e.target.closest?.('[data-mtv-ir-mkt]');
+    if (irm) {
+      e.preventDefault();
+      try {
+        if (typeof MKT !== 'undefined') MKT.tab = irm.dataset.mtvIrMkt;
+        if (typeof irPara === 'function') irPara('mercado');
+        else { root.tab = 'mercado'; if (typeof render === 'function') render(); }
+      } catch {}
+      return;
+    }
+    if (e.target.closest?.('[data-mtv-pulso-alerta-tog]')) {
+      e.preventDefault();
+      try { localStorage.setItem(PULSO_AL_KEY, pulsoAlertasOn() ? '0' : '1'); } catch {}
+      pinta(); return;
+    }
+    if (e.target.closest?.('[data-mtv-pulso-alerta-x]')) {
+      e.preventDefault();
+      try { localStorage.setItem(PULSO_X_KEY, hojeBr()); } catch {}
+      pinta(); return;
+    }
+    if (e.target.closest?.('[data-mtv-pulso-ia]')) {
+      e.preventDefault();
+      const p = lerPulso(), an = analisarPulso(p);
+      const det = p ? `Sentimento B3: ${p.b3 ?? '—'} · Medo & Ganância EUA: ${p.us ?? '—'} · Cripto: ${p.cr ?? '—'} · Regime: ${p.regime || 'neutro'} · Correlação Ibov×Dólar (60d): ${p.corr ?? '—'} · Vol Ibov 20d: ${p.vol != null ? p.vol + '%' : '—'}${an?.extremos?.length ? ' · Alertas: ' + an.extremos.map(x => x.rot).join(', ') : ''}.` : 'Dados atuais do Pulso do Mercado.';
+      abrirNaAurea({ titulo: `Pulso do Mercado hoje (${an?.badge || 'Regime'})`, ia: { resumo: det + ' Monte um plano operacional prático (gestão de risco, tamanho de mão e viés em WIN, WDO, DI e ações).' } });
+      return;
+    }
+
     const di = e.target.closest?.('[data-mtv-diario]');
     if (di) { e.preventDefault(); salvarNoDiario((st.mesa?.itens || []).find(x => x.id === di.dataset.mtvDiario)); return; }
     const tk = e.target.closest?.('[data-mtv-tk]');
@@ -905,5 +1090,5 @@ ${tabelaAno('2026')}${tabelaAno('2027')}
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', aoRender, { once: true }); else aoRender();
 
   const irAgendaModo = m => { if (['econ', 'balancos', 'venc'].includes(m)) { st.agModo = m; pinta(); } };
-  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1257', pinta, irAgendaModo, contextoAoVivo, extrairYoutubeId, gerarEdicaoJornal, estado: () => ({ itens: st.mesa?.itens?.length || 0, canal: st.canal, corte: st.corte, dock: st.dock, salvos: st.salvos.length }), _surpresa: surpresa, _card: card, CANAIS });
+  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1260', pinta, irAgendaModo, irParaPulso, contextoAoVivo, extrairYoutubeId, gerarEdicaoJornal, estado: () => ({ itens: st.mesa?.itens?.length || 0, canal: st.canal, corte: st.corte, dock: st.dock, salvos: st.salvos.length }), _surpresa: surpresa, _card: card, CANAIS });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
