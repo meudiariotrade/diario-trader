@@ -25,7 +25,7 @@ test('ticker de notícia abre a ficha; ficha expõe confluenciaDe e temPar',()=>
  assert.match(R('src/intelligence/etapa1.js'),/if\(w\.DiarioFicha\?\.abrir\)w\.DiarioFicha\.abrir\(value\)/);
  const f=R('src/shared/ficha-ativo.js');
  assert.match(f,/async function confluenciaDe\(tk,sig\)/);
- assert.match(f,/confluenciaDe,temPar:/);
+ assert.match(f,/confluenciaDe,[^}]*temPar:/);
 });
 
 test('script registrado no index e no service worker; botão Foco some sem ativo',()=>{

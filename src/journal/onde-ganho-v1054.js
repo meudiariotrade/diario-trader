@@ -19,6 +19,7 @@
     if (/^\d{4}-\d{2}-\d{2}$/.test(t.d || '')) out.push(['Dia', DIAS[new Date(t.d + 'T12:00:00Z').getUTCDay()]]);
     if (t.at && t.at !== '?') out.push(['Ativo', t.at]);
     if (typeof t.ok === 'boolean') out.push(['Regras', t.ok ? 'Seguiu as regras' : 'Quebrou as regras']);
+    if (t.cm) out.push(['Mercado', t.cm === 'a favor' ? 'Com confirmação entre mercados' : 'Sem confirmação entre mercados']);
     return out;
   }
 
@@ -51,6 +52,29 @@
       '<em class="' + (g.v >= 0 ? 'g' : 'r') + '">' + brl(g.v) + '</em></li>';
   }
 
+  /* v1270 — Confirmação entre mercados na entrada: a favor × sem. Só trades com contexto gravado na hora. */
+  function confirmacao(registros) {
+    var com = { n: 0, v: 0, g: 0, rs: [] }, sem = { n: 0, v: 0, g: 0, rs: [] };
+    (Array.isArray(registros) ? registros : []).forEach(function (t) {
+      if (!t || !t.cm || !isFinite(t.v)) return;
+      var g = t.cm === 'a favor' ? com : sem;
+      g.n++; g.v += +t.v; if (+t.v > 0) g.g++; if (t.r != null && isFinite(t.r)) g.rs.push(+t.r);
+    });
+    return { com: com, sem: sem };
+  }
+  function confHtml(registros) {
+    var c = confirmacao(registros);
+    if (!c.com.n && !c.sem.n) return '';
+    var col = function (nome, g) {
+      if (!g.n) return '<div><h3>' + esc(nome) + '</h3><p class="og-vazio">Nenhum trade ainda.</p></div>';
+      var r = g.rs.length ? (g.rs.reduce(function (a, b) { return a + b; }, 0) / g.rs.length).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'R' : '—';
+      return '<div><h3>' + esc(nome) + '</h3><ol><li><b>' + g.n + ' trades</b><small>' + Math.round(g.g / g.n * 100) + '% de acerto · R médio ' + r + '</small><em class="' + (g.v >= 0 ? 'g' : 'r') + '">' + brl(g.v) + '</em></li></ol></div>';
+    };
+    var n = Math.min(c.com.n, c.sem.n);
+    return '<div class="og-conf"><h3>Confirmação entre mercados na entrada</h3><div class="og-cols">' + col('Com confirmação a favor', c.com) + col('Sem confirmação', c.sem) + '</div>' +
+      '<p class="og-nota">' + (n < 10 ? 'Amostra pequena (' + c.com.n + ' × ' + c.sem.n + ' trades): ainda não dá para concluir. ' : '') +
+      'Contexto gravado na hora em que a operação foi registrada (suporte confirmado para compra; resistência confirmada para venda). Trades sem contexto ficam de fora.</p></div>';
+  }
   function html(registros) {
     var a = analisar(registros);
     if (a.total < MIN) return '';
@@ -58,8 +82,8 @@
     return '<section class="v4-card og1054" aria-label="Onde você ganha e onde perde">' +
       '<header><h2>Onde você ganha e onde perde</h2><small>' + a.total + ' trades no período · grupos com ' + MIN + '+ trades</small></header>' +
       '<div class="og-cols"><div><h3 class="g">Onde você ganha</h3><ol>' + (a.ganha.map(linha).join('') || vazio) + '</ol></div>' +
-      '<div><h3 class="r">Onde você perde</h3><ol>' + (a.perde.map(linha).join('') || vazio) + '</ol></div></div></section>';
+      '<div><h3 class="r">Onde você perde</h3><ol>' + (a.perde.map(linha).join('') || vazio) + '</ol></div></div>' + confHtml(registros) + '</section>';
   }
 
-  window.DiarioOndeGanho = Object.freeze({ analisar: analisar, html: html, minimo: MIN, versao: 1054 });
+  window.DiarioOndeGanho = Object.freeze({ analisar: analisar, html: html, confirmacao: confirmacao, minimo: MIN, versao: 1270 });
 })();

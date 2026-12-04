@@ -60972,6 +60972,8 @@ function dshRegistro(t) {
     emo: t.emo2 || "",
     ok: t.rules === "s",
     err: t.err && t.err !== "Nenhum" ? t.err : "",
+    /* v1270: contexto de mercado gravado na entrada (confluência a favor do lado da operação?) */
+    cm: t.ctxMercado && t.ctxMercado.sinal ? ((t.side === "V" ? t.ctxMercado.sinal === "resistencia_confirmada" : t.ctxMercado.sinal === "suporte_confirmado") ? "a favor" : "sem") : null,
   };
 }
 function dshTodas() {
