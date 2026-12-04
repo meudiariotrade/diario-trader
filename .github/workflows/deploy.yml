@@ -94,8 +94,8 @@ jobs:
           path: _site
   # Worker v762 publicado diretamente via Cloudflare; o deploy do PWA
   # depende de OHLCV real e não de secrets ausentes no GitHub.
-  # Testes extensos rodam em paralelo e não atrasam a entrega do PWA.
-  # Resultado visível independentemente do deploy; build/check permanecem obrigatórios.
+  # A suíte completa bloqueia a publicação: se falhar, nada é publicado.
+  # O deploy depende de validate e quality verdes.
   quality:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
@@ -111,7 +111,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Preparar bundles para testes integrados
         run: npm run build
-      - name: Testes integrados (paralelos à publicação)
+      - name: Testes integrados (suíte completa — bloqueia a publicação)
         run: npm test
   verify-edge:
     runs-on: ubuntu-24.04
@@ -128,7 +128,7 @@ jobs:
         run: node scripts/verify-tecnico-edge.cjs
   deploy:
     if: github.event_name != 'pull_request'
-    needs: [validate]
+    needs: [validate, quality]
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
