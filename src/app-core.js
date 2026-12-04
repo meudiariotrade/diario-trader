@@ -68055,24 +68055,18 @@ try {
     }
   };
 }
-{
-  const e = vOpCart;
-  vOpCart = function () {
-    const t = e.apply(this, arguments);
-    let a = "";
-    try {
-      a = vencHtml();
-    } catch {}
-    return t.replace(
-      /(<h1>Carteira de op\xe7\xf5es<\/h1><div class="sm mut"[^>]*>[^<]*<\/div>|<h1>Carteira de op\xe7\xf5es<\/h1>)/,
-      "$1" + a,
-    );
-  };
-}
+/* v1257: calendário de vencimentos B3 migrado de Desempenho > Opções para Mercado > Agenda > Vencimentos B3 */
 BUSCA.push([
   "Vencimentos de opções",
-  "vencimento calendário opções b3 exercício",
-  () => modVai("op", "cart"),
+  "vencimento calendário opções b3 exercício win wdo",
+  () => {
+    try {
+      if (typeof MKT !== "undefined") MKT.tab = "ag";
+      window.DiarioMesaTV?.irAgendaModo?.("venc");
+      if (typeof irPara === "function") irPara("mercado");
+      else if (typeof render === "function") { tab = "mercado"; render(); }
+    } catch { modVai("op", "cart"); }
+  },
 ]);
 const AV_GRP = {
     tr: "dts",

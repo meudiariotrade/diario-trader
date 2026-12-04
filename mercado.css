@@ -125,6 +125,29 @@ html:root body #app#app .mtv-s10-btn{margin-left:auto!important;min-height:26px!
 html:root body #app#app .mtv-s10-btn.on{background:rgba(251,191,36,.24)!important;color:#FFF!important}
 html:root body #app#app .mtv-sintese{margin:6px 0 8px!important;padding:10px 12px!important;border-radius:12px!important;background:rgba(251,191,36,.06)!important;border:1px solid rgba(251,191,36,.32)!important;display:grid;gap:5px;font:500 12.5px/1.42 system-ui;color:#E2E8F0}
 html:root body #app#app .mtv-sintese b{color:#FBBF24}
+/* v1257: Placar de Surpresas e Vencimentos B3 2026–2027 na Agenda (CLAUDE.md §1, §2, §7) */
+html:root body #app#app .mtv-ag-surp{margin:0 0 10px!important;padding:12px!important;border-radius:14px!important;background:rgba(255,255,255,.035)!important;border:1px solid rgba(148,163,184,.18)!important}
+html:root body #app#app .mtv-ag-surp-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+html:root body #app#app .mtv-ag-surp-hd b{font:700 13.5px system-ui;color:#F8FAFC}
+html:root body #app#app .mtv-ag-surp-hd span{font:500 11.5px system-ui;color:#64748B}
+html:root body #app#app .mtv-ag-surp-ls{display:grid;gap:6px}
+html:root body #app#app .mtv-ag-surp-it{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:rgba(15,23,42,.55);border:1px solid rgba(148,163,184,.14);font:500 12.5px system-ui;font-variant-numeric:tabular-nums}
+html:root body #app#app .mtv-ag-surp-l{min-width:0;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+html:root body #app#app .mtv-vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+@media (min-width:720px){html:root body #app#app .mtv-vgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+html:root body #app#app .mtv-vkpi{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(148,163,184,.18);display:flex;flex-direction:column;gap:2px;font-variant-numeric:tabular-nums}
+html:root body #app#app .mtv-vkpi span{font:600 11px system-ui;color:#94A3B8;text-transform:uppercase;letter-spacing:.04em}
+html:root body #app#app .mtv-vkpi b{font:700 18px system-ui;color:#FFFFFF}
+html:root body #app#app .mtv-vkpi em{font:600 11.5px system-ui;font-style:normal}
+html:root body #app#app .mtv-vano{margin-top:12px}
+html:root body #app#app .mtv-vano h4{margin:0 0 6px;font:700 13px system-ui;color:#FBBF24;letter-spacing:.03em}
+html:root body #app#app .mtv-vtab{width:100%;border-collapse:collapse;font:500 13px system-ui;font-variant-numeric:tabular-nums}
+html:root body #app#app .mtv-vtab th,html:root body #app#app .mtv-vtab td{padding:7px 6px;border-bottom:1px solid rgba(148,163,184,.14);text-align:right;white-space:nowrap}
+html:root body #app#app .mtv-vtab th:first-child,html:root body #app#app .mtv-vtab td:first-child{text-align:left;color:#E2E8F0;font-weight:600}
+html:root body #app#app .mtv-vtab th{font-size:11px;color:#64748B;text-transform:uppercase;letter-spacing:.04em}
+html:root body #app#app .mtv-vtab tr.is-pas{opacity:.42}
+html:root body #app#app .mtv-win{display:inline-block;padding:1px 5px;border-radius:5px;background:rgba(251,191,36,.16);color:#FBBF24;font:700 10px system-ui;font-style:normal;margin-left:3px}
+
 
 
 

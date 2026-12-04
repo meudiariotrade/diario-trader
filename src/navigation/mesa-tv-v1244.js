@@ -623,7 +623,7 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       doc.getElementById('mtv-nt')?.remove();
     }
 
-    // 3) Mercado > Agenda — sub-abas [📅 Agenda Econômica | 📊 Balanços da B3] ancoradas direto após o menu primário de Mercado
+    // 3) Mercado > Agenda — sub-abas [📅 Econômica | 📊 Balanços da B3 | 📆 Vencimentos B3] (preservando 100% o layout nativo da Agenda Econômica)
     if (tabAtual() === 'mercado' && g(() => MKT.tab, '') === 'ag') {
       const mktWrap = app.querySelector('.dt395-native-mercado') || app.querySelector('.v4-page') || app;
       const head = mktWrap.querySelector(':scope > .m403-section-header') || mktWrap.querySelector('nav.m403-primary-tabs');
@@ -631,31 +631,116 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       const parent = head.parentElement;
       let bar = doc.getElementById('mtv-agbar');
       if (!bar) { bar = doc.createElement('div'); bar.id = 'mtv-agbar'; bar.className = 'mtv-agbar'; }
-      let hostBal = doc.getElementById('mtv-ag-bal');
-      if (!hostBal) { hostBal = doc.createElement('div'); hostBal.id = 'mtv-ag-bal'; }
+      let hostExtra = doc.getElementById('mtv-ag-extra');
+      if (!hostExtra) { hostExtra = doc.createElement('div'); hostExtra.id = 'mtv-ag-extra'; }
       if (head.nextElementSibling !== bar) head.after(bar);
-      if (bar.nextElementSibling !== hostBal) bar.after(hostBal);
-      const bHtml = `<div class="mtv-modos" role="tablist" aria-label="Seções da Agenda"><button type="button" role="tab" aria-selected="${st.agModo === 'econ'}" class="${st.agModo === 'econ' ? 'on' : ''}" data-mtv-ag="econ">📅 Agenda Econômica</button><button type="button" role="tab" aria-selected="${st.agModo === 'balancos'}" class="${st.agModo === 'balancos' ? 'on' : ''}" data-mtv-ag="balancos">📊 Balanços da B3</button></div>`;
+      if (bar.nextElementSibling !== hostExtra) bar.after(hostExtra);
+
+      const agAbas = [['econ', '📅 Econômica'], ['balancos', '📊 Balanços B3'], ['venc', '📆 Vencimentos B3']];
+      const bHtml = `<div class="mtv-modos" role="tablist" aria-label="Seções da Agenda">${agAbas.map(([id, rot]) => `<button type="button" role="tab" aria-selected="${st.agModo === id}" class="${st.agModo === id ? 'on' : ''}" data-mtv-ag="${id}">${rot}</button>`).join('')}</div>`;
       if (bar.dataset.h !== bHtml) { bar.dataset.h = bHtml; bar.innerHTML = bHtml; }
-      const showBal = st.agModo === 'balancos';
+
+      const showEcon = st.agModo === 'econ';
       let afterHost = false;
       for (const ch of [...parent.children]) {
-        if (ch === hostBal) { afterHost = true; continue; }
+        if (ch === hostExtra) { afterHost = true; continue; }
         if (!afterHost) continue;
-        ch.style.display = showBal ? 'none' : '';
+        ch.style.display = showEcon ? '' : 'none';
       }
-      hostBal.hidden = !showBal;
-      if (showBal) {
-        if (!hostBal.dataset.ok || !hostBal.innerHTML.trim()) {
-          hostBal.dataset.ok = '1';
-          try { hostBal.innerHTML = typeof balHtml === 'function' ? balHtml() : '<div class="card"><p class="sm mut">Calendário de balanços indisponível.</p></div>'; } catch {}
+
+      if (showEcon) {
+        // Placar compacto de Surpresas divulgadas (com ✦ IA) acima do layout nativo da Agenda Econômica
+        const divul = dadosHoje().slice(0, 4);
+        const sHtml = divul.length
+          ? `<div class="mtv-ag-surp"><div class="mtv-ag-surp-hd"><b>Placar de surpresas</b><span>divulgados hoje</span></div><div class="mtv-ag-surp-ls">${divul.map((e, i) => {
+              const s = surpresa(e);
+              return `<div class="mtv-ag-surp-it"><div class="mtv-ag-surp-l"><span class="mtv-pais">${esc(e.p)}</span> <b>${esc(e.t)}</b> <span class="num">${esc(e.atual)}</span>${e.proj ? ` <span class="sm mut">proj. ${esc(e.proj)}</span>` : ''}${s ? ` <span class="mtv-rc ${s.dif > 0 ? 'g' : s.dif < 0 ? 'r' : ''}">${esc(s.txt)}</span>` : ''}</div><button type="button" class="mtv-eia" data-mtv-ag-ia="${i}" aria-label="Analisar indicador com Áurea">✦ IA</button></div>`;
+            }).join('')}</div></div>`
+          : '';
+        hostExtra.hidden = !sHtml;
+        if (hostExtra.dataset.h !== sHtml) { hostExtra.dataset.h = sHtml; hostExtra.innerHTML = sHtml; }
+        carrega(false);
+      } else if (st.agModo === 'balancos') {
+        hostExtra.hidden = false;
+        const cart = meusAtivos();
+        const cb = root.DiarioConsensoBtc?.dados?.() || null;
+        const meusBals = [];
+        if (cart.size && cb) {
+          for (const tk of cart) {
+            const it = cb.consenso_br?.[tk] || cb.consenso_us?.[tk];
+            if (it && (it.proxBalanco || it.epsSurpresaPct != null)) meusBals.push({ tk, prox: it.proxBalanco, eps: it.epsSurpresaPct, up: it.upsidePct });
+          }
+        }
+        const radarCartHtml = meusBals.length
+          ? `<div class="mtv-ag-surp"><div class="mtv-ag-surp-hd"><b>🛡 Balanços da sua Carteira Real</b><span>Consenso &amp; EPS</span></div><div class="mtv-ag-surp-ls">${meusBals.slice(0, 8).map(x => `<div class="mtv-ag-surp-it"><div class="mtv-ag-surp-l"><b class="mtv-mtk g">${esc(x.tk)}</b>${x.prox ? ` <span class="sm mut">próx. ${esc(x.prox.slice(5).split('-').reverse().join('/'))}</span>` : ''}${x.eps != null ? ` <span class="mtv-rc ${x.eps >= 0 ? 'g' : 'r'}">EPS ${x.eps >= 0 ? '+' : ''}${Number(x.eps).toFixed(1).replace('.', ',')}%</span>` : ''}${x.up != null ? ` <span class="mtv-rc ${x.up >= 0 ? 'g' : 'r'}">Alvo ${x.up >= 0 ? '+' : ''}${Number(x.up).toFixed(0)}%</span>` : ''}</div><button type="button" class="mtv-eia" data-mtv-tk="${esc(x.tk)}">Abrir</button></div>`).join('')}</div></div>`
+          : '';
+        const bKey = 'bal|' + meusBals.length;
+        if (hostExtra.dataset.h !== bKey || !hostExtra.querySelector('#balbox')) {
+          hostExtra.dataset.h = bKey;
+          let htmlBal = '<div class="card"><p class="sm mut">Calendário de balanços indisponível.</p></div>';
+          try { if (typeof balHtml === 'function') htmlBal = balHtml(); } catch {}
+          hostExtra.innerHTML = radarCartHtml + htmlBal;
           try { if (typeof balCarrega === 'function') balCarrega(); } catch {}
         }
+      } else if (st.agModo === 'venc') {
+        hostExtra.hidden = false;
+        const vHtml = blocoVencimentosB3();
+        if (hostExtra.dataset.h !== vHtml) { hostExtra.dataset.h = vHtml; hostExtra.innerHTML = vHtml; }
       }
     } else {
       doc.getElementById('mtv-agbar')?.remove();
-      doc.getElementById('mtv-ag-bal')?.remove();
+      doc.getElementById('mtv-ag-extra')?.remove();
     }
+  }
+
+  function blocoVencimentosB3() {
+    const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    const fmtD = d => (d && d.length >= 10 ? d.slice(8, 10) + '/' + d.slice(5, 7) : '—');
+    const diffD = d => Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(hoje + 'T12:00:00Z')) / 864e5);
+    const acoes = g(() => VENC.acoes, []);
+    const ibov = g(() => VENC.ibov, []);
+    const proxA = acoes.find(d => d >= hoje);
+    const proxI = ibov.find(d => d >= hoje);
+    const proxWin = ibov.find(d => d >= hoje && (+d.slice(5, 7) % 2 === 0));
+    const dolFn = root.VencB3?.dolar;
+    const proxWdo = (() => {
+      if (!dolFn) return null;
+      const y = +hoje.slice(0, 4), m = +hoje.slice(5, 7);
+      for (let i = 0; i < 3; i++) {
+        const dt = new Date(Date.UTC(y, m - 1 + i, 1));
+        const ym = dt.toISOString().slice(0, 7);
+        const d = dolFn(ym);
+        if (d && d >= hoje) return d;
+      }
+      return null;
+    })();
+    const kpi = (rot, d) => {
+      if (!d) return '';
+      const r = diffD(d);
+      const cls = r <= 1 ? 'r' : r <= 5 ? 'am' : 'mut';
+      const lbl = r === 0 ? 'hoje' : r === 1 ? 'amanhã' : `em ${r}d`;
+      return `<div class="mtv-vkpi"><span>${rot}</span><b>${fmtD(d)}</b><em class="${cls}">${lbl}</em></div>`;
+    };
+    const tabelaAno = ano => {
+      const aL = acoes.filter(d => d.startsWith(ano));
+      const iL = ibov.filter(d => d.startsWith(ano));
+      if (!aL.length) return '';
+      return `<div class="mtv-vano"><h4>Calendário B3 · ${ano}</h4><table class="mtv-vtab"><thead><tr><th>Mês</th><th>Opções Ações</th><th>Opções Ibov</th><th>Dólar WDO</th></tr></thead><tbody>${aL.map((s, idx) => {
+        const r = iL[idx] || '';
+        const ym = s.slice(0, 7);
+        const wd = dolFn ? dolFn(ym) : '';
+        const par = r && (+r.slice(5, 7) % 2 === 0);
+        const pas = s < hoje && (!r || r < hoje);
+        return `<tr${pas ? ' class="is-pas"' : ''}><td>${MESES[+s.slice(5, 7) - 1]}</td><td>${fmtD(s)}</td><td>${fmtD(r)}${par ? ' <i class="mtv-win">WIN</i>' : ''}</td><td>${fmtD(wd)}</td></tr>`;
+      }).join('')}</tbody></table></div>`;
+    };
+    return `<section class="card mtv-venc-card">
+<div class="mtv-hd1"><div class="mtv-hd1-t"><b>📆 Vencimentos Oficiais B3</b><span>2026–2027</span></div></div>
+<div class="mtv-vgrid">${kpi('Opções Ações', proxA)}${kpi('Opções Ibov', proxI)}${kpi('Índice WIN', proxWin)}${kpi('Dólar WDO', proxWdo)}</div>
+${tabelaAno('2026')}${tabelaAno('2027')}
+<p class="sm mut" style="margin-top:8px">Fonte: B3 (já ajustado para feriados). Ações: 3ª sexta-feira · Ibovespa/WIN (meses pares): 4ª mais próxima do dia 15 · Dólar WDO: 1º dia útil.</p>
+</section>`;
   }
 
   /* ---------- ações operacionais das notícias ---------- */
@@ -766,6 +851,13 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
     if (modo) { e.preventDefault(); st.ntModo = modo.dataset.mtvModo; pinta(); return; }
     const agm = e.target.closest?.('[data-mtv-ag]');
     if (agm) { e.preventDefault(); st.agModo = agm.dataset.mtvAg; pinta(); return; }
+    const agia = e.target.closest?.('[data-mtv-ag-ia]');
+    if (agia) {
+      e.preventDefault();
+      const ev = dadosHoje()[Number(agia.dataset.mtvAgIa)];
+      if (ev) abrirNaAurea({ titulo: `${ev.p || ''} ${ev.t}: divulgado ${ev.atual}${ev.proj ? ' (projeção ' + ev.proj + ')' : ''}${ev.ant ? ' · anterior ' + ev.ant : ''}`, ia: { resumo: 'Indicador econômico divulgado hoje na Agenda.' } });
+      return;
+    }
     const drv = e.target.closest?.('[data-mtv-drv]');
     if (drv) { e.preventDefault(); st.ntDriver = st.ntDriver === drv.dataset.mtvDrv ? '' : drv.dataset.mtvDrv; pinta(); return; }
     const flt = e.target.closest?.('[data-mtv-flt]');
@@ -810,5 +902,6 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
   root.addEventListener?.('diario:render', aoRender);
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', aoRender, { once: true }); else aoRender();
 
-  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1250', pinta, contextoAoVivo, extrairYoutubeId, gerarEdicaoJornal, estado: () => ({ itens: st.mesa?.itens?.length || 0, canal: st.canal, corte: st.corte, dock: st.dock, salvos: st.salvos.length }), _surpresa: surpresa, _card: card, CANAIS });
+  const irAgendaModo = m => { if (['econ', 'balancos', 'venc'].includes(m)) { st.agModo = m; pinta(); } };
+  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1257', pinta, irAgendaModo, contextoAoVivo, extrairYoutubeId, gerarEdicaoJornal, estado: () => ({ itens: st.mesa?.itens?.length || 0, canal: st.canal, corte: st.corte, dock: st.dock, salvos: st.salvos.length }), _surpresa: surpresa, _card: card, CANAIS });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
