@@ -18,6 +18,6 @@ test('exportação PowerPoint mantém texto nativo e gráfico em imagem',()=>{
 test('PDF, PPTX e card de gráfico usam o exportador novo, sem nova dependência remota',()=>{
  const app=fs.readFileSync('src/studies/central-pratica.js','utf8'),exp=fs.readFileSync('src/studies/exportacoes-editoriais.js','utf8');
  assert.match(app,/editorial\.canvas\(pg,m,k,d\)/);
- assert.match(app,/editorial\.pptxPaginas/);assert.match(app,/cardGrafico\(m,graficos\[0\],d\)/);
+ assert.match(app,/editorial\.pptxPaginas/);assert.match(app,/DiarioExportacoesEditoriais\.cardGrafico\(m,g,d,/,'card do gráfico pelo exportador novo (assinatura com formato e estilo desde a v1172)');
  assert.doesNotMatch(exp,/\bfetch\s*\(|supabase/i);
 });

@@ -65,3 +65,13 @@ test('IA da mesa recebe glossário do mercado e proíbe frase genérica',()=>{
  assert.match(m,/payroll\/nonfarm payrolls = relatório oficial de emprego dos EUA/);assert.match(m,/nunca "pagamento de salários"/);
  assert.match(m,/Nunca escreva frases genéricas/);
 });
+test('§10.4: TV/mesa decoram a tela de forma síncrona (sem setTimeout/rAF/observer)',()=>{
+ const c=fs.readFileSync('src/navigation/mesa-tv-v1244.js','utf8');
+ assert.doesNotMatch(c,/requestAnimationFrame|MutationObserver|setTimeout\(pinta|setTimeout\(depois/);
+ assert.match(c,/TraderUI\?\.onRender\?\.\('mesa-tv-v1244', aoRender\)/);assert.match(c,/addEventListener\('diario:render', aoRender\)/);
+});
+test('egress: grade de opções lida no máximo a cada 15 min pelo aviso',()=>{
+ const n=fs.readFileSync('supabase/functions/notificar/index.ts','utf8');
+ assert.match(n,/if \(util && agora >= 615 && agora <= 1020 && agora % 15 < 5\) \{/);
+ assert.match(n,/from\('opcoes_grade'\)\.select\('user_id,ativo,spot,series'\)\.in\('user_id', ids\)\.gte\('updated_at'/,'só grade recente');
+});

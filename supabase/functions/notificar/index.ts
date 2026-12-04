@@ -1282,6 +1282,8 @@ async function tick() {
   let { data: subs, error: eSubs } = await (await db()).from('push_subs').select('id,sub,prefs,user_id');
   if (eSubs && /user_id/.test(eSubs.message || '')) ({ data: subs } = await (await db()).from('push_subs').select('id,sub,prefs'));
   if (!subs || !subs.length) return { enviados: 0 };
+  // v1245: cotações do Profit são lidas por usuário (a ponte nova grava na Cloudflare, por dono).
+  const uidsCotV1245 = [...new Set(subs.map((s: any) => s.user_id).filter(Boolean))] as string[];
   let evs: Ev[] = [];
   try { evs = await eventos(); } catch (_) { /* segue só com os checklists */ }
   let n = reenviados;
@@ -1290,7 +1292,7 @@ async function tick() {
   let cot: Record<string, number> | null = null;
   if (subs.some((s: any) => Array.isArray(s.prefs?.abertos) && s.prefs.abertos.length)) {
     cot = {};
-    const { data } = await (await db()).from('cotacoes').select('ticker,ult,updated_at').gte('updated_at', new Date(Date.now() - 5 * 60_000).toISOString());
+    const { data } = await (await db()).from('cotacoes').select('ticker,ult,updated_at').in('user_id', uidsCotV1245).gte('updated_at', new Date(Date.now() - 5 * 60_000).toISOString());
     for (const r of data || []) if (+r.ult > 0) cot[String(r.ticker).toUpperCase()] = +r.ult;
   }
   // trades de olho: preço do Profit; sem ele, Yahoo com atraso (só em dia útil, das 9h50 às 18h10)
@@ -1299,7 +1301,7 @@ async function tick() {
   if (olhoTk.length) {
     if (!cot) {
       cot = {};
-      const { data } = await (await db()).from('cotacoes').select('ticker,ult,updated_at').gte('updated_at', new Date(Date.now() - 5 * 60_000).toISOString());
+      const { data } = await (await db()).from('cotacoes').select('ticker,ult,updated_at').in('user_id', uidsCotV1245).gte('updated_at', new Date(Date.now() - 5 * 60_000).toISOString());
       for (const r of data || []) if (+r.ult > 0) cot[String(r.ticker).toUpperCase()] = +r.ult;
     }
     for (const k of olhoTk) if (cot[k]) pxOlho[k] = cot[k];
@@ -1316,7 +1318,7 @@ async function tick() {
     } catch { /* sem TradingView: tenta no próximo minuto */ }
     if (!cot) {
       cot = {};
-      const { data } = await (await db()).from('cotacoes').select('ticker,ult,updated_at').gte('updated_at', new Date(Date.now() - 5 * 60_000).toISOString());
+      const { data } = await (await db()).from('cotacoes').select('ticker,ult,updated_at').in('user_id', uidsCotV1245).gte('updated_at', new Date(Date.now() - 5 * 60_000).toISOString());
       for (const r of data || []) if (+r.ult > 0) cot[String(r.ticker).toUpperCase()] = +r.ult;
     }
   }
@@ -1384,9 +1386,11 @@ async function tick() {
   }
   // grade de opções (tabela opcoes_grade) de quem pediu alertas de IV ou de preço
   let grade: Record<string, any[]> | null = null;
-  if (util && agora >= 615 && agora <= 1020) {
+  // v1245: a grade (dezenas de KB por usuário) é lida no máximo a cada 15 min e só se atualizada nos últimos 30 min.
+  // A ponte nova grava a grade na Cloudflare (D1); a tabela antiga no Supabase parou em 02/12, então a consulta volta vazia.
+  if (util && agora >= 615 && agora <= 1020 && agora % 15 < 5) {
     const ids = [...new Set(subs.filter((x: any) => { const q = limpaPrefs(x.prefs); return x.user_id && q.on.opc && (q.opa.length || Object.keys(q.ivh).length); }).map((x: any) => x.user_id))];
-    if (ids.length) { const { data, error } = await (await db()).from('opcoes_grade').select('user_id,ativo,spot,series').in('user_id', ids); if (!error && data) { grade = {}; for (const r of data) (grade[r.user_id] ??= []).push(r); } }
+    if (ids.length) { const { data, error } = await (await db()).from('opcoes_grade').select('user_id,ativo,spot,series').in('user_id', ids).gte('updated_at', new Date(Date.now() - 30 * 60_000).toISOString()); if (!error && data) { grade = {}; for (const r of data) (grade[r.user_id] ??= []).push(r); } }
   }
   // opções abertas: preço do subjacente (Profit; sem ele, Yahoo com atraso) para o risco de exercício
   const opcTk: string[] = util && agora >= 600 && agora <= 1020 ? [...new Set<string>(subs.flatMap((x: any) => { const q = limpaPrefs(x.prefs); return q.on.opc ? q.opc.filter((o) => o.ven && o.sub).map((o) => o.sub) : []; }))] : [];
@@ -1394,7 +1398,7 @@ async function tick() {
   if (opcTk.length) {
     if (!cot) {
       cot = {};
-      const { data } = await (await db()).from('cotacoes').select('ticker,ult,updated_at').gte('updated_at', new Date(Date.now() - 5 * 60_000).toISOString());
+      const { data } = await (await db()).from('cotacoes').select('ticker,ult,updated_at').in('user_id', uidsCotV1245).gte('updated_at', new Date(Date.now() - 5 * 60_000).toISOString());
       for (const r of data || []) if (+r.ult > 0) cot[String(r.ticker).toUpperCase()] = +r.ult;
     }
     for (const k of opcTk) if (cot[k]) pxOpc[k] = cot[k];
@@ -1422,7 +1426,7 @@ async function tick() {
         if (r.ok) for (const x of (await r.json())?.data || []) if ((x?.d || []).some((t: unknown) => typeof t === 'number' && hmDia(new Date(t * 1000).toISOString()) === dia)) resHoje.add(String(x.s).split(':').pop()!);
       } catch { /* sem a data do resultado */ }
     }
-    if (!cot) { cot = {}; const { data } = await (await db()).from('cotacoes').select('ticker,ult,updated_at').gte('updated_at', new Date(Date.now() - 5 * 60_000).toISOString()); for (const r of data || []) if (+r.ult > 0) cot[String(r.ticker).toUpperCase()] = +r.ult; }
+    if (!cot) { cot = {}; const { data } = await (await db()).from('cotacoes').select('ticker,ult,updated_at').in('user_id', uidsCotV1245).gte('updated_at', new Date(Date.now() - 5 * 60_000).toISOString()); for (const r of data || []) if (+r.ult > 0) cot[String(r.ticker).toUpperCase()] = +r.ult; }
     await Promise.all(tks.map(async (tk) => {
       try {
         const sym = /^[A-Z]{4}\d{1,2}$/.test(tk) ? tk + '.SA' : tk === 'IBOV' ? '^BVSP' : tk;
@@ -1477,7 +1481,7 @@ async function tick() {
   const ultPonte: Record<string, number> = {};
   if (util && agora >= 605 && agora <= 1075 && subs.some((x: any) => x.user_id && limpaPrefs(x.prefs).dqp)) {
     try {
-      const { data } = await (await db()).from('cotacoes').select('user_id,updated_at').gte('updated_at', new Date(Date.now() - 60 * 60_000).toISOString());
+      const { data } = await (await db()).from('cotacoes').select('user_id,updated_at').in('user_id', uidsCotV1245).gte('updated_at', new Date(Date.now() - 60 * 60_000).toISOString());
       for (const r of data || []) { const t = Date.parse(r.updated_at); if (r.user_id && t > (ultPonte[r.user_id] || 0)) ultPonte[r.user_id] = t; }
     } catch { /* sem a tabela */ }
   }
