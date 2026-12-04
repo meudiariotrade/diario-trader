@@ -522,6 +522,32 @@ function analyzeCrossMarket({local,adr,fatores=[],ticker='',adrTicker='',fatorNo
 }
 /* v1266 — Estado de suporte de um único ativo (para a ficha do ativo), mesmo critério da confirmação entre mercados. */
 function resumoSuporte(candles,ticker=''){const c=normCandles(candles);if(c.length<60)return {ticker,valido:false};return resumoEstado(c,estadosSuporte(c),ticker)}
+/* v1267 — Suporte e resistência do mesmo ativo (resistência = mesmo critério aplicado à série espelhada). */
+function espelhar(c){return c.map(x=>({t:x.t,o:-x.o,h:-x.l,l:-x.h,c:-x.c,v:x.v}))}
+function resumoNiveis(candles,ticker=''){
+ const c=normCandles(candles);if(c.length<60)return {ticker,valido:false,barras:c.length};
+ const i=c.length-1,eS=estadosSuporte(c),m=espelhar(c),eR=estadosSuporte(m);
+ const s=eS[i]||{},r=eR[i]||{},atr=s.atr??r.atr??null;
+ return {ticker,valido:true,barras:c.length,preco:R(c[i].c,4),data:dia(c[i].t),t:c[i].t,atr:atr!=null?R(atr,4):null,ret20Pct:R(ret(c,i,20),2),
+  suporte:s.nivel!=null?{nivel:R(s.nivel,4),testes:s.testes,distAtr:R(s.distAtr,2),perto:!!s.emSuporte}:null,
+  resistencia:r.nivel!=null?{nivel:R(-r.nivel,4),testes:r.testes,distAtr:R(r.distAtr,2),perto:!!r.emSuporte}:null};
+}
+/* Stop técnico e tamanho da posição pelo risco (código calcula; a tela só mostra).
+ * Compra: stop = suporte − 0,5 ATR (sem suporte: preço − 1,5 ATR). Venda: espelhado na resistência. */
+function planoPosicao({niveis,lado='compra',risco,valorPonto=1,lote=1}={}){
+ const n=niveis;if(!n?.valido||!(n.atr>0))return {valido:false,motivo:'Sem ATR calculável (histórico curto).'};
+ const px=n.preco,atr=n.atr,compra=lado!=='venda';
+ const base=compra?n.suporte:n.resistencia,lado1=base&&(compra?base.nivel<px+0.25*atr:base.nivel>px-0.25*atr),longe=lado1&&Math.abs(px-base.nivel)/atr>3,ok=lado1&&!longe;
+ const stop0=ok?(compra?base.nivel-0.5*atr:base.nivel+0.5*atr):(compra?px-1.5*atr:px+1.5*atr);
+ /* Nunca a menos de 0,5 ATR do preço (preço já em cima/abaixo do nível). */
+ const stop=compra?Math.min(stop0,px-0.5*atr):Math.max(stop0,px+0.5*atr);
+ const alvoN=compra?n.resistencia:n.suporte,alvoOk=alvoN&&(compra?alvoN.nivel>px:alvoN.nivel<px);
+ const dist=Math.abs(px-stop),porUnid=dist*valorPonto;
+ const brut=risco>0&&porUnid>0?risco/porUnid:0,unid=lote>0?Math.floor(brut/lote+1e-9)*lote:0;
+ return {valido:true,lado:compra?'compra':'venda',entrada:px,stop:R(stop,4),criterioStop:ok?(compra?'suporte':'resistência')+' '+(compra?'−':'+')+' 0,5 ATR':(compra?'preço − 1,5 ATR':'preço + 1,5 ATR')+(longe?' ('+(compra?'suporte':'resistência')+' a mais de 3 ATR)':' (sem '+(compra?'suporte':'resistência')+' com 2+ toques)'),
+  distancia:R(dist,4),distAtr:R(dist/atr,2),riscoPorUnidade:R(porUnid,2),unidades:R(unid,4),riscoReal:R(unid*porUnid,2),
+  alvo:alvoOk?alvoN.nivel:null,rr:alvoOk&&dist>0?R(Math.abs(alvoN.nivel-px)/dist,2):null};
+}
 const dataBr=iso=>/^\d{4}-\d{2}-\d{2}$/.test(String(iso))?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):String(iso||'');
 function renderCrossMarketHtml(x){
  if(!x)return '';
@@ -550,7 +576,7 @@ const api=Object.freeze({
  analyzeFundamentalEvidence,stressTestFundamental,analyzeFiiEvidence,analyzeEtfEvidence,
  stressTestPortfolio,analyzeMacroSurprise,analyzeOperationalEvidence,
  analyzeTechnicalAsset,buildEvidenceBrief,renderEvidenceHtml,getAssetMemory,
- PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte
+ PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.DiarioEvidenciasEngine=api;
