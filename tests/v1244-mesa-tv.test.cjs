@@ -32,3 +32,19 @@ test('TV no Início: sem polling, PC toca mudo, celular só ao tocar, sai ao tro
  assert.match(s,/else doc\.getElementById\('mtv-inicio'\)\?\.remove\(\);/);
  assert.match(s,/Date\.now\(\) - st\.em < \(st\.mesa \? 120000 : 60000\)/,'falha não vira laço de tentativas');
 });
+test('E2: reação medida em 15/60 min com percentil dos últimos 5 pregões; nunca afirma causa',async()=>{
+ const {medirReacao,percentil15,retorno}=await import('../cloudflare/diario-noticias/mesa-v1244.mjs');
+ const t0=Date.parse('2026-12-04T12:30:00Z'),v=[];let px=100;
+ for(let i=0;i<300;i++){const t=t0-200*300000+i*300000;px*=(i===201?1.004:1+Math.sin(i)*0.0005);v.push([t,px])}
+ const r=medirReacao({ibov:v},t0,t0+70*60000);
+ assert.ok(r.ativos.ibov.r15>0.3&&r.forte);assert.match(r.texto,/não prova que a notícia foi a causa/);assert.match(r.texto,/DI sem fonte intradiária aberta/);
+ assert.equal(medirReacao({ibov:v},t0,t0+5*60000),null,'antes de 15 min não mede');
+ assert.equal(percentil15(v.slice(0,10),0.5),null,'amostra pequena não gera percentil');
+ assert.equal(retorno([],t0,15),null);
+});
+test('E4/E5: aviso de reação forte, linha do tempo e jornais alimentados pela mesa',()=>{
+ const n=fs.readFileSync('supabase/functions/notificar/noticias-urgentes.ts','utf8'),c=fs.readFileSync('src/navigation/mesa-tv-v1244.js','utf8'),a=fs.readFileSync('supabase/functions/analise/index.ts','utf8');
+ assert.match(n,/Reação forte do mercado: /);assert.match(n,/it\.reacao\?\.forte/);
+ assert.match(c,/function linhaDoTempo\(/);assert.match(c,/Mesma janela não prova causa/);
+ assert.match(a,/const mesa = await jrMesa\(desde\)/);assert.match(a,/v1\/mesa\?min=55/);
+});
