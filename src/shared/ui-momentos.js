@@ -20,10 +20,11 @@
     '.uim-toast.on{opacity:1}',
     '@media (min-width:761px){.uim-toast{bottom:24px}}',
     /* 2 — números rolando */
-    '.uim-odw{display:inline-flex;align-items:flex-end;white-space:pre;font:inherit;color:inherit}',
-    '.uim-od{display:inline-block;height:1.2em;line-height:1.2em;overflow:hidden;vertical-align:bottom}',
-    '.uim-ods{display:flex;flex-direction:column;transition:transform .6s cubic-bezier(.2,.8,.2,1)}',
-    '.uim-ods>i{font-style:normal;height:1.2em;line-height:1.2em}',
+    /* v1265: blindado contra estilos de rótulo da tela (ex.: ".ui-kpi span{display:block}") — a coluna 0–9 nunca pode aparecer inteira. */
+    '.uim-odw,b .uim-odw,[data-odo] .uim-odw{display:inline-flex!important;align-items:flex-end;white-space:pre;font:inherit;color:inherit;margin:0!important;padding:0!important}',
+    '.uim-odw .uim-od{display:inline-block!important;height:1.2em!important;line-height:1.2em!important;overflow:hidden!important;vertical-align:bottom;margin:0!important;padding:0!important;font:inherit;color:inherit}',
+    '.uim-odw .uim-ods{display:flex!important;flex-direction:column!important;margin:0!important;padding:0!important;font:inherit;color:inherit;transition:transform .6s cubic-bezier(.2,.8,.2,1)}',
+    '.uim-odw .uim-ods>i{display:block!important;font-style:normal;height:1.2em!important;line-height:1.2em!important}',
     '.ui-kpi>b,[data-odo]{font-variant-numeric:tabular-nums}',
     /* 3 — checklist riscando */
     '.gchk input[type=checkbox]+span{background:linear-gradient(currentColor,currentColor) 0 58%/0 1px no-repeat;transition:background-size .35s ease,color .2s}',

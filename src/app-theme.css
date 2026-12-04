@@ -3408,7 +3408,8 @@ html[data-v427-tema=claro] .ui-card{background:var(--dt-s1);border-color:var(--d
 .ui-sub{background:var(--ui-sub);border-radius:4px;padding:12px}
 .ui-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
 .ui-kpi{background:var(--ui-card);border:1px solid var(--ui-card-line);border-radius:6px;padding:14px 16px;min-width:0}
-.ui-kpi span{display:block;font-size:12px;color:var(--ui-label);margin:0 0 6px}
+/* v1265: só o rótulo (filho direto); antes pegava também as colunas de dígitos dos números rolando e mostrava "0123456789" no card. */
+.ui-kpi>span{display:block;font-size:12px;color:var(--ui-label);margin:0 0 6px}
 .ui-kpi b{display:block;font-size:22px;font-weight:650;color:var(--ui-num);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ui-kpi small{display:block;margin-top:4px;font-size:12px;color:var(--ui-text-2);font-variant-numeric:tabular-nums}
 .ui-kpi .ui-g,.ui-g{color:var(--ui-gain)}.ui-kpi .ui-r,.ui-r{color:var(--ui-loss)}
