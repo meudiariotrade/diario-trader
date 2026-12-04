@@ -45,7 +45,8 @@ export function notaEvento(e, agora = Date.now()) {
 }
 
 // Sem título e sem resumo = texto não veio; tenta de novo (até 3 vezes por notícia).
-function semIA(item) { return !item.ia || (!item.ia.titulo_pt && !item.ia.resumo && (item.ia.tentativas || 0) < 3); }
+const PROMPT_V = 2; // muda quando as instruções da IA mudam: textos antigos são reescritos
+function semIA(item) { if (!item.ia || item.ia.v !== PROMPT_V) return true; return !item.ia.titulo_pt && !item.ia.resumo && (item.ia.tentativas || 0) < 3; }
 /** A Workers AI devolve o texto em formatos diferentes conforme o modelo/versão: string, objeto já em JSON ou no padrão OpenAI. */
 export function lerJsonIA(r) {
   const cand = [r?.response, r?.result?.response, r?.choices?.[0]?.message?.content, r?.result?.choices?.[0]?.message?.content, r];
@@ -59,7 +60,9 @@ export function lerJsonIA(r) {
 async function interpretar(env, item) {
   if (!env.AI || typeof env.AI.run !== 'function') return null;
   const fontes = item.fontes.slice(0, 4).map(f => '- ' + (f.nome || '') + ': ' + (f.titulo || item.titulo)).join('\n');
-  const sistema = 'Você é editor de uma mesa de notícias de mercado brasileira. Escreva em português do Brasil, frases curtas, sem adjetivos vagos e sem inventar números. Use só o que está no título e nas fontes. Se algo não estiver nas fontes, não afirme. Responda apenas JSON válido.';
+  const sistema = 'Você é editor de uma mesa de notícias de mercado brasileira. Escreva em português do Brasil, frases curtas, sem adjetivos vagos e sem inventar números. Use só o que está no título e nas fontes. Se algo não estiver nas fontes, não afirme. Responda apenas JSON válido.\n' +
+    'Glossário obrigatório: payroll/nonfarm payrolls = relatório oficial de emprego dos EUA (vagas criadas fora do setor agrícola), nunca "pagamento de salários"; CAGED = saldo de empregos formais do Brasil; Copom/Selic = juros do Banco Central do Brasil; FOMC/Fed funds = juros do Fed; CPI = inflação ao consumidor dos EUA; IPCA = inflação oficial do Brasil; DI = juros futuros brasileiros; Treasuries/yields = juros dos títulos do Tesouro americano; WIN = minicontrato de Ibovespa; WDO = minicontrato de dólar; fato relevante = comunicado obrigatório de empresa à CVM.\n' +
+    'Em "porque", explique o canal concreto (ex.: emprego fraco nos EUA reduz a chance de alta de juros do Fed, o que costuma enfraquecer o dólar contra moedas como o real). Nunca escreva frases genéricas como "isso importa para quem opera" ou "afeta a rentabilidade dos investimentos".';
   const pedido = 'Notícia: ' + item.titulo + '\nTema: ' + (item.tema || '-') + '\nAtivos citados: ' + (item.ativos.join(', ') || '-') + '\nFontes:\n' + fontes +
     '\n\nDevolva JSON: {"titulo_pt":"título em português (até 110 caracteres)","resumo":"o que aconteceu, até 2 frases","porque":"por que importa para quem opera índice, dólar, juros ou ações brasileiras, até 2 frases, sem prever direção","acompanhar":"o que observar a seguir, 1 frase curta ou vazio"}';
   let timer;
@@ -146,8 +149,8 @@ export async function mesaCronV1244(env, snap, agora = Date.now()) {
   for (const it of itens) {
     if (feitas >= MAX_IA_POR_RODADA) break;
     if (it.nota < CORTE_IA || !semIA(it)) continue;
-    const tent = (it.ia?.tentativas || 0) + 1;
-    feitas++; it.ia = { ...(await interpretar(env, it) || { titulo_pt: null, falhou: true, em: new Date(agora).toISOString() }), tentativas: tent };
+    const tent = it.ia?.v === PROMPT_V ? (it.ia?.tentativas || 0) + 1 : 1;
+    feitas++; it.ia = { ...(await interpretar(env, it) || { titulo_pt: null, falhou: true, em: new Date(agora).toISOString() }), tentativas: tent, v: PROMPT_V };
   }
   const saida = { versao: 1244, corte_push: CORTE_PUSH, atualizadoEm: new Date(agora).toISOString(), regras: REGRAS.map(r => ({ peso: r.p, motivo: r.motivo })), itens: itens.slice(0, MAX_ITENS) };
   await env.NEWS_CACHE.put(MESA_KV, JSON.stringify(saida), { expirationTtl: 3 * 86400 });
