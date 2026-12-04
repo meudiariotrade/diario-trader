@@ -90,3 +90,18 @@ html:root body #app#app .dt395-native-mercado #v518-mov .v518-it{border:0!import
 /* v595: folga à direita na barra de categorias de Cotações (o último item não parece cortado na borda) */
 html:root body #app#app .market-quotes .market-categories{padding-right:16px!important;scroll-padding-inline-end:16px}
 html:root body #app#app .market-quotes .market-categories::after{content:"";flex:0 0 12px;width:12px}
+/* v1252: Central de Notícias limpa (sem barra duplicada m406) + conformidade CLAUDE.md (§3, §7, §10.4) */
+html:root body.mtv-nt-active #app#app .m406-section-switch,
+html:root body.mtv-nt-active #app#app .m406-content-host{display:none!important}
+html:root body #app#app .mtv-hd1{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;gap:6px 8px!important;margin-bottom:6px!important}
+html:root body #app#app .mtv-hd1-t{display:inline-flex!important;align-items:baseline!important;gap:6px!important;flex:0 0 auto!important;white-space:nowrap!important}
+html:root body #app#app .mtv-hd1-t b,
+html:root body #app#app .mtv-hd1-t span{display:inline!important;white-space:nowrap!important;width:auto!important;flex:0 0 auto!important}
+html:root body #app#app .mtv-tools{display:inline-flex!important;gap:6px!important;align-items:center!important;flex:0 0 auto!important}
+html:root body #app#app .mtv-ic,
+html:root body #app#app .mtv-corte{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:4px!important;min-height:36px!important;height:36px!important;padding:0 10px!important;width:auto!important;min-width:0!important;white-space:nowrap!important;font-size:12.5px!important}
+html:root body #app#app .mtv-modos,
+html:root body #app#app .mtv-strip{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y!important;overscroll-behavior-x:contain!important;scrollbar-width:none;gap:6px!important}
+html:root body #app#app .mtv-busca{font-size:16px!important;min-height:40px!important}
+html:root body #app#app .mtv-agbar{display:block!important;margin:0 0 10px!important}
+

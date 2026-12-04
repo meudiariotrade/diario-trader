@@ -545,29 +545,26 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       doc.getElementById('mtv-nt')?.remove();
     }
 
-    // 3) Mercado > Agenda — sub-abas [📅 Agenda Econômica | 📊 Balanços da B3] LOGO ABAIXO das abas de Mercado
+    // 3) Mercado > Agenda — sub-abas [📅 Agenda Econômica | 📊 Balanços da B3] ancoradas direto após o menu primário de Mercado
     if (tabAtual() === 'mercado' && g(() => MKT.tab, '') === 'ag') {
-      const agCard = app.querySelector('#agbox, #mkcal')?.closest('.card, .v4-card') || app.querySelector('.dt395-native-mercado .card, .v4-page .card');
-      const anchor = doc.getElementById('dt962-ag-cd') || agCard;
-      if (!anchor || !anchor.parentElement) return;
-      const parent = anchor.parentElement;
+      const mktWrap = app.querySelector('.dt395-native-mercado') || app.querySelector('.v4-page') || app;
+      const head = mktWrap.querySelector(':scope > .m403-section-header') || mktWrap.querySelector('nav.m403-primary-tabs');
+      if (!head || !head.parentElement) return;
+      const parent = head.parentElement;
       let bar = doc.getElementById('mtv-agbar');
       if (!bar) { bar = doc.createElement('div'); bar.id = 'mtv-agbar'; bar.className = 'mtv-agbar'; }
       let hostBal = doc.getElementById('mtv-ag-bal');
       if (!hostBal) { hostBal = doc.createElement('div'); hostBal.id = 'mtv-ag-bal'; }
-      if (bar.nextElementSibling !== hostBal || hostBal.nextElementSibling !== anchor) {
-        anchor.before(bar);
-        bar.after(hostBal);
-      }
+      if (head.nextElementSibling !== bar) head.after(bar);
+      if (bar.nextElementSibling !== hostBal) bar.after(hostBal);
       const bHtml = `<div class="mtv-modos" role="tablist" aria-label="Seções da Agenda"><button type="button" role="tab" aria-selected="${st.agModo === 'econ'}" class="${st.agModo === 'econ' ? 'on' : ''}" data-mtv-ag="econ">📅 Agenda Econômica</button><button type="button" role="tab" aria-selected="${st.agModo === 'balancos'}" class="${st.agModo === 'balancos' ? 'on' : ''}" data-mtv-ag="balancos">📊 Balanços da B3</button></div>`;
       if (bar.dataset.h !== bHtml) { bar.dataset.h = bHtml; bar.innerHTML = bHtml; }
       const showBal = st.agModo === 'balancos';
-      const agCd = doc.getElementById('dt962-ag-cd');
-      if (agCd) agCd.style.display = showBal ? 'none' : '';
-      if (agCard) agCard.style.display = showBal ? 'none' : '';
+      let afterHost = false;
       for (const ch of [...parent.children]) {
-        if (ch === bar || ch === hostBal || ch === agCd || ch === agCard) continue;
-        if (ch.matches?.('.card, .v4-card') && !ch.querySelector('[data-mk="tab"]')) ch.style.display = showBal ? 'none' : '';
+        if (ch === hostBal) { afterHost = true; continue; }
+        if (!afterHost) continue;
+        ch.style.display = showBal ? 'none' : '';
       }
       hostBal.hidden = !showBal;
       if (showBal) {
