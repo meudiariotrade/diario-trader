@@ -628,6 +628,13 @@
     const mktAnchor=main.querySelector('.v827-eua')||main.querySelector('.v4-iacard');
     let si=home.querySelector('#i835-sinais');const sh=sinaisHtml();
     if(sh){if(!si){si=document.createElement('section');si.id='i835-sinais';si.className='ui-card i833-card';(mktAnchor?mktAnchor.after(si):main.append(si));}if(si.innerHTML!==sh)si.innerHTML=sh;}else si?.remove();
+    /* v1269 — Confluência nos seus ativos (carteira + futuros operados): mesmo cálculo da ficha, cache de 6 h no aparelho. */
+    const CI=w.DiarioConfluenciaInicio;
+    if(CI){
+      let cf=home.querySelector('#i1269-conf');const ch=CI.html();
+      if(ch){if(!cf){cf=document.createElement('section');cf.id='i1269-conf';cf.className='ui-card i833-card';(si||mktAnchor)?(si||mktAnchor).after(cf):main.prepend(cf);}if(cf.innerHTML!==ch)cf.innerHTML=ch;}else cf?.remove();
+      CI.atualizar(()=>{if(state.route==='home'){const a=document.getElementById('app');if(a)cardsInicio(a);}});
+    }
     /* Bloco de Notícias: Fatos priorizados sempre DEPOIS dos blocos de mercado/movimentos */
     const newsAnchor=main.querySelector('#v520-fa')||main.querySelector('#v519-ins')||main.querySelector('#v518-mov')||si||mktAnchor;
     let f=home.querySelector('#i833-fatos');const fh=fatosHtml();
@@ -1549,7 +1556,9 @@
     const tick=event.target.closest('[data-intel-ticker]');
     if(tick){
       const value=safeTicker(tick.dataset.intelTicker);
-      if(value)w.DiarioInteligencia?.selectAsset(value,state.route);
+      if(value){w.DiarioInteligencia?.selectAsset(value,state.route);
+        /* v1269: ticker de notícia abre a ficha única do ativo (preço, técnico, entre mercados, posição). */
+        if(w.DiarioFicha?.abrir)w.DiarioFicha.abrir(value);}
       return;
     }
     if(event.target.closest('[data-intel-push]')){

@@ -108,6 +108,19 @@ async function confFut(sig){
   box.innerHTML=EV.renderConfluenciaHtml(r);
  }catch(e){if(!sig.aborted)box.innerHTML='<p class="fa-mut">'+E(String(e?.message||e).slice(0,120))+'</p>'}
 }
+/* v1269 — confluência de um ativo sem abrir a ficha (para o alerta do Início). Mesmo motor e mesmas fontes. */
+async function confluenciaDe(tk,sig){
+ const t=norm(tk),fk=futDe(t),EV=w.DiarioEvidenciasEngine;
+ if(fk){
+  const F=FUT[fk],C=CONF[fk];if(!C||!EV?.analyzeConfluencia)return null;
+  const ld=a=>pubCandles(a,'1d',sig).then(v=>v.candles).catch(()=>null);
+  const [al,pr,...fs]=await Promise.all([ld(F.ativo),ld(C.par),...C.fat.map(f=>ld(f[0]))]);
+  if(!al||!pr)return null;
+  return EV.analyzeConfluencia({alvo:al,par:pr,ticker:fk,parTicker:C.par,parNome:C.parNome,parInverso:!!C.inv,fatores:C.fat.map((f,i)=>({ticker:f[0],candles:fs[i],inverso:!!f[1]})).filter(f=>f.candles)});
+ }
+ const x=await tecnico(t,sig);
+ return x?.cross?.valido?x.cross:x?.conf?.valido?x.conf:null;
+}
 function futDe(tk){const t=String(tk||'').toUpperCase();
  if(/^WIN/.test(t))return 'WIN';if(/^IND[A-Z]?\d|^INDFUT/.test(t))return 'IND';if(/^WDO/.test(t))return 'WDO';if(/^DOL[A-Z]?\d|^DOLFUT/.test(t))return 'DOL';
  if(/^(USTEC|NAS100|US100|NQ[A-Z]?\d*$)/.test(t))return 'USTEC';if(/^(XAU|GOLD$|OURO$)/.test(t))return 'XAUUSD';return null}
@@ -397,5 +410,5 @@ const css=d.createElement('style');css.textContent=`
 body.fa-on{overflow:hidden}
 html.tema-claro #fa-sheet .fa-painel,body.light #fa-sheet .fa-painel{background:#fff;color:#0F172A}`;
 d.head.appendChild(css);
-w.DiarioFicha=Object.freeze({abrir,fechar,vigia:vig,conferir,fundamentosLocais:tk=>fund(norm(tk)),futuro:futDe,FUTUROS:FUT});
+w.DiarioFicha=Object.freeze({abrir,fechar,vigia:vig,conferir,fundamentosLocais:tk=>fund(norm(tk)),futuro:futDe,FUTUROS:FUT,confluenciaDe,temPar:tk=>{const t=norm(tk);return !!futDe(t)||(!ehBR(t)&&/^[A-Z]{1,5}$/.test(t))||!!w.DiarioEvidenciasEngine?.PARES_ADR?.[t]}});
 })(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);

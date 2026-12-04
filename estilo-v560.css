@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 6e8c6734f0ca8dda9e33eae2320f050b9ee02a9cec9914e8aadf864b57692f85 */
+/* Gerado de src/app-theme.css · SHA256 eb37618179d19cc8c555a2d92c23743758a47384b2a633e91ab9a0c50dfbf42b */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -3348,6 +3348,7 @@ html:root body #app#app .an-subs>button.selected,html:root body #app#app .an-sub
 /* v815 — Barra de contexto única (cabeçalho raiz, todas as abas) */
 html:root body #dt815-ctx{display:flex;align-items:center;gap:16px;min-height:32px;padding:0 16px;border-top:1px solid var(--dt-line);border-bottom:1px solid var(--dt-line);background:var(--dt-bg);color:var(--dt-mut);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 html:root body #dt815-ctx::-webkit-scrollbar{display:none}
+html:root body #dt815-ctx [hidden]{display:none!important}
 html:root body #dt815-ctx b{color:var(--dt-tx);font-weight:600}
 html:root body #dt815-ctx>*{flex:none}
 html:root body #dt815-ctx .dt815-sp{flex:1 1 auto}
