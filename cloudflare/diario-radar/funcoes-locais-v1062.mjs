@@ -7,6 +7,9 @@
  * - Chamadas do app (ativar/testar notificação, voz e imagens das aulas, alerta do checklist):
  *   rota pública /v1/fn/<nome>; a própria função valida o login/token, como no Supabase.
  * - Banco continua no Supabase (tabelas = dados), com a mesma chave de serviço.
+ * - Etapa 3, módulo insiders (v1064): o REST de `insiders` e das chaves `ins:`/`insupd:` de
+ *   `push_log` é atendido pelo D1 HISTORICO (insiders-d1-v1064), com espelho temporário de
+ *   escrita no Supabase; as demais tabelas/Auth/RPC seguem no Supabase.
  * - Push: `npm:web-push` → webpush-v1062.mjs (Web Crypto); supabase-js e fflate empacotados (alias no wrangler).
  * - Chaves VAPID: bindings do Worker (segredos-v1041). Chaves de IA: Vault (rpc ia_chaves), cache de 10 min.
  * - Chamadas de uma função a outra (`supabase.co/functions/v1/<nome>`) ficam na Cloudflare:
@@ -14,6 +17,7 @@
  * - Nada de Logs/Analytics; nenhum segredo é devolvido por HTTP.
  */
 import { segredoV1041 } from './segredos-v1041.mjs';
+import { atenderInsidersV1064 } from './insiders-d1-v1064.mjs';
 import { envComVault } from '../../supabase/functions/_shared/ai-router.ts';
 
 const FUNCOES = Object.freeze({
@@ -79,6 +83,7 @@ const handlers = new Map();
 const CF_PUBLICO = 'https://diario-trader.lucianosilva43567.workers.dev';
 let publicoBinding = null; // NOTICIAS → Worker diario-trader (Worker não chama Worker pelo workers.dev)
 let selfBinding = null;    // SELF → este Worker (nova invocação)
+let historicoBinding = null; // HISTORICO → D1 do radar (Etapa 3, módulo insiders)
 let segredoCron = '';
 
 /** Dados públicos que as funções buscam em functions/v1/macro|adrs → cache público do diario-trader. */
@@ -111,8 +116,16 @@ export function criarFetchV1062(nativo, ligacoes) {
       const b = ligacoes().publico;
       return b ? b.fetch(input, init) : indisponivel('Ligação interna com o diario-trader indisponível.');
     }
+    if (u && u.origin === PUBLICO.SUPABASE_URL && u.pathname.startsWith('/rest/v1/')) {
+      // Etapa 3 (insiders): as tabelas do módulo são atendidas pelo D1; o resto do REST segue no Supabase.
+      const { historico } = ligacoes();
+      if (historico) {
+        try { const r = await atenderInsidersV1064(input, init, { db: historico, nativo }); if (r) return r; } catch (_) { /* cai no caminho antigo */ }
+      }
+      return nativo(input, init);
+    }
     const m = u && u.origin === PUBLICO.SUPABASE_URL && /^\/functions\/v1\/([a-z0-9-]+)$/.exec(u.pathname);
-    if (!m) return nativo(input, init); // REST/Auth/RPC do Supabase (dados) e sites externos
+    if (!m) return nativo(input, init); // Auth/RPC do Supabase (dados) e sites externos
     const nome = m[1], { publico, self, segredo } = ligacoes();
     const pub = rotaPublicaV1062(u.href, init);
     if (pub) return publico ? publico.fetch(pub, { method: 'GET', headers: { Accept: 'application/json' }, signal: init?.signal || AbortSignal.timeout(20000) }) : indisponivel('Dados públicos indisponíveis.');
@@ -129,7 +142,7 @@ export function criarFetchV1062(nativo, ligacoes) {
 }
 function instalarFetch() {
   if (globalThis.fetch.__v1062) return;
-  globalThis.fetch = criarFetchV1062(globalThis.fetch.bind(globalThis), () => ({ publico: publicoBinding, self: selfBinding, segredo: segredoCron }));
+  globalThis.fetch = criarFetchV1062(globalThis.fetch.bind(globalThis), () => ({ publico: publicoBinding, self: selfBinding, segredo: segredoCron, historico: historicoBinding }));
 }
 
 function instalarDeno() {
@@ -174,6 +187,7 @@ async function executar(nome, request, env, ctx, opcoes) {
   lerAtual = ler;
   publicoBinding = env?.NOTICIAS && typeof env.NOTICIAS.fetch === 'function' ? env.NOTICIAS : null;
   selfBinding = env?.SELF && typeof env.SELF.fetch === 'function' ? env.SELF : null;
+  historicoBinding = env?.HISTORICO || null;
   segredoCron = typeof env?.CRON_SECRET === 'string' ? env.CRON_SECRET : '';
   globalThis.EdgeRuntime = { waitUntil: (p) => { try { ctx?.waitUntil?.(Promise.resolve(p).catch(() => {})); } catch (_) { /* sem ctx */ } } };
   try {
