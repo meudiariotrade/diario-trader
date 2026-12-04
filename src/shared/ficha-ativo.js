@@ -46,7 +46,17 @@ async function tecnico(tk,sig){
   try{cross=adr?EV.analyzeCrossMarket({local:loc,adr,ticker:tk,adrTicker:par.adr,fatorNome:par.fatorNome,fatores:par.fatores.map((t,i)=>({ticker:t,candles:fat[i]})).filter(f=>f.candles)})
    :{valido:false,motivo:'Histórico da ADR '+par.adr+' indisponível agora.'}}catch(e){cross={valido:false,motivo:String(e?.message||e).slice(0,120)}}
  }
- return {fech,sup,cross,niveis:EV.resumoNiveis?.(loc,tk)||null};
+ let conf=null;
+ if(!br&&EV.analyzeConfluencia){
+  const st=EV.SETOR_EUA?.[tk],etf=st?.etf||'SPY';
+  if(etf!==tk){
+   const us=t=>T.candles({ticker:t,market:'US'},'1d',sig).then(x=>x?.candles).catch(()=>null);
+   const [pc,spy]=await Promise.all([us(etf),etf!=='SPY'?us('SPY'):Promise.resolve(null)]);
+   try{conf=pc?EV.analyzeConfluencia({alvo:loc,par:pc,ticker:tk,parTicker:etf,parNome:st?.nome||'S&P 500 (SPY)',fatores:spy?[{ticker:'SPY',candles:spy}]:[],fatoresNome:spy?'SPY (mercado americano)':'',
+    escala:st?'':'Sem setor mapeado para '+tk+'; comparação com o mercado (SPY).'}):{valido:false,motivo:'Histórico de '+etf+' indisponível agora.'}}catch(e){conf={valido:false,motivo:String(e?.message||e).slice(0,120)}}
+  }
+ }
+ return {fech,sup,cross,conf,niveis:EV.resumoNiveis?.(loc,tk)||null};
 }
 function dataDe(t){if(!Number.isFinite(t))return '';const ms=t<1e12?t*1000:t;return new Date(ms).toLocaleDateString('pt-BR')}
 function tecHtml(tk,x){
@@ -61,7 +71,8 @@ function tecHtml(tk,x){
  const cr=x.cross?(w.DiarioEvidenciasEngine?.renderCrossMarketHtml?.(x.cross)||''):'';
  /* Com ADR válida, a tabela entre mercados já traz a linha da B3 (mesmas datas de NY); não repetir números calculados em outra base. */
  const nv=x.niveis?.valido?niveisHtml(x.niveis,{moeda:mo.trim(),un:'moeda'})+'<p class="fa-mut">Fechamento de '+E(dataDe(x.fech?.t))+'.</p>':est;
- return (x.cross?.valido?'':nv)+cr+(!x.cross&&ehBR(tk)?'<p class="fa-mut">Sem ADR mapeada para '+E(tk)+'; a confirmação entre mercados cobre VALE3, PETR3/4, ITUB4, BBDC4, GGBR4, CSNA3, SUZB3 e ABEV3.</p>':'');
+ const cf=x.conf?(w.DiarioEvidenciasEngine?.renderConfluenciaHtml?.(x.conf)||''):'';
+ return (x.cross?.valido?'':nv)+cr+cf+(!x.cross&&ehBR(tk)?'<p class="fa-mut">Sem ADR mapeada para '+E(tk)+'; a confirmação entre mercados cobre VALE3, PETR3/4, ITUB4, BBDC4, GGBR4, CSNA3, SUZB3 e ABEV3.</p>':'');
 }
 function pxFechado(f){return '<b>'+N(f.px)+'</b><small><span class="fa-badge">FECHADO</span> '+(f.d1!=null?'<span class="'+(f.d1>=0?'fa-pos':'fa-neg')+'">'+P(f.d1,2)+'</span> · ':'')+E(dataDe(f.t))+'</small>'}
 /* ---------- v1267 — futuros e CFDs: WIN, IND, WDO, DOL, USTEC, XAU ---------- */
@@ -74,6 +85,29 @@ const FUT=Object.freeze({
  USTEC:{nome:'Nasdaq 100 (USTEC)',ativo:'USTEC',ponto:1,moeda:'US$',lote:0.01,profit:false,ref:'futuro do Nasdaq (NQ)'},
  XAUUSD:{nome:'Ouro (XAU/USD)',ativo:'XAUUSD',ponto:100,moeda:'US$',lote:0.01,profit:false,ref:'futuro do ouro (GC)'}
 });
+/* v1268 — par e fatores da confirmação entre mercados de cada futuro (diário, Cloudflare com cache de borda). */
+const CONF=Object.freeze({
+ WIN:{par:'US500',parNome:'S&P 500 futuro (ES)',fat:[['EWZ']],fatNome:'EWZ (Brasil negociado em NY)'},
+ IND:{par:'US500',parNome:'S&P 500 futuro (ES)',fat:[['EWZ']],fatNome:'EWZ (Brasil negociado em NY)'},
+ WDO:{par:'DXY',parNome:'índice do dólar (DXY)',fat:[['CEW',1]],fatNome:'CEW (moedas emergentes; inverso ao dólar)'},
+ DOL:{par:'DXY',parNome:'índice do dólar (DXY)',fat:[['CEW',1]],fatNome:'CEW (moedas emergentes; inverso ao dólar)'},
+ USTEC:{par:'US500',parNome:'S&P 500 futuro (ES)',fat:[['NVDA'],['MSFT'],['AAPL']],fatNome:'NVDA, MSFT e AAPL (maiores pesos do Nasdaq)'},
+ XAUUSD:{par:'DXY',parNome:'índice do dólar (DXY)',inv:1,fat:[['TIP'],['SLV']],fatNome:'TIP (sobe quando o juro real americano cai) e SLV (prata)'}
+});
+async function confFut(sig){
+ const x=fx,F=FUT[x.key],C=CONF[x.key],EV=w.DiarioEvidenciasEngine;
+ const box=d.querySelector('#fa-sheet [data-fa-confin]');if(!box||!C||!EV?.analyzeConfluencia)return;
+ try{
+  const ld=a=>pubCandles(a,'1d',sig).then(v=>v.candles).catch(()=>null);
+  const [al,pr,...fs]=await Promise.all([ld(F.ativo),ld(C.par),...C.fat.map(f=>ld(f[0]))]);
+  if(sig.aborted||fx!==x)return;
+  if(!al||!pr){box.innerHTML='<p class="fa-mut">Histórico diário indisponível agora.</p>';return}
+  const r=EV.analyzeConfluencia({alvo:al,par:pr,ticker:x.key,parTicker:C.par,parNome:C.parNome,parInverso:!!C.inv,fatoresNome:C.fatNome,
+   fatores:C.fat.map((f,i)=>({ticker:f[0],candles:fs[i],inverso:!!f[1]})).filter(f=>f.candles),
+   escala:F.profit?x.key+' no diário usa a referência pública ('+F.ref+'), não o contrato; os níveis do contrato aparecem no técnico de 15 min com a ponte ligada.':'Diário do '+F.ref+'.'});
+  box.innerHTML=EV.renderConfluenciaHtml(r);
+ }catch(e){if(!sig.aborted)box.innerHTML='<p class="fa-mut">'+E(String(e?.message||e).slice(0,120))+'</p>'}
+}
 function futDe(tk){const t=String(tk||'').toUpperCase();
  if(/^WIN/.test(t))return 'WIN';if(/^IND[A-Z]?\d|^INDFUT/.test(t))return 'IND';if(/^WDO/.test(t))return 'WDO';if(/^DOL[A-Z]?\d|^DOLFUT/.test(t))return 'DOL';
  if(/^(USTEC|NAS100|US100|NQ[A-Z]?\d*$)/.test(t))return 'USTEC';if(/^(XAU|GOLD$|OURO$)/.test(t))return 'XAUUSD';return null}
@@ -272,11 +306,12 @@ function montarFut(tk,key,el,sig){
   '<header class="fa-head"><div class="fa-tit"><div><b>'+E(tk)+'</b><small>'+E(F.nome)+'</small></div></div><div class="fa-px" data-fa-px>'+(q?'<b>'+N(q.px,q.px>=1000?0:2)+'</b><small class="'+((q.d1||0)>=0?'fa-pos':'fa-neg')+'">'+(q.d1!=null?P(q.d1,2):'')+' · '+E(q.fonte||'')+'</small>':'<small>Buscando último preço…</small>')+'</div></header>'+
   '<div class="fa-acts"><button type="button" data-fa-ir="term">Gráfico no Terminal</button></div>'+
   sec('tec','Técnico','<div class="fa-seg" role="tablist" aria-label="Tempo gráfico">'+TFS.map(([k,l])=>'<button type="button" role="tab" data-fa-tf="'+k+'" aria-selected="'+(k===fx.tf)+'">'+l+'</button>').join('')+'</div><div data-fa-tecin></div>')+
+  sec('conf','Confirmação entre mercados (diário)','<div data-fa-confin><p class="fa-mut">Comparando com '+E(CONF[key]?.parNome||'o par')+'…</p></div>')+
   sec('pos','Posição pelo risco','<div data-fa-posin><p class="fa-mut">Aguardando os níveis do técnico.</p></div>')+
   sec('ops','Suas operações',opsHtml(ops))+
   sec('news','Notícias ligadas',nt.length?'<ul class="fa-news">'+nt.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'<p class="fa-mut">Nenhuma notícia recente ligada a este ativo.</p>')+
   sec('vig','Vigia de preço',vigHtml(tk));
- tecFut(sig);
+ tecFut(sig);confFut(sig);
 }
 function operacoesFut(key){
  let L=[];try{L=(typeof S!=='undefined'&&Array.isArray(S.trades)?S.trades:[]).filter(t=>futDe(norm(t.ativo))===key)}catch{}
