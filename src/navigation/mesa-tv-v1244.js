@@ -16,13 +16,36 @@
     { id: 'bmc', nome: 'BM&C News', lingua: 'Português', canal: 'UCoja0MNI4SIvXqJR3szbSfw', link: 'https://www.youtube.com/c/BMCNEWStv/live' },
     { id: 'bloomberg', nome: 'Bloomberg TV', lingua: 'Inglês', canal: 'UCIALMKvObZNtJ6AmdCLP7Lg', link: 'https://www.youtube.com/@markets/live' },
     { id: 'times', nome: 'Times Brasil | CNBC', lingua: 'Português', canal: '', link: 'https://www.youtube.com/@otimesbrasil/live' },
+    { id: 'link', nome: '🔗 Colar link', lingua: 'YouTube no app', canal: '', link: '' },
   ];
-  const st = { mesa: null, agenda: null, em: 0, carregando: null, tocando: false, canal: 'bmc', corte: 60, aberto: '' };
-  try { const c = JSON.parse(localStorage.getItem('diario-mesa-v1244') || '{}'); if (CANAIS.some(x => x.id === c.canal)) st.canal = c.canal; if (c.corte >= 40 && c.corte <= 90) st.corte = c.corte; } catch {}
-  const salva = () => { try { localStorage.setItem('diario-mesa-v1244', JSON.stringify({ canal: st.canal, corte: st.corte })); } catch {} };
+  function extrairYoutubeId(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+    try {
+      const u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s);
+      const h = u.hostname.replace(/^www\./i, '').toLowerCase();
+      if (h === 'youtu.be') { const id = u.pathname.split('/').filter(Boolean)[0] || ''; return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : ''; }
+      if (h.endsWith('youtube.com')) {
+        const v = u.searchParams.get('v');
+        if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
+        const parts = u.pathname.split('/').filter(Boolean);
+        if (['live', 'embed', 'shorts'].includes(parts[0]) && /^[A-Za-z0-9_-]{11}$/.test(parts[1] || '')) return parts[1];
+      }
+    } catch {}
+    return '';
+  }
+  const st = { mesa: null, agenda: null, em: 0, carregando: null, tocando: false, canal: 'bmc', corte: 60, aberto: '', customUrl: '', customId: '', linkErr: '' };
+  try {
+    const c = JSON.parse(localStorage.getItem('diario-mesa-v1244') || '{}');
+    if (CANAIS.some(x => x.id === c.canal)) st.canal = c.canal;
+    if (c.corte >= 40 && c.corte <= 90) st.corte = c.corte;
+    if (typeof c.customUrl === 'string') { st.customUrl = c.customUrl.slice(0, 300); st.customId = extrairYoutubeId(st.customUrl); }
+  } catch {}
+  const salva = () => { try { localStorage.setItem('diario-mesa-v1244', JSON.stringify({ canal: st.canal, corte: st.corte, customUrl: st.customUrl })); } catch {} };
 
   async function carrega(forca) {
-    if (doc.hidden) return;
+    if (doc.hidden || root.DIARIO_DEMO) return;
     // Com dados: no máximo a cada 2 min. Depois de falha: espera 1 min (nunca repete em laço).
     if (!forca && Date.now() - st.em < (st.mesa ? 120000 : 60000)) return;
     if (st.carregando) return st.carregando;
@@ -60,6 +83,56 @@
     const ev = st.agenda?.eventos || [];
     return ev.filter(e => (e.imp | 0) >= 2 && e.atual != null && e.atual !== '' && agora - Date.parse(e.em) <= 18 * 3600000 && Date.parse(e.em) <= agora)
       .sort((x, y) => Date.parse(y.em) - Date.parse(x.em)).slice(0, 4);
+  }
+
+  /* v1247: contexto ao vivo da Agenda (/v1/agenda) e Mesa (/v1/mesa) para a Áurea / Schwartz / Dalio. */
+  async function contextoAoVivo(signal) {
+    if (root.DIARIO_DEMO) return '';
+    try {
+      const fresco = st.mesa && st.agenda && (Date.now() - st.em < 120000);
+      if (!fresco) {
+        const ac = new AbortController();
+        const tm = setTimeout(() => ac.abort(), 4500);
+        const sig = signal && typeof AbortSignal?.any === 'function' ? AbortSignal.any([signal, ac.signal]) : ac.signal;
+        try {
+          const [m, a] = await Promise.all([
+            fetch(BASE + '/v1/mesa', { credentials: 'omit', signal: sig }).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch(BASE + '/v1/agenda', { credentials: 'omit', signal: sig }).then(r => r.ok ? r.json() : null).catch(() => null),
+          ]);
+          if (m && Array.isArray(m.itens)) st.mesa = m;
+          if (a && Array.isArray(a.eventos)) st.agenda = a;
+          st.em = Date.now();
+        } finally { clearTimeout(tm); }
+      }
+      const agora = Date.now();
+      const dtBr = new Date(agora).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const evs = (st.agenda?.eventos || []).filter(e => (e.imp | 0) >= 2 && Math.abs(agora - Date.parse(e.em)) <= 36 * 3600000);
+      const divulgados = evs.filter(e => e.atual != null && String(e.atual).trim() !== '' && Date.parse(e.em) <= agora)
+        .sort((x, y) => Date.parse(y.em) - Date.parse(x.em)).slice(0, 10);
+      const proximos = evs.filter(e => (e.atual == null || String(e.atual).trim() === '') && Date.parse(e.em) >= agora - 30 * 60000)
+        .sort((x, y) => Date.parse(x.em) - Date.parse(y.em)).slice(0, 5);
+      const noticias = (st.mesa?.itens || []).filter(it => (it.nota | 0) >= 45).slice(0, 6);
+      if (!divulgados.length && !proximos.length && !noticias.length) return '';
+      const linhas = [`[DADOS AO VIVO DO APP (${dtBr} BRT) — Agenda Econômica (/v1/agenda) e Mesa de Notícias (/v1/mesa) da Cloudflare. Use os valores já divulgados abaixo como fatos reais publicados hoje; NÃO diga que não tem acesso à internet se o dado estiver listado aqui.]`];
+      if (divulgados.length) {
+        linhas.push('Indicadores já divulgados: ' + divulgados.map(e => {
+          const s = surpresa(e);
+          return `${e.p || ''} ${e.t} (${hora(e.em)}): Atual=${e.atual}` + (e.proj ? ` | Proj=${e.proj}` : '') + (e.ant ? ` | Ant=${e.ant}` : '') + (s ? ` [${s.txt}]` : '');
+        }).join(' ; '));
+      }
+      if (proximos.length) {
+        linhas.push('Próximos na agenda: ' + proximos.map(e => `${hora(e.em)} ${e.p || ''} ${e.t}` + (e.proj ? ` (proj. ${e.proj})` : '')).join(' ; '));
+      }
+      if (noticias.length) {
+        linhas.push('Manchetes da Mesa hoje: ' + noticias.map(it => {
+          const t = it.ia?.titulo_pt || it.titulo;
+          const res = it.ia?.resumo ? ' — ' + String(it.ia.resumo).slice(0, 140) : '';
+          const reac = it.reacao?.texto ? ' [' + String(it.reacao.texto).slice(0, 90) + ']' : '';
+          return `(${it.nota}) ${t}${res}${reac}`;
+        }).join(' | '));
+      }
+      return linhas.join('\n').slice(0, 2200);
+    } catch { return ''; }
   }
 
   /* ---------- cards ---------- */
@@ -105,19 +178,27 @@ ${linhaDoTempo()}
   }
 
   /* ---------- TV ---------- */
-  function urlCanal(c) { return c.canal ? 'https://www.youtube.com/embed/live_stream?channel=' + encodeURIComponent(c.canal) + '&autoplay=1&mute=1&playsinline=1&rel=0' : ''; }
+  function urlCanal(c) {
+    if (c.id === 'link') return st.customId ? 'https://www.youtube.com/embed/' + encodeURIComponent(st.customId) + '?autoplay=1&mute=1&playsinline=1&rel=0' : '';
+    return c.canal ? 'https://www.youtube.com/embed/live_stream?channel=' + encodeURIComponent(c.canal) + '&autoplay=1&mute=1&playsinline=1&rel=0' : '';
+  }
   function blocoTV() {
     const c = CANAIS.find(x => x.id === st.canal) || CANAIS[0], agora = agendaAgora();
     const vivo = (st.mesa?.itens || []).find(x => x.aoVivo && Date.now() - Date.parse(x.ultima) < 3 * 3600000);
     const faixa = (st.mesa?.itens || []).filter(x => x.nota >= 50).slice(0, 6).map(x => esc(x.ia?.titulo_pt || x.titulo)).join('   •   ');
     const tocar = st.tocando || !celular();
+    const src = urlCanal(c);
+    const linkBar = (c.id === 'link' || !src)
+      ? `<form class="mtv-linkbar" data-mtv-linkform="1"><input type="url" name="yt" value="${esc(st.customUrl)}" placeholder="Cole o link da live no YouTube para abrir aqui no app…" autocomplete="off" spellcheck="false"><button type="submit">▶ Abrir no app</button></form>${st.linkErr ? `<p class="sm r" style="margin:4px 0 0">${esc(st.linkErr)}</p>` : ''}`
+      : '';
     return `<section class="card mtv-tv" id="mtv-tv" aria-label="TV de Mercado ao vivo">
 <div class="mtv-tvtopo"><b class="mtv-vivo">AO VIVO</b> <b>TV de Mercado</b><div class="mtv-canais" role="tablist">${CANAIS.map(x => `<button type="button" role="tab" data-mtv-canal="${x.id}" aria-selected="${x.id === c.id}"${x.id === c.id ? ' class="on"' : ''}>${esc(x.nome)}</button>`).join('')}</div></div>
 ${agora.length ? `<div class="mtv-noar"><b>Agora/próximo:</b> ${agora.map(e => `${esc(hora(e.em))} ${esc(e.p)} · ${esc(e.t)}`).join(' · ')}</div>` : ''}
 ${vivo ? `<div class="mtv-noar"><b>Fala/coletiva:</b> ${esc(vivo.ia?.titulo_pt || vivo.titulo)}</div>` : ''}
-<div class="mtv-tela">${c.canal ? (tocar ? `<iframe src="${esc(urlCanal(c))}" title="${esc(c.nome)} ao vivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>` : `<button type="button" class="mtv-play" data-mtv-play="1">▶ Assistir ${esc(c.nome)} <span>(${esc(c.lingua)} · sem som até você ativar)</span></button>`) : `<a class="mtv-play" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">Abrir ${esc(c.nome)} no YouTube ↗<span>Este canal não permite o player dentro do app</span></a>`}</div>
+${linkBar}
+<div class="mtv-tela">${src ? (tocar ? `<iframe src="${esc(src)}" title="${esc(c.nome)} ao vivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>` : `<button type="button" class="mtv-play" data-mtv-play="1">▶ Assistir ${esc(c.nome)} <span>(${esc(c.lingua)} · toca aqui no app)</span></button>`) : `<div class="mtv-play"><span>Cole o link da transmissão ao vivo acima para assistir direto aqui no app.</span></div>`}</div>
 ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></div>` : ''}
-<p class="sm mut mtv-aviso">Transmissão oficial do canal no YouTube. Se o canal não estiver ao vivo, o player avisa.</p></section>`;
+<p class="sm mut mtv-aviso">Player embutido no app. Se o canal oficial estiver fora do ar, use <b>🔗 Colar link</b> para abrir qualquer live do YouTube aqui dentro.</p></section>`;
   }
 
   /* ---------- montagem ---------- */
@@ -125,10 +206,13 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
   function pinta() {
     const app = doc.querySelector('#app:not(.v503-fantasma)') || doc.getElementById('app'); if (!app) return;
     if (tabAtual() === 'home') {
-      const host = app.querySelector('.dt395-native-home'); if (!host) return;
+      const split = app.querySelector('.v829-home > .v829-split');
+      const host = split ? split.parentElement : app.querySelector('.dt395-native-home');
+      if (!host) return;
       let wrap = doc.getElementById('mtv-inicio');
       if (!wrap) { wrap = doc.createElement('div'); wrap.id = 'mtv-inicio'; wrap.className = 'mtv-inicio'; }
-      if (wrap.parentElement !== host) host.prepend(wrap); // insere uma vez; não disputa posição com outros módulos
+      if (split) { if (wrap.nextElementSibling !== split) split.before(wrap); }
+      else if (wrap.parentElement !== host) host.prepend(wrap);
       if (!wrap.querySelector(':scope > .mtv-tvslot')) wrap.innerHTML = '<div class="mtv-tvslot"></div><div class="mtv-mesaslot"></div>';
       const tv = blocoTV(), tela = (/<div class="mtv-tela">([\s\S]*?)<\/div>\n/.exec(tv) || [])[1] || '';
       const slotTv = wrap.querySelector('.mtv-tvslot');
@@ -138,6 +222,8 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
         slotTv.dataset.h = tv; const tmp = doc.createElement('div'); tmp.innerHTML = tv;
         const velho = slotTv.querySelector('.mtv-tela'), novo = tmp.querySelector('.mtv-tela');
         if (velho && novo) novo.replaceWith(velho);
+        const inpVelho = slotTv.querySelector('.mtv-linkbar input'), inpNovo = tmp.querySelector('.mtv-linkbar input');
+        if (inpVelho && inpNovo && doc.activeElement === inpVelho) inpNovo.value = inpVelho.value;
         slotTv.replaceChildren(...tmp.childNodes);
       }
       const slotMesa = wrap.querySelector('.mtv-mesaslot'), mesa = blocoMesa(4, 'Mais importantes agora');
@@ -154,11 +240,21 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       carrega(false);
     } else doc.getElementById('mtv-nt')?.remove();
   }
+  doc.addEventListener('submit', e => {
+    const fm = e.target.closest?.('[data-mtv-linkform]');
+    if (!fm) return;
+    e.preventDefault();
+    const raw = String(fm.querySelector('input[name="yt"]')?.value || '').trim();
+    const vid = extrairYoutubeId(raw);
+    if (!vid) { st.linkErr = 'Link inválido — cole uma URL do YouTube (ex.: youtube.com/watch?v=... ou youtube.com/live/...).'; pinta(); return; }
+    st.linkErr = ''; st.customUrl = raw; st.customId = vid; st.canal = 'link'; st.tocando = true;
+    salva(); pinta();
+  });
   doc.addEventListener('click', e => {
     const ab = e.target.closest?.('[data-mtv-abre]');
     if (ab) { e.preventDefault(); st.aberto = st.aberto === ab.dataset.mtvAbre ? '' : ab.dataset.mtvAbre; pinta(); return; }
     const ca = e.target.closest?.('[data-mtv-canal]');
-    if (ca) { e.preventDefault(); st.canal = ca.dataset.mtvCanal; salva(); pinta(); return; }
+    if (ca) { e.preventDefault(); st.canal = ca.dataset.mtvCanal; st.linkErr = ''; salva(); pinta(); return; }
     if (e.target.closest?.('[data-mtv-play]')) { e.preventDefault(); st.tocando = true; pinta(); }
   });
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden && (tabAtual() === 'home' || tabAtual() === 'mercado')) carrega(false); });
@@ -169,5 +265,5 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
   root.addEventListener?.('diario:render', aoRender);
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', aoRender, { once: true }); else aoRender();
 
-  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1244', pinta, estado: () => ({ itens: st.mesa?.itens?.length || 0, canal: st.canal, corte: st.corte }), _surpresa: surpresa, _card: card, CANAIS });
+  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1247', pinta, contextoAoVivo, extrairYoutubeId, estado: () => ({ itens: st.mesa?.itens?.length || 0, canal: st.canal, corte: st.corte, customId: st.customId }), _surpresa: surpresa, _card: card, CANAIS });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);

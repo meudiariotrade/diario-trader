@@ -4681,11 +4681,20 @@ async function ecoPergunta(e, opt) {
     }
     else {
       const agregado=opt.dadosPrivados?window.DiarioContextoConselhoV1008?.(rota.id)||"":"";
+      let aoVivo1247="";
+      try{
+        const precisaVivo=(rota&&(rota.id==="schwartz"||rota.id==="dalio"))||/\b(payroll|nonfarm|caged|ipca|igp|pib|copom|selic|fed|fomc|cpi|pce|pmi|juros|infla|emprego|desemprego|resultado|saiu|divulgad|not[ií]cia|hoje|agora|agenda|fala|discurso|confer[eê]ncia|entrevista|trabuco|gal[ií]polo|haddad|powell|mercado|d[oó]lar|ibov|bolsa)\b/i.test(String(q||e||""));
+        if(precisaVivo&&typeof window.DiarioMesaTV?.contextoAoVivo==="function"){
+          const cv=await window.DiarioMesaTV.contextoAoVivo(controller.signal);
+          if(cv)aoVivo1247="\n"+cv;
+        }
+      }catch{}
       // Dow também respeita o consentimento e o mesmo limite de trechos das demais lentes.
       if(!ativo())return;
       if(!resposta){
         const e1048=dossieTxt?e.slice(0,Math.max(600,4300-dossieTxt.length))+"\n"+dossieTxt:e;
-        const o=await anxCall({modo:"economista",texto:aureaTexto(agregado||bloco?e1048.slice(0,Math.max(500,4500-agregado.length-bloco.length))+agregado+bloco:e1048,rota),link:a,
+        const extra1247=agregado+bloco+aoVivo1247;
+        const o=await anxCall({modo:"economista",texto:aureaTexto(extra1247?e1048.slice(0,Math.max(500,5200-extra1247.length))+extra1247:e1048,rota),link:a,
           hist:ECO.l.filter(s=>(!s.privado||opt.dadosPrivados)&&(!s.livros||opt.livros)).slice(-4).map(s=>({p:s.q,r:[s.r.resumo,...(s.r.explicacao||[]).slice(0,2),...(s.por==="conselho"?(s.r.visoes||[]).map(v=>v.escola+": "+v.argumento):[])].join(" ").slice(0,3500)}))
         },{signal:controller.signal});
         if(!o?.resposta)throw new Error(o?.erro||"A Áurea está temporariamente indisponível.");
