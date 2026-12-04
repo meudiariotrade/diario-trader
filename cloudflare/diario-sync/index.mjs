@@ -510,7 +510,7 @@ async function privateRecords(req,env,uid,url,origin){
   stmts.push(env.DB.prepare(sql).bind(uid,name,key,JSON.stringify(item)));saved.push(item);
  }
  try{await env.DB.batch(stmts)}
- catch(_){return out({error:'conflito_ou_gravacao_indisponivel'},409,origin,env)}
+ catch(e){return out({error:'conflito_ou_gravacao_indisponivel',motivo:motivoFalhaD1(e)},409,origin,env)}
  return out(req.headers.get('prefer')?.includes('return=representation')?
    saved.map(x=>recordProject(x,url.searchParams.get('select')||'*')):[],201,origin,env);
 }
@@ -574,7 +574,7 @@ async function reconciliarEspelhoV942(req,env,uid,origin){
   destino:'espelho_sem_cutover'},200,origin,env);
 }
 
-import {saudePonteV1245} from './interno-v1245.mjs';
+import {saudePonteV1245,motivoFalhaD1} from './interno-v1245.mjs';
 export default {
  async fetch(req,env){
   const origin=req.headers.get('origin');

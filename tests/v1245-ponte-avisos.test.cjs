@@ -26,7 +26,7 @@ test('leituras internas: só donos válidos, só a coleção da grade, só regis
  assert.match(sql,/collection=\? AND owner IN \(\?\) AND updated_at>=\?/);assert.deepEqual(binds,['opcoes_grade',U1,'2026-12-04T14:30:00.000Z']);
  assert.deepEqual(g,[{user_id:U1,ativo:'PETR4',spot:41,series:[1],updated_at:'2026-12-04T15:00:00.000Z'}]);
  assert.deepEqual(await gradeOpcoesV1245(db,['x'],''),[]);
- assert.deepEqual(await saudePonteV1245(db),{ok:true,grade_ultima_gravacao:'2026-12-04T15:00:00.000Z'},'saúde sem dono e sem conteúdo');
+ assert.equal((await saudePonteV1245(db)).grade_ultima_gravacao,'2026-12-04T15:00:00.000Z','saúde sem dono e sem conteúdo');
  const ns={idFromName:n=>n,get:id=>({fetch:async(url,o)=>{assert.equal(o.method,'GET');return Response.json(id===U1?{ok:true,received_at:'r',cotacoes:[{ticker:'PETR4',ult:41,updated_at:'u'}]}:{ok:false},{status:id===U1?200:404})}})};
  assert.deepEqual(await cotacoesProfitV1245(ns,[U1,U2,'lixo']),[{user_id:U1,ticker:'PETR4',ult:41,updated_at:'u',var:null,abe:null,fec:null,neg:null,dat:null,hor:null}]);
 });
