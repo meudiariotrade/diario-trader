@@ -8,7 +8,7 @@
  *   rota pública /v1/fn/<nome>; a própria função valida o login/token, como no Supabase.
  * - Banco continua no Supabase (tabelas = dados), com a mesma chave de serviço.
  * - Push: `npm:web-push` → webpush-v1062.mjs (Web Crypto); supabase-js e fflate empacotados (alias no wrangler).
- * - Chaves VAPID: D1 (segredos-v1041). Chaves de IA: Vault (rpc ia_chaves), cache de 10 min.
+ * - Chaves VAPID: bindings do Worker (segredos-v1041). Chaves de IA: Vault (rpc ia_chaves), cache de 10 min.
  * - Chamadas de uma função a outra (`supabase.co/functions/v1/<nome>`) ficam na Cloudflare:
  *   funções deste Worker via SELF; as do Worker diario-trader e os dados públicos via ligação NOTICIAS.
  * - Nada de Logs/Analytics; nenhum segredo é devolvido por HTTP.
@@ -57,13 +57,13 @@ const iguais = (a, b) => {
   return x === 0;
 };
 
-/** Leitor de variáveis: Worker → valores públicos → VAPID no D1 → Vault (chaves de IA). */
+/** Leitor de variáveis: Worker → valores públicos → VAPID nos bindings (segredos-v1041) → Vault (chaves de IA). */
 export async function leitorV1062(env, opcoes = {}, nome = '') {
   const lerSegredo = opcoes.segredo || ((n) => segredoV1041(env, n));
   const extra = {};
   for (const [k, n] of Object.entries(VAPID)) {
     if (typeof env[k] === 'string' && env[k]) continue;
-    try { const v = await lerSegredo(n); if (v) extra[k] = v; } catch (_) { /* sem D1: fica sem */ }
+    try { const v = await lerSegredo(n); if (v) extra[k] = v; } catch (_) { /* sem binding: fica sem */ }
   }
   const base = (k) => (typeof env[k] === 'string' && env[k] ? env[k] : extra[k] || PUBLICO[k]);
   // Sempre o mesmo leitor (o isolate é compartilhado entre funções); o Vault fica em cache por 10 min.
