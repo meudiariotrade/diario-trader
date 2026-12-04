@@ -2872,6 +2872,21 @@ function agHtml() {
   t.forEach((p) => {
     (r[agDia(p.em)] = r[agDia(p.em)] || []).push(p);
   });
+  /* v1271: seus ativos ligados a cada evento (por tema) e balanços previstos da carteira na semana. */
+  const AA = window.DiarioAgendaAtivos,
+    agMeus = AA ? AA.meus() : [],
+    agB = {};
+  if (AA && (e.eventos || []).length) {
+    const ds = (e.eventos || []).map((p) => agDia(p.em)).sort();
+    AA.balancos(ds[0], ds[ds.length - 1], agMeus).forEach((b) => {
+      (agB[b.data] = agB[b.data] || []).push(b.tk);
+      r[b.data] = r[b.data] || [];
+    });
+  }
+  const agBal = (p) =>
+    (agB[p] || []).length
+      ? `<div class="ag-ev ag-bal"><div class="ag-h">BAL.</div><div class="ag-fl"></div><div class="ag-tx"><div><b>Balanço previsto:</b> ${agB[p].map((tk) => `<button type="button" class="ag-afb" data-fa-abrir="${esc(tk)}">${esc(tk)}</button>`).join(" ")}</div><div class="ag-n sm mut">Seus ativos · data do consenso público, pode mudar.</div></div></div>`
+      : "";
   const i = [];
   t.filter((p) => p.imp === 1).forEach((p) => {
     const u =
@@ -2897,9 +2912,13 @@ function agHtml() {
         ]
           .filter(Boolean)
           .join("");
+      const af = AA ? AA.afetaMeus(p, agMeus) : [],
+        afH = af.length
+          ? `<div class="ag-af sm"><span class="mut">Seus ativos:</span> ${af.map((tk) => `<button type="button" class="ag-afb" data-fa-abrir="${esc(tk)}">${esc(tk)}</button>`).join(" ")}</div>`
+          : "";
       const reading=window.DiarioInterpretacao?.calendarSurprise(p,e.em);
       const surprise=reading?`<div class="sm mut">Surpresa: ${reading.delta.toLocaleString('pt-BR',{maximumFractionDigits:4})} ${esc(reading.unit)} (${esc(reading.direction)} do consenso). ${esc(reading.note)}</div>`:'';
-      return `<div class="ag-ev${u}${n && p === n ? " prox" : ""}"><div class="ag-h">${agHora(p.em)}</div><div class="ag-fl">${AG_FL[p.p] || ""}</div><div class="ag-tx"><div><b>${esc(AG_NM[p.p] || p.p)}:</b> ${esc(p.t)}${p.per ? ` <span class="mut">(${esc(p.per)})</span>` : ""} ${agImp(p.imp)}${n && p === n ? ' <span class="ag-tag">próximo</span>' : ""}</div>${m ? `<div class="ag-n sm">${m}</div>` : ""}${surprise}</div></div>`;
+      return `<div class="ag-ev${u}${n && p === n ? " prox" : ""}${af.length ? " meu" : ""}"><div class="ag-h">${agHora(p.em)}</div><div class="ag-fl">${AG_FL[p.p] || ""}</div><div class="ag-tx"><div><b>${esc(AG_NM[p.p] || p.p)}:</b> ${esc(p.t)}${p.per ? ` <span class="mut">(${esc(p.per)})</span>` : ""} ${agImp(p.imp)}${n && p === n ? ' <span class="ag-tag">próximo</span>' : ""}</div>${m ? `<div class="ag-n sm">${m}</div>` : ""}${surprise}${afH}</div></div>`;
     },
     c = (p) => {
       const u = new Date(p + "T12:00:00-03:00"),
@@ -2907,9 +2926,9 @@ function agHtml() {
         f = m === 0;
       if (p < s && AG.sem === 0) {
         const x = r[p].length;
-        return `<details class="ag-dia ag-pas" data-agd="${p}"${(AG.ab || {})[p] ? " open" : ""}><summary class="ag-dh" style="cursor:pointer;list-style:none;opacity:.6"><b>${p.slice(8, 10)}/${p.slice(5, 7)}</b> <span>${f ? "DOMINGO" : AG_DS[m]}</span> <span class="mut sm">· ${x} evento(s) · já passou</span> <span class="mut" style="float:right">${(AG.ab || {})[p] ? "▾" : "▸"}</span></summary>${r[p].map(d).join("")}</details>`;
+        return `<details class="ag-dia ag-pas" data-agd="${p}"${(AG.ab || {})[p] ? " open" : ""}><summary class="ag-dh" style="cursor:pointer;list-style:none;opacity:.6"><b>${p.slice(8, 10)}/${p.slice(5, 7)}</b> <span>${f ? "DOMINGO" : AG_DS[m]}</span> <span class="mut sm">· ${x} evento(s) · já passou</span> <span class="mut" style="float:right">${(AG.ab || {})[p] ? "▾" : "▸"}</span></summary>${agBal(p)}${r[p].map(d).join("")}</details>`;
       }
-      return `<div class="ag-dia${p === s ? " hoje" : ""}"><div class="ag-dh">${f ? '<span>ANTES DA SEMANA</span> <span class="mut">domingo ' + p.slice(8, 10) + "/" + p.slice(5, 7) + "</span>" : `<b>${p.slice(8, 10)}/${p.slice(5, 7)}</b> <span>${AG_DS[m]}</span>`}${p === s ? ' <span class="ag-tag">hoje</span>' : ""}</div>${r[p].map(d).join("")}</div>`;
+      return `<div class="ag-dia${p === s ? " hoje" : ""}"><div class="ag-dh">${f ? '<span>ANTES DA SEMANA</span> <span class="mut">domingo ' + p.slice(8, 10) + "/" + p.slice(5, 7) + "</span>" : `<b>${p.slice(8, 10)}/${p.slice(5, 7)}</b> <span>${AG_DS[m]}</span>`}${p === s ? ' <span class="ag-tag">hoje</span>' : ""}</div>${agBal(p)}${r[p].map(d).join("")}</div>`;
     };
   return `${
     i.length
