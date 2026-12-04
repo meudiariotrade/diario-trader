@@ -58,11 +58,12 @@ INTERVALO_QUOTES_S = 2.5
 INTERVALO_CSV_S = 10.0
 INTERVALO_PRINTS_S = 10.0
 INTERVALO_PEDIDOS_S = 12.0
-INTERVALO_FLUXO_S = 180.0
-INTERVALO_OPCOES_S = 60.0
+INTERVALO_FLUXO_S = 300.0  # v1256: 180 -> 300 s (limite diário de escritas do D1)
+INTERVALO_OPCOES_S = 180.0  # v1256: 60 -> 180 s, e só ativos cuja grade mudou
 INTERVALO_CANDLES_S = 180.0
 MAX_LOTE_QUOTES = 250
-MAX_LOTE_CANDLES = 100
+MAX_LOTE_CANDLES = 60  # v1256: 100 -> 60 por envio (limite diário de escritas do D1)
+MAX_NEGOCIOS_ENVIO = 40  # v1256: negócios sintéticos por envio (antes 120)
 OPCOES_CACHE_TTL_S = 12 * 3600
 
 # Mês de vencimento B3 por letra (Call A-L, Put M-X)
@@ -1068,6 +1069,11 @@ class ProfitRTDReader:
         return grades
 
 
+def assinatura_grade(g: dict[str, Any]) -> str:
+    """v1256: conteúdo da grade sem o horário, para saber se mudou desde o último envio."""
+    return json.dumps({"spot": g.get("spot"), "series": g.get("series")}, sort_keys=True, default=str)
+
+
 class FluxoTracker:
     """Estima fluxo direcional (compra vs venda) e negócios (fluxo_negocios) a partir do RTD."""
 
@@ -1075,6 +1081,7 @@ class FluxoTracker:
         self.estado: dict[str, dict[str, float]] = {}
         self.negocios: list[dict[str, Any]] = []
         self._seq = 0
+        self._enviado: dict[str, tuple] = {}  # v1256: último fluxo enviado por ativo (só reenvia o que mudou)
 
     def atualizar(self, leitor: ProfitRTDReader) -> None:
         agora_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1123,8 +1130,9 @@ class FluxoTracker:
             st["ult"], st["vol"], st["neg"], st["var"] = ult, vol, neg, var
 
     def drenar_negocios(self) -> list[dict[str, Any]]:
-        out = self.negocios[:120]
-        self.negocios = self.negocios[120:]
+        # v1256: no máximo MAX_NEGOCIOS_ENVIO por envio; o excedente é descartado (cada negócio é uma linha nova no D1).
+        out = self.negocios[:MAX_NEGOCIOS_ENVIO]
+        self.negocios = []
         return out
 
     def snapshot(self) -> list[dict[str, Any]]:
@@ -1133,6 +1141,9 @@ class FluxoTracker:
         rows: list[dict[str, Any]] = []
         for tk, st in self.estado.items():
             if st["vol"] <= 0 and st["neg"] <= 0:
+                continue
+            assinatura = (dia, round(st["vol"], 2), int(st["neg"]))
+            if self._enviado.get(tk) == assinatura:
                 continue
             rows.append(
                 {
@@ -1149,6 +1160,11 @@ class FluxoTracker:
                 }
             )
         return rows[:50]
+
+    def confirmar(self, rows: list[dict[str, Any]]) -> None:
+        """v1256: marca como enviados (só depois de o D1 aceitar), para não regravar ativo parado."""
+        for r in rows:
+            self._enviado[r["ativo"]] = (r["dia"], r["vol"], r["neg"])
 
 
 class ProfitPrintWatcher:
@@ -1529,7 +1545,7 @@ def _garantir_instancia_unica() -> None:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1220)")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1256)")
     print("  Auto-Update + Espera Profit + 250 Ativos + 24 Opções (3V)")
     print("============================================================\n")
 
@@ -1573,6 +1589,7 @@ def main() -> None:
     ultimo_status = time.time()
     ultima_lat_ms = 0
     ultimos_ativos_ok = 0
+    grade_enviada: dict[str, str] = {}  # v1256: só regrava a grade de um ativo quando ela muda
     ciclos = 0
 
     log("Ponte ativa! Pressione Ctrl+C para encerrar.\n")
@@ -1631,9 +1648,12 @@ def main() -> None:
                 ultimo_flush_prints = agora
 
             if agora - ultimo_flush_opcoes >= INTERVALO_OPCOES_S:
-                grades = leitor.ler_grade_opcoes()
+                grades = [g for g in leitor.ler_grade_opcoes() if grade_enviada.get(g["ativo"]) != assinatura_grade(g)]
                 if grades:
                     ok_o, info_o = enviar_records_d1(auth, "opcoes_grade", grades)
+                    if ok_o:
+                        for g in grades:
+                            grade_enviada[g["ativo"]] = assinatura_grade(g)
                     if not ok_o or ciclos <= 2:
                         log(f"Opções D1: {info_o}" if ok_o else f"Opções D1 aviso: {info_o}")
                 ultimo_flush_opcoes = agora
@@ -1642,6 +1662,8 @@ def main() -> None:
                 f_rows = fluxo.snapshot()
                 if f_rows:
                     ok_f, info_f = enviar_records_d1(auth, "fluxo_acoes", f_rows)
+                    if ok_f:
+                        fluxo.confirmar(f_rows)
                     if not ok_f:
                         log(f"Fluxo D1 aviso: {info_f}")
                 neg_rows = fluxo.drenar_negocios()
