@@ -10,6 +10,11 @@
  * - Etapa 3, módulo insiders (v1064): o REST de `insiders` e das chaves `ins:`/`insupd:` de
  *   `push_log` é atendido pelo D1 HISTORICO (insiders-d1-v1064), com espelho temporário de
  *   escrita no Supabase; as demais tabelas/Auth/RPC seguem no Supabase.
+ * - Etapa 3, módulo check-morning-status (v1065): o REST de `atalhos_tokens` (leitura pelo
+ *   hash do token e PATCH de `usado_em`) é atendido pelo D1 HISTORICO (atalhos-d1-v1065),
+ *   com espelho temporário do PATCH no Supabase; as leituras de `estado_diario`/`diario`
+ *   da função seguem no Supabase (espelho delas vive em outro banco/Worker, sem
+ *   equivalência comprovada — ver o cabeçalho do módulo v1065).
  * - Push: `npm:web-push` → webpush-v1062.mjs (Web Crypto); supabase-js e fflate empacotados (alias no wrangler).
  * - Chaves VAPID: bindings do Worker (segredos-v1041). Chaves de IA: Vault (rpc ia_chaves), cache de 10 min.
  * - Chamadas de uma função a outra (`supabase.co/functions/v1/<nome>`) ficam na Cloudflare:
@@ -18,6 +23,7 @@
  */
 import { segredoV1041 } from './segredos-v1041.mjs';
 import { atenderInsidersV1064 } from './insiders-d1-v1064.mjs';
+import { atenderAtalhosV1065 } from './atalhos-d1-v1065.mjs';
 import { envComVault } from '../../supabase/functions/_shared/ai-router.ts';
 
 const FUNCOES = Object.freeze({
@@ -83,7 +89,7 @@ const handlers = new Map();
 const CF_PUBLICO = 'https://diario-trader.lucianosilva43567.workers.dev';
 let publicoBinding = null; // NOTICIAS → Worker diario-trader (Worker não chama Worker pelo workers.dev)
 let selfBinding = null;    // SELF → este Worker (nova invocação)
-let historicoBinding = null; // HISTORICO → D1 do radar (Etapa 3, módulo insiders)
+let historicoBinding = null; // HISTORICO → D1 do radar (Etapa 3, módulos insiders e check-morning-status)
 let segredoCron = '';
 
 /** Dados públicos que as funções buscam em functions/v1/macro|adrs → cache público do diario-trader. */
@@ -117,10 +123,11 @@ export function criarFetchV1062(nativo, ligacoes) {
       return b ? b.fetch(input, init) : indisponivel('Ligação interna com o diario-trader indisponível.');
     }
     if (u && u.origin === PUBLICO.SUPABASE_URL && u.pathname.startsWith('/rest/v1/')) {
-      // Etapa 3 (insiders): as tabelas do módulo são atendidas pelo D1; o resto do REST segue no Supabase.
+      // Etapa 3 (insiders e check-morning-status): as tabelas dos módulos são atendidas pelo D1; o resto do REST segue no Supabase.
       const { historico } = ligacoes();
       if (historico) {
         try { const r = await atenderInsidersV1064(input, init, { db: historico, nativo }); if (r) return r; } catch (_) { /* cai no caminho antigo */ }
+        try { const r = await atenderAtalhosV1065(input, init, { db: historico, nativo }); if (r) return r; } catch (_) { /* cai no caminho antigo */ }
       }
       return nativo(input, init);
     }
