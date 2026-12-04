@@ -15,7 +15,7 @@
 html body .org-grp{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ui-label,#64748B);margin:18px 12px 6px}
 html body .org-grp:first-child{margin-top:4px}
 html body .org-oculto,html body #dt394-market-search{display:none!important}
-html body #app #mkt565-ctx[data-k^="Análises"]{display:none!important}
+html body #app #mkt565-ctx[data-k^="Análises"],html body #app #mkt565-ctx[data-k^="Fluxo de opções"]{display:none!important}
 html body .dt394-nav-list.org-buscando .org-grp{display:none}
 /* cabeçalho do celular em 1 linha */
 @media (max-width:760px){

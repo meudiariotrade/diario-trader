@@ -1846,9 +1846,9 @@ function renderCentralTeses(manualHtml){
   (regime?'<div class="rtq-regime-bar"><span class="rtq-pill '+regCls+'">Regime: '+E(regime.rotulo)+'</span><small>'+E(fmt(regime.pctAcimaMM200,0)+'% acima MM200 · '+regime.regra)+'</small></div>':'')+
   '</div>'+
   '<div class="rtq-hacts">'+(sub!=='geral'?'<button type="button" class="btn s" data-rtq-sub="geral">← Visão Geral</button>':'')+
-  '<button type="button" class="btn s" data-rtq-dossie-pdf="todas" title="Gera Dossiê PDF Unificado de todas as carteiras com relatório de cada ativo">📄 Dossiê PDF</button>'+
+  '<button type="button" class="btn s" data-rtq-dossie-pdf="todas" title="Gera Dossiê PDF Unificado de todas as carteiras com relatório de cada ativo">Dossiê PDF</button>'+
   (['mensal','us','fiis','etfs','tec'].includes(sub)?'<button type="button" class="btn s" data-rtq-dossie-pdf="'+E(sub)+'" title="Gera PDF apenas desta carteira">PDF desta</button>':'')+
-  '<button type="button" class="btn s" data-rtq-rebal="1" title="Rebalanceamento mensal é automático; clique aqui para recalcular do zero agora">⚖️ Rebalancear</button>'+
+  '<button type="button" class="btn s" data-rtq-rebal="1" title="Rebalanceamento mensal é automático; clique aqui para recalcular do zero agora">Rebalancear</button>'+
   '<button type="button" class="btn s" data-eb-open="fibo">Estratégias</button></div></header>'+
   (__rebalMsg&&Date.now()-__rebalMsg.ts<45000?'<div role="status" style="margin:0 0 10px;padding:8px 12px;border-radius:10px;background:rgba(16,185,129,.14);border:1px solid rgba(16,185,129,.4);color:#10b981;font-size:12.5px;font-weight:600">'+E(__rebalMsg.txt)+'</div>':'')+
   '<div class="rtq-tabs" role="tablist" aria-label="Sub-abas da Central de Teses">'+nav.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</div>';

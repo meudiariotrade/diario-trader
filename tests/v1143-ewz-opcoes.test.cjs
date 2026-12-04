@@ -91,7 +91,18 @@ test('v1146: Actions grava a cadeia da Cboe no KV e o Worker lê dali',async()=>
  const src=fs.readFileSync('scripts/ewz-cboe-kv-push.cjs','utf8');
  assert.doesNotMatch(src,/Referer|Origin|supabase\.co/i,'sem disfarce de navegador e sem Supabase');
  const wf=fs.readFileSync('.github/workflows/ewz-cboe-kv.yml','utf8');
- assert.match(wf,/cron: '\*\/15 13-21 \* \* 1-5'/);assert.match(wf,/secrets\.CLOUDFLARE_API_TOKEN/);
+ assert.doesNotMatch(wf,/^\s*schedule:/m,'agendamento desligado: a Cboe responde 403 também ao Actions');assert.match(wf,/workflow_dispatch/);assert.match(wf,/secrets\.CLOUDFLARE_API_TOKEN/);
  const b=fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs','utf8');
  assert.match(b,/t\.NEWS_CACHE\.get\("diario:ewz:cboe:v1","json"\)/);assert.match(b,/coletado_em:s\.coletado\|\|null/);
+});
+test('v1147: função ewz-cboe do Supabase protegida e chamada só pelo cron do Worker',()=>{
+ const f=fs.readFileSync('supabase/functions/ewz-cboe/index.ts','utf8'),b=fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs','utf8');
+ assert.match(f,/segredoIgual\(auth\.replace\(\/\^Bearer\\s\+\/i, ''\), SVC\) \|\| segredoIgual\(req\.headers\.get\('x-cron-secret'\), CRON\)/);
+ assert.doesNotMatch(f,/rest\/v1|\.from\(|\.rpc\(|console\./,'sem banco e sem logs');
+ assert.match(f,/'Content-Encoding': 'gzip'/);
+ assert.match(b,/t\.NEWS_CACHE&&o\.waitUntil\(ewzSupabaseColetaV1147\(t,new Date\(e\.scheduledTime\)\)/);
+ assert.match(b,/if\(pregao\?passou<14\*6e4:passou<6\*36e5\)return null;/,'no máximo a cada 14 min no pregão e 6 h fora');
+ const rota=b.slice(b.indexOf('if(o==="/v1/ewz"){'),b.indexOf('if(!["/v1/noticias"'));
+ assert.doesNotMatch(rota,/ewzSupabaseColetaV1147|functions\/v1\/ewz-cboe/,'requisição de usuário nunca chama o Supabase');
+ assert.match(rota,/catch\(u\)\{return semFeed\(/,'falha volta ao painel básico, não a erro');
 });

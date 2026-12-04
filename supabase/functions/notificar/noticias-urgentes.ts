@@ -216,6 +216,32 @@ export async function buscarCloudflareNoticias(agora = new Date(), fetcher: Fetc
   return validos;
 }
 
+/** v1244: notícias da Mesa (Cloudflare) com nota de importância calculada por regras; entram no push acima do corte. */
+export async function buscarMesa(agora = new Date(), fetcher: Fetcher = fetch, corte = 60): Promise<NoticiaUrgente[]> {
+  const r = await fetcher('https://diario-trader.lucianosilva43567.workers.dev/v1/mesa?min=' + corte, { signal: AbortSignal.timeout(5500), headers: { Accept: 'application/json' } });
+  if (!r.ok) return [];
+  const j = await r.json(), ms = agora.getTime(), out: NoticiaUrgente[] = [];
+  for (const it of (Array.isArray(j?.itens) ? j.itens : []).slice(0, 20)) {
+    const nota = Number(it?.nota), quando = Date.parse(it?.ultima || '');
+    if (!(nota >= corte) || !Number.isFinite(quando) || quando > ms + 120000 || ms - quando > 4 * 3600000) continue;
+    const recente = ms - quando <= 90 * 60000;
+    const fonte = (it.fontes || []).find((f: any) => linkSeguro(f?.url));
+    const link = fonte ? linkSeguro(fonte.url) : '';
+    const titulo = tituloLimpo(it.ia?.titulo_pt || it.titulo);
+    if (titulo.length < 12 || !link) continue;
+    const partes = [it.ia?.resumo, it.ia?.porque ? 'Por que importa: ' + it.ia.porque : ''].filter(Boolean).join(' ');
+    const resumo = resumoLimpo(partes || (it.motivos || []).slice(0, 2).join('; '), titulo);
+    if (recente) out.push({ titulo, link, publicado: quando, fonte: 'Mesa · nota ' + Math.round(nota), assinatura: assinaturaNoticia(titulo), ...(resumo ? { resumo } : {}) });
+    // E4: reação forte medida (|movimento de 15 min| no percentil >= 90 dos últimos 5 pregões) vira um segundo aviso.
+    if (it.reacao?.forte && typeof it.reacao.texto === 'string') {
+      // Título próprio (números da reação) para não ser descartado como repetição da notícia original.
+      const t2 = tituloLimpo('Reação forte do mercado: ' + String(it.reacao.texto).split(';')[0].split(', maior')[0]), em = Date.parse(it.reacao.em || '');
+      if (Number.isFinite(em) && ms - em <= 30 * 60000) out.push({ titulo: t2, link, publicado: em, fonte: 'Mesa · reação', assinatura: assinaturaNoticia(t2), resumo: resumoLimpo('Depois de: ' + titulo + '. ' + it.reacao.texto, t2) });
+    }
+  }
+  return out;
+}
+
 export async function coletarNoticias(chave: string, agora = new Date(), fetcher: Fetcher = fetch, modo: 'completo' | 'leve' = 'completo') {
   // O cron coleta 3 RSS financeiros + 2 perfis X + Finnhub general; não gera Jornal nem IA.
   // O modo completo continua disponível para diagnóstico pontual, nunca no cron.
@@ -249,9 +275,11 @@ export async function coletarNoticias(chave: string, agora = new Date(), fetcher
   const falhas = respostas.flatMap((r, i) => r.status === 'rejected' ? [tarefas[i].nome] : []);
   const intervalo = janelaNoticias(agora).idadeMaxMs, ms = agora.getTime();
   const todos = respostas.flatMap((r) => r.status === 'fulfilled' ? r.value : []);
-  const urgentes = todos.filter((x) =>
-    x.publicado >= ms - intervalo && x.publicado <= ms + 120_000 && mancheteUrgente(x.titulo));
-  urgentes.sort((a, b) => b.publicado - a.publicado);
+  const mesa = await buscarMesa(agora, fetcher).catch(() => [] as NoticiaUrgente[]);
+  const urgentes = [...mesa, ...todos.filter((x) =>
+    x.publicado >= ms - intervalo && x.publicado <= ms + 120_000 && mancheteUrgente(x.titulo))];
+  // A Mesa vem primeiro (texto explicado); manchete igual de outra fonte é descartada pela assinatura.
+  urgentes.sort((a, b) => Number(/^Mesa ·/.test(b.fonte)) - Number(/^Mesa ·/.test(a.fonte)) || b.publicado - a.publicado);
   const unicos: NoticiaUrgente[] = [];
   for (const n of urgentes) if (n.assinatura && !unicos.some((x) => mesmaNoticia(x.assinatura, n.assinatura))) unicos.push(n);
   return { noticias: unicos, fontesOk: respostas.length - falhas.length, fontesFalhas: falhas, examinadas: todos.length };

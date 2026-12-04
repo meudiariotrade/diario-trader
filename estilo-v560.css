@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 30773dd79cd5ac3fc2f4aaae96ac522e86138c94e2203e037a0351e4cd7b17e0 */
+/* Gerado de src/app-theme.css · SHA256 588ba6885c8cd3bf7407d21d9c4350e9183b893b017c97965c1eaef724d00e7f */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9348,3 +9348,46 @@ html:root[data-v427-tema="claro"] .jrcard .jr-subtabs button.on{background:#fef3
 .pf-ib.g{border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.14);color:#10b981}
 .pf-ib.r{border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.14);color:#ef4444}
 .pf-ib.w{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.14);color:#f59e0b}
+
+/* v1244 — Mesa de notícias e TV de Mercado (Início e Mercado › Notícias). L2 dentro do card, sem desfoque. */
+.mtv-inicio{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px;min-width:0}
+@media (min-width:1100px){.mtv-inicio{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:stretch}.mtv-inicio>.mtv-tvslot,.mtv-inicio>.mtv-mesaslot{display:flex;flex-direction:column;min-width:0}.mtv-inicio .mtv-tv,.mtv-inicio .mtv-mesa{flex:1 1 auto;margin:0}}
+.mtv-tvtopo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mtv-vivo{display:inline-block;padding:1px 7px;border-radius:999px;background:rgba(239,68,68,.16);color:#F87171;font:700 10px system-ui;letter-spacing:.06em;vertical-align:middle}
+.mtv-canais{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.mtv-canais button{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--lg-stroke-2);background:var(--lg-l2);color:#94A3B8;font-size:13px;white-space:nowrap}
+.mtv-canais button.on{color:#FBBF24;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.10)}
+.mtv-noar{font-size:13px;color:#E2E8F0;margin-top:8px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mtv-tela{position:relative;aspect-ratio:16/9;margin-top:10px;border-radius:var(--lg-r2);overflow:hidden;background:#05070B;border:1px solid var(--lg-stroke-2)}
+.mtv-tela iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.mtv-play{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;border:0;background:radial-gradient(circle at 50% 45%,rgba(251,191,36,.10),transparent 60%),#05070B;color:#E2E8F0;font:600 16px system-ui;text-decoration:none;min-height:44px}
+.mtv-play span{font:400 12px system-ui;color:#94A3B8}
+.mtv-faixa{overflow:hidden;white-space:nowrap;margin-top:8px;padding:6px 10px;border-radius:var(--lg-r-ctl);background:var(--lg-l2);border:1px solid var(--lg-stroke-2);font-size:12px;color:#CBD5E1}
+.mtv-faixa>div{display:inline-block;padding-left:100%;animation:mtvfaixa 60s linear infinite}
+@keyframes mtvfaixa{to{transform:translateX(-100%)}}
+@media (max-width:900px),(prefers-reduced-motion:reduce){.mtv-faixa{white-space:normal}.mtv-faixa>div{padding-left:0;animation:none}}
+.mtv-aviso{margin:6px 0 0}
+.mtv-topo{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:8px}
+.mtv-dados{display:grid;gap:6px;margin:0 0 10px}
+.mtv-dado{padding:8px 10px;border-radius:var(--lg-r-ctl);background:var(--lg-l2);border:1px solid var(--lg-stroke-2);font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mtv-dado .num{color:#FFFFFF;font-weight:700}
+.mtv-pais{display:inline-block;min-width:24px;font:700 11px system-ui;color:#94A3B8}
+.mtv-card{border-top:1px solid var(--lg-stroke-2)}
+.mtv-cab{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:44px;padding:8px 0;background:none;border:0;color:#E2E8F0;text-align:left;font-size:14px}
+.mtv-nota{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:26px;border-radius:999px;font:700 12px system-ui;font-variant-numeric:tabular-nums;background:var(--lg-l2);border:1px solid var(--lg-stroke-2);color:#94A3B8}
+.mtv-nota.am{color:#FBBF24;border-color:rgba(251,191,36,.45)}
+.mtv-nota.r{color:#F87171;border-color:rgba(239,68,68,.45)}
+.mtv-tit{min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.mtv-hora{font-size:12px;color:#64748B;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mtv-corpo{padding:0 0 12px 44px;font-size:14px;line-height:1.5;color:#CBD5E1}
+.mtv-corpo p{margin:6px 0}
+.mtv-chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.mtv-fontes{display:flex;gap:10px;flex-wrap:wrap;font-size:13px}
+.mtv-fontes a{color:#FBBF24;text-decoration:none;min-height:32px;display:inline-flex;align-items:center}
+@media (max-width:600px){.mtv-corpo{padding-left:0}.mtv-hora{grid-column:2}.mtv-cab{grid-template-columns:auto minmax(0,1fr)}}
+/* v1244 — linha do tempo do dia (E4) */
+.mtv-linha{margin-top:12px;padding-top:10px;border-top:1px solid var(--lg-stroke-2);font-size:13px}
+.mtv-linha ol{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+.mtv-linha li{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.45}
+.mtv-tipo{font:700 10px system-ui;letter-spacing:.05em;color:#94A3B8;text-transform:uppercase}
+.mtv-forte{color:#F87171;font-size:11px}
