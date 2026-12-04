@@ -188,6 +188,17 @@ html:root body #app#app .mtv-pxbar-x{min-width:28px!important;min-height:28px!im
   html:root body #app#app .mtv-phero-top{flex-wrap:nowrap}
   html:root body #app#app .mtv-phome{padding:11px 16px!important}
 }
+/* v1262: Radar do Pregão unificado (Início + Rotina) e TV recolhível */
+html:root body #app#app .mtv-radar{margin:0 0 10px!important;padding:9px 11px!important;border-radius:14px!important;background:linear-gradient(135deg,rgba(30,41,59,.74),rgba(15,23,42,.86))!important;border:1px solid rgba(148,163,184,.2)!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:6px 8px!important;font-variant-numeric:tabular-nums}
+html:root body #app#app .mtv-radar.is-ext{border-color:rgba(244,63,94,.42)!important;background:linear-gradient(135deg,rgba(136,19,55,.22),rgba(15,23,42,.88))!important}
+html:root body #app#app .mtv-rchip{display:inline-flex!important;align-items:center!important;gap:5px!important;min-height:30px!important;padding:3px 10px!important;border-radius:999px!important;border:1px solid rgba(148,163,184,.22)!important;background:rgba(255,255,255,.04)!important;color:#E2E8F0!important;font:600 12px system-ui!important;white-space:nowrap;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+html:root body #app#app .mtv-rchip.g{border-color:rgba(16,185,129,.4)!important;background:rgba(16,185,129,.12)!important;color:#34D399!important}
+html:root body #app#app .mtv-rchip.r{border-color:rgba(244,63,94,.45)!important;background:rgba(244,63,94,.14)!important;color:#FB7185!important}
+html:root body #app#app .mtv-rchip.am{border-color:rgba(251,191,36,.42)!important;background:rgba(251,191,36,.12)!important;color:#FBBF24!important}
+html:root body #app#app .mtv-topo-r{display:flex;align-items:center;gap:8px;margin-left:auto}
+html:root body #app#app .mtv-tv.is-min{padding-bottom:10px!important}
+html:root body #app#app .mtv-tv.is-min .mtv-tela,html:root body #app#app .mtv-tv.is-min .mtv-faixa,html:root body #app#app .mtv-tv.is-min .mtv-noar{display:none!important}
+@media (min-width:900px){html:root body #app#app .mtv-radar{padding:10px 14px!important;gap:8px 10px!important}}
 
 
 

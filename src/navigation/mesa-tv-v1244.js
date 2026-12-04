@@ -349,12 +349,9 @@ ${comAcoes ? `<div class="mtv-acts"><button type="button" class="mtv-act pri" da
   function blocoMesa(limite, titulo) {
     const itens = (st.mesa?.itens || []).slice(0, limite);
     if (!st.mesa) return `<section class="card mtv-mesa" id="mtv-mesa"><b>${esc(titulo)}</b><p class="sm mut">Carregando a mesa de notícias…</p></section>`;
-    const dados = dadosHoje().slice(0, 4);
     const cart = meusAtivos();
-    return `<section class="card mtv-mesa" id="mtv-mesa"><div class="mtv-topo"><b>${esc(titulo)}</b><span class="sm mut">atualizada ${esc(hora(st.mesa.atualizadoEm))} · aviso no celular a partir da nota ${st.corte}</span></div>
-${dados.length ? `<div class="mtv-dados">${dados.map(e => { const s = surpresa(e); return `<div class="mtv-dado"><span class="mtv-pais">${esc(e.p)}</span> <b>${esc(e.t)}</b> <span class="num">${esc(e.atual)}</span>${e.proj ? ` <span class="sm mut">proj. ${esc(e.proj)}</span>` : ''}${e.ant ? ` <span class="sm mut">ant. ${esc(e.ant)}</span>` : ''}${s ? ` <span class="chip ${s.dif > 0 ? 'g' : s.dif < 0 ? 'r' : ''}">${esc(s.txt)}</span>` : ''} <span class="sm mut">${esc(hora(e.em))}</span></div>`; }).join('')}</div>` : ''}
+    return `<section class="card mtv-mesa" id="mtv-mesa"><div class="mtv-topo"><b>${esc(titulo)}</b><div class="mtv-topo-r"><span class="sm mut">${esc(hora(st.mesa.atualizadoEm))}</span><button type="button" class="mtv-plink" data-mtv-ir-mkt="nt">Ver todas ›</button></div></div>
 ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join('') : '<p class="sm mut">Nenhuma notícia com nota relevante agora.</p>'}
-${linhaDoTempo()}
 </section>`;
   }
 
@@ -555,15 +552,15 @@ ${ehFeed ? linhaDoTempo() : ''}
     const linkBar = mostrarForm
       ? `<form class="mtv-linkbar" data-mtv-linkform="1"><input type="text" name="nome" value="${esc(c.custom ? c.nome : '')}" placeholder="Nome (ex.: Bloomberg)" class="mtv-lnm" autocomplete="off"><input type="url" name="yt" value="${esc(linkVal)}" placeholder="Cole o link do YouTube para salvar no app…" autocomplete="off" spellcheck="false"><button type="submit">💾 Salvar e abrir</button></form>${st.linkErr ? `<p class="sm r" style="margin:4px 0 0">${esc(st.linkErr)}</p>` : ''}`
       : '';
-    return `<section class="card mtv-tv" id="mtv-tv" aria-label="TV de Mercado ao vivo">
+    const tvMin = (() => { try { return localStorage.getItem('diario:tv:min') === '1'; } catch { return false; } })();
+    return `<section class="card mtv-tv${tvMin ? ' is-min' : ''}" id="mtv-tv" aria-label="TV de Mercado ao vivo">
 <div class="mtv-tvtopo"><b class="mtv-vivo">AO VIVO</b> <b>TV de Mercado</b>
-<div class="mtv-canais" role="tablist">${canais.map(x => `<button type="button" role="tab" data-mtv-canal="${esc(x.id)}" aria-selected="${x.id === c.id}"${x.id === c.id ? ' class="on"' : ''}>${esc(x.nome)}${x.custom ? `<i class="mtv-delc" data-mtv-delc="${esc(x.id)}" title="Remover canal">×</i>` : ''}</button>`).join('')}<button type="button" class="mtv-addc${st.editando ? ' on' : ''}" data-mtv-edit="1" title="Salvar link permanente neste canal ou criar novo">＋ Salvar link</button>${src ? `<button type="button" class="mtv-pipb${st.dock ? ' on' : ''}" data-mtv-dock="1" title="Continuar assistindo com som enquanto navega pelo app">${st.dock ? '📌 Na mini-tela' : '📌 Mini-tela'}</button>` : ''}</div></div>
+<div class="mtv-canais" role="tablist">${canais.map(x => `<button type="button" role="tab" data-mtv-canal="${esc(x.id)}" aria-selected="${x.id === c.id}"${x.id === c.id ? ' class="on"' : ''}>${esc(x.nome)}${x.custom ? `<i class="mtv-delc" data-mtv-delc="${esc(x.id)}" title="Remover canal">×</i>` : ''}</button>`).join('')}<button type="button" class="mtv-addc${st.editando ? ' on' : ''}" data-mtv-edit="1" title="Salvar link permanente neste canal ou criar novo">＋ Salvar link</button>${src ? `<button type="button" class="mtv-pipb${st.dock ? ' on' : ''}" data-mtv-dock="1" title="Continuar assistindo com som enquanto navega pelo app">${st.dock ? '📌 Na mini-tela' : '📌 Mini-tela'}</button>` : ''}<button type="button" class="mtv-addc" data-mtv-tv-min="1" title="${tvMin ? 'Expandir player' : 'Recolher TV para economizar tela'}">${tvMin ? '▸ Abrir' : '▾ Recolher'}</button></div></div>
 ${agora.length ? `<div class="mtv-noar"><b>Agora/próximo:</b> ${agora.map(e => `${esc(hora(e.em))} ${esc(e.p)} · ${esc(e.t)}`).join(' · ')}</div>` : ''}
 ${vivo ? `<div class="mtv-noar"><b>Fala/coletiva:</b> ${esc(fmtTit(vivo.ia?.titulo_pt || vivo.titulo))}</div>` : ''}
 ${linkBar}
 <div class="mtv-tela">${st.dock ? `<div class="mtv-play"><b>📺 ${esc(c.nome)} tocando na mini-tela</b><span>Continue navegando nas abas — o vídeo e o som continuam ativos.</span><button type="button" class="mtv-act pri" data-mtv-dock-off="1" style="margin-top:6px">Trazer de volta para cá</button></div>` : (src ? (tocar ? `<iframe src="${esc(src)}" title="${esc(c.nome)} ao vivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>` : `<button type="button" class="mtv-play" data-mtv-play="1">▶ Assistir ${esc(c.nome)} com som <span>(abre em mini-tela flutuante · continua falando ao trocar de aba)</span></button>`) : `<div class="mtv-play"><span>Cole o link da live acima e toque em <b>Salvar e abrir</b> — fica salvo no app.</span></div>`)}</div>
-${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></div>` : ''}
-<p class="sm mut mtv-aviso">Toque em <b>📌 Mini-tela</b> para continuar ouvindo enquanto usa o app. Links salvos ficam gravados nos botões acima.</p></section>`;
+${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></div>` : ''}</section>`;
   }
 
   /* ---------- montagem ---------- */
@@ -591,7 +588,7 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
         if (velho && novo) novo.replaceWith(velho);
         slotTv.replaceChildren(...tmp.childNodes);
       }
-      const slotMesa = wrap.querySelector('.mtv-mesaslot'), mesa = blocoMesa(4, 'Mais importantes agora');
+      const slotMesa = wrap.querySelector('.mtv-mesaslot'), mesa = blocoMesa(3, 'Mais importantes agora');
       if (slotMesa.dataset.h !== mesa) { slotMesa.dataset.h = mesa; slotMesa.innerHTML = mesa; }
       const phHtml = blocoPulsoHome();
       let ph = doc.getElementById('mtv-pulso-home');
@@ -602,7 +599,17 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       } else ph?.remove();
       carrega(false);
     } else doc.getElementById('mtv-inicio')?.remove();
-    if (tabAtual() !== 'home') doc.getElementById('mtv-pulso-home')?.remove();
+    if (tabAtual() === 'dia') {
+      const diaHost = app.querySelector('.v4-page') || app;
+      const phHtml = blocoPulsoHome();
+      let ph = doc.getElementById('mtv-pulso-home');
+      if (phHtml && diaHost) {
+        if (!ph) { ph = doc.createElement('div'); ph.id = 'mtv-pulso-home'; }
+        if (ph.parentElement !== diaHost || diaHost.firstElementChild !== ph) diaHost.prepend(ph);
+        if (ph.dataset.h !== phHtml) { ph.dataset.h = phHtml; ph.innerHTML = phHtml; }
+      } else ph?.remove();
+      carrega(false);
+    } else if (tabAtual() !== 'home') doc.getElementById('mtv-pulso-home')?.remove();
 
     // 2) Mercado > Notícias — Central Editorial Única (oculta a barra redundante .m406-section-switch via classe no body)
     const emNt = tabAtual() === 'mercado' && g(() => MKT.tab, '') === 'nt';
@@ -871,18 +878,70 @@ ${alertasHtml}
 </section>`;
   }
 
+  function proxVencCurto() {
+    const hoje = hojeBr();
+    const diff = d => Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(hoje + 'T12:00:00Z')) / 864e5);
+    const acoes = g(() => VENC.acoes, []), ibov = g(() => VENC.ibov, []);
+    const cands = [];
+    const pA = acoes.find(d => d >= hoje); if (pA) cands.push({ rot: 'Opções Ações', d: pA, r: diff(pA) });
+    const pI = ibov.find(d => d >= hoje); if (pI) cands.push({ rot: +pI.slice(5, 7) % 2 === 0 ? 'Ibov/WIN' : 'Opções Ibov', d: pI, r: diff(pI) });
+    const dolFn = root.VencB3?.dolar;
+    if (dolFn) {
+      const y = +hoje.slice(0, 4), m = +hoje.slice(5, 7);
+      for (let i = 0; i < 2; i++) {
+        const ym = new Date(Date.UTC(y, m - 1 + i, 1)).toISOString().slice(0, 7);
+        const dw = dolFn(ym);
+        if (dw && dw >= hoje) { cands.push({ rot: 'Dólar WDO', d: dw, r: diff(dw) }); break; }
+      }
+    }
+    cands.sort((a, b) => a.r - b.r);
+    return cands[0] && cands[0].r <= 3 ? cands[0] : null;
+  }
+
+  function proxBalancoCarteira() {
+    const cart = meusAtivos();
+    const cb = root.DiarioConsensoBtc?.dados?.() || null;
+    if (!cart.size || !cb) return null;
+    const hoje = hojeBr();
+    const diff = d => Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(hoje + 'T12:00:00Z')) / 864e5);
+    let best = null;
+    for (const tk of cart) {
+      const it = cb.consenso_br?.[tk] || cb.consenso_us?.[tk];
+      const pb = it?.proxBalanco;
+      if (!pb || pb < hoje) continue;
+      const r = diff(pb);
+      if (r >= 0 && r <= 3 && (!best || r < best.r)) best = { tk, d: pb, r };
+    }
+    return best;
+  }
+
   function blocoPulsoHome() {
     const p = lerPulso(), an = analisarPulso(p);
+    const ext = an?.extremos?.[0];
+    const chips = [];
     if (!p || !an) {
-      return `<button type="button" class="mtv-phome" data-mtv-ir-pulso="1"><span class="mtv-phome-l"><b>⚡ Pulso do Mercado</b><span class="mut">Regime · Medo &amp; Ganância · Sazonalidade</span></span><span class="mtv-phome-r">Abrir ›</span></button>`;
+      chips.push(`<button type="button" class="mtv-rchip" data-mtv-ir-pulso="1">⚡ Pulso · Regime &amp; Sentimento ›</button>`);
+    } else {
+      const metas = [p.b3 != null ? `B3 ${p.b3}` : '', p.us != null ? `EUA ${p.us}` : ''].filter(Boolean).join(' · ');
+      const rot = ext ? `⚠ ${ext.rot}` : `⚡ Pulso · ${an.rg}${metas ? ' · ' + metas : ''}`;
+      chips.push(`<button type="button" class="mtv-rchip ${an.cls}" data-mtv-ir-pulso="1" title="Abrir Mercado → Pulso">${esc(rot)}</button>`);
     }
-    const ext = an.extremos[0];
-    const metas = [
-      p.b3 != null ? `B3 ${p.b3}` : '',
-      p.us != null ? `EUA ${p.us}` : '',
-      p.vol != null ? `Vol ${String(p.vol).replace('.', ',')}%` : '',
-    ].filter(Boolean).join(' · ');
-    return `<button type="button" class="mtv-phome${ext ? ' is-ext' : ''}" data-mtv-ir-pulso="1"><span class="mtv-phome-l"><b>⚡ Pulso</b><span class="mtv-pbdg ${an.cls}">${esc(ext ? ext.rot : an.rg)}</span>${metas ? `<span class="mut">${esc(metas)}</span>` : ''}</span><span class="mtv-phome-r">Abrir ›</span></button>`;
+    const agProx = agendaAgora()[0] || dadosHoje()[0] || null;
+    if (agProx) {
+      const lbl = agProx.atual ? `📊 ${agProx.p || ''} ${agProx.t}: ${agProx.atual}` : `⏰ ${hora(agProx.em)} ${agProx.p || ''} ${agProx.t}`;
+      chips.push(`<button type="button" class="mtv-rchip" data-mtv-ir-ag="econ" title="Abrir Mercado → Agenda">${esc(lbl.trim())}</button>`);
+    }
+    const vProx = proxVencCurto();
+    if (vProx) {
+      const q = vProx.r === 0 ? 'hoje' : vProx.r === 1 ? 'amanhã' : `em ${vProx.r}d`;
+      chips.push(`<button type="button" class="mtv-rchip am" data-mtv-ir-ag="venc" title="Abrir Vencimentos B3">📆 ${esc(vProx.rot)} ${q}</button>`);
+    }
+    const bProx = proxBalancoCarteira();
+    if (bProx) {
+      const q = bProx.r === 0 ? 'hoje' : bProx.r === 1 ? 'amanhã' : `em ${bProx.r}d`;
+      chips.push(`<button type="button" class="mtv-rchip am" data-mtv-ir-ag="balancos" title="Abrir Balanços B3">🛡 Balanço ${esc(bProx.tk)} ${q}</button>`);
+    }
+    return `<div class="mtv-radar${ext ? ' is-ext' : ''}" role="region" aria-label="Radar do pregão">${chips.join('')}</div>`;
   }
 
   function blocoPulsoAlerta() {
@@ -1037,6 +1096,23 @@ ${alertasHtml}
     if (e.target.closest?.('[data-mtv-rf]')) { e.preventDefault(); carrega(true); pinta(); return; }
     if (e.target.closest?.('[data-mtv-audio]')) { e.preventDefault(); narrarBoletim(); return; }
 
+    if (e.target.closest?.('[data-mtv-tv-min]')) {
+      e.preventDefault();
+      try { localStorage.setItem('diario:tv:min', localStorage.getItem('diario:tv:min') === '1' ? '0' : '1'); } catch {}
+      pinta(); return;
+    }
+    const irag = e.target.closest?.('[data-mtv-ir-ag]');
+    if (irag) {
+      e.preventDefault();
+      const m = irag.dataset.mtvIrAg;
+      if (['econ', 'balancos', 'venc'].includes(m)) st.agModo = m;
+      try {
+        if (typeof MKT !== 'undefined') MKT.tab = 'ag';
+        if (typeof irPara === 'function') irPara('mercado');
+        else { root.tab = 'mercado'; if (typeof render === 'function') render(); }
+      } catch {}
+      pinta(); return;
+    }
     if (e.target.closest?.('[data-mtv-ir-pulso]')) { e.preventDefault(); irParaPulso(); return; }
     const irm = e.target.closest?.('[data-mtv-ir-mkt]');
     if (irm) {
@@ -1090,5 +1166,5 @@ ${alertasHtml}
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', aoRender, { once: true }); else aoRender();
 
   const irAgendaModo = m => { if (['econ', 'balancos', 'venc'].includes(m)) { st.agModo = m; pinta(); } };
-  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1260', pinta, irAgendaModo, irParaPulso, contextoAoVivo, extrairYoutubeId, gerarEdicaoJornal, estado: () => ({ itens: st.mesa?.itens?.length || 0, canal: st.canal, corte: st.corte, dock: st.dock, salvos: st.salvos.length }), _surpresa: surpresa, _card: card, CANAIS });
+  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1262', pinta, irAgendaModo, irParaPulso, contextoAoVivo, extrairYoutubeId, gerarEdicaoJornal, estado: () => ({ itens: st.mesa?.itens?.length || 0, canal: st.canal, corte: st.corte, dock: st.dock, salvos: st.salvos.length }), _surpresa: surpresa, _card: card, CANAIS });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
