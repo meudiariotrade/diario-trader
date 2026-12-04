@@ -9384,3 +9384,9 @@ html:root[data-v427-tema="claro"] .jrcard .jr-subtabs button.on{background:#fef3
 .mtv-fontes{display:flex;gap:10px;flex-wrap:wrap;font-size:13px}
 .mtv-fontes a{color:#FBBF24;text-decoration:none;min-height:32px;display:inline-flex;align-items:center}
 @media (max-width:600px){.mtv-corpo{padding-left:0}.mtv-hora{grid-column:2}.mtv-cab{grid-template-columns:auto minmax(0,1fr)}}
+/* v1244 — linha do tempo do dia (E4) */
+.mtv-linha{margin-top:12px;padding-top:10px;border-top:1px solid var(--lg-stroke-2);font-size:13px}
+.mtv-linha ol{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+.mtv-linha li{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.45}
+.mtv-tipo{font:700 10px system-ui;letter-spacing:.05em;color:#94A3B8;text-transform:uppercase}
+.mtv-forte{color:#F87171;font-size:11px}

@@ -82,6 +82,17 @@ ${ativos.length ? `<div class="mtv-chips">${ativos.map(a => `<span class="chip">
 <div class="mtv-fontes">${fontes.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.nome || 'Fonte')}</a>`).join('')}</div>
 </div>` : ''}</article>`;
   }
+  /* E4: linha do tempo do dia — dados da agenda e notícias com nota alta, com a reação medida pelo servidor. */
+  const pc = x => (x == null ? '' : (x > 0 ? '+' : '') + x.toFixed(2).replace('.', ',') + '%');
+  function linhaDoTempo(agora = Date.now()) {
+    const hoje = new Date(agora).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), doDia = x => new Date(x).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) === hoje;
+    const L = [];
+    for (const e of st.agenda?.eventos || []) if ((e.imp | 0) >= 2 && doDia(e.em) && Date.parse(e.em) <= agora) L.push({ t: Date.parse(e.em), tipo: 'dado', txt: e.p + ' · ' + e.t + (e.atual ? ' ' + e.atual + (e.proj ? ' (proj. ' + e.proj + ')' : '') : '') });
+    for (const it of st.mesa?.itens || []) if (it.nota >= st.corte && doDia(it.primeira || it.ultima)) L.push({ t: Date.parse(it.primeira || it.ultima), tipo: 'notícia', txt: it.ia?.titulo_pt || it.titulo, r: it.reacao });
+    L.sort((a, b) => a.t - b.t);
+    if (!L.length) return '';
+    return `<div class="mtv-linha"><b>Linha do tempo de hoje</b><ol>${L.slice(-8).map(x => `<li><span class="mtv-hora">${esc(hora(x.t))}</span> <span class="mtv-tipo">${esc(x.tipo)}</span> ${esc(x.txt)}${x.r?.ativos ? ' ' + Object.entries(x.r.ativos).map(([k, v]) => `<span class="chip ${v.r15 > 0 ? 'g' : v.r15 < 0 ? 'r' : ''}" title="variação em 15 min; percentil ${v.percentil ?? '—'} dos últimos 5 pregões">${k === 'ibov' ? 'IBOV' : 'Dólar'} ${esc(pc(v.r15))}</span>`).join(' ') + (x.r.forte ? ' <b class="mtv-forte">reação forte</b>' : '') : ''}</li>`).join('')}</ol><p class="sm mut">Reação = variação em 15 min depois do horário, comparada com os últimos 5 pregões. Mesma janela não prova causa.</p></div>`;
+  }
   function blocoMesa(limite, titulo) {
     const itens = (st.mesa?.itens || []).slice(0, limite);
     if (!st.mesa) return `<section class="card mtv-mesa" id="mtv-mesa"><b>${esc(titulo)}</b><p class="sm mut">Carregando a mesa de notícias…</p></section>`;
@@ -89,6 +100,7 @@ ${ativos.length ? `<div class="mtv-chips">${ativos.map(a => `<span class="chip">
     return `<section class="card mtv-mesa" id="mtv-mesa"><div class="mtv-topo"><b>${esc(titulo)}</b><span class="sm mut">atualizada ${esc(hora(st.mesa.atualizadoEm))} · aviso no celular a partir da nota ${st.corte}</span></div>
 ${dados.length ? `<div class="mtv-dados">${dados.map(e => { const s = surpresa(e); return `<div class="mtv-dado"><span class="mtv-pais">${esc(e.p)}</span> <b>${esc(e.t)}</b> <span class="num">${esc(e.atual)}</span>${e.proj ? ` <span class="sm mut">proj. ${esc(e.proj)}</span>` : ''}${e.ant ? ` <span class="sm mut">ant. ${esc(e.ant)}</span>` : ''}${s ? ` <span class="chip ${s.dif > 0 ? 'g' : s.dif < 0 ? 'r' : ''}">${esc(s.txt)}</span>` : ''} <span class="sm mut">${esc(hora(e.em))}</span></div>`; }).join('')}</div>` : ''}
 ${itens.length ? itens.map(it => card(it, st.aberto === it.id)).join('') : '<p class="sm mut">Nenhuma notícia com nota relevante agora.</p>'}
+${linhaDoTempo()}
 </section>`;
   }
 
