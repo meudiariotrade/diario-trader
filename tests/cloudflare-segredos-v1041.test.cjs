@@ -1,38 +1,68 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict');
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const mod=()=>import('../cloudflare/diario-radar/segredos-v1041.mjs');
-function d1(){const rows=new Map();return {rows,prepare(sql){return {_a:[],bind(...a){this._a=a;return this},
- async run(){if(/INSERT INTO cf_segredos_v1041/.test(sql)){const [nome,valor,origem,em]=this._a;rows.set(nome,{nome,valor,origem,em});}return {}},
- async all(){return {results:[...rows.values()].map(r=>({nome:r.nome,em:r.em}))}},
- async first(){return rows.get(this._a[0])||null}}}}}
-const env=db=>({HISTORICO:db,SUPABASE_URL:'https://abc123.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'x'.repeat(40)});
-test('copia só as 4 chaves autorizadas, uma única vez',async()=>{
- const {copiarSegredosV1041,segredoV1041}=await mod();const db=d1();let n=0;
- const f=async(url,init)=>{n++;assert.match(url,/\/rest\/v1\/rpc\/segredos_cloudflare_v1041$/);assert.equal(init.method,'POST');
-  return Response.json([{nome:'diario_vapid_public',valor:'pub'},{nome:'diario_vapid_private',valor:'priv'},{nome:'diario_vapid_subject',valor:'mailto:a@b.c'},{nome:'diario_resend_api_key',valor:'re_x'},{nome:'OUTRA',valor:'nao'}]);};
- const r=await copiarSegredosV1041(env(db),f);assert.equal(r.copiou,4);assert.equal(r.motivo,'completo');assert.equal(db.rows.has('OUTRA'),false);
- const r2=await copiarSegredosV1041(env(db),f);assert.equal(r2.copiou,0);assert.equal(n,1);
- assert.equal(await segredoV1041(env(db),'diario_vapid_private'),'priv');
- await assert.rejects(()=>segredoV1041(env(db),'GEMINI_API_KEY'));
+const ENV_OK={VAPID_PUBLIC:'pub-teste',VAPID_PRIVATE:'priv-teste',VAPID_SUBJECT:'mailto:a@b.c',RESEND_API_KEY:'re_teste'};
+
+test('lê as 4 chaves somente dos bindings do Worker',async()=>{
+ const {segredoV1041}=await mod();
+ assert.equal(await segredoV1041(ENV_OK,'diario_vapid_public'),'pub-teste');
+ assert.equal(await segredoV1041(ENV_OK,'diario_vapid_private'),'priv-teste');
+ assert.equal(await segredoV1041(ENV_OK,'diario_vapid_subject'),'mailto:a@b.c');
+ assert.equal(await segredoV1041(ENV_OK,'diario_resend_api_key'),'re_teste');
 });
-test('status nunca devolve valores',async()=>{
- const {copiarSegredosV1041,statusSegredosV1041}=await mod();const db=d1();
- await copiarSegredosV1041(env(db),async()=>Response.json([{nome:'diario_resend_api_key',valor:'re_segredo'}]));
- const t=await (await statusSegredosV1041(env(db))).text();
- assert.doesNotMatch(t,/re_segredo/);assert.match(t,/diario_resend_api_key/);assert.match(t,/diario_vapid_public/);
+
+test('aliases VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY aceitos; nome principal tem prioridade',async()=>{
+ const {segredoV1041}=await mod();
+ assert.equal(await segredoV1041({VAPID_PUBLIC_KEY:'pub-alias'},'diario_vapid_public'),'pub-alias');
+ assert.equal(await segredoV1041({VAPID_PRIVATE_KEY:'priv-alias'},'diario_vapid_private'),'priv-alias');
+ assert.equal(await segredoV1041({VAPID_PRIVATE:'priv-principal',VAPID_PRIVATE_KEY:'priv-alias'},'diario_vapid_private'),'priv-principal');
 });
-test('sem credencial de serviço não chama a rede',async()=>{
- const {copiarSegredosV1041}=await mod();let n=0;
- const r=await copiarSegredosV1041({HISTORICO:d1(),SUPABASE_URL:'https://evil.example',SUPABASE_SERVICE_ROLE_KEY:'x'.repeat(40)},async()=>{n++});
- assert.equal(n,0);assert.equal(r.copiou,0);
+
+test('binding ausente: erro claro nomeando o binding e log seguro só com nomes',async()=>{
+ const {segredoV1041}=await mod();
+ const logs=[];const original=console.error;console.error=(...a)=>logs.push(a.join(' '));
+ try{
+  await assert.rejects(()=>segredoV1041({VAPID_PUBLIC:'pub-teste'},'diario_vapid_private'),/VAPID_PRIVATE/);
+  await assert.rejects(()=>segredoV1041({},'diario_resend_api_key'),/RESEND_API_KEY/);
+ }finally{console.error=original;}
+ assert.equal(logs.length,2);
+ assert.match(logs[0],/VAPID_PRIVATE/);assert.match(logs[1],/RESEND_API_KEY/);
+ assert.doesNotMatch(logs.join(' '),/pub-teste/);
 });
-test('binding do Worker (Cloudflare Secrets) tem prioridade; sem binding, vale o D1',async()=>{
- const {copiarSegredosV1041,segredoV1041}=await mod();const db=d1();
- await copiarSegredosV1041(env(db),async()=>Response.json([
-  {nome:'diario_vapid_private',valor:'valor-do-d1'},{nome:'diario_resend_api_key',valor:'re_do_d1'}]));
- assert.equal(await segredoV1041(env(db),'diario_vapid_private'),'valor-do-d1');
- assert.equal(await segredoV1041({...env(db),VAPID_PRIVATE:'valor-do-binding'},'diario_vapid_private'),'valor-do-binding');
- assert.equal(await segredoV1041({...env(db),VAPID_PRIVATE_KEY:'valor-do-alias'},'diario_vapid_private'),'valor-do-alias');
- assert.equal(await segredoV1041({...env(db),RESEND_API_KEY:'re_do_binding'},'diario_resend_api_key'),'re_do_binding');
- assert.equal(await segredoV1041(env(db),'diario_resend_api_key'),'re_do_d1');
+
+test('sem fallback: o D1 não é consultado nem como reserva',async()=>{
+ const {segredoV1041}=await mod();
+ const historicoProibido={prepare(){throw new Error('D1 não deve ser consultado');}};
+ await assert.rejects(()=>segredoV1041({HISTORICO:historicoProibido},'diario_vapid_private'),/VAPID_PRIVATE/);
+ assert.equal(await segredoV1041({HISTORICO:historicoProibido,VAPID_PRIVATE:'priv-teste'},'diario_vapid_private'),'priv-teste');
+});
+
+test('chave fora da lista continua proibida',async()=>{
+ const {segredoV1041}=await mod();
+ await assert.rejects(()=>segredoV1041(ENV_OK,'GEMINI_API_KEY'),/Chave não autorizada/);
+});
+
+test('status mostra só nomes e presença de bindings, nunca valores',async()=>{
+ const {statusSegredosV1041}=await mod();
+ const t=await (await statusSegredosV1041({VAPID_PRIVATE:'valor-que-nao-pode-vazar'})).text();
+ assert.doesNotMatch(t,/valor-que-nao-pode-vazar/);
+ assert.match(t,/diario_vapid_private/);assert.match(t,/VAPID_PRIVATE/);
+ const j=JSON.parse(t);
+ assert.equal(j.ok,true);assert.equal(j.fonte,'bindings do Worker');
+ assert.deepEqual(j.faltando,['diario_vapid_public','diario_vapid_subject','diario_resend_api_key']);
+ const completo=JSON.parse(await (await statusSegredosV1041(ENV_OK)).text());
+ assert.deepEqual(completo.faltando,[]);
+});
+
+test('caminho de segredos do radar sem a tabela nem a RPC antigas',()=>{
+ const arquivos=['cloudflare/diario-radar/segredos-v1041.mjs','cloudflare/diario-radar/producao-v892.mjs','cloudflare/diario-radar/funcoes-locais-v1062.mjs'];
+ for(const caminho of arquivos){
+  const fonte=fs.readFileSync(caminho,'utf8');
+  assert.doesNotMatch(fonte,/cf_segredos_v1041/,caminho);
+  assert.doesNotMatch(fonte,/segredos_cloudflare_v1041/,caminho);
+  assert.doesNotMatch(fonte,/copiarSegredosV1041/,caminho);
+ }
+ const seg=fs.readFileSync(arquivos[0],'utf8');
+ assert.doesNotMatch(seg,/HISTORICO/);
+ assert.doesNotMatch(seg,/SUPABASE/);
 });
