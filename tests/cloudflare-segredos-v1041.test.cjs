@@ -26,3 +26,13 @@ test('sem credencial de serviço não chama a rede',async()=>{
  const r=await copiarSegredosV1041({HISTORICO:d1(),SUPABASE_URL:'https://evil.example',SUPABASE_SERVICE_ROLE_KEY:'x'.repeat(40)},async()=>{n++});
  assert.equal(n,0);assert.equal(r.copiou,0);
 });
+test('binding do Worker (Cloudflare Secrets) tem prioridade; sem binding, vale o D1',async()=>{
+ const {copiarSegredosV1041,segredoV1041}=await mod();const db=d1();
+ await copiarSegredosV1041(env(db),async()=>Response.json([
+  {nome:'diario_vapid_private',valor:'valor-do-d1'},{nome:'diario_resend_api_key',valor:'re_do_d1'}]));
+ assert.equal(await segredoV1041(env(db),'diario_vapid_private'),'valor-do-d1');
+ assert.equal(await segredoV1041({...env(db),VAPID_PRIVATE:'valor-do-binding'},'diario_vapid_private'),'valor-do-binding');
+ assert.equal(await segredoV1041({...env(db),VAPID_PRIVATE_KEY:'valor-do-alias'},'diario_vapid_private'),'valor-do-alias');
+ assert.equal(await segredoV1041({...env(db),RESEND_API_KEY:'re_do_binding'},'diario_resend_api_key'),'re_do_binding');
+ assert.equal(await segredoV1041(env(db),'diario_resend_api_key'),'re_do_d1');
+});
