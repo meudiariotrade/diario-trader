@@ -2681,7 +2681,23 @@ export async function jrManchetes(desdeH = 30): Promise<Manchete[]> {
   const desde = Date.now() - desdeH * 3600_000, vistos = new Set<string>(), out: Manchete[] = [];
   const res = await Promise.allSettled(JR_FEEDS.map(async ([u, f]) => { const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; diario-trader/1.0)' }, signal: AbortSignal.timeout(7_000) }); if (!r.ok) throw new Error(String(r.status)); return jrParse(await r.text(), f); }));
   for (const r of res) if (r.status === 'fulfilled') for (const m of r.value) { const k = m.t.toLowerCase().slice(0, 80); if (+new Date(m.d) >= desde && !vistos.has(k)) { vistos.add(k); out.push(m); } }
-  return out.sort((a, b) => +new Date(b.d) - +new Date(a.d)).slice(0, 40);
+  // v1244 (E5): as notícias mais importantes da Mesa (nota calculada por regras) entram primeiro na pauta do
+  // Bom Dia Mercado e do Jornal do Pregão, com o resumo já escrito e a reação medida. Fontes atuais continuam.
+  const mesa = await jrMesa(desde).catch(() => [] as Manchete[]);
+  const chaves = new Set(mesa.map((m) => m.t.toLowerCase().slice(0, 80)));
+  return [...mesa, ...out.filter((m) => !chaves.has(m.t.toLowerCase().slice(0, 80))).sort((a, b) => +new Date(b.d) - +new Date(a.d))].slice(0, 40);
+}
+export async function jrMesa(desde: number, fetcher: typeof fetch = fetch): Promise<Manchete[]> {
+  const r = await fetcher('https://diario-trader.lucianosilva43567.workers.dev/v1/mesa?min=55', { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5_000) });
+  if (!r.ok) return [];
+  const j: any = await r.json(), out: Manchete[] = [];
+  for (const it of (Array.isArray(j?.itens) ? j.itens : []).slice(0, 10)) {
+    const d = new Date(it?.primeira || it?.ultima || ''), f0 = (it?.fontes || []).find((f: any) => /^https:\/\//.test(f?.url || ''));
+    if (!Number.isFinite(+d) || +d < desde || !f0) continue;
+    const resumo = [it.ia?.resumo, it.ia?.porque ? 'Por que importa: ' + it.ia.porque : '', it.reacao?.texto ? 'Reação medida: ' + it.reacao.texto : ''].filter(Boolean).join(' ');
+    out.push({ t: String(it.ia?.titulo_pt || it.titulo).slice(0, 200), d: d.toISOString(), f: 'Mesa (nota ' + Math.round(+it.nota || 0) + ') · ' + String(f0.nome || 'fonte').slice(0, 40), url: f0.url, c: [String(it.tema || 'mesa')], ...(resumo ? { r: resumo.slice(0, 600) } : {}) });
+  }
+  return out;
 }
 
 export const REGRA_EDITORIAL_JORNAL = `
