@@ -14,9 +14,23 @@ export async function gradeOpcoesV1245(db,uids,desdeIso){
   out.push({user_id:row.owner,ativo:String(v.ativo),spot:Number(v.spot)||null,series:Array.isArray(v.series)?v.series:[],updated_at:row.updated_at});}
  return out;
 }
-/** Saúde da ponte: só o horário da última grade gravada (sem dono, sem conteúdo). */
+/** Saúde da ponte: só horários das últimas gravações e o tamanho do banco (sem dono, sem conteúdo).
+ * v1256 — inclui fluxo e candles e o tamanho do D1, para separar "ponte parada" de "banco recusando escrita". */
 export async function saudePonteV1245(db){
  if(!db)return {ok:false};
  const r=await db.prepare("SELECT max(updated_at) AS ultima, count(*) AS n FROM private_documents WHERE collection='opcoes_grade'").first();
- return {ok:true,grade_ultima_gravacao:r?.ultima||null};
+ const out={ok:true,grade_ultima_gravacao:r?.ultima||null};
+ try{
+  const f=await db.prepare("SELECT max(updated_at) AS ultima FROM private_documents WHERE collection='fluxo_acoes'").all();
+  out.fluxo_ultima_gravacao=f?.results?.[0]?.ultima||null;
+  const c=await db.prepare('SELECT max(ts) AS ultimo FROM profit_candles_private').first();
+  out.candles_ultimo_ts=c?.ultimo??null;
+  const mb=Number(f?.meta?.size_after);if(Number.isFinite(mb)&&mb>0)out.banco_mb=Math.round(mb/1048576*10)/10;
+ }catch(_){}
+ return out;
+}
+
+/** v1256 — Motivo curto de uma falha de gravação no D1 (sem dados do usuário): só a mensagem do banco, limpa e cortada. */
+export function motivoFalhaD1(e){
+ return String(e?.cause?.message||e?.message||e||'').replace(/[^\w .:,()'=-]/g,' ').replace(/\s+/g,' ').trim().slice(0,160)||'desconhecido';
 }
