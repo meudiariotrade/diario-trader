@@ -34449,6 +34449,8 @@ try {
       /* v845: o painel novo apaga o cartão de Movimentos fortes; recoloca usando o cache de 10 min (sem nova consulta). */
       if (t === "home") window.DIARIO_V518?.cartao?.()?.catch?.(()=>{});
       if (t === "home") window.DiarioScreeners?.alertaInicio?.();
+      /* v1244: TV de Mercado e notícias mais importantes recolocadas de forma síncrona (§10.4). */
+      if (t === "home") window.DiarioMesaTV?.pinta?.();
     }
     window.DiarioSessaoVisual=Object.freeze({
       manual:()=>v810Manual?({pre:"pre",pregao:"during",pos:"post"}[v810Manual.phase]):null,
