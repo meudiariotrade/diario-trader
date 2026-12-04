@@ -919,15 +919,27 @@ async function jrCarrega(e) {
         throw new Error(
           'Para ler o jornal, publique a função "analise" nova (v210) no Supabase.',
         );
-      JRN.v = t;
-      try {
-        APP_STORAGE.setItem("diario-jornal", JSON.stringify(t));
-      } catch {}
+      const hojeBr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+      if (t.dia && t.dia < hojeBr && typeof window.DiarioMesaTV?.gerarEdicaoJornal === "function") {
+        const cfEd = window.DiarioMesaTV.gerarEdicaoJornal();
+        if (cfEd) { JRN.v = cfEd; try { APP_STORAGE.setItem("diario-jornal", JSON.stringify(cfEd)); } catch {} }
+        else JRN.v = t;
+      } else {
+        JRN.v = t;
+        try { APP_STORAGE.setItem("diario-jornal", JSON.stringify(t)); } catch {}
+      }
     } catch (t) {
-      JRN.err = /modo|desconhecid|404|analise/i.test(String(t.message || t))
-        ? 'Para ler o jornal, publique a função "analise" nova (v210) no Supabase.'
-        : String(t.message || t);
-      if (e && typeof toast === "function") toast("Jornal: " + JRN.err);
+      const cfEd = typeof window.DiarioMesaTV?.gerarEdicaoJornal === "function" ? window.DiarioMesaTV.gerarEdicaoJornal() : null;
+      if (cfEd) {
+        JRN.v = cfEd;
+        JRN.err = "";
+        try { APP_STORAGE.setItem("diario-jornal", JSON.stringify(cfEd)); } catch {}
+      } else {
+        JRN.err = /modo|desconhecid|404|analise/i.test(String(t.message || t))
+          ? 'Para ler o jornal, publique a função "analise" nova (v210) no Supabase.'
+          : String(t.message || t);
+        if (e && typeof toast === "function") toast("Jornal: " + JRN.err);
+      }
     }
     ((JRN.busy = 0), jrPinta());
   }
