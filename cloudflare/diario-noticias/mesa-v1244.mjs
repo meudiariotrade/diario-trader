@@ -65,6 +65,48 @@ async function interpretar(env, item) {
   } catch { return null; } finally { clearTimeout(timer); }
 }
 
+/* ---------- E2: reação medida (código calcula; nada estimado pela IA) ---------- */
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36';
+export const SERIES = Object.freeze([{ k: 'ibov', nome: 'Ibovespa', sym: '^BVSP' }, { k: 'dolar', nome: 'Dólar', sym: 'BRL=X' }]);
+async function velas(fetcher, sym) {
+  const r = await fetcher('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sym) + '?range=5d&interval=5m', { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(9000) });
+  const j = r.ok ? (await r.json())?.chart?.result?.[0] : null;
+  const t = j?.timestamp || [], c = j?.indicators?.quote?.[0]?.close || [], out = [];
+  for (let i = 0; i < t.length; i++) if (typeof c[i] === 'number' && c[i] > 0) out.push([t[i] * 1000, c[i]]);
+  return out;
+}
+/** Retorno entre o último candle até o instante t0 e o último até t0+min. null se não houver candle no intervalo. */
+export function retorno(v, t0, min) {
+  let a = null, b = null;
+  for (const [t, c] of v) { if (t <= t0) a = c; if (t <= t0 + min * 60000) b = [t, c]; }
+  if (!a || !b || b[0] < t0 + (min - 5) * 60000) return null;
+  return (b[1] / a - 1) * 100;
+}
+/** Percentil do |movimento de 15 min| dentro de todos os movimentos de 15 min da amostra (5 pregões). */
+export function percentil15(v, r15) {
+  if (r15 == null || v.length < 40) return null;
+  const amostra = [];
+  for (let i = 3; i < v.length; i++) if (v[i][0] - v[i - 3][0] <= 20 * 60000) amostra.push(Math.abs(v[i][1] / v[i - 3][1] - 1) * 100);
+  if (amostra.length < 30) return null;
+  const x = Math.abs(r15); return { p: Math.round(100 * amostra.filter(a => a <= x).length / amostra.length), n: amostra.length };
+}
+const pct = x => (x > 0 ? '+' : '') + x.toFixed(2).replace('.', ',') + '%';
+export function medirReacao(series, t0, agora = Date.now()) {
+  if (agora - t0 < 15 * 60000) return null;
+  const out = { em: new Date(agora).toISOString(), ativos: {}, forte: false, texto: '' }, partes = [];
+  for (const s of SERIES) {
+    const v = series[s.k]; if (!v?.length) continue;
+    const r5 = retorno(v, t0, 5), r15 = retorno(v, t0, 15), r60 = agora - t0 >= 60 * 60000 ? retorno(v, t0, 60) : null, p = percentil15(v, r15);
+    if (r15 == null) continue;
+    out.ativos[s.k] = { r5, r15, r60, percentil: p?.p ?? null, amostra: p?.n ?? 0 };
+    if (p && p.p >= 90) out.forte = true;
+    partes.push(s.nome + ' ' + pct(r15) + ' em 15 min' + (r60 != null ? ' (' + pct(r60) + ' em 60 min)' : '') + (p ? ', maior que ' + p.p + '% dos movimentos de 15 min dos últimos 5 pregões (' + p.n + ' janelas)' : ''));
+  }
+  if (!partes.length) return null;
+  out.texto = partes.join('; ') + '. DI sem fonte intradiária aberta. Movimento na mesma janela não prova que a notícia foi a causa.';
+  return out;
+}
+
 /** Roda no cron depois que o snapshot de notícias é gravado. */
 export async function mesaCronV1244(env, snap, agora = Date.now()) {
   if (!env?.NEWS_CACHE || !Array.isArray(snap?.eventos)) return null;
@@ -84,6 +126,13 @@ export async function mesaCronV1244(env, snap, agora = Date.now()) {
     });
   }
   itens.sort((a, b) => b.nota - a.nota || ts(b.ultima) - ts(a.ultima));
+  // E2: reação para notas >= corte entre 15 min e 3 h depois (uma busca de candles por rodada, só se precisar).
+  const precisam = itens.filter(it => it.nota >= CORTE_PUSH && agora - ts(it.primeira) >= 15 * 60000 && agora - ts(it.primeira) <= 3 * 3600000 && (!it.reacao || (it.reacao.ativos?.ibov?.r60 == null && agora - ts(it.primeira) >= 60 * 60000)));
+  if (precisam.length && env.REACAO !== '0') {
+    const series = {};
+    await Promise.all(SERIES.map(async s => { series[s.k] = await velas(fetch, s.sym).catch(() => []); }));
+    for (const it of precisam.slice(0, 10)) it.reacao = medirReacao(series, ts(it.primeira), agora) || it.reacao;
+  }
   let feitas = 0;
   for (const it of itens) {
     if (feitas >= MAX_IA_POR_RODADA) break;
