@@ -1384,7 +1384,8 @@ async function tick() {
   }
   // grade de opções (tabela opcoes_grade) de quem pediu alertas de IV ou de preço
   let grade: Record<string, any[]> | null = null;
-  if (util && agora >= 615 && agora <= 1020) {
+  // v1244: a grade (dezenas de KB por usuário) é lida no máximo a cada 15 min, não a cada tique de 5 min, para poupar egress do Supabase.
+  if (util && agora >= 615 && agora <= 1020 && agora % 15 < 5) {
     const ids = [...new Set(subs.filter((x: any) => { const q = limpaPrefs(x.prefs); return x.user_id && q.on.opc && (q.opa.length || Object.keys(q.ivh).length); }).map((x: any) => x.user_id))];
     if (ids.length) { const { data, error } = await (await db()).from('opcoes_grade').select('user_id,ativo,spot,series').in('user_id', ids); if (!error && data) { grade = {}; for (const r of data) (grade[r.user_id] ??= []).push(r); } }
   }
