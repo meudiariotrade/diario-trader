@@ -867,7 +867,7 @@ ${tabelaAno('2026')}${tabelaAno('2027')}
   </div>
 </div>
 ${alertasHtml}
-<div class="mtv-plinks"><span>Ir para</span><button type="button" class="mtv-plink" data-mtv-ir-mkt="nt">Notícias</button><button type="button" class="mtv-plink" data-mtv-ir-mkt="ag">Agenda</button><button type="button" class="mtv-plink" data-mtv-ir-mkt="ls">Long &amp; Short</button></div>
+<div class="mtv-plinks"><span>Ir para</span><button type="button" class="mtv-plink" data-mtv-ir-mkt="nt">Notícias ›</button><button type="button" class="mtv-plink" data-mtv-ir-mkt="ag">Agenda ›</button><button type="button" class="mtv-plink" data-mtv-ir-mkt="ls">Long &amp; Short ›</button></div>
 </section>`;
   }
 
