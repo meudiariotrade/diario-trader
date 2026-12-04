@@ -46,7 +46,7 @@ async function tecnico(tk,sig){
   try{cross=adr?EV.analyzeCrossMarket({local:loc,adr,ticker:tk,adrTicker:par.adr,fatorNome:par.fatorNome,fatores:par.fatores.map((t,i)=>({ticker:t,candles:fat[i]})).filter(f=>f.candles)})
    :{valido:false,motivo:'Histórico da ADR '+par.adr+' indisponível agora.'}}catch(e){cross={valido:false,motivo:String(e?.message||e).slice(0,120)}}
  }
- return {fech,sup,cross};
+ return {fech,sup,cross,niveis:EV.resumoNiveis?.(loc,tk)||null};
 }
 function dataDe(t){if(!Number.isFinite(t))return '';const ms=t<1e12?t*1000:t;return new Date(ms).toLocaleDateString('pt-BR')}
 function tecHtml(tk,x){
@@ -60,9 +60,122 @@ function tecHtml(tk,x){
   '<p class="fa-mut">Suporte = fundo com 2+ toques (até 0,5 ATR) nos últimos 250 pregões; "no suporte" = até 1 ATR acima. Fechamento de '+E(dataDe(x.fech?.t))+'.</p>';
  const cr=x.cross?(w.DiarioEvidenciasEngine?.renderCrossMarketHtml?.(x.cross)||''):'';
  /* Com ADR válida, a tabela entre mercados já traz a linha da B3 (mesmas datas de NY); não repetir números calculados em outra base. */
- return (x.cross?.valido?'':est)+cr+(!x.cross&&ehBR(tk)?'<p class="fa-mut">Sem ADR mapeada para '+E(tk)+'; a confirmação entre mercados cobre VALE3, PETR3/4, ITUB4, BBDC4, GGBR4, CSNA3, SUZB3 e ABEV3.</p>':'');
+ const nv=x.niveis?.valido?niveisHtml(x.niveis,{moeda:mo.trim(),un:'moeda'})+'<p class="fa-mut">Fechamento de '+E(dataDe(x.fech?.t))+'.</p>':est;
+ return (x.cross?.valido?'':nv)+cr+(!x.cross&&ehBR(tk)?'<p class="fa-mut">Sem ADR mapeada para '+E(tk)+'; a confirmação entre mercados cobre VALE3, PETR3/4, ITUB4, BBDC4, GGBR4, CSNA3, SUZB3 e ABEV3.</p>':'');
 }
 function pxFechado(f){return '<b>'+N(f.px)+'</b><small><span class="fa-badge">FECHADO</span> '+(f.d1!=null?'<span class="'+(f.d1>=0?'fa-pos':'fa-neg')+'">'+P(f.d1,2)+'</span> · ':'')+E(dataDe(f.t))+'</small>'}
+/* ---------- v1267 — futuros e CFDs: WIN, IND, WDO, DOL, USTEC, XAU ---------- */
+const PUB='https://diario-trader.lucianosilva43567.workers.dev',SYNC='https://diario-sync.lucianosilva43567.workers.dev';
+const FUT=Object.freeze({
+ WIN:{nome:'Mini Índice (B3)',ativo:'WINFUT',ponto:0.2,moeda:'R$',lote:1,profit:true,ref:'Ibovespa à vista'},
+ IND:{nome:'Índice cheio (B3)',ativo:'INDFUT',ponto:1,moeda:'R$',lote:1,profit:true,ref:'Ibovespa à vista'},
+ WDO:{nome:'Mini Dólar (B3)',ativo:'WDOFUT',ponto:10,moeda:'R$',lote:1,profit:true,ref:'dólar à vista × 1000'},
+ DOL:{nome:'Dólar cheio (B3)',ativo:'DOLFUT',ponto:50,moeda:'R$',lote:1,profit:true,ref:'dólar à vista × 1000'},
+ USTEC:{nome:'Nasdaq 100 (USTEC)',ativo:'USTEC',ponto:1,moeda:'US$',lote:0.01,profit:false,ref:'futuro do Nasdaq (NQ)'},
+ XAUUSD:{nome:'Ouro (XAU/USD)',ativo:'XAUUSD',ponto:100,moeda:'US$',lote:0.01,profit:false,ref:'futuro do ouro (GC)'}
+});
+function futDe(tk){const t=String(tk||'').toUpperCase();
+ if(/^WIN/.test(t))return 'WIN';if(/^IND[A-Z]?\d|^INDFUT/.test(t))return 'IND';if(/^WDO/.test(t))return 'WDO';if(/^DOL[A-Z]?\d|^DOLFUT/.test(t))return 'DOL';
+ if(/^(USTEC|NAS100|US100|NQ[A-Z]?\d*$)/.test(t))return 'USTEC';if(/^(XAU|GOLD$|OURO$)/.test(t))return 'XAUUSD';return null}
+const CFG='dt-ficha-posicao-v1267';
+const cfgLer=()=>{try{return JSON.parse(localStorage.getItem(CFG)||'{}')||{}}catch{return {}}};
+const cfgSalvar=v=>{try{localStorage.setItem(CFG,JSON.stringify(v))}catch{}};
+function riscoPadrao(moeda){const c=cfgLer();const k=moeda==='US$'?'riscoUsd':'riscoBrl';if(c[k]>0)return c[k];
+ if(moeda==='R$'){try{const cap=w.DiarioRisco?.hoje?.()?.capital;if(cap>0)return Math.round(cap*0.01)}catch{}return 100}return 50}
+function contratoCfg(key){const F=FUT[key],c=cfgLer()[key]||{};return {ponto:c.ponto>0?c.ponto:F?.ponto??1,lote:c.lote>0?c.lote:F?.lote??1}}
+const memo=new Map();
+function limpaCandles(c){const out=(c||[]).filter(x=>Array.isArray(x)&&x.length>=5&&[1,2,3,4].every(k=>Number.isFinite(+x[k])&&+x[k]>0));
+ const u=out.at(-1);if(u&&+u[1]===+u[2]&&+u[2]===+u[3]&&+u[3]===+u[4]&&!(+u[5]>0))out.pop();return out}
+async function pubCandles(ativo,tf,sig){
+ const k='p|'+ativo+'|'+tf,h=memo.get(k),ttl=tf==='1d'?1800e3:300e3;if(h&&Date.now()-h.ts<ttl)return h.v;
+ const r=await fetch(PUB+'/v1/candles?ativo='+encodeURIComponent(ativo)+'&intervalo='+encodeURIComponent(tf),{signal:sig});
+ const j=await r.json().catch(()=>({}));if(!r.ok||!Array.isArray(j.candles))throw Error(j.error||'HTTP '+r.status);
+ const v={candles:limpaCandles(j.candles),proxy:!!j.proxy,nota:String(j.nota||''),fonte:'Yahoo Finance · '+(j.simbolo||ativo)};memo.set(k,{ts:Date.now(),v});return v;
+}
+/* Candles reais do contrato (1 min do Profit, gravados pela ponte no D1 privado), agrupados em 15 min.
+ * Só quando a ficha abre ou você troca o tempo gráfico; 7 dias, no máximo 4 páginas. */
+async function profitCandles(nomes,sig){
+ try{if(typeof tok==='function')await tok()}catch{}
+ const at=typeof SESS!=='undefined'&&SESS?SESS.at:null;if(!at)return null;
+ const desde=Math.floor(Date.now()/1000)-7*86400;
+ for(const nome of nomes){
+  const k='f|'+nome,h=memo.get(k);if(h&&Date.now()-h.ts<300e3)return h.v;
+  const rows=[];
+  for(let off=0;off<4000;off+=1000){
+   const q=new URLSearchParams({ticker:nome,from:String(desde),limit:'1000',offset:String(off)});
+   const r=await fetch(SYNC+'/v1/profit-candles?'+q,{headers:{Authorization:'Bearer '+at,Accept:'application/json'},credentials:'omit',cache:'no-store',signal:sig});
+   if(!r.ok)return null;const p=await r.json().catch(()=>({}));const L=Array.isArray(p.candles)?p.candles:[];rows.push(...L);if(L.length<1000)break;
+  }
+  const b=new Map();
+  for(const x of rows){const t=Math.floor(+x.t/900)*900,g=b.get(t);if(!g)b.set(t,[t,+x.o,+x.h,+x.l,+x.c,+x.v||0]);else{g[2]=Math.max(g[2],+x.h);g[3]=Math.min(g[3],+x.l);g[4]=+x.c;g[5]+=+x.v||0}}
+  const c=limpaCandles([...b.values()].sort((a,z)=>a[0]-z[0]));if(c.length<60)continue;
+  const v={candles:c,proxy:false,nota:'',fonte:'Profit · '+nome+' (contrato real, via ponte)'};memo.set(k,{ts:Date.now(),v});return v;
+ }
+ return null;
+}
+function precoFut(tk,key){for(const t of [tk,FUT[key].ativo,key]){const q=preco(t);if(q)return q}return null}
+const TFS=[['15m','15 min'],['60m','60 min'],['1d','Diário']];
+let fx=null; /* estado da ficha de futuro aberta: {tk,key,tf,lado,niveis,src,base} */
+async function tecFut(sig){
+ const x=fx,F=FUT[x.key],EV=w.DiarioEvidenciasEngine;
+ const box=d.querySelector('#fa-sheet [data-fa-tecin]');if(!box)return;
+ box.innerHTML='<p class="fa-mut">Calculando '+E(TFS.find(t=>t[0]===x.tf)?.[1]||x.tf)+'…</p>';
+ let src=null;
+ try{if(F.profit&&x.tf==='15m')src=await profitCandles([F.ativo,x.key],sig);if(!src)src=await pubCandles(F.ativo,x.tf,sig)}
+ catch(e){if(sig.aborted)return;box.innerHTML='<p class="fa-mut">Histórico indisponível agora ('+E(String(e?.message||e).slice(0,90))+').</p>';return}
+ if(sig.aborted||fx!==x)return;
+ const n=EV?.resumoNiveis?.(src.candles,x.key);x.src=src;
+ /* Referência (não é o contrato): níveis deslocados pela diferença atual entre o contrato e a referência, se houver cotação do contrato. */
+ const q=precoFut(x.tk,x.key);x.base=src.proxy&&q&&n?.valido?q.px-n.preco:null;
+ x.niveis=n?.valido&&x.base!=null?{...n,preco:n.preco+x.base,suporte:n.suporte&&{...n.suporte,nivel:n.suporte.nivel+x.base},resistencia:n.resistencia&&{...n.resistencia,nivel:n.resistencia.nivel+x.base}}:n;
+ box.innerHTML=niveisHtml(x.niveis,{moeda:F.moeda,un:'pts',src,base:x.base,ref:F.ref,tf:x.tf});
+ const px=d.querySelector('#fa-sheet [data-fa-px]');
+ if(px&&!q&&n?.valido)px.innerHTML='<b>'+N(n.preco)+'</b><small><span class="fa-badge">'+(src.proxy?'REFERÊNCIA':idadeMs(n.t)<3*3600e3?'COM ATRASO':'FECHADO')+'</span> '+E(src.proxy?F.ref:x.tf==='1d'?dataDe(n.t):dataHora(n.t))+'</small>';
+ posRender();
+}
+function idadeMs(t){const ms=+t<1e12?+t*1000:+t;return Date.now()-ms}
+function dataHora(t){if(!Number.isFinite(+t))return '';const ms=+t<1e12?+t*1000:+t;return new Date(ms).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}
+function niveisHtml(n,o){
+ if(!n?.valido)return '<p class="fa-mut">Histórico curto demais para medir níveis (mínimo 60 candles; vieram '+(n?.barras??0)+').</p>';
+ const v=x=>o.un==='pts'?N(x,x>=1000?0:2)+' pts':o.moeda+' '+N(x);
+ const kv=(l,h,c='')=>'<div class="fa-kv"><span>'+E(l)+'</span><b class="'+c+'">'+h+'</b></div>';
+ return '<div class="fa-grid">'+
+  kv('Último',o.un==='pts'?N(n.preco,n.preco>=1000?0:2):o.moeda+' '+N(n.preco))+kv('ATR 14',n.atr!=null?v(n.atr):'—')+
+  kv('Suporte · toques',n.suporte?v(n.suporte.nivel)+' · '+n.suporte.testes+'x':'—',n.suporte?.perto?'fa-pos':'')+kv('Distância',n.suporte?N(n.suporte.distAtr,2)+' ATR':'—')+
+  kv('Resistência · toques',n.resistencia?v(n.resistencia.nivel)+' · '+n.resistencia.testes+'x':'—',n.resistencia?.perto?'fa-neg':'')+kv('Distância',n.resistencia?N(n.resistencia.distAtr,2)+' ATR':'—')+
+  kv('Variação 20 candles',P(n.ret20Pct,1),(n.ret20Pct||0)>=0?'fa-pos':'fa-neg')+kv('Candles',String(n.barras))+'</div>'+
+  (o.src?'<p class="fa-mut">Fonte: '+E(o.src.fonte)+'. '+(o.src.proxy?'<b>Referência, não é o contrato</b> ('+E(o.ref)+')'+(o.base!=null?'; níveis somados à diferença atual de '+N(o.base,0)+' pts entre o contrato e a referência.':'; sem cotação do contrato agora, os níveis estão na escala da referência.'):'')+'</p>':'')+
+  '<p class="fa-mut">Suporte/resistência = fundo/topo com 2+ toques (até 0,5 ATR) nos últimos 250 candles; verde/vermelho = preço a até 1 ATR do nível.</p>';
+}
+/* Posição pelo risco (ações e futuros). Cálculo no motor central; aqui só entrada de dados e desenho. */
+let posLado='compra';
+function posCtx(){
+ if(fx)return {n:fx.niveis,moeda:FUT[fx.key].moeda,cfg:contratoCfg(fx.key),key:fx.key,un:'contrato'};
+ const t=aberto;return {n:posNiveis,moeda:ehBR(t)?'R$':'US$',cfg:{ponto:1,lote:1},key:null,un:'ação'};
+}
+let posNiveis=null;
+function posRender(){
+ const box=d.querySelector('#fa-sheet [data-fa-posin]');if(!box)return;
+ const c=posCtx(),EV=w.DiarioEvidenciasEngine;
+ if(!c.n?.valido){box.innerHTML='<p class="fa-mut">Aguardando os níveis do técnico.</p>';return}
+ const risco=riscoPadrao(c.moeda);
+ const pl=EV?.planoPosicao?.({niveis:c.n,lado:posLado,risco,valorPonto:c.cfg.ponto,lote:c.cfg.lote});
+ const nf=x=>N(x,x>=1000?0:2);
+ let lim='';try{const h=w.DiarioRisco?.hoje?.();if(c.moeda==='R$'&&h?.disponivel>0&&pl?.riscoReal>0)lim='<div class="fa-kv"><span>Do limite do dia</span><b>'+P(pl.riscoReal/h.disponivel*100,0)+'</b></div>'}catch{}
+ box.innerHTML='<div class="fa-seg" role="tablist" aria-label="Lado"><button type="button" role="tab" data-fa-lado="compra" aria-selected="'+(posLado==='compra')+'">Compra</button><button type="button" role="tab" data-fa-lado="venda" aria-selected="'+(posLado==='venda')+'">Venda</button></div>'+
+  '<div class="fa-vig"><label>Risco por operação ('+c.moeda+')<input type="number" inputmode="decimal" step="any" min="0" data-fa-pos="risco" value="'+risco+'"></label>'+
+  (c.key?'<label>Valor do ponto por '+(c.cfg.lote<1?'lote':'contrato')+' ('+c.moeda+')<input type="number" inputmode="decimal" step="any" min="0" data-fa-pos="ponto" value="'+c.cfg.ponto+'"></label><label>Lote mínimo<input type="number" inputmode="decimal" step="any" min="0" data-fa-pos="lote" value="'+c.cfg.lote+'"></label>':'')+'</div>'+
+  (!pl?.valido?'<p class="fa-mut">'+E(pl?.motivo||'Indisponível.')+'</p>':
+  '<div class="fa-grid">'+
+   '<div class="fa-kv"><span>Entrada (último)</span><b>'+nf(pl.entrada)+'</b></div><div class="fa-kv"><span>Stop</span><b class="fa-neg">'+nf(pl.stop)+'</b></div>'+
+   '<div class="fa-kv"><span>Distância do stop</span><b>'+nf(pl.distancia)+' · '+N(pl.distAtr,2)+' ATR</b></div><div class="fa-kv"><span>Risco por '+(c.key?(c.cfg.lote<1?'lote':'contrato'):'ação')+'</span><b>'+c.moeda+' '+N(pl.riscoPorUnidade)+'</b></div>'+
+   '<div class="fa-kv"><span>'+(c.key?(c.cfg.lote<1?'Lotes':'Contratos'):'Ações')+'</span><b>'+N(pl.unidades,c.cfg.lote<1?2:0)+'</b></div><div class="fa-kv"><span>Risco real</span><b>'+c.moeda+' '+N(pl.riscoReal)+'</b></div>'+
+   '<div class="fa-kv"><span>Alvo (próximo nível)</span><b>'+(pl.alvo!=null?nf(pl.alvo):'—')+'</b></div><div class="fa-kv"><span>Retorno ÷ risco</span><b>'+(pl.rr!=null?N(pl.rr,2)+'x':'—')+'</b></div>'+lim+'</div>'+
+   (pl.rr!=null&&pl.rr<1?'<p class="fa-mut"><b>O alvo está mais perto que o stop ('+N(pl.rr,2)+'x): a conta não fecha a favor.</b></p>':'')+
+   (pl.unidades<=0?'<p class="fa-mut"><b>O risco por operação não cobre 1 '+(c.key?(c.cfg.lote<1?'lote mínimo':'contrato'):'ação')+' com esse stop.</b></p>':'')+
+   (!c.key&&ehBR(aberto)&&pl.unidades>=100?'<p class="fa-mut">Lote padrão: '+Math.floor(pl.unidades/100)+' × 100 ações (+ '+(pl.unidades%100)+' no fracionário).</p>':'')+
+   '<p class="fa-mut">Stop: '+E(pl.criterioStop)+'. Alvo = '+(posLado==='compra'?'próxima resistência':'próximo suporte')+' com 2+ toques. Conta de tamanho de posição; não é recomendação. Confira o valor do ponto na sua corretora.</p>');
+}
 function noticias(tk){try{return w.DiarioInteligenciaEtapa1?.noticiasDo?.(tk)||[]}catch{return []}}
 async function proventos(tk,signal){
  const r=await fetch(BASE+'/v1/historico-preco?market='+(ehBR(tk)?'BR':'US')+'&ticker='+encodeURIComponent(tk),{signal});
@@ -121,7 +234,8 @@ function agendaHtml(f,pv){
 }
 async function montar(tk){
  const el=d.getElementById('fa-sheet');if(!el)return;
- ctrl?.abort();ctrl=new AbortController();const sig=ctrl.signal;
+ ctrl?.abort();ctrl=new AbortController();const sig=ctrl.signal;fx=null;posNiveis=null;
+ const fk=futDe(tk);if(fk)return montarFut(tk,fk,el,sig);
  const q=preco(tk),pos=posicao(tk),ops=operacoes(tk),nt=noticias(tk);
  const body=el.querySelector('.fa-body');
  const sec=(id,t,h)=>'<section class="fa-sec" data-fa-sec="'+id+'"><h3>'+t+'</h3><div class="fa-in">'+h+'</div></section>';
@@ -131,6 +245,7 @@ async function montar(tk){
   (pos?sec('pos','Sua posição','<div class="fa-grid"><div class="fa-kv"><span>Quantidade</span><b>'+N(pos.q,0)+'</b></div><div class="fa-kv"><span>Valor</span><b>'+N(pos.v)+'</b></div><div class="fa-kv"><span>Peso na carteira</span><b>'+P(pos.peso)+'</b></div></div>'):'')+
   sec('ops','Suas operações',opsHtml(ops))+
   sec('tec','Técnico e entre mercados','<p class="fa-mut">Calculando com o histórico diário…</p>')+
+  sec('pos','Posição pelo risco','<div data-fa-posin><p class="fa-mut">Aguardando os níveis do técnico.</p></div>')+
   sec('fund','Fundamentos','<p class="fa-mut">Carregando…</p>')+
   sec('agenda','Agenda e proventos','<p class="fa-mut">Carregando…</p>')+
   sec('news','Notícias ligadas',nt.length?'<ul class="fa-news">'+nt.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'<p class="fa-mut">Nenhuma notícia recente ligada a este ativo.</p>')+
@@ -138,6 +253,7 @@ async function montar(tk){
   sec('comp','Comparar','<div class="fa-vig"><label>Ticker<input type="text" data-fa-comp-in placeholder="'+(ehBR(tk)?'VALE3':'MSFT')+'" autocapitalize="characters" autocomplete="off"></label><button type="button" data-fa-comp-add="1">Adicionar</button>'+(comparar.length?'<button type="button" data-fa-comp-limpar="1">Limpar</button>':'')+'</div><div data-fa-comp></div>');
  tecnico(tk,sig).then(x=>{if(sig.aborted||aberto!==tk)return;
   body.querySelector('[data-fa-sec="tec"] .fa-in').innerHTML=tecHtml(tk,x);
+  posNiveis=x?.niveis||null;posRender();
   const px=body.querySelector('[data-fa-px]');if(!q&&px)px.innerHTML=x?.fech?.px>0?pxFechado(x.fech):'<small>Último fechamento indisponível</small>';
  }).catch(()=>{});
  const f=await fund(tk);if(sig.aborted||aberto!==tk)return;
@@ -146,6 +262,26 @@ async function montar(tk){
  body.querySelector('[data-fa-sec="agenda"] .fa-in').innerHTML=agendaHtml(f,null);
  pintaComp(tk,f);
  proventos(tk,sig).then(pv=>{if(!sig.aborted&&aberto===tk)body.querySelector('[data-fa-sec="agenda"] .fa-in').innerHTML=agendaHtml(f,pv)}).catch(()=>{});
+}
+function montarFut(tk,key,el,sig){
+ const F=FUT[key],q=precoFut(tk,key),body=el.querySelector('.fa-body');
+ const ops=operacoesFut(key),nt=noticias(tk).concat(tk!==key?noticias(key):[]).slice(0,6);
+ fx={tk,key,tf:F.profit?'15m':'60m',niveis:null,src:null,base:null};
+ const sec=(id,t,h)=>'<section class="fa-sec" data-fa-sec="'+id+'"><h3>'+t+'</h3><div class="fa-in">'+h+'</div></section>';
+ body.innerHTML=
+  '<header class="fa-head"><div class="fa-tit"><div><b>'+E(tk)+'</b><small>'+E(F.nome)+'</small></div></div><div class="fa-px" data-fa-px>'+(q?'<b>'+N(q.px,q.px>=1000?0:2)+'</b><small class="'+((q.d1||0)>=0?'fa-pos':'fa-neg')+'">'+(q.d1!=null?P(q.d1,2):'')+' · '+E(q.fonte||'')+'</small>':'<small>Buscando último preço…</small>')+'</div></header>'+
+  '<div class="fa-acts"><button type="button" data-fa-ir="term">Gráfico no Terminal</button></div>'+
+  sec('tec','Técnico','<div class="fa-seg" role="tablist" aria-label="Tempo gráfico">'+TFS.map(([k,l])=>'<button type="button" role="tab" data-fa-tf="'+k+'" aria-selected="'+(k===fx.tf)+'">'+l+'</button>').join('')+'</div><div data-fa-tecin></div>')+
+  sec('pos','Posição pelo risco','<div data-fa-posin><p class="fa-mut">Aguardando os níveis do técnico.</p></div>')+
+  sec('ops','Suas operações',opsHtml(ops))+
+  sec('news','Notícias ligadas',nt.length?'<ul class="fa-news">'+nt.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'<p class="fa-mut">Nenhuma notícia recente ligada a este ativo.</p>')+
+  sec('vig','Vigia de preço',vigHtml(tk));
+ tecFut(sig);
+}
+function operacoesFut(key){
+ let L=[];try{L=(typeof S!=='undefined'&&Array.isArray(S.trades)?S.trades:[]).filter(t=>futDe(norm(t.ativo))===key)}catch{}
+ return L.map(t=>{let c=null;try{c=typeof calc==='function'?calc(t):null}catch{}return {t,res:c?.res??null}})
+  .sort((a,b)=>String(b.t.dtx||b.t.dt||'').localeCompare(String(a.t.dtx||a.t.dt||'')));
 }
 async function pintaComp(tk,f){
  const box=d.querySelector('#fa-sheet [data-fa-comp]');if(!box)return;
@@ -159,7 +295,7 @@ function abrir(tk){
   el.innerHTML='<div class="fa-fundo" data-fa-fechar="1"></div><div class="fa-painel"><div class="fa-barra"><span>Ficha do ativo</span><button type="button" data-fa-fechar="1" aria-label="Fechar">Fechar</button></div><div class="fa-body"></div></div>';d.body.appendChild(el)}
  d.body.classList.add('fa-on');montar(t);
 }
-function fechar(){ctrl?.abort();ctrl=null;aberto='';d.getElementById('fa-sheet')?.remove();d.body.classList.remove('fa-on')}
+function fechar(){ctrl?.abort();ctrl=null;aberto='';fx=null;posNiveis=null;d.getElementById('fa-sheet')?.remove();d.body.classList.remove('fa-on')}
 
 /* ---------- gestos: toque longo em qualquer ticker abre a ficha ---------- */
 const SEL='[data-fa-tk],[data-tk],[data-ticker],[data-scr-detail],[data-tech-detail],[data-hf-abrir]';
@@ -181,6 +317,9 @@ d.addEventListener('click',e=>{
   else if(to==='term'){try{w.irPara?.('term');setTimeout(()=>w.trRoda?.(tk+' G'),300)}catch{}}
   else{w.DiarioColorLink?.publicar('ficha',tk);try{w.irPara?.('analises');setTimeout(()=>{const sub=to==='pesq'?'pesquisa':(ehBR(tk)?'tecnico-br':'tecnico-world');d.querySelector('[data-an-sub="'+sub+'"]')?.click()},250)}catch{}}
   return}
+ const tfb=e.target.closest('[data-fa-tf]');
+ if(tfb&&fx){fx.tf=tfb.dataset.faTf;s.querySelectorAll('[data-fa-tf]').forEach(b=>b.setAttribute('aria-selected',String(b===tfb)));tecFut(ctrl?.signal||new AbortController().signal);return}
+ const lb=e.target.closest('[data-fa-lado]');if(lb){posLado=lb.dataset.faLado==='venda'?'venda':'compra';posRender();return}
  if(e.target.closest('[data-fa-vig-salvar]')){const v=vig(),num=k=>Number(String(s.querySelector('[data-fa-vig="'+k+'"]')?.value||'').replace(',','.'))||0;
   v[aberto]={alvo:num('alvo'),stop:num('stop')};if(!v[aberto].alvo&&!v[aberto].stop)delete v[aberto];vigSalvar(v);
   try{if('Notification' in w&&Notification.permission==='default')Notification.requestPermission()}catch{}
@@ -189,6 +328,13 @@ d.addEventListener('click',e=>{
  if(e.target.closest('[data-fa-comp-add]')){const inp=s.querySelector('[data-fa-comp-in]'),t=norm(inp?.value);if(t&&t!==aberto&&!comparar.includes(t)){comparar=[...comparar,t].slice(-2)}if(inp)inp.value='';fund(aberto).then(f=>pintaComp(aberto,f));return}
  if(e.target.closest('[data-fa-comp-limpar]')){comparar=[];const box=s.querySelector('[data-fa-comp]');if(box)box.innerHTML='';return}
 },true);
+d.addEventListener('change',e=>{
+ const inp=e.target.closest?.('#fa-sheet [data-fa-pos]');if(!inp)return;
+ const v=Number(String(inp.value||'').replace(',','.')),c=cfgLer(),ctx=posCtx(),k=inp.dataset.faPos;
+ if(k==='risco'){c[ctx.moeda==='US$'?'riscoUsd':'riscoBrl']=v>0?v:0}
+ else if(ctx.key){c[ctx.key]={...(c[ctx.key]||{}),[k]:v>0?v:0}}
+ cfgSalvar(c);posRender();
+});
 d.addEventListener('keydown',e=>{if(e.key==='Escape'&&aberto)fechar();if(e.key==='Enter'&&e.target.matches?.('[data-fa-comp-in]')){e.preventDefault();d.querySelector('#fa-sheet [data-fa-comp-add]')?.click()}});
 
 const css=d.createElement('style');css.textContent=`
@@ -206,6 +352,8 @@ const css=d.createElement('style');css.textContent=`
 .fa-badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 6px;border-radius:999px;background:rgba(100,116,139,.18);color:#94A3B8;margin-right:4px}
 #fa-sheet .ev-box{margin-top:10px}
 #fa-sheet .ev-cross-tab td,#fa-sheet .ev-cross-tab th{white-space:nowrap}
+.fa-seg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}#fa-sheet .fa-seg button{min-height:40px;border-radius:999px;padding:6px 14px;font-size:13px}#fa-sheet .fa-seg button[aria-selected=true]{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.45);color:#FBBF24}
+@media(max-width:520px){#fa-sheet .fa-grid{grid-template-columns:minmax(0,1fr)}#fa-sheet .fa-kv span{overflow:visible;text-overflow:clip;white-space:normal}}
 .fa-pos{color:#10B981!important}.fa-neg{color:#EF4444!important}.fa-mut{color:#64748B;font-size:12px;margin:6px 0 0}
 .fa-list,.fa-news{list-style:none;margin:8px 0 0;padding:0}.fa-list li{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:6px 0;border-bottom:1px solid #1E232E}
 .fa-news li{font-size:13px;padding:6px 0;border-bottom:1px solid #1E232E;color:#E2E8F0}
@@ -214,5 +362,5 @@ const css=d.createElement('style');css.textContent=`
 body.fa-on{overflow:hidden}
 html.tema-claro #fa-sheet .fa-painel,body.light #fa-sheet .fa-painel{background:#fff;color:#0F172A}`;
 d.head.appendChild(css);
-w.DiarioFicha=Object.freeze({abrir,fechar,vigia:vig,conferir,fundamentosLocais:tk=>fund(norm(tk))});
+w.DiarioFicha=Object.freeze({abrir,fechar,vigia:vig,conferir,fundamentosLocais:tk=>fund(norm(tk)),futuro:futDe,FUTUROS:FUT});
 })(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);

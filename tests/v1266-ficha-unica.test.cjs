@@ -21,7 +21,7 @@ test('ficha usa candles do módulo Técnico e o motor de evidências, sem rede p
  assert.match(s,/EV\.analyzeCrossMarket\(/);
  assert.match(s,/data-fa-sec="tec"|sec\('tec'/);
  /* Com ADR válida não repete a linha da B3 calculada em outra base de datas. */
- assert.match(s,/x\.cross\?\.valido\?'':est/);
+ assert.match(s,/x\.cross\?\.valido\?'':nv/);
  assert.match(R('src/analysis/tecnico-ui.js'),/candles:\(asset,tf,signal\)=>candles\(asset,tf,signal\)/);
 });
 
