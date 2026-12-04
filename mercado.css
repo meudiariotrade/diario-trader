@@ -120,5 +120,11 @@ html:root body #app#app .mtv-ecard-meta{font:500 12px system-ui;color:#94A3B8;fo
 html:root body #app#app .mtv-eia{flex:0 0 auto;min-height:32px!important;height:32px!important;padding:0 12px!important;border-radius:999px!important;border:1px solid rgba(251,191,36,.48)!important;background:rgba(251,191,36,.12)!important;color:#FBBF24!important;font:700 12px system-ui!important;white-space:nowrap}
 html:root body #app#app .mtv-ecorpo{margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,.16);font-size:14px;line-height:1.5;color:#CBD5E1}
 html:root body #app#app .mtv-ecorpo p{margin:6px 0}
+html:root body #app#app .mtv-pulso{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:6px 8px!important}
+html:root body #app#app .mtv-s10-btn{margin-left:auto!important;min-height:26px!important;height:26px!important;padding:0 9px!important;border-radius:999px!important;border:1px solid rgba(251,191,36,.42)!important;background:rgba(251,191,36,.10)!important;color:#FBBF24!important;font:700 11px system-ui!important;white-space:nowrap}
+html:root body #app#app .mtv-s10-btn.on{background:rgba(251,191,36,.24)!important;color:#FFF!important}
+html:root body #app#app .mtv-sintese{margin:6px 0 8px!important;padding:10px 12px!important;border-radius:12px!important;background:rgba(251,191,36,.06)!important;border:1px solid rgba(251,191,36,.32)!important;display:grid;gap:5px;font:500 12.5px/1.42 system-ui;color:#E2E8F0}
+html:root body #app#app .mtv-sintese b{color:#FBBF24}
+
 
 

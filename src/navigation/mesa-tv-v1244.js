@@ -63,7 +63,8 @@
     ntModo: 'mesa', // mesa | jornal | bomdia | fechamento | carteira | cvm | wire
     ntDriver: '',   // '' | macro | fiscal | vivo | comm | emp | forte
     ntFiltro: '',   // '' | crit | forte | vivo
-    ntBusca: '', ntBuscaOn: false,
+    ntTicker: '',   // filtro por ticker quente
+    ntBusca: '', ntBuscaOn: false, sinteseOn: false,
     agModo: 'econ', // econ | balancos
     falando: false,
   };
@@ -229,6 +230,59 @@
     return { pos: Math.round(pos * 100 / tot), neg: Math.round(neg * 100 / tot), neu: Math.max(0, 100 - Math.round(pos * 100 / tot) - Math.round(neg * 100 / tot)), topReac };
   }
 
+  /* v1255: WIN / WDO / DI ao vivo da ponte (leitura local, zero rede), Tickers em Alta e Síntese 10s */
+  function mercadoVivoChips() {
+    if (root.DIARIO_DEMO) return '';
+    try {
+      const tape = root.tapeDados?.() || {};
+      const pegar = lista => {
+        for (const k of lista) {
+          const md = root.DiarioMarketData?.has?.(k) ? root.DiarioMarketData.get(k) : null;
+          const v = md || root.tapeVivo?.(k) || tape[k];
+          if (v && v.chg != null && v.chg !== '' && Number.isFinite(+v.chg)) return +v.chg;
+          if (v && v.d1 != null && v.d1 !== '' && Number.isFinite(+v.d1)) return +v.d1;
+        }
+        return null;
+      };
+      const diKeys = Object.keys(tape).filter(k => /^DI1F\d{2}$/i.test(k)).sort();
+      const itens = [
+        ['WIN', pegar(['WINFUT', 'WIN', '^BVSP'])],
+        ['WDO', pegar(['WDOFUT', 'WDO', 'BRL=X'])],
+        ['DI', pegar([...diKeys, 'DI1F27', 'DI1F28', 'DI1F29'])],
+      ].filter(([, v]) => v != null);
+      if (!itens.length) return '';
+      return itens.map(([nm, v]) => `<span class="mtv-rc ${v > 0 ? 'g' : v < 0 ? 'r' : ''}">${nm} ${esc(pc(v))}</span>`).join('');
+    } catch { return ''; }
+  }
+  function topTickers(itens) {
+    const cnt = new Map();
+    for (const it of itens.slice(0, 50)) {
+      for (const a of (it.ativos || []).slice(0, 5)) {
+        const k = String(a || '').toUpperCase().trim();
+        if (k) cnt.set(k, (cnt.get(k) || 0) + 1);
+      }
+    }
+    return [...cnt.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  }
+  function sintese10sHtml(todos, dados, cart, pulso) {
+    if (!st.sinteseOn || !todos.length) return '';
+    const top1 = todos[0];
+    const d0 = dados[0];
+    const s0 = d0 ? surpresa(d0) : null;
+    const driverTxt = (d0 ? `${d0.p || ''} ${d0.t} veio ${d0.atual}${s0 ? ' (' + s0.txt + ')' : ''} · ` : '') + fmtTit(top1.ia?.titulo_pt || top1.titulo);
+    const reacIt = pulso?.topReac || todos.find(x => x.reacao?.ativos);
+    const reacTxt = reacIt?.reacao?.ativos
+      ? fmtTit(reacIt.ia?.titulo_pt || reacIt.titulo).slice(0, 72) + ' → ' + Object.entries(reacIt.reacao.ativos).map(([k, v]) => `${k === 'ibov' ? 'IBOV' : 'USD'} ${pc(v.r15)}`).join(' · ')
+      : 'Sem reação estatística forte registrada nas últimas janelas de 15 min.';
+    const tksCart = [...new Set(todos.flatMap(it => (it.ativos || []).filter(a => cart.has(a))))];
+    const cartTxt = tksCart.length ? `${tksCart.length} ativo(s) da sua Carteira citados hoje: ${tksCart.slice(0, 6).join(', ')}.` : 'Nenhuma notícia recente citou diretamente seus ativos em carteira.';
+    return `<div class="mtv-sintese" aria-label="Síntese do pregão em 10 segundos">
+  <div><b>Principal driver:</b> ${esc(driverTxt)}</div>
+  <div><b>Maior reação medida:</b> ${esc(reacTxt)}</div>
+  <div><b>Sua Carteira Real:</b> ${esc(cartTxt)}</div>
+</div>`;
+  }
+
   /* ---------- cards ---------- */
   const pc = x => (x == null ? '' : (x > 0 ? '+' : '') + x.toFixed(2).replace('.', ',') + '%');
   const corNota = n => (n >= 75 ? 'r' : n >= 60 ? 'am' : 'mut');
@@ -373,6 +427,7 @@ ${linhaDoTempo()}
       if (st.ntFiltro === 'crit' && (it.nota | 0) < 75) return false;
       if (st.ntFiltro === 'forte' && !it.reacao?.forte) return false;
       if (st.ntFiltro === 'vivo' && !it.aoVivo) return false;
+      if (st.ntTicker && !(it.ativos || []).some(a => String(a || '').toUpperCase() === st.ntTicker)) return false;
       if (q && !sem((it.ia?.titulo_pt || '') + ' ' + it.titulo + ' ' + (it.ia?.resumo || '') + ' ' + (it.ativos || []).join(' ')).includes(q)) return false;
       return true;
     });
@@ -380,6 +435,8 @@ ${linhaDoTempo()}
     const nCart = todos.filter(it => (it.ativos || []).some(a => cart.has(a))).length;
     const nCvm = todos.filter(it => casaDriver(it, DRIVERS.find(x => x.id === 'emp'))).length;
     const pulso = todos.length ? pulsoRedacao(todos) : null;
+    const vivoChips = mercadoVivoChips();
+    const quentesChips = topTickers(todos).map(([tk, n]) => `<button type="button" class="mtv-chip${st.ntTicker === tk ? ' on' : ''}" data-mtv-ftk="${esc(tk)}">${esc(tk)} <b>${n}</b></button>`).join('');
 
     const modos = [
       ['mesa', `Mesa (${todos.length})`],
@@ -434,12 +491,14 @@ ${linhaDoTempo()}
 </div>
 <div class="mtv-modos" role="tablist" aria-label="Seções de Notícias">${modos.map(([id, rot]) => `<button type="button" role="tab" aria-selected="${st.ntModo === id}" class="${st.ntModo === id ? 'on' : ''}" data-mtv-modo="${id}">${rot}</button>`).join('')}</div>
 ${ehFeed && st.pendNovas > 0 ? `<button type="button" class="mtv-novas-pill" data-mtv-aplicar-novas="1">↑ ${st.pendNovas} nova${st.pendNovas > 1 ? 's notícias' : ' notícia'} — tocar para atualizar</button>` : ''}
-${ehFeed && pulso ? `<div class="mtv-pulso" aria-label="Pulso da redação"><span class="g">▲ ${pulso.pos}%</span><span class="mut">● ${pulso.neu}%</span><span class="r">▼ ${pulso.neg}%</span>${pulso.topReac ? `<span class="mtv-pulso-top">⚡ ${esc(fmtTit(pulso.topReac.ia?.titulo_pt || pulso.topReac.titulo).slice(0, 48))}…</span>` : ''}</div>` : ''}
+${ehFeed && pulso ? `<div class="mtv-pulso" aria-label="Pulso da redação"><span class="g">▲ ${pulso.pos}%</span><span class="mut">● ${pulso.neu}%</span><span class="r">▼ ${pulso.neg}%</span>${vivoChips}<button type="button" class="mtv-s10-btn${st.sinteseOn ? ' on' : ''}" data-mtv-sintese="1">⚡ 10s</button></div>` : ''}
+${ehFeed ? sintese10sHtml(todos, dados, cart, pulso) : ''}
 ${ehFeed ? `<div class="mtv-strip">
   <button type="button" class="mtv-chip${st.ntBuscaOn || st.ntBusca ? ' on' : ''}" data-mtv-busca-tog="1" aria-label="Buscar">${SVG_LUPA}</button>
   <button type="button" class="mtv-chip${st.ntFiltro === 'crit' ? ' on' : ''}" data-mtv-flt="crit">🔴 ≥75</button>
   <button type="button" class="mtv-chip${st.ntFiltro === 'forte' ? ' on' : ''}" data-mtv-flt="forte">⚡ Reação</button>
   <button type="button" class="mtv-chip${st.ntFiltro === 'vivo' ? ' on' : ''}" data-mtv-flt="vivo">🎙 Vivo</button>
+  ${quentesChips}
   ${driversChips}
 </div>` : ''}
 ${ehFeed && (st.ntBuscaOn || st.ntBusca) ? `<div class="mtv-fbar"><input type="search" class="mtv-busca" data-mtv-busca="1" value="${esc(st.ntBusca)}" placeholder="Buscar ticker, Copom, Payroll, Trabuco…" autocomplete="off">${st.ntBusca ? '<button type="button" data-mtv-busca-clr="1">✕</button>' : ''}</div>` : ''}
@@ -711,6 +770,9 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
     if (drv) { e.preventDefault(); st.ntDriver = st.ntDriver === drv.dataset.mtvDrv ? '' : drv.dataset.mtvDrv; pinta(); return; }
     const flt = e.target.closest?.('[data-mtv-flt]');
     if (flt) { e.preventDefault(); st.ntFiltro = st.ntFiltro === flt.dataset.mtvFlt ? '' : flt.dataset.mtvFlt; pinta(); return; }
+    const ftk = e.target.closest?.('[data-mtv-ftk]');
+    if (ftk) { e.preventDefault(); st.ntTicker = st.ntTicker === ftk.dataset.mtvFtk ? '' : ftk.dataset.mtvFtk; pinta(); return; }
+    if (e.target.closest?.('[data-mtv-sintese]')) { e.preventDefault(); st.sinteseOn = !st.sinteseOn; pinta(); return; }
     if (e.target.closest?.('[data-mtv-busca-tog]')) {
       e.preventDefault(); st.ntBuscaOn = !st.ntBuscaOn; if (!st.ntBuscaOn) st.ntBusca = ''; pinta();
       if (st.ntBuscaOn) doc.querySelector('[data-mtv-busca]')?.focus();
