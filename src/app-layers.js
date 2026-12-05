@@ -40009,6 +40009,15 @@ try {
       #dt949-busca .b-it{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;min-height:44px;border:0;border-radius:4px;background:transparent;color:inherit;text-align:left;cursor:pointer;font-size:13.5px}
       #dt949-busca .b-it:hover{background:rgba(201,166,107,.12)}
       #dt949-busca .b-it small{color:var(--mut,#9b9a95);font-size:12px}
+      /* v1300: Mesas no Mapa do app (mesmo visual da busca; sem cor nova). */
+      #dt949-busca .b-mesa>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:40px;border-radius:4px}
+      #dt949-busca .b-mesa>summary::-webkit-details-marker{display:none}
+      #dt949-busca .b-mesa>summary::after{content:"›";font-size:14px;transition:transform .15s}
+      #dt949-busca .b-mesa[open]>summary::after{transform:rotate(90deg)}
+      #dt949-busca .b-mesa>summary small{color:var(--mut,#9b9a95);font-weight:500;letter-spacing:0;text-transform:none;margin-left:6px;margin-right:auto;font-variant-numeric:tabular-nums}
+      #dt949-busca .b-mesa>summary:focus-visible{outline:2px solid #F59E0B;outline-offset:1px}
+      #dt949-busca .b-mom{margin:6px 10px 2px;font-size:11px;color:var(--mut,#9b9a95)}
+      @media (prefers-reduced-motion:reduce){#dt949-busca .b-mesa>summary::after{transition:none}}
     `;
     d.head?.appendChild(css);
 
@@ -40118,6 +40127,8 @@ try {
           const tipo = it.dataset.b949Tipo, val = it.dataset.b949Go;
           dlg.close();
           if (tipo === "rota") { irRota(val); return; }
+          // v1300: ferramentas das Mesas abrem a tela original (rota + sub-aba).
+          if (tipo === "mesa") { w.DiarioMesas?.abrir?.(val); return; }
           if (tipo === "acao" || tipo === "fii" || tipo === "tese" || tipo === "ativo") {
             if(w.DiarioAnalises?.abrirBusca949?.(tipo,val)&&typeof tab!=="undefined"&&tab!=="analises")irRota("analises");
             return;
@@ -40204,6 +40215,8 @@ try {
           }).join(""));
         }
       }
+      // v1300: Mapa do app — sem texto mostra as ferramentas da hora e as Mesas; com texto, as ferramentas encontradas.
+      try { const mesas = w.DiarioMesas?.htmlBusca?.(raw); if (mesas) { if (q) out.push(mesas); else out.unshift(mesas); } } catch {}
       if (telas.length) {
         out.push(`<div class="b-grp">Telas &amp; Ferramentas</div>` + telas.map(([n, desc, r]) => `<button type="button" class="b-it" data-b949-tipo="rota" data-b949-go="${r}"><b>${esc(n)}</b><small>${esc(desc)}</small></button>`).join(""));
       }
