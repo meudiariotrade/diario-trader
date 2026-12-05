@@ -775,6 +775,49 @@ function exposicaoCorrelacionada(pos,corr){
  const efetiva=Math.sqrt(Math.max(0,v));
  return {soma,efetiva,razao:soma>0?efetiva/soma:null,pares,semMedida,somam:pares.filter(p=>p.efeito>=0.5)};
 }
+/* v1277 — Cripto (derivativos). Séries [[t(seg), valor], ...] em ordem crescente. */
+/** Percentil (0–100) de v dentro do histórico: % das observações ≤ v. */
+function percentilDe(hist,v){const L=(hist||[]).map(Number).filter(Number.isFinite);if(!L.length||!Number.isFinite(+v))return null;return L.filter(x=>x<=+v).length/L.length*100}
+const valorEm=(serie,t)=>{let r=null;for(const [x,v] of serie||[]){if(x<=t&&v!=null)r=v;else if(x>t)break}return r};
+/** Preço × contratos em aberto em N horas: os 4 quadrantes clássicos. OI somado das corretoras com dado nas duas pontas. */
+function quadranteOI(precoH1,oiSeries,horas=4,{minPreco=0.3,minOi=0.5}={}){
+ const P=(precoH1||[]).filter(x=>x[1]>0);if(P.length<2)return null;
+ const fim=P.at(-1)[0],ini=fim-horas*3600,p0=valorEm(P,ini),p1=P.at(-1)[1];if(!(p0>0))return null;
+ let o0=0,o1=0,usadas=[];for(const s of oiSeries||[]){const a=valorEm(s.h1,ini),b=valorEm(s.h1,fim);if(a>0&&b>0){o0+=a;o1+=b;usadas.push(s.ex)}}
+ if(!usadas.length)return null;
+ const dp=(p1/p0-1)*100,doi=(o1/o0-1)*100;
+ const sp=Math.abs(dp)<minPreco?0:Math.sign(dp),so=Math.abs(doi)<minOi?0:Math.sign(doi);
+ const Q={'1,1':['alta com dinheiro novo','Preço e contratos sobem: posições compradas novas entrando.'],
+  '1,-1':['alta por cobertura de vendidos','Preço sobe com contratos caindo: vendidos fechando (pode ser short squeeze).'],
+  '-1,1':['queda com vendas novas','Preço cai com contratos subindo: vendidos novos entrando.'],
+  '-1,-1':['queda por saída de comprados','Preço e contratos caem: comprados saindo ou liquidados (desalavancagem).']};
+ const q=Q[sp+','+so]||['sem direção clara','Variação de preço ou de contratos pequena demais para classificar (limites: preço ±'+String(minPreco).replace('.',',')+'%, contratos ±'+String(minOi).replace('.',',')+'%).'];
+ return {horas,dPreco:dp,dOi:doi,oi0:o0,oi1:o1,corretoras:usadas,rotulo:q[0],texto:q[1]};
+}
+/** Funding médio ponderado pelos contratos em aberto de cada corretora, com percentil de 90 dias por corretora. */
+function fundingCripto(lista,oiAtual){
+ const L=(lista||[]).filter(f=>f&&Number.isFinite(f.atual)).map(f=>{const h=(f.hist||[]).map(x=>x[1]).filter(Number.isFinite);
+  return {ex:f.ex,atual:f.atual,n:h.length,dias:f.hist&&f.hist.length>1?(f.hist.at(-1)[0]-f.hist[0][0])/86400:0,pct:h.length>=30?percentilDe(h,f.atual):null,peso:+(oiAtual||{})[f.ex]||0}});
+ if(!L.length)return null;
+ const tot=L.reduce((s,x)=>s+x.peso,0);
+ const pond=tot>0?L.reduce((s,x)=>s+x.atual*x.peso,0)/tot:L.reduce((s,x)=>s+x.atual,0)/L.length;
+ return {corretoras:L,ponderado:pond,ponderadoPorOi:tot>0,anualizado:pond*3*365*100};
+}
+/** Zonas de liquidação ESTIMADAS: cada aumento de contratos numa hora vira metade compra e metade venda no preço daquela hora;
+ * a liquidação fica em preço×(1∓1/alavancagem). Remove zonas que o preço já atravessou depois. Hipótese, não dado observado. */
+function zonasLiquidacao(precoH1,oiSeries,{alav=[25,50,100],faixa=0.005}={}){
+ const P=(precoH1||[]).filter(x=>x[1]>0);if(P.length<6)return null;
+ const agora=P.at(-1)[1],bins=new Map();
+ const tot=t=>{let s=0,ok=0;for(const x of oiSeries||[]){const v=valorEm(x.h1,t);if(v>0){s+=v;ok++}}return ok?s:null};
+ for(let i=1;i<P.length;i++){const [t,px]=P[i],a=tot(P[i-1][0]),b=tot(t);if(!(a>0&&b>0)||b<=a)continue;const d=(b-a)/2/alav.length;
+  const depois=P.slice(i+1).map(x=>x[1]),hi=Math.max(px,...depois),lo=Math.min(px,...depois);
+  for(const L of alav){const pl=px*(1-1/L),ps=px*(1+1/L);
+   if(lo>pl){const k=Math.round(pl/(agora*faixa));bins.set('L'+k,{lado:'long',px:k*agora*faixa,usd:(bins.get('L'+k)?.usd||0)+d})}
+   if(hi<ps){const k=Math.round(ps/(agora*faixa));bins.set('S'+k,{lado:'short',px:k*agora*faixa,usd:(bins.get('S'+k)?.usd||0)+d})}}}
+ const Z=[...bins.values()].filter(z=>Math.abs(z.px/agora-1)>faixa);
+ return {estimativa:true,preco:agora,abaixo:Z.filter(z=>z.lado==='long').sort((a,b)=>b.usd-a.usd).slice(0,3).sort((a,b)=>b.px-a.px),
+  acima:Z.filter(z=>z.lado==='short').sort((a,b)=>b.usd-a.usd).slice(0,3).sort((a,b)=>a.px-b.px),horas:P.length-1,alavancagens:alav};
+}
 const api=Object.freeze({
  VERSION:'v1084',mean,median,stdDev,percentileRank,sampleQuality,
  studyHistoricalEvents,analyzeVolumeEvidence,analyzeObvEvidence,analyzeRsiEvidence,
@@ -782,7 +825,7 @@ const api=Object.freeze({
  analyzeFundamentalEvidence,stressTestFundamental,analyzeFiiEvidence,analyzeEtfEvidence,
  stressTestPortfolio,analyzeMacroSurprise,analyzeOperationalEvidence,
  analyzeTechnicalAsset,buildEvidenceBrief,renderEvidenceHtml,getAssetMemory,
- PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao,analyzeConfluencia,renderConfluenciaHtml,SETOR_EUA,reacaoEvento,excursaoTrade,edgeReamostrado,custoErros,resumoExcursao,orcamentoRisco,correlacaoRetornos,exposicaoCorrelacionada
+ PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao,analyzeConfluencia,renderConfluenciaHtml,SETOR_EUA,reacaoEvento,excursaoTrade,edgeReamostrado,custoErros,resumoExcursao,orcamentoRisco,correlacaoRetornos,exposicaoCorrelacionada,percentilDe,quadranteOI,fundingCripto,zonasLiquidacao
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.DiarioEvidenciasEngine=api;

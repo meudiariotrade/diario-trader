@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 313bcb58b7b5ae6e275dcc570bc5576d9f5deac0c2846f3c18a9b6f26526a564 */
+/* Gerado de src/app-theme.css · SHA256 b2b5edc576049729ef612b709528606eca8b73f1891e0c5ad494d4c5eff22ff6 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9525,3 +9525,43 @@ html:root:root:root[data-v427-tema="claro"] body #app#app #agbox button.ag-afb{c
 .fa-px .selo1276{display:flex;justify-content:flex-end;margin-top:2px}
 .fa-px .selo1276>b{display:inline-block;font-size:10px;line-height:1.4}
 .fa-px .selo1276.vivo>b{color:#10B981}.fa-px .selo1276.atraso>b{color:#F59E0B}.fa-px .selo1276.parado>b{color:#EF4444}.fa-px .selo1276.fechado>b{color:#CBD5E1}
+/* v1277 — Mesa cripto (Mercado) */
+.cr1277{display:grid;gap:10px;margin-top:12px;min-width:0}
+.cr1277-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cr1277-top>b{color:#E2E8F0;font-size:15px;margin-right:auto}
+.cr1277-seg{display:flex;gap:4px;padding:3px;border-radius:999px;background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.06))}
+.cr1277-seg button{min-height:40px;min-width:56px;border-radius:999px;border:0;background:transparent;color:#94A3B8;font-weight:600}
+.cr1277-seg button.on{background:rgba(251,191,36,.14);color:#FBBF24}
+.cr1277-at{min-height:40px}
+.cr1277-selo{margin:0;font-size:11.5px;color:#64748B;font-variant-numeric:tabular-nums}
+.cr1277-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;align-items:stretch}
+.cr1277-b{display:grid;gap:6px;align-content:start;padding:12px;border-radius:12px;background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.06));min-width:0}
+.cr1277-b>b{color:#E2E8F0;font-size:13px}
+.cr1277-kv{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:#94A3B8;min-width:0}
+.cr1277-kv>span{min-width:0}
+.cr1277-kv>b{color:#FFFFFF;font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.cr1277-kv>b.g,.cr1277 i.g{color:#10B981}.cr1277-kv>b.r,.cr1277 i.r{color:#EF4444}
+.cr1277 i{font-style:normal;font-variant-numeric:tabular-nums}
+.cr1277-p{color:#94A3B8;font-weight:400}
+.cr1277-q{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center}
+.cr1277-q>b{color:#FFFFFF;font-size:13px}
+.cr1277-q>small{grid-column:2;color:#94A3B8;font-size:12px;font-variant-numeric:tabular-nums}
+.cr1277-tag{font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(148,163,184,.14);color:#CBD5E1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cr1277-tag.est{background:rgba(245,158,11,.14);color:#F59E0B;justify-self:start}
+.cr1277-n{margin:0;font-size:12px;color:#94A3B8}.cr1277-n.a{color:#F59E0B}
+.cr1277-v{margin:0;font-size:12.5px;color:#94A3B8}
+.cr1277-f{color:#64748B;font-size:11px;line-height:1.35}
+.cr1277-z{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cr1277-z>.cr1277-tag{grid-column:1/-1}
+.cr1277-z small{color:#64748B;font-size:11px}
+.cr1277-z ul{list-style:none;margin:2px 0 0;padding:0;display:grid;gap:2px}
+.cr1277-z li{display:flex;justify-content:space-between;gap:6px;font-size:12px;font-variant-numeric:tabular-nums;color:#E2E8F0}
+.cr1277-z li b{color:#94A3B8;font-weight:500}
+.cr1277-lv{display:grid;gap:4px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.05)}
+.cr1277-lv:last-of-type{border-bottom:0}
+.cr1277-lv>span{color:#E2E8F0;font-size:12.5px;font-weight:600}.cr1277-lv>span small{color:#64748B;font-weight:400}
+.cr1277-w{grid-column:1/-1}
+.cr1277-wg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 18px;align-items:start}
+.cr1277-wg>.cr1277-n{grid-column:1/-1}
+.cr1277-kv>span{flex:1 1 auto;min-width:96px;overflow-wrap:normal;word-break:normal}
+@media (max-width:480px){.cr1277-z{grid-template-columns:1fr}}

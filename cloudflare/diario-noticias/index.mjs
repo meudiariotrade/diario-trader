@@ -12,6 +12,7 @@ import {coletarAnalogia,analogiaAgora} from './analogia.mjs';
 import {coletarExtras,extrasAgora,registrarReacoes} from './extras.mjs';
 import {buscarPrecos,temChaves} from './precos.mjs';
 import {buscarCandles} from './candles.mjs';
+import {criptoMesa} from './cripto-v1277.mjs';
 import {macroResponder} from './macro-gerado.mjs';
 import {ewzColeta,ewzAgora} from './ewz.mjs';
 import {resolveLogos} from './logos.mjs';
@@ -313,6 +314,16 @@ export default {
       const v=await buscarPrecos(env,br,us);
       if(cache&&(Object.keys(v.br).length||Object.keys(v.us).length))await cache.put(chave,new Response(JSON.stringify(v),{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=60'}}));
       return json(v,request,env);
+    }
+    /* v1277: mesa de cripto (OI, funding, long/short, liquidações, prêmio, basis, DVOL, stablecoins, livro) com cache de borda de 5 min. */
+    if(path==='/v1/cripto'){
+      const u=new URL(request.url),a=(u.searchParams.get('ativo')||'BTC').toUpperCase().replace(/[^A-Z]/g,'').slice(0,5);
+      const cache=globalThis.caches?.default,chave=new Request(u.origin+'/v1/cripto?ativo='+a);
+      if(cache){const hit=await cache.match(chave);if(hit)return json(await hit.json(),request,env);}
+      try{const r=await criptoMesa(a);
+        if(r.status===200&&cache)await cache.put(chave,new Response(JSON.stringify(r.body),{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age='+r.ttl}}));
+        return json(r.body,request,env,r.status);
+      }catch(e){return json({error:String(e?.message||e)},request,env,502);}
     }
     /* v836: candles públicos do Yahoo (gráfico e janela do trade) com cache de borda; o Replay segue no Supabase. */
     if(path==='/v1/candles'){
