@@ -58,6 +58,11 @@
     return true;
   }
 
+  /* v1297: bolsa dos EUA 23/5 — mostra a sessão americana ao lado do relógio de NY. */
+  var ROT_NY = { overnight: 'overnight', pre: 'pré', regular: 'pregão', pos: 'pós', intervalo: 'pausa' };
+  function sessaoNy(S, now) {
+    try { var u = S && S.session('NYSE', now); return u && ROT_NY[u.sessao] ? ' · ' + ROT_NY[u.sessao] : ''; } catch (e) { return ''; }
+  }
   function dados(now) {
     var S = root.DiarioSessoes, c = S ? S.context(now) : null;
     var f = FASES[c && c.mode] || FASES.b3_fechada;
@@ -68,7 +73,7 @@
     var pct = null;
     if (r && r.limite > 0 && r.disponivel != null) pct = Math.max(0, Math.min(100, Math.round((r.limite - r.disponivel) / r.limite * 100)));
     return {
-      fase: f[0], cls: f[1], rot: f[2], b3: hm(now, 'America/Sao_Paulo'), ny: hm(now, 'America/New_York'),
+      fase: f[0], cls: f[1], rot: f[2], b3: hm(now, 'America/Sao_Paulo'), ny: hm(now, 'America/New_York') + sessaoNy(S, now),
       falta: prox ? falta(prox - now) : '', foco: focoAtual(), pct: pct,
       st: st ? st.label : '', stc: st ? st.st : '', why: st ? st.why : '',
       ev: proximoEvento(now)

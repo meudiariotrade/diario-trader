@@ -39,15 +39,19 @@ function classificar(q, { ativo = '', agora = Date.now(), sessao } = {}) {
   const idade = ts ? Math.max(0, Math.round((agora - ts) / 1000)) : null;
   const inst = grade(ativo);
   let aberto = null;
-  try { const f = sessao || root.DiarioSessoes?.session; if (inst && f) { const s = f(inst, agora); aberto = s && s.state !== 'desconhecido' ? !!s.tradable : null; } } catch (e) { aberto = null; }
+  let estendida = null;
+  try { const f = sessao || root.DiarioSessoes?.session; if (inst && f) { const s = f(inst, agora); aberto = s && s.state !== 'desconhecido' ? !!s.tradable : null; if (s && !s.tradable && s.negociando && ['overnight', 'pre', 'pos'].includes(s.sessao)) estendida = s.sessao; } } catch (e) { aberto = null; }
   let nivel, rotulo;
-  if (aberto === false) { nivel = 'fechado'; rotulo = 'FECHADO'; }
+  // v1297: bolsa dos EUA 23/5 — preço recente fora do pregão regular aparece com a sessão (OVERNIGHT, PRÉ, PÓS), nunca como "ao vivo" do regular.
+  const ROT_EST = { overnight: 'OVERNIGHT', pre: 'PRÉ-MERCADO', pos: 'PÓS-MERCADO' };
+  if (aberto === false && estendida && idade != null && idade <= 1200) { nivel = q.rt && !q.atraso && idade <= 120 ? 'vivo' : 'atraso'; rotulo = ROT_EST[estendida]; }
+  else if (aberto === false) { nivel = 'fechado'; rotulo = 'FECHADO'; }
   else if (idade == null) { nivel = 'atraso'; rotulo = 'SEM HORÁRIO'; }
   else if (q.rt && !q.atraso && idade <= 120) { nivel = 'vivo'; rotulo = 'AO VIVO'; }
   else if (idade <= 1200 || (q.atraso && idade <= 1800)) { nivel = 'atraso'; rotulo = 'ATRASADO'; }
   else { nivel = 'parado'; rotulo = aberto ? 'PARADO' : 'ANTIGO'; }
   const detalhe = nivel === 'fechado' ? (ts ? 'último ' + quando(ts) : '') : idade == null ? 'sem horário do preço' : idadeTxt(idade) + (q.atraso && nivel !== 'parado' ? ' · fonte com atraso' : '');
-  return { nivel, rotulo, fonte, idade, detalhe, aberto, grade: inst };
+  return { nivel, rotulo, fonte, idade, detalhe, aberto, sessao: estendida || undefined, grade: inst };
 }
 function html(q, opts) {
   const c = classificar(q, opts || {});
