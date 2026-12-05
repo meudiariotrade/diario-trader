@@ -107,3 +107,15 @@ test('v1278: reservas Bitget/Hyperliquid/Kraken e OKX um pedido por vez',async()
  assert.ok(j.prof.some(p=>p.ex==='Kraken'&&p.completo));
  const f=EV.fundingCripto(j.funding,j.oiAtual);assert.ok(f.ponderadoPorOi);assert.ok(f.corretoras.length>=2);
 });
+test('Worker de produção (producao-snapshot-v894) atende /v1/cripto com CORS só para a origem do app',async()=>{
+ const s=fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs','utf8');
+ assert.match(s,/import \{criptoRotaV1277\} from '\.\/cripto-v1277\.mjs';/);
+ assert.match(s,/pathname==='\/v1\/cripto'\)return criptoRotaV1277\(r,e\)/);
+ const {criptoRotaV1277}=await mod();const orig=globalThis.fetch;
+ globalThis.fetch=async()=>new Response('{}',{status:503});
+ try{const r=await criptoRotaV1277(new Request('https://x.dev/v1/cripto?ativo=BTC',{headers:{origin:'https://app.example'}}),{ALLOWED_ORIGIN:'https://app.example'});
+  assert.strictEqual(r.status,502,'nenhuma fonte respondeu');assert.strictEqual(r.headers.get('access-control-allow-origin'),'https://app.example');
+  const r2=await criptoRotaV1277(new Request('https://x.dev/v1/cripto?ativo=BTC',{headers:{origin:'https://outro.example'}}),{ALLOWED_ORIGIN:'https://app.example'});
+  assert.strictEqual(r2.headers.get('access-control-allow-origin'),null);
+ }finally{globalThis.fetch=orig}
+});
