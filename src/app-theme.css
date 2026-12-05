@@ -9564,6 +9564,43 @@ html:root:root:root[data-v427-tema="claro"] body #app#app #agbox button.ag-afb{c
 .cr1277-wg>.cr1277-n{grid-column:1/-1}
 .cr1277-kv>span{flex:1 1 auto;min-width:96px;overflow-wrap:normal;word-break:normal}
 @media (max-width:480px){.cr1277-z{grid-template-columns:1fr}}
+/* v1301 — Índices B3: contribuição em pontos e amplitude (L1 do Mercado com sub-cartões L2) */
+.ib1301{display:grid;gap:10px;margin-top:12px;min-width:0}
+.ib1301-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ib1301-top>b{color:#E2E8F0;font-size:15px;margin-right:auto;min-width:0}
+.ib1301-at{min-height:40px}
+.ib1301-selo{margin:0;font-size:11.5px;color:#7A8494;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.ib1301-tag{font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:999px;background:rgba(148,163,184,.14);color:#CBD5E1;white-space:nowrap}
+.ib1301-tag.at{background:rgba(245,158,11,.14);color:#F59E0B}
+.ib1301-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;align-items:stretch}
+.ib1301-b{display:grid;gap:8px;align-content:start;padding:12px;border-radius:12px;background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.06));min-width:0}
+.ib1301-b>b{color:#E2E8F0;font-size:13px}.ib1301-b>b small{color:#7A8494;font-weight:500;margin-left:4px}
+.ib1301-w{grid-column:1/-1}
+.ib1301-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ib1301-k{display:grid;gap:2px;min-width:0}
+.ib1301-k>span{font-size:11.5px;color:#7A8494;white-space:nowrap}
+.ib1301-k>b{font-size:17px;color:#FFFFFF;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ib1301 .g{color:#10B981}.ib1301 .r{color:#EF4444}
+.ib1301 i{font-style:normal}
+.ib1301-amp{display:flex;height:8px;border-radius:999px;overflow:hidden;background:rgba(148,163,184,.18)}
+.ib1301-amp>i{display:block;height:100%}.ib1301-amp>i.g{background:#10B981}.ib1301-amp>i.r{background:#EF4444;margin-left:auto}
+.ib1301-n{margin:0;font-size:12px;color:#94A3B8;font-variant-numeric:tabular-nums}.ib1301-n.a{color:#F59E0B}
+.ib1301-v{margin:0;font-size:12.5px;color:#94A3B8}
+.ib1301-f{margin:0;color:#7A8494;font-size:11px;line-height:1.35}
+.ib1301-l,.ib1301-amps{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.ib1301-tk,.ib1301-ix{width:100%;min-height:40px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;border:1px solid transparent;background:transparent;color:#E2E8F0;font:inherit;font-size:12.5px;text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
+.ib1301-tk:hover,.ib1301-ix:hover{background:rgba(255,255,255,.04)}
+.ib1301-tk>b,.ib1301-ix>b{text-align:right;white-space:nowrap;font-weight:600;min-width:84px}
+.ib1301-t{font-weight:600;white-space:nowrap;min-width:0}.ib1301-t small{display:block;color:#7A8494;font-weight:400;font-size:11px;white-space:normal}
+.ib1301-v{text-align:right;white-space:nowrap}
+.ib1301-ix{grid-template-columns:minmax(0,1fr) auto auto auto}
+.ib1301-ix>b{color:#94A3B8;font-weight:500}
+.ib1301-ix.on{background:rgba(251,191,36,.10);border-color:rgba(251,191,36,.28)}
+.ib1301-ab{white-space:nowrap;font-size:12px}
+.ib1301-amps{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:2px 12px}
+.ib1301-todas>summary{min-height:40px;display:flex;align-items:center;cursor:pointer;color:#E2E8F0;font-size:13px}
+.ib1301-todas>.ib1301-l{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:2px 12px;margin-top:6px}
+@media (max-width:480px){.ib1301-ix{grid-template-columns:minmax(0,1fr) auto auto}.ib1301-ix>b{display:none}}
 /* v1278 — Gráfico rápido (Mercado, celular): tela cheia com seta para minimizar para a barrinha */
 .gr1278{position:fixed;inset:0;z-index:10030;display:flex;flex-direction:column;gap:6px;
  padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 10px);
