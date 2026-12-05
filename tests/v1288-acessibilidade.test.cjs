@@ -22,7 +22,9 @@ test('nome acessível: barra de risco e botões de ícone da Carteira',()=>{
 test('camada CSS: contraste, toque ≥ 40px no celular, foco visível e movimento reduzido',()=>{
  const css=ler('src/app-theme.css');const i=css.indexOf('v1288 — Acessibilidade');assert.ok(i>0);const b=css.slice(i);
  assert.match(b,/\.cqn small[^{]*\{color:#7A8494!important;opacity:1!important\}/);
- assert.match(b,/@media \(max-width:900px\)[\s\S]*:is\(button,summary,\.btn,\[role="button"\][^)]*\)[^{]*\{min-height:40px!important\}/);
+ assert.match(b,/@media \(max-width:900px\)[\s\S]*\.v518-mov>button[^{]*\{min-height:40px!important\}/);
+ /* v1289: lista fechada — regra genérica (:is(button,summary,.btn…)) encolhia botões de 44–80px, e .btn.s do Jornal precisa de 44px. */
+ assert.doesNotMatch(b,/:is\(button,summary,\.btn/);assert.doesNotMatch(b,/#app#app#app#app \.btn\.s[,{]/);
  assert.match(b,/\.dt949-av::after\{content:"";position:absolute;inset:-6px/);
  assert.match(b,/@media \(prefers-reduced-motion:reduce\)/);
  assert.match(b,/:focus-visible\{outline:2px solid #F59E0B/);
