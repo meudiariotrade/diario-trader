@@ -34787,9 +34787,9 @@ const VIEWS_KEY='diario-gp-enquadramentos-v531';
 let savedViews={};
 try { const v=JSON.parse(localStorage.getItem(VIEWS_KEY)||'{}'); if(v&&typeof v==='object'&&!Array.isArray(v)) savedViews=v; } catch(_){}
 const gpKey=()=>[st.a,st.b||'',st.per,st.freq,st.mode,ivOf()].join('|');
-/* v1272: o zoom salvo só vale na mesma sessão do app. Antes um zoom antigo reabria para sempre e o "1A"
- * mostrava só ~4 meses. Escolher um período sempre mostra o período inteiro. */
-const SESSAO_GP=Date.now();
+/* v1272: o zoom salvo vale por 30 minutos (reabrir logo em seguida mantém o enquadramento). Antes um zoom
+ * antigo reabria para sempre e o "1A" mostrava só ~4 meses. Escolher um período sempre mostra o período inteiro. */
+const ZOOM_VALE_MS=30*60e3;
 function periodoEscolhido(){try{delete savedViews[gpKey()];viewWrite()}catch(_){}gpView.key=''}
 function viewWrite(){
   try {
@@ -34804,7 +34804,7 @@ function viewStore(){
   viewWrite();
 }
 function viewRestore(key){
-  const v=savedViews[key];if(!v||typeof v!=='object'||!(v.savedAt>=SESSAO_GP))return false;
+  const v=savedViews[key];if(!v||typeof v!=='object'||!(v.savedAt>=Date.now()-ZOOM_VALE_MS))return false;
   gpView.count=Number(v.count)||gpView.count;
   gpView.offset=Math.max(0,Number(v.offset)||0); // v1139: espaço "no futuro" vale só na sessão; nunca reabre com o gráfico deslocado
   gpView.priceZoom=clip(v.priceZoom,.2,6);

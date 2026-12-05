@@ -3,9 +3,10 @@
 const test=require('node:test');const assert=require('node:assert');const fs=require('fs');
 const s=fs.readFileSync('src/domains/layers/03-apresentacao.js','utf8');
 
-test('zoom salvo só vale na sessão e escolher período limpa o zoom',()=>{
- assert.match(s,/const SESSAO_GP=Date\.now\(\);/);
- assert.match(s,/!\(v\.savedAt>=SESSAO_GP\)\)return false;/);
+test('zoom salvo vale 30 min e escolher período limpa o zoom',()=>{
+ assert.match(s,/const ZOOM_VALE_MS=30\*60e3;/);
+ assert.match(s,/!\(v\.savedAt>=Date\.now\(\)-ZOOM_VALE_MS\)\)return false;/);
+ assert.strictEqual(fs.readFileSync('terminal-gp-v421.js','utf8').includes('ZOOM_VALE_MS'),true,'cópia raiz do gráfico acompanha');
  assert.match(s,/if\(t\.dataset\.gpPer\)\{st\.per=t\.dataset\.gpPer;periodoEscolhido\(\);/);
  assert.match(s,/set:o=>\{Object\.assign\(st,o\|\|\{\}\);if\(o&&o\.per\)periodoEscolhido\(\);/);
 });
