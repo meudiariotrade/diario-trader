@@ -360,7 +360,7 @@ function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
 
 /* ---------- v1287: PULLBACK COM GATILHO NA MÁXIMA DO ÚLTIMO CANDLE DA CORREÇÃO ----------
    Regra: tendência de alta no diário + impulso + correção fraca até a região (MM20 ou Fibo 38,2–61,8%).
-   A entrada só acontece quando o preço rompe a máxima do último candle fechado da correção.
+   A entrada acontece no momento em que o preço rompe a máxima do candle anterior (sem esperar o fechamento).
    Stop logo abaixo do fundo da correção; alvo 1 no topo anterior; alvo 2 na projeção do impulso.
    Só arma se o alvo 2 pagar pelo menos 2 vezes o risco. Cálculo 100% determinístico no aparelho. */
 const PB_CACHE_KEY='diario-pullback-setups-v1287';
@@ -1452,7 +1452,7 @@ function syncSwingOportunidades(rows,opts={}){
   const ant=antPorTk.get(a.ticker);
   const mesmoCandle=ant&&ant.candleRef?.t===s.candleRef?.t;
   const explicacao='Pullback em tendência de alta: correção de '+s.barrasCorrecao+' candle'+(s.barrasCorrecao>1?'s':'')+' (retração de '+fmt(s.retracaoPct,1)+'% do impulso) até '+cur+' '+fmt(s.fundoCorrecao)+'. '+
-   'Entrada só quando romper a máxima do último candle da correção ('+cur+' '+fmt(s.gatilho)+'). '+
+   'Entrada no rompimento da máxima do candle anterior, sem esperar o fechamento ('+cur+' '+fmt(s.gatilho)+'). '+
    'Stop abaixo do fundo da correção ('+cur+' '+fmt(s.stop)+', −'+fmt(s.riscoPct,1)+'%), alvo 1 no topo anterior ('+cur+' '+fmt(s.alvo1)+') e alvo 2 na projeção do impulso ('+cur+' '+fmt(s.alvo2)+'), '+fmt(s.rr,2)+' vezes o risco.';
   return {
    id:'pb-'+mkt+'-'+a.ticker,tipoSetup:'pullback',ticker:a.ticker,raiz:a.raiz,empresa:a.empresa||a.ticker,market:mkt,
@@ -2841,7 +2841,7 @@ function renderCentralTeses(manualHtml){
   const limparForaBtn=tecsForaPregao.length
    ?'<div class="rtq-hacts" style="margin-top:8px"><button type="button" class="btn s" data-rtq-limpar-fora="1" style="border-color:rgba(245,158,11,.45);color:#fbbf24">Limpar '+tecsForaPregao.length+' entrada'+(tecsForaPregao.length>1?'s':'')+' antiga'+(tecsForaPregao.length>1?'s':'')+' fora do pregão</button></div>'
    :'';
-  const obsHtml='<section class="rtq-desk-banner" style="margin-top:14px;border-color:rgba(56,189,248,.35);background:linear-gradient(135deg,rgba(14,165,233,.10),rgba(15,23,42,.45))"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag" style="background:rgba(56,189,248,.18);color:#38bdf8;border:1px solid rgba(56,189,248,.35)">🎯 PULLBACKS ARMADOS · AGUARDANDO GATILHO</span><strong>Correções em tendência de alta prontas para entrada ('+obsList.length+')</strong></div><p>Só vira entrada quando o preço romper a máxima do último candle fechado da correção, dentro da janela de execução (até '+E(corteBr)+' na B3). Se perder o fundo da correção antes, o setup é descartado; se passar do gatilho e o alvo não pagar mais 2 vezes o risco, a entrada é considerada atrasada e não é feita. A cada candle novo da correção, o gatilho desce para a máxima do novo candle.</p></section>'+
+  const obsHtml='<section class="rtq-desk-banner" style="margin-top:14px;border-color:rgba(56,189,248,.35);background:linear-gradient(135deg,rgba(14,165,233,.10),rgba(15,23,42,.45))"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag" style="background:rgba(56,189,248,.18);color:#38bdf8;border:1px solid rgba(56,189,248,.35)">🎯 PULLBACKS ARMADOS · AGUARDANDO GATILHO</span><strong>Correções em tendência de alta prontas para entrada ('+obsList.length+')</strong></div><p>Vira entrada no momento em que o preço romper a máxima do candle anterior (não precisa fechar acima), dentro da janela de execução (até '+E(corteBr)+' na B3). Se perder o fundo da correção antes, o setup é descartado; se passar do gatilho e o alvo não pagar mais 2 vezes o risco, a entrada é considerada atrasada e não é feita. A cada candle novo da correção, o gatilho desce para a máxima do novo candle.</p></section>'+
    (obsList.length?'<div class="rtq-grid">'+obsList.slice(0,18).map(o=>{
     const cur=CURR[o.market]||'R$';
     const cv=cotVivo(o.ticker,o.precoAtual),pxAt=cv.px??o.precoAtual;
@@ -2855,7 +2855,7 @@ function renderCentralTeses(manualHtml){
      (ehPb&&(o.confluencias||[]).length?'<p class="rtq-meta">'+(o.confluencias||[]).map(E).join(' · ')+'</p>':'')+
      '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="tecnica">Parecer Áurea</button><button type="button" class="btn s" data-rtq-tg-obs="'+E(o.id)+'">✈ Telegram</button></div></article>';
    }).join('')+'</div>':'<p class="rtq-empty">Nenhum pullback armado agora. A busca roda sobre os ativos em tendência de alta; quando algum corrigir até a MM20 ou à zona de 38,2–61,8% do impulso, aparece aqui com o gatilho.</p>');
-  body='<section class="rtq-desk-banner rtq-desk-swing"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag rtq-tag-swing">SWING TRADE · BR · EUA · CRIPTO</span><strong>Operações em Aberto ('+tecsAbertas.length+') · Preço e Data de Entrada Travados</strong>'+janBadge+'</div><p>Entrada só por pullback confirmado: o preço precisa romper a máxima do último candle da correção. Stop abaixo do fundo da correção, alvo 1 no topo anterior e alvo 2 com pelo menos 2 vezes o risco. Preço e data de entrada ficam travados até Stop, Alvo ou Prazo. Entradas e saídas só disparam durante o pregão (até '+E(corteBr)+' na B3).</p>'+limparForaBtn+'</section>'+
+  body='<section class="rtq-desk-banner rtq-desk-swing"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag rtq-tag-swing">SWING TRADE · BR · EUA · CRIPTO</span><strong>Operações em Aberto ('+tecsAbertas.length+') · Preço e Data de Entrada Travados</strong>'+janBadge+'</div><p>Entrada só por pullback: no momento em que o preço rompe a máxima do candle anterior (não espera o fechamento). Stop abaixo do fundo da correção, alvo 1 no topo anterior e alvo 2 com pelo menos 2 vezes o risco. Preço e data de entrada ficam travados até Stop, Alvo ou Prazo. Entradas e saídas só disparam durante o pregão (até '+E(corteBr)+' na B3).</p>'+limparForaBtn+'</section>'+
    (tecsAbertas.length?'<div class="rtq-grid">'+tecsAbertas.slice(0,40).map(t=>{
     const o=t.originais||{},cur=CURR[t.market]||'R$';
     const cv=cotVivo(t.ticker,t.cotacaoAtual),pxAt=cv.px??t.cotacaoAtual;
