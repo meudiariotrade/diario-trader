@@ -1803,6 +1803,15 @@ function exportarDossieCarteirasPdf(escopo='todas'){
 }
 
 async function gerarPdfBinarioDossie(escopo='todas'){
+ if(!root.PDFLib&&typeof document!=='undefined'){
+  await new Promise((ok,err)=>{
+   const s=document.createElement('script');
+   s.src='pdf-lib.min.js';
+   s.onload=ok;
+   s.onerror=()=>err(new Error('Falha ao carregar pdf-lib.min.js'));
+   document.head.appendChild(s);
+  }).catch(()=>{});
+ }
  const PL=root.PDFLib;
  if(!PL||!PL.PDFDocument)return null;
  const mens=lsGet(K.MENSAL,null),us=lsGet(K.US,null),fiis=lsGet(K.FIIS,null),etfs=lsGet(K.ETFS,null);
@@ -2333,7 +2342,7 @@ function renderCentralTeses(manualHtml){
      '<div class="rtq-kv"><div><span>Spot ent. / atual</span><b>R$ '+fmt(o.spotEntrada)+' / '+fmt(o.spotAtual)+'</b></div><div><span>Strikes (C / V)</span><b>'+fmt(o.strikeCompra)+' / '+fmt(o.strikeVenda)+'</b></div><div><span>Risco máx. (Débito)</span><b>R$ '+fmt(o.riscoMax)+'</b></div><div><span>Ganho máx.</span><b>R$ '+fmt(o.ganhoMax)+'</b></div><div><span>Breakeven</span><b>R$ '+fmt(o.breakeven)+'</b></div><div><span>Payoff'+(o.ivCompra?' · IV':'')+'</span><b>'+fmt(o.payoff,2)+'×'+(o.ivCompra?' · '+fmt(o.ivCompra,0)+'%':'')+'</b></div></div>'+
      (o.codCompra&&o.codVenda?'<p class="rtq-meta">Contratos Profit: <b>'+E(o.codCompra)+'</b> (Compra) / <b>'+E(o.codVenda)+'</b> (Venda) · '+E(o.fonte)+'</p>':'<p class="rtq-meta">'+E(o.tese)+' · '+E(o.fonte||'Estimativa')+'</p>')+
      '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(o.explicacao||o.tese)+'</div>'+
-     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="opcoes">Avaliar c/ Áurea</button></div></article>';
+     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="opcoes">Avaliar c/ Áurea</button><button type="button" class="btn s" data-rtq-tg-op="'+E(o.id)+'">✈ Telegram</button></div></article>';
    }).join('')+'</div>'
     :'<p class="rtq-empty">Nenhuma estrutura de opções simulada ainda. Clique em "Puxar Grade do Profit" ou "Atualizar / Rebalancear".</p>')+
    renderHistoricoTrocas(enc.map(o=>({ticker:o.ticker,precoEntrada:o.debito,precoSaida:o.spotAtual,retornoPct:o.retornoPct,motivoSaida:'Vencimento '+o.vencimento})),'Histórico de opções encerradas','R$');
@@ -2349,7 +2358,7 @@ function renderCentralTeses(manualHtml){
     return '<article class="rtq-card rtq-card-swing"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(t.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-swing">SWING · '+E(t.market||'BR')+'</span> '+seloCarteiraReal(t.ticker,realMap,cur)+' <b>'+E(t.ticker)+'</b> <small>'+(t.criadaEm?'Ent. '+E(fmtDataCurta(t.criadaEm))+' · ':'')+E(t.tf)+' · '+E(t.estrategia)+'</small></div></div><span class="rtq-pill '+E(t.status)+'">'+E(t.status.replace('_',' '))+'</span></div>'+
      '<div class="rtq-kv"><div><span>Entrada sim.</span><b>'+cur+' '+fmt(o.entrada)+'</b></div><div><span>Atual'+tagSrc(cv.src)+'</span><b>'+cur+' '+fmt(pxAt)+(varPct!=null?' <small style="font-size:10.5px;color:'+(varPct>=0?'#34d399':'#f87171')+'">'+(varPct>=0?'+':'')+fmt(varPct,1)+'%</small>':'')+'</b></div><div><span>Stop orig.</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo orig.</span><b>'+cur+' '+fmt(o.alvos?.[1]||o.alvos?.[0])+'</b></div><div><span>R/R · Nota</span><b>'+fmt(o.rr)+' · '+fmt(o.nota,1)+'</b></div><div><span>Resultado</span><b>'+(t.resultadoR!=null?(t.resultadoR>=0?'+':'')+fmt(t.resultadoR)+'R':'Em aberto')+'</b></div></div>'+
      '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(why)+'</div>'+
-     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-eb-open="'+E(t.estrategia)+'">Estratégia</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Parecer Áurea</button></div></article>';
+     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-eb-open="'+E(t.estrategia)+'">Estratégia</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Parecer Áurea</button><button type="button" class="btn s" data-rtq-tg-sw="'+E(t.id)+'">✈ Telegram</button></div></article>';
    }).join('')+'</div>':'<p class="rtq-empty">Nenhuma entrada de Swing Trade registrada ainda. Clique em "Atualizar / Rebalancear" ou rode o Scanner Técnico.</p>')+
    renderHistoricoTrocas(encSw,'Histórico de operações Swing Trade encerradas','R$');
  }else if(sub==='fund'){
@@ -2945,9 +2954,49 @@ if(typeof document!=='undefined'){
   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
  });
  document.addEventListener('click',e=>{
-  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt]');
+  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt]');
   if(!el)return;
   e.preventDefault();
+  if(el.dataset.rtqTgOp){
+   const op=(lsGet(K.OPCOES,[])||[]).find(x=>x.id===el.dataset.rtqTgOp);
+   if(!op)return;
+   el.disabled=true;el.textContent='Enviando…';
+   const reg=lsGet(K.REGIME,null);
+   tgEnviarEvento({
+    id:'opc-man-'+op.id+'-'+Date.now(),tipo:'entrada',forcar:true,
+    payload:{
+     categoria:'opcoes',ticker:op.ticker,empresa:op.empresa,market:'BR',criadaEm:op.criadaEm,
+     estrutura:op.estrutura,vencimento:op.vencimento,fonte:op.fonte,
+     codCompra:op.codCompra,codVenda:op.codVenda,strikeCompra:op.strikeCompra,strikeVenda:op.strikeVenda,
+     spotEntrada:op.spotEntrada,riscoMax:op.riscoMax,ganhoMax:op.ganhoMax,breakeven:op.breakeven,
+     payoff:op.payoff,ivCompra:op.ivCompra,tese:op.tese,explicacao:op.explicacao,
+     regime:reg?.rotulo||'',pulso:root.__pulsoSnap||null
+    }
+   }).then(r=>{
+    el.textContent=r?.ok?'✓ Enviado!':(r?.motivo==='telegram_nao_configurado'?'Config. secrets':'Erro');
+    setTimeout(()=>{el.disabled=false;el.textContent='✈ Telegram';},2800);
+   });
+   return;
+  }
+  if(el.dataset.rtqTgSw){
+   const t=(lsGet(K.TEC,[])||[]).find(x=>x.id===el.dataset.rtqTgSw);
+   if(!t)return;
+   el.disabled=true;el.textContent='Enviando…';
+   const o=t.originais||{},reg=lsGet(K.REGIME,null);
+   tgEnviarEvento({
+    id:'swg-man-'+t.id+'-'+Date.now(),tipo:'entrada',forcar:true,
+    payload:{
+     categoria:'swing',ticker:t.ticker,empresa:t.empresa||t.ticker,market:t.market||'BR',criadaEm:t.criadaEm,
+     entrada:o.entrada,stop:o.stop,alvo1:o.alvos?.[0],alvo2:o.alvos?.[1]||o.alvos?.[0],rr:o.rr,
+     confluencias:t.confluencias||[],explicacao:t.explicacao||t.motivo||'',
+     regime:reg?.rotulo||'',pulso:root.__pulsoSnap||null
+    }
+   }).then(r=>{
+    el.textContent=r?.ok?'✓ Enviado!':(r?.motivo==='telegram_nao_configurado'?'Config. secrets':'Erro');
+    setTimeout(()=>{el.disabled=false;el.textContent='✈ Telegram';},2800);
+   });
+   return;
+  }
   if(el.dataset.rtqDossiePdf){
    exportarDossieCarteirasPdf(el.dataset.rtqDossiePdf);
    return;
