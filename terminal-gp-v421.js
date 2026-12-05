@@ -72,8 +72,8 @@ function cut(list){
   const now=Date.now()/1000;let from=-Infinity;
   if(p[2]===-1)from=new Date(new Date().getFullYear(),0,1).getTime()/1000;
   else if(p[2]<99999){
-    // intradiário: últimos N pregões presentes na série
-    if(p[1]!=='1d'){const days=[...new Set(list.map(x=>new Date(x[0]*1000).toISOString().slice(0,10)))].slice(-p[2]);const first=days[0];return list.filter(x=>new Date(x[0]*1000).toISOString().slice(0,10)>=first)}
+    // intradiário até 5D: últimos N pregões presentes na série. v1275: 1M conta dias corridos (antes 31 pregões ≈ 6 semanas).
+    if(p[1]!=='1d'&&p[2]<=5){const dia=t=>new Date(t*1000).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});/* v1275: dia de Brasília (em UTC o "Hoje" do cripto virava às 21h) */const days=[...new Set(list.map(x=>dia(x[0])))].slice(-p[2]);const first=days[0];return list.filter(x=>dia(x[0])>=first)}
     from=now-p[2]*86400;
   }
   return list.filter(x=>x[0]>=from);
@@ -180,7 +180,8 @@ function viewRestore(key){
   return true;
 }
 const clip=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number(v)||0));
-const futureLimit=count=>Math.max(0,Math.min(count-2,Math.floor(count*.5)));
+/* v1275: margem "no futuro" de até 25% (antes 50%: um deslize no celular deixava meio gráfico vazio). */
+const futureLimit=count=>Math.max(0,Math.min(count-2,Math.floor(count*.25)));
 const navOffset=(offset,count)=>clip(Math.round(offset),-futureLimit(count),Math.max(0,gpView.max-count));
 function navInit(all){
   if(all.length<2)return all;
@@ -373,15 +374,18 @@ function svg(){
     const diasVis=xs.length>1?(xs[xs.length-1]-xs[0])/86400:0;
     const fmtD=t=>{const d=new Date(t*1000);return diasVis>125?d.toLocaleDateString('pt-BR',{month:'short',timeZone:'America/Sao_Paulo'}).replace('.','')+'/'+String(d.getFullYear()).slice(2):d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'})};
     const mesDe=t=>{const d=new Date(t*1000);return d.toLocaleDateString('pt-BR',{month:'short',timeZone:'America/Sao_Paulo'}).replace('.','')+'/'+String(d.getFullYear()).slice(2)};
-    const nD=Math.min(5,xs.length);for(let i=0;i<nD;i++){const idx=Math.round(i*(xs.length-1)/Math.max(1,nD-1));const x=X(idx).toFixed(1);
+    const nD=Math.min(mobile?4:5,xs.length);for(let i=0;i<nD;i++){const idx=Math.round(i*(xs.length-1)/Math.max(1,nD-1));const x=X(idx).toFixed(1);
       if(guidePrefs.gridVertical)grid+=`<path class="gp-g gp-grid-v" d="M${x} ${T}V${T+chh}"/>`;xl+=`<text class="gp-ax" x="${x}" y="${H-Bm+15}" text-anchor="${i===0?'start':i===nD-1?'end':'middle'}">${fmtD(xs[idx])}</text>`}
     let ini=0;const yb=H-Bm+22,hb=18;
     for(let i=1;i<=xs.length;i++){if(i===xs.length||mesDe(xs[i])!==mesDe(xs[ini])){const x0=X(ini)-(i>ini+1?0:2),x1=Math.min(W-R,i===xs.length?X(i-1)+step/2:X(i));
       xl+=`<g class="gp-mband"><rect x="${x0.toFixed(1)}" y="${yb}" width="${Math.max(1,x1-x0-1).toFixed(1)}" height="${hb}" rx="2"/>${x1-x0>34?`<text x="${((x0+x1)/2).toFixed(1)}" y="${yb+13}" text-anchor="middle">${mesDe(xs[ini])}</text>`:''}</g>`;ini=i}}
   }else for(let i=0;i<nX;i++){const idx=Math.round(i*(xs.length-1)/(nX-1));const d=new Date(xs[idx]*1000);const x=X(idx).toFixed(1);
-    const lab=iv==='1d'?d.toLocaleDateString('pt-BR',{month:'short',timeZone:'America/Sao_Paulo'}).replace('.',''):d.toLocaleString('pt-BR',{day:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
+    /* v1275: "Hoje" mostra só a hora; vários dias mostram dia/mês + hora (antes "04, 13:55", e a borda cortava a data). */
+    const umDia=xs.length>1&&new Date(xs[0]*1000).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})===new Date(xs[xs.length-1]*1000).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'});
+    const curto=iv==='1d'&&xs.length>1&&(xs[xs.length-1]-xs[0])/86400<=125;/* v1275: até 4 meses, dia/mês (antes "set set out out") */
+    const lab=curto?d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'}):iv==='1d'?d.toLocaleDateString('pt-BR',{month:'short',timeZone:'America/Sao_Paulo'}).replace('.',''):umDia?d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}):d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
     const yr=iv==='1d'&&(i===0||new Date(xs[Math.round((i-1)*(xs.length-1)/(nX-1))]*1000).getFullYear()!==d.getFullYear())?d.getFullYear():'';
-    if(guidePrefs.gridVertical)grid+=`<path class="gp-g gp-grid-v" d="M${x} ${T}V${T+chh}"/>`;xl+=`<text class="gp-ax" x="${x}" y="${H-Bm+16}" text-anchor="middle">${lab}</text>${yr?`<text class="gp-ax gp-yr" x="${x}" y="${H-Bm+31}" text-anchor="middle">${yr}</text>`:''}`}
+    if(guidePrefs.gridVertical)grid+=`<path class="gp-g gp-grid-v" d="M${x} ${T}V${T+chh}"/>`;xl+=`<text class="gp-ax" x="${x}" y="${H-Bm+16}" text-anchor="${i===0?'start':i===nX-1?'end':'middle'}">${lab}</text>${yr?`<text class="gp-ax gp-yr" x="${x}" y="${H-Bm+31}" text-anchor="middle">${yr}</text>`:''}`}
   // médias móveis da série principal (em preço; não em razão)
   let mas='';const colors={20:'#FF9F1C',50:'#94A3B8',200:'#F87171'};const maRows=[];
   if(mode!=='ratio')st.ma.forEach(n=>{const m=sma(all.slice(0,start+A.length).map(r=>r[4]),n).slice(start,start+A.length).map(v=>v==null?null:(mode==='base'?v/pa[0]*100:v));if(m.filter(v=>v!=null).length>1){mas+=`<path class="gp-ma" stroke="${colors[n]}" d="${path(m,YA)}"/>`;const ult=[...m].reverse().find(v=>v!=null);if(ult!=null)maRows.push(['MM'+n,'',ult,colors[n]])}});
@@ -399,7 +403,7 @@ function svg(){
   lastGeom={xs,A,B:pairs,sa,sb,X,YA,L,R,W,H,T,chh,step,slots,low:ra0,high:ra1,mode,fmtAx,all,start,volume,volumeValues,symbol:st.a,interval:iv,frequency:st.freq};
   return {html:`<svg class="gp-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Gráfico de ${esc(labelA)}${sb?' e '+esc(labelB):''}, período ${esc(st.per)}">
     <defs><clipPath id="gp421-plot-clip"><rect x="${L}" y="${T}" width="${cw}" height="${chh}"/></clipPath></defs>
-    <rect class="gp-bg" x="${L}" y="${T}" width="${cw}" height="${chh}"/>${grid}${!sb?`<g class="gp-wm" aria-hidden="true"><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42).toFixed(1)}" text-anchor="middle" class="gp-wm1">${esc(labelA)} · ${esc(st.per)}</text><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42+26).toFixed(1)}" text-anchor="middle" class="gp-wm2">${esc(root.TraderAssetIdentity?.resolve?.(labelA)?.name||name(labelA))} · candles ${iv==='1d'?(st.freq==='S'?'semanais':st.freq==='M'?'mensais':'diários'):'de '+iv.replace('m',' min').replace('60 min','1 h')}</text></g>`:''}
+    <rect class="gp-bg" x="${L}" y="${T}" width="${cw}" height="${chh}"/>${grid}${!sb?`<g class="gp-wm" aria-hidden="true"><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42).toFixed(1)}" text-anchor="middle" class="gp-wm1">${esc(labelA)} · ${esc(st.per==='1D'?'Hoje':st.per)}</text><text x="${(L+cw/2).toFixed(1)}" y="${(T+chh*0.42+26).toFixed(1)}" text-anchor="middle" class="gp-wm2">${esc(root.TraderAssetIdentity?.resolve?.(labelA)?.name||name(labelA))} · candles ${iv==='1d'?(st.freq==='S'?'semanais':st.freq==='M'?'mensais':'diários'):'de '+iv.replace('m',' min').replace('60 min','1 h')}</text></g>`:''}
     <g class="gp-view-series" clip-path="url(#gp421-plot-clip)">${seriesSvg}${mas}${evg}${drawLayer(lastGeom)}</g>
     <path class="gp-frame" d="M${L} ${T}V${T+chh}H${W-R}V${T}"/>${ax}${xl}${tagR}${tagL}${mobile&&!st.b?'':legend}
     <g class="gp-cross" hidden><path class="gp-cv" d=""/><path class="gp-ch" d="" stroke="#FF9F1C" stroke-dasharray="3 3" opacity="0.6"/><circle class="gp-cdot" r="3.5" fill="#FF9F1C" stroke="#000" stroke-width="1.2"/><rect class="gp-cbox" rx="3"/><text class="gp-ct"></text><g class="gp-cross-price"><rect width="${R-2}" height="18" rx="2"/><text x="${(R-2)/2}" y="12" text-anchor="middle"></text></g></g></svg>`,ok:true};
