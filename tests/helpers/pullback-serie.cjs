@@ -12,3 +12,13 @@ function seriePullback(precoFinal = 30, { barrasCorrecao = 5, quedaPorCandle = 0
   return cs.map((x) => ({ ...x, o: x.o * f, h: x.h * f, l: x.l * f, c: x.c * f }));
 }
 module.exports = { seriePullback };
+
+// v1291: espelho da série de compra (tendência de baixa, queda e repique fraco).
+function seriePullbackVenda(precoFinal = 30, opts = {}) {
+  const base = seriePullback(100, opts);
+  const K = 200; // reflete os preços em torno de K/2 mantendo tudo positivo
+  const esp = base.map((x) => ({ t: x.t, o: K - x.o, h: K - x.l, l: K - x.h, c: K - x.c, v: x.v }));
+  const f = precoFinal / esp[esp.length - 1].c;
+  return esp.map((x) => ({ ...x, o: x.o * f, h: x.h * f, l: x.l * f, c: x.c * f }));
+}
+module.exports.seriePullbackVenda = seriePullbackVenda;
