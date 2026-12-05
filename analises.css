@@ -884,3 +884,11 @@ html[data-v427-tema=claro] .rtq-exp li,html[data-v427-tema=claro] .rtq-reb{color
 html[data-v427-tema=claro] .rtq-exp b{color:#1C1917}
 html[data-v427-tema=claro] .rtq-exp-trilho{background:rgba(28,25,23,.08)}
 html[data-v427-tema=claro] .rtq-exp-trilho i{background:rgba(71,85,105,.55)}
+/* v1299 — Sinais do Técnico no Swing e nas Opções */
+.rtq-tag-sinal{background:rgba(129,140,248,.14);color:#C7D2FE;border:1px solid rgba(129,140,248,.32)}
+.rtq-card-sinal{border-left:2px solid rgba(129,140,248,.45)}
+.rtq-sinais-banner{margin-top:14px}
+.rtq-sinais-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rtq-card-sinal .rtq-kv b,.rtq-card-sinal .rtq-kv small{font-variant-numeric:tabular-nums}
+.rtq-card-sinal .rtq-kv-trava{margin-top:8px}
+html[data-v427-tema=claro] .rtq-tag-sinal{background:rgba(79,70,229,.08);color:#3730A3;border-color:rgba(79,70,229,.3)}
