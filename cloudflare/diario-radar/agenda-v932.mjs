@@ -39,11 +39,19 @@ export const JOBS_V932=Object.freeze([
  job('rotina-matinal',x=>days(x.d)&&x.h===9&&x.m===50,'rotina-cron',{acao:'matinal_leve'}),
  job('rotina-tarde',x=>days(x.d)&&x.h===21&&x.m===20,'rotina-cron',{acao:'matinal_leve',hm:'18:20'})
 ]);
+/* v1298: rotinas novas (não existiam no pg_cron; ficam fora da lista do corte v935).
+ * Edição de fim de semana: sábado 09h30 e domingo 18h30 BRT. Jornal do Pregão: 07h50 BRT, depois da edição da manhã. */
+export const JOBS_EXTRA_V1298=Object.freeze([
+ job('jornal-fds',x=>(x.d===6&&x.h===12||x.d===0&&x.h===21)&&x.m===30,'rotina-cron',{acao:'jornal_agendado',fds:true}),
+ job('jornal-fds-retentativa',x=>(x.d===6&&x.h===12||x.d===0&&x.h===21)&&x.m===45,'rotina-cron',{acao:'jornal_agendado',fds:true}),
+ job('jornal-pregao',x=>days(x.d)&&x.h===10&&x.m===50,'rotina-cron',{acao:'jornal_mesa'}),
+ job('jornal-pregao-retentativa',x=>days(x.d)&&x.h===11&&x.m===10,'rotina-cron',{acao:'jornal_mesa'})
+]);
 export function jobsAtV932(ms){
  if(!Number.isSafeInteger(ms)||ms<0)return [];
  const d=new Date(ms);
  const x={m:d.getUTCMinutes(),h:d.getUTCHours(),d:d.getUTCDay(),noticiasRapidas:janelaNoticiaRapidaV943(ms)};
- return JOBS_V932.filter(j=>j.due(x));
+ return [...JOBS_V932,...JOBS_EXTRA_V1298].filter(j=>j.due(x));
 }
 export function validateAgendaV932(env){
  // Impede SSRF e exposição inadvertida de credenciais em outro domínio.

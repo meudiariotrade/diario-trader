@@ -2726,7 +2726,7 @@ ESTRUTURA DA EDIÇÃO:
 - "agenda": 3 a 6 itens {"quando","evento","por_que"} do que vem a seguir (indicadores, Copom/Fed, balanços, leilões, votações).
 - "analise": {"titulo","texto"}: um artigo de análise da redação, em 2 parágrafos, com uma tese clara e fundamentada nos dados (é análise técnica, não opinião política nem recomendação de investimento).
 - "fontes": até 8 {"titulo","url"} das fontes que você usou.
-EDIÇÕES: "manha" = o que aconteceu desde o fechamento de ontem, exterior de madrugada, agenda e o que esperar do pregão. "meio" = edição da tarde, com o pregão em andamento: como a bolsa, o dólar e os juros estão ATÉ AGORA (números parciais do dia; escreva "até agora", "na parcial", nunca "fechou"), o que mexeu de manhã e o que observar no resto do pregão. "tarde" = edição da noite, o fechamento do dia: o que mexeu com os preços e por quê, o que fica para amanhã. "fds" = balanço da semana (com variações da semana) e o que esperar da próxima semana.
+EDIÇÕES: "manha" = o que aconteceu desde o fechamento de ontem, exterior de madrugada, agenda e o que esperar do pregão. "meio" = edição da tarde, com o pregão em andamento: como a bolsa, o dólar e os juros estão ATÉ AGORA (números parciais do dia; escreva "até agora", "na parcial", nunca "fechou"), o que mexeu de manhã e o que observar no resto do pregão. "tarde" = edição da noite, o fechamento do dia: o que mexeu com os preços e por quê, o que fica para amanhã. "fds" = edição de fim de semana, focada EXCLUSIVAMENTE na semana que vem: o que aconteceu no fim de semana (sábado e domingo: política, fiscal, China, guerra, cripto, empresas), a agenda da próxima semana dia a dia e o que o mercado vai observar; a semana que passou entra só como contexto, em uma frase com números.
 REGRAS:
 1) Use EXATAMENTE os números dos blocos "Cotações" e "Leitura técnica"; número que não estiver lá só entra se você achar na pesquisa, citando a fonte no texto ("segundo o IBGE…", "dados do Banco Central…").
 2) Eleições: cobertura factual (pesquisas, resultados, propostas econômicas e reação dos preços), sem tomar partido, sem adjetivar candidatos e sem prever quem vence.
@@ -2802,6 +2802,14 @@ export function quizNormaliza(r: any) {
 }
 
 // ---------- a edição é escrita por duas "redações" em paralelo (metade do texto cada = metade do tempo) ----------
+export const FDS_PEDIDO = `\n\nEDIÇÃO DE FIM DE SEMANA (regra desta edição, acima das outras):
+- Foco EXCLUSIVO no que espera a próxima semana. Nada de retrospectiva da semana: a semana passada aparece no máximo em UMA frase de contexto, com os números (Ibovespa, dólar e S&P 500 na semana).
+- "manchete": o fato MAIS importante do fim de semana (sábado ou domingo) ou, se não houver fato relevante, o evento central da semana que vem (ex.: Copom, payroll, CPI, balanço grande), com data e horário.
+- "materias": primeiro o que rolou no fim de semana (notícias de sábado e domingo nas manchetes recebidas: política, fiscal, China, geopolítica, cripto, empresas); depois o que a semana que vem reserva. Cada matéria diz o efeito esperado na abertura de segunda.
+- "agenda": a próxima semana DIA A DIA (segunda a sexta), com horário de Brasília, país e por que importa; use só eventos da agenda oficial recebida e os balanços do calendário do sistema. Não invente data.
+- "em_poucas_linhas": fatos do fim de semana que não viraram matéria, cada um com o número.
+- "analise": "O que esperar da semana" em cenários condicionais (se X, então Y), com o critério que confirma e o que invalida cada cenário. Sem previsão garantida.
+- Cripto negocia no fim de semana: se houver variação relevante de BTC/ETH no sábado/domingo, cite o número.`;
 export const PARTE_A = `\n\nPARTE 1 DE 4 — outras equipes escrevem o resto ao mesmo tempo. Escreva SOMENTE "clima_capa" ("alta", "baixa" ou "cautela" conforme o humor dominante dos dados), "manchete" (o assunto MAIS importante do dia, título forte de capa até 88 caracteres e texto de 3 parágrafos), "analise" (2 a 3 parágrafos) e "fontes" (e "conferencia" ou "aula", se pedidas). Deixe "materias", "em_poucas_linhas" e "agenda" como listas vazias. Seja direto: pesquise só o necessário.`;
 export const PARTE_B1 = `\n\nPARTE 2 DE 4 — outras equipes escrevem a manchete (o assunto MAIS importante do dia) e as outras matérias. Escreva SOMENTE "materias" com 3 matérias sobre o 2º, o 3º e o 4º assuntos mais importantes do dia (de editorias diferentes, texto de 2 a 3 parágrafos curtos cada, com o número que mexeu com o mercado) e "fontes". Responda {"materias":[...],"fontes":[...]}. Seja direto: pesquise só o necessário.`;
 export const PARTE_B2 = `\n\nPARTE 3 DE 4 — outras equipes escrevem a manchete e as matérias dos assuntos mais importantes. Escreva SOMENTE "materias" com 3 matérias sobre o 5º, o 6º e o 7º assuntos mais importantes do dia (de preferência Empresas, Commodities, Internacional ou Contas públicas; texto de 2 a 3 parágrafos curtos cada, com o número que mexeu com o mercado) e "fontes". Responda {"materias":[...],"fontes":[...]}. Seja direto: pesquise só o necessário.`;
@@ -3768,6 +3776,8 @@ async function jrPrep(E: { dia: string; ed: Edicao }, sp: Date, novo: boolean, b
       try { const ant = (await cacheGet(`jornal:${ud}:tarde`))?.dados || (await cacheGet(`jornal:${ud}:fds`))?.dados; if (ant?.manchete?.titulo) pedido += `\nA edição anterior (${un}) já deu como manchete: "${ant.manchete.titulo}". Matérias dela: ${(ant.materias || []).slice(0, 6).map((m: any) => '"' + m.titulo + '"').join('; ')}. Traga o desdobramento e o que mudou desde então, não a mesma notícia.`; } catch { /* sem a edição anterior */ }
     }
   }
+  // v1298: fim de semana = semana que vem. Manchete e matérias saem do que rolou no sábado/domingo e do evento mais importante da próxima semana.
+  if (E.ed === 'fds') pedido += FDS_PEDIDO;
   if (E.ed === 'tarde') { try { const mc = await cacheGet(`jornal:${E.dia}:manha`); const rm = manhaResumo(mc?.dados); if (rm) pedido += CONF_PEDIDO + `\n\nEdição da manhã:\n${rm}`; } catch { /* sem a manhã, sem conferência */ } }
   // ---- o MOMENTO: a IA precisa saber a hora exata e o que já aconteceu hoje (para não dizer "vai sair" do que já saiu) ----
   const minA = sp.getHours() * 60 + sp.getMinutes(), fdsA = [0, 6].includes(sp.getDay());
