@@ -32,6 +32,7 @@ const CATALOGO = Object.freeze([
   T('acoes-tecnico-eua', 'acoes', 'antes', 'Técnico EUA e cripto', 'A mesma varredura para EUA e cripto', 'tecnico eua stocks cripto', { rota: 'analises', clique: '[data-an-sub="tecnico-world"]' }),
   T('acoes-cotacoes', 'acoes', 'durante', 'Cotações e Panorama do mercado', 'Monitor de cotações; toque no ativo abre a ficha', 'cotacoes monitor panorama ibov b3 ficha ativo', { rota: 'mercado:cq' }),
   T('acoes-panorama-img', 'acoes', 'qualquer', 'Gerar imagem do Panorama', 'A imagem do Panorama do Mercado para compartilhar', 'imagem png panorama compartilhar print', { rota: 'mercado:cq', clique: '[data-imgger="1"]' }),
+  T('acoes-indices', 'acoes', 'durante', 'Índices B3: quem move os pontos', 'Contribuição de cada ação em pontos e amplitude por índice (Ibov, Small, Financeiro…)', 'contribuicao pontos ibov ibovespa indice amplitude altas baixas smll ifnc idiv termometro', { rota: 'mercado:cq', rolar: '#ib1301' }),
   T('acoes-ls', 'acoes', 'durante', 'Long & Short', 'Pares, razão, z-score e regras da operação', 'long short pares par razao', { rota: 'mercado:ls' }),
   T('acoes-swing', 'acoes', 'durante', 'Swing Trade (mesa)', 'Sinais do Técnico, setups armados e posições', 'swing trade setups sinais armar', { rota: 'analises', clique: '[data-an-sub="teses"]', sub: 'tec' }),
   T('acoes-carteira-br', 'acoes', 'depois', 'Carteira BR', 'Ações da carteira com teses e acompanhamento', 'carteira acoes br teses mensal', { rota: 'analises', clique: '[data-an-sub="teses"]', sub: 'mensal' }),
@@ -135,6 +136,9 @@ function abrir(id, env = root) {
     const alvo = d.querySelector('#app:not(.v503-fantasma) ' + x.clique) || d.querySelector(x.clique);
     if (alvo && !alvo.classList.contains('selected') && !alvo.classList.contains('on')) alvo.click();
     else if (alvo && x.clique.includes('imgger')) alvo.click();
+  }
+  if (x.rolar && d) { // v1301: card dentro da tela (sem sub-aba própria) — só leva até ele
+    try { (d.querySelector('#app:not(.v503-fantasma) ' + x.rolar) || d.querySelector(x.rolar))?.scrollIntoView?.({ block: 'start' }); } catch (e) {}
   }
   return true;
 }
