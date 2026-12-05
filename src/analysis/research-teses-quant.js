@@ -23,7 +23,8 @@ const K={
  ETFS:'diario-carteira-etfs-v1149',
  US:'diario-carteira-us-v1149',
  APORTE:'diario-aporte-mesa-v1150',
- PUB:'diario-pub-config-v1153'
+ PUB:'diario-pub-config-v1153',
+ OBS:'diario-observacao-v1284'
 };
 const COST_BPS={BR:28,US:18,CRYPTO:36};
 const SLIP_BPS={BR:12,US:8,CRYPTO:18};
@@ -34,6 +35,36 @@ const TG_AUTO_KEY='diario-tg-auto-v1263';
 const TG_SENT_KEY='diario-tg-sent-v1263';
 const tgAutoOn=()=>{try{return localStorage.getItem(TG_AUTO_KEY)!=='0';}catch{return true;}};
 const tgEhTeste=()=>{try{const h=location.hostname||'';return h==='127.0.0.1'||h==='localhost'||/[?&]demo=1\b/.test(location.search||'');}catch{return true;}};
+/** Janela real de execução: B3 até 30 min antes do fechamento (17:30 no inverno EUA / 16:30 no verão EUA), EUA até 30 min antes do fechamento, Cripto 24/7. */
+function janelaExecucaoAberta(mkt='BR'){
+ const m=String(mkt||'BR').toUpperCase();
+ if(m==='CRYPTO'||tgEhTeste())return true;
+ try{
+  const ds=root.DiarioSessoes;
+  if(ds&&typeof ds.session==='function'&&typeof ds.local==='function'){
+   const s=ds.session(m==='US'?'NYSE':'B3',Date.now());
+   if(!s||s.state!=='regular'||!Number.isFinite(s.close))return false;
+   const loc=ds.local(Date.now(),m==='US'?'America/New_York':'America/Sao_Paulo');
+   return loc.minute<=(s.close-30);
+  }
+ }catch{}
+ try{
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  if(parts.weekday==='Sat'||parts.weekday==='Sun')return false;
+  const min=Number(parts.hour)*60+Number(parts.minute);
+  return min>=600&&min<=1050;
+ }catch{return false;}
+}
+function janelaCorteBr(){
+ try{
+  const s=root.DiarioSessoes?.session?.('B3',Date.now());
+  if(s&&Number.isFinite(s.close)){
+   const c=s.close-30;
+   return String(Math.floor(c/60)).padStart(2,'0')+':'+String(c%60).padStart(2,'0');
+  }
+ }catch{}
+ return '17:30';
+}
 const fmtDataCurta=iso=>{
  if(!iso)return '—';
  const d=new Date(iso);
@@ -92,7 +123,8 @@ function tgDesenharGraficoPng(payload,candles){
   const vis=candles.slice(-78);
   const cur=CURR[payload.market]||'R$';
   const isOp=payload.categoria==='opcoes';
-  const ent=N(isOp?payload.spotEntrada:payload.entrada)||vis[vis.length-1].c;
+  const isObs=payload.categoria==='observacao';
+  const ent=N(isOp?payload.spotEntrada:isObs?payload.rompimento:payload.entrada)||vis[vis.length-1].c;
   const st=N(isOp?payload.breakeven:payload.stop);
   const a1=N(isOp?payload.strikeCompra:payload.alvo1);
   const a2=N(isOp?payload.strikeVenda:payload.alvo2);
@@ -102,7 +134,7 @@ function tgDesenharGraficoPng(payload,candles){
   if(!isOp){
    if(a2>0)niveis.push({px:a2,cor:'#22c55e',glow:'rgba(34,197,94,0.35)',lbl:'ALVO 2',det:cur+' '+fmt(a2,2)+'  /  +'+fmt(((a2/ent)-1)*100,1)+'%'});
    if(a1>0&&a1!==a2)niveis.push({px:a1,cor:'#34d399',glow:'rgba(52,211,153,0.30)',lbl:'ALVO 1',det:cur+' '+fmt(a1,2)+'  /  +'+fmt(((a1/ent)-1)*100,1)+'%'});
-   if(ent>0)niveis.push({px:ent,cor:'#fbbf24',glow:'rgba(251,191,36,0.45)',lbl:'ENTRADA',det:cur+' '+fmt(ent,2),halo:true});
+   if(ent>0)niveis.push({px:ent,cor:isObs?'#38bdf8':'#fbbf24',glow:isObs?'rgba(56,189,248,0.45)':'rgba(251,191,36,0.45)',lbl:isObs?'ROMPIMENTO':'ENTRADA',det:cur+' '+fmt(ent,2),halo:true});
    if(st>0)niveis.push({px:st,cor:'#f97316',glow:'rgba(249,115,22,0.40)',lbl:'STOP',det:cur+' '+fmt(st,2)+'  /  '+fmt(((st/ent)-1)*100,1)+'%'});
   }else{
    if(a2>0)niveis.push({px:a2,cor:'#22c55e',glow:'rgba(34,197,94,0.35)',lbl:'STRIKE V',det:cur+' '+fmt(a2,2)});
@@ -167,7 +199,7 @@ function tgDesenharGraficoPng(payload,candles){
    ctx.fillRect(x-cw/2,yt,cw,Math.max(1.5,yb-yt));
   }
 
-  // Halo luminoso concêntrico na entrada (último candle) + suporte 20d
+  // Halo luminoso concêntrico na entrada / gatilho de rompimento
   const lastX=xOf(vis.length-1);
   const drawHalo=(cx,cy,cor,glow)=>{
    ctx.save();
@@ -195,11 +227,11 @@ function tgDesenharGraficoPng(payload,candles){
    const startX=n.halo?lastX:padL+plotW*0.35;
    ctx.save();
    ctx.strokeStyle=n.cor;ctx.lineWidth=2;
+   if(isObs&&n.halo)ctx.setLineDash([7,5]);
    ctx.beginPath();ctx.moveTo(startX,n.y);ctx.lineTo(lineEndX,n.y);ctx.stroke();
-   // Ponto na ponta direita
+   ctx.setLineDash([]);
    ctx.beginPath();ctx.arc(lineEndX,n.y,3.5,0,Math.PI*2);ctx.fillStyle=n.cor;ctx.fill();
    if(n.halo)drawHalo(lastX,n.y,n.cor,n.glow);
-   // Rótulo limpo à direita (nunca embolado!)
    ctx.font='700 12px system-ui, -apple-system, sans-serif';
    ctx.fillStyle=n.cor;
    ctx.fillText(n.lbl,lineEndX+12,n.lblY-2);
@@ -213,14 +245,13 @@ function tgDesenharGraficoPng(payload,candles){
   ctx.fillStyle='#f8fafc';
   ctx.font='700 20px system-ui, -apple-system, sans-serif';
   const mktLbl=payload.market==='US'?'EUA':payload.market==='CRYPTO'?'CRIPTO':'B3';
-  const subTit=isOp?(payload.estrutura||'Opções'):'SWING TRADE · '+mktLbl+' · 1D';
+  const subTit=isOp?(payload.estrutura||'Opções'):isObs?('OBSERVAÇÃO · '+mktLbl+' · 1D'):('SWING TRADE · '+mktLbl+' · 1D');
   ctx.fillText(String(payload.ticker||'')+'  ·  '+subTit,padL,36);
   ctx.fillStyle='#94a3b8';
   ctx.font='500 13px system-ui, -apple-system, sans-serif';
   const metaR=isOp?('Payoff '+fmt(payload.payoff,2)+'x · Venc. '+String(payload.vencimento||'')):('R/R '+fmt(payload.rr,2)+'x · MM20 (azul) · MM200 (cinza)');
   ctx.fillText(metaR,W-padR-ctx.measureText(metaR).width+16,35);
 
-  // Rodapé discreto
   ctx.fillStyle='#64748b';
   ctx.font='500 11.5px system-ui, -apple-system, sans-serif';
   ctx.fillText('Diário de Trader · Mesa Quantitativa (ambiente simulado)',padL,H-16);
@@ -235,11 +266,13 @@ async function tgEnviarEvento({id,tipo,payload,forcar=false}){
  try{
   let pEnriq={...payload};
   let pngBase64=null;
-  if(tipo==='entrada'&&payload?.ticker){
+  if((tipo==='entrada'||tipo==='observacao')&&payload?.ticker){
    const isOp=payload.categoria==='opcoes';
+   const isObs=tipo==='observacao';
+   if(isObs)pEnriq.categoria='observacao';
    const {candles,tecnico}=await tgBuscarCandlesEAnalise(
     payload.ticker,payload.market||'BR',
-    isOp?payload.spotEntrada:payload.entrada,
+    isOp?payload.spotEntrada:isObs?payload.rompimento:payload.entrada,
     isOp?payload.breakeven:payload.stop,
     isOp?payload.strikeCompra:payload.alvo1,
     isOp?payload.strikeVenda:payload.alvo2
@@ -250,10 +283,12 @@ async function tgEnviarEvento({id,tipo,payload,forcar=false}){
   const url=pngBase64?(TG_API+'/v1/telegram/foto'):(TG_API+'/v1/telegram/evento');
   const cur=CURR[pEnriq.market]||'R$';
   const caption=pngBase64
-   ?('<b>📊 '+E(pEnriq.ticker||'')+' · '+(pEnriq.categoria==='opcoes'?E(pEnriq.estrutura||'Opções'):'Swing Trade ('+E(pEnriq.market||'BR')+')')+'</b>\n'
-     +(pEnriq.categoria==='opcoes'
-       ?('Spot '+cur+' '+fmt(pEnriq.spotEntrada)+' · Débito '+cur+' '+fmt(pEnriq.riscoMax)+' · Payoff '+fmt(pEnriq.payoff,2)+'x')
-       :('Entrada '+cur+' '+fmt(pEnriq.entrada)+' · Stop '+cur+' '+fmt(pEnriq.stop)+' · Alvo '+cur+' '+fmt(pEnriq.alvo2||pEnriq.alvo1)+' (R/R '+fmt(pEnriq.rr,2)+'x)')))
+   ?(tipo==='observacao'
+     ?('<b>👀 Observação · '+E(pEnriq.ticker||'')+' ('+E(pEnriq.market||'BR')+')</b>\nAtual '+cur+' '+fmt(pEnriq.precoAtual)+' · Gatilho rompimento '+cur+' '+fmt(pEnriq.rompimento)+' · Stop '+cur+' '+fmt(pEnriq.stop))
+     :('<b>📊 '+E(pEnriq.ticker||'')+' · '+(pEnriq.categoria==='opcoes'?E(pEnriq.estrutura||'Opções'):'Swing Trade ('+E(pEnriq.market||'BR')+')')+'</b>\n'
+      +(pEnriq.categoria==='opcoes'
+        ?('Spot '+cur+' '+fmt(pEnriq.spotEntrada)+' · Débito '+cur+' '+fmt(pEnriq.riscoMax)+' · Payoff '+fmt(pEnriq.payoff,2)+'x')
+        :('Entrada '+cur+' '+fmt(pEnriq.entrada)+' · Stop '+cur+' '+fmt(pEnriq.stop)+' · Alvo '+cur+' '+fmt(pEnriq.alvo2||pEnriq.alvo1)+' (R/R '+fmt(pEnriq.rr,2)+'x)'))))
    :'';
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,tipo,payload:pEnriq,pngBase64,filename:'grafico-'+String(pEnriq.ticker||'ativo').toLowerCase()+'.png',caption,forcar})});
   const j=await r.json().catch(()=>({}));
@@ -1194,12 +1229,16 @@ function syncSwingOportunidades(rows,opts={}){
  let criadas=0;
 
  const pxMap=new Map(rows.map(r=>[String(r?.ticker||'').toUpperCase(),N(r?.preco??r?.price)]));
- for(const t of ativasHoje){
-  const px=pxMap.get(t.ticker);
-  if(px>0)monitorWithQuote(t.ticker,{c:px,h:px,l:px,o:px});
+ const podeExecutar=janelaExecucaoAberta(mkt);
+ if(podeExecutar){
+  for(const t of ativasHoje){
+   const px=pxMap.get(t.ticker);
+   if(px>0)monitorWithQuote(t.ticker,{c:px,h:px,l:px,o:px});
+  }
  }
 
- const candsBruto=dedupPorRaiz(rows.map(r=>avaliarQuantAcao(r,opts))).filter(a=>
+ const avaliados=dedupPorRaiz(rows.map(r=>avaliarQuantAcao(r,opts)));
+ const candsBruto=avaliados.filter(a=>
   a.ticker&&a.preco>0&&a.liquidez>=3e6&&a.saude5>=2.9&&
   a.mm200!==null&&a.mm200>0&&a.mm200<22&&
   a.mom!==null&&a.mom>=4&&
@@ -1212,6 +1251,35 @@ function syncSwingOportunidades(rows,opts={}){
   cands.push(a);
   if(cands.length>=8)break;
  }
+
+ // v1284: Atualiza Lista de Observação (ativos fortes próximos de rompimento — funciona 24/7 para preparar o pregão)
+ try{
+  const cur=CURR[mkt]||'R$';
+  const tecsAt=lsGet(K.TEC,[]).filter(t=>t.status==='ativa');
+  const raizesAt=new Set(tecsAt.map(t=>raizCodigo(t.ticker)));
+  const obsAtuais=(lsGet(K.OBS,[])||[]).filter(x=>x&&x.market!==mkt);
+  const obsCands=avaliados.filter(a=>
+   a.ticker&&a.preco>0&&!raizesAt.has(a.raiz)&&a.liquidez>=3e6&&a.saude5>=2.8&&
+   a.mm200!==null&&a.mm200>-4&&a.mm200<25&&
+   (a.rsi===null||(a.rsi>=38&&a.rsi<=66))&&
+   !proximoBalancoDias(a.ticker,opts).bloqueado
+  ).sort((a,b)=>b.scoreMensal-a.scoreMensal).slice(0,6).map(a=>{
+   const romp=R(a.preco*1.025,2);
+   const stop=R(romp*0.93,2);
+   const a1=R(romp*1.12,2);
+   const a2=R(Math.max(romp*1.18,a.justo&&a.justo>romp*1.12?Math.min(a.justo,romp*1.30):romp*1.18),2);
+   const rr=R((a2-romp)/(romp-stop),2);
+   return {
+    id:'obs-'+mkt+'-'+a.ticker,ticker:a.ticker,empresa:a.empresa||a.ticker,market:mkt,
+    criadaEm:agora,precoAtual:a.preco,rompimento:romp,distRompPct:R(((romp/a.preco)-1)*100,1),
+    stop,alvo1:a1,alvo2:a2,rr,saude5:a.saude5,mm200:a.mm200,mom:a.mom,rsi:a.rsi,
+    explicacao:'Ficar de olho no rompimento de '+cur+' '+fmt(romp,2)+' (+2,5% acima do preço atual) durante o pregão. Saúde '+fmt(a.saude5,2)+'/5, '+(a.mm200>=0?'+'+fmt(a.mm200,1)+'% acima':'a '+fmt(Math.abs(a.mm200),1)+'%')+' da MM200'+(a.rsi!==null?', RSI '+fmt(a.rsi,0):'')+' e R/R projetado de '+fmt(rr,2)+'x.'
+   };
+  });
+  lsSet(K.OBS,[...obsCands,...obsAtuais].slice(0,24));
+ }catch{}
+
+ if(!podeExecutar)return {criadas:0,bloqueadasBalanco,foraJanela:true};
 
  const tecs2=lsGet(K.TEC,[]),fwds2=lsGet(K.FWD,[]);
  const raizesAtivas=new Set(tecs2.filter(t=>t.status==='ativa').map(t=>raizCodigo(t.ticker)));
@@ -1537,8 +1605,10 @@ function syncRadarOpcoes(rows,opts={}){
    notificarNovaOp(op);
   }
  };
- altas.forEach(a=>criarEstrutura(a,'alta'));
- baixas.forEach(a=>criarEstrutura(a,'baixa'));
+ if(janelaExecucaoAberta('BR')){
+  altas.forEach(a=>criarEstrutura(a,'alta'));
+  baixas.forEach(a=>criarEstrutura(a,'baixa'));
+ }
 
  lsSet(K.OPCOES,ops.slice(0,80));
  return ops;
@@ -1803,47 +1873,51 @@ function syncMesaQuant(rows,opts={}){
  const fi=fiiRows&&fiiRows.length?rebalancearCarteiraFiis(fiiRows,{...o2,ntnb:o2.ntnb}):lsGet(K.FIIS,null);
  const et=rebalancearCarteiraEtfs(o2.etfs,o2);
  const us=Array.isArray(o2.us)&&o2.us.length?rebalancearCarteiraUS(o2.us,o2):lsGet(K.US,null);
- // v1263: Disparo automático de rebalanceamento + PDF no Telegram (deduplicado por competência/trocas)
+ // v1284: Disparo automático de rebalanceamento + PDF no Telegram SOMENTE na janela de pregão (até 17:30/16:30) e quando houver trocas reais
  try{
-  if(m&&m.mesRef&&Array.isArray(m.posicoes)&&m.posicoes.length){
+  if(janelaExecucaoAberta('BR')&&m&&m.mesRef&&Array.isArray(m.posicoes)&&m.posicoes.length){
    const ent=m.ultimoRebal?.entradas||[],sai=m.ultimoRebal?.saidas||[];
-   const idRb='rebal-br-'+m.mesRef+'-'+ent.length+'-'+sai.length;
-   if(!tgJaEnviado(idRb)){
-    tgEnviarEvento({
-     id:idRb,tipo:'rebalanceamento',
-     payload:{
-      carteira:'Carteira Mensal Quant BR (Top 12)',mesRef:m.mesRef,data:new Date().toISOString(),
-      regime:regime?.rotulo||'',pctAcimaMM200:regime?.pctAcimaMM200,
-      retornoPct:m.retornoAcumuladoPct??null,
-      entradas:ent.map(tk=>{const p=m.posicoes.find(x=>x.ticker===tk);return p?{ticker:tk,saude5:p.saude5,fscore:p.fscore,justo:p.justo,motivo:p.explicacao||p.motivo}:tk;}),
-      saidas:sai,
-      posicoes:m.posicoes.map(x=>({ticker:x.ticker,preco:x.precoAtual||x.precoEntrada,saude5:x.saude5,retPct:x.retornoPct}))
-     }
-    }).then(r=>{
-     if(r?.ok&&!r.duplicado)gerarPdfBinarioDossie('mensal').then(pdf=>{
-      if(pdf?.base64)tgEnviarPdf({id:'pdf-br-'+m.mesRef,filename:pdf.filename,caption:'<b>📑 Carteira Mensal Quant BR (Top 12) · '+m.mesRef+'</b>',pdfBase64:pdf.base64});
+   if(ent.length||sai.length){
+    const idRb='rebal-br-'+m.mesRef+'-'+ent.join(',')+'-'+sai.join(',');
+    if(!tgJaEnviado(idRb)){
+     tgEnviarEvento({
+      id:idRb,tipo:'rebalanceamento',
+      payload:{
+       carteira:'Carteira Mensal Quant BR (Top 12)',mesRef:m.mesRef,data:new Date().toISOString(),
+       regime:regime?.rotulo||'',pctAcimaMM200:regime?.pctAcimaMM200,
+       retornoPct:m.retornoAcumuladoPct??null,
+       entradas:ent.map(tk=>{const p=m.posicoes.find(x=>x.ticker===tk);return p?{ticker:tk,saude5:p.saude5,fscore:p.fscore,justo:p.justo,motivo:p.explicacao||p.motivo}:tk;}),
+       saidas:sai,
+       posicoes:m.posicoes.map(x=>({ticker:x.ticker,preco:x.precoAtual||x.precoEntrada,saude5:x.saude5,retPct:x.retornoPct}))
+      }
+     }).then(r=>{
+      if(r?.ok&&!r.duplicado)gerarPdfBinarioDossie('mensal').then(pdf=>{
+       if(pdf?.base64)tgEnviarPdf({id:'pdf-br-'+m.mesRef,filename:pdf.filename,caption:'<b>📑 Carteira Mensal Quant BR (Top 12) · '+m.mesRef+'</b>',pdfBase64:pdf.base64});
+      }).catch(()=>{});
      }).catch(()=>{});
-    }).catch(()=>{});
+    }
    }
   }
-  if(us&&us.mesRef&&Array.isArray(us.posicoes)&&us.posicoes.length){
+  if(janelaExecucaoAberta('US')&&us&&us.mesRef&&Array.isArray(us.posicoes)&&us.posicoes.length){
    const entU=us.ultimoRebal?.entradas||[],saiU=us.ultimoRebal?.saidas||[];
-   const idRbU='rebal-us-'+us.mesRef+'-'+entU.length+'-'+saiU.length;
-   if(!tgJaEnviado(idRbU)){
-    tgEnviarEvento({
-     id:idRbU,tipo:'rebalanceamento',
-     payload:{
-      carteira:'Carteira Internacional EUA (Top 10 · Wall St.)',mesRef:us.mesRef,data:new Date().toISOString(),
-      regime:regime?.rotulo||'',retornoPct:us.retornoAcumuladoPct??null,
-      entradas:entU.map(tk=>{const p=us.posicoes.find(x=>x.ticker===tk);return p?{ticker:tk,saude5:p.saude5,motivo:p.explicacao||p.motivo}:tk;}),
-      saidas:saiU,
-      posicoes:us.posicoes.map(x=>({ticker:x.ticker,preco:x.precoAtual||x.precoEntrada,retPct:x.retornoPct}))
-     }
-    }).then(r=>{
-     if(r?.ok&&!r.duplicado)gerarPdfBinarioDossie('us').then(pdf=>{
-      if(pdf?.base64)tgEnviarPdf({id:'pdf-us-'+us.mesRef,filename:pdf.filename,caption:'<b>📑 Carteira Internacional EUA (Top 10) · '+us.mesRef+'</b>',pdfBase64:pdf.base64});
+   if(entU.length||saiU.length){
+    const idRbU='rebal-us-'+us.mesRef+'-'+entU.join(',')+'-'+saiU.join(',');
+    if(!tgJaEnviado(idRbU)){
+     tgEnviarEvento({
+      id:idRbU,tipo:'rebalanceamento',
+      payload:{
+       carteira:'Carteira Internacional EUA (Top 10 · Wall St.)',mesRef:us.mesRef,data:new Date().toISOString(),
+       regime:regime?.rotulo||'',retornoPct:us.retornoAcumuladoPct??null,
+       entradas:entU.map(tk=>{const p=us.posicoes.find(x=>x.ticker===tk);return p?{ticker:tk,saude5:p.saude5,motivo:p.explicacao||p.motivo}:tk;}),
+       saidas:saiU,
+       posicoes:us.posicoes.map(x=>({ticker:x.ticker,preco:x.precoAtual||x.precoEntrada,retPct:x.retornoPct}))
+      }
+     }).then(r=>{
+      if(r?.ok&&!r.duplicado)gerarPdfBinarioDossie('us').then(pdf=>{
+       if(pdf?.base64)tgEnviarPdf({id:'pdf-us-'+us.mesRef,filename:pdf.filename,caption:'<b>📑 Carteira Internacional EUA (Top 10) · '+us.mesRef+'</b>',pdfBase64:pdf.base64});
+      }).catch(()=>{});
      }).catch(()=>{});
-    }).catch(()=>{});
+    }
    }
   }
  }catch{}
@@ -2355,7 +2429,7 @@ function renderHistoricoTrocas(lista,titulo,cur='R$'){
  const arr=Array.isArray(lista)?lista:[];
  if(!arr.length)return '<details class="rtq-hist-box"><summary>'+E(titulo)+' (0 encerradas ainda)</summary><p class="rtq-meta" style="margin:8px 0 0">As trocas de rebalanceamento e operações encerradas serão registradas aqui com data, preços e motivo objetivo.</p></details>';
  return '<details class="rtq-hist-box"><summary>'+E(titulo)+' ('+arr.length+' registro'+(arr.length>1?'s':'')+')</summary>'+
-  '<div class="scr-table-wrap" style="margin-top:8px"><table class="tech-table"><thead><tr><th>Ativo</th><th>Entrada</th><th>Saída</th><th>Retorno</th><th>Motivo objetivo</th></tr></thead><tbody>'+
+  '<div class="scr-table-wrap" style="margin-top:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%"><table class="tech-table" style="min-width:460px"><thead><tr><th>Ativo</th><th>Entrada</th><th>Saída</th><th>Retorno</th><th>Motivo objetivo</th></tr></thead><tbody>'+
   arr.slice(0,40).map(h=>{
    const ret=N(h.retornoPct??h.resultadoR);
    const suf=h.retornoPct!=null?'%':'R';
@@ -2551,7 +2625,22 @@ function renderCentralTeses(manualHtml){
  }else if(sub==='tec'){
   const logoTk=(tk,sz=28)=>root.DiarioLogos?.html?.(tk,sz)||'';
   const encSw=fwds.filter(f=>f.status==='encerrada');
-  body='<section class="rtq-desk-banner rtq-desk-swing"><div><span class="rtq-desk-tag rtq-tag-swing">SWING TRADE · BR · EUA · CRIPTO</span><strong>Entradas Táticas (5 a 25 dias · Stop-First no Forward Test)</strong></div><p>Separa ações BR, ações americanas (US$) e criptomoedas em tendência/momentum com stop definido, data de entrada auditada e envio automático ao Telegram.</p></section>'+
+  const obsList=lsGet(K.OBS,[]);
+  const janBr=janelaExecucaoAberta('BR'),corteBr=janelaCorteBr();
+  const janBadge=janBr
+   ?'<span class="rtq-pill ativa" style="margin-left:auto">🟢 Execução BR aberta até '+E(corteBr)+'</span>'
+   :'<span class="rtq-pill" style="margin-left:auto;background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.35)">⏸ Fora do pregão · Execução BR até '+E(corteBr)+' · Cripto 24/7</span>';
+  const obsHtml='<section class="rtq-desk-banner" style="margin-top:14px;border-color:rgba(56,189,248,.35);background:linear-gradient(135deg,rgba(14,165,233,.10),rgba(15,23,42,.45))"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag" style="background:rgba(56,189,248,.18);color:#38bdf8;border:1px solid rgba(56,189,248,.35)">👀 LISTA DE OBSERVAÇÃO · ROMPIMENTOS</span><strong>Ativos no radar para possível entrada em rompimento ('+obsList.length+')</strong></div><p>Monitorados 24/7 para preparar o pregão: só viram entrada oficial quando romperem o gatilho dentro da janela de execução ao vivo (até '+E(corteBr)+' na B3).</p></section>'+
+   (obsList.length?'<div class="rtq-grid">'+obsList.slice(0,18).map(o=>{
+    const cur=CURR[o.market]||'R$';
+    const cv=cotVivo(o.ticker,o.precoAtual),pxAt=cv.px??o.precoAtual;
+    const dist=pxAt>0&&o.rompimento>0?R(((o.rompimento/pxAt)-1)*100,1):o.distRompPct;
+    return '<article class="rtq-card" style="border-color:rgba(56,189,248,.28)"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(o.ticker,30)+'<div><span class="rtq-desk-tag" style="background:rgba(56,189,248,.16);color:#38bdf8">RADAR · '+E(o.market||'BR')+'</span> '+seloCarteiraReal(o.ticker,realMap,cur)+' <b>'+E(o.ticker)+'</b> <small>'+(o.empresa&&o.empresa!==o.ticker?E(o.empresa)+' · ':'')+'Saúde '+fmt(o.saude5,1)+'/5</small></div></div><span class="rtq-pill" style="background:rgba(56,189,248,.16);color:#38bdf8">'+(dist>0?'+'+fmt(dist,1)+'% p/ romper':'No gatilho!')+'</span></div>'+
+     '<div class="rtq-kv"><div><span>Atual'+tagSrc(cv.src)+'</span><b>'+cur+' '+fmt(pxAt)+'</b></div><div><span>Gatilho Romp.</span><b style="color:#38bdf8">'+cur+' '+fmt(o.rompimento)+'</b></div><div><span>Stop proj.</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo proj.</span><b>'+cur+' '+fmt(o.alvo2||o.alvo1)+'</b></div><div><span>R/R proj.</span><b>'+fmt(o.rr,2)+'×</b></div><div><span>MM200 · RSI</span><b>'+(o.mm200!=null?((o.mm200>=0?'+':'')+fmt(o.mm200,1)+'%'):'—')+(o.rsi!=null?' · '+fmt(o.rsi,0):'')+'</b></div></div>'+
+     '<div class="rtq-why"><b>Ponto de observação:</b> '+E(o.explicacao||'Observar rompimento do gatilho com volume acima da média durante o pregão.')+'</div>'+
+     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="tecnica">Parecer Áurea</button><button type="button" class="btn s" data-rtq-tg-obs="'+E(o.id)+'">✈ Telegram</button></div></article>';
+   }).join('')+'</div>':'<p class="rtq-empty">Nenhum ativo na Lista de Observação ainda. Clique em "Atualizar / Rebalancear" para escanear candidatos a rompimento.</p>');
+  body='<section class="rtq-desk-banner rtq-desk-swing"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag rtq-tag-swing">SWING TRADE · BR · EUA · CRIPTO</span><strong>Entradas Táticas (5 a 25 dias · Stop-First no Forward Test)</strong>'+janBadge+'</div><p>Separa ações BR, ações americanas (US$) e criptomoedas em tendência/momentum com stop definido, execução em tempo real durante o pregão (até '+E(corteBr)+' na B3, sem agendar para o dia seguinte) e envio automático ao Telegram com gráfico.</p></section>'+
    (tecs.length?'<div class="rtq-grid">'+tecs.slice(0,40).map(t=>{
     const o=t.originais||{},cur=CURR[t.market]||'R$';
     const cv=cotVivo(t.ticker,t.cotacaoAtual),pxAt=cv.px??t.cotacaoAtual;
@@ -2561,7 +2650,8 @@ function renderCentralTeses(manualHtml){
      '<div class="rtq-kv"><div><span>Entrada sim.</span><b>'+cur+' '+fmt(o.entrada)+'</b></div><div><span>Atual'+tagSrc(cv.src)+'</span><b>'+cur+' '+fmt(pxAt)+(varPct!=null?' <small style="font-size:10.5px;color:'+(varPct>=0?'#34d399':'#f87171')+'">'+(varPct>=0?'+':'')+fmt(varPct,1)+'%</small>':'')+'</b></div><div><span>Stop orig.</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo orig.</span><b>'+cur+' '+fmt(o.alvos?.[1]||o.alvos?.[0])+'</b></div><div><span>R/R · Nota</span><b>'+fmt(o.rr)+' · '+fmt(o.nota,1)+'</b></div><div><span>Resultado</span><b>'+(t.resultadoR!=null?(t.resultadoR>=0?'+':'')+fmt(t.resultadoR)+'R':'Em aberto')+'</b></div></div>'+
      '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(why)+'</div>'+
      '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-eb-open="'+E(t.estrategia)+'">Estratégia</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Parecer Áurea</button><button type="button" class="btn s" data-rtq-tg-sw="'+E(t.id)+'">✈ Telegram</button></div></article>';
-   }).join('')+'</div>':'<p class="rtq-empty">Nenhuma entrada de Swing Trade registrada ainda. Clique em "Atualizar / Rebalancear" ou rode o Scanner Técnico.</p>')+
+   }).join('')+'</div>':'<p class="rtq-empty">Nenhuma entrada de Swing Trade registrada ainda. Clique em "Atualizar / Rebalancear" durante o pregão (até '+E(corteBr)+' na B3) ou acompanhe a Lista de Observação abaixo.</p>')+
+   obsHtml+
    renderHistoricoTrocas(encSw,'Histórico de operações Swing Trade encerradas','R$');
  }else if(sub==='fund'){
   const logoTk=(tk,sz=28)=>root.DiarioLogos?.html?.(tk,sz)||'';
@@ -3156,9 +3246,28 @@ if(typeof document!=='undefined'){
   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
  });
  document.addEventListener('click',e=>{
-  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt]');
+  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-tg-obs],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt]');
   if(!el)return;
   e.preventDefault();
+  if(el.dataset.rtqTgObs){
+   const obs=(lsGet(K.OBS,[])||[]).find(x=>x.id===el.dataset.rtqTgObs);
+   if(!obs)return;
+   el.disabled=true;el.textContent='Enviando…';
+   const reg=lsGet(K.REGIME,null);
+   tgEnviarEvento({
+    id:'obs-man-'+obs.id+'-'+Date.now(),tipo:'observacao',forcar:true,
+    payload:{
+     categoria:'observacao',ticker:obs.ticker,empresa:obs.empresa||obs.ticker,market:obs.market||'BR',criadaEm:obs.criadaEm,
+     precoAtual:obs.precoAtual,rompimento:obs.rompimento,distRompPct:obs.distRompPct,
+     stop:obs.stop,alvo1:obs.alvo1,alvo2:obs.alvo2,rr:obs.rr,
+     explicacao:obs.explicacao||'',regime:reg?.rotulo||'',pulso:root.__pulsoSnap||null
+    }
+   }).then(r=>{
+    el.textContent=r?.ok?'✓ Enviado!':(r?.motivo==='telegram_nao_configurado'?'Config. secrets':'Erro');
+    setTimeout(()=>{el.disabled=false;el.textContent='✈ Telegram';},2800);
+   });
+   return;
+  }
   if(el.dataset.rtqTgOp){
    const op=(lsGet(K.OPCOES,[])||[]).find(x=>x.id===el.dataset.rtqTgOp);
    if(!op)return;

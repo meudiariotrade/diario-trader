@@ -1,4 +1,4 @@
-// v1283 — Canal institucional automático no Telegram (gráfico PNG limpo + análise técnica CNPI-T + PDFs + horário de pregão honesto).
+// v1284 — Canal institucional automático no Telegram com trava anti-alucinação, gráfico PNG limpo, Lista de Observação e janela real de pregão (até 17h30 / 16h30).
 // Roda 100% no Cloudflare Worker (zero egress no Supabase; token e chat_id ficam só como secrets do Worker).
 const MODELO = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
 const KV_PREFIX = 'diario:tg:v1:';
@@ -7,45 +7,114 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15
 
 const escHtml = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-function partesBr(iso) {
+function fmtDataBr(iso) {
   const d = iso ? new Date(iso) : new Date();
-  if (isNaN(d.getTime())) return null;
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+  if (isNaN(d.getTime())) return String(iso || 'agora');
+  return new Intl.DateTimeFormat('pt-BR', {
     timeZone: 'America/Sao_Paulo',
-    weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-  }).formatToParts(d).map(x => [x.type, x.value]));
-  return {
-    d,
-    wk: parts.weekday,
-    dataBr: `${parts.day}/${parts.month}/${parts.year}`,
-    horaBr: `${parts.hour}:${parts.minute}`,
-    min: Number(parts.hour) * 60 + Number(parts.minute)
-  };
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  }).format(d);
 }
 
-function sessaoHonesta(iso, market = 'BR') {
-  const p = partesBr(iso);
-  if (!p) return 'Referência recente';
-  const mkt = String(market || 'BR').toUpperCase();
-  if (mkt === 'CRYPTO') return `${p.dataBr} às ${p.horaBr} (Mercado Cripto 24/7)`;
-  const fds = p.wk === 'Sat' || p.wk === 'Sun';
-  const abre = mkt === 'US' ? 630 : 600;   // 10:30 US / 10:00 B3
-  const fecha = mkt === 'US' ? 1020 : 1075; // 17:00 US / 17:55 B3
-  if (!fds && p.min >= abre && p.min <= fecha) {
-    return `${p.dataBr} às ${p.horaBr} (durante o pregão · Brasília)`;
+/** Trava anti-alucinação: bloqueia a resposta da IA se inventar qualquer ticker B3 que não exista no JSON real. */
+function contemTickerInventado(html, payload) {
+  const permitidos = new Set();
+  const add = v => {
+    const s = String(v || '').toUpperCase().trim();
+    if (s) permitidos.add(s);
+  };
+  add(payload.ticker);
+  add(payload.codCompra);
+  add(payload.codVenda);
+  for (const arr of [payload.entradas, payload.saidas, payload.posicoes]) {
+    if (!Array.isArray(arr)) continue;
+    for (const x of arr) add(typeof x === 'string' ? x : x?.ticker);
   }
-  return `Sinal gerado após o fechamento (${p.dataBr}) · gatilho válido para abertura do próximo pregão`;
+  const encontrados = String(html || '').match(/\b[A-Z]{4}\d{1,2}\b/g) || [];
+  for (const tk of encontrados) {
+    if (!permitidos.has(tk)) return tk;
+  }
+  return null;
+}
+
+function textoRebalanceamentoDeterministico(p) {
+  const dt = fmtDataBr(p.data || p.criadaEm);
+  const ent = Array.isArray(p.entradas) ? p.entradas : [];
+  const sai = Array.isArray(p.saidas) ? p.saidas : [];
+  const linhas = [
+    `<b>📊 Rebalanceamento · ${escHtml(p.carteira || 'Carteira Quant')} (${escHtml(p.mesRef || '')})</b>`,
+    `<i>Executado em ${escHtml(dt)} (horário de Brasília)</i>`,
+    ''
+  ];
+  if (p.regime) {
+    linhas.push(`<b>Regime de mercado:</b> ${escHtml(p.regime)}${p.pctAcimaMM200 != null ? ` (${escHtml(p.pctAcimaMM200)}% dos ativos acima da MM200)` : ''}.`);
+  }
+  if (p.retornoPct != null) {
+    const n = Number(p.retornoPct);
+    linhas.push(`<b>Retorno acumulado da carteira:</b> ${n >= 0 ? '+' : ''}${escHtml(n.toFixed(2).replace('.', ','))}%`);
+  }
+  linhas.push('');
+  if (ent.length) {
+    linhas.push(`<b>🟢 Entraram na carteira (${ent.length}):</b>`);
+    for (const x of ent) {
+      if (typeof x === 'string') {
+        linhas.push(`• <b>${escHtml(x)}</b>`);
+      } else {
+        linhas.push(`• <b>${escHtml(x.ticker)}</b>${x.saude5 != null ? ` (Saúde ${escHtml(x.saude5)}/5)` : ''}: ${escHtml(x.motivo || 'Selecionada pelos critérios quantitativos da régua mensal.')}`);
+      }
+    }
+    linhas.push('');
+  }
+  if (sai.length) {
+    linhas.push(`<b>🔴 Saíram da carteira (${sai.length}):</b>`);
+    for (const x of sai) {
+      if (typeof x === 'string') {
+        linhas.push(`• <b>${escHtml(x)}</b> — substituída na regra de histerese mensal por perda relativa de score.`);
+      } else {
+        linhas.push(`• <b>${escHtml(x.ticker)}</b>: ${escHtml(x.motivo || 'Substituída na regra de histerese mensal.')}`);
+      }
+    }
+    linhas.push('');
+  }
+  if (!ent.length && !sai.length) {
+    linhas.push('<b>Posições mantidas:</b> nenhuma troca necessária neste ciclo (regra de histerese preservando a carteira atual).');
+    linhas.push('');
+  }
+  if (Array.isArray(p.posicoes) && p.posicoes.length) {
+    linhas.push(`<b>Carteira vigente (${p.posicoes.length} ativos):</b> ${escHtml(p.posicoes.map(x => x.ticker).join(', '))}.`);
+    linhas.push('');
+  }
+  linhas.push('<i>Ambiente simulado · Acompanhamento Quant · Diário de Trader</i>');
+  return linhas.join('\n');
 }
 
 function textoFallback(tipo, p) {
-  const sessao = sessaoHonesta(p.criadaEm || p.data, p.market);
+  if (tipo === 'rebalanceamento') return textoRebalanceamentoDeterministico(p);
+  const dtEnt = fmtDataBr(p.criadaEm || p.data);
   const cur = p.market === 'US' || p.market === 'CRYPTO' ? 'US$' : 'R$';
   const tec = p.tecnico || {};
+  const mktTag = p.market === 'US' ? 'Ações EUA' : p.market === 'CRYPTO' ? 'Cripto 24/7' : 'B3';
+
+  if (tipo === 'observacao') {
+    return [
+      `<b>👀 Lista de Observação · ${mktTag} · ${escHtml(p.ticker)}</b>`,
+      `<i>Atualizado em ${escHtml(dtEnt)} · Aguardando rompimento no pregão</i>`,
+      '',
+      `• <b>Preço atual:</b> ${cur} ${escHtml(p.precoAtual)} · <b>Gatilho de rompimento:</b> ${cur} ${escHtml(p.rompimento)}${p.distRompPct != null ? ` (+${escHtml(p.distRompPct)}%)` : ''}`,
+      `• <b>Plano se romper:</b> Stop técnico em ${cur} ${escHtml(p.stop)} · Alvo 1 em ${cur} ${escHtml(p.alvo1)} · Alvo 2 em ${cur} ${escHtml(p.alvo2)}${p.rr ? ` (R/R ${escHtml(p.rr)}x)` : ''}`,
+      '',
+      `<b>Por que está no radar:</b> ${escHtml(p.explicacao || 'Ativo em tendência primária de alta se aproximando da resistência de 20 pregões.')}`,
+      tec.sup20 && tec.res20 ? `• <b>Estrutura 1D:</b> suporte em ${cur} ${escHtml(tec.sup20)}, resistência em ${cur} ${escHtml(tec.res20)}${tec.mm20 ? `, MM20 em ${cur} ${escHtml(tec.mm20)}` : ''}.` : '',
+      '',
+      '<i>Observação técnica (não é entrada ativa ainda) · Diário de Trader</i>'
+    ].filter(Boolean).join('\n');
+  }
+
   if (tipo === 'entrada' && p.categoria === 'opcoes') {
     return [
       `<b>📌 Nova Operação Simulada · Opções · ${escHtml(p.ticker)}</b>`,
-      `<i>${escHtml(sessao)}</i>`,
+      `<i>Entrada registrada em ${escHtml(dtEnt)} (horário de Brasília)</i>`,
       '',
       `<b>Estrutura:</b> ${escHtml(p.estrutura || 'Trava Vertical (Risco Definido)')} · Venc. <b>${escHtml(p.vencimento || '—')}</b>`,
       p.codCompra && p.codVenda
@@ -55,92 +124,79 @@ function textoFallback(tipo, p) {
       `• <b>Breakeven:</b> ${cur} ${escHtml(p.breakeven)}${p.ivCompra ? ` · <b>IV:</b> ${escHtml(p.ivCompra)}%` : ''}`,
       '',
       `<b>Leitura Técnica &amp; Tese:</b> ${escHtml(p.explicacao || p.tese || 'Confluência quantitativa com risco máximo travado na montagem.')}`,
-      tec.sup20 && tec.res20 ? `• <b>Referências no gráfico diário:</b> suporte recente em ${cur} ${escHtml(tec.sup20)} e resistência em ${cur} ${escHtml(tec.res20)}${tec.mm20 ? ` · MM20 em ${cur} ${escHtml(tec.mm20)}` : ''}.` : '',
+      tec.sup20 && tec.res20 ? `• <b>Referências no gráfico 1D:</b> suporte recente em ${cur} ${escHtml(tec.sup20)} e resistência em ${cur} ${escHtml(tec.res20)}${tec.mm20 ? ` · MM20 em ${cur} ${escHtml(tec.mm20)}` : ''}.` : '',
       p.regime ? `<i>Regime de mercado: ${escHtml(p.regime)}</i>` : '',
       '',
       '<i>Ambiente simulado · Acompanhamento Quant · Diário de Trader</i>'
     ].filter(Boolean).join('\n');
   }
+
   if (tipo === 'entrada') {
-    const mktTag = p.market === 'US' ? 'Ações EUA' : p.market === 'CRYPTO' ? 'Cripto 24/7' : 'B3';
     return [
       `<b>📈 Nova Operação Simulada · Swing Trade (${mktTag}) · ${escHtml(p.ticker)}</b>`,
-      `<i>${escHtml(sessao)}</i>`,
+      `<i>Entrada executada em ${escHtml(dtEnt)} (horário de Brasília)</i>`,
       '',
-      `• <b>Entrada de referência:</b> ${cur} ${escHtml(p.entrada)}`,
+      `• <b>Entrada:</b> ${cur} ${escHtml(p.entrada)}`,
       `• <b>Stop técnico:</b> ${cur} ${escHtml(p.stop)}${tec.distStopPct ? ` (-${escHtml(tec.distStopPct)}%${tec.stopEmAtrs ? ` · ${escHtml(tec.stopEmAtrs)}× ATR14` : ''})` : ''}`,
       `• <b>Alvo 1 (parcial):</b> ${cur} ${escHtml(p.alvo1)}${tec.distAlvo1Pct ? ` (+${escHtml(tec.distAlvo1Pct)}%)` : ''} · <b>Alvo 2 (final):</b> ${cur} ${escHtml(p.alvo2)}${tec.distAlvo2Pct ? ` (+${escHtml(tec.distAlvo2Pct)}%)` : ''} · <b>R/R:</b> ${escHtml(p.rr)}x`,
       '',
-      `<b>Leitura Técnica:</b> ${escHtml(p.explicacao || 'Tendência primária de alta alinhada com momentum comprador.')}`,
-      tec.sup20 && tec.res20 ? `• <b>Estrutura do gráfico (1D):</b> suporte de 20 pregões em ${cur} ${escHtml(tec.sup20)}, resistência em ${cur} ${escHtml(tec.res20)}${tec.mm20 ? `, MM20 em ${cur} ${escHtml(tec.mm20)}` : ''}${tec.volRel ? ` e volume ${escHtml(tec.volRel)}x a média` : ''}.` : '',
-      `• <b>Gestão:</b> realização parcial no Alvo 1 trazendo o stop para o ponto de entrada; invalidação imediata caso perca o stop técnico em ${cur} ${escHtml(p.stop)}.`,
+      `<b>Leitura Técnica (1D):</b> ${escHtml(p.explicacao || 'Tendência primária de alta alinhada com momentum comprador.')}`,
+      tec.sup20 && tec.res20 ? `• <b>Estrutura do gráfico:</b> suporte de 20 pregões em ${cur} ${escHtml(tec.sup20)}, resistência em ${cur} ${escHtml(tec.res20)}${tec.mm20 ? `, MM20 em ${cur} ${escHtml(tec.mm20)}` : ''}${tec.volRel ? ` e volume ${escHtml(tec.volRel)}x a média` : ''}.` : '',
+      `• <b>Gestão:</b> realização parcial no Alvo 1 trazendo o stop para o ponto de entrada; invalidação imediata se perder ${cur} ${escHtml(p.stop)}.`,
       '',
       '<i>Ambiente simulado · Acompanhamento Quant · Diário de Trader</i>'
     ].filter(Boolean).join('\n');
   }
-  if (tipo === 'saida') {
-    const ok = Number(p.resultadoR ?? p.retornoPct ?? 0) >= 0;
-    const sEnt = sessaoHonesta(p.criadaEm, p.market);
-    const sSai = sessaoHonesta(p.encerradaEm, p.market);
-    return [
-      `<b>${ok ? '✅' : '🛑'} Encerramento Simulado · ${escHtml(p.categoria === 'opcoes' ? 'Opções' : 'Swing Trade')} · ${escHtml(p.ticker)}</b>`,
-      `<i>Entrada: ${escHtml(sEnt)}</i>`,
-      `<i>Saída: ${escHtml(sSai)}${p.duracaoDias != null ? ` · Duração: ${escHtml(p.duracaoDias)}d` : ''}</i>`,
-      '',
-      `• <b>Motivo:</b> ${escHtml(p.motivo || 'Encerramento')}`,
-      p.entrada != null && p.saida != null ? `• <b>Preços:</b> ${cur} ${escHtml(p.entrada)} → ${cur} ${escHtml(p.saida)}` : '',
-      `• <b>Resultado:</b> ${p.resultadoR != null ? `${Number(p.resultadoR) >= 0 ? '+' : ''}${escHtml(p.resultadoR)}R` : ''}${p.retornoPct != null ? ` (${Number(p.retornoPct) >= 0 ? '+' : ''}${escHtml(p.retornoPct)}%)` : ''}`,
-      '',
-      ok
-        ? '<b>Leitura do encerramento:</b> O ativo respeitou a estrutura de tendência e entregou a assimetria planejada sem comprometer o risco.'
-        : '<b>Autópsia — o que pode ter dado errado:</b> O ativo perdeu tração compradora ou sofreu pressão do fluxo/regime macro contra a tese, perdendo o nível técnico de proteção. O stop cumpriu o papel de travar o prejuízo e preservar o capital.',
-      '',
-      '<i>Ambiente simulado · Acompanhamento Quant · Diário de Trader</i>'
-    ].filter(Boolean).join('\n');
-  }
+
+  const ok = Number(p.resultadoR ?? p.retornoPct ?? 0) >= 0;
+  const dtSai = fmtDataBr(p.encerradaEm);
   return [
-    `<b>📊 Rebalanceamento · ${escHtml(p.carteira || 'Carteira Quant')} (${escHtml(p.mesRef || '')})</b>`,
-    `<i>${escHtml(sessao)}</i>`,
-    p.regime ? `• <b>Regime atual:</b> ${escHtml(p.regime)}` : '',
-    p.entradas?.length ? `• <b>Entraram (${p.entradas.length}):</b> ${escHtml(p.entradas.map(x => typeof x === 'string' ? x : x.ticker).join(', '))}` : '• <b>Entradas:</b> Carteira mantida por histerese (sem trocas desnecessárias).',
-    p.saidas?.length ? `• <b>Saíram (${p.saidas.length}):</b> ${escHtml(p.saidas.map(x => typeof x === 'string' ? x : x.ticker).join(', '))}` : '',
-    p.retornoPct != null ? `• <b>Retorno acumulado:</b> ${Number(p.retornoPct) >= 0 ? '+' : ''}${escHtml(p.retornoPct)}%` : '',
+    `<b>${ok ? '✅' : '🛑'} Encerramento Simulado · ${escHtml(p.categoria === 'opcoes' ? 'Opções' : 'Swing Trade')} · ${escHtml(p.ticker)}</b>`,
+    `<i>Entrada: ${escHtml(dtEnt)} → Saída: ${escHtml(dtSai)}${p.duracaoDias != null ? ` (${escHtml(p.duracaoDias)}d)` : ''}</i>`,
+    '',
+    `• <b>Motivo:</b> ${escHtml(p.motivo || 'Encerramento')}`,
+    p.entrada != null && p.saida != null ? `• <b>Preços:</b> ${cur} ${escHtml(p.entrada)} → ${cur} ${escHtml(p.saida)}` : '',
+    `• <b>Resultado:</b> ${p.resultadoR != null ? `${Number(p.resultadoR) >= 0 ? '+' : ''}${escHtml(p.resultadoR)}R` : ''}${p.retornoPct != null ? ` (${Number(p.retornoPct) >= 0 ? '+' : ''}${escHtml(p.retornoPct)}%)` : ''}`,
+    '',
+    ok
+      ? '<b>Leitura do encerramento:</b> O ativo respeitou a estrutura de tendência e entregou a assimetria planejada.'
+      : '<b>Autópsia — o que pode ter dado errado:</b> O ativo perdeu tração compradora ou sofreu pressão do fluxo/regime contra a tese, perdendo o nível técnico de proteção. O stop cumpriu o papel de travar o prejuízo e proteger o capital.',
     '',
     '<i>Ambiente simulado · Acompanhamento Quant · Diário de Trader</i>'
   ].filter(Boolean).join('\n');
 }
 
 async function redigirNotaIA(env, tipo, payload) {
+  // Rebalanceamento usa SEMPRE texto determinístico para garantir 0% de alucinação de tickers/preços
+  if (tipo === 'rebalanceamento') return textoRebalanceamentoDeterministico(payload);
   if (!env.AI || typeof env.AI.run !== 'function') return null;
-  const sessaoEnt = sessaoHonesta(payload.criadaEm || payload.data, payload.market);
-  const sessaoSai = payload.encerradaEm ? sessaoHonesta(payload.encerradaEm, payload.market) : '';
+
   const sistema = [
     'Você é um Analista Técnico Sênior (CNPI-T) e Gestor Quantitativo escrevendo uma nota de operação para clientes no Telegram.',
-    'Seu texto precisa ter profundidade técnica REAL, explicando a estrutura do gráfico e o porquê de cada nível — NUNCA escreva frases rasas ou genéricas como "está em uma boa situação", "vamos monitorar e ajustar se necessário" ou "ótima oportunidade".',
-    'REGRAS OBRIGATÓRIAS:',
-    '1. Use APENAS números, datas, strikes, códigos, suportes, resistências, ATR, MM20, MM200, RSI e volumes presentes no JSON. NUNCA invente nenhum número.',
-    '2. HORÁRIO HONESTO: use EXATAMENTE o texto de sessão fornecido ("Sessão da entrada"). Se o mercado estiver fechado, deixe claro que é um sinal pós-fechamento para o próximo pregão — NUNCA diga que entrou na bolsa às 22h ou de madrugada.',
-    '3. Se for ENTRADA (Swing Trade ou Opções): estruture em blocos curtos e claros:',
-    '   - Título em negrito com ativo, mercado e modalidade + linha em itálico com a sessão/data.',
-    '   - <b>Leitura Técnica do Gráfico (1D):</b> explique a tendência (posição vs MM200 e MM20), o momentum/RSI, o volume relativo (se veio no JSON), onde está o suporte recente (sup20) que protege a operação e onde está a resistência (res20).',
-    '   - <b>Por que o Stop e os Alvos estão aí:</b> justifique o stop pela distância em % e em múltiplos de ATR(14) abaixo do suporte (evitando violino) e o plano de gestão (realização parcial no Alvo 1 + condução até Alvo 2). Se for Opções/Trava, explique claramente que é risco definido, os contratos/strikes, débito, breakeven e payoff.',
-    '   - <b>Filtro Fundamentalista &amp; Regime:</b> conecte Saúde/5 e o regime atual de mercado (ex.: se defensivo, destaque por que esse ativo se sobressai e exige disciplina de mão).',
-    '4. Se for SAÍDA: traga datas exatas, duração, resultado em % e R. Se foi STOP/PREJUÍZO, faça uma autópsia técnica honesta e específica do que pode ter falhado (perda de suporte, mudança de regime, ruído, theta/IV na trava) e reforce a proteção de capital.',
-    '5. Se for REBALANCEAMENTO: explique o regime do mês, por que cada ativo novo entrou e por que os antigos saíram.',
-    '6. Use apenas Telegram HTML simples (<b>, <i>, <code> e quebras de linha). NUNCA use Markdown (** ou #). Entre 750 e 1.900 caracteres.',
-    '7. Termine sempre com: <i>Ambiente simulado · Acompanhamento Quant · Diário de Trader</i>.'
+    'Escreva em português impecável, fluido, técnico e natural — NUNCA use frases rasas como "está em uma boa situação", "vamos monitorar e ajustar se necessário".',
+    'REGRAS INEGOCIÁVEIS:',
+    '1. ZERO INVENÇÃO: cite APENAS tickers, preços, datas, suportes, resistências, ATR, MM20, MM200, RSI e volumes presentes no JSON. Jamais mencione outro ativo que não esteja no JSON.',
+    '2. Se for OBSERVAÇÃO (radar de rompimento): deixe 100% claro que NÃO é entrada ativa ainda — explique o ponto exato de rompimento a observar durante o pregão, a estrutura técnica no gráfico diário e o plano de stop/alvos caso rompa.',
+    '3. Se for ENTRADA (Swing Trade ou Opções): estruture em blocos claros:',
+    '   - Título em negrito + linha em itálico com a data/hora exata da entrada.',
+    '   - <b>Leitura Técnica do Gráfico (1D):</b> posição vs MM200 e MM20, momentum/RSI, volume relativo (se presente), suporte recente (sup20) e resistência (res20).',
+    '   - <b>Por que o Stop e os Alvos estão aí:</b> justifique o stop pela distância em % e em múltiplos de ATR(14) abaixo do suporte e o plano de parcial no Alvo 1 + condução até Alvo 2. Se for Opções/Trava, deixe claro que é risco definido, contratos/strikes, débito, breakeven e payoff.',
+    '   - <b>Filtro Fundamentalista &amp; Regime:</b> conecte Saúde/5 e o regime atual de mercado.',
+    '4. Se for SAÍDA: traga datas exatas, duração, resultado em % e R. Se foi STOP/PREJUÍZO, faça uma autópsia técnica honesta do que pode ter falhado.',
+    '5. Formatação: use apenas Telegram HTML simples (<b>, <i>, <code>). NUNCA use Markdown (** ou #). Entre 750 e 1.850 caracteres.',
+    '6. Termine com: <i>Ambiente simulado · Acompanhamento Quant · Diário de Trader</i>.'
   ].join('\n');
 
   const pedido = [
     `Tipo do evento: ${tipo}`,
-    `Sessão da entrada: ${sessaoEnt}`,
-    sessaoSai ? `Sessão da saída: ${sessaoSai}` : '',
+    `Data/hora formatada (Brasília): ${fmtDataBr(payload.criadaEm || payload.data)}`,
+    payload.encerradaEm ? `Data/hora de saída: ${fmtDataBr(payload.encerradaEm)}` : '',
     `Dados exatos (JSON):\n${JSON.stringify(payload).slice(0, 3400)}`
   ].filter(Boolean).join('\n');
 
   try {
     const out = await Promise.race([
-      env.AI.run(MODELO, { messages: [{ role: 'system', content: sistema }, { role: 'user', content: pedido }], max_tokens: 900, temperature: 0.25 }),
+      env.AI.run(MODELO, { messages: [{ role: 'system', content: sistema }, { role: 'user', content: pedido }], max_tokens: 900, temperature: 0.2 }),
       new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 15000))
     ]);
     let txt = typeof out === 'string' ? out : (out?.response || out?.result?.response || out?.choices?.[0]?.message?.content || '');
@@ -150,6 +206,8 @@ async function redigirNotaIA(env, tipo, payload) {
       .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
       .replace(/<(?!\/?(?:b|i|code)\b)[^>]+>/gi, '')
       .slice(0, 3900);
+    // Trava anti-alucinação: se inventou qualquer ticker fora do payload, descarta e usa fallback determinístico
+    if (contemTickerInventado(txt, payload)) return null;
     return txt;
   } catch {
     return null;
@@ -246,7 +304,6 @@ export async function telegramRotaV1263(req, env, E) {
   };
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
-  // GET /v1/telegram/candles?tk=ASAI3&mkt=BR — candles diários reais via edge cache (zero egress Supabase)
   if (path === '/v1/telegram/candles' && req.method === 'GET') {
     const tk = u.searchParams.get('tk') || '';
     const mkt = u.searchParams.get('mkt') || 'BR';
@@ -295,20 +352,20 @@ export async function telegramRotaV1263(req, env, E) {
       return E({ ok: true, msgId, id }, req, env, 200, 'no-store');
     }
 
-    const tipo = ['entrada', 'saida', 'rebalanceamento'].includes(body?.tipo) ? body.tipo : 'entrada';
+    const tipo = ['entrada', 'saida', 'rebalanceamento', 'observacao'].includes(body?.tipo) ? body.tipo : 'entrada';
     const payload = body?.payload && typeof body.payload === 'object' ? body.payload : {};
     const html = (await redigirNotaIA(env, tipo, payload)) || textoFallback(tipo, payload);
 
     let photoMsgId = null;
     if (path === '/v1/telegram/foto' && body?.pngBase64 && String(body.pngBase64).length < 4_000_000) {
       const fname = String(body?.filename || `grafico-${payload.ticker || 'ativo'}.png`).replace(/[^a-zA-Z0-9._-]/g, '_');
-      const shortCap = String(body?.caption || `<b>📊 ${escHtml(payload.ticker || '')} · ${escHtml(payload.categoria === 'opcoes' ? 'Opções' : 'Swing Trade')}</b>`).slice(0, 950);
+      const shortCap = String(body?.caption || `<b>📊 ${escHtml(payload.ticker || '')}</b>`).slice(0, 950);
       photoMsgId = await enviarFotoTelegram(token, chatId, fname, shortCap, String(body.pngBase64));
     }
 
     const msgId = await enviarMensagemTelegram(token, chatId, html);
     if (kvKey && env.NEWS_CACHE) await env.NEWS_CACHE.put(kvKey, JSON.stringify({ em: new Date().toISOString(), tipo, msgId, photoMsgId }), { expirationTtl: KV_TTL }).catch(() => {});
-    return E({ ok: true, msgId, photoMsgId, id, ia: true }, req, env, 200, 'no-store');
+    return E({ ok: true, msgId, photoMsgId, id }, req, env, 200, 'no-store');
   } catch (err) {
     return E({ ok: false, erro: String(err?.message || err).slice(0, 180) }, req, env, 502, 'no-store');
   }
