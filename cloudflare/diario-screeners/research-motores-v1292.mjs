@@ -152,7 +152,8 @@ export function excecaoRegime({ regime, motor, direcao, saude5, mm200DistPct, pr
   return {
     aberta: true,
     regime: txt(regime?.rotulo, 40) || 'Defensivo (Proteção)',
-    criterios: { saude5: s, saude_minima: SAUDE_MIN_EXCECAO, saude_ok: saudeOk, mm200_dist_pct: dist, tendencia_ok: tendOk },
+    // v1295: dado ausente sai do JSON (o schema só aceita número); a justificativa já diz "sem dado".
+    criterios: semNulos({ saude5: s, saude_minima: SAUDE_MIN_EXCECAO, saude_ok: saudeOk, mm200_dist_pct: dist, tendencia_ok: tendOk }),
     criterios_atendidos: ok,
     mao_sugerida_pct_do_risco_padrao: ok ? 50 : 25,
     justificativa
