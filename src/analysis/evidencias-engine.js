@@ -680,6 +680,76 @@ function reacaoEvento({candles,ocorrencias,base=20,minBase=5}={}){
   sobe:evs.filter(e=>e.movPct>0).length,movAbsMedPct:median(evs.map(e=>Math.abs(e.movPct))),
   amplitudeMed:median(evs.map(e=>e.amplitude)),desde:evs[0].em,amostraPequena:evs.length<8};
 }
+/* v1276 — Execução institucional (código calcula; a tela só mostra).
+ * excursaoTrade: MAE/MFE em R dentro do trade (candles de 1 min) e quanto o preço andou a favor depois da saída.
+ * edgeReamostrado: faixa de 95% da expectativa por reamostragem (bootstrap determinístico) e veredito.
+ * custoErros: soma em R e R$ das operações fora do plano × dentro do plano, por tipo de erro. */
+function excursaoTrade({candles,side,entry,stop,exit,t0,t1,fimDia,dur=60}={}){
+ const e=+entry,st=+stop,x=+exit,risco=Math.abs(e-st);
+ if(!(risco>0))return {valido:false,motivo:'Trade sem stop: não há R para medir.'};
+ if(!(e>0)||!(x>0)||!(t1>=t0))return {valido:false,motivo:'Trade sem preço ou horário de saída.'};
+ const L=(candles||[]).filter(c=>Array.isArray(c)&&[2,3].every(k=>isFinite(+c[k])));
+ const dir=side==='V'?-1:1;
+ const dentro=L.filter(c=>c[0]+dur>t0&&c[0]<=t1);
+ if(!dentro.length)return {valido:false,motivo:'Sem candles de 1 min no horário do trade.'};
+ let mae=0,mfe=0;
+ for(const c of dentro){const fav=dir>0?c[2]-e:e-c[3],adv=dir>0?e-c[3]:c[2]-e;if(fav>mfe)mfe=fav;if(adv>mae)mae=adv}
+ const resR=(x-e)*dir/risco;
+ let aposR=null;
+ const depois=L.filter(c=>c[0]>t1&&(!fimDia||c[0]<=fimDia));
+ if(depois.length){let m=-Infinity;for(const c of depois){const fav=dir>0?c[2]-e:e-c[3];if(fav>m)m=fav}aposR=m/risco}
+ return {valido:true,maeR:mae/risco,mfeR:mfe/risco,resR,deixouR:Math.max(0,mfe/risco-Math.max(resR,0)),aposR,candles:dentro.length};
+}
+function prng(seed){let a=seed>>>0||1;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296}}
+function edgeReamostrado(rs,{iter=2000,seed=7,minN=20}={}){
+ const R=(rs||[]).map(Number).filter(Number.isFinite),n=R.length;
+ if(n<5)return {valido:false,n,motivo:'Menos de 5 trades com R.'};
+ const rnd=prng(seed+n),med=[];
+ for(let k=0;k<iter;k++){let sm=0;for(let i=0;i<n;i++)sm+=R[Math.floor(rnd()*n)];med.push(sm/n)}
+ med.sort((a,b)=>a-b);
+ const q=p=>med[Math.min(med.length-1,Math.max(0,Math.round(p*(med.length-1))))];
+ const ic=[q(.025),q(.975)],media=R.reduce((a,b)=>a+b,0)/n,probPos=med.filter(v=>v>0).length/med.length;
+ const veredito=n<minN?'amostra pequena':ic[0]>0?'edge comprovado':ic[1]<0?'edge negativo':'inconclusivo';
+ return {valido:true,n,media,ic,probPos,veredito,iter};
+}
+function custoErros(rows){
+ const L=(rows||[]).filter(r=>r&&Number.isFinite(+r.r));
+ if(!L.length)return {valido:false,motivo:'Sem trades com R.'};
+ const ehErro=r=>r.rules==='n'||(r.err&&!/^nenhum$/i.test(String(r.err).trim()));
+ const soma=(A,k)=>A.reduce((a,r)=>a+(Number.isFinite(+r[k])?+r[k]:0),0);
+ const erro=L.filter(ehErro),plano=L.filter(r=>!ehErro(r)),tipos={};
+ erro.forEach(r=>{const k=String(r.err&&!/^nenhum$/i.test(r.err)?r.err:'Regra não seguida').slice(0,60);(tipos[k]??(tipos[k]={tipo:k,n:0,r:0,pl:0}));tipos[k].n++;tipos[k].r+=+r.r;tipos[k].pl+=Number.isFinite(+r.pl)?+r.pl:0});
+ return {valido:true,n:L.length,
+  erro:{n:erro.length,r:soma(erro,'r'),pl:soma(erro,'pl'),media:erro.length?soma(erro,'r')/erro.length:null},
+  plano:{n:plano.length,r:soma(plano,'r'),pl:soma(plano,'pl'),media:plano.length?soma(plano,'r')/plano.length:null},
+  tipos:Object.values(tipos).sort((a,b)=>a.r-b.r),amostraPequena:erro.length<5||plano.length<5};
+}
+function resumoExcursao(lista){
+ const L=(lista||[]).filter(x=>x&&x.valido);
+ if(L.length<3)return {valido:false,n:L.length,motivo:'Menos de 3 trades medidos.'};
+ const ganh=L.filter(x=>x.resR>0),perd=L.filter(x=>x.resR<=-0.8);
+ const voltou=perd.filter(x=>x.aposR!=null&&x.aposR>=1);
+ const maeG=ganh.map(x=>x.maeR).sort((a,b)=>a-b),p90=maeG.length?maeG[Math.min(maeG.length-1,Math.floor(.9*(maeG.length-1)+.5))]:null;
+ return {valido:true,n:L.length,
+  ganhadores:ganh.length,maeGanhP90:p90,mfeGanhMed:ganh.length?median(ganh.map(x=>x.mfeR)):null,
+  resGanhMed:ganh.length?median(ganh.map(x=>x.resR)):null,deixouMed:ganh.length?median(ganh.map(x=>x.deixouR)):null,
+  estopados:perd.length,voltaram:voltou.length,amostraPequena:L.length<20};
+}
+/* v1276 — Orçamento de risco em camadas (dia, semana, mês), no modelo de mesa proprietária.
+ * Consumo = perda acumulada ÷ limite. Mão sugerida: 100%; 50% quando o mês consumiu metade (corte);
+ * 0% quando a semana ou o mês estourou. Cor da barra: verde ≤ 50%, âmbar 51–80%, vermelho > 80%. */
+function orcamentoRisco({plDia=0,plSem=0,plMes=0,limDia=0,limSem=0,limMes=0,corte=50}={}){
+ const cam=(nome,pl,lim)=>{if(!(lim>0))return {nome,lim:null,pl,consumoPct:null,cor:null,resta:null};
+  const perda=Math.max(0,-pl),c=perda/lim*100;return {nome,lim,pl,consumoPct:c,cor:c<=50?'verde':c<=80?'ambar':'vermelho',resta:Math.max(0,lim-perda)}};
+ const dia=cam('dia',plDia,limDia),sem=cam('semana',plSem,limSem),mes=cam('mês',plMes,limMes);
+ let fator=1,motivo='Dentro do orçamento.';
+ if(mes.consumoPct!=null&&mes.consumoPct>=100){fator=0;motivo='Limite do mês atingido: pare até o próximo mês.'}
+ else if(sem.consumoPct!=null&&sem.consumoPct>=100){fator=0;motivo='Limite da semana atingido: pare até segunda-feira.'}
+ else if(dia.consumoPct!=null&&dia.consumoPct>=100){fator=0;motivo='Limite do dia atingido: pare por hoje.'}
+ else if(mes.consumoPct!=null&&mes.consumoPct>=corte){fator=0.5;motivo='O mês já consumiu '+Math.round(mes.consumoPct)+'% do limite: mão pela metade até recuperar.'}
+ const restos=[dia.resta,sem.resta,mes.resta].filter(v=>v!=null);
+ return {camadas:[dia,sem,mes],fator,motivo,disponivel:restos.length?Math.min(...restos):null};
+}
 const api=Object.freeze({
  VERSION:'v1084',mean,median,stdDev,percentileRank,sampleQuality,
  studyHistoricalEvents,analyzeVolumeEvidence,analyzeObvEvidence,analyzeRsiEvidence,
@@ -687,7 +757,7 @@ const api=Object.freeze({
  analyzeFundamentalEvidence,stressTestFundamental,analyzeFiiEvidence,analyzeEtfEvidence,
  stressTestPortfolio,analyzeMacroSurprise,analyzeOperationalEvidence,
  analyzeTechnicalAsset,buildEvidenceBrief,renderEvidenceHtml,getAssetMemory,
- PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao,analyzeConfluencia,renderConfluenciaHtml,SETOR_EUA,reacaoEvento
+ PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao,analyzeConfluencia,renderConfluenciaHtml,SETOR_EUA,reacaoEvento,excursaoTrade,edgeReamostrado,custoErros,resumoExcursao,orcamentoRisco
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.DiarioEvidenciasEngine=api;

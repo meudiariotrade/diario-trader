@@ -9464,3 +9464,41 @@ html:root:root:root body.mkt549.dt970-view-ag #app#app #agbox .ag-ev.ag-bal{back
 #agbox .ag-bal .ag-h{color:#FBBF24}
 @media (max-width:900px){html:root:root:root body #app#app #agbox button.ag-afb{min-height:32px!important}}
 html:root:root:root[data-v427-tema="claro"] body #app#app #agbox button.ag-afb{color:#92400E!important;background:#FEF3C7!important;border-color:rgba(202,138,4,.4)!important}
+
+/* v1276 — Qualidade de execução (Estatísticas › Risco): L2 dentro do contêiner, números tabulares. */
+.ex1276 .ex1276-card{display:grid;gap:10px;padding:12px;margin:0 0 10px;border-radius:12px;min-width:0}
+.ex1276 .ex1276-card>b{color:#E2E8F0;font-size:14px}
+.ex1276 .ex1276-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.ex1276 .ex1276-kv>div{display:grid;gap:2px;padding:8px 10px;border-radius:10px;background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.06));min-width:0}
+.ex1276 .ex1276-kv span{color:#94A3B8;font-size:12px}
+.ex1276 .ex1276-kv b{color:#FFFFFF;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ex1276 .ex1276-kv small{color:#64748B;font-size:12px;font-variant-numeric:tabular-nums}
+.ex1276 .ex1276-kv b.g,.ex1276 td.g{color:#10B981}
+.ex1276 .ex1276-kv b.r,.ex1276 td.r{color:#EF4444}
+.ex1276 .ex1276-t{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ex1276 .ex1276-t th{text-align:left;color:#64748B;font-weight:600;font-size:11px;text-transform:uppercase;padding:4px 6px;white-space:nowrap}
+.ex1276 .ex1276-t td{padding:6px;border-top:1px solid var(--lg-stroke-2,rgba(255,255,255,.06));white-space:nowrap}
+.ex1276 .ex1276-t td:not(:first-child),.ex1276 .ex1276-t th:not(:first-child){text-align:right}
+.ex1276 .ex1276-v{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+.ex1276 .ex1276-ok{background:rgba(16,185,129,.14);color:#10B981}
+.ex1276 .ex1276-neg{background:rgba(239,68,68,.14);color:#EF4444}
+.ex1276 .ex1276-inc{background:rgba(148,163,184,.14);color:#94A3B8}
+.ex1276 [data-ex1276-medir]{min-height:44px;justify-self:start}
+/* v1276 — Orçamento de risco em camadas (Meu dia) */
+.or1276{display:grid;gap:10px;margin-top:12px;min-width:0}
+.or1276>b{color:#E2E8F0;font-size:14px}
+.or1276-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.or1276-l{display:grid;gap:3px;padding:10px;border-radius:12px;background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.06));min-width:0}
+.or1276-l>span{color:#64748B;font-size:12px}
+.or1276-l>b,.or1276-l>small{font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.or1276-l>b{color:#FFFFFF;font-size:16px}
+.or1276-l>small{color:#94A3B8;font-size:11.5px;white-space:normal}
+.or1276-bar{height:6px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;margin-top:4px}
+.or1276-bar>i{display:block;height:100%;border-radius:999px}
+.or1276-m{margin:0;font-size:13px;font-variant-numeric:tabular-nums}
+.or1276-m.g b{color:#10B981}.or1276-m.a b{color:#F59E0B}.or1276-m.r b{color:#EF4444}
+.or1276-in{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.or1276-in label{display:grid;gap:4px;font-size:12px;color:#64748B;margin:0}
+.or1276-in input{min-height:44px;font-size:16px;font-variant-numeric:tabular-nums;text-align:right}
+.or1276-cfg>summary{min-height:40px;display:flex;align-items:center;cursor:pointer;color:#94A3B8;font-size:13px}
+.or1276-cfg[open]>summary{margin-bottom:6px}
