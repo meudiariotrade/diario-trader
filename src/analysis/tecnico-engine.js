@@ -656,8 +656,9 @@
   const sparkline=c.slice(-30).map(x=>round(x.c,2));
   const divergencia=divergenciaRsiObv(c,sw,o);
   const vp=volumeProfile(c,90,24);
+  const vwap=vwapInfo(c,dir);
   const quant=regimeVolZscore(c);
-  return {valid:true,dir,price:round(p),score,scoreDetail,stage,radars,sparkline,pillars,divergencia,vp,quant,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
+  return {valid:true,dir,price:round(p),score,scoreDetail,stage,radars,sparkline,pillars,divergencia,vp,vwap,quant,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
    timestamp:last.t,barCount:c.length,closedValidated:true,candleMode:opts.dropLastForming?'fechado_estrito':'fechado_referencia',
    metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),rs,mtf,poc:vp?.poc??null,vah:vp?.vah??null,val:vp?.val??null,zscore20:quant?.zscore20??null,volRatio:quant?.volRatio??null},
    fib,turn,structure:{dow,impulseCorrection,resumption:impulseCorrection.resumption,fractality:fractal},
@@ -682,6 +683,29 @@
   const resumo=(esticamento==='esticado_alta'?'Esticado (+'+zscore20+'σ — risco de pullback, evite perseguir)':esticamento==='esticado_baixa'?'Muito esticado na baixa ('+zscore20+'σ — risco de repique)':'Distância saudável da MM20 ('+(zscore20>=0?'+':'')+zscore20+'σ)')+
    ' · Volatilidade: '+(volRegime==='compressao'?'Compressão ('+volRatio+'x · ideal para rompimento)':volRegime==='extrema'?'Extrema ('+volRatio+'x · reduza a mão)':'Normal ('+volRatio+'x)');
   return {zscore20,esticamento,volRatio,volRegime,resumo};
+ }
+ /* v1298 — VWAP de 20 sessões e VWAP ancorada no último pivô da estrutura (ZigZag) contra a direção do setup:
+    compra ancora no último fundo, venda no último topo. Preço típico (máx+mín+fech)/3 × volume, só candles fechados. */
+ function vwapDe(sub){
+  let pv=0,v=0;
+  for(const b of sub){if(!(b.v>0))continue;pv+=((b.h+b.l+b.c)/3)*b.v;v+=b.v;}
+  return v>0?pv/v:null;
+ }
+ function vwapInfo(c,dir=1){
+  if(!Array.isArray(c)||c.length<20)return null;
+  const px=c.at(-1).c,w20=vwapDe(c.slice(-20));
+  if(!(w20>0))return null;
+  const piv=zigzag(c).filter(x=>x.d===(dir===-1?1:-1)&&x.i<c.length-1);
+  const a=piv.at(-1);
+  const wa=a?vwapDe(c.slice(a.i)):null;
+  const dist=v=>v>0?round((px/v-1)*100,2):null;
+  const ref=wa>0?wa:w20;
+  const posicao=px>=ref?'acima':'abaixo';
+  const pct=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2).replace('.',',')+'%';
+  const resumo='Preço '+(posicao==='acima'?'acima':'abaixo')+' da VWAP '+(wa>0?'ancorada no '+(a.d===-1?'último fundo':'último topo'):'de 20 sessões')+' ('+pct(dist(ref))+')'+
+   (wa>0?' · VWAP 20 sessões '+pct(dist(w20)):'');
+  return {vwap20:round(w20,2),distPct20:dist(w20),ancorada:wa>0?round(wa,2):null,distPctAncorada:dist(wa),
+   ancora:a?{t:a.t,preco:round(a.p,2),tipo:a.d===-1?'fundo':'topo',barras:c.length-a.i}:null,posicao,resumo};
  }
  /* v1236 — Volume Profile por faixa de preço (VPVR): POC (Point of Control) + Value Area 70% (VAL–VAH) sobre candles fechados. */
  function volumeProfile(c,lookback=90,bins=24){
@@ -801,5 +825,5 @@
   try{const bars=normalize(c);out.integridade=integridade(c,opts);out.zigzag=Object.fromEntries(Object.keys(ESCALAS).map(k=>[k,zigzagAdaptativo(bars,{escala:k})]))}catch(_){}
   return out;
  }
- return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore});
+ return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore});
 });
