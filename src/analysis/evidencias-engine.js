@@ -650,6 +650,36 @@ function renderCrossMarketHtml(x){
   '</div></details>';
 }
 
+/* v1272 — Reação medida a eventos de agenda. Para cada divulgação passada, pega o candle que contém o
+ * horário (ou o primeiro depois, se o mercado estava fechado) e compara a amplitude com a mediana da
+ * MESMA hora nos dias sem evento (até 20 dias anteriores). Sem olhar o futuro: a base usa só dias antes. */
+function reacaoEvento({candles,ocorrencias,base=20,minBase=5}={}){
+ const L=(candles||[]).filter(x=>Array.isArray(x)&&x.length>=5&&[1,2,3,4].every(k=>Number.isFinite(+x[k])&&+x[k]>0))
+  .map(x=>[+x[0]<1e12?+x[0]:Math.floor(+x[0]/1000),+x[1],+x[2],+x[3],+x[4]]).sort((a,b)=>a[0]-b[0]);
+ const occ=[...new Set((ocorrencias||[]).map(e=>Math.floor(Date.parse(e&&e.em||e)/1000)).filter(Number.isFinite))].sort((a,b)=>a-b);
+ if(L.length<50)return {valido:false,n:0,motivo:'Poucos candles de 1 h ('+L.length+').'};
+ if(!occ.length)return {valido:false,n:0,motivo:'Nenhuma divulgação anterior registrada ainda.'};
+ const difs=[];for(let i=1;i<L.length;i++){const d=L[i][0]-L[i-1][0];if(d>0)difs.push(d)}
+ const dur=median(difs)||3600,dia=t=>Math.floor(t/86400),hm=t=>t%86400;
+ const diasEvento=new Set(occ.map(dia));
+ const evs=[];
+ for(const ts of occ){
+  let i=L.findIndex(x=>x[0]<=ts&&ts<x[0]+dur);
+  const dentro=i>=0;
+  if(i<0){i=L.findIndex(x=>x[0]>ts&&x[0]-ts<=3*dur);}
+  if(i<0)continue;
+  const b=L[i],R=b[2]-b[3],h=hm(b[0]);
+  const ant=[];for(let j=i-1;j>=0&&ant.length<base;j--){const x=L[j];if(hm(x[0])===h&&!diasEvento.has(dia(x[0]))&&b[0]-x[0]<=45*86400)ant.push(x[2]-x[3])}
+  if(ant.length<minBase||!(R>0))continue;
+  const B=median(ant);if(!(B>0))continue;
+  evs.push({em:new Date(ts*1000).toISOString(),candle:new Date(b[0]*1000).toISOString(),dentro,amplitude:R,base:B,baseN:ant.length,razao:R/B,movPct:(b[4]/b[1]-1)*100});
+ }
+ if(!evs.length)return {valido:false,n:0,motivo:'Sem candle de 1 h com base comparável nas datas registradas.'};
+ const raz=evs.map(e=>e.razao);
+ return {valido:true,n:evs.length,eventos:evs,razaoMed:median(raz),acimaDe15:evs.filter(e=>e.razao>=1.5).length,
+  sobe:evs.filter(e=>e.movPct>0).length,movAbsMedPct:median(evs.map(e=>Math.abs(e.movPct))),
+  amplitudeMed:median(evs.map(e=>e.amplitude)),desde:evs[0].em,amostraPequena:evs.length<8};
+}
 const api=Object.freeze({
  VERSION:'v1084',mean,median,stdDev,percentileRank,sampleQuality,
  studyHistoricalEvents,analyzeVolumeEvidence,analyzeObvEvidence,analyzeRsiEvidence,
@@ -657,7 +687,7 @@ const api=Object.freeze({
  analyzeFundamentalEvidence,stressTestFundamental,analyzeFiiEvidence,analyzeEtfEvidence,
  stressTestPortfolio,analyzeMacroSurprise,analyzeOperationalEvidence,
  analyzeTechnicalAsset,buildEvidenceBrief,renderEvidenceHtml,getAssetMemory,
- PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao,analyzeConfluencia,renderConfluenciaHtml,SETOR_EUA
+ PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao,analyzeConfluencia,renderConfluenciaHtml,SETOR_EUA,reacaoEvento
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.DiarioEvidenciasEngine=api;

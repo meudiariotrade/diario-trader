@@ -21,6 +21,9 @@ const PRESETS=[
  ['USDBRL','DXY','Dólar × DXY'],['OURO','DXY','Ouro × DXY'],
  ['IBOV','BC:SELIC','Ibovespa × Selic'],['IBOV','BC:IPCA12','Ibovespa × IPCA 12 meses'],['IBOV','BC:IBCBR','Ibovespa × IBC-Br'],['USDBRL','BC:SELIC','Dólar × Selic']];
 const PER=[['1D','5m',1],['3D','15m',3],['5D','15m',5],['1M','60m',31],['3M','1d',92],['6M','1d',183],['YTD','1d',-1],['1A','1d',366],['2A','1d',731],['Máx','1d',99999]];
+/* v1272: o botão diz o período mostrado e o tamanho do candle. "1D" virou "Hoje" porque era lido como "gráfico diário". */
+const PER_NOME={'1D':'Hoje (pregão atual)','3D':'3 dias','5D':'5 dias','1M':'1 mês','3M':'3 meses','6M':'6 meses','YTD':'No ano','1A':'1 ano','2A':'2 anos','Máx':'Todo o histórico'};
+const PER_TIT=(p,iv)=>(PER_NOME[p]||p)+' · candles de '+(iv==='1d'?'1 dia':iv==='60m'?'1 hora':iv.replace('m',' min'));
 const def={a:'IBOV',b:'',per:'1A',freq:'D',mode:'single',style:'line',ma:[],ev:false,table:false};
 let st=(()=>{try{const o=Object.assign({},def,JSON.parse(localStorage.getItem(KEY)||'{}'));if(!['line','candles'].includes(o.style))o.style='line';try{if(!localStorage.getItem('gp-ev-v1135')){o.ev=false;localStorage.setItem('gp-ev-v1135','1')}}catch(_){}return o}catch(e){return {...def}}})();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
@@ -151,6 +154,10 @@ const VIEWS_KEY='diario-gp-enquadramentos-v531';
 let savedViews={};
 try { const v=JSON.parse(localStorage.getItem(VIEWS_KEY)||'{}'); if(v&&typeof v==='object'&&!Array.isArray(v)) savedViews=v; } catch(_){}
 const gpKey=()=>[st.a,st.b||'',st.per,st.freq,st.mode,ivOf()].join('|');
+/* v1272: o zoom salvo vale por 30 minutos (reabrir logo em seguida mantém o enquadramento). Antes um zoom
+ * antigo reabria para sempre e o "1A" mostrava só ~4 meses. Escolher um período sempre mostra o período inteiro. */
+const ZOOM_VALE_MS=30*60e3;
+function periodoEscolhido(){try{delete savedViews[gpKey()];viewWrite()}catch(_){}gpView.key=''}
 function viewWrite(){
   try {
     const entries=Object.entries(savedViews).sort((a,b)=>(b[1]?.savedAt||0)-(a[1]?.savedAt||0)).slice(0,25);
@@ -164,7 +171,7 @@ function viewStore(){
   viewWrite();
 }
 function viewRestore(key){
-  const v=savedViews[key];if(!v||typeof v!=='object')return false;
+  const v=savedViews[key];if(!v||typeof v!=='object'||!(v.savedAt>=Date.now()-ZOOM_VALE_MS))return false;
   gpView.count=Number(v.count)||gpView.count;
   gpView.offset=Math.max(0,Number(v.offset)||0); // v1139: espaço "no futuro" vale só na sessão; nunca reabre com o gráfico deslocado
   gpView.priceZoom=clip(v.priceZoom,.2,6);
@@ -362,10 +369,12 @@ function svg(){
   // eixo do tempo
   let xl='';const nX=mobile?4:6;
   if(band){
-    const fmtD=t=>new Date(t*1000).toLocaleDateString('pt-BR',{day:'2-digit',timeZone:'America/Sao_Paulo'});
+    /* v1272: rótulo sempre identifica a data. Até 4 meses visíveis: dia/mês; acima: mês/ano (antes saía só o dia, "04 10 03"). */
+    const diasVis=xs.length>1?(xs[xs.length-1]-xs[0])/86400:0;
+    const fmtD=t=>{const d=new Date(t*1000);return diasVis>125?d.toLocaleDateString('pt-BR',{month:'short',timeZone:'America/Sao_Paulo'}).replace('.','')+'/'+String(d.getFullYear()).slice(2):d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'})};
     const mesDe=t=>{const d=new Date(t*1000);return d.toLocaleDateString('pt-BR',{month:'short',timeZone:'America/Sao_Paulo'}).replace('.','')+'/'+String(d.getFullYear()).slice(2)};
     const nD=Math.min(5,xs.length);for(let i=0;i<nD;i++){const idx=Math.round(i*(xs.length-1)/Math.max(1,nD-1));const x=X(idx).toFixed(1);
-      if(guidePrefs.gridVertical)grid+=`<path class="gp-g gp-grid-v" d="M${x} ${T}V${T+chh}"/>`;xl+=`<text class="gp-ax" x="${x}" y="${H-Bm+15}" text-anchor="middle">${fmtD(xs[idx])}</text>`}
+      if(guidePrefs.gridVertical)grid+=`<path class="gp-g gp-grid-v" d="M${x} ${T}V${T+chh}"/>`;xl+=`<text class="gp-ax" x="${x}" y="${H-Bm+15}" text-anchor="${i===0?'start':i===nD-1?'end':'middle'}">${fmtD(xs[idx])}</text>`}
     let ini=0;const yb=H-Bm+22,hb=18;
     for(let i=1;i<=xs.length;i++){if(i===xs.length||mesDe(xs[i])!==mesDe(xs[ini])){const x0=X(ini)-(i>ini+1?0:2),x1=Math.min(W-R,i===xs.length?X(i-1)+step/2:X(i));
       xl+=`<g class="gp-mband"><rect x="${x0.toFixed(1)}" y="${yb}" width="${Math.max(1,x1-x0-1).toFixed(1)}" height="${hb}" rx="2"/>${x1-x0>34?`<text x="${((x0+x1)/2).toFixed(1)}" y="${yb+13}" text-anchor="middle">${mesDe(xs[ini])}</text>`:''}</g>`;ini=i}}
@@ -417,7 +426,7 @@ function shell(){
     <div class="gp-seg" role="group" aria-label="Escala"><button type="button" data-gp-mode="dual">Eixo duplo</button><button type="button" data-gp-mode="base">Base 100</button><button type="button" data-gp-mode="ratio">Razão A/B</button></div>
   </div>
   <div class="gp-bar2">
-    <div class="gp-per" role="group" aria-label="Período">${PER.map(([p])=>`<button type="button" data-gp-per="${p}">${p}</button>`).join('')}</div>
+    <div class="gp-per" role="group" aria-label="Período">${PER.map(([p,iv,dd])=>`<button type="button" data-gp-per="${p}" title="${PER_TIT(p,iv)}" aria-label="${PER_TIT(p,iv)}">${p==='1D'?'Hoje':p}</button>`).join('')}</div>
     <select class="gp-freq" data-gp-freq aria-label="Frequência"><option value="D">Diário</option><option value="S">Semanal</option><option value="M">Mensal</option></select>
     <div class="gp-ma-group" role="group" aria-label="Médias móveis"><span>Médias</span>${[20,50,200].map(n=>`<button type="button" data-gp-ma="${n}">${n}</button>`).join('')}</div>
     <button type="button" class="gp-chk" data-gp="ev"><i></i>Eventos-chave</button>
@@ -501,7 +510,7 @@ function mount(){
   load(false);
 }
 // v428: leitura e troca do que o gráfico mostra (cada sub-aba guarda o seu)
-root.DIARIO_V421={get:()=>JSON.parse(JSON.stringify(st)),set:o=>{Object.assign(st,o||{});save();try{syncControls()}catch(e){};load(false)},syms:SYMS,econ:ECON,presets:PRESETS};
+root.DIARIO_V421={get:()=>JSON.parse(JSON.stringify(st)),set:o=>{Object.assign(st,o||{});if(o&&o.per)periodoEscolhido();save();try{syncControls()}catch(e){};load(false)},syms:SYMS,econ:ECON,presets:PRESETS};
 
 /* ---------- interação ---------- */
 doc.addEventListener('click',e=>{
@@ -526,7 +535,7 @@ doc.addEventListener('click',e=>{
     paint();return;
   }
   if(t.dataset.gpRel){st.b=t.dataset.gpRel;if(st.mode==='single')st.mode='dual';save();const m=el.querySelector('[data-gp-relmenu]');m.hidden=true;el.querySelector('[data-gp="rel"]').setAttribute('aria-expanded','false');load(false);return}
-  if(t.dataset.gpPer){st.per=t.dataset.gpPer;save();load(false);return}
+  if(t.dataset.gpPer){st.per=t.dataset.gpPer;periodoEscolhido();save();load(false);return}
   if(t.dataset.gpMode){st.mode=t.dataset.gpMode;save();paint();return}
   if(t.dataset.gpMa){const n=+t.dataset.gpMa;st.ma=st.ma.includes(n)?st.ma.filter(x=>x!==n):[...st.ma,n];save();paint();return}
   if(t.dataset.gpPreset!=null){const p=PRESETS[+t.dataset.gpPreset];st.a=p[0];st.b=p[1];if(st.mode==='single')st.mode='dual';save();el.querySelector('[data-gp-menu]').hidden=true;el.querySelector('[data-gp="presets"]').setAttribute('aria-expanded','false');load(false);return}

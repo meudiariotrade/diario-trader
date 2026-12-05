@@ -71838,7 +71838,7 @@ function cqAlertaChecar() {
   let e = 0;
   if (
     (cqAls().forEach((t) => {
-      if (t.fired) return;
+      if (t.fired || t.b) return; // v1274: alerta de CFD (USTEC/ouro) é conferido pela ficha e pelo servidor, não pelo futuro cru
       let a = null;
       (Object.entries(CQ.d).some(([o, s]) => {
         const n = s && s.itens && s.itens.find((r) => r.s === t.s);
@@ -71869,7 +71869,7 @@ function cqAlertaChecar() {
       t.alpx = cqAls()
         .filter((a) => !a.fired)
         .slice(0, 20)
-        .map((a) => ({ id: a.id, s: a.s, c: a.c, op: a.op, v: a.v }));
+        .map((a) => ({ id: a.id, s: a.s, c: a.c, op: a.op, v: a.v, ...(a.b ? { b: a.b } : {}) })); // v1274: b = diferença CFD − futuro (vigia da ficha)
     } catch {}
     return t;
   };

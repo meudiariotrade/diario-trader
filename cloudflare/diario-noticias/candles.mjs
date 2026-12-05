@@ -43,7 +43,9 @@ export function leYahoo(j, mult = 1, max = 400) {
   }
   return out.length > max ? out.slice(out.length - max) : out;
 }
-export const GRAFICO = { '5m': { intervalo: '5m', range: '5d' }, '15m': { intervalo: '15m', range: '1mo' }, '60m': { intervalo: '60m', range: '3mo' }, '1d': { intervalo: '1d', range: '2y' } };
+export const GRAFICO = { '5m': { intervalo: '5m', range: '5d' }, '15m': { intervalo: '15m', range: '1mo' }, '60m': { intervalo: '60m', range: '3mo' }, '1d': { intervalo: '1d', range: '2y' },
+  /* v1272: 1 ano de candles de 1 h só para o estudo de reação a eventos (calculado no aparelho); cache de 1 h na borda. */
+  '60m1a': { intervalo: '60m', range: '1y', max: 9000, ttl: 3600 } };
 async function yahoo(caminho, fetcher) {
   let ultima = null;
   for (const host of ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']) {
@@ -58,7 +60,7 @@ export async function buscarCandles(p, fetcher = fetch, agora = Date.now() / 100
   const base = { simbolo: m.y, proxy: m.proxy, nota: m.nota, fonte: 'Yahoo Finance' };
   const g = GRAFICO[String(p.intervalo || '')];
   let caminho, intervalo, max = 400, ttl;
-  if (g) { intervalo = g.intervalo; max = 600; ttl = 120; caminho = `/v8/finance/chart/${encodeURIComponent(m.y)}?range=${g.range}&interval=${g.intervalo}&includePrePost=false`; }
+  if (g) { intervalo = g.intervalo; max = g.max || 600; ttl = g.ttl || 120; caminho = `/v8/finance/chart/${encodeURIComponent(m.y)}?range=${g.range}&interval=${g.intervalo}&includePrePost=false`; }
   else {
     const j = janela(String(p.de || ''), String(p.ate || ''), agora);
     if (!j) return { status: 400, body: { error: 'Data do trade inválida.' } };

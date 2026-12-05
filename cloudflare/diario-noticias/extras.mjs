@@ -91,8 +91,9 @@ export function registrarReacoes(reacoes, eventosHoje, ibovHoje) {
   for (const e of eventosHoje || []) {
     const k = chaveEvento(e.t); if (!k) continue;
     const lista = (out[k] || []).filter((x) => x.data !== ibovHoje.data);
-    lista.unshift({ data: ibovHoje.data, ibov: ibovHoje.ret });
-    out[k] = lista.slice(0, 12);
+    /* v1272: guarda também o horário da divulgação (o app mede a reação de cada ativo na hora do evento). */
+    lista.unshift({ data: ibovHoje.data, ibov: ibovHoje.ret, ...(e.em ? { em: e.em } : {}), ...(e.p ? { p: e.p } : {}) });
+    out[k] = lista.slice(0, 24);
   }
   return out;
 }

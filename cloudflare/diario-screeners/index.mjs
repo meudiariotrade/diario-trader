@@ -547,7 +547,11 @@ const screenersWorker={
     // Apenas barras fechadas e verificadas: nunca promover médias com candles parciais.
      const barSeconds=tf==='1d'?86400:tf==='1h'?3600:900;
      const nowSeconds=Math.floor(Date.now()/1000);
-     items=items.filter(x=>x[0]+barSeconds<=nowSeconds);
+     // v1272: o candle diário de B3/EUA tem carimbo na abertura (13:00/14:30 UTC); exigir 24 h depois da
+     // abertura atrasava o técnico em um pregão inteiro. O dia fecha às 21:30 UTC (B3 encerra 18:00 BRT,
+     // NY 16:00 ET = 21:00 UTC no inverno). Cripto continua com 24 h a partir da abertura 00:00 UTC.
+     const fechouDia=x=>Math.floor(x[0]/86400)*86400+21.5*3600<=nowSeconds;
+     items=items.filter(x=>tf==='1d'&&market!=='CRYPTO'?fechouDia(x):x[0]+barSeconds<=nowSeconds);
      if(items.length<250)return json({error:'Não confirmado / Não calculável — menos de 250 barras completas',candles:items.length},422);
      // RS e backtest precisam mais que 252 barras de aquecimento. Histórico incompleto permanece N/D.
      if(tf==='1d'&&items.length<400)return json({error:'Histórico diário menor que 400 barras; RS/backtest não certificado',candles:items.length},422);

@@ -1,5 +1,6 @@
 import { entregar, retentar } from './entrega.ts';
 import { dispararNoticias, coletarNoticias } from './noticias-urgentes.ts';
+import { conferirAlertas } from './alertas-preco.ts';
 /** Calendário B3: fins de semana, feriados fixos, móveis e encerramentos de fim de ano. */
 export function b3SemPregao(dia: string): boolean {
  if(!/^\d{4}-\d{2}-\d{2}$/.test(dia))return true;
@@ -320,20 +321,26 @@ export function olhoAcionou(t: Olho, p: number): string[] {
 }
 
 /** Alertas de preço criados na aba Cotações do app: até 20, cada um dispara uma vez só. */
-export type Alpx = { id: string; s: string; c: string; op: '>' | '<'; v: number };
+export type Alpx = { id: string; s: string; c: string; op: '>' | '<'; v: number; b?: number };
 export function limpaAlpx(x: unknown): Alpx[] {
   if (!Array.isArray(x)) return [];
   const out: Alpx[] = [];
   for (const a of x.slice(0, 20)) {
     if (!a || typeof a !== 'object') continue;
-    const o = a as any, id = String(o.id || '').replace(/[^\w-]/g, '').slice(0, 24), s = String(o.s || '').toUpperCase().slice(0, 40), c = String(o.c || '').replace(/[^\w/.!-]/g, '').toUpperCase().slice(0, 14), v = +o.v;
-    if (!id || !/^[A-Z_]+:[A-Z0-9.!/_-]+$/.test(s) || !(o.op === '>' || o.op === '<') || !isFinite(v) || v <= 0) continue;
-    out.push({ id, s, c: c || s.split(':')[1], op: o.op, v });
+    const o = a as any, id = String(o.id || '').replace(/[^\w-]/g, '').slice(0, 24), c = String(o.c || '').replace(/[^\w/.!-]/g, '').toUpperCase().slice(0, 14), v = +o.v;
+    // v1274: ação dos EUA sem bolsa (criada no Terminal) vira "US:TICKER"; ">="/"<=" (Carteira) valem como ">"/"<".
+    let s = String(o.s || '').toUpperCase().slice(0, 40);
+    if (/^[A-Z]{1,5}(\.[A-Z])?$/.test(s)) s = 'US:' + s;
+    const op = o.op === '>' || o.op === '>=' ? '>' : o.op === '<' || o.op === '<=' ? '<' : '';
+    if (!id || !/^[A-Z_]+:[A-Z0-9.!/_-]+$/.test(s) || !op || !isFinite(v) || v <= 0) continue;
+    // b: diferença CFD − futuro de referência medida no aparelho (USTEC, ouro); limitada a 5% do nível.
+    const b = +o.b, temB = isFinite(b) && b !== 0 && Math.abs(b) <= v * 0.05;
+    out.push({ id, s, c: c || s.split(':')[1], op, v, ...(temB ? { b } : {}) });
   }
   return out;
 }
 /** Passou do nível? ">" dispara com o preço no nível ou acima; "<" no nível ou abaixo. */
-export const alpxAcionou = (a: Alpx, px: number) => px > 0 && (a.op === '>' ? px >= a.v : px <= a.v);
+export const alpxAcionou = (a: Alpx, px: number) => { const q = px + (a.b || 0); return px > 0 && (a.op === '>' ? q >= a.v : q <= a.v); };
 
 /** Lembrete diário de inglês: horário, se já estudou hoje e a sequência de dias. */
 export type EnLemb = { on: boolean; h: string; feito: string; seq: number };
@@ -1697,6 +1704,29 @@ async function atualizarCalendarioPush() {
   return { modo: 'calendario', atualizados: linhas.length };
 }
 
+// v1274: inscrições lidas pelo ciclo leve, reaproveitadas pelos alertas de preço (sem segunda leitura).
+let subsLeveV1274: any[] = [];
+const CF_PUBLICO_V1274 = 'https://diario-trader.lucianosilva43567.workers.dev';
+/** Alertas de preço com o app fechado: Profit (ponte na Cloudflare) ou candle público de 5 min; nada no Supabase além do aviso. */
+async function alertasPrecoV1274(subs: any[]) {
+  const fx = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: v < 10 ? 4 : 2 });
+  return conferirAlertas(subs, {
+    alertas: (sub) => limpaPrefs(sub.prefs).alpx,
+    cotacoes: async (uids) => {
+      const { data } = await (await db()).from('cotacoes').select('ticker,ult,updated_at,user_id').in('user_id', uids).gte('updated_at', new Date(Date.now() - 10 * 60_000).toISOString());
+      return (data || []) as any[];
+    },
+    candles: async (ativo) => {
+      const r = await fetch(CF_PUBLICO_V1274 + '/v1/candles?ativo=' + encodeURIComponent(ativo) + '&intervalo=5m', { signal: AbortSignal.timeout(8_000) });
+      return r.ok ? await r.json() : null;
+    },
+    enviar: (sub, a, px, fonte) => envia(sub, {
+      title: `🔔 ${a.c} ${a.op === '>' ? 'chegou a' : 'caiu para'} ${fx(a.v)}`,
+      body: a.b ? `Agora perto de ${fx(px + a.b)} (${fonte} ${fx(px)} + diferença de ${fx(a.b)} medida quando você criou o alerta).` : `Agora em ${fx(px)} (${fonte}).`,
+      tag: 'alpx-' + a.id, data: { go: 'mercado', r: 'cq' } }, `${sub.id}|alpx|${a.id}`),
+  });
+}
+
 async function tickLeve() {
   const cliente = await db(), now = new Date();
   const partes = Object.fromEntries(
@@ -1709,6 +1739,7 @@ async function tickLeve() {
   const util = partes.weekday !== 'Sat' && partes.weekday !== 'Sun';
   const { data: subs, error: erroSubs } = await cliente.from('push_subs').select('id,sub,prefs,user_id').limit(20);
   if (erroSubs) throw new Error('Falha na leitura das inscrições de notificação.');
+  subsLeveV1274 = subs || [];
   if (!(subs || []).length) return { modo: 'leve', enviados: 0, inscricoes: 0 };
   let enviados = 0;
   if (now.getUTCMinutes() % 5 === 0) {
@@ -1792,7 +1823,9 @@ Deno.serve(async (req) => {
     switch (b.acao) {
       case 'tick_leve': {
         if (!(await agendamentoAutorizado(req))) return out({ error: 'Não autorizado' }, 401);
-        return out(await tickLeve());
+        const leve: any = await tickLeve();
+        try { leve.alertasPreco = await alertasPrecoV1274(subsLeveV1274); } catch { leve.alertasPreco = { erro: true }; }
+        return out(leve);
       }
       case 'atualizar_calendario': {
         if (!(await agendamentoAutorizado(req))) return out({ error: 'Não autorizado' }, 401);

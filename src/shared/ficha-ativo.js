@@ -247,9 +247,55 @@ const vigSalvar=v=>{try{localStorage.setItem(VIG,JSON.stringify(v))}catch{}};
 function avisar(msg){try{w.toast?.(msg)}catch{}try{if('Notification' in w&&Notification.permission==='granted')new Notification('Diário de Trader',{body:msg,tag:'vigia'})}catch{}}
 function conferir(){const v=vig();let mud=false;
  for(const [tk,a] of Object.entries(v)){const q=preco(tk);if(!q)continue;
-  if(a.alvo>0&&!a.avAlvo&&q.px>=a.alvo){a.avAlvo=Date.now();mud=true;avisar(tk+' chegou no alvo: '+N(q.px)+' (alvo '+N(a.alvo)+')')}
-  if(a.stop>0&&!a.avStop&&q.px<=a.stop){a.avStop=Date.now();mud=true;avisar(tk+' tocou o stop: '+N(q.px)+' (stop '+N(a.stop)+')')}}
+  if(a.alvo>0&&!a.avAlvo&&q.px>=a.alvo){a.avAlvo=Date.now();mud=true;avisar(tk+' chegou no alvo: '+N(q.px)+' (alvo '+N(a.alvo)+')');vigMarcar(tk,'a')}
+  if(a.stop>0&&!a.avStop&&q.px<=a.stop){a.avStop=Date.now();mud=true;avisar(tk+' tocou o stop: '+N(q.px)+' (stop '+N(a.stop)+')');vigMarcar(tk,'s')}}
  if(mud)vigSalvar(v);
+}
+/* v1274 — o vigia também entra na lista de alertas de preço que o servidor (Cloudflare) confere a cada 5 minutos,
+ * para avisar com o app fechado. Mesmo formato dos alertas da aba Cotações (S.ax.alpx → inscrição de push).
+ * WIN/WDO/IND/DOL: o servidor só usa o preço do contrato que a ponte do Profit envia (nunca o Ibovespa ou o dólar à vista).
+ * USTEC e ouro: o servidor lê o futuro de referência (NQ/GC) e soma a diferença CFD − futuro medida agora (campo b). */
+const REF_CFD={USTEC:['NQ1!','CME_MINI:NQ1!'],XAUUSD:['GC1!','COMEX:GC1!']};
+function vigSimbolo(tk){const k=futDe(tk);
+ if(k==='WIN'||k==='IND'||k==='WDO'||k==='DOL')return {s:'BMFBOVESPA:'+k+'1!',c:k,profit:true};
+ if(k&&REF_CFD[k])return {s:REF_CFD[k][1],c:k,ref:REF_CFD[k][0]};
+ if(ehBR(tk))return {s:'BMFBOVESPA:'+tk,c:tk};
+ if(/^[A-Z]{1,5}(\.[A-Z])?$/.test(tk))return {s:'US:'+tk,c:tk};
+ return null}
+const vigId=(tk,l)=>('fv'+l+tk).replace(/[^\w-]/g,'').slice(0,24);
+const alLista=()=>{try{if(typeof S==='undefined'||!S)return null;const ax=S.ax??(S.ax={});return ax.alpx??(ax.alpx=[])}catch{return null}};
+function alSalvar(){try{if(typeof save==='function')save()}catch{}try{if(typeof turnoPushSync==='function')turnoPushSync(true)}catch{}}
+const vigEstado={};
+/** Troca os alertas do vigia deste ativo na lista do servidor. Devolve o estado para o texto da ficha. */
+async function vigServidor(tk,a){
+ const L=alLista();if(!L)return {st:'local'};
+ const ids=[vigId(tk,'a'),vigId(tk,'s')];
+ for(let i=L.length-1;i>=0;i--)if(ids.includes(L[i].id))L.splice(i,1);
+ let sym=a&&(a.alvo>0||a.stop>0)?vigSimbolo(tk):null;
+ if(!sym){alSalvar();return {st:a&&(a.alvo||a.stop)?'local':'off'}}
+ if(L.filter(x=>!x.fired).length>18){alSalvar();return {st:'cheio'}}
+ let b=0;
+ if(sym.ref){
+  const q=preco(tk);let r=null;
+  try{const c=await pubCandles(sym.ref,'5m');const u=c.candles.at(-1);r=!c.proxy&&u&&Date.now()/1000-u[0]<2*3600?+u[4]:null}catch{r=null}
+  if(!q||!(r>0)){alSalvar();return {st:'semref'}}
+  b=+(q.px-r).toFixed(2);if(Math.abs(b)>Math.max(a.alvo||0,a.stop||0)*0.05){alSalvar();return {st:'semref'}}
+ }
+ const base={s:sym.s,c:sym.c,dp:2,em:Date.now(),orig:'ficha',...(b?{b}:{})};
+ if(a.alvo>0)L.push({id:ids[0],op:'>',v:a.alvo,...base});
+ if(a.stop>0)L.push({id:ids[1],op:'<',v:a.stop,...base});
+ alSalvar();return {st:'ok',profit:!!sym.profit,b,ref:sym.ref||''};
+}
+/** Vigia disparou no aparelho: marca o alerta do servidor como avisado para não repetir. */
+function vigMarcar(tk,l){const L=alLista();const x=L&&L.find(y=>y.id===vigId(tk,l)&&!y.fired);if(x){x.fired=Date.now();alSalvar()}}
+function vigTexto(tk,a){
+ if(!(a.alvo||a.stop))return 'Aviso quando o preço cruzar o alvo ou o stop: no app aberto e, com as notificações ligadas, também com o app fechado (o servidor confere a cada 5 min).';
+ const L=alLista()||[],srv=L.find(y=>(y.id===vigId(tk,'a')||y.id===vigId(tk,'s'))&&!y.fired),e=vigEstado[tk]||{};
+ if(srv){const k=futDe(tk);
+  return 'Ativo no app e no servidor: avisa com o app fechado (conferência a cada 5 min, precisa das notificações ligadas).'+
+   (k==='WIN'||k==='IND'||k==='WDO'||k==='DOL'?' Para '+k+' o servidor usa o preço do contrato enviado pela ponte do Profit; com o Profit desligado, o aviso fica só no app.':'')+
+   (srv.b?' Conferido pelo futuro de referência + diferença de '+N(srv.b)+' medida ao salvar; a diferença muda com o tempo, então o aviso é aproximado.':'');}
+ return 'Só no app aberto'+(e.st==='cheio'?': você já tem 19 alertas ativos no servidor (apague algum em Mercado › Cotações).':e.st==='semref'?': sem preço atual do CFD ou do futuro de referência para medir a diferença. Salve de novo com o mercado aberto.':'.');
 }
 // Só lê preços que já estão na memória do app (Profit/WebSocket/cache). Pausa com a tela oculta.
 setInterval(()=>{if(!d.hidden&&Object.keys(vig()).length)conferir()},30000);
@@ -271,7 +317,7 @@ function opsHtml(L){
 }
 function vigHtml(tk){const a=vig()[tk]||{};
  return '<div class="fa-vig"><label>Alvo<input type="number" inputmode="decimal" step="any" data-fa-vig="alvo" value="'+(a.alvo||'')+'"></label><label>Stop<input type="number" inputmode="decimal" step="any" data-fa-vig="stop" value="'+(a.stop||'')+'"></label><button type="button" data-fa-vig-salvar="1">Salvar</button>'+(a.alvo||a.stop?'<button type="button" data-fa-vig-tirar="1">Remover</button>':'')+'</div>'+
- '<p class="fa-mut">Aviso no app'+('Notification' in w&&Notification.permission!=='granted'?' (toque em Salvar para permitir notificação)':'')+' quando o preço que o app recebe cruzar o alvo ou o stop.</p>';}
+ '<p class="fa-mut">'+E(vigTexto(tk,a))+('Notification' in w&&Notification.permission!=='granted'?' Toque em Salvar para permitir notificação.':'')+'</p>';}
 function compHtml(base,lista){
  if(!lista.length)return '';
  const cols=[base,...lista];
@@ -298,9 +344,46 @@ function eventosHtml(tk){
  const L=A.proximos(tk,{dias:7,max:4}),b=A.proxBalanco(tk),out=[];
  if(b)out.push('<li class="fa-ev'+(b.dias<=10?' perto':'')+'"><b>'+(b.dias===0?'hoje':b.dias===1?'amanhã':'em '+b.dias+' dias')+'</b><span>Balanço previsto · '+E(b.data.split('-').reverse().join('/'))+'</span></li>');
  L.forEach(e=>{const dt=new Date(e.at),dia=dt.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'}),h=dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
-  out.push('<li class="fa-ev'+(e.imp>=1?' alta':'')+'"><b>'+E(dia)+' '+E(h)+'</b><span>'+E(PAIS[e.p]||e.p)+': '+E(e.titulos.join(' · '))+'</span><small>'+E(e.tema)+'</small></li>')});
+  out.push('<li class="fa-ev'+(e.imp>=1?' alta':'')+'" data-ev-at="'+e.at+'" data-ev-t="'+E(e.titulos.join('|'))+'"><b>'+E(dia)+' '+E(h)+'</b><span>'+E(PAIS[e.p]||e.p)+': '+E(e.titulos.join(' · '))+'</span><small>'+E(e.tema)+'</small><small class="fa-rx" data-ev-rx></small></li>')});
  if(!out.length)return '<p class="fa-mut">'+(A.eventos().length?'Nenhum evento ligado a '+E(tk)+' nos próximos 7 dias.':'Agenda ainda não carregada no aparelho: abra Mercado › Agenda uma vez.')+'</p>';
  return '<ul class="fa-evs">'+out.join('')+'</ul><p class="fa-mut">Ligação por tema do evento (emprego, inflação, juros, petróleo, China), não por estatística de reação. Horário de Brasília.'+(b?' Data de balanço do consenso público; pode mudar.':'')+'</p>';
+}
+/* v1272: reação medida de cada evento no ativo. Datas passadas: registro do Worker (/v1/extras, desde 25/11);
+ * candles de 1 h de 1 ano (Cloudflare); cálculo no motor central, no aparelho. Resultado guardado 12 h. */
+const RX='dt-reacao-eventos-v1272';
+const RX_ATIVO={WIN:'WIN',IND:'WIN',WDO:'WDO',DOL:'WDO',USTEC:'USTEC',XAUUSD:'XAUUSD'};
+async function reacoesRegistradas(){try{const j=await w.DiarioPublico?.get?.('/v1/extras',{ttl:30*60e3});return j&&j.reacoes||{}}catch{return {}}}
+function rxTexto(r,unid){
+ if(!r||!r.valido)return 'Reação medida: '+(r?.motivo||'sem dados.')+' (registro desde 25/11/2026)';
+ const x=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:1,minimumFractionDigits:1});
+ return 'Reação medida no candle de 1 h do evento: amplitude mediana '+x(r.razaoMed)+'× a de um dia comum na mesma hora · subiu em '+r.sobe+' de '+r.n+' · movimento mediano '+x(r.movAbsMedPct)+'% (n='+r.n+' divulgações'+(r.amostraPequena?', amostra pequena: não é probabilidade':'')+').';
+}
+async function pintaReacoes(tk,body,sig){
+ const lis=[...body.querySelectorAll('[data-fa-sec="ev"] li[data-ev-t]')];if(!lis.length)return;
+ const A=w.DiarioAgendaAtivos,EV=w.DiarioEvidenciasEngine;if(!A?.chaveEvento||!EV?.reacaoEvento)return;
+ const fk=futDe(tk),ativo=fk?RX_ATIVO[fk]:tk;if(!ativo)return;
+ let cache={};try{cache=JSON.parse(localStorage.getItem(RX)||'{}')||{}}catch{}
+ const reg=await reacoesRegistradas();if(sig.aborted)return;
+ let velas=null;
+ for(const li of lis){
+  const tit=String(li.dataset.evT||'').split('|'),at=+li.dataset.evAt;
+  const k=tit.map(t=>A.chaveEvento(t)).find(c=>Array.isArray(reg[c])&&reg[c].length)||A.chaveEvento(tit[0]);
+  const hist=(reg[k]||[]).filter(x=>x&&x.data);
+  const ck=ativo+'|'+k+'|'+hist.length,slot=li.querySelector('[data-ev-rx]');if(!slot)continue;
+  if(cache[ck]&&Date.now()-cache[ck].em<12*3600e3){slot.textContent=cache[ck].tx;continue}
+  /* Registro antigo sem horário: usa o horário desta divulgação (os dados saem no mesmo horário). */
+  const hh=new Date(at).toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
+  const oc=hist.map(x=>x.em||(x.data+'T'+hh+':00-03:00'));
+  let r;
+  if(!oc.length)r={valido:false,motivo:'sem divulgação anterior registrada'};
+  else{
+   if(!velas){try{velas=(await pubCandles(ativo,'60m1a',sig)).candles}catch{velas=[]}}
+   if(sig.aborted)return;
+   r=EV.reacaoEvento({candles:velas,ocorrencias:oc});
+  }
+  const tx=rxTexto(r);slot.textContent=tx;cache[ck]={em:Date.now(),tx};
+ }
+ try{const ks=Object.keys(cache);if(ks.length>60)ks.sort((a,b)=>cache[a].em-cache[b].em).slice(0,ks.length-60).forEach(x=>delete cache[x]);localStorage.setItem(RX,JSON.stringify(cache))}catch{}
 }
 async function montar(tk){
  const el=d.getElementById('fa-sheet');if(!el)return;
@@ -322,6 +405,7 @@ async function montar(tk){
   sec('news','Notícias ligadas',nt.length?'<ul class="fa-news">'+nt.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'<p class="fa-mut">Nenhuma notícia recente ligada a este ativo.</p>')+
   sec('vig','Vigia de preço',vigHtml(tk))+
   sec('comp','Comparar','<div class="fa-vig"><label>Ticker<input type="text" data-fa-comp-in placeholder="'+(ehBR(tk)?'VALE3':'MSFT')+'" autocapitalize="characters" autocomplete="off"></label><button type="button" data-fa-comp-add="1">Adicionar</button>'+(comparar.length?'<button type="button" data-fa-comp-limpar="1">Limpar</button>':'')+'</div><div data-fa-comp></div>');
+ pintaReacoes(tk,body,sig).catch(()=>{});
  if(!w.DiarioConsensoBtc&&!w.DIARIO_DEMO)Promise.resolve(w.DiarioAnalisesPlus?.carregarConsensoBtc?.(false)).then(()=>{const ev=body.querySelector('[data-fa-sec="ev"] .fa-in');if(!sig.aborted&&aberto===tk&&ev&&w.DiarioConsensoBtc)ev.innerHTML=eventosHtml(tk)}).catch(()=>{});
  tecnico(tk,sig).then(x=>{if(sig.aborted||aberto!==tk)return;
   body.querySelector('[data-fa-sec="tec"] .fa-in').innerHTML=tecHtml(tk,x);
@@ -351,7 +435,7 @@ function montarFut(tk,key,el,sig){
   sec('ops','Suas operações',opsHtml(ops))+
   sec('news','Notícias ligadas',nt.length?'<ul class="fa-news">'+nt.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'<p class="fa-mut">Nenhuma notícia recente ligada a este ativo.</p>')+
   sec('vig','Vigia de preço',vigHtml(tk));
- tecFut(sig);confFut(sig);
+ tecFut(sig);confFut(sig);pintaReacoes(key,body,sig).catch(()=>{});
 }
 function operacoesFut(key){
  let L=[];try{L=(typeof S!=='undefined'&&Array.isArray(S.trades)?S.trades:[]).filter(t=>futDe(norm(t.ativo))===key)}catch{}
@@ -398,8 +482,9 @@ d.addEventListener('click',e=>{
  if(e.target.closest('[data-fa-vig-salvar]')){const v=vig(),num=k=>Number(String(s.querySelector('[data-fa-vig="'+k+'"]')?.value||'').replace(',','.'))||0;
   v[aberto]={alvo:num('alvo'),stop:num('stop')};if(!v[aberto].alvo&&!v[aberto].stop)delete v[aberto];vigSalvar(v);
   try{if('Notification' in w&&Notification.permission==='default')Notification.requestPermission()}catch{}
-  s.querySelector('[data-fa-sec="vig"] .fa-in').innerHTML=vigHtml(aberto);try{w.toast?.('Vigia salvo para '+aberto)}catch{};return}
- if(e.target.closest('[data-fa-vig-tirar]')){const v=vig();delete v[aberto];vigSalvar(v);s.querySelector('[data-fa-sec="vig"] .fa-in').innerHTML=vigHtml(aberto);return}
+  s.querySelector('[data-fa-sec="vig"] .fa-in').innerHTML=vigHtml(aberto);try{w.toast?.('Vigia salvo para '+aberto)}catch{};
+  const tk=aberto;vigServidor(tk,v[tk]).then(r=>{vigEstado[tk]=r;const box=s.querySelector('[data-fa-sec="vig"] .fa-in');if(box&&aberto===tk)box.innerHTML=vigHtml(tk)}).catch(()=>{});return}
+ if(e.target.closest('[data-fa-vig-tirar]')){const v=vig(),tk=aberto;delete v[tk];vigSalvar(v);vigServidor(tk,null).catch(()=>{});delete vigEstado[tk];s.querySelector('[data-fa-sec="vig"] .fa-in').innerHTML=vigHtml(tk);return}
  if(e.target.closest('[data-fa-comp-add]')){const inp=s.querySelector('[data-fa-comp-in]'),t=norm(inp?.value);if(t&&t!==aberto&&!comparar.includes(t)){comparar=[...comparar,t].slice(-2)}if(inp)inp.value='';fund(aberto).then(f=>pintaComp(aberto,f));return}
  if(e.target.closest('[data-fa-comp-limpar]')){comparar=[];const box=s.querySelector('[data-fa-comp]');if(box)box.innerHTML='';return}
 },true);
@@ -449,7 +534,7 @@ const css=d.createElement('style');css.textContent=`
 .fa-head{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0}.fa-tit{display:flex;gap:8px;align-items:center;min-width:0}.fa-tit b{font-size:20px;color:#fff}.fa-tit small{display:block;color:#64748B;font-size:12px}
 .fa-px{text-align:right}.fa-px b{display:block;font-size:20px;color:#fff}.fa-px small{font-size:12px;color:#64748B}
 .fa-acts{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px;border-bottom:1px solid #1E232E}
-.fa-evs{list-style:none;margin:0;padding:0;display:grid;gap:6px}.fa-ev{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:2px 10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06)}.fa-ev b{font-variant-numeric:tabular-nums;color:#E2E8F0;font-size:12px;white-space:nowrap}.fa-ev span{min-width:0;font-size:13px;color:#E2E8F0}.fa-ev small{grid-column:2;color:#64748B;font-size:11px}.fa-ev.alta b,.fa-ev.perto b{color:#FBBF24}.fa-sec{padding:12px 0;border-bottom:1px solid #1E232E}.fa-sec h3{margin:0 0 8px;font-size:13px;color:#E2E8F0;font-weight:600}
+.fa-evs{list-style:none;margin:0;padding:0;display:grid;gap:6px}.fa-ev{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:2px 10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06)}.fa-ev b{font-variant-numeric:tabular-nums;color:#E2E8F0;font-size:12px;white-space:nowrap}.fa-ev span{min-width:0;font-size:13px;color:#E2E8F0}.fa-ev small{grid-column:2;color:#64748B;font-size:11px}.fa-ev.alta b,.fa-ev.perto b{color:#FBBF24}.fa-ev .fa-rx{grid-column:1/-1;color:#94A3B8;font-variant-numeric:tabular-nums;line-height:1.4}.fa-ev .fa-rx:empty{display:none}.fa-sec{padding:12px 0;border-bottom:1px solid #1E232E}.fa-sec h3{margin:0 0 8px;font-size:13px;color:#E2E8F0;font-weight:600}
 .fa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}.fa-kv{display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:13px}.fa-kv span{color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fa-kv b{color:#fff;text-align:right;white-space:nowrap}
 .fa-badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 6px;border-radius:999px;background:rgba(100,116,139,.18);color:#94A3B8;margin-right:4px}
 #fa-sheet .ev-box{margin-top:10px}

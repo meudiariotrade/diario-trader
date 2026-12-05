@@ -128,5 +128,8 @@ function balancos(de, ate, lista) {
   return out.sort((a, b) => a.data.localeCompare(b.data) || a.tk.localeCompare(b.tk));
 }
 
-w.DiarioAgendaAtivos = Object.freeze({ versao: 1271, regra, grupos, liga, proximos, proxBalanco, meus, afetaMeus, balancos, eventos, limpar, NOMES });
+/* Mesma chave do Worker (cloudflare/diario-noticias/extras.mjs) para achar o histórico de cada evento. */
+function chaveEvento(t) { return String(t || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/\b(nov|dez|jan|fev|mar|abr|mai|jun|jul|ago|set|out)\.?\s*\d{4}\b/g, '').replace(/[^a-z0-9à-ú ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); }
+
+w.DiarioAgendaAtivos = Object.freeze({ versao: 1272, chaveEvento, regra, grupos, liga, proximos, proxBalanco, meus, afetaMeus, balancos, eventos, limpar, NOMES });
 })(typeof window !== 'undefined' ? window : globalThis);
