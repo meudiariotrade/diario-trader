@@ -750,6 +750,31 @@ function orcamentoRisco({plDia=0,plSem=0,plMes=0,limDia=0,limSem=0,limMes=0,cort
  const restos=[dia.resta,sem.resta,mes.resta].filter(v=>v!=null);
  return {camadas:[dia,sem,mes],fator,motivo,disponivel:restos.length?Math.min(...restos):null};
 }
+/* v1276 — Exposição combinada. Correlação de Pearson dos retornos diários (log) alinhados por data, últimos "janela" dias.
+ * candles: [[t(seg),o,h,l,c],...]. Devolve {rho,n}; n < 20 → rho null (amostra pequena). */
+function correlacaoRetornos(a,b,{janela=60,minN=20}={}){
+ const ret=L=>{const m=new Map();const s=(L||[]).filter(x=>x&&x[4]>0).sort((x,y)=>x[0]-y[0]);
+  for(let i=1;i<s.length;i++)m.set(new Date(s[i][0]*1000).toISOString().slice(0,10),Math.log(s[i][4]/s[i-1][4]));return m};
+ const A=ret(a),B=ret(b),k=[...A.keys()].filter(d=>B.has(d)).sort().slice(-janela),n=k.length;
+ if(n<minN)return {rho:null,n};
+ const x=k.map(d=>A.get(d)),y=k.map(d=>B.get(d)),mx=x.reduce((s,v)=>s+v,0)/n,my=y.reduce((s,v)=>s+v,0)/n;
+ let sxy=0,sxx=0,syy=0;for(let i=0;i<n;i++){const dx=x[i]-mx,dy=y[i]-my;sxy+=dx*dy;sxx+=dx*dx;syy+=dy*dy}
+ return {rho:sxx>0&&syy>0?sxy/Math.sqrt(sxx*syy):null,n};
+}
+/* Risco combinado de posições abertas: raiz de Σ sᵢsⱼρᵢⱼrᵢrⱼ (r = risco até o stop, s = +1 compra / −1 venda).
+ * Sem correlação medida para um par, assume o pior caso (os riscos se somam). "somam" = pares que andam juntos contra você. */
+function exposicaoCorrelacionada(pos,corr){
+ const P=(pos||[]).filter(p=>p&&p.risco>0);const soma=P.reduce((s,p)=>s+p.risco,0);
+ let v=0,semMedida=0;const pares=[];
+ for(let i=0;i<P.length;i++)for(let j=0;j<P.length;j++){
+  const si=P[i].lado<0?-1:1,sj=P[j].lado<0?-1:1;let rho=1;
+  if(i!==j){const c=P[i].ativo===P[j].ativo?{rho:1,n:null}:corr?corr(P[i].ativo,P[j].ativo):null;
+   if(c&&c.rho!=null)rho=c.rho;else{rho=si*sj;if(j>i)semMedida++}
+   if(j>i)pares.push({a:P[i].ativo,b:P[j].ativo,rho:c&&c.rho!=null?c.rho:null,n:c?c.n:null,efeito:si*sj*rho})}
+  v+=si*sj*rho*P[i].risco*P[j].risco}
+ const efetiva=Math.sqrt(Math.max(0,v));
+ return {soma,efetiva,razao:soma>0?efetiva/soma:null,pares,semMedida,somam:pares.filter(p=>p.efeito>=0.5)};
+}
 const api=Object.freeze({
  VERSION:'v1084',mean,median,stdDev,percentileRank,sampleQuality,
  studyHistoricalEvents,analyzeVolumeEvidence,analyzeObvEvidence,analyzeRsiEvidence,
@@ -757,7 +782,7 @@ const api=Object.freeze({
  analyzeFundamentalEvidence,stressTestFundamental,analyzeFiiEvidence,analyzeEtfEvidence,
  stressTestPortfolio,analyzeMacroSurprise,analyzeOperationalEvidence,
  analyzeTechnicalAsset,buildEvidenceBrief,renderEvidenceHtml,getAssetMemory,
- PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao,analyzeConfluencia,renderConfluenciaHtml,SETOR_EUA,reacaoEvento,excursaoTrade,edgeReamostrado,custoErros,resumoExcursao,orcamentoRisco
+ PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao,analyzeConfluencia,renderConfluenciaHtml,SETOR_EUA,reacaoEvento,excursaoTrade,edgeReamostrado,custoErros,resumoExcursao,orcamentoRisco,correlacaoRetornos,exposicaoCorrelacionada
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.DiarioEvidenciasEngine=api;

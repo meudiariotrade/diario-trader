@@ -27,9 +27,28 @@ test('sem limites definidos não inventa números',()=>{
 test('tela: acopla ao Meu dia e ao risco disponível, sem timers nem Supabase',()=>{
  const m=fs.readFileSync('src/shared/orcamento-risco-v1276.js','utf8');
  assert.doesNotMatch(m,/setInterval|setTimeout|requestAnimationFrame|supabase\.co|\.from\(/i);
+ assert.match(m,/data-or1276-corr/);assert.match(m,/AbortController/);
  assert.match(fs.readFileSync('src/domains/layers/03-apresentacao.js','utf8'),/DiarioOrcamentoRisco\?\.cartao\?\./);
  assert.match(m,/R\.hoje = novo/);
  assert.match(m,/data-or1276="sem"/);
  assert.match(fs.readFileSync('src/index.html','utf8'),/src\/shared\/orcamento-risco-v1276\.js/);
  assert.match(fs.readFileSync('src/service-worker.js','utf8'),/"src\/shared\/orcamento-risco-v1276\.js"/);
+});
+
+test('correlação: série igual dá 1, invertida dá −1; amostra pequena não mede',()=>{
+ const mk=f=>{let p=100;return Array.from({length:70},(_,i)=>{p*=Math.exp(f(i));return [1.7e9+i*86400,0,0,0,p]})};
+ const r=i=>Math.sin(i*1.7)*0.01;
+ assert.strictEqual(+EV.correlacaoRetornos(mk(r),mk(r)).rho.toFixed(6),1);
+ assert.strictEqual(+EV.correlacaoRetornos(mk(r),mk(i=>-r(i))).rho.toFixed(6),-1);
+ assert.strictEqual(EV.correlacaoRetornos(mk(r).slice(0,10),mk(r).slice(0,10)).rho,null);
+});
+
+test('exposição: compra WIN + venda WDO com correlação negativa soma risco; mesmo lado protege',()=>{
+ const c=()=>({rho:-0.6,n:60});
+ const mesmo=EV.exposicaoCorrelacionada([{ativo:'WIN',risco:500,lado:1},{ativo:'WDO',risco:500,lado:1}],c);
+ const oposto=EV.exposicaoCorrelacionada([{ativo:'WIN',risco:500,lado:1},{ativo:'WDO',risco:500,lado:-1}],c);
+ assert.ok(mesmo.efetiva<oposto.efetiva);
+ assert.strictEqual(oposto.somam.length,1);assert.strictEqual(mesmo.somam.length,0);
+ const sem=EV.exposicaoCorrelacionada([{ativo:'USTEC',risco:300,lado:1},{ativo:'XAUUSD',risco:400,lado:1}],()=>null);
+ assert.strictEqual(sem.efetiva,700,'sem medida: pior caso, riscos somados');assert.strictEqual(sem.semMedida,1);
 });

@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 c5203144627bb7d1775d80fd7be65fdfee0c9216097819c22ebe2e3d8fc2243c */
+/* Gerado de src/app-theme.css · SHA256 1d356a4eed936411a3eaf74bd0428b81c8e8688116d9c823a7bb8cca15897125 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9503,3 +9503,15 @@ html:root:root:root[data-v427-tema="claro"] body #app#app #agbox button.ag-afb{c
 .or1276-in input{min-height:44px;font-size:16px;font-variant-numeric:tabular-nums;text-align:right}
 .or1276-cfg>summary{min-height:40px;display:flex;align-items:center;cursor:pointer;color:#94A3B8;font-size:13px}
 .or1276-cfg[open]>summary{margin-bottom:6px}
+.or1276-ex{display:grid;gap:6px;padding:10px;border-radius:12px;background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.06));min-width:0}
+.or1276-ex>b{color:#E2E8F0;font-size:13px}
+.or1276-kv{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:#94A3B8}
+.or1276-kv>b{color:#FFFFFF;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.or1276-alerta{margin:2px 0 0;color:#F59E0B}
+.or1276-mat{display:grid;gap:2px;font-size:12px;font-variant-numeric:tabular-nums;max-width:420px}
+.or1276-mat>div{display:grid;grid-template-columns:56px repeat(4,minmax(0,1fr));gap:2px}
+.or1276-mat span{padding:6px 4px;text-align:right;color:#E2E8F0;white-space:nowrap}
+.or1276-mat span[role=columnheader],.or1276-mat span[role=rowheader]{color:#64748B;text-align:left}
+.or1276-mat span.p{background:rgba(16,185,129,.12);border-radius:6px}
+.or1276-mat span.n{background:rgba(239,68,68,.12);border-radius:6px}
+.or1276-btn{min-height:44px;margin-top:6px}
