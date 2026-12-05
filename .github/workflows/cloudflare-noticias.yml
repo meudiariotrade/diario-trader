@@ -8,6 +8,7 @@ on:
       - 'tests/cvm-teses-eua-v1167.test.cjs'
       - 'cloudflare/diario-noticias/producao-snapshot-v894.mjs'
       - 'cloudflare/diario-noticias/mesa-v1244.mjs'
+      - 'cloudflare/diario-noticias/telegram-v1263.mjs'
       - 'cloudflare/diario-noticias/pesquisa-v999.mjs'
       - 'supabase/functions/pesquisa/**'
       - 'src/analysis/tecnico-engine.js'
