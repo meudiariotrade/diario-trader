@@ -65,6 +65,15 @@ MAX_LOTE_QUOTES = 250
 MAX_LOTE_CANDLES = 60  # v1256: 100 -> 60 por envio (limite diário de escritas do D1)
 MAX_NEGOCIOS_ENVIO = 40  # v1256: negócios sintéticos por envio (antes 120)
 OPCOES_CACHE_TTL_S = 12 * 3600
+# v1295: opções de todo o universo do Research (176 empresas). As 24 da base seguem com
+# até 10 séries; as demais entram só se tiverem negócios, com até 4 séries cada, e a
+# grade delas sobe a cada 10 min (limite diário de escritas do D1).
+MAX_ATIVOS_OPCOES = 180
+SERIES_POR_ATIVO_BASE = 10
+SERIES_POR_ATIVO_EXT = 4
+INTERVALO_OPCOES_EXT_S = 600.0
+PAUSA_DESCOBERTA_OPCOES_S = 0.35
+OPCOES_CACHE_VER = 1295
 
 # Mês de vencimento B3 por letra (Call A-L, Put M-X)
 MES_CALL = {c: i + 1 for i, c in enumerate("ABCDEFGHIJKL")}
@@ -282,6 +291,39 @@ def carregar_opcoes() -> list[dict[str, Any]]:
     return out
 
 
+def universo_opcoes_research() -> list[str]:
+    """v1295: base fixa + ações do universo do Research (Cloudflare Screener), por liquidez."""
+    out: list[str] = list(OPCOES_ATIVOS_BASE)
+    vistos: set[str] = set(out)
+    try:
+        r = requests.get(CF_SCREENER_BR_URL, timeout=12)
+        if r.ok:
+            data = r.json()
+            u_rows = data.get("universe_rows") or data.get("rows") or []
+            if isinstance(u_rows, list):
+                def _liq(row: Any) -> float:
+                    if not isinstance(row, dict):
+                        return 0.0
+                    for k in ("liq_diaria", "liquidez", "volume", "vol"):
+                        v = to_float(row.get(k))
+                        if v is not None and v > 0:
+                            return v
+                    return 0.0
+                for row in sorted(u_rows, key=_liq, reverse=True):
+                    if len(out) >= MAX_ATIVOS_OPCOES:
+                        break
+                    if not isinstance(row, dict):
+                        continue
+                    tk = _norm_ticker(row.get("ticker") or row.get("symbol") or row.get("ativo"))
+                    # Só ações/units (opções listadas na B3); FIIs, BDRs e futuros ficam de fora.
+                    if tk and tk not in vistos and re.match(r"^[A-Z]{4}(3|4|5|6|11)$", tk):
+                        vistos.add(tk)
+                        out.append(tk)
+    except Exception as err:
+        log(f"Aviso universo de opções (usando só a base): {err}")
+    return out
+
+
 def descobrir_opcoes_automatico(manuais: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Descobre automaticamente as séries mais líquidas de opções B3 (2 próximos vencimentos) + mescla com manuais."""
     auto_list: list[dict[str, Any]] = []
@@ -296,7 +338,7 @@ def descobrir_opcoes_automatico(manuais: list[dict[str, Any]]) -> list[dict[str,
             if isinstance(rows_c, list) and rows_c:
                 cache_fallback = rows_c
                 if (
-                    int(cache.get("ver") or 0) >= 1218
+                    int(cache.get("ver") or 0) >= OPCOES_CACHE_VER
                     and time.time() - float(cache.get("ts") or 0) < OPCOES_CACHE_TTL_S
                 ):
                     auto_list = rows_c
@@ -313,7 +355,11 @@ def descobrir_opcoes_automatico(manuais: list[dict[str, Any]]) -> list[dict[str,
             "Referer": "https://opcoes.net.br/opcoes/bovespa",
             "X-Requested-With": "XMLHttpRequest",
         })
-        for ativo in OPCOES_ATIVOS_BASE:
+        base_set = set(OPCOES_ATIVOS_BASE)
+        sem_opcoes = 0
+        for idx, ativo in enumerate(universo_opcoes_research()):
+            if idx and ativo not in base_set:
+                time.sleep(PAUSA_DESCOBERTA_OPCOES_S)  # ritmo educado com o site externo
             try:
                 url = f"https://opcoes.net.br/listaopcoes/completa?idAcao={ativo}&listarVencimentos=true&cotacoes=true"
                 r = sess.get(url, timeout=10)
@@ -354,14 +400,25 @@ def descobrir_opcoes_automatico(manuais: list[dict[str, Any]]) -> list[dict[str,
                 prox_vencs = set(sorted(vencs_validos)[:2])
                 filtradas = [c for c in candidatas if not prox_vencs or not c[1]["v"] or c[1]["v"] in prox_vencs]
                 filtradas.sort(key=lambda x: x[0], reverse=True)
-                for _, item in filtradas[:10]:
+                if ativo in base_set:
+                    escolhidas = filtradas[:SERIES_POR_ATIVO_BASE]
+                else:
+                    # Fora da base, só entra quem negociou: sem liquidez não há trava executável.
+                    escolhidas = [c for c in filtradas if c[0] > 0][:SERIES_POR_ATIVO_EXT]
+                    if not escolhidas:
+                        sem_opcoes += 1
+                for _, item in escolhidas:
+                    if ativo not in base_set:
+                        item["ext"] = 1
                     auto_list.append(item)
             except Exception:
                 continue
+        if sem_opcoes:
+            log(f"Opções: {sem_opcoes} empresas do Research sem séries negociadas (ficam fora da grade).")
         if auto_list:
             try:
                 OPCOES_AUTO_CACHE.write_text(
-                    json.dumps({"ver": 1253, "ts": time.time(), "opcoes": auto_list}, ensure_ascii=False),
+                    json.dumps({"ver": OPCOES_CACHE_VER, "ts": time.time(), "opcoes": auto_list}, ensure_ascii=False),
                     encoding="utf-8",
                 )
             except Exception:
@@ -1545,8 +1602,8 @@ def _garantir_instancia_unica() -> None:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1256)")
-    print("  Auto-Update + Espera Profit + 250 Ativos + 24 Opções (3V)")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1295)")
+    print("  Auto-Update + Espera Profit + 250 Ativos + Opções do Research")
     print("============================================================\n")
 
     _garantir_instancia_unica()
@@ -1557,6 +1614,11 @@ def main() -> None:
     if not ativos:
         raise SystemExit("Nenhum ativo encontrado.")
     opcoes = descobrir_opcoes_automatico(carregar_opcoes())
+    # v1295: a grade só sobe com o preço do ativo-objeto, então garante a assinatura dele.
+    for op in opcoes:
+        obj = _norm_ticker(op.get("ativo"))
+        if obj and obj not in ativos:
+            ativos.append(obj)
 
     leitor = None
     while leitor is None:
@@ -1590,6 +1652,7 @@ def main() -> None:
     ultima_lat_ms = 0
     ultimos_ativos_ok = 0
     grade_enviada: dict[str, str] = {}  # v1256: só regrava a grade de um ativo quando ela muda
+    grade_ext_ts: dict[str, float] = {}  # v1295: ativos fora da base sobem no máximo a cada 10 min
     ciclos = 0
 
     log("Ponte ativa! Pressione Ctrl+C para encerrar.\n")
@@ -1648,12 +1711,19 @@ def main() -> None:
                 ultimo_flush_prints = agora
 
             if agora - ultimo_flush_opcoes >= INTERVALO_OPCOES_S:
-                grades = [g for g in leitor.ler_grade_opcoes() if grade_enviada.get(g["ativo"]) != assinatura_grade(g)]
+                ext_ativos = {op["ativo"] for op in leitor.opcoes if op.get("ext")}
+                grades = [
+                    g for g in leitor.ler_grade_opcoes()
+                    if grade_enviada.get(g["ativo"]) != assinatura_grade(g)
+                    and (g["ativo"] not in ext_ativos or agora - grade_ext_ts.get(g["ativo"], 0.0) >= INTERVALO_OPCOES_EXT_S)
+                ]
                 if grades:
                     ok_o, info_o = enviar_records_d1(auth, "opcoes_grade", grades)
                     if ok_o:
                         for g in grades:
                             grade_enviada[g["ativo"]] = assinatura_grade(g)
+                            if g["ativo"] in ext_ativos:
+                                grade_ext_ts[g["ativo"]] = agora
                     if not ok_o or ciclos <= 2:
                         log(f"Opções D1: {info_o}" if ok_o else f"Opções D1 aviso: {info_o}")
                 ultimo_flush_opcoes = agora
