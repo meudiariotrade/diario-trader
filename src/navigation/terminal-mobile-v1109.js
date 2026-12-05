@@ -39,7 +39,7 @@
   const MOEDA = new Set(['USDBRL', 'DXY', 'EURUSD', 'EURBRL']), COMMOD = new Set(['BRENT', 'WTI', 'OURO', 'COBRE', 'PRATA']);
   const bolsa = sym => B3.test(sym) ? 'B3' : CRIPTO.test(sym) ? 'Cripto' : MOEDA.has(sym) ? 'Câmbio' : COMMOD.has(sym) ? 'Commodity' : INDICES.has(sym) ? 'Índice' : /^[A-Z.]{1,6}$/.test(sym) ? 'EUA' : '';
   // v1139: mostra o período escolhido e o tamanho de cada candle ("3M · diário"), em vez de só "1D", que confundia com o período 1D.
-  const intervalo = () => { const s = state(); const per = s.per || '1A'; const iv = g(() => ({ '1D': '5m', '3D': '15m', '5D': '15m', '1M': '60m' })[per], '1d') || '1d'; const vela = iv === '1d' ? (s.freq === 'S' ? 'semanal' : s.freq === 'M' ? 'mensal' : 'diário') : iv === '60m' ? '1 h' : iv.replace('m', ' min'); return per + ' · ' + vela; };
+  const intervalo = () => { const s = state(); const per = s.per || '1A'; const iv = g(() => ({ '1D': '5m', '3D': '15m', '5D': '15m', '1M': '60m' })[per], '1d') || '1d'; const vela = iv === '1d' ? (s.freq === 'S' ? 'semanal' : s.freq === 'M' ? 'mensal' : 'diário') : iv === '60m' ? '1 h' : iv.replace('m', ' min'); return (per === '1D' ? 'Hoje' : per) + ' · ' + vela; };
 
   /* ---------- leitura do cabeçalho original (mesmos números do gráfico) ---------- */
   function cotacao(gp) {

@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 c376dc996edc1ef83a02e641e1eda691c638fc3e695d58a0702875d8750e49e9 */
+/* Gerado de src/app-theme.css · SHA256 582c0bf6eecc6fbc8f8916a46d4a700b71114fad4a58be4f4e158ce5d55f2882 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -8972,6 +8972,8 @@ html[data-v427-tema=claro] .rtq-rel-pre{background:#F8FAFC;color:#0F172A;border-
 @media(max-width:860px){html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-popover .gp-pro-tools>.gp-draw-list>button{width:100%!important;min-height:36px!important}}
 
 /* v1125: escalas independentes e cursor dos subgráficos. */
+/* v1272: o atributo hidden não esconde <g> de SVG; sem isso a etiqueta de preço da mira ficava como caixa cinza vazia no canto. */
+#v421-gp .gp-cross[hidden]{display:none!important}
 #v421-gp .gp-cross-price rect{fill:#374151;stroke:none}
 #v421-gp .gp-cross-price text{font:600 10px system-ui;fill:#fff;stroke:none}
 #v421-gp .gp-sub-cross{stroke:#aab5c3;stroke-width:1;stroke-dasharray:3 3;pointer-events:none;vector-effect:non-scaling-stroke}

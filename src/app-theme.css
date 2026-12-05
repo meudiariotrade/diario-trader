@@ -8971,6 +8971,8 @@ html[data-v427-tema=claro] .rtq-rel-pre{background:#F8FAFC;color:#0F172A;border-
 @media(max-width:860px){html:root:root:root body.trmon.tpro-mobile #app#app #v421-gp .gp-mobile-popover .gp-pro-tools>.gp-draw-list>button{width:100%!important;min-height:36px!important}}
 
 /* v1125: escalas independentes e cursor dos subgráficos. */
+/* v1272: o atributo hidden não esconde <g> de SVG; sem isso a etiqueta de preço da mira ficava como caixa cinza vazia no canto. */
+#v421-gp .gp-cross[hidden]{display:none!important}
 #v421-gp .gp-cross-price rect{fill:#374151;stroke:none}
 #v421-gp .gp-cross-price text{font:600 10px system-ui;fill:#fff;stroke:none}
 #v421-gp .gp-sub-cross{stroke:#aab5c3;stroke-width:1;stroke-dasharray:3 3;pointer-events:none;vector-effect:non-scaling-stroke}
