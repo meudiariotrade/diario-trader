@@ -71,3 +71,39 @@ test('tela e rota: cache de 5 min, sem timers nem Supabase, cancela ao sair da a
  assert.match(fs.readFileSync('src/index.html','utf8'),/src\/shared\/cripto-mesa-v1277\.js/);
  assert.match(fs.readFileSync('src/service-worker.js','utf8'),/"src\/shared\/cripto-mesa-v1277\.js"/);
 });
+
+/* v1278: Binance, Bybit e Deribit bloqueadas (como na borda dos EUA) — Bitget e Hyperliquid seguram a mesa; OKX em fila. */
+test('v1278: reservas Bitget/Hyperliquid/Kraken e OKX um pedido por vez',async()=>{
+ const {criptoMesa}=await mod();const orig=globalThis.fetch;let okxAbertos=0,okxMax=0,ok429=0;
+ globalThis.fetch=async(url,o={})=>{const u=String(url);let f;
+  if(/binance|bybit|deribit/.test(u))f={status:/binance/.test(u)?451:403,body:{}};
+  else if(/okx\.com/.test(u)){okxAbertos++;okxMax=Math.max(okxMax,okxAbertos);await new Promise(r=>setImmediate(r));okxAbertos--;
+   if(/funding-rate\?/.test(u)&&ok429++===0)f={status:429,body:{}};else f=/funding-rate\?/.test(u)?{body:{data:[{fundingRate:'0.0002'}]}}:{body:{data:[]}}}
+  else if(/bitget.*candles/.test(u))f={body:{data:horas(49).map((t,i)=>[String(t),'0','0','0',String(90000+i),'1','1'])}};
+  else if(/bitget.*open-interest/.test(u))f={body:{data:{openInterestList:[{symbol:'BTCUSDT',size:'1000'}]}}};
+  else if(/bitget.*history-fund-rate/.test(u))f={body:{data:Array.from({length:100},(_,i)=>({fundingRate:String(0.0001*(i%3)),fundingTime:String(agora-i*8*3600e3)}))}};
+  else if(/bitget.*current-fund-rate/.test(u))f={body:{data:[{fundingRate:'0.0003'}]}};
+  else if(/bitget.*account-long-short/.test(u))f={body:{data:[{ts:String(agora),longShortAccountRatio:'1.8'}]}};
+  else if(/bitget.*taker-buy-sell/.test(u))f={body:{data:[{ts:String(agora),buyVolume:'60',sellVolume:'40'}]}};
+  else if(/bitget.*spot.*tickers/.test(u))f={body:{data:[{lastPr:'100000'}]}};
+  else if(/hyperliquid/.test(u)){const b=JSON.parse(o.body);assert.strictEqual(o.method,'POST');
+   if(b.type==='metaAndAssetCtxs')f={body:[{universe:[{name:'ETH'},{name:'BTC'}]},[{},{funding:'0.0000125',openInterest:'20000',markPx:'100000'}]]};
+   else if(b.type==='fundingHistory')f={body:Array.from({length:480},(_,i)=>({coin:'BTC',fundingRate:'0.00001',time:agora-i*3600e3}))};
+   else f={body:[]}}
+  else if(/kraken\.com.*Depth/.test(u))f={body:{error:[],result:{XXBTZUSD:{bids:[['99990','1',1],['97900','3',1]],asks:[['100010','1',1],['102100','3',1]]}}}};
+  else if(/coinbase.*ticker/.test(u))f={body:{price:'100100'}};
+  else f={status:503,body:{}};
+  return new Response(JSON.stringify(f.body),{status:f.status||200})};
+ let r;try{r=await criptoMesa('BTC',agora)}finally{globalThis.fetch=orig}
+ const j=r.body;assert.strictEqual(r.status,200);
+ assert.strictEqual(okxMax,1,'OKX nunca recebe dois pedidos ao mesmo tempo');
+ assert.ok(j.fontes.some(f=>f.id==='okx.funding_atual'&&f.ok),'429 da OKX tem uma nova tentativa');
+ assert.strictEqual(j.preco.ex,'Bitget');
+ const hl=j.funding.find(f=>f.ex==='Hyperliquid');assert.ok(hl);assert.ok(Math.abs(hl.atual-0.0001)<1e-12,'taxa por hora ×8');
+ assert.strictEqual(j.funding.find(f=>f.ex==='Bitget').atual,0.0003);
+ assert.strictEqual(j.oiAtual.Hyperliquid,2e9);assert.ok(j.oiAtual.Bitget>9e7);
+ assert.strictEqual(j.ls.varejoBitget.at(-1)[1],1.8);assert.deepStrictEqual(j.ls.takerBitget.at(-1).slice(1),[60,40]);
+ assert.strictEqual(j.premio.usdtFonte,'Bitget');assert.ok(Math.abs(j.premio.pct-0.1)<1e-9);
+ assert.ok(j.prof.some(p=>p.ex==='Kraken'&&p.completo));
+ const f=EV.fundingCripto(j.funding,j.oiAtual);assert.ok(f.ponderadoPorOi);assert.ok(f.corretoras.length>=2);
+});

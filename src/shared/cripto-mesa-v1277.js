@@ -63,24 +63,27 @@ function blocoFunding(j) {
   return bloco('Funding (por 8 h)', kv(f.ponderadoPorOi ? 'Média ponderada pelos contratos' : 'Média simples', `${S(f.ponderado * 100, 4)}% · ${S(f.anualizado, 1)}% ao ano`, cls(f.ponderado)) + linhas +
     (alto.length ? `<p class="cr1277-n a">Funding entre os 10% mais altos do período em ${E(alto.join(', '))}: comprados pagando caro para manter posição.</p>` : '') +
     (baixo.length ? `<p class="cr1277-n a">Funding entre os 10% mais baixos do período em ${E(baixo.join(', '))}: vendidos pagando para manter posição.</p>` : ''),
-    'Percentil contra o histórico de cada corretora (' + (amostra || 'sem histórico') + '). Frequência passada não é probabilidade.');
+    'Percentil contra o histórico de cada corretora (' + (amostra || 'sem histórico') + ').' + (f.corretoras.some((c) => c.ex === 'Hyperliquid') ? ' Hyperliquid cobra por hora: taxa ×8 para comparar.' : '') + ' Frequência passada não é probabilidade.');
 }
 function blocoLS(j) {
-  const L = j.ls || {}, top = ultimo(L.topBinance), vb = ultimo(L.varejoBinance), vy = ultimo(L.varejoBybit), vo = ultimo(L.varejoOkx);
+  const L = j.ls || {}, top = ultimo(L.topBinance), vb = ultimo(L.varejoBinance);
   const soma4 = (S) => { if (!Array.isArray(S) || !S.length) return null; const fim = S.at(-1)[0], x = S.filter((r) => r[0] > fim - 4 * 3600); const b = x.reduce((s, r) => s + (r[1] || 0), 0), v = x.reduce((s, r) => s + (r[2] || 0), 0); return b > 0 && v > 0 ? b / v : null; };
-  const tb = soma4(L.takerBinance), to = soma4(L.takerOkx);
-  const r = (x) => (x ? N(x[1], 2) : '—');
-  const corpo = kv('Grandes contas (Binance, por posição)', r(top)) + kv('Varejo Binance (contas)', r(vb)) + kv('Varejo Bybit (contas)', r(vy)) + kv('Varejo OKX (contas)', r(vo)) +
-    kv('Agressão compra ÷ venda, 4 h · Binance', tb ? N(tb, 2) : '—', tb ? cls(tb - 1) : '') + kv('Agressão compra ÷ venda, 4 h · OKX', to ? N(to, 2) : '—', to ? cls(to - 1) : '');
+  /* Só as corretoras que responderam agora; as que não responderam vão para a nota (nunca linha vazia). */
+  const razoes = [['Grandes contas (Binance, por posição)', top], ['Varejo Binance (contas)', vb], ['Varejo Bybit (contas)', ultimo(L.varejoBybit)], ['Varejo OKX (contas)', ultimo(L.varejoOkx)], ['Varejo Bitget (contas)', ultimo(L.varejoBitget)]];
+  const agr = [['Binance', soma4(L.takerBinance)], ['OKX', soma4(L.takerOkx)], ['Bitget', soma4(L.takerBitget)]];
+  const tem = razoes.filter(([, x]) => x && Number.isFinite(x[1])), temA = agr.filter(([, x]) => x);
+  const faltam = [...razoes.filter(([, x]) => !(x && Number.isFinite(x[1]))).map(([k]) => k.replace(/ \(.*\)/, '')), ...agr.filter(([, x]) => !x).map(([k]) => 'Agressão ' + k)];
+  if (!tem.length && !temA.length) return bloco('Comprados ÷ vendidos', vazio('Nenhuma corretora devolveu long/short agora.'), '');
+  const corpo = tem.map(([k, x]) => kv(k, N(x[1], 2), cls(x[1] - 1))).join('') + temA.map(([k, x]) => kv('Agressão compra ÷ venda, 4 h · ' + k, N(x, 2), cls(x - 1))).join('');
   const div = top && vb ? (top[1] - 1) * (vb[1] - 1) < 0 : false;
   return bloco('Comprados ÷ vendidos', corpo + (div ? `<p class="cr1277-n a">Grandes contas e varejo em lados opostos na Binance (${N(top[1], 2)} × ${N(vb[1], 2)}).</p>` : ''),
-    'Razão > 1 = mais comprados. Leitura das últimas horas (1 h por ponto).');
+    'Razão > 1 = mais comprados. Leitura das últimas horas (1 h por ponto).' + (faltam.length ? ' Sem resposta agora: ' + faltam.join(', ') + '.' : ''));
 }
 function blocoPremio(j) {
   const p = j.premio, b = j.basis;
-  const corpo = (p ? kv('Prêmio Coinbase (US$) × Binance (USDT)', `${S(p.pct, 3)}%`, cls(p.pct)) : kv('Prêmio Coinbase', 'sem as duas cotações agora')) +
+  const corpo = (p ? kv('Prêmio Coinbase (US$) × ' + (p?.usdtFonte || 'Binance') + ' (USDT)', `${S(p.pct, 3)}%`, cls(p.pct)) : kv('Prêmio Coinbase', 'sem as duas cotações agora')) +
     (b ? kv('Basis CME (futuro ÷ spot)', `${S(b.pct, 2)}%`, cls(b.pct)) + kv('Basis anualizado', b.anual != null ? `${S(b.anual, 1)}% ao ano` : 'vencimento próximo') + `<p class="cr1277-n">${N(b.dias, 0)} dias até o vencimento estimado.</p>` : kv('Basis CME', 'sem o futuro agora'));
-  return bloco('Prêmio dos EUA e basis', corpo, [p ? 'Coinbase ' + PX(p.coinbase) + ' · Binance ' + PX(p.binance) + '. ' + p.nota : '', b ? b.fonte + ' (contrato contínuo) contra spot ' + b.spotFonte + '; vencimento estimado na última sexta-feira do mês.' : ''].filter(Boolean).join(' '));
+  return bloco('Prêmio dos EUA e basis', corpo, [p ? 'Coinbase ' + PX(p.coinbase) + ' · ' + (p.usdtFonte || 'Binance') + ' ' + PX(p.usdt ?? p.binance) + '. ' + p.nota : '', b ? b.fonte + ' (contrato contínuo) contra spot ' + b.spotFonte + '; vencimento estimado na última sexta-feira do mês.' : ''].filter(Boolean).join(' '));
 }
 function blocoLiq(j) {
   const l = j.liq, eng = EV(), z = j.preco && eng?.zonasLiquidacao ? eng.zonasLiquidacao(j.preco.h1, j.oi) : null;
