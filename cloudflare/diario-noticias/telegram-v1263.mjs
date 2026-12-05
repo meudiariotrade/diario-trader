@@ -97,11 +97,28 @@ function textoFallback(tipo, p) {
   const mktTag = p.market === 'US' ? 'Ações EUA' : p.market === 'CRYPTO' ? 'Cripto 24/7' : 'B3';
 
   if (tipo === 'observacao') {
+    const st = p.setup || null;
+    const gat = p.gatilho ?? p.rompimento;
+    if (st && st.tipo === 'pullback') {
+      return [
+        `<b>🎯 Pullback armado · ${mktTag} · ${escHtml(p.ticker)}</b>`,
+        `<i>Atualizado em ${escHtml(dtEnt)} · Aguardando o gatilho no pregão</i>`,
+        '',
+        `• <b>Preço atual:</b> ${cur} ${escHtml(p.precoAtual)} · <b>Gatilho:</b> ${cur} ${escHtml(gat)} (máxima do candle anterior; entra no rompimento, sem esperar o fechamento${p.distRompPct != null ? `, +${escHtml(p.distRompPct)}%` : ''})`,
+        `• <b>Correção:</b> ${escHtml(st.barrasCorrecao)} candles, devolveu ${escHtml(st.retracaoPct)}% do impulso · topo em ${cur} ${escHtml(st.topo)} · fundo da correção em ${cur} ${escHtml(st.fundoCorrecao)}${st.mm20 ? ` · MM20 em ${cur} ${escHtml(st.mm20)}` : ''}`,
+        `• <b>Plano se romper:</b> Stop em ${cur} ${escHtml(p.stop)} (abaixo do fundo da correção) · Alvo 1 em ${cur} ${escHtml(p.alvo1)} (topo anterior) · Alvo 2 em ${cur} ${escHtml(p.alvo2)}${p.rr ? ` (${escHtml(p.rr)} vezes o risco)` : ''}`,
+        '',
+        `<b>Leitura:</b> ${escHtml(p.explicacao || 'Correção curta em tendência de alta, aguardando retomada.')}`,
+        '• <b>Invalidação:</b> perder o fundo da correção antes do gatilho. Se o preço passar do gatilho e o alvo não pagar mais 2 vezes o risco, a entrada é descartada (atrasada).',
+        '',
+        '<i>Setup armado (não é entrada ativa ainda) · Diário de Trader</i>'
+      ].filter(Boolean).join('\n');
+    }
     return [
       `<b>👀 Lista de Observação · ${mktTag} · ${escHtml(p.ticker)}</b>`,
       `<i>Atualizado em ${escHtml(dtEnt)} · Aguardando rompimento no pregão</i>`,
       '',
-      `• <b>Preço atual:</b> ${cur} ${escHtml(p.precoAtual)} · <b>Gatilho de rompimento:</b> ${cur} ${escHtml(p.rompimento)}${p.distRompPct != null ? ` (+${escHtml(p.distRompPct)}%)` : ''}`,
+      `• <b>Preço atual:</b> ${cur} ${escHtml(p.precoAtual)} · <b>Gatilho de rompimento:</b> ${cur} ${escHtml(gat)}${p.distRompPct != null ? ` (+${escHtml(p.distRompPct)}%)` : ''}`,
       `• <b>Plano se romper:</b> Stop técnico em ${cur} ${escHtml(p.stop)} · Alvo 1 em ${cur} ${escHtml(p.alvo1)} · Alvo 2 em ${cur} ${escHtml(p.alvo2)}${p.rr ? ` (R/R ${escHtml(p.rr)}x)` : ''}`,
       '',
       `<b>Por que está no radar:</b> ${escHtml(p.explicacao || 'Ativo em tendência primária de alta se aproximando da resistência de 20 pregões.')}`,
@@ -141,6 +158,7 @@ function textoFallback(tipo, p) {
       `• <b>Alvo 1 (parcial):</b> ${cur} ${escHtml(p.alvo1)}${tec.distAlvo1Pct ? ` (+${escHtml(tec.distAlvo1Pct)}%)` : ''} · <b>Alvo 2 (final):</b> ${cur} ${escHtml(p.alvo2)}${tec.distAlvo2Pct ? ` (+${escHtml(tec.distAlvo2Pct)}%)` : ''} · <b>R/R:</b> ${escHtml(p.rr)}x`,
       '',
       `<b>Leitura Técnica (1D):</b> ${escHtml(p.explicacao || 'Tendência primária de alta alinhada com momentum comprador.')}`,
+      p.setup && p.setup.tipo === 'pullback' ? `• <b>Setup:</b> pullback de ${escHtml(p.setup.barrasCorrecao)} candles (${escHtml(p.setup.retracaoPct)}% do impulso); entrada no rompimento da máxima do último candle da correção (${cur} ${escHtml(p.gatilho ?? p.entrada)}); stop abaixo do fundo da correção (${cur} ${escHtml(p.setup.fundoCorrecao)}).` : '',
       tec.sup20 && tec.res20 ? `• <b>Estrutura do gráfico:</b> suporte de 20 pregões em ${cur} ${escHtml(tec.sup20)}, resistência em ${cur} ${escHtml(tec.res20)}${tec.mm20 ? `, MM20 em ${cur} ${escHtml(tec.mm20)}` : ''}${tec.volRel ? ` e volume ${escHtml(tec.volRel)}x a média` : ''}.` : '',
       `• <b>Gestão:</b> realização parcial no Alvo 1 trazendo o stop para o ponto de entrada; invalidação imediata se perder ${cur} ${escHtml(p.stop)}.`,
       '',
@@ -176,11 +194,12 @@ async function redigirNotaIA(env, tipo, payload) {
     'Escreva em português impecável, fluido, técnico e natural — NUNCA use frases rasas como "está em uma boa situação", "vamos monitorar e ajustar se necessário".',
     'REGRAS INEGOCIÁVEIS:',
     '1. ZERO INVENÇÃO: cite APENAS tickers, preços, datas, suportes, resistências, ATR, MM20, MM200, RSI e volumes presentes no JSON. Jamais mencione outro ativo que não esteja no JSON.',
-    '2. Se for OBSERVAÇÃO (radar de rompimento): deixe 100% claro que NÃO é entrada ativa ainda — explique o ponto exato de rompimento a observar durante o pregão, a estrutura técnica no gráfico diário e o plano de stop/alvos caso rompa.',
+    '2. Se for OBSERVAÇÃO: deixe 100% claro que NÃO é entrada ativa ainda. Se payload.setup.tipo for "pullback", explique: correção (barrasCorrecao candles, retracaoPct% do impulso, topo e fundoCorrecao), que a entrada acontece no instante em que o preço romper o gatilho (máxima do candle anterior), sem esperar o fechamento do candle, o stop abaixo do fundo da correção, alvo 1 no topo anterior e alvo 2 com pelo menos 2 vezes o risco. Caso contrário, explique o ponto de rompimento a observar e o plano de stop/alvos.',
     '3. Se for ENTRADA (Swing Trade ou Opções): estruture em blocos claros:',
     '   - Título em negrito + linha em itálico com a data/hora exata da entrada.',
-    '   - <b>Leitura Técnica do Gráfico (1D):</b> posição vs MM200 e MM20, momentum/RSI, volume relativo (se presente), suporte recente (sup20) e resistência (res20).',
-    '   - <b>Por que o Stop e os Alvos estão aí:</b> justifique o stop pela distância em % e em múltiplos de ATR(14) abaixo do suporte e o plano de parcial no Alvo 1 + condução até Alvo 2. Se for Opções/Trava, deixe claro que é risco definido, contratos/strikes, débito, breakeven e payoff.',
+    '   - <b>Leitura Técnica do Gráfico (1D):</b> posição vs MM200 e MM20, momentum/RSI, volume relativo (se presente), suporte recente (sup20) e resistência (res20). Se payload.setup.tipo for "pullback", descreva a correção (candles, % do impulso, topo, fundoCorrecao) e diga que a entrada foi o rompimento da máxima do último candle da correção (gatilho).',
+    '   - Nunca use a notação "R" ou "R-múltiplo"; escreva "vezes o risco".',
+    '   - <b>Por que o Stop e os Alvos estão aí:</b> no pullback, o stop fica logo abaixo do fundo da correção, o Alvo 1 é o topo anterior e o Alvo 2 a projeção do impulso; nos demais, justifique o stop pela distância em % e em múltiplos de ATR(14) abaixo do suporte. Explique o plano de parcial no Alvo 1 + condução até Alvo 2. Se for Opções/Trava, deixe claro que é risco definido, contratos/strikes, débito, breakeven e payoff.',
     '   - <b>Filtro Fundamentalista &amp; Regime:</b> conecte Saúde/5 e o regime atual de mercado.',
     '4. Se for SAÍDA: traga datas exatas, duração, resultado em % e R. Se foi STOP/PREJUÍZO, faça uma autópsia técnica honesta do que pode ter falhado.',
     '5. Formatação: use apenas Telegram HTML simples (<b>, <i>, <code>). NUNCA use Markdown (** ou #). Entre 750 e 1.850 caracteres.',

@@ -34,6 +34,19 @@ function makeSampleUniverse() {
   ];
 }
 
+// v1287: universo com candles de pullback e preço atual no gatilho (máxima do último candle da correção)
+function universoNoGatilho() {
+  const { seriePullback } = require('./helpers/pullback-serie.cjs');
+  const candles = {};
+  const rows = makeSampleUniverse().map((r) => {
+    const cs = seriePullback(r.preco);
+    candles[r.ticker] = cs;
+    const s = teses.detectarPullbackCompra(cs);
+    return s.ok ? { ...r, preco: s.gatilho } : r;
+  });
+  return { rows, candles };
+}
+
 test('v1122: normNota100 corrige escala 0-4 do screener e gera teses fundamentalistas automaticamente', () => {
   localStorage.clear();
   const rows = makeSampleUniverse();
@@ -75,8 +88,9 @@ test('v1122: rebalancearCarteiraMensal monta Top 12 com limite <= 3 por setor e 
 
 test('v1122: syncSwingOportunidades captura entradas Swing Trade e alimenta Forward Test', () => {
   localStorage.clear();
-  const rows = makeSampleUniverse();
-  const sw = teses.syncSwingOportunidades(rows, { market: 'BR' });
+  // v1287: entrada só por pullback confirmado (rompimento da máxima do último candle da correção)
+  const { rows, candles } = universoNoGatilho();
+  const sw = teses.syncSwingOportunidades(rows, { market: 'BR', candles });
   assert.ok(sw.criadas >= 3, 'Deve capturar entradas Swing Trade validas');
   const fw = teses.calcularMetricasForward();
   assert.equal(fw.total, sw.criadas);
@@ -97,8 +111,8 @@ test('v1122: syncRadarOpcoes monta travas verticais 100% risco definido e zero v
 
 test('v1122: syncMesaQuant + gerarRelatorioPeriodo (semanal e mensal) consolidam as 3 carteiras com transparencia', () => {
   localStorage.clear();
-  const rows = makeSampleUniverse();
-  const res = teses.syncMesaQuant(rows, { market: 'BR' });
+  const { rows, candles } = universoNoGatilho();
+  const res = teses.syncMesaQuant(rows, { market: 'BR', candles });
   assert.ok(res.mensal.posicoes.length === 12);
   assert.ok(res.swing.criadas >= 3);
   assert.ok(res.opcoes.length >= 4);
@@ -181,7 +195,8 @@ test('v1148: syncRadarOpcoes puxa grade real do Profit (OPG.rows) com codigos e 
 
 test('v1148: renderCentralTeses separa visualmente as 3 carteiras, mostra explicacao, curva SVG e Exportar PDF', () => {
   localStorage.clear();
-  teses.syncMesaQuant(makeSampleUniverse(), { market: 'BR' });
+  const u = universoNoGatilho();
+  teses.syncMesaQuant(u.rows, { market: 'BR', candles: u.candles });
 
   localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('mensal'));
   const htmlMensal = teses.renderCentralTeses('');

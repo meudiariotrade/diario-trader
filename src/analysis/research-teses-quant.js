@@ -147,7 +147,7 @@ function tgDesenharGraficoPng(payload,candles){
   if(!isOp){
    if(a2>0)niveis.push({px:a2,cor:'#22c55e',glow:'rgba(34,197,94,0.35)',lbl:'ALVO 2',det:cur+' '+fmt(a2,2)+'  /  +'+fmt(((a2/ent)-1)*100,1)+'%'});
    if(a1>0&&a1!==a2)niveis.push({px:a1,cor:'#34d399',glow:'rgba(52,211,153,0.30)',lbl:'ALVO 1',det:cur+' '+fmt(a1,2)+'  /  +'+fmt(((a1/ent)-1)*100,1)+'%'});
-   if(ent>0)niveis.push({px:ent,cor:isObs?'#38bdf8':'#fbbf24',glow:isObs?'rgba(56,189,248,0.45)':'rgba(251,191,36,0.45)',lbl:isObs?'ROMPIMENTO':'ENTRADA',det:cur+' '+fmt(ent,2),halo:true});
+   if(ent>0)niveis.push({px:ent,cor:isObs?'#38bdf8':'#fbbf24',glow:isObs?'rgba(56,189,248,0.45)':'rgba(251,191,36,0.45)',lbl:isObs?'GATILHO':'ENTRADA',det:cur+' '+fmt(ent,2),halo:true});
    if(st>0)niveis.push({px:st,cor:'#f97316',glow:'rgba(249,115,22,0.40)',lbl:'STOP',det:cur+' '+fmt(st,2)+'  /  '+fmt(((st/ent)-1)*100,1)+'%'});
   }else{
    if(a2>0)niveis.push({px:a2,cor:'#22c55e',glow:'rgba(34,197,94,0.35)',lbl:'STRIKE V',det:cur+' '+fmt(a2,2)});
@@ -259,7 +259,7 @@ function tgDesenharGraficoPng(payload,candles){
   ctx.fillStyle='#f8fafc';
   ctx.font='700 20px system-ui, -apple-system, sans-serif';
   const mktLbl=payload.market==='US'?'EUA':payload.market==='CRYPTO'?'CRIPTO':'B3';
-  const subTit=isOp?(payload.estrutura||'Opções'):isObs?('OBSERVAÇÃO · '+mktLbl+' · 1D'):('SWING TRADE · '+mktLbl+' · 1D');
+  const subTit=isOp?(payload.estrutura||'Opções'):isObs?('PULLBACK ARMADO · '+mktLbl+' · 1D'):('SWING TRADE · '+mktLbl+' · 1D');
   ctx.fillText(String(payload.ticker||'')+'  ·  '+subTit,padL,36);
   ctx.fillStyle='#94a3b8';
   ctx.font='500 13px system-ui, -apple-system, sans-serif';
@@ -298,7 +298,7 @@ async function tgEnviarEvento({id,tipo,payload,forcar=false}){
   const cur=CURR[pEnriq.market]||'R$';
   const caption=pngBase64
    ?(tipo==='observacao'
-     ?('<b>👀 Observação · '+E(pEnriq.ticker||'')+' ('+E(pEnriq.market||'BR')+')</b>\nAtual '+cur+' '+fmt(pEnriq.precoAtual)+' · Gatilho rompimento '+cur+' '+fmt(pEnriq.rompimento)+' · Stop '+cur+' '+fmt(pEnriq.stop))
+     ?('<b>🎯 Pullback armado · '+E(pEnriq.ticker||'')+' ('+E(pEnriq.market||'BR')+')</b>\nAtual '+cur+' '+fmt(pEnriq.precoAtual)+' · Gatilho (máx. do candle) '+cur+' '+fmt(pEnriq.gatilho??pEnriq.rompimento)+' · Stop '+cur+' '+fmt(pEnriq.stop))
      :('<b>📊 '+E(pEnriq.ticker||'')+' · '+(pEnriq.categoria==='opcoes'?E(pEnriq.estrutura||'Opções'):'Swing Trade ('+E(pEnriq.market||'BR')+')')+'</b>\n'
       +(pEnriq.categoria==='opcoes'
         ?('Spot '+cur+' '+fmt(pEnriq.spotEntrada)+' · Débito '+cur+' '+fmt(pEnriq.riscoMax)+' · Payoff '+fmt(pEnriq.payoff,2)+'x')
@@ -357,6 +357,158 @@ const OPCOES_LIQUIDAS=new Set(['PETR4','VALE3','BBAS3','ITUB4','B3SA3','BBDC4','
 
 function lsGet(k,def){try{const raw=localStorage.getItem(k);return raw?JSON.parse(raw):def}catch{return def}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+
+/* ---------- v1287: PULLBACK COM GATILHO NA MÁXIMA DO ÚLTIMO CANDLE DA CORREÇÃO ----------
+   Regra: tendência de alta no diário + impulso + correção fraca até a região (MM20 ou Fibo 38,2–61,8%).
+   A entrada acontece no momento em que o preço rompe a máxima do candle anterior (sem esperar o fechamento).
+   Stop logo abaixo do fundo da correção; alvo 1 no topo anterior; alvo 2 na projeção do impulso.
+   Só arma se o alvo 2 pagar pelo menos 2 vezes o risco. Cálculo 100% determinístico no aparelho. */
+const PB_CACHE_KEY='diario-pullback-setups-v1287';
+const PB_RR_MIN=2;
+const PB_TOL_GAP=0.01; // até 1% acima do gatilho conta como execução no gatilho; acima disso entra no preço atual
+const pbMedia=(arr,ini,fim)=>{let s=0,n=0;for(let i=Math.max(0,ini);i<=fim;i++){const v=arr[i];if(Number.isFinite(v)){s+=v;n++;}}return n?s/n:null;};
+const pbDataLocal=(ms,tz)=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms));}catch{return new Date(ms).toISOString().slice(0,10);}};
+const pbMinLocal=(ms,tz)=>{try{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return Number(p.hour)*60+Number(p.minute);}catch{return 0;}};
+const pbTz=mkt=>String(mkt||'BR').toUpperCase()==='US'?'America/New_York':'America/Sao_Paulo';
+const pbFechamentoMin=mkt=>String(mkt||'BR').toUpperCase()==='US'?16*60+15:18*60;
+/** Remove o candle do dia ainda em formação (o gatilho sempre usa candle FECHADO). */
+function candlesFechados(cs,mkt='BR',nowMs=Date.now()){
+ const arr=(Array.isArray(cs)?cs:[]).filter(x=>x&&N(x.h)>0&&N(x.l)>0&&N(x.c)>0&&N(x.o)>0);
+ if(!arr.length)return arr;
+ const tz=pbTz(mkt),ult=arr[arr.length-1];
+ if(Number.isFinite(N(ult.t))&&pbDataLocal(ult.t,tz)===pbDataLocal(nowMs,tz)&&pbMinLocal(nowMs,tz)<pbFechamentoMin(mkt))return arr.slice(0,-1);
+ return arr;
+}
+/** Chave de referência do dia: muda 1x antes do pregão e 1x depois do fechamento (no máximo 2 buscas/dia por ativo). */
+function pbRefDia(mkt='BR',nowMs=Date.now()){
+ const tz=pbTz(mkt);
+ return pbDataLocal(nowMs,tz)+'|'+(pbMinLocal(nowMs,tz)>=pbFechamentoMin(mkt)?'pos':'pre');
+}
+/**
+ * Detecta pullback de compra em candles diários FECHADOS.
+ * Retorna {ok:true,...plano} ou {ok:false,motivo}.
+ */
+function detectarPullbackCompra(csIn,opts={}){
+ const tick=N(opts.tick)||0.01;
+ const cs=(Array.isArray(csIn)?csIn:[]).filter(x=>x&&N(x.h)>0&&N(x.l)>0&&N(x.c)>0);
+ const n=cs.length;
+ if(n<60)return {ok:false,motivo:'historico_curto'};
+ const H=cs.map(x=>x.h),L=cs.map(x=>x.l),C=cs.map(x=>x.c),V=cs.map(x=>N(x.v)||0);
+ const last=n-1;
+ const mm20=pbMedia(C,last-19,last),mm20Ant=pbMedia(C,last-24,last-5),mm50=pbMedia(C,last-49,last);
+ const mm200=n>=200?pbMedia(C,last-199,last):null;
+ let trS=0,trN=0;
+ for(let i=Math.max(1,n-14);i<n;i++){trS+=Math.max(H[i]-L[i],Math.abs(H[i]-C[i-1]),Math.abs(L[i]-C[i-1]));trN++;}
+ const atr=trN?trS/trN:null;
+ if(!(atr>0))return {ok:false,motivo:'sem_atr'};
+ // 1) Contexto: tendência de alta
+ if(!(mm20>mm50&&mm20>mm20Ant))return {ok:false,motivo:'sem_tendencia_alta'};
+ if(mm200!==null&&!(C[last]>mm200))return {ok:false,motivo:'abaixo_mm200'};
+ // 2) Topo do impulso: maior máxima dos últimos 20 candles, com 2 a 12 candles de correção depois dele
+ let topoIdx=last-19;
+ for(let i=last-19;i<=last;i++)if(H[i]>=H[topoIdx])topoIdx=i;
+ const barrasCorrecao=last-topoIdx;
+ if(barrasCorrecao<2)return {ok:false,motivo:'sem_correcao'};
+ if(barrasCorrecao>12)return {ok:false,motivo:'correcao_longa'};
+ const topo=H[topoIdx];
+ let fundoIdx=Math.max(0,topoIdx-20);
+ for(let i=Math.max(0,topoIdx-20);i<=topoIdx;i++)if(L[i]<=L[fundoIdx])fundoIdx=i;
+ const fundoImpulso=L[fundoIdx],impulso=topo-fundoImpulso;
+ if(!(impulso>=2*atr))return {ok:false,motivo:'impulso_fraco'};
+ let corrIdx=topoIdx+1;
+ for(let i=topoIdx+1;i<=last;i++)if(L[i]<=L[corrIdx])corrIdx=i;
+ const fundoCorrecao=L[corrIdx];
+ const retr=(topo-fundoCorrecao)/impulso;
+ if(retr<0.236)return {ok:false,motivo:'correcao_rasa'};
+ if(retr>0.70)return {ok:false,motivo:'correcao_funda'};
+ // 3) Correção fraca: candles menores OU volume menor que no impulso
+ const amp=i=>H[i]-L[i];
+ const ampImp=pbMedia(cs.map((_,i)=>amp(i)),fundoIdx+1,topoIdx),ampCor=pbMedia(cs.map((_,i)=>amp(i)),topoIdx+1,last);
+ const volImp=pbMedia(V,fundoIdx+1,topoIdx),volCor=pbMedia(V,topoIdx+1,last);
+ const candlesMenores=ampImp>0&&ampCor<=ampImp*1.05;
+ const volumeMenor=volImp>0&&volCor>0&&volCor<volImp;
+ if(!candlesMenores&&!volumeMenor)return {ok:false,motivo:'correcao_forte'};
+ // 4) Local: fundo da correção na MM20 ou na zona Fibo 38,2–61,8%
+ const naMM20=fundoCorrecao<=mm20+0.5*atr&&fundoCorrecao>=mm20-1.0*atr;
+ const naFibo=retr>=0.382&&retr<=0.618;
+ if(!naMM20&&!naFibo)return {ok:false,motivo:'fora_da_regiao'};
+ // 5) Gatilho na máxima do último candle FECHADO da correção; stop abaixo do fundo da correção
+ const ref=cs[last];
+ const gatilho=R(ref.h+tick,2);
+ const stop=R(fundoCorrecao-Math.max(tick,0.1*atr),2);
+ const risco=gatilho-stop;
+ if(!(risco>0))return {ok:false,motivo:'risco_invalido'};
+ const riscoPct=risco/gatilho*100;
+ if(riscoPct>9)return {ok:false,motivo:'stop_largo'};
+ if(riscoPct<0.8)return {ok:false,motivo:'stop_curto'};
+ // 6) Alvos: topo anterior (parcial) e projeção do impulso a partir do fundo da correção (final)
+ const alvo1=R(topo,2);
+ const alvo2=R(fundoCorrecao+impulso,2);
+ if(!(alvo1>gatilho))return {ok:false,motivo:'gatilho_acima_do_topo'};
+ const rr=(alvo2-gatilho)/risco;
+ if(rr<PB_RR_MIN)return {ok:false,motivo:'alvo_nao_paga_2x',rr:R(rr,2)};
+ const confluencias=[];
+ if(naMM20)confluencias.push('Fundo da correção na MM20 ('+fmt(mm20)+')');
+ if(naFibo)confluencias.push('Retração de '+fmt(retr*100,1)+'% do impulso (zona Fibo 38,2–61,8%)');
+ if(candlesMenores)confluencias.push(ampCor<ampImp?'Candles da correção '+fmt((1-ampCor/ampImp)*100,0)+'% menores que no impulso':'Correção sem candles maiores que os do impulso');
+ if(volumeMenor)confluencias.push('Volume da correção '+fmt((1-volCor/volImp)*100,0)+'% abaixo do impulso');
+ if(mm200!==null)confluencias.push('Acima da MM200 (+'+fmt((C[last]/mm200-1)*100,1)+'%)');
+ return {
+  ok:true,tipoSetup:'pullback',
+  gatilho,stop,alvo1,alvo2,rr:R(rr,2),riscoPct:R(riscoPct,1),
+  topo:R(topo,2),fundoImpulso:R(fundoImpulso,2),fundoCorrecao:R(fundoCorrecao,2),
+  retracaoPct:R(retr*100,1),barrasCorrecao,atr14:R(atr,2),mm20:R(mm20,2),mm50:R(mm50,2),mm200:mm200!==null?R(mm200,2):null,
+  candleRef:{t:N(ref.t),o:R(ref.o,2),h:R(ref.h,2),l:R(ref.l,2),c:R(ref.c,2)},
+  confluencias
+ };
+}
+/** Plano de entrada quando o preço vivo chega no gatilho. Entrada atrasada (alvo < 2x o risco) é descartada. */
+function executarGatilhoPullback(setup,px){
+ const p=N(px);
+ if(!setup||!(p>0))return {status:'aguardando'};
+ if(p<=setup.stop)return {status:'invalidado',motivo:'Perdeu o fundo da correção ('+fmt(setup.stop)+') antes do gatilho'};
+ if(p<setup.gatilho)return {status:'aguardando'};
+ const entrada=p<=setup.gatilho*(1+PB_TOL_GAP)?setup.gatilho:R(p,2);
+ const risco=entrada-setup.stop;
+ const rr=risco>0?(setup.alvo2-entrada)/risco:0;
+ if(rr<PB_RR_MIN)return {status:'atrasado',motivo:'Preço passou do gatilho e o alvo deixou de pagar 2 vezes o risco ('+fmt(rr,2)+'x)',rr:R(rr,2)};
+ return {status:'executar',entrada,rr:R(rr,2)};
+}
+function pbCacheLer(){const c=lsGet(PB_CACHE_KEY,{});return c&&typeof c==='object'?c:{};}
+function pbCacheSetup(tk,mkt,nowMs=Date.now()){
+ const c=pbCacheLer()[String(tk).toUpperCase()+'|'+mkt];
+ return c&&c.ref===pbRefDia(mkt,nowMs)?c:null;
+}
+const __pbEmVoo=new Set();
+/** Busca candles diários (Cloudflare, cache de borda) só dos candidatos sem setup do dia; nunca usa o Supabase. */
+async function prepararPullbacks(tickers,mkt='BR',aoTerminar){
+ if(typeof fetch!=='function')return 0;
+ const ref=pbRefDia(mkt);
+ const fila=[...new Set((tickers||[]).map(t=>String(t||'').toUpperCase()).filter(Boolean))]
+  .filter(tk=>!__pbEmVoo.has(tk+'|'+mkt)&&!pbCacheSetup(tk,mkt));
+ if(!fila.length)return 0;
+ fila.forEach(tk=>__pbEmVoo.add(tk+'|'+mkt));
+ let novos=0;
+ try{
+  for(const tk of fila){
+   try{
+    const r=await fetch(TG_API+'/v1/telegram/candles?tk='+encodeURIComponent(tk)+'&mkt='+encodeURIComponent(mkt));
+    const j=await r.json().catch(()=>null);
+    const cs=candlesFechados(Array.isArray(j?.candles)?j.candles:[],mkt);
+    if(cs.length<60)continue;
+    const setup=detectarPullbackCompra(cs);
+    const cache=pbCacheLer();
+    cache[tk+'|'+mkt]={ref,em:new Date().toISOString(),setup};
+    const ks=Object.keys(cache);
+    if(ks.length>60)ks.sort((a,b)=>String(cache[a].em).localeCompare(String(cache[b].em))).slice(0,ks.length-60).forEach(k=>delete cache[k]);
+    lsSet(PB_CACHE_KEY,cache);
+    novos++;
+   }catch{}
+  }
+ }finally{fila.forEach(tk=>__pbEmVoo.delete(tk+'|'+mkt));}
+ if(novos&&typeof aoTerminar==='function'){try{aoTerminar();}catch{}}
+ return novos;
+}
 
 let __ultCloudSave=0;
 function hidratarNuvemMesa(){
@@ -1241,6 +1393,8 @@ function rebalancearCarteiraMensal(rows,opts={}){
 function syncSwingOportunidades(rows,opts={}){
  if(!Array.isArray(rows)||!rows.length)return {criadas:0};
  const mkt=String(opts.market||'BR').toUpperCase(),agora=new Date().toISOString();
+ const nowMs=Number.isFinite(opts.nowMs)?opts.nowMs:Date.now();
+ const cur=CURR[mkt]||'R$';
  const tecs=lsGet(K.TEC,[]);
  const ativasHoje=tecs.filter(t=>t.status==='ativa');
  let criadas=0;
@@ -1254,95 +1408,124 @@ function syncSwingOportunidades(rows,opts={}){
   }
  }
 
+ // v1287: candidatos = ativos em tendência de alta com liquidez; quem decide a entrada é o PULLBACK no gráfico diário
  const avaliados=dedupPorRaiz(rows.map(r=>avaliarQuantAcao(r,opts)));
+ const raizesAt=new Set(lsGet(K.TEC,[]).filter(t=>t.status==='ativa').map(t=>raizCodigo(t.ticker)));
  const candsBruto=avaliados.filter(a=>
-  a.ticker&&a.preco>0&&a.liquidez>=3e6&&a.saude5>=2.9&&
-  a.mm200!==null&&a.mm200>0&&a.mm200<22&&
-  a.mom!==null&&a.mom>=4&&
-  (a.rsi===null||(a.rsi>=40&&a.rsi<=68))
+  a.ticker&&a.preco>0&&a.liquidez>=3e6&&a.saude5>=2.8&&
+  a.mm200!==null&&a.mm200>0&&a.mm200<25&&
+  (a.rsi===null||(a.rsi>=35&&a.rsi<=68))
  ).sort((a,b)=>b.scoreMensal-a.scoreMensal);
  let bloqueadasBalanco=0;
  const cands=[];
  for(const a of candsBruto){
   if(proximoBalancoDias(a.ticker,opts).bloqueado){bloqueadasBalanco++;continue;}
   cands.push(a);
-  if(cands.length>=8)break;
+  if(cands.length>=12)break;
  }
 
- // v1284: Atualiza Lista de Observação (ativos fortes próximos de rompimento — funciona 24/7 para preparar o pregão)
- try{
-  const cur=CURR[mkt]||'R$';
-  const tecsAt=lsGet(K.TEC,[]).filter(t=>t.status==='ativa');
-  const raizesAt=new Set(tecsAt.map(t=>raizCodigo(t.ticker)));
-  const obsAtuais=(lsGet(K.OBS,[])||[]).filter(x=>x&&x.market!==mkt);
-  const obsCands=avaliados.filter(a=>
-   a.ticker&&a.preco>0&&!raizesAt.has(a.raiz)&&a.liquidez>=3e6&&a.saude5>=2.8&&
-   a.mm200!==null&&a.mm200>-4&&a.mm200<25&&
-   (a.rsi===null||(a.rsi>=38&&a.rsi<=66))&&
-   !proximoBalancoDias(a.ticker,opts).bloqueado
-  ).sort((a,b)=>b.scoreMensal-a.scoreMensal).slice(0,6).map(a=>{
-   const romp=R(a.preco*1.025,2);
-   const stop=R(romp*0.93,2);
-   const a1=R(romp*1.12,2);
-   const a2=R(Math.max(romp*1.18,a.justo&&a.justo>romp*1.12?Math.min(a.justo,romp*1.30):romp*1.18),2);
-   const rr=R((a2-romp)/(romp-stop),2);
-   return {
-    id:'obs-'+mkt+'-'+a.ticker,ticker:a.ticker,empresa:a.empresa||a.ticker,market:mkt,
-    criadaEm:agora,precoAtual:a.preco,rompimento:romp,distRompPct:R(((romp/a.preco)-1)*100,1),
-    stop,alvo1:a1,alvo2:a2,rr,saude5:a.saude5,mm200:a.mm200,mom:a.mom,rsi:a.rsi,
-    explicacao:'Ficar de olho no rompimento de '+cur+' '+fmt(romp,2)+' (+2,5% acima do preço atual) durante o pregão. Saúde '+fmt(a.saude5,2)+'/5, '+(a.mm200>=0?'+'+fmt(a.mm200,1)+'% acima':'a '+fmt(Math.abs(a.mm200),1)+'%')+' da MM200'+(a.rsi!==null?', RSI '+fmt(a.rsi,0):'')+' e R/R projetado de '+fmt(rr,2)+'x.'
-   };
+ // Setup de cada candidato: candles injetados (testes) ou cache do dia; o que faltar é buscado em segundo plano
+ const injetados=opts.candles&&typeof opts.candles==='object'?opts.candles:null;
+ const faltando=[];
+ const setups=new Map();
+ for(const a of cands){
+  if(injetados){
+   const cs=injetados[a.ticker];
+   if(Array.isArray(cs))setups.set(a.ticker,detectarPullbackCompra(cs));
+   continue;
+  }
+  const c=pbCacheSetup(a.ticker,mkt,nowMs);
+  if(c)setups.set(a.ticker,c.setup);else faltando.push(a.ticker);
+ }
+ if(faltando.length&&!opts.__semBusca){
+  prepararPullbacks(faltando,mkt,()=>{
+   try{syncSwingOportunidades(rows,{...opts,__semBusca:true});}catch{}
+   try{if(typeof document!=='undefined')document.dispatchEvent(new CustomEvent('diario:pullbacks-armados',{detail:{market:mkt}}));}catch{}
   });
-  lsSet(K.OBS,[...obsCands,...obsAtuais].slice(0,24));
- }catch{}
+ }
 
- if(!podeExecutar)return {criadas:0,bloqueadasBalanco,foraJanela:true};
+ // Lista "Pullbacks armados": setup válido aguardando o rompimento da máxima do candle de referência
+ const obsAnt=lsGet(K.OBS,[])||[];
+ const antPorTk=new Map(obsAnt.filter(x=>x&&x.market===mkt&&x.tipoSetup==='pullback').map(x=>[x.ticker,x]));
+ let armados=cands.filter(a=>setups.get(a.ticker)?.ok&&!raizesAt.has(a.raiz)).map(a=>{
+  const s=setups.get(a.ticker);
+  const ant=antPorTk.get(a.ticker);
+  const mesmoCandle=ant&&ant.candleRef?.t===s.candleRef?.t;
+  const explicacao='Pullback em tendência de alta: correção de '+s.barrasCorrecao+' candle'+(s.barrasCorrecao>1?'s':'')+' (retração de '+fmt(s.retracaoPct,1)+'% do impulso) até '+cur+' '+fmt(s.fundoCorrecao)+'. '+
+   'Entrada no rompimento da máxima do candle anterior, sem esperar o fechamento ('+cur+' '+fmt(s.gatilho)+'). '+
+   'Stop abaixo do fundo da correção ('+cur+' '+fmt(s.stop)+', −'+fmt(s.riscoPct,1)+'%), alvo 1 no topo anterior ('+cur+' '+fmt(s.alvo1)+') e alvo 2 na projeção do impulso ('+cur+' '+fmt(s.alvo2)+'), '+fmt(s.rr,2)+' vezes o risco.';
+  return {
+   id:'pb-'+mkt+'-'+a.ticker,tipoSetup:'pullback',ticker:a.ticker,raiz:a.raiz,empresa:a.empresa||a.ticker,market:mkt,
+   criadaEm:mesmoCandle?ant.criadaEm:agora,armadoEm:ant?.armadoEm||agora,precoAtual:a.preco,
+   gatilho:s.gatilho,rompimento:s.gatilho,distRompPct:a.preco>0?R(((s.gatilho/a.preco)-1)*100,1):null,
+   stop:s.stop,alvo1:s.alvo1,alvo2:s.alvo2,rr:s.rr,riscoPct:s.riscoPct,
+   topo:s.topo,fundoCorrecao:s.fundoCorrecao,retracaoPct:s.retracaoPct,barrasCorrecao:s.barrasCorrecao,
+   atr14:s.atr14,mm20:s.mm20,candleRef:s.candleRef,confluencias:s.confluencias,
+   saude5:a.saude5,mm200:a.mm200,mom:a.mom,rsi:a.rsi,scoreMensal:a.scoreMensal,explicacao
+  };
+ }).slice(0,10);
 
+ // Sem candles ainda (primeira abertura do dia): mantém os armados anteriores do mercado até a busca terminar
+ if(!injetados&&!setups.size&&faltando.length)armados=[...antPorTk.values()];
+
+ if(!podeExecutar){
+  lsSet(K.OBS,[...armados,...obsAnt.filter(x=>x&&x.market!==mkt)].slice(0,30));
+  return {criadas:0,bloqueadasBalanco,armados:armados.length,foraJanela:true};
+ }
+
+ // Dentro do pregão: confere cada armado contra o preço vivo
  const tecs2=lsGet(K.TEC,[]),fwds2=lsGet(K.FWD,[]);
  const raizesAtivas=new Set(tecs2.filter(t=>t.status==='ativa').map(t=>raizCodigo(t.ticker)));
- for(const a of cands){
-  const dedupKey=a.ticker+'|dupla|buy|1d';
-  if(raizesAtivas.has(a.raiz)||tecs2.some(t=>t.dedup===dedupKey&&t.status==='ativa'))continue;
-  raizesAtivas.add(a.raiz);
-  const cur=CURR[mkt]||'R$';
-  const entry=a.preco;
-  const stop=R(entry*0.93,2);
-  const t1=R(entry*1.12,2);
-  const t2=R(Math.max(entry*1.18,a.justo&&a.justo>entry*1.12?Math.min(a.justo,entry*1.30):entry*1.18),2);
-  const rr=R((t2-entry)/(entry-stop),2);
-  const explicacao='Entrada de Swing Trade ('+(mkt==='US'?'Ações EUA':'B3')+') em tendência primária de alta (+'+fmt(a.mm200,1)+'% acima da MM200) com momentum de +'+fmt(a.mom,1)+'%'+(a.rsi!==null?', RSI em '+fmt(a.rsi,0)+' (sem sobrecompra)':'')+', Saúde '+fmt(a.saude5,2)+'/5 e Risco/Retorno de '+fmt(rr,2)+'x até o alvo de '+cur+' '+fmt(t2)+'.';
+ const ficam=[];
+ for(const o of armados){
+  const px=pxMap.get(o.ticker);
+  const ex=executarGatilhoPullback(o,px);
+  if(ex.status==='aguardando'){ficam.push({...o,precoAtual:px>0?R(px,2):o.precoAtual,distRompPct:px>0?R(((o.gatilho/px)-1)*100,1):o.distRompPct});continue;}
+  if(ex.status==='invalidado'||ex.status==='atrasado'){
+   pushAureaEvent({tipo:'pullback_'+ex.status,ticker:o.ticker,titulo:(ex.status==='invalidado'?'Pullback invalidado':'Entrada atrasada descartada')+' · '+o.ticker,detalhe:ex.motivo+'.'});
+   continue;
+  }
+  const dedupKey=o.ticker+'|pullback|buy|1d';
+  if(raizesAtivas.has(o.raiz)||tecs2.some(t=>t.dedup===dedupKey&&t.status==='ativa'))continue;
+  raizesAtivas.add(o.raiz);
+  const entry=ex.entrada,stop=o.stop,t1=o.alvo1,t2=o.alvo2,rr=ex.rr;
+  const explicacao='Pullback confirmado: o preço rompeu a máxima do último candle da correção ('+cur+' '+fmt(o.gatilho)+')'+(entry>o.gatilho?' com abertura acima, entrada em '+cur+' '+fmt(entry):'')+'. '+
+   'A correção durou '+o.barrasCorrecao+' candle'+(o.barrasCorrecao>1?'s':'')+' e devolveu '+fmt(o.retracaoPct,1)+'% do impulso, com fundo em '+cur+' '+fmt(o.fundoCorrecao)+'. '+
+   'Stop logo abaixo desse fundo ('+cur+' '+fmt(stop)+'); alvo 1 no topo anterior ('+cur+' '+fmt(t1)+') e alvo 2 em '+cur+' '+fmt(t2)+', '+fmt(rr,2)+' vezes o risco.';
   const id='swg-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);
   const tese={
    id,tipo:'tecnica',dedup:dedupKey,status:'ativa',simulada:true,
-   ticker:a.ticker,raiz:a.raiz,market:mkt,tf:'1d',estrategia:'dupla',dir:'buy',
+   ticker:o.ticker,raiz:o.raiz,market:mkt,tf:'1d',estrategia:'pullback',dir:'buy',
    criadaEm:agora,expiraEm:new Date(Date.now()+25*86400000).toISOString(),validadeDias:25,
    cotacaoConfirmacao:entry,cotacaoAtual:entry,
-   originais:{entrada:entry,gatilho:entry,stop,alvos:[t1,t2],rr,nota:R(a.scoreMensal/10,1),costBps:COST_BPS[mkt]||28,slipBps:SLIP_BPS[mkt]||12},
-   confluencias:['Acima MM200 (+'+fmt(a.mm200,1)+'%)','Momentum +'+fmt(a.mom,1)+'%',a.rsi!==null?'RSI '+fmt(a.rsi,0):'Fluxo alinhado','Saúde '+fmt(a.saude5,1)+'/5'],
-   estrutura:'Tendência primária de alta · Retomada Swing',explicacao,
+   originais:{entrada:entry,gatilho:o.gatilho,stop,alvos:[t1,t2],rr,nota:R((o.scoreMensal||0)/10,1),costBps:COST_BPS[mkt]||28,slipBps:SLIP_BPS[mkt]||12},
+   setup:{tipo:'pullback',candleRef:o.candleRef,topo:o.topo,fundoCorrecao:o.fundoCorrecao,retracaoPct:o.retracaoPct,barrasCorrecao:o.barrasCorrecao,atr14:o.atr14,mm20:o.mm20},
+   confluencias:[...(o.confluencias||[]),'Gatilho: máxima do candle de referência '+fmt(o.gatilho)],
+   estrutura:'Pullback · gatilho na máxima do último candle da correção',explicacao,
    sparkline:[],ajustes:[],mfeR:0,maeR:0,resultadoR:null,motivoEncerramento:null,encerradaEm:null
   };
   tecs2.unshift(tese);
   fwds2.unshift({
-   id:'fwd-'+id,teseId:id,ticker:a.ticker,market:mkt,tf:'1d',estrategia:'dupla',dir:'buy',
+   id:'fwd-'+id,teseId:id,ticker:o.ticker,market:mkt,tf:'1d',estrategia:'pullback',dir:'buy',
    regime:'tendencia_alta',abertaEm:agora,encerradaEm:null,status:'aberta',
    entrada:entry,stop,alvo:t2,costBps:COST_BPS[mkt]||28,slipBps:SLIP_BPS[mkt]||12,mfeR:0,maeR:0,resultadoR:null,saida:null,motivo:null,duracaoDias:0
   });
   tgEnviarEvento({
-   id:'swg-in-'+mkt+'-'+a.ticker+'-'+agora.slice(0,10),tipo:'entrada',
+   id:'swg-in-'+mkt+'-'+o.ticker+'-'+agora.slice(0,10),tipo:'entrada',
    payload:{
-    categoria:'swing',ticker:a.ticker,empresa:a.empresa||a.ticker,market:mkt,criadaEm:agora,
-    entrada:entry,stop,alvo1:t1,alvo2:t2,rr,saude5:a.saude5,mom:a.mom,mm200:a.mm200,rsi:a.rsi,
-    confluencias:tese.confluencias,explicacao,regime:opts.regime?.rotulo||'',pulso:root.__pulsoSnap||null
+    categoria:'swing',ticker:o.ticker,empresa:o.empresa||o.ticker,market:mkt,criadaEm:agora,
+    entrada:entry,gatilho:o.gatilho,stop,alvo1:t1,alvo2:t2,rr,saude5:o.saude5,mom:o.mom,mm200:o.mm200,rsi:o.rsi,
+    setup:tese.setup,confluencias:tese.confluencias,explicacao,regime:opts.regime?.rotulo||'',pulso:root.__pulsoSnap||null
    }
   });
   criadas++;
  }
+ lsSet(K.OBS,[...ficam,...obsAnt.filter(x=>x&&x.market!==mkt)].slice(0,30));
  if(criadas){
   lsSet(K.TEC,tecs2.slice(0,250));
   lsSet(K.FWD,fwds2.slice(0,400));
  }
- return {criadas,bloqueadasBalanco};
+ return {criadas,bloqueadasBalanco,armados:ficam.length};
 }
 
 /* ---------- v1263: SWING TRADE DE CRIPTOMOEDAS (US$ · 24/7) ---------- */
@@ -2658,17 +2841,21 @@ function renderCentralTeses(manualHtml){
   const limparForaBtn=tecsForaPregao.length
    ?'<div class="rtq-hacts" style="margin-top:8px"><button type="button" class="btn s" data-rtq-limpar-fora="1" style="border-color:rgba(245,158,11,.45);color:#fbbf24">Limpar '+tecsForaPregao.length+' entrada'+(tecsForaPregao.length>1?'s':'')+' antiga'+(tecsForaPregao.length>1?'s':'')+' fora do pregão</button></div>'
    :'';
-  const obsHtml='<section class="rtq-desk-banner" style="margin-top:14px;border-color:rgba(56,189,248,.35);background:linear-gradient(135deg,rgba(14,165,233,.10),rgba(15,23,42,.45))"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag" style="background:rgba(56,189,248,.18);color:#38bdf8;border:1px solid rgba(56,189,248,.35)">👀 LISTA DE OBSERVAÇÃO · ROMPIMENTOS</span><strong>Ativos no radar para possível entrada em rompimento ('+obsList.length+')</strong></div><p>Monitorados 24/7 para preparar o pregão: só viram entrada oficial quando romperem o gatilho dentro da janela de execução ao vivo (até '+E(corteBr)+' na B3).</p></section>'+
+  const obsHtml='<section class="rtq-desk-banner" style="margin-top:14px;border-color:rgba(56,189,248,.35);background:linear-gradient(135deg,rgba(14,165,233,.10),rgba(15,23,42,.45))"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag" style="background:rgba(56,189,248,.18);color:#38bdf8;border:1px solid rgba(56,189,248,.35)">🎯 PULLBACKS ARMADOS · AGUARDANDO GATILHO</span><strong>Correções em tendência de alta prontas para entrada ('+obsList.length+')</strong></div><p>Vira entrada no momento em que o preço romper a máxima do candle anterior (não precisa fechar acima), dentro da janela de execução (até '+E(corteBr)+' na B3). Se perder o fundo da correção antes, o setup é descartado; se passar do gatilho e o alvo não pagar mais 2 vezes o risco, a entrada é considerada atrasada e não é feita. A cada candle novo da correção, o gatilho desce para a máxima do novo candle.</p></section>'+
    (obsList.length?'<div class="rtq-grid">'+obsList.slice(0,18).map(o=>{
     const cur=CURR[o.market]||'R$';
     const cv=cotVivo(o.ticker,o.precoAtual),pxAt=cv.px??o.precoAtual;
-    const dist=pxAt>0&&o.rompimento>0?R(((o.rompimento/pxAt)-1)*100,1):o.distRompPct;
-    return '<article class="rtq-card" style="border-color:rgba(56,189,248,.28)"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(o.ticker,30)+'<div><span class="rtq-desk-tag" style="background:rgba(56,189,248,.16);color:#38bdf8">RADAR · '+E(o.market||'BR')+'</span> '+seloCarteiraReal(o.ticker,realMap,cur)+' <b>'+E(o.ticker)+'</b> <small>'+(o.empresa&&o.empresa!==o.ticker?E(o.empresa)+' · ':'')+'Saúde '+fmt(o.saude5,1)+'/5</small></div></div><span class="rtq-pill" style="background:rgba(56,189,248,.16);color:#38bdf8">'+(dist>0?'+'+fmt(dist,1)+'% p/ romper':'No gatilho!')+'</span></div>'+
-     '<div class="rtq-kv"><div><span>Atual'+tagSrc(cv.src)+'</span><b>'+cur+' '+fmt(pxAt)+'</b></div><div><span>Gatilho Romp.</span><b style="color:#38bdf8">'+cur+' '+fmt(o.rompimento)+'</b></div><div><span>Stop proj.</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo proj.</span><b>'+cur+' '+fmt(o.alvo2||o.alvo1)+'</b></div><div><span>R/R proj.</span><b>'+fmt(o.rr,2)+'×</b></div><div><span>MM200 · RSI</span><b>'+(o.mm200!=null?((o.mm200>=0?'+':'')+fmt(o.mm200,1)+'%'):'—')+(o.rsi!=null?' · '+fmt(o.rsi,0):'')+'</b></div></div>'+
-     '<div class="rtq-why"><b>Ponto de observação:</b> '+E(o.explicacao||'Observar rompimento do gatilho com volume acima da média durante o pregão.')+'</div>'+
+    const gat=o.gatilho??o.rompimento;
+    const dist=pxAt>0&&gat>0?R(((gat/pxAt)-1)*100,1):o.distRompPct;
+    const ehPb=o.tipoSetup==='pullback';
+    return '<article class="rtq-card" style="border-color:rgba(56,189,248,.28)"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(o.ticker,30)+'<div><span class="rtq-desk-tag" style="background:rgba(56,189,248,.16);color:#38bdf8">'+(ehPb?'PULLBACK':'RADAR')+' · '+E(o.market||'BR')+'</span> '+seloCarteiraReal(o.ticker,realMap,cur)+' <b>'+E(o.ticker)+'</b> <small>'+(o.empresa&&o.empresa!==o.ticker?E(o.empresa)+' · ':'')+(ehPb?o.barrasCorrecao+' candles de correção':'Saúde '+fmt(o.saude5,1)+'/5')+'</small></div></div><span class="rtq-pill" style="background:rgba(56,189,248,.16);color:#38bdf8">'+(dist>0?'+'+fmt(dist,1)+'% p/ gatilho':'No gatilho!')+'</span></div>'+
+     '<div class="rtq-kv"><div><span>Atual'+tagSrc(cv.src)+'</span><b>'+cur+' '+fmt(pxAt)+'</b></div><div><span>Gatilho (máx. candle)</span><b style="color:#38bdf8">'+cur+' '+fmt(gat)+'</b></div><div><span>Stop (fundo correção)</span><b>'+cur+' '+fmt(o.stop)+(o.riscoPct!=null?' <small style="font-size:10.5px;color:#f87171">−'+fmt(o.riscoPct,1)+'%</small>':'')+'</b></div><div><span>Alvo 1 / 2</span><b>'+cur+' '+fmt(o.alvo1)+' / '+fmt(o.alvo2)+'</b></div><div><span>Ganho / risco</span><b>'+fmt(o.rr,2)+' vezes</b></div><div><span>'+(ehPb?'Retração · MM20':'MM200 · RSI')+'</span><b>'+(ehPb?fmt(o.retracaoPct,1)+'% · '+fmt(o.mm20):(o.mm200!=null?((o.mm200>=0?'+':'')+fmt(o.mm200,1)+'%'):'—')+(o.rsi!=null?' · '+fmt(o.rsi,0):''))+'</b></div></div>'+
+     (ehPb&&o.candleRef?'<p class="rtq-meta" style="margin:6px 0 0">Candle de referência ('+E(o.candleRef.t?new Date(o.candleRef.t).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):'último fechado')+'): máx. '+fmt(o.candleRef.h)+' · mín. '+fmt(o.candleRef.l)+' · fech. '+fmt(o.candleRef.c)+'</p>':'')+
+     '<div class="rtq-why"><b>Plano:</b> '+E(o.explicacao||'Aguardar o rompimento da máxima do último candle da correção durante o pregão.')+'</div>'+
+     (ehPb&&(o.confluencias||[]).length?'<p class="rtq-meta">'+(o.confluencias||[]).map(E).join(' · ')+'</p>':'')+
      '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="tecnica">Parecer Áurea</button><button type="button" class="btn s" data-rtq-tg-obs="'+E(o.id)+'">✈ Telegram</button></div></article>';
-   }).join('')+'</div>':'<p class="rtq-empty">Nenhum ativo na Lista de Observação ainda. Clique em "Atualizar / Rebalancear" para escanear candidatos a rompimento.</p>');
-  body='<section class="rtq-desk-banner rtq-desk-swing"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag rtq-tag-swing">SWING TRADE · BR · EUA · CRIPTO</span><strong>Operações em Aberto ('+tecsAbertas.length+') · Preço e Data de Entrada Travados</strong>'+janBadge+'</div><p>Toda operação aberta trava o preço e a data/hora de entrada até atingir Stop, Alvo ou Prazo (nunca altera o preço na segunda-feira). Novas entradas e saídas só disparam durante o pregão (até '+E(corteBr)+' na B3).</p>'+limparForaBtn+'</section>'+
+   }).join('')+'</div>':'<p class="rtq-empty">Nenhum pullback armado agora. A busca roda sobre os ativos em tendência de alta; quando algum corrigir até a MM20 ou à zona de 38,2–61,8% do impulso, aparece aqui com o gatilho.</p>');
+  body='<section class="rtq-desk-banner rtq-desk-swing"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag rtq-tag-swing">SWING TRADE · BR · EUA · CRIPTO</span><strong>Operações em Aberto ('+tecsAbertas.length+') · Preço e Data de Entrada Travados</strong>'+janBadge+'</div><p>Entrada só por pullback: no momento em que o preço rompe a máxima do candle anterior (não espera o fechamento). Stop abaixo do fundo da correção, alvo 1 no topo anterior e alvo 2 com pelo menos 2 vezes o risco. Preço e data de entrada ficam travados até Stop, Alvo ou Prazo. Entradas e saídas só disparam durante o pregão (até '+E(corteBr)+' na B3).</p>'+limparForaBtn+'</section>'+
    (tecsAbertas.length?'<div class="rtq-grid">'+tecsAbertas.slice(0,40).map(t=>{
     const o=t.originais||{},cur=CURR[t.market]||'R$';
     const cv=cotVivo(t.ticker,t.cotacaoAtual),pxAt=cv.px??t.cotacaoAtual;
@@ -2681,7 +2868,7 @@ function renderCentralTeses(manualHtml){
      '<div class="rtq-kv"><div><span>Entrada travada</span><b>'+cur+' '+fmt(o.entrada)+'</b></div><div><span>Atual'+tagSrc(cv.src)+'</span><b>'+cur+' '+fmt(pxAt)+(varPct!=null?' <small style="font-size:10.5px;color:'+(varPct>=0?'#34d399':'#f87171')+'">'+(varPct>=0?'+':'')+fmt(varPct,1)+'%</small>':'')+'</b></div><div><span>Stop travado</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo 1 / 2</span><b>'+cur+' '+fmt(o.alvos?.[0])+(o.alvos?.[1]?' / '+fmt(o.alvos[1]):'')+'</b></div><div><span>R/R · Nota</span><b>'+fmt(o.rr)+' · '+fmt(o.nota,1)+'</b></div><div><span>Status</span><b>Em aberto</b></div></div>'+
      '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(why)+'</div>'+
      '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Áurea</button><button type="button" class="btn s" data-rtq-tg-sw="'+E(t.id)+'">✈ Telegram</button><button type="button" class="btn s" data-rtq-fechar-sw="'+E(t.id)+'">✓ Encerrar</button><button type="button" class="btn s" data-rtq-del-sw="'+E(t.id)+'" title="Remover entrada da lista">✕</button></div></article>';
-   }).join('')+'</div>':'<p class="rtq-empty">Nenhuma operação de Swing Trade em aberto no momento. Durante o pregão (até '+E(corteBr)+' na B3) novas entradas são abertas automaticamente; acompanhe a Lista de Observação abaixo.</p>')+
+   }).join('')+'</div>':'<p class="rtq-empty">Nenhuma operação de Swing Trade em aberto no momento. Durante o pregão (até '+E(corteBr)+' na B3) a entrada abre quando um pullback armado rompe o gatilho; acompanhe a lista abaixo.</p>')+
    obsHtml+
    renderHistoricoTrocas(encSw,'Histórico de operações Swing Trade encerradas','R$');
  }else if(sub==='fund'){
@@ -3339,8 +3526,9 @@ if(typeof document!=='undefined'){
     id:'obs-man-'+obs.id+'-'+Date.now(),tipo:'observacao',forcar:true,
     payload:{
      categoria:'observacao',ticker:obs.ticker,empresa:obs.empresa||obs.ticker,market:obs.market||'BR',criadaEm:obs.criadaEm,
-     precoAtual:obs.precoAtual,rompimento:obs.rompimento,distRompPct:obs.distRompPct,
+     precoAtual:obs.precoAtual,rompimento:obs.rompimento,gatilho:obs.gatilho??obs.rompimento,distRompPct:obs.distRompPct,
      stop:obs.stop,alvo1:obs.alvo1,alvo2:obs.alvo2,rr:obs.rr,
+     setup:obs.tipoSetup==='pullback'?{tipo:'pullback',candleRef:obs.candleRef,topo:obs.topo,fundoCorrecao:obs.fundoCorrecao,retracaoPct:obs.retracaoPct,barrasCorrecao:obs.barrasCorrecao,atr14:obs.atr14,mm20:obs.mm20}:null,
      explicacao:obs.explicacao||'',regime:reg?.rotulo||'',pulso:root.__pulsoSnap||null
     }
    }).then(r=>{
@@ -3598,10 +3786,10 @@ async function carregarTrackRecordAuditavel(url='./dados-publicos/quant-track-re
 }
 
 const api=Object.freeze({
- VERSION:'v1193',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
+ VERSION:'v1287',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
  classificarDuplaConfluencia,calcularMetricasForward,resumoPorEstrategia,
  rankingEstrategias,carteirasVirtuais,renderCentralTeses,renderEstudioJornal,listarOportunidadesPorEstrategia,
- avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
+ avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,detectarPullbackCompra,executarGatilhoPullback,candlesFechados,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
  rebalancearCarteiraFiis,rebalancearCarteiraEtfs,rebalancearCarteiraUS,
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
@@ -3614,6 +3802,11 @@ else{
  root.DiarioResearchTeses=api;root.DiarioResearchForward=api;
  if(typeof document!=='undefined'){
   let _pfRaf=0;
+  document.addEventListener('diario:pullbacks-armados',()=>{
+   if(!document.querySelector('#ap-root .rtq-shell'))return;
+   if(document.activeElement?.closest?.('#ap-root')?.matches?.('input,textarea,select'))return;
+   try{root.DiarioAnalisesPlus?.enter?.('teses')}catch{}
+  });
   document.addEventListener('diario:profit-cotacoes',()=>{
    if(_pfRaf)return;
    if(!document.querySelector('#ap-root .rtq-shell'))return;
