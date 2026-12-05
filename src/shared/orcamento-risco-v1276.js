@@ -124,7 +124,7 @@ function cartao(dia) {
   const c = cfg();
   const barra = (k) => k.lim == null ? `<div class="or1276-l"><span>${E(k.nome[0].toUpperCase() + k.nome.slice(1))}</span><small>sem limite definido</small></div>` :
     `<div class="or1276-l"><span>${E(k.nome[0].toUpperCase() + k.nome.slice(1))}</span><b>${BRL(k.pl)}</b><small>${N(k.consumoPct, 0)}% de ${BRL(k.lim)} · resta ${BRL(k.resta)}</small>` +
-    `<div class="or1276-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.min(100, k.consumoPct))}"><i style="width:${Math.min(100, k.consumoPct).toFixed(0)}%;background:${COR[k.cor]}"></i></div></div>`;
+    `<div class="or1276-bar" role="progressbar" aria-label="Risco consumido do período" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.min(100, k.consumoPct))}"><i style="width:${Math.min(100, k.consumoPct).toFixed(0)}%;background:${COR[k.cor]}"></i></div></div>`;
   return `<div class="card or1276" aria-label="Orçamento de risco"><b>Orçamento de risco</b>` +
     `<div class="or1276-g">${st.camadas.map(barra).join('')}</div>` +
     `<p class="or1276-m ${st.fator === 0 ? 'r' : st.fator < 1 ? 'a' : 'g'}"><b>Mão sugerida: ${st.fator === 0 ? 'pare' : Math.round(st.fator * 100) + '%'}</b> · ${E(st.motivo)}</p>` +

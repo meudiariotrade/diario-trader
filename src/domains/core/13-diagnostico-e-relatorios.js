@@ -4947,7 +4947,7 @@ function m623Vazio() {
   return `<div class="market-state market-state-err" role="status"><span>${esc(motivo)}</span>${login ? '<button type="button" class="btn s" data-dt414-go="conta">Entrar</button>' : '<button type="button" class="btn s" data-m606-retry="1">Tentar de novo</button>'}</div>`;
 }
 function m623Bloco(tit, itens, extra = "") {
-  return `<section class="m623-sec"><header><h3>${tit}</h3>${extra}</header><div class="m623-tb" role="table">${itens.length ? itens.map(m623Linha).join("") : m623Vazio()}</div></section>`;
+  return `<section class="m623-sec"><header><h3>${tit}</h3>${extra}</header><div class="m623-tb"${itens.length ? ' role="table"' : ""}>${itens.length ? itens.map(m623Linha).join("") : m623Vazio()}</div></section>`;
 }
 document.addEventListener("click", (e) => {
   if (!e.target.closest?.("[data-m606-retry]")) return;

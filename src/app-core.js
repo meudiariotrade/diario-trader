@@ -37052,7 +37052,7 @@ if (typeof rsCard == "function") {
 if (
   ((function () {
     const e =
-      "width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover";
+      "width=device-width, initial-scale=1, viewport-fit=cover";
     let t = document.querySelector('meta[name="viewport"]');
     (t ||
       ((t = document.createElement("meta")),
@@ -73410,7 +73410,7 @@ function m623Vazio() {
   return `<div class="market-state market-state-err" role="status"><span>${esc(motivo)}</span>${login ? '<button type="button" class="btn s" data-dt414-go="conta">Entrar</button>' : '<button type="button" class="btn s" data-m606-retry="1">Tentar de novo</button>'}</div>`;
 }
 function m623Bloco(tit, itens, extra = "") {
-  return `<section class="m623-sec"><header><h3>${tit}</h3>${extra}</header><div class="m623-tb" role="table">${itens.length ? itens.map(m623Linha).join("") : m623Vazio()}</div></section>`;
+  return `<section class="m623-sec"><header><h3>${tit}</h3>${extra}</header><div class="m623-tb"${itens.length ? ' role="table"' : ""}>${itens.length ? itens.map(m623Linha).join("") : m623Vazio()}</div></section>`;
 }
 document.addEventListener("click", (e) => {
   if (!e.target.closest?.("[data-m606-retry]")) return;
@@ -106991,7 +106991,7 @@ Validação do app: atenção a ` +
       const V = pfCalc(),
         ae = !c().length && !m().length;
       let ee = `<div class="pf"><div class="pfhd"><div class="pftit"><span class="pfico">${he(we.mala, 26)}</span><div><h1>Carteira</h1><p>Sua central de investimentos com inteligência</p></div></div>
-  <div class="pfacts"><span class="pfmut pfsm">${esc(e.qMsg || "")}${V.fx ? ` · dólar ${j(V.fx)}` : ""}</span><button class="pfbt" data-pf="att">${he(we.att, 15)}<span class="pfhl"> Atualizar</span></button><button class="pfbt" data-pf="form|C">${he(we.mais, 15)} Movimentação</button><button class="pfbt pfam" data-pf="aba|ia">${he(we.rel, 15)}<span class="pfhl"> ${x().on ? "Relatório agendado" : "Agendar relatório"}</span></button></div></div>
+  <div class="pfacts"><span class="pfmut pfsm">${esc(e.qMsg || "")}${V.fx ? ` · dólar ${j(V.fx)}` : ""}</span><button class="pfbt" data-pf="att" aria-label="Atualizar cotações da carteira">${he(we.att, 15)}<span class="pfhl"> Atualizar</span></button><button class="pfbt" data-pf="form|C">${he(we.mais, 15)} Movimentação</button><button class="pfbt pfam" data-pf="aba|ia" aria-label="${x().on ? "Relatório agendado" : "Agendar relatório"}">${he(we.rel, 15)}<span class="pfhl"> ${x().on ? "Relatório agendado" : "Agendar relatório"}</span></button></div></div>
   <div class="pftabs pf-tabs-top" role="tablist" aria-label="Áreas da carteira">${Be.map(([le, Y, q]) => `<button role="tab" aria-selected="${e.aba === le}" class="${e.aba === le ? "on" : ""}" data-pf="aba|${le}">${he(q, 16)}<span>${Y}</span></button>`).join("")}</div>`;
       return (
         ae &&

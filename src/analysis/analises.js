@@ -308,7 +308,7 @@
   return '<div class="an-subs an830-bar" role="navigation" aria-label="Telas de Research"><div class="an830-seg" role="tablist" aria-label="Tela">'+
    bt('rankpro','Rankings',tela==='rankpro'||screenTab==='br'||screenTab==='us','Rankings completos: Ações BR, EUA, FIIs e ETFs')+bt('radar','Radar',tela==='radar','Radar, dispersão visual e distorções')+bt(alvo('tecnico',eua),'Técnico',tela==='tecnico',eua?'Técnico EUA &amp; Cripto':'Técnico Brasil')+bt('teses','Carteiras',tela==='teses','Carteiras Quant, Track Record e Teses')+bt('opcoes','Opções',tela==='opcoes','Opções B3 — grade ao vivo pela ponte do Profit')+bt('pesquisa','Conselho',tela==='pesquisa','O Conselho — especialistas de mercado (Graham, Livermore, Munger, Markowitz, Schwartz e Dow)')+
    '</div>'+(tela==='tecnico'?'<div class="an830-seg" role="tablist" aria-label="Mercado">'+bt(alvo(tela,false),'Brasil',!eua)+bt(alvo(tela,true),'EUA e cripto',eua)+'</div>':'')+
-   bt('guia',tela==='guia'?'✕':'?',tela==='guia',tela==='guia'?'Fechar guia de indicadores':'Entenda os dados — guia de indicadores','an881-guia-btn')+'</div>'}
+   bt('guia',tela==='guia'?'✕':'?',tela==='guia',tela==='guia'?'Fechar guia de indicadores':'Entenda os dados — guia de indicadores','an881-guia-btn').replace('role="tab" ','').replace('aria-selected=','aria-pressed=')+'</div>'}
  /* v830: ficha do ativo em foco ao lado da lista (clique numa linha para trocar). */
  function ficha(){
   const tk=w.DiarioBarraContexto?.focoAtual?.()||'',niv=tk&&w.DiarioNiveis?.get(tk);
