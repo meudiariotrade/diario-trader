@@ -284,7 +284,7 @@ test('v1150: Visao Geral (6 mesas), Simulador de Aporte (qtd + renda FIIs), cruz
   localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('geral'));
   const htmlGeral = teses.renderCentralTeses('');
   assert.match(htmlGeral, /Visão Geral/);
-  assert.match(htmlGeral, /6 mesas/);
+  assert.match(htmlGeral, /7 mesas/); // v1297: + Renda Fixa (reserva)
   assert.match(htmlGeral, /Abrir mesa/);
 
   localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('mensal'));
