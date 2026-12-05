@@ -841,3 +841,28 @@ html:root body.mkt549 #app #ap-root .ap-lista > .ap-chips > button small{max-wid
  .an-swf-grid{grid-template-columns:1fr 1fr}
  .an-swf-grid input{font-size:16px}
 }
+
+/* v1297 — Patrimônio da mesa (Visão Geral) e Renda Fixa (reserva de emergência) */
+.rtq-patr,.rtq-rf{margin:0 0 16px;padding:14px;border-radius:12px;background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));display:grid;gap:10px;min-width:0}
+.rtq-patr h3,.rtq-rf h3{margin:0;font-size:15px;color:#E2E8F0}
+.rtq-patr h4,.rtq-rf h4{margin:6px 0 0;font-size:13px;color:#E2E8F0}
+.rtq-patr .rtq-meta,.rtq-rf .rtq-meta{margin:0}
+.rtq-patr-tab{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.rtq-patr-tab table{min-width:600px}
+.rtq-patr-tab td,.rtq-patr-tab .tech-num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rtq-patr-tab .tech-num{text-align:right}
+.rtq-patr .rtq-patr-tab input{width:80px!important;min-width:80px!important;max-width:none;min-height:36px;padding:0 8px!important;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.25);color:#fff;text-align:right;font-variant-numeric:tabular-nums}
+.rtq-patr-proj{display:grid;gap:8px;min-width:0}
+.rtq-patr .rtq-kpi small{display:block;color:#94A3B8;font-size:11px;font-variant-numeric:tabular-nums}
+.rtq-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.rtq-tag-rf{background:rgba(148,163,184,.14);color:#CBD5E1;border:1px solid rgba(148,163,184,.3)}
+.rtq-card-rf{border-left:2px solid rgba(148,163,184,.4)}
+.rtq-rf .rtq-aporte-bar{display:grid;gap:10px}
+@media (max-width:900px){
+ .rtq-patr input,.rtq-rf input{font-size:16px;min-height:40px}
+ .rtq-patr .rtq-patr-tab input{padding:0 8px!important;width:80px!important;min-width:80px!important}
+ .rtq-patr-tab td:last-child,.rtq-patr-tab th:last-child{display:none}
+ .rtq-patr-tab table{min-width:480px}
+ .rtq-patr .rtq-aporte-chips button,.rtq-rf .rtq-aporte-chips button{min-height:40px}
+ .rtq-patr .rtq-aporte-ctrl label,.rtq-rf .rtq-aporte-ctrl label{white-space:normal}
+}

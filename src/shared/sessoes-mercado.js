@@ -20,6 +20,7 @@
  const COBERTURA=/^(2026|2027)-\d\d-\d\d$/;
  const brCinzas=new Set(['2026-02-18','2027-02-10']);
  const formats=new Map();
+ const US_23H_DESDE='2026-12-07',OVERNIGHT_INI=1260; // 1º pregão com overnight: segunda 07/12 (abre domingo 06/12, 21h ET)
  function local(now,tz){
   let fmt=formats.get(tz);if(!fmt){fmt=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});formats.set(tz,fmt);}
   const p=Object.fromEntries(fmt.formatToParts(new Date(now)).map(x=>[x.type,x.value]));
@@ -51,6 +52,21 @@
   }
   const market=br?'B3':'US',p=local(now,br?'America/Sao_Paulo':'America/New_York'),valid=tradingDay(market,p.date);
   const base={instrument:id,date:p.date,source:br?sources.b3:sources.us,nextDate:adjacent(market,p.date,1),previousDate:adjacent(market,p.date,-1),tradable:false,verified:valid!==null};
+  /* v1297: bolsa americana 23/5 (Nasdaq e NYSE Arca, a partir de domingo 06/12/2026 às 21h ET).
+     Overnight 21h–4h ET pertence ao pregão do dia seguinte; pausa 20h–21h ET; pré 4h–9h30; regular 9h30–16h; pós 16h–20h.
+     `tradable` continua sendo só o pregão regular (execução, fechamento oficial e backtests); `negociando` cobre as sessões estendidas. */
+  if(us){
+   const amanha=shift(p.date,1);
+   const noturnoTarde=p.minute>=OVERNIGHT_INI&&tradingDay('US',amanha)===true&&amanha>=US_23H_DESDE;
+   const noturnoCedo=p.minute<240&&valid===true&&p.date>=US_23H_DESDE;
+   if(noturnoTarde||noturnoCedo){
+    const sd=noturnoTarde?amanha:p.date;
+    return {...base,date:sd,nextDate:sd,previousDate:adjacent('US',sd,-1),state:'overnight',sessao:'overnight',negociando:true,phase:'pre',open:570,close:usEarly.has(sd)?780:960,early:usEarly.has(sd),verified:true,
+     reason:'Sessão overnight (21h–4h ET) do pregão de '+sd.slice(8,10)+'/'+sd.slice(5,7)+'; liquidez menor que no pregão regular'};
+   }
+   if(valid===true&&p.minute>=1200&&p.minute<OVERNIGHT_INI&&tradingDay('US',amanha)===true&&amanha>=US_23H_DESDE&&!usEarly.has(p.date))
+    return {...base,state:'post',sessao:'intervalo',negociando:false,phase:'post',open:570,close:960,reason:'Pausa diária 20h–21h ET antes da sessão overnight'};
+  }
   if(valid===null)return {...base,state:'desconhecido',phase:'post',reason:'Calendário fora da cobertura verificada (2026–2027)'};
   if(!valid)return {...base,state:'fechado',phase:'post',reason:p.weekend?'Fim de semana':'Feriado da bolsa'};
   const special=br&&brCinzas.has(p.date);
@@ -61,7 +77,8 @@
   // Horários estendidos são possibilidades da praça, não comprovação de negócios de uma ADR.
   if(us&&p.minute<240)state='fechado';
   if(us&&p.minute>=(usEarly.has(p.date)?1020:1200))state='fechado';
-  return {...base,nextDate:p.minute<open?p.date:base.nextDate,state,open,close,early:usEarly.has(p.date),special,tradable:state==='regular',phase:p.minute<open?'pre':p.minute<close?'during':'post'};
+  const sessao=!us?state:state==='fechado'?'fechado':state==='pre'?'pre':state==='post'?'pos':'regular';
+  return {...base,nextDate:p.minute<open?p.date:base.nextDate,state,sessao,negociando:us?sessao!=='fechado':state==='regular'||state==='leilao',open,close,early:usEarly.has(p.date),special,tradable:state==='regular',phase:p.minute<open?'pre':p.minute<close?'during':'post'};
  }
  function context(now=Date.now(),manual){
   const b3=session('B3',now),win=session('WIN',now),wdo=session('WDO',now),us=session('NYSE',now),br=local(now,'America/Sao_Paulo');
@@ -79,7 +96,7 @@
  function nextTransition(now=Date.now()){
   const signature=c=>[c.mode,c.b3.state,c.win.state,c.wdo.state,c.us.state,c.es.state,c.b3.date].join('|');
   const current=signature(context(now)),candidates=[];
-  const grades=[['America/Sao_Paulo',[0,540,600,780,1015,1020,1075,1080,1105,1110]],['America/New_York',[0,240,570,780,960,1020,1200]],['America/Chicago',[0,960,1020]]];
+  const grades=[['America/Sao_Paulo',[0,540,600,780,1015,1020,1075,1080,1105,1110]],['America/New_York',[0,240,570,780,960,1020,1200,1260]],['America/Chicago',[0,960,1020]]];
   for(const [zone,minutes] of grades){
    const date=local(now,zone).date;
    for(let day=0;day<=1;day++)for(const minute of minutes){
@@ -92,5 +109,5 @@
   for(const at of [...new Set(candidates)].sort((a,b)=>a-b))if(signature(context(at))!==current)return at;
   return now+24*3600000;
  }
- root.DiarioSessoes=Object.freeze({session,context,nextTransition,local,shift,tradingDay,adjacent,sources,version:2,coverage:'2026-2027'});
+ root.DiarioSessoes=Object.freeze({session,context,nextTransition,local,shift,tradingDay,adjacent,sources,version:3,us23h:US_23H_DESDE,coverage:'2026-2027'});
 })(typeof window!=='undefined'?window:globalThis);
