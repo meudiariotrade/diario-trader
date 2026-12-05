@@ -24,7 +24,8 @@ const K={
  US:'diario-carteira-us-v1149',
  APORTE:'diario-aporte-mesa-v1150',
  PUB:'diario-pub-config-v1153',
- OBS:'diario-observacao-v1284'
+ OBS:'diario-observacao-v1284',
+ CAPOP:'diario-capital-operacional-v1295'
 };
 const COST_BPS={BR:28,US:18,CRYPTO:36};
 const SLIP_BPS={BR:12,US:8,CRYPTO:18};
@@ -1511,14 +1512,17 @@ function syncSwingOportunidades(rows,opts={}){
 
  // v1287/v1291: candidatos de compra (tendência de alta) e de venda (tendência de baixa); quem decide a entrada é o PULLBACK no diário
  const avaliados=dedupPorRaiz(rows.map(r=>avaliarQuantAcao(r,opts)));
+ // v1295: só opera quem tem volume financeiro médio diário acima do mínimo escolhido pelo usuário (padrão R$ 20 mi)
+ const liqMin=Math.max(3e6,N(opts.liqMinSwing)??getCapitalOp().liqMinSwing);
+ const foraLiquidez=avaliados.filter(a=>a.ticker&&a.liquidez<liqMin).length;
  const raizesAt=new Set(lsGet(K.TEC,[]).filter(t=>t.status==='ativa').map(t=>raizCodigo(t.ticker)));
  const candsBruto=avaliados.filter(a=>
-  a.ticker&&a.preco>0&&a.liquidez>=3e6&&a.saude5>=2.8&&
+  a.ticker&&a.preco>0&&a.liquidez>=liqMin&&a.saude5>=2.8&&
   a.mm200!==null&&a.mm200>0&&a.mm200<25&&
   (a.rsi===null||(a.rsi>=35&&a.rsi<=68))
  ).sort((a,b)=>b.scoreMensal-a.scoreMensal);
  const candsVendaBruto=avaliados.filter(a=>
-  a.ticker&&a.preco>0&&a.liquidez>=3e6&&
+  a.ticker&&a.preco>0&&a.liquidez>=liqMin&&
   a.mm200!==null&&a.mm200<0&&a.mm200>-25&&
   (a.rsi===null||(a.rsi>=32&&a.rsi<=65))
  ).sort((a,b)=>(N(a.mom)??0)-(N(b.mom)??0));
@@ -1578,7 +1582,7 @@ function syncSwingOportunidades(rows,opts={}){
 
  if(!podeExecutar){
   lsSet(K.OBS,[...armados,...obsAnt.filter(x=>x&&x.market!==mkt)].slice(0,30));
-  return {criadas:0,bloqueadasBalanco,armados:armados.length,foraJanela:true};
+  return {criadas:0,bloqueadasBalanco,armados:armados.length,foraJanela:true,liqMin,foraLiquidez};
  }
 
  // Dentro do pregão: confere cada armado contra o preço vivo
@@ -1639,7 +1643,7 @@ function syncSwingOportunidades(rows,opts={}){
   lsSet(K.TEC,tecs2.slice(0,250));
   lsSet(K.FWD,fwds2.slice(0,400));
  }
- return {criadas,bloqueadasBalanco,armados:ficam.length};
+ return {criadas,bloqueadasBalanco,armados:ficam.length,liqMin,foraLiquidez};
 }
 
 /* ---------- v1263: SWING TRADE DE CRIPTOMOEDAS (US$ · 24/7) ---------- */
@@ -2990,6 +2994,89 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
   );
  }
 
+ /* ---------- SEÇÃO 8 (v1295): OPERAÇÕES ENCERRADAS — DESEMPENHO, EVOLUÇÃO E BACKTEST ---------- */
+ const capPdf=getCapitalOp();
+ const blocosBt=[];
+ if(escopo==='todas'||escopo==='tec'){
+  const lst=swingEncerradas(lsGet(K.TEC,[]),lsGet(K.FWD,[]));
+  blocosBt.push({nome:'SWING TRADE (B3)',cor:MESAS_COR.sw,lista:lst,curva:curvaCapital(lst,capPdf.swing.capital,capPdf.swing.riscoPct,'swing'),regra:'Risco de '+fmt(capPdf.swing.riscoPct,2)+'% do capital por operacao; resultado = R x risco; reinvestido.'});
+ }
+ if(escopo==='todas'){
+  const lst=opcoesEncerradas(lsGet(K.OPCOES,[]));
+  blocosBt.push({nome:'OPCOES (TRAVAS)',cor:MESAS_COR.op,lista:lst,curva:curvaCapital(lst,capPdf.opcoes.capital,capPdf.opcoes.riscoPct,'opcoes'),regra:'Verba de '+fmt(capPdf.opcoes.riscoPct,1)+'% do capital por trava (debito = perda maxima); reinvestido.'});
+ }
+ const drawCurvaPdf=(curva,x,yBot,w,h,cor)=>{
+  page.drawRectangle({x,y:yBot,width:w,height:h,color:cChartBg,borderColor:PL.rgb(0.20,0.26,0.36),borderWidth:0.75});
+  const pts=curva.pontos.map(p=>p.equity);
+  if(pts.length<2){
+   const msg='Sem operacoes encerradas ainda';
+   page.drawText(msg,{x:x+(w-font.widthOfTextAtSize(msg,7.5))/2,y:yBot+h/2-3,size:7.5,font,color:PL.rgb(0.55,0.62,0.72)});
+   return;
+  }
+  const lo=Math.min(...pts),hi=Math.max(...pts),sp=(hi-lo)||Math.max(1,hi*0.02);
+  const pL=8,pR=46,pT=14,pB=10,pw=w-pL-pR,ph=h-pT-pB;
+  const xOf=i=>x+pL+i/(pts.length-1)*pw,yOf=v=>yBot+pB+((v-lo)/sp)*ph;
+  page.drawText('CURVA DE CAPITAL (R$) | '+curva.n+' encerradas',{x:x+8,y:yBot+h-10,size:6.2,font:bold,color:PL.rgb(0.60,0.68,0.78)});
+  const yb=yOf(curva.capitalInicial);
+  page.drawLine({start:{x:x+pL,y:yb},end:{x:x+w-pR,y:yb},thickness:0.6,color:cChartGrid,dashArray:[3,2]});
+  if(Math.abs(yb-yOf(pts[pts.length-1]))>=9)page.drawText(safe(fmt(curva.capitalInicial,0)),{x:x+w-pR+4,y:yb-2,size:5.8,font,color:PL.rgb(0.60,0.68,0.78)});
+  for(let i=1;i<pts.length;i++)page.drawLine({start:{x:xOf(i-1),y:yOf(pts[i-1])},end:{x:xOf(i),y:yOf(pts[i])},thickness:1.2,color:cor});
+  const ult=pts[pts.length-1];
+  page.drawCircle({x:xOf(pts.length-1),y:yOf(ult),size:1.9,color:cWhite});
+  page.drawText(safe(fmt(ult,0)),{x:x+w-pR+4,y:Math.min(yBot+h-20,Math.max(yBot+4,yOf(ult)-2)),size:6.2,font:bold,color:cWhite});
+ };
+ if(blocosBt.length){
+  drawSectionHeader('OPERACOES ENCERRADAS | DESEMPENHO E BACKTEST',blocosBt.reduce((s,b)=>s+b.curva.n,0)+' operacoes fechadas',cNavy);
+  for(const b of blocosBt){
+   const c=b.curva;
+   checkY(190);
+   page.drawText(safe(b.nome),{x:M,y:y-10,size:9.5,font:bold,color:b.cor});
+   page.drawText(safe(b.regra),{x:M,y:y-21,size:7,font,color:cMut});
+   y-=30;
+   const sinal=v=>(v>=0?'+':'-')+fmt(Math.abs(v),2);
+   const kp=[
+    ['CAPITAL INICIAL','R$ '+fmt(c.capitalInicial,0)],
+    ['CAPITAL FINAL','R$ '+fmt(c.capitalFinal,0)],
+    ['RESULTADO',(c.resultado>=0?'+':'-')+'R$ '+fmt(Math.abs(c.resultado),0)+' ('+sinal(c.retornoPct)+'%)'],
+    ['QUEDA MAXIMA','-'+fmt(c.maxDrawdownPct,2)+'%'],
+    ['ACERTO',c.acertoPct!=null?fmt(c.acertoPct,1)+'%':'-'],
+    ['PAYOFF | PF',(c.payoff!=null?fmt(c.payoff,2)+'x':'-')+' | '+(c.profitFactor!=null?fmt(c.profitFactor,2):'-')],
+    ['EXPECTATIVA',c.expectativa!=null?(c.expectativa>=0?'+':'-')+'R$ '+fmt(Math.abs(c.expectativa),0)+'/op.':'-'],
+    ['PERDAS SEGUIDAS',String(c.maxPerdasSeguidas)]
+   ];
+   const kw2=(maxW-21)/4,kh2=30;
+   for(let i=0;i<kp.length;i++){
+    const kx=M+(i%4)*(kw2+7),ky=y-Math.floor(i/4)*(kh2+6)-kh2;
+    page.drawRectangle({x:kx,y:ky,width:kw2,height:kh2,color:cBgCard,borderColor:cBorder,borderWidth:0.7});
+    page.drawText(safe(kp[i][0]),{x:kx+6,y:ky+kh2-10,size:6,font:bold,color:cMut});
+    const isRes=kp[i][0]==='RESULTADO';
+    page.drawText(safe(kp[i][1]).slice(0,30),{x:kx+6,y:ky+7,size:8.6,font:bold,color:isRes?(c.resultado>=0?cGreen:cRed):cDark});
+   }
+   y-=kh2*2+14;
+   drawCurvaPdf(c,M,y-92,maxW,92,c.resultado>=0?cChartUp:cChartDn);
+   y-=102;
+   const avisos=[];
+   if(c.amostraPequena)avisos.push('Amostra pequena ('+c.n+' operacoes; menos de 30): frequencia historica nao e probabilidade garantida.');
+   if(c.excluidasUsd)avisos.push(c.excluidasUsd+' operacoes em US$ ficaram fora da curva em reais (sem cambio explicito).');
+   if(c.melhor&&c.n)avisos.push('Melhor: '+c.melhor.ticker+' '+(c.melhor.pnl>=0?'+':'-')+'R$ '+fmt(Math.abs(c.melhor.pnl),0)+' | Pior: '+c.pior.ticker+' '+(c.pior.pnl>=0?'+':'-')+'R$ '+fmt(Math.abs(c.pior.pnl),0)+'.');
+   for(const av of avisos){for(const ln of wrapW(av,font,7.4,maxW)){checkY(12);page.drawText(ln,{x:M,y:y-8,size:7.4,font,color:cSub});y-=10;}}
+   y-=4;
+   if(b.lista.length){
+    const ultimas=c.pontos.slice(1).slice(-14).reverse();
+    drawSummaryTable(
+     ['DATA','ATIVO',b.cor===MESAS_COR.op?'RETORNO':'RESULT. (R)','P&L (R$)','CAPITAL APOS'],
+     ultimas.map(p=>[
+      p.t?fmtDataCurta(p.t)||'-':'-',p.ticker,
+      {t:p.ret!=null?((p.ret>=0?'+':'')+fmt(p.ret,2)+(b.cor===MESAS_COR.op?'%':'R')):'-',c:p.ret!=null?(p.ret>=0?cGreen:cRed):cMut,b:true},
+      {t:(p.pnl>=0?'+':'-')+fmt(Math.abs(p.pnl),2),c:p.pnl>=0?cGreen:cRed,b:true},
+      fmt(p.equity,2)
+     ]),
+     [70,90,96,110,160]
+    );
+   }else y-=6;
+  }
+ }
+
  // Rodapé editorial em TODAS as páginas com paginação X de Y
  const pages=doc.getPages(),totalPgs=pages.length;
  for(let i=0;i<totalPgs;i++){
@@ -3225,6 +3312,196 @@ function renderBlocoFatoresStress(posicoes){
  return '<div class="rtq-bench-box" style="margin-top:10px"><div class="rtq-bench-hd"><b>Exposição por Fator Macro, Atribuição &amp; Stress Test</b><span>Carteira Mensal</span></div><div class="rtq-kpis" style="margin-top:6px">'+itens+'</div>'+stHtml+atHtml+alHtml+'</div>';
 }
 
+/* v1231 (v1295: no nível do módulo — o PDF e o botão Encerrar também usam): cotação ao vivo com prioridade Ponte Profit (CQ.pf / CQ.saved) -> Mercado/TradingView (CQ.d) -> fallback snapshot */
+const cotVivo=(tk,fb)=>{
+ const k=String(tk||'').toUpperCase();
+ try{
+  if(typeof CQ!=='undefined'&&CQ){
+   const p=CQ.pf?.[k];if(p&&Number(p.px)>0)return {px:Number(p.px),src:'Profit'};
+   const s=CQ.saved?.[k];if(s&&Number(s.px)>0)return {px:Number(s.px),src:'Profit'};
+   const m=CQ.d?.[k];const mp=Number(m?.px??m?.ult);if(mp>0)return {px:mp,src:'TV'};
+  }
+ }catch{}
+ return {px:N(fb),src:''};
+};
+/* ---------- v1295: CAPITAL OPERACIONAL (Swing e Opções), LIQUIDEZ MÍNIMA E CURVA DE EVOLUÇÃO ---------- */
+// Tudo calculado no aparelho (zero Supabase). Capital e risco em R$; operações em US$ (EUA/Cripto) ficam
+// fora do dimensionamento em R$ e da curva para não misturar moedas sem câmbio explícito.
+const CAPITAL_PADRAO=Object.freeze({
+ swing:Object.freeze({capital:20000,riscoPct:1,maxPosPct:20}),
+ opcoes:Object.freeze({capital:10000,riscoPct:5}),
+ liqMinSwing:20e6
+});
+const LIQ_SWING_PRESETS=[5e6,10e6,20e6,50e6,100e6];
+const temNum=v=>v!=null&&v!==''&&N(v)!==null;
+const limitar=(v,min,max,pad)=>{const n=temNum(v)?N(v):null;return n===null?pad:Math.min(max,Math.max(min,n));};
+function getCapitalOp(){
+ const c=lsGet(K.CAPOP,null)||{};
+ const sw=c.swing||{},op=c.opcoes||{};
+ return {
+  swing:{
+   capital:limitar(sw.capital,0,1e9,CAPITAL_PADRAO.swing.capital),
+   riscoPct:limitar(sw.riscoPct,0.1,5,CAPITAL_PADRAO.swing.riscoPct),
+   maxPosPct:limitar(sw.maxPosPct,5,100,CAPITAL_PADRAO.swing.maxPosPct)
+  },
+  opcoes:{
+   capital:limitar(op.capital,0,1e9,CAPITAL_PADRAO.opcoes.capital),
+   riscoPct:limitar(op.riscoPct,0.5,20,CAPITAL_PADRAO.opcoes.riscoPct)
+  },
+  liqMinSwing:limitar(c.liqMinSwing,0,5e9,CAPITAL_PADRAO.liqMinSwing)
+ };
+}
+function setCapitalOp(caminho,valor){
+ const c=lsGet(K.CAPOP,null)||{};
+ const [a,b]=String(caminho||'').split('.');
+ if(!a)return getCapitalOp();
+ if(b){c[a]={...(c[a]||{}),[b]:N(valor)};}else c[a]=N(valor);
+ lsSet(K.CAPOP,c);
+ return getCapitalOp();
+}
+const fmtMi=v=>{const n=N(v)||0;return n>=1e9?fmt(n/1e9,1)+' bi':n>=1e6?fmt(n/1e6,0)+' mi':fmt(n/1e3,0)+' mil';};
+
+/** Swing: dimensiona pelas regras de risco fixo (risco% do capital ÷ distância até o stop), com teto por posição e caixa. */
+function dimensionarSwing(abertas,cfg=getCapitalOp().swing,capitalAtual=null){
+ const cap=capitalAtual!=null&&temNum(capitalAtual)?N(capitalAtual):N(cfg.capital)||0;
+ const out=new Map();
+ let caixa=cap,riscoTotal=0,alocadoTotal=0;
+ const lista=(Array.isArray(abertas)?abertas:[]).filter(t=>t&&t.status==='ativa')
+  .slice().sort((a,b)=>Date.parse(a.criadaEm||0)-Date.parse(b.criadaEm||0));
+ for(const t of lista){
+  const o=t.originais||{},mkt=String(t.market||'BR').toUpperCase();
+  if(mkt!=='BR'){out.set(t.id,{qtd:0,motivo:'Operação em US$: dimensione em dólar (capital da mesa está em R$).'});continue;}
+  const ent=N(o.entrada),stop=N(o.stop);
+  const dist=ent>0&&stop>0?Math.abs(ent-stop):0;
+  if(!(dist>0)){out.set(t.id,{qtd:0,motivo:'Sem stop definido para medir o risco.'});continue;}
+  const riscoAlvo=cap*cfg.riscoPct/100;
+  const qRisco=Math.floor(riscoAlvo/dist);
+  const qTeto=Math.floor((cap*cfg.maxPosPct/100)/ent);
+  const qCaixa=Math.floor(Math.max(0,caixa)/ent);
+  const qtd=Math.max(0,Math.min(qRisco,qTeto,qCaixa));
+  const alocado=R(qtd*ent,2),risco=R(qtd*dist,2);
+  caixa-=alocado;riscoTotal+=risco;alocadoTotal+=alocado;
+  const limitante=qtd===qCaixa&&qCaixa<Math.min(qRisco,qTeto)?'caixa':qtd===qTeto&&qTeto<qRisco?'teto por posição':'risco';
+  out.set(t.id,{qtd,alocado,risco,riscoPct:cap>0?R(risco/cap*100,2):0,limitante,motivo:qtd?'':'Capital livre insuficiente para 1 ação.'});
+ }
+ return {porId:out,capital:R(cap,2),alocado:R(alocadoTotal,2),caixa:R(Math.max(0,caixa),2),riscoAberto:R(riscoTotal,2),riscoAbertoPct:cap>0?R(riscoTotal/cap*100,2):0};
+}
+/** Opções: cada trava recebe risco% do capital; o débito é a perda máxima. Lote padrão B3 = 100 opções. */
+function dimensionarOpcoes(abertas,cfg=getCapitalOp().opcoes,capitalAtual=null){
+ const cap=capitalAtual!=null&&temNum(capitalAtual)?N(capitalAtual):N(cfg.capital)||0;
+ const out=new Map();
+ let caixa=cap,alocadoTotal=0;
+ const lista=(Array.isArray(abertas)?abertas:[]).filter(o=>o&&o.status==='ativa')
+  .slice().sort((a,b)=>Date.parse(a.criadaEm||0)-Date.parse(b.criadaEm||0));
+ for(const o of lista){
+  const deb=N(o.debito);
+  if(!(deb>0)){out.set(o.id,{lotes:0,motivo:'Sem débito calculado.'});continue;}
+  const porLote=deb*100;
+  const verba=Math.min(cap*cfg.riscoPct/100,Math.max(0,caixa));
+  const lotes=Math.floor(verba/porLote);
+  const alocado=R(lotes*porLote,2);
+  caixa-=alocado;alocadoTotal+=alocado;
+  out.set(o.id,{lotes,qtd:lotes*100,alocado,porLote:R(porLote,2),ganhoMax:R(lotes*100*(N(o.ganhoMax)||0),2),motivo:lotes?'':'1 lote custa R$ '+fmt(porLote,2)+'; acima da verba por trava.'});
+ }
+ return {porId:out,capital:R(cap,2),alocado:R(alocadoTotal,2),caixa:R(Math.max(0,caixa),2),riscoAberto:R(alocadoTotal,2),riscoAbertoPct:cap>0?R(alocadoTotal/cap*100,2):0};
+}
+/** Lista única de Swing encerradas (forward + teses fechadas sem forward), em ordem de saída. */
+function swingEncerradas(tecs=lsGet(K.TEC,[]),fwds=lsGet(K.FWD,[])){
+ const out=[],ids=new Set();
+ for(const f of (Array.isArray(fwds)?fwds:[])){
+  if(!f||f.status!=='encerrada'||!temNum(f.resultadoR))continue;
+  ids.add(f.teseId);
+  out.push({ticker:f.ticker,market:String(f.market||'BR').toUpperCase(),entrada:N(f.entrada),saida:N(f.saida),resultadoR:N(f.resultadoR),motivo:f.motivo||'',abertaEm:f.abertaEm||null,encerradaEm:f.encerradaEm||null});
+ }
+ for(const t of (Array.isArray(tecs)?tecs:[])){
+  if(!t||t.status==='ativa'||ids.has(t.id)||!temNum(t.resultadoR))continue;
+  out.push({ticker:t.ticker,market:String(t.market||'BR').toUpperCase(),entrada:N(t.originais?.entrada),saida:N(t.cotacaoAtual),resultadoR:N(t.resultadoR),motivo:t.motivoEncerramento||t.status,abertaEm:t.criadaEm||null,encerradaEm:t.encerradaEm||null});
+ }
+ return out.sort((a,b)=>(Date.parse(a.encerradaEm||0)||0)-(Date.parse(b.encerradaEm||0)||0));
+}
+function opcoesEncerradas(ops=lsGet(K.OPCOES,[])){
+ return (Array.isArray(ops)?ops:[]).filter(o=>o&&o.status==='encerrada'&&temNum(o.retornoPct))
+  .map(o=>({ticker:o.ticker,estrutura:o.estrutura||'',debito:N(o.debito),retornoPct:N(o.retornoPct),motivo:'Vencimento '+(o.vencimento||''),abertaEm:o.criadaEm||null,encerradaEm:o.encerradaEm||o.vencimento||null}))
+  .sort((a,b)=>(Date.parse(a.encerradaEm||0)||0)-(Date.parse(b.encerradaEm||0)||0));
+}
+/**
+ * Curva de capital (backtest das operações encerradas, juros compostos sobre o capital da mesa).
+ * swing: resultado em R × (risco% do capital no momento). opcoes: retorno% sobre a verba (risco%) da trava.
+ */
+function curvaCapital(trades,capitalInicial,riscoPct,tipo='swing'){
+ const cap0=Math.max(0,N(capitalInicial)||0),rp=(N(riscoPct)||0)/100;
+ const lista=(Array.isArray(trades)?trades:[]).filter(t=>t&&(tipo==='opcoes'?temNum(t.retornoPct):(temNum(t.resultadoR)&&String(t.market||'BR').toUpperCase()==='BR')));
+ let eq=cap0,pico=cap0,maxDd=0,ganhos=0,perdas=0,nW=0,nL=0,seqL=0,maxSeqL=0;
+ let melhor=null,pior=null;
+ const pontos=[{t:null,equity:R(cap0,2),pnl:0,ticker:''}];
+ for(const t of lista){
+  const verba=eq*rp;
+  const pnl=tipo==='opcoes'?verba*(N(t.retornoPct)/100):verba*N(t.resultadoR);
+  eq=Math.max(0,eq+pnl);
+  if(pnl>0){ganhos+=pnl;nW++;seqL=0;}else if(pnl<0){perdas+=-pnl;nL++;seqL++;maxSeqL=Math.max(maxSeqL,seqL);}
+  pico=Math.max(pico,eq);
+  if(pico>0)maxDd=Math.max(maxDd,(pico-eq)/pico*100);
+  const p={t:t.encerradaEm||null,equity:R(eq,2),pnl:R(pnl,2),ticker:t.ticker,ret:tipo==='opcoes'?N(t.retornoPct):N(t.resultadoR)};
+  if(!melhor||p.pnl>melhor.pnl)melhor=p;
+  if(!pior||p.pnl<pior.pnl)pior=p;
+  pontos.push(p);
+ }
+ const n=lista.length;
+ const mediaW=nW?ganhos/nW:null,mediaL=nL?perdas/nL:null;
+ return {
+  tipo,n,capitalInicial:R(cap0,2),capitalFinal:R(eq,2),resultado:R(eq-cap0,2),
+  retornoPct:cap0>0?R((eq/cap0-1)*100,2):0,maxDrawdownPct:R(maxDd,2),
+  acertoPct:n?R(nW/n*100,1):null,payoff:mediaW!=null&&mediaL?R(mediaW/mediaL,2):null,
+  profitFactor:perdas>0?R(ganhos/perdas,2):null,
+  expectativa:n?R((ganhos-perdas)/n,2):null,maxPerdasSeguidas:maxSeqL,
+  melhor,pior,pontos,amostraPequena:n<30,
+  excluidasUsd:tipo==='swing'?(Array.isArray(trades)?trades.filter(t=>t&&String(t.market||'BR').toUpperCase()!=='BR'&&temNum(t.resultadoR)).length:0):0
+ };
+}
+/** Mini-curva SVG acessível (sem animação, sem desfoque). */
+function svgCurvaCapital(curva,largura=320,altura=64){
+ const pts=(curva?.pontos||[]).map(p=>p.equity);
+ if(pts.length<2)return '';
+ const lo=Math.min(...pts),hi=Math.max(...pts),sp=hi-lo||1;
+ const xy=pts.map((v,i)=>[R(i/(pts.length-1)*(largura-4)+2,1),R(altura-4-((v-lo)/sp)*(altura-8),1)]);
+ const cor=curva.resultado>=0?'#10B981':'#EF4444';
+ const base=R(altura-4-((curva.capitalInicial-lo)/sp)*(altura-8),1);
+ return '<svg class="rtq-curva" viewBox="0 0 '+largura+' '+altura+'" preserveAspectRatio="none" role="img" aria-label="Curva de capital: de R$ '+E(fmt(curva.capitalInicial,0))+' para R$ '+E(fmt(curva.capitalFinal,0))+' em '+curva.n+' operações encerradas">'+
+  '<line x1="2" x2="'+(largura-2)+'" y1="'+base+'" y2="'+base+'" stroke="rgba(148,163,184,.35)" stroke-dasharray="3 3"/>'+
+  '<polyline fill="none" stroke="'+cor+'" stroke-width="1.8" points="'+xy.map(p=>p.join(',')).join(' ')+'"/></svg>';
+}
+function renderPainelCapital(tipo,cfgAll,dim,curva,extraHtml=''){
+ const cfg=cfgAll[tipo],isSw=tipo==='swing';
+ const sinal=v=>(v>=0?'+':'−')+fmt(Math.abs(v),2);
+ const kpis=[
+  ['Capital inicial','R$ '+fmt(curva.capitalInicial,0)],
+  ['Capital atual','R$ '+fmt(curva.capitalFinal,0)],
+  ['Resultado',(curva.resultado>=0?'+':'−')+'R$ '+fmt(Math.abs(curva.resultado),0)+' ('+sinal(curva.retornoPct)+'%)'],
+  ['Queda máx.','−'+fmt(curva.maxDrawdownPct,2)+'%'],
+  ['Acerto',curva.acertoPct!=null?fmt(curva.acertoPct,1)+'%':'Sem encerradas'],
+  ['Payoff',curva.payoff!=null?fmt(curva.payoff,2)+'×':'Sem perdas ainda'],
+  ['Em uso / livre','R$ '+fmt(dim.alocado,0)+' / '+fmt(dim.caixa,0)],
+  [isSw?'Risco aberto':'Débito em risco','R$ '+fmt(dim.riscoAberto,0)+' ('+fmt(dim.riscoAbertoPct,1)+'%)']
+ ];
+ const pctRisco=Math.min(100,isSw?dim.riscoAbertoPct/(cfg.riscoPct*6)*100:dim.riscoAbertoPct);
+ const corRisco=pctRisco<=50?'#10B981':pctRisco<=80?'#F59E0B':'#EF4444';
+ return '<section class="rtq-capital" aria-label="Capital da mesa '+(isSw?'Swing Trade':'Opções')+'">'+
+  '<div class="rtq-aporte-bar"><div class="rtq-aporte-ctrl">'+
+   '<label>Capital (R$): <input type="number" inputmode="decimal" min="0" step="1000" value="'+E(cfg.capital)+'" data-rtq-capop="'+tipo+'.capital" aria-label="Capital da mesa em reais"></label>'+
+   '<label>'+(isSw?'Risco por operação':'Verba por trava')+' (%): <input type="number" inputmode="decimal" min="'+(isSw?'0.1':'0.5')+'" max="'+(isSw?'5':'20')+'" step="'+(isSw?'0.25':'0.5')+'" value="'+E(cfg.riscoPct)+'" data-rtq-capop="'+tipo+'.riscoPct" aria-label="'+(isSw?'Risco por operação em porcentagem do capital':'Verba por trava em porcentagem do capital')+'"></label>'+
+   (isSw?'<label>Teto por posição (%): <input type="number" inputmode="decimal" min="5" max="100" step="5" value="'+E(cfg.maxPosPct)+'" data-rtq-capop="swing.maxPosPct" aria-label="Teto por posição em porcentagem do capital"></label>':'')+
+  '</div></div>'+
+  (isSw?'<div class="rtq-aporte-bar"><div class="rtq-aporte-ctrl"><span class="rtq-meta" id="rtq-liq-lbl">Só opera ação com volume financeiro médio diário de pelo menos:</span><div class="rtq-aporte-chips" role="group" aria-labelledby="rtq-liq-lbl">'+
+   LIQ_SWING_PRESETS.map(v=>'<button type="button" class="'+(cfgAll.liqMinSwing===v?'on':'')+'" aria-pressed="'+(cfgAll.liqMinSwing===v)+'" data-rtq-liqmin="'+v+'">R$ '+fmtMi(v)+'</button>').join('')+
+   '</div></div></div>':'')+
+  '<div class="rtq-kpis">'+kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+  '<div class="rtq-risco-barra" role="progressbar" aria-label="'+(isSw?'Risco aberto em relação ao teto de 6 operações cheias':'Capital em risco nas travas')+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+R(pctRisco,0)+'"><i style="width:'+R(pctRisco,1)+'%;background:'+corRisco+'"></i></div>'+
+  (curva.n?svgCurvaCapital(curva):'')+
+  '<p class="rtq-meta">'+(curva.n
+   ?'Backtest das '+curva.n+' operações encerradas'+(isSw?' na B3':'')+', reinvestindo o resultado: cada '+(isSw?'operação arrisca '+fmt(cfg.riscoPct,2)+'% do capital do momento (resultado em R × risco)':'trava usa '+fmt(cfg.riscoPct,1)+'% do capital do momento (o débito é a perda máxima)')+'. Maior sequência de perdas: '+curva.maxPerdasSeguidas+'.'+(curva.amostraPequena?' Amostra pequena (menos de 30 operações): o resultado ainda não mede a estratégia com segurança.':'')+(curva.excluidasUsd?' '+curva.excluidasUsd+' operações em US$ ficaram fora da curva em reais.':'')
+   :'Ainda não há operações encerradas. A curva de capital começa a ser desenhada na primeira saída (stop, alvo, prazo ou vencimento).')+'</p>'+
+  extraHtml+'</section>';
+}
 function simularAporte(posicoes,valorTotal,modoPeso='igual'){
  const val=Math.max(0,N(valorTotal)||0);
  const porTicker=new Map();
@@ -3315,18 +3592,6 @@ function renderCentralTeses(manualHtml){
   (__rebalMsg&&Date.now()-__rebalMsg.ts<45000?'<div role="status" style="margin:0 0 10px;padding:8px 12px;border-radius:10px;background:rgba(16,185,129,.14);border:1px solid rgba(16,185,129,.4);color:#10b981;font-size:12.5px;font-weight:600">'+E(__rebalMsg.txt)+'</div>':'')+
   '<div class="rtq-tabs" role="tablist" aria-label="Sub-abas da Central de Teses">'+nav.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</div>';
 
- /* v1231: cotação ao vivo com prioridade Ponte Profit (CQ.pf / CQ.saved) -> Mercado/TradingView (CQ.d) -> fallback snapshot */
- const cotVivo=(tk,fb)=>{
-  const k=String(tk||'').toUpperCase();
-  try{
-   if(typeof CQ!=='undefined'&&CQ){
-    const p=CQ.pf?.[k];if(p&&Number(p.px)>0)return {px:Number(p.px),src:'Profit'};
-    const s=CQ.saved?.[k];if(s&&Number(s.px)>0)return {px:Number(s.px),src:'Profit'};
-    const m=CQ.d?.[k];const mp=Number(m?.px??m?.ult);if(mp>0)return {px:mp,src:'TV'};
-   }
-  }catch{}
-  return {px:N(fb),src:''};
- };
  const tagSrc=src=>src?' <small style="font-size:9.5px;opacity:.72">· '+src+'</small>':'';
  let body='';
  if(sub==='geral'){
@@ -3441,14 +3706,21 @@ function renderCentralTeses(manualHtml){
   const retM=ops.length?R(ops.reduce((s,o)=>s+(o.retornoPct||0),0)/ops.length,1):0;
   const nProf=ops.filter(o=>String(o.fonte||'').startsWith('Profit')).length;
   const ctxAvOp=contextoMotor('opcoes');
+  const capCfg=getCapitalOp();
+  const curvaOp=curvaCapital(opcoesEncerradas(ops),capCfg.opcoes.capital,capCfg.opcoes.riscoPct,'opcoes');
+  const dimOp=dimensionarOpcoes(atv,capCfg.opcoes,curvaOp.capitalFinal);
+  const opgCob=(typeof root.OPG!=='undefined'&&Array.isArray(root.OPG.rows)?root.OPG.rows:[]).filter(r=>r&&Array.isArray(r.series)&&r.series.some(x=>N(x.n)>0));
+  const cobHtml='<p class="rtq-meta">Grade de opções do Profit: '+(opgCob.length?'<b>'+opgCob.length+' empresas</b> com séries negociadas hoje. A ponte cobre as 24 mais líquidas e as demais do Research que tiverem negócios.':'aguardando a ponte do Profit enviar a grade; enquanto isso as travas usam prêmio estimado por modelo.')+'</p>';
   body='<section class="rtq-desk-banner rtq-desk-opcoes"><div><span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · RISCO DEFINIDO</span><strong>Radar &amp; Carteira de Travas Verticais (Grade do seu Profit)</strong></div><p>Puxa strikes, códigos e prêmios reais (Bid/Ask) da ponte do Profit quando conectada; 100% travas de risco definido e zero venda descoberta.</p><div class="rtq-hacts" style="margin-top:8px"><button type="button" class="btn s" data-rtq-profit-opc="1">Puxar Grade do Profit</button><button type="button" class="btn s" data-an-sub="opcoes">Abrir Grade ao Vivo</button></div></section>'+
    '<div class="rtq-kpis">'+
    [['Estruturas ativas',atv.length],['Com grade Profit',nProf+' / '+ops.length],['Retorno médio',(retM>=0?'+':'')+fmt(retM,1)+'%'],['Regra de risco','100% risco definido']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+   renderPainelCapital('opcoes',capCfg,dimOp,curvaOp,cobHtml)+
    (ops.length?'<div class="rtq-grid">'+ops.slice(0,24).map(o=>{
     const isProf=String(o.fonte||'').startsWith('Profit');
     return '<article class="rtq-card rtq-card-opcoes"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(o.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · '+(isProf?'PROFIT':'ESTIMATIVA')+'</span> '+seloCarteiraReal(o.ticker,realMap,'R$')+' <b>'+E(o.ticker)+'</b> <small>'+E(o.estrutura)+' · Venc. '+E(o.vencimento.split('-').reverse().join('/'))+(o.criadaEm?' · Ent. '+E(fmtDataCurta(o.criadaEm)):'')+'</small></div></div><span class="rtq-pill '+(o.retornoPct>=0?'ativa':'stopada')+'">'+(o.retornoPct>=0?'+':'')+fmt(o.retornoPct,1)+'%</span></div>'+
      '<div class="rtq-kv"><div><span>Spot ent. / atual</span><b>R$ '+fmt(o.spotEntrada)+' / '+fmt(o.spotAtual)+'</b></div><div><span>Strikes (C / V)</span><b>'+fmt(o.strikeCompra)+' / '+fmt(o.strikeVenda)+'</b></div><div><span>Risco máx. (Débito)</span><b>R$ '+fmt(o.riscoMax)+'</b></div><div><span>Ganho máx.</span><b>R$ '+fmt(o.ganhoMax)+'</b></div><div><span>Breakeven</span><b>R$ '+fmt(o.breakeven)+'</b></div><div><span>Payoff'+(o.ivCompra?' · IV':'')+'</span><b>'+fmt(o.payoff,2)+'×'+(o.ivCompra?' · '+fmt(o.ivCompra,0)+'%':'')+'</b></div></div>'+
      (o.codCompra&&o.codVenda?'<p class="rtq-meta">Contratos Profit: <b>'+E(o.codCompra)+'</b> (Compra) / <b>'+E(o.codVenda)+'</b> (Venda) · '+E(o.fonte)+'</p>':'<p class="rtq-meta">'+E(o.tese)+' · '+E(o.fonte||'Estimativa')+'</p>')+
+     (o.status==='ativa'&&dimOp.porId.has(o.id)?(d=>'<p class="rtq-meta rtq-dim">💼 Pelo capital: '+(d.lotes?'<b>'+d.lotes+' lote'+(d.lotes>1?'s':'')+' ('+d.qtd+' opções)</b> · débito total R$ '+fmt(d.alocado,2)+' · ganho máx. R$ '+fmt(d.ganhoMax,2):E(d.motivo))+'</p>')(dimOp.porId.get(o.id)):'')+
      (o.status==='ativa'?avisosMesaHtml(avisosMesaCard(o,'opcoes',ctxAvOp)):'')+
      '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(o.explicacao||o.tese)+'</div>'+
      '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="opcoes">Avaliar c/ Áurea</button><button type="button" class="btn s" data-rtq-tg-op="'+E(o.id)+'">✈ Telegram</button></div></article>';
@@ -3459,6 +3731,9 @@ function renderCentralTeses(manualHtml){
   const logoTk=(tk,sz=28)=>root.DiarioLogos?.html?.(tk,sz)||'';
   const tecsAbertas=tecs.filter(t=>t&&t.status==='ativa');
   const ctxAvSw=contextoMotor('swing');
+  const capCfgSw=getCapitalOp();
+  const curvaSw=curvaCapital(swingEncerradas(tecs,fwds),capCfgSw.swing.capital,capCfgSw.swing.riscoPct,'swing');
+  const dimSw=dimensionarSwing(tecsAbertas,capCfgSw.swing,curvaSw.capitalFinal);
   const tecsForaPregao=tecsAbertas.filter(t=>foiCriadaForaDoPregao(t.criadaEm,t.market||'BR'));
   const encSw=[...fwds.filter(f=>f.status==='encerrada')];
   const encIds=new Set(encSw.map(f=>f.teseId));
@@ -3490,6 +3765,7 @@ function renderCentralTeses(manualHtml){
      '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="tecnica">Parecer Áurea</button><button type="button" class="btn s" data-rtq-tg-obs="'+E(o.id)+'">✈ Telegram</button></div></article>';
    }).join('')+'</div>':'<p class="rtq-empty">Nenhum pullback armado agora. A busca roda sobre os ativos em tendência de alta; quando algum corrigir até a MM20 ou à zona de 38,2–61,8% do impulso, aparece aqui com o gatilho.</p>');
   body='<section class="rtq-desk-banner rtq-desk-swing"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag rtq-tag-swing">SWING TRADE · BR · EUA · CRIPTO</span><strong>Operações em Aberto ('+tecsAbertas.length+') · Preço e Data de Entrada Travados</strong>'+janBadge+'</div><p>Entrada só por pullback, sem esperar o fechamento: compra quando o preço rompe a máxima do candle anterior; venda quando perde a mínima do candle anterior. Stop além do extremo da correção, alvo 1 no topo/fundo anterior e alvo 2 com pelo menos 2 vezes o risco. Preço e data de entrada ficam travados até Stop, Alvo ou Prazo. Entradas e saídas só disparam durante o pregão (até '+E(corteBr)+' na B3).</p>'+limparForaBtn+'</section>'+
+   renderPainelCapital('swing',capCfgSw,dimSw,curvaSw)+
    (tecsAbertas.length?'<div class="rtq-grid">'+tecsAbertas.slice(0,40).map(t=>{
     const o=t.originais||{},cur=CURR[t.market]||'R$';
     const cv=cotVivo(t.ticker,t.cotacaoAtual),pxAt=cv.px??t.cotacaoAtual;
@@ -3502,6 +3778,7 @@ function renderCentralTeses(manualHtml){
      '<p class="rtq-meta" style="margin:6px 0 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>🔒 Entrada travada: <b>'+E(fmtDataCurta(t.criadaEm)||'—')+'</b> a <b>'+cur+' '+fmt(o.entrada)+'</b></span>'+(foraLegacy?'<span style="padding:1px 6px;border-radius:999px;font-size:10.5px;background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.35)">⚠ Criada fora do pregão (legada)</span>':'')+'</p>'+
      '<div class="rtq-kv"><div><span>Entrada travada</span><b>'+cur+' '+fmt(o.entrada)+'</b></div><div><span>Atual'+tagSrc(cv.src)+'</span><b>'+cur+' '+fmt(pxAt)+(varPct!=null?' <small style="font-size:10.5px;color:'+(varPct>=0?'#34d399':'#f87171')+'">'+(varPct>=0?'+':'')+fmt(varPct,1)+'%</small>':'')+'</b></div><div><span>Stop travado</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo 1 / 2</span><b>'+cur+' '+fmt(o.alvos?.[0])+(o.alvos?.[1]?' / '+fmt(o.alvos[1]):'')+'</b></div><div><span>R/R · Nota</span><b>'+fmt(o.rr)+' · '+fmt(o.nota,1)+'</b></div><div><span>Status</span><b>Em aberto</b></div></div>'+
      avSw+
+     (d=>d?'<p class="rtq-meta rtq-dim">💼 Pelo capital: '+(d.qtd?'<b>'+d.qtd+' ações</b> · R$ '+fmt(d.alocado,2)+' · risco R$ '+fmt(d.risco,2)+' ('+fmt(d.riscoPct,2)+'%)'+(d.limitante!=='risco'?' · limitado pelo '+E(d.limitante):''):E(d.motivo))+'</p>':'')(dimSw.porId.get(t.id))+
      '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(why)+'</div>'+
      '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Áurea</button><button type="button" class="btn s" data-rtq-tg-sw="'+E(t.id)+'">✈ Telegram</button><button type="button" class="btn s" data-rtq-fechar-sw="'+E(t.id)+'">✓ Encerrar</button><button type="button" class="btn s" data-rtq-del-sw="'+E(t.id)+'" title="Remover entrada da lista">✕</button></div></article>';
    }).join('')+'</div>':'<p class="rtq-empty">Nenhuma operação de Swing Trade em aberto no momento. Durante o pregão (até '+E(corteBr)+' na B3) a entrada abre quando um pullback armado rompe o gatilho; acompanhe a lista abaixo.</p>')+
@@ -4093,6 +4370,12 @@ if(typeof document!=='undefined'){
    repintarEstudioUi();
    return;
   }
+  const capInp=e.target?.closest?.('[data-rtq-capop]');
+  if(capInp){
+   setCapitalOp(capInp.dataset.rtqCapop,Math.max(0,Number(capInp.value)||0));
+   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   return;
+  }
   const inp=e.target?.closest?.('[data-rtq-aporte-inp]');
   if(!inp)return;
   const k=inp.dataset.rtqAporteInp,v=Math.max(0,Number(inp.value)||0);
@@ -4100,9 +4383,14 @@ if(typeof document!=='undefined'){
   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
  });
  document.addEventListener('click',e=>{
-  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-tg-obs],[data-rtq-limpar-fora],[data-rtq-fechar-sw],[data-rtq-del-sw],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt]');
+  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-tg-obs],[data-rtq-limpar-fora],[data-rtq-fechar-sw],[data-rtq-del-sw],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt],[data-rtq-liqmin]');
   if(!el)return;
   e.preventDefault();
+  if(el.dataset.rtqLiqmin){
+   setCapitalOp('liqMinSwing',Number(el.dataset.rtqLiqmin)||CAPITAL_PADRAO.liqMinSwing);
+   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   return;
+  }
   if(el.dataset.rtqLimparFora){
    const tecs=lsGet(K.TEC,[]),fwds=lsGet(K.FWD,[]);
    const idsRemover=new Set(tecs.filter(t=>t&&t.status==='ativa'&&foiCriadaForaDoPregao(t.criadaEm,t.market||'BR')).map(t=>t.id));
@@ -4443,7 +4731,8 @@ const api=Object.freeze({
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
  mapearFatorMacro,analisarExposicaoFatores,atribuicaoPerformance,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,
- simularAporte,carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
+ gerarPdfBinarioDossie,simularAporte,getCapitalOp,setCapitalOp,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
+ carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
