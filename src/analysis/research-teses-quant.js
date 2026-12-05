@@ -25,7 +25,8 @@ const K={
  APORTE:'diario-aporte-mesa-v1150',
  PUB:'diario-pub-config-v1153',
  OBS:'diario-observacao-v1284',
- CAPOP:'diario-capital-operacional-v1295'
+ CAPOP:'diario-capital-operacional-v1295',
+ MANUAL:'diario-swing-manual-v1295'
 };
 const COST_BPS={BR:28,US:18,CRYPTO:36};
 const SLIP_BPS={BR:12,US:8,CRYPTO:18};
@@ -94,6 +95,47 @@ function tgMarcarEnviado(id){
  if(!id)return;
  try{const arr=JSON.parse(localStorage.getItem(TG_SENT_KEY)||'[]');const next=[...(Array.isArray(arr)?arr:[]).filter(x=>x!==id),id].slice(-400);localStorage.setItem(TG_SENT_KEY,JSON.stringify(next));}catch{}
 }
+/**
+ * v1295 — Premissa do dono do app: ativo muito afastado da média está ESTICADO (acima ou abaixo).
+ * Distância % do fechamento até a MM20 e a MM200, comparada ao histórico do próprio ativo (percentil, até 250 pregões,
+ * sem look-ahead). Esticado: percentil ≥ 90 acima / ≤ 10 abaixo, ou 5% ou mais da MM20. Mesmo critério do motor do Conselho.
+ */
+function esticamentoMedias(closes,janela=250){
+ const c=(Array.isArray(closes)?closes:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
+ if(c.length<30)return null;
+ const serie=P=>{const out=[];let soma=0;for(let i=0;i<c.length;i++){soma+=c[i];if(i>=P)soma-=c[i-P];if(i>=P-1)out.push((c[i]/(soma/P)-1)*100);}return out.slice(-janela);};
+ const medir=P=>{const h=serie(P);if(h.length<20)return null;const at=h[h.length-1];const pc=h.filter(v=>v<=at).length/h.length*100;
+  return {dist_pct:R(at,2),percentil:Math.round(pc),amostra:h.length,extremo:pc>=90&&at>0?'superior':pc<=10&&at<0?'inferior':null};};
+ const mm20=medir(20),mm200=medir(200);
+ const acima=!!((mm20&&mm20.dist_pct>0&&(mm20.extremo==='superior'||mm20.dist_pct>=5))||mm200?.extremo==='superior');
+ const abaixo=!!((mm20&&mm20.dist_pct<0&&(mm20.extremo==='inferior'||mm20.dist_pct<=-5))||mm200?.extremo==='inferior');
+ const esticado=acima&&!abaixo?'acima':abaixo&&!acima?'abaixo':null;
+ const f=v=>(v>0?'+':'')+fmt(v,1);
+ const partes=[mm20&&('MM20 '+f(mm20.dist_pct)+'% (percentil '+mm20.percentil+' em '+mm20.amostra+' pregões)'),mm200&&('MM200 '+f(mm200.dist_pct)+'% (percentil '+mm200.percentil+' em '+mm200.amostra+' pregões)')].filter(Boolean);
+ return {mm20,mm200,esticado,texto:esticado?'Esticado '+esticado+' da média: '+partes.join('; ')+'. Afastamento extremo para o histórico do próprio ativo; risco de retorno à média.':'Sem esticamento extremo: '+partes.join('; ')+'.'};
+}
+/** v1295 — Confirmação do OBV (On-Balance Volume): OBV acima da própria MM20 e subindo nos últimos 5 pregões (compra);
+ * abaixo da MM20 e caindo (venda). */
+function obvConfirmacao(cs){
+ const a=(Array.isArray(cs)?cs:[]).filter(x=>x&&Number.isFinite(+x.c));
+ if(a.length<25)return null;
+ const obv=[0];
+ for(let i=1;i<a.length;i++){const v=+a[i].v||0;obv.push(obv[i-1]+(a[i].c>a[i-1].c?v:a[i].c<a[i-1].c?-v:0));}
+ const ult=obv[obv.length-1],mm=obv.slice(-20).reduce((s,v)=>s+v,0)/20,ant=obv[obv.length-6];
+ return {acima_mm20:ult>mm,subindo_5d:ult>ant,compra:ult>mm&&ult>ant,venda:ult<mm&&ult<ant};
+}
+/** v1295: só os candles diários (mini-gráficos do PDF). Leitura pública com cache na Cloudflare; tempo limite curto. */
+async function tgBuscarCandles(tk,mkt){
+ const ctl=typeof AbortController==='function'?new AbortController():null;
+ const tm=ctl?setTimeout(()=>ctl.abort(),3600):null;
+ try{
+  const r=await fetch(TG_API+'/v1/telegram/candles?tk='+encodeURIComponent(tk)+'&mkt='+encodeURIComponent(mkt||'BR'),ctl?{signal:ctl.signal}:undefined);
+  if(!r.ok)return [];
+  const j=await r.json().catch(()=>null);
+  return (Array.isArray(j?.candles)?j.candles:[]).filter(c=>c&&[c.o,c.h,c.l,c.c].every(v=>Number.isFinite(Number(v))&&Number(v)>0)).map(c=>({t:c.t,o:+c.o,h:+c.h,l:+c.l,c:+c.c,v:+c.v||0}));
+ }catch{return [];}
+ finally{if(tm)clearTimeout(tm);}
+}
 async function tgBuscarCandlesEAnalise(tk,mkt,entrada,stop,alvo1,alvo2){
  try{
   const r=await fetch(TG_API+'/v1/telegram/candles?tk='+encodeURIComponent(tk)+'&mkt='+encodeURIComponent(mkt||'BR'));
@@ -130,7 +172,8 @@ async function tgBuscarCandlesEAnalise(tk,mkt,entrada,stop,alvo1,alvo2){
   }
   const resistencias=piv.filter(p=>p.t==='R'&&p.v>last.c).map(p=>p.v).sort((a,b)=>a-b).slice(0,6);
   const suportes=piv.filter(p=>p.t==='S'&&p.v<last.c).map(p=>p.v).sort((a,b)=>b-a).slice(0,6);
-  return {candles:cs,tecnico:{mm20,mm200,sup20,res20,atr14,volRel,distStopPct,distAlvo1Pct,distAlvo2Pct,stopEmAtrs,resistencias,suportes}};
+  const esticamento=esticamentoMedias(closes),obv=obvConfirmacao(cs);
+  return {candles:cs,tecnico:{mm20,mm200,sup20,res20,atr14,volRel,distStopPct,distAlvo1Pct,distAlvo2Pct,stopEmAtrs,resistencias,suportes,esticamento,obv}};
  }catch{return {candles:[],tecnico:null};}
 }
 
@@ -1503,6 +1546,9 @@ function syncSwingOportunidades(rows,opts={}){
 
  const pxMap=new Map(rows.map(r=>[String(r?.ticker||'').toUpperCase(),N(r?.preco??r?.price)]));
  const podeExecutar=janelaExecucaoAberta(mkt);
+ // v1295: setups manuais (Livermore) entram antes da varredura, para a dedup por raiz valer também para eles
+ let criadasManuais=0;
+ try{criadasManuais=processarSetupsManuais(mkt,pxMap,podeExecutar&&opts.manuais!==false);}catch{}
  if(podeExecutar){
   for(const t of ativasHoje){
    const px=pxMap.get(t.ticker);
@@ -1582,7 +1628,7 @@ function syncSwingOportunidades(rows,opts={}){
 
  if(!podeExecutar){
   lsSet(K.OBS,[...armados,...obsAnt.filter(x=>x&&x.market!==mkt)].slice(0,30));
-  return {criadas:0,bloqueadasBalanco,armados:armados.length,foraJanela:true,liqMin,foraLiquidez};
+  return {criadas:criadasManuais,manuais:criadasManuais,bloqueadasBalanco,armados:armados.length,foraJanela:true,liqMin,foraLiquidez};
  }
 
  // Dentro do pregão: confere cada armado contra o preço vivo
@@ -1643,7 +1689,7 @@ function syncSwingOportunidades(rows,opts={}){
   lsSet(K.TEC,tecs2.slice(0,250));
   lsSet(K.FWD,fwds2.slice(0,400));
  }
- return {criadas,bloqueadasBalanco,armados:ficam.length,liqMin,foraLiquidez};
+ return {criadas:criadas+criadasManuais,manuais:criadasManuais,bloqueadasBalanco,armados:ficam.length,liqMin,foraLiquidez};
 }
 
 /* ---------- v1263: SWING TRADE DE CRIPTOMOEDAS (US$ · 24/7) ---------- */
@@ -3502,6 +3548,147 @@ function renderPainelCapital(tipo,cfgAll,dim,curva,extraHtml=''){
    :'Ainda não há operações encerradas. A curva de capital começa a ser desenhada na primeira saída (stop, alvo, prazo ou vencimento).')+'</p>'+
   extraHtml+'</section>';
 }
+/* ---------- v1295: SETUP MANUAL (Livermore → Swing Trade): gatilho, stop, alvos e confirmação opcional do OBV ---------- */
+// Fica numa lista própria (a varredura automática regrava K.OBS e não pode apagar o que o usuário montou).
+const MANUAL_MAX=20;
+function setupsManuais(){const l=lsGet(K.MANUAL,[]);return Array.isArray(l)?l.filter(x=>x&&x.ticker):[];}
+function validarSetupManual(x){
+ const tk=String(x?.ticker||'').toUpperCase().trim();
+ const venda=x?.dir==='sell';
+ const g=N(x?.gatilho),st=N(x?.stop),a1=N(x?.alvo1),a2=temNum(x?.alvo2)?N(x.alvo2):null;
+ const erros={};
+ if(!/^[A-Z0-9.\-]{2,12}$/.test(tk))erros.ticker='Informe o código do ativo.';
+ if(!(g>0))erros.gatilho='Informe o preço de rompimento (gatilho).';
+ if(!(st>0))erros.stop='Informe o stop.';
+ else if(g>0&&(venda?st<=g:st>=g))erros.stop=venda?'Na venda, o stop fica acima do gatilho.':'Na compra, o stop fica abaixo do gatilho.';
+ if(!(a1>0))erros.alvo1='Informe o alvo 1.';
+ else if(g>0&&(venda?a1>=g:a1<=g))erros.alvo1=venda?'Na venda, o alvo 1 fica abaixo do gatilho.':'Na compra, o alvo 1 fica acima do gatilho.';
+ if(a2!==null&&a1>0&&(venda?a2>a1:a2<a1))erros.alvo2=venda?'O alvo 2 fica no alvo 1 ou abaixo dele.':'O alvo 2 fica no alvo 1 ou acima dele.';
+ const risco=g>0&&st>0?Math.abs(g-st):0;
+ const rr=risco>0?R(Math.abs((a2??a1)-g)/risco,2):null;
+ return {ok:!Object.keys(erros).length,erros,ticker:tk,dir:venda?'sell':'buy',gatilho:R(g,2),stop:R(st,2),alvo1:R(a1,2),alvo2:a2!==null?R(a2,2):null,rr,riscoPct:g>0?R(risco/g*100,2):null};
+}
+function adicionarSetupManual(x){
+ const v=validarSetupManual(x);
+ if(!v.ok)return v;
+ const mkt=String(x.market||(/^[A-Z]{4}\d{1,2}$/.test(v.ticker)?'BR':'US')).toUpperCase();
+ const agora=new Date().toISOString();
+ const item={
+  id:'man-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),tipoSetup:'manual',origem:String(x.origem||'Livermore (manual)').slice(0,40),
+  ticker:v.ticker,raiz:raizCodigo(v.ticker),market:mkt,dir:v.dir,gatilho:v.gatilho,stop:v.stop,alvo1:v.alvo1,alvo2:v.alvo2,rr:v.rr,riscoPct:v.riscoPct,
+  exigeObv:!!x.exigeObv,obv:x.obv&&typeof x.obv==='object'?x.obv:null,obvEm:x.obv?agora:null,
+  esticamento:x.esticamento&&typeof x.esticamento==='object'?x.esticamento:null,
+  precoAtual:N(x.precoAtual),criadaEm:agora,status:'aguardando'
+ };
+ const lista=setupsManuais().filter(o=>!(o.ticker===item.ticker&&o.dir===item.dir));
+ lista.unshift(item);
+ lsSet(K.MANUAL,lista.slice(0,MANUAL_MAX));
+ return {...v,ok:true,item};
+}
+function removerSetupManual(id){const l=setupsManuais();const n=l.filter(o=>o.id!==id);lsSet(K.MANUAL,n);return l.length!==n.length;}
+/** Sugestão editável a partir do gráfico diário (Cloudflare, cache de borda): gatilho no extremo do último candle,
+ * stop no extremo dos 5 últimos candles, alvo 1 na máxima/mínima de 20 pregões (ou 1,5× o risco) e alvo 2 em 2× o risco. */
+async function sugerirSetupManual(tk,mkt,dir='buy'){
+ const T=String(tk||'').toUpperCase(),M=String(mkt||(/^[A-Z]{4}\d{1,2}$/.test(T)?'BR':'US')).toUpperCase();
+ const {candles,tecnico}=await tgBuscarCandlesEAnalise(T,M);
+ if(!Array.isArray(candles)||candles.length<25)return {ok:false,erro:'Sem candles diários suficientes para sugerir níveis.'};
+ const venda=dir==='sell',ult=candles[candles.length-1],u5=candles.slice(-5),u20=candles.slice(-20);
+ const tick=M==='BR'?0.01:0.01;
+ const gatilho=R(venda?ult.l-tick:ult.h+tick,2);
+ const stop=R(venda?Math.max(...u5.map(c=>c.h))+tick:Math.min(...u5.map(c=>c.l))-tick,2);
+ const risco=Math.abs(gatilho-stop);
+ const ext=venda?Math.min(...u20.map(c=>c.l)):Math.max(...u20.map(c=>c.h));
+ const alvo1=R(venda?(ext<gatilho*0.997?ext:gatilho-1.5*risco):(ext>gatilho*1.003?ext:gatilho+1.5*risco),2);
+ const alvo2=R(venda?Math.min(alvo1,gatilho-2*risco):Math.max(alvo1,gatilho+2*risco),2);
+ return {ok:true,ticker:T,market:M,dir:venda?'sell':'buy',gatilho,stop,alvo1,alvo2,precoAtual:R(ult.c,2),obv:tecnico?.obv||null,esticamento:tecnico?.esticamento||null,
+  rr:risco>0?R(Math.abs(alvo2-gatilho)/risco,2):null};
+}
+const __obvEmVoo=new Set();
+/** Atualiza o OBV dos setups que exigem confirmação (no máximo a cada 4 h por ativo; leitura pública com cache). */
+function atualizarObvManuais(mkt){
+ if(typeof fetch!=='function'||tgEhTeste())return;
+ const agora=Date.now();
+ for(const o of setupsManuais()){
+  if(!o.exigeObv||o.market!==mkt||__obvEmVoo.has(o.id))continue;
+  if(o.obvEm&&agora-Date.parse(o.obvEm)<4*3600e3)continue;
+  __obvEmVoo.add(o.id);
+  tgBuscarCandlesEAnalise(o.ticker,o.market).then(r=>{
+   const l=setupsManuais(),x=l.find(y=>y.id===o.id);
+   if(x&&r?.tecnico){x.obv=r.tecnico.obv||null;x.esticamento=r.tecnico.esticamento||x.esticamento;x.obvEm=new Date().toISOString();lsSet(K.MANUAL,l);}
+  }).catch(()=>{}).finally(()=>__obvEmVoo.delete(o.id));
+ }
+}
+const obvOk=o=>!o.exigeObv||!!(o.obv&&(o.dir==='sell'?o.obv.venda:o.obv.compra));
+/** Dentro do pregão: confere cada setup manual contra o preço vivo e abre a operação no Swing quando dispara. */
+function processarSetupsManuais(mkt,pxMap,podeExecutar){
+ const lista=setupsManuais();
+ if(!lista.length)return 0;
+ atualizarObvManuais(mkt);
+ const cur=CURR[mkt]||'R$',agora=new Date().toISOString();
+ const tecs=lsGet(K.TEC,[]),fwds=lsGet(K.FWD,[]);
+ const raizesAt=new Set(tecs.filter(t=>t.status==='ativa').map(t=>raizCodigo(t.ticker)));
+ let criadas=0,mudou=false;
+ const ficam=[];
+ for(const o of lista){
+  const px=o.market===mkt?pxMap.get(o.ticker):null;
+  if(!(px>0)){ficam.push(o);continue;}
+  const venda=o.dir==='sell',sg=venda?-1:1;
+  if(R(px,2)!==o.precoAtual){o.precoAtual=R(px,2);mudou=true;}
+  if(!podeExecutar){ficam.push(o);continue;}
+  if((px-o.stop)*sg<=0){
+   pushAureaEvent({tipo:'manual_invalidado',ticker:o.ticker,titulo:'Setup manual invalidado · '+o.ticker,detalhe:'O preço '+(venda?'passou do stop':'perdeu o stop')+' ('+cur+' '+fmt(o.stop)+') antes do gatilho.'});
+   mudou=true;continue;
+  }
+  if((px-o.gatilho)*sg<0){if(o.status!=='aguardando'){o.status='aguardando';mudou=true;}ficam.push(o);continue;}
+  if((px-o.alvo1)*sg>=0){
+   pushAureaEvent({tipo:'manual_atrasado',ticker:o.ticker,titulo:'Setup manual descartado · '+o.ticker,detalhe:'O preço já passou do alvo 1 ('+cur+' '+fmt(o.alvo1)+') sem entrada.'});
+   mudou=true;continue;
+  }
+  if(!obvOk(o)){if(o.status!=='aguardando_obv'){o.status='aguardando_obv';mudou=true;}ficam.push(o);continue;}
+  if(raizesAt.has(o.raiz)){ficam.push(o);continue;}
+  const entrada=Math.abs(px-o.gatilho)<=o.gatilho*PB_TOL_GAP?o.gatilho:R(px,2);
+  const risco=Math.max(0.01,(entrada-o.stop)*sg);
+  const alvos=[o.alvo1,o.alvo2??o.alvo1];
+  const rr=R(((alvos[1]-entrada)*sg)/risco,2);
+  const id='swg-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);
+  const explicacao=(venda?'Setup manual de venda: o preço perdeu ':'Setup manual de compra: o preço rompeu ')+cur+' '+fmt(o.gatilho)+(entrada!==o.gatilho?' com abertura além, entrada em '+cur+' '+fmt(entrada):'')+'. '+
+   'Stop em '+cur+' '+fmt(o.stop)+', alvo 1 em '+cur+' '+fmt(o.alvo1)+(o.alvo2?' e alvo 2 em '+cur+' '+fmt(o.alvo2):'')+', '+fmt(rr,2)+' vezes o risco.'+
+   (o.exigeObv?' OBV confirmou ('+(venda?'abaixo da MM20 e caindo':'acima da MM20 e subindo')+' em 5 pregões).':'')+' Origem: '+o.origem+'.';
+  tecs.unshift({
+   id,tipo:'tecnica',dedup:o.ticker+'|manual|'+o.dir+'|1d',status:'ativa',simulada:true,
+   ticker:o.ticker,raiz:o.raiz,market:o.market,tf:'1d',estrategia:'manual',dir:o.dir,
+   criadaEm:agora,expiraEm:new Date(Date.now()+25*86400000).toISOString(),validadeDias:25,
+   cotacaoConfirmacao:entrada,cotacaoAtual:entrada,
+   originais:{entrada,gatilho:o.gatilho,stop:o.stop,alvos,rr,nota:null,costBps:COST_BPS[o.market]||28,slipBps:SLIP_BPS[o.market]||12},
+   setup:{tipo:'manual',dir:o.dir,origem:o.origem,exigeObv:o.exigeObv},saude5:null,mm200:o.esticamento?.mm200?.dist_pct??null,
+   confluencias:['Setup manual ('+o.origem+')'].concat(o.exigeObv?['OBV confirmado']:[]),estrutura:'Setup manual · gatilho definido pelo usuário',explicacao,
+   sparkline:[],ajustes:[],mfeR:0,maeR:0,resultadoR:null,motivoEncerramento:null,encerradaEm:null
+  });
+  fwds.unshift({id:'fwd-'+id,teseId:id,ticker:o.ticker,market:o.market,tf:'1d',estrategia:'manual',dir:o.dir,regime:'manual',abertaEm:agora,encerradaEm:null,status:'aberta',
+   entrada,stop:o.stop,alvo:alvos[1],costBps:COST_BPS[o.market]||28,slipBps:SLIP_BPS[o.market]||12,mfeR:0,maeR:0,resultadoR:null,saida:null,motivo:null,duracaoDias:0});
+  raizesAt.add(o.raiz);criadas++;mudou=true;
+ }
+ if(mudou)lsSet(K.MANUAL,ficam);
+ if(criadas){lsSet(K.TEC,tecs.slice(0,250));lsSet(K.FWD,fwds.slice(0,400));}
+ return criadas;
+}
+function renderSetupsManuais(realMap){
+ const lista=setupsManuais();
+ const logoTk=(tk,sz=28)=>root.DiarioLogos?.html?.(tk,sz)||'';
+ const head='<section class="rtq-desk-banner rtq-manual-banner"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag rtq-tag-manual">✍ SETUPS MANUAIS · LIVERMORE</span><strong>Seus níveis aguardando o gatilho ('+lista.length+')</strong></div><p>Montados por você no Conselho (Livermore → Enviar para o Swing). Durante o pregão, a operação abre quando o preço rompe o gatilho; se perder o stop antes, o setup é descartado. Com OBV exigido, só entra com o OBV acima da própria MM20 e subindo em 5 pregões (na venda, abaixo e caindo).</p></section>';
+ if(!lista.length)return head+'<p class="rtq-empty">Nenhum setup manual. No Conselho, peça a leitura técnica de um ativo ao Livermore e toque em "Enviar para o Swing".</p>';
+ return head+'<div class="rtq-grid">'+lista.map(o=>{
+  const cur=CURR[o.market]||'R$',vd=o.dir==='sell',cv=cotVivo(o.ticker,o.precoAtual),px=cv.px??o.precoAtual;
+  const dist=px>0?R(((o.gatilho/px)-1)*100,1):null;
+  const obvTxt=!o.exigeObv?'Não exigido':!o.obv?'Aguardando leitura':(vd?o.obv.venda:o.obv.compra)?'✓ Confirmado':'✗ Ainda não confirma';
+  const st=o.status==='aguardando_obv'?'No gatilho · aguardando OBV':dist!=null?((dist>0?'+':'')+fmt(dist,1)+'% p/ gatilho'):'Aguardando';
+  const es=o.esticamento?.esticado&&((o.esticamento.esticado==='acima'&&!vd)||(o.esticamento.esticado==='abaixo'&&vd))?'<p class="rtq-warn">⚠ '+E(o.esticamento.texto)+'</p>':'';
+  return '<article class="rtq-card rtq-card-manual"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(o.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-manual">MANUAL · '+(vd?'VENDA':'COMPRA')+' · '+E(o.market)+'</span> '+seloCarteiraReal(o.ticker,realMap,cur)+' <b>'+E(o.ticker)+'</b> <small>'+E(o.origem)+' · desde '+E(fmtDataCurta(o.criadaEm)||'—')+'</small></div></div><span class="rtq-pill">'+E(st)+'</span></div>'+
+   '<div class="rtq-kv"><div><span>Atual'+(cv.src?' · '+E(cv.src):'')+'</span><b>'+(px>0?cur+' '+fmt(px):'Último fechamento indisponível')+'</b></div><div><span>'+(vd?'Gatilho (perder)':'Gatilho (romper)')+'</span><b>'+cur+' '+fmt(o.gatilho)+'</b></div><div><span>Stop</span><b>'+cur+' '+fmt(o.stop)+(o.riscoPct!=null?' <small>'+(vd?'+':'−')+fmt(o.riscoPct,1)+'%</small>':'')+'</b></div><div><span>Alvo 1 / 2</span><b>'+cur+' '+fmt(o.alvo1)+(o.alvo2?' / '+fmt(o.alvo2):'')+'</b></div><div><span>Ganho / risco</span><b>'+(o.rr!=null?fmt(o.rr,2)+' vezes':'—')+'</b></div><div><span>OBV</span><b>'+E(obvTxt)+'</b></div></div>'+
+   es+
+   '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-del-man="'+E(o.id)+'" aria-label="Remover setup manual de '+E(o.ticker)+'">✕ Remover</button></div></article>';
+ }).join('')+'</div>';
+}
 function simularAporte(posicoes,valorTotal,modoPeso='igual'){
  const val=Math.max(0,N(valorTotal)||0);
  const porTicker=new Map();
@@ -3782,6 +3969,7 @@ function renderCentralTeses(manualHtml){
      '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(why)+'</div>'+
      '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Áurea</button><button type="button" class="btn s" data-rtq-tg-sw="'+E(t.id)+'">✈ Telegram</button><button type="button" class="btn s" data-rtq-fechar-sw="'+E(t.id)+'">✓ Encerrar</button><button type="button" class="btn s" data-rtq-del-sw="'+E(t.id)+'" title="Remover entrada da lista">✕</button></div></article>';
    }).join('')+'</div>':'<p class="rtq-empty">Nenhuma operação de Swing Trade em aberto no momento. Durante o pregão (até '+E(corteBr)+' na B3) a entrada abre quando um pullback armado rompe o gatilho; acompanhe a lista abaixo.</p>')+
+   renderSetupsManuais(realMap)+
    obsHtml+
    renderHistoricoTrocas(encSw,'Histórico de operações Swing Trade encerradas','R$');
  }else if(sub==='fund'){
@@ -4383,9 +4571,16 @@ if(typeof document!=='undefined'){
   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
  });
  document.addEventListener('click',e=>{
-  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-tg-obs],[data-rtq-limpar-fora],[data-rtq-fechar-sw],[data-rtq-del-sw],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt],[data-rtq-liqmin]');
+  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-tg-obs],[data-rtq-limpar-fora],[data-rtq-fechar-sw],[data-rtq-del-sw],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt],[data-rtq-liqmin],[data-rtq-del-man]');
   if(!el)return;
   e.preventDefault();
+  if(el.dataset.rtqDelMan){
+   const o=setupsManuais().find(x=>x.id===el.dataset.rtqDelMan);
+   if(o&&typeof confirm==='function'&&!confirm('Remover o setup manual de '+o.ticker+'?'))return;
+   removerSetupManual(el.dataset.rtqDelMan);
+   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   return;
+  }
   if(el.dataset.rtqLiqmin){
    setCapitalOp('liqMinSwing',Number(el.dataset.rtqLiqmin)||CAPITAL_PADRAO.liqMinSwing);
    if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
@@ -4731,7 +4926,7 @@ const api=Object.freeze({
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
  mapearFatorMacro,analisarExposicaoFatores,atribuicaoPerformance,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,
- gerarPdfBinarioDossie,simularAporte,getCapitalOp,setCapitalOp,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
+ gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getCapitalOp,setCapitalOp,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
  carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub
 });
