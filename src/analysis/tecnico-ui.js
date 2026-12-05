@@ -492,6 +492,7 @@ function leituraHumanaTec(r,x,direction,conf,stVivo,money){
  if(x.quant?.esticamento==='esticado_alta'&&buy)sinais.push('⚠ esticado (+'+x.quant.zscore20+'σ da MM20 — evite perseguir)');
  else if(x.quant?.volRegime==='compressao')sinais.push('volatilidade comprimida ('+x.quant.volRatio+'x — bom para rompimento)');
  if(x.vp?.poc)sinais.push('Volume Profile: '+x.vp.resumo);
+ if(x.vwap?.vwap20)sinais.push('VWAP: '+x.vwap.resumo);
  const p2=sinais.length?'Destaques do gráfico: '+sinais.slice(0,3).join(', ')+'.':'Estrutura em acompanhamento por candles fechados.';
  const pl=x.plan||{};
  const p3=(pl.entry&&pl.stop?'Plano condicional com gatilho em '+money(pl.entry)+', stop em '+money(pl.stop)+' e R/R líquido de '+fmt(pl.rrNet??pl.rr,2)+'x.':'Sem plano completo definido.')+
@@ -531,6 +532,8 @@ function detail(s,rows){
   ?'<p class="tech-penalties">Penalidades quantitativas: '+x.scoreDetail.penalties.map(p=>E(p.label)+' ('+fmt(p.delta,1)+')').join(' · ')+' · Nota ajustada: <b>'+fmt(x.scoreDetail.adjustedScore,1)+'/10</b></p>':'';
  const divHtml=x.divergencia?'<p>Divergência IFR/OBV: <b>'+E(x.divergencia.tipo==='alta'?'Altista':x.divergencia.tipo==='baixa'?'Baixista':'Neutra')+'</b> — '+E(x.divergencia.resumo)+'</p>':'';
  const vpHtml=x.vp?.poc?'<p>Volume Profile (90 barras): <b>POC '+money(x.vp.poc)+'</b> · Zona de Valor 70%: <b>'+money(x.vp.val)+' – '+money(x.vp.vah)+'</b> · '+E(x.vp.posicao==='acima_valor'?'Acima do valor (força compradora)':x.vp.posicao==='abaixo_valor'?'Abaixo do valor (pressão vendedora)':'Dentro da zona de equilíbrio')+(x.vp.distPocPct!=null?' ('+(x.vp.distPocPct>=0?'+':'')+fmt(x.vp.distPocPct,1)+'% do POC)':'')+'</p>':'';
+ // v1298: VWAP (20 sessões e ancorada no último pivô) ao lado do Volume Profile, para ler onde o volume pagou o preço.
+ const vwapHtml=x.vwap?.vwap20?'<p>VWAP: <b>20 sessões '+money(x.vwap.vwap20)+'</b> ('+(x.vwap.distPct20>=0?'+':'')+fmt(x.vwap.distPct20,2)+'%)'+(x.vwap.ancorada?' · <b>ancorada no '+E(x.vwap.ancora.tipo==='fundo'?'último fundo':'último topo')+' '+money(x.vwap.ancorada)+'</b> ('+(x.vwap.distPctAncorada>=0?'+':'')+fmt(x.vwap.distPctAncorada,2)+'%, há '+x.vwap.ancora.barras+' barras)':'')+' · '+E(x.vwap.posicao==='acima'?'comprador médio no lucro':'comprador médio no prejuízo')+'</p>':'';
  const quantHtml=x.quant?'<p>Filtro Quant (Prop Desk): '+E(x.quant.resumo)+'</p>':'';
  return '<section class="scr-panel tech-detail" id="tech-detail"><div class="scr-head"><h3>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),22)||'')+E(r.ticker)+' · '+(direction==='buy'?'Compra':'Venda/Short')+' · '+E(marketMeta(mkt).label)+(vivo.px?' · <small style="font-weight:600;opacity:.85">'+money(vivo.px)+' ('+E(vivo.src)+')</small>':'')+'</h3><button type="button" data-fa-abrir="'+E(r.ticker)+'">Ficha completa</button><button type="button" data-tech-close="1" aria-label="Fechar detalhes">Fechar</button></div>'+
  '<div class="tech-tags">'+badges(r,x)+conf.pills.join('')+(stVivo?'<span class="tech-st-pill">'+E(stVivo.txt)+'</span>':'')+'</div>'+
@@ -540,7 +543,7 @@ function detail(s,rows){
  '<h4>Contribuição dos quatro pilares (0 a 10)</h4>'+x.pillars.map(p=>'<div class="tech-pillar"><span>'+E(p.name)+' ('+p.weight+'%)</span><b>'+fmt(p.score*p.weight/10,2)+'</b><i><em style="width:'+Math.round(p.score*100)+'%"></em></i></div>').join('')+penHtml+
  '<div class="tech-trade-plan"><h4>Plano técnico condicional'+(stVivo?' · '+E(stVivo.txt):'')+'</h4><div>Gatilho <b>'+money(plan.entry)+'</b> · Stop <b>'+money(plan.stop)+'</b> · Alvo 1 (111%) <b>'+money(plan.target1)+'</b> · Alvo 2 (127,2%) <b>'+money(plan.target2a)+'</b> · Alvo 3 (141,4%) <b>'+money(plan.target2)+'</b> · Final (161,8%) <b>'+money(plan.targetFinal)+'</b> · R/R <b>'+number(plan.rr)+'</b> · R/R líquido estimado <b>'+number(plan.rrNet)+'</b></div>'+calcMaoHtml(plan,direction,mkt)+'<small style="display:block;margin-top:6px">Custos estimados de ida+volta: '+number(plan.costEstimateBps)+' bps. '+resultadoBacktest(r)+'</small></div>'+
  '<p>Fibonaccing: '+(x.fib.zone?'zona de mitigação':'fora da zona')+' · '+(x.fib.cluster?'cluster presente':'sem cluster')+' · '+(x.fib.fibogap?'Fibogap na defesa '+(x.fib.gapZone||[]).map(v=>fmt(v,2)).join('–'):'sem Fibogap aberto')+' · RMC: '+(x.turn.confirmed?'confirmado':'aguardando')+' · CISD: '+(x.turn.cisd?'confirmado':'não confirmado')+'</p>'+
- '<p>Elliott: '+E(x.elliott.label)+' — '+E(x.elliott.reason)+'</p>'+divHtml+vpHtml+quantHtml+
+ '<p>Elliott: '+E(x.elliott.label)+' — '+E(x.elliott.reason)+'</p>'+divHtml+vpHtml+vwapHtml+quantHtml+
  (w.DiarioEvidenciasEngine?.renderEvidenceHtml?.(r.evidencias)||'')+
  (w.DiarioEvidenciasEngine?.renderCrossMarketHtml?.(r.entreMercados)||'')+
  '<div class="tech-detail-acts">'+

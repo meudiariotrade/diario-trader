@@ -154,6 +154,29 @@ async function jornalAgendado(dia:string){
   }
 }
 
+// v1298: Jornal do Pregão (versão de mesa: capa, plano do WIN/WDO com pivôs) da edição da manhã, gerado logo depois dela
+// para o Telegram e o app já abrirem pronto. Uma chamada por rodada agendada; sem edição pronta, nada é gerado.
+async function jornalMesaAgendado(dia:string){
+  if(!SB||!SRK)return {ok:false,motivo:'Serviço não configurado'};
+  const chave=CRON||(await db('rpc/diario_agendamento_chave',{method:'POST',body:'{}'}).catch(()=>''));
+  if(typeof chave!=='string'||!chave)return {ok:false,motivo:'Vault indisponível'};
+  const inicio=Date.now();
+  try{
+    const r=await fetch(SB+'/functions/v1/mesa',{
+      method:'POST',signal:AbortSignal.timeout(150000),
+      headers:{'Content-Type':'application/json','x-cron-secret':chave,apikey:ANON,Authorization:'Bearer '+ANON},
+      body:JSON.stringify({chave:'jornal:'+dia+':manha'})
+    });
+    const j=await r.json().catch(()=>({erro:'Resposta inválida'}));
+    const ok=r.ok&&!!j?.capa;
+    await log('jornal do pregão',ok,dia+': HTTP '+r.status+'; '+(ok?(j.cache?'já pronto':'gerado'):String(j?.erro||'pendente').slice(0,120)),Date.now()-inicio);
+    return {ok,http:r.status,cache:!!j?.cache};
+  }catch(e){
+    await log('jornal do pregão',false,dia+': '+String(e).slice(0,100),Date.now()-inicio);
+    return {ok:false,motivo:'Sem versão de mesa nesta rodada'};
+  }
+}
+
 Deno.serve(async (req) => {
   const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
   if (req.method !== 'POST') return out({ error: 'Método não permitido' }, 405);
@@ -167,7 +190,9 @@ Deno.serve(async (req) => {
       const atual=await db('rpc/diario_agendamento_chave',{method:'POST',body:'{}'}).catch(()=>null);
       return out({autorizado:true,cronInternoConfigurado:!!CRON,vaultAgendamento:typeof atual==='string'&&atual.length>15,semEnvio:true});
     }
-    if (b.acao === 'jornal_agendado') { if(!util)return out({r:'fim de semana'});return out(await jornalAgendado(dia)); }
+    // v1298: a edição de fim de semana ("fds": o que rolou no fim de semana e o que espera a semana) roda só com fds:true.
+    if (b.acao === 'jornal_agendado') { if(!util&&b.fds!==true)return out({r:'fim de semana'});if(util&&b.fds===true)return out({r:'dia útil'});return out(await jornalAgendado(dia)); }
+    if (b.acao === 'jornal_mesa') { if(!util)return out({r:'fim de semana'});return out(await jornalMesaAgendado(dia)); }
     if (b.acao === 'fechamento') { if (!util && !b.forcar) return out({ r: 'fim de semana' }); return out(await fechamento(/^\d{4}-\d{2}-\d{2}$/.test(b.dia || '') ? b.dia : dia)); }
     return out({ error: 'Ação desconhecida' }, 400);
   } catch (e) { await log('rotina ' + (b.acao || '?'), false, (e as Error).message); return out({ error: (e as Error).message }, 500); }

@@ -866,3 +866,21 @@ html:root body.mkt549 #app #ap-root .ap-lista > .ap-chips > button small{max-wid
  .rtq-patr .rtq-aporte-chips button,.rtq-rf .rtq-aporte-chips button{min-height:40px}
  .rtq-patr .rtq-aporte-ctrl label,.rtq-rf .rtq-aporte-ctrl label{white-space:normal}
 }
+/* v1298 — Patrimônio: exposição (país/setor), rebalanceamento e dinheiro parado */
+.rtq-patr-bloco{display:grid;gap:8px;min-width:0;padding-top:10px;border-top:1px solid var(--lg-stroke-2,rgba(255,255,255,.07))}
+.rtq-patr-bloco .rtq-kpis{margin:0}
+.rtq-exp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.rtq-exp{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:6px;min-width:0}
+.rtq-exp li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:8px;font-size:12px;color:#CBD5E1;min-width:0}
+.rtq-exp li.rtq-meta{display:block}
+.rtq-exp-nome{min-width:0;overflow-wrap:anywhere;word-break:normal}
+.rtq-exp-trilho{height:8px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;min-width:40px}
+.rtq-exp-trilho i{display:block;height:100%;border-radius:999px;background:rgba(148,163,184,.6)}
+.rtq-exp b{font-variant-numeric:tabular-nums;color:#fff;text-align:right;white-space:nowrap;font-size:12px}
+.rtq-reb{margin:0;padding-left:18px;display:grid;gap:4px;font-size:12px;color:#CBD5E1}
+.rtq-reb .tech-num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:767px){.rtq-exp-grid{grid-template-columns:minmax(0,1fr)}}
+html[data-v427-tema=claro] .rtq-exp li,html[data-v427-tema=claro] .rtq-reb{color:#334155}
+html[data-v427-tema=claro] .rtq-exp b{color:#1C1917}
+html[data-v427-tema=claro] .rtq-exp-trilho{background:rgba(28,25,23,.08)}
+html[data-v427-tema=claro] .rtq-exp-trilho i{background:rgba(71,85,105,.55)}
