@@ -3728,11 +3728,103 @@ function svgSerie(pontos,rotulo,largura=320,altura=64){
  const c={pontos:pontos.map(p=>({equity:p.equity})),capitalInicial:pontos[0]?.equity||0,capitalFinal:pontos[pontos.length-1]?.equity||0,resultado:(pontos[pontos.length-1]?.equity||0)-(pontos[0]?.equity||0),n:pontos.length};
  return svgCurvaCapital(c,largura,altura).replace(/aria-label="[^"]*"/,'aria-label="'+E(rotulo)+'"');
 }
+/* v1298 — Exposição por país e setor, rebalanceamento e dinheiro parado. Tudo calculado aqui (código), sobre os valores da divisão. */
+const arrV1298=a=>Array.isArray(a)?a:[];
+const ETF_EXPOSICAO=Object.freeze({IVVB11:['EUA','Ações EUA (S&P 500)'],NASD11:['EUA','Tecnologia EUA'],WRLD11:['Global','Ações globais'],BOVA11:['Brasil','Ações BR (Ibovespa)'],
+ DIVO11:['Brasil','Ações BR (dividendos)'],B5P211:['Brasil','Renda fixa (IPCA+)'],IMAB11:['Brasil','Renda fixa (IPCA+)'],GOLD11:['Global','Ouro'],HASH11:['Global','Cripto']});
+const PAIS_PADRAO=Object.freeze({rf:'Brasil',mensal:'Brasil',us:'EUA',fiis:'Brasil',etfs:'Global',tec:'Brasil',opcoes:'Brasil'});
+/** valores: {carteira: R$}. Pesos dentro de cada carteira: peso declarado (ETFs) ou igual entre posições; Swing/Opções: valor alocado pelo dimensionamento e o resto como caixa. */
+function exposicaoPatrimonio(valores){
+ const pais=new Map(),setor=new Map();let total=0;
+ const add=(m,k,v)=>{if(v>0)m.set(k,(m.get(k)||0)+v);};
+ const nomeDe=k=>(CARTEIRAS_PATR.find(x=>x[0]===k)||[k,k])[1];
+ const distribuir=(v,itens)=>{const soma=itens.reduce((s,x)=>s+x.peso,0);if(!(soma>0))return false;for(const x of itens){const parte=v*x.peso/soma;add(pais,x.pais,parte);add(setor,x.setor,parte);}return true;};
+ const cap=getCapitalOp();
+ for(const [k] of CARTEIRAS_PATR){
+  const v=N(valores?.[k]);if(!(v>0))continue;total+=v;
+  let itens=[];
+  if(k==='rf')itens=[{pais:'Brasil',setor:'Renda fixa (reserva)',peso:1}];
+  else if(k==='etfs')itens=arrV1298(lsGet(K.ETFS,null)?.posicoes).map(p=>{const m=ETF_EXPOSICAO[String(p.ticker||'').toUpperCase()]||['Global','ETFs (outros)'];return {pais:m[0],setor:m[1],peso:N(p.pesoPct)>0?N(p.pesoPct):1};});
+  else if(k==='fiis')itens=arrV1298(lsGet(K.FIIS,null)?.posicoes).map(()=>({pais:'Brasil',setor:'Imobiliário (FIIs)',peso:1}));
+  else if(k==='mensal'||k==='us')itens=arrV1298(lsGet(k==='mensal'?K.MENSAL:K.US,null)?.posicoes).map(p=>({pais:k==='us'?'EUA':'Brasil',setor:String(p.setor||'').trim()&&p.setor!=='—'?String(p.setor).trim():'Setor não informado',peso:N(p.pesoPct)>0?N(p.pesoPct):1}));
+  else{
+   const abertas=k==='tec'?lsGet(K.TEC,[]):lsGet(K.OPCOES,[]);
+   const dim=k==='tec'?dimensionarSwing(abertas,cap.swing,v):dimensionarOpcoes(abertas,cap.opcoes,v);
+   for(const t of arrV1298(abertas).filter(x=>x&&x.status==='ativa')){
+    const al=N(dim.porId.get(t.id)?.alocado);if(!(al>0))continue;
+    itens.push({pais:String(t.market||'BR').toUpperCase()==='US'?'EUA':'Brasil',setor:k==='opcoes'?'Opções (travas)':(String(t.setor||'').trim()||'Setor não informado'),peso:al});
+   }
+   const usado=itens.reduce((s,x)=>s+x.peso,0);
+   if(v-usado>0.005)itens.push({pais:'Brasil',setor:'Caixa de '+nomeDe(k),peso:v-usado});
+  }
+  if(!distribuir(v,itens))distribuir(v,[{pais:PAIS_PADRAO[k],setor:nomeDe(k)+' (sem posições)',peso:1}]);
+ }
+ if(!(total>0))return null;
+ const ordenar=m=>[...m.entries()].map(([nome,valor])=>({nome,valor:R(valor,2),pct:R(valor/total*100,1)})).sort((a,b)=>b.valor-a.valor);
+ const setores=ordenar(setor);
+ const risco=setores.filter(x=>!/^Renda fixa|^Caixa de|sem posições|não informado/.test(x.nome));
+ return {total:R(total,2),paises:ordenar(pais),setores,maiorSetor:risco[0]||null,concentrado:!!(risco[0]&&risco[0].pct>25)};
+}
+/** Desvio de cada carteira para a % alvo. Fora do alvo quando |desvio| ≥ limite (p.p.). O aporte vai primeiro para quem está abaixo. */
+function sugerirRebalanceamento(pt,atuais,limitePp=5){
+ const tot=CARTEIRAS_PATR.reduce((s,[k])=>s+(N(atuais?.[k])||0),0);
+ if(!(tot>0))return null;
+ const itens=CARTEIRAS_PATR.map(([k,nome])=>{const v=N(atuais?.[k])||0,atualPct=v/tot*100,alvo=N(pt.alocacao[k])||0;
+  return {k,nome,valor:R(v,2),atualPct:R(atualPct,1),alvoPct:alvo,desvioPp:R(atualPct-alvo,1),ajuste:R(alvo/100*tot-v,2)};});
+ const fora=itens.filter(x=>Math.abs(x.desvioPp)>=limitePp);
+ const abaixo=itens.filter(x=>x.ajuste>0),faltaTotal=abaixo.reduce((s,x)=>s+x.ajuste,0);
+ const ap=N(pt.aporteMensal)||0;
+ const aporte=ap>0&&faltaTotal>0?abaixo.map(x=>({k:x.k,nome:x.nome,valor:R(ap*x.ajuste/faltaTotal,2)})).sort((a,b)=>b.valor-a.valor):[];
+ return {total:R(tot,2),limitePp,itens,fora,precisa:fora.length>0,aporte,mesesParaCorrigir:ap>0&&faltaTotal>0?Math.ceil(faltaTotal/ap):null};
+}
+/** Capital de Swing e Opções que não está em operação: quanto renderia num pós-fixado (100% do CDI, IR de 22,5% até 180 dias). */
+function dinheiroParado(cdiAnual=cdiAtualAnual()){
+ const cap=getCapitalOp();
+ const sw=dimensionarSwing(lsGet(K.TEC,[]),cap.swing),op=dimensionarOpcoes(lsGet(K.OPCOES,[]),cap.opcoes);
+ const parado=R((N(sw.caixa)||0)+(N(op.caixa)||0),2),capital=(N(sw.capital)||0)+(N(op.capital)||0);
+ const bruta=N(cdiAnual)||0,liquida=R(bruta*(1-0.225),2);
+ const mes=R(parado*(Math.pow(1+liquida/100,1/12)-1),2);
+ return {swing:R(N(sw.caixa)||0,2),opcoes:R(N(op.caixa)||0,2),parado,capital:R(capital,2),pctParado:capital>0?R(parado/capital*100,1):null,
+  cdiAnual:R(bruta,2),taxaLiquida:liquida,rendimentoMes:mes,rendimentoAno:R(parado*liquida/100,2),dePatrimonio:cap.dePatrimonio};
+}
+function barrasExposicao(lista0,rotulo,max=8){
+ const L=lista0.slice(0,max);
+ return '<ul class="rtq-exp" aria-label="'+E(rotulo)+'">'+L.map(x=>'<li><span class="rtq-exp-nome">'+E(x.nome)+'</span><span class="rtq-exp-trilho" role="img" aria-label="'+E(x.nome+': '+fmt(x.pct,1)+'% do patrimônio')+'"><i style="width:'+Math.max(1,Math.min(100,x.pct))+'%"></i></span><b class="tech-num">'+fmt(x.pct,1)+'%</b></li>').join('')+
+  (lista0.length>max?'<li class="rtq-meta">+ '+(lista0.length-max)+' outros ('+fmt(lista0.slice(max).reduce((s,x)=>s+x.pct,0),1)+'%)</li>':'')+'</ul>';
+}
+function renderExtrasPatrimonio(pt,atuais){
+ const exp=exposicaoPatrimonio(atuais),reb=sugerirRebalanceamento(pt,atuais),dp=dinheiroParado();
+ let h='';
+ if(exp){
+  h+='<div class="rtq-patr-bloco"><h4>Exposição do patrimônio</h4><div class="rtq-exp-grid">'+
+   '<div><p class="rtq-meta">Por país</p>'+barrasExposicao(exp.paises,'Exposição por país')+'</div>'+
+   '<div><p class="rtq-meta">Por setor</p>'+barrasExposicao(exp.setores,'Exposição por setor')+'</div></div>'+
+   (exp.maiorSetor?'<p class="'+(exp.concentrado?'rtq-warn':'rtq-meta')+'">Maior setor de risco: <b>'+E(exp.maiorSetor.nome)+'</b> com '+fmt(exp.maiorSetor.pct,1)+'% do patrimônio'+(exp.concentrado?' — acima de 25%: uma notícia ruim do setor mexe com a mesa inteira.':' (até 25% é o limite de concentração usado aqui).')+'</p>':'')+
+   '<p class="rtq-meta">Pesos: declarados nos ETFs, iguais entre as posições das carteiras de ações e FIIs, e o valor de cada operação em Swing e Opções (o resto é caixa).</p></div>';
+ }
+ if(reb){
+  h+='<div class="rtq-patr-bloco"><h4>Rebalanceamento</h4>'+
+   (reb.precisa?'<p class="rtq-warn" role="status">'+reb.fora.length+' carteira'+(reb.fora.length>1?'s':'')+' a '+fmt(reb.limitePp,0)+' p.p. ou mais do alvo:</p><ul class="rtq-reb">'+reb.fora.map(x=>'<li><b>'+E(x.nome)+'</b>: '+fmt(x.atualPct,1)+'% hoje × '+fmt(x.alvoPct,0)+'% alvo ('+(x.desvioPp>0?'+':'−')+fmt(Math.abs(x.desvioPp),1)+' p.p.) → '+(x.ajuste>0?'colocar ':'tirar ')+'<span class="tech-num">'+E(reais(Math.abs(x.ajuste)))+'</span></li>').join('')+'</ul>'
+    :'<p class="rtq-meta" role="status">Todas as carteiras estão a menos de '+fmt(reb.limitePp,0)+' p.p. do alvo. Nada a fazer.</p>')+
+   (reb.aporte.length?'<p class="rtq-meta">Sem vender (e sem IR): o próximo aporte de '+E(reais(pt.aporteMensal))+' vai para '+reb.aporte.slice(0,3).map(x=>E(x.nome)+' '+E(reais(x.valor))).join(', ')+(reb.mesesParaCorrigir?'. No ritmo atual, '+reb.mesesParaCorrigir+(reb.mesesParaCorrigir>1?' aportes corrigem':' aporte corrige')+' todo o desvio.':'.')+'</p>':'')+
+   '</div>';
+ }
+ if(dp&&dp.capital>0){
+  h+='<div class="rtq-patr-bloco"><h4>Dinheiro parado em Swing e Opções</h4><div class="rtq-kpis">'+[
+   ['Fora de operação',reais(dp.parado)+(dp.pctParado!=null?' ('+fmt(dp.pctParado,1)+'%)':'')],
+   ['Swing · Opções',reais(dp.swing)+' · '+reais(dp.opcoes)],
+   ['Renderia por mês',reais(dp.rendimentoMes)],
+   ['Em 12 meses',reais(dp.rendimentoAno)]
+  ].map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+   '<p class="rtq-meta">Enquanto espera o gatilho, o caixa pode ficar num pós-fixado com liquidez diária (Tesouro Selic ou CDB 100% do CDI): CDI de '+fmt(dp.cdiAnual,2)+'% a.a., líquido de '+fmt(dp.taxaLiquida,2)+'% a.a. com IR de 22,5% (aplicações de até 180 dias). Estimativa, sem custódia.</p></div>';
+ }
+ return h;
+}
 function renderPatrimonioGeral(){
  const pt=getPatrimonio(),div=divisaoPatrimonio(pt),rets=retornosCarteiras();
  rfSeries();
  const somaOk=Math.abs(pt.somaAlocacao-100)<0.01;
- let atual=0,temAtual=false;
+ let atual=0,temAtual=false;const atuais={};
  const linhas=CARTEIRAS_PATR.map(([k,nome])=>{
   const v=div.valores[k];
   let ret=k==='rf'?null:rets[k]?.ret,base=k==='rf'?'CDI desde o início do patrimônio':rets[k]?.base;
@@ -3741,7 +3833,7 @@ function renderPatrimonioGeral(){
    ret=ac?R((ac.fator-1)*100,2):0;
   }
   const va=v!=null?R(v*(1+(ret||0)/100),2):null;
-  if(va!=null){atual+=va;temAtual=true;}
+  if(va!=null){atual+=va;temAtual=true;atuais[k]=va;}
   return '<tr><th scope="row">'+E(nome)+'</th>'+
    '<td><label class="rtq-sr" for="rtq-patr-'+k+'">Porcentagem para '+E(nome)+'</label><input id="rtq-patr-'+k+'" type="number" inputmode="decimal" min="0" max="100" step="1" value="'+E(pt.alocacao[k])+'" data-rtq-patr="alocacao.'+k+'"></td>'+
    '<td class="tech-num">'+(v!=null?reais(v):'—')+'</td>'+
@@ -3770,6 +3862,7 @@ function renderPatrimonioGeral(){
    ['Resultado',res!=null?sinalPct(res):'—'],
    ['Desde',pt.inicio?pt.inicio.split('-').reverse().join('/'):'—']
   ].map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>':'')+
+  (temAtual&&somaOk?renderExtrasPatrimonio(pt,atuais):'')+
   (proj&&base?'<div class="rtq-patr-proj"><h4>Projeção em '+fmt(pt.anos,0)+' anos (aporte de '+reais(pt.aporteMensal)+'/mês)</h4>'+
    '<div class="rtq-kpis">'+proj.cenarios.map(c=>'<div class="rtq-kpi"><span>'+E(c.nome[0].toUpperCase()+c.nome.slice(1))+' · '+fmt(c.taxaAnualPct,2)+'% a.a.</span><b>'+E(reais(c.final))+'</b><small>'+(c.finalReal!=null?'em reais de hoje: '+E(reais(c.finalReal)):'')+'</small></div>').join('')+'</div>'+
    svgSerie(base.pontos,'Projeção do cenário base: de '+reais(pt.total)+' para '+reais(base.final)+' em '+fmt(pt.anos,0)+' anos')+
@@ -5213,7 +5306,7 @@ const api=Object.freeze({
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
  mapearFatorMacro,analisarExposicaoFatores,atribuicaoPerformance,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,
- gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getPatrimonio,setPatrimonio,divisaoPatrimonio,aliquotaIrRf,acumularCdi,acumularIpca,backtestRendaFixa,taxaLiquidaRf,projetarPatrimonio,renderRendaFixa,renderPatrimonioGeral,getCapitalOp,setCapitalOp,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
+ gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getPatrimonio,setPatrimonio,divisaoPatrimonio,aliquotaIrRf,acumularCdi,acumularIpca,backtestRendaFixa,taxaLiquidaRf,projetarPatrimonio,renderRendaFixa,renderPatrimonioGeral,exposicaoPatrimonio,sugerirRebalanceamento,dinheiroParado,getCapitalOp,setCapitalOp,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
  carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub
 });
