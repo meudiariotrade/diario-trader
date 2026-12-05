@@ -435,9 +435,16 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
     const vivoChips = mercadoVivoChips();
     const quentesChips = topTickers(todos).map(([tk, n]) => `<button type="button" class="mtv-chip${st.ntTicker === tk ? ' on' : ''}" data-mtv-ftk="${esc(tk)}">${esc(tk)} <b>${n}</b></button>`).join('');
 
+    const fds = (() => {
+      try {
+        const wd = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short' }).format(new Date());
+        return wd === 'Sat' || wd === 'Sun';
+      } catch { return false; }
+    })();
     const modos = [
       ['mesa', `Mesa (${todos.length})`],
       ['jornal', 'Jornal'],
+      ['revista', fds ? '✦ Revista FDS' : 'Revista'],
       ['bomdia', 'Bom Dia'],
       ['fechamento', 'Fechamento'],
       ['carteira', `Carteira (${nCart})`],
@@ -449,13 +456,20 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
     let corpoHtml = '';
     if (st.ntModo === 'wire') {
       corpoHtml = '';
+    } else if (st.ntModo === 'revista') {
+      corpoHtml = typeof root.RevistaTecnica?.shell === 'function'
+        ? `<div class="mtv-jr-inline mtv-rv-inline">${root.RevistaTecnica.shell()}</div>`
+        : '<p class="sm mut">Carregando Revista de Fim de Semana…</p>';
     } else if (st.ntModo === 'jornal') {
       const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
       const edVivo = gerarEdicaoJornal();
       if (edVivo && typeof JRN !== 'undefined' && (!JRN.v || JRN.v.dia < hoje)) JRN.v = edVivo;
+      const bannerFds = fds
+        ? '<div class="card" style="margin-bottom:10px;border-color:rgba(245,158,11,.38);background:linear-gradient(135deg,rgba(245,158,11,.12),rgba(15,23,42,.40))"><div class="top"><div><b>✦ Revista de Fim de Semana</b><p class="sm mut" style="margin:2px 0 0">Estudos técnicos, cenários para a abertura e PDF completo.</p></div><button type="button" class="btn s" data-mtv-modo="revista">Abrir Revista</button></div></div>'
+        : '';
       corpoHtml = typeof jrCorpo === 'function'
-        ? `<div class="mtv-jr-inline">${jrCorpo()}</div>`
-        : '<p class="sm mut">Carregando edição de hoje do Jornal do Pregão…</p>';
+        ? `${bannerFds}<div class="mtv-jr-inline">${jrCorpo()}</div>`
+        : `${bannerFds}<p class="sm mut">Carregando edição de hoje do Jornal do Pregão…</p>`;
     } else if (st.ntModo === 'bomdia' || st.ntModo === 'fechamento') {
       root.DiarioResearchTeses?.carregarDadosBomDia?.(false);
       corpoHtml = typeof jrRenderEstudio === 'function'
@@ -1065,7 +1079,22 @@ ${alertasHtml}
 
     // Central de Notícias & Agenda
     const modo = e.target.closest?.('[data-mtv-modo]');
-    if (modo) { e.preventDefault(); st.ntModo = modo.dataset.mtvModo; pinta(); return; }
+    if (modo) {
+      e.preventDefault();
+      st.ntModo = modo.dataset.mtvModo;
+      pinta();
+      if (st.ntModo === 'revista') {
+        try { root.RevistaTecnica?.load?.(false); } catch {}
+      }
+      return;
+    }
+    const revDaily = e.target.closest?.('[data-revista="daily"]');
+    if (revDaily && st.ntModo === 'revista') {
+      e.preventDefault();
+      st.ntModo = 'jornal';
+      pinta();
+      return;
+    }
     const agm = e.target.closest?.('[data-mtv-ag]');
     if (agm) { e.preventDefault(); st.agModo = agm.dataset.mtvAg; pinta(); return; }
     const agia = e.target.closest?.('[data-mtv-ag-ia]');
