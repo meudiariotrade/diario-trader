@@ -36,24 +36,37 @@ const TG_SENT_KEY='diario-tg-sent-v1263';
 const tgAutoOn=()=>{try{return localStorage.getItem(TG_AUTO_KEY)!=='0';}catch{return true;}};
 const tgEhTeste=()=>{try{const h=location.hostname||'';return h==='127.0.0.1'||h==='localhost'||/[?&]demo=1\b/.test(location.search||'');}catch{return true;}};
 /** Janela real de execução: B3 até 30 min antes do fechamento (17:30 no inverno EUA / 16:30 no verão EUA), EUA até 30 min antes do fechamento, Cripto 24/7. */
-function janelaExecucaoAberta(mkt='BR'){
+function janelaExecucaoAberta(mkt='BR',ts=Date.now(),ignorarTeste=false){
  const m=String(mkt||'BR').toUpperCase();
- if(m==='CRYPTO'||tgEhTeste())return true;
+ if(m==='CRYPTO'||(!ignorarTeste&&tgEhTeste()))return true;
+ const t=Number.isFinite(ts)?ts:Date.now();
  try{
   const ds=root.DiarioSessoes;
   if(ds&&typeof ds.session==='function'&&typeof ds.local==='function'){
-   const s=ds.session(m==='US'?'NYSE':'B3',Date.now());
+   const s=ds.session(m==='US'?'NYSE':'B3',t);
    if(!s||s.state!=='regular'||!Number.isFinite(s.close))return false;
-   const loc=ds.local(Date.now(),m==='US'?'America/New_York':'America/Sao_Paulo');
+   const loc=ds.local(t,m==='US'?'America/New_York':'America/Sao_Paulo');
    return loc.minute<=(s.close-30);
   }
  }catch{}
  try{
-  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t)).map(x=>[x.type,x.value]));
   if(parts.weekday==='Sat'||parts.weekday==='Sun')return false;
   const min=Number(parts.hour)*60+Number(parts.minute);
   return min>=600&&min<=1050;
  }catch{return false;}
+}
+function foiCriadaForaDoPregao(iso,mkt='BR'){
+ const m=String(mkt||'BR').toUpperCase();
+ if(m==='CRYPTO'||!iso)return false;
+ const ts=Date.parse(iso);
+ if(!Number.isFinite(ts))return false;
+ return !janelaExecucaoAberta(m,ts,true);
+}
+function diasEmAberto(iso){
+ const ts=Date.parse(iso||'');
+ if(!Number.isFinite(ts))return 0;
+ return Math.max(0,Math.floor((Date.now()-ts)/86400000));
 }
 function janelaCorteBr(){
  try{
@@ -531,15 +544,18 @@ function monitorWithQuote(ticker,quote){
 
   const alvoPrincipal=o.alvos[1]||o.alvos[0];
   let exitPx=null,motivo=null;
-  // Gap de abertura contra stop
-  if((op-o.stop)*dir<=0){exitPx=op;motivo='gap_stop';}
-  else{
-   // Regra conservadora stop-first quando stop e alvo ocorrem no mesmo candle
-   const hitStop=dir===1?lo<=o.stop:hi>=o.stop;
-   const hitAlvo=alvoPrincipal!=null&&(dir===1?hi>=alvoPrincipal:lo<=alvoPrincipal);
-   if(hitStop){exitPx=o.stop;motivo='stop';}
-   else if(hitAlvo){exitPx=alvoPrincipal;motivo='alvo';}
-   else if(Date.parse(t.expiraEm)<=agoraMs){exitPx=px;motivo='prazo';}
+  // v1285: Só dispara saídas (stop/alvo/prazo) dentro da janela de execução ao vivo do mercado
+  if(janelaExecucaoAberta(t.market||'BR')){
+   // Gap de abertura contra stop
+   if((op-o.stop)*dir<=0){exitPx=op;motivo='gap_stop';}
+   else{
+    // Regra conservadora stop-first quando stop e alvo ocorrem no mesmo candle
+    const hitStop=dir===1?lo<=o.stop:hi>=o.stop;
+    const hitAlvo=alvoPrincipal!=null&&(dir===1?hi>=alvoPrincipal:lo<=alvoPrincipal);
+    if(hitStop){exitPx=o.stop;motivo='stop';}
+    else if(hitAlvo){exitPx=alvoPrincipal;motivo='alvo';}
+    else if(Date.parse(t.expiraEm)<=agoraMs){exitPx=px;motivo='prazo';}
+   }
   }
   if(exitPx!==null){
    const cost=o.entrada*(o.costBps||28)/10000;
@@ -2624,12 +2640,23 @@ function renderCentralTeses(manualHtml){
    renderHistoricoTrocas(enc.map(o=>({ticker:o.ticker,precoEntrada:o.debito,precoSaida:o.spotAtual,retornoPct:o.retornoPct,motivoSaida:'Vencimento '+o.vencimento})),'Histórico de opções encerradas','R$');
  }else if(sub==='tec'){
   const logoTk=(tk,sz=28)=>root.DiarioLogos?.html?.(tk,sz)||'';
-  const encSw=fwds.filter(f=>f.status==='encerrada');
+  const tecsAbertas=tecs.filter(t=>t&&t.status==='ativa');
+  const tecsForaPregao=tecsAbertas.filter(t=>foiCriadaForaDoPregao(t.criadaEm,t.market||'BR'));
+  const encSw=[...fwds.filter(f=>f.status==='encerrada')];
+  const encIds=new Set(encSw.map(f=>f.teseId));
+  for(const t of tecs){
+   if(t&&t.status!=='ativa'&&!encIds.has(t.id)){
+    encSw.push({ticker:t.ticker,entrada:t.originais?.entrada,saida:t.cotacaoAtual,resultadoR:t.resultadoR,motivo:t.motivoEncerramento||t.status});
+   }
+  }
   const obsList=lsGet(K.OBS,[]);
   const janBr=janelaExecucaoAberta('BR'),corteBr=janelaCorteBr();
   const janBadge=janBr
    ?'<span class="rtq-pill ativa" style="margin-left:auto">🟢 Execução BR aberta até '+E(corteBr)+'</span>'
    :'<span class="rtq-pill" style="margin-left:auto;background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.35)">⏸ Fora do pregão · Execução BR até '+E(corteBr)+' · Cripto 24/7</span>';
+  const limparForaBtn=tecsForaPregao.length
+   ?'<div class="rtq-hacts" style="margin-top:8px"><button type="button" class="btn s" data-rtq-limpar-fora="1" style="border-color:rgba(245,158,11,.45);color:#fbbf24">Limpar '+tecsForaPregao.length+' entrada'+(tecsForaPregao.length>1?'s':'')+' antiga'+(tecsForaPregao.length>1?'s':'')+' fora do pregão</button></div>'
+   :'';
   const obsHtml='<section class="rtq-desk-banner" style="margin-top:14px;border-color:rgba(56,189,248,.35);background:linear-gradient(135deg,rgba(14,165,233,.10),rgba(15,23,42,.45))"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag" style="background:rgba(56,189,248,.18);color:#38bdf8;border:1px solid rgba(56,189,248,.35)">👀 LISTA DE OBSERVAÇÃO · ROMPIMENTOS</span><strong>Ativos no radar para possível entrada em rompimento ('+obsList.length+')</strong></div><p>Monitorados 24/7 para preparar o pregão: só viram entrada oficial quando romperem o gatilho dentro da janela de execução ao vivo (até '+E(corteBr)+' na B3).</p></section>'+
    (obsList.length?'<div class="rtq-grid">'+obsList.slice(0,18).map(o=>{
     const cur=CURR[o.market]||'R$';
@@ -2640,17 +2667,20 @@ function renderCentralTeses(manualHtml){
      '<div class="rtq-why"><b>Ponto de observação:</b> '+E(o.explicacao||'Observar rompimento do gatilho com volume acima da média durante o pregão.')+'</div>'+
      '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="tecnica">Parecer Áurea</button><button type="button" class="btn s" data-rtq-tg-obs="'+E(o.id)+'">✈ Telegram</button></div></article>';
    }).join('')+'</div>':'<p class="rtq-empty">Nenhum ativo na Lista de Observação ainda. Clique em "Atualizar / Rebalancear" para escanear candidatos a rompimento.</p>');
-  body='<section class="rtq-desk-banner rtq-desk-swing"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag rtq-tag-swing">SWING TRADE · BR · EUA · CRIPTO</span><strong>Entradas Táticas (5 a 25 dias · Stop-First no Forward Test)</strong>'+janBadge+'</div><p>Separa ações BR, ações americanas (US$) e criptomoedas em tendência/momentum com stop definido, execução em tempo real durante o pregão (até '+E(corteBr)+' na B3, sem agendar para o dia seguinte) e envio automático ao Telegram com gráfico.</p></section>'+
-   (tecs.length?'<div class="rtq-grid">'+tecs.slice(0,40).map(t=>{
+  body='<section class="rtq-desk-banner rtq-desk-swing"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag rtq-tag-swing">SWING TRADE · BR · EUA · CRIPTO</span><strong>Operações em Aberto ('+tecsAbertas.length+') · Preço e Data de Entrada Travados</strong>'+janBadge+'</div><p>Toda operação aberta trava o preço e a data/hora de entrada até atingir Stop, Alvo ou Prazo (nunca altera o preço na segunda-feira). Novas entradas e saídas só disparam durante o pregão (até '+E(corteBr)+' na B3).</p>'+limparForaBtn+'</section>'+
+   (tecsAbertas.length?'<div class="rtq-grid">'+tecsAbertas.slice(0,40).map(t=>{
     const o=t.originais||{},cur=CURR[t.market]||'R$';
     const cv=cotVivo(t.ticker,t.cotacaoAtual),pxAt=cv.px??t.cotacaoAtual;
     const varPct=o.entrada>0&&pxAt>0?R(((pxAt/o.entrada)-1)*100,2):null;
+    const diasAb=diasEmAberto(t.criadaEm);
+    const foraLegacy=foiCriadaForaDoPregao(t.criadaEm,t.market||'BR');
     const why=t.explicacao||('Setup '+t.estrategia+' confirmado com confluências: '+((t.confluencias||[]).join(', ')||'estrutura de tendência')+' e R/R '+fmt(o.rr)+'×.');
-    return '<article class="rtq-card rtq-card-swing"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(t.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-swing">SWING · '+E(t.market||'BR')+'</span> '+seloCarteiraReal(t.ticker,realMap,cur)+' <b>'+E(t.ticker)+'</b> <small>'+(t.criadaEm?'Ent. '+E(fmtDataCurta(t.criadaEm))+' · ':'')+E(t.tf)+' · '+E(t.estrategia)+'</small></div></div><span class="rtq-pill '+E(t.status)+'">'+E(t.status.replace('_',' '))+'</span></div>'+
-     '<div class="rtq-kv"><div><span>Entrada sim.</span><b>'+cur+' '+fmt(o.entrada)+'</b></div><div><span>Atual'+tagSrc(cv.src)+'</span><b>'+cur+' '+fmt(pxAt)+(varPct!=null?' <small style="font-size:10.5px;color:'+(varPct>=0?'#34d399':'#f87171')+'">'+(varPct>=0?'+':'')+fmt(varPct,1)+'%</small>':'')+'</b></div><div><span>Stop orig.</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo orig.</span><b>'+cur+' '+fmt(o.alvos?.[1]||o.alvos?.[0])+'</b></div><div><span>R/R · Nota</span><b>'+fmt(o.rr)+' · '+fmt(o.nota,1)+'</b></div><div><span>Resultado</span><b>'+(t.resultadoR!=null?(t.resultadoR>=0?'+':'')+fmt(t.resultadoR)+'R':'Em aberto')+'</b></div></div>'+
+    return '<article class="rtq-card rtq-card-swing"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(t.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-swing">SWING · '+E(t.market||'BR')+'</span> '+seloCarteiraReal(t.ticker,realMap,cur)+' <b>'+E(t.ticker)+'</b> <small>'+E(t.tf)+' · '+E(t.estrategia)+'</small></div></div><span class="rtq-pill ativa">Em aberto · '+diasAb+'d</span></div>'+
+     '<p class="rtq-meta" style="margin:6px 0 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>🔒 Entrada travada: <b>'+E(fmtDataCurta(t.criadaEm)||'—')+'</b> a <b>'+cur+' '+fmt(o.entrada)+'</b></span>'+(foraLegacy?'<span style="padding:1px 6px;border-radius:999px;font-size:10.5px;background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.35)">⚠ Criada fora do pregão (legada)</span>':'')+'</p>'+
+     '<div class="rtq-kv"><div><span>Entrada travada</span><b>'+cur+' '+fmt(o.entrada)+'</b></div><div><span>Atual'+tagSrc(cv.src)+'</span><b>'+cur+' '+fmt(pxAt)+(varPct!=null?' <small style="font-size:10.5px;color:'+(varPct>=0?'#34d399':'#f87171')+'">'+(varPct>=0?'+':'')+fmt(varPct,1)+'%</small>':'')+'</b></div><div><span>Stop travado</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo 1 / 2</span><b>'+cur+' '+fmt(o.alvos?.[0])+(o.alvos?.[1]?' / '+fmt(o.alvos[1]):'')+'</b></div><div><span>R/R · Nota</span><b>'+fmt(o.rr)+' · '+fmt(o.nota,1)+'</b></div><div><span>Status</span><b>Em aberto</b></div></div>'+
      '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(why)+'</div>'+
-     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-eb-open="'+E(t.estrategia)+'">Estratégia</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Parecer Áurea</button><button type="button" class="btn s" data-rtq-tg-sw="'+E(t.id)+'">✈ Telegram</button></div></article>';
-   }).join('')+'</div>':'<p class="rtq-empty">Nenhuma entrada de Swing Trade registrada ainda. Clique em "Atualizar / Rebalancear" durante o pregão (até '+E(corteBr)+' na B3) ou acompanhe a Lista de Observação abaixo.</p>')+
+     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Áurea</button><button type="button" class="btn s" data-rtq-tg-sw="'+E(t.id)+'">✈ Telegram</button><button type="button" class="btn s" data-rtq-fechar-sw="'+E(t.id)+'">✓ Encerrar</button><button type="button" class="btn s" data-rtq-del-sw="'+E(t.id)+'" title="Remover entrada da lista">✕</button></div></article>';
+   }).join('')+'</div>':'<p class="rtq-empty">Nenhuma operação de Swing Trade em aberto no momento. Durante o pregão (até '+E(corteBr)+' na B3) novas entradas são abertas automaticamente; acompanhe a Lista de Observação abaixo.</p>')+
    obsHtml+
    renderHistoricoTrocas(encSw,'Histórico de operações Swing Trade encerradas','R$');
  }else if(sub==='fund'){
@@ -3246,9 +3276,59 @@ if(typeof document!=='undefined'){
   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
  });
  document.addEventListener('click',e=>{
-  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-tg-obs],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt]');
+  const el=e.target?.closest?.('[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-tg-obs],[data-rtq-limpar-fora],[data-rtq-fechar-sw],[data-rtq-del-sw],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt]');
   if(!el)return;
   e.preventDefault();
+  if(el.dataset.rtqLimparFora){
+   const tecs=lsGet(K.TEC,[]),fwds=lsGet(K.FWD,[]);
+   const idsRemover=new Set(tecs.filter(t=>t&&t.status==='ativa'&&foiCriadaForaDoPregao(t.criadaEm,t.market||'BR')).map(t=>t.id));
+   if(idsRemover.size){
+    lsSet(K.TEC,tecs.filter(t=>!idsRemover.has(t.id)));
+    lsSet(K.FWD,fwds.filter(f=>!idsRemover.has(f.teseId)));
+    if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   }
+   return;
+  }
+  if(el.dataset.rtqDelSw){
+   const id=el.dataset.rtqDelSw;
+   lsSet(K.TEC,(lsGet(K.TEC,[])||[]).filter(t=>t&&t.id!==id));
+   lsSet(K.FWD,(lsGet(K.FWD,[])||[]).filter(f=>f&&f.teseId!==id));
+   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   return;
+  }
+  if(el.dataset.rtqFecharSw){
+   const id=el.dataset.rtqFecharSw;
+   const tecs=lsGet(K.TEC,[]),fwds=lsGet(K.FWD,[]);
+   const t=tecs.find(x=>x&&x.id===id&&x.status==='ativa');
+   if(!t)return;
+   const o=t.originais||{},cv=cotVivo(t.ticker,t.cotacaoAtual);
+   const exitPx=R(cv.px??t.cotacaoAtual??o.entrada,2);
+   const agora=new Date().toISOString(),agoraMs=Date.now();
+   const dir=t.dir==='sell'?-1:1;
+   const cost=(o.entrada||0)*(o.costBps||28)/10000;
+   const risk=Math.max(0.01,Math.abs((o.entrada||0)-(o.stop||0))+cost);
+   const pnl=(exitPx-(o.entrada||exitPx))*dir-cost;
+   t.status='encerrada_manual';t.cotacaoAtual=exitPx;t.resultadoR=R(pnl/risk,2);t.motivoEncerramento='manual';t.encerradaEm=agora;
+   const fw=fwds.find(f=>f.teseId===t.id&&f.status==='aberta');
+   if(fw){
+    fw.status='encerrada';fw.saida=exitPx;fw.motivo='manual';fw.resultadoR=t.resultadoR;fw.encerradaEm=agora;
+    fw.duracaoDias=R(Math.max(0.1,(agoraMs-Date.parse(fw.abertaEm||t.criadaEm||agora))/86400000),1);
+   }
+   lsSet(K.TEC,tecs);lsSet(K.FWD,fwds);
+   tgEnviarEvento({
+    id:'swg-man-out-'+t.id+'-'+agoraMs,tipo:'saida',forcar:true,
+    payload:{
+     categoria:'swing',ticker:t.ticker,market:t.market||'BR',criadaEm:t.criadaEm,encerradaEm:agora,
+     duracaoDias:fw?.duracaoDias??R(Math.max(0.1,(agoraMs-Date.parse(t.criadaEm||agora))/86400000),1),
+     entrada:o.entrada,saida:exitPx,stop:o.stop,alvo:o.alvos?.[1]||o.alvos?.[0],
+     resultadoR:t.resultadoR,retornoPct:o.entrada>0?R(((exitPx/o.entrada)-1)*100,2):null,
+     mfeR:t.mfeR,maeR:t.maeR,motivo:'manual',explicacaoOriginal:t.explicacao||'',
+     pulso:root.__pulsoSnap||null
+    }
+   });
+   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   return;
+  }
   if(el.dataset.rtqTgObs){
    const obs=(lsGet(K.OBS,[])||[]).find(x=>x.id===el.dataset.rtqTgObs);
    if(!obs)return;
