@@ -123,14 +123,58 @@ const tend = (u: number, P: any, m: any) => (P == null || m == null ? "não aval
           refBaixa = cand.filter((q) => q[1] < px * 0.9995).sort((a, b) => b[1] - a[1])[0] || null;
         const invQ = alta ? [...P1.F].reverse().find((q) => q.v < px) : [...P1.T].reverse().find((q) => q.v > px),
           invalidacao = invQ ? { v: invQ.v, tipo: alta ? "fundo anterior" : "topo anterior", dia: invQ.dia } : { v: alta ? Lo : H, tipo: "início da perna", dia: perna.inicio };
+        const estic = esticamentoMedias(m);
         return {
           dow, elliott, refAlta, refBaixa, invalidacao,
           perna, fibo: niv, retracao: ret,
           elastico20: pct(px, x.ma20), elastico10s: pct(px, x.w10), dist50: pct(px, x.ma50), dist200: pct(px, x.ma200),
-          zonaValor: r(x.ma20) && r(x.w10) ? (Math.abs(pct(px, x.ma20)) <= 1.5 ? "na zona de valor diária (até 1,5% da MM20)" : Math.abs(pct(px, x.ma20)) >= 5 ? "esticado longe da MM20 (5% ou mais)" : "fora da zona de valor, sem esticamento extremo") : "não avaliada",
+          esticamento: estic,
+          zonaValor: (() => {
+            if (estic?.esticado) return estic.texto;
+            return r(x.ma20) && r(x.w10) ? (Math.abs(pct(px, x.ma20)) <= 1.5 ? "na zona de valor diária (até 1,5% da MM20)" : "fora da zona de valor, sem esticamento extremo") : "não avaliada";
+          })(),
           pa, inside, seq, pol, rsi5, mom, conf,
         };
       }
+
+/**
+ * v1295 — Premissa do dono do app: ativo muito afastado da média móvel está ESTICADO (acima ou abaixo).
+ * Mede a distância % do fechamento até a MM20 e a MM200 e compara com o histórico do próprio ativo
+ * (percentil nos últimos até 250 pregões). Esticado: percentil ≥ 90 (acima) ou ≤ 10 (abaixo) na MM20 ou na MM200,
+ * ou distância de 5% ou mais da MM20. Sem look-ahead: cada ponto usa só as barras até ele.
+ */
+export function esticamentoMedias(m: any[], janela = 250) {
+  if (!Array.isArray(m) || m.length < 30) return null;
+  const closes = m.map((b: any) => b[4]);
+  const serie = (P: number) => {
+    const out: number[] = [];
+    let soma = 0;
+    for (let i = 0; i < closes.length; i++) {
+      soma += closes[i];
+      if (i >= P) soma -= closes[i - P];
+      if (i >= P - 1) { const mm = soma / P; if (mm > 0) out.push((closes[i] / mm - 1) * 100); }
+    }
+    return out.slice(-janela);
+  };
+  const medir = (P: number) => {
+    const h = serie(P);
+    if (h.length < 20) return null;
+    const atual = h[h.length - 1];
+    const percentil = (h.filter((v) => v <= atual).length / h.length) * 100;
+    return { dist_pct: Math.round(atual * 100) / 100, percentil: Math.round(percentil), amostra: h.length,
+      extremo: percentil >= 90 && atual > 0 ? "superior" : percentil <= 10 && atual < 0 ? "inferior" : null };
+  };
+  const mm20 = medir(20), mm200 = medir(200);
+  const acima = (mm20 && mm20.dist_pct > 0 && (mm20.extremo === "superior" || mm20.dist_pct >= 5)) || mm200?.extremo === "superior";
+  const abaixo = (mm20 && mm20.dist_pct < 0 && (mm20.extremo === "inferior" || mm20.dist_pct <= -5)) || mm200?.extremo === "inferior";
+  const esticado = acima && !abaixo ? "acima" : abaixo && !acima ? "abaixo" : null;
+  const f = (v: number) => (v > 0 ? "+" : "") + v.toFixed(1).replace(".", ",");
+  const partes = [mm20 && `MM20 ${f(mm20.dist_pct)}% (percentil ${mm20.percentil} em ${mm20.amostra} pregões)`, mm200 && `MM200 ${f(mm200.dist_pct)}% (percentil ${mm200.percentil} em ${mm200.amostra} pregões)`].filter(Boolean);
+  const texto = esticado
+    ? `esticado ${esticado} da média: ${partes.join("; ")} — afastamento extremo para o histórico do próprio ativo; risco de retorno à média`
+    : `sem esticamento extremo: ${partes.join("; ")}`;
+  return { mm20, mm200, esticado, texto };
+}
 
 /** Estudo completo de um ativo a partir dos candles diários e semanais [t,o,h,l,c,v]. */
 export function estudo(diario: any[], semanal: any[]) {

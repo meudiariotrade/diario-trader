@@ -214,6 +214,7 @@ export const SCHEMAS = Object.freeze({
     resistencia_20: n, suporte_20: n, mm20: n, mm200_dist_pct: n, rsi: n, saude5: n,
     barreira_intermediaria: S({ existe: b, nivel: n, distancia_da_entrada_pct: n, alerta: s }),
     volume_relativo: n, alerta_volume: s,
+    afastamento_medias: S({ mm20_dist_pct: n, mm20_percentil: n, mm200_dist_pct: n, mm200_percentil: n, amostra_pregoes: n, esticado: s, texto: s }), alerta_esticado: s,
     setup: S({ tipo: s, barras_correcao: n, retracao_pct: n, topo: n }),
     resultado_pct: n, motivo_saida: s,
     regime: REGIME, excecao_regime: EXCECAO, exposicao_cruzada: EXPOSICAO, lacunas: sa
@@ -361,6 +362,18 @@ function payloadTecnico(x, ctx) {
   if (fundo === null) lacunas.push('fundo anterior');
   if (atr === null) lacunas.push('ATR(14)');
   if (volRel === null) lacunas.push('volume relativo');
+  // v1295: premissa da mesa — afastamento extremo da média = esticado (calculado no app, só repassado aqui).
+  const es = tec.esticamento && typeof tec.esticamento === 'object' ? tec.esticamento : null;
+  const afast = es ? semNulos({
+    mm20_dist_pct: r2(es.mm20?.dist_pct, 2), mm20_percentil: r2(es.mm20?.percentil, 0),
+    mm200_dist_pct: r2(es.mm200?.dist_pct, 2), mm200_percentil: r2(es.mm200?.percentil, 0),
+    amostra_pregoes: r2(es.mm20?.amostra, 0), esticado: ['acima', 'abaixo'].includes(es.esticado) ? es.esticado : null, texto: txt(es.texto, 260)
+  }) : null;
+  const contraEsticado = afast?.esticado && ((afast.esticado === 'acima' && !venda) || (afast.esticado === 'abaixo' && venda));
+  const alertaEsticado = contraEsticado
+    ? 'Ativo esticado ' + afast.esticado + ' da média (' + afast.texto.replace(/^Esticado (acima|abaixo) da média: /, '').replace(/\. Afastamento.*$/, '') + '): ' + (venda ? 'vender' : 'comprar') + ' a favor do afastamento aumenta o risco de retorno à média; mão reduzida ou aguardar aproximação da MM20.'
+    : null;
+  if (!es) lacunas.push('afastamento das médias');
   const alertaVol = volRel !== null && volRel < 1.0 ? 'Volume relativo de ' + fmtBr(volRel, 2) + '× a média de 20 pregões (abaixo de 1,0): rompimento sem confirmação de fluxo.' : null;
   const mm200Dist = num(x.mm200_dist_pct ?? x.mm200);  // no app, `mm200` do pullback é distância em %
   const mm200Ok = mm200Dist !== null && Math.abs(mm200Dist) < 300 ? mm200Dist : (num(tec.mm200) && entrada ? pct(entrada, tec.mm200) : null);
@@ -376,6 +389,7 @@ function payloadTecnico(x, ctx) {
     fundo_anterior: r2(fundo), atr14: r2(atr), folga_stop_sob_fundo_atr: folga, stop_em_atr: stopAtr, justificativa_stop: justStop,
     resistencia_20: r2(res20), suporte_20: r2(sup20), mm20: r2(setup.mm20 ?? tec.mm20), mm200_dist_pct: r2(mm200Ok, 1), rsi: r2(x.rsi, 1), saude5: r2(x.saude5, 2),
     barreira_intermediaria: barreira, volume_relativo: r2(volRel, 2), alerta_volume: alertaVol,
+    afastamento_medias: afast && Object.keys(afast).length ? afast : null, alerta_esticado: alertaEsticado,
     setup: setup.tipo ? semNulos({ tipo: txt(setup.tipo, 20), barras_correcao: r2(setup.barrasCorrecao, 0), retracao_pct: r2(setup.retracaoPct, 1), topo: r2(setup.topo) }) : null,
     resultado_pct: evento === 'saida' ? r2(x.retornoPct, 2) : null, motivo_saida: evento === 'saida' ? txt(x.motivo, 60) : null,
     regime: regimeDe(ctx),
@@ -460,6 +474,7 @@ const PROMPT_MOTOR = {
     '- Justifique o stop com justificativa_stop: na compra, abaixo do fundo anterior mais folga em ATR(14); na venda (direcao=venda), acima do topo do repique mais folga em ATR(14).',
     '- Se barreira_intermediaria.existe for true, alerte o nível (resistência na compra, suporte na venda) entre a entrada e o Alvo 1 usando o campo alerta.',
     '- Se alerta_volume existir (volume relativo < 1,0), o alerta é obrigatório: rompimento sem confirmação de fluxo.',
+    '- Premissa da mesa: ativo muito afastado da média está ESTICADO. Use afastamento_medias (distância % e percentil do próprio histórico). Se esticado=acima, nunca use a distância acima das médias como argumento de força ou de compra; se esticado=abaixo, nunca use a queda como argumento de venda. Se alerta_esticado existir, ele é obrigatório. Só chame de esticado o que o campo esticado classificar.',
     '- Escreva "vezes o risco", nunca "R" ou "R-múltiplo".',
     '- PROIBIDO mencionar opções, strikes, trava, breakeven, payoff ou débito: este motor é só preço à vista.'
   ].join('\n'),
@@ -523,6 +538,7 @@ export function avisosObrigatorios(motor, payload = {}) {
   if (payload.excecao_regime?.aberta) out.push({ chave: 'regime', texto: payload.excecao_regime.justificativa, presente: t => /regime defensivo/i.test(t) && /m[ãa]o (reduzida|m[ií]nima)/i.test(t) });
   if (payload.exposicao_cruzada?.alerta) out.push({ chave: 'exposicao', texto: payload.exposicao_cruzada.alerta, presente: t => /concentra/i.test(t) && payload.exposicao_cruzada.ocorrencias.some(o => t.includes(o.carteira)) });
   if (motor === 'tecnico' && payload.alerta_volume) out.push({ chave: 'volume', texto: payload.alerta_volume, presente: t => /volume/i.test(t) && /1[,.]0|abaixo da m[ée]dia|sem confirma/i.test(t) });
+  if (motor === 'tecnico' && payload.alerta_esticado) out.push({ chave: 'esticado', texto: payload.alerta_esticado, presente: t => /esticad/i.test(t) && /m[ée]dia/i.test(t) });
   if (motor === 'tecnico' && payload.barreira_intermediaria?.existe) out.push({ chave: 'barreira', texto: payload.barreira_intermediaria.alerta, presente: t => /barreira/i.test(t) });
   if (motor === 'fundamentalista') for (const a of payload.alertas_qualidade || []) if (/ROIC|ROE/.test(a)) out.push({ chave: 'roic_ke', texto: a, presente: t => /(ROIC|ROE)/.test(t) && /(Ke|custo de capital)/i.test(t) });
   return out;

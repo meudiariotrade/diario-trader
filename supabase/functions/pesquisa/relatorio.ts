@@ -169,6 +169,7 @@ function tecnicoMd(tk: string, e: any, moeda: string) {
        : 'n/d — ancoragem ZigZag macro não certificada no motor de Pesquisa'],
     ['Elliott · ciclo', E.fase || 'n/d'], ['Base da projeção (C)', fmt(E.baseC)], ['Extensões 100% · 161,8%', `${fmt(E.ext100)} · ${fmt(E.ext1618)} (se romper ${fmt(E.gatilho)})`],
     ['Elástico MM20 · MM10s', `${pp(t.elastico20)} · ${pp(t.elastico10s)} (${t.zonaValor || 'n/d'})`],
+    ['Afastamento das médias (esticamento)', t.esticamento?.texto || 'n/d'],
     ['Últimos 5 candles', (t.pa || []).length ? t.pa.map((q: any) => q.tipo + ' ' + dm(q.dia).slice(0, 5)).join(' · ') : 'sem inside bar ou pavio de rejeição'],
     ['Polaridade', t.pol ? `${t.pol.tipo} em ${fmt(t.pol.nivel)}` : 'sem nível rompido próximo'],
     ['Confluências (até 1%)', (t.conf || []).length ? t.conf.map((q: any) => `${q.nivel} ${fmt(q.valor)} + ${q.com.join(', ')}`).join(' · ') : 'nenhuma'],

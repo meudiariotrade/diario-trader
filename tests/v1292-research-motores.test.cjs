@@ -211,7 +211,7 @@ test('v1293: cards de Swing e Opções mostram os mesmos avisos; Áurea do Swing
   assert.match(motor, /export const SAUDE_MIN_EXCECAO = 4\.2;/, 'card e motor usam o mesmo corte');
   assert.match(rtq, /avisosMesaHtml\(avisosMesaCard\(o,'opcoes',ctxAvOp\)\)/);
   assert.match(rtq, /avisosMesaCard\(\{\.\.\.t,saude5:t\.saude5,mm200:t\.mm200\},'swing',ctxAvSw\)/);
-  assert.match(rtq, /resistencias,suportes\}\}/);
+  assert.match(rtq, /resistencias,suportes(,esticamento,obv)?\}\}/);
   assert.match(rtq, /mc\.motor==='tecnico'&&!el\.disabled/);
   assert.match(rtq, /roe:p\.roe,roic:p\.roic,fcf:p\.fcf,ke:p\.ke/);
 });
