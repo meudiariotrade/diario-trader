@@ -100,16 +100,21 @@ function textoFallback(tipo, p) {
     const st = p.setup || null;
     const gat = p.gatilho ?? p.rompimento;
     if (st && st.tipo === 'pullback') {
+      const vd = p.dir === 'sell' || st.dir === 'sell';
       return [
-        `<b>🎯 Pullback armado · ${mktTag} · ${escHtml(p.ticker)}</b>`,
+        `<b>🎯 Pullback ${vd ? 'de venda' : 'de compra'} armado · ${mktTag} · ${escHtml(p.ticker)}</b>`,
         `<i>Atualizado em ${escHtml(dtEnt)} · Aguardando o gatilho no pregão</i>`,
         '',
-        `• <b>Preço atual:</b> ${cur} ${escHtml(p.precoAtual)} · <b>Gatilho:</b> ${cur} ${escHtml(gat)} (máxima do candle anterior; entra no rompimento, sem esperar o fechamento${p.distRompPct != null ? `, +${escHtml(p.distRompPct)}%` : ''})`,
-        `• <b>Correção:</b> ${escHtml(st.barrasCorrecao)} candles, devolveu ${escHtml(st.retracaoPct)}% do impulso · topo em ${cur} ${escHtml(st.topo)} · fundo da correção em ${cur} ${escHtml(st.fundoCorrecao)}${st.mm20 ? ` · MM20 em ${cur} ${escHtml(st.mm20)}` : ''}`,
-        `• <b>Plano se romper:</b> Stop em ${cur} ${escHtml(p.stop)} (abaixo do fundo da correção) · Alvo 1 em ${cur} ${escHtml(p.alvo1)} (topo anterior) · Alvo 2 em ${cur} ${escHtml(p.alvo2)}${p.rr ? ` (${escHtml(p.rr)} vezes o risco)` : ''}`,
+        vd
+          ? `• <b>Preço atual:</b> ${cur} ${escHtml(p.precoAtual)} · <b>Gatilho:</b> ${cur} ${escHtml(gat)} (mínima do candle anterior; vende na perda, sem esperar o fechamento${p.distRompPct != null ? `, ${escHtml(p.distRompPct)}%` : ''})`
+          : `• <b>Preço atual:</b> ${cur} ${escHtml(p.precoAtual)} · <b>Gatilho:</b> ${cur} ${escHtml(gat)} (máxima do candle anterior; entra no rompimento, sem esperar o fechamento${p.distRompPct != null ? `, +${escHtml(p.distRompPct)}%` : ''})`,
+        vd
+          ? `• <b>Repique:</b> ${escHtml(st.barrasCorrecao)} candles, devolveu ${escHtml(st.retracaoPct)}% da queda · fundo anterior em ${cur} ${escHtml(st.topo)} · topo do repique em ${cur} ${escHtml(st.fundoCorrecao)}${st.mm20 ? ` · MM20 em ${cur} ${escHtml(st.mm20)}` : ''}`
+          : `• <b>Correção:</b> ${escHtml(st.barrasCorrecao)} candles, devolveu ${escHtml(st.retracaoPct)}% do impulso · topo em ${cur} ${escHtml(st.topo)} · fundo da correção em ${cur} ${escHtml(st.fundoCorrecao)}${st.mm20 ? ` · MM20 em ${cur} ${escHtml(st.mm20)}` : ''}`,
+        `• <b>Plano se ${vd ? 'perder' : 'romper'}:</b> Stop em ${cur} ${escHtml(p.stop)} (${vd ? 'acima do topo do repique' : 'abaixo do fundo da correção'}) · Alvo 1 em ${cur} ${escHtml(p.alvo1)} (${vd ? 'fundo anterior' : 'topo anterior'}) · Alvo 2 em ${cur} ${escHtml(p.alvo2)}${p.rr ? ` (${escHtml(p.rr)} vezes o risco)` : ''}`,
         '',
-        `<b>Leitura:</b> ${escHtml(p.explicacao || 'Correção curta em tendência de alta, aguardando retomada.')}`,
-        '• <b>Invalidação:</b> perder o fundo da correção antes do gatilho. Se o preço passar do gatilho e o alvo não pagar mais 2 vezes o risco, a entrada é descartada (atrasada).',
+        `<b>Leitura:</b> ${escHtml(p.explicacao || (vd ? 'Repique curto em tendência de baixa, aguardando retomada da queda.' : 'Correção curta em tendência de alta, aguardando retomada.'))}`,
+        `• <b>Invalidação:</b> ${vd ? 'passar do topo do repique' : 'perder o fundo da correção'} antes do gatilho. Se o preço passar do gatilho e o alvo não pagar mais 2 vezes o risco, a entrada é descartada (atrasada).`,
         '',
         '<i>Setup armado (não é entrada ativa ainda) · Diário de Trader</i>'
       ].filter(Boolean).join('\n');
@@ -149,18 +154,21 @@ function textoFallback(tipo, p) {
   }
 
   if (tipo === 'entrada') {
+    const vd = p.dir === 'sell';
     return [
-      `<b>📈 Nova Operação Simulada · Swing Trade (${mktTag}) · ${escHtml(p.ticker)}</b>`,
+      `<b>${vd ? '📉 Nova Operação Simulada · Venda' : '📈 Nova Operação Simulada'} · Swing Trade (${mktTag}) · ${escHtml(p.ticker)}</b>`,
       `<i>Entrada executada em ${escHtml(dtEnt)} (horário de Brasília)</i>`,
       '',
       `• <b>Entrada:</b> ${cur} ${escHtml(p.entrada)}`,
-      `• <b>Stop técnico:</b> ${cur} ${escHtml(p.stop)}${tec.distStopPct ? ` (-${escHtml(tec.distStopPct)}%${tec.stopEmAtrs ? ` · ${escHtml(tec.stopEmAtrs)}× ATR14` : ''})` : ''}`,
-      `• <b>Alvo 1 (parcial):</b> ${cur} ${escHtml(p.alvo1)}${tec.distAlvo1Pct ? ` (+${escHtml(tec.distAlvo1Pct)}%)` : ''} · <b>Alvo 2 (final):</b> ${cur} ${escHtml(p.alvo2)}${tec.distAlvo2Pct ? ` (+${escHtml(tec.distAlvo2Pct)}%)` : ''} · <b>R/R:</b> ${escHtml(p.rr)}x`,
+      `• <b>Stop técnico:</b> ${cur} ${escHtml(p.stop)}${tec.distStopPct ? ` (${vd ? '+' : '-'}${escHtml(tec.distStopPct)}%${tec.stopEmAtrs ? ` · ${escHtml(tec.stopEmAtrs)}× ATR14` : ''})` : ''}`,
+      `• <b>Alvo 1 (parcial):</b> ${cur} ${escHtml(p.alvo1)}${tec.distAlvo1Pct ? ` (${vd ? '-' : '+'}${escHtml(tec.distAlvo1Pct)}%)` : ''} · <b>Alvo 2 (final):</b> ${cur} ${escHtml(p.alvo2)}${tec.distAlvo2Pct ? ` (${vd ? '-' : '+'}${escHtml(tec.distAlvo2Pct)}%)` : ''} · <b>R/R:</b> ${escHtml(p.rr)}x`,
       '',
       `<b>Leitura Técnica (1D):</b> ${escHtml(p.explicacao || 'Tendência primária de alta alinhada com momentum comprador.')}`,
-      p.setup && p.setup.tipo === 'pullback' ? `• <b>Setup:</b> pullback de ${escHtml(p.setup.barrasCorrecao)} candles (${escHtml(p.setup.retracaoPct)}% do impulso); entrada no rompimento da máxima do último candle da correção (${cur} ${escHtml(p.gatilho ?? p.entrada)}); stop abaixo do fundo da correção (${cur} ${escHtml(p.setup.fundoCorrecao)}).` : '',
+      p.setup && p.setup.tipo === 'pullback' ? (vd
+        ? `• <b>Setup:</b> pullback de venda, repique de ${escHtml(p.setup.barrasCorrecao)} candles (${escHtml(p.setup.retracaoPct)}% da queda); entrada na perda da mínima do candle anterior (${cur} ${escHtml(p.gatilho ?? p.entrada)}); stop acima do topo do repique (${cur} ${escHtml(p.setup.fundoCorrecao)}).`
+        : `• <b>Setup:</b> pullback de ${escHtml(p.setup.barrasCorrecao)} candles (${escHtml(p.setup.retracaoPct)}% do impulso); entrada no rompimento da máxima do candle anterior (${cur} ${escHtml(p.gatilho ?? p.entrada)}); stop abaixo do fundo da correção (${cur} ${escHtml(p.setup.fundoCorrecao)}).`) : '',
       tec.sup20 && tec.res20 ? `• <b>Estrutura do gráfico:</b> suporte de 20 pregões em ${cur} ${escHtml(tec.sup20)}, resistência em ${cur} ${escHtml(tec.res20)}${tec.mm20 ? `, MM20 em ${cur} ${escHtml(tec.mm20)}` : ''}${tec.volRel ? ` e volume ${escHtml(tec.volRel)}x a média` : ''}.` : '',
-      `• <b>Gestão:</b> realização parcial no Alvo 1 trazendo o stop para o ponto de entrada; invalidação imediata se perder ${cur} ${escHtml(p.stop)}.`,
+      `• <b>Gestão:</b> realização parcial no Alvo 1 trazendo o stop para o ponto de entrada; invalidação imediata se ${vd ? 'passar de' : 'perder'} ${cur} ${escHtml(p.stop)}.`,
       '',
       '<i>Ambiente simulado · Acompanhamento Quant · Diário de Trader</i>'
     ].filter(Boolean).join('\n');
