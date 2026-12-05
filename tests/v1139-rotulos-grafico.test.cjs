@@ -8,5 +8,5 @@ test('marca d\'água mostra período e tipo de candle; restauração não guarda
 });
 test('linha de cotação do celular: "3M · diário" e classe do ativo (Cripto, Câmbio, B3…)',()=>{
  const s=fs.readFileSync('src/navigation/terminal-mobile-v1109.js','utf8');
- assert.match(s,/return per \+ ' · ' \+ vela/);assert.match(s,/CRIPTO\.test\(sym\) \? 'Cripto'/);
+ assert.match(s,/return \(per === '1D' \? 'Hoje' : per\) \+ ' · ' \+ vela/); // v1272: "1D" aparece como "Hoje"assert.match(s,/CRIPTO\.test\(sym\) \? 'Cripto'/);
 });
