@@ -171,3 +171,20 @@ export async function criptoMesa(ativo = 'BTC', agora = Date.now()) {
   const ok = fontes.filter((f) => f.ok).length;
   return { status: ok ? 200 : 502, body, ttl: ok >= fontes.length / 2 ? 300 : 120 };
 }
+
+/** Rota pública /v1/cripto no Worker de produção: cache de borda (5 min com a maioria das fontes; 2 min se poucas responderam). */
+export async function criptoRotaV1277(request, env) {
+  const u = new URL(request.url), a = (u.searchParams.get('ativo') || 'BTC').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
+  const o = request.headers.get('origin');
+  const cab = (ttl) => ({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=' + ttl, Vary: 'Origin', ...(o && o === env?.ALLOWED_ORIGIN ? { 'Access-Control-Allow-Origin': o } : {}) });
+  const cache = globalThis.caches?.default, chave = new Request(u.origin + '/v1/cripto?ativo=' + a);
+  if (cache) { const hit = await cache.match(chave); if (hit) return new Response(await hit.text(), { status: 200, headers: cab(60) }); }
+  try {
+    const r = await criptoMesa(a);
+    const txt = JSON.stringify(r.body);
+    if (r.status === 200 && cache) await cache.put(chave, new Response(txt, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=' + r.ttl } }));
+    return new Response(txt, { status: r.status, headers: cab(r.status === 200 ? 60 : 0) });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: String(e?.message || e) }), { status: 502, headers: cab(0) });
+  }
+}
