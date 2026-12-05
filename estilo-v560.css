@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 1d356a4eed936411a3eaf74bd0428b81c8e8688116d9c823a7bb8cca15897125 */
+/* Gerado de src/app-theme.css · SHA256 313bcb58b7b5ae6e275dcc570bc5576d9f5deac0c2846f3c18a9b6f26526a564 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9515,3 +9515,13 @@ html:root:root:root[data-v427-tema="claro"] body #app#app #agbox button.ag-afb{c
 .or1276-mat span.p{background:rgba(16,185,129,.12);border-radius:6px}
 .or1276-mat span.n{background:rgba(239,68,68,.12);border-radius:6px}
 .or1276-btn{min-height:44px;margin-top:6px}
+/* v1276 — Selo de procedência e idade do dado */
+.selo1276{display:inline-flex;align-items:center;gap:4px;max-width:100%;font-size:11px;line-height:1.3;color:#94A3B8;font-variant-numeric:tabular-nums;white-space:normal;text-align:right}
+.selo1276>b{font-size:10px;letter-spacing:.04em;padding:1px 6px;border-radius:999px;white-space:nowrap}
+.selo1276.vivo>b{color:#10B981;background:rgba(16,185,129,.12)}
+.selo1276.atraso>b{color:#F59E0B;background:rgba(245,158,11,.12)}
+.selo1276.parado>b{color:#EF4444;background:rgba(239,68,68,.12)}
+.selo1276.fechado>b{color:#CBD5E1;background:rgba(148,163,184,.14)}
+.fa-px .selo1276{display:flex;justify-content:flex-end;margin-top:2px}
+.fa-px .selo1276>b{display:inline-block;font-size:10px;line-height:1.4}
+.fa-px .selo1276.vivo>b{color:#10B981}.fa-px .selo1276.atraso>b{color:#F59E0B}.fa-px .selo1276.parado>b{color:#EF4444}.fa-px .selo1276.fechado>b{color:#CBD5E1}
