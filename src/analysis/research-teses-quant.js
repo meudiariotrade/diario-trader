@@ -161,8 +161,8 @@ function tgDesenharGraficoPng(payload,candles){
   const span=Math.max(hi-lo,ent*0.04);
   lo-=span*0.10;hi+=span*0.12;
 
-  const padL=44,padT=64,padB=44,padR=285;
-  const plotW=W-padL-padR,plotH=H-padT-padB;
+  const padL=44,padT=64,padB=44,padR=265,gapR=54;
+  const plotW=W-padL-padR-gapR,plotH=H-padT-padB;
   const xOf=i=>padL+(i+0.5)*(plotW/vis.length);
   const yOf=p=>padT+(hi-p)/(hi-lo)*plotH;
 
@@ -212,18 +212,19 @@ function tgDesenharGraficoPng(payload,candles){
    ctx.fillRect(x-cw/2,yt,cw,Math.max(1.5,yb-yt));
   }
 
-  // Halo luminoso concêntrico na entrada / gatilho de rompimento
+  // Halo luminoso concêntrico posicionado ao lado direito do último candle (sem encobrir corpo/pavio)
   const lastX=xOf(vis.length-1);
+  const haloX=lastX+26;
   const drawHalo=(cx,cy,cor,glow)=>{
    ctx.save();
-   ctx.beginPath();ctx.arc(cx,cy,20,0,Math.PI*2);ctx.fillStyle=glow;ctx.fill();
-   ctx.beginPath();ctx.arc(cx,cy,11,0,Math.PI*2);ctx.fillStyle=cor;ctx.globalAlpha=0.55;ctx.fill();
-   ctx.beginPath();ctx.arc(cx,cy,5.5,0,Math.PI*2);ctx.fillStyle='#ffffff';ctx.globalAlpha=0.95;ctx.fill();
+   ctx.beginPath();ctx.arc(cx,cy,14,0,Math.PI*2);ctx.fillStyle=glow;ctx.fill();
+   ctx.beginPath();ctx.arc(cx,cy,8,0,Math.PI*2);ctx.fillStyle=cor;ctx.globalAlpha=0.55;ctx.fill();
+   ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.fillStyle='#ffffff';ctx.globalAlpha=0.95;ctx.fill();
    ctx.restore();
   };
 
   // Anti-colisão vertical nos rótulos da direita
-  const lineEndX=W-padR+18;
+  const lineEndX=W-padR+10;
   const sorted=[...niveis].map(n=>({...n,y:yOf(n.px),lblY:yOf(n.px)})).sort((a,b)=>a.y-b.y);
   const minGap=34;
   for(let i=1;i<sorted.length;i++){
@@ -237,14 +238,14 @@ function tgDesenharGraficoPng(payload,candles){
   }
 
   for(const n of sorted){
-   const startX=n.halo?lastX:padL+plotW*0.35;
+   const startX=n.halo?(lastX+8):padL+plotW*0.35;
    ctx.save();
    ctx.strokeStyle=n.cor;ctx.lineWidth=2;
    if(isObs&&n.halo)ctx.setLineDash([7,5]);
    ctx.beginPath();ctx.moveTo(startX,n.y);ctx.lineTo(lineEndX,n.y);ctx.stroke();
    ctx.setLineDash([]);
    ctx.beginPath();ctx.arc(lineEndX,n.y,3.5,0,Math.PI*2);ctx.fillStyle=n.cor;ctx.fill();
-   if(n.halo)drawHalo(lastX,n.y,n.cor,n.glow);
+   if(n.halo)drawHalo(haloX,n.y,n.cor,n.glow);
    ctx.font='700 12px system-ui, -apple-system, sans-serif';
    ctx.fillStyle=n.cor;
    ctx.fillText(n.lbl,lineEndX+12,n.lblY-2);
