@@ -68,7 +68,25 @@ export function motorDaCategoria(categoria) {
 }
 
 /* ---------- calendário: dias úteis até o vencimento ---------- */
-const FERIADOS_FIXOS = new Set(['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']);
+// B3 não negocia nos feriados nacionais fixos nem em 24/12 e 31/12 (v1293).
+const FERIADOS_FIXOS = new Set(['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-24', '12-25', '12-31']);
+/** Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher), em ms UTC. */
+function pascoa(ano) {
+  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+  return Date.UTC(ano, mes - 1, dia);
+}
+const _moveis = new Map();
+/** Feriados móveis da B3: Carnaval (segunda e terça), Sexta-feira Santa e Corpus Christi. */
+export function feriadosMoveisB3(ano) {
+  if (!_moveis.has(ano)) {
+    const p = pascoa(ano), D = 86400000;
+    _moveis.set(ano, new Set([p - 48 * D, p - 47 * D, p - 2 * D, p + 60 * D]));
+  }
+  return _moveis.get(ano);
+}
 function parseData(v) {
   const s = String(v || '').trim();
   let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -77,7 +95,7 @@ function parseData(v) {
   if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1]);
   return null;
 }
-/** Dias úteis (seg–sex, sem feriados nacionais fixos) depois de `hoje` até o vencimento, inclusive. */
+/** Dias de pregão da B3 depois de `hoje` até o vencimento, inclusive (seg–sex, sem feriados fixos, 24/12, 31/12, Carnaval, Sexta-feira Santa e Corpus Christi). */
 export function diasUteisAte(vencimento, hoje = new Date()) {
   const fim = parseData(vencimento);
   if (fim === null) return null;
@@ -89,7 +107,7 @@ export function diasUteisAte(vencimento, hoje = new Date()) {
     d += 86400000;
     const dt = new Date(d), dow = dt.getUTCDay();
     const md = String(dt.getUTCMonth() + 1).padStart(2, '0') + '-' + String(dt.getUTCDate()).padStart(2, '0');
-    if (dow !== 0 && dow !== 6 && !FERIADOS_FIXOS.has(md)) n++;
+    if (dow !== 0 && dow !== 6 && !FERIADOS_FIXOS.has(md) && !feriadosMoveisB3(dt.getUTCFullYear()).has(d)) n++;
   }
   return n;
 }
@@ -323,8 +341,8 @@ function payloadTecnico(x, ctx) {
   const sup20 = num(tec.sup20 ?? x.sup20);
   if (entrada && alvo1 && (venda ? alvo1 < entrada : alvo1 > entrada)) {
     const niveis = venda
-      ? [sup20, ...(Array.isArray(x.suportes) ? x.suportes.map(num) : [])].filter(v => v !== null)
-      : [res20, ...(Array.isArray(x.resistencias) ? x.resistencias.map(num) : [])].filter(v => v !== null);
+      ? [sup20, ...[x.suportes, tec.suportes].flatMap(a => Array.isArray(a) ? a.slice(0, 12).map(num) : [])].filter(v => v !== null)
+      : [res20, ...[x.resistencias, tec.resistencias].flatMap(a => Array.isArray(a) ? a.slice(0, 12).map(num) : [])].filter(v => v !== null);
     const meio = venda
       ? niveis.filter(v => v < entrada * 0.997 && v > alvo1 * 1.003).sort((a, c) => c - a)
       : niveis.filter(v => v > entrada * 1.003 && v < alvo1 * 0.997).sort((a, c) => a - c);
