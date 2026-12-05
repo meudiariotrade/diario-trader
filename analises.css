@@ -794,3 +794,50 @@ html:root body.mkt549 #app #ap-root .ap-lista > .ap-chips > button small{max-wid
 @media(max-width:960px){.ap-hist-grid{grid-template-columns:1fr}}
 
 
+
+/* v1295 — Capital da mesa (Swing e Opções): painel, barra de risco e curva de capital */
+.rtq-capital{margin:0 0 14px;display:grid;gap:8px;min-width:0}
+.rtq-capital .rtq-aporte-bar{margin:0}
+.rtq-capital .rtq-aporte-ctrl{gap:10px 14px}
+.rtq-capital .rtq-aporte-ctrl label{white-space:nowrap}
+.rtq-capital .rtq-aporte-chips{gap:6px}
+.rtq-capital .rtq-kpis{margin:0}
+.rtq-capital .rtq-kpi b{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;word-break:normal}
+.rtq-risco-barra{height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.rtq-risco-barra>i{display:block;height:100%;border-radius:999px;transition:none}
+.rtq-curva{display:block;width:100%;height:64px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06)}
+.rtq-meta.rtq-dim{font-variant-numeric:tabular-nums;margin:6px 0 0}
+@media (max-width:900px){
+ .rtq-capital .rtq-aporte-ctrl input,.rtq-aporte-ctrl input{font-size:16px;min-height:40px}
+ .rtq-capital .rtq-aporte-ctrl label{white-space:normal}
+ .rtq-capital .rtq-aporte-chips button{min-height:40px}
+}
+
+/* v1296 — Setups manuais (Conselho → Swing) e premissa de esticamento */
+.rtq-tag-manual{background:rgba(251,191,36,.12);color:#FBBF24;border:1px solid rgba(251,191,36,.28)}
+.rtq-card-manual{border-left:2px solid rgba(251,191,36,.45)}
+.rtq-manual-banner{margin:14px 0 8px}
+.rtq-warn{color:#FBBF24;font-variant-numeric:tabular-nums}
+.an-swf{margin:14px 0 0;padding:14px;border-radius:12px;background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));display:grid;gap:10px;min-width:0}
+.an-swf h3{margin:0;font-size:15px;color:#E2E8F0}
+.an-swf-sub{margin:0;color:#94A3B8;font-size:13px}
+.an-swf-dir{display:flex;flex-wrap:wrap;gap:8px}
+.an-swf-dir button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#E2E8F0;cursor:pointer}
+.an-swf-dir button[aria-pressed="true"]{background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.45);color:#FBBF24}
+.an-swf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;min-width:0}
+.an-swf-grid label{display:grid;gap:4px;min-width:0;color:#94A3B8;font-size:12px}
+.an-swf-grid input{min-height:40px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.25);color:#fff;font-variant-numeric:tabular-nums;text-align:right;width:100%;box-sizing:border-box}
+.an-swf-grid input[aria-invalid="true"]{border-color:#EF4444}
+.an-swf-erro{color:#FCA5A5;font-size:12px;margin:0}
+.an-swf-erro:empty{display:none}
+.an-swf-obv{display:flex;align-items:center;gap:8px;min-height:40px;color:#E2E8F0;font-size:13px}
+.an-swf-obv input{width:20px;height:20px}
+.an-swf-aviso{margin:0;color:#FBBF24;font-size:13px;font-variant-numeric:tabular-nums}
+.an-swf-status{margin:0;color:#CBD5E1;font-size:13px;font-variant-numeric:tabular-nums}
+.an-swf-status:empty{display:none}
+.an-swf-acts{display:flex;flex-wrap:wrap;gap:8px}
+.an-swf-acts button{min-height:40px}
+@media (max-width:900px){
+ .an-swf-grid{grid-template-columns:1fr 1fr}
+ .an-swf-grid input{font-size:16px}
+}

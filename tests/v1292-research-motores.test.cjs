@@ -211,7 +211,19 @@ test('v1293: cards de Swing e Opções mostram os mesmos avisos; Áurea do Swing
   assert.match(motor, /export const SAUDE_MIN_EXCECAO = 4\.2;/, 'card e motor usam o mesmo corte');
   assert.match(rtq, /avisosMesaHtml\(avisosMesaCard\(o,'opcoes',ctxAvOp\)\)/);
   assert.match(rtq, /avisosMesaCard\(\{\.\.\.t,saude5:t\.saude5,mm200:t\.mm200\},'swing',ctxAvSw\)/);
-  assert.match(rtq, /resistencias,suportes\}\}/);
+  assert.match(rtq, /resistencias,suportes(,esticamento,obv)?\}\}/);
   assert.match(rtq, /mc\.motor==='tecnico'&&!el\.disabled/);
   assert.match(rtq, /roe:p\.roe,roic:p\.roic,fcf:p\.fcf,ke:p\.ke/);
+});
+
+test('v1295: regime defensivo sem Saúde/MM200 (setup dupla) não derruba o motor', async () => {
+  const M = await carregar();
+  const ctx = { regime: { codigo: 'defensivo', rotulo: 'Defensivo (Proteção)' }, evento: 'entrada' };
+  const p = M.prepararMotor({ motor: 'tecnico', bruto: { ticker: 'ABEV3', dir: 'buy', entrada: 15.79, stop: 14.68, alvo1: 17.68 }, ctx });
+  const ex = p.payload.excecao_regime;
+  assert.equal(ex.criterios_atendidos, false);
+  assert.equal('saude5' in ex.criterios, false, 'dado ausente sai do JSON em vez de ir como null');
+  assert.match(ex.justificativa, /sem dado/);
+  for (const m of M.MOTORES) for (const ev of ['entrada', 'observacao', 'saida'])
+    assert.doesNotThrow(() => M.prepararMotor({ motor: m, bruto: { ticker: 'PETR4', direcao: 'alta' }, ctx: { ...ctx, evento: ev } }), m + '/' + ev);
 });
