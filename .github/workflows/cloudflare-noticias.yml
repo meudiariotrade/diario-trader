@@ -19,6 +19,8 @@ on:
       - 'cloudflare/diario-noticias/cotacoes-v954.mjs'
       - 'tests/cotacoes-v954.test.cjs'
       - 'cloudflare/diario-noticias/index.mjs'
+      - 'cloudflare/diario-noticias/cripto-v1277.mjs'
+      - 'tests/v1277-cripto-mesa.test.cjs'
       - 'cloudflare/diario-noticias/candles.mjs'
       - 'cloudflare/diario-noticias/dados-publicos.mjs'
       - 'cloudflare/diario-noticias/sentimento-v964.mjs'
@@ -74,6 +76,7 @@ jobs:
       - run: node --test tests/cloudflare-finnhub-v940.test.cjs
       - run: node --test tests/cloudflare-funcoes-v1042.test.cjs tests/cloudflare-funcoes-vault-v1054.test.cjs tests/conta-cloudflare-v1061.test.cjs
       - run: node --test tests/cloudflare-noticias.test.cjs tests/cloudflare-dados-publicos-v811.test.cjs
+      - run: node --check cloudflare/diario-noticias/cripto-v1277.mjs && node --test tests/v1277-cripto-mesa.test.cjs
       - name: Validar bundle Wrangler com o módulo Finnhub
         run: npx --yes wrangler@4.166.0 deploy --dry-run --config cloudflare/diario-noticias/wrangler.jsonc
       - name: Bloquear redirect incompatível no Worker
@@ -109,3 +112,6 @@ jobs:
       - name: Validar rota Pesquisa em produção sem sessão
         run: |
           node -e "(async()=>{const base='https://diario-trader.lucianosilva43567.workers.dev/v1/pesquisa';const r=await fetch(base+'/health');const j=await r.json();if(!r.ok||j.ok!==true||j.servico!=='pesquisa-cloudflare'||j.contrato!==1)throw Error('health da pesquisa indisponível');const p=await fetch(base,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(p.status!==401||!p.headers.get('cache-control')?.includes('no-store'))throw Error('proteção da rota inválida');console.log('Pesquisa Cloudflare publicada e protegida')})().catch(e=>{console.error(e.message);process.exitCode=1})"
+      - name: Conferir mesa cripto em produção (quais corretoras responderam)
+        run: |
+          node -e "(async()=>{for(const a of ['BTC','ETH']){const r=await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/cripto?ativo='+a);const j=await r.json().catch(()=>({}));const f=j.fontes||[];console.log(a,'HTTP',r.status,'ok',f.filter(x=>x.ok).length+'/'+f.length);f.filter(x=>!x.ok).forEach(x=>console.log('  sem resposta:',x.id,x.erro));if(!r.ok||!f.some(x=>x.ok))process.exit(1)}})().catch(e=>{console.error(e);process.exit(1)})"

@@ -1713,7 +1713,9 @@ try {
           </div>
         </section>`;
       })();
-      return '<div class="v4-page v4-day v810-day v829-day dt975-day" data-v810-phase="'+sessao+'">'+base+kpis829+
+      /* v1276 — orçamento de risco em camadas (dia/semana/mês) logo abaixo dos números do dia. */
+      let orc1276="";try{orc1276=window.DiarioOrcamentoRisco?.cartao?.(/^\d{4}-\d{2}-\d{2}$/.test(String(t))?t:undefined)||""}catch{orc1276=""}
+      return '<div class="v4-page v4-day v810-day v829-day dt975-day" data-v810-phase="'+sessao+'">'+base+kpis829+orc1276+
         (sessao==="pre"
           ? '<div class="ui-split v829-split"><div class="ui-main">'+U+contexto+y+niveis825+'</div><aside class="ui-aside">'+m+lado829+'</aside></div>'
           : sessao==="pregao"
