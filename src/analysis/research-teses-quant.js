@@ -29,7 +29,7 @@ const COST_BPS={BR:28,US:18,CRYPTO:36};
 const SLIP_BPS={BR:12,US:8,CRYPTO:18};
 const BENCH={BR:'IBOV',US:'S&P 500',CRYPTO:'BTCUSDT'};
 const CURR={BR:'R$',US:'US$',CRYPTO:'US$'};
-const TG_API='https://diario-noticias.meudiariotrade.workers.dev';
+const TG_API='https://diario-trader.lucianosilva43567.workers.dev';
 const TG_AUTO_KEY='diario-tg-auto-v1263';
 const TG_SENT_KEY='diario-tg-sent-v1263';
 const tgAutoOn=()=>{try{return localStorage.getItem(TG_AUTO_KEY)!=='0';}catch{return true;}};
