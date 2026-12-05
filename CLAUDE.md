@@ -108,3 +108,20 @@ Ferramenta profissional de mesa proprietária e gestão de risco, com acabamento
 - **Ordem de cascata do CSS em `index.html`:** `estilo-v560.css` (gerado de `src/app-theme.css`) carrega **antes** de `mercado.css` e `analises.css`. Sempre que alterar estilos de Research ou Teses (`.an830-bar`, `.an830-seg`, `.rtq-tabs`, etc.), editar diretamente em `analises.css` (não apenas em `src/app-theme.css`) para não ser sobrescrito pela cascata.
 - **Compartilhamento de imagens PNG no iPhone/PWA:** nunca depender apenas de `<a download>` (que falha em PWA iOS); sempre abrir modal de preview em tela cheia com `<img>`, botão `← Voltar` e `Compartilhar / salvar` usando `navigator.share({ files: [file] })` com fallback para download no desktop.
 
+
+## 11. Acessibilidade e UX de Interação (WCAG 2.1 AA — obrigatória em toda tela nova ou alterada)
+Base: auditoria v1288 com axe-core + regras selecionadas do catálogo aberto *UI UX Pro Max* (MIT), adaptadas a este app. Camada CSS no fim de `src/app-theme.css` (bloco "v1288 — Acessibilidade").
+- **Contraste:** texto pequeno ≥ **4,5:1** e texto grande/ícones ≥ **3:1** contra o fundo real (contando `opacity` do elemento). Rótulo sobre `#08090D`/`#0d0e10` usa no mínimo `#7A8494`; `opacity` em texto não pode derrubar o contraste abaixo disso.
+- **Cor nunca sozinha:** gain/loss sempre com sinal (`+`/`−`), seta ou texto além do verde/vermelho; status (AO VIVO, FECHADO, ESTIMATIVA) sempre com rótulo escrito.
+- **Zoom liberado:** proibido `user-scalable=no`, `maximum-scale=1` ou `minimum-scale` no viewport. O zoom automático do iOS se evita com inputs de 16px (§3), e o duplo toque com `touch-action: manipulation`.
+- **Área de toque:** no celular (`<= 900px`) todo `button`, `summary`, `.btn`, `[role=button]` e input tocável tem altura mínima de **40px**. Ícone pequeno mantém o desenho e ganha área invisível (`::after` com `inset` negativo). Linhas de cotação inteiras (`.cqr`) são o alvo, não os filhos.
+- **Nome acessível:** botão só com ícone (ou que esconde o texto no celular) leva `aria-label`; imagem com significado leva `alt`; decorativa leva `alt=""`/`aria-hidden="true"`; barra de progresso/risco (`role=progressbar`) leva `aria-label`.
+- **ARIA coerente:** `role="tab"` só dentro de `role="tablist"`, e o `tablist` só contém `tab`. `aria-selected` só em `tab`/`option`; botão alternável usa `aria-pressed`. `role="table"` só quando há linhas, e estados vazios/carregando ficam fora dele. Sub-abas continuam em `<div role="tablist">` (§10.4).
+- **Foco visível:** nunca remover `outline` sem substituto; o padrão é anel âmbar `2px` em `:focus-visible`. A ordem do Tab segue a ordem visual, e barra fixa não cobre o elemento focado (`scroll-padding`).
+- **Modais e folhas (ficha, gráfico rápido, Áurea):** ao abrir, foco vai para dentro; `Esc` e botão visível fecham; ao fechar, o foco volta para quem abriu.
+- **Movimento:** respeitar `prefers-reduced-motion` (animações e transições ≈ 0); nada de carrossel automático sem pausa.
+- **Formulários:** rótulo visível ligado ao campo; erro específico embaixo do campo com `aria-describedby` e anunciado (`role="alert"`/`aria-live`); erro some quando corrigido; nunca apagar o que o usuário digitou após falha; botão de enviar desabilitado com estado "salvando…" até a resposta.
+- **Ações destrutivas** (apagar trade, limpar diário, sair da conta) pedem confirmação explícita.
+- **Status ao vivo:** atualização importante (alerta de risco, ordem salva, erro de fonte) anunciada com uma única mensagem `aria-live="polite"`, nunca a cada tique de cotação.
+- **Conteúdo de IA** (Áurea, Mentor, leituras) sempre identificado como gerado por IA (complementa §9).
+- **Verificação:** ao alterar UI, rodar axe-core (tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) nas telas tocadas em `390×844` e `1440×900` com **zero violações**, junto com as checagens da §10.3.

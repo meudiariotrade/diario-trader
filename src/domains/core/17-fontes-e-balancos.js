@@ -18384,7 +18384,7 @@ Validação do app: atenção a ` +
       const V = pfCalc(),
         ae = !c().length && !m().length;
       let ee = `<div class="pf"><div class="pfhd"><div class="pftit"><span class="pfico">${he(we.mala, 26)}</span><div><h1>Carteira</h1><p>Sua central de investimentos com inteligência</p></div></div>
-  <div class="pfacts"><span class="pfmut pfsm">${esc(e.qMsg || "")}${V.fx ? ` · dólar ${j(V.fx)}` : ""}</span><button class="pfbt" data-pf="att">${he(we.att, 15)}<span class="pfhl"> Atualizar</span></button><button class="pfbt" data-pf="form|C">${he(we.mais, 15)} Movimentação</button><button class="pfbt pfam" data-pf="aba|ia">${he(we.rel, 15)}<span class="pfhl"> ${x().on ? "Relatório agendado" : "Agendar relatório"}</span></button></div></div>
+  <div class="pfacts"><span class="pfmut pfsm">${esc(e.qMsg || "")}${V.fx ? ` · dólar ${j(V.fx)}` : ""}</span><button class="pfbt" data-pf="att" aria-label="Atualizar cotações da carteira">${he(we.att, 15)}<span class="pfhl"> Atualizar</span></button><button class="pfbt" data-pf="form|C">${he(we.mais, 15)} Movimentação</button><button class="pfbt pfam" data-pf="aba|ia" aria-label="${x().on ? "Relatório agendado" : "Agendar relatório"}">${he(we.rel, 15)}<span class="pfhl"> ${x().on ? "Relatório agendado" : "Agendar relatório"}</span></button></div></div>
   <div class="pftabs pf-tabs-top" role="tablist" aria-label="Áreas da carteira">${Be.map(([le, Y, q]) => `<button role="tab" aria-selected="${e.aba === le}" class="${e.aba === le ? "on" : ""}" data-pf="aba|${le}">${he(q, 16)}<span>${Y}</span></button>`).join("")}</div>`;
       return (
         ae &&

@@ -632,7 +632,7 @@ try {
           .forEach((l) => {
             const s = l.dataset.v4tool === e;
             (l.classList.toggle("on", s),
-              l.setAttribute("aria-selected", String(s)));
+              l.getAttribute("role") === "tab" && l.setAttribute("aria-selected", String(s)));
           }),
         ["pre", "dur", "pos"].includes(e))
       ) {

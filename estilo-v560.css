@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 5c41800a90191ab103242fb3084045c2b89bfae899494563cdacd458a35cfd3b */
+/* Gerado de src/app-theme.css · SHA256 a6288c70f5606e6d363d7a16c42019321091d83a31e5ead9b40ba6c614f0f4d6 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9594,3 +9594,23 @@ body.gr1278-on #dt966-tv-dock{visibility:hidden}
 .gr1278-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .gr1278-b{min-height:44px;border-radius:10px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.08));background:var(--lg-l2,rgba(255,255,255,.035));color:#E2E8F0;font-weight:600}
 .gr1278-b:first-child{background:linear-gradient(180deg,#FBBF24,#F59E0B);color:#1B1204;border-color:transparent}
+
+/* v1288 — Acessibilidade (auditoria WCAG 2.1 AA + regras UX do CLAUDE.md §11).
+ * Contraste mínimo 4,5:1 nos rótulos pequenos do Mercado; área de toque ≥ 40px no celular sem mudar o desenho dos ícones.
+ * !important porque camadas legadas injetam <style> depois desta folha. */
+html:root body #app#app#app#app .market-monitor .cqn small,html:root body #app#app#app#app .market-monitor .market-summary{color:#7A8494!important;opacity:1!important}
+html,body{touch-action:manipulation}
+@media (max-width:900px){
+  html:root body #dt393-global-head#dt393-global-head .dt393-menubtn,html:root body #dt393-global-head#dt393-global-head .dt393-topactions>button:not(.dt949-av){width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important}
+  html:root body .dt949-av{position:relative}
+  html:root body .dt949-av::after{content:"";position:absolute;inset:-6px;border-radius:999px}
+  html:root body #app#app#app [role="tab"],html:root body #app#app#app .dt966-pill,html:root body #app#app#app .dt962-cart-btn,html:root body #app#app#app .an881-guia-btn,html:root body #app#app#app .dt1119-eq-btn{min-height:40px!important;height:auto!important}
+  /* Regra geral (CLAUDE.md §3 e §11): todo controle tocável ≥ 40px de altura no celular. Linhas de cotação ficam de fora (a linha inteira é o alvo). */
+  html:root body #app#app#app :is(button,summary,.btn,[role="button"],input[type="number"],input[type="text"]):not(.cqr *):not(.dt949-av):not(.mtv-delc){min-height:40px!important}
+  html:root body.mkt549.dt966-tv-mob #app#app#app #dt966-tv-head button.dt966-pill{height:40px!important;min-height:40px!important}
+  html:root body #app#app#app .market-tools select,html:root body #app#app#app .market-order select{font-size:16px!important}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+:where(#app) :focus-visible{outline:2px solid #F59E0B;outline-offset:2px}
