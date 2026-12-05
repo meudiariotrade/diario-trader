@@ -143,7 +143,7 @@ export function excecaoRegime({ regime, motor, direcao, saude5, mm200DistPct, pr
   const tendOk = dist !== null && dist > 0;
   const ok = saudeOk && tendOk;
   const peca = [
-    'Saúde Fundamentalista ' + (s === null ? 'sem dado' : fmtBr(s, 1) + '/5') + (saudeOk ? ' (≥ ' + fmtBr(SAUDE_MIN_EXCECAO, 1) + ')' : ' (abaixo de ' + fmtBr(SAUDE_MIN_EXCECAO, 1) + ')'),
+    'Saúde Fundamentalista ' + (s === null ? 'não calculada para este ativo' : fmtBr(s, 1) + '/5') + (saudeOk ? ' (≥ ' + fmtBr(SAUDE_MIN_EXCECAO, 1) + ')' : ' (abaixo de ' + fmtBr(SAUDE_MIN_EXCECAO, 1) + ')'),
     dist === null ? 'posição frente à MM200 sem dado' : 'tendência primária ' + (tendOk ? 'acima' : 'abaixo') + ' da MM200 (' + sinal(dist) + '%)'
   ];
   const justificativa = ok
@@ -215,6 +215,7 @@ export const SCHEMAS = Object.freeze({
     barreira_intermediaria: S({ existe: b, nivel: n, distancia_da_entrada_pct: n, alerta: s }),
     volume_relativo: n, alerta_volume: s,
     afastamento_medias: S({ mm20_dist_pct: n, mm20_percentil: n, mm200_dist_pct: n, mm200_percentil: n, amostra_pregoes: n, esticado: s, texto: s }), alerta_esticado: s,
+    obv: S({ acima_mm20: b, subindo_5d: b, confirma_direcao: b, fluxo5d_volumes: n, var_preco5d_pct: n, divergencia: s, texto: s }), alerta_obv: s,
     setup: S({ tipo: s, barras_correcao: n, retracao_pct: n, topo: n }),
     resultado_pct: n, motivo_saida: s,
     regime: REGIME, excecao_regime: EXCECAO, exposicao_cruzada: EXPOSICAO, lacunas: sa
@@ -374,6 +375,17 @@ function payloadTecnico(x, ctx) {
     ? 'Ativo esticado ' + afast.esticado + ' da média (' + afast.texto.replace(/^Esticado (acima|abaixo) da média: /, '').replace(/\. Afastamento.*$/, '') + '): ' + (venda ? 'vender' : 'comprar') + ' a favor do afastamento aumenta o risco de retorno à média; mão reduzida ou aguardar aproximação da MM20.'
     : null;
   if (!es) lacunas.push('afastamento das médias');
+  // v1297: OBV calculado no app (mesmo do Terminal) — confirma ou não o fluxo na direção da operação.
+  const ob = tec.obv && typeof tec.obv === 'object' ? tec.obv : null;
+  const obv = ob ? semNulos({
+    acima_mm20: typeof ob.acima_mm20 === 'boolean' ? ob.acima_mm20 : null, subindo_5d: typeof ob.subindo_5d === 'boolean' ? ob.subindo_5d : null,
+    confirma_direcao: !!(venda ? ob.venda : ob.compra), fluxo5d_volumes: r2(ob.fluxo5d_volumes, 2), var_preco5d_pct: r2(ob.var_preco5d_pct, 2),
+    divergencia: ['altista', 'baixista'].includes(ob.divergencia) ? ob.divergencia : null, texto: txt(ob.texto, 220)
+  }) : null;
+  const alertaObv = obv && !obv.confirma_direcao
+    ? 'OBV não confirma a ' + (venda ? 'venda' : 'compra') + (obv.texto ? ': ' + obv.texto.replace(/\.$/, '') : '') + '; rompimento sem fluxo acumulado a favor.'
+    : null;
+  if (!ob) lacunas.push('OBV');
   const alertaVol = volRel !== null && volRel < 1.0 ? 'Volume relativo de ' + fmtBr(volRel, 2) + '× a média de 20 pregões (abaixo de 1,0): rompimento sem confirmação de fluxo.' : null;
   const mm200Dist = num(x.mm200_dist_pct ?? x.mm200);  // no app, `mm200` do pullback é distância em %
   const mm200Ok = mm200Dist !== null && Math.abs(mm200Dist) < 300 ? mm200Dist : (num(tec.mm200) && entrada ? pct(entrada, tec.mm200) : null);
@@ -390,6 +402,7 @@ function payloadTecnico(x, ctx) {
     resistencia_20: r2(res20), suporte_20: r2(sup20), mm20: r2(setup.mm20 ?? tec.mm20), mm200_dist_pct: r2(mm200Ok, 1), rsi: r2(x.rsi, 1), saude5: r2(x.saude5, 2),
     barreira_intermediaria: barreira, volume_relativo: r2(volRel, 2), alerta_volume: alertaVol,
     afastamento_medias: afast && Object.keys(afast).length ? afast : null, alerta_esticado: alertaEsticado,
+    obv: obv && Object.keys(obv).length ? obv : null, alerta_obv: alertaObv,
     setup: setup.tipo ? semNulos({ tipo: txt(setup.tipo, 20), barras_correcao: r2(setup.barrasCorrecao, 0), retracao_pct: r2(setup.retracaoPct, 1), topo: r2(setup.topo) }) : null,
     resultado_pct: evento === 'saida' ? r2(x.retornoPct, 2) : null, motivo_saida: evento === 'saida' ? txt(x.motivo, 60) : null,
     regime: regimeDe(ctx),
@@ -449,7 +462,8 @@ const PROMPT_BASE = [
   '2. Nenhum adjetivo sem número: "volume alto", "suporte forte", "barato", "dívida elevada" só com o valor e a comparação que o JSON traz.',
   '3. O código já calculou distâncias, alertas e justificativas; você interpreta, não recalcula. Frases prontas em campos "alerta", "justificativa" e "aviso_premio" devem aparecer com o mesmo sentido e os mesmos números.',
   '4. Diferencie fato do JSON, interpretação e cenário condicional (o que confirma, o que invalida).',
-  '5. Ganho e perda sempre com sinal (+/−) além de cor ou adjetivo.'
+  '5. Ganho e perda sempre com sinal (+/−) além de cor ou adjetivo.',
+  '6. Nunca escreva as palavras "JSON", "campo", "schema" ou "payload" no texto: para o leitor, dado ausente é "não disponível" ou "não calculado para este ativo".'
 ].join('\n');
 
 const PROMPT_MOTOR = {
@@ -475,6 +489,7 @@ const PROMPT_MOTOR = {
     '- Se barreira_intermediaria.existe for true, alerte o nível (resistência na compra, suporte na venda) entre a entrada e o Alvo 1 usando o campo alerta.',
     '- Se alerta_volume existir (volume relativo < 1,0), o alerta é obrigatório: rompimento sem confirmação de fluxo.',
     '- Premissa da mesa: ativo muito afastado da média está ESTICADO. Use afastamento_medias (distância % e percentil do próprio histórico). Se esticado=acima, nunca use a distância acima das médias como argumento de força ou de compra; se esticado=abaixo, nunca use a queda como argumento de venda. Se alerta_esticado existir, ele é obrigatório. Só chame de esticado o que o campo esticado classificar.',
+    '- OBV: use o objeto obv (acima da MM20, direção em 5 pregões, fluxo em dias de volume médio e divergência). Se confirma_direcao=false, diga que o fluxo não confirma; se houver divergência, cite-a com o % do preço. Nunca diga que falta OBV quando o objeto obv existir.',
     '- Escreva "vezes o risco", nunca "R" ou "R-múltiplo".',
     '- PROIBIDO mencionar opções, strikes, trava, breakeven, payoff ou débito: este motor é só preço à vista.'
   ].join('\n'),
@@ -538,6 +553,7 @@ export function avisosObrigatorios(motor, payload = {}) {
   if (payload.excecao_regime?.aberta) out.push({ chave: 'regime', texto: payload.excecao_regime.justificativa, presente: t => /regime defensivo/i.test(t) && /m[ãa]o (reduzida|m[ií]nima)/i.test(t) });
   if (payload.exposicao_cruzada?.alerta) out.push({ chave: 'exposicao', texto: payload.exposicao_cruzada.alerta, presente: t => /concentra/i.test(t) && payload.exposicao_cruzada.ocorrencias.some(o => t.includes(o.carteira)) });
   if (motor === 'tecnico' && payload.alerta_volume) out.push({ chave: 'volume', texto: payload.alerta_volume, presente: t => /volume/i.test(t) && /1[,.]0|abaixo da m[ée]dia|sem confirma/i.test(t) });
+  if (motor === 'tecnico' && payload.alerta_obv) out.push({ chave: 'obv', texto: payload.alerta_obv, presente: t => /OBV/.test(t) && /n[ãa]o confirma|diverg/i.test(t) });
   if (motor === 'tecnico' && payload.alerta_esticado) out.push({ chave: 'esticado', texto: payload.alerta_esticado, presente: t => /esticad/i.test(t) && /m[ée]dia/i.test(t) });
   if (motor === 'tecnico' && payload.barreira_intermediaria?.existe) out.push({ chave: 'barreira', texto: payload.barreira_intermediaria.alerta, presente: t => /barreira/i.test(t) });
   if (motor === 'fundamentalista') for (const a of payload.alertas_qualidade || []) if (/ROIC|ROE/.test(a)) out.push({ chave: 'roic_ke', texto: a, presente: t => /(ROIC|ROE)/.test(t) && /(Ke|custo de capital)/i.test(t) });
