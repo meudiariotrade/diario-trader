@@ -1,6 +1,6 @@
 // v1284 — Canal institucional automático no Telegram com trava anti-alucinação, gráfico PNG limpo, Lista de Observação e janela real de pregão (até 17h30 / 16h30).
 // Roda 100% no Cloudflare Worker (zero egress no Supabase; token e chat_id ficam só como secrets do Worker).
-import { motorDaCategoria, prepararMotor, validarTextoMotor, garantirAvisosMotor, tickersPermitidos } from '../diario-screeners/research-motores-v1292.mjs';
+import { motorDaCategoria, prepararMotor, validarTextoMotor, garantirAvisosMotor, tickersPermitidos, montarPayloadMotor } from '../diario-screeners/research-motores-v1292.mjs';
 const MODELO = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
 const KV_PREFIX = 'diario:tg:v1:';
 const KV_TTL = 180 * 86400; // 180 dias de deduplicação
@@ -63,6 +63,10 @@ function textoRebalanceamentoDeterministico(p) {
         linhas.push(`• <b>${escHtml(x)}</b>`);
       } else {
         linhas.push(`• <b>${escHtml(x.ticker)}</b>${x.saude5 != null ? ` (Saúde ${escHtml(x.saude5)}/5)` : ''}: ${escHtml(x.motivo || 'Selecionada pelos critérios quantitativos da régua mensal.')}`);
+        // v1293: alertas de qualidade do motor fundamentalista (ROIC/ROE < Ke, FCF negativo, preço acima do justo), sem IA
+        let alertas = [];
+        try { alertas = montarPayloadMotor('fundamentalista', x, {}).alertas_qualidade || []; } catch { /* entrada sem números */ }
+        for (const a of alertas.slice(0, 2)) linhas.push(`   ⚠ ${escHtml(a)}`);
       }
     }
     linhas.push('');

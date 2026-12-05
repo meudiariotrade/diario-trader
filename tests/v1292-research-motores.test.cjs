@@ -176,3 +176,42 @@ test('v1292: pullback de venda (v1291) inverte barreira e stop', async () => {
   assert.match(p.justificativa_stop, /acima do topo do repique em 10,40 com folga de 1,00× ATR/);
   assert.equal(p.excecao_regime, undefined, 'venda no regime defensivo não é exceção');
 });
+
+test('v1293: DTE desconta feriados móveis da B3 e 24/12 e 31/12', async () => {
+  const M = await carregar();
+  const iso = d => new Date(d).toISOString().slice(0, 10);
+  assert.deepEqual([...M.feriadosMoveisB3(2027)].map(iso), ['2027-02-08', '2027-02-09', '2027-03-26', '2027-05-27']);
+  assert.deepEqual([...M.feriadosMoveisB3(2026)].map(iso), ['2026-02-16', '2026-02-17', '2026-04-03', '2026-06-04']);
+  assert.equal(M.diasUteisAte('2027-02-12', '2027-02-05'), 3, 'Carnaval não conta');
+  assert.equal(M.diasUteisAte('2027-01-04', '2026-12-23'), 4, '24/12, 25/12, 31/12 e 01/01 não contam');
+});
+
+test('v1293: pivôs do gráfico entram na barreira intermediária', async () => {
+  const M = await carregar();
+  const p = M.montarPayloadMotor('tecnico', {
+    ticker: 'VTRU3', entrada: 10, stop: 9.4, alvo1: 11, alvo2: 11.4,
+    tecnico: { res20: 11, volRel: 1.3, resistencias: [10.35, 10.8, 12] }
+  }, { evento: 'entrada' });
+  assert.equal(p.barreira_intermediaria.nivel, 10.35, 'pega a resistência mais próxima entre entrada e Alvo 1');
+});
+
+test('v1293: rebalanceamento no Telegram traz alertas de qualidade sem IA', async () => {
+  const T = await carregarTg();
+  const html = await T.montarNotaTelegram({}, 'rebalanceamento', {
+    carteira: 'Carteira Mensal Quant BR (Top 12)', mesRef: '2026-12',
+    entradas: [{ ticker: 'ABCD3', saude5: 3.4, preco: 10, justo: 12, roic: 9, ke: 13, fcf: 4, motivo: 'Selecionada.' }], saidas: []
+  });
+  assert.match(html, /⚠ Ponto de atenção: ROIC de 9,0% abaixo do custo de capital \(Ke 13,0%\)/);
+});
+
+test('v1293: cards de Swing e Opções mostram os mesmos avisos; Áurea do Swing lê o gráfico', () => {
+  const rtq = fs.readFileSync(path.join(raiz, 'src/analysis/research-teses-quant.js'), 'utf8');
+  const motor = fs.readFileSync(path.join(raiz, 'cloudflare/diario-screeners/research-motores-v1292.mjs'), 'utf8');
+  assert.match(rtq, /const SAUDE_MIN_EXCECAO=4\.2;/);
+  assert.match(motor, /export const SAUDE_MIN_EXCECAO = 4\.2;/, 'card e motor usam o mesmo corte');
+  assert.match(rtq, /avisosMesaHtml\(avisosMesaCard\(o,'opcoes',ctxAvOp\)\)/);
+  assert.match(rtq, /avisosMesaCard\(\{\.\.\.t,saude5:t\.saude5,mm200:t\.mm200\},'swing',ctxAvSw\)/);
+  assert.match(rtq, /resistencias,suportes\}\}/);
+  assert.match(rtq, /mc\.motor==='tecnico'&&!el\.disabled/);
+  assert.match(rtq, /roe:p\.roe,roic:p\.roic,fcf:p\.fcf,ke:p\.ke/);
+});
