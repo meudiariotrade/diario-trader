@@ -43,7 +43,15 @@ test('v1186: proximoBalancoDias bloqueia novas entradas de Swing Trade e Opçõe
     { ticker: 'PETR4', empresa: 'Petrobras', setor: 'Petroleo', preco: 38, justo: 50, nota: 3.5, roe: 24, roic: 18, pl: 5, pvp: 1.2, dy: 14, div_liq_ebitda: 0.9, margem_liq: 20, liquidez: 900e6, mm200: 8, mom: 14, rsi: 55 },
     { ticker: 'WEGE3', empresa: 'WEG', setor: 'Industria', preco: 50, justo: 62, nota: 3.5, roe: 28, roic: 25, pl: 24, pvp: 8, dy: 1.6, div_liq_ebitda: -0.2, margem_liq: 17, liquidez: 300e6, mm200: 9, mom: 16, rsi: 56 },
   ];
-  const sw = teses.syncSwingOportunidades(rows, { market: 'BR', nowMs, calendarioBalancos: cal });
+  // v1287: entrada só por pullback; injeta candles com o preço atual no gatilho
+  const { seriePullback } = require('./helpers/pullback-serie.cjs');
+  const candles = {};
+  for (const r of rows) {
+    candles[r.ticker] = seriePullback(r.preco);
+    const s = teses.detectarPullbackCompra(candles[r.ticker]);
+    if (s.ok) r.preco = s.gatilho;
+  }
+  const sw = teses.syncSwingOportunidades(rows, { market: 'BR', nowMs, calendarioBalancos: cal, candles });
   assert.equal(sw.criadas, 1, 'Deve abrir apenas WEGE3 e bloquear PETR4 por balanço próximo');
   assert.equal(sw.bloqueadasBalanco, 1);
 
