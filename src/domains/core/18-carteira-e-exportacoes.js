@@ -3252,6 +3252,13 @@ try {
   if(typeof HUB_M!=='undefined'&&!HUB_M.some(a=>a[0]==='mercado:fl')){const i=HUB_M.findIndex(a=>a[0]==='mercado:opc');HUB_M.splice(i<0?HUB_M.length:i+1,0,['mercado:fl','Fluxo EWZ'])}
   if(typeof MGRP!=='undefined'){const g=MGRP.find(a=>a[0]==='Ações')||MGRP[0];if(g&&!g[1].includes('mercado:fl'))g[1].push('mercado:fl')}
  }catch(_){}
- // quem ainda abrir a aba antiga "opfluxo" cai direto no Mercado › Fluxo EWZ
+  // quem ainda abrir a aba antiga "opfluxo" cai direto no Mercado › Fluxo EWZ
  try{if(typeof irPara==='function'){const antes=irPara;irPara=function(t){if(t==='opfluxo'){try{MKT.tab='fl'}catch(_){}return antes.call(this,'mercado')}return antes.apply(this,arguments)}}}catch(_){}
+ // v1321 (Onda 1): enxuga abas legadas/duplicadas de Mercado (Giro, Painel e Sazonalidade solta ja coberta por Pulso)
+ try{
+  if(typeof HUB_M!=='undefined'&&Array.isArray(HUB_M)){
+   const remover=new Set(['mercado:giro','mercado:pn','mercado:saz']);
+   for(let i=HUB_M.length-1;i>=0;i--)if(remover.has(HUB_M[i]?.[0]))HUB_M.splice(i,1);
+  }
+ }catch(_){}
 })();

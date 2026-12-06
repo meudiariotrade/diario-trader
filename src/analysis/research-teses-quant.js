@@ -4442,21 +4442,24 @@ function renderCentralTeses(manualHtml){
  const nav=[
   ['geral','Visão Geral'],
   ['mensal','Carteira BR ('+(mens?.posicoes?.length||0)+')'],
-  ['us','Ações EUA ('+(us?.posicoes?.length||0)+')'],
+  ['us','EUA ('+(us?.posicoes?.length||0)+')'],
   ['fiis','FIIs ('+(fiis?.posicoes?.length||0)+')'],
   ['etfs','ETFs ('+(etfs?.posicoes?.length||0)+')'],
   ['rf','Renda Fixa'],
-  ['tec','Swing Trade ('+tecs.length+')'],
+  ['tec','Swing ('+tecs.length+')'],
   ['opcoes','Opções ('+ops.length+')'],
-  ['fund','Fundamentalistas ('+funds.length+')'],
-  ['dupla','Dupla ('+duplas.length+')'],
-  ['fwd','Forward & Ranking'],
-  ['rel','Relatórios & Publicar'],
-  ['manual','Manuais']
+  ['rel','Relatórios']
  ];
+ const navSec=[
+  ['fund','Fundamentalistas ('+funds.length+')'],
+  ['dupla','Dupla Confluência ('+duplas.length+')'],
+  ['fwd','Forward & Ranking'],
+  ['manual','Teses Manuais']
+ ];
+ const emSec=navSec.some(([k])=>k===sub);
  const regCls=regime?.codigo==='defensivo'?'stopada':regime?.codigo==='risco_on'?'ativa':'';
  const head='<div class="rtq-shell">'+
-  '<header class="rtq-head"><div><p class="rtq-kicker">MESA QUANTITATIVA MULTIATIVO &amp; CENTRAL DE TESES · SIMULADO</p><h2>Ações BR, EUA, FIIs, ETFs, Swing Trade e Opções</h2><p class="rtq-sub">Seleção determinística por código (1 ação por empresa · Saúde 0–5 · Piotroski · Magic Formula · All Weather · Grade Profit) · PC + celular.</p>'+
+  '<header class="rtq-head"><div><p class="rtq-kicker">MESA QUANT · CARTEIRAS SIMULADAS (MODELO)</p><h2>Ações BR, EUA, FIIs, ETFs, Swing Trade e Opções</h2><p class="rtq-sub">Carteiras modelo determinísticas (separadas da sua aba Carteira Real) · Saúde 0–5 · Piotroski · All Weather · Grade Profit.</p>'+
   (regime?'<div class="rtq-regime-bar"><span class="rtq-pill '+regCls+'">Regime: '+E(regime.rotulo)+'</span><small>'+E(fmt(regime.pctAcimaMM200,0)+'% acima MM200 · '+regime.regra)+'</small></div>':'')+
   '</div>'+
   '<div class="rtq-hacts">'+(sub!=='geral'?'<button type="button" class="btn s" data-rtq-sub="geral">← Visão Geral</button>':'')+
@@ -4465,7 +4468,8 @@ function renderCentralTeses(manualHtml){
   '<button type="button" class="btn s" data-rtq-rebal="1" title="Rebalanceamento mensal é automático; clique aqui para recalcular do zero agora">Rebalancear</button>'+
   '<button type="button" class="btn s" data-eb-open="fibo">Estratégias</button></div></header>'+
   (__rebalMsg&&Date.now()-__rebalMsg.ts<45000?'<div role="status" style="margin:0 0 10px;padding:8px 12px;border-radius:10px;background:rgba(16,185,129,.14);border:1px solid rgba(16,185,129,.4);color:#10b981;font-size:12.5px;font-weight:600">'+E(__rebalMsg.txt)+'</div>':'')+
-  '<div class="rtq-tabs" role="tablist" aria-label="Sub-abas da Central de Teses">'+nav.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</div>';
+  '<div class="rtq-tabs" role="tablist" aria-label="Sub-abas da Mesa Quant">'+nav.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</div>'+
+  '<details class="rtq-sec-nav" style="margin:4px 0 10px"'+(emSec?' open':'')+'><summary style="cursor:pointer;font-size:12px;color:var(--mut);padding:4px 2px">Mais mesas e auditoria (Fundamentalistas · Dupla · Forward · Manuais)</summary><div class="rtq-tabs" style="margin-top:6px" role="tablist" aria-label="Sub-abas secundárias da Mesa Quant">'+navSec.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</div></details>';
 
  const tagSrc=src=>src?' <small style="font-size:9.5px;opacity:.72">· '+src+'</small>':'';
  let body='';
