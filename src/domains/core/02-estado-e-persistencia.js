@@ -2513,6 +2513,9 @@ async function up(e = null, revision = null) {
   const owner = syncOwner();
   for (let i = 0; i < 3; i++) {
     assertSyncOwner(owner);
+    if (e && Number(e.mt) > 0 && Number(S.mt || 0) < Number(e.mt)) {
+      S.mt = Math.max(Date.now(), Number(e.mt) + 1);
+    }
     const data = pub();
     // Após conferência do espelho, todas as gravações do Diário usam D1.
     const result = window.DiarioD1Principal?.active(owner)
@@ -2650,7 +2653,7 @@ async function sync(force) {
       SY.msg = error?.status === 402
         ? "Nuvem temporariamente bloqueada pelo limite de transferência. Dados preservados neste aparelho; não apague o app."
         : SY_RECOVERY.failed(error)
-          ? "Salvo neste aparelho · sincronização pendente. Nova tentativa automática."
+          ? "Salvo neste aparelho · sincronização pendente (" + em(error).slice(0, 72) + "). Nova tentativa automática."
           : "Falha ao sincronizar: " + em(error);
     }
   } finally {

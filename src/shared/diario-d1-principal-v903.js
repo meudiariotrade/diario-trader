@@ -13,7 +13,7 @@
   if(body!==undefined){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body);}
   const response=await fetch(url,opts);
   const data=await response.json().catch(()=>({}));
-  if(!response.ok&&response.status!==409){const e=new Error(data.error||'D1 indisponível, HTTP '+response.status);e.status=response.status;throw e;}
+  if(!response.ok&&response.status!==409){const msg=data.detail?`${data.error||'D1'}: ${data.detail}`:(data.error||'D1 indisponível, HTTP '+response.status);const e=new Error(msg);e.status=response.status;throw e;}
   return {status:response.status,data};
  }
  async function get(token,meta=false){return (await call(token,'GET',API+(meta?'?meta=1':''))).data;}

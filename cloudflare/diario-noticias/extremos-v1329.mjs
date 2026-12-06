@@ -10,7 +10,7 @@
  *  6) Scanner de Anomalias Z-Score (14 ativos globais: Cripto, Ações, Moedas, Commodities e Juros)
  */
 
-export const KV_EXTREMOS = 'diario:extremos:v1336';
+export const KV_EXTREMOS = 'diario:extremos:v1337';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
 export const ATIVOS_EXTREMOS = Object.freeze([
@@ -229,24 +229,26 @@ export function calcularEuaPanico(spx, vix, hyg, ief) {
   };
 }
 
-/** 3) Estresse Brasil · Ações & Câmbio (EWZ + USD/BRL + Ibovespa, 2007–hoje, 0–100). */
+/** 3) Estresse Brasil · Ações & Câmbio (EWZ ou Ibovespa + USD/BRL, 2007–hoje, 0–100). */
 export function calcularBrasilEstresse(ewz, brl, ibov) {
-  if (!Array.isArray(ewz) || ewz.length < 80) return null;
+  const base = Array.isArray(ewz) && ewz.length >= 80 ? ewz : (Array.isArray(ibov) && ibov.length >= 80 ? ibov : null);
+  if (!base) return null;
+  const usouEwz = base === ewz;
   const mapBrl = new Map((brl || []).map((x) => [x.d, x.c]));
   const serie = [];
   let lastBrl = 5;
   const brlHist = [];
-  for (let i = 52; i < ewz.length; i++) {
-    const d = ewz[i].d, c = ewz[i].c;
+  for (let i = 52; i < base.length; i++) {
+    const d = base[i].d, c = base[i].c;
     const fx = mapBrl.get(d) ?? lastBrl;
     if (fx) lastBrl = fx;
     brlHist.push(lastBrl);
-    const max52 = Math.max(...ewz.slice(i - 52, i + 1).map((x) => x.c));
-    const ddEwz = Math.max(0, (1 - c / max52) * 100);
+    const max52 = Math.max(...base.slice(i - 52, i + 1).map((x) => x.c));
+    const ddEq = Math.max(0, (1 - c / max52) * 100);
     const mm20Brl = media(brlHist.slice(-20));
     const estFx = mm20Brl > 0 ? Math.max(0, (lastBrl / mm20Brl - 1) * 100) : 0;
-    const ret4 = ewz[i - 4]?.c > 0 ? Math.max(0, (1 - c / ewz[i - 4].c) * 100) : 0;
-    const idx = clamp(ddEwz * 1.15 + estFx * 1.85 + ret4 * 0.9, 0, 100);
+    const ret4 = base[i - 4]?.c > 0 ? Math.max(0, (1 - c / base[i - 4].c) * 100) : 0;
+    const idx = clamp(ddEq * 1.15 + estFx * 1.85 + ret4 * 0.9, 0, 100);
     serie.push({ d, v: idx });
   }
   const atual = serie[serie.length - 1];
@@ -257,24 +259,35 @@ export function calcularBrasilEstresse(ewz, brl, ibov) {
     picoCrise(serie, 'Covid Crash 2020', '2020-02-15', '2020-05-15'),
     picoCrise(serie, 'Estresse Fiscal 2024', '2024-10-01', '2025-01-31'),
   ].filter(Boolean);
-  const pxEwz = ewz[ewz.length - 1].c;
+  const pxEwz = usouEwz ? ewz[ewz.length - 1].c : null;
   const pxIbov = ibov?.length ? ibov[ibov.length - 1].c : null;
   const st = statusDe(pct);
   return {
     id: 'br_estresse',
     categoria: 'Ações Brasil',
     titulo: 'Índice de Estresse Brasil · Bolsa & Dólar',
-    subtitulo: 'Drawdown do EWZ (Ibovespa em USD) + pressão cambial no Real (2007–hoje)',
+    subtitulo: usouEwz
+      ? 'Drawdown do EWZ (Ibovespa em USD) + pressão cambial no Real (2007–hoje)'
+      : 'Drawdown do Ibovespa + pressão cambial no Real (2007–hoje)',
     valor: rd(atual.v, 1),
     unidade: ' pts',
     percentil: pct,
     status: st,
-    precoLabel: 'EWZ / Dólar',
-    precoTxt: `US$ ${nBr(pxEwz, 2)} · R$ ${nBr(lastBrl, 2)}`,
+    precoLabel: usouEwz ? 'EWZ / Dólar' : 'IBOV / Dólar',
+    precoTxt: usouEwz
+      ? `US$ ${nBr(pxEwz, 2)} · R$ ${nBr(lastBrl, 2)}`
+      : `${nBr(pxIbov, 0)} · R$ ${nBr(lastBrl, 2)}`,
     cor: '#10B981',
     crises,
     serie: compactarSerie(serie),
-    texto: montarTexto('Índice de Estresse Brasil', atual.v, ' pts', pct, crises, `EWZ a US$ ${nBr(pxEwz, 2)}, Dólar a R$ ${nBr(lastBrl, 2)}${pxIbov ? ` e Ibovespa em ${nBr(pxIbov, 0)} pts` : ''}`),
+    texto: montarTexto(
+      'Índice de Estresse Brasil',
+      atual.v,
+      ' pts',
+      pct,
+      crises,
+      `${pxEwz ? `EWZ a US$ ${nBr(pxEwz, 2)}, ` : ''}Dólar a R$ ${nBr(lastBrl, 2)}${pxIbov ? ` e Ibovespa em ${nBr(pxIbov, 0)} pts` : ''}`
+    ),
   };
 }
 
@@ -432,27 +445,41 @@ export function montarExtremosDeSeries(seriesMap, agora = Date.now()) {
 }
 
 async function buscarSerieYahoo(cfg, buscar = fetch) {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(cfg.s)}?range=${cfg.range}&interval=1wk`;
-  const r = await buscar(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
-  if (!r.ok) return null;
-  return parseYahooWeekly(await r.json());
+  const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
+  for (const host of hosts) {
+    try {
+      const url = `https://${host}/v8/finance/chart/${encodeURIComponent(cfg.s)}?range=${cfg.range}&interval=1wk`;
+      const r = await buscar(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+      if (!r.ok) continue;
+      const parsed = parseYahooWeekly(await r.json());
+      if (parsed && parsed.length >= 40) return parsed;
+    } catch {}
+  }
+  return null;
 }
 
 export async function coletarExtremosV1329(buscar = fetch, agora = Date.now()) {
   const map = {};
-  await Promise.allSettled(ATIVOS_EXTREMOS.map(async (cfg) => {
-    try {
-      const s = await buscarSerieYahoo(cfg, buscar);
-      if (s && s.length >= 40) map[cfg.k] = s;
-    } catch {}
-  }));
+  // Busca em lotes de 4 para não disparar HTTP 429 do Yahoo Finance em rajada
+  for (let i = 0; i < ATIVOS_EXTREMOS.length; i += 4) {
+    const lote = ATIVOS_EXTREMOS.slice(i, i + 4);
+    await Promise.allSettled(lote.map(async (cfg) => {
+      try {
+        const s = await buscarSerieYahoo(cfg, buscar);
+        if (s && s.length >= 40) map[cfg.k] = s;
+      } catch {}
+    }));
+    if (i + 4 < ATIVOS_EXTREMOS.length) {
+      await new Promise((r) => setTimeout(r, 140));
+    }
+  }
   return montarExtremosDeSeries(map, agora);
 }
 
-/** Rota pública GET /v1/extremos (cache 30 min na borda + KV). */
+/** Rota pública GET /v1/extremos (cache 30 min na borda + KV; só grava cache se >=4 índices válidos). */
 export async function extremosRotaV1329(req, env, E) {
   const cache = globalThis.caches?.default;
-  const ck = new Request(new URL(req.url).origin + '/v1/extremos');
+  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1337');
   if (cache) {
     const hit = await cache.match(ck).catch(() => null);
     if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=1800');
@@ -461,14 +488,16 @@ export async function extremosRotaV1329(req, env, E) {
   if (env?.NEWS_CACHE) {
     try { dados = await env.NEWS_CACHE.get(KV_EXTREMOS, 'json'); } catch {}
   }
-  if (!dados || !Array.isArray(dados.indices) || !dados.indices.length || (Date.now() - Date.parse(dados.geradoEm || 0) > 6 * 3600e3)) {
-    dados = await coletarExtremosV1329(fetch, Date.now());
-    if (dados.indices.length && env?.NEWS_CACHE) {
+  const stale = !dados || !Array.isArray(dados.indices) || dados.indices.length < 4 || (Date.now() - Date.parse(dados.geradoEm || 0) > 6 * 3600e3);
+  if (stale) {
+    const novo = await coletarExtremosV1329(fetch, Date.now());
+    if (novo.indices.length >= (dados?.indices?.length || 0)) dados = novo;
+    if (dados.indices.length >= 4 && env?.NEWS_CACHE) {
       await env.NEWS_CACHE.put(KV_EXTREMOS, JSON.stringify(dados), { expirationTtl: 86400 }).catch(() => {});
     }
   }
-  if (cache && dados.indices.length) {
+  if (cache && dados.indices.length >= 4) {
     await cache.put(ck, new Response(JSON.stringify(dados), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=1800' } })).catch(() => {});
   }
-  return E(dados, req, env, 200, 'public, max-age=1800');
+  return E(dados, req, env, 200, dados.indices.length >= 4 ? 'public, max-age=1800' : 'no-store');
 }

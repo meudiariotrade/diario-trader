@@ -9,7 +9,7 @@
   if (!d || w.DiarioExtremos) return;
 
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
-  const LS_KEY = 'diario-extremos-cache-v1336';
+  const LS_KEY = 'diario-extremos-cache-v1337';
   const CACHE_MS = 15 * 60e3;
   const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos' };
 
@@ -112,6 +112,7 @@
         if (df < bestDiff) { bestDiff = df; bestI = i; }
       });
       const [cx, cy] = pts[bestI];
+      if ((idx.percentil || 0) >= 85 && cx > pts[pts.length - 1][0] - 210) return;
       if (usedX.some((ux) => Math.abs(ux - cx) < 95)) return;
       usedX.push(cx);
       const boxW = Math.max(108, cr.label.length * 7.2 + 24);
