@@ -9951,7 +9951,8 @@ html body #dt815-ctx>*{flex-shrink:0!important;white-space:nowrap!important}
 .ext1329-tbl th.num,.ext1329-tbl td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ext1329-z-ext{color:#F472B6!important;font-weight:800}
 .ext1329-row-ext{background:rgba(236,72,153,.07)}
-@media (max-width:640px){.ext1329-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:641px){.ext1329-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (max-width:640px){.ext1329-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.ext1329-tabs>:last-child:nth-child(odd){grid-column:1 / -1}}
 html[data-v427-tema=claro] .ext1329-tab{background:#fff;border-color:#CBD5E1;color:#0F172A}
 html[data-v427-tema=claro] .ext1329-tab.on{background:#ECFEFF;border-color:#0891B2}
 html[data-v427-tema=claro] .ext1329-kpis>div{background:#0F172A;color:#F8FAFC}

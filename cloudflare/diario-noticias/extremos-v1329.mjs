@@ -10,7 +10,7 @@
  *  6) Scanner de Anomalias Z-Score (14 ativos globais: Cripto, Ações, Moedas, Commodities e Juros)
  */
 
-export const KV_EXTREMOS = 'diario:extremos:v1329';
+export const KV_EXTREMOS = 'diario:extremos:v1336';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
 export const ATIVOS_EXTREMOS = Object.freeze([
@@ -122,23 +122,27 @@ function montarTexto(titulo, valor, unidade, pct, crises, precoTxt, avisoExtra) 
   return [p1, p2, p3];
 }
 
-/** 1) Índice de Pressão de Capitulação do Bitcoin (semanal, 0–60). */
+/** 1) Índice de Pressão de Capitulação do Bitcoin (semanal, 0–100, calibrado sem teto artificial em 60). */
 export function calcularBtcCapitulation(btc) {
   if (!Array.isArray(btc) || btc.length < 60) return null;
   const serie = [];
+  let emaPrev = null;
   for (let i = 52; i < btc.length; i++) {
     const c = btc[i].c;
     const max52 = Math.max(...btc.slice(i - 52, i + 1).map((x) => x.c));
-    const dd = Math.max(0, (1 - c / max52) * 100); // 0..85%
+    const dd52 = Math.max(0, (1 - c / max52) * 100);
     const mm20 = media(btc.slice(i - 20, i).map((x) => x.c));
-    const distMm = Math.max(0, (1 - c / mm20) * 100); // abaixo da MM20 semanal
-    const rets4 = [];
-    for (let k = i - 3; k <= i; k++) rets4.push(Math.log(btc[k].c / btc[k - 1].c));
-    const ret1 = rets4[rets4.length - 1] * 100;
-    const quedaRapida = Math.max(0, -ret1);
-    const vol4 = desvio(rets4) * 100;
-    // Fórmula calibrada: normal ~6–16, picos 2022 ~30–35, Covid ~32–38, capitulação extrema >42
-    const idx = clamp(dd * 0.24 + distMm * 0.42 + quedaRapida * 0.65 + vol4 * 0.45, 0, 60);
+    const distMm = Math.max(0, (1 - c / mm20) * 100);
+    // Queda acumulada de 4 e 2 semanas: evita queda artificial na virada da vela semanal (domingo/segunda)
+    const queda4s = btc[i - 4]?.c > 0 ? Math.max(0, (1 - c / btc[i - 4].c) * 100) : 0;
+    const queda2s = btc[i - 2]?.c > 0 ? Math.max(0, (1 - c / btc[i - 2].c) * 100) : 0;
+    const rets6 = [];
+    for (let k = i - 5; k <= i; k++) rets6.push(Math.log(btc[k].c / btc[k - 1].c));
+    const vol6 = desvio(rets6) * 100;
+    // Escala calibrada: normal ~6–16, Covid Mar/2020 ~31–36, FTX/2022 ~30–36, capitulação extrema >42
+    const bruto = clamp(dd52 * 0.17 + distMm * 0.30 + queda4s * 0.34 + queda2s * 0.22 + vol6 * 0.38, 0, 100);
+    const idx = emaPrev == null ? bruto : bruto * 0.72 + emaPrev * 0.28;
+    emaPrev = idx;
     serie.push({ d: btc[i].d, v: idx });
   }
   const atual = serie[serie.length - 1];
@@ -355,17 +359,70 @@ export function calcularAnomalias(seriesMap) {
   return out.sort((a, b) => Math.abs(b.z || 0) - Math.abs(a.z || 0));
 }
 
+/** 5) Rotação Medo × Apetite (Ouro / S&P 500, 2007–hoje): mede fuga de ações para proteção em ouro. */
+export function calcularOuroSpxRotacao(ouro, spx) {
+  if (!Array.isArray(ouro) || !Array.isArray(spx) || ouro.length < 80 || spx.length < 80) return null;
+  const mapSpx = new Map(spx.map((x) => [x.d, x.c]));
+  const pares = [];
+  let lastSpx = null;
+  for (const pt of ouro) {
+    const sp = mapSpx.get(pt.d) ?? lastSpx;
+    if (sp && sp > 0) {
+      lastSpx = sp;
+      pares.push({ d: pt.d, ratio: pt.c / sp, ouro: pt.c, spx: sp });
+    }
+  }
+  if (pares.length < 70) return null;
+  const serie = [];
+  for (let i = 52; i < pares.length; i++) {
+    const r = pares[i].ratio;
+    const mm26 = media(pares.slice(i - 26, i).map((x) => x.ratio));
+    const mm52 = media(pares.slice(i - 52, i).map((x) => x.ratio));
+    const f26 = mm26 > 0 ? Math.max(0, (r / mm26 - 1) * 100) : 0;
+    const f52 = mm52 > 0 ? Math.max(0, (r / mm52 - 1) * 100) : 0;
+    const idx = clamp(f26 * 1.45 + f52 * 0.85, 0, 100);
+    serie.push({ d: pares[i].d, v: idx });
+  }
+  const atual = serie[serie.length - 1];
+  const pct = percentil(serie.map((x) => x.v), atual.v);
+  const crises = [
+    picoCrise(serie, 'Subprime 2008', '2008-09-01', '2009-04-30'),
+    picoCrise(serie, 'Pico Ouro 2011', '2011-07-01', '2011-11-30'),
+    picoCrise(serie, 'Covid Crash 2020', '2020-02-15', '2020-06-30'),
+    picoCrise(serie, 'Proteção 2025/26', '2025-01-01', '2026-12-31'),
+  ].filter(Boolean);
+  const ult = pares[pares.length - 1];
+  const st = statusDe(pct);
+  return {
+    id: 'ouro_spx',
+    categoria: 'Ouro / S&P',
+    titulo: 'Rotação Medo × Apetite · Ouro / S&P 500',
+    subtitulo: 'Velocidade da fuga de capital de ações (S&P 500) para proteção em Ouro (2007–hoje)',
+    valor: rd(atual.v, 1),
+    unidade: ' pts',
+    percentil: pct,
+    status: st,
+    precoLabel: 'OURO / SPX',
+    precoTxt: `US$ ${nBr(ult.ouro, 0)} · ${nBr(ult.ratio, 2)}x`,
+    cor: '#EAB308',
+    crises,
+    serie: compactarSerie(serie),
+    texto: montarTexto('Índice de Rotação Ouro / S&P 500', atual.v, ' pts', pct, crises, `Ouro a US$ ${nBr(ult.ouro, 0)} e razão Ouro/S&P em ${nBr(ult.ratio, 2)}x`),
+  };
+}
+
 export function montarExtremosDeSeries(seriesMap, agora = Date.now()) {
   const indices = [
     calcularBtcCapitulation(seriesMap.btc),
     calcularEuaPanico(seriesMap.spx, seriesMap.vix, seriesMap.hyg, seriesMap.ief),
     calcularBrasilEstresse(seriesMap.ewz, seriesMap.brl, seriesMap.ibov),
     calcularMoedasTensao(seriesMap.dxy, seriesMap.brl, seriesMap.eur, seriesMap.jpy),
+    calcularOuroSpxRotacao(seriesMap.ouro, seriesMap.spx),
   ].filter(Boolean);
   const anomalias = calcularAnomalias(seriesMap);
   const alertasAtivos = indices.filter((x) => (x.percentil || 0) >= 88);
   return {
-    versao: 'v1329',
+    versao: 'v1336',
     geradoEm: new Date(agora).toISOString(),
     fonte: 'Yahoo Finance (séries semanais históricas, 2007–hoje)',
     indices,

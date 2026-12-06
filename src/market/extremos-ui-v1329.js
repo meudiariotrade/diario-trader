@@ -9,7 +9,7 @@
   if (!d || w.DiarioExtremos) return;
 
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
-  const LS_KEY = 'diario-extremos-cache-v1329';
+  const LS_KEY = 'diario-extremos-cache-v1336';
   const CACHE_MS = 15 * 60e3;
   const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos' };
 
@@ -127,12 +127,32 @@
         <text x="${(bx + 8).toFixed(1)}" y="${(by + 25).toFixed(1)}" fill="#94A3B8" font-size="9.5" font-family="ui-monospace,monospace">${esc(cr.d.slice(0, 7))} · ${nBr(cr.v, 1)}</text>`;
     });
 
-    // Ponto atual em destaque
+    // Ponto atual em destaque + callout ativo quando em estresse (P85+)
     const [lx, ly] = pts[pts.length - 1];
     const badgeY = Math.max(12, Math.min(ly - 14, padT + ph - 26));
+    let curBox = '';
+    if ((idx.percentil || 0) >= 85) {
+      const lbl = String(idx.status?.rot || 'ESTRESSE ELEVADO');
+      const bw = Math.max(158, lbl.length * 7.6 + 26);
+      const bx = Math.max(padL + 10, lx - bw - 22);
+      const by = Math.max(16, Math.min(ly - 20, padT + ph - 48));
+      curBox = `
+        <line x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${(bx + bw).toFixed(1)}" y2="${(by + 17).toFixed(1)}" stroke="${corSt}" stroke-width="1.2" opacity="0.7"/>
+        <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(0)}" height="36" rx="8" fill="rgba(10,12,24,0.94)" stroke="${corSt}" stroke-width="1.4"/>
+        <text x="${(bx + 10).toFixed(1)}" y="${(by + 14.5).toFixed(1)}" fill="${corSt}" font-size="10.5" font-weight="800" font-family="system-ui,sans-serif">${esc(lbl)}</text>
+        <text x="${(bx + 10).toFixed(1)}" y="${(by + 28).toFixed(1)}" fill="#CBD5E1" font-size="9.5" font-family="ui-monospace,monospace">Leitura atual: ${nBr(idx.valor, 1)}${esc(idx.unidade || '')} · P${nBr(idx.percentil, 0)}</text>`;
+    }
+    const legenda = `
+      <line x1="${padL}" y1="22" x2="${padL + 16}" y2="22" stroke="${cor}" stroke-width="2.2"/>
+      <text x="${padL + 22}" y="25.5" fill="#94A3B8" font-size="10.5" font-family="system-ui,sans-serif">Índice de Estresse</text>
+      <circle cx="${padL + 132}" cy="22" r="3.5" fill="none" stroke="#CBD5E1" stroke-width="1.5"/>
+      <text x="${padL + 141}" y="25.5" fill="#94A3B8" font-size="10.5" font-family="system-ui,sans-serif">Crises históricas</text>
+      <circle cx="${padL + 244}" cy="22" r="4" fill="${corSt}" stroke="#FFF" stroke-width="1.2"/>
+      <text x="${padL + 253}" y="25.5" fill="#94A3B8" font-size="10.5" font-family="system-ui,sans-serif">Leitura atual</text>`;
     const curCallout = `
-      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="12" fill="${corSt}" opacity="0.22"/>
-      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="5" fill="${corSt}" stroke="#FFF" stroke-width="1.8"/>
+      ${curBox}
+      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="13" fill="${corSt}" opacity="0.24"/>
+      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="5.2" fill="${corSt}" stroke="#FFF" stroke-width="1.8"/>
       <rect x="${W - padR + 2}" y="${badgeY.toFixed(1)}" width="48" height="20" rx="5" fill="${corSt}"/>
       <text x="${W - padR + 26}" y="${(badgeY + 13.5).toFixed(1)}" fill="#04070D" font-size="11" font-weight="800" text-anchor="middle" font-family="ui-monospace,monospace">${nBr(idx.valor, 1)}</text>`;
 
@@ -144,7 +164,7 @@
         </linearGradient>
       </defs>
       <rect x="0" y="0" width="${W}" height="${H}" rx="14" fill="#04070D"/>
-      ${grid}${eixoX}
+      ${legenda}${grid}${eixoX}
       <path d="${areaD}" fill="url(#extGrad-${esc(idx.id)})"/>
       <path d="${lineD}" fill="none" stroke="${cor}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
       ${callouts}${curCallout}
@@ -172,31 +192,37 @@
     ctx.font = '700 20px system-ui,sans-serif';
     ctx.fillText('DIÁRIO DE TRADER · RADAR DE EXTREMOS HISTÓRICOS · ' + String(idx.categoria || '').toUpperCase(), 54, 68);
     ctx.fillStyle = '#F8FAFC';
-    ctx.font = '800 42px system-ui,sans-serif';
+    ctx.font = '800 40px system-ui,sans-serif';
     ctx.fillText(idx.titulo || 'Extremos Históricos', 54, 118);
     ctx.fillStyle = '#94A3B8';
-    ctx.font = '400 22px system-ui,sans-serif';
+    ctx.font = '400 21px system-ui,sans-serif';
     ctx.fillText(idx.subtitulo || '', 54, 152);
 
-    // 3 KPIs no topo direito
+    // 3 KPIs no topo direito com auto-fit (nunca corta texto longo como CAPITULAÇÃO MÁXIMA / ESTRESSE ELEVADO)
     const kpis = [
-      { k: 'LEITURA ATUAL', v: nBr(idx.valor, 1) + (idx.unidade || ''), c: corSt },
-      { k: 'STATUS · P' + nBr(idx.percentil, 0), v: idx.status?.rot || 'NORMAL', c: corSt },
-      { k: idx.precoLabel || 'REFERÊNCIA', v: idx.precoTxt || '—', c: '#F8FAFC' },
+      { k: 'LEITURA ATUAL', v: nBr(idx.valor, 1) + (idx.unidade || ''), c: corSt, x: 896, w: 186 },
+      { k: 'STATUS · P' + nBr(idx.percentil, 0), v: idx.status?.rot || 'NORMAL', c: corSt, x: 1094, w: 234 },
+      { k: idx.precoLabel || 'REFERÊNCIA', v: idx.precoTxt || '—', c: '#F8FAFC', x: 1340, w: 206 },
     ];
-    kpis.forEach((kp, i) => {
-      const kx = 970 + i * 200, ky = 46;
-      ctx.fillStyle = 'rgba(15,23,42,0.85)';
-      ctx.fillRect(kx, ky, 188, 92);
+    kpis.forEach((kp) => {
+      const ky = 46;
+      ctx.fillStyle = 'rgba(15,23,42,0.88)';
+      ctx.fillRect(kp.x, ky, kp.w, 92);
       ctx.strokeStyle = 'rgba(148,163,184,0.28)';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(kx, ky, 188, 92);
+      ctx.strokeRect(kp.x, ky, kp.w, 92);
       ctx.fillStyle = '#94A3B8';
       ctx.font = '700 13px system-ui,sans-serif';
-      ctx.fillText(kp.k, kx + 12, ky + 28);
+      ctx.fillText(kp.k, kp.x + 12, ky + 28);
       ctx.fillStyle = kp.c;
-      ctx.font = '800 20px ui-monospace,monospace';
-      ctx.fillText(String(kp.v).slice(0, 15), kx + 12, ky + 66);
+      const valTxt = String(kp.v || '—');
+      let fs = 20;
+      ctx.font = `800 ${fs}px ui-monospace,monospace`;
+      while (fs > 13 && ctx.measureText(valTxt).width > kp.w - 24) {
+        fs -= 1;
+        ctx.font = `800 ${fs}px ui-monospace,monospace`;
+      }
+      ctx.fillText(valTxt, kp.x + 12, ky + 66);
     });
 
     // Desenhar SVG no centro
