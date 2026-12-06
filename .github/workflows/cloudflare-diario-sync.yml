@@ -11,6 +11,7 @@ on:
       - 'tests/cloudflare-diario-sync-v931.test.cjs'
       - 'tests/cloudflare-diario-sync-v942.test.cjs'
       - 'tests/cloudflare-diario-sync-v1061.test.cjs'
+      - 'tests/cloudflare-diario-sync-v1338.test.cjs'
       - 'tests/central-pratica-v1080.test.cjs'
       - 'supabase/migrations/20261124010000_push_subs_leitura_propria_v942.sql'
       - '.github/workflows/cloudflare-diario-sync.yml'
@@ -24,6 +25,7 @@ on:
       - 'tests/cloudflare-diario-sync-v931.test.cjs'
       - 'tests/cloudflare-diario-sync-v942.test.cjs'
       - 'tests/cloudflare-diario-sync-v1061.test.cjs'
+      - 'tests/cloudflare-diario-sync-v1338.test.cjs'
       - 'tests/central-pratica-v1080.test.cjs'
       - 'supabase/migrations/20261124010000_push_subs_leitura_propria_v942.sql'
       - '.github/workflows/cloudflare-diario-sync.yml'
@@ -42,7 +44,7 @@ jobs:
         with:
           node-version: '24'
       - run: node --check cloudflare/diario-sync/index.mjs
-      - run: node --test tests/cloudflare-diario-sync-v900.test.cjs tests/cloudflare-diario-sync-v906.test.cjs tests/cloudflare-diario-sync-v907.test.cjs tests/cloudflare-diario-sync-v913.test.cjs tests/cloudflare-diario-sync-v931.test.cjs tests/cloudflare-diario-sync-v942.test.cjs tests/cloudflare-diario-sync-v1061.test.cjs tests/central-pratica-v1080.test.cjs
+      - run: node --test tests/cloudflare-diario-sync-v900.test.cjs tests/cloudflare-diario-sync-v906.test.cjs tests/cloudflare-diario-sync-v907.test.cjs tests/cloudflare-diario-sync-v913.test.cjs tests/cloudflare-diario-sync-v931.test.cjs tests/cloudflare-diario-sync-v942.test.cjs tests/cloudflare-diario-sync-v1061.test.cjs tests/cloudflare-diario-sync-v1338.test.cjs tests/central-pratica-v1080.test.cjs
   publish:
     needs: [check]
     if: github.ref == 'refs/heads/main'

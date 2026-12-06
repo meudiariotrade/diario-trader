@@ -32,6 +32,21 @@ async function owner(req,env){
  const j=await r.json().catch(()=>null);
  return /^[0-9a-f-]{36}$/i.test(j?.id||'')?j.id:null;
 }
+/* v1338: a coluna diario_snapshots.payload tem CHECK de 1.400.000 caracteres, mas o Worker aceita até 1,95 MB.
+ * Diário maior que isso é gravado comprimido (gzip + base64, prefixo "gz1:") sem mudar o schema e sem perder dado. */
+export const MAX_TEXTO_D1=1390000;
+function b64(bytes){let s='';for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(s)}
+function deB64(t){const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+async function fluxo(bytes,stream){return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer())}
+export async function empacotarSnapshot(texto){
+ if(texto.length<=MAX_TEXTO_D1)return texto;
+ const z='gz1:'+b64(await fluxo(new TextEncoder().encode(texto),new CompressionStream('gzip')));
+ return z.length<=MAX_TEXTO_D1?z:null;
+}
+export async function desempacotarSnapshot(guardado){
+ if(typeof guardado!=='string'||!guardado.startsWith('gz1:'))return guardado;
+ return new TextDecoder().decode(await fluxo(deB64(guardado.slice(4)),new DecompressionStream('gzip')));
+}
 async function row(db,uid,meta){
  return db.prepare(meta?'SELECT revision,source_mt FROM diario_snapshots WHERE user_id=?':'SELECT revision,source_mt,payload,updated_at FROM diario_snapshots WHERE user_id=?').bind(uid).first();
 }
@@ -619,7 +634,7 @@ export default {
   if(req.method==='GET'){
    const meta=url.searchParams.get('meta')==='1';
    const found=await row(env.DB,uid,meta);
-   return out(found?{exists:true,revision:found.revision,source_mt:found.source_mt,...(meta?{}:{data:JSON.parse(found.payload),updated_at:found.updated_at})}:{exists:false,revision:null,source_mt:0},200,origin,env);
+   return out(found?{exists:true,revision:found.revision,source_mt:found.source_mt,...(meta?{}:{data:JSON.parse(await desempacotarSnapshot(found.payload)),updated_at:found.updated_at})}:{exists:false,revision:null,source_mt:0},200,origin,env);
   }
   if(Number(req.headers.get('content-length')||0)>LIMIT)return out({error:'muito_grande'},413,origin,env);
   const text=await req.text();
@@ -629,8 +644,10 @@ export default {
   const data=body?.data;
   const mt=Number(data?.mt);
   if(!data||typeof data!=='object'||Array.isArray(data)||!Number.isSafeInteger(mt)||mt<0||mt>Date.now()+86400000)return out({error:'dados_invalidos'},400,origin,env);
-  const payload=JSON.stringify(data);
-  if(new TextEncoder().encode(payload).length>LIMIT)return out({error:'muito_grande'},413,origin,env);
+  const json=JSON.stringify(data);
+  if(new TextEncoder().encode(json).length>LIMIT)return out({error:'muito_grande'},413,origin,env);
+  const payload=await empacotarSnapshot(json);
+  if(payload===null)return out({error:'muito_grande'},413,origin,env);
   const expected=body.expected_revision;
   if(expected!==null&&(!Number.isSafeInteger(expected)||expected<1))return out({error:'revisao_invalida'},400,origin,env);
   let result;
