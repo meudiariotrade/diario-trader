@@ -32439,6 +32439,38 @@ const j2d = (e) => {
     "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(e),
   J2META = 3,
   J2TETO = 4.5;
+/* v1310 — probabilidade do Copom implícita na curva de DI1 (calculada no Worker; aqui só exibição). */
+function j10Mov(e) {
+  return e === 0 ? "Manutenção" : (e < 0 ? "Corte de " : "Alta de ") + Math.abs(e) + " pb";
+}
+function j10CopomHtml(e) {
+  const p = e && e.copom_prob,
+    t = p && p.reunioes;
+  if (!t || !t.length) return "";
+  const a = t[0],
+    o = (n) => String(n).replace(".", ","),
+    s = (a.cenarios || [])
+      .map(
+        (n) =>
+          `<div class="j10-cen"><span class="j10-rot">${esc(j10Mov(n.mov_pb))}</span><span class="j10-bar" role="progressbar" aria-label="${esc(j10Mov(n.mov_pb))}: ${n.prob}%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${n.prob}"><i style="transform:scaleX(${n.prob / 100})"></i></span><b class="j10-pct" data-contar>${n.prob}%</b></div>`,
+      )
+      .join(""),
+    r = t
+      .map(
+        (n) =>
+          `<tr><td>${esc(n.nome)} · ${j2d(n.decisao)}</td><td class="j10-n">${n.fraco ? "≈ " : ""}${j2pb(n.mov_pb)}</td><td class="j10-n">${j2pb(n.acum_pb)}</td><td class="j10-n">${n.selic_impl == null ? "–" : j2pc(n.selic_impl)}</td><td class="j10-n">${esc(n.vertice)}</td></tr>`,
+      )
+      .join(""),
+    i = t.some((n) => n.fraco),
+    l = p.horizonte;
+  return `<div class="j10" aria-label="Probabilidade do Copom pela curva de DI">
+<div class="sm" style="margin-top:6px"><b>Curva de DI para ${esc(a.nome)}</b> · CDI implícito ${j2pc(a.cdi_impl, 3)} (${j2pb(a.mov_pb)} sobre ${j2pc(p.cdi_base)})</div>
+<div class="j10-cens">${s}</div>
+<div class="j10-tab"><table class="sm"><thead><tr class="mut"><th scope="col">Reunião</th><th scope="col" class="j10-n">Movimento</th><th scope="col" class="j10-n">Acumulado</th><th scope="col" class="j10-n">Selic implícita</th><th scope="col" class="j10-n">Contrato</th></tr></thead><tbody>${r}</tbody></table></div>
+${l ? `<div class="sm mut">Média do CDI até ${esc(l.vertice)}: ${j2pc(l.taxa, 3)}, ${j2pb(l.vs_cdi_pb)} em relação ao CDI de hoje.</div>` : ""}
+<div class="sm mut j10-nota">Fonte: contratos DI1 da B3 via TradingView${p.atraso ? " (atraso de 15 min)" : ""}; CDI ${p.cdi_estimado ? "estimado em meta da Selic − 0,10 pp" : "do Banco Central"}. Método: CDI constante entre reuniões e movimento dividido entre os múltiplos de 25 pb vizinhos.${i ? " ≈ = contrato cobre menos de 15 dias úteis do trecho; leitura imprecisa." : ""} ${esc(p.aviso || "")}</div>
+</div>`;
+}
 function j2dec(e, t) {
   if (e == null || t == null) return "";
   const a = Math.round((t - e) * 100);
@@ -32465,7 +32497,9 @@ jrPanelHtml = function () {
           ? `${t.mud_pb < 0 ? "corte" : "alta"} de ${Math.abs(t.mud_pb)} pb em ${esc(t.desde)}`
           : `sem mudança desde ${esc(t.desde)}`
         : t
-          ? "desde " + esc(t.desde)
+          ? t.desde
+            ? "desde " + esc(t.desde)
+            : esc(t.fonte || "")
           : "",
     l = e.ipca12
       ? e.ipca12.v > J2TETO
@@ -32476,8 +32510,8 @@ jrPanelHtml = function () {
       : "";
   let d = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
 ${r("Selic meta", t ? j2pc(t.v) : "–", i)}
-${r("CDI · Selic over", e.cdi ? j2pc(e.cdi.v) : "–", (e.over ? "over " + j2pc(e.over.v) + " · " : "") + (e.cdi ? esc(e.cdi.d) : ""))}
-${r("IPCA 12 meses", e.ipca12 ? j2pc(e.ipca12.v) : "–", (e.ipcaMes ? "no mês: " + j2pc(e.ipcaMes.v) + " (" + esc(e.ipcaMes.d.slice(3)) + ")" : "") + `<br>meta ${J2META}% · teto ${jrN(J2TETO, 1)}%`, l)}
+${r("CDI · Selic over", e.cdi ? j2pc(e.cdi.v) : "–", (e.over ? "over " + j2pc(e.over.v) + " · " : "") + (e.cdi ? (e.cdi.estimado ? "estimado: meta − 0,10 pp" : esc(e.cdi.d)) : ""))}
+${r("IPCA 12 meses", e.ipca12 ? j2pc(e.ipca12.v) : "–", (e.ipcaMes ? "no mês: " + j2pc(e.ipcaMes.v) + " (" + esc(e.ipcaMes.d.slice(3)) + ")" : esc((e.ipca12 && e.ipca12.fonte) || "")) + `<br>meta ${J2META}% · teto ${jrN(J2TETO, 1)}%`, l)}
 ${r("Juro real", e.real != null ? j2pc(e.real) : "–", "ex-post (Selic − IPCA 12m)" + (e.real_exante ? `<br>ex-ante <b>${j2pc(e.real_exante.v)}</b> (DI 1 ano − IPCA esperado)` : ""))}
 </div>`;
   if (o.proxima) {
@@ -32487,7 +32521,7 @@ ${r("Juro real", e.real != null ? j2pc(e.real) : "–", "ex-post (Selic − IPCA
     d += `<div class="card" style="margin:8px 0 0;padding:10px;border-left:3px solid var(--ac)"><div class="top"><b>🏛️ Próximo Copom</b><span class="sm mut">em ${o.proxima.dias} dia${o.proxima.dias === 1 ? "" : "s"}</span></div>
 <div class="sm" style="margin-top:4px">${j2d(o.proxima.inicio)} e ${u.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} · decisão na quarta à noite (~18h30) · ${o.restantes_ano > 1 ? o.restantes_ano + " reuniões até o fim do ano" : "última do ano"}</div>
 ${c ? `<div class="sm" style="margin-top:4px">Focus espera <b>${j2pc(c.mediana)}</b>${p ? " → <b>" + p + "</b>" : ""}</div>` : ""}
-${n && n.curto_vs_cdi_pb != null ? `<div class="sm" style="margin-top:4px">Curva: ${esc(n.curto)} está <b>${j2pb(n.curto_vs_cdi_pb)}</b> ${n.curto_vs_cdi_pb < 0 ? "abaixo" : "acima"} do CDI → o mercado ${n.curto_vs_cdi_pb <= -15 ? "precifica cortes" : n.curto_vs_cdi_pb >= 15 ? "precifica altas" : "não precifica mudança grande"} até esse vencimento.</div>` : ""}</div>`;
+${n && n.curto_vs_cdi_pb != null ? `<div class="sm" style="margin-top:4px">Curva: ${esc(n.curto)} está <b>${j2pb(n.curto_vs_cdi_pb)}</b> ${n.curto_vs_cdi_pb < 0 ? "abaixo" : "acima"} do CDI → o mercado ${n.curto_vs_cdi_pb <= -15 ? "precifica cortes" : n.curto_vs_cdi_pb >= 15 ? "precifica altas" : "não precifica mudança grande"} até esse vencimento.</div>` : ""}${j10CopomHtml(e)}</div>`;
   }
   if (a.selic || a.ipca) {
     const c = (p, u, m) =>
@@ -32514,7 +32548,7 @@ ${a.ipca12m ? `<div class="sm mut" style="margin-top:4px">IPCA esperado para os 
     (JR.err
       ? `<div class="warn" style="margin-top:8px">${esc(JR.err)}</div>`
       : "") +
-    `<div class="sm mut" style="margin-top:6px">Banco Central (SGS e Focus)${JR.ts ? " · atualizado às " + hm(JR.ts) : ""}</div>`
+    `<div class="sm mut" style="margin-top:6px">${e.erro_bc && e.selic && e.selic.fonte ? "Banco Central fora do ar para o servidor; Selic e IPCA pelo TradingView" : "Banco Central (SGS e Focus)"}${JR.ts ? " · atualizado às " + hm(JR.ts) : ""}</div>`
   );
 };
 function j2CurvaSvg(e) {

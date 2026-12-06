@@ -1,5 +1,6 @@
 /* v820 — Juros e DI na Cloudflare (gerado de supabase/functions/juros/index.ts, só a parte de dados).
    Sem auth nem Supabase: dados públicos do Banco Central e do scanner do TradingView. */
+import { enriquecerJurosV1310, tickersV1310 } from './copom-di-v1310.mjs';
 // Função JUROS — arquivo único para colar no editor do Supabase (Edge Functions → juros → index.ts)
 
 // ===== curva =====
@@ -156,6 +157,9 @@ export const juroReal = (nominal        , inflacao        ) => ((1 + nominal / 1
 export const COPOM                     = [
   ['2026-01-27', '2026-01-28'], ['2026-03-17', '2026-03-18'], ['2026-04-28', '2026-04-29'], ['2026-06-16', '2026-06-17'],
   ['2026-08-04', '2026-08-05'], ['2026-09-15', '2026-09-16'], ['2026-11-03', '2026-11-04'], ['2026-12-08', '2026-12-09'],
+  // 2027: calendário divulgado pelo BC em 23/06/2026
+  ['2027-01-26', '2027-01-27'], ['2027-03-16', '2027-03-17'], ['2027-04-27', '2027-04-28'], ['2027-06-15', '2027-06-16'],
+  ['2027-08-03', '2027-08-04'], ['2027-09-21', '2027-09-22'], ['2027-10-26', '2027-10-27'], ['2027-12-07', '2027-12-08'],
 ];
 export function copom(hojeIso        ) {
   const prox = COPOM.find((r) => r[1] >= hojeIso) || null;
@@ -202,7 +206,7 @@ export function focusAnual(rows              , ano        ) {
 export function focusReuniao(rows              , hojeIso        ) {
   const i = COPOM.findIndex((r) => r[1] >= hojeIso);
   if (i < 0) return null;
-  const nome = `R${i + 1}/${COPOM[i][1].slice(0, 4)}`;
+  const ano = COPOM[i][1].slice(0, 4), nome = `R${COPOM.filter((r) => r[1].slice(0, 4) === ano && r[1] <= COPOM[i][1]).length}/${ano}`;
   const r = (rows || []).filter((x) => x && x.Reuniao === nome && typeof x.Mediana === 'number').sort((a, b) => String(b.Data).localeCompare(String(a.Data)))[0];
   return r ? { reuniao: nome, mediana: r.Mediana , data: r.Data  } : null;
 }
@@ -299,7 +303,7 @@ async function carrega() {
   const hoje = new Date(), hj = iso(hoje);
   const vs = vertices(hoje), mi = minerio(hoje);
   const outros = { wti: ['TVC:USOIL', 'NYMEX:CL1!'], brent: ['TVC:UKOIL', 'ICEEUR:BRN1!'], fef1: mi.fef1, fef2: mi.fef2, dce: ['DCE:I1!'], ust2: ['TVC:US02Y'], ust10: ['TVC:US10Y'], ust30: ['TVC:US30Y'], dxy: ['TVC:DXY'] };
-  const tickers = [...vs.map((v) => v.tk), 'BMFBOVESPA:DI11!', ...Object.values(outros).flat()];
+  const tickers = [...vs.map((v) => v.tk), 'BMFBOVESPA:DI11!', ...Object.values(outros).flat(), ...tickersV1310(hoje)];
   const [bc, fo, tv] = await Promise.allSettled([bancoCentral(hoje), focus(hoje), scanner(tickers)]);
   const o                          = { fonte: 'Banco Central do Brasil (SGS e Focus) e TradingView', gerado: hoje.toISOString() };
   if (bc.status === 'fulfilled') Object.assign(o, bc.value); else o.erro_bc = String(bc.reason?.message || bc.reason);
@@ -320,7 +324,7 @@ async function carrega() {
     o.cot = cot;
     o.tv = { ok: true, simbolos: m.size };
   } else o.tv = { ok: false, erro: String(tv.reason?.message || tv.reason) };
-  return o;
+  return enriquecerJurosV1310(o, tv.status === 'fulfilled' ? tv.value : null, hoje);
 }
 
 export async function coletarJuros(){ return carrega(); }
