@@ -1,0 +1,391 @@
+/**
+ * v1316 — "Saiu o dado": alerta no Telegram e no app quando sai um indicador econômico importante.
+ *
+ * O código calcula (Regra §9 — código calcula, IA interpreta):
+ *  - esperado (consenso) × veio × anterior, direto do calendário econômico do TradingView;
+ *  - tamanho da surpresa em desvios-padrão das surpresas anteriores do MESMO indicador (amostra e período ditos);
+ *  - reação agora: cotações em tempo real (dólar, DXY, Treasury 10 anos, ouro) antes × depois da divulgação;
+ *    cotações atrasadas só entram quando o horário delas já é posterior à divulgação;
+ *  - histórico: nas divulgações anteriores com surpresa no mesmo sentido, como fecharam dólar, Ibovespa, S&P 500,
+ *    DXY e Treasury 10 anos naquele dia (Yahoo, diário; frequência, nunca probabilidade garantida).
+ * O Schwartz (Economista Macro do Conselho) só escreve a leitura, recebendo esses números num JSON fechado; o
+ * outro Worker confere os números do texto. Sem chave ou sem resposta, o alerta sai só com os números.
+ *
+ * Placar (v1316): cada leitura guarda uma direção esperada (ex.: "dólar sobe no dia"). Depois do fechamento o
+ * código confere o que aconteceu e soma no placar do conselheiro. As últimas leituras do mesmo indicador voltam
+ * para o Schwartz como memória curta. Tudo no KV da Cloudflare; zero Supabase.
+ */
+
+const KV_LISTA = 'diario:dados-saiu:v1';
+const KV_PLACAR = 'diario:placar-conselho:v1';
+const KV_PRE = 'diario:dado-pre:v1:';
+const KV_ENV = 'diario:dado-env:v1:';
+const KV_HIST = 'diario:dado-hist:v1:';
+const KV_SERIE = 'diario:serie-diaria:v1:';
+const MAX_LISTA = 80;
+
+export const PAISES_ALERTA = Object.freeze(['US', 'BR', 'EU', 'DE', 'CN', 'GB', 'JP']);
+export const BANDEIRA = Object.freeze({ US: '🇺🇸', BR: '🇧🇷', EU: '🇪🇺', DE: '🇩🇪', CN: '🇨🇳', GB: '🇬🇧', JP: '🇯🇵', CA: '🇨🇦' });
+const NOME_PAIS = Object.freeze({ US: 'EUA', BR: 'Brasil', EU: 'Zona do Euro', DE: 'Alemanha', CN: 'China', GB: 'Reino Unido', JP: 'Japão', CA: 'Canadá' });
+
+/* Ativos da reação. tr = tempo real no TradingView (streaming); pb = variação em pontos-base (juros). */
+export const ATIVOS = Object.freeze([
+  { k: 'dolar', n: 'Dólar (USDBRL)', re: /^FX_IDC:USDBRL$/, y: 'BRL=X', tr: true },
+  { k: 'dxy', n: 'DXY', re: /^TVC:DXY$/, y: 'DX-Y.NYB', tr: true },
+  { k: 'us10y', n: 'Treasury 10 anos', re: /^TVC:US10Y$/, y: '^TNX', tr: true, pb: true },
+  { k: 'ouro', n: 'Ouro', re: /^TVC:GOLD$/, y: 'GC=F', tr: true },
+  { k: 'spx', n: 'S&P 500', re: /^SP:SPX$/, y: '^GSPC' },
+  { k: 'ibov', n: 'Ibovespa', re: /^BMFBOVESPA:WIN1!$/, y: '^BVSP' },
+]);
+const NOME_ATIVO = Object.fromEntries(ATIVOS.map((a) => [a.k, a.n]));
+
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const nBr = (v, c = 2) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+const sinal = (v, c = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + nBr(Math.abs(v), c);
+const lista = (v) => (Array.isArray(v) ? v : []);
+const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+const horaSp = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+const diaSp = (ms) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+const mesAno = (ms) => new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', month: 'short', year: 'numeric' }).replace('.', '').replace(' de ', '/');
+
+/* ---------- conta pura (testada) ---------- */
+
+/** Eventos do calendário que pedem ação agora: snapshot antes (pre) ou conferência do resultado (pos). */
+export function candidatos(agenda, agora) {
+  const pre = [], pos = [];
+  for (const e of lista(agenda?.eventos)) {
+    if (!e || (e.imp | 0) < 1 || !PAISES_ALERTA.includes(e.p) || e.rotina || e.extra) continue;
+    const t = Date.parse(e.em);
+    if (!Number.isFinite(t)) continue;
+    if (t > agora && t - agora <= 8 * 60e3) pre.push(e);
+    else if (agora - t >= 3 * 60e3 && agora - t <= 45 * 60e3) pos.push(e);
+  }
+  return { pre, pos };
+}
+
+/** Evento bruto do TradingView → números (sem formatação). */
+export function eventoTV(r) {
+  if (!r) return null;
+  const unit = r.unit === '%' ? '%' : r.unit ? String(r.unit) : '';
+  return {
+    id: String(r.id ?? ''), p: String(r.country || '').toUpperCase(), orig: String(r.title || r.indicator || '').trim(),
+    em: r.date ? new Date(r.date).toISOString() : null, per: r.period || '',
+    atual: num(r.actual), proj: num(r.forecast), ant: num(r.previous), un: unit, escala: String(r.scale || ''),
+  };
+}
+
+/** Surpresa atual em desvios-padrão das surpresas anteriores do mesmo indicador. */
+export function estatSurpresa(hist, atual, proj) {
+  const s = atual != null && proj != null ? atual - proj : null;
+  const ant = lista(hist).filter((h) => h.atual != null && h.proj != null).map((h) => ({ em: h.em, s: h.atual - h.proj }));
+  const out = { surpresa: s, n: ant.length, desde: ant.length ? ant[0].em : null, z: null, maiorDesde: null, pequena: ant.length < 10 };
+  if (s == null || ant.length < 6) return out;
+  const media = 0; // surpresa esperada = 0 (consenso não viesado); desvio em torno de zero
+  const dp = Math.sqrt(ant.reduce((a, x) => a + (x.s - media) ** 2, 0) / ant.length);
+  if (!(dp > 0)) return out;
+  out.z = Math.round((s / dp) * 10) / 10;
+  // última vez com surpresa de tamanho igual ou maior (no mesmo sentido)
+  const maior = [...ant].reverse().find((x) => Math.sign(x.s) === Math.sign(s) && Math.abs(x.s) >= Math.abs(s));
+  out.maiorDesde = maior ? maior.em : 'nunca';
+  return out;
+}
+
+/** Reação entre o snapshot antes e as cotações agora. Só conta cotação com horário depois da divulgação. */
+export function reacaoAgora(pre, agoraItens, emMs) {
+  const out = [];
+  for (const a of ATIVOS) {
+    const p = pre?.[a.k], x = lista(agoraItens).find((i) => a.re.test(String(i?.s || '')));
+    const px = num(x?.px), t = Date.parse(x?.horarioPreco || x?.priceAt || '');
+    if (!p || !(p.px > 0) || !(px > 0) || !Number.isFinite(t) || t < emMs + 60e3) continue;
+    const v = a.pb ? (px - p.px) * 100 : (px / p.px - 1) * 100;
+    out.push({ k: a.k, n: a.n, v: Math.round(v * 100) / 100, pb: !!a.pb, hora: horaSp(t), min: Math.round((t - emMs) / 60e3) });
+  }
+  return out;
+}
+
+/** Snapshot das cotações (antes da divulgação). */
+export function snapshot(itens) {
+  const out = {};
+  for (const a of ATIVOS) {
+    const x = lista(itens).find((i) => a.re.test(String(i?.s || '')));
+    const px = num(x?.px);
+    if (px > 0) out[a.k] = { px, t: x.horarioPreco || x.priceAt || null };
+  }
+  return out;
+}
+
+/** Variação no dia de um evento numa série diária [[t(s), fechamento]]. Evento depois das 21h UTC conta no dia seguinte. */
+export function variacaoDia(serie, emMs, pb = false) {
+  if (!Array.isArray(serie) || serie.length < 2) return null;
+  const d = new Date(emMs);
+  const alvo = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + (d.getUTCHours() >= 21 ? 1 : 0))) / 1000;
+  const i = serie.findIndex((x) => x[0] >= alvo);
+  if (i < 1 || serie[i][0] - alvo > 4 * 86400) return null;
+  const a = serie[i - 1][1], b = serie[i][1];
+  if (!(a > 0) || !(b > 0)) return null;
+  return pb ? (b - a) * 100 : (b / a - 1) * 100;
+}
+
+/** Nas divulgações anteriores com surpresa no mesmo sentido (|z| ≥ 0,5), como fechou cada ativo no dia. */
+export function historicoCondicional(hist, est, series) {
+  if (est?.z == null || Math.abs(est.z) < 0.5) return null;
+  const dp = Math.abs(est.surpresa / est.z);
+  const mesmos = lista(hist).filter((h) => h.atual != null && h.proj != null && Math.sign(h.atual - h.proj) === Math.sign(est.surpresa) && Math.abs(h.atual - h.proj) >= 0.5 * dp);
+  const out = { n: mesmos.length, ativos: [] };
+  for (const a of ATIVOS) {
+    const vs = mesmos.map((h) => variacaoDia(series?.[a.k], Date.parse(h.em), a.pb)).filter((v) => v != null && Number.isFinite(v));
+    if (vs.length < 3) continue;
+    const ord = [...vs].sort((x, y) => x - y), m = ord.length >> 1;
+    const mediana = ord.length % 2 ? ord[m] : (ord[m - 1] + ord[m]) / 2;
+    out.ativos.push({ k: a.k, n: a.n, amostra: vs.length, sobe: vs.filter((v) => v > 0).length, mediana: Math.round(mediana * 100) / 100, pb: !!a.pb });
+  }
+  return out.ativos.length ? out : null;
+}
+
+/** Placar: confere a direção da leitura com a variação do dia. */
+export function conferirDirecao(direcao, d1) {
+  if (!direcao || !['sobe', 'cai'].includes(direcao.sentido) || !Number.isFinite(d1)) return null;
+  if (Math.abs(d1) < 0.05) return { d1, acerto: null, nota: 'variação menor que 0,05%: não conta' };
+  return { d1: Math.round(d1 * 100) / 100, acerto: direcao.sentido === 'sobe' ? d1 > 0 : d1 < 0 };
+}
+export function somarPlacar(placar, conselheiro, orig, acerto) {
+  const P = placar && typeof placar === 'object' ? placar : {};
+  const c = (P[conselheiro] ||= { n: 0, acertos: 0, desde: new Date().toISOString().slice(0, 10), porEvento: {} });
+  if (acerto == null) return P;
+  c.n++; if (acerto) c.acertos++;
+  const e = (c.porEvento[orig] ||= { n: 0, acertos: 0 });
+  e.n++; if (acerto) e.acertos++;
+  return P;
+}
+/** Memória curta: as últimas 3 leituras do mesmo indicador, com o que aconteceu. */
+export function memoria(listaRegs, orig) {
+  return lista(listaRegs).filter((r) => r.orig === orig && r.leitura?.direcao).slice(0, 3)
+    .map((r) => ({ em: r.em.slice(0, 10), surpresa_z: r.est?.z ?? null, direcao: r.leitura.direcao, resultado: r.resultado ? (r.resultado.acerto == null ? 'neutro' : r.resultado.acerto ? 'acertou' : 'errou') : 'pendente' }));
+}
+
+/** Números que o texto da IA pode citar (para conferência). */
+export function numerosPermitidos(reg) {
+  const S = new Set();
+  const add = (v) => { if (Number.isFinite(v)) { S.add(Math.round(Math.abs(v) * 100) / 100); S.add(Math.round(Math.abs(v) * 10) / 10); S.add(Math.round(Math.abs(v))); } };
+  [reg.atual, reg.proj, reg.ant, reg.est?.surpresa, reg.est?.z, reg.est?.n].forEach(add);
+  lista(reg.reacao).forEach((x) => add(x.v));
+  lista(reg.hist?.ativos).forEach((x) => { add(x.mediana); add(x.amostra); add(x.sobe); });
+  return [...S];
+}
+
+/** Valor com unidade, como no calendário. */
+export function fmtValor(v, un, escala) {
+  if (v == null) return '—';
+  const c = Math.abs(v) >= 100 || Number.isInteger(v) ? (Number.isInteger(v) ? 0 : 1) : 2;
+  return nBr(v, c) + (escala || '') + (un ? (un === '%' ? '%' : ' ' + un) : '');
+}
+
+/** Mensagem do Telegram (HTML). */
+export function montarAlerta(reg, agora = Date.now()) {
+  const L = [];
+  const em = Date.parse(reg.em);
+  L.push(`${BANDEIRA[reg.p] || '🌐'} <b>Saiu o dado: ${esc(reg.t)}</b>${reg.per ? ' (' + esc(reg.per) + ')' : ''} · ${esc(NOME_PAIS[reg.p] || reg.p)} · ${esc(horaSp(em))}`);
+  const v = (x) => fmtValor(x, reg.un, reg.escala);
+  L.push(`Esperado: <code>${v(reg.proj)}</code> · Veio: <code>${v(reg.atual)}</code> · Anterior: <code>${v(reg.ant)}</code>`);
+  const e = reg.est || {};
+  if (e.surpresa != null) {
+    const tam = e.z != null ? ` (${nBr(Math.abs(e.z), 1)} desvio${Math.abs(e.z) >= 1.95 ? 's' : ''} ${e.z >= 0 ? 'acima' : 'abaixo'} do esperado)` : '';
+    const desde = e.maiorDesde === 'nunca' ? `; a maior nesse sentido em ${e.n} divulgações desde ${mesAno(Date.parse(e.desde))}` : e.maiorDesde ? `; maior nesse sentido desde ${mesAno(Date.parse(e.maiorDesde))}` : '';
+    L.push(`Surpresa: <code>${sinal(e.surpresa, Number.isInteger(e.surpresa) || Math.abs(e.surpresa) >= 100 ? 0 : 2)}${reg.un === '%' ? ' p.p.' : reg.escala ? reg.escala : ''}</code>${tam}${desde}`);
+    if (e.z == null) L.push(`<i>Sem amostra suficiente para medir o tamanho da surpresa (${e.n} divulgações com consenso).</i>`);
+  } else L.push('<i>Sem consenso publicado: comparação só com o anterior.</i>');
+  if (lista(reg.reacao).length) {
+    L.push('', '<b>Reação agora</b> (antes × depois da divulgação)');
+    L.push(reg.reacao.map((x) => `${esc(x.n)} <code>${x.pb ? sinal(x.v, 1) + ' pb' : sinal(x.v) + '%'}</code>`).join(' · ') + ` <i>(cotações até ${esc(reg.reacao[0].hora)})</i>`);
+  }
+  if (reg.hist?.ativos?.length) {
+    L.push('', `<b>Histórico</b>: nas ${reg.hist.n} vezes em que veio ${e.surpresa > 0 ? 'acima' : 'abaixo'} do esperado (desde ${esc(mesAno(Date.parse(e.desde)))}), no dia:`);
+    for (const a of reg.hist.ativos.slice(0, 5)) L.push(`• ${esc(a.n)}: subiu em ${a.sobe} de ${a.amostra} · mediana <code>${a.pb ? sinal(a.mediana, 1) + ' pb' : sinal(a.mediana) + '%'}</code>`);
+    L.push(reg.hist.n < 10 ? '<i>Amostra pequena: frequência passada, não garantia.</i>' : '<i>Frequência passada, não garantia.</i>');
+  }
+  const le = reg.leitura;
+  if (le?.texto) {
+    L.push('', `🧠 <b>Leitura do Schwartz</b> <i>(gerada por IA a partir dos números acima)</i>`, esc(le.texto));
+    if (le.confirma) L.push(`✅ <b>Confirma:</b> ${esc(le.confirma)}`);
+    if (le.invalida) L.push(`❌ <b>Invalida:</b> ${esc(le.invalida)}`);
+    if (le.risco) L.push(`⚠️ <b>Munger (o que pode dar errado):</b> ${esc(le.risco)}`);
+  }
+  L.push('', `<i>Calendário: TradingView. Reação: cotações do TradingView; histórico diário: Yahoo. Montado pelo código às ${esc(horaSp(agora))}. Informativo, sem recomendação.</i>`);
+  return L.join('\n');
+}
+
+/* ---------- efeitos (KV, rede) ---------- */
+const UA = { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json', Origin: 'https://www.tradingview.com', Referer: 'https://www.tradingview.com/' };
+async function calendario(f, de, ate, pais) {
+  const u = `https://economic-calendar.tradingview.com/events?from=${encodeURIComponent(new Date(de).toISOString())}&to=${encodeURIComponent(new Date(ate).toISOString())}&countries=${pais}`;
+  const r = await f(u, { headers: UA, signal: AbortSignal.timeout(12e3) });
+  if (!r.ok) throw new Error('calendário ' + r.status);
+  const j = await r.json();
+  return lista(j?.result ?? j);
+}
+/** Divulgações anteriores do mesmo indicador (até 5 anos), cache de 20 dias no KV. */
+async function historicoEvento(env, f, ev) {
+  const chave = KV_HIST + ev.p + '|' + ev.orig;
+  const c = await env.NEWS_CACHE.get(chave, 'json').catch(() => null);
+  if (c && Date.now() - c.em < 20 * 86400e3) return c.itens;
+  const itens = [];
+  const fim = Date.parse(ev.em) - 3600e3;
+  for (let a = 0; a < 5; a++) {
+    const ate = fim - a * 365 * 86400e3, de = ate - 365 * 86400e3;
+    try {
+      for (const r of await calendario(f, de, ate, ev.p)) {
+        const x = eventoTV(r);
+        if (x && x.orig === ev.orig && x.atual != null) itens.push({ em: x.em, atual: x.atual, proj: x.proj });
+      }
+    } catch { break; }
+  }
+  itens.sort((x, y) => x.em.localeCompare(y.em));
+  const uniq = [...new Map(itens.map((x) => [x.em, x])).values()];
+  await env.NEWS_CACHE.put(chave, JSON.stringify({ em: Date.now(), itens: uniq }), { expirationTtl: 40 * 86400 }).catch(() => {});
+  return uniq;
+}
+/** Série diária de 5 anos do Yahoo, compacta, cache de 1 dia. */
+async function serieDiaria(env, f, y) {
+  const chave = KV_SERIE + y;
+  const c = await env.NEWS_CACHE.get(chave, 'json').catch(() => null);
+  if (c && Date.now() - c.em < 86400e3) return c.s;
+  for (const host of ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']) {
+    try {
+      const r = await f(`https://${host}/v8/finance/chart/${encodeURIComponent(y)}?range=5y&interval=1d`, { headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' }, signal: AbortSignal.timeout(9000) });
+      if (!r.ok) continue;
+      const j = await r.json(), res = j?.chart?.result?.[0];
+      const ts = lista(res?.timestamp), cl = lista(res?.indicators?.quote?.[0]?.close);
+      const s = ts.map((t, i) => [t, cl[i]]).filter((x) => x[1] > 0).map(([t, v]) => [t, Math.round(v * 1e4) / 1e4]);
+      if (s.length > 100) { await env.NEWS_CACHE.put(chave, JSON.stringify({ em: Date.now(), s }), { expirationTtl: 3 * 86400 }).catch(() => {}); return s; }
+    } catch { /* tenta o outro host */ }
+  }
+  return c?.s || null;
+}
+async function enviarTelegram(token, chatId, html, f) {
+  const r = await f(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId, text: html.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true }),
+    signal: AbortSignal.timeout(12e3),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.description || 'Telegram ' + r.status);
+  return j.result?.message_id || null;
+}
+const itensMercado = (m) => lista(m?.mercados?.grupos).flatMap((g) => lista(g?.itens));
+
+/** Leitura do Schwartz (e, em evento grande, a linha do Munger) pelo Worker do Conselho. Falha → null. */
+async function leituraConselho(env, reg, memo) {
+  const c = env.CONSELHO;
+  if (!c || typeof c.leituraMacro !== 'function') return null;
+  const payload = {
+    evento: { pais: NOME_PAIS[reg.p] || reg.p, titulo: reg.t, titulo_original: reg.orig, periodo: reg.per, hora_brasilia: horaSp(Date.parse(reg.em)) },
+    numeros: { veio: reg.atual, esperado: reg.proj, anterior: reg.ant, unidade: reg.un, escala: reg.escala },
+    surpresa: reg.est ? { valor: reg.est.surpresa, desvios: reg.est.z, amostra: reg.est.n, amostra_pequena: reg.est.pequena } : null,
+    reacao_agora: reg.reacao, historico_mesmo_sentido: reg.hist, memoria_do_conselheiro: memo,
+    ativos_validos_para_direcao: ATIVOS.map((a) => a.k), evento_grande: reg.grande,
+  };
+  try {
+    const r = await Promise.race([c.leituraMacro(payload, numerosPermitidos(reg)), new Promise((ok) => setTimeout(() => ok(null), 25e3))]);
+    return r && r.texto ? r : null;
+  } catch { return null; }
+}
+const GRANDE = /nonfarm|payroll|\bCPI\b|consumer price|interest rate|fed |fomc|copom|selic|gdp|ipca|pce/i;
+
+/** Rodada do cron (a cada 2 min). Retorna o que fez (para testes). */
+export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
+  if (!env?.NEWS_CACHE || typeof buscarLocal !== 'function') return [];
+  const agenda = await env.NEWS_CACHE.get('diario:agenda:v1:0', 'json').catch(() => null);
+  const { pre, pos } = candidatos(agenda, ms);
+  const feitos = [];
+  if (!pre.length && !pos.length) return feitos;
+  let mercado = null;
+  const merc = async () => (mercado ||= await buscarLocal('/v1/mercado').then((r) => r.json()).catch(() => null));
+  for (const e of pre) {
+    const k = KV_PRE + e.id;
+    if (await env.NEWS_CACHE.get(k).catch(() => null)) continue;
+    const snap = snapshot(itensMercado(await merc()));
+    if (Object.keys(snap).length) await env.NEWS_CACHE.put(k, JSON.stringify({ em: ms, snap }), { expirationTtl: 86400 }).catch(() => {});
+    feitos.push({ id: e.id, status: 'snapshot' });
+  }
+  for (const e of pos) {
+    const lock = KV_ENV + e.id;
+    if (await env.NEWS_CACHE.get(lock).catch(() => null)) continue;
+    const t = Date.parse(e.em);
+    let ev = null;
+    try { ev = (await calendario(f, t - 3600e3, t + 3600e3, e.p)).map(eventoTV).find((x) => x && (x.id === String(e.id) || (x.orig === e.orig && x.em === e.em))); } catch { /* tenta na próxima rodada */ }
+    if (!ev || ev.atual == null) { feitos.push({ id: e.id, status: 'sem_resultado' }); continue; }
+    await env.NEWS_CACHE.put(lock, JSON.stringify({ em: ms, fase: 'montando' }), { expirationTtl: 30 * 86400 }).catch(() => {});
+    const hist = await historicoEvento(env, f, ev).catch(() => []);
+    const est = estatSurpresa(hist, ev.atual, ev.proj);
+    const preSnap = (await env.NEWS_CACHE.get(KV_PRE + e.id, 'json').catch(() => null))?.snap;
+    const reacao = preSnap ? reacaoAgora(preSnap, itensMercado(await merc()), t) : [];
+    let histC = null;
+    if (est.z != null && Math.abs(est.z) >= 0.5) {
+      const series = {};
+      await Promise.all(ATIVOS.map(async (a) => { series[a.k] = await serieDiaria(env, f, a.y).catch(() => null); }));
+      histC = historicoCondicional(hist, est, series);
+    }
+    const reg = { id: String(e.id), p: ev.p, t: e.t || ev.orig, orig: ev.orig, em: ev.em || e.em, per: ev.per, atual: ev.atual, proj: ev.proj, ant: ev.ant, un: ev.un, escala: ev.escala, est, reacao, hist: histC, grande: GRANDE.test(ev.orig), votos: { up: 0, down: 0 } };
+    const regs = lista(await env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null));
+    reg.leitura = await leituraConselho(env, reg, memoria(regs, reg.orig));
+    const token = String(env.TELEGRAM_BOT_TOKEN || '').trim(), chatId = String(env.TELEGRAM_CHAT_ID || '').trim();
+    let enviado = false;
+    if (token && chatId) {
+      try { await enviarTelegram(token, chatId, montarAlerta(reg, ms), f); enviado = true; } catch (err) { reg.erroEnvio = String(err?.message || err).slice(0, 100); }
+    }
+    await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify([reg, ...regs.filter((r) => r.id !== reg.id)].slice(0, MAX_LISTA))).catch(() => {});
+    await env.NEWS_CACHE.put(lock, JSON.stringify({ em: ms, enviado }), { expirationTtl: 30 * 86400 }).catch(() => {});
+    feitos.push({ id: e.id, status: enviado ? 'enviado' : 'registrado' });
+  }
+  return feitos;
+}
+
+/** Depois do fechamento (cron, 19h–19h10 de Brasília, dias úteis): confere as direções do dia e soma o placar. */
+export async function cronPlacar(ms, env, buscarLocal) {
+  if (!env?.NEWS_CACHE || typeof buscarLocal !== 'function') return null;
+  const regs = lista(await env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null));
+  const hoje = diaSp(ms);
+  const abertos = regs.filter((r) => !r.resultado && r.leitura?.direcao && diaSp(Date.parse(r.em)) === hoje);
+  if (!abertos.length) return { conferidos: 0 };
+  const itens = itensMercado(await buscarLocal('/v1/mercado').then((r) => r.json()).catch(() => null));
+  let placar = await env.NEWS_CACHE.get(KV_PLACAR, 'json').catch(() => null) || {};
+  let n = 0;
+  for (const r of abertos) {
+    const a = ATIVOS.find((x) => x.k === r.leitura.direcao.ativo);
+    const x = a && itens.find((i) => a.re.test(String(i?.s || '')));
+    const d1 = num(x?.d1);
+    const res = conferirDirecao(r.leitura.direcao, d1);
+    if (!res) continue;
+    r.resultado = { ...res, em: new Date(ms).toISOString() };
+    placar = somarPlacar(placar, 'schwartz', r.orig, res.acerto);
+    n++;
+  }
+  await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify(regs)).catch(() => {});
+  await env.NEWS_CACHE.put(KV_PLACAR, JSON.stringify(placar)).catch(() => {});
+  return { conferidos: n };
+}
+export const placarDevido = (ms) => { const d = new Date(ms); const w = d.getUTCDay(); const m = d.getUTCHours() * 60 + d.getUTCMinutes(); return w >= 1 && w <= 5 && m >= 1320 && m <= 1330; };
+
+/** Rotas públicas: GET /v1/dados-saiu (lista + placar) e POST /v1/dados-saiu/voto {id, v: 1 | -1}. */
+export async function rotaDadosSaiu(request, env, cors) {
+  const u = new URL(request.url);
+  const h = { 'Content-Type': 'application/json', ...cors };
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...h, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'content-type' } });
+  if (u.pathname === '/v1/dados-saiu/voto') {
+    if (request.method !== 'POST') return new Response(JSON.stringify({ erro: 'metodo' }), { status: 405, headers: h });
+    const ip = request.headers.get('CF-Connecting-IP') || 'x';
+    if (env.REPLAY_LIMIT) { const { success } = await env.REPLAY_LIMIT.limit({ key: 'voto:' + ip }).catch(() => ({ success: true })); if (!success) return new Response(JSON.stringify({ erro: 'limite' }), { status: 429, headers: h }); }
+    const b = await request.json().catch(() => ({}));
+    const id = String(b?.id || '').slice(0, 40), v = b?.v === 1 ? 1 : b?.v === -1 ? -1 : 0;
+    if (!id || !v) return new Response(JSON.stringify({ erro: 'dados' }), { status: 400, headers: h });
+    const regs = lista(await env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null));
+    const r = regs.find((x) => x.id === id);
+    if (!r) return new Response(JSON.stringify({ erro: 'nao_encontrado' }), { status: 404, headers: h });
+    r.votos ||= { up: 0, down: 0 };
+    if (v > 0) r.votos.up++; else r.votos.down++;
+    await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify(regs)).catch(() => {});
+    return new Response(JSON.stringify({ ok: true, votos: r.votos }), { headers: { ...h, 'Cache-Control': 'no-store' } });
+  }
+  const [regs, placar] = await Promise.all([env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null), env.NEWS_CACHE.get(KV_PLACAR, 'json').catch(() => null)]);
+  return new Response(JSON.stringify({ versao: 1316, itens: lista(regs).slice(0, 40), placar: placar || {} }), { headers: { ...h, 'Cache-Control': 'public, max-age=60' } });
+}

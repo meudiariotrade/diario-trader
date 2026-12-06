@@ -665,7 +665,7 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       if (head.nextElementSibling !== bar) head.after(bar);
       if (bar.nextElementSibling !== hostExtra) bar.after(hostExtra);
 
-      const agAbas = [['econ', '📅 Econômica'], ['balancos', '📊 Balanços B3'], ['venc', '📆 Vencimentos B3']];
+      const agAbas = [['econ', '📅 Econômica'], ['dados', '🧠 Saiu o dado'], ['balancos', '📊 Balanços B3'], ['venc', '📆 Vencimentos B3']];
       const bHtml = `<div class="mtv-modos" role="tablist" aria-label="Seções da Agenda">${agAbas.map(([id, rot]) => `<button type="button" role="tab" aria-selected="${st.agModo === id}" class="${st.agModo === id ? 'on' : ''}" data-mtv-ag="${id}">${rot}</button>`).join('')}</div>`;
       if (bar.dataset.h !== bHtml) { bar.dataset.h = bHtml; bar.innerHTML = bHtml; }
 
@@ -712,6 +712,13 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
           hostExtra.innerHTML = radarCartHtml + htmlBal;
           try { if (typeof balCarrega === 'function') balCarrega(); } catch {}
         }
+      } else if (st.agModo === 'dados') {
+        // v1316: alertas "Saiu o dado" (Worker /v1/dados-saiu) com a leitura do Schwartz e o placar
+        hostExtra.hidden = false;
+        const DS = root.DiarioDadosSaiu;
+        const dHtml = DS ? DS.html() : '<div class="card"><p class="sm mut">Módulo de dados indisponível.</p></div>';
+        if (hostExtra.dataset.h !== dHtml) { hostExtra.dataset.h = dHtml; hostExtra.innerHTML = dHtml; }
+        if (DS) DS.carregar(false);
       } else if (st.agModo === 'venc') {
         hostExtra.hidden = false;
         const vHtml = blocoVencimentosB3();
@@ -1050,6 +1057,8 @@ ${alertasHtml}
     }
   });
 
+  // v1316: repinta a sub-aba quando os dados que saíram chegam (uma vez por pedido, sem timer)
+  root.addEventListener?.('diario:dados-saiu', () => { if (st.agModo === 'dados') pinta(); });
   doc.addEventListener('click', e => {
     const delc = e.target.closest?.('[data-mtv-delc]');
     if (delc) {
@@ -1134,7 +1143,7 @@ ${alertasHtml}
     if (irag) {
       e.preventDefault();
       const m = irag.dataset.mtvIrAg;
-      if (['econ', 'balancos', 'venc'].includes(m)) st.agModo = m;
+      if (['econ', 'dados', 'balancos', 'venc'].includes(m)) st.agModo = m;
       try {
         if (typeof MKT !== 'undefined') MKT.tab = 'ag';
         if (typeof irPara === 'function') irPara('mercado');

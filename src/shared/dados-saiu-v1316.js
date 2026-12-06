@@ -1,0 +1,104 @@
+/* v1316 — Mercado › Agenda › "Saiu o dado": os mesmos alertas que vão para o Telegram, com o placar do Schwartz.
+ * Fonte: Worker público /v1/dados-saiu (KV da Cloudflare; sem Supabase). Um pedido ao abrir a sub-aba (cache de
+ * 2 min no aparelho); 👍/👎 manda um POST e atualiza só o contador. Sem timers. */
+;(function (w) {
+'use strict';
+const BASE = 'https://diario-trader.lucianosilva43567.workers.dev';
+const TTL = 120e3;
+const BAND = { US: '🇺🇸', BR: '🇧🇷', EU: '🇪🇺', DE: '🇩🇪', CN: '🇨🇳', GB: '🇬🇧', JP: '🇯🇵' };
+const NOME = { dolar: 'Dólar', dxy: 'DXY', us10y: 'Treasury 10 anos', ouro: 'Ouro', spx: 'S&P 500', ibov: 'Ibovespa' };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (v, c = 2) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+const sinal = (v, c = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), c);
+const hora = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+function val(v, r) {
+  if (v == null) return '—';
+  const c = Number.isInteger(v) ? 0 : Math.abs(v) >= 100 ? 1 : 2;
+  return nf(v, c) + (r.escala || '') + (r.un ? (r.un === '%' ? '%' : ' ' + r.un) : '');
+}
+
+let estado = { dados: null, em: 0, carregando: false, erro: '', votados: {} };
+try { estado.votados = JSON.parse(w.localStorage?.getItem('diario-dados-saiu-votos') || '{}') || {}; } catch (e) { /* sem armazenamento */ }
+
+/** Placar do conselheiro: acertos/total com amostra e início. */
+function placarHtml(p) {
+  const s = p?.schwartz;
+  if (!s || !s.n) return '<p class="ds-placar"><b>Placar do Schwartz:</b> ainda sem leituras conferidas. Cada leitura traz uma direção para o fechamento do dia, conferida pelo código às 19h.</p>';
+  const pct = Math.round((s.acertos / s.n) * 100);
+  const por = Object.entries(s.porEvento || {}).sort((a, b) => b[1].n - a[1].n).slice(0, 4)
+    .map(([k, v]) => `${esc(k)} <span class="ds-num">${v.acertos}/${v.n}</span>`).join(' · ');
+  return `<p class="ds-placar"><b>Placar do Schwartz:</b> acertou <span class="ds-num">${s.acertos} de ${s.n}</span> direções (<span class="ds-num">${pct}%</span>) desde ${esc(String(s.desde || '').split('-').reverse().join('/'))}${s.n < 20 ? ' · <i>amostra pequena</i>' : ''}${por ? `<br><span class="mut">Por dado: ${por}</span>` : ''}</p>`;
+}
+
+function itemHtml(r) {
+  const e = r.est || {};
+  const surp = e.surpresa != null ? `Surpresa <span class="ds-num">${sinal(e.surpresa, Number.isInteger(e.surpresa) || Math.abs(e.surpresa) >= 100 ? 0 : 2)}${r.un === '%' ? ' p.p.' : esc(r.escala || '')}</span>${e.z != null ? ` (<span class="ds-num">${nf(Math.abs(e.z), 1)}</span> desvio${Math.abs(e.z) >= 1.95 ? 's' : ''} ${e.z >= 0 ? 'acima' : 'abaixo'}; ${e.n} divulgações)` : ` · <i>amostra insuficiente (${e.n})</i>`}` : '<i>sem consenso publicado</i>';
+  const reac = (r.reacao || []).map((x) => `${esc(x.n)} <span class="ds-num">${x.pb ? sinal(x.v, 1) + ' pb' : sinal(x.v) + '%'}</span>`).join(' · ');
+  const hist = (r.hist?.ativos || []).slice(0, 3).map((a) => `${esc(a.n)}: subiu ${a.sobe}/${a.amostra}, mediana <span class="ds-num">${a.pb ? sinal(a.mediana, 1) + ' pb' : sinal(a.mediana) + '%'}</span>`).join(' · ');
+  const le = r.leitura;
+  const res = r.resultado ? (r.resultado.acerto == null ? 'neutro (variação desprezível)' : r.resultado.acerto ? '✅ acertou' : '❌ errou') + ` · ${esc(NOME[le?.direcao?.ativo] || '')} <span class="ds-num">${sinal(r.resultado.d1)}%</span> no dia` : le?.direcao ? 'confere às 19h' : '';
+  const votado = estado.votados[r.id];
+  return `<article class="ds-item" aria-label="${esc(r.t)}">
+  <header class="ds-hd"><span class="ds-pais" aria-hidden="true">${BAND[r.p] || '🌐'}</span><b>${esc(r.t)}</b>${r.per ? ` <span class="mut">(${esc(r.per)})</span>` : ''}<time class="mut ds-num">${esc(hora(r.em))}</time></header>
+  <div class="ds-nums" role="group" aria-label="Esperado, veio e anterior">
+    <div><small>Esperado</small><b class="ds-num">${esc(val(r.proj, r))}</b></div>
+    <div><small>Veio</small><b class="ds-num">${esc(val(r.atual, r))}</b></div>
+    <div><small>Anterior</small><b class="ds-num">${esc(val(r.ant, r))}</b></div>
+  </div>
+  <p class="ds-l">${surp}</p>
+  ${reac ? `<p class="ds-l"><b>Reação</b> (antes × depois): ${reac}</p>` : ''}
+  ${hist ? `<p class="ds-l"><b>Histórico</b> (${r.hist.n} vezes no mesmo sentido): ${hist}${r.hist.n < 10 ? ' · <i>amostra pequena, não é garantia</i>' : ''}</p>` : ''}
+  ${le?.texto ? `<div class="ds-ia"><p class="ds-ia-h">🧠 Schwartz <span class="ds-tag">gerado por IA</span></p><p>${esc(le.texto)}</p>${le.confirma ? `<p><b>Confirma:</b> ${esc(le.confirma)}</p>` : ''}${le.invalida ? `<p><b>Invalida:</b> ${esc(le.invalida)}</p>` : ''}${le.risco ? `<p><b>Munger:</b> ${esc(le.risco)}</p>` : ''}${le.direcao ? `<p class="mut">Direção para o dia: ${esc(NOME[le.direcao.ativo] || le.direcao.ativo)} ${le.direcao.sentido === 'sobe' ? 'sobe' : 'cai'}${res ? ' · ' + res : ''}</p>` : ''}
+    <div class="ds-voto" role="group" aria-label="Esta leitura ajudou?"><span class="mut">Ajudou?</span>
+      <button type="button" class="ds-vb" data-ds-voto="${esc(r.id)}|1" aria-pressed="${votado === 1}" ${votado ? 'disabled' : ''} aria-label="Ajudou">👍 Sim <span class="ds-num">${r.votos?.up || 0}</span></button>
+      <button type="button" class="ds-vb" data-ds-voto="${esc(r.id)}|-1" aria-pressed="${votado === -1}" ${votado ? 'disabled' : ''} aria-label="Não ajudou">👎 Não <span class="ds-num">${r.votos?.down || 0}</span></button>
+    </div></div>` : ''}
+</article>`;
+}
+
+/** HTML da sub-aba. */
+function html(d = estado.dados) {
+  if (!d) return `<section class="ds1316" aria-busy="${estado.carregando}"><p class="mut">${estado.erro ? esc(estado.erro) : 'Carregando os dados que saíram…'}</p></section>`;
+  const itens = (d.itens || []).slice(0, 20);
+  return `<section class="ds1316" aria-label="Saiu o dado">
+  <h3 class="ds-t">Saiu o dado</h3>
+  <p class="mut ds-sub">Indicadores de alta importância (EUA, Brasil, Zona do Euro, Alemanha, China, Reino Unido e Japão). Os números são do código; a leitura é do Schwartz (IA). O mesmo alerta vai para o Telegram.</p>
+  ${placarHtml(d.placar)}
+  ${itens.length ? itens.map(itemHtml).join('') : '<p class="mut">Nenhum dado divulgado desde que o alerta foi ligado. O próximo de alta importância aparece aqui alguns minutos depois de sair.</p>'}
+</section>`;
+}
+
+function carregar(forcar = false, f = w.fetch) {
+  if (estado.carregando || (!forcar && estado.dados && Date.now() - estado.em < TTL)) return Promise.resolve(estado.dados);
+  estado.carregando = true;
+  return f(BASE + '/v1/dados-saiu', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+    .then((j) => { estado.dados = j; estado.em = Date.now(); estado.erro = ''; })
+    .catch(() => { estado.erro = 'Não foi possível carregar agora. Toque em Agenda de novo para tentar.'; })
+    .finally(() => { estado.carregando = false; try { w.dispatchEvent(new CustomEvent('diario:dados-saiu')); } catch (e) { /* sem DOM */ } });
+}
+
+function votar(id, v, f = w.fetch) {
+  if (estado.votados[id]) return Promise.resolve(false);
+  estado.votados[id] = v;
+  try { w.localStorage?.setItem('diario-dados-saiu-votos', JSON.stringify(estado.votados)); } catch (e) { /* cheio */ }
+  const it = (estado.dados?.itens || []).find((x) => x.id === id);
+  if (it) { it.votos ||= { up: 0, down: 0 }; if (v > 0) it.votos.up++; else it.votos.down++; }
+  return f(BASE + '/v1/dados-saiu/voto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, v }) }).then((r) => r.ok).catch(() => false);
+}
+
+if (w.document) {
+  w.document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-ds-voto]');
+    if (!b) return;
+    e.preventDefault();
+    const [id, v] = String(b.dataset.dsVoto).split('|');
+    votar(id, Number(v));
+    const art = b.closest('.ds-voto');
+    if (art) art.querySelectorAll('button').forEach((x) => { x.disabled = true; if (x === b) { x.setAttribute('aria-pressed', 'true'); const n = x.querySelector('.ds-num'); if (n) n.textContent = String(Number(n.textContent || 0) + 1); } });
+  });
+}
+
+const api = { versao: 1316, html, carregar, votar, placarHtml, itemHtml, _estado: () => estado };
+if (typeof module === 'object' && module.exports) module.exports = api;
+w.DiarioDadosSaiu = api;
+})(typeof window !== 'undefined' ? window : globalThis);
