@@ -9955,9 +9955,9 @@ html body #dt815-ctx>*{flex-shrink:0!important;white-space:nowrap!important}
 html[data-v427-tema=claro] .ext1329-tab{background:#fff;border-color:#CBD5E1;color:#0F172A}
 html[data-v427-tema=claro] .ext1329-tab.on{background:#ECFEFF;border-color:#0891B2}
 html[data-v427-tema=claro] .ext1329-kpis>div{background:#0F172A;color:#F8FAFC}
-@media (max-width:640px){
- html body #app nav.m403-primary-tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none!important;-webkit-overflow-scrolling:touch!important;gap:4px!important}
- html body #app nav.m403-primary-tabs::-webkit-scrollbar{display:none}
- html body #app nav.m403-primary-tabs>button{flex:0 0 auto!important;white-space:nowrap!important}
+@media (max-width:900px){
+ html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none!important;-webkit-overflow-scrolling:touch!important;gap:4px!important}
+ html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs::-webkit-scrollbar{display:none}
+ html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button{flex:0 0 auto!important;min-width:max-content!important;width:auto!important;padding-inline:10px!important;white-space:nowrap!important}
 }
 

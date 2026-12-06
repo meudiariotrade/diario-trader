@@ -8,7 +8,7 @@
   'use strict';
   if (!d || w.DiarioExtremos) return;
 
-  const API = 'https://diario-trader.diariodetraderoficial.workers.dev';
+  const API = 'https://diario-trader.lucianosilva43567.workers.dev';
   const LS_KEY = 'diario-extremos-cache-v1329';
   const CACHE_MS = 15 * 60e3;
   const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos' };
@@ -40,7 +40,7 @@
     ST.loading = true; ST.erro = '';
     repinta();
     try {
-      const r = await fetch(API + '/v1/extremos', { credentials: 'omit', signal: AbortSignal.timeout(15000) });
+      const r = await fetch(API + '/v1/extremos', { credentials: 'omit', signal: AbortSignal.timeout(20000) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       if (!Array.isArray(j?.indices) || !j.indices.length) throw new Error('Série histórica vazia');

@@ -34131,7 +34131,7 @@ try {
         posTg1324.textContent = "Enviando…";
         const sendFn = typeof window.DiarioTelegramEvento === "function"
           ? () => window.DiarioTelegramEvento({ id: `dt-fech-${pack.dia}-${Date.now()}`, tipo: "fechamento_daytrade", payload: pack, forcar: true })
-          : () => fetch("https://diario-trader.diariodetraderoficial.workers.dev/v1/telegram/evento", {
+          : () => fetch("https://diario-trader.lucianosilva43567.workers.dev/v1/telegram/evento", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ id: `dt-fech-${pack.dia}-${Date.now()}`, tipo: "fechamento_daytrade", payload: pack, forcar: true }),
