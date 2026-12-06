@@ -6239,7 +6239,7 @@ html.aurora h2 {
   margin-top: 4px;
   font-size: 12px;
   background: var(--ac);
-  color: #ffffff;
+  color: #1b1204;
   border-radius: 999px;
   padding: 4px 8px;
 }

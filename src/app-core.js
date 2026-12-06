@@ -6451,7 +6451,7 @@ html.aurora h2 {
   margin-top: 4px;
   font-size: 12px;
   background: var(--ac);
-  color: #ffffff;
+  color: #1b1204;
   border-radius: 999px;
   padding: 4px 8px;
 }
@@ -51467,6 +51467,7 @@ function opgHtml() {
 <div class="hub2" style="margin:8px 0 6px">${e.map((b) => `<button class="${b.ativo === t ? "on" : ""}" data-opga="${esc(b.ativo)}">${esc(b.ativo)}</button>`).join("")}</div>
 <div class="hub2" style="margin:0 0 8px">${o.map((b) => `<button class="${b === s ? "on" : ""}" data-opgm="${b}">vence ${esc(fmtD(opgVenc(a, b)).slice(0, 5))}</button>`).join("")}</div>
 <div class="kv">${KV("Ativo", opN(r))}${KV("Vol. implícita (ATM)", p ? Math.round(p * 100) + "%" : "–")}${KV("IV Rank", u.rank != null ? Math.round(u.rank * 100) + "%" : "coletando", u.rank != null ? (u.rank > 0.7 ? "r" : u.rank < 0.3 ? "g" : "") : "", u.rank != null ? (u.rank > 0.7 ? "vol cara: favorece vender" : u.rank < 0.3 ? "vol barata: favorece comprar" : "vol na média") + " · " + u.n + " dias" : u.n + " de 20 dias de histórico")}${KV("Vence em", s ? opDias(loc().slice(0, 10), opgVenc(a, s)) + " dias" : "–")}</div>
+${window.DiarioVolOpc?.slot?.(t, p) || ""}
 ${opgSorriso(n, r)}
 <div style="overflow-x:auto;margin-top:8px"><table class="opgt"><tr><th>Call</th><th>Strike</th><th>Put</th></tr>${d
     .map(
@@ -51653,9 +51654,11 @@ function gxCalc(e) {
       }
       return C;
     },
-    g = {};
+    g = {},
+    gk = {};
   i.forEach((A) => {
     const C = +A.k.toFixed(2);
+    gk[C] = (gk[C] || 0) + (A.t === "C" ? 1 : -1) * A.oi * OPM.gregas(t, A.k, A.T, o, A.iv, A.t).g * t * t * 0.01;
     (g[C] ?? (g[C] = { c: 0, p: 0 }), (g[C][A.t === "C" ? "c" : "p"] += A.oi));
   });
   const h = Object.keys(g)
@@ -51687,6 +51690,7 @@ function gxCalc(e) {
     ks: h,
     cw: b,
     pw: y,
+    gk,
     dor: k && k.K,
     n: i.length,
     m0: n,
@@ -51767,6 +51771,7 @@ function gxHtml(e) {
       `<button class="${i ? "on" : ""}" data-gx="${l}" data-v="${d}">${esc(d === "prox" ? "Próximo vencimento" : d === "todos" ? "Todos os vencimentos" : "±" + Math.round(d * 100) + "%")}</button>`;
   return `<div class="hub2" style="margin:8px 0 4px">${r(GXV.vm === "prox", "vm", "prox")}${r(GXV.vm === "todos", "vm", "todos")}</div><div class="hub2" style="margin:0 0 8px">${[0.1, 0.2, 0.3].map((i) => r(GXV.fx === i, "fx", i)).join("")}</div>
 <div class="kv">${KV("DEX líquido", gxBig(t.dexS), t.dexS >= 0 ? "g" : "r", t.dexS >= 0 ? "positivo" : "negativo")}${KV("GEX líquido (por 1%)", gxBig(t.gexS), t.gexS >= 0 ? "g" : "r", t.gexS >= 0 ? "positivo" : "negativo")}${KV("Flip do gama", t.flipG != null ? opN(t.flipG) : "–", "", t.flipG != null ? (t.S > t.flipG ? "preço acima do flip" : "preço abaixo do flip") : "sem cruzamento na faixa")}${KV("Máxima dor", t.dor != null ? opN(t.dor) : "–", "", "vencimento " + esc(fmtD(opgVenc(e, t.m0)).slice(0, 5)))}${KV("Parede de call", opN(t.cw), "g", "mais calls em aberto")}${KV("Parede de put", opN(t.pw), "r", "mais puts em aberto")}</div>
+${window.DiarioVolOpc?.paredesHtml?.(t.gk, t.S) || ""}
 <h2>Mapa de interpretação</h2><table class="gxm"><tr><th>DEX</th><th>GEX</th><th>Leitura</th></tr>${s.map((i) => `<tr class="${i === n ? "cur" : ""}"><td class="${i[0] ? "g" : "r"}">${i[0] ? "Positivo" : "Negativo"}</td><td class="${i[1] ? "g" : "r"}">${i[1] ? "Positivo" : "Negativo"}</td><td>${i[2]}${i === n ? ' <b class="gxsa">situação atual</b>' : ""}</td></tr>`).join("")}</table>
 <h2>Perfil do GEX · gama</h2><div class="card">${gxGraf(t, t.gex, "g")}<div class="sm" style="margin-top:4px;color:var(--mut)">Quanto os formadores precisariam comprar (+) ou vender (−) a cada 1% de movimento, se o preço estivesse em cada ponto. Acima do flip o gama é positivo (mercado mais amortecido); abaixo, negativo (movimentos amplificados).</div></div>
 <h2>Perfil do DEX · delta</h2><div class="card">${gxGraf(t, t.dex, "d")}<div class="sm" style="margin-top:4px;color:var(--mut)">Exposição a delta em R$ das opções em aberto para cada preço. Positivo: predominam posições que ganham com alta; negativo: com queda.</div></div>

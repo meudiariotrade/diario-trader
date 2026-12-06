@@ -9667,3 +9667,21 @@ html,body{touch-action:manipulation}
 .fx1304-bar>i{position:absolute;top:0;bottom:0;border-radius:999px}
 .fx1304-bar>i.c{left:50%;background:#10B981}.fx1304-bar>i.v{right:50%;background:#EF4444}
 @media (max-width:520px){.fx1304-l{grid-template-columns:minmax(0,1fr) repeat(3,auto);gap:4px 8px;font-size:12px}.fx1304-bar{display:none}.fx1304-l>b{min-width:0}}
+
+/* v1305 — Volatilidade realizada × implícita e paredes de gama (Grade de opções) */
+#app .vo1305{margin:8px 0 4px;min-width:0}
+#app .vo1305 .kv{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+#app .vo1305 .kv b,#app .vo1305-par .mono{font-variant-numeric:tabular-nums}
+#app .vo1305-par{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;min-width:0}
+#app .vo1305-par>p{grid-column:1/-1;margin:0}
+#app .vo1305-c{min-width:0}
+#app .vo1305-c h3{margin:0 0 6px;font-size:13px;color:#E2E8F0}
+#app .vo1305-l{display:grid;grid-template-columns:minmax(64px,auto) minmax(0,1fr) auto auto;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--lg-stroke-2,rgba(255,255,255,.06));white-space:nowrap}
+#app .vo1305-l>*{text-align:right;min-width:0}
+#app .vo1305-l>b{text-align:left}
+@media (max-width:520px){#app .vo1305-l{grid-template-columns:auto minmax(0,1fr) auto}#app .vo1305-l>span:last-child{display:none}}
+/* v1305 — Mapa de interpretação do DEX × GEX: tabela de 3 colunas sem quebrar "Positivo" letra por letra (§7) */
+html body #app table.gxm{min-width:0!important;width:100%!important;table-layout:fixed}
+html body #app table.gxm tr{display:table-row!important}
+html body #app table.gxm :is(td,th){display:table-cell!important;word-break:normal;overflow-wrap:normal;min-width:0}
+html body #app table.gxm :is(td,th):nth-child(-n+2){width:84px;white-space:nowrap}
