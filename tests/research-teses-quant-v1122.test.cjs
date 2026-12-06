@@ -312,7 +312,7 @@ test('v1151: Bom Dia Mercado (WhatsApp Broadcast) e Estudio de Publicacao (PNG 1
           ],
         },
       ],
-      agenda: [{ p: 'BR', t: 'Relatório Focus (BCB)', em: new Date().toISOString() }],
+      agenda: [{ p: 'BR', t: 'Relatório Focus (BCB)', em: new Date(2026, 11, 7, 8, 0).toISOString() }],
     },
     noticias: {
       itens: [
@@ -322,7 +322,8 @@ test('v1151: Bom Dia Mercado (WhatsApp Broadcast) e Estudio de Publicacao (PNG 1
     },
   };
 
-  const bd = teses.gerarBomDiaMercado(mockDados);
+  // v1314: dia útil fixo (no sábado/domingo o texto vira a edição de fim de semana)
+  const bd = teses.gerarBomDiaMercado(mockDados, new Date(2026, 11, 7, 8, 0));
   assert.match(bd.textoWhatsapp, /\*Bolsas da Ásia fecham com fortes ganhos/);
   assert.match(bd.textoWhatsapp, /Kospi \(Seul\), que avançou 6,21%|Kospi \(Seul\) subiu 6,21%/);
   assert.match(bd.textoWhatsapp, /Nikkei \(Japão\) subiu 2,32%/);
