@@ -9870,14 +9870,42 @@ html[data-v427-tema=claro] .ds1316 .ds-tag{color:#3730a3}
 html body #app .g9tiles button.g9t,html body.dt393-active #app .dt393-native .g9tiles button.g9t{background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)),var(--g9c,#1a1a1a) !important}
 html body #app .g9leg2 i{background-image:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)) !important}
 
-/* v1325 — Rotina sem texto cortado/sobreposto + Barra de contexto sem corte + Smooth SPA View Transitions */
+/* v1325/v1327 — Rotina sem texto cortado/sobreposto + Barra de contexto sem corte + Anti-tremor GPU de logos/cotações + Smooth SPA View Transitions */
 html body #app .v4-steps{display:flex!important;flex-direction:column!important;gap:10px!important}
 html body #app .v4-steps>button{height:auto!important;min-height:72px!important;max-height:none!important;overflow:visible!important;white-space:normal!important;padding:12px 14px!important;align-items:center!important;line-height:1.35!important;box-sizing:border-box!important}
 html body #app .v4-steps>button>span{display:flex!important;flex-direction:column!important;gap:2px!important;min-width:0!important;overflow:visible!important}
 html body #app .v4-steps>button b,html body #app .v4-steps>button small,html body #app .v4-steps>button em{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.3!important}
-html body #dt815-ctx{overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important;scrollbar-width:none!important;padding-right:16px!important}
+
+/* Fix botão Imagem esmagado verticalmente em .top (ex: Trades nos EUA / Trades na B3) */
+html body #app .top{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important}
+html body #app .top>b,html body #app .top>h1,html body #app .top>h2{flex:1 1 auto!important;min-width:120px!important}
+html body #app .top>button,html body #app .top>a{flex:0 0 auto!important;white-space:nowrap!important;width:auto!important;min-width:fit-content!important;word-break:normal!important}
+
+/* Fix definitivo #dt815-ctx no iPhone: todos os itens cabem sem cortar "Atenção" */
+html body #dt815-ctx{overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important;scrollbar-width:none!important;padding-right:12px!important}
 html body #dt815-ctx::-webkit-scrollbar{display:none}
 html body #dt815-ctx>*{flex-shrink:0!important;white-space:nowrap!important}
+@media (max-width:640px){
+ html:root body #dt815-ctx{gap:5px!important;padding:0 8px!important;font-size:11px!important;justify-content:space-between!important}
+ html:root body #dt815-ctx .dt815-sp{display:none!important}
+ html:root body #dt815-ctx .dt815-risco i{display:none!important}
+ html:root body #dt815-ctx .dt815-fase{font-size:10px!important;padding:0 6px!important}
+ html:root body #dt815-ctx button{padding:0 3px!important;font-size:11px!important}
+}
+
+/* Anti-tremor GPU: congela logos e alinha dígitos tabulares para zero pulo horizontal quando cotações atualizam */
+.dl-logo,.cqm-logo,.rtq-logo,.ta-avatar,.dl-logo>img,.cqm-logo>img,.rtq-logo>img{
+ contain:layout paint!important;
+ transform:translateZ(0)!important;
+ backface-visibility:hidden!important;
+ flex-shrink:0!important;
+ will-change:auto!important
+}
+#tape .ti,#cotbox .m623-v,#cotbox .m623-p,.v4-quotes b,.v4-quotes em,.dt962-val,.dt975-ops-pl{
+ font-variant-numeric:tabular-nums!important;
+ contain:layout style
+}
+
 .dt1325-rot-fold{margin-top:8px!important}
 .dt1325-rot-fold>summary{font-weight:700!important;font-size:13.5px!important;padding:12px 14px!important;cursor:pointer!important}
 
@@ -9885,17 +9913,15 @@ html body #dt815-ctx>*{flex-shrink:0!important;white-space:nowrap!important}
 #dt393-global-head{view-transition-name:dt-top-header}
 #v4-bnav{view-transition-name:dt-bottom-nav}
 #app{view-transition-name:dt-page-stage}
-.dt975-rot-hero,.dt975-ops-hero,.dt982-est-hero,.rtq-head{view-transition-name:dt-hero-card}
 
 @keyframes dt1325VtOut{from{opacity:1;transform:translate3d(0,0,0) scale(1)}to{opacity:0;transform:translate3d(0,-6px,0) scale(.992)}}
 @keyframes dt1325VtIn{from{opacity:0;transform:translate3d(0,10px,0) scale(.994)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
 ::view-transition-old(dt-page-stage){animation:180ms cubic-bezier(.4,0,.2,1) both dt1325VtOut}
 ::view-transition-new(dt-page-stage){animation:240ms cubic-bezier(.22,1,.36,1) both dt1325VtIn}
-::view-transition-group(dt-hero-card){animation-duration:260ms;animation-timing-function:cubic-bezier(.22,1,.36,1)}
 ::view-transition-group(dt-top-header),::view-transition-group(dt-bottom-nav){animation-duration:180ms;animation-timing-function:ease-out}
 
 .dt1325-page-enter{animation:230ms cubic-bezier(.22,1,.36,1) both dt1325VtIn}
 @media (prefers-reduced-motion:reduce){
- ::view-transition-old(dt-page-stage),::view-transition-new(dt-page-stage),::view-transition-group(dt-hero-card),.dt1325-page-enter{animation:none!important}
+ ::view-transition-old(dt-page-stage),::view-transition-new(dt-page-stage),.dt1325-page-enter{animation:none!important}
 }
 

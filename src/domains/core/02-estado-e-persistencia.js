@@ -5495,8 +5495,11 @@ const IC = (e) =>
     const percentual = m == null ? "—" : (positivo ? "+" : "") + f2(m) + "%";
     return `<span>${nome} <span class="${classe}">${seta}</span></span><span class="${classe}">${pxTape(v.px)} <b>${percentual}</b></span>`;
   };
+  let _ultTapeMs = 0;
   function l() {
     if (document.hidden) return;
+    if (r && Date.now() - _ultTapeMs < 1500) return;
+    _ultTapeMs = Date.now();
     const tape = document.getElementById("tape");
     if (!tape) return;
     const disponiveis = s.filter(([key]) => !!ativo(key));

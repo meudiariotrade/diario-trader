@@ -1409,12 +1409,17 @@ function enter(tab){
   Promise.resolve().then(()=>cqPonte()).then(render).catch(()=>{});
  render();
 }
-// Preserva o foco e a digitação durante a chegada de novas cotações.
-let profitRenderPendente=false;
+// Preserva o foco, a digitação e evita piscar logos/DOM durante rajadas de cotações.
+let profitRenderPendente=false,profitRenderUlt=0,profitRenderTimer=null;
 function renderProfit(){
  if(!d.getElementById('ap-root')){profitRenderPendente=false;return}
  if(d.activeElement?.matches?.('#ap-root input, #ap-root textarea, #ap-root select, #ap-root [contenteditable="true"]')){profitRenderPendente=true;return}
- profitRenderPendente=false;render();
+ const agora=Date.now(),falta=3000-(agora-profitRenderUlt);
+ if(falta>0){
+  if(!profitRenderTimer)profitRenderTimer=setTimeout(()=>{profitRenderTimer=null;renderProfit();},falta);
+  return;
+ }
+ profitRenderUlt=agora;profitRenderPendente=false;render();
 }
 d.addEventListener('diario:profit-cotacoes',renderProfit);
 d.addEventListener('focusout',()=>{if(profitRenderPendente)requestAnimationFrame(renderProfit)});
