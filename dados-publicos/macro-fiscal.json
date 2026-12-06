@@ -1,6 +1,6 @@
 {
   "versao": 2,
-  "gerado_em": "2026-12-06T14:21:04.809Z",
+  "gerado_em": "2026-12-06T14:39:43.167Z",
   "fonte": "Banco Central do Brasil (SGS/Olinda oficial) · FRED / Federal Reserve · Tesouro Direto · Yahoo Finance",
   "brasil": {
     "selic_meta": {
@@ -88,7 +88,7 @@
     ]
   },
   "liquidez_sistemica": {
-    "atualizado_em": "2026-12-06T14:21:04.809Z",
+    "atualizado_em": "2026-12-06T14:39:43.167Z",
     "nivel_geral": "estresse",
     "alertas": [
       {
