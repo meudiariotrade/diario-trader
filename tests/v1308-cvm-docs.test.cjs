@@ -88,6 +88,7 @@ test('v1308: lê primeiro o arquivo do GitHub Actions (a CVM recusa a Cloudflare
   const j = await r.json();
   assert.equal(r.status, 200);
   assert.equal(j.origem, 'snapshot');
+  assert.equal(j.totalMercado, 1772, 'total do mercado, não só das empresas com ticker');
   assert.equal(j.consultadoEm, '2026-12-05T14:40:00Z');
   assert.deepEqual(j.itens.map((x) => x.raiz), ['SBSP']);
   assert.equal(j.itens[0].raizes, undefined);

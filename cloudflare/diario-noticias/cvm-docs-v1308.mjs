@@ -80,7 +80,7 @@ async function documentos(u, buscar, agora) {
   try {
     const r = await buscar(SNAPSHOT_V1308, { headers: UA, signal: AbortSignal.timeout(TIMEOUT) });
     const j = r.ok ? await r.json() : null;
-    if (j && Array.isArray(j.docs) && agora - Date.parse(j.consultadoEm) < SNAP_MAX_IDADE) base = { consultadoEm: j.consultadoEm, docs: j.docs, raizesB3: j.raizesB3 || [], origem: 'snapshot' };
+    if (j && Array.isArray(j.docs) && agora - Date.parse(j.consultadoEm) < SNAP_MAX_IDADE) base = { consultadoEm: j.consultadoEm, docs: j.docs, raizesB3: j.raizesB3 || [], totalMercado: j.totalMercado, origem: 'snapshot' };
   } catch (e) { /* tenta direto */ }
   if (!base) base = { consultadoEm: new Date(agora).toISOString(), docs: await radDocumentos(buscar, agora), origem: 'direto' };
   if (cache) { try { await cache.put(chave, new Response(JSON.stringify(base), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=' + TTL_DOCS } })); } catch (e) { /* segue */ } }
@@ -132,7 +132,7 @@ export async function cvmDocsRota(request, env, buscar = fetch, agora = Date.now
       semCodigo = raizes.filter((r) => !mapa[r]?.cod);
     }
     itens.sort((a, b) => (a.entrega < b.entrega ? 1 : -1));
-    return new Response(JSON.stringify({ versao: 1308, consultadoEm: base.consultadoEm, origem: base.origem, dias: DIAS, fonte: 'CVM · RAD (Fato Relevante e Comunicado ao Mercado)', raizes, semCodigo, totalMercado: base.docs.length, itens }), { status: 200, headers: cab(300) });
+    return new Response(JSON.stringify({ versao: 1308, consultadoEm: base.consultadoEm, origem: base.origem, dias: DIAS, fonte: 'CVM · RAD (Fato Relevante e Comunicado ao Mercado)', raizes, semCodigo, totalMercado: base.totalMercado ?? base.docs.length, itens }), { status: 200, headers: cab(300) });
   } catch (e) {
     return new Response(JSON.stringify({ error: 'CVM indisponível agora', detalhe: String(e?.message || e).slice(0, 80) }), { status: 502, headers: cab(0) });
   }
