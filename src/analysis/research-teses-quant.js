@@ -4466,6 +4466,7 @@ function renderCentralTeses(manualHtml){
   '<button type="button" class="btn s" data-rtq-dossie-pdf="todas" title="Gera Dossiê PDF Unificado de todas as carteiras com relatório de cada ativo">Dossiê PDF</button>'+
   (['mensal','us','fiis','etfs','tec'].includes(sub)?'<button type="button" class="btn s" data-rtq-dossie-pdf="'+E(sub)+'" title="Gera PDF apenas desta carteira">PDF desta</button>':'')+
   '<button type="button" class="btn s" data-rtq-rebal="1" title="Rebalanceamento mensal é automático; clique aqui para recalcular do zero agora">Rebalancear</button>'+
+  '<button type="button" class="btn s" data-rtq-tg-toggle="1" title="Liga ou desliga o envio automático de entradas/saídas/rebalanceamentos para o grupo do Telegram">'+(tgAutoOn()?'Telegram: ON':'Telegram: OFF')+'</button>'+
   '<button type="button" class="btn s" data-eb-open="fibo">Estratégias</button></div></header>'+
   (__rebalMsg&&Date.now()-__rebalMsg.ts<45000?'<div role="status" style="margin:0 0 10px;padding:8px 12px;border-radius:10px;background:rgba(16,185,129,.14);border:1px solid rgba(16,185,129,.4);color:#10b981;font-size:12.5px;font-weight:600">'+E(__rebalMsg.txt)+'</div>':'')+
   '<div class="rtq-tabs" role="tablist" aria-label="Sub-abas da Mesa Quant">'+nav.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</div>'+
@@ -4501,7 +4502,16 @@ function renderCentralTeses(manualHtml){
    '<div class="rtq-grid">'+desks.map(d=>'<article class="rtq-card rtq-card-'+d.cls+'"><div class="rtq-card-top"><div><span class="rtq-desk-tag rtq-tag-'+d.cls+'">'+E(d.tag)+'</span> <b>'+E(d.nome)+'</b></div><span class="rtq-pill '+(d.ok?'ativa':'stopada')+'">'+E(d.ret)+'</span></div>'+
     '<div class="rtq-kv"><div><span>Cobertura</span><b>'+E(d.m1)+'</b></div><div><span>Métrica chave</span><b>'+E(d.m2)+'</b></div></div>'+
     '<p class="rtq-meta">Destaques: '+E(d.top)+'</p>'+
-    '<div class="rtq-acts"><button type="button" class="btn s" data-rtq-sub="'+d.k+'">Abrir mesa</button></div></article>').join('')+'</div>';
+    '<div class="rtq-acts"><button type="button" class="btn s" data-rtq-sub="'+d.k+'">Abrir mesa</button></div></article>').join('')+'</div>'+
+   (realMap.size?(()=>{
+    const alin=todosAtivos.filter(p=>realMap.has(p.ticker)||realMap.has('R:'+raizCodigo(p.ticker))).map(p=>p.ticker);
+    const falt=[...posM,...posUS,...posF].filter(p=>!realMap.has(p.ticker)&&!realMap.has('R:'+raizCodigo(p.ticker))).slice(0,8).map(p=>p.ticker);
+    const histSai=(mens?.historico||[]).filter(h=>realMap.has(h.ticker)||realMap.has('R:'+raizCodigo(h.ticker))).slice(0,6).map(h=>h.ticker);
+    return '<section class="rtq-desk-banner" style="margin-top:12px"><div><span class="rtq-desk-tag">RAIO-X · CARTEIRA REAL VS MESA QUANT</span><strong>Comparativo direto com suas posições reais</strong></div>'+
+     '<div class="rtq-kv" style="margin-top:8px"><div><span>Em comum ('+alin.length+')</span><b>'+(alin.length?E(alin.slice(0,8).join(', ')):'Nenhum ainda')+'</b></div>'+
+     '<div><span>Na Mesa fora da sua carteira</span><b>'+(falt.length?E(falt.join(', ')):'Carteira 100% alinhada')+'</b></div>'+
+     '<div><span>Atenção: saíram da Mesa</span><b>'+(histSai.length?E(histSai.join(', ')):'Nenhum alerta')+'</b></div></div></section>';
+   })():'');
  }else if(sub==='rf'){
   body=renderRendaFixa();
  }else if(sub==='manual'){
@@ -4605,7 +4615,7 @@ function renderCentralTeses(manualHtml){
      (o.status==='ativa'&&dimOp.porId.has(o.id)?(d=>'<p class="rtq-meta rtq-dim">💼 Pelo capital: '+(d.lotes?'<b>'+d.lotes+' lote'+(d.lotes>1?'s':'')+' ('+d.qtd+' opções)</b> · débito total R$ '+fmt(d.alocado,2)+' · ganho máx. R$ '+fmt(d.ganhoMax,2):E(d.motivo))+'</p>')(dimOp.porId.get(o.id)):'')+
      (o.status==='ativa'?avisosMesaHtml(avisosMesaCard(o,'opcoes',ctxAvOp)):'')+
      '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(o.explicacao||o.tese)+'</div>'+
-     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="opcoes">Avaliar c/ Áurea</button><button type="button" class="btn s" data-rtq-tg-op="'+E(o.id)+'">✈ Telegram</button></div></article>';
+     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="opcoes">Avaliar c/ Áurea</button><button type="button" class="btn s" data-rtq-diario-op="'+E(o.id)+'" title="Abrir no seu Diário (Trades) pré-preenchido">✍ Diário</button><button type="button" class="btn s" data-rtq-tg-op="'+E(o.id)+'">✈ Telegram</button></div></article>';
    }).join('')+'</div>'
     :'<p class="rtq-empty">Nenhuma estrutura de opções simulada ainda. Clique em "Puxar Grade do Profit" ou "Atualizar / Rebalancear".</p>')+
    renderSinaisOpcoes()+
@@ -4661,7 +4671,7 @@ function renderCentralTeses(manualHtml){
     avSw+
     (d=>d?'<p class="rtq-meta rtq-dim">💼 Pelo capital: '+(d.qtd?'<b>'+d.qtd+' ações</b> · R$ '+fmt(d.alocado,2)+' · risco R$ '+fmt(d.risco,2)+' ('+fmt(d.riscoPct,2)+'%)'+(d.limitante!=='risco'?' · limitado pelo '+E(d.limitante):''):E(d.motivo))+'</p>':'')(dimSw.porId.get(t.id))+
     '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(why)+'</div>'+
-    '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Áurea</button><button type="button" class="btn s" data-rtq-tg-sw="'+E(t.id)+'">✈ Telegram</button><button type="button" class="btn s" data-rtq-fechar-sw="'+E(t.id)+'">✓ Encerrar</button><button type="button" class="btn s" data-rtq-del-sw="'+E(t.id)+'" title="Remover entrada da lista">✕</button></div></article>';
+    '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Áurea</button><button type="button" class="btn s" data-rtq-diario-sw="'+E(t.id)+'" title="Abrir no seu Diário (Trades) pré-preenchido">✍ Diário</button><button type="button" class="btn s" data-rtq-tg-sw="'+E(t.id)+'">✈ Telegram</button><button type="button" class="btn s" data-rtq-fechar-sw="'+E(t.id)+'">✓ Encerrar</button><button type="button" class="btn s" data-rtq-del-sw="'+E(t.id)+'" title="Remover entrada da lista">✕</button></div></article>';
   };
   const swBr=tecsAbertas.filter(t=>(t.market||'BR')==='BR');
   const swExt=tecsAbertas.filter(t=>(t.market||'BR')!=='BR');
@@ -5300,9 +5310,49 @@ if(typeof document!=='undefined'){
   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
  });
  document.addEventListener('click',e=>{
-  const el=e.target?.closest?.('[data-rtq-sinal-armar],[data-rtq-sinal-trava],[data-rtq-patr-set],[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-tg-obs],[data-rtq-limpar-fora],[data-rtq-fechar-sw],[data-rtq-del-sw],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt],[data-rtq-liqmin],[data-rtq-del-man]');
+  const el=e.target?.closest?.('[data-rtq-tg-toggle],[data-rtq-diario-sw],[data-rtq-diario-op],[data-rtq-sinal-armar],[data-rtq-sinal-trava],[data-rtq-patr-set],[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-tg-obs],[data-rtq-limpar-fora],[data-rtq-fechar-sw],[data-rtq-del-sw],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt],[data-rtq-liqmin],[data-rtq-del-man]');
   if(!el)return;
   e.preventDefault();
+  if(el.dataset.rtqTgToggle){
+   try{localStorage.setItem(TG_AUTO_KEY,tgAutoOn()?'0':'1');}catch{}
+   if(typeof root.toast==='function')root.toast(tgAutoOn()?'Envio automático ao Telegram ativado.':'Envio automático ao Telegram pausado.');
+   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   return;
+  }
+  if(el.dataset.rtqDiarioSw){
+   const t=(lsGet(K.TEC,[])||[]).find(x=>x&&x.id===el.dataset.rtqDiarioSw);
+   if(!t)return;
+   const o=t.originais||{};
+   try{
+    if(typeof root.showSheet==='function'){
+     const dtNow=typeof root.loc==='function'?root.loc().slice(0,16):new Date().toISOString().slice(0,16);
+     root.AUTO=0;root.isNew=1;root.QM=0;
+     root.T={id:Date.now().toString(36),tipo:'A',dt:dtNow,ativo:t.ticker,side:t.dir==='sell'?'V':'C',entry:String(o.entrada||''),stop:String(o.stop||''),target:String(o.alvos?.[1]||o.alvos?.[0]||''),exit:'',qty:'',pv:'1',rules:'',err:'Nenhum',estr:'Swing · '+(t.estrategia||'Mesa Quant')};
+     root.orig={};
+     root.showSheet();
+    }else if(typeof root.toast==='function')root.toast('Abra a aba Trades para lançar '+t.ticker+'.');
+   }catch{}
+   return;
+  }
+  if(el.dataset.rtqDiarioOp){
+   const op=(lsGet(K.OPCOES,[])||[]).find(x=>x&&x.id===el.dataset.rtqDiarioOp);
+   if(!op)return;
+   try{
+    if(typeof root.showSheet==='function'){
+     const dtNow=typeof root.loc==='function'?root.loc().slice(0,16):new Date().toISOString().slice(0,16);
+     const tp=op.direcao==='baixa'?'P':'C';
+     const legs=[
+      {id:'l'+Date.now().toString(36)+'0',tp,lado:'C',k:op.strikeCompra,venc:op.vencimento,pr:op.debito,q:100},
+      {id:'l'+Date.now().toString(36)+'1',tp,lado:'V',k:op.strikeVenda,venc:op.vencimento,pr:0,q:100}
+     ];
+     root.AUTO=0;root.isNew=1;root.QM=0;
+     root.T={id:Date.now().toString(36),tipo:'O',dt:dtNow,ativo:op.codCompra||op.ticker,sub:op.ticker,side:'C',ot:tp,strike:String(op.strikeCompra||''),venc:op.vencimento||'',spot:String(op.spotAtual||op.spotEntrada||''),entry:String(op.debito||''),stop:'',target:String(op.ganhoMax||''),exit:'',qty:'100',pv:'1',rules:'',err:'Nenhum',estr:op.estrutura||'Trava Mesa Quant',legs};
+     root.orig={};
+     root.showSheet();
+    }else if(typeof root.toast==='function')root.toast('Abra a aba Trades para lançar a trava de '+op.ticker+'.');
+   }catch{}
+   return;
+  }
   if(el.dataset.rtqSinalArmar||el.dataset.rtqSinalTrava){
    const [tk,dir]=String(el.dataset.rtqSinalArmar||el.dataset.rtqSinalTrava).split('|');
    const r=el.dataset.rtqSinalArmar?armarSinalNoSwing(tk,dir):adicionarTravaDoSinal(tk,dir);
