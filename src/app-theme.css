@@ -9725,3 +9725,7 @@ html body #app table.gxm :is(td,th):nth-child(-n+2){width:84px;white-space:nowra
 .cvm1308 .cvm1308-b[disabled]{opacity:.7}
 .cvm1308 .pc-mut,.cvm1308-f{color:#8A94A6}
 .cvm1308-f{line-height:1.5}
+
+/* v1309 — §11: a barra inferior fixa não pode cobrir o elemento rolado até a vista (foco, âncora, toque).
+   Sem isto o alvo parava embaixo da barra e o toque caía em "Carteira". */
+@media (max-width:900px){html{scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom))}}
