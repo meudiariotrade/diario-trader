@@ -9650,3 +9650,7 @@ html,body{touch-action:manipulation}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
 :where(#app) :focus-visible{outline:2px solid #F59E0B;outline-offset:2px}
+
+/* v1303 — Transição de tela: dissolve do tema (View Transitions). Cascata/contagem/barras ficam no JS (só transform e opacity). */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.7,.2,1)}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
