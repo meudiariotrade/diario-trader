@@ -147,7 +147,8 @@ function montar() {
   const el = existe || d.createElement('section');
   if (!existe) { el.id = 'cr1277'; el.className = 'card cr1277'; el.setAttribute('aria-label', 'Mesa cripto'); el.innerHTML = html(); }
   /* v1301: o card de Índices B3 entra logo depois do Termômetro; a mesa cripto vem em seguida. */
-  const ib = d.getElementById('ib1301'), liq = ib && ib.parentNode === host ? ib : d.getElementById('liq-sys-panel');
+  /* v1306: o EWZ 24h entra depois dos Índices B3; a mesa cripto fica depois dele. */
+  const pp = d.getElementById('pp1306'), ib0 = d.getElementById('ib1301'), ib = pp && pp.parentNode === host ? pp : ib0, liq = ib && ib.parentNode === host ? ib : d.getElementById('liq-sys-panel');
   if (liq && liq.parentNode === host) { if (liq.nextSibling !== el) liq.after(el); }
   else if (el.parentNode !== host) host.appendChild(el);
   if (!memo.has(ativo) && !carregando && !erro) carregar(false);

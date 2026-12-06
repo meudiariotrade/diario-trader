@@ -9685,3 +9685,22 @@ html body #app table.gxm{min-width:0!important;width:100%!important;table-layout
 html body #app table.gxm tr{display:table-row!important}
 html body #app table.gxm :is(td,th){display:table-cell!important;word-break:normal;overflow-wrap:normal;min-width:0}
 html body #app table.gxm :is(td,th):nth-child(-n+2){width:84px;white-space:nowrap}
+
+/* v1306 — EWZ 24h (perpétuo) em Mercado › Cotações */
+.pp1306{display:grid;gap:10px;margin-top:12px;min-width:0;overflow-anchor:none}
+.pp1306-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pp1306-top>b{color:#E2E8F0;font-size:15px;margin-right:auto;min-width:0}
+.pp1306-selo{margin:0;font-size:11.5px;color:#7A8494;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.pp1306-tag{font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:999px;background:rgba(245,158,11,.14);color:#F59E0B;white-space:nowrap}
+.pp1306-tag.ab{background:rgba(148,163,184,.14);color:#CBD5E1}
+.pp1306-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:1024px){.pp1306-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.pp1306-k{display:grid;gap:2px;min-width:0;padding:8px 10px;border-radius:12px;background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.06))}
+.pp1306-k>span{font-size:11.5px;color:#7A8494}
+.pp1306-k>b{font-size:17px;color:#FFFFFF;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pp1306-k>b.g{color:#10B981}.pp1306-k>b.r{color:#EF4444}
+.pp1306-k>small{font-size:11px;color:#94A3B8;font-variant-numeric:tabular-nums}
+.pp1306-m .pp1306-k>b{font-size:15px}
+.pp1306-n{margin:0;font-size:12px;color:#94A3B8;font-variant-numeric:tabular-nums}
+.pp1306-n b.g{color:#10B981}.pp1306-n b.r{color:#EF4444}
+.pp1306-f{margin:0;color:#7A8494;font-size:11px;line-height:1.35;font-variant-numeric:tabular-nums}
