@@ -7,7 +7,7 @@
 const d = w.document;
 if (!d) return;
 const PUB = 'https://diario-trader.lucianosilva43567.workers.dev';
-const ABAS = ['mu', 'cq', 'lab'];
+const ABAS = ['mu', 'lab']; // v1312: só em Pulso (antes também em Cotações)
 const LS = 'cr1277.ativo';
 const E = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const N = (v, c = 2) => (v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }));
