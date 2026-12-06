@@ -23,6 +23,8 @@ on:
       - 'tests/cotacoes-v954.test.cjs'
       - 'cloudflare/diario-noticias/index.mjs'
       - 'cloudflare/diario-noticias/cripto-v1277.mjs'
+      - 'cloudflare/diario-noticias/perpetuos-v1306.mjs'
+      - 'tests/v1306-perpetuo-ewz.test.cjs'
       - 'tests/v1277-cripto-mesa.test.cjs'
       - 'cloudflare/diario-noticias/candles.mjs'
       - 'cloudflare/diario-noticias/dados-publicos.mjs'
@@ -80,6 +82,7 @@ jobs:
       - run: node --test tests/cloudflare-funcoes-v1042.test.cjs tests/cloudflare-funcoes-vault-v1054.test.cjs tests/conta-cloudflare-v1061.test.cjs
       - run: node --test tests/cloudflare-noticias.test.cjs tests/cloudflare-dados-publicos-v811.test.cjs
       - run: node --check cloudflare/diario-noticias/cripto-v1277.mjs && node --test tests/v1277-cripto-mesa.test.cjs
+      - run: node --check cloudflare/diario-noticias/perpetuos-v1306.mjs && node --test tests/v1306-perpetuo-ewz.test.cjs
       - name: Validar bundle Wrangler com o módulo Finnhub
         run: npx --yes wrangler@4.166.0 deploy --dry-run --config cloudflare/diario-noticias/wrangler.jsonc
       - name: Bloquear redirect incompatível no Worker
