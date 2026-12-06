@@ -25137,7 +25137,7 @@ try {
         jr: "Jornal e Giro",
         pn: "Painel",
         giro: "Jornal e Giro",
-        fl: "Fluxo de opções do EWZ",
+        fl: "Fluxo: estrangeiro na B3 e opções do EWZ",
       },
       R = [
         ["cq", "Cotações"],
@@ -25145,7 +25145,7 @@ try {
         ["ag", "Agenda"],
         ["lab", "Pulso"],
         ["ls", "Long & Short"],
-        ["fl", "Fluxo EWZ"], // v1144: fluxo de opções do EWZ como subaba do Mercado
+        ["fl", "Fluxo"], // v1311: fluxo estrangeiro na B3 + opções do EWZ (antes "Fluxo EWZ")
       ],
       l = { p: "1A", first: "SPX", second: "NDX", full: !1 },
       X = (e) =>
@@ -25190,7 +25190,7 @@ try {
         (t.className = "m403-section-header"),
         e.prepend(t));
       const a = q();
-      ((t.innerHTML = `<nav class="m403-primary-tabs" aria-label="Páginas do Mercado">${R.map(([r, c]) => `<button type="button" data-navroute="mercado:${r}"${{ ls: ' data-curto="L&amp;S" aria-label="Long &amp; Short"', fl: ' data-curto="EWZ" aria-label="Fluxo EWZ"' }[r] || ""} ${(a === r || r === 'nt' && a === 'jr' || r === 'lab' && a === 'sazus') ? 'class="on" aria-current="page"' : ""}>${u(c)}</button>`).join("")}</nav><div class="m403-session-caption"><span>INTELIGÊNCIA DE MERCADO</span><strong>${u(H[a] || "Mercado")}</strong><small>Brasil e Estados Unidos · somente consulta</small></div>`),
+      ((t.innerHTML = `<nav class="m403-primary-tabs" aria-label="Páginas do Mercado">${R.map(([r, c]) => `<button type="button" data-navroute="mercado:${r}"${{ ls: ' data-curto="L&amp;S" aria-label="Long &amp; Short"', fl: ' aria-label="Fluxo: estrangeiro na B3 e EWZ"' }[r] || ""} ${(a === r || r === 'nt' && a === 'jr' || r === 'lab' && a === 'sazus') ? 'class="on" aria-current="page"' : ""}>${u(c)}</button>`).join("")}</nav><div class="m403-session-caption"><span>INTELIGÊNCIA DE MERCADO</span><strong>${u(H[a] || "Mercado")}</strong><small>Brasil e Estados Unidos · somente consulta</small></div>`),
         (e.dataset.m403Sub = a));
     }
     function G(e) {
