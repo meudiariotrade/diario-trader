@@ -7,7 +7,7 @@
    - Juros básicos: BIS (WS_CBPOL, mensal). Países do euro usam o BCE (área XM).
    - Inflação 12 meses: BIS (WS_LONG_CPI, 771 = variação anual) → FMI (PCPIPCH, anual).
    - Desemprego: OCDE (mensal) → Eurostat (mensal, UE) → FMI (LUR, anual) → Banco Mundial (anual).
-   - PIB: OCDE (trimestral, contra o mesmo tri do ano anterior) → FMI (NGDP_RPCH, anual).
+   - PIB: OCDE (trimestral, contra o mesmo tri do ano anterior) → Eurostat (trimestral) → FMI (NGDP_RPCH, anual).
    - Dívida bruta do governo / PIB: FMI (GGXWDG_NGDP, anual). */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -121,6 +121,15 @@ export function indicador(pts, fonte, extra = {}) {
   return { v: r2(u[1]), ant: a ? r2(a[1]) : null, per: String(u[0]), fonte, ...extra };
 }
 
+/** O período (AAAA-MM, AAAA-Qn ou AAAA) é de até `meses` meses atrás? */
+export function recente(per, agora = new Date(), meses = 4) {
+  const m = /^(\d{4})(?:-(?:(\d{2})|Q(\d)))?$/.exec(String(per || ''));
+  if (!m) return false;
+  const mes = m[2] ? +m[2] : m[3] ? +m[3] * 3 : 12;
+  const dif = (agora.getUTCFullYear() - +m[1]) * 12 + (agora.getUTCMonth() + 1 - mes);
+  return dif <= meses;
+}
+
 /** Ciclo de juros a partir da série mensal da taxa básica: último movimento e saldo de 6 e 12 meses. */
 export function cicloJuros(pts) {
   if (!Array.isArray(pts) || pts.length < 2) return null;
@@ -141,17 +150,20 @@ export function montarMacroGlobal(src, agora = new Date()) {
     const o = { n: p.n, iso2: p.iso2, iso3: p.iso3 };
     const jurosPts = p.euro ? xm : src.juros?.[p.iso2];
     if (jurosPts?.length) {
-      o.juros = indicador(jurosPts, p.euro ? 'BIS (BCE)' : 'BIS', { serie: jurosPts.slice(-25) });
-      o.ciclo = cicloJuros(jurosPts.slice(-25));
+      const atual = recente(jurosPts[jurosPts.length - 1][0], agora, 4);
+      o.juros = indicador(jurosPts, p.euro ? 'BIS (BCE)' : 'BIS', { serie: jurosPts.slice(-25), ...(atual ? {} : { antigo: true }) });
+      // série parada há mais de 4 meses (ex.: país que deixou de reportar) não entra no ciclo nem no juro real
+      if (atual) o.ciclo = cicloJuros(jurosPts.slice(-25));
     }
     o.infl = indicador(src.infl?.[p.iso2], 'BIS') || indicador(src.imfInfl?.[p.iso3], 'FMI (anual)');
     const zona = (m) => m?.EA20 || m?.EA21 || m?.EA || null;
     o.des = indicador(p.iso2 === 'XM' ? zona(src.oecdDes) : src.oecdDes?.[p.iso3], 'OCDE')
       || indicador(p.iso2 === 'XM' ? zona(src.eurostatDes) : src.eurostatDes?.[p.iso2], 'Eurostat')
       || indicador(src.imfDes?.[p.iso3], 'FMI (anual)') || indicador(src.wbDes?.[p.iso3], 'Banco Mundial (anual)');
-    o.pib = indicador(src.oecdPib?.[p.iso3], 'OCDE (tri contra tri do ano anterior)') || indicador(src.imfPib?.[p.iso3 === 'EA20' ? 'EURO' : p.iso3], 'FMI (anual)');
+    o.pib = indicador(src.oecdPib?.[p.iso3], 'OCDE (tri contra tri do ano anterior)')
+      || indicador(p.iso2 === 'XM' ? zona(src.eurostatPib) : src.eurostatPib?.[p.iso2 === 'GB' ? 'UK' : p.iso2], 'Eurostat (tri contra tri do ano anterior)') || indicador(src.imfPib?.[p.iso3 === 'EA20' ? 'EURO' : p.iso3], 'FMI (anual)');
     o.divida = indicador(src.imfDiv?.[p.iso3 === 'EA20' ? 'EURO' : p.iso3], 'FMI (anual)');
-    if (o.juros && o.infl) o.juroReal = { v: r2(o.juros.v - o.infl.v), per: o.infl.per, fonte: 'cálculo: juros básicos − inflação 12 meses' };
+    if (o.juros && !o.juros.antigo && o.infl) o.juroReal = { v: r2(o.juros.v - o.infl.v), per: o.infl.per, fonte: 'cálculo: juros básicos − inflação 12 meses' };
     for (const k of Object.keys(o)) if (o[k] == null) delete o[k];
     paises[p.num] = o;
   }
@@ -166,19 +178,20 @@ async function coletar() {
   const bis = async (flow, key) => leSdmxCsv(await (await pega(`https://stats.bis.org/api/v2/data/dataflow/BIS/${flow}/1.0/${key}?startPeriod=${ini}&format=csv`, 'text/csv')).text());
   const oecd = async (flow, key, n) => leOecd(await (await pega(`https://sdmx.oecd.org/public/rest/data/${flow}/${key}?lastNObservations=${n}&dimensionAtObservation=AllDimensions&format=jsondata`)).json());
   const imf = async (cod) => leImf(await (await pega(`https://www.imf.org/external/datamapper/api/v1/${cod}`)).json(), cod, anoMax);
-  const [juros, infl, oecdDes, oecdPib, eurostatDes, imfInfl, imfDes, imfPib, imfDiv, wbDes] = await Promise.all([
+  const [juros, infl, oecdDes, oecdPib, eurostatDes, eurostatPib, imfInfl, imfDes, imfPib, imfDiv, wbDes] = await Promise.all([
     tarefa('bis_juros', () => bis('WS_CBPOL', 'M.')),
     tarefa('bis_inflacao', () => bis('WS_LONG_CPI', 'M..771')),
     tarefa('ocde_desemprego', () => oecd('OECD.SDD.TPS,DSD_LFS@DF_IALFS_UNE_M,1.0', '..._Z.Y._T.Y_GE15..M', 3)),
     tarefa('ocde_pib', () => oecd('OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_GROWTH_OECD,1.1', 'Q...S1..B1GQ......GY.', 3)),
     tarefa('eurostat_desemprego', async () => leEurostatGeo(await (await pega('https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/une_rt_m?s_adj=SA&age=TOTAL&sex=T&unit=PC_ACT&lastTimePeriod=3')).json())),
+    tarefa('eurostat_pib', async () => leEurostatGeo(await (await pega('https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/namq_10_gdp?unit=CLV_PCH_SM&s_adj=SCA&na_item=B1GQ&lastTimePeriod=2')).json())),
     tarefa('fmi_inflacao', () => imf('PCPIPCH')),
     tarefa('fmi_desemprego', () => imf('LUR')),
     tarefa('fmi_pib', () => imf('NGDP_RPCH')),
     tarefa('fmi_divida', () => imf('GGXWDG_NGDP')),
     tarefa('bancomundial_desemprego', async () => leWorldBank(await (await pega('https://api.worldbank.org/v2/country/all/indicator/SL.UEM.TOTL.ZS?format=json&mrv=2&per_page=2000')).json())),
   ]);
-  Object.assign(src, { juros, infl, oecdDes, oecdPib, eurostatDes, imfInfl, imfDes, imfPib, imfDiv, wbDes });
+  Object.assign(src, { juros, infl, oecdDes, oecdPib, eurostatDes, eurostatPib, imfInfl, imfDes, imfPib, imfDiv, wbDes });
   return src;
 }
 

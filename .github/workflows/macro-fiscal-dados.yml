@@ -30,7 +30,7 @@ jobs:
           if [ -n "$(git status --porcelain dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add dados-publicos/macro-fiscal.json; git add dados-publicos/rf-series.json dados-publicos/macro-global.json 2>/dev/null || true
+            for f in dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json; do [ -f "$f" ] && git add "$f"; done
             git commit -m "dados: atualiza termômetro fiscal e dívida pública (BCB)"
             git push
           fi

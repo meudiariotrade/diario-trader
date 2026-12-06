@@ -94407,6 +94407,13 @@ function net188() {
     },
     K = (E) => {
       hidratarBrasilMacroFallback(E);
+      // v1315: completa o que a fonte principal não devolveu com o macro global (BIS, Eurostat, FMI)
+      try {
+        const MG = window.DiarioMacroGlobal,
+          MGd = MG && MG.dados();
+        if (MGd) MG.hidratar(E, MGd);
+        else if (MG) MG.carregar().catch(() => null);
+      } catch {}
       const P =
         (E && E.falhas) ||
         (E && E.paises
@@ -97562,10 +97569,15 @@ Dados do terminal agora:
           d("mundo", { g: "cri" }),
           d("setores", { mk: "brazil" }, 3e5),
           d("macro", {}, 30 * 6e4),
+          // v1315: macro global por país (juros, inflação, desemprego, PIB, dívida) — arquivo público, sem Supabase
+          window.DiarioMacroGlobal ? window.DiarioMacroGlobal.carregar().catch(() => null) : null,
         ]);
       },
       body: (q, L) => {
         const F = o.map,
+          MG = window.DiarioMacroGlobal,
+          MGd = MG && MG.dados(),
+          MGc = (iso) => (MG && MGd && MG.MODOS[F.modo] ? MG.cor(MGd, iso, F.modo) : null),
           { o: O, R: ne } = be(),
           Ee = xe(),
           Ae = F.modo,
@@ -97573,6 +97585,12 @@ Dados do terminal agora:
             ["bolsa", "Bolsas"],
             ["moeda", "Moedas"],
             ["juros", "Juros 10 anos"],
+            // v1315: indicadores macro por país
+            ["jreal", "Juro real"],
+            ["infl", "Inflação"],
+            ["des", "Desemprego"],
+            ["pib", "PIB"],
+            ["ciclo", "Ciclo de juros"],
           ]
             .map(
               ([De, Ne]) =>
@@ -97594,16 +97612,18 @@ Dados do terminal agora:
           ? (je = `<svg class="g9map" viewBox="${(me[F.reg] || [0, 0, Ee.w, Ee.h]).join(" ")}" preserveAspectRatio="xMidYMid meet">${Ee.paises
               .map((De) => {
                 const Ne = R[De.id],
-                  _e = Ne ? X(Ne, O, Ae) : { c: "#1a1a1a", v: null };
-                return `<path d="${De.d}" fill="${_e.c}" class="${Ne ? "g9pm" : ""}${F.sel === De.id ? " sel" : ""}"${Ne ? ` data-g9="msel|${De.id}|${L}"` : ""}><title>${v(Ne ? Ne.n : De.n)}${_e.v != null ? " " + h(Ae === "juros" ? -_e.v / 100 : _e.v) : ""}</title></path>`;
+                  _m = Ne ? MGc(Ne.iso) : null,
+                  _e = _m || (Ne ? X(Ne, O, Ae) : { c: "#1a1a1a", v: null });
+                return `<path d="${De.d}" fill="${_e.c}" class="${Ne ? "g9pm" : ""}${F.sel === De.id ? " sel" : ""}"${Ne ? ` data-g9="msel|${De.id}|${L}"` : ""}><title>${v(Ne ? Ne.n : De.n)}${_m ? " " + v(_m.txt) : _e.v != null ? " " + h(Ae === "juros" ? -_e.v / 100 : _e.v) : ""}</title></path>`;
               })
               .join("")}</svg>`)
           : (je = `<div class="g9tiles">${ie
               .filter((De) => oe[De.iso])
               .map((De) => {
-                const Ne = X(De, O, Ae),
+                const _m = MGc(De.iso),
+                  Ne = _m || X(De, O, Ae),
                   [_e, lt] = oe[De.iso];
-                return `<button style="grid-column:${_e + 1};grid-row:${lt + 1};background:${Ne.c}" class="${F.sel === De.iso ? "sel" : ""}" data-g9="msel|${De.iso}|${L}" title="${v(De.n)}">${v(De.n.slice(0, 3).toUpperCase())}<em>${Ne.v != null ? (Ae === "juros" ? g(-Ne.v, 0) + "pb" : h(Ne.v, 1)) : "—"}</em></button>`;
+                return `<button style="grid-column:${_e + 1};grid-row:${lt + 1};background:${Ne.c}" class="${F.sel === De.iso ? "sel" : ""}" data-g9="msel|${De.iso}|${L}" title="${v(De.n)}">${v(De.n.slice(0, 3).toUpperCase())}<em>${_m ? v(_m.curto) : Ne.v != null ? (Ae === "juros" ? g(-Ne.v, 0) + "pb" : h(Ne.v, 1)) : "—"}</em></button>`;
               })
               .join(
                 "",
@@ -97612,10 +97632,21 @@ Dados do terminal agora:
           He = O[Ze.idx],
           ce = O[Ze.fx],
           E = O[Ze.y],
-          P = c("macro").v,
+          P = MG && MGd ? MG.hidratar(c("macro").v, MGd) : c("macro").v,
           B = P && Ze.mac ? P.paises.find((De) => De.id === Ze.mac) : null,
+          MGl = MG && MGd ? MG.linhasPais(MGd, Ze.iso) : [],
+          MGt = MGl.length
+            ? `<div class="trsec">Raio-X macro · ${v(Ze.n)}</div>` +
+              A(
+                ["Indicador", "Atual", "Anterior", "Período"],
+                MGl.map(
+                  (De) =>
+                    `<tr><td>${v(De[0])}<small class="mg-fonte">${v(De[4])}</small></td><td class="num">${v(De[1])}</td><td class="num mut">${v(De[2])}</td><td class="mut">${v(De[3])}</td></tr>`,
+                ),
+              )
+            : "",
           G = `<div class="g9pais"><div class="trsec">${v(Ze.n)}</div><div class="trkv">${Ze.idx ? `<span>${v((He && He.n) || "Índice")} <b>${He && He.px != null ? g(He.px, 0) : "—"}</b> <b class="${b(He && He.d1)}">${h(He && He.d1)}</b></span>` : ""}${Ze.fx ? `<span>${v(Ze.fx.split(":")[1])} <b>${ce && ce.px != null ? g(ce.px, 4) : "—"}</b> <b class="${b(ce && ce.d1)}">${h(ce && ce.d1)}</b></span>` : ""}${Ze.y ? `<span>Juro 10 anos <b>${E && E.px != null ? g(E.px, 3) + "%" : "—"}</b> ${E && E.dabs != null ? `<b class="${b(-E.dabs)}">${E.dabs > 0 ? "+" : ""}${g(E.dabs * 100, 0)} pb</b>` : ""}</span>` : ""}</div>
-    ${B && window.trMacFalhas ? trMacFalhas({ paises: [B] }) : ""}${
+    ${MGt}${B && window.trMacFalhas ? trMacFalhas({ paises: [B] }) : ""}${B ? `<div class="trsec">${v(B.nome || "Detalhe")}</div>` : ""}${
       B
         ? A(
             ["Indicador", "Atual", "Anterior", "Período"],
@@ -97624,7 +97655,9 @@ Dados do terminal agora:
                 `<tr><td>${v(De.nome)}</td><td class="num">${window.trMacVal ? trMacVal(De) : g(De.atual)}</td><td class="num mut">${g(De.anterior, De.un === "mil" ? 0 : 2)}</td><td class="mut">${v(De.periodo || "")}</td></tr>`,
             ),
           )
-        : '<div class="trnote">Indicadores macro detalhados: Brasil, EUA, zona do euro, Reino Unido, Japão e China (ECST).</div>'
+        : MGt
+          ? ""
+          : '<div class="trnote">Indicadores macro detalhados: Brasil, EUA, zona do euro, Reino Unido, Japão e China (ECST).</div>'
     }
     <div class="trrow"><button class="trbtn" data-g9="mnews|${v(Ze.n)}|${L}">Notícias de ${v(Ze.n)}</button>${Ze.iso === "076" ? `<button class="trbtn" data-g9="gopen|IBOV|${L}">Gráfico do Ibovespa</button>` : Ze.iso === "840" ? `<button class="trbtn" data-g9="gopen|SPX|${L}">Gráfico do S&P 500</button>` : ""}</div></div>`,
           te = (De, Ne, _e) =>
@@ -97669,7 +97702,7 @@ Dados do terminal agora:
             );
         return (
           ge +
-          `<div class="g9mw${t(L) >= 640 ? " pc" : ""}"><div>${je}<div class="g9leg2"><i style="background:rgba(231,97,76,0.9)"></i>${Ae === "juros" ? "juro subindo" : Ae === "moeda" ? "moeda local perdendo" : "queda"} <i style="background:rgba(173,133,58,0.9)"></i>${Ae === "juros" ? "juro caindo" : Ae === "moeda" ? "moeda local ganhando" : "alta"} · toque num país</div></div>${G}</div>${Oe}<div class="trfont">TradingView (tempo real ou 15 min, conforme a bolsa) · ${ne.v ? j(ne.v.em) : ""}${Ee && Ee.fonte ? " · contornos: " + v(Ee.fonte) : ""}</div>`
+          `<div class="g9mw${t(L) >= 640 ? " pc" : ""}"><div>${je}<div class="g9leg2">${MG && MGd && MG.MODOS[Ae] ? MG.legenda(MGd, Ae) : `<i style="background:rgba(231,97,76,0.9)"></i>${Ae === "juros" ? "juro subindo" : Ae === "moeda" ? "moeda local perdendo" : "queda"} <i style="background:rgba(173,133,58,0.9)"></i>${Ae === "juros" ? "juro caindo" : Ae === "moeda" ? "moeda local ganhando" : "alta"} · toque num país`}</div></div>${G}</div>${MG && MGd ? MG.resumoJuros(MGd, Ze.iso) : ""}${Oe}<div class="trfont">TradingView (tempo real ou 15 min, conforme a bolsa) · ${ne.v ? j(ne.v.em) : ""}${MGd ? " · macro por país: BIS, Eurostat e FMI (" + v(MGd.atualizadoEm ? new Date(MGd.atualizadoEm).toLocaleDateString("pt-BR") : "") + ")" : ""}${Ee && Ee.fonte ? " · contornos: " + v(Ee.fonte) : ""}</div>`
         );
       },
     }),
