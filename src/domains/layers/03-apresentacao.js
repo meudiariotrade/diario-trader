@@ -1804,9 +1804,9 @@ try {
           ? '<div class="ui-split v829-split"><div class="ui-main">'+U+y+niveis825+'</div><aside class="ui-aside">'+foldFin1325+foldCtx1325+lado829+'</aside></div>'
           : sessao==="pregao"
           ? '<div class="ui-split v829-split"><div class="ui-main">'+U+operacoes+niveis825+'</div><aside class="ui-aside">'+foldFin1325+foldCtx1325+y+lado829+'</aside></div>'
-          : '<div class="ui-split v829-split"><div class="ui-main">'+U+posDayTrades1323+fech60+'</div><aside class="ui-aside">'+foldFin1325+foldPosDet1325+
+          : '<div class="ui-split v829-split"><div class="ui-main">'+U+posDayTrades1323+fech60+'</div><aside class="ui-aside">'+y+foldFin1325+foldPosDet1325+
             '<button type="button" class="v4-cta" data-dt393-route="stats">'+p("book",20)+' Ver diário de trades</button>'+
-            '<details class="v810-more dt1325-rot-fold"><summary>📝 Plano do dia, Etapas &amp; Revisão detalhada</summary><div class="v810-more-inner">'+y+it+planoIntegrado789(t, e)+dt+'</div></details></aside></div>')+
+            '<details class="v810-more dt1325-rot-fold"><summary>📝 Etapas do dia &amp; Revisão detalhada</summary><div class="v810-more-inner">'+it+planoIntegrado789(t, e)+dt+'</div></details></aside></div>')+
         '</div>';
     }
     let At = "risk",
