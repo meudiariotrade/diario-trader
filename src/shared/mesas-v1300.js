@@ -45,6 +45,7 @@ const CATALOGO = Object.freeze([
   T('opcoes-operacoes', 'opcoes', 'depois', 'Minhas operações de opções', 'Posições abertas, vencimentos e resultado', 'operacoes opcoes posicoes vencimento resultado', { rota: 'opc' }),
   // Futuros e day trade
   T('fut-termometro', 'futuros', 'antes', 'Termômetro de abertura WIN e WDO', 'Abertura teórica pelos mercados de fora', 'termometro abertura win wdo indice dolar teorica', { rota: 'home' }),
+  T('fut-justo', 'futuros', 'antes', 'Preço justo do WIN', 'Cash and carry: Ibovespa à vista × DI até o vencimento, contra o preço do contrato', 'preco justo win ind cash carry carrego vencimento di ibovespa a vista agio desagio', { rota: 'mercado:cq', ficha: 'WIN' }),
   T('fut-preparo', 'futuros', 'antes', 'Preparo do pregão e checklist', 'Plano do dia, limites e "Posso operar agora?"', 'preparo checklist plano limites posso operar rotina', { rota: 'dia' }),
   T('fut-terminal', 'futuros', 'durante', 'Terminal', 'Gráfico avançado, comandos e contexto do ativo', 'terminal grafico comandos win wdo', { rota: 'term' }),
   T('fut-daytrade', 'futuros', 'durante', 'Day trade B3', 'Registrar e acompanhar as operações do dia', 'day trade operacoes registrar win wdo', { rota: 'ops' }),
@@ -137,6 +138,7 @@ function abrir(id, env = root) {
     if (alvo && !alvo.classList.contains('selected') && !alvo.classList.contains('on')) alvo.click();
     else if (alvo && x.clique.includes('imgger')) alvo.click();
   }
+  if (x.ficha) { try { env.DiarioFicha?.abrir?.(x.ficha); } catch (e) {} } // v1302: abre a ficha do ativo por cima da tela
   if (x.rolar && d) { // v1301: card dentro da tela (sem sub-aba própria) — só leva até ele
     try { (d.querySelector('#app:not(.v503-fantasma) ' + x.rolar) || d.querySelector(x.rolar))?.scrollIntoView?.({ block: 'start' }); } catch (e) {}
   }
