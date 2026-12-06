@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 ed93805fdb8db955134378a7a81dae1905a15ea56f56091f9029253d070e266f */
+/* Gerado de src/app-theme.css · SHA256 4cccbe366e53708af641521c7e622ad5fd92570efa65a0e692d540895c344791 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9730,3 +9730,19 @@ html body #app table.gxm :is(td,th):nth-child(-n+2){width:84px;white-space:nowra
 /* v1309 — §11: a barra inferior fixa não pode cobrir o elemento rolado até a vista (foco, âncora, toque).
    Sem isto o alvo parava embaixo da barra e o toque caía em "Carteira". */
 @media (max-width:900px){html{scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom))}}
+
+/* v1310 — Probabilidade do Copom pela curva de DI (painel de juros) */
+.j10{margin-top:6px;display:grid;gap:6px;min-width:0}
+.j10-cens{display:grid;gap:4px}
+.j10-cen{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3.2em;align-items:center;gap:8px;font-size:13px}
+.j10-rot{white-space:nowrap;color:var(--tx,#E2E8F0)}
+.j10-bar{display:block;height:8px;border-radius:999px;background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.06));overflow:hidden}
+.j10-bar i{display:block;height:100%;background:linear-gradient(90deg,#FBBF24,#F59E0B);transform-origin:left center}
+.j10-pct{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.j10-tab{overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
+.j10-tab table{width:100%;border-collapse:collapse;white-space:nowrap}
+.j10-tab th{font-weight:500;text-align:left;padding:3px 4px}
+.j10-tab td{padding:3px 4px;border-top:1px solid var(--lg-stroke-2,rgba(255,255,255,.06))}
+.j10-tab .j10-n{text-align:right;font-variant-numeric:tabular-nums}
+.j10-nota{line-height:1.4}
+@media (prefers-reduced-motion:reduce){.j10-bar i{transition:none}}
