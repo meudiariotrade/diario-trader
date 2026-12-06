@@ -285,13 +285,49 @@ function miniChartSvg(x,direction){
   '<polyline points="'+line+'" fill="none" stroke="'+col+'" stroke-width="1.6" stroke-linejoin="round"/>'+
   '</svg>';
 }
-function mobileCards(rows,s){
+function fmtDataSinal(iso){
+ if(!iso)return '';
+ try{return new Date(iso).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});}catch{return String(iso).slice(0,10)}
+}
+function dataSinalMap(){
+ const map=new Map();
+ try{
+  const log=w.DiarioResearchTeses?.historicoSinaisTecnico?.()||[];
+  for(const it of log){const k=it.ticker+'|'+it.dir;if(!map.has(k))map.set(k,it.geradoEm||it.atualizadoEm);}
+  const at=w.DiarioResearchTeses?.sinaisTecnico?.()||[];
+  for(const it of at){const k=it.ticker+'|'+it.dir;if(!map.has(k))map.set(k,it.geradoEm||it.em);}
+ }catch{}
+ return map;
+}
+function renderHistoricoSinaisTec(m){
+ const mkts=m==='br'?['BR']:['US','CRYPTO'];
+ const lista=(w.DiarioResearchTeses?.historicoSinaisTecnico?.({markets:mkts})||[]).slice(0,80);
+ if(!lista.length)return '';
+ const alvos=lista.filter(x=>x.desfecho==='alvo').length;
+ const stops=lista.filter(x=>x.desfecho==='stop').length;
+ const pend=lista.length-alvos-stops;
+ const fech=alvos+stops;
+ const taxa=fech?fmt(alvos/fech*100,1)+'%':'em formação';
+ return '<details class="scr-panel" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:4px 0">📊 Histórico de Sinais Gerados · Assertividade ('+lista.length+' · Alvo '+alvos+' · Stop '+stops+' · Acerto '+taxa+')</summary>'+
+  '<p class="sm mut" style="margin:6px 0 8px">Todo sinal gerado no Técnico fica registrado com data/hora, gatilho, stop e alvo 1 — mesmo que não tenha sido enviado ao Swing Trade — para medir a assertividade real.</p>'+
+  '<div class="scr-kpis" style="margin-bottom:8px">'+[['Total registrados',lista.length],['Atingiu Alvo 1',alvos],['Atingiu Stop',stops],['Em andamento',pend],['Acerto (fechados)',taxa]].map(([l,v])=>'<div class="scr-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+  '<div class="scr-table-wrap" style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table class="tech-table" style="min-width:620px"><thead><tr><th>Data do sinal</th><th>Ativo</th><th>Mercado</th><th>Dir.</th><th>Gatilho</th><th>Stop</th><th>Alvo 1</th><th>Último</th><th>Status</th></tr></thead><tbody>'+
+  lista.slice(0,50).map(x=>{
+   const stTxt=x.desfecho==='alvo'?'✓ Alvo 1':x.desfecho==='stop'?'✕ Stop':'⏳ Em andamento';
+   const stCol=x.desfecho==='alvo'?'#34d399':x.desfecho==='stop'?'#f87171':'#94a3b8';
+   const mLbl=x.market==='CRYPTO'?'Cripto':x.market==='US'?'EUA':'BR';
+   return '<tr><td>'+E(fmtDataSinal(x.geradoEm))+'</td><th>'+E(x.ticker)+'</th><td>'+mLbl+'</td><td><span class="tech821-dir '+(x.dir==='buy'?'up':'dn')+'">'+(x.dir==='buy'?'COMPRA':'VENDA')+'</span></td><td class="tech-num">'+fmtMoney(x.gatilho,x.market)+'</td><td class="tech-num">'+fmtMoney(x.stop,x.market)+'</td><td class="tech-num">'+fmtMoney(x.alvo1,x.market)+'</td><td class="tech-num">'+fmtMoney(x.ultimaCotacao??x.precoSinal,x.market)+'</td><td style="font-weight:700;color:'+stCol+'">'+stTxt+'</td></tr>';
+  }).join('')+'</tbody></table></div></details>';
+}
+function mobileCards(rows,s,sigMap){
  if(!rows.length)return '';
+ const sm=sigMap||dataSinalMap();
  return '<div class="tech-cards-mobile">'+rows.slice(0,40).map(r=>{
   const [key,x]=side(r,s),pl=x.plan||{},st=stageOf(x),mkt=r.market||'BR';
+  const dtS=fmtDataSinal(sm.get(String(r.ticker).toUpperCase()+'|'+key));
   return '<article class="tech-mcard" data-tk="'+E(r.ticker)+'">'+
    '<div class="tech-mcard-head">'+
-    '<div class="tech-mcard-id">'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),22)||'')+'<div><b>'+E(r.ticker)+'</b><small>'+E(marketMeta(mkt).currency)+(r.holding?' · CARTEIRA':'')+(r.watching?' · WATCHLIST':'')+'</small></div></div>'+
+    '<div class="tech-mcard-id">'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),22)||'')+'<div><b>'+E(r.ticker)+'</b><small>'+E(marketMeta(mkt).currency)+(dtS?' · 📅 '+E(dtS):'')+(r.holding?' · CARTEIRA':'')+(r.watching?' · WATCHLIST':'')+'</small></div></div>'+
     '<div class="tech-mcard-badges"><span class="tech821-dir '+(key==='buy'?'up':'dn')+'">'+(key==='buy'?'COMPRA':'VENDA')+'</span><span class="tech-st-pill tech-st-'+st+'">'+E(stageLabels[st]||st)+'</span></div>'+
    '</div>'+
    miniChartSvg(x,key)+
@@ -566,6 +602,22 @@ function view(m){
   '<optgroup label="Estratégias Operacionais">'+presets.map(x=>option(x[0],x[1],s.preset)).join('')+'</optgroup>'+
   '<optgroup label="Radares Quantitativos">'+radarPresets.map(x=>option(x[0],x[1],s.preset)).join('')+'</optgroup></select>';
  const pend=Math.max(0,s.universe.length-s.next);
+ const sigMap=dataSinalMap();
+ const renderRow=r=>{const [key,x]=side(r,s),st=stageOf(x),pl=x.plan||{},vivo=cotacaoVivaTec(r.ticker,x.price),stV=statusGatilhoVivo(pl,key,vivo.px),cf=confluenciaInst(r,key,vivo.px),dtS=fmtDataSinal(sigMap.get(String(r.ticker).toUpperCase()+'|'+key));return '<tr data-tk="'+E(r.ticker)+'"><th>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),18)||'')+E(r.ticker)+(dtS?' <small style="display:block;font-weight:400;opacity:.75">📅 '+E(dtS)+'</small>':'')+(r.bdr?' <small>BDR '+E(r.bdr)+'</small>':'')+(r.holding?' <small>CARTEIRA</small>':'')+(r.watching?' <small>WL</small>':'')+'</th><td><span class="tech821-dir '+(key==='buy'?'up':'dn')+'">'+(key==='buy'?'COMPRA':'SHORT')+'</span></td><td><span class="tech-st-pill tech-st-'+st+'">'+E(stageLabels[st]||st)+'</span>'+(stV?' <small style="display:block;font-size:10.5px">'+E(stV.txt)+'</small>':'')+'</td><td class="tech-num">'+techScore(x.score)+'</td><td class="tech-num">'+fmt(x.metrics.rs,0)+'</td><td class="tech-num">'+fmt(pl.rr,2)+'</td><td class="tech-num">'+fmt(x.metrics.rvol,2)+'x</td><td class="tech-num">'+fmtMoney(pl.entry,r.market||'BR')+'</td><td class="tech-num">'+fmtMoney(pl.stop,r.market||'BR')+'</td><td class="tech-num">'+fmtMoney(pl.target1,r.market||'BR')+'</td><td>'+(cf.total?'🔥 Conf. Total · ':'')+(cf.squeeze?'⚡ Squeeze · ':'')+(cf.balProx?'⚠ Bal. · ':'')+(x.divergencia?.tipo?'Div. '+(x.divergencia.tipo==='alta'?'Alta':'Baixa')+' · ':'')+(x.fib.cluster?'Fibo · ':'')+(x.radars?.obvAntecipador?'OBV Antec. · ':'')+(x.metrics.obvConfirmed?'OBV OK':'OBV pend.')+'</td><td><button type="button" data-tech-detail="'+E(r.ticker)+'">Plano</button> <button type="button" data-dt815="foco" data-tk="'+E(r.ticker)+'">Terminal</button> <button type="button" data-tech-watch="'+E(r.ticker)+'">'+(r.watching?'WL ✓':'+WL')+'</button></td></tr>'};
+ const renderTabela=arr=>'<div class="scr-table-wrap tech-desk-table"><table class="tech-table"><thead>'+(TT?TT.cabecalho(ordT,'<th scope="col">Confluências</th><th scope="col">Ações</th>'):'<tr><th>Ativo</th><th>Direção</th><th>Estágio</th><th>Nota / 10</th><th>RS</th><th>R/R</th><th>Vol. rel.</th><th>Gatilho</th><th>Stop</th><th>Alvo 1</th><th>Confluências</th><th>Ações</th></tr>')+'</thead><tbody>'+arr.slice(0,80).map(renderRow).join('')+'</tbody></table></div>';
+ const usRows=m==='world'?rowsT.filter(r=>r.market==='US'):[];
+ const crRows=m==='world'?rowsT.filter(r=>r.market==='CRYPTO'):[];
+ const worldPills=m==='world'
+  ?('<div class="rtq-hacts" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 10px" role="tablist" aria-label="Separar Ações EUA e Cripto">'+
+    [['all','Todos ('+rowsT.length+')'],['us','🇺🇸 Ações EUA ('+s.rows.filter(r=>r.market==='US').length+')'],['crypto','₿ Cripto 24/7 ('+s.rows.filter(r=>r.market==='CRYPTO').length+')']].map(([k,lb])=>'<button type="button" role="tab" aria-selected="'+(s.filter===k?'true':'false')+'" class="btn s'+(s.filter===k?' on':'')+'" data-tech-mkt-pill="'+k+'">'+lb+'</button>').join('')+
+   '</div>')
+  :'';
+ const corpoOport=m==='world'&&s.filter==='all'&&usRows.length&&crRows.length
+  ?('<h4 style="margin:10px 0 6px;font-size:13px;color:var(--tx)">🇺🇸 Ações EUA · NYSE / Nasdaq ('+usRows.length+')</h4>'+
+    (modoT==='tabela'?'':mobileCards(usRows,s,sigMap))+renderTabela(usRows)+
+    '<h4 style="margin:16px 0 6px;font-size:13px;color:var(--tx)">₿ Criptomoedas · 24/7 USDT ('+crRows.length+')</h4>'+
+    (modoT==='tabela'?'':mobileCards(crRows,s,sigMap))+renderTabela(crRows))
+  :((modoT==='tabela'?'':mobileCards(rowsT,s,sigMap))+renderTabela(rowsT));
  return '<div data-tech-root="'+m+'" data-cl-src="tec-'+m+'"><header class="an-header"><div><p class="an-kicker">SCANNER TÉCNICO QUANTITATIVO</p><h1 id="an-title" class="cl-head">'+(w.DiarioColorLink?.chip('tec-'+m)||'')+title+'</h1><p>Fibonaccing · Pisani · Minervini · Elliott · Radares estruturais · candles fechados</p></div><span class="an-badge">'+s.rows.length+' analisados</span></header>'+
  (w.DiarioFiboVisual?.view(m)||'')+
  opportunityBoard(s)+
@@ -579,11 +631,11 @@ function view(m){
  '<div class="scr-top"><span role="status" aria-live="polite">'+(s.loading?(s.autoScan?'Varredura em lotes: ':'Coletando candles: ')+s.progress+' ativo(s) no lote…':s.error?E(s.error):E(s.info||'Snapshot local com prazo de validade.'))+'</span><div class="tech-action-grid"><button class="btn s" type="button" data-tech-reload="1" '+(s.loading&&!s.autoScan?'disabled':'')+'>Atualizar</button> <button class="btn s" type="button" data-tech-more="1" '+(s.loading||pend<=0?'disabled':'')+'>+ Lote</button> <button class="btn s" type="button" data-tech-scan-all="1" '+(pend<=0&&!s.autoScan?'disabled':'')+'>'+(s.autoScan?'Pausar varredura':'Varrer todos ('+pend+')')+'</button> <button class="btn s" type="button" data-eb-open="'+E(s.preset==='todos'?'fibo':s.preset.replace(/^radar-.*/,'fibo'))+'">Biblioteca</button> <button class="btn s" type="button" data-tech-pdf="1" '+(s.busyPDF||top.length<10?'disabled':'')+' title="'+(top.length<10?'Rode a varredura: o dossiê precisa de 10 ativos validados ('+top.length+' agora).':'Gerar o Dossiê PDF com os 10 melhores')+'">'+(top.length<10?'Dossiê PDF ('+top.length+'/10)':'Dossiê PDF Top 10')+'</button></div></div>'+
  coverageBar(s,m)+
  '<section class="scr-panel tech-panel'+(modoT==='tabela'?' tech1307-tabela':'')+'"><div class="scr-head"><h3>Oportunidades · '+rows.length+' no filtro</h3><span class="scr-hint">Nota 0–10 · confirmação em candles fechados</span>'+(TT?TT.alternador(modoT):'')+'</div>'+
- (modoT==='tabela'?'':mobileCards(rowsT,s))+
- '<div class="scr-table-wrap tech-desk-table"><table class="tech-table"><thead>'+(TT?TT.cabecalho(ordT,'<th scope="col">Confluências</th><th scope="col">Ações</th>'):'<tr><th>Ativo</th><th>Direção</th><th>Estágio</th><th>Nota / 10</th><th>RS</th><th>R/R</th><th>Vol. rel.</th><th>Gatilho</th><th>Stop</th><th>Alvo 1</th><th>Confluências</th><th>Ações</th></tr>')+'</thead><tbody>'+
- rowsT.slice(0,80).map(r=>{const [key,x]=side(r,s),st=stageOf(x),pl=x.plan||{},vivo=cotacaoVivaTec(r.ticker,x.price),stV=statusGatilhoVivo(pl,key,vivo.px),cf=confluenciaInst(r,key,vivo.px);return '<tr data-tk="'+E(r.ticker)+'"><th>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),18)||'')+E(r.ticker)+(r.bdr?' <small>BDR '+E(r.bdr)+'</small>':'')+(r.holding?' <small>CARTEIRA</small>':'')+(r.watching?' <small>WL</small>':'')+'</th><td><span class="tech821-dir '+(key==='buy'?'up':'dn')+'">'+(key==='buy'?'COMPRA':'SHORT')+'</span></td><td><span class="tech-st-pill tech-st-'+st+'">'+E(stageLabels[st]||st)+'</span>'+(stV?' <small style="display:block;font-size:10.5px">'+E(stV.txt)+'</small>':'')+'</td><td class="tech-num">'+techScore(x.score)+'</td><td class="tech-num">'+fmt(x.metrics.rs,0)+'</td><td class="tech-num">'+fmt(pl.rr,2)+'</td><td class="tech-num">'+fmt(x.metrics.rvol,2)+'x</td><td class="tech-num">'+fmtMoney(pl.entry,r.market||'BR')+'</td><td class="tech-num">'+fmtMoney(pl.stop,r.market||'BR')+'</td><td class="tech-num">'+fmtMoney(pl.target1,r.market||'BR')+'</td><td>'+(cf.total?'🔥 Conf. Total · ':'')+(cf.squeeze?'⚡ Squeeze · ':'')+(cf.balProx?'⚠ Bal. · ':'')+(x.divergencia?.tipo?'Div. '+(x.divergencia.tipo==='alta'?'Alta':'Baixa')+' · ':'')+(x.fib.cluster?'Fibo · ':'')+(x.radars?.obvAntecipador?'OBV Antec. · ':'')+(x.metrics.obvConfirmed?'OBV OK':'OBV pend.')+'</td><td><button type="button" data-tech-detail="'+E(r.ticker)+'">Plano</button> <button type="button" data-dt815="foco" data-tk="'+E(r.ticker)+'">Terminal</button> <button type="button" data-tech-watch="'+E(r.ticker)+'">'+(r.watching?'WL ✓':'+WL')+'</button></td></tr>'}).join('')+
- '</tbody></table></div>'+(rows.length?'':'<p class="scr-empty">Nenhum setup com candles fechados e critérios confirmados para este filtro.</p>')+'</section>'+
+ worldPills+
+ corpoOport+
+ (rows.length?'':'<p class="scr-empty">Nenhum setup com candles fechados e critérios confirmados para este filtro.</p>')+'</section>'+
  kpis(s)+graph(rows,s)+
+ renderHistoricoSinaisTec(m)+
  detail(s,rows)+'</div>';
 }
 /* v821: nota técnica com barra na célula. */
@@ -729,8 +781,9 @@ d.addEventListener('input',e=>{if(!e.target?.matches?.('[data-tech-search]')||!a
  if(e.target.value.length===0||e.target.value.length>=2){const sel=e.target.selectionStart;render();const field=d.querySelector('[data-tech-search]');if(field){field.focus();field.setSelectionRange(sel,sel)}}
 });
 d.addEventListener('click',async e=>{
- const el=e.target.closest('[data-tech-modo],[data-tech-ord],[data-tech-preset],[data-tech-reload],[data-tech-more],[data-tech-scan-all],[data-tech-board-stage],[data-tech-watch],[data-tech-alerta],[data-tech-detail],[data-tech-point],[data-tech-close],[data-tech-pdf],[data-tech-ai],[data-tech-conselho]');
+ const el=e.target.closest('[data-tech-modo],[data-tech-ord],[data-tech-preset],[data-tech-mkt-pill],[data-tech-reload],[data-tech-more],[data-tech-scan-all],[data-tech-board-stage],[data-tech-watch],[data-tech-alerta],[data-tech-detail],[data-tech-point],[data-tech-close],[data-tech-pdf],[data-tech-ai],[data-tech-conselho]');
  if(!el||!active())return;e.preventDefault();const m=current,s=states[m];
+ if(el.dataset.techMktPill){s.filter=el.dataset.techMktPill;s.detail='';render();return}
  if(el.dataset.techModo){w.DiarioTecTabela?.gravarModo(el.dataset.techModo);render();return}
  if(el.dataset.techOrd){const TT=w.DiarioTecTabela;if(TT)TT.gravarOrd(TT.proxima(TT.lerOrd(),el.dataset.techOrd));render();return}
  if(el.dataset.techPreset){s.preset=el.dataset.techPreset;s.detail='';render();return}

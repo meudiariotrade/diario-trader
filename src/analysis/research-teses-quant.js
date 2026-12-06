@@ -28,6 +28,7 @@ const K={
  CAPOP:'diario-capital-operacional-v1295',
  MANUAL:'diario-swing-manual-v1295',
  SINAIS_TEC:'diario-sinais-tecnico-v1299',
+ SINAIS_LOG:'diario-sinais-tec-log-v1319',
  PATR:'diario-patrimonio-mesa-v1297'
 };
 const COST_BPS={BR:28,US:18,CRYPTO:36};
@@ -492,7 +493,7 @@ const dedupPorRaiz=list=>{
  }
  return [...byRoot.values()];
 };
-const OPCOES_LIQUIDAS=new Set(['PETR4','VALE3','BBAS3','ITUB4','B3SA3','BBDC4','WEGE3','PRIO3','VBBR3','RENT3','ABEV3','GGBR4','EMBR3','SBSP3','ELET3','SUZB3','CSNA3','LREN3','RADL3','ITSA4','BBSE3','CMIG4','CPLE6','CSAN3','CYRE3','EQTL3','HAPV3','HYPE3','JBSS3','KLBN11','MGLU3','MRFG3','MULT3','NTCO3','PSSA3','RAIL3','RDOR3','SANB11','TIMS3','TOTS3','UGPA3','USIM5','VIVT3','ASAI3','ENGI11','FLRY3','SAPR11','GMAT3']);
+const OPCOES_LIQUIDAS=new Set(['PETR4','PETR3','VALE3','BBAS3','ITUB4','B3SA3','BBDC4','BBDC3','WEGE3','PRIO3','VBBR3','RENT3','ABEV3','GGBR4','GOAU4','EMBR3','SBSP3','ELET3','ELET6','SUZB3','CSNA3','LREN3','RADL3','ITSA4','BBSE3','CMIG4','CPLE6','CSAN3','CYRE3','EQTL3','HAPV3','HYPE3','JBSS3','KLBN11','MGLU3','MRFG3','MULT3','NTCO3','PSSA3','RAIL3','RDOR3','SANB11','TIMS3','TOTS3','UGPA3','USIM5','VIVT3','ASAI3','ENGI11','FLRY3','SAPR11','GMAT3','BOVA11','SMAL11','IVVB11','BRAV3','BRFS3','BEEF3','COGN3','CVCB3','BHIA3','AZUL4','IRBR3','YDUQ3','ECOR3','CCRO3','CPFE3','EGIE3','TAEE11','ISAE4','CMIN3','DXCO3','MRVE3','EZTC3','JHSF3','ALOS3','IGTI11','PCAR3','CRFB3','LWSA3','CASH3','INTB3','POMO4','AURE3','RAIZ4','SMTO3','SLCE3','TEND3','DIRR3','CURY3','VAMO3','MOVI3','STBP3','AZZA3','CEAB3','PETZ3','VIVA3','CXSE3','BPAC11','BRAP4','CSMG3','ENEV3','ALPA4','RECV3','RAPT4','TUPY3','UNIP6']);
 
 function lsGet(k,def){try{const raw=localStorage.getItem(k);return raw?JSON.parse(raw):def}catch{return def}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
@@ -4020,13 +4021,62 @@ const MANUAL_MAX=20;
  * "Armar no Swing" (vira setup com gatilho, aberto só quando o preço romper no pregão) e as Opções sugerem a trava
  * vertical que vai do gatilho ao alvo 1 (prêmios reais da grade do Profit quando houver; senão, estimativa). */
 const ESTAGIOS_SINAL=Object.freeze({confirmado:'Confirmado',pre_rompimento:'Pré-rompimento',pullback:'Pullback',em_formacao:'Em formação'});
+function registrarLogSinaisTec(novos,rows){
+ try{
+  const log=lsGet(K.SINAIS_LOG,[]);
+  const arr=Array.isArray(log)?[...log]:[];
+  const pxMap=new Map();
+  for(const r of (Array.isArray(rows)?rows:[])){
+   const tk=String(r?.ticker||'').toUpperCase();
+   const px=N(r?.buy?.price??r?.sell?.price??r?.preco??r?.price);
+   if(tk&&px>0)pxMap.set(tk,R(px,2));
+  }
+  const agora=new Date().toISOString();
+  // Atualiza cotação atual e status de assertividade dos sinais já registrados no histórico
+  for(const it of arr){
+   const px=pxMap.get(it.ticker);
+   if(px>0){
+    it.ultimaCotacao=px;it.atualizadoEm=agora;
+    if(!it.desfecho){
+     const vd=it.dir==='sell';
+     if(vd?(px<=it.alvo1):(px>=it.alvo1)){it.desfecho='alvo';it.desfechoEm=agora;it.desfechoPx=px;}
+     else if(vd?(px>=it.stop):(px<=it.stop)){it.desfecho='stop';it.desfechoEm=agora;it.desfechoPx=px;}
+    }
+   }
+  }
+  const idxMap=new Map(arr.map((it,i)=>[it.ticker+'|'+it.dir+'|'+String(it.geradoEm||'').slice(0,10),i]));
+  for(const x of (Array.isArray(novos)?novos:[])){
+   const k=x.ticker+'|'+x.dir+'|'+String(x.geradoEm||x.em||agora).slice(0,10);
+   if(idxMap.has(k)){
+    const cur=arr[idxMap.get(k)];
+    cur.ultimaCotacao=x.preco;cur.atualizadoEm=agora;cur.nota=Math.max(cur.nota||0,x.nota||0);
+   }else{
+    arr.unshift({
+     id:'slog-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,5),
+     ticker:x.ticker,market:x.market,dir:x.dir,tf:x.tf||'1d',estagio:x.estagio,nota:x.nota,
+     precoSinal:x.preco,ultimaCotacao:x.preco,gatilho:x.gatilho,stop:x.stop,alvo1:x.alvo1,alvo2:x.alvo2,rr:x.rr,
+     geradoEm:x.geradoEm||x.em||agora,atualizadoEm:agora,desfecho:null,desfechoEm:null,desfechoPx:null
+    });
+    idxMap.set(k,0);
+   }
+  }
+  lsSet(K.SINAIS_LOG,arr.slice(0,300));
+ }catch{}
+}
+function historicoSinaisTecnico(filtro={}){
+ const l=lsGet(K.SINAIS_LOG,[]);
+ return (Array.isArray(l)?l:[]).filter(x=>x&&x.ticker&&(!filtro.market||x.market===filtro.market)&&(!filtro.markets||filtro.markets.includes(x.market)));
+}
 function guardarSinaisTecnico(rows,opts={}){
  const tf=String(opts.tf||'1d');
- if(tf!=='1d')return null; // Swing e Opções trabalham no diário
  const agora=new Date().toISOString(),novos=[];
+ const ant=lsGet(K.SINAIS_TEC,[]);
+ const antArr=Array.isArray(ant)?ant:[];
+ const chave=x=>x.ticker+'|'+x.dir;
+ const antMap=new Map(antArr.filter(x=>x&&x.ticker).map(x=>[chave(x),x]));
  for(const r of (Array.isArray(rows)?rows:[])){
   const mkt=String(r?.market||opts.market||'BR').toUpperCase();
-  if(!r?.ticker||mkt==='CRYPTO')continue;
+  if(!r?.ticker)continue;
   for(const [dir,x] of [['buy',r.buy],['sell',r.sell]]){
    if(!x?.valid||!x.plan)continue;
    const st=String(x.stage||'');
@@ -4038,20 +4088,24 @@ function guardarSinaisTecnico(rows,opts={}){
    const alertas=[...(Array.isArray(x.flags)?x.flags:[])].map(String);
    if(x.radars?.falsoRompimento)alertas.push('Falso rompimento');
    if(rr!==null&&rr<1.5)alertas.push('R/R '+fmt(rr,2)+' abaixo de 1,5');
-   novos.push({ticker:String(r.ticker).toUpperCase(),market:mkt,dir,estagio:st,nota:R(x.score,1),preco:R(x.price,2),
+   const tkU=String(r.ticker).toUpperCase();
+   const prev=antMap.get(tkU+'|'+dir);
+   const geradoEm=prev?.geradoEm||prev?.em||agora;
+   novos.push({ticker:tkU,market:mkt,dir,tf,estagio:st,nota:R(x.score,1),preco:R(x.price,2),
     gatilho:R(g,2),stop:R(stop,2),alvo1:R(a1,2),alvo2:a2>0&&(venda?a2<=a1:a2>=a1)?R(a2,2):null,rr,riscoPct:R(risco/g*100,2),
     confirmado:!!(x.eligible&&!alertas.length),alertas:alertas.slice(0,4),
-    obv:!!x.metrics?.obvConfirmed,mtf:x.metrics?.mtf===true,em:agora});
+    obv:!!x.metrics?.obvConfirmed,mtf:x.metrics?.mtf===true,geradoEm,em:agora});
   }
  }
+ // Sempre registra no histórico de assertividade (inclusive 1h/15m e mesmo que não vá pro Swing)
+ registrarLogSinaisTec(novos,rows);
+ if(tf!=='1d')return null; // Swing e Opções trabalham no diário
  const mercados=new Set(novos.map(x=>x.market).concat(opts.market?[String(opts.market).toUpperCase()]:[]));
- const ant=lsGet(K.SINAIS_TEC,[]);
- const chave=x=>x.ticker+'|'+x.dir;
- const mapa=new Map((Array.isArray(ant)?ant:[]).filter(x=>x&&x.ticker&&!(mercados.has(x.market)&&Date.now()-Date.parse(x.em||0)>3*86400e3)).map(x=>[chave(x),x]));
+ const mapa=new Map(antArr.filter(x=>x&&x.ticker&&!(mercados.has(x.market)&&Date.now()-Date.parse(x.em||0)>3*86400e3)).map(x=>[chave(x),x]));
  // Ativo reanalisado sem sinal válido sai da lista (o estágio mudou ou o plano foi invalidado).
  for(const r of (Array.isArray(rows)?rows:[]))for(const d of ['buy','sell'])mapa.delete(String(r?.ticker||'').toUpperCase()+'|'+d);
  for(const x of novos)mapa.set(chave(x),x);
- const lista=[...mapa.values()].sort((a,b)=>(b.confirmado-a.confirmado)||(b.nota-a.nota)).slice(0,40);
+ const lista=[...mapa.values()].sort((a,b)=>(b.confirmado-a.confirmado)||(b.nota-a.nota)).slice(0,60);
  lsSet(K.SINAIS_TEC,lista);
  return lista;
 }
@@ -4126,9 +4180,12 @@ function cardSinalTec(x,corpo,acoes){
  const cur=CURR[x.market]||'R$',vd=x.dir==='sell';
  const cv=cotVivo(x.ticker,x.preco),px=cv.px??x.preco;
  const dist=px>0?R(((x.gatilho/px)-1)*100,1):null;
- return '<article class="rtq-card rtq-card-sinal"><div class="rtq-card-top"><div class="rtq-id-row">'+(root.DiarioLogos?.html?.(x.ticker,30)||'')+'<div>'+
-  '<span class="rtq-desk-tag rtq-tag-sinal">TÉCNICO · '+(vd?'VENDA':'COMPRA')+' · '+E(ESTAGIOS_SINAL[x.estagio]||x.estagio)+'</span> <b>'+E(x.ticker)+'</b> <small>'+E(x.market)+'</small></div></div>'+
+ const dtGer=fmtDataCurta(x.geradoEm||x.em);
+ const mktLbl=x.market==='CRYPTO'?'CRIPTO 24/7':x.market==='US'?'EUA (US$)':'BRASIL (B3)';
+ return '<article class="rtq-card rtq-card-sinal"><div class="rtq-card-top"><div class="rtq-id-row">'+(root.DiarioLogos?.html?.(String(x.ticker).replace(/USDT$/,''),30)||'')+'<div>'+
+  '<span class="rtq-desk-tag rtq-tag-sinal">TÉCNICO · '+(vd?'VENDA':'COMPRA')+' · '+E(ESTAGIOS_SINAL[x.estagio]||x.estagio)+'</span> <b>'+E(x.ticker)+'</b> <small>'+E(mktLbl)+'</small></div></div>'+
   '<span class="rtq-pill'+(x.confirmado?' ativa':'')+'">Nota '+fmt(x.nota,1)+'/10</span></div>'+
+  (dtGer?'<p class="rtq-meta" style="margin:4px 0 6px">📅 Sinal gerado em <b>'+E(dtGer)+'</b></p>':'')+
   '<div class="rtq-kv"><div><span>Atual'+(cv.src?' · '+E(cv.src):'')+'</span><b>'+(px>0?cur+' '+fmt(px):'—')+'</b></div><div><span>'+(vd?'Gatilho (perder)':'Gatilho (romper)')+'</span><b>'+cur+' '+fmt(x.gatilho)+(dist!=null?' <small>('+(dist>0?'+':dist<0?'−':'')+fmt(Math.abs(dist),1)+'%)</small>':'')+'</b></div>'+
   '<div><span>Stop</span><b>'+cur+' '+fmt(x.stop)+'</b></div><div><span>Alvo 1</span><b>'+cur+' '+fmt(x.alvo1)+'</b></div><div><span>R/R</span><b>'+(x.rr!=null?fmt(x.rr,2)+'×':'—')+'</b></div><div><span>Risco até o stop</span><b>'+(x.riscoPct!=null?fmt(x.riscoPct,2)+'%':'—')+'</b></div></div>'+
   (x.alertas?.length?'<p class="rtq-warn">⚠ '+x.alertas.map(E).join(' · ')+'</p>':'')+
@@ -4138,15 +4195,23 @@ function cardSinalTec(x,corpo,acoes){
 function renderSinaisSwing(){
  const lista=sinaisTecnico();
  const tecs=lsGet(K.TEC,[]),man=setupsManuais();
- const head='<section class="rtq-desk-banner rtq-sinais-banner"><div class="rtq-sinais-top"><span class="rtq-desk-tag rtq-tag-sinal">📡 SINAIS DO TÉCNICO</span><strong>Oportunidades da varredura técnica ('+lista.length+')</strong></div>'+
-  '<p>Vêm de Research › Técnico (cálculo no aparelho, candles diários). "Armar no Swing" cria o setup com gatilho: a operação só abre se o preço romper durante o pregão.</p></section>';
- if(!lista.length)return head+'<p class="rtq-empty">Nenhum sinal guardado. Abra Research › Técnico e rode a varredura; os pullbacks, pré-rompimentos e setups confirmados com nota 5 ou mais aparecem aqui.</p>';
- return head+'<div class="rtq-grid">'+lista.slice(0,18).map(x=>{
+ const br=lista.filter(x=>x.market==='BR');
+ const us=lista.filter(x=>x.market==='US');
+ const cr=lista.filter(x=>x.market==='CRYPTO');
+ const ext=[...us,...cr];
+ const head='<section class="rtq-desk-banner rtq-sinais-banner"><div class="rtq-sinais-top"><span class="rtq-desk-tag rtq-tag-sinal">📡 SINAIS DO TÉCNICO</span><strong>Oportunidades da varredura técnica ('+lista.length+' · Brasil '+br.length+' · Exterior '+ext.length+')</strong></div>'+
+  '<p>Vêm de Research › Técnico (Brasil e EUA &amp; Cripto, candles diários). "Armar no Swing" cria o setup com gatilho: a operação só abre se o preço romper durante a janela do mercado.</p></section>';
+ if(!lista.length)return head+'<p class="rtq-empty">Nenhum sinal guardado. Abra Research › Técnico (Brasil ou EUA &amp; Cripto) e rode a varredura; os pullbacks, pré-rompimentos e setups confirmados com nota 5 ou mais aparecem aqui separados por mercado.</p>';
+ const renderGrupo=(subTit,arr)=>arr.length?('<h4 style="margin:12px 0 8px;font-size:13px;letter-spacing:.02em;color:var(--tx)">'+subTit+' ('+arr.length+')</h4><div class="rtq-grid">'+arr.slice(0,18).map(x=>{
   const sit=situacaoSinalSwing(x,tecs,man);
   const corpo=sit==='operacao'?'<p class="rtq-meta" role="status">✓ Já há operação aberta de '+E(raizCodigo(x.ticker))+' no Swing.</p>':sit==='armado'?'<p class="rtq-meta" role="status">✓ Armado: aguardando o gatilho em Setups manuais.</p>':'';
   const acoes=sit==='livre'?'<button type="button" class="btn s" data-rtq-sinal-armar="'+E(x.ticker+'|'+x.dir)+'">Armar no Swing</button>':'';
   return cardSinalTec(x,corpo,acoes);
- }).join('')+'</div>';
+ }).join('')+'</div>'):'';
+ return head+
+  renderGrupo('🇧🇷 Brasil (B3)',br)+
+  renderGrupo('🇺🇸 Exterior · Ações EUA (US$)',us)+
+  renderGrupo('₿ Exterior · Cripto (24/7)',cr);
 }
 function renderSinaisOpcoes(){
  const lista=sinaisTecnico({market:'BR'});
@@ -4179,7 +4244,7 @@ function validarSetupManual(x){
  const venda=x?.dir==='sell';
  const g=N(x?.gatilho),st=N(x?.stop),a1=N(x?.alvo1),a2=temNum(x?.alvo2)?N(x.alvo2):null;
  const erros={};
- if(!/^[A-Z0-9.\-]{2,12}$/.test(tk))erros.ticker='Informe o código do ativo.';
+ if(!/^[A-Z0-9.\-]{2,16}$/.test(tk))erros.ticker='Informe o código do ativo.';
  if(!(g>0))erros.gatilho='Informe o preço de rompimento (gatilho).';
  if(!(st>0))erros.stop='Informe o stop.';
  else if(g>0&&(venda?st<=g:st>=g))erros.stop=venda?'Na venda, o stop fica acima do gatilho.':'Na compra, o stop fica abaixo do gatilho.';
@@ -4578,24 +4643,33 @@ function renderCentralTeses(manualHtml){
      (ehPb&&(o.confluencias||[]).length?'<p class="rtq-meta">'+(o.confluencias||[]).map(E).join(' · ')+'</p>':'')+
      '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="tecnica">Parecer Áurea</button><button type="button" class="btn s" data-rtq-tg-obs="'+E(o.id)+'">✈ Telegram</button></div></article>';
    }).join('')+'</div>':'<p class="rtq-empty">Nenhum pullback armado agora. A busca roda sobre os ativos em tendência de alta; quando algum corrigir até a MM20 ou à zona de 38,2–61,8% do impulso, aparece aqui com o gatilho.</p>');
-  body='<section class="rtq-desk-banner rtq-desk-swing"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag rtq-tag-swing">SWING TRADE · BR · EUA · CRIPTO</span><strong>Operações em Aberto ('+tecsAbertas.length+') · Preço e Data de Entrada Travados</strong>'+janBadge+'</div><p>Entrada só por pullback, sem esperar o fechamento: compra quando o preço rompe a máxima do candle anterior; venda quando perde a mínima do candle anterior. Stop além do extremo da correção, alvo 1 no topo/fundo anterior e alvo 2 com pelo menos 2 vezes o risco. Preço e data de entrada ficam travados até Stop, Alvo ou Prazo. Entradas e saídas só disparam durante o pregão (até '+E(corteBr)+' na B3).</p>'+limparForaBtn+'</section>'+
+  const renderCardSw=t=>{
+   const o=t.originais||{},cur=CURR[t.market]||'R$';
+   const cv=cotVivo(t.ticker,t.cotacaoAtual),pxAt=cv.px??t.cotacaoAtual;
+   const varPct=o.entrada>0&&pxAt>0?R(((pxAt/o.entrada)-1)*100*(t.dir==='sell'?-1:1),2):null;
+   const diasAb=diasEmAberto(t.criadaEm);
+   const foraLegacy=foiCriadaForaDoPregao(t.criadaEm,t.market||'BR');
+   const avSw=avisosMesaHtml(avisosMesaCard({...t,saude5:t.saude5,mm200:t.mm200},'swing',ctxAvSw));
+   const why=t.explicacao||('Setup '+t.estrategia+' confirmado com confluências: '+((t.confluencias||[]).join(', ')||'estrutura de tendência')+' e R/R '+fmt(o.rr)+'×.');
+   return '<article class="rtq-card rtq-card-swing"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(String(t.ticker).replace(/USDT$/,''),30)+'<div><span class="rtq-desk-tag rtq-tag-swing">SWING · '+(t.dir==='sell'?'VENDA · ':'')+E(t.market||'BR')+'</span> '+seloCarteiraReal(t.ticker,realMap,cur)+' <b>'+E(t.ticker)+'</b> <small>'+E(t.tf)+' · '+E(t.estrategia)+(t.dir==='sell'?' de venda':'')+'</small></div></div><span class="rtq-pill ativa">Em aberto · '+diasAb+'d</span></div>'+
+    '<p class="rtq-meta" style="margin:6px 0 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>🔒 Entrada travada: <b>'+E(fmtDataCurta(t.criadaEm)||'—')+'</b> a <b>'+cur+' '+fmt(o.entrada)+'</b></span>'+(foraLegacy?'<span style="padding:1px 6px;border-radius:999px;font-size:10.5px;background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.35)">⚠ Criada fora do pregão (legada)</span>':'')+'</p>'+
+    '<div class="rtq-kv"><div><span>Entrada travada</span><b>'+cur+' '+fmt(o.entrada)+'</b></div><div><span>Atual'+tagSrc(cv.src)+'</span><b>'+cur+' '+fmt(pxAt)+(varPct!=null?' <small style="font-size:10.5px;color:'+(varPct>=0?'#34d399':'#f87171')+'">'+(varPct>=0?'+':'')+fmt(varPct,1)+'%</small>':'')+'</b></div><div><span>Stop travado</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo 1 / 2</span><b>'+cur+' '+fmt(o.alvos?.[0])+(o.alvos?.[1]?' / '+fmt(o.alvos[1]):'')+'</b></div><div><span>R/R · Nota</span><b>'+fmt(o.rr)+' · '+fmt(o.nota,1)+'</b></div><div><span>Status</span><b>Em aberto</b></div></div>'+
+    avSw+
+    (d=>d?'<p class="rtq-meta rtq-dim">💼 Pelo capital: '+(d.qtd?'<b>'+d.qtd+' ações</b> · R$ '+fmt(d.alocado,2)+' · risco R$ '+fmt(d.risco,2)+' ('+fmt(d.riscoPct,2)+'%)'+(d.limitante!=='risco'?' · limitado pelo '+E(d.limitante):''):E(d.motivo))+'</p>':'')(dimSw.porId.get(t.id))+
+    '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(why)+'</div>'+
+    '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Áurea</button><button type="button" class="btn s" data-rtq-tg-sw="'+E(t.id)+'">✈ Telegram</button><button type="button" class="btn s" data-rtq-fechar-sw="'+E(t.id)+'">✓ Encerrar</button><button type="button" class="btn s" data-rtq-del-sw="'+E(t.id)+'" title="Remover entrada da lista">✕</button></div></article>';
+  };
+  const swBr=tecsAbertas.filter(t=>(t.market||'BR')==='BR');
+  const swExt=tecsAbertas.filter(t=>(t.market||'BR')!=='BR');
+  const swAbertasHtml=tecsAbertas.length
+   ?(swExt.length
+     ?(swBr.length?'<h4 style="margin:12px 0 8px;font-size:13px;color:var(--tx)">🇧🇷 Swing Trade Brasil · B3 ('+swBr.length+')</h4><div class="rtq-grid">'+swBr.slice(0,30).map(renderCardSw).join('')+'</div>':'')+
+      '<h4 style="margin:14px 0 8px;font-size:13px;color:var(--tx)">🌎 Swing Trade Exterior · EUA &amp; Cripto ('+swExt.length+')</h4><div class="rtq-grid">'+swExt.slice(0,30).map(renderCardSw).join('')+'</div>'
+     :'<div class="rtq-grid">'+tecsAbertas.slice(0,40).map(renderCardSw).join('')+'</div>')
+   :'<p class="rtq-empty">Nenhuma operação de Swing Trade em aberto no momento. Durante o pregão (até '+E(corteBr)+' na B3) a entrada abre quando um pullback armado rompe o gatilho; acompanhe a lista abaixo.</p>';
+  body='<section class="rtq-desk-banner rtq-desk-swing"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="rtq-desk-tag rtq-tag-swing">SWING TRADE · BR · EUA · CRIPTO</span><strong>Operações em Aberto ('+tecsAbertas.length+' · Brasil '+swBr.length+' · Exterior '+swExt.length+') · Preço e Data de Entrada Travados</strong>'+janBadge+'</div><p>Entrada só por pullback, sem esperar o fechamento: compra quando o preço rompe a máxima do candle anterior; venda quando perde a mínima do candle anterior. Stop além do extremo da correção, alvo 1 no topo/fundo anterior e alvo 2 com pelo menos 2 vezes o risco. Preço e data de entrada ficam travados até Stop, Alvo ou Prazo. Entradas e saídas só disparam durante o pregão (até '+E(corteBr)+' na B3).</p>'+limparForaBtn+'</section>'+
    renderPainelCapital('swing',capCfgSw,dimSw,curvaSw)+
-   (tecsAbertas.length?'<div class="rtq-grid">'+tecsAbertas.slice(0,40).map(t=>{
-    const o=t.originais||{},cur=CURR[t.market]||'R$';
-    const cv=cotVivo(t.ticker,t.cotacaoAtual),pxAt=cv.px??t.cotacaoAtual;
-    const varPct=o.entrada>0&&pxAt>0?R(((pxAt/o.entrada)-1)*100*(t.dir==='sell'?-1:1),2):null;
-    const diasAb=diasEmAberto(t.criadaEm);
-    const foraLegacy=foiCriadaForaDoPregao(t.criadaEm,t.market||'BR');
-    const avSw=avisosMesaHtml(avisosMesaCard({...t,saude5:t.saude5,mm200:t.mm200},'swing',ctxAvSw));
-    const why=t.explicacao||('Setup '+t.estrategia+' confirmado com confluências: '+((t.confluencias||[]).join(', ')||'estrutura de tendência')+' e R/R '+fmt(o.rr)+'×.');
-    return '<article class="rtq-card rtq-card-swing"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(t.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-swing">SWING · '+(t.dir==='sell'?'VENDA · ':'')+E(t.market||'BR')+'</span> '+seloCarteiraReal(t.ticker,realMap,cur)+' <b>'+E(t.ticker)+'</b> <small>'+E(t.tf)+' · '+E(t.estrategia)+(t.dir==='sell'?' de venda':'')+'</small></div></div><span class="rtq-pill ativa">Em aberto · '+diasAb+'d</span></div>'+
-     '<p class="rtq-meta" style="margin:6px 0 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>🔒 Entrada travada: <b>'+E(fmtDataCurta(t.criadaEm)||'—')+'</b> a <b>'+cur+' '+fmt(o.entrada)+'</b></span>'+(foraLegacy?'<span style="padding:1px 6px;border-radius:999px;font-size:10.5px;background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.35)">⚠ Criada fora do pregão (legada)</span>':'')+'</p>'+
-     '<div class="rtq-kv"><div><span>Entrada travada</span><b>'+cur+' '+fmt(o.entrada)+'</b></div><div><span>Atual'+tagSrc(cv.src)+'</span><b>'+cur+' '+fmt(pxAt)+(varPct!=null?' <small style="font-size:10.5px;color:'+(varPct>=0?'#34d399':'#f87171')+'">'+(varPct>=0?'+':'')+fmt(varPct,1)+'%</small>':'')+'</b></div><div><span>Stop travado</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo 1 / 2</span><b>'+cur+' '+fmt(o.alvos?.[0])+(o.alvos?.[1]?' / '+fmt(o.alvos[1]):'')+'</b></div><div><span>R/R · Nota</span><b>'+fmt(o.rr)+' · '+fmt(o.nota,1)+'</b></div><div><span>Status</span><b>Em aberto</b></div></div>'+
-     avSw+
-     (d=>d?'<p class="rtq-meta rtq-dim">💼 Pelo capital: '+(d.qtd?'<b>'+d.qtd+' ações</b> · R$ '+fmt(d.alocado,2)+' · risco R$ '+fmt(d.risco,2)+' ('+fmt(d.riscoPct,2)+'%)'+(d.limitante!=='risco'?' · limitado pelo '+E(d.limitante):''):E(d.motivo))+'</p>':'')(dimSw.porId.get(t.id))+
-     '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(why)+'</div>'+
-     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Áurea</button><button type="button" class="btn s" data-rtq-tg-sw="'+E(t.id)+'">✈ Telegram</button><button type="button" class="btn s" data-rtq-fechar-sw="'+E(t.id)+'">✓ Encerrar</button><button type="button" class="btn s" data-rtq-del-sw="'+E(t.id)+'" title="Remover entrada da lista">✕</button></div></article>';
-   }).join('')+'</div>':'<p class="rtq-empty">Nenhuma operação de Swing Trade em aberto no momento. Durante o pregão (até '+E(corteBr)+' na B3) a entrada abre quando um pullback armado rompe o gatilho; acompanhe a lista abaixo.</p>')+
+   swAbertasHtml+
    renderSetupsManuais(realMap)+
    renderSinaisSwing()+
    obsHtml+
@@ -5590,7 +5664,7 @@ const api=Object.freeze({
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
  mapearFatorMacro,analisarExposicaoFatores,atribuicaoPerformance,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,
- gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getPatrimonio,setPatrimonio,divisaoPatrimonio,aliquotaIrRf,acumularCdi,acumularIpca,backtestRendaFixa,taxaLiquidaRf,projetarPatrimonio,renderRendaFixa,renderPatrimonioGeral,exposicaoPatrimonio,guardarSinaisTecnico,sinaisTecnico,situacaoSinalSwing,armarSinalNoSwing,travaDoSinal,adicionarTravaDoSinal,renderSinaisSwing,renderSinaisOpcoes,sugerirRebalanceamento,dinheiroParado,getCapitalOp,setCapitalOp,cotVivo,montarCarteiraRf,percentilJuroReal,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
+ gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getPatrimonio,setPatrimonio,divisaoPatrimonio,aliquotaIrRf,acumularCdi,acumularIpca,backtestRendaFixa,taxaLiquidaRf,projetarPatrimonio,renderRendaFixa,renderPatrimonioGeral,exposicaoPatrimonio,guardarSinaisTecnico,sinaisTecnico,historicoSinaisTecnico,situacaoSinalSwing,armarSinalNoSwing,travaDoSinal,adicionarTravaDoSinal,renderSinaisSwing,renderSinaisOpcoes,sugerirRebalanceamento,dinheiroParado,getCapitalOp,setCapitalOp,cotVivo,montarCarteiraRf,percentilJuroReal,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
  carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub
 });
