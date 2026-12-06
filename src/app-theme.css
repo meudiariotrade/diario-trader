@@ -9704,3 +9704,24 @@ html body #app table.gxm :is(td,th):nth-child(-n+2){width:84px;white-space:nowra
 .pp1306-n{margin:0;font-size:12px;color:#94A3B8;font-variant-numeric:tabular-nums}
 .pp1306-n b.g{color:#10B981}.pp1306-n b.r{color:#EF4444}
 .pp1306-f{margin:0;color:#7A8494;font-size:11px;line-height:1.35;font-variant-numeric:tabular-nums}
+
+/* v1308 — Comunicados da CVM no painel da carteira (Início) */
+.cvm1308{font-variant-numeric:tabular-nums;min-width:0}
+.cvm1308 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.cvm1308-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.cvm1308-l{list-style:none;margin:4px 0;padding:0}
+.cvm1308-l li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--lg-stroke-2,#1E232E)}
+.cvm1308-l li:last-child{border-bottom:0}
+.cvm1308 .cvm1308-tk{min-height:40px;padding:0 8px;border-radius:10px;border:1px solid var(--lg-stroke-2,#1E232E);background:var(--lg-l2,rgba(255,255,255,.035));color:#FFFFFF;font-weight:700;font-size:13px;white-space:nowrap}
+.cvm1308-t{min-width:0;display:flex;flex-direction:column;gap:4px}
+.cvm1308-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11px;color:#8A94A6}
+.cvm1308-cat,.cvm1308-novo{padding:2px 8px;border-radius:999px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.cvm1308-cat{background:rgba(148,163,184,.12);color:#CBD5E1}
+.cvm1308-cat.fato{background:rgba(251,191,36,.14);color:#FBBF24}
+.cvm1308-novo{background:rgba(16,185,129,.16);color:#34D399}
+.cvm1308-t a{color:#E2E8F0;font-size:14px;line-height:1.35;text-decoration:none;overflow-wrap:anywhere;min-height:24px}
+.cvm1308-t a:hover,.cvm1308-t a:focus-visible{text-decoration:underline}
+.cvm1308 .cvm1308-b{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--lg-stroke-2,#1E232E);background:transparent;color:#E2E8F0;font-size:13px}
+.cvm1308 .cvm1308-b[disabled]{opacity:.7}
+.cvm1308 .pc-mut,.cvm1308-f{color:#8A94A6}
+.cvm1308-f{line-height:1.5}

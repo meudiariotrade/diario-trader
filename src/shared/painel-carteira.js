@@ -72,11 +72,15 @@ async function calcularRisco(){
 function html(){
  const L=pos(),h=new Date().getHours();
  return '<header><h2>'+(h<10?'Abertura do dia':'Sua carteira hoje')+'</h2><span class="ui-badge">toque num ativo para a ficha</span></header>'+refs()+calor(L)+movers(L)+
-  (L.length?'<h3 class="pc-h3">Risco da carteira</h3>'+concentracao(L)+'<div data-pc-risco-box>'+riscoHtml()+'</div>':'');
+  (L.length?'<h3 class="pc-h3">Risco da carteira</h3>'+concentracao(L)+'<div data-pc-risco-box>'+riscoHtml()+'</div>':'')+(w.DiarioCvmCarteira?.html?.(L)||'');/* v1308: comunicados da CVM */
 }
+/* v1308: o Início é redesenhado sem evento (laço inicial do layout troca o conteúdo do .v4-panel); vigia só os filhos diretos do painel. */
+const vigiados=new WeakSet();
+function vigiar(alvo){if(vigiados.has(alvo))return;vigiados.add(alvo);new MutationObserver(()=>{if(typeof tab!=='undefined'&&tab==='home'&&alvo.isConnected&&!d.getElementById('pc868'))montar()}).observe(alvo,{childList:true})}
 function montar(){
  try{if(typeof tab==='undefined'||tab!=='home')return;const alvo=d.querySelector('#app .v829-home .v829-split>.ui-main');if(!alvo)return;
   let el=d.getElementById('pc868');if(!el){el=d.createElement('section');el.id='pc868';el.className='ui-card pc868';alvo.insertBefore(el,alvo.firstChild?.nextSibling||null)}
+  vigiar(alvo.closest('.v4-panel')||alvo);
   el.innerHTML=html();
  }catch{}
 }
