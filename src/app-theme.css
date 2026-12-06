@@ -9758,3 +9758,28 @@ html body #app table.gxm :is(td,th):nth-child(-n+2){width:84px;white-space:nowra
 .ib1301-tk>.ib1301-t{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
 .ib1301-tk>.ib1301-t>.dl-logo{flex:0 0 auto}
 .ib1301-tk>.ib1301-t>span:last-child{overflow:visible;font-weight:600}
+
+/* v1315 — Macro global no mapa do Terminal (paleta do Terminal, sem vidro) */
+.mg1315{margin:10px 0 4px;min-width:0}
+.mg1315 .mg-num,.mg1315 td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mg1315 .mg-placar{margin:4px 0 6px;color:#E2E8F0;font-size:13px;line-height:1.5}
+.mg1315 .mg-placar b{color:#FFFFFF}
+.mg1315 .mg-lin{margin:2px 0;font-size:12.5px;color:#cbd5e1;line-height:1.5}
+.mg1315 .mg-lin b{color:#E2E8F0}
+.mg1315 .mut{color:#8B95A5}
+.mg1315 .mg-tab{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
+.mg1315 .mg-t{width:100%;border-collapse:collapse;font-size:12.5px}
+.mg1315 .mg-t th{text-align:left;color:#8B95A5;font-weight:600;padding:5px 8px;border-bottom:1px solid #1E232E;white-space:nowrap}
+.mg1315 .mg-t th.num,.mg1315 .mg-t td.num{text-align:right}
+.mg1315 .mg-t td{padding:5px 8px;border-bottom:1px solid #181C26;color:#E2E8F0;white-space:nowrap}
+.mg1315 .mg-t tr.mg-br td{color:#FFFFFF;font-weight:700;box-shadow:inset 2px 0 0 #D4A017}
+.mg1315 .mg-t tr.mg-sel td{background:rgba(129,140,248,.10)}
+.mg1315 .mg-nota{font-size:11.5px;line-height:1.45;margin:6px 0 0}
+html[data-v427-tema=claro] .mg1315 .mg-placar,html[data-v427-tema=claro] .mg1315 .mg-t td{color:#1a1a1a}
+html[data-v427-tema=claro] .mg1315 .mg-placar b,html[data-v427-tema=claro] .mg1315 .mg-t tr.mg-br td{color:#000}
+html[data-v427-tema=claro] .mg1315 .mg-lin,html[data-v427-tema=claro] .mg1315 .mg-lin b{color:#333}
+html[data-v427-tema=claro] .mg1315 .mut,html[data-v427-tema=claro] .mg1315 .mg-t th{color:#555}
+/* v1315 — rodapé de fontes do Terminal com contraste AA (era #777 sobre #0d121a = 4,19:1) */
+html:not([data-v427-tema=claro]) body #app .trfont{color:#8B95A5}
+.mg-fonte{display:block;font-size:11px;color:#8B95A5;font-family:inherit;white-space:normal}
+html[data-v427-tema=claro] .mg-fonte{color:#555}
