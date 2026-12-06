@@ -962,6 +962,16 @@ ${alertasHtml}
       const q = bProx.r === 0 ? 'hoje' : bProx.r === 1 ? 'amanhã' : `em ${bProx.r}d`;
       chips.push(`<button type="button" class="mtv-rchip am" data-mtv-ir-ag="balancos" title="Abrir Balanços B3">🛡 Balanço ${esc(bProx.tk)} ${q}</button>`);
     }
+    try {
+      const sp = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' }).formatToParts(new Date());
+      const pMap = Object.fromEntries(sp.map(x => [x.type, x.value]));
+      const diaNum = Number(pMap.day || 0);
+      const util = pMap.weekday !== 'Sat' && pMap.weekday !== 'Sun';
+      const ultDia = new Date(Number(pMap.year), Number(pMap.month), 0).getDate();
+      if (util && ultDia - diaNum <= 3) {
+        chips.push(`<button type="button" class="mtv-rchip am" data-mtv-ir-tab="imposto" title="Conferir apuração mensal e DARF em Imposto de Renda">🧾 Conferir DARF do mês ›</button>`);
+      }
+    } catch {}
     return `<div class="mtv-radar${ext ? ' is-ext' : ''}" role="region" aria-label="Radar do pregão">${chips.join('')}</div>`;
   }
 
@@ -1152,6 +1162,16 @@ ${alertasHtml}
       pinta(); return;
     }
     if (e.target.closest?.('[data-mtv-ir-pulso]')) { e.preventDefault(); irParaPulso(); return; }
+    const irt = e.target.closest?.('[data-mtv-ir-tab]');
+    if (irt) {
+      e.preventDefault();
+      try {
+        const dest = irt.dataset.mtvIrTab;
+        if (dest && typeof irPara === 'function') irPara(dest);
+        else if (dest) { root.tab = dest; if (typeof render === 'function') render(); }
+      } catch {}
+      return;
+    }
     const irm = e.target.closest?.('[data-mtv-ir-mkt]');
     if (irm) {
       e.preventDefault();

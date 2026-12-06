@@ -47,7 +47,13 @@
  }
  function marketSignals(app){
   let show=false;try{show=tab==='home'}catch{} /* v834: movimentos, insiders e fluxo por ação moram no Início */
-  if(!show)for(const n of app.querySelectorAll('#v518-mov,#v519-ins,#v520-fa'))n.remove();
+  if(!show){for(const n of app.querySelectorAll('#v518-mov,#v519-ins,#v520-fa'))n.remove();return}
+  // v1321 (Onda 3): recolhe Movimentos/Insiders/Fluxo numa gaveta limpa para manter o Início executivo no celular
+  const itens=[...app.querySelectorAll('#v518-mov,#v519-ins,#v520-fa')].filter(n=>!n.closest('.simple-home-signals'));
+  if(!itens.length)return;
+  let box=app.querySelector('.simple-home-signals');
+  if(!box){box=disclosure('Movimentos, Insiders & Fluxo por ação','simple-home-signals');itens[0].before(box)}
+  for(const n of itens)box.append(n);
  }
  // Consolida as referências do antigo radar nas categorias já existentes.
  const symbol=value=>{const s=String(value||'').toUpperCase().split(':').pop();return ({'^BVSP':'IBOV',IBOVESPA:'IBOV','^GSPC':'SPX',SP500:'SPX','^IXIC':'IXIC',NASDAQ:'IXIC','^NDX':'NDX',NASDAQ100:'NDX','DX-Y.NYB':'DXY','BRL=X':'USDBRL','USD/BRL':'USDBRL','USDBRL=X':'USDBRL','ES=F':'ESF','ES1!':'ESF','NQ=F':'NQF','NQ1!':'NQF','YM=F':'YMF','YM1!':'YMF'})[s]||s};
