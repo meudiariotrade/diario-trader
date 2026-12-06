@@ -48,10 +48,10 @@ test('navegação: grade em Research › Opções e Fluxo EWZ no Mercado',()=>{
  assert.match(core,/\['mercado:fl','Fluxo EWZ'\]/);
  assert.match(ap,/opgrade: "analises"/);
 });
-test('v1144: Fluxo EWZ é subaba do Mercado ao lado de Long & Short, com rótulo curto no celular',()=>{
+test('v1144/v1311: Fluxo é subaba do Mercado ao lado de Long & Short (rótulo curto)',()=>{
  const l=fs.readFileSync('src/domains/layers/02-carteira-e-terminal.js','utf8'),css=fs.readFileSync('src/app-theme.css','utf8');
- assert.match(l,/\["ls", "Long & Short"\],\n\s*\["fl", "Fluxo EWZ"\]/);
- assert.match(l,/fl: ' data-curto="EWZ" aria-label="Fluxo EWZ"'/);
+ assert.match(l,/\["ls", "Long & Short"\],\n\s*\["fl", "Fluxo"\]/);
+ assert.match(l,/fl: ' aria-label="Fluxo: estrangeiro na B3 e EWZ"'/);
  assert.match(css,/nav\.m403-primary-tabs\.m403-primary-tabs\{display:grid!important;grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
 });
 test('v1144: erro no /v1/ewz não vira laço de "Carregando" (espera 55 s ou o botão)',()=>{

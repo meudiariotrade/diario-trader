@@ -1209,14 +1209,11 @@
     try{if(typeof FE!=='undefined'&&!document.getElementById('febox'))FE.abort?.abort();}catch(_){}
     if(!app)return;
     try{
-      if(typeof tab!=='undefined'&&tab==='mercado'&&typeof MKT!=='undefined'&&['mu','pn','cq'].includes(MKT.tab)){
-        const m623Col=window.innerWidth>=1100?app.querySelector('#cotbox .m623-term .m623-col:last-child'):null;
-        if(m623Col){
-          app.querySelectorAll('#febox').forEach(el=>{if(!m623Col.contains(el))el.remove();});
-          if(!m623Col.querySelector('#febox')&&typeof feHtml==='function')m623Col.insertAdjacentHTML('beforeend',feHtml());
-        }else if(!app.querySelector('#febox')&&typeof feHtml==='function'){
-          const host=app.querySelector('.dt393-native')||app;
-          host.insertAdjacentHTML('beforeend',feHtml());
+      /* v1311: Fluxo estrangeiro na B3 mora só em Mercado › Fluxo, acima das opções do EWZ. */
+      if(typeof tab!=='undefined'&&tab==='mercado'&&typeof MKT!=='undefined'&&MKT.tab==='fl'){
+        if(!app.querySelector('#febox')&&typeof feHtml==='function'){
+          const flw=app.querySelector('#flwbox');
+          if(flw)flw.insertAdjacentHTML('beforebegin',feHtml());
         }
         if(typeof feCarrega==='function')void feCarrega();
       }

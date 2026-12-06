@@ -3485,7 +3485,7 @@ try {
       ["ops", "Operações"],
       ["cart", "Carteira"],
       ["grade", "Grade ao vivo"],
-      ["fl", "Fluxo EWZ"],
+      ["fl", "Fluxo"],
       ["an", "Análise"],
       ["num", "Números"],
     ],

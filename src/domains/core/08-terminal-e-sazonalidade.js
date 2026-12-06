@@ -2157,7 +2157,7 @@ async function feCarrega(force) {
       if(!s?.closes?.length) s=await window.DiarioTecnico?.serie?.('^BVSP','br');
       if(s&&!controller.signal.aborted)FE.ibov=s;
     }catch(_){FE.ibov=null;}
-  }catch(e){if(e.name!=='AbortError')FE.err=String(e.message||e);}
+  }catch(e){if(e.name!=='AbortError'){const m=String(e.message||e);FE.err=/failed to fetch|load failed|networkerror|network request/i.test(m)?'Sem conexão com a fonte do fluxo agora. Toque em ↻ para tentar de novo.':m;}}
   finally{FE.busy=0;if(!controller.signal.aborted){FE.ts=Date.now();const el=document.getElementById('febox');if(el)el.outerHTML=feHtml();}}
 }
 const feMi = (e) => {
@@ -2207,12 +2207,7 @@ document.addEventListener("click", (ev) => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && document.getElementById("febox")) feCarrega(false);
 });
-{
-  const e = vPainelMk;
-  vPainelMk = function () {
-    return (setTimeout(() => feCarrega(false), 0), feHtml() + e.apply(this, arguments));
-  };
-}
+/* v1311: o Fluxo estrangeiro na B3 saiu de Cotações e foi para Mercado › Fluxo (junto do EWZ). */
 {
   const e = imgDesenha;
   imgDesenha = function () {
