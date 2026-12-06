@@ -22194,10 +22194,20 @@ async function doAuth(e) {
     ((SY.msg = em(o)), render());
   }
 }
-// Biblioteca é local: livros e anotações não entram no JSON do diário enviado ao Supabase.
+// Biblioteca é local: livros, anotações e imagens base64 pesadas não entram no JSON do diário sincronizado.
 const pub = () => {
   const { uid: e, st: t, up: a, lastSyncAt: o, books: livrosLocais, ...s } = S;
-  return { ...s, days: diarioDaysCanonical() };
+  const raw = { ...s, days: diarioDaysCanonical() };
+  try {
+    // v1328: remove qualquer data:image/ ou blob base64 (>4KB) vazado dentro do JSON principal (evita HTTP 413 muito_grande).
+    const limpo = JSON.parse(JSON.stringify(raw, (k, v) => {
+      if (typeof v === "string" && v.length > 4000 && /^data:(image|audio|video|application\/pdf);base64,/i.test(v)) return "";
+      return v;
+    }));
+    return limpo;
+  } catch {
+    return raw;
+  }
 };
 function syncSoon() {
   (clearTimeout(sT), SESS && (sT = setTimeout(() => sync(), 3e3)));

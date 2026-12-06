@@ -1,7 +1,7 @@
 import {COLECOES} from './colecoes-v902.mjs';
 import {autenticarUsuario} from './auth-jwks-v931.mjs';
 /* v900: snapshots privados. Sem dados de mercado, service-role ou cookies. */
-const LIMIT=1400000;
+const LIMIT=1950000;
 function out(data,status,origin,env){
  const h={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin'};
  if(origin===env.ALLOWED_ORIGIN)h['Access-Control-Allow-Origin']=origin;
