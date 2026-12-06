@@ -610,7 +610,7 @@ html[data-v427-tema=claro] .an-history-summary::before{color:#8B6524}
 #an-root .tech-st-pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:650;white-space:nowrap;border:1px solid rgba(148,163,184,.25);color:#cbd5e1;background:rgba(148,163,184,.08)}
 #an-root .tech-st-confirmado{color:#10b981;border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.12)}
 #an-root .tech-st-pre_rompimento,#an-root .tech-st-pullback{color:#f59e0b;border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.12)}
-#an-root .tech-st-exaustao,#an-root .tech-st-invalidado{color:#ef4444;border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.1)}
+#an-root .tech-st-exaustao,#an-root .tech-st-invalidado{color:#f87171;border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.1)}
 #an-root .tech-penalties{margin:8px 0;padding:8px 10px;border-radius:8px;border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.08);font-size:12px;color:#e2e8f0}
 #an-root .tech-detail-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 #an-root .tech-cards-mobile{display:none}
@@ -892,3 +892,21 @@ html[data-v427-tema=claro] .rtq-exp-trilho i{background:rgba(71,85,105,.55)}
 .rtq-card-sinal .rtq-kv b,.rtq-card-sinal .rtq-kv small{font-variant-numeric:tabular-nums}
 .rtq-card-sinal .rtq-kv-trava{margin-top:8px}
 html[data-v427-tema=claro] .rtq-tag-sinal{background:rgba(79,70,229,.08);color:#3730A3;border-color:rgba(79,70,229,.3)}
+
+/* v1307 — Técnico em modo tabela (Cartões | Tabela) e colunas ordenáveis */
+#an-root [data-tech-root] .scr-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+#an-root .tech1307-modo{display:inline-flex;gap:6px;margin-left:auto}
+/* cores do selecionado seguem o padrão global de botão .on / aria-pressed (véu âmbar) */
+html body #an-root [data-tech-root] .tech1307-modo button{min-height:40px;padding:6px 14px;border-radius:999px!important;font-size:12.5px;font-weight:600;cursor:pointer}
+#an-root .tech-table th[aria-sort]{text-align:left;white-space:nowrap}
+#an-root .tech1307-ord{background:none;border:0;padding:4px 0;margin:0;color:inherit;font:inherit;font-weight:600;letter-spacing:inherit;text-transform:inherit;cursor:pointer;white-space:nowrap;min-height:32px}
+#an-root .tech1307-ord.on{color:#FBBF24}
+#an-root .tech-table td.tech-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:859px){
+ #an-root .tech1307-tabela .tech-desk-table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y!important;overscroll-behavior-x:contain!important}
+ #an-root .tech1307-tabela .tech-table{min-width:1040px}
+ #an-root .tech1307-tabela .tech-table :is(td,th){white-space:nowrap}
+ #an-root .tech1307-tabela .tech-table tbody th,#an-root .tech1307-tabela .tech-table thead th:first-child{position:sticky;left:0;z-index:1;background:#0d0f15}
+ #an-root .tech1307-ord{min-height:40px}
+ #an-root .tech1307-modo{margin-left:0}
+}
