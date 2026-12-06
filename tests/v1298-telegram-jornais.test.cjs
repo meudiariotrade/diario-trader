@@ -27,7 +27,7 @@ test('v1298: janelas de envio — manhã, pregão, fechamento e fim de semana, s
   const { enviosDevidos } = await mod();
   // segunda 07/12/2026 07:40 BRT = 10:40 UTC
   assert.deepEqual(enviosDevidos(ms('2026-12-07T10:40:00Z')).map((x) => x.tipo), ['bomdia']);
-  assert.deepEqual(enviosDevidos(ms('2026-12-07T11:00:00Z')).map((x) => x.chave), ['jornal:2026-12-07:manha', 'mesa:jornal:2026-12-07:manha']);
+  assert.deepEqual(enviosDevidos(ms('2026-12-07T11:00:00Z')).map((x) => x.chave), ['jornal:2026-12-07:manha'], 'v1314: Jornal do Pregão (Supabase) saiu do Telegram');
   assert.deepEqual(enviosDevidos(ms('2026-12-07T10:42:00Z')), [], 'Fora do minuto múltiplo de 10 não lê nada');
   assert.deepEqual(enviosDevidos(ms('2026-12-07T21:40:00Z')).map((x) => x.tipo), ['fechamento']);
   assert.deepEqual(enviosDevidos(ms('2026-12-07T15:00:00Z')), [], 'Meio do pregão: nada');
@@ -98,38 +98,34 @@ test('v1298: mensagem longa é dividida em partes de até 3.900 caracteres sem q
   assert.equal(partes.join('\n'), linhas.join('\n'));
 });
 
-test('v1298: cron lê a edição uma vez, envia, trava no KV e não repete', async () => {
+test('v1314: cron monta pelo Worker (sem Supabase), envia, trava no KV e não repete', async () => {
   const { cronTelegramJornal } = await mod();
   const kv = new Map();
-  const env = {
-    TELEGRAM_BOT_TOKEN: 't', TELEGRAM_CHAT_ID: 'c', SUPABASE_URL: 'https://vdzwydizostutukppcsj.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k'.repeat(40),
-    NEWS_CACHE: { get: async (k) => kv.get(k) || null, put: async (k, v) => { kv.set(k, v); } },
-  };
+  const env = { TELEGRAM_BOT_TOKEN: 't', TELEGRAM_CHAT_ID: 'c', NEWS_CACHE: { get: async (k) => kv.get(k) || null, put: async (k, v) => { kv.set(k, v); } } };
+  const mercado = { mercados: { grupos: [{ g: 'x', itens: [
+    { s: 'CME_MINI:ES1!', px: 7305, d1: -1.49, horarioPreco: '2026-12-07T10:30:00Z' },
+    { s: 'FX_IDC:USDBRL', px: 5.7034, d1: 0.77, horarioPreco: '2026-12-04T21:30:04Z' },
+    { s: 'AMEX:EWZ', px: 31.15, d1: -0.67, horarioPreco: '2026-12-05T00:59:32Z' }] }] } };
+  const rotas = [];
+  const local = async (r) => { rotas.push(r); return new Response(JSON.stringify(r === '/v1/mercado' ? mercado : {}), { status: 200 }); };
   const chamadas = [];
-  const f = async (url, init) => {
-    chamadas.push(String(url));
-    if (String(url).includes('/rest/v1/analise_cache')) {
-      assert.match(String(url), /chave=eq\.jornal%3A2026-12-07%3Amanha/);
-      assert.equal(init.method, undefined, 'Só leitura (GET)');
-      return new Response(JSON.stringify([{ dia: '2026-12-07', dados: EDICAO }]), { status: 200 });
-    }
-    return new Response(JSON.stringify({ ok: true, result: { message_id: 7 } }), { status: 200 });
-  };
-  const r1 = await cronTelegramJornal(ms('2026-12-07T10:40:00Z'), env, f);
+  const f = async (url) => { chamadas.push(String(url)); return new Response(JSON.stringify({ ok: true, result: { message_id: 7 } }), { status: 200 }); };
+  const r1 = await cronTelegramJornal(ms('2026-12-07T10:40:00Z'), env, f, local);
   assert.deepEqual(r1.map((x) => x.status), ['enviado']);
-  assert.equal(chamadas.filter((u) => u.includes('api.telegram.org')).length, 1);
-  const r2 = await cronTelegramJornal(ms('2026-12-07T10:50:00Z'), env, f);
-  assert.deepEqual(r2, [], 'Já enviado: nem lê o Supabase');
-  assert.equal(chamadas.filter((u) => u.includes('analise_cache')).length, 1);
-  // sem segredos do Telegram: não faz nada
-  assert.deepEqual(await cronTelegramJornal(ms('2026-12-07T21:40:00Z'), { ...env, TELEGRAM_BOT_TOKEN: '' }, f), []);
-  // falha do Telegram: não marca e tenta de novo
+  assert.ok(chamadas.every((u) => u.includes('api.telegram.org')), 'Só o Telegram sai para a rede');
+  assert.ok(!chamadas.some((u) => /supabase/.test(u)));
+  assert.ok(rotas.includes('/v1/mercado') && rotas.includes('/v1/mesa'));
+  const r2 = await cronTelegramJornal(ms('2026-12-07T10:50:00Z'), env, f, local);
+  assert.deepEqual(r2, [], 'Já enviado: nem monta de novo');
+  assert.deepEqual(await cronTelegramJornal(ms('2026-12-07T21:40:00Z'), { ...env, TELEGRAM_BOT_TOKEN: '' }, f, local), []);
+  assert.deepEqual(await cronTelegramJornal(ms('2026-12-07T21:40:00Z'), env, f), [], 'Sem acesso às rotas do Worker: não faz nada');
   const kv2 = new Map();
   const env2 = { ...env, NEWS_CACHE: { get: async (k) => kv2.get(k) || null, put: async (k, v) => { kv2.set(k, v); } } };
-  const falha = async (url) => String(url).includes('analise_cache') ? new Response(JSON.stringify([{ dia: '2026-12-07', dados: EDICAO }])) : new Response(JSON.stringify({ ok: false, description: 'Bad Request' }), { status: 400 });
-  const r3 = await cronTelegramJornal(ms('2026-12-07T21:40:00Z'), env2, falha);
+  const falha = async () => new Response(JSON.stringify({ ok: false, description: 'Bad Request' }), { status: 400 });
+  const r3 = await cronTelegramJornal(ms('2026-12-07T21:40:00Z'), env2, falha, local);
   assert.equal(r3[0].status, 'erro');
   assert.equal(kv2.size, 0);
+  assert.doesNotMatch(fs.readFileSync('cloudflare/diario-noticias/telegram-jornal-v1298.mjs', 'utf8'), /analise_cache|SUPABASE/);
 });
 
 test('v1298: agenda nova (fim de semana e Jornal do Pregão) sem mexer nas 16 rotinas do corte', async () => {
@@ -150,5 +146,5 @@ test('v1298: agenda nova (fim de semana e Jornal do Pregão) sem mexer nas 16 ro
   assert.match(an, /"fds" = edição de fim de semana, focada EXCLUSIVAMENTE na semana que vem/);
   assert.match(an, /if \(E\.ed === 'fds'\) pedido \+= FDS_PEDIDO;/);
   const w = fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs', 'utf8');
-  assert.match(w, /if\(enviosDevidos\(e\.scheduledTime\)\.length\)o\.waitUntil\(cronTelegramJornal\(e\.scheduledTime,t\)/);
+  assert.match(w, /if\(enviosDevidos\(e\.scheduledTime\)\.length\)o\.waitUntil\(cronTelegramJornal\(e\.scheduledTime,t,fetch,\(u\)=>Qs\.fetch\(new Request\('https:\/\/diario-trader\.interno'\+u\),t,o\)\)/);
 });

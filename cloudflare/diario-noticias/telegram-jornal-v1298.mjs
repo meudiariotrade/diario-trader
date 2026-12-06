@@ -3,11 +3,13 @@
  * Fechamento do Pregão (edição da noite) e Revista do Fim de Semana (edição "fds": o que rolou no fim de semana
  * e o que espera a semana).
  *
- * Como roda: no cron do Worker diario-trader (a cada 2 min), mas só olha o Supabase em horários fixos de Brasília
- * (minuto múltiplo de 10 dentro da janela de cada edição) e só enquanto a edição não foi enviada (trava no KV).
- * Cada tentativa é UMA leitura pequena de analise_cache (a edição já pronta). Sem IA aqui: o texto vem da edição
- * e a formatação é feita por código. Token e chat_id ficam só como secrets do Worker.
+ * Como roda: no cron do Worker diario-trader (a cada 2 min), em horários fixos de Brasília (minuto múltiplo de 10
+ * dentro da janela de cada edição) e só enquanto a edição não foi enviada (trava no KV).
+ * v1314: sem Supabase. O texto é montado pelo código (telegram-worker-v1314.mjs) com os dados que o próprio Worker
+ * já tem em cache. Token e chat_id ficam só como secrets do Worker.
  */
+import { coletarDadosTelegram, montarTelegramV1314 } from './telegram-worker-v1314.mjs';
+
 const KV_PREFIX = 'diario:tg:jornal:v1298:';
 const KV_TTL = 30 * 86400;
 const LIMITE_MSG = 3900; // Telegram aceita 4096 caracteres por mensagem
@@ -30,7 +32,7 @@ export function brasilia(ms) {
  * fim de semana sábado 09h30 e domingo 18h30 (agenda do Worker diario-radar). */
 export const JANELAS_TG_JORNAL = Object.freeze([
   { tipo: 'bomdia', ed: 'manha', fonte: 'jornal', dias: [1, 2, 3, 4, 5], ini: 460, fim: 570 },
-  { tipo: 'pregao', ed: 'manha', fonte: 'mesa', dias: [1, 2, 3, 4, 5], ini: 480, fim: 580 },
+  // v1314: o Jornal do Pregão (plano da mesa) dependia da edição gravada no Supabase e saiu do Telegram.
   { tipo: 'fechamento', ed: 'tarde', fonte: 'jornal', dias: [1, 2, 3, 4, 5], ini: 1120, fim: 1230 },
   { tipo: 'fds', ed: 'fds', fonte: 'jornal', dias: [6], ini: 590, fim: 690 },
   { tipo: 'fds', ed: 'fds', fonte: 'jornal', dias: [0], ini: 1130, fim: 1230 },
@@ -188,17 +190,6 @@ export function dividirMensagem(html, limite = LIMITE_MSG) {
   return out;
 }
 
-async function lerEdicao(env, chave, f = fetch) {
-  const url = String(env.SUPABASE_URL || 'https://vdzwydizostutukppcsj.supabase.co');
-  const key = String(env.SUPABASE_SERVICE_ROLE_KEY || '');
-  if (!/^https:\/\/vdzwydizostutukppcsj\.supabase\.co$/.test(url) || key.length < 30) return null;
-  const r = await f(`${url}/rest/v1/analise_cache?select=dia,dados&chave=eq.${encodeURIComponent(chave)}&limit=1`, {
-    headers: { apikey: key, Authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(6000),
-  });
-  if (!r.ok) { try { await r.body?.cancel(); } catch { /* */ } return null; }
-  const j = await r.json().catch(() => null);
-  return Array.isArray(j) && j[0] ? j[0] : null;
-}
 
 async function enviar(token, chatId, html, f = fetch) {
   const r = await f(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -211,17 +202,18 @@ async function enviar(token, chatId, html, f = fetch) {
   return j.result?.message_id || null;
 }
 
-/** Rodada do cron: envia as edições devidas e ainda não enviadas. Retorna o que fez (para testes). */
-export async function cronTelegramJornal(ms, env, f = fetch) {
+/** Rodada do cron: envia as edições devidas e ainda não enviadas. Retorna o que fez (para testes).
+ * v1314: sem Supabase. buscarLocal(rota) chama as rotas do próprio Worker; o texto é montado pelo código. */
+export async function cronTelegramJornal(ms, env, f = fetch, buscarLocal = null) {
   const token = String(env?.TELEGRAM_BOT_TOKEN || '').trim(), chatId = String(env?.TELEGRAM_CHAT_ID || '').trim();
-  if (!token || !chatId || !env?.NEWS_CACHE) return [];
+  if (!token || !chatId || !env?.NEWS_CACHE || typeof buscarLocal !== 'function') return [];
   const feitos = [];
+  let dados = null;
   for (const e of enviosDevidos(ms)) {
     const kv = KV_PREFIX + e.id;
     if (await env.NEWS_CACHE.get(kv).catch(() => null)) continue;
-    const row = await lerEdicao(env, e.chave, f).catch(() => null);
-    if (!row?.dados) { feitos.push({ id: e.id, status: 'aguardando' }); continue; }
-    const html = formatarJornalTelegram(e.tipo, row.dados, e.dia);
+    dados = dados || await coletarDadosTelegram(buscarLocal).catch(() => null);
+    const html = dados ? montarTelegramV1314(e.tipo, dados, e.dia, ms) : '';
     if (!html) { feitos.push({ id: e.id, status: 'sem_conteudo' }); continue; }
     const ids = [];
     try { for (const parte of dividirMensagem(html)) ids.push(await enviar(token, chatId, parte, f)); }

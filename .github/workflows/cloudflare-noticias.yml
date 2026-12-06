@@ -28,6 +28,10 @@ on:
       - 'cloudflare/diario-noticias/copom-di-v1310.mjs'
       - 'cloudflare/diario-noticias/ewz-tv-v1311.mjs'
       - 'tests/v1311-ewz-tv.test.cjs'
+      - 'cloudflare/diario-noticias/telegram-worker-v1314.mjs'
+      - 'cloudflare/diario-noticias/telegram-jornal-v1298.mjs'
+      - 'tests/v1298-telegram-jornais.test.cjs'
+      - 'tests/v1314-telegram-worker.test.cjs'
       - 'cloudflare/diario-noticias/juros.mjs'
       - 'tests/v1310-copom-di.test.cjs'
       - 'tests/v1306-perpetuo-ewz.test.cjs'
@@ -94,6 +98,7 @@ jobs:
       - run: node --check cloudflare/diario-noticias/cvm-docs-v1308.mjs && node --test tests/v1308-cvm-docs.test.cjs
       - run: node --check cloudflare/diario-noticias/copom-di-v1310.mjs && node --test tests/v1310-copom-di.test.cjs
       - run: node --check cloudflare/diario-noticias/ewz-tv-v1311.mjs && node --test tests/v1311-ewz-tv.test.cjs
+      - run: node --check cloudflare/diario-noticias/telegram-worker-v1314.mjs && node --test tests/v1314-telegram-worker.test.cjs tests/v1298-telegram-jornais.test.cjs
       - name: Validar bundle Wrangler com o módulo Finnhub
         run: npx --yes wrangler@4.166.0 deploy --dry-run --config cloudflare/diario-noticias/wrangler.jsonc
       - name: Bloquear redirect incompatível no Worker
