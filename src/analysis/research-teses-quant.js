@@ -1198,7 +1198,9 @@ function avaliarQuantAcao(r,opts={}){
  /* v1236/v1238: Consenso Sell-Side (BR + Wall Street US) + Aluguel de Ações BTC (B3 BDI) */
  const cons=(isUs?root.DiarioConsensoBtc?.consenso_us?.[tkUp]:root.DiarioConsensoBtc?.consenso?.[tkUp])||root.DiarioConsensoBtc?.consenso?.[tkUp]||root.DiarioConsensoBtc?.consenso_us?.[tkUp]||null;
  const btc=!isUs?(root.DiarioConsensoBtc?.btc?.[tkUp]||null):null;
- const consUpside=cons?.alvoMedio&&preco>0?R(((cons.alvoMedio/preco)-1)*100,1):null;
+ /* v1318: usava a variável inexistente `preco` (ReferenceError "preco is not defined" no Ranking EUA quando havia consenso). */
+ const pxCons=px??N(r?.preco_referencia);
+ const consUpside=cons?.alvoMedio&&pxCons>0?R(((cons.alvoMedio/pxCons)-1)*100,1):null;
  const capVal=N(r?.cap??r?.valor_mercado??r?.market_cap_brl);
  const btcPctCap=btc?.volBrl>0&&capVal>0?R((btc.volBrl/capVal)*100,2):null;
  const ajCons=cons?(consUpside!=null&&consUpside>=15&&(cons.recChave==='strong_buy'||cons.recChave==='buy')?3:(cons.recChave==='sell'||cons.recChave==='strong_sell'||(consUpside!=null&&consUpside<=-10)?-4:0)):0;
