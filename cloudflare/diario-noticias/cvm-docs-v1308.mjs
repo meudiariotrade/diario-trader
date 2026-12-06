@@ -33,9 +33,9 @@ export function lerRAD(dados) {
   return out;
 }
 
-async function radCategoria(cat, de, ate, buscar) {
+async function radCategoria(cat, de, ate, buscar, espera = TIMEOUT) {
   const corpo = { dataDe: dataBR(de), dataAte: dataBR(ate), empresa: '', setorAtividade: '-1', categoriaEmissor: '-1', situacaoEmissor: '-1', tipoParticipante: '-1', dataReferencia: '', categoria: cat + '-1_-1', periodo: '2', horaIni: '', horaFim: '', palavraChave: '', ultimaDtRef: 'false', tipoEmpresa: '0', token: '', versaoCaptcha: '' };
-  const r = await buscar(RAD, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8', ...UA }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(TIMEOUT) });
+  const r = await buscar(RAD, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8', ...UA }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(espera) });
   if (!r.ok) throw new Error('RAD HTTP ' + r.status);
   const j = await r.json();
   if (j?.d?.temErro) throw new Error('RAD: ' + String(j.d.msgErro || 'erro').slice(0, 60));
@@ -43,10 +43,10 @@ async function radCategoria(cat, de, ate, buscar) {
 }
 
 /** Consulta direta ao RAD: documentos dos últimos 7 dias, todas as empresas. */
-export async function radDocumentos(buscar = fetch, agora = Date.now()) {
+export async function radDocumentos(buscar = fetch, agora = Date.now(), espera = TIMEOUT) {
   const ate = new Date(agora), de = new Date(agora - DIAS * 86400e3);
   const docs = [];
-  for (const cat of Object.keys(CATEGORIAS_V1308)) docs.push(...await radCategoria(cat, de, ate, buscar));
+  for (const cat of Object.keys(CATEGORIAS_V1308)) docs.push(...await radCategoria(cat, de, ate, buscar, espera));
   return docs;
 }
 
