@@ -65,6 +65,10 @@ test('Mentor gera aula de PDF e preserva dicionário e diagramas SVG',{timeout:9
  await page.locator('[data-tp-pdf-last]').fill('2');
  await page.evaluate(()=>TecnicaPratica.view.refresh());
  await expect(page.locator('.tp-pdf')).toHaveAttribute('open','');
+ // v1309: a seção é refeita enquanto o estado local carrega e o arquivo escolhido antes
+ // disso se perdia ("Escolha um PDF"). Escolhe de novo com a tela parada e confere.
+ await page.locator('[data-tp-pdf-file]').setInputFiles({name:'apostila.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7\nfixture')});
+ await expect.poll(()=>page.locator('[data-tp-pdf-file]').evaluate(i=>i.files.length)).toBe(1);
  await page.locator('[data-tp-pdf-form] button[type="submit"]').click();
  await expect(page.locator('[data-tp-pdf-status]')).toContainText('Aula salva',{timeout:15000});
  assert.equal(sent.paginas,'1–2');
@@ -127,10 +131,12 @@ test('vídeo privado da ponte permanece associado à aula gerada, sem trocar de 
  // um clique real/trusted mesmo se a primeira instância do botão for desmontada.
  let migrated=false;
  for(let attempt=0;attempt<4&&!migrated;attempt++){
+  // v1309: sem force. O clique forçado pula a checagem de alvo e, com a tela
+  // ainda se refazendo, caía na barra inferior ("Carteira"): tab virava carteiras.
   if((await details.getAttribute('open'))===null)
-   await details.locator('summary').click({force:true,timeout:3000});
+   await details.locator('summary').click({timeout:3000});
   try{
-   await details.locator('[data-tp-film-migrate]').click({force:true,timeout:2000});
+   await details.locator('[data-tp-film-migrate]').click({timeout:3000});
    migrated=true;
   }catch(error){if(attempt===3)throw error}
  }

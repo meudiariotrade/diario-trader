@@ -27,6 +27,7 @@ on:
       - 'cloudflare/diario-noticias/cvm-docs-v1308.mjs'
       - 'tests/v1306-perpetuo-ewz.test.cjs'
       - 'tests/v1308-cvm-docs.test.cjs'
+      - 'scripts/coletar-cvm-docs.mjs'
       - 'tests/v1277-cripto-mesa.test.cjs'
       - 'cloudflare/diario-noticias/candles.mjs'
       - 'cloudflare/diario-noticias/dados-publicos.mjs'
