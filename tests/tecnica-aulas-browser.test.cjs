@@ -127,10 +127,12 @@ test('vídeo privado da ponte permanece associado à aula gerada, sem trocar de 
  // um clique real/trusted mesmo se a primeira instância do botão for desmontada.
  let migrated=false;
  for(let attempt=0;attempt<4&&!migrated;attempt++){
+  // v1309: sem force. O clique forçado pula a checagem de alvo e, com a tela
+  // ainda se refazendo, caía na barra inferior ("Carteira"): tab virava carteiras.
   if((await details.getAttribute('open'))===null)
-   await details.locator('summary').click({force:true,timeout:3000});
+   await details.locator('summary').click({timeout:3000});
   try{
-   await details.locator('[data-tp-film-migrate]').click({force:true,timeout:2000});
+   await details.locator('[data-tp-film-migrate]').click({timeout:3000});
    migrated=true;
   }catch(error){if(attempt===3)throw error}
  }
