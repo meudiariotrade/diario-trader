@@ -460,6 +460,50 @@ async function tgEnviarPdf({id,filename,caption,pdfBase64,forcar=false}){
   return j;
  }catch(e){return {ok:false,erro:String(e?.message||e)};}
 }
+/* v1324: Sincroniza raízes B3 das carteiras com o Cloudflare Worker (1x/dia) para alertas CVM automáticos. */
+function tgSyncWatchlistCvm(){
+ if(tgEhTeste()||typeof fetch!=='function')return;
+ const dia=new Date().toISOString().slice(0,10);
+ try{if(localStorage.getItem('diario-tg-cvm-sync-v1324')===dia)return;}catch(_){}
+ const set=new Set();
+ const addTk=tk=>{const r=String(tk||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);if(/^[A-Z][A-Z0-9]{3}$/.test(r))set.add(r);};
+ (lsGet(K.MENS,null)?.posicoes||[]).forEach(p=>addTk(p?.ticker));
+ (lsGet(K.TEC,[])||[]).filter(t=>t?.status==='ativa'&&(t.market||'BR')==='BR').forEach(t=>addTk(t.ticker));
+ try{(window.S?.carteira?.ativos||[]).forEach(a=>addTk(a?.tk||a?.ticker||a?.s));}catch(_){}
+ const raizes=[...set].slice(0,35);
+ if(!raizes.length)return;
+ try{localStorage.setItem('diario-tg-cvm-sync-v1324',dia);}catch(_){}
+ fetch(TG_API+'/v1/telegram/watchlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({raizes})}).catch(()=>{});
+}
+/* v1324: Boletim de Fechamento da Mesa Quant (BR Top 12, EUA Top 10, Swing Trades abertos e Opções). */
+async function tgEnviarBoletimCarteira(forcar=false){
+ const mens=lsGet(K.MENS,null),us=lsGet(K.US,null),tecs=lsGet(K.TEC,[]),ops=lsGet(K.OPC,[]);
+ const posM=mens?.posicoes||[],posUS=us?.posicoes||[];
+ const retM=posM.length?R(posM.reduce((s,p)=>s+(N(p.retornoPct)||0),0)/posM.length,2):null;
+ const retUS=posUS.length?R(posUS.reduce((s,p)=>s+(N(p.retornoPct)||0),0)/posUS.length,2):null;
+ const topM=posM.length?[...posM].sort((a,b)=>(N(b.retornoPct)||0)-(N(a.retornoPct)||0))[0]:null;
+ const topUS=posUS.length?[...posUS].sort((a,b)=>(N(b.retornoPct)||0)-(N(a.retornoPct)||0))[0]:null;
+ const abertas=(tecs||[]).filter(t=>t?.status==='ativa').map(t=>{
+  const o=t.originais||{},px=N(t.cotacaoAtual??o.entrada),dir=t.dir==='sell'?-1:1;
+  const alvo=o.alvos?.[1]||o.alvos?.[0];
+  const ret=px>0&&o.entrada>0?R(((px/o.entrada)-1)*100*dir,2):null;
+  const distAlvo=px>0&&alvo>0?R(Math.abs(alvo-px)/px*100,1):null;
+  const distStop=px>0&&o.stop>0?R(Math.abs(px-o.stop)/px*100,1):null;
+  return {ticker:t.ticker,market:t.market||'BR',preco:px!=null?fmt(px,2):'—',retPct:ret,distAlvo,distStop};
+ });
+ const dia=new Date().toISOString().slice(0,10);
+ return tgEnviarEvento({
+  id:'boletim-quant-'+dia,tipo:'boletim_carteira',forcar,
+  payload:{
+   periodo:'Fechamento '+dia.split('-').reverse().join('/'),data:new Date().toISOString(),
+   br:posM.length?{n:posM.length,retPct:retM,top:topM?topM.ticker+' ('+(N(topM.retornoPct)>=0?'+':'')+fmt(topM.retornoPct,1)+'%)':''}:null,
+   us:posUS.length?{n:posUS.length,retPct:retUS,top:topUS?topUS.ticker+' ('+(N(topUS.retornoPct)>=0?'+':'')+fmt(topUS.retornoPct,1)+'%)':''}:null,
+   swings:abertas,
+   opcoesAtivas:(ops||[]).filter(o=>o?.status==='ativa').length
+  }
+ });
+}
+try{window.DiarioTelegramEvento=tgEnviarEvento;}catch(_){}
 const normNota100=r=>{
  const raw=N(r?.score_quant_br??r?.score_quant_us??r?.raw?.score_quant_br??r?.raw?.score_quant_us);
  if(raw!==null)return raw<=5?raw*25:raw;
@@ -895,10 +939,32 @@ function monitorWithQuote(ticker,quote){
      pulso:root.__pulsoSnap||null
     }
    });
-  }else if(alvoPrincipal!=null){
-   const distAlvo=Math.abs(alvoPrincipal-px)/Math.abs(alvoPrincipal-o.entrada);
-   if(distAlvo<=0.18){
-    pushAureaEvent({tipo:'aproximacao_alvo',ticker:tk,teseId:t.id,titulo:'Aproximação de alvo · '+tk,detalhe:'Cotação atual '+fmt(px,2)+' próxima ao alvo '+fmt(alvoPrincipal,2)+'.'});
+  }else{
+   const distAlvoPct=alvoPrincipal!=null&&px>0?Math.abs(alvoPrincipal-px)/px*100:null;
+   const distStopPct=o.stop!=null&&px>0?Math.abs(px-o.stop)/px*100:null;
+   if(alvoPrincipal!=null){
+    const distAlvo=Math.abs(alvoPrincipal-px)/Math.abs(alvoPrincipal-o.entrada);
+    if(distAlvo<=0.18){
+     pushAureaEvent({tipo:'aproximacao_alvo',ticker:tk,teseId:t.id,titulo:'Aproximação de alvo · '+tk,detalhe:'Cotação atual '+fmt(px,2)+' próxima ao alvo '+fmt(alvoPrincipal,2)+'.'});
+    }
+   }
+   if(janelaExecucaoAberta(t.market||'BR')){
+    const ladoProx=distAlvoPct!=null&&distAlvoPct<=1.2?'alvo':(distStopPct!=null&&distStopPct<=1.2?'stop':null);
+    if(ladoProx){
+     const diaHoje=agora.slice(0,10);
+     const idProx='prox-'+t.id+'-'+ladoProx+'-'+diaHoje;
+     if(!tgJaEnviado(idProx)){
+      tgEnviarEvento({
+       id:idProx,tipo:'proximidade',
+       payload:{
+        ticker:tk,market:t.market||'BR',lado:ladoProx,data:agora,
+        precoAtual:R(px,2),nivel:R(ladoProx==='alvo'?alvoPrincipal:o.stop,2),
+        distPct:R(ladoProx==='alvo'?distAlvoPct:distStopPct,2),
+        entrada:o.entrada,retPct:o.entrada>0?R(((px/o.entrada)-1)*100*dir,2):null
+       }
+      });
+     }
+    }
    }
   }
  }
@@ -4554,6 +4620,7 @@ function renderCentralTeses(manualHtml){
   (['mensal','us','fiis','etfs','tec'].includes(sub)?'<button type="button" class="btn s" data-rtq-dossie-pdf="'+E(sub)+'" title="Gera PDF apenas desta carteira">PDF desta</button>':'')+
   '<button type="button" class="btn s" data-rtq-rebal="1" title="Rebalanceamento mensal é automático; clique aqui para recalcular do zero agora">Rebalancear</button>'+
   '<button type="button" class="btn s" data-rtq-tg-toggle="1" title="Liga ou desliga o envio automático de entradas/saídas/rebalanceamentos para o grupo do Telegram">'+(tgAutoOn()?'Telegram: ON':'Telegram: OFF')+'</button>'+
+  '<button type="button" class="btn s" data-rtq-tg-boletim="1" title="Envia o Boletim de Fechamento da Mesa Quant (BR, EUA, Swing Trades e Opções) para o Telegram">Boletim Telegram</button>'+
   '<button type="button" class="btn s" data-eb-open="fibo">Estratégias</button></div></header>'+
   (__rebalMsg&&Date.now()-__rebalMsg.ts<45000?'<div role="status" style="margin:0 0 10px;padding:8px 12px;border-radius:10px;background:rgba(16,185,129,.14);border:1px solid rgba(16,185,129,.4);color:#10b981;font-size:12.5px;font-weight:600">'+E(__rebalMsg.txt)+'</div>':'')+
   '<div class="rtq-tabs" role="tablist" aria-label="Sub-abas da Mesa Quant">'+nav.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</div>'+
@@ -5404,7 +5471,7 @@ if(typeof document!=='undefined'){
   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
  });
  document.addEventListener('click',e=>{
-  const el=e.target?.closest?.('[data-rtq-rfsim-preset],[data-rtq-rfsim-perfil],[data-rtq-tg-toggle],[data-rtq-diario-sw],[data-rtq-diario-op],[data-rtq-sinal-armar],[data-rtq-sinal-trava],[data-rtq-patr-set],[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-tg-obs],[data-rtq-limpar-fora],[data-rtq-fechar-sw],[data-rtq-del-sw],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt],[data-rtq-liqmin],[data-rtq-del-man]');
+  const el=e.target?.closest?.('[data-rtq-rfsim-preset],[data-rtq-rfsim-perfil],[data-rtq-tg-toggle],[data-rtq-tg-boletim],[data-rtq-diario-sw],[data-rtq-diario-op],[data-rtq-sinal-armar],[data-rtq-sinal-trava],[data-rtq-patr-set],[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-tg-obs],[data-rtq-limpar-fora],[data-rtq-fechar-sw],[data-rtq-del-sw],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt],[data-rtq-liqmin],[data-rtq-del-man]');
   if(!el)return;
   e.preventDefault();
   if(el.dataset.rtqRfsimPreset||el.dataset.rtqRfsimPerfil){
@@ -5419,6 +5486,16 @@ if(typeof document!=='undefined'){
    try{localStorage.setItem(TG_AUTO_KEY,tgAutoOn()?'0':'1');}catch{}
    if(typeof root.toast==='function')root.toast(tgAutoOn()?'Envio automático ao Telegram ativado.':'Envio automático ao Telegram pausado.');
    if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   return;
+  }
+  if(el.dataset.rtqTgBoletim){
+   tgSyncWatchlistCvm();
+   el.disabled=true;const txt0=el.textContent;el.textContent='Enviando…';
+   tgEnviarBoletimCarteira(true).then(r=>{
+    el.disabled=false;
+    el.textContent=r?.ok?'Boletim enviado!':(r?.motivo==='telegram_nao_configurado'?'Config. secrets':'Erro');
+    setTimeout(()=>{el.textContent=txt0;},2800);
+   }).catch(()=>{el.disabled=false;el.textContent=txt0;});
    return;
   }
   if(el.dataset.rtqDiarioSw){

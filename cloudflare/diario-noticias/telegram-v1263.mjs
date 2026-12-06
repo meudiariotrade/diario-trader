@@ -96,6 +96,59 @@ function textoRebalanceamentoDeterministico(p) {
 
 function textoFallback(tipo, p) {
   if (tipo === 'rebalanceamento') return textoRebalanceamentoDeterministico(p);
+  if (tipo === 'boletim_carteira') {
+    const dt = fmtDataBr(p.data || p.criadaEm);
+    const L = [`<b>📋 Boletim da Mesa Quant · ${escHtml(p.periodo || 'Fechamento')}</b>`, `<i>${escHtml(dt)} (Brasília)</i>`, ''];
+    if (p.br) {
+      const r = Number(p.br.retPct);
+      L.push(`<b>🇧🇷 Carteira Quant BR (${escHtml(p.br.n || 0)} ativos):</b> ${Number.isFinite(r) ? `${r >= 0 ? '+' : ''}${r.toFixed(2).replace('.', ',')}%` : '—'}${p.br.top ? ` · Destaque: <b>${escHtml(p.br.top)}</b>` : ''}`);
+    }
+    if (p.us) {
+      const r = Number(p.us.retPct);
+      L.push(`<b>🇺🇸 Carteira Internacional EUA (${escHtml(p.us.n || 0)} ativos):</b> ${Number.isFinite(r) ? `${r >= 0 ? '+' : ''}${r.toFixed(2).replace('.', ',')}%` : '—'}${p.us.top ? ` · Destaque: <b>${escHtml(p.us.top)}</b>` : ''}`);
+    }
+    const sw = Array.isArray(p.swings) ? p.swings : [];
+    if (sw.length) {
+      L.push('', `<b>⚡ Swing Trades abertos (${sw.length}):</b>`);
+      for (const s of sw.slice(0, 10)) {
+        const ret = Number(s.retPct);
+        const curS = s.market === 'US' || s.market === 'CRYPTO' ? 'US$' : 'R$';
+        const tag = s.market === 'US' ? '🇺🇸' : s.market === 'CRYPTO' ? '₿' : '🇧🇷';
+        const retTxt = Number.isFinite(ret) ? `${ret >= 0 ? '+' : ''}${ret.toFixed(2).replace('.', ',')}%` : '—';
+        L.push(`• ${tag} <b>${escHtml(s.ticker)}</b>: <code>${curS} ${escHtml(s.preco)}</code> (${retTxt})${s.distAlvo != null ? ` · Alvo ${escHtml(s.distAlvo)}%` : ''}${s.distStop != null ? ` · Stop ${escHtml(s.distStop)}%` : ''}`);
+      }
+    } else {
+      L.push('', '<b>⚡ Swing Trades abertos:</b> nenhuma posição aberta no momento.');
+    }
+    if (Number(p.opcoesAtivas || 0) > 0) L.push('', `<b>🎯 Opções ativas:</b> ${escHtml(p.opcoesAtivas)} estrutura(s) em acompanhamento.`);
+    L.push('', '<i>Ambiente simulado · Boletim Mesa Quant · Diário de Trader</i>');
+    return L.join('\n');
+  }
+  if (tipo === 'proximidade') {
+    const dt = fmtDataBr(p.data || p.criadaEm);
+    const curS = p.market === 'US' || p.market === 'CRYPTO' ? 'US$' : 'R$';
+    const isAlvo = p.lado === 'alvo';
+    const ic = isAlvo ? '🎯' : '⚠️';
+    const titulo = isAlvo ? 'Próximo do Alvo' : 'Próximo do Stop';
+    return [
+      `${ic} <b>${titulo} · ${escHtml(p.ticker)} (${escHtml(p.market || 'BR')})</b>`,
+      `• Preço atual: <code>${curS} ${escHtml(p.precoAtual)}</code> · ${isAlvo ? 'Alvo' : 'Stop'}: <code>${curS} ${escHtml(p.nivel)}</code> (distância <b>${escHtml(p.distPct)}%</b>)`,
+      `• Entrada original: <code>${curS} ${escHtml(p.entrada)}</code>${p.retPct != null ? ` (${Number(p.retPct) >= 0 ? '+' : ''}${Number(p.retPct).toFixed(2).replace('.', ',')}%)` : ''}`,
+      `<i>${escHtml(dt)} (Brasília) · Monitor de Risco · Diário de Trader</i>`,
+    ].join('\n');
+  }
+  if (tipo === 'fechamento_daytrade') {
+    const L = [
+      `<b>🧾 Fechamento Day Trade · ${escHtml(p.diaBr || p.dia || '')}</b>`,
+      `• Operações: <b>${escHtml(p.n ?? 0)}</b> (${escHtml(p.wins ?? 0)}G / ${escHtml(p.losses ?? 0)}P · acerto <b>${escHtml(p.wr || '—')}</b>)`,
+      `• Resultado líquido: <b>${escHtml(p.plTxt || '—')}</b>${p.stopOk === false ? ' · ⚠️ <i>Limite de perda ultrapassado</i>' : ' · ✓ <i>Limite respeitado</i>'}`,
+    ];
+    if (p.ativos) L.push(`• Ativos: ${escHtml(p.ativos)}`);
+    if (p.melhor) L.push(`• Melhor: ${escHtml(p.melhor)}${p.pior ? ` · Pior: ${escHtml(p.pior)}` : ''}`);
+    if (p.nota) L.push('', `<i>${escHtml(String(p.nota).slice(0, 320))}</i>`);
+    L.push('', '<i>Fechamento do Diário · Diário de Trader</i>');
+    return L.join('\n');
+  }
   const dtEnt = fmtDataBr(p.criadaEm || p.data);
   const cur = p.market === 'US' || p.market === 'CRYPTO' ? 'US$' : 'R$';
   const tec = p.tecnico || {};
@@ -204,7 +257,7 @@ function textoFallback(tipo, p) {
 /** v1292: escolhe o motor pela categoria (swing/observação → técnico; opções → derivativos) e monta
  * o JSON isolado do motor. Rebalanceamento continua 100% determinístico. */
 export function prepararNotaTelegram(tipo, payload) {
-  if (tipo === 'rebalanceamento') return null;
+  if (['rebalanceamento', 'boletim_carteira', 'proximidade', 'fechamento_daytrade'].includes(tipo)) return null;
   const motor = motorDaCategoria(tipo === 'observacao' ? 'observacao' : payload?.categoria);
   if (!motor) return null;
   const ctx = payload?.motorCtx && typeof payload.motorCtx === 'object' ? payload.motorCtx : {};
@@ -214,8 +267,9 @@ export function prepararNotaTelegram(tipo, payload) {
 }
 
 async function redigirNotaIA(env, tipo, payload, prep) {
-  // Rebalanceamento usa SEMPRE texto determinístico para garantir 0% de alucinação de tickers/preços
+  // Rebalanceamento e boletins operacionais usam SEMPRE texto determinístico (0% de alucinação)
   if (tipo === 'rebalanceamento') return textoRebalanceamentoDeterministico(payload);
+  if (['boletim_carteira', 'proximidade', 'fechamento_daytrade'].includes(tipo)) return textoFallback(tipo, payload);
   if (!prep || !env.AI || typeof env.AI.run !== 'function') return null;
 
   const pedido = [
@@ -381,6 +435,15 @@ export async function telegramRotaV1263(req, env, E) {
   }
 
   try {
+    if (path === '/v1/telegram/watchlist') {
+      const arr = Array.isArray(body?.raizes) ? body.raizes : [];
+      const limpas = [...new Set(arr.map((x) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)).filter((x) => /^[A-Z][A-Z0-9]{3}$/.test(x)))].slice(0, 35);
+      if (limpas.length && env.NEWS_CACHE) {
+        await env.NEWS_CACHE.put('diario:tg:cvm:tickers:v1', JSON.stringify(limpas), { expirationTtl: 90 * 86400 }).catch(() => {});
+      }
+      return E({ ok: true, count: limpas.length }, req, env, 200, 'no-store');
+    }
+
     if (path === '/v1/telegram/pdf') {
       const pdfBase64 = String(body?.pdfBase64 || '');
       if (!pdfBase64 || pdfBase64.length > 8_000_000) return E({ ok: false, erro: 'pdf_invalido' }, req, env, 400, 'no-store');
@@ -391,7 +454,7 @@ export async function telegramRotaV1263(req, env, E) {
       return E({ ok: true, msgId, id }, req, env, 200, 'no-store');
     }
 
-    const tipo = ['entrada', 'saida', 'rebalanceamento', 'observacao'].includes(body?.tipo) ? body.tipo : 'entrada';
+    const tipo = ['entrada', 'saida', 'rebalanceamento', 'observacao', 'boletim_carteira', 'proximidade', 'fechamento_daytrade'].includes(body?.tipo) ? body.tipo : 'entrada';
     const payload = body?.payload && typeof body.payload === 'object' ? body.payload : {};
     const html = await montarNotaTelegram(env, tipo, payload);
 

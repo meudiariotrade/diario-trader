@@ -1,0 +1,264 @@
+/**
+ * v1324 — Alertas inteligentes automáticos no Telegram (Cloudflare Worker, zero Supabase):
+ *  1) Plantão de Notícia Urgente (Breaking News do /v1/mesa com nota >= 85, máx. 4/dia)
+ *  2) Lembrete Pré-Dado Macro (8–20 min antes de indicadores relevantes BR/EUA na agenda)
+ *  3) Alerta de Volatilidade Intraday (Dólar, EWZ, WIN, S&P 500, Bitcoin fora do padrão)
+ *  4) Fatos Relevantes CVM / Comunicados dos ativos monitorados (/v1/cvm-docs)
+ *
+ * Todas as mensagens usam deduplicação estrita no KV (env.NEWS_CACHE) e limites diários anti-spam.
+ */
+
+const KV_PREF = 'diario:tg:v1324:';
+export const KV_WATCHLIST_CVM = 'diario:tg:cvm:tickers:v1';
+const DEFAULT_RAIZES_CVM = ['PETR', 'VALE', 'ITUB', 'BBDC', 'BBAS', 'WEGE', 'B3SA', 'ABEV', 'PRIO', 'ELET', 'SUZB', 'RENT', 'SBSP', 'BPAC', 'RDOR'];
+const MAX_PLANTAO_DIA = 4;
+const MAX_CVM_DIA = 6;
+
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const nBr = (v, c = 2) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+const sinal = (v, c = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + nBr(Math.abs(v), c);
+const lista = (v) => (Array.isArray(v) ? v : []);
+const diaSp = (ms) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+const horaSp = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+const minSp = (ms) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return +p.hour * 60 + +p.minute;
+};
+
+/* ---------- 1) Plantão de Notícia Urgente ---------- */
+export function detectarPlantoes(mesa, agora = Date.now(), minNota = 85) {
+  const corte = agora - 45 * 60e3;
+  return lista(mesa?.itens)
+    .filter((x) => {
+      if (!x) return false;
+      const nota = Number(x.nota || 0);
+      const ts = Date.parse(x.ultima || x.primeira || '');
+      const tit = String(x.ia?.titulo_pt || x.titulo || '').trim();
+      return nota >= minNota && Number.isFinite(ts) && ts >= corte && tit.length >= 12;
+    })
+    .sort((a, b) => (Number(b.nota) || 0) - (Number(a.nota) || 0))
+    .slice(0, 3)
+    .map((x) => ({
+      id: String(x.id || x.titulo || '').slice(0, 80),
+      nota: Number(x.nota || 0),
+      titulo: String(x.ia?.titulo_pt || x.titulo || '').trim(),
+      resumo: String(x.ia?.resumo_pt || x.resumo || '').trim().slice(0, 260),
+      fonte: String(x.fonte || (Array.isArray(x.fontes) && x.fontes[0]?.nome) || '').trim(),
+      ts: Date.parse(x.ultima || x.primeira || agora),
+    }));
+}
+
+export function formatarPlantao(p) {
+  const L = [
+    `🚨 <b>Plantão de Mercado · Urgente (Nota ${esc(p.nota)})</b>`,
+    '',
+    `<b>${esc(p.titulo)}</b>`,
+  ];
+  if (p.resumo && p.resumo !== p.titulo) L.push(esc(p.resumo));
+  L.push('', `<i>${p.fonte ? esc(p.fonte) + ' · ' : ''}${esc(horaSp(p.ts))} (Brasília) · Radar Diário de Trader</i>`);
+  return L.join('\n');
+}
+
+/* ---------- 2) Lembrete Pré-Dado Macro (8–20 min antes) ---------- */
+const RE_MACRO_FORTE = /\b(payroll|cpi|pce|ppi|fomc|fed|copom|selic|ipca|ibc-br|pib|gdp|juros|infla[çc][aã]o|desemprego|ism|pmi)\b/i;
+
+export function detectarPreDados(agenda, agora = Date.now()) {
+  return lista(agenda?.eventos)
+    .filter((e) => {
+      if (!e || !e.em || e.rotina || !/^(BR|US)$/.test(String(e.p || ''))) return false;
+      const t = Date.parse(e.em);
+      if (!Number.isFinite(t)) return false;
+      const faltam = (t - agora) / 60e3;
+      if (faltam < 8 || faltam > 20) return false;
+      return Number(e.imp || 0) >= 1 || RE_MACRO_FORTE.test(String(e.t || '') + ' ' + String(e.orig || ''));
+    })
+    .slice(0, 3)
+    .map((e) => ({
+      id: String(e.id || `${e.p}-${e.t}-${e.em}`).slice(0, 80),
+      pais: e.p === 'BR' ? '🇧🇷 Brasil' : '🇺🇸 EUA',
+      titulo: String(e.t || e.orig || 'Indicador').trim(),
+      hora: horaSp(Date.parse(e.em)),
+      faltam: Math.max(1, Math.round((Date.parse(e.em) - agora) / 60e3)),
+      proj: e.proj != null && e.proj !== '' ? String(e.proj) : null,
+      ant: e.ant != null && e.ant !== '' ? String(e.ant) : null,
+    }));
+}
+
+export function formatarPreDado(ev) {
+  const detalhes = [ev.proj ? `Consenso: <code>${esc(ev.proj)}</code>` : '', ev.ant ? `Anterior: <code>${esc(ev.ant)}</code>` : ''].filter(Boolean).join(' · ');
+  return [
+    `⏰ <b>Alerta Pré-Dado · em ~${ev.faltam} min (${esc(ev.hora)})</b>`,
+    `${ev.pais} · <b>${esc(ev.titulo)}</b>`,
+    detalhes ? detalhes : '',
+    '<i>Atenção a posições abertas e stops no WIN/WDO/EUA antes da divulgação.</i>',
+  ].filter(Boolean).join('\n');
+}
+
+/* ---------- 3) Alerta de Volatilidade Intraday ---------- */
+export const LIMIARES_VOL = Object.freeze([
+  { k: 'dolar', nome: 'Dólar (USDBRL)', re: /^FX_IDC:USDBRL$/, lim: 1.5, casas: 4, pre: 'R$ ' },
+  { k: 'ewz', nome: 'EWZ (Brasil em NY)', re: /^AMEX:EWZ$/, lim: 2.2, casas: 2, pre: 'US$ ' },
+  { k: 'win', nome: 'Mini-Índice (WIN)', re: /^BMFBOVESPA:WIN1!$/, lim: 2.0, casas: 0, pre: '' },
+  { k: 'spx', nome: 'S&P 500', re: /^(SP:SPX|CME_MINI:ES1!)$/, lim: 1.8, casas: 0, pre: '' },
+  { k: 'btc', nome: 'Bitcoin (BTC)', re: /^(BINANCE:BTCUSDT|CRYPTO:BTCUSD|COINBASE:BTCUSD)$/, lim: 4.5, casas: 0, pre: 'US$ ' },
+]);
+
+export function detectarVolatilidade(mercado, agora = Date.now()) {
+  const itens = lista(mercado?.mercados?.grupos).flatMap((g) => lista(g?.itens));
+  const out = [];
+  for (const cfg of LIMIARES_VOL) {
+    const x = itens.find((i) => cfg.re.test(String(i?.s || '')));
+    const px = Number(x?.px), d1 = Number(x?.d1);
+    if (!(px > 0) || !Number.isFinite(d1) || Math.abs(d1) < cfg.lim) continue;
+    // Garante que a cotação é do dia atual (Brasília)
+    const ts = Date.parse(x?.horarioPreco || x?.priceAt || '');
+    if (Number.isFinite(ts) && diaSp(ts) !== diaSp(agora)) continue;
+    out.push({
+      k: cfg.k, nome: cfg.nome, px, d1, dir: d1 > 0 ? 'alta' : 'queda',
+      casas: cfg.casas, pre: cfg.pre, lim: cfg.lim, hora: horaSp(Number.isFinite(ts) ? ts : agora),
+    });
+  }
+  return out;
+}
+
+export function formatarVolatilidade(v) {
+  const ic = v.dir === 'alta' ? '📈' : '📉';
+  const sentido = v.dir === 'alta' ? 'dispara' : 'recua forte';
+  return [
+    `${ic} <b>Alerta de Volatilidade · ${esc(v.nome)} ${sentido}</b>`,
+    `• Cotação: <code>${v.pre}${nBr(v.px, v.casas)}</code> · Variação: <b>${sinal(v.d1)}%</b> (limiar ±${nBr(v.lim, 1)}%)`,
+    `<i>Registrado às ${esc(v.hora)} (Brasília) · Monitor Intraday Diário de Trader</i>`,
+  ].join('\n');
+}
+
+/* ---------- 4) Fatos Relevantes CVM / Proventos ---------- */
+const RE_CVM_RELEVANTE = /\b(fato relevante|provento|dividendo|jcp|juros sobre capital|bonifica[çc][aã]o|desdobramento|grupamento|recompra|resultado|balan[çc]o|guidance|aquisi[çc][aã]o|fus[aã]o)\b/i;
+
+export function detectarCvmDocs(cvmResp, agora = Date.now()) {
+  const corte = agora - 18 * 3600e3;
+  return lista(cvmResp?.docs)
+    .filter((d) => {
+      if (!d || !d.protocolo) return false;
+      const ts = Date.parse(d.entrega || '');
+      if (!Number.isFinite(ts) || ts < corte) return false;
+      const texto = `${d.categoria || ''} ${d.tipo || ''} ${d.assunto || ''}`;
+      return /fato relevante/i.test(String(d.categoria || '')) || RE_CVM_RELEVANTE.test(texto);
+    })
+    .slice(0, 6);
+}
+
+export function formatarCvmDoc(doc) {
+  const tickers = Array.isArray(doc.raizes) && doc.raizes.length ? doc.raizes.join('/') : (doc.raiz || '');
+  const hora = Number.isFinite(Date.parse(doc.entrega || '')) ? horaSp(Date.parse(doc.entrega)) : '';
+  return [
+    `🏛️ <b>CVM · ${esc(doc.categoria || 'Comunicado')}</b>${tickers ? ` · <code>${esc(tickers)}</code>` : ''}`,
+    `<b>${esc(doc.empresa || 'Empresa')}</b>`,
+    `• ${esc(String(doc.assunto || doc.tipo || 'Documento publicado no RAD/CVM').slice(0, 260))}`,
+    `<i>Protocolo ${esc(doc.protocolo)}${hora ? ' · ' + esc(hora) + ' (Brasília)' : ''} · RAD/CVM</i>`,
+  ].join('\n');
+}
+
+/* ---------- Envio ao Telegram (com dedup no KV) ---------- */
+async function tgSend(env, html, buscar = fetch) {
+  const token = env?.TELEGRAM_BOT_TOKEN, chat = env?.TELEGRAM_CHAT_ID;
+  if (!token || !chat) return { ok: false, motivo: 'telegram_nao_configurado' };
+  const r = await buscar(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: chat, text: html.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true }),
+    signal: AbortSignal.timeout(10000),
+  });
+  return { ok: r.ok, status: r.status };
+}
+
+async function lerJsonLocal(buscarLocal, rota) {
+  try {
+    const r = await buscarLocal(rota);
+    return r && r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Rotina principal chamada no cron do Worker (a cada 2 min). Executa checks leves com frequência controlada. */
+export async function cronAlertasTelegramV1324(ms, env, buscar = fetch, buscarLocal) {
+  if (!env?.NEWS_CACHE || !env?.TELEGRAM_BOT_TOKEN || !env?.TELEGRAM_CHAT_ID || typeof buscarLocal !== 'function') return { pulado: true };
+  const m = minSp(ms);
+  const dia = diaSp(ms);
+  const enviados = [];
+
+  // 1) Pré-dado macro (roda a cada 4 min nos dias úteis entre 07h e 20h)
+  if (m % 4 === 0 && m >= 420 && m <= 1200) {
+    const agenda = await lerJsonLocal(buscarLocal, '/v1/agenda?semana=0');
+    for (const ev of detectarPreDados(agenda, ms)) {
+      const k = `${KV_PREF}predado:${dia}:${ev.id}`;
+      if (await env.NEWS_CACHE.get(k)) continue;
+      const r = await tgSend(env, formatarPreDado(ev), buscar);
+      if (r.ok) {
+        await env.NEWS_CACHE.put(k, '1', { expirationTtl: 2 * 86400 });
+        enviados.push('predado:' + ev.titulo);
+      }
+    }
+  }
+
+  // 2) Plantão de notícia urgente + Volatilidade intraday (a cada 6 min entre 07h30 e 21h30)
+  if (m % 6 === 0 && m >= 450 && m <= 1290) {
+    const kCount = `${KV_PREF}plantao:n:${dia}`;
+    let countP = Number(await env.NEWS_CACHE.get(kCount) || 0);
+    if (countP < MAX_PLANTAO_DIA) {
+      const mesa = await lerJsonLocal(buscarLocal, '/v1/mesa');
+      for (const p of detectarPlantoes(mesa, ms)) {
+        if (countP >= MAX_PLANTAO_DIA) break;
+        const k = `${KV_PREF}plantao:id:${p.id}`;
+        if (await env.NEWS_CACHE.get(k)) continue;
+        const r = await tgSend(env, formatarPlantao(p), buscar);
+        if (r.ok) {
+          countP++;
+          await env.NEWS_CACHE.put(k, '1', { expirationTtl: 7 * 86400 });
+          await env.NEWS_CACHE.put(kCount, String(countP), { expirationTtl: 2 * 86400 });
+          enviados.push('plantao:' + p.nota);
+        }
+      }
+    }
+
+    const mercado = await lerJsonLocal(buscarLocal, '/v1/mercado');
+    for (const v of detectarVolatilidade(mercado, ms)) {
+      const k = `${KV_PREF}vol:${dia}:${v.k}:${v.dir}`;
+      if (await env.NEWS_CACHE.get(k)) continue;
+      const r = await tgSend(env, formatarVolatilidade(v), buscar);
+      if (r.ok) {
+        await env.NEWS_CACHE.put(k, '1', { expirationTtl: 86400 });
+        enviados.push('vol:' + v.k);
+      }
+    }
+  }
+
+  // 3) Fatos Relevantes CVM dos ativos da carteira (a cada 20 min entre 08h e 21h)
+  if (m % 20 === 0 && m >= 480 && m <= 1260) {
+    const kCvmN = `${KV_PREF}cvm:n:${dia}`;
+    let countC = Number(await env.NEWS_CACHE.get(kCvmN) || 0);
+    if (countC < MAX_CVM_DIA) {
+      let raizes = DEFAULT_RAIZES_CVM;
+      try {
+        const saved = await env.NEWS_CACHE.get(KV_WATCHLIST_CVM, 'json');
+        if (Array.isArray(saved) && saved.length) raizes = [...new Set([...saved, ...DEFAULT_RAIZES_CVM])].slice(0, 35);
+      } catch {}
+      const cvm = await lerJsonLocal(buscarLocal, '/v1/cvm-docs?r=' + encodeURIComponent(raizes.join(',')));
+      for (const doc of detectarCvmDocs(cvm, ms)) {
+        if (countC >= MAX_CVM_DIA) break;
+        const k = `${KV_PREF}cvm:p:${doc.protocolo}`;
+        if (await env.NEWS_CACHE.get(k)) continue;
+        const r = await tgSend(env, formatarCvmDoc(doc), buscar);
+        if (r.ok) {
+          countC++;
+          await env.NEWS_CACHE.put(k, '1', { expirationTtl: 30 * 86400 });
+          await env.NEWS_CACHE.put(kCvmN, String(countC), { expirationTtl: 2 * 86400 });
+          enviados.push('cvm:' + doc.protocolo);
+        }
+      }
+    }
+  }
+
+  return { ok: true, enviados };
+}

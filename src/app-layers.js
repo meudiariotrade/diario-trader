@@ -33184,7 +33184,19 @@ try {
             (pior && R(pior) < 0 ? `Pior: ${pior.ativo || "—"} ${j(R(pior))}. ` : "") +
             `Limite de risco: ${stopOk ? "respeitado" : "ultrapassado"}.`
           : `Fechamento ${t.split("-").reverse().join("/")}: sem operações encerradas nesta sessão (dia de preservação de capital).`;
-        window.__dt1323PosResumoAuto = { dia: t, texto: resumoAuto };
+        window.__dt1323PosResumoAuto = {
+          dia: t,
+          diaBr: t.split("-").reverse().join("/"),
+          texto: resumoAuto,
+          n, wins: wins.length, losses: losses.length,
+          wr: n ? wr + "%" : "—",
+          plTxt: j(plSum),
+          stopOk,
+          ativos: [...porAtivo.entries()].map(([tk, v0]) => `${tk} (${v0.n}x ${j(v0.pl)})`).join(", "),
+          melhor: melhor ? `${melhor.ativo || "—"} ${j(R(melhor))}` : "",
+          pior: pior && R(pior) < 0 ? `${pior.ativo || "—"} ${j(R(pior))}` : "",
+          nota: resumoDia || "",
+        };
         return `<section class="v4-card dt1323-pos-card" aria-label="Resumo automático dos day trades no fechamento">
           <div class="v4-head"><h2>📋 Resumo dos Day Trades · Fechamento</h2><span class="v4-muted">${dayTrades.length ? `${dayTrades.length} day trade(s)` : `${n} operação(ões)`}</span></div>
           <div class="dt1323-pos-kpis">
@@ -33197,6 +33209,7 @@ try {
           <ul class="dt1323-pos-chk">${chks.map((ck) => `<li class="${ck.ok ? "ok" : "warn"}"><span>${ck.ok ? "✓" : "○"} ${b(ck.txt)}</span></li>`).join("")}</ul>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn s" data-v1323-autofill-pos="${b(t)}">✍ Preencher resumo no fechamento</button>
+            <button type="button" class="btn s" data-v1324-tg-pos="${b(t)}">✈ Enviar fechamento no Telegram</button>
           </div>
         </section>`;
       })();
@@ -34098,6 +34111,34 @@ try {
           f(() => render());
           f(() => toast("Resumo dos day trades gravado no fechamento do dia."));
         }
+        return;
+      }
+      const posTg1324 = ev.target.closest?.("[data-v1324-tg-pos]");
+      if (posTg1324) {
+        ev.preventDefault();
+        const pack = window.__dt1323PosResumoAuto;
+        if (!pack) return;
+        const txt0 = posTg1324.textContent;
+        posTg1324.disabled = true;
+        posTg1324.textContent = "Enviando…";
+        const sendFn = typeof window.DiarioTelegramEvento === "function"
+          ? () => window.DiarioTelegramEvento({ id: `dt-fech-${pack.dia}-${Date.now()}`, tipo: "fechamento_daytrade", payload: pack, forcar: true })
+          : () => fetch("https://diario-trader.diariodetraderoficial.workers.dev/v1/telegram/evento", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: `dt-fech-${pack.dia}-${Date.now()}`, tipo: "fechamento_daytrade", payload: pack, forcar: true }),
+            }).then((r) => r.json());
+        Promise.resolve(sendFn())
+          .then((r) => {
+            posTg1324.disabled = false;
+            posTg1324.textContent = r?.ok ? "✓ Enviado!" : r?.motivo === "telegram_nao_configurado" ? "Config. secrets" : "Erro";
+            f(() => toast(r?.ok ? "Fechamento do Day Trade enviado no Telegram." : "Não foi possível enviar ao Telegram."));
+            setTimeout(() => { posTg1324.textContent = txt0; }, 2800);
+          })
+          .catch(() => {
+            posTg1324.disabled = false;
+            posTg1324.textContent = txt0;
+          });
         return;
       }
       const capa978 = ev.target.closest?.("[data-dt978-capa]");
