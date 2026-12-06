@@ -614,10 +614,10 @@ function view(m){
   :'';
  const corpoOport=m==='world'&&s.filter==='all'&&usRows.length&&crRows.length
   ?('<h4 style="margin:10px 0 6px;font-size:13px;color:var(--tx)">🇺🇸 Ações EUA · NYSE / Nasdaq ('+usRows.length+')</h4>'+
-    (modoT==='tabela'?'':mobileCards(usRows,s,sigMap))+renderTabela(usRows)+
+    (modoT==='tabela'?'':mobileCards(usRows,s))+renderTabela(usRows)+
     '<h4 style="margin:16px 0 6px;font-size:13px;color:var(--tx)">₿ Criptomoedas · 24/7 USDT ('+crRows.length+')</h4>'+
-    (modoT==='tabela'?'':mobileCards(crRows,s,sigMap))+renderTabela(crRows))
-  :((modoT==='tabela'?'':mobileCards(rowsT,s,sigMap))+renderTabela(rowsT));
+    (modoT==='tabela'?'':mobileCards(crRows,s))+renderTabela(crRows))
+  :((modoT==='tabela'?'':mobileCards(rowsT,s))+renderTabela(rowsT));
  return '<div data-tech-root="'+m+'" data-cl-src="tec-'+m+'"><header class="an-header"><div><p class="an-kicker">SCANNER TÉCNICO QUANTITATIVO</p><h1 id="an-title" class="cl-head">'+(w.DiarioColorLink?.chip('tec-'+m)||'')+title+'</h1><p>Fibonaccing · Pisani · Minervini · Elliott · Radares estruturais · candles fechados</p></div><span class="an-badge">'+s.rows.length+' analisados</span></header>'+
  (w.DiarioFiboVisual?.view(m)||'')+
  opportunityBoard(s)+
