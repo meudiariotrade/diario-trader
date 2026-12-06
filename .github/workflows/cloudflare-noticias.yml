@@ -99,6 +99,7 @@ jobs:
       - run: node --check cloudflare/diario-noticias/copom-di-v1310.mjs && node --test tests/v1310-copom-di.test.cjs
       - run: node --check cloudflare/diario-noticias/ewz-tv-v1311.mjs && node --test tests/v1311-ewz-tv.test.cjs
       - run: node --check cloudflare/diario-noticias/telegram-worker-v1314.mjs && node --test tests/v1314-telegram-worker.test.cjs tests/v1298-telegram-jornais.test.cjs
+      - run: node --check cloudflare/diario-noticias/dado-saiu-v1316.mjs && node --test tests/v1316-dado-saiu.test.cjs tests/v1317-global-surpresa.test.cjs
       - name: Validar bundle Wrangler com o módulo Finnhub
         run: npx --yes wrangler@4.166.0 deploy --dry-run --config cloudflare/diario-noticias/wrangler.jsonc
       - name: Bloquear redirect incompatível no Worker

@@ -135,6 +135,7 @@ export function montarTelegramV1314(tipo, d, dia, agora = Date.now()) {
     if (ju.length || fl) L.push('', '<b>🏦 Juros e fluxo</b>', ...ju, ...(fl ? [fl] : []));
     const de = linhasDestaques(d?.mesa, agora, 48, 6);
     if (de.length) L.push('', '<b>📰 No fim de semana</b>', ...de);
+    if (lista(d?.global).length) L.push('', ...d.global);
     const ag = linhasAgenda(d?.agenda, seg, somaDias(seg, 4), d?.juros, 16);
     L.push('', '<b>🗓️ Agenda da semana (BR e EUA)</b>', ...(ag.length ? ag : ['• A agenda da semana ainda não foi publicada pela fonte.']));
   } else return '';

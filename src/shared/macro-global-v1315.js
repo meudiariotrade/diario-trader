@@ -19,10 +19,14 @@ const MODOS = Object.freeze({
   des: { n: 'Desemprego', k: 'des', un: '%', baixo: 'desemprego menor', alto: 'desemprego maior' },
   pib: { n: 'PIB', k: 'pib', un: '%', baixo: 'cresce menos', alto: 'cresce mais' },
   ciclo: { n: 'Ciclo de juros' },
+  surp: { n: 'Surpresa' },
 });
 /* Cores neutras (não são ganho/perda): índigo em escala para níveis; ciclo em três tons com rótulo escrito. */
 const COR_CICLO = Object.freeze({ cortando: 'rgba(45,212,191,0.72)', subindo: 'rgba(129,140,248,0.85)', parado: 'rgba(100,116,139,0.6)' });
 const NOME_FASE = Object.freeze({ cortando: 'cortando', subindo: 'subindo', parado: 'parado' });
+/* v1317: índice de surpresa (Worker /v1/dados-saiu). Acima do consenso em verde-azulado, abaixo em índigo; sempre com número. */
+const COR_SURP = Object.freeze({ acima: '45,212,191', abaixo: '129,140,248', neutro: 'rgba(100,116,139,0.55)' });
+const surpDe = (d) => d?.surpresa || w.DiarioDadosSaiu?._estado?.()?.dados?.surpresa || null;
 /* Países do euro usam o BCE para os juros. */
 const EURO = new Set(['276', '250', '380', '724', '528', '620']);
 /* Códigos da fonte principal do Terminal (função macro) → código numérico do mapa. */
@@ -46,6 +50,11 @@ function valor(d, num, modo) {
   const p = d?.paises?.[num], m = MODOS[modo];
   if (!p || !m) return null;
   if (modo === 'ciclo') return p.ciclo || null;
+  if (modo === 'surp') {
+    const s = surpDe(d); if (!s) return null;
+    const x = s[p.iso2] || (EURO.has(num) && num !== '276' ? s.EU : null) || (num === 'XM' ? s.EU : null);
+    return x && Number.isFinite(x.v) ? { ...x, ze: !s[p.iso2] } : null;
+  }
   const x = p[m.k];
   return x && Number.isFinite(x.v) ? x.v : null;
 }
@@ -62,6 +71,11 @@ function cor(d, num, modo, esc0) {
   const v = valor(d, num, modo);
   if (v == null) return { c: '#262626', v: null, txt: 'sem dado', curto: '—' };
   if (modo === 'ciclo') return { c: COR_CICLO[v.fase] || COR_CICLO.parado, v: null, txt: NOME_FASE[v.fase] + (v.m6 ? ` (${sinal(v.m6.pb, 0)} pb em 6 meses)` : ''), curto: v.m6 ? sinal(v.m6.pb, 0) : '0' };
+  if (modo === 'surp') {
+    const lado = v.v >= 0.25 ? 'acima' : v.v <= -0.25 ? 'abaixo' : null;
+    const c = lado ? `rgba(${COR_SURP[lado]},${(0.3 + 0.6 * Math.min(1, Math.abs(v.v) / 1.5)).toFixed(2)})` : COR_SURP.neutro;
+    return { c, v: v.v, txt: `${sinal(v.v)} (${lado ? 'dados ' + lado + ' do consenso' : 'perto do consenso'}; ${v.n} divulgações em 90 dias${v.ze ? ', Zona do Euro' : ''})`, curto: sinal(v.v, 1) };
+  }
   const e = esc0 || escala(d, modo);
   // posição pelo ranking (não pela distância), para a Turquia ou a Argentina não apagarem o resto
   const idx = e ? e.ord.findIndex((x) => x >= v) : 0, t = e && e.n > 1 ? Math.max(0, idx) / (e.n - 1) : 0.5;
@@ -133,6 +147,11 @@ function legenda(d, modo) {
   if (modo === 'ciclo') {
     const pl = placarCiclo(d);
     return ['cortando', 'subindo', 'parado'].map((f) => `<i style="background:${COR_CICLO[f]}"></i>${NOME_FASE[f]} (${pl[f].length})`).join(' ') + ' · saldo dos últimos 6 meses · toque num país';
+  }
+  if (modo === 'surp') {
+    const s = surpDe(d);
+    if (!s) return 'Carregando o índice de surpresa…';
+    return `<i style="background:rgba(${COR_SURP.abaixo},0.85)"></i>abaixo do consenso <i style="background:${COR_SURP.neutro}"></i>perto (±0,25) <i style="background:rgba(${COR_SURP.acima},0.85)"></i>acima · média das surpresas em desvios, 90 dias, peso maior às recentes; mín. 5 divulgações · países do euro sem dado próprio usam a Zona do Euro`;
   }
   const e = escala(d, modo);
   return `<i style="background:rgba(129,140,248,0.2)"></i>${m.baixo}${e ? ' (' + nf(e.min, 1) + '%)' : ''} <i style="background:rgba(129,140,248,0.9)"></i>${m.alto}${e ? ' (' + nf(e.max, 1) + '%)' : ''} · toque num país`;

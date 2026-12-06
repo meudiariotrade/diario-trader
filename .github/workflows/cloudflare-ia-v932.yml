@@ -35,6 +35,7 @@ jobs:
       - run: node --test tests/v904-aurea-panorama.test.cjs tests/mistral-panorama-v956.test.cjs
       - run: node --test tests/profit-edge-v947.test.cjs
       - run: node --test tests/v1292-research-motores.test.cjs
+      - run: node --check cloudflare/diario-screeners/conselho-macro-v1316.mjs && node --test tests/v1316-dado-saiu.test.cjs tests/v1317-global-surpresa.test.cjs
       - run: node --check cloudflare/diario-screeners/estatisticas-v932.mjs
       - run: node --check cloudflare/diario-screeners/explica-v932.mjs
       - run: node --check cloudflare/diario-screeners/estudos-v932.mjs
