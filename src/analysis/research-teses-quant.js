@@ -3376,13 +3376,20 @@ function renderBlocoFatoresStress(posicoes){
 }
 
 /* v1231 (v1295: no nível do módulo — o PDF e o botão Encerrar também usam): cotação ao vivo com prioridade Ponte Profit (CQ.pf / CQ.saved) -> Mercado/TradingView (CQ.d) -> fallback snapshot */
-const cotVivo=(tk,fb)=>{
+// v1314: mesma regra das Cotações (v945/v946). Profit só vale se o negócio for recente (≤ 3 min) ou se for
+// comprovadamente mais novo que a cotação de mercado. Antes, um preço velho gravado do Profit vencia sempre
+// (BRAV3 mostrava R$ 13,46 com o fechamento real em R$ 11,76).
+const cotVivo=(tk,fb,agora=Date.now())=>{
  const k=String(tk||'').toUpperCase();
  try{
   if(typeof CQ!=='undefined'&&CQ){
-   const p=CQ.pf?.[k];if(p&&Number(p.px)>0)return {px:Number(p.px),src:'Profit'};
-   const s=CQ.saved?.[k];if(s&&Number(s.px)>0)return {px:Number(s.px),src:'Profit'};
-   const m=CQ.d?.[k];const mp=Number(m?.px??m?.ult);if(mp>0)return {px:mp,src:'TV'};
+   const hora=o=>Date.parse(o?.em||o?.horarioPreco||o?.dado_em||'');
+   const p=CQ.pf?.[k],hp=hora(p);
+   if(p&&Number(p.px)>0&&Number.isFinite(hp)&&hp<=agora+60000&&agora-hp<180000)return {px:Number(p.px),src:'Profit'};
+   const m=CQ.d?.[k],mp=Number(m?.px??m?.ult),hm=hora(m);
+   const u=[CQ.saved?.[k],p].filter(o=>o&&Number(o.px)>0&&Number.isFinite(hora(o))&&hora(o)<=agora+60000&&agora-hora(o)<6*864e5).sort((a,b)=>hora(b)-hora(a))[0];
+   if(u&&(!(mp>0)||(Number.isFinite(hm)&&hora(u)>hm+60000)))return {px:Number(u.px),src:'Profit'};
+   if(mp>0)return {px:mp,src:'TV'};
   }
  }catch{}
  return {px:N(fb),src:''};
@@ -3704,15 +3711,102 @@ function projetarPatrimonio({total,aporteMensal,anos,alocacao,cdiAnual,taxaRfLiq
  return {meses:n,cdiAnual:R(cdi,2),rfLiquida:R(rfL,2),ipcaAnual:N(ipcaAnual),cenarios:cen};
 }
 let __rfSeries=null,__rfSeriesBusca=false;
+/* v1314: o Banco Central recusa a Cloudflare (HTTP 403). A série vem primeiro do arquivo público gerado pelo
+ * GitHub Actions (dados-publicos/rf-series.json, mesmo formato); o Worker fica como reserva. */
+const RF_SERIES_URLS=['https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/rf-series.json','./dados-publicos/rf-series.json'];
+async function rfSeriesArquivo(f=root.fetch){
+ for(const u of RF_SERIES_URLS){
+  try{const r=await f(u,{cache:'no-cache'});if(!r.ok)continue;const j=await r.json();if(Array.isArray(j?.cdi)&&j.cdi.length&&Array.isArray(j?.ipca))return {cdi:j.cdi,ipca:j.ipca,em:j.atualizadoEm||null,fonte:j.fonte||'Banco Central do Brasil'};}catch{}
+ }
+ return null;
+}
 function rfSeries(){
- if(__rfSeries||__rfSeriesBusca||typeof root.DiarioPublico?.get!=='function')return __rfSeries;
+ if(__rfSeries||__rfSeriesBusca)return __rfSeries;
  __rfSeriesBusca=true;
  const desde=new Date().getUTCFullYear()-11;
- Promise.all([root.DiarioPublico.get('/v1/series?serie=cdi&desde='+desde,{ttl:6*36e5}),root.DiarioPublico.get('/v1/series?serie=ipca&desde='+desde,{ttl:6*36e5})])
-  .then(([c,i])=>{__rfSeries={cdi:c?.pontos||[],ipca:i?.pontos||[],em:c?.consultadoEm||null};})
+ const viaWorker=()=>typeof root.DiarioPublico?.get==='function'
+  ?Promise.all([root.DiarioPublico.get('/v1/series?serie=cdi&desde='+desde,{ttl:6*36e5}),root.DiarioPublico.get('/v1/series?serie=ipca&desde='+desde,{ttl:6*36e5})]).then(([c,i])=>({cdi:c?.pontos||[],ipca:i?.pontos||[],em:c?.consultadoEm||null}))
+  :Promise.reject(new Error('sem worker'));
+ rfSeriesArquivo().then(a=>a||viaWorker())
+  .then(x=>{__rfSeries=x?.cdi?.length?x:{cdi:[],ipca:[],erro:true};})
   .catch(()=>{__rfSeries={cdi:[],ipca:[],erro:true};})
   .finally(()=>{__rfSeriesBusca=false;try{document.dispatchEvent(new CustomEvent('diario:pullbacks-armados',{detail:{market:'RF'}}));}catch{}});
  return null;
+}
+/* ---------- v1314: CARTEIRA DE RENDA FIXA MONTADA PELO CÓDIGO ----------
+ * Igual às outras carteiras: o código escolhe os títulos, explica o porquê com números e divide o valor.
+ * Regras fixas (nada de IA):
+ * 1. Reserva = min(valor da renda fixa, meta em meses de gasto) no produto escolhido (liquidez D+0/D+1, sem marcação).
+ * 2. O que passar da meta: Tesouro IPCA+ quando o juro real de hoje está no percentil ≥ 60 do histórico mensal
+ *    (CDI ÷ IPCA 12 meses) → 30% do excedente; percentil ≥ 80 → 50%. Sem histórico: juro real ≥ 6% → 30%.
+ * 3. Tesouro Prefixado (~2 anos) só se a taxa do DI desse prazo pagar ≥ 50 pb acima do CDI de hoje → 20% do excedente.
+ * 4. O resto do excedente fica pós-fixado (Tesouro Selic). Sem gasto mensal informado, tudo fica na reserva. */
+let __rfJuros=null,__rfJurosBusca=false;
+function rfJuros(){
+ if(__rfJuros||__rfJurosBusca||typeof root.DiarioPublico?.get!=='function')return __rfJuros;
+ __rfJurosBusca=true;
+ root.DiarioPublico.get('/v1/juros',{ttl:36e5}).then(j=>{__rfJuros=j&&typeof j==='object'?j:{erro:true};}).catch(()=>{__rfJuros={erro:true};})
+  .finally(()=>{__rfJurosBusca=false;try{document.dispatchEvent(new CustomEvent('diario:pullbacks-armados',{detail:{market:'RF'}}));}catch{}});
+ return null;
+}
+/** Juro real mensal histórico (CDI do mês ÷ IPCA 12 meses) e o percentil do juro real de hoje. */
+function percentilJuroReal(cdi,ipca,realHoje){
+ const C=(Array.isArray(cdi)?cdi:[]).map(p=>[+p[0]*1000,+p[1]]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])).sort((a,b)=>a[0]-b[0]);
+ const I=(Array.isArray(ipca)?ipca:[]).map(p=>[+p[0]*1000,+p[1]]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])).sort((a,b)=>a[0]-b[0]);
+ if(C.length<2||I.length<24||!Number.isFinite(realHoje))return null;
+ const reais=[];let j=0;
+ for(let k=11;k<I.length;k++){
+  const t=I[k][0],i12=(I.slice(k-11,k+1).reduce((f,p)=>f*(1+p[1]/100),1)-1)*100;
+  if(t<C[0][0])continue;
+  while(j+1<C.length&&C[j+1][0]<=t)j++;
+  reais.push(((1+C[j][1]/100)/(1+i12/100)-1)*100);
+ }
+ if(reais.length<24)return null;
+ const abaixo=reais.filter(v=>v<realHoje).length;
+ const ini=new Date(I[11][0]).toISOString().slice(0,7),fim=new Date(I[I.length-1][0]).toISOString().slice(0,7);
+ return {pct:Math.round(abaixo/reais.length*100),n:reais.length,ini,fim,mediana:R([...reais].sort((a,b)=>a-b)[Math.floor(reais.length/2)],2)};
+}
+function montarCarteiraRf({alocado,meta,mesesMeta=6,produto='selic',pctCdi,juros,series}={}){
+ const v=N(alocado)||0;if(!(v>0))return null;
+ const prod=RF_PRODUTOS[produto]||RF_PRODUTOS.selic;
+ const selic=N(juros?.selic?.v),cdi=N(juros?.cdi?.v)??(selic!=null?R(selic-0.1,2):null),ipca12=N(juros?.ipca12?.v);
+ const real=selic!=null&&ipca12!=null?R(((1+selic/100)/(1+ipca12/100)-1)*100,2):null;
+ const itens=[],avisos=[];
+ const reserva=meta>0?Math.min(v,meta):v;
+ itens.push({id:'reserva',titulo:prod.nome+(produto==='selic'?'':' ('+fmt(N(pctCdi)||prod.pctCdi,0)+'% do CDI)'),tipo:'Pós-fixado · reserva',valor:R(reserva,2),
+  motivo:meta>0?'Cobre '+fmt(reserva/(meta/mesesMeta),1)+' de '+fmt(mesesMeta,0)+' meses de gasto. Liquidez '+prod.liquidez+' e sem oscilação de preço: é o dinheiro dos imprevistos.'
+   :'Sem gasto mensal informado, todo o valor fica na reserva (liquidez '+prod.liquidez+'). Informe o gasto para o código separar reserva e excedente.'});
+ let exc=R(v-reserva,2);
+ if(exc>0){
+  const pr=series?.cdi?.length?percentilJuroReal(series.cdi,series.ipca,real):null;
+  let pesoIpca=0,motIpca='';
+  if(pr){pesoIpca=pr.pct>=80?0.5:pr.pct>=60?0.3:0;motIpca='Juro real de hoje '+fmt(real,2)+'% (Selic '+fmt(selic,2)+'% ÷ IPCA 12 meses '+fmt(ipca12,2)+'%) está no percentil '+pr.pct+' de '+pr.n+' meses ('+pr.ini.split('-').reverse().join('/')+' a '+pr.fim.split('-').reverse().join('/')+'; mediana '+fmt(pr.mediana,2)+'%). ';}
+  else if(real!=null){pesoIpca=real>=6?0.3:0;motIpca='Juro real de hoje '+fmt(real,2)+'% (Selic ÷ IPCA 12 meses); sem histórico para o percentil, a regra usa o corte fixo de 6%. ';avisos.push('Histórico do CDI indisponível agora: o peso do IPCA+ usa o corte fixo, não o percentil.');}
+  if(pesoIpca>0){const val=R(exc*pesoIpca,2);itens.push({id:'ipca',titulo:'Tesouro IPCA+ (vencimento de 5 a 10 anos)',tipo:'Inflação + juro real',valor:val,motivo:motIpca+'Trava esse juro acima da inflação. O preço oscila até o vencimento (marcação a mercado): só para dinheiro que não é da reserva.'});}
+  else if(motIpca)avisos.push(motIpca+'Abaixo do corte do IPCA+ (percentil 60): o excedente fica pós-fixado.');
+  const curva=Array.isArray(juros?.curva)?juros.curva:[];
+  const v2=curva.filter(x=>N(x.du)>0&&N(x.taxa)>0).sort((a,b)=>Math.abs(a.du-504)-Math.abs(b.du-504))[0];
+  if(v2&&cdi!=null){
+   const premio=Math.round((v2.taxa-cdi)*100);
+   if(premio>=50){const val=R(exc*0.2,2);itens.push({id:'pre',titulo:'Tesouro Prefixado (~'+String(v2.rotulo||v2.venc||'')+')',tipo:'Prefixado',valor:val,motivo:'O DI de ~2 anos ('+E(v2.cod||'')+') paga '+fmt(v2.taxa,2)+'% a.a., '+premio+' pb acima do CDI de hoje ('+fmt(cdi,2)+'%). Ganha do pós-fixado se o CDI médio até o vencimento ficar abaixo de '+fmt(v2.taxa,2)+'%.'});}
+   else avisos.push('Prefixado fora: o DI de ~2 anos ('+(v2.cod||'')+', '+fmt(v2.taxa,2)+'%) paga '+premio+' pb sobre o CDI de hoje, abaixo do mínimo de 50 pb.');
+  }else avisos.push('Sem a curva de DI agora: o prefixado não entra.');
+  const usado=itens.slice(1).reduce((s0,x)=>s0+x.valor,0),resto=R(exc-usado,2);
+  if(resto>0)itens.push({id:'pos',titulo:'Tesouro Selic (excedente)',tipo:'Pós-fixado',valor:resto,motivo:'O que sobra do excedente segue o CDI'+(cdi!=null?' ('+fmt(cdi,2)+'% a.a. hoje)':'')+', sem oscilação de preço.'});
+ }
+ for(const x of itens)x.pct=R(x.valor/v*100,1);
+ return {itens,avisos,total:R(v,2),selic,cdi,ipca12,real,cdiEstimado:!!juros?.cdi?.estimado,fonteJuros:juros?.selic?.fonte||'Banco Central'};
+}
+function renderCarteiraRf(alocado,meta,rf){
+ const j=rfJuros(),series=__rfSeries;
+ if(!(alocado>0))return '';
+ if(!j)return '<h4>Carteira de títulos</h4><p class="rtq-meta">Buscando Selic, IPCA e curva de DI…</p>';
+ const c=montarCarteiraRf({alocado,meta,mesesMeta:rf.mesesMeta,produto:rf.produto,pctCdi:rf.pctCdi,juros:j,series});
+ if(!c)return '';
+ return '<h4>Carteira de títulos</h4><p class="rtq-meta">Montada pelo código com as regras abaixo; muda sozinha quando a Selic, o IPCA ou a curva mudam.</p>'+
+  '<div class="rtq-rf-cart">'+c.itens.map(x=>'<div class="rtq-rf-item"><div class="rtq-rf-top"><b>'+E(x.titulo)+'</b><span class="rtq-rf-val">'+E(reais(x.valor))+' <small>'+fmt(x.pct,1)+'%</small></span></div><small class="rtq-rf-tipo">'+E(x.tipo)+'</small><p>'+x.motivo+'</p></div>').join('')+'</div>'+
+  (c.avisos.length?'<p class="rtq-meta">'+c.avisos.map(E).join(' ')+'</p>':'')+
+  '<p class="rtq-meta">Dados: Selic '+(c.selic!=null?fmt(c.selic,2)+'%':'—')+' ('+E(c.fonteJuros)+'), IPCA 12 meses '+(c.ipca12!=null?fmt(c.ipca12,2)+'%':'—')+', CDI '+(c.cdi!=null?fmt(c.cdi,2)+'%':'—')+(c.cdiEstimado?' (estimado: meta − 0,10 pp)':'')+'. Regras: reserva primeiro; IPCA+ com juro real no percentil ≥ 60 do histórico; prefixado com prêmio ≥ 50 pb sobre o CDI. Simulação; não é recomendação.</p>';
 }
 function cdiAtualAnual(){
  const s=__rfSeries?.cdi;
@@ -3903,14 +3997,15 @@ function renderRendaFixa(){
    Object.entries(RF_PRODUTOS).map(([k,p])=>'<button type="button" class="'+(rf.produto===k?'on':'')+'" aria-pressed="'+(rf.produto===k)+'" data-rtq-patr-set="rf.produto" data-rtq-val="'+k+'">'+E(p.nome)+'</button>').join('')+'</div></div></div>'+
   '<div class="rtq-kpis">'+kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
   (pctMeta!=null?'<div class="rtq-risco-barra" role="progressbar" aria-label="Reserva em relação à meta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+R(pctMeta,0)+'"><i style="width:'+R(pctMeta,1)+'%;background:'+corMeta+'"></i></div>':'')+
+  renderCarteiraRf(alocado,meta,rf)+
   '<h4>Se você tivesse feito isso</h4>'+
   '<div class="rtq-aporte-ctrl"><span class="rtq-meta" id="rtq-rf-jan">Aplicado há:</span><div class="rtq-aporte-chips" role="group" aria-labelledby="rtq-rf-jan">'+
    [12,36,60,120].map(m=>'<button type="button" class="'+(rf.janelaMeses===m?'on':'')+'" aria-pressed="'+(rf.janelaMeses===m)+'" data-rtq-patr-set="rf.janelaMeses" data-rtq-val="'+m+'">'+(m/12)+(m===12?' ano':' anos')+'</button>').join('')+'</div></div>'+
   (bt?'<p class="rtq-meta">'+E(reais(bt.valorInicial))+' em '+E(bt.produto)+' ('+fmt(bt.pctCdi,0)+'% do CDI) em '+bt.inicio.split('-').reverse().join('/')+' viraria <b>'+E(reais(bt.liquido))+'</b> líquido hoje ('+sinalPct(bt.retornoLiquidoPct)+'), depois de IR de '+fmt(bt.aliquotaIr,1)+'%'+(bt.custodia>0?' e custódia B3 de '+E(reais(bt.custodia)):'')+'. '+(bt.ipcaPct!=null?'Inflação (IPCA) de '+sinalPct(bt.ipcaPct)+' em '+bt.mesesIpca+' meses: ganho real de '+sinalPct(bt.retornoRealPct)+'.':'')+'</p>'+
    '<div class="rtq-kpis">'+[['Bruto',reais(bt.bruto)],['IR',reais(-bt.ir)],['Líquido',reais(bt.liquido)],['Dias úteis',fmt(bt.diasUteis,0)]].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
    svgSerie(bt.pontos,'Evolução de '+reais(bt.valorInicial)+' para '+reais(bt.bruto)+' bruto desde '+bt.inicio)+
-   '<p class="rtq-meta">Fonte: CDI diário do Banco Central (série SGS 4389) e IPCA (SGS 433), via cache da Cloudflare. Taxa de hoje: CDI '+fmt(bt.taxaAtualCdi,2)+'% a.a. Calendário da B3 quando disponível; fora dele, segunda a sexta.</p>'
-  :'<p class="rtq-meta">'+(alocado>0?(series?.erro?'Não foi possível baixar o CDI do Banco Central agora. Tente de novo mais tarde.':'Carregando o CDI histórico do Banco Central…'):'Defina o patrimônio e a % da renda fixa na Visão Geral para ver o backtest.')+'</p>')+
+   '<p class="rtq-meta">Fonte: CDI diário do Banco Central (série SGS 4389) e IPCA (SGS 433), arquivo público atualizado nos dias úteis. Taxa de hoje: CDI '+fmt(bt.taxaAtualCdi,2)+'% a.a. Calendário da B3 quando disponível; fora dele, segunda a sexta.</p>'
+  :'<p class="rtq-meta">'+(alocado>0?(series?.erro?'O histórico do CDI ainda não chegou (o Banco Central bloqueia a Cloudflare; o arquivo público é atualizado nos dias úteis às 15h30). A taxa de hoje acima usa a Selic do mercado.':'Carregando o CDI histórico do Banco Central…'):'Defina o patrimônio e a % da renda fixa na Visão Geral para ver o backtest.')+'</p>')+
   '<p class="rtq-meta">'+E(prod.nome)+': liquidez '+E(prod.liquidez)+(prod.ir?', IR regressivo (22,5% até 180 dias … 15% acima de 720 dias)':', sem IR para pessoa física')+(prod.custodiaB3?', custódia B3 de 0,20% a.a. sobre o que passar de R$ 10 mil':'')+'. Simulação; não é recomendação.</p>'+
  '</section>';
 }
@@ -4613,6 +4708,8 @@ async function carregarDadosBomDia(forcar=false){
    fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/noticias',{method:'GET',mode:'cors',credentials:'omit',cache:'default',signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null)
   ]);
   if(rM.status==='fulfilled'&&rM.value)out.macro=rM.value;
+  // v1314: /v1/macro fora do ar (erro 1101) deixava o Bom Dia com números velhos da memória (dólar R$ 5,59 com R$ 5,70 no mercado).
+  if(!out.macro){try{const r=await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/mercado',{method:'GET',mode:'cors',credentials:'omit',cache:'default',signal:AbortSignal.timeout(9000)});if(r.ok)out.macro=await r.json();}catch{}}
   if(rN.status==='fulfilled'&&rN.value)out.noticias=rN.value;
   __bdCache=out;
   __bdAt=Date.now();
@@ -4693,8 +4790,12 @@ function filtrarManchetesPtBr(newsRaw){
  return out;
 }
 
-function gerarBomDiaMercado(dados){
- const d=new Date();
+function gerarBomDiaMercado(dados,agora=new Date()){
+ const d=agora;
+ // v1314: sábado e domingo não têm pregão — o texto fala do fechamento de sexta e da agenda da semana.
+ const fds=d.getDay()===0||d.getDay()===6;
+ const sexta=new Date(d);sexta.setDate(d.getDate()-(d.getDay()===0?2:1));
+ const sextaTxt=String(sexta.getDate()).padStart(2,'0')+'/'+String(sexta.getMonth()+1).padStart(2,'0');
  const dd=String(d.getDate()).padStart(2,'0'),mm=String(d.getMonth()+1).padStart(2,'0'),yy=String(d.getFullYear()).slice(-2);
  const dataCurta=dd+'/'+mm+'/'+yy,dataStr=d.toLocaleDateString('pt-BR');
  const idx=extrairIndicesMacro(dados?.macro);
@@ -4706,7 +4807,8 @@ function gerarBomDiaMercado(dados){
  const movimento=x=>x.nome+' '+(x.v>0?'subiu ':x.v<0?'recuou ':'ficou estável')+(x.v?fmt(Math.abs(x.v),2)+'%':'');
  const listar=grupo=>new Intl.ListFormat('pt-BR',{type:'conjunction'}).format(grupo.map(movimento));
  let tomAsia='Bolsas da Ásia no radar da abertura';
- if(altas.length&&baixas.length)tomAsia='Bolsas da Ásia têm sessão mista, com alta em '+altas[0].nome+' e queda em '+baixas[0].nome;
+ if(fds)tomAsia='Fim de semana: mercados fechados, o que ficou de sexta ('+sextaTxt+')';
+ else if(altas.length&&baixas.length)tomAsia='Bolsas da Ásia têm sessão mista, com alta em '+altas[0].nome+' e queda em '+baixas[0].nome;
  else if(altas.length)tomAsia=altas.every(x=>x.v>=0.9)&&altas.length>=3?'Bolsas da Ásia fecham com fortes ganhos':'Ásia registra alta nos índices acompanhados';
  else if(baixas.length)tomAsia='Índices asiáticos acompanhados recuam';
  else if(estaveis.length)tomAsia='Índices asiáticos acompanhados ficam estáveis';
@@ -4716,10 +4818,12 @@ function gerarBomDiaMercado(dados){
  if(estaveis.length)paragrafosAsia.push(listar(estaveis)+'.');
  const noticiaAsia=filtrarManchetesPtBr((dados?.noticias?.itens||[]).filter(n=>/coreia|seul|taiwan|china|hong kong|xangai|shenzhen|japão|tóquio|ásia/i.test(n?.t||n?.titulo||'')))[0];
  if(noticiaAsia)paragrafosAsia.push(noticiaAsia.replace(/[.!?]?$/,'.'));
- const corpoAsia=paragrafosAsia.join('\n\n')||'As cotações asiáticas ainda estão em atualização.';
+ const corpoAsia=fds
+  ?(paragrafosAsia.length?'Último fechamento da Ásia (sexta): '+paragrafosAsia.join(' '):'Bolsas fechadas no fim de semana; os números abaixo são o último fechamento de sexta ('+sextaTxt+').')
+  :(paragrafosAsia.join('\n\n')||'As cotações asiáticas ainda estão em atualização.');
  const extList=[idx.sp500,idx.nasdaq,idx.dax].filter(x=>x&&x.v!=null);
  const corpoExt=extList.length
-  ?'No Ocidente, os índices apontam '+extList.map(x=>x.nome+' ('+fmtVar(x)+')').join(', ')+'. '
+  ?(fds?'Fechamento de sexta no Ocidente: ':'No Ocidente, os índices apontam ')+extList.map(x=>x.nome+' ('+fmtVar(x)+')').join(', ')+'. '
   :'';
  const ativosTerm=[];
  if(idx.dolar&&idx.dolar.p!=null)ativosTerm.push('Dólar a R$ '+fmt(idx.dolar.p,2)+(idx.dolar.v!=null?' ('+fmtVar(idx.dolar)+')':''));
@@ -4736,8 +4840,16 @@ function gerarBomDiaMercado(dados){
   const ag=(typeof AG!=='undefined'?AG:root.AG);
   if(!agendaRaw.length&&Array.isArray(ag?.v?.eventos))agendaRaw=ag.v.eventos;
  }catch{}
- const agendaHoje=agendaRaw.filter(a=>!a.em||String(a.em).slice(0,10)===hojeIso).slice(0,4);
- const agendaTxt=agendaHoje.length
+ const iso=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+ const seg=new Date(d);seg.setDate(d.getDate()+(d.getDay()===6?2:1));
+ const fimSemana=new Date(seg);fimSemana.setDate(seg.getDate()+4);
+ const agendaHoje=fds
+  ?agendaRaw.filter(a=>a.em&&String(a.em).slice(0,10)>=iso(seg)&&String(a.em).slice(0,10)<=iso(fimSemana)).sort((a,b)=>String(a.em).localeCompare(String(b.em))).slice(0,6)
+  :agendaRaw.filter(a=>!a.em||String(a.em).slice(0,10)===hojeIso).slice(0,4);
+ const DSEM=['dom','seg','ter','qua','qui','sex','sáb'];
+ const agendaTxt=fds
+  ?(agendaHoje.length?'Na agenda da semana: '+agendaHoje.map(a=>{const em=new Date(a.em);return DSEM[em.getDay()]+' '+(String(a.em).includes('T')?em.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' ':'')+(a.p?a.p+' · ':'')+a.t;}).join('; ')+'. ':'A agenda da semana que vem ainda não foi publicada pela fonte; ela aparece aqui quando sair. ')
+  :agendaHoje.length
   ?'Na agenda de hoje: '+agendaHoje.map(a=>{
    const hr=a.em&&String(a.em).includes('T')?new Date(a.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
    return (hr?hr+' ':'')+(a.p?a.p+' · ':'')+a.t+(a.proj?' (proj. '+a.proj+')':'');
@@ -4768,11 +4880,11 @@ function gerarBomDiaMercado(dados){
   '',
   '['+dataCurta+'] '+[corpoAsia,(corpoExt+corpoTerm).trim()].filter(Boolean).join('\n\n'),
   '',
-  '*Vai rolar hoje: Brasil, Agenda e Destaques*',
+  fds?'*Semana que vem: Brasil, Agenda e Destaques*':'*Vai rolar hoje: Brasil, Agenda e Destaques*',
   '',
   '['+dataCurta+'] '+agendaTxt+fluxoTxt+newsTxt,
   '',
-  '_'+assinaturaPub()+' · Bom Dia Mercado (informativo e educativo)_'
+  '_'+assinaturaPub()+' · '+(fds?'Bom Dia de Fim de Semana':'Bom Dia Mercado')+' (informativo e educativo)_'
  ].join('\n');
 
  const kpis=[
@@ -4782,7 +4894,7 @@ function gerarBomDiaMercado(dados){
   ['Dólar',idx.dolar&&idx.dolar.p!=null?'R$ '+fmt(idx.dolar.p,2):'N/D'],
   ['Regime B3',regime?.rotulo||'Neutro']
  ];
- return {dataCurta,dataStr,tomAsia,kpis,textoWhatsapp,manchetes,agendaHoje};
+ return {dataCurta,dataStr,tomAsia,kpis,textoWhatsapp,manchetes,agendaHoje,fds};
 }
 
 /* ---------- v1152: FECHAMENTO DO PREGÃO (18H30), THREAD X/LINKEDIN E CARROSSEL (5 PNGs) ---------- */
@@ -5476,7 +5588,7 @@ const api=Object.freeze({
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
  mapearFatorMacro,analisarExposicaoFatores,atribuicaoPerformance,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,
- gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getPatrimonio,setPatrimonio,divisaoPatrimonio,aliquotaIrRf,acumularCdi,acumularIpca,backtestRendaFixa,taxaLiquidaRf,projetarPatrimonio,renderRendaFixa,renderPatrimonioGeral,exposicaoPatrimonio,guardarSinaisTecnico,sinaisTecnico,situacaoSinalSwing,armarSinalNoSwing,travaDoSinal,adicionarTravaDoSinal,renderSinaisSwing,renderSinaisOpcoes,sugerirRebalanceamento,dinheiroParado,getCapitalOp,setCapitalOp,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
+ gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getPatrimonio,setPatrimonio,divisaoPatrimonio,aliquotaIrRf,acumularCdi,acumularIpca,backtestRendaFixa,taxaLiquidaRf,projetarPatrimonio,renderRendaFixa,renderPatrimonioGeral,exposicaoPatrimonio,guardarSinaisTecnico,sinaisTecnico,situacaoSinalSwing,armarSinalNoSwing,travaDoSinal,adicionarTravaDoSinal,renderSinaisSwing,renderSinaisOpcoes,sugerirRebalanceamento,dinheiroParado,getCapitalOp,setCapitalOp,cotVivo,montarCarteiraRf,percentilJuroReal,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
  carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub
 });

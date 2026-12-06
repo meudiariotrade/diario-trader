@@ -910,3 +910,13 @@ html body #an-root [data-tech-root] .tech1307-modo button{min-height:40px;paddin
  #an-root .tech1307-ord{min-height:40px}
  #an-root .tech1307-modo{margin-left:0}
 }
+/* v1314 — carteira de renda fixa montada pelo código (L2 dentro do card) */
+.rtq-rf-cart{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:8px 0}
+@media (min-width:1024px){.rtq-rf-cart{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rtq-rf-item{min-width:0;padding:10px 12px;border-radius:12px;background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.08))}
+.rtq-rf-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rtq-rf-top>b{color:#E2E8F0;min-width:0}
+.rtq-rf-val{font-variant-numeric:tabular-nums;color:#fff;font-weight:700;white-space:nowrap;text-align:right}
+.rtq-rf-val small{color:#94A3B8;font-weight:500;margin-left:4px}
+.rtq-rf-tipo{color:#94A3B8}
+.rtq-rf-item p{margin:6px 0 0;font-size:13px;line-height:1.45;color:#CBD5E1}
