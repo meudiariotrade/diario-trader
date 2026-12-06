@@ -318,7 +318,7 @@
     const mktTab = typeof MKT !== 'undefined' ? MKT.tab : '';
     const host = app.querySelector('.dt395-native-mercado') || app;
     const existing = document.getElementById('liq-sys-panel');
-    if (t !== 'mercado' || (mktTab && !['cq', 'lab', 'mu'].includes(mktTab))) {
+    if (t !== 'mercado' || (mktTab && !['lab', 'mu'].includes(mktTab))) {
       if (existing) existing.remove();
       return;
     }

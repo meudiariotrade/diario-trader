@@ -1,4 +1,4 @@
-/* v1306 — EWZ 24h (contrato perpétuo) e a tradução para Ibov, WIN e dólar (Mercado › Cotações).
+/* v1306 — EWZ 24h (contrato perpétuo) e a tradução para Ibov, WIN e dólar (Mercado › Fluxo).
  * Fim de semana, feriado e madrugada: o perpétuo do EWZ (Hyperliquid, mercado xyz) continua negociando.
  * O app mede quanto ele andou desde o último fechamento do EWZ na NYSE e traduz para o Ibovespa e o dólar
  * pela regressão dos retornos diários do último ano (β e R² calculados no aparelho, com a amostra escrita).
@@ -78,7 +78,7 @@ if (!d || !d.addEventListener) { w.DiarioPerpetuo = Object.freeze(API); return; 
 
 /* ---------- tela ---------- */
 const PUB = 'https://diario-trader.lucianosilva43567.workers.dev';
-const ABAS = ['cq'];
+const ABAS = ['fl']; // v1312: mora em Mercado › Fluxo, junto das opções do EWZ (antes em Cotações)
 const E = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const N = (v, c = 2) => (v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }));
 const S = (v, c = 2) => (v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + N(Math.abs(v), c));
@@ -171,8 +171,8 @@ function montar() {
   const host = app.querySelector('.dt395-native-mercado') || app;
   const el = existe || d.createElement('section');
   if (!existe) { el.id = 'pp1306'; el.className = 'card pp1306'; el.setAttribute('aria-label', 'EWZ 24h: contrato perpétuo'); el.innerHTML = html(); }
-  const ib = d.getElementById('ib1301');
-  if (ib && ib.parentNode === host) { if (ib.nextSibling !== el) ib.after(el); }
+  const flw = d.getElementById('flwbox');
+  if (flw && app.contains(flw)) { if (flw.nextElementSibling !== el) flw.after(el); }
   else if (el.parentNode !== host) host.appendChild(el);
   if (!dados && !carregando && !erro) carregar(false);
 }
