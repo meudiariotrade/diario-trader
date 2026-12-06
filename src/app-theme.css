@@ -9753,3 +9753,8 @@ html body #app table.gxm :is(td,th):nth-child(-n+2){width:84px;white-space:nowra
 .ewz11-tab th{font-weight:500;text-align:left;padding:3px 4px}
 .ewz11-tab td{padding:3px 4px;border-top:1px solid var(--lg-stroke-2,rgba(255,255,255,.06))}
 .ewz11-tab .ewz11-n{text-align:right;font-variant-numeric:tabular-nums}
+
+/* v1313 — logo nas linhas do Índices B3 */
+.ib1301-tk>.ib1301-t{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.ib1301-tk>.ib1301-t>.dl-logo{flex:0 0 auto}
+.ib1301-tk>.ib1301-t>span:last-child{overflow:visible;font-weight:600}

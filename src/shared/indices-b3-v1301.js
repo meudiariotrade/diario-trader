@@ -142,7 +142,9 @@ function estadoCotas(mapa) {
   return { rot: fechado ? 'FECHADO' : 'ATRASADO', at };
 }
 
-const linhaAcao = (x) => `<li><button type="button" class="ib1301-tk" data-ib1301-tk="${E(x.t)}" aria-label="Abrir a ficha de ${E(x.t)}"><span class="ib1301-t">${E(x.t)}</span><span class="ib1301-v ${cls(x.v)}">${S(x.v)}%</span><b class="${cls(x.pts)}">${S(x.pts, 1)} pts</b></button></li>`;
+// v1313: logo da empresa em toda linha de ação (DiarioLogos; sem logo, mostra as iniciais).
+const logo = (t) => { try { return w.DiarioLogos?.html?.(t, 22) || ''; } catch (e) { return ''; } };
+const linhaAcao = (x) => `<li><button type="button" class="ib1301-tk" data-ib1301-tk="${E(x.t)}" aria-label="Abrir a ficha de ${E(x.t)}"><span class="ib1301-t">${logo(x.t)}<span>${E(x.t)}</span></span><span class="ib1301-v ${cls(x.v)}">${S(x.v)}%</span><b class="${cls(x.pts)}">${S(x.pts, 1)} pts</b></button></li>`;
 
 function blocoResumo(id, c, info) {
   const pa = c.n ? c.altas / c.n * 100 : 0, pb = c.n ? c.baixas / c.n * 100 : 0;
