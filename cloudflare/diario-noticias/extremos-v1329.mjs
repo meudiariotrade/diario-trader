@@ -10,7 +10,7 @@
  *  6) Scanner de Anomalias Z-Score (14 ativos globais: Cripto, Ações, Moedas, Commodities e Juros)
  */
 
-export const KV_EXTREMOS = 'diario:extremos:v1337';
+export const KV_EXTREMOS = 'diario:extremos:v1338';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
 export const ATIVOS_EXTREMOS = Object.freeze([
@@ -391,9 +391,10 @@ export function calcularOuroSpxRotacao(ouro, spx) {
     const r = pares[i].ratio;
     const mm26 = media(pares.slice(i - 26, i).map((x) => x.ratio));
     const mm52 = media(pares.slice(i - 52, i).map((x) => x.ratio));
-    const f26 = mm26 > 0 ? Math.max(0, (r / mm26 - 1) * 100) : 0;
-    const f52 = mm52 > 0 ? Math.max(0, (r / mm52 - 1) * 100) : 0;
-    const idx = clamp(f26 * 1.45 + f52 * 0.85, 0, 100);
+    const f26 = mm26 > 0 ? (r / mm26 - 1) * 100 : 0;
+    const f52 = mm52 > 0 ? (r / mm52 - 1) * 100 : 0;
+    // Escala contínua 5–98 (50 = neutro; >65 = fuga para Ouro/medo; <40 = apetite por S&P 500)
+    const idx = clamp(50 + f26 * 1.45 + f52 * 0.85, 5, 98);
     serie.push({ d: pares[i].d, v: idx });
   }
   const atual = serie[serie.length - 1];
@@ -479,7 +480,7 @@ export async function coletarExtremosV1329(buscar = fetch, agora = Date.now()) {
 /** Rota pública GET /v1/extremos (cache 30 min na borda + KV; só grava cache se >=4 índices válidos). */
 export async function extremosRotaV1329(req, env, E) {
   const cache = globalThis.caches?.default;
-  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1337');
+  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1338');
   if (cache) {
     const hit = await cache.match(ck).catch(() => null);
     if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=1800');

@@ -9,7 +9,7 @@
   if (!d || w.DiarioExtremos) return;
 
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
-  const LS_KEY = 'diario-extremos-cache-v1337';
+  const LS_KEY = 'diario-extremos-cache-v1338';
   const CACHE_MS = 15 * 60e3;
   const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos' };
 
@@ -360,9 +360,39 @@
       const txt0 = el.textContent; el.disabled = true; el.textContent = 'Gerando PNG…';
       try {
         const dataUrl = await gerarCardPng(idx);
+        const filename = `extremos-${idx.id}-${new Date().toISOString().slice(0, 10)}.png`;
+        const blob = await (await fetch(dataUrl)).blob();
+        const file = typeof File === 'function' ? new File([blob], filename, { type: 'image/png' }) : null;
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: idx.titulo || 'Radar de Extremos' });
+            w.toast?.('Card PNG pronto!');
+            return;
+          } catch (err) {
+            if (err?.name === 'AbortError') return;
+          }
+        }
+        const isIOS = /iPad|iPhone|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (isIOS) {
+          let ov = d.getElementById('ext1338-png-ov');
+          if (ov) ov.remove();
+          ov = d.createElement('div');
+          ov.id = 'ext1338-png-ov';
+          ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(4,7,13,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px';
+          ov.innerHTML = `<div style="color:#E2E8F0;font:600 13px system-ui,sans-serif;text-align:center">Segure a imagem abaixo e toque em <b>Salvar em Fotos</b></div>
+            <img src="${dataUrl}" alt="${esc(idx.titulo)}" style="max-width:100%;max-height:72vh;border-radius:12px;border:1px solid rgba(34,211,238,.35)"/>
+            <button type="button" class="btn s" style="min-width:140px">Fechar</button>`;
+          ov.querySelector('button').onclick = () => ov.remove();
+          ov.onclick = (e2) => { if (e2.target === ov) ov.remove(); };
+          d.body.appendChild(ov);
+          return;
+        }
+        const burl = URL.createObjectURL(blob);
         const a = d.createElement('a');
-        a.href = dataUrl; a.download = `extremos-${idx.id}-${new Date().toISOString().slice(0, 10)}.png`;
+        a.href = burl; a.download = filename; a.style.display = 'none';
+        d.body.appendChild(a);
         a.click();
+        setTimeout(() => { a.remove(); URL.revokeObjectURL(burl); }, 1500);
         w.toast?.('Card PNG baixado!');
       } catch { w.toast?.('Erro ao gerar PNG.'); }
       finally { el.disabled = false; el.textContent = txt0; }
