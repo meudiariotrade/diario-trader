@@ -2966,44 +2966,68 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
   }
  }
 
- /* ---------- SEÇÃO 5: SWING TRADE TÉCNICO ---------- */
- if((escopo==='todas'||escopo==='tec')&&tecs.length){
-  drawSectionHeader('5. SWING TRADE TECNICO (OPERACOES EM ABERTO)',tecs.length+' operacoes travadas | Stop-First',MESAS_COR.sw);
+ /* ---------- SEÇÃO 4B: RENDA FIXA (RESERVA & DIVISÃO DE TÍTULOS) ---------- */
+ if(escopo==='todas'||escopo==='rf'){
+  const ptRf=getPatrimonio(),divRf=divisaoPatrimonio(ptRf),rfCfg=getRfSimCfg(divRf.valores.rf);
+  const perfRf=RF_PERFIS[rfCfg.perfil]||RF_PERFIS.equilibrado;
+  const cdiRf=cdiAtualAnual(),ipcaRf=ipca12Atual()??4.5;
+  drawSectionHeader('RENDA FIXA - DIVISAO POR CLASSE DE TITULO','Perfil: '+perfRf.nome+' | Total R$ '+fmt(rfCfg.valor,2),MESAS_COR.fii);
   drawSummaryTable(
-   ['ATIVO','MERC.','ENTRADA (DATA)','ENT.','STOP','ALVO / R/R'],
-   tecs.map(t=>{
-    const o=t.originais||{},cur=CURR[t.market]||'R$';
-    return [t.ticker,t.market||'BR',fmtDataCurta(t.criadaEm)||'-',cur+' '+fmt(o.entrada,2),cur+' '+fmt(o.stop,2),cur+' '+fmt(o.alvos?.[1]||o.alvos?.[0],2)+' ('+fmt(o.rr,2)+'x)'];
+   ['CLASSE / TITULO','TIPO','PESO','VALOR (R$)','TAXA LIQ. EST.'],
+   perfRf.pesos.map(it=>{
+    const vF=R(rfCfg.valor*it.pct/100,2);
+    const txL=it.id==='lci'?R(cdiRf*0.90,2):it.id==='ipca'?R((ipcaRf+6.2)*0.85,2):it.id==='pre'?R((cdiRf+0.5)*0.85,2):R(cdiRf*0.85,2);
+    return [it.nome.slice(0,32),it.tipo,it.pct+'%','R$ '+fmt(vF,2),fmt(txL,2)+'% a.a.'];
    }),
-   [62,48,108,76,76,156]
+   [176,105,46,96,104]
   );
-  for(const t of tecs){
-   const o=t.originais||{},cur=CURR[t.market]||'R$';
-   const cv=cotVivo(t.ticker,t.cotacaoAtual),pxAt=cv.px??t.cotacaoAtual??o.entrada;
-   const varPct=o.entrada>0&&pxAt>0?R(((pxAt/o.entrada)-1)*100,2):null;
-   const a1=o.alvos?.[0],a2=o.alvos?.[1]||a1;
-   drawAssetCard({
-    ticker:t.ticker,empresa:'Swing Trade '+(t.market||'BR')+' | '+t.tf+' | '+t.estrategia,
-    tag:'Ent. '+fmtDataCurta(t.criadaEm),cor:MESAS_COR.sw,
-    precoStr:pxAt>0?cur+' '+fmt(pxAt,2):'',
-    varStr:varPct!=null?((varPct>=0?'+':'')+fmt(varPct,2)+'%'):'',varPos:varPct!=null?varPct>=0:null,
-    metricas:[
-     ['ENTRADA TRAV.',cur+' '+fmt(o.entrada,2)],
-     ['STOP LOSS',cur+' '+fmt(o.stop,2)],
-     ['ALVO 1 / 2',cur+' '+fmt(a1,2)+(a2&&a2!==a1?' / '+fmt(a2,2):'')],
-     ['RISCO/RETORNO',fmt(o.rr,2)+'x | '+diasEmAberto(t.criadaEm)+'d']
-    ],
-    tese:t.explicacao||t.motivo||'Setup tecnico validado com tendencia primaria de alta e momentum.',
-    risco:'Invalidacao objetiva abaixo de '+cur+' '+fmt(o.stop,2)+' (regra conservadora Stop-First durante o pregao).',
-    candles:candlesMap.get(String(t.ticker||'').toUpperCase()+'|'+(t.market||'BR')),
-    chartTit:t.ticker+' | SWING 1D',
-    niveis:[
-     a2>0?{px:a2,lbl:'ALVO',cor:cChartUp}:null,
-     o.entrada>0?{px:o.entrada,lbl:'ENT',cor:cAmber}:null,
-     o.stop>0?{px:o.stop,lbl:'STOP',cor:cOrange}:null
-    ]
-   });
-  }
+ }
+
+ /* ---------- SEÇÃO 5: SWING TRADE TÉCNICO (BRASIL vs EXTERIOR) ---------- */
+ if((escopo==='todas'||escopo==='tec')&&tecs.length){
+  const tecsBr=tecs.filter(t=>(t.market||'BR')==='BR');
+  const tecsExt=tecs.filter(t=>(t.market||'BR')!=='BR');
+  const renderGrupoSwPdf=(titSw,subSw,arrSw)=>{
+   if(!arrSw.length)return;
+   drawSectionHeader(titSw,subSw,MESAS_COR.sw);
+   drawSummaryTable(
+    ['ATIVO','MERC.','ENTRADA (DATA)','ENT.','STOP','ALVO / R/R'],
+    arrSw.map(t=>{
+     const o=t.originais||{},cur=CURR[t.market]||'R$';
+     return [t.ticker,t.market||'BR',fmtDataCurta(t.criadaEm)||'-',cur+' '+fmt(o.entrada,2),cur+' '+fmt(o.stop,2),cur+' '+fmt(o.alvos?.[1]||o.alvos?.[0],2)+' ('+fmt(o.rr,2)+'x)'];
+    }),
+    [62,48,108,76,76,156]
+   );
+   for(const t of arrSw){
+    const o=t.originais||{},cur=CURR[t.market]||'R$';
+    const cv=cotVivo(t.ticker,t.cotacaoAtual),pxAt=cv.px??t.cotacaoAtual??o.entrada;
+    const varPct=o.entrada>0&&pxAt>0?R(((pxAt/o.entrada)-1)*100,2):null;
+    const a1=o.alvos?.[0],a2=o.alvos?.[1]||a1;
+    drawAssetCard({
+     ticker:t.ticker,empresa:'Swing Trade '+(t.market||'BR')+' | '+t.tf+' | '+t.estrategia,
+     tag:'Ent. '+fmtDataCurta(t.criadaEm),cor:MESAS_COR.sw,
+     precoStr:pxAt>0?cur+' '+fmt(pxAt,2):'',
+     varStr:varPct!=null?((varPct>=0?'+':'')+fmt(varPct,2)+'%'):'',varPos:varPct!=null?varPct>=0:null,
+     metricas:[
+      ['ENTRADA TRAV.',cur+' '+fmt(o.entrada,2)],
+      ['STOP LOSS',cur+' '+fmt(o.stop,2)],
+      ['ALVO 1 / 2',cur+' '+fmt(a1,2)+(a2&&a2!==a1?' / '+fmt(a2,2):'')],
+      ['RISCO/RETORNO',fmt(o.rr,2)+'x | '+diasEmAberto(t.criadaEm)+'d']
+     ],
+     tese:t.explicacao||t.motivo||'Setup tecnico validado com tendencia primaria de alta e momentum.',
+     risco:'Invalidacao objetiva abaixo de '+cur+' '+fmt(o.stop,2)+' (regra conservadora Stop-First durante o pregao).',
+     candles:candlesMap.get(String(t.ticker||'').toUpperCase()+'|'+(t.market||'BR')),
+     chartTit:t.ticker+' | SWING 1D',
+     niveis:[
+      a2>0?{px:a2,lbl:'ALVO',cor:cChartUp}:null,
+      o.entrada>0?{px:o.entrada,lbl:'ENT',cor:cAmber}:null,
+      o.stop>0?{px:o.stop,lbl:'STOP',cor:cOrange}:null
+     ]
+    });
+   }
+  };
+  renderGrupoSwPdf('5A. SWING TRADE BRASIL - B3 (EM ABERTO)',tecsBr.length+' operacoes travadas | Stop-First',tecsBr);
+  renderGrupoSwPdf('5B. SWING TRADE EXTERIOR - EUA & CRIPTO (EM ABERTO)',tecsExt.length+' operacoes travadas | Stop-First',tecsExt);
  }
 
  /* ---------- SEÇÃO 6: OPÇÕES (TRAVAS DE RISCO DEFINIDO) ---------- */
@@ -3968,11 +3992,73 @@ function renderPatrimonioGeral(){
    '<p class="rtq-meta">Premissas (código, não IA): renda fixa a '+fmt(tx.liquida,2)+'% a.a. líquido (CDI '+fmt(proj.cdiAnual,2)+'% × '+fmt(pt.rf.pctCdi,0)+'%'+(RF_PRODUTOS[pt.rf.produto].ir?', IR 15%':', isento')+'); renda variável a CDI −3 / +3 / +6 p.p. ao ano menos IR de 15%, sem garantia; total aportado '+E(reais(base.aportado))+(ipca!=null?'; inflação de '+fmt(ipca,2)+'% a.a. (IPCA 12 meses) para o valor em reais de hoje':'')+'.</p></div>':'')+
  '</section>';
 }
+const RF_PERFIS=Object.freeze({
+ conservador:{nome:'Reserva & Liquidez',desc:'Prioriza caixa imediato e isenção de IR, com pequena parcela em IPCA+.',pesos:[
+  {id:'liq',nome:'Liquidez Diária (Tesouro Selic / CDB 100% CDI)',pct:60,tipo:'Pós-fixado · D+0',ir:true,obs:'Dinheiro dos imprevistos e oportunidades de bolsa; zero marcação a mercado.'},
+  {id:'lci',nome:'LCI / LCA (Isento de IR · ~90% CDI)',pct:25,tipo:'Isento IR · 9–12m',ir:false,obs:'Sem Imposto de Renda para PF; 90% CDI isento equivale a ~106%–116% CDI num CDB.'},
+  {id:'ipca',nome:'Tesouro IPCA+ (5 a 10 anos)',pct:15,tipo:'Inflação + Juro Real',ir:true,obs:'Protege o poder de compra acima da inflação no médio/longo prazo.'}
+ ]},
+ equilibrado:{nome:'Equilibrado (Pós + IPCA+ + Isento)',desc:'Divide bem entre liquidez, proteção contra inflação (IPCA+), isenção de IR e prefixado.',pesos:[
+  {id:'liq',nome:'Liquidez Diária (Tesouro Selic / CDB 100% CDI)',pct:35,tipo:'Pós-fixado · D+0',ir:true,obs:'Base de segurança e caixa tático para aproveitar quedas na bolsa.'},
+  {id:'ipca',nome:'Tesouro IPCA+ (5 a 10 anos)',pct:35,tipo:'Inflação + Juro Real',ir:true,obs:'Trava juro real alto acima da inflação; atenção à marcação a mercado se vender antes.'},
+  {id:'lci',nome:'LCI / LCA / CRI / CRA (Isento IR)',pct:20,tipo:'Isento IR · 12–24m',ir:false,obs:'Aumenta o retorno líquido sem pagar 15%–22,5% de IR (prefira emissores AAA/bancos grandes).'},
+  {id:'pre',nome:'Tesouro Prefixado / CDB Pré (2–3 anos)',pct:10,tipo:'Taxa Travada',ir:true,obs:'Ganha se a Selic cair abaixo da taxa travada até o vencimento.'}
+ ]},
+ juro_real:{nome:'Foco Juro Real (IPCA+ Pesado)',desc:'Para capital de médio/longo prazo focado em travar juros reais altos acima da inflação.',pesos:[
+  {id:'ipca',nome:'Tesouro IPCA+ (5 a 15 anos)',pct:50,tipo:'Inflação + Juro Real',ir:true,obs:'Núcleo de longo prazo: garante ganho real acima do IPCA se levado ao vencimento.'},
+  {id:'liq',nome:'Liquidez Diária (Tesouro Selic / CDB)',pct:20,tipo:'Pós-fixado · D+0',ir:true,obs:'Colchão de liquidez para nunca precisar vender IPCA+ no prejuízo.'},
+  {id:'lci',nome:'LCI / LCA Isento (IPCA+ ou CDI)',pct:15,tipo:'Isento IR · 12–36m',ir:false,obs:'Melhora a eficiência tributária da carteira de renda fixa.'},
+  {id:'pre',nome:'Tesouro Prefixado (2–5 anos)',pct:15,tipo:'Taxa Travada',ir:true,obs:'Captura queda futura de juros nominais com prêmio sobre o CDI.'}
+ ]}
+});
+function getRfSimCfg(alocadoPadrao){
+ const s=lsGet('diario-rf-sim-v1322',null)||{};
+ return {
+  perfil:RF_PERFIS[s.perfil]?s.perfil:'equilibrado',
+  valor:N(s.valor)>0?N(s.valor):(N(alocadoPadrao)>0?N(alocadoPadrao):50000)
+ };
+}
+function renderAlocadorRfAvancado(alocadoPadrao,cdi,ipca){
+ const cfg=getRfSimCfg(alocadoPadrao);
+ const perf=RF_PERFIS[cfg.perfil];
+ const val=cfg.valor;
+ const ipcaBase=N(ipca)??4.5;
+ const txLiqItem=it=>{
+  if(it.id==='liq')return R(cdi*0.85,2);
+  if(it.id==='lci')return R(cdi*0.90,2);
+  if(it.id==='ipca')return R((ipcaBase+6.2)*0.85,2);
+  if(it.id==='pre')return R((cdi+0.5)*0.85,2);
+  return R(cdi*0.85,2);
+ };
+ const linhas=perf.pesos.map(it=>{
+  const vFatia=R(val*it.pct/100,2);
+  const txL=txLiqItem(it);
+  const rMes=R(vFatia*(Math.pow(1+txL/100,1/12)-1),2);
+  const rAno=R(vFatia*(txL/100),2);
+  return {...it,valor:vFatia,txLiq:txL,rendMes:rMes,rendAno:rAno};
+ });
+ const totMes=R(linhas.reduce((s,x)=>s+x.rendMes,0),2);
+ const totAno=R(linhas.reduce((s,x)=>s+x.rendAno,0),2);
+ const txPond=val>0?R((totAno/val)*100,2):0;
+ const eqCdb90=R(90/0.85,1),eqCdb95=R(95/0.85,1);
+ return '<section class="rtq-desk-banner" style="margin:12px 0;border-color:rgba(16,185,129,.35);background:linear-gradient(135deg,rgba(16,185,129,.08),rgba(15,23,42,.35))">'+
+  '<div><span class="rtq-desk-tag" style="background:rgba(16,185,129,.16);color:#34d399;border:1px solid rgba(16,185,129,.35)">DIVISÃO DA RENDA FIXA · PÓS · IPCA+ · ISENTOS · PRÉ</span><strong>Simulador de Divisão por Classe de Título</strong></div>'+
+  '<p>'+E(perf.desc)+' Ajuste o valor e escolha o perfil para ver exatamente quanto colocar em cada classe.</p>'+
+  '<div class="rtq-aporte-bar" style="margin-top:8px"><div class="rtq-aporte-ctrl">'+
+   '<label>Valor para dividir (R$): <input type="number" inputmode="decimal" min="100" step="1000" value="'+E(val)+'" data-rtq-rfsim-val="1"></label>'+
+   '<div class="rtq-aporte-chips">'+[10000,25000,50000,100000,250000].map(v=>'<button type="button" class="'+(val===v?'on':'')+'" data-rtq-rfsim-preset="'+v+'">'+(v/1000)+'k</button>').join('')+'</div></div>'+
+  '<div class="rtq-aporte-ctrl" style="margin-top:6px"><span class="rtq-meta">Perfil de divisão:</span><div class="rtq-aporte-chips">'+
+   Object.entries(RF_PERFIS).map(([k,p])=>'<button type="button" class="'+(cfg.perfil===k?'on':'')+'" data-rtq-rfsim-perfil="'+k+'">'+E(p.nome)+'</button>').join('')+
+  '</div></div></div>'+
+  '<div class="rtq-kpis" style="margin:8px 0">'+[['Total dividido',reais(val)],['Taxa líq. média est.',fmt(txPond,2)+'% a.a.'],['Renda líq. est. / mês',reais(totMes)],['Renda líq. est. / ano',reais(totAno)]].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+  '<div class="rtq-rf-cart">'+linhas.map(x=>'<div class="rtq-rf-item"><div class="rtq-rf-top"><b>'+E(x.nome)+'</b><span class="rtq-rf-val">'+E(reais(x.valor))+' <small>'+fmt(x.pct,0)+'%</small></span></div><small class="rtq-rf-tipo">'+E(x.tipo)+' · líq. est. '+fmt(x.txLiq,2)+'% a.a. (~'+E(reais(x.rendMes))+'/mês)</small><p>'+E(x.obs)+'</p></div>').join('')+'</div>'+
+  '<p class="rtq-meta" style="margin-top:8px"><b>Regra prática (Isento vs Tributado):</b> para prazo acima de 2 anos (IR 15%), uma LCI/LCA a <b>90% CDI</b> equivale a um CDB de <b>'+fmt(eqCdb90,1)+'% CDI</b>; a <b>95% CDI</b> equivale a <b>'+fmt(eqCdb95,1)+'% CDI</b>. Simulação educacional.</p></section>';
+}
 function renderRendaFixa(){
  const pt=getPatrimonio(),div=divisaoPatrimonio(pt),rf=pt.rf,prod=RF_PRODUTOS[rf.produto];
  const series=rfSeries();
  const alocado=div.valores.rf;
- const cdi=cdiAtualAnual(),tx=taxaLiquidaRf(cdi,rf.produto,rf.pctCdi);
+ const cdi=cdiAtualAnual(),ipca12=ipca12Atual(),tx=taxaLiquidaRf(cdi,rf.produto,rf.pctCdi);
  const meta=rf.gastoMensal>0?rf.gastoMensal*rf.mesesMeta:null;
  const cobertura=rf.gastoMensal>0&&alocado!=null?R(alocado/rf.gastoMensal,1):null;
  const pctMeta=meta&&alocado!=null?Math.min(100,alocado/meta*100):null;
@@ -3988,8 +4074,9 @@ function renderRendaFixa(){
   ['Rendimento líquido/mês',rendMes!=null?reais(rendMes):'—']
  ];
  return '<section class="rtq-rf" aria-labelledby="rtq-rf-tit">'+
-  '<h3 id="rtq-rf-tit">Renda Fixa · reserva de emergência</h3>'+
-  '<p class="rtq-meta">Fica com '+fmt(pt.alocacao.rf,0)+'% do patrimônio da mesa. Serve para pagar imprevistos sem vender ações no prejuízo.</p>'+
+  '<h3 id="rtq-rf-tit">Renda Fixa · reserva de emergência e divisão de títulos</h3>'+
+  '<p class="rtq-meta">Fica com '+fmt(pt.alocacao.rf,0)+'% do patrimônio da mesa. Combina liquidez para imprevistos com IPCA+, LCI/LCA isentos e prefixado.</p>'+
+  renderAlocadorRfAvancado(alocado,cdi,ipca12)+
   '<div class="rtq-aporte-bar"><div class="rtq-aporte-ctrl">'+
    '<label>Gasto mensal (R$): <input type="number" inputmode="decimal" min="0" step="100" value="'+E(rf.gastoMensal||'')+'" placeholder="ex.: 5000" data-rtq-patr="rf.gastoMensal"></label>'+
    '<label>% do CDI: <input type="number" inputmode="decimal" min="50" max="150" step="1" value="'+E(rf.pctCdi)+'" data-rtq-patr="rf.pctCdi"></label>'+
@@ -5303,6 +5390,13 @@ if(typeof document!=='undefined'){
    if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
    return;
   }
+  const rfVal=e.target?.closest?.('[data-rtq-rfsim-val]');
+  if(rfVal){
+   const cur=getRfSimCfg();cur.valor=Math.max(100,Number(rfVal.value)||50000);
+   lsSet('diario-rf-sim-v1322',cur);
+   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   return;
+  }
   const inp=e.target?.closest?.('[data-rtq-aporte-inp]');
   if(!inp)return;
   const k=inp.dataset.rtqAporteInp,v=Math.max(0,Number(inp.value)||0);
@@ -5310,9 +5404,17 @@ if(typeof document!=='undefined'){
   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
  });
  document.addEventListener('click',e=>{
-  const el=e.target?.closest?.('[data-rtq-tg-toggle],[data-rtq-diario-sw],[data-rtq-diario-op],[data-rtq-sinal-armar],[data-rtq-sinal-trava],[data-rtq-patr-set],[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-tg-obs],[data-rtq-limpar-fora],[data-rtq-fechar-sw],[data-rtq-del-sw],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt],[data-rtq-liqmin],[data-rtq-del-man]');
+  const el=e.target?.closest?.('[data-rtq-rfsim-preset],[data-rtq-rfsim-perfil],[data-rtq-tg-toggle],[data-rtq-diario-sw],[data-rtq-diario-op],[data-rtq-sinal-armar],[data-rtq-sinal-trava],[data-rtq-patr-set],[data-rtq-sub],[data-rtq-aurea],[data-rtq-rebal],[data-rtq-dossie-pdf],[data-rtq-tg-op],[data-rtq-tg-sw],[data-rtq-tg-obs],[data-rtq-limpar-fora],[data-rtq-fechar-sw],[data-rtq-del-sw],[data-rtq-relp],[data-rtq-copiar-rel],[data-rtq-thread-rel],[data-rtq-pdf-rel],[data-rtq-png-rel],[data-rtq-carrossel-rel],[data-rtq-bd-refresh],[data-rtq-profit-opc],[data-rtq-aporte-preset],[data-rtq-pub-fmt],[data-rtq-liqmin],[data-rtq-del-man]');
   if(!el)return;
   e.preventDefault();
+  if(el.dataset.rtqRfsimPreset||el.dataset.rtqRfsimPerfil){
+   const cur=getRfSimCfg();
+   if(el.dataset.rtqRfsimPreset)cur.valor=Math.max(100,Number(el.dataset.rtqRfsimPreset)||50000);
+   if(el.dataset.rtqRfsimPerfil&&RF_PERFIS[el.dataset.rtqRfsimPerfil])cur.perfil=el.dataset.rtqRfsimPerfil;
+   lsSet('diario-rf-sim-v1322',cur);
+   if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses');
+   return;
+  }
   if(el.dataset.rtqTgToggle){
    try{localStorage.setItem(TG_AUTO_KEY,tgAutoOn()?'0':'1');}catch{}
    if(typeof root.toast==='function')root.toast(tgAutoOn()?'Envio automático ao Telegram ativado.':'Envio automático ao Telegram pausado.');

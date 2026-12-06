@@ -24,7 +24,33 @@
      +(acima?'<div class="sm" style="color:#EF4444;margin-top:6px">Teto ultrapassado: mês sem isenção nas vendas de ações à vista.</div>':'')
      +'</section>';
  }
+ function blocoExterior(){
+   const trades=Array.isArray(S.trades)?S.trades:[];
+   const ano=String(mesIsencao||loc().slice(0,7)).slice(0,4);
+   const mes=String(mesIsencao||loc().slice(0,7));
+   const ehCripto=t=>/USDT$|USD$|^BTC|^ETH|^SOL|^BNB|^XRP/i.test(String(t?.ativo||''));
+   const ehEua=t=>!ehCripto(t)&&/^[A-Z]{1,5}$/.test(String(t?.ativo||'').toUpperCase())&&!/^(WIN|WDO|IND|DOL|DI1)/i.test(String(t?.ativo||''));
+   let pnlEua=0,nEua=0,vendasCr=0,pnlCr=0,nCr=0;
+   for(const t of trades){
+     const d=String(t.dtx||t.dt||'');
+     const c=typeof calc==='function'?calc(t):{net:0};
+     const net=Number(c?.net||0),vol=Math.abs(Number(t.exit||t.entry||0)*Number(t.qty||0));
+     if(ehEua(t)&&d.slice(0,4)===ano){nEua++;pnlEua+=net;}
+     if(ehCripto(t)&&d.slice(0,7)===mes){nCr++;pnlCr+=net;if(Number(t.exit)>0)vendasCr+=vol;}
+   }
+   const irEuaEst=pnlEua>0?pnlEua*0.15:0;
+   const pctCr=Math.min(100,(vendasCr/35000)*100),corCr=vendasCr>35000?'#EF4444':vendasCr>28000?'#C9A66B':'#10B981';
+   return '<section aria-label="Imposto Exterior e Cripto" style="background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:12px;margin:0 0 12px;min-width:0">'
+     +'<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"><b style="font-size:13px">Exterior (EUA · Lei 14.754) &amp; Criptomoedas</b><span class="sm mut">Ano '+esc(ano)+' · Mês '+esc(mes)+'</span></div>'
+     +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:8px;font-size:12px">'
+     +'<div style="padding:8px;border:1px solid var(--bd);border-radius:6px"><b>EUA · Ações/ETFs (15% anual)</b><div class="sm mut" style="margin:3px 0">Apuração anual na Declaração (sem isenção mensal de R$ 35k; compensa prejuízo no exterior).</div>'
+     +'<div>Operações ('+esc(ano)+'): <b>'+nEua+'</b> · Resultado: <b>'+money(pnlEua)+'</b> · IR est. 15%: <b>'+money(irEuaEst)+'</b></div></div>'
+     +'<div style="padding:8px;border:1px solid var(--bd);border-radius:6px"><b>Cripto · Isenção R$ 35.000/mês (BR)</b><div class="sm mut" style="margin:3px 0">Corretoras nacionais isentas até R$ 35k vendidos/mês; corretoras no exterior seguem 15% anual (Lei 14.754).</div>'
+     +'<div>Vendido ('+esc(mes)+'): <b>'+money(vendasCr)+'</b> ('+nCr+' op.) · Resultado: <b>'+money(pnlCr)+'</b></div>'
+     +'<div style="height:6px;background:var(--bg);border:1px solid var(--bd);border-radius:4px;overflow:hidden;margin-top:5px"><div style="height:100%;width:'+pctCr.toFixed(1)+'%;background:'+corCr+'"></div></div></div>'
+     +'</div></section>';
+ }
  d.addEventListener('change',e=>{const campo=e.target.closest?.('[data-ir-isencao-mes]');if(campo){mesIsencao=campo.value;render()}});
- const original=vImposto;vImposto=function(){const result=original.apply(this,arguments);if((w.VW?.IR||VW.IR||'ap')!=='ap')return result;/* v599: a base da apuração fica logo abaixo do painel de prejuízos */const marca='<!--ir-painel-fim-->';return barraIsencao()+(result.includes(marca)?result.replace(marca,marca+html()):html()+result)};
+ const original=vImposto;vImposto=function(){const result=original.apply(this,arguments);if((w.VW?.IR||VW.IR||'ap')!=='ap')return result;/* v599: a base da apuração fica logo abaixo do painel de prejuízos */const marca='<!--ir-painel-fim-->';return barraIsencao()+blocoExterior()+(result.includes(marca)?result.replace(marca,marca+html()):html()+result)};
  d.addEventListener('click',e=>{const b=e.target.closest('[data-ir-conferir],[data-ir-confirmar]');if(!b)return;e.preventDefault();if(b.dataset.irConferir){const month=b.dataset.irConferir,notes=(S.ir?.notas||[]).filter(n=>String(n.d).slice(0,7)===month),trades=(S.trades||[]).filter(t=>String(t.dtx||t.dt||'').slice(0,7)===month);const dialog=d.createElement('dialog');dialog.className='wf-dialog';dialog.innerHTML=`<h2>Conferir ${esc(month)}</h2><p>Compare com suas notas e extratos completos do mês. A confirmação é uma declaração sua de cobertura, não uma validação tributária automática.</p><h3>Notas importadas</h3><ul>${notes.map(n=>`<li>${esc(n.d)} · ${esc(n.cor||n.corretora||'Corretora não informada')} · ${esc(n.id||n.numero||'Sem número')}</li>`).join('')}</ul><h3>Operações no diário</h3><ul>${trades.map(t=>`<li>${esc(String(t.dtx||t.dt).slice(0,10))} · ${esc(t.ativo)} · ${esc(t.qty)} unidade(s)</li>`).join('')}</ul><label><input type="checkbox" id="ir-declaracao"> Conferi que todas as operações e custos do mês estão nas notas importadas.</label><p class="sm">Uma nova importação ou edição invalida esta confirmação.</p><div class="wf-actions"><button class="btn" type="button" data-ir-confirmar="${month}" disabled>Confirmar cobertura do mês</button><button class="btn s" type="button" data-ir-fechar>Voltar</button></div>`;dialog.addEventListener('close',()=>dialog.remove());dialog.querySelector('#ir-declaracao').addEventListener('change',event=>dialog.querySelector('[data-ir-confirmar]').disabled=!event.target.checked);dialog.querySelector('[data-ir-fechar]').onclick=()=>dialog.close();d.body.append(dialog);dialog.showModal();return}const month=b.dataset.irConfirmar,dialog=b.closest('dialog');if(!dialog?.querySelector('#ir-declaracao')?.checked)return;const state=w.irCobertura(month);if(!state.notas)return;S.ir??={};S.ir.conferencia??={};S.ir.conferencia[month]={fingerprint:state.fingerprint,conferido_em:new Date().toISOString(),por:'declaracao_usuario'};save();dialog.close();render()});
 })(window,document);
