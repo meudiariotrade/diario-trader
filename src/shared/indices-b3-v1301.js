@@ -87,6 +87,36 @@ function lerCartLocal() {
   return null;
 }
 
+async function garantirCarteira(sinal) {
+  if (!cart) cart = lerCartLocal();
+  if (cart) return cart;
+  const r = await fetch(PUB + '/v1/indices-b3', { signal: sinal, credentials: 'omit' });
+  const j = await r.json().catch(() => null);
+  if (!j?.indices?.IBOV) throw new Error(r.ok ? 'composição inválida' : 'HTTP ' + r.status);
+  cart = { ts: Date.now(), j };
+  try { localStorage.setItem(LS_CART, JSON.stringify(cart)); } catch (e) { /* segue */ }
+  return cart;
+}
+async function buscarCotas(indices, sinal) {
+  const resp = [];
+  for (const l of lotes(indices)) { // um lote por vez para não pressionar o Worker
+    const r = await fetch(PUB + '/v1/adrs?s=' + encodeURIComponent(l.map((t) => t + '.SA').join(',')), { signal: sinal, credentials: 'omit' });
+    if (r.ok) resp.push(await r.json().catch(() => null));
+  }
+  return cotasDeAdrs(resp);
+}
+
+/** v1302: nível do Ibovespa à vista pela conta da B3 (usado no preço justo do WIN). Reaproveita as cotações do card se tiverem < 1 min. */
+async function nivelIbov(sinal) {
+  const c = await garantirCarteira(sinal);
+  let mapa = cot && Date.now() - cot.ts < TTL_COT ? cot.mapa : null;
+  if (!mapa) mapa = await buscarCotas({ IBOV: c.j.indices.IBOV }, sinal);
+  const x = calcIndice(c.j.indices.IBOV, mapa);
+  if (!x) return null;
+  const st = estadoCotas(mapa);
+  return { nivel: x.nivel, anterior: x.anterior, var: x.var, cobertura: x.cobertura, n: x.n, sem: x.sem, at: st.at, rotulo: st.rot, data: c.j.indices.IBOV.data };
+}
+
 async function carregar(forcar) {
   if (carregando) return;
   if (!forcar && cot && Date.now() - cot.ts < TTL_COT && cart) return;
@@ -94,20 +124,8 @@ async function carregar(forcar) {
   ctrl = new AbortController();
   const sinal = ctrl.signal;
   try {
-    if (!cart) cart = lerCartLocal();
-    if (!cart) {
-      const r = await fetch(PUB + '/v1/indices-b3', { signal: sinal, credentials: 'omit' });
-      const j = await r.json().catch(() => null);
-      if (!j?.indices?.IBOV) throw new Error(r.ok ? 'composição inválida' : 'HTTP ' + r.status);
-      cart = { ts: Date.now(), j };
-      try { localStorage.setItem(LS_CART, JSON.stringify(cart)); } catch (e) { /* segue */ }
-    }
-    const resp = [];
-    for (const l of lotes(cart.j.indices)) { // um lote por vez para não pressionar o Worker
-      const r = await fetch(PUB + '/v1/adrs?s=' + encodeURIComponent(l.map((t) => t + '.SA').join(',')), { signal: sinal, credentials: 'omit' });
-      if (r.ok) resp.push(await r.json().catch(() => null));
-    }
-    const mapa = cotasDeAdrs(resp);
+    await garantirCarteira(sinal);
+    const mapa = await buscarCotas(cart.j.indices, sinal);
     if (!Object.keys(mapa).length) throw new Error('sem cotações');
     cot = { ts: Date.now(), mapa };
   } catch (e) {
@@ -207,5 +225,5 @@ d.addEventListener('click', (e) => {
 });
 if (w.TraderUI?.onRender) w.TraderUI.onRender('indices-b3-v1301', montar);
 d.addEventListener('diario:render', montar);
-w.DiarioIndicesB3 = Object.freeze({ ...API, montar, carregar, html, selecionado: () => sel });
+w.DiarioIndicesB3 = Object.freeze({ ...API, montar, carregar, html, nivelIbov, selecionado: () => sel });
 })(typeof window !== 'undefined' ? window : globalThis);
