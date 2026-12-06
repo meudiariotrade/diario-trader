@@ -1198,7 +1198,9 @@ function avaliarQuantAcao(r,opts={}){
  /* v1236/v1238: Consenso Sell-Side (BR + Wall Street US) + Aluguel de Ações BTC (B3 BDI) */
  const cons=(isUs?root.DiarioConsensoBtc?.consenso_us?.[tkUp]:root.DiarioConsensoBtc?.consenso?.[tkUp])||root.DiarioConsensoBtc?.consenso?.[tkUp]||root.DiarioConsensoBtc?.consenso_us?.[tkUp]||null;
  const btc=!isUs?(root.DiarioConsensoBtc?.btc?.[tkUp]||null):null;
- const consUpside=cons?.alvoMedio&&preco>0?R(((cons.alvoMedio/preco)-1)*100,1):null;
+ /* v1318: usava a variável inexistente `preco` (ReferenceError "preco is not defined" no Ranking EUA quando havia consenso). */
+ const pxCons=px??N(r?.preco_referencia);
+ const consUpside=cons?.alvoMedio&&pxCons>0?R(((cons.alvoMedio/pxCons)-1)*100,1):null;
  const capVal=N(r?.cap??r?.valor_mercado??r?.market_cap_brl);
  const btcPctCap=btc?.volBrl>0&&capVal>0?R((btc.volBrl/capVal)*100,2):null;
  const ajCons=cons?(consUpside!=null&&consUpside>=15&&(cons.recChave==='strong_buy'||cons.recChave==='buy')?3:(cons.recChave==='sell'||cons.recChave==='strong_sell'||(consUpside!=null&&consUpside<=-10)?-4:0)):0;
@@ -1241,7 +1243,7 @@ function avaliarQuantAcao(r,opts={}){
  if(fcf!==null&&fcf>=6)raz.push('gera caixa de verdade (FCF '+fmt(fcf,1)+'%)');
  else if(ml!==null&&ml>=15)raz.push('margem líquida sólida ('+fmt(ml,1)+'%)');
  if(dRelSetor!==null&&dRelSetor<=-15)raz.push('negocia '+fmt(Math.abs(dRelSetor),0)+'% abaixo dos pares do setor');
- else if(margem!==null&&margem>=10)raz.push('tem '+fmt(margem,0)+'% de margem frente ao valor justo (R$ '+fmt(justo)+')');
+ else if(margem!==null&&margem>=10)raz.push('tem '+fmt(margem,0)+'% de margem frente ao valor justo ('+(isUs?'US$ ':'R$ ')+fmt(justo)+')');
  else if(pl!==null&&pl>0&&pl<=12)raz.push('preço atrativo (P/L '+fmt(pl,1)+'x)');
  if(consUpside!==null&&consUpside>=12)raz.push('consenso dos analistas projeta +'+fmt(consUpside,0)+'% (alvo '+(isUs?'US$ ':'R$ ')+fmt(cons.alvoMedio)+')');
  if(cons?.epsSurpresaPct!=null&&cons.epsSurpresaPct>=5)raz.push('bateu o consenso de lucro no último trimestre (+'+fmt(cons.epsSurpresaPct,1)+'%)');

@@ -8,6 +8,7 @@ const N=x=>x==null||x===''?null:Number.isFinite(Number(x))?Number(x):null;
 const fmt=(n,dg=2)=>n==null||!Number.isFinite(Number(n))?'—':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:dg,maximumFractionDigits:dg});
 const pct=(n,dg=1)=>n==null?'—':fmt(n,dg)+'%';
 const sinal=(n,dg=1)=>n==null?'—':(n>0?'+':'')+fmt(n,dg)+'%';
+const sinalN=(n,dg=1)=>n==null?'—':(n>0?'+':n<0?'−':'')+fmt(Math.abs(n),dg);
 const brl=n=>n==null?'—':'R$ '+fmt(n,2);
 const cmp=n=>n==null?'—':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',notation:'compact',maximumFractionDigits:2}).format(n);
 const cor=n=>n==null?'':n>=0?'ap-g':'ap-r';
@@ -830,6 +831,72 @@ function calcRun(root){if(!root)return;const p=Number(root.dataset.preco);root.q
  if(custom!=null){s.querySelector('.ap-res').innerHTML=custom;return}
  const u=v&&p?(v/p-1)*100:null;s.querySelector('.ap-res').innerHTML=v==null?'<span class="ap-mut">Dados insuficientes</span>':'Preço teto <b>'+brl(v)+'</b> <span class="'+cor(u)+'">'+(u==null?'':(u>=0?'margem ':'acima em ')+fmt(Math.abs(u),1)+'%')+'</span>'})}
 const KQ={'Nota Raio-X':'nota','P/L':'pl','P/VP':'pvp','DY':'dy','ROE':'roe','ROIC':'roic','DL/EBITDA':'div_liq_ebitda','Momentum 12m':'momentum','RSI 14':'rsi','Crowded':'crowded'};
+/* v1318: a ficha do FII ganha os mesmos blocos da ação (Leitura do Analista, Painel de Indicadores, Estimativas de
+ * Preço e Avaliação Geral), com métricas de FII e comparação com os pares do mesmo segmento. Tudo calculado aqui. */
+function fiiCtx(fii){
+ const ntnb=st.fiis?.ntnb_ref||6.8,all=st.fiis?.rows||[];
+ const seg=all.filter(x=>x.segmento&&x.segmento===fii.segmento);
+ const pares=seg.length>=4?seg:all.filter(x=>x.tipo===fii.tipo),grupo=seg.length>=4?fii.segmento:fii.tipo;
+ const pos=v=>v!=null&&Number.isFinite(Number(v))&&Number(v)>0;
+ const med=k=>{const a=pares.filter(x=>x.ticker!==fii.ticker).map(x=>x[k]).filter(pos);return a.length>=3?median(a):null};
+ const tijolo=fii.tipo==='Tijolo'&&fii.qtd_imoveis>0;
+ const vpEst=pos(fii.cotacao)&&pos(fii.p_vp)?fii.cotacao/fii.p_vp:null;
+ const dpa=pos(fii.cotacao)&&pos(fii.dy)?fii.cotacao*fii.dy/100:null;
+ const yMin=fii.tipo==='Papel'?11:9,spMin=fii.tipo==='Papel'?3.5:2.5;
+ const medPvp=med('p_vp'),medDy=med('dy');
+ const tetoBazin=dpa?dpa/(yMin/100):null,tetoSpread=dpa?dpa/((ntnb+spMin)/100):null,pelosPares=vpEst&&medPvp?vpEst*medPvp:null;
+ const est=[tetoBazin,tetoSpread,pelosPares].filter(pos);
+ return {ntnb,pares,grupo,n:pares.length,tijolo,vpEst,dpa,yMin,spMin,medPvp,medDy,medFfo:med('ffo_yield'),tetoBazin,tetoSpread,pelosPares,tetoMedio:est.length?est.reduce((a,b)=>a+b,0)/est.length:null,ffo:pos(fii.ffo_yield)?fii.ffo_yield:null,capRate:tijolo&&pos(fii.cap_rate)?fii.cap_rate:null,vac:tijolo&&fii.vacancia!=null?fii.vacancia:null};
+}
+function leituraFii(fii,c){
+ const pros=[],cons=[];
+ if(fii.p_vp>0&&fii.p_vp<=0.95)pros.push('negocia '+fmt((1-fii.p_vp)*100,0)+'% abaixo do valor patrimonial (P/VP '+fmt(fii.p_vp,2)+')');
+ if(fii.spread_ntnb!=null&&fii.spread_ntnb>=2)pros.push('rende '+fmt(fii.spread_ntnb,1)+' p.p. acima da NTN-B ('+fmt(c.ntnb,1)+'%)');
+ if(c.medDy!=null&&fii.dy-c.medDy>=1&&fii.dy<=17.5)pros.push('DY de '+fmt(fii.dy,1)+'%, '+fmt(fii.dy-c.medDy,1)+' p.p. acima da mediana de '+(c.n-1)+' pares ('+E(c.grupo)+')');
+ if(c.ffo&&fii.dy>0&&c.ffo>=fii.dy*0.95)pros.push('dividendo coberto pelo resultado (FFO yield '+fmt(c.ffo,1)+'% × DY '+fmt(fii.dy,1)+'%)');
+ if(fii.liquidez>=5e6)pros.push('liquidez de '+cmp(fii.liquidez)+' por dia');
+ if(c.vac!=null&&c.vac<=5)pros.push('vacância de '+fmt(c.vac,1)+'%');
+ if(fii.dy>17.5)cons.push('DY de '+fmt(fii.dy,1)+'% acima de 17,5%: risco de yield trap (dividendo não recorrente ou cota caindo)');
+ if(c.ffo&&fii.dy>c.ffo*1.15)cons.push('distribui mais do que gera (DY '+fmt(fii.dy,1)+'% × FFO yield '+fmt(c.ffo,1)+'%)'+(fii.tipo==='Papel'?'; em fundo de papel, a correção monetária pode explicar parte':''));
+ if(fii.p_vp>=1.10)cons.push('prêmio de '+fmt((fii.p_vp-1)*100,0)+'% sobre o valor patrimonial');
+ if(fii.spread_ntnb!=null&&fii.spread_ntnb<1)cons.push('rende só '+sinalN(fii.spread_ntnb,1)+' p.p. sobre a NTN-B ('+fmt(c.ntnb,1)+'%)');
+ if(fii.liquidez>0&&fii.liquidez<1e6)cons.push('liquidez baixa ('+cmp(fii.liquidez)+'/dia)');
+ if(c.vac!=null&&c.vac>=15)cons.push('vacância de '+fmt(c.vac,1)+'%');
+ if(c.tijolo&&fii.qtd_imoveis===1)cons.push('um único imóvel (risco de concentração)');
+ (fii.alertas||[]).forEach(a=>cons.push(String(a)));
+ const u=c.tetoMedio&&fii.cotacao?(c.tetoMedio/fii.cotacao-1)*100:null;
+ const bom=pros.length>=2&&cons.length===0,ruim=cons.length>=2;
+ const veredito=bom&&u!=null&&u>=0?'Tese construtiva: renda acima da referência e preço abaixo do teto médio.':ruim?'Exige cautela: confira os pontos de atenção antes de alocar.':'Caso equilibrado: compare com os pares e confira os relatórios gerenciais.';
+ return '<section class="ap-card" style="margin-bottom:12px"><div class="ap-inst-head"><h3>🧠 Leitura do Analista (resumo calculado)</h3><span class="ap-tag '+(bom?'st-ativa':ruim?'st-invalidada':'')+'">'+(bom?'CONSTRUTIVO':ruim?'CAUTELA':'EQUILIBRADO')+'</span></div>'+
+  '<p style="margin:0 0 6px;font-size:13px;line-height:1.45"><b>O que joga a favor:</b> '+(pros.length?pros.slice(0,3).join('; ')+'.':'sem destaque claro nos números atuais.')+'</p>'+
+  '<p style="margin:0 0 6px;font-size:13px;line-height:1.45"><b>Ponto de atenção:</b> '+(cons.length?cons.slice(0,2).map(E).join('; ')+'.':'sem alerta nos números atuais.')+'</p>'+
+  '<p class="ap-mut" style="margin:0;font-size:12px"><b>Veredito:</b> '+veredito+' Pares: '+(c.n-1)+' fundos de '+E(c.grupo)+'.</p></section>';
+}
+function painelFii(fii,c){
+ const mg=c.tetoMedio&&fii.cotacao?(c.tetoMedio/fii.cotacao-1)*100:null;
+ const precos=[['Atual',fii.cotacao,'#38bdf8'],['Teto médio',c.tetoMedio,'#f59e0b'],['VP estimado',c.vpEst,'#94a3b8'],['Bazin (DY '+c.yMin+'%)',c.tetoBazin,'#10b981'],['NTN-B + '+fmt(c.spMin,1),c.tetoSpread,'#8b5cf6'],['P/VP dos pares',c.pelosPares,'#06b6d4']].filter(x=>x[1]!=null&&x[1]>0);
+ const maxP=Math.max(1,...precos.map(x=>x[1]));
+ const scorePct=fii.score!=null?Math.max(0,Math.min(100,Math.round(fii.score))):0;
+ const circ=2*Math.PI*34,dash=(circ*scorePct/100).toFixed(1);
+ const eixos={'P/VP':fii.p_vp>0?Math.max(0,Math.min(4,(1.25-fii.p_vp)/0.45*4)):null,'DY':fii.dy>0?Math.max(0,Math.min(4,fii.dy>17.5?1.5:fii.dy/14*4)):null,'Spread':fii.spread_ntnb!=null?Math.max(0,Math.min(4,(fii.spread_ntnb+1)/6*4)):null,'Liquidez':fii.liquidez>0?Math.max(0,Math.min(4,Math.log10(Math.max(1,fii.liquidez))/7*4)):null,'Qualidade':fii.score!=null?Math.max(0,Math.min(4,fii.score/25)):null};
+ return '<div class="ap-amplya">'+
+  '<section class="ap-card ap-amp-gauges"><header class="ap-amp-hd"><h3>Painel de Indicadores</h3><small class="ap-mut">Leitura rápida · vermelho = atenção · verde = forte</small></header>'+
+  '<div class="ap-g-grid">'+
+   gaugeSvg('P / VP',fii.p_vp,0.6,1.4,'x',true,2)+
+   gaugeSvg('DY 12m',fii.dy,0,16,'%',false)+
+   gaugeSvg('FFO yield',c.ffo,0,14,'%',false)+
+   gaugeSvg('Spread NTN-B',fii.spread_ntnb,-2,6,'p.p.',false)+
+   gaugeSvg('Liquidez/dia',fii.liquidez>0?fii.liquidez/1e6:null,0,20,'mi',false)+
+   (c.tijolo?gaugeSvg('Vacância',c.vac,0,30,'%',true):gaugeSvg('Nota FII',fii.score,0,100,'/100',false))+
+  '</div></section>'+
+  '<div class="ap-amp-row">'+
+   '<section class="ap-card"><header class="ap-amp-hd"><h3>Estimativas de Preço</h3>'+(mg!=null?'<span class="ap-tag '+(mg>=0?'st-ativa':'')+'">'+(mg>=0?'Desconto ':'Sobrepreço ')+sinal(mg,1)+'</span>':'')+'</header>'+
+   '<div class="ap-pbar-list">'+(precos.length?precos.map(([l,v,cl])=>'<div class="ap-pbar-row"><span>'+E(l)+'</span><div class="ap-pbar-track"><i style="width:'+Math.max(6,Math.round(v/maxP*100))+'%;background:'+cl+'"></i></div><b>'+brl(v)+'</b></div>').join(''):'<p class="ap-mut">Sem estimativas calculadas.</p>')+'</div>'+
+   '<p class="ap-mut" style="font-size:12px;margin:6px 0 0">Teto médio = média de Bazin (dividendo 12m ÷ DY mínimo de '+c.yMin+'%), NTN-B ('+fmt(c.ntnb,1)+'%) + '+fmt(c.spMin,1)+' p.p. e VP × P/VP mediano de '+(c.n-1)+' pares'+(c.medPvp?' ('+fmt(c.medPvp,2)+'x)':'')+'. Ajuste as premissas em Renda &amp; Preço Teto.</p></section>'+
+   '<section class="ap-card ap-amp-aval"><header class="ap-amp-hd"><h3>Avaliação Geral</h3><small class="ap-mut">5 pilares · Raio-X FII</small></header>'+
+   '<div class="ap-amp-aval-grid"><div class="ap-amp-rad">'+radarSvg({eixos})+'</div><div class="ap-ring-wrap"><svg viewBox="0 0 84 84" class="ap-ring-svg" aria-hidden="true"><circle cx="42" cy="42" r="34" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="7"/><circle cx="42" cy="42" r="34" fill="none" stroke="'+(scorePct>=65?'#10b981':scorePct>=45?'#f59e0b':'#ef4444')+'" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+dash+' '+circ.toFixed(1)+'" transform="rotate(-90 42 42)"/></svg><div class="ap-ring-txt"><b>'+(fii.score!=null?Math.round(fii.score):'—')+'</b><small>de 100</small></div></div></div></section>'+
+  '</div></div>';
+}
 /* v927: Página completa do FII (4 sub-abas no mesmo padrão das Ações, com métricas nativas de FII). */
 function viewFiiAtivo(fii){
  const ntnb=st.fiis?.ntnb_ref||6.8;
@@ -862,7 +929,8 @@ function viewFiiAtivo(fii){
  if(st.sub==='visao'){
   const gObj={ticker:fii.ticker,justo:vpEst};
   const tagsHtml=(fii.selos?.length||fii.alertas?.length)?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px">'+(fii.selos||[]).map(x=>'<span class="ap-tag st-ativa">'+E(x)+'</span>').join('')+(fii.alertas||[]).map(x=>'<span class="ap-tag" style="background:rgba(239,68,68,.12);color:#EF4444;border-color:rgba(239,68,68,.35)">⚠ '+E(x)+'</span>').join('')+'</div>':'';
-  body='<div class="ap-2 ap-2w"><section class="ap-card"><h3>Cotação (linha dourada = VP estimado)</h3>'+grafico(gObj)+'</section><section class="ap-card"><h3>Resumo do FII</h3>'+tagsHtml+'<div class="ap-kv">'+
+  const c1318=fiiCtx(fii);
+  body=leituraFii(fii,c1318)+painelFii(fii,c1318)+'<div class="ap-2 ap-2w"><section class="ap-card"><h3>Cotação (linha dourada = VP estimado)</h3>'+grafico(gObj)+'</section><section class="ap-card"><h3>Resumo do FII</h3>'+tagsHtml+'<div class="ap-kv">'+
    [['Nota FII',fii.score+'/100'],['P/VP',fmt(fii.p_vp,2)+'x'],['DY 12m',pct(fii.dy)],['Spread NTN-B',sinal(fii.spread_ntnb,2)],
     ['Vacância',fii.tipo==='Tijolo'&&fii.vacancia!=null?fmt(fii.vacancia,1)+'%':'—'],['Liquidez/dia',cmp(fii.liquidez)],
     ['VP estimado',vpEst?brl(vpEst):'—'],['Dividendo/mês (~)',divM?brl(divM):'—'],
@@ -892,6 +960,8 @@ function viewFiiAtivo(fii){
     ['P/VP',fmt(fii.p_vp,2)+'x'],['DY 12 meses',pct(fii.dy)],['Spread sobre NTN-B ('+fmt(ntnb,1)+'%)',sinal(fii.spread_ntnb,2)],
     ['Vacância física',fii.tipo==='Tijolo'&&fii.vacancia!=null?fmt(fii.vacancia,1)+'%':'Não aplicável / indisponível'],
     ['Liquidez média diária',cmp(fii.liquidez)],['Score FII (0–100)',fii.score+'/100'],
+    ['FFO yield',fii.ffo_yield>0?pct(fii.ffo_yield):'—'],['Valor de mercado',fii.valor_mercado>0?cmp(fii.valor_mercado):'—'],
+    ...(fii.tipo==='Tijolo'&&fii.qtd_imoveis>0?[['Imóveis',String(fii.qtd_imoveis)],['Cap rate',fii.cap_rate>0?pct(fii.cap_rate):'—'],['Preço / m²',fii.preco_m2>0?brl(fii.preco_m2):'—'],['Aluguel / m²',fii.aluguel_m2>0?brl(fii.aluguel_m2):'—']]:[]),
     ['Fonte dos dados','Snapshot público B3 / Cloudflare']].map(([k,v])=>'<div><span>'+k+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
    (fii.selos?.length?'<p class="ap-mut"><b>Pontos fortes:</b> '+E(fii.selos.join(' · '))+'</p>':'')+
    (fii.alertas?.length?'<p class="ap-mut" style="color:#EF4444"><b>Pontos de atenção:</b> '+E(fii.alertas.join(' · '))+'</p>':'')+'</section>';
@@ -902,7 +972,7 @@ function viewFiiAtivo(fii){
   '<div class="ap-acoes"><button type="button" class="ui-cta" data-noclaro data-dt815="foco" data-tk="'+E(fii.ticker)+'">Gráfico no Terminal</button><div class="ap-acoes-sec"><button type="button" class="btn s ap-btn-acc" data-ap-fii-conselho="'+E(fii.ticker)+'">✦ Parecer Graham + Munger</button><button type="button" class="btn s" data-ap-fiitese="'+E(fii.ticker)+'">+ Salvar Tese</button><button type="button" class="btn s ap-btn-acc" data-ap-cetico="'+E(fii.ticker)+'" data-ap-cetico-tipo="fii">Testar com Munger</button></div></div></header>'+
   '<div class="ap-subs" role="tablist">'+subs.map(([k,t])=>'<button type="button" role="tab" data-ap-sub="'+k+'" class="'+(st.sub===k?'on':'')+'">'+t+'</button>').join('')+'</div>'+body+'</div>';
 }
-function gaugeSvg(lbl,val,min,max,unit,inv=false){
+function gaugeSvg(lbl,val,min,max,unit,inv=false,unit2=0){
  const ok=val!=null&&Number.isFinite(Number(val));
  const v=ok?Number(val):0;
  const t=ok?Math.max(0,Math.min(1,(v-min)/Math.max(1e-6,max-min))):0.5;
@@ -910,7 +980,7 @@ function gaugeSvg(lbl,val,min,max,unit,inv=false){
  const nx=cx+Math.cos(ang)*(r-6),ny=cy-Math.sin(ang)*(r-6);
  const score=inv?(1-t):t;
  const col=!ok?'#64748b':score>=0.6?'#10b981':score>=0.35?'#f59e0b':'#ef4444';
- const txt=!ok?'—':(unit==='%'?fmt(v,1)+'%':unit==='x'?fmt(v,1)+'x':fmt(v,1));
+ const txt=!ok?'—':(unit==='%'?fmt(v,1)+'%':unit==='x'?fmt(v,unit2||1)+'x':unit==='p.p.'?sinalN(v,1)+' p.p.':unit==='/100'?Math.round(v)+'/100':unit?fmt(v,1)+' '+unit:fmt(v,1));
  return '<div class="ap-gauge"><span class="ap-g-lbl">'+E(lbl)+'</span><svg viewBox="0 0 100 58" class="ap-g-svg" aria-label="'+E(lbl)+' '+E(txt)+'">'+
   '<path d="M 12 48 A 38 38 0 0 1 88 48" fill="none" stroke="currentColor" stroke-opacity=".14" stroke-width="7" stroke-linecap="round"/>'+
   (inv
