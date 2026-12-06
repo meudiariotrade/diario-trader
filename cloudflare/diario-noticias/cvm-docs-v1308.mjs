@@ -42,14 +42,47 @@ async function radCategoria(cat, de, ate, buscar) {
   return lerRAD(j?.d?.dados);
 }
 
+/** Consulta direta ao RAD: documentos dos últimos 7 dias, todas as empresas. */
+export async function radDocumentos(buscar = fetch, agora = Date.now()) {
+  const ate = new Date(agora), de = new Date(agora - DIAS * 86400e3);
+  const docs = [];
+  for (const cat of Object.keys(CATEGORIAS_V1308)) docs.push(...await radCategoria(cat, de, ate, buscar));
+  return docs;
+}
+
+/** Lista completa de empresas da B3 → {códigoCVM: [raízes]} (usada pelo coletor do GitHub Actions). */
+export async function codigosB3Todos(buscar = fetch) {
+  const mapa = {};
+  for (let pag = 1, total = 1; pag <= total && pag <= 60; pag++) {
+    const q = btoa(JSON.stringify({ language: 'pt-br', pageNumber: pag, pageSize: 120 }));
+    const r = await buscar(B3 + q, { headers: { Accept: 'application/json', ...UA }, signal: AbortSignal.timeout(TIMEOUT) });
+    if (!r.ok) throw new Error('B3 HTTP ' + r.status);
+    const j = await r.json();
+    total = j?.page?.totalPages || 1;
+    for (const e of j?.results || []) {
+      const cod = codigoCVM(e.codeCVM), raiz = String(e.issuingCompany || '').toUpperCase();
+      if (cod && /^[A-Z][A-Z0-9]{3}$/.test(raiz)) (mapa[cod] ||= []).includes(raiz) || mapa[cod].push(raiz);
+    }
+  }
+  return mapa;
+}
+
+/* A CVM recusa conexões vindas da rede da Cloudflare (HTTP 521). O GitHub Actions coleta a cada 30 min
+ * nos dias úteis e grava o resultado no ramo dados-cvm; a borda lê esse arquivo. A consulta direta fica de reserva. */
+export const SNAPSHOT_V1308 = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/dados-cvm/cvm-docs.json';
+const SNAP_MAX_IDADE = 24 * 3600e3;
+
 /** Documentos dos últimos 7 dias, todas as empresas (cache compartilhado). */
 async function documentos(u, buscar, agora) {
   const cache = globalThis.caches?.default, chave = new Request(u.origin + '/v1/cvm-docs?base=1308');
   if (cache) { try { const hit = await cache.match(chave); if (hit) return await hit.json(); } catch (e) { /* segue */ } }
-  const ate = new Date(agora), de = new Date(agora - DIAS * 86400e3);
-  const docs = [];
-  for (const cat of Object.keys(CATEGORIAS_V1308)) docs.push(...await radCategoria(cat, de, ate, buscar));
-  const base = { consultadoEm: new Date(agora).toISOString(), docs };
+  let base = null;
+  try {
+    const r = await buscar(SNAPSHOT_V1308, { headers: UA, signal: AbortSignal.timeout(TIMEOUT) });
+    const j = r.ok ? await r.json() : null;
+    if (j && Array.isArray(j.docs) && agora - Date.parse(j.consultadoEm) < SNAP_MAX_IDADE) base = { consultadoEm: j.consultadoEm, docs: j.docs, raizesB3: j.raizesB3 || [], origem: 'snapshot' };
+  } catch (e) { /* tenta direto */ }
+  if (!base) base = { consultadoEm: new Date(agora).toISOString(), docs: await radDocumentos(buscar, agora), origem: 'direto' };
   if (cache) { try { await cache.put(chave, new Response(JSON.stringify(base), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=' + TTL_DOCS } })); } catch (e) { /* segue */ } }
   return base;
 }
@@ -84,12 +117,22 @@ export async function cvmDocsRota(request, env, buscar = fetch, agora = Date.now
   const raizes = raizesDe(u.searchParams.get('r'));
   if (!raizes.length) return new Response(JSON.stringify({ error: 'informe r=PETR,VALE' }), { status: 400, headers: cab(0) });
   try {
-    const [base, mapa] = await Promise.all([documentos(u, buscar, agora), codigos(raizes, env, buscar, agora)]);
-    const porCod = new Map(raizes.filter((r) => mapa[r]?.cod).map((r) => [mapa[r].cod, r]));
-    const itens = base.docs.filter((d) => porCod.has(d.cod)).map((d) => ({ ...d, raiz: porCod.get(d.cod), link: 'https://www.rad.cvm.gov.br/ENET/frmExibirArquivoIPEExterno.aspx?NumeroProtocoloEntrega=' + d.protocolo }))
-      .sort((a, b) => (a.entrega < b.entrega ? 1 : -1));
-    const semCodigo = raizes.filter((r) => !mapa[r]?.cod);
-    return new Response(JSON.stringify({ versao: 1308, consultadoEm: base.consultadoEm, dias: DIAS, fonte: 'CVM · RAD (Fato Relevante e Comunicado ao Mercado)', raizes, semCodigo, totalMercado: base.docs.length, itens }), { status: 200, headers: cab(300) });
+    const base = await documentos(u, buscar, agora);
+    const link = (d) => 'https://www.rad.cvm.gov.br/ENET/frmExibirArquivoIPEExterno.aspx?NumeroProtocoloEntrega=' + d.protocolo;
+    let itens, semCodigo;
+    if (base.origem === 'snapshot') {
+      // o coletor já trouxe as raízes B3 de cada documento: sem consulta à B3 por aqui
+      const pedidas = new Set(raizes), b3 = new Set(base.raizesB3 || []);
+      itens = base.docs.flatMap((d) => { const r = (d.raizes || []).find((x) => pedidas.has(x)); if (!r) return []; const { raizes: _, ...x } = d; return [{ ...x, raiz: r, link: link(d) }]; });
+      semCodigo = b3.size ? raizes.filter((r) => !b3.has(r)) : [];
+    } else {
+      const mapa = await codigos(raizes, env, buscar, agora);
+      const porCod = new Map(raizes.filter((r) => mapa[r]?.cod).map((r) => [mapa[r].cod, r]));
+      itens = base.docs.filter((d) => porCod.has(d.cod)).map((d) => ({ ...d, raiz: porCod.get(d.cod), link: link(d) }));
+      semCodigo = raizes.filter((r) => !mapa[r]?.cod);
+    }
+    itens.sort((a, b) => (a.entrega < b.entrega ? 1 : -1));
+    return new Response(JSON.stringify({ versao: 1308, consultadoEm: base.consultadoEm, origem: base.origem, dias: DIAS, fonte: 'CVM · RAD (Fato Relevante e Comunicado ao Mercado)', raizes, semCodigo, totalMercado: base.docs.length, itens }), { status: 200, headers: cab(300) });
   } catch (e) {
     return new Response(JSON.stringify({ error: 'CVM indisponível agora', detalhe: String(e?.message || e).slice(0, 80) }), { status: 502, headers: cab(0) });
   }

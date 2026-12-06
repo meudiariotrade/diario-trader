@@ -28,6 +28,7 @@ test('v1308: rota filtra pela carteira, monta link do RAD e guarda o código no 
   const chamadas = [];
   const buscar = async (url, o) => {
     chamadas.push(url);
+    if (url.includes('raw.githubusercontent.com')) return new Response('nao', { status: 404 });
     if (url.includes('ListarDocumentos')) {
       const cat = JSON.parse(o.body).categoria;
       return new Response(JSON.stringify(cat.startsWith('IPE_4_') ? RAD : { d: { temErro: false, dados: '' } }));
@@ -74,4 +75,43 @@ test('v1308: assunto vazio usa o tipo do documento (nunca texto vazio)', async (
   const [d] = lerRAD(reg);
   assert.equal(d.assunto, 'Mudança de Auditor');
   assert.equal(d.tipo, 'Mudança de Auditor');
+});
+
+test('v1308: lê primeiro o arquivo do GitHub Actions (a CVM recusa a Cloudflare), sem RAD nem B3', async () => {
+  const { cvmDocsRota, lerRAD, SNAPSHOT_V1308 } = await carregar();
+  const agora = Date.parse('2026-12-05T15:00:00Z');
+  const docs = lerRAD(RAD.d.dados).map((d) => ({ ...d, raizes: d.cod === '14443' ? ['SBSP'] : ['XYZW'] }));
+  const snap = { consultadoEm: '2026-12-05T14:40:00Z', totalMercado: 1772, raizesB3: ['PETR', 'SBSP', 'XYZW'], docs };
+  const chamadas = [];
+  const buscar = async (url) => { chamadas.push(url); return url === SNAPSHOT_V1308 ? new Response(JSON.stringify(snap)) : new Response('x', { status: 521 }); };
+  const r = await cvmDocsRota(new Request('https://w.dev/v1/cvm-docs?r=SBSP3,PETR4,XPML11'), {}, buscar, agora);
+  const j = await r.json();
+  assert.equal(r.status, 200);
+  assert.equal(j.origem, 'snapshot');
+  assert.equal(j.consultadoEm, '2026-12-05T14:40:00Z');
+  assert.deepEqual(j.itens.map((x) => x.raiz), ['SBSP']);
+  assert.equal(j.itens[0].raizes, undefined);
+  assert.match(j.itens[0].link, /NumeroProtocoloEntrega=1595213$/);
+  assert.deepEqual(j.semCodigo, ['XPML']);
+  assert.deepEqual(chamadas, [SNAPSHOT_V1308]);
+});
+
+test('v1308: arquivo com mais de 24 h é ignorado e a rota tenta a CVM direto', async () => {
+  const { cvmDocsRota, SNAPSHOT_V1308 } = await carregar();
+  const agora = Date.parse('2026-12-07T15:00:00Z');
+  const buscar = async (url) => url === SNAPSHOT_V1308 ? new Response(JSON.stringify({ consultadoEm: '2026-12-05T14:40:00Z', docs: [] })) : new Response('x', { status: 521 });
+  const r = await cvmDocsRota(new Request('https://w.dev/v1/cvm-docs?r=PETR4'), {}, buscar, agora);
+  assert.equal(r.status, 502);
+  assert.match((await r.json()).detalhe, /521/);
+});
+
+test('v1308: coletor agendado fora da Cloudflare grava no ramo dados-cvm', () => {
+  const w = fs.readFileSync(path.join(__dirname, '../.github/workflows/cvm-docs-dados.yml'), 'utf8');
+  assert.match(w, /cron:/);
+  assert.match(w, /node scripts\/coletar-cvm-docs\.mjs dados-cvm/);
+  assert.match(w, /git push origin dados-cvm/);
+  assert.doesNotMatch(w, /push origin main|--force/);
+  const sc = fs.readFileSync(path.join(__dirname, '../scripts/coletar-cvm-docs.mjs'), 'utf8');
+  assert.match(sc, /radDocumentos/);
+  assert.doesNotMatch(sc, /supabase\.|createClient/);
 });

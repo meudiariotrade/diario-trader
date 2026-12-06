@@ -88,7 +88,8 @@ function corpo(pos) {
 }
 function rodape(j, rz) {
   const sem = j?.semCodigo?.length ? ` Fora da lista de empresas da B3 (fundos e BDRs não entram): ${E(j.semCodigo.join(', '))}.` : '';
-  const em = estado?.em ? ' Consultado ' + E(quando(new Date(estado.em).toISOString())) + '.' : '';
+  const ts = j?.consultadoEm || (estado?.em ? new Date(estado.em).toISOString() : '');
+  const em = ts ? ' CVM lida em ' + E(quando(ts)) + '.' : '';
   return `<p class="pc-mut cvm1308-f">Fonte: CVM · RAD (Fato Relevante e Comunicado ao Mercado), ${rz.length} empresas da carteira${j ? `, entre ${Number(j.totalMercado || 0).toLocaleString('pt-BR')} documentos do mercado no período` : ''}.${em}${sem} ` +
     `<button type="button" class="cvm1308-b" data-cvm-atualizar${carregando ? ' disabled' : ''}>${carregando ? 'Atualizando…' : 'Atualizar'}</button></p>`;
 }

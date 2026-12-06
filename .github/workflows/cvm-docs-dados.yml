@@ -1,0 +1,52 @@
+name: CVM Fatos Relevantes e Comunicados (v1308)
+
+# A CVM recusa conexões vindas da Cloudflare (HTTP 521). Este job coleta o RAD fora da Cloudflare
+# e grava cvm-docs.json no ramo dados-cvm, que não publica o app. O Worker lê esse arquivo.
+on:
+  schedule:
+    # a cada 30 min, das 7h às 22h de Brasília (10h–01h UTC), de segunda a sexta
+    - cron: '7,37 10-23 * * 1-5'
+    - cron: '7,37 0-1 * * 2-6'
+    # fim de semana: 3 vezes por dia
+    - cron: '17 12,17,22 * * 0,6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cvm-docs-dados
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Abrir o ramo de dados (cria se ainda não existir)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin dados-cvm >/dev/null; then
+            git worktree add dados-cvm origin/dados-cvm -B dados-cvm
+          else
+            git worktree add --orphan -b dados-cvm dados-cvm
+          fi
+      - name: Testes do coletor
+        run: node --test tests/v1308-cvm-docs.test.cjs
+      - name: Coletar Fatos Relevantes e Comunicados (RAD)
+        run: node scripts/coletar-cvm-docs.mjs dados-cvm
+      - name: Publicar no ramo dados-cvm
+        working-directory: dados-cvm
+        run: |
+          git add cvm-docs.json b3-codigos.json
+          if git diff --cached --quiet; then
+            echo "Sem documentos novos."
+            exit 0
+          fi
+          git commit -q -m "dados: CVM fatos relevantes e comunicados (7 dias)"
+          git push origin dados-cvm
