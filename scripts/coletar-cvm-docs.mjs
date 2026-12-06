@@ -23,7 +23,14 @@ if (!b3 || agora - Date.parse(b3.em) > 7 * 86400e3) {
 }
 if (!b3?.mapa) { console.error('Sem lista de empresas da B3.'); process.exit(1); }
 
-const docs = await radDocumentos(fetch, agora);
+// O RAD às vezes demora no primeiro acesso: até 3 tentativas de 45 s, com pausa crescente.
+let docs = null;
+for (let t = 1; t <= 3 && !docs; t++) {
+  const ini = Date.now();
+  try { docs = await radDocumentos(fetch, agora, 45000); console.log(`RAD respondeu em ${((Date.now() - ini) / 1000).toFixed(1)} s (tentativa ${t}).`); }
+  catch (e) { console.warn(`RAD tentativa ${t} falhou após ${((Date.now() - ini) / 1000).toFixed(1)} s: ${e.name} ${e.message}`); if (t < 3) await new Promise((r) => setTimeout(r, 15000 * t)); }
+}
+if (!docs) { console.error('CVM (RAD) sem resposta após 3 tentativas.'); process.exit(1); }
 const comRaiz = docs.map((d) => ({ ...d, raizes: b3.mapa[d.cod] || [] })).filter((d) => d.raizes.length);
 const raizesB3 = [...new Set(Object.values(b3.mapa).flat())].sort();
 const saida = { versao: 1308, consultadoEm: new Date(agora).toISOString(), dias: 7, fonte: 'CVM · RAD', totalMercado: docs.length, raizesB3, docs: comRaiz };
