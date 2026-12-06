@@ -1,1 +1,1 @@
-window.DIARIO_RELEASE=Object.freeze({"version":1307,"label":"v1307","base":"e12968398f94b6aad175eee5ab98df71346e43bb"});
+window.DIARIO_RELEASE=Object.freeze({"version":1308,"label":"v1308","base":"e12968398f94b6aad175eee5ab98df71346e43bb"});
