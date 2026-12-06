@@ -108,6 +108,42 @@ async function confFut(sig){
   box.innerHTML=EV.renderConfluenciaHtml(r);guardarCtx(x.key,r);
  }catch(e){if(!sig.aborted)box.innerHTML='<p class="fa-mut">'+E(String(e?.message||e).slice(0,120))+'</p>'}
 }
+/* v1302 — preço justo do WIN/IND por cash and carry: Ibov à vista (conta da B3) × (1 + DI até o vencimento)^(du/252). */
+async function justoFut(sig){
+ const x=fx,box=d.querySelector('#fa-sheet [data-fa-justoin]');if(!box)return;
+ const PJ=w.DiarioPrecoJusto,IB=w.DiarioIndicesB3;
+ if(!PJ||!IB?.nivelIbov||!w.DiarioPublico?.get){box.innerHTML='<p class="fa-mut">Cálculo do preço justo indisponível nesta versão.</p>';return}
+ try{
+  const hoje=new Date(Date.now()-3*3600e3).toISOString().slice(0,10); /* data em Brasília */
+  const ini=PJ.pregaoB3(hoje)?hoje:(w.DiarioSessoes?.adjacent?.('B3',hoje,1)||hoje);
+  const ct=PJ.contratoVigente(hoje);if(!ct)throw new Error('vencimento fora do calendário');
+  const [ib,ju]=await Promise.all([IB.nivelIbov(sig),w.DiarioPublico.get('/v1/juros',{signal:sig,ttl:600000})]);
+  if(sig.aborted||fx!==x)return;
+  if(!ib)throw new Error('sem cotações do Ibovespa agora');
+  const du=PJ.duEntre(ini,ct.vencimento),tx=PJ.taxaDI(ju?.curva,du);
+  if(!tx)throw new Error('curva de DI indisponível agora');
+  const q=precoFut(x.tk,x.key),r=PJ.calcular({spot:ib.nivel,taxa:tx.taxa,du,futuro:q?.px});
+  if(!r)throw new Error('dados incompletos');
+  const sg=v=>(v>0?'+':v<0?'−':'')+N(Math.abs(v),0),cl=v=>v>0?'fa-pos':v<0?'fa-neg':'';
+  const hIb=ib.at?new Date(ib.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}):'';
+  const tFut=q?.ts?+new Date(q.ts):null,desc=tFut&&ib.at&&Math.abs(tFut-ib.at)>20*60e3;
+  const kv=(k,v,c='')=>'<div class="fa-kv"><span>'+E(k)+'</span><b class="'+c+'">'+v+'</b></div>';
+  box.innerHTML='<div class="fa-grid fa-justo">'+
+   kv('Preço justo '+ct.codigo,N(r.justo,0)+' <small>(≈ '+N(PJ.arred5(r.justo),0)+')</small>')+
+   kv('Ibovespa à vista (conta da B3)',N(ib.nivel,0)+' <small>'+E(ib.rotulo||'')+(hIb?' · '+E(hIb):'')+'</small>')+
+   kv('DI até o vencimento',N(tx.taxa,2)+'% a.a. <small>'+E(tx.metodo)+'</small>')+
+   kv('Dias úteis até '+ct.vencimento.slice(8,10)+'/'+ct.vencimento.slice(5,7),String(du))+
+   kv('Carrego (justo − à vista)',sg(r.carrego)+' pts')+
+   (r.futuro?kv(x.key+' agora',N(r.futuro,0))+kv('Contrato × justo','<span class="'+cl(r.difJusto)+'">'+sg(r.difJusto)+' pts ('+(r.difJustoPct>0?'+':r.difJustoPct<0?'−':'')+N(Math.abs(r.difJustoPct),2)+'%)</span>')+
+    kv('Juro implícito no contrato',r.taxaImplicita!=null?N(r.taxaImplicita,2)+'% a.a.':'—'):'')+
+   '</div>'+
+   (r.futuro?(desc?'<p class="fa-mut fa-av">Preços de momentos diferentes ('+x.key+' e Ibovespa com mais de 20 min de distância): a diferença contra o justo não vale como sinal.</p>':
+    '<p class="fa-mut">Contrato '+(r.difJusto>=0?'acima':'abaixo')+' do justo em '+N(Math.abs(r.difJusto),0)+' pts: o mercado paga '+(r.taxaImplicita!=null?N(r.taxaImplicita,2)+'% a.a.':'—')+' de juro implícito contra '+N(tx.taxa,2)+'% do DI.</p>'):
+    '<p class="fa-mut">Sem o preço do contrato agora (a ponte do Profit envia o '+E(x.key)+'): mostrando só o justo.</p>')+
+   (ib.cobertura<99.5?'<p class="fa-mut fa-av">Ibovespa calculado com '+N(ib.cobertura,1)+'% da carteira cotada; sem cotação: '+E(ib.sem.join(', '))+'.</p>':'')+
+   '<p class="fa-mut">Justo = à vista × (1 + DI)^(du/252), sem descontar os proventos previstos até o vencimento. DI: curva '+E((tx.vertices||[]).join(' → '))+' do Worker (B3, com atraso). Vencimento: quarta mais próxima do dia 15.</p>';
+ }catch(e){if(!sig.aborted)box.innerHTML='<p class="fa-mut">Não deu para calcular agora ('+E(String(e?.message||e).slice(0,100))+').</p>'}
+}
 /* v1270 — contexto de mercado para gravar junto da operação (só o essencial; vai para o diário sincronizado). */
 const CTX='dt-ctx-mercado-v1270';
 function sinalDe(r){
@@ -429,13 +465,14 @@ function montarFut(tk,key,el,sig){
   '<header class="fa-head"><div class="fa-tit"><div><b>'+E(tk)+'</b><small>'+E(F.nome)+'</small></div></div><div class="fa-px" data-fa-px>'+(q?'<b>'+N(q.px,q.px>=1000?0:2)+'</b><small class="'+((q.d1||0)>=0?'fa-pos':'fa-neg')+'">'+(q.d1!=null?P(q.d1,2):'')+'</small>'+(w.DiarioSelo?.html?.(q,{ativo:tk})||'<small>'+E(q.fonte||'')+'</small>'):'<small>Buscando último preço…</small>')+'</div></header>'+
   '<div class="fa-acts"><button type="button" data-fa-ir="term">Gráfico no Terminal</button></div>'+
   sec('ev','Próximos eventos',eventosHtml(key))+
+  (key==='WIN'||key==='IND'?sec('justo','Preço justo (cash and carry)','<div data-fa-justoin><p class="fa-mut">Calculando o Ibovespa à vista e o DI até o vencimento…</p></div>'):'')+
   sec('tec','Técnico','<div class="fa-seg" role="tablist" aria-label="Tempo gráfico">'+TFS.map(([k,l])=>'<button type="button" role="tab" data-fa-tf="'+k+'" aria-selected="'+(k===fx.tf)+'">'+l+'</button>').join('')+'</div><div data-fa-tecin></div>')+
   sec('conf','Confirmação entre mercados (diário)','<div data-fa-confin><p class="fa-mut">Comparando com '+E(CONF[key]?.parNome||'o par')+'…</p></div>')+
   sec('pos','Posição pelo risco','<div data-fa-posin><p class="fa-mut">Aguardando os níveis do técnico.</p></div>')+
   sec('ops','Suas operações',opsHtml(ops))+
   sec('news','Notícias ligadas',nt.length?'<ul class="fa-news">'+nt.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'<p class="fa-mut">Nenhuma notícia recente ligada a este ativo.</p>')+
   sec('vig','Vigia de preço',vigHtml(tk));
- tecFut(sig);confFut(sig);pintaReacoes(key,body,sig).catch(()=>{});
+ tecFut(sig);confFut(sig);if(key==='WIN'||key==='IND')justoFut(sig);pintaReacoes(key,body,sig).catch(()=>{});
 }
 function operacoesFut(key){
  let L=[];try{L=(typeof S!=='undefined'&&Array.isArray(S.trades)?S.trades:[]).filter(t=>futDe(norm(t.ativo))===key)}catch{}
@@ -538,6 +575,7 @@ const css=d.createElement('style');css.textContent=`
 .fa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}.fa-kv{display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:13px}.fa-kv span{color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fa-kv b{color:#fff;text-align:right;white-space:nowrap}
 .fa-badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 6px;border-radius:999px;background:rgba(100,116,139,.18);color:#94A3B8;margin-right:4px}
 #fa-sheet .ev-box{margin-top:10px}
+#fa-sheet .fa-justo{grid-template-columns:minmax(0,1fr)}#fa-sheet .fa-justo .fa-kv span{overflow:visible;text-overflow:clip;white-space:normal}#fa-sheet .fa-justo .fa-kv b{font-variant-numeric:tabular-nums}#fa-sheet .fa-justo .fa-kv span{color:#94A3B8}#fa-sheet [data-fa-sec=justo] .fa-mut{color:#94A3B8}#fa-sheet .fa-kv b small{color:#94A3B8;font-weight:400;font-size:11.5px}#fa-sheet .fa-mut.fa-av{color:#F59E0B}
 #fa-sheet .ev-cross-tab td,#fa-sheet .ev-cross-tab th{white-space:nowrap}
 .fa-seg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}#fa-sheet .fa-seg button{min-height:40px;border-radius:999px;padding:6px 14px;font-size:13px}#fa-sheet .fa-seg button[aria-selected=true]{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.45);color:#FBBF24}
 @media(max-width:520px){#fa-sheet .fa-grid{grid-template-columns:minmax(0,1fr)}#fa-sheet .fa-kv span{overflow:visible;text-overflow:clip;white-space:normal}}
