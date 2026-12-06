@@ -18,6 +18,11 @@ test('v1318: Ranking EUA não quebra quando a ação tem consenso de Wall Street
   assert.ok(b);
   const src = fs.readFileSync(path.join(raiz, 'src/analysis/research-teses-quant.js'), 'utf8');
   assert.doesNotMatch(src, /alvoMedio&&preco>0/);
+  // ação americana: alvo do consenso em dólar, nunca "R$"
+  const c = T.avaliarQuantAcao({ ticker: 'AAPL', exchange: 'NASDAQ', market_cap_usd: 3e12, price: 200, pl: 28, roe: 150, roic: 45, dy: 0.5, liquidez: 5e9 });
+  assert.match(String(c.explicacao), /alvo US\$ 240/);
+  assert.doesNotMatch(String(c.explicacao), /R\$/);
+  assert.doesNotMatch(src, /valor justo \(R\$ '/);
 });
 
 test('v1318: ficha do FII com os mesmos blocos da ação, métricas de FII e pares', () => {

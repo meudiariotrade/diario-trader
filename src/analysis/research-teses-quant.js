@@ -1243,7 +1243,7 @@ function avaliarQuantAcao(r,opts={}){
  if(fcf!==null&&fcf>=6)raz.push('gera caixa de verdade (FCF '+fmt(fcf,1)+'%)');
  else if(ml!==null&&ml>=15)raz.push('margem líquida sólida ('+fmt(ml,1)+'%)');
  if(dRelSetor!==null&&dRelSetor<=-15)raz.push('negocia '+fmt(Math.abs(dRelSetor),0)+'% abaixo dos pares do setor');
- else if(margem!==null&&margem>=10)raz.push('tem '+fmt(margem,0)+'% de margem frente ao valor justo (R$ '+fmt(justo)+')');
+ else if(margem!==null&&margem>=10)raz.push('tem '+fmt(margem,0)+'% de margem frente ao valor justo ('+(isUs?'US$ ':'R$ ')+fmt(justo)+')');
  else if(pl!==null&&pl>0&&pl<=12)raz.push('preço atrativo (P/L '+fmt(pl,1)+'x)');
  if(consUpside!==null&&consUpside>=12)raz.push('consenso dos analistas projeta +'+fmt(consUpside,0)+'% (alvo '+(isUs?'US$ ':'R$ ')+fmt(cons.alvoMedio)+')');
  if(cons?.epsSurpresaPct!=null&&cons.epsSurpresaPct>=5)raz.push('bateu o consenso de lucro no último trimestre (+'+fmt(cons.epsSurpresaPct,1)+'%)');
