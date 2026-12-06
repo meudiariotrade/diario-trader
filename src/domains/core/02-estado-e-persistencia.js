@@ -2323,16 +2323,40 @@ async function doAuth(e) {
     ((SY.msg = em(o)), render());
   }
 }
-// Biblioteca é local: livros, anotações e imagens base64 pesadas não entram no JSON do diário sincronizado.
+// Biblioteca e buffers pesados de estudo são locais: não entram no JSON do diário sincronizado.
 const pub = () => {
-  const { uid: e, st: t, up: a, lastSyncAt: o, books: livrosLocais, ...s } = S;
+  const {
+    uid: e, st: t, up: a, lastSyncAt: o, books: livrosLocais,
+    uniText: _ut, uniSerie: _us, uniCard: _uc, uniRevisaoNotas: _un, uniPdfStatus: _up,
+    ...s
+  } = S;
   const raw = { ...s, days: diarioDaysCanonical() };
   try {
-    // v1328: remove qualquer data:image/ ou blob base64 (>4KB) vazado dentro do JSON principal (evita HTTP 413 muito_grande).
+    // v1328/v1335: remove qualquer data:*;base64 (>2KB) vazado dentro do JSON principal.
     const limpo = JSON.parse(JSON.stringify(raw, (k, v) => {
-      if (typeof v === "string" && v.length > 4000 && /^data:(image|audio|video|application\/pdf);base64,/i.test(v)) return "";
+      if (typeof v === "string" && v.length > 2000 && /^data:[^;]+;base64,/i.test(v)) return "";
       return v;
     }));
+    // v1335: garante que o snapshot fique abaixo de 950KB (limite seguro do Cloudflare D1) sem perder trades/dias/carteira.
+    const MAX_BYTES = 950000;
+    const byteLen = (obj) => {
+      const str = JSON.stringify(obj);
+      return typeof TextEncoder === "function" ? new TextEncoder().encode(str).length : str.length * 2;
+    };
+    if (byteLen(limpo) > MAX_BYTES) {
+      if (limpo.ax && typeof limpo.ax === "object") {
+        // Remove primeiro caches/jornais/estudos pesados dentro de S.ax, preservando configurações leves.
+        const pares = Object.entries(limpo.ax).map(([k, v]) => [k, JSON.stringify(v || "").length]).sort((x, y) => y[1] - x[1]);
+        for (const [k, sz] of pares) {
+          if (sz < 2048) break;
+          delete limpo.ax[k];
+          if (byteLen(limpo) <= MAX_BYTES) break;
+        }
+      }
+      if (byteLen(limpo) > MAX_BYTES && limpo.cnpi && Array.isArray(limpo.cnpi.ia) && limpo.cnpi.ia.length > 5) {
+        limpo.cnpi = { ...limpo.cnpi, ia: limpo.cnpi.ia.slice(-5) };
+      }
+    }
     return limpo;
   } catch {
     return raw;
@@ -2633,6 +2657,7 @@ async function sync(force) {
     SY.busy = 0;
     uiSy();
     svUi();
+    try { typeof filaPinta === "function" && filaPinta(); } catch {}
     if (tab === "conta") render();
     if (!failed && S.mt > S.st) syncSoon();
   }

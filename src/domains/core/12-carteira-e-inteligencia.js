@@ -4801,17 +4801,21 @@ function filaPinta() {
           toast("Supabase atingiu o limite de transferência. Seus dados estão salvos no aparelho. Tente após a liberação.");
           return;
         }
-        try {
-          sync(!0);
-        } catch {}
-        toast(
-          navigator.onLine
-            ? "Sincronizando…"
-            : "Sem internet: sobe sozinho quando a conexão voltar.",
-        );
+        if (!navigator.onLine) {
+          toast("Sem internet: sobe sozinho quando a conexão voltar.");
+          return;
+        }
+        toast("Sincronizando…");
+        Promise.resolve().then(() => sync(!0)).finally(() => {
+          filaPinta();
+          if (SY?.msg) toast(SY.msg, 4500);
+        });
       }),
       document.body.appendChild(o)),
-      (o.innerHTML = `${quota ? "⚠️" : a ? "📴" : "⏳"} ${t} alteração(ões) aguardando sincronização${quota ? " · Supabase temporariamente bloqueado" : a ? " · sem internet" : " · toque para enviar"}`));
+      (() => {
+        const erroMsg = SY && /erro|falh|bloquead/i.test(SY.msg || "") ? String(SY.msg).replace(/^Falha ao sincronizar:\s*/i, "").slice(0, 48) : "";
+        o.innerHTML = `${quota || erroMsg ? "⚠️" : a ? "📴" : "⏳"} ${t} alteração(ões) aguardando sincronização${quota ? " · Supabase temporariamente bloqueado" : a ? " · sem internet" : erroMsg ? ` · ${erroMsg} · toque para tentar` : " · toque para enviar"}`;
+      })());
   } catch {}
 }
 (setInterval(() => { if (!document.hidden) filaPinta(); }, 5e3),

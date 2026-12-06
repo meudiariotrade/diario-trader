@@ -634,12 +634,16 @@ export default {
   const expected=body.expected_revision;
   if(expected!==null&&(!Number.isSafeInteger(expected)||expected<1))return out({error:'revisao_invalida'},400,origin,env);
   let result;
-  if(expected===null){
-   result=await env.DB.prepare('INSERT OR IGNORE INTO diario_snapshots(user_id,revision,source_mt,payload) VALUES (?,1,?,?)').bind(uid,mt,payload).run();
-   if(result.meta?.changes===1)return out({saved:true,revision:1,source_mt:mt},200,origin,env);
-  }else{
-   result=await env.DB.prepare("UPDATE diario_snapshots SET payload=?,source_mt=?,revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND revision=? AND source_mt<=?").bind(payload,mt,uid,expected,mt).run();
-   if(result.meta?.changes===1)return out({saved:true,revision:expected+1,source_mt:mt},200,origin,env);
+  try{
+   if(expected===null){
+    result=await env.DB.prepare('INSERT OR IGNORE INTO diario_snapshots(user_id,revision,source_mt,payload) VALUES (?,1,?,?)').bind(uid,mt,payload).run();
+    if(result.meta?.changes===1)return out({saved:true,revision:1,source_mt:mt},200,origin,env);
+   }else{
+    result=await env.DB.prepare("UPDATE diario_snapshots SET payload=?,source_mt=?,revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND revision=? AND source_mt<=?").bind(payload,mt,uid,expected,mt).run();
+    if(result.meta?.changes===1)return out({saved:true,revision:expected+1,source_mt:mt},200,origin,env);
+   }
+  }catch(err){
+   return out({error:'d1_gravacao',detail:String(err?.message||err).slice(0,140)},500,origin,env);
   }
   const newer=await row(env.DB,uid,true);
   return out({saved:false,revision:newer?.revision??null,source_mt:newer?.source_mt??0,reason:'conflito'},409,origin,env);
