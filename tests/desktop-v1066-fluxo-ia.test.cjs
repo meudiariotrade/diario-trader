@@ -10,11 +10,13 @@ test('v1066: botao IA fica no canto direito dos cards de noticias no PC',()=>{
  assert.match(css,/dt1060-pc-news[\s\S]*#mknews a\.card \.dt969-acts\{display:inline-flex!important;align-items:center!important;gap:6px!important;margin-left:auto!important/);
 });
 
-test('v1066: Fluxo estrangeiro (#febox) entra compacto na 3a coluna do Mercado no PC sem duplicar',()=>{
+test('v1311: Fluxo estrangeiro (#febox) mora só em Mercado › Fluxo, acima das opções do EWZ (sem duplicar em Cotações)',()=>{
  const diag=read('src/domains/core/13-diagnostico-e-relatorios.js');
  const etapa1=read('src/intelligence/etapa1.js');
- const css=read('src/app-theme.css');
- assert.match(diag,/m623Bloco\("Cripto ao vivo"[\s\S]*feHtml\(\)/);
- assert.match(etapa1,/\.m623-term \.m623-col:last-child/);
- assert.match(css,/#cotbox \.m623-term #febox\{/);
+ const sazon=read('src/domains/core/08-terminal-e-sazonalidade.js');
+ const fiscal=read('src/domains/core/10-fiscal-e-simulacoes.js');
+ assert.doesNotMatch(diag,/feHtml\(\)/);
+ assert.doesNotMatch(sazon,/feHtml\(\) \+ e\.apply/);
+ assert.match(etapa1,/MKT\.tab==='fl'[\s\S]{0,200}#flwbox[\s\S]{0,120}beforebegin/);
+ assert.match(fiscal,/<h1>Fluxo<\/h1>[\s\S]{0,260}feHtml\(\)[\s\S]{0,60}<h2>Opções do EWZ<\/h2>[\s\S]{0,200}flwHtml\(\)/);
 });

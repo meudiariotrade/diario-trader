@@ -2604,6 +2604,18 @@ function flwHtml() {
           return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:10px;background:var(--card2,rgba(255,255,255,.04));border:1px solid var(--bd,rgba(255,255,255,.08))"><div><b>${esc(tk)}</b>${b3 ? `<div class="mut" style="font-size:10px">${b3}</div>` : ""}</div><div style="text-align:right;font-variant-numeric:tabular-nums"><b class="mono">US$ ${Number(it.px).toFixed(2).replace(".", ",")}</b>${Number.isFinite(p) ? `<div class="${cl}" style="font-size:11px;font-weight:700">${p > 0 ? "+" : ""}${p.toFixed(2).replace(".", ",")}%</div>` : ""}</div></div>`;
         }).join("")}</div></div>`
       : '<div class="sm mut" style="margin-top:10px">Carregando ADRs brasileiras em NY…</div>';
+    /* v1311: opções do EWZ pelo TradingView (IV 30 dias, skew de 25Δ, estrutura a termo; volume e OI quando houver). */
+    const tv = e.opcoes_tv || null;
+    const pc1 = (v) => (v == null ? "—" : Number(v).toFixed(1).replace(".", ",") + "%");
+    const tvCel = tv
+      ? `<div><small>IV no dinheiro (30 dias)</small><b class="mono">${pc1(tv.iv30 * 100)}</b><i>${tv.rank != null ? `IV rank ${tv.rank} em ${tv.nHist} dias` : `IV rank a partir de 20 dias (${tv.nHist || 0} até agora)`}${hvNum != null ? ` · HV20 ${pc1(hvNum * 100)}` : ""}</i></div>`
+      : `<div><small>Opções do EWZ</small><b class="mono">—</b><i>TradingView sem resposta agora</i></div>`;
+    const tvHtml = tv
+      ? `<div class="ewz11" aria-label="Opções do EWZ pelo TradingView">${tv.skew25 ? `<div class="sm"><b>Skew 25Δ</b> (venc. ${esc(tv.skew25.venc.slice(8, 10) + "/" + tv.skew25.venc.slice(5, 7))}, ${tv.skew25.dias} dias): put ${pc1(tv.skew25.put)} × call ${pc1(tv.skew25.call)} = <b class="mono">${tv.skew25.pts > 0 ? "+" : ""}${String(tv.skew25.pts).replace(".", ",")} pts</b>. ${tv.skew25.pts > 0 ? "A proteção contra queda está mais cara que a aposta de alta." : tv.skew25.pts < 0 ? "A aposta de alta está mais cara que a proteção contra queda." : "Put e call com o mesmo preço de volatilidade."}</div>` : ""}
+        <div class="ewz11-tab"><table class="sm"><thead><tr class="mut"><th scope="col">Vencimento</th><th scope="col" class="ewz11-n">Dias</th><th scope="col" class="ewz11-n">IV no dinheiro</th><th scope="col" class="ewz11-n">Strike</th></tr></thead><tbody>${(tv.termo || []).map((x) => `<tr><td>${esc(x.venc.slice(8, 10) + "/" + x.venc.slice(5, 7) + "/" + x.venc.slice(2, 4))}</td><td class="ewz11-n">${x.dias}</td><td class="ewz11-n">${pc1(x.iv)}</td><td class="ewz11-n">${String(x.k).replace(".", ",")}</td></tr>`).join("")}</tbody></table></div>
+        <div class="sm">${tv.volume ? `Volume: <b class="mono">${tv.volume.c.toLocaleString("pt-BR")}</b> calls · <b class="mono">${tv.volume.p.toLocaleString("pt-BR")}</b> puts${tv.volume.pc != null ? ` (put/call ${String(tv.volume.pc).replace(".", ",")})` : ""}.` : "Volume: o TradingView só preenche durante o pregão de Nova York."} ${tv.oi ? `Open interest: teto em calls <b class="mono">${tv.oi.teto ?? "—"}</b>, piso em puts <b class="mono">${tv.oi.piso ?? "—"}</b>${tv.oi.pc != null ? ` (put/call ${String(tv.oi.pc).replace(".", ",")})` : ""}.` : ""}</div>
+        <div class="sm mut">${tv.contratos} contratos em ${tv.vencimentos} vencimentos (strikes de ±25% do spot, até 180 dias).</div></div>`
+      : "";
     const pr = `Analise o cenário do EWZ hoje (US$ ${spot.toFixed(2)}, volatilidade realizada 20d ${hv}${d1 != null ? `, variação ${d1.toFixed(2)}%` : ""}) e o que isso sinaliza para a abertura do Ibovespa / WIN e fluxo estrangeiro.`;
     if (typeof window !== "undefined") window.__dt976EwzPrompt = pr;
     return `<div id="flwbox"><div class="card"><div class="top"><b>EWZ US$ ${spot.toFixed(2).replace(".", ",")}</b><span style="display:flex;align-items:center;gap:6px">${d1Html}<button type="button" class="btn s" data-flw-rf="1" style="padding:3px 8px" aria-label="Atualizar EWZ e ADRs">${FLW.busy ? "…" : "↻"}</button></span></div>
@@ -2613,11 +2625,12 @@ function flwHtml() {
         <div><small>Vol. realizada (20d)</small><b class="mono">${hv}</b><i>anualizada · Yahoo/CF</i></div>
         <div><small>Faixa 1σ diária</small><b class="mono">${sd1 != null ? "±" + sd1Pct : "—"}</b><i>${sd1 != null ? `US$ ${(spot - sd1).toFixed(2).replace(".", ",")} – ${(spot + sd1).toFixed(2).replace(".", ",")}` : "calculada da HV20"}</i></div>
         <div><small>Faixa 1σ (20 pregões)</small><b class="mono">${sd20 != null ? "±" + sd20Pct : "—"}</b><i>${sd20 != null ? `US$ ${(spot - sd20).toFixed(2).replace(".", ",")} – ${(spot + sd20).toFixed(2).replace(".", ",")}` : "estimativa estatística"}</i></div>
-        <div><small>Feed de opções CBOE</small><b class="mono">Pausado</b><i>sem cadeia pública ao vivo</i></div>
+        ${tvCel}
       </div>
+      ${tvHtml}
       ${adrsHtml}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button type="button" class="btn s" data-flw-aurea="1">✦ Analisar EWZ com Áurea</button></div>
-      <div class="sm mut" style="margin-top:8px">Cadeia de opções (IV, prêmio líquido, open interest, gregas e boletas) requer feed autorizado da CBOE. Os dados acima usam cotação, volatilidade realizada e ADRs em NY verificáveis.</div></div></div>`;
+      <div class="sm mut" style="margin-top:8px">${tv ? "IV e gregas das opções: TradingView (OPRA, atraso de 15 min). " : ""}Net premium e boletas negócio a negócio dependem da cadeia da Cboe, que recusa servidores na nuvem desde 30/11/2026. Cotação, volatilidade realizada e ADRs: Yahoo via Cloudflare.</div></div></div>`;
   }
   const t = e.vol || {},
     a = (n) => (n == null ? "–" : (n * 100).toFixed(1).replace(".", ",") + "%"),
@@ -2704,7 +2717,7 @@ try {
   HUB_M.some((a) => a[0] === "mercado:fl") ||
     HUB_M.splice(e < 0 ? HUB_M.length : e + 1, 0, [
       "mercado:fl",
-      "🐋 Fluxo EWZ",
+      "🐋 Fluxo",
     ]);
   const t = MGRP.find((a) => a[0] === "Ações");
   t && !t[1].includes("mercado:fl") && t[1].push("mercado:fl");
@@ -2714,7 +2727,8 @@ try {
   vMercado = function () {
     return MKT.tab !== "fl"
       ? e.apply(this, arguments)
-      : `<h1>Fluxo de opções do EWZ</h1><p class="sm mut" style="margin-top:-4px">Como o mercado de fora está negociando ações brasileiras pelas opções do EWZ: net premium, boletas, estruturas, open interest e volatilidade.</p>${flwHtml()}`;
+      : (setTimeout(() => typeof feCarrega === "function" && feCarrega(false), 0),
+        `<h1>Fluxo</h1><p class="sm mut" style="margin-top:-4px">Quem está comprando e vendendo Brasil: o saldo do investidor estrangeiro na B3 e as opções do EWZ em Nova York.</p>${typeof feHtml === "function" ? feHtml() : ""}<h2>Opções do EWZ</h2><p class="sm mut" style="margin-top:-4px">Net premium, boletas, estruturas, open interest e volatilidade.</p>${flwHtml()}`);
   };
 }
 (setInterval(() => {

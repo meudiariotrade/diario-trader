@@ -9745,3 +9745,11 @@ html body #app table.gxm :is(td,th):nth-child(-n+2){width:84px;white-space:nowra
 .j10-tab .j10-n{text-align:right;font-variant-numeric:tabular-nums}
 .j10-nota{line-height:1.4}
 @media (prefers-reduced-motion:reduce){.j10-bar i{transition:none}}
+
+/* v1311 — Opções do EWZ pelo TradingView (Mercado › Fluxo) */
+.ewz11{margin-top:10px;display:grid;gap:6px;min-width:0}
+.ewz11-tab{overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
+.ewz11-tab table{width:100%;border-collapse:collapse;white-space:nowrap}
+.ewz11-tab th{font-weight:500;text-align:left;padding:3px 4px}
+.ewz11-tab td{padding:3px 4px;border-top:1px solid var(--lg-stroke-2,rgba(255,255,255,.06))}
+.ewz11-tab .ewz11-n{text-align:right;font-variant-numeric:tabular-nums}

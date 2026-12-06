@@ -65,7 +65,7 @@ if (!d || !d.addEventListener) { w.DiarioIndicesB3 = Object.freeze(API); return;
 
 /* ---------- tela ---------- */
 const PUB = 'https://diario-trader.lucianosilva43567.workers.dev';
-const ABAS = ['cq', 'lab'];
+const ABAS = ['lab']; // v1311: um lugar só (Mercado › Pulso), antes também em Cotações
 const LS_CART = 'ib1301.carteiras', LS_SEL = 'ib1301.indice';
 const TTL_CART = 12 * 3600e3, TTL_COT = 60e3;
 const E = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
