@@ -2459,6 +2459,68 @@ try {
       return `<button type="button" class="dt397-lesson dt399-book-row" data-a="openbook" data-id="${c(t.id)}" aria-label="Abrir livro ${c(t.t || "Sem título")}"><span class="dt397-lesson-art dt397-lesson-art--capa">${capaLivro(t.t, t.a)}</span><span class="dt397-lesson-copy"><small class="dt397-type">LEITURA</small><strong>${c(tituloLivro(t.t) || "Livro sem título")}</strong><small>${c(t.a || "Autor não informado")}</small><span class="dt397-reading-status">${a("book", 13)} ${Array.isArray(t.notes) ? t.notes.length : 0} anotação(ões)</span></span>${a("right", 17)}</button>`;
     }
     r.addEventListener("input", (event) => {
+      if (event.target.matches("[data-est-uni-search]")) {
+        const box = r.getElementById("est-uni-results");
+        if (!box) return;
+        const raw = String(event.target.value || "").trim();
+        const term = EstudosModelo.normalizar(raw);
+        if (term.length < 2) {
+          box.innerHTML = "";
+          box.hidden = true;
+          return;
+        }
+        const hits = [];
+        try {
+          (window.CentralEcoConteudo?.temas || []).forEach((t) => {
+            const hay = EstudosModelo.normalizar(`${t.titulo || ""} ${t.um || ""} ${t.mod || ""}`);
+            if (hay.includes(term)) {
+              hits.push({
+                cat: "Começar do Zero · Economia",
+                title: t.titulo || "Tema",
+                sub: t.um || "",
+                attr: `data-est-open-econ="${c(t.id)}"`,
+              });
+            }
+          });
+        } catch {}
+        try {
+          St().forEach((au) => {
+            const hay = EstudosModelo.normalizar(`${au.titulo || ""} ${au.livro || ""} ${au.capitulos || ""}`);
+            if (hay.includes(term)) {
+              hits.push({
+                cat: "Análise Técnica · Aula",
+                title: (au.numero ? `Aula ${au.numero} — ` : "") + (au.titulo || "Aula"),
+                sub: tituloLivro(au.livro) || au.capitulos || "",
+                attr: `data-auopen="${c(au.id)}"`,
+              });
+            }
+          });
+        } catch {}
+        try {
+          (Array.isArray(S?.books) ? S.books : []).forEach((bk) => {
+            const hay = EstudosModelo.normalizar(`${bk.t || ""} ${bk.a || ""}`);
+            if (hay.includes(term)) {
+              hits.push({
+                cat: "Biblioteca · Livro",
+                title: tituloLivro(bk.t) || "Livro",
+                sub: bk.a || "",
+                attr: `data-a="openbook" data-id="${c(bk.id)}"`,
+              });
+            }
+          });
+        } catch {}
+        box.hidden = false;
+        box.innerHTML = hits.length
+          ? hits
+              .slice(0, 12)
+              .map(
+                (h) =>
+                  `<button type="button" class="dt1323-uni-hit" ${h.attr}><small>${c(h.cat)}</small><b>${c(h.title)}</b>${h.sub ? `<span>${c(h.sub.slice(0, 96))}</span>` : ""}</button>`,
+              )
+              .join("")
+          : `<p class="sm mut" style="margin:6px 4px">Nenhum resultado encontrado para “${c(raw)}”.</p>`;
+        return;
+      }
       if (!event.target.matches("[data-est-book-search]")) return;
       const term = EstudosModelo.normalizar(event.target.value);
       let visible = 0;
@@ -2469,6 +2531,21 @@ try {
       });
       const empty = r.querySelector(".est-book-empty");
       if (empty) empty.hidden = visible > 0;
+    });
+    r.addEventListener("click", (event) => {
+      const econBtn = event.target.closest?.("[data-est-open-econ]");
+      if (!econBtn) return;
+      event.preventDefault();
+      const id = econBtn.dataset.estOpenEcon;
+      try {
+        if (window.CentralAprendizado?._ui) {
+          window.CentralAprendizado._ui.tema = id;
+          window.CentralAprendizado._ui.aba = "aula";
+        }
+        ESV = "econ";
+        if (typeof render === "function") render();
+        scrollTo(0, 0);
+      } catch {}
     });
     /* v598 — "Recomendado pelo seu Pregão": cruza o erro registrado no fechamento do dia (Meu dia) com títulos,
        roteiros e anotações das aulas e com os livros e anotações da Biblioteca. Busca semântica local por
@@ -2648,9 +2725,52 @@ try {
         : 'data-dt397-view="liv"';
       /* v982: Hoje em Estudos — Hero 3D com Continuar + Modo Foco, Recomendado pelo Pregão em destaque e Tour PC no rodapé. */
       const rec982 = recomenda598();
+      /* v1323: Busca única + Capa por 3 Trilhas (Começar do Zero, Análise Técnica, Gestão & Psicologia). */
+      const ecoTemas1323 = tenta598(() => window.CentralEcoConteudo?.temas || [], []);
+      const ecoProg1323 = tenta598(() => window.CentralAprendizado?.progresso?.()?.feitos || {}, {});
+      const ecoFeitos1323 = ecoTemas1323.filter((x) => ecoProg1323[x.id]).length;
+      const trilhas1323 = `<section class="dt1323-est-hub" aria-label="Busca e trilhas de estudo">
+        <div class="dt1323-uni-wrap">
+          <input type="search" class="dt1323-uni-search" data-est-uni-search="1" placeholder="Buscar em aulas, economia, livros e conceitos…" aria-label="Busca única de estudos" autocomplete="off">
+          <div id="est-uni-results" class="dt1323-uni-results" hidden role="region" aria-label="Resultados da busca de estudos"></div>
+        </div>
+        <div class="dt1323-trilhas" role="group" aria-label="Trilhas de estudo">
+          <div class="dt1323-trilha">
+            <span class="dt1323-tr-k">TRILHA 01 · BASE</span>
+            <b>Começar do Zero</b>
+            <p>Economia, juros, inflação, câmbio e fundamentos em linguagem direta.</p>
+            <div class="dt1323-tr-meta">${ecoTemas1323.length ? `${ecoFeitos1323}/${ecoTemas1323.length} temas concluídos` : "Trilha guiada"}</div>
+            <div class="dt1323-tr-acts">
+              <button type="button" class="dt1323-tr-btn on" data-dt397-view="econ">Abrir Economia</button>
+              <button type="button" class="dt1323-tr-btn" data-dt397-view="estd">Estúdio</button>
+            </div>
+          </div>
+          <div class="dt1323-trilha">
+            <span class="dt1323-tr-k">TRILHA 02 · GRÁFICO</span>
+            <b>Análise Técnica</b>
+            <p>Price action, tendências, médias, rompimentos e treino no Replay.</p>
+            <div class="dt1323-tr-meta">${e.length ? `${i}/${o.length || e.length} aulas concluídas` : "Videoaulas & Replay"}</div>
+            <div class="dt1323-tr-acts">
+              <button type="button" class="dt1323-tr-btn on" data-dt397-view="aul">Ver Aulas</button>
+              <button type="button" class="dt1323-tr-btn" data-dt397-view="rpy">Replay</button>
+            </div>
+          </div>
+          <div class="dt1323-trilha">
+            <span class="dt1323-tr-k">TRILHA 03 · MENTE &amp; RISCO</span>
+            <b>Gestão &amp; Psicologia</b>
+            <p>Disciplina operacional, livros-chave, simulados e controle de risco.</p>
+            <div class="dt1323-tr-meta">${t.length} livro(s) na biblioteca</div>
+            <div class="dt1323-tr-acts">
+              <button type="button" class="dt1323-tr-btn on" data-dt397-view="liv">Biblioteca</button>
+              <button type="button" class="dt1323-tr-btn" data-dt397-view="treino">Treino</button>
+            </div>
+          </div>
+        </div>
+      </section>`;
       const hoje596 =
         w === "est"
-          ? `<div class="dt1119-est-quick" role="group" aria-label="Acesso direto de Estudos">
+          ? `${trilhas1323}
+      <div class="dt1119-est-quick" role="group" aria-label="Acesso direto de Estudos">
         <button type="button" class="dt1119-eq-btn on" data-dt397-view="estd"><b>Estúdio</b><small>Slides e Mapa Mental</small></button>
         <button type="button" class="dt1119-eq-btn" data-dt397-view="econ"><b>Economia</b><small>Trilha do zero</small></button>
         <button type="button" class="dt1119-eq-btn" data-dt397-view="liv"><b>Cérebro IA</b><small>Livros e biblioteca</small></button>

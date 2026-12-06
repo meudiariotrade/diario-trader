@@ -1713,6 +1713,72 @@ try {
           </div>
         </section>`;
       })();
+      /* v1323: Resumo automático dos day trades do dia para o checklist de fechamento (Revisão Pós-pregão). */
+      const posDayTrades1323 = (() => {
+        if (sessao !== "pos") return "";
+        const listaDia = Array.isArray(a) ? a.filter((x) => Number.isFinite(R(x))) : [];
+        const dayTrades = listaDia.filter((x) => {
+          const dtIn = String(x.dt || x.dte || "").slice(0, 10);
+          const dtOut = String(x.dtx || x.dt || "").slice(0, 10);
+          return !dtIn || !dtOut || dtIn === dtOut;
+        });
+        const baseTr = dayTrades.length ? dayTrades : listaDia;
+        const n = baseTr.length;
+        const wins = baseTr.filter((x) => R(x) > 0);
+        const losses = baseTr.filter((x) => R(x) < 0);
+        const plSum = lt(baseTr, R);
+        const wr = n ? Math.round((wins.length / n) * 100) : 0;
+        const melhor = n ? baseTr.reduce((m0, x) => (R(x) > R(m0) ? x : m0), baseTr[0]) : null;
+        const pior = n ? baseTr.reduce((m0, x) => (R(x) < R(m0) ? x : m0), baseTr[0]) : null;
+        const porAtivo = new Map();
+        baseTr.forEach((x) => {
+          const tk = String(x.ativo || "ATIVO").toUpperCase();
+          const cur = porAtivo.get(tk) || { n: 0, pl: 0 };
+          cur.n += 1;
+          cur.pl += R(x);
+          porAtivo.set(tk, cur);
+        });
+        const pillsAtivos = [...porAtivo.entries()]
+          .sort((x, y) => Math.abs(y[1].pl) - Math.abs(x[1].pl))
+          .slice(0, 6)
+          .map(
+            ([tk, stAt]) =>
+              `<span class="dt1323-pos-pill"><b>${b(tk)}</b><span class="mut">${stAt.n}x</span><em class="${L(stAt.pl)}">${j(stAt.pl)}</em></span>`,
+          )
+          .join("");
+        const abertasDia = f(() => Jt().filter((x) => String(x.dt || x.dte || "").slice(0, 10) === t), []);
+        const semSetup = baseTr.filter((x) => !String(x.setup || "").trim()).length;
+        const limStop = Number(s || f(() => window.DiarioRisco?.hoje?.()?.limite, 0) || 0);
+        const stopOk = limStop > 0 ? plSum >= -Math.abs(limStop) : true;
+        const chks = [
+          { ok: stopOk, txt: limStop > 0 ? (stopOk ? `Limite de perda respeitado (máx ${j(limStop)})` : `Limite de perda ultrapassado (${j(plSum)} vs ${j(-limStop)})`) : "Sem limite de perda definido" },
+          { ok: abertasDia.length === 0, txt: abertasDia.length === 0 ? "Nenhuma posição day trade aberta" : `${abertasDia.length} posição(ões) aberta(s) hoje ainda sem saída` },
+          { ok: n > 0 && semSetup === 0, txt: n === 0 ? "Nenhum trade registrado nesta data" : semSetup === 0 ? "Todos os trades com setup identificado" : `${semSetup} trade(s) sem setup anotado` },
+          { ok: !!(Number(e?.estado || 0) && resumoDia), txt: Number(e?.estado || 0) && resumoDia ? "Emocional e revisão do dia registrados" : "Falta registrar emocional ou texto de revisão" },
+        ];
+        const resumoAuto = n
+          ? `Fechamento ${t.split("-").reverse().join("/")}: ${n} day trade(s) (${wins.length}G/${losses.length}P · ${wr}% acerto), P&L ${j(plSum)}. ` +
+            `Ativos: ${[...porAtivo.entries()].map(([tk, v0]) => `${tk} (${v0.n}x ${j(v0.pl)})`).join(", ")}. ` +
+            (melhor ? `Melhor: ${melhor.ativo || "—"} ${j(R(melhor))}. ` : "") +
+            (pior && R(pior) < 0 ? `Pior: ${pior.ativo || "—"} ${j(R(pior))}. ` : "") +
+            `Limite de risco: ${stopOk ? "respeitado" : "ultrapassado"}.`
+          : `Fechamento ${t.split("-").reverse().join("/")}: sem operações encerradas nesta sessão (dia de preservação de capital).`;
+        window.__dt1323PosResumoAuto = { dia: t, texto: resumoAuto };
+        return `<section class="v4-card dt1323-pos-card" aria-label="Resumo automático dos day trades no fechamento">
+          <div class="v4-head"><h2>📋 Resumo dos Day Trades · Fechamento</h2><span class="v4-muted">${dayTrades.length ? `${dayTrades.length} day trade(s)` : `${n} operação(ões)`}</span></div>
+          <div class="dt1323-pos-kpis">
+            <div class="dt1323-pos-kpi"><small>P&amp;L Líquido</small><b class="${L(plSum)}">${j(plSum)}</b></div>
+            <div class="dt1323-pos-kpi"><small>Acerto (G/P)</small><b>${n ? `${wr}% (${wins.length}/${losses.length})` : "—"}</b></div>
+            <div class="dt1323-pos-kpi"><small>Melhor trade</small><b class="${melhor ? L(R(melhor)) : ""}">${melhor ? j(R(melhor)) : "—"}</b></div>
+            <div class="dt1323-pos-kpi"><small>Pior trade</small><b class="${pior ? L(R(pior)) : ""}">${pior ? j(R(pior)) : "—"}</b></div>
+          </div>
+          ${pillsAtivos ? `<div class="dt1323-pos-ativos">${pillsAtivos}</div>` : ""}
+          <ul class="dt1323-pos-chk">${chks.map((ck) => `<li class="${ck.ok ? "ok" : "warn"}"><span>${ck.ok ? "✓" : "○"} ${b(ck.txt)}</span></li>`).join("")}</ul>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn s" data-v1323-autofill-pos="${b(t)}">✍ Preencher resumo no fechamento</button>
+          </div>
+        </section>`;
+      })();
       /* v1276 — orçamento de risco em camadas (dia/semana/mês) logo abaixo dos números do dia. */
       let orc1276="";try{orc1276=window.DiarioOrcamentoRisco?.cartao?.(/^\d{4}-\d{2}-\d{2}$/.test(String(t))?t:undefined)||""}catch{orc1276=""}
       return '<div class="v4-page v4-day v810-day v829-day dt975-day" data-v810-phase="'+sessao+'">'+base+kpis829+orc1276+
@@ -1720,7 +1786,7 @@ try {
           ? '<div class="ui-split v829-split"><div class="ui-main">'+U+contexto+y+niveis825+'</div><aside class="ui-aside">'+m+lado829+'</aside></div>'
           : sessao==="pregao"
           ? '<div class="ui-split v829-split"><div class="ui-main">'+operacoes+U+contexto+niveis825+'</div><aside class="ui-aside">'+m+y+lado829+'</aside></div>'
-          : '<div class="ui-split v829-split"><div class="ui-main">'+fech60+operacoes+v811PlanoExecucao(t,e)+contexto+U+'</div><aside class="ui-aside">'+m+
+          : '<div class="ui-split v829-split"><div class="ui-main">'+posDayTrades1323+fech60+operacoes+v811PlanoExecucao(t,e)+contexto+U+'</div><aside class="ui-aside">'+m+
             '<button type="button" class="v4-cta" data-dt393-route="stats">'+p("book",20)+' Ver diário de trades</button>'+y+it+ladoPos829+'</aside></div>')+
         '</div>';
     }
@@ -2593,6 +2659,23 @@ try {
         const cfgIa = mapIa[k];
         if (cfgIa && typeof window.DiarioConselhoIA === "function") {
           window.DiarioConselhoIA(cfgIa[0], cfgIa[1], cfgIa[2] || "");
+        }
+        return;
+      }
+      const posFill1323 = ev.target.closest?.("[data-v1323-autofill-pos]");
+      if (posFill1323) {
+        ev.preventDefault();
+        const pack = window.__dt1323PosResumoAuto;
+        const diaKey = posFill1323.dataset.v1323AutofillPos || pack?.dia;
+        if (diaKey && pack?.texto && typeof S !== "undefined") {
+          S.days = S.days || {};
+          S.days[diaKey] = S.days[diaKey] || {};
+          const atual = String(S.days[diaKey].resumo || "").trim();
+          S.days[diaKey].resumo = atual && !atual.includes(pack.texto) ? `${pack.texto}\n${atual}` : pack.texto;
+          S.days[diaKey].u = Date.now();
+          f(() => save());
+          f(() => render());
+          f(() => toast("Resumo dos day trades gravado no fechamento do dia."));
         }
         return;
       }

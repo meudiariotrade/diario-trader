@@ -24546,6 +24546,68 @@ try {
       return `<button type="button" class="dt397-lesson dt399-book-row" data-a="openbook" data-id="${c(t.id)}" aria-label="Abrir livro ${c(t.t || "Sem título")}"><span class="dt397-lesson-art dt397-lesson-art--capa">${capaLivro(t.t, t.a)}</span><span class="dt397-lesson-copy"><small class="dt397-type">LEITURA</small><strong>${c(tituloLivro(t.t) || "Livro sem título")}</strong><small>${c(t.a || "Autor não informado")}</small><span class="dt397-reading-status">${a("book", 13)} ${Array.isArray(t.notes) ? t.notes.length : 0} anotação(ões)</span></span>${a("right", 17)}</button>`;
     }
     r.addEventListener("input", (event) => {
+      if (event.target.matches("[data-est-uni-search]")) {
+        const box = r.getElementById("est-uni-results");
+        if (!box) return;
+        const raw = String(event.target.value || "").trim();
+        const term = EstudosModelo.normalizar(raw);
+        if (term.length < 2) {
+          box.innerHTML = "";
+          box.hidden = true;
+          return;
+        }
+        const hits = [];
+        try {
+          (window.CentralEcoConteudo?.temas || []).forEach((t) => {
+            const hay = EstudosModelo.normalizar(`${t.titulo || ""} ${t.um || ""} ${t.mod || ""}`);
+            if (hay.includes(term)) {
+              hits.push({
+                cat: "Começar do Zero · Economia",
+                title: t.titulo || "Tema",
+                sub: t.um || "",
+                attr: `data-est-open-econ="${c(t.id)}"`,
+              });
+            }
+          });
+        } catch {}
+        try {
+          St().forEach((au) => {
+            const hay = EstudosModelo.normalizar(`${au.titulo || ""} ${au.livro || ""} ${au.capitulos || ""}`);
+            if (hay.includes(term)) {
+              hits.push({
+                cat: "Análise Técnica · Aula",
+                title: (au.numero ? `Aula ${au.numero} — ` : "") + (au.titulo || "Aula"),
+                sub: tituloLivro(au.livro) || au.capitulos || "",
+                attr: `data-auopen="${c(au.id)}"`,
+              });
+            }
+          });
+        } catch {}
+        try {
+          (Array.isArray(S?.books) ? S.books : []).forEach((bk) => {
+            const hay = EstudosModelo.normalizar(`${bk.t || ""} ${bk.a || ""}`);
+            if (hay.includes(term)) {
+              hits.push({
+                cat: "Biblioteca · Livro",
+                title: tituloLivro(bk.t) || "Livro",
+                sub: bk.a || "",
+                attr: `data-a="openbook" data-id="${c(bk.id)}"`,
+              });
+            }
+          });
+        } catch {}
+        box.hidden = false;
+        box.innerHTML = hits.length
+          ? hits
+              .slice(0, 12)
+              .map(
+                (h) =>
+                  `<button type="button" class="dt1323-uni-hit" ${h.attr}><small>${c(h.cat)}</small><b>${c(h.title)}</b>${h.sub ? `<span>${c(h.sub.slice(0, 96))}</span>` : ""}</button>`,
+              )
+              .join("")
+          : `<p class="sm mut" style="margin:6px 4px">Nenhum resultado encontrado para “${c(raw)}”.</p>`;
+        return;
+      }
       if (!event.target.matches("[data-est-book-search]")) return;
       const term = EstudosModelo.normalizar(event.target.value);
       let visible = 0;
@@ -24556,6 +24618,21 @@ try {
       });
       const empty = r.querySelector(".est-book-empty");
       if (empty) empty.hidden = visible > 0;
+    });
+    r.addEventListener("click", (event) => {
+      const econBtn = event.target.closest?.("[data-est-open-econ]");
+      if (!econBtn) return;
+      event.preventDefault();
+      const id = econBtn.dataset.estOpenEcon;
+      try {
+        if (window.CentralAprendizado?._ui) {
+          window.CentralAprendizado._ui.tema = id;
+          window.CentralAprendizado._ui.aba = "aula";
+        }
+        ESV = "econ";
+        if (typeof render === "function") render();
+        scrollTo(0, 0);
+      } catch {}
     });
     /* v598 — "Recomendado pelo seu Pregão": cruza o erro registrado no fechamento do dia (Meu dia) com títulos,
        roteiros e anotações das aulas e com os livros e anotações da Biblioteca. Busca semântica local por
@@ -24735,9 +24812,52 @@ try {
         : 'data-dt397-view="liv"';
       /* v982: Hoje em Estudos — Hero 3D com Continuar + Modo Foco, Recomendado pelo Pregão em destaque e Tour PC no rodapé. */
       const rec982 = recomenda598();
+      /* v1323: Busca única + Capa por 3 Trilhas (Começar do Zero, Análise Técnica, Gestão & Psicologia). */
+      const ecoTemas1323 = tenta598(() => window.CentralEcoConteudo?.temas || [], []);
+      const ecoProg1323 = tenta598(() => window.CentralAprendizado?.progresso?.()?.feitos || {}, {});
+      const ecoFeitos1323 = ecoTemas1323.filter((x) => ecoProg1323[x.id]).length;
+      const trilhas1323 = `<section class="dt1323-est-hub" aria-label="Busca e trilhas de estudo">
+        <div class="dt1323-uni-wrap">
+          <input type="search" class="dt1323-uni-search" data-est-uni-search="1" placeholder="Buscar em aulas, economia, livros e conceitos…" aria-label="Busca única de estudos" autocomplete="off">
+          <div id="est-uni-results" class="dt1323-uni-results" hidden role="region" aria-label="Resultados da busca de estudos"></div>
+        </div>
+        <div class="dt1323-trilhas" role="group" aria-label="Trilhas de estudo">
+          <div class="dt1323-trilha">
+            <span class="dt1323-tr-k">TRILHA 01 · BASE</span>
+            <b>Começar do Zero</b>
+            <p>Economia, juros, inflação, câmbio e fundamentos em linguagem direta.</p>
+            <div class="dt1323-tr-meta">${ecoTemas1323.length ? `${ecoFeitos1323}/${ecoTemas1323.length} temas concluídos` : "Trilha guiada"}</div>
+            <div class="dt1323-tr-acts">
+              <button type="button" class="dt1323-tr-btn on" data-dt397-view="econ">Abrir Economia</button>
+              <button type="button" class="dt1323-tr-btn" data-dt397-view="estd">Estúdio</button>
+            </div>
+          </div>
+          <div class="dt1323-trilha">
+            <span class="dt1323-tr-k">TRILHA 02 · GRÁFICO</span>
+            <b>Análise Técnica</b>
+            <p>Price action, tendências, médias, rompimentos e treino no Replay.</p>
+            <div class="dt1323-tr-meta">${e.length ? `${i}/${o.length || e.length} aulas concluídas` : "Videoaulas & Replay"}</div>
+            <div class="dt1323-tr-acts">
+              <button type="button" class="dt1323-tr-btn on" data-dt397-view="aul">Ver Aulas</button>
+              <button type="button" class="dt1323-tr-btn" data-dt397-view="rpy">Replay</button>
+            </div>
+          </div>
+          <div class="dt1323-trilha">
+            <span class="dt1323-tr-k">TRILHA 03 · MENTE &amp; RISCO</span>
+            <b>Gestão &amp; Psicologia</b>
+            <p>Disciplina operacional, livros-chave, simulados e controle de risco.</p>
+            <div class="dt1323-tr-meta">${t.length} livro(s) na biblioteca</div>
+            <div class="dt1323-tr-acts">
+              <button type="button" class="dt1323-tr-btn on" data-dt397-view="liv">Biblioteca</button>
+              <button type="button" class="dt1323-tr-btn" data-dt397-view="treino">Treino</button>
+            </div>
+          </div>
+        </div>
+      </section>`;
       const hoje596 =
         w === "est"
-          ? `<div class="dt1119-est-quick" role="group" aria-label="Acesso direto de Estudos">
+          ? `${trilhas1323}
+      <div class="dt1119-est-quick" role="group" aria-label="Acesso direto de Estudos">
         <button type="button" class="dt1119-eq-btn on" data-dt397-view="estd"><b>Estúdio</b><small>Slides e Mapa Mental</small></button>
         <button type="button" class="dt1119-eq-btn" data-dt397-view="econ"><b>Economia</b><small>Trilha do zero</small></button>
         <button type="button" class="dt1119-eq-btn" data-dt397-view="liv"><b>Cérebro IA</b><small>Livros e biblioteca</small></button>
@@ -33014,6 +33134,72 @@ try {
           </div>
         </section>`;
       })();
+      /* v1323: Resumo automático dos day trades do dia para o checklist de fechamento (Revisão Pós-pregão). */
+      const posDayTrades1323 = (() => {
+        if (sessao !== "pos") return "";
+        const listaDia = Array.isArray(a) ? a.filter((x) => Number.isFinite(R(x))) : [];
+        const dayTrades = listaDia.filter((x) => {
+          const dtIn = String(x.dt || x.dte || "").slice(0, 10);
+          const dtOut = String(x.dtx || x.dt || "").slice(0, 10);
+          return !dtIn || !dtOut || dtIn === dtOut;
+        });
+        const baseTr = dayTrades.length ? dayTrades : listaDia;
+        const n = baseTr.length;
+        const wins = baseTr.filter((x) => R(x) > 0);
+        const losses = baseTr.filter((x) => R(x) < 0);
+        const plSum = lt(baseTr, R);
+        const wr = n ? Math.round((wins.length / n) * 100) : 0;
+        const melhor = n ? baseTr.reduce((m0, x) => (R(x) > R(m0) ? x : m0), baseTr[0]) : null;
+        const pior = n ? baseTr.reduce((m0, x) => (R(x) < R(m0) ? x : m0), baseTr[0]) : null;
+        const porAtivo = new Map();
+        baseTr.forEach((x) => {
+          const tk = String(x.ativo || "ATIVO").toUpperCase();
+          const cur = porAtivo.get(tk) || { n: 0, pl: 0 };
+          cur.n += 1;
+          cur.pl += R(x);
+          porAtivo.set(tk, cur);
+        });
+        const pillsAtivos = [...porAtivo.entries()]
+          .sort((x, y) => Math.abs(y[1].pl) - Math.abs(x[1].pl))
+          .slice(0, 6)
+          .map(
+            ([tk, stAt]) =>
+              `<span class="dt1323-pos-pill"><b>${b(tk)}</b><span class="mut">${stAt.n}x</span><em class="${L(stAt.pl)}">${j(stAt.pl)}</em></span>`,
+          )
+          .join("");
+        const abertasDia = f(() => Jt().filter((x) => String(x.dt || x.dte || "").slice(0, 10) === t), []);
+        const semSetup = baseTr.filter((x) => !String(x.setup || "").trim()).length;
+        const limStop = Number(s || f(() => window.DiarioRisco?.hoje?.()?.limite, 0) || 0);
+        const stopOk = limStop > 0 ? plSum >= -Math.abs(limStop) : true;
+        const chks = [
+          { ok: stopOk, txt: limStop > 0 ? (stopOk ? `Limite de perda respeitado (máx ${j(limStop)})` : `Limite de perda ultrapassado (${j(plSum)} vs ${j(-limStop)})`) : "Sem limite de perda definido" },
+          { ok: abertasDia.length === 0, txt: abertasDia.length === 0 ? "Nenhuma posição day trade aberta" : `${abertasDia.length} posição(ões) aberta(s) hoje ainda sem saída` },
+          { ok: n > 0 && semSetup === 0, txt: n === 0 ? "Nenhum trade registrado nesta data" : semSetup === 0 ? "Todos os trades com setup identificado" : `${semSetup} trade(s) sem setup anotado` },
+          { ok: !!(Number(e?.estado || 0) && resumoDia), txt: Number(e?.estado || 0) && resumoDia ? "Emocional e revisão do dia registrados" : "Falta registrar emocional ou texto de revisão" },
+        ];
+        const resumoAuto = n
+          ? `Fechamento ${t.split("-").reverse().join("/")}: ${n} day trade(s) (${wins.length}G/${losses.length}P · ${wr}% acerto), P&L ${j(plSum)}. ` +
+            `Ativos: ${[...porAtivo.entries()].map(([tk, v0]) => `${tk} (${v0.n}x ${j(v0.pl)})`).join(", ")}. ` +
+            (melhor ? `Melhor: ${melhor.ativo || "—"} ${j(R(melhor))}. ` : "") +
+            (pior && R(pior) < 0 ? `Pior: ${pior.ativo || "—"} ${j(R(pior))}. ` : "") +
+            `Limite de risco: ${stopOk ? "respeitado" : "ultrapassado"}.`
+          : `Fechamento ${t.split("-").reverse().join("/")}: sem operações encerradas nesta sessão (dia de preservação de capital).`;
+        window.__dt1323PosResumoAuto = { dia: t, texto: resumoAuto };
+        return `<section class="v4-card dt1323-pos-card" aria-label="Resumo automático dos day trades no fechamento">
+          <div class="v4-head"><h2>📋 Resumo dos Day Trades · Fechamento</h2><span class="v4-muted">${dayTrades.length ? `${dayTrades.length} day trade(s)` : `${n} operação(ões)`}</span></div>
+          <div class="dt1323-pos-kpis">
+            <div class="dt1323-pos-kpi"><small>P&amp;L Líquido</small><b class="${L(plSum)}">${j(plSum)}</b></div>
+            <div class="dt1323-pos-kpi"><small>Acerto (G/P)</small><b>${n ? `${wr}% (${wins.length}/${losses.length})` : "—"}</b></div>
+            <div class="dt1323-pos-kpi"><small>Melhor trade</small><b class="${melhor ? L(R(melhor)) : ""}">${melhor ? j(R(melhor)) : "—"}</b></div>
+            <div class="dt1323-pos-kpi"><small>Pior trade</small><b class="${pior ? L(R(pior)) : ""}">${pior ? j(R(pior)) : "—"}</b></div>
+          </div>
+          ${pillsAtivos ? `<div class="dt1323-pos-ativos">${pillsAtivos}</div>` : ""}
+          <ul class="dt1323-pos-chk">${chks.map((ck) => `<li class="${ck.ok ? "ok" : "warn"}"><span>${ck.ok ? "✓" : "○"} ${b(ck.txt)}</span></li>`).join("")}</ul>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn s" data-v1323-autofill-pos="${b(t)}">✍ Preencher resumo no fechamento</button>
+          </div>
+        </section>`;
+      })();
       /* v1276 — orçamento de risco em camadas (dia/semana/mês) logo abaixo dos números do dia. */
       let orc1276="";try{orc1276=window.DiarioOrcamentoRisco?.cartao?.(/^\d{4}-\d{2}-\d{2}$/.test(String(t))?t:undefined)||""}catch{orc1276=""}
       return '<div class="v4-page v4-day v810-day v829-day dt975-day" data-v810-phase="'+sessao+'">'+base+kpis829+orc1276+
@@ -33021,7 +33207,7 @@ try {
           ? '<div class="ui-split v829-split"><div class="ui-main">'+U+contexto+y+niveis825+'</div><aside class="ui-aside">'+m+lado829+'</aside></div>'
           : sessao==="pregao"
           ? '<div class="ui-split v829-split"><div class="ui-main">'+operacoes+U+contexto+niveis825+'</div><aside class="ui-aside">'+m+y+lado829+'</aside></div>'
-          : '<div class="ui-split v829-split"><div class="ui-main">'+fech60+operacoes+v811PlanoExecucao(t,e)+contexto+U+'</div><aside class="ui-aside">'+m+
+          : '<div class="ui-split v829-split"><div class="ui-main">'+posDayTrades1323+fech60+operacoes+v811PlanoExecucao(t,e)+contexto+U+'</div><aside class="ui-aside">'+m+
             '<button type="button" class="v4-cta" data-dt393-route="stats">'+p("book",20)+' Ver diário de trades</button>'+y+it+ladoPos829+'</aside></div>')+
         '</div>';
     }
@@ -33894,6 +34080,23 @@ try {
         const cfgIa = mapIa[k];
         if (cfgIa && typeof window.DiarioConselhoIA === "function") {
           window.DiarioConselhoIA(cfgIa[0], cfgIa[1], cfgIa[2] || "");
+        }
+        return;
+      }
+      const posFill1323 = ev.target.closest?.("[data-v1323-autofill-pos]");
+      if (posFill1323) {
+        ev.preventDefault();
+        const pack = window.__dt1323PosResumoAuto;
+        const diaKey = posFill1323.dataset.v1323AutofillPos || pack?.dia;
+        if (diaKey && pack?.texto && typeof S !== "undefined") {
+          S.days = S.days || {};
+          S.days[diaKey] = S.days[diaKey] || {};
+          const atual = String(S.days[diaKey].resumo || "").trim();
+          S.days[diaKey].resumo = atual && !atual.includes(pack.texto) ? `${pack.texto}\n${atual}` : pack.texto;
+          S.days[diaKey].u = Date.now();
+          f(() => save());
+          f(() => render());
+          f(() => toast("Resumo dos day trades gravado no fechamento do dia."));
         }
         return;
       }
