@@ -33215,13 +33215,19 @@ try {
       })();
       /* v1276 — orçamento de risco em camadas (dia/semana/mês) logo abaixo dos números do dia. */
       let orc1276="";try{orc1276=window.DiarioOrcamentoRisco?.cartao?.(/^\d{4}-\d{2}-\d{2}$/.test(String(t))?t:undefined)||""}catch{orc1276=""}
-      return '<div class="v4-page v4-day v810-day v829-day dt975-day" data-v810-phase="'+sessao+'">'+base+kpis829+orc1276+
+      /* v1325: Rotina limpa e direta — Checklist Operacional sempre no topo (1ª tela), zero blocos repetidos na cara;
+         métricas financeiras/orçamento/capital e revisão detalhada ficam em gavetas organizadas de 1 toque. */
+      const foldFin1325 = `<details class="v810-more dt1325-rot-fold"><summary>📊 Resumo financeiro, Orçamento de risco &amp; Capital (${b(j(r))})</summary><div class="v810-more-inner">${kpis829}${orc1276}${m}</div></details>`;
+      const foldCtx1325 = `<details class="v810-more dt1325-rot-fold"><summary>🧭 Orientação da sessão &amp; Contexto do pregão</summary><div class="v810-more-inner">${contexto}</div></details>`;
+      const foldPosDet1325 = `<details class="v810-more dt1325-rot-fold"><summary>📋 Plano × execução &amp; Operações detalhadas</summary><div class="v810-more-inner">${operacoes}${v811PlanoExecucao(t, e)}${contexto}</div></details>`;
+      return '<div class="v4-page v4-day v810-day v829-day dt975-day" data-v810-phase="'+sessao+'">'+base+
         (sessao==="pre"
-          ? '<div class="ui-split v829-split"><div class="ui-main">'+U+contexto+y+niveis825+'</div><aside class="ui-aside">'+m+lado829+'</aside></div>'
+          ? '<div class="ui-split v829-split"><div class="ui-main">'+U+y+niveis825+'</div><aside class="ui-aside">'+foldFin1325+foldCtx1325+lado829+'</aside></div>'
           : sessao==="pregao"
-          ? '<div class="ui-split v829-split"><div class="ui-main">'+operacoes+U+contexto+niveis825+'</div><aside class="ui-aside">'+m+y+lado829+'</aside></div>'
-          : '<div class="ui-split v829-split"><div class="ui-main">'+posDayTrades1323+fech60+operacoes+v811PlanoExecucao(t,e)+contexto+U+'</div><aside class="ui-aside">'+m+
-            '<button type="button" class="v4-cta" data-dt393-route="stats">'+p("book",20)+' Ver diário de trades</button>'+y+it+ladoPos829+'</aside></div>')+
+          ? '<div class="ui-split v829-split"><div class="ui-main">'+U+operacoes+niveis825+'</div><aside class="ui-aside">'+foldFin1325+foldCtx1325+y+lado829+'</aside></div>'
+          : '<div class="ui-split v829-split"><div class="ui-main">'+U+posDayTrades1323+fech60+'</div><aside class="ui-aside">'+foldFin1325+foldPosDet1325+
+            '<button type="button" class="v4-cta" data-dt393-route="stats">'+p("book",20)+' Ver diário de trades</button>'+
+            '<details class="v810-more dt1325-rot-fold"><summary>📝 Plano do dia, Etapas &amp; Revisão detalhada</summary><div class="v810-more-inner">'+y+it+planoIntegrado789(t, e)+dt+'</div></details></aside></div>')+
         '</div>';
     }
     let At = "risk",

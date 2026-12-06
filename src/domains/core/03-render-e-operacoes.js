@@ -151,32 +151,57 @@ function render0() {
     tab === "live" && lvPoll(),
     window.DiarioScrollAbas?.restore(e));
 }
+var __lastTabV1325 = null;
 function render() {
-  try {
-    render0();
-    /* v811: avisa módulos com ciclo de vida por tela (ex.: faixa do Terminal) sem polling. */
-    try { window.dispatchEvent(new Event("diario:render")); } catch {}
-    window.DiarioScrollAbas?.restore($("#app"));
-  } catch (e) {
-    console.error(e);
-    const t = $("#app");
-    t &&
-      (t.innerHTML =
-        '<div class="warn" style="margin:12px 0"><b>Não consegui abrir esta tela (' +
-        esc(tab) +
-        ').</b><div class="sm" style="margin-top:6px">' +
-        esc(String((e && e.message) || e)) +
-        '</div><div class="sm mut" style="margin-top:6px">' +
-        esc(
-          String(
-            ((e && e.stack) || "").split(`
+  const mudouAba = __lastTabV1325 !== null && __lastTabV1325 !== tab;
+  __lastTabV1325 = tab;
+  const runRender = () => {
+    try {
+      render0();
+      /* v811: avisa módulos com ciclo de vida por tela (ex.: faixa do Terminal) sem polling. */
+      try { window.dispatchEvent(new Event("diario:render")); } catch {}
+      window.DiarioScrollAbas?.restore($("#app"));
+    } catch (e) {
+      console.error(e);
+      const t = $("#app");
+      t &&
+        (t.innerHTML =
+          '<div class="warn" style="margin:12px 0"><b>Não consegui abrir esta tela (' +
+          esc(tab) +
+          ').</b><div class="sm" style="margin-top:6px">' +
+          esc(String((e && e.message) || e)) +
+          '</div><div class="sm mut" style="margin-top:6px">' +
+          esc(
+            String(
+              ((e && e.stack) || "").split(`
 `)[1] || "",
-          )
-            .trim()
-            .slice(0, 160),
-        ) +
-        '</div></div><div class="mut sm">Abra o menu (☰) e tente outra tela. Se o erro continuar, me mande esta mensagem.</div>');
+            )
+              .trim()
+              .slice(0, 160),
+          ) +
+          '</div></div><div class="mut sm">Abra o menu (☰) e tente outra tela. Se o erro continuar, me mande esta mensagem.</div>');
+    }
+  };
+  if (mudouAba && typeof document !== "undefined" && !(typeof navigator !== "undefined" && navigator.webdriver)) {
+    const red = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!red && typeof document.startViewTransition === "function") {
+      try {
+        document.startViewTransition(runRender);
+        return;
+      } catch {}
+    }
+    runRender();
+    if (!red) {
+      const appEl = $("#app");
+      if (appEl) {
+        appEl.classList.remove("dt1325-page-enter");
+        void appEl.offsetWidth;
+        appEl.classList.add("dt1325-page-enter");
+      }
+    }
+    return;
   }
+  runRender();
 }
 (document.addEventListener("click", async (e) => {
   var t;

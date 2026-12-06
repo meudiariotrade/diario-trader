@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 cfb883401ce75b57b60a82cf5ee29ee9ec25f95dfe3878d8b5b13efbff47fb70 */
+/* Gerado de src/app-theme.css · SHA256 f7c02d7bda13e7ba16be2658b44ad9e6953a4190769d22aaa77e0eb56e9ab0af */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9870,3 +9870,32 @@ html[data-v427-tema=claro] .ds1316 .ds-tag{color:#3730a3}
 /* Véu escuro de 35% em blocos e legenda: o texto branco fica ≥ 4,5:1 em qualquer cor da escala (§11). */
 html body #app .g9tiles button.g9t,html body.dt393-active #app .dt393-native .g9tiles button.g9t{background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)),var(--g9c,#1a1a1a) !important}
 html body #app .g9leg2 i{background-image:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)) !important}
+
+/* v1325 — Rotina sem texto cortado/sobreposto + Barra de contexto sem corte + Smooth SPA View Transitions */
+html body #app .v4-steps{display:flex!important;flex-direction:column!important;gap:10px!important}
+html body #app .v4-steps>button{height:auto!important;min-height:72px!important;max-height:none!important;overflow:visible!important;white-space:normal!important;padding:12px 14px!important;align-items:center!important;line-height:1.35!important;box-sizing:border-box!important}
+html body #app .v4-steps>button>span{display:flex!important;flex-direction:column!important;gap:2px!important;min-width:0!important;overflow:visible!important}
+html body #app .v4-steps>button b,html body #app .v4-steps>button small,html body #app .v4-steps>button em{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.3!important}
+html body #dt815-ctx{overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important;scrollbar-width:none!important;padding-right:16px!important}
+html body #dt815-ctx::-webkit-scrollbar{display:none}
+html body #dt815-ctx>*{flex-shrink:0!important;white-space:nowrap!important}
+.dt1325-rot-fold{margin-top:8px!important}
+.dt1325-rot-fold>summary{font-weight:700!important;font-size:13.5px!important;padding:12px 14px!important;cursor:pointer!important}
+
+/* Smooth SPA Page Transitions + Shared Element Transitions (View Transitions API + CSS fallback) */
+#dt393-global-head{view-transition-name:dt-top-header}
+#v4-bnav{view-transition-name:dt-bottom-nav}
+#app{view-transition-name:dt-page-stage}
+.dt975-rot-hero,.dt975-ops-hero,.dt982-est-hero,.rtq-head{view-transition-name:dt-hero-card}
+
+@keyframes dt1325VtOut{from{opacity:1;transform:translate3d(0,0,0) scale(1)}to{opacity:0;transform:translate3d(0,-6px,0) scale(.992)}}
+@keyframes dt1325VtIn{from{opacity:0;transform:translate3d(0,10px,0) scale(.994)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+::view-transition-old(dt-page-stage){animation:180ms cubic-bezier(.4,0,.2,1) both dt1325VtOut}
+::view-transition-new(dt-page-stage){animation:240ms cubic-bezier(.22,1,.36,1) both dt1325VtIn}
+::view-transition-group(dt-hero-card){animation-duration:260ms;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+::view-transition-group(dt-top-header),::view-transition-group(dt-bottom-nav){animation-duration:180ms;animation-timing-function:ease-out}
+
+.dt1325-page-enter{animation:230ms cubic-bezier(.22,1,.36,1) both dt1325VtIn}
+@media (prefers-reduced-motion:reduce){
+ ::view-transition-old(dt-page-stage),::view-transition-new(dt-page-stage),::view-transition-group(dt-hero-card),.dt1325-page-enter{animation:none!important}
+}
