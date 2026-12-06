@@ -97571,6 +97571,7 @@ Dados do terminal agora:
           d("macro", {}, 30 * 6e4),
           // v1315: macro global por país (juros, inflação, desemprego, PIB, dívida) — arquivo público, sem Supabase
           window.DiarioMacroGlobal ? window.DiarioMacroGlobal.carregar().catch(() => null) : null,
+          window.DiarioDadosSaiu ? window.DiarioDadosSaiu.carregar().catch(() => null) : null,
         ]);
       },
       body: (q, L) => {
@@ -97591,6 +97592,7 @@ Dados do terminal agora:
             ["des", "Desemprego"],
             ["pib", "PIB"],
             ["ciclo", "Ciclo de juros"],
+            ["surp", "Surpresa"],
           ]
             .map(
               ([De, Ne]) =>
@@ -97623,7 +97625,7 @@ Dados do terminal agora:
                 const _m = MGc(De.iso),
                   Ne = _m || X(De, O, Ae),
                   [_e, lt] = oe[De.iso];
-                return `<button style="grid-column:${_e + 1};grid-row:${lt + 1};background:${Ne.c}" class="${F.sel === De.iso ? "sel" : ""}" data-g9="msel|${De.iso}|${L}" title="${v(De.n)}">${v(De.n.slice(0, 3).toUpperCase())}<em>${_m ? v(_m.curto) : Ne.v != null ? (Ae === "juros" ? g(-Ne.v, 0) + "pb" : h(Ne.v, 1)) : "—"}</em></button>`;
+                return `<button style="grid-column:${_e + 1};grid-row:${lt + 1};background:${Ne.c};--g9c:${Ne.c}" class="g9t${F.sel === De.iso ? " sel" : ""}" data-g9="msel|${De.iso}|${L}" title="${v(De.n)}">${v(De.n.slice(0, 3).toUpperCase())}<em>${_m ? v(_m.curto) : Ne.v != null ? (Ae === "juros" ? g(-Ne.v, 0) + "pb" : h(Ne.v, 1)) : "—"}</em></button>`;
               })
               .join(
                 "",

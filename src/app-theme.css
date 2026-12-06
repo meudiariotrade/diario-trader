@@ -9807,7 +9807,16 @@ html[data-v427-tema=claro] .mg-fonte{color:#555}
 .ds1316 .ds-vb{min-height:40px;min-width:56px;padding:0 12px;border-radius:var(--lg-r-ctl,10px);border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12));background:transparent;color:#E2E8F0;font-size:14px;touch-action:manipulation}
 .ds1316 .ds-vb[aria-pressed="true"]{border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.10)}
 .ds1316 .ds-vb:disabled{opacity:.85}
+.ds1316 .ds-mk{padding:8px 10px;border-radius:var(--lg-r-ctl,10px);background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.08))}
+.ds1316 .ds-entenda{min-height:40px;margin-top:6px;padding:0 12px;border-radius:var(--lg-r-ctl,10px);border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12));background:transparent;color:#E2E8F0;font-size:14px;touch-action:manipulation}
+html[data-v427-tema=claro] .ds1316 .ds-entenda{color:#1a1a1a}
 html[data-v427-tema=claro] .ds1316 .ds-t,html[data-v427-tema=claro] .ds1316 .ds-hd,html[data-v427-tema=claro] .ds1316 .ds-ia p,html[data-v427-tema=claro] .ds1316 .ds-placar,html[data-v427-tema=claro] .ds1316 .ds-vb{color:#1a1a1a}
 html[data-v427-tema=claro] .ds1316 .ds-nums b{color:#000}
 html[data-v427-tema=claro] .ds1316 .ds-l,html[data-v427-tema=claro] .ds1316 .mut,html[data-v427-tema=claro] .ds1316 .ds-nums small{color:#444}
 html[data-v427-tema=claro] .ds1316 .ds-tag{color:#3730a3}
+
+/* v1317 — blocos do mapa (WMAP): a cor do país vem do modo (bolsa, juros, macro, surpresa). A regra genérica de
+ * botões nativos (.dt393-native button:not(.on)) apagava essa cor com !important; aqui ela volta pela variável. */
+/* Véu escuro de 35% em blocos e legenda: o texto branco fica ≥ 4,5:1 em qualquer cor da escala (§11). */
+html body #app .g9tiles button.g9t,html body.dt393-active #app .dt393-native .g9tiles button.g9t{background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)),var(--g9c,#1a1a1a) !important}
+html body #app .g9leg2 i{background-image:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)) !important}

@@ -22,6 +22,7 @@ const KV_PRE = 'diario:dado-pre:v1:';
 const KV_ENV = 'diario:dado-env:v1:';
 const KV_HIST = 'diario:dado-hist:v1:';
 const KV_SERIE = 'diario:serie-diaria:v1:';
+const KV_SURP = 'diario:surpresa-pais:v1';
 const MAX_LISTA = 80;
 
 export const PAISES_ALERTA = Object.freeze(['US', 'BR', 'EU', 'DE', 'CN', 'GB', 'JP']);
@@ -161,6 +162,83 @@ export function somarPlacar(placar, conselheiro, orig, acerto) {
 export function memoria(listaRegs, orig) {
   return lista(listaRegs).filter((r) => r.orig === orig && r.leitura?.direcao).slice(0, 3)
     .map((r) => ({ em: r.em.slice(0, 10), surpresa_z: r.est?.z ?? null, direcao: r.leitura.direcao, resultado: r.resultado ? (r.resultado.acerto == null ? 'neutro' : r.resultado.acerto ? 'acertou' : 'errou') : 'pendente' }));
+}
+
+/* ---------- v1317: índice de surpresa por país ---------- */
+const JANELA_SURP = 90 * 86400e3, MEIA_VIDA = 30 * 86400e3;
+const corta3 = (z) => Math.max(-3, Math.min(3, z));
+/** Surpresas (em desvios) das divulgações dos últimos 90 dias, cada uma medida só com as divulgações ANTERIORES a ela
+ * (sem olhar o futuro). hist em ordem cronológica. */
+export function pontosSurpresa(p, orig, hist, agora) {
+  const h = lista(hist), out = [];
+  for (let i = 0; i < h.length; i++) {
+    const t = Date.parse(h[i].em);
+    if (!(agora - t <= JANELA_SURP) || t > agora) continue;
+    const z = estatSurpresa(h.slice(0, i), h[i].atual, h[i].proj).z;
+    if (z != null) out.push({ p, orig, em: h[i].em, z: corta3(z) });
+  }
+  return out;
+}
+/** Junta pontos novos aos guardados: sem repetição (país|indicador|data) e só dentro da janela. */
+export function juntarPontos(antigos, novos, agora) {
+  const m = new Map();
+  for (const x of [...lista(antigos), ...lista(novos)]) if (x && Number.isFinite(x.z) && agora - Date.parse(x.em) <= JANELA_SURP) m.set(x.p + '|' + x.orig + '|' + x.em, x);
+  return [...m.values()].sort((a, b) => a.em.localeCompare(b.em)).slice(-600);
+}
+/** Índice por país: média das surpresas com peso que cai à metade a cada 30 dias. Precisa de 5 divulgações. */
+export function indiceSurpresa(pontos, agora) {
+  const g = {};
+  for (const x of lista(pontos)) {
+    const age = agora - Date.parse(x.em);
+    if (!(age >= 0 && age <= JANELA_SURP)) continue;
+    const w = Math.pow(0.5, age / MEIA_VIDA), o = (g[x.p] ||= { sw: 0, swz: 0, n: 0, acima: 0, abaixo: 0, ind: new Set() });
+    o.sw += w; o.swz += w * x.z; o.n++; o.ind.add(x.orig);
+    if (x.z >= 0.5) o.acima++; else if (x.z <= -0.5) o.abaixo++;
+  }
+  const out = {};
+  for (const [p, o] of Object.entries(g)) out[p] = { v: o.n >= 5 ? Math.round((o.swz / o.sw) * 100) / 100 : null, n: o.n, indicadores: o.ind.size, acima: o.acima, abaixo: o.abaixo };
+  return out;
+}
+
+/* ---------- v1317: semana global (Revista do Fim de Semana + Dalio) ---------- */
+/** Resumo da semana pelo código: dados que saíram nos últimos 7 dias, índice de surpresa e placar. */
+export function resumoSemana(regs, surp, placar, agora) {
+  const sem = lista(regs).filter((r) => agora - Date.parse(r.em) <= 7 * 86400e3 && agora >= Date.parse(r.em));
+  const dados = sem.map((r) => ({ pais: NOME_PAIS[r.p] || r.p, p: r.p, titulo: r.t, veio: r.atual, esperado: r.proj, desvios: r.est?.z ?? null, grande: !!r.grande }));
+  const paises = Object.entries(surp || {}).map(([p, o]) => ({ p, pais: NOME_PAIS[p] || p, ...o })).sort((a, b) => (b.v ?? -9) - (a.v ?? -9));
+  const conf = sem.filter((r) => r.resultado && r.resultado.acerto != null);
+  return { dados, paises, semana: { n: conf.length, acertos: conf.filter((r) => r.resultado.acerto).length }, total: placar?.schwartz || null };
+}
+/** Linhas do bloco "Semana global" (HTML do Telegram). */
+export function linhasSemanaGlobal(rs, dalio, ciclo = null) {
+  if (!rs || (!rs.dados.length && !rs.paises.some((x) => x.v != null))) return [];
+  const L = ['<b>🌍 Semana global</b>'];
+  const top = [...rs.dados].filter((d) => d.desvios != null).sort((a, b) => Math.abs(b.desvios) - Math.abs(a.desvios)).slice(0, 5);
+  for (const d of top) L.push(`• ${BANDEIRA[d.p] || '🌐'} ${esc(d.titulo)}: <code>${sinal(d.desvios, 1)}</code> desvio${Math.abs(d.desvios) >= 1.95 ? 's' : ''} ${d.desvios >= 0 ? 'acima' : 'abaixo'} do esperado`);
+  if (rs.dados.length > top.length) L.push(`<i>${rs.dados.length} dados de alta importância na semana; acima, as maiores surpresas medidas.</i>`);
+  const ps = rs.paises.filter((x) => x.v != null);
+  if (ps.length) {
+    L.push('', '<b>Índice de surpresa (90 dias)</b>');
+    L.push(ps.map((x) => `${BANDEIRA[x.p] || ''} ${esc(x.pais)} <code>${sinal(x.v)}</code> (${x.n})`).join(' · '));
+    L.push('<i>Média das surpresas em desvios, peso maior para as recentes (meia-vida de 30 dias); positivo = dados vindo acima do consenso. Entre parênteses, quantas divulgações.</i>');
+  }
+  if (ciclo) L.push(`Bancos centrais (saldo dos juros em 6 meses; BCE contado uma vez): <code>${ciclo.cortando}</code> cortando · <code>${ciclo.subindo}</code> subindo · <code>${ciclo.parado}</code> parados`);
+  if (rs.semana.n) L.push(`Schwartz na semana: acertou <code>${rs.semana.acertos} de ${rs.semana.n}</code> direções${rs.total?.n ? ` · desde o início: <code>${rs.total.acertos} de ${rs.total.n}</code>` : ''}${(rs.total?.n || 0) < 20 ? ' <i>(amostra pequena)</i>' : ''}`);
+  if (dalio?.texto) {
+    L.push('', '🧭 <b>Leitura do Dalio</b> <i>(gerada por IA a partir dos números acima)</i>', esc(dalio.texto));
+    if (dalio.confirma) L.push(`✅ <b>Confirma:</b> ${esc(dalio.confirma)}`);
+    if (dalio.invalida) L.push(`❌ <b>Invalida:</b> ${esc(dalio.invalida)}`);
+  }
+  return L;
+}
+export function numerosSemana(rs, ciclo) {
+  const S = new Set();
+  const add = (v) => { if (Number.isFinite(v)) { S.add(Math.round(Math.abs(v) * 100) / 100); S.add(Math.round(Math.abs(v) * 10) / 10); S.add(Math.round(Math.abs(v))); } };
+  lista(rs?.dados).forEach((d) => { add(d.veio); add(d.esperado); add(d.desvios); });
+  lista(rs?.paises).forEach((x) => { add(x.v); add(x.n); add(x.acima); add(x.abaixo); });
+  add(rs?.semana?.n); add(rs?.semana?.acertos); add(rs?.dados?.length);
+  if (ciclo) Object.values(ciclo).forEach(add);
+  return [...S];
 }
 
 /** Números que o texto da IA pode citar (para conferência). */
@@ -317,6 +395,11 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     await env.NEWS_CACHE.put(lock, JSON.stringify({ em: ms, fase: 'montando' }), { expirationTtl: 30 * 86400 }).catch(() => {});
     const hist = await historicoEvento(env, f, ev).catch(() => []);
     const est = estatSurpresa(hist, ev.atual, ev.proj);
+    try {
+      const atual = est.z != null ? [{ p: ev.p, orig: ev.orig, em: ev.em, z: corta3(est.z) }] : [];
+      const guard = await env.NEWS_CACHE.get(KV_SURP, 'json').catch(() => null);
+      await env.NEWS_CACHE.put(KV_SURP, JSON.stringify({ em: ms, pontos: juntarPontos(guard?.pontos, [...pontosSurpresa(ev.p, ev.orig, hist, ms), ...atual], ms) })).catch(() => {});
+    } catch { /* índice é extra */ }
     const preSnap = (await env.NEWS_CACHE.get(KV_PRE + e.id, 'json').catch(() => null))?.snap;
     const reacao = preSnap ? reacaoAgora(preSnap, itensMercado(await merc()), t) : [];
     let histC = null;
@@ -386,6 +469,36 @@ export async function rotaDadosSaiu(request, env, cors) {
     await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify(regs)).catch(() => {});
     return new Response(JSON.stringify({ ok: true, votos: r.votos }), { headers: { ...h, 'Cache-Control': 'no-store' } });
   }
-  const [regs, placar] = await Promise.all([env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null), env.NEWS_CACHE.get(KV_PLACAR, 'json').catch(() => null)]);
-  return new Response(JSON.stringify({ versao: 1316, itens: lista(regs).slice(0, 40), placar: placar || {} }), { headers: { ...h, 'Cache-Control': 'public, max-age=60' } });
+  const [regs, placar, sp] = await Promise.all([KV_LISTA, KV_PLACAR, KV_SURP].map((k) => env.NEWS_CACHE.get(k, 'json').catch(() => null)));
+  return new Response(JSON.stringify({ versao: 1317, itens: lista(regs).slice(0, 40), placar: placar || {}, surpresa: indiceSurpresa(sp?.pontos, Date.now()) }), { headers: { ...h, 'Cache-Control': 'public, max-age=60' } });
+}
+
+/** v1317: bloco "Semana global" da Revista do Fim de Semana. Código monta; Dalio (IA do Conselho) lê o regime.
+ * ciclo: placar do ciclo de juros global (macro-global.json do GitHub Actions), opcional. */
+export async function semanaGlobal(env, ms, f = fetch) {
+  if (!env?.NEWS_CACHE) return [];
+  const [regs, placar, sp] = await Promise.all([KV_LISTA, KV_PLACAR, KV_SURP].map((k) => env.NEWS_CACHE.get(k, 'json').catch(() => null)));
+  const rs = resumoSemana(regs, indiceSurpresa(sp?.pontos, ms), placar, ms);
+  if (!rs.dados.length && !rs.paises.some((x) => x.v != null)) return [];
+  let ciclo = null;
+  try {
+    const r = await f('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/macro-global.json', { signal: AbortSignal.timeout(8000), cf: { cacheTtl: 3600 } });
+    if (r.ok) {
+      const j = await r.json(), c = { cortando: 0, subindo: 0, parado: 0 };
+      let bce = false;
+      for (const x of Object.values(j?.paises || {})) {
+        const fa = x?.ciclo?.fase; if (!fa || x?.juros?.antigo) continue;
+        if (x?.juros?.serie === 'XM') { if (bce) continue; bce = true; }
+        if (fa in c) c[fa]++;
+      }
+      if (c.cortando + c.subindo + c.parado >= 5) ciclo = c;
+    }
+  } catch { /* sem ciclo */ }
+  let dalio = null;
+  const c = env.CONSELHO;
+  if (c && typeof c.leituraSemana === 'function') {
+    const payload = { dados_da_semana: rs.dados.slice(0, 25), indice_surpresa_90d: rs.paises, ciclo_juros_bancos_centrais: ciclo, placar_schwartz_semana: rs.semana };
+    try { dalio = await Promise.race([c.leituraSemana(payload, numerosSemana(rs, ciclo)), new Promise((ok) => setTimeout(() => ok(null), 25e3))]); } catch { dalio = null; }
+  }
+  return linhasSemanaGlobal(rs, dalio && dalio.texto ? dalio : null, ciclo);
 }

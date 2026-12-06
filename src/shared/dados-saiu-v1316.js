@@ -17,6 +17,41 @@ function val(v, r) {
   return nf(v, c) + (r.escala || '') + (r.un ? (r.un === '%' ? '%' : ' ' + r.un) : '');
 }
 
+/* v1317 — "Entenda o dado": tema da trilha de Economia (Central de Aprendizado) para cada tipo de indicador. */
+function temaDe(t) {
+  const x = String(t || '');
+  if (/interest rate|fed|fomc|copom|selic|\bECB\b|\bBCE\b|\bBoE\b|\bBoJ\b|juros/i.test(x)) return 'copom-fed';
+  if (/payroll|nonfarm|unemploy|employment|jobless|desemprego|emprego|caged|\bGDP\b|\bPIB\b/i.test(x)) return 'pib-emprego';
+  if (/\bCPI\b|\bPCE\b|\bPPI\b|inflation|infla|IPCA|IGP/i.test(x)) return 'inflacao';
+  return 'indicadores';
+}
+/* v1317 — Markowitz: quais posições da SUA carteira o dado afeta (ligação temática do app) e o que o histórico
+ * calculado pelo Worker diz do ativo mais ligado a elas. Tudo no aparelho; nada da carteira sai daqui. */
+const GRUPO_ATIVO = { ACAO_BR: 'ibov', IDX_BR: 'ibov', FX_BR: 'dolar', ACAO_US: 'spx', NQ: 'spx', OURO: 'ouro' };
+function posicoes() {
+  try { return (typeof w.pfCalc === 'function' ? w.pfCalc().pos || [] : []).filter((p) => p && p.tk); } catch (e) { return []; }
+}
+function carteira(r, pos = posicoes(), AA = w.DiarioAgendaAtivos) {
+  if (!AA || !pos.length) return null;
+  const ev = { p: r.p, imp: 1, t: r.t };
+  const rg = AA.regra(ev) || AA.regra({ ...ev, t: r.orig });
+  if (!rg) return null;
+  const total = pos.reduce((a, p) => a + (Number(p.v) > 0 ? Number(p.v) : 0), 0);
+  const ligadas = pos.filter((p) => AA.grupos(p.tk).some((g) => rg.g.includes(g)));
+  if (!ligadas.length) return null;
+  const valor = ligadas.reduce((a, p) => a + (Number(p.v) > 0 ? Number(p.v) : 0), 0);
+  const grupos = [...new Set(ligadas.flatMap((p) => AA.grupos(p.tk)).filter((g) => rg.g.includes(g)))];
+  const ativos = [...new Set(grupos.map((g) => GRUPO_ATIVO[g]).filter(Boolean))];
+  const hist = (r.hist?.ativos || []).filter((a) => ativos.includes(a.k));
+  return { tema: rg.tema, tks: ligadas.map((p) => p.tk).slice(0, 6), n: ligadas.length, pct: total > 0 ? (valor / total) * 100 : null, hist };
+}
+function carteiraHtml(r) {
+  const c = carteira(r);
+  if (!c) return '';
+  const h = c.hist.map((a) => `${esc(a.n)} subiu em <span class="ds-num">${a.sobe} de ${a.amostra}</span>, mediana <span class="ds-num">${a.pb ? sinal(a.mediana, 1) + ' pb' : sinal(a.mediana) + '%'}</span>`).join(' · ');
+  return `<p class="ds-l ds-mk"><b>🧮 Markowitz · sua carteira:</b> ${esc(c.tks.join(', '))}${c.n > c.tks.length ? ` e mais ${c.n - c.tks.length}` : ''}${c.pct != null ? ` (<span class="ds-num">${nf(c.pct, 0)}%</span> do valor)` : ''} ligadas a ${esc(c.tema)}.${h ? ` Nas vezes parecidas: ${h}.` : ''} <span class="mut">Ligação por tema, calculada no seu aparelho; não é recomendação.</span></p>`;
+}
+
 let estado = { dados: null, em: 0, carregando: false, erro: '', votados: {} };
 try { estado.votados = JSON.parse(w.localStorage?.getItem('diario-dados-saiu-votos') || '{}') || {}; } catch (e) { /* sem armazenamento */ }
 
@@ -53,6 +88,8 @@ function itemHtml(r) {
       <button type="button" class="ds-vb" data-ds-voto="${esc(r.id)}|1" aria-pressed="${votado === 1}" ${votado ? 'disabled' : ''} aria-label="Ajudou">👍 Sim <span class="ds-num">${r.votos?.up || 0}</span></button>
       <button type="button" class="ds-vb" data-ds-voto="${esc(r.id)}|-1" aria-pressed="${votado === -1}" ${votado ? 'disabled' : ''} aria-label="Não ajudou">👎 Não <span class="ds-num">${r.votos?.down || 0}</span></button>
     </div></div>` : ''}
+  ${carteiraHtml(r)}
+  <button type="button" class="ds-entenda" data-ds-entenda="${esc(temaDe(r.orig + ' ' + r.t))}">📘 Entenda o dado</button>
 </article>`;
 }
 
@@ -86,8 +123,18 @@ function votar(id, v, f = w.fetch) {
   return f(BASE + '/v1/dados-saiu/voto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, v }) }).then((r) => r.ok).catch(() => false);
 }
 
+/** Abre a aula do tema em Estudos › Economia. */
+function entender(tema) {
+  const C = w.CentralAprendizado;
+  try { if (C?._ui) { C._ui.modo = 'trilha'; C._ui.tema = tema; C._ui.aba = 'aula'; C._ui.slide = 0; } } catch (e) { /* segue */ }
+  try { if (typeof w.irPara === 'function') w.irPara('estudos'); } catch (e) { /* segue */ }
+  w.document?.querySelector('[data-dt397-view="econ"]')?.click();
+}
+
 if (w.document) {
   w.document.addEventListener('click', (e) => {
+    const en = e.target.closest?.('[data-ds-entenda]');
+    if (en) { e.preventDefault(); entender(en.dataset.dsEntenda); return; }
     const b = e.target.closest?.('[data-ds-voto]');
     if (!b) return;
     e.preventDefault();
@@ -98,7 +145,7 @@ if (w.document) {
   });
 }
 
-const api = { versao: 1316, html, carregar, votar, placarHtml, itemHtml, _estado: () => estado };
+const api = { versao: 1317, html, carregar, votar, placarHtml, itemHtml, temaDe, carteira, entender, _estado: () => estado };
 if (typeof module === 'object' && module.exports) module.exports = api;
 w.DiarioDadosSaiu = api;
 })(typeof window !== 'undefined' ? window : globalThis);

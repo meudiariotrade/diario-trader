@@ -9,6 +9,7 @@
  * já tem em cache. Token e chat_id ficam só como secrets do Worker.
  */
 import { coletarDadosTelegram, montarTelegramV1314 } from './telegram-worker-v1314.mjs';
+import { semanaGlobal } from './dado-saiu-v1316.mjs';
 
 const KV_PREFIX = 'diario:tg:jornal:v1298:';
 const KV_TTL = 30 * 86400;
@@ -213,6 +214,7 @@ export async function cronTelegramJornal(ms, env, f = fetch, buscarLocal = null)
     const kv = KV_PREFIX + e.id;
     if (await env.NEWS_CACHE.get(kv).catch(() => null)) continue;
     dados = dados || await coletarDadosTelegram(buscarLocal).catch(() => null);
+    if (dados && e.tipo === 'fds' && !dados.global) dados.global = await semanaGlobal(env, ms, f).catch(() => []); // v1317: Dalio
     const html = dados ? montarTelegramV1314(e.tipo, dados, e.dia, ms) : '';
     if (!html) { feitos.push({ id: e.id, status: 'sem_conteudo' }); continue; }
     const ids = [];
