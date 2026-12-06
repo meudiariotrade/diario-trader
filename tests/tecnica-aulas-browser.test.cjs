@@ -42,7 +42,7 @@ test('Mentor gera aula de PDF e preserva dicionário e diagramas SVG',{timeout:9
  let sent;
  await page.route('**/functions/v1/aulas',route=>{sent=route.request().postDataJSON();return route.fulfill({json:{aula:row,local:true}})});
  await page.route('**/rest/v1/aulas?**',route=>route.fulfill({json:[]}));
- await page.goto(base+'/?demo=1');await page.locator('#splash').waitFor({state:'hidden'});
+ await page.goto(base+'/?demo=1');await page.locator('#splash').waitFor({state:'hidden'});await page.waitForFunction(()=>window.DIARIO_PRONTO===true);/* v1306: espera o boot restaurar a sessão antes de injetar a de teste */
  await page.evaluate(()=>{
   tab='estudos';ESV='aul';SESS={uid:'test-video',at:'test',exp:Date.now()+3600000,projectUrl:location.origin};
   window.SUPA_URL=location.origin;window.SUPA_KEY='public';
@@ -96,7 +96,7 @@ test('vídeo privado da ponte permanece associado à aula gerada, sem trocar de 
    chamadas.video++;
    return route.fulfill({path:path.join(__dirname,'../public/avatar-talking.mp4'),contentType:'video/mp4'});
  });
- await page.goto(base+'/?demo=1');await page.locator('#splash').waitFor({state:'hidden'});
+ await page.goto(base+'/?demo=1');await page.locator('#splash').waitFor({state:'hidden'});await page.waitForFunction(()=>window.DIARIO_PRONTO===true);/* v1306: espera o boot restaurar a sessão antes de injetar a de teste */
  await page.evaluate(data=>{
   tab='estudos';ESV='aul';
   window.SUPA_URL=location.origin;window.SUPA_KEY='public';

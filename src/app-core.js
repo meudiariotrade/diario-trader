@@ -28791,6 +28791,9 @@ function anxDel(e, t) {
     !window.DIARIO_DEMO && window.CLOUD_OK && cfg() && (await hashAuth()),
     render(),
     SESS && sync());
+  // v1306: início concluído (estado e sessão restaurados). Sinal para quem precisa esperar o boot, como os testes.
+  window.DIARIO_PRONTO = true;
+  document.dispatchEvent(new CustomEvent("diario:pronto"));
 })(),
   !window.DIARIO_DEMO &&
     "serviceWorker" in navigator &&
