@@ -113891,6 +113891,26 @@ try {
   if(typeof HUB_M!=='undefined'&&Array.isArray(HUB_M)){
    const remover=new Set(['mercado:giro','mercado:pn','mercado:saz']);
    for(let i=HUB_M.length-1;i>=0;i--)if(remover.has(HUB_M[i]?.[0]))HUB_M.splice(i,1);
+   if(!HUB_M.some(a=>a[0]==='mercado:ext')){
+    const idxFl=HUB_M.findIndex(a=>a[0]==='mercado:fl');
+    HUB_M.splice(idxFl<0?HUB_M.length:idxFl+1,0,['mercado:ext','Extremos']);
+   }
+  }
+ }catch(_){}
+ // v1329: Radar de Extremos Históricos em Mercado › Extremos
+ try{
+  if(typeof vMercado==='function'){
+   const prevMkt=vMercado;
+   vMercado=function(){
+    if(typeof MKT!=='undefined'&&MKT.tab==='ext'){
+     const saved=MKT.tab;MKT.tab='fl';
+     let base='';try{base=prevMkt.apply(this,arguments);}finally{MKT.tab=saved;}
+     const seg=/<div class="mk-seg"[^>]*>[\s\S]*?<\/div>/.exec(base);
+     const nav=seg?base.slice(0,seg.index+seg[0].length):'<h1>Mercado</h1>';
+     return nav+(window.DiarioExtremos?.view?.()||'<div class="card"><p class="mut">Carregando Radar de Extremos…</p></div>');
+    }
+    return prevMkt.apply(this,arguments);
+   };
   }
  }catch(_){}
 })();

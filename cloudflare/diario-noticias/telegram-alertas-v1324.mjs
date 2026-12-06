@@ -260,5 +260,26 @@ export async function cronAlertasTelegramV1324(ms, env, buscar = fetch, buscarLo
     }
   }
 
+  // 4) Radar de Extremos Históricos (percentil >= 95%, checado a cada 60 min com dedup de 7 dias por índice)
+  if (m % 60 === 0 && m >= 480 && m <= 1260) {
+    const ext = await lerJsonLocal(buscarLocal, '/v1/extremos');
+    for (const idx of lista(ext?.indices)) {
+      if ((Number(idx?.percentil) || 0) < 95) continue;
+      const k = `${KV_PREF}extremo:${idx.id}`;
+      if (await env.NEWS_CACHE.get(k)) continue;
+      const corpo = [
+        `🔥 <b>EXTREMO HISTÓRICO · ${esc(idx.titulo)}</b>`,
+        `• Leitura: <b>${esc(idx.valor)}${esc(idx.unidade || '')}</b> · Status: <b>${esc(idx.status?.rot || 'EXTREMO')}</b> (percentil ${esc(idx.percentil)}%)`,
+        '',
+        ...lista(idx.texto).map((p) => esc(p)),
+      ].join('\n');
+      const r = await tgSend(env, corpo, buscar);
+      if (r.ok) {
+        await env.NEWS_CACHE.put(k, '1', { expirationTtl: 7 * 86400 });
+        enviados.push('extremo:' + idx.id);
+      }
+    }
+  }
+
   return { ok: true, enviados };
 }

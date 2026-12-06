@@ -1,5 +1,5 @@
 {
-  "version": 1328,
+  "version": 1329,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -65,6 +65,7 @@
     "screeners-grafico.js": "src/analysis/screeners-grafico.js",
     "screeners-top10.js": "src/analysis/screeners-top10.js",
     "tape-live.js": "src/market/tape-live.js",
+    "extremos-ui-v1329.js": "src/market/extremos-ui-v1329.js",
     "institutional-v781.js": "src/analysis/institutional-v781.js",
     "xbrl-periodos.js": "src/analysis/xbrl-periodos.js",
     "feed-contract-v787.js": "src/analysis/feed-contract-v787.js",

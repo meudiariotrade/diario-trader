@@ -149,6 +149,19 @@ function textoFallback(tipo, p) {
     L.push('', '<i>Fechamento do Diário · Diário de Trader</i>');
     return L.join('\n');
   }
+  if (tipo === 'extremo_historico') {
+    const linhas = [
+      `🔥 <b>${escHtml(p.titulo || 'Radar de Extremos Históricos')}</b>`,
+      `• Leitura atual: <b>${escHtml(p.valor)}${escHtml(p.unidade || '')}</b> · Status: <b>${escHtml(p.status || '')}</b>${p.percentil != null ? ` (percentil ${escHtml(p.percentil)}%)` : ''}`,
+      p.precoTxt ? `• Referência: <code>${escHtml(p.precoTxt)}</code>` : '',
+      '',
+    ];
+    for (const par of (Array.isArray(p.texto) ? p.texto : [])) {
+      linhas.push(escHtml(par), '');
+    }
+    linhas.push('<i>Radar de Extremos Históricos · Diário de Trader</i>');
+    return linhas.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n');
+  }
   const dtEnt = fmtDataBr(p.criadaEm || p.data);
   const cur = p.market === 'US' || p.market === 'CRYPTO' ? 'US$' : 'R$';
   const tec = p.tecnico || {};
@@ -257,7 +270,7 @@ function textoFallback(tipo, p) {
 /** v1292: escolhe o motor pela categoria (swing/observação → técnico; opções → derivativos) e monta
  * o JSON isolado do motor. Rebalanceamento continua 100% determinístico. */
 export function prepararNotaTelegram(tipo, payload) {
-  if (['rebalanceamento', 'boletim_carteira', 'proximidade', 'fechamento_daytrade'].includes(tipo)) return null;
+  if (['rebalanceamento', 'boletim_carteira', 'proximidade', 'fechamento_daytrade', 'extremo_historico'].includes(tipo)) return null;
   const motor = motorDaCategoria(tipo === 'observacao' ? 'observacao' : payload?.categoria);
   if (!motor) return null;
   const ctx = payload?.motorCtx && typeof payload.motorCtx === 'object' ? payload.motorCtx : {};
@@ -269,7 +282,7 @@ export function prepararNotaTelegram(tipo, payload) {
 async function redigirNotaIA(env, tipo, payload, prep) {
   // Rebalanceamento e boletins operacionais usam SEMPRE texto determinístico (0% de alucinação)
   if (tipo === 'rebalanceamento') return textoRebalanceamentoDeterministico(payload);
-  if (['boletim_carteira', 'proximidade', 'fechamento_daytrade'].includes(tipo)) return textoFallback(tipo, payload);
+  if (['boletim_carteira', 'proximidade', 'fechamento_daytrade', 'extremo_historico'].includes(tipo)) return textoFallback(tipo, payload);
   if (!prep || !env.AI || typeof env.AI.run !== 'function') return null;
 
   const pedido = [
@@ -454,7 +467,7 @@ export async function telegramRotaV1263(req, env, E) {
       return E({ ok: true, msgId, id }, req, env, 200, 'no-store');
     }
 
-    const tipo = ['entrada', 'saida', 'rebalanceamento', 'observacao', 'boletim_carteira', 'proximidade', 'fechamento_daytrade'].includes(body?.tipo) ? body.tipo : 'entrada';
+    const tipo = ['entrada', 'saida', 'rebalanceamento', 'observacao', 'boletim_carteira', 'proximidade', 'fechamento_daytrade', 'extremo_historico'].includes(body?.tipo) ? body.tipo : 'entrada';
     const payload = body?.payload && typeof body.payload === 'object' ? body.payload : {};
     const html = await montarNotaTelegram(env, tipo, payload);
 

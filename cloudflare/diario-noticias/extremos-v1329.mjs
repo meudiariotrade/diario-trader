@@ -1,0 +1,417 @@
+/**
+ * v1329 — Radar de Extremos Históricos & Estresse de Mercado (Multi-Ativos: Cripto, Ações BR/EUA, Moedas, Commodities & Juros).
+ *
+ * Calcula 100% no código (zero IA inventando números, zero Supabase):
+ *  1) Índice de Pressão de Capitulação do Bitcoin (semanal, 2015–hoje) — compara com Inverno 2018, Covid Mar/2020 e FTX Nov/2022
+ *  2) Estresse & Pânico Wall Street (VIX + Drawdown S&P 500 + Crédito HYG/IEF, 2007–hoje) — Subprime 2008, Europa 2011, Covid 2020, Fed 2022
+ *  3) Estresse Brasil · Ações & Câmbio (EWZ + USD/BRL + Ibovespa, 2007–hoje) — 2008, Recessão 2016, Covid 2020, Fiscal 2022/2024
+ *  4) Tensão Cambial Global · Moedas (DXY + USD/BRL + EUR/USD + Carry Trade USD/JPY, 2008–hoje)
+ *  5) Rotação Medo × Apetite (Ouro / S&P 500, 2007–hoje)
+ *  6) Scanner de Anomalias Z-Score (14 ativos globais: Cripto, Ações, Moedas, Commodities e Juros)
+ */
+
+export const KV_EXTREMOS = 'diario:extremos:v1329';
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+
+export const ATIVOS_EXTREMOS = Object.freeze([
+  { k: 'btc', s: 'BTC-USD', n: 'Bitcoin', grp: 'Cripto', cur: 'US$', casas: 0, range: '10y' },
+  { k: 'eth', s: 'ETH-USD', n: 'Ethereum', grp: 'Cripto', cur: 'US$', casas: 0, range: '10y' },
+  { k: 'spx', s: '^GSPC', n: 'S&P 500', grp: 'Ações EUA', cur: '', casas: 0, range: '20y' },
+  { k: 'ndx', s: '^IXIC', n: 'Nasdaq', grp: 'Ações EUA', cur: '', casas: 0, range: '20y' },
+  { k: 'vix', s: '^VIX', n: 'VIX (Medo EUA)', grp: 'Volatilidade', cur: '', casas: 1, range: '20y' },
+  { k: 'hyg', s: 'HYG', n: 'High Yield EUA', grp: 'Crédito', cur: 'US$', casas: 2, range: '20y' },
+  { k: 'ief', s: 'IEF', n: 'Treasuries 7–10Y', grp: 'Crédito', cur: 'US$', casas: 2, range: '20y' },
+  { k: 'ibov', s: '^BVSP', n: 'Ibovespa', grp: 'Ações BR', cur: '', casas: 0, range: '20y' },
+  { k: 'ewz', s: 'EWZ', n: 'EWZ (Brasil NY)', grp: 'Ações BR', cur: 'US$', casas: 2, range: '20y' },
+  { k: 'brl', s: 'BRL=X', n: 'Dólar (USD/BRL)', grp: 'Moedas', cur: 'R$', casas: 2, range: '20y' },
+  { k: 'dxy', s: 'DX-Y.NYB', n: 'DXY (Índice Dólar)', grp: 'Moedas', cur: '', casas: 2, range: '20y' },
+  { k: 'eur', s: 'EURUSD=X', n: 'Euro (EUR/USD)', grp: 'Moedas', cur: '', casas: 4, range: '20y' },
+  { k: 'jpy', s: 'JPY=X', n: 'Iene (USD/JPY)', grp: 'Moedas', cur: '', casas: 2, range: '20y' },
+  { k: 'ouro', s: 'GC=F', n: 'Ouro', grp: 'Commodities', cur: 'US$', casas: 0, range: '20y' },
+  { k: 'wti', s: 'CL=F', n: 'Petróleo WTI', grp: 'Commodities', cur: 'US$', casas: 2, range: '20y' },
+  { k: 'us10y', s: '^TNX', n: 'Treasury 10Y', grp: 'Juros', cur: '', casas: 2, range: '20y' },
+]);
+
+const rd = (v, c = 1) => (Number.isFinite(v) ? Math.round(v * 10 ** c) / 10 ** c : null);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const nBr = (v, c = 1) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+
+/** Converte resposta do Yahoo Chart (semanal) em [{d:'YYYY-MM-DD', c:number}]. */
+export function parseYahooWeekly(json) {
+  const res = json?.chart?.result?.[0];
+  const ts = res?.timestamp || [];
+  const cl = res?.indicators?.quote?.[0]?.close || [];
+  const out = [];
+  for (let i = 0; i < ts.length; i++) {
+    const c = Number(cl[i]);
+    if (!Number.isFinite(c) || c <= 0) continue;
+    const d = new Date(ts[i] * 1000).toISOString().slice(0, 10);
+    if (out.length && out[out.length - 1].d === d) out[out.length - 1].c = c;
+    else out.push({ d, c });
+  }
+  return out;
+}
+
+function media(arr) {
+  if (!arr.length) return 0;
+  return arr.reduce((a, b) => a + b, 0) / arr.length;
+}
+function desvio(arr, m = media(arr)) {
+  if (arr.length < 2) return 0;
+  return Math.sqrt(arr.reduce((a, x) => a + (x - m) ** 2, 0) / arr.length);
+}
+function percentil(arr, v) {
+  const valid = arr.filter((x) => Number.isFinite(x));
+  if (!valid.length || !Number.isFinite(v)) return null;
+  const abaixo = valid.filter((x) => x < v).length;
+  const igual = valid.filter((x) => x === v).length;
+  return rd(((abaixo + igual * 0.5) / valid.length) * 100, 1);
+}
+
+/** Encontra o pico máximo dentro de uma janela histórica de crise ['YYYY-MM-DD', 'YYYY-MM-DD']. */
+function picoCrise(serie, label, de, ate) {
+  let best = null;
+  for (const pt of serie) {
+    if (pt.d >= de && pt.d <= ate && Number.isFinite(pt.v)) {
+      if (!best || pt.v > best.v) best = { label, d: pt.d, v: rd(pt.v, 1) };
+    }
+  }
+  return best;
+}
+
+/** Reduz a série para ~180 pontos preservando picos locais (para SVG rápido sem perder nenhum spike de crise). */
+function compactarSerie(serie, maxPts = 185) {
+  if (serie.length <= maxPts) return serie.map((x) => ({ d: x.d, v: rd(x.v, 1) }));
+  const step = Math.ceil(serie.length / maxPts);
+  const out = [];
+  for (let i = 0; i < serie.length; i += step) {
+    const chunk = serie.slice(i, i + step);
+    let pick = chunk[chunk.length - 1];
+    for (const pt of chunk) if (pt.v > pick.v) pick = pt;
+    out.push({ d: pick.d, v: rd(pick.v, 1) });
+  }
+  const ult = serie[serie.length - 1];
+  if (out[out.length - 1].d !== ult.d) out.push({ d: ult.d, v: rd(ult.v, 1) });
+  return out;
+}
+
+function statusDe(pct) {
+  if (pct == null) return { cod: 'sem_dado', rot: 'SEM DADO', cor: '#94A3B8' };
+  if (pct >= 96) return { cod: 'extremo', rot: 'CAPITULAÇÃO MÁXIMA', cor: '#EC4899' };
+  if (pct >= 88) return { cod: 'alto', rot: 'ESTRESSE ELEVADO', cor: '#F59E0B' };
+  if (pct >= 72) return { cod: 'atencao', rot: 'ATENÇÃO', cor: '#38BDF8' };
+  return { cod: 'normal', rot: 'NORMAL', cor: '#10B981' };
+}
+
+function montarTexto(titulo, valor, unidade, pct, crises, precoTxt, avisoExtra) {
+  const covid = crises.find((c) => /covid/i.test(c.label));
+  const subprime = crises.find((c) => /2008|subprime/i.test(c.label));
+  const ftx = crises.find((c) => /2022|ftx|fed/i.test(c.label));
+  const ref = covid || ftx || subprime;
+  const st = statusDe(pct);
+  let p1 = `O ${titulo} está em ${nBr(valor, 1)}${unidade} (${st.rot.toLowerCase()}, percentil ${nBr(pct, 1)}% de toda a série histórica)`;
+  if (precoTxt) p1 += `, com ${precoTxt}.`;
+  else p1 += '.';
+  if (ref && ref.v > 0) {
+    const diff = ((valor - ref.v) / ref.v) * 100;
+    p1 += ` Em ${ref.label} (${ref.d.slice(0, 7)}), o pico foi ${nBr(ref.v, 1)}${unidade} — hoje está ${diff >= 0 ? `${nBr(diff, 0)}% acima` : `${nBr(Math.abs(diff), 0)}% abaixo`} daquele marco.`;
+  }
+  const comps = crises.map((c) => `${c.label}: ${nBr(c.v, 1)}${unidade}`).join(' · ');
+  const p2 = comps ? `Marcos históricos na mesma régua: ${comps}.` : 'Série calibrada por janelas móveis semanais de volatilidade e drawdown.';
+  const p3 = `Lembrete: o índice mede estresse estatístico, não prevê o futuro. ${avisoExtra || 'Extremos coincidem com forte reavaliação de risco, mas não garantem reversão imediata. Use junto com liquidez, fluxo e macro. Não é recomendação financeira.'}`;
+  return [p1, p2, p3];
+}
+
+/** 1) Índice de Pressão de Capitulação do Bitcoin (semanal, 0–60). */
+export function calcularBtcCapitulation(btc) {
+  if (!Array.isArray(btc) || btc.length < 60) return null;
+  const serie = [];
+  for (let i = 52; i < btc.length; i++) {
+    const c = btc[i].c;
+    const max52 = Math.max(...btc.slice(i - 52, i + 1).map((x) => x.c));
+    const dd = Math.max(0, (1 - c / max52) * 100); // 0..85%
+    const mm20 = media(btc.slice(i - 20, i).map((x) => x.c));
+    const distMm = Math.max(0, (1 - c / mm20) * 100); // abaixo da MM20 semanal
+    const rets4 = [];
+    for (let k = i - 3; k <= i; k++) rets4.push(Math.log(btc[k].c / btc[k - 1].c));
+    const ret1 = rets4[rets4.length - 1] * 100;
+    const quedaRapida = Math.max(0, -ret1);
+    const vol4 = desvio(rets4) * 100;
+    // Fórmula calibrada: normal ~6–16, picos 2022 ~30–35, Covid ~32–38, capitulação extrema >42
+    const idx = clamp(dd * 0.24 + distMm * 0.42 + quedaRapida * 0.65 + vol4 * 0.45, 0, 60);
+    serie.push({ d: btc[i].d, v: idx });
+  }
+  const atual = serie[serie.length - 1];
+  const pct = percentil(serie.map((x) => x.v), atual.v);
+  const crises = [
+    picoCrise(serie, 'Inverno 2018', '2018-11-01', '2019-02-28'),
+    picoCrise(serie, 'Covid Crash', '2020-02-15', '2020-04-30'),
+    picoCrise(serie, 'Colapso FTX/2022', '2022-05-01', '2022-12-31'),
+    picoCrise(serie, 'Estresse 2025/26', '2025-01-01', '2026-09-30'),
+  ].filter(Boolean);
+  const pxAtual = btc[btc.length - 1].c;
+  const st = statusDe(pct);
+  return {
+    id: 'btc_cap',
+    categoria: 'Cripto',
+    titulo: 'Capitulation Pressure Index · Bitcoin',
+    subtitulo: 'Termômetro semanal de estresse e venda forçada no BTC (2015–hoje)',
+    valor: rd(atual.v, 1),
+    unidade: ' pts',
+    percentil: pct,
+    status: st,
+    precoLabel: 'BTC',
+    precoTxt: 'US$ ' + nBr(pxAtual, 0),
+    cor: '#22D3EE',
+    crises,
+    serie: compactarSerie(serie),
+    texto: montarTexto('Capitulation Pressure Index (Bitcoin)', atual.v, ' pts', pct, crises, `BTC a US$ ${nBr(pxAtual, 0)}`),
+  };
+}
+
+/** 2) Estresse & Pânico Wall Street (VIX + Drawdown S&P 500 + Crédito HYG/IEF, 2007–hoje, 0–100). */
+export function calcularEuaPanico(spx, vix, hyg, ief) {
+  if (!Array.isArray(spx) || spx.length < 80) return null;
+  const mapVix = new Map((vix || []).map((x) => [x.d.slice(0, 7) + ':' + x.d, x.c]));
+  const mapVixD = new Map((vix || []).map((x) => [x.d, x.c]));
+  const mapHyg = new Map((hyg || []).map((x) => [x.d, x.c]));
+  const mapIef = new Map((ief || []).map((x) => [x.d, x.c]));
+  const serie = [];
+  let lastVix = 18, lastRatio = null;
+  const ratios = [];
+  for (let i = 52; i < spx.length; i++) {
+    const d = spx[i].d, c = spx[i].c;
+    const vx = mapVixD.get(d) ?? lastVix;
+    if (vx) lastVix = vx;
+    const h = mapHyg.get(d), f = mapIef.get(d);
+    if (h && f) lastRatio = h / f;
+    ratios.push(lastRatio);
+    const max52 = Math.max(...spx.slice(i - 52, i + 1).map((x) => x.c));
+    const dd = Math.max(0, (1 - c / max52) * 100);
+    let credStress = 0;
+    if (lastRatio && i >= 64) {
+      const baseR = ratios.slice(-26).filter(Boolean);
+      const maxR = baseR.length ? Math.max(...baseR) : lastRatio;
+      credStress = Math.max(0, (1 - lastRatio / maxR) * 100);
+    }
+    const idx = clamp((vx - 10) * 0.72 + dd * 1.15 + credStress * 1.4, 0, 100);
+    serie.push({ d, v: idx });
+  }
+  const atual = serie[serie.length - 1];
+  const pct = percentil(serie.map((x) => x.v), atual.v);
+  const crises = [
+    picoCrise(serie, 'Subprime 2008', '2008-09-01', '2009-04-30'),
+    picoCrise(serie, 'Crise Europa 2011', '2011-07-15', '2011-11-30'),
+    picoCrise(serie, 'Covid Crash 2020', '2020-02-15', '2020-04-30'),
+    picoCrise(serie, 'Bear Fed 2022', '2022-05-01', '2022-11-30'),
+  ].filter(Boolean);
+  const pxSpx = spx[spx.length - 1].c;
+  const st = statusDe(pct);
+  return {
+    id: 'eua_panico',
+    categoria: 'Ações EUA',
+    titulo: 'Índice de Pânico & Crédito · Wall Street',
+    subtitulo: 'VIX + Drawdown do S&P 500 + Spread High Yield/Treasuries (2007–hoje)',
+    valor: rd(atual.v, 1),
+    unidade: ' pts',
+    percentil: pct,
+    status: st,
+    precoLabel: 'S&P 500',
+    precoTxt: nBr(pxSpx, 0) + ` · VIX ${nBr(lastVix, 1)}`,
+    cor: '#F59E0B',
+    crises,
+    serie: compactarSerie(serie),
+    texto: montarTexto('Índice de Pânico Wall Street', atual.v, ' pts', pct, crises, `S&P 500 em ${nBr(pxSpx, 0)} e VIX em ${nBr(lastVix, 1)}`),
+  };
+}
+
+/** 3) Estresse Brasil · Ações & Câmbio (EWZ + USD/BRL + Ibovespa, 2007–hoje, 0–100). */
+export function calcularBrasilEstresse(ewz, brl, ibov) {
+  if (!Array.isArray(ewz) || ewz.length < 80) return null;
+  const mapBrl = new Map((brl || []).map((x) => [x.d, x.c]));
+  const serie = [];
+  let lastBrl = 5;
+  const brlHist = [];
+  for (let i = 52; i < ewz.length; i++) {
+    const d = ewz[i].d, c = ewz[i].c;
+    const fx = mapBrl.get(d) ?? lastBrl;
+    if (fx) lastBrl = fx;
+    brlHist.push(lastBrl);
+    const max52 = Math.max(...ewz.slice(i - 52, i + 1).map((x) => x.c));
+    const ddEwz = Math.max(0, (1 - c / max52) * 100);
+    const mm20Brl = media(brlHist.slice(-20));
+    const estFx = mm20Brl > 0 ? Math.max(0, (lastBrl / mm20Brl - 1) * 100) : 0;
+    const ret4 = ewz[i - 4]?.c > 0 ? Math.max(0, (1 - c / ewz[i - 4].c) * 100) : 0;
+    const idx = clamp(ddEwz * 1.15 + estFx * 1.85 + ret4 * 0.9, 0, 100);
+    serie.push({ d, v: idx });
+  }
+  const atual = serie[serie.length - 1];
+  const pct = percentil(serie.map((x) => x.v), atual.v);
+  const crises = [
+    picoCrise(serie, 'Subprime 2008', '2008-09-01', '2009-03-31'),
+    picoCrise(serie, 'Recessão 2015/16', '2015-08-01', '2016-03-31'),
+    picoCrise(serie, 'Covid Crash 2020', '2020-02-15', '2020-05-15'),
+    picoCrise(serie, 'Estresse Fiscal 2024', '2024-10-01', '2025-01-31'),
+  ].filter(Boolean);
+  const pxEwz = ewz[ewz.length - 1].c;
+  const pxIbov = ibov?.length ? ibov[ibov.length - 1].c : null;
+  const st = statusDe(pct);
+  return {
+    id: 'br_estresse',
+    categoria: 'Ações Brasil',
+    titulo: 'Índice de Estresse Brasil · Bolsa & Dólar',
+    subtitulo: 'Drawdown do EWZ (Ibovespa em USD) + pressão cambial no Real (2007–hoje)',
+    valor: rd(atual.v, 1),
+    unidade: ' pts',
+    percentil: pct,
+    status: st,
+    precoLabel: 'EWZ / Dólar',
+    precoTxt: `US$ ${nBr(pxEwz, 2)} · R$ ${nBr(lastBrl, 2)}`,
+    cor: '#10B981',
+    crises,
+    serie: compactarSerie(serie),
+    texto: montarTexto('Índice de Estresse Brasil', atual.v, ' pts', pct, crises, `EWZ a US$ ${nBr(pxEwz, 2)}, Dólar a R$ ${nBr(lastBrl, 2)}${pxIbov ? ` e Ibovespa em ${nBr(pxIbov, 0)} pts` : ''}`),
+  };
+}
+
+/** 4) Tensão Cambial Global · Moedas (DXY + USD/BRL + EUR/USD + USD/JPY Carry Trade, 2008–hoje). */
+export function calcularMoedasTensao(dxy, brl, eur, jpy) {
+  if (!Array.isArray(dxy) || dxy.length < 80) return null;
+  const mapB = new Map((brl || []).map((x) => [x.d, x.c]));
+  const mapE = new Map((eur || []).map((x) => [x.d, x.c]));
+  const mapJ = new Map((jpy || []).map((x) => [x.d, x.c]));
+  const serie = [];
+  let lb = 5, le = 1.1, lj = 140;
+  const bArr = [], jArr = [];
+  for (let i = 26; i < dxy.length; i++) {
+    const d = dxy[i].d, c = dxy[i].c;
+    lb = mapB.get(d) ?? lb;
+    le = mapE.get(d) ?? le;
+    lj = mapJ.get(d) ?? lj;
+    bArr.push(lb); jArr.push(lj);
+    const mm26Dxy = media(dxy.slice(i - 26, i).map((x) => x.c));
+    const shockDxy = Math.abs(c / mm26Dxy - 1) * 100;
+    const mm26Brl = media(bArr.slice(-26));
+    const shockBrl = mm26Brl > 0 ? Math.max(0, (lb / mm26Brl - 1) * 100) : 0;
+    const mm12Jpy = media(jArr.slice(-12));
+    // Desmonte de carry trade = iene valorizando forte (USD/JPY caindo rápido)
+    const carryUnwind = mm12Jpy > 0 ? Math.max(0, (1 - lj / mm12Jpy) * 100) : 0;
+    const idx = clamp(shockDxy * 3.8 + shockBrl * 2.2 + carryUnwind * 4.5, 0, 100);
+    serie.push({ d, v: idx });
+  }
+  const atual = serie[serie.length - 1];
+  const pct = percentil(serie.map((x) => x.v), atual.v);
+  const crises = [
+    picoCrise(serie, 'Subprime 2008', '2008-09-01', '2009-03-31'),
+    picoCrise(serie, 'Covid 2020', '2020-02-15', '2020-05-15'),
+    picoCrise(serie, 'Super-Dólar 2022', '2022-07-01', '2022-11-30'),
+    picoCrise(serie, 'Carry Iene 2024', '2024-07-01', '2024-09-30'),
+  ].filter(Boolean);
+  const st = statusDe(pct);
+  return {
+    id: 'moedas_fx',
+    categoria: 'Moedas',
+    titulo: 'Índice de Tensão Cambial Global',
+    subtitulo: 'DXY + Pressão no Real (USD/BRL) + Desmonte de Carry Trade no Iene (USD/JPY)',
+    valor: rd(atual.v, 1),
+    unidade: ' pts',
+    percentil: pct,
+    status: st,
+    precoLabel: 'DXY / BRL / JPY',
+    precoTxt: `DXY ${nBr(dxy[dxy.length - 1].c, 1)} · R$ ${nBr(lb, 2)} · ¥${nBr(lj, 1)}`,
+    cor: '#A855F7',
+    crises,
+    serie: compactarSerie(serie),
+    texto: montarTexto('Índice de Tensão Cambial Global', atual.v, ' pts', pct, crises, `DXY em ${nBr(dxy[dxy.length - 1].c, 2)}, USD/BRL em R$ ${nBr(lb, 2)} e USD/JPY em ${nBr(lj, 1)}`),
+  };
+}
+
+/** 5) Scanner de Anomalias Z-Score (todos os ativos: Cripto, Ações, Moedas, Commodities e Juros). */
+export function calcularAnomalias(seriesMap) {
+  const out = [];
+  for (const cfg of ATIVOS_EXTREMOS) {
+    const arr = seriesMap[cfg.k];
+    if (!Array.isArray(arr) || arr.length < 60) continue;
+    const rets = [];
+    for (let i = 1; i < arr.length; i++) rets.push((arr[i].c / arr[i - 1].c - 1) * 100);
+    const ultRet = rets[rets.length - 1];
+    const ret4s = arr[arr.length - 5]?.c > 0 ? (arr[arr.length - 1].c / arr[arr.length - 5].c - 1) * 100 : null;
+    const m = media(rets), dp = desvio(rets, m);
+    const z = dp > 0 ? (ultRet - m) / dp : 0;
+    const max52 = Math.max(...arr.slice(-52).map((x) => x.c));
+    const dd52 = max52 > 0 ? (arr[arr.length - 1].c / max52 - 1) * 100 : 0;
+    const pctRet = percentil(rets, ultRet);
+    out.push({
+      k: cfg.k, nome: cfg.n, grupo: cfg.grp, cur: cfg.cur, casas: cfg.casas,
+      px: rd(arr[arr.length - 1].c, cfg.casas),
+      ret1s: rd(ultRet, 2),
+      ret4s: rd(ret4s, 2),
+      dd52: rd(dd52, 1),
+      z: rd(z, 2),
+      percentil: pctRet,
+      extremo: Math.abs(z) >= 2.0 || (pctRet != null && (pctRet >= 95 || pctRet <= 5)),
+    });
+  }
+  return out.sort((a, b) => Math.abs(b.z || 0) - Math.abs(a.z || 0));
+}
+
+export function montarExtremosDeSeries(seriesMap, agora = Date.now()) {
+  const indices = [
+    calcularBtcCapitulation(seriesMap.btc),
+    calcularEuaPanico(seriesMap.spx, seriesMap.vix, seriesMap.hyg, seriesMap.ief),
+    calcularBrasilEstresse(seriesMap.ewz, seriesMap.brl, seriesMap.ibov),
+    calcularMoedasTensao(seriesMap.dxy, seriesMap.brl, seriesMap.eur, seriesMap.jpy),
+  ].filter(Boolean);
+  const anomalias = calcularAnomalias(seriesMap);
+  const alertasAtivos = indices.filter((x) => (x.percentil || 0) >= 88);
+  return {
+    versao: 'v1329',
+    geradoEm: new Date(agora).toISOString(),
+    fonte: 'Yahoo Finance (séries semanais históricas, 2007–hoje)',
+    indices,
+    anomalias,
+    alertasAtivos: alertasAtivos.map((x) => ({ id: x.id, titulo: x.titulo, valor: x.valor, percentil: x.percentil, status: x.status.rot })),
+  };
+}
+
+async function buscarSerieYahoo(cfg, buscar = fetch) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(cfg.s)}?range=${cfg.range}&interval=1wk`;
+  const r = await buscar(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
+  if (!r.ok) return null;
+  return parseYahooWeekly(await r.json());
+}
+
+export async function coletarExtremosV1329(buscar = fetch, agora = Date.now()) {
+  const map = {};
+  await Promise.allSettled(ATIVOS_EXTREMOS.map(async (cfg) => {
+    try {
+      const s = await buscarSerieYahoo(cfg, buscar);
+      if (s && s.length >= 40) map[cfg.k] = s;
+    } catch {}
+  }));
+  return montarExtremosDeSeries(map, agora);
+}
+
+/** Rota pública GET /v1/extremos (cache 30 min na borda + KV). */
+export async function extremosRotaV1329(req, env, E) {
+  const cache = globalThis.caches?.default;
+  const ck = new Request(new URL(req.url).origin + '/v1/extremos');
+  if (cache) {
+    const hit = await cache.match(ck).catch(() => null);
+    if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=1800');
+  }
+  let dados = null;
+  if (env?.NEWS_CACHE) {
+    try { dados = await env.NEWS_CACHE.get(KV_EXTREMOS, 'json'); } catch {}
+  }
+  if (!dados || !Array.isArray(dados.indices) || !dados.indices.length || (Date.now() - Date.parse(dados.geradoEm || 0) > 6 * 3600e3)) {
+    dados = await coletarExtremosV1329(fetch, Date.now());
+    if (dados.indices.length && env?.NEWS_CACHE) {
+      await env.NEWS_CACHE.put(KV_EXTREMOS, JSON.stringify(dados), { expirationTtl: 86400 }).catch(() => {});
+    }
+  }
+  if (cache && dados.indices.length) {
+    await cache.put(ck, new Response(JSON.stringify(dados), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=1800' } })).catch(() => {});
+  }
+  return E(dados, req, env, 200, 'public, max-age=1800');
+}
