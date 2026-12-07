@@ -1,24 +1,31 @@
 #!/usr/bin/env node
-/* v1379 — Coleta oficial do Monitor do Arcabouço Fiscal (Promessa vs. Realidade)
- * Fontes 100% públicas e gratuitas (Zero Supabase, zero dependência npm):
- * 1) Tesouro Transparente (CKAN API → Resultado do Tesouro Nacional · Tabela 1.1-A Valores Constantes IPCA)
- *    - Despesa Total do Governo Central: crescimento real anual (1998–atual) + média móvel 4 anos
- *    - Receita Líquida YTD real + Resultado Primário acumulado 12m (R$ bi)
- * 2) Banco Central do Brasil (API Olinda · Boletim Focus · ExpectativasMercadoAnuais)
- *    - Resultado primário (% PIB), Dívida bruta do governo geral (% PIB) e IPCA (% a.a.) para ano atual + 2 anos
+/* v1382 — Coleta oficial do Monitor do Arcabouço Fiscal (Promessa vs. Realidade vs. Expectativa)
+ * Metodologia contábil e econômica rigorosa (Zero Supabase, zero dependência npm):
+ * 1) Tesouro Nacional (CKAN API → RTN Tabela 1.1-A Valores Constantes IPCA):
+ *    - Separa Despesa Primária Total (4. DESPESA TOTAL) da Despesa Sujeita ao Limite (proxy LC 200/2023 Art. 3º § 2º,
+ *      excluindo Créditos Extraordinários, FUNDEB, FCDF, Lei Kandir e Financiamento Eleitoral).
+ *    - Média móvel de 4 anos calculada ESTRITAMENTE sobre anos completos (exclui ano parcial em curso).
+ *    - Ano parcial (Jan–Out/2026) comparado em base equivalente (Jan–Out/2026 vs. Jan–Out/2025, IPCA) e sinalizado.
+ * 2) Banco Central (API SGS — Estatísticas Fiscais / IBGE):
+ *    - Dívida Bruta do Governo Geral observada (SGS 13762) e IPCA 12m observado (SGS 13522).
+ * 3) Banco Central (API Olinda — Boletim Focus):
+ *    - Expectativas de Resultado Primário (% PIB), Dívida Bruta (% PIB) e IPCA (% a.a.), claramente separadas de dados realizados.
+ * 4) Nova Regra Fiscal — Proposta 2027 (Ministério da Fazenda, 07/12/2026 — 2ª etapa do Plano do Equilíbrio das Contas):
+ *    - Monitorada em bloco separado da LC 200/2023 vigente, sem contabilizar R$ 160 bi como economia realizada.
  * Saída: dados-publicos/arcabouco-fiscal.json */
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
 const OUT = path.resolve('dados-publicos/arcabouco-fiscal.json');
+const MACRO_FISCAL_LOCAL = path.resolve('dados-publicos/macro-fiscal.json');
 const MESES_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
-/* Metas oficiais (LC 200/2023 · LDO/PLDO · CMN) */
-const METAS = {
+/* Parâmetros legais vigentes (LC 200/2023 · LDO · CMN) — separados da Proposta PEC 2027 */
+const METAS_VIGENTES = {
+  norma: 'LC 200/2023 (Arcabouço Fiscal vigente)',
   despesa_teto_arcabouco: 2.5,
   despesa_piso_arcabouco: 0.6,
-  despesa_promessa_2027: 1.5,
   primario_pib: {
     2026: { meta: 0.25, piso: 0.0, teto: 0.5 },
     2027: { meta: 0.5, piso: 0.25, teto: 0.75 },
@@ -26,6 +33,46 @@ const METAS = {
   },
   ipca_meta: 3.0,
   ipca_teto: 4.5,
+};
+
+/* Segunda etapa do Plano do Equilíbrio das Contas — Ministério da Fazenda, publicação oficial de 07/12/2026 */
+const PROPOSTA_2027 = {
+  titulo: 'Nova Regra Fiscal — Proposta 2027',
+  subtitulo: '2ª etapa do Plano do Equilíbrio das Contas · PEC em tramitação (não substitui a LC 200/2023)',
+  fonte: 'Ministério da Fazenda (publicação oficial de 07/12/2026)',
+  data_anuncio: '2026-12-07',
+  status_legislativo: 'PROPOSTA EM TRAMITAÇÃO',
+  substitui_lc200: false,
+  gatilho_despesa_real: 1.8,
+  impacto_estimado_bi: 160,
+  economia_realizada_bi: 0,
+  efeito_divida_projetado: 'Estabilização condicionada à aprovação integral da PEC e regulamentação',
+  medidas: [
+    {
+      id: 'gatilho_18',
+      nome: 'Gatilho despesa global < 1,8% real/ano',
+      detalhe: 'Condicionado ao aumento da dívida pública (não substitui teto de 2,5% da LC 200/2023)',
+      status: 'PROPOSTA (PEC)',
+    },
+    {
+      id: 'emendas_30',
+      nome: 'Redução de 30% em emendas parlamentares',
+      detalhe: 'Contingenciamento/redução estrutural sujeita à aprovação no Congresso',
+      status: 'PROPOSTA (PEC)',
+    },
+    {
+      id: 'custeio_30',
+      nome: 'Redução de 30% no custeio administrativo',
+      detalhe: 'Exceto despesas de Saúde e Educação',
+      status: 'PROPOSTA (PEC)',
+    },
+    {
+      id: 'fundos_30',
+      nome: 'Redução de 30% nos Fundos Eleitoral e Partidário',
+      detalhe: 'Alteração constitucional/legal pendente de votação',
+      status: 'PROPOSTA (PEC)',
+    },
+  ],
 };
 
 function decodeXml(str) {
@@ -39,7 +86,6 @@ function decodeXml(str) {
     .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 }
 
-/* Leitor ZIP mínimo (Central Directory + deflate) para ler XLSX sem dependências externas */
 function lerZipEntries(buf) {
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
@@ -148,9 +194,56 @@ function parseSheetRows(xml, ss) {
   return rows;
 }
 
+function buildSerieAnual(byYr, anos, ultimoAno) {
+  const totaisCompletos = new Map();
+  for (const ano of anos) {
+    const arr = byYr.get(ano) || [];
+    if (arr.length === 12) totaisCompletos.set(ano, arr.reduce((s, x) => s + x.val, 0));
+  }
+  const serie = [];
+  for (const ano of anos) {
+    if (ano < 1998) continue;
+    const arr = byYr.get(ano) || [];
+    let cresc = null;
+    let parcial = false;
+    const meses = arr.length;
+    if (arr.length === 12 && totaisCompletos.has(ano - 1) && totaisCompletos.get(ano - 1) > 0) {
+      cresc = ((totaisCompletos.get(ano) / totaisCompletos.get(ano - 1)) - 1) * 100;
+    } else if (ano === ultimoAno && arr.length > 0 && byYr.has(ano - 1)) {
+      const mos = new Set(arr.map((x) => x.mes));
+      const curSum = arr.reduce((s, x) => s + x.val, 0);
+      const prevArr = (byYr.get(ano - 1) || []).filter((x) => mos.has(x.mes));
+      const prevSum = prevArr.reduce((s, x) => s + x.val, 0);
+      if (prevArr.length === arr.length && prevSum > 0) {
+        cresc = ((curSum / prevSum) - 1) * 100;
+        parcial = arr.length < 12;
+      }
+    }
+    if (cresc != null && Number.isFinite(cresc)) {
+      serie.push({ ano, cresc_real: +cresc.toFixed(2), parcial, meses });
+    }
+  }
+  /* Média móvel de 4 anos ESTRITAMENTE sobre anos completos (nunca mistura ano parcial) */
+  const completos = serie.filter((x) => !x.parcial);
+  for (let i = 0; i < serie.length; i++) {
+    if (serie[i].parcial) {
+      serie[i].mm4 = null;
+      continue;
+    }
+    const idxComp = completos.findIndex((c) => c.ano === serie[i].ano);
+    if (idxComp >= 3) {
+      const win = completos.slice(idxComp - 3, idxComp + 1);
+      serie[i].mm4 = +(win.reduce((s, x) => s + x.cresc_real, 0) / 4).toFixed(2);
+    } else {
+      serie[i].mm4 = null;
+    }
+  }
+  return serie;
+}
+
 async function coletarRTN() {
   const pkgRes = await fetch('https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show?id=resultado-do-tesouro-nacional', {
-    headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1379' },
+    headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1382' },
     signal: AbortSignal.timeout(20000),
   });
   if (!pkgRes.ok) throw new Error(`CKAN Tesouro HTTP ${pkgRes.status}`);
@@ -161,7 +254,7 @@ async function coletarRTN() {
   if (!recurso?.url) throw new Error('Recurso XLSX da Série Histórica RTN não encontrado no CKAN');
 
   const xRes = await fetch(recurso.url, {
-    headers: { 'User-Agent': 'DiarioTrader/1379' },
+    headers: { 'User-Agent': 'DiarioTrader/1382' },
     signal: AbortSignal.timeout(30000),
   });
   if (!xRes.ok) throw new Error(`Download RTN XLSX HTTP ${xRes.status}`);
@@ -174,9 +267,16 @@ async function coletarRTN() {
 
   let subtitulo = '';
   const dates = new Map();
-  let despCells = null;
-  let recLiqCells = null;
-  let primCells = null;
+  const capturas = {
+    total: null,
+    recLiq: null,
+    prim: null,
+    credExtra: null, // 4.3.07 Créditos Extraordinários (Art. 3º § 2º II LC 200/2023)
+    fundeb: null,    // 4.3.10 FUNDEB (Art. 3º § 2º III LC 200/2023)
+    fcdf: null,      // 4.3.11 Fundo Constitucional DF (Art. 3º § 2º I LC 200/2023)
+    kandir: null,    // 4.3.13 Lei Kandir / LC 176/2020 (Transferências constitucionais excluídas)
+    eleitoral: null, // 4.3.19 Financiamento de Campanha Eleitoral (Art. 3º § 2º IV LC 200/2023)
+  };
 
   for (const { rnum, cells } of rows) {
     const a = String(cells.get(1) || '').trim();
@@ -190,17 +290,21 @@ async function coletarRTN() {
       }
     }
     const up = a.toUpperCase();
-    if (!despCells && up.startsWith('4. DESPESA TOTAL')) despCells = cells;
-    if (!recLiqCells && up.startsWith('3. RECEITA L')) recLiqCells = cells;
-    if (!primCells && up.startsWith('5. RESULTADO PRIM')) primCells = cells;
+    if (!capturas.total && up.startsWith('4. DESPESA TOTAL')) capturas.total = cells;
+    if (!capturas.recLiq && up.startsWith('3. RECEITA L')) capturas.recLiq = cells;
+    if (!capturas.prim && up.startsWith('5. RESULTADO PRIM')) capturas.prim = cells;
+    if (!capturas.credExtra && up.startsWith('4.3.07')) capturas.credExtra = cells;
+    if (!capturas.fundeb && up.startsWith('4.3.10')) capturas.fundeb = cells;
+    if (!capturas.fcdf && up.startsWith('4.3.11')) capturas.fcdf = cells;
+    if (!capturas.kandir && up.startsWith('4.3.13')) capturas.kandir = cells;
+    if (!capturas.eleitoral && up.startsWith('4.3.19')) capturas.eleitoral = cells;
   }
-  if (!despCells || !dates.size) throw new Error('Linhas de Despesa Total ou datas não encontradas na aba 1.1-A');
+  if (!capturas.total || !dates.size) throw new Error('Linhas de Despesa Total ou datas não encontradas na aba 1.1-A');
 
-  const agruparPorAno = (cells) => {
+  const agrupar = (cells) => {
     const byYr = new Map();
     for (const [ci, ym] of dates.entries()) {
-      const raw = cells?.get(ci);
-      const v = Number(raw);
+      const v = Number(cells?.get(ci));
       if (!Number.isFinite(v)) continue;
       if (!byYr.has(ym.ano)) byYr.set(ym.ano, []);
       byYr.get(ym.ano).push({ mes: ym.mes, val: v });
@@ -209,53 +313,52 @@ async function coletarRTN() {
     return byYr;
   };
 
-  const despByYr = agruparPorAno(despCells);
-  const recByYr = recLiqCells ? agruparPorAno(recLiqCells) : new Map();
-  const primByYr = primCells ? agruparPorAno(primCells) : new Map();
+  const totalByYr = agrupar(capturas.total);
+  const recByYr = capturas.recLiq ? agrupar(capturas.recLiq) : new Map();
+  const primByYr = capturas.prim ? agrupar(capturas.prim) : new Map();
+  const exList = [capturas.credExtra, capturas.fundeb, capturas.fcdf, capturas.kandir, capturas.eleitoral].filter(Boolean).map(agrupar);
 
-  const anos = [...despByYr.keys()].sort((a, b) => a - b);
+  /* Série separada: Despesa Primária Sujeita ao Limite (proxy LC 200/2023 Art. 3º § 2º na base caixa IPCA do RTN) */
+  const sujeitaByYr = new Map();
+  for (const [ano, arr] of totalByYr.entries()) {
+    const netArr = arr.map(({ mes, val }) => {
+      let exSum = 0;
+      for (const exMap of exList) {
+        const hit = (exMap.get(ano) || []).find((x) => x.mes === mes);
+        if (hit && Number.isFinite(hit.val)) exSum += hit.val;
+      }
+      return { mes, val: val - exSum };
+    });
+    sujeitaByYr.set(ano, netArr);
+  }
+
+  const anos = [...totalByYr.keys()].sort((a, b) => a - b);
   const ultimoAno = anos[anos.length - 1];
-  const ultMeses = despByYr.get(ultimoAno) || [];
+  const ultMeses = totalByYr.get(ultimoAno) || [];
   const ultimoMes = ultMeses[ultMeses.length - 1]?.mes || 12;
   const refIso = `${ultimoAno}-${String(ultimoMes).padStart(2, '0')}`;
   const refLabel = `${MESES_PT[ultimoMes - 1]}/${ultimoAno}`;
 
-  const totaisAnuais = new Map();
-  for (const ano of anos) {
-    const arr = despByYr.get(ano) || [];
-    if (arr.length === 12) totaisAnuais.set(ano, arr.reduce((s, x) => s + x.val, 0));
-  }
+  const serieTotal = buildSerieAnual(totalByYr, anos, ultimoAno);
+  const serieSujeita = buildSerieAnual(sujeitaByYr, anos, ultimoAno);
 
-  const serieDespesa = [];
-  for (const ano of anos) {
-    if (ano < 1998) continue;
-    const arr = despByYr.get(ano) || [];
-    let cresc = null;
-    let parcial = false;
-    let meses = arr.length;
-    if (arr.length === 12 && totaisAnuais.has(ano - 1)) {
-      cresc = ((totaisAnuais.get(ano) / totaisAnuais.get(ano - 1)) - 1) * 100;
-    } else if (ano === ultimoAno && arr.length > 0 && despByYr.has(ano - 1)) {
-      const mos = new Set(arr.map((x) => x.mes));
-      const curSum = arr.reduce((s, x) => s + x.val, 0);
-      const prevArr = (despByYr.get(ano - 1) || []).filter((x) => mos.has(x.mes));
-      const prevSum = prevArr.reduce((s, x) => s + x.val, 0);
-      if (prevArr.length === arr.length && prevSum > 0) {
-        cresc = ((curSum / prevSum) - 1) * 100;
-        parcial = arr.length < 12;
-      }
-    }
-    if (cresc != null && Number.isFinite(cresc)) {
-      serieDespesa.push({ ano, cresc_real: +cresc.toFixed(2), parcial, meses });
-    }
-  }
+  /* Mescla em despesa_real_anual mantendo compatibilidade + série separada sujeita_lc200 */
+  const sujPorAno = new Map(serieSujeita.map((x) => [x.ano, x]));
+  const despesaRealAnual = serieTotal.map((x) => {
+    const s = sujPorAno.get(x.ano);
+    return {
+      ano: x.ano,
+      cresc_real: x.cresc_real,
+      mm4: x.mm4, // apenas anos completos (null em ano parcial)
+      sujeita_cresc_real: s?.cresc_real ?? null,
+      sujeita_mm4: s?.mm4 ?? null,
+      parcial: x.parcial,
+      meses: x.meses,
+    };
+  });
 
-  /* Média móvel de 4 anos (crescimento real anual) */
-  for (let i = 0; i < serieDespesa.length; i++) {
-    const win = serieDespesa.slice(Math.max(0, i - 3), i + 1);
-    const mm4 = win.reduce((s, x) => s + x.cresc_real, 0) / win.length;
-    serieDespesa[i].mm4 = +mm4.toFixed(2);
-  }
+  const ultComp = [...despesaRealAnual].reverse().find((x) => !x.parcial) || null;
+  const ultPonto = despesaRealAnual[despesaRealAnual.length - 1] || null;
 
   /* Receita Líquida YTD real */
   let receitaYtdReal = null;
@@ -281,9 +384,53 @@ async function coletarRTN() {
     rtn_label: refLabel,
     rtn_subtitulo: subtitulo,
     rtn_recurso_url: recurso.url,
-    despesa_real_anual: serieDespesa,
+    metodologia_despesa: 'Tabela 1.1-A do RTN (valores constantes pelo IPCA). Despesa Sujeita ao Limite exclui exceções expressas da LC 200/2023 Art. 3º § 2º (Créditos Extraordinários, FUNDEB, FCDF, Lei Kandir e Financiamento Eleitoral). MM4 usa exclusivamente 4 anos completos.',
+    ultimo_ano_completo: ultComp?.ano ?? null,
+    mm4_completos_total: ultComp?.mm4 ?? null,
+    mm4_completos_sujeita: ultComp?.sujeita_mm4 ?? null,
+    mm4_janela_completa: ultComp ? `${ultComp.ano - 3}–${ultComp.ano}` : null,
+    parcial_atual: ultPonto?.parcial ? {
+      ano: ultPonto.ano,
+      meses: ultPonto.meses,
+      periodo: `Jan–${MESES_PT[ultimoMes - 1]}/${ultPonto.ano}`,
+      despesa_total_real: ultPonto.cresc_real,
+      despesa_sujeita_real: ultPonto.sujeita_cresc_real,
+    } : null,
+    despesa_real_anual: despesaRealAnual,
     receita_liquida_ytd_real: receitaYtdReal,
     primario_12m_bi: prim12mBi,
+  };
+}
+
+async function bcbSgsUltimo(serie) {
+  try {
+    const r = await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie}/dados/ultimos/2?formato=json`, {
+      headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1382' },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!r.ok) return null;
+    const arr = await r.json();
+    const ult = Array.isArray(arr) && arr.length ? arr[arr.length - 1] : null;
+    const v = ult ? Number(String(ult.valor || '').replace(',', '.')) : NaN;
+    if (!Number.isFinite(v)) return null;
+    return { valor: +v.toFixed(2), data: String(ult.data || '') };
+  } catch {
+    return null;
+  }
+}
+
+async function coletarRealidadeBCB() {
+  const local = fs.existsSync(MACRO_FISCAL_LOCAL) ? JSON.parse(fs.readFileSync(MACRO_FISCAL_LOCAL, 'utf8')) : null;
+  const [divSgs, ipcaSgs] = await Promise.all([bcbSgsUltimo(13762), bcbSgsUltimo(13522)]);
+  const fmtMes = (brDate) => {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(brDate || ''));
+    return m ? `${MESES_PT[Number(m[2]) - 1]}/${m[3]}` : String(brDate || '');
+  };
+  const div = divSgs || (local?.brasil?.divida_bruta_pib?.valor != null ? { valor: Number(local.brasil.divida_bruta_pib.valor), data: local.brasil.divida_bruta_pib.data } : null);
+  const ipca = ipcaSgs || (local?.brasil?.ipca_12m?.valor != null ? { valor: Number(local.brasil.ipca_12m.valor), data: local.brasil.ipca_12m.data } : null);
+  return {
+    divida_bruta_pib: div ? { valor: +div.valor.toFixed(2), data: div.data, periodo: fmtMes(div.data), fonte: 'BCB · SGS 13762' } : null,
+    ipca_12m: ipca ? { valor: +ipca.valor.toFixed(2), data: ipca.data, periodo: fmtMes(ipca.data), fonte: 'IBGE / BCB · SGS 13522' } : null,
   };
 }
 
@@ -303,7 +450,7 @@ async function coletarFocusFiscal() {
     for (const ano of anos) {
       const url = `https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$filter=Indicador%20eq%20'${encodeURIComponent(ind.nome)}'%20and%20DataReferencia%20eq%20'${ano}'%20and%20baseCalculo%20eq%200&$orderby=Data%20desc&$top=25&$format=json`;
       try {
-        const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1379' }, signal: AbortSignal.timeout(15000) });
+        const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1382' }, signal: AbortSignal.timeout(15000) });
         if (!r.ok) continue;
         const j = await r.json();
         const rows = (j?.value || []).filter((x) => Number.isFinite(Number(x?.Mediana)));
@@ -326,86 +473,111 @@ async function coletarFocusFiscal() {
   return { data_focus: dataMaisRecente, anos: anos.map(String), ...out };
 }
 
-function montarPlacar(rtn, focus) {
-  const ultDesp = rtn.despesa_real_anual[rtn.despesa_real_anual.length - 1];
-  const anoAtual = ultDesp?.ano || new Date().getFullYear();
+function montarPlacar(rtn, realidadeBcb, focus) {
+  const ultPonto = rtn.despesa_real_anual[rtn.despesa_real_anual.length - 1];
+  const anoAtual = ultPonto?.ano || new Date().getFullYear();
   const proxAno = anoAtual + 1;
   const mais2Ano = anoAtual + 2;
 
   const primCur = focus.primario?.[String(anoAtual)]?.mediana ?? null;
   const primProx = focus.primario?.[String(proxAno)]?.mediana ?? null;
-  const ipcaCur = focus.ipca?.[String(anoAtual)]?.mediana ?? null;
-  const divCur = focus.divida_bruta?.[String(anoAtual)]?.mediana ?? null;
+  const ipcaFocus = focus.ipca?.[String(anoAtual)]?.mediana ?? null;
+  const ipcaObs = realidadeBcb?.ipca_12m?.valor ?? null;
+  const divObs = realidadeBcb?.divida_bruta_pib?.valor ?? null;
+  const divObsPer = realidadeBcb?.divida_bruta_pib?.periodo || 'Obs.';
   const div28 = focus.divida_bruta?.[String(mais2Ano)]?.mediana ?? null;
 
-  const metaPrimCur = METAS.primario_pib[anoAtual] || { meta: 0.25, piso: 0.0 };
-  const metaPrimProx = METAS.primario_pib[proxAno] || { meta: 0.5, piso: 0.25 };
+  const metaPrimCur = METAS_VIGENTES.primario_pib[anoAtual] || { meta: 0.25, piso: 0.0 };
+  const metaPrimProx = METAS_VIGENTES.primario_pib[proxAno] || { meta: 0.5, piso: 0.25 };
+  const tetoLc = METAS_VIGENTES.despesa_teto_arcabouco;
 
   const fmtS = (v, suf = '%') => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2).replace('.', ',')}${suf}`);
   const fmtN = (v, suf = '%') => (v == null ? '—' : `${v.toFixed(2).replace('.', ',')}${suf}`);
 
   const placar = [];
 
-  if (ultDesp) {
-    const gap = +(ultDesp.cresc_real - METAS.despesa_teto_arcabouco).toFixed(2);
+  /* 1. Despesa Sujeita ao Limite (proxy LC 200/2023) — comparação tecnicamente válida com o teto de +2,5% */
+  if (ultPonto && ultPonto.sujeita_cresc_real != null) {
+    const gap = +(ultPonto.sujeita_cresc_real - tetoLc).toFixed(2);
     placar.push({
-      indicador: `Despesa Real ${anoAtual}${ultDesp.parcial ? ` (${ultDesp.meses}m)` : ''}`,
-      promessa: `Teto +${METAS.despesa_teto_arcabouco.toFixed(1).replace('.', ',')}%`,
-      realizado: fmtS(ultDesp.cresc_real),
+      categoria: 'REALIDADE',
+      indicador: `Despesa Sujeita LC 200 (${ultPonto.parcial ? `${rtn.parcial_atual?.periodo} · 10m` : anoAtual})`,
+      promessa: `Teto +${tetoLc.toFixed(1).replace('.', ',')}% (LC 200/2023)`,
+      realizado: `${fmtS(ultPonto.sujeita_cresc_real)} (caixa)`,
       desvio: fmtS(gap, ' p.p.'),
-      status: gap > 0.3 ? 'FURANDO' : gap > 0 ? 'NO LIMITE' : 'CUMPRINDO',
-    });
-    const gapMm = +(ultDesp.mm4 - METAS.despesa_teto_arcabouco).toFixed(2);
-    placar.push({
-      indicador: 'Despesa Real (Média 4 anos)',
-      promessa: `Teto +${METAS.despesa_teto_arcabouco.toFixed(1).replace('.', ',')}%`,
-      realizado: fmtS(ultDesp.mm4),
-      desvio: fmtS(gapMm, ' p.p.'),
-      status: gapMm > 0.3 ? 'FURANDO' : gapMm > 0 ? 'NO LIMITE' : 'CUMPRINDO',
+      status: gap > 0.35 ? 'FORA DA REGRA' : gap > 0 ? 'PRÓXIMO DO LIMITE' : 'DENTRO DA REGRA',
+      fonte: `Tesouro Nacional (RTN ${rtn.rtn_label} · ex-exceções Art. 3º §2º)`,
     });
   }
 
+  /* 2. Despesa Primária Total — NÃO comparada diretamente ao teto de 2,5% para evitar conclusão fiscal incorreta */
+  if (ultPonto) {
+    const mm4Txt = rtn.mm4_completos_total != null ? `MM4 ${rtn.mm4_janela_completa}: ${fmtS(rtn.mm4_completos_total)}` : '—';
+    placar.push({
+      categoria: 'REALIDADE',
+      indicador: `Despesa Primária Total (${ultPonto.parcial ? `${rtn.parcial_atual?.periodo} · 10m` : anoAtual})`,
+      promessa: 'Sem teto direto (inclui exceções)',
+      realizado: `${fmtS(ultPonto.cresc_real)} (${mm4Txt})`,
+      desvio: 'Base ampla (RTN)',
+      status: ultPonto.cresc_real > 3.5 ? 'DETERIORAÇÃO FISCAL' : ultPonto.cresc_real > 2.5 ? 'PRÓXIMO DO LIMITE' : 'DENTRO DA REGRA',
+      fonte: `Tesouro Nacional (RTN ${rtn.rtn_label} · IPCA)`,
+    });
+  }
+
+  /* 3. Resultado Primário 2026 — EXPECTATIVA (Focus) vs. PROMESSA (LDO/LC 200) */
   if (primCur != null) {
     const gap = +(primCur - metaPrimCur.meta).toFixed(2);
     placar.push({
+      categoria: 'EXPECTATIVA',
       indicador: `Primário ${anoAtual} (% PIB · Focus)`,
       promessa: `${fmtS(metaPrimCur.meta)} (piso ${fmtN(metaPrimCur.piso)})`,
-      realizado: fmtS(primCur),
+      realizado: `${fmtS(primCur)} (Focus)`,
       desvio: fmtS(gap, ' p.p.'),
-      status: primCur < metaPrimCur.piso ? 'FURANDO' : primCur < metaPrimCur.meta ? 'NO LIMITE' : 'CUMPRINDO',
+      status: primCur < metaPrimCur.piso ? 'PROJEÇÃO DE RISCO' : primCur < metaPrimCur.meta ? 'PRÓXIMO DO LIMITE' : 'DENTRO DA REGRA',
+      fonte: `BCB Boletim Focus (${focus.data_focus})`,
     });
   }
 
+  /* 4. Resultado Primário 2027 — EXPECTATIVA (Focus) vs. PROMESSA (LDO) */
   if (primProx != null) {
     const gap = +(primProx - metaPrimProx.meta).toFixed(2);
     placar.push({
+      categoria: 'EXPECTATIVA',
       indicador: `Primário ${proxAno} (% PIB · Focus)`,
       promessa: `${fmtS(metaPrimProx.meta)} (piso ${fmtN(metaPrimProx.piso)})`,
-      realizado: fmtS(primProx),
+      realizado: `${fmtS(primProx)} (Focus)`,
       desvio: fmtS(gap, ' p.p.'),
-      status: primProx < metaPrimProx.piso ? 'FURANDO' : primProx < metaPrimProx.meta ? 'NO LIMITE' : 'CUMPRINDO',
+      status: primProx < metaPrimProx.piso ? 'PROJEÇÃO DE RISCO' : primProx < metaPrimProx.meta ? 'PRÓXIMO DO LIMITE' : 'DENTRO DA REGRA',
+      fonte: `BCB Boletim Focus (${focus.data_focus})`,
     });
   }
 
-  if (ipcaCur != null) {
-    const gapTeto = +(ipcaCur - METAS.ipca_teto).toFixed(2);
+  /* 5. IPCA — separa Realizado 12m (IBGE/BCB) vs. Expectativa 2026 (Focus) vs. Meta CMN */
+  if (ipcaObs != null || ipcaFocus != null) {
+    const refVal = ipcaObs ?? ipcaFocus;
+    const gapTeto = +(refVal - METAS_VIGENTES.ipca_teto).toFixed(2);
     placar.push({
-      indicador: `IPCA ${anoAtual} (Focus vs. CMN)`,
-      promessa: `3,00% (teto 4,50%)`,
-      realizado: fmtN(ipcaCur),
-      desvio: gapTeto > 0 ? `${fmtS(gapTeto, ' p.p.')} teto` : `${fmtS(ipcaCur - METAS.ipca_meta, ' p.p.')} meta`,
-      status: ipcaCur > METAS.ipca_teto ? 'ACIMA TETO' : ipcaCur > METAS.ipca_meta + 0.5 ? 'ALERTA' : 'CUMPRINDO',
+      categoria: 'REALIDADE + EXPECT.',
+      indicador: `IPCA 12m (${realidadeBcb?.ipca_12m?.periodo || 'Obs.'}) & Focus ${anoAtual}`,
+      promessa: `3,00% (teto 4,50% · CMN)`,
+      realizado: `${ipcaObs != null ? `${fmtN(ipcaObs)} real` : '—'} · ${ipcaFocus != null ? `${fmtN(ipcaFocus)} Focus` : '—'}`,
+      desvio: gapTeto > 0 ? `${fmtS(gapTeto, ' p.p.')} teto` : `${fmtS(refVal - METAS_VIGENTES.ipca_meta, ' p.p.')} meta`,
+      status: refVal > METAS_VIGENTES.ipca_teto ? 'ACIMA DA META' : (ipcaFocus ?? 0) > METAS_VIGENTES.ipca_teto ? 'PROJEÇÃO DE RISCO' : 'DENTRO DA REGRA',
+      fonte: `IBGE/BCB (${realidadeBcb?.ipca_12m?.data || ''}) + Focus (${focus.data_focus})`,
     });
   }
 
-  if (divCur != null && div28 != null) {
-    const delta = +(div28 - divCur).toFixed(2);
+  /* 6. Dívida Bruta / PIB — diferencia DADO OBSERVADO (BCB Set/26) de PROJEÇÃO (Focus 2028) */
+  if (divObs != null && div28 != null) {
+    const delta = +(div28 - divObs).toFixed(2);
     placar.push({
-      indicador: `Dívida Bruta/PIB (${anoAtual}→${mais2Ano})`,
-      promessa: 'Estabilizar',
-      realizado: `${divCur.toFixed(1).replace('.', ',')}% → ${div28.toFixed(1).replace('.', ',')}%`,
-      desvio: fmtS(delta, ' p.p.'),
-      status: delta > 4 ? 'SUBINDO FORTE' : delta > 1 ? 'SUBINDO' : 'ESTÁVEL',
+      categoria: 'REALIDADE → EXPECT.',
+      indicador: `Dívida Bruta/PIB (Obs. ${divObsPer} → ${mais2Ano})`,
+      promessa: 'Estabilização (LC 200)',
+      realizado: `${divObs.toFixed(2).replace('.', ',')}% → ${div28.toFixed(1).replace('.', ',')}%`,
+      desvio: `${fmtS(delta, ' p.p.')} proj.`,
+      status: delta > 4 ? 'DETERIORAÇÃO FISCAL' : delta > 1 ? 'PROJEÇÃO DE RISCO' : 'DENTRO DA REGRA',
+      fonte: `BCB SGS 13762 (${realidadeBcb?.divida_bruta_pib?.data || ''}) + Focus (${focus.data_focus})`,
     });
   }
 
@@ -414,14 +586,16 @@ function montarPlacar(rtn, focus) {
 
 async function main() {
   const prev = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : null;
-  const [rtn, focus] = await Promise.all([coletarRTN(), coletarFocusFiscal()]);
-  const placar = montarPlacar(rtn, focus);
+  const [rtn, realidadeBcb, focus] = await Promise.all([coletarRTN(), coletarRealidadeBCB(), coletarFocusFiscal()]);
+  const placar = montarPlacar(rtn, realidadeBcb, focus);
 
   const payload = {
-    versao: 'v1379',
+    versao: 'v1382',
     gerado_em: new Date().toISOString(),
-    fonte: 'Tesouro Nacional (RTN · Valores Constantes IPCA) + Banco Central (Boletim Focus · Olinda)',
-    metas: METAS,
+    fonte: 'Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE e Ministério da Fazenda (07/12/2026)',
+    metas: METAS_VIGENTES,
+    proposta_2027: PROPOSTA_2027,
+    realidade_bcb: realidadeBcb,
     rtn,
     focus,
     placar,
@@ -430,9 +604,8 @@ async function main() {
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(payload, null, 2) + '\n', 'utf8');
-  const ult = rtn.despesa_real_anual[rtn.despesa_real_anual.length - 1];
   console.log(
-    `[arcabouco-fiscal] OK · RTN ${rtn.rtn_label} · Despesa ${ult?.ano}: ${ult?.cresc_real}% (MM4: ${ult?.mm4}%) · Focus ${focus.data_focus} · ${placar.length} linhas no placar`
+    `[arcabouco-fiscal] OK · RTN ${rtn.rtn_label} · Sujeita LC200 (10m): ${rtn.parcial_atual?.despesa_sujeita_real}% · Total (10m): ${rtn.parcial_atual?.despesa_total_real}% · MM4 completos (${rtn.mm4_janela_completa}): ${rtn.mm4_completos_total}% · DBGG Obs: ${realidadeBcb.divida_bruta_pib?.valor}% (${realidadeBcb.divida_bruta_pib?.periodo}) · Focus: ${focus.data_focus}`
   );
 }
 
