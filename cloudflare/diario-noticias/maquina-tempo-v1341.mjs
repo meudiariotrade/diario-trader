@@ -102,21 +102,30 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
 const mesAno = (d) => `${MESES[Number(d.slice(5, 7)) - 1]}/${d.slice(0, 4)}`;
 const pct2 = (v) => v.toFixed(2).replace('.', ',') + '%';
 
-/** Busca Selic (SGS 432) e teto dos Fed Funds (FRED DFEDTARU). Devolve só as mudanças: [{d, v}]. */
+const UA_JUROS = 'Mozilla/5.0 (compatible; diario-trader/1.0)';
+const sgsParse = (j) => (Array.isArray(j) ? j.map((x) => ({ d: String(x.data).split('/').reverse().join('-'), v: parseFloat(String(x.valor).replace(',', '.')) })) : null);
+
+/** Busca Selic (SGS 432) e teto dos Fed Funds (FRED DFEDTARU). Devolve só as mudanças: [{d, v}].
+ * Se o histórico completo do BCB falhar, usa o histórico interno + os últimos dias oficiais do SGS. */
 export async function buscarJurosOficiais(buscar = fetch) {
   const ini = '01/01/2018', fim = new Date().toISOString().slice(0, 10).split('-').reverse().join('/');
+  const sgs = (q) => buscar(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados${q}`,
+    { headers: { Accept: 'application/json', 'User-Agent': UA_JUROS }, signal: AbortSignal.timeout(12000) })
+    .then((r) => (r.ok ? r.json() : null)).then(sgsParse);
   const [sel, fed] = await Promise.allSettled([
-    buscar(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json&dataInicial=${ini}&dataFinal=${fim}`,
-      { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => (Array.isArray(j) ? j.map((x) => ({ d: String(x.data).split('/').reverse().join('-'), v: parseFloat(String(x.valor).replace(',', '.')) })) : null)),
+    sgs(`?formato=json&dataInicial=${ini}&dataFinal=${fim}`).then(async (h) => {
+      if (Array.isArray(h) && h.length > 300) return { pts: h, parcial: false };
+      const ult = await sgs('/ultimos/20?formato=json');
+      return Array.isArray(ult) && ult.length ? { pts: [...JUROS_RESERVA.selic.map(([d, v]) => ({ d, v })), ...ult], parcial: true } : null;
+    }),
     buscar('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFEDTARU&cosd=2018-01-01',
-      { headers: { Accept: 'text/csv' }, signal: AbortSignal.timeout(12000) })
+      { headers: { Accept: 'text/csv', 'User-Agent': UA_JUROS }, signal: AbortSignal.timeout(12000) })
       .then((r) => (r.ok ? r.text() : null))
       .then((t) => (t ? t.split('\n').slice(1).map((l) => { const [d, v] = l.trim().split(','); return { d, v: parseFloat(v) }; }) : null)),
   ]);
-  const ok = (r) => (r.status === 'fulfilled' && Array.isArray(r.value) ? mudancas(r.value) : null);
-  const out = { selic: ok(sel), fed: ok(fed) };
+  const out = { selic: null, fed: null, parcial: {} };
+  if (sel.status === 'fulfilled' && sel.value) { out.selic = mudancas(sel.value.pts); out.parcial.selic = sel.value.parcial; }
+  if (fed.status === 'fulfilled' && Array.isArray(fed.value)) out.fed = mudancas(fed.value);
   if (out.selic && out.selic.length < 10) out.selic = null;
   if (out.fed && out.fed.length < 10) out.fed = null;
   return out.selic || out.fed ? out : null;
@@ -356,7 +365,8 @@ export function montarCiclos(juros, hoje) {
   for (const id of ['selic', 'fed']) {
     const oficial = Array.isArray(juros?.[id]) && juros[id].length >= 10;
     const c = construirCiclo(id, oficial ? juros[id] : res(id), hoje);
-    if (c) out[id] = { ...c, fonte: oficial ? (id === 'fed' ? 'Federal Reserve (FRED DFEDTARU)' : 'Banco Central (SGS 432)') : 'Reserva interna (fonte oficial indisponível)' };
+    const fonteOf = id === 'fed' ? 'Federal Reserve (FRED DFEDTARU)' : juros?.parcial?.selic ? 'Banco Central (SGS 432, últimos dias) + histórico interno' : 'Banco Central (SGS 432)';
+    if (c) out[id] = { ...c, fonte: oficial ? fonteOf : 'Reserva interna (fonte oficial indisponível)' };
   }
   return out;
 }

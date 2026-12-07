@@ -12,7 +12,7 @@
 
 import { montarMaquinaTempo, buscarJurosOficiais } from './maquina-tempo-v1341.mjs';
 
-export const KV_EXTREMOS = 'diario:extremos:v1347';
+export const KV_EXTREMOS = 'diario:extremos:v1348';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
 /** Busca valor mais recente com data <= d (evita desalinhamento de segunda/sexta entre séries semanais do Yahoo). */
@@ -530,7 +530,7 @@ export async function coletarExtremosV1329(buscar = fetch, agora = Date.now()) {
 /** Rota pública GET /v1/extremos (cache 30 min na borda + KV; só grava cache se >=4 índices válidos). */
 export async function extremosRotaV1329(req, env, E) {
   const cache = globalThis.caches?.default;
-  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1347');
+  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1348');
   if (cache) {
     const hit = await cache.match(ck).catch(() => null);
     if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=1800');
