@@ -1557,47 +1557,105 @@ function rebalancearCarteiraMensal(rows,opts={}){
   profCnt[av.profId]=(profCnt[av.profId]||0)+1;
  };
 
- // 1) Preservar posições existentes saudáveis, no Top 25 e sem duplicar raiz (ou Top 12 se zerarHist)
- const maxRankKeep=zerarHist?alvoN:25;
+ // v1367: Mapa das posições anteriores para preservar entrada original e só registrar saída no histórico se o ativo REALMENTE saiu da carteira final
+ const prevByTicker=new Map();
  if(atual?.posicoes?.length){
   for(const p of atual.posicoes){
-   const rz=raizCodigo(p.ticker);
-   const av=mapaAtual.get(p.ticker);
-   const px=mapaBruto.get(p.ticker)??av?.preco??p.precoAtual??p.precoEntrada;
-   const rt=retornoTotalPosicao({...p,precoAtual:px,dy:av?.dy??p.dy},agora.getTime());
-   if(!raizesUsadas.has(rz)&&av&&av.rank<=maxRankKeep&&av.saude5>=2.8&&podeEntrarSetor(av)&&escolhidas.length<alvoN){
-    raizesUsadas.add(rz);
-    marcarSetor(av);
-    escolhidas.push({...p,raiz:rz,precoAtual:R(px,2),dy:av.dy??p.dy,retornoPct:rt.retornoPct,dyCarryPct:rt.dyCarryPct,retornoTotalPct:rt.retornoTotalPct,saude5:av.saude5,fscore:av.fscore,justo:av.justo??p.justo,roe:av.roe,roic:av.roic,fcf:av.fcf,ke:av.ke,banco:av.banco,mm200:av.mm200,scoreMensal:av.scoreMensal,motivo:av.motivo,explicacao:av.explicacao,mantida:true});
+   if(p?.ticker&&!prevByTicker.has(p.ticker))prevByTicker.set(p.ticker,p);
+  }
+ }
+ const montarMantida=(p,av,px,rz)=>{
+  const rt=retornoTotalPosicao({...p,precoAtual:px,dy:av?.dy??p.dy},agora.getTime());
+  return {...p,raiz:rz,precoAtual:R(px,2),dy:av.dy??p.dy,retornoPct:rt.retornoPct,dyCarryPct:rt.dyCarryPct,retornoTotalPct:rt.retornoTotalPct,saude5:av.saude5,fscore:av.fscore,justo:av.justo??p.justo,roe:av.roe,roic:av.roic,fcf:av.fcf,ke:av.ke,banco:av.banco,mm200:av.mm200,scoreMensal:av.scoreMensal,motivo:av.motivo,explicacao:av.explicacao,mantida:true};
+ };
+ const entradasNovas=[];
+
+ if(zerarHist){
+  // Rebalanceamento direto (sem histerese): monta o Top N efetivo respeitando teto setorial e 1 por raiz;
+  // quem já estava na carteira e continua no Top N efetivo é mantido (sem saída fantasma nem reset de entrada)
+  for(const av of avaliados){
+   if(escolhidas.length>=alvoN)break;
+   if(raizesUsadas.has(av.raiz))continue;
+   if(!podeEntrarSetor(av))continue;
+   raizesUsadas.add(av.raiz);
+   marcarSetor(av);
+   const prev=prevByTicker.get(av.ticker);
+   if(prev){
+    const px=mapaBruto.get(prev.ticker)??av.preco??prev.precoAtual??prev.precoEntrada;
+    escolhidas.push(montarMantida(prev,av,px,av.raiz));
    }else{
-    const mot=raizesUsadas.has(rz)?'Removida por duplicidade de código-raiz ('+rz+')':av?'Saiu do Top '+maxRankKeep+' (rank #'+av.rank+') ou saúde '+fmt(av.saude5,1)+'/5':'Reprovada pela régua dura setorial/fundamentos';
-    hist.unshift({ticker:p.ticker,empresa:p.empresa,entradaEm:p.entradaEm,saidaEm:agoraIso,precoEntrada:p.precoEntrada,precoSaida:R(px,2),retornoPct:R(rt.retornoTotalPct-0.4,2),motivoSaida:mot});
+    escolhidas.push({
+     ticker:av.ticker,raiz:av.raiz,empresa:av.empresa,setor:av.setor,dy:av.dy,
+     entradaEm:agoraIso,mesEntrada:mesRef,
+     precoEntrada:av.preco,precoAtual:av.preco,retornoPct:0,dyCarryPct:0,retornoTotalPct:0,
+     justo:av.justo,margem:av.margem,saude5:av.saude5,fscore:av.fscore,roe:av.roe,roic:av.roic,fcf:av.fcf,ke:av.ke,banco:av.banco,mm200:av.mm200,
+     magicScore:av.magicScore,scoreMensal:av.scoreMensal,motivo:av.motivo,explicacao:av.explicacao,mantida:false
+    });
+    entradasNovas.push(av.ticker);
+   }
+  }
+ }else{
+  // 1) Preservar posições existentes saudáveis, no Top 25 e sem duplicar raiz
+  const maxRankKeep=25;
+  if(atual?.posicoes?.length){
+   for(const p of atual.posicoes){
+    const rz=raizCodigo(p.ticker);
+    const av=mapaAtual.get(p.ticker);
+    const px=mapaBruto.get(p.ticker)??av?.preco??p.precoAtual??p.precoEntrada;
+    if(!raizesUsadas.has(rz)&&av&&av.rank<=maxRankKeep&&av.saude5>=2.8&&podeEntrarSetor(av)&&escolhidas.length<alvoN){
+     raizesUsadas.add(rz);
+     marcarSetor(av);
+     escolhidas.push(montarMantida(p,av,px,rz));
+    }
+   }
+  }
+  // 2) Preencher vagas abertas com melhores do ranking (1 por raiz, teto dinâmico por perfil setorial)
+  for(const av of avaliados){
+   if(escolhidas.length>=alvoN)break;
+   if(raizesUsadas.has(av.raiz))continue;
+   if(!podeEntrarSetor(av))continue;
+   raizesUsadas.add(av.raiz);
+   marcarSetor(av);
+   const prev=prevByTicker.get(av.ticker);
+   if(prev){
+    const px=mapaBruto.get(prev.ticker)??av.preco??prev.precoAtual??prev.precoEntrada;
+    escolhidas.push(montarMantida(prev,av,px,av.raiz));
+   }else{
+    escolhidas.push({
+     ticker:av.ticker,raiz:av.raiz,empresa:av.empresa,setor:av.setor,dy:av.dy,
+     entradaEm:agoraIso,mesEntrada:mesRef,
+     precoEntrada:av.preco,precoAtual:av.preco,retornoPct:0,dyCarryPct:0,retornoTotalPct:0,
+     justo:av.justo,margem:av.margem,saude5:av.saude5,fscore:av.fscore,roe:av.roe,roic:av.roic,fcf:av.fcf,ke:av.ke,banco:av.banco,mm200:av.mm200,
+     magicScore:av.magicScore,scoreMensal:av.scoreMensal,motivo:av.motivo,explicacao:av.explicacao,mantida:false
+    });
+    entradasNovas.push(av.ticker);
    }
   }
  }
 
- // 2) Preencher vagas abertas com melhores do ranking (1 por raiz, teto dinâmico por perfil setorial)
- const entradasNovas=[];
- for(const av of avaliados){
-  if(escolhidas.length>=alvoN)break;
-  if(raizesUsadas.has(av.raiz))continue;
-  if(!podeEntrarSetor(av))continue;
-  raizesUsadas.add(av.raiz);
-  marcarSetor(av);
-  escolhidas.push({
-   ticker:av.ticker,raiz:av.raiz,empresa:av.empresa,setor:av.setor,dy:av.dy,
-   entradaEm:agoraIso,mesEntrada:mesRef,
-   precoEntrada:av.preco,precoAtual:av.preco,retornoPct:0,dyCarryPct:0,retornoTotalPct:0,
-   justo:av.justo,margem:av.margem,saude5:av.saude5,fscore:av.fscore,roe:av.roe,roic:av.roic,fcf:av.fcf,ke:av.ke,banco:av.banco,mm200:av.mm200,
-   magicScore:av.magicScore,scoreMensal:av.scoreMensal,motivo:av.motivo,explicacao:av.explicacao,mantida:false
-  });
-  entradasNovas.push(av.ticker);
+ // 3) Só registra saída no histórico para ativos que DE FATO saíram da lista final de posições
+ const finaisSet=new Set(escolhidas.map(p=>p.ticker));
+ const saidasNovas=[];
+ if(atual?.posicoes?.length){
+  const maxRankLabel=zerarHist?alvoN:25;
+  const raizesFinais=new Set(escolhidas.map(p=>raizCodigo(p.ticker)));
+  for(const p of atual.posicoes){
+   if(finaisSet.has(p.ticker))continue;
+   const rz=raizCodigo(p.ticker);
+   const av=mapaAtual.get(p.ticker);
+   const px=mapaBruto.get(p.ticker)??av?.preco??p.precoAtual??p.precoEntrada;
+   const rt=retornoTotalPosicao({...p,precoAtual:px,dy:av?.dy??p.dy},agora.getTime());
+   const mot=raizesFinais.has(rz)?'Removida por duplicidade de código-raiz ('+rz+')':av?'Saiu do Top '+maxRankLabel+' efetivo (rank #'+av.rank+') ou teto setorial/saúde '+fmt(av.saude5,1)+'/5':'Reprovada pela régua dura setorial/fundamentos';
+   hist.unshift({ticker:p.ticker,empresa:p.empresa,entradaEm:p.entradaEm,saidaEm:agoraIso,precoEntrada:p.precoEntrada,precoSaida:R(px,2),retornoPct:R(rt.retornoTotalPct-0.4,2),motivoSaida:mot});
+   saidasNovas.push(p.ticker);
+  }
  }
 
- logRebal.unshift({mes:mesRef,em:agoraIso,entradas:entradasNovas,total:escolhidas.length,regime:regime.codigo});
+ logRebal.unshift({mes:mesRef,em:agoraIso,entradas:entradasNovas,saidas:saidasNovas,total:escolhidas.length,regime:regime.codigo});
  const nova={
   mesRef,modeloVer:MODELO_VER,criadaEm:atual?.criadaEm||agoraIso,atualizadaEm:agoraIso,regime:regime.codigo,
   posicoes:escolhidas,historico:hist.slice(0,120),rebalanceamentos:logRebal.slice(0,36),
+  ultimoRebal:{mes:mesRef,em:agoraIso,entradas:entradasNovas,saidas:saidasNovas},
   histBench:Array.isArray(atual?.histBench)?atual.histBench:[]
  };
  const retTot=escolhidas.length?R(escolhidas.reduce((s,p)=>s+(p.retornoPct||0),0)/escolhidas.length,2):0;
@@ -5767,9 +5825,11 @@ if(typeof document!=='undefined'){
      resM=syncMesaQuant(__ultRows,{market:'BR',forcar:true,zerarHisterese:true,us:usRows||undefined});
     }
     const ent=resM?.mensal?.rebalanceamentos?.[0]?.entradas?.length||0;
+    const sai=resM?.mensal?.rebalanceamentos?.[0]?.saidas?.length||0;
+    const trocas=Math.max(ent,sai);
     const nBr=resM?.mensal?.posicoes?.length??(lsGet(K.MENSAL,null)?.posicoes?.length||0);
     const nUs=resUS?.posicoes?.length??(lsGet(K.US,null)?.posicoes?.length||0);
-    __rebalMsg={ts:Date.now(),txt:'✓ Rebalanceado às '+hora()+' · BR: '+nBr+' posições ('+(ent?ent+' troca(s)':'mantidas por histerese')+') · EUA: '+nUs+' posições · Consenso, BTC, CVM e Profit atualizados.'};
+    __rebalMsg={ts:Date.now(),txt:'✓ Rebalanceado às '+hora()+' · BR: '+nBr+' posições ('+(trocas?trocas+' troca(s)':'Top 12 inalterado · 0 trocas')+') · EUA: '+nUs+' posições · Consenso, BTC, CVM e Profit atualizados.'};
     if(!somenteUS&&(!__ultRows||!__ultRows.length)&&typeof root.DiarioAnalisesPlus?.garantirDados==='function'){
      root.DiarioAnalisesPlus.garantirDados().then(()=>{if(typeof root.DiarioAnalisesPlus?.enter==='function')root.DiarioAnalisesPlus.enter('teses')}).finally(finalizar);
     }else{
