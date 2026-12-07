@@ -7445,10 +7445,10 @@ try {
         }
       }
     }
-    // v1376: listener em captura (compatível com CSP sem unsafe-inline) — elimina o ícone azul "?" de imagem quebrada
+    // v1376/v1377: listener em captura (compatível com CSP sem unsafe-inline) — elimina o ícone azul "?" fora do #cotbox (onde cqLogoAcompanha já trata)
     document.addEventListener("error", (ev) => {
       const img = ev.target;
-      if (img && img.tagName === "IMG" && img.closest && img.closest(".dl-logo")) _erro(img);
+      if (img && img.tagName === "IMG" && img.closest && img.closest(".dl-logo") && !img.closest("#cotbox")) _erro(img);
     }, true);
     // Atualiza na tela os logos que chegaram depois (sem refazer a página).
     w.addEventListener("diario-logos", (ev) => {
