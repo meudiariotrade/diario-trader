@@ -1,0 +1,248 @@
+/* v1363 — Upgrade Institucional do Conselho da Áurea (Arquitetura TradingAgents):
+ *  1) Debate Adversarial Touro (Graham + Livermore) × Urso (Munger) + Juíza (Áurea)
+ *  2) Comitê de Risco com Poder de Veto (Carteira real, concentração setorial, Anti-Tilt, Agenda 48h, Medo & Ganância)
+ *  3) Memória Reflexiva dos trades encerrados do usuário no mesmo ativo (acerto, resultado e lições)
+ *  4) Veredito estruturado obrigatório (Tese · Maior Risco · Gatilho · Stop · Tamanho da Mão · Veredito)
+ * Zero Supabase extra · 100% compatível com desktop, iPhone e testes unitários. */
+;(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.DiarioConselhoDebate = api;
+})(typeof window !== 'undefined' ? window : globalThis, function (w) {
+  'use strict';
+
+  const fmtPct = (v, d = 1) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${Number(v).toFixed(d).replace('.', ',')}%`);
+  const fmtBrl = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+
+  /** Analisa trades encerrados do usuário para gerar Memória Reflexiva + alerta Anti-Tilt. */
+  function memoriaReflexiva(ticker, trades) {
+    const tk = String(ticker || '').trim().toUpperCase();
+    const lista = (Array.isArray(trades) ? trades : []).filter((t) => t && Number.isFinite(Number(t.res ?? t.pnl ?? t.pl)));
+    const pnlDe = (t) => Number(t.res ?? t.pnl ?? t.pl ?? 0);
+    const ordenados = [...lista].sort((a, b) => String(b.d || b.data || b.em || '').localeCompare(String(a.d || a.data || a.em || '')));
+
+    let stopsSeguidos = 0;
+    for (const t of ordenados) {
+      if (pnlDe(t) < 0) stopsSeguidos++;
+      else break;
+    }
+
+    const doAtivo = tk
+      ? ordenados.filter((t) => String(t.ativo || t.tk || t.ticker || t.a || '').trim().toUpperCase() === tk)
+      : [];
+    const nAtivo = doAtivo.length;
+    const winsAtivo = doAtivo.filter((t) => pnlDe(t) > 0).length;
+    const pnlAtivo = doAtivo.reduce((acc, t) => acc + pnlDe(t), 0);
+    const licoes = doAtivo
+      .map((t) => String(t.erro || t.nota || t.obs || t.licao || t.motivo || '').trim())
+      .filter((s) => s.length >= 6)
+      .slice(0, 3);
+
+    return {
+      ticker: tk,
+      nAtivo,
+      winsAtivo,
+      acertoPct: nAtivo ? Math.round((winsAtivo / nAtivo) * 100) : null,
+      pnlAtivo,
+      stopsSeguidos,
+      antiTilt: stopsSeguidos >= 2,
+      licoes,
+    };
+  }
+
+  /** Avalia risco real da operação cruzando Carteira, Memória, Sentimento e Agenda 48h. */
+  function avaliarComiteRisco({ ticker, setor = '', carteiraPos = [], trades = [], sentimento = null, agendaEvs = [], agoraMs = Date.now() } = {}) {
+    const tk = String(ticker || '').trim().toUpperCase();
+    const sec = String(setor || '').trim().toLowerCase();
+    const pos = Array.isArray(carteiraPos) ? carteiraPos : [];
+    const hitPos = pos.find((p) => String(p?.tk || p?.ticker || p?.ativo || '').toUpperCase() === tk);
+    const pesoAtivo = hitPos ? Number(hitPos.peso || 0) : 0;
+    const pesoSetor = sec
+      ? pos.filter((p) => String(p?.setor || '').trim().toLowerCase() === sec).reduce((s, p) => s + (Number(p?.peso) || 0), 0)
+      : 0;
+
+    const mem = memoriaReflexiva(tk, trades);
+    const alertas = [];
+    let severidade = 0; // 0 = livre, 1 = cautela (meia mão), 2+ = veto / aguardar
+
+    if (pesoAtivo >= 12) {
+      alertas.push(`Ativo já representa ${fmtPct(pesoAtivo)} da carteira (concentração elevada).`);
+      severidade += 2;
+    } else if (pesoAtivo >= 7) {
+      alertas.push(`Ativo já está na carteira com ${fmtPct(pesoAtivo)} de peso.`);
+      severidade += 1;
+    }
+
+    if (pesoSetor >= 28) {
+      alertas.push(`Setor "${setor}" já ocupa ${fmtPct(pesoSetor)} da carteira.`);
+      severidade += 1;
+    }
+
+    if (mem.stopsSeguidos >= 3) {
+      alertas.push(`Anti-Tilt: ${mem.stopsSeguidos} stops seguidos no diário — reduza drasticamente o risco.`);
+      severidade += 2;
+    } else if (mem.stopsSeguidos === 2) {
+      alertas.push('Anti-Tilt: 2 stops seguidos recentes — opere com meia mão.');
+      severidade += 1;
+    }
+
+    if (mem.nAtivo >= 3 && mem.acertoPct != null && mem.acertoPct < 35 && mem.pnlAtivo < 0) {
+      alertas.push(`Histórico desfavorável em ${tk}: ${mem.acertoPct}% de acerto em ${mem.nAtivo} trades (${fmtBrl(mem.pnlAtivo)}).`);
+      severidade += 1;
+    }
+
+    const sntVal = sentimento?.b3?.valor ?? sentimento?.eua?.valor ?? null;
+    if (sntVal != null && Number.isFinite(Number(sntVal))) {
+      const v = Number(sntVal);
+      if (v <= 20) { alertas.push(`Medo Extremo (${Math.round(v)}/100): volatilidade elevada — prefira entrada fracionada.`); severidade += 1; }
+      else if (v >= 82) { alertas.push(`Ganância Extrema (${Math.round(v)}/100): risco de topo / rompimento esticado.`); severidade += 1; }
+    }
+
+    const macroProx = (Array.isArray(agendaEvs) ? agendaEvs : [])
+      .filter((e) => {
+        const ms = Date.parse(e?.em || '');
+        if (!Number.isFinite(ms)) return false;
+        const diff = ms - agoraMs;
+        return diff > 0 && diff <= 48 * 36e5 && Number(e?.imp || 0) >= 1 && /copom|selic|fomc|fed|payroll|cpi|ipca|pce/i.test(String(e?.t || e?.orig || ''));
+      })
+      .slice(0, 2)
+      .map((e) => String(e.t || e.orig || '').trim());
+
+    if (macroProx.length) {
+      alertas.push(`Evento macro de alto impacto em até 48h: ${macroProx.join(' · ')}.`);
+      severidade += 1;
+    }
+
+    const vereditoRisco = severidade >= 3 ? 'VETADO / AGUARDAR' : severidade >= 1 ? 'MEIA MÃO' : 'MÃO CHEIA (DENTRO DO PLANO)';
+    return { ticker: tk, pesoAtivo, pesoSetor, memoria: mem, sntVal, macroProx, alertas, severidade, vereditoRisco };
+  }
+
+  /** Monta o prompt estruturado de Debate Adversarial (TradingAgents) com contexto real do usuário. */
+  function montarPromptDebate(ticker, av = null, risco = null) {
+    const tk = String(ticker || av?.ticker || '').trim().toUpperCase();
+    const linhasDados = [];
+    if (av) {
+      if (av.empresa) linhasDados.push(`Ativo: ${tk} (${av.empresa}${av.setor ? ' · ' + av.setor : ''})`);
+      if (av.preco != null) linhasDados.push(`Preço atual: ${fmtBrl(av.preco)}${av.nota != null ? ` · Nota Research: ${Number(av.nota).toFixed(1)}/4` : ''}${av.margem != null ? ` · Margem p/ justo: ${fmtPct(av.margem)}` : ''}${av.dy != null ? ` · DY: ${fmtPct(av.dy)}` : ''}`);
+      if (av.graham?.fatos?.length) linhasDados.push(`Fatos fundamentalistas: ${av.graham.fatos.join(' · ')}`);
+      if (av.livermore?.fatos?.length) linhasDados.push(`Fatos técnicos: ${av.livermore.fatos.join(' · ')}`);
+      if (av.munger?.riscos?.length) linhasDados.push(`Riscos numéricos detectados: ${av.munger.riscos.join(' | ')}`);
+    } else {
+      linhasDados.push(`Ativo analisado: ${tk}`);
+    }
+
+    const linhasRisco = [];
+    if (risco) {
+      linhasRisco.push(`Parecer prévio do Comitê de Risco local: ${risco.vereditoRisco}`);
+      if (risco.pesoAtivo > 0) linhasRisco.push(`Posição atual na minha carteira: ${fmtPct(risco.pesoAtivo)} (setor: ${fmtPct(risco.pesoSetor)})`);
+      if (risco.memoria?.nAtivo > 0) {
+        linhasRisco.push(`Minha Memória Reflexiva em ${tk}: ${risco.memoria.nAtivo} trades encerrados, ${risco.memoria.acertoPct}% de acerto, resultado ${fmtBrl(risco.memoria.pnlAtivo)}.`);
+        if (risco.memoria.licoes.length) linhasRisco.push(`Minhas anotações anteriores em ${tk}: "${risco.memoria.licoes.join('" | "')}"`);
+      }
+      if (risco.alertas.length) linhasRisco.push(`Alertas ativos de risco: ${risco.alertas.join(' | ')}`);
+    }
+
+    return [
+      `Ative o MODO DEBATE DO CONSELHO (arquitetura TradingAgents) para ${tk}. Use APENAS os dados reais abaixo sem inventar preços ou indicadores.`,
+      '',
+      '=== DOSSIÊ DO ATIVO ===',
+      ...linhasDados,
+      ...(linhasRisco.length ? ['', '=== COMITÊ DE RISCO & MEMÓRIA REFLEXIVA DO TRADER ===', ...linhasRisco] : []),
+      '',
+      'Estruture a resposta EXATAMENTE nestas 4 seções curtas e objetivas:',
+      '1) 🐂 TOURO (Graham + Livermore): melhor argumento pró-operação com base em fundamentos, tendência e assimetria.',
+      '2) 🐻 URSO (Charlie Munger): refute ponto a ponto o Touro, aponte o ponto mais frágil da tese, riscos ocultos e vieses.',
+      '3) 🛡️ COMITÊ DE RISCO (Poder de Veto): avalie concentração na carteira, histórico/anti-tilt do trader, sentimento e eventos próximos — defina se permite mão cheia, reduz para meia mão ou veta.',
+      '4) 📋 VEREDITO FINAL (Áurea · Gestora): entregue exatamente o cartão:',
+      '   • Tese (1 linha): ...',
+      '   • Maior Risco: ...',
+      '   • Gatilho de Entrada: ...',
+      '   • Stop / Invalidação: ...',
+      '   • Tamanho da Mão: [Mão Cheia | Meia Mão | Fora]',
+      '   • Veredito: [APROVADO | MEIA MÃO | AGUARDAR | VETADO]',
+    ].join('\n');
+  }
+
+  function coletarContextoLocal(ticker, av) {
+    let carteiraPos = [];
+    try {
+      const calc = typeof w.carCalc === 'function' ? w.carCalc() : null;
+      carteiraPos = [...(calc?.BR?.pos || []), ...(calc?.US?.pos || [])];
+    } catch (_) {}
+    let trades = [];
+    try {
+      const st = w.S || (typeof S !== 'undefined' ? S : null);
+      trades = Array.isArray(st?.trades) ? st.trades : (Array.isArray(st?.ops) ? st.ops : []);
+    } catch (_) {}
+    let sentimento = null;
+    try {
+      sentimento = w.DiarioPublico?.peek?.('/v1/sentimento') || JSON.parse(w.localStorage?.getItem('diario-snt') || 'null');
+    } catch (_) {}
+    let agendaEvs = [];
+    try {
+      const ag = w.DiarioPublico?.peek?.('/v1/agenda?semana=0');
+      agendaEvs = Array.isArray(ag?.eventos) ? ag.eventos : [];
+    } catch (_) {}
+    return avaliarComiteRisco({ ticker, setor: av?.setor || '', carteiraPos, trades, sentimento, agendaEvs });
+  }
+
+  function dispararDebate(ticker) {
+    const tk = String(ticker || '').trim().toUpperCase();
+    if (!tk) return;
+    const av = w.DiarioAnalisesPlus?.avaliarAtivo?.(tk) || null;
+    const risco = coletarContextoLocal(tk, av);
+    const prompt = montarPromptDebate(tk, av, risco);
+    w.TraderChat?.open?.();
+    if (typeof w.ecoPergunta === 'function') void w.ecoPergunta(prompt, { pergunta: prompt });
+    else if (typeof ecoPergunta === 'function') void ecoPergunta(prompt, { pergunta: prompt });
+  }
+
+  const d = w.document;
+  if (d && d.addEventListener) {
+    const injetarBotoes = () => {
+      const app = d.querySelector('#app:not(.v503-fantasma)');
+      if (!app) return;
+      // 1) Ficha de Ativo / FII no Research
+      const acoesSec = app.querySelector('#ap-root .ap-acoes-sec');
+      const tkRef = app.querySelector('#ap-root [data-ap-cetico]')?.dataset?.apCetico;
+      if (acoesSec && tkRef && !acoesSec.querySelector('[data-debate-1363]')) {
+        const bt = d.createElement('button');
+        bt.type = 'button';
+        bt.className = 'btn s ap-btn-acc';
+        bt.dataset.debate1363 = tkRef;
+        bt.textContent = '⚔️ Debate Touro × Urso';
+        bt.title = 'Roda o Debate Adversarial (Graham+Livermore vs Munger + Comitê de Risco + Memória dos seus trades)';
+        acoesSec.prepend(bt);
+      }
+      // 2) Mesa Redonda do Conselho em Research -> Conselho
+      const mesaInp = app.querySelector('#an-mesa-tk');
+      const mesaRun = app.querySelector('[data-an-mesa-run]');
+      if (mesaInp && mesaRun && !mesaRun.parentElement.querySelector('[data-debate-mesa-1363]')) {
+        const bt = d.createElement('button');
+        bt.type = 'button';
+        bt.className = 'btn s';
+        bt.dataset.debateMesa1363 = '1';
+        bt.style.cssText = 'background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.5);color:#FDE68A';
+        bt.textContent = '⚔️ Debate Touro × Urso + Risco';
+        mesaRun.insertAdjacentElement('afterend', bt);
+      }
+    };
+
+    d.addEventListener('click', (e) => {
+      const b1 = e.target?.closest?.('[data-debate-1363]');
+      if (b1) { e.preventDefault(); dispararDebate(b1.dataset.debate1363); return; }
+      const b2 = e.target?.closest?.('[data-debate-mesa-1363]');
+      if (b2) {
+        e.preventDefault();
+        const tk = d.getElementById('an-mesa-tk')?.value?.trim().toUpperCase() || 'PETR4';
+        dispararDebate(tk);
+      }
+    });
+    d.addEventListener('diario:render', () => w.requestAnimationFrame(injetarBotoes));
+    d.addEventListener('click', (e) => {
+      if (e.target?.closest?.('#ap-root, #an-root')) w.requestAnimationFrame(injetarBotoes);
+    });
+  }
+
+  return Object.freeze({ versao: 1363, memoriaReflexiva, avaliarComiteRisco, montarPromptDebate, dispararDebate });
+});
