@@ -364,7 +364,16 @@
         tituloMod = 'Calendário Macro da Semana (Folha de Jornal)'; filename = 'calendario-macro-semana.png';
         caption = '📰 <b>Calendário Macro da Semana</b>\nOs principais indicadores de Brasil, EUA, Zona do Euro e China em formato folha de jornal.\n<i>Diário de Trader</i>';
       } else if (tipo === 'focus') {
-        const resp = await lerPublico('/v1/focus-ipca', 6 * 36e5);
+        let resp = null;
+        for (const u of [
+          'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/focus-ipca.json',
+          './dados-publicos/focus-ipca.json',
+        ]) {
+          try {
+            const r = await fetch(u, { cache: 'no-cache' });
+            if (r.ok) { const j = await r.json(); if (j?.series && Object.keys(j.series).length) { resp = j; break; } }
+          } catch {}
+        }
         const series = resp?.series || {};
         if (!Object.keys(series).length) throw new Error('Série Focus indisponível agora.');
         dataUrl = desenharFocusBloomberg(series);
