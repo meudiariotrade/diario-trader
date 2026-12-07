@@ -12,10 +12,10 @@ const stageOptions=[['all','Todos os estágios'],['confirmado','Confirmados'],['
 const stageLabels={confirmado:'Confirmado',pre_rompimento:'Pré-rompimento',pullback:'Pullback',em_formacao:'Em formação',exaustao:'Exaustão',invalidado:'Invalidado'};
 const marketMeta=mkt=>mkt==='CRYPTO'?{label:'Cripto 24/7',currency:'USDT',symbol:'US$',benchmark:'BTCUSDT',session:'24/7'}:mkt==='US'?{label:'EUA (NYSE/Nasdaq)',currency:'USD',symbol:'US$',benchmark:'S&P 500',session:'NYSE/Nasdaq'}:{label:'Brasil (B3)',currency:'BRL',symbol:'R$',benchmark:'IBOV',session:'B3'};
 const fmtMoney=(v,mkt)=>{if(v==null||!Number.isFinite(Number(v)))return 'N/D';const p=marketMeta(mkt).symbol;return p+' '+fmt(v,2);};
-const create=()=>({tf:'1d',dir:'both',filter:'all',preset:'todos',stage:'all',search:'',rows:[],universe:[],next:0,loading:false,autoScan:false,worker:null,workerReject:null,abort:null,error:'',info:'',detail:'',updatedAt:'',busyPDF:false,progress:0,token:0,source:'',owner:'',unavailable:[],coverage:{totalUniverso:0,elegiveis:0,filtrados:0,analisados:0,pendentes:0,indisponiveis:0}});
+const create=()=>({tf:'1d',dir:'both',filter:'all',preset:'todos',stage:'all',search:'',chartTk:'',chartHidden:false,rows:[],universe:[],next:0,loading:false,autoScan:false,worker:null,workerReject:null,abort:null,error:'',info:'',detail:'',updatedAt:'',busyPDF:false,progress:0,token:0,source:'',owner:'',unavailable:[],coverage:{totalUniverso:0,elegiveis:0,filtrados:0,analisados:0,pendentes:0,indisponiveis:0}});
 const states={br:create(),world:create()};
 /* v866: color linking — abre o detalhe técnico do ativo vindo de outro painel do mesmo grupo. */
-for(const m of ['br','world'])w.DiarioColorLink?.registrar('tec-'+m,{nome:m==='br'?'Técnico Brasil':'Técnico EUA & Cripto',aplicar(tk){const s=states[m],r=s.rows.find(x=>x.ticker===tk||String(x.ticker).replace(/USDT$/,'')===tk);if(!r)return;s.detail=r.ticker;if(current===m){render();void historicoNoDetalhe(m,s.detail)}}});
+for(const m of ['br','world'])w.DiarioColorLink?.registrar('tec-'+m,{nome:m==='br'?'Técnico Brasil':'Técnico EUA & Cripto',aplicar(tk){const s=states[m],r=s.rows.find(x=>x.ticker===tk||String(x.ticker).replace(/USDT$/,'')===tk);if(!r)return;s.chartTk=r.ticker;s.detail=r.ticker;if(current===m){render();void historicoNoDetalhe(m,s.detail)}}});
 let current='',observer=null;
 const owner=()=>typeof SESS!=='undefined'&&SESS?.uid?SESS.uid:'local';
 const holdings=()=>{try{return w.DiarioScreeners?.holdings?.()||[]}catch{return []}};
@@ -150,6 +150,37 @@ const active=()=>current&&d.querySelector('#an-root [data-tech-root="'+current+'
 function render(){
  if(!current||!active()||typeof tab!=='undefined'&&tab!=='analises')return;
  const root=d.getElementById('an-root');if(!root)return;
+ const m=current,s=states[m];
+ const mount=root.querySelector('#tech-tv-mount');
+ const bar=root.querySelector('#tech-tv-bar');
+ const body=root.querySelector('#tech-main-body');
+ const sideEl=root.querySelector('[data-tech-side="'+m+'"]');
+ // v1369: atualização cirúrgica sem destruir o iframe do TradingView quando o ativo/tf/tema não mudou
+ if(mount&&bar&&body){
+  const parts=buildParts(m);
+  const sameChart=mount.dataset.tvKey===parts.tvKey;
+  if(sameChart){
+   const abertos=[...root.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
+   if(bar._h!==parts.barHtml){bar.innerHTML=parts.barHtml;bar._h=parts.barHtml;}
+   if(body._h!==parts.bodyHtml){body.innerHTML=parts.bodyHtml;body._h=parts.bodyHtml;}
+   if(sideEl&&sideEl._h!==parts.sideInner){
+    const hadFocus=d.activeElement?.matches?.('[data-tech-search]');
+    const selStart=hadFocus?d.activeElement.selectionStart:null;
+    sideEl.innerHTML=parts.sideInner;sideEl._h=parts.sideInner;
+    if(hadFocus){const f=sideEl.querySelector('[data-tech-search]');if(f){f.focus();if(selStart!=null)f.setSelectionRange(selStart,selStart);}}
+   }
+   if(abertos.length){const set=new Set(abertos);root.querySelectorAll('details').forEach(dt=>{const k=dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50);if(k&&set.has(k))dt.open=true;});}
+   return;
+  }
+  // Apenas o ativo/tf/tema/visibilidade do gráfico mudou: atualiza o iframe e o conteúdo sem recarregar a página inteira
+  mount.dataset.tvKey=parts.tvKey;
+  mount.innerHTML=parts.frameHtml;
+  mount.hidden=!!s.chartHidden;
+  bar.innerHTML=parts.barHtml;bar._h=parts.barHtml;
+  body.innerHTML=parts.bodyHtml;body._h=parts.bodyHtml;
+  if(sideEl&&sideEl._h!==parts.sideInner){sideEl.innerHTML=parts.sideInner;sideEl._h=parts.sideInner;}
+  return;
+ }
  const html=w.DiarioAnalises.view();
  if(root._techHtml===html&&root.childElementCount>0)return;
  const abertos=[...root.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
@@ -602,7 +633,27 @@ function detail(s,rows){
  '<button class="btn s" type="button" data-tech-conselho="munger" data-tech-tk="'+E(r.ticker)+'">Testar com Munger</button></div>'+
  '<div data-liv-panel="'+E(r.ticker)+'"></div></section>';
 }
-function view(m){
+/* v1369: Gráfico TradingView interativo no topo do Técnico + painel de controles/filtros na barra lateral direita */
+function tvSymbolFor(tk,mkt){
+ const t=String(tk||'').trim().toUpperCase();
+ if(!t)return mkt==='BR'?'BMFBOVESPA:IBOV':'BINANCE:BTCUSDT';
+ if(t.includes(':'))return t;
+ if(t==='IBOV'||t==='^BVSP')return 'BMFBOVESPA:IBOV';
+ if(mkt==='CRYPTO'||/USDT$/i.test(t))return 'BINANCE:'+t;
+ if(mkt==='BR'||/^[A-Z]{4}\d{1,2}$/.test(t))return 'BMFBOVESPA:'+t;
+ return t;
+}
+function tvIntervalFor(tf){return tf==='15m'?'15':tf==='1h'?'60':'D';}
+function tvTheme(){
+ try{
+  if(d.documentElement?.dataset?.v427Tema==='claro'||d.documentElement?.dataset?.theme==='light'||d.body?.classList?.contains('light'))return 'light';
+ }catch{}
+ return 'dark';
+}
+function tvEmbedUrl(sym,tf,theme){
+ return 'https://s.tradingview.com/widgetembed/?symbol='+encodeURIComponent(sym)+'&interval='+encodeURIComponent(tvIntervalFor(tf))+'&hidesidetoolbar=0&symboledit=1&saveimage=1&toolbarbg='+(theme==='light'?'f8fafc':'0f172a')+'&theme='+theme+'&style=1&timezone=America%2FSao_Paulo&locale=br&allow_symbol_change=1';
+}
+function buildParts(m){
  const s=states[m],title=m==='br'?'Técnico Brasil':'Técnico EUA & Cripto',rows=selectedRows(s),top=autoTop(s);
  /* v1307: modo Cartões | Tabela e ordenação por coluna (guardados no aparelho). */
  const TT=w.DiarioTecTabela,modoT=TT?TT.lerModo():'cards',ordT=TT?TT.lerOrd():null,rowsT=TT?TT.ordenar(rows,ordT,r=>side(r,s),stageOf):rows;
@@ -613,7 +664,29 @@ function view(m){
   '<optgroup label="Radares Quantitativos">'+radarPresets.map(x=>option(x[0],x[1],s.preset)).join('')+'</optgroup></select>';
  const pend=Math.max(0,s.universe.length-s.next);
  const sigMap=dataSinalMap();
- const renderRow=r=>{const [key,x]=side(r,s),st=stageOf(x),pl=x.plan||{},vivo=cotacaoVivaTec(r.ticker,x.price),stV=statusGatilhoVivo(pl,key,vivo.px),cf=confluenciaInst(r,key,vivo.px),dtS=fmtDataSinal(sigMap.get(String(r.ticker).toUpperCase()+'|'+key));return '<tr data-tk="'+E(r.ticker)+'"><th>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),18)||'')+E(r.ticker)+(dtS?' <small style="display:block;font-weight:400;opacity:.75">📅 '+E(dtS)+'</small>':'')+(r.bdr?' <small>BDR '+E(r.bdr)+'</small>':'')+(r.holding?' <small>CARTEIRA</small>':'')+(r.watching?' <small>WL</small>':'')+'</th><td><span class="tech821-dir '+(key==='buy'?'up':'dn')+'">'+(key==='buy'?'COMPRA':'SHORT')+'</span></td><td><span class="tech-st-pill tech-st-'+st+'">'+E(stageLabels[st]||st)+'</span>'+(stV?' <small style="display:block;font-size:10.5px">'+E(stV.txt)+'</small>':'')+'</td><td class="tech-num">'+techScore(x.score)+'</td><td class="tech-num">'+fmt(x.metrics.rs,0)+'</td><td class="tech-num">'+fmt(pl.rr,2)+'</td><td class="tech-num">'+fmt(x.metrics.rvol,2)+'x</td><td class="tech-num">'+fmtMoney(pl.entry,r.market||'BR')+'</td><td class="tech-num">'+fmtMoney(pl.stop,r.market||'BR')+'</td><td class="tech-num">'+fmtMoney(pl.target1,r.market||'BR')+'</td><td>'+(cf.total?'🔥 Conf. Total · ':'')+(cf.squeeze?'⚡ Squeeze · ':'')+(cf.balProx?'⚠ Bal. · ':'')+(x.divergencia?.tipo?'Div. '+(x.divergencia.tipo==='alta'?'Alta':'Baixa')+' · ':'')+(x.fib.cluster?'Fibo · ':'')+(x.radars?.obvAntecipador?'OBV Antec. · ':'')+(x.metrics.obvConfirmed?'OBV OK':'OBV pend.')+'</td><td><button type="button" data-tech-detail="'+E(r.ticker)+'">Plano</button> <button type="button" data-dt815="foco" data-tk="'+E(r.ticker)+'">Terminal</button> <button type="button" data-tech-watch="'+E(r.ticker)+'">'+(r.watching?'WL ✓':'+WL')+'</button></td></tr>'};
+ const activeTk=(s.chartTk&&s.rows.some(r=>r.ticker===s.chartTk)?s.chartTk:'')||rowsT[0]?.ticker||s.rows[0]?.ticker||(m==='br'?'IBOV':'BTCUSDT');
+ const activeRow=rowsT.find(r=>r.ticker===activeTk)||s.rows.find(r=>r.ticker===activeTk)||null;
+ const activeMkt=activeRow?.market||(m==='br'?'BR':(/USDT$/i.test(activeTk)?'CRYPTO':'US'));
+ const tvSym=tvSymbolFor(activeTk,activeMkt),theme=tvTheme();
+ const tvKey=tvSym+'|'+s.tf+'|'+theme+'|'+(s.chartHidden?'0':'1');
+ const [actKey,actX]=activeRow?side(activeRow,s):['buy',null];
+ const actPl=actX?.plan||{},actSt=actX?stageOf(actX):'';
+ const barHtml=
+  '<div class="tech-tv-id">'+
+   (w.DiarioLogos?.html?.(String(activeTk).replace(/USDT$/,''),22)||'')+
+   '<div><div class="tech-tv-title"><b>'+E(activeTk)+'</b>'+
+    (actX?' <span class="tech821-dir '+(actKey==='buy'?'up':'dn')+'">'+(actKey==='buy'?'COMPRA':'SHORT')+'</span> <span class="tech-st-pill tech-st-'+actSt+'">'+E(stageLabels[actSt]||actSt)+'</span> <span class="tech-tv-nota">'+fmt(actX.score,1)+'/10</span>':' <span class="tech-tv-sub">'+E(title)+' · '+E(s.tf.toUpperCase())+'</span>')+
+   '</div>'+
+   (actX?'<div class="tech-tv-levels"><span>Gatilho <b>'+fmtMoney(actPl.entry,activeMkt)+'</b></span><span>Stop <b>'+fmtMoney(actPl.stop,activeMkt)+'</b></span><span>Alvo 1 <b>'+fmtMoney(actPl.target1,activeMkt)+'</b></span><span>R/R <b>'+fmt(actPl.rr,2)+'</b></span></div>':'<div class="tech-tv-levels"><span>Clique em qualquer ação nas Oportunidades abaixo para trocar o gráfico</span></div>')+
+   '</div></div>'+
+  '<div class="tech-tv-acts">'+
+   (activeRow?'<button type="button" class="btn s" data-tech-detail="'+E(activeTk)+'">Plano</button>':'')+
+   '<button type="button" class="btn s" data-dt815="foco" data-tk="'+E(activeTk)+'">Terminal</button>'+
+   '<a class="btn s" href="https://www.tradingview.com/chart/?symbol='+encodeURIComponent(tvSym)+'" target="_blank" rel="noopener noreferrer">TV ↗</a>'+
+   '<button type="button" class="btn s" data-tech-tv-toggle="1" title="'+(s.chartHidden?'Mostrar gráfico TradingView':'Recolher gráfico TradingView')+'">'+(s.chartHidden?'Mostrar':'Recolher')+'</button>'+
+  '</div>';
+ const frameHtml=s.chartHidden?'':'<iframe class="tech-tv-iframe" src="'+tvEmbedUrl(tvSym,s.tf,theme)+'" title="Gráfico TradingView '+E(activeTk)+'" loading="lazy" allowtransparency="true" allowfullscreen></iframe>';
+ const renderRow=r=>{const [key,x]=side(r,s),st=stageOf(x),pl=x.plan||{},vivo=cotacaoVivaTec(r.ticker,x.price),stV=statusGatilhoVivo(pl,key,vivo.px),cf=confluenciaInst(r,key,vivo.px),dtS=fmtDataSinal(sigMap.get(String(r.ticker).toUpperCase()+'|'+key)),isSel=r.ticker===activeTk;return '<tr data-tk="'+E(r.ticker)+'" class="'+(isSel?'tech-row-sel':'')+'" title="Clique para ver '+E(r.ticker)+' no gráfico acima"><th>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),18)||'')+E(r.ticker)+(dtS?' <small style="display:block;font-weight:400;opacity:.75">📅 '+E(dtS)+'</small>':'')+(r.bdr?' <small>BDR '+E(r.bdr)+'</small>':'')+(r.holding?' <small>CARTEIRA</small>':'')+(r.watching?' <small>WL</small>':'')+'</th><td><span class="tech821-dir '+(key==='buy'?'up':'dn')+'">'+(key==='buy'?'COMPRA':'SHORT')+'</span></td><td><span class="tech-st-pill tech-st-'+st+'">'+E(stageLabels[st]||st)+'</span>'+(stV?' <small style="display:block;font-size:10.5px">'+E(stV.txt)+'</small>':'')+'</td><td class="tech-num">'+techScore(x.score)+'</td><td class="tech-num">'+fmt(x.metrics.rs,0)+'</td><td class="tech-num">'+fmt(pl.rr,2)+'</td><td class="tech-num">'+fmt(x.metrics.rvol,2)+'x</td><td class="tech-num">'+fmtMoney(pl.entry,r.market||'BR')+'</td><td class="tech-num">'+fmtMoney(pl.stop,r.market||'BR')+'</td><td class="tech-num">'+fmtMoney(pl.target1,r.market||'BR')+'</td><td>'+(cf.total?'🔥 Conf. Total · ':'')+(cf.squeeze?'⚡ Squeeze · ':'')+(cf.balProx?'⚠ Bal. · ':'')+(x.divergencia?.tipo?'Div. '+(x.divergencia.tipo==='alta'?'Alta':'Baixa')+' · ':'')+(x.fib.cluster?'Fibo · ':'')+(x.radars?.obvAntecipador?'OBV Antec. · ':'')+(x.metrics.obvConfirmed?'OBV OK':'OBV pend.')+'</td><td><button type="button" data-tech-detail="'+E(r.ticker)+'">Plano</button> <button type="button" data-dt815="foco" data-tk="'+E(r.ticker)+'">Terminal</button> <button type="button" data-tech-watch="'+E(r.ticker)+'">'+(r.watching?'WL ✓':'+WL')+'</button></td></tr>'};
  const renderTabela=arr=>'<div class="scr-table-wrap tech-desk-table"><table class="tech-table"><thead>'+(TT?TT.cabecalho(ordT,'<th scope="col">Confluências</th><th scope="col">Ações</th>'):'<tr><th>Ativo</th><th>Direção</th><th>Estágio</th><th>Nota / 10</th><th>RS</th><th>R/R</th><th>Vol. rel.</th><th>Gatilho</th><th>Stop</th><th>Alvo 1</th><th>Confluências</th><th>Ações</th></tr>')+'</thead><tbody>'+arr.slice(0,80).map(renderRow).join('')+'</tbody></table></div>';
  const usRows=m==='world'?rowsT.filter(r=>r.market==='US'):[];
  const crRows=m==='world'?rowsT.filter(r=>r.market==='CRYPTO'):[];
@@ -628,25 +701,41 @@ function view(m){
     '<h4 style="margin:16px 0 6px;font-size:13px;color:var(--tx)">₿ Criptomoedas · 24/7 USDT ('+crRows.length+')</h4>'+
     (modoT==='tabela'?'':mobileCards(crRows,s))+renderTabela(crRows))
   :((modoT==='tabela'?'':mobileCards(rowsT,s))+renderTabela(rowsT));
- return '<div data-tech-root="'+m+'" data-cl-src="tec-'+m+'"><header class="an-header"><div><p class="an-kicker">SCANNER TÉCNICO QUANTITATIVO</p><h1 id="an-title" class="cl-head">'+(w.DiarioColorLink?.chip('tec-'+m)||'')+title+'</h1><p>Fibonaccing · Pisani · Minervini · Elliott · Radares estruturais · candles fechados</p></div><span class="an-badge">'+s.rows.length+' analisados</span></header>'+
- (w.DiarioFiboVisual?.view(m)||'')+
- opportunityBoard(s)+
- '<div class="tech-controls tech-controls-v1082">'+
- '<label>Estratégia / Radar '+presetSelect+'</label>'+
- '<label>Estágio '+choice('stage',stageOptions,s.stage)+'</label>'+
- '<label>Direção '+choice('dir',[['both','Ambos'],['buy','Compra · Alta'],['sell','Venda / Short']],s.dir)+'</label>'+
- '<label>Timeframe '+choice('tf',[['1d','Diário (1D)'],['1h','60 min (1H)'],['15m','15 min (15M)']],s.tf)+'</label>'+
- (m==='world'?'<label>Mercado '+choice('filter',[['all','Todos'],['us','Ações EUA (USD)'],['crypto','Cripto (USDT)']],s.filter)+'</label>':'')+
- '<label>Busca <input data-tech-search type="search" value="'+E(s.search)+'" placeholder="Ticker / nome" autocomplete="off"></label></div>'+
- '<div class="scr-top"><span role="status" aria-live="polite">'+(s.loading?(s.autoScan?'Varredura em lotes: ':'Coletando candles: ')+s.progress+' ativo(s) no lote…':s.error?E(s.error):E(s.info||'Snapshot local com prazo de validade.'))+'</span><div class="tech-action-grid"><button class="btn s" type="button" data-tech-reload="1" '+(s.loading&&!s.autoScan?'disabled':'')+'>Atualizar</button> <button class="btn s" type="button" data-tech-more="1" '+(s.loading||pend<=0?'disabled':'')+'>+ Lote</button> <button class="btn s" type="button" data-tech-scan-all="1" '+(pend<=0&&!s.autoScan?'disabled':'')+'>'+(s.autoScan?'Pausar varredura':'Varrer todos ('+pend+')')+'</button> <button class="btn s" type="button" data-eb-open="'+E(s.preset==='todos'?'fibo':s.preset.replace(/^radar-.*/,'fibo'))+'">Biblioteca</button> <button class="btn s" type="button" data-tech-pdf="1" '+(s.busyPDF||top.length<10?'disabled':'')+' title="'+(top.length<10?'Rode a varredura: o dossiê precisa de 10 ativos validados ('+top.length+' agora).':'Gerar o Dossiê PDF com os 10 melhores')+'">'+(top.length<10?'Dossiê PDF ('+top.length+'/10)':'Dossiê PDF Top 10')+'</button></div></div>'+
- coverageBar(s,m)+
- '<section class="scr-panel tech-panel'+(modoT==='tabela'?' tech1307-tabela':'')+'"><div class="scr-head"><h3>Oportunidades · '+rows.length+' no filtro</h3><span class="scr-hint">Nota 0–10 · confirmação em candles fechados</span>'+(TT?TT.alternador(modoT):'')+'</div>'+
- worldPills+
- corpoOport+
- (rows.length?'':'<p class="scr-empty">Nenhum setup com candles fechados e critérios confirmados para este filtro.</p>')+'</section>'+
- kpis(s)+graph(rows,s)+
- renderHistoricoSinaisTec(m)+
- detail(s,rows)+'</div>';
+ const bodyHtml=
+  '<section class="scr-panel tech-panel'+(modoT==='tabela'?' tech1307-tabela':'')+'"><div class="scr-head"><h3>Oportunidades · '+rows.length+' no filtro</h3><span class="scr-hint">Clique numa ação para ver no gráfico acima · candles fechados</span>'+(TT?TT.alternador(modoT):'')+'</div>'+
+  worldPills+
+  corpoOport+
+  (rows.length?'':'<p class="scr-empty">Nenhum setup com candles fechados e critérios confirmados para este filtro.</p>')+'</section>'+
+  kpis(s)+graph(rows,s)+
+  renderHistoricoSinaisTec(m)+
+  detail(s,rows);
+ const sideInner=
+  '<header class="tech-side-head"><div><p class="an-kicker">SCANNER TÉCNICO</p><h2 id="an-title" class="cl-head">'+(w.DiarioColorLink?.chip('tec-'+m)||'')+title+'</h2></div><span class="an-badge">'+s.rows.length+'</span></header>'+
+  (w.DiarioFiboVisual?.view(m)||'')+
+  opportunityBoard(s)+
+  '<div class="tech-controls tech-controls-v1082 tech-controls-side">'+
+  '<label>Estratégia / Radar '+presetSelect+'</label>'+
+  '<label>Estágio '+choice('stage',stageOptions,s.stage)+'</label>'+
+  '<label>Direção '+choice('dir',[['both','Ambos'],['buy','Compra · Alta'],['sell','Venda / Short']],s.dir)+'</label>'+
+  '<label>Timeframe '+choice('tf',[['1d','Diário (1D)'],['1h','60 min (1H)'],['15m','15 min (15M)']],s.tf)+'</label>'+
+  (m==='world'?'<label>Mercado '+choice('filter',[['all','Todos'],['us','Ações EUA (USD)'],['crypto','Cripto (USDT)']],s.filter)+'</label>':'')+
+  '<label>Busca <input data-tech-search type="search" value="'+E(s.search)+'" placeholder="Ticker / nome" autocomplete="off"></label></div>'+
+  '<div class="scr-top tech-side-actions"><span role="status" aria-live="polite">'+(s.loading?(s.autoScan?'Varredura em lotes: ':'Coletando candles: ')+s.progress+' ativo(s)…':s.error?E(s.error):E(s.info||'Snapshot local'))+'</span><div class="tech-action-grid"><button class="btn s" type="button" data-tech-reload="1" '+(s.loading&&!s.autoScan?'disabled':'')+'>Atualizar</button> <button class="btn s" type="button" data-tech-more="1" '+(s.loading||pend<=0?'disabled':'')+'>+ Lote</button> <button class="btn s" type="button" data-tech-scan-all="1" '+(pend<=0&&!s.autoScan?'disabled':'')+'>'+(s.autoScan?'Pausar':'Varrer ('+pend+')')+'</button> <button class="btn s" type="button" data-eb-open="'+E(s.preset==='todos'?'fibo':s.preset.replace(/^radar-.*/,'fibo'))+'">Biblioteca</button> <button class="btn s" type="button" data-tech-pdf="1" '+(s.busyPDF||top.length<10?'disabled':'')+' title="'+(top.length<10?'Rode a varredura: o dossiê precisa de 10 ativos validados ('+top.length+' agora).':'Gerar o Dossiê PDF com os 10 melhores')+'">'+(top.length<10?'PDF ('+top.length+'/10)':'PDF Top 10')+'</button></div></div>'+
+  coverageBar(s,m);
+ return {tvKey,barHtml,frameHtml,bodyHtml,sideInner,chartHidden:!!s.chartHidden};
+}
+function view(m){
+ const p=buildParts(m);
+ return '<div data-tech-root="'+m+'" data-cl-src="tec-'+m+'">'+
+  '<section class="scr-panel tech-tv-panel" aria-label="Gráfico TradingView do ativo selecionado">'+
+   '<div class="tech-tv-bar" id="tech-tv-bar">'+p.barHtml+'</div>'+
+   '<div class="tech-tv-frame-wrap" id="tech-tv-mount" data-tv-key="'+E(p.tvKey)+'"'+(p.chartHidden?' hidden':'')+'>'+p.frameHtml+'</div>'+
+  '</section>'+
+  '<div id="tech-main-body">'+p.bodyHtml+'</div></div>';
+}
+function sidebarView(m){
+ const p=buildParts(m);
+ return '<section class="ui-card tech-side-card" data-tech-side="'+m+'" aria-label="Controles do Scanner Técnico">'+p.sideInner+'</section>';
 }
 /* v821: nota técnica com barra na célula. */
 function techScore(v){const n=Number(v);if(!isFinite(n))return fmt(v);const c=n>=7?'ok':n>=5?'at':'';return '<span class="scr821-score '+c+'"><i style="width:'+Math.max(0,Math.min(100,n*10)).toFixed(0)+'%"></i></span>'+fmt(n)}
@@ -791,8 +880,24 @@ d.addEventListener('input',e=>{if(!e.target?.matches?.('[data-tech-search]')||!a
  if(e.target.value.length===0||e.target.value.length>=2){const sel=e.target.selectionStart;render();const field=d.querySelector('[data-tech-search]');if(field){field.focus();field.setSelectionRange(sel,sel)}}
 });
 d.addEventListener('click',async e=>{
- const el=e.target.closest('[data-tech-modo],[data-tech-ord],[data-tech-preset],[data-tech-mkt-pill],[data-tech-reload],[data-tech-more],[data-tech-scan-all],[data-tech-board-stage],[data-tech-watch],[data-tech-alerta],[data-tech-detail],[data-tech-point],[data-tech-close],[data-tech-pdf],[data-tech-ai],[data-tech-conselho]');
+ // v1369: clicar em qualquer linha da tabela ou card de Oportunidades troca o gráfico TradingView acima imediatamente
+ if(active()&&!e.target.closest('button,a,input,select,summary')){
+  const rowHit=e.target.closest('.tech-table tbody tr[data-tk], .tech-mcard[data-tk]');
+  if(rowHit&&rowHit.dataset.tk){
+   const m0=current,s0=states[m0],tk=String(rowHit.dataset.tk).trim().toUpperCase();
+   if(tk){
+    s0.chartTk=tk;s0.chartHidden=false;
+    try{w.DiarioBarraContexto?.definirFoco?.(tk);}catch{}
+    render();
+    const tvPanel=d.querySelector('.tech-tv-panel');
+    if(tvPanel){const rc=tvPanel.getBoundingClientRect();if(rc.top<0||rc.top>w.innerHeight*0.55)tvPanel.scrollIntoView({block:'nearest',behavior:'smooth'});}
+    return;
+   }
+  }
+ }
+ const el=e.target.closest('[data-tech-tv-toggle],[data-tech-modo],[data-tech-ord],[data-tech-preset],[data-tech-mkt-pill],[data-tech-reload],[data-tech-more],[data-tech-scan-all],[data-tech-board-stage],[data-tech-watch],[data-tech-alerta],[data-tech-detail],[data-tech-point],[data-tech-close],[data-tech-pdf],[data-tech-ai],[data-tech-conselho]');
  if(!el||!active())return;e.preventDefault();const m=current,s=states[m];
+ if(el.hasAttribute('data-tech-tv-toggle')){s.chartHidden=!s.chartHidden;render();return}
  if(el.dataset.techMktPill){s.filter=el.dataset.techMktPill;s.detail='';render();return}
  if(el.dataset.techModo){w.DiarioTecTabela?.gravarModo(el.dataset.techModo);render();return}
  if(el.dataset.techOrd){const TT=w.DiarioTecTabela;if(TT)TT.gravarOrd(TT.proxima(TT.lerOrd(),el.dataset.techOrd));render();return}
@@ -817,7 +922,7 @@ d.addEventListener('click',async e=>{
  }
  if(el.hasAttribute('data-tech-reload')){s.autoScan=false;void load(m);return}
  if(el.hasAttribute('data-tech-more')){void load(m,true);return}
- if(el.dataset.techDetail||el.dataset.techPoint){s.detail=el.dataset.techDetail||el.dataset.techPoint;render();void historicoNoDetalhe(m,s.detail);d.getElementById('tech-detail')?.scrollIntoView({block:'start',behavior:'smooth'});return}
+ if(el.dataset.techDetail||el.dataset.techPoint){const tk=el.dataset.techDetail||el.dataset.techPoint;s.chartTk=tk;s.detail=tk;render();void historicoNoDetalhe(m,s.detail);d.getElementById('tech-detail')?.scrollIntoView({block:'start',behavior:'smooth'});return}
  if(el.hasAttribute('data-tech-close')){s.detail='';render();return}
  if(el.dataset.techConselho){
   const tk=el.dataset.techTk||s.detail,ed=el.dataset.techConselho;
@@ -940,5 +1045,5 @@ async function historicoEstudio(ticker,market='BR',tf='1d',signal){
  const r=await candles({ticker,market},tf,signal||AbortSignal.timeout(20000));
  return {ticker,market,tf,candles:r.candles,fetchedAt:r.fetchedAt};
 }
-w.DiarioTecnico={view,enter,leave,load,getQuote,serie,historicoEstudio,candles:(asset,tf,signal)=>candles(asset,tf,signal)};
+w.DiarioTecnico={view,sidebarView,enter,leave,load,getQuote,serie,historicoEstudio,candles:(asset,tf,signal)=>candles(asset,tf,signal)};
 })(window,document);
