@@ -937,10 +937,11 @@ html body #an-root .tech-table th button.tech1307-ord.on{color:#FBBF24!important
 @media (min-width:1024px){
  #ap-root .ap-side{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 84px);overflow-y:auto}
 }
-/* v1354 — Padronização unificada dos menus de abas em Research (mesmo padrão Liquid Glass Capsule do app inteiro) */
+/* v1358 — Design System único dos menus de abas em Research (mesmo padrão Liquid Glass Capsule do app inteiro) */
 #an-root .an830-seg,
 #an-root .rtq-tabs,
-#ap-root .ap-seg{
+#ap-root .ap-seg,
+#ap-root .ap-subs{
  padding:4px!important;
  border-radius:14px!important;
  background:linear-gradient(180deg,rgba(24,29,42,.88),rgba(13,16,24,.94))!important;
@@ -950,7 +951,8 @@ html body #an-root .tech-table th button.tech1307-ord.on{color:#FBBF24!important
 }
 #an-root .an830-seg button,
 #an-root .rtq-tabs button,
-#ap-root .ap-seg button{
+#ap-root .ap-seg button,
+#ap-root .ap-subs button{
  border-radius:10px!important;
  border:1px solid transparent!important;
  background:transparent!important;
@@ -958,12 +960,10 @@ html body #an-root .tech-table th button.tech1307-ord.on{color:#FBBF24!important
  color:#94A3B8!important;
  font-weight:600!important;
 }
-#an-root .an830-seg button.on,
-#an-root .an830-seg button[aria-selected="true"],
-#an-root .rtq-tabs button.on,
-#an-root .rtq-tabs button[aria-selected="true"],
-#ap-root .ap-seg button.on,
-#ap-root .ap-seg button[aria-selected="true"]{
+#an-root .an830-seg button:is(.on,.selected,[aria-selected="true"]),
+#an-root .rtq-tabs button:is(.on,.selected,[aria-selected="true"]),
+#ap-root .ap-seg button:is(.on,.selected,[aria-selected="true"]),
+#ap-root .ap-subs button:is(.on,.selected,[aria-selected="true"]){
  background:rgba(245,158,11,.15)!important;
  border-color:rgba(245,158,11,.52)!important;
  color:#FDE68A!important;
@@ -972,12 +972,20 @@ html body #an-root .tech-table th button.tech1307-ord.on{color:#FBBF24!important
 }
 html[data-v427-tema=claro] #an-root .an830-seg,
 html[data-v427-tema=claro] #an-root .rtq-tabs,
-html[data-v427-tema=claro] #ap-root .ap-seg{
+html[data-v427-tema=claro] #ap-root .ap-seg,
+html[data-v427-tema=claro] #ap-root .ap-subs{
  background:#F1F5F9!important;border-color:#CBD5E1!important;box-shadow:none!important;
 }
-html[data-v427-tema=claro] #an-root .an830-seg button.on,
-html[data-v427-tema=claro] #an-root .rtq-tabs button.on,
-html[data-v427-tema=claro] #ap-root .ap-seg button.on{
+html[data-v427-tema=claro] #an-root .an830-seg button,
+html[data-v427-tema=claro] #an-root .rtq-tabs button,
+html[data-v427-tema=claro] #ap-root .ap-seg button,
+html[data-v427-tema=claro] #ap-root .ap-subs button{
+ color:#475569!important;
+}
+html[data-v427-tema=claro] #an-root .an830-seg button:is(.on,.selected,[aria-selected="true"]),
+html[data-v427-tema=claro] #an-root .rtq-tabs button:is(.on,.selected,[aria-selected="true"]),
+html[data-v427-tema=claro] #ap-root .ap-seg button:is(.on,.selected,[aria-selected="true"]),
+html[data-v427-tema=claro] #ap-root .ap-subs button:is(.on,.selected,[aria-selected="true"]){
  background:#FEF3C7!important;border-color:#D97706!important;color:#92400E!important;box-shadow:none!important;
 }
 
