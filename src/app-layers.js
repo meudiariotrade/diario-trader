@@ -17033,16 +17033,12 @@ html.au-aberto,html.au-aberto body{overflow:hidden}
         const o = new URL(location.pathname, location.origin);
         (o.searchParams.set("terminal", "1"),
           window.DIARIO_DEMO && o.searchParams.set("demo", "1"));
-        const F = window.open(
-          o.href,
-          "diario-terminal-desktop",
-          "popup=yes,width=1440,height=900,resizable=yes,scrollbars=yes",
-        );
+        const F = window.open(o.href, "_blank");
         if (!F)
           return (
             typeof toast == "function" &&
               toast(
-                "O navegador bloqueou a janela. Permita pop-ups deste site e tente novamente.",
+                "O navegador bloqueou a nova aba. Permita pop-ups deste site e tente novamente.",
               ),
             !1
           );

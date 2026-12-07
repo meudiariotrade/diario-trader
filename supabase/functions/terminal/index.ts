@@ -1169,11 +1169,22 @@ async function fredApi(id: string, chave: string): Promise<Ponto[]> {
   if (!out.length) throw new Error('FRED API ' + id + ' vazio');
   return out;
 }
+const fredPublico = () => cacheado('fred|publico-gh', 3600_000, async () => {
+  const u = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/fred-eua.json';
+  const r = await pega(u, { Accept: 'application/json' }, 12_000);
+  const j = await r.json();
+  return (j && typeof j.series === 'object' && j.series) ? j.series as Record<string, Ponto[]> : {};
+});
 const fred = (id: string) => cacheado('fred|' + id, 6 * 3600_000, () => fredVez(async () => {
   const chave = await fredChave();
   let erroApi = '';
   if (chave) { try { return await fredApi(id, chave); } catch (e) { erroApi = 'API FRED: ' + String((e as Error)?.message || e).slice(0, 80); } }
   else erroApi = 'sem FRED_API_KEY no Worker';
+  try {
+    const pub = await fredPublico();
+    const arr = pub?.[id];
+    if (Array.isArray(arr) && arr.length) return arr.map((p) => [String(p[0]), Number(p[1])] as Ponto);
+  } catch { /* tenta CSV direto */ }
   const u = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${anosAtras(4)}`;
   try { const L = leFRED(await (await pega(u, { Accept: 'text/csv,*/*' }, 20_000)).text()); if (L.length) return L; throw new Error('FRED ' + id + ' vazio'); }
   catch { try { await new Promise((r) => setTimeout(r, 1500)); const L = leFRED(await (await pega(u, { Accept: 'text/csv,*/*' }, 25_000)).text()); if (!L.length) throw new Error('FRED ' + id + ' vazio'); return L; }
@@ -1358,6 +1369,8 @@ async function copomRes() {
   if(!cdiS.length){const v=await mercadoCache('cdi');if(v){cdiS=leSGS(v.payload);avisos.push('CDI da última coleta disponível: '+v.fetched_at)}}
   if(!selS.length){const v=await mercadoCache('selic');if(v){selS=leSGS(v.payload);avisos.push('Selic da última coleta disponível: '+v.fetched_at)}}
   if(!cdiS.length){let diario:any[]=[];try{diario=await sgs(12,5)}catch{}if(!diario.length){const v=await mercadoCache('cdi_diario');if(v)diario=leSGS(v.payload)}if(diario.length){cdiS=diario.filter(x=>Number.isFinite(x[1])&&x[1]>=0).map(x=>[x[0],(Math.pow(1+x[1]/100,252)-1)*100]);avisos.push('CDI anualizado a partir do CDI diário oficial (SGS 12, base 252 dias úteis).')}}
+  if(!selS.length){try{const j=await (await pega('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/macro-fiscal.json',{Accept:'application/json'},10_000)).json();const v=Number(j?.brasil?.selic_meta?.valor);if(Number.isFinite(v)&&v>0)selS=[[String(j?.brasil?.selic_meta?.data||hoje.toISOString().slice(0,10)),v]];}catch{}}
+  if(!cdiS.length){try{const j=await (await pega('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/rf-series.json',{Accept:'application/json'},10_000)).json();const ult=Array.isArray(j?.cdi)?j.cdi[j.cdi.length-1]:null;const v=Number(ult?.[1]);if(Number.isFinite(v)&&v>0)cdiS=[[ult?.[0]?new Date(Number(ult[0])*1000).toISOString().slice(0,10):hoje.toISOString().slice(0,10),v]];}catch{}}
   const por=new Map(L.map(x=>[x.s,x]));const di=vs.map(v=>({venc:v.venc,cod:v.cod,taxa:por.get(v.tk)?.close,ts:por.get(v.tk)?.update_time,var_pb:typeof por.get(v.tk)?.change_abs==='number'?Math.round(por.get(v.tk)!.change_abs*100):null})).filter(x=>typeof x.taxa==='number'&&Number.isFinite(x.taxa)&&x.taxa>0);
   const cdi=cdiS.at(-1)?.[1]??null,selic=selS.at(-1)?.[1]??null;
   if(!di.length)avisos.push('Curva DI1 indisponível. Sem curva, não são calculados cenários implícitos.');

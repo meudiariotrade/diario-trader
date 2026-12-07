@@ -87,9 +87,9 @@
     }
     const atual = pa.pop.querySelector('.bbg-wst.on')?.textContent?.trim() || 'Painéis';
     pa.rotulo(atual);
-    const mais = menu(keys, 'mais', 'Mais opções', IC.mais, keys.querySelector(':scope > .bbg-cheia'));
+    const mais = menu(keys, 'mais', 'Mais opções', IC.mais, keys.querySelector(':scope > .bbg-win') || keys.querySelector(':scope > .bbg-cheia'));
     mais.rotulo('');
-    for (const [k, sel] of [['dens', ':scope > .bbg-dens'], ['win', ':scope > .bbg-win'], ['copy', ':scope > .bbg-copy']]) recolhe(keys, mais.pop, k, keys.querySelector(sel));
+    for (const [k, sel] of [['dens', ':scope > .bbg-dens'], ['copy', ':scope > .bbg-copy']]) recolhe(keys, mais.pop, k, keys.querySelector(sel));
     t.classList.add('td9-topo');
   }
 

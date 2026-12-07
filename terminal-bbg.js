@@ -204,7 +204,7 @@
   const dn=k.querySelector('[data-bbg-dens]');
   if(dn){const lbl={compact:'Compacta',normal:'Normal',comfortable:'Confortável'}[dens()]||'Compacta';if(dn.textContent!==lbl)dn.textContent=lbl}
   const wn=k.querySelector('[data-bbg-win]'),cp=k.querySelector('[data-bbg-copy]'),ded=g(()=>root.DiarioTerminalWindow?.isDedicated?.(),false);
-  if(wn){const lbl=ded?'Voltar ao Diário':'Nova janela';if(wn.textContent!==lbl)wn.textContent=lbl;wn.title=ded?'Retornar ao Diário Trader':'Abrir Terminal em janela independente (?terminal=1)'}
+  if(wn){const lbl=ded?'← Voltar ao Diário':'↗ Nova aba';if(wn.textContent!==lbl)wn.textContent=lbl;wn.title=ded?'Retornar ao Diário de Trader':'Abrir Terminal em nova aba dedicada em tela cheia (?terminal=1)'}
   if(cp)cp.hidden=!ded;
   const t=k.querySelector('[data-bbg-cheia]'),ehCheia=cheia();
   const fsIco=ehCheia?'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><path d="M3 3l10 10M13 3L3 13"/></svg>Sair':'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>Tela cheia';
