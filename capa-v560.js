@@ -15,6 +15,8 @@
   const hoje = new Date();
   const iso = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
   const primeiraDoDia = get(KEY_DIA) !== iso;
+  // v1345: reaberturas no mesmo dia abrem direto no app (evita travamento e transparência sobre os cards já carregados).
+  if (!primeiraDoDia) { w.DiarioCapa = { aberta: false }; return; }
   const reduz = w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let parado = get(KEY_PARADO) === '1' || reduz;
   const diaAno = Math.floor((hoje - new Date(hoje.getFullYear(), 0, 0)) / 864e5);
@@ -84,8 +86,8 @@
         el.remove();
         w.dispatchEvent(new CustomEvent('diario:capa-aberta'));
         try { (foco && foco.isConnected ? foco : d.querySelector('#onb input, #app button, #app a'))?.focus({ preventScroll: true }); } catch { }
-      }, 520);
-    }, parado ? 120 : 1150);
+      }, 240);
+    }, parado ? 60 : 520);
   }
   function tecla(e) {
     if (!aberta) return;

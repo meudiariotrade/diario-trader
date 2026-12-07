@@ -898,16 +898,18 @@ html[data-v427-tema=claro] .rtq-tag-sinal{background:rgba(79,70,229,.08);color:#
 #an-root .tech1307-modo{display:inline-flex;gap:6px;margin-left:auto}
 /* cores do selecionado seguem o padrão global de botão .on / aria-pressed (véu âmbar) */
 html body #an-root [data-tech-root] .tech1307-modo button{min-height:40px;padding:6px 14px;border-radius:999px!important;font-size:12.5px;font-weight:600;cursor:pointer}
-#an-root .tech-table th[aria-sort]{text-align:left;white-space:nowrap}
-#an-root .tech1307-ord{background:none;border:0;padding:4px 0;margin:0;color:inherit;font:inherit;font-weight:600;letter-spacing:inherit;text-transform:inherit;cursor:pointer;white-space:nowrap;min-height:32px}
-#an-root .tech1307-ord.on{color:#FBBF24}
-#an-root .tech-table td.tech-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+html body #an-root .tech-table th[aria-sort]{text-align:right;white-space:nowrap;padding:8px 10px}
+html body #an-root .tech-table th:first-child,html body #an-root .tech-table th:nth-child(2),html body #an-root .tech-table th:nth-child(3){text-align:left}
+html body #an-root .tech-table th button.tech1307-ord{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:4px 2px!important;margin:0!important;color:inherit!important;font:inherit!important;font-weight:700!important;letter-spacing:inherit!important;text-transform:inherit!important;cursor:pointer;white-space:nowrap!important;min-height:32px!important;height:auto!important;display:inline-flex!important;align-items:center!important;gap:4px!important}
+html body #an-root .tech-table th button.tech1307-ord.on{color:#FBBF24!important}
+#an-root .tech-table td.tech-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding:8px 10px}
 @media(max-width:859px){
  #an-root .tech1307-tabela .tech-desk-table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y!important;overscroll-behavior-x:contain!important}
- #an-root .tech1307-tabela .tech-table{min-width:1040px}
- #an-root .tech1307-tabela .tech-table :is(td,th){white-space:nowrap}
- #an-root .tech1307-tabela .tech-table tbody th,#an-root .tech1307-tabela .tech-table thead th:first-child{position:sticky;left:0;z-index:1;background:#0d0f15}
- #an-root .tech1307-ord{min-height:40px}
+ #an-root .tech1307-tabela .tech-table{min-width:1040px;border-collapse:separate;border-spacing:0}
+ #an-root .tech1307-tabela .tech-table :is(td,th){white-space:nowrap;padding:8px 10px}
+ #an-root .tech1307-tabela .tech-table tbody th,#an-root .tech1307-tabela .tech-table thead th:first-child{position:sticky;left:0;z-index:3;background:#0d0f15!important;min-width:112px;border-right:1px solid rgba(148,163,184,.18)}
+ html[data-v427-tema=claro] #an-root .tech1307-tabela .tech-table tbody th,html[data-v427-tema=claro] #an-root .tech1307-tabela .tech-table thead th:first-child{background:#fff!important}
+ #an-root .tech1307-ord{min-height:36px!important}
  #an-root .tech1307-modo{margin-left:0}
 }
 /* v1314 — carteira de renda fixa montada pelo código (L2 dentro do card) */

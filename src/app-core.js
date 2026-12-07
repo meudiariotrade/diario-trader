@@ -72515,7 +72515,7 @@ document.addEventListener('change', event => {
       tab === "mercado" &&
       MKT.tab === "cq" &&
       cqPonte().then(() => {
-        (cqPinta(), cqAlertaChecar());
+        (typeof cqMorph === "function" ? cqMorph() : cqPinta(), cqAlertaChecar());
       });
   }, 15e3));
 try {
