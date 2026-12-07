@@ -582,22 +582,25 @@ function leituraHumanaTec(r,x,direction,conf,stVivo,money){
   (conf?.resumo?' Cruzamento institucional: '+conf.resumo+'.':'');
  return '<div style="margin:10px 0;padding:10px 12px;border-radius:10px;border:1px solid var(--ln);background:var(--b2);font-size:12.5px;line-height:1.45"><b>🧠 Leitura Humana do Gráfico</b><div style="margin-top:4px">'+E(p1+' '+p2)+'</div><div class="scr-hint" style="margin-top:4px;opacity:.9">'+E(p3)+'</div></div>';
 }
-function calcMaoDados(risco,plan,direction){
+function calcMaoDados(risco,plan,direction,mkt){
  const e=Number(plan?.entry),st=Number(plan?.stop),t1=Number(plan?.target1),tf=Number(plan?.targetFinal);
  const dist=Math.abs(e-st);
  if(!(risco>0)||!(e>0)||!(dist>0))return null;
- const qtd=Math.max(1,Math.floor(risco/dist));
+ const frac=String(mkt||'').toUpperCase()==='CRYPTO';
+ const rawQtd=risco/dist;
+ const qtd=frac?Number(rawQtd.toFixed(rawQtd<1?4:3)):Math.max(1,Math.floor(rawQtd));
  const cap=qtd*e;
- const parcialQtd=Math.floor(qtd/2);
+ const parcialQtd=frac?qtd/2:Math.floor(qtd/2);
  const buy=direction!=='sell';
- const ganhoA1=t1>0?parcialQtd*(buy?t1-e:e-t1):null;
+ const ganhoA1=t1>0&&parcialQtd>0?parcialQtd*(buy?t1-e:e-t1):null;
  const ganhoFin=tf>0?qtd*(buy?tf-e:e-tf):null;
- return {qtd,cap,parcialQtd,ganhoA1,ganhoFin,riscoReal:qtd*dist};
+ const qtdTxt=frac?qtd.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4}):qtd.toLocaleString('pt-BR');
+ return {qtd,qtdTxt,cap,parcialQtd,ganhoA1,ganhoFin,riscoReal:qtd*dist};
 }
 function calcMaoHtml(plan,direction,mkt){
- const risco=riscoSalvo(),d0=calcMaoDados(risco,plan,direction),money=v=>fmtMoney(v,mkt);
+ const risco=riscoSalvo(),d0=calcMaoDados(risco,plan,direction,mkt),money=v=>fmtMoney(v,mkt);
  const resumo=d0
-  ?'Qtd: <b>'+d0.qtd.toLocaleString('pt-BR')+'</b> · Capital: <b>'+money(d0.cap)+'</b> · Risco real: <b>'+money(d0.riscoReal)+'</b>'+(d0.ganhoA1!=null?' · Parcial 50% no Alvo 1: <b>+'+money(d0.ganhoA1)+'</b> (sobe stop p/ breakeven)':'')+(d0.ganhoFin!=null?' · Alvo final: <b>+'+money(d0.ganhoFin)+'</b>':'')
+  ?'Qtd: <b>'+d0.qtdTxt+'</b> · Capital: <b>'+money(d0.cap)+'</b> · Risco real: <b>'+money(d0.riscoReal)+'</b>'+(d0.ganhoA1!=null?' · Parcial 50% no Alvo 1: <b>+'+money(d0.ganhoA1)+'</b> (sobe stop p/ breakeven)':'')+(d0.ganhoFin!=null?' · Alvo final: <b>+'+money(d0.ganhoFin)+'</b>':'')
   :'Informe um risco válido para calcular o tamanho da mão.';
  return '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--ln);display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px">'+
   '<label style="display:inline-flex;align-items:center;gap:6px"><span>Risco/trade:</span><input type="number" min="10" step="50" value="'+risco+'" data-tech-risco="1" data-e="'+(plan?.entry??'')+'" data-s="'+(plan?.stop??'')+'" data-t1="'+(plan?.target1??'')+'" data-tf="'+(plan?.targetFinal??'')+'" data-dir="'+E(direction)+'" data-mkt="'+E(mkt)+'" style="width:92px;padding:3px 6px"></label>'+
@@ -1019,9 +1022,9 @@ d.addEventListener('input',e=>{
  const box=inp.closest('.tech-trade-plan')?.querySelector('[data-tech-mao-out]');
  if(!box)return;
  const pl={entry:Number(inp.dataset.e),stop:Number(inp.dataset.s),target1:Number(inp.dataset.t1),targetFinal:Number(inp.dataset.tf)};
- const d0=calcMaoDados(v,pl,inp.dataset.dir||'buy'),money=x=>fmtMoney(x,inp.dataset.mkt||'BR');
+ const d0=calcMaoDados(v,pl,inp.dataset.dir||'buy',inp.dataset.mkt||'BR'),money=x=>fmtMoney(x,inp.dataset.mkt||'BR');
  box.innerHTML=d0
-  ?'Qtd: <b>'+d0.qtd.toLocaleString('pt-BR')+'</b> · Capital: <b>'+money(d0.cap)+'</b> · Risco real: <b>'+money(d0.riscoReal)+'</b>'+(d0.ganhoA1!=null?' · Parcial 50% no Alvo 1: <b>+'+money(d0.ganhoA1)+'</b> (sobe stop p/ breakeven)':'')+(d0.ganhoFin!=null?' · Alvo final: <b>+'+money(d0.ganhoFin)+'</b>':'')
+  ?'Qtd: <b>'+d0.qtdTxt+'</b> · Capital: <b>'+money(d0.cap)+'</b> · Risco real: <b>'+money(d0.riscoReal)+'</b>'+(d0.ganhoA1!=null?' · Parcial 50% no Alvo 1: <b>+'+money(d0.ganhoA1)+'</b> (sobe stop p/ breakeven)':'')+(d0.ganhoFin!=null?' · Alvo final: <b>+'+money(d0.ganhoFin)+'</b>':'')
   :'Informe um risco válido para calcular o tamanho da mão.';
 });
 let _techProfitUlt=0,_techProfitTm=null;

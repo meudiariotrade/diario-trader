@@ -614,12 +614,19 @@
   if(mtf===false)penalties.push({label:'Timeframe superior desalinhado',delta:-0.5});
   const score=rawScore;
   const scoreDetail={rawScore,penalties,adjustedScore:round(Math.max(0,Math.min(10,rawScore+penalties.reduce((a,x)=>a+x.delta,0))),1)};
-  const entry=turn.confirmed&&turn.reference?turn.reference:pivot,riskBase=Math.max(atr14*.9,p*.005),st=dir===1?Math.min(p-riskBase,s20-atr14*.4,fib.defense?.[0]??p-riskBase):Math.max(p+riskBase,s20+atr14*.4,fib.defense?.[1]??p+riskBase);
+  const entry=turn.confirmed&&turn.reference?turn.reference:pivot,riskBase=Math.max(atr14*.9,p*.005);
+  const maxStopDist=Math.min(atr14*3.5,entry*.15);
+  const fibDef=dir===1?fib.defense?.[0]:fib.defense?.[1];
+  const fibDefOk=Number.isFinite(fibDef)&&fibDef>0&&(entry-fibDef)*dir>0&&Math.abs(entry-fibDef)<=maxStopDist?fibDef:null;
+  const stRaw=dir===1?Math.min(p-riskBase,s20-atr14*.4,fibDefOk??p-riskBase):Math.max(p+riskBase,s20+atr14*.4,fibDefOk??p+riskBase);
+  const st=Math.abs(entry-stRaw)>maxStopDist?entry-dir*maxStopDist:stRaw;
   const stop=st>0?st:null,risk=stop===null?null:(entry-stop)*dir,
    segments=fib.segments[0]||fib.segments[1],ext=segments?.ext||[],target=r=>ext.find(x=>x.r===r)?.price??null;
-  const future=r=>{const p=target(r);return Number.isFinite(p)&&p>0&&(p-entry)*dir>0?p:null};
-  const t1=future(1.11),t2a=future(1.272),t2=future(1.414),t3=future(1.618),rr=risk>0&&t2a!==null?(t2a-entry)*dir/risk:null,rrAlvo3=risk>0&&t2!==null?(t2-entry)*dir/risk:null;
-  const net=riskNet({entry,stop,target2a:t2a},dir,opts.market);
+  const future=r=>{const pr=target(r);return Number.isFinite(pr)&&pr>0&&(pr-entry)*dir>0?pr:null};
+  const rProj=m=>risk>0?Math.max(0.0001,entry+dir*risk*m):null;
+  const t1=future(1.11)??rProj(1.2),t2a=future(1.272)??rProj(1.8),t2=future(1.414)??rProj(2.4),t3=future(1.618)??rProj(3.0);
+  const rrRef=t2a??t2??t3??t1,rr=risk>0&&rrRef!==null?(rrRef-entry)*dir/risk:null,rrAlvo3=risk>0&&t2!==null?(t2-entry)*dir/risk:null;
+  const net=riskNet({entry,stop,target2a:rrRef},dir,opts.market);
   const active=trend&&breakout&&obvConfirmed&&rvol>1&&vol>3&&stop!==null;
   const bollinger=boll(c);
   const dow=analyzeDow(c,sw);
