@@ -29475,27 +29475,33 @@ try {
       tm || (tm = setTimeout(consulta, 60));
     }
     /** Logo resolvido agora (ou null) e agenda a consulta quando ainda não se sabe. */
+    const falhados = new Set();
     function urls(t) {
-      const k = norm(t), v = local(k);
+      const k = norm(t);
+      if (falhados.has(k)) return null;
+      const v = local(k);
       if (v === undefined) { pede(k); return null; }
       return v;
     }
     /** Fallback quando o brapi não tem o ticker: tenta o ticker base, depois o TradingView. */
     function falhou(t, url) {
       const k = norm(t);
-      if (!ehB3(k)) return null;
+      if (!ehB3(k)) { falhados.add(k); return null; }
       const base = k.replace(/\d+F?$/, ""), lista = [base + "3", base + "4", base + "11"].filter((x) => x !== k).map(BRAPI);
       const i = lista.indexOf(url);
-      if (i < lista.length - 1) return lista[i + 1];
-      mem.delete(k); pede(k); return null;
+      if (i >= 0 && i < lista.length - 1) return lista[i + 1];
+      if (i === -1 && lista.length && url === BRAPI(k)) return lista[0];
+      falhados.add(k);
+      mem.set(k, null);
+      return null;
     }
     async function resolve(lista) {
       const ks = [...new Set((lista || []).map(norm).filter(Boolean))];
-      ks.forEach((k) => local(k) === undefined && pede(k));
+      ks.forEach((k) => !falhados.has(k) && local(k) === undefined && pede(k));
       tm && (clearTimeout(tm), consulta());
       for (let i = 0; i < 40 && (emCurso || fila.size); i++) await (emCurso || new Promise((r) => setTimeout(r, 80)));
       const o = {};
-      ks.forEach((k) => { o[k] = mem.has(k) ? mem.get(k) : local(k) || null; });
+      ks.forEach((k) => { o[k] = falhados.has(k) ? null : (mem.has(k) ? mem.get(k) : local(k) || null); });
       return o;
     }
     /** HTML do logo (círculo) — bandeiras sobrepostas nos pares. */
@@ -29510,6 +29516,7 @@ try {
       const sp = img.closest(".dl-logo"), k = sp && sp.dataset.dl, prox = k && falhou(k, img.src);
       if (prox) img.src = prox;
       else if (sp) {
+        img.onerror = null;
         const pm = /^PAIS:([A-Z]{2})$/.exec(k || "");
         img.remove();
         if (!sp.querySelector("img")) {
@@ -29522,12 +29529,12 @@ try {
     w.addEventListener("diario-logos", (ev) => {
       const ks = new Set(ev.detail || []);
       document.querySelectorAll(".dl-logo.dl-vazio[data-dl]").forEach((sp) => {
-        if (!ks.has(sp.dataset.dl)) return;
+        if (!ks.has(sp.dataset.dl) || falhados.has(sp.dataset.dl)) return;
         const novo = html(sp.dataset.dl, parseFloat(sp.style.getPropertyValue("--dl")) || 20);
         novo.includes("<img") && (sp.outerHTML = novo);
       });
       document.querySelectorAll(".ta-avatar[data-dl-pendente]").forEach((t) => {
-        const k = t.dataset.dlPendente, v = ks.has(k) && mem.get(k);
+        const k = t.dataset.dlPendente, v = !falhados.has(k) && ks.has(k) && mem.get(k);
         if (!v) return;
         delete t.dataset.dlPendente;
         anexa(t, v);
@@ -29539,7 +29546,7 @@ try {
       const s = document.createElement("img");
       ((s.className = "ta-logo"), (s.alt = ""), (s.decoding = "async"), (s.referrerPolicy = "no-referrer"),
         (s.onload = () => { s.naturalWidth > 0 && t.classList.add("ta-has-logo"); }),
-        (s.onerror = () => { const prox = falhou(t.dataset.ticker || "", s.src); prox ? (s.src = prox) : (s.remove(), t.classList.remove("ta-has-logo")); }),
+        (s.onerror = () => { const prox = falhou(t.dataset.ticker || "", s.src); prox ? (s.src = prox) : ((s.onerror = null), s.remove(), t.classList.remove("ta-has-logo")); }),
         (s.src = v.urls[0]), t.append(s), (t.dataset.logoProvider = v.fonte));
     }
     /** Para o TraderAssetIdentity: completa avatares sem logo (ativos novos pesquisados no futuro). */

@@ -922,3 +922,19 @@ html body #an-root .tech-table th button.tech1307-ord.on{color:#FBBF24!important
 .rtq-rf-val small{color:#94A3B8;font-weight:500;margin-left:4px}
 .rtq-rf-tipo{color:#94A3B8}
 .rtq-rf-item p{margin:6px 0 0;font-size:13px;line-height:1.45;color:#CBD5E1}
+/* v1352 — Auditoria Desktop: alinhamento de tabelas, FIIs sem corte à direita, Opções sem vazio, Plano sem corte e sidebar sticky em Rankings */
+.rtq-shell{min-width:0;width:100%;max-width:100%}
+.rtq-grid{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))!important;width:100%;min-width:0}
+.rtq-card{min-width:0;overflow:hidden;box-sizing:border-box}
+.rtq-patr-tab table{width:100%;table-layout:auto}
+.rtq-patr-tab th:nth-child(2),.rtq-patr-tab th:nth-child(3),.rtq-patr-tab th:nth-child(4),.rtq-patr-tab th:nth-child(5){text-align:right!important}
+.rtq-patr-tab td:nth-child(2),.rtq-patr-tab td:nth-child(3),.rtq-patr-tab td:nth-child(4),.rtq-patr-tab td:nth-child(5){text-align:right!important;font-variant-numeric:tabular-nums}
+.rtq-patr-tab th:first-child,.rtq-patr-tab td:first-child,.rtq-patr-tab th:last-child,.rtq-patr-tab td:last-child{text-align:left!important}
+#an-root .tech-desk-table{overflow-x:auto!important;max-width:100%!important}
+#an-root .tech-table th:last-child,#an-root .tech-table td:last-child{white-space:nowrap!important;min-width:176px;text-align:right}
+#an-root .tech-table td:last-child button{padding:4px 9px!important;font-size:11.5px!important;min-height:30px!important;white-space:nowrap!important}
+#ap-root .ap-n small{margin-left:5px;display:inline-block}
+@media (min-width:1024px){
+ #ap-root .ap-side{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 84px);overflow-y:auto}
+}
+

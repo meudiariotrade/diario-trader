@@ -2596,7 +2596,7 @@ function flwHtml() {
       </div>`;
     })();
     const adrsHtml = adrs.length
-      ? `<div class="sm" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--bd)"><div class="top" style="margin-bottom:6px"><b>Ações brasileiras em NY (ADRs do EWZ)</b><span class="mut">${adrs.length} papéis</span></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${adrs.map((it) => {
+      ? `<div class="sm" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--bd);width:100%"><div class="top" style="margin-bottom:6px"><b>Ações brasileiras em NY (ADRs do EWZ)</b><span class="mut">${adrs.length} papéis</span></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;width:100%">${adrs.map((it) => {
           const tk = String(it.s || it.c || "").toUpperCase();
           const b3 = FLW_ADR_B3[tk] || "";
           const p = Number(it.chp ?? it.d1 ?? it.pct);

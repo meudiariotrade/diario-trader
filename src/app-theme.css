@@ -10047,4 +10047,21 @@ html body.mtv-ag-sub #dt970-ag-week,
 html body.mtv-ag-sub #dt970-ag-bar,
 html body.mtv-ag-sub #dt970-ag-next,
 html body.mtv-ag-sub #dt962-ag-cd{display:none!important}
-
+/* v1352 — Auditoria Desktop: Diário completo do dia no topo da Rotina, fim de espaços vazios em Rotina/Trades/Notícias/Fluxo e fontes estáveis */
+html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#app[data-tela="dia"] .v4-page,
+#app[data-tela="dia"] .v4-day{display:flex!important;flex-direction:column!important;gap:14px}
+#app[data-tela="dia"] #dt393-workspace{order:-1!important;width:100%!important;margin-top:0!important}
+@media (min-width:1024px){
+ #app[data-tela="dia"] .v4-two:has(> :only-child),
+ #app[data-tela="dia"] .g2:has(> :only-child){grid-template-columns:minmax(0,1fr)!important}
+ #app[data-tela="dia"] .v4-two,
+ #app[data-tela="ops"] .v4-two{align-items:stretch!important}
+ #app[data-tela="ops"] .v4-two > div{display:flex;flex-direction:column;gap:12px}
+ #app [data-intel-etapa1][data-route="noticias"],
+ #app [data-intel-etapa1][data-route="noticias"] [data-intel-content],
+ #app [data-intel-etapa1][data-route="noticias"] [data-intel-content] > *{width:100%!important;max-width:none!important;box-sizing:border-box}
+ #app [data-intel-etapa1][data-route="noticias"] [data-intel-content] article,
+ #app [data-intel-etapa1][data-route="noticias"] [data-intel-content] .intel-item,
+ #app [data-intel-etapa1][data-route="noticias"] [data-intel-content] .v810-ev{width:100%!important;max-width:none!important}
+}

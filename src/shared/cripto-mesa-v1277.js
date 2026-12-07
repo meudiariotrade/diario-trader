@@ -101,8 +101,8 @@ function blocoLivro(j) {
     kv('±1%: compra · venda', `${USD(p.bid1)} · ${USD(p.ask1)}`) + kv('±2%: compra · venda', `${USD(p.bid2)} · ${USD(p.ask2)}`) +
     kv('Desequilíbrio ±1% (compra ÷ venda)', p.ask1 > 0 ? N(p.bid1 / p.ask1, 2) : '—', p.ask1 > 0 ? cls(p.bid1 / p.ask1 - 1) : '') + '</div>').join('');
   const inc = j.prof.filter((p) => !p.completo).map((p) => p.ex);
-  return bloco('Profundidade do livro (spot)', linhas +
-    (inc.length ? `<p class="cr1277-n">${E(inc.join(', '))}: a API não devolveu o livro até ±2%; o valor de ±2% pode estar subestimado.</p>` : ''), 'Soma em dólar das ordens a até 1% e 2% do preço médio.');
+  return bloco('Profundidade do livro (spot)', `<div class="cr1277-wg">${linhas}</div>` +
+    (inc.length ? `<p class="cr1277-n">${E(inc.join(', '))}: a API não devolveu o livro até ±2%; o valor de ±2% pode estar subestimado.</p>` : ''), 'Soma em dólar das ordens a até 1% e 2% do preço médio.', ' cr1277-w');
 }
 function blocoTermometro(j) {
   const eng = EV(), st = j.stable, dv = j.dvol, sk = j.skew;
