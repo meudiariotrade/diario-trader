@@ -747,7 +747,7 @@ html:root body.mkt549 #app #ap-root .ap-lista > .ap-chips > button small{max-wid
 /* v1198 — Logos redondinhos limpos (igual Mercado) + Barras Comparativas + Painel AmplyA */
 .rtq-id-row{display:flex;align-items:center;gap:10px;min-width:0}
 .rtq-id-row > div{min-width:0}
-#an-root .dl-logo:not(.dl-par){
+#an-root .dl-logo:not(.dl-par):not(.dl-vazio){
   border:none!important;background:transparent!important;box-shadow:none!important;
   border-radius:50%!important;overflow:hidden!important;padding:0!important;
 }

@@ -768,7 +768,7 @@ async function enter(m){
  if(s.rows.length||s.loading)return;
  const cached=await read('snapshot|'+m+'|'+s.tf,15*60000);
  if(current!==m||owner()!==u)return;
- if(cached?.rows?.length&&cached.rsUniversoFixo==='v779'){
+ if(cached?.rows?.length&&cached.rsUniversoFixo==='v1376'){
   s.rows=markHoldings(cached.rows);s.universe=cached.universe||[];s.next=cached.next||s.rows.length;
   s.unavailable=Array.isArray(cached.unavailable)?cached.unavailable:[];
   s.coverage=cached.coverage||{totalUniverso:s.universe.length,elegiveis:s.universe.length,filtrados:0,analisados:s.rows.length,pendentes:Math.max(0,s.universe.length-s.next),indisponiveis:s.unavailable.length};
@@ -864,7 +864,7 @@ async function load(m,more=false){
    }catch{}
    s.coverage={...(s.coverage||{}),elegiveis:s.universe.length,analisados:s.rows.length,pendentes:Math.max(0,s.universe.length-s.next),indisponiveis:s.unavailable.length};
    s.updatedAt=new Date().toLocaleString('pt-BR');s.info='Cálculo local · '+s.updatedAt+' · '+s.unavailable.length+' indisponível(is)';
-   void store('snapshot|'+m+'|'+s.tf,{rows:s.rows.map(x=>({...x,holding:false})),universe:s.universe,next:s.next,unavailable:s.unavailable,coverage:s.coverage,updatedAt:s.updatedAt,rsUniversoFixo:'v779'});
+   void store('snapshot|'+m+'|'+s.tf,{rows:s.rows.map(x=>({...x,holding:false})),universe:s.universe,next:s.next,unavailable:s.unavailable,coverage:s.coverage,updatedAt:s.updatedAt,rsUniversoFixo:'v1376'});
   }else if(!s.rows.length)s.error='Nenhum candle histórico válido nesta amostra. '+failures.slice(0,2).join('; ')+'. Tente atualizar novamente em alguns instantes.';
  }catch(e){if(!ac.signal.aborted&&token===s.token){s.autoScan=false;s.error=String(e.message||e).slice(0,240)}}
  finally{

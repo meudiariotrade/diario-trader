@@ -7430,14 +7430,13 @@ try {
       const v = urls(t), e = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
       const k = norm(t), pm = /^PAIS:([A-Z]{2})$/.exec(k), ini = e(pm ? pm[1] : k.replace(/[^A-Z0-9]/g, "").slice(0, 2));
       if (!v) return `<span class="dl-logo dl-vazio" data-noclaro="1" data-dl="${e(k)}" style="--dl:${tam}px" aria-hidden="true">${ini}</span>`;
-      if (v.par) return `<span class="dl-logo dl-par" data-noclaro="1" data-dl="${e(k)}" style="--dl:${tam}px" aria-hidden="true"><img src="${e(v.urls[0])}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.DiarioLogos&&DiarioLogos._erro(this)"><img src="${e(v.urls[1])}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.DiarioLogos&&DiarioLogos._erro(this)"></span>`;
-      return `<span class="dl-logo" data-noclaro="1" data-dl="${e(k)}" style="--dl:${tam}px" aria-hidden="true"><img src="${e(v.urls[0])}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.DiarioLogos&&DiarioLogos._erro(this)"></span>`;
+      if (v.par) return `<span class="dl-logo dl-par" data-noclaro="1" data-dl="${e(k)}" style="--dl:${tam}px" aria-hidden="true"><img src="${e(v.urls[0])}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><img src="${e(v.urls[1])}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`;
+      return `<span class="dl-logo" data-noclaro="1" data-dl="${e(k)}" style="--dl:${tam}px" aria-hidden="true"><img src="${e(v.urls[0])}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`;
     }
     function _erro(img) {
       const sp = img.closest(".dl-logo"), k = sp && sp.dataset.dl, prox = k && falhou(k, img.src);
       if (prox) img.src = prox;
       else if (sp) {
-        img.onerror = null;
         const pm = /^PAIS:([A-Z]{2})$/.exec(k || "");
         img.remove();
         if (!sp.querySelector("img")) {
@@ -7446,6 +7445,11 @@ try {
         }
       }
     }
+    // v1376: listener em captura (compatível com CSP sem unsafe-inline) — elimina o ícone azul "?" de imagem quebrada
+    document.addEventListener("error", (ev) => {
+      const img = ev.target;
+      if (img && img.tagName === "IMG" && img.closest && img.closest(".dl-logo")) _erro(img);
+    }, true);
     // Atualiza na tela os logos que chegaram depois (sem refazer a página).
     w.addEventListener("diario-logos", (ev) => {
       const ks = new Set(ev.detail || []);
