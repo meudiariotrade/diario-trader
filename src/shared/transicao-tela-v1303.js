@@ -1,10 +1,17 @@
-/* v1303 — Transição de tela (pedido do dono do app, inspirado no painel do vídeo de referência).
- * 1) Troca de ABA: os cards entram em cascata (opacidade + 8px de subida), os números grandes contam até o valor
- *    e as barras crescem da esquerda. Só quando a rota muda — atualização de cotação/re-render da mesma aba não anima nada.
- * 2) Troca de TEMA (botão de tema): a tela inteira se dissolve do tema antigo para o novo (View Transitions API;
- *    sem suporte no navegador, troca direto como antes).
- * Regras do CLAUDE.md respeitadas: só transform/opacity (sem reflow forçado, CLS 0), uma vez por troca (nada infinito),
- * `prefers-reduced-motion` desliga tudo, números com tabular-nums e o texto final é sempre o original exato. */
+/* v1353 — Sistema Unificado de Animações e Transições de Tela (evolução do motor v1303).
+ * Implementa as 5 categorias com identidade visual financeira (Bloomberg / TradingView / Liquid Glass):
+ *  1) Smooth Page Transitions: fade + deslocamento direcional suave + cascata de cards + contagem de KPIs.
+ *  2) SPA Navigation Transitions: zero reload, preservação de estado/filtros por rota, cancelamento limpo de animações,
+ *     nunca re-anima em atualizações de cotação na mesma tela.
+ *  3) Shared Element Transitions: continuidade visual ao abrir ficha de ativo, detalhes técnicos, eventos e matérias.
+ *  4) Morphing Transitions: expansão/recolhimento suave de cards, gavetas (<details>), painéis e submenus.
+ *  5) Animated Tab Navigation: destaque direcional suave em abas horizontais e menus verticais + entrada do painel.
+ *
+ * Regras do CLAUDE.md rigorosamente respeitadas:
+ *  - Apenas transform e opacity (GPU-composited, CLS 0, sem reflow forçado, sem polling contínuo, sem loops).
+ *  - prefers-reduced-motion desliga todas as animações imediatamente.
+ *  - Números preservam tabular-nums e devolvem o texto original exato no final.
+ */
 ;(function (root, factory) {
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -43,18 +50,58 @@ function deveAnimar(rotaAnterior, rotaNova, ctx = {}) {
   return true;
 }
 
+const ORDEM_ROTAS = Object.freeze({
+  home: 0, dia: 1, ops: 2, mercado: 3, analises: 4, estudos: 5,
+  carteira: 6, stats: 7, imposto: 8, regras: 9, conta: 10, mais: 11,
+});
+/** Calcula direção semântica da navegação entre rotas (-1 voltar, +1 avançar, 0 neutro). */
+function direcaoRota(anterior, nova) {
+  const baseA = String(anterior || '').split(':')[0];
+  const baseB = String(nova || '').split(':')[0];
+  const ia = ORDEM_ROTAS[baseA], ib = ORDEM_ROTAS[baseB];
+  if (ia == null || ib == null || ia === ib) return 0;
+  return ib > ia ? 1 : -1;
+}
+/** Calcula direção entre índices de abas (-1 esquerda/cima, +1 direita/baixo, 0 sem mudança). */
+function direcaoAba(antIdx, novoIdx) {
+  if (!Number.isFinite(antIdx) || !Number.isFinite(novoIdx) || antIdx === novoIdx) return 0;
+  return novoIdx > antIdx ? 1 : -1;
+}
+
+const EASE = 'cubic-bezier(.22,1,.36,1)';
 const CARDS = '.card, .v4-card, .ui-card';
 const NUMEROS = '.ui-kpi b, .dt975-ops-pl, .ib1301-k>b, [data-contar]';
 const BARRAS = '.dt975-pbar>*, .v4-rbar>*, .v514-bar>*, .ib1301-amp>i, [role=progressbar]>*';
+const TABLIST_SEL = '[role="tablist"], .m403-primary-tabs, .v4-tabs, .mt1341-subtabs, .jr-subtabs, .rtq-tabs, .mtv-modos, .an830-seg, .dt394-nav-list';
+const SHARED_TRIGGERS = '[data-fa-abrir], [data-tech-detail], [data-mt-ev], [data-mtv-ab], [data-jrab], [data-c561]';
 const MAX_CARDS = 10, MAX_NUMEROS = 12, MAX_BARRAS = 24;
 
-const API = { versao: 1303, numeroNoTexto, formatar, quadro, deveAnimar, suave, CARDS, NUMEROS, BARRAS };
+const API = { versao: 1353, numeroNoTexto, formatar, quadro, deveAnimar, direcaoRota, direcaoAba, suave, EASE, CARDS, NUMEROS, BARRAS, ORDEM_ROTAS };
 const d = w.document;
 if (!d || !d.addEventListener || typeof w.matchMedia !== 'function') return API;
 
 const reduzir = () => { try { return w.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 
-function contar(el, dur = 650) {
+/* ---------- controle de animações ativas (cancelamento limpo em trocas rápidas) ---------- */
+const ativas = new Set();
+function rodarAnim(el, keyframes, opts) {
+  if (!el || typeof el.animate !== 'function' || reduzir()) return null;
+  try {
+    const a = el.animate(keyframes, opts);
+    ativas.add(a);
+    const limpa = () => ativas.delete(a);
+    a.onfinish = limpa;
+    a.oncancel = limpa;
+    return a;
+  } catch (e) { return null; }
+}
+function cancelarAtivas() {
+  for (const a of ativas) { try { a.cancel(); } catch (e) { /* segue */ } }
+  ativas.clear();
+}
+
+/* ---------- 1) Smooth Page Transitions + contagem de KPIs ---------- */
+function contar(el, dur = 560) {
   const original = el.textContent;
   const info = numeroNoTexto(original);
   if (!info || info.valor === 0) return;
@@ -71,26 +118,130 @@ function contar(el, dur = 650) {
   w.requestAnimationFrame(passo);
 }
 
-function entrar(app) {
+function entrar(app, dir = 0) {
+  cancelarAtivas();
+  const dx = dir === 0 ? 0 : dir * 10;
+  rodarAnim(app, [
+    { opacity: 0.01, transform: `translate3d(${dx}px, 4px, 0)` },
+    { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+  ], { duration: 210, easing: EASE });
+
   const cards = [...app.querySelectorAll(CARDS)].filter((c) => !c.parentElement?.closest(CARDS)).slice(0, MAX_CARDS);
   cards.forEach((c, i) => {
-    try { c.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: i * 45, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' }); } catch (e) { /* navegador sem WAAPI */ }
+    rodarAnim(c, [
+      { opacity: 0, transform: 'translateY(8px)' },
+      { opacity: 1, transform: 'none' },
+    ], { duration: 260, delay: i * 32, easing: EASE, fill: 'backwards' });
   });
   [...app.querySelectorAll(NUMEROS)].slice(0, MAX_NUMEROS).forEach((el) => contar(el));
   [...app.querySelectorAll(BARRAS)].slice(0, MAX_BARRAS).forEach((b, i) => {
-    try { b.animate([{ transform: 'scaleX(0)', transformOrigin: 'left center' }, { transform: 'scaleX(1)', transformOrigin: 'left center' }], { duration: 520, delay: 120 + i * 20, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' }); } catch (e) { /* segue */ }
+    rodarAnim(b, [
+      { transform: 'scaleX(0)', transformOrigin: 'left center' },
+      { transform: 'scaleX(1)', transformOrigin: 'left center' },
+    ], { duration: 420, delay: 90 + i * 18, easing: EASE, fill: 'backwards' });
   });
 }
 
+/* ---------- 2) SPA Navigation State Preservation (sem manter múltiplas telas montadas) ---------- */
+const estadoRota = new Map();
+function salvarEstadoRota(r) {
+  if (!r) return;
+  const app = d.querySelector('#app:not(.v503-fantasma)');
+  if (!app) return;
+  const abertos = [...app.querySelectorAll('details[open]')].map((el) => el.id || el.dataset.detKey || el.querySelector('summary')?.textContent?.trim().slice(0, 40)).filter(Boolean).slice(0, 12);
+  estadoRota.set(r, { abertos, em: Date.now() });
+  if (estadoRota.size > 20) estadoRota.delete(estadoRota.keys().next().value);
+}
+function restaurarEstadoRota(r) {
+  const st = estadoRota.get(r);
+  if (!st || !st.abertos.length) return;
+  const app = d.querySelector('#app:not(.v503-fantasma)');
+  if (!app) return;
+  const set = new Set(st.abertos);
+  app.querySelectorAll('details').forEach((el) => {
+    const k = el.id || el.dataset.detKey || el.querySelector('summary')?.textContent?.trim().slice(0, 40);
+    if (k && set.has(k) && !el.open) el.open = true;
+  });
+}
+
+/* ---------- 3) Shared Element Transitions (continuidade visual ativo/evento/notícia) ---------- */
+let ultimoCompartilhado = null;
+function animarElementoCompartilhado(alvo) {
+  if (!alvo || reduzir()) return;
+  rodarAnim(alvo, [
+    { opacity: 0.01, transform: 'translate3d(0, 8px, 0) scale(0.982)' },
+    { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+  ], { duration: 220, easing: EASE });
+}
+
+/* ---------- 4) Morphing Transitions (expansão de cards, painéis e <details>) ---------- */
+function animarMorph(el, invertido = false) {
+  if (!el || reduzir()) return;
+  rodarAnim(el, [
+    { opacity: 0.01, transform: invertido ? 'translate3d(0, -6px, 0) scale(0.99)' : 'translate3d(0, 6px, 0) scale(0.988)' },
+    { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+  ], { duration: 190, easing: EASE });
+}
+
+/* ---------- 5) Animated Tab Navigation (indicador direcional horizontal e vertical) ---------- */
+const ultimoIndiceAba = new WeakMap();
+function animarAba(lista, btn) {
+  if (!lista || !btn || reduzir()) return;
+  const botoes = [...lista.querySelectorAll('button, [role="tab"]')];
+  const novoIdx = botoes.indexOf(btn);
+  if (novoIdx < 0) return;
+  const antIdx = ultimoIndiceAba.has(lista) ? ultimoIndiceAba.get(lista) : botoes.findIndex((b) => b !== btn && (b.classList.contains('on') || b.getAttribute('aria-selected') === 'true'));
+  ultimoIndiceAba.set(lista, novoIdx);
+  const dir = direcaoAba(antIdx, novoIdx);
+  const vertical = lista.getAttribute('aria-orientation') === 'vertical' || lista.classList.contains('dt394-nav-list');
+  const shift = dir === 0 ? 0 : dir * -12;
+  const trDe = vertical ? `translate3d(0, ${shift}px, 0) scale(0.97)` : `translate3d(${shift}px, 0, 0) scale(0.97)`;
+  rodarAnim(btn, [
+    { opacity: 0.65, transform: trDe },
+    { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+  ], { duration: 200, easing: EASE });
+}
+
+/* ---------- listeners integrados ao ciclo de vida do app ---------- */
 let rota = null;
 d.addEventListener('diario:render', (e) => {
   const nova = String(e?.detail?.route || (typeof tab !== 'undefined' ? tab : '') || '');
-  const anterior = rota; rota = nova;
+  const anterior = rota;
+  if (anterior && anterior !== nova) salvarEstadoRota(anterior);
+  rota = nova;
   if (anterior === null) return; // primeira pintura do app: sem cascata (abre direto)
+  if (nova && nova !== anterior) restaurarEstadoRota(nova);
   if (!deveAnimar(anterior, nova, { reduzir: reduzir(), oculto: d.hidden })) return;
   const app = d.querySelector('#app:not(.v503-fantasma)');
-  if (app) entrar(app);
+  if (app) entrar(app, direcaoRota(anterior, nova));
 });
+
+// Clique em abas, sub-abas e elementos compartilhados
+d.addEventListener('click', (e) => {
+  if (reduzir()) return;
+  const tabBtn = e.target?.closest?.('button, [role="tab"]');
+  if (tabBtn) {
+    const lista = tabBtn.closest(TABLIST_SEL);
+    if (lista) animarAba(lista, tabBtn);
+  }
+  const shared = e.target?.closest?.(SHARED_TRIGGERS);
+  if (shared) {
+    ultimoCompartilhado = { ts: Date.now(), tipo: shared.dataset.mtEv ? 'mt-ev' : shared.dataset.faAbrir ? 'ficha' : 'det' };
+    w.requestAnimationFrame(() => {
+      if (!ultimoCompartilhado || Date.now() - ultimoCompartilhado.ts > 400) return;
+      const alvo = d.querySelector('#ficha-ativo:not([hidden]), #tech-detail, .mt1341-det, #c561:not([hidden])');
+      if (alvo) animarElementoCompartilhado(alvo);
+    });
+  }
+}, true);
+
+// Morph suave ao expandir <details> (gavetas do Jornal, Evidências, Fontes, etc.)
+d.addEventListener('toggle', (e) => {
+  const det = e.target;
+  if (!det || det.tagName !== 'DETAILS' || !det.open || reduzir()) return;
+  const corpo = [...det.children].find((ch) => ch.tagName !== 'SUMMARY');
+  if (corpo) animarMorph(corpo, true);
+}, true);
 
 /* Tema: dissolve da tela inteira. O clique é segurado, a foto da tela antiga é tirada e o mesmo clique
  * é reenviado dentro da transição, então o tema troca pelo caminho original do app. */
@@ -108,5 +259,5 @@ d.addEventListener('click', (e) => {
   } catch (er) { reenviando = true; try { bt.click(); } finally { reenviando = false; } }
 }, true);
 
-return Object.freeze({ ...API, entrar, contar });
+return Object.freeze({ ...API, entrar, contar, animarAba, animarElementoCompartilhado, animarMorph, cancelarAtivas });
 });

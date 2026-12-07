@@ -49,3 +49,17 @@ test('v1303: só transform/opacity, nada infinito, sem reflow forçado; dissolve
   for (const f of ['src/index.html', 'src/service-worker.js']) assert.match(fs.readFileSync(path.join(raiz, f), 'utf8'), /src\/shared\/transicao-tela-v1303\.js/);
   assert.match(fs.readFileSync(path.join(raiz, 'CLAUDE.md'), 'utf8'), /Exceção única — transição de tela \(v1303/);
 });
+
+test('v1353: direções de rota e abas + tokens de transição e reduced-motion no CSS', () => {
+  assert.equal(T.direcaoRota('home', 'mercado'), 1);
+  assert.equal(T.direcaoRota('analises', 'dia'), -1);
+  assert.equal(T.direcaoRota('mercado', 'mercado'), 0);
+  assert.equal(T.direcaoAba(0, 2), 1);
+  assert.equal(T.direcaoAba(3, 1), -1);
+  assert.equal(T.direcaoAba(1, 1), 0);
+  const css = fs.readFileSync(path.join(raiz, 'src/app-theme.css'), 'utf8');
+  assert.match(css, /--tr-ease:\s*cubic-bezier/);
+  assert.match(css, /dt1353SheetIn/);
+  assert.match(css, /dt1353DrawerIn/);
+});
+

@@ -10065,3 +10065,45 @@ html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  #app [data-intel-etapa1][data-route="noticias"] [data-intel-content] .intel-item,
  #app [data-intel-etapa1][data-route="noticias"] [data-intel-content] .v810-ev{width:100%!important;max-width:none!important}
 }
+/* v1353 — Sistema Unificado de Animações e Transições (Bloomberg / TradingView / Liquid Glass) */
+:root{
+ --tr-fast:130ms;
+ --tr-base:210ms;
+ --tr-slow:280ms;
+ --tr-ease:cubic-bezier(.22,1,.36,1);
+}
+::view-transition-old(root),::view-transition-new(root){animation-duration:180ms;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+/* Indicador animado de aba selecionada (horizontal e vertical) */
+:is(.m403-primary-tabs,.v4-tabs,.mt1341-subtabs,.jr-subtabs,.rtq-tabs,.mtv-modos,.an830-seg) :is(button,[role="tab"]){
+ position:relative;
+ transition:color var(--tr-fast) var(--tr-ease),background-color var(--tr-base) var(--tr-ease),border-color var(--tr-base) var(--tr-ease),transform var(--tr-fast) var(--tr-ease);
+}
+:is(.m403-primary-tabs,.v4-tabs,.mt1341-subtabs,.jr-subtabs,.rtq-tabs,.mtv-modos,.an830-seg) :is(button,[role="tab"])::after{
+ content:"";position:absolute;left:14%;right:14%;bottom:0;height:2px;border-radius:999px;
+ background:linear-gradient(90deg,transparent,#F59E0B,transparent);
+ transform:scaleX(0);opacity:0;
+ transition:transform var(--tr-base) var(--tr-ease),opacity var(--tr-fast) var(--tr-ease);
+ pointer-events:none;
+}
+:is(.m403-primary-tabs,.v4-tabs,.mt1341-subtabs,.jr-subtabs,.rtq-tabs,.mtv-modos,.an830-seg) :is(button.on,[role="tab"][aria-selected="true"])::after{
+ transform:scaleX(1);opacity:1;
+}
+/* Feedback tátil discreto em botões, chips e cards interativos */
+:is(.btn,.v4-tabs button,.mt1341-subtabs button,.mt1341-ev,.mt1341-fase,.m403-primary-tabs button,.dt394-nav-list button):active{
+ transform:scale(.982);
+}
+/* Morphing suave de painéis, modais, gavetas e folhas */
+@keyframes dt1353SheetIn{from{opacity:0;transform:translate3d(0,14px,0) scale(.985)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes dt1353DrawerIn{from{opacity:0;transform:translate3d(-12px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.dt966-sheet,#ficha-ativo:not([hidden]),#c561:not([hidden]) .c561-img{animation:dt1353SheetIn var(--tr-base) var(--tr-ease) both}
+#dt394-drawer:not([hidden]) .dt394-panel{animation:dt1353DrawerIn var(--tr-base) var(--tr-ease) both}
+.dt394-nav-list button{transition:background-color var(--tr-fast) var(--tr-ease),color var(--tr-fast) var(--tr-ease),transform var(--tr-fast) var(--tr-ease)}
+/* Respeito absoluto a prefers-reduced-motion */
+@media (prefers-reduced-motion:reduce){
+ :is(.m403-primary-tabs,.v4-tabs,.mt1341-subtabs,.jr-subtabs,.rtq-tabs,.mtv-modos,.an830-seg) :is(button,[role="tab"]),
+ :is(.m403-primary-tabs,.v4-tabs,.mt1341-subtabs,.jr-subtabs,.rtq-tabs,.mtv-modos,.an830-seg) :is(button,[role="tab"])::after,
+ .dt394-nav-list button{transition:none!important}
+ .dt966-sheet,#ficha-ativo:not([hidden]),#c561:not([hidden]) .c561-img,#dt394-drawer:not([hidden]) .dt394-panel{animation:none!important}
+ :is(.btn,.v4-tabs button,.mt1341-subtabs button,.mt1341-ev,.mt1341-fase,.m403-primary-tabs button,.dt394-nav-list button):active{transform:none!important}
+}
+
