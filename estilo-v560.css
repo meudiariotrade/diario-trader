@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 6e44e0072cf1873792504910de44865fdf077b58a8a883fb4da10bd2091100a4 */
+/* Gerado de src/app-theme.css · SHA256 18559ccfbb2866609d36cbee4bbacf1a81548e05c506ec2c5563e96870afec6f */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -10106,4 +10106,49 @@ html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .dt394-nav-list button{transition:none!important}
  .dt966-sheet,#ficha-ativo:not([hidden]),#c561:not([hidden]) .c561-img,#dt394-drawer:not([hidden]) .dt394-panel{animation:none!important}
  :is(.btn,.v4-tabs button,.mt1341-subtabs button,.mt1341-ev,.mt1341-fase,.m403-primary-tabs button,.dt394-nav-list button):active{transform:none!important}
+}
+/* v1354 — Padronização visual unificada de TODOS os menus de abas (Liquid Glass Capsule) + título completo no iPhone */
+html body #app nav.m403-primary-tabs,
+html body #app .v4-tabs,
+html body #app .mt1341-subtabs,
+html body #app .jr-subtabs,
+html body #app .mtv-modos{
+ padding:4px!important;
+ border-radius:14px!important;
+ background:linear-gradient(180deg,rgba(24,29,42,.88),rgba(13,16,24,.94))!important;
+ border:1px solid rgba(255,255,255,.1)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 4px 14px rgba(0,0,0,.24)!important;
+ gap:3px!important;
+}
+html body #app :is(nav.m403-primary-tabs,.v4-tabs,.mt1341-subtabs,.jr-subtabs,.mtv-modos) :is(button,[role="tab"]){
+ border-radius:10px!important;
+ border:1px solid transparent!important;
+ background:transparent!important;
+ box-shadow:none!important;
+ color:#94A3B8!important;
+ font-weight:600!important;
+}
+html body #app :is(nav.m403-primary-tabs,.v4-tabs,.mt1341-subtabs,.jr-subtabs,.mtv-modos) :is(button.on,[role="tab"][aria-selected="true"]){
+ background:rgba(245,158,11,.15)!important;
+ border-color:rgba(245,158,11,.52)!important;
+ color:#FDE68A!important;
+ font-weight:700!important;
+ box-shadow:0 2px 10px rgba(245,158,11,.14),inset 0 1px 0 rgba(255,255,255,.14)!important;
+}
+html[data-v427-tema=claro] body #app :is(nav.m403-primary-tabs,.v4-tabs,.mt1341-subtabs,.jr-subtabs,.mtv-modos){
+ background:#F1F5F9!important;
+ border-color:#CBD5E1!important;
+ box-shadow:none!important;
+}
+html[data-v427-tema=claro] body #app :is(nav.m403-primary-tabs,.v4-tabs,.mt1341-subtabs,.jr-subtabs,.mtv-modos) :is(button,[role="tab"]){
+ color:#475569!important;
+}
+html[data-v427-tema=claro] body #app :is(nav.m403-primary-tabs,.v4-tabs,.mt1341-subtabs,.jr-subtabs,.mtv-modos) :is(button.on,[role="tab"][aria-selected="true"]){
+ background:#FEF3C7!important;
+ border-color:#D97706!important;
+ color:#92400E!important;
+ box-shadow:none!important;
+}
+@media (max-width:430px){
+ html body #dt393-global-head .dt393-topbar .dt393-title.dt393-title{font-size:15.2px!important;letter-spacing:-.02em!important}
 }

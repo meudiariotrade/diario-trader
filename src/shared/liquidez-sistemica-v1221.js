@@ -365,14 +365,14 @@
     }
     if (ev.target.closest?.('[data-liq-ir]')) {
       try {
-        if (typeof MKT !== 'undefined') MKT.tab = 'cq';
+        if (typeof MKT !== 'undefined') MKT.tab = 'lab';
         if (typeof irPara === 'function') irPara('mercado');
         else if (typeof render === 'function') render();
       } catch {}
       setTimeout(() => {
         run();
         document.getElementById('liq-sys-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 140);
+      }, 160);
       return;
     }
     if (ev.target.closest?.('[data-liq-notif]')) {
