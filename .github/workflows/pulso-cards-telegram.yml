@@ -1,0 +1,82 @@
+name: Cards Pulso no Telegram (Medo & Ganância + Sazonalidade)
+
+on:
+  schedule:
+    # 08h20 Brasília (11h20 UTC) de segunda a sexta — Card Medo & Ganância Diário
+    - cron: '20 11 * * 1-5'
+    # 12h30 Brasília (15h30 UTC) toda quarta-feira — Radar de Sazonalidade BR & EUA / Evento Famoso
+    - cron: '30 15 * * 3'
+    # 08h45 Brasília (11h45 UTC) dias 1 e 15 de cada mês — Abertura do Mês / Eventos Famosos (ex.: Rally de Fim de Ano)
+    - cron: '45 11 1,15 * *'
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'Card visual PNG para enviar ao Telegram'
+        required: true
+        default: 'medo_ganancia'
+        type: choice
+        options:
+          - medo_ganancia
+          - sazonal_br
+          - sazonal_us
+          - evento_famoso
+          - todos
+      evento:
+        description: 'Evento famoso opcional (quando modo = evento_famoso)'
+        required: false
+        default: ''
+        type: choice
+        options:
+          - ''
+          - rally_fim_ano
+          - efeito_janeiro
+          - sell_in_may
+          - outubro_volatil
+
+permissions:
+  contents: read
+
+jobs:
+  enviar-cards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Instalar dependências e Chromium (Playwright)
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install chromium
+
+      - name: Definir modo do card
+        id: cfg
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "modo=${{ inputs.modo }}" >> "$GITHUB_OUTPUT"
+            echo "evento=${{ inputs.evento }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "30 15 * * 3" ] || [ "${{ github.event.schedule }}" = "45 11 1,15 * *" ]; then
+            echo "modo=evento_famoso" >> "$GITHUB_OUTPUT"
+            echo "evento=" >> "$GITHUB_OUTPUT"
+          else
+            echo "modo=medo_ganancia" >> "$GITHUB_OUTPUT"
+            echo "evento=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Gerar PNG e enviar ao Telegram (Zero Supabase)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PUB_MARCA: ${{ vars.PUB_MARCA }}
+        run: |
+          EXTRA=""
+          if [ -n "${{ steps.cfg.outputs.evento }}" ]; then
+            EXTRA="--evento=${{ steps.cfg.outputs.evento }}"
+          fi
+          node scripts/pulso-cards-telegram.mjs --modo=${{ steps.cfg.outputs.modo }} $EXTRA
