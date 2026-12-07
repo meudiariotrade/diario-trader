@@ -29793,9 +29793,11 @@ try {
         setText(el.querySelector(".dt962-val"), x.pct == null ? "—" : (x.pct > 0 ? "+" : "") + x.pct.toFixed(2).replace(".", ",") + "%");
       });
       const cart = box.querySelector(".dt962-cart-btn");
-      setClass(cart, "dt962-cart-btn" + (ativoFiltro ? " on" : ""));
-      setText(cart, "Carteira (" + meus.size + ")");
-      if (cart.getAttribute("aria-pressed") !== String(ativoFiltro)) cart.setAttribute("aria-pressed", String(ativoFiltro));
+      if (cart) {
+        cart.classList.toggle("on", !!ativoFiltro);
+        setText(cart, "Carteira (" + meus.size + ")");
+        if (cart.getAttribute("aria-pressed") !== String(ativoFiltro)) cart.setAttribute("aria-pressed", String(ativoFiltro));
+      }
       for (const row of app.querySelectorAll(".cqr")) {
         const txt = String(row.textContent || "").toUpperCase();
         const hide = ativoFiltro && meus.size > 0 && ![...meus].some(tk => txt.includes(tk));

@@ -10060,3 +10060,25 @@ html[data-v427-tema=claro] body #app :is(.v4-tabs,.mt1341-subtabs,.jr-subtabs,.m
 }
 
 
+
+/* v1374 — Correções definitivas de Tema Claro (Desktop + Mobile): US Market Barometer fatores sem piscar e botão Carteira(0) estável */
+html[data-v427-tema="claro"] body #app .m623-fat span{border-color:rgba(15,23,42,.12)!important}
+html[data-v427-tema="claro"] body #app .m623-fat span b,
+html[data-v427-tema="claro"] body #app .m623-fat span em{color:#FFFFFF!important;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+html[data-v427-tema="claro"] body #app .dt962-cart-btn{
+ background:#FFFFFF!important;border:1px solid #CBD5E1!important;color:#1E293B!important;box-shadow:0 1px 2px rgba(15,23,42,.06)!important;
+}
+html[data-v427-tema="claro"] body #app .dt962-cart-btn:hover{
+ background:#F8FAFC!important;border-color:#94A3B8!important;
+}
+html[data-v427-tema="claro"] body #app .dt962-cart-btn.on{
+ background:#FEF3C7!important;border-color:#D97706!important;color:#92400E!important;
+}
+html[data-v427-tema="claro"] body #app .dt962-pulso{
+ background:#FFFFFF!important;border-color:#E2E8F0!important;color:#0F172A!important;
+}
+html[data-v427-tema="claro"] body #app .dt962-pill{
+ background:#F1F5F9!important;border-color:#CBD5E1!important;color:#334155!important;
+}
+html[data-v427-tema="claro"] body #app .dt962-pill.up{color:#15803D!important}
+html[data-v427-tema="claro"] body #app .dt962-pill.dn{color:#B91C1C!important}
