@@ -513,7 +513,8 @@ async function main() {
       const cap = [`🌡️ <b>Medo &amp; Ganância · ${dataTxt}</b>`, snt?.b3?.valor != null ? `🇧🇷 B3: <b>${Math.round(snt.b3.valor)}</b> (${esc(snt.b3.rotulo || rotSent(snt.b3.valor))})` : '', snt?.eua?.valor != null ? `🇺🇸 EUA: <b>${Math.round(snt.eua.valor)}</b> (${esc(snt.eua.rotulo || rotSent(snt.eua.valor))})` : '', snt?.cripto?.valor != null ? `₿ Cripto: <b>${Math.round(snt.cripto.valor)}</b> (${esc(snt.cripto.rotulo || rotSent(snt.cripto.valor))})` : ''].filter(Boolean).join('\n');
       await salvarOuEnviar(png, cap, 'medo-ganancia.png');
     } else if (t === 'calendario_semana') {
-      const ag = await fetchJson(`${WORKER}/v1/agenda?semana=1`);
+      const semParam = new Date().getUTCDay() === 6 ? '?semana=1' : '';
+      const ag = await fetchJson(`${WORKER}/v1/agenda${semParam}`);
       const png = await renderHtmlToPng(htmlCardCalendarioJornal(ag), 1200, 860);
       await salvarOuEnviar(png, `📰 <b>Calendário Macro da Semana</b>\nOs principais indicadores de Brasil, EUA, Zona do Euro e China em formato folha de jornal.\n<i>${MARCA} · Agenda completa no app</i>`, 'calendario-macro-semana.png');
     } else if (t === 'resumo_eua_br') {

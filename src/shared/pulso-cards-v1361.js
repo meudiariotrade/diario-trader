@@ -359,7 +359,8 @@
         tituloMod = 'Card Medo & Ganância Diário'; filename = 'medo-ganancia-pulso.png';
         caption = ['🌡️ <b>Medo &amp; Ganância · Pulso do Mercado</b>', snt?.b3?.valor != null ? `🇧🇷 B3: <b>${Math.round(snt.b3.valor)}</b> (${snt.b3.rotulo || rotSent(snt.b3.valor)})` : '', snt?.eua?.valor != null ? `🇺🇸 EUA: <b>${Math.round(snt.eua.valor)}</b> (${snt.eua.rotulo || rotSent(snt.eua.valor)})` : '', snt?.cripto?.valor != null ? `₿ Cripto: <b>${Math.round(snt.cripto.valor)}</b> (${snt.cripto.rotulo || rotSent(snt.cripto.valor)})` : ''].filter(Boolean).join('\n');
       } else if (tipo === 'calendario') {
-        const ag = await lerPublico('/v1/agenda?semana=1', 30 * 6e4);
+        const semParam = new Date().getDay() === 6 ? '?semana=1' : '';
+        const ag = await lerPublico('/v1/agenda' + semParam, 30 * 6e4);
         dataUrl = desenharCalendarioJornal(ag);
         tituloMod = 'Calendário Macro da Semana (Folha de Jornal)'; filename = 'calendario-macro-semana.png';
         caption = '📰 <b>Calendário Macro da Semana</b>\nOs principais indicadores de Brasil, EUA, Zona do Euro e China em formato folha de jornal.\n<i>Diário de Trader</i>';
@@ -435,8 +436,9 @@
             tipo: 'pulso_card',
             somenteFoto: true,
             forcar: true,
+            filename,
             caption,
-            pngBase64: dataUrl,
+            pngBase64: dataUrl.replace(/^data:image\/\w+;base64,/, ''),
           }),
         });
         const j = await r.json().catch(() => ({}));
