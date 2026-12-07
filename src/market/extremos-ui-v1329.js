@@ -9,9 +9,9 @@
   if (!d || w.DiarioExtremos) return;
 
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
-  const LS_KEY = 'diario-extremos-cache-v1347';
+  const LS_KEY = 'diario-extremos-cache-v1349';
   const CACHE_MS = 15 * 60e3;
-  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '' };
+  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '', profit: {} };
 
   // v1347: ícones em traço (sem emoji), herdam a cor do botão.
   const ico = (d) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:6px">${d}</svg>`;
@@ -73,7 +73,7 @@
   }
 
   /** Gráfico SVG institucional com eixo X proporcional à data real, picos exatos e zero sobreposição de balões. */
-  function graficoSvg(idx) {
+  function graficoSvg(idx, marcas = []) {
     const S = Array.isArray(idx?.serie) ? idx.serie : [];
     if (S.length < 4) return '<div class="sm mut" style="padding:20px">Série insuficiente para o gráfico.</div>';
     const W = 920, H = 370, padL = 22, padR = 54, padT = 56, padB = 34;
@@ -184,13 +184,25 @@
         <text x="${(chosen.bx + 8).toFixed(1)}" y="${(chosen.by + 25).toFixed(1)}" fill="#94A3B8" font-size="9.5" font-family="ui-monospace,monospace">${esc(subTxt)}</text>`;
     });
 
+    // v1349: semanas parecidas (Hoje × Passado) marcadas no gráfico, numeradas 1–3.
+    let marcasSvg = '';
+    (Array.isArray(marcas) ? marcas : []).forEach((dt, i) => {
+      const t = Date.parse(dt || '');
+      if (!Number.isFinite(t) || t < tMin || t > tMax) return;
+      const x = xOfT(t);
+      marcasSvg += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${(padT + ph).toFixed(1)}" stroke="#A5B4FC" stroke-width="1.2" stroke-dasharray="4,4" opacity="0.75"/>
+        <circle cx="${x.toFixed(1)}" cy="${(padT - 9).toFixed(1)}" r="8" fill="#1E1B4B" stroke="#A5B4FC" stroke-width="1.2"/>
+        <text x="${x.toFixed(1)}" y="${(padT - 5.5).toFixed(1)}" fill="#E0E7FF" font-size="10" font-weight="700" text-anchor="middle" font-family="ui-monospace,monospace">${i + 1}</text>`;
+    });
     const legenda = `
       <line x1="${padL}" y1="22" x2="${padL + 16}" y2="22" stroke="${cor}" stroke-width="2.2"/>
       <text x="${padL + 22}" y="25.5" fill="#94A3B8" font-size="10.5" font-family="system-ui,sans-serif">Índice de Estresse</text>
       <circle cx="${padL + 132}" cy="22" r="3.5" fill="none" stroke="#CBD5E1" stroke-width="1.5"/>
       <text x="${padL + 141}" y="25.5" fill="#94A3B8" font-size="10.5" font-family="system-ui,sans-serif">Crises históricas</text>
       <circle cx="${padL + 244}" cy="22" r="4" fill="${corSt}" stroke="#FFF" stroke-width="1.2"/>
-      <text x="${padL + 253}" y="25.5" fill="#94A3B8" font-size="10.5" font-family="system-ui,sans-serif">Leitura atual</text>`;
+      <text x="${padL + 253}" y="25.5" fill="#94A3B8" font-size="10.5" font-family="system-ui,sans-serif">Leitura atual</text>${marcasSvg ? `
+      <line x1="${padL + 340}" y1="16" x2="${padL + 340}" y2="28" stroke="#A5B4FC" stroke-width="1.2" stroke-dasharray="3,3"/>
+      <text x="${padL + 348}" y="25.5" fill="#94A3B8" font-size="10.5" font-family="system-ui,sans-serif">Semanas parecidas com hoje (1–3)</text>` : ''}`;
     const curCallout = `
       ${curBox}
       <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="13" fill="${corSt}" opacity="0.24"/>
@@ -209,7 +221,7 @@
       ${legenda}${grid}${eixoX}
       <path d="${areaD}" fill="url(#extGrad-${esc(idx.id)})"/>
       <path d="${lineD}" fill="none" stroke="${cor}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-      ${callouts}${curCallout}
+      ${marcasSvg}${callouts}${curCallout}
     </svg>`;
   }
 
@@ -465,7 +477,7 @@
       </button>`;
     }).join('');
 
-    const ultHtml = (M.ultimaVez || []).map((u) => `
+    const ultHtml = (M.ultimaVez || []).map((u) => { pedirProfit(u); return `
       <div class="mt1341-ult-card">
         <div class="sm mut" style="letter-spacing:.05em;text-transform:uppercase">DA ÚLTIMA VEZ QUE… (${u.nCasos} casos)</div>
         <b style="display:block;margin:3px 0 2px">${esc(u.titulo)}</b>
@@ -476,20 +488,35 @@
             <tbody>${u.linhas.map((l) => `<tr><td>${esc(String(l.ativo || '').replace(' (proxy WIN)', ' (WIN)').replace(' (proxy WDO)', ' (WDO)'))}</td><td class="num ${corV(l.s1)}">${sinal(l.s1, 2)}</td><td class="num ${corV(l.s4)}">${sinal(l.s4, 1)}</td></tr>`).join('')}</tbody>
           </table>
         </div>
-      </div>`).join('');
+        ${profitHtml(u)}
+      </div>`; }).join('');
 
-    const compHtml = (M.hojeVsPassado || []).map((c) => {
+    const compHtml = (M.hojeVsPassado || []).map((c, i) => {
       const chips = Object.values(c.depois || {}).map((x) =>
         `<span><small>${esc(x.n)} (1m)</small><b class="${corV(x.s4)}">${sinal(x.s4, 1)}</b></span>`
       ).join('');
       return `<div class="mt1341-comp-row">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <b>Semana de ${esc(fmtMesAno(c.d))} <small class="mut">(${esc(c.d)})</small></b>
+          <b><span class="mt1349-num" aria-label="Marca ${i + 1} no gráfico">${i + 1}</span> Semana de ${esc(fmtMesAno(c.d))} <small class="mut">(${esc(c.d)})</small></b>
           <span class="mt1341-sim">${c.sim}% parecido${c.distPct != null ? ` <small class="mut">(±${nBr(c.distPct, 1)} p.p.)</small>` : ''}</span>
         </div>
         <div class="mt1341-perf" style="margin-top:6px">${chips || '<small class="mut">Sem dados posteriores suficientes.</small>'}</div>
       </div>`;
     }).join('');
+
+    // v1349: placar da amostra (quantas das semanas parecidas subiram/caíram 1 mês depois), sem virar probabilidade.
+    const HVP = M.hojeVsPassado || [];
+    const placar = [['ibov', 'Ibov'], ['spx', 'S&P'], ['brl', 'Dólar'], ['ouro', 'Ouro'], ['btc', 'BTC']].map(([k, n]) => {
+      const v = HVP.map((c) => c.depois?.[k]?.s4).filter(temNum).map(Number);
+      if (!v.length) return '';
+      const sub = v.filter((x) => x > 0).length, cai = v.filter((x) => x < 0).length;
+      return `<span><small>${n} (1m)</small><b>${sub} ↑ · ${cai} ↓</b></span>`;
+    }).filter(Boolean).join('');
+    const placarHtml = placar ? `<div class="mt1341-placar">
+        <div class="sm mut" style="margin-bottom:6px">Placar das ${HVP.length} semanas (1 mês depois): quantas subiram ↑ e quantas caíram ↓</div>
+        <div class="mt1341-perf">${placar}</div>
+        <p class="sm mut" style="margin:8px 0 0">Amostra de ${HVP.length} casos: mostra o que já aconteceu, não é probabilidade. As linhas tracejadas 1–3 no gráfico dos Termômetros mostram onde cada semana fica.</p>
+      </div>` : '';
 
     return `
       <section class="v4-card">
@@ -517,6 +544,7 @@
           </div>
         </div>
         <div class="mt1341-comp">${compHtml || '<p class="mut sm">Sem semanas comparáveis ainda.</p>'}</div>
+        ${placarHtml}
         <div class="ext1329-acts" style="margin-top:10px">
           <button type="button" class="btn" data-mt-aurea="1">${ICO.aurea}Pedir leitura à Áurea</button>
         </div>
@@ -525,6 +553,162 @@
         <div class="mt1341-ult-grid">${ultHtml || '<p class="mut sm">Sem dados de choques macro.</p>'}</div>
       </section>`;
   }
+
+  /* v1349 — WIN/WDO reais do Profit (ponte → D1 privado, 1 min) no caso mais recente de cada choque.
+   * Só para quem está logado e tem a ponte ligada; cálculo no aparelho; cache local de 6 h. Nada no Supabase. */
+  const SYNC = 'https://diario-sync.lucianosilva43567.workers.dev';
+  const PROFIT_TTL = 6 * 3600e3;
+  const brtData = (tsSeg) => new Date(tsSeg * 1000 - 3 * 3600e3).toISOString().slice(0, 10);
+  const dtBr = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '');
+  async function velasProfit(nomes, desdeSeg, sig) {
+    try { if (typeof tok === 'function') await tok(); } catch {}
+    const at = typeof SESS !== 'undefined' && SESS ? SESS.at : null;
+    if (!at) return { semConta: true };
+    for (const nome of nomes) {
+      const q = new URLSearchParams({ ticker: nome, from: String(Math.floor(desdeSeg)), limit: '1000', offset: '0' });
+      const r = await fetch(SYNC + '/v1/profit-candles?' + q, { headers: { Authorization: 'Bearer ' + at, Accept: 'application/json' }, credentials: 'omit', cache: 'no-store', signal: sig });
+      if (!r.ok) continue;
+      const j = await r.json().catch(() => ({}));
+      const L = (Array.isArray(j.candles) ? j.candles : []).map((x) => ({ t: +x.t, o: +x.o, c: +x.c })).filter((x) => x.t > 0 && x.c > 0);
+      if (L.length >= 5) return { velas: L, nome };
+    }
+    return { velas: [] };
+  }
+  async function reacaoProfit(raiz, data, sig) {
+    const d0 = Date.parse(data + 'T00:00:00-03:00') / 1000;
+    const a = await velasProfit([raiz + 'FUT', raiz], d0 - 4 * 86400, sig);
+    if (a.semConta) return { semConta: true };
+    const dias = {};
+    for (const v of a.velas || []) (dias[brtData(v.t)] = dias[brtData(v.t)] || []).push(v);
+    const doDia = dias[data];
+    if (!doDia?.length) return null;
+    const antes = Object.keys(dias).filter((k) => k < data).sort().pop();
+    const base = antes ? dias[antes][dias[antes].length - 1].c : doDia[0].o;
+    const baseRot = antes ? 'fechamento de ' + dtBr(antes) : 'abertura do dia';
+    const out = { raiz, base, baseRot, d0: doDia[doDia.length - 1].c, fonte: a.nome };
+    const b = await velasProfit([a.nome], d0 + 7 * 86400, sig).catch(() => null);
+    const dSem = (b?.velas || []).length ? brtData(b.velas[0].t) : null;
+    if (dSem) {
+      const doSem = b.velas.filter((v) => brtData(v.t) === dSem);
+      out.sem = doSem[doSem.length - 1].c; out.semData = dSem;
+    }
+    return out;
+  }
+  function pedirProfit(u) {
+    const data = u?.ultimaData;
+    if (!data || ST.profit[u.id]) return;
+    const k = 'mt1349-profit-' + u.id + '-' + data;
+    try {
+      const c = JSON.parse(localStorage.getItem(k) || 'null');
+      if (c && Date.now() - c.em < PROFIT_TTL) { ST.profit[u.id] = c; return; }
+    } catch {}
+    ST.profit[u.id] = { status: 'carregando', data };
+    const ac = new AbortController();
+    const tm = setTimeout(() => ac.abort(), 20000);
+    Promise.all([reacaoProfit('WIN', data, ac.signal), reacaoProfit('WDO', data, ac.signal)])
+      .then(([win, wdo]) => {
+        const semConta = win?.semConta || wdo?.semConta;
+        const r = { status: semConta ? 'semConta' : win || wdo ? 'ok' : 'vazio', data, win: win?.semConta ? null : win, wdo: wdo?.semConta ? null : wdo, em: Date.now() };
+        ST.profit[u.id] = r;
+        if (r.status !== 'semConta') { try { localStorage.setItem(k, JSON.stringify(r)); } catch {} }
+      })
+      .catch(() => { ST.profit[u.id] = { status: 'erro', data }; })
+      .finally(() => { clearTimeout(tm); if (ST.modo === 'cenarios') repinta(); });
+  }
+  function profitHtml(u) {
+    const P = ST.profit[u.id];
+    if (!u?.ultimaData || !P) return '';
+    const cab = `<div class="sm mut" style="margin:10px 0 6px">Seu WIN/WDO real no caso mais recente (${esc(dtBr(u.ultimaData))}) · Profit 1 min</div>`;
+    if (P.status === 'carregando') return cab + '<p class="sm mut" style="margin:0">Buscando no histórico da ponte do Profit…</p>';
+    if (P.status === 'semConta') return cab + '<p class="sm mut" style="margin:0">Entre na conta para ver o WIN/WDO gravado pela sua ponte do Profit.</p>';
+    if (P.status !== 'ok') return cab + '<p class="sm mut" style="margin:0">A ponte do Profit não gravou WIN/WDO nesse dia. Os números acima usam Ibovespa e dólar à vista como referência.</p>';
+    const linha = (x, n, dec) => {
+      if (!x) return `<tr><td>${n}</td><td class="num mut">—</td><td class="num mut">—</td></tr>`;
+      const pct = (v) => (v / x.base - 1) * 100;
+      const pts = (v) => { const d = v - x.base; return (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + ' pts'; };
+      const cel = (v) => (temNum(v) ? `<td class="num ${corV(pct(v))}">${pts(v)} <small>(${sinal(pct(v), 2)})</small></td>` : '<td class="num mut">—</td>');
+      return `<tr><td>${n} <small class="mut">desde o ${esc(x.baseRot)}</small></td>${cel(x.d0)}${cel(x.sem)}</tr>`;
+    };
+    return cab + `<div class="v4-tablewrap" style="overflow-x:auto"><table class="v4-table ext1329-tbl">
+      <thead><tr><th>Contrato</th><th class="num">No dia</th><th class="num">1 sem</th></tr></thead>
+      <tbody>${linha(P.win, 'WIN', 0)}${linha(P.wdo, 'WDO', 1)}</tbody></table></div>
+      <p class="sm mut" style="margin:6px 0 0">1 caso real seu, não é média.</p>`;
+  }
+
+  /* v1349 — Aviso no Início em dia de payroll, CPI dos EUA ou Copom: mostra o "Da última vez que…" do dado.
+   * Lê a agenda pública (Cloudflare, cache local 15 min) e só baixa a Máquina do Tempo se houver dado hoje. */
+  const REGRAS_HOJE = [
+    { id: 'payroll_fraco', nome: 'Payroll dos EUA', p: 'US', re: /non ?farm payrolls?|payroll|folha de pagamento n[ãa]o agr[íi]cola/i, nao: /productivity|produtividade|private|privad|adp/i },
+    { id: 'cpi_quente', nome: 'CPI dos EUA', p: 'US', re: /^(cpi|infla[çc][ãa]o ao consumidor \(cpi\)( mensal| anual)?)$/i, nao: /cleveland|n[úu]cleo|core/i },
+    { id: 'copom_hawk', nome: 'Decisão do Copom', p: 'BR', re: /decis[ãa]o de juros|copom|taxa selic/i, nao: null },
+  ];
+  const LS_HOJE_FECHOU = 'mt1349-hoje-fechado';
+  let agendaHoje = null, agendaCarregando = false;
+  const hojeBrt = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  async function carregarAgendaHoje() {
+    if (agendaCarregando) return;
+    agendaCarregando = true;
+    try {
+      const j = w.DiarioPublico?.get
+        ? await w.DiarioPublico.get('/v1/agenda?semana=0', { ttl: 15 * 6e4 })
+        : await fetch(API + '/v1/agenda?semana=0', { credentials: 'omit', signal: AbortSignal.timeout(15000) }).then((r) => (r.ok ? r.json() : null));
+      const hoje = hojeBrt();
+      const evs = Array.isArray(j?.eventos) ? j.eventos : [];
+      const achados = [];
+      for (const R of REGRAS_HOJE) {
+        const e = evs.find((x) => x?.p === R.p && String(x?.em || '') && new Date(Date.parse(x.em) - 3 * 3600e3).toISOString().slice(0, 10) === hoje &&
+          (R.re.test(String(x.t || '')) || R.re.test(String(x.orig || ''))) && !(R.nao && (R.nao.test(String(x.t || '')) || R.nao.test(String(x.orig || '')))));
+        if (e) achados.push({ ...R, em: e.em });
+      }
+      agendaHoje = { dia: hoje, achados };
+      if (achados.length && !ST.dados) await carregar(false);
+    } catch { agendaHoje = { dia: hojeBrt(), achados: [] }; }
+    finally { agendaCarregando = false; montarAvisoHoje(); }
+  }
+  function montarAvisoHoje() {
+    const app = d.querySelector('#app:not(.v503-fantasma)');
+    const ex = d.getElementById('mt1349-hoje');
+    const t = typeof tab !== 'undefined' ? tab : '';
+    if (!app || t !== 'inicio' || w.DIARIO_DEMO) { ex?.remove(); return; }
+    if (!agendaHoje || agendaHoje.dia !== hojeBrt()) { ex?.remove(); void carregarAgendaHoje(); return; }
+    const ult = ST.dados?.maquina?.ultimaVez || [];
+    const itens = agendaHoje.achados.map((a) => ({ a, u: ult.find((u) => u.id === a.id) })).filter((x) => x.u);
+    let fechado = '';
+    try { fechado = localStorage.getItem(LS_HOJE_FECHOU) || ''; } catch {}
+    if (!itens.length || fechado === agendaHoje.dia) { ex?.remove(); return; }
+    const key = agendaHoje.dia + '|' + itens.map((x) => x.a.id).join(',');
+    const el = ex || d.createElement('section');
+    if (el.getAttribute('data-k') !== key) {
+      el.id = 'mt1349-hoje';
+      el.className = 'v4-card mt1349-hoje';
+      el.setAttribute('aria-label', 'Dado econômico importante hoje');
+      el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+          <div style="min-width:0"><small class="ext1329-kick">HOJE · MÁQUINA DO TEMPO</small>
+          <h3 style="margin:2px 0 0">${itens.map((x) => esc(x.a.nome) + ' às ' + new Date(Date.parse(x.a.em)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })).join(' · ')}</h3></div>
+          <button type="button" class="btn s" data-mt-hoje-fechar="1" aria-label="Dispensar aviso de hoje">${ico('<path d="M6 6l12 12M18 6L6 18"/>').replace('margin-right:6px', 'margin:0')}</button>
+        </div>
+        ${itens.map(({ u }) => `<div style="margin-top:10px"><div class="sm mut" style="white-space:normal">Se repetir o padrão “${esc(u.titulo)}”: média de ${u.nCasos} casos anteriores (não é probabilidade)</div>
+          <div class="mt1341-perf" style="margin-top:6px">${u.linhas.map((l) => `<span><small>${esc(String(l.ativo || '').replace(/ \(proxy (WIN|WDO)\)/, ''))} 1 sem</small><b class="${corV(l.s1)}">${sinal(l.s1, 2)}</b></span>`).join('')}</div></div>`).join('')}
+        <div class="ext1329-acts" style="margin-top:10px"><button type="button" class="btn s" data-navroute="mercado:ext" data-mt-hoje-ir="1">Ver na Máquina do Tempo</button></div>`;
+      el.setAttribute('data-k', key);
+    }
+    if (el.parentNode !== app) {
+      const liq = d.getElementById('liq-sys-banner');
+      if (liq && liq.parentNode === app) liq.after(el); else app.prepend(el);
+    }
+  }
+  // Roda junto com a renderização (síncrono) — §10.4.
+  if (w.TraderUI?.onRender) w.TraderUI.onRender('mt1349-hoje', montarAvisoHoje);
+  setTimeout(montarAvisoHoje, 600);
+  d.addEventListener('diario:render', montarAvisoHoje);
+  // Captura: escolhe a sub-aba antes de o roteador desenhar a Máquina do Tempo.
+  d.addEventListener('click', (ev) => {
+    if (ev.target?.closest?.('[data-mt-hoje-ir]')) { ST.modo = 'cenarios'; ST.evSel = ''; return; }
+    if (ev.target?.closest?.('[data-mt-hoje-fechar]')) {
+      try { localStorage.setItem(LS_HOJE_FECHOU, hojeBrt()); } catch {}
+      d.getElementById('mt1349-hoje')?.remove();
+    }
+  }, true);
 
   function conteudoHtml() {
     if (ST.loading && !ST.dados) {
@@ -604,7 +788,7 @@
             <div><small>${esc(sel.precoLabel || 'REF')}</small><b>${esc(sel.precoTxt || '—')}</b></div>
           </div>
         </div>
-        <div class="ext1329-chartbox">${graficoSvg(sel)}</div>
+        <div class="ext1329-chartbox">${graficoSvg(sel, (D.maquina?.hojeVsPassado || []).map((c) => c.d))}</div>
         <div class="ext1329-editorial">
           ${(sel.texto || []).map((p, i) => `<p class="${i === 2 ? 'sm mut' : ''}">${esc(p)}</p>`).join('')}
         </div>

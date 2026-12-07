@@ -88,3 +88,11 @@ test('v1349: com o BCB fora, a Selic atual vem do que o app já coleta (/v1/juro
   assert.match(c.selic.fonte, /^Taxa atual do app \(TradingView \(meta da Selic\)\)/);
   assert.match(c.fed.fonte, /Reserva/);
 });
+
+test('v1349: "Da última vez que…" informa a data do caso mais recente (para buscar o WIN/WDO do Profit)', async () => {
+  const m = await import(modUrl('cloudflare/diario-noticias/maquina-tempo-v1341.mjs'));
+  const ibov = semanal('2014-01-06', 670, (i) => 50000 + i * 40);
+  const u = m.calcularDaUltimaVez({ ibov, spx: ibov, brl: ibov });
+  assert.equal(u.find((x) => x.id === 'payroll_fraco').ultimaData, '2026-12-04');
+  assert.ok(u.every((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.ultimaData)));
+});

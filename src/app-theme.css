@@ -9989,6 +9989,14 @@ html body #app .ext1329-root button.mt1341-fase.on{border-color:rgba(245,158,11,
 .mt1341-ult-grid{display:grid;gap:12px;min-width:0}
 .mt1341-ult-card{padding:12px;border-radius:12px;border:1px solid rgba(245,158,11,.28);background:rgba(15,23,42,.55);min-width:0;max-width:100%;overflow:hidden}
 .mt1341-ult-card .v4-table{width:100%;table-layout:auto}
+.mt1341-placar{margin-top:10px;padding:11px 13px;border-radius:12px;border:1px solid rgba(148,163,184,.18);background:rgba(255,255,255,.035)}
+.mt1341-placar .mt1341-perf b{font-variant-numeric:tabular-nums;color:#E2E8F0}
+.mt1349-num{display:inline-grid;place-items:center;width:20px;height:20px;margin-right:4px;border-radius:999px;border:1px solid #A5B4FC;color:#E0E7FF;background:#1E1B4B;font:700 11px/1 ui-monospace,monospace;vertical-align:1px}
+.mt1349-hoje{margin:0 0 12px;border-color:rgba(245,158,11,.35)}
+.mt1349-hoje .mt1341-perf b{font-variant-numeric:tabular-nums}
+.mt1341-ult-card .v4-table small{color:#94A3B8}
+html[data-v427-tema=claro] .mt1341-placar{background:#fff!important;border-color:#CBD5E1!important}
+html[data-v427-tema=claro] .mt1341-placar .mt1341-perf b{color:#0F172A}
 html[data-v427-tema=claro] body #app .ext1329-root button.mt1341-ev,html[data-v427-tema=claro] body #app .ext1329-root button.mt1341-fase,html[data-v427-tema=claro] .mt1341-comp-row,html[data-v427-tema=claro] .mt1341-ult-card{background:#fff!important;border-color:#CBD5E1!important;color:#0F172A!important}
 html[data-v427-tema=claro] .mt1341-dot{background:#fff}
 html[data-v427-tema=claro] .mt1341-nota textarea{background:#F8FAFC;color:#0F172A;border-color:#CBD5E1}

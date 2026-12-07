@@ -460,6 +460,8 @@ export function calcularDaUltimaVez(seriesMap) {
       titulo: caso.titulo,
       sub: caso.sub + (fora ? ` · ${fora} caso${fora > 1 ? 's' : ''} recente${fora > 1 ? 's' : ''} ainda sem 1 mês de dados (fora da média)` : '') + (validas.length < 10 ? ' · amostra pequena' : ''),
       nCasos: validas.length,
+      // v1349: data do caso mais recente (mesmo sem 1 mês de dados) — o app busca o WIN/WDO real do Profit nesse dia.
+      ultimaData: caso.datas.slice().sort().pop() || null,
       linhas: [
         { ativo: 'Ibovespa (proxy WIN)', s1: med('ibov', 0), s4: med('ibov', 4) },
         { ativo: 'Dólar (proxy WDO)', s1: med('brl', 0), s4: med('brl', 4) },
