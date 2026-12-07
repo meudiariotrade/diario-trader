@@ -249,9 +249,14 @@
   loadClassicValidation(trm);
   teclas(trm);if(mobile){trm.querySelector('#bbg-status')?.remove();if(menu)fechaMenu()}else{status(trm);if(menu&&!doc.getElementById('bbg-menu'))desenhaMenu()}
   // Seção 7: Ao abrir o Terminal (fora de demo/testes), iniciar diretamente em Gráfico Pro (GP)
-  if(clean&&!autoGpDone&&root.DIARIO_V428){
+  if(clean&&!autoGpDone){
    const gpBtn=trm.querySelector('[data-tf415-nav="GP"]');
-   if(gpBtn){autoGpDone=true;if(root.DIARIO_V428.page!=='GP'||doc.body.classList.contains('tf413-advanced'))gpBtn.click()}
+   if(gpBtn&&root.DIARIO_V428){
+    autoGpDone=true;
+    if(root.DIARIO_V428.page!=='GP'||doc.body.classList.contains('tf413-advanced')||!trm.querySelector('#v421-gp'))gpBtn.click();
+   }else if(g(()=>root.DiarioTerminalWindow?.isDedicated?.(),false)){
+    setTimeout(agenda,250);
+   }
   }
  }
  const agenda=()=>{if(!noTerminal()&&!wasTerminal)return;if(!fila){fila=true;requestAnimationFrame(monta)}};

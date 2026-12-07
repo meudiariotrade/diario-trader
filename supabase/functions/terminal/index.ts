@@ -1197,18 +1197,47 @@ const PIB_OCDE = () => oecd('OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_GROWTH_
 const DES_OCDE = () => oecd('OECD.SDD.TPS,DSD_LFS@DF_IALFS_UNE_M,1.0', 'JPN+GBR+USA..._Z.Y._T.Y_GE15..M', 36);
 const JUROS_BIS = () => bis('WS_CBPOL', 'M.XM+GB+JP+CN');
 const CPI_BIS = () => bis('WS_LONG_CPI', 'M.XM+GB+JP+CN.771');
+const bcbMacroPublico = () => cacheado('bcb|macro-fiscal-gh', 3600_000, async () => {
+  const r = await pega('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/macro-fiscal.json', { Accept: 'application/json' }, 12_000);
+  const j = await r.json();
+  return (j && typeof j.brasil === 'object' && j.brasil) ? j.brasil as Record<string, any> : {};
+});
+const brDataIso = (d: any) => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(d || ''));
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : new Date().toISOString().slice(0, 10);
+};
+const brFallback = (campo: string, fn: () => Promise<Ponto[]>) => async (): Promise<Ponto[]> => {
+  try {
+    const L = await fn();
+    if (Array.isArray(L) && L.length) return L;
+  } catch { /* fallback para macro-fiscal.json quando BCB retorna 403 */ }
+  const br = await bcbMacroPublico();
+  const it = br?.[campo];
+  const v = Number(it?.valor);
+  if (!Number.isFinite(v)) throw new Error('BCB ' + campo + ' indisponível');
+  const iso = brDataIso(it?.data);
+  const pts: Ponto[] = [];
+  const ant = Number(it?.anterior);
+  if (Number.isFinite(ant)) {
+    const dt = new Date(iso + 'T12:00:00Z');
+    dt.setUTCMonth(dt.getUTCMonth() - 1);
+    pts.push([dt.toISOString().slice(0, 10), ant]);
+  }
+  pts.push([iso, v]);
+  return pts;
+};
 type Def = { id: string; nome: string; un: string; fonte: string; o?: string; get: () => Promise<Ponto[]> };
 const PAISES: { id: string; nome: string; defs: Def[] }[] = [
   { id: 'BR', nome: 'Brasil', defs: [
-    { id: 'br_selic', nome: 'Selic (meta)', un: '%', fonte: 'Banco Central', o: 'juros', get: async () => mensal(await sgs(432, 900, true)) },
-    { id: 'br_ipca12', nome: 'IPCA em 12 meses', un: '%', fonte: 'IBGE / Banco Central', o: 'infl', get: () => sgs(13522, 60) },
-    { id: 'br_ipca', nome: 'IPCA no mês', un: '%', fonte: 'IBGE / Banco Central', get: () => sgs(433, 60) },
+    { id: 'br_selic', nome: 'Selic (meta)', un: '%', fonte: 'Banco Central', o: 'juros', get: brFallback('selic_meta', async () => mensal(await sgs(432, 900, true))) },
+    { id: 'br_ipca12', nome: 'IPCA em 12 meses', un: '%', fonte: 'IBGE / Banco Central', o: 'infl', get: brFallback('ipca_12m', () => sgs(13522, 60)) },
+    { id: 'br_ipca', nome: 'IPCA no mês', un: '%', fonte: 'IBGE / Banco Central', get: brFallback('ipca_mes', () => sgs(433, 60)) },
     { id: 'br_pib', nome: 'PIB (anual)', un: '%', fonte: 'OCDE', o: 'pib', get: async () => (await PIB_OCDE()).BRA || [] },
-    { id: 'br_des', nome: 'Desemprego (PNAD)', un: '%', fonte: 'IBGE / Banco Central', o: 'des', get: () => sgs(24369, 60) },
-    { id: 'br_ibc', nome: 'IBC-Br (atividade, anual)', un: '%', fonte: 'Banco Central', get: async () => anual(await sgs(24363, 60)) },
-    { id: 'br_igpm', nome: 'IGP-M em 12 meses', un: '%', fonte: 'FGV / Banco Central', get: async () => acum12(await sgs(189, 60)) },
-    { id: 'br_ptax', nome: 'Dólar PTAX', un: 'R$', fonte: 'Banco Central', get: async () => mensal(await sgs(1, 900, true)) },
-    { id: 'br_dlsp', nome: 'Dívida líquida (% do PIB)', un: '%', fonte: 'Banco Central', get: () => sgs(4513, 36) },
+    { id: 'br_des', nome: 'Desemprego (PNAD)', un: '%', fonte: 'IBGE / Banco Central', o: 'des', get: brFallback('desemprego_pnad', () => sgs(24369, 60)) },
+    { id: 'br_ibc', nome: 'IBC-Br (atividade, anual)', un: '%', fonte: 'Banco Central', get: brFallback('ibc_br_12m', async () => anual(await sgs(24363, 60))) },
+    { id: 'br_igpm', nome: 'IGP-M em 12 meses', un: '%', fonte: 'FGV / Banco Central', get: brFallback('igpm_12m', async () => acum12(await sgs(189, 60))) },
+    { id: 'br_ptax', nome: 'Dólar PTAX', un: 'R$', fonte: 'Banco Central', get: brFallback('dolar_ptax', async () => mensal(await sgs(1, 900, true))) },
+    { id: 'br_dlsp', nome: 'Dívida líquida (% do PIB)', un: '%', fonte: 'Banco Central', get: brFallback('divida_liquida_pib', () => sgs(4513, 36)) },
   ] },
   { id: 'US', nome: 'EUA', defs: [
     { id: 'us_fed', nome: 'Juros do Fed (teto)', un: '%', fonte: 'FRED', o: 'juros', get: async () => mensal(await fred('DFEDTARU')) },
