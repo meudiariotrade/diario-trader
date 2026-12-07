@@ -9125,6 +9125,13 @@ try {
       const imVal = curImBtn?.dataset.v || "0,1";
       const imLbl = IM_SHORT[imVal] || curImBtn?.textContent?.trim() || "Médio+";
 
+      if (d.body.classList.contains("mtv-ag-sub")) {
+        d.getElementById("dt970-ag-week")?.remove();
+        d.getElementById("dt970-ag-bar")?.remove();
+        d.getElementById("dt970-ag-next")?.remove();
+        return;
+      }
+
       // 1. Cápsula segmentada 3D: Esta semana | Próxima semana
       let week = d.getElementById("dt970-ag-week");
       if (!week) {

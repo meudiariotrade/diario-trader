@@ -10042,3 +10042,9 @@ html[data-v427-tema=claro] .ext1329-chartbox{background:#0B0F17;border-color:#CB
 html[data-v427-tema=claro] .jrmt1347{background:#FFFBEB;border-color:#D97706}
 html[data-v427-tema=claro] .jrmt-kpis span{background:#fff;border-color:#CBD5E1;color:#475569}
 html[data-v427-tema=claro] .jrmt-kpis b{color:#0F172A}
+/* v1351 — Agenda sub-abas (Saiu o dado, Balanços B3, Vencimentos B3): oculta cápsula Esta semana e próximo evento da Econômica */
+html body.mtv-ag-sub #dt970-ag-week,
+html body.mtv-ag-sub #dt970-ag-bar,
+html body.mtv-ag-sub #dt970-ag-next,
+html body.mtv-ag-sub #dt962-ag-cd{display:none!important}
+
