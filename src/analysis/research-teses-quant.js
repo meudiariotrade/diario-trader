@@ -5905,18 +5905,14 @@ if(typeof module==='object'&&module.exports)module.exports=api;
 else{
  root.DiarioResearchTeses=api;root.DiarioResearchForward=api;
  if(typeof document!=='undefined'){
-  let _pfRaf=0;
+  let _pbRaf=0;
   document.addEventListener('diario:pullbacks-armados',()=>{
+   if(_pbRaf)return;
    if(!document.querySelector('#ap-root .rtq-shell'))return;
    if(document.activeElement?.closest?.('#ap-root')?.matches?.('input,textarea,select'))return;
-   try{root.DiarioAnalisesPlus?.enter?.('teses')}catch{}
+   _pbRaf=requestAnimationFrame(()=>{_pbRaf=0;try{root.DiarioAnalisesPlus?.enter?.('teses')}catch{}});
   });
-  document.addEventListener('diario:profit-cotacoes',()=>{
-   if(_pfRaf)return;
-   if(!document.querySelector('#ap-root .rtq-shell'))return;
-   if(document.activeElement?.closest?.('#ap-root')?.matches?.('input,textarea,select'))return;
-   _pfRaf=requestAnimationFrame(()=>{_pfRaf=0;try{root.DiarioAnalisesPlus?.enter?.('teses')}catch{}});
-  });
+  // v1356: diario:profit-cotacoes já é tratado com throttle e diff de HTML em analises-plus.js (evita rajada de enter('teses') e piscadas).
  }
 }
 })(typeof window!=='undefined'?window:globalThis);

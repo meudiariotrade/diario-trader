@@ -1391,7 +1391,11 @@ function corpo(){
  return st.tab==='guia'?viewGuia():st.tab==='radar'?viewRadar():st.tab==='teses'?viewTeses():viewRank();
 }
 function view(tab){if(tab)st.tab=tab;css();return '<div id="ap-root" class="ap">'+corpo()+'</div>'}
-function render(){const el=d.getElementById('ap-root');if(!el)return;aplicaProfit();w.DiarioScrollAbas?.capture(el);const sc=el.querySelector('.ap-scroll')?.scrollLeft;el.innerHTML=corpo()+(st.q?cartaoQ(st.q):'');if(sc)el.querySelector('.ap-scroll')&&(el.querySelector('.ap-scroll').scrollLeft=sc);w.DiarioScrollAbas?.restore(el);
+function render(){const el=d.getElementById('ap-root');if(!el)return;aplicaProfit();const html=corpo()+(st.q?cartaoQ(st.q):'');if(el._apHtml===html&&el.childElementCount>0)return;
+ const abertos=[...el.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
+ w.DiarioScrollAbas?.capture(el);const sc=el.querySelector('.ap-scroll')?.scrollLeft;el.innerHTML=html;el._apHtml=html;
+ if(abertos.length){const set=new Set(abertos);el.querySelectorAll('details').forEach(dt=>{const k=dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50);if(k&&set.has(k))dt.open=true;});}
+ if(sc)el.querySelector('.ap-scroll')&&(el.querySelector('.ap-scroll').scrollLeft=sc);w.DiarioScrollAbas?.restore(el);
  calcRun(el.querySelector('.ap-calcs'));if(st.tk&&st.sub==='visao'){carregaSerie(st.tk);if(st.ibov)carregaSerie('BOVA11')}
  if(st.tab==='radar'&&st.rows&&!st.rotLoading&&!st.tk&&!st.rot?.arquivo&&(!st.rot||Date.now()-st.rot.at>12*3600000)&&!st._rotTentou){st._rotTentou=1;rotacao()}}
 function enter(tab){
@@ -1412,9 +1416,10 @@ function enter(tab){
 // Preserva o foco, a digitação e evita piscar logos/DOM durante rajadas de cotações.
 let profitRenderPendente=false,profitRenderUlt=0,profitRenderTimer=null;
 function renderProfit(){
- if(!d.getElementById('ap-root')){profitRenderPendente=false;return}
+ if(!d.getElementById('ap-root')||d.hidden){profitRenderPendente=false;return}
  if(d.activeElement?.matches?.('#ap-root input, #ap-root textarea, #ap-root select, #ap-root [contenteditable="true"]')){profitRenderPendente=true;return}
- const agora=Date.now(),falta=3000-(agora-profitRenderUlt);
+ const intervalo=st.tab==='teses'?15000:4000;
+ const agora=Date.now(),falta=intervalo-(agora-profitRenderUlt);
  if(falta>0){
   if(!profitRenderTimer)profitRenderTimer=setTimeout(()=>{profitRenderTimer=null;renderProfit();},falta);
   return;
