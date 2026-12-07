@@ -232,15 +232,21 @@ export function htmlCardCalendarioJornal(agenda) {
       const isFed = e.codP === 'US' && !isProjOrRes && /(?:^|\b)(interest rate|fed\b.*(?:rate|juros|decis)|fomc|decis[aã]o de juros)\b/i.test(combo);
       const isCopom = e.codP === 'BR' && !isProjOrRes && /(decis[aã]o de juros|interest rate|copom|selic)/i.test(combo);
       const isBce = e.codP === 'EU' && !isProjOrRes && /(decis[aã]o de juros|interest rate|deposit facility|ecb|bce)/i.test(combo);
-      const ruido = /\bMBA\b|Baker Hughes|EIA (?:Cushing|Heating|Distillate|Gasoline|Ethanol|Product|Refinery)|Interest Rate Projection|Reserve Balances|3-Month Bill|6-Month Bill|4-Week Bill|8-Week Bill|52-Week Bill/i.test(combo);
+      const ruido = /\bMBA\b|Baker Hughes|EIA (?:Cushing|Heating|Distillate|Gasoline|Ethanol|Product|Refinery|Crude Oil Exports)|Interest Rate Projection|Reserve Balances|3-Month Bill|6-Month Bill|4-Week Bill|8-Week Bill|52-Week Bill|CPI-W\b|Consumer Price Index\b|s\.a\.\b/i.test(combo);
       const topMacro = /\b(payroll|cpi|ipca|pce|pib|gdp|igp-?di|igp-?m|ibc-?br|relat[oó]rio focus|fomc|copom|selic|taxa de juros|decis[aã]o de juros|interest rate|bce|ecb|infla[cç][aã]o)\b/i.test(combo);
       const imp = (isFed || isCopom || isBce) ? 2 : e.imp;
-      const peso = (isFed || isCopom) ? 100 : isBce ? 90 : ruido ? 1 : (imp >= 1 ? 70 : 0) + (topMacro ? 35 : 0) + (e.codP === 'BR' || e.codP === 'US' ? 10 : 5);
-      return {
-        ...e,
-        titulo: isFed ? 'Decisão de juros (Fed · FOMC)' : isCopom ? 'Decisão de juros (Copom · Selic)' : e.titulo,
-        imp, peso, isFed, isCopom,
-      };
+      const isNivelIdx = /\b(cpi|ipca|infla[cç][aã]o)\b/i.test(combo) && !/%/.test(e.val) && e.val !== '—';
+      const peso = (isFed || isCopom) ? 100 : isBce ? 90 : (ruido || isNivelIdx) ? 1 : (imp >= 1 ? 70 : 0) + (topMacro ? 35 : 0) + (e.codP === 'BR' || e.codP === 'US' ? 10 : 5);
+      const titCurto = e.titulo
+        .replace(/^N[úu]cleo da infla[cç][aã]o\s*\(CPI\)\s*/i, 'Núcleo CPI ')
+        .replace(/^Infla[cç][aã]o ao consumidor\s*\(CPI\)\s*/i, e.codP === 'BR' ? 'IPCA ' : 'CPI ')
+        .replace(/^IPCA\s+Infla[cç][aã]o ao consumidor.*/i, 'IPCA (Brasil)')
+        .replace(/^Infla[cç][aã]o ao produtor\s*\(PPI\)\s*/i, 'PPI ')
+        .replace(/^IBC-Br\s*\(pr[ée]via do PIB\)/i, 'IBC-Br (Prévia PIB)')
+        .replace(/\s+/g, ' ').trim();
+      const titulo = isFed ? 'Decisão de juros (Fed · FOMC)' : isCopom ? 'Decisão de juros (Copom · Selic)' : titCurto;
+      const fam = titulo.toLowerCase().replace(/\b(mensal|anual|tri\/tri|mom|yoy|qoq|3rd est|2nd est|final|pr[ée]via|prelim|s\.a\.|sa|nsa)\b/g, '').replace(/[^a-z0-9]/g, '').slice(0, 14);
+      return { ...e, titulo, imp, peso, isFed, isCopom, fam };
     })
     .sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora));
 
@@ -256,7 +262,20 @@ export function htmlCardCalendarioJornal(agenda) {
   const colunas = diasOrd.map((iso) => {
     const dt = new Date(`${iso}T12:00:00Z`);
     const listaDia = porDia.get(iso) || [];
-    const selecionados = [...listaDia].sort((a, b) => (b.peso - a.peso) || a.hora.localeCompare(b.hora)).slice(0, 8).sort((a, b) => a.hora.localeCompare(b.hora));
+    const ord = [...listaDia].sort((a, b) => (b.peso - a.peso) || a.hora.localeCompare(b.hora));
+    const vistosTit = new Set(), contFam = new Map(), sel = [];
+    for (const it of ord) {
+      if (sel.length >= 8) break;
+      const kTit = `${it.hora}|${it.codP}|${it.titulo.toLowerCase()}`;
+      if (vistosTit.has(kTit)) continue;
+      const kFam = `${it.hora}|${it.codP}|${it.fam}`;
+      const limFam = it.imp >= 1 ? 2 : 1;
+      if ((contFam.get(kFam) || 0) >= limFam) continue;
+      vistosTit.add(kTit);
+      contFam.set(kFam, (contFam.get(kFam) || 0) + 1);
+      sel.push(it);
+    }
+    const selecionados = sel.sort((a, b) => a.hora.localeCompare(b.hora));
     const fed = listaDia.find((x) => x.isFed) || null;
     const copom = listaDia.find((x) => x.isCopom) || null;
     return {

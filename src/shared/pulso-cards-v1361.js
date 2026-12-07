@@ -210,8 +210,18 @@
     const ctx = cv.getContext('2d');
     ctx.fillStyle = '#FAF8F4'; ctx.fillRect(0, 0, 1200, 860);
 
-    const ruidoRe = /\bMBA\b|Baker Hughes|EIA (?:Cushing|Heating|Distillate|Gasoline|Ethanol|Product|Refinery)|Interest Rate Projection|Reserve Balances|3-Month Bill|6-Month Bill|4-Week Bill|8-Week Bill|52-Week Bill/i;
+    const ruidoRe = /\bMBA\b|Baker Hughes|EIA (?:Cushing|Heating|Distillate|Gasoline|Ethanol|Product|Refinery|Crude Oil Exports)|Interest Rate Projection|Reserve Balances|3-Month Bill|6-Month Bill|4-Week Bill|8-Week Bill|52-Week Bill|CPI-W\b|Consumer Price Index\b|s\.a\.\b/i;
     const macroTopRe = /\b(payroll|cpi|ipca|pce|pib|gdp|igp-?di|igp-?m|ibc-?br|relat[oó]rio focus|fomc|copom|selic|taxa de juros|decis[aã]o de juros|interest rate|bce|ecb|infla[cç][aã]o)\b/i;
+    const limparTit = (t, codP) => t
+      .replace(/^N[úu]cleo da infla[cç][aã]o\s*\(CPI\)\s*/i, 'Núcleo CPI ')
+      .replace(/^Infla[cç][aã]o ao consumidor\s*\(CPI\)\s*/i, codP === 'BR' ? 'IPCA ' : 'CPI ')
+      .replace(/^IPCA\s+Infla[cç][aã]o ao consumidor.*/i, 'IPCA (Brasil)')
+      .replace(/^Infla[cç][aã]o ao produtor\s*\(PPI\)\s*/i, 'PPI ')
+      .replace(/^IBC-Br\s*\(pr[ée]via do PIB\)/i, 'IBC-Br (Prévia PIB)')
+      .replace(/\s+/g, ' ').trim();
+    const famKey = (t) => t.toLowerCase()
+      .replace(/\b(mensal|anual|tri\/tri|mom|yoy|qoq|3rd est|2nd est|final|pr[ée]via|prelim|s\.a\.|sa|nsa)\b/g, '')
+      .replace(/[^a-z0-9]/g, '').slice(0, 14);
     const evs = (Array.isArray(agenda?.eventos) ? agenda.eventos : [])
       .filter((e) => e && e.em && PAIS_ROT[String(e.p || '').toUpperCase()])
       .map((e) => {
@@ -226,11 +236,14 @@
         const isFed = codP === 'US' && !isProjOrRes && /(?:^|\b)(interest rate|fed\b.*(?:rate|juros|decis)|fomc|decis[aã]o de juros)\b/i.test(combo);
         const isCopom = codP === 'BR' && !isProjOrRes && /(decis[aã]o de juros|interest rate|copom|selic)/i.test(combo);
         const isBce = codP === 'EU' && !isProjOrRes && /(decis[aã]o de juros|interest rate|deposit facility|ecb|bce)/i.test(combo);
-        const titulo = isFed ? 'Decisão de juros (Fed · FOMC)' : isCopom ? 'Decisão de juros (Copom · Selic)' : rawT.slice(0, 34);
+        const titulo = isFed ? 'Decisão de juros (Fed · FOMC)' : isCopom ? 'Decisão de juros (Copom · Selic)' : limparTit(rawT, codP).slice(0, 31);
         const impBase = Number(e.imp || 0);
         const imp = (isFed || isCopom || isBce) ? 2 : impBase;
-        const peso = (isFed || isCopom) ? 100 : isBce ? 90 : ruidoRe.test(combo) ? 1 : (imp >= 1 ? 70 : 0) + (macroTopRe.test(combo) ? 35 : 0) + (codP === 'BR' || codP === 'US' ? 10 : 5);
-        return { dia, hora, codP, pais: PAIS_ROT[codP], titulo, imp, peso, isFed, isCopom, val: e.proj != null && e.proj !== '' ? String(e.proj) : (e.ant != null && e.ant !== '' ? String(e.ant) : '—') };
+        const val = e.proj != null && e.proj !== '' ? String(e.proj) : (e.ant != null && e.ant !== '' ? String(e.ant) : '—');
+        // Rebaixa índices de nível puro de CPI/IPCA (ex.: 335,89 ou 7.706,59 sem %) quando já existem variações %
+        const isNivelIdx = /\b(cpi|ipca|infla[cç][aã]o)\b/i.test(combo) && !/%/.test(val) && val !== '—';
+        const peso = (isFed || isCopom) ? 100 : isBce ? 90 : (ruidoRe.test(combo) || isNivelIdx) ? 1 : (imp >= 1 ? 70 : 0) + (macroTopRe.test(combo) ? 35 : 0) + (codP === 'BR' || codP === 'US' ? 10 : 5);
+        return { dia, hora, codP, pais: PAIS_ROT[codP], titulo, imp, peso, isFed, isCopom, fam: famKey(titulo), val };
       })
       .sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora));
 
@@ -244,7 +257,20 @@
     const dias = [...porDia.keys()].sort().slice(0, 5);
     const cols = dias.map((iso) => {
       const dt = new Date(`${iso}T12:00:00Z`), lst = porDia.get(iso) || [];
-      const top8 = [...lst].sort((a, b) => (b.peso - a.peso) || a.hora.localeCompare(b.hora)).slice(0, 8).sort((a, b) => a.hora.localeCompare(b.hora));
+      const ord = [...lst].sort((a, b) => (b.peso - a.peso) || a.hora.localeCompare(b.hora));
+      const vistosTit = new Set(), contFam = new Map(), sel = [];
+      for (const it of ord) {
+        if (sel.length >= 8) break;
+        const kTit = `${it.hora}|${it.codP}|${it.titulo.toLowerCase()}`;
+        if (vistosTit.has(kTit)) continue;
+        const kFam = `${it.hora}|${it.codP}|${it.fam}`;
+        const limFam = it.imp >= 1 ? 2 : 1;
+        if ((contFam.get(kFam) || 0) >= limFam) continue;
+        vistosTit.add(kTit);
+        contFam.set(kFam, (contFam.get(kFam) || 0) + 1);
+        sel.push(it);
+      }
+      const top8 = sel.sort((a, b) => a.hora.localeCompare(b.hora));
       const fed = lst.find((x) => x.isFed) || null;
       const copom = lst.find((x) => x.isCopom) || null;
       return {
