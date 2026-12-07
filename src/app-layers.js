@@ -1553,6 +1553,7 @@ try {
       vMais = function () {
         const y = E.apply(this, arguments),
           C =
+            '<section class="m355-alerts-link"><div class="m355-alerts-icon" aria-hidden="true">⏳</div><div><span>HISTÓRICO · 2007–HOJE</span><h2>Máquina do Tempo</h2><p>Termômetros de estresse, 42 crises e guerras, ciclos de Selic/Fed e Hoje × Passado.</p></div><button type="button" data-navroute="mercado:ext">Abrir</button></section>' +
             '<section class="m355-alerts-link"><div class="m355-alerts-icon" aria-hidden="true">🔔</div><div><span>CONFIGURAÇÕES</span><h2>Alertas e notificações</h2><p>Preços, eventos, lembretes e avisos no PC e no celular.</p></div><button type="button" data-navroute="mercado:al">Gerenciar</button></section>',
           V = '<p class="mut">Personalize a aparência do seu espaço.</p>';
         return y.includes(V) ? y.replace(V, V + C) : C + y;
@@ -25258,7 +25259,7 @@ try {
         pn: "Painel",
         giro: "Jornal e Giro",
         fl: "Fluxo: estrangeiro na B3 e opções do EWZ",
-        ext: "Extremos Históricos · Crises, Capitulação e Anomalias",
+        ext: "Máquina do Tempo · Termômetros, Linha do Tempo e Juros",
       },
       R = [
         ["cq", "Cotações"],
@@ -25267,7 +25268,7 @@ try {
         ["lab", "Pulso"],
         ["ls", "Long & Short"],
         ["fl", "Fluxo"], // v1311: fluxo estrangeiro na B3 + opções do EWZ (antes "Fluxo EWZ")
-        ["ext", "Extremos"], // v1329/v1330: Radar de Extremos Históricos Multi-Ativos
+        ["ext", "Tempo"], // v1329/v1341: Máquina do Tempo (Termômetros, Linha do Tempo e Juros)
       ],
       l = { p: "1A", first: "SPX", second: "NDX", full: !1 },
       X = (e) =>

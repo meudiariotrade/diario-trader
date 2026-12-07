@@ -10,7 +10,9 @@
  *  6) Scanner de Anomalias Z-Score (14 ativos globais: Cripto, Ações, Moedas, Commodities e Juros)
  */
 
-export const KV_EXTREMOS = 'diario:extremos:v1340';
+import { montarMaquinaTempo } from './maquina-tempo-v1341.mjs';
+
+export const KV_EXTREMOS = 'diario:extremos:v1341';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
 /** Busca valor mais recente com data <= d (evita desalinhamento de segunda/sexta entre séries semanais do Yahoo). */
@@ -468,11 +470,12 @@ export function montarExtremosDeSeries(seriesMap, agora = Date.now()) {
   const anomalias = calcularAnomalias(seriesMap);
   const alertasAtivos = indices.filter((x) => (x.percentil || 0) >= 88);
   return {
-    versao: 'v1336',
+    versao: 'v1341',
     geradoEm: new Date(agora).toISOString(),
     fonte: 'Yahoo Finance (séries semanais históricas, 2007–hoje)',
     indices,
     anomalias,
+    maquina: montarMaquinaTempo(indices, seriesMap),
     alertasAtivos: alertasAtivos.map((x) => ({ id: x.id, titulo: x.titulo, valor: x.valor, percentil: x.percentil, status: x.status.rot })),
   };
 }
@@ -512,7 +515,7 @@ export async function coletarExtremosV1329(buscar = fetch, agora = Date.now()) {
 /** Rota pública GET /v1/extremos (cache 30 min na borda + KV; só grava cache se >=4 índices válidos). */
 export async function extremosRotaV1329(req, env, E) {
   const cache = globalThis.caches?.default;
-  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1340');
+  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1341');
   if (cache) {
     const hit = await cache.match(ck).catch(() => null);
     if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=1800');

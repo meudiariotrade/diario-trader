@@ -113941,7 +113941,7 @@ try {
    for(let i=HUB_M.length-1;i>=0;i--)if(remover.has(HUB_M[i]?.[0]))HUB_M.splice(i,1);
    if(!HUB_M.some(a=>a[0]==='mercado:ext')){
     const idxFl=HUB_M.findIndex(a=>a[0]==='mercado:fl');
-    HUB_M.splice(idxFl<0?HUB_M.length:idxFl+1,0,['mercado:ext','Extremos']);
+    HUB_M.splice(idxFl<0?HUB_M.length:idxFl+1,0,['mercado:ext','Máquina do Tempo']);
    }
   }
  }catch(_){}

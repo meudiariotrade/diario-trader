@@ -3171,7 +3171,7 @@ try {
         pn: "Painel",
         giro: "Jornal e Giro",
         fl: "Fluxo: estrangeiro na B3 e opções do EWZ",
-        ext: "Extremos Históricos · Crises, Capitulação e Anomalias",
+        ext: "Máquina do Tempo · Termômetros, Linha do Tempo e Juros",
       },
       R = [
         ["cq", "Cotações"],
@@ -3180,7 +3180,7 @@ try {
         ["lab", "Pulso"],
         ["ls", "Long & Short"],
         ["fl", "Fluxo"], // v1311: fluxo estrangeiro na B3 + opções do EWZ (antes "Fluxo EWZ")
-        ["ext", "Extremos"], // v1329/v1330: Radar de Extremos Históricos Multi-Ativos
+        ["ext", "Tempo"], // v1329/v1341: Máquina do Tempo (Termômetros, Linha do Tempo e Juros)
       ],
       l = { p: "1A", first: "SPX", second: "NDX", full: !1 },
       X = (e) =>

@@ -1498,6 +1498,7 @@ try {
       vMais = function () {
         const y = E.apply(this, arguments),
           C =
+            '<section class="m355-alerts-link"><div class="m355-alerts-icon" aria-hidden="true">⏳</div><div><span>HISTÓRICO · 2007–HOJE</span><h2>Máquina do Tempo</h2><p>Termômetros de estresse, 42 crises e guerras, ciclos de Selic/Fed e Hoje × Passado.</p></div><button type="button" data-navroute="mercado:ext">Abrir</button></section>' +
             '<section class="m355-alerts-link"><div class="m355-alerts-icon" aria-hidden="true">🔔</div><div><span>CONFIGURAÇÕES</span><h2>Alertas e notificações</h2><p>Preços, eventos, lembretes e avisos no PC e no celular.</p></div><button type="button" data-navroute="mercado:al">Gerenciar</button></section>',
           V = '<p class="mut">Personalize a aparência do seu espaço.</p>';
         return y.includes(V) ? y.replace(V, V + C) : C + y;

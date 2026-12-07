@@ -9,9 +9,9 @@
   if (!d || w.DiarioExtremos) return;
 
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
-  const LS_KEY = 'diario-extremos-cache-v1340';
+  const LS_KEY = 'diario-extremos-cache-v1341';
   const CACHE_MS = 15 * 60e3;
-  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos' };
+  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '' };
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nBr = (v, c = 1) => (Number.isFinite(Number(v)) ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) : '—');
@@ -273,9 +273,245 @@
     return cv.toDataURL('image/png');
   }
 
+  const CAT_META = {
+    crise: { n: 'CRISE', cor: '#EF4444' },
+    juros: { n: 'JUROS', cor: '#38BDF8' },
+    guerra: { n: 'GUERRA', cor: '#A855F7' },
+    noticia: { n: 'NOTÍCIA', cor: '#F59E0B' },
+    eleicao: { n: 'ELEIÇÃO', cor: '#10B981' },
+  };
+  const fmtMesAno = (dStr) => {
+    const meses = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    const p = String(dStr || '').split('-');
+    if (p.length < 2) return dStr || '';
+    return `${meses[Math.max(0, Number(p[1]) - 1)] || p[1]}/${p[0]}`;
+  };
+  const lerNotaEv = (id) => {
+    try { return String((w.S?.ax || {})['mt.nota.' + id] || localStorage.getItem('mt-nota-' + id) || ''); } catch { return ''; }
+  };
+  const salvarNotaEv = (id, txt) => {
+    try {
+      localStorage.setItem('mt-nota-' + id, txt);
+      if (w.S) { (w.S.ax ?? (w.S.ax = {}))['mt.nota.' + id] = txt; typeof w.save === 'function' && w.save(); }
+    } catch {}
+  };
+
+  /** Mini gráfico SVG antes/depois do evento selecionado na Linha do Tempo. */
+  function graficoEventoSvg(ev) {
+    const C = Array.isArray(ev?.curva) ? ev.curva : [];
+    if (C.length < 5) return '';
+    const W = 720, H = 210, padL = 16, padR = 46, padT = 22, padB = 26;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const vals = C.map((p) => Number(p.v) || 0);
+    const minV = Math.min(-5, Math.floor(Math.min(...vals) * 1.15));
+    const maxV = Math.max(5, Math.ceil(Math.max(...vals) * 1.15));
+    const xOf = (i) => padL + (i / (C.length - 1)) * pw;
+    const yOf = (v) => padT + ph - ((v - minV) / Math.max(1, maxV - minV)) * ph;
+    const pts = C.map((p, i) => [xOf(i), yOf(Number(p.v) || 0)]);
+    const dLine = pts.map(([x, y], i) => (i === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1)).join(' ');
+    const evI = Math.max(0, C.findIndex((p) => p.ev));
+    const [ex, ey] = pts[evI] || pts[0];
+    const yZero = yOf(0);
+    let piorI = evI, piorV = Infinity;
+    for (let i = evI; i < C.length; i++) if (C[i].v < piorV) { piorV = C[i].v; piorI = i; }
+    const [px, py] = pts[piorI] || pts[evI];
+    return `<svg viewBox="0 0 ${W} ${H}" class="ext1329-svg" role="img" aria-label="Antes e depois de ${esc(ev.titulo)}">
+      <rect x="0" y="0" width="${W}" height="${H}" rx="12" fill="#04070D"/>
+      <line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="rgba(148,163,184,0.22)" stroke-dasharray="3,4"/>
+      <line x1="${ex.toFixed(1)}" y1="${padT}" x2="${ex.toFixed(1)}" y2="${H - padB}" stroke="rgba(245,158,11,0.55)" stroke-dasharray="3,3"/>
+      <path d="${dLine}" fill="none" stroke="#F59E0B" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5" fill="#EF4444" stroke="#FFF" stroke-width="1.4"/>
+      <text x="${W - padR + 6}" y="${(yZero + 4).toFixed(1)}" fill="#64748B" font-size="10" font-family="ui-monospace,monospace">0%</text>
+      <text x="${W - padR + 6}" y="${(padT + 8).toFixed(1)}" fill="#64748B" font-size="10" font-family="ui-monospace,monospace">+${maxV}%</text>
+      <text x="${W - padR + 6}" y="${(H - padB).toFixed(1)}" fill="#64748B" font-size="10" font-family="ui-monospace,monospace">${minV}%</text>
+      <text x="${padL + 4}" y="${H - 8}" fill="#64748B" font-size="10" font-family="ui-monospace,monospace">${esc(fmtMesAno(C[0].d))}</text>
+      <text x="${ex.toFixed(1)}" y="${H - 8}" fill="#F59E0B" font-size="10" text-anchor="middle" font-family="ui-monospace,monospace">${esc(fmtMesAno(ev.d))}</text>
+      <text x="${W - padR - 4}" y="${H - 8}" fill="#64748B" font-size="10" text-anchor="end" font-family="ui-monospace,monospace">${esc(fmtMesAno(C[C.length - 1].d))}</text>
+    </svg>`;
+  }
+
+  /** Gráfico SVG de ciclos de juros (Selic / Fed Funds) com fases sombreadas e marcador "estamos aqui". */
+  function graficoCicloSvg(ciclo) {
+    const P = ciclo?.pontos || [];
+    if (P.length < 2) return '';
+    const W = 740, H = 200, padL = 18, padR = 48, padT = 22, padB = 28;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const tMin = Date.parse(P[0].d), tMax = Math.max(tMin + 86400e3, Date.parse(P[P.length - 1].d));
+    const maxV = Math.max(6, Math.ceil(Math.max(...P.map((x) => x.v)) * 1.15));
+    const xOf = (dStr) => padL + ((Date.parse(dStr) - tMin) / (tMax - tMin)) * pw;
+    const yOf = (v) => padT + ph - (v / maxV) * ph;
+    const bands = (ciclo.fases || []).map((f) => {
+      const x1 = Math.max(padL, xOf(f.de)), x2 = Math.min(W - padR, xOf(f.ate));
+      const cor = f.tipo === 'alta' ? 'rgba(239,68,68,0.13)' : f.tipo === 'corte' ? 'rgba(16,185,129,0.13)' : 'rgba(148,163,184,0.08)';
+      return `<rect x="${x1.toFixed(1)}" y="${padT}" width="${Math.max(2, x2 - x1).toFixed(1)}" height="${ph}" fill="${cor}"/>`;
+    }).join('');
+    const pts = P.map((p) => [xOf(p.d), yOf(p.v)]);
+    const lineD = pts.map(([x, y], i) => (i === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1)).join(' ');
+    const [lx, ly] = pts[pts.length - 1];
+    const anos = [2019, 2021, 2023, 2025, 2026].map((a) => {
+      const x = xOf(`${a}-01-01`);
+      return x >= padL && x <= W - padR ? `<text x="${x.toFixed(1)}" y="${H - 8}" fill="#64748B" font-size="10" text-anchor="middle" font-family="ui-monospace,monospace">${a}</text>` : '';
+    }).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" class="ext1329-svg" role="img" aria-label="Ciclos ${esc(ciclo.nome)}">
+      <rect x="0" y="0" width="${W}" height="${H}" rx="12" fill="#04070D"/>
+      ${bands}
+      <path d="${lineD}" fill="none" stroke="#F59E0B" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="8" fill="#F59E0B" opacity="0.24"/>
+      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4" fill="#FFF" stroke="#F59E0B" stroke-width="2"/>
+      <text x="${W - padR + 6}" y="${(ly + 4).toFixed(1)}" fill="#F59E0B" font-size="10.5" font-weight="700" font-family="ui-monospace,monospace">${esc(ciclo.taxaAtual)}</text>
+      ${anos}
+    </svg>`;
+  }
+
+  function renderLinhaTempo(D) {
+    const evs = D?.maquina?.eventos || [];
+    if (!evs.length) return '<div class="v4-card" style="padding:18px"><p class="mut">Toque em <b>↻ Atualizar</b> para carregar a Linha do Tempo (2008–hoje).</p></div>';
+    if (ST.evSel) {
+      const ev = evs.find((x) => x.id === ST.evSel);
+      if (ev) {
+        const cm = CAT_META[ev.cat] || { n: 'EVENTO', cor: '#94A3B8' };
+        const nota = lerNotaEv(ev.id);
+        const linhas = (ev.reacoes || []).map((r) => `<tr>
+          <td><b>${esc(r.n)}</b></td>
+          <td class="num ${r.s1 >= 0 ? 'g' : 'r'}">${sinal(r.s1, 1)}</td>
+          <td class="num ${r.s4 >= 0 ? 'g' : 'r'}">${sinal(r.s4, 1)}</td>
+          <td class="num ${r.s12 >= 0 ? 'g' : 'r'}">${sinal(r.s12, 1)}</td>
+          <td class="num r">${sinal(r.pior, 1)}</td>
+          <td class="num">${esc(r.voltou)}</td>
+        </tr>`).join('');
+        return `<section class="v4-card mt1341-det">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+            <button type="button" class="btn s" data-mt-back="1">← Linha do Tempo</button>
+            <span class="mt1341-badge" style="color:${cm.cor};border-color:${cm.cor}44;background:${cm.cor}14">${cm.n} · ${esc(fmtMesAno(ev.d))}</span>
+          </div>
+          <h3 style="margin:0 0 6px;font-size:20px">${esc(ev.titulo)}</h3>
+          <p class="sm mut" style="margin:0 0 12px;line-height:1.5">${esc(ev.resumo)}</p>
+          ${ev.curva?.length ? `<div class="sm mut" style="margin-bottom:6px;letter-spacing:.05em;text-transform:uppercase">${esc(ev.refNome || 'Ibovespa')} · antes e depois (semanas)</div><div class="ext1329-chartbox" style="margin-bottom:12px">${graficoEventoSvg(ev)}</div>` : ''}
+          <div class="v4-tablewrap" style="overflow-x:auto;margin-bottom:12px">
+            <table class="v4-table ext1329-tbl">
+              <thead><tr><th>Ativo</th><th class="num">1 sem</th><th class="num">1 mês</th><th class="num">3 meses</th><th class="num">Pior mov.</th><th class="num">Voltou em</th></tr></thead>
+              <tbody>${linhas}</tbody>
+            </table>
+          </div>
+          <div class="mt1341-nota">
+            <label for="mt1341-nota-inp" class="sm mut" style="display:block;margin-bottom:6px"><b>MINHA ANOTAÇÃO</b> · O que eu faria diferente se acontecesse hoje?</label>
+            <textarea id="mt1341-nota-inp" data-mt-nota="${esc(ev.id)}" rows="3" placeholder="Registre sua regra de defesa, tamanho de mão ou oportunidade para eventos parecidos…">${esc(nota)}</textarea>
+          </div>
+          <div class="ext1329-acts" style="margin-top:10px">
+            <button type="button" class="btn" data-mt-modo="cenarios">Comparar com hoje →</button>
+          </div>
+        </section>`;
+      }
+    }
+    const filtrados = ST.evCat === 'todos' ? evs : evs.filter((x) => x.cat === ST.evCat);
+    const chips = [['todos', 'Todos'], ['crise', 'Crises'], ['juros', 'Juros'], ['guerra', 'Guerras'], ['noticia', 'Notícias'], ['eleicao', 'Eleições']].map(([k, n]) =>
+      `<button type="button" class="btn s ${ST.evCat === k ? 'on' : ''}" data-mt-cat="${k}">${n}</button>`
+    ).join('');
+    const itens = filtrados.map((ev) => {
+      const cm = CAT_META[ev.cat] || { n: 'EVENTO', cor: '#94A3B8' };
+      const ib = ev.reacoes?.find((r) => r.k === 'ibov');
+      const sp = ev.reacoes?.find((r) => r.k === 'spx');
+      const resumeNums = [ib ? `IBOV ${sinal(ib.s4, 1)} (1m)` : '', sp ? `S&P ${sinal(sp.s4, 1)} (1m)` : ''].filter(Boolean).join(' · ');
+      return `<button type="button" class="mt1341-ev" data-mt-ev="${esc(ev.id)}">
+        <span class="mt1341-dot" style="border-color:${cm.cor}"></span>
+        <div class="mt1341-ev-body">
+          <div class="mt1341-ev-top">
+            <small class="mut">${esc(fmtMesAno(ev.d))}</small>
+            <span class="mt1341-tag" style="color:${cm.cor}">${cm.n}</span>
+          </div>
+          <b>${esc(ev.titulo)}</b>
+          <p class="sm mut">${esc(ev.resumo)}</p>
+          ${resumeNums ? `<small class="mt1341-nums">${esc(resumeNums)}</small>` : ''}
+        </div>
+      </button>`;
+    }).join('');
+    return `<section class="v4-card mt1341-tl-wrap">
+      <div class="ext1329-fbar" role="group" aria-label="Filtrar eventos">${chips}</div>
+      <div class="mt1341-tl">${itens}</div>
+    </section>`;
+  }
+
+  function renderJurosCenarios(D) {
+    const M = D?.maquina || {};
+    const ciclos = M.ciclos || {};
+    const ciclo = ciclos[ST.cicloTab] || ciclos.selic;
+    const fasesHtml = (ciclo?.fases || []).map((f) => {
+      const isSel = ST.cicloSel === f.id || (!ST.cicloSel && f.atual);
+      const cor = f.tipo === 'alta' ? '#EF4444' : f.tipo === 'corte' ? '#10B981' : '#94A3B8';
+      const perfHtml = isSel && f.perf?.length
+        ? `<div class="mt1341-perf">${f.perf.map((p) => `<span><small>${esc(p.n)}</small><b class="${p.ret >= 0 ? 'g' : 'r'}">${sinal(p.ret, 1)}</b></span>`).join('')}</div>`
+        : '';
+      return `<button type="button" class="mt1341-fase ${isSel ? 'on' : ''}" data-mt-fase="${esc(f.id)}">
+        <div class="mt1341-fase-row">
+          <b style="color:${cor}">${f.tipo.toUpperCase()}${f.atual ? ' · HOJE' : ''}</b>
+          <small class="mut">${esc(fmtMesAno(f.de))} → ${esc(fmtMesAno(f.ate))}</small>
+          <span>${esc(f.txt)}</span>
+        </div>
+        ${perfHtml}
+      </button>`;
+    }).join('');
+
+    const ultHtml = (M.ultimaVez || []).map((u) => `
+      <div class="mt1341-ult-card">
+        <div class="sm mut" style="letter-spacing:.05em;text-transform:uppercase">DA ÚLTIMA VEZ QUE… (${u.nCasos} casos)</div>
+        <b style="display:block;margin:3px 0 2px">${esc(u.titulo)}</b>
+        <div class="sm mut" style="margin-bottom:8px">${esc(u.sub)}</div>
+        <table class="v4-table ext1329-tbl">
+          <thead><tr><th>Ativo</th><th class="num">1 sem (média)</th><th class="num">1 mês (média)</th></tr></thead>
+          <tbody>${u.linhas.map((l) => `<tr><td>${esc(l.ativo)}</td><td class="num ${(l.s1 || 0) >= 0 ? 'g' : 'r'}">${sinal(l.s1, 2)}</td><td class="num ${(l.s4 || 0) >= 0 ? 'g' : 'r'}">${sinal(l.s4, 1)}</td></tr>`).join('')}</tbody>
+        </table>
+      </div>`).join('');
+
+    const compHtml = (M.hojeVsPassado || []).map((c) => {
+      const chips = Object.values(c.depois || {}).map((x) =>
+        `<span><small>${esc(x.n)} (1m)</small><b class="${x.s4 >= 0 ? 'g' : 'r'}">${sinal(x.s4, 1)}</b></span>`
+      ).join('');
+      return `<div class="mt1341-comp-row">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <b>Semana de ${esc(fmtMesAno(c.d))} <small class="mut">(${esc(c.d)})</small></b>
+          <span class="mt1341-sim">${c.sim}% parecido</span>
+        </div>
+        <div class="mt1341-perf" style="margin-top:6px">${chips || '<small class="mut">Sem dados posteriores suficientes.</small>'}</div>
+      </div>`;
+    }).join('');
+
+    return `
+      <section class="v4-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <div>
+            <small class="ext1329-kick">CICLOS DE JUROS</small>
+            <h3 style="margin:2px 0 0">${esc(ciclo?.nome || 'Selic / Fed')}</h3>
+            <small class="mut">${esc(ciclo?.statusAtual || '')}</small>
+          </div>
+          <div class="ext1329-fbar" style="margin:0">
+            <button type="button" class="btn s ${ST.cicloTab === 'selic' ? 'on' : ''}" data-mt-ciclo="selic">Selic</button>
+            <button type="button" class="btn s ${ST.cicloTab === 'fed' ? 'on' : ''}" data-mt-ciclo="fed">Fed</button>
+          </div>
+        </div>
+        ${ciclo ? `<div class="ext1329-chartbox" style="margin-bottom:10px">${graficoCicloSvg(ciclo)}</div>` : ''}
+        <div class="mt1341-fases">${fasesHtml || '<p class="mut sm">Toque em Atualizar para calcular os ciclos.</p>'}</div>
+      </section>
+      <section class="v4-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <div>
+            <small class="ext1329-kick">HOJE × PASSADO</small>
+            <h3 style="margin:2px 0 0">3 semanas históricas mais parecidas com hoje</h3>
+            <small class="mut">Distância calculada nos 5 termômetros de estresse · o que veio 1 mês depois</small>
+          </div>
+        </div>
+        <div class="mt1341-comp">${compHtml || '<p class="mut sm">Sem semanas comparáveis ainda.</p>'}</div>
+        <div class="ext1329-acts" style="margin-top:10px">
+          <button type="button" class="btn" data-mt-aurea="1">✦ Pedir leitura à Áurea</button>
+        </div>
+      </section>
+      <section class="v4-card">
+        <div class="mt1341-ult-grid">${ultHtml || '<p class="mut sm">Sem dados de choques macro.</p>'}</div>
+      </section>`;
+  }
+
   function conteudoHtml() {
     if (ST.loading && !ST.dados) {
-      return '<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">Calculando séries históricas (2007–hoje) de Cripto, Wall Street, Brasil e Moedas…</p></div>';
+      return '<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">Calculando Máquina do Tempo (2007–hoje): Termômetros, 42 Eventos e Ciclos de Juros…</p></div>';
     }
     if (ST.erro && !ST.dados) {
       return `<div class="v4-card" style="padding:18px"><p>${esc(ST.erro)}</p><button type="button" class="btn s" data-ext-refresh="1">Tentar novamente</button></div>`;
@@ -284,6 +520,27 @@
     const indices = D.indices || [];
     const sel = indices.find((x) => x.id === ST.selId) || indices[0];
     if (!sel) return '<div class="v4-card" style="padding:18px"><p class="mut">Nenhum indicador disponível.</p></div>';
+
+    const modoTabs = `
+      <div class="mt1341-subtabs" role="tablist" aria-label="Visões da Máquina do Tempo">
+        <button type="button" class="btn s ${ST.modo === 'termometros' ? 'on' : ''}" data-mt-modo="termometros">Termômetros</button>
+        <button type="button" class="btn s ${ST.modo === 'timeline' ? 'on' : ''}" data-mt-modo="timeline">Linha do Tempo</button>
+        <button type="button" class="btn s ${ST.modo === 'cenarios' ? 'on' : ''}" data-mt-modo="cenarios">Juros &amp; Cenários</button>
+      </div>`;
+
+    const cabecalho = `
+      <div class="ext1329-head">
+        <div>
+          <small class="ext1329-kick">MÁQUINA DO TEMPO · 2007–HOJE</small>
+          <h2 style="margin:2px 0 4px">O mercado já esteve assim?</h2>
+          <p class="sm mut" style="margin:0">Termômetros de estresse, 42 crises e guerras, ciclos de Selic/Fed e comparador Hoje × Passado.</p>
+        </div>
+        <button type="button" class="btn s" data-ext-refresh="1">${ST.loading ? 'Atualizando…' : '↻ Atualizar'}</button>
+      </div>
+      ${modoTabs}`;
+
+    if (ST.modo === 'timeline') return cabecalho + renderLinhaTempo(D);
+    if (ST.modo === 'cenarios') return cabecalho + renderJurosCenarios(D);
 
     const tabs = indices.map((x) =>
       `<button type="button" class="ext1329-tab ${x.id === sel.id ? 'on' : ''}" data-ext-sel="${esc(x.id)}">
@@ -316,14 +573,7 @@
     }).join('');
 
     return `
-      <div class="ext1329-head">
-        <div>
-          <small class="ext1329-kick">RADAR DE EXTREMOS HISTÓRICOS · 2007–HOJE</small>
-          <h2 style="margin:2px 0 4px">Crises, Capitulação &amp; Anomalias Multi-Ativos</h2>
-          <p class="sm mut" style="margin:0">Compara hoje com Subprime 2008, Europa 2011, Recessão 2016, Inverno 2018, Covid Mar/2020, FTX/Fed 2022 e Carry Iene 2024.</p>
-        </div>
-        <button type="button" class="btn s" data-ext-refresh="1">${ST.loading ? 'Atualizando…' : '↻ Atualizar'}</button>
-      </div>
+      ${cabecalho}
       <div class="ext1329-tabs" role="tablist">${tabs}</div>
       <section class="v4-card ext1329-stage">
         <div class="ext1329-topmeta">
@@ -371,10 +621,34 @@
     return '<div id="ext1329-root" class="ext1329-root">' + conteudoHtml() + '</div>';
   }
 
+  d.addEventListener('input', (ev) => {
+    const ta = ev.target?.closest?.('[data-mt-nota]');
+    if (!ta) return;
+    salvarNotaEv(ta.dataset.mtNota, ta.value);
+  });
+
   d.addEventListener('click', async (ev) => {
-    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy]');
+    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea]');
     if (!el) return;
     ev.preventDefault();
+    if (el.dataset.mtModo) { ST.modo = el.dataset.mtModo; ST.evSel = ''; repinta(); return; }
+    if (el.dataset.mtCat) { ST.evCat = el.dataset.mtCat; ST.evSel = ''; repinta(); return; }
+    if (el.dataset.mtEv) { ST.evSel = el.dataset.mtEv; repinta(); return; }
+    if (el.dataset.mtBack) { ST.evSel = ''; repinta(); return; }
+    if (el.dataset.mtCiclo) { ST.cicloTab = el.dataset.mtCiclo; ST.cicloSel = ''; repinta(); return; }
+    if (el.dataset.mtFase) { ST.cicloSel = el.dataset.mtFase; repinta(); return; }
+    if (el.dataset.mtAurea) {
+      const D = ST.dados || {};
+      const resumo = (D.indices || []).map((x) => `${x.categoria}: ${nBr(x.valor, 1)} (P${nBr(x.percentil, 0)} · ${x.status?.rot})`).join('; ');
+      const sims = (D.maquina?.hojeVsPassado || []).map((c) => `${c.d} (${c.sim}% parecido)`).join(', ');
+      const prompt = `Analise a leitura atual da Máquina do Tempo — ${resumo}. Semanas históricas mais parecidas: ${sims || 'indisponível'}. O que esse regime sugere para gestão de risco e alocação?`;
+      if (typeof w.aureaAbrirComPrompt === 'function') w.aureaAbrirComPrompt(prompt);
+      else if (typeof w.nav === 'function') {
+        try { await navigator.clipboard.writeText(prompt); } catch {}
+        w.toast?.('Resumo copiado — cole na Áurea para análise!');
+      }
+      return;
+    }
     if (el.dataset.extSel) { ST.selId = el.dataset.extSel; repinta(); return; }
     if (el.dataset.extGrp) { ST.grp = el.dataset.extGrp; repinta(); return; }
     if (el.dataset.extRefresh) { carregar(true); return; }
@@ -394,7 +668,7 @@
         const file = typeof File === 'function' ? new File([blob], filename, { type: 'image/png' }) : null;
         if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
           try {
-            await navigator.share({ files: [file], title: idx.titulo || 'Radar de Extremos' });
+            await navigator.share({ files: [file], title: idx.titulo || 'Máquina do Tempo' });
             w.toast?.('Card PNG pronto!');
             return;
           } catch (err) {

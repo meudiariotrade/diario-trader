@@ -39,6 +39,7 @@ on:
       - 'scripts/coletar-cvm-docs.mjs'
       - 'tests/v1277-cripto-mesa.test.cjs'
       - 'cloudflare/diario-noticias/extremos-v1329.mjs'
+      - 'cloudflare/diario-noticias/maquina-tempo-v1341.mjs'
       - 'cloudflare/diario-noticias/telegram-alertas-v1324.mjs'
       - 'tests/v1329-extremos-historicos.test.cjs'
       - 'tests/v1324-telegram-alertas.test.cjs'
