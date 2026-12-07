@@ -4368,18 +4368,18 @@ html:root body:not([data-v4route=term]) #dt393-global-head .dt393-topactions{ord
   color:#cbd5e1!important;-webkit-text-fill-color:#cbd5e1!important
  }
  /* Transforma grupos com muitos chips de filtro (Notícias / Agenda / Análises) em carrossel horizontal compacto */
- html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick),
- html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick),
- html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick){
+ html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases),
+ html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases),
+ html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases){
   display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;
   gap:6px!important;padding:2px 0 6px!important;scrollbar-width:none;-webkit-overflow-scrolling:touch
  }
- html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid)::-webkit-scrollbar,
- html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid)::-webkit-scrollbar,
- html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid)::-webkit-scrollbar{display:none}
- html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick) > button,
- html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick) > button,
- html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick) > button{
+ html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.mt1341-tl):not(.mt1341-fases)::-webkit-scrollbar,
+ html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid):not(.mt1341-tl):not(.mt1341-fases)::-webkit-scrollbar,
+ html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid):not(.mt1341-tl):not(.mt1341-fases)::-webkit-scrollbar{display:none}
+ html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases) > button,
+ html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases) > button,
+ html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases) > button{
   flex:0 0 auto!important;white-space:nowrap!important;min-height:32px!important;height:32px!important;
   padding:0 11px!important;font-size:12px!important;border-radius:999px!important
  }
