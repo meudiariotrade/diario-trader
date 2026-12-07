@@ -161,8 +161,13 @@ function render(){
   const sameChart=mount.dataset.tvKey===parts.tvKey;
   if(sameChart){
    const abertos=[...root.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
+   const livEl=body.querySelector('[data-liv-panel]');
+   const livTk=livEl?.innerHTML?livEl.dataset.livPanel:'',livHtml=livTk?livEl.innerHTML:'';
    if(bar._h!==parts.barHtml){bar.innerHTML=parts.barHtml;bar._h=parts.barHtml;}
-   if(body._h!==parts.bodyHtml){body.innerHTML=parts.bodyHtml;body._h=parts.bodyHtml;}
+   if(body._h!==parts.bodyHtml){
+    body.innerHTML=parts.bodyHtml;body._h=parts.bodyHtml;
+    if(livTk&&livHtml){const nh=body.querySelector('[data-liv-panel="'+livTk+'"]');if(nh)nh.innerHTML=livHtml;}
+   }
    if(sideEl&&sideEl._h!==parts.sideInner){
     const hadFocus=d.activeElement?.matches?.('[data-tech-search]');
     const selStart=hadFocus?d.activeElement.selectionStart:null;
@@ -895,7 +900,7 @@ d.addEventListener('click',async e=>{
    }
   }
  }
- const el=e.target.closest('[data-tech-tv-toggle],[data-tech-modo],[data-tech-ord],[data-tech-preset],[data-tech-mkt-pill],[data-tech-reload],[data-tech-more],[data-tech-scan-all],[data-tech-board-stage],[data-tech-watch],[data-tech-alerta],[data-tech-detail],[data-tech-point],[data-tech-close],[data-tech-pdf],[data-tech-ai],[data-tech-conselho]');
+ const el=e.target.closest('[data-tech-tv-toggle],[data-tech-livermore],[data-tech-liv-pdf],[data-tech-modo],[data-tech-ord],[data-tech-preset],[data-tech-mkt-pill],[data-tech-reload],[data-tech-more],[data-tech-scan-all],[data-tech-board-stage],[data-tech-watch],[data-tech-alerta],[data-tech-detail],[data-tech-point],[data-tech-close],[data-tech-pdf],[data-tech-ai],[data-tech-conselho]');
  if(!el||!active())return;e.preventDefault();const m=current,s=states[m];
  if(el.hasAttribute('data-tech-tv-toggle')){s.chartHidden=!s.chartHidden;render();return}
  if(el.dataset.techMktPill){s.filter=el.dataset.techMktPill;s.detail='';render();return}
@@ -954,9 +959,14 @@ d.addEventListener('click',async e=>{
   const host=d.querySelector('[data-liv-panel="'+tk+'"]');
   if(!r||!host||!w.DiarioLivermoreGraficos?.renderHtmlPanel)return;
   const [dir,x]=side(r,s);
-  const saved=await read('candles|'+r.market+'|'+r.ticker+'|'+s.tf,s.tf==='1d'?6*3600000:10*60000);
-  if(!saved?.candles?.length){host.innerHTML='<p style="margin-top:10px;color:#94A3B8;font-size:12px">Carregue os candles de '+E(tk)+' para renderizar os 4 gráficos oficiais.</p>';return}
-  host.innerHTML=w.DiarioLivermoreGraficos.renderHtmlPanel({ticker:r.ticker,analysis:x,candles:saved.candles,tf:s.tf,theme:'dark',dir:dir==='sell'?-1:1});
+  host.innerHTML='<p style="margin-top:10px;color:#94A3B8;font-size:12px">Carregando os 4 gráficos Livermore de '+E(tk)+'…</p>';
+  let saved=await read('candles|'+r.market+'|'+r.ticker+'|'+s.tf,s.tf==='1d'?6*3600000:10*60000);
+  if(!saved?.candles?.length){
+   try{saved=await candles({ticker:r.ticker,market:r.market||(m==='br'?'BR':'US')},s.tf,AbortSignal.timeout(15000));}catch{}
+  }
+  if(!saved?.candles?.length){host.innerHTML='<p style="margin-top:10px;color:#94A3B8;font-size:12px">Não foi possível carregar os candles de '+E(tk)+' agora. Tente atualizar a varredura.</p>';return}
+  host.innerHTML=w.DiarioLivermoreGraficos.renderHtmlPanel({ticker:r.ticker,analysis:x,candles:saved.candles,tf:s.tf,theme:tvTheme(),dir:dir==='sell'?-1:1});
+  host.scrollIntoView({block:'nearest',behavior:'smooth'});
   return;
  }
  if(el.dataset.techLivPdf&&!s.busyPDF){
@@ -966,7 +976,10 @@ d.addEventListener('click',async e=>{
   s.busyPDF=true;s.error='';render();
   try{
    const [dir,x]=side(r,s);
-   const saved=await read('candles|'+r.market+'|'+r.ticker+'|'+s.tf,s.tf==='1d'?6*3600000:10*60000);
+   let saved=await read('candles|'+r.market+'|'+r.ticker+'|'+s.tf,s.tf==='1d'?6*3600000:10*60000);
+   if(!saved?.candles?.length){
+    saved=await candles({ticker:r.ticker,market:r.market||(m==='br'?'BR':'US')},s.tf,AbortSignal.timeout(15000));
+   }
    if(!saved?.candles?.length)throw Error('Histórico de candles de '+tk+' indisponível no aparelho.');
    const result=await w.DiarioTecnicoPDF.shareLivermore(r.ticker,x,saved.candles,{tf:s.tf,dir:dir==='sell'?-1:1},ticket);
    if(!result.cancelled)s.info='Relatório Livermore de '+tk+': '+result.pages+' páginas.';
