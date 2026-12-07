@@ -9,10 +9,19 @@
   if (!d || w.DiarioExtremos) return;
 
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
-  const LS_KEY = 'diario-extremos-cache-v1341';
+  const LS_KEY = 'diario-extremos-cache-v1347';
   const CACHE_MS = 15 * 60e3;
   const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '' };
 
+  // v1347: ícones em traço (sem emoji), herdam a cor do botão.
+  const ico = (d) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:6px">${d}</svg>`;
+  const ICO = {
+    baixar: ico('<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>'),
+    enviar: ico('<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>'),
+    copiar: ico('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>'),
+    aurea: ico('<path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4z"/>'),
+    atualizar: ico('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>'),
+  };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nBr = (v, c = 1) => (Number.isFinite(Number(v)) ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) : '—');
   const sinal = (v, c = 2) => (Number.isFinite(Number(v)) ? (Number(v) > 0 ? '+' : Number(v) < 0 ? '−' : '') + nBr(Math.abs(Number(v)), c) + '%' : '—');
@@ -193,7 +202,7 @@
           <stop offset="100%" stop-color="${cor}" stop-opacity="0.01"/>
         </linearGradient>
       </defs>
-      <rect x="0" y="0" width="${W}" height="${H}" rx="14" fill="#04070D"/>
+      <rect x="0" y="0" width="${W}" height="${H}" rx="12" fill="#04070D"/>
       ${legenda}${grid}${eixoX}
       <path d="${areaD}" fill="url(#extGrad-${esc(idx.id)})"/>
       <path d="${lineD}" fill="none" stroke="${cor}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
@@ -365,7 +374,7 @@
 
   function renderLinhaTempo(D) {
     const evs = D?.maquina?.eventos || [];
-    if (!evs.length) return '<div class="v4-card" style="padding:18px"><p class="mut">Toque em <b>↻ Atualizar</b> para carregar a Linha do Tempo (2008–hoje).</p></div>';
+    if (!evs.length) return '<div class="v4-card" style="padding:18px"><p class="mut">Toque em <b>Atualizar</b> para carregar a Linha do Tempo (2008–hoje).</p></div>';
     if (ST.evSel) {
       const ev = evs.find((x) => x.id === ST.evSel);
       if (ev) {
@@ -471,7 +480,7 @@
       return `<div class="mt1341-comp-row">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
           <b>Semana de ${esc(fmtMesAno(c.d))} <small class="mut">(${esc(c.d)})</small></b>
-          <span class="mt1341-sim">${c.sim}% parecido</span>
+          <span class="mt1341-sim">${c.sim}% parecido${c.distPct != null ? ` <small class="mut">(±${nBr(c.distPct, 1)} p.p.)</small>` : ''}</span>
         </div>
         <div class="mt1341-perf" style="margin-top:6px">${chips || '<small class="mut">Sem dados posteriores suficientes.</small>'}</div>
       </div>`;
@@ -484,6 +493,7 @@
             <small class="ext1329-kick">CICLOS DE JUROS</small>
             <h3 style="margin:2px 0 0">${esc(ciclo?.nome || 'Selic / Fed')}</h3>
             <small class="mut">${esc(ciclo?.statusAtual || '')}</small>
+            ${ciclo?.fonte ? `<small class="mut" style="display:block">Fonte: ${esc(ciclo.fonte)}</small>` : ''}
           </div>
           <div class="ext1329-fbar" style="margin:0">
             <button type="button" class="btn s ${ST.cicloTab === 'selic' ? 'on' : ''}" data-mt-ciclo="selic">Selic</button>
@@ -498,12 +508,12 @@
           <div>
             <small class="ext1329-kick">HOJE × PASSADO</small>
             <h3 style="margin:2px 0 0">3 semanas históricas mais parecidas com hoje</h3>
-            <small class="mut">Distância calculada nos 5 termômetros de estresse · o que veio 1 mês depois</small>
+            <small class="mut">Compara o percentil de cada termômetro com o de hoje (só semanas com todos eles) · semelhança = 100 − distância média em pontos de percentil · o que veio 1 mês depois</small>
           </div>
         </div>
         <div class="mt1341-comp">${compHtml || '<p class="mut sm">Sem semanas comparáveis ainda.</p>'}</div>
         <div class="ext1329-acts" style="margin-top:10px">
-          <button type="button" class="btn" data-mt-aurea="1">✦ Pedir leitura à Áurea</button>
+          <button type="button" class="btn" data-mt-aurea="1">${ICO.aurea}Pedir leitura à Áurea</button>
         </div>
       </section>
       <section class="v4-card">
@@ -513,7 +523,7 @@
 
   function conteudoHtml() {
     if (ST.loading && !ST.dados) {
-      return '<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">Calculando Máquina do Tempo (2007–hoje): Termômetros, 42 Eventos e Ciclos de Juros…</p></div>';
+      return '<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">Calculando Máquina do Tempo (2007–hoje): termômetros, eventos e ciclos de juros…</p></div>';
     }
     if (ST.erro && !ST.dados) {
       return `<div class="v4-card" style="padding:18px"><p>${esc(ST.erro)}</p><button type="button" class="btn s" data-ext-refresh="1">Tentar novamente</button></div>`;
@@ -535,9 +545,9 @@
         <div>
           <small class="ext1329-kick">MÁQUINA DO TEMPO · 2007–HOJE</small>
           <h2 style="margin:2px 0 4px">O mercado já esteve assim?</h2>
-          <p class="sm mut" style="margin:0">Termômetros de estresse, 42 crises e guerras, ciclos de Selic/Fed e comparador Hoje × Passado.</p>
+          <p class="sm mut" style="margin:0">Termômetros de estresse, ${(D.maquina?.eventos || []).length || 'os'} eventos históricos (crises, guerras, juros, notícias e eleições), ciclos de Selic/Fed e comparador Hoje × Passado.</p>
         </div>
-        <button type="button" class="btn s" data-ext-refresh="1">${ST.loading ? 'Atualizando…' : '↻ Atualizar'}</button>
+        <button type="button" class="btn s" data-ext-refresh="1">${ST.loading ? 'Atualizando…' : ICO.atualizar + 'Atualizar'}</button>
       </div>
       ${modoTabs}`;
 
@@ -594,9 +604,9 @@
           ${(sel.texto || []).map((p, i) => `<p class="${i === 2 ? 'sm mut' : ''}">${esc(p)}</p>`).join('')}
         </div>
         <div class="ext1329-acts">
-          <button type="button" class="btn s" data-ext-png="${esc(sel.id)}">⬇ Baixar Card PNG</button>
-          <button type="button" class="btn s" data-ext-tg="${esc(sel.id)}">✈ Enviar no Telegram</button>
-          <button type="button" class="btn s" data-ext-copy="${esc(sel.id)}">📋 Copiar texto</button>
+          <button type="button" class="btn s" data-ext-png="${esc(sel.id)}">${ICO.baixar}Baixar Card PNG</button>
+          <button type="button" class="btn s" data-ext-tg="${esc(sel.id)}">${ICO.enviar}Enviar no Telegram</button>
+          <button type="button" class="btn s" data-ext-copy="${esc(sel.id)}">${ICO.copiar}Copiar texto</button>
         </div>
       </section>
       <section class="v4-card ext1329-anom">

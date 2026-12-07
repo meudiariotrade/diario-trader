@@ -10,9 +10,9 @@
  *  6) Scanner de Anomalias Z-Score (14 ativos globais: Cripto, Ações, Moedas, Commodities e Juros)
  */
 
-import { montarMaquinaTempo } from './maquina-tempo-v1341.mjs';
+import { montarMaquinaTempo, buscarJurosOficiais } from './maquina-tempo-v1341.mjs';
 
-export const KV_EXTREMOS = 'diario:extremos:v1341';
+export const KV_EXTREMOS = 'diario:extremos:v1347';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
 /** Busca valor mais recente com data <= d (evita desalinhamento de segunda/sexta entre séries semanais do Yahoo). */
@@ -63,6 +63,12 @@ export function parseYahooWeekly(json) {
     const d = new Date(ts[i] * 1000).toISOString().slice(0, 10);
     if (out.length && out[out.length - 1].d === d) out[out.length - 1].c = c;
     else out.push({ d, c });
+  }
+  // v1347: a barra semanal da semana corrente pode vir defasada; usa o último preço de mercado
+  // (meta.regularMarketPrice) quando ele é posterior ao início da última barra.
+  const px = Number(res?.meta?.regularMarketPrice), tMeta = Number(res?.meta?.regularMarketTime);
+  if (out.length && Number.isFinite(px) && px > 0 && Number.isFinite(tMeta) && tMeta * 1000 >= Date.parse(out[out.length - 1].d)) {
+    out[out.length - 1].c = px;
   }
   return out;
 }
@@ -192,6 +198,7 @@ export function calcularBtcCapitulation(btc) {
     cor: '#22D3EE',
     crises,
     serie: compactarSerie(serie, crises),
+    _full: serie,
     texto: montarTexto('Capitulation Pressure Index (Bitcoin)', atual.v, ' pts', pct, crises, `BTC a US$ ${nBr(pxAtual, 0)}`),
   };
 }
@@ -250,6 +257,7 @@ export function calcularEuaPanico(spx, vix, hyg, ief) {
     cor: '#F59E0B',
     crises,
     serie: compactarSerie(serie, crises),
+    _full: serie,
     texto: montarTexto('Índice de Pânico Wall Street', atual.v, ' pts', pct, crises, `S&P 500 em ${nBr(pxSpx, 0)} e VIX em ${nBr(pxVixAtual, 1)}`),
   };
 }
@@ -308,6 +316,7 @@ export function calcularBrasilEstresse(ewz, brl, ibov) {
     cor: '#10B981',
     crises,
     serie: compactarSerie(serie, crises),
+    _full: serie,
     texto: montarTexto(
       'Índice de Estresse Brasil',
       atual.v,
@@ -371,6 +380,7 @@ export function calcularMoedasTensao(dxy, brl, eur, jpy) {
     cor: '#A855F7',
     crises,
     serie: compactarSerie(serie, crises),
+    _full: serie,
     texto: montarTexto('Índice de Tensão Cambial Global', atual.v, ' pts', pct, crises, `DXY em ${nBr(pxDxy, 2)}, USD/BRL em R$ ${nBr(pxBrlAtual, 2)} e USD/JPY em ${nBr(pxJpyAtual, 1)}`),
   };
 }
@@ -455,11 +465,12 @@ export function calcularOuroSpxRotacao(ouro, spx) {
     cor: '#EAB308',
     crises,
     serie: compactarSerie(serie, crises),
+    _full: serie,
     texto: montarTexto('Índice de Rotação Ouro / S&P 500', atual.v, ' pts', pct, crises, `Ouro futuro (GC=F) a US$ ${nBr(ult.ouro, 0)} e razão Ouro/S&P em ${nBr(ult.ratio, 2)}x`),
   };
 }
 
-export function montarExtremosDeSeries(seriesMap, agora = Date.now()) {
+export function montarExtremosDeSeries(seriesMap, agora = Date.now(), juros = null) {
   const indices = [
     calcularBtcCapitulation(seriesMap.btc),
     calcularEuaPanico(seriesMap.spx, seriesMap.vix, seriesMap.hyg, seriesMap.ief),
@@ -469,15 +480,18 @@ export function montarExtremosDeSeries(seriesMap, agora = Date.now()) {
   ].filter(Boolean);
   const anomalias = calcularAnomalias(seriesMap);
   const alertasAtivos = indices.filter((x) => (x.percentil || 0) >= 88);
-  return {
-    versao: 'v1341',
+  const out = {
+    versao: 'v1347',
     geradoEm: new Date(agora).toISOString(),
     fonte: 'Yahoo Finance (séries semanais históricas, 2007–hoje)',
     indices,
     anomalias,
-    maquina: montarMaquinaTempo(indices, seriesMap),
+    maquina: montarMaquinaTempo(indices, seriesMap, { agora, juros }),
     alertasAtivos: alertasAtivos.map((x) => ({ id: x.id, titulo: x.titulo, valor: x.valor, percentil: x.percentil, status: x.status.rot })),
   };
+  // A série completa só serve ao comparador Hoje × Passado; não vai para o cliente.
+  for (const x of indices) delete x._full;
+  return out;
 }
 
 async function buscarSerieYahoo(cfg, buscar = fetch) {
@@ -509,13 +523,14 @@ export async function coletarExtremosV1329(buscar = fetch, agora = Date.now()) {
       await new Promise((r) => setTimeout(r, 140));
     }
   }
-  return montarExtremosDeSeries(map, agora);
+  const juros = await buscarJurosOficiais(buscar).catch(() => null);
+  return montarExtremosDeSeries(map, agora, juros);
 }
 
 /** Rota pública GET /v1/extremos (cache 30 min na borda + KV; só grava cache se >=4 índices válidos). */
 export async function extremosRotaV1329(req, env, E) {
   const cache = globalThis.caches?.default;
-  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1341');
+  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1347');
   if (cache) {
     const hit = await cache.match(ck).catch(() => null);
     if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=1800');
