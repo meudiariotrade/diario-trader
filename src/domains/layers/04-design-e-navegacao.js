@@ -4122,7 +4122,7 @@ ${e("div", "Divergência: petróleo × PETR4, minério × VALE3, S&P × Ibovespa
       p.DIARIO_V520?.cartao?.();
     }
     setTimeout(() => { u().catch(() => {}); }, 250);
-    setInterval(() => { u().catch(() => {}); }, 3e4);
+    setInterval(() => { if (!r.hidden) u().catch(() => {}); }, 3e4);
     p.addEventListener?.("diario:render", () => { u().catch(() => {}); });
     try {
       const t = r.createElement("style");
@@ -4310,7 +4310,7 @@ try {
     }
     r.addEventListener("diario:render", () => { v().catch(() => {}); });
     setTimeout(() => { v().catch(() => {}); }, 1000);
-    setInterval(() => { v().catch(() => {}); }, 3e4);
+    setInterval(() => { if (!r.hidden) v().catch(() => {}); }, 3e4);
     p.DIARIO_V519 = { insCartao: v };
   })(typeof window < "u" ? window : globalThis);
 } catch (e) {
@@ -4420,7 +4420,7 @@ try {
     }
     n.addEventListener("diario:render", () => { p().catch(() => {}); });
     setTimeout(() => { p().catch(() => {}); }, 1200);
-    setInterval(() => { p().catch(() => {}); }, 3e4);
+    setInterval(() => { if (!n.hidden) p().catch(() => {}); }, 3e4);
     try {
       const a = n.createElement("style");
       ((a.textContent =

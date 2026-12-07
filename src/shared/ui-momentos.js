@@ -293,6 +293,7 @@
   var fila = new Set(), agendado = false;
   function processar() {
     agendado = false;
+    if (doc.hidden) { fila.clear(); return; }
     fila.forEach(function (n) {
       if (!n.isConnected || n.nodeType !== 1) return;
       if (n.matches(SEL_ODO)) verOdo(n);
@@ -306,14 +307,23 @@
     fila.clear();
   }
   function observar() {
+    var RE_PRE = /^(Carregando|Buscando|Atualizando|Preparando|Gerando|Consultando|Áurea)/;
     new MutationObserver(function (ms) {
+      if (doc.hidden) return;
       for (var i = 0; i < ms.length; i++) {
         var m = ms[i];
-        if (m.type === 'characterData') { var p = m.target.parentElement; if (p) fila.add(p); continue; }
+        if (m.type === 'characterData') {
+          var p = m.target.parentElement;
+          if (p && ((p.matches && p.matches(SEL_ODO)) || RE_PRE.test((m.target.nodeValue || '').trim()))) fila.add(p);
+          continue;
+        }
         for (var j = 0; j < m.addedNodes.length; j++) {
           var n = m.addedNodes[j];
           if (n.nodeType === 1 && !(n.classList && (n.classList.contains('uim-od') || n.classList.contains('uim-odw') || n.classList.contains('uim-loader') || n.classList.contains('uim-fill') || n.classList.contains('uim-ring')))) fila.add(n);
-          else if (n.nodeType === 3 && n.parentElement) fila.add(n.parentElement);
+          else if (n.nodeType === 3 && n.parentElement) {
+            var pe = n.parentElement;
+            if ((pe.matches && pe.matches(SEL_ODO)) || RE_PRE.test((n.nodeValue || '').trim())) fila.add(pe);
+          }
         }
       }
       if (fila.size && !agendado) { agendado = true; requestAnimationFrame(processar); }

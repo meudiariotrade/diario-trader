@@ -16892,7 +16892,9 @@ html.au-aberto,html.au-aberto body{overflow:hidden}
         l.addEventListener("DOMContentLoaded", () => {
           (m(), M());
         }),
-        setInterval(M, 1200),
+        setInterval(() => {
+          if (!l.hidden && l.getElementById("aup")) M();
+        }, 1200),
         (s.AulasPro315 = {
           update: M,
           review: () => E("review"),

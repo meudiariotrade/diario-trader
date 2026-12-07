@@ -149,7 +149,17 @@ async function receive(asset,tf,signal){
 const active=()=>current&&d.querySelector('#an-root [data-tech-root="'+current+'"]');
 function render(){
  if(!current||!active()||typeof tab!=='undefined'&&tab!=='analises')return;
- const root=d.getElementById('an-root');if(root){w.DiarioScrollAbas?.capture(root);root.outerHTML=w.DiarioAnalises.view();w.DiarioScrollAbas?.restore(d.getElementById('an-root'))}
+ const root=d.getElementById('an-root');if(!root)return;
+ const html=w.DiarioAnalises.view();
+ if(root._techHtml===html&&root.childElementCount>0)return;
+ const abertos=[...root.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
+ w.DiarioScrollAbas?.capture(root);root.outerHTML=html;
+ const novo=d.getElementById('an-root');
+ if(novo){
+  novo._techHtml=html;
+  if(abertos.length){const set=new Set(abertos);novo.querySelectorAll('details').forEach(dt=>{const k=dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50);if(k&&set.has(k))dt.open=true;});}
+  w.DiarioScrollAbas?.restore(novo);
+ }
 }
 function side(r,s){
  if(s.dir==='buy')return ['buy',r.buy];
@@ -896,11 +906,15 @@ d.addEventListener('input',e=>{
   ?'Qtd: <b>'+d0.qtd.toLocaleString('pt-BR')+'</b> · Capital: <b>'+money(d0.cap)+'</b> · Risco real: <b>'+money(d0.riscoReal)+'</b>'+(d0.ganhoA1!=null?' · Parcial 50% no Alvo 1: <b>+'+money(d0.ganhoA1)+'</b> (sobe stop p/ breakeven)':'')+(d0.ganhoFin!=null?' · Alvo final: <b>+'+money(d0.ganhoFin)+'</b>':'')
   :'Informe um risco válido para calcular o tamanho da mão.';
 });
-d.addEventListener('diario:profit-cotacoes',()=>{
- if(!active()||!d.querySelector('[data-tech-root]'))return;
+let _techProfitUlt=0,_techProfitTm=null;
+function renderProfitTech(){
+ if(d.hidden||!active()||!d.querySelector('[data-tech-root]'))return;
  if(d.activeElement?.matches?.('[data-tech-root] input, [data-tech-root] select'))return;
- render();
-});
+ const agora=Date.now(),falta=8000-(agora-_techProfitUlt);
+ if(falta>0){if(!_techProfitTm)_techProfitTm=setTimeout(()=>{_techProfitTm=null;renderProfitTech();},falta);return}
+ _techProfitUlt=agora;render();
+}
+d.addEventListener('diario:profit-cotacoes',renderProfitTech);
 d.addEventListener('keydown',e=>{if(!['Enter',' '].includes(e.key)||!e.target.matches?.('[data-tech-point]'))return;e.preventDefault();e.target.click()});
 d.addEventListener('visibilitychange',()=>{
  if(d.hidden)w.DiarioBinanceAnalises?.stop();

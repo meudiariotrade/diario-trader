@@ -2848,6 +2848,7 @@ try {
         return `${String(Math.floor(rem / 60)).padStart(2, "0")}:${String(rem % 60).padStart(2, "0")}`;
       };
       setInterval(() => {
+        if (v.hidden) return;
         const el = v.querySelector("[data-dt983-candle]");
         if (!el) return;
         [5, 15, 60].forEach((m0) => {
