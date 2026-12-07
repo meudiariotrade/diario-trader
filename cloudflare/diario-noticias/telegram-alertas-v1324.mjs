@@ -85,15 +85,18 @@ export function detectarPreDados(agenda, agora = Date.now()) {
     }));
 }
 
-export function contextoHistoricoPreDado(titulo, extremos) {
+export function contextoHistoricoPreDado(titulo, extremos, pais = '') {
   const itens = lista(extremos?.maquina?.ultimaVez);
   if (!itens.length) return '';
   const t = String(titulo || '').toLowerCase();
+  const p = String(pais || '').toLowerCase();
+  const ehBr = /brasil|🇧🇷|\bbr\b|copom|selic|ipca|igp-?m|ibc-?br/.test(`${t} ${p}`);
+  const ehEua = /eua|🇺🇸|\bus\b|united states|u\.s\.|fed\b|fomc|payroll|non[- ]?farm|cpi|pce|ppi/.test(`${t} ${p}`);
   let alvo = null;
-  if (/payroll|emprego|non[- ]?farm/.test(t)) alvo = itens.find((x) => /payroll/i.test(x.id || x.titulo || ''));
-  else if (/cpi|infla[çc][aã]o|pce/.test(t)) alvo = itens.find((x) => /cpi|infla/i.test(x.id || x.titulo || ''));
-  else if (/copom|selic/.test(t)) alvo = itens.find((x) => /copom|selic/i.test(x.id || x.titulo || ''));
-  else if (/fomc|fed|juros/.test(t)) alvo = itens.find((x) => /fed|fomc|copom/i.test(x.id || x.titulo || ''));
+  if (/payroll|non[- ]?farm/.test(t) && !ehBr) alvo = itens.find((x) => /payroll/i.test(x.id || x.titulo || ''));
+  else if (/\bcpi\b|\bpce\b|infla(?:tion|[çc][aã]o)/i.test(t) && !ehBr) alvo = itens.find((x) => /cpi|infla/i.test(x.id || x.titulo || ''));
+  else if (/copom|selic/.test(t) && !ehEua) alvo = itens.find((x) => /copom|selic/i.test(x.id || x.titulo || ''));
+  else if (/\bfomc\b|fed\b.*(rate|juros|decis)/i.test(t) && !ehBr) alvo = itens.find((x) => /\bfed\b|\bfomc\b/i.test(x.id || x.titulo || ''));
   if (!alvo || !Array.isArray(alvo.linhas) || !alvo.linhas.length) return '';
   const pts = alvo.linhas
     .filter((l) => Number.isFinite(Number(l.s1)))
@@ -104,7 +107,7 @@ export function contextoHistoricoPreDado(titulo, extremos) {
 
 export function formatarPreDado(ev, extremos = null) {
   const detalhes = [ev.proj ? `Consenso: <code>${esc(ev.proj)}</code>` : '', ev.ant ? `Anterior: <code>${esc(ev.ant)}</code>` : ''].filter(Boolean).join(' · ');
-  const hist = contextoHistoricoPreDado(ev.titulo, extremos);
+  const hist = contextoHistoricoPreDado(ev.titulo, extremos, ev.pais);
   return [
     `⏰ <b>Alerta Pré-Dado · em ~${ev.faltam} min (${esc(ev.hora)})</b>`,
     `${ev.pais} · <b>${esc(ev.titulo)}</b>`,
