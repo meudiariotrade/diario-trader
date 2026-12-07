@@ -223,7 +223,25 @@ export function htmlCardCalendarioJornal(agenda) {
       titulo: String(e.t || e.orig || '').replace(/^United States-|^Brazil-/i, '').trim().slice(0, 44),
       imp: Number(e.imp || 0),
       val: e.proj != null && e.proj !== '' ? String(e.proj) : (e.ant != null && e.ant !== '' ? String(e.ant) : '—'),
+      codP: String(e.p || '').toUpperCase(),
+      rawOrig: String(e.orig || e.t || ''),
     }))
+    .map((e) => {
+      const combo = `${e.titulo} ${e.rawOrig}`;
+      const isProjOrRes = /projection|reserve balance|bill|auction/i.test(combo);
+      const isFed = e.codP === 'US' && !isProjOrRes && /(?:^|\b)(interest rate|fed\b.*(?:rate|juros|decis)|fomc|decis[aã]o de juros)\b/i.test(combo);
+      const isCopom = e.codP === 'BR' && !isProjOrRes && /(decis[aã]o de juros|interest rate|copom|selic)/i.test(combo);
+      const isBce = e.codP === 'EU' && !isProjOrRes && /(decis[aã]o de juros|interest rate|deposit facility|ecb|bce)/i.test(combo);
+      const ruido = /\bMBA\b|Baker Hughes|EIA (?:Cushing|Heating|Distillate|Gasoline|Ethanol|Product|Refinery)|Interest Rate Projection|Reserve Balances|3-Month Bill|6-Month Bill|4-Week Bill|8-Week Bill|52-Week Bill/i.test(combo);
+      const topMacro = /\b(payroll|cpi|ipca|pce|pib|gdp|igp-?di|igp-?m|ibc-?br|relat[oó]rio focus|fomc|copom|selic|taxa de juros|decis[aã]o de juros|interest rate|bce|ecb|infla[cç][aã]o)\b/i.test(combo);
+      const imp = (isFed || isCopom || isBce) ? 2 : e.imp;
+      const peso = (isFed || isCopom) ? 100 : isBce ? 90 : ruido ? 1 : (imp >= 1 ? 70 : 0) + (topMacro ? 35 : 0) + (e.codP === 'BR' || e.codP === 'US' ? 10 : 5);
+      return {
+        ...e,
+        titulo: isFed ? 'Decisão de juros (Fed · FOMC)' : isCopom ? 'Decisão de juros (Copom · Selic)' : e.titulo,
+        imp, peso, isFed, isCopom,
+      };
+    })
     .sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora));
 
   // Agrupa dias úteis (Segunda a Sexta)
@@ -238,22 +256,19 @@ export function htmlCardCalendarioJornal(agenda) {
   const colunas = diasOrd.map((iso) => {
     const dt = new Date(`${iso}T12:00:00Z`);
     const listaDia = porDia.get(iso) || [];
-    // Prioriza alta relevância (imp >= 1) e limita a 8 itens por coluna para ficar limpo como jornal
-    const alta = listaDia.filter((x) => x.imp >= 1);
-    const resto = listaDia.filter((x) => x.imp < 1);
-    const selecionados = [...alta, ...resto].slice(0, 8).sort((a, b) => a.hora.localeCompare(b.hora));
-    const temFed = listaDia.some((x) => /fomc|fed\b.*(rate|juros|decis)/i.test(x.titulo));
-    const temCopom = listaDia.some((x) => /copom|selic/i.test(x.titulo));
+    const selecionados = [...listaDia].sort((a, b) => (b.peso - a.peso) || a.hora.localeCompare(b.hora)).slice(0, 8).sort((a, b) => a.hora.localeCompare(b.hora));
+    const fed = listaDia.find((x) => x.isFed) || null;
+    const copom = listaDia.find((x) => x.isCopom) || null;
     return {
       iso,
       nome: DIAS_SEM[dt.getUTCDay()],
       num: dt.getUTCDate(),
       mesCurto: MESES_CURTO[dt.getUTCMonth()],
       ano: dt.getUTCFullYear(),
-      superQuarta: temFed && temCopom,
+      superQuarta: Boolean(fed && copom),
       itens: selecionados,
-      fed: listaDia.find((x) => /fomc|fed\b.*(rate|juros|decis)/i.test(x.titulo)),
-      copom: listaDia.find((x) => /copom|selic/i.test(x.titulo)),
+      fed,
+      copom,
     };
   });
 

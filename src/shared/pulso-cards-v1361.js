@@ -210,13 +210,27 @@
     const ctx = cv.getContext('2d');
     ctx.fillStyle = '#FAF8F4'; ctx.fillRect(0, 0, 1200, 860);
 
+    const ruidoRe = /\bMBA\b|Baker Hughes|EIA (?:Cushing|Heating|Distillate|Gasoline|Ethanol|Product|Refinery)|Interest Rate Projection|Reserve Balances|3-Month Bill|6-Month Bill|4-Week Bill|8-Week Bill|52-Week Bill/i;
+    const macroTopRe = /\b(payroll|cpi|ipca|pce|pib|gdp|igp-?di|igp-?m|ibc-?br|relat[oó]rio focus|fomc|copom|selic|taxa de juros|decis[aã]o de juros|interest rate|bce|ecb|infla[cç][aã]o)\b/i;
     const evs = (Array.isArray(agenda?.eventos) ? agenda.eventos : [])
       .filter((e) => e && e.em && PAIS_ROT[String(e.p || '').toUpperCase()])
       .map((e) => {
         const dt = new Date(e.em);
+        const codP = String(e.p).toUpperCase();
         const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(dt);
         const hora = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false }).format(dt);
-        return { dia, hora, pais: PAIS_ROT[String(e.p).toUpperCase()], titulo: String(e.t || e.orig || '').replace(/^United States-|^Brazil-/i, '').trim().slice(0, 34), imp: Number(e.imp || 0), val: e.proj != null && e.proj !== '' ? String(e.proj) : (e.ant != null && e.ant !== '' ? String(e.ant) : '—') };
+        const rawT = String(e.t || e.orig || '').replace(/^United States-|^Brazil-/i, '').trim();
+        const rawOrig = String(e.orig || e.t || '').trim();
+        const combo = `${rawT} ${rawOrig}`;
+        const isProjOrRes = /projection|reserve balance|bill|auction/i.test(combo);
+        const isFed = codP === 'US' && !isProjOrRes && /(?:^|\b)(interest rate|fed\b.*(?:rate|juros|decis)|fomc|decis[aã]o de juros)\b/i.test(combo);
+        const isCopom = codP === 'BR' && !isProjOrRes && /(decis[aã]o de juros|interest rate|copom|selic)/i.test(combo);
+        const isBce = codP === 'EU' && !isProjOrRes && /(decis[aã]o de juros|interest rate|deposit facility|ecb|bce)/i.test(combo);
+        const titulo = isFed ? 'Decisão de juros (Fed · FOMC)' : isCopom ? 'Decisão de juros (Copom · Selic)' : rawT.slice(0, 34);
+        const impBase = Number(e.imp || 0);
+        const imp = (isFed || isCopom || isBce) ? 2 : impBase;
+        const peso = (isFed || isCopom) ? 100 : isBce ? 90 : ruidoRe.test(combo) ? 1 : (imp >= 1 ? 70 : 0) + (macroTopRe.test(combo) ? 35 : 0) + (codP === 'BR' || codP === 'US' ? 10 : 5);
+        return { dia, hora, codP, pais: PAIS_ROT[codP], titulo, imp, peso, isFed, isCopom, val: e.proj != null && e.proj !== '' ? String(e.proj) : (e.ant != null && e.ant !== '' ? String(e.ant) : '—') };
       })
       .sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora));
 
@@ -230,11 +244,13 @@
     const dias = [...porDia.keys()].sort().slice(0, 5);
     const cols = dias.map((iso) => {
       const dt = new Date(`${iso}T12:00:00Z`), lst = porDia.get(iso) || [];
-      const hi = lst.filter((x) => x.imp >= 1), lo = lst.filter((x) => x.imp < 1);
+      const top8 = [...lst].sort((a, b) => (b.peso - a.peso) || a.hora.localeCompare(b.hora)).slice(0, 8).sort((a, b) => a.hora.localeCompare(b.hora));
+      const fed = lst.find((x) => x.isFed) || null;
+      const copom = lst.find((x) => x.isCopom) || null;
       return {
         nome: DIAS_SEM[dt.getUTCDay()], num: dt.getUTCDate(), mes: MESES_CURTO[dt.getUTCMonth()], ano: dt.getUTCFullYear(),
-        sq: lst.some((x) => /fomc|fed\b.*(rate|juros|decis)/i.test(x.titulo)) && lst.some((x) => /copom|selic/i.test(x.titulo)),
-        itens: [...hi, ...lo].slice(0, 8).sort((a, b) => a.hora.localeCompare(b.hora)),
+        sq: Boolean(fed && copom), fed, copom,
+        itens: top8,
       };
     });
 
@@ -258,9 +274,10 @@
       ctx.beginPath(); ctx.moveTo(x0 + 14, 154); ctx.lineTo(x0 + colW - 14, 154); ctx.strokeStyle = '#D6D3D1'; ctx.stroke();
       let y = 176;
       if (c.sq) {
-        roundRect(ctx, x0 + 14, y - 14, 96, 20, 4); ctx.fillStyle = '#C2410C'; ctx.fill();
-        ctx.fillStyle = '#FFFFFF'; ctx.font = '800 10px system-ui,sans-serif'; ctx.fillText('SUPER QUARTA', x0 + 22, y);
-        y += 22;
+        roundRect(ctx, x0 + 14, y - 14, 118, 20, 4); ctx.fillStyle = '#C2410C'; ctx.fill();
+        ctx.fillStyle = '#FFFFFF'; ctx.font = '800 10px system-ui,sans-serif'; ctx.fillText('★ SUPER QUARTA', x0 + 21, y);
+        ctx.fillStyle = '#7C2D12'; ctx.font = 'italic 600 10.5px system-ui,sans-serif'; ctx.fillText('Fed + Copom no mesmo dia', x0 + 14, y + 18);
+        y += 38;
       }
       c.itens.forEach((ev) => {
         if (y > 730) return;
@@ -269,15 +286,24 @@
         ctx.fillStyle = '#78716C'; ctx.font = '700 11.5px system-ui,sans-serif'; ctx.fillText(`${ev.hora} ${ev.pais}`, tx, y);
         ctx.textAlign = 'right'; ctx.fillStyle = ev.imp >= 1 ? '#B91C1C' : '#57534E'; ctx.fillText(ev.val, x0 + colW - 14, y); ctx.textAlign = 'left';
         ctx.fillStyle = ev.imp >= 1 ? '#0F172A' : '#292524'; ctx.font = `${ev.imp >= 1 ? '800' : '500'} 12.5px system-ui,sans-serif`;
-        ctx.fillText(ev.titulo.slice(0, 29), x0 + 14, y + 17);
+        ctx.fillText(ev.titulo.slice(0, 31), x0 + 14, y + 17);
         y += 58;
       });
       ctx.restore();
     });
 
+    const fedCol = cols.find((c) => c.fed), copomCol = cols.find((c) => c.copom);
     roundRect(ctx, 40, 774, 910, 58, 10); ctx.fillStyle = '#161A23'; ctx.fill();
-    ctx.fillStyle = '#E2E8F0'; ctx.font = 'italic 700 17px Georgia,serif'; ctx.fillText('Agenda macro', 62, 809);
-    ctx.fillStyle = '#F59E0B'; ctx.font = '800 18px system-ui,sans-serif'; ctx.fillText(`${evs.length} indicadores monitorados (BR · EUA · Zona do Euro · China)`, 220, 809);
+    if (fedCol || copomCol) {
+      ctx.fillStyle = '#E2E8F0'; ctx.font = 'italic 700 17px Georgia,serif'; ctx.fillText(fedCol && copomCol ? 'Super Quarta' : 'Juros da semana', 62, 809);
+      const partes = [];
+      if (fedCol) partes.push(`FED ${fedCol.fed.hora} (${fedCol.fed.val})`);
+      if (copomCol) partes.push(`COPOM / SELIC ${copomCol.copom.hora} (${copomCol.copom.val})`);
+      ctx.fillStyle = '#F59E0B'; ctx.font = '800 17px system-ui,sans-serif'; ctx.fillText(`${partes.join('  ·  ')}  ·  ${(fedCol || copomCol).nome.slice(0, 3)} ${(fedCol || copomCol).num}`, 225, 809);
+    } else {
+      ctx.fillStyle = '#E2E8F0'; ctx.font = 'italic 700 17px Georgia,serif'; ctx.fillText('Agenda macro', 62, 809);
+      ctx.fillStyle = '#F59E0B'; ctx.font = '800 18px system-ui,sans-serif'; ctx.fillText(`${evs.length} indicadores monitorados (BR · EUA · Zona do Euro · China)`, 220, 809);
+    }
     ctx.textAlign = 'right'; ctx.fillStyle = '#14171F'; ctx.font = '800 15px system-ui,sans-serif'; ctx.fillText('Diário de Trader', 1160, 798);
     ctx.fillStyle = '#57534E'; ctx.font = '500 13px system-ui,sans-serif'; ctx.fillText('consenso de mercado', 1160, 818);
     return cv.toDataURL('image/png');

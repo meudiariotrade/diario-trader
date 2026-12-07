@@ -413,9 +413,12 @@ function avisosMesaHtml(lista){
  return lista.length?'<div class="rtq-avisos" role="note" aria-label="Avisos da mesa" style="margin:6px 0 8px;display:grid;gap:4px">'+lista.map(a=>'<p class="rtq-meta"><span aria-hidden="true">⚠ </span>'+E(a)+'</p>').join('')+'</div>':'';
 }
 
+const _tgEmVoo=new Set();
 async function tgEnviarEvento({id,tipo,payload,forcar=false}){
  if(!forcar&&(!tgAutoOn()||tgEhTeste()||tgJaEnviado(id)))return {ok:false,skip:true};
+ if(id&&_tgEmVoo.has(id))return {ok:false,skip:true};
  if(typeof fetch!=='function')return {ok:false,skip:true};
+ if(id){_tgEmVoo.add(id);if(!forcar)tgMarcarEnviado(id);}
  try{
   let pEnriq={...payload};
   if(tipo!=='rebalanceamento'&&!pEnriq.motorCtx)pEnriq.motorCtx=contextoMotor(payload?.categoria==='opcoes'?'opcoes':'swing');
@@ -446,19 +449,23 @@ async function tgEnviarEvento({id,tipo,payload,forcar=false}){
    :'';
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,tipo,payload:pEnriq,pngBase64,filename:'grafico-'+String(pEnriq.ticker||'ativo').toLowerCase()+'.png',caption,forcar})});
   const j=await r.json().catch(()=>({}));
-  if(j?.ok)tgMarcarEnviado(id);
+  if(j?.ok&&id)tgMarcarEnviado(id);
   return j;
  }catch(e){return {ok:false,erro:String(e?.message||e)};}
+ finally{if(id)_tgEmVoo.delete(id);}
 }
 async function tgEnviarPdf({id,filename,caption,pdfBase64,forcar=false}){
  if(!forcar&&(!tgAutoOn()||tgEhTeste()||tgJaEnviado(id)))return {ok:false,skip:true};
+ if(id&&_tgEmVoo.has(id))return {ok:false,skip:true};
  if(typeof fetch!=='function'||!pdfBase64)return {ok:false,skip:true};
+ if(id){_tgEmVoo.add(id);if(!forcar)tgMarcarEnviado(id);}
  try{
   const r=await fetch(TG_API+'/v1/telegram/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,filename,caption,pdfBase64,forcar})});
   const j=await r.json().catch(()=>({}));
   if(j?.ok&&id)tgMarcarEnviado(id);
   return j;
  }catch(e){return {ok:false,erro:String(e?.message||e)};}
+ finally{if(id)_tgEmVoo.delete(id);}
 }
 /* v1324: Sincroniza raízes B3 das carteiras com o Cloudflare Worker (1x/dia) para alertas CVM automáticos. */
 function tgSyncWatchlistCvm(){
