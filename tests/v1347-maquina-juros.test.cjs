@@ -72,9 +72,19 @@ test('v1348: se o histórico do BCB falhar, usa o histórico interno + últimos 
     return { ok: true, text: async () => 'observation_date,DFEDTARU\n' + m.JUROS_RESERVA.fed.map(([d, v]) => `${d},${v}`).join('\n') };
   };
   const j = await m.buscarJurosOficiais(buscar);
-  assert.equal(j.parcial.selic, true);
+  assert.equal(j.parcial.selic, 'sgs');
   const c = m.montarCiclos(j, '2026-12-07');
   assert.equal(c.selic.taxaAtual, '13,75%');
   assert.match(c.selic.fonte, /últimos dias/);
   assert.equal(c.fed.fonte, 'Federal Reserve (FRED DFEDTARU)');
+});
+
+test('v1349: com o BCB fora, a Selic atual vem do que o app já coleta (/v1/juros)', async () => {
+  const m = await import(modUrl('cloudflare/diario-noticias/maquina-tempo-v1341.mjs'));
+  const buscar = async (url) => (url.includes('bcb.gov.br') ? { ok: false } : { ok: false });
+  const j = await m.buscarJurosOficiais(buscar, { v: 13.5, fonte: 'TradingView (meta da Selic)' });
+  const c = m.montarCiclos(j, '2026-12-07');
+  assert.equal(c.selic.taxaAtual, '13,50%');
+  assert.match(c.selic.fonte, /^Taxa atual do app \(TradingView \(meta da Selic\)\)/);
+  assert.match(c.fed.fonte, /Reserva/);
 });

@@ -107,7 +107,7 @@ const sgsParse = (j) => (Array.isArray(j) ? j.map((x) => ({ d: String(x.data).sp
 
 /** Busca Selic (SGS 432) e teto dos Fed Funds (FRED DFEDTARU). Devolve só as mudanças: [{d, v}].
  * Se o histórico completo do BCB falhar, usa o histórico interno + os últimos dias oficiais do SGS. */
-export async function buscarJurosOficiais(buscar = fetch) {
+export async function buscarJurosOficiais(buscar = fetch, selicApp = null) {
   const ini = '01/01/2018', fim = new Date().toISOString().slice(0, 10).split('-').reverse().join('/');
   const sgs = (q) => buscar(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados${q}`,
     { headers: { Accept: 'application/json', 'User-Agent': UA_JUROS }, signal: AbortSignal.timeout(12000) })
@@ -115,8 +115,13 @@ export async function buscarJurosOficiais(buscar = fetch) {
   const [sel, fed] = await Promise.allSettled([
     sgs(`?formato=json&dataInicial=${ini}&dataFinal=${fim}`).then(async (h) => {
       if (Array.isArray(h) && h.length > 300) return { pts: h, parcial: false };
-      const ult = await sgs('/ultimos/20?formato=json');
-      return Array.isArray(ult) && ult.length ? { pts: [...JUROS_RESERVA.selic.map(([d, v]) => ({ d, v })), ...ult], parcial: true } : null;
+      const ult = await sgs('/ultimos/20?formato=json').catch(() => null);
+      const reserva = JUROS_RESERVA.selic.map(([d, v]) => ({ d, v }));
+      if (Array.isArray(ult) && ult.length) return { pts: [...reserva, ...ult], parcial: 'sgs' };
+      // O BCB costuma recusar o Worker: usa a Selic que o app já coleta (/v1/juros, KV diario:juros:v1).
+      const v = Number(selicApp?.v);
+      if (Number.isFinite(v) && v > 0) return { pts: [...reserva, { d: new Date().toISOString().slice(0, 10), v }], parcial: 'app', fonte: selicApp.fonte };
+      return null;
     }),
     buscar('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFEDTARU&cosd=2018-01-01',
       { headers: { Accept: 'text/csv', 'User-Agent': UA_JUROS }, signal: AbortSignal.timeout(12000) })
@@ -124,7 +129,7 @@ export async function buscarJurosOficiais(buscar = fetch) {
       .then((t) => (t ? t.split('\n').slice(1).map((l) => { const [d, v] = l.trim().split(','); return { d, v: parseFloat(v) }; }) : null)),
   ]);
   const out = { selic: null, fed: null, parcial: {} };
-  if (sel.status === 'fulfilled' && sel.value) { out.selic = mudancas(sel.value.pts); out.parcial.selic = sel.value.parcial; }
+  if (sel.status === 'fulfilled' && sel.value) { out.selic = mudancas(sel.value.pts); out.parcial.selic = sel.value.parcial; out.parcial.selicFonte = sel.value.fonte || ''; }
   if (fed.status === 'fulfilled' && Array.isArray(fed.value)) out.fed = mudancas(fed.value);
   if (out.selic && out.selic.length < 10) out.selic = null;
   if (out.fed && out.fed.length < 10) out.fed = null;
@@ -365,7 +370,7 @@ export function montarCiclos(juros, hoje) {
   for (const id of ['selic', 'fed']) {
     const oficial = Array.isArray(juros?.[id]) && juros[id].length >= 10;
     const c = construirCiclo(id, oficial ? juros[id] : res(id), hoje);
-    const fonteOf = id === 'fed' ? 'Federal Reserve (FRED DFEDTARU)' : juros?.parcial?.selic ? 'Banco Central (SGS 432, últimos dias) + histórico interno' : 'Banco Central (SGS 432)';
+    const fonteOf = id === 'fed' ? 'Federal Reserve (FRED DFEDTARU)' : juros?.parcial?.selic === 'app' ? `Taxa atual do app (${juros.parcial.selicFonte || 'Juros'}) + histórico oficial do Copom` : juros?.parcial?.selic ? 'Banco Central (SGS 432, últimos dias) + histórico oficial do Copom' : 'Banco Central (SGS 432)';
     if (c) out[id] = { ...c, fonte: oficial ? fonteOf : 'Reserva interna (fonte oficial indisponível)' };
   }
   return out;
