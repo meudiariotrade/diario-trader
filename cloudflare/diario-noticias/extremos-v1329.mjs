@@ -12,7 +12,7 @@
 
 import { montarMaquinaTempo, buscarJurosOficiais } from './maquina-tempo-v1341.mjs';
 
-export const KV_EXTREMOS = 'diario:extremos:v1348';
+export const KV_EXTREMOS = 'diario:extremos:v1349';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
 /** Busca valor mais recente com data <= d (evita desalinhamento de segunda/sexta entre séries semanais do Yahoo). */
@@ -508,7 +508,7 @@ async function buscarSerieYahoo(cfg, buscar = fetch) {
   return null;
 }
 
-export async function coletarExtremosV1329(buscar = fetch, agora = Date.now()) {
+export async function coletarExtremosV1329(buscar = fetch, agora = Date.now(), selicApp = null) {
   const map = {};
   // Busca em lotes de 4 para não disparar HTTP 429 do Yahoo Finance em rajada
   for (let i = 0; i < ATIVOS_EXTREMOS.length; i += 4) {
@@ -523,14 +523,14 @@ export async function coletarExtremosV1329(buscar = fetch, agora = Date.now()) {
       await new Promise((r) => setTimeout(r, 140));
     }
   }
-  const juros = await buscarJurosOficiais(buscar).catch(() => null);
+  const juros = await buscarJurosOficiais(buscar, selicApp).catch(() => null);
   return montarExtremosDeSeries(map, agora, juros);
 }
 
 /** Rota pública GET /v1/extremos (cache 30 min na borda + KV; só grava cache se >=4 índices válidos). */
 export async function extremosRotaV1329(req, env, E) {
   const cache = globalThis.caches?.default;
-  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1348');
+  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1349');
   if (cache) {
     const hit = await cache.match(ck).catch(() => null);
     if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=1800');
@@ -541,7 +541,9 @@ export async function extremosRotaV1329(req, env, E) {
   }
   const stale = !dados || !Array.isArray(dados.indices) || dados.indices.length < 4 || (Date.now() - Date.parse(dados.geradoEm || 0) > 6 * 3600e3);
   if (stale) {
-    const novo = await coletarExtremosV1329(fetch, Date.now());
+    let selicApp = null;
+    try { selicApp = (await env?.NEWS_CACHE?.get('diario:juros:v1', 'json'))?.selic || null; } catch {}
+    const novo = await coletarExtremosV1329(fetch, Date.now(), selicApp);
     if (novo.indices.length >= (dados?.indices?.length || 0)) dados = novo;
     if (dados.indices.length >= 4 && env?.NEWS_CACHE) {
       await env.NEWS_CACHE.put(KV_EXTREMOS, JSON.stringify(dados), { expirationTtl: 86400 }).catch(() => {});
