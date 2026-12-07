@@ -455,11 +455,13 @@
       <div class="mt1341-ult-card">
         <div class="sm mut" style="letter-spacing:.05em;text-transform:uppercase">DA ÚLTIMA VEZ QUE… (${u.nCasos} casos)</div>
         <b style="display:block;margin:3px 0 2px">${esc(u.titulo)}</b>
-        <div class="sm mut" style="margin-bottom:8px">${esc(u.sub)}</div>
-        <table class="v4-table ext1329-tbl">
-          <thead><tr><th>Ativo</th><th class="num">1 sem (média)</th><th class="num">1 mês (média)</th></tr></thead>
-          <tbody>${u.linhas.map((l) => `<tr><td>${esc(l.ativo)}</td><td class="num ${(l.s1 || 0) >= 0 ? 'g' : 'r'}">${sinal(l.s1, 2)}</td><td class="num ${(l.s4 || 0) >= 0 ? 'g' : 'r'}">${sinal(l.s4, 1)}</td></tr>`).join('')}</tbody>
-        </table>
+        <div class="sm mut" style="margin-bottom:8px;white-space:normal">${esc(u.sub)}</div>
+        <div class="v4-tablewrap" style="overflow-x:auto">
+          <table class="v4-table ext1329-tbl">
+            <thead><tr><th>Ativo</th><th class="num">1 sem</th><th class="num">1 mês</th></tr></thead>
+            <tbody>${u.linhas.map((l) => `<tr><td>${esc(String(l.ativo || '').replace(' (proxy WIN)', ' (WIN)').replace(' (proxy WDO)', ' (WDO)'))}</td><td class="num ${(l.s1 || 0) >= 0 ? 'g' : 'r'}">${sinal(l.s1, 2)}</td><td class="num ${(l.s4 || 0) >= 0 ? 'g' : 'r'}">${sinal(l.s4, 1)}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>
       </div>`).join('');
 
     const compHtml = (M.hojeVsPassado || []).map((c) => {
