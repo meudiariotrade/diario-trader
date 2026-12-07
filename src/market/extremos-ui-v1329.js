@@ -23,8 +23,11 @@
     atualizar: ico('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>'),
   };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const nBr = (v, c = 1) => (Number.isFinite(Number(v)) ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) : '—');
-  const sinal = (v, c = 2) => (Number.isFinite(Number(v)) ? (Number(v) > 0 ? '+' : Number(v) < 0 ? '−' : '') + nBr(Math.abs(Number(v)), c) + '%' : '—');
+  // v1348: null/'' não viram 0 (Number(null) === 0); sem dado mostra "—".
+  const temNum = (v) => v != null && v !== '' && Number.isFinite(Number(v));
+  const nBr = (v, c = 1) => (temNum(v) ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) : '—');
+  const sinal = (v, c = 2) => (temNum(v) ? (Number(v) > 0 ? '+' : Number(v) < 0 ? '−' : '') + nBr(Math.abs(Number(v)), c) + '%' : '—');
+  const corV = (v) => (temNum(v) ? (Number(v) >= 0 ? 'g' : 'r') : 'mut');
 
   function lerCache() {
     try {
@@ -382,10 +385,10 @@
         const nota = lerNotaEv(ev.id);
         const linhas = (ev.reacoes || []).map((r) => `<tr>
           <td><b>${esc(r.n)}</b></td>
-          <td class="num ${r.s1 >= 0 ? 'g' : 'r'}">${sinal(r.s1, 1)}</td>
-          <td class="num ${r.s4 >= 0 ? 'g' : 'r'}">${sinal(r.s4, 1)}</td>
-          <td class="num ${r.s12 >= 0 ? 'g' : 'r'}">${sinal(r.s12, 1)}</td>
-          <td class="num r">${sinal(r.pior, 1)}</td>
+          <td class="num ${corV(r.s1)}">${sinal(r.s1, 1)}</td>
+          <td class="num ${corV(r.s4)}">${sinal(r.s4, 1)}</td>
+          <td class="num ${corV(r.s12)}">${sinal(r.s12, 1)}</td>
+          <td class="num ${temNum(r.pior) && Number(r.pior) !== 0 ? 'r' : 'mut'}">${sinal(r.pior, 1)}</td>
           <td class="num">${esc(r.voltou)}</td>
         </tr>`).join('');
         return `<section class="v4-card mt1341-det">
@@ -420,7 +423,9 @@
       const cm = CAT_META[ev.cat] || { n: 'EVENTO', cor: '#94A3B8' };
       const ib = ev.reacoes?.find((r) => r.k === 'ibov');
       const sp = ev.reacoes?.find((r) => r.k === 'spx');
-      const resumeNums = [ib ? `IBOV ${sinal(ib.s4, 1)} (1m)` : '', sp ? `S&P ${sinal(sp.s4, 1)} (1m)` : ''].filter(Boolean).join(' · ');
+      // Sem 1 mês de dados ainda: mostra a 1ª semana; sem nada, omite.
+      const rot = (n, r) => (!r ? '' : temNum(r.s4) ? `${n} ${sinal(r.s4, 1)} (1m)` : temNum(r.s1) ? `${n} ${sinal(r.s1, 1)} (1 sem)` : '');
+      const resumeNums = [rot('IBOV', ib), rot('S&P', sp)].filter(Boolean).join(' · ') || (ib || sp ? 'Reação ainda em formação' : '');
       return `<button type="button" class="mt1341-ev" data-mt-ev="${esc(ev.id)}">
         <span class="mt1341-dot" style="border-color:${cm.cor}"></span>
         <div class="mt1341-ev-body">
@@ -448,7 +453,7 @@
       const isSel = ST.cicloSel === f.id || (!ST.cicloSel && f.atual);
       const cor = f.tipo === 'alta' ? '#EF4444' : f.tipo === 'corte' ? '#10B981' : '#94A3B8';
       const perfHtml = isSel && f.perf?.length
-        ? `<div class="mt1341-perf">${f.perf.map((p) => `<span><small>${esc(p.n)}</small><b class="${p.ret >= 0 ? 'g' : 'r'}">${sinal(p.ret, 1)}</b></span>`).join('')}</div>`
+        ? `<div class="mt1341-perf">${f.perf.map((p) => `<span><small>${esc(p.n)}</small><b class="${corV(p.ret)}">${sinal(p.ret, 1)}</b></span>`).join('')}</div>`
         : '';
       return `<button type="button" class="mt1341-fase ${isSel ? 'on' : ''}" data-mt-fase="${esc(f.id)}">
         <div class="mt1341-fase-row">
@@ -468,14 +473,14 @@
         <div class="v4-tablewrap" style="overflow-x:auto">
           <table class="v4-table ext1329-tbl">
             <thead><tr><th>Ativo</th><th class="num">1 sem</th><th class="num">1 mês</th></tr></thead>
-            <tbody>${u.linhas.map((l) => `<tr><td>${esc(String(l.ativo || '').replace(' (proxy WIN)', ' (WIN)').replace(' (proxy WDO)', ' (WDO)'))}</td><td class="num ${(l.s1 || 0) >= 0 ? 'g' : 'r'}">${sinal(l.s1, 2)}</td><td class="num ${(l.s4 || 0) >= 0 ? 'g' : 'r'}">${sinal(l.s4, 1)}</td></tr>`).join('')}</tbody>
+            <tbody>${u.linhas.map((l) => `<tr><td>${esc(String(l.ativo || '').replace(' (proxy WIN)', ' (WIN)').replace(' (proxy WDO)', ' (WDO)'))}</td><td class="num ${corV(l.s1)}">${sinal(l.s1, 2)}</td><td class="num ${corV(l.s4)}">${sinal(l.s4, 1)}</td></tr>`).join('')}</tbody>
           </table>
         </div>
       </div>`).join('');
 
     const compHtml = (M.hojeVsPassado || []).map((c) => {
       const chips = Object.values(c.depois || {}).map((x) =>
-        `<span><small>${esc(x.n)} (1m)</small><b class="${x.s4 >= 0 ? 'g' : 'r'}">${sinal(x.s4, 1)}</b></span>`
+        `<span><small>${esc(x.n)} (1m)</small><b class="${corV(x.s4)}">${sinal(x.s4, 1)}</b></span>`
       ).join('');
       return `<div class="mt1341-comp-row">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -650,14 +655,22 @@
     if (el.dataset.mtCiclo) { ST.cicloTab = el.dataset.mtCiclo; ST.cicloSel = ''; repinta(); return; }
     if (el.dataset.mtFase) { ST.cicloSel = el.dataset.mtFase; repinta(); return; }
     if (el.dataset.mtAurea) {
+      // v1348: o atalho antigo (aureaAbrirComPrompt) não existe; usa o mesmo painel da Áurea do resto do app.
       const D = ST.dados || {};
-      const resumo = (D.indices || []).map((x) => `${x.categoria}: ${nBr(x.valor, 1)} (P${nBr(x.percentil, 0)} · ${x.status?.rot})`).join('; ');
-      const sims = (D.maquina?.hojeVsPassado || []).map((c) => `${c.d} (${c.sim}% parecido)`).join(', ');
-      const prompt = `Analise a leitura atual da Máquina do Tempo — ${resumo}. Semanas históricas mais parecidas: ${sims || 'indisponível'}. O que esse regime sugere para gestão de risco e alocação?`;
-      if (typeof w.aureaAbrirComPrompt === 'function') w.aureaAbrirComPrompt(prompt);
-      else if (typeof w.nav === 'function') {
-        try { await navigator.clipboard.writeText(prompt); } catch {}
-        w.toast?.('Resumo copiado — cole na Áurea para análise!');
+      const M = D.maquina || {};
+      const linhasT = (D.indices || []).map((x) => `- ${x.titulo}: ${nBr(x.valor, 1)} pts, percentil ${nBr(x.percentil, 0)} da série desde ${String(x.serie?.[0]?.d || '').slice(0, 4) || '?'} (${x.status?.rot || ''})`).join('\n');
+      const linhasC = ['selic', 'fed'].map((k) => M.ciclos?.[k]).filter(Boolean).map((c) => `- ${c.nome}: ${c.taxaAtual} · ${c.statusAtual} (fonte: ${c.fonte || 'n/d'})`).join('\n');
+      const linhasH = (M.hojeVsPassado || []).map((c) => `- Semana ${c.d}: ${c.sim}% parecida (distância média ${nBr(c.distPct, 1)} p.p. de percentil). 1 mês depois: ` +
+        Object.values(c.depois || {}).map((x) => `${x.n} ${sinal(x.s4, 1)}`).join(', ')).join('\n');
+      const linhasU = (M.ultimaVez || []).map((u) => `- ${u.titulo} (${u.nCasos} casos): ` + u.linhas.map((l) => `${l.ativo} 1 sem ${sinal(l.s1, 2)}, 1 mês ${sinal(l.s4, 1)}`).join('; ')).join('\n');
+      const prompt = `Leitura da Máquina do Tempo (dados calculados pelo app; use só estes números).\n\nTermômetros de estresse hoje:\n${linhasT}\n\nJuros:\n${linhasC}\n\n` +
+        `Semanas históricas mais parecidas (amostra de 3, não é probabilidade):\n${linhasH || '- indisponível'}\n\nReação média a choques macro:\n${linhasU || '- indisponível'}\n\n` +
+        `Explique em português simples: 1) o que o regime atual indica para WIN/WDO e para a gestão de risco; 2) o que as semanas parecidas mostram e o que as diferencia de hoje; ` +
+        `3) cenários condicionais com o que confirmaria e o que invalidaria cada um. Deixe claro que a amostra é pequena e não invente números.`;
+      if (typeof w.DiarioConselhoIA === 'function') w.DiarioConselhoIA('dalio', 'Máquina do Tempo · Áurea', prompt);
+      else {
+        try { await navigator.clipboard.writeText(prompt); w.toast?.('A Áurea não carregou: a leitura foi copiada para colar no chat.'); }
+        catch { w.toast?.('A Áurea não carregou agora. Tente de novo em instantes.'); }
       }
       return;
     }
