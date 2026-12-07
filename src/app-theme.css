@@ -10082,3 +10082,37 @@ html[data-v427-tema="claro"] body #app .dt962-pill{
 }
 html[data-v427-tema="claro"] body #app .dt962-pill.up{color:#15803D!important}
 html[data-v427-tema="claro"] body #app .dt962-pill.dn{color:#B91C1C!important}
+
+/* v1380 — Correção definitiva de letras claras sobre fundo branco no Tema Claro (DIs Brasil .m606-*, Pulso Cards #dt1361-*, Terminal .trph) */
+html[data-v427-tema="claro"] body #app .m606-kpis b:not(.up):not(.dn),
+html[data-v427-tema="claro"] body #app .m606-px,
+html[data-v427-tema="claro"] body #app .m606-th b,
+html[data-v427-tema="claro"] body #app .m606-hd h3,
+html[data-v427-tema="claro"] body #app .m606-fw b,
+html[data-v427-tema="claro"] body #app .m606-row b{
+ color:#0F172A!important;-webkit-text-fill-color:#0F172A!important;
+}
+html[data-v427-tema="claro"] body #app .m606-note,
+html[data-v427-tema="claro"] body #app .m606-kpis small,
+html[data-v427-tema="claro"] body #app .m606-hd small,
+html[data-v427-tema="claro"] body #app .m606-row small,
+html[data-v427-tema="claro"] body #app .m606-cab,
+html[data-v427-tema="claro"] body #app .m606-src,
+html[data-v427-tema="claro"] body #app .m606-leg,
+html[data-v427-tema="claro"] body #app .m606-seg button:not(.on){
+ color:#475569!important;-webkit-text-fill-color:#475569!important;
+}
+html[data-v427-tema="claro"] body #app .m606-seg button.on{
+ color:#92400E!important;-webkit-text-fill-color:#92400E!important;background:#FEF3C7!important;
+}
+html[data-v427-tema="claro"] body #dt1361-modal #dt1361-ev,
+html[data-v427-tema="claro"] body #dt1361-modal #dt1361-ev option{
+ background:#FFFFFF!important;color:#0F172A!important;-webkit-text-fill-color:#0F172A!important;border-color:#CBD5E1!important;
+}
+html[data-v427-tema="claro"] body #app #dt1361-pulso-bar .dt1361-bar-lbl{
+ color:#92400E!important;-webkit-text-fill-color:#92400E!important;
+}
+html[data-v427-tema="claro"] body .trph > b{
+ color:#0F172A!important;-webkit-text-fill-color:#0F172A!important;
+}
+

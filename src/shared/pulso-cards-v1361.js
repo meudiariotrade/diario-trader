@@ -676,22 +676,31 @@
 
   function mostrarModal({ dataUrl, caption, filename, tituloMod, tipo, eventoId }) {
     d.getElementById('dt1361-modal')?.remove();
+    const claro = d.documentElement.getAttribute('data-v427-tema') === 'claro';
     const wrap = d.createElement('div');
     wrap.id = 'dt1361-modal';
-    wrap.style.cssText = 'position:fixed;inset:0;z-index:9600;background:rgba(4,7,13,.84);backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px';
+    wrap.setAttribute('data-noclaro', '1');
+    wrap.style.cssText = `position:fixed;inset:0;z-index:9600;background:${claro ? 'rgba(15,23,42,.56)' : 'rgba(4,7,13,.84)'};backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px`;
+    const optCss = claro ? 'background:#FFFFFF;color:#0F172A' : 'background:#0F172A;color:#F8FAFC';
     const selHtml = (tipo === 'saz_br' || tipo === 'saz_us')
-      ? `<select id="dt1361-ev" style="padding:7px 10px;border-radius:10px;background:#0F172A;color:#F8FAFC;border:1px solid rgba(255,255,255,.16);font-size:12.5px">${EVENTOS.map((e) => `<option value="${e.id}"${e.id === eventoId ? ' selected' : ''}>${e.label}</option>`).join('')}</select>`
+      ? `<select id="dt1361-ev" style="padding:7px 10px;border-radius:10px;${claro ? 'background:#F8FAFC;color:#0F172A;border:1px solid #CBD5E1' : 'background:#0F172A;color:#F8FAFC;border:1px solid rgba(255,255,255,.16)'};font-size:12.5px;font-weight:600">${EVENTOS.map((e) => `<option value="${e.id}" style="${optCss}"${e.id === eventoId ? ' selected' : ''}>${e.label}</option>`).join('')}</select>`
       : '';
-    wrap.innerHTML = `<div style="width:min(780px,100%);max-height:92vh;overflow:auto;background:linear-gradient(180deg,#161E2E,#0C111C);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px;color:#F8FAFC;box-shadow:0 24px 60px rgba(0,0,0,.6)">
+    const cardCss = claro
+      ? 'background:#FFFFFF;border:1px solid #CBD5E1;color:#0F172A;box-shadow:0 24px 60px rgba(15,23,42,.24)'
+      : 'background:linear-gradient(180deg,#161E2E,#0C111C);border:1px solid rgba(255,255,255,.12);color:#F8FAFC;box-shadow:0 24px 60px rgba(0,0,0,.6)';
+    const tgCss = claro
+      ? 'background:#FEF3C7;border:1px solid #D97706;color:#92400E;font-weight:700'
+      : 'background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:#FDE68A';
+    wrap.innerHTML = `<div class="dt1361-card" style="width:min(780px,100%);max-height:92vh;overflow:auto;${cardCss};border-radius:18px;padding:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
         <b style="font-size:15px">${tituloMod}</b>
         <div style="display:flex;gap:8px;align-items:center">${selHtml}<button type="button" id="dt1361-x" class="btn s" style="min-height:34px;padding:4px 10px">✕</button></div>
       </div>
-      <img src="${dataUrl}" alt="${tituloMod}" style="width:100%;height:auto;border-radius:12px;border:1px solid rgba(255,255,255,.1);display:block"/>
+      <img src="${dataUrl}" alt="${tituloMod}" style="width:100%;height:auto;border-radius:12px;border:1px solid ${claro ? '#E2E8F0' : 'rgba(255,255,255,.1)'};display:block"/>
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
         <button type="button" id="dt1361-dl" class="btn s">⬇ Salvar / Compartilhar PNG</button>
-        <button type="button" id="dt1361-tg" class="btn" style="background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:#FDE68A">✈ Enviar p/ Telegram</button>
-        <span id="dt1361-st" style="font-size:12px;color:#94A3B8"></span>
+        <button type="button" id="dt1361-tg" class="btn" style="${tgCss}">✈ Enviar p/ Telegram</button>
+        <span id="dt1361-st" style="font-size:12px;color:${claro ? '#475569' : '#94A3B8'}"></span>
       </div>
     </div>`;
     d.body.appendChild(wrap);
@@ -700,7 +709,7 @@
     wrap.querySelector('#dt1361-dl')?.addEventListener('click', () => { void baixarOuCompartilhar(dataUrl, filename, tituloMod); });
     wrap.querySelector('#dt1361-tg')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget, st = wrap.querySelector('#dt1361-st');
-      btn.disabled = true; st.style.color = '#94A3B8'; st.textContent = 'Enviando card PNG…';
+      btn.disabled = true; st.style.color = claro ? '#475569' : '#94A3B8'; st.textContent = 'Enviando card PNG…';
       try {
         const r = await fetch(`${WORKER_BASE}/v1/telegram/foto`, {
           method: 'POST',
@@ -717,9 +726,9 @@
         });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || j?.ok === false) throw new Error(j?.erro || j?.error || `HTTP ${r.status}`);
-        st.style.color = '#34D399'; st.textContent = '✓ Card enviado no Telegram!';
+        st.style.color = claro ? '#15803D' : '#34D399'; st.textContent = '✓ Card enviado no Telegram!';
       } catch (err) {
-        st.style.color = '#F87171'; st.textContent = err?.message || 'Erro ao enviar no Telegram.';
+        st.style.color = claro ? '#B91C1C' : '#F87171'; st.textContent = err?.message || 'Erro ao enviar no Telegram.';
       } finally { btn.disabled = false; }
     });
   }
@@ -735,14 +744,14 @@
     bar.id = 'dt1361-pulso-bar';
     bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px;padding:8px 10px;border-radius:14px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);align-items:center';
     bar.innerHTML = alvoPulso
-      ? `<span style="font-size:11.5px;font-weight:700;color:#FDE68A;margin-right:4px">✈ Cards p/ Telegram:</span>
+      ? `<span class="dt1361-bar-lbl" style="font-size:11.5px;font-weight:700;color:#FDE68A;margin-right:4px">✈ Cards p/ Telegram:</span>
         <button type="button" class="btn s" data-p1361="saz_br" style="min-height:32px;padding:4px 10px;font-size:12px">📊 Sazonal BR</button>
         <button type="button" class="btn s" data-p1361="saz_us" style="min-height:32px;padding:4px 10px;font-size:12px">🇺🇸 Sazonal EUA</button>
         <button type="button" class="btn s" data-p1361="medo" style="min-height:32px;padding:4px 10px;font-size:12px">🌡️ Medo &amp; Ganância</button>
         <button type="button" class="btn s" data-p1361="focus" style="min-height:32px;padding:4px 10px;font-size:12px">📈 Focus IPCA</button>
         <button type="button" class="btn s" data-p1361="arcabouco" style="min-height:32px;padding:4px 10px;font-size:12px">🏛️ Arcabouço Fiscal</button>
         <button type="button" class="btn s" data-p1361="calendario" style="min-height:32px;padding:4px 10px;font-size:12px">📰 Calendário Jornal</button>`
-      : `<span style="font-size:11.5px;font-weight:700;color:#FDE68A;margin-right:4px">✈ Card da Semana:</span>
+      : `<span class="dt1361-bar-lbl" style="font-size:11.5px;font-weight:700;color:#FDE68A;margin-right:4px">✈ Card da Semana:</span>
         <button type="button" class="btn s" data-p1361="calendario" style="min-height:32px;padding:4px 10px;font-size:12px">📰 Gerar Folha de Jornal (PNG / Telegram)</button>`;
     alvo.insertAdjacentElement('afterend', bar);
   }
