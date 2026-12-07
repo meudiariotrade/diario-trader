@@ -842,44 +842,14 @@ html:root body #mdr2 .pro-market-subgroup .pro-market-links :is([data-navroute],
 html:root body #mdr2 .pro-market-subgroup .pro-market-links [aria-current=page]{background:color-mix(in srgb,var(--ac) 10%,var(--card));color:var(--ac)}
 html:root body #mdr2 .pro-menu-note{margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--bd)}
 #app .m355-market-head{padding:20px!important;border:1px solid var(--bd);box-shadow:0 5px 18px rgba(0,0,0,0.035);border-radius:8px;background:var(--card);margin:8px 0 16px!important}
-#app .m355-market-head .m355-overline{font-size:12px;letter-spacing:.13em}
-#app .m355-market-head .m355-market-title{margin:8px 0 16px;align-items:center}
-#app .m355-market-head .m355-market-title h1{font-size:clamp(24px,3vw,30px);font-weight:750;letter-spacing:-.035em}
-#app .m355-market-head .m355-market-title p{font-size:13px;max-width:55ch;line-height:1.5}
-#app .m355-market-head .m355-ia-button{min-height:42px;border-radius:8px;padding:8px 12px}
-#app .m355-market-head .m360-area-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 16px}
-#app .m355-market-head .m360-area-grid .m360-area{display:flex;align-items:center;text-align:left;gap:8px;padding:12px 12px;min-height:72px;min-width:0;border:1px solid var(--bd);background:var(--bg);border-radius:8px;color:var(--tx);font:inherit;cursor:pointer;transition:border-color .15s ease,background .15s ease}
-#app .m355-market-head .m360-area-grid .m360-area.on{background:color-mix(in srgb,var(--g) 9%,var(--card));border-color:var(--g)}
-#app .m355-market-head .m360-area-symbol{width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;color:var(--g);background:color-mix(in srgb,var(--g) 8%,var(--card));border:1px solid var(--bd);border-radius:8px;font-size:20px;line-height:1}
-#app .m355-market-head .m360-area-content{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
-#app .m355-market-head .m360-area-content strong{display:block;font-size:13px;line-height:1.2;font-weight:750;overflow-wrap:anywhere}
-#app .m355-market-head .m360-area-content small{display:block;font-size:12px;line-height:1.35;color:var(--mut);font-weight:500;white-space:normal}
-#app .m355-market-head .m355-page-header{padding-top:16px;gap:8px}
-#app .m355-market-head .m355-page-header strong{font-size:18px}
-#app .m355-market-head .m355-page-links{gap:8px;margin-top:12px}
-#app .m355-market-head .m355-page-links button{min-height:40px;padding:8px 16px;border-radius:8px}
-#app .m355-market-head .m355-page-picker select{font-size:14px;border-radius:8px;min-height:46px;background:var(--bg);color:var(--tx)}
-#app .m355-market-head :is(button,select):focus-visible,html:root body #mdr2 :is(button,summary,input):focus-visible{outline:3px solid var(--ac);outline-offset:2px}
-@media(hover:hover){#app .m355-market-head .m360-area-grid .m360-area:hover{border-color:var(--ac)}html:root body #mdr2 .pro-market-subgroup:hover{border-color:var(--ac)}}
-@media(max-width:880px){#app .m355-market-head .m360-area-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+html:root body #mdr2 :is(button,summary,input):focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+@media(hover:hover){html:root body #mdr2 .pro-market-subgroup:hover{border-color:var(--ac)}}
 @media(max-width:680px){
  html:root body #mdr2 .pn{width:min(96vw,420px);padding:16px 16px max(16px,env(safe-area-inset-bottom));border-radius:8px}
  html:root body #mdr2 .pro-market-subgroups{margin-left:24px}
- #app .m355-market-head{padding:12px!important;margin:4px 0 16px!important;border-radius:8px}
- #app .m355-market-head .m355-market-title{flex-wrap:wrap;gap:8px;margin:8px 0 12px}
- #app .m355-market-head .m355-market-title h1{font-size:24px}
- #app .m355-market-head .m355-market-title p{font-size:12px}
- #app .m355-market-head .m360-area-grid{gap:8px;margin-bottom:12px}
- #app .m355-market-head .m360-area-grid .m360-area{min-height:72px;padding:8px 8px;gap:8px}
- #app .m355-market-head .m360-area-symbol{width:30px;height:30px;flex-basis:30px;font-size:16px}
- #app .m355-market-head .m360-area-content strong{font-size:13px}
- #app .m355-market-head .m360-area-content small{font-size:12px}
- #app .m355-market-head .m355-page-header{padding-top:12px}
- #app .m355-market-head .m355-page-header strong{font-size:15px}
- #app .m355-market-head .m355-page-picker{max-width:58%}
 }
-@media(max-width:360px){#app .m355-market-head .m360-area-grid .m360-area{gap:4px;padding:8px 8px}#app .m355-market-head .m360-area-symbol{display:none}html:root body #mdr2 .pro-market-subgroups{margin-left:12px}}
-@media(prefers-reduced-motion:reduce){#app .m355-market-head .m360-area-grid .m360-area,html:root body #mdr2 .pro-market-subgroup>summary:after{transition:none}}
+@media(max-width:360px){html:root body #mdr2 .pro-market-subgroups{margin-left:12px}}
+@media(prefers-reduced-motion:reduce){html:root body #mdr2 .pro-market-subgroup>summary:after{transition:none}}
 
 
 /* v361 · acabamento visual transversal, sem alterar regras, dados ou rotas */
@@ -2306,11 +2276,6 @@ html body #app#app .v4-oplist summary>em{white-space:nowrap!important;font-varia
 html body #app#app .v4-turno{margin:0 0 8px;padding:10px 12px;background:var(--dt-s1);border-left:3px solid #EF4444;border-radius:4px;color:#E8E6E1;font-size:14px}
 html body #app#app .v4-turno b{color:#EF4444}
 html body #app#app .v4-turno span{font-variant-numeric:tabular-nums}
-/* v595 — Operações: barra de risco consumido (4px) sob o limite */
-html body #app#app .v595-riscobar{display:block;height:4px;margin-top:6px;background:var(--dt-line);border-radius:2px;overflow:hidden}
-html body #app#app .v595-riscobar em{display:block;height:100%;background:#10B981;border-radius:2px}
-html body #app#app .v595-riscobar.medio em{background:#D4A017}
-html body #app#app .v595-riscobar.alto em{background:#EF4444}
 
 /* v596 — Estudos: 4 sub-abas, atalhos por aba, Hoje, cards de aula verticais, capas e heatmap */
 html body #app#app .dt401-category-shell.v596-shell{display:block!important;grid-template-columns:none!important}
@@ -3277,10 +3242,6 @@ html:root[data-v427-tema="claro"] body .m624-kbtn{background:#FBFAF6!important;c
 html:root[data-v427-tema="claro"] body #app h1,
 html:root[data-v427-tema="claro"] body #app h2,
 html:root[data-v427-tema="claro"] body #app h3{color:#1A1B1E}
-html:root[data-v427-tema="claro"] body #app .v4-tabs button{color:#4F5A55!important;background:transparent!important}
-html:root[data-v427-tema="claro"] body #app .v4-tabs button.on,
-html:root[data-v427-tema="claro"] body #app .v4-tabs button[aria-current],
-html:root[data-v427-tema="claro"] body #app .v4-tabs button[aria-selected="true"]{color:#8D6C33!important;background:rgba(212,160,23,.14)!important}
 html:root[data-v427-tema="claro"] body #app #v508-ontem,
 html:root[data-v427-tema="claro"] body #app #v508-ontem *:not(button){color:#7A2E24!important}
 html:root[data-v427-tema="claro"] body #app #v508-ontem{background:rgba(239,68,68,.08)!important}
@@ -3665,9 +3626,7 @@ html:root body #imgov#imgov{background:rgba(8,9,13,.96)!important;color:#F4F3F1!
 html:root body #imgov#imgov .imgov-voltar{background:#1E232E!important;color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;border:1px solid rgba(255,255,255,.28)!important;opacity:1!important;visibility:visible!important}
 html:root body #imgov#imgov [data-img="s"]{background:#2A2F3B!important;color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important}
 html:root body #imgov#imgov>div:last-child{color:#E9E7E4!important;-webkit-text-fill-color:#E9E7E4!important}
-/* v846 — Análises: aba e mercado selecionados visíveis */
-html:root body #app #an-root.an830 .an830-seg button{background:transparent!important;color:var(--ui-label,#64748B)!important;border:0!important}
-html:root body #app #an-root.an830 .an830-seg button.selected{background:var(--ui-sub,#181C28)!important;color:var(--ui-num,#FFFFFF)!important;box-shadow:inset 0 -2px 0 #F59E0B!important}
+/* v846: abas .an830-seg consolidadas no bloco canônico v1358 */
 /* v852 — Fatos que importam: ligação por hipótese em tom secundário */
 html:root body #app .i833-lig li.i852-hip span{color:var(--ui-label,#94A3B8);font-style:italic}
 
@@ -3978,23 +3937,13 @@ html:not([data-v427-tema="claro"]) body #app #an-root .an-command-line .btn {
 html:not([data-v427-tema="claro"]) body #app #an-root .an-command-line .btn:hover:not(:disabled) {
   background: #D8BA84 !important;
 }
-html body #app #an-root .an-subs button.selected,
-html body #app #an-root .an-subs button[aria-selected="true"],
-html body #app #an-root.an830 .an830-seg button.selected {
-  background: var(--accent-soft) !important;
-  color: var(--accent) !important;
-  border-bottom: 2px solid var(--accent) !important;
-  box-shadow: inset 0 -2px 0 var(--accent) !important;
-  font-weight: 700 !important;
-}
-
 /* Panorama cards (DOGE / cripto): espaçamento consistente */
 html:root body #app .m405-quote,
 html:root body #app .m606-t {
   gap: 6px;
 }
 
-/* Tema Claro: corrigir botões marrom-escuro com texto preto, amarelo claro sobre branco, sub-aba Mercado e bordas #000 */
+/* Tema Claro: corrigir botões marrom-escuro com texto preto, amarelo claro sobre branco e bordas #000 (abas movidas p/ v1358) */
 html[data-v427-tema="claro"] body #app :is(.btn, button.pri, button[data-a="calc"], button[data-a="aprender"], .cl568-on) {
   border-color: rgba(154, 116, 50, 0.45) !important;
 }
@@ -4010,21 +3959,6 @@ html[data-v427-tema="claro"] body #app :is(.btn.s, .btn.ghost, button.cl568-on) 
   color: #5C4314 !important;
   -webkit-text-fill-color: #5C4314 !important;
   border: 1px solid rgba(154, 116, 50, 0.5) !important;
-}
-html[data-v427-tema="claro"] body #app .cqtabs button.on {
-  background: #1A1916 !important;
-  color: #FAF8F3 !important;
-  -webkit-text-fill-color: #FAF8F3 !important;
-  border-color: #1A1916 !important;
-  font-weight: 700 !important;
-}
-html[data-v427-tema="claro"] body #app nav.m403-primary-tabs button.on,
-html[data-v427-tema="claro"] body #app nav.m403-primary-tabs button[aria-current="page"] {
-  background: #F4ECDC !important;
-  color: #5C4314 !important;
-  -webkit-text-fill-color: #5C4314 !important;
-  border-bottom: 2px solid #9A7432 !important;
-  font-weight: 700 !important;
 }
 html[data-v427-tema="claro"] body #app :is(.card, .an-section, .scr-panel, .dt393-card, hr, .m623-sec, .m606-card) {
   border-color: rgba(24, 22, 18, 0.14) !important;
@@ -4263,37 +4197,23 @@ html:root body:not([data-v4route=term]) #dt393-global-head .dt393-topactions{ord
  html:root body:not([data-v4route=term]).dt393-active #dt393-global-head .dt949-av{margin-left:0!important}
 }
 
-/* v961: Mercado Mobile Pro — somente celular (<=768px), PC permanece intacto */
+/* v961: Mercado Mobile Pro — somente celular (<=768px), PC permanece intacto (abas movidas p/ bloco canônico v1358) */
 @media(max-width:768px){
- html:root body.mkt549 #app .m403-primary-tabs{
-  gap:14px!important;padding:2px 4px 0!important;margin-bottom:10px!important;
-  overflow-x:auto!important;-webkit-overflow-scrolling:touch;scrollbar-width:none;
-  border-bottom:1px solid rgba(255,255,255,.08)!important
- }
- html:root body.mkt549 #app .m403-primary-tabs::-webkit-scrollbar{display:none}
- html:root body.mkt549 #app .m403-primary-tabs button{
-  font-size:13px!important;font-weight:600!important;padding:8px 2px 9px!important;
-  white-space:nowrap!important;flex:0 0 auto!important;min-height:36px!important
- }
  /* Categorias de Cotações (Favoritos, Futuros, Índices, Ações BR...) em pílulas compactas */
- html:root body.mkt549 #app .market-categories,
- html:root body.mkt549 #app .cqtabs{
+ html:root body.mkt549 #app .market-categories{
   display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;
   gap:6px!important;padding:2px 0 8px!important;margin:0 0 8px!important;
   scrollbar-width:none;-webkit-overflow-scrolling:touch
  }
- html:root body.mkt549 #app .market-categories::-webkit-scrollbar,
- html:root body.mkt549 #app .cqtabs::-webkit-scrollbar{display:none}
- html:root body.mkt549 #app .market-categories button,
- html:root body.mkt549 #app .cqtabs button{
+ html:root body.mkt549 #app .market-categories::-webkit-scrollbar{display:none}
+ html:root body.mkt549 #app .market-categories button{
   height:32px!important;min-height:32px!important;padding:0 12px!important;
   font-size:12.5px!important;font-weight:600!important;border-radius:999px!important;
   white-space:nowrap!important;flex:0 0 auto!important;
   border:1px solid rgba(255,255,255,.08)!important;background:rgba(255,255,255,.03)!important;
   color:var(--t2,#9aa4b2)!important
  }
- html:root body.mkt549 #app .market-categories button.on,
- html:root body.mkt549 #app .cqtabs button.on{
+ html:root body.mkt549 #app .market-categories button.on{
   background:rgba(201,166,107,.16)!important;border-color:rgba(201,166,107,.55)!important;
   color:#f3d59b!important;font-weight:700!important
  }

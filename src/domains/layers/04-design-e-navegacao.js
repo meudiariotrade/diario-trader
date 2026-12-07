@@ -2136,7 +2136,7 @@ html[data-v508-semmesa] [data-dt414-go="mesa"]{display:none!important}
       ));
     let C = 0;
     const Y = setInterval(() => {
-      (C++, X(), P(), O(), C > 20 && clearInterval(Y));
+      (C++, X(), P(), O(), (C > 20 || l.render0?.__v508) && clearInterval(Y));
     }, 700);
     (setInterval(() => {
       i.hidden || k();
@@ -3249,7 +3249,7 @@ ${(e.c || []).map((a) => "- " + a[0] + " Resposta: " + a[1]).join(`
     }
     let ye = 0;
     const Te = setInterval(() => {
-      (ye++, Me(), Z(), ye > 20 && clearInterval(Te));
+      (ye++, Me(), Z(), (ye > 20 || m.render0?.__v512) && clearInterval(Te));
     }, 700);
     (n.addEventListener("click", () => setTimeout(Z, 120)),
       setTimeout(() => {
@@ -3647,7 +3647,7 @@ try {
     }
     let k = 0;
     const z = setInterval(() => {
-      (k++, q(), w(), k > 20 && clearInterval(z));
+      (k++, q(), w(), (k > 20 || d.render0?.__v514) && clearInterval(z));
     }, 700);
     (u.addEventListener("click", () => setTimeout(w, 160)),
       setTimeout(() => {

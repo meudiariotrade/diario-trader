@@ -4578,7 +4578,7 @@ try {
       try {
         y();
       } catch {}
-      $ > 10 && clearInterval(D);
+      ($ > 10 || l.render0?.__v423) && clearInterval(D);
     }, 700);
     (setInterval(() => {
       if (!i.hidden)
@@ -4850,7 +4850,7 @@ try {
     w();
     let A = 0;
     const F = setInterval(() => {
-      (A++, w(), A > 12 && clearInterval(F));
+      (A++, w(), (A > 12 || i.render0?.__v427) && clearInterval(F));
     }, 700);
     (setInterval(() => {
       if (!a.hidden)
@@ -5264,7 +5264,7 @@ try {
       try {
         A();
       } catch {}
-      L > 15 && clearInterval(W);
+      (L > 15 || i.render0?.__v428) && clearInterval(W);
     }, 700);
     (setInterval(() => {
       if (!r.hidden)
@@ -6049,7 +6049,7 @@ try {
       try {
         H();
       } catch {}
-      et > 15 && clearInterval(St);
+      (et > 15 || A.render0?.__v429) && clearInterval(St);
     }, 800);
     (setInterval(() => {
       if (!m.hidden)
@@ -6326,7 +6326,7 @@ try {
       try {
         R();
       } catch {}
-      j > 20 && clearInterval(P);
+      (j > 20 || l.render0?.__v430) && clearInterval(P);
     }, 700);
     (setInterval(() => {
       if (!s.hidden) {
@@ -6597,7 +6597,7 @@ try {
     }
     let p = 0;
     const T = setInterval(() => {
-      (p++, C(), u(), p > 20 && clearInterval(T));
+      (p++, C(), u(), (p > 20 || c.render0?.__v430t) && clearInterval(T));
     }, 600);
     (setInterval(() => {
       a.hidden || u();
@@ -6969,7 +6969,7 @@ try {
     }
     let E = 0;
     const F = setInterval(() => {
-      (E++, m(), E > 20 && clearInterval(F));
+      (E++, y(() => tab, "") === "term" && m(), (E > 20 || (E >= 2 && y(() => tab, "") !== "term")) && clearInterval(F));
     }, 700);
     (setInterval(() => {
       !n.hidden && y(() => tab, "") === "term" && m();
@@ -7779,7 +7779,7 @@ try {
       try {
         u();
       } catch {}
-      L > 20 && clearInterval(q);
+      (L > 20 || l.render0?.__v434) && clearInterval(q);
     }, 800);
     (setInterval(() => {
       if (!d.hidden)
@@ -7856,7 +7856,7 @@ try {
     }
     let s = 0;
     const u = setInterval(() => {
-      (s++, l(), s > 20 && clearInterval(u));
+      (s++, l(), (s > 20 || n.render0?.__v504) && clearInterval(u));
     }, 700);
     n.DIARIO_V504 = { abre: a };
   })(window);
@@ -8529,7 +8529,7 @@ html body #app .card.g2:has(> textarea.v505-rt):not(#v505a):not(#v505b){grid-tem
     }
     let W = 0;
     const re = setInterval(() => {
-      (W++, ae(), V(), W > 20 && clearInterval(re));
+      (W++, ae(), V(), (W > 20 || f.render0?.__v505) && clearInterval(re));
     }, 700);
     (setInterval(() => {
       if (!i.hidden)
