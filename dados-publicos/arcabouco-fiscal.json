@@ -1,7 +1,91 @@
 {
-  "versao": "v1382",
-  "gerado_em": "2026-12-07T22:54:42.466Z",
+  "versao": "v1383",
+  "gerado_em": "2026-12-07T23:11:13.172Z",
   "fonte": "Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE e Ministério da Fazenda (07/12/2026)",
+  "termometro_fiscal": {
+    "score": 79,
+    "faixa": "Crítico",
+    "cor": "#DC2626",
+    "escala": "0 (Saudável) a 100 (Crítico)",
+    "metodologia": "Média ponderada determinística de 5 pilares oficiais (20% cada): Resultado Primário, Trajetória da Dívida, Crescimento das Despesas, Juros Reais/Custo da Dívida e Cumprimento das Metas. Zero opinião subjetiva.",
+    "componentes": [
+      {
+        "id": "primario",
+        "nome": "Resultado primário",
+        "peso": 20,
+        "score": 76,
+        "dado": "Focus 2026: -0,50% PIB",
+        "fonte": "Focus 2026-12-04"
+      },
+      {
+        "id": "divida",
+        "nome": "Trajetória da dívida",
+        "peso": 20,
+        "score": 81,
+        "dado": "83,0% → 91,5% (2028)",
+        "fonte": "BCB SGS 13762 + Focus"
+      },
+      {
+        "id": "despesas",
+        "nome": "Crescimento das despesas",
+        "peso": 20,
+        "score": 73,
+        "dado": "Sujeita LC 200: +3,39% · MM4: +4,43%",
+        "fonte": "RTN Out/2026"
+      },
+      {
+        "id": "juros",
+        "nome": "Juros reais e custo da dívida",
+        "peso": 20,
+        "score": 72,
+        "dado": "Juro real 8,72% · Juros 12m: R$ 1131 bi",
+        "fonte": "BCB + RTN 1.1-A"
+      },
+      {
+        "id": "metas",
+        "nome": "Cumprimento das metas fiscais",
+        "peso": 20,
+        "score": 92,
+        "dado": "0/4 parâmetros dentro da banda",
+        "fonte": "LC 200/2023 + CMN"
+      }
+    ]
+  },
+  "impacto_mercado": {
+    "dolar_ptax": 5.69,
+    "dolar_data": "04/12/2026",
+    "selic_meta": 13.75,
+    "juro_real_expost": 8.72,
+    "juros_nominais_12m_bi": -1131,
+    "resultado_nominal_12m_bi": -1181.6,
+    "leitura": "Dívida em alta + primário negativo elevam o prêmio na curva DI longa, mantêm o juro real restritivo e pressionam dólar e múltiplos do Ibovespa."
+  },
+  "cenarios_futuros": [
+    {
+      "nome": "Otimista",
+      "gatilho": "Aprovação PEC 2027 (gatilho <1,8% + cortes 30%)",
+      "divida_2028": "86,5% PIB",
+      "primario_2027": "0,30%",
+      "ipca_2027": "4,22%",
+      "mercado": "Fechamento da curva DI, alívio no dólar e re-rating na B3"
+    },
+    {
+      "nome": "Base (Focus)",
+      "gatilho": "Consenso atual do Boletim Focus BCB",
+      "divida_2028": "91,5% PIB",
+      "primario_2027": "-0,40%",
+      "ipca_2027": "5,32%",
+      "mercado": "Juro real alto (~8,7%), dólar volátil e bolsa seletiva"
+    },
+    {
+      "nome": "Estressado",
+      "gatilho": "Rejeição do ajuste / desancoragem fiscal",
+      "divida_2028": ">96,0% PIB",
+      "primario_2027": "-1,00%",
+      "ipca_2027": "6,52%",
+      "mercado": "Abertura forte dos DIs longos, dólar pressionado e compressão de múltiplos"
+    }
+  ],
   "metas": {
     "norma": "LC 200/2023 (Arcabouço Fiscal vigente)",
     "despesa_teto_arcabouco": 2.5,
@@ -76,6 +160,20 @@
       "data": "01/10/2026",
       "periodo": "Out/2026",
       "fonte": "IBGE / BCB · SGS 13522"
+    },
+    "selic_meta": {
+      "valor": 13.75,
+      "data": "09/12/2026",
+      "fonte": "BCB · SGS 432"
+    },
+    "dolar_ptax": {
+      "valor": 5.69,
+      "data": "04/12/2026",
+      "fonte": "BCB · PTAX"
+    },
+    "juro_real_expost": {
+      "valor": 8.72,
+      "fonte": "Fisher (Selic Meta / IPCA 12m)"
     }
   },
   "rtn": {
@@ -359,7 +457,9 @@
       }
     ],
     "receita_liquida_ytd_real": 6.37,
-    "primario_12m_bi": -35.6
+    "primario_12m_bi": -35.6,
+    "juros_nominais_12m_bi": -1131,
+    "resultado_nominal_12m_bi": -1181.6
   },
   "focus": {
     "data_focus": "2026-12-04",

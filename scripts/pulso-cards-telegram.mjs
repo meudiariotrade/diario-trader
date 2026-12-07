@@ -584,6 +584,10 @@ function htmlCardArcaboucoFiscal(dados) {
     </tr>`;
   }).join('');
 
+  const term = dados?.termometro_fiscal || null;
+  const imp = dados?.impacto_mercado || null;
+  const cens = Array.isArray(dados?.cenarios_futuros) ? dados.cenarios_futuros : [];
+
   const medsHtml = (prop?.medidas || []).slice(0, 4).map((m) => `
     <div class="mcard">
       <b>${esc(m.nome)}</b>
@@ -591,54 +595,105 @@ function htmlCardArcaboucoFiscal(dados) {
       <span>${esc(m.status || 'PROPOSTA (PEC)')}</span>
     </div>`).join('');
 
+  const compHtml = (term?.componentes || []).map((c) => {
+    const col = c.score <= 25 ? '#16A34A' : c.score <= 50 ? '#D97706' : c.score <= 75 ? '#EA580C' : '#DC2626';
+    return `<div class="tcomp"><span class="tn">${esc(c.nome)} (${c.peso}%)</span><b style="color:${col}">${c.score}</b></div>`;
+  }).join('');
+
+  const censHtml = cens.slice(0, 3).map((c) => {
+    const cls = /Otimista/i.test(c.nome) ? 'ok' : /Estressado/i.test(c.nome) ? 'bad' : 'base';
+    return `<div class="ccard ${cls}">
+      <div class="ch"><b>${esc(c.nome)}</b><span>DBGG 2028: ${esc(c.divida_2028)}</span></div>
+      <div class="cm">Primário 27: <b>${esc(c.primario_2027)}</b> · IPCA 27: <b>${esc(c.ipca_2027)}</b></div>
+      <div class="cd">${esc(c.mercado)}</div>
+    </div>`;
+  }).join('');
+
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>
     *{box-sizing:border-box;margin:0;padding:0}
-    body{width:1200px;height:1120px;background:#FFFFFF;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#0F172A;padding:22px 40px;display:flex;flex-direction:column;gap:12px}
+    body{width:1200px;height:1360px;background:#FFFFFF;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#0F172A;padding:22px 40px;display:flex;flex-direction:column;gap:12px}
     .top{display:flex;justify-content:space-between;align-items:center}
     .badge{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;font-weight:800;font-size:12.5px;letter-spacing:.02em}
     .brand{text-align:right}.brand b{display:block;color:#92400E;font-size:13px;letter-spacing:.05em}.brand span{color:#64748B;font-size:11.5px;font-weight:600}
+    .therm{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+    .th-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+    .th-top .tl{font-size:11px;font-weight:800;color:#64748B;letter-spacing:.04em}
+    .th-top .tv{font-size:20px;font-weight:900}
+    .th-top .tm{font-size:11px;color:#475569;font-weight:600}
+    .tbar-w{position:relative;height:14px;border-radius:999px;display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}
+    .tbar-w i{display:block;height:12px;margin-top:1px}
+    .tbar-w i:first-child{border-radius:999px 0 0 999px;background:#16A34A}
+    .tbar-w i:nth-child(2){background:#EAB308}
+    .tbar-w i:nth-child(3){background:#F97316}
+    .tbar-w i:nth-child(4){border-radius:0 999px 999px 0;background:#DC2626}
+    .tpin{position:absolute;top:-3px;width:20px;height:20px;border-radius:50%;background:#0F172A;border:3px solid #FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.35);transform:translateX(-50%)}
+    .tscale{display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:#64748B}
+    .tcomps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:2px}
+    .tcomp{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;padding:6px 9px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+    .tcomp .tn{font-size:10.5px;color:#475569;font-weight:700;line-height:1.2}
+    .tcomp b{font-family:ui-monospace,monospace;font-size:13px;font-weight:900}
     .kpis{display:grid;grid-template-columns:repeat(4,1fr);background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;overflow:hidden}
-    .kpi{padding:12px 16px;border-right:1px solid #E2E8F0}.kpi:last-child{border-right:none}
+    .kpi{padding:11px 16px;border-right:1px solid #E2E8F0}.kpi:last-child{border-right:none}
     .kpi .l{font-size:10.5px;font-weight:700;color:#64748B;letter-spacing:.03em;text-transform:uppercase}
-    .kpi .v{font-size:25px;font-weight:800;margin:4px 0 2px}.kpi .s{font-size:11px;color:#475569;font-weight:600}
+    .kpi .v{font-size:24px;font-weight:800;margin:3px 0 2px}.kpi .s{font-size:11px;color:#475569;font-weight:600}
     .red{color:#B91C1C}.grn{color:#15803D}.org{color:#C2410C}.amb{color:#B45309}
-    .sec-t{font-size:16.5px;font-weight:800;color:#0F172A}
-    .leg{display:flex;gap:16px;font-size:11.5px;color:#475569;font-weight:600;align-items:center;margin-top:4px;margin-bottom:2px;flex-wrap:wrap}
+    .sec-t{font-size:16px;font-weight:800;color:#0F172A}
+    .leg{display:flex;gap:16px;font-size:11.5px;color:#475569;font-weight:600;align-items:center;margin-top:3px;margin-bottom:2px;flex-wrap:wrap}
     .leg i{display:inline-block;vertical-align:middle;margin-right:5px}
     .lb{width:11px;height:11px;border-radius:2px}.ll{width:16px;height:3px;border-radius:2px}.ld{width:16px;height:0;border-top:2px dashed #DC2626}.lp{width:16px;height:0;border-top:2px dotted #D97706}
     table{width:100%;border-collapse:collapse;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0}
-    thead th{background:#0F172A;color:#E2E8F0;font-size:11.5px;font-weight:800;text-align:left;padding:9px 12px;letter-spacing:.03em}
+    thead th{background:#0F172A;color:#E2E8F0;font-size:11px;font-weight:800;text-align:left;padding:8px 12px;letter-spacing:.03em}
     thead th:last-child{text-align:center}
-    tbody td{padding:8px 12px;border-bottom:1px solid #E2E8F0;font-size:12.5px;vertical-align:middle}
+    tbody td{padding:7px 12px;border-bottom:1px solid #E2E8F0;font-size:12px;vertical-align:middle}
     tbody tr:nth-child(even){background:#F8FAFC}
     td.ind{font-weight:700;color:#0F172A}
-    td.ind .cat{display:block;font-size:10px;font-weight:700;color:#64748B;letter-spacing:.04em;margin-top:2px}
+    td.ind .cat{display:block;font-size:9.5px;font-weight:700;color:#64748B;letter-spacing:.04em;margin-top:1px}
     td.prom{color:#475569;font-weight:600}
-    td.real{font-family:ui-monospace,monospace;font-weight:800;color:#0F172A;font-size:12px}
-    td.desv{font-family:ui-monospace,monospace;font-weight:800;font-size:12px}
+    td.real{font-family:ui-monospace,monospace;font-weight:800;color:#0F172A;font-size:11.5px}
+    td.desv{font-family:ui-monospace,monospace;font-weight:800;font-size:11.5px}
     td.desv.bad{color:#B91C1C} td.desv.warn{color:#B45309} td.desv.ok{color:#15803D}
     td.st{text-align:center}
-    .pill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.02em;white-space:nowrap}
+    .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.02em;white-space:nowrap}
     .pill.bad{background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5}
     .pill.warn{background:#FEF3C7;color:#92400E;border:1px solid #FCD34D}
     .pill.ok{background:#DCFCE7;color:#166534;border:1px solid #86EFAC}
-    .prop{background:#FFFBEB;border:1.5px solid #FCD34D;border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+    .prop{background:#FFFBEB;border:1.5px solid #FCD34D;border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:7px}
     .prop-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
-    .prop-h b{font-size:13.5px;color:#92400E;letter-spacing:.02em}
-    .prop-tag{padding:3px 10px;border-radius:999px;background:#FEF3C7;border:1px solid #D97706;color:#92400E;font-size:10.5px;font-weight:800}
-    .prop-sub{font-size:11.5px;color:#78350F;font-weight:600}
-    .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-    .mcard{background:#FFFFFF;border:1px solid #FDE68A;border-radius:8px;padding:9px 11px;display:flex;flex-direction:column;gap:4px}
-    .mcard b{font-size:11.5px;color:#0F172A;line-height:1.25}
-    .mcard p{font-size:10.5px;color:#64748B;line-height:1.3}
-    .mcard span{margin-top:auto;font-size:10px;font-weight:800;color:#B45309;letter-spacing:.03em}
-    .prop-bar{background:#FEF3C7;border-radius:8px;padding:8px 12px;font-size:11.5px;font-weight:700;color:#78350F;display:flex;justify-content:space-between}
-    .foot{margin-top:auto;font-size:11px;color:#64748B;display:flex;justify-content:space-between}
+    .prop-h b{font-size:13px;color:#92400E;letter-spacing:.02em}
+    .prop-tag{padding:3px 10px;border-radius:999px;background:#FEF3C7;border:1px solid #D97706;color:#92400E;font-size:10px;font-weight:800}
+    .prop-sub{font-size:11px;color:#78350F;font-weight:600}
+    .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .mcard{background:#FFFFFF;border:1px solid #FDE68A;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+    .mcard b{font-size:11px;color:#0F172A;line-height:1.25}
+    .mcard p{font-size:10px;color:#64748B;line-height:1.25}
+    .mcard span{margin-top:auto;font-size:9.5px;font-weight:800;color:#B45309;letter-spacing:.03em}
+    .prop-bar{background:#FEF3C7;border-radius:8px;padding:7px 12px;font-size:11px;font-weight:700;color:#78350F;display:flex;justify-content:space-between}
+    .mkt{background:#F8FAFC;border:1px solid #CBD5E1;border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+    .mkt-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+    .mkt-top b{font-size:12.5px;color:#0F172A;letter-spacing:.02em}
+    .mkt-pills{display:flex;gap:8px;font-size:11px;font-family:ui-monospace,monospace;font-weight:800;color:#1E293B}
+    .mkt-pills span{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:6px;padding:3px 8px}
+    .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .ccard{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+    .ccard.ok{border-left:3px solid #16A34A}.ccard.base{border-left:3px solid #2563EB}.ccard.bad{border-left:3px solid #DC2626}
+    .ccard .ch{display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#0F172A}
+    .ccard .cm{font-size:11px;color:#334155}
+    .ccard .cd{font-size:10.5px;color:#64748B;line-height:1.25}
+    .foot{margin-top:auto;font-size:10.5px;color:#64748B;display:flex;justify-content:space-between}
   </style></head><body>
     <div class="top">
-      <span class="badge">🇧🇷 MONITOR DO ARCABOUÇO FISCAL · PROMESSA · REALIDADE · EXPECTATIVA</span>
+      <span class="badge">🇧🇷 MONITOR DO ARCABOUÇO FISCAL · SUSTENTABILIDADE &amp; IMPACTO NO MERCADO</span>
       <div class="brand"><b>${esc(MARCA)}</b><span>RTN ${esc(rtn.rtn_label || '—')} · BCB ${esc(divObsPer)}${dtFocus ? ` · Focus ${esc(dtFocus)}` : ''}</span></div>
     </div>
+    ${term ? `<div class="therm">
+      <div class="th-top">
+        <div><span class="tl">TERMÔMETRO FISCAL (5 PILARES · 20% CADA · ZERO OPINIÃO SUBJETIVA)</span> <b class="tv" style="color:${term.cor};margin-left:8px">${term.score}/100 · ${esc(term.faixa)}</b></div>
+        <span class="tm">0 = Saudável · 100 = Crítico</span>
+      </div>
+      <div class="tbar-w"><i></i><i></i><i></i><i></i><span class="tpin" style="left:${Math.max(2, Math.min(98, term.score))}%"></span></div>
+      <div class="tscale"><span>Saudável (0–25)</span><span>Atenção (26–50)</span><span>Em deterioração (51–75)</span><span>Crítico (76–100)</span></div>
+      <div class="tcomps">${compHtml}</div>
+    </div>` : ''}
     <div class="kpis">
       <div class="kpi"><div class="l">SUJEITA LC 200 (${ult.parcial ? `${ult.meses}M PARCIAL` : esc(anoAtual)})</div><div class="v ${(sujVal ?? ult.cresc_real ?? 0) > teto ? 'red' : 'grn'}">${esc(fmtPct(sujVal ?? ult.cresc_real))}</div><div class="s">Total: ${esc(fmtPct(ult.cresc_real))} · Teto LC 200: +${teto.toFixed(1).replace('.', ',')}%</div></div>
       <div class="kpi"><div class="l">MÉDIA 4 ANOS COMPLETOS</div><div class="v ${(mm4Val ?? 0) > 3.5 ? 'amb' : ''}">${esc(fmtPct(mm4Val))}</div><div class="s">Total ${esc(mm4Jan)} · exclui ${esc(anoAtual)} parcial</div></div>
@@ -665,7 +720,7 @@ function htmlCardArcaboucoFiscal(dados) {
       </svg>
     </div>
     <div>
-      <div class="sec-t" style="font-size:14.5px;margin-bottom:6px;letter-spacing:.02em">PLACAR FISCAL · LC 200/2023 VIGENTE (REALIDADE · PROMESSA · EXPECTATIVA)</div>
+      <div class="sec-t" style="font-size:14px;margin-bottom:5px;letter-spacing:.02em">PLACAR FISCAL · LC 200/2023 VIGENTE (REALIDADE · PROMESSA · EXPECTATIVA)</div>
       <table>
         <thead><tr><th>INDICADOR / CATEGORIA</th><th>PROMESSA / REGRA</th><th>REALIDADE / EXPECT.</th><th>DESVIO</th><th>STATUS</th></tr></thead>
         <tbody>${rowsHtml}</tbody>
@@ -680,6 +735,18 @@ function htmlCardArcaboucoFiscal(dados) {
         <span>Economia realizada: R$ ${esc(prop?.economia_realizada_bi ?? 0)} (aguarda PEC)</span>
         <span>Fonte: Ministério da Fazenda (07/12/2026)</span>
       </div>
+    </div>
+    <div class="mkt">
+      <div class="mkt-top">
+        <b>IMPACTO NO MERCADO FINANCEIRO &amp; CENÁRIOS FUTUROS</b>
+        <div class="mkt-pills">
+          ${imp?.dolar_ptax != null ? `<span>Dólar PTAX: R$ ${imp.dolar_ptax.toFixed(2).replace('.', ',')}</span>` : ''}
+          ${imp?.selic_meta != null ? `<span>Selic: ${imp.selic_meta.toFixed(2).replace('.', ',')}%</span>` : ''}
+          ${imp?.juro_real_expost != null ? `<span>Juro Real: ${imp.juro_real_expost.toFixed(2).replace('.', ',')}%</span>` : ''}
+          ${imp?.juros_nominais_12m_bi != null ? `<span>Juros 12m: R$ ${Math.abs(imp.juros_nominais_12m_bi).toFixed(0)} bi</span>` : ''}
+        </div>
+      </div>
+      <div class="cgrid">${censHtml}</div>
     </div>
     <div class="foot"><span>*2026 parcial (Jan–Out vs. Jan–Out/25). Fontes: Tesouro Nacional (RTN IPCA), BCB (SGS + Focus), IBGE e Min. Fazenda (07/12/2026)</span><span>Zero Supabase · ${esc(MARCA)}</span></div>
   </body></html>`;
@@ -746,10 +813,12 @@ async function main() {
       const ult = serie[serie.length - 1] || {};
       const mm4 = dados?.rtn?.mm4_completos_total;
       const mm4Jan = dados?.rtn?.mm4_janela_completa || '2022–2025';
+      const term = dados?.termometro_fiscal;
+      const termStr = term ? `🌡️ Termômetro Fiscal: <b>${term.score}/100 (${esc(term.faixa)})</b>\n` : '';
       const linhas = (dados.placar || []).slice(0, 4).map((p) => `• [${esc(p.categoria || '')}] ${esc(p.indicador)}: <b>${esc(p.realizado)}</b> → <b>${esc(p.status)}</b>`).join('\n');
-      const png = await renderHtmlToPng(htmlCardArcaboucoFiscal(dados), 1200, 1120);
+      const png = await renderHtmlToPng(htmlCardArcaboucoFiscal(dados), 1200, 1360);
       const alertaTag = args.novo_rtn === '1' ? '🚨 <b>NOVO RESULTADO DO TESOURO (RTN)</b>\n' : '';
-      await salvarOuEnviar(png, `${alertaTag}🏛️ <b>Monitor do Arcabouço Fiscal · Promessa · Realidade · Expectativa</b>\nDespesa Sujeita LC 200 (${ult.meses || 10}m): <b>${esc(fmtPct(ult.sujeita_cresc_real))}</b> (teto +2,5%) · Total: <b>${esc(fmtPct(ult.cresc_real))}</b> · MM4 (${esc(mm4Jan)}): <b>${esc(fmtPct(mm4))}</b>\n${linhas}\n📌 <i>Proposta 2027 (PEC 07/12/2026): gatilho &lt;1,8% + cortes 30% · R$ 160 bi estimados (R$ 0 realizado)</i>\n<i>Fontes: Tesouro Nacional (RTN ${esc(dados?.rtn?.rtn_label || '')}), BCB (SGS + Focus), IBGE e Min. Fazenda</i>`, 'monitor-arcabouco-fiscal.png');
+      await salvarOuEnviar(png, `${alertaTag}🏛️ <b>Monitor do Arcabouço Fiscal · Sustentabilidade &amp; Mercado</b>\n${termStr}Despesa Sujeita LC 200 (${ult.meses || 10}m): <b>${esc(fmtPct(ult.sujeita_cresc_real))}</b> (teto +2,5%) · Total: <b>${esc(fmtPct(ult.cresc_real))}</b> · MM4 (${esc(mm4Jan)}): <b>${esc(fmtPct(mm4))}</b>\n${linhas}\n📌 <i>Proposta 2027 (PEC 07/12/2026): gatilho &lt;1,8% + cortes 30% · R$ 160 bi estimados (R$ 0 realizado)</i>\n<i>Fontes: Tesouro Nacional (RTN ${esc(dados?.rtn?.rtn_label || '')}), BCB (SGS + Focus), IBGE e Min. Fazenda</i>`, 'monitor-arcabouco-fiscal.png');
     } else if (t === 'sazonal_br' || t === 'sazonal_us' || t === 'evento_famoso') {
       const ev = t === 'evento_famoso'
         ? (EVENTOS_FAMOSOS[args.evento] || escolherEventoDoDia(agora))

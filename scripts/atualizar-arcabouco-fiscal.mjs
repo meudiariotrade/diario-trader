@@ -271,6 +271,8 @@ async function coletarRTN() {
     total: null,
     recLiq: null,
     prim: null,
+    jurosNom: null,  // 9. JUROS NOMINAIS
+    resNom: null,    // 10. RESULTADO NOMINAL DO GOVERNO CENTRAL
     credExtra: null, // 4.3.07 Créditos Extraordinários (Art. 3º § 2º II LC 200/2023)
     fundeb: null,    // 4.3.10 FUNDEB (Art. 3º § 2º III LC 200/2023)
     fcdf: null,      // 4.3.11 Fundo Constitucional DF (Art. 3º § 2º I LC 200/2023)
@@ -293,6 +295,8 @@ async function coletarRTN() {
     if (!capturas.total && up.startsWith('4. DESPESA TOTAL')) capturas.total = cells;
     if (!capturas.recLiq && up.startsWith('3. RECEITA L')) capturas.recLiq = cells;
     if (!capturas.prim && up.startsWith('5. RESULTADO PRIM')) capturas.prim = cells;
+    if (!capturas.jurosNom && up.startsWith('9. JUROS NOMINAIS')) capturas.jurosNom = cells;
+    if (!capturas.resNom && up.startsWith('10. RESULTADO NOMINAL')) capturas.resNom = cells;
     if (!capturas.credExtra && up.startsWith('4.3.07')) capturas.credExtra = cells;
     if (!capturas.fundeb && up.startsWith('4.3.10')) capturas.fundeb = cells;
     if (!capturas.fcdf && up.startsWith('4.3.11')) capturas.fcdf = cells;
@@ -313,9 +317,19 @@ async function coletarRTN() {
     return byYr;
   };
 
+  const soma12mBi = (byYr) => {
+    const flat = [];
+    for (const ano of [...byYr.keys()].sort((a, b) => a - b)) {
+      for (const x of byYr.get(ano)) flat.push(x.val);
+    }
+    return flat.length >= 12 ? +(flat.slice(-12).reduce((s, x) => s + x, 0) / 1000).toFixed(1) : null;
+  };
+
   const totalByYr = agrupar(capturas.total);
   const recByYr = capturas.recLiq ? agrupar(capturas.recLiq) : new Map();
   const primByYr = capturas.prim ? agrupar(capturas.prim) : new Map();
+  const jurosNomByYr = capturas.jurosNom ? agrupar(capturas.jurosNom) : new Map();
+  const resNomByYr = capturas.resNom ? agrupar(capturas.resNom) : new Map();
   const exList = [capturas.credExtra, capturas.fundeb, capturas.fcdf, capturas.kandir, capturas.eleitoral].filter(Boolean).map(agrupar);
 
   /* Série separada: Despesa Primária Sujeita ao Limite (proxy LC 200/2023 Art. 3º § 2º na base caixa IPCA do RTN) */
@@ -370,14 +384,9 @@ async function coletarRTN() {
     if (prevSum > 0) receitaYtdReal = +(((curSum / prevSum) - 1) * 100).toFixed(2);
   }
 
-  /* Resultado Primário Acumulado 12 meses (R$ bilhões, valores constantes IPCA) */
-  const primMensal = [];
-  for (const ano of [...primByYr.keys()].sort((a, b) => a - b)) {
-    for (const x of primByYr.get(ano)) primMensal.push({ ano, mes: x.mes, val: x.val });
-  }
-  const prim12mBi = primMensal.length >= 12
-    ? +(primMensal.slice(-12).reduce((s, x) => s + x.val, 0) / 1000).toFixed(1)
-    : null;
+  const prim12mBi = soma12mBi(primByYr);
+  const jurosNom12mBi = soma12mBi(jurosNomByYr);
+  const resNom12mBi = soma12mBi(resNomByYr);
 
   return {
     rtn_ref: refIso,
@@ -399,6 +408,8 @@ async function coletarRTN() {
     despesa_real_anual: despesaRealAnual,
     receita_liquida_ytd_real: receitaYtdReal,
     primario_12m_bi: prim12mBi,
+    juros_nominais_12m_bi: jurosNom12mBi,
+    resultado_nominal_12m_bi: resNom12mBi,
   };
 }
 
@@ -421,16 +432,22 @@ async function bcbSgsUltimo(serie) {
 
 async function coletarRealidadeBCB() {
   const local = fs.existsSync(MACRO_FISCAL_LOCAL) ? JSON.parse(fs.readFileSync(MACRO_FISCAL_LOCAL, 'utf8')) : null;
-  const [divSgs, ipcaSgs] = await Promise.all([bcbSgsUltimo(13762), bcbSgsUltimo(13522)]);
+  const [divSgs, ipcaSgs, selicSgs] = await Promise.all([bcbSgsUltimo(13762), bcbSgsUltimo(13522), bcbSgsUltimo(432)]);
   const fmtMes = (brDate) => {
     const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(brDate || ''));
     return m ? `${MESES_PT[Number(m[2]) - 1]}/${m[3]}` : String(brDate || '');
   };
   const div = divSgs || (local?.brasil?.divida_bruta_pib?.valor != null ? { valor: Number(local.brasil.divida_bruta_pib.valor), data: local.brasil.divida_bruta_pib.data } : null);
   const ipca = ipcaSgs || (local?.brasil?.ipca_12m?.valor != null ? { valor: Number(local.brasil.ipca_12m.valor), data: local.brasil.ipca_12m.data } : null);
+  const selic = selicSgs || (local?.brasil?.selic_meta?.valor != null ? { valor: Number(local.brasil.selic_meta.valor), data: local.brasil.selic_meta.data } : null);
+  const ptax = local?.brasil?.dolar_ptax?.valor != null ? { valor: Number(local.brasil.dolar_ptax.valor), data: local.brasil.dolar_ptax.data } : null;
+  const juroReal = selic && ipca ? +((((1 + selic.valor / 100) / (1 + ipca.valor / 100)) - 1) * 100).toFixed(2) : (local?.brasil?.juro_real_expost ?? null);
   return {
     divida_bruta_pib: div ? { valor: +div.valor.toFixed(2), data: div.data, periodo: fmtMes(div.data), fonte: 'BCB · SGS 13762' } : null,
     ipca_12m: ipca ? { valor: +ipca.valor.toFixed(2), data: ipca.data, periodo: fmtMes(ipca.data), fonte: 'IBGE / BCB · SGS 13522' } : null,
+    selic_meta: selic ? { valor: +selic.valor.toFixed(2), data: selic.data, fonte: 'BCB · SGS 432' } : null,
+    dolar_ptax: ptax ? { valor: +ptax.valor.toFixed(2), data: ptax.data, fonte: 'BCB · PTAX' } : null,
+    juro_real_expost: juroReal != null ? { valor: +Number(juroReal).toFixed(2), fonte: 'Fisher (Selic Meta / IPCA 12m)' } : null,
   };
 }
 
@@ -584,15 +601,123 @@ function montarPlacar(rtn, realidadeBcb, focus) {
   return placar;
 }
 
+function calcularTermometroFiscal(rtn, bcb, focus) {
+  const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
+  const ult = rtn.despesa_real_anual[rtn.despesa_real_anual.length - 1] || {};
+  const anoAtual = String(ult.ano || new Date().getFullYear());
+  const proxAno = String((ult.ano || new Date().getFullYear()) + 1);
+  const mais2Ano = String((ult.ano || new Date().getFullYear()) + 2);
+
+  const primCur = focus?.primario?.[anoAtual]?.mediana ?? 0;
+  const primProx = focus?.primario?.[proxAno]?.mediana ?? 0;
+  const metaPrimCur = METAS_VIGENTES.primario_pib[Number(anoAtual)]?.meta ?? 0.25;
+  const pisoPrimCur = METAS_VIGENTES.primario_pib[Number(anoAtual)]?.piso ?? 0.0;
+  const pisoPrimProx = METAS_VIGENTES.primario_pib[Number(proxAno)]?.piso ?? 0.25;
+  const dbggObs = bcb?.divida_bruta_pib?.valor ?? 80;
+  const dbgg28 = focus?.divida_bruta?.[mais2Ano]?.mediana ?? dbggObs;
+  const delta28 = +(dbgg28 - dbggObs).toFixed(2);
+  const suj = ult.sujeita_cresc_real ?? ult.cresc_real ?? 2.5;
+  const mm4 = rtn.mm4_completos_total ?? 2.5;
+  const juroReal = bcb?.juro_real_expost?.valor ?? 6.0;
+  const ipcaObs = bcb?.ipca_12m?.valor ?? 4.5;
+
+  /* 5 componentes objetivos (peso 20% cada · 0 = Saudável, 100 = Crítico · sem opinião subjetiva) */
+  const sPrim = clamp(35 + (metaPrimCur - primCur) * 55);
+  const sDiv = clamp((dbggObs - 60) * 1.6 + Math.max(0, delta28) * 5.2);
+  const sDesp = clamp(25 + Math.max(0, suj - METAS_VIGENTES.despesa_teto_arcabouco) * 28 + Math.max(0, mm4 - METAS_VIGENTES.despesa_teto_arcabouco) * 12);
+  const sJuro = clamp((juroReal - 3.0) * 12.5);
+  let regrasFora = 0;
+  if (suj > METAS_VIGENTES.despesa_teto_arcabouco) regrasFora += 1;
+  if (primCur < pisoPrimCur) regrasFora += 1;
+  if (primProx < pisoPrimProx) regrasFora += 1;
+  if (ipcaObs > METAS_VIGENTES.ipca_teto) regrasFora += 1;
+  const sMetas = clamp(12 + regrasFora * 20);
+
+  const componentes = [
+    { id: 'primario', nome: 'Resultado primário', peso: 20, score: sPrim, dado: `Focus ${anoAtual}: ${primCur.toFixed(2).replace('.', ',')}% PIB`, fonte: `Focus ${focus.data_focus}` },
+    { id: 'divida', nome: 'Trajetória da dívida', peso: 20, score: sDiv, dado: `${dbggObs.toFixed(1).replace('.', ',')}% → ${dbgg28.toFixed(1).replace('.', ',')}% (${mais2Ano})`, fonte: 'BCB SGS 13762 + Focus' },
+    { id: 'despesas', nome: 'Crescimento das despesas', peso: 20, score: sDesp, dado: `Sujeita LC 200: +${suj.toFixed(2).replace('.', ',')}% · MM4: +${mm4.toFixed(2).replace('.', ',')}%`, fonte: `RTN ${rtn.rtn_label}` },
+    { id: 'juros', nome: 'Juros reais e custo da dívida', peso: 20, score: sJuro, dado: `Juro real ${juroReal.toFixed(2).replace('.', ',')}%${rtn.juros_nominais_12m_bi != null ? ` · Juros 12m: R$ ${Math.abs(rtn.juros_nominais_12m_bi).toFixed(0)} bi` : ''}`, fonte: 'BCB + RTN 1.1-A' },
+    { id: 'metas', nome: 'Cumprimento das metas fiscais', peso: 20, score: sMetas, dado: `${4 - regrasFora}/4 parâmetros dentro da banda`, fonte: 'LC 200/2023 + CMN' },
+  ];
+
+  const score = Math.round(componentes.reduce((s, c) => s + c.score * (c.peso / 100), 0));
+  const faixa = score <= 25 ? 'Saudável' : score <= 50 ? 'Atenção' : score <= 75 ? 'Em deterioração' : 'Crítico';
+  const cor = score <= 25 ? '#16A34A' : score <= 50 ? '#D97706' : score <= 75 ? '#EA580C' : '#DC2626';
+
+  return {
+    score,
+    faixa,
+    cor,
+    escala: '0 (Saudável) a 100 (Crítico)',
+    metodologia: 'Média ponderada determinística de 5 pilares oficiais (20% cada): Resultado Primário, Trajetória da Dívida, Crescimento das Despesas, Juros Reais/Custo da Dívida e Cumprimento das Metas. Zero opinião subjetiva.',
+    componentes,
+  };
+}
+
+function montarImpactoMercado(rtn, bcb) {
+  return {
+    dolar_ptax: bcb?.dolar_ptax?.valor ?? null,
+    dolar_data: bcb?.dolar_ptax?.data ?? null,
+    selic_meta: bcb?.selic_meta?.valor ?? null,
+    juro_real_expost: bcb?.juro_real_expost?.valor ?? null,
+    juros_nominais_12m_bi: rtn?.juros_nominais_12m_bi ?? null,
+    resultado_nominal_12m_bi: rtn?.resultado_nominal_12m_bi ?? null,
+    leitura: 'Dívida em alta + primário negativo elevam o prêmio na curva DI longa, mantêm o juro real restritivo e pressionam dólar e múltiplos do Ibovespa.',
+  };
+}
+
+function montarCenariosFuturos(bcb, focus) {
+  const anoAtual = new Date().getFullYear();
+  const a1 = String(anoAtual + 1);
+  const a2 = String(anoAtual + 2);
+  const dbggBase = focus?.divida_bruta?.[a2]?.mediana ?? 91.5;
+  const primBase = focus?.primario?.[a1]?.mediana ?? -0.4;
+  const ipcaBase = focus?.ipca?.[a1]?.mediana ?? 5.3;
+  const juroObs = bcb?.juro_real_expost?.valor ?? 8.7;
+  return [
+    {
+      nome: 'Otimista',
+      gatilho: 'Aprovação PEC 2027 (gatilho <1,8% + cortes 30%)',
+      divida_2028: `${(dbggBase - 5.0).toFixed(1).replace('.', ',')}% PIB`,
+      primario_2027: `${(primBase + 0.7).toFixed(2).replace('.', ',')}%`,
+      ipca_2027: `${(ipcaBase - 1.1).toFixed(2).replace('.', ',')}%`,
+      mercado: 'Fechamento da curva DI, alívio no dólar e re-rating na B3',
+    },
+    {
+      nome: 'Base (Focus)',
+      gatilho: 'Consenso atual do Boletim Focus BCB',
+      divida_2028: `${dbggBase.toFixed(1).replace('.', ',')}% PIB`,
+      primario_2027: `${primBase.toFixed(2).replace('.', ',')}%`,
+      ipca_2027: `${ipcaBase.toFixed(2).replace('.', ',')}%`,
+      mercado: `Juro real alto (~${juroObs.toFixed(1).replace('.', ',')}%), dólar volátil e bolsa seletiva`,
+    },
+    {
+      nome: 'Estressado',
+      gatilho: 'Rejeição do ajuste / desancoragem fiscal',
+      divida_2028: `>${(dbggBase + 4.5).toFixed(1).replace('.', ',')}% PIB`,
+      primario_2027: `${(primBase - 0.6).toFixed(2).replace('.', ',')}%`,
+      ipca_2027: `${(ipcaBase + 1.2).toFixed(2).replace('.', ',')}%`,
+      mercado: 'Abertura forte dos DIs longos, dólar pressionado e compressão de múltiplos',
+    },
+  ];
+}
+
 async function main() {
   const prev = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : null;
   const [rtn, realidadeBcb, focus] = await Promise.all([coletarRTN(), coletarRealidadeBCB(), coletarFocusFiscal()]);
   const placar = montarPlacar(rtn, realidadeBcb, focus);
+  const termometro_fiscal = calcularTermometroFiscal(rtn, realidadeBcb, focus);
+  const impacto_mercado = montarImpactoMercado(rtn, realidadeBcb);
+  const cenarios_futuros = montarCenariosFuturos(realidadeBcb, focus);
 
   const payload = {
-    versao: 'v1382',
+    versao: 'v1383',
     gerado_em: new Date().toISOString(),
     fonte: 'Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE e Ministério da Fazenda (07/12/2026)',
+    termometro_fiscal,
+    impacto_mercado,
+    cenarios_futuros,
     metas: METAS_VIGENTES,
     proposta_2027: PROPOSTA_2027,
     realidade_bcb: realidadeBcb,
@@ -605,7 +730,7 @@ async function main() {
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(payload, null, 2) + '\n', 'utf8');
   console.log(
-    `[arcabouco-fiscal] OK · RTN ${rtn.rtn_label} · Sujeita LC200 (10m): ${rtn.parcial_atual?.despesa_sujeita_real}% · Total (10m): ${rtn.parcial_atual?.despesa_total_real}% · MM4 completos (${rtn.mm4_janela_completa}): ${rtn.mm4_completos_total}% · DBGG Obs: ${realidadeBcb.divida_bruta_pib?.valor}% (${realidadeBcb.divida_bruta_pib?.periodo}) · Focus: ${focus.data_focus}`
+    `[arcabouco-fiscal] OK · Termômetro: ${termometro_fiscal.score}/100 (${termometro_fiscal.faixa}) · RTN ${rtn.rtn_label} · Juros 12m: R$ ${rtn.juros_nominais_12m_bi} bi · Focus: ${focus.data_focus}`
   );
 }
 
