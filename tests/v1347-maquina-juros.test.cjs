@@ -63,3 +63,18 @@ test('v1347: fontes oficiais substituem a reserva; "da última vez" não usa o c
   assert.ok(hvp.every((h) => h.d >= '2015-01-05'));
   assert.ok(hvp.every((h) => h.nTermometros === 3 && h.sim <= 100 && h.sim >= 0));
 });
+
+test('v1348: se o histórico do BCB falhar, usa o histórico interno + últimos dias do SGS (com o mesmo dia efetivo não vira movimento novo)', async () => {
+  const m = await import(modUrl('cloudflare/diario-noticias/maquina-tempo-v1341.mjs'));
+  const buscar = async (url) => {
+    if (url.includes('dataInicial')) return { ok: false };
+    if (url.includes('/ultimos/')) return { ok: true, json: async () => [{ data: '04/12/2026', valor: '13.75' }] };
+    return { ok: true, text: async () => 'observation_date,DFEDTARU\n' + m.JUROS_RESERVA.fed.map(([d, v]) => `${d},${v}`).join('\n') };
+  };
+  const j = await m.buscarJurosOficiais(buscar);
+  assert.equal(j.parcial.selic, true);
+  const c = m.montarCiclos(j, '2026-12-07');
+  assert.equal(c.selic.taxaAtual, '13,75%');
+  assert.match(c.selic.fonte, /últimos dias/);
+  assert.equal(c.fed.fonte, 'Federal Reserve (FRED DFEDTARU)');
+});
