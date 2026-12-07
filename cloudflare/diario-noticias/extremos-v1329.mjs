@@ -10,8 +10,21 @@
  *  6) Scanner de Anomalias Z-Score (14 ativos globais: Cripto, Ações, Moedas, Commodities e Juros)
  */
 
-export const KV_EXTREMOS = 'diario:extremos:v1339';
+export const KV_EXTREMOS = 'diario:extremos:v1340';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+
+/** Busca valor mais recente com data <= d (evita desalinhamento de segunda/sexta entre séries semanais do Yahoo). */
+function criarBuscadorData(arr) {
+  const sorted = (Array.isArray(arr) ? arr : []).slice().sort((a, b) => a.d.localeCompare(b.d));
+  let idx = 0, last = null;
+  return (d) => {
+    while (idx < sorted.length && sorted[idx].d <= d) {
+      last = sorted[idx].c;
+      idx++;
+    }
+    return last;
+  };
+}
 
 export const ATIVOS_EXTREMOS = Object.freeze([
   { k: 'btc', s: 'BTC-USD', n: 'Bitcoin', grp: 'Cripto', cur: 'US$', casas: 0, range: '10y' },
@@ -79,20 +92,27 @@ function picoCrise(serie, label, de, ate) {
   return best;
 }
 
-/** Reduz a série para ~180 pontos preservando picos locais (para SVG rápido sem perder nenhum spike de crise). */
-function compactarSerie(serie, maxPts = 185) {
-  if (serie.length <= maxPts) return serie.map((x) => ({ d: x.d, v: rd(x.v, 1) }));
-  const step = Math.ceil(serie.length / maxPts);
-  const out = [];
-  for (let i = 0; i < serie.length; i += step) {
-    const chunk = serie.slice(i, i + step);
-    let pick = chunk[chunk.length - 1];
-    for (const pt of chunk) if (pt.v > pick.v) pick = pt;
-    out.push({ d: pick.d, v: rd(pick.v, 1) });
+/** Reduz a série para ~185 pontos preservando picos locais E garantindo que todos os picos de crise fiquem exatos. */
+function compactarSerie(serie, crises = [], maxPts = 185) {
+  const base = [];
+  if (serie.length <= maxPts) {
+    for (const x of serie) base.push({ d: x.d, v: rd(x.v, 1) });
+  } else {
+    const step = Math.ceil(serie.length / maxPts);
+    for (let i = 0; i < serie.length; i += step) {
+      const chunk = serie.slice(i, i + step);
+      let pick = chunk[chunk.length - 1];
+      for (const pt of chunk) if (pt.v > pick.v) pick = pt;
+      base.push({ d: pick.d, v: rd(pick.v, 1) });
+    }
+    const ult = serie[serie.length - 1];
+    if (base[base.length - 1].d !== ult.d) base.push({ d: ult.d, v: rd(ult.v, 1) });
   }
-  const ult = serie[serie.length - 1];
-  if (out[out.length - 1].d !== ult.d) out.push({ d: ult.d, v: rd(ult.v, 1) });
-  return out;
+  const byDate = new Map(base.map((p) => [p.d, p]));
+  for (const cr of crises || []) {
+    if (cr?.d && Number.isFinite(cr.v)) byDate.set(cr.d, { d: cr.d, v: rd(cr.v, 1) });
+  }
+  return [...byDate.values()].sort((a, b) => a.d.localeCompare(b.d));
 }
 
 function statusDe(pct) {
@@ -169,7 +189,7 @@ export function calcularBtcCapitulation(btc) {
     precoTxt: 'US$ ' + nBr(pxAtual, 0),
     cor: '#22D3EE',
     crises,
-    serie: compactarSerie(serie),
+    serie: compactarSerie(serie, crises),
     texto: montarTexto('Capitulation Pressure Index (Bitcoin)', atual.v, ' pts', pct, crises, `BTC a US$ ${nBr(pxAtual, 0)}`),
   };
 }
@@ -177,18 +197,17 @@ export function calcularBtcCapitulation(btc) {
 /** 2) Estresse & Pânico Wall Street (VIX + Drawdown S&P 500 + Crédito HYG/IEF, 2007–hoje, 0–100). */
 export function calcularEuaPanico(spx, vix, hyg, ief) {
   if (!Array.isArray(spx) || spx.length < 80) return null;
-  const mapVix = new Map((vix || []).map((x) => [x.d.slice(0, 7) + ':' + x.d, x.c]));
-  const mapVixD = new Map((vix || []).map((x) => [x.d, x.c]));
-  const mapHyg = new Map((hyg || []).map((x) => [x.d, x.c]));
-  const mapIef = new Map((ief || []).map((x) => [x.d, x.c]));
+  const getVix = criarBuscadorData(vix);
+  const getHyg = criarBuscadorData(hyg);
+  const getIef = criarBuscadorData(ief);
   const serie = [];
   let lastVix = 18, lastRatio = null;
   const ratios = [];
   for (let i = 52; i < spx.length; i++) {
     const d = spx[i].d, c = spx[i].c;
-    const vx = mapVixD.get(d) ?? lastVix;
+    const vx = getVix(d) ?? lastVix;
     if (vx) lastVix = vx;
-    const h = mapHyg.get(d), f = mapIef.get(d);
+    const h = getHyg(d), f = getIef(d);
     if (h && f) lastRatio = h / f;
     ratios.push(lastRatio);
     const max52 = Math.max(...spx.slice(i - 52, i + 1).map((x) => x.c));
@@ -209,8 +228,10 @@ export function calcularEuaPanico(spx, vix, hyg, ief) {
     picoCrise(serie, 'Crise Europa 2011', '2011-07-15', '2011-11-30'),
     picoCrise(serie, 'Covid Crash 2020', '2020-02-15', '2020-04-30'),
     picoCrise(serie, 'Bear Fed 2022', '2022-05-01', '2022-11-30'),
+    picoCrise(serie, 'Tarifaço Abr/2025', '2025-03-15', '2025-05-15'),
   ].filter(Boolean);
   const pxSpx = spx[spx.length - 1].c;
+  const pxVixAtual = vix?.length ? vix[vix.length - 1].c : lastVix;
   const st = statusDe(pct);
   const anoIni = serie[0]?.d?.slice(0, 4) || '2008';
   return {
@@ -223,11 +244,11 @@ export function calcularEuaPanico(spx, vix, hyg, ief) {
     percentil: pct,
     status: st,
     precoLabel: 'S&P 500',
-    precoTxt: nBr(pxSpx, 0) + ` · VIX ${nBr(lastVix, 1)}`,
+    precoTxt: nBr(pxSpx, 0) + ` · VIX ${nBr(pxVixAtual, 1)}`,
     cor: '#F59E0B',
     crises,
-    serie: compactarSerie(serie),
-    texto: montarTexto('Índice de Pânico Wall Street', atual.v, ' pts', pct, crises, `S&P 500 em ${nBr(pxSpx, 0)} e VIX em ${nBr(lastVix, 1)}`),
+    serie: compactarSerie(serie, crises),
+    texto: montarTexto('Índice de Pânico Wall Street', atual.v, ' pts', pct, crises, `S&P 500 em ${nBr(pxSpx, 0)} e VIX em ${nBr(pxVixAtual, 1)}`),
   };
 }
 
@@ -236,13 +257,13 @@ export function calcularBrasilEstresse(ewz, brl, ibov) {
   const base = Array.isArray(ewz) && ewz.length >= 80 ? ewz : (Array.isArray(ibov) && ibov.length >= 80 ? ibov : null);
   if (!base) return null;
   const usouEwz = base === ewz;
-  const mapBrl = new Map((brl || []).map((x) => [x.d, x.c]));
+  const getBrl = criarBuscadorData(brl);
   const serie = [];
   let lastBrl = 5;
   const brlHist = [];
   for (let i = 52; i < base.length; i++) {
     const d = base[i].d, c = base[i].c;
-    const fx = mapBrl.get(d) ?? lastBrl;
+    const fx = getBrl(d) ?? lastBrl;
     if (fx) lastBrl = fx;
     brlHist.push(lastBrl);
     const max52 = Math.max(...base.slice(i - 52, i + 1).map((x) => x.c));
@@ -260,9 +281,11 @@ export function calcularBrasilEstresse(ewz, brl, ibov) {
     picoCrise(serie, 'Recessão 2015/16', '2015-08-01', '2016-03-31'),
     picoCrise(serie, 'Covid Crash 2020', '2020-02-15', '2020-05-15'),
     picoCrise(serie, 'Estresse Fiscal 2024', '2024-10-01', '2025-01-31'),
+    picoCrise(serie, 'Choque eleitoral 2026', '2026-10-01', '2026-12-01'),
   ].filter(Boolean);
   const pxEwz = usouEwz ? ewz[ewz.length - 1].c : null;
   const pxIbov = ibov?.length ? ibov[ibov.length - 1].c : null;
+  const pxBrlAtual = brl?.length ? brl[brl.length - 1].c : lastBrl;
   const st = statusDe(pct);
   const anoIni = serie[0]?.d?.slice(0, 4) || '2008';
   return {
@@ -278,18 +301,18 @@ export function calcularBrasilEstresse(ewz, brl, ibov) {
     status: st,
     precoLabel: usouEwz ? 'EWZ / Dólar' : 'IBOV / Dólar',
     precoTxt: usouEwz
-      ? `US$ ${nBr(pxEwz, 2)} · R$ ${nBr(lastBrl, 2)}`
-      : `${nBr(pxIbov, 0)} · R$ ${nBr(lastBrl, 2)}`,
+      ? `US$ ${nBr(pxEwz, 2)} · R$ ${nBr(pxBrlAtual, 2)}`
+      : `${nBr(pxIbov, 0)} · R$ ${nBr(pxBrlAtual, 2)}`,
     cor: '#10B981',
     crises,
-    serie: compactarSerie(serie),
+    serie: compactarSerie(serie, crises),
     texto: montarTexto(
       'Índice de Estresse Brasil',
       atual.v,
       ' pts',
       pct,
       crises,
-      `${pxEwz ? `EWZ a US$ ${nBr(pxEwz, 2)}, ` : ''}Dólar a R$ ${nBr(lastBrl, 2)}${pxIbov ? ` e Ibovespa em ${nBr(pxIbov, 0)} pts` : ''}`
+      `${pxEwz ? `EWZ a US$ ${nBr(pxEwz, 2)}, ` : ''}Dólar a R$ ${nBr(pxBrlAtual, 2)}${pxIbov ? ` e Ibovespa em ${nBr(pxIbov, 0)} pts` : ''}`
     ),
   };
 }
@@ -297,17 +320,17 @@ export function calcularBrasilEstresse(ewz, brl, ibov) {
 /** 4) Tensão Cambial Global · Moedas (DXY + USD/BRL + EUR/USD + USD/JPY Carry Trade, 2008–hoje). */
 export function calcularMoedasTensao(dxy, brl, eur, jpy) {
   if (!Array.isArray(dxy) || dxy.length < 80) return null;
-  const mapB = new Map((brl || []).map((x) => [x.d, x.c]));
-  const mapE = new Map((eur || []).map((x) => [x.d, x.c]));
-  const mapJ = new Map((jpy || []).map((x) => [x.d, x.c]));
+  const getB = criarBuscadorData(brl);
+  const getE = criarBuscadorData(eur);
+  const getJ = criarBuscadorData(jpy);
   const serie = [];
   let lb = 5, le = 1.1, lj = 140;
   const bArr = [], jArr = [];
   for (let i = 26; i < dxy.length; i++) {
     const d = dxy[i].d, c = dxy[i].c;
-    lb = mapB.get(d) ?? lb;
-    le = mapE.get(d) ?? le;
-    lj = mapJ.get(d) ?? lj;
+    lb = getB(d) ?? lb;
+    le = getE(d) ?? le;
+    lj = getJ(d) ?? lj;
     bArr.push(lb); jArr.push(lj);
     const mm26Dxy = media(dxy.slice(i - 26, i).map((x) => x.c));
     const shockDxy = Math.abs(c / mm26Dxy - 1) * 100;
@@ -327,22 +350,26 @@ export function calcularMoedasTensao(dxy, brl, eur, jpy) {
     picoCrise(serie, 'Super-Dólar 2022', '2022-07-01', '2022-11-30'),
     picoCrise(serie, 'Carry Iene 2024', '2024-07-01', '2024-09-30'),
   ].filter(Boolean);
+  const pxDxy = dxy[dxy.length - 1].c;
+  const pxBrlAtual = brl?.length ? brl[brl.length - 1].c : lb;
+  const pxJpyAtual = jpy?.length ? jpy[jpy.length - 1].c : lj;
   const st = statusDe(pct);
+  const anoIni = serie[0]?.d?.slice(0, 4) || '2008';
   return {
     id: 'moedas_fx',
     categoria: 'Moedas',
     titulo: 'Índice de Tensão Cambial Global',
-    subtitulo: 'DXY + Pressão no Real (USD/BRL) + Desmonte de Carry Trade no Iene (USD/JPY)',
+    subtitulo: `DXY + Pressão no Real (USD/BRL) + Desmonte de Carry Trade no Iene (${anoIni}–hoje)`,
     valor: rd(atual.v, 1),
     unidade: ' pts',
     percentil: pct,
     status: st,
     precoLabel: 'DXY / BRL / JPY',
-    precoTxt: `DXY ${nBr(dxy[dxy.length - 1].c, 1)} · R$ ${nBr(lb, 2)} · ¥${nBr(lj, 1)}`,
+    precoTxt: `DXY ${nBr(pxDxy, 1)} · R$ ${nBr(pxBrlAtual, 2)} · ¥${nBr(pxJpyAtual, 1)}`,
     cor: '#A855F7',
     crises,
-    serie: compactarSerie(serie),
-    texto: montarTexto('Índice de Tensão Cambial Global', atual.v, ' pts', pct, crises, `DXY em ${nBr(dxy[dxy.length - 1].c, 2)}, USD/BRL em R$ ${nBr(lb, 2)} e USD/JPY em ${nBr(lj, 1)}`),
+    serie: compactarSerie(serie, crises),
+    texto: montarTexto('Índice de Tensão Cambial Global', atual.v, ' pts', pct, crises, `DXY em ${nBr(pxDxy, 2)}, USD/BRL em R$ ${nBr(pxBrlAtual, 2)} e USD/JPY em ${nBr(pxJpyAtual, 1)}`),
   };
 }
 
@@ -375,14 +402,14 @@ export function calcularAnomalias(seriesMap) {
   return out.sort((a, b) => Math.abs(b.z || 0) - Math.abs(a.z || 0));
 }
 
-/** 5) Rotação Medo × Apetite (Ouro / S&P 500, 2007–hoje): mede fuga de ações para proteção em ouro. */
+/** 5) Rotação Medo × Apetite (Ouro Futuro / S&P 500, 2007–hoje): mede fuga de ações para proteção em ouro. */
 export function calcularOuroSpxRotacao(ouro, spx) {
   if (!Array.isArray(ouro) || !Array.isArray(spx) || ouro.length < 80 || spx.length < 80) return null;
-  const mapSpx = new Map(spx.map((x) => [x.d, x.c]));
+  const getSpx = criarBuscadorData(spx);
   const pares = [];
   let lastSpx = null;
   for (const pt of ouro) {
-    const sp = mapSpx.get(pt.d) ?? lastSpx;
+    const sp = getSpx(pt.d) ?? lastSpx;
     if (sp && sp > 0) {
       lastSpx = sp;
       pares.push({ d: pt.d, ratio: pt.c / sp, ouro: pt.c, spx: sp });
@@ -396,8 +423,9 @@ export function calcularOuroSpxRotacao(ouro, spx) {
     const mm52 = media(pares.slice(i - 52, i).map((x) => x.ratio));
     const f26 = mm26 > 0 ? (r / mm26 - 1) * 100 : 0;
     const f52 = mm52 > 0 ? (r / mm52 - 1) * 100 : 0;
-    // Escala contínua 5–98 (50 = neutro; >65 = fuga para Ouro/medo; <40 = apetite por S&P 500)
-    const idx = clamp(50 + f26 * 1.45 + f52 * 0.85, 5, 98);
+    // Compressão suave tanh: sem teto achatado em 98 — preserva hierarquia real entre 2008, 2011, 2020 e 2025/26
+    const raw = f26 * 1.15 + f52 * 0.65;
+    const idx = clamp(50 + 48 * Math.tanh(raw / 42), 2, 99);
     serie.push({ d: pares[i].d, v: idx });
   }
   const atual = serie[serie.length - 1];
@@ -415,17 +443,17 @@ export function calcularOuroSpxRotacao(ouro, spx) {
     id: 'ouro_spx',
     categoria: 'Ouro / S&P',
     titulo: 'Rotação Medo × Apetite · Ouro / S&P 500',
-    subtitulo: `Velocidade da fuga de capital de ações (S&P 500) para proteção em Ouro (${anoIni}–hoje)`,
+    subtitulo: `Velocidade da fuga de capital de ações (S&P 500) para proteção em Ouro futuro (${anoIni}–hoje)`,
     valor: rd(atual.v, 1),
     unidade: ' pts',
     percentil: pct,
     status: st,
-    precoLabel: 'OURO / SPX',
+    precoLabel: 'OURO (FUT) / SPX',
     precoTxt: `US$ ${nBr(ult.ouro, 0)} · ${nBr(ult.ratio, 2)}x`,
     cor: '#EAB308',
     crises,
-    serie: compactarSerie(serie),
-    texto: montarTexto('Índice de Rotação Ouro / S&P 500', atual.v, ' pts', pct, crises, `Ouro a US$ ${nBr(ult.ouro, 0)} e razão Ouro/S&P em ${nBr(ult.ratio, 2)}x`),
+    serie: compactarSerie(serie, crises),
+    texto: montarTexto('Índice de Rotação Ouro / S&P 500', atual.v, ' pts', pct, crises, `Ouro futuro (GC=F) a US$ ${nBr(ult.ouro, 0)} e razão Ouro/S&P em ${nBr(ult.ratio, 2)}x`),
   };
 }
 
@@ -484,7 +512,7 @@ export async function coletarExtremosV1329(buscar = fetch, agora = Date.now()) {
 /** Rota pública GET /v1/extremos (cache 30 min na borda + KV; só grava cache se >=4 índices válidos). */
 export async function extremosRotaV1329(req, env, E) {
   const cache = globalThis.caches?.default;
-  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1339');
+  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1340');
   if (cache) {
     const hit = await cache.match(ck).catch(() => null);
     if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=1800');

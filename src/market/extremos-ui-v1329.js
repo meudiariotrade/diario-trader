@@ -9,7 +9,7 @@
   if (!d || w.DiarioExtremos) return;
 
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
-  const LS_KEY = 'diario-extremos-cache-v1339';
+  const LS_KEY = 'diario-extremos-cache-v1340';
   const CACHE_MS = 15 * 60e3;
   const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos' };
 
@@ -60,7 +60,7 @@
     if (box) box.innerHTML = conteudoHtml();
   }
 
-  /** Gráfico SVG institucional estilo IMG_2211.png com marcos de crises e ponto atual. */
+  /** Gráfico SVG institucional com eixo X proporcional à data real, picos exatos e zero sobreposição de balões. */
   function graficoSvg(idx) {
     const S = Array.isArray(idx?.serie) ? idx.serie : [];
     if (S.length < 4) return '<div class="sm mut" style="padding:20px">Série insuficiente para o gráfico.</div>';
@@ -68,82 +68,110 @@
     const pw = W - padL - padR, ph = H - padT - padB;
     const vals = S.map((p) => Number(p.v) || 0);
     const maxV = Math.max(10, Math.ceil(Math.max(...vals, 30) * 1.16 / 5) * 5);
-    const xOf = (i) => padL + (i / (S.length - 1)) * pw;
+    const times = S.map((p) => Date.parse(p.d || '') || 0);
+    const tMin = times[0], tMax = Math.max(tMin + 86400e3, times[times.length - 1]);
+    const xOfT = (t) => padL + ((t - tMin) / (tMax - tMin)) * pw;
     const yOf = (v) => padT + ph - (Math.max(0, v) / maxV) * ph;
-    const pts = S.map((p, i) => [xOf(i), yOf(Number(p.v) || 0)]);
+    const pts = S.map((p, i) => [xOfT(times[i]), yOf(Number(p.v) || 0)]);
     const lineD = pts.map(([x, y], i) => (i === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1)).join(' ');
     const areaD = lineD + ` L${pts[pts.length - 1][0].toFixed(1)},${(padT + ph).toFixed(1)} L${pts[0][0].toFixed(1)},${(padT + ph).toFixed(1)} Z`;
     const cor = idx.cor || '#22D3EE';
     const corSt = idx.status?.cor || '#EC4899';
 
-    // Grid horizontal + rótulos no eixo direito
+    // Posição do badge atual no eixo Y (para não cobrir número do eixo direito)
+    const [lx, ly] = pts[pts.length - 1];
+    const badgeY = Math.max(12, Math.min(ly - 10, padT + ph - 22));
+
+    // Grid horizontal + rótulos no eixo direito (omite rótulo se colidir com badge atual)
     const steps = 4;
     let grid = '';
     for (let k = 0; k <= steps; k++) {
       const val = Math.round((maxV / steps) * k);
       const y = yOf(val);
       grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-dasharray="3,4"/>`;
-      grid += `<text x="${W - padR + 8}" y="${(y + 4).toFixed(1)}" fill="#64748B" font-size="11" font-family="ui-monospace,monospace">${val}</text>`;
+      if (Math.abs(y - (badgeY + 10)) > 15) {
+        grid += `<text x="${W - padR + 8}" y="${(y + 4).toFixed(1)}" fill="#64748B" font-size="11" font-family="ui-monospace,monospace">${val}</text>`;
+      }
     }
 
-    // Eixo de anos
-    const anosVistos = new Set();
+    // Eixo X com anos espaçados proporcionalmente pela data real (1º de janeiro de cada ano)
+    const anoMin = new Date(tMin).getUTCFullYear();
+    const anoMax = new Date(tMax).getUTCFullYear();
+    const totalAnos = Math.max(1, anoMax - anoMin);
+    const passoAno = totalAnos > 14 ? 2 : 1;
     let eixoX = '';
-    S.forEach((p, i) => {
-      const ano = String(p.d || '').slice(0, 4);
-      if (ano && !anosVistos.has(ano)) {
-        anosVistos.add(ano);
-        const x = xOf(i);
-        if (x > padL + 10 && x < W - padR - 15) {
-          eixoX += `<text x="${x.toFixed(1)}" y="${H - 10}" fill="#64748B" font-size="11" text-anchor="middle" font-family="ui-monospace,monospace">${ano}</text>`;
-        }
+    let lastTickX = -999;
+    for (let ano = anoMin; ano <= anoMax; ano += passoAno) {
+      const tJan = Date.UTC(ano, 0, 1);
+      if (tJan < tMin || tJan > tMax) continue;
+      const x = xOfT(tJan);
+      if (x > padL + 12 && x < W - padR - 14 && x - lastTickX >= 38) {
+        lastTickX = x;
+        eixoX += `<text x="${x.toFixed(1)}" y="${H - 10}" fill="#64748B" font-size="11" text-anchor="middle" font-family="ui-monospace,monospace">${ano}</text>`;
       }
-    });
+    }
 
-    // Callouts de crises históricas
-    let callouts = '';
-    const crises = (idx.crises || []).slice(0, 4);
-    const usedX = [];
-    crises.forEach((cr, ci) => {
-      let bestI = 0, bestDiff = Infinity;
-      const target = Date.parse(cr.d || '');
-      S.forEach((p, i) => {
-        const df = Math.abs(Date.parse(p.d || '') - target);
-        if (df < bestDiff) { bestDiff = df; bestI = i; }
-      });
-      const [cx, cy] = pts[bestI];
-      if ((idx.percentil || 0) >= 85 && cx > pts[pts.length - 1][0] - 210) return;
-      if (usedX.some((ux) => Math.abs(ux - cx) < 95)) return;
-      usedX.push(cx);
-      const boxW = Math.max(108, cr.label.length * 7.2 + 24);
-      const alignRight = cx > W - padR - boxW - 30;
-      const bx = alignRight ? cx - boxW - 14 : cx + 14;
-      const by = Math.max(10, Math.min(cy - 22 + (ci % 2) * 14, padT + ph - 48));
-      callouts += `
-        <line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(alignRight ? bx + boxW : bx).toFixed(1)}" y2="${(by + 16).toFixed(1)}" stroke="rgba(148,163,184,0.45)" stroke-width="1"/>
-        <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6" fill="${cor}" opacity="0.24"/>
-        <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.2" fill="#E2E8F0" stroke="${cor}" stroke-width="1.5"/>
-        <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${boxW.toFixed(0)}" height="32" rx="7" fill="rgba(8,14,26,0.92)" stroke="rgba(148,163,184,0.35)"/>
-        <text x="${(bx + 8).toFixed(1)}" y="${(by + 13).toFixed(1)}" fill="#F8FAFC" font-size="10.5" font-weight="700" font-family="system-ui,sans-serif">${esc(cr.label)}</text>
-        <text x="${(bx + 8).toFixed(1)}" y="${(by + 25).toFixed(1)}" fill="#94A3B8" font-size="9.5" font-family="ui-monospace,monospace">${esc(cr.d.slice(0, 7))} · ${nBr(cr.v, 1)}</text>`;
-    });
+    // Caixas já ocupadas (colisão 2D) — começa reservando a caixa do ponto atual se P85+
+    const placed = [];
+    const collides = (x, y, w, h) => placed.some((b) => !(x + w + 6 < b.x || x > b.x + b.w + 6 || y + h + 4 < b.y || y > b.y + b.h + 4));
 
-    // Ponto atual em destaque + callout ativo quando em estresse (P85+)
-    const [lx, ly] = pts[pts.length - 1];
-    const badgeY = Math.max(12, Math.min(ly - 14, padT + ph - 26));
     let curBox = '';
     if ((idx.percentil || 0) >= 85) {
       const lbl = String(idx.status?.rot || 'ESTRESSE ELEVADO');
       const sub = `Leitura atual: ${nBr(idx.valor, 1)}${idx.unidade || ''} · P${nBr(idx.percentil, 0)}`;
       const bw = Math.max(176, lbl.length * 7.8 + 26, sub.length * 6.5 + 24);
       const bx = Math.max(padL + 10, lx - bw - 22);
-      const by = Math.max(16, Math.min(ly - 20, padT + ph - 48));
+      const by = Math.max(36, Math.min(ly - 18, padT + ph - 46));
+      placed.push({ x: bx, y: by, w: bw, h: 36 });
       curBox = `
         <line x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${(bx + bw).toFixed(1)}" y2="${(by + 17).toFixed(1)}" stroke="${corSt}" stroke-width="1.2" opacity="0.7"/>
         <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(0)}" height="36" rx="8" fill="rgba(10,12,24,0.94)" stroke="${corSt}" stroke-width="1.4"/>
         <text x="${(bx + 10).toFixed(1)}" y="${(by + 14.5).toFixed(1)}" fill="${corSt}" font-size="10.5" font-weight="800" font-family="system-ui,sans-serif">${esc(lbl)}</text>
         <text x="${(bx + 10).toFixed(1)}" y="${(by + 28).toFixed(1)}" fill="#CBD5E1" font-size="9.5" font-family="ui-monospace,monospace">${esc(sub)}</text>`;
     }
+
+    // Callouts de crises históricas (até 5 marcos, âncora exata no pico + solver 2D sem sobreposição)
+    let callouts = '';
+    const crises = (idx.crises || []).slice(0, 5);
+    crises.forEach((cr) => {
+      const target = Date.parse(cr.d || '');
+      let bestI = 0, bestDiff = Infinity;
+      S.forEach((p, i) => {
+        const df = Math.abs(times[i] - target);
+        if (df < bestDiff) { bestDiff = df; bestI = i; }
+      });
+      const [cx, cy] = pts[bestI];
+      const subTxt = `${cr.d.slice(0, 7)} · ${nBr(cr.v, 1)}`;
+      const boxW = Math.max(114, cr.label.length * 7.1 + 22, subTxt.length * 6.3 + 20);
+      const boxH = 32;
+      const rightX = Math.min(W - padR - boxW - 6, cx + 14);
+      const leftX = Math.max(padL + 6, cx - boxW - 14);
+      const preferLeft = cx > W - padR - boxW - 32;
+      const xCands = preferLeft ? [leftX, rightX] : [rightX, leftX];
+      const yOffsets = [-16, 18, -54, 54, -90, 90];
+      let chosen = null;
+      for (const bx of xCands) {
+        for (const dy of yOffsets) {
+          const by = Math.max(36, Math.min(cy + dy, padT + ph - boxH - 8));
+          if (!collides(bx, by, boxW, boxH)) {
+            chosen = { bx, by };
+            break;
+          }
+        }
+        if (chosen) break;
+      }
+      if (!chosen) return;
+      placed.push({ x: chosen.bx, y: chosen.by, w: boxW, h: boxH });
+      const anchorX = chosen.bx > cx ? chosen.bx : chosen.bx + boxW;
+      callouts += `
+        <line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${anchorX.toFixed(1)}" y2="${(chosen.by + 16).toFixed(1)}" stroke="rgba(148,163,184,0.45)" stroke-width="1"/>
+        <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6" fill="${cor}" opacity="0.24"/>
+        <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.2" fill="#E2E8F0" stroke="${cor}" stroke-width="1.5"/>
+        <rect x="${chosen.bx.toFixed(1)}" y="${chosen.by.toFixed(1)}" width="${boxW.toFixed(0)}" height="${boxH}" rx="7" fill="rgba(8,14,26,0.92)" stroke="rgba(148,163,184,0.35)"/>
+        <text x="${(chosen.bx + 8).toFixed(1)}" y="${(chosen.by + 13).toFixed(1)}" fill="#F8FAFC" font-size="10.5" font-weight="700" font-family="system-ui,sans-serif">${esc(cr.label)}</text>
+        <text x="${(chosen.bx + 8).toFixed(1)}" y="${(chosen.by + 25).toFixed(1)}" fill="#94A3B8" font-size="9.5" font-family="ui-monospace,monospace">${esc(subTxt)}</text>`;
+    });
+
     const legenda = `
       <line x1="${padL}" y1="22" x2="${padL + 16}" y2="22" stroke="${cor}" stroke-width="2.2"/>
       <text x="${padL + 22}" y="25.5" fill="#94A3B8" font-size="10.5" font-family="system-ui,sans-serif">Índice de Estresse</text>
@@ -200,11 +228,11 @@
     ctx.font = '400 21px system-ui,sans-serif';
     ctx.fillText(idx.subtitulo || '', 54, 152);
 
-    // 3 KPIs no topo direito com auto-fit (nunca corta texto longo como CAPITULAÇÃO MÁXIMA / ESTRESSE ELEVADO)
+    // 3 KPIs no topo direito com auto-fit (nunca corta texto nem vaza fora da borda)
     const kpis = [
-      { k: 'LEITURA ATUAL', v: nBr(idx.valor, 1) + (idx.unidade || ''), c: corSt, x: 896, w: 186 },
-      { k: 'STATUS · P' + nBr(idx.percentil, 0), v: idx.status?.rot || 'NORMAL', c: corSt, x: 1094, w: 234 },
-      { k: idx.precoLabel || 'REFERÊNCIA', v: idx.precoTxt || '—', c: '#F8FAFC', x: 1340, w: 206 },
+      { k: 'LEITURA ATUAL', v: nBr(idx.valor, 1) + (idx.unidade || ''), c: corSt, x: 882, w: 184 },
+      { k: 'STATUS · P' + nBr(idx.percentil, 0), v: idx.status?.rot || 'NORMAL', c: corSt, x: 1078, w: 226 },
+      { k: idx.precoLabel || 'REFERÊNCIA', v: idx.precoTxt || '—', c: '#F8FAFC', x: 1316, w: 230 },
     ];
     kpis.forEach((kp) => {
       const ky = 46;
@@ -220,7 +248,7 @@
       const valTxt = String(kp.v || '—');
       let fs = 20;
       ctx.font = `800 ${fs}px ui-monospace,monospace`;
-      while (fs > 13 && ctx.measureText(valTxt).width > kp.w - 24) {
+      while (fs > 10 && ctx.measureText(valTxt).width > kp.w - 22) {
         fs -= 1;
         ctx.font = `800 ${fs}px ui-monospace,monospace`;
       }
