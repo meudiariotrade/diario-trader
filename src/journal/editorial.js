@@ -46,19 +46,31 @@
         numeros:refs.slice(0,3).map(q=>({rotulo:q.n||q.k,valor:Q.price(q)+' '+(q.unidade||'')})),
         impacto:{ativos:[],setores:[],direcao:''},fontes:[],contexto_snapshot:true};
     };
+    const dynTit=(refs,base)=>{
+      const q=refs?.[0];
+      if(!q)return base;
+      const nome=String(q.n||q.k||'Ativo').trim();
+      const px=Q.price(q)+(q.unidade?' '+q.unidade:'');
+      const ch=Number.isFinite(q.d1)?' ('+Q.change(q)+')':'';
+      return `${nome} em ${px}${ch} — ${base}`;
+    };
     if(e.materias.length<4){
+      const rCom=buscar(/brent|wti|petroleo|minerio|iron|iron ore/);
+      const rEmp=buscar(/ibov|ewz|vale3|petr4|petrobras/);
+      const rEco=buscar(/dolar|wdo|usd.?brl|di jan|^di[0-9]/);
+      const rInt=buscar(/s&p|sp500|nasdaq|dow|dxy|treasury|us10|vix/);
       const grupos=[
-        contexto('Commodities','ENERGIA E MINERAÇÃO','Petróleo e minério: preços de referência e fatores de atenção',
-          buscar(/brent|wti|petroleo|minerio|iron|iron ore/),
+        contexto('Commodities','ENERGIA E MINERAÇÃO',dynTit(rCom,'leitura de energia e mineração'),
+          rCom,
           'Petróleo e minério são indicadores importantes para acompanhar os setores de energia e mineração. Variações de oferta, demanda, câmbio e custos podem afetar empresas relacionadas, mas o efeito depende do contexto e das informações divulgadas por cada companhia.'),
-        contexto('Empresas','BOLSA E COMPANHIAS','Empresas e ações: sinais disponíveis na sessão',
-          buscar(/ibov|ewz|vale3|petr4|petrobras/),
+        contexto('Empresas','BOLSA E COMPANHIAS',dynTit(rEmp,'panorama das ações brasileiras'),
+          rEmp,
           'O índice e os instrumentos ligados ao mercado brasileiro ajudam a dimensionar o cenário para as ações. O desempenho de empresas específicas exige conferir seus balanços e comunicados antes de atribuir causas.'),
-        contexto('Economia brasileira','CÂMBIO E JUROS','Juros e dólar: como ler as referências brasileiras',
-          buscar(/di jan|^di[0-9]|dolar|wdo|usd.?brl/),
+        contexto('Economia brasileira','CÂMBIO E JUROS',dynTit(rEco,'termômetro de câmbio e curva de juros'),
+          rEco,
           'Taxas futuras de juros e câmbio estão entre os fatores que influenciam o custo do crédito e os preços de ativos. A sensibilidade depende do vencimento, do setor e das condições de liquidez; preços coincidentes não comprovam relação causal.'),
-        contexto('Internacional','MERCADOS GLOBAIS','Bolsas internacionais e dólar: referências externas',
-          buscar(/nasdaq|s&p|sp500|dow|dxy|treasury|us10|vix/),
+        contexto('Internacional','MERCADOS GLOBAIS',dynTit(rInt,'referências do exterior no radar'),
+          rInt,
           'Os índices americanos e as taxas de juros externas ajudam a contextualizar o pregão local. Sua influência pode variar ao longo da sessão e não permite concluir, isoladamente, se haverá entrada ou saída de capital estrangeiro.')
       ].filter(Boolean);
       for(const m of grupos){
@@ -184,16 +196,33 @@ jrRkHtml=function(){
     }catch{button.disabled=false;button.textContent='Ponte indisponível · tentar novamente';}
   });
   function privateHtml(e){const p=e?.profit_local;return `<section class="jrsec"><h3>Referência privada do Profit</h3><p class="sm mut">Captura única. Não muda os números ou o texto da edição.</p><button class="btn s" data-jr-profit-capture>Capturar referência da ponte</button>${p?`<p class="sm">${esc(p.nota)}</p>${p.cotacoes.map(q=>`<p>${esc(q.contrato)} · ${esc(Q.price(q))} · ${esc(q.referencia_em)}${q.ohlc?' · OHLC informado':' · OHLC indisponível'}</p>`).join('')}${p.lacunas.map(x=>`<p class="sm mut">${esc(x)}</p>`).join('')}`:''}</section>`;}
+  const MT={data:null,busy:false,at:0};
+  function jrMaquinaTempoHtml(){
+    const cache=w.__mt1341Cache||MT.data;
+    if(!cache&&!MT.busy&&Date.now()-MT.at>900000&&typeof fetch==='function'){
+      MT.busy=true;MT.at=Date.now();
+      fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/extremos',{mode:'cors',credentials:'omit',signal:AbortSignal.timeout(8000)})
+        .then(r=>r.ok?r.json():null).then(j=>{if(j&&Array.isArray(j.indices)){MT.data=j;w.__mt1341Cache=j;}})
+        .catch(()=>{}).finally(()=>{MT.busy=false;try{jrPinta();}catch(_){}});
+    }
+    const an=cache?.maquina?.hojeVsPassado?.[0];
+    if(!an?.d)return '';
+    const anoAn=String(an.d).slice(0,4),anoHj=String(new Date().getFullYear());
+    const d=an.depois||{},f=v=>Number.isFinite(Number(v))?((Number(v)>0?'+':'')+Number(v).toFixed(1).replace('.',',')+'%'):'—';
+    return `<section class="jrsec jrmt1347"><div class="jrmt-top"><div><span class="jrmt-k">⏳ MÁQUINA DO TEMPO · HOJE × PASSADO</span><b>${esc(anoAn)} × ${esc(anoHj)} · ${esc(an.sim)}% de similaridade</b><p class="sm mut" style="margin:3px 0 0">Semana histórica mais parecida com hoje: ${esc(an.d)}</p></div></div><div class="jrmt-kpis"><span>IBOV 1m <b>${f(d.ibov?.s4)}</b></span><span>S&amp;P 1m <b>${f(d.spx?.s4)}</b></span><span>Dólar 1m <b>${f(d.brl?.s4)}</b></span><span>Ouro 1m <b>${f(d.ouro?.s4)}</b></span></div><div class="jrmt-acts"><button type="button" class="btn s" data-hub="mercado:ex">Abrir Máquina do Tempo</button><button type="button" class="btn s" data-c561="analogia">Capa ${esc(anoAn)} × ${esc(anoHj)}</button></div></section>`;
+  }
   const renderBody=jrCorpo;
   jrCorpo=function(){
     if(JRN.v?.manchete) JRN.v=publicEdition(JRN.v);
     if(JRN.arq?.manchete) JRN.arq=publicEdition(JRN.arq);
     const html=renderBody.apply(this,arguments),e=edition(jrVer());
-    if(!e?.qualidade) return html;
+    const mtBlock=jrMaquinaTempoHtml();
+    if(!e?.qualidade) return mtBlock?html.replace(/(<header class="jrcab">[\s\S]*?<\/header>)/,'$1'+mtBlock):html;
     const q=e.qualidade;
     const normalizedHtml=html.replace(/com pesquisa na internet e os números do app/g,e.pesquisa_web===true?'com pesquisa recuperada e dados desta edição':'com os dados recebidos; pesquisa web não confirmada em toda a edição');
-    return normalizedHtml+`<details class="jr-editorial-details"><summary>Fontes e conferência</summary><p class="sm mut">${esc(Q.phase(e).title)} · ${esc(e.snapshot.id)}</p>${[...q.problemas,...q.lacunas].map(x=>`<p class="sm mut">${esc(x)}</p>`).join('')}${privateHtml(e)}</details>`;
+    const withMt=mtBlock?normalizedHtml.replace(/(<header class="jrcab">[\s\S]*?<\/header>)/,'$1'+mtBlock):normalizedHtml;
+    return withMt+`<details class="jr-editorial-details"><summary>Fontes e conferência</summary><p class="sm mut">${esc(Q.phase(e).title)} · ${esc(e.snapshot.id)}</p>${[...q.problemas,...q.lacunas].map(x=>`<p class="sm mut">${esc(x)}</p>`).join('')}${privateHtml(e)}</details>`;
   };
 
-  const style=document.createElement('style');style.id='jornal-editorial-v714';style.textContent=`#app #jrbox button[data-jr-profit-capture]{min-height:44px!important;height:auto!important;max-height:none!important}.jr-editorial-details{margin-top:8px}.jr-editorial-details>summary{cursor:pointer;min-height:44px;font-size:12px;color:var(--mut)}.jr-gaveta{border:1px solid var(--bd);border-radius:10px;padding:0 12px;margin:10px 0;background:var(--bg)}.jr-gaveta>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;color:var(--tx);list-style:none}.jr-gaveta>summary::-webkit-details-marker{display:none}.jr-gaveta>summary::after{content:'▾';font-size:12px;color:var(--mut);transition:transform .16s ease}.jr-gaveta[open]>summary::after{transform:rotate(180deg)}.jr-gaveta[open]{padding-bottom:12px}.jr-gaveta-n{font-weight:500;color:var(--mut)}.jrind b,.jrfech td{font-variant-numeric:tabular-nums}`;document.head.append(style);
+  const style=document.createElement('style');style.id='jornal-editorial-v714';style.textContent=`#app #jrbox button[data-jr-profit-capture]{min-height:44px!important;height:auto!important;max-height:none!important}.jr-editorial-details{margin-top:8px}.jr-editorial-details>summary{cursor:pointer;min-height:44px;font-size:12px;color:var(--mut)}.jr-gaveta{border:1px solid var(--bd);border-radius:10px;padding:0 12px;margin:10px 0;background:var(--bg)}.jr-gaveta>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;color:var(--tx);list-style:none}.jr-gaveta>summary::-webkit-details-marker{display:none}.jr-gaveta>summary::after{content:'▾';font-size:12px;color:var(--mut);transition:transform .16s ease}.jr-gaveta[open]>summary::after{transform:rotate(180deg)}.jr-gaveta[open]{padding-bottom:12px}.jr-gaveta-n{font-weight:500;color:var(--mut)}.jrind b,.jrfech td{font-variant-numeric:tabular-nums}.jrmt1347{border:1px solid color-mix(in srgb,var(--ac) 35%,var(--bd));border-radius:12px;padding:12px;margin:10px 0;background:color-mix(in srgb,var(--ac) 6%,var(--bg2,var(--bg)))}.jrmt-k{display:block;font-size:10px;font-weight:700;letter-spacing:.08em;color:var(--ac);margin-bottom:2px}.jrmt-kpis{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.jrmt-kpis span{font-size:11.5px;padding:4px 8px;border-radius:8px;background:var(--bg);border:1px solid var(--bd);color:var(--mut)}.jrmt-kpis b{color:var(--tx);font-variant-numeric:tabular-nums}.jrmt-acts{display:flex;flex-wrap:wrap;gap:8px}`;document.head.append(style);
 })(window);

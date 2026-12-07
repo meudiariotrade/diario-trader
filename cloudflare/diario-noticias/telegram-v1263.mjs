@@ -467,17 +467,21 @@ export async function telegramRotaV1263(req, env, E) {
       return E({ ok: true, msgId, id }, req, env, 200, 'no-store');
     }
 
-    const tipo = ['entrada', 'saida', 'rebalanceamento', 'observacao', 'boletim_carteira', 'proximidade', 'fechamento_daytrade', 'extremo_historico'].includes(body?.tipo) ? body.tipo : 'entrada';
+    const tipo = ['entrada', 'saida', 'rebalanceamento', 'observacao', 'boletim_carteira', 'proximidade', 'fechamento_daytrade', 'extremo_historico', 'capa_jornal', 'maquina_tempo'].includes(body?.tipo) ? body.tipo : 'entrada';
     const payload = body?.payload && typeof body.payload === 'object' ? body.payload : {};
-    const html = await montarNotaTelegram(env, tipo, payload);
 
     let photoMsgId = null;
     if (path === '/v1/telegram/foto' && body?.pngBase64 && String(body.pngBase64).length < 4_000_000) {
-      const fname = String(body?.filename || `grafico-${payload.ticker || 'ativo'}.png`).replace(/[^a-zA-Z0-9._-]/g, '_');
-      const shortCap = String(body?.caption || `<b>📊 ${escHtml(payload.ticker || '')}</b>`).slice(0, 950);
+      const fname = String(body?.filename || `grafico-${payload.ticker || tipo || 'ativo'}.png`).replace(/[^a-zA-Z0-9._-]/g, '_');
+      const shortCap = String(body?.caption || `<b>📊 ${escHtml(payload.ticker || payload.titulo || 'Diário de Trader')}</b>`).slice(0, 1000);
       photoMsgId = await enviarFotoTelegram(token, chatId, fname, shortCap, String(body.pngBase64));
+      if (body?.somenteFoto && photoMsgId) {
+        if (kvKey && env.NEWS_CACHE) await env.NEWS_CACHE.put(kvKey, JSON.stringify({ em: new Date().toISOString(), tipo, photoMsgId }), { expirationTtl: KV_TTL }).catch(() => {});
+        return E({ ok: true, msgId: photoMsgId, photoMsgId, id }, req, env, 200, 'no-store');
+      }
     }
 
+    const html = await montarNotaTelegram(env, tipo, payload);
     const msgId = await enviarMensagemTelegram(token, chatId, html);
     if (kvKey && env.NEWS_CACHE) await env.NEWS_CACHE.put(kvKey, JSON.stringify({ em: new Date().toISOString(), tipo, msgId, photoMsgId }), { expirationTtl: KV_TTL }).catch(() => {});
     return E({ ok: true, msgId, photoMsgId, id }, req, env, 200, 'no-store');

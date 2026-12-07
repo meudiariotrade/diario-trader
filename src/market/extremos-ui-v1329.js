@@ -40,12 +40,43 @@
     try { localStorage.setItem(LS_KEY, JSON.stringify({ ...j, _cachedAt: Date.now() })); } catch {}
   }
 
+  let PROX_GATILHO = null, PROX_BUSCOU = false;
+  async function carregarProximoGatilho() {
+    if (PROX_BUSCOU) return;
+    PROX_BUSCOU = true;
+    try {
+      const [r0, r1] = await Promise.all([
+        fetch(API + '/v1/agenda?semana=0', { credentials: 'omit', signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(API + '/v1/agenda?semana=1', { credentials: 'omit', signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
+      const evs = [...(r0?.eventos || []), ...(r1?.eventos || [])];
+      const agora = Date.now(), lim = agora + 14 * 86400e3;
+      const reAlvo = /\b(payroll|non[- ]?farm|cpi|infla[çc][aã]o|copom|selic|fomc|fed|interest rate)\b/i;
+      const prox = evs
+        .filter((e) => e?.em && /^(BR|US)$/.test(String(e.p || '')) && reAlvo.test(String(e.t || '') + ' ' + String(e.orig || '')))
+        .map((e) => ({ ...e, ts: Date.parse(e.em) }))
+        .filter((e) => Number.isFinite(e.ts) && e.ts >= agora - 3600e3 && e.ts <= lim)
+        .sort((a, b) => a.ts - b.ts)[0];
+      if (prox) {
+        const dias = Math.max(0, Math.round((prox.ts - agora) / 86400e3));
+        const t = String(prox.t || prox.orig || '').toLowerCase();
+        const tag = /payroll|non[- ]?farm/.test(t) ? 'payroll' : /cpi|infla/.test(t) ? 'cpi' : /copom|selic/.test(t) ? 'copom' : 'fed';
+        const dataBr = new Date(prox.ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+        const horaBr = new Date(prox.ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+        PROX_GATILHO = { titulo: prox.t || prox.orig, pais: prox.p === 'BR' ? '🇧🇷' : '🇺🇸', dataBr, horaBr, dias, tag };
+        repinta();
+      }
+    } catch {}
+  }
+
   async function carregar(forcar = false) {
     if (ST.loading) return;
     if (!forcar) {
       const c = ST.dados || lerCache();
       if (c && (!c._cachedAt || Date.now() - c._cachedAt < CACHE_MS)) {
         ST.dados = c;
+        w.__mt1341Cache = ST.dados;
+        void carregarProximoGatilho();
         return;
       }
     }
@@ -57,9 +88,12 @@
       const j = await r.json();
       if (!Array.isArray(j?.indices) || !j.indices.length) throw new Error('Série histórica vazia');
       ST.dados = { ...j, _cachedAt: Date.now() };
+      w.__mt1341Cache = ST.dados;
       salvarCache(ST.dados);
+      void carregarProximoGatilho();
     } catch (e) {
       ST.dados = ST.dados || lerCache();
+      if (ST.dados) w.__mt1341Cache = ST.dados;
       ST.erro = ST.dados ? '' : 'Não foi possível carregar o Radar de Extremos agora (' + (e?.message || 'rede') + ').';
     } finally {
       ST.loading = false;
@@ -387,6 +421,26 @@
     </svg>`;
   }
 
+  function resumoTradesPeriodo(dataIso) {
+    try {
+      const t0 = Date.parse(String(dataIso || '') + 'T12:00:00Z');
+      if (!Number.isFinite(t0)) return null;
+      const de = t0 - 2 * 86400e3, ate = t0 + 7 * 86400e3;
+      const trades = Array.isArray(w.S?.trades) ? w.S.trades : [];
+      let n = 0, pl = 0;
+      for (const tr of trades) {
+        const dStr = String(tr?.dt || tr?.data || '').slice(0, 10);
+        const ts = Date.parse(dStr + 'T12:00:00Z');
+        if (!Number.isFinite(ts) || ts < de || ts > ate) continue;
+        n++;
+        pl += Number(tr.pl ?? tr.res ?? 0) || 0;
+      }
+      if (!n) return null;
+      const plTxt = (pl >= 0 ? '+' : '−') + 'R$ ' + Math.abs(pl).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return { n, pl, plTxt };
+    } catch { return null; }
+  }
+
   function renderLinhaTempo(D) {
     const evs = D?.maquina?.eventos || [];
     if (!evs.length) return '<div class="v4-card" style="padding:18px"><p class="mut">Toque em <b>Atualizar</b> para carregar a Linha do Tempo (2008–hoje).</p></div>';
@@ -395,6 +449,7 @@
       if (ev) {
         const cm = CAT_META[ev.cat] || { n: 'EVENTO', cor: '#94A3B8' };
         const nota = lerNotaEv(ev.id);
+        const meus = resumoTradesPeriodo(ev.d);
         const linhas = (ev.reacoes || []).map((r) => `<tr>
           <td><b>${esc(r.n)}</b></td>
           <td class="num ${corV(r.s1)}">${sinal(r.s1, 1)}</td>
@@ -410,6 +465,7 @@
           </div>
           <h3 style="margin:0 0 6px;font-size:20px">${esc(ev.titulo)}</h3>
           <p class="sm mut" style="margin:0 0 12px;line-height:1.5">${esc(ev.resumo)}</p>
+          ${meus ? `<div class="mt1347-meu-trade ${meus.pl >= 0 ? 'g' : 'r'}">📓 <b>Você operou nessa semana:</b> ${meus.n} trade${meus.n > 1 ? 's' : ''} · <b>${esc(meus.plTxt)}</b></div>` : ''}
           ${ev.curva?.length ? `<div class="sm mut" style="margin-bottom:6px;letter-spacing:.05em;text-transform:uppercase">${esc(ev.refNome || 'Ibovespa')} · antes e depois (semanas)</div><div class="ext1329-chartbox" style="margin-bottom:12px">${graficoEventoSvg(ev)}</div>` : ''}
           <div class="v4-tablewrap" style="overflow-x:auto;margin-bottom:12px">
             <table class="v4-table ext1329-tbl">
@@ -422,6 +478,8 @@
             <textarea id="mt1341-nota-inp" data-mt-nota="${esc(ev.id)}" rows="3" placeholder="Registre sua regra de defesa, tamanho de mão ou oportunidade para eventos parecidos…">${esc(nota)}</textarea>
           </div>
           <div class="ext1329-acts" style="margin-top:10px">
+            <button type="button" class="btn s" data-mt-ev-png="${esc(ev.id)}">⬇ Card PNG</button>
+            <button type="button" class="btn s" data-mt-ev-tg="${esc(ev.id)}">✈ Enviar no Telegram</button>
             <button type="button" class="btn" data-mt-modo="cenarios">Comparar com hoje →</button>
           </div>
         </section>`;
@@ -438,6 +496,7 @@
       // Sem 1 mês de dados ainda: mostra a 1ª semana; sem nada, omite.
       const rot = (n, r) => (!r ? '' : temNum(r.s4) ? `${n} ${sinal(r.s4, 1)} (1m)` : temNum(r.s1) ? `${n} ${sinal(r.s1, 1)} (1 sem)` : '');
       const resumeNums = [rot('IBOV', ib), rot('S&P', sp)].filter(Boolean).join(' · ') || (ib || sp ? 'Reação ainda em formação' : '');
+      const meus = resumoTradesPeriodo(ev.d);
       return `<button type="button" class="mt1341-ev" data-mt-ev="${esc(ev.id)}">
         <span class="mt1341-dot" style="border-color:${cm.cor}"></span>
         <div class="mt1341-ev-body">
@@ -448,6 +507,7 @@
           <b>${esc(ev.titulo)}</b>
           <p class="sm mut">${esc(ev.resumo)}</p>
           ${resumeNums ? `<small class="mt1341-nums">${esc(resumeNums)}</small>` : ''}
+          ${meus ? `<small class="mt1347-ev-tr ${meus.pl >= 0 ? 'g' : 'r'}">📓 Você operou aqui: ${meus.n} trade${meus.n > 1 ? 's' : ''} (${esc(meus.plTxt)})</small>` : ''}
         </div>
       </button>`;
     }).join('');
@@ -477,9 +537,19 @@
       </button>`;
     }).join('');
 
-    const ultHtml = (M.ultimaVez || []).map((u) => { pedirProfit(u); return `
-      <div class="mt1341-ult-card">
-        <div class="sm mut" style="letter-spacing:.05em;text-transform:uppercase">DA ÚLTIMA VEZ QUE… (${u.nCasos} casos)</div>
+    const proxBanner = PROX_GATILHO
+      ? `<div class="mt1347-prox-banner">⏱️ <b>Próximo gatilho na agenda${PROX_GATILHO.dias === 0 ? ' (HOJE)' : PROX_GATILHO.dias === 1 ? ' (amanhã)' : ` (em ${PROX_GATILHO.dias} dias)`}:</b> ${PROX_GATILHO.pais} ${esc(PROX_GATILHO.titulo)} · ${esc(PROX_GATILHO.dataBr)} às ${esc(PROX_GATILHO.horaBr)}</div>`
+      : '';
+
+    const ultHtml = (M.ultimaVez || []).map((u) => {
+      pedirProfit(u);
+      const ehProx = PROX_GATILHO && new RegExp(PROX_GATILHO.tag, 'i').test(String(u.id || '') + ' ' + String(u.titulo || ''));
+      return `
+      <div class="mt1341-ult-card${ehProx ? ' mt1347-ult-prox' : ''}">
+        <div class="sm mut" style="letter-spacing:.05em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center;gap:6px">
+          <span>DA ÚLTIMA VEZ QUE… (${u.nCasos} casos)</span>
+          ${ehProx ? '<span class="mt1347-prox-pill">PRÓXIMO NA AGENDA</span>' : ''}
+        </div>
         <b style="display:block;margin:3px 0 2px">${esc(u.titulo)}</b>
         <div class="sm mut" style="margin-bottom:8px;white-space:normal">${esc(u.sub)}</div>
         <div class="v4-tablewrap" style="overflow-x:auto">
@@ -489,7 +559,8 @@
           </table>
         </div>
         ${profitHtml(u)}
-      </div>`; }).join('');
+      </div>`;
+    }).join('');
 
     const compHtml = (M.hojeVsPassado || []).map((c, i) => {
       const chips = Object.values(c.depois || {}).map((x) =>
@@ -546,10 +617,14 @@
         <div class="mt1341-comp">${compHtml || '<p class="mut sm">Sem semanas comparáveis ainda.</p>'}</div>
         ${placarHtml}
         <div class="ext1329-acts" style="margin-top:10px">
+          <button type="button" class="btn s" data-mt-an-png="1">⬇ Card PNG</button>
+          <button type="button" class="btn s" data-mt-an-tg="1">✈ Telegram</button>
+          <button type="button" class="btn s" data-c561="analogia">🗞 Capa Revista</button>
           <button type="button" class="btn" data-mt-aurea="1">${ICO.aurea}Pedir leitura à Áurea</button>
         </div>
       </section>
       <section class="v4-card">
+        ${proxBanner}
         <div class="mt1341-ult-grid">${ultHtml || '<p class="mut sm">Sem dados de choques macro.</p>'}</div>
       </section>`;
   }
@@ -828,8 +903,181 @@
     salvarNotaEv(ta.dataset.mtNota, ta.value);
   });
 
+  async function baixarOuCompartilharPng(dataUrl, filename, titulo) {
+    const blob = await (await fetch(dataUrl)).blob();
+    const file = typeof File === 'function' ? new File([blob], filename, { type: 'image/png' }) : null;
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: titulo || 'Máquina do Tempo' });
+        w.toast?.('Card PNG pronto!');
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    const isIOS = /iPad|iPhone|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (isIOS) {
+      let ov = d.getElementById('ext1338-png-ov');
+      if (ov) ov.remove();
+      ov = d.createElement('div');
+      ov.id = 'ext1338-png-ov';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(4,7,13,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px';
+      ov.innerHTML = `<div style="color:#E2E8F0;font:600 13px system-ui,sans-serif;text-align:center">Segure a imagem abaixo e toque em <b>Salvar em Fotos</b></div>
+        <img src="${dataUrl}" alt="${esc(titulo || 'Máquina do Tempo')}" style="max-width:100%;max-height:72vh;border-radius:12px;border:1px solid rgba(34,211,238,.35)"/>
+        <button type="button" class="btn s" style="min-width:140px">Fechar</button>`;
+      ov.querySelector('button').onclick = () => ov.remove();
+      ov.onclick = (e2) => { if (e2.target === ov) ov.remove(); };
+      d.body.appendChild(ov);
+      return;
+    }
+    const burl = URL.createObjectURL(blob);
+    const a = d.createElement('a');
+    a.href = burl; a.download = filename; a.style.display = 'none';
+    d.body.appendChild(a);
+    a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(burl); }, 1500);
+    w.toast?.('Card PNG baixado!');
+  }
+
+  function wrapLines(ctx, txt, maxW, maxL) {
+    const words = String(txt || '').split(/\s+/).filter(Boolean), out = [];
+    let cur = '';
+    for (const wd of words) {
+      const t = cur ? cur + ' ' + wd : wd;
+      if (ctx.measureText(t).width > maxW && cur) { out.push(cur); cur = wd; } else cur = t;
+    }
+    if (cur) out.push(cur);
+    if (out.length > maxL) { out.length = maxL; out[maxL - 1] = out[maxL - 1].replace(/\s+\S*$/, '') + '…'; }
+    return out;
+  }
+
+  function gerarCardEventoPng(ev) {
+    const W = 1080, H = 1350, cv = d.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
+    const cm = CAT_META[ev.cat] || { n: 'EVENTO', cor: '#22D3EE' };
+    const bg = c.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0B0F17'); bg.addColorStop(1, '#06080E');
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    c.strokeStyle = 'rgba(148,163,184,0.18)'; c.lineWidth = 2; c.strokeRect(24, 24, W - 48, H - 48);
+
+    c.fillStyle = '#22D3EE'; c.font = '700 22px ui-monospace,monospace';
+    c.fillText('DIÁRIO DE TRADER · MÁQUINA DO TEMPO', 64, 88);
+    c.fillStyle = cm.cor; c.font = '700 22px ui-monospace,monospace';
+    c.textAlign = 'right'; c.fillText(`${cm.n} · ${fmtMesAno(ev.d).toUpperCase()}`, W - 64, 88);
+    c.textAlign = 'left';
+
+    c.fillStyle = '#F8FAFC'; c.font = '800 50px system-ui,-apple-system,sans-serif';
+    let y = 162;
+    for (const ln of wrapLines(c, ev.titulo, W - 128, 3)) { c.fillText(ln, 64, y); y += 60; }
+    c.fillStyle = '#94A3B8'; c.font = '500 26px system-ui,-apple-system,sans-serif';
+    y += 8;
+    for (const ln of wrapLines(c, ev.resumo, W - 128, 4)) { c.fillText(ln, 64, y); y += 36; }
+
+    const meus = resumoTradesPeriodo(ev.d);
+    if (meus) {
+      y += 14;
+      c.fillStyle = meus.pl >= 0 ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)';
+      c.fillRect(64, y, W - 128, 56);
+      c.fillStyle = meus.pl >= 0 ? '#34D399' : '#F87171';
+      c.font = '700 24px system-ui,-apple-system,sans-serif';
+      c.fillText(`Você operou nessa semana: ${meus.n} trade(s) · ${meus.plTxt}`, 84, y + 36);
+      y += 74;
+    }
+
+    y += 28;
+    c.fillStyle = '#111827'; c.fillRect(64, y, W - 128, 56 + (ev.reacoes || []).length * 64);
+    c.strokeStyle = 'rgba(148,163,184,0.18)'; c.strokeRect(64, y, W - 128, 56 + (ev.reacoes || []).length * 64);
+    c.fillStyle = '#94A3B8'; c.font = '700 18px ui-monospace,monospace';
+    c.fillText('ATIVO', 86, y + 36);
+    c.textAlign = 'right';
+    c.fillText('1 SEM', 480, y + 36); c.fillText('1 MÊS', 630, y + 36);
+    c.fillText('3 MESES', 785, y + 36); c.fillText('PIOR', 915, y + 36); c.fillText('VOLTOU', W - 82, y + 36);
+
+    (ev.reacoes || []).forEach((r, i) => {
+      const ry = y + 96 + i * 64;
+      c.strokeStyle = 'rgba(148,163,184,0.1)'; c.beginPath(); c.moveTo(80, ry - 38); c.lineTo(W - 80, ry - 38); c.stroke();
+      c.textAlign = 'left'; c.fillStyle = '#F8FAFC'; c.font = '700 24px system-ui,sans-serif'; c.fillText(r.n, 86, ry);
+      c.textAlign = 'right'; c.font = '700 22px ui-monospace,monospace';
+      c.fillStyle = r.s1 >= 0 ? '#34D399' : '#F87171'; c.fillText(sinal(r.s1, 1), 480, ry);
+      c.fillStyle = r.s4 >= 0 ? '#34D399' : '#F87171'; c.fillText(sinal(r.s4, 1), 630, ry);
+      c.fillStyle = r.s12 >= 0 ? '#34D399' : '#F87171'; c.fillText(sinal(r.s12, 1), 785, ry);
+      c.fillStyle = '#F87171'; c.fillText(sinal(r.pior, 1), 915, ry);
+      c.fillStyle = '#CBD5E1'; c.fillText(String(r.voltou || '—'), W - 82, ry);
+    });
+
+    c.textAlign = 'left'; c.fillStyle = '#64748B'; c.font = '500 20px ui-monospace,monospace';
+    c.fillText('diariodetrader · dados semanais históricos (Yahoo Finance) · não é recomendação', 64, H - 56);
+    return cv.toDataURL('image/png');
+  }
+
+  function gerarCardAnalogiaPng(D) {
+    const W = 1080, H = 1350, cv = d.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
+    const bg = c.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0B0F17'); bg.addColorStop(1, '#06080E');
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    c.strokeStyle = 'rgba(148,163,184,0.18)'; c.lineWidth = 2; c.strokeRect(24, 24, W - 48, H - 48);
+
+    const an0 = (D?.maquina?.hojeVsPassado || [])[0];
+    const anoAn = an0?.d ? String(an0.d).slice(0, 4) : 'PASSADO';
+    const anoHj = String(new Date().getFullYear());
+
+    c.fillStyle = '#22D3EE'; c.font = '700 22px ui-monospace,monospace';
+    c.fillText('DIÁRIO DE TRADER · MÁQUINA DO TEMPO', 64, 88);
+    c.fillStyle = '#F8FAFC'; c.font = '900 72px system-ui,-apple-system,sans-serif';
+    c.fillText(`HOJE × PASSADO (${anoAn} × ${anoHj})`, 64, 174);
+    c.fillStyle = '#94A3B8'; c.font = '500 25px system-ui,-apple-system,sans-serif';
+    c.fillText('Os 5 termômetros de estresse hoje e as 3 semanas históricas mais parecidas', 64, 218);
+
+    // 5 termômetros
+    const inds = (D?.indices || []).slice(0, 5);
+    let y = 260;
+    if (inds.length) {
+      const colW = (W - 128) / inds.length;
+      inds.forEach((x, i) => {
+        const bx = 64 + i * colW, bw = colW - 12;
+        c.fillStyle = '#111827'; c.fillRect(bx, y, bw, 150);
+        c.strokeStyle = 'rgba(148,163,184,0.2)'; c.strokeRect(bx, y, bw, 150);
+        c.fillStyle = '#94A3B8'; c.font = '700 16px ui-monospace,monospace';
+        c.fillText(String(x.categoria || '').toUpperCase().slice(0, 12), bx + 14, y + 34);
+        c.fillStyle = x.status?.cor || '#22D3EE'; c.font = '800 44px ui-monospace,monospace';
+        c.fillText(nBr(x.valor, 1), bx + 14, y + 92);
+        c.fillStyle = '#CBD5E1'; c.font = '600 16px ui-monospace,monospace';
+        c.fillText(`P${nBr(x.percentil, 0)} · ${String(x.status?.rot || '').slice(0, 10)}`, bx + 14, y + 130);
+      });
+      y += 186;
+    }
+
+    // 3 semanas parecidas
+    for (const an of (D?.maquina?.hojeVsPassado || []).slice(0, 3)) {
+      c.fillStyle = '#111827'; c.fillRect(64, y, W - 128, 224);
+      c.strokeStyle = 'rgba(34,211,238,0.26)'; c.strokeRect(64, y, W - 128, 224);
+      c.fillStyle = '#F8FAFC'; c.font = '800 30px system-ui,sans-serif';
+      c.fillText(`Semana de ${fmtMesAno(an.d)} (${an.d})`, 88, y + 48);
+      c.textAlign = 'right'; c.fillStyle = '#22D3EE'; c.font = '700 26px ui-monospace,monospace';
+      c.fillText(`${an.sim}% parecido`, W - 88, y + 48);
+      c.textAlign = 'left'; c.fillStyle = '#94A3B8'; c.font = '600 18px ui-monospace,monospace';
+      c.fillText('O QUE VEIO 1 MÊS DEPOIS:', 88, y + 92);
+      const deps = Object.values(an.depois || {}).slice(0, 5);
+      const dw = (W - 176) / Math.max(1, deps.length);
+      deps.forEach((p, idx) => {
+        const px = 88 + idx * dw;
+        c.fillStyle = '#94A3B8'; c.font = '700 18px system-ui,sans-serif'; c.fillText(p.n, px, y + 138);
+        c.fillStyle = p.s4 >= 0 ? '#34D399' : '#F87171'; c.font = '800 32px ui-monospace,monospace';
+        c.fillText(sinal(p.s4, 1), px, y + 184);
+      });
+      y += 248;
+    }
+
+    c.fillStyle = '#64748B'; c.font = '500 20px ui-monospace,monospace';
+    c.fillText('diariodetrader · máquina do tempo · passado não garante retorno futuro', 64, H - 56);
+    return cv.toDataURL('image/png');
+  }
+
   d.addEventListener('click', async (ev) => {
-    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea]');
+    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea],[data-mt-ev-png],[data-mt-ev-tg],[data-mt-an-png],[data-mt-an-tg]');
     if (!el) return;
     ev.preventDefault();
     if (el.dataset.mtModo) { ST.modo = el.dataset.mtModo; ST.evSel = ''; repinta(); return; }
@@ -838,6 +1086,54 @@
     if (el.dataset.mtBack) { ST.evSel = ''; repinta(); return; }
     if (el.dataset.mtCiclo) { ST.cicloTab = el.dataset.mtCiclo; ST.cicloSel = ''; repinta(); return; }
     if (el.dataset.mtFase) { ST.cicloSel = el.dataset.mtFase; repinta(); return; }
+    if (el.dataset.mtEvPng || el.dataset.mtEvTg) {
+      const evObj = (ST.dados?.maquina?.eventos || []).find((x) => x.id === (el.dataset.mtEvPng || el.dataset.mtEvTg));
+      if (!evObj) return;
+      const txt0 = el.textContent; el.disabled = true; el.textContent = el.dataset.mtEvTg ? 'Enviando…' : 'Gerando…';
+      try {
+        const dataUrl = gerarCardEventoPng(evObj);
+        if (el.dataset.mtEvPng) {
+          await baixarOuCompartilharPng(dataUrl, `maquina-tempo-${evObj.id}.png`, evObj.titulo);
+        } else {
+          const r = await fetch(API + '/v1/telegram/foto', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: `mt-ev-${evObj.id}-${Date.now()}`, tipo: 'maquina_tempo', somenteFoto: true, forcar: true,
+              pngBase64: dataUrl.replace(/^data:image\/png;base64,/, ''),
+              filename: `maquina-tempo-${evObj.id}.png`,
+              caption: `⏳ <b>Máquina do Tempo · ${esc(evObj.titulo)}</b> (${esc(fmtMesAno(evObj.d))})\n${esc(evObj.resumo)}`.slice(0, 980),
+            }),
+          }).then((res) => res.json());
+          w.toast?.(r?.ok ? 'Evento enviado no Telegram!' : 'Falha ao enviar ao Telegram.');
+        }
+      } catch { w.toast?.('Erro ao gerar card.'); }
+      finally { el.disabled = false; el.textContent = txt0; }
+      return;
+    }
+    if (el.dataset.mtAnPng || el.dataset.mtAnTg) {
+      if (!ST.dados) return;
+      const txt0 = el.textContent; el.disabled = true; el.textContent = el.dataset.mtAnTg ? 'Enviando…' : 'Gerando…';
+      try {
+        const dataUrl = gerarCardAnalogiaPng(ST.dados);
+        if (el.dataset.mtAnPng) {
+          await baixarOuCompartilharPng(dataUrl, `hoje-vs-passado-${new Date().toISOString().slice(0, 10)}.png`, 'Máquina do Tempo · Hoje × Passado');
+        } else {
+          const an0 = ST.dados?.maquina?.hojeVsPassado?.[0];
+          const r = await fetch(API + '/v1/telegram/foto', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: `mt-an-${Date.now()}`, tipo: 'maquina_tempo', somenteFoto: true, forcar: true,
+              pngBase64: dataUrl.replace(/^data:image\/png;base64,/, ''),
+              filename: `hoje-vs-passado-${new Date().toISOString().slice(0, 10)}.png`,
+              caption: `⏳ <b>Máquina do Tempo · Hoje × Passado</b>${an0?.d ? `\nSemana mais parecida: <b>${esc(an0.d)}</b> (${esc(an0.sim)}%)` : ''}`,
+            }),
+          }).then((res) => res.json());
+          w.toast?.(r?.ok ? 'Comparativo enviado no Telegram!' : 'Falha ao enviar ao Telegram.');
+        }
+      } catch { w.toast?.('Erro ao gerar card.'); }
+      finally { el.disabled = false; el.textContent = txt0; }
+      return;
+    }
     if (el.dataset.mtAurea) {
       // v1348: o atalho antigo (aureaAbrirComPrompt) não existe; usa o mesmo painel da Áurea do resto do app.
       const D = ST.dados || {};
@@ -872,40 +1168,7 @@
       const txt0 = el.textContent; el.disabled = true; el.textContent = 'Gerando PNG…';
       try {
         const dataUrl = await gerarCardPng(idx);
-        const filename = `extremos-${idx.id}-${new Date().toISOString().slice(0, 10)}.png`;
-        const blob = await (await fetch(dataUrl)).blob();
-        const file = typeof File === 'function' ? new File([blob], filename, { type: 'image/png' }) : null;
-        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({ files: [file], title: idx.titulo || 'Máquina do Tempo' });
-            w.toast?.('Card PNG pronto!');
-            return;
-          } catch (err) {
-            if (err?.name === 'AbortError') return;
-          }
-        }
-        const isIOS = /iPad|iPhone|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        if (isIOS) {
-          let ov = d.getElementById('ext1338-png-ov');
-          if (ov) ov.remove();
-          ov = d.createElement('div');
-          ov.id = 'ext1338-png-ov';
-          ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(4,7,13,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px';
-          ov.innerHTML = `<div style="color:#E2E8F0;font:600 13px system-ui,sans-serif;text-align:center">Segure a imagem abaixo e toque em <b>Salvar em Fotos</b></div>
-            <img src="${dataUrl}" alt="${esc(idx.titulo)}" style="max-width:100%;max-height:72vh;border-radius:12px;border:1px solid rgba(34,211,238,.35)"/>
-            <button type="button" class="btn s" style="min-width:140px">Fechar</button>`;
-          ov.querySelector('button').onclick = () => ov.remove();
-          ov.onclick = (e2) => { if (e2.target === ov) ov.remove(); };
-          d.body.appendChild(ov);
-          return;
-        }
-        const burl = URL.createObjectURL(blob);
-        const a = d.createElement('a');
-        a.href = burl; a.download = filename; a.style.display = 'none';
-        d.body.appendChild(a);
-        a.click();
-        setTimeout(() => { a.remove(); URL.revokeObjectURL(burl); }, 1500);
-        w.toast?.('Card PNG baixado!');
+        await baixarOuCompartilharPng(dataUrl, `extremos-${idx.id}-${new Date().toISOString().slice(0, 10)}.png`, idx.titulo);
       } catch { w.toast?.('Erro ao gerar PNG.'); }
       finally { el.disabled = false; el.textContent = txt0; }
       return;

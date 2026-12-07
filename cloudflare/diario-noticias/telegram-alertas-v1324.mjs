@@ -85,14 +85,57 @@ export function detectarPreDados(agenda, agora = Date.now()) {
     }));
 }
 
-export function formatarPreDado(ev) {
+export function contextoHistoricoPreDado(titulo, extremos) {
+  const itens = lista(extremos?.maquina?.ultimaVez);
+  if (!itens.length) return '';
+  const t = String(titulo || '').toLowerCase();
+  let alvo = null;
+  if (/payroll|emprego|non[- ]?farm/.test(t)) alvo = itens.find((x) => /payroll/i.test(x.id || x.titulo || ''));
+  else if (/cpi|infla[çc][aã]o|pce/.test(t)) alvo = itens.find((x) => /cpi|infla/i.test(x.id || x.titulo || ''));
+  else if (/copom|selic/.test(t)) alvo = itens.find((x) => /copom|selic/i.test(x.id || x.titulo || ''));
+  else if (/fomc|fed|juros/.test(t)) alvo = itens.find((x) => /fed|fomc|copom/i.test(x.id || x.titulo || ''));
+  if (!alvo || !Array.isArray(alvo.linhas) || !alvo.linhas.length) return '';
+  const pts = alvo.linhas
+    .filter((l) => Number.isFinite(Number(l.s1)))
+    .map((l) => `${esc(String(l.ativo || '').replace(/ \(proxy .*\)/, ''))} ${sinal(Number(l.s1), 1)}%`);
+  if (!pts.length) return '';
+  return `⏳ <i>Da última vez (${esc(alvo.titulo || alvo.id)}): reação média 1s → ${pts.join(' · ')}</i>`;
+}
+
+export function formatarPreDado(ev, extremos = null) {
   const detalhes = [ev.proj ? `Consenso: <code>${esc(ev.proj)}</code>` : '', ev.ant ? `Anterior: <code>${esc(ev.ant)}</code>` : ''].filter(Boolean).join(' · ');
+  const hist = contextoHistoricoPreDado(ev.titulo, extremos);
   return [
     `⏰ <b>Alerta Pré-Dado · em ~${ev.faltam} min (${esc(ev.hora)})</b>`,
     `${ev.pais} · <b>${esc(ev.titulo)}</b>`,
     detalhes ? detalhes : '',
+    hist ? hist : '',
     '<i>Atenção a posições abertas e stops no WIN/WDO/EUA antes da divulgação.</i>',
   ].filter(Boolean).join('\n');
+}
+
+export function formatarResumoSemanalMaquinaTempo(extremos, diaBrTxt = '') {
+  const inds = lista(extremos?.indices).filter((x) => x && Number.isFinite(Number(x.valor)));
+  if (!inds.length) return '';
+  const L = [`⏳ <b>Máquina do Tempo · Panorama da Semana</b>${diaBrTxt ? ` (${esc(diaBrTxt)})` : ''}`, '', '<b>🌡️ Os 5 Termômetros</b>'];
+  for (const idx of inds.slice(0, 5)) {
+    L.push(`• <b>${esc(idx.titulo)}</b>: <code>${nBr(Number(idx.valor), 1)}</code> (${esc(idx.status?.rot || 'Neutro')} · P${esc(idx.percentil)}%)`);
+  }
+  const anas = lista(extremos?.maquina?.hojeVsPassado).slice(0, 2);
+  if (anas.length) {
+    L.push('', '<b>🧭 Hoje × Passado (semanas mais parecidas)</b>');
+    for (const a of anas) {
+      const d = a.depois || {};
+      const m = [
+        Number.isFinite(Number(d.ibov?.s4)) ? `IBOV ${sinal(Number(d.ibov.s4), 1)}%` : '',
+        Number.isFinite(Number(d.spx?.s4)) ? `S&amp;P ${sinal(Number(d.spx.s4), 1)}%` : '',
+        Number.isFinite(Number(d.brl?.s4)) ? `Dólar ${sinal(Number(d.brl.s4), 1)}%` : '',
+      ].filter(Boolean).join(' · ');
+      L.push(`• <b>${esc(a.d)}</b> (${esc(a.sim)}%)${m ? `\n  <i>1 mês depois: ${m}</i>` : ''}`);
+    }
+  }
+  L.push('', '<i>Abra Mercado › Tempo no app para explorar a linha do tempo completa e gerar o card PNG.</i>');
+  return L.join('\n');
 }
 
 /* ---------- 3) Alerta de Volatilidade Intraday ---------- */
@@ -186,15 +229,18 @@ export async function cronAlertasTelegramV1324(ms, env, buscar = fetch, buscarLo
   if (!env?.NEWS_CACHE || !env?.TELEGRAM_BOT_TOKEN || !env?.TELEGRAM_CHAT_ID || typeof buscarLocal !== 'function') return { pulado: true };
   const m = minSp(ms);
   const dia = diaSp(ms);
+  const dow = new Date(dia + 'T12:00:00Z').getUTCDay();
   const enviados = [];
 
-  // 1) Pré-dado macro (roda a cada 4 min nos dias úteis entre 07h e 20h)
+  // 1) Pré-dado macro (roda a cada 4 min nos dias úteis entre 07h e 20h) — agora com histórico "Da última vez que..."
   if (m % 4 === 0 && m >= 420 && m <= 1200) {
     const agenda = await lerJsonLocal(buscarLocal, '/v1/agenda?semana=0');
-    for (const ev of detectarPreDados(agenda, ms)) {
+    const preDados = detectarPreDados(agenda, ms);
+    const extPre = preDados.length ? await lerJsonLocal(buscarLocal, '/v1/extremos') : null;
+    for (const ev of preDados) {
       const k = `${KV_PREF}predado:${dia}:${ev.id}`;
       if (await env.NEWS_CACHE.get(k)) continue;
-      const r = await tgSend(env, formatarPreDado(ev), buscar);
+      const r = await tgSend(env, formatarPreDado(ev, extPre), buscar);
       if (r.ok) {
         await env.NEWS_CACHE.put(k, '1', { expirationTtl: 2 * 86400 });
         enviados.push('predado:' + ev.titulo);
@@ -260,23 +306,60 @@ export async function cronAlertasTelegramV1324(ms, env, buscar = fetch, buscarLo
     }
   }
 
-  // 4) Radar de Extremos Históricos (percentil >= 95%, checado a cada 60 min com dedup de 7 dias por índice)
+  // 4) Radar de Extremos Históricos (percentil >= 95% ou mudança de regime >= 80 / <= 20, checado a cada 60 min)
   if (m % 60 === 0 && m >= 480 && m <= 1260) {
     const ext = await lerJsonLocal(buscarLocal, '/v1/extremos');
     for (const idx of lista(ext?.indices)) {
-      if ((Number(idx?.percentil) || 0) < 95) continue;
-      const k = `${KV_PREF}extremo:${idx.id}`;
-      if (await env.NEWS_CACHE.get(k)) continue;
-      const corpo = [
-        `🔥 <b>EXTREMO HISTÓRICO · ${esc(idx.titulo)}</b>`,
-        `• Leitura: <b>${esc(idx.valor)}${esc(idx.unidade || '')}</b> · Status: <b>${esc(idx.status?.rot || 'EXTREMO')}</b> (percentil ${esc(idx.percentil)}%)`,
-        '',
-        ...lista(idx.texto).map((p) => esc(p)),
-      ].join('\n');
-      const r = await tgSend(env, corpo, buscar);
-      if (r.ok) {
-        await env.NEWS_CACHE.put(k, '1', { expirationTtl: 7 * 86400 });
-        enviados.push('extremo:' + idx.id);
+      const pct = Number(idx?.percentil) || 0;
+      const val = Number(idx?.valor);
+      if (pct >= 95) {
+        const k = `${KV_PREF}extremo:${idx.id}`;
+        if (!await env.NEWS_CACHE.get(k)) {
+          const corpo = [
+            `🔥 <b>EXTREMO HISTÓRICO · ${esc(idx.titulo)}</b>`,
+            `• Leitura: <b>${esc(idx.valor)}${esc(idx.unidade || '')}</b> · Status: <b>${esc(idx.status?.rot || 'EXTREMO')}</b> (percentil ${esc(idx.percentil)}%)`,
+            '',
+            ...lista(idx.texto).map((p) => esc(p)),
+          ].join('\n');
+          const r = await tgSend(env, corpo, buscar);
+          if (r.ok) {
+            await env.NEWS_CACHE.put(k, '1', { expirationTtl: 7 * 86400 });
+            enviados.push('extremo:' + idx.id);
+          }
+        }
+      } else if (Number.isFinite(val) && (val >= 80 || val <= 20)) {
+        const zona = val >= 80 ? 'estresse' : 'calmaria';
+        const k = `${KV_PREF}regime:${idx.id}:${zona}`;
+        if (!await env.NEWS_CACHE.get(k)) {
+          const ic = zona === 'estresse' ? '⚠️' : '🟢';
+          const rotZona = zona === 'estresse' ? 'Zona de Estresse Alto (≥80)' : 'Zona de Calmaria / Complacência (≤20)';
+          const corpo = [
+            `${ic} <b>Mudança de Regime · ${esc(idx.titulo)}</b>`,
+            `• Leitura: <b>${nBr(val, 1)}</b> · ${rotZona} (P${esc(idx.percentil)}%)`,
+            `<i>Monitor da Máquina do Tempo · Diário de Trader</i>`,
+          ].join('\n');
+          const r = await tgSend(env, corpo, buscar);
+          if (r.ok) {
+            await env.NEWS_CACHE.put(k, '1', { expirationTtl: 3 * 86400 });
+            enviados.push(`regime:${idx.id}:${zona}`);
+          }
+        }
+      }
+    }
+  }
+
+  // 5) Resumo Semanal da Máquina do Tempo (domingo às 19h20 BRT = min 1160)
+  if (dow === 0 && m >= 1160 && m <= 1180 && m % 10 === 0) {
+    const k = `${KV_PREF}mt-semanal:${dia}`;
+    if (!await env.NEWS_CACHE.get(k)) {
+      const ext = await lerJsonLocal(buscarLocal, '/v1/extremos');
+      const txt = formatarResumoSemanalMaquinaTempo(ext, dia.slice(8, 10) + '/' + dia.slice(5, 7));
+      if (txt) {
+        const r = await tgSend(env, txt, buscar);
+        if (r.ok) {
+          await env.NEWS_CACHE.put(k, '1', { expirationTtl: 8 * 86400 });
+          enviados.push('mt-semanal:' + dia);
+        }
       }
     }
   }

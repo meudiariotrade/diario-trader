@@ -373,29 +373,57 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
   }
 
   function gerarEdicaoJornal() {
-    const itens = (st.mesa?.itens || []).filter(Boolean);
+    const brutos = (st.mesa?.itens || []).filter(Boolean);
+    if (!brutos.length) return null;
+    const STOP = new Set(['para', 'com', 'sem', 'por', 'das', 'dos', 'que', 'uma', 'uns', 'mais', 'como', 'sobre', 'entre', 'apos', 'antes', 'pelo', 'pela', 'ante', 'hoje', 'ontem', 'mercado', 'mercados', 'brasil']);
+    const toks = s => new Set(sem(s).replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !STOP.has(w)));
+    const parecido = (a, b) => {
+      const ta = toks(a), tb = toks(b);
+      if (!ta.size || !tb.size) return sem(a).slice(0, 28) === sem(b).slice(0, 28);
+      let c = 0;
+      for (const w of ta) if (tb.has(w)) c++;
+      return c / Math.min(ta.size, tb.size) >= 0.55;
+    };
+    const itens = [];
+    for (const it of brutos) {
+      const tit = fmtTit(it.ia?.titulo_pt || it.titulo);
+      if (!tit || tit.length < 10) continue;
+      if (itens.some(p => parecido(p._tit, tit))) continue;
+      itens.push({ ...it, _tit: tit });
+      if (itens.length >= 16) break;
+    }
     if (!itens.length) return null;
     const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
     const hBr = Number(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'America/Sao_Paulo' })) || 9;
     const edicao = hBr < 12 ? 'manha' : hBr < 18 ? 'tarde' : 'noite';
     const nome = edicao === 'manha' ? 'Edição da manhã · ao vivo' : edicao === 'tarde' ? 'Edição do pregão · ao vivo' : 'Edição da noite · ao vivo';
-    const caderno = it => {
+    const editoriaInfo = it => {
       const t = sem((it.ia?.titulo_pt || '') + ' ' + it.titulo);
-      if (/\b(copom|selic|ipca|caged|pib|payroll|fed|fomc|cpi|juros|dolar)\b/.test(t)) return 'Macro & Juros';
-      if (/\b(haddad|galipolo|fiscal|orcamento|tesouro|banco central)\b/.test(t)) return 'Política & Fiscal';
-      if (/\b(petroleo|brent|minerio|ouro|opep|petrobras|vale)\b/.test(t)) return 'Commodities';
-      return 'Empresas & Mercado';
+      if (/\b(copom|selic|ipca|caged|pib|payroll|fed|fomc|cpi|juros)\b/.test(t)) return ['Juros e política monetária', 'JUROS & MACRO'];
+      if (/\b(dolar|cambio|ptax|wdo|dxy)\b/.test(t)) return ['Câmbio', 'CÂMBIO & FLUXO'];
+      if (/\b(haddad|galipolo|fiscal|orcamento|tesouro|banco central)\b/.test(t)) return ['Contas públicas', 'POLÍTICA & FISCAL'];
+      if (/\b(petroleo|brent|minerio|ouro|opep|petrobras|vale)\b/.test(t)) return ['Commodities', 'ENERGIA & MINÉRIO'];
+      if (/\b(wall street|nasdaq|s&p|eua|china|europa|tarifa|guerra)\b/.test(t)) return ['Internacional', 'MERCADOS GLOBAIS'];
+      return ['Empresas', 'BOLSA & COMPANHIAS'];
     };
-    const toMat = it => ({
-      caderno: caderno(it),
-      titulo: fmtTit(it.ia?.titulo_pt || it.titulo),
-      linha_fina: it.ia?.porque || (it.ativos?.length ? 'Ativos: ' + it.ativos.slice(0, 5).join(', ') : ''),
-      texto: [it.ia?.resumo || fmtTit(it.titulo), it.ia?.porque ? 'Por que importa: ' + it.ia.porque : '', it.ia?.acompanhar ? 'Acompanhar: ' + it.ia.acompanhar : '', it.reacao?.texto ? 'Reação medida: ' + it.reacao.texto : ''].filter(Boolean).join('\n\n'),
-    });
+    const toMat = it => {
+      const [editoria, chapeu] = editoriaInfo(it);
+      return {
+        editoria,
+        chapeu,
+        caderno: editoria,
+        titulo: it._tit,
+        linha_fina: it.ia?.porque || (it.ativos?.length ? 'Ativos em foco: ' + it.ativos.slice(0, 5).join(', ') : ''),
+        texto: [it.ia?.resumo || it._tit, it.ia?.porque ? 'Por que importa: ' + it.ia.porque : '', it.ia?.acompanhar ? 'Acompanhar: ' + it.ia.acompanhar : '', it.reacao?.texto ? 'Reação medida: ' + it.reacao.texto : ''].filter(Boolean).join('\n\n'),
+        por_que_importa: it.ia?.porque || '',
+      };
+    };
     const dados = dadosHoje();
+    const materiasItens = itens.slice(1, 9);
+    const extrasPoucas = itens.slice(9, 15).map(it => it._tit);
     const emPoucas = [
       ...dados.slice(0, 4).map(e => `${e.p || ''} ${e.t}: ${e.atual}${e.proj ? ' (proj. ' + e.proj + ')' : ''}${e.ant ? ' · ant. ' + e.ant : ''}`),
-      ...itens.slice(1, 5).map(it => fmtTit(it.ia?.titulo_pt || it.titulo)),
+      ...extrasPoucas,
     ].slice(0, 6);
     const ag = [...dados, ...agendaAgora()].slice(0, 8).map(e => ({
       quando: hora(e.em),
@@ -405,7 +433,7 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
     return {
       dia: hoje, edicao, nome,
       gerado: st.mesa?.atualizadoEm || new Date().toISOString(),
-      manchete: toMat(itens[0]), em_poucas_linhas: emPoucas, materias: itens.slice(1, 9).map(toMat), agenda: ag, fonte_cloudflare: true,
+      manchete: toMat(itens[0]), em_poucas_linhas: emPoucas, materias: materiasItens.map(toMat), agenda: ag, fonte_cloudflare: true,
     };
   }
 

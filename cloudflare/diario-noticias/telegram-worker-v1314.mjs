@@ -17,7 +17,7 @@ const horaSp = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit
 const diaSemSp = (ms) => DIAS[new Date(diaSp(ms) + 'T12:00:00Z').getUTCDay()];
 function diaBr(dia) { const d = new Date(dia + 'T12:00:00Z'); return DIAS[d.getUTCDay()] + ' ' + dia.slice(8, 10) + '/' + dia.slice(5, 7); }
 
-export const ROTAS_TG_V1314 = Object.freeze(['/v1/mercado', '/v1/juros', '/v1/fluxo', '/v1/agenda?semana=0', '/v1/agenda?semana=1', '/v1/mesa']);
+export const ROTAS_TG_V1314 = Object.freeze(['/v1/mercado', '/v1/juros', '/v1/fluxo', '/v1/agenda?semana=0', '/v1/agenda?semana=1', '/v1/mesa', '/v1/extremos']);
 
 /** Busca as rotas pelo próprio Worker (buscarLocal(rota) → Response). Falha de uma rota não derruba as outras. */
 export async function coletarDadosTelegram(buscarLocal) {
@@ -28,6 +28,7 @@ export async function coletarDadosTelegram(buscarLocal) {
   return {
     mercado: out['/v1/mercado'], juros: out['/v1/juros'], fluxo: out['/v1/fluxo'],
     agenda: [...lista(out['/v1/agenda?semana=0']?.eventos), ...lista(out['/v1/agenda?semana=1']?.eventos)], mesa: out['/v1/mesa'],
+    extremos: out['/v1/extremos'],
   };
 }
 
@@ -72,16 +73,98 @@ export function linhaFluxo(f) {
   return `• Estrangeiro na B3 em ${esc(u.d.slice(8, 10) + '/' + u.d.slice(5, 7))}: <b>${est >= 0 ? 'entrada' : 'saída'} de R$ ${nBr(Math.abs(est) / 1e3, 2)} bi</b>${Number.isFinite(mes) ? ` · no mês: ${mes >= 0 ? '+' : '−'}R$ ${nBr(Math.abs(mes) / 1e3, 2)} bi` : ''}`;
 }
 
-/** Destaques da mesa (nota do código), em português; título traduzido pela IA quando a fonte é em inglês. */
+const STOP = new Set(['para', 'com', 'sem', 'por', 'das', 'dos', 'que', 'uma', 'uns', 'mais', 'como', 'sobre', 'entre', 'apos', 'antes', 'pelo', 'pela', 'ante', 'hoje', 'ontem', 'mercado', 'mercados']);
+function tokensTit(s) {
+  return new Set(String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 4 && !STOP.has(w)));
+}
+function titSimilar(a, b) {
+  const ta = tokensTit(a), tb = tokensTit(b);
+  if (!ta.size || !tb.size) return String(a || '').slice(0, 28).toLowerCase() === String(b || '').slice(0, 28).toLowerCase();
+  let com = 0;
+  for (const w of ta) if (tb.has(w)) com++;
+  return com / Math.min(ta.size, tb.size) >= 0.55;
+}
+
+/** Destaques da mesa (nota do código), em português e sem manchetes repetidas. */
 export function linhasDestaques(mesa, agora, horas = 18, max = 5) {
   const ini = agora - horas * 36e5;
-  return lista(mesa?.itens)
+  const cand = lista(mesa?.itens)
     .filter((x) => Date.parse(x?.ultima || x?.primeira || '') >= ini)
     .sort((a, b) => (Number(b.nota) || 0) - (Number(a.nota) || 0))
     .map((x) => ({ t: x.ia?.titulo_pt || x.titulo, nota: Number(x.nota) || 0, ia: !!x.ia?.titulo_pt }))
-    .filter((x) => x.t && (x.ia || /[ãõçáéíóúâêô]/i.test(x.t)))
-    .slice(0, max)
-    .map((x) => `• ${esc(corta(x.t, 150))} <i>(nota ${x.nota})</i>`);
+    .filter((x) => x.t && (x.ia || /[ãõçáéíóúâêô]/i.test(x.t)));
+  const escolhidos = [];
+  for (const x of cand) {
+    if (escolhidos.length >= max) break;
+    if (escolhidos.some((p) => titSimilar(p.t, x.t))) continue;
+    escolhidos.push(x);
+  }
+  return escolhidos.map((x) => `• ${esc(corta(x.t, 150))} <i>(nota ${x.nota})</i>`);
+}
+
+/** Resumo compacto da Máquina do Tempo (Termômetros + Hoje × Passado) para o Telegram. */
+export function linhasMaquinaTempo(extremos) {
+  if (!extremos || typeof extremos !== 'object') return [];
+  const L = [];
+  const inds = lista(extremos.indices).filter((x) => x && Number.isFinite(Number(x.valor)));
+  if (inds.length) {
+    const resumo = inds.slice(0, 5).map((x) => {
+      const n = String(x.categoria || x.titulo || x.id || '').replace(/ ·.*/, '').slice(0, 14);
+      return `${esc(n)} <code>${nBr(Number(x.valor), 0)}</code>`;
+    }).join(' · ');
+    L.push(`• Termômetros: ${resumo}`);
+  }
+  const an = lista(extremos.maquina?.hojeVsPassado)[0];
+  if (an && an.d) {
+    const dep = an.depois || {};
+    const m1 = [];
+    if (Number.isFinite(Number(dep.ibov?.s4))) m1.push(`IBOV ${sinal(Number(dep.ibov.s4), 1)}%`);
+    if (Number.isFinite(Number(dep.spx?.s4))) m1.push(`S&amp;P ${sinal(Number(dep.spx.s4), 1)}%`);
+    if (Number.isFinite(Number(dep.brl?.s4))) m1.push(`Dólar ${sinal(Number(dep.brl.s4), 1)}%`);
+    L.push(`• <b>Hoje × Passado</b>: semana mais parecida <b>${esc(an.d.slice(0, 7))}</b> · <code>${esc(an.sim)}%</code>${m1.length ? ` — 1 mês depois: ${m1.join(' · ')}` : ''}`);
+  }
+  return L;
+}
+
+const CAPA_BASE_URL = 'https://meudiariotrade.github.io/diario-trader/assets/capas/tg/';
+
+/** Escolhe automaticamente a cena cinematográfica e legenda de capa para o Telegram (sem repetir títulos genéricos). */
+export function escolherCapaTelegram(tipo, d, dia) {
+  const itens = lista(d?.mercado?.mercados?.grupos).flatMap((g) => lista(g?.itens));
+  const find = (re) => itens.find((i) => re.test(String(i?.s || '')));
+  const sp = find(/^(CME_MINI:ES1!|SP:SPX)$/), ewz = find(/^AMEX:EWZ$/), dol = find(/^FX_IDC:USDBRL$/), btc = find(/^(BINANCE:BTCUSDT|CRYPTO:BTCUSD)$/);
+  const topNoticia = lista(d?.mesa?.itens)
+    .sort((a, b) => (Number(b?.nota) || 0) - (Number(a?.nota) || 0))
+    .map((x) => String(x?.ia?.titulo_pt || x?.titulo || '').trim())
+    .find((t) => t.length >= 14 && /[ãõçáéíóúâêô]/i.test(t)) || '';
+  const txt = topNoticia.toLowerCase();
+  let cena = 'bolsa-cautela';
+  if (/petr[oó]le|brent|opep|petrobras/.test(txt)) cena = 'petroleo';
+  else if (/min[eé]rio|vale|china|sider/.test(txt)) cena = 'minerio';
+  else if (/bitcoin|cripto|btc/.test(txt)) cena = 'cripto';
+  else if (/selic|copom|fed|fomc|juros|ipca|infla/.test(txt)) cena = 'juros';
+  else if (/d[oó]lar|c[aâ]mbio|ptax/.test(txt)) cena = 'dolar';
+  else if (/balan[cç]o|lucro|dividendo|resultado/.test(txt)) cena = 'balancos';
+  else if (/wall street|s&p|nasdaq|payroll|cpi|eua/.test(txt)) cena = 'eua';
+  else {
+    const v = Number(ewz?.d1 ?? sp?.d1);
+    if (Number.isFinite(v)) cena = v >= 0.5 ? 'bolsa-alta' : v <= -0.5 ? 'bolsa-baixa' : 'bolsa-cautela';
+  }
+  const rotuloEd = tipo === 'bomdia' ? '☀️ Bom Dia Mercado' : tipo === 'fechamento' ? '🔔 Fechamento do Pregão' : '🗞️ Revista do Fim de Semana';
+  const an = lista(d?.extremos?.maquina?.hojeVsPassado)[0];
+  const kpis = [
+    sp?.px > 0 ? `S&P ${nBr(sp.px, 0)} (${sinal(sp.d1 || 0)}%)` : '',
+    ewz?.px > 0 ? `EWZ US$ ${nBr(ewz.px, 2)} (${sinal(ewz.d1 || 0)}%)` : '',
+    dol?.px > 0 ? `Dólar R$ ${nBr(dol.px, 4)} (${sinal(dol.d1 || 0)}%)` : '',
+    !ewz?.px && btc?.px > 0 ? `BTC US$ ${nBr(btc.px, 0)} (${sinal(btc.d1 || 0)}%)` : '',
+  ].filter(Boolean).join(' · ');
+  const cap = [
+    `${rotuloEd} · <b>${esc(diaBr(dia))}</b>`,
+    topNoticia ? `\n<b>${esc(corta(topNoticia, 140))}</b>` : '',
+    kpis ? `\n<code>${esc(kpis)}</code>` : '',
+    an?.d ? `\n⏳ <i>Hoje × Passado: ${esc(an.d.slice(0, 7))} (${esc(an.sim)}%)</i>` : '',
+  ].filter(Boolean).join('');
+  return { cena, url: CAPA_BASE_URL + cena + '.jpg', caption: cap.slice(0, 980) };
 }
 
 const TRAD = [[/^interest rate( decision)?$/i, 'Decisão de juros do Fed'], [/^fed interest rate decision$/i, 'Decisão de juros do Fed'], [/^non[- ]farm payrolls$/i, 'Payroll (vagas fora do agro)']];
@@ -106,17 +189,18 @@ export function linhasAgenda(eventos, de, ate, juros, max = 12) {
 }
 
 const somaDias = (dia, n) => { const d = new Date(dia + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const rodape = (agora) => `<i>Montado pelo código às ${esc(horaSp(agora))} (Brasília) com cotações atrasadas do TradingView, Selic/IPCA e curva de DI, fluxo da B3 e agenda econômica. Títulos de fontes em inglês traduzidos por IA. Informativo, sem recomendação de compra ou venda.</i>`;
+const rodape = (agora) => `<i>Montado pelo código às ${esc(horaSp(agora))} (Brasília) com cotações atrasadas do TradingView, Selic/IPCA e curva de DI, fluxo da B3, Máquina do Tempo e agenda econômica. Títulos de fontes em inglês traduzidos por IA. Informativo, sem recomendação de compra ou venda.</i>`;
 
 /** tipo: 'bomdia' | 'fechamento' | 'fds'. dia: AAAA-MM-DD (Brasília). Retorna '' sem conteúdo mínimo. */
 export function montarTelegramV1314(tipo, d, dia, agora = Date.now()) {
   const cot = linhasCotacoes(d?.mercado, agora);
   if (cot.length < 3) return '';
   const L = [];
-  const ju = linhasJuros(d?.juros), fl = linhaFluxo(d?.fluxo);
+  const ju = linhasJuros(d?.juros), fl = linhaFluxo(d?.fluxo), mt = linhasMaquinaTempo(d?.extremos);
   if (tipo === 'bomdia') {
     L.push(`☀️ <b>Bom Dia Mercado</b> · ${esc(diaBr(dia))}`, '', '<b>📈 Mercados</b>', ...cot);
     if (ju.length || fl) L.push('', '<b>🏦 Juros e fluxo</b>', ...ju, ...(fl ? [fl] : []));
+    if (mt.length) L.push('', '<b>⏳ Máquina do Tempo</b>', ...mt);
     const de = linhasDestaques(d?.mesa, agora, 18);
     if (de.length) L.push('', '<b>🔎 Destaques da mesa</b>', ...de);
     const ag = linhasAgenda(d?.agenda, dia, dia, d?.juros);
@@ -124,6 +208,7 @@ export function montarTelegramV1314(tipo, d, dia, agora = Date.now()) {
   } else if (tipo === 'fechamento') {
     L.push(`🔔 <b>Fechamento do Pregão</b> · ${esc(diaBr(dia))}`, '', '<b>📈 Como fechou</b>', ...cot);
     if (ju.length || fl) L.push('', '<b>🏦 Juros e fluxo</b>', ...ju, ...(fl ? [fl] : []));
+    if (mt.length) L.push('', '<b>⏳ Máquina do Tempo</b>', ...mt);
     const de = linhasDestaques(d?.mesa, agora, 12);
     if (de.length) L.push('', '<b>🔎 O que mexeu hoje</b>', ...de);
     const am = somaDias(dia, new Date(dia + 'T12:00:00Z').getUTCDay() === 5 ? 3 : 1);
@@ -133,6 +218,7 @@ export function montarTelegramV1314(tipo, d, dia, agora = Date.now()) {
     const w = new Date(dia + 'T12:00:00Z').getUTCDay(), seg = somaDias(dia, w === 6 ? 2 : 1);
     L.push(`🗞️ <b>Revista do Fim de Semana</b> · ${esc(diaBr(dia))}`, '<i>Bolsas fechadas: o que ficou de sexta e o que vem na semana</i>', '', '<b>📈 Último fechamento</b>', ...cot);
     if (ju.length || fl) L.push('', '<b>🏦 Juros e fluxo</b>', ...ju, ...(fl ? [fl] : []));
+    if (mt.length) L.push('', '<b>⏳ Máquina do Tempo</b>', ...mt);
     const de = linhasDestaques(d?.mesa, agora, 48, 6);
     if (de.length) L.push('', '<b>📰 No fim de semana</b>', ...de);
     if (lista(d?.global).length) L.push('', ...d.global);

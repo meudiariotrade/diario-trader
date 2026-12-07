@@ -10020,4 +10020,25 @@ html body #app [data-aurea-resumao]{height:auto!important;min-height:40px!import
  html body #dt393-global-head .dt393-topactions{gap:1px!important}
  html body #dt393-global-head .dt393-topactions>button{width:34px!important;min-width:34px!important;padding:0!important}
 }
-
+/* v1347 — Máquina do Tempo: selo Meus Trades, próximo gatilho macro e paridade Modo Claro */
+.mt1347-meu-trade{padding:9px 12px;border-radius:10px;font-size:13px;margin:0 0 12px;border:1px solid rgba(148,163,184,.25);background:rgba(15,23,42,.55)}
+.mt1347-meu-trade.g{border-color:rgba(16,185,129,.42);background:rgba(16,185,129,.1)}
+.mt1347-meu-trade.r{border-color:rgba(239,68,68,.42);background:rgba(239,68,68,.1)}
+.mt1347-ev-tr{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,.12)}
+.mt1347-ev-tr.g{background:rgba(16,185,129,.14)}
+.mt1347-ev-tr.r{background:rgba(239,68,68,.14)}
+.mt1347-prox-banner{padding:10px 13px;margin:0 0 12px;border-radius:11px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.11);font-size:12.5px;line-height:1.45}
+.mt1347-ult-prox{border-color:rgba(245,158,11,.68)!important;box-shadow:0 0 0 1px rgba(245,158,11,.25)}
+.mt1347-prox-pill{font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,.2);color:#FBBF24;white-space:nowrap}
+html[data-v427-tema=claro] .mt1347-meu-trade{background:#F8FAFC;border-color:#CBD5E1;color:#0F172A}
+html[data-v427-tema=claro] .mt1347-meu-trade.g{background:#ECFDF5;border-color:#10B981;color:#065F46}
+html[data-v427-tema=claro] .mt1347-meu-trade.r{background:#FEF2F2;border-color:#EF4444;color:#991B1B}
+html[data-v427-tema=claro] .mt1347-prox-banner{background:#FEF3C7;border-color:#D97706;color:#78350F}
+html[data-v427-tema=claro] .mt1347-prox-pill{background:#FDE68A;color:#92400E}
+html[data-v427-tema=claro] .ext1329-tab{background:#fff;border-color:#CBD5E1;color:#0F172A}
+html[data-v427-tema=claro] .ext1329-tab.on{background:#FEF3C7;border-color:#D97706}
+html[data-v427-tema=claro] .ext1329-kpis>div{background:#F8FAFC;border-color:#CBD5E1}
+html[data-v427-tema=claro] .ext1329-chartbox{background:#0B0F17;border-color:#CBD5E1}
+html[data-v427-tema=claro] .jrmt1347{background:#FFFBEB;border-color:#D97706}
+html[data-v427-tema=claro] .jrmt-kpis span{background:#fff;border-color:#CBD5E1;color:#475569}
+html[data-v427-tema=claro] .jrmt-kpis b{color:#0F172A}

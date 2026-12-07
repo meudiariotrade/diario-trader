@@ -69,3 +69,31 @@ test('v1314: coletor usa só rotas do próprio Worker e tolera falha de uma dela
   const w = fs.readFileSync('.github/workflows/cloudflare-noticias.yml', 'utf8');
   assert.match(w, /tests\/v1314-telegram-worker\.test\.cjs/);
 });
+
+test('v1347: deduplica manchetes repetidas, escolhe capa cinematográfica e inclui Máquina do Tempo', async () => {
+  const { linhasDestaques, escolherCapaTelegram, montarTelegramV1314 } = await mod();
+  const agora = ms('2026-12-07T11:00:00Z');
+  const mesaDup = {
+    itens: [
+      { titulo: 'Copom decide juros na quarta com aposta de manutenção', nota: 95, ultima: '2026-12-07T10:30:00Z' },
+      { titulo: 'Copom decide juros na quarta-feira com manutenção da taxa', nota: 90, ultima: '2026-12-07T10:20:00Z' },
+      { titulo: 'Petróleo Brent dispara 3% após corte da Opep', nota: 85, ultima: '2026-12-07T10:15:00Z' },
+    ],
+  };
+  const dest = linhasDestaques(mesaDup, agora, 18, 5);
+  assert.equal(dest.length, 2, 'Manchetes quase idênticas devem ser deduplicadas');
+
+  const extMock = {
+    indices: [{ id: 'brasil', categoria: 'Brasil', valor: 62.4, percentil: 84, status: { rot: 'ESTRESSE' } }],
+    maquina: { hojeVsPassado: [{ d: '2022-10-14', sim: 87, depois: { ibov: { n: 'Ibov', s4: 5.4 }, spx: { n: 'S&P', s4: 3.1 }, brl: { n: 'Dólar', s4: -2.2 } } }] },
+  };
+  const capa = escolherCapaTelegram('bomdia', { ...D, mesa: mesaDup, extremos: extMock }, '2026-12-07');
+  assert.equal(capa.cena, 'juros');
+  assert.match(capa.url, /\/assets\/capas\/tg\/juros\.jpg$/);
+  assert.match(capa.caption, /2022-10 \(87%\)/);
+
+  const html = montarTelegramV1314('bomdia', { ...D, mesa: mesaDup, extremos: extMock }, '2026-12-07', agora);
+  assert.match(html, /<b>⏳ Máquina do Tempo<\/b>/);
+  assert.match(html, /Hoje × Passado.*2022-10.*87%/);
+});
+

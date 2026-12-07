@@ -93,3 +93,22 @@ test('v1324: Novos tipos determinísticos em telegram-v1263.mjs (boletim_carteir
   assert.match(dt, /Fechamento Day Trade/);
   assert.match(dt, /650,00/);
 });
+
+test('v1347: Pré-Dado inclui histórico Da última vez que e Resumo Semanal da Máquina do Tempo', async () => {
+  const m = await import(modUrl('cloudflare/diario-noticias/telegram-alertas-v1324.mjs'));
+  const ext = {
+    indices: [{ id: 'brasil', titulo: 'Estresse Brasil', valor: 64.2, percentil: 88, status: { rot: 'ESTRESSE' } }],
+    maquina: {
+      ultimaVez: [{ id: 'cpi-alta', titulo: 'CPI acima do esperado', linhas: [{ ativo: 'Ibovespa (proxy WIN)', s1: -1.4 }, { ativo: 'Dólar (proxy WDO)', s1: 1.8 }, { ativo: 'S&P 500', s1: -2.1 }] }],
+      hojeVsPassado: [{ d: '2022-10-14', sim: 87, depois: { ibov: { s4: 5.4 }, spx: { s4: 3.1 }, brl: { s4: -2.2 } } }],
+    },
+  };
+  const pre = m.formatarPreDado({ pais: '🇺🇸 EUA', titulo: 'CPI (Inflação EUA)', hora: '10:30', faltam: 15, proj: '0,3%', ant: '0,2%' }, ext);
+  assert.match(pre, /Da última vez \(CPI acima do esperado\)/);
+  assert.match(pre, /S&amp;P 500 −2,1%/);
+
+  const sem = m.formatarResumoSemanalMaquinaTempo(ext, '06/12');
+  assert.match(sem, /Máquina do Tempo · Panorama da Semana/);
+  assert.match(sem, /2022-10-14.*87%/);
+});
+

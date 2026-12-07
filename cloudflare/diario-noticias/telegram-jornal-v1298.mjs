@@ -8,7 +8,7 @@
  * v1314: sem Supabase. O texto é montado pelo código (telegram-worker-v1314.mjs) com os dados que o próprio Worker
  * já tem em cache. Token e chat_id ficam só como secrets do Worker.
  */
-import { coletarDadosTelegram, montarTelegramV1314 } from './telegram-worker-v1314.mjs';
+import { coletarDadosTelegram, escolherCapaTelegram, montarTelegramV1314 } from './telegram-worker-v1314.mjs';
 import { semanaGlobal } from './dado-saiu-v1316.mjs';
 
 const KV_PREFIX = 'diario:tg:jornal:v1298:';
@@ -203,7 +203,18 @@ async function enviar(token, chatId, html, f = fetch) {
   return j.result?.message_id || null;
 }
 
-/** Rodada do cron: envia as edições devidas e ainda não enviadas. Retorna o que fez (para testes).
+async function enviarFotoUrl(token, chatId, url, caption, f = fetch) {
+  const r = await f(`https://api.telegram.org/bot${token}/sendPhoto`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId, photo: url, caption: String(caption || '').slice(0, 1000), parse_mode: 'HTML' }),
+    signal: AbortSignal.timeout(12000),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.description || `Telegram Photo HTTP ${r.status}`);
+  return j.result?.message_id || null;
+}
+
+/** Rodada do cron: envia capa cinematográfica + edição devida e ainda não enviada. Retorna o que fez (para testes).
  * v1314: sem Supabase. buscarLocal(rota) chama as rotas do próprio Worker; o texto é montado pelo código. */
 export async function cronTelegramJornal(ms, env, f = fetch, buscarLocal = null) {
   const token = String(env?.TELEGRAM_BOT_TOKEN || '').trim(), chatId = String(env?.TELEGRAM_CHAT_ID || '').trim();
@@ -218,15 +229,20 @@ export async function cronTelegramJornal(ms, env, f = fetch, buscarLocal = null)
     const html = dados ? montarTelegramV1314(e.tipo, dados, e.dia, ms) : '';
     if (!html) { feitos.push({ id: e.id, status: 'sem_conteudo' }); continue; }
     const ids = [];
+    let capaId = null;
+    try {
+      const capa = escolherCapaTelegram(e.tipo, dados, e.dia);
+      if (capa?.url) capaId = await enviarFotoUrl(token, chatId, capa.url, capa.caption, f).catch(() => null);
+    } catch { /* capa opcional: nunca bloqueia o envio da edição */ }
     try { for (const parte of dividirMensagem(html)) ids.push(await enviar(token, chatId, parte, f)); }
     catch (err) {
       // Parte já enviada não se repete: marca como enviada; nada enviado → tenta de novo na próxima janela.
-      if (ids.length) await env.NEWS_CACHE.put(kv, JSON.stringify({ em: new Date(ms).toISOString(), ids, parcial: true }), { expirationTtl: KV_TTL }).catch(() => {});
+      if (ids.length) await env.NEWS_CACHE.put(kv, JSON.stringify({ em: new Date(ms).toISOString(), ids, capaId, parcial: true }), { expirationTtl: KV_TTL }).catch(() => {});
       feitos.push({ id: e.id, status: 'erro', erro: String(err?.message || err).slice(0, 120) });
       continue;
     }
-    await env.NEWS_CACHE.put(kv, JSON.stringify({ em: new Date(ms).toISOString(), ids }), { expirationTtl: KV_TTL }).catch(() => {});
-    feitos.push({ id: e.id, status: 'enviado', partes: ids.length });
+    await env.NEWS_CACHE.put(kv, JSON.stringify({ em: new Date(ms).toISOString(), ids, capaId }), { expirationTtl: KV_TTL }).catch(() => {});
+    feitos.push({ id: e.id, status: 'enviado', partes: ids.length, capa: !!capaId });
   }
   return feitos;
 }

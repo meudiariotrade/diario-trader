@@ -711,7 +711,122 @@
     return true;
   }
 
-  const MODELOS = [['manchete', mManchete], ['numero', mNumero], ['pontos', mPontos], ['versus', mVersus]];
+  /* ---------------- modelo 5: Hoje × Passado (Máquina do Tempo) ---------------- */
+  function mAnalogia(c, W, H, ctx) {
+    const mt = root.__mt1341Cache || ctx?.mt || null;
+    const an = mt?.maquina?.hojeVsPassado?.[0];
+    if (!an?.d) return false;
+    const inds = Array.isArray(mt?.indices) ? mt.indices.slice(0, 5) : [];
+    const anoAn = String(an.d).slice(0, 4);
+    const anoHj = String(new Date().getFullYear());
+    const avgStress = inds.length ? inds.reduce((a, x) => a + (Number(x.valor) || 0), 0) / inds.length : 50;
+    const clima = avgStress >= 62 ? 'baixa' : avgStress <= 35 ? 'alta' : 'cautela';
+    const cena = clima === 'baixa' ? 'bolsa-baixa' : clima === 'alta' ? 'bolsa-alta' : 'bolsa-cautela';
+    const pal = PALETA[clima];
+    const M = 64;
+    fundoCena(c, W, H, cena, pal, { cutStart: 0.25 });
+    masthead(c, W, M, pal, ctx?.ed || edicao(), 'MÁQUINA DO TEMPO · HOJE × PASSADO');
+
+    // Título gigante "2022 × 2026"
+    const heroY = Math.round(H * 0.36);
+    c.save();
+    c.textAlign = 'center';
+    c.fillStyle = pal.accentSoft;
+    c.font = `700 22px ${MONO}`;
+    c.fillText(`SIMILARIDADE HISTÓRICA · ${an.sim}%`, W / 2, heroY - 96);
+
+    const gr = c.createLinearGradient(0, heroY - 76, 0, heroY + 24);
+    gr.addColorStop(0, '#ffffff');
+    gr.addColorStop(0.65, '#f1f5f9');
+    gr.addColorStop(1, pal.accentSoft);
+    c.fillStyle = gr;
+    c.font = `900 118px ${COND}`;
+    c.shadowColor = 'rgba(0,0,0,.85)';
+    c.shadowBlur = 24;
+    c.fillText(`${anoAn} × ${anoHj}`, W / 2, heroY);
+    c.shadowBlur = 0;
+
+    c.fillStyle = '#e2e8f0';
+    c.font = `600 26px ${SANS}`;
+    const sub = `Semana histórica mais parecida com hoje: ${an.d}`;
+    quebra(c, sub, W - 2 * M, 2).forEach((ln, i) => c.fillText(ln, W / 2, heroY + 48 + i * 34));
+    c.restore();
+
+    // 5 Termômetros atuais em barras compactas
+    let boxY = heroY + 132;
+    if (inds.length) {
+      const boxH = 190;
+      roundRectPath(c, M, boxY, W - 2 * M, boxH, 20);
+      c.fillStyle = 'rgba(11,14,20,.82)';
+      c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.14)';
+      c.lineWidth = 1.4;
+      c.stroke();
+      c.save();
+      c.fillStyle = pal.accentSoft;
+      c.font = `700 18px ${MONO}`;
+      c.fillText('LEITURA ATUAL DOS 5 TERMÔMETROS', M + 28, boxY + 34);
+      const colW = (W - 2 * M - 56) / inds.length;
+      inds.forEach((x, i) => {
+        const cx = M + 28 + colW * i + colW / 2;
+        const v = Math.max(0, Math.min(100, Number(x.valor) || 0));
+        const nm = String(x.categoria || x.titulo || x.id || '').replace(/ ·.*/, '').slice(0, 12).toUpperCase();
+        c.textAlign = 'center';
+        c.fillStyle = '#94a3b8'; c.font = `700 15px ${SANS}`; c.fillText(nm, cx, boxY + 74);
+        c.fillStyle = '#f8fafc'; c.font = `800 34px ${MONO}`; c.fillText(nf(v, 0), cx, boxY + 116);
+        const bw = Math.max(40, colW - 26), bx = cx - bw / 2, by = boxY + 134;
+        c.fillStyle = 'rgba(255,255,255,.12)';
+        roundRectPath(c, bx, by, bw, 8, 4); c.fill();
+        c.fillStyle = v >= 70 ? '#f87171' : v >= 45 ? '#fbbf24' : '#4ade80';
+        roundRectPath(c, bx, by, Math.max(6, bw * (v / 100)), 8, 4); c.fill();
+        c.fillStyle = '#94a3b8'; c.font = `600 14px ${MONO}`; c.fillText(`P${x.percentil ?? '—'}%`, cx, boxY + 166);
+      });
+      c.restore();
+      boxY += boxH + 26;
+    }
+
+    // O que veio depois (1 mês / 3 meses)
+    const dep = an.depois || {};
+    const linhasDep = [
+      ['IBOVESPA', dep.ibov?.s4, dep.ibov?.s12],
+      ['S&P 500', dep.spx?.s4, dep.spx?.s12],
+      ['DÓLAR', dep.brl?.s4, dep.brl?.s12],
+      ['OURO', dep.ouro?.s4, dep.ouro?.s12],
+    ].filter((r) => Number.isFinite(Number(r[1])) || Number.isFinite(Number(r[2])));
+    if (linhasDep.length) {
+      const dh = 62 + linhasDep.length * 46 + 18;
+      roundRectPath(c, M, boxY, W - 2 * M, dh, 20);
+      c.fillStyle = 'rgba(11,14,20,.84)';
+      c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.14)';
+      c.lineWidth = 1.4;
+      c.stroke();
+      c.save();
+      c.fillStyle = pal.accentSoft; c.font = `700 18px ${MONO}`;
+      c.fillText('O QUE VEIO DEPOIS NAQUELA SEMANA', M + 28, boxY + 36);
+      c.textAlign = 'right'; c.fillStyle = '#94a3b8'; c.font = `700 16px ${MONO}`;
+      c.fillText('1 MÊS', W - M - 180, boxY + 36);
+      c.fillText('3 MESES', W - M - 28, boxY + 36);
+      const fmtR = (v) => Number.isFinite(Number(v)) ? (Number(v) > 0 ? '+' : Number(v) < 0 ? '−' : '') + nf(Math.abs(Number(v)), 1) + '%' : '—';
+      linhasDep.forEach(([nm, m1, m3], i) => {
+        const ry = boxY + 80 + i * 46;
+        c.textAlign = 'left'; c.fillStyle = '#f8fafc'; c.font = `700 22px ${SANS}`;
+        c.fillText(nm, M + 28, ry);
+        c.textAlign = 'right'; c.font = `700 22px ${MONO}`;
+        c.fillStyle = Number(m1) > 0 ? '#4ade80' : Number(m1) < 0 ? '#f87171' : '#94a3b8';
+        c.fillText(fmtR(m1), W - M - 180, ry);
+        c.fillStyle = Number(m3) > 0 ? '#4ade80' : Number(m3) < 0 ? '#f87171' : '#94a3b8';
+        c.fillText(fmtR(m3), W - M - 28, ry);
+      });
+      c.restore();
+    }
+
+    rodape(c, W, H, M, 'diario-trader · máquina do tempo · história não garante retorno futuro');
+    ctx.meta = { cena, clima, rotulo: `Hoje × Passado (${anoAn} × ${anoHj})` };
+    return true;
+  }
+
+  const MODELOS = [['manchete', mManchete], ['numero', mNumero], ['pontos', mPontos], ['versus', mVersus], ['analogia', mAnalogia]];
 
   /* ---------------- geração síncrona + assíncrona (aguarda WebP) ---------------- */
   const est = { fmt: 'feed', i: 0, ocultar: true, canvas: null, modelo: '', meta: null };
@@ -721,15 +836,22 @@
     const fila = [];
     lista.forEach((n, i) => {
       fila.push(['manchete', { noticia: n, lista, ed }]);
-      if (i === 0) { fila.push(['numero', { ed }]); fila.push(['pontos', { lista, ed }]); }
+      if (i === 0) {
+        if (root.__mt1341Cache?.maquina?.hojeVsPassado?.length) fila.push(['analogia', { ed, mt: root.__mt1341Cache }]);
+        fila.push(['numero', { ed }]);
+        fila.push(['pontos', { lista, ed }]);
+      }
       if (i === 1) fila.push(['versus', { ed }]);
     });
-    if (!lista.length) fila.push(['numero', { ed }], ['versus', { ed }]);
+    if (!lista.length) {
+      if (root.__mt1341Cache?.maquina?.hojeVsPassado?.length) fila.push(['analogia', { ed, mt: root.__mt1341Cache }]);
+      fila.push(['numero', { ed }], ['versus', { ed }]);
+    }
     return fila;
   }
 
   function cenasNecessarias(tipo, ed, idx) {
-    if (tipo === 'dia') return ['bolsa-alta', 'bolsa-baixa'];
+    if (tipo === 'dia' || tipo === 'analogia') return ['bolsa-alta', 'bolsa-baixa', 'bolsa-cautela'];
     const fila = buildFila(ed);
     const [nome, ctx] = fila[idx % fila.length] || [];
     if (nome === 'versus') return ['bolsa-alta', 'bolsa-baixa', 'eua'];
@@ -746,6 +868,11 @@
     if (tipo === 'dia') {
       const ctx = { ocultar: est.ocultar };
       if (mFechamento(c, W, H, ctx)) { est.modelo = 'dia'; est.meta = ctx.meta; cv.__folga = 1; return cv; }
+      return null;
+    }
+    if (tipo === 'analogia') {
+      const ctx = { ed, mt: root.__mt1341Cache };
+      if (mAnalogia(c, W, H, ctx)) { est.modelo = 'analogia'; est.meta = ctx.meta; cv.__folga = 1; return cv; }
       return null;
     }
     const fila = buildFila(ed);
@@ -770,6 +897,12 @@
     const prevFmt = est.fmt, prevI = est.i;
     est.fmt = FMT[fmt] ? fmt : 'feed';
     if (typeof idx === 'number') est.i = idx;
+    if (tipo === 'analogia' && !root.__mt1341Cache && typeof fetch === 'function') {
+      try {
+        const r = await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/extremos', { mode: 'cors', credentials: 'omit', signal: AbortSignal.timeout(8000) });
+        if (r.ok) root.__mt1341Cache = await r.json();
+      } catch {}
+    }
     const ed = edicao();
     await preload(cenasNecessarias(tipo, ed, est.i));
     const cv = gerar(tipo);
@@ -781,13 +914,53 @@
   /* ---------------- visor / estúdio de capas (#c561) ---------------- */
   function aviso(m) { try { toast(m, 3500); } catch {} }
 
+  async function enviarCapaTelegram() {
+    if (!est.canvas) return;
+    const btn = d.querySelector('#c561 [data-c561="tg"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
+    try {
+      const dataUrl = est.canvas.toDataURL('image/png');
+      const pngBase64 = dataUrl.split(',')[1] || '';
+      const ed = edicao();
+      const rot = est.meta?.rotulo || 'Jornal do Pregão';
+      const man = ed?.manchete?.titulo ? `\n${ed.manchete.titulo}` : '';
+      const caption = `🗞️ <b>Jornal do Pregão · ${rot}</b>${man ? `\n${man}` : ''}`.slice(0, 980);
+      const r = await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/telegram/foto', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tipo: 'capa_jornal',
+          somenteFoto: true,
+          filename: `capa-${est.modelo || 'jornal'}-${new Date().toISOString().slice(0, 10)}.png`,
+          caption,
+          pngBase64,
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.erro || `HTTP ${r.status}`);
+      aviso('Capa enviada para o Telegram.');
+    } catch (err) {
+      aviso('Falha ao enviar para o Telegram: ' + String(err?.message || err).slice(0, 80));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✈ Enviar p/ Telegram'; }
+    }
+  }
+
   async function abre(tipo) {
     const ed = edicao();
     const isDia = tipo === 'dia';
-    await preload(cenasNecessarias(isDia ? 'dia' : null, ed, est.i));
-    if (tipo !== 'mesmo') est.canvas = gerar(isDia ? 'dia' : null);
+    const isAn = tipo === 'analogia';
+    if (isAn && !root.__mt1341Cache && typeof fetch === 'function') {
+      try {
+        const r = await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/extremos', { mode: 'cors', credentials: 'omit', signal: AbortSignal.timeout(8000) });
+        if (r.ok) root.__mt1341Cache = await r.json();
+      } catch {}
+    }
+    await preload(cenasNecessarias(isDia ? 'dia' : isAn ? 'analogia' : null, ed, est.i));
+    if (tipo !== 'mesmo') est.canvas = gerar(isDia ? 'dia' : isAn ? 'analogia' : null);
     if (!est.canvas) {
-      aviso(isDia ? 'Registre ao menos um trade encerrado hoje para montar a capa do seu fechamento.' : 'Abra o Jornal do Pregão e aguarde a edição e as cotações para gerar a capa.');
+      aviso(isDia ? 'Registre ao menos um trade encerrado hoje para montar a capa do seu fechamento.' : isAn ? 'Aguarde os dados da Máquina do Tempo para montar a capa Hoje × Passado.' : 'Abra o Jornal do Pregão e aguarde a edição e as cotações para gerar a capa.');
       return;
     }
     let el = d.getElementById('c561');
@@ -801,10 +974,10 @@
     }
     const f = Object.entries(FMT).map(([k, v]) => `<button type="button" data-c561-fmt="${k}" aria-pressed="${k === est.fmt}">${v[2]}</button>`).join('');
     const badge = est.meta?.rotulo ? `<span class="c561-cena">${est.meta.rotulo}</span>` : '';
-    el.innerHTML = `<div class="c561-bar"><button type="button" data-c561="x">Voltar</button><button type="button" data-c561="nova">Outra capa</button><button type="button" data-c561="dia">Meu fechamento</button></div>
+    el.innerHTML = `<div class="c561-bar"><button type="button" data-c561="x">Voltar</button><button type="button" data-c561="nova">Outra capa</button><button type="button" data-c561="analogia">Hoje × Passado</button><button type="button" data-c561="dia">Fechamento</button></div>
       <div class="c561-opc"><div class="c561-seg" role="group" aria-label="Formato">${f}</div>${badge}${est.modelo === 'dia' ? `<label class="c561-chk"><input type="checkbox" data-c561-ocultar ${est.ocultar ? 'checked' : ''}> Ocultar valores em R$</label>` : ''}</div>
       <div class="c561-img"><img alt="Capa gerada (${est.modelo})" src="${est.canvas.toDataURL('image/png')}"></div>
-      <button type="button" class="c561-pri" data-c561="s">Compartilhar / salvar</button>
+      <div style="display:flex;gap:8px;width:100%;max-width:460px"><button type="button" class="c561-pri" style="flex:1" data-c561="s">Compartilhar / salvar</button><button type="button" class="c561-pri" style="flex:1;background:rgba(37,99,235,.92)" data-c561="tg">✈ Enviar p/ Telegram</button></div>
       <p class="c561-nota">${est.modelo === 'dia' ? 'Seu fechamento de hoje. Confira antes de compartilhar.' : 'Cena escolhida automaticamente pelo tema e humor do pregão. “Outra capa” alterna entre notícias e modelos.'}</p>`;
     el.hidden = false;
     d.body.classList.add('c561-open');
@@ -836,12 +1009,14 @@
   d.addEventListener('click', (e) => {
     const t = e.target.closest?.('[data-c561],[data-c561-fmt],[data-v429-capa],[data-v430-thumb],[data-v429],[data-jr971-capa]');
     if (!t) return;
-    if (t.dataset.c561Fmt) { est.fmt = t.dataset.c561Fmt; void abre(est.modelo === 'dia' ? 'dia' : 'mesmo-novo'); return; }
+    if (t.dataset.c561Fmt) { est.fmt = t.dataset.c561Fmt; void abre(est.modelo === 'dia' ? 'dia' : est.modelo === 'analogia' ? 'analogia' : 'mesmo-novo'); return; }
     e.preventDefault();
     e.stopImmediatePropagation();
     const a = t.dataset.c561 || t.dataset.v429 || 'nova';
     if (a === 'x') fecha();
     else if (a === 'dia') void abre('dia');
+    else if (a === 'analogia') void abre('analogia');
+    else if (a === 'tg') void enviarCapaTelegram();
     else if (a === 's') void salva();
     else if (a === 'nova' && d.body.classList.contains('c561-open')) { est.i++; void abre(); }
     else { est.i = 0; void abre(); }
