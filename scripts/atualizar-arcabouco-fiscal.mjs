@@ -38,39 +38,49 @@ const METAS_VIGENTES = {
 /* Segunda etapa do Plano do Equilíbrio das Contas — Ministério da Fazenda, publicação oficial de 07/12/2026 */
 const PROPOSTA_2027 = {
   titulo: 'Nova Regra Fiscal — Proposta 2027',
-  subtitulo: '2ª etapa do Plano do Equilíbrio das Contas · PEC em tramitação (não substitui a LC 200/2023)',
+  subtitulo: '2ª etapa do Plano do Equilíbrio das Contas · Proposta anunciada (não substitui a LC 200/2023 vigente)',
   fonte: 'Ministério da Fazenda (publicação oficial de 07/12/2026)',
   data_anuncio: '2026-12-07',
-  status_legislativo: 'PROPOSTA EM TRAMITAÇÃO',
+  status_legislativo: 'ANUNCIADA', // Escala oficial: ANUNCIADA | PROTOCOLADA | EM TRAMITAÇÃO | APROVADA | REGULAMENTADA | EM VIGOR
+  estagios_legislativos: ['Anunciada', 'Protocolada', 'Em tramitação', 'Aprovada', 'Regulamentada', 'Em vigor'],
   substitui_lc200: false,
+  abrangencia: 'Despesas primárias da União sujeitas aos limites fiscais (Poder Executivo e demais Poderes abrangidos na PEC)',
+  condicao_acionamento: 'Crescimento real abaixo de 1,8% a.a. condicionado à trajetória de alta da Dívida Bruta do Governo Geral (DBGG/PIB)',
+  referencia_divida: 'Dívida Bruta do Governo Geral (DBGG · % PIB · Banco Central)',
+  dependencia_legislativa: 'Depende de protocolo, aprovação de PEC (Câmara e Senado, 2 turnos) e regulamentação posterior',
   gatilho_despesa_real: 1.8,
+  etapa1_estimada_bi: 60,
+  etapa2_estimada_bi: 100,
+  impacto_potencial_bi: 160,
   impacto_estimado_bi: 160,
   economia_realizada_bi: 0,
+  economia_pendente_bi: 160,
+  nota_impacto: 'R$ 60 bi (1ª etapa) + R$ 100 bi (2ª etapa) = R$ 160 bi potenciais, condicionados à aprovação integral, regulamentação e horizonte oficial.',
   efeito_divida_projetado: 'Estabilização condicionada à aprovação integral da PEC e regulamentação',
   medidas: [
     {
       id: 'gatilho_18',
-      nome: 'Gatilho despesa global < 1,8% real/ano',
-      detalhe: 'Condicionado ao aumento da dívida pública (não substitui teto de 2,5% da LC 200/2023)',
-      status: 'PROPOSTA (PEC)',
+      nome: 'Gatilho < 1,8% real (desp. sujeitas · União)',
+      detalhe: 'Acionado se DBGG/PIB subir; depende de PEC (LC 200 +2,5% segue vigente)',
+      status: 'ANUNCIADA (PEC)',
     },
     {
       id: 'emendas_30',
       nome: 'Redução de 30% em emendas parlamentares',
-      detalhe: 'Contingenciamento/redução estrutural sujeita à aprovação no Congresso',
-      status: 'PROPOSTA (PEC)',
+      detalhe: 'Depende de aprovação legislativa no Congresso (Câmara e Senado)',
+      status: 'ANUNCIADA (PEC)',
     },
     {
       id: 'custeio_30',
       nome: 'Redução de 30% no custeio administrativo',
-      detalhe: 'Exceto despesas de Saúde e Educação',
-      status: 'PROPOSTA (PEC)',
+      detalhe: 'Poder Executivo da União; exceto despesas de Saúde e Educação',
+      status: 'ANUNCIADA (PEC)',
     },
     {
       id: 'fundos_30',
-      nome: 'Redução de 30% nos Fundos Eleitoral e Partidário',
-      detalhe: 'Alteração constitucional/legal pendente de votação',
-      status: 'PROPOSTA (PEC)',
+      nome: 'Redução de 30% nos Fundos Eleitoral/Partidário',
+      detalhe: 'Alteração legal/constitucional sujeita à aprovação parlamentar',
+      status: 'ANUNCIADA (PEC)',
     },
   ],
 };
@@ -413,41 +423,111 @@ async function coletarRTN() {
   };
 }
 
-async function bcbSgsUltimo(serie) {
-  try {
-    const r = await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie}/dados/ultimos/2?formato=json`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1382' },
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!r.ok) return null;
-    const arr = await r.json();
-    const ult = Array.isArray(arr) && arr.length ? arr[arr.length - 1] : null;
-    const v = ult ? Number(String(ult.valor || '').replace(',', '.')) : NaN;
-    if (!Number.isFinite(v)) return null;
-    return { valor: +v.toFixed(2), data: String(ult.data || '') };
-  } catch {
-    return null;
+function brDataParaIso(brDate) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(brDate || ''));
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+}
+
+async function bcbSgsSerie(serie, n = 14) {
+  for (let tentativa = 0; tentativa < 2; tentativa += 1) {
+    try {
+      const r = await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie}/dados/ultimos/${n}?formato=json`, {
+        headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1385' },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!r.ok) continue;
+      const arr = await r.json();
+      if (!Array.isArray(arr) || !arr.length) continue;
+      const pts = arr
+        .map((x) => ({
+          iso: brDataParaIso(x?.data),
+          data: String(x?.data || ''),
+          valor: Number(String(x?.valor || '').replace(',', '.')),
+        }))
+        .filter((x) => x.iso && Number.isFinite(x.valor))
+        .sort((a, b) => a.iso.localeCompare(b.iso));
+      if (!pts.length) continue;
+      const ult = pts[pts.length - 1];
+      const ant = pts.length >= 2 ? pts[pts.length - 2] : null;
+      const a12 = pts.length >= 13 ? pts[pts.length - 13] : null;
+      return {
+        valor: +ult.valor.toFixed(2),
+        data: ult.data,
+        iso: ult.iso,
+        anterior_mes: ant ? +ant.valor.toFixed(2) : null,
+        var_mensal: ant ? +(ult.valor - ant.valor).toFixed(2) : null,
+        anterior_12m: a12 ? +a12.valor.toFixed(2) : null,
+        var_12m: a12 ? +(ult.valor - a12.valor).toFixed(2) : null,
+        historico: pts.map((p) => [p.iso, +p.valor.toFixed(2)]),
+      };
+    } catch {
+      /* tenta novamente */
+    }
   }
+  return null;
 }
 
 async function coletarRealidadeBCB() {
   const local = fs.existsSync(MACRO_FISCAL_LOCAL) ? JSON.parse(fs.readFileSync(MACRO_FISCAL_LOCAL, 'utf8')) : null;
-  const [divSgs, ipcaSgs, selicSgs] = await Promise.all([bcbSgsUltimo(13762), bcbSgsUltimo(13522), bcbSgsUltimo(432)]);
+  /* Sequencial para evitar rate-limit de conexões simultâneas na API SGS do BCB */
+  const divSgs = await bcbSgsSerie(13762, 14);    // DBGG % PIB
+  const dlspSgs = await bcbSgsSerie(4513, 14);    // DLSP % PIB
+  const nomSgs = await bcbSgsSerie(5727, 14);     // NFSP Nominal 12m % PIB (positivo = déficit)
+  const primSpSgs = await bcbSgsSerie(5793, 14);  // NFSP Primário 12m % PIB (positivo = déficit)
+  const ipcaSgs = await bcbSgsSerie(13522, 14);   // IPCA 12m
+  const selicSgs = await bcbSgsSerie(432, 6);     // Selic Meta
   const fmtMes = (brDate) => {
     const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(brDate || ''));
     return m ? `${MESES_PT[Number(m[2]) - 1]}/${m[3]}` : String(brDate || '');
   };
   const div = divSgs || (local?.brasil?.divida_bruta_pib?.valor != null ? { valor: Number(local.brasil.divida_bruta_pib.valor), data: local.brasil.divida_bruta_pib.data } : null);
+  const dlsp = dlspSgs || (local?.brasil?.divida_liquida_pib?.valor != null ? { valor: Number(local.brasil.divida_liquida_pib.valor), data: local.brasil.divida_liquida_pib.data } : null);
   const ipca = ipcaSgs || (local?.brasil?.ipca_12m?.valor != null ? { valor: Number(local.brasil.ipca_12m.valor), data: local.brasil.ipca_12m.data } : null);
   const selic = selicSgs || (local?.brasil?.selic_meta?.valor != null ? { valor: Number(local.brasil.selic_meta.valor), data: local.brasil.selic_meta.data } : null);
   const ptax = local?.brasil?.dolar_ptax?.valor != null ? { valor: Number(local.brasil.dolar_ptax.valor), data: local.brasil.dolar_ptax.data } : null;
   const juroReal = selic && ipca ? +((((1 + selic.valor / 100) / (1 + ipca.valor / 100)) - 1) * 100).toFixed(2) : (local?.brasil?.juro_real_expost ?? null);
+
+  /* Identidade contábil oficial BCB (NFSP acum. 12m, % PIB): Juros Nominais = NFSP Nominal - NFSP Primário */
+  const resultadoNominalPib = nomSgs ? {
+    valor: +(-nomSgs.valor).toFixed(2), // sinal fiscal usual: negativo = déficit
+    anterior_12m: nomSgs.anterior_12m != null ? +(-nomSgs.anterior_12m).toFixed(2) : null,
+    var_12m: nomSgs.var_12m != null ? +(-nomSgs.var_12m).toFixed(2) : null,
+    data: nomSgs.data,
+    periodo: fmtMes(nomSgs.data),
+    fonte: 'BCB · SGS 5727 (NFSP Nominal 12m · % PIB)',
+  } : null;
+
+  const primarioSpPib = primSpSgs ? {
+    valor: +(-primSpSgs.valor).toFixed(2),
+    anterior_12m: primSpSgs.anterior_12m != null ? +(-primSpSgs.anterior_12m).toFixed(2) : null,
+    data: primSpSgs.data,
+    periodo: fmtMes(primSpSgs.data),
+    fonte: 'BCB · SGS 5793 (NFSP Primário 12m · % PIB)',
+  } : null;
+
+  const jurosNominaisPib = (nomSgs && primSpSgs) ? {
+    valor: +(nomSgs.valor - primSpSgs.valor).toFixed(2),
+    anterior_12m: (nomSgs.anterior_12m != null && primSpSgs.anterior_12m != null)
+      ? +(nomSgs.anterior_12m - primSpSgs.anterior_12m).toFixed(2)
+      : null,
+    var_12m: (nomSgs.anterior_12m != null && primSpSgs.anterior_12m != null)
+      ? +((nomSgs.valor - primSpSgs.valor) - (nomSgs.anterior_12m - primSpSgs.anterior_12m)).toFixed(2)
+      : null,
+    data: nomSgs.data,
+    periodo: fmtMes(nomSgs.data),
+    fonte: 'BCB · SGS 5727 − SGS 5793 (Juros Nominais 12m · % PIB)',
+  } : null;
+
   return {
-    divida_bruta_pib: div ? { valor: +div.valor.toFixed(2), data: div.data, periodo: fmtMes(div.data), fonte: 'BCB · SGS 13762' } : null,
+    divida_bruta_pib: div ? { ...div, valor: +div.valor.toFixed(2), periodo: fmtMes(div.data), fonte: 'BCB · SGS 13762' } : null,
+    divida_liquida_pib: dlsp ? { ...dlsp, valor: +dlsp.valor.toFixed(2), periodo: fmtMes(dlsp.data), fonte: 'BCB · SGS 4513' } : null,
+    resultado_nominal_12m_pib: resultadoNominalPib,
+    primario_sp_12m_pib: primarioSpPib,
+    juros_nominais_12m_pib: jurosNominaisPib,
     ipca_12m: ipca ? { valor: +ipca.valor.toFixed(2), data: ipca.data, periodo: fmtMes(ipca.data), fonte: 'IBGE / BCB · SGS 13522' } : null,
     selic_meta: selic ? { valor: +selic.valor.toFixed(2), data: selic.data, fonte: 'BCB · SGS 432' } : null,
     dolar_ptax: ptax ? { valor: +ptax.valor.toFixed(2), data: ptax.data, fonte: 'BCB · PTAX' } : null,
-    juro_real_expost: juroReal != null ? { valor: +Number(juroReal).toFixed(2), fonte: 'Fisher (Selic Meta / IPCA 12m)' } : null,
+    juro_real_expost: juroReal != null ? { valor: +Number(juroReal).toFixed(2), fonte: 'Fisher (Selic Meta / IPCA 12m · distinto de juros nominais)' } : null,
   };
 }
 
@@ -458,6 +538,7 @@ async function coletarFocusFiscal() {
     { key: 'primario', nome: 'Resultado primário' },
     { key: 'divida_bruta', nome: 'Dívida bruta do governo geral' },
     { key: 'ipca', nome: 'IPCA' },
+    { key: 'pib', nome: 'PIB Total' },
   ];
   const out = {};
   let dataMaisRecente = '';
@@ -467,7 +548,7 @@ async function coletarFocusFiscal() {
     for (const ano of anos) {
       const url = `https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$filter=Indicador%20eq%20'${encodeURIComponent(ind.nome)}'%20and%20DataReferencia%20eq%20'${ano}'%20and%20baseCalculo%20eq%200&$orderby=Data%20desc&$top=25&$format=json`;
       try {
-        const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1382' }, signal: AbortSignal.timeout(15000) });
+        const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1385' }, signal: AbortSignal.timeout(15000) });
         if (!r.ok) continue;
         const j = await r.json();
         const rows = (j?.value || []).filter((x) => Number.isFinite(Number(x?.Mediana)));
@@ -490,6 +571,16 @@ async function coletarFocusFiscal() {
   return { data_focus: dataMaisRecente, anos: anos.map(String), ...out };
 }
 
+function classificarLc200(ultPonto, tetoLc) {
+  if (!ultPonto || ultPonto.sujeita_cresc_real == null) return { status: 'SEM DADO', nota: 'Dados insuficientes.' };
+  const gap = +(ultPonto.sujeita_cresc_real - tetoLc).toFixed(2);
+  const fechado = !ultPonto.parcial && ultPonto.meses === 12;
+  if (gap <= 0) return { status: 'DENTRO DO LIMITE', gap, fechado, nota: fechado ? 'Exercício encerrado dentro do limite legal.' : 'Execução parcial dentro do teto proporcional.' };
+  if (fechado) return { status: 'DESCUMPRIMENTO CONFIRMADO', gap, fechado, nota: 'Exercício anual encerrado acima do teto real da LC 200/2023.' };
+  if (gap > 1.2 || ultPonto.meses >= 11) return { status: 'RISCO DE DESCUMPRIMENTO', gap, fechado, nota: `Execução parcial (${ultPonto.meses}/12m) com desvio elevado; apuração legal ocorre no encerramento anual.` };
+  return { status: 'ALERTA DE EXECUÇÃO', gap, fechado, nota: `Execução parcial (${ultPonto.meses}/12m) acima da taxa anual de +2,5%; exercício em curso não configura descumprimento anual.` };
+}
+
 function montarPlacar(rtn, realidadeBcb, focus) {
   const ultPonto = rtn.despesa_real_anual[rtn.despesa_real_anual.length - 1];
   const anoAtual = ultPonto?.ano || new Date().getFullYear();
@@ -502,7 +593,11 @@ function montarPlacar(rtn, realidadeBcb, focus) {
   const ipcaObs = realidadeBcb?.ipca_12m?.valor ?? null;
   const divObs = realidadeBcb?.divida_bruta_pib?.valor ?? null;
   const divObsPer = realidadeBcb?.divida_bruta_pib?.periodo || 'Obs.';
+  const dlspObs = realidadeBcb?.divida_liquida_pib?.valor ?? null;
   const div28 = focus.divida_bruta?.[String(mais2Ano)]?.mediana ?? null;
+  const nomPib = realidadeBcb?.resultado_nominal_12m_pib?.valor ?? null;
+  const jurosPib = realidadeBcb?.juros_nominais_12m_pib?.valor ?? null;
+  const nomPer = realidadeBcb?.resultado_nominal_12m_pib?.periodo || divObsPer;
 
   const metaPrimCur = METAS_VIGENTES.primario_pib[anoAtual] || { meta: 0.25, piso: 0.0 };
   const metaPrimProx = METAS_VIGENTES.primario_pib[proxAno] || { meta: 0.5, piso: 0.25 };
@@ -513,88 +608,89 @@ function montarPlacar(rtn, realidadeBcb, focus) {
 
   const placar = [];
 
-  /* 1. Despesa Sujeita ao Limite (proxy LC 200/2023) — comparação tecnicamente válida com o teto de +2,5% */
+  /* 1. Despesa Sujeita ao Limite (LC 200/2023) — status juridicamente preciso (nunca declara descumprimento anual em dados parciais!) */
   if (ultPonto && ultPonto.sujeita_cresc_real != null) {
-    const gap = +(ultPonto.sujeita_cresc_real - tetoLc).toFixed(2);
+    const clsLc = classificarLc200(ultPonto, tetoLc);
     placar.push({
-      categoria: 'REALIDADE',
-      indicador: `Despesa Sujeita LC 200 (${ultPonto.parcial ? `${rtn.parcial_atual?.periodo} · 10m` : anoAtual})`,
-      promessa: `Teto +${tetoLc.toFixed(1).replace('.', ',')}% (LC 200/2023)`,
-      realizado: `${fmtS(ultPonto.sujeita_cresc_real)} (caixa)`,
-      desvio: fmtS(gap, ' p.p.'),
-      status: gap > 0.35 ? 'FORA DA REGRA' : gap > 0 ? 'PRÓXIMO DO LIMITE' : 'DENTRO DA REGRA',
+      categoria: ultPonto.parcial ? 'REALIZADO · PARCIAL (10/12M)' : 'REALIZADO · ANUAL',
+      indicador: `Despesa Sujeita LC 200 (${ultPonto.parcial ? `${rtn.parcial_atual?.periodo}` : anoAtual})`,
+      promessa: `Teto +${tetoLc.toFixed(1).replace('.', ',')}%/ano (LC 200)`,
+      realizado: `${fmtS(ultPonto.sujeita_cresc_real)} (caixa RTN)`,
+      desvio: `${fmtS(clsLc.gap, ' p.p.')} parcial`,
+      status: clsLc.status,
       fonte: `Tesouro Nacional (RTN ${rtn.rtn_label} · ex-exceções Art. 3º §2º)`,
     });
   }
 
-  /* 2. Despesa Primária Total — NÃO comparada diretamente ao teto de 2,5% para evitar conclusão fiscal incorreta */
+  /* 2. Despesa Primária Total — separada do teto legal */
   if (ultPonto) {
     const mm4Txt = rtn.mm4_completos_total != null ? `MM4 ${rtn.mm4_janela_completa}: ${fmtS(rtn.mm4_completos_total)}` : '—';
     placar.push({
-      categoria: 'REALIDADE',
-      indicador: `Despesa Primária Total (${ultPonto.parcial ? `${rtn.parcial_atual?.periodo} · 10m` : anoAtual})`,
+      categoria: 'REALIZADO · BASE AMPLA',
+      indicador: `Despesa Primária Total (${ultPonto.parcial ? `${rtn.parcial_atual?.periodo}` : anoAtual})`,
       promessa: 'Sem teto direto (inclui exceções)',
       realizado: `${fmtS(ultPonto.cresc_real)} (${mm4Txt})`,
-      desvio: 'Base ampla (RTN)',
-      status: ultPonto.cresc_real > 3.5 ? 'DETERIORAÇÃO FISCAL' : ultPonto.cresc_real > 2.5 ? 'PRÓXIMO DO LIMITE' : 'DENTRO DA REGRA',
+      desvio: 'Não comparável ao teto',
+      status: ultPonto.cresc_real > 3.5 ? 'DETERIORAÇÃO FISCAL' : ultPonto.cresc_real > 2.5 ? 'ALERTA DE EXECUÇÃO' : 'DENTRO DO LIMITE',
       fonte: `Tesouro Nacional (RTN ${rtn.rtn_label} · IPCA)`,
     });
   }
 
-  /* 3. Resultado Primário 2026 — EXPECTATIVA (Focus) vs. PROMESSA (LDO/LC 200) */
+  /* 3. Resultado Nominal & Juros da Dívida (12m, % PIB · BCB oficial) */
+  if (nomPib != null && jurosPib != null) {
+    const v12 = realidadeBcb?.juros_nominais_12m_pib?.var_12m;
+    placar.push({
+      categoria: 'REALIZADO · BCB (12M)',
+      indicador: `Nominal & Juros da Dívida (${nomPer})`,
+      promessa: 'Sustentabilidade (r − g)',
+      realizado: `Nom: ${fmtS(nomPib)} · Juros: ${fmtN(jurosPib)} PIB`,
+      desvio: v12 != null ? `Juros ${fmtS(v12, ' p.p.')} 12m` : 'NFSP 12m',
+      status: Math.abs(nomPib) > 7.5 ? 'DETERIORAÇÃO FISCAL' : Math.abs(nomPib) > 5 ? 'PROJEÇÃO DE RISCO' : 'DENTRO DO LIMITE',
+      fonte: `BCB SGS 5727 / 5793 (${realidadeBcb?.resultado_nominal_12m_pib?.data || ''})`,
+    });
+  }
+
+  /* 4. Resultado Primário 2026 & 2027 — EXPECTATIVA (Focus) vs. META (LDO) */
   if (primCur != null) {
     const gap = +(primCur - metaPrimCur.meta).toFixed(2);
     placar.push({
-      categoria: 'EXPECTATIVA',
-      indicador: `Primário ${anoAtual} (% PIB · Focus)`,
-      promessa: `${fmtS(metaPrimCur.meta)} (piso ${fmtN(metaPrimCur.piso)})`,
-      realizado: `${fmtS(primCur)} (Focus)`,
-      desvio: fmtS(gap, ' p.p.'),
-      status: primCur < metaPrimCur.piso ? 'PROJEÇÃO DE RISCO' : primCur < metaPrimCur.meta ? 'PRÓXIMO DO LIMITE' : 'DENTRO DA REGRA',
+      categoria: 'EXPECTATIVA · FOCUS',
+      indicador: `Primário ${anoAtual} & ${proxAno} (% PIB · Focus)`,
+      promessa: `${fmtS(metaPrimCur.meta)} (26) · ${fmtS(metaPrimProx.meta)} (27)`,
+      realizado: `${fmtS(primCur)} (26) · ${primProx != null ? fmtS(primProx) : '—'} (27)`,
+      desvio: `${fmtS(gap, ' p.p.')} (26)`,
+      status: primCur < metaPrimCur.piso ? 'PROJEÇÃO DE RISCO' : primCur < metaPrimCur.meta ? 'ALERTA DE EXECUÇÃO' : 'DENTRO DO LIMITE',
       fonte: `BCB Boletim Focus (${focus.data_focus})`,
     });
   }
 
-  /* 4. Resultado Primário 2027 — EXPECTATIVA (Focus) vs. PROMESSA (LDO) */
-  if (primProx != null) {
-    const gap = +(primProx - metaPrimProx.meta).toFixed(2);
-    placar.push({
-      categoria: 'EXPECTATIVA',
-      indicador: `Primário ${proxAno} (% PIB · Focus)`,
-      promessa: `${fmtS(metaPrimProx.meta)} (piso ${fmtN(metaPrimProx.piso)})`,
-      realizado: `${fmtS(primProx)} (Focus)`,
-      desvio: fmtS(gap, ' p.p.'),
-      status: primProx < metaPrimProx.piso ? 'PROJEÇÃO DE RISCO' : primProx < metaPrimProx.meta ? 'PRÓXIMO DO LIMITE' : 'DENTRO DA REGRA',
-      fonte: `BCB Boletim Focus (${focus.data_focus})`,
-    });
-  }
-
-  /* 5. IPCA — separa Realizado 12m (IBGE/BCB) vs. Expectativa 2026 (Focus) vs. Meta CMN */
+  /* 5. IPCA Observado vs. Focus vs. Meta CMN */
   if (ipcaObs != null || ipcaFocus != null) {
     const refVal = ipcaObs ?? ipcaFocus;
     const gapTeto = +(refVal - METAS_VIGENTES.ipca_teto).toFixed(2);
     placar.push({
-      categoria: 'REALIDADE + EXPECT.',
+      categoria: 'REALIZADO + EXPECTATIVA',
       indicador: `IPCA 12m (${realidadeBcb?.ipca_12m?.periodo || 'Obs.'}) & Focus ${anoAtual}`,
-      promessa: `3,00% (teto 4,50% · CMN)`,
+      promessa: '3,00% (teto 4,50% · CMN)',
       realizado: `${ipcaObs != null ? `${fmtN(ipcaObs)} real` : '—'} · ${ipcaFocus != null ? `${fmtN(ipcaFocus)} Focus` : '—'}`,
       desvio: gapTeto > 0 ? `${fmtS(gapTeto, ' p.p.')} teto` : `${fmtS(refVal - METAS_VIGENTES.ipca_meta, ' p.p.')} meta`,
-      status: refVal > METAS_VIGENTES.ipca_teto ? 'ACIMA DA META' : (ipcaFocus ?? 0) > METAS_VIGENTES.ipca_teto ? 'PROJEÇÃO DE RISCO' : 'DENTRO DA REGRA',
+      status: refVal > METAS_VIGENTES.ipca_teto ? 'ACIMA DA META' : (ipcaFocus ?? 0) > METAS_VIGENTES.ipca_teto ? 'PROJEÇÃO DE RISCO' : 'DENTRO DO LIMITE',
       fonte: `IBGE/BCB (${realidadeBcb?.ipca_12m?.data || ''}) + Focus (${focus.data_focus})`,
     });
   }
 
-  /* 6. Dívida Bruta / PIB — diferencia DADO OBSERVADO (BCB Set/26) de PROJEÇÃO (Focus 2028) */
+  /* 6. Dívida Pública: DBGG + DLSP observadas (BCB) → Projeção DBGG 2028 (Focus) */
   if (divObs != null && div28 != null) {
     const delta = +(div28 - divObs).toFixed(2);
+    const dlspTxt = dlspObs != null ? ` · DLSP ${dlspObs.toFixed(1).replace('.', ',')}%` : '';
     placar.push({
-      categoria: 'REALIDADE → EXPECT.',
-      indicador: `Dívida Bruta/PIB (Obs. ${divObsPer} → ${mais2Ano})`,
-      promessa: 'Estabilização (LC 200)',
-      realizado: `${divObs.toFixed(2).replace('.', ',')}% → ${div28.toFixed(1).replace('.', ',')}%`,
+      categoria: 'REALIZADO → EXPECTATIVA',
+      indicador: `Dívida Bruta & Líquida (${divObsPer} → ${mais2Ano})`,
+      promessa: 'Estabilização DBGG/PIB',
+      realizado: `${divObs.toFixed(2).replace('.', ',')}% → ${div28.toFixed(1).replace('.', ',')}%${dlspTxt}`,
       desvio: `${fmtS(delta, ' p.p.')} proj.`,
-      status: delta > 4 ? 'DETERIORAÇÃO FISCAL' : delta > 1 ? 'PROJEÇÃO DE RISCO' : 'DENTRO DA REGRA',
-      fonte: `BCB SGS 13762 (${realidadeBcb?.divida_bruta_pib?.data || ''}) + Focus (${focus.data_focus})`,
+      status: delta > 4 ? 'DETERIORAÇÃO FISCAL' : delta > 1 ? 'PROJEÇÃO DE RISCO' : 'DENTRO DO LIMITE',
+      fonte: `BCB SGS 13762/4513 (${realidadeBcb?.divida_bruta_pib?.data || ''}) + Focus (${focus.data_focus})`,
     });
   }
 
@@ -619,6 +715,7 @@ function calcularTermometroFiscal(rtn, bcb, focus) {
   const suj = ult.sujeita_cresc_real ?? ult.cresc_real ?? 2.5;
   const mm4 = rtn.mm4_completos_total ?? 2.5;
   const juroReal = bcb?.juro_real_expost?.valor ?? 6.0;
+  const jurosPib = bcb?.juros_nominais_12m_pib?.valor ?? null;
   const ipcaObs = bcb?.ipca_12m?.valor ?? 4.5;
 
   /* 5 componentes objetivos (peso 20% cada · 0 = Saudável, 100 = Crítico · sem opinião subjetiva) */
@@ -637,7 +734,7 @@ function calcularTermometroFiscal(rtn, bcb, focus) {
     { id: 'primario', nome: 'Resultado primário', peso: 20, score: sPrim, dado: `Focus ${anoAtual}: ${primCur.toFixed(2).replace('.', ',')}% PIB`, fonte: `Focus ${focus.data_focus}` },
     { id: 'divida', nome: 'Trajetória da dívida', peso: 20, score: sDiv, dado: `${dbggObs.toFixed(1).replace('.', ',')}% → ${dbgg28.toFixed(1).replace('.', ',')}% (${mais2Ano})`, fonte: 'BCB SGS 13762 + Focus' },
     { id: 'despesas', nome: 'Crescimento das despesas', peso: 20, score: sDesp, dado: `Sujeita LC 200: +${suj.toFixed(2).replace('.', ',')}% · MM4: +${mm4.toFixed(2).replace('.', ',')}%`, fonte: `RTN ${rtn.rtn_label}` },
-    { id: 'juros', nome: 'Juros reais e custo da dívida', peso: 20, score: sJuro, dado: `Juro real ${juroReal.toFixed(2).replace('.', ',')}%${rtn.juros_nominais_12m_bi != null ? ` · Juros 12m: R$ ${Math.abs(rtn.juros_nominais_12m_bi).toFixed(0)} bi` : ''}`, fonte: 'BCB + RTN 1.1-A' },
+    { id: 'juros', nome: 'Juros reais e custo da dívida', peso: 20, score: sJuro, dado: `Juro real ${juroReal.toFixed(2).replace('.', ',')}%${jurosPib != null ? ` · Juros nom. ${jurosPib.toFixed(2).replace('.', ',')}% PIB` : ''}`, fonte: 'BCB SGS + Fisher' },
     { id: 'metas', nome: 'Cumprimento das metas fiscais', peso: 20, score: sMetas, dado: `${4 - regrasFora}/4 parâmetros dentro da banda`, fonte: 'LC 200/2023 + CMN' },
   ];
 
@@ -656,14 +753,22 @@ function calcularTermometroFiscal(rtn, bcb, focus) {
 }
 
 function montarImpactoMercado(rtn, bcb) {
+  const jNom = bcb?.juros_nominais_12m_pib?.valor ?? null;
+  const jTxt = jNom != null ? `${jNom.toFixed(2).replace('.', ',')}% do PIB` : '~9% do PIB';
   return {
     dolar_ptax: bcb?.dolar_ptax?.valor ?? null,
     dolar_data: bcb?.dolar_ptax?.data ?? null,
     selic_meta: bcb?.selic_meta?.valor ?? null,
     juro_real_expost: bcb?.juro_real_expost?.valor ?? null,
+    juros_nominais_12m_pib: jNom,
     juros_nominais_12m_bi: rtn?.juros_nominais_12m_bi ?? null,
+    resultado_nominal_12m_pib: bcb?.resultado_nominal_12m_pib?.valor ?? null,
     resultado_nominal_12m_bi: rtn?.resultado_nominal_12m_bi ?? null,
-    leitura: 'Dívida em alta + primário negativo elevam o prêmio na curva DI longa, mantêm o juro real restritivo e pressionam dólar e múltiplos do Ibovespa.',
+    dbgg_obs_pib: bcb?.divida_bruta_pib?.valor ?? null,
+    dbgg_var_12m: bcb?.divida_bruta_pib?.var_12m ?? null,
+    dlsp_obs_pib: bcb?.divida_liquida_pib?.valor ?? null,
+    dlsp_var_12m: bcb?.divida_liquida_pib?.var_12m ?? null,
+    leitura: `Juros nominais de ${jTxt} combinados a déficit primário exigem superávit primário estrutural ou queda do juro real (r < g) para estabilizar a DBGG/PIB.`,
   };
 }
 
@@ -674,31 +779,38 @@ function montarCenariosFuturos(bcb, focus) {
   const dbggBase = focus?.divida_bruta?.[a2]?.mediana ?? 91.5;
   const primBase = focus?.primario?.[a1]?.mediana ?? -0.4;
   const ipcaBase = focus?.ipca?.[a1]?.mediana ?? 5.3;
+  const pibBase = focus?.pib?.[a1]?.mediana ?? 1.8;
   const juroObs = bcb?.juro_real_expost?.valor ?? 8.7;
   return [
     {
       nome: 'Otimista',
-      gatilho: 'Aprovação PEC 2027 (gatilho <1,8% + cortes 30%)',
+      tipo: 'SIMULAÇÃO',
+      gatilho: 'Aprovação PEC 2027 + consolidação fiscal',
+      premissas: `PIB +${(pibBase + 0.4).toFixed(1).replace('.', ',')}% · Juro real 6,5%`,
       divida_2028: `${(dbggBase - 5.0).toFixed(1).replace('.', ',')}% PIB`,
-      primario_2027: `${(primBase + 0.7).toFixed(2).replace('.', ',')}%`,
+      primario_2027: `+${Math.abs(primBase + 0.7).toFixed(2).replace('.', ',')}%`,
       ipca_2027: `${(ipcaBase - 1.1).toFixed(2).replace('.', ',')}%`,
-      mercado: 'Fechamento da curva DI, alívio no dólar e re-rating na B3',
+      mercado: 'Fechamento da curva DI longa, alívio no dólar e re-rating na B3',
     },
     {
       nome: 'Base (Focus)',
-      gatilho: 'Consenso atual do Boletim Focus BCB',
+      tipo: 'PROJEÇÃO FOCUS',
+      gatilho: `Consenso Boletim Focus BCB (${focus.data_focus})`,
+      premissas: `PIB +${pibBase.toFixed(1).replace('.', ',')}% · Juro real ~${juroObs.toFixed(1).replace('.', ',')}%`,
       divida_2028: `${dbggBase.toFixed(1).replace('.', ',')}% PIB`,
       primario_2027: `${primBase.toFixed(2).replace('.', ',')}%`,
       ipca_2027: `${ipcaBase.toFixed(2).replace('.', ',')}%`,
-      mercado: `Juro real alto (~${juroObs.toFixed(1).replace('.', ',')}%), dólar volátil e bolsa seletiva`,
+      mercado: 'Juro real restritivo, prêmio fiscal persistente e dólar volátil',
     },
     {
       nome: 'Estressado',
-      gatilho: 'Rejeição do ajuste / desancoragem fiscal',
+      tipo: 'SIMULAÇÃO',
+      gatilho: 'Sem ajuste / desancoragem das expectativas',
+      premissas: `PIB +${Math.max(0.5, pibBase - 0.8).toFixed(1).replace('.', ',')}% · Juro real 10,0%`,
       divida_2028: `>${(dbggBase + 4.5).toFixed(1).replace('.', ',')}% PIB`,
       primario_2027: `${(primBase - 0.6).toFixed(2).replace('.', ',')}%`,
       ipca_2027: `${(ipcaBase + 1.2).toFixed(2).replace('.', ',')}%`,
-      mercado: 'Abertura forte dos DIs longos, dólar pressionado e compressão de múltiplos',
+      mercado: 'Abertura forte dos DIs longos, câmbio pressionado e compressão na B3',
     },
   ];
 }
@@ -706,16 +818,24 @@ function montarCenariosFuturos(bcb, focus) {
 async function main() {
   const prev = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : null;
   const [rtn, realidadeBcb, focus] = await Promise.all([coletarRTN(), coletarRealidadeBCB(), coletarFocusFiscal()]);
+  const ultPonto = rtn.despesa_real_anual[rtn.despesa_real_anual.length - 1];
+  const lc200_analise = {
+    norma: 'LC 200/2023',
+    limite_real_anual_pct: METAS_VIGENTES.despesa_teto_arcabouco,
+    despesas_excluidas_art3: ['Créditos Extraordinários', 'FUNDEB', 'FCDF', 'Lei Kandir', 'Financiamento Eleitoral'],
+    ...classificarLc200(ultPonto, METAS_VIGENTES.despesa_teto_arcabouco),
+  };
   const placar = montarPlacar(rtn, realidadeBcb, focus);
   const termometro_fiscal = calcularTermometroFiscal(rtn, realidadeBcb, focus);
   const impacto_mercado = montarImpactoMercado(rtn, realidadeBcb);
   const cenarios_futuros = montarCenariosFuturos(realidadeBcb, focus);
 
   const payload = {
-    versao: 'v1383',
+    versao: 'v1385',
     gerado_em: new Date().toISOString(),
     fonte: 'Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE e Ministério da Fazenda (07/12/2026)',
     termometro_fiscal,
+    lc200_analise,
     impacto_mercado,
     cenarios_futuros,
     metas: METAS_VIGENTES,
@@ -730,7 +850,7 @@ async function main() {
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(payload, null, 2) + '\n', 'utf8');
   console.log(
-    `[arcabouco-fiscal] OK · Termômetro: ${termometro_fiscal.score}/100 (${termometro_fiscal.faixa}) · RTN ${rtn.rtn_label} · Juros 12m: R$ ${rtn.juros_nominais_12m_bi} bi · Focus: ${focus.data_focus}`
+    `[arcabouco-fiscal] OK · Termômetro: ${termometro_fiscal.score}/100 (${termometro_fiscal.faixa}) · LC200: ${lc200_analise.status} · Nom 12m: ${realidadeBcb.resultado_nominal_12m_pib?.valor}% PIB · Juros 12m: ${realidadeBcb.juros_nominais_12m_pib?.valor}% PIB · DBGG: ${realidadeBcb.divida_bruta_pib?.valor}% · DLSP: ${realidadeBcb.divida_liquida_pib?.valor}%`
   );
 }
 

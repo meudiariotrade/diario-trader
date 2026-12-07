@@ -574,7 +574,9 @@ function htmlCardArcaboucoFiscal(dados) {
 
   const rowsHtml = placar.slice(0, 6).map((r) => {
     const st = String(r.status || '').toUpperCase();
-    const cls = /FORA DA REGRA|ACIMA DA META/.test(st) ? 'bad' : /RISCO|DETERIORA|PRÓXIMO|LIMITE/.test(st) ? 'warn' : 'ok';
+    const isOk = /DENTRO DO LIMITE/.test(st);
+    const isBad = !isOk && /DESCUMPRIMENTO CONFIRMADO|FORA DA REGRA|ACIMA DA META/.test(st);
+    const cls = isBad ? 'bad' : isOk ? 'ok' : 'warn';
     return `<tr>
       <td class="ind"><div>${esc(r.indicador)}</div><small class="cat">${esc(r.categoria || '')}</small></td>
       <td class="prom">${esc(r.promessa)}</td>
@@ -592,7 +594,7 @@ function htmlCardArcaboucoFiscal(dados) {
     <div class="mcard">
       <b>${esc(m.nome)}</b>
       <p>${esc(m.detalhe)}</p>
-      <span>${esc(m.status || 'PROPOSTA (PEC)')}</span>
+      <span>${esc(m.status || 'ANUNCIADA (PEC)')}</span>
     </div>`).join('');
 
   const compHtml = (term?.componentes || []).map((c) => {
@@ -602,9 +604,10 @@ function htmlCardArcaboucoFiscal(dados) {
 
   const censHtml = cens.slice(0, 3).map((c) => {
     const cls = /Otimista/i.test(c.nome) ? 'ok' : /Estressado/i.test(c.nome) ? 'bad' : 'base';
+    const tagTxt = c.tipo || (/Focus/i.test(c.nome) ? 'PROJEÇÃO FOCUS' : 'SIMULAÇÃO');
     return `<div class="ccard ${cls}">
-      <div class="ch"><b>${esc(c.nome)}</b><span>DBGG 2028: ${esc(c.divida_2028)}</span></div>
-      <div class="cm">Primário 27: <b>${esc(c.primario_2027)}</b> · IPCA 27: <b>${esc(c.ipca_2027)}</b></div>
+      <div class="ch"><b>${esc(c.nome)} <em class="ctag">${esc(tagTxt)}</em></b><span>DBGG 28: ${esc(c.divida_2028)}</span></div>
+      <div class="cm">Prim. 27: <b>${esc(c.primario_2027)}</b> · IPCA 27: <b>${esc(c.ipca_2027)}</b>${c.premissas ? ` · ${esc(c.premissas)}` : ''}</div>
       <div class="cd">${esc(c.mercado)}</div>
     </div>`;
   }).join('');
@@ -676,9 +679,10 @@ function htmlCardArcaboucoFiscal(dados) {
     .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
     .ccard{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
     .ccard.ok{border-left:3px solid #16A34A}.ccard.base{border-left:3px solid #2563EB}.ccard.bad{border-left:3px solid #DC2626}
-    .ccard .ch{display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#0F172A}
-    .ccard .cm{font-size:11px;color:#334155}
-    .ccard .cd{font-size:10.5px;color:#64748B;line-height:1.25}
+    .ccard .ch{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:11px;font-weight:800;color:#0F172A}
+    .ccard .ctag{font-style:normal;font-size:8.5px;font-weight:800;padding:1px 5px;border-radius:4px;background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;margin-left:3px;vertical-align:middle}
+    .ccard .cm{font-size:10.5px;color:#334155}
+    .ccard .cd{font-size:10px;color:#64748B;line-height:1.25}
     .foot{margin-top:auto;font-size:10.5px;color:#64748B;display:flex;justify-content:space-between}
   </style></head><body>
     <div class="top">
@@ -695,10 +699,10 @@ function htmlCardArcaboucoFiscal(dados) {
       <div class="tcomps">${compHtml}</div>
     </div>` : ''}
     <div class="kpis">
-      <div class="kpi"><div class="l">SUJEITA LC 200 (${ult.parcial ? `${ult.meses}M PARCIAL` : esc(anoAtual)})</div><div class="v ${(sujVal ?? ult.cresc_real ?? 0) > teto ? 'red' : 'grn'}">${esc(fmtPct(sujVal ?? ult.cresc_real))}</div><div class="s">Total: ${esc(fmtPct(ult.cresc_real))} · Teto LC 200: +${teto.toFixed(1).replace('.', ',')}%</div></div>
+      <div class="kpi"><div class="l">SUJEITA LC 200 (${ult.parcial ? `${ult.meses}M PARCIAL` : esc(anoAtual)})</div><div class="v ${(sujVal ?? ult.cresc_real ?? 0) > teto ? 'amb' : 'grn'}">${esc(fmtPct(sujVal ?? ult.cresc_real))}</div><div class="s">Total: ${esc(fmtPct(ult.cresc_real))} · Teto LC 200: +${teto.toFixed(1).replace('.', ',')}%</div></div>
       <div class="kpi"><div class="l">MÉDIA 4 ANOS COMPLETOS</div><div class="v ${(mm4Val ?? 0) > 3.5 ? 'amb' : ''}">${esc(fmtPct(mm4Val))}</div><div class="s">Total ${esc(mm4Jan)} · exclui ${esc(anoAtual)} parcial</div></div>
       <div class="kpi"><div class="l">PRIMÁRIO ${esc(anoAtual)} (EXPECTATIVA)</div><div class="v ${(primCur ?? 0) < 0 ? 'red' : 'grn'}">${primCur != null ? `${esc(fmtPct(primCur))} PIB` : '—'}</div><div class="s">Focus BCB · Meta: +0,25% (piso 0,0%)</div></div>
-      <div class="kpi"><div class="l">DÍVIDA BRUTA (OBS. → ${esc(anoFim)})</div><div class="v org">${divObs != null && divFim != null ? `${divObs.toFixed(1).replace('.', ',')}%→${divFim.toFixed(1).replace('.', ',')}%` : '—'}</div><div class="s">Obs. BCB ${esc(divObsPer)} → Focus ${esc(anoFim)}</div></div>
+      <div class="kpi"><div class="l">DÍVIDA BRUTA (OBS. → ${esc(anoFim)})</div><div class="v org">${divObs != null && divFim != null ? `${divObs.toFixed(1).replace('.', ',')}%→${divFim.toFixed(1).replace('.', ',')}%` : '—'}</div><div class="s">Obs. BCB ${esc(divObsPer)} · DLSP: ${imp?.dlsp_obs_pib != null ? `${imp.dlsp_obs_pib.toFixed(1).replace('.', ',')}%` : '—'}</div></div>
     </div>
     <div>
       <div class="sec-t">Despesa do Governo Central (real IPCA): Total ${esc(anoAtual)} ${ult.parcial ? `(${ult.meses}m)` : ''} ${esc(fmtPct(ult.cresc_real))} · Sujeita LC 200 ${esc(fmtPct(sujVal))} · MM4 (${esc(mm4Jan)}) ${esc(fmtPct(mm4Val))}</div>
@@ -727,23 +731,24 @@ function htmlCardArcaboucoFiscal(dados) {
       </table>
     </div>
     <div class="prop">
-      <div class="prop-h"><b>NOVA REGRA FISCAL — PROPOSTA 2027 (2ª ETAPA DO PLANO DO EQUILÍBRIO DAS CONTAS)</b><span class="prop-tag">PROPOSTA · PEC EM TRAMITAÇÃO</span></div>
-      <div class="prop-sub">Separada da LC 200/2023 vigente (teto +2,5% segue em vigor até aprovação e regulamentação). R$ 160 bi anunciados não são contabilizados como economia realizada.</div>
+      <div class="prop-h"><b>NOVA REGRA FISCAL — PROPOSTA 2027 (2ª ETAPA DO PLANO DO EQUILÍBRIO DAS CONTAS)</b><span class="prop-tag">PROPOSTA · ${esc(prop?.status_legislativo || 'ANUNCIADA')}</span></div>
+      <div class="prop-sub">${esc(prop?.abrangencia || 'Despesas primárias da União sujeitas a limite')}. LC 200/2023 (+2,5%) segue vigente até aprovação de PEC e regulamentação.</div>
       <div class="mgrid">${medsHtml}</div>
       <div class="prop-bar">
-        <span>Impacto anunciado: R$ ${esc(prop?.impacto_estimado_bi ?? 160)} bi (ESTIMADO)</span>
-        <span>Economia realizada: R$ ${esc(prop?.economia_realizada_bi ?? 0)} (aguarda PEC)</span>
-        <span>Fonte: Ministério da Fazenda (07/12/2026)</span>
+        <span>Potencial: R$ ${esc(prop?.impacto_potencial_bi ?? 160)} bi (R$ ${esc(prop?.etapa1_estimada_bi ?? 60)} bi 1ª + R$ ${esc(prop?.etapa2_estimada_bi ?? 100)} bi 2ª)</span>
+        <span>Realizado: R$ ${esc(prop?.economia_realizada_bi ?? 0)} · Pendente: R$ ${esc(prop?.economia_pendente_bi ?? 160)} bi</span>
+        <span>Fonte: Min. Fazenda (07/12/2026)</span>
       </div>
     </div>
     <div class="mkt">
       <div class="mkt-top">
-        <b>IMPACTO NO MERCADO FINANCEIRO &amp; CENÁRIOS FUTUROS</b>
+        <b>IMPACTO NO MERCADO FINANCEIRO &amp; SUSTENTABILIDADE FISCAL</b>
         <div class="mkt-pills">
           ${imp?.dolar_ptax != null ? `<span>Dólar PTAX: R$ ${imp.dolar_ptax.toFixed(2).replace('.', ',')}</span>` : ''}
           ${imp?.selic_meta != null ? `<span>Selic: ${imp.selic_meta.toFixed(2).replace('.', ',')}%</span>` : ''}
           ${imp?.juro_real_expost != null ? `<span>Juro Real: ${imp.juro_real_expost.toFixed(2).replace('.', ',')}%</span>` : ''}
-          ${imp?.juros_nominais_12m_bi != null ? `<span>Juros 12m: R$ ${Math.abs(imp.juros_nominais_12m_bi).toFixed(0)} bi</span>` : ''}
+          ${imp?.juros_nominais_12m_pib != null ? `<span>Juros Nom. 12m: ${imp.juros_nominais_12m_pib.toFixed(2).replace('.', ',')}% PIB</span>` : ''}
+          ${imp?.resultado_nominal_12m_pib != null ? `<span>Nominal 12m: ${imp.resultado_nominal_12m_pib.toFixed(2).replace('.', ',')}% PIB</span>` : ''}
         </div>
       </div>
       <div class="cgrid">${censHtml}</div>
@@ -814,11 +819,16 @@ async function main() {
       const mm4 = dados?.rtn?.mm4_completos_total;
       const mm4Jan = dados?.rtn?.mm4_janela_completa || '2022–2025';
       const term = dados?.termometro_fiscal;
+      const imp = dados?.impacto_mercado;
+      const prop = dados?.proposta_2027;
       const termStr = term ? `🌡️ Termômetro Fiscal: <b>${term.score}/100 (${esc(term.faixa)})</b>\n` : '';
+      const nomStr = imp?.resultado_nominal_12m_pib != null && imp?.juros_nominais_12m_pib != null
+        ? `Nominal 12m: <b>${imp.resultado_nominal_12m_pib.toFixed(2).replace('.', ',')}% PIB</b> · Juros Nominais: <b>${imp.juros_nominais_12m_pib.toFixed(2).replace('.', ',')}% PIB</b> · DBGG: <b>${imp.dbgg_obs_pib?.toFixed(1).replace('.', ',')}%</b> · DLSP: <b>${imp.dlsp_obs_pib?.toFixed(1).replace('.', ',')}%</b>\n`
+        : '';
       const linhas = (dados.placar || []).slice(0, 4).map((p) => `• [${esc(p.categoria || '')}] ${esc(p.indicador)}: <b>${esc(p.realizado)}</b> → <b>${esc(p.status)}</b>`).join('\n');
       const png = await renderHtmlToPng(htmlCardArcaboucoFiscal(dados), 1200, 1360);
       const alertaTag = args.novo_rtn === '1' ? '🚨 <b>NOVO RESULTADO DO TESOURO (RTN)</b>\n' : '';
-      await salvarOuEnviar(png, `${alertaTag}🏛️ <b>Monitor do Arcabouço Fiscal · Sustentabilidade &amp; Mercado</b>\n${termStr}Despesa Sujeita LC 200 (${ult.meses || 10}m): <b>${esc(fmtPct(ult.sujeita_cresc_real))}</b> (teto +2,5%) · Total: <b>${esc(fmtPct(ult.cresc_real))}</b> · MM4 (${esc(mm4Jan)}): <b>${esc(fmtPct(mm4))}</b>\n${linhas}\n📌 <i>Proposta 2027 (PEC 07/12/2026): gatilho &lt;1,8% + cortes 30% · R$ 160 bi estimados (R$ 0 realizado)</i>\n<i>Fontes: Tesouro Nacional (RTN ${esc(dados?.rtn?.rtn_label || '')}), BCB (SGS + Focus), IBGE e Min. Fazenda</i>`, 'monitor-arcabouco-fiscal.png');
+      await salvarOuEnviar(png, `${alertaTag}🏛️ <b>Monitor do Arcabouço Fiscal · Sustentabilidade &amp; Mercado</b>\n${termStr}Despesa Sujeita LC 200 (${ult.meses || 10}m): <b>${esc(fmtPct(ult.sujeita_cresc_real))}</b> (teto +2,5%) · Total: <b>${esc(fmtPct(ult.cresc_real))}</b> · MM4 (${esc(mm4Jan)}): <b>${esc(fmtPct(mm4))}</b>\n${nomStr}${linhas}\n📌 <i>Proposta 2027 (${esc(prop?.status_legislativo || 'ANUNCIADA')} · 07/12/2026): R$ 60 bi (1ª) + R$ 100 bi (2ª) = R$ 160 bi potenciais · R$ 0 realizado · R$ 160 bi pendente</i>\n<i>Fontes: Tesouro Nacional (RTN ${esc(dados?.rtn?.rtn_label || '')}), BCB (SGS + Focus), IBGE e Min. Fazenda</i>`, 'monitor-arcabouco-fiscal.png');
     } else if (t === 'sazonal_br' || t === 'sazonal_us' || t === 'evento_famoso') {
       const ev = t === 'evento_famoso'
         ? (EVENTOS_FAMOSOS[args.evento] || escolherEventoDoDia(agora))

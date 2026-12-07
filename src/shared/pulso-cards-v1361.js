@@ -474,10 +474,10 @@
     roundRect(ctx, 40, dy, 1120, 86, 12);
     ctx.fillStyle = '#F8FAFC'; ctx.fill(); ctx.strokeStyle = '#E2E8F0'; ctx.stroke();
     const kpis = [
-      [`SUJEITA LC 200 (${ult.parcial ? `${ult.meses}M PARCIAL` : anoAtual})`, fmtPct(sujVal ?? ult.cresc_real), `Total: ${fmtPct(ult.cresc_real)} · Teto LC 200: +${teto.toFixed(1).replace('.', ',')}%`, (sujVal ?? ult.cresc_real ?? 0) > teto ? '#B91C1C' : '#15803D'],
+      [`SUJEITA LC 200 (${ult.parcial ? `${ult.meses}M PARCIAL` : anoAtual})`, fmtPct(sujVal ?? ult.cresc_real), `Total: ${fmtPct(ult.cresc_real)} · Teto LC 200: +${teto.toFixed(1).replace('.', ',')}%`, (sujVal ?? ult.cresc_real ?? 0) > teto ? (ult.parcial ? '#B45309' : '#B91C1C') : '#15803D'],
       ['MÉDIA 4 ANOS COMPLETOS', fmtPct(mm4Val), `Total ${mm4Jan} · exclui ${anoAtual} parcial`, (mm4Val ?? 0) > 3.5 ? '#B45309' : '#0F172A'],
       [`PRIMÁRIO ${anoAtual} (EXPECTATIVA)`, primCur != null ? `${fmtPct(primCur)} PIB` : '—', 'Focus BCB · Meta: +0,25% (piso 0,0%)', (primCur ?? 0) < 0 ? '#B91C1C' : '#15803D'],
-      [`DÍVIDA BRUTA (OBS. → ${anoFim})`, divObs != null && divFim != null ? `${divObs.toFixed(1).replace('.', ',')}%→${divFim.toFixed(1).replace('.', ',')}%` : '—', `Obs. BCB ${divObsPer} → Focus ${anoFim}`, '#C2410C'],
+      [`DÍVIDA BRUTA (OBS. → ${anoFim})`, divObs != null && divFim != null ? `${divObs.toFixed(1).replace('.', ',')}%→${divFim.toFixed(1).replace('.', ',')}%` : '—', `Obs. BCB ${divObsPer} · DLSP: ${imp?.dlsp_obs_pib != null ? `${imp.dlsp_obs_pib.toFixed(1).replace('.', ',')}%` : '—'}`, '#C2410C'],
     ];
     kpis.forEach(([lbl, val, sub, cor], i) => {
       const kx = 40 + i * 280;
@@ -584,7 +584,9 @@
       ctx.fillStyle = '#0F172A'; ctx.font = '800 11.5px ui-monospace,monospace'; ctx.fillText(String(row.realizado || ''), cols[2].x + 12, ry + 27);
 
       const st = String(row.status || '').toUpperCase();
-      const isRed = /FORA DA REGRA|ACIMA DA META/.test(st), isAmb = /RISCO|DETERIORA|PRÓXIMO|LIMITE/.test(st);
+      const isOk = /DENTRO DO LIMITE/.test(st);
+      const isRed = !isOk && /DESCUMPRIMENTO CONFIRMADO|FORA DA REGRA|ACIMA DA META/.test(st);
+      const isAmb = !isOk && !isRed;
       ctx.fillStyle = isRed ? '#B91C1C' : isAmb ? '#B45309' : '#15803D';
       ctx.font = '800 11.5px ui-monospace,monospace'; ctx.fillText(String(row.desvio || ''), cols[3].x + 12, ry + 27);
 
@@ -592,7 +594,7 @@
       ctx.fillStyle = isRed ? '#FEE2E2' : isAmb ? '#FEF3C7' : '#DCFCE7'; ctx.fill();
       ctx.strokeStyle = isRed ? '#FCA5A5' : isAmb ? '#FCD34D' : '#86EFAC'; ctx.stroke();
       ctx.fillStyle = isRed ? '#991B1B' : isAmb ? '#92400E' : '#166534';
-      ctx.font = '800 10px system-ui,-apple-system,sans-serif'; ctx.textAlign = 'center';
+      ctx.font = '800 9.5px system-ui,-apple-system,sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(st || '—', cols[4].x + cols[4].w / 2, ry + 26); ctx.textAlign = 'left';
     });
 
@@ -602,11 +604,12 @@
     ctx.fillStyle = '#FFFBEB'; ctx.fill(); ctx.strokeStyle = '#FCD34D'; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.fillStyle = '#92400E'; ctx.font = '800 13px system-ui,-apple-system,sans-serif';
     ctx.fillText('NOVA REGRA FISCAL — PROPOSTA 2027 (2ª ETAPA DO PLANO DO EQUILÍBRIO DAS CONTAS)', 56, PY + 25);
-    roundRect(ctx, 946, PY + 9, 198, 22, 11); ctx.fillStyle = '#FEF3C7'; ctx.fill(); ctx.strokeStyle = '#D97706'; ctx.lineWidth = 1; ctx.stroke();
+    const stLeg = String(prop?.status_legislativo || 'ANUNCIADA');
+    roundRect(ctx, 962, PY + 9, 182, 22, 11); ctx.fillStyle = '#FEF3C7'; ctx.fill(); ctx.strokeStyle = '#D97706'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#92400E'; ctx.font = '800 10px system-ui,-apple-system,sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('PROPOSTA · PEC EM TRAMITAÇÃO', 1045, PY + 24); ctx.textAlign = 'left';
-    ctx.fillStyle = '#78350F'; ctx.font = '600 11px system-ui,-apple-system,sans-serif';
-    ctx.fillText('Separada da LC 200/2023 vigente (teto +2,5% segue em vigor). R$ 160 bi anunciados não são contabilizados como economia realizada.', 56, PY + 44);
+    ctx.fillText(`PROPOSTA · ${stLeg}`, 1053, PY + 24); ctx.textAlign = 'left';
+    ctx.fillStyle = '#78350F'; ctx.font = '600 10.5px system-ui,-apple-system,sans-serif';
+    ctx.fillText(`${String(prop?.abrangencia || 'Despesas primárias da União sujeitas a limite')}. LC 200 (+2,5%) segue vigente até PEC e regulamentação.`, 56, PY + 44);
 
     (prop?.medidas || []).slice(0, 4).forEach((m, i) => {
       const mx = 56 + i * 274, my = PY + 56, mw = 264, mh = 86;
@@ -615,25 +618,26 @@
       const nome = String(m.nome || ''), p1 = nome.length > 31 ? nome.slice(0, nome.lastIndexOf(' ', 31)) : nome, p2 = nome.length > 31 ? nome.slice(p1.length).trim() : '';
       ctx.fillText(p1, mx + 10, my + 20); if (p2) ctx.fillText(p2, mx + 10, my + 35);
       ctx.fillStyle = '#64748B'; ctx.font = '600 10px system-ui,-apple-system,sans-serif'; ctx.fillText(String(m.detalhe || '').slice(0, 44), mx + 10, my + 56);
-      ctx.fillStyle = '#B45309'; ctx.font = '800 9.5px system-ui,-apple-system,sans-serif'; ctx.fillText(String(m.status || 'PROPOSTA (PEC)'), mx + 10, my + 75);
+      ctx.fillStyle = '#B45309'; ctx.font = '800 9.5px system-ui,-apple-system,sans-serif'; ctx.fillText(String(m.status || 'ANUNCIADA (PEC)'), mx + 10, my + 75);
     });
     roundRect(ctx, 56, PY + 152, 1088, 34, 8); ctx.fillStyle = '#FEF3C7'; ctx.fill();
-    ctx.fillStyle = '#78350F'; ctx.font = '700 11px system-ui,-apple-system,sans-serif';
-    ctx.fillText(`Impacto anunciado: R$ ${prop?.impacto_estimado_bi ?? 160} bi (ESTIMADO)  |  Economia realizada: R$ ${prop?.economia_realizada_bi ?? 0} (aguarda PEC)  |  Fonte: Ministério da Fazenda (07/12/2026)`, 70, PY + 173);
+    ctx.fillStyle = '#78350F'; ctx.font = '700 10.5px system-ui,-apple-system,sans-serif';
+    ctx.fillText(`Potencial: R$ ${prop?.impacto_potencial_bi ?? 160} bi (R$ ${prop?.etapa1_estimada_bi ?? 60} bi 1ª + R$ ${prop?.etapa2_estimada_bi ?? 100} bi 2ª)  |  Realizado: R$ ${prop?.economia_realizada_bi ?? 0} · Pendente: R$ ${prop?.economia_pendente_bi ?? 160} bi  |  Fonte: Min. Fazenda (07/12/2026)`, 68, PY + 173);
 
-    /* Bloco Impacto no Mercado Financeiro & Cenários Futuros */
+    /* Bloco Impacto no Mercado Financeiro & Sustentabilidade Fiscal */
     const MY = PY + 210;
     roundRect(ctx, 40, MY, 1120, 140, 12);
     ctx.fillStyle = '#F8FAFC'; ctx.fill(); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = '#0F172A'; ctx.font = '800 12.5px system-ui,-apple-system,sans-serif';
-    ctx.fillText('IMPACTO NO MERCADO FINANCEIRO & CENÁRIOS FUTUROS', 56, MY + 24);
+    ctx.fillStyle = '#0F172A'; ctx.font = '800 12px system-ui,-apple-system,sans-serif';
+    ctx.fillText('IMPACTO NO MERCADO & SUSTENTABILIDADE', 56, MY + 24);
     const pills = [
-      imp?.dolar_ptax != null ? `Dólar PTAX: R$ ${imp.dolar_ptax.toFixed(2).replace('.', ',')}` : '',
+      imp?.dolar_ptax != null ? `PTAX: R$ ${imp.dolar_ptax.toFixed(2).replace('.', ',')}` : '',
       imp?.selic_meta != null ? `Selic: ${imp.selic_meta.toFixed(2).replace('.', ',')}%` : '',
       imp?.juro_real_expost != null ? `Juro Real: ${imp.juro_real_expost.toFixed(2).replace('.', ',')}%` : '',
-      imp?.juros_nominais_12m_bi != null ? `Juros 12m: R$ ${Math.abs(imp.juros_nominais_12m_bi).toFixed(0)} bi` : '',
-    ].filter(Boolean).join('  ·  ');
-    ctx.textAlign = 'right'; ctx.fillStyle = '#1E293B'; ctx.font = '800 11px ui-monospace,monospace';
+      imp?.juros_nominais_12m_pib != null ? `Juros Nom. 12m: ${imp.juros_nominais_12m_pib.toFixed(2).replace('.', ',')}% PIB` : '',
+      imp?.resultado_nominal_12m_pib != null ? `Nominal 12m: ${imp.resultado_nominal_12m_pib.toFixed(2).replace('.', ',')}% PIB` : '',
+    ].filter(Boolean).join(' · ');
+    ctx.textAlign = 'right'; ctx.fillStyle = '#1E293B'; ctx.font = '800 10.5px ui-monospace,monospace';
     ctx.fillText(pills, 1144, MY + 24); ctx.textAlign = 'left';
 
     cens.slice(0, 3).forEach((c, idx) => {
@@ -641,16 +645,106 @@
       roundRect(ctx, cx, cy, cw, ch, 8); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.strokeStyle = '#E2E8F0'; ctx.stroke();
       const barC = /Otimista/i.test(c.nome) ? '#16A34A' : /Estressado/i.test(c.nome) ? '#DC2626' : '#2563EB';
       ctx.fillStyle = barC; ctx.fillRect(cx, cy + 4, 4, ch - 8);
-      ctx.fillStyle = '#0F172A'; ctx.font = '800 11.5px system-ui,-apple-system,sans-serif'; ctx.fillText(String(c.nome || ''), cx + 14, cy + 22);
-      ctx.textAlign = 'right'; ctx.fillStyle = barC; ctx.font = '800 11px ui-monospace,monospace'; ctx.fillText(`DBGG 28: ${c.divida_2028}`, cx + cw - 12, cy + 22); ctx.textAlign = 'left';
-      ctx.fillStyle = '#334155'; ctx.font = '700 11px system-ui,-apple-system,sans-serif'; ctx.fillText(`Primário 27: ${c.primario_2027}  ·  IPCA 27: ${c.ipca_2027}`, cx + 14, cy + 44);
-      ctx.fillStyle = '#64748B'; ctx.font = '600 10.5px system-ui,-apple-system,sans-serif'; ctx.fillText(String(c.mercado || '').slice(0, 56), cx + 14, cy + 68);
+      const tagC = c.tipo || (/Focus/i.test(c.nome) ? 'PROJEÇÃO FOCUS' : 'SIMULAÇÃO');
+      ctx.fillStyle = '#0F172A'; ctx.font = '800 11px system-ui,-apple-system,sans-serif'; ctx.fillText(`${String(c.nome || '')} [${tagC}]`, cx + 14, cy + 22);
+      ctx.textAlign = 'right'; ctx.fillStyle = barC; ctx.font = '800 10.5px ui-monospace,monospace'; ctx.fillText(`DBGG 28: ${c.divida_2028}`, cx + cw - 10, cy + 22); ctx.textAlign = 'left';
+      ctx.fillStyle = '#334155'; ctx.font = '700 10.5px system-ui,-apple-system,sans-serif'; ctx.fillText(`Prim. 27: ${c.primario_2027} · IPCA 27: ${c.ipca_2027}${c.premissas ? ` · ${c.premissas}` : ''}`.slice(0, 56), cx + 14, cy + 44);
+      ctx.fillStyle = '#64748B'; ctx.font = '600 10px system-ui,-apple-system,sans-serif'; ctx.fillText(String(c.mercado || '').slice(0, 58), cx + 14, cy + 68);
     });
 
     /* Rodapé */
     ctx.fillStyle = '#64748B'; ctx.font = '500 11px system-ui,-apple-system,sans-serif';
     ctx.fillText('*2026 parcial (Jan–Out vs. Jan–Out/25). Fontes: Tesouro Nacional (RTN IPCA), BCB (SGS + Focus), IBGE e Min. Fazenda (07/12/2026) · Zero Supabase', 40, 1340);
     return cv.toDataURL('image/png');
+  }
+
+  function htmlAbaImpactoMercado(dados, claro) {
+    const escH = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const bcb = dados?.realidade_bcb || {};
+    const imp = dados?.impacto_mercado || {};
+    const prop = dados?.proposta_2027 || {};
+    const lc = dados?.lc200_analise || {};
+    const cens = Array.isArray(dados?.cenarios_futuros) ? dados.cenarios_futuros : [];
+    const bg = claro ? '#F8FAFC' : 'rgba(15,23,42,.72)';
+    const bd = claro ? '#CBD5E1' : 'rgba(255,255,255,.12)';
+    const cardBg = claro ? '#FFFFFF' : '#0F172A';
+    const txt = claro ? '#0F172A' : '#F8FAFC';
+    const mut = claro ? '#475569' : '#94A3B8';
+    const fmtS = (v, suf = '%') => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2).replace('.', ',')}${suf}`);
+    const fmtN = (v, suf = '%') => (v == null ? '—' : `${Number(v).toFixed(2).replace('.', ',')}${suf}`);
+
+    const estagios = Array.isArray(prop.estagios_legislativos) ? prop.estagios_legislativos : ['Anunciada', 'Protocolada', 'Em tramitação', 'Aprovada', 'Regulamentada', 'Em vigor'];
+    const stAtual = String(prop.status_legislativo || 'ANUNCIADA').toLowerCase();
+    const estHtml = estagios.map((e) => {
+      const ativo = e.toLowerCase() === stAtual;
+      const stStyle = ativo
+        ? (claro ? 'background:#FEF3C7;border:1px solid #D97706;color:#92400E;font-weight:800' : 'background:rgba(245,158,11,.22);border:1px solid #F59E0B;color:#FDE68A;font-weight:800')
+        : `background:${cardBg};border:1px solid ${bd};color:${mut};font-weight:600`;
+      return `<span style="padding:3px 8px;border-radius:999px;font-size:11px;${stStyle}">${ativo ? '● ' : ''}${escH(e)}</span>`;
+    }).join('<span style="opacity:.45">→</span>');
+
+    const censRows = cens.map((c) => {
+      const isFocus = /FOCUS/i.test(String(c.tipo || c.nome));
+      const badgeCss = isFocus
+        ? (claro ? 'background:#DBEAFE;color:#1E40AF' : 'background:rgba(59,130,246,.22);color:#93C5FD')
+        : (claro ? 'background:#F1F5F9;color:#475569' : 'background:rgba(148,163,184,.18);color:#CBD5E1');
+      return `<tr>
+        <td style="padding:7px 8px;border-bottom:1px solid ${bd};font-weight:700">${escH(c.nome)}<div><span style="display:inline-block;margin-top:2px;padding:1px 6px;border-radius:4px;font-size:9.5px;font-weight:800;${badgeCss}">${escH(c.tipo || 'SIMULAÇÃO')}</span></div></td>
+        <td style="padding:7px 8px;border-bottom:1px solid ${bd};font-size:11.5px;color:${mut}">${escH(c.premissas || '—')}</td>
+        <td style="padding:7px 8px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:700">${escH(c.primario_2027)}</td>
+        <td style="padding:7px 8px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:700">${escH(c.divida_2028)}</td>
+        <td style="padding:7px 8px;border-bottom:1px solid ${bd};font-size:11.5px;color:${mut}">${escH(c.mercado)}</td>
+      </tr>`;
+    }).join('');
+
+    return `<div style="display:flex;flex-direction:column;gap:12px;color:${txt};font-size:12.5px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
+        <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
+          <div style="font-size:10px;font-weight:800;color:${mut};text-transform:uppercase">Resultado Nominal (12m · BCB)</div>
+          <div style="font-size:19px;font-weight:900;color:#DC2626;margin:3px 0">${fmtS(bcb?.resultado_nominal_12m_pib?.valor)} PIB</div>
+          <div style="font-size:11px;color:${mut}">Primário SP: ${fmtS(bcb?.primario_sp_12m_pib?.valor)} · ${escH(bcb?.resultado_nominal_12m_pib?.periodo || '')}</div>
+        </div>
+        <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
+          <div style="font-size:10px;font-weight:800;color:${mut};text-transform:uppercase">Juros Nominais (12m · BCB)</div>
+          <div style="font-size:19px;font-weight:900;color:#EA580C;margin:3px 0">${fmtN(bcb?.juros_nominais_12m_pib?.valor)} PIB</div>
+          <div style="font-size:11px;color:${mut}">Var. 12m: ${fmtS(bcb?.juros_nominais_12m_pib?.var_12m, ' p.p.')} · Juro real: ${fmtN(imp?.juro_real_expost)}</div>
+        </div>
+        <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
+          <div style="font-size:10px;font-weight:800;color:${mut};text-transform:uppercase">DBGG (% PIB · SGS 13762)</div>
+          <div style="font-size:19px;font-weight:900;color:#D97706;margin:3px 0">${fmtN(bcb?.divida_bruta_pib?.valor)}</div>
+          <div style="font-size:11px;color:${mut}">Mês: ${fmtS(bcb?.divida_bruta_pib?.var_mensal, ' p.p.')} · 12m: ${fmtS(bcb?.divida_bruta_pib?.var_12m, ' p.p.')}</div>
+        </div>
+        <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
+          <div style="font-size:10px;font-weight:800;color:${mut};text-transform:uppercase">DLSP (% PIB · SGS 4513)</div>
+          <div style="font-size:19px;font-weight:900;color:#2563EB;margin:3px 0">${fmtN(bcb?.divida_liquida_pib?.valor)}</div>
+          <div style="font-size:11px;color:${mut}">Mês: ${fmtS(bcb?.divida_liquida_pib?.var_mensal, ' p.p.')} · 12m: ${fmtS(bcb?.divida_liquida_pib?.var_12m, ' p.p.')}</div>
+        </div>
+      </div>
+
+      <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
+        <div style="font-size:11px;font-weight:800;letter-spacing:.03em;margin-bottom:5px">⚖️ ENQUADRAMENTO JURÍDICO · LC 200/2023 &amp; PROPOSTA 2027</div>
+        <div style="font-size:12px;color:${mut};line-height:1.45;margin-bottom:8px">
+          <b>LC 200/2023 (${escH(lc.status || 'ALERTA DE EXECUÇÃO')}):</b> ${escH(lc.nota || '')}<br>
+          <b>Proposta 2027 (${escH(prop.status_legislativo || 'ANUNCIADA')}):</b> ${escH(prop.condicao_acionamento || '')}. ${escH(prop.nota_impacto || '')}
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">${estHtml}</div>
+      </div>
+
+      <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
+        <div style="font-size:11px;font-weight:800;letter-spacing:.03em;margin-bottom:6px">📊 SUSTENTABILIDADE FISCAL &amp; TRANSMISSÃO DE MERCADO (DÓLAR · DI · B3)</div>
+        <div style="font-size:11.5px;color:${mut};margin-bottom:8px">${escH(imp.leitura || '')}</div>
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:12px">
+            <thead>
+              <tr style="text-align:left;color:${mut};font-size:10.5px;border-bottom:1px solid ${bd}">
+                <th style="padding:6px 8px">CENÁRIO</th><th style="padding:6px 8px">PREMISSAS</th><th style="padding:6px 8px">PRIM. 27</th><th style="padding:6px 8px">DBGG 28</th><th style="padding:6px 8px">IMPACTO MERCADO</th>
+              </tr>
+            </thead>
+            <tbody>${censRows}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
   }
 
   async function baixarOuCompartilhar(dataUrl, filename, titulo) {
@@ -666,7 +760,7 @@
   }
 
   async function abrirCard(tipo, eventoId = 'atual') {
-    let dataUrl = '', caption = '', filename = 'pulso-card.png', tituloMod = 'Card do Pulso';
+    let dataUrl = '', caption = '', filename = 'pulso-card.png', tituloMod = 'Card do Pulso', arcDados = null;
     try {
       if (tipo === 'medo') {
         const snt = await lerPublico('/v1/sentimento', 15 * 6e4);
@@ -708,13 +802,19 @@
           } catch {}
         }
         if (!dados) throw new Error('Dados do Monitor Fiscal indisponíveis agora.');
+        arcDados = dados;
         dataUrl = desenharArcaboucoFiscal(dados);
-        tituloMod = 'Monitor do Arcabouço Fiscal (Promessa vs. Realidade)'; filename = 'monitor-arcabouco-fiscal.png';
+        tituloMod = 'Monitor do Arcabouço Fiscal (Promessa, Realidade e Expectativa)'; filename = 'monitor-arcabouco-fiscal.png';
         const ult = dados.rtn.despesa_real_anual[dados.rtn.despesa_real_anual.length - 1];
         const mm4 = dados.rtn.mm4_completos_total;
         const mm4Jan = dados.rtn.mm4_janela_completa || '2022–2025';
+        const imp = dados.impacto_mercado;
+        const prop = dados.proposta_2027;
+        const nomStr = imp?.resultado_nominal_12m_pib != null && imp?.juros_nominais_12m_pib != null
+          ? `Nominal 12m: <b>${imp.resultado_nominal_12m_pib.toFixed(2).replace('.', ',')}% PIB</b> · Juros Nominais: <b>${imp.juros_nominais_12m_pib.toFixed(2).replace('.', ',')}% PIB</b> · DBGG: <b>${imp.dbgg_obs_pib?.toFixed(1).replace('.', ',')}%</b> · DLSP: <b>${imp.dlsp_obs_pib?.toFixed(1).replace('.', ',')}%</b>\n`
+          : '';
         const linhas = (dados.placar || []).slice(0, 4).map((p) => `• [${p.categoria}] ${p.indicador}: <b>${p.realizado}</b> → <b>${p.status}</b>`).join('\n');
-        caption = `🏛️ <b>Monitor do Arcabouço Fiscal · Promessa · Realidade · Expectativa</b>\nDespesa Sujeita LC 200 (${ult?.meses || 10}m): <b>${fmtPct(ult?.sujeita_cresc_real)}</b> (teto +2,5%) · Total: <b>${fmtPct(ult?.cresc_real)}</b> · MM4 (${mm4Jan}): <b>${fmtPct(mm4)}</b>\n${linhas}\n📌 <i>Proposta 2027 (PEC 07/12/2026): gatilho &lt;1,8% + cortes 30% · R$ 160 bi estimados (R$ 0 realizado)</i>\n<i>Fontes: Tesouro Nacional (RTN ${dados.rtn.rtn_label}), BCB (SGS + Focus), IBGE e Min. Fazenda</i>`;
+        caption = `🏛️ <b>Monitor do Arcabouço Fiscal · Sustentabilidade &amp; Mercado</b>\nDespesa Sujeita LC 200 (${ult?.meses || 10}m): <b>${fmtPct(ult?.sujeita_cresc_real)}</b> (teto +2,5%) · Total: <b>${fmtPct(ult?.cresc_real)}</b> · MM4 (${mm4Jan}): <b>${fmtPct(mm4)}</b>\n${nomStr}${linhas}\n📌 <i>Proposta 2027 (${prop?.status_legislativo || 'ANUNCIADA'} · 07/12/2026): R$ 60 bi (1ª) + R$ 100 bi (2ª) = R$ 160 bi potenciais · R$ 0 realizado · R$ 160 bi pendente</i>\n<i>Fontes: Tesouro Nacional (RTN ${dados.rtn.rtn_label}), BCB (SGS + Focus), IBGE e Min. Fazenda</i>`;
       } else {
         const mk = tipo === 'saz_us' ? 'US' : 'BR';
         const ev = EVENTOS.find((e) => e.id === eventoId) || EVENTOS[0];
@@ -728,13 +828,13 @@
         tituloMod = titulo; filename = `sazonalidade-${mk.toLowerCase()}-m${mesNum}.png`;
         caption = `${mk === 'US' ? '🇺🇸' : '🇧🇷'} <b>${titulo}</b>\nMédia: <b>${fmtPct(stats.media)}</b> · Mediana: <b>${fmtPct(stats.mediana)}</b> · Positivos: <b>${stats.pctPos.toFixed(1).replace('.', ',')}%</b> (${stats.pos} altas / ${stats.neg} quedas)\nMelhor: <b>${stats.melhor.ano} (${fmtPct(stats.melhor.val)})</b> · Pior: <b>${stats.pior.ano} (${fmtPct(stats.pior.val)})</b>`;
       }
-      mostrarModal({ dataUrl, caption, filename, tituloMod, tipo, eventoId });
+      mostrarModal({ dataUrl, caption, filename, tituloMod, tipo, eventoId, arcDados });
     } catch (err) {
       alert('Não foi possível gerar o card agora: ' + (err?.message || err));
     }
   }
 
-  function mostrarModal({ dataUrl, caption, filename, tituloMod, tipo, eventoId }) {
+  function mostrarModal({ dataUrl, caption, filename, tituloMod, tipo, eventoId, arcDados }) {
     d.getElementById('dt1361-modal')?.remove();
     const claro = d.documentElement.getAttribute('data-v427-tema') === 'claro';
     const wrap = d.createElement('div');
@@ -745,18 +845,26 @@
     const selHtml = (tipo === 'saz_br' || tipo === 'saz_us')
       ? `<select id="dt1361-ev" style="padding:7px 10px;border-radius:10px;${claro ? 'background:#F8FAFC;color:#0F172A;border:1px solid #CBD5E1' : 'background:#0F172A;color:#F8FAFC;border:1px solid rgba(255,255,255,.16)'};font-size:12.5px;font-weight:600">${EVENTOS.map((e) => `<option value="${e.id}" style="${optCss}"${e.id === eventoId ? ' selected' : ''}>${e.label}</option>`).join('')}</select>`
       : '';
+    const tabBarHtml = (tipo === 'arcabouco' && arcDados)
+      ? `<div id="dt1361-tabs" style="display:flex;gap:6px;margin-bottom:10px">
+          <button type="button" data-tab="card" class="btn" style="min-height:32px;padding:4px 12px;font-size:12px;font-weight:700">🏛️ Monitor Fiscal</button>
+          <button type="button" data-tab="mkt" class="btn s" style="min-height:32px;padding:4px 12px;font-size:12px;font-weight:700">📈 Impacto no Mercado</button>
+        </div>`
+      : '';
     const cardCss = claro
       ? 'background:#FFFFFF;border:1px solid #CBD5E1;color:#0F172A;box-shadow:0 24px 60px rgba(15,23,42,.24)'
       : 'background:linear-gradient(180deg,#161E2E,#0C111C);border:1px solid rgba(255,255,255,.12);color:#F8FAFC;box-shadow:0 24px 60px rgba(0,0,0,.6)';
     const tgCss = claro
       ? 'background:#FEF3C7;border:1px solid #D97706;color:#92400E;font-weight:700'
       : 'background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:#FDE68A';
-    wrap.innerHTML = `<div class="dt1361-card" style="width:min(780px,100%);max-height:92vh;overflow:auto;${cardCss};border-radius:18px;padding:16px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+    wrap.innerHTML = `<div class="dt1361-card" style="width:min(820px,100%);max-height:92vh;overflow:auto;${cardCss};border-radius:18px;padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
         <b style="font-size:15px">${tituloMod}</b>
         <div style="display:flex;gap:8px;align-items:center">${selHtml}<button type="button" id="dt1361-x" class="btn s" style="min-height:34px;padding:4px 10px">✕</button></div>
       </div>
-      <img src="${dataUrl}" alt="${tituloMod}" style="width:100%;height:auto;border-radius:12px;border:1px solid ${claro ? '#E2E8F0' : 'rgba(255,255,255,.1)'};display:block"/>
+      ${tabBarHtml}
+      <div id="dt1361-pane-card"><img src="${dataUrl}" alt="${tituloMod}" style="width:100%;height:auto;border-radius:12px;border:1px solid ${claro ? '#E2E8F0' : 'rgba(255,255,255,.1)'};display:block"/></div>
+      ${(tipo === 'arcabouco' && arcDados) ? `<div id="dt1361-pane-mkt" style="display:none">${htmlAbaImpactoMercado(arcDados, claro)}</div>` : ''}
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
         <button type="button" id="dt1361-dl" class="btn s">⬇ Salvar / Compartilhar PNG</button>
         <button type="button" id="dt1361-tg" class="btn" style="${tgCss}">✈ Enviar p/ Telegram</button>
@@ -764,6 +872,15 @@
       </div>
     </div>`;
     d.body.appendChild(wrap);
+    wrap.querySelectorAll('#dt1361-tabs button').forEach((bt) => {
+      bt.addEventListener('click', () => {
+        const alvo = bt.dataset.tab;
+        wrap.querySelectorAll('#dt1361-tabs button').forEach((b) => { b.className = b.dataset.tab === alvo ? 'btn' : 'btn s'; });
+        const pc = wrap.querySelector('#dt1361-pane-card'), pm = wrap.querySelector('#dt1361-pane-mkt');
+        if (pc) pc.style.display = alvo === 'card' ? '' : 'none';
+        if (pm) pm.style.display = alvo === 'mkt' ? '' : 'none';
+      });
+    });
     wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.id === 'dt1361-x') wrap.remove(); });
     wrap.querySelector('#dt1361-ev')?.addEventListener('change', (e) => { wrap.remove(); void abrirCard(tipo, e.target.value); });
     wrap.querySelector('#dt1361-dl')?.addEventListener('click', () => { void baixarOuCompartilhar(dataUrl, filename, tituloMod); });
