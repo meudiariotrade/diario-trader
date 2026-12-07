@@ -1,7 +1,8 @@
 /**
  * v1341 — Máquina do Tempo: motor histórico determinístico (zero chamadas extras ao Yahoo, zero Supabase).
  * Calcula a partir das mesmas séries semanais já coletadas em extremos-v1329.mjs:
- *  1) Catálogo de 42 eventos reais (2008–2026) em 5 categorias: Crises, Juros, Guerras, Notícias e Eleições
+ *  1) Catálogo de eventos reais (2008–hoje) em 5 categorias: Crises, Juros, Guerras, Notícias e Eleições
+ *     (v1347: inícios de ciclo de juros após jul/2025 entram sozinhos, a partir das taxas oficiais)
  *     com reação real (1 sem, 1 mês, 3 meses, pior queda e tempo de recuperação) em IBOV, S&P 500, Dólar, Ouro e BTC
  *  2) Ciclos de Juros (Selic e Fed Funds 2019–2026) com fases (alta, pausa, corte), marcador "estamos aqui"
  *     e comportamento real dos ativos em cada ciclo
@@ -9,6 +10,8 @@
  *     e mostra o que aconteceu nas 4 e 12 semanas seguintes
  *  4) "Da última vez que…": reação média histórica em choques de Payroll, CPI e Copom
  */
+
+import { COPOM } from './juros.mjs';
 
 const rd = (v, c = 1) => (Number.isFinite(v) ? Math.round(v * 10 ** c) / 10 ** c : null);
 
@@ -66,44 +69,124 @@ export const EVENTOS_HISTORICOS = Object.freeze([
   { id: 'subprime_2008', d: '2008-09-15', cat: 'crise', titulo: 'Quebra do Lehman Brothers (Subprime)', resumo: 'Colapso do crédito global; pânico máximo em Wall Street, Brasil e moedas.' },
 ]);
 
-export const CICLOS_JUROS_DEF = Object.freeze({
-  selic: {
-    nome: 'Selic (Brasil)',
-    taxaAtual: '15,00%',
-    statusAtual: 'Pausa em 15,00% · mercado monitora próximo passo',
-    pontos: [
-      { d: '2019-07-01', v: 6.5 }, { d: '2020-02-01', v: 4.25 }, { d: '2020-08-05', v: 2.0 },
-      { d: '2021-03-17', v: 2.75 }, { d: '2021-12-08', v: 9.25 }, { d: '2022-08-03', v: 13.75 },
-      { d: '2023-08-02', v: 13.25 }, { d: '2024-05-08', v: 10.5 }, { d: '2024-09-18', v: 10.75 },
-      { d: '2025-06-18', v: 15.0 }, { d: '2026-12-06', v: 15.0 },
-    ],
-    fases: [
-      { id: 'selic_corte_19', tipo: 'corte', de: '2019-07-01', ate: '2020-08-05', txt: '6,50% → 2,00%' },
-      { id: 'selic_alta_21', tipo: 'alta', de: '2021-03-17', ate: '2022-08-03', txt: '2,00% → 13,75%' },
-      { id: 'selic_pausa_22', tipo: 'pausa', de: '2022-08-03', ate: '2023-08-02', txt: 'Estável em 13,75%' },
-      { id: 'selic_corte_23', tipo: 'corte', de: '2023-08-02', ate: '2024-05-08', txt: '13,75% → 10,50%' },
-      { id: 'selic_alta_24', tipo: 'alta', de: '2024-09-18', ate: '2025-06-18', txt: '10,50% → 15,00%' },
-      { id: 'selic_pausa_25', tipo: 'pausa', de: '2025-06-18', ate: '2026-12-06', txt: 'Estável em 15,00%', atual: true },
-    ],
-  },
-  fed: {
-    nome: 'Fed Funds (EUA)',
-    taxaAtual: '4,50%',
-    statusAtual: 'Atenção à decisão do FOMC',
-    pontos: [
-      { d: '2019-07-01', v: 2.5 }, { d: '2020-03-15', v: 0.25 }, { d: '2022-03-16', v: 0.5 },
-      { d: '2022-12-14', v: 4.5 }, { d: '2023-07-26', v: 5.5 }, { d: '2024-09-18', v: 5.0 },
-      { d: '2024-12-18', v: 4.5 }, { d: '2026-12-06', v: 4.5 },
-    ],
-    fases: [
-      { id: 'fed_corte_19', tipo: 'corte', de: '2019-07-01', ate: '2020-03-15', txt: '2,50% → 0,25%' },
-      { id: 'fed_alta_22', tipo: 'alta', de: '2022-03-16', ate: '2023-07-26', txt: '0,25% → 5,50%' },
-      { id: 'fed_pausa_23', tipo: 'pausa', de: '2023-07-26', ate: '2024-09-18', txt: 'Estável em 5,50%' },
-      { id: 'fed_corte_24', tipo: 'corte', de: '2024-09-18', ate: '2024-12-18', txt: '5,50% → 4,50%' },
-      { id: 'fed_pausa_25', tipo: 'pausa', de: '2024-12-18', ate: '2026-12-06', txt: 'Estável em 4,50%', atual: true },
-    ],
-  },
+/* v1347 — Juros vêm das fontes oficiais (Selic: Banco Central SGS 432; Fed: FRED DFEDTARU, teto da faixa).
+ * Fases (alta, corte, pausa) e o marcador "estamos aqui" são deduzidos das próprias mudanças de taxa.
+ * A lista abaixo é só reserva para quando as duas fontes falharem: decisões oficiais [data da decisão, taxa nova]. */
+export const JUROS_RESERVA = Object.freeze({
+  selic: [
+    ['2018-03-21', 6.5], ['2019-07-31', 6.0], ['2019-09-18', 5.5], ['2019-10-30', 5.0], ['2019-12-11', 4.5],
+    ['2020-02-05', 4.25], ['2020-03-18', 3.75], ['2020-05-06', 3.0], ['2020-06-17', 2.25], ['2020-08-05', 2.0],
+    ['2021-03-17', 2.75], ['2021-05-05', 3.5], ['2021-06-16', 4.25], ['2021-08-04', 5.25], ['2021-09-22', 6.25],
+    ['2021-10-27', 7.75], ['2021-12-08', 9.25], ['2022-02-02', 10.75], ['2022-03-16', 11.75], ['2022-05-04', 12.75],
+    ['2022-06-15', 13.25], ['2022-08-03', 13.75], ['2023-08-02', 13.25], ['2023-09-20', 12.75], ['2023-11-01', 12.25],
+    ['2023-12-13', 11.75], ['2024-01-31', 11.25], ['2024-03-20', 10.75], ['2024-05-08', 10.5], ['2024-09-18', 10.75],
+    ['2024-11-06', 11.25], ['2024-12-11', 12.25], ['2025-01-29', 13.25], ['2025-03-19', 14.25], ['2025-05-07', 14.75],
+    ['2025-06-18', 15.0], ['2026-03-18', 14.75], ['2026-04-29', 14.5], ['2026-06-17', 14.25], ['2026-08-05', 14.0],
+    ['2026-09-16', 13.75],
+  ],
+  fed: [
+    ['2018-12-19', 2.5], ['2019-07-31', 2.25], ['2019-09-18', 2.0], ['2019-10-30', 1.75], ['2020-03-03', 1.25],
+    ['2020-03-15', 0.25], ['2022-03-16', 0.5], ['2022-05-04', 1.0], ['2022-06-15', 1.75], ['2022-07-27', 2.5],
+    ['2022-09-21', 3.25], ['2022-11-02', 4.0], ['2022-12-14', 4.5], ['2023-02-01', 4.75], ['2023-03-22', 5.0],
+    ['2023-05-03', 5.25], ['2023-07-26', 5.5], ['2024-09-18', 5.0], ['2024-11-07', 4.75], ['2024-12-18', 4.5],
+    ['2025-09-17', 4.25], ['2025-10-29', 4.0], ['2025-12-10', 3.75], ['2026-09-16', 4.0],
+  ],
 });
+
+// Calendário oficial do FOMC (o do Copom vem de juros.mjs).
+const FOMC = ['2026-01-28', '2026-03-18', '2026-04-29', '2026-06-17', '2026-07-29', '2026-09-16', '2026-10-28', '2026-12-09',
+  '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-10-27', '2027-12-08'];
+
+const JUROS_DESDE = '2019-01-01';
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const mesAno = (d) => `${MESES[Number(d.slice(5, 7)) - 1]}/${d.slice(0, 4)}`;
+const pct2 = (v) => v.toFixed(2).replace('.', ',') + '%';
+
+/** Busca Selic (SGS 432) e teto dos Fed Funds (FRED DFEDTARU). Devolve só as mudanças: [{d, v}]. */
+export async function buscarJurosOficiais(buscar = fetch) {
+  const ini = '01/01/2018', fim = new Date().toISOString().slice(0, 10).split('-').reverse().join('/');
+  const [sel, fed] = await Promise.allSettled([
+    buscar(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json&dataInicial=${ini}&dataFinal=${fim}`,
+      { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => (Array.isArray(j) ? j.map((x) => ({ d: String(x.data).split('/').reverse().join('-'), v: parseFloat(String(x.valor).replace(',', '.')) })) : null)),
+    buscar('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFEDTARU&cosd=2018-01-01',
+      { headers: { Accept: 'text/csv' }, signal: AbortSignal.timeout(12000) })
+      .then((r) => (r.ok ? r.text() : null))
+      .then((t) => (t ? t.split('\n').slice(1).map((l) => { const [d, v] = l.trim().split(','); return { d, v: parseFloat(v) }; }) : null)),
+  ]);
+  const ok = (r) => (r.status === 'fulfilled' && Array.isArray(r.value) ? mudancas(r.value) : null);
+  const out = { selic: ok(sel), fed: ok(fed) };
+  if (out.selic && out.selic.length < 10) out.selic = null;
+  if (out.fed && out.fed.length < 10) out.fed = null;
+  return out.selic || out.fed ? out : null;
+}
+
+/** Reduz uma série diária às datas em que a taxa mudou. */
+export function mudancas(pts) {
+  const ok = pts.filter((p) => /^\d{4}-\d{2}-\d{2}$/.test(p?.d || '') && Number.isFinite(p.v)).sort((a, b) => a.d.localeCompare(b.d));
+  const out = [];
+  for (const p of ok) if (!out.length || out[out.length - 1].v !== p.v) out.push({ d: p.d, v: p.v });
+  return out;
+}
+
+/** Monta o ciclo (fases alta/corte/pausa, pontos em degrau e situação atual) a partir das mudanças de taxa. */
+export function construirCiclo(id, muds, hoje) {
+  const fed = id === 'fed';
+  const p = mudancas(muds);
+  let base = null;
+  for (const x of p) if (x.d <= JUROS_DESDE) base = x.v;
+  const movs = [];
+  let prev = base;
+  for (const x of p) {
+    if (x.d <= JUROS_DESDE) continue;
+    if (prev == null) { prev = x.v; base = x.v; continue; }
+    movs.push({ d: x.d, de: prev, para: x.v, dir: Math.sign(x.v - prev) });
+    prev = x.v;
+  }
+  if (base == null) return null;
+  const atualV = prev;
+  // Movimentos na mesma direção com até 120 dias entre eles formam um ciclo.
+  const grupos = [];
+  for (const m of movs) {
+    const g = grupos[grupos.length - 1];
+    if (g && g.dir === m.dir && (Date.parse(m.d) - Date.parse(g.fim)) / 864e5 <= 120) { g.fim = m.d; g.para = m.para; g.n++; }
+    else grupos.push({ dir: m.dir, ini: m.d, fim: m.d, de: m.de, para: m.para, n: 1 });
+  }
+  const fases = [];
+  let cursor = JUROS_DESDE, nivel = base;
+  const pausa = (de, ate, v) => ({ id: `${id}_pausa_${de.slice(0, 7)}`, tipo: 'pausa', de, ate, txt: `Estável em ${pct2(v)}` });
+  for (const g of grupos) {
+    if (g.ini > cursor) fases.push(pausa(cursor, g.ini, nivel));
+    const tipo = g.dir > 0 ? 'alta' : 'corte';
+    fases.push({ id: `${id}_${tipo}_${g.ini.slice(0, 7)}`, tipo, de: g.ini, ate: g.fim, txt: `${pct2(g.de)} → ${pct2(g.para)}`, n: g.n });
+    cursor = g.fim; nivel = g.para;
+  }
+  const diasDesde = (Date.parse(hoje) - Date.parse(cursor)) / 864e5;
+  const ult = grupos[grupos.length - 1];
+  let statusAtual;
+  if (!ult || diasDesde > 50) {
+    fases.push({ ...pausa(cursor, hoje, nivel), atual: true });
+    statusAtual = `Pausa em ${pct2(atualV)} desde ${mesAno(cursor)}` + (ult ? ` · último movimento: ${ult.dir > 0 ? 'alta' : 'corte'}` : '');
+  } else {
+    const f = fases[fases.length - 1];
+    f.ate = hoje; f.atual = true;
+    statusAtual = `Ciclo de ${f.tipo} em andamento desde ${mesAno(f.de)}`;
+  }
+  const prox = fed ? FOMC.find((d) => d >= hoje) : COPOM.map((r) => r[1]).find((d) => d >= hoje);
+  if (prox) statusAtual += ` · próxima decisão ${prox.slice(8, 10)}/${prox.slice(5, 7)}`;
+  if (fed) statusAtual = `Faixa ${pct2(atualV - 0.25)}–${pct2(atualV)} · ` + statusAtual;
+  const pontos = [{ d: JUROS_DESDE, v: base }];
+  for (const m of movs) pontos.push({ d: m.d, v: m.de }, { d: m.d, v: m.para });
+  pontos.push({ d: hoje, v: atualV });
+  return {
+    nome: fed ? 'Fed Funds (EUA, teto da faixa)' : 'Selic (Brasil)',
+    taxaAtual: pct2(atualV),
+    statusAtual,
+    pontos,
+    fases,
+  };
+}
 
 const MACRO_CASOS = Object.freeze([
   {
@@ -182,8 +265,28 @@ function reacaoAtivoNoEvento(arr, dataEvento, invertido = false) {
   };
 }
 
-/** Calcula os 42 eventos históricos com reações reais e mini-curva antes/depois. */
-export function calcularEventosMaquina(seriesMap) {
+/** Inícios de ciclo de juros recentes (após o fim do catálogo manual) viram eventos automáticos. */
+export function eventosDeJuros(ciclos, desde = '2025-07-01') {
+  const out = [];
+  for (const [id, c] of Object.entries(ciclos || {})) {
+    for (const f of c?.fases || []) {
+      if (f.tipo === 'pausa' || f.de < desde) continue;
+      const fed = id === 'fed', alta = f.tipo === 'alta';
+      const titulo = fed
+        ? (alta ? 'Fed volta a subir os juros' : 'Fed inicia ciclo de cortes')
+        : (alta ? 'Copom inicia ciclo de alta da Selic' : 'Copom inicia ciclo de cortes da Selic');
+      out.push({
+        id: `auto_${f.id}`, d: f.de, cat: 'juros', auto: true,
+        titulo: `${titulo} (${f.txt})`,
+        resumo: `${fed ? 'Teto da faixa dos Fed Funds' : 'Selic'} ${f.atual ? 'em ciclo de ' + f.tipo + ' desde' : 'em ciclo de ' + f.tipo + ' de'} ${mesAno(f.de)}${f.atual ? '' : ' a ' + mesAno(f.ate)}: ${f.txt} (${f.n} decis${f.n === 1 ? 'ão' : 'ões'}). Fonte: ${fed ? 'Federal Reserve (FRED)' : 'Banco Central (SGS 432)'}.`,
+      });
+    }
+  }
+  return out;
+}
+
+/** Calcula os eventos históricos com reações reais e mini-curva antes/depois. */
+export function calcularEventosMaquina(seriesMap, extras = []) {
   const ativos = [
     { k: 'ibov', n: 'Ibovespa', inv: false },
     { k: 'spx', n: 'S&P 500', inv: false },
@@ -192,7 +295,8 @@ export function calcularEventosMaquina(seriesMap) {
     { k: 'btc', n: 'Bitcoin', inv: false },
   ];
   const out = [];
-  for (const ev of EVENTOS_HISTORICOS) {
+  const todos = [...EVENTOS_HISTORICOS, ...extras].sort((a, b) => b.d.localeCompare(a.d));
+  for (const ev of todos) {
     const reacoes = [];
     for (const a of ativos) {
       const r = reacaoAtivoNoEvento(seriesMap[a.k], ev.d, a.inv);
@@ -218,7 +322,7 @@ export function calcularEventosMaquina(seriesMap) {
 }
 
 /** Calcula performance real dos ativos em cada fase de Selic e Fed Funds. */
-export function calcularCiclosJuros(seriesMap) {
+export function calcularCiclosJuros(seriesMap, ciclos) {
   const ativos = [
     { k: 'ibov', n: 'Ibovespa' },
     { k: 'spx', n: 'S&P 500' },
@@ -226,9 +330,9 @@ export function calcularCiclosJuros(seriesMap) {
     { k: 'ouro', n: 'Ouro' },
     { k: 'btc', n: 'Bitcoin' },
   ];
-  const montar = (def) => ({
-    ...def,
-    fases: def.fases.map((f) => {
+  const montar = (c) => c && ({
+    ...c,
+    fases: c.fases.map((f) => {
       const perf = [];
       for (const a of ativos) {
         const arr = seriesMap[a.k];
@@ -242,48 +346,57 @@ export function calcularCiclosJuros(seriesMap) {
       return { ...f, perf };
     }),
   });
-  return {
-    selic: montar(CICLOS_JUROS_DEF.selic),
-    fed: montar(CICLOS_JUROS_DEF.fed),
-  };
+  return { selic: montar(ciclos.selic), fed: montar(ciclos.fed) };
 }
 
-/** Encontra as 3 semanas históricas mais parecidas com o vetor atual dos 5 termômetros. */
+/** Monta Selic e Fed a partir das fontes oficiais; usa a reserva só para a que faltar. */
+export function montarCiclos(juros, hoje) {
+  const res = (id) => JUROS_RESERVA[id].map(([d, v]) => ({ d, v }));
+  const out = {};
+  for (const id of ['selic', 'fed']) {
+    const oficial = Array.isArray(juros?.[id]) && juros[id].length >= 10;
+    const c = construirCiclo(id, oficial ? juros[id] : res(id), hoje);
+    if (c) out[id] = { ...c, fonte: oficial ? (id === 'fed' ? 'Federal Reserve (FRED DFEDTARU)' : 'Banco Central (SGS 432)') : 'Reserva interna (fonte oficial indisponível)' };
+  }
+  return out;
+}
+
+/** Percentil (0–100) de v numa lista já ordenada. */
+function percentilOrdenado(ord, v) {
+  let lo = 0, hi = ord.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (ord[m] < v) lo = m + 1; else hi = m; }
+  let eq = lo;
+  while (eq < ord.length && ord[eq] === v) eq++;
+  return ((lo + (eq - lo) / 2) / ord.length) * 100;
+}
+
+/**
+ * Encontra as 3 semanas históricas mais parecidas com hoje (v1347).
+ * Compara o PERCENTIL de cada termômetro (não o valor cru), usa a série semanal completa
+ * e só aceita semanas em que TODOS os termômetros existiam. Semelhança = 100 − distância média em pontos de percentil.
+ */
 export function calcularHojeVsPassado(indices, seriesMap) {
   if (!Array.isArray(indices) || indices.length < 3) return [];
-  // Constrói mapa por semana (YYYY-MM-DD) usando o índice principal como grade
-  const baseIdx = indices.find((x) => x.id === 'eua_panico') || indices[0];
-  const baseSerie = baseIdx?.serie || [];
-  if (baseSerie.length < 30) return [];
   const maps = indices.map((idx) => {
-    const sorted = (idx.serie || []).slice().sort((a, b) => a.d.localeCompare(b.d));
-    return { id: idx.id, atual: Number(idx.valor) || 0, sorted };
-  });
-  const valAt = (sorted, d) => {
-    let last = null;
-    for (let i = 0; i < sorted.length; i++) {
-      if (sorted[i].d <= d) last = sorted[i].v;
-      else break;
-    }
-    return last;
-  };
-  const hojeMs = Date.parse(baseSerie[baseSerie.length - 1].d);
+    const sorted = (idx._full || idx.serie || []).filter((x) => Number.isFinite(x?.v)).slice().sort((a, b) => a.d.localeCompare(b.d));
+    return { sorted, ord: sorted.map((x) => x.v).sort((a, b) => a - b), atual: Number(idx.percentil), ptr: -1 };
+  }).filter((m) => m.sorted.length >= 30 && Number.isFinite(m.atual));
+  if (maps.length < 3) return [];
+  const base = maps.reduce((a, b) => (a.sorted.length >= b.sorted.length ? a : b)).sorted;
+  const hojeMs = Date.parse(base[base.length - 1].d);
   const cands = [];
-  for (let i = 0; i < baseSerie.length - 12; i++) {
-    const d = baseSerie[i].d;
-    if (hojeMs - Date.parse(d) < 120 * 86400e3) continue; // ignora últimas ~17 semanas
+  for (const { d } of base) {
+    if (hojeMs - Date.parse(d) < 120 * 86400e3) continue; // ignora as últimas ~17 semanas
     let sumSq = 0, n = 0;
     for (const m of maps) {
-      const v = valAt(m.sorted, d);
-      if (v != null) {
-        sumSq += ((v - m.atual) / 100) ** 2;
-        n++;
-      }
+      while (m.ptr + 1 < m.sorted.length && m.sorted[m.ptr + 1].d <= d) m.ptr++;
+      if (m.ptr < 0 || Date.parse(d) - Date.parse(m.sorted[m.ptr].d) > 21 * 86400e3) break;
+      sumSq += (percentilOrdenado(m.ord, m.sorted[m.ptr].v) - m.atual) ** 2;
+      n++;
     }
-    if (n < 3) continue;
+    if (n !== maps.length) continue; // exige todos os termômetros naquela semana
     const dist = Math.sqrt(sumSq / n);
-    const sim = rd(Math.max(0, Math.min(99, (1 - dist * 1.4) * 100)), 0);
-    cands.push({ d, sim, dist });
+    cands.push({ d, dist, sim: rd(Math.max(0, 100 - dist), 0) });
   }
   cands.sort((a, b) => a.dist - b.dist);
   const escolhidas = [];
@@ -299,31 +412,39 @@ export function calcularHojeVsPassado(indices, seriesMap) {
         if (r4 != null) depois[k] = { n: label, s4: r4, s12: r12 };
       }
     }
-    escolhidas.push({ d: c.d, sim: c.sim, depois });
+    escolhidas.push({ d: c.d, sim: c.sim, distPct: rd(c.dist, 1), nTermometros: maps.length, depois });
     if (escolhidas.length >= 3) break;
   }
   return escolhidas;
 }
 
-/** Calcula reação média histórica para choques de Payroll, CPI e Copom. */
+/**
+ * Reação média histórica para choques de Payroll, CPI e Copom (v1347).
+ * Só entram casos com a janela de 1 mês já completa (o choque desta semana não entra na própria média),
+ * e 1 semana e 1 mês usam exatamente os mesmos casos.
+ */
 export function calcularDaUltimaVez(seriesMap) {
   return MACRO_CASOS.map((caso) => {
+    const ref = seriesMap.ibov?.length ? seriesMap.ibov : seriesMap.spx;
+    const validas = caso.datas.filter((dt) => {
+      const i0 = acharIndiceData(ref, dt);
+      return i0 >= 1 && ref[i0 + 4]?.c > 0;
+    });
     const med = (k, off) => {
       const arr = seriesMap[k];
       const vals = [];
-      for (const dt of caso.datas) {
+      for (const dt of validas) {
         const i0 = acharIndiceData(arr, dt);
-        if (i0 >= 1 && arr[i0 + off]?.c > 0 && arr[i0 - 1]?.c > 0) {
-          vals.push((arr[i0 + off].c / arr[i0 - 1].c - 1) * 100);
-        }
+        if (i0 >= 1 && arr[i0 + off]?.c > 0 && arr[i0 - 1]?.c > 0) vals.push((arr[i0 + off].c / arr[i0 - 1].c - 1) * 100);
       }
       return vals.length ? rd(vals.reduce((a, b) => a + b, 0) / vals.length, 2) : null;
     };
+    const fora = caso.datas.length - validas.length;
     return {
       id: caso.id,
       titulo: caso.titulo,
-      sub: caso.sub,
-      nCasos: caso.datas.length,
+      sub: caso.sub + (fora ? ` · ${fora} caso${fora > 1 ? 's' : ''} recente${fora > 1 ? 's' : ''} ainda sem 1 mês de dados (fora da média)` : '') + (validas.length < 10 ? ' · amostra pequena' : ''),
+      nCasos: validas.length,
       linhas: [
         { ativo: 'Ibovespa (proxy WIN)', s1: med('ibov', 0), s4: med('ibov', 4) },
         { ativo: 'Dólar (proxy WDO)', s1: med('brl', 0), s4: med('brl', 4) },
@@ -333,10 +454,12 @@ export function calcularDaUltimaVez(seriesMap) {
   });
 }
 
-export function montarMaquinaTempo(indices, seriesMap) {
+export function montarMaquinaTempo(indices, seriesMap, { agora = Date.now(), juros = null } = {}) {
+  const hoje = new Date(agora).toISOString().slice(0, 10);
+  const ciclos = montarCiclos(juros, hoje);
   return {
-    eventos: calcularEventosMaquina(seriesMap),
-    ciclos: calcularCiclosJuros(seriesMap),
+    eventos: calcularEventosMaquina(seriesMap, eventosDeJuros(ciclos)),
+    ciclos: calcularCiclosJuros(seriesMap, ciclos),
     hojeVsPassado: calcularHojeVsPassado(indices, seriesMap),
     ultimaVez: calcularDaUltimaVez(seriesMap),
   };
