@@ -368,7 +368,7 @@ html[data-v427-tema=claro] #an-root.an830 .an830-acoes .ui-cta{background:#8B652
 .scr846-li b{text-align:right;font-variant-numeric:tabular-nums}
 .scr846-bar{display:block;height:8px;background:var(--ui-sub,#181C28);border-radius:3px;overflow:hidden}
 .scr846-bar i{display:block;height:100%}.scr846-bar i.ok{background:#10B981}.scr846-bar i.at{background:#F59E0B}.scr846-bar i.neg{background:#EF4444}
-@media(max-width:899px){#an-root.an830 .an830-aside:has(.an830-vazio){display:none}}
+@media(max-width:899px){#an-root.an830 .an830-aside:not(.an830-aside-tech):has(.an830-vazio){display:none}#an-root.an830 .an830-aside-tech .an830-ficha:has(.an830-vazio){display:none}}
 /* v847 — Avaliação histórica (10 anos): tela cheia, alta densidade, superfícies planas */
 #hf847{position:fixed;inset:0;z-index:9800;background:#08090D;color:#E2E8F0;overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(12px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
 body.hf-aberto{overflow:hidden}
