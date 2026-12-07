@@ -10,7 +10,7 @@
  *  6) Scanner de Anomalias Z-Score (14 ativos globais: Cripto, Ações, Moedas, Commodities e Juros)
  */
 
-export const KV_EXTREMOS = 'diario:extremos:v1338';
+export const KV_EXTREMOS = 'diario:extremos:v1339';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
 export const ATIVOS_EXTREMOS = Object.freeze([
@@ -150,16 +150,17 @@ export function calcularBtcCapitulation(btc) {
   const crises = [
     picoCrise(serie, 'Inverno 2018', '2018-11-01', '2019-02-28'),
     picoCrise(serie, 'Covid Crash', '2020-02-15', '2020-04-30'),
-    picoCrise(serie, 'Colapso FTX/2022', '2022-05-01', '2022-12-31'),
+    picoCrise(serie, 'Luna/Celsius 2022', '2022-05-01', '2022-07-31'),
     picoCrise(serie, 'Estresse 2025/26', '2025-01-01', '2026-09-30'),
   ].filter(Boolean);
   const pxAtual = btc[btc.length - 1].c;
   const st = statusDe(pct);
+  const anoIni = serie[0]?.d?.slice(0, 4) || '2018';
   return {
     id: 'btc_cap',
     categoria: 'Cripto',
     titulo: 'Capitulation Pressure Index · Bitcoin',
-    subtitulo: 'Termômetro semanal de estresse e venda forçada no BTC (2015–hoje)',
+    subtitulo: `Termômetro semanal de estresse e venda forçada no BTC (${anoIni}–hoje)`,
     valor: rd(atual.v, 1),
     unidade: ' pts',
     percentil: pct,
@@ -211,11 +212,12 @@ export function calcularEuaPanico(spx, vix, hyg, ief) {
   ].filter(Boolean);
   const pxSpx = spx[spx.length - 1].c;
   const st = statusDe(pct);
+  const anoIni = serie[0]?.d?.slice(0, 4) || '2008';
   return {
     id: 'eua_panico',
     categoria: 'Ações EUA',
     titulo: 'Índice de Pânico & Crédito · Wall Street',
-    subtitulo: 'VIX + Drawdown do S&P 500 + Spread High Yield/Treasuries (2007–hoje)',
+    subtitulo: `VIX + Drawdown do S&P 500 + Spread High Yield/Treasuries (${anoIni}–hoje)`,
     valor: rd(atual.v, 1),
     unidade: ' pts',
     percentil: pct,
@@ -262,13 +264,14 @@ export function calcularBrasilEstresse(ewz, brl, ibov) {
   const pxEwz = usouEwz ? ewz[ewz.length - 1].c : null;
   const pxIbov = ibov?.length ? ibov[ibov.length - 1].c : null;
   const st = statusDe(pct);
+  const anoIni = serie[0]?.d?.slice(0, 4) || '2008';
   return {
     id: 'br_estresse',
     categoria: 'Ações Brasil',
     titulo: 'Índice de Estresse Brasil · Bolsa & Dólar',
     subtitulo: usouEwz
-      ? 'Drawdown do EWZ (Ibovespa em USD) + pressão cambial no Real (2007–hoje)'
-      : 'Drawdown do Ibovespa + pressão cambial no Real (2007–hoje)',
+      ? `Drawdown do EWZ (Ibovespa em USD) + pressão cambial no Real (${anoIni}–hoje)`
+      : `Drawdown do Ibovespa + pressão cambial no Real (${anoIni}–hoje)`,
     valor: rd(atual.v, 1),
     unidade: ' pts',
     percentil: pct,
@@ -407,11 +410,12 @@ export function calcularOuroSpxRotacao(ouro, spx) {
   ].filter(Boolean);
   const ult = pares[pares.length - 1];
   const st = statusDe(pct);
+  const anoIni = serie[0]?.d?.slice(0, 4) || '2008';
   return {
     id: 'ouro_spx',
     categoria: 'Ouro / S&P',
     titulo: 'Rotação Medo × Apetite · Ouro / S&P 500',
-    subtitulo: 'Velocidade da fuga de capital de ações (S&P 500) para proteção em Ouro (2007–hoje)',
+    subtitulo: `Velocidade da fuga de capital de ações (S&P 500) para proteção em Ouro (${anoIni}–hoje)`,
     valor: rd(atual.v, 1),
     unidade: ' pts',
     percentil: pct,
@@ -480,7 +484,7 @@ export async function coletarExtremosV1329(buscar = fetch, agora = Date.now()) {
 /** Rota pública GET /v1/extremos (cache 30 min na borda + KV; só grava cache se >=4 índices válidos). */
 export async function extremosRotaV1329(req, env, E) {
   const cache = globalThis.caches?.default;
-  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1338');
+  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1339');
   if (cache) {
     const hit = await cache.match(ck).catch(() => null);
     if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=1800');

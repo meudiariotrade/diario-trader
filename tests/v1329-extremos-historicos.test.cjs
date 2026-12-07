@@ -53,7 +53,7 @@ test('v1329: Radar de Extremos calcula BTC, Wall Street, Brasil, Moedas e marcos
   assert.equal(res.indices.length, 4);
   const iBtc = res.indices.find((x) => x.id === 'btc_cap');
   assert.ok(iBtc.crises.some((c) => /Covid/i.test(c.label)));
-  assert.ok(iBtc.crises.some((c) => /FTX/i.test(c.label)));
+  assert.ok(iBtc.crises.some((c) => /Luna|Celsius|FTX/i.test(c.label)));
   assert.equal(iBtc.texto.length, 3);
 
   const iEua = res.indices.find((x) => x.id === 'eua_panico');

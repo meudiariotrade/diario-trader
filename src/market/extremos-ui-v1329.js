@@ -9,7 +9,7 @@
   if (!d || w.DiarioExtremos) return;
 
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
-  const LS_KEY = 'diario-extremos-cache-v1338';
+  const LS_KEY = 'diario-extremos-cache-v1339';
   const CACHE_MS = 15 * 60e3;
   const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos' };
 
@@ -134,14 +134,15 @@
     let curBox = '';
     if ((idx.percentil || 0) >= 85) {
       const lbl = String(idx.status?.rot || 'ESTRESSE ELEVADO');
-      const bw = Math.max(158, lbl.length * 7.6 + 26);
+      const sub = `Leitura atual: ${nBr(idx.valor, 1)}${idx.unidade || ''} · P${nBr(idx.percentil, 0)}`;
+      const bw = Math.max(176, lbl.length * 7.8 + 26, sub.length * 6.5 + 24);
       const bx = Math.max(padL + 10, lx - bw - 22);
       const by = Math.max(16, Math.min(ly - 20, padT + ph - 48));
       curBox = `
         <line x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${(bx + bw).toFixed(1)}" y2="${(by + 17).toFixed(1)}" stroke="${corSt}" stroke-width="1.2" opacity="0.7"/>
         <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(0)}" height="36" rx="8" fill="rgba(10,12,24,0.94)" stroke="${corSt}" stroke-width="1.4"/>
         <text x="${(bx + 10).toFixed(1)}" y="${(by + 14.5).toFixed(1)}" fill="${corSt}" font-size="10.5" font-weight="800" font-family="system-ui,sans-serif">${esc(lbl)}</text>
-        <text x="${(bx + 10).toFixed(1)}" y="${(by + 28).toFixed(1)}" fill="#CBD5E1" font-size="9.5" font-family="ui-monospace,monospace">Leitura atual: ${nBr(idx.valor, 1)}${esc(idx.unidade || '')} · P${nBr(idx.percentil, 0)}</text>`;
+        <text x="${(bx + 10).toFixed(1)}" y="${(by + 28).toFixed(1)}" fill="#CBD5E1" font-size="9.5" font-family="ui-monospace,monospace">${esc(sub)}</text>`;
     }
     const legenda = `
       <line x1="${padL}" y1="22" x2="${padL + 16}" y2="22" stroke="${cor}" stroke-width="2.2"/>
