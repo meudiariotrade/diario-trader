@@ -1,0 +1,355 @@
+{
+  "versao": "v1379",
+  "gerado_em": "2026-12-07T21:48:21.078Z",
+  "fonte": "Tesouro Nacional (RTN · Valores Constantes IPCA) + Banco Central (Boletim Focus · Olinda)",
+  "metas": {
+    "despesa_teto_arcabouco": 2.5,
+    "despesa_piso_arcabouco": 0.6,
+    "despesa_promessa_2027": 1.5,
+    "primario_pib": {
+      "2026": {
+        "meta": 0.25,
+        "piso": 0,
+        "teto": 0.5
+      },
+      "2027": {
+        "meta": 0.5,
+        "piso": 0.25,
+        "teto": 0.75
+      },
+      "2028": {
+        "meta": 1,
+        "piso": 0.75,
+        "teto": 1.25
+      }
+    },
+    "ipca_meta": 3,
+    "ipca_teto": 4.5
+  },
+  "rtn": {
+    "rtn_ref": "2026-10",
+    "rtn_label": "Out/2026",
+    "rtn_subtitulo": "R$ Milhões - Valores de Out/2026 - IPCA",
+    "rtn_recurso_url": "https://www.tesourotransparente.gov.br/ckan/dataset/ab56485b-9c40-4efb-8563-9ce3e1973c4b/resource/527ccdb1-3059-42f3-bf23-b5e3ab4c6dc6/download/seriehistoricaout26.xlsx",
+    "despesa_real_anual": [
+      {
+        "ano": 1998,
+        "cresc_real": 8.56,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 8.56
+      },
+      {
+        "ano": 1999,
+        "cresc_real": 1.43,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 5
+      },
+      {
+        "ano": 2000,
+        "cresc_real": 4.47,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 4.82
+      },
+      {
+        "ano": 2001,
+        "cresc_real": 8.46,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 5.73
+      },
+      {
+        "ano": 2002,
+        "cresc_real": 5.85,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 5.05
+      },
+      {
+        "ano": 2003,
+        "cresc_real": -3.87,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 3.73
+      },
+      {
+        "ano": 2004,
+        "cresc_real": 10.14,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 5.15
+      },
+      {
+        "ano": 2005,
+        "cresc_real": 8.77,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 5.22
+      },
+      {
+        "ano": 2006,
+        "cresc_real": 9.29,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 6.08
+      },
+      {
+        "ano": 2007,
+        "cresc_real": 9.56,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 9.44
+      },
+      {
+        "ano": 2008,
+        "cresc_real": 6.51,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 8.53
+      },
+      {
+        "ano": 2009,
+        "cresc_real": 6.97,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 8.08
+      },
+      {
+        "ano": 2010,
+        "cresc_real": 16.29,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 9.83
+      },
+      {
+        "ano": 2011,
+        "cresc_real": -2.76,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 6.75
+      },
+      {
+        "ano": 2012,
+        "cresc_real": 5.57,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 6.52
+      },
+      {
+        "ano": 2013,
+        "cresc_real": 6.75,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 6.46
+      },
+      {
+        "ano": 2014,
+        "cresc_real": 6.41,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 3.99
+      },
+      {
+        "ano": 2015,
+        "cresc_real": 1.87,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 5.15
+      },
+      {
+        "ano": 2016,
+        "cresc_real": -1.08,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 3.49
+      },
+      {
+        "ano": 2017,
+        "cresc_real": -1.05,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 1.54
+      },
+      {
+        "ano": 2018,
+        "cresc_real": 1.96,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 0.42
+      },
+      {
+        "ano": 2019,
+        "cresc_real": 2.72,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 0.64
+      },
+      {
+        "ano": 2020,
+        "cresc_real": 31.09,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 8.68
+      },
+      {
+        "ano": 2021,
+        "cresc_real": -23.57,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 3.05
+      },
+      {
+        "ano": 2022,
+        "cresc_real": 2.58,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 3.21
+      },
+      {
+        "ano": 2023,
+        "cresc_real": 12.45,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 5.64
+      },
+      {
+        "ano": 2024,
+        "cresc_real": -0.69,
+        "parcial": false,
+        "meses": 12,
+        "mm4": -2.31
+      },
+      {
+        "ano": 2025,
+        "cresc_real": 3.37,
+        "parcial": false,
+        "meses": 12,
+        "mm4": 4.43
+      },
+      {
+        "ano": 2026,
+        "cresc_real": 4.86,
+        "parcial": true,
+        "meses": 10,
+        "mm4": 5
+      }
+    ],
+    "receita_liquida_ytd_real": 6.37,
+    "primario_12m_bi": -35.6
+  },
+  "focus": {
+    "data_focus": "2026-12-04",
+    "anos": [
+      "2026",
+      "2027",
+      "2028"
+    ],
+    "primario": {
+      "2026": {
+        "mediana": -0.5,
+        "anterior_4s": -0.5,
+        "delta_4s": 0,
+        "data": "2026-12-04"
+      },
+      "2027": {
+        "mediana": -0.4,
+        "anterior_4s": -0.4,
+        "delta_4s": 0,
+        "data": "2026-12-04"
+      },
+      "2028": {
+        "mediana": -0.3,
+        "anterior_4s": -0.2,
+        "delta_4s": -0.1,
+        "data": "2026-12-04"
+      }
+    },
+    "divida_bruta": {
+      "2026": {
+        "mediana": 83.65,
+        "anterior_4s": 83.5,
+        "delta_4s": 0.15,
+        "data": "2026-12-04"
+      },
+      "2027": {
+        "mediana": 88,
+        "anterior_4s": 87.5,
+        "delta_4s": 0.5,
+        "data": "2026-12-04"
+      },
+      "2028": {
+        "mediana": 91.5,
+        "anterior_4s": 90.7,
+        "delta_4s": 0.8,
+        "data": "2026-12-04"
+      }
+    },
+    "ipca": {
+      "2026": {
+        "mediana": 5.18,
+        "anterior_4s": 5.22,
+        "delta_4s": -0.04,
+        "data": "2026-12-04"
+      },
+      "2027": {
+        "mediana": 5.32,
+        "anterior_4s": 4.81,
+        "delta_4s": 0.51,
+        "data": "2026-12-04"
+      },
+      "2028": {
+        "mediana": 4.02,
+        "anterior_4s": 4,
+        "delta_4s": 0.02,
+        "data": "2026-12-04"
+      }
+    }
+  },
+  "placar": [
+    {
+      "indicador": "Despesa Real 2026 (10m)",
+      "promessa": "Teto +2,5%",
+      "realizado": "+4,86%",
+      "desvio": "+2,36 p.p.",
+      "status": "FURANDO"
+    },
+    {
+      "indicador": "Despesa Real (Média 4 anos)",
+      "promessa": "Teto +2,5%",
+      "realizado": "+5,00%",
+      "desvio": "+2,50 p.p.",
+      "status": "FURANDO"
+    },
+    {
+      "indicador": "Primário 2026 (% PIB · Focus)",
+      "promessa": "+0,25% (piso 0,00%)",
+      "realizado": "−0,50%",
+      "desvio": "−0,75 p.p.",
+      "status": "FURANDO"
+    },
+    {
+      "indicador": "Primário 2027 (% PIB · Focus)",
+      "promessa": "+0,50% (piso 0,25%)",
+      "realizado": "−0,40%",
+      "desvio": "−0,90 p.p.",
+      "status": "FURANDO"
+    },
+    {
+      "indicador": "IPCA 2026 (Focus vs. CMN)",
+      "promessa": "3,00% (teto 4,50%)",
+      "realizado": "5,18%",
+      "desvio": "+0,68 p.p. teto",
+      "status": "ACIMA TETO"
+    },
+    {
+      "indicador": "Dívida Bruta/PIB (2026→2028)",
+      "promessa": "Estabilizar",
+      "realizado": "83,7% → 91,5%",
+      "desvio": "+7,85 p.p.",
+      "status": "SUBINDO FORTE"
+    }
+  ],
+  "rtn_mudou": false
+}

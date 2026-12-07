@@ -10,6 +10,8 @@ on:
     - cron: '20 11 * * 1-5'
     # 09h00 Brasília segunda (12h00 UTC) — Expectativas IPCA (Boletim Focus · estilo Bloomberg)
     - cron: '0 12 * * 1'
+    # 09h05 Brasília segunda (12h05 UTC) — Monitor do Arcabouço Fiscal (Promessa vs. Realidade)
+    - cron: '5 12 * * 1'
     # 12h30 Brasília quarta (15h30 UTC) + dias 1 e 15 às 08h45 BRT — Sazonalidade BR & EUA / Evento Famoso
     - cron: '30 15 * * 3'
     - cron: '45 11 1,15 * *'
@@ -26,6 +28,7 @@ on:
           - calendario_semana
           - resumo_eua_br
           - focus_ipca
+          - arcabouco_fiscal
           - medo_ganancia
           - sazonal_br
           - sazonal_us
@@ -79,6 +82,9 @@ jobs:
             echo "evento=" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "0 12 * * 1" ]; then
             echo "modo=focus_ipca" >> "$GITHUB_OUTPUT"
+            echo "evento=" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "5 12 * * 1" ]; then
+            echo "modo=arcabouco_fiscal" >> "$GITHUB_OUTPUT"
             echo "evento=" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "30 15 * * 3" ] || [ "${{ github.event.schedule }}" = "45 11 1,15 * *" ]; then
             echo "modo=evento_famoso" >> "$GITHUB_OUTPUT"

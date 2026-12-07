@@ -12,6 +12,8 @@ permissions:
 jobs:
   macro-fiscal:
     runs-on: ubuntu-latest
+    outputs:
+      rtn_mudou: ${{ steps.arcabouco.outputs.rtn_mudou }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,12 +30,41 @@ jobs:
       - name: Boletim Focus IPCA (3 anos) para cards editoriais (v1366)
         continue-on-error: true
         run: node scripts/atualizar-focus-ipca.mjs
-      - name: Publicar macro-fiscal.json, rf-series.json, macro-global.json e focus-ipca.json se mudaram
+      - name: Monitor do Arcabouço Fiscal — Tesouro RTN + Focus (v1379)
+        id: arcabouco
+        continue-on-error: true
         run: |
-          if [ -n "$(git status --porcelain dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json dados-publicos/focus-ipca.json)" ]; then
+          node scripts/atualizar-arcabouco-fiscal.mjs
+          MUDOU=$(node -e "try{const d=require('./dados-publicos/arcabouco-fiscal.json');console.log(d.rtn_mudou?'true':'false')}catch{console.log('false')}")
+          echo "rtn_mudou=$MUDOU" >> "$GITHUB_OUTPUT"
+      - name: Publicar dados públicos macro/fiscais se mudaram
+        run: |
+          if [ -n "$(git status --porcelain dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json dados-publicos/focus-ipca.json dados-publicos/arcabouco-fiscal.json)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            for f in dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json dados-publicos/focus-ipca.json; do [ -f "$f" ] && git add "$f"; done
-            git commit -m "dados: atualiza termômetro fiscal, macro global e Focus IPCA (BCB)"
+            for f in dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json dados-publicos/focus-ipca.json dados-publicos/arcabouco-fiscal.json; do [ -f "$f" ] && git add "$f"; done
+            git commit -m "dados: atualiza termômetro fiscal, macro global, Focus e Arcabouço (BCB/Tesouro)"
             git push
           fi
+
+  alertar-novo-rtn:
+    needs: macro-fiscal
+    if: needs.macro-fiscal.outputs.rtn_mudou == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Instalar dependências e Chromium (Playwright)
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install chromium
+      - name: Enviar alerta extra no Telegram (Novo RTN do Tesouro)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PUB_MARCA: ${{ vars.PUB_MARCA }}
+        run: node scripts/pulso-cards-telegram.mjs --modo=arcabouco_fiscal --novo_rtn=1

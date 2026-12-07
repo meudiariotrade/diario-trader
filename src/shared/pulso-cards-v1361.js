@@ -390,6 +390,211 @@
     return cv.toDataURL('image/png');
   }
 
+  function desenharArcaboucoFiscal(dados) {
+    const cv = d.createElement('canvas'); cv.width = 1200; cv.height = 940;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 1200, 940);
+
+    const rtn = dados?.rtn || {};
+    const focus = dados?.focus || {};
+    const serie = Array.isArray(rtn.despesa_real_anual) ? rtn.despesa_real_anual : [];
+    const placar = Array.isArray(dados?.placar) ? dados.placar : [];
+    const ult = serie[serie.length - 1] || {};
+    const teto = Number(dados?.metas?.despesa_teto_arcabouco ?? 2.5);
+    const prom27 = Number(dados?.metas?.despesa_promessa_2027 ?? 1.5);
+    const anoAtual = String(ult.ano || new Date().getFullYear());
+    const anoFim = String((ult.ano || new Date().getFullYear()) + 2);
+    const primCur = focus?.primario?.[anoAtual]?.mediana;
+    const divCur = focus?.divida_bruta?.[anoAtual]?.mediana;
+    const divFim = focus?.divida_bruta?.[anoFim]?.mediana;
+    const dtFocus = focus?.data_focus ? focus.data_focus.split('-').reverse().join('/') : '';
+
+    /* Cabeçalho */
+    roundRect(ctx, 40, 24, 520, 32, 16);
+    ctx.fillStyle = '#FEF2F2'; ctx.fill(); ctx.strokeStyle = '#FECACA'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#991B1B'; ctx.font = '800 13px system-ui,-apple-system,sans-serif';
+    ctx.fillText('🇧🇷 MONITOR DO ARCABOUÇO FISCAL · PROMESSA VS. REALIDADE', 56, 45);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#92400E'; ctx.font = '800 13px system-ui,-apple-system,sans-serif';
+    ctx.fillText('DIÁRIO DE TRADER', 1160, 38);
+    ctx.fillStyle = '#64748B'; ctx.font = '600 11.5px system-ui,-apple-system,sans-serif';
+    ctx.fillText(`RTN ${rtn.rtn_label || '—'}${dtFocus ? ` · Focus ${dtFocus}` : ''}`, 1160, 56);
+    ctx.textAlign = 'left';
+
+    /* 4 KPIs no topo */
+    roundRect(ctx, 40, 72, 1120, 92, 12);
+    ctx.fillStyle = '#F8FAFC'; ctx.fill(); ctx.strokeStyle = '#E2E8F0'; ctx.stroke();
+    const kpis = [
+      [
+        `DESPESA REAL ${anoAtual}${ult.parcial ? ` (${ult.meses}M)` : ''}`,
+        fmtPct(ult.cresc_real),
+        `Teto Arcabouço: +${teto.toFixed(1).replace('.', ',')}%`,
+        (ult.cresc_real ?? 0) > teto ? '#B91C1C' : '#15803D',
+      ],
+      [
+        'MÉDIA MÓVEL 4 ANOS',
+        fmtPct(ult.mm4),
+        ult.mm4 != null ? `${(ult.mm4 / teto).toFixed(1).replace('.', ',')}× o limite real` : 'Cresc. real anual',
+        (ult.mm4 ?? 0) > teto ? '#B91C1C' : '#15803D',
+      ],
+      [
+        `PRIMÁRIO ${anoAtual} (FOCUS)`,
+        primCur != null ? `${fmtPct(primCur)} PIB` : '—',
+        'Meta: +0,25% (piso 0,0%)',
+        (primCur ?? 0) < 0 ? '#B91C1C' : '#15803D',
+      ],
+      [
+        `DÍVIDA BRUTA (${anoAtual}→${anoFim})`,
+        divCur != null && divFim != null ? `${divCur.toFixed(1).replace('.', ',')}%→${divFim.toFixed(1).replace('.', ',')}%` : '—',
+        rtn.primario_12m_bi != null ? `Primário 12m: R$ ${rtn.primario_12m_bi.toFixed(1).replace('.', ',')} bi` : 'Trajetória Focus (% PIB)',
+        '#C2410C',
+      ],
+    ];
+    kpis.forEach(([lbl, val, sub, cor], i) => {
+      const kx = 40 + i * 280;
+      if (i > 0) { ctx.beginPath(); ctx.moveTo(kx, 72); ctx.lineTo(kx, 164); ctx.strokeStyle = '#E2E8F0'; ctx.stroke(); }
+      ctx.fillStyle = '#64748B'; ctx.font = '700 11.5px system-ui,-apple-system,sans-serif'; ctx.fillText(lbl, kx + 18, 96);
+      ctx.fillStyle = cor; ctx.font = '800 26px system-ui,-apple-system,sans-serif'; ctx.fillText(val, kx + 18, 130);
+      ctx.fillStyle = '#475569'; ctx.font = '600 11.5px system-ui,-apple-system,sans-serif'; ctx.fillText(sub, kx + 18, 152);
+    });
+
+    /* Gráfico: Despesa total do Governo Central (crescimento real anual) */
+    ctx.fillStyle = '#0F172A'; ctx.font = '800 18px system-ui,-apple-system,sans-serif';
+    ctx.fillText(
+      `Despesa total do Governo Central: crescimento real anual (${anoAtual}: ${fmtPct(ult.cresc_real)}; média 4 anos: ${fmtPct(ult.mm4)})`,
+      40, 198
+    );
+
+    /* Legenda */
+    const legY = 220;
+    const drawLeg = (x, cor, txt, tipo = 'box') => {
+      if (tipo === 'box') { ctx.fillStyle = cor; ctx.fillRect(x, legY - 10, 12, 12); }
+      else if (tipo === 'dash') { ctx.save(); ctx.strokeStyle = cor; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(x, legY - 4); ctx.lineTo(x + 18, legY - 4); ctx.stroke(); ctx.restore(); }
+      else { ctx.strokeStyle = cor; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, legY - 4); ctx.lineTo(x + 18, legY - 4); ctx.stroke(); }
+      ctx.fillStyle = '#475569'; ctx.font = '600 12px system-ui,-apple-system,sans-serif';
+      ctx.fillText(txt, x + (tipo === 'box' ? 18 : 24), legY);
+    };
+    drawLeg(40, '#2563EB', 'Realizado (IPCA)', 'box');
+    drawLeg(185, '#EA580C', `${anoAtual} parcial (${ult.meses || 10}m)`, 'box');
+    drawLeg(355, '#10B981', 'Média móvel 4 anos', 'line');
+    drawLeg(535, '#DC2626', `Teto Arcabouço (+${teto.toFixed(1).replace('.', ',')}%)`, 'dash');
+    drawLeg(750, '#D97706', `Promessa 2027 (+${prom27.toFixed(1).replace('.', ',')}%)`, 'dash');
+
+    const PL = 78, PR = 1084, PT = 238, PB = 478;
+    const minY = -30, maxY = 36;
+    const toY = (v) => PT + ((maxY - Math.max(minY, Math.min(maxY, v))) / (maxY - minY)) * (PB - PT);
+    const y0 = toY(0);
+
+    for (const g of [-30, -20, -10, 0, 10, 20, 30]) {
+      const gy = toY(g);
+      ctx.strokeStyle = g === 0 ? '#64748B' : '#E2E8F0';
+      ctx.lineWidth = g === 0 ? 1.5 : 1;
+      ctx.beginPath(); ctx.moveTo(PL, gy); ctx.lineTo(PR, gy); ctx.stroke();
+      ctx.fillStyle = '#64748B'; ctx.font = '600 11.5px ui-monospace,monospace'; ctx.textAlign = 'right';
+      ctx.fillText(`${g > 0 ? '+' : ''}${g}%`, PL - 10, gy + 4);
+    }
+    ctx.textAlign = 'left';
+
+    const n = Math.max(1, serie.length);
+    const slot = (PR - PL) / n;
+    const bw = Math.max(8, Math.min(26, slot * 0.68));
+    serie.forEach((p, i) => {
+      const cx = PL + i * slot + slot / 2;
+      const yv = toY(p.cresc_real);
+      const top = Math.min(yv, y0), h = Math.max(2, Math.abs(yv - y0));
+      ctx.fillStyle = p.parcial ? '#EA580C' : '#2563EB';
+      ctx.fillRect(cx - bw / 2, top, bw, h);
+      if (i % 2 === 0 || i === n - 1) {
+        ctx.fillStyle = '#475569'; ctx.font = '600 11px ui-monospace,monospace'; ctx.textAlign = 'center';
+        ctx.fillText(String(p.ano), cx, PB + 18);
+      }
+    });
+    ctx.textAlign = 'left';
+
+    /* Linhas de referência: Teto Arcabouço (+2,5%) e Promessa 2027 (+1,5%) */
+    const yTeto = toY(teto);
+    ctx.save(); ctx.strokeStyle = '#DC2626'; ctx.lineWidth = 2; ctx.setLineDash([7, 5]);
+    ctx.beginPath(); ctx.moveTo(PL, yTeto); ctx.lineTo(PR, yTeto); ctx.stroke(); ctx.restore();
+    roundRect(ctx, PR + 6, yTeto - 9, 68, 18, 4); ctx.fillStyle = '#DC2626'; ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '800 11px ui-monospace,monospace'; ctx.textAlign = 'center';
+    ctx.fillText(`+${teto.toFixed(1).replace('.', ',')}%`, PR + 40, yTeto + 4); ctx.textAlign = 'left';
+
+    const yProm = toY(prom27);
+    ctx.save(); ctx.strokeStyle = '#D97706'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(PL, yProm); ctx.lineTo(PR, yProm); ctx.stroke(); ctx.restore();
+
+    /* Linha Média Móvel 4 anos */
+    if (serie.length > 1) {
+      ctx.strokeStyle = '#10B981'; ctx.lineWidth = 3; ctx.beginPath();
+      serie.forEach((p, i) => {
+        const cx = PL + i * slot + slot / 2, cy = toY(p.mm4);
+        if (i === 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
+      });
+      ctx.stroke();
+      const lastX = PL + (n - 1) * slot + slot / 2, lastY = toY(ult.mm4);
+      ctx.fillStyle = '#10B981'; ctx.beginPath(); ctx.arc(lastX, lastY, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#065F46'; ctx.font = '800 12.5px system-ui,-apple-system,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`MM4: ${fmtPct(ult.mm4)}`, lastX - 18, lastY - 14);
+      ctx.textAlign = 'left';
+    }
+
+    /* Tabela Placar Fiscal: Promessa vs. Realidade */
+    const TY = 524;
+    ctx.fillStyle = '#0F172A'; ctx.font = '800 16px system-ui,-apple-system,sans-serif';
+    ctx.fillText('PLACAR FISCAL · PROMESSA VS. REALIDADE', 40, TY);
+
+    const cols = [
+      { x: 40, w: 350, lbl: 'INDICADOR', align: 'left' },
+      { x: 390, w: 230, lbl: 'PROMESSA / META', align: 'left' },
+      { x: 620, w: 200, lbl: 'REALIZADO / FOCUS', align: 'left' },
+      { x: 820, w: 170, lbl: 'DESVIO', align: 'left' },
+      { x: 990, w: 170, lbl: 'STATUS', align: 'center' },
+    ];
+    roundRect(ctx, 40, TY + 12, 1120, 34, 8);
+    ctx.fillStyle = '#0F172A'; ctx.fill();
+    ctx.fillStyle = '#E2E8F0'; ctx.font = '800 12px system-ui,-apple-system,sans-serif';
+    cols.forEach((c) => {
+      ctx.textAlign = c.align;
+      ctx.fillText(c.lbl, c.align === 'center' ? c.x + c.w / 2 : c.x + 14, TY + 34);
+    });
+    ctx.textAlign = 'left';
+
+    const rowH = 48;
+    placar.slice(0, 6).forEach((row, idx) => {
+      const ry = TY + 48 + idx * rowH;
+      ctx.fillStyle = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC';
+      ctx.fillRect(40, ry, 1120, rowH);
+      ctx.strokeStyle = '#E2E8F0'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(40, ry + rowH); ctx.lineTo(1160, ry + rowH); ctx.stroke();
+
+      ctx.fillStyle = '#0F172A'; ctx.font = '700 13.5px system-ui,-apple-system,sans-serif';
+      ctx.fillText(String(row.indicador || ''), cols[0].x + 14, ry + 30);
+      ctx.fillStyle = '#475569'; ctx.font = '600 13px system-ui,-apple-system,sans-serif';
+      ctx.fillText(String(row.promessa || ''), cols[1].x + 14, ry + 30);
+      ctx.fillStyle = '#0F172A'; ctx.font = '800 13.5px ui-monospace,monospace';
+      ctx.fillText(String(row.realizado || ''), cols[2].x + 14, ry + 30);
+      const st = String(row.status || '').toUpperCase();
+      const isRed = /FURANDO|ACIMA/.test(st);
+      const isAmb = /SUBINDO|ALERTA|LIMITE/.test(st);
+      ctx.fillStyle = isRed ? '#B91C1C' : isAmb ? '#B45309' : '#15803D';
+      ctx.font = '800 13px ui-monospace,monospace';
+      ctx.fillText(String(row.desvio || ''), cols[3].x + 14, ry + 30);
+
+      roundRect(ctx, cols[4].x + 16, ry + 11, cols[4].w - 32, 26, 13);
+      ctx.fillStyle = isRed ? '#FEE2E2' : isAmb ? '#FEF3C7' : '#DCFCE7'; ctx.fill();
+      ctx.strokeStyle = isRed ? '#FCA5A5' : isAmb ? '#FCD34D' : '#86EFAC'; ctx.stroke();
+      ctx.fillStyle = isRed ? '#991B1B' : isAmb ? '#92400E' : '#166534';
+      ctx.font = '800 11.5px system-ui,-apple-system,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(st || '—', cols[4].x + cols[4].w / 2, ry + 28);
+      ctx.textAlign = 'left';
+    });
+
+    /* Rodapé */
+    ctx.fillStyle = '#64748B'; ctx.font = '500 12px system-ui,-apple-system,sans-serif';
+    ctx.fillText('Fontes oficiais: Tesouro Nacional (RTN · Valores Constantes IPCA) e Banco Central (Boletim Focus) · Diário de Trader', 40, 916);
+    return cv.toDataURL('image/png');
+  }
+
   async function baixarOuCompartilhar(dataUrl, filename, titulo) {
     const res = await fetch(dataUrl);
     const blob = await res.blob();
@@ -433,6 +638,23 @@
         tituloMod = 'Boletim Focus · Expectativas IPCA'; filename = 'focus-ipca-bloomberg.png';
         const ult = Object.keys(series).sort().map((a) => { const u = series[a]?.[series[a].length - 1]; return u ? `${a}: <b>${u.v.toFixed(2).replace('.', ',')}%</b>` : ''; }).filter(Boolean).join(' · ');
         caption = `📈 <b>Boletim Focus · Expectativas IPCA</b>\n${ult}\n<i>Fonte: Banco Central do Brasil</i>`;
+      } else if (tipo === 'arcabouco') {
+        let dados = null;
+        for (const u of [
+          'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/arcabouco-fiscal.json',
+          './dados-publicos/arcabouco-fiscal.json',
+        ]) {
+          try {
+            const r = await fetch(u, { cache: 'no-cache' });
+            if (r.ok) { const j = await r.json(); if (j?.rtn?.despesa_real_anual?.length) { dados = j; break; } }
+          } catch {}
+        }
+        if (!dados) throw new Error('Dados do Monitor Fiscal indisponíveis agora.');
+        dataUrl = desenharArcaboucoFiscal(dados);
+        tituloMod = 'Monitor do Arcabouço Fiscal (Promessa vs. Realidade)'; filename = 'monitor-arcabouco-fiscal.png';
+        const ult = dados.rtn.despesa_real_anual[dados.rtn.despesa_real_anual.length - 1];
+        const linhas = (dados.placar || []).slice(0, 4).map((p) => `• ${p.indicador}: <b>${p.realizado}</b> (meta ${p.promessa}) → <b>${p.status}</b>`).join('\n');
+        caption = `🏛️ <b>Monitor do Arcabouço Fiscal · Promessa vs. Realidade</b>\nDespesa Real ${ult?.ano}: <b>${fmtPct(ult?.cresc_real)}</b> · Média 4 anos: <b>${fmtPct(ult?.mm4)}</b> (teto +2,5%)\n${linhas}\n<i>Fontes: Tesouro Nacional (RTN ${dados.rtn.rtn_label}) e BCB Focus</i>`;
       } else {
         const mk = tipo === 'saz_us' ? 'US' : 'BR';
         const ev = EVENTOS.find((e) => e.id === eventoId) || EVENTOS[0];
@@ -518,6 +740,7 @@
         <button type="button" class="btn s" data-p1361="saz_us" style="min-height:32px;padding:4px 10px;font-size:12px">🇺🇸 Sazonal EUA</button>
         <button type="button" class="btn s" data-p1361="medo" style="min-height:32px;padding:4px 10px;font-size:12px">🌡️ Medo &amp; Ganância</button>
         <button type="button" class="btn s" data-p1361="focus" style="min-height:32px;padding:4px 10px;font-size:12px">📈 Focus IPCA</button>
+        <button type="button" class="btn s" data-p1361="arcabouco" style="min-height:32px;padding:4px 10px;font-size:12px">🏛️ Arcabouço Fiscal</button>
         <button type="button" class="btn s" data-p1361="calendario" style="min-height:32px;padding:4px 10px;font-size:12px">📰 Calendário Jornal</button>`
       : `<span style="font-size:11.5px;font-weight:700;color:#FDE68A;margin-right:4px">✈ Card da Semana:</span>
         <button type="button" class="btn s" data-p1361="calendario" style="min-height:32px;padding:4px 10px;font-size:12px">📰 Gerar Folha de Jornal (PNG / Telegram)</button>`;
@@ -532,5 +755,5 @@
   d.addEventListener('diario:render', () => requestAnimationFrame(montarBarra));
   if (d.readyState !== 'loading') requestAnimationFrame(montarBarra);
 
-  w.DiarioPulsoCards = Object.freeze({ abrirCard, desenharCardSazonal, desenharCardMedoGanancia, desenharCalendarioJornal, desenharFocusBloomberg, EVENTOS });
+  w.DiarioPulsoCards = Object.freeze({ abrirCard, desenharCardSazonal, desenharCardMedoGanancia, desenharCalendarioJornal, desenharFocusBloomberg, desenharArcaboucoFiscal, EVENTOS });
 })(window, document);
