@@ -1,11 +1,18 @@
-/* v1361 — Cards Institucionais do Pulso (Sazonalidade BR/EUA estilo Research + Medo & Ganância Diário)
- * Gera PNG real via <canvas> no navegador com 1 toque para Baixar PNG ou Enviar direto para o Telegram.
- * Zero Supabase: consome apenas /v1/sentimento e /v1/macro?modo=sazonal|sazonal_us no Cloudflare Worker. */
+/* v1362 — Cards Editoriais & Institucionais do Pulso e Agenda
+ * 1) Sazonalidade BR (Ibovespa) e EUA (S&P 500) estilo Research + Eventos Famosos
+ * 2) Medo & Ganância Diário (B3 · EUA · Cripto)
+ * 3) Calendário Macro da Semana em formato Folha de Jornal (Seg–Sex + Super Quarta)
+ * 4) Expectativas IPCA (Boletim Focus · Banco Central Olinda) estilo Terminal Bloomberg
+ * Download nativo iPhone (Share Sheet) + Desktop (Blob) + Envio direto p/ Telegram em 1 toque. */
 ;(function (w, d) {
   'use strict';
   if (!d || w.DiarioPulsoCards) return;
 
+  const WORKER_BASE = 'https://diario-trader.lucianosilva43567.workers.dev';
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const MESES_CURTO = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+  const DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  const PAIS_ROT = { BR: 'Brasil', US: 'EUA', EU: 'Z. Euro', CN: 'China' };
   const EVENTOS = [
     { id: 'atual', label: 'Mês atual', mes: null, tag: '📊 Sazonalidade' },
     { id: 'rally_fim_ano', label: '🎄 Rally de Fim de Ano (Dez)', mes: 12, tag: '🎄 Rally de Fim de Ano' },
@@ -21,6 +28,36 @@
   };
   const corSent = (v) => (v == null ? '#64748B' : v < 25 ? '#DC2626' : v < 45 ? '#F59E0B' : v <= 55 ? '#EAB308' : v <= 75 ? '#22C55E' : '#15803D');
   const rotSent = (v) => (v == null ? 'Indisponível' : v < 25 ? 'Medo Extremo' : v < 45 ? 'Medo' : v <= 55 ? 'Neutro' : v <= 75 ? 'Ganância' : 'Ganância Extrema');
+
+  async function lerPublico(path, ttl = 900000) {
+    if (w.DiarioPublico?.get) {
+      try { return await w.DiarioPublico.get(path, { ttl }); } catch (_) { /* fallback fetch direto */ }
+    }
+    const r = await fetch(WORKER_BASE + path, { method: 'GET', mode: 'cors', credentials: 'omit' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  }
+
+  function extrairSerieMes(dados, mesNum, maxAnos = 30) {
+    const idx = Math.max(0, Math.min(11, (Number(mesNum) || 1) - 1));
+    const pts = [];
+    if (Array.isArray(dados?.mes?.matriz)) {
+      for (const r of dados.mes.matriz) {
+        const val = r?.m?.[idx];
+        if (r?.ano && val != null && Number.isFinite(Number(val))) pts.push({ ano: Number(r.ano), val: Number(val) });
+      }
+    } else if (Array.isArray(dados?.ativos)) {
+      const spx = dados.ativos.find((a) => a?.k === 'spx') || dados.ativos[0];
+      const obs = spx?.mensal?.[idx]?.observacoes;
+      if (Array.isArray(obs)) {
+        for (const o of obs) {
+          if (o?.ano != null && o?.valor != null && Number.isFinite(Number(o.valor))) pts.push({ ano: Number(o.ano), val: Number(o.valor) });
+        }
+      }
+    }
+    pts.sort((a, b) => a.ano - b.ano);
+    return maxAnos && pts.length > maxAnos ? pts.slice(-maxAnos) : pts;
+  }
 
   function statsSerie(pts) {
     const ok = (pts || []).filter((p) => Number.isFinite(p?.ano) && Number.isFinite(p?.val)).sort((a, b) => a.ano - b.ano);
@@ -43,20 +80,16 @@
   }
 
   function desenharCardSazonal({ mercado, titulo, stats, tag, fonte }) {
-    const cv = d.createElement('canvas');
-    cv.width = 1200; cv.height = 760;
+    const cv = d.createElement('canvas'); cv.width = 1200; cv.height = 760;
     const ctx = cv.getContext('2d');
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 1200, 760);
 
-    // Topo: selo + marca
-    roundRect(ctx, 40, 28, 360, 32, 16);
+    roundRect(ctx, 40, 28, 390, 32, 16);
     ctx.fillStyle = '#F1F5F9'; ctx.fill(); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#1E293B'; ctx.font = '700 13px system-ui,-apple-system,sans-serif';
     ctx.fillText(`${mercado === 'US' ? '🇺🇸 S&P 500 · EUA' : '🇧🇷 IBOVESPA · BRASIL'} · ${tag}`, 56, 49);
-    ctx.fillStyle = '#92400E'; ctx.textAlign = 'right'; ctx.font = '700 13px system-ui,-apple-system,sans-serif';
-    ctx.fillText('DIÁRIO DE TRADER', 1160, 49); ctx.textAlign = 'left';
+    ctx.fillStyle = '#92400E'; ctx.textAlign = 'right'; ctx.fillText('DIÁRIO DE TRADER', 1160, 49); ctx.textAlign = 'left';
 
-    // 4 KPI boxes
     roundRect(ctx, 40, 74, 1120, 96, 12);
     ctx.fillStyle = '#F8FAFC'; ctx.fill(); ctx.strokeStyle = '#E2E8F0'; ctx.stroke();
     const kpis = [
@@ -72,25 +105,18 @@
       ctx.fillStyle = cor; ctx.font = '800 32px system-ui,-apple-system,sans-serif'; ctx.fillText(val, kx + 20, 146);
     });
 
-    // Faixa resumo altas/quedas + Melhor + Pior
     ctx.font = '700 15px system-ui,-apple-system,sans-serif';
     ctx.fillStyle = '#0F172A'; ctx.fillText(`${stats.pos} altas / ${stats.neg} quedas (${stats.n} anos)`, 42, 200);
-    ctx.fillStyle = '#15803D'; ctx.textAlign = 'center';
-    ctx.fillText(`Melhor: ${stats.melhor.ano} (${fmtPct(stats.melhor.val)})`, 600, 200);
-    ctx.fillStyle = '#B91C1C'; ctx.textAlign = 'right';
-    ctx.fillText(`Pior: ${stats.pior.ano} (${fmtPct(stats.pior.val)})`, 1158, 200);
+    ctx.fillStyle = '#15803D'; ctx.textAlign = 'center'; ctx.fillText(`Melhor: ${stats.melhor.ano} (${fmtPct(stats.melhor.val)})`, 600, 200);
+    ctx.fillStyle = '#B91C1C'; ctx.textAlign = 'right'; ctx.fillText(`Pior: ${stats.pior.ano} (${fmtPct(stats.pior.val)})`, 1158, 200);
     ctx.textAlign = 'left';
     ctx.beginPath(); ctx.moveTo(40, 214); ctx.lineTo(1160, 214); ctx.strokeStyle = '#E2E8F0'; ctx.stroke();
 
-    // Título gráfico + legenda média
-    ctx.fillStyle = '#0F172A'; ctx.font = '800 21px system-ui,-apple-system,sans-serif';
-    ctx.fillText(titulo, 40, 250);
+    ctx.fillStyle = '#0F172A'; ctx.font = '800 21px system-ui,-apple-system,sans-serif'; ctx.fillText(titulo, 40, 250);
     ctx.textAlign = 'right'; ctx.fillStyle = '#1D4ED8'; ctx.font = '700 14px system-ui,-apple-system,sans-serif';
     ctx.fillText(`----  Média ${fmtPct(stats.media)}`, 1160, 250); ctx.textAlign = 'left';
 
-    // Área do gráfico
-    const PL = 92, PR = 1160, PT = 292, PB = 668;
-    const pts = stats.pontos;
+    const PL = 92, PR = 1160, PT = 292, PB = 668, pts = stats.pontos;
     const maxAbs = Math.max(10, ...pts.map((p) => Math.abs(p.val)));
     const yMax = Math.ceil((maxAbs * 1.18) / 5) * 5, yMin = -yMax;
     const yOf = (v) => PT + ((yMax - v) / (yMax - yMin)) * (PB - PT);
@@ -105,88 +131,58 @@
       ctx.fillText(`${v}%`, PL - 12, y + 4);
     }
 
-    const slot = (PR - PL) / Math.max(1, pts.length);
-    const barW = Math.max(10, Math.min(28, slot * 0.68));
+    const slot = (PR - PL) / Math.max(1, pts.length), barW = Math.max(10, Math.min(28, slot * 0.68));
     ctx.textAlign = 'center';
     pts.forEach((p, i) => {
       const cx = PL + slot * i + slot / 2, x = cx - barW / 2, yv = yOf(p.val);
       const yTop = p.val >= 0 ? yv : yZero, bh = Math.max(2, Math.abs(yv - yZero));
       const fill = p.val >= 0 ? '#2E8B57' : '#B9382C';
-      ctx.fillStyle = fill;
-      roundRect(ctx, x, yTop, barW, bh, 2.5); ctx.fill();
-      ctx.fillStyle = '#64748B'; ctx.font = '500 12px system-ui,-apple-system,sans-serif';
-      ctx.fillText(String(p.ano).slice(-2), cx, PB + 20);
+      ctx.fillStyle = fill; roundRect(ctx, x, yTop, barW, bh, 2.5); ctx.fill();
+      ctx.fillStyle = '#64748B'; ctx.font = '500 12px system-ui,-apple-system,sans-serif'; ctx.fillText(String(p.ano).slice(-2), cx, PB + 20);
       if (p.ano === stats.melhor.ano || p.ano === stats.pior.ano || p.ano === stats.ultimo.ano) {
         ctx.fillStyle = fill; ctx.font = '700 12.5px system-ui,-apple-system,sans-serif';
         ctx.fillText(fmtPct(p.val), cx, p.val >= 0 ? yTop - 8 : yTop + bh + 15);
       }
     });
 
-    // Linha tracejada da média
     ctx.save(); ctx.setLineDash([7, 5]); ctx.strokeStyle = '#1D4ED8'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(PL, yMed); ctx.lineTo(PR, yMed); ctx.stroke(); ctx.restore();
 
-    // Rodapé
-    ctx.textAlign = 'left';
-    ctx.beginPath(); ctx.moveTo(40, 712); ctx.lineTo(1160, 712); ctx.strokeStyle = '#E2E8F0'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = '#64748B'; ctx.font = '500 12.5px system-ui,-apple-system,sans-serif';
-    ctx.fillText(fonte, 40, 736);
-    ctx.textAlign = 'right';
-    ctx.fillText(`Anos: ${pts[0].ano}–${pts[pts.length - 1].ano} · Passado não garante resultado futuro.`, 1160, 736);
+    ctx.textAlign = 'left'; ctx.beginPath(); ctx.moveTo(40, 712); ctx.lineTo(1160, 712); ctx.strokeStyle = '#E2E8F0'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#64748B'; ctx.font = '500 12.5px system-ui,-apple-system,sans-serif'; ctx.fillText(fonte, 40, 736);
+    ctx.textAlign = 'right'; ctx.fillText(`Anos: ${pts[0].ano}–${pts[pts.length - 1].ano} · Passado não garante resultado futuro.`, 1160, 736);
     return cv.toDataURL('image/png');
   }
 
   function desenharCardMedoGanancia(snt) {
-    const cv = d.createElement('canvas');
-    cv.width = 1200; cv.height = 760;
+    const cv = d.createElement('canvas'); cv.width = 1200; cv.height = 760;
     const ctx = cv.getContext('2d');
     const grd = ctx.createRadialGradient(600, 0, 80, 600, 380, 900);
     grd.addColorStop(0, '#161F32'); grd.addColorStop(1, '#090D16');
     ctx.fillStyle = grd; ctx.fillRect(0, 0, 1200, 760);
 
     const hoje = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date());
-    ctx.fillStyle = '#F8FAFC'; ctx.font = '800 30px system-ui,-apple-system,sans-serif';
-    ctx.fillText('🌡️ Medo & Ganância · Termômetro Diário', 44, 68);
-    ctx.fillStyle = '#94A3B8'; ctx.font = '500 15px system-ui,-apple-system,sans-serif';
-    ctx.fillText(`Humor dos mercados de 0 (Medo Extremo) a 100 (Ganância Extrema) · ${hoje}`, 44, 98);
-    ctx.textAlign = 'right'; ctx.fillStyle = '#FDE68A'; ctx.font = '700 13px system-ui,-apple-system,sans-serif';
-    ctx.fillText('DIÁRIO DE TRADER · PULSO', 1156, 66); ctx.textAlign = 'left';
+    ctx.fillStyle = '#F8FAFC'; ctx.font = '800 30px system-ui,-apple-system,sans-serif'; ctx.fillText('🌡️ Medo & Ganância · Termômetro Diário', 44, 68);
+    ctx.fillStyle = '#94A3B8'; ctx.font = '500 15px system-ui,-apple-system,sans-serif'; ctx.fillText(`Humor dos mercados de 0 (Medo Extremo) a 100 (Ganância Extrema) · ${hoje}`, 44, 98);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#FDE68A'; ctx.font = '700 13px system-ui,-apple-system,sans-serif'; ctx.fillText('DIÁRIO DE TRADER · PULSO', 1156, 66); ctx.textAlign = 'left';
 
-    const blocos = [
-      { titulo: '🇧🇷 Bolsa Brasil (B3)', d: snt?.b3 },
-      { titulo: '🇺🇸 Bolsa EUA (CNN)', d: snt?.eua },
-      { titulo: '₿ Cripto (Global)', d: snt?.cripto },
-    ];
+    const blocos = [{ titulo: '🇧🇷 Bolsa Brasil (B3)', d: snt?.b3 }, { titulo: '🇺🇸 Bolsa EUA (CNN)', d: snt?.eua }, { titulo: '₿ Cripto (Global)', d: snt?.cripto }];
     const segs = [[0, 0.25, '#DC2626'], [0.25, 0.45, '#F59E0B'], [0.45, 0.55, '#EAB308'], [0.55, 0.75, '#22C55E'], [0.75, 1, '#15803D']];
 
     blocos.forEach((b, i) => {
       const cx0 = 44 + i * 378, cy0 = 134, cw = 356, ch = 436;
       roundRect(ctx, cx0, cy0, cw, ch, 20);
-      ctx.fillStyle = 'rgba(22,30,46,.92)'; ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.11)'; ctx.lineWidth = 1.5; ctx.stroke();
-
-      ctx.textAlign = 'center'; ctx.fillStyle = '#E2E8F0'; ctx.font = '700 18px system-ui,-apple-system,sans-serif';
-      ctx.fillText(b.titulo, cx0 + cw / 2, cy0 + 42);
-
+      ctx.fillStyle = 'rgba(22,30,46,.92)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.11)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.textAlign = 'center'; ctx.fillStyle = '#E2E8F0'; ctx.font = '700 18px system-ui,-apple-system,sans-serif'; ctx.fillText(b.titulo, cx0 + cw / 2, cy0 + 42);
       const gx = cx0 + cw / 2, gy = cy0 + 216, gr = 104;
-      segs.forEach(([a, z, cor]) => {
-        ctx.beginPath(); ctx.arc(gx, gy, gr, Math.PI + a * Math.PI, Math.PI + z * Math.PI);
-        ctx.strokeStyle = cor; ctx.lineWidth = 20; ctx.lineCap = 'butt'; ctx.stroke();
-      });
-
+      segs.forEach(([a, z, cor]) => { ctx.beginPath(); ctx.arc(gx, gy, gr, Math.PI + a * Math.PI, Math.PI + z * Math.PI); ctx.strokeStyle = cor; ctx.lineWidth = 20; ctx.stroke(); });
       const v = b.d?.valor != null && Number.isFinite(Number(b.d.valor)) ? Math.max(0, Math.min(100, Number(b.d.valor))) : null;
       const ang = Math.PI + (v == null ? 0.5 : v / 100) * Math.PI;
       ctx.beginPath(); ctx.arc(gx + gr * Math.cos(ang), gy + gr * Math.sin(ang), 12, 0, Math.PI * 2);
       ctx.fillStyle = '#0F172A'; ctx.fill(); ctx.strokeStyle = corSent(v); ctx.lineWidth = 5; ctx.stroke();
-
-      ctx.fillStyle = '#F8FAFC'; ctx.font = '800 52px system-ui,-apple-system,sans-serif';
-      ctx.fillText(v == null ? '—' : String(Math.round(v)), gx, gy - 14);
-      ctx.fillStyle = corSent(v); ctx.font = '800 20px system-ui,-apple-system,sans-serif';
-      ctx.fillText(b.d?.rotulo || rotSent(v), gx, cy0 + 280);
-
-      ctx.beginPath(); ctx.moveTo(cx0 + 24, cy0 + 312); ctx.lineTo(cx0 + cw - 24, cy0 + 312);
-      ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 1; ctx.stroke();
-
+      ctx.fillStyle = '#F8FAFC'; ctx.font = '800 52px system-ui,-apple-system,sans-serif'; ctx.fillText(v == null ? '—' : String(Math.round(v)), gx, gy - 14);
+      ctx.fillStyle = corSent(v); ctx.font = '800 20px system-ui,-apple-system,sans-serif'; ctx.fillText(b.d?.rotulo || rotSent(v), gx, cy0 + 280);
+      ctx.beginPath(); ctx.moveTo(cx0 + 24, cy0 + 312); ctx.lineTo(cx0 + cw - 24, cy0 + 312); ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 1; ctx.stroke();
       [['ONTEM', b.d?.ontem], ['1 SEM', b.d?.semana], ['1 MÊS', b.d?.mes]].forEach(([lbl, val], j) => {
         const mx = cx0 + 62 + j * 116;
         ctx.fillStyle = '#94A3B8'; ctx.font = '700 11px system-ui,-apple-system,sans-serif'; ctx.fillText(lbl, mx, cy0 + 344);
@@ -202,55 +198,191 @@
       : media <= 55 ? 'Sentimento neutro — foco total em preço, fluxo e plano operacional.'
       : media <= 75 ? 'Ganância construtiva — tendência favorável, evite perseguir rompimentos esticados.'
       : 'Euforia (ganância extrema) — proteja lucros e não aumente posição no topo.';
-
-    roundRect(ctx, 44, 598, 1112, 86, 14);
-    ctx.fillStyle = 'rgba(245,158,11,.1)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(245,158,11,.36)'; ctx.lineWidth = 1.2; ctx.stroke();
+    roundRect(ctx, 44, 598, 1112, 86, 14); ctx.fillStyle = 'rgba(245,158,11,.1)'; ctx.fill(); ctx.strokeStyle = 'rgba(245,158,11,.36)'; ctx.lineWidth = 1.2; ctx.stroke();
     ctx.textAlign = 'left'; ctx.fillStyle = '#FEF3C7'; ctx.font = '700 16px system-ui,-apple-system,sans-serif';
     ctx.fillText(`Leitura do dia${media != null ? ` (média ${media}/100 · ${rotSent(media)})` : ''}: ${leitura}`, 66, 648);
-
-    ctx.fillStyle = '#64748B'; ctx.font = '500 12.5px system-ui,-apple-system,sans-serif';
-    ctx.fillText('Fontes: B3 (índice próprio Diário de Trader) · EUA (CNN Fear & Greed) · Cripto (Alternative.me)', 44, 728);
-    ctx.textAlign = 'right'; ctx.fillText('Uso informativo · Não constitui recomendação', 1156, 728);
+    ctx.fillStyle = '#64748B'; ctx.font = '500 12.5px system-ui,-apple-system,sans-serif'; ctx.fillText('Fontes: B3 (índice próprio Diário de Trader) · EUA (CNN Fear & Greed) · Cripto (Alternative.me)', 44, 728);
     return cv.toDataURL('image/png');
   }
 
+  function desenharCalendarioJornal(agenda) {
+    const cv = d.createElement('canvas'); cv.width = 1200; cv.height = 860;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#FAF8F4'; ctx.fillRect(0, 0, 1200, 860);
+
+    const evs = (Array.isArray(agenda?.eventos) ? agenda.eventos : [])
+      .filter((e) => e && e.em && PAIS_ROT[String(e.p || '').toUpperCase()])
+      .map((e) => {
+        const dt = new Date(e.em);
+        const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(dt);
+        const hora = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false }).format(dt);
+        return { dia, hora, pais: PAIS_ROT[String(e.p).toUpperCase()], titulo: String(e.t || e.orig || '').replace(/^United States-|^Brazil-/i, '').trim().slice(0, 34), imp: Number(e.imp || 0), val: e.proj != null && e.proj !== '' ? String(e.proj) : (e.ant != null && e.ant !== '' ? String(e.ant) : '—') };
+      })
+      .sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora));
+
+    const porDia = new Map();
+    for (const e of evs) {
+      const dow = new Date(`${e.dia}T12:00:00Z`).getUTCDay();
+      if (dow === 0 || dow === 6) continue;
+      if (!porDia.has(e.dia)) porDia.set(e.dia, []);
+      porDia.get(e.dia).push(e);
+    }
+    const dias = [...porDia.keys()].sort().slice(0, 5);
+    const cols = dias.map((iso) => {
+      const dt = new Date(`${iso}T12:00:00Z`), lst = porDia.get(iso) || [];
+      const hi = lst.filter((x) => x.imp >= 1), lo = lst.filter((x) => x.imp < 1);
+      return {
+        nome: DIAS_SEM[dt.getUTCDay()], num: dt.getUTCDate(), mes: MESES_CURTO[dt.getUTCMonth()], ano: dt.getUTCFullYear(),
+        sq: lst.some((x) => /fomc|fed\b.*(rate|juros|decis)/i.test(x.titulo)) && lst.some((x) => /copom|selic/i.test(x.titulo)),
+        itens: [...hi, ...lo].slice(0, 8).sort((a, b) => a.hora.localeCompare(b.hora)),
+      };
+    });
+
+    const faixa = cols.length ? `${String(cols[0].num).padStart(2, '0')}–${String(cols[cols.length - 1].num).padStart(2, '0')} ${cols[cols.length - 1].mes} ${cols[cols.length - 1].ano}` : 'SEMANA ATUAL';
+    ctx.fillStyle = '#78716C'; ctx.font = '700 12px system-ui,sans-serif'; ctx.fillText(`AGENDA DA SEMANA · ${faixa}`, 40, 44);
+    ctx.fillStyle = '#14171F'; ctx.font = '700 40px Georgia,serif'; ctx.fillText('Calendário macro', 40, 90);
+    ctx.beginPath(); ctx.arc(1048, 82, 4.5, 0, Math.PI * 2); ctx.fillStyle = '#DC2626'; ctx.fill();
+    ctx.fillStyle = '#57534E'; ctx.font = '600 13px system-ui,sans-serif'; ctx.fillText('alta relevância', 1060, 86);
+    ctx.beginPath(); ctx.moveTo(40, 106); ctx.lineTo(1160, 106); ctx.strokeStyle = '#14171F'; ctx.lineWidth = 2; ctx.stroke();
+
+    const colW = 1120 / Math.max(1, cols.length);
+    cols.forEach((c, ci) => {
+      const x0 = 40 + ci * colW;
+      if (c.sq) { roundRect(ctx, x0 + 2, 118, colW - 4, 636, 10); ctx.fillStyle = '#F5EBE6'; ctx.fill(); }
+      if (ci > 0) { ctx.beginPath(); ctx.moveTo(x0, 118); ctx.lineTo(x0, 754); ctx.strokeStyle = '#E7E5E4'; ctx.lineWidth = 1; ctx.stroke(); }
+      ctx.fillStyle = '#1C1917'; ctx.font = '800 17px system-ui,sans-serif'; ctx.fillText(c.nome, x0 + 14, 144);
+      ctx.fillStyle = '#78716C'; ctx.font = '600 14px system-ui,sans-serif'; ctx.fillText(String(c.num), x0 + 14 + ctx.measureText(c.nome).width + 10, 144);
+      ctx.beginPath(); ctx.moveTo(x0 + 14, 154); ctx.lineTo(x0 + colW - 14, 154); ctx.strokeStyle = '#D6D3D1'; ctx.stroke();
+      let y = 176;
+      if (c.sq) {
+        roundRect(ctx, x0 + 14, y - 14, 96, 20, 4); ctx.fillStyle = '#C2410C'; ctx.fill();
+        ctx.fillStyle = '#FFFFFF'; ctx.font = '800 10px system-ui,sans-serif'; ctx.fillText('SUPER QUARTA', x0 + 22, y);
+        y += 22;
+      }
+      c.itens.forEach((ev) => {
+        if (y > 730) return;
+        let tx = x0 + 14;
+        if (ev.imp >= 1) { ctx.beginPath(); ctx.arc(tx + 4, y - 4, 3.5, 0, Math.PI * 2); ctx.fillStyle = '#DC2626'; ctx.fill(); tx += 12; }
+        ctx.fillStyle = '#78716C'; ctx.font = '700 11.5px system-ui,sans-serif'; ctx.fillText(`${ev.hora} ${ev.pais}`, tx, y);
+        ctx.textAlign = 'right'; ctx.fillStyle = ev.imp >= 1 ? '#B91C1C' : '#57534E'; ctx.fillText(ev.val, x0 + colW - 14, y); ctx.textAlign = 'left';
+        ctx.fillStyle = ev.imp >= 1 ? '#0F172A' : '#292524'; ctx.font = `${ev.imp >= 1 ? '800' : '500'} 13px system-ui,sans-serif`;
+        ctx.fillText(ev.titulo, x0 + 14, y + 17);
+        y += 58;
+      });
+    });
+
+    roundRect(ctx, 40, 774, 910, 58, 10); ctx.fillStyle = '#161A23'; ctx.fill();
+    ctx.fillStyle = '#E2E8F0'; ctx.font = 'italic 700 17px Georgia,serif'; ctx.fillText('Agenda macro', 62, 809);
+    ctx.fillStyle = '#F59E0B'; ctx.font = '800 18px system-ui,sans-serif'; ctx.fillText(`${evs.length} indicadores monitorados (BR · EUA · Zona do Euro · China)`, 220, 809);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#14171F'; ctx.font = '800 15px system-ui,sans-serif'; ctx.fillText('Diário de Trader', 1160, 798);
+    ctx.fillStyle = '#57534E'; ctx.font = '500 13px system-ui,sans-serif'; ctx.fillText('consenso de mercado', 1160, 818);
+    return cv.toDataURL('image/png');
+  }
+
+  function desenharFocusBloomberg(seriesPorAno) {
+    const cv = d.createElement('canvas'); cv.width = 1200; cv.height = 740;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#070B12'; ctx.fillRect(0, 0, 1200, 740);
+    const anos = Object.keys(seriesPorAno).sort(), cores = ['#EF4444', '#F8FAFC', '#84CC16'];
+    const allPts = anos.flatMap((a) => seriesPorAno[a]);
+    const allDates = [...new Set(allPts.map((p) => p.d))].sort();
+    const vals = allPts.map((p) => p.v);
+    const yMin = Math.floor((Math.min(...vals) - 0.3) * 2) / 2, yMax = Math.ceil((Math.max(...vals) + 0.3) * 2) / 2;
+    const PL = 44, PR = 1084, PT = 96, PB = 638;
+    const xOf = (i) => PL + (i / Math.max(1, allDates.length - 1)) * (PR - PL);
+    const yOf = (v) => PT + ((yMax - v) / Math.max(0.5, yMax - yMin)) * (PB - PT);
+    const dateIdx = new Map(allDates.map((d0, i) => [d0, i]));
+
+    ctx.fillStyle = '#38BDF8'; ctx.font = '700 16px system-ui,sans-serif'; ctx.fillText('Brazil CPI IPCA Median Market Expectation YoY · Boletim Focus (BCB)', 40, 40);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#F59E0B'; ctx.font = '700 13px ui-monospace,monospace'; ctx.fillText('DIÁRIO DE TRADER TERMINAL', 1160, 40); ctx.textAlign = 'left';
+    ctx.fillStyle = '#94A3B8'; ctx.font = '500 13px ui-monospace,monospace'; ctx.fillText(`Últimos 6 meses · Mediana das expectativas anuais (% a.a.) · ${anos.join(' / ')}`, 40, 64);
+
+    ctx.save(); ctx.setLineDash([3, 4]); ctx.strokeStyle = 'rgba(148,163,184,.18)';
+    for (let v = yMin; v <= yMax + 0.01; v += 0.5) {
+      const y = yOf(v);
+      ctx.beginPath(); ctx.moveTo(PL, y); ctx.lineTo(PR, y); ctx.stroke();
+      ctx.fillStyle = '#94A3B8'; ctx.font = '500 13px ui-monospace,monospace'; ctx.fillText(v.toFixed(2), PR + 10, y + 4);
+    }
+    const seenM = new Set();
+    allDates.forEach((d0, i) => {
+      const ym = d0.slice(0, 7);
+      if (!seenM.has(ym)) {
+        seenM.add(ym); const x = xOf(i);
+        ctx.beginPath(); ctx.moveTo(x, PT); ctx.lineTo(x, PB); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.fillStyle = '#94A3B8'; ctx.fillText(MESES_CURTO[Number(d0.slice(5, 7)) - 1], x, PB + 24); ctx.textAlign = 'left';
+      }
+    });
+    ctx.restore();
+
+    anos.forEach((ano, idx) => {
+      const arr = seriesPorAno[ano] || []; if (!arr.length) return;
+      const cor = cores[idx % cores.length];
+      ctx.beginPath();
+      arr.forEach((p, i) => { const x = xOf(dateIdx.get(p.d)), y = yOf(p.v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+      ctx.strokeStyle = cor; ctx.lineWidth = 2.8; ctx.stroke();
+      const ult = arr[arr.length - 1], ly = yOf(ult.v), lx = xOf(dateIdx.get(ult.d));
+      ctx.fillStyle = cor; ctx.font = '800 18px system-ui,sans-serif'; ctx.fillText(ano, Math.max(PL + 30, lx - 70), ly - 10);
+      roundRect(ctx, PR + 6, ly - 11, 64, 22, 4); ctx.fillStyle = cor; ctx.fill();
+      ctx.textAlign = 'center'; ctx.fillStyle = idx === 1 ? '#0F172A' : '#FFFFFF'; ctx.font = '800 13px ui-monospace,monospace';
+      ctx.fillText(ult.v.toFixed(2), PR + 38, ly + 4); ctx.textAlign = 'left';
+    });
+
+    ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(248,250,252,.85)'; ctx.font = '800 19px system-ui,sans-serif';
+    ctx.fillText('BRAZIL MEDIAN INFLATION EXPECTATIONS', 580, PB - 34);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#64748B'; ctx.font = '500 12px ui-monospace,monospace';
+    ctx.fillText('Fonte: Banco Central do Brasil (API Olinda · ExpectativasMercadoAnuais / IPCA)', 40, 712);
+    return cv.toDataURL('image/png');
+  }
+
+  async function baixarOuCompartilhar(dataUrl, filename, titulo) {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    const file = new File([blob], filename, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: titulo }); return; } catch (_) { /* usuário cancelou ou fallback */ }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = d.createElement('a'); a.href = url; a.download = filename; d.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
   async function abrirCard(tipo, eventoId = 'atual') {
-    const pub = w.DiarioPublico;
-    if (!pub?.get) { alert('Fonte pública Cloudflare indisponível neste momento.'); return; }
     let dataUrl = '', caption = '', filename = 'pulso-card.png', tituloMod = 'Card do Pulso';
     try {
       if (tipo === 'medo') {
-        const snt = await pub.get('/v1/sentimento', { ttl: 15 * 6e4 });
+        const snt = await lerPublico('/v1/sentimento', 15 * 6e4);
         dataUrl = desenharCardMedoGanancia(snt);
-        tituloMod = 'Card Medo & Ganância Diário';
-        filename = 'medo-ganancia-pulso.png';
-        caption = [
-          '🌡️ <b>Medo &amp; Ganância · Pulso do Mercado</b>',
-          snt?.b3?.valor != null ? `🇧🇷 B3: <b>${Math.round(snt.b3.valor)}</b> (${snt.b3.rotulo || rotSent(snt.b3.valor)})` : '',
-          snt?.eua?.valor != null ? `🇺🇸 EUA: <b>${Math.round(snt.eua.valor)}</b> (${snt.eua.rotulo || rotSent(snt.eua.valor)})` : '',
-          snt?.cripto?.valor != null ? `₿ Cripto: <b>${Math.round(snt.cripto.valor)}</b> (${snt.cripto.rotulo || rotSent(snt.cripto.valor)})` : '',
-        ].filter(Boolean).join('\n');
+        tituloMod = 'Card Medo & Ganância Diário'; filename = 'medo-ganancia-pulso.png';
+        caption = ['🌡️ <b>Medo &amp; Ganância · Pulso do Mercado</b>', snt?.b3?.valor != null ? `🇧🇷 B3: <b>${Math.round(snt.b3.valor)}</b> (${snt.b3.rotulo || rotSent(snt.b3.valor)})` : '', snt?.eua?.valor != null ? `🇺🇸 EUA: <b>${Math.round(snt.eua.valor)}</b> (${snt.eua.rotulo || rotSent(snt.eua.valor)})` : '', snt?.cripto?.valor != null ? `₿ Cripto: <b>${Math.round(snt.cripto.valor)}</b> (${snt.cripto.rotulo || rotSent(snt.cripto.valor)})` : ''].filter(Boolean).join('\n');
+      } else if (tipo === 'calendario') {
+        const ag = await lerPublico('/v1/agenda?semana=1', 30 * 6e4);
+        dataUrl = desenharCalendarioJornal(ag);
+        tituloMod = 'Calendário Macro da Semana (Folha de Jornal)'; filename = 'calendario-macro-semana.png';
+        caption = '📰 <b>Calendário Macro da Semana</b>\nOs principais indicadores de Brasil, EUA, Zona do Euro e China em formato folha de jornal.\n<i>Diário de Trader</i>';
+      } else if (tipo === 'focus') {
+        const anoAtual = new Date().getUTCFullYear();
+        const desde = new Date(Date.now() - 190 * 86400e3).toISOString().slice(0, 10);
+        const series = {};
+        for (const a of [anoAtual, anoAtual + 1, anoAtual + 2]) {
+          const url = `https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$filter=Indicador%20eq%20'IPCA'%20and%20DataReferencia%20eq%20'${a}'%20and%20baseCalculo%20eq%200%20and%20Data%20ge%20'${desde}'&$orderby=Data%20asc&$top=200&$format=json`;
+          const r = await fetch(url); const j = await r.json();
+          series[String(a)] = (j?.value || []).filter((x) => x.Data && Number.isFinite(Number(x.Mediana))).map((x) => ({ d: x.Data, v: Number(x.Mediana) }));
+        }
+        dataUrl = desenharFocusBloomberg(series);
+        tituloMod = 'Boletim Focus · Expectativas IPCA'; filename = 'focus-ipca-bloomberg.png';
+        const ult = Object.keys(series).sort().map((a) => { const u = series[a]?.[series[a].length - 1]; return u ? `${a}: <b>${u.v.toFixed(2).replace('.', ',')}%</b>` : ''; }).filter(Boolean).join(' · ');
+        caption = `📈 <b>Boletim Focus · Expectativas IPCA</b>\n${ult}\n<i>Fonte: Banco Central do Brasil</i>`;
       } else {
         const mk = tipo === 'saz_us' ? 'US' : 'BR';
         const ev = EVENTOS.find((e) => e.id === eventoId) || EVENTOS[0];
         const mesNum = ev.mes || (new Date().getMonth() + 1);
-        const dados = await pub.get(`/v1/macro?modo=${mk === 'US' ? 'sazonal_us' : 'sazonal'}`, { ttl: 36e5 });
-        const matriz = Array.isArray(dados?.mes?.matriz) ? dados.mes.matriz : [];
-        const pts = matriz.map((r) => ({ ano: Number(r.ano), val: Number(r.m?.[mesNum - 1]) })).filter((p) => Number.isFinite(p.ano) && Number.isFinite(p.val));
-        const stats = statsSerie(pts);
+        const dados = await lerPublico(`/v1/macro?modo=${mk === 'US' ? 'sazonal_us' : 'sazonal'}`, 36e5);
+        const stats = statsSerie(extrairSerieMes(dados, mesNum, 30));
         if (!stats) { alert('Série sazonal indisponível agora. Tente novamente em instantes.'); return; }
         const nomeAtivo = mk === 'US' ? 'S&P 500' : 'Ibovespa';
         const titulo = ev.mes ? `${ev.label.replace(/^[^\wÀ-ÿ]+\s*/, '')} · ${nomeAtivo}` : `Retorno de ${MESES[mesNum - 1]}, ano a ano · ${nomeAtivo}`;
-        dataUrl = desenharCardSazonal({
-          mercado: mk,
-          titulo,
-          stats,
-          tag: ev.tag,
-          fonte: mk === 'US' ? 'Fonte: Yahoo Finance (S&P 500 · fechamento ajustado em USD).' : 'Fonte: B3 / Yahoo Finance (Ibovespa · fechamento ajustado em reais).',
-        });
-        tituloMod = titulo;
-        filename = `sazonalidade-${mk.toLowerCase()}-m${mesNum}.png`;
+        dataUrl = desenharCardSazonal({ mercado: mk, titulo, stats, tag: ev.tag, fonte: mk === 'US' ? 'Fonte: Yahoo Finance (S&P 500 · últimos 30 anos em USD).' : 'Fonte: B3 / Yahoo Finance (Ibovespa · fechamento ajustado em reais).' });
+        tituloMod = titulo; filename = `sazonalidade-${mk.toLowerCase()}-m${mesNum}.png`;
         caption = `${mk === 'US' ? '🇺🇸' : '🇧🇷'} <b>${titulo}</b>\nMédia: <b>${fmtPct(stats.media)}</b> · Mediana: <b>${fmtPct(stats.mediana)}</b> · Positivos: <b>${stats.pctPos.toFixed(1).replace('.', ',')}%</b> (${stats.pos} altas / ${stats.neg} quedas)\nMelhor: <b>${stats.melhor.ano} (${fmtPct(stats.melhor.val)})</b> · Pior: <b>${stats.pior.ano} (${fmtPct(stats.pior.val)})</b>`;
       }
       mostrarModal({ dataUrl, caption, filename, tituloMod, tipo, eventoId });
@@ -263,18 +395,18 @@
     d.getElementById('dt1361-modal')?.remove();
     const wrap = d.createElement('div');
     wrap.id = 'dt1361-modal';
-    wrap.style.cssText = 'position:fixed;inset:0;z-index:9600;background:rgba(4,7,13,.82);backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px';
-    const selHtml = tipo !== 'medo'
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:9600;background:rgba(4,7,13,.84);backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px';
+    const selHtml = (tipo === 'saz_br' || tipo === 'saz_us')
       ? `<select id="dt1361-ev" style="padding:7px 10px;border-radius:10px;background:#0F172A;color:#F8FAFC;border:1px solid rgba(255,255,255,.16);font-size:12.5px">${EVENTOS.map((e) => `<option value="${e.id}"${e.id === eventoId ? ' selected' : ''}>${e.label}</option>`).join('')}</select>`
       : '';
-    wrap.innerHTML = `<div style="width:min(760px,100%);max-height:92vh;overflow:auto;background:linear-gradient(180deg,#161E2E,#0C111C);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px;color:#F8FAFC;box-shadow:0 24px 60px rgba(0,0,0,.6)">
+    wrap.innerHTML = `<div style="width:min(780px,100%);max-height:92vh;overflow:auto;background:linear-gradient(180deg,#161E2E,#0C111C);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px;color:#F8FAFC;box-shadow:0 24px 60px rgba(0,0,0,.6)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
         <b style="font-size:15px">${tituloMod}</b>
         <div style="display:flex;gap:8px;align-items:center">${selHtml}<button type="button" id="dt1361-x" class="btn s" style="min-height:34px;padding:4px 10px">✕</button></div>
       </div>
       <img src="${dataUrl}" alt="${tituloMod}" style="width:100%;height:auto;border-radius:12px;border:1px solid rgba(255,255,255,.1);display:block"/>
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
-        <a href="${dataUrl}" download="${filename}" class="btn s" style="text-decoration:none">⬇ Baixar PNG</a>
+        <button type="button" id="dt1361-dl" class="btn s">⬇ Salvar / Compartilhar PNG</button>
         <button type="button" id="dt1361-tg" class="btn" style="background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:#FDE68A">✈ Enviar p/ Telegram</button>
         <span id="dt1361-st" style="font-size:12px;color:#94A3B8"></span>
       </div>
@@ -282,30 +414,39 @@
     d.body.appendChild(wrap);
     wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.id === 'dt1361-x') wrap.remove(); });
     wrap.querySelector('#dt1361-ev')?.addEventListener('change', (e) => { wrap.remove(); void abrirCard(tipo, e.target.value); });
+    wrap.querySelector('#dt1361-dl')?.addEventListener('click', () => { void baixarOuCompartilhar(dataUrl, filename, tituloMod); });
     wrap.querySelector('#dt1361-tg')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget, st = wrap.querySelector('#dt1361-st');
-      if (!w.DiarioTelegram?.enviar) { st.textContent = 'Configure o Telegram em Conta → Alertas.'; return; }
-      btn.disabled = true; st.textContent = 'Enviando card PNG…';
+      if (!w.DiarioTelegram?.enviar) { st.style.color = '#F87171'; st.textContent = 'Entre na conta e conecte o Telegram em Conta → Alertas.'; return; }
+      btn.disabled = true; st.style.color = '#94A3B8'; st.textContent = 'Enviando card PNG…';
       try {
         await w.DiarioTelegram.enviar({ tipo: 'pulso_card', fotoBase64: dataUrl, caption, somenteFoto: true });
         st.style.color = '#34D399'; st.textContent = '✓ Card enviado no Telegram!';
       } catch (err) {
-        st.style.color = '#F87171'; st.textContent = err?.message || 'Erro ao enviar.';
+        st.style.color = '#F87171'; st.textContent = err?.message || 'Erro ao enviar (confira o bot em Conta → Alertas).';
       } finally { btn.disabled = false; }
     });
   }
 
   function montarBarra() {
     const app = d.querySelector('#app:not(.v503-fantasma)');
-    const alvo = app?.querySelector('.sw9hd, #sntbox');
-    if (!alvo || app.querySelector('#dt1361-pulso-bar')) return;
+    if (!app || app.querySelector('#dt1361-pulso-bar')) return;
+    const alvoPulso = app.querySelector('.sw9hd, #sntbox');
+    const alvoAgenda = app.querySelector('#dt970-ag-bar, #agbox');
+    const alvo = alvoPulso || alvoAgenda;
+    if (!alvo) return;
     const bar = d.createElement('div');
     bar.id = 'dt1361-pulso-bar';
     bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px;padding:8px 10px;border-radius:14px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);align-items:center';
-    bar.innerHTML = `<span style="font-size:11.5px;font-weight:700;color:#FDE68A;margin-right:4px">✈ Cards p/ Telegram:</span>
-      <button type="button" class="btn s" data-p1361="saz_br" style="min-height:32px;padding:4px 10px;font-size:12px">📊 Sazonalidade BR</button>
-      <button type="button" class="btn s" data-p1361="saz_us" style="min-height:32px;padding:4px 10px;font-size:12px">🇺🇸 Sazonalidade EUA</button>
-      <button type="button" class="btn s" data-p1361="medo" style="min-height:32px;padding:4px 10px;font-size:12px">🌡️ Medo &amp; Ganância</button>`;
+    bar.innerHTML = alvoPulso
+      ? `<span style="font-size:11.5px;font-weight:700;color:#FDE68A;margin-right:4px">✈ Cards p/ Telegram:</span>
+        <button type="button" class="btn s" data-p1361="saz_br" style="min-height:32px;padding:4px 10px;font-size:12px">📊 Sazonal BR</button>
+        <button type="button" class="btn s" data-p1361="saz_us" style="min-height:32px;padding:4px 10px;font-size:12px">🇺🇸 Sazonal EUA</button>
+        <button type="button" class="btn s" data-p1361="medo" style="min-height:32px;padding:4px 10px;font-size:12px">🌡️ Medo &amp; Ganância</button>
+        <button type="button" class="btn s" data-p1361="focus" style="min-height:32px;padding:4px 10px;font-size:12px">📈 Focus IPCA</button>
+        <button type="button" class="btn s" data-p1361="calendario" style="min-height:32px;padding:4px 10px;font-size:12px">📰 Calendário Jornal</button>`
+      : `<span style="font-size:11.5px;font-weight:700;color:#FDE68A;margin-right:4px">✈ Card da Semana:</span>
+        <button type="button" class="btn s" data-p1361="calendario" style="min-height:32px;padding:4px 10px;font-size:12px">📰 Gerar Folha de Jornal (PNG / Telegram)</button>`;
     alvo.insertAdjacentElement('afterend', bar);
   }
 
@@ -317,5 +458,5 @@
   d.addEventListener('diario:render', () => requestAnimationFrame(montarBarra));
   if (d.readyState !== 'loading') requestAnimationFrame(montarBarra);
 
-  w.DiarioPulsoCards = Object.freeze({ abrirCard, desenharCardSazonal, desenharCardMedoGanancia, EVENTOS });
+  w.DiarioPulsoCards = Object.freeze({ abrirCard, desenharCardSazonal, desenharCardMedoGanancia, desenharCalendarioJornal, desenharFocusBloomberg, EVENTOS });
 })(window, document);

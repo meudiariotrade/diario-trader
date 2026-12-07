@@ -1,21 +1,31 @@
-name: Cards Pulso no Telegram (Medo & Ganância + Sazonalidade)
+name: Cards Editoriais no Telegram (Pulso, Calendário Jornal, EUA×BR e Focus)
 
 on:
   schedule:
-    # 08h20 Brasília (11h20 UTC) de segunda a sexta — Card Medo & Ganância Diário
+    # 19h00 Brasília domingo (22h00 UTC) — Calendário Macro da Semana (Folha de Jornal)
+    - cron: '0 22 * * 0'
+    # 07h15 Brasília segunda (10h15 UTC) — Infográfico Semana Decisiva (EUA × Brasil)
+    - cron: '15 10 * * 1'
+    # 08h20 Brasília seg–sex (11h20 UTC) — Medo & Ganância Diário (B3 · EUA · Cripto)
     - cron: '20 11 * * 1-5'
-    # 12h30 Brasília (15h30 UTC) toda quarta-feira — Radar de Sazonalidade BR & EUA / Evento Famoso
+    # 09h00 Brasília segunda (12h00 UTC) — Expectativas IPCA (Boletim Focus · estilo Bloomberg)
+    - cron: '0 12 * * 1'
+    # 12h30 Brasília quarta (15h30 UTC) + dias 1 e 15 às 08h45 BRT — Sazonalidade BR & EUA / Evento Famoso
     - cron: '30 15 * * 3'
-    # 08h45 Brasília (11h45 UTC) dias 1 e 15 de cada mês — Abertura do Mês / Eventos Famosos (ex.: Rally de Fim de Ano)
     - cron: '45 11 1,15 * *'
+    # 18h30 Brasília sexta (21h30 UTC) — Fechamento Semanal EUA × Brasil
+    - cron: '30 21 * * 5'
   workflow_dispatch:
     inputs:
       modo:
         description: 'Card visual PNG para enviar ao Telegram'
         required: true
-        default: 'medo_ganancia'
+        default: 'calendario_semana'
         type: choice
         options:
+          - calendario_semana
+          - resumo_eua_br
+          - focus_ipca
           - medo_ganancia
           - sazonal_br
           - sazonal_us
@@ -61,6 +71,15 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "modo=${{ inputs.modo }}" >> "$GITHUB_OUTPUT"
             echo "evento=${{ inputs.evento }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 22 * * 0" ]; then
+            echo "modo=calendario_semana" >> "$GITHUB_OUTPUT"
+            echo "evento=" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "15 10 * * 1" ] || [ "${{ github.event.schedule }}" = "30 21 * * 5" ]; then
+            echo "modo=resumo_eua_br" >> "$GITHUB_OUTPUT"
+            echo "evento=" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 12 * * 1" ]; then
+            echo "modo=focus_ipca" >> "$GITHUB_OUTPUT"
+            echo "evento=" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "30 15 * * 3" ] || [ "${{ github.event.schedule }}" = "45 11 1,15 * *" ]; then
             echo "modo=evento_famoso" >> "$GITHUB_OUTPUT"
             echo "evento=" >> "$GITHUB_OUTPUT"
