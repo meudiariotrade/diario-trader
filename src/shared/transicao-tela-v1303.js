@@ -120,25 +120,27 @@ function contar(el, dur = 560) {
 
 function entrar(app, dir = 0) {
   cancelarAtivas();
-  const dx = dir === 0 ? 0 : dir * 10;
+  // v1373: apenas opacity no #app (sem translate3d no contêiner inteiro para evitar promoção de camada GPU gigante no PC)
   rodarAnim(app, [
-    { opacity: 0.01, transform: `translate3d(${dx}px, 4px, 0)` },
-    { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-  ], { duration: 210, easing: EASE });
+    { opacity: 0.35 },
+    { opacity: 1 },
+  ], { duration: 140, easing: EASE });
 
-  const cards = [...app.querySelectorAll(CARDS)].filter((c) => !c.parentElement?.closest(CARDS)).slice(0, MAX_CARDS);
+  // Telas pesadas com iframe (ex.: TradingView no Técnico) ou tabelas grandes: entrada limpa sem cascata nem contagem rAF
+  if (app.querySelector('iframe') || app.querySelectorAll('tr').length > 25) return;
+
+  const cards = [...app.querySelectorAll(CARDS)].filter((c) => !c.parentElement?.closest(CARDS)).slice(0, 6);
   cards.forEach((c, i) => {
     rodarAnim(c, [
-      { opacity: 0, transform: 'translateY(8px)' },
+      { opacity: 0, transform: 'translateY(6px)' },
       { opacity: 1, transform: 'none' },
-    ], { duration: 260, delay: i * 32, easing: EASE, fill: 'backwards' });
+    ], { duration: 180, delay: i * 24, easing: EASE, fill: 'backwards' });
   });
-  [...app.querySelectorAll(NUMEROS)].slice(0, MAX_NUMEROS).forEach((el) => contar(el));
-  [...app.querySelectorAll(BARRAS)].slice(0, MAX_BARRAS).forEach((b, i) => {
+  [...app.querySelectorAll(BARRAS)].slice(0, 12).forEach((b, i) => {
     rodarAnim(b, [
       { transform: 'scaleX(0)', transformOrigin: 'left center' },
       { transform: 'scaleX(1)', transformOrigin: 'left center' },
-    ], { duration: 420, delay: 90 + i * 18, easing: EASE, fill: 'backwards' });
+    ], { duration: 280, delay: 40 + i * 14, easing: EASE, fill: 'backwards' });
   });
 }
 

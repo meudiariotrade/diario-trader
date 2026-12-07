@@ -18445,11 +18445,16 @@ html.au-aberto,html.au-aberto body{overflow:hidden}
           window.TraderUI.onRender("terminal-commands-v326", () => {
             (r && j !== o() && Y(), g());
           }),
-        new MutationObserver(() => {
-          s.querySelector(".trbar") &&
-            !s.querySelector("[data-tc326-menu]") &&
-            g();
-        }).observe(s.body, { childList: !0, subtree: !0 }));
+        (() => {
+          let _tcRaf = 0;
+          new MutationObserver(() => {
+            if (_tcRaf) return;
+            _tcRaf = requestAnimationFrame(() => {
+              _tcRaf = 0;
+              s.querySelector(".trbar") && !s.querySelector("[data-tc326-menu]") && g();
+            });
+          }).observe(s.getElementById("app") || s.body, { childList: !0, subtree: !0 });
+        })());
       const a = i("style");
       ((a.textContent = `
 .tc326-ready [data-consulta325],.tc326-ready [data-auto322-open],.tc326-ready [data-ws321-open]{display:none!important}
@@ -21566,7 +21571,13 @@ html.au-aberto,html.au-aberto body{overflow:hidden}
 .tv345-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}.tv345-tools label{font-size:11px;color:#d4b57d}.tv345-tools select{background:#232528;border:1px solid #5a5e67;border-radius:6px;color:#f5f4f3;padding:8px 8px;margin-left:4px;font:inherit}.tv345-tools button{font-size:11px;padding:8px 8px}.tv345-alert{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:8px 8px;margin-bottom:8px;background:#3d3017;border:1px solid var(--ds-line-2);border-radius:6px;font-size:11px}.tv345-alert strong{color:#dfc79a}.tv345-alert span{flex:1;min-width:120px}.tv345-alert button{padding:1px 8px}.tv343-bottom button{min-height:30px}.tv343-bottom a{font-size:11px;background:#1f2124;color:#d4b57d;border-color:#474b52}.tv343-bottom a:focus-visible{outline:2px solid #d0b073}
 `),
         l.head.appendChild(V),
-        new MutationObserver(C).observe(l.body, { childList: !0, subtree: !0 }),
+        (() => {
+          let _cRaf = 0;
+          new MutationObserver(() => {
+            if (_cRaf) return;
+            _cRaf = requestAnimationFrame(() => { _cRaf = 0; C(); });
+          }).observe(l.getElementById("app") || l.body, { childList: !0, subtree: !0 });
+        })(),
         C());
       let _ = "";
       setInterval(() => {

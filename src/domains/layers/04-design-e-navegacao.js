@@ -651,11 +651,16 @@ try {
         for (const [o, n] of G)
           o.test(a.nodeValue) && (a.nodeValue = a.nodeValue.replace(o, n));
     }
+    let _qRaf = 0;
     new MutationObserver(() => {
-      try {
-        Q();
-      } catch {}
-    }).observe(x.documentElement, { childList: !0, subtree: !0 });
+      if (_qRaf || !x.getElementById("trvb")) return;
+      _qRaf = requestAnimationFrame(() => {
+        _qRaf = 0;
+        try {
+          Q();
+        } catch {}
+      });
+    }).observe(x.getElementById("app") || x.body || x.documentElement, { childList: !0, subtree: !0 });
     function U() {
       const e = B().map(z);
       return {

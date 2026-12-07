@@ -1572,10 +1572,19 @@ try {
         ? d.addEventListener("DOMContentLoaded", O, { once: !0 })
         : O());
     const K = d.getElementById("app");
+    let _oRaf = 0, _oBusy = !1;
+    const oSched = () => {
+      if (_oRaf || _oBusy) return;
+      _oRaf = (i.requestAnimationFrame || ((fn) => setTimeout(fn, 16)))(() => {
+        _oRaf = 0;
+        _oBusy = !0;
+        try { O(); } finally { _oBusy = !1; }
+      });
+    };
     i.MutationObserver &&
       K &&
       new i.MutationObserver((e) => {
-        e.some((a) => a.addedNodes.length || a.removedNodes.length) && O();
+        !_oBusy && e.some((a) => a.addedNodes.length || a.removedNodes.length) && oSched();
       }).observe(K, { childList: !0, subtree: !0 });
   })(window);
 } catch (e) {
