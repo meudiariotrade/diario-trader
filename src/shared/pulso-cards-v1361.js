@@ -248,10 +248,13 @@
     const colW = 1120 / Math.max(1, cols.length);
     cols.forEach((c, ci) => {
       const x0 = 40 + ci * colW;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x0 + 2, 116, colW - 4, 642); ctx.clip();
       if (c.sq) { roundRect(ctx, x0 + 2, 118, colW - 4, 636, 10); ctx.fillStyle = '#F5EBE6'; ctx.fill(); }
       if (ci > 0) { ctx.beginPath(); ctx.moveTo(x0, 118); ctx.lineTo(x0, 754); ctx.strokeStyle = '#E7E5E4'; ctx.lineWidth = 1; ctx.stroke(); }
       ctx.fillStyle = '#1C1917'; ctx.font = '800 17px system-ui,sans-serif'; ctx.fillText(c.nome, x0 + 14, 144);
-      ctx.fillStyle = '#78716C'; ctx.font = '600 14px system-ui,sans-serif'; ctx.fillText(String(c.num), x0 + 14 + ctx.measureText(c.nome).width + 10, 144);
+      const nomeW = ctx.measureText(c.nome).width;
+      ctx.fillStyle = '#78716C'; ctx.font = '600 14px system-ui,sans-serif'; ctx.fillText(String(c.num), x0 + 22 + nomeW, 144);
       ctx.beginPath(); ctx.moveTo(x0 + 14, 154); ctx.lineTo(x0 + colW - 14, 154); ctx.strokeStyle = '#D6D3D1'; ctx.stroke();
       let y = 176;
       if (c.sq) {
@@ -265,10 +268,11 @@
         if (ev.imp >= 1) { ctx.beginPath(); ctx.arc(tx + 4, y - 4, 3.5, 0, Math.PI * 2); ctx.fillStyle = '#DC2626'; ctx.fill(); tx += 12; }
         ctx.fillStyle = '#78716C'; ctx.font = '700 11.5px system-ui,sans-serif'; ctx.fillText(`${ev.hora} ${ev.pais}`, tx, y);
         ctx.textAlign = 'right'; ctx.fillStyle = ev.imp >= 1 ? '#B91C1C' : '#57534E'; ctx.fillText(ev.val, x0 + colW - 14, y); ctx.textAlign = 'left';
-        ctx.fillStyle = ev.imp >= 1 ? '#0F172A' : '#292524'; ctx.font = `${ev.imp >= 1 ? '800' : '500'} 13px system-ui,sans-serif`;
-        ctx.fillText(ev.titulo, x0 + 14, y + 17);
+        ctx.fillStyle = ev.imp >= 1 ? '#0F172A' : '#292524'; ctx.font = `${ev.imp >= 1 ? '800' : '500'} 12.5px system-ui,sans-serif`;
+        ctx.fillText(ev.titulo.slice(0, 29), x0 + 14, y + 17);
         y += 58;
       });
+      ctx.restore();
     });
 
     roundRect(ctx, 40, 774, 910, 58, 10); ctx.fillStyle = '#161A23'; ctx.fill();
@@ -360,14 +364,9 @@
         tituloMod = 'Calendário Macro da Semana (Folha de Jornal)'; filename = 'calendario-macro-semana.png';
         caption = '📰 <b>Calendário Macro da Semana</b>\nOs principais indicadores de Brasil, EUA, Zona do Euro e China em formato folha de jornal.\n<i>Diário de Trader</i>';
       } else if (tipo === 'focus') {
-        const anoAtual = new Date().getUTCFullYear();
-        const desde = new Date(Date.now() - 190 * 86400e3).toISOString().slice(0, 10);
-        const series = {};
-        for (const a of [anoAtual, anoAtual + 1, anoAtual + 2]) {
-          const url = `https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$filter=Indicador%20eq%20'IPCA'%20and%20DataReferencia%20eq%20'${a}'%20and%20baseCalculo%20eq%200%20and%20Data%20ge%20'${desde}'&$orderby=Data%20asc&$top=200&$format=json`;
-          const r = await fetch(url); const j = await r.json();
-          series[String(a)] = (j?.value || []).filter((x) => x.Data && Number.isFinite(Number(x.Mediana))).map((x) => ({ d: x.Data, v: Number(x.Mediana) }));
-        }
+        const resp = await lerPublico('/v1/focus-ipca', 6 * 36e5);
+        const series = resp?.series || {};
+        if (!Object.keys(series).length) throw new Error('Série Focus indisponível agora.');
         dataUrl = desenharFocusBloomberg(series);
         tituloMod = 'Boletim Focus · Expectativas IPCA'; filename = 'focus-ipca-bloomberg.png';
         const ult = Object.keys(series).sort().map((a) => { const u = series[a]?.[series[a].length - 1]; return u ? `${a}: <b>${u.v.toFixed(2).replace('.', ',')}%</b>` : ''; }).filter(Boolean).join(' · ');
@@ -417,13 +416,25 @@
     wrap.querySelector('#dt1361-dl')?.addEventListener('click', () => { void baixarOuCompartilhar(dataUrl, filename, tituloMod); });
     wrap.querySelector('#dt1361-tg')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget, st = wrap.querySelector('#dt1361-st');
-      if (!w.DiarioTelegram?.enviar) { st.style.color = '#F87171'; st.textContent = 'Entre na conta e conecte o Telegram em Conta → Alertas.'; return; }
       btn.disabled = true; st.style.color = '#94A3B8'; st.textContent = 'Enviando card PNG…';
       try {
-        await w.DiarioTelegram.enviar({ tipo: 'pulso_card', fotoBase64: dataUrl, caption, somenteFoto: true });
+        const r = await fetch(`${WORKER_BASE}/v1/telegram/foto`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: `pulso-${tipo}-${Date.now()}`,
+            tipo: 'pulso_card',
+            somenteFoto: true,
+            forcar: true,
+            caption,
+            pngBase64: dataUrl,
+          }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || j?.ok === false) throw new Error(j?.erro || j?.error || `HTTP ${r.status}`);
         st.style.color = '#34D399'; st.textContent = '✓ Card enviado no Telegram!';
       } catch (err) {
-        st.style.color = '#F87171'; st.textContent = err?.message || 'Erro ao enviar (confira o bot em Conta → Alertas).';
+        st.style.color = '#F87171'; st.textContent = err?.message || 'Erro ao enviar no Telegram.';
       } finally { btn.disabled = false; }
     });
   }
