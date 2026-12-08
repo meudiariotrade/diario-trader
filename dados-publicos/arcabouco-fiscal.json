@@ -1,6 +1,6 @@
 {
   "versao": "v1387",
-  "gerado_em": "2026-12-08T01:15:34.697Z",
+  "gerado_em": "2026-12-08T01:53:33.324Z",
   "fonte": "Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE, Yahoo Finance (correlações diárias) e Ministério da Fazenda (07/12/2026)",
   "termometro_fiscal": {
     "score": 74,
@@ -192,25 +192,25 @@
     "explicacao_juros_divida": "Quando a taxa de juros real implícita sobre a dívida (r) supera o crescimento real do PIB (g), a razão DBGG/PIB cresce por inércia financeira mesmo com déficit primário zero — exigindo superávit primário estrutural ou queda sustentada do juro real para estabilizar a trajetória.",
     "leitura": "Juros nominais de 9,03% do PIB combinados a déficit primário exigem superávit primário estrutural ou queda do juro real (r < g) para estabilizar a DBGG/PIB.",
     "correlacoes": {
-      "nota_metodologica": "Correlação estatística ≠ causalidade: correlações móveis de retornos diários capturam sensibilidade conjunta a choques fiscais, monetários e externos, sem implicar relação causal automática.",
+      "nota_metodologica": "Correlação estatística ≠ causalidade: correlações móveis de retornos diários alinhados na mesma janela comum de pregões (USDBRL ∩ IBOV ∩ EWZ), capturando sensibilidade conjunta sem implicar relação causal automática.",
       "pares_observados": [
         {
           "par": "Dólar (USDBRL) × Ibovespa (^BVSP)",
-          "d30": 0.1,
-          "d60": -0.21,
-          "d90": -0.23,
-          "observacoes": 218,
-          "data_fim": "2026-12-07",
-          "fonte": "Yahoo Finance (retornos diários)"
+          "d30": -0.01,
+          "d60": -0.28,
+          "d90": -0.29,
+          "observacoes": 214,
+          "data_fim": "2026-12-04",
+          "fonte": "Yahoo Finance (retornos diários alinhados)"
         },
         {
           "par": "Dólar (USDBRL) × ETF Brasil (EWZ)",
-          "d30": 0,
-          "d60": -0.3,
+          "d30": -0.01,
+          "d60": -0.29,
           "d90": -0.33,
-          "observacoes": 222,
+          "observacoes": 214,
           "data_fim": "2026-12-04",
-          "fonte": "Yahoo Finance (retornos diários)"
+          "fonte": "Yahoo Finance (retornos diários alinhados)"
         }
       ],
       "regimes_fiscais_12m": {
@@ -257,10 +257,10 @@
     {
       "nome": "Otimista",
       "tipo": "SIMULAÇÃO",
-      "gatilho": "Aprovação PEC 2027 + consolidação fiscal (simulação própria, não é previsão oficial)",
-      "formula": "d_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajustes_t",
-      "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (9,03% / 83,70% = 10,79% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. No cenário Base (Focus), a coluna Ajustes mostra o resíduo patrimonial/cambial implícito para conciliar a equação com a mediana oficial do Focus.",
-      "premissas": "PIB +1,5% · i_DBGG 9,0%",
+      "gatilho": "Aprovação PEC 2027 + consolidação fiscal (simulação própria, Ajuste = 0)",
+      "formula": "d_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajuste_t",
+      "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (9,03% / 83,70% = 10,79% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. Coluna Ajuste: 0,00 p.p. no Otimista; resíduo patrimonial/cambial implícito no Base (Focus) para conciliar com a mediana oficial; e choque cambial/patrimonial explícito de +0,50 p.p./ano no Estressado.",
+      "premissas": "PIB +1,5% · i_DBGG 9,0→7,2%",
       "divida_2028": "86,7% PIB",
       "primario_2027": "+0,30%",
       "ipca_2027": "4,22%",
@@ -296,9 +296,9 @@
       "nome": "Base (Focus)",
       "tipo": "PROJEÇÃO FOCUS",
       "gatilho": "Consenso Boletim Focus BCB (ref. 2026-12-04)",
-      "formula": "d_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajustes_t",
-      "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (9,03% / 83,70% = 10,79% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. No cenário Base (Focus), a coluna Ajustes mostra o resíduo patrimonial/cambial implícito para conciliar a equação com a mediana oficial do Focus.",
-      "premissas": "PIB +0,7% · i_DBGG 10,2%",
+      "formula": "d_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajuste_t",
+      "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (9,03% / 83,70% = 10,79% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. Coluna Ajuste: 0,00 p.p. no Otimista; resíduo patrimonial/cambial implícito no Base (Focus) para conciliar com a mediana oficial; e choque cambial/patrimonial explícito de +0,50 p.p./ano no Estressado.",
+      "premissas": "PIB +0,7% · i_DBGG 10,2→8,7%",
       "divida_2028": "91,5% PIB",
       "primario_2027": "-0,40%",
       "ipca_2027": "5,32%",
@@ -333,10 +333,10 @@
     {
       "nome": "Estressado",
       "tipo": "SIMULAÇÃO",
-      "gatilho": "Sem ajuste / desancoragem das expectativas (simulação própria, não é previsão oficial)",
-      "formula": "d_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajustes_t",
-      "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (9,03% / 83,70% = 10,79% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. No cenário Base (Focus), a coluna Ajustes mostra o resíduo patrimonial/cambial implícito para conciliar a equação com a mediana oficial do Focus.",
-      "premissas": "PIB +0,4% · i_DBGG 12,0%",
+      "gatilho": "Sem ajuste / choque cambial +0,50 p.p./ano (simulação própria)",
+      "formula": "d_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajuste_t",
+      "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (9,03% / 83,70% = 10,79% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. Coluna Ajuste: 0,00 p.p. no Otimista; resíduo patrimonial/cambial implícito no Base (Focus) para conciliar com a mediana oficial; e choque cambial/patrimonial explícito de +0,50 p.p./ano no Estressado.",
+      "premissas": "PIB +0,4% · i_DBGG 12,0→10,9%",
       "divida_2028": "94,6% PIB",
       "primario_2027": "-1,00%",
       "ipca_2027": "6,52%",

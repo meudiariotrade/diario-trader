@@ -745,19 +745,19 @@
 
     const memHtml = cens.map((c) => {
       const mRows = (c.memoria_calculo || []).map((m) => `<tr>
-        <td style="padding:4px 6px;border-bottom:1px solid ${bd};font-weight:700">${m.ano}</td>
-        <td style="padding:4px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtN(m.divida_inicial)}</td>
-        <td style="padding:4px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtN(m.juros_nominais_taxa)} (${fmtN(m.juros_nominais_pib)} PIB)</td>
-        <td style="padding:4px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtN(m.pib_nominal)} (${fmtN(m.pib_real)} + ${fmtN(m.inflacao)})</td>
-        <td style="padding:4px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(m.primario_pib)}</td>
-        <td style="padding:4px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(m.ajustes_pib)}</td>
-        <td style="padding:4px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:800">${fmtN(m.divida_final)}</td>
+        <td style="padding:4px 4px;border-bottom:1px solid ${bd};font-weight:700">${m.ano}</td>
+        <td style="padding:4px 4px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtN(m.divida_inicial, '')}</td>
+        <td style="padding:4px 4px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtN(m.juros_nominais_taxa)}</td>
+        <td style="padding:4px 4px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtN(m.pib_nominal)}</td>
+        <td style="padding:4px 4px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(m.primario_pib, '')}</td>
+        <td style="padding:4px 4px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:700;color:${m.ajustes_pib ? '#B45309' : mut}">${fmtS(m.ajustes_pib, '')}</td>
+        <td style="padding:4px 4px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:800">${fmtN(m.divida_final)}</td>
       </tr>`).join('');
       return `<div style="margin-top:8px">
-        <div style="font-size:11.5px;font-weight:800;margin-bottom:3px">${escH(c.nome)} [${escH(c.tipo || 'SIMULAÇÃO')}] — <span style="font-weight:600;color:${mut}">${escH(c.gatilho || '')}</span></div>
-        <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px">
+        <div style="font-size:11px;font-weight:800;margin-bottom:3px">${escH(c.nome)} [${escH(c.tipo || 'SIMULAÇÃO')}] — <span style="font-weight:600;color:${mut}">${escH(c.gatilho || '')}</span></div>
+        <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:10.5px;white-space:nowrap">
           <thead><tr style="text-align:left;color:${mut};border-bottom:1px solid ${bd}">
-            <th style="padding:4px 6px">ANO</th><th style="padding:4px 6px">DÍV. INI</th><th style="padding:4px 6px">JUROS NOM.</th><th style="padding:4px 6px">PIB NOM. (g+π)</th><th style="padding:4px 6px">PRIMÁRIO</th><th style="padding:4px 6px">AJUSTES</th><th style="padding:4px 6px">DÍV. FINAL</th>
+            <th style="padding:4px 4px">ANO</th><th style="padding:4px 4px">INI</th><th style="padding:4px 4px">i_DBGG</th><th style="padding:4px 4px">PIB NOM</th><th style="padding:4px 4px">PRIM.</th><th style="padding:4px 4px">AJUSTE</th><th style="padding:4px 4px">FINAL</th>
           </tr></thead>
           <tbody>${mRows}</tbody>
         </table></div>

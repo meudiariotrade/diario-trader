@@ -971,8 +971,17 @@ async function coletarCorrelacoesMercado(bcb) {
     yahooSerieDiaria('^BVSP'),
     yahooSerieDiaria('EWZ'),
   ]);
-  const corrUsdIbov = correlacoesMoveis(usd, ibov, [30, 60, 90]);
-  const corrUsdEwz = correlacoesMoveis(usd, ewz, [30, 60, 90]);
+  /* Alinha as 3 séries exatamente na mesma interseção de pregões e mesma data final */
+  const setUsd = new Set(usd.map((x) => x.iso));
+  const setIbov = new Set(ibov.map((x) => x.iso));
+  const setEwz = new Set(ewz.map((x) => x.iso));
+  const comuns = new Set([...setUsd].filter((d) => setIbov.has(d) && setEwz.has(d)));
+  const usdAl = usd.filter((x) => comuns.has(x.iso));
+  const ibovAl = ibov.filter((x) => comuns.has(x.iso));
+  const ewzAl = ewz.filter((x) => comuns.has(x.iso));
+
+  const corrUsdIbov = correlacoesMoveis(usdAl, ibovAl, [30, 60, 90]);
+  const corrUsdEwz = correlacoesMoveis(usdAl, ewzAl, [30, 60, 90]);
 
   /* Comparação de retorno mensal em meses de deterioração vs. estabilidade/melhora da DBGG/PIB */
   const histDbgg = Array.isArray(bcb?.divida_bruta_pib?.historico) ? bcb.divida_bruta_pib.historico : [];
@@ -995,10 +1004,10 @@ async function coletarCorrelacoesMercado(bcb) {
   const media = (arr) => (arr.length ? +(arr.reduce((s, x) => s + x, 0) / arr.length).toFixed(2) : null);
 
   return {
-    nota_metodologica: 'Correlação estatística ≠ causalidade: correlações móveis de retornos diários capturam sensibilidade conjunta a choques fiscais, monetários e externos, sem implicar relação causal automática.',
+    nota_metodologica: 'Correlação estatística ≠ causalidade: correlações móveis de retornos diários alinhados na mesma janela comum de pregões (USDBRL ∩ IBOV ∩ EWZ), capturando sensibilidade conjunta sem implicar relação causal automática.',
     pares_observados: [
-      { par: 'Dólar (USDBRL) × Ibovespa (^BVSP)', ...corrUsdIbov, fonte: 'Yahoo Finance (retornos diários)' },
-      { par: 'Dólar (USDBRL) × ETF Brasil (EWZ)', ...corrUsdEwz, fonte: 'Yahoo Finance (retornos diários)' },
+      { par: 'Dólar (USDBRL) × Ibovespa (^BVSP)', ...corrUsdIbov, fonte: 'Yahoo Finance (retornos diários alinhados)' },
+      { par: 'Dólar (USDBRL) × ETF Brasil (EWZ)', ...corrUsdEwz, fonte: 'Yahoo Finance (retornos diários alinhados)' },
     ],
     regimes_fiscais_12m: {
       criterio: 'Meses com alta da DBGG/PIB ≥ +0,30 p.p. (deterioração) vs. demais meses (estabilidade/melhora), últimos 12m BCB SGS 13762.',
@@ -1119,7 +1128,6 @@ function montarCenariosFuturos(bcb, focus) {
   const selicAtual = bcb?.selic_meta?.valor ?? 13.75;
   const selic1 = focus?.selic?.[a1]?.mediana ?? selicAtual;
   const selic2 = focus?.selic?.[a2]?.mediana ?? Math.max(10.5, selic1 - 1.5);
-  const juroObs = bcb?.juro_real_expost?.valor ?? 8.7;
 
   /* Taxa nominal implícita observada sobre a DBGG (Juros Nominais 12m / DBGG) — evita superestimar juros aplicando Selic cheia sobre a dívida bruta! */
   const dbggObs = bcb?.divida_bruta_pib?.valor ?? 83.7;
@@ -1127,16 +1135,18 @@ function montarCenariosFuturos(bcb, focus) {
   const taxaImplDbggObs = +((jurosNomPib / dbggObs) * 100).toFixed(2); // ~10,79% a.a.
   const iBase1 = +(taxaImplDbggObs + (selic1 - selicAtual) * 0.75).toFixed(2);
   const iBase2 = +(taxaImplDbggObs + (selic2 - selicAtual) * 0.75).toFixed(2);
+  const iOtim1 = +(iBase1 - 1.2).toFixed(2), iOtim2 = +(iBase2 - 1.5).toFixed(2);
+  const iEstr1 = +(iBase1 + 1.8).toFixed(2), iEstr2 = +(iBase2 + 2.2).toFixed(2);
 
-  const formulaTxt = 'd_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajustes_t';
-  const notaJuros = `Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (${jurosNomPib.toFixed(2).replace('.', ',')}% / ${dbggObs.toFixed(2).replace('.', ',')}% = ${taxaImplDbggObs.toFixed(2).replace('.', ',')}% a.a.), inferior à Selic (${selicAtual.toFixed(2).replace('.', ',')}%) pois parte da dívida bruta tem contrapartida em reservas e caixa. No cenário Base (Focus), a coluna Ajustes mostra o resíduo patrimonial/cambial implícito para conciliar a equação com a mediana oficial do Focus.`;
+  const formulaTxt = 'd_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajuste_t';
+  const notaJuros = `Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (${jurosNomPib.toFixed(2).replace('.', ',')}% / ${dbggObs.toFixed(2).replace('.', ',')}% = ${taxaImplDbggObs.toFixed(2).replace('.', ',')}% a.a.), inferior à Selic (${selicAtual.toFixed(2).replace('.', ',')}%) pois parte da dívida bruta tem contrapartida em reservas e caixa. Coluna Ajuste: 0,00 p.p. no Otimista; resíduo patrimonial/cambial implícito no Base (Focus) para conciliar com a mediana oficial; e choque cambial/patrimonial explícito de +0,50 p.p./ano no Estressado.`;
 
-  /* 1. Cenário Otimista (SIMULAÇÃO própria — equação exata com taxa implícita DBGG) */
+  /* 1. Cenário Otimista (SIMULAÇÃO própria — equação exata com taxa implícita DBGG, Ajuste = 0) */
   const simOtim = simularTrajetoriaDivida({
     dInicial: d0,
     passos: [
-      { ano: Number(a1), juros_nominais_taxa: +(iBase1 - 1.2).toFixed(2), pib_real: +(pib1 + 0.8).toFixed(2), inflacao: +(ipca1 - 1.1).toFixed(2), primario_pib: +(prim1 + 0.7).toFixed(2), ajustes_pib: 0 },
-      { ano: Number(a2), juros_nominais_taxa: +(iBase2 - 1.5).toFixed(2), pib_real: +(pib2 + 0.7).toFixed(2), inflacao: +(ipca2 - 1.0).toFixed(2), primario_pib: +(prim2 + 1.0).toFixed(2), ajustes_pib: 0 },
+      { ano: Number(a1), juros_nominais_taxa: iOtim1, pib_real: +(pib1 + 0.8).toFixed(2), inflacao: +(ipca1 - 1.1).toFixed(2), primario_pib: +(prim1 + 0.7).toFixed(2), ajustes_pib: 0 },
+      { ano: Number(a2), juros_nominais_taxa: iOtim2, pib_real: +(pib2 + 0.7).toFixed(2), inflacao: +(ipca2 - 1.0).toFixed(2), primario_pib: +(prim2 + 1.0).toFixed(2), ajustes_pib: 0 },
     ],
   });
 
@@ -1149,12 +1159,12 @@ function montarCenariosFuturos(bcb, focus) {
     ],
   });
 
-  /* 3. Cenário Estressado (SIMULAÇÃO própria — sem ajuste + prêmio de juros + ajuste cambial/patrimonial) */
+  /* 3. Cenário Estressado (SIMULAÇÃO própria — sem ajuste fiscal + prêmio de juros + choque cambial/patrimonial explícito de +0,50 p.p./ano) */
   const simEstr = simularTrajetoriaDivida({
     dInicial: d0,
     passos: [
-      { ano: Number(a1), juros_nominais_taxa: +(iBase1 + 1.8).toFixed(2), pib_real: +Math.max(0.4, pib1 - 0.5).toFixed(2), inflacao: +(ipca1 + 1.2).toFixed(2), primario_pib: +(prim1 - 0.6).toFixed(2), ajustes_pib: 0.5 },
-      { ano: Number(a2), juros_nominais_taxa: +(iBase2 + 2.2).toFixed(2), pib_real: +Math.max(0.4, pib2 - 0.8).toFixed(2), inflacao: +(ipca2 + 1.5).toFixed(2), primario_pib: +(prim2 - 0.8).toFixed(2), ajustes_pib: 0.5 },
+      { ano: Number(a1), juros_nominais_taxa: iEstr1, pib_real: +Math.max(0.4, pib1 - 0.5).toFixed(2), inflacao: +(ipca1 + 1.2).toFixed(2), primario_pib: +(prim1 - 0.6).toFixed(2), ajustes_pib: 0.5 },
+      { ano: Number(a2), juros_nominais_taxa: iEstr2, pib_real: +Math.max(0.4, pib2 - 0.8).toFixed(2), inflacao: +(ipca2 + 1.5).toFixed(2), primario_pib: +(prim2 - 0.8).toFixed(2), ajustes_pib: 0.5 },
     ],
   });
 
@@ -1162,10 +1172,10 @@ function montarCenariosFuturos(bcb, focus) {
     {
       nome: 'Otimista',
       tipo: 'SIMULAÇÃO',
-      gatilho: 'Aprovação PEC 2027 + consolidação fiscal (simulação própria, não é previsão oficial)',
+      gatilho: 'Aprovação PEC 2027 + consolidação fiscal (simulação própria, Ajuste = 0)',
       formula: formulaTxt,
       nota_juros: notaJuros,
-      premissas: `PIB +${(pib1 + 0.8).toFixed(1).replace('.', ',')}% · i_DBGG ${(iBase1 - 1.2).toFixed(1).replace('.', ',')}%`,
+      premissas: `PIB +${(pib1 + 0.8).toFixed(1).replace('.', ',')}% · i_DBGG ${iOtim1.toFixed(1).replace('.', ',')}→${iOtim2.toFixed(1).replace('.', ',')}%`,
       divida_2028: `${simOtim.divida_final.toFixed(1).replace('.', ',')}% PIB`,
       primario_2027: `${(prim1 + 0.7) >= 0 ? '+' : ''}${(prim1 + 0.7).toFixed(2).replace('.', ',')}%`,
       ipca_2027: `${(ipca1 - 1.1).toFixed(2).replace('.', ',')}%`,
@@ -1178,7 +1188,7 @@ function montarCenariosFuturos(bcb, focus) {
       gatilho: `Consenso Boletim Focus BCB (ref. ${focus.data_focus})`,
       formula: formulaTxt,
       nota_juros: notaJuros,
-      premissas: `PIB +${pib1.toFixed(1).replace('.', ',')}% · i_DBGG ${iBase1.toFixed(1).replace('.', ',')}%`,
+      premissas: `PIB +${pib1.toFixed(1).replace('.', ',')}% · i_DBGG ${iBase1.toFixed(1).replace('.', ',')}→${iBase2.toFixed(1).replace('.', ',')}%`,
       divida_2028: `${simBase.divida_final.toFixed(1).replace('.', ',')}% PIB`,
       primario_2027: `${prim1.toFixed(2).replace('.', ',')}%`,
       ipca_2027: `${ipca1.toFixed(2).replace('.', ',')}%`,
@@ -1188,10 +1198,10 @@ function montarCenariosFuturos(bcb, focus) {
     {
       nome: 'Estressado',
       tipo: 'SIMULAÇÃO',
-      gatilho: 'Sem ajuste / desancoragem das expectativas (simulação própria, não é previsão oficial)',
+      gatilho: 'Sem ajuste / choque cambial +0,50 p.p./ano (simulação própria)',
       formula: formulaTxt,
       nota_juros: notaJuros,
-      premissas: `PIB +${Math.max(0.4, pib1 - 0.5).toFixed(1).replace('.', ',')}% · i_DBGG ${(iBase1 + 1.8).toFixed(1).replace('.', ',')}%`,
+      premissas: `PIB +${Math.max(0.4, pib1 - 0.5).toFixed(1).replace('.', ',')}% · i_DBGG ${iEstr1.toFixed(1).replace('.', ',')}→${iEstr2.toFixed(1).replace('.', ',')}%`,
       divida_2028: `${simEstr.divida_final.toFixed(1).replace('.', ',')}% PIB`,
       primario_2027: `${(prim1 - 0.6).toFixed(2).replace('.', ',')}%`,
       ipca_2027: `${(ipca1 + 1.2).toFixed(2).replace('.', ',')}%`,
