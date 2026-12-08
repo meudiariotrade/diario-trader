@@ -686,7 +686,7 @@
       if (t.dataset.gppAsk === 'livermore') {
         const series = root.DIARIO_GP421?.indicatorData?.();
         const tf = series?.interval === '1d' ? ({S:'1w',M:'1mo'}[series.frequency] || '1d') : series?.interval;
-        const charts = { ticker: st.a, tf, candles: series?.symbol === st.a && !series.isEconomic ? series.history : [], style: 'line' };
+        const charts = { ticker: st.a, tf, candles: series?.symbol === st.a && !series.isEconomic ? series.history : [], style: 'candles' };
         const analysis = root.DiarioLivermoreGraficos?.analise?.(charts);
         if (!analysis?.ok) {
           if (typeof toast === 'function') toast('Carregue pelo menos 20 barras do ativo no período selecionado para analisar.');

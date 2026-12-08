@@ -745,7 +745,7 @@
  }
 
  function renderHtmlPanel(opts){
-  const bundle=renderAll({...opts,style:opts.style||'line',theme:opts.theme||'dark'});
+  const bundle=renderAll({...opts,style:opts.style||'candles',theme:opts.theme||'dark'});
   const s=bundle.synthesis;
   const chartsHtml=bundle.charts.map(c=>
    '<article class="liv-chart-card" data-liv-chart="'+esc(c.id)+'" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;margin-bottom:12px">'+
