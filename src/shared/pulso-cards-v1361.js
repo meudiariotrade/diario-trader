@@ -1120,7 +1120,7 @@
     const kpis = [
       ['US 10Y ATUAL', fmtPct2(at.us10y), `Ref.: ${fmtDtBr(at.us10y_data)} (${at.us10y_fonte || 'DGS10'})`, '#0D7680'],
       ['INFLAÇÃO EUA (CPI 12M)', fmtPct2(at.cpi_yoy), `Ref.: ${fmtDtBr(at.cpi_data)} · CPIAUCSL YoY`, '#C68A18'],
-      ['JURO REAL IMPLÍCITO', fmtS2(at.juro_real), 'US 10Y − CPI 12m (ex-post)', realCor],
+      ['JURO REAL IMPLÍCITO', fmtS2(at.juro_real), 'Equação de Fisher (ex-post)', realCor],
       [`PERCENTIL ${anoIni}–${anoFim}`, at.percentil_us10y != null ? `${at.percentil_us10y}º` : '—', `Média ${fmtPct2(at.media_historica_us10y)} · Pico ${fmtPct2(at.pico_us10y?.valor)} · Mín ${fmtPct2(at.minimo_us10y?.valor)}`, '#1A1A1A'],
     ];
     kpis.forEach(([lbl, val, sub, cor], i) => {
@@ -1216,10 +1216,10 @@
     const ptMap = new Map(pts.map((p) => [p[0], p]));
     const marcos = [
       { ym: '1971-08', idx: 1, dx: -16, dy: 122, align: 'left', l1: 'Fim Bretton Woods', l2: '(1971 · fim do ouro)' },
-      { ym: '1974-09', idx: 2, dx: -12, dy: -66, align: 'left', l1: '1º Choque Petróleo', l2: '(1973–74 · alta inflação)' },
+      { ym: '1974-09', idx: 2, dx: -12, dy: -98, align: 'left', l1: '1º Choque Petróleo', l2: '(1973–74 · alta inflação)' },
       { ym: '1981-09', idx: 1, dx: 26, dy: -2, align: 'left', l1: 'Choque Volcker (1981)', l2: `Pico histórico: ${fmtPct2(at.pico_us10y?.valor)}` },
       { ym: '1994-06', idx: 1, dx: -24, dy: -76, align: 'center', l1: 'Grande Moderação', l2: '(desinflação anos 90)' },
-      { ym: '2001-06', idx: 1, dx: 6, dy: -66, align: 'center', l1: 'Bolha Dotcom', l2: '(cortes 2001–03)' },
+      { ym: '2001-06', idx: 1, dx: 6, dy: -104, align: 'center', l1: 'Bolha Dotcom', l2: '(cortes 2001–03)' },
       { ym: '2009-03', idx: 2, dx: -36, dy: 24, align: 'center', l1: 'Crise 2008', l2: '(CPI negativo + QE)' },
       { ym: '2013-09', idx: 1, dx: -12, dy: 96, align: 'center', l1: 'Taper Tantrum', l2: '(2013)' },
       { ym: '2020-07', idx: 1, dx: -22, dy: 62, align: 'center', l1: 'Covid-19 (2020)', l2: `Piso: ${fmtPct2(at.minimo_us10y?.valor)}` },

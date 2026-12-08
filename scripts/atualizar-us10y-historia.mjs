@@ -7,11 +7,11 @@ import path from 'node:path';
 const OUT = path.resolve('dados-publicos/us10y-historia.json');
 
 async function baixarSerieCsv(id, cosd) {
-  const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(id)}&cosd=${cosd}`;
+  const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(id)}&cosd=${cosd}&_=${Date.now()}`;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const r = await fetch(url, {
-        headers: { 'User-Agent': 'DiarioTrader/1401', Accept: 'text/csv,text/plain,*/*' },
+        headers: { 'User-Agent': 'DiarioTrader/1403', Accept: 'text/csv,text/plain,*/*', 'Cache-Control': 'no-cache' }, cache: 'no-store',
         signal: AbortSignal.timeout(20000),
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -247,7 +247,8 @@ async function main() {
     if (yVal < minimo.valor) minimo = { data: ym, valor: yVal };
   }
 
-  const juroReal = latestCpiYoy != null ? +(us10yAtual - latestCpiYoy).toFixed(2) : null;
+  // v1403: Equação de Fisher (ex-post): ((1 + i) / (1 + π)) − 1
+  const juroReal = latestCpiYoy != null ? +((((1 + us10yAtual / 100) / (1 + latestCpiYoy / 100)) - 1) * 100).toFixed(2) : null;
   const marcosAutomaticos = detectarMarcosAutomaticos({ pontos, recessoes, fedRaw });
 
   const payload = {
