@@ -6,7 +6,7 @@ const fmt=(v,n=1)=>v==null||!Number.isFinite(Number(v))?'N/D':Number(v).toLocale
 const pairs=['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','ADAUSDT','DOGEUSDT','LINKUSDT','AVAXUSDT','DOTUSDT','LTCUSDT','BCHUSDT','UNIUSDT','TRXUSDT','XLMUSDT','ATOMUSDT','NEARUSDT','APTUSDT','SUIUSDT','TONUSDT'];
 const basicBR=['PETR4','VALE3','ITUB4','BBDC4','BBAS3','WEGE3','ABEV3','B3SA3','PRIO3','RENT3','SUZB3','ELET3','BPAC11','RADL3','GGBR4','VIVT3'];
 const basicUS=['AAPL','MSFT','NVDA','AMZN','GOOGL','META','AVGO','TSLA','AMD','NFLX','JPM','V','XOM','CVX','PBR','LLY','COST','UNH'];
-const presets=[['todos','Todos (Nota Geral)'],['fibo','Fibonaccing · Filé Mignon + 4-Barras'],['pisani','Pisani · Breakout + OBV Rompido'],['minervini','Minervini · 8/8 + VCP'],['dupla','Dupla Confluência · Fundam. + Técnico'],['afastamento','Pisani · Afastamento SMA20'],['squeeze','Bollinger · Squeeze'],['protecao','Proteção de Carteira · Exaustão'],['oneil','O\'Neil: CAN SLIM + Cup & Handle / Flat Base'],['pocket','O\'Neil: Pocket Pivot (Entrada Antecipada)'],['stormer','Stormer: Setup 9.1/9.2/9.3 & PFR'],['stormer-trap','Stormer: Trap / Armadilha'],['lemos','Lemos: Cruzamento EMA 9 x 21 + 1-2-3'],['pring','Pring: KST + Virada de Momentum']];
+const presets=[['todos','Todos (Nota Geral)'],['fibo','Fibonaccing · Filé Mignon + 4-Barras'],['pisani','Pisani · Breakout + OBV Rompido'],['minervini','Minervini · 8/8 + VCP'],['dupla','Dupla Confluência · Fundam. + Técnico'],['afastamento','Pisani · Afastamento SMA20'],['squeeze','Bollinger · Squeeze'],['protecao','Proteção de Carteira · Exaustão'],['oneil','O\'Neil: CAN SLIM + Cup & Handle / Flat Base'],['pocket','O\'Neil: Pocket Pivot (Entrada Antecipada)'],['stormer','Stormer: Setup 9.1/9.2/9.3 & PFR'],['stormer-trap','Stormer: Trap / Armadilha'],['lemos','Lemos: Cruzamento EMA 9 x 21 + 1-2-3'],['pring','Pring: KST + Virada de Momentum'],['tchacabum','Tchacabum · Reversão MMA21 (Antecipação)']];
 const radarPresets=[['radar-obv','Radar · OBV Antecipador'],['radar-fibo','Radar · Fibonacci Estrutural'],['radar-pre','Radar · Pré-rompimentos'],['radar-pullback','Radar · Pullbacks em Tendência'],['radar-acum','Radar · Acumulação'],['radar-dist','Radar · Distribuição'],['radar-div','Radar · Divergências (OBV/RSI)'],['radar-lider','Radar · Liderança Relativa (RS ≥ 80)'],['radar-exaustao','Radar · Exaustão / Esticados'],['radar-falso','Radar · Falsos Rompimentos / Traps']];
 const stageOptions=[['all','Todos os estágios'],['confirmado','Confirmados'],['pre_rompimento','Pré-rompimentos'],['pullback','Pullbacks'],['em_formacao','Em formação'],['exaustao','Exaustão'],['invalidado','Invalidados']];
 const stageLabels={confirmado:'Confirmado',pre_rompimento:'Pré-rompimento',pullback:'Pullback',em_formacao:'Em formação',exaustao:'Exaustão',invalidado:'Invalidado'};
@@ -231,6 +231,7 @@ function qualifies(r,s){
   case 'stormer-trap':return !!x.institutional?.stormer?.trap?.armed;
   case 'lemos':return !!(x.institutional?.lemos?.ema921?.armed||x.institutional?.lemos?.reversal123?.armed);
   case 'pring':return !!x.institutional?.pring?.armed;
+  case 'tchacabum':return !!x.institutional?.tchacabum?.armed;
   case 'radar-obv':return !!rad.obvAntecipador;
   case 'radar-fibo':return !!rad.fiboEstrutural;
   case 'radar-pre':return !!rad.preRompimento;

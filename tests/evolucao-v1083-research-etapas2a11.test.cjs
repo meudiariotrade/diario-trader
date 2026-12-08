@@ -16,8 +16,8 @@ const teses = require('../src/analysis/research-teses-quant.js');
 
 test('v1083 Etapa 2: Biblioteca de Estratégias cobre todas as 13 estratégias com mapa mental, 5 slides, gráfico SVG e exportação Markdown', () => {
   const lista = bib.list();
-  assert.equal(lista.length, 13);
-  for (const id of ['fibo', 'pisani', 'minervini', 'dupla', 'afastamento', 'squeeze', 'protecao', 'oneil', 'pocket', 'stormer', 'stormer-trap', 'lemos', 'pring']) {
+  assert.equal(lista.length, 14);
+  for (const id of ['fibo', 'pisani', 'minervini', 'dupla', 'afastamento', 'squeeze', 'protecao', 'oneil', 'pocket', 'stormer', 'stormer-trap', 'lemos', 'pring', 'tchacabum']) {
     const st = bib.get(id);
     assert.equal(st.id, id);
     assert.ok(st.identificacao.length >= 2);

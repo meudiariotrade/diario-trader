@@ -766,6 +766,7 @@ function strategyIdOf(r,x,dir){
  if(x.institutional?.stormer?.setup91?.armed||x.institutional?.stormer?.setup92?.armed||x.institutional?.stormer?.setup93?.armed||x.institutional?.stormer?.pfr?.armed)return 'stormer';
  if(x.institutional?.lemos?.ema921?.armed||x.institutional?.lemos?.reversal123?.armed)return 'lemos';
  if(x.institutional?.pring?.armed)return 'pring';
+ if(x.institutional?.tchacabum?.armed)return 'tchacabum';
  if(x.bollinger?.squeeze||x.bollinger?.breakout)return 'squeeze';
  return 'pisani';
 }
@@ -1119,7 +1120,7 @@ function resumoPorEstrategia(stratId){
 function rankingEstrategias(){
  const fwds=lsGet(K.FWD,[]);
  const ids=root.DiarioEstrategiasBiblioteca?.list?.().map(x=>({id:x.id,nome:x.nome,regime:x.favoravel?.[0]||'—'}))||
-  [{id:'fibo',nome:'Fibonaccing'},{id:'pisani',nome:'Pisani'},{id:'minervini',nome:'Minervini'},{id:'oneil',nome:'O\'Neil'},{id:'pocket',nome:'Pocket Pivot'},{id:'stormer',nome:'Stormer'},{id:'lemos',nome:'Lemos'},{id:'pring',nome:'Pring'}];
+  [{id:'fibo',nome:'Fibonaccing'},{id:'pisani',nome:'Pisani'},{id:'minervini',nome:'Minervini'},{id:'oneil',nome:'O\'Neil'},{id:'pocket',nome:'Pocket Pivot'},{id:'stormer',nome:'Stormer'},{id:'lemos',nome:'Lemos'},{id:'pring',nome:'Pring'},{id:'tchacabum',nome:'Tchacabum (MMA21)'}];
  return ids.map(st=>{
   const m=calcularMetricasForward(fwds.filter(x=>x.estrategia===st.id));
   const consistencia=m.encerradas>=10&&m.expectancyR>0&&m.maxDrawdownR<6?'Alta':m.encerradas>=5?'Em formação':'Amostra inicial';

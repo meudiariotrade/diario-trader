@@ -175,9 +175,28 @@
   const pring=signal((up?k.bullish:k.bearish)&&good(hist)&&good(prevHist)&&
    signed(hist-prevHist,d)>0,true,up?last.h+buffer:last.l-buffer,
    up?last.l-buffer:last.h+buffer,{kst:k,histogram:round(hist,5)});
+  // Setup do Tchacabum (MMA21): após longo período em tendência definida (≥ 8 das últimas 10 barras do lado oposto),
+  // candle fecha rompendo a MMA21 como 1º alerta de mudança antes do Cruzamento → Ordem → Inclinação.
+  const sma21Cur=avg(p,21),sma21Prev=avg(p.slice(0,-1),21);
+  let ladoOposto=0;
+  for(let j=Math.max(21,i-10);j<i;j++){
+   const m21j=avg(p.slice(0,j+1),21);
+   if(good(m21j)&&(up?x[j].c<m21j:x[j].c>m21j))ladoOposto++;
+  }
+  const fechamentoChave=good(sma21Cur)&&good(sma21Prev)&&ladoOposto>=8&&
+   (up?x[i-1].c<=sma21Prev&&last.c>sma21Cur&&last.c>last.o:x[i-1].c>=sma21Prev&&last.c<sma21Cur&&last.c<last.o);
+  const tchCruz=good(e9[i])&&good(e9[i-1])&&good(sma21Cur)&&good(sma21Prev)&&
+   (up?e9[i]>sma21Cur&&e9[i-1]<=sma21Prev:e9[i]<sma21Cur&&e9[i-1]>=sma21Prev);
+  const tchOrdem=good(e9[i])&&good(sma21Cur)&&(up?e9[i]>sma21Cur:e9[i]<sma21Cur);
+  const tchIncl=good(sma21Cur)&&good(sma21Prev)&&signed(sma21Cur-sma21Prev,d)>0;
+  const tchEstagio=tchOrdem&&tchIncl?'Reversão confirmada (Ordem + Inclinação)':tchCruz?'Cruzamento de Médias':'Tchacabum · Alerta de Mudança (MMA21)';
+  const tchacabum=signal(fechamentoChave,false,up?last.h+buffer:last.l-buffer,
+   up?Math.min(last.l,x[i-1].l)-buffer:Math.max(last.h,x[i-1].h)+buffer,
+   {sma21:round(sma21Cur,4),barrasTendencia:ladoOposto,estagio:tchEstagio,cruzamento:tchCruz,ordem:tchOrdem,inclinacao:tchIncl,
+    reason:'Alerta antecipado na MMA21; acompanhar Cruzamento → Ordem → Inclinação'});
   return {valid:true,direction:d,barCount:x.length,obv,canSlim,pocket,cupHandle,flatBase,
    stormer:{setup91:stormer91,setup92:stormer92,setup93:stormer93,pfr:stormerPFR,trap},
-   lemos:{ema921:lemosEMA,reversal123:lemos123},pring,
+   lemos:{ema921:lemosEMA,reversal123:lemos123},pring,tchacabum,
    disclaimer:'Sinais condicionais; EMA, bases e padrões não certificam retorno. Sem look-ahead.'};
  }
  return Object.freeze({version:'v781.1',analyze,kst,obvEvidence,ema,avg});

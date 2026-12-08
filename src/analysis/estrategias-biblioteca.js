@@ -145,6 +145,17 @@ const CATALOGO=[
   erros:['Operar cruzamento isolado do oscilador sem confirmação na ação do preço.','Ignorar a direção da tendência primária (semanal).'],
   favoravel:['Ciclos intermediários bem definidos em ativos líquidos e índices.'],
   desfavoravel:['Movimentos muito curtos e erráticos onde osciladores suavizados atrasam.']
+ },
+ {
+  id:'tchacabum',nome:'Tchacabum · Reversão MMA21 (Antecipação)',autor:'Análise Técnica · Médias Móveis (MMA21)',
+  mercado:'Ações BR, EUA e Cripto',horizonte:'Swing Trade / Virada de Tendência',diagrama:'pullback',
+  resumo:'Primeiro alerta visual de perda de força da tendência vigente: após longo período abaixo (ou acima) da MMA21, o candle fecha rompendo a MMA21 antes mesmo do cruzamento das médias.',
+  identificacao:['Tendência definida prévia: pelo menos 8 dos últimos 10 candles fechados do lado oposto da MMA21 (média maior acima da menor na baixa, ou menor acima da maior na alta).','Fechamento Chave: candle de força compradora fecha acima da MMA21 (reversão para alta) ou candle vendedor fecha abaixo da MMA21 (reversão para baixa).','Funciona como sinal amarelo de antecipação — sequência completa: Tchacabum ➔ Cruzamento de Médias ➔ Ordem (médias alinhadas) ➔ Inclinação.'],
+  entrada:['Entrada antecipada (mais agressiva) na superação da máxima do candle Tchacabum (compra) ou perda da mínima (venda), após fechamento confirmado.','Entrada conservadora aguardando o Cruzamento das médias, alinhamento em Ordem e virada da Inclinação da MMA21.'],
+  gestao:['Stop técnico abaixo da mínima do candle Tchacabum / fundo recente (na compra) ou acima da máxima (na venda).','Condução acompanhando a passagem para Cruzamento → Ordem → Inclinação; parcial na resistência/suporte estrutural anterior.','Invalidação se o preço devolver o fechamento para o lado anterior da MMA21 sem conseguir alinhar as médias.'],
+  erros:['Tratar o Tchacabum como reversão já confirmada em mercado lateral (onde o preço cruza a MMA21 toda hora).','Operar sem tendência prévia clara (poucos candles do lado oposto antes do rompimento).','Ignorar a necessidade de confirmação posterior por Cruzamento, Ordem e Inclinação.'],
+  favoravel:['Fim de tendências esticadas onde o preço perde momento e rompe a MMA21 com candle de força e melhora de volume.'],
+  desfavoravel:['Consolidações laterais estreitas (serra-serra na MMA21) e movimentos sem tendência prévia definida.']
  }
 ];
 
