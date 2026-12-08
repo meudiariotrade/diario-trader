@@ -654,14 +654,14 @@
       ctx.fillStyle = '#0F172A'; ctx.font = '800 10.5px system-ui,-apple-system,sans-serif';
       drawWrapCard(m.nome || '', mx + 10, my + 18, mw - 20, 14, 2);
       ctx.fillStyle = '#64748B'; ctx.font = '600 9.5px system-ui,-apple-system,sans-serif';
-      drawWrapCard(m.detalhe || '', mx + 10, my + 50, mw - 20, 13, 2);
+      drawWrapCard(m.detalhe || '', mx + 10, my + 44, mw - 20, 12, 3);
       ctx.fillStyle = '#B45309'; ctx.font = '800 9.5px system-ui,-apple-system,sans-serif';
-      ctx.fillText(String(m.status || 'ANUNCIADA (PEC)'), mx + 10, my + 84);
+      ctx.fillText(String(m.status || 'ANUNCIADA (PEC)'), mx + 10, my + 87);
     });
     roundRect(ctx, 56, PY + 158, 1088, 34, 8); ctx.fillStyle = '#FEF3C7'; ctx.fill();
     ctx.fillStyle = '#78350F'; ctx.font = '700 10px system-ui,-apple-system,sans-serif';
     const fBi = (v) => Number(v).toFixed(1).replace('.', ',');
-    ctx.fillText(`2027: R$ ${fBi(prop?.impacto_potencial_bi ?? 161.2)} bi (LC 239 R$ ${fBi(prop?.etapa1_estimada_bi ?? 60.8)} + PEC R$ ${fBi(prop?.etapa2_pec_bi ?? 78.4)} + PL/Dec R$ ${fBi(prop?.etapa2_pl_decreto_bi ?? 22.0)})  |  2027–30: R$ ${fBi(prop?.acumulado_2027_2030_bi ?? 645.9)} bi  |  Realizado: R$ ${prop?.economia_realizada_bi ?? 0}  |  Fonte: Plano_PEC_v3`, 66, PY + 179);
+    ctx.fillText(`2027: R$ ${fBi(prop?.impacto_potencial_bi ?? 161.2)} bi (R$ ${fBi(prop?.etapa1_estimada_bi ?? 60.8)} bi 1ª + R$ ${fBi(prop?.etapa2_estimada_bi ?? 100.4)} bi 2ª: PEC R$ ${fBi(prop?.etapa2_pec_bi ?? 78.4)} + PL/Dec R$ ${fBi(prop?.etapa2_pl_decreto_bi ?? 22.0)})  |  2027–30: R$ ${fBi(prop?.acumulado_2027_2030_bi ?? 645.9)} bi  |  Realizado: R$ ${prop?.economia_realizada_bi ?? 0}`, 66, PY + 179);
 
     /* Bloco Impacto no Mercado Financeiro & Sustentabilidade Fiscal */
     const MY = PY + 214;
@@ -980,7 +980,8 @@
     ctx.fillStyle = '#0F172A'; ctx.font = '800 11.5px system-ui,-apple-system,sans-serif';
     ctx.fillText(`Proposta 2027 (${prop.status_legislativo || 'ANUNCIADA'} · Min. Fazenda 07/12/2026):`, 58, JY + 106);
     ctx.fillStyle = '#475569'; ctx.font = '600 11px system-ui,-apple-system,sans-serif';
-    drawWrap(`${prop.nota_impacto || ''} Destinação (50%/50%): ${prop.regra_destinacao || '50% da economia da PEC vai para o primário e 50% para o Fundo de Investimento até a DBGG estabilizar.'}`, 58, JY + 124, 1080, 15.5, 4);
+    const resumoProp = prop.resumo_curto || 'Gatilhos acionados se a DBGG/PIB subir: corte de 30% em custeio, emendas e fundos, 20% em benefícios tributários e regra < 1,8% real (R$ 17,3 bi em 2027 · R$ 75,5 bi em 2027–2030). Impacto total: R$ 161,2 bi em 2027 (R$ 60,8 bi LC 239 + R$ 78,4 bi PEC Despesas + R$ 22,0 bi PL/Decreto) e R$ 645,9 bi em 2027–2030. Até estabilizar a DBGG/PIB, 50% da economia da PEC vai para o primário e 50% para o Fundo de Investimento.';
+    drawWrap(resumoProp, 58, JY + 124, 1080, 16, 5);
 
     /* Esteira legislativa (6 estágios) */
     const estagios = Array.isArray(prop.estagios_legislativos) ? prop.estagios_legislativos : ['Anunciada', 'Protocolada', 'Em tramitação', 'Aprovada', 'Regulamentada', 'Em vigor'];

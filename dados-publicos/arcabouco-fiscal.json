@@ -1,6 +1,6 @@
 {
   "versao": "v1387",
-  "gerado_em": "2026-12-08T10:41:30.428Z",
+  "gerado_em": "2026-12-08T11:02:52.095Z",
   "fonte": "Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE, Yahoo Finance (correlações diárias) e Ministério da Fazenda (07/12/2026)",
   "termometro_fiscal": {
     "score": 74,
@@ -446,13 +446,14 @@
     "economia_realizada_bi": 0,
     "economia_pendente_bi": 161.2,
     "regra_destinacao": "Até a estabilização da DBGG/PIB, 50% da economia de despesa da PEC (R$ 78,4 bi em 2027) vai para o resultado primário e 50% para o Fundo de Investimento (despesas de capital; em 2027, parte vai para compromissos Lula 4), limitando o alívio fiscal imediato.",
+    "resumo_curto": "Gatilhos acionados se a DBGG/PIB subir: corte de 30% em custeio, emendas e fundos, 20% em benefícios tributários e regra < 1,8% real (R$ 17,3 bi em 2027 · R$ 75,5 bi em 2027–2030). Impacto total: R$ 161,2 bi em 2027 (R$ 60,8 bi LC 239 + R$ 78,4 bi PEC Despesas + R$ 22,0 bi PL/Decreto) e R$ 645,9 bi em 2027–2030. Até estabilizar a DBGG/PIB, 50% da economia da PEC vai para o primário e 50% para o Fundo de Investimento.",
     "nota_impacto": "2027: R$ 161,2 bi = R$ 60,8 bi (LC 239/2026) + R$ 78,4 bi (PEC Despesas) + R$ 22,0 bi (PL R$ 18,0 bi: CIDE Big Techs R$ 7,0 bi, IRPF Renda Agrícola R$ 6,0 bi, CSLL Bancos R$ 5,0 bi; Decreto R$ 4,0 bi títulos incentivados). Acumulado 2027–2030: R$ 645,9 bi (R$ 255,0 bi LC 239 + R$ 297,8 bi PEC + R$ 93,1 bi PL/Decreto).",
     "efeito_divida_projetado": "Estabilização condicionada à aprovação integral da PEC/PL e limitada pela repartição 50%/50% com o Fundo de Investimento",
     "medidas": [
       {
         "id": "gatilho_18",
         "nome": "Gatilhos Despesa (30% + <1,8%)",
-        "detalhe": "Se DBGG/PIB subir: -30% custeio (exc. Saúde/Educ.), emendas (R$ 17,2 bi) e fundos; teto <1,8% (R$ 17,3 bi)",
+        "detalhe": "Se DBGG/PIB subir: -30% custeio (exc. Saúde/Educ.), emendas (R$ 17,2 bi) e fundos + teto < 1,8% real",
         "status": "ANUNCIADA (PEC · R$ 78,4 bi)"
       },
       {
