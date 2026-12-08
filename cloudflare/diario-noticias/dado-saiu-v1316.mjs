@@ -256,11 +256,28 @@ export function numerosPermitidos(reg) {
   return [...S];
 }
 
-/** Valor com unidade, como no calendário. */
+const RE_MOEDA = /[$€£¥]|R\$|USD|BRL|EUR|GBP|JPY|CNY/i;
+
+/** Valor com unidade, formatado em pt-BR conforme tipo (percentual 2 casas, moeda/escala com vírgula, índice padrão). */
 export function fmtValor(v, un, escala) {
   if (v == null) return '—';
-  const c = Math.abs(v) >= 100 || Number.isInteger(v) ? (Number.isInteger(v) ? 0 : 1) : 2;
-  return nBr(v, c) + (escala || '') + (un ? (un === '%' ? '%' : ' ' + un) : '');
+  const u = String(un || '').trim(), escStr = String(escala || '').trim();
+  if (u === '%') return nBr(v, 2) + '%';
+  if (RE_MOEDA.test(u) || (escStr && /^(?:B|M|T)$/i.test(escStr))) {
+    const casas = Number.isInteger(v) && !escStr && !RE_MOEDA.test(u) ? 0 : 1;
+    return nBr(v, casas) + escStr + (u ? ' ' + u : '');
+  }
+  const c = Number.isInteger(v) ? 0 : (Math.abs(v) >= 10 ? 1 : 2);
+  return nBr(v, c) + escStr + (u ? ' ' + u : '');
+}
+
+/** Rótulo consistente de desvio-padrão (sem contradição de sinal quando z≈0). */
+export function rotuloDesvio(surpresa, z, comDoEsperado = false) {
+  if (z == null || !Number.isFinite(Number(z))) return '';
+  const az = Math.abs(Number(z));
+  if (az < 0.1) return '0,0 desvio · em linha';
+  const dir = surpresa != null ? (surpresa < 0 ? 'abaixo' : 'acima') : (z < 0 ? 'abaixo' : 'acima');
+  return `${nBr(az, 1)} desvio${az >= 1.95 ? 's' : ''} ${dir}${comDoEsperado ? ' do esperado' : ''}`;
 }
 
 /** Mensagem do Telegram (HTML). */
@@ -272,9 +289,11 @@ export function montarAlerta(reg, agora = Date.now()) {
   L.push(`Esperado: <code>${v(reg.proj)}</code> · Veio: <code>${v(reg.atual)}</code> · Anterior: <code>${v(reg.ant)}</code>`);
   const e = reg.est || {};
   if (e.surpresa != null) {
-    const tam = e.z != null ? ` (${nBr(Math.abs(e.z), 1)} desvio${Math.abs(e.z) >= 1.95 ? 's' : ''} ${e.z >= 0 ? 'acima' : 'abaixo'} do esperado)` : '';
+    const rDesv = rotuloDesvio(e.surpresa, e.z, true);
+    const tam = rDesv ? ` (${rDesv})` : '';
     const desde = e.maiorDesde === 'nunca' ? `; a maior nesse sentido em ${e.n} divulgações desde ${mesAno(Date.parse(e.desde))}` : e.maiorDesde ? `; maior nesse sentido desde ${mesAno(Date.parse(e.maiorDesde))}` : '';
-    L.push(`Surpresa: <code>${sinal(e.surpresa, Number.isInteger(e.surpresa) || Math.abs(e.surpresa) >= 100 ? 0 : 2)}${reg.un === '%' ? ' p.p.' : reg.escala ? reg.escala : ''}</code>${tam}${desde}`);
+    const casasSurp = reg.un === '%' ? 2 : (RE_MOEDA.test(String(reg.un || '')) || /^(?:B|M|T)$/i.test(String(reg.escala || '')) ? 1 : (Number.isInteger(e.surpresa) || Math.abs(e.surpresa) >= 100 ? 0 : 2));
+    L.push(`Surpresa: <code>${sinal(e.surpresa, casasSurp)}${reg.un === '%' ? ' p.p.' : reg.escala ? reg.escala : ''}</code>${tam}${desde}`);
     if (e.z == null) L.push(`<i>Sem amostra suficiente para medir o tamanho da surpresa (${e.n} divulgações com consenso).</i>`);
   } else L.push('<i>Sem consenso publicado: comparação só com o anterior.</i>');
   if (lista(reg.reacao).length) {
@@ -356,15 +375,28 @@ async function enviarTelegram(token, chatId, html, f) {
 }
 const itensMercado = (m) => lista(m?.mercados?.grupos).flatMap((g) => lista(g?.itens));
 
+const ATIVOS_REF_PAIS = Object.freeze({
+  BR: ['WDO (Dólar Futuro)', 'Curva DI (Juros Futuros)', 'IBOV / WIN'],
+  US: ['DXY', 'US10Y', 'S&P 500', 'Petróleo / Ouro'],
+  CN: ['USD/CNH', 'DXY', 'Minério de Ferro / Petróleo', 'S&P 500'],
+  EU: ['EUR/USD', 'Bund 10Y / Yields Zona do Euro', 'DXY'],
+  DE: ['EUR/USD', 'Bund 10Y', 'DXY'],
+  GB: ['GBP/USD', 'Gilt 10Y', 'DXY'],
+  JP: ['USD/JPY', 'JGB 10Y', 'DXY'],
+});
+
 /** Leitura do Schwartz (e, em evento grande, a linha do Munger) pelo Worker do Conselho. Falha → null. */
 async function leituraConselho(env, reg, memo) {
   const c = env.CONSELHO;
   if (!c || typeof c.leituraMacro !== 'function') return null;
   const payload = {
-    evento: { pais: NOME_PAIS[reg.p] || reg.p, titulo: reg.t, titulo_original: reg.orig, periodo: reg.per, hora_brasilia: horaSp(Date.parse(reg.em)) },
+    modo: 'pos_divulgacao',
+    idioma_obrigatorio: 'pt-BR',
+    evento: { pais: NOME_PAIS[reg.p] || reg.p, codigo_pais: reg.p, titulo: reg.t, titulo_original: reg.orig, periodo: reg.per, hora_brasilia: horaSp(Date.parse(reg.em)) },
     numeros: { veio: reg.atual, esperado: reg.proj, anterior: reg.ant, unidade: reg.un, escala: reg.escala },
-    surpresa: reg.est ? { valor: reg.est.surpresa, desvios: reg.est.z, amostra: reg.est.n, amostra_pequena: reg.est.pequena } : null,
+    surpresa: reg.est ? { valor: reg.est.surpresa, unidade_diferenca: reg.un === '%' ? 'p.p.' : (reg.escala || reg.un || ''), desvios: reg.est.z, amostra: reg.est.n, amostra_pequena: reg.est.pequena } : null,
     reacao_agora: reg.reacao, historico_mesmo_sentido: reg.hist, memoria_do_conselheiro: memo,
+    ativos_referencia_pais: ATIVOS_REF_PAIS[reg.p] || ATIVOS_REF_PAIS.US,
     ativos_validos_para_direcao: ATIVOS.map((a) => a.k), evento_grande: reg.grande,
   };
   try {
@@ -392,12 +424,15 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
   }
   for (const e of pos) {
     const lock = KV_ENV + e.id;
-    if (await env.NEWS_CACHE.get(lock).catch(() => null)) continue;
+    const lockObj = await env.NEWS_CACHE.get(lock, 'json').catch(() => null);
+    if (lockObj?.fase === 'montando' && ms - Number(lockObj.em || 0) < 120e3) continue;
     const t = Date.parse(e.em);
     let ev = null;
     try { ev = (await calendario(f, t - 3600e3, t + 3600e3, e.p)).map(eventoTV).find((x) => x && (x.id === String(e.id) || (x.orig === e.orig && x.em === e.em))); } catch { /* tenta na próxima rodada */ }
     if (!ev || ev.atual == null) { feitos.push({ id: e.id, status: 'sem_resultado' }); continue; }
-    await env.NEWS_CACHE.put(lock, JSON.stringify({ em: ms, fase: 'montando' }), { expirationTtl: 30 * 86400 }).catch(() => {});
+    // Invalidação automática de cache: se o dado Veio foi preenchido agora ou mudou no feed, regenera em modo pós-divulgação.
+    if (lockObj && lockObj.atual != null && Number(lockObj.atual) === Number(ev.atual)) continue;
+    await env.NEWS_CACHE.put(lock, JSON.stringify({ em: ms, fase: 'montando', atual: ev.atual }), { expirationTtl: 30 * 86400 }).catch(() => {});
     const hist = await historicoEvento(env, f, ev).catch(() => []);
     const est = estatSurpresa(hist, ev.atual, ev.proj);
     try {
@@ -413,7 +448,7 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
       await Promise.all(ATIVOS.map(async (a) => { series[a.k] = await serieDiaria(env, f, a.y).catch(() => null); }));
       histC = historicoCondicional(hist, est, series);
     }
-    const reg = { id: String(e.id), p: ev.p, t: e.t || ev.orig, orig: ev.orig, em: ev.em || e.em, per: ev.per, atual: ev.atual, proj: ev.proj, ant: ev.ant, un: ev.un, escala: ev.escala, est, reacao, hist: histC, grande: GRANDE.test(ev.orig), votos: { up: 0, down: 0 } };
+    const reg = { id: String(e.id), p: ev.p, t: e.t || ev.orig, orig: ev.orig, em: ev.em || e.em, per: ev.per, atual: ev.atual, proj: ev.proj, ant: ev.ant, un: ev.un, escala: ev.escala, est, reacao, hist: histC, grande: GRANDE.test(ev.orig), modo: 'pos_divulgacao', votos: { up: 0, down: 0 } };
     const regs = lista(await env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null));
     reg.leitura = await leituraConselho(env, reg, memoria(regs, reg.orig));
     const token = String(env.TELEGRAM_BOT_TOKEN || '').trim(), chatId = String(env.TELEGRAM_CHAT_ID || '').trim();
@@ -422,7 +457,7 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
       try { await enviarTelegram(token, chatId, montarAlerta(reg, ms), f); enviado = true; } catch (err) { reg.erroEnvio = String(err?.message || err).slice(0, 100); }
     }
     await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify([reg, ...regs.filter((r) => r.id !== reg.id)].slice(0, MAX_LISTA))).catch(() => {});
-    await env.NEWS_CACHE.put(lock, JSON.stringify({ em: ms, enviado }), { expirationTtl: 30 * 86400 }).catch(() => {});
+    await env.NEWS_CACHE.put(lock, JSON.stringify({ em: ms, enviado, atual: ev.atual, modo: 'pos_divulgacao' }), { expirationTtl: 30 * 86400 }).catch(() => {});
     feitos.push({ id: e.id, status: enviado ? 'enviado' : 'registrado' });
   }
   return feitos;

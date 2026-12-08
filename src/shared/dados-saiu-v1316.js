@@ -11,10 +11,24 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const nf = (v, c = 2) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
 const sinal = (v, c = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), c);
 const hora = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const RE_MOEDA = /[$€£¥]|R\$|USD|BRL|EUR|GBP|JPY|CNY/i;
 function val(v, r) {
   if (v == null) return '—';
-  const c = Number.isInteger(v) ? 0 : Math.abs(v) >= 100 ? 1 : 2;
-  return nf(v, c) + (r.escala || '') + (r.un ? (r.un === '%' ? '%' : ' ' + r.un) : '');
+  const u = String(r.un || '').trim(), escStr = String(r.escala || '').trim();
+  if (u === '%') return nf(v, 2) + '%';
+  if (RE_MOEDA.test(u) || (escStr && /^(?:B|M|T)$/i.test(escStr))) {
+    const casas = Number.isInteger(v) && !escStr && !RE_MOEDA.test(u) ? 0 : 1;
+    return nf(v, casas) + escStr + (u ? ' ' + u : '');
+  }
+  const c = Number.isInteger(v) ? 0 : (Math.abs(v) >= 10 ? 1 : 2);
+  return nf(v, c) + escStr + (u ? ' ' + u : '');
+}
+function rotuloDesvioHtml(surpresa, z, n) {
+  if (z == null || !Number.isFinite(Number(z))) return ` · <i>amostra insuficiente (${n})</i>`;
+  const az = Math.abs(Number(z));
+  if (az < 0.1) return ` (<span class="ds-num">0,0</span> desvio · em linha; ${n} divulgações)`;
+  const dir = surpresa != null ? (surpresa < 0 ? 'abaixo' : 'acima') : (z < 0 ? 'abaixo' : 'acima');
+  return ` (<span class="ds-num">${nf(az, 1)}</span> desvio${az >= 1.95 ? 's' : ''} ${dir}; ${n} divulgações)`;
 }
 
 /* v1317 — "Entenda o dado": tema da trilha de Economia (Central de Aprendizado) para cada tipo de indicador. */
@@ -67,7 +81,8 @@ function placarHtml(p) {
 
 function itemHtml(r) {
   const e = r.est || {};
-  const surp = e.surpresa != null ? `Surpresa <span class="ds-num">${sinal(e.surpresa, Number.isInteger(e.surpresa) || Math.abs(e.surpresa) >= 100 ? 0 : 2)}${r.un === '%' ? ' p.p.' : esc(r.escala || '')}</span>${e.z != null ? ` (<span class="ds-num">${nf(Math.abs(e.z), 1)}</span> desvio${Math.abs(e.z) >= 1.95 ? 's' : ''} ${e.z >= 0 ? 'acima' : 'abaixo'}; ${e.n} divulgações)` : ` · <i>amostra insuficiente (${e.n})</i>`}` : '<i>sem consenso publicado</i>';
+  const casasSurp = r.un === '%' ? 2 : (RE_MOEDA.test(String(r.un || '')) || /^(?:B|M|T)$/i.test(String(r.escala || '')) ? 1 : (Number.isInteger(e.surpresa) || Math.abs(e.surpresa) >= 100 ? 0 : 2));
+  const surp = e.surpresa != null ? `Surpresa <span class="ds-num">${sinal(e.surpresa, casasSurp)}${r.un === '%' ? ' p.p.' : esc(r.escala || '')}</span>${rotuloDesvioHtml(e.surpresa, e.z, e.n)}` : '<i>sem consenso publicado</i>';
   const reac = (r.reacao || []).map((x) => `${esc(x.n)} <span class="ds-num">${x.pb ? sinal(x.v, 1) + ' pb' : sinal(x.v) + '%'}</span>`).join(' · ');
   const hist = (r.hist?.ativos || []).slice(0, 3).map((a) => `${esc(a.n)}: subiu ${a.sobe}/${a.amostra}, mediana <span class="ds-num">${a.pb ? sinal(a.mediana, 1) + ' pb' : sinal(a.mediana) + '%'}</span>`).join(' · ');
   const le = r.leitura;

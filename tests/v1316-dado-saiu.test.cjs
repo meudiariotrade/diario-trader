@@ -191,3 +191,71 @@ test('v1316: sub-aba Saiu o dado no app — números, IA identificada, placar co
   assert.match(fs.readFileSync(path.join(raiz, 'src/index.html'), 'utf8'), /src\/shared\/dados-saiu-v1316\.js/);
   assert.doesNotMatch(fs.readFileSync(path.join(raiz, 'src/shared/dados-saiu-v1316.js'), 'utf8'), /supabase\.co|createClient|setInterval/);
 });
+
+test('v1400: regras globais — z-score sem contradição, formatação condicional por unidade, invalidação de cache e prompt PT-BR pós-dado', async () => {
+  const { fmtValor, rotuloDesvio, montarAlerta, cronDadoSaiu } = await mod();
+  const { normalizarLeitura, SISTEMA_SCHWARTZ } = await cons();
+  const DS = require('../src/shared/dados-saiu-v1316.js');
+
+  // 1) Formatação condicional por unidade
+  assert.equal(fmtValor(40, '%', ''), '40,00%');
+  assert.equal(fmtValor(30.2, '%', ''), '30,20%');
+  assert.equal(fmtValor(51.2, '', ''), '51,2');
+  assert.equal(fmtValor(122, '$', 'B'), '122,0B $');
+  assert.equal(fmtValor(117.5, '$', 'B'), '117,5B $');
+  assert.equal(fmtValor(180, '', 'K'), '180K');
+
+  // 2) z-score sem contradição de sinal
+  assert.equal(rotuloDesvio(-0.3, 0.0, true), '0,0 desvio · em linha');
+  assert.equal(rotuloDesvio(-0.3, -0.4, true), '0,4 desvio abaixo do esperado');
+  assert.equal(rotuloDesvio(1.8, 1.2, true), '1,2 desvio acima do esperado');
+
+  // 3) Frontend card: percentual 2 casas + p.p. + 0,0 desvio · em linha
+  const card = DS.itemHtml({ id: '99', p: 'CN', t: 'Exports YoY', em: '2026-12-08T03:00:00Z', atual: 30.2, proj: 30.5, ant: 40, un: '%', escala: '', est: { surpresa: -0.3, z: 0.0, n: 18 }, reacao: [], votos: { up: 0, down: 0 } });
+  assert.match(card, /30,50%/);
+  assert.match(card, /30,20%/);
+  assert.match(card, /40,00%/);
+  assert.match(card, /−0,30 p\.p\./);
+  assert.match(card, /0,0<\/span> desvio · em linha/);
+  assert.doesNotMatch(card, /0,0<\/span> desvio acima/);
+
+  // 4) Telegram montarAlerta: sem contradição
+  const tg = montarAlerta({ p: 'CN', t: 'Balance of Trade', orig: 'Balance of Trade', em: '2026-12-08T03:00:00Z', per: 'Nov', atual: 117.5, proj: 122, ant: 110, un: '$', escala: 'B', est: { surpresa: -4.5, z: -0.8, n: 20, desde: '2024-01-01T00:00:00Z' } });
+  assert.match(tg, /122,0B \$/);
+  assert.match(tg, /117,5B \$/);
+  assert.match(tg, /0,8 desvio abaixo do esperado/);
+
+  // 5) Prompt Schwartz: PT-BR, pós-divulgação, p.p., Balança Comercial, ativos dinâmicos + filtro pré-evento
+  assert.match(SISTEMA_SCHWARTZ, /português do Brasil \(PT-BR\)/);
+  assert.match(SISTEMA_SCHWARTZ, /MODO PÓS-DIVULGAÇÃO/);
+  assert.match(SISTEMA_SCHWARTZ, /pontos percentuais \(p\.p\.\)/);
+  assert.match(SISTEMA_SCHWARTZ, /menor entrada \(oferta\) de dólares/);
+  assert.match(SISTEMA_SCHWARTZ, /WDO/);
+  assert.match(SISTEMA_SCHWARTZ, /USD\/CNH/);
+  const norm = normalizarLeitura({ texto: 'O superávit veio abaixo do esperado em 4,5 bi. O resultado será confirmado às 10h30 no relatório oficial.', confirma: 'DXY acima da máxima.', invalida: 'USD/CNH perde mínima.', direcao: { ativo: 'dxy', sentido: 'sobe' } }, [4.5], false);
+  assert.ok(norm);
+  assert.doesNotMatch(norm.texto, /será confirmado às/i);
+
+  // 6) Invalidação de cache na virada/atualização do dado Veio
+  const env = { NEWS_CACHE: kv() };
+  env.NEWS_CACHE.m.set('diario:agenda:v1:0', JSON.stringify({ eventos: [{ id: '88', p: 'US', imp: 1, t: 'CPI', orig: 'CPI YoY', em: new Date(T0).toISOString() }] }));
+  let atualFeed = 3.1;
+  const f = async (u) => {
+    if (String(u).includes('economic-calendar')) {
+      const de = Date.parse(new URL(u).searchParams.get('from'));
+      if (de > T0 - 2 * 3600e3) return new Response(JSON.stringify({ result: [{ id: '88', country: 'US', title: 'CPI YoY', date: new Date(T0).toISOString(), actual: atualFeed, forecast: 3.0, previous: 2.9, unit: '%' }] }));
+      return new Response(JSON.stringify({ result: [] }));
+    }
+    return new Response('{}', { status: 404 });
+  };
+  const local = async () => new Response(JSON.stringify(merc({ dolar: 5.7, dxy: 104, us10y: 4.2 }, T0 + 5 * 60e3)));
+  const a1 = await cronDadoSaiu(T0 + 6 * 60e3, env, f, local);
+  assert.equal(a1.length, 1);
+  const a2 = await cronDadoSaiu(T0 + 8 * 60e3, env, f, local);
+  assert.equal(a2.length, 0, 'mesmo valor não regenera');
+  atualFeed = 3.4; // feed atualizou o dado Veio!
+  const a3 = await cronDadoSaiu(T0 + 10 * 60e3, env, f, local);
+  assert.equal(a3.length, 1, 'novo valor Veio invalida cache e regenera');
+  const regAtual = JSON.parse(env.NEWS_CACHE.m.get('diario:dados-saiu:v1'))[0];
+  assert.equal(regAtual.atual, 3.4);
+});
