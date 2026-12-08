@@ -322,6 +322,22 @@ async function main() {
     bcbFocus(),
   ]);
 
+  const hojeBr = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  const cdiMensalRaw = await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.4391/dados?formato=json&dataInicial=01/01/2020&dataFinal=${encodeURIComponent(hojeBr)}`, {
+    headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1.0' },
+    signal: AbortSignal.timeout(15000),
+  }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const cdiMensal = Array.isArray(cdiMensalRaw) && cdiMensalRaw.length
+    ? cdiMensalRaw
+        .map((x) => {
+          const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(x.data || ''));
+          const v = Number(String(x.valor || '').replace(',', '.'));
+          return m && Number.isFinite(v) ? [`${m[3]}-${m[2]}`, +v.toFixed(4)] : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => a[0].localeCompare(b[0]))
+    : (pb.cdi_mensal || []);
+
   const selicF = selic || pb.selic_meta || null;
   const ipca12F = ipca12 || pb.ipca_12m || null;
   const juroReal =
@@ -351,6 +367,7 @@ async function main() {
       divida_bruta_pib: divBruta || pb.divida_bruta_pib || null,
       divida_liquida_pib: divLiq || pb.divida_liquida_pib || null,
       reservas_usd_bi: reservas ? { valor: +(reservas.valor / 1000).toFixed(1), data: reservas.data } : (pb.reservas_usd_bi || null),
+      cdi_mensal: cdiMensal,
     },
     mundo: {
       us_10y: tnx || prev.mundo?.us_10y || null,
