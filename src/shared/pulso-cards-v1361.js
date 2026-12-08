@@ -1243,6 +1243,28 @@
     }
     ctx.textAlign = 'left';
 
+    /* v1402: marcos automáticos detectados por regra fixa em séries FRED (zero IA) */
+    const autos = Array.isArray(dados.marcos_automaticos) ? dados.marcos_automaticos.slice(-2) : [];
+    autos.forEach((m, i) => {
+      const p = ptMap.get(m.ym) || pts[pts.length - 1];
+      const val = m.serie === 'cpi' ? (p?.[2] ?? p?.[1]) : (p?.[1] ?? p?.[2]);
+      if (val == null || !m.titulo) return;
+      const ax = Math.min(PR, xOfYm(m.ym)), ay = yOf(val);
+      const tx = PR - 14, ty = PT + 96 + i * 38;
+      ctx.font = '800 10px system-ui,-apple-system,sans-serif';
+      const wTxt = Math.max(ctx.measureText(m.titulo).width, ctx.measureText(m.detalhe || '').width) + 16;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(tx - wTxt / 2, ty + 10);
+      ctx.strokeStyle = 'rgba(146, 64, 14, 0.7)'; ctx.lineWidth = 1; ctx.stroke();
+      roundRect(ctx, tx - wTxt, ty - 4, wTxt, 30, 6);
+      ctx.fillStyle = '#FEF3C7'; ctx.fill(); ctx.strokeStyle = '#92400E'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(ax, ay, 4, 0, Math.PI * 2); ctx.fillStyle = '#92400E'; ctx.fill();
+      ctx.textAlign = 'right'; ctx.fillStyle = '#92400E';
+      ctx.fillText(m.titulo, tx - 8, ty + 9);
+      ctx.font = '600 9px system-ui,-apple-system,sans-serif';
+      ctx.fillText(`${m.detalhe || ''} · auto ${m.fonte || 'FRED'}`, tx - 8, ty + 21);
+    });
+    ctx.textAlign = 'left';
+
     /* Badges da leitura mais recente na margem direita */
     let yUs = at.us10y != null ? yOf(at.us10y) : null;
     let yCp = at.cpi_yoy != null ? yOf(at.cpi_yoy) : null;
@@ -1356,7 +1378,7 @@
         const at = dados.atual || {};
         const fmtN2 = (v) => (v == null ? '—' : `${Number(v).toFixed(2).replace('.', ',')}%`);
         const fmtS2 = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2).replace('.', ',')}%`);
-        caption = `🇺🇸 <b>O Juro Que Governa o Mundo · US 10Y (${dados.inicio?.slice(0, 4) || '1965'}–${dados.fim?.slice(0, 4) || 'Hoje'})</b>\nUS 10Y atual: <b>${fmtN2(at.us10y)}</b> (${at.us10y_data || ''}) · CPI 12m: <b>${fmtN2(at.cpi_yoy)}</b> (${at.cpi_data || ''})\nJuro Real implícito: <b>${fmtS2(at.juro_real)}</b> · Percentil histórico: <b>${at.percentil_us10y ?? '—'}º</b> (Média ${fmtN2(at.media_historica_us10y)})\n<i>Fonte: FRED / St. Louis Fed (GS10, DGS10, CPIAUCSL, USREC · NBER)</i>`;
+        caption = `🇺🇸 <b>O Juro Que Governa o Mundo · US 10Y (${dados.inicio?.slice(0, 4) || '1965'}–${dados.fim?.slice(0, 4) || 'Hoje'})</b>\nUS 10Y atual: <b>${fmtN2(at.us10y)}</b> (${at.us10y_data || ''}) · CPI 12m: <b>${fmtN2(at.cpi_yoy)}</b> (${at.cpi_data || ''})\nJuro Real implícito: <b>${fmtS2(at.juro_real)}</b> · Percentil histórico: <b>${at.percentil_us10y ?? '—'}º</b> (Média ${fmtN2(at.media_historica_us10y)})\n${(() => { const ma = (dados.marcos_automaticos || []).slice(-1)[0]; return ma ? `📌 Último marco auto (${ma.fonte || 'FRED'}): <b>${ma.titulo}</b> · ${ma.detalhe || ma.ym}\n` : ''; })()}<i>Fonte: FRED / St. Louis Fed (GS10, DGS10, CPIAUCSL, USREC · NBER)</i>`;
       } else {
         const mk = tipo === 'saz_us' ? 'US' : 'BR';
         const ev = EVENTOS.find((e) => e.id === eventoId) || EVENTOS[0];

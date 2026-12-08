@@ -35,3 +35,17 @@ test('v1401: pulso-cards-v1361.js implementa desenharUs10yHistoria e botão Trea
   assert.match(js, /desenharUs10yHistoria,\s*EVENTOS/);
   assert.doesNotMatch(js, /supabase\.co|createClient|setInterval/);
 });
+
+test('v1402: marcos automáticos vêm de regra fixa em séries FRED e são desenhados', () => {
+  const d = JSON.parse(fs.readFileSync(path.join(raiz, 'dados-publicos/us10y-historia.json'), 'utf8'));
+  assert.ok(Array.isArray(d.marcos_automaticos) && d.marcos_automaticos.length <= 2);
+  for (const m of d.marcos_automaticos) {
+    assert.match(m.ym, /^\d{4}-\d{2}$/);
+    assert.ok(m.titulo && /^FRED /.test(m.fonte));
+  }
+  const sc = fs.readFileSync(path.join(raiz, 'scripts/atualizar-us10y-historia.mjs'), 'utf8');
+  assert.match(sc, /function detectarMarcosAutomaticos\(/);
+  assert.match(sc, /DFEDTARU/);
+  const js = fs.readFileSync(path.join(raiz, 'src/shared/pulso-cards-v1361.js'), 'utf8');
+  assert.match(js, /dados\.marcos_automaticos/);
+});

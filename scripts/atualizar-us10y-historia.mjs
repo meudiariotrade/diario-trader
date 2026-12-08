@@ -41,6 +41,116 @@ function addMonths(ym, delta) {
   return dt.toISOString().slice(0, 7);
 }
 
+function fmtBr2(v) {
+  return `${Number(v).toFixed(2).replace('.', ',')}%`;
+}
+
+function fmtMesAno(ym) {
+  const [y, m] = String(ym || '').split('-');
+  return m && y ? `${m}/${y}` : ym;
+}
+
+/** Detecta novos marcos macro 100% factuais (zero IA) a partir de 2026-01 usando só séries oficiais do FRED. */
+function detectarMarcosAutomaticos({ pontos, recessoes, fedRaw }) {
+  const candidatos = [];
+  const corteYm = '2026-01';
+
+  // 1) Nova recessão oficial NBER (USREC: 0 -> 1)
+  for (const [rIni] of recessoes) {
+    if (rIni >= corteYm) {
+      candidatos.push({
+        prio: 1, ym: rIni, serie: 'us10y',
+        titulo: `Recessão NBER (${fmtMesAno(rIni)})`,
+        detalhe: 'Início oficial · FRED USREC',
+        fonte: 'FRED USREC',
+      });
+    }
+  }
+
+  // 2) Virada de ciclo de juros do Fed (DFEDTARU: alta após cortes ou corte após altas)
+  if (Array.isArray(fedRaw) && fedRaw.length >= 2) {
+    let dirAnt = 0; // 1 = subindo, -1 = cortando
+    let valAnt = fedRaw[0][1];
+    for (let i = 1; i < fedRaw.length; i++) {
+      const [dt, val] = fedRaw[i];
+      const diff = +(val - valAnt).toFixed(4);
+      if (Math.abs(diff) >= 0.20) {
+        const dir = diff > 0 ? 1 : -1;
+        const ym = dt.slice(0, 7);
+        if (dirAnt !== 0 && dir !== dirAnt && ym >= corteYm) {
+          candidatos.push({
+            prio: 2, ym, serie: 'us10y',
+            titulo: dir > 0 ? `Fed volta a subir (${fmtBr2(val)})` : `Fed volta a cortar (${fmtBr2(val)})`,
+            detalhe: `${fmtMesAno(ym)} · 1ª virada de ciclo`,
+            fonte: 'FRED DFEDTARU',
+          });
+        }
+        dirAnt = dir;
+        valAnt = val;
+      }
+    }
+  }
+
+  // 3) Choque ou desaceleração relevante do CPI 12m (CPIAUCSL YoY)
+  for (let i = 6; i < pontos.length; i++) {
+    const [ym, , cpiCur] = pontos[i];
+    const [, , cpi6m] = pontos[i - 6];
+    const [, , cpiAnt] = pontos[i - 1];
+    if (ym < corteYm || cpiCur == null) continue;
+    if (cpiAnt != null && cpiAnt < 5.0 && cpiCur >= 5.0) {
+      candidatos.push({
+        prio: 3, ym, serie: 'cpi',
+        titulo: `CPI rompe 5% (${fmtBr2(cpiCur)})`,
+        detalhe: `${fmtMesAno(ym)} · FRED CPIAUCSL`,
+        fonte: 'FRED CPIAUCSL',
+      });
+    } else if (cpi6m != null && cpiCur - cpi6m >= 1.5) {
+      candidatos.push({
+        prio: 3, ym, serie: 'cpi',
+        titulo: `Aceleração CPI (${fmtBr2(cpiCur)})`,
+        detalhe: `+${(cpiCur - cpi6m).toFixed(1).replace('.', ',')} p.p. em 6m (${fmtMesAno(ym)})`,
+        fonte: 'FRED CPIAUCSL',
+      });
+    } else if (cpiAnt != null && cpiAnt >= 2.0 && cpiCur < 2.0) {
+      candidatos.push({
+        prio: 3, ym, serie: 'cpi',
+        titulo: `CPI abaixo de 2% (${fmtBr2(cpiCur)})`,
+        detalhe: `${fmtMesAno(ym)} · FRED CPIAUCSL`,
+        fonte: 'FRED CPIAUCSL',
+      });
+    }
+  }
+
+  // 4) Rompimento de máxima de 15 anos (180 meses) do US 10Y
+  for (let i = 180; i < pontos.length; i++) {
+    const [ym, yVal] = pontos[i];
+    if (ym < corteYm || yVal == null || yVal < 5.0) continue;
+    let max15a = -Infinity;
+    for (let j = i - 180; j < i; j++) {
+      if (pontos[j][1] != null && pontos[j][1] > max15a) max15a = pontos[j][1];
+    }
+    if (yVal > max15a) {
+      candidatos.push({
+        prio: 4, ym, serie: 'us10y',
+        titulo: `US 10Y máx. 15a (${fmtBr2(yVal)})`,
+        detalhe: `${fmtMesAno(ym)} · acima de ${fmtBr2(max15a)}`,
+        fonte: 'FRED GS10/DGS10',
+      });
+    }
+  }
+
+  // Deduplica mantendo os mais relevantes (prioridade + mais recente, mínimo 4 meses entre marcos, máx. 2)
+  const ymMes = (ym) => { const [y, m] = ym.split('-').map(Number); return y * 12 + (m - 1); };
+  const ord = candidatos.sort((a, b) => a.prio - b.prio || b.ym.localeCompare(a.ym));
+  const escolhidos = [];
+  for (const c of ord) {
+    if (escolhidos.some((e) => Math.abs(ymMes(e.ym) - ymMes(c.ym)) < 4)) continue;
+    escolhidos.push({ ym: c.ym, serie: c.serie, titulo: c.titulo, detalhe: c.detalhe, fonte: c.fonte });
+    if (escolhidos.length >= 2) break;
+  }
+  return escolhidos.sort((a, b) => a.ym.localeCompare(b.ym));
+}
+
 async function main() {
   const gs10Raw = await baixarSerieCsv('GS10', '1964-01-01');
   const cpiRaw = await baixarSerieCsv('CPIAUCSL', '1964-01-01');
@@ -48,6 +158,7 @@ async function main() {
 
   const d60 = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
   const dgs10Raw = await baixarSerieCsv('DGS10', d60);
+  const fedRaw = await baixarSerieCsv('DFEDTARU', '2023-01-01');
 
   if (!gs10Raw || !cpiRaw || !recRaw) {
     if (fs.existsSync(OUT)) {
@@ -137,11 +248,12 @@ async function main() {
   }
 
   const juroReal = latestCpiYoy != null ? +(us10yAtual - latestCpiYoy).toFixed(2) : null;
+  const marcosAutomaticos = detectarMarcosAutomaticos({ pontos, recessoes, fedRaw });
 
   const payload = {
-    versao: 1,
+    versao: 2,
     gerado_em: new Date().toISOString(),
-    fonte: 'Federal Reserve Bank of St. Louis (FRED: GS10, DGS10, CPIAUCSL, USREC · NBER)',
+    fonte: 'Federal Reserve Bank of St. Louis (FRED: GS10, DGS10, CPIAUCSL, USREC, DFEDTARU · NBER)',
     inicio: pontos[0]?.[0] || '1965-01',
     fim: ultimoPonto?.[0] || '',
     atual: {
@@ -156,13 +268,14 @@ async function main() {
       pico_us10y: pico,
       minimo_us10y: minimo,
     },
+    marcos_automaticos: marcosAutomaticos,
     recessoes,
     pontos,
   };
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(payload) + '\n', 'utf8');
-  console.log(`[us10y-historia] OK · ${pontos.length} meses (${payload.inicio}→${payload.fim}) · ${recessoes.length} recessões · US10Y=${us10yAtual}% (${us10yData}) · CPI=${latestCpiYoy}% (${latestCpiYm}) · Real=${juroReal}% · Percentil=${percentilUs10y}%`);
+  console.log(`[us10y-historia] OK · ${pontos.length} meses (${payload.inicio}→${payload.fim}) · ${recessoes.length} recessões · ${marcosAutomaticos.length} marcos auto (${marcosAutomaticos.map((m) => m.titulo).join(' | ') || 'nenhum'}) · US10Y=${us10yAtual}% (${us10yData})`);
 }
 
 main().catch((err) => {
