@@ -10219,3 +10219,11 @@ html[data-v427-tema="claro"] body.trmon #app #bbg-keys .bbg-k.bbg-win{
 }
 
 
+
+/* v1404 — Nova janela (?terminal=1) + Gráfico Pro: #tf413 em coluna com wrap jogava barra e gráfico para colunas laterais. Força empilhamento vertical e gráfico ocupando 100% da largura/altura. */
+html:root:root.terminal-window body.trmon #app #tf413{flex-wrap:nowrap!important;justify-content:flex-start!important;align-content:flex-start!important;max-height:none!important;overflow:visible!important;width:100%!important;min-height:calc(100dvh - 40px)!important;height:auto!important}
+html:root:root.terminal-window body.trmon #app #tf413>*{width:100%!important;max-width:none!important;flex-shrink:0}
+html:root:root.terminal-window body.trmon #app #tf413>.tf413-layout{flex:1 1 auto!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:stretch!important}
+html:root:root.terminal-window body.trmon #app #v421-gp{flex-direction:row!important;flex-wrap:wrap!important;align-content:flex-start!important;align-items:center!important;width:100%!important;min-height:calc(100dvh - 90px)!important}
+html:root:root.terminal-window body.trmon #app #v421-gp>.gp-pro-stage{flex:1 1 100%!important;min-height:calc(100dvh - 220px)!important}
+html:root:root.terminal-window body.trmon #app #v421-gp .gp-plot{min-height:calc(100dvh - 240px)!important}

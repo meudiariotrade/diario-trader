@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 6b206c900f63870f2145acd6f00135c04b3989cb9477507bddeb2d56aaa89b9c */
+/* Gerado de src/app-theme.css · SHA256 34c648ee298c07148d1abb5f1b25c3d83beddcb55b75496fab15e0fac8bab7ed */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -10218,3 +10218,13 @@ html[data-v427-tema="claro"] body.trmon #app #bbg-keys .bbg-k.bbg-win{
   max-height:68vh!important;
  }
 }
+
+
+
+/* v1404 — Nova janela (?terminal=1) + Gráfico Pro: #tf413 em coluna com wrap jogava barra e gráfico para colunas laterais. Força empilhamento vertical e gráfico ocupando 100% da largura/altura. */
+html:root:root.terminal-window body.trmon #app #tf413{flex-wrap:nowrap!important;justify-content:flex-start!important;align-content:flex-start!important;max-height:none!important;overflow:visible!important;width:100%!important;min-height:calc(100dvh - 40px)!important;height:auto!important}
+html:root:root.terminal-window body.trmon #app #tf413>*{width:100%!important;max-width:none!important;flex-shrink:0}
+html:root:root.terminal-window body.trmon #app #tf413>.tf413-layout{flex:1 1 auto!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:stretch!important}
+html:root:root.terminal-window body.trmon #app #v421-gp{flex-direction:row!important;flex-wrap:wrap!important;align-content:flex-start!important;align-items:center!important;width:100%!important;min-height:calc(100dvh - 90px)!important}
+html:root:root.terminal-window body.trmon #app #v421-gp>.gp-pro-stage{flex:1 1 100%!important;min-height:calc(100dvh - 220px)!important}
+html:root:root.terminal-window body.trmon #app #v421-gp .gp-plot{min-height:calc(100dvh - 240px)!important}
