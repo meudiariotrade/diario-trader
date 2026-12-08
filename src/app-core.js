@@ -29435,7 +29435,7 @@ async function mkCloudflareNoticias() {
      !Number.isFinite(atualizado)||atualizado>Date.now()+300000||
      Date.now()-atualizado>15*60000||!Array.isArray(obj.fontesOk)||!obj.fontesOk.length)
     throw new Error("Cloudflare: notícias indisponíveis ou desatualizadas");
-  const itens=obj.itens.slice(0,50).map(n=>mkNoticia({
+  const itens=obj.itens.slice(0,95).map(n=>mkNoticia({
     t:n.t,l:n.l,d:n.d,a:n.fonte||"Fonte não indicada",
     c:n.tema==="politica_economica"||n.tema==="geopolitica"?["politica"]:[n.tema]
   })).filter(Boolean);

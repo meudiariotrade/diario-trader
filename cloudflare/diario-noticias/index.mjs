@@ -34,7 +34,15 @@ const FONTES = [
   { nome: 'MarketWatch', host: 'marketwatch.com', url: 'https://feeds.content.dowjones.io/public/rss/mw_topstories' },
   { nome: 'Federal Reserve', host: 'federalreserve.gov', url: 'https://www.federalreserve.gov/feeds/press_all.xml' },
   { nome: 'SEC EDGAR', host: 'sec.gov', url: 'https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&output=atom', formato:'atom' },
+  /* v1405: portais cripto em tempo real (RSS público, validados); tudo deles entra na aba Cripto. */
+  { nome: 'CoinDesk', host: 'coindesk.com', url: 'https://www.coindesk.com/arc/outboundfeeds/rss/', temaFixo:'cripto' },
+  { nome: 'Cointelegraph', host: 'cointelegraph.com', url: 'https://cointelegraph.com/rss', temaFixo:'cripto' },
+  { nome: 'Decrypt', host: 'decrypt.co', url: 'https://decrypt.co/feed', temaFixo:'cripto' },
+  { nome: 'The Block', host: 'theblock.co', url: 'https://www.theblock.co/rss.xml', temaFixo:'cripto' },
+  { nome: 'Livecoins', host: 'livecoins.com.br', url: 'https://livecoins.com.br/feed/', temaFixo:'cripto' },
+  { nome: 'Portal do Bitcoin', host: 'portaldobitcoin.uol.com.br', url: 'https://portaldobitcoin.uol.com.br/feed/', temaFixo:'cripto' },
 ];
+export const FONTES_CRIPTO = FONTES.filter(f=>f.temaFixo==='cripto').map(f=>f.nome);
 /* v846: perfis do X (FxTwitter RSS) lidos na borda, com cache compartilhado; títulos em inglês são traduzidos no app. */
 /* v852: @zerohedge saiu (muito conteúdo fora de mercado); post sem tema de mercado não entra. */
 export const X_PERFIS = ['FirstSquawk','DeItaone','LiveSquawk','financialjuice','KobeissiLetter','unusual_whales','WalterBloomberg'];
@@ -62,7 +70,7 @@ function linkSeguro(s,host) {
 }
 export function tema(t) {
   const n=normal(t);
-  if(/\b(bitcoin|ethereum|solana|criptomoeda|crypto|btc|eth)\b/.test(n))return 'cripto';
+  if(/\b(bitcoin|ethereum|solana|criptomoedas?|cripto|crypto|btc|eth|xrp|stablecoins?|blockchain|binance|coinbase|defi|altcoins?|memecoins?)\b/.test(n))return 'cripto';
   if(/\b(petroleo|brent|wti|crude|oil|opep|opec|petrobras|petr4|diesel)\b/.test(n))return 'petroleo';
   if(/\b(minerio|iron ore|iron-ore|vale3|siderurgia|mining|steel)\b/.test(n))return 'minerio';
   if(/\b(copom|selic|fed|fomc|powell|ipca|payroll|tarifa|tariff|congresso|congress|governo|government|eleicao|election|sancao|sanction|guerra|war|cpi|pce|gdp|pib|treasury|treasuries|yields?|juros|rates?|inflation|inflacao|ecb|boj|pboc|dolar|dollar)\b/.test(n))return 'politica_economica';
@@ -75,7 +83,7 @@ export function lerRSS(xml,fonte,agora=Date.now()) {
   const blocos=String(xml||'').slice(0,160000).match(/<item\b[^>]*>[\s\S]*?<\/item>/gi)||[];
   for(const b of blocos.slice(0,45)){
     const t=tag(b,'title').slice(0,200),l=linkSeguro(tag(b,'link'),fonte.host);
-    const d=Date.parse(tag(b,'pubDate')||tag(b,'dc:date')),cat=tema(t);
+    const d=Date.parse(tag(b,'pubDate')||tag(b,'dc:date')),cat=fonte.temaFixo||tema(t);
     if(/\b(loterias?|mega.?sena|lotofacil|quina|dupla.sena|timemania|resultado do sorteio|horoscopo|horoscope|signo|moneyist|dear penny|conteudo patrocinado|publieditorial|patrocinado|advertorial|sponsored|bbb|novela|celebridade|fofoca|futebol|brasileirao|campeonato|receita de|cupom de desconto)\b/.test(normal(t)))continue; // v811: mesmo filtro de ruído do app
     if(!cat||t.length<12||!l||!Number.isFinite(d)||d>agora+300000||d<agora-86400000)continue;
     out.push({t,l,fonte:fonte.nome,d:new Date(d).toISOString(),tema:cat});
@@ -134,7 +142,11 @@ export async function coletarNoticias(fetcher=fetch,agora=Date.now(),anteriores=
     }
   });
   return {atualizadoEm:new Date(agora).toISOString(),
-    itens:[...map.values()].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,70),
+    itens:(()=>{ /* v1405: garante espaço para cripto sem expulsar o resto */
+      const todos=[...map.values()].sort((a,b)=>b.d.localeCompare(a.d));
+      const cri=todos.filter(x=>x.tema==='cripto').slice(0,25),out=todos.filter(x=>x.tema!=='cripto').slice(0,70);
+      return [...out,...cri].sort((a,b)=>b.d.localeCompare(a.d));
+    })(),
     eventos:agruparEventos([...map.values()],anteriores,agora),
     fontesOk,fontesIndisponiveis};
 }
