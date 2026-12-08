@@ -51,11 +51,16 @@ const mesAno = (ms) => new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'Ame
 
 /* ---------- conta pura (testada) ---------- */
 
+const RE_MACRO_CHAVE = /\b(interest rate|taxa de juros|selic|copom|fomc|boj|ecb|boe|gdp growth|pib\b|cpi\b|ipca|pce\b|non.?farm|payroll)\b/i;
+
 /** Eventos do calendário que pedem ação agora: snapshot antes (pre) ou conferência do resultado (pos). */
 export function candidatos(agenda, agora) {
   const pre = [], pos = [];
   for (const e of lista(agenda?.eventos)) {
-    if (!e || (e.imp | 0) < 1 || !PAISES_ALERTA.includes(e.p) || e.rotina || e.extra) continue;
+    if (!e || !PAISES_ALERTA.includes(e.p) || e.rotina || e.extra) continue;
+    const imp = e.imp | 0;
+    const chave = imp === 0 && RE_MACRO_CHAVE.test(String(e.orig || e.t || ''));
+    if (imp < 1 && !chave) continue;
     const t = Date.parse(e.em);
     if (!Number.isFinite(t)) continue;
     if (t > agora && t - agora <= 8 * 60e3) pre.push(e);

@@ -50,6 +50,7 @@ export function provedores(env: Env = ENV0): Provedor[] {
   ok('mistral', 'Mistral', env('MISTRAL_API_KEY'), 'https://api.mistral.ai/v1/chat/completions', ['mistral-small-latest']);
   ok('huggingface', 'Hugging Face', env('HF_TOKEN') || env('HUGGINGFACE_API_KEY'), 'https://router.huggingface.co/v1/chat/completions', ['meta-llama/Llama-3.3-70B-Instruct']);
   ok('deepseek', 'DeepSeek', env('DEEPSEEK_API_KEY'), 'https://api.deepseek.com/chat/completions', ['deepseek-chat']);
+  ok('maitoken', 'MaiToken', env('MAITOKEN_API_KEY'), (env('MAITOKEN_BASE_URL') || 'https://api.maitoken.net').replace(/\/+$/, '') + '/v1/chat/completions', lista(env('MAITOKEN_MODELS')).length ? lista(env('MAITOKEN_MODELS')) : ['gemini-3.8-flash', 'qwen3.8-flash', 'kimi-k3']);
   P.push({ id: 'pollinations', nome: 'Pollinations', tipo: 'openai', url: 'https://text.pollinations.ai/openai', modelos: ['openai'], extra: { Referer: 'https://meudiariotrade.github.io/diario-trader/' } });
   const fora = new Set(lista(env('IA_DESLIGAR')).map((x) => x.toLowerCase()));
   return P.filter((p) => !fora.has(p.id));
@@ -64,6 +65,7 @@ const LISTAS = new Map<string, { t: number; ids: string[] }>();
 const PREF: Record<string, RegExp[]> = {
   groq: [/llama-3\.3-70b/, /gpt-oss-120b/, /qwen3/, /llama-4/, /gpt-oss-20b/],
   cerebras: [/llama-3\.3-70b/, /gpt-oss-120b/, /qwen-?3/, /llama/],
+  maitoken: [/gemini-3\.8-flash/, /qwen3\.8-flash/, /kimi-k3/, /MiniMax-M3\.1-Flash/, /qwen3\.8-max/],
 };
 async function modelosAtuais(p: Provedor, fetcher: typeof fetch) {
   const pref = PREF[p.id];
@@ -304,6 +306,6 @@ export function jsonDe(t: string) { const x = String(t || '').replace(/```json|`
 /** Diagnóstico (sem chaves): quais provedores estão ativos e quais Secrets faltam. */
 export function status(env: Env = ENV0) {
   const P = provedores(env), ativos = new Set(P.map((p) => p.id));
-  const todos: [string, string][] = [['gemini', 'GEMINI_API_KEY'], ['groq', 'GROQ_API_KEY'], ['cerebras', 'CEREBRAS_API_KEY'], ['openrouter', 'OPENROUTER_API_KEY'], ['mistral', 'MISTRAL_API_KEY'], ['huggingface', 'HF_TOKEN'], ['deepseek', 'DEEPSEEK_API_KEY']];
+  const todos: [string, string][] = [['gemini', 'GEMINI_API_KEY'], ['groq', 'GROQ_API_KEY'], ['cerebras', 'CEREBRAS_API_KEY'], ['openrouter', 'OPENROUTER_API_KEY'], ['mistral', 'MISTRAL_API_KEY'], ['huggingface', 'HF_TOKEN'], ['deepseek', 'DEEPSEEK_API_KEY'], ['maitoken', 'MAITOKEN_API_KEY']];
   return { ativos: P.map((p) => ({ id: p.id, nome: p.nome, modelos: p.modelos, chave: !!p.chave, pausado: PAUSA.get(p.id)?.ate! > Date.now() ? PAUSA.get(p.id)!.motivo : null })), faltando: todos.filter(([id]) => !ativos.has(id)).map(([id, secret]) => ({ id, secret })) };
 }
