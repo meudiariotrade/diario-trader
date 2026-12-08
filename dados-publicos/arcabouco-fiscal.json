@@ -1,6 +1,6 @@
 {
   "versao": "v1387",
-  "gerado_em": "2026-12-08T01:53:33.324Z",
+  "gerado_em": "2026-12-08T06:12:47.458Z",
   "fonte": "Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE, Yahoo Finance (correlações diárias) e Ministério da Fazenda (07/12/2026)",
   "termometro_fiscal": {
     "score": 74,
@@ -107,7 +107,7 @@
         ],
         "formula": "clamp(0, 100, (juro_real_expost − 3,0) × 12,5)",
         "calculo": "(8,72 − 3,00) × 12,5 = 71,50 → 72",
-        "data_referencia": "07/12/2026 / IPCA 01/10/2026",
+        "data_referencia": "08/12/2026 / IPCA 01/10/2026",
         "fonte": "BCB SGS + Fisher"
       },
       {
@@ -196,20 +196,20 @@
       "pares_observados": [
         {
           "par": "Dólar (USDBRL) × Ibovespa (^BVSP)",
-          "d30": -0.01,
+          "d30": 0,
           "d60": -0.28,
           "d90": -0.29,
-          "observacoes": 214,
-          "data_fim": "2026-12-04",
+          "observacoes": 215,
+          "data_fim": "2026-12-07",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         },
         {
           "par": "Dólar (USDBRL) × ETF Brasil (EWZ)",
-          "d30": -0.01,
+          "d30": 0,
           "d60": -0.29,
           "d90": -0.33,
-          "observacoes": 214,
-          "data_fim": "2026-12-04",
+          "observacoes": 215,
+          "data_fim": "2026-12-07",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         }
       ],
@@ -640,7 +640,7 @@
     },
     "selic_meta": {
       "valor": 13.75,
-      "data": "07/12/2026",
+      "data": "08/12/2026",
       "fonte": "BCB · SGS 432"
     },
     "dolar_ptax": {
