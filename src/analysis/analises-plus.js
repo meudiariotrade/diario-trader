@@ -1153,7 +1153,7 @@ function viewUsAtivo(r){
   '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+logo(tk)+E(tk)+'</h2><div class="ap-tags"><span class="ap-tag">'+E(r.exchange||'EUA')+'</span><span class="ap-tag">'+E(r.sector||r.setor||'EUA')+'</span>'+(sc!=null?'<span class="ap-tag st-ativa">Score '+fmt(sc100,0)+'/100</span>':'')+(spreadUsd!=null&&spreadUsd>=5?'<span class="ap-tag st-ativa">ROIC &gt; WACC USD</span>':'')+'</div></div><p class="ap-mut ap-hero-emp">'+E(r.company_name||r.empresa||'')+'</p>'+
   '<div class="ap-hk"><div><span>Cotação (USD)</span><b>'+E(usd(px))+'</b></div><div><span>Valor de Mercado</span><b>'+E(biUsd(capUsd))+'</b></div><div><span>Alvo Wall St.</span><b>'+(cons?.alvoMedio?E(usd(cons.alvoMedio))+' <small class="'+cor(consUp)+'">'+sinal(consUp,0)+'</small>':'—')+'</b></div></div></div>'+
   '<div class="ap-acoes"><button type="button" class="ui-cta" data-noclaro data-dt815="foco" data-tk="'+E(tk)+'">Gráfico no Terminal</button><div class="ap-acoes-sec"><button type="button" class="btn s" data-hf-abrir="'+E(tk)+'" data-hf-market="US">Histórico 10 anos</button><button type="button" class="btn s ap-btn-acc" data-ap-us-conselho="'+E(tk)+'">Parecer Munger (Conselho)</button></div></div></header>'+
-  leituraUs+consCard+dcfUsCard+
+  leituraUs+consCard+(w.DiarioFichaExtras1390?.html?.({ticker:tk,preco_referencia:px,pl:pe,dividend_yield:tsy},'us',null)||'')+dcfUsCard+
   '<div class="ap-amplya">'+
    '<section class="ap-card ap-amp-gauges"><header class="ap-amp-hd"><h3>Painel de Indicadores EUA</h3><small class="ap-mut">Padrão institucional NYSE / Nasdaq</small></header>'+
    '<div class="ap-g-grid">'+
@@ -1304,7 +1304,7 @@ function viewAtivo(){
  const u=r.justo&&r.preco?(r.justo/r.preco-1)*100:null,tese=teses().find(t=>t.tk===r.ticker&&t.status==='ativa');
  const subs=[['visao','Visão geral'],['raiox','Raio-X'],['div','Dividendos e preço justo'],['empresa','Empresa & Calls']];
  let body='';
- if(st.sub==='visao')body=leituraHumana(r)+painelAmplya(r)+'<div class="ap-2 ap-2w"><section class="ap-card"><h3>Cotação</h3>'+(r.profitFechado?'<small class="ap-mut">Profit · FECHADO · '+E(new Date(r.precoEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</small>':r.profit?'<small class="ap-mut">Profit ao vivo</small>':'<small class="ap-mut">Screener · referência</small>')+grafico(r)+'</section><section class="ap-card"><h3>Resumo</h3><div class="ap-kv">'+
+ if(st.sub==='visao')body=leituraHumana(r)+(w.DiarioFichaExtras1390?.html?.({ticker:r.ticker,preco_referencia:r.preco,pl:r.pl,dividend_yield:r.dy},'br',{methods:{proprio:r.proprio,graham:r.graham}})||'')+painelAmplya(r)+'<div class="ap-2 ap-2w"><section class="ap-card"><h3>Cotação</h3>'+(r.profitFechado?'<small class="ap-mut">Profit · FECHADO · '+E(new Date(r.precoEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</small>':r.profit?'<small class="ap-mut">Profit ao vivo</small>':'<small class="ap-mut">Screener · referência</small>')+grafico(r)+'</section><section class="ap-card"><h3>Resumo</h3><div class="ap-kv">'+
   [['Nota Raio-X',r.nota==null?'—':fmt(r.nota,2)+' / 4'],['P/L',r.pl==null?'—':fmt(r.pl,1)+'x'],['P/VP',r.pvp==null?'—':fmt(r.pvp,2)+'x'],['DY',pct(r.dy)],['ROE',pct(r.roe)],['ROIC',pct(r.roic)],
    ['DL/EBITDA',r.div_liq_ebitda==null?'—':fmt(r.div_liq_ebitda,1)+'x'],['Momentum 12m',sinal(r.momentum)],['RSI 14',fmt(r.rsi,0)],['Crowded',r.crowded==null?'—':fmt(r.crowded,0)+'%']].map(([k,v])=>'<div><span>'+k+(KQ[k]?q(KQ[k]):'')+'</span><b>'+v+'</b></div>').join('')+'</div>'+
   '<h4>Preço justo'+q('justo')+'</h4><div class="ap-kv">'+[['Graham',r.graham],['Bazin',r.bazin],['Gordon',r.gordon],['Teto próprio',r.proprio]].map(([k,v])=>'<div><span>'+k+'</span><b>'+(v==null?'—':'~'+fmt(v)+' <small class="'+cor(r.preco?(v/r.preco-1):null)+'">'+sinal(r.preco?(v/r.preco-1)*100:null,0)+'</small>')+'</b></div>').join('')+'</div>'+
@@ -1390,13 +1390,14 @@ function corpo(){
  if(st.tk&&st.tab!=='guia')return viewAtivo();
  return st.tab==='guia'?viewGuia():st.tab==='radar'?viewRadar():st.tab==='teses'?viewTeses():viewRank();
 }
-function view(tab){if(tab)st.tab=tab;css();return '<div id="ap-root" class="ap">'+corpo()+'</div>'}
-function render(){const el=d.getElementById('ap-root');if(!el)return;aplicaProfit();const html=corpo()+(st.q?cartaoQ(st.q):'');if(el._apHtml===html&&el.childElementCount>0)return;
+function view(tab){if(tab)st.tab=tab;css();requestAnimationFrame(()=>w.DiarioFichaExtras1390?.hidratar?.(d.getElementById('ap-root')));return '<div id="ap-root" class="ap">'+corpo()+'</div>'}
+function render(){const el=d.getElementById('ap-root');if(!el)return;aplicaProfit();const html=corpo()+(st.q?cartaoQ(st.q):'');if(el._apHtml===html&&el.childElementCount>0){w.DiarioFichaExtras1390?.hidratar?.(el);return;}
  const abertos=[...el.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
  w.DiarioScrollAbas?.capture(el);const sc=el.querySelector('.ap-scroll')?.scrollLeft;el.innerHTML=html;el._apHtml=html;
  if(abertos.length){const set=new Set(abertos);el.querySelectorAll('details').forEach(dt=>{const k=dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50);if(k&&set.has(k))dt.open=true;});}
  if(sc)el.querySelector('.ap-scroll')&&(el.querySelector('.ap-scroll').scrollLeft=sc);w.DiarioScrollAbas?.restore(el);
  calcRun(el.querySelector('.ap-calcs'));if(st.tk&&st.sub==='visao'){carregaSerie(st.tk);if(st.ibov)carregaSerie('BOVA11')}
+ w.DiarioFichaExtras1390?.hidratar?.(el);
  if(st.tab==='radar'&&st.rows&&!st.rotLoading&&!st.tk&&!st.rot?.arquivo&&(!st.rot||Date.now()-st.rot.at>12*3600000)&&!st._rotTentou){st._rotTentou=1;rotacao()}}
 function enter(tab){
  if(tab)st.tab=tab;

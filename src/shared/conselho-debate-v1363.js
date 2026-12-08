@@ -209,7 +209,7 @@
         const bt = d.createElement('button');
         bt.type = 'button';
         bt.className = 'btn s ap-btn-acc';
-        bt.dataset.debate1363 = tkRef;
+        bt.setAttribute('data-debate-1363', tkRef);
         bt.textContent = '⚔️ Debate Touro × Urso';
         bt.title = 'Roda o Debate Adversarial (Graham+Livermore vs Munger + Comitê de Risco + Memória dos seus trades)';
         acoesSec.prepend(bt);
@@ -221,7 +221,7 @@
         const bt = d.createElement('button');
         bt.type = 'button';
         bt.className = 'btn s';
-        bt.dataset.debateMesa1363 = '1';
+        bt.setAttribute('data-debate-mesa-1363', '1');
         bt.style.cssText = 'background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.5);color:#FDE68A';
         bt.textContent = '⚔️ Debate Touro × Urso + Risco';
         mesaRun.insertAdjacentElement('afterend', bt);
@@ -230,10 +230,11 @@
 
     d.addEventListener('click', (e) => {
       const b1 = e.target?.closest?.('[data-debate-1363]');
-      if (b1) { e.preventDefault(); dispararDebate(b1.dataset.debate1363); return; }
+      if (b1) { e.preventDefault(); e.stopPropagation(); dispararDebate(b1.getAttribute('data-debate-1363')); return; }
       const b2 = e.target?.closest?.('[data-debate-mesa-1363]');
       if (b2) {
         e.preventDefault();
+        e.stopPropagation();
         const tk = d.getElementById('an-mesa-tk')?.value?.trim().toUpperCase() || 'PETR4';
         dispararDebate(tk);
       }
