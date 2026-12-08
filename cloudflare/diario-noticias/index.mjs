@@ -41,6 +41,22 @@ const FONTES = [
   { nome: 'The Block', host: 'theblock.co', url: 'https://www.theblock.co/rss.xml', temaFixo:'cripto' },
   { nome: 'Livecoins', host: 'livecoins.com.br', url: 'https://livecoins.com.br/feed/', temaFixo:'cripto' },
   { nome: 'Portal do Bitcoin', host: 'portaldobitcoin.uol.com.br', url: 'https://portaldobitcoin.uol.com.br/feed/', temaFixo:'cripto' },
+  /* v1406: novas fontes pedidas pelo Luciano. RSS validado ao vivo; Google News (site:) p/ quem não tem RSS público; IBGE via API oficial (JSON). Fonte fora do ar é ignorada e listada como indisponível. */
+  { nome: 'Valor Econômico', host: 'valor.globo.com', url: 'https://pox.globo.com/rss/valor' },
+  { nome: 'Brazil Journal', host: 'braziljournal.com', url: 'https://braziljournal.com/feed/' },
+  { nome: 'Agência Brasil', host: 'agenciabrasil.ebc.com.br', url: 'https://agenciabrasil.ebc.com.br/rss/economia/feed.xml' },
+  { nome: 'EIA', host: 'eia.gov', url: 'https://www.eia.gov/rss/todayinenergy.xml', temaFixo:'petroleo' },
+  { nome: 'BEA', host: 'bea.gov', url: 'https://www.bea.gov/rss/rss.xml', temaFixo:'politica_economica' },
+  { nome: 'BLS Payroll', host: 'bls.gov', url: 'https://www.bls.gov/feed/empsit.rss', temaFixo:'politica_economica' },
+  { nome: 'BLS CPI', host: 'bls.gov', url: 'https://www.bls.gov/feed/cpi.rss', temaFixo:'politica_economica' },
+  { nome: 'CFTC', host: 'cftc.gov', url: 'https://www.cftc.gov/RSS/RSSGP/rssgp.xml', temaFixo:'politica_economica' },
+  { nome: 'USDA', host: 'usda.gov', url: 'https://www.usda.gov/rss/latest-releases.xml', temaFixo:'politica_economica' },
+  { nome: 'Nikkei Asia', host: 'asia.nikkei.com', url: 'https://asia.nikkei.com/rss/feed/nar' },
+  { nome: 'Reuters', host: 'reuters.com', url: 'https://news.google.com/rss/search?q=site:reuters.com&hl=en-US&gl=US&ceid=US:en', formato:'gnews' },
+  { nome: 'OPEP', host: 'opec.org', url: 'https://news.google.com/rss/search?q=site:opec.org&hl=en-US&gl=US&ceid=US:en', formato:'gnews' },
+  { nome: 'Caixin', host: 'caixinglobal.com', url: 'https://news.google.com/rss/search?q=site:caixinglobal.com&hl=en-US&gl=US&ceid=US:en', formato:'gnews' },
+  { nome: 'CoinShares', host: 'coinshares.com', url: 'https://news.google.com/rss/search?q=site:coinshares.com&hl=en-US&gl=US&ceid=US:en', formato:'gnews', temaFixo:'cripto' },
+  { nome: 'IBGE', host: 'agenciadenoticias.ibge.gov.br', url: 'https://servicodados.ibge.gov.br/api/v3/noticias/?qtd=15', formato:'ibge' },
 ];
 export const FONTES_CRIPTO = FONTES.filter(f=>f.temaFixo==='cripto').map(f=>f.nome);
 /* v846: perfis do X (FxTwitter RSS) lidos na borda, com cache compartilhado; títulos em inglês são traduzidos no app. */
@@ -73,7 +89,7 @@ export function tema(t) {
   if(/\b(bitcoin|ethereum|solana|criptomoedas?|cripto|crypto|btc|eth|xrp|stablecoins?|blockchain|binance|coinbase|defi|altcoins?|memecoins?)\b/.test(n))return 'cripto';
   if(/\b(petroleo|brent|wti|crude|oil|opep|opec|petrobras|petr4|diesel)\b/.test(n))return 'petroleo';
   if(/\b(minerio|iron ore|iron-ore|vale3|siderurgia|mining|steel)\b/.test(n))return 'minerio';
-  if(/\b(copom|selic|fed|fomc|powell|ipca|payroll|tarifa|tariff|congresso|congress|governo|government|eleicao|election|sancao|sanction|guerra|war|cpi|pce|gdp|pib|treasury|treasuries|yields?|juros|rates?|inflation|inflacao|ecb|boj|pboc|dolar|dollar)\b/.test(n))return 'politica_economica';
+  if(/\b(copom|selic|fed|fomc|powell|ipca|payroll|tarifa|tariff|congresso|congress|governo|government|eleicao|election|sancao|sanction|guerra|war|cpi|pce|gdp|pib|treasury|treasuries|yields?|juros|rates?|inflation|inflacao|ecb|boj|pboc|dolar|dollar|desemprego|desocupacao|pnad|employment|unemployment|jobless|nonfarm|consumer price|producer price|gross domestic product|personal income|ism|pmi|arrecadacao|leilao|auction|tesouro|divida|fiscal|orcamento|balanca comercial|superavit|deficit|producao industrial|varejo|varejista|comercio)\b/.test(n))return 'politica_economica';
   if(/\b(ira|iran|iranian|israel|israeli|missil|missile|ucrania|ukraine|russia|russian|china|chinese|taiwan|otan|nato|gaza|hormuz|ormuz|ataque militar|airstrike|military|militar|pentagon|pentagono)\b/.test(n))return 'geopolitica';
   if(/\b(acoes|acao|stock|shares|ibov|ibovespa|nasdaq|bolsa|earnings|balanco|resultado|lucro|dividendos|wall street)\b/.test(n))return 'acoes';
   return '';
@@ -118,6 +134,33 @@ export function lerX(xml,fonte,agora=Date.now()) {
   }
   return out;
 }
+/* v1406: Google News (site:) p/ fontes sem RSS público. O <source url> é só a home do veículo, então o link é o redirect do Google News, que cai na matéria original. */
+export function lerGoogleNews(xml,fonte,agora=Date.now()) {
+  const out=[];
+  for(const b of (String(xml||'').slice(0,160000).match(/<item\b[^>]*>[\s\S]*?<\/item>/gi)||[]).slice(0,45)){
+    const t=tag(b,'title').replace(/\s+-\s+[^-]{2,40}$/,'').slice(0,200);
+    const l=linkSeguro(tag(b,'link'),'news.google.com');
+    const d=Date.parse(tag(b,'pubDate')),cat=fonte.temaFixo||tema(t);
+    if(!cat||t.length<12||!l||!Number.isFinite(d)||d>agora+300000||d<agora-86400000)continue;
+    out.push({t,l,fonte:fonte.nome,d:new Date(d).toISOString(),tema:cat});
+  }
+  return out;
+}
+/* v1406: API oficial de notícias do IBGE (JSON; o RSS do site recusa robô). Data em dd/mm/aaaa, hora de Brasília; só entra o que tem tema de mercado. */
+export function lerIBGE(txt,fonte,agora=Date.now()) {
+  const out=[];
+  let v;try{v=JSON.parse(String(txt||''));}catch{return out;}
+  for(const it of (Array.isArray(v?.items)?v.items:[]).slice(0,15)){
+    const t=String(it?.titulo||'').replace(/\s+/g,' ').trim().slice(0,200);
+    const l=linkSeguro(String(it?.link||'').replace(/^http:\/\//i,'https://'),fonte.host);
+    const m=/^(\d{2})\/(\d{2})\/(\d{4})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(it?.data_publicacao||''));
+    const d=m?Date.UTC(+m[3],+m[2]-1,+m[1],+m[4]+3,+m[5],+(m[6]||0)):NaN;
+    const cat=tema(t);
+    if(!cat||t.length<12||!l||!Number.isFinite(d)||d>agora+300000||d<agora-86400000)continue;
+    out.push({t,l,fonte:fonte.nome,d:new Date(d).toISOString(),tema:cat});
+  }
+  return out;
+}
 export function deveColetar(now=new Date()){
   const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{
     timeZone:'America/Sao_Paulo',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
@@ -128,15 +171,21 @@ export function deveColetar(now=new Date()){
 export async function coletarNoticias(fetcher=fetch,agora=Date.now(),anteriores=[]){
   const resultados=await Promise.allSettled(FONTES.map(async f=>{
     // FxTwitter recusa User-Agent de robô: o X segue sem ele.
-    const r=await fetcher(f.url,{headers:f.formato==='x'?{Accept:'application/rss+xml, application/xml, text/xml'}:{Accept:'application/rss+xml, application/atom+xml, application/xml, text/xml','User-Agent':'DiarioTraderPublicFeed/1.0 (GitHub meudiariotrade)'},signal:AbortSignal.timeout(5500)});
+    const r=await fetcher(f.url,{headers:f.formato==='x'?{Accept:'application/rss+xml, application/xml, text/xml'}:f.formato==='ibge'?{Accept:'application/json'}:{Accept:'application/rss+xml, application/atom+xml, application/xml, text/xml','User-Agent':'DiarioTraderPublicFeed/1.0 (GitHub meudiariotrade)'},signal:AbortSignal.timeout(5500)});
     if(!r.ok)throw Error('Feed HTTP '+r.status);
-    const xml=await r.text();return f.formato==='atom'?lerSECAtom(xml,f,agora):f.formato==='x'?lerX(xml,f,agora):lerRSS(xml,f,agora);
+    const txt=await r.text();
+    if(f.formato==='atom')return lerSECAtom(txt,f,agora);
+    if(f.formato==='x')return lerX(txt,f,agora);
+    if(f.formato==='gnews')return lerGoogleNews(txt,f,agora);
+    if(f.formato==='ibge')return lerIBGE(txt,f,agora);
+    return lerRSS(txt,f,agora);
   }));
-  const map=new Map(),fontesOk=[],fontesIndisponiveis=[];
+  const map=new Map(),links=new Set(),fontesOk=[],fontesIndisponiveis=[];
   resultados.forEach((r,i)=>{
     if(r.status!=='fulfilled'){fontesIndisponiveis.push(FONTES[i].nome);return;}
     fontesOk.push(FONTES[i].nome);
     for(const item of r.value){
+      if(links.has(item.l))continue;links.add(item.l); // v1406: mesma matéria em dois feeds (mesmo link) aparece uma vez
       const k=normal(item.t).replace(/[^a-z0-9]+/g,' ').trim();
       if(!map.has(k))map.set(k,item);
     }
