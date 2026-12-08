@@ -701,7 +701,7 @@ function htmlCardArcaboucoFiscal(dados) {
     <div class="kpis">
       <div class="kpi"><div class="l">SUJEITA LC 200 (${ult.parcial ? `${ult.meses}M PARCIAL` : esc(anoAtual)})</div><div class="v ${(sujVal ?? ult.cresc_real ?? 0) > teto ? 'amb' : 'grn'}">${esc(fmtPct(sujVal ?? ult.cresc_real))}</div><div class="s">Total: ${esc(fmtPct(ult.cresc_real))} · Teto LC 200: +${teto.toFixed(1).replace('.', ',')}%</div></div>
       <div class="kpi"><div class="l">MÉDIA 4 ANOS COMPLETOS</div><div class="v ${(mm4Val ?? 0) > 3.5 ? 'amb' : ''}">${esc(fmtPct(mm4Val))}</div><div class="s">Total ${esc(mm4Jan)} · exclui ${esc(anoAtual)} parcial</div></div>
-      <div class="kpi"><div class="l">PRIMÁRIO ${esc(anoAtual)} (EXPECTATIVA)</div><div class="v ${(primCur ?? 0) < 0 ? 'red' : 'grn'}">${primCur != null ? `${esc(fmtPct(primCur))} PIB` : '—'}</div><div class="s">Focus BCB · Meta: +0,25% (piso 0,0%)</div></div>
+      <div class="kpi"><div class="l">PRIMÁRIO ${esc(anoAtual)} (CONSOLIDADO)</div><div class="v ${(primCur ?? 0) < 0 ? 'red' : 'grn'}">${primCur != null ? `${esc(fmtPct(primCur))} PIB` : '—'}</div><div class="s">Focus BCB · Meta: 0,00% (piso −0,25%)</div></div>
       <div class="kpi"><div class="l">DÍVIDA BRUTA (OBS. → ${esc(anoFim)})</div><div class="v org">${divObs != null && divFim != null ? `${divObs.toFixed(1).replace('.', ',')}%→${divFim.toFixed(1).replace('.', ',')}%` : '—'}</div><div class="s">Obs. BCB ${esc(divObsPer)} · DLSP: ${imp?.dlsp_obs_pib != null ? `${imp.dlsp_obs_pib.toFixed(1).replace('.', ',')}%` : '—'}</div></div>
     </div>
     <div>
@@ -720,7 +720,7 @@ function htmlCardArcaboucoFiscal(dados) {
         <rect x="${PR + 6}" y="${yTeto - 9}" width="64" height="18" rx="4" fill="#DC2626"/>
         <text x="${PR + 38}" y="${yTeto + 4}" text-anchor="middle" font-size="10.5" font-weight="800" font-family="ui-monospace,monospace" fill="#FFFFFF">+${teto.toFixed(1).replace('.', ',')}%</text>
         <line x1="${PL}" y1="${yProp}" x2="${PR}" y2="${yProp}" stroke="#D97706" stroke-width="1.6" stroke-dasharray="3 4"/>
-        ${mmPts ? `<polyline fill="none" stroke="#10B981" stroke-width="3" points="${mmPts}"/><circle cx="${lastX}" cy="${lastY}" r="5" fill="#10B981"/><text x="${lastX - 24}" y="${lastY - 12}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#065F46">MM4 (${ultMm.p.ano}): ${esc(fmtPct(ultMm.p.mm4))}</text>` : ''}
+        ${mmPts ? `<polyline fill="none" stroke="#10B981" stroke-width="3" points="${mmPts}"/><circle cx="${lastX}" cy="${lastY}" r="5" fill="#10B981"/><line x1="${lastX}" y1="${lastY - 6}" x2="${lastX}" y2="${toY(24) + 20}" stroke="#10B981" stroke-width="1.2"/><rect x="${Math.min(PR - 144, lastX - 72)}" y="${toY(24)}" width="144" height="20" rx="6" fill="#ECFDF5" stroke="#10B981" stroke-width="1.2"/><text x="${Math.min(PR - 72, lastX)}" y="${toY(24) + 14}" text-anchor="middle" font-size="11" font-weight="800" fill="#065F46">MM4 (${ultMm.p.ano}): ${esc(fmtPct(ultMm.p.mm4))}</text>` : ''}
       </svg>
     </div>
     <div>

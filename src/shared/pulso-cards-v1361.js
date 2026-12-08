@@ -476,7 +476,7 @@
     const kpis = [
       [`SUJEITA LC 200 (${ult.parcial ? `${ult.meses}M PARCIAL` : anoAtual})`, fmtPct(sujVal ?? ult.cresc_real), `Total: ${fmtPct(ult.cresc_real)} · Teto LC 200: +${teto.toFixed(1).replace('.', ',')}%`, (sujVal ?? ult.cresc_real ?? 0) > teto ? (ult.parcial ? '#B45309' : '#B91C1C') : '#15803D'],
       ['MÉDIA 4 ANOS COMPLETOS', fmtPct(mm4Val), `Total ${mm4Jan} · exclui ${anoAtual} parcial`, (mm4Val ?? 0) > 3.5 ? '#B45309' : '#0F172A'],
-      [`PRIMÁRIO ${anoAtual} (EXPECTATIVA)`, primCur != null ? `${fmtPct(primCur)} PIB` : '—', 'Focus BCB · Meta: +0,25% (piso 0,0%)', (primCur ?? 0) < 0 ? '#B91C1C' : '#15803D'],
+      [`PRIMÁRIO ${anoAtual} (CONSOLIDADO)`, primCur != null ? `${fmtPct(primCur)} PIB` : '—', 'Focus BCB · Meta: 0,00% (piso −0,25%)', (primCur ?? 0) < 0 ? '#B91C1C' : '#15803D'],
       [`DÍVIDA BRUTA (OBS. → ${anoFim})`, divObs != null && divFim != null ? `${divObs.toFixed(1).replace('.', ',')}%→${divFim.toFixed(1).replace('.', ',')}%` : '—', `Obs. BCB ${divObsPer} · DLSP: ${imp?.dlsp_obs_pib != null ? `${imp.dlsp_obs_pib.toFixed(1).replace('.', ',')}%` : '—'}`, '#C2410C'],
     ];
     kpis.forEach(([lbl, val, sub, cor], i) => {
@@ -551,8 +551,16 @@
       ctx.stroke();
       const ultMm = ptsMm[ptsMm.length - 1], lastX = PL + ultMm.i * slot + slot / 2, lastY = toY(ultMm.p.mm4);
       ctx.fillStyle = '#10B981'; ctx.beginPath(); ctx.arc(lastX, lastY, 5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#065F46'; ctx.font = '800 11.5px system-ui,-apple-system,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(`MM4 (${ultMm.p.ano}): ${fmtPct(ultMm.p.mm4)}`, lastX - 24, lastY - 12); ctx.textAlign = 'left';
+      /* Pill branca destacada acima da área das barras (nunca sobrepõe a barra de 2023!) */
+      const lblMm = `MM4 (${ultMm.p.ano}): ${fmtPct(ultMm.p.mm4)}`;
+      ctx.font = '800 11px system-ui,-apple-system,sans-serif';
+      const pw = ctx.measureText(lblMm).width + 16;
+      const pillY = toY(24);
+      const pillX = Math.min(PR - pw - 2, Math.max(PL + 4, lastX - pw / 2));
+      ctx.strokeStyle = '#10B981'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(lastX, lastY - 6); ctx.lineTo(lastX, pillY + 20); ctx.stroke();
+      roundRect(ctx, pillX, pillY, pw, 20, 6); ctx.fillStyle = '#ECFDF5'; ctx.fill(); ctx.strokeStyle = '#10B981'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = '#065F46'; ctx.textAlign = 'center';
+      ctx.fillText(lblMm, pillX + pw / 2, pillY + 14); ctx.textAlign = 'left';
     }
 
     /* Tabela Placar Fiscal */
@@ -598,35 +606,51 @@
       ctx.fillText(st || '—', cols[4].x + cols[4].w / 2, ry + 26); ctx.textAlign = 'left';
     });
 
+    /* Helper word-wrap sem cortar palavras no meio */
+    const drawWrapCard = (txt, x, y, maxW, lh, maxLines = 2) => {
+      const words = String(txt || '').split(/\s+/);
+      let line = '', row = 0;
+      for (const wd of words) {
+        const test = line ? `${line} ${wd}` : wd;
+        if (ctx.measureText(test).width > maxW && line) {
+          ctx.fillText(line, x, y + row * lh);
+          line = wd; row += 1;
+          if (row >= maxLines) break;
+        } else line = test;
+      }
+      if (line && row < maxLines) ctx.fillText(line, x, y + row * lh);
+    };
+
     /* Bloco Nova Regra Fiscal — Proposta 2027 */
     const PY = TY + 40 + 6 * rowH + 14;
-    roundRect(ctx, 40, PY, 1120, 198, 12);
+    roundRect(ctx, 40, PY, 1120, 204, 12);
     ctx.fillStyle = '#FFFBEB'; ctx.fill(); ctx.strokeStyle = '#FCD34D'; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.fillStyle = '#92400E'; ctx.font = '800 13px system-ui,-apple-system,sans-serif';
-    ctx.fillText('NOVA REGRA FISCAL — PROPOSTA 2027 (2ª ETAPA DO PLANO DO EQUILÍBRIO DAS CONTAS)', 56, PY + 25);
+    ctx.fillText('NOVA REGRA FISCAL — PROPOSTA 2027 (2ª ETAPA DO PLANO DO EQUILÍBRIO DAS CONTAS)', 56, PY + 24);
     const stLeg = String(prop?.status_legislativo || 'ANUNCIADA');
-    roundRect(ctx, 962, PY + 9, 182, 22, 11); ctx.fillStyle = '#FEF3C7'; ctx.fill(); ctx.strokeStyle = '#D97706'; ctx.lineWidth = 1; ctx.stroke();
+    roundRect(ctx, 962, PY + 8, 182, 22, 11); ctx.fillStyle = '#FEF3C7'; ctx.fill(); ctx.strokeStyle = '#D97706'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#92400E'; ctx.font = '800 10px system-ui,-apple-system,sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(`PROPOSTA · ${stLeg}`, 1053, PY + 24); ctx.textAlign = 'left';
+    ctx.fillText(`PROPOSTA · ${stLeg}`, 1053, PY + 23); ctx.textAlign = 'left';
     ctx.fillStyle = '#78350F'; ctx.font = '600 10.5px system-ui,-apple-system,sans-serif';
-    ctx.fillText(`${String(prop?.abrangencia || 'Despesas primárias da União sujeitas a limite')}. LC 200 (+2,5%) segue vigente até PEC e regulamentação.`, 56, PY + 44);
+    ctx.fillText(`${String(prop?.abrangencia || 'Despesas primárias da União sujeitas a limite')}. LC 200 (+2,5%) segue vigente até PEC e regulamentação.`, 56, PY + 43);
 
     (prop?.medidas || []).slice(0, 4).forEach((m, i) => {
-      const mx = 56 + i * 274, my = PY + 56, mw = 264, mh = 86;
+      const mx = 56 + i * 274, my = PY + 54, mw = 264, mh = 94;
       roundRect(ctx, mx, my, mw, mh, 8); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.strokeStyle = '#FDE68A'; ctx.stroke();
-      ctx.fillStyle = '#0F172A'; ctx.font = '800 11px system-ui,-apple-system,sans-serif';
-      const nome = String(m.nome || ''), p1 = nome.length > 31 ? nome.slice(0, nome.lastIndexOf(' ', 31)) : nome, p2 = nome.length > 31 ? nome.slice(p1.length).trim() : '';
-      ctx.fillText(p1, mx + 10, my + 20); if (p2) ctx.fillText(p2, mx + 10, my + 35);
-      ctx.fillStyle = '#64748B'; ctx.font = '600 10px system-ui,-apple-system,sans-serif'; ctx.fillText(String(m.detalhe || '').slice(0, 44), mx + 10, my + 56);
-      ctx.fillStyle = '#B45309'; ctx.font = '800 9.5px system-ui,-apple-system,sans-serif'; ctx.fillText(String(m.status || 'ANUNCIADA (PEC)'), mx + 10, my + 75);
+      ctx.fillStyle = '#0F172A'; ctx.font = '800 10.5px system-ui,-apple-system,sans-serif';
+      drawWrapCard(m.nome || '', mx + 10, my + 18, mw - 20, 14, 2);
+      ctx.fillStyle = '#64748B'; ctx.font = '600 9.5px system-ui,-apple-system,sans-serif';
+      drawWrapCard(m.detalhe || '', mx + 10, my + 50, mw - 20, 13, 2);
+      ctx.fillStyle = '#B45309'; ctx.font = '800 9.5px system-ui,-apple-system,sans-serif';
+      ctx.fillText(String(m.status || 'ANUNCIADA (PEC)'), mx + 10, my + 84);
     });
-    roundRect(ctx, 56, PY + 152, 1088, 34, 8); ctx.fillStyle = '#FEF3C7'; ctx.fill();
+    roundRect(ctx, 56, PY + 158, 1088, 34, 8); ctx.fillStyle = '#FEF3C7'; ctx.fill();
     ctx.fillStyle = '#78350F'; ctx.font = '700 10.5px system-ui,-apple-system,sans-serif';
-    ctx.fillText(`Potencial: R$ ${prop?.impacto_potencial_bi ?? 160} bi (R$ ${prop?.etapa1_estimada_bi ?? 60} bi 1ª + R$ ${prop?.etapa2_estimada_bi ?? 100} bi 2ª)  |  Realizado: R$ ${prop?.economia_realizada_bi ?? 0} · Pendente: R$ ${prop?.economia_pendente_bi ?? 160} bi  |  Fonte: Min. Fazenda (07/12/2026)`, 68, PY + 173);
+    ctx.fillText(`Potencial: R$ ${prop?.impacto_potencial_bi ?? 160} bi (R$ ${prop?.etapa1_estimada_bi ?? 60} bi 1ª + R$ ${prop?.etapa2_estimada_bi ?? 100} bi 2ª)  |  Realizado: R$ ${prop?.economia_realizada_bi ?? 0} · Pendente: R$ ${prop?.economia_pendente_bi ?? 160} bi  |  Fonte: Min. Fazenda (07/12/2026)`, 68, PY + 179);
 
     /* Bloco Impacto no Mercado Financeiro & Sustentabilidade Fiscal */
-    const MY = PY + 210;
-    roundRect(ctx, 40, MY, 1120, 140, 12);
+    const MY = PY + 214;
+    roundRect(ctx, 40, MY, 1120, 138, 12);
     ctx.fillStyle = '#F8FAFC'; ctx.fill(); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#0F172A'; ctx.font = '800 12px system-ui,-apple-system,sans-serif';
     ctx.fillText('IMPACTO NO MERCADO & SUSTENTABILIDADE', 56, MY + 24);
@@ -641,21 +665,22 @@
     ctx.fillText(pills, 1144, MY + 24); ctx.textAlign = 'left';
 
     cens.slice(0, 3).forEach((c, idx) => {
-      const cx = 56 + idx * 366, cy = MY + 38, cw = 354, ch = 88;
+      const cx = 56 + idx * 366, cy = MY + 36, cw = 354, ch = 90;
       roundRect(ctx, cx, cy, cw, ch, 8); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.strokeStyle = '#E2E8F0'; ctx.stroke();
       const barC = /Otimista/i.test(c.nome) ? '#16A34A' : /Estressado/i.test(c.nome) ? '#DC2626' : '#2563EB';
       ctx.fillStyle = barC; ctx.fillRect(cx, cy + 4, 4, ch - 8);
       const tagC = c.tipo || (/Focus/i.test(c.nome) ? 'PROJEÇÃO FOCUS' : 'SIMULAÇÃO');
-      ctx.fillStyle = '#0F172A'; ctx.font = '800 11px system-ui,-apple-system,sans-serif'; ctx.fillText(`${String(c.nome || '')} [${tagC}]`, cx + 14, cy + 22);
-      ctx.textAlign = 'right'; ctx.fillStyle = barC; ctx.font = '800 10.5px ui-monospace,monospace'; ctx.fillText(`DBGG 28: ${c.divida_2028}`, cx + cw - 10, cy + 22); ctx.textAlign = 'left';
-      ctx.fillStyle = '#334155'; ctx.font = '700 10.5px system-ui,-apple-system,sans-serif'; ctx.fillText(`Prim. 27: ${c.primario_2027} · IPCA 27: ${c.ipca_2027}`, cx + 14, cy + 42);
-      ctx.fillStyle = '#64748B'; ctx.font = '600 9.5px system-ui,-apple-system,sans-serif'; ctx.fillText(String(c.premissas || c.mercado || '').slice(0, 56), cx + 14, cy + 60);
-      ctx.fillStyle = '#64748B'; ctx.font = '600 9.5px system-ui,-apple-system,sans-serif'; ctx.fillText(String(c.mercado || '').slice(0, 56), cx + 14, cy + 76);
+      ctx.fillStyle = '#0F172A'; ctx.font = '800 11px system-ui,-apple-system,sans-serif'; ctx.fillText(`${String(c.nome || '')} [${tagC}]`, cx + 14, cy + 20);
+      ctx.textAlign = 'right'; ctx.fillStyle = barC; ctx.font = '800 10.5px ui-monospace,monospace'; ctx.fillText(`DBGG 28: ${c.divida_2028}`, cx + cw - 10, cy + 20); ctx.textAlign = 'left';
+      ctx.fillStyle = '#334155'; ctx.font = '700 10.5px system-ui,-apple-system,sans-serif'; ctx.fillText(`Prim. 27: ${c.primario_2027} · IPCA 27: ${c.ipca_2027}`, cx + 14, cy + 38);
+      ctx.fillStyle = '#475569'; ctx.font = '600 9.5px system-ui,-apple-system,sans-serif'; ctx.fillText(String(c.premissas || ''), cx + 14, cy + 54);
+      ctx.fillStyle = '#64748B'; ctx.font = '600 9.5px system-ui,-apple-system,sans-serif';
+      drawWrapCard(c.mercado || '', cx + 14, cy + 70, cw - 24, 13, 2);
     });
 
     /* Rodapé */
     ctx.fillStyle = '#64748B'; ctx.font = '500 11px system-ui,-apple-system,sans-serif';
-    ctx.fillText('*2026 parcial (Jan–Out vs. Jan–Out/25). Fontes: Tesouro Nacional (RTN IPCA), BCB (SGS + Focus), IBGE e Min. Fazenda (07/12/2026) · Zero Supabase', 40, 1340);
+    ctx.fillText('*2026 parcial (Jan–Out vs. Jan–Out/25). Fontes: Tesouro Nacional (RTN IPCA), BCB (SGS + Focus), IBGE e Min. Fazenda (07/12/2026) · Zero Supabase', 40, 1344);
     return cv.toDataURL('image/png');
   }
 
@@ -832,7 +857,8 @@
         <details style="margin-top:8px;background:${cardBg};border:1px solid ${bd};border-radius:8px;padding:8px 10px">
           <summary style="cursor:pointer;font-size:11.5px;font-weight:800">🧮 Abrir memória de cálculo dos 3 cenários (dinâmica Dívida/PIB)</summary>
           <div style="margin-top:6px;font-size:11px;color:${mut}">
-            <b>Equação Dívida/PIB:</b> <code style="background:${codeBg};padding:2px 5px;border-radius:4px">${escH(cens[0]?.formula || 'd_t = d_{t-1} × (1 + i_t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajustes_t')}</code>
+            <b>Equação Dívida/PIB:</b> <code style="background:${codeBg};padding:2px 5px;border-radius:4px">${escH(cens[0]?.formula || 'd_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajustes_t')}</code>
+            ${cens[0]?.nota_juros ? `<div style="margin-top:5px;line-height:1.4"><b>Nota de juros e ajustes:</b> ${escH(cens[0].nota_juros)}</div>` : ''}
             ${memHtml}
           </div>
         </details>
@@ -850,8 +876,9 @@
           </table></div>
           ${reg ? `<div style="background:${cardBg};border:1px solid ${bd};border-radius:8px;padding:8px 10px;font-size:11.5px">
             <b>Regimes Fiscais (últimos 12m · DBGG/PIB):</b> <span style="color:${mut}">${escH(reg.criterio || '')}</span><br>
-            • <b>Deterioração (${reg.meses_deterioracao}m):</b> Dólar <b>${fmtS(reg.dolar_media_deterioracao_pct)}/mês</b> · Ibovespa <b>${fmtS(reg.ibov_media_deterioracao_pct)}/mês</b><br>
-            • <b>Estabilidade/Melhora (${reg.meses_estabilidade_melhora}m):</b> Dólar <b>${fmtS(reg.dolar_media_melhora_pct)}/mês</b> · Ibovespa <b>${fmtS(reg.ibov_media_melhora_pct)}/mês</b>
+            • <b>Deterioração (n = ${reg.meses_deterioracao} meses):</b> Dólar <b>${fmtS(reg.dolar_media_deterioracao_pct)}/mês</b> · Ibovespa <b>${fmtS(reg.ibov_media_deterioracao_pct)}/mês</b><br>
+            • <b>Estabilidade/Melhora (n = ${reg.meses_estabilidade_melhora} meses):</b> Dólar <b>${fmtS(reg.dolar_media_melhora_pct)}/mês</b> · Ibovespa <b>${fmtS(reg.ibov_media_melhora_pct)}/mês</b>
+            ${reg.aviso_amostra ? `<div style="margin-top:4px;font-size:10.5px;color:#B45309">⚠️ ${escH(reg.aviso_amostra)}</div>` : ''}
           </div>` : ''}
           <ul style="margin:0;padding-left:16px;font-size:11px;color:${mut};line-height:1.45">${canaisHtml}</ul>
           ${indispHtml ? `<div style="font-size:10.5px;color:${mut}"><b>Séries sem base diária pública (não estimadas):</b><ul style="margin:2px 0 0;padding-left:16px">${indispHtml}</ul></div>` : ''}

@@ -31,6 +31,12 @@ const METAS_VIGENTES = {
     2027: { meta: 0.5, piso: 0.25, teto: 0.75 },
     2028: { meta: 1.0, piso: 0.75, teto: 1.25 },
   },
+  /* Meta LDO equivalente para Setor Público Consolidado (comparável à base do Boletim Focus · inclui entes subnacionais e estatais) */
+  primario_consolidado_pib: {
+    2026: { meta: 0.0, piso: -0.25, teto: 0.25 },
+    2027: { meta: 0.25, piso: 0.0, teto: 0.5 },
+    2028: { meta: 0.75, piso: 0.5, teto: 1.0 },
+  },
   ipca_meta: 3.0,
   ipca_teto: 4.5,
 };
@@ -432,10 +438,11 @@ function brDataParaIso(brDate) {
 }
 
 async function bcbSgsSerie(serie, n = 14) {
+  const hojeIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
   for (let tentativa = 0; tentativa < 2; tentativa += 1) {
     try {
       const r = await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie}/dados/ultimos/${n}?formato=json`, {
-        headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1385' },
+        headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1389' },
         signal: AbortSignal.timeout(12000),
       });
       if (!r.ok) continue;
@@ -447,7 +454,7 @@ async function bcbSgsSerie(serie, n = 14) {
           data: String(x?.data || ''),
           valor: Number(String(x?.valor || '').replace(',', '.')),
         }))
-        .filter((x) => x.iso && Number.isFinite(x.valor))
+        .filter((x) => x.iso && x.iso <= hojeIso && Number.isFinite(x.valor))
         .sort((a, b) => a.iso.localeCompare(b.iso));
       if (!pts.length) continue;
       const ult = pts[pts.length - 1];
@@ -603,8 +610,8 @@ function montarPlacar(rtn, realidadeBcb, focus) {
   const jurosPib = realidadeBcb?.juros_nominais_12m_pib?.valor ?? null;
   const nomPer = realidadeBcb?.resultado_nominal_12m_pib?.periodo || divObsPer;
 
-  const metaPrimCur = METAS_VIGENTES.primario_pib[anoAtual] || { meta: 0.25, piso: 0.0 };
-  const metaPrimProx = METAS_VIGENTES.primario_pib[proxAno] || { meta: 0.5, piso: 0.25 };
+  const metaPrimCur = METAS_VIGENTES.primario_consolidado_pib[anoAtual] || { meta: 0.0, piso: -0.25 };
+  const metaPrimProx = METAS_VIGENTES.primario_consolidado_pib[proxAno] || { meta: 0.25, piso: 0.0 };
   const tetoLc = METAS_VIGENTES.despesa_teto_arcabouco;
 
   const fmtS = (v, suf = '%') => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2).replace('.', ',')}${suf}`);
@@ -654,17 +661,17 @@ function montarPlacar(rtn, realidadeBcb, focus) {
     });
   }
 
-  /* 4. Resultado Primário 2026 & 2027 — EXPECTATIVA (Focus) vs. META (LDO) */
+  /* 4. Resultado Primário Consolidado 2026 & 2027 — EXPECTATIVA (Focus Consolidado) vs. META (LDO Consolidado · mesma base!) */
   if (primCur != null) {
     const gap = +(primCur - metaPrimCur.meta).toFixed(2);
     placar.push({
-      categoria: 'EXPECTATIVA · FOCUS',
-      indicador: `Primário ${anoAtual} & ${proxAno} (% PIB · Focus)`,
-      promessa: `${fmtS(metaPrimCur.meta)} (26) · ${fmtS(metaPrimProx.meta)} (27)`,
+      categoria: 'EXPECTATIVA · FOCUS (CONSOLIDADO)',
+      indicador: `Primário Consolidado ${anoAtual}/${proxAno} (% PIB)`,
+      promessa: `${fmtS(metaPrimCur.meta)} (26) · ${fmtS(metaPrimProx.meta)} (27) LDO`,
       realizado: `${fmtS(primCur)} (26) · ${primProx != null ? fmtS(primProx) : '—'} (27)`,
       desvio: `${fmtS(gap, ' p.p.')} (26)`,
       status: primCur < metaPrimCur.piso ? 'PROJEÇÃO DE RISCO' : primCur < metaPrimCur.meta ? 'ALERTA DE EXECUÇÃO' : 'DENTRO DO LIMITE',
-      fonte: `BCB Boletim Focus (${focus.data_focus})`,
+      fonte: `BCB Boletim Focus Consolidado (${focus.data_focus}) vs. Meta LDO Consolidado`,
     });
   }
 
@@ -721,9 +728,10 @@ function calcularTermometroFiscal(rtn, bcb, focus) {
 
   const primCur = focus?.primario?.[anoAtual]?.mediana ?? null;
   const primProx = focus?.primario?.[proxAno]?.mediana ?? null;
-  const metaPrimCur = METAS_VIGENTES.primario_pib[Number(anoAtual)]?.meta ?? 0.25;
-  const pisoPrimCur = METAS_VIGENTES.primario_pib[Number(anoAtual)]?.piso ?? 0.0;
-  const pisoPrimProx = METAS_VIGENTES.primario_pib[Number(proxAno)]?.piso ?? 0.25;
+  /* Mesma base: Focus Setor Público Consolidado vs. Meta LDO Setor Público Consolidado */
+  const metaPrimCur = METAS_VIGENTES.primario_consolidado_pib[Number(anoAtual)]?.meta ?? 0.0;
+  const pisoPrimCur = METAS_VIGENTES.primario_consolidado_pib[Number(anoAtual)]?.piso ?? -0.25;
+  const pisoPrimProx = METAS_VIGENTES.primario_consolidado_pib[Number(proxAno)]?.piso ?? 0.0;
   const dbggObs = bcb?.divida_bruta_pib?.valor ?? null;
   const dbgg28 = focus?.divida_bruta?.[mais2Ano]?.mediana ?? null;
   const delta28 = (dbggObs != null && dbgg28 != null) ? +(dbgg28 - dbggObs).toFixed(2) : null;
@@ -736,23 +744,23 @@ function calcularTermometroFiscal(rtn, bcb, focus) {
   /* 5 pilares determinísticos (20% cada). Se algum dado oficial faltar, NÃO inventa nota! */
   const pilares = [];
 
-  /* Pilar 1: Resultado Primário */
+  /* Pilar 1: Resultado Primário (Consolidado vs. Consolidado — mesma base!) */
   if (primCur != null) {
     const bruto = 35 + (metaPrimCur - primCur) * 55;
     const sc = clamp(bruto);
     pilares.push({
       id: 'primario', nome: 'Resultado primário', peso: 20, disponivel: true, score: sc, faixa_pilar: faixaScore(sc),
-      dado: `Focus ${anoAtual}: ${fmt(primCur)}% PIB`,
-      indicadores: [`Primário Focus ${anoAtual}: ${fmt(primCur)}% PIB`, `Meta LDO ${anoAtual}: +${fmt(metaPrimCur)}% PIB`],
-      formula: 'clamp(0, 100, 35 + (meta_prim − prim_focus) × 55)',
+      dado: `Focus Consolidado ${anoAtual}: ${fmt(primCur)}% PIB`,
+      indicadores: [`Primário Consolidado Focus ${anoAtual}: ${fmt(primCur)}% PIB`, `Meta LDO Consolidado ${anoAtual}: ${fmt(metaPrimCur)}% PIB (piso ${fmt(pisoPrimCur)}%)`],
+      formula: 'clamp(0, 100, 35 + (meta_prim_consolidado − prim_focus_consolidado) × 55)',
       calculo: `35 + (${fmt(metaPrimCur)} − (${fmt(primCur)})) × 55 = ${fmt(bruto)} → ${sc}`,
       data_referencia: focus.data_focus || '—',
-      fonte: `Focus ${focus.data_focus}`,
+      fonte: `Focus Consolidado ${focus.data_focus}`,
     });
   } else {
     pilares.push({
       id: 'primario', nome: 'Resultado primário', peso: 20, disponivel: false, score: null, faixa_pilar: 'Indisponível',
-      dado: 'Dado indisponível', indicadores: [], formula: 'clamp(0, 100, 35 + (meta_prim − prim_focus) × 55)',
+      dado: 'Dado indisponível', indicadores: [], formula: 'clamp(0, 100, 35 + (meta_prim_consolidado − prim_focus_consolidado) × 55)',
       calculo: 'Pilar excluído por ausência de dado oficial no Focus.', limitacao: 'Projeção primária Focus ausente.',
       data_referencia: '—', fonte: 'BCB Boletim Focus',
     });
@@ -830,34 +838,35 @@ function calcularTermometroFiscal(rtn, bcb, focus) {
     });
   }
 
-  /* Pilar 5: Cumprimento das Metas Fiscais */
+  /* Pilar 5: Cumprimento das Metas Fiscais — execução parcial (10/12m) tem peso 0,5 (alerta, NÃO descumprimento anual!) */
+  const despPeso = suj == null ? 0 : (suj <= METAS_VIGENTES.despesa_teto_arcabouco ? 0 : (ult.parcial ? 0.5 : 1.0));
   const checks = [
-    suj != null ? { nome: 'Despesa Sujeita LC 200 ≤ +2,5%', fora: suj > METAS_VIGENTES.despesa_teto_arcabouco } : null,
-    primCur != null ? { nome: `Primário ${anoAtual} ≥ piso (${fmt(pisoPrimCur)}%)`, fora: primCur < pisoPrimCur } : null,
-    primProx != null ? { nome: `Primário ${proxAno} ≥ piso (+${fmt(pisoPrimProx)}%)`, fora: primProx < pisoPrimProx } : null,
-    ipcaObs != null ? { nome: 'IPCA 12m ≤ teto CMN (4,50%)', fora: ipcaObs > METAS_VIGENTES.ipca_teto } : null,
+    suj != null ? { nome: `Despesa Sujeita LC 200 ≤ +2,5%${ult.parcial ? ` (${ult.meses || 10}/12m parcial · peso 0,5)` : ''}`, peso: despPeso, simbolo: despPeso === 0 ? '✓' : (ult.parcial ? '⚠' : '✗') } : null,
+    primCur != null ? { nome: `Primário Consolidado ${anoAtual} ≥ piso (${fmt(pisoPrimCur)}%)`, peso: primCur < pisoPrimCur ? 1 : 0, simbolo: primCur < pisoPrimCur ? '✗' : '✓' } : null,
+    primProx != null ? { nome: `Primário Consolidado ${proxAno} ≥ piso (${fmt(pisoPrimProx)}%)`, peso: primProx < pisoPrimProx ? 1 : 0, simbolo: primProx < pisoPrimProx ? '✗' : '✓' } : null,
+    ipcaObs != null ? { nome: 'IPCA 12m ≤ teto CMN (4,50%)', peso: ipcaObs > METAS_VIGENTES.ipca_teto ? 1 : 0, simbolo: ipcaObs > METAS_VIGENTES.ipca_teto ? '✗' : '✓' } : null,
   ].filter(Boolean);
 
   if (checks.length >= 3) {
-    const regrasFora = checks.filter((c) => c.fora).length;
-    const fracFora = regrasFora / checks.length;
+    const somaFora = checks.reduce((s, c) => s + c.peso, 0);
+    const fracFora = somaFora / checks.length;
     const bruto = 12 + fracFora * 80;
     const sc = clamp(bruto);
     pilares.push({
       id: 'metas', nome: 'Cumprimento das metas fiscais', peso: 20, disponivel: true, score: sc, faixa_pilar: faixaScore(sc),
-      dado: `${checks.length - regrasFora}/${checks.length} parâmetros dentro da banda`,
-      indicadores: checks.map((c) => `${c.fora ? '✗' : '✓'} ${c.nome}`),
-      formula: 'clamp(0, 100, 12 + (regras_fora / total_avaliadas) × 80)',
-      calculo: `12 + (${regrasFora}/${checks.length}) × 80 = ${fmt(bruto)} → ${sc}`,
+      dado: `${fmt(somaFora, 1)}/${checks.length} fora/alerta (parcial = 0,5)`,
+      indicadores: checks.map((c) => `${c.simbolo} ${c.nome}`),
+      formula: 'clamp(0, 100, 12 + (peso_desvios / total_avaliadas) × 80)  [parcial = 0,5]',
+      calculo: `12 + (${fmt(somaFora, 1)}/${checks.length}) × 80 = ${fmt(bruto)} → ${sc}`,
       data_referencia: `${rtn.rtn_ref || ''} / Focus ${focus.data_focus || ''}`,
-      fonte: 'LC 200/2023 + CMN',
+      fonte: 'LC 200/2023 + LDO + CMN',
     });
   } else {
     pilares.push({
       id: 'metas', nome: 'Cumprimento das metas fiscais', peso: 20, disponivel: false, score: null, faixa_pilar: 'Indisponível',
-      dado: 'Dados insuficientes', indicadores: [], formula: 'clamp(0, 100, 12 + (regras_fora / total_avaliadas) × 80)',
+      dado: 'Dados insuficientes', indicadores: [], formula: 'clamp(0, 100, 12 + (peso_desvios / total_avaliadas) × 80)',
       calculo: 'Menos de 3 parâmetros oficiais disponíveis para avaliação.', limitacao: 'Parâmetros insuficientes.',
-      data_referencia: '—', fonte: 'LC 200/2023 + CMN',
+      data_referencia: '—', fonte: 'LC 200/2023 + LDO + CMN',
     });
   }
 
@@ -993,6 +1002,7 @@ async function coletarCorrelacoesMercado(bcb) {
     ],
     regimes_fiscais_12m: {
       criterio: 'Meses com alta da DBGG/PIB ≥ +0,30 p.p. (deterioração) vs. demais meses (estabilidade/melhora), últimos 12m BCB SGS 13762.',
+      aviso_amostra: `Amostra pequena (n = ${Math.max(detUsd.length, detIbov.length)} vs. ${Math.max(melUsd.length, melIbov.length)} meses): leitura apenas exploratória, sem significância estatística para inferência causal.`,
       meses_deterioracao: Math.max(detUsd.length, detIbov.length),
       meses_estabilidade_melhora: Math.max(melUsd.length, melIbov.length),
       dolar_media_deterioracao_pct: media(detUsd),
@@ -1047,7 +1057,7 @@ function montarImpactoMercado(rtn, bcb, correlacoes) {
       { conceito: 'Juros Nominais Apropriados (% PIB)', definicao: 'Despesa financeira total acumulada em 12m pelo setor público (BCB SGS 5727 − 5793).' },
       { conceito: 'Juro Real Ex-Post (% a.a.)', definicao: 'Taxa Selic descontada do IPCA 12m pela equação de Fisher: (1+Selic)/(1+IPCA) − 1.' },
       { conceito: 'Taxa Selic Meta (% a.a.)', definicao: 'Taxa básica definida pelo Copom (BCB SGS 432) — não é igual ao custo total da dívida.' },
-      { conceito: 'Custo Médio da Dívida (DPF)', definicao: 'Custo médio ponderado do estoque (Selic, IPCA+, Prefixado e Câmbio); varia conforme indexadores e prazos.' },
+      { conceito: 'Custo Médio / Implícito sobre DBGG', definicao: 'Razão Juros Nominais / DBGG (~10,8% a.a.) é inferior à Selic porque parte da dívida bruta tem contrapartida em reservas e caixa.' },
     ],
     explicacao_juros_divida: 'Quando a taxa de juros real implícita sobre a dívida (r) supera o crescimento real do PIB (g), a razão DBGG/PIB cresce por inércia financeira mesmo com déficit primário zero — exigindo superávit primário estrutural ou queda sustentada do juro real para estabilizar a trajetória.',
     leitura: `Juros nominais de ${jTxt} combinados a déficit primário exigem superávit primário estrutural ou queda do juro real (r < g) para estabilizar a DBGG/PIB.`,
@@ -1069,7 +1079,7 @@ function simularTrajetoriaDivida({ dInicial, passos }) {
     let ajustes = s.ajustes_pib ?? 0;
     let dFinal = +(dCur * fator - s.primario_pib + ajustes).toFixed(2);
     if (s.divida_alvo_oficial != null) {
-      /* No cenário Focus, calcula o ajuste patrimonial/residual implícito que concilia com a mediana oficial Focus */
+      /* No cenário Focus, calcula o ajuste patrimonial/cambial/residual implícito que concilia com a mediana oficial Focus */
       ajustes = +(s.divida_alvo_oficial - (dCur * fator - s.primario_pib)).toFixed(2);
       dFinal = +s.divida_alvo_oficial.toFixed(2);
     }
@@ -1106,18 +1116,27 @@ function montarCenariosFuturos(bcb, focus) {
   const ipca2 = focus?.ipca?.[a2]?.mediana ?? 4.8;
   const pib1 = focus?.pib?.[a1]?.mediana ?? 1.0;
   const pib2 = focus?.pib?.[a2]?.mediana ?? 1.5;
-  const selic1 = focus?.selic?.[a1]?.mediana ?? (bcb?.selic_meta?.valor ?? 13.75);
+  const selicAtual = bcb?.selic_meta?.valor ?? 13.75;
+  const selic1 = focus?.selic?.[a1]?.mediana ?? selicAtual;
   const selic2 = focus?.selic?.[a2]?.mediana ?? Math.max(10.5, selic1 - 1.5);
   const juroObs = bcb?.juro_real_expost?.valor ?? 8.7;
 
-  const formulaTxt = 'd_t = d_{t-1} × (1 + i_t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajustes_t';
+  /* Taxa nominal implícita observada sobre a DBGG (Juros Nominais 12m / DBGG) — evita superestimar juros aplicando Selic cheia sobre a dívida bruta! */
+  const dbggObs = bcb?.divida_bruta_pib?.valor ?? 83.7;
+  const jurosNomPib = bcb?.juros_nominais_12m_pib?.valor ?? 9.03;
+  const taxaImplDbggObs = +((jurosNomPib / dbggObs) * 100).toFixed(2); // ~10,79% a.a.
+  const iBase1 = +(taxaImplDbggObs + (selic1 - selicAtual) * 0.75).toFixed(2);
+  const iBase2 = +(taxaImplDbggObs + (selic2 - selicAtual) * 0.75).toFixed(2);
 
-  /* 1. Cenário Otimista (SIMULAÇÃO própria — equação exata de dinâmica da dívida/PIB) */
+  const formulaTxt = 'd_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajustes_t';
+  const notaJuros = `Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (${jurosNomPib.toFixed(2).replace('.', ',')}% / ${dbggObs.toFixed(2).replace('.', ',')}% = ${taxaImplDbggObs.toFixed(2).replace('.', ',')}% a.a.), inferior à Selic (${selicAtual.toFixed(2).replace('.', ',')}%) pois parte da dívida bruta tem contrapartida em reservas e caixa. No cenário Base (Focus), a coluna Ajustes mostra o resíduo patrimonial/cambial implícito para conciliar a equação com a mediana oficial do Focus.`;
+
+  /* 1. Cenário Otimista (SIMULAÇÃO própria — equação exata com taxa implícita DBGG) */
   const simOtim = simularTrajetoriaDivida({
     dInicial: d0,
     passos: [
-      { ano: Number(a1), juros_nominais_taxa: +(selic1 - 1.8).toFixed(2), pib_real: +(pib1 + 0.8).toFixed(2), inflacao: +(ipca1 - 1.1).toFixed(2), primario_pib: +(prim1 + 0.7).toFixed(2), ajustes_pib: 0 },
-      { ano: Number(a2), juros_nominais_taxa: +(selic2 - 2.0).toFixed(2), pib_real: +(pib2 + 0.7).toFixed(2), inflacao: +(ipca2 - 1.0).toFixed(2), primario_pib: +(prim2 + 1.0).toFixed(2), ajustes_pib: 0 },
+      { ano: Number(a1), juros_nominais_taxa: +(iBase1 - 1.2).toFixed(2), pib_real: +(pib1 + 0.8).toFixed(2), inflacao: +(ipca1 - 1.1).toFixed(2), primario_pib: +(prim1 + 0.7).toFixed(2), ajustes_pib: 0 },
+      { ano: Number(a2), juros_nominais_taxa: +(iBase2 - 1.5).toFixed(2), pib_real: +(pib2 + 0.7).toFixed(2), inflacao: +(ipca2 - 1.0).toFixed(2), primario_pib: +(prim2 + 1.0).toFixed(2), ajustes_pib: 0 },
     ],
   });
 
@@ -1125,8 +1144,8 @@ function montarCenariosFuturos(bcb, focus) {
   const simBase = simularTrajetoriaDivida({
     dInicial: d0,
     passos: [
-      { ano: Number(a1), juros_nominais_taxa: selic1, pib_real: pib1, inflacao: ipca1, primario_pib: prim1, divida_alvo_oficial: d1Focus },
-      { ano: Number(a2), juros_nominais_taxa: selic2, pib_real: pib2, inflacao: ipca2, primario_pib: prim2, divida_alvo_oficial: d2Focus },
+      { ano: Number(a1), juros_nominais_taxa: iBase1, pib_real: pib1, inflacao: ipca1, primario_pib: prim1, divida_alvo_oficial: d1Focus },
+      { ano: Number(a2), juros_nominais_taxa: iBase2, pib_real: pib2, inflacao: ipca2, primario_pib: prim2, divida_alvo_oficial: d2Focus },
     ],
   });
 
@@ -1134,8 +1153,8 @@ function montarCenariosFuturos(bcb, focus) {
   const simEstr = simularTrajetoriaDivida({
     dInicial: d0,
     passos: [
-      { ano: Number(a1), juros_nominais_taxa: +(selic1 + 2.0).toFixed(2), pib_real: +Math.max(0.4, pib1 - 0.5).toFixed(2), inflacao: +(ipca1 + 1.2).toFixed(2), primario_pib: +(prim1 - 0.6).toFixed(2), ajustes_pib: 0.5 },
-      { ano: Number(a2), juros_nominais_taxa: +(selic2 + 2.5).toFixed(2), pib_real: +Math.max(0.4, pib2 - 0.8).toFixed(2), inflacao: +(ipca2 + 1.5).toFixed(2), primario_pib: +(prim2 - 0.8).toFixed(2), ajustes_pib: 0.5 },
+      { ano: Number(a1), juros_nominais_taxa: +(iBase1 + 1.8).toFixed(2), pib_real: +Math.max(0.4, pib1 - 0.5).toFixed(2), inflacao: +(ipca1 + 1.2).toFixed(2), primario_pib: +(prim1 - 0.6).toFixed(2), ajustes_pib: 0.5 },
+      { ano: Number(a2), juros_nominais_taxa: +(iBase2 + 2.2).toFixed(2), pib_real: +Math.max(0.4, pib2 - 0.8).toFixed(2), inflacao: +(ipca2 + 1.5).toFixed(2), primario_pib: +(prim2 - 0.8).toFixed(2), ajustes_pib: 0.5 },
     ],
   });
 
@@ -1145,11 +1164,12 @@ function montarCenariosFuturos(bcb, focus) {
       tipo: 'SIMULAÇÃO',
       gatilho: 'Aprovação PEC 2027 + consolidação fiscal (simulação própria, não é previsão oficial)',
       formula: formulaTxt,
-      premissas: `PIB +${(pib1 + 0.8).toFixed(1).replace('.', ',')}% · Juro real ~6,5%`,
+      nota_juros: notaJuros,
+      premissas: `PIB +${(pib1 + 0.8).toFixed(1).replace('.', ',')}% · i_DBGG ${(iBase1 - 1.2).toFixed(1).replace('.', ',')}%`,
       divida_2028: `${simOtim.divida_final.toFixed(1).replace('.', ',')}% PIB`,
       primario_2027: `${(prim1 + 0.7) >= 0 ? '+' : ''}${(prim1 + 0.7).toFixed(2).replace('.', ',')}%`,
       ipca_2027: `${(ipca1 - 1.1).toFixed(2).replace('.', ',')}%`,
-      mercado: 'Fechamento da curva DI longa, alívio no dólar e re-rating na B3',
+      mercado: 'Fechamento dos DIs longos, alívio no dólar e alta na B3',
       memoria_calculo: simOtim.memoria,
     },
     {
@@ -1157,11 +1177,12 @@ function montarCenariosFuturos(bcb, focus) {
       tipo: 'PROJEÇÃO FOCUS',
       gatilho: `Consenso Boletim Focus BCB (ref. ${focus.data_focus})`,
       formula: formulaTxt,
-      premissas: `PIB +${pib1.toFixed(1).replace('.', ',')}% · Juro real ~${juroObs.toFixed(1).replace('.', ',')}%`,
+      nota_juros: notaJuros,
+      premissas: `PIB +${pib1.toFixed(1).replace('.', ',')}% · i_DBGG ${iBase1.toFixed(1).replace('.', ',')}%`,
       divida_2028: `${simBase.divida_final.toFixed(1).replace('.', ',')}% PIB`,
       primario_2027: `${prim1.toFixed(2).replace('.', ',')}%`,
       ipca_2027: `${ipca1.toFixed(2).replace('.', ',')}%`,
-      mercado: 'Juro real restritivo, prêmio fiscal persistente e dólar volátil',
+      mercado: 'Juro real restritivo, prêmio fiscal e dólar volátil',
       memoria_calculo: simBase.memoria,
     },
     {
@@ -1169,11 +1190,12 @@ function montarCenariosFuturos(bcb, focus) {
       tipo: 'SIMULAÇÃO',
       gatilho: 'Sem ajuste / desancoragem das expectativas (simulação própria, não é previsão oficial)',
       formula: formulaTxt,
-      premissas: `PIB +${Math.max(0.4, pib1 - 0.5).toFixed(1).replace('.', ',')}% · Juro real ~9,5%`,
+      nota_juros: notaJuros,
+      premissas: `PIB +${Math.max(0.4, pib1 - 0.5).toFixed(1).replace('.', ',')}% · i_DBGG ${(iBase1 + 1.8).toFixed(1).replace('.', ',')}%`,
       divida_2028: `${simEstr.divida_final.toFixed(1).replace('.', ',')}% PIB`,
       primario_2027: `${(prim1 - 0.6).toFixed(2).replace('.', ',')}%`,
       ipca_2027: `${(ipca1 + 1.2).toFixed(2).replace('.', ',')}%`,
-      mercado: 'Abertura forte dos DIs longos, câmbio pressionado e compressão na B3',
+      mercado: 'Abertura forte dos DIs longos, dólar alto e pressão na B3',
       memoria_calculo: simEstr.memoria,
     },
   ];
