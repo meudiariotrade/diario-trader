@@ -64,6 +64,55 @@ test('v1022 cache de cotações é 30s no pregão e 5min com bolsa fechada, não
  assert.equal(ttlCotacoesV1022('cri',Date.parse('2026-11-22T15:00:00Z')),30);
 });
 
+test('v1406: tema cobre releases oficiais (emprego, CPI, PIB)',async()=>{
+  const {tema}=await mod;
+  assert.equal(tema('Taxa de desemprego cai em outubro'),'politica_economica');
+  assert.equal(tema('Employment Situation — November 2026'),'politica_economica');
+  assert.equal(tema('Consumer Price Index rises 0.2%'),'politica_economica');
+  assert.equal(tema('Gross Domestic Product, Third Quarter 2026'),'politica_economica');
+  assert.equal(tema('IPCA de outubro fica em 0,25%'),'politica_economica');
+});
+test('v1406: Google News tira o sufixo da fonte e usa o redirect do Google',async()=>{
+  const {lerGoogleNews}=await mod;
+  const gnews='<rss><channel><item><title>Fed holds rates steady - Reuters</title><link>https://news.google.com/rss/articles/CBMiX</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item><item><title>Noticia fora do Google News</title><link>https://www.reuters.com/markets/x/</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item></channel></rss>';
+  const a=lerGoogleNews(gnews,{nome:'Reuters',host:'reuters.com'},agora);
+  assert.equal(a.length,1);assert.equal(a[0].t,'Fed holds rates steady');assert.equal(a[0].fonte,'Reuters');
+});
+test('v1406: IBGE via API oficial, so entra o que tem tema de mercado',async()=>{
+  const {lerIBGE}=await mod;
+  const j=JSON.stringify({items:[
+    {titulo:'IPCA de outubro fica em 0,25%',link:'http://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48900-ipca.html',data_publicacao:'17/11/2026 09:00:00'},
+    {titulo:'IBGE lança nova edição do Atlas Nacional',link:'http://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48951-atlas.html',data_publicacao:'17/11/2026 02:00:00'},
+  ]});
+  const a=lerIBGE(j,{nome:'IBGE',host:'agenciadenoticias.ibge.gov.br'},agora);
+  assert.equal(a.length,1);assert.equal(a[0].t,'IPCA de outubro fica em 0,25%');
+  assert.equal(a[0].l,'https://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48900-ipca.html');
+  assert.equal(a[0].d,'2026-11-17T12:00:00.000Z');
+});
+test('v1406: mesma materia em dois feeds (mesmo link) aparece uma vez',async()=>{
+  const {coletarNoticias}=await mod;
+  const xml2='<rss><channel><item><title>Brent avanca apos decisao da OPEP</title><link>https://www.infomoney.com.br/mercados/petroleo/</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item><item><title>OPEP decide e Brent sobe forte hoje</title><link>https://www.infomoney.com.br/mercados/petroleo/</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item></channel></rss>';
+  const p=await coletarNoticias(async()=>({ok:true,text:async()=>xml2}),agora);
+  assert.equal(p.itens.length,1);
+});
+test('v1406: Google News e IBGE entram na coleta',async()=>{
+  const {coletarNoticias}=await mod;
+  const gnews='<rss><channel><item><title>Fed holds rates steady - Reuters</title><link>https://news.google.com/rss/articles/CBMiX</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item></channel></rss>';
+  const ibge=JSON.stringify({items:[{titulo:'IPCA de outubro fica em 0,25%',link:'http://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48900-ipca.html',data_publicacao:'17/11/2026 09:00:00'}]});
+  const p=await coletarNoticias(async url=>{
+    const u=String(url);
+    if(u.includes('news.google.com'))return {ok:true,text:async()=>gnews};
+    if(u.includes('servicodados.ibge.gov.br'))return {ok:true,text:async()=>ibge};
+    return {ok:false};
+  },agora);
+  const reuters=p.itens.find(i=>i.fonte==='Reuters');
+  assert.equal(reuters.t,'Fed holds rates steady');
+  const itemIbge=p.itens.find(i=>i.fonte==='IBGE');
+  assert.equal(itemIbge.t,'IPCA de outubro fica em 0,25%');
+  assert.equal(itemIbge.l,'https://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48900-ipca.html');
+  assert.ok(p.fontesOk.includes('Reuters')&&p.fontesOk.includes('IBGE'));
+});
+
 test('v1022 bundle de produção aplica a mesma política de TTL e rejeita categoria inválida',async()=>{
  const {default:worker,ttlCotacoesV1022}=await import('../cloudflare/diario-noticias/producao-snapshot-v894.mjs');
  assert.equal(ttlCotacoesV1022('br',Date.parse('2026-11-24T15:00:00Z')),30);
