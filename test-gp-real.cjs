@@ -227,7 +227,7 @@ async function run(){
  assert.match(conselho[1],/IBOV · 5m/);
  assert.match(conselho[2],/Cenário Vendedor/);
  assert.equal(conselho[3].central.preco,w.DIARIO_GP421.indicatorData().history.at(-1)[4]);
- assert.equal(conselho[3].style,'line');
+ assert.equal(conselho[3].style,'candles');
  assert.equal(Object.keys(conselho[3].central.principal.structure.fractality).length,0);
 
  w.DiarioTerminalGpPaineis.sync();
