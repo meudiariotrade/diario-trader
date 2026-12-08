@@ -735,9 +735,9 @@ function htmlCardArcaboucoFiscal(dados) {
       <div class="prop-sub">${esc(prop?.abrangencia || 'Despesas primárias da União sujeitas a limite')}. LC 200/2023 (+2,5%) segue vigente até aprovação de PEC e regulamentação.</div>
       <div class="mgrid">${medsHtml}</div>
       <div class="prop-bar">
-        <span>Potencial: R$ ${esc(prop?.impacto_potencial_bi ?? 160)} bi (R$ ${esc(prop?.etapa1_estimada_bi ?? 60)} bi 1ª + R$ ${esc(prop?.etapa2_estimada_bi ?? 100)} bi 2ª)</span>
-        <span>Realizado: R$ ${esc(prop?.economia_realizada_bi ?? 0)} · Pendente: R$ ${esc(prop?.economia_pendente_bi ?? 160)} bi</span>
-        <span>Fonte: Min. Fazenda (07/12/2026)</span>
+        <span>2027: R$ ${esc(Number(prop?.impacto_potencial_bi ?? 161.2).toFixed(1).replace('.', ','))} bi (LC 239 R$ ${esc(Number(prop?.etapa1_estimada_bi ?? 60.8).toFixed(1).replace('.', ','))} + PEC R$ ${esc(Number(prop?.etapa2_pec_bi ?? 78.4).toFixed(1).replace('.', ','))} + PL/Dec R$ ${esc(Number(prop?.etapa2_pl_decreto_bi ?? 22.0).toFixed(1).replace('.', ','))})</span>
+        <span>2027–30: R$ ${esc(Number(prop?.acumulado_2027_2030_bi ?? 645.9).toFixed(1).replace('.', ','))} bi · Realizado: R$ ${esc(prop?.economia_realizada_bi ?? 0)}</span>
+        <span>Fonte: Min. Fazenda (Plano_PEC_v3)</span>
       </div>
     </div>
     <div class="mkt">
@@ -823,12 +823,12 @@ async function main() {
       const prop = dados?.proposta_2027;
       const termStr = term ? `🌡️ Termômetro Fiscal: <b>${term.score}/100 (${esc(term.faixa)})</b>\n` : '';
       const nomStr = imp?.resultado_nominal_12m_pib != null && imp?.juros_nominais_12m_pib != null
-        ? `Nominal 12m: <b>${imp.resultado_nominal_12m_pib.toFixed(2).replace('.', ',')}% PIB</b> · Juros Nominais: <b>${imp.juros_nominais_12m_pib.toFixed(2).replace('.', ',')}% PIB</b> · DBGG: <b>${imp.dbgg_obs_pib?.toFixed(1).replace('.', ',')}%</b> · DLSP: <b>${imp.dlsp_obs_pib?.toFixed(1).replace('.', ',')}%</b>\n`
+        ? `Nominal 12m: <b>${imp.resultado_nominal_12m_pib.toFixed(2).replace('.', ',')}% PIB</b> · Juros Nominais: <b>${imp.juros_nominais_12m_pib.toFixed(2).replace('.', ',')}% PIB</b> · DBGG: <b>${imp.dbgg_obs_pib?.toFixed(2).replace('.', ',')}%</b> · DLSP: <b>${imp.dlsp_obs_pib?.toFixed(2).replace('.', ',')}%</b>\n`
         : '';
       const linhas = (dados.placar || []).slice(0, 4).map((p) => `• [${esc(p.categoria || '')}] ${esc(p.indicador)}: <b>${esc(p.realizado)}</b> → <b>${esc(p.status)}</b>`).join('\n');
       const png = await renderHtmlToPng(htmlCardArcaboucoFiscal(dados), 1200, 1360);
       const alertaTag = args.novo_rtn === '1' ? '🚨 <b>NOVO RESULTADO DO TESOURO (RTN)</b>\n' : '';
-      await salvarOuEnviar(png, `${alertaTag}🏛️ <b>Monitor do Arcabouço Fiscal · Sustentabilidade &amp; Mercado</b>\n${termStr}Despesa Sujeita LC 200 (${ult.meses || 10}m): <b>${esc(fmtPct(ult.sujeita_cresc_real))}</b> (teto +2,5%) · Total: <b>${esc(fmtPct(ult.cresc_real))}</b> · MM4 (${esc(mm4Jan)}): <b>${esc(fmtPct(mm4))}</b>\n${nomStr}${linhas}\n📌 <i>Proposta 2027 (${esc(prop?.status_legislativo || 'ANUNCIADA')} · 07/12/2026): R$ 60 bi (1ª) + R$ 100 bi (2ª) = R$ 160 bi potenciais · R$ 0 realizado · R$ 160 bi pendente</i>\n<i>Fontes: Tesouro Nacional (RTN ${esc(dados?.rtn?.rtn_label || '')}), BCB (SGS + Focus), IBGE e Min. Fazenda</i>`, 'monitor-arcabouco-fiscal.png');
+      await salvarOuEnviar(png, `${alertaTag}🏛️ <b>Monitor do Arcabouço Fiscal · Sustentabilidade &amp; Mercado</b>\n${termStr}Despesa Sujeita LC 200 (${ult.meses || 10}m): <b>${esc(fmtPct(ult.sujeita_cresc_real))}</b> (teto +2,5%) · Total: <b>${esc(fmtPct(ult.cresc_real))}</b> · MM4 (${esc(mm4Jan)}): <b>${esc(fmtPct(mm4))}</b>\n${nomStr}${linhas}\n📌 <i>Proposta 2027 (${esc(prop?.status_legislativo || 'ANUNCIADA')} · Plano_PEC_v3): R$ 161,2 bi em 2027 (LC 239 R$ 60,8 + PEC R$ 78,4 + PL/Dec R$ 22,0) · R$ 645,9 bi (2027–2030) · 50%/50% Primário/Fundo Inv. · R$ 0 realizado</i>\n<i>Fontes: Tesouro Nacional (RTN ${esc(dados?.rtn?.rtn_label || '')}), BCB (SGS + Focus), IBGE e Min. Fazenda</i>`, 'monitor-arcabouco-fiscal.png');
     } else if (t === 'sazonal_br' || t === 'sazonal_us' || t === 'evento_famoso') {
       const ev = t === 'evento_famoso'
         ? (EVENTOS_FAMOSOS[args.evento] || escolherEventoDoDia(agora))

@@ -459,13 +459,27 @@
 
       (term.componentes || []).slice(0, 5).forEach((c, idx) => {
         const cx = 56 + idx * 219, cy = dy + 70;
-        roundRect(ctx, cx, cy, 211, 36, 8);
+        roundRect(ctx, cx, cy, 211, 40, 8);
         ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.strokeStyle = '#E2E8F0'; ctx.lineWidth = 1; ctx.stroke();
-        ctx.fillStyle = '#475569'; ctx.font = '700 10px system-ui,-apple-system,sans-serif';
-        ctx.fillText(`${String(c.nome || '').slice(0, 22)} (${c.peso}%)`, cx + 8, cy + 22);
+        ctx.fillStyle = '#475569'; ctx.font = '700 9.5px system-ui,-apple-system,sans-serif';
+        const fullLbl = `${String(c.nome || '')} (${c.peso}%)`;
+        const maxLblW = 166;
+        if (ctx.measureText(fullLbl).width <= maxLblW) {
+          ctx.fillText(fullLbl, cx + 8, cy + 23);
+        } else {
+          const words = fullLbl.split(/\s+/);
+          let l1 = '', l2 = '';
+          for (const wd of words) {
+            const t1 = l1 ? `${l1} ${wd}` : wd;
+            if (!l2 && ctx.measureText(t1).width <= maxLblW) l1 = t1;
+            else l2 = l2 ? `${l2} ${wd}` : wd;
+          }
+          ctx.fillText(l1, cx + 8, cy + 16);
+          if (l2) ctx.fillText(l2, cx + 8, cy + 29);
+        }
         const col = c.score <= 25 ? '#16A34A' : c.score <= 50 ? '#D97706' : c.score <= 75 ? '#EA580C' : '#DC2626';
         ctx.textAlign = 'right'; ctx.fillStyle = col; ctx.font = '900 13px ui-monospace,monospace';
-        ctx.fillText(String(c.score), cx + 203, cy + 23); ctx.textAlign = 'left';
+        ctx.fillText(String(c.score), cx + 203, cy + 25); ctx.textAlign = 'left';
       });
       dy += 126;
     }
@@ -477,7 +491,7 @@
       [`SUJEITA LC 200 (${ult.parcial ? `${ult.meses}M PARCIAL` : anoAtual})`, fmtPct(sujVal ?? ult.cresc_real), `Total: ${fmtPct(ult.cresc_real)} · Teto LC 200: +${teto.toFixed(1).replace('.', ',')}%`, (sujVal ?? ult.cresc_real ?? 0) > teto ? (ult.parcial ? '#B45309' : '#B91C1C') : '#15803D'],
       ['MÉDIA 4 ANOS COMPLETOS', fmtPct(mm4Val), `Total ${mm4Jan} · exclui ${anoAtual} parcial`, (mm4Val ?? 0) > 3.5 ? '#B45309' : '#0F172A'],
       [`PRIMÁRIO ${anoAtual} (CONSOLIDADO)`, primCur != null ? `${fmtPct(primCur)} PIB` : '—', 'Focus BCB · Meta: 0,00% (piso −0,25%)', (primCur ?? 0) < 0 ? '#B91C1C' : '#15803D'],
-      [`DÍVIDA BRUTA (OBS. → ${anoFim})`, divObs != null && divFim != null ? `${divObs.toFixed(1).replace('.', ',')}%→${divFim.toFixed(1).replace('.', ',')}%` : '—', `Obs. BCB ${divObsPer} · DLSP: ${imp?.dlsp_obs_pib != null ? `${imp.dlsp_obs_pib.toFixed(1).replace('.', ',')}%` : '—'}`, '#C2410C'],
+      [`DÍVIDA BRUTA (OBS. → ${anoFim})`, divObs != null && divFim != null ? `${divObs.toFixed(2).replace('.', ',')}% → ${divFim.toFixed(2).replace('.', ',')}%` : '—', `Obs. BCB ${divObsPer} · DLSP: ${imp?.dlsp_obs_pib != null ? `${imp.dlsp_obs_pib.toFixed(2).replace('.', ',')}%` : '—'}`, '#C2410C'],
     ];
     kpis.forEach(([lbl, val, sub, cor], i) => {
       const kx = 40 + i * 280;
@@ -645,8 +659,9 @@
       ctx.fillText(String(m.status || 'ANUNCIADA (PEC)'), mx + 10, my + 84);
     });
     roundRect(ctx, 56, PY + 158, 1088, 34, 8); ctx.fillStyle = '#FEF3C7'; ctx.fill();
-    ctx.fillStyle = '#78350F'; ctx.font = '700 10.5px system-ui,-apple-system,sans-serif';
-    ctx.fillText(`Potencial: R$ ${prop?.impacto_potencial_bi ?? 160} bi (R$ ${prop?.etapa1_estimada_bi ?? 60} bi 1ª + R$ ${prop?.etapa2_estimada_bi ?? 100} bi 2ª)  |  Realizado: R$ ${prop?.economia_realizada_bi ?? 0} · Pendente: R$ ${prop?.economia_pendente_bi ?? 160} bi  |  Fonte: Min. Fazenda (07/12/2026)`, 68, PY + 179);
+    ctx.fillStyle = '#78350F'; ctx.font = '700 10px system-ui,-apple-system,sans-serif';
+    const fBi = (v) => Number(v).toFixed(1).replace('.', ',');
+    ctx.fillText(`2027: R$ ${fBi(prop?.impacto_potencial_bi ?? 161.2)} bi (LC 239 R$ ${fBi(prop?.etapa1_estimada_bi ?? 60.8)} + PEC R$ ${fBi(prop?.etapa2_pec_bi ?? 78.4)} + PL/Dec R$ ${fBi(prop?.etapa2_pl_decreto_bi ?? 22.0)})  |  2027–30: R$ ${fBi(prop?.acumulado_2027_2030_bi ?? 645.9)} bi  |  Realizado: R$ ${prop?.economia_realizada_bi ?? 0}  |  Fonte: Plano_PEC_v3`, 66, PY + 179);
 
     /* Bloco Impacto no Mercado Financeiro & Sustentabilidade Fiscal */
     const MY = PY + 214;
@@ -781,7 +796,7 @@
         <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
           <div style="font-size:10px;font-weight:800;color:${mut};text-transform:uppercase">Resultado Nominal (12m · BCB)</div>
           <div style="font-size:19px;font-weight:900;color:#DC2626;margin:3px 0">${fmtS(bcb?.resultado_nominal_12m_pib?.valor)} PIB</div>
-          <div style="font-size:11px;color:${mut}">Primário SP: ${fmtS(bcb?.primario_sp_12m_pib?.valor)} · ${escH(bcb?.resultado_nominal_12m_pib?.periodo || '')}</div>
+          <div style="font-size:11px;color:${mut}">Primário SP (12m): ${fmtS(bcb?.primario_sp_12m_pib?.valor)} · ${escH(bcb?.resultado_nominal_12m_pib?.periodo || '')}</div>
         </div>
         <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
           <div style="font-size:10px;font-weight:800;color:${mut};text-transform:uppercase">Juros Nominais (12m · BCB)</div>
@@ -835,8 +850,9 @@
         <div style="font-size:11.5px;color:${mut};line-height:1.45;margin-bottom:8px">
           <b>LC 200/2023 (${escH(lc.status || 'ALERTA DE EXECUÇÃO')}):</b> ${escH(lc.nota || '')}<br>
           <b>Proposta 2027 (${escH(prop.status_legislativo || 'ANUNCIADA')}):</b> ${escH(prop.condicao_acionamento || '')} · <b>Ref. DBGG 2025:</b> ${escH(prop.referencia_divida_2025_label || 'Dez/2025')}.<br>
-          <b>Poderes alcançados:</b> ${escH(prop.poderes_alcancados || prop.abrangencia || '')} · <b>Situação PEC:</b> ${escH(prop.situacao_pec || 'ANUNCIADA')}.<br>
-          <b>Impacto anunciado vs. realizado:</b> ${escH(prop.nota_impacto || '')} (<b>Realizado: R$ ${escH(prop.economia_realizada_bi ?? 0)}</b>).
+          <b>Poderes alcançados:</b> ${escH(prop.poderes_alcancados || prop.abrangencia || '')} · <b>Situação:</b> ${escH(prop.situacao_pec || 'ANUNCIADA')}.<br>
+          <b>Impacto anunciado vs. realizado:</b> ${escH(prop.nota_impacto || '')} (<b>Realizado: R$ ${escH(prop.economia_realizada_bi ?? 0)}</b>).<br>
+          <b>Destinação da economia (50% / 50%):</b> ${escH(prop.regra_destinacao || 'Até a estabilização da DBGG/PIB, 50% da economia de despesa da PEC (R$ 78,4 bi em 2027) vai para o resultado primário e 50% para o Fundo de Investimento (despesas de capital; em 2027, parte vai para compromissos Lula 4), limitando o alívio fiscal imediato.')}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">${estHtml}</div>
       </div>
@@ -888,7 +904,7 @@
   }
 
   function desenharImpactoMercadoFiscal(dados) {
-    const W = 1200, H = 900, scale = 2;
+    const W = 1200, H = 924, scale = 2;
     const cv = d.createElement('canvas'); cv.width = W * scale; cv.height = H * scale;
     const ctx = cv.getContext('2d'); ctx.scale(scale, scale);
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
@@ -911,9 +927,9 @@
     ctx.fillText('📈 IMPACTO NO MERCADO & SUSTENTABILIDADE FISCAL', 58, 43);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#92400E'; ctx.font = '800 13px system-ui,-apple-system,sans-serif'; ctx.fillText('Diário de Trader', W - 40, 34);
+    ctx.fillStyle = '#92400E'; ctx.font = '800 13px system-ui,-apple-system,sans-serif'; ctx.fillText('DIÁRIO DE TRADER', W - 40, 34);
     ctx.fillStyle = '#64748B'; ctx.font = '600 11.5px system-ui,-apple-system,sans-serif';
-    ctx.fillText(`RTN ${rtn.rtn_label || '—'} · BCB ${divObsPer}${dtFocus ? ` · Focus ${dtFocus}` : ''}`, W - 40, 50);
+    ctx.fillText(`RTN ${rtn.rtn_label || '—'} · BCB ${divObsPer}${dtFocus ? ` · Focus ${dtFocus}` : ''}`, W - 40, 52);
     ctx.textAlign = 'left';
 
     /* 4 KPIs fiscais e de dívida (BCB oficial) */
@@ -921,7 +937,7 @@
     roundRect(ctx, 40, KY, 1120, 96, 12);
     ctx.fillStyle = '#F8FAFC'; ctx.fill(); ctx.strokeStyle = '#E2E8F0'; ctx.lineWidth = 1; ctx.stroke();
     const kpis = [
-      ['RESULTADO NOMINAL (12M · BCB)', `${fmtS(bcb?.resultado_nominal_12m_pib?.valor)} PIB`, `Primário SP: ${fmtS(bcb?.primario_sp_12m_pib?.valor)} · ${bcb?.resultado_nominal_12m_pib?.periodo || ''}`, '#DC2626'],
+      ['RESULTADO NOMINAL (12M · BCB)', `${fmtS(bcb?.resultado_nominal_12m_pib?.valor)} PIB`, `Primário SP (12m): ${fmtS(bcb?.primario_sp_12m_pib?.valor)} · ${bcb?.resultado_nominal_12m_pib?.periodo || ''}`, '#DC2626'],
       ['JUROS NOMINAIS (12M · BCB)', `${fmtN(bcb?.juros_nominais_12m_pib?.valor)} PIB`, `Var. 12m: ${fmtS(bcb?.juros_nominais_12m_pib?.var_12m, ' p.p.')} · Juro real: ${fmtN(imp?.juro_real_expost)}`, '#EA580C'],
       ['DBGG (% PIB · SGS 13762)', fmtN(bcb?.divida_bruta_pib?.valor), `Mês: ${fmtS(bcb?.divida_bruta_pib?.var_mensal, ' p.p.')} · 12m: ${fmtS(bcb?.divida_bruta_pib?.var_12m, ' p.p.')}`, '#D97706'],
       ['DLSP (% PIB · SGS 4513)', fmtN(bcb?.divida_liquida_pib?.valor), `Mês: ${fmtS(bcb?.divida_liquida_pib?.var_mensal, ' p.p.')} · 12m: ${fmtS(bcb?.divida_liquida_pib?.var_12m, ' p.p.')}`, '#2563EB'],
@@ -931,7 +947,7 @@
       if (i > 0) { ctx.beginPath(); ctx.moveTo(kx, KY); ctx.lineTo(kx, KY + 96); ctx.strokeStyle = '#E2E8F0'; ctx.stroke(); }
       ctx.fillStyle = '#64748B'; ctx.font = '800 10.5px system-ui,-apple-system,sans-serif'; ctx.fillText(lbl, kx + 16, KY + 24);
       ctx.fillStyle = cor; ctx.font = '900 26px system-ui,-apple-system,sans-serif'; ctx.fillText(val, kx + 16, KY + 58);
-      ctx.fillStyle = '#475569'; ctx.font = '600 11px system-ui,-apple-system,sans-serif'; ctx.fillText(sub, kx + 16, KY + 80);
+      ctx.fillStyle = '#475569'; ctx.font = '600 10.5px system-ui,-apple-system,sans-serif'; ctx.fillText(sub, kx + 16, KY + 80);
     });
 
     /* Helper de quebra de texto simples */
@@ -951,26 +967,26 @@
 
     /* Bloco Enquadramento Jurídico · LC 200/2023 & Proposta 2027 */
     const JY = 186;
-    roundRect(ctx, 40, JY, 1120, 214, 12);
+    roundRect(ctx, 40, JY, 1120, 238, 12);
     ctx.fillStyle = '#FFFBEB'; ctx.fill(); ctx.strokeStyle = '#FCD34D'; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.fillStyle = '#92400E'; ctx.font = '800 13.5px system-ui,-apple-system,sans-serif';
-    ctx.fillText('⚖️ ENQUADRAMENTO JURÍDICO · LC 200/2023 & PROPOSTA 2027', 58, JY + 28);
+    ctx.fillText('⚖️ ENQUADRAMENTO JURÍDICO · LC 200/2023 & PROPOSTA 2027 (PLANO_PEC_V3)', 58, JY + 26);
 
-    ctx.fillStyle = '#0F172A'; ctx.font = '800 12px system-ui,-apple-system,sans-serif';
-    ctx.fillText(`LC 200/2023 (${lc.status || 'ALERTA DE EXECUÇÃO'}):`, 58, JY + 54);
-    ctx.fillStyle = '#475569'; ctx.font = '600 12px system-ui,-apple-system,sans-serif';
-    drawWrap(lc.nota || '', 58, JY + 74, 1080, 18, 2);
+    ctx.fillStyle = '#0F172A'; ctx.font = '800 11.5px system-ui,-apple-system,sans-serif';
+    ctx.fillText(`LC 200/2023 (${lc.status || 'ALERTA DE EXECUÇÃO'}):`, 58, JY + 50);
+    ctx.fillStyle = '#475569'; ctx.font = '600 11.5px system-ui,-apple-system,sans-serif';
+    drawWrap(lc.nota || '', 58, JY + 68, 1080, 16, 2);
 
-    ctx.fillStyle = '#0F172A'; ctx.font = '800 12px system-ui,-apple-system,sans-serif';
-    ctx.fillText(`Proposta 2027 (${prop.status_legislativo || 'ANUNCIADA'} · Ministério da Fazenda 07/12/2026):`, 58, JY + 114);
-    ctx.fillStyle = '#475569'; ctx.font = '600 12px system-ui,-apple-system,sans-serif';
-    drawWrap(`${prop.condicao_acionamento || ''}. ${prop.nota_impacto || ''}`, 58, JY + 134, 1080, 18, 2);
+    ctx.fillStyle = '#0F172A'; ctx.font = '800 11.5px system-ui,-apple-system,sans-serif';
+    ctx.fillText(`Proposta 2027 (${prop.status_legislativo || 'ANUNCIADA'} · Min. Fazenda 07/12/2026):`, 58, JY + 106);
+    ctx.fillStyle = '#475569'; ctx.font = '600 11px system-ui,-apple-system,sans-serif';
+    drawWrap(`${prop.nota_impacto || ''} Destinação (50%/50%): ${prop.regra_destinacao || '50% da economia da PEC vai para o primário e 50% para o Fundo de Investimento até a DBGG estabilizar.'}`, 58, JY + 124, 1080, 15.5, 4);
 
     /* Esteira legislativa (6 estágios) */
     const estagios = Array.isArray(prop.estagios_legislativos) ? prop.estagios_legislativos : ['Anunciada', 'Protocolada', 'Em tramitação', 'Aprovada', 'Regulamentada', 'Em vigor'];
     const stAtual = String(prop.status_legislativo || 'ANUNCIADA').toLowerCase();
     let ex = 58;
-    const ey = JY + 174;
+    const ey = JY + 198;
     estagios.forEach((est, idx) => {
       const ativo = est.toLowerCase() === stAtual;
       const lbl = ativo ? `● ${est}` : est;
@@ -990,8 +1006,8 @@
     });
 
     /* Bloco Sustentabilidade Fiscal & Transmissão de Mercado */
-    const SY = 418;
-    roundRect(ctx, 40, SY, 1120, 428, 12);
+    const SY = 440;
+    roundRect(ctx, 40, SY, 1120, 430, 12);
     ctx.fillStyle = '#F8FAFC'; ctx.fill(); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#0F172A'; ctx.font = '800 13px system-ui,-apple-system,sans-serif';
     ctx.fillText('📊 SUSTENTABILIDADE FISCAL & MERCADO', 58, SY + 28);
@@ -1000,7 +1016,7 @@
       imp?.dolar_ptax != null ? `Dólar PTAX: R$ ${imp.dolar_ptax.toFixed(2).replace('.', ',')}` : '',
       imp?.selic_meta != null ? `Selic: ${imp.selic_meta.toFixed(2).replace('.', ',')}%` : '',
       imp?.juro_real_expost != null ? `Juro Real: ${imp.juro_real_expost.toFixed(2).replace('.', ',')}%` : '',
-      imp?.juros_nominais_12m_bi != null ? `Juros 12m: R$ ${Math.abs(imp.juros_nominais_12m_bi).toFixed(0)} bi` : '',
+      imp?.juros_nominais_12m_bi != null ? `Juros 12m: R$ ${Math.round(Math.abs(imp.juros_nominais_12m_bi)).toLocaleString('pt-BR')} bi` : '',
     ].filter(Boolean).join(' · ');
     ctx.textAlign = 'right'; ctx.fillStyle = '#1E293B'; ctx.font = '800 11px ui-monospace,monospace';
     ctx.fillText(pills, 1142, SY + 28); ctx.textAlign = 'left';
@@ -1123,10 +1139,10 @@
         const imp = dados.impacto_mercado;
         const prop = dados.proposta_2027;
         const nomStr = imp?.resultado_nominal_12m_pib != null && imp?.juros_nominais_12m_pib != null
-          ? `Nominal 12m: <b>${imp.resultado_nominal_12m_pib.toFixed(2).replace('.', ',')}% PIB</b> · Juros Nominais: <b>${imp.juros_nominais_12m_pib.toFixed(2).replace('.', ',')}% PIB</b> · DBGG: <b>${imp.dbgg_obs_pib?.toFixed(1).replace('.', ',')}%</b> · DLSP: <b>${imp.dlsp_obs_pib?.toFixed(1).replace('.', ',')}%</b>\n`
+          ? `Nominal 12m: <b>${imp.resultado_nominal_12m_pib.toFixed(2).replace('.', ',')}% PIB</b> · Juros Nominais: <b>${imp.juros_nominais_12m_pib.toFixed(2).replace('.', ',')}% PIB</b> · DBGG: <b>${imp.dbgg_obs_pib?.toFixed(2).replace('.', ',')}%</b> · DLSP: <b>${imp.dlsp_obs_pib?.toFixed(2).replace('.', ',')}%</b>\n`
           : '';
         const linhas = (dados.placar || []).slice(0, 4).map((p) => `• [${p.categoria}] ${p.indicador}: <b>${p.realizado}</b> → <b>${p.status}</b>`).join('\n');
-        caption = `🏛️ <b>Monitor do Arcabouço Fiscal · Sustentabilidade &amp; Mercado</b>\nDespesa Sujeita LC 200 (${ult?.meses || 10}m): <b>${fmtPct(ult?.sujeita_cresc_real)}</b> (teto +2,5%) · Total: <b>${fmtPct(ult?.cresc_real)}</b> · MM4 (${mm4Jan}): <b>${fmtPct(mm4)}</b>\n${nomStr}${linhas}\n📌 <i>Proposta 2027 (${prop?.status_legislativo || 'ANUNCIADA'} · 07/12/2026): R$ 60 bi (1ª) + R$ 100 bi (2ª) = R$ 160 bi potenciais · R$ 0 realizado · R$ 160 bi pendente</i>\n<i>Fontes: Tesouro Nacional (RTN ${dados.rtn.rtn_label}), BCB (SGS + Focus), IBGE e Min. Fazenda</i>`;
+        caption = `🏛️ <b>Monitor do Arcabouço Fiscal · Sustentabilidade &amp; Mercado</b>\nDespesa Sujeita LC 200 (${ult?.meses || 10}m): <b>${fmtPct(ult?.sujeita_cresc_real)}</b> (teto +2,5%) · Total: <b>${fmtPct(ult?.cresc_real)}</b> · MM4 (${mm4Jan}): <b>${fmtPct(mm4)}</b>\n${nomStr}${linhas}\n📌 <i>Proposta 2027 (${prop?.status_legislativo || 'ANUNCIADA'} · Plano_PEC_v3): R$ 161,2 bi em 2027 (LC 239 R$ 60,8 + PEC R$ 78,4 + PL/Dec R$ 22,0) · R$ 645,9 bi (2027–2030) · 50%/50% Primário/Fundo Inv. · R$ 0 realizado</i>\n<i>Fontes: Tesouro Nacional (RTN ${dados.rtn.rtn_label}), BCB (SGS + Focus), IBGE e Min. Fazenda</i>`;
         mktCaption = `📈 <b>Impacto no Mercado &amp; Sustentabilidade Fiscal</b>\n${nomStr}Dólar PTAX: <b>R$ ${imp?.dolar_ptax?.toFixed(2).replace('.', ',') || '—'}</b> · Selic: <b>${imp?.selic_meta?.toFixed(2).replace('.', ',') || '—'}%</b> · Juro Real: <b>${imp?.juro_real_expost?.toFixed(2).replace('.', ',') || '—'}%</b>\n⚖️ LC 200: <b>${dados.lc200_analise?.status || 'ALERTA DE EXECUÇÃO'}</b> · Proposta 2027: <b>${prop?.status_legislativo || 'ANUNCIADA'}</b>\n<i>Fontes: BCB (SGS + Focus), Tesouro Nacional e Min. Fazenda</i>`;
       } else {
         const mk = tipo === 'saz_us' ? 'US' : 'BR';
