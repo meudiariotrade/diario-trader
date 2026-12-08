@@ -1074,6 +1074,199 @@
     return cv.toDataURL('image/png');
   }
 
+  function desenharUs10yHistoria(dados) {
+    const W = 1200, H = 760, scale = 2;
+    const cv = d.createElement('canvas'); cv.width = W * scale; cv.height = H * scale;
+    const ctx = cv.getContext('2d'); ctx.scale(scale, scale);
+
+    /* Fundo creme editorial */
+    ctx.fillStyle = '#FFF1E5'; ctx.fillRect(0, 0, W, H);
+
+    const pts = Array.isArray(dados?.pontos) ? dados.pontos : [];
+    const recs = Array.isArray(dados?.recessoes) ? dados.recessoes : [];
+    const at = dados?.atual || {};
+    const iniYm = dados?.inicio || pts[0]?.[0] || '1965-01';
+    const fimYm = dados?.fim || pts[pts.length - 1]?.[0] || '2026-12';
+    const anoIni = iniYm.slice(0, 4);
+    const anoFim = fimYm.slice(0, 4);
+
+    const fmtPct2 = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${Number(v).toFixed(2).replace('.', ',')}%`);
+    const fmtS2 = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2).replace('.', ',')}%`);
+    const fmtDtBr = (iso) => {
+      if (!iso) return '—';
+      const p = String(iso).split('-');
+      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : p.length === 2 ? `${p[1]}/${p[0]}` : iso;
+    };
+
+    /* Cabeçalho editorial */
+    ctx.fillStyle = '#1A1A1A'; ctx.font = '900 30px Georgia, "Times New Roman", serif';
+    ctx.fillText('O juro que governa o mundo', 40, 44);
+    ctx.fillStyle = '#5C4D42'; ctx.font = '600 13px system-ui,-apple-system,sans-serif';
+    ctx.fillText(`US 10-Year Treasury Yield (%) vs. Inflação EUA (CPI 12m) e Recessões NBER · ${anoIni}–${anoFim}`, 40, 68);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#92400E'; ctx.font = '800 13px system-ui,-apple-system,sans-serif';
+    ctx.fillText('DIÁRIO DE TRADER', W - 40, 36);
+    ctx.fillStyle = '#5C4D42'; ctx.font = '600 11.5px system-ui,-apple-system,sans-serif';
+    ctx.fillText(`FRED · US10Y ${fmtDtBr(at.us10y_data)} · CPI ${fmtDtBr(at.cpi_data)}`, W - 40, 56);
+    ctx.textAlign = 'left';
+
+    /* 4 KPIs no topo */
+    const KY = 82;
+    roundRect(ctx, 40, KY, 1120, 84, 12);
+    ctx.fillStyle = '#FFF8F1'; ctx.fill(); ctx.strokeStyle = '#E6D5C3'; ctx.lineWidth = 1.2; ctx.stroke();
+
+    const realCor = at.juro_real != null && at.juro_real < 0 ? '#B91C1C' : '#15803D';
+    const kpis = [
+      ['US 10Y ATUAL', fmtPct2(at.us10y), `Ref.: ${fmtDtBr(at.us10y_data)} (${at.us10y_fonte || 'DGS10'})`, '#0D7680'],
+      ['INFLAÇÃO EUA (CPI 12M)', fmtPct2(at.cpi_yoy), `Ref.: ${fmtDtBr(at.cpi_data)} · CPIAUCSL YoY`, '#C68A18'],
+      ['JURO REAL IMPLÍCITO', fmtS2(at.juro_real), 'US 10Y − CPI 12m (ex-post)', realCor],
+      [`PERCENTIL ${anoIni}–${anoFim}`, at.percentil_us10y != null ? `${at.percentil_us10y}º` : '—', `Média ${fmtPct2(at.media_historica_us10y)} · Pico ${fmtPct2(at.pico_us10y?.valor)} · Mín ${fmtPct2(at.minimo_us10y?.valor)}`, '#1A1A1A'],
+    ];
+    kpis.forEach(([lbl, val, sub, cor], i) => {
+      const kx = 40 + i * 280;
+      if (i > 0) { ctx.beginPath(); ctx.moveTo(kx, KY + 10); ctx.lineTo(kx, KY + 74); ctx.strokeStyle = '#E6D5C3'; ctx.lineWidth = 1; ctx.stroke(); }
+      ctx.fillStyle = '#6B5B4E'; ctx.font = '800 10.5px system-ui,-apple-system,sans-serif'; ctx.fillText(lbl, kx + 16, KY + 22);
+      ctx.fillStyle = cor; ctx.font = '900 25px system-ui,-apple-system,sans-serif'; ctx.fillText(val, kx + 16, KY + 53);
+      ctx.fillStyle = '#5C4D42'; ctx.font = '600 10.5px system-ui,-apple-system,sans-serif'; ctx.fillText(sub, kx + 16, KY + 72);
+    });
+
+    /* Área do gráfico */
+    const PL = 58, PR = 1104, PT = 194, PB = 678;
+    const plotW = PR - PL, plotH = PB - PT;
+    const yMin = -3, yMax = 16.5;
+
+    const ymToMonths = (ym) => {
+      const [y, m] = String(ym || '1965-01').split('-').map(Number);
+      return y * 12 + (m - 1);
+    };
+    const mIni = ymToMonths(iniYm);
+    const mFim = Math.max(mIni + 12, ymToMonths(fimYm));
+    const xOfYm = (ym) => PL + ((ymToMonths(ym) - mIni) / (mFim - mIni)) * plotW;
+    const yOf = (v) => PT + ((yMax - v) / (yMax - yMin)) * plotH;
+
+    /* Faixas de recessão (NBER) */
+    ctx.fillStyle = 'rgba(148, 138, 128, 0.24)';
+    for (const [rIni, rFim] of recs) {
+      const x1 = Math.max(PL, xOfYm(rIni));
+      const x2 = Math.min(PR, Math.max(x1 + 2, xOfYm(rFim)));
+      if (x2 > PL && x1 < PR) ctx.fillRect(x1, PT, x2 - x1, plotH);
+    }
+
+    /* Grade horizontal */
+    for (const v of [-3, 0, 5, 10, 15]) {
+      const y = yOf(v);
+      ctx.beginPath(); ctx.moveTo(PL, y); ctx.lineTo(PR, y);
+      ctx.strokeStyle = v === 0 ? '#BCA996' : '#E5D6C5';
+      ctx.lineWidth = v === 0 ? 1.4 : 1;
+      ctx.stroke();
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#5C4D42'; ctx.font = '600 11px ui-monospace,monospace';
+      ctx.fillText(`${v}%`, PL - 8, y + 4);
+    }
+    ctx.textAlign = 'left';
+
+    /* Eixo X a cada 5 anos */
+    const yStartTick = Math.ceil(Number(anoIni) / 5) * 5;
+    const yEndTick = Number(anoFim);
+    ctx.fillStyle = '#5C4D42'; ctx.font = '600 11px ui-monospace,monospace';
+    ctx.textAlign = 'center';
+    for (let yr = yStartTick; yr <= yEndTick; yr += 5) {
+      const x = xOfYm(`${yr}-01`);
+      if (x >= PL && x <= PR) {
+        ctx.beginPath(); ctx.moveTo(x, PB); ctx.lineTo(x, PB + 5); ctx.strokeStyle = '#BCA996'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillText(String(yr), x, PB + 19);
+      }
+    }
+    ctx.textAlign = 'left';
+
+    /* Linha Inflação EUA (CPI YoY) — Ocre */
+    ctx.beginPath();
+    let startedCpi = false;
+    for (const [ym, , cpiVal] of pts) {
+      if (cpiVal == null || !Number.isFinite(cpiVal)) { startedCpi = false; continue; }
+      const x = xOfYm(ym), y = yOf(cpiVal);
+      if (!startedCpi) { ctx.moveTo(x, y); startedCpi = true; }
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = '#D99B26'; ctx.lineWidth = 1.9; ctx.stroke();
+
+    /* Linha US 10Y Treasury Yield — Azul petróleo FT */
+    ctx.beginPath();
+    let startedY = false;
+    for (const [ym, yVal] of pts) {
+      if (yVal == null || !Number.isFinite(yVal)) continue;
+      const x = xOfYm(ym), y = yOf(yVal);
+      if (!startedY) { ctx.moveTo(x, y); startedY = true; }
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = '#0D7680'; ctx.lineWidth = 2.3; ctx.stroke();
+
+    /* Legenda no canto superior direito */
+    roundRect(ctx, PR - 216, PT + 6, 210, 62, 8);
+    ctx.fillStyle = 'rgba(255, 241, 229, 0.94)'; ctx.fill(); ctx.strokeStyle = '#E2D0BC'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#0D7680'; ctx.fillRect(PR - 204, PT + 20, 14, 3);
+    ctx.fillStyle = '#1A1A1A'; ctx.font = '700 11px system-ui,-apple-system,sans-serif'; ctx.fillText('US 10Y Treasury Yield (%)', PR - 184, PT + 25);
+    ctx.fillStyle = '#D99B26'; ctx.fillRect(PR - 204, PT + 37, 14, 3);
+    ctx.fillStyle = '#1A1A1A'; ctx.fillText('Inflação EUA (CPI 12m %)', PR - 184, PT + 42);
+    ctx.fillStyle = 'rgba(148, 138, 128, 0.45)'; ctx.fillRect(PR - 204, PT + 50, 14, 10);
+    ctx.fillStyle = '#5C4D42'; ctx.font = '600 11px system-ui,-apple-system,sans-serif'; ctx.fillText('Período de recessão (NBER)', PR - 184, PT + 59);
+
+    /* Marcos históricos (posicionados sem colisão) */
+    const ptMap = new Map(pts.map((p) => [p[0], p]));
+    const marcos = [
+      { ym: '1971-08', idx: 1, dx: -16, dy: 122, align: 'left', l1: 'Fim Bretton Woods', l2: '(1971 · fim do ouro)' },
+      { ym: '1974-09', idx: 2, dx: -12, dy: -66, align: 'left', l1: '1º Choque Petróleo', l2: '(1973–74 · alta inflação)' },
+      { ym: '1981-09', idx: 1, dx: 26, dy: -2, align: 'left', l1: 'Choque Volcker (1981)', l2: `Pico histórico: ${fmtPct2(at.pico_us10y?.valor)}` },
+      { ym: '1994-06', idx: 1, dx: -24, dy: -76, align: 'center', l1: 'Grande Moderação', l2: '(desinflação anos 90)' },
+      { ym: '2001-06', idx: 1, dx: 6, dy: -66, align: 'center', l1: 'Bolha Dotcom', l2: '(cortes 2001–03)' },
+      { ym: '2009-03', idx: 2, dx: -36, dy: 24, align: 'center', l1: 'Crise 2008', l2: '(CPI negativo + QE)' },
+      { ym: '2013-09', idx: 1, dx: -12, dy: 96, align: 'center', l1: 'Taper Tantrum', l2: '(2013)' },
+      { ym: '2020-07', idx: 1, dx: -22, dy: 62, align: 'center', l1: 'Covid-19 (2020)', l2: `Piso: ${fmtPct2(at.minimo_us10y?.valor)}` },
+      { ym: '2023-10', idx: 1, dx: -74, dy: -116, align: 'center', l1: 'Pós-Covid & Ciclo Atual', l2: '(2022–26 · emissão + IA)' },
+    ];
+    for (const m of marcos) {
+      const p = ptMap.get(m.ym);
+      const val = p?.[m.idx] ?? p?.[1];
+      if (val == null) continue;
+      const ax = xOfYm(m.ym), ay = yOf(val);
+      const tx = Math.max(PL + 48, Math.min(PR - 55, ax + m.dx));
+      const ty = Math.max(PT + 18, Math.min(PB - 24, ay + m.dy));
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(tx, ty + (m.dy > 0 ? -10 : 6));
+      ctx.strokeStyle = 'rgba(92, 77, 66, 0.55)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.beginPath(); ctx.arc(ax, ay, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = m.idx === 2 ? '#C68A18' : '#0D7680'; ctx.fill();
+      ctx.textAlign = m.align;
+      ctx.fillStyle = '#1A1A1A'; ctx.font = '700 10px system-ui,-apple-system,sans-serif';
+      ctx.fillText(m.l1, tx, ty);
+      if (m.l2) { ctx.fillStyle = '#5C4D42'; ctx.font = '600 9.5px system-ui,-apple-system,sans-serif'; ctx.fillText(m.l2, tx, ty + 12); }
+    }
+    ctx.textAlign = 'left';
+
+    /* Badges da leitura mais recente na margem direita */
+    let yUs = at.us10y != null ? yOf(at.us10y) : null;
+    let yCp = at.cpi_yoy != null ? yOf(at.cpi_yoy) : null;
+    if (yUs != null && yCp != null && Math.abs(yUs - yCp) < 22) {
+      if (yUs <= yCp) { yUs -= 11; yCp += 11; } else { yCp -= 11; yUs += 11; }
+    }
+    if (yUs != null) {
+      roundRect(ctx, PR + 6, yUs - 10, 56, 20, 4); ctx.fillStyle = '#0D7680'; ctx.fill();
+      ctx.textAlign = 'center'; ctx.fillStyle = '#FFFFFF'; ctx.font = '800 11px ui-monospace,monospace';
+      ctx.fillText(fmtPct2(at.us10y), PR + 34, yUs + 4);
+    }
+    if (yCp != null) {
+      roundRect(ctx, PR + 6, yCp - 10, 56, 20, 4); ctx.fillStyle = '#C68A18'; ctx.fill();
+      ctx.textAlign = 'center'; ctx.fillStyle = '#FFFFFF'; ctx.font = '800 11px ui-monospace,monospace';
+      ctx.fillText(fmtPct2(at.cpi_yoy), PR + 34, yCp + 4);
+    }
+    ctx.textAlign = 'left';
+
+    /* Rodapé */
+    ctx.fillStyle = '#5C4D42'; ctx.font = '600 11px system-ui,-apple-system,sans-serif';
+    ctx.fillText('Fontes oficiais: FRED / St. Louis Fed (GS10, DGS10, CPIAUCSL, USREC · NBER) · Atualização automática em dias úteis · Zero Supabase', 40, H - 22);
+    return cv.toDataURL('image/png');
+  }
+
   async function baixarOuCompartilhar(dataUrl, filename, titulo) {
     const res = await fetch(dataUrl);
     const blob = await res.blob();
@@ -1145,6 +1338,25 @@
         const linhas = (dados.placar || []).slice(0, 4).map((p) => `• [${p.categoria}] ${p.indicador}: <b>${p.realizado}</b> → <b>${p.status}</b>`).join('\n');
         caption = `🏛️ <b>Monitor do Arcabouço Fiscal · Sustentabilidade &amp; Mercado</b>\nDespesa Sujeita LC 200 (${ult?.meses || 10}m): <b>${fmtPct(ult?.sujeita_cresc_real)}</b> (teto +2,5%) · Total: <b>${fmtPct(ult?.cresc_real)}</b> · MM4 (${mm4Jan}): <b>${fmtPct(mm4)}</b>\n${nomStr}${linhas}\n📌 <i>Proposta 2027 (${prop?.status_legislativo || 'ANUNCIADA'} · Plano_PEC_v3): R$ 161,2 bi em 2027 (LC 239 R$ 60,8 + PEC R$ 78,4 + PL/Dec R$ 22,0) · R$ 645,9 bi (2027–2030) · 50%/50% Primário/Fundo Inv. · R$ 0 realizado</i>\n<i>Fontes: Tesouro Nacional (RTN ${dados.rtn.rtn_label}), BCB (SGS + Focus), IBGE e Min. Fazenda</i>`;
         mktCaption = `📈 <b>Impacto no Mercado &amp; Sustentabilidade Fiscal</b>\n${nomStr}Dólar PTAX: <b>R$ ${imp?.dolar_ptax?.toFixed(2).replace('.', ',') || '—'}</b> · Selic: <b>${imp?.selic_meta?.toFixed(2).replace('.', ',') || '—'}%</b> · Juro Real: <b>${imp?.juro_real_expost?.toFixed(2).replace('.', ',') || '—'}%</b>\n⚖️ LC 200: <b>${dados.lc200_analise?.status || 'ALERTA DE EXECUÇÃO'}</b> · Proposta 2027: <b>${prop?.status_legislativo || 'ANUNCIADA'}</b>\n<i>Fontes: BCB (SGS + Focus), Tesouro Nacional e Min. Fazenda</i>`;
+      } else if (tipo === 'us10y') {
+        let dados = null;
+        for (const u of [
+          'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/us10y-historia.json',
+          './dados-publicos/us10y-historia.json',
+        ]) {
+          try {
+            const r = await fetch(u, { cache: 'no-cache' });
+            if (r.ok) { const j = await r.json(); if (Array.isArray(j?.pontos) && j.pontos.length) { dados = j; break; } }
+          } catch {}
+        }
+        if (!dados) throw new Error('Série histórica US 10Y indisponível agora.');
+        dataUrl = desenharUs10yHistoria(dados);
+        tituloMod = 'O Juro Que Governa o Mundo · US 10Y × Inflação EUA (1965–Hoje)';
+        filename = 'us10y-historia-1965.png';
+        const at = dados.atual || {};
+        const fmtN2 = (v) => (v == null ? '—' : `${Number(v).toFixed(2).replace('.', ',')}%`);
+        const fmtS2 = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2).replace('.', ',')}%`);
+        caption = `🇺🇸 <b>O Juro Que Governa o Mundo · US 10Y (${dados.inicio?.slice(0, 4) || '1965'}–${dados.fim?.slice(0, 4) || 'Hoje'})</b>\nUS 10Y atual: <b>${fmtN2(at.us10y)}</b> (${at.us10y_data || ''}) · CPI 12m: <b>${fmtN2(at.cpi_yoy)}</b> (${at.cpi_data || ''})\nJuro Real implícito: <b>${fmtS2(at.juro_real)}</b> · Percentil histórico: <b>${at.percentil_us10y ?? '—'}º</b> (Média ${fmtN2(at.media_historica_us10y)})\n<i>Fonte: FRED / St. Louis Fed (GS10, DGS10, CPIAUCSL, USREC · NBER)</i>`;
       } else {
         const mk = tipo === 'saz_us' ? 'US' : 'BR';
         const ev = EVENTOS.find((e) => e.id === eventoId) || EVENTOS[0];
@@ -1282,6 +1494,7 @@
         <button type="button" class="btn s" data-p1361="saz_us" style="min-height:32px;padding:4px 10px;font-size:12px">🇺🇸 Sazonal EUA</button>
         <button type="button" class="btn s" data-p1361="medo" style="min-height:32px;padding:4px 10px;font-size:12px">🌡️ Medo &amp; Ganância</button>
         <button type="button" class="btn s" data-p1361="focus" style="min-height:32px;padding:4px 10px;font-size:12px">📈 Focus IPCA</button>
+        <button type="button" class="btn s" data-p1361="us10y" style="min-height:32px;padding:4px 10px;font-size:12px">🇺🇸 Treasury 10Y (1965)</button>
         <button type="button" class="btn s" data-p1361="arcabouco" style="min-height:32px;padding:4px 10px;font-size:12px">🏛️ Arcabouço Fiscal</button>
         <button type="button" class="btn s" data-p1361="calendario" style="min-height:32px;padding:4px 10px;font-size:12px">📰 Calendário Jornal</button>`
       : `<span class="dt1361-bar-lbl" style="font-size:11.5px;font-weight:700;color:#FDE68A;margin-right:4px">✈ Card da Semana:</span>
@@ -1297,5 +1510,5 @@
   d.addEventListener('diario:render', () => requestAnimationFrame(montarBarra));
   if (d.readyState !== 'loading') requestAnimationFrame(montarBarra);
 
-  w.DiarioPulsoCards = Object.freeze({ abrirCard, desenharCardSazonal, desenharCardMedoGanancia, desenharCalendarioJornal, desenharFocusBloomberg, desenharArcaboucoFiscal, desenharImpactoMercadoFiscal, EVENTOS });
+  w.DiarioPulsoCards = Object.freeze({ abrirCard, desenharCardSazonal, desenharCardMedoGanancia, desenharCalendarioJornal, desenharFocusBloomberg, desenharArcaboucoFiscal, desenharImpactoMercadoFiscal, desenharUs10yHistoria, EVENTOS });
 })(window, document);
