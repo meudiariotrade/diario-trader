@@ -852,11 +852,85 @@ async function carregarGraficoCdi(box,janela='5A'){
  const ref=macroRef1388();
  alvo.innerHTML=desenharSvgAcaoCdi(tk,candles,ref.cdiMensal,janela);
 }
+/* v1390: Gráfico 2 — Fluxo dos Grandes Fundos BR na Ação (CVM CDA oficial · zero Supabase) */
+let fundosCvmCache=null,fundosCvmProm=null;
+async function carregarBaseFundosCvm(){
+ if(fundosCvmCache)return fundosCvmCache;
+ if(fundosCvmProm)return fundosCvmProm;
+ fundosCvmProm=(async()=>{
+  for(const u of ['https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/fundos-cvm.json','./dados-publicos/fundos-cvm.json']){
+   try{const r=await fetch(u,{signal:AbortSignal.timeout(10000)});if(!r.ok)continue;const j=await r.json();if(j?.ativos){fundosCvmCache=j;return j}}catch{}
+  }
+  return null;
+ })();
+ return fundosCvmProm;
+}
+function blocoFundosCvm(row,m){
+ if(m!=='br')return '';
+ const tk=String(row.ticker||'').toUpperCase();
+ return '<div class="scr1390-cvm" data-scr1390-cvm-box="'+E(tk)+'" style="margin:12px 0;padding:12px 14px;border-radius:14px;border:1px solid var(--bd,rgba(148,163,184,.25));background:var(--bg2,rgba(15,23,42,.04))">'+
+  '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
+   '<b style="font-size:13.5px">🏦 Fluxo dos Grandes Fundos BR · '+E(tk)+' (CVM CDA)</b>'+
+   '<span data-scr1390-meta="1" style="font-size:11px;font-weight:700;opacity:.75">Carregando base CVM…</span>'+
+  '</div>'+
+  '<div data-scr1390-svg="1" style="min-height:140px;display:grid;place-items:center;font-size:12px;opacity:.75">Carregando carteiras públicas da CVM para '+E(tk)+'…</div>'+
+ '</div>';
+}
+function desenharSvgFundosCvm(tk,info,meses){
+ const fundos=Array.isArray(info?.f)?info.f:[];
+ if(!fundos.length)return '<p class="scr-hint">Sem dados de fundos institucionais (PL ≥ R$ 50 mi) para '+E(tk)+' nos últimos 4 meses abertos da CVM.</p>';
+ const cores=['#22C55E','#F59E0B','#3B82F6','#EC4899','#A855F7'];
+ const W=680,H=200,PL=44,PR=54,PT=16,PB=26;
+ const allY=fundos.flatMap(f=>f.p||[]);
+ const maxY=Math.max(4,Math.ceil(Math.max(...allY)/4)*4);
+ const nM=Math.max(2,meses.length);
+ const toX=i=>PL+(i/(nM-1))*(W-PL-PR);
+ const toY=v=>PT+((maxY-v)/maxY)*(H-PT-PB);
+ const ticksY=[0,maxY*0.33,maxY*0.66,maxY];
+ const grid=ticksY.map(v=>{const y=toY(v).toFixed(1);return '<line x1="'+PL+'" y1="'+y+'" x2="'+(W-PR)+'" y2="'+y+'" stroke="currentColor" stroke-opacity=".12"/><text x="'+(PL-6)+'" y="'+(Number(y)+3)+'" text-anchor="end" font-size="10" fill="currentColor" fill-opacity=".65">'+v.toFixed(1).replace('.',',')+'%</text>'}).join('');
+ const ticksX=meses.map((lbl,i)=>'<text x="'+toX(i).toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle" font-size="10.5" font-weight="700" fill="currentColor" fill-opacity=".7">'+E(lbl)+'</text>').join('');
+ const lines=fundos.map((f,idx)=>{
+  const cor=cores[idx%cores.length],pts=(f.p||[]).slice(0,nM);
+  const dPath=pts.map((v,i)=>(i===0?'M':'L')+toX(i).toFixed(1)+','+toY(v).toFixed(1)).join(' ');
+  const dots=pts.map((v,i)=>'<circle cx="'+toX(i).toFixed(1)+'" cy="'+toY(v).toFixed(1)+'" r="3.5" fill="'+cor+'"/>').join('');
+  const ult=pts[pts.length-1]??0;
+  return '<path d="'+dPath+'" fill="none" stroke="'+cor+'" stroke-width="2.4"/>'+dots+
+   '<text x="'+(W-PR+6)+'" y="'+(toY(ult)+3.5).toFixed(1)+'" font-size="10" font-weight="800" fill="'+cor+'">'+ult.toFixed(1).replace('.',',')+'%</text>';
+ }).join('');
+ const leg=fundos.map((f,idx)=>{
+  const cor=cores[idx%cores.length],ult=(f.p||[])[(f.p||[]).length-1]??0,dPp=Number(f.d)||0;
+  return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;border:1px solid var(--bd,rgba(148,163,184,.2));font-size:11px">'+
+   '<span style="display:inline-flex;align-items:center;gap:5px;min-width:0"><i style="width:9px;height:9px;border-radius:50%;background:'+cor+';flex:0 0 auto"></i><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+E(f.n)+'</b></span>'+
+   '<span style="font-family:ui-monospace,monospace;white-space:nowrap"><b>'+ult.toFixed(1).replace('.',',')+'%</b> <span style="color:'+(dPp>0?'#16A34A':dPp<0?'#DC2626':'inherit')+'">('+(dPp>0?'+':'')+dPp.toFixed(1).replace('.',',')+' p.p.)</span></span>'+
+  '</div>';
+ }).join('');
+ return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;overflow:visible">'+grid+ticksX+lines+'</svg>'+
+  '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;margin-top:8px">'+leg+'</div>'+
+  '<p class="scr-hint" style="margin-top:6px">Peso (% do PL) nos 5 fundos ativos de maior alta/convicção (PL ≥ R$ 50 mi, exclui mono-ação/FGTS). Fonte: CVM Dados Abertos (CDA · defasagem legal de 3 meses · '+E(meses[0])+'→'+E(meses[meses.length-1])+').</p>';
+}
+async function carregarBlocoFundosCvm(box){
+ if(!box||!box.isConnected)return;
+ const tk=box.dataset.scr1390CvmBox;
+ const alvo=box.querySelector('[data-scr1390-svg]'),meta=box.querySelector('[data-scr1390-meta]');
+ if(!alvo||!tk)return;
+ const base=await carregarBaseFundosCvm();
+ if(!box.isConnected)return;
+ const info=base?.ativos?.[tk];
+ if(!info){
+  if(meta)meta.textContent='Sem posição relevante (CVM)';
+  alvo.innerHTML='<p class="scr-hint">Menos de 3 fundos institucionais (PL ≥ R$ 50 mi) com posição aberta em '+E(tk)+' na última janela pública da CVM.</p>';
+  return;
+ }
+ if(meta)meta.innerHTML='<b>'+info.nf+' fundos</b> · R$ '+fmt(info.vm,1)+' mi em '+E((base.meses||[]).slice(-1)[0]||'');
+ alvo.innerHTML=desenharSvgFundosCvm(tk,info,base.meses||[]);
+}
 function hidratarFicha1388(){
  const root=d.getElementById('scr-detail');if(!root)return;
  root.querySelectorAll('.scr1388-sim').forEach(atualizarSim1388);
  const box=root.querySelector('[data-scr1388-cdi-box]');
  if(box&&!box.dataset.scr1388Init){box.dataset.scr1388Init='1';void carregarGraficoCdi(box,'5A')}
+ const cvmBox=root.querySelector('[data-scr1390-cvm-box]');
+ if(cvmBox&&!cvmBox.dataset.scr1390Init){cvmBox.dataset.scr1390Init='1';void carregarBlocoFundosCvm(cvmBox)}
 }
 function detail(m,s){
  const tk=s.detailTicker;if(!tk)return '';
@@ -899,7 +973,7 @@ function detail(m,s){
  '<span class="'+(meta.validated?'is-ok':'is-review')+'">'+E(meta.level)+'</span>'+
  '<span>'+fmt(meta.coverage,0)+'% dos critérios disponíveis</span></div>'+
  '<div class="sm" data-fundamental-history="'+E(tk)+'">'+(w.DiarioInteligenciaEtapa2?.fundamental?.(tk)||'')+'</div>'+
-'<p class="scr-detail-note">'+E(meta.interpretation)+'</p>'+cardPremioCdiIpca(row,m,valuation)+blocoAcaoVsCdi(row,m)+tecnicoFicha(row,m)+'<div class="scr846-graficos">'+graficoValuation(row,valuation)+graficoPosicao(row,meta,s)+'</div>'+valuationHTML+avisoValuation(row,valuation)+calcHTML+
+'<p class="scr-detail-note">'+E(meta.interpretation)+'</p>'+cardPremioCdiIpca(row,m,valuation)+blocoAcaoVsCdi(row,m)+blocoFundosCvm(row,m)+tecnicoFicha(row,m)+'<div class="scr846-graficos">'+graficoValuation(row,valuation)+graficoPosicao(row,meta,s)+'</div>'+valuationHTML+avisoValuation(row,valuation)+calcHTML+
  '<div class="scr-detail-groups">'+meta.parts.map(p=>
  '<div class="scr-detail-group"><div><b>'+E(p.name)+'</b><span>'+(p.points==null?'Não calculado':fmt(p.points/10,1)+' / '+fmt(p.weight/10,1)+' pontos')+'</span></div>'+
  '<div class="scr-meter"><i style="width:'+(p.points==null?0:p.points/p.weight*100)+'%"></i></div>'+

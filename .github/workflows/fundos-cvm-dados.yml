@@ -1,0 +1,31 @@
+name: Atualizar Fundos CVM (CDA)
+
+on:
+  schedule:
+    - cron: '30 10 * * 1' # Segunda-feira 07:30 BRT
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Coletar carteiras públicas CVM (CDA)
+        run: node scripts/atualizar-fundos-cvm.mjs
+      - name: Publicar dados-publicos/fundos-cvm.json se houver alteração
+        run: |
+          if git diff --quiet dados-publicos/fundos-cvm.json; then
+            echo "Sem alterações em dados-publicos/fundos-cvm.json"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados-publicos/fundos-cvm.json
+          git commit -m "dados: atualizar fluxo de fundos BR (CVM CDA)"
+          git push
