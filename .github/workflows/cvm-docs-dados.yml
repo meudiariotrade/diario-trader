@@ -32,6 +32,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git ls-remote --exit-code --heads origin dados-cvm >/dev/null; then
+          git fetch origin +refs/heads/dados-cvm:refs/remotes/origin/dados-cvm
             git worktree add dados-cvm origin/dados-cvm -B dados-cvm
           else
             git worktree add --orphan -b dados-cvm dados-cvm
