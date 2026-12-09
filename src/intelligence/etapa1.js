@@ -1320,11 +1320,41 @@
       if(arr.length){arr[0].statusAudio=statusAudio;localStorage.setItem(RADIO_HIST_KEY,JSON.stringify(arr.slice(0,12)));}
     }catch(_){}
   }
-  async function enviarRadioTelegram(){
-    if(!state.radioAudioBlob||state.radioTgStatus==='enviando')return;
+  async function enviarRadioTelegram(ed){
+    if(state.radioTgStatus==='enviando')return;
     state.radioTgStatus='enviando';
+    state.radioTgErro='';
     repaint();
     try{
+      const context=w.DiarioSessoes?.context();
+      const edUse=ed||state.edicaoManual||edicaoAuto(context);
+      const progKey=radioProgramaAtual(edUse);
+      const progMeta=RADIO_PROGRAMAS[progKey]||RADIO_PROGRAMAS.boletim;
+      const horaSP=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
+      const hojeIso=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+      if(!state.radioAudioBlob){
+        let roteiro=state.radioRoteiro||radioHistoricoLer()[0]?.roteiro||'';
+        if(!roteiro){
+          const futUS=futurosEuaStatus(),p=pulsoDoisMercados(),m=mercadoPlan(),pil=pilulaDia();
+          const swSel=obterAnalisesSchwartzRadio(progKey);
+          const agSel=selecionarAgendaRadio(edUse,context);
+          const topNews=timeline().filter(e=>e.prioridade==='alta').slice(0,5).map(e=>tit(e)).join('. ');
+          roteiro=montarRoteiroLocalRadio(edUse,p,m,context,futUS,agSel,topNews,'','',pil,horaSP,radioFormatoAtual(),progKey,swSel.lista);
+          state.radioRoteiro=roteiro;
+          if(!state.radioManchete)state.radioManchete=p.riskLabel?(progMeta.nome+' · '+p.riskLabel):progMeta.nome;
+        }
+        let jwt='';
+        try{if(typeof tok==='function')await tok();jwt=typeof SESS!=='undefined'?String(SESS?.at||''):'';}catch(_){}
+        if(jwt.length<40)throw new Error('Faça login no app para gerar o áudio da Rádio e enviar ao Telegram.');
+        const voz=radioVozAtual();
+        const parts=pedacosRadio(roteiro);
+        const blobs=[];
+        for(const part of parts){
+          blobs.push(await buscarTrechoVozRadio(part,voz,jwt,AbortSignal.timeout(45000)));
+        }
+        if(!blobs.length)throw new Error('Voz neural indisponível no momento.');
+        state.radioAudioBlob=blobs.length>1?await juntarWavRadio(blobs):blobs[0];
+      }
       const audioBase64=await new Promise((resolve,reject)=>{
         const fr=new FileReader();
         fr.onload=()=>resolve(String(fr.result||'').split(',')[1]||'');
@@ -1332,10 +1362,7 @@
         fr.readAsDataURL(state.radioAudioBlob);
       });
       if(!audioBase64)throw new Error('Áudio vazio');
-      const progKey=state.radioPrograma||'boletim';
-      const progNome=(RADIO_PROGRAMAS[progKey]||RADIO_PROGRAMAS.boletim).nome;
-      const horaSP=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
-      const hojeIso=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+      const progNome=progMeta.nome;
       const res=await w.fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/telegram/audio',{
         method:'POST',mode:'cors',credentials:'omit',cache:'no-store',
         headers:{'Content-Type':'application/json'},
@@ -1352,8 +1379,10 @@
       const j=await res.json().catch(()=>({}));
       if(!res.ok||!j.ok)throw new Error(j.erro||j.motivo||'Falha no envio');
       state.radioTgStatus='ok';
-    }catch(_){
+      state.radioTgErro='';
+    }catch(err){
       state.radioTgStatus='erro';
+      state.radioTgErro=String(err?.message||'Falha ao enviar áudio para o Telegram');
     }
     repaint();
   }
@@ -1760,9 +1789,10 @@
             '<button type="button" class="btn s" data-aurea-vel="1" title="Velocidade da Rádio">'+vel+'x</button>'+
             '<button type="button" class="btn s" data-aurea-voz="1" title="Trocar apresentador">🗣️ '+escape(vozMeta.curto)+'</button>'+
             (state.radioRoteiro?'<button type="button" class="btn s" data-aurea-roteiro="1">'+(state.radioVerRoteiro?'Ocultar roteiro':'Roteiro')+'</button>':'')+
-            (state.radioAudioBlob?'<button type="button" class="btn s" data-aurea-tg="1"'+(state.radioTgStatus==='enviando'?' disabled':'')+' title="Enviar este áudio para o Telegram" style="'+(state.radioTgStatus==='ok'?'border-color:#10B981;color:#10B981':'')+'">'+(state.radioTgStatus==='enviando'?'⏳ Enviando…':state.radioTgStatus==='ok'?'✓ No Telegram':state.radioTgStatus==='erro'?'⚠️ Tentar Telegram':'✈️ Telegram')+'</button>':'')+
+            '<button type="button" class="btn s" data-aurea-tg="'+ed+'"'+(state.radioTgStatus==='enviando'?' disabled':'')+' title="'+escape(state.radioTgErro||'Enviar o áudio desta edição para o Telegram')+'" style="'+(state.radioTgStatus==='ok'?'border-color:#10B981;color:#10B981':state.radioTgStatus==='erro'?'border-color:#EF4444;color:#EF4444':'')+'">'+(state.radioTgStatus==='enviando'?'⏳ Enviando…':state.radioTgStatus==='ok'?'✓ No Telegram':state.radioTgStatus==='erro'?'⚠️ Tentar Telegram':'✈️ Telegram')+'</button>'+
             '<button type="button" class="btn s" data-aurea-hist="1">🕒 Histórico'+(hist.length?' ('+hist.length+')':'')+'</button>'+
           '</div>'+
+          (state.radioTgStatus==='erro'&&state.radioTgErro?'<p class="mut sm" style="margin:6px 0 0;color:#EF4444">'+escape(state.radioTgErro)+'</p>':'')+
           (state.radioVerRoteiro&&state.radioRoteiro?'<p class="mut sm" style="margin:8px 0 0;padding-top:8px;border-top:1px solid rgba(201,166,107,.2);line-height:1.58">'+escape(state.radioRoteiro)+'</p>':'')+
           histHtml+
         '</div>';
@@ -1998,7 +2028,7 @@
     }
     const tgRadioBtn=event.target.closest('[data-aurea-tg]');
     if(tgRadioBtn){
-      enviarRadioTelegram();
+      enviarRadioTelegram(tgRadioBtn.dataset.aureaTg||'');
       return;
     }
     const seekEl=event.target.closest('[data-aurea-seek]');
