@@ -120,3 +120,60 @@ test('v1022 bundle de produção aplica a mesma política de TTL e rejeita categ
  const r=await worker.fetch(new Request('https://worker.test/v1/macro?modo=cotacoes&aba=privado'),{ALLOWED_ORIGIN:'https://meudiariotrade.github.io'});
  assert.equal(r.status,400);assert.equal(r.headers.get('cache-control'),'no-store');
 });
+
+// v1407r2 — fallback individual por símbolo em coletarMercado: um símbolo ausente no scan em lote
+// é tentado sozinho; a falha de um não inutiliza os demais; sem lote, não há retry em massa.
+const agoraScan = Date.parse('2026-12-09T13:00:00Z');
+function fetcherScanner(faltandoNoLote = []) {
+  const chamadas = [];
+  const fetcher = async (url, opt) => {
+    const b = JSON.parse(opt.body || '{}');
+    const tickers = b.symbols?.tickers || [];
+    chamadas.push([...tickers]);
+    const agoraS = Math.floor(agoraScan / 1000);
+    const rows = tickers
+      .filter((s) => !(tickers.length > 1 && faltandoNoLote.includes(s)))
+      .map((s) => ({ s, d: [100, 1.5, 1.5, agoraS, 'streaming'] }));
+    return Response.json({ data: rows });
+  };
+  return { fetcher, chamadas };
+}
+const simbolosColetados = (m) => m.mercados.grupos.flatMap((g) => g.itens.map((i) => i.s));
+
+test('v1407r2: coletarMercado tenta sozinho o símbolo que faltou no lote', async () => {
+  const { coletarMercado } = await mod;
+  const { fetcher, chamadas } = fetcherScanner(['BMFBOVESPA:IBOV', 'TVC:NI225']);
+  const m = await coletarMercado(fetcher, agoraScan);
+  const todos = simbolosColetados(m);
+  assert.ok(todos.includes('BMFBOVESPA:IBOV'), 'Ibovespa recuperado pelo fallback');
+  assert.ok(todos.includes('TVC:NI225'), 'Nikkei recuperado pelo fallback');
+  assert.ok(todos.includes('DCE:I1!'), 'Minério Dalian no scan');
+  assert.ok(chamadas.some((t) => t.length === 1 && t[0] === 'BMFBOVESPA:IBOV'), 'retry individual do Ibovespa');
+  assert.ok(chamadas.some((t) => t.length === 1 && t[0] === 'TVC:NI225'), 'retry individual do Nikkei');
+  assert.ok(m.total >= 4);
+});
+
+test('v1407r2: coletarMercado sem lote não dispara retry em massa', async () => {
+  const { coletarMercado } = await mod;
+  let n = 0;
+  const fetcher = async () => { n++; return { ok: false, status: 500 }; };
+  await assert.rejects(() => coletarMercado(fetcher, agoraScan), /Mercado HTTP 500/);
+  assert.equal(n, 1, 'só o lote; sem retry quando o scanner está fora');
+});
+
+test('v1407r2: falha do retry individual não derruba os demais símbolos', async () => {
+  const { coletarMercado } = await mod;
+  const { fetcher } = fetcherScanner(['TVC:HSI']);
+  const flaky = async (url, opt) => {
+    const b = JSON.parse(opt.body || '{}');
+    const tickers = b.symbols?.tickers || [];
+    if (tickers.length === 1 && tickers[0] === 'TVC:HSI') throw new Error('rede caiu');
+    return fetcher(url, opt);
+  };
+  const m = await coletarMercado(flaky, agoraScan);
+  const todos = simbolosColetados(m);
+  assert.ok(!todos.includes('TVC:HSI'), 'Hang Seng ausente, sem quebrar os demais');
+  assert.ok(todos.includes('BMFBOVESPA:IBOV'));
+  assert.ok(todos.includes('TVC:NI225'));
+  assert.ok(m.total >= 4);
+});

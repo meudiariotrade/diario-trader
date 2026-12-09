@@ -218,8 +218,13 @@ const MARKET_SYMBOLS=[
   ['ICEEUR:BRN1!','Commodities','Petróleo Brent'],
   ['NYMEX:CL1!','Commodities','Petróleo WTI'],
   ['SGX:FEF2!','Commodities','Minério SGX FEF2!'],
+  // v1407r2 — mesmo símbolo do bundle de produção (DCE:I1!), que o /v1/mercado já serve ao vivo.
+  ['DCE:I1!','Commodities','Minério Dalian (China)'],
   ['TVC:GOLD','Commodities','Ouro'],
-  ['SP:SPX','Bolsas','S&P 500'],['NASDAQ:IXIC','Bolsas','Nasdaq']
+  ['SP:SPX','Bolsas','S&P 500'],['NASDAQ:IXIC','Bolsas','Nasdaq'],
+  // v1407 — Bom Dia Mercado: Ibovespa à vista e Ásia/Europa para o Cenário internacional.
+  ['BMFBOVESPA:IBOV','Bolsas','Ibovespa'],['TVC:NI225','Bolsas','Nikkei (Japão)'],
+  ['TVC:HSI','Bolsas','Hang Seng (HK)'],['XETR:DAX','Bolsas','DAX (Alemanha)']
 ];
 export function coletarMercadoAgora(date=new Date()){
   const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',
@@ -227,23 +232,38 @@ export function coletarMercadoAgora(date=new Date()){
   return !['Sat','Sun'].includes(p.weekday)&&+p.hour>=6&&+p.hour<21&&+p.minute%10===0;
 }
 export async function coletarMercado(fetcher=fetch,agora=Date.now()){
-  const r=await scanMercadoV954(fetcher,'https://scanner.tradingview.com/global/scan',{
-    method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
-    body:JSON.stringify({symbols:{tickers:MARKET_SYMBOLS.map(x=>x[0])},columns:['close','change','change_abs','update_time','update_mode']}),
-    signal:AbortSignal.timeout(7000)
-  },agora);
-  if(!r.ok)throw Error('Mercado HTTP '+r.status);
-  const resposta=await r.json();
+  const scan=async(tickers,timeout=7000)=>{
+    const r=await scanMercadoV954(fetcher,'https://scanner.tradingview.com/global/scan',{
+      method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+      body:JSON.stringify({symbols:{tickers},columns:['close','change','change_abs','update_time','update_mode']}),
+      signal:AbortSignal.timeout(timeout)
+    },agora);
+    if(!r.ok)throw Error('Mercado HTTP '+r.status);
+    return r.json();
+  };
+  const resposta=await scan(MARKET_SYMBOLS.map(x=>x[0]));
   const nomes=new Map(MARKET_SYMBOLS.map(x=>[x[0],x])),seen=new Set(),grupos=new Map(),adrs=[];
-  for(const item of (Array.isArray(resposta?.data)?resposta.data:[])){
-    const x=nomes.get(item?.s);
-    if(!x||seen.has(item.s))continue;
-    const px=item?.d?.[0],chp=item?.d?.[1];
-    if(!Number.isFinite(px)||px<=0||!Number.isFinite(chp)||Math.abs(chp)>60)continue;
-    seen.add(item.s);
-    if(x[1]==='ADR')adrs.push({s:x[2],px,chp,state:'referencia',...cotacaoMetaV954(item,['close','change','change_abs','update_time','update_mode'],agora),source:'TradingView (atrasado)'});
-    else { if(!grupos.has(x[1]))grupos.set(x[1],[]);
-      grupos.get(x[1]).push({s:x[0],n:x[2],px,d1:chp,...cotacaoMetaV954(item,['close','change','change_abs','update_time','update_mode'],agora),source:'TradingView (atrasado)'}); }
+  const absorver=(data)=>{
+    for(const item of (Array.isArray(data)?data:[])){
+      const x=nomes.get(item?.s);
+      if(!x||seen.has(item.s))continue;
+      const px=item?.d?.[0],chp=item?.d?.[1];
+      if(!Number.isFinite(px)||px<=0||!Number.isFinite(chp)||Math.abs(chp)>60)continue;
+      seen.add(item.s);
+      if(x[1]==='ADR')adrs.push({s:x[2],px,chp,state:'referencia',...cotacaoMetaV954(item,['close','change','change_abs','update_time','update_mode'],agora),source:'TradingView (atrasado)'});
+      else { if(!grupos.has(x[1]))grupos.set(x[1],[]);
+        grupos.get(x[1]).push({s:x[0],n:x[2],px,d1:chp,...cotacaoMetaV954(item,['close','change','change_abs','update_time','update_mode'],agora),source:'TradingView (atrasado)'}); }
+    }
+  };
+  absorver(resposta?.data);
+  // v1407r2 — fallback individual: um símbolo ausente no scan em lote é tentado sozinho (4 s);
+  // a falha de um não inutiliza os demais. Só roda com o lote OK e ao menos 1 símbolo coletado.
+  const faltando=MARKET_SYMBOLS.map(x=>x[0]).filter((s)=>!seen.has(s));
+  if(faltando.length&&seen.size>0){
+    const extras=await Promise.allSettled(faltando.map(async(s)=>{
+      try{return (await scan([s],4000))?.data;}catch{return null;}
+    }));
+    for(const e of extras)if(e.status==='fulfilled')absorver(e.value);
   }
   if(seen.size<4)throw Error('Mercado sem dados suficientes');
   return {atualizadoEm:new Date(agora).toISOString(),fonte:'TradingView (atrasado)',total:seen.size,
