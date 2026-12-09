@@ -116,6 +116,8 @@ ${f.obv?`<p class="an-swf-sub">OBV agora: ${(venda?f.obv.venda:f.obv.compra)?'�
   ).join('')+
   '<button type="button" class="an-c-pill'+(conselhoModo==='mesa'?' on':'')+'" data-an-cmodo="mesa"><span class="an-mono sm">✦</span><span><b>Mesa Redonda</b><small>Debate 3 em 1</small></span></button>'+
   '<button type="button" class="an-c-pill'+(conselhoModo==='duelo'?' on':'')+'" data-an-cmodo="duelo"><span class="an-mono sm">×</span><span><b>Duelo</b><small>Ativo vs Ativo</small></span></button>'+
+  '<button type="button" class="an-c-pill" data-inv-abrir="1" title="Áurea Intelligence — Investigação Inteligente de Investimentos (BR + EUA)"><span class="an-mono sm">✦</span><span><b>Investigação</b><small>Áurea · BR + EUA</small></span></button>'+
+  '<button type="button" class="an-c-pill" data-dhc-abrir="1" title="Data Health Center — Diagnóstico e Recuperação de Dados Fundamentalistas"><span class="an-mono sm">H</span><span><b>Saúde Dados</b><small>Recovery Engine</small></span></button>'+
   '</div>';
  }
  function mesaRedondaCard(){

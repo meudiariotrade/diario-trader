@@ -53,21 +53,68 @@ const PRESETS={
 const median=a=>{const v=a.filter(x=>x!=null&&Number.isFinite(x)).sort((x,y)=>x-y);return v.length?v[Math.floor((v.length-1)/2)]:null};
 function rankPct(rows,key,desc){const v=rows.filter(r=>r[key]!=null).sort((a,b)=>desc?a[key]-b[key]:b[key]-a[key]),n=v.length,m=new Map();v.forEach((r,i)=>m.set(r.ticker,n>1?i/(n-1):.5));return m}
 function porte(cap){return cap==null?null:cap>=2e10?'Large':cap>=5e9?'Mid':cap>=1e9?'Small':'Micro'}
-function enrich(raw,X){const CR=X?.crescimento||{};
+function cvmRecuperarLinha(tk,r,CVM){
+ const cnpj=CVM?.tickers?.[tk];
+ const emp=cnpj?CVM?.empresas?.[cnpj]:null;
+ if(!emp||!emp.a)return null;
+ const anos=Object.keys(emp.a).sort();
+ if(!anos.length)return null;
+ const ultAno=anos[anos.length-1],ult=emp.a[ultAno]||{};
+ const ant=anos.length>=2?(emp.a[anos[anos.length-2]]||null):null;
+ const ano3=anos.length>=4?(emp.a[anos[anos.length-4]]||null):null;
+ const preco=N(r.preco_referencia),cap=N(r.valor_mercado_brl),isUnit=/11$/.test(tk);
+ const out={ano:ultAno,setorCvm:emp.s||'',nomeCvm:emp.n||'',recuperado:false};
+ if(N(r.roe)==null&&ult.luc!=null&&ult.pl>0){out.roe=+(ult.luc/ult.pl*100).toFixed(2);out.recuperado=true;}
+ if(N(r.margem_liquida)==null&&ult.luc!=null&&ult.rec>0){out.margem_liquida=+(ult.luc/ult.rec*100).toFixed(2);out.recuperado=true;}
+ if(ult.luc>0&&ant&&ant.luc>0){out.g1=+((ult.luc/ant.luc-1)*100).toFixed(1);out.recuperado=true;}
+ if(ult.luc>0&&ano3&&ano3.luc>0){out.cagr3=+((Math.pow(ult.luc/ano3.luc,1/3)-1)*100).toFixed(1);out.recuperado=true;}
+ if(N(r.pl)==null&&ult.luc>0){
+  if(cap>0){out.pl=+(cap/ult.luc).toFixed(2);out.recuperado=true;}
+  else if(preco>0&&ult.acoes>0&&!isUnit){out.pl=+(preco/(ult.luc/ult.acoes)).toFixed(2);out.recuperado=true;}
+ }
+ if(N(r.pvp)==null&&ult.pl>0){
+  if(cap>0){out.pvp=+(cap/ult.pl).toFixed(2);out.recuperado=true;}
+  else if(preco>0&&ult.acoes>0&&!isUnit){out.pvp=+(preco/(ult.pl/ult.acoes)).toFixed(2);out.recuperado=true;}
+ }
+ if(N(r.dividend_yield)==null&&ult.dvd>0){
+  if(cap>0){out.dy=+(ult.dvd/cap*100).toFixed(2);out.recuperado=true;}
+  else if(preco>0&&ult.acoes>0&&!isUnit){out.dy=+((ult.dvd/ult.acoes)/preco*100).toFixed(2);out.recuperado=true;}
+ }
+ if(N(r.payout_implicito)==null&&ult.dvd>0&&ult.luc>0){out.payout=+(ult.dvd/ult.luc*100).toFixed(1);out.recuperado=true;}
+ return out;
+}
+function enrich(raw,X,CVM){const CR=X?.crescimento||{};
  const SI=w.DiarioScreenersInteligencia;
  const macro=w.DiarioMacroFiscal||{};
  const rows=raw.filter(r=>r&&r.ticker).map(r=>{
-  const preco=N(r.preco_referencia),pl=N(r.pl),pvp=N(r.pvp),dy=N(r.dividend_yield),cap=N(r.valor_mercado_brl),liq=N(r.liquidez_diaria_brl);
+  const tkU=String(r.ticker).toUpperCase();
+  const recCvm=CVM?cvmRecuperarLinha(tkU,r,CVM):null;
+  const preco=N(r.preco_referencia),cap=N(r.valor_mercado_brl),liq=N(r.liquidez_diaria_brl);
+  const pl=N(r.pl)??recCvm?.pl??null;
+  const pvp=N(r.pvp)??recCvm?.pvp??null;
+  const dy=N(r.dividend_yield)??recCvm?.dy??null;
+  const roeVal=N(r.roe)??recCvm?.roe??null;
+  const mlVal=N(r.margem_liquida)??recCvm?.margem_liquida??null;
+  const payVal=N(r.payout_implicito)??recCvm?.payout??null;
+  const rRec=recCvm?.recuperado?{...r,pl:pl??r.pl,pvp:pvp??r.pvp,dividend_yield:dy??r.dividend_yield,roe:roeVal??r.roe,margem_liquida:mlVal??r.margem_liquida,payout_implicito:payVal??r.payout_implicito}:r;
   const lpa=preco&&pl>0?preco/pl:null,vpa=preco&&pvp>0?preco/pvp:null,dpa=preco&&dy>0?preco*dy/100:null;
-  const prof=SI?.sectorProfile?SI.sectorProfile(r):null;
+  const prof=SI?.sectorProfile?SI.sectorProfile(rRec):null;
+  const isBanco=prof?.id==='bancos'||/banc|financ|segur/i.test(String(r.setor||r.sector||'')+' '+String(recCvm?.setorCvm||'')+' '+String(r.empresa||r.company_name||''));
   /* v1185: Valuation dinâmico ancorado na Selic/Juro Real + Justified P/B para bancos. */
-  const vd=SI?.dynamicValuationBR?SI.dynamicValuationBR(r,macro):null;
+  const vd=SI?.dynamicValuationBR?SI.dynamicValuationBR(rRec,macro):null;
   const graham=vd?vd.graham:(lpa>0&&vpa>0?Math.sqrt(22.5*lpa*vpa):null);
   const bazin=vd?vd.bazinDin:(dpa?dpa/.08:null);
   const gordon=vd?vd.gordonDin:(dpa?dpa*1.04/(.14-.04):null);
   const semDivVal=prof&&(prof.id==='varejo_consumo_ciclico'||prof.id==='construcao_aereas_educacao'||prof.id==='tech_software');
   const met=semDivVal?[graham].filter(x=>x!=null):prof?.id==='commodities_ciclicas'?[graham,bazin].filter(x=>x!=null):[graham,bazin,gordon].filter(x=>x!=null);
   let justo=vd?vd.justo:(met.length?met.reduce((a,b)=>a+b,0)/met.length:null);
+  let precoJustoPB=vd?.precoJustoPB??null;
+  let justifiedPB=vd?.justifiedPB??null;
+  if(isBanco&&justo==null&&vpa>0&&roeVal!=null&&roeVal>4.5){
+   const ke=vd?.keNominalPct||14.5,gB=4.5;
+   const pbvJ=(roeVal-gB)/(ke-gB);
+   if(pbvJ>0&&pbvJ<8){justifiedPB=+pbvJ.toFixed(2);precoJustoPB=+(pbvJ*vpa).toFixed(2);justo=precoJustoPB;}
+  }
   /* v1232: Valuation setorial de meio de ciclo (EV/EBITDA 5,0x) para Commodities/Cíclicas — evita distorção de pico de ciclo */
   const evEb=N(r.ev_ebitda),dlEb=N(r.div_liq_ebitda??r.divida_liquida_ebitda);
   if(prof?.id==='commodities_ciclicas'&&cap>0&&preco>0&&evEb>0){
@@ -80,14 +127,15 @@ function enrich(raw,X){const CR=X?.crescimento||{};
    if(cycJusto>0)justo=justo>0?(justo*0.35+cycJusto*0.65):cycJusto;
   }
   let proprio=null;try{proprio=SI?.valuationBR?.(r,{yieldAceitavel:.07})?.methods?.proprio??null}catch{}
-  return {raw:r,ticker:String(r.ticker).toUpperCase(),empresa:r.empresa||r.company_name||'',setor:r.setor||r.sector||'Outros',segmento:r.segmento||'',
-   setorPerfil:prof,preco,pl,pvp,dy,cap,liquidez:liq,lpa,vpa,dpa,graham,bazin,gordon,justo,proprio,
-   justifiedPB:vd?.justifiedPB??null,precoJustoPB:vd?.precoJustoPB??null,keNominalPct:vd?.keNominalPct??null,valDin:vd,
-   ev_ebitda:evEb,payout:N(r.payout_implicito),
-   roe:N(r.roe),roic:N(r.roic),margem_liquida:N(r.margem_liquida),fcf_yield:N(r.fcf_yield),div_liq_ebitda:dlEb,
-   momentum:N(r.momentum_12_1),mm200:N(r.dist_mm200_pct),rsi:N(r.rsi_14),peg:N(r.peg_ratio),balanco:r.data_competencia_balanco||r.fundamentais_em||'',porte:porte(cap),
-   giro:cap>0&&liq!=null?liq/cap:null,...(()=>{const c=CR[String(r.ticker).toUpperCase()];if(!c)return {};
-   const pegC=pl>0&&c.cagr3>0&&!c.prejuizo4&&c.atualizado?pl/c.cagr3:null;return {g1:c.g1,cagr3:c.cagr3,pegC}})()};
+  return {raw:r,ticker:tkU,empresa:r.empresa||r.company_name||recCvm?.nomeCvm||'',setor:r.setor||r.sector||recCvm?.setorCvm||'Outros',segmento:r.segmento||'',
+   setorPerfil:prof,isBanco,recuperadoCvm:!!recCvm?.recuperado,cvmAno:recCvm?.ano||null,
+   preco,pl,pvp,dy,cap,liquidez:liq,lpa,vpa,dpa,graham,bazin,gordon,justo,proprio,
+   justifiedPB,precoJustoPB,keNominalPct:vd?.keNominalPct??null,valDin:vd,
+   ev_ebitda:evEb,payout:payVal,
+   roe:roeVal,roic:N(r.roic),margem_liquida:mlVal,fcf_yield:N(r.fcf_yield),div_liq_ebitda:dlEb,
+   momentum:N(r.momentum_12_1),mm200:N(r.dist_mm200_pct),rsi:N(r.rsi_14),peg:N(r.peg_ratio),balanco:r.data_competencia_balanco||r.fundamentais_em||(recCvm?.ano?recCvm.ano+'-12-31':''),porte:porte(cap),
+   giro:cap>0&&liq!=null?liq/cap:null,...(()=>{const c=CR[tkU];const g1=c?.g1??recCvm?.g1??null;const cagr3=c?.cagr3??recCvm?.cagr3??null;
+   const pegC=pl>0&&cagr3>0&&(!c||(!c.prejuizo4&&c.atualizado))?pl/cagr3:null;return {g1,cagr3,pegC}})()};
  });
  const mg=median(rows.map(r=>r.giro));rows.forEach(r=>r.crowded=r.giro!=null&&mg?r.giro/mg*100:null);
  const P=(k,desc)=>rankPct(rows,k,desc);
@@ -160,6 +208,15 @@ function aplicarSinaisExternosRanking(box){
   }
   r.nota=Math.max(0,Math.min(4,+(r._notaBase+ext).toFixed(2)));
  }
+}
+let _cvmMem=null;
+async function cvmHistorico(){
+ if(_cvmMem)return _cvmMem;
+ const urls=['dados-publicos/cvm-historico.json','https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/cvm-historico.json'];
+ for(const u of urls){
+  try{const r=await fetch(u,{credentials:'omit',signal:AbortSignal.timeout(12000)});if(!r.ok)continue;const j=await r.json();if(j&&j.tickers&&j.empresas){_cvmMem=j;return j;}}catch{}
+ }
+ return null;
 }
 async function extra(){const c=ls.get(K_EXTRA,null);if(c&&Date.now()-c.at<12*3600000)return c.d;
  try{const r=await fetch(URL_EXTRA);if(!r.ok)throw 0;const j=await r.json();ls.set(K_EXTRA,{at:Date.now(),d:j});return j}catch{return c?.d||null}}
@@ -276,7 +333,7 @@ async function carregar(force){
   if(!res?.rows?.length)throw Error('Snapshot do Screener indisponível');
   st.ref=res.reference||res.last_update||null;
   st.snapshotEm=res.last_update||(typeof st.ref==='string'?st.ref:null);
-  const X=await extra();st.X=X;st.rows=enrich(res.rows,X);
+  const [X,CVM]=await Promise.all([extra(),cvmHistorico()]);st.X=X;st.CVM=CVM;st.rows=enrich(res.rows,X,CVM);
   st.loadedAt=Date.now();
   const ra=rotacaoArquivo(st.rows,X);if(ra)st.rot=ra;
  }catch(e){st.erro=e.message||String(e)}
@@ -972,22 +1029,23 @@ function viewFiiAtivo(fii){
   '<div class="ap-acoes"><button type="button" class="ui-cta" data-noclaro data-dt815="foco" data-tk="'+E(fii.ticker)+'">Gráfico no Terminal</button><div class="ap-acoes-sec"><button type="button" class="btn s ap-btn-acc" data-ap-fii-conselho="'+E(fii.ticker)+'">✦ Parecer Graham + Munger</button><button type="button" class="btn s" data-ap-fiitese="'+E(fii.ticker)+'">+ Salvar Tese</button><button type="button" class="btn s ap-btn-acc" data-ap-cetico="'+E(fii.ticker)+'" data-ap-cetico-tipo="fii">Testar com Munger</button></div></div></header>'+
   '<div class="ap-subs" role="tablist">'+subs.map(([k,t])=>'<button type="button" role="tab" data-ap-sub="'+k+'" class="'+(st.sub===k?'on':'')+'">'+t+'</button>').join('')+'</div>'+body+'</div>';
 }
-function gaugeSvg(lbl,val,min,max,unit,inv=false,unit2=0){
+function gaugeSvg(lbl,val,min,max,unit,inv=false,unit2=0,naLabel=''){
  const ok=val!=null&&Number.isFinite(Number(val));
+ const isNA=!ok&&!!naLabel;
  const v=ok?Number(val):0;
  const t=ok?Math.max(0,Math.min(1,(v-min)/Math.max(1e-6,max-min))):0.5;
  const ang=Math.PI*(1-t),r=38,cx=50,cy=48;
  const nx=cx+Math.cos(ang)*(r-6),ny=cy-Math.sin(ang)*(r-6);
  const score=inv?(1-t):t;
  const col=!ok?'#64748b':score>=0.6?'#10b981':score>=0.35?'#f59e0b':'#ef4444';
- const txt=!ok?'—':(unit==='%'?fmt(v,1)+'%':unit==='x'?fmt(v,unit2||1)+'x':unit==='p.p.'?sinalN(v,1)+' p.p.':unit==='/100'?Math.round(v)+'/100':unit?fmt(v,1)+' '+unit:fmt(v,1));
- return '<div class="ap-gauge"><span class="ap-g-lbl">'+E(lbl)+'</span><svg viewBox="0 0 100 58" class="ap-g-svg" aria-label="'+E(lbl)+' '+E(txt)+'">'+
+ const txt=isNA?'N/A':!ok?'—':(unit==='%'?fmt(v,1)+'%':unit==='x'?fmt(v,unit2||1)+'x':unit==='p.p.'?sinalN(v,1)+' p.p.':unit==='/100'?Math.round(v)+'/100':unit?fmt(v,1)+' '+unit:fmt(v,1));
+ return '<div class="ap-gauge" title="'+(isNA?E(lbl+' não se aplica ao setor '+naLabel):E(lbl+' '+txt))+'"><span class="ap-g-lbl">'+E(lbl)+'</span><svg viewBox="0 0 100 58" class="ap-g-svg" aria-label="'+E(lbl)+' '+E(txt)+'">'+
   '<path d="M 12 48 A 38 38 0 0 1 88 48" fill="none" stroke="currentColor" stroke-opacity=".14" stroke-width="7" stroke-linecap="round"/>'+
-  (inv
+  (isNA?'':inv
    ?'<path d="M 12 48 A 38 38 0 0 1 36 13" fill="none" stroke="#10b981" stroke-width="7" stroke-linecap="round"/><path d="M 38 12 A 38 38 0 0 1 62 12" fill="none" stroke="#f59e0b" stroke-width="7"/><path d="M 64 13 A 38 38 0 0 1 88 48" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>'
    :'<path d="M 12 48 A 38 38 0 0 1 36 13" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/><path d="M 38 12 A 38 38 0 0 1 62 12" fill="none" stroke="#f59e0b" stroke-width="7"/><path d="M 64 13 A 38 38 0 0 1 88 48" fill="none" stroke="#10b981" stroke-width="7" stroke-linecap="round"/>')+
   (ok?'<line x1="'+cx+'" y1="'+cy+'" x2="'+nx.toFixed(1)+'" y2="'+ny.toFixed(1)+'" stroke="'+col+'" stroke-width="2.5" stroke-linecap="round"/><circle cx="'+cx+'" cy="'+cy+'" r="3.5" fill="'+col+'"/>':'')+
-  '</svg><b style="color:'+col+'">'+E(txt)+'</b></div>';
+  '</svg><b style="color:'+col+'">'+E(txt)+(isNA?' <small style="font-weight:500;font-size:10px;opacity:.75">· '+E(naLabel)+'</small>':'')+'</b></div>';
 }
 function painelAmplya(r){
  const mg=r.justo&&r.preco?(r.justo/r.preco-1)*100:null;
@@ -996,13 +1054,13 @@ function painelAmplya(r){
  const scorePct=r.nota!=null?Math.max(0,Math.min(100,Math.round((r.nota/4)*100))):0;
  const circ=2*Math.PI*34,dash=(circ*scorePct/100).toFixed(1);
  return '<div class="ap-amplya">'+
-  '<section class="ap-card ap-amp-gauges"><header class="ap-amp-hd"><h3>Painel de Indicadores</h3><small class="ap-mut">Leitura rápida · vermelho = atenção · verde = forte</small></header>'+
+  '<section class="ap-card ap-amp-gauges"><header class="ap-amp-hd"><h3>Painel de Indicadores</h3><small class="ap-mut">Leitura rápida · vermelho = atenção · verde = forte'+(r.recuperadoCvm?' · CVM DFP '+(r.cvmAno||''):'')+'</small></header>'+
   '<div class="ap-g-grid">'+
-   gaugeSvg('ROIC',r.roic,0,30,'%',false)+
+   gaugeSvg('ROIC',r.roic,0,30,'%',false,0,r.isBanco?'Banco':'')+
    gaugeSvg('ROE',r.roe,0,30,'%',false)+
    gaugeSvg('Dividend Yield',r.dy,0,14,'%',false)+
    gaugeSvg('Cresc. Lucro',r.g1,-20,40,'%',false)+
-   gaugeSvg('DL / EBITDA',r.div_liq_ebitda,0,4.5,'x',true)+
+   gaugeSvg('DL / EBITDA',r.div_liq_ebitda,0,4.5,'x',true,0,r.isBanco?'Banco':'')+
    gaugeSvg('P / L',r.pl,0,30,'x',true)+
   '</div></section>'+
   '<div class="ap-amp-row">'+
@@ -1315,7 +1373,7 @@ function viewAtivo(){
   '<div class="ap-bar" style="margin-top:12px;gap:8px;flex-wrap:wrap">'+(r.raw.documento_balanco_url?'<a class="btn s" href="'+E(r.raw.documento_balanco_url)+'" target="_blank" rel="noopener">Documento CVM ↗</a>':'')+'<a class="btn s" href="https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx" target="_blank" rel="noopener">Portal CVM (ITR/DFP) ↗</a><a class="btn s" href="https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/empresas-listadas.htm" target="_blank" rel="noopener">B3 Empresas Listadas ↗</a></div></section>'+gestaoHtml(r);
  return '<div class="ap-ativo"><div class="ap-bc" aria-label="Caminho"><button type="button" class="ap-link" data-ap-voltar>← Rankings</button><span>/</span><b>'+r.ticker+'</b></div>'+
   '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+logo(r.ticker)+r.ticker+'</h2><div class="ap-tags"><span class="ap-tag">'+E(r.setor)+'</span>'+(r.porte?'<span class="ap-tag">'+r.porte+' Cap</span>':'')+'</div></div><p class="ap-mut ap-hero-emp">'+E(r.empresa)+'</p>'+
-  '<div class="ap-hk"><div><span>Cotação</span><b>'+brl(r.preco)+(r.profit&&r.d1!=null?' <small class="'+cor(r.d1)+'">'+sinal(r.d1,2)+'</small>':'')+'</b></div><div><span>Justo médio (3 métodos)</span><b>~'+fmt(r.justo)+' <small class="'+cor(u)+'">'+sinal(u,0)+'</small></b></div></div></div>'+
+  '<div class="ap-hk"><div><span>Cotação</span><b>'+brl(r.preco)+(r.profit&&r.d1!=null?' <small class="'+cor(r.d1)+'">'+sinal(r.d1,2)+'</small>':'')+'</b></div><div><span>'+(r.isBanco&&r.precoJustoPB?'Justo (P/VP Banco)':'Justo médio (3 métodos)')+'</span><b>'+(r.justo!=null?'~'+fmt(r.justo)+' <small class="'+cor(u)+'">'+sinal(u,0)+'</small>':(r.isBanco?'N/A · Banco':'—'))+'</b></div></div></div>'+
   '<div class="ap-acoes"><button type="button" class="ui-cta" data-noclaro data-dt815="foco" data-tk="'+r.ticker+'">Gráfico no Terminal</button><div class="ap-acoes-sec"><button type="button" class="btn s" data-ap-cobpdf="'+r.ticker+'">📄 Relatório PDF</button><button type="button" class="btn s" data-hf-abrir="'+r.ticker+'" data-hf-market="BR">Histórico 10 anos</button><button type="button" class="btn s" data-ap-ia="'+r.ticker+'">Parecer de Graham</button><button type="button" class="btn s ap-btn-acc" data-ap-cetico="'+r.ticker+'" data-ap-cetico-tipo="acao">Testar com Munger</button></div></div></header>'+
   '<div class="ap-subs" role="tablist">'+subs.map(([k,t])=>'<button type="button" role="tab" data-ap-sub="'+k+'" class="'+(st.sub===k?'on':'')+'">'+t+'</button>').join('')+'</div>'+body+'</div>';
 }
