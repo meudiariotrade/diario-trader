@@ -3,7 +3,7 @@
   'use strict';
   if (w.DiarioInteligenciaEtapa1) return;
   const URL_BASE = 'https://diario-trader.lucianosilva43567.workers.dev';
-  const state = { eventos: null, mercado: null, newsAt: 0, marketAt: 0, loadingNews: false, loadingMarket: false, route: '', abort: null, fluxo: null, flowAt: 0, flowBusy: false, memoria: null, boundary: null, sessionKey: '', analogia: null, analogiaAt: 0, analogiaBusy: false, extras: null, extrasAt: 0, extrasBusy: false, agenda: null, agendaAt: 0, agendaBusy: false, edicaoManual: '', revisaoBusy: false, revisaoOut: '', resumaoBusy:false, resumaoHtml:'', resumaoEd:'' };
+  const state = { eventos: null, mercado: null, newsAt: 0, marketAt: 0, loadingNews: false, loadingMarket: false, route: '', abort: null, fluxo: null, flowAt: 0, flowBusy: false, memoria: null, boundary: null, sessionKey: '', analogia: null, analogiaAt: 0, analogiaBusy: false, extras: null, extrasAt: 0, extrasBusy: false, agenda: null, agendaAt: 0, agendaBusy: false, edicaoManual: '', revisaoBusy: false, revisaoOut: '', resumaoBusy:false, resumaoHtml:'', resumaoEd:'', radioBusy:false, radioAudio:null, radioAudioUrl:'', radioCtrl:null, radioVoz:'', radioFonte:'', radioManchete:'', radioRoteiro:'', radioVerRoteiro:false, radioToken:0, pausado:false, radioFormato:'', radioPrograma:'', radioCur:0, radioDur:0, radioHistAberto:false };
   const escape = s => String(s == null ? '' : s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   /* v927: formatação editorial limpa (títulos dourados, negrito real, leitura confortável 14.5px). */
   function formatarTextoEditorial(raw){
@@ -1090,6 +1090,364 @@
     const parts=aureaPulsoV1027(pulsoDoisMercados(),mercadoPlan());
     for(const k of ['risk','chips','summary']){const node=el.querySelector('[data-aurea-live="'+k+'"]');if(node&&node.innerHTML!==parts[k])node.innerHTML=parts[k];}
   }
+  const RADIO_CACHE='radio-pregao-audio-v1406';
+  const RADIO_HIST_KEY='dt-radio-hist-v1406';
+  const RADIO_VOZES={
+    Charon:{curto:'Grave',label:'Âncora Bloomberg · Grave'},
+    Fenrir:{curto:'Firme',label:'Âncora Mercado · Firme'},
+    Kore:{curto:'Áurea',label:'Áurea · Executiva'},
+    Aoede:{curto:'Suave',label:'Áurea · Analítica'}
+  };
+  const RADIO_PROGRAMAS={
+    abertura:{curto:'Abertura',nome:'Abertura do Pregão',desc:'Panorama geral dos mercados abertos e expectativas para o dia.'},
+    boletim:{curto:'Boletim',nome:'Boletim do Pregão',desc:'Atualizações sobre os principais movimentos e divergências agora.'},
+    plantao:{curto:'Plantão',nome:'Plantão de Notícias',desc:'Avisos rápidos sobre manchetes, gatilhos, alertas e agenda crítica.'},
+    fechamento:{curto:'Fechamento',nome:'Fechamento do Mercado',desc:'Resumo dos resultados e acontecimentos do dia nos mercados.'}
+  };
+  function fmtTempoRadio(sec){
+    const n=Number.isFinite(sec)&&sec>0?Math.floor(sec):0;
+    return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+  }
+  function atualizarBarraRadio(){
+    const fill=document.querySelector('#app [data-radio-fill]');
+    const tm=document.querySelector('#app [data-radio-time]');
+    const pct=state.radioDur>0?Math.max(0,Math.min(100,(state.radioCur/state.radioDur)*100)):0;
+    if(fill)fill.style.width=pct.toFixed(1)+'%';
+    if(tm)tm.textContent=fmtTempoRadio(state.radioCur)+' / '+fmtTempoRadio(state.radioDur);
+  }
+  function radioVozAtual(){
+    if(state.radioVoz&&RADIO_VOZES[state.radioVoz])return state.radioVoz;
+    try{const v=localStorage.getItem('dt-radio-voz-v1406');if(v&&RADIO_VOZES[v]){state.radioVoz=v;return v;}}catch(_){}
+    state.radioVoz='Charon';
+    return 'Charon';
+  }
+  function radioFormatoAtual(){
+    if(state.radioFormato)return state.radioFormato;
+    try{const f=localStorage.getItem('dt-radio-formato-v1406');if(f==='programa'||f==='boletim'){state.radioFormato=f;return f;}}catch(_){}
+    state.radioFormato='boletim';
+    return 'boletim';
+  }
+  function radioProgramaAtual(ed){
+    if(state.radioPrograma&&RADIO_PROGRAMAS[state.radioPrograma])return state.radioPrograma;
+    return ed==='fechamento'?'fechamento':ed==='meiodia'?'boletim':'abertura';
+  }
+  function radioHistoricoLer(){
+    try{const arr=JSON.parse(localStorage.getItem(RADIO_HIST_KEY)||'[]');return Array.isArray(arr)?arr:[];}catch(_){return [];}
+  }
+  function radioHistoricoSalvar(item){
+    try{
+      const atual=radioHistoricoLer().filter(x=>x&&x.roteiro!==item.roteiro);
+      atual.unshift(item);
+      localStorage.setItem(RADIO_HIST_KEY,JSON.stringify(atual.slice(0,10)));
+    }catch(_){}
+  }
+  function pedacosRadio(t){
+    const out=[];let cur='';
+    for(const f of String(t||'').split(/(?<=[.!?;:])\s+/)){
+      if((cur+' '+f).length>2100&&cur){out.push(cur);cur=f;}
+      else cur=cur?cur+' '+f:f;
+    }
+    if(cur)out.push(cur);
+    return out.flatMap(x=>x.length>2200?x.match(/[\s\S]{1,2200}/g):[x]);
+  }
+  async function juntarWavRadio(bs){
+    const arr=await Promise.all(bs.map(b=>b.arrayBuffer().then(x=>new Uint8Array(x))));
+    const d=arr.map(b=>b.slice(44)),n=d.reduce((sum,x)=>sum+x.length,0),o=new Uint8Array(44+n);
+    o.set(arr[0].slice(0,44));
+    const v=new DataView(o.buffer);v.setUint32(4,36+n,true);v.setUint32(40,n,true);
+    let k=44;for(const x of d){o.set(x,k);k+=x.length;}
+    return new Blob([o],{type:'audio/wav'});
+  }
+  async function buscarTrechoVozRadio(part,voz,jwt,signal){
+    const urlVoz='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/voz?t='+encodeURIComponent(part)+'&v='+encodeURIComponent(voz)+'&s=radio';
+    let cache=null;
+    try{cache=await caches.open(RADIO_CACHE);const hit=await cache.match(urlVoz);if(hit)return await hit.blob();}catch(_){}
+    const rv=await w.fetch(urlVoz,{
+      headers:{Authorization:'Bearer '+jwt},
+      credentials:'omit',referrerPolicy:'no-referrer',
+      signal
+    });
+    if(!rv.ok||!/^audio\//i.test(rv.headers.get('content-type')||''))throw Error('TTS indisponível');
+    const blob=await rv.blob();
+    try{await cache?.put(urlVoz,new Response(blob,{headers:{'Content-Type':blob.type||'audio/wav'}}));}catch(_){}
+    return blob;
+  }
+  function pararRadio(){
+    state.radioToken=(state.radioToken||0)+1;
+    try{state.radioCtrl?.abort();}catch(_){}
+    state.radioCtrl=null;
+    if(state.radioAudio){try{state.radioAudio.pause();state.radioAudio.onended=state.radioAudio.onerror=state.radioAudio.ontimeupdate=state.radioAudio.onloadedmetadata=null;state.radioAudio.removeAttribute('src');}catch(_){}state.radioAudio=null;}
+    if(state.radioAudioUrl){try{URL.revokeObjectURL(state.radioAudioUrl);}catch(_){}state.radioAudioUrl='';}
+    try{w.speechSynthesis?.cancel();}catch(_){}
+    state.falando=false;
+    state.pausado=false;
+    state.radioBusy=false;
+    state.radioCur=0;
+  }
+  function normalizarTextoRadio(texto){
+    let t=String(texto||'');
+    const mapas=[
+      [/\bUSD\s*\/\s*BRL\b/gi,'dólar'],
+      [/\bIBOV\b/gi,'Ibovespa'],
+      [/\bS&P\s*500\b/gi,'S&P quinhentos'],
+      [/\bS&P\s*fut\.?\b/gi,'S&P futuro'],
+      [/\bNasdaq\s*fut\.?\b/gi,'Nasdaq futuro'],
+      [/\bDow\s*fut\.?\b/gi,'Dow Jones futuro'],
+      [/\bNasdaq\s*Composite\b/gi,'Nasdaq'],
+      [/\bSGX\s*FEF2!?/gi,'minério de ferro em Singapura'],
+      [/\bDXY\b/gi,'índice dólar'],
+      [/\bEWZ\b/gi,'E T F brasileiro em Nova York'],
+      [/\bWTI\b/gi,'petróleo WTI'],
+      [/\bBrent\b/gi,'petróleo Brent'],
+      [/\bBTC\b/gi,'Bitcoin'],
+      [/\bETH\b/gi,'Ethereum'],
+      [/\bSOL\b/gi,'Solana'],
+      [/\bDI1\b/gi,'juros futuros'],
+      [/\(Risk-On\)/gi,''],
+      [/\(Risk-Off\)/gi,''],
+      [/\(ref\.\)/gi,''],
+      [/\[US\]/gi,'nos Estados Unidos,'],
+      [/\[BR\]/gi,'no Brasil,']
+    ];
+    for(const [rx,rep] of mapas)t=t.replace(rx,rep);
+    t=t.replace(/([+-]?)\s*(\d*)[,.](\d+)\s*%/g,(_,sig,intP,decP)=>{
+      const num=((!intP||intP==='0')?'zero':intP)+' vírgula '+decP+' por cento';
+      if(sig==='+')return 'alta de '+num;
+      if(sig==='-')return 'queda de '+num;
+      return num;
+    });
+    t=t.replace(/([+-]?)\s*(\d+)\s*%/g,(_,sig,intP)=>{
+      if(sig==='+')return 'alta de '+intP+' por cento';
+      if(sig==='-')return 'queda de '+intP+' por cento';
+      return intP+' por cento';
+    });
+    t=t.replace(/\b(\d{1,2}):00\b/g,(_,h)=>Number(h)===12?'meio-dia':Number(h)+' horas');
+    t=t.replace(/\b(\d{1,2}):30\b/g,(_,h)=>Number(h)+' e meia');
+    t=t.replace(/\b(\d{1,2}):(\d{2})\b/g,(_,h,m)=>Number(h)+' horas e '+Number(m)+' minutos');
+    return t.replace(/[|·•🎯🔔🧭🔗✦🎙️⏹📻🔴🗣️⏸▶🔁🕒⏳]/g,', ').replace(/\*+/g,'').replace(/\s{2,}/g,' ').replace(/\s+([.,;!?])/g,'$1').trim();
+  }
+  function montarRoteiroLocalRadio(ed,p,m,c,futUS,agEvs,topNews,alsTxt,gatTxt,pil,horaSP,formato,progKey){
+    const ab=p.abertos||(typeof mercadosAbertosAgora==='function'?mercadosAbertosAgora(c,futUS):{b3Aberto:true,usAberto:true,futurosAberto:true});
+    const progNome=(RADIO_PROGRAMAS[progKey]||RADIO_PROGRAMAS.abertura).nome;
+    const fmtItem=x=>{
+      const nome=normalizarTextoRadio(x.n);
+      const val=Math.abs(Number(x.d1)).toFixed(2).replace('.',',');
+      const dir=x.d1>0.01?'alta de ':x.d1<-0.01?'recuo de ':'estabilidade em ';
+      return nome+' com '+dir+val+' por cento';
+    };
+    const partes=['No ar, '+progNome+' na Rádio do Pregão. Agora são '+normalizarTextoRadio(horaSP)+' em Brasília.'];
+    if(progKey==='plantao'){
+      if(topNews)partes.push('Plantão de notícias: '+normalizarTextoRadio(topNews)+'.');
+      if(gatTxt)partes.push(normalizarTextoRadio(gatTxt));
+      if(alsTxt)partes.push(normalizarTextoRadio(alsTxt));
+      if(p.divergencia)partes.push(normalizarTextoRadio(p.divergencia)+'.');
+      if(agEvs.length)partes.push('Na agenda crítica: '+agEvs.map(normalizarTextoRadio).join('; ')+'.');
+      if(m.nome&&!/insuficiente|Sem leitura/i.test(m.nome))partes.push('No momento, a leitura consolidada dos mercados abertos aponta '+normalizarTextoRadio(m.nome)+'.');
+      partes.push('Este foi o Plantão da Rádio do Pregão.');
+      return normalizarTextoRadio(partes.join(' '));
+    }
+    if(p.riskLabel){
+      const sc=p.riskScore!=null?(p.riskScore>0?Math.abs(p.riskScore)+' pontos positivos':p.riskScore<0?Math.abs(p.riskScore)+' pontos negativos':'zero ponto'):'';
+      partes.push('O humor global nos mercados abertos marca '+normalizarTextoRadio(p.riskLabel)+(sc?', com '+sc:'')+'.');
+    }
+    if(p.br.length){
+      const ibv=p.br.find(x=>x.n==='IBOV'),dol=p.br.find(x=>x.n==='USD/BRL');
+      if(ab.b3Aberto&&ibv&&dol&&ibv.d1>0&&dol.d1<0){
+        partes.push('O mercado brasileiro opera em território positivo, com o '+fmtItem(ibv)+' e o '+fmtItem(dol)+'.');
+      }else{
+        partes.push((ab.b3Aberto?'No Brasil, com pregão aberto, ':'No Brasil, com a B3 fechada neste horário, o último fechamento marca ')+p.br.map(fmtItem).join(' e ')+'.');
+      }
+    }
+    if(p.us.length){
+      const lim=formato==='programa'?p.us.length:5;
+      partes.push((ab.usAberto?'No exterior, ':'Na referência externa, ')+p.us.slice(0,lim).map(fmtItem).join(', ')+'.');
+    }
+    if((p.futuros||[]).length){
+      const futNeg=p.futuros.every(x=>x.d1<0)&&p.us.some(x=>x.d1>0.2);
+      partes.push((futNeg?'Entretanto, atenção aos futuros americanos, que seguem pressionados negativamente: ':'Nos futuros americanos, ')+p.futuros.map(fmtItem).join(', ')+'.');
+    }
+    if(p.cripto.length){
+      partes.push('No setor de criptomoedas vinte e quatro horas, destaque para '+p.cripto.map(fmtItem).join(', ')+'.');
+    }
+    if(m.nome&&!/insuficiente|Sem leitura/i.test(m.nome)){
+      partes.push('A interpretação consolidada dos mercados abertos aponta '+normalizarTextoRadio(m.nome)+'.');
+    }
+    if(p.divergencia)partes.push(normalizarTextoRadio(p.divergencia)+'.');
+    if(gatTxt)partes.push(normalizarTextoRadio(gatTxt));
+    if(alsTxt)partes.push(normalizarTextoRadio(alsTxt));
+    if(agEvs.length)partes.push('Na agenda econômica, atenção para '+agEvs.map(normalizarTextoRadio).join('; ')+'.');
+    if(topNews)partes.push('Nos destaques de notícias: '+normalizarTextoRadio(topNews)+'.');
+    if(formato==='programa'&&pil?.[1])partes.push('Para fechar, a pílula do dia, '+normalizarTextoRadio(pil[0])+': '+normalizarTextoRadio(pil[1]));
+    partes.push('Você ouviu a Rádio do Pregão do Diário de Trader. Gestão de risco sempre e bons negócios.');
+    return normalizarTextoRadio(partes.join(' '));
+  }
+  async function reproduzirTextoRadio(roteiro,voz,myTok,ctrl,audioEl){
+    let jwt='';
+    try{if(typeof tok==='function')await tok();jwt=typeof SESS!=='undefined'?String(SESS?.at||''):'';}catch(_){}
+    if(myTok!==state.radioToken)return;
+    if(jwt.length>=40){
+      try{
+        const partes=pedacosRadio(roteiro);
+        const blobs=[];
+        for(const part of partes){
+          if(myTok!==state.radioToken)return;
+          const b=await buscarTrechoVozRadio(part,voz,jwt,AbortSignal.any([ctrl.signal,AbortSignal.timeout(45000)]));
+          blobs.push(b);
+        }
+        if(myTok!==state.radioToken)return;
+        const finalBlob=blobs.length>1?await juntarWavRadio(blobs):blobs[0];
+        if(myTok!==state.radioToken)return;
+        const u=URL.createObjectURL(finalBlob);
+        const a=audioEl||new Audio();
+        a.muted=false;
+        a.src=u;
+        a.playbackRate=state.falaVel||1;
+        a.onloadedmetadata=()=>{if(state.radioToken===myTok){state.radioDur=Number.isFinite(a.duration)?a.duration:0;atualizarBarraRadio();}};
+        a.ontimeupdate=()=>{if(state.radioToken===myTok){state.radioCur=a.currentTime||0;if(Number.isFinite(a.duration))state.radioDur=a.duration;atualizarBarraRadio();}};
+        a.onended=a.onerror=()=>{if(state.radioToken===myTok){pararRadio();repaint();}};
+        state.radioAudio=a;
+        state.radioAudioUrl=u;
+        state.radioFonte='neural';
+        state.radioBusy=false;
+        state.falando=true;
+        state.pausado=false;
+        state.radioCur=0;
+        repaint();
+        await a.play();
+        return;
+      }catch(_){}
+    }
+    if(myTok!==state.radioToken)return;
+    state.radioBusy=false;
+    if('speechSynthesis' in w){
+      try{
+        w.speechSynthesis.cancel();
+        const u=new SpeechSynthesisUtterance(roteiro);
+        const voices=w.speechSynthesis.getVoices?.()||[];
+        const pt=voices.find(v=>/^pt[-_]BR/i.test(v.lang)&&/daniel|luciana|maria|google|natural|enhanced|premium/i.test(v.name))||voices.find(v=>/^pt[-_]BR/i.test(v.lang));
+        if(pt)u.voice=pt;
+        u.lang='pt-BR';u.rate=state.falaVel||1;
+        u.onend=u.onerror=()=>{if(state.radioToken===myTok){state.falando=false;state.pausado=false;repaint();}};
+        state.radioFonte='local';
+        state.falando=true;
+        state.pausado=false;
+        state.radioDur=0;state.radioCur=0;
+        repaint();
+        w.speechSynthesis.speak(u);
+        return;
+      }catch(_){}
+    }
+    state.falando=false;
+    state.pausado=false;
+    repaint();
+  }
+  async function reproduzirDoHistoricoRadio(idx){
+    const hist=radioHistoricoLer();
+    const item=hist[idx]||(idx===0&&state.radioRoteiro?{roteiro:state.radioRoteiro,manchete:state.radioManchete,voz:radioVozAtual(),programa:state.radioPrograma}:null);
+    if(!item||!item.roteiro)return;
+    pararRadio();
+    const myTok=state.radioToken;
+    const ctrl=new AbortController();
+    state.radioCtrl=ctrl;
+    state.radioBusy=true;
+    state.radioRoteiro=item.roteiro;
+    state.radioManchete=item.manchete||'';
+    if(item.programa&&RADIO_PROGRAMAS[item.programa])state.radioPrograma=item.programa;
+    let audioEl=null;
+    try{
+      audioEl=new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
+      audioEl.muted=true;
+      const pr=audioEl.play();
+      if(pr&&typeof pr.then==='function')pr.then(()=>{try{audioEl.pause();audioEl.muted=false;}catch(_){}}).catch(()=>{try{audioEl.muted=false;}catch(_){}});
+    }catch(_){audioEl=null;}
+    repaint();
+    await reproduzirTextoRadio(item.roteiro,item.voz||radioVozAtual(),myTok,ctrl,audioEl);
+  }
+  async function tocarRadioPregao(ed){
+    pararRadio();
+    const myTok=state.radioToken;
+    const ctrl=new AbortController();
+    state.radioCtrl=ctrl;
+    state.radioBusy=true;
+    state.radioManchete='';
+    state.radioCur=0;state.radioDur=0;
+    let audioEl=null;
+    try{
+      audioEl=new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
+      audioEl.muted=true;
+      const pr=audioEl.play();
+      if(pr&&typeof pr.then==='function')pr.then(()=>{try{audioEl.pause();audioEl.muted=false;}catch(_){}}).catch(()=>{try{audioEl.muted=false;}catch(_){}});
+    }catch(_){audioEl=null;}
+    repaint();
+
+    const formato=radioFormatoAtual();
+    const progKey=radioProgramaAtual(ed);
+    const progMeta=RADIO_PROGRAMAS[progKey]||RADIO_PROGRAMAS.abertura;
+    const c=w.DiarioSessoes?.context(),futUS=futurosEuaStatus(),p=pulsoDoisMercados(),m=mercadoPlan(),pil=pilulaDia();
+    const horaSP=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
+    const horaNY=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/New_York'});
+    const hojeIso=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+    const agAlvo=(ed==='fechamento'||ed==='fimdesemana')&&c?.b3?.nextDate?c.b3.nextDate:hojeIso;
+    const agEvs=(state.agenda?.eventos||[]).filter(e=>e&&e.imp>=1&&/^(BR|US)$/.test(e.p)&&e.em&&new Date(e.em).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})>=agAlvo)
+      .slice(0,formato==='programa'?4:3).map(e=>new Date(e.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'})+' ['+e.p+'] '+String(e.t||'').slice(0,55));
+    let alsTxt='',alsArr=[];
+    try{const als=typeof w.DiarioAlertasDisparados==='function'?w.DiarioAlertasDisparados():[];if(als.length){alsArr=als.slice(0,2).map(a=>a.tk+' '+a.msg);alsTxt='Alertas disparados: '+alsArr.join('. ')+'. ';}}catch(_){}
+    let gatTxt='',gatArr=[];
+    try{
+      const ts=JSON.parse(localStorage.getItem('diario-teses-v873')||'[]');
+      for(const t of (Array.isArray(ts)?ts:[])){
+        if(!t||t.status!=='ativa'||!t.tk)continue;
+        const cot=cotacaoApp(t.tk),px=cot?.px;if(!(px>0))continue;
+        const ent=Number(t.entrada),alv=Number(t.alvo),stp=Number(t.stop);
+        if(stp>0&&px<=stp)gatArr.push(t.tk+' atingiu stop');
+        else if(alv>0&&px>=alv)gatArr.push(t.tk+' atingiu preço-alvo');
+        else if(ent>0&&px<=ent)gatArr.push(t.tk+' na zona de entrada');
+      }
+      if(gatArr.length)gatTxt='Gatilhos nas suas teses: '+gatArr.slice(0,2).join(', ')+'. ';
+    }catch(_){}
+    const topNewsArr=timeline().filter(e=>e.prioridade==='alta').slice(0,3).map(e=>tit(e));
+    const topNews=topNewsArr.join('. ');
+
+    let roteiro='';
+    let manchete=p.riskLabel?(progMeta.nome+' · '+p.riskLabel):progMeta.nome;
+    let jwt='';
+    try{if(typeof tok==='function')await tok();jwt=typeof SESS!=='undefined'?String(SESS?.at||''):'';}catch(_){}
+    if(myTok!==state.radioToken)return;
+
+    if(jwt.length>=40){
+      try{
+        const mapArr=arr=>arr.map(x=>({n:x.n,var:(x.d1>=0?'+':'')+Number(x.d1).toFixed(2).replace('.',',')+'%'}));
+        const payload={
+          edicao:ed,programa:progKey,formato,estilo:'bloomberg',horaSP,horaNY,
+          sessao:{b3:c?.b3?.state||'—',us:c?.us?.state||'—',futuros:futUS.label},
+          humor:{label:p.riskLabel||'',score:p.riskScore,contexto:p.riskContext||''},
+          divergencia:p.divergencia||'',
+          br:mapArr(p.br),us:mapArr(p.us),futuros:mapArr(p.futuros||[]),cripto:mapArr(p.cripto),
+          interpretacao:m.nome||'',
+          agenda:agEvs,noticias:topNewsArr,gatilhos:gatArr.slice(0,2),alertas:alsArr,
+          pilula:pil?.[0]?pil[0]+': '+pil[1]:''
+        };
+        const r=await w.fetch('https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/aurea-radio',{
+          method:'POST',mode:'cors',credentials:'omit',cache:'no-store',
+          headers:{'Content-Type':'application/json',Accept:'application/json',Authorization:'Bearer '+jwt},
+          body:JSON.stringify(payload),
+          signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(22000)])
+        });
+        const j=await r.json().catch(()=>({}));
+        if(r.ok&&j.ok&&j.roteiro){
+          roteiro=normalizarTextoRadio(j.roteiro);
+          if(j.manchete)manchete=j.manchete;
+        }
+      }catch(_){}
+    }
+    if(myTok!==state.radioToken)return;
+    if(!roteiro)roteiro=montarRoteiroLocalRadio(ed,p,m,c,futUS,agEvs,topNews,alsTxt,gatTxt,pil,horaSP,formato,progKey);
+    const voz=radioVozAtual();
+    state.radioRoteiro=roteiro;
+    state.radioManchete=manchete;
+    radioHistoricoSalvar({hora:horaSP,programa:progKey,programaNome:progMeta.nome,formato,voz,manchete,roteiro,em:new Date().toISOString()});
+    await reproduzirTextoRadio(roteiro,voz,myTok,ctrl,audioEl);
+  }
   function briefing() {
     const m=mercadoPlan(),context=w.DiarioSessoes?.context(),
       hot=w.DiarioInterpretacao?.prioritize(timeline(),context,Date.now(),context?.anchorAt?Date.parse(context.anchorAt):undefined)||
@@ -1153,9 +1511,55 @@
       '<div data-aurea-live="risk" style="display:contents">'+liveParts.risk+'</div>'+gatilhosLine+alertasLine+'<div data-aurea-live="chips" style="display:contents">'+liveParts.chips+'</div>'+schwartzLine+
       '<p class="mut sm" data-aurea-live="summary" style="margin:6px 0">'+liveParts.summary+'</p>'+
       (context?.warning?'<p class="mut sm">'+escape(context.warning)+'</p>':'')+
-      '<div style="margin:10px 0 8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn s" data-aurea-resumao="'+ed+'"'+(state.resumaoBusy?' disabled aria-busy="true"':'')+'>'+(state.resumaoBusy?'Gerando resumão…':info.cta)+'</button>'+
-      ('speechSynthesis' in w?'<button type="button" class="btn s" data-aurea-ouvir="'+ed+'">'+(state.falando?'⏹ Parar Rádio':'🎙️ Rádio do Pregão')+'</button><button type="button" class="btn s" data-aurea-vel="1" title="Velocidade da Rádio">'+vel+'x</button>':'')+
-      '<button type="button" class="btn s" data-aurea-foco="1" style="'+(state.modoFoco?'border-color:#C9A66B;color:#C9A66B;font-weight:700':'')+'">'+(state.modoFoco?'🎯 Foco ON':'🎯 Modo Foco')+'</button></div>'+
+      (()=>{
+        const vozSel=radioVozAtual(),vozMeta=RADIO_VOZES[vozSel]||RADIO_VOZES.Charon;
+        const fmtSel=radioFormatoAtual(),fmtNome=fmtSel==='programa'?'Programa':'Boletim';
+        const progKey=radioProgramaAtual(ed),progMeta=RADIO_PROGRAMAS[progKey]||RADIO_PROGRAMAS.abertura;
+        const hist=radioHistoricoLer();
+        const aoVivo=state.falando&&!state.pausado;
+        const badgeCor=aoVivo?'#EF4444':state.pausado?'#C9A66B':'var(--gold,#C9A66B)';
+        const badgeTxt=state.radioBusy?'⏳ SINTONIZANDO':aoVivo?'🔴 AO VIVO':state.pausado?'⏸ PAUSADO':'📻 ESTÚDIO';
+        const pctProg=state.radioDur>0?Math.max(0,Math.min(100,(state.radioCur/state.radioDur)*100)):0;
+        const progPills=Object.entries(RADIO_PROGRAMAS).map(([k,v])=>
+          '<button type="button" data-aurea-prog="'+k+'" style="padding:3px 9px;border-radius:999px;font-size:11px;cursor:pointer;border:1px solid '+(progKey===k?'rgba(201,166,107,.8)':'rgba(128,128,128,.28)')+';background:'+(progKey===k?'rgba(201,166,107,.16)':'transparent')+';color:inherit;font-weight:'+(progKey===k?'700':'500')+'">'+v.curto+'</button>'
+        ).join('');
+        const histHtml=state.radioHistAberto?('<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(201,166,107,.2)">'+
+          (hist.length?hist.slice(0,6).map((h,idx)=>
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid rgba(128,128,128,.12)">'+
+              '<div style="min-width:0;flex:1"><div class="sm" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+escape(h.programaNome||'Rádio')+' · '+escape(h.hora||'')+'</div>'+
+              '<div class="mut sm" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+escape(h.manchete||'')+'</div></div>'+
+              '<button type="button" class="btn s" data-aurea-replay="'+idx+'" style="padding:3px 8px;font-size:11px;flex-shrink:0">▶ Ouvir</button>'+
+            '</div>'
+          ).join(''):'<p class="mut sm" style="margin:0">Nenhuma transmissão gravada ainda.</p>')+
+        '</div>'):'';
+        const playerCard='<div data-radio-player="1" style="margin:10px 0;padding:11px 12px;border-radius:12px;border:1px solid '+(aoVivo?'rgba(239,68,68,.45)':'rgba(201,166,107,.38)')+';background:'+(aoVivo?'rgba(239,68,68,.06)':'rgba(201,166,107,.06)')+'">'+
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">'+
+            '<span style="font-size:11px;font-weight:800;letter-spacing:.05em;color:'+badgeCor+'">'+badgeTxt+' · RÁDIO DO PREGÃO 2.0</span>'+
+            '<span class="mut sm" style="font-size:11.5px">🎙️ '+escape(vozMeta.label)+'</span>'+
+          '</div>'+
+          '<div style="font-size:13.5px;font-weight:700;margin-bottom:2px">'+escape(progMeta.nome)+'</div>'+
+          '<div class="mut sm" style="font-size:12px;margin-bottom:8px">'+escape(state.radioManchete||progMeta.desc)+'</div>'+
+          '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px" role="group" aria-label="Programação da Rádio">'+progPills+'</div>'+
+          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'+
+            '<div data-aurea-seek="1" style="flex:1;height:6px;border-radius:999px;background:rgba(128,128,128,.24);overflow:hidden;cursor:pointer"><div data-radio-fill="1" style="height:100%;width:'+pctProg.toFixed(1)+'%;background:'+(aoVivo?'#10B981':'#C9A66B')+';transition:width .2s linear"></div></div>'+
+            '<span data-radio-time="1" class="mut sm" style="font-size:11px;font-variant-numeric:tabular-nums;min-width:68px;text-align:right">'+fmtTempoRadio(state.radioCur)+' / '+fmtTempoRadio(state.radioDur)+'</span>'+
+          '</div>'+
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
+            '<button type="button" class="btn s" data-aurea-ouvir="'+ed+'" style="font-weight:700;'+(aoVivo?'border-color:#EF4444;color:#EF4444':'border-color:#C9A66B')+'">'+(state.radioBusy?'⏳ Sintonizando…':state.falando?'⏹ Encerrar':'🎙️ Iniciar Transmissão')+'</button>'+
+            (state.falando?'<button type="button" class="btn s" data-aurea-pausar="1">'+(state.pausado?'▶ Retomar':'⏸ Pausar')+'</button>':'')+
+            (state.radioRoteiro&&!state.radioBusy?'<button type="button" class="btn s" data-aurea-replay="0" title="Ouvir novamente sem gerar novo roteiro">🔁 Ouvir novamente</button>':'')+
+            '<button type="button" class="btn s" data-aurea-formato="1" title="Alternar entre Boletim curto e Programa completo">📻 '+fmtNome+'</button>'+
+            '<button type="button" class="btn s" data-aurea-vel="1" title="Velocidade da Rádio">'+vel+'x</button>'+
+            '<button type="button" class="btn s" data-aurea-voz="1" title="Trocar apresentador">🗣️ '+escape(vozMeta.curto)+'</button>'+
+            (state.radioRoteiro?'<button type="button" class="btn s" data-aurea-roteiro="1">'+(state.radioVerRoteiro?'Ocultar roteiro':'Roteiro')+'</button>':'')+
+            '<button type="button" class="btn s" data-aurea-hist="1">🕒 Histórico'+(hist.length?' ('+hist.length+')':'')+'</button>'+
+          '</div>'+
+          (state.radioVerRoteiro&&state.radioRoteiro?'<p class="mut sm" style="margin:8px 0 0;padding-top:8px;border-top:1px solid rgba(201,166,107,.2);line-height:1.58">'+escape(state.radioRoteiro)+'</p>':'')+
+          histHtml+
+        '</div>';
+        return '<div style="margin:10px 0 8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn s" data-aurea-resumao="'+ed+'"'+(state.resumaoBusy?' disabled aria-busy="true"':'')+'>'+(state.resumaoBusy?'Gerando resumão…':info.cta)+'</button>'+
+          '<button type="button" class="btn s" data-aurea-foco="1" style="'+(state.modoFoco?'border-color:#C9A66B;color:#C9A66B;font-weight:700':'')+'">'+(state.modoFoco?'🎯 Foco ON':'🎯 Modo Foco')+'</button></div>'+playerCard;
+      })()+
       (state.resumaoEd===ed&&state.resumaoHtml?'<div data-aurea-resumo-gerado style="margin:12px 0 6px;padding-top:12px;border-top:1px solid rgba(201,166,107,.28)">'+state.resumaoHtml+'</div>':'')+
       (state.modoFoco?'':'<details><summary>Fatos publicados, hipóteses e fontes · '+mine.length+' ligados aos seus ativos</summary>'+
       '<ul class="v810-intel-events">'+top+'</ul>'+
@@ -1317,7 +1721,74 @@
     if(velBtn){
       const cur=state.falaVel||1;
       state.falaVel=cur===1?1.25:cur===1.25?1.5:1;
+      if(state.radioAudio)try{state.radioAudio.playbackRate=state.falaVel;}catch(_){}
       repaint();
+      return;
+    }
+    const vozBtn=event.target.closest('[data-aurea-voz]');
+    if(vozBtn){
+      const ord=['Charon','Fenrir','Kore','Aoede'];
+      const cur=radioVozAtual();
+      const prox=ord[(ord.indexOf(cur)+1)%ord.length];
+      state.radioVoz=prox;
+      try{localStorage.setItem('dt-radio-voz-v1406',prox);}catch(_){}
+      repaint();
+      return;
+    }
+    const fmtBtn=event.target.closest('[data-aurea-formato]');
+    if(fmtBtn){
+      const prox=radioFormatoAtual()==='programa'?'boletim':'programa';
+      state.radioFormato=prox;
+      try{localStorage.setItem('dt-radio-formato-v1406',prox);}catch(_){}
+      repaint();
+      return;
+    }
+    const pausarBtn=event.target.closest('[data-aurea-pausar]');
+    if(pausarBtn&&state.falando){
+      if(state.radioAudio){
+        try{
+          if(state.pausado){await state.radioAudio.play();state.pausado=false;}
+          else{state.radioAudio.pause();state.pausado=true;}
+        }catch(_){}
+      }else if('speechSynthesis' in w){
+        try{
+          if(state.pausado){w.speechSynthesis.resume();state.pausado=false;}
+          else{w.speechSynthesis.pause();state.pausado=true;}
+        }catch(_){}
+      }
+      repaint();
+      return;
+    }
+    const rotBtn=event.target.closest('[data-aurea-roteiro]');
+    if(rotBtn){
+      state.radioVerRoteiro=!state.radioVerRoteiro;
+      repaint();
+      return;
+    }
+    const progBtn=event.target.closest('[data-aurea-prog]');
+    if(progBtn){
+      const pk=progBtn.dataset.aureaProg||'abertura';
+      if(RADIO_PROGRAMAS[pk])state.radioPrograma=pk;
+      repaint();
+      return;
+    }
+    const histBtn=event.target.closest('[data-aurea-hist]');
+    if(histBtn){
+      state.radioHistAberto=!state.radioHistAberto;
+      repaint();
+      return;
+    }
+    const replayBtn=event.target.closest('[data-aurea-replay]');
+    if(replayBtn){
+      const idx=Number(replayBtn.dataset.aureaReplay||0);
+      reproduzirDoHistoricoRadio(idx);
+      return;
+    }
+    const seekEl=event.target.closest('[data-aurea-seek]');
+    if(seekEl&&state.radioAudio&&state.radioDur>0){
+      const rect=seekEl.getBoundingClientRect();
+      const frac=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));
+      try{state.radioAudio.currentTime=frac*state.radioDur;state.radioCur=state.radioAudio.currentTime;atualizarBarraRadio();}catch(_){}
       return;
     }
     const focoBtn=event.target.closest('[data-aurea-foco]');
@@ -1391,39 +1862,10 @@
       return;
     }
     const ouvBtn=event.target.closest('[data-aurea-ouvir]');
-    if(ouvBtn&&'speechSynthesis' in w){
-      if(state.falando){try{w.speechSynthesis.cancel();}catch(_){}state.falando=false;repaint();return;}
+    if(ouvBtn){
+      if(state.falando||state.radioBusy){pararRadio();repaint();return;}
       const ed=ouvBtn.dataset.aureaOuvir||'manha';
-      const futUS=futurosEuaStatus();
-      const nomes={
-        fimdesemana:futUS.aberto?'Edição de fim de semana. Os futuros americanos na CME já estão abertos, enquanto a B3 e o mercado à vista de Nova York seguem fechados.':'Edição de fim de semana. B3 e Wall Street estão fechados.',
-        manha:'Edição da manhã, pré-abertura.',
-        meiodia:'Edição do meio-dia, B3 e Estados Unidos em pregão.',
-        fechamento:'Edição de fechamento.'
-      };
-      const p=pulsoDoisMercados(),m=mercadoPlan(),pil=pilulaDia();
-      const hojeIso=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
-      const agEvs=(state.agenda?.eventos||[]).filter(e=>e&&e.imp>=1&&/^(BR|US)$/.test(e.p)&&e.em&&new Date(e.em).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})>=hojeIso)
-        .slice(0,2).map(e=>new Date(e.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'})+' '+String(e.t||'').slice(0,45)).join('. ');
-      let alsTxt='';
-      try{const als=typeof w.DiarioAlertasDisparados==='function'?w.DiarioAlertasDisparados():[];if(als.length)alsTxt='Alertas disparados: '+als.slice(0,2).map(a=>a.tk+' '+a.msg).join('. ')+'. ';}catch(_){}
-      const topNews=timeline().filter(e=>e.prioridade==='alta').slice(0,2).map(e=>tit(e)).join('. ');
-      const fala='Rádio do Pregão, com a Áurea. '+(nomes[ed]||'')+' '+
-        (p.riskLabel?'Humor global agora: '+p.riskLabel+'. ':'')+
-        (p.texto?p.texto.replace(/\|/g,'. ').replace(/·/g,', ')+'. ':'')+
-        (m.nome&&!/insuficiente|Sem leitura/i.test(m.nome)?'Leitura atual: '+m.nome+'. ':'')+
-        (agEvs?'Agenda crítica: '+agEvs+'. ':'')+
-        alsTxt+
-        (topNews?'Destaques nas notícias: '+topNews+'. ':'')+
-        'Pílula do Cérebro de hoje, '+pil[0]+': '+pil[1];
-      try{
-        w.speechSynthesis.cancel();
-        const u=new SpeechSynthesisUtterance(fala);
-        u.lang='pt-BR';u.rate=state.falaVel||1;
-        u.onend=u.onerror=()=>{state.falando=false;repaint();};
-        state.falando=true;repaint();
-        w.speechSynthesis.speak(u);
-      }catch(_){state.falando=false;repaint();}
+      tocarRadioPregao(ed);
       return;
     }
     const edBtn=event.target.closest('[data-aurea-edicao]');
