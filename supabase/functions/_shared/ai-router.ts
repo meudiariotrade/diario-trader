@@ -32,7 +32,7 @@ export async function envComVault(base: Env = ENV0, fetcher: typeof fetch = fetc
   return (k: string) => base(k) || (typeof v[k] === 'string' && v[k] ? v[k] : undefined);
 }
 
-export type Provedor = { id: string; nome: string; modelos: string[]; tipo: 'gemini' | 'openai'; url?: string; chave?: string; extra?: Record<string, string> };
+export type Provedor = { id: string; nome: string; modelos: string[]; tipo: 'gemini' | 'openai' | 'cloudflare'; url?: string; chave?: string; extra?: Record<string, string> };
 
 const limpa = (t: unknown) => String(t ?? '').replace(/\s+/g, ' ').replace(/(?:sk-|AIza|gsk_|hf_|csk-)[\w-]+/g, '[removido]').slice(0, 200);
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -51,6 +51,11 @@ export function provedores(env: Env = ENV0): Provedor[] {
   ok('huggingface', 'Hugging Face', env('HF_TOKEN') || env('HUGGINGFACE_API_KEY'), 'https://router.huggingface.co/v1/chat/completions', ['meta-llama/Llama-3.3-70B-Instruct']);
   ok('deepseek', 'DeepSeek', env('DEEPSEEK_API_KEY'), 'https://api.deepseek.com/chat/completions', ['deepseek-chat']);
   ok('maitoken', 'MaiToken', env('MAITOKEN_API_KEY'), (env('MAITOKEN_BASE_URL') || 'https://api.maitoken.net').replace(/\/+$/, '') + '/v1/chat/completions', lista(env('MAITOKEN_MODELS')).length ? lista(env('MAITOKEN_MODELS')) : ['gemini-3.8-flash', 'qwen3.8-flash', 'kimi-k3']);
+  const cfAi = (globalThis as any).__CF_AI_V1410;
+  if (cfAi && typeof cfAi.run === 'function') {
+    const cfModelos = lista(env('CF_AI_MODELS'));
+    P.push({ id: 'cloudflare', nome: 'Cloudflare Workers AI', tipo: 'cloudflare', modelos: cfModelos.length ? cfModelos : ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.1-8b-instruct-fp8-fast'] });
+  }
   P.push({ id: 'pollinations', nome: 'Pollinations', tipo: 'openai', url: 'https://text.pollinations.ai/openai', modelos: ['openai'], extra: { Referer: 'https://meudiariotrade.github.io/diario-trader/' } });
   const fora = new Set(lista(env('IA_DESLIGAR')).map((x) => x.toLowerCase()));
   return P.filter((p) => !fora.has(p.id));
@@ -149,7 +154,8 @@ export function pausa(id: string, ms: number, motivo: string) { PAUSA.set(id, { 
 
 /** Ordem de tentativa: preferência explícita (IA_ORDEM/opção) e depois rodízio entre os ativos; pausados vão para o fim. */
 export function ordem(P: Provedor[], env: Env = ENV0, preferir: string[] = []) {
-  const pref = [...preferir, ...lista(env('IA_ORDEM'))].map((x) => x.toLowerCase());
+  const prefBase = [...preferir, ...lista(env('IA_ORDEM'))].map((x) => x.toLowerCase());
+  const pref = !prefBase.length && P.some((p) => p.id === 'cloudflare') ? ['cloudflare'] : prefBase;
   const comPref = P.filter((p) => pref.includes(p.id)).sort((a, b) => pref.indexOf(a.id) - pref.indexOf(b.id));
   const resto = P.filter((p) => !pref.includes(p.id) && p.id !== 'pollinations');
   const n = resto.length, giro = n ? resto.slice(RODIZIO % n).concat(resto.slice(0, RODIZIO % n)) : [];
@@ -168,6 +174,30 @@ async function chamaGemini(p: Provedor, modelo: string, system: string, prompt: 
   if (!r.ok) { let m = ''; try { m = (await r.json())?.error?.message || ''; } catch { /* sem corpo */ } return { status: r.status, erro: m }; }
   const j = await r.json(), c = j.candidates?.[0], texto = (c?.content?.parts || []).filter((x: any) => !x.thought).map((x: any) => x.text || '').join('');
   return texto && c?.finishReason !== 'MAX_TOKENS' ? { texto } : { status: 0, erro: 'resposta ' + (c?.finishReason || 'vazia') };
+}
+
+async function chamaCloudflareAI(modelo: string, system: string, prompt: string, json: boolean, temp: number, ms: number) {
+  const cfAi = (globalThis as any).__CF_AI_V1410;
+  if (!cfAi || typeof cfAi.run !== 'function') return { status: 503, erro: 'binding AI indisponível' };
+  let timer: any = null;
+  try {
+    const sys = json ? system + '\nResponda APENAS com um objeto JSON válido, sem texto fora do JSON.' : system;
+    const out: any = await Promise.race([
+      cfAi.run(modelo, {
+        messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }],
+        max_tokens: json ? 2400 : 2048,
+        temperature: temp,
+      }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), Math.max(4000, Math.min(ms, 18000))); }),
+    ]);
+    const bruto = typeof out === 'string' ? out : (out?.response || out?.choices?.[0]?.message?.content || '');
+    const texto = String(bruto || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    return texto ? { texto, real: modelo } : { status: 0, erro: 'resposta vazia' };
+  } catch (e) {
+    return { status: 503, erro: (e as Error)?.message || 'erro Workers AI' };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 async function chamaOpenAI(p: Provedor, modelo: string, system: string, prompt: string, json: boolean, temp: number, ms: number, fetcher: typeof fetch) {
@@ -263,7 +293,7 @@ export async function gerarTexto(system: string, prompt: string, opt: { json?: b
         if (resta < 6000) { erros.push('prazo esgotado antes de ' + p.nome); return falha(erros); }
         try {
           const ms = Math.min(resta - 1500, opt.porTentativaMs || 30_000);
-          const r: any = p.tipo === 'gemini' ? await chamaGemini(p, modelo, system, prompt, !!opt.json, temp, ms, fetcher) : await chamaOpenAI(p, modelo, system, prompt, !!opt.json, temp, ms, fetcher);
+          const r: any = p.tipo === 'gemini' ? await chamaGemini(p, modelo, system, prompt, !!opt.json, temp, ms, fetcher) : p.tipo === 'cloudflare' ? await chamaCloudflareAI(modelo, system, prompt, !!opt.json, temp, ms) : await chamaOpenAI(p, modelo, system, prompt, !!opt.json, temp, ms, fetcher);
           if (r.texto && opt.validar) {
             const motivo = opt.validar(r.texto);
             if (motivo) {
