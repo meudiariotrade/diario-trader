@@ -1,0 +1,2072 @@
+/* v1407 — Áurea Intelligence | Investigação Inteligente de Investimentos
+ * Evolução integrada do Conselho da Áurea (Research > Conselho + Chat da Áurea):
+ *  - Capacidade Quantitativa sobre dados reais (CVM DFP 2016–2025 + SEC EDGAR 10-K + Screeners BR/EUA)
+ *  - Filtros progressivos em linguagem natural (adicionar, remover, desfazer, restaurar etapa, ver eliminadas)
+ *  - Dossiê de Investigação persistente por usuário (sobrevive fechar/reabrir o app, múltiplas investigações)
+ *  - Matriz de Evidências (DADO CONFIRMADO | DADO ESTIMADO | DADO INCOMPLETO | DADO INDISPONÍVEL | INTERPRETAÇÃO DA IA)
+ *  - Orquestração seletiva dos 8 especialistas existentes + contestação de Munger + fallback determinístico
+ *  - Relatório comparativo separando Qualidade da Empresa, Qualidade Financeira, Preço, Crescimento e Atratividade
+ * Zero reconstrução · Zero tabelas Supabase extras · 100% compatível com Desktop, iPhone e Node tests.
+ */
+;(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.DiarioAureaInvestigacao = api;
+})(typeof window !== 'undefined' ? window : globalThis, function (w) {
+  'use strict';
+
+  const VERSAO = 1407;
+  const STORAGE_PREFIX = 'dt-aurea-investigacao-v1407:';
+  const SCREENERS_BASE = 'https://diario-screeners-quant.lucianosilva43567.workers.dev';
+  const RAW_GITHUB = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/';
+
+  const STATUS_EVIDENCIA = Object.freeze({
+    CONFIRMADO: 'DADO CONFIRMADO',
+    ESTIMADO: 'DADO ESTIMADO',
+    INCOMPLETO: 'DADO INCOMPLETO',
+    INDISPONIVEL: 'DADO INDISPONÍVEL',
+    IA: 'INTERPRETAÇÃO DA IA',
+  });
+
+  const ESPECIALISTAS_CONSELHO = Object.freeze({
+    graham: { id: 'graham', nome: 'Graham', papel: 'Fundamentalista', mono: 'G' },
+    munger: { id: 'munger', nome: 'Munger', papel: 'Crítico de teses', mono: 'M' },
+    helmer: { id: 'helmer', nome: 'Helmer', papel: 'Estratégia · 7 Powers', mono: 'H' },
+    schwartz: { id: 'schwartz', nome: 'Schwartz', papel: 'Macro e agenda', mono: 'S' },
+    dalio: { id: 'dalio', nome: 'Dalio', papel: 'Ciclos e dívida', mono: 'Da' },
+    livermore: { id: 'livermore', nome: 'Livermore', papel: 'Técnico e preço', mono: 'L' },
+    markowitz: { id: 'markowitz', nome: 'Markowitz', papel: 'Carteira e risco', mono: 'Mk' },
+    dow: { id: 'dow', nome: 'Dow', papel: 'Educação e método', mono: 'D' },
+  });
+
+  const esc = (s) =>
+    String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const num = (v) => {
+    if (v == null || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const round = (v, d = 1) => (v == null || !Number.isFinite(v) ? null : Number(v.toFixed(d)));
+  const fmtNum = (v, d = 1, suf = '') =>
+    v == null || !Number.isFinite(Number(v)) ? '—' : `${Number(v).toFixed(d).replace('.', ',')}${suf}`;
+
+  function getUid() {
+    try {
+      return String(w.SESS?.uid || w.SESS?.user?.id || 'local');
+    } catch {
+      return 'local';
+    }
+  }
+  function getToken() {
+    try {
+      return String(w.SESS?.at || w.SESS?.access_token || '');
+    } catch {
+      return '';
+    }
+  }
+
+  /* =========================================================================
+   * 1. MOTOR QUANTITATIVO — NORMALIZAÇÃO DE DADOS REAIS (CVM + SEC + SCREENER)
+   * ========================================================================= */
+
+  function calcularCagr(inicial, final, anos) {
+    if (!Number.isFinite(inicial) || !Number.isFinite(final) || !Number.isFinite(anos) || anos <= 0) return null;
+    if (inicial <= 0 || final <= 0) return null;
+    return round((Math.pow(final / inicial, 1 / anos) - 1) * 100, 1);
+  }
+
+  /**
+   * Normaliza o universo real combinando CVM histórico (BR), SEC fundamentos (US)
+   * e snapshots de Screeners BR/US quando disponíveis.
+   */
+  function normalizarUniversoQuant({ cvm = null, sec = null, screenerBR = [], screenerUS = [] } = {}) {
+    const mapa = new Map();
+    const cvmData = cvm?.gerado_em ? String(cvm.gerado_em).slice(0, 10) : 'n/d';
+    const secData = sec?.gerado_em ? String(sec.gerado_em).slice(0, 10) : 'n/d';
+    const cvmEx = Array.isArray(cvm?.exercicios) ? cvm.exercicios : [2016, 2025];
+
+    const scrBrMap = new Map();
+    for (const r of Array.isArray(screenerBR) ? screenerBR : []) {
+      const tk = String(r?.ticker || r?.tk || r?.symbol || '').trim().toUpperCase();
+      if (tk) scrBrMap.set(tk, r);
+    }
+    const scrUsMap = new Map();
+    for (const r of Array.isArray(screenerUS) ? screenerUS : []) {
+      const tk = String(r?.ticker || r?.tk || r?.symbol || '').trim().toUpperCase();
+      if (tk) scrUsMap.set(tk, r);
+    }
+
+    // 1) Brasil — CVM DFP (2016–2025) + enriquecimento Screener B3
+    let totalBR = 0;
+    const tickersCvm = cvm?.tickers && typeof cvm.tickers === 'object' ? cvm.tickers : {};
+    const empresasCvm = cvm?.empresas && typeof cvm.empresas === 'object' ? cvm.empresas : {};
+
+    for (const [tkRaw, cnpj] of Object.entries(tickersCvm)) {
+      const ticker = String(tkRaw).trim().toUpperCase();
+      const emp = empresasCvm[cnpj];
+      if (!ticker || !emp || !emp.a) continue;
+      totalBR++;
+
+      const anosOrd = Object.keys(emp.a)
+        .map((y) => Number(y))
+        .filter((y) => Number.isFinite(y))
+        .sort((a, b) => a - b);
+      const ultimos6 = anosOrd.slice(-6);
+      const ultAno = anosOrd[anosOrd.length - 1] || null;
+      const penAno = anosOrd.length >= 2 ? anosOrd[anosOrd.length - 2] : null;
+      const ult = ultAno ? emp.a[String(ultAno)] || {} : {};
+      const pen = penAno ? emp.a[String(penAno)] || {} : {};
+
+      // Lucro crescente nos últimos anos (contagem consecutiva e total de transições positivas nos últimos 5 anos)
+      let transicoesLucro = 0;
+      let lucroPositivoAnos = 0;
+      let crescimentosLucro = 0;
+      let consecLucro = 0;
+      for (let i = 0; i < ultimos6.length; i++) {
+        const cur = num(emp.a[String(ultimos6[i])]?.luc);
+        if (cur != null && cur > 0) lucroPositivoAnos++;
+        if (i > 0) {
+          const prev = num(emp.a[String(ultimos6[i - 1])]?.luc);
+          if (cur != null && prev != null) {
+            transicoesLucro++;
+            if (cur > prev && cur > 0) {
+              crescimentosLucro++;
+              consecLucro++;
+            } else {
+              consecLucro = 0;
+            }
+          }
+        }
+      }
+
+      // Margem líquida atual e tendência (último vs 2 anos antes)
+      const recUlt = num(ult.rec);
+      const lucUlt = num(ult.luc);
+      const plUlt = num(ult.pl);
+      const divUlt = num(ult.div);
+      const cxUlt = num(ult.cx);
+      const dvdUlt = num(ult.dvd);
+
+      const margemLiq = recUlt && recUlt > 0 && lucUlt != null ? round((lucUlt / recUlt) * 100, 1) : null;
+      const anoBaseMargem = anosOrd.length >= 3 ? anosOrd[anosOrd.length - 3] : penAno;
+      const baseM = anoBaseMargem ? emp.a[String(anoBaseMargem)] || {} : {};
+      const margemAnt =
+        num(baseM.rec) > 0 && num(baseM.luc) != null ? round((num(baseM.luc) / num(baseM.rec)) * 100, 1) : null;
+      const tendenciaMargem =
+        margemLiq != null && margemAnt != null
+          ? margemLiq - margemAnt >= 0.8
+            ? 'melhorando'
+            : margemLiq - margemAnt <= -0.8
+            ? 'caindo'
+            : 'estavel'
+          : null;
+
+      const roe = plUlt && plUlt > 0 && lucUlt != null ? round((lucUlt / plUlt) * 100, 1) : null;
+      const dividaLiq = divUlt != null && cxUlt != null ? divUlt - cxUlt : null;
+      const dividaLiqPl = dividaLiq != null && plUlt && plUlt > 0 ? round(dividaLiq / plUlt, 2) : null;
+      const caixaLiquido = dividaLiq != null ? dividaLiq <= 0 : null;
+
+      // Tendência de dívida
+      const divPen = num(pen.div);
+      const cxPen = num(pen.cx);
+      const divLiqPen = divPen != null && cxPen != null ? divPen - cxPen : null;
+      const dividaCaindo = dividaLiq != null && divLiqPen != null ? dividaLiq < divLiqPen : null;
+
+      // Crescimento de receita e lucro (CAGR 3a / 5a)
+      const ano3 = anosOrd.length >= 4 ? anosOrd[anosOrd.length - 4] : null;
+      const ano5 = anosOrd.length >= 6 ? anosOrd[anosOrd.length - 6] : null;
+      const cagrReceita3a = ano3 ? calcularCagr(num(emp.a[String(ano3)]?.rec), recUlt, ultAno - ano3) : null;
+      const cagrLucro5a = ano5 ? calcularCagr(num(emp.a[String(ano5)]?.luc), lucUlt, ultAno - ano5) : null;
+      const crescReceitaYoy =
+        recUlt != null && num(pen.rec) > 0 ? round(((recUlt - num(pen.rec)) / num(pen.rec)) * 100, 1) : null;
+
+      // Dividendos nos últimos 5 anos
+      const anosDvd5 = anosOrd.slice(-5).filter((y) => (num(emp.a[String(y)]?.dvd) || 0) > 0).length;
+      const payoutEst = lucUlt && lucUlt > 0 && dvdUlt != null && dvdUlt >= 0 ? round((dvdUlt / lucUlt) * 100, 1) : null;
+
+      // Enriquecimento opcional com Screener B3
+      const scr = scrBrMap.get(ticker) || null;
+      const plMult = num(scr?.pl ?? scr?.pe ?? scr?.p_l);
+      const pvp = num(scr?.pvp ?? scr?.pb ?? scr?.p_vp);
+      const dy = num(scr?.dy ?? scr?.dividendYield ?? scr?.dividend_yield);
+      const roic = num(scr?.roic);
+      const margemOp = num(scr?.margemEbit ?? scr?.margem_ebit ?? scr?.operatingMargin);
+      const preco = num(scr?.preco ?? scr?.price ?? scr?.c);
+      const divLiqEbitda = num(scr?.divLiqEbitda ?? scr?.dl_ebitda ?? scr?.netDebtToEbitda);
+      const fcfPositivo = scr?.fcf != null ? num(scr.fcf) > 0 : null;
+
+      mapa.set(`BR:${ticker}`, {
+        chave: `BR:${ticker}`,
+        ticker,
+        nome: String(emp.n || scr?.nome || ticker).trim(),
+        mercado: 'BR',
+        bolsa: 'B3',
+        moeda: 'BRL',
+        setor: String(scr?.setor || emp.s || 'Não classificado').trim(),
+        periodo: anosOrd.length ? `${anosOrd[0]}–${ultAno}` : `${cvmEx[0]}–${cvmEx[1]}`,
+        anos_disponiveis: anosOrd.length,
+        fonte_primaria: 'CVM DFP (dados-publicos/cvm-historico.json)',
+        data_base: cvmData,
+        enriquecido_screener: Boolean(scr),
+        // Métricas quantitativas
+        preco,
+        pl: plMult,
+        pvp,
+        dy: dy != null ? round(dy, 2) : null,
+        roe: roe != null ? roe : num(scr?.roe),
+        roic,
+        margem_liquida: margemLiq != null ? margemLiq : num(scr?.margemLiquida ?? scr?.margem_liquida),
+        margem_operacional: margemOp,
+        tendencia_margem: tendenciaMargem,
+        fcf_margin: num(scr?.fcfMargin ?? scr?.fcf_margin),
+        fcf_positivo: fcfPositivo,
+        crescimento_receita: cagrReceita3a != null ? cagrReceita3a : crescReceitaYoy,
+        crescimento_receita_yoy: crescReceitaYoy,
+        cagr_lucro_5a: cagrLucro5a,
+        anos_lucro_crescente: crescimentosLucro,
+        anos_lucro_consecutivo: consecLucro,
+        transicoes_lucro_avaliadas: transicoesLucro,
+        anos_lucro_positivo: lucroPositivoAnos,
+        divida_liq_pl: dividaLiqPl,
+        divida_liq_ebitda: divLiqEbitda,
+        caixa_liquido: caixaLiquido,
+        divida_caindo: dividaCaindo,
+        anos_dividendos_5a: anosDvd5,
+        payout_estimado: payoutEst,
+        total_shareholder_yield: dy != null ? round(dy, 2) : null,
+        receita_ult: recUlt,
+        lucro_ult: lucUlt,
+      });
+    }
+
+    // 2) Estados Unidos — SEC EDGAR (10-K) + enriquecimento Screener US
+    let totalUS = 0;
+    const tickersSec = sec?.tickers && typeof sec.tickers === 'object' ? sec.tickers : {};
+    for (const [tkRaw, item] of Object.entries(tickersSec)) {
+      const ticker = String(tkRaw).trim().toUpperCase();
+      if (!ticker || !item || typeof item !== 'object') continue;
+      totalUS++;
+
+      const scr = scrUsMap.get(ticker) || null;
+      const serieRec = Array.isArray(item.serie_receita) ? item.serie_receita : [];
+      const anosSec = serieRec
+        .map((x) => Number(String(x?.fim || '').slice(0, 4)))
+        .filter((y) => Number.isFinite(y))
+        .sort((a, b) => a - b);
+
+      // Quantos anos de receita crescente na série SEC
+      let recCrescAnos = 0;
+      const serieAsc = [...serieRec].sort((a, b) => String(a.fim || '').localeCompare(String(b.fim || '')));
+      for (let i = 1; i < serieAsc.length; i++) {
+        if (num(serieAsc[i]?.valor) > num(serieAsc[i - 1]?.valor)) recCrescAnos++;
+      }
+
+      const epsYoy = num(item.eps_growth_yoy);
+      const revYoy = num(item.revenue_growth_yoy);
+      const cagr3a = num(item.cagr_receita_3a);
+      const fcfMargin = num(item.fcf_margin);
+      const dySec = num(item.dividendos_pagos_yield);
+      const tsy = num(item.total_shareholder_yield);
+      const roe = num(scr?.roe);
+      const roic = num(scr?.roic);
+      const plMult = num(scr?.pl ?? scr?.pe ?? scr?.forwardPE);
+      const pvp = num(scr?.pvp ?? scr?.pb);
+      const margemLiq = num(scr?.margemLiquida ?? scr?.profitMargin);
+      const margemOp = num(scr?.margemEbit ?? scr?.operatingMargin);
+      const preco = num(scr?.preco ?? scr?.price ?? scr?.c);
+      const divLiqEbitda = num(scr?.divLiqEbitda ?? scr?.netDebtToEbitda);
+      const divLiqPl = num(scr?.dividaPl ?? scr?.debtToEquity);
+
+      // Estimativa honesta de consistência de lucro nos EUA:
+      // SEC JSON compacto traz eps_growth_yoy e serie_receita (até 4-5 anos), sem série completa de lucro líquido 5a
+      const anosLucroCrescUS = epsYoy != null && epsYoy > 0 ? (recCrescAnos >= 3 ? 3 : 1) : 0;
+
+      mapa.set(`US:${ticker}`, {
+        chave: `US:${ticker}`,
+        ticker,
+        nome: String(scr?.nome || scr?.name || ticker).trim(),
+        mercado: 'US',
+        bolsa: 'NYSE/Nasdaq',
+        moeda: 'USD',
+        setor: String(scr?.setor || scr?.sector || 'Não classificado').trim(),
+        periodo: anosSec.length ? `${anosSec[0]}–${anosSec[anosSec.length - 1]}` : 'SEC 10-K recente',
+        anos_disponiveis: anosSec.length || 1,
+        fonte_primaria: 'SEC EDGAR 10-K (dados-publicos/sec-fundamentos.json)',
+        data_base: secData,
+        cik: item.cik || null,
+        enriquecido_screener: Boolean(scr),
+        // Métricas quantitativas
+        preco,
+        pl: plMult,
+        pvp,
+        dy: dySec != null ? round(dySec, 2) : num(scr?.dy),
+        roe,
+        roic,
+        margem_liquida: margemLiq,
+        margem_operacional: margemOp,
+        tendencia_margem: null, // SEC compacto não traz série histórica de margem líquida
+        fcf_margin: fcfMargin != null ? round(fcfMargin, 1) : null,
+        fcf_positivo: fcfMargin != null ? fcfMargin > 0 : null,
+        crescimento_receita: cagr3a != null ? round(cagr3a, 1) : revYoy != null ? round(revYoy, 1) : null,
+        crescimento_receita_yoy: revYoy != null ? round(revYoy, 1) : null,
+        cagr_lucro_5a: null, // Lacuna explícita na base compacta SEC
+        eps_growth_yoy: epsYoy != null ? round(epsYoy, 1) : null,
+        anos_lucro_crescente: anosLucroCrescUS,
+        anos_lucro_consecutivo: epsYoy != null && epsYoy > 0 ? 1 : 0,
+        transicoes_lucro_avaliadas: epsYoy != null ? 1 : 0,
+        anos_lucro_positivo: epsYoy != null && epsYoy > 0 ? 1 : 0,
+        anos_receita_crescente: recCrescAnos,
+        divida_liq_pl: divLiqPl,
+        divida_liq_ebitda: divLiqEbitda,
+        caixa_liquido: divLiqPl != null ? divLiqPl <= 0 : null,
+        divida_caindo: null,
+        anos_dividendos_5a: dySec != null && dySec > 0 ? 1 : 0,
+        payout_estimado: null,
+        total_shareholder_yield: tsy != null ? round(tsy, 2) : null,
+        buyback_yield: num(item.buyback_yield),
+        sbc_pct: num(item.stock_based_compensation),
+        market_cap_usd: num(item.market_cap_usd),
+        receita_ult: serieAsc.length ? num(serieAsc[serieAsc.length - 1]?.valor) : null,
+        lucro_ult: null,
+      });
+    }
+
+    const empresas = [...mapa.values()];
+    const cobertura = {
+      mercados_suportados: ['BR', 'US'],
+      total_empresas: empresas.length,
+      total_br: totalBR,
+      total_us: totalUS,
+      periodo_br: `${cvmEx[0]}–${cvmEx[1]}`,
+      data_br: cvmData,
+      data_us: secData,
+      screener_br_ativo: scrBrMap.size > 0,
+      screener_us_ativo: scrUsMap.size > 0,
+      descricao: `Brasil (${totalBR} tickers B3 · CVM ${cvmEx[0]}–${cvmEx[1]}) e EUA (${totalUS} tickers SEC EDGAR 10-K)`,
+      limitacao_cobertura:
+        'A base fundamentalista do app cobre exclusivamente Brasil (CVM/B3) e EUA (SEC EDGAR/NYSE/Nasdaq). Outros mercados internacionais (Europa, Ásia, emergentes) não possuem base corporativa individual nesta versão.',
+    };
+
+    return { empresas, cobertura };
+  }
+
+  /* =========================================================================
+   * 2. MATRIZ DE EVIDÊNCIAS (5 STATUS OBRIGATÓRIOS)
+   * ========================================================================= */
+
+  function construirMatrizEvidencias(emp) {
+    if (!emp) return [];
+    const moeda = emp.moeda || 'BRL';
+    const fonte = emp.fonte_primaria || 'Base local';
+    const data = emp.data_base || 'n/d';
+    const periodo = emp.periodo || 'n/d';
+
+    const row = (indicador, valor, unidade, status, metodologia, limitacoes = '', fonteCustom = fonte) => ({
+      indicador,
+      valor: valor == null ? 'Indisponível' : valor,
+      periodo,
+      moeda: unidade === '%' || unidade === 'x' || unidade === 'anos' ? '—' : moeda,
+      unidade,
+      fonte: fonteCustom,
+      data,
+      status,
+      metodologia,
+      limitacoes,
+    });
+
+    const linhas = [];
+
+    // 1. Crescimento de lucros
+    if (emp.mercado === 'BR') {
+      const tem5 = emp.transicoes_lucro_avaliadas >= 4;
+      linhas.push(
+        row(
+          'Crescimento recorrente de lucros',
+          emp.transicoes_lucro_avaliadas > 0
+            ? `${emp.anos_lucro_crescente}/${emp.transicoes_lucro_avaliadas} anos${emp.cagr_lucro_5a != null ? ` (CAGR 5a: ${fmtNum(emp.cagr_lucro_5a, 1, '%')})` : ''}`
+            : null,
+          'anos',
+          emp.transicoes_lucro_avaliadas === 0
+            ? STATUS_EVIDENCIA.INDISPONIVEL
+            : tem5
+            ? STATUS_EVIDENCIA.CONFIRMADO
+            : STATUS_EVIDENCIA.INCOMPLETO,
+          'Comparação anual de Lucro Líquido DFP CVM em até 5 transições recentes',
+          tem5 ? '' : `Apenas ${emp.transicoes_lucro_avaliadas} transição(ões) anual(is) disponível(is) na CVM.`
+        )
+      );
+    } else {
+      linhas.push(
+        row(
+          'Crescimento de lucro (EPS YoY)',
+          emp.eps_growth_yoy != null ? fmtNum(emp.eps_growth_yoy, 1, '%') : null,
+          '%',
+          emp.eps_growth_yoy != null ? STATUS_EVIDENCIA.INCOMPLETO : STATUS_EVIDENCIA.INDISPONIVEL,
+          'Variação anual de EPS reportado no 10-K SEC EDGAR',
+          'Base compacta SEC fornece EPS YoY; série completa de lucro líquido 5 anos requer consulta XBRL individual (/v1/sec-historico).'
+        )
+      );
+    }
+
+    // 2. Crescimento de receita
+    linhas.push(
+      row(
+        'Crescimento da receita',
+        emp.crescimento_receita != null ? fmtNum(emp.crescimento_receita, 1, '%') : null,
+        '%',
+        emp.crescimento_receita != null ? STATUS_EVIDENCIA.ESTIMADO : STATUS_EVIDENCIA.INDISPONIVEL,
+        emp.mercado === 'BR' ? 'CAGR 3 anos (ou YoY) da receita líquida CVM' : 'CAGR 3 anos (ou YoY) da série de receita SEC 10-K',
+        emp.crescimento_receita == null ? 'Série de receita insuficiente para cálculo.' : ''
+      )
+    );
+
+    // 3. ROE
+    linhas.push(
+      row(
+        'ROE',
+        emp.roe != null ? fmtNum(emp.roe, 1, '%') : null,
+        '%',
+        emp.roe != null
+          ? emp.mercado === 'BR'
+            ? STATUS_EVIDENCIA.CONFIRMADO
+            : STATUS_EVIDENCIA.CONFIRMADO
+          : STATUS_EVIDENCIA.INDISPONIVEL,
+        emp.mercado === 'BR' ? 'Lucro Líquido / Patrimônio Líquido (CVM último exercício)' : 'ROE reportado via Screener US',
+        emp.roe == null ? 'ROE indisponível sem enriquecimento do Screener US ou PL positivo.' : '',
+        emp.mercado === 'US' && emp.enriquecido_screener ? 'Screener US (Cloudflare Edge)' : fonte
+      )
+    );
+
+    // 4. ROIC
+    linhas.push(
+      row(
+        'ROIC',
+        emp.roic != null ? fmtNum(emp.roic, 1, '%') : null,
+        '%',
+        emp.roic != null ? STATUS_EVIDENCIA.CONFIRMADO : STATUS_EVIDENCIA.INDISPONIVEL,
+        'Retorno sobre capital investido via Screener Quant',
+        emp.roic == null ? 'ROIC não consta na base histórica bruta; depende do snapshot Screener.' : '',
+        emp.enriquecido_screener ? 'Screener Quant (Cloudflare Edge)' : fonte
+      )
+    );
+
+    // 5. Margem líquida + tendência
+    linhas.push(
+      row(
+        'Margem líquida',
+        emp.margem_liquida != null
+          ? `${fmtNum(emp.margem_liquida, 1, '%')}${emp.tendencia_margem ? ` (${emp.tendencia_margem})` : ''}`
+          : null,
+        '%',
+        emp.margem_liquida != null ? STATUS_EVIDENCIA.CONFIRMADO : STATUS_EVIDENCIA.INDISPONIVEL,
+        'Lucro Líquido / Receita Líquida + comparação com 2 exercícios anteriores',
+        emp.margem_liquida == null ? 'Margem líquida não disponível na base atual.' : ''
+      )
+    );
+
+    // 6. Fluxo de caixa livre (FCF)
+    linhas.push(
+      row(
+        'Margem de Fluxo de Caixa Livre (FCF)',
+        emp.fcf_margin != null ? fmtNum(emp.fcf_margin, 1, '%') : null,
+        '%',
+        emp.fcf_margin != null ? STATUS_EVIDENCIA.CONFIRMADO : STATUS_EVIDENCIA.INDISPONIVEL,
+        'Fluxo de Caixa Livre / Receita (SEC 10-K ou Screener)',
+        emp.fcf_margin == null ? 'CVM DFP consolidada no app não inclui DFC completo; depende do Screener.' : ''
+      )
+    );
+
+    // 7. Endividamento
+    const divVal =
+      emp.divida_liq_pl != null
+        ? `${fmtNum(emp.divida_liq_pl, 2, 'x')} PL${emp.caixa_liquido ? ' (Caixa Líquido)' : ''}`
+        : emp.divida_liq_ebitda != null
+        ? `${fmtNum(emp.divida_liq_ebitda, 2, 'x')} EBITDA`
+        : null;
+    linhas.push(
+      row(
+        'Endividamento (Dívida Líquida)',
+        divVal,
+        'x',
+        divVal != null ? STATUS_EVIDENCIA.CONFIRMADO : STATUS_EVIDENCIA.INDISPONIVEL,
+        '(Dívida Bruta - Caixa) / PL na CVM ou Dív. Líq./EBITDA no Screener',
+        divVal == null ? 'Sem dado de dívida líquida consolidado nesta base.' : ''
+      )
+    );
+
+    // 8. Valuation (P/L e P/VP)
+    linhas.push(
+      row(
+        'Valuation (P/L · P/VP)',
+        emp.pl != null || emp.pvp != null ? `P/L ${fmtNum(emp.pl, 1, 'x')} · P/VP ${fmtNum(emp.pvp, 2, 'x')}` : null,
+        'x',
+        emp.pl != null || emp.pvp != null ? STATUS_EVIDENCIA.CONFIRMADO : STATUS_EVIDENCIA.INDISPONIVEL,
+        'Múltiplos de mercado do snapshot Screener BR/US',
+        emp.pl == null && emp.pvp == null ? 'Preço de tela/múltiplos requerem snapshot do Screener carregado.' : '',
+        'Screener Quant (Cloudflare Edge)'
+      )
+    );
+
+    // 9. Dividendos / Retorno ao acionista
+    const divRet =
+      emp.mercado === 'BR'
+        ? emp.anos_dividendos_5a > 0
+          ? `${emp.anos_dividendos_5a}/5 anos CVM${emp.dy != null ? ` · DY ${fmtNum(emp.dy, 1, '%')}` : ''}`
+          : emp.dy != null
+          ? `DY ${fmtNum(emp.dy, 1, '%')}`
+          : null
+        : emp.total_shareholder_yield != null
+        ? `TSY ${fmtNum(emp.total_shareholder_yield, 1, '%')}${emp.dy != null ? ` (DY ${fmtNum(emp.dy, 1, '%')})` : ''}`
+        : null;
+    linhas.push(
+      row(
+        emp.mercado === 'BR' ? 'Histórico de dividendos' : 'Retorno ao acionista (DY + Recompras)',
+        divRet,
+        '%',
+        divRet != null ? STATUS_EVIDENCIA.CONFIRMADO : STATUS_EVIDENCIA.INDISPONIVEL,
+        emp.mercado === 'BR' ? 'Dividendos pagos CVM nos últimos 5 exercícios + DY Screener' : 'Total Shareholder Yield (Dividendos + Recompras) SEC 10-K',
+        divRet == null ? 'Sem registro de proventos na base atual.' : ''
+      )
+    );
+
+    return linhas;
+  }
+
+  /* =========================================================================
+   * 3. PARSER DE LINGUAGEM NATURAL E FILTROS PROGRESSIVOS
+   * ========================================================================= */
+
+  const SETORES_MAP = [
+    { re: /tecnolog|software|ti\b|tech|semicondutor|ia\b|cloud/i, key: 'tecnologia', label: 'Setor: Tecnologia', match: /tech|tecnolog|software|semicond|comput|inform|internet|electronic/i },
+    { re: /banco|financ|segurad|cr[eé]dito/i, key: 'financeiro', label: 'Setor: Financeiro / Bancos', match: /banc|financ|segur|bank|insur|capital|asset|intermed/i },
+    { re: /energia|el[eé]tric|utilit|saneamento|petr[oó]leo|oil/i, key: 'energia', label: 'Setor: Energia / Utilities', match: /energ|eletr|utilit|saneam|petr|oil|gas|power/i },
+    { re: /sa[uú]de|farmac|hospital|health|biotech/i, key: 'saude', label: 'Setor: Saúde', match: /sa[uú]d|health|pharma|medic|hospit|bio|diagnost/i },
+    { re: /ind[uú]stri|m[aá]quin|equipam|bens de capital/i, key: 'industria', label: 'Setor: Indústria', match: /ind[uú]str|m[aá]q|equip|aerosp|manufact|capital|ve[ií]c|metal/i },
+    { re: /varej|consumo|aliment|bebid|retail/i, key: 'consumo', label: 'Setor: Consumo / Varejo', match: /varej|consum|aliment|bebid|retail|food|beverag|com[eé]rc/i },
+    { re: /minera[cç]|siderurg|commodit|papel|celulose|agro/i, key: 'materiais', label: 'Setor: Materiais / Commodities', match: /miner|sider|papel|celul|agro|material|chem|qu[ií]m|steel/i },
+  ];
+
+  /**
+   * Interpreta uma mensagem natural do usuário em ações/filtros estruturados.
+   * Preserva filtros anteriores, permitindo adicionar, substituir, remover ou desfazer.
+   */
+  function interpretarComandoInvestigacao(texto) {
+    const q = String(texto || '').trim();
+    const low = q.toLowerCase();
+
+    // Comandos de controle direto
+    if (/^(desfazer|voltar|volte|undo|etapa anterior)\b/i.test(low) || /desfaz(er)?\s+(o\s+)?[uú]ltimo\s+filtro/i.test(low)) {
+      return { acao: 'desfazer', filtros: [], remover: [], texto: q };
+    }
+    if (/^(nova\s+investiga[cç][aã]o|come[cç]ar\s+do\s+zero|resetar|limpar\s+tudo)/i.test(low)) {
+      return { acao: 'nova', filtros: [], remover: [], texto: q };
+    }
+    if (/(ver|mostrar|quais)\s+(as\s+)?(empresas\s+)?eliminad/i.test(low)) {
+      return { acao: 'ver_eliminadas', filtros: [], remover: [], texto: q };
+    }
+    if (/(debate|conselho|especialistas|munger|graham).*(finalist|empresas|compar|avali)/i.test(low) || /^debater\b/i.test(low)) {
+      return { acao: 'debater', filtros: [], remover: [], texto: q };
+    }
+
+    // Remoção de filtro específico ("remover filtro de dívida", "tirar filtro EUA")
+    const remover = [];
+    if (/\b(remov|tir|retir|exclu|desativ)\w*\s+(o\s+)?filtro/i.test(low) || /\bsem\s+o\s+filtro\b/i.test(low)) {
+      if (/mercado|brasil|eua|american/i.test(low)) remover.push('mercado');
+      if (/lucro|crescimento/i.test(low)) remover.push('lucro_crescente');
+      if (/receita/i.test(low)) remover.push('receita_crescente');
+      if (/roe\b/i.test(low)) remover.push('roe_min');
+      if (/roic\b/i.test(low)) remover.push('roic_min');
+      if (/margem|margens/i.test(low)) remover.push('margem_melhorando', 'margem_min');
+      if (/d[ií]vid|alavanc|endivid/i.test(low)) remover.push('divida_baixa');
+      if (/caixa|fcf/i.test(low)) remover.push('fcf_positivo');
+      if (/dividendo|dy\b/i.test(low)) remover.push('dividendos');
+      if (/p\/l|pre[cç]o|barat|valuation/i.test(low)) remover.push('pl_max');
+      if (/setor|tecnolog|banco|energia|sa[uú]de|ind[uú]str|varej/i.test(low)) remover.push('setor');
+      if (remover.length) return { acao: 'remover_filtro', filtros: [], remover, texto: q };
+    }
+
+    const filtros = [];
+
+    // 1) Mercado
+    const querBR = /\b(brasil|brasileir\w*|b3|ibov)\b/i.test(low);
+    const querUS = /\b(eua|estados unidos|american\w*|usa|nyse|nasdaq)\b/i.test(low);
+    if (querBR && querUS) {
+      filtros.push({ id: 'mercado', campo: 'mercado', valor: ['BR', 'US'], label: 'Mercados: Brasil + EUA' });
+    } else if (querBR && !querUS) {
+      filtros.push({ id: 'mercado', campo: 'mercado', valor: ['BR'], label: 'Mercado: Brasil (B3/CVM)' });
+    } else if (querUS && !querBR) {
+      filtros.push({ id: 'mercado', campo: 'mercado', valor: ['US'], label: 'Mercado: EUA (SEC/NYSE/Nasdaq)' });
+    }
+
+    // 2) Crescimento recorrente de lucros
+    if (/crescimento\s+(recorrente|consistente|cont[ií]nuo|sustent[aá]vel)|crescimento\s+(recorrente|consistente|cont[ií]nuo)?\s*(dos?\s+)?lucro|lucros?\s+(crescent|crescendo|recorrent)|lucro\s+nos\s+[uú]ltimos\s+(\d+|cinco)\s+anos/i.test(low)) {
+      const mAnos = low.match(/(\d+)\s+anos/);
+      const anosMin = mAnos ? Math.min(5, Math.max(2, Number(mAnos[1]))) : 3;
+      filtros.push({
+        id: 'lucro_crescente',
+        campo: 'anos_lucro_crescente',
+        valor: anosMin,
+        label: `Lucro crescente recorrente (≥${anosMin} anos BR · EPS+ US)`,
+      });
+    }
+
+    // 3) Crescimento da receita
+    const mRec = low.match(/receita[^0-9]{0,20}(?:acima|maior|>|>=)\s*(\d+(?:[.,]\d+)?)/i);
+    if (mRec) {
+      const v = Number(mRec[1].replace(',', '.'));
+      filtros.push({ id: 'receita_crescente', campo: 'crescimento_receita', valor: v, label: `Crescimento de receita ≥ ${v}%` });
+    } else if (/crescimento\s+(da\s+)?receita|receita\s+crescen/i.test(low)) {
+      filtros.push({ id: 'receita_crescente', campo: 'crescimento_receita', valor: 5, label: 'Receita em crescimento (≥ 5% a.a.)' });
+    }
+
+    // 4) ROE
+    const mRoe = low.match(/\broe\b[^0-9]{0,18}(?:acima|maior|>|>=|de)?\s*(\d+(?:[.,]\d+)?)/i);
+    if (mRoe) {
+      const v = Number(mRoe[1].replace(',', '.'));
+      filtros.push({ id: 'roe_min', campo: 'roe', valor: v, label: `ROE ≥ ${v}%` });
+    } else if (/\broe\s+(alto|elevado|forte|bom)\b/i.test(low)) {
+      filtros.push({ id: 'roe_min', campo: 'roe', valor: 15, label: 'ROE alto (≥ 15%)' });
+    }
+
+    // 5) ROIC
+    const mRoic = low.match(/\broic\b[^0-9]{0,18}(?:acima|maior|>|>=|de)?\s*(\d+(?:[.,]\d+)?)/i);
+    if (mRoic) {
+      const v = Number(mRoic[1].replace(',', '.'));
+      filtros.push({ id: 'roic_min', campo: 'roic', valor: v, label: `ROIC ≥ ${v}%` });
+    } else if (/\broic\s+(alto|elevado|forte)\b/i.test(low)) {
+      filtros.push({ id: 'roic_min', campo: 'roic', valor: 12, label: 'ROIC alto (≥ 12%)' });
+    }
+
+    // 6) Margens melhorando / margem mínima
+    const mMarg = low.match(/margem\s+(?:l[ií]quida|operacional)?[^0-9]{0,16}(?:acima|maior|>|>=|de)\s*(\d+(?:[.,]\d+)?)/i);
+    if (mMarg) {
+      const v = Number(mMarg[1].replace(',', '.'));
+      filtros.push({ id: 'margem_min', campo: 'margem_liquida', valor: v, label: `Margem líquida ≥ ${v}%` });
+    } else if (/margens?\s+(melhorando|em\s+expans[aã]o|crescent|subindo)/i.test(low)) {
+      filtros.push({ id: 'margem_melhorando', campo: 'tendencia_margem', valor: 'melhorando', label: 'Margens melhorando' });
+    } else if (/margens?\s+(altas?|fortes?|elevadas?|boas?)/i.test(low)) {
+      filtros.push({ id: 'margem_min', campo: 'margem_liquida', valor: 12, label: 'Margem líquida alta (≥ 12%)' });
+    }
+
+    // 7) Dívida baixa / caixa líquido / endividamento controlado
+    if (/caixa\s+l[ií]quido|sem\s+d[ií]vida/i.test(low)) {
+      filtros.push({ id: 'divida_baixa', campo: 'caixa_liquido', valor: true, label: 'Caixa líquido (Dív. Líq. ≤ 0)' });
+    } else if (/(baixa\s+d[ií]vida|d[ií]vida\s+(baixa|controlada|menor|pequena|caindo)|pouca\s+d[ií]vida|baixo\s+endividamento|endividamento\s+(baixo|controlado))/i.test(low)) {
+      filtros.push({ id: 'divida_baixa', campo: 'divida_liq_pl', valor: 0.6, label: 'Baixa dívida (Dív. Líq./PL ≤ 0,6x)' });
+    }
+
+    // 8) Fluxo de caixa livre (FCF)
+    if (/(fluxo\s+de\s+caixa\s+livre|fcf\s+positivo|gera[cç][aã]o\s+de\s+caixa)/i.test(low)) {
+      filtros.push({ id: 'fcf_positivo', campo: 'fcf_positivo', valor: true, label: 'Fluxo de Caixa Livre (FCF) positivo' });
+    }
+
+    // 9) Dividendos
+    const mDy = low.match(/\b(?:dy|dividend\s*yield|dividendos)\b[^0-9]{0,16}(?:acima|maior|>|>=|de)\s*(\d+(?:[.,]\d+)?)/i);
+    if (mDy) {
+      const v = Number(mDy[1].replace(',', '.'));
+      filtros.push({ id: 'dividendos', campo: 'dy', valor: v, label: `Dividend Yield ≥ ${v}%` });
+    } else if (/(pagam?\s+dividendos|dividendos\s+(consistentes|recorrentes|bons)|hist[oó]rico\s+de\s+dividendos)/i.test(low)) {
+      filtros.push({ id: 'dividendos', campo: 'anos_dividendos_5a', valor: 3, label: 'Histórico consistente de dividendos' });
+    }
+
+    // 10) Valuation / P/L
+    const mPl = low.match(/\bp\/l\b[^0-9]{0,16}(?:abaixo|menor|<|<=|at[eé])\s*(\d+(?:[.,]\d+)?)/i);
+    if (mPl) {
+      const v = Number(mPl[1].replace(',', '.'));
+      filtros.push({ id: 'pl_max', campo: 'pl', valor: v, label: `P/L ≤ ${v}x` });
+    } else if (/(barat[ao]s?|descontad[ao]s?|m[uú]ltiplo\s+baixo|valuation\s+atrativo)/i.test(low)) {
+      filtros.push({ id: 'pl_max', campo: 'pl', valor: 15, label: 'Valuation contido (P/L ≤ 15x)' });
+    }
+
+    // 11) Setor
+    for (const s of SETORES_MAP) {
+      if (s.re.test(low)) {
+        filtros.push({ id: 'setor', campo: 'setor', valor: s.key, regex: s.match.source, label: s.label });
+        break;
+      }
+    }
+
+    // 12) Top N / limitar finalistas
+    const mTop = low.match(/\b(?:top|melhores|apenas|reduz\w*\s+para|compar\w*\s+as?)\s+(\d+)\b/i);
+    if (mTop) {
+      const n = Math.min(20, Math.max(2, Number(mTop[1])));
+      filtros.push({ id: 'top_n', campo: 'top_n', valor: n, label: `Top ${n} melhor ranqueadas` });
+    }
+
+    return {
+      acao: filtros.length ? 'filtrar' : 'consultar',
+      filtros,
+      remover: [],
+      texto: q,
+    };
+  }
+
+  /** Avalia um único filtro em uma empresa, retornando { passou, motivo, dadoAusente }. */
+  function avaliarFiltroEmpresa(emp, filtro) {
+    const id = filtro.id;
+    const val = filtro.valor;
+
+    if (id === 'mercado') {
+      const lista = Array.isArray(val) ? val : [val];
+      if (lista.includes(emp.mercado)) return { passou: true };
+      return { passou: false, motivo: `Mercado ${emp.mercado} fora do escopo (${lista.join(' + ')})`, dadoAusente: false };
+    }
+
+    if (id === 'lucro_crescente') {
+      if (emp.mercado === 'BR') {
+        if (!emp.transicoes_lucro_avaliadas) {
+          return { passou: false, motivo: 'DADO INDISPONÍVEL: sem série anual de lucro líquido na CVM', dadoAusente: true };
+        }
+        const alvo = Math.min(Number(val) || 3, emp.transicoes_lucro_avaliadas);
+        if (emp.anos_lucro_crescente >= alvo && (emp.lucro_ult == null || emp.lucro_ult > 0)) {
+          return { passou: true };
+        }
+        return {
+          passou: false,
+          motivo: `Lucro cresceu em ${emp.anos_lucro_crescente}/${emp.transicoes_lucro_avaliadas} transições (mínimo ${alvo})`,
+          dadoAusente: false,
+        };
+      }
+      // EUA (SEC EDGAR compacto)
+      if (emp.eps_growth_yoy == null) {
+        return { passou: false, motivo: 'DADO INDISPONÍVEL: EPS YoY ausente na base SEC', dadoAusente: true };
+      }
+      if (emp.eps_growth_yoy > 0 && (emp.crescimento_receita == null || emp.crescimento_receita > 0)) {
+        return { passou: true };
+      }
+      return {
+        passou: false,
+        motivo: `EPS YoY ${fmtNum(emp.eps_growth_yoy, 1, '%')} / Receita ${fmtNum(emp.crescimento_receita, 1, '%')} sem crescimento positivo`,
+        dadoAusente: false,
+      };
+    }
+
+    if (id === 'receita_crescente') {
+      if (emp.crescimento_receita == null) {
+        return { passou: false, motivo: 'DADO INDISPONÍVEL: crescimento de receita não informado', dadoAusente: true };
+      }
+      if (emp.crescimento_receita >= Number(val)) return { passou: true };
+      return {
+        passou: false,
+        motivo: `Crescimento de receita ${fmtNum(emp.crescimento_receita, 1, '%')} abaixo do mínimo (${val}%)`,
+        dadoAusente: false,
+      };
+    }
+
+    if (id === 'roe_min') {
+      if (emp.roe == null) {
+        return { passou: false, motivo: 'DADO INDISPONÍVEL: ROE ausente nesta base', dadoAusente: true };
+      }
+      if (emp.roe >= Number(val)) return { passou: true };
+      return { passou: false, motivo: `ROE ${fmtNum(emp.roe, 1, '%')} abaixo de ${val}%`, dadoAusente: false };
+    }
+
+    if (id === 'roic_min') {
+      if (emp.roic == null) {
+        return { passou: false, motivo: 'DADO INDISPONÍVEL: ROIC não disponível sem Screener', dadoAusente: true };
+      }
+      if (emp.roic >= Number(val)) return { passou: true };
+      return { passou: false, motivo: `ROIC ${fmtNum(emp.roic, 1, '%')} abaixo de ${val}%`, dadoAusente: false };
+    }
+
+    if (id === 'margem_min') {
+      if (emp.margem_liquida == null) {
+        return { passou: false, motivo: 'DADO INDISPONÍVEL: margem líquida não informada', dadoAusente: true };
+      }
+      if (emp.margem_liquida >= Number(val)) return { passou: true };
+      return { passou: false, motivo: `Margem líquida ${fmtNum(emp.margem_liquida, 1, '%')} abaixo de ${val}%`, dadoAusente: false };
+    }
+
+    if (id === 'margem_melhorando') {
+      if (emp.tendencia_margem == null) {
+        return { passou: false, motivo: 'DADO INCOMPLETO: série histórica de margem ausente para confirmar expansão', dadoAusente: true };
+      }
+      if (emp.tendencia_margem === 'melhorando') return { passou: true };
+      return { passou: false, motivo: `Tendência de margem "${emp.tendencia_margem}" (exigido: melhorando)`, dadoAusente: false };
+    }
+
+    if (id === 'divida_baixa') {
+      if (filtro.campo === 'caixa_liquido') {
+        if (emp.caixa_liquido == null) return { passou: false, motivo: 'DADO INDISPONÍVEL: caixa/dívida ausentes', dadoAusente: true };
+        return emp.caixa_liquido ? { passou: true } : { passou: false, motivo: `Dívida líquida positiva (${fmtNum(emp.divida_liq_pl, 2, 'x')} PL)`, dadoAusente: false };
+      }
+      if (emp.divida_liq_pl != null) {
+        if (emp.divida_liq_pl <= Number(val)) return { passou: true };
+        return { passou: false, motivo: `Dívida Líq./PL ${fmtNum(emp.divida_liq_pl, 2, 'x')} acima de ${val}x`, dadoAusente: false };
+      }
+      if (emp.divida_liq_ebitda != null) {
+        if (emp.divida_liq_ebitda <= 1.5) return { passou: true };
+        return { passou: false, motivo: `Dívida Líq./EBITDA ${fmtNum(emp.divida_liq_ebitda, 2, 'x')} acima de 1,5x`, dadoAusente: false };
+      }
+      return { passou: false, motivo: 'DADO INDISPONÍVEL: endividamento líquido ausente nesta base', dadoAusente: true };
+    }
+
+    if (id === 'fcf_positivo') {
+      if (emp.fcf_positivo == null) {
+        return { passou: false, motivo: 'DADO INDISPONÍVEL: fluxo de caixa livre (FCF) ausente na base', dadoAusente: true };
+      }
+      if (emp.fcf_positivo) return { passou: true };
+      return { passou: false, motivo: `Margem FCF negativa (${fmtNum(emp.fcf_margin, 1, '%')})`, dadoAusente: false };
+    }
+
+    if (id === 'dividendos') {
+      if (filtro.campo === 'dy') {
+        if (emp.dy == null) return { passou: false, motivo: 'DADO INDISPONÍVEL: Dividend Yield não informado', dadoAusente: true };
+        return emp.dy >= Number(val)
+          ? { passou: true }
+          : { passou: false, motivo: `DY ${fmtNum(emp.dy, 2, '%')} abaixo de ${val}%`, dadoAusente: false };
+      }
+      if (emp.mercado === 'BR') {
+        return emp.anos_dividendos_5a >= 3
+          ? { passou: true }
+          : { passou: false, motivo: `Dividendos pagos em apenas ${emp.anos_dividendos_5a}/5 anos na CVM`, dadoAusente: false };
+      }
+      if (emp.dy == null && emp.total_shareholder_yield == null) {
+        return { passou: false, motivo: 'DADO INDISPONÍVEL: histórico de dividendos ausente', dadoAusente: true };
+      }
+      return (emp.dy || 0) > 0 || (emp.total_shareholder_yield || 0) > 0
+        ? { passou: true }
+        : { passou: false, motivo: 'Sem pagamento de dividendos/recompras registrado', dadoAusente: false };
+    }
+
+    if (id === 'pl_max') {
+      if (emp.pl == null) return { passou: false, motivo: 'DADO INDISPONÍVEL: P/L não carregado do Screener', dadoAusente: true };
+      if (emp.pl > 0 && emp.pl <= Number(val)) return { passou: true };
+      return { passou: false, motivo: `P/L ${fmtNum(emp.pl, 1, 'x')} fora da faixa (0 < P/L ≤ ${val}x)`, dadoAusente: false };
+    }
+
+    if (id === 'setor') {
+      const re = new RegExp(filtro.regex || String(val), 'i');
+      if (re.test(`${emp.setor} ${emp.nome}`)) return { passou: true };
+      return { passou: false, motivo: `Setor "${emp.setor}" não corresponde a ${filtro.label}`, dadoAusente: false };
+    }
+
+    return { passou: true };
+  }
+
+  /** Score quantitativo transparente (apenas para ordenar candidatas — nunca é recomendação). */
+  function scoreQuantitativo(emp) {
+    let s = 0;
+    if (emp.anos_lucro_crescente >= 4) s += 26;
+    else if (emp.anos_lucro_crescente >= 3) s += 18;
+    else if (emp.anos_lucro_crescente >= 1) s += 8;
+
+    if (emp.roe != null) s += Math.min(20, Math.max(0, emp.roe * 0.7));
+    if (emp.roic != null) s += Math.min(14, Math.max(0, emp.roic * 0.6));
+    if (emp.margem_liquida != null && emp.margem_liquida > 0) s += Math.min(14, emp.margem_liquida * 0.45);
+    if (emp.tendencia_margem === 'melhorando') s += 8;
+    if (emp.crescimento_receita != null && emp.crescimento_receita > 0) s += Math.min(12, emp.crescimento_receita * 0.4);
+    if (emp.fcf_positivo) s += 8;
+    if (emp.caixa_liquido) s += 8;
+    else if (emp.divida_liq_pl != null && emp.divida_liq_pl <= 0.6) s += 4;
+    if (emp.anos_dividendos_5a >= 4) s += 5;
+    return round(s, 1) || 0;
+  }
+
+  /** Aplica toda a pilha de filtros progressivos sobre o universo, registrando eliminadas e motivos. */
+  function aplicarFiltrosProgressivos(universo, filtrosAtivos) {
+    const lista = Array.isArray(universo) ? universo : [];
+    const filtros = Array.isArray(filtrosAtivos) ? filtrosAtivos : [];
+    const filtrosSemTop = filtros.filter((f) => f.id !== 'top_n');
+    const filtroTop = filtros.find((f) => f.id === 'top_n');
+
+    const encontradas = [];
+    const eliminadas = [];
+    let eliminadasPorDadoAusente = 0;
+
+    for (const emp of lista) {
+      let ok = true;
+      let motivo = '';
+      let filtroId = '';
+      let dadoAusente = false;
+
+      for (const f of filtrosSemTop) {
+        const res = avaliarFiltroEmpresa(emp, f);
+        if (!res.passou) {
+          ok = false;
+          motivo = res.motivo;
+          filtroId = f.id;
+          dadoAusente = Boolean(res.dadoAusente);
+          break;
+        }
+      }
+
+      if (ok) {
+        encontradas.push({ ...emp, score_quant: scoreQuantitativo(emp) });
+      } else {
+        if (dadoAusente) eliminadasPorDadoAusente++;
+        eliminadas.push({
+          chave: emp.chave,
+          ticker: emp.ticker,
+          nome: emp.nome,
+          mercado: emp.mercado,
+          setor: emp.setor,
+          filtro_id: filtroId,
+          motivo,
+          dado_ausente: dadoAusente,
+        });
+      }
+    }
+
+    encontradas.sort((a, b) => (b.score_quant || 0) - (a.score_quant || 0) || a.ticker.localeCompare(b.ticker));
+
+    let finalistas = encontradas;
+    if (filtroTop && Number(filtroTop.valor) > 0 && encontradas.length > Number(filtroTop.valor)) {
+      const corte = Number(filtroTop.valor);
+      const cortadas = encontradas.slice(corte);
+      finalistas = encontradas.slice(0, corte);
+      for (const c of cortadas) {
+        eliminadas.push({
+          chave: c.chave,
+          ticker: c.ticker,
+          nome: c.nome,
+          mercado: c.mercado,
+          setor: c.setor,
+          filtro_id: 'top_n',
+          motivo: `Fora do corte Top ${corte} por score quantitativo (${c.score_quant})`,
+          dado_ausente: false,
+        });
+      }
+    }
+
+    return {
+      encontradas: finalistas,
+      eliminadas,
+      total_universo: lista.length,
+      total_encontradas: finalistas.length,
+      total_eliminadas: eliminadas.length,
+      eliminadas_por_dado_ausente: eliminadasPorDadoAusente,
+    };
+  }
+
+  /* =========================================================================
+   * 4. RELATÓRIO COMPARATIVO E PERGUNTAS CONTEXTUAIS
+   * ========================================================================= */
+
+  function gerarRelatorioComparativo(finalistas) {
+    return (Array.isArray(finalistas) ? finalistas : []).slice(0, 6).map((emp) => {
+      const qualEmpresa = `${emp.setor} · ${emp.mercado} (${emp.anos_disponiveis} exercício(s) na base)`;
+      const qualFinParts = [];
+      if (emp.roe != null) qualFinParts.push(`ROE ${fmtNum(emp.roe, 1, '%')}`);
+      if (emp.roic != null) qualFinParts.push(`ROIC ${fmtNum(emp.roic, 1, '%')}`);
+      if (emp.margem_liquida != null) qualFinParts.push(`Mg. Líq. ${fmtNum(emp.margem_liquida, 1, '%')}`);
+      if (emp.divida_liq_pl != null) qualFinParts.push(`Dív/PL ${fmtNum(emp.divida_liq_pl, 2, 'x')}`);
+      if (emp.fcf_margin != null) qualFinParts.push(`FCF ${fmtNum(emp.fcf_margin, 1, '%')}`);
+
+      const precoParts = [];
+      if (emp.preco != null) precoParts.push(`${emp.moeda} ${fmtNum(emp.preco, 2)}`);
+      if (emp.pl != null) precoParts.push(`P/L ${fmtNum(emp.pl, 1, 'x')}`);
+      if (emp.pvp != null) precoParts.push(`P/VP ${fmtNum(emp.pvp, 2, 'x')}`);
+
+      const crescParts = [];
+      if (emp.crescimento_receita != null) crescParts.push(`Receita ${fmtNum(emp.crescimento_receita, 1, '%')} a.a.`);
+      if (emp.mercado === 'BR' && emp.transicoes_lucro_avaliadas > 0) {
+        crescParts.push(`Lucro + em ${emp.anos_lucro_crescente}/${emp.transicoes_lucro_avaliadas} anos`);
+      } else if (emp.eps_growth_yoy != null) {
+        crescParts.push(`EPS YoY ${fmtNum(emp.eps_growth_yoy, 1, '%')}`);
+      }
+      if (emp.tendencia_margem) crescParts.push(`Margem ${emp.tendencia_margem}`);
+
+      const lacunas = [];
+      if (emp.pl == null) lacunas.push('P/L');
+      if (emp.roic == null) lacunas.push('ROIC');
+      if (emp.fcf_margin == null) lacunas.push('FCF');
+
+      const atratividade =
+        lacunas.length >= 2
+          ? `Leitura parcial — verificar ${lacunas.join(', ')} e preço justo antes de concluir atratividade.`
+          : emp.pl != null && emp.pl <= 14 && (emp.roe || 0) >= 15
+          ? 'Combinação quantitativa favorável (rentabilidade + múltiplo contido); validar riscos com Munger.'
+          : emp.pl != null && emp.pl >= 28
+          ? 'Qualidade/crescimento precificados em múltiplo elevado; exige margem de segurança.'
+          : 'Candidata para aprofundamento qualitativo e validação de valuation no Conselho.';
+
+      return {
+        ticker: emp.ticker,
+        nome: emp.nome,
+        mercado: emp.mercado,
+        qualidade_empresa: qualEmpresa,
+        qualidade_financeira: qualFinParts.length ? qualFinParts.join(' · ') : 'DADO INCOMPLETO',
+        preco_acao: precoParts.length ? precoParts.join(' · ') : 'DADO INDISPONÍVEL (requer Screener)',
+        potencial_crescimento: crescParts.length ? crescParts.join(' · ') : 'DADO INCOMPLETO',
+        atratividade,
+      };
+    });
+  }
+
+  function gerarPerguntasContextuais(dossie) {
+    const ativos = new Set((dossie?.filtros_ativos || []).map((f) => f.id));
+    const n = dossie?.encontradas?.length || 0;
+    const sugs = [];
+
+    if (n === 0) {
+      sugs.push('Desfazer o último filtro para recuperar candidatas');
+      sugs.push('Ver quais empresas foram eliminadas e por quê');
+      return sugs;
+    }
+
+    if (!ativos.has('divida_baixa')) sugs.push('Filtrar apenas empresas com baixa dívida');
+    if (!ativos.has('roe_min')) sugs.push('Manter apenas empresas com ROE acima de 15%');
+    if (!ativos.has('margem_melhorando') && !ativos.has('margem_min')) sugs.push('Filtrar empresas com margens melhorando');
+    if (!ativos.has('fcf_positivo')) sugs.push('Exigir fluxo de caixa livre (FCF) positivo');
+    if (!ativos.has('dividendos')) sugs.push('Filtrar apenas empresas com histórico consistente de dividendos');
+    if (n > 5 && !ativos.has('top_n')) sugs.push('Reduzir para as top 5 e comparar lado a lado');
+    if (n <= 12) sugs.push('Acionar Debate do Conselho (Graham + Munger + Helmer) nas finalistas');
+
+    return sugs.slice(0, 4);
+  }
+
+  /* =========================================================================
+   * 5. GESTÃO DE DOSSIÊS PERSISTENTES (LOCALSTORAGE POR USUÁRIO)
+   * ========================================================================= */
+
+  function criarDossie({ perguntaOriginal = '', cobertura = null } = {}) {
+    const agora = new Date().toISOString();
+    const id = 'inv-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+    return {
+      id,
+      titulo: perguntaOriginal ? perguntaOriginal.slice(0, 72) : 'Nova Investigação',
+      pergunta_original: perguntaOriginal,
+      criado_em: agora,
+      atualizado_em: agora,
+      cobertura: cobertura || null,
+      filtros_ativos: [],
+      filtros_removidos: [],
+      historico_etapas: [],
+      encontradas: [],
+      eliminadas: [],
+      total_universo: 0,
+      eliminadas_por_dado_ausente: 0,
+      debate_conselho: null,
+      relatorio_comparativo: [],
+      perguntas_abertas: [],
+      mensagens: [],
+    };
+  }
+
+  function mesclarFiltros(atuais, novos) {
+    const map = new Map();
+    for (const f of Array.isArray(atuais) ? atuais : []) map.set(f.id, f);
+    for (const f of Array.isArray(novos) ? novos : []) map.set(f.id, f);
+    return [...map.values()];
+  }
+
+  /**
+   * Executa um passo completo de investigação (adicionar/remover/desfazer filtro),
+   * salvando snapshot da etapa para auditoria e restauração.
+   */
+  function executarEtapaInvestigacao(dossie, comandoTexto, universoObj) {
+    const { empresas, cobertura } = universoObj;
+    const cmd = interpretarComandoInvestigacao(comandoTexto);
+    const agora = new Date().toISOString();
+
+    const proximo = {
+      ...dossie,
+      cobertura,
+      atualizado_em: agora,
+      filtros_ativos: [...(dossie.filtros_ativos || [])],
+      filtros_removidos: [...(dossie.filtros_removidos || [])],
+      historico_etapas: [...(dossie.historico_etapas || [])],
+      mensagens: [...(dossie.mensagens || [])],
+    };
+
+    if (!proximo.pergunta_original && comandoTexto) {
+      proximo.pergunta_original = comandoTexto;
+      proximo.titulo = comandoTexto.slice(0, 72);
+    }
+
+    proximo.mensagens.push({ papel: 'usuario', texto: comandoTexto, em: agora });
+
+    let resumoAcao = '';
+    if (cmd.acao === 'desfazer') {
+      if (proximo.historico_etapas.length > 1) {
+        proximo.historico_etapas.pop();
+        const prev = proximo.historico_etapas[proximo.historico_etapas.length - 1];
+        proximo.filtros_ativos = [...(prev.filtros_ativos || [])];
+        resumoAcao = `Voltei para a etapa ${proximo.historico_etapas.length}: "${prev.descricao}".`;
+      } else {
+        proximo.filtros_ativos = [];
+        proximo.historico_etapas = [];
+        resumoAcao = 'Filtros limpos — voltamos ao universo inicial completo.';
+      }
+    } else if (cmd.acao === 'remover_filtro') {
+      const remSet = new Set(cmd.remover);
+      const removidosAgora = proximo.filtros_ativos.filter((f) => remSet.has(f.id));
+      proximo.filtros_ativos = proximo.filtros_ativos.filter((f) => !remSet.has(f.id));
+      for (const r of removidosAgora) {
+        proximo.filtros_removidos.push({ ...r, removido_em: agora });
+      }
+      resumoAcao = removidosAgora.length
+        ? `Removi o(s) filtro(s): ${removidosAgora.map((r) => r.label).join(', ')}. Os demais critérios continuam ativos.`
+        : 'Esse filtro não estava ativo nesta investigação.';
+    } else if (cmd.acao === 'filtrar') {
+      proximo.filtros_ativos = mesclarFiltros(proximo.filtros_ativos, cmd.filtros);
+      resumoAcao = `Apliquei ${cmd.filtros.map((f) => f.label).join(' + ')} mantendo os critérios anteriores.`;
+    } else {
+      resumoAcao = 'Mantive os filtros ativos atuais e atualizei a leitura quantitativa das candidatas.';
+    }
+
+    const triagem = aplicarFiltrosProgressivos(empresas, proximo.filtros_ativos);
+    proximo.encontradas = triagem.encontradas;
+    proximo.eliminadas = triagem.eliminadas;
+    proximo.total_universo = triagem.total_universo;
+    proximo.eliminadas_por_dado_ausente = triagem.eliminadas_por_dado_ausente;
+    proximo.relatorio_comparativo = gerarRelatorioComparativo(triagem.encontradas);
+    proximo.perguntas_abertas = gerarPerguntasContextuais(proximo);
+
+    if (cmd.acao !== 'desfazer') {
+      proximo.historico_etapas.push({
+        etapa: proximo.historico_etapas.length + 1,
+        em: agora,
+        descricao: comandoTexto.slice(0, 120),
+        filtros_ativos: proximo.filtros_ativos.map((f) => ({ ...f })),
+        total_encontradas: triagem.total_encontradas,
+        total_eliminadas: triagem.total_eliminadas,
+      });
+    }
+
+    const topPreview = triagem.encontradas
+      .slice(0, 5)
+      .map((e) => `${e.ticker} (${e.mercado})`)
+      .join(', ');
+    const avisoLacuna =
+      triagem.eliminadas_por_dado_ausente > 0
+        ? ` Atenção: ${triagem.eliminadas_por_dado_ausente} empresa(s) foram filtradas por DADO INDISPONÍVEL na base para algum critério.`
+        : '';
+
+    const respostaAurea =
+      triagem.total_encontradas > 0
+        ? `${resumoAcao} Restaram ${triagem.total_encontradas} de ${triagem.total_universo} empresas (${cobertura.descricao}). Principais candidatas: ${topPreview}.${avisoLacuna}`
+        : `${resumoAcao} Nenhuma empresa atendeu simultaneamente a todos os filtros ativos (${triagem.total_eliminadas} eliminadas). Você pode desfazer o último filtro ou relaxar um critério.${avisoLacuna}`;
+
+    proximo.mensagens.push({ papel: 'aurea', texto: respostaAurea, em: agora });
+    return { dossie: proximo, comando: cmd, triagem };
+  }
+
+  function restaurarEtapaDossie(dossie, indiceEtapa, universoObj) {
+    const etapas = Array.isArray(dossie?.historico_etapas) ? dossie.historico_etapas : [];
+    if (indiceEtapa < 0 || indiceEtapa >= etapas.length) return dossie;
+    const alvo = etapas[indiceEtapa];
+    const proximo = {
+      ...dossie,
+      atualizado_em: new Date().toISOString(),
+      filtros_ativos: (alvo.filtros_ativos || []).map((f) => ({ ...f })),
+      historico_etapas: etapas.slice(0, indiceEtapa + 1),
+    };
+    const triagem = aplicarFiltrosProgressivos(universoObj.empresas, proximo.filtros_ativos);
+    proximo.encontradas = triagem.encontradas;
+    proximo.eliminadas = triagem.eliminadas;
+    proximo.total_universo = triagem.total_universo;
+    proximo.eliminadas_por_dado_ausente = triagem.eliminadas_por_dado_ausente;
+    proximo.relatorio_comparativo = gerarRelatorioComparativo(triagem.encontradas);
+    proximo.perguntas_abertas = gerarPerguntasContextuais(proximo);
+    proximo.mensagens = [
+      ...(dossie.mensagens || []),
+      {
+        papel: 'aurea',
+        texto: `Restaurei a etapa ${indiceEtapa + 1} ("${alvo.descricao}"). ${triagem.total_encontradas} empresas ativas.`,
+        em: proximo.atualizado_em,
+      },
+    ];
+    return proximo;
+  }
+
+  function removerFiltroPorId(dossie, filtroId, universoObj) {
+    const agora = new Date().toISOString();
+    const removido = (dossie.filtros_ativos || []).find((f) => f.id === filtroId);
+    if (!removido) return dossie;
+    const novosFiltros = (dossie.filtros_ativos || []).filter((f) => f.id !== filtroId);
+    const triagem = aplicarFiltrosProgressivos(universoObj.empresas, novosFiltros);
+    const proximo = {
+      ...dossie,
+      atualizado_em: agora,
+      filtros_ativos: novosFiltros,
+      filtros_removidos: [...(dossie.filtros_removidos || []), { ...removido, removido_em: agora }],
+      encontradas: triagem.encontradas,
+      eliminadas: triagem.eliminadas,
+      total_universo: triagem.total_universo,
+      eliminadas_por_dado_ausente: triagem.eliminadas_por_dado_ausente,
+      relatorio_comparativo: gerarRelatorioComparativo(triagem.encontradas),
+      historico_etapas: [
+        ...(dossie.historico_etapas || []),
+        {
+          etapa: (dossie.historico_etapas || []).length + 1,
+          em: agora,
+          descricao: `Remover filtro: ${removido.label}`,
+          filtros_ativos: novosFiltros.map((f) => ({ ...f })),
+          total_encontradas: triagem.total_encontradas,
+          total_eliminadas: triagem.total_eliminadas,
+        },
+      ],
+      mensagens: [
+        ...(dossie.mensagens || []),
+        {
+          papel: 'aurea',
+          texto: `Filtro "${removido.label}" removido. Os demais critérios foram mantidos: ${triagem.total_encontradas} empresas ativas agora.`,
+          em: agora,
+        },
+      ],
+    };
+    proximo.perguntas_abertas = gerarPerguntasContextuais(proximo);
+    return proximo;
+  }
+
+  function carregarDossies(storageObj) {
+    const st = storageObj || (typeof w.localStorage !== 'undefined' ? w.localStorage : null);
+    if (!st) return [];
+    try {
+      const raw = st.getItem(STORAGE_PREFIX + getUid());
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function salvarDossies(lista, storageObj) {
+    const st = storageObj || (typeof w.localStorage !== 'undefined' ? w.localStorage : null);
+    if (!st) return false;
+    try {
+      // Limita tamanho salvo para nunca estourar quota do localStorage (top 40 encontradas e top 60 eliminadas por dossiê)
+      const compacto = (Array.isArray(lista) ? lista : []).slice(0, 12).map((d) => ({
+        ...d,
+        encontradas: (d.encontradas || []).slice(0, 40),
+        eliminadas: (d.eliminadas || []).slice(0, 60),
+        mensagens: (d.mensagens || []).slice(-30),
+      }));
+      st.setItem(STORAGE_PREFIX + getUid(), JSON.stringify(compacto));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /* =========================================================================
+   * 6. CARREGAMENTO DE DADOS REAIS NO BROWSER + CHAMADA AO CONSELHO IA
+   * ========================================================================= */
+
+  let _cacheUniverso = null;
+  let _loadingUniverso = null;
+
+  async function fetchJsonComFallback(localPath, fallbackUrl) {
+    try {
+      const r = await fetch(localPath, { cache: 'default' });
+      if (r.ok) return await r.json();
+    } catch {}
+    if (fallbackUrl) {
+      try {
+        const r2 = await fetch(fallbackUrl, { cache: 'default' });
+        if (r2.ok) return await r2.json();
+      } catch {}
+    }
+    return null;
+  }
+
+  async function carregarUniversoReal(force = false) {
+    if (_cacheUniverso && !force) return _cacheUniverso;
+    if (_loadingUniverso && !force) return _loadingUniverso;
+
+    _loadingUniverso = (async () => {
+      const [cvm, sec, scrBR, scrUS] = await Promise.all([
+        fetchJsonComFallback('./dados-publicos/cvm-historico.json', RAW_GITHUB + 'cvm-historico.json'),
+        fetchJsonComFallback('./dados-publicos/sec-fundamentos.json', RAW_GITHUB + 'sec-fundamentos.json'),
+        fetchJsonComFallback(SCREENERS_BASE + '/v1/screeners?market=BR&snapshot=1&universe=1', null),
+        fetchJsonComFallback(SCREENERS_BASE + '/v1/screeners?market=US&snapshot=1&universe=1', null),
+      ]);
+
+      const listaBr = Array.isArray(scrBR?.items) ? scrBR.items : Array.isArray(scrBR?.rows) ? scrBR.rows : Array.isArray(scrBR) ? scrBR : [];
+      const listaUs = Array.isArray(scrUS?.items) ? scrUS.items : Array.isArray(scrUS?.rows) ? scrUS.rows : Array.isArray(scrUS) ? scrUS : [];
+
+      _cacheUniverso = normalizarUniversoQuant({ cvm, sec, screenerBR: listaBr, screenerUS: listaUs });
+      return _cacheUniverso;
+    })();
+
+    try {
+      return await _loadingUniverso;
+    } finally {
+      _loadingUniverso = null;
+    }
+  }
+
+  async function solicitarDebateConselho(dossie, perguntaExtra = '') {
+    const token = getToken();
+    const finalistasPayload = (dossie.encontradas || []).slice(0, 8).map((e) => ({
+      ticker: e.ticker,
+      nome: e.nome,
+      mercado: e.mercado,
+      setor: e.setor,
+      periodo: e.periodo,
+      roe: e.roe,
+      roic: e.roic,
+      margem_liquida: e.margem_liquida,
+      tendencia_margem: e.tendencia_margem,
+      fcf_margin: e.fcf_margin,
+      crescimento_receita: e.crescimento_receita,
+      anos_lucro_crescente: e.anos_lucro_crescente,
+      eps_growth_yoy: e.eps_growth_yoy,
+      divida_liq_pl: e.divida_liq_pl,
+      pl: e.pl,
+      pvp: e.pvp,
+      dy: e.dy,
+    }));
+
+    const fallbackLocal = {
+      sintese_aurea:
+        finalistasPayload.length > 0
+          ? `Análise local das ${finalistasPayload.length} finalistas (${finalistasPayload.map((f) => f.ticker).join(', ')}). Entre na sua conta para ativar o debate completo de IA do Conselho.`
+          : 'Nenhuma finalista disponível para debate. Ajuste os filtros primeiro.',
+      especialistas_acionados: ['graham', 'munger'],
+      pareceres: [
+        {
+          id: 'graham',
+          especialista: 'Graham · Fundamentalista',
+          foco: 'Fundamentos quantitativos',
+          leitura: `Triagem local preservou ${dossie.encontradas.length} empresa(s) sob os critérios ativos. Confira a Matriz de Evidências para validar dados confirmados vs. lacunas.`,
+          evidencias_citadas: finalistasPayload.slice(0, 3).map((f) => `${f.ticker}: ROE ${fmtNum(f.roe, 1, '%')} · Mg. Líq. ${fmtNum(f.margem_liquida, 1, '%')}`),
+          lacunas: ['Debate qualitativo de IA requer sessão autenticada ou provedor disponível.'],
+        },
+        {
+          id: 'munger',
+          especialista: 'Munger · Crítico de teses',
+          foco: 'Inversão de risco',
+          leitura: 'Mesmo boas séries passadas podem ocultar risco setorial, alavancagem ou múltiplo caro. Revise as empresas eliminadas por dado indisponível para evitar viés de seleção.',
+          evidencias_citadas: [`Eliminadas por lacuna de dado: ${dossie.eliminadas_por_dado_ausente || 0}`],
+          lacunas: [],
+        },
+      ],
+      contestacao_munger: {
+        tese_mais_fragil: 'Extrapolação linear de lucros históricos sem checar preço pago e vantagem competitiva.',
+        riscos_ocultos: ['Mudança de ciclo de juros ou compressão de margens.', 'Indicadores marcados como DADO INDISPONÍVEL na Matriz de Evidências.'],
+        condicao_invalidacao: 'Queda de margem líquida ou aumento relevante da dívida líquida.',
+      },
+      concordancias: ['Triagem baseada integralmente nos dados reais da CVM, SEC EDGAR e Screeners.'],
+      divergencias: [],
+      riscos_nao_resolvidos: ['Validar governança e valuation completo antes de qualquer decisão.'],
+      comparativo_dimensoes: dossie.relatorio_comparativo || [],
+      perguntas_sugeridas: dossie.perguntas_abertas || [],
+      rotulo_interpretacao: 'MODO DETERMINÍSTICO LOCAL',
+      fallback_deterministico: true,
+    };
+
+    if (!token || typeof fetch !== 'function') return { ok: true, resultado: fallbackLocal, fallback_deterministico: true };
+
+    try {
+      const r = await fetch(SCREENERS_BASE + '/v1/aurea-investigacao', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + token,
+        },
+        body: JSON.stringify({
+          pergunta: perguntaExtra || dossie.pergunta_original || 'Analisar finalistas da investigação',
+          estagio: finalistasPayload.length <= 6 ? 'final' : 'debate',
+          filtros: dossie.filtros_ativos,
+          cobertura: dossie.cobertura,
+          total_encontradas: dossie.encontradas.length,
+          total_eliminadas: dossie.eliminadas.length,
+          finalistas: finalistasPayload,
+        }),
+      });
+      const out = await r.json().catch(() => null);
+      if (r.ok && out?.ok && out?.resultado) return out;
+      return { ok: true, resultado: fallbackLocal, fallback_deterministico: true };
+    } catch {
+      return { ok: true, resultado: fallbackLocal, fallback_deterministico: true };
+    }
+  }
+
+  /* =========================================================================
+   * 7. INTERFACE INTEGRADA EM RESEARCH > CONSELHO E NO CHAT DA ÁUREA
+   * ========================================================================= */
+
+  const uiState = {
+    ativo: false,
+    aba: 'finalistas', // finalistas | comparativo | evidencias | conselho | eliminadas | etapas
+    tickerEvidencia: '',
+    dossieId: '',
+    carregando: false,
+    carregandoIA: false,
+    erro: '',
+    input: '',
+  };
+
+  function garantirDossieAtivo(universoObj) {
+    let lista = carregarDossies();
+    let atual = lista.find((d) => d.id === uiState.dossieId) || lista[0];
+    if (!atual) {
+      atual = criarDossie({ cobertura: universoObj?.cobertura || null });
+      if (universoObj) {
+        atual.encontradas = universoObj.empresas.slice(0, 40).map((e) => ({ ...e, score_quant: scoreQuantitativo(e) }));
+        atual.total_universo = universoObj.empresas.length;
+        atual.perguntas_abertas = [
+          'Quero empresas brasileiras e americanas com crescimento recorrente dos lucros nos últimos 5 anos',
+          'Empresas brasileiras com ROE acima de 15% e baixa dívida',
+          'Empresas americanas de tecnologia com fluxo de caixa livre positivo',
+          'Empresas brasileiras que pagam dividendos consistentes e margens melhorando',
+        ];
+      }
+      lista = [atual, ...lista];
+      salvarDossies(lista);
+    }
+    uiState.dossieId = atual.id;
+    return { lista, atual };
+  }
+
+  function atualizarDossieNaLista(dossieAtualizado) {
+    const lista = carregarDossies();
+    const idx = lista.findIndex((d) => d.id === dossieAtualizado.id);
+    if (idx >= 0) lista[idx] = dossieAtualizado;
+    else lista.unshift(dossieAtualizado);
+    salvarDossies(lista);
+    uiState.dossieId = dossieAtualizado.id;
+  }
+
+  function badgeStatusHtml(st) {
+    const cor =
+      st === STATUS_EVIDENCIA.CONFIRMADO
+        ? '#10b981'
+        : st === STATUS_EVIDENCIA.ESTIMADO
+        ? '#38bdf8'
+        : st === STATUS_EVIDENCIA.INCOMPLETO
+        ? '#f59e0b'
+        : st === STATUS_EVIDENCIA.IA
+        ? '#c084fc'
+        : '#94a3b8';
+    return `<span style="display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid ${cor}66;color:${cor};background:${cor}18">${esc(st)}</span>`;
+  }
+
+  function renderEstudioHtml(dossie, todosDossies) {
+    const cob = dossie.cobertura;
+    const cobTxt = cob
+      ? `${cob.descricao}`
+      : 'Carregando bases CVM (Brasil) e SEC EDGAR (EUA)…';
+    const selEv = uiState.tickerEvidencia || dossie.encontradas?.[0]?.chave || '';
+    const empEv = (dossie.encontradas || []).find((e) => e.chave === selEv) || dossie.encontradas?.[0] || null;
+    const matriz = empEv ? construirMatrizEvidencias(empEv) : [];
+
+    const tabs = [
+      ['finalistas', `Finalistas (${dossie.encontradas?.length || 0})`],
+      ['comparativo', 'Comparativo'],
+      ['evidencias', 'Matriz de Evidências'],
+      ['conselho', 'Debate do Conselho'],
+      ['eliminadas', `Eliminadas (${dossie.eliminadas?.length || 0})`],
+      ['etapas', `Etapas (${dossie.historico_etapas?.length || 0})`],
+    ];
+
+    let corpoAba = '';
+
+    if (uiState.aba === 'finalistas') {
+      if (!dossie.encontradas?.length) {
+        corpoAba = `<div style="padding:14px;border-radius:10px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);font-size:13px">Nenhuma empresa atendeu a todos os filtros simultaneamente. Clique em <b>↩ Desfazer</b> ou remova um chip de filtro acima para recuperar candidatas.</div>`;
+      } else {
+        corpoAba = `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
+          <thead><tr style="border-bottom:1px solid rgba(255,255,255,.12);text-align:left;opacity:.8">
+            <th style="padding:7px 6px">Ativo</th><th>Mkt</th><th>ROE</th><th>Mg. Líq.</th><th>Cresc. Rec.</th><th>Dív/PL</th><th>P/L</th><th>Evidência</th>
+          </tr></thead><tbody>
+          ${dossie.encontradas
+            .slice(0, 25)
+            .map(
+              (e) => `<tr style="border-bottom:1px solid rgba(255,255,255,.06)">
+                <td style="padding:7px 6px"><b>${esc(e.ticker)}</b><div style="font-size:10px;opacity:.7;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.nome)}</div></td>
+                <td>${esc(e.mercado)}</td>
+                <td>${fmtNum(e.roe, 1, '%')}</td>
+                <td>${fmtNum(e.margem_liquida, 1, '%')}</td>
+                <td>${fmtNum(e.crescimento_receita, 1, '%')}</td>
+                <td>${fmtNum(e.divida_liq_pl, 2, 'x')}</td>
+                <td>${fmtNum(e.pl, 1, 'x')}</td>
+                <td><button type="button" class="btn s" data-inv-ev="${esc(e.chave)}" style="font-size:11px;padding:3px 8px">Matriz</button></td>
+              </tr>`
+            )
+            .join('')}
+          </tbody></table></div>`;
+      }
+    } else if (uiState.aba === 'comparativo') {
+      const comp = dossie.relatorio_comparativo || gerarRelatorioComparativo(dossie.encontradas);
+      corpoAba = comp.length
+        ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
+            <thead><tr style="border-bottom:1px solid rgba(255,255,255,.12);text-align:left;opacity:.85">
+              <th style="padding:7px 6px">Ativo</th><th>Qualidade Empresa</th><th>Qualidade Financeira</th><th>Preço da Ação</th><th>Crescimento</th><th>Atratividade</th>
+            </tr></thead><tbody>
+            ${comp
+              .map(
+                (c) => `<tr style="border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top">
+                  <td style="padding:8px 6px"><b>${esc(c.ticker)}</b><div style="font-size:10px;opacity:.7">${esc(c.mercado)}</div></td>
+                  <td style="padding:8px 6px">${esc(c.qualidade_empresa)}</td>
+                  <td style="padding:8px 6px">${esc(c.qualidade_financeira)}</td>
+                  <td style="padding:8px 6px">${esc(c.preco_acao)}</td>
+                  <td style="padding:8px 6px">${esc(c.potencial_crescimento)}</td>
+                  <td style="padding:8px 6px">${esc(c.atratividade)}</td>
+                </tr>`
+              )
+              .join('')}
+            </tbody></table></div>`
+        : '<p style="font-size:13px;opacity:.8">Aplique uma busca para gerar o comparativo lado a lado.</p>';
+    } else if (uiState.aba === 'evidencias') {
+      corpoAba = empEv
+        ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+            <label style="font-size:12px;opacity:.85">Empresa auditada:</label>
+            <select data-inv-sel-ev style="padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.06);color:inherit;border:1px solid rgba(255,255,255,.18);font-size:12px">
+              ${(dossie.encontradas || [])
+                .slice(0, 20)
+                .map((e) => `<option value="${esc(e.chave)}" ${e.chave === empEv.chave ? 'selected' : ''}>${esc(e.ticker)} · ${esc(e.nome)} (${esc(e.mercado)})</option>`)
+                .join('')}
+            </select>
+          </div>
+          <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
+            <thead><tr style="border-bottom:1px solid rgba(255,255,255,.12);text-align:left;opacity:.8">
+              <th style="padding:6px">Indicador</th><th>Valor</th><th>Período</th><th>Status</th><th>Fonte / Metodologia</th>
+            </tr></thead><tbody>
+            ${matriz
+              .map(
+                (m) => `<tr style="border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top">
+                  <td style="padding:6px"><b>${esc(m.indicador)}</b></td>
+                  <td style="padding:6px">${esc(m.valor)}</td>
+                  <td style="padding:6px">${esc(m.periodo)}</td>
+                  <td style="padding:6px">${badgeStatusHtml(m.status)}</td>
+                  <td style="padding:6px;font-size:11px;opacity:.85">${esc(m.fonte)} · ${esc(m.metodologia)}${m.limitacoes ? `<div style="color:#fbbf24;margin-top:2px">⚠ ${esc(m.limitacoes)}</div>` : ''}</td>
+                </tr>`
+              )
+              .join('')}
+            </tbody></table></div>`
+        : '<p style="font-size:13px;opacity:.8">Selecione ou filtre empresas para auditar a Matriz de Evidências.</p>';
+    } else if (uiState.aba === 'conselho') {
+      const deb = dossie.debate_conselho;
+      corpoAba = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <span style="font-size:12px;opacity:.85">Aciona apenas os especialistas relevantes + contestação obrigatória de Munger sobre as finalistas reais.</span>
+        <button type="button" class="btn s" data-inv-rodar-conselho ${uiState.carregandoIA ? 'disabled' : ''} style="background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:#fde68a">
+          ${uiState.carregandoIA ? '⏳ Debatendo no Conselho…' : '🧠 Rodar Debate do Conselho'}
+        </button>
+      </div>`;
+      if (deb) {
+        corpoAba += `<div style="display:grid;gap:10px">
+          <div style="padding:12px;border-radius:10px;background:rgba(192,132,252,.08);border:1px solid rgba(192,132,252,.3)">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>Áurea · Síntese Estratégica</b>${badgeStatusHtml(deb.rotulo_interpretacao || STATUS_EVIDENCIA.IA)}</div>
+            <p style="margin:0;font-size:13px;line-height:1.5">${esc(deb.sintese_aurea)}</p>
+          </div>
+          ${(deb.pareceres || [])
+            .map(
+              (p) => `<div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1)">
+                <div style="font-weight:700;font-size:13px;margin-bottom:4px">${esc(p.especialista)} <span style="font-weight:400;opacity:.7">· ${esc(p.foco)}</span></div>
+                <p style="margin:0 0 6px;font-size:12.5px;line-height:1.45">${esc(p.leitura)}</p>
+                ${p.evidencias_citadas?.length ? `<div style="font-size:11px;opacity:.8"><b>Evidências:</b> ${p.evidencias_citadas.map(esc).join(' · ')}</div>` : ''}
+                ${p.lacunas?.length ? `<div style="font-size:11px;color:#fbbf24;margin-top:3px"><b>Lacunas:</b> ${p.lacunas.map(esc).join(' · ')}</div>` : ''}
+              </div>`
+            )
+            .join('')}
+          ${
+            deb.contestacao_munger
+              ? `<div style="padding:10px 12px;border-radius:10px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3)">
+                  <div style="font-weight:700;font-size:13px;color:#fca5a5;margin-bottom:4px">⚔️ Contestação de Munger (Inversão de Tese)</div>
+                  <div style="font-size:12.5px;margin-bottom:4px"><b>Premissa mais frágil:</b> ${esc(deb.contestacao_munger.tese_mais_fragil)}</div>
+                  ${deb.contestacao_munger.riscos_ocultos?.length ? `<ul style="margin:4px 0;padding-left:18px;font-size:12px">${deb.contestacao_munger.riscos_ocultos.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+                  <div style="font-size:12px;opacity:.9"><b>Condição de invalidação:</b> ${esc(deb.contestacao_munger.condicao_invalidacao)}</div>
+                </div>`
+              : ''
+          }
+          ${
+            deb.divergencias?.length
+              ? `<div style="padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3)">
+                  <div style="font-weight:700;font-size:13px;margin-bottom:4px">⚡ Divergências entre Especialistas</div>
+                  ${deb.divergencias.map((dv) => `<div style="font-size:12px;margin-bottom:6px"><b>${esc(dv.tema)}:</b> ${esc(dv.resumo)}</div>`).join('')}
+                </div>`
+              : ''
+          }
+        </div>`;
+      } else {
+        corpoAba += '<p style="font-size:13px;opacity:.8">Clique em <b>🧠 Rodar Debate do Conselho</b> para acionar Graham, Munger, Helmer e demais especialistas relevantes sobre as finalistas atuais.</p>';
+      }
+    } else if (uiState.aba === 'eliminadas') {
+      const elim = dossie.eliminadas || [];
+      corpoAba = elim.length
+        ? `<div style="font-size:12px;opacity:.85;margin-bottom:8px">Mostrando até 40 das ${elim.length} empresas eliminadas (${dossie.eliminadas_por_dado_ausente || 0} por dado indisponível na base).</div>
+           <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
+             <thead><tr style="border-bottom:1px solid rgba(255,255,255,.12);text-align:left;opacity:.8"><th style="padding:6px">Ativo</th><th>Mkt</th><th>Motivo da Eliminação</th></tr></thead>
+             <tbody>${elim
+               .slice(0, 40)
+               .map(
+                 (el) => `<tr style="border-bottom:1px solid rgba(255,255,255,.06)">
+                   <td style="padding:6px"><b>${esc(el.ticker)}</b> · ${esc(el.nome)}</td>
+                   <td>${esc(el.mercado)}</td>
+                   <td style="color:${el.dado_ausente ? '#fbbf24' : '#fca5a5'}">${esc(el.motivo)}</td>
+                 </tr>`
+               )
+               .join('')}</tbody></table></div>`
+        : '<p style="font-size:13px;opacity:.8">Nenhuma empresa eliminada até o momento.</p>';
+    } else if (uiState.aba === 'etapas') {
+      const ets = dossie.historico_etapas || [];
+      corpoAba = ets.length
+        ? `<div style="display:grid;gap:8px">${ets
+            .map(
+              (et, i) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)">
+                <div style="font-size:12px"><b>Etapa ${et.etapa}:</b> ${esc(et.descricao)}<div style="opacity:.75;font-size:11px">${et.total_encontradas} encontradas · ${et.total_eliminadas} eliminadas</div></div>
+                <button type="button" class="btn s" data-inv-restaurar="${i}" style="font-size:11px;padding:4px 8px">Restaurar</button>
+              </div>`
+            )
+            .join('')}</div>`
+        : '<p style="font-size:13px;opacity:.8">Envie o primeiro comando de investigação para iniciar o histórico de etapas.</p>';
+    }
+
+    return `<section id="aurea-inv-v1407" style="margin-top:10px;padding:14px;border-radius:14px;background:rgba(15,18,24,.92);border:1px solid rgba(212,175,55,.35);color:inherit">
+      <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <div>
+          <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#f5c542;font-weight:700">ÁUREA INTELLIGENCE · INVESTIGAÇÃO DE INVESTIMENTOS</div>
+          <h2 style="margin:2px 0 4px;font-size:17px">${esc(dossie.titulo || 'Nova Investigação')}</h2>
+          <div style="font-size:11.5px;opacity:.8">Cobertura real: ${esc(cobTxt)}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <select data-inv-trocar-dossie style="padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.06);color:inherit;border:1px solid rgba(255,255,255,.18);font-size:12px;max-width:190px">
+            ${todosDossies.map((d) => `<option value="${esc(d.id)}" ${d.id === dossie.id ? 'selected' : ''}>📁 ${esc(d.titulo.slice(0, 34))}</option>`).join('')}
+          </select>
+          <button type="button" class="btn s" data-inv-novo style="font-size:12px">+ Nova</button>
+          <button type="button" class="btn s" data-inv-desfazer ${!(dossie.historico_etapas || []).length ? 'disabled' : ''} style="font-size:12px">↩ Desfazer</button>
+        </div>
+      </header>
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
+        <span style="font-size:11px;opacity:.75">Filtros ativos:</span>
+        ${
+          (dossie.filtros_ativos || []).length
+            ? dossie.filtros_ativos
+                .map(
+                  (f) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(245,197,66,.14);border:1px solid rgba(245,197,66,.4);font-size:11.5px;color:#fde68a">
+                    ${esc(f.label)}
+                    <button type="button" data-inv-rem-filtro="${esc(f.id)}" aria-label="Remover filtro" style="background:none;border:none;color:inherit;cursor:pointer;padding:0;font-weight:700">×</button>
+                  </span>`
+                )
+                .join('')
+            : '<span style="font-size:11.5px;opacity:.6">Nenhum filtro restritivo aplicado ainda</span>'
+        }
+      </div>
+
+      <form data-inv-form style="display:flex;gap:8px;margin-bottom:10px">
+        <input type="text" data-inv-input value="${esc(uiState.input)}" placeholder="Ex.: empresas brasileiras e americanas com lucro crescente 5 anos, ROE > 15%, baixa dívida…" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:inherit;font-size:13px" ${uiState.carregando ? 'disabled' : ''}>
+        <button type="submit" class="btn an-conselho-cta" ${uiState.carregando ? 'disabled' : ''}>${uiState.carregando ? 'Filtrando…' : 'Investigar'}</button>
+      </form>
+
+      ${
+        (dossie.perguntas_abertas || []).length
+          ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+              ${dossie.perguntas_abertas
+                .map(
+                  (q) => `<button type="button" data-inv-sug="${esc(q)}" style="padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);color:inherit;font-size:11.5px;cursor:pointer;text-align:left">✨ ${esc(q)}</button>`
+                )
+                .join('')}
+            </div>`
+          : ''
+      }
+
+      ${
+        (dossie.mensagens || []).length
+          ? `<div style="max-height:140px;overflow-y:auto;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.08);margin-bottom:12px;font-size:12px;display:grid;gap:6px">
+              ${dossie.mensagens
+                .slice(-4)
+                .map(
+                  (m) => `<div><b style="color:${m.papel === 'aurea' ? '#f5c542' : '#93c5fd'}">${m.papel === 'aurea' ? 'Áurea' : 'Você'}:</b> ${esc(m.texto)}</div>`
+                )
+                .join('')}
+            </div>`
+          : ''
+      }
+
+      ${uiState.erro ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(239,68,68,.12);color:#fca5a5;font-size:12px;margin-bottom:10px">${esc(uiState.erro)}</div>` : ''}
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,.12);padding-bottom:8px;margin-bottom:10px">
+        ${tabs
+          .map(
+            ([id, lbl]) => `<button type="button" data-inv-aba="${id}" style="padding:6px 10px;border-radius:8px;border:1px solid ${uiState.aba === id ? '#f5c542' : 'rgba(255,255,255,.14)'};background:${uiState.aba === id ? 'rgba(245,197,66,.16)' : 'transparent'};color:inherit;font-size:12px;font-weight:${uiState.aba === id ? '700' : '500'};cursor:pointer">${esc(lbl)}</button>`
+          )
+          .join('')}
+      </div>
+
+      <div>${corpoAba}</div>
+
+      <p style="margin:12px 0 0;font-size:11px;opacity:.68">${esc(cob?.limitacao_cobertura || 'Bases auditadas: CVM (Brasil) e SEC EDGAR (EUA).')} Estudo informativo — não constitui recomendação de compra ou venda.</p>
+    </section>`;
+  }
+
+  function montarNaTela() {
+    const d = w.document;
+    if (!d) return;
+    const root = d.getElementById('an-root');
+    if (!root) return;
+
+    // 1) Injeta o botão "🔍 Investigação" dentro de Research > Conselho (barra de modos ou barra de especialistas)
+    const modoBar = root.querySelector('[data-an-cmodo]')?.parentElement;
+    const conselhoBar = root.querySelector('.an-conselho-bar');
+    const alvoBar = modoBar || conselhoBar;
+    if (alvoBar && !alvoBar.querySelector('[data-inv-abrir]')) {
+      const btn = d.createElement('button');
+      btn.type = 'button';
+      btn.className = modoBar ? 'btn s' : 'an-conselho-pill';
+      btn.setAttribute('data-inv-abrir', '1');
+      btn.style.cssText = uiState.ativo
+        ? 'background:rgba(245,197,66,.22);border:1px solid #f5c542;color:#fde68a;font-weight:700'
+        : 'background:rgba(245,197,66,.12);border:1px solid rgba(245,197,66,.45);color:#fde68a;font-weight:600';
+      btn.textContent = '🔍 Investigação';
+      btn.title = 'Áurea Intelligence — Investigação Inteligente de Investimentos (BR + EUA)';
+      alvoBar.appendChild(btn);
+    }
+
+    // 2) Se ativo, renderiza o estúdio dentro de Research > Conselho preservando o cabeçalho/navegação
+    const main = root.querySelector('.an-main');
+    if (main) {
+      const existente = main.querySelector('#aurea-inv-v1407');
+      if (uiState.ativo) {
+        const { lista, atual } = garantirDossieAtivo(_cacheUniverso);
+        const html = renderEstudioHtml(atual, lista);
+        if (existente) existente.outerHTML = html;
+        else main.insertAdjacentHTML('afterbegin', html);
+      } else if (existente) {
+        existente.remove();
+      }
+    }
+  }
+
+  async function abrirInvestigacao(comandoInicial = '') {
+    uiState.ativo = true;
+    uiState.carregando = true;
+    uiState.erro = '';
+    montarNaTela();
+
+    try {
+      const uni = await carregarUniversoReal();
+      const { atual } = garantirDossieAtivo(uni);
+      if (comandoInicial) {
+        const { dossie } = executarEtapaInvestigacao(atual, comandoInicial, uni);
+        atualizarDossieNaLista(dossie);
+      } else {
+        atual.cobertura = uni.cobertura;
+        if (!atual.encontradas.length && !atual.filtros_ativos.length) {
+          atual.encontradas = uni.empresas.slice(0, 40).map((e) => ({ ...e, score_quant: scoreQuantitativo(e) }));
+          atual.total_universo = uni.empresas.length;
+        }
+        atualizarDossieNaLista(atual);
+      }
+    } catch (e) {
+      uiState.erro = 'Não foi possível carregar as bases quantitativas agora: ' + String(e?.message || e);
+    } finally {
+      uiState.carregando = false;
+      montarNaTela();
+    }
+  }
+
+  async function processarInputUsuario(texto) {
+    const q = String(texto || '').trim();
+    if (!q) return;
+    uiState.input = '';
+    uiState.carregando = true;
+    uiState.erro = '';
+    montarNaTela();
+    try {
+      const uni = await carregarUniversoReal();
+      const { atual } = garantirDossieAtivo(uni);
+      const cmd = interpretarComandoInvestigacao(q);
+      if (cmd.acao === 'nova') {
+        const novo = criarDossie({ cobertura: uni.cobertura });
+        novo.encontradas = uni.empresas.slice(0, 40).map((e) => ({ ...e, score_quant: scoreQuantitativo(e) }));
+        novo.total_universo = uni.empresas.length;
+        novo.perguntas_abertas = gerarPerguntasContextuais(novo);
+        atualizarDossieNaLista(novo);
+        uiState.aba = 'finalistas';
+      } else if (cmd.acao === 'ver_eliminadas') {
+        uiState.aba = 'eliminadas';
+      } else if (cmd.acao === 'debater') {
+        uiState.aba = 'conselho';
+        uiState.carregandoIA = true;
+        montarNaTela();
+        const resp = await solicitarDebateConselho(atual, q);
+        atual.debate_conselho = resp.resultado;
+        atualizarDossieNaLista(atual);
+        uiState.carregandoIA = false;
+      } else {
+        const { dossie } = executarEtapaInvestigacao(atual, q, uni);
+        atualizarDossieNaLista(dossie);
+      }
+    } catch (e) {
+      uiState.erro = 'Erro ao processar investigação: ' + String(e?.message || e);
+    } finally {
+      uiState.carregando = false;
+      montarNaTela();
+    }
+  }
+
+  // Listeners DOM (apenas no browser)
+  const doc = w.document;
+  if (doc && doc.addEventListener) {
+    doc.addEventListener('click', async (e) => {
+      const t = e.target;
+      if (t?.closest?.('[data-an-cmodo],[data-an-membro]')) {
+        uiState.ativo = false;
+        w.requestAnimationFrame(montarNaTela);
+        return;
+      }
+      if (t?.closest?.('[data-inv-abrir]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (uiState.ativo) {
+          uiState.ativo = false;
+          montarNaTela();
+        } else {
+          await abrirInvestigacao();
+        }
+        return;
+      }
+      const abaBtn = t?.closest?.('[data-inv-aba]');
+      if (abaBtn) {
+        uiState.aba = abaBtn.getAttribute('data-inv-aba');
+        montarNaTela();
+        return;
+      }
+      const evBtn = t?.closest?.('[data-inv-ev]');
+      if (evBtn) {
+        uiState.tickerEvidencia = evBtn.getAttribute('data-inv-ev');
+        uiState.aba = 'evidencias';
+        montarNaTela();
+        return;
+      }
+      const sugBtn = t?.closest?.('[data-inv-sug]');
+      if (sugBtn) {
+        await processarInputUsuario(sugBtn.getAttribute('data-inv-sug'));
+        return;
+      }
+      const remBtn = t?.closest?.('[data-inv-rem-filtro]');
+      if (remBtn) {
+        const uni = await carregarUniversoReal();
+        const { atual } = garantirDossieAtivo(uni);
+        atualizarDossieNaLista(removerFiltroPorId(atual, remBtn.getAttribute('data-inv-rem-filtro'), uni));
+        montarNaTela();
+        return;
+      }
+      if (t?.closest?.('[data-inv-desfazer]')) {
+        await processarInputUsuario('desfazer');
+        return;
+      }
+      if (t?.closest?.('[data-inv-novo]')) {
+        await processarInputUsuario('nova investigação');
+        return;
+      }
+      const restBtn = t?.closest?.('[data-inv-restaurar]');
+      if (restBtn) {
+        const uni = await carregarUniversoReal();
+        const { atual } = garantirDossieAtivo(uni);
+        atualizarDossieNaLista(restaurarEtapaDossie(atual, Number(restBtn.getAttribute('data-inv-restaurar')), uni));
+        uiState.aba = 'finalistas';
+        montarNaTela();
+        return;
+      }
+      if (t?.closest?.('[data-inv-rodar-conselho]')) {
+        const uni = await carregarUniversoReal();
+        const { atual } = garantirDossieAtivo(uni);
+        uiState.carregandoIA = true;
+        montarNaTela();
+        const resp = await solicitarDebateConselho(atual);
+        atual.debate_conselho = resp.resultado;
+        atualizarDossieNaLista(atual);
+        uiState.carregandoIA = false;
+        montarNaTela();
+      }
+    });
+
+    doc.addEventListener('change', (e) => {
+      const t = e.target;
+      if (t?.matches?.('[data-inv-trocar-dossie]')) {
+        uiState.dossieId = t.value;
+        uiState.tickerEvidencia = '';
+        montarNaTela();
+      } else if (t?.matches?.('[data-inv-sel-ev]')) {
+        uiState.tickerEvidencia = t.value;
+        montarNaTela();
+      }
+    });
+
+    doc.addEventListener('input', (e) => {
+      if (e.target?.matches?.('[data-inv-input]')) uiState.input = e.target.value;
+    });
+
+    doc.addEventListener('submit', async (e) => {
+      if (e.target?.matches?.('[data-inv-form]')) {
+        e.preventDefault();
+        const inp = e.target.querySelector('[data-inv-input]');
+        await processarInputUsuario(inp?.value || uiState.input);
+      }
+    });
+
+    doc.addEventListener('diario:render', () => w.requestAnimationFrame(montarNaTela));
+    doc.addEventListener('click', (e) => {
+      if (e.target?.closest?.('#an-root')) w.requestAnimationFrame(montarNaTela);
+    });
+  }
+
+
+  /* =========================================================================
+   * 8. INTEGRAÇÃO NATIVA COM O CHAT DA ÁUREA (TraderChat / ecoPergunta)
+   * ========================================================================= */
+
+  /** Decide se uma pergunta digitada no Chat da Áurea deve acionar o Modo Investigação. */
+  function ehPerguntaInvestigacaoChat(texto, opt) {
+    if (opt && (opt.imagem || opt.debate || opt.dadosPrivados)) return false;
+    const q = String(texto || '').trim();
+    if (q.length < 4) return false;
+    const low = q.toLowerCase();
+
+    // Não intercepta se o usuário citou um ticker B3 explícito (ex.: PETR4, VALE3) ou "ticker: AAPL"
+    if (/\b[A-Z]{4}\d{1,2}\b/.test(q) || /\bticker\s*:/i.test(q)) return false;
+    // Não intercepta comandos explícitos de outros especialistas (@dalio, @helmer, etc.)
+    if (/^@(dalio|helmer|livermore|schwartz|markowitz|dow|graham|munger)\b/i.test(low)) return false;
+
+    const cmd = interpretarComandoInvestigacao(q);
+    // Comandos de investigação explícitos ou busca por ações/empresas com critérios quantitativos
+    const pedeBusca = /\b(quais|encontr\w*|busc\w*|list\w*|filtr\w*|mostr\w*|selecion\w*|investig\w*|mant\w*|reduz\w*)\b/i.test(low);
+    const citaEmpresas = /\b(a[cç][oõ]es|empresas?|companhias?|ativos?|pap[eé]is)\b/i.test(low);
+
+    if (/^\/investigar\b/i.test(low)) return true;
+    if (cmd.acao === 'filtrar' && (pedeBusca || citaEmpresas || cmd.filtros.length >= 2)) return true;
+    if (cmd.acao === 'filtrar' && cmd.filtros.some((f) => f.id !== 'mercado' && f.id !== 'setor')) return true;
+
+    // Se já existe um dossiê com filtros ativos, aceita comandos de controle no chat
+    const lista = carregarDossies();
+    const temAtivo = Boolean(lista[0]?.filtros_ativos?.length);
+    if (temAtivo && ['desfazer', 'remover_filtro', 'ver_eliminadas'].includes(cmd.acao)) return true;
+
+    return false;
+  }
+
+  /** Formata a resposta do Dossiê no contrato nativo do Chat da Áurea (ECO.l). */
+  function montarRespostaChatAurea(dossie, cmd) {
+    const cob = dossie.cobertura;
+    const filtrosTxt = (dossie.filtros_ativos || []).length
+      ? dossie.filtros_ativos.map((f) => f.label).join(' · ')
+      : 'Sem filtros restritivos';
+    const top = (dossie.encontradas || []).slice(0, 10);
+
+    const linhasEmpresas = top.map((e, idx) => {
+      const m = [];
+      if (e.mercado === 'BR' && e.transicoes_lucro_avaliadas) m.push(`Lucro + em ${e.anos_lucro_crescente}/${e.transicoes_lucro_avaliadas} anos`);
+      if (e.mercado === 'US' && e.eps_growth_yoy != null) m.push(`EPS YoY ${fmtNum(e.eps_growth_yoy, 1, '%')}`);
+      if (e.crescimento_receita != null) m.push(`Receita ${fmtNum(e.crescimento_receita, 1, '%')} a.a.`);
+      if (e.roe != null) m.push(`ROE ${fmtNum(e.roe, 1, '%')}`);
+      if (e.margem_liquida != null) m.push(`Mg. Líq. ${fmtNum(e.margem_liquida, 1, '%')}`);
+      if (e.divida_liq_pl != null) m.push(`Dív/PL ${fmtNum(e.divida_liq_pl, 2, 'x')}`);
+      if (e.pl != null) m.push(`P/L ${fmtNum(e.pl, 1, 'x')}`);
+      return `${idx + 1}. ${e.ticker} (${e.mercado}) — ${e.nome}: ${m.join(' · ') || 'Dados parciais na base'}`;
+    });
+
+    const explicacao = [
+      `Filtros ativos (${dossie.filtros_ativos.length}): ${filtrosTxt}.`,
+      `Cobertura auditada: ${cob?.descricao || 'Brasil (CVM/B3) e EUA (SEC EDGAR)'}.`,
+      ...(linhasEmpresas.length
+        ? linhasEmpresas
+        : ['Nenhuma empresa atendeu simultaneamente a todos os critérios. Digite "desfazer" ou "remover filtro ..." para flexibilizar.']),
+    ];
+
+    const avisoElim =
+      dossie.eliminadas_por_dado_ausente > 0
+        ? `${dossie.eliminadas_por_dado_ausente} empresa(s) foram eliminadas por DADO INDISPONÍVEL na base para algum critério. `
+        : '';
+
+    return {
+      titulo: `Áurea Intelligence · Investigação (${dossie.encontradas.length} encontradas)`,
+      resumo:
+        dossie.encontradas.length > 0
+          ? `Encontrei ${dossie.encontradas.length} de ${dossie.total_universo} empresas com dados reais (${dossie.encontradas.filter((e) => e.mercado === 'BR').length} BR · ${dossie.encontradas.filter((e) => e.mercado === 'US').length} EUA) atendendo aos critérios atuais. O Dossiê foi salvo automaticamente e você pode continuar refinando aqui mesmo no chat ou abrir a visão completa em Research > Conselho > 🔍 Investigação.`
+          : `Nenhuma empresa permaneceu após os filtros ativos (${filtrosTxt}). Digite "desfazer" ou remova um critério para recuperar candidatas.`,
+      explicacao,
+      contraponto:
+        avisoElim +
+        (cob?.limitacao_cobertura || 'Bases cobrem Brasil (CVM/B3) e EUA (SEC EDGAR).') +
+        ' Série histórica de lucro líquido 5 anos nos EUA é marcada como DADO INCOMPLETO na base compacta SEC (usa EPS YoY + receita plurianual).',
+      o_que_observar: (dossie.perguntas_abertas || []).map((s) => `Próximo filtro sugerido: ${s}`),
+      fontes: ['CVM DFP (dados-publicos/cvm-historico.json)', 'SEC EDGAR 10-K (dados-publicos/sec-fundamentos.json)', 'Screeners Quant BR/EUA (Cloudflare Edge)'],
+    };
+  }
+
+  function conectarBridgeChatAurea() {
+    if (typeof w.ecoPergunta !== 'function' || w.ecoPergunta._inv1407Wrapped) return;
+    const original = w.ecoPergunta;
+    const wrapped = async function ecoPerguntaInvestigacaoV1407(e, opt) {
+      const q = String((opt && opt.pergunta) || e || '').trim();
+      if (!ehPerguntaInvestigacaoChat(q, opt)) {
+        return original.apply(this, arguments);
+      }
+      const eco = w.ECO;
+      if (!eco || eco.busy) return original.apply(this, arguments);
+
+      eco.busy = 1;
+      eco.err = '';
+      eco.rascunho = '';
+      eco.rota = { id: 'graham', tickers: [], motivo: 'Áurea Intelligence · Investigação Quantitativa' };
+      try { w.ecoPaint?.(); } catch {}
+
+      try {
+        const uni = await carregarUniversoReal();
+        const { atual } = garantirDossieAtivo(uni);
+        const limpo = q.replace(/^\/investigar\s*/i, '');
+        const { dossie, comando } = executarEtapaInvestigacao(atual, limpo, uni);
+        atualizarDossieNaLista(dossie);
+
+        const resposta = montarRespostaChatAurea(dossie, comando);
+        eco.l.push({
+          id: Date.now().toString(36),
+          q,
+          em: new Date().toISOString(),
+          r: resposta,
+          por: 'graham',
+          modo: w.DiarioAureaUI?.modoConselho?.() || 'objetivo',
+          motivo: 'Áurea Intelligence · Investigação Quantitativa (BR + EUA)',
+          tickers: dossie.encontradas.slice(0, 5).map((x) => x.ticker),
+          privado: false,
+          livros: false,
+        });
+        eco.l = eco.l.slice(-20);
+        try { w.ecoSalva?.(); } catch {}
+      } catch (err) {
+        eco.err = 'Falha na investigação quantitativa: ' + String(err?.message || err);
+      } finally {
+        eco.busy = 0;
+        eco.rota = null;
+        try { w.ecoPaint?.(); } catch {}
+      }
+    };
+    wrapped._inv1407Wrapped = true;
+    w.ecoPergunta = wrapped;
+  }
+
+  if (doc && doc.addEventListener) {
+    doc.addEventListener('DOMContentLoaded', () => {
+      conectarBridgeChatAurea();
+      setTimeout(conectarBridgeChatAurea, 600);
+    });
+    doc.addEventListener('diario:render', conectarBridgeChatAurea);
+    conectarBridgeChatAurea();
+  }
+
+  return Object.freeze({
+    versao: VERSAO,
+    STATUS_EVIDENCIA,
+    ESPECIALISTAS_CONSELHO,
+    normalizarUniversoQuant,
+    construirMatrizEvidencias,
+    interpretarComandoInvestigacao,
+    avaliarFiltroEmpresa,
+    aplicarFiltrosProgressivos,
+    gerarRelatorioComparativo,
+    gerarPerguntasContextuais,
+    criarDossie,
+    executarEtapaInvestigacao,
+    restaurarEtapaDossie,
+    removerFiltroPorId,
+    carregarDossies,
+    salvarDossies,
+    carregarUniversoReal,
+    solicitarDebateConselho,
+    abrirInvestigacao,
+    ehPerguntaInvestigacaoChat,
+    montarRespostaChatAurea,
+  });
+});
