@@ -353,6 +353,29 @@ async function enviarFotoTelegram(token, chatId, filename, caption, pngBase64) {
   return j.result?.message_id || null;
 }
 
+async function enviarAudioTelegram(token, chatId, filename, title, performer, caption, audioBase64) {
+  const bin = atob(audioBase64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const fd = new FormData();
+  fd.append('chat_id', String(chatId));
+  fd.append('audio', new Blob([bytes], { type: 'audio/wav' }), filename || 'radio-do-pregao.wav');
+  if (title) fd.append('title', String(title).slice(0, 120));
+  if (performer) fd.append('performer', String(performer).slice(0, 80));
+  if (caption) {
+    fd.append('caption', String(caption).slice(0, 1000));
+    fd.append('parse_mode', 'HTML');
+  }
+  const r = await fetch(`https://api.telegram.org/bot${token}/sendAudio`, {
+    method: 'POST',
+    body: fd,
+    signal: AbortSignal.timeout(30000)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.description || `Telegram Audio HTTP ${r.status}`);
+  return j.result?.message_id || null;
+}
+
 async function enviarPdfTelegram(token, chatId, filename, caption, pdfBase64) {
   const bin = atob(pdfBase64);
   const bytes = new Uint8Array(bin.length);
@@ -455,6 +478,18 @@ export async function telegramRotaV1263(req, env, E) {
         await env.NEWS_CACHE.put('diario:tg:cvm:tickers:v1', JSON.stringify(limpas), { expirationTtl: 90 * 86400 }).catch(() => {});
       }
       return E({ ok: true, count: limpas.length }, req, env, 200, 'no-store');
+    }
+
+    if (path === '/v1/telegram/audio') {
+      const audioBase64 = String(body?.audioBase64 || '');
+      if (!audioBase64 || audioBase64.length > 20_000_000) return E({ ok: false, erro: 'audio_invalido' }, req, env, 400, 'no-store');
+      const filename = String(body?.filename || 'radio-do-pregao.wav').replace(/[^a-zA-Z0-9._-]/g, '_');
+      const title = String(body?.title || 'Rádio do Pregão 2.0').slice(0, 120);
+      const performer = String(body?.performer || 'Diário de Trader · Âncora Bloomberg').slice(0, 80);
+      const caption = String(body?.caption || `<b>🎙️ ${escHtml(title)}</b>`).slice(0, 1000);
+      const msgId = await enviarAudioTelegram(token, chatId, filename, title, performer, caption, audioBase64);
+      if (kvKey && env.NEWS_CACHE) await env.NEWS_CACHE.put(kvKey, JSON.stringify({ em: new Date().toISOString(), tipo: 'audio', msgId }), { expirationTtl: KV_TTL }).catch(() => {});
+      return E({ ok: true, msgId, id }, req, env, 200, 'no-store');
     }
 
     if (path === '/v1/telegram/pdf') {
