@@ -122,7 +122,7 @@ async function scanner(m,rows){
     const ticker=clean(String(item.s||'').split(':').pop()),row=mapped.get(ticker);
     if(!row)continue;
     const patch=scannerFields(m,ticker,item);
-    if(Object.keys(patch).length<6)continue;
+    if(Object.keys(patch).length<3)continue; // v1409: não descartar bancos/seguradoras/Units com menos campos industriais
     if(update(row,patch,m,'TradingView · screener (GitHub)',now))updates++;
    }
   }catch(e){errors.push(String(e.message||e).slice(0,110));
@@ -147,6 +147,28 @@ function secEvidence(row,doc){
  if(!row.cik)patch.cik=doc.cik;
  return update(row,patch,'US','SEC EDGAR XBRL (GitHub)',null);
 }
+
+/* v1409: recuperação determinística de indicadores BR ausentes a partir da CVM DFP (sem sobrescrever dados válidos). */
+function enrichBRFromCvm(rows){
+ const cvm=readJson('dados-publicos/cvm-historico.json');
+ if(!cvm?.tickers||!cvm?.empresas)return {updates:0,reason:'CVM histórico ausente'};
+ let updates=0;
+ for(const row of rows){
+  const cnpj=cvm.tickers[row.ticker];const emp=cnpj&&cvm.empresas[cnpj];
+  if(!emp?.a)continue;
+  const anos=Object.keys(emp.a).map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
+  if(!anos.length)continue;
+  const ult=emp.a[String(anos[anos.length-1])]||{};
+  const patch={};
+  if(finite(row.roe)===null&&finite(ult.luc)!==null&&finite(ult.pl)>0)patch.roe=dec((ult.luc/ult.pl)*100,2);
+  if(finite(row.margem_liquida)===null&&finite(ult.luc)!==null&&finite(ult.rec)>0)patch.margem_liquida=dec((ult.luc/ult.rec)*100,2);
+  if(!row.setor&&emp.s)patch.setor=emp.s;
+  if(!row.empresa&&emp.n)patch.empresa=emp.n;
+  if(Object.keys(patch).length&&update(row,patch,'BR','CVM DFP · recuperação automática (v1409)',null))updates++;
+ }
+ return {updates,companies:Object.keys(cvm.tickers).length,asOf:cvm.gerado_em||null};
+}
+
 function enrichUS(rows){
  const sec=readJson('dados-publicos/sec-fundamentos.json');
  if(!sec?.tickers||!sec.gerado_em)return {updates:0,reason:'SEC público ausente'};
@@ -335,7 +357,7 @@ async function main(){
   metrics.scanner={BR:rb,US:ru};changedBR+=rb.updates;changedUS+=ru.updates;
  }
  if(['rotina','cvm','documentos','fundamentos'].includes(mode)){
-  const x=enrichBR(br.universe_rows);metrics.cvm=x;changedBR+=x.updates;
+  const x=enrichBR(br.universe_rows);metrics.cvm=x;changedBR+=x.updates;const h=enrichBRFromCvm(br.universe_rows);metrics.cvm_recuperacao=h;changedBR+=h.updates;
  }
  if(['rotina','mapear_sec','sec','sec_xbrl','fundamentos'].includes(mode)){
   const x=await mapCik(us.universe_rows);metrics.cik=x;changedUS+=x.updates;

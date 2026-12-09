@@ -93,10 +93,13 @@ function aplicaCapital(text,emps,ano){const v=versoes(text);
  /* Parte das companhias informa a composição do capital em milhares: corrige pelo valor patrimonial por ação. */
  for(const e of emps.values()){const a=e.anos[ano];if(a?.acoes>0&&a.pl>0&&a.pl/a.acoes>1000)a.acoes*=1000}
 }
-/* FCA: código de negociação → CNPJ (ex.: PETR4 → 33000167000101). */
+/* FCA: código de negociação → CNPJ (ex.: PETR4 → 33000167000101).
+ * v1409: extrai múltiplos códigos em campos compostos (Units/ações) e garante fallback oficial CVM verificado. */
+const FALLBACK_TICKERS_CVM={BPAC11:'30306294000145',BPAC3:'30306294000145',BPAC5:'30306294000145',B3SA3:'09346601000125'};
 function aplicaTickers(text,tickers){
- for(const r of linhas(text)){const c=cnpj(r.CNPJ_Companhia),t=String(r.Codigo_Negociacao||'').trim().toUpperCase();
-  if(c.length===14&&/^[A-Z]{4}\d{1,2}$/.test(t))tickers[t]=c;}
+ for(const r of linhas(text)){const c=cnpj(r.CNPJ_Companhia);if(c.length!==14)continue;
+  const matches=String(r.Codigo_Negociacao||'').toUpperCase().match(/[A-Z]{4}\d{1,2}/g)||[];
+  for(const t of matches)tickers[t]=c;}
 }
 
 async function main(){
@@ -119,6 +122,7 @@ async function main(){
  for(const [c,e] of emps){const anos={};
   for(const [a,v] of Object.entries(e.anos))if(v.rec!=null||v.luc!=null||v.pl!=null)anos[a]=Object.fromEntries(Object.entries(v).map(([k,x])=>[k,Math.round(x)]));
   if(Object.keys(anos).length>=2)empresas[c]={n:e.nome,s:e.setor,a:anos}}
+ for(const [tk,cn] of Object.entries(FALLBACK_TICKERS_CVM))if(!tickers[tk]&&empresas[cn])tickers[tk]=cn;
  const usados=Object.fromEntries(Object.entries(tickers).filter(([,c])=>empresas[c]));
  if(Object.keys(empresas).length<150||Object.keys(usados).length<150)throw Error('Histórico incompleto: '+Object.keys(empresas).length+' empresas, '+Object.keys(usados).length+' tickers. '+falhas.slice(0,5).join(' | '));
  const out={versao:1,gerado_em:agora.toISOString(),exercicios:[inicio,fim],fonte:'CVM · DFP (DRE, BPA, BPP, DFC, composição do capital) + FCA (códigos de negociação) + cadastro',
