@@ -139,16 +139,26 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
   }catch{ /* tenta a próxima reserva configurada */ }
 
  }
- // Ultimo recurso sem chave externa: Cloudflare Workers AI (franquia gratuita sujeita a limite).
+ // Cloudflare Workers AI (v1410): tenta modelos fortes (Llama 3.3 70B → Gemma 4 26B → Llama 3.1 8B) no binding env.AI.
  if(env.AI && typeof env.AI.run==='function' && Date.now()<prazoTotal-1500){
-  try{
-   const output=await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast',{
-    messages:[{role:'system',content:instruction},{role:'user',content:prompt}],
-    max_tokens:material?6500:estruturado?1200:950,temperature:0.3
-   });
-   const validado=aceitar(typeof output==='string'?output:output?.response,'Cloudflare Workers AI · Llama 3.1 8B');
-   if(validado)return validado;
-  }catch{ /* nenhum resultado inventado; o cliente pode mostrar seu resumo local identificado */ }
+  const cfModelos=[
+   ['@cf/meta/llama-3.3-70b-instruct-fp8-fast','Cloudflare Workers AI · Llama 3.3 70B'],
+   ['@cf/google/gemma-4-26b-a4b-it','Cloudflare Workers AI · Gemma 4 26B'],
+   ['@cf/meta/llama-3.1-8b-instruct-fp8-fast','Cloudflare Workers AI · Llama 3.1 8B']
+  ];
+  for(const [cfId,cfRotulo] of cfModelos){
+   if(Date.now()>=prazoTotal-1200)break;
+   try{
+    const output=await env.AI.run(cfId,{
+     messages:[{role:'system',content:instruction},{role:'user',content:prompt}],
+     max_tokens:material?6500:estruturado?1800:1400,temperature:0.3
+    });
+    const bruto=typeof output==='string'?output:(output?.response||output?.choices?.[0]?.message?.content||'');
+    const limpo=String(bruto||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();
+    const validado=aceitar(limpo,cfRotulo);
+    if(validado)return validado;
+   }catch{ /* tenta o próximo modelo Cloudflare Workers AI */ }
+  }
  }
  return {error,status:503};
 }
