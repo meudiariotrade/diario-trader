@@ -1184,6 +1184,179 @@
     state.radioBusy=false;
     state.radioCur=0;
   }
+  const COPOM_DECISOES=['2026-01-28','2026-03-18','2026-04-29','2026-06-17','2026-08-05','2026-09-16','2026-11-04','2026-12-09','2027-01-27','2027-03-17','2027-04-28','2027-06-16','2027-08-04','2027-09-22','2027-10-27','2027-12-08'];
+  function traduzirTituloAgenda(t,p){
+    let s=String(t||'').trim();
+    if(!s)return '';
+    if(/^Interest Rate(\s+Decision)?$/i.test(s))return p==='US'?'Decisão de juros (Fed)':p==='BR'?'Decisão do Copom (Taxa Selic)':'Decisão de taxa de juros';
+    const reps=[
+      [/\bFed\s+Interest\s+Rate\s+Decision\b/gi,'Decisão de juros (Fed)'],
+      [/\bInterest\s+Rate\s+Decision\b/gi,p==='US'?'Decisão de juros (Fed)':p==='BR'?'Decisão do Copom (Taxa Selic)':'Decisão de taxa de juros'],
+      [/\bFOMC\s+Press\s+Conference\b/gi,'Coletiva do FOMC (Fed)'],
+      [/\bFOMC\s+Minutes\b/gi,'Ata do FOMC (Fed)'],
+      [/\bExisting\s+Home\s+Sales\b/gi,'Vendas de imóveis usados'],
+      [/\bNew\s+Home\s+Sales\b/gi,'Vendas de imóveis novos'],
+      [/\bInitial\s+Jobless\s+Claims\b/gi,'Pedidos de auxílio-desemprego'],
+      [/\bNon[- ]?Farm\s+Payrolls?\b/gi,'Payroll (emprego EUA)'],
+      [/\bCore\s+CPI\b/gi,'Núcleo da inflação (CPI)'],
+      [/\bCore\s+PCE\b/gi,'Núcleo do PCE (inflação Fed)'],
+      [/\bRetail\s+Sales\b/gi,'Vendas no varejo'],
+      [/\bUnemployment\s+Rate\b/gi,'Taxa de desemprego'],
+      [/\bConsumer\s+Confidence\b/gi,'Confiança do consumidor'],
+      [/\bGDP\b/gi,'PIB']
+    ];
+    for(const [rx,rep] of reps)s=s.replace(rx,rep);
+    return s;
+  }
+  function selecionarAgendaRadio(ed,context,nowMs){
+    const agora=Number.isFinite(nowMs)?nowMs:Date.now();
+    const hojeIso=new Date(agora).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+    const agAlvo=(ed==='fechamento'||ed==='fimdesemana')&&context?.b3?.nextDate?context.b3.nextDate:hojeIso;
+    const critRx=/copom|selic|fomc|fed\b|interest rate|decis[aã]o de juros|juros|ipca|\bcpi\b|\bpce\b|payroll|\bpib\b|\bgdp\b/i;
+    const peso=e=>{
+      const s=String(e?.t||'');
+      if(/copom|selic|fomc|interest rate|decis[aã]o de juros/i.test(s))return 3;
+      if(/ipca|\bcpi\b|\bpce\b|payroll|\bpib\b|\bgdp\b/i.test(s))return 2;
+      return 1;
+    };
+    const lista=(state.agenda?.eventos||[]).filter(e=>e&&/^(BR|US)$/.test(e.p)&&e.em&&(Number(e.imp)>=1||critRx.test(String(e.t||'')))).map(e=>({...e,t:traduzirTituloAgenda(e.t,e.p)}));
+    const diasChecar=[hojeIso,agAlvo].filter((v,i,a)=>v&&a.indexOf(v)===i);
+    for(const dia of diasChecar){
+      if(COPOM_DECISOES.includes(dia)){
+        const temCopom=lista.some(e=>e.p==='BR'&&new Date(e.em).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})===dia&&/copom|selic/i.test(String(e.t||'')));
+        if(!temCopom)lista.push({id:'copom-'+dia,p:'BR',t:'Decisão do Copom (Taxa Selic)',em:dia+'T18:30:00-03:00',imp:3});
+      }
+    }
+    const enriquecidos=lista.map(e=>{
+      const ts=Date.parse(e.em);
+      if(!Number.isFinite(ts))return null;
+      const diaIso=new Date(ts).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+      const hora=new Date(ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
+      const diaBr=diaIso.slice(8,10)+'/'+diaIso.slice(5,7);
+      return {...e,ts,diaIso,hora,diaBr,peso:peso(e)};
+    }).filter(e=>e&&e.diaIso>=agAlvo);
+    const ordenar=(arr,lim)=>arr.slice().sort((a,b)=>(b.peso-a.peso)||(a.ts-b.ts)).slice(0,lim).sort((a,b)=>a.ts-b.ts);
+    const proxHoje=ordenar(enriquecidos.filter(e=>e.diaIso===hojeIso&&e.ts>agora),5);
+    const divHoje=ordenar(enriquecidos.filter(e=>e.diaIso===hojeIso&&e.ts<=agora),4);
+    const proxDias=ordenar(enriquecidos.filter(e=>e.diaIso>hojeIso&&e.diaIso>=agAlvo),4);
+    const fmtRadio=(e,comDia)=>{
+      const extra=(e.atual!=null&&e.atual!==''?' · atual '+e.atual:'')+(e.proj!=null&&e.proj!==''?' (proj. '+e.proj+')':'');
+      return (comDia?e.diaBr+' ':'')+e.hora+' ['+e.p+'] '+String(e.t||'').slice(0,55)+extra;
+    };
+    const proximos=agAlvo>hojeIso
+      ?proxDias.map(e=>fmtRadio(e,true))
+      :[...proxHoje.map(e=>fmtRadio(e,false)),...(proxHoje.length<3?proxDias.slice(0,3-proxHoje.length).map(e=>fmtRadio(e,true)):[])];
+    const divulgados=divHoje.map(e=>fmtRadio(e,false));
+    const schwartz=[];
+    if(agAlvo>hojeIso){
+      for(const e of proxDias.slice(0,4))schwartz.push(fmtRadio(e,true));
+    }else{
+      for(const e of proxHoje.slice(0,4))schwartz.push(fmtRadio(e,false));
+      for(const e of divHoje){if(schwartz.length<4)schwartz.push('✓ '+fmtRadio(e,false));}
+      for(const e of proxDias){if(schwartz.length<4)schwartz.push(fmtRadio(e,true));}
+    }
+    return {proximos,divulgados,schwartz};
+  }
+  function normalizarSchwartzItemRadio(reg){
+    if(!reg||typeof reg!=='object')return null;
+    if(reg.schwartz20&&typeof reg.schwartz20==='object')return reg.schwartz20;
+    const em=Date.parse(reg.em||'');
+    const hora=Number.isFinite(em)?new Date(em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}):'';
+    const reacaoTxt=Array.isArray(reg.reacao)&&reg.reacao.length
+      ?reg.reacao.map(x=>x.n+' '+(x.v>0?'+':'')+String(x.v).replace('.',',')+(x.pb?' pb':'%')).join('; ')
+      :'Ainda sem cotações pós-divulgação suficientes.';
+    return {
+      versao:1,
+      id:String(reg.id||''),
+      chave_idempotencia:String(reg.id||'')+':'+String(reg.atual??''),
+      indicador:traduzirTituloAgenda(reg.t||reg.orig||'',reg.p),
+      pais:reg.p||'',
+      codigo_pais:reg.p||'',
+      em:reg.em||'',
+      hora_brasilia:hora,
+      fato:(traduzirTituloAgenda(reg.t||reg.orig||'',reg.p))+' veio em '+String(reg.atual??'—')+(reg.escala||reg.un||'')+'; anterior em '+String(reg.ant??'—')+(reg.escala||reg.un||''),
+      expectativa:reg.proj!=null?'Consenso esperado de '+String(reg.proj)+(reg.escala||reg.un||''):'Sem consenso publicado.',
+      surpresa:reg.est?.surpresa!=null?(reg.est.surpresa>0?'+':'')+String(reg.est.surpresa).replace('.',',')+(reg.un==='%'?' p.p.':(reg.escala||'')):'Sem consenso publicado.',
+      amostra_n:reg.est?.n??0,
+      amostra_pequena:(reg.est?.n??0)<10,
+      historico:reg.hist?.ativos?.length?'Amostra de '+reg.hist.n+' divulgações anteriores no mesmo sentido.':'Amostra histórica limitada.',
+      reacao_atual:reacaoTxt,
+      classificacao:{codigo:Array.isArray(reg.reacao)&&reg.reacao.length>=2?'CONFLITO MACRO':'REAÇÃO INCOMPLETA',justificativa:'Classificação inferida a partir dos dados armazenados.'},
+      interpretacao:reg.leitura?.interpretacao||reg.leitura?.texto||'Sem interpretação adicional registrada.',
+      conclusao:reg.leitura?.conclusao||'Aguardando confirmação adicional dos mercados.',
+      confirma:reg.leitura?.confirma||'',
+      invalida:reg.leitura?.invalida||'',
+      risco:reg.leitura?.risco||'',
+      plantao_elegivel:Boolean(reg.grande||(reg.est?.z!=null&&Math.abs(reg.est.z)>=1.5))
+    };
+  }
+  function obterAnalisesSchwartzRadio(progKey,nowMs){
+    const agora=Number.isFinite(nowMs)?nowMs:Date.now();
+    const hojeIso=new Date(agora).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+    const itens=Array.isArray(state.dadosSaiu?.itens)?state.dadosSaiu.itens:[];
+    const vistos=new Set();
+    const doDia=[];
+    for(const reg of itens){
+      const sw=normalizarSchwartzItemRadio(reg);
+      if(!sw||!sw.indicador)continue;
+      const chave=sw.chave_idempotencia||(sw.id+':'+sw.em);
+      if(vistos.has(chave))continue;
+      const ts=Date.parse(sw.em||reg.em||'');
+      if(!Number.isFinite(ts))continue;
+      const dia=new Date(ts).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+      if(dia!==hojeIso&&!(progKey==='abertura'&&agora-ts<=18*3600e3))continue;
+      vistos.add(chave);
+      doDia.push({...sw,_ts:ts});
+    }
+    doDia.sort((a,b)=>(Number(b.plantao_elegivel)-Number(a.plantao_elegivel))||(b._ts-a._ts));
+    const lim=progKey==='fechamento'?4:progKey==='plantao'?2:3;
+    const lista=doDia.slice(0,lim).map(({_ts,...rest})=>rest);
+    const plantaoElegivel=doDia.find(x=>x.plantao_elegivel)||null;
+    return {lista,plantaoElegivel};
+  }
+  function radioHistoricoAtualizarStatus(statusAudio){
+    try{
+      const arr=radioHistoricoLer();
+      if(arr.length){arr[0].statusAudio=statusAudio;localStorage.setItem(RADIO_HIST_KEY,JSON.stringify(arr.slice(0,12)));}
+    }catch(_){}
+  }
+  async function enviarRadioTelegram(){
+    if(!state.radioAudioBlob||state.radioTgStatus==='enviando')return;
+    state.radioTgStatus='enviando';
+    repaint();
+    try{
+      const audioBase64=await new Promise((resolve,reject)=>{
+        const fr=new FileReader();
+        fr.onload=()=>resolve(String(fr.result||'').split(',')[1]||'');
+        fr.onerror=()=>reject(new Error('Falha ao ler áudio'));
+        fr.readAsDataURL(state.radioAudioBlob);
+      });
+      if(!audioBase64)throw new Error('Áudio vazio');
+      const progKey=state.radioPrograma||'boletim';
+      const progNome=(RADIO_PROGRAMAS[progKey]||RADIO_PROGRAMAS.boletim).nome;
+      const horaSP=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
+      const hojeIso=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+      const res=await w.fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/telegram/audio',{
+        method:'POST',mode:'cors',credentials:'omit',cache:'no-store',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          forcar:true,
+          filename:'radio-do-pregao-'+progKey+'-'+hojeIso+'.wav',
+          title:progNome+' · '+horaSP,
+          performer:'Rádio do Pregão 2.0 · Diário de Trader',
+          caption:'<b>🎙️ '+progNome+' · '+horaSP+'</b>'+(state.radioManchete?'\n'+String(state.radioManchete).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'):''),
+          audioBase64
+        }),
+        signal:AbortSignal.timeout(45000)
+      });
+      const j=await res.json().catch(()=>({}));
+      if(!res.ok||!j.ok)throw new Error(j.erro||j.motivo||'Falha no envio');
+      state.radioTgStatus='ok';
+    }catch(_){
+      state.radioTgStatus='erro';
+    }
+    repaint();
+  }
   function normalizarTextoRadio(texto){
     let t=String(texto||'');
     const mapas=[
@@ -1226,7 +1399,10 @@
     t=t.replace(/\b(\d{1,2}):(\d{2})\b/g,(_,h,m)=>Number(h)+' horas e '+Number(m)+' minutos');
     return t.replace(/[|·•🎯🔔🧭🔗✦🎙️⏹📻🔴🗣️⏸▶🔁🕒⏳]/g,', ').replace(/\*+/g,'').replace(/\s{2,}/g,' ').replace(/\s+([.,;!?])/g,'$1').trim();
   }
-  function montarRoteiroLocalRadio(ed,p,m,c,futUS,agEvs,topNews,alsTxt,gatTxt,pil,horaSP,formato,progKey){
+  function montarRoteiroLocalRadio(ed,p,m,c,futUS,agObj,topNews,alsTxt,gatTxt,pil,horaSP,formato,progKey,swLista){
+    const swArr=Array.isArray(swLista)?swLista:[];
+    const agProx=Array.isArray(agObj)?agObj:(agObj?.proximos||[]);
+    const agDiv=Array.isArray(agObj)?[]:(agObj?.divulgados||[]);
     const ab=p.abertos||(typeof mercadosAbertosAgora==='function'?mercadosAbertosAgora(c,futUS):{b3Aberto:true,usAberto:true,futurosAberto:true});
     const progNome=(RADIO_PROGRAMAS[progKey]||RADIO_PROGRAMAS.abertura).nome;
     const fmtItem=x=>{
@@ -1237,11 +1413,16 @@
     };
     const partes=['No ar, '+progNome+' na Rádio do Pregão. Agora são '+normalizarTextoRadio(horaSP)+' em Brasília.'];
     if(progKey==='plantao'){
+      if(swArr.length){
+        const sw=swArr[0];
+        partes.push('Plantão econômico Schwartz: às '+normalizarTextoRadio(sw.hora_brasilia||'hoje')+', '+normalizarTextoRadio(sw.fato)+' '+normalizarTextoRadio(sw.expectativa)+' Surpresa: '+normalizarTextoRadio(sw.surpresa)+'. Reação dos mercados: '+normalizarTextoRadio(sw.reacao_atual)+'. Classificação: '+normalizarTextoRadio(sw.classificacao?.codigo||'Reação incompleta')+'. '+normalizarTextoRadio(sw.interpretacao)+' '+normalizarTextoRadio(sw.conclusao));
+      }
       if(topNews)partes.push('Plantão de notícias: '+normalizarTextoRadio(topNews)+'.');
       if(gatTxt)partes.push(normalizarTextoRadio(gatTxt));
       if(alsTxt)partes.push(normalizarTextoRadio(alsTxt));
       if(p.divergencia)partes.push(normalizarTextoRadio(p.divergencia)+'.');
-      if(agEvs.length)partes.push('Na agenda crítica: '+agEvs.map(normalizarTextoRadio).join('; ')+'.');
+      if(agDiv.length)partes.push('Já divulgado mais cedo na agenda: '+agDiv.map(normalizarTextoRadio).join('; ')+'.');
+      if(agProx.length)partes.push('Nos próximos horários críticos da agenda: '+agProx.map(normalizarTextoRadio).join('; ')+'.');
       if(m.nome&&!/insuficiente|Sem leitura/i.test(m.nome))partes.push('No momento, a leitura consolidada dos mercados abertos aponta '+normalizarTextoRadio(m.nome)+'.');
       partes.push('Este foi o Plantão da Rádio do Pregão.');
       return normalizarTextoRadio(partes.join(' '));
@@ -1275,7 +1456,12 @@
     if(p.divergencia)partes.push(normalizarTextoRadio(p.divergencia)+'.');
     if(gatTxt)partes.push(normalizarTextoRadio(gatTxt));
     if(alsTxt)partes.push(normalizarTextoRadio(alsTxt));
-    if(agEvs.length)partes.push('Na agenda econômica, atenção para '+agEvs.map(normalizarTextoRadio).join('; ')+'.');
+    if(swArr.length){
+      const swTxt=swArr.slice(0,2).map(sw=>'No radar econômico do Schwartz, '+normalizarTextoRadio(sw.fato)+' '+normalizarTextoRadio(sw.expectativa)+' Surpresa: '+normalizarTextoRadio(sw.surpresa)+'. Classificação da reação: '+normalizarTextoRadio(sw.classificacao?.codigo||'Reação incompleta')+'. '+normalizarTextoRadio(sw.conclusao)).join(' ');
+      partes.push(swTxt);
+    }
+    if(agDiv.length&&!swArr.length)partes.push('Mais cedo, já foram divulgados na agenda econômica: '+agDiv.map(normalizarTextoRadio).join('; ')+'.');
+    if(agProx.length)partes.push('Nos próximos horários da agenda, atenção redobrada para '+agProx.map(normalizarTextoRadio).join('; ')+'.');
     if(topNews)partes.push('Nos destaques de notícias: '+normalizarTextoRadio(topNews)+'.');
     if(formato==='programa'&&pil?.[1])partes.push('Para fechar, a pílula do dia, '+normalizarTextoRadio(pil[0])+': '+normalizarTextoRadio(pil[1]));
     partes.push('Você ouviu a Rádio do Pregão do Diário de Trader. Gestão de risco sempre e bons negócios.');
@@ -1307,7 +1493,10 @@
         a.onended=a.onerror=()=>{if(state.radioToken===myTok){pararRadio();repaint();}};
         state.radioAudio=a;
         state.radioAudioUrl=u;
+        state.radioAudioBlob=finalBlob;
+        state.radioTgStatus='';
         state.radioFonte='neural';
+        radioHistoricoAtualizarStatus('ok');
         state.radioBusy=false;
         state.falando=true;
         state.pausado=false;
@@ -1329,6 +1518,7 @@
         u.lang='pt-BR';u.rate=state.falaVel||1;
         u.onend=u.onerror=()=>{if(state.radioToken===myTok){state.falando=false;state.pausado=false;repaint();}};
         state.radioFonte='local';
+        radioHistoricoAtualizarStatus('local');
         state.falando=true;
         state.pausado=false;
         state.radioDur=0;state.radioCur=0;
@@ -1337,6 +1527,7 @@
         return;
       }catch(_){}
     }
+    radioHistoricoAtualizarStatus('falha_audio');
     state.falando=false;
     state.pausado=false;
     repaint();
@@ -1350,6 +1541,8 @@
     const ctrl=new AbortController();
     state.radioCtrl=ctrl;
     state.radioBusy=true;
+    state.radioAudioBlob=null;
+    state.radioTgStatus='';
     state.radioRoteiro=item.roteiro;
     state.radioManchete=item.manchete||'';
     if(item.programa&&RADIO_PROGRAMAS[item.programa])state.radioPrograma=item.programa;
@@ -1369,6 +1562,8 @@
     const ctrl=new AbortController();
     state.radioCtrl=ctrl;
     state.radioBusy=true;
+    state.radioAudioBlob=null;
+    state.radioTgStatus='';
     state.radioManchete='';
     state.radioCur=0;state.radioDur=0;
     let audioEl=null;
@@ -1386,10 +1581,13 @@
     const c=w.DiarioSessoes?.context(),futUS=futurosEuaStatus(),p=pulsoDoisMercados(),m=mercadoPlan(),pil=pilulaDia();
     const horaSP=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
     const horaNY=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/New_York'});
-    const hojeIso=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
-    const agAlvo=(ed==='fechamento'||ed==='fimdesemana')&&c?.b3?.nextDate?c.b3.nextDate:hojeIso;
-    const agEvs=(state.agenda?.eventos||[]).filter(e=>e&&e.imp>=1&&/^(BR|US)$/.test(e.p)&&e.em&&new Date(e.em).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})>=agAlvo)
-      .slice(0,formato==='programa'?4:3).map(e=>new Date(e.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'})+' ['+e.p+'] '+String(e.t||'').slice(0,55));
+    if(!state.dadosSaiu&&typeof request==='function'){
+      try{const ds=await request('/v1/dados-saiu',AbortSignal.any([ctrl.signal,AbortSignal.timeout(5000)]));if(ds&&Array.isArray(ds.itens))state.dadosSaiu=ds;}catch(_){}
+      if(myTok!==state.radioToken)return;
+    }
+    const swSel=obterAnalisesSchwartzRadio(progKey);
+    const agSel=selecionarAgendaRadio(ed,c);
+    const agEvs=agSel.proximos;
     let alsTxt='',alsArr=[];
     try{const als=typeof w.DiarioAlertasDisparados==='function'?w.DiarioAlertasDisparados():[];if(als.length){alsArr=als.slice(0,2).map(a=>a.tk+' '+a.msg);alsTxt='Alertas disparados: '+alsArr.join('. ')+'. ';}}catch(_){}
     let gatTxt='',gatArr=[];
@@ -1405,7 +1603,7 @@
       }
       if(gatArr.length)gatTxt='Gatilhos nas suas teses: '+gatArr.slice(0,2).join(', ')+'. ';
     }catch(_){}
-    const topNewsArr=timeline().filter(e=>e.prioridade==='alta').slice(0,3).map(e=>tit(e));
+    const topNewsArr=timeline().filter(e=>e.prioridade==='alta').slice(0,5).map(e=>tit(e));
     const topNews=topNewsArr.join('. ');
 
     let roteiro='';
@@ -1416,7 +1614,8 @@
 
     if(jwt.length>=40){
       try{
-        const mapArr=arr=>arr.map(x=>({n:x.n,var:(x.d1>=0?'+':'')+Number(x.d1).toFixed(2).replace('.',',')+'%'}));
+        const fmtPx=x=>{const v=Number(x?.px);if(!(v>0))return '';if(x.n==='USD/BRL')return 'R$ '+v.toFixed(2).replace('.',',');if(/^(IBOV|S&P|Nasdaq|Dow|BTC)/i.test(x.n))return Math.round(v).toLocaleString('pt-BR');return v.toFixed(2).replace('.',',');};
+        const mapArr=arr=>arr.map(x=>({n:x.n,px:fmtPx(x),var:(x.d1>=0?'+':'')+Number(x.d1).toFixed(2).replace('.',',')+'%'}));
         const payload={
           edicao:ed,programa:progKey,formato,estilo:'bloomberg',horaSP,horaNY,
           sessao:{b3:c?.b3?.state||'—',us:c?.us?.state||'—',futuros:futUS.label},
@@ -1424,7 +1623,9 @@
           divergencia:p.divergencia||'',
           br:mapArr(p.br),us:mapArr(p.us),futuros:mapArr(p.futuros||[]),cripto:mapArr(p.cripto),
           interpretacao:m.nome||'',
-          agenda:agEvs,noticias:topNewsArr,gatilhos:gatArr.slice(0,2),alertas:alsArr,
+          analisesSchwartz:swSel.lista,
+          agenda:agSel.proximos,agendaProximos:agSel.proximos,agendaDivulgados:agSel.divulgados,
+          noticias:topNewsArr,gatilhos:gatArr.slice(0,3),alertas:alsArr,
           pilula:pil?.[0]?pil[0]+': '+pil[1]:''
         };
         const r=await w.fetch('https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/aurea-radio',{
@@ -1441,11 +1642,19 @@
       }catch(_){}
     }
     if(myTok!==state.radioToken)return;
-    if(!roteiro)roteiro=montarRoteiroLocalRadio(ed,p,m,c,futUS,agEvs,topNews,alsTxt,gatTxt,pil,horaSP,formato,progKey);
+    if(!roteiro)roteiro=montarRoteiroLocalRadio(ed,p,m,c,futUS,agSel,topNews,alsTxt,gatTxt,pil,horaSP,formato,progKey,swSel.lista);
     const voz=radioVozAtual();
     state.radioRoteiro=roteiro;
     state.radioManchete=manchete;
-    radioHistoricoSalvar({hora:horaSP,programa:progKey,programaNome:progMeta.nome,formato,voz,manchete,roteiro,em:new Date().toISOString()});
+    radioHistoricoSalvar({
+      id:progKey+':'+(swSel.lista.map(x=>x.chave_idempotencia).filter(Boolean).join('|')||Date.now()),
+      indicadorIds:swSel.lista.map(x=>x.id).filter(Boolean),
+      hora:horaSP,programa:progKey,programaNome:progMeta.nome,formato,voz,manchete,roteiro,
+      usaSchwartz:swSel.lista.length>0,
+      schwartzResumo:swSel.lista.map(x=>({id:x.id,indicador:x.indicador,hora:x.hora_brasilia,classificacao:x.classificacao?.codigo||''})),
+      statusAudio:'gerando',
+      em:new Date().toISOString()
+    });
     await reproduzirTextoRadio(roteiro,voz,myTok,ctrl,audioEl);
   }
   function briefing() {
@@ -1470,10 +1679,8 @@
     const stNome=x=>({regular:'Aberto',pre:'Pré-mercado',post:'Pós-mercado',fechado:'Fechado',leilao:'Leilão'}[x]||'—');
     const b3St=stNome(context?.b3?.state),usSt=stNome(context?.us?.state);
     const pulso=pulsoDoisMercados();
-    const hojeIso=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
-    const agAlvo=(ed==='fechamento'||ed==='fimdesemana')&&context?.b3?.nextDate?context.b3.nextDate:hojeIso;
-    const agEvs=(state.agenda?.eventos||[]).filter(e=>e&&e.imp>=1&&/^(BR|US)$/.test(e.p)&&e.em&&new Date(e.em).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})>=agAlvo)
-      .slice(0,4).map(e=>new Date(e.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'})+' ['+e.p+'] '+String(e.t||'').slice(0,50));
+    const agSelBrief=selecionarAgendaRadio(ed,context);
+    const agEvs=agSelBrief.schwartz;
     const keys=edAuto==='fimdesemana'?['fimdesemana','manha','meiodia','fechamento']:['manha','meiodia','fechamento'];
     const pills='<div class="aurea-ed-bar" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px" role="tablist" aria-label="Edições da Áurea">'+
       keys.map(k=>'<button type="button" role="tab" aria-selected="'+(ed===k)+'" data-aurea-edicao="'+k+'" style="padding:4px 10px;border-radius:999px;font-size:11.5px;cursor:pointer;border:1px solid '+(ed===k?'rgba(201,166,107,.75)':'rgba(255,255,255,.14)')+';background:'+(ed===k?'rgba(201,166,107,.16)':'transparent')+';color:inherit;font-weight:'+(ed===k?'700':'500')+'">'+META[k].rot+(k===edAuto?' · agora':'')+'</button>').join('')+
@@ -1516,6 +1723,7 @@
         const fmtSel=radioFormatoAtual(),fmtNome=fmtSel==='programa'?'Programa':'Boletim';
         const progKey=radioProgramaAtual(ed),progMeta=RADIO_PROGRAMAS[progKey]||RADIO_PROGRAMAS.abertura;
         const hist=radioHistoricoLer();
+        const swHoje=obterAnalisesSchwartzRadio(progKey);
         const aoVivo=state.falando&&!state.pausado;
         const badgeCor=aoVivo?'#EF4444':state.pausado?'#C9A66B':'var(--gold,#C9A66B)';
         const badgeTxt=state.radioBusy?'⏳ SINTONIZANDO':aoVivo?'🔴 AO VIVO':state.pausado?'⏸ PAUSADO':'📻 ESTÚDIO';
@@ -1526,7 +1734,7 @@
         const histHtml=state.radioHistAberto?('<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(201,166,107,.2)">'+
           (hist.length?hist.slice(0,6).map((h,idx)=>
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid rgba(128,128,128,.12)">'+
-              '<div style="min-width:0;flex:1"><div class="sm" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+escape(h.programaNome||'Rádio')+' · '+escape(h.hora||'')+'</div>'+
+              '<div style="min-width:0;flex:1"><div class="sm" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+escape(h.programaNome||'Rádio')+' · '+escape(h.hora||'')+(h.usaSchwartz?' · <span style="color:#C9A66B">🧠 Schwartz</span>':'')+'</div>'+
               '<div class="mut sm" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+escape(h.manchete||'')+'</div></div>'+
               '<button type="button" class="btn s" data-aurea-replay="'+idx+'" style="padding:3px 8px;font-size:11px;flex-shrink:0">▶ Ouvir</button>'+
             '</div>'
@@ -1535,7 +1743,7 @@
         const playerCard='<div data-radio-player="1" style="margin:10px 0;padding:11px 12px;border-radius:12px;border:1px solid '+(aoVivo?'rgba(239,68,68,.45)':'rgba(201,166,107,.38)')+';background:'+(aoVivo?'rgba(239,68,68,.06)':'rgba(201,166,107,.06)')+'">'+
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">'+
             '<span style="font-size:11px;font-weight:800;letter-spacing:.05em;color:'+badgeCor+'">'+badgeTxt+' · RÁDIO DO PREGÃO 2.0</span>'+
-            '<span class="mut sm" style="font-size:11.5px">🎙️ '+escape(vozMeta.label)+'</span>'+
+            '<span class="mut sm" style="font-size:11.5px">'+(swHoje.lista.length?'<span style="color:#C9A66B;font-weight:700;margin-right:6px">'+(swHoje.plantaoElegivel?'⚡ Plantão Schwartz':'🧠 Schwartz ('+swHoje.lista.length+')')+'</span>':'')+'🎙️ '+escape(vozMeta.label)+'</span>'+
           '</div>'+
           '<div style="font-size:13.5px;font-weight:700;margin-bottom:2px">'+escape(progMeta.nome)+'</div>'+
           '<div class="mut sm" style="font-size:12px;margin-bottom:8px">'+escape(state.radioManchete||progMeta.desc)+'</div>'+
@@ -1552,6 +1760,7 @@
             '<button type="button" class="btn s" data-aurea-vel="1" title="Velocidade da Rádio">'+vel+'x</button>'+
             '<button type="button" class="btn s" data-aurea-voz="1" title="Trocar apresentador">🗣️ '+escape(vozMeta.curto)+'</button>'+
             (state.radioRoteiro?'<button type="button" class="btn s" data-aurea-roteiro="1">'+(state.radioVerRoteiro?'Ocultar roteiro':'Roteiro')+'</button>':'')+
+            (state.radioAudioBlob?'<button type="button" class="btn s" data-aurea-tg="1"'+(state.radioTgStatus==='enviando'?' disabled':'')+' title="Enviar este áudio para o Telegram" style="'+(state.radioTgStatus==='ok'?'border-color:#10B981;color:#10B981':'')+'">'+(state.radioTgStatus==='enviando'?'⏳ Enviando…':state.radioTgStatus==='ok'?'✓ No Telegram':state.radioTgStatus==='erro'?'⚠️ Tentar Telegram':'✈️ Telegram')+'</button>':'')+
             '<button type="button" class="btn s" data-aurea-hist="1">🕒 Histórico'+(hist.length?' ('+hist.length+')':'')+'</button>'+
           '</div>'+
           (state.radioVerRoteiro&&state.radioRoteiro?'<p class="mut sm" style="margin:8px 0 0;padding-top:8px;border-top:1px solid rgba(201,166,107,.2);line-height:1.58">'+escape(state.radioRoteiro)+'</p>':'')+
@@ -1678,6 +1887,9 @@
     if(state.route==='home'&&!state.agendaBusy&&now-state.agendaAt>1800000){
       state.agendaBusy=true;state.agendaAt=now;request('/v1/agenda?semana=0',signal).then(data=>{if(!signal.aborted&&data&&Array.isArray(data.eventos)){state.agenda=data;repaint();}}).catch(()=>{}).finally(()=>state.agendaBusy=false);
     }
+    if(state.route==='home'&&!state.dadosSaiuBusy&&now-(state.dadosSaiuAt||0)>120000){
+      state.dadosSaiuBusy=true;state.dadosSaiuAt=now;request('/v1/dados-saiu',signal).then(data=>{if(!signal.aborted&&data&&Array.isArray(data.itens)){state.dadosSaiu=data;repaint();}}).catch(()=>{}).finally(()=>state.dadosSaiuBusy=false);
+    }
     if(state.route==='home'&&!state.analogiaBusy&&now-state.analogiaAt>900000){
       state.analogiaBusy=true;state.analogiaAt=now;request('/v1/analogia',signal).then(data=>{if(!signal.aborted&&data&&data.hoje){state.analogia=data;repaint();}}).catch(()=>{}).finally(()=>state.analogiaBusy=false);
     }
@@ -1782,6 +1994,11 @@
     if(replayBtn){
       const idx=Number(replayBtn.dataset.aureaReplay||0);
       reproduzirDoHistoricoRadio(idx);
+      return;
+    }
+    const tgRadioBtn=event.target.closest('[data-aurea-tg]');
+    if(tgRadioBtn){
+      enviarRadioTelegram();
       return;
     }
     const seekEl=event.target.closest('[data-aurea-seek]');
