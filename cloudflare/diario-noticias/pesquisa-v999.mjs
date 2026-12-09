@@ -52,11 +52,19 @@ export async function pesquisaCloudflare(req,env,macroResponder,fetcher=fetch){
  };
  // Restrict legacy diagnostic endpoints: only actual user session can enter this route.
  const get=k=>k==='PESQUISA_CLOUDFLARE'?'1':k==='CRON_SECRET'?undefined:env[k];
+ globalThis.__CF_AI_V1410=env.AI&&typeof env.AI.run==='function'?env.AI:null;
+ const CF_MODELOS_V1410=['@cf/meta/llama-3.3-70b-instruct-fp8-fast','@cf/google/gemma-4-26b-a4b-it','@cf/meta/llama-3.1-8b-instruct-fp8-fast'];
  const reservaIA=env.AI&&typeof env.AI.run==='function'?async(system,prompt,json)=>{
-  let timer;try{
-   const result=await Promise.race([env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast',{messages:[{role:'system',content:system+(json?' Responda apenas JSON válido.':'')},{role:'user',content:prompt}],max_tokens:1400,temperature:0.15}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tempo de reserva esgotado')),10000)})]);
-   return typeof result==='string'?result:typeof result?.response==='string'?result.response:'';
-  }finally{clearTimeout(timer)}
+  let ultimoErro=null;
+  for(const modelo of CF_MODELOS_V1410){
+   let timer;try{
+    const result=await Promise.race([env.AI.run(modelo,{messages:[{role:'system',content:system+(json?' Responda apenas JSON válido.':'')},{role:'user',content:prompt}],max_tokens:1800,temperature:0.15}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tempo de reserva esgotado')),12000)})]);
+    const texto=String(typeof result==='string'?result:(result?.response||result?.choices?.[0]?.message?.content||'')).replace(/<think>[\s\S]*?<\/think>/g,'').trim();
+    if(texto)return texto;
+   }catch(e){ultimoErro=e}finally{clearTimeout(timer)}
+  }
+  if(ultimoErro)throw ultimoErro;
+  return '';
  }:undefined;
  const r=await criarPesquisaHandler(get,adapt,true,reservaIA).handler(req);
  const h=new Headers(r.headers);for(const [k,v] of Object.entries(headers))h.set(k,v);

@@ -123,6 +123,8 @@ export async function funcaoV1042(request, env, ctx) {
   envAtual = env || {};
   lerAtual = ler;
   radarBinding = env?.RADAR && typeof env.RADAR.fetch === 'function' ? env.RADAR : null;
+  // v1410: expõe o binding Workers AI (env.AI) para o roteador compartilhado (ai-router.ts).
+  globalThis.__CF_AI_V1410 = env?.AI && typeof env.AI.run === 'function' ? env.AI : null;
   // aulas e resumo continuam o processamento em segundo plano (EdgeRuntime.waitUntil no Supabase).
   globalThis.EdgeRuntime = { waitUntil: (p) => { try { ctx?.waitUntil?.(Promise.resolve(p).catch(() => {})); } catch (_) { /* sem ctx em teste */ } } };
   try {
