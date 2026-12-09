@@ -1,6 +1,6 @@
 {
   "versao": "v1387",
-  "gerado_em": "2026-12-08T11:02:52.095Z",
+  "gerado_em": "2026-12-09T03:52:48.730Z",
   "fonte": "Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE, Yahoo Finance (correlações diárias) e Ministério da Fazenda (07/12/2026)",
   "termometro_fiscal": {
     "score": 74,
@@ -107,7 +107,7 @@
         ],
         "formula": "clamp(0, 100, (juro_real_expost − 3,0) × 12,5)",
         "calculo": "(8,72 − 3,00) × 12,5 = 71,50 → 72",
-        "data_referencia": "08/12/2026 / IPCA 01/10/2026",
+        "data_referencia": "09/12/2026 / IPCA 01/10/2026",
         "fonte": "BCB SGS + Fisher"
       },
       {
@@ -147,8 +147,8 @@
     "nota": "Execução parcial (10/12m) acima da taxa anual de +2,5%; exercício em curso não configura descumprimento anual."
   },
   "impacto_mercado": {
-    "dolar_ptax": 5.67,
-    "dolar_data": "07/12/2026",
+    "dolar_ptax": 5.77,
+    "dolar_data": "08/12/2026",
     "selic_meta": 13.75,
     "juro_real_expost": 8.72,
     "juros_nominais_12m_pib": 9.03,
@@ -196,20 +196,20 @@
       "pares_observados": [
         {
           "par": "Dólar (USDBRL) × Ibovespa (^BVSP)",
-          "d30": 0,
+          "d30": -0.01,
           "d60": -0.28,
           "d90": -0.29,
           "observacoes": 215,
-          "data_fim": "2026-12-07",
+          "data_fim": "2026-12-08",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         },
         {
           "par": "Dólar (USDBRL) × ETF Brasil (EWZ)",
           "d30": 0,
           "d60": -0.29,
-          "d90": -0.33,
+          "d90": -0.32,
           "observacoes": 215,
-          "data_fim": "2026-12-07",
+          "data_fim": "2026-12-08",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         }
       ],
@@ -648,12 +648,12 @@
     },
     "selic_meta": {
       "valor": 13.75,
-      "data": "08/12/2026",
+      "data": "09/12/2026",
       "fonte": "BCB · SGS 432"
     },
     "dolar_ptax": {
-      "valor": 5.67,
-      "data": "07/12/2026",
+      "valor": 5.77,
+      "data": "08/12/2026",
       "fonte": "BCB · PTAX"
     },
     "juro_real_expost": {
