@@ -33,8 +33,10 @@ test('v1314: fim de semana fala de sexta e da semana; Copom e Fed na agenda; sem
   const h = montarTelegramV1314('fds', D, '2026-12-06', ms('2026-12-06T21:50:00Z'));
   assert.match(h, /Revista do Fim de Semana<\/b> · dom 06\/12/);
   assert.match(h, /Último fechamento/);
-  assert.match(h, /S&amp;P futuro: <code>7\.305<\/code> \(−1,49%\) <i>sex 21:34<\/i>/);
-  assert.match(h, /Dólar: <code>R\$ 5,7034<\/code> \(\+0,77%\)/);
+  // v1407: sem horário individual por cotação (o horário geral fica só no rodapé).
+  assert.match(h, /S&amp;P futuro: <code>7\.305<\/code> \(−1,49%\)/);
+  assert.doesNotMatch(h, /<i>sex 21:34<\/i>/);
+  assert.match(h, /Dólar à vista: <code>R\$ 5,7034<\/code> \(\+0,77%\)/);
   assert.match(h, /Treasury 10 anos: <code>5,016%<\/code>/);
   assert.doesNotMatch(h, /SEMPRECO/);
   assert.match(h, /juro real: <code>8,72%<\/code>/);
@@ -97,3 +99,138 @@ test('v1347: deduplica manchetes repetidas, escolhe capa cinematográfica e incl
   assert.match(html, /Hoje × Passado.*2022-10.*87%/);
 });
 
+// v1407 — Reestruturação do Bom Dia Mercado: dados completos (futuros, à vista, Ásia/Europa, Ibovespa).
+const D2 = {
+  mercado: { mercados: { grupos: [{ g: 'x', itens: [
+    { s: 'CME_MINI:ES1!', px: 7305, d1: -1.49 },
+    { s: 'CME_MINI:NQ1!', px: 25000, d1: -0.8 },
+    { s: 'BMFBOVESPA:WDO1!', px: 5.70, d1: 0.5 },
+    { s: 'TVC:DXY', px: 99.5, d1: 0.2 },
+    { s: 'TVC:US10Y', px: 4.10, d1: 1.5 },
+    { s: 'ICEEUR:BRN1!', px: 68.5, d1: 0.9 },
+    { s: 'SGX:FEF2!', px: 105.2, d1: -0.4 },
+    { s: 'SP:SPX', px: 6900, d1: -1.2 },
+    { s: 'NASDAQ:IXIC', px: 23500, d1: -0.9 },
+    { s: 'AMEX:EWZ', px: 31.15, d1: -0.67 },
+    { s: 'BMFBOVESPA:IBOV', px: 167726, d1: -0.68 },
+    { s: 'FX_IDC:USDBRL', px: 5.7034, d1: 0.77 },
+    { s: 'TVC:NI225', px: 59354, d1: -1.1 },
+    { s: 'TVC:HSI', px: 22443, d1: -0.49 },
+    { s: 'XETR:DAX', px: 25896, d1: 0.54 },
+    { s: 'TVC:GOLD', px: 4100, d1: 0.3 },
+  ] }] } },
+  juros: D.juros,
+  fluxo: D.fluxo,
+  agenda: [
+    { em: '2026-12-07T13:00:00Z', p: 'BR', imp: 1, t: 'IPCA de novembro', proj: '0,30%', ant: '0,25%' },
+    { em: '2026-12-07T13:30:00Z', p: 'US', imp: 1, t: 'Inflação ao consumidor (CPI) anual', proj: '3,1%', ant: '3,0%', atual: '3,2%' },
+    { em: '2026-12-09T19:00:00Z', p: 'US', imp: 1, t: 'Interest Rate' },
+  ],
+  mesa: { itens: [
+    { titulo: 'Copom decide juros na quarta com aposta de manutenção', nota: 95, ultima: '2026-12-07T09:30:00Z' },
+    { titulo: 'Petróleo Brent dispara após corte da Opep', nota: 85, ultima: '2026-12-07T09:15:00Z' },
+    { titulo: 'Analysts see record S&P earnings', ia: { titulo_pt: 'Analistas veem lucro recorde do S&P' }, nota: 55, ultima: '2026-12-07T09:00:00Z' },
+  ] },
+  extremos: {
+    indices: [{ id: 'brasil', categoria: 'Brasil', valor: 62.4, percentil: 84, status: { rot: 'ESTRESSE' } }],
+    maquina: { hojeVsPassado: [{ d: '2022-10-14', sim: 87, depois: { ibov: { s4: 5.4, s12: 8.1 }, spx: { s4: 3.1, s12: 4.2 }, brl: { s4: -2.2, s12: -3.0 } } }] },
+  },
+};
+
+test('v1407: Bom Dia segue a ordem final, separa futuros de à vista e não mostra nota nem horário por cotação', async () => {
+  const { montarTelegramV1314 } = await mod();
+  const h = montarTelegramV1314('bomdia', D2, '2026-12-07', ms('2026-12-07T10:40:00Z'));
+  const ordem = ['Mercados — futuros em negociação', 'Mercados à vista — fechamento anterior', 'Juros e fluxo', 'Cenário internacional', 'Destaques da mesa', 'Máquina do Tempo', 'Leitura de abertura', 'Agenda de hoje'];
+  let pos = -1;
+  for (const s of ordem) { const i = h.indexOf(s); assert.ok(i > pos, 'seção fora de ordem ou ausente: ' + s); pos = i; }
+  assert.match(h, /Nasdaq 100 futuro: <code>25\.000<\/code> \(−0,80%\)/);
+  assert.match(h, /Nasdaq Composite: <code>23\.500<\/code> \(−0,90%\)/);
+  assert.doesNotMatch(h, /• Nasdaq futuro:/, 'Nasdaq 100 futuro não pode aparecer como "Nasdaq futuro"');
+  assert.match(h, /Ibovespa: <code>167\.726<\/code> \(−0,68%\)/);
+  assert.match(h, /Dólar à vista: <code>R\$ 5,7034<\/code> \(\+0,77%\)/);
+  assert.match(h, /Dólar futuro \(WDO\): <code>5,7<\/code> \(\+0,50%\)/);
+  assert.doesNotMatch(h, /\(nota \d+\)/, 'nenhuma pontuação numérica nos destaques');
+  assert.doesNotMatch(h, /<i>\w{3} \d{2}:\d{2}<\/i>/, 'nenhum horário individual por cotação');
+  assert.match(h, /Montado pelo código às 07:40 \(Brasília\)/);
+  assert.equal((h.match(/Montado pelo código/g) || []).length, 1, 'um único horário geral, no rodapé');
+});
+
+test('v1407: símbolo ausente aparece como indisponível, sem valor estimado; sem 3 cotações não envia', async () => {
+  const { linhasCotacoes, montarTelegramV1314 } = await mod();
+  const cot = linhasCotacoes(D.mercado);
+  assert.equal(cot.total, 4);
+  assert.ok(cot.avista.some((l) => /Ibovespa: indisponível/.test(l)));
+  assert.ok(cot.futuros.some((l) => /Nasdaq 100 futuro: indisponível/.test(l)));
+  assert.ok(cot.futuros.some((l) => /Minério de ferro: indisponível/.test(l)));
+  // Grupo sem nenhuma cotação vira uma única linha, em vez de uma lista de ausências.
+  const semFut = { mercados: { grupos: [{ itens: [{ s: 'SP:SPX', px: 100, d1: 1 }, { s: 'NASDAQ:IXIC', px: 200, d1: 0.5 }, { s: 'FX_IDC:USDBRL', px: 5.7, d1: 0.5 }] }] } };
+  const cot2 = linhasCotacoes(semFut);
+  assert.equal(cot2.total, 3);
+  assert.deepEqual(cot2.futuros, ['• Futuros: dados indisponíveis no momento.']);
+  const h = montarTelegramV1314('bomdia', D, '2026-12-07', ms('2026-12-07T10:40:00Z'));
+  assert.match(h, /Ibovespa: indisponível/);
+  const so2 = { mercados: { grupos: [{ itens: [{ s: 'SP:SPX', px: 100, d1: 1 }, { s: 'FX_IDC:USDBRL', px: 5.7, d1: 0.5 }] }] } };
+  assert.equal(montarTelegramV1314('bomdia', { ...D, mercado: so2 }, '2026-12-07', ms('2026-12-07T10:40:00Z')), '');
+});
+
+test('v1407: Cenário internacional mostra Ásia e Europa; sem dados, diz que está indisponível', async () => {
+  const { linhasCenarioInternacional } = await mod();
+  const t = linhasCenarioInternacional(D2.mercado).join('\n');
+  assert.match(t, /Ásia \(fechamento\): Nikkei −1,10% · Hang Seng −0,49%\./);
+  assert.match(t, /Europa \(em negociação\): DAX \+0,54%\./);
+  assert.equal(linhasCenarioInternacional(null).join('\n'), '• Ásia e Europa: dados indisponíveis no momento.');
+});
+
+test('v1407: Máquina do Tempo explica a escala e mostra 1 e 3 meses depois, sem vender passado como previsão', async () => {
+  const { linhasMaquinaTempo } = await mod();
+  const t = linhasMaquinaTempo(D2.extremos).join('\n');
+  assert.match(t, /Brasil <code>62<\/code> \(estresse · pct 84%\)/);
+  assert.match(t, /Escala 0–100 pts; percentil vs\. toda a série histórica/);
+  assert.match(t, /1 mês depois: IBOV \+5,4% · S&amp;P \+3,1% · Dólar −2,2%/);
+  assert.match(t, /3 meses depois: IBOV \+8,1% · S&amp;P \+4,2% · Dólar −3,0%/);
+  assert.match(t, /Desempenho passado, não previsão\./);
+});
+
+test('v1407: agenda mostra expectativa e resultado anterior quando disponíveis', async () => {
+  const { linhasAgenda } = await mod();
+  const L = linhasAgenda(D2.agenda, '2026-12-07', '2026-12-07', null);
+  const t = L.join('\n');
+  assert.match(t, /IPCA de novembro <i>\(proj\. 0,30% · ant\. 0,25%\)<\/i>/);
+  assert.match(t, /\(resultado 3,2% · proj\. 3,1% · ant\. 3,0%\)/);
+});
+
+test('v1407: fluxo mostra o ano só quando a amostra cobre desde janeiro', async () => {
+  const { linhaFluxo } = await mod();
+  const base = { ultimo: { d: '2026-12-02', est: -1289.27 }, mes: -1997.69 };
+  assert.doesNotMatch(linhaFluxo(base, ms('2026-12-07T10:40:00Z')), /no ano/);
+  const parcial = { ...base, linhas: [{ d: '2026-12-02', est: 100 }, { d: '2026-10-05', est: 200 }] };
+  assert.doesNotMatch(linhaFluxo(parcial, ms('2026-12-07T10:40:00Z')), /no ano/);
+  const anoTodo = { ...base, linhas: [{ d: '2026-12-02', est: 100 }, { d: '2026-06-15', est: 200 }, { d: '2026-01-02', est: 300 }] };
+  assert.match(linhaFluxo(anoTodo, ms('2026-12-07T10:40:00Z')), /no ano: \+R\$ 0,60 bi/);
+});
+
+test('v1407: Leitura de abertura avalia exterior, Brasil, dólar, juros e commodities e fecha com o resumo', async () => {
+  const { linhasLeituraAbertura, montarTelegramV1314 } = await mod();
+  const L = linhasLeituraAbertura(D2, '2026-12-07');
+  const t = L.join('\n');
+  assert.match(t, /Exterior misto: sinais divididos entre Ásia, Europa e futuros dos EUA\./);
+  assert.match(t, /Brasil: viés negativo na abertura \(EWZ e Ibovespa em queda\)\./);
+  assert.match(t, /Dólar: pressão de alta no pré-mercado\./);
+  assert.match(t, /Juros: Treasury de 10 anos em alta\. No Brasil, a curva de DI precifica manutenção na próxima decisão \(93%, expectativa implícita, não previsão\)\./);
+  assert.match(t, /Commodities: petróleo em alta · minério em queda · ouro em alta\./);
+  assert.match(t, /Riscos e volatilidade: eventos de alto impacto hoje: IPCA de novembro; Inflação ao consumidor \(CPI\) anual · futuros dos EUA com variação acima de 1% no pré-mercado\./);
+  assert.match(t, /<b>Resumo do cenário:<\/b> ambiente externo misto · Brasil com viés negativo · dólar com pressão de alta · atenção aos riscos do dia\. Leitura automática a partir dos dados desta edição, sem recomendação\./);
+  const h = montarTelegramV1314('bomdia', D2, '2026-12-07', ms('2026-12-07T10:40:00Z'));
+  assert.ok(h.indexOf('Leitura de abertura') > h.indexOf('Máquina do Tempo') && h.indexOf('Leitura de abertura') < h.indexOf('Agenda de hoje'));
+});
+
+test('v1407: Leitura de abertura nunca recomenda compra ou venda', async () => {
+  const { linhasLeituraAbertura } = await mod();
+  const t = linhasLeituraAbertura(D2, '2026-12-07').join('\n');
+  assert.doesNotMatch(t, /compre|venda|recomendo/i);
+  assert.match(t, /sem recomendação/);
+  // Sem dados de mercado, a leitura diz que não há dados — não inventa cenário.
+  const vazio = linhasLeituraAbertura({ mercado: null, juros: null, agenda: [] }, '2026-12-07').join('\n');
+  assert.match(vazio, /sem dados suficientes para avaliar o tom da abertura/);
+  assert.doesNotMatch(vazio, /viés positivo|viés negativo|pressão de alta|pressão de baixa/);
+});

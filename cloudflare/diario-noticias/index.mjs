@@ -219,7 +219,10 @@ const MARKET_SYMBOLS=[
   ['NYMEX:CL1!','Commodities','Petróleo WTI'],
   ['SGX:FEF2!','Commodities','Minério SGX FEF2!'],
   ['TVC:GOLD','Commodities','Ouro'],
-  ['SP:SPX','Bolsas','S&P 500'],['NASDAQ:IXIC','Bolsas','Nasdaq']
+  ['SP:SPX','Bolsas','S&P 500'],['NASDAQ:IXIC','Bolsas','Nasdaq'],
+  // v1407 — Bom Dia Mercado: Ibovespa à vista e Ásia/Europa para o Cenário internacional.
+  ['BMFBOVESPA:IBOV','Bolsas','Ibovespa'],['TVC:NI225','Bolsas','Nikkei (Japão)'],
+  ['TVC:HSI','Bolsas','Hang Seng (HK)'],['XETR:DAX','Bolsas','DAX (Alemanha)']
 ];
 export function coletarMercadoAgora(date=new Date()){
   const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',
