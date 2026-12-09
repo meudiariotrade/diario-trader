@@ -312,7 +312,9 @@ export function linhasLeituraAbertura(d, dia) {
   const agHoje = lista(d?.agenda).filter((e) => e?.em && diaSp(Date.parse(e.em)) === dia && Number(e.imp) >= 1);
   const altos = agHoje.filter((e) => /copom|fed|fomc|payroll|nonfarm|cpi|pce|pib|ipca|interest rate|decis[aã]o de juros/i.test(String(e.t || '') + ' ' + String(e.orig || '')));
   const nomesAltos = altos.slice(0, 3).map((e) => `${esc(corta(traduz(e.t, e.p), 60))} (${horaSp(Date.parse(e.em))})`);
-  if (r?.decisao === dia && !nomesAltos.some((t) => /copom|decis[aã]o de juros/i.test(t))) nomesAltos.push('Decisão do Copom (Selic) (18:30)');
+  // A decisão do Fed ("Decisão de juros do Fed") não é a do Copom: só um evento BR de decisão suprime o fallback.
+  const temCopomNaAgenda = altos.some((e) => e.p === 'BR' && /copom|decis[aã]o de juros|selic/i.test(String(e.t || '')));
+  if (r?.decisao === dia && !temCopomNaAgenda) nomesAltos.push('Decisão do Copom (Selic) (18:30)');
   if (nomesAltos.length) riscos.push(`${nomesAltos.length > 1 ? 'eventos' : 'evento'} de alto impacto hoje: ${nomesAltos.join('; ')}`);
   const es = Number(pegar(mapa, /^CME_MINI:ES1!$/)?.d1), nq = Number(pegar(mapa, /^CME_MINI:NQ1!$/)?.d1);
   if ((Number.isFinite(es) && Math.abs(es) >= 1) || (Number.isFinite(nq) && Math.abs(nq) >= 1)) riscos.push('futuros dos EUA com variação acima de 1% no pré-mercado');
