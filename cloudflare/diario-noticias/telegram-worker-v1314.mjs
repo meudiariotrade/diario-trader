@@ -312,7 +312,7 @@ export function linhasLeituraAbertura(d, dia) {
   const agHoje = lista(d?.agenda).filter((e) => e?.em && diaSp(Date.parse(e.em)) === dia && Number(e.imp) >= 1);
   const altos = agHoje.filter((e) => /copom|fed|fomc|payroll|nonfarm|cpi|pce|pib|ipca|interest rate|decis[aã]o de juros/i.test(String(e.t || '') + ' ' + String(e.orig || '')));
   const nomesAltos = altos.slice(0, 3).map((e) => `${esc(corta(traduz(e.t, e.p), 60))} (${horaSp(Date.parse(e.em))})`);
-  if (r?.decisao === dia && !nomesAltos.some((t) => /copom/i.test(t))) nomesAltos.push('Decisão do Copom (Selic) (18:30)');
+  if (r?.decisao === dia && !nomesAltos.some((t) => /copom|decis[aã]o de juros/i.test(t))) nomesAltos.push('Decisão do Copom (Selic) (18:30)');
   if (nomesAltos.length) riscos.push(`${nomesAltos.length > 1 ? 'eventos' : 'evento'} de alto impacto hoje: ${nomesAltos.join('; ')}`);
   const es = Number(pegar(mapa, /^CME_MINI:ES1!$/)?.d1), nq = Number(pegar(mapa, /^CME_MINI:NQ1!$/)?.d1);
   if ((Number.isFinite(es) && Math.abs(es) >= 1) || (Number.isFinite(nq) && Math.abs(nq) >= 1)) riscos.push('futuros dos EUA com variação acima de 1% no pré-mercado');
@@ -378,12 +378,13 @@ const traduz = (t, p) => { if (p === 'US') for (const [re, pt] of TRAD) if (re.t
 
 /** Agenda BR/EUA de impacto ≥ 1 entre dois dias (Brasília, inclusive), agrupada por dia. Copom entra pela data oficial. */
 export function linhasAgenda(eventos, de, ate, juros, max = 12) {
-  const ev = lista(eventos).filter((e) => e?.em && Number(e.imp) >= 1 && /^(BR|US)$/.test(e.p))
+  // v1407r2: a decisão do Copom entra mesmo com imp 0 (a fonte não classifica a importância dela);
+  // o fallback sintético só existe quando a fonte não traz o evento — sem duplicar.
+  const ev = lista(eventos).filter((e) => e?.em && /^(BR|US)$/.test(e.p)
+    && (Number(e.imp) >= 1 || (e.p === 'BR' && /copom|decis[aã]o de juros|selic/i.test(String(e.t || '')))))
     .map((e) => ({ dia: diaSp(Date.parse(e.em)), hora: horaSp(Date.parse(e.em)), p: e.p === 'BR' ? '🇧🇷' : '🇺🇸', t: traduz(e.t, e.p), proj: e.proj, ant: e.ant, atual: e.atual, imp: e.imp }))
     .filter((e) => e.dia >= de && e.dia <= ate);
   const r = lista(juros?.copom_prob?.reunioes)[0];
-  // v1407r2: a agenda já traz a decisão do BC como "Decisão de juros" (imp 0, fora do filtro de alto impacto);
-  // o fallback só entra quando nenhum evento BR de decisão de juros existe no período.
   const temDecisaoBR = lista(eventos).some((e) => e?.p === 'BR' && e?.em && diaSp(Date.parse(e.em)) >= de && diaSp(Date.parse(e.em)) <= ate && /copom|decis[aã]o de juros|selic/i.test(String(e.t || '')));
   if (r?.decisao >= de && r.decisao <= ate && !temDecisaoBR && !ev.some((e) => /copom/i.test(e.t))) ev.push({ dia: r.decisao, hora: '18:30', p: '🇧🇷', t: 'Decisão do Copom (Selic)', imp: 1 });
   const vistos = new Set(), L = [];
@@ -445,7 +446,7 @@ export function montarTelegramV1314(tipo, d, dia, agora = Date.now()) {
     pushGrupo('<b>📈 Último fechamento — futuros</b>', cot.futuros);
     pushGrupo('<b>📊 Último fechamento — à vista</b>', cot.avista);
     if (ju.length || fl) L.push('', '<b>🏦 Juros e fluxo</b>', ...ju, ...(fl ? [fl] : []));
-    if (mt.length) L.push('', '<b>⏳ Máquina do Tempo</b>', ...mt);
+    if (mt.length) L.push('<b>⏳ Máquina do Tempo</b>', ...mt);
     const de = linhasDestaques(d?.mesa, agora, 48, 6);
     if (de.length) L.push('', '<b>📰 No fim de semana</b>', ...de);
     if (lista(d?.global).length) L.push('', ...d.global);
