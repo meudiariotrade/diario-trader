@@ -213,7 +213,7 @@ test('v1407: Leitura de abertura avalia exterior, Brasil, dólar, juros e commod
   const { linhasLeituraAbertura, montarTelegramV1314 } = await mod();
   const L = linhasLeituraAbertura(D2, '2026-12-07');
   const t = L.join('\n');
-  assert.match(t, /Exterior misto: sinais divididos entre Ásia, Europa e futuros dos EUA\./);
+  assert.match(t, /Exterior misto: bolsas da Ásia em queda · DAX em alta · futuros dos EUA em queda\./);
   assert.match(t, /Brasil: viés negativo na abertura \(EWZ e Ibovespa em queda\)\./);
   assert.match(t, /Dólar: pressão de alta no pré-mercado\./);
   assert.match(t, /Juros: Treasury de 10 anos em alta\. No Brasil, a curva de DI precifica manutenção na próxima decisão \(93%, expectativa implícita, não previsão\)\./);
@@ -222,6 +222,24 @@ test('v1407: Leitura de abertura avalia exterior, Brasil, dólar, juros e commod
   assert.match(t, /<b>Resumo do cenário:<\/b> ambiente externo misto · Brasil com viés negativo · dólar com pressão de alta · atenção aos riscos do dia\. Leitura automática a partir dos dados desta edição, sem recomendação\./);
   const h = montarTelegramV1314('bomdia', D2, '2026-12-07', ms('2026-12-07T10:40:00Z'));
   assert.ok(h.indexOf('Leitura de abertura') > h.indexOf('Máquina do Tempo') && h.indexOf('Leitura de abertura') < h.indexOf('Agenda de hoje'));
+});
+
+test('v1407: Leitura de abertura não inventa direção de região sem dado e nomeia Fed/Copom nos riscos', async () => {
+  const { linhasLeituraAbertura } = await mod();
+  const dia = '2026-12-09';
+  const m = {
+    mercados: { grupos: [
+      { g: 'Futuros e ADR', itens: [q('CME_MINI:ES1!', 7000, -0.4), q('CME_MINI:NQ1!', 26000, -0.7)] },
+    ] },
+    juros: { copom_prob: { reunioes: [{ nome: 'R8/2026', decisao: '2026-12-09', cenarios: [{ mov_pb: 0, prob: 95 }] }] } },
+    agenda: [{ em: '2026-12-09T19:00:00.000Z', p: 'US', t: 'Interest Rate', imp: 1 }],
+    extremos: { indices: [] },
+  };
+  const L = linhasLeituraAbertura(m, dia);
+  assert.match(L[0], /• Exterior negativo: futuros dos EUA em queda\./);
+  assert.doesNotMatch(L.join('\n'), /Ásia|Europa|DAX/);
+  const riscos = L.find((x) => x.startsWith('• Riscos'));
+  assert.match(riscos, /Decisão de juros do Fed; Decisão do Copom \(Selic\)/);
 });
 
 test('v1407: Leitura de abertura nunca recomenda compra ou venda', async () => {

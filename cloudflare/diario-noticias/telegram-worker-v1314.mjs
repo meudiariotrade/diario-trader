@@ -207,8 +207,17 @@ export function linhasLeituraAbertura(d, dia) {
   }
   const posExt = votosExt.filter((v) => v > 0).length;
   const tomExt = !votosExt.length ? '' : posExt === votosExt.length ? 'positivo' : posExt === 0 ? 'negativo' : 'misto';
-  if (tomExt) L.push(`• Exterior ${tomExt}: ${tomExt === 'positivo' ? 'bolsas da Ásia e da Europa em alta e futuros dos EUA em alta' : tomExt === 'negativo' ? 'bolsas da Ásia e da Europa em queda e futuros dos EUA em queda' : 'sinais divididos entre Ásia, Europa e futuros dos EUA'}.`);
-  else L.push('• Exterior: sem dados suficientes para avaliar o tom da abertura.');
+  if (tomExt) {
+    // Cita só as regiões com dado disponível — sem afirmar direção de Ásia/Europa quando o símbolo não veio no scan.
+    const partesExt = [];
+    const asiaV = [sinalDe(pegar(mapa, /^TVC:NI225$/)), sinalDe(pegar(mapa, /^TVC:HSI$/))].filter((v) => v !== 0);
+    if (asiaV.length) partesExt.push(`bolsas da Ásia ${asiaV.every((v) => v > 0) ? 'em alta' : asiaV.every((v) => v < 0) ? 'em queda' : 'divididas'}`);
+    const daxV = sinalDe(pegar(mapa, /^XETR:DAX$/));
+    if (daxV) partesExt.push(`DAX ${rotuloDirecao(daxV)}`);
+    const euaV = [sinalDe(pegar(mapa, /^CME_MINI:ES1!$/)), sinalDe(pegar(mapa, /^CME_MINI:NQ1!$/))].filter((v) => v !== 0);
+    if (euaV.length) partesExt.push(`futuros dos EUA ${euaV.every((v) => v > 0) ? 'em alta' : euaV.every((v) => v < 0) ? 'em queda' : 'divididos'}`);
+    L.push(`• Exterior ${tomExt}: ${partesExt.join(' · ')}.`);
+  } else L.push('• Exterior: sem dados suficientes para avaliar o tom da abertura.');
   // Brasil: EWZ + Ibovespa, quando disponíveis.
   const nomesBr = [], votosBr = [];
   for (const [re, nome] of [[/^AMEX:EWZ$/, 'EWZ'], [/^BMFBOVESPA:IBOV$/, 'Ibovespa']]) {
@@ -244,8 +253,10 @@ export function linhasLeituraAbertura(d, dia) {
   // Riscos e volatilidade: eventos de alto impacto hoje, futuros com variação forte, termômetro em estresse.
   const riscos = [];
   const agHoje = lista(d?.agenda).filter((e) => e?.em && diaSp(Date.parse(e.em)) === dia && Number(e.imp) >= 1);
-  const altos = agHoje.filter((e) => /copom|fed|fomc|payroll|nonfarm|cpi|pce|pib|ipca/i.test(String(e.t || '') + ' ' + String(e.orig || '')));
-  if (altos.length) riscos.push(`${altos.length > 1 ? 'eventos' : 'evento'} de alto impacto hoje: ${altos.slice(0, 3).map((e) => esc(corta(e.t, 60))).join('; ')}`);
+  const altos = agHoje.filter((e) => /copom|fed|fomc|payroll|nonfarm|cpi|pce|pib|ipca|interest rate|decis[aã]o de juros/i.test(String(e.t || '') + ' ' + String(e.orig || '')));
+  const nomesAltos = altos.slice(0, 3).map((e) => esc(corta(traduz(e.t, e.p), 60)));
+  if (r?.decisao === dia && !nomesAltos.some((t) => /copom/i.test(t))) nomesAltos.push('Decisão do Copom (Selic)');
+  if (nomesAltos.length) riscos.push(`${nomesAltos.length > 1 ? 'eventos' : 'evento'} de alto impacto hoje: ${nomesAltos.join('; ')}`);
   const es = Number(pegar(mapa, /^CME_MINI:ES1!$/)?.d1), nq = Number(pegar(mapa, /^CME_MINI:NQ1!$/)?.d1);
   if ((Number.isFinite(es) && Math.abs(es) >= 1) || (Number.isFinite(nq) && Math.abs(nq) >= 1)) riscos.push('futuros dos EUA com variação acima de 1% no pré-mercado');
   const estresse = lista(d?.extremos?.indices).filter((x) => Number(x?.percentil) >= 88);
