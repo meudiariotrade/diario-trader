@@ -229,7 +229,7 @@ test('v1407: Leitura de abertura não inventa direção de região sem dado e no
   const dia = '2026-12-09';
   const m = {
     mercado: { mercados: { grupos: [
-      { g: 'Futuros e ADR', itens: [q('CME_MINI:ES1!', 7000, -0.4), q('CME_MINI:NQ1!', 26000, -0.7)] },
+      { g: 'Futuros e ADR', itens: [{ s: 'CME_MINI:ES1!', px: 7000, d1: -0.4 }, { s: 'CME_MINI:NQ1!', px: 26000, d1: -0.7 }] },
     ] } },
     juros: { copom_prob: { reunioes: [{ nome: 'R8/2026', decisao: '2026-12-09', cenarios: [{ mov_pb: 0, prob: 95 }] }] } },
     agenda: [{ em: '2026-12-09T19:00:00.000Z', p: 'US', t: 'Interest Rate', imp: 1 }],
