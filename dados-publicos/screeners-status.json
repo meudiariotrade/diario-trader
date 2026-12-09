@@ -1,35 +1,40 @@
 {
   "coberturaTesesUS": 558,
-  "processedAt": "2026-12-09T11:43:51.651Z",
+  "processedAt": "2026-12-09T17:56:49.251Z",
   "mode": "rotina",
   "records": {
     "BR": 174,
     "US": 624
   },
   "changed": {
-    "BR": 164,
-    "US": 651
+    "BR": 189,
+    "US": 584
   },
   "metrics": {
     "universo_novos_BR": 0,
     "scanner": {
       "BR": {
-        "updates": 164,
+        "updates": 173,
         "errors": [],
         "blocked": false
       },
       "US": {
-        "updates": 328,
+        "updates": 294,
         "errors": [],
         "blocked": false
       }
     },
     "cvm": {
-      "updates": 0,
+      "updates": 2,
       "unverified": 0,
       "source": "CVM DRE + cadastro CNPJ",
       "registry": 647,
       "docs": 647
+    },
+    "cvm_recuperacao": {
+      "updates": 14,
+      "companies": 480,
+      "asOf": "2026-12-05T14:22:11.523Z"
     },
     "cik": {
       "updates": 0,
@@ -37,7 +42,7 @@
       "source": "SEC company_tickers"
     },
     "sec": {
-      "updates": 311,
+      "updates": 278,
       "companies": 596,
       "asOf": "2026-12-08T19:03:04.717Z"
     },
