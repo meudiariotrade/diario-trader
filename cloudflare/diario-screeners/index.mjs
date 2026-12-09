@@ -5,6 +5,7 @@ import {resumoAurea} from './aurea-resumao-v904.mjs';
 import {radioAureaV1406} from './aurea-radio-v1406.mjs';
 import {aureaImagem} from './aurea-imagem-v1004.mjs';
 import {debateV1013} from './aurea-debate-v1013.mjs';
+import {investigacaoAureaV1407} from './aurea-investigacao-v1407.mjs';
 import {estatisticasV932} from './estatisticas-v932.mjs';
 import {explicarV932} from './explica-v932.mjs';
 import {estudosV932} from './estudos-v932.mjs';
@@ -65,6 +66,7 @@ const screenersWorker={
   if(url.pathname==='/v1/aurea-radio')return radioAureaV1406(request,env);
   if(url.pathname==='/v1/aurea-imagem')return aureaImagem(request,env,ctx,{fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
   if(url.pathname==='/v1/aurea-debate')return debateV1013(request,env,{ctx,fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
+  if(url.pathname==='/v1/aurea-investigacao')return investigacaoAureaV1407(request,env);
   if(url.pathname==='/v1/ia-estatisticas')return estatisticasV932(request,env);
   if(url.pathname==='/v1/ia-explica')return explicarV932(request,env);
   if(url.pathname==='/v1/material-estudo')return materialEstudoV1140(request,env);
