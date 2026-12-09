@@ -393,3 +393,19 @@ test('v1407r2: Bom Dia em dia de Copom e Fed cabe no limite do Telegram, com cap
   assert.ok(capa.caption.length <= 980, 'legenda dentro do limite (980)');
   assert.match(capa.url, /\.jpg$/);
 });
+
+test('v1407r2: riscos só consideram eventos do Brasil e dos EUA', async () => {
+  const { linhasLeituraAbertura } = await mod();
+  const d = {
+    ...D2,
+    agenda: [
+      { em: '2026-12-09T14:45:00Z', p: 'CA', imp: 1, t: 'Interest Rate' },
+      { em: '2026-12-09T19:00:00Z', p: 'US', imp: 1, t: 'Interest Rate' },
+    ],
+    juros: { copom_prob: { reunioes: [{ nome: 'R8/2026', decisao: '2026-12-09', cenarios: [{ mov_pb: 0, prob: 95 }] }] } },
+  };
+  const t = linhasLeituraAbertura(d, '2026-12-09').join('\n');
+  const riscos = t.split('\n').find((x) => x.startsWith('• Riscos'));
+  assert.match(riscos, /Decisão de juros do Fed \(16:00\); Decisão do Copom \(Selic\) \(18:30\)/);
+  assert.doesNotMatch(riscos, /11:45/, 'a decisão do Canadá (11:45) não entra nos riscos');
+});
