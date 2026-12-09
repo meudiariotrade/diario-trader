@@ -309,7 +309,8 @@ export function linhasLeituraAbertura(d, dia) {
   if (comm.length) L.push(`• Commodities: ${comm.join(' · ')}.`);
   // Riscos e volatilidade: eventos de alto impacto hoje, futuros com variação forte, termômetro em estresse.
   const riscos = [];
-  const agHoje = lista(d?.agenda).filter((e) => e?.em && diaSp(Date.parse(e.em)) === dia && Number(e.imp) >= 1);
+  // Só BR/EUA entram nos riscos — a agenda traz todos os países e uma decisão do Canadá não é risco do dia aqui.
+  const agHoje = lista(d?.agenda).filter((e) => e?.em && /^(BR|US)$/.test(e.p) && diaSp(Date.parse(e.em)) === dia && Number(e.imp) >= 1);
   const altos = agHoje.filter((e) => /copom|fed|fomc|payroll|nonfarm|cpi|pce|pib|ipca|interest rate|decis[aã]o de juros/i.test(String(e.t || '') + ' ' + String(e.orig || '')));
   const nomesAltos = altos.slice(0, 3).map((e) => `${esc(corta(traduz(e.t, e.p), 60))} (${horaSp(Date.parse(e.em))})`);
   // A decisão do Fed ("Decisão de juros do Fed") não é a do Copom: só um evento BR de decisão suprime o fallback.
