@@ -87,3 +87,61 @@ test('v1406: Player Rádio 2.0 inclui programação (Abertura, Boletim, Plantão
   assert.match(radio, /Plantão de Notícias/);
   assert.match(radio, /Fechamento do Mercado/);
 });
+
+test('v1407: selecionarAgendaRadio injeta Copom às 18:30, separa divulgados de próximos e traduz Interest Rate', () => {
+  const etapa1 = read('src/intelligence/etapa1.js');
+  const mCopom = etapa1.match(/const COPOM_DECISOES=\[[^\]]+\];/);
+  assert.ok(mCopom, 'COPOM_DECISOES ausente');
+  const fnTrad = extrairFuncao(etapa1, 'traduzirTituloAgenda');
+  const fnSel = extrairFuncao(etapa1, 'selecionarAgendaRadio');
+  const state = {
+    agenda: {
+      eventos: [
+        { id: '1', p: 'US', t: 'Vendas de imóveis usados', em: '2026-12-09T12:00:00-03:00', imp: 1, atual: '4,10M', proj: '4,05M' },
+        { id: '2', p: 'US', t: 'Interest Rate', em: '2026-12-09T16:00:00-03:00', imp: 1 },
+        { id: '3', p: 'US', t: 'Núcleo da inflação (CPI) mensal', em: '2026-12-10T10:30:00-03:00', imp: 1 }
+      ]
+    }
+  };
+  const ctx = { state, Date, Number, String, Array };
+  vm.runInNewContext(mCopom[0] + '\n' + fnTrad + '\n' + fnSel + '\nthis.selecionarAgendaRadio = selecionarAgendaRadio;', ctx);
+
+  // Simula 09/12/2026 às 12:59 BRT
+  const nowMs = Date.parse('2026-12-09T12:59:00-03:00');
+  const res = ctx.selecionarAgendaRadio('meiodia', {}, nowMs);
+
+  // 12:00 já passou → tem que estar em divulgados, NUNCA em proximos
+  assert.ok(res.divulgados.some(x => /12:00 \[US\] Vendas de imóveis usados/.test(x)), '12:00 deveria estar em divulgados');
+  assert.ok(!res.proximos.some(x => /12:00/.test(x)), '12:00 já passou e não pode estar em proximos');
+
+  // 16:00 Interest Rate traduzido e em proximos
+  assert.ok(res.proximos.some(x => /16:00 \[US\] Decisão de juros \(Fed\)/.test(x)), 'Interest Rate deve ser traduzido em proximos');
+
+  // Copom às 18:30 injetado automaticamente em proximos e schwartz
+  assert.ok(res.proximos.some(x => /18:30 \[BR\] Decisão do Copom \(Taxa Selic\)/.test(x)), 'Copom 18:30 deve entrar em proximos');
+  assert.ok(res.schwartz.some(x => /18:30 \[BR\] Decisão do Copom \(Taxa Selic\)/.test(x)), 'Copom 18:30 deve aparecer em Schwartz');
+  assert.ok(res.schwartz.some(x => /^✓ 12:00/.test(x)), 'Evento das 12:00 já divulgado deve aparecer com ✓ em Schwartz');
+  assert.ok(res.schwartz.some(x => /^10\/12 10:30/.test(x)), 'Evento de amanhã deve trazer a data 10/12');
+});
+
+test('v1407: roteirista da Rádio impõe 100% português, separação temporal de agenda, níveis de preço e maior profundidade', () => {
+  const radio = read('cloudflare/diario-screeners/aurea-radio-v1406.mjs');
+  assert.match(radio, /ZERO INGLÊS/);
+  assert.match(radio, /agendaProximos/);
+  assert.match(radio, /agendaDivulgados/);
+  assert.match(radio, /JÁ SAÍRAM/);
+  assert.match(radio, /340 e 4[68]0 palavras/);
+  assert.match(radio, /180 e 2[57]0 palavras/);
+  assert.match(radio, /x\?\.px/);
+});
+
+test('v1407: Telegram Worker expõe /v1/telegram/audio com sendAudio e etapa1.js integra botão Telegram no player', () => {
+  const tg = read('cloudflare/diario-noticias/telegram-v1263.mjs');
+  const etapa1 = read('src/intelligence/etapa1.js');
+  assert.match(tg, /async function enviarAudioTelegram\(/);
+  assert.match(tg, /\/sendAudio/);
+  assert.match(tg, /path === '\/v1\/telegram\/audio'/);
+  assert.match(etapa1, /enviarRadioTelegram/);
+  assert.match(etapa1, /data-aurea-tg/);
+  assert.match(etapa1, /\/v1\/telegram\/audio/);
+});
