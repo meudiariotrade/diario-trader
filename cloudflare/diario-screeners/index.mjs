@@ -2,6 +2,7 @@ import {materialEstudoV1140} from './material-estudo-v1140.mjs';
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
 import {servePublicSnapshot,refreshBoth,SCREENER_CRON} from './snapshot-cache-v896.mjs';
 import {resumoAurea} from './aurea-resumao-v904.mjs';
+import {radioAureaV1406} from './aurea-radio-v1406.mjs';
 import {aureaImagem} from './aurea-imagem-v1004.mjs';
 import {debateV1013} from './aurea-debate-v1013.mjs';
 import {estatisticasV932} from './estatisticas-v932.mjs';
@@ -39,8 +40,10 @@ async function sha256Hex(s){const b=await crypto.subtle.digest('SHA-256',new Tex
 function wav(pcm,rate=24000){const b=new Uint8Array(44+pcm.length),v=new DataView(b.buffer),t=(o,s)=>{for(let i=0;i<s.length;i++)b[o+i]=s.charCodeAt(i)};
  t(0,'RIFF');v.setUint32(4,36+pcm.length,true);t(8,'WAVE');t(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
  v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);t(36,'data');v.setUint32(40,pcm.length,true);b.set(pcm,44);return b}
-async function geminiTTS(env,texto,voz){
- const instr='Narre exatamente este texto em português brasileiro natural, como um professor experiente e acolhedor de análise técnica. Tom claro, conversacional, pausas naturais. Não invente nem acrescente palavras. Texto: '+texto;
+async function geminiTTS(env,texto,voz,estilo='aula'){
+ const instr=estilo==='radio'
+  ?'Você é âncora titular da Rádio do Pregão, jornalista financeiro estilo Bloomberg em português brasileiro. Narre exatamente este texto com voz firme, elegante, sóbria e ritmo de boletim institucional ao vivo, com pausas naturais entre blocos e pronúncia brasileira impecável. Não invente nem acrescente palavras. Texto: '+texto
+  :'Narre exatamente este texto em português brasileiro natural, como um professor experiente e acolhedor de análise técnica. Tom claro, conversacional, pausas naturais. Não invente nem acrescente palavras. Texto: '+texto;
  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',{method:'POST',
   headers:{'Content-Type':'application/json','x-goog-api-key':env.GEMINI_API_KEY},signal:AbortSignal.timeout(110000),
   body:JSON.stringify({contents:[{parts:[{text:instr}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voz}}}}})});
@@ -59,6 +62,7 @@ const screenersWorker={
   const url=new URL(request.url);
   if(url.pathname==='/v1/profit-quotes')return profitQuotes(request,env);
   if(url.pathname==='/v1/aurea-resumao')return resumoAurea(request,env);
+  if(url.pathname==='/v1/aurea-radio')return radioAureaV1406(request,env);
   if(url.pathname==='/v1/aurea-imagem')return aureaImagem(request,env,ctx,{fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
   if(url.pathname==='/v1/aurea-debate')return debateV1013(request,env,{ctx,fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
   if(url.pathname==='/v1/ia-estatisticas')return estatisticasV932(request,env);
@@ -72,15 +76,15 @@ const screenersWorker={
   if(request.method!=='GET')return json({error:'Somente leitura'},405);
   if(url.pathname==='/health')return json({ok:true,servico:'screeners-edge',sem_dados_privados:true});
   if(url.pathname==='/v1/voz'){
-   const texto=String(url.searchParams.get('t')||'').replace(/\s+/g,' ').trim(),voz=url.searchParams.get('v')||'Charon';
-   if([...url.searchParams.keys()].some(k=>!['t','v'].includes(k))||texto.length<2||texto.length>2500||!VOZES.has(voz))
+   const texto=String(url.searchParams.get('t')||'').replace(/\s+/g,' ').trim(),voz=url.searchParams.get('v')||'Charon',estilo=url.searchParams.get('s')==='radio'?'radio':'aula';
+   if([...url.searchParams.keys()].some(k=>!['t','v','s'].includes(k))||texto.length<2||texto.length>2500||!VOZES.has(voz))
     return json({error:'Texto ou voz inválidos'},400);
-   const cache=caches.default,key=new Request(url.origin+'/v1/voz?k='+(await sha256Hex(voz+'|'+texto)).slice(0,40)+'&rev=v861');
+   const cache=caches.default,key=new Request(url.origin+'/v1/voz?k='+(await sha256Hex(estilo+'|'+voz+'|'+texto)).slice(0,40)+'&rev='+(estilo==='radio'?'v1406-radio':'v861'));
    const hit=await cache.match(key);if(hit)return hit;
    if(!env.GEMINI_API_KEY)return json({error:'Voz por IA ainda não configurada na Cloudflare (GEMINI_API_KEY)'},503);
    if(!await logado(env,request))return json({error:'Entre na conta do app para gerar a voz'},401);
    try{
-    const audio=await geminiTTS(env,texto,voz);
+    const audio=await geminiTTS(env,texto,voz,estilo);
     const out=new Response(audio,{headers:{...CORS,'Content-Type':'audio/wav','Cache-Control':'public, max-age=2592000, s-maxage=2592000','X-Snapshot-Source':'gemini-tts-borda'}});
     ctx.waitUntil(cache.put(key,out.clone()));return out;
    }catch(e){return json({error:'Voz indisponível agora',detalhe:String(e?.message||e).slice(0,120)},503)}
