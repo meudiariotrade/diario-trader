@@ -3995,9 +3995,14 @@ export const IA_ULTIMA = { rotulo: '' };
 async function gemini(system: string, parts: any[], opt: { json?: boolean; search?: boolean; model?: string; ate?: number; temp?: number; prefer?: 'or' | 'gemini' } = {}) {
   const soTexto = parts.every((p) => p && typeof p.text === 'string');
   const reservaJornal = soTexto && !!opt.search && system.includes('PROTOCOLO EDITORIAL OBRIGATÓRIO');
-  const viaRoteador = async (semBusca: boolean) => {
+  const viaRoteador = async (semBusca: boolean, aposFalhaGemini = false) => {
     const reserva = reservaJornal && semBusca;
-    const r = await gerarTexto(system + (semBusca ? SEM_BUSCA : ''), parts.map((p) => p.text).join('\n\n'), { json: opt.json, temp: opt.temp, ate: opt.ate, ...(reserva ? {preferir:['groq'], excluir:['gemini'], porTentativaMs: 12000} : {}) });
+    const extraRota = reserva
+      ? { preferir: ['cloudflare', 'groq'], excluir: ['gemini'], porTentativaMs: 12000 }
+      : aposFalhaGemini
+      ? { preferir: ['cloudflare', 'groq'], excluir: ['gemini'], porTentativaMs: 15000 }
+      : {};
+    const r = await gerarTexto(system + (semBusca ? SEM_BUSCA : ''), parts.map((p) => p.text).join('\n\n'), { json: opt.json, temp: opt.temp, ate: opt.ate, ...extraRota });
     IA_ULTIMA.rotulo = r.rotulo;
     if (r.provedor === 'Groq') IA_CONTA.groq++;
     else if (/OpenRouter/i.test(r.provedor)) IA_CONTA.openrouter++;
@@ -4020,7 +4025,7 @@ async function gemini(system: string, parts: any[], opt: { json?: boolean; searc
     const msg = (e as Error)?.message || '';
     if (!soTexto || (opt.ate && opt.ate - Date.now() < 12_000)) throw e;
     console.log('Gemini falhou, indo para o Roteador Multi-IA:', msg.slice(0, 200));
-    try { return await viaRoteador(!!opt.search); } catch (e2) { throw new Error(msg + ' · Roteador: ' + (e2 as Error).message); }
+    try { return await viaRoteador(!!opt.search, true); } catch (e2) { throw new Error(msg + ' · Roteador: ' + (e2 as Error).message); }
   }
 }
 async function geminiG(system: string, parts: any[], opt: { json?: boolean; search?: boolean; model?: string; ate?: number; temp?: number } = {}) {
