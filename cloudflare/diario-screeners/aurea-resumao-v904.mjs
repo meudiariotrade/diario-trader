@@ -139,12 +139,12 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
   }catch{ /* tenta a próxima reserva configurada */ }
 
  }
- // Cloudflare Workers AI (v1410): tenta modelos fortes (Llama 3.3 70B → Gemma 4 26B → Llama 3.1 8B) no binding env.AI.
+ // Cloudflare Workers AI (v1410): mantém Llama 3.1 8B primeiro (contrato v930) e cai para Llama 3.3 70B / Gemma 4 26B se falhar.
  if(env.AI && typeof env.AI.run==='function' && Date.now()<prazoTotal-1500){
   const cfModelos=[
+   ['@cf/meta/llama-3.1-8b-instruct-fp8-fast','Cloudflare Workers AI · Llama 3.1 8B'],
    ['@cf/meta/llama-3.3-70b-instruct-fp8-fast','Cloudflare Workers AI · Llama 3.3 70B'],
-   ['@cf/google/gemma-4-26b-a4b-it','Cloudflare Workers AI · Gemma 4 26B'],
-   ['@cf/meta/llama-3.1-8b-instruct-fp8-fast','Cloudflare Workers AI · Llama 3.1 8B']
+   ['@cf/google/gemma-4-26b-a4b-it','Cloudflare Workers AI · Gemma 4 26B']
   ];
   for(const [cfId,cfRotulo] of cfModelos){
    if(Date.now()>=prazoTotal-1200)break;
