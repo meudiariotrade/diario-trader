@@ -1466,13 +1466,13 @@
         corpoAba = `<div style="padding:14px;border-radius:10px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);font-size:13px">Nenhuma empresa atendeu a todos os filtros simultaneamente. Clique em <b>↩ Desfazer</b> ou remova um chip de filtro acima para recuperar candidatas.</div>`;
       } else {
         corpoAba = `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
-          <thead><tr style="border-bottom:1px solid rgba(255,255,255,.12);text-align:left;opacity:.8">
+          <thead><tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.2));text-align:left;opacity:.8">
             <th style="padding:7px 6px">Ativo</th><th>Mkt</th><th>ROE</th><th>Mg. Líq.</th><th>Cresc. Rec.</th><th>Dív/PL</th><th>P/L</th><th>Evidência</th>
           </tr></thead><tbody>
           ${dossie.encontradas
             .slice(0, 25)
             .map(
-              (e) => `<tr style="border-bottom:1px solid rgba(255,255,255,.06)">
+              (e) => `<tr style="border-bottom:1px solid var(--bg2,rgba(128,128,128,.08))">
                 <td style="padding:7px 6px"><b>${esc(e.ticker)}</b><div style="font-size:10px;opacity:.7;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.nome)}</div></td>
                 <td>${esc(e.mercado)}</td>
                 <td>${fmtNum(e.roe, 1, '%')}</td>
@@ -1490,12 +1490,12 @@
       const comp = dossie.relatorio_comparativo || gerarRelatorioComparativo(dossie.encontradas);
       corpoAba = comp.length
         ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
-            <thead><tr style="border-bottom:1px solid rgba(255,255,255,.12);text-align:left;opacity:.85">
+            <thead><tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.2));text-align:left;opacity:.85">
               <th style="padding:7px 6px">Ativo</th><th>Qualidade Empresa</th><th>Qualidade Financeira</th><th>Preço da Ação</th><th>Crescimento</th><th>Atratividade</th>
             </tr></thead><tbody>
             ${comp
               .map(
-                (c) => `<tr style="border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top">
+                (c) => `<tr style="border-bottom:1px solid var(--bg2,rgba(128,128,128,.08));vertical-align:top">
                   <td style="padding:8px 6px"><b>${esc(c.ticker)}</b><div style="font-size:10px;opacity:.7">${esc(c.mercado)}</div></td>
                   <td style="padding:8px 6px">${esc(c.qualidade_empresa)}</td>
                   <td style="padding:8px 6px">${esc(c.qualidade_financeira)}</td>
@@ -1511,7 +1511,7 @@
       corpoAba = empEv
         ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
             <label style="font-size:12px;opacity:.85">Empresa auditada:</label>
-            <select data-inv-sel-ev style="padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.06);color:inherit;border:1px solid rgba(255,255,255,.18);font-size:12px">
+            <select data-inv-sel-ev style="padding:5px 8px;border-radius:8px;background:var(--bg2,rgba(128,128,128,.08));color:inherit;border:1px solid var(--bd,rgba(128,128,128,.25));font-size:12px">
               ${(dossie.encontradas || [])
                 .slice(0, 20)
                 .map((e) => `<option value="${esc(e.chave)}" ${e.chave === empEv.chave ? 'selected' : ''}>${esc(e.ticker)} · ${esc(e.nome)} (${esc(e.mercado)})</option>`)
@@ -1519,12 +1519,12 @@
             </select>
           </div>
           <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
-            <thead><tr style="border-bottom:1px solid rgba(255,255,255,.12);text-align:left;opacity:.8">
+            <thead><tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.2));text-align:left;opacity:.8">
               <th style="padding:6px">Indicador</th><th>Valor</th><th>Período</th><th>Status</th><th>Fonte / Metodologia</th>
             </tr></thead><tbody>
             ${matriz
               .map(
-                (m) => `<tr style="border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top">
+                (m) => `<tr style="border-bottom:1px solid var(--bg2,rgba(128,128,128,.08));vertical-align:top">
                   <td style="padding:6px"><b>${esc(m.indicador)}</b></td>
                   <td style="padding:6px">${esc(m.valor)}</td>
                   <td style="padding:6px">${esc(m.periodo)}</td>
@@ -1539,7 +1539,7 @@
       const deb = dossie.debate_conselho;
       corpoAba = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         <span style="font-size:12px;opacity:.85">Aciona apenas os especialistas relevantes + contestação obrigatória de Munger sobre as finalistas reais.</span>
-        <button type="button" class="btn s" data-inv-rodar-conselho ${uiState.carregandoIA ? 'disabled' : ''} style="background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:#fde68a">
+        <button type="button" class="btn s" data-inv-rodar-conselho ${uiState.carregandoIA ? 'disabled' : ''} style="background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:var(--ac,#9a6b16)">
           ${uiState.carregandoIA ? '⏳ Debatendo no Conselho…' : '🧠 Rodar Debate do Conselho'}
         </button>
       </div>`;
@@ -1551,7 +1551,7 @@
           </div>
           ${(deb.pareceres || [])
             .map(
-              (p) => `<div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1)">
+              (p) => `<div style="padding:10px 12px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.05));border:1px solid rgba(255,255,255,.1)">
                 <div style="font-weight:700;font-size:13px;margin-bottom:4px">${esc(p.especialista)} <span style="font-weight:400;opacity:.7">· ${esc(p.foco)}</span></div>
                 <p style="margin:0 0 6px;font-size:12.5px;line-height:1.45">${esc(p.leitura)}</p>
                 ${p.evidencias_citadas?.length ? `<div style="font-size:11px;opacity:.8"><b>Evidências:</b> ${p.evidencias_citadas.map(esc).join(' · ')}</div>` : ''}
@@ -1586,11 +1586,11 @@
       corpoAba = elim.length
         ? `<div style="font-size:12px;opacity:.85;margin-bottom:8px">Mostrando até 40 das ${elim.length} empresas eliminadas (${dossie.eliminadas_por_dado_ausente || 0} por dado indisponível na base).</div>
            <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
-             <thead><tr style="border-bottom:1px solid rgba(255,255,255,.12);text-align:left;opacity:.8"><th style="padding:6px">Ativo</th><th>Mkt</th><th>Motivo da Eliminação</th></tr></thead>
+             <thead><tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.2));text-align:left;opacity:.8"><th style="padding:6px">Ativo</th><th>Mkt</th><th>Motivo da Eliminação</th></tr></thead>
              <tbody>${elim
                .slice(0, 40)
                .map(
-                 (el) => `<tr style="border-bottom:1px solid rgba(255,255,255,.06)">
+                 (el) => `<tr style="border-bottom:1px solid var(--bg2,rgba(128,128,128,.08))">
                    <td style="padding:6px"><b>${esc(el.ticker)}</b> · ${esc(el.nome)}</td>
                    <td>${esc(el.mercado)}</td>
                    <td style="color:${el.dado_ausente ? '#fbbf24' : '#fca5a5'}">${esc(el.motivo)}</td>
@@ -1603,7 +1603,7 @@
       corpoAba = ets.length
         ? `<div style="display:grid;gap:8px">${ets
             .map(
-              (et, i) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)">
+              (et, i) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:var(--bg2,rgba(128,128,128,.06));border:1px solid rgba(255,255,255,.1)">
                 <div style="font-size:12px"><b>Etapa ${et.etapa}:</b> ${esc(et.descricao)}<div style="opacity:.75;font-size:11px">${et.total_encontradas} encontradas · ${et.total_eliminadas} eliminadas</div></div>
                 <button type="button" class="btn s" data-inv-restaurar="${i}" style="font-size:11px;padding:4px 8px">Restaurar</button>
               </div>`
@@ -1612,15 +1612,15 @@
         : '<p style="font-size:13px;opacity:.8">Envie o primeiro comando de investigação para iniciar o histórico de etapas.</p>';
     }
 
-    return `<section id="aurea-inv-v1407" style="margin-top:10px;padding:14px;border-radius:14px;background:rgba(15,18,24,.92);border:1px solid rgba(212,175,55,.35);color:inherit">
+    return `<section id="aurea-inv-v1407" style="margin-top:10px;padding:14px;border-radius:14px;background:var(--card,var(--bg2,#fff));border:1px solid var(--bd,rgba(180,145,60,.35));color:var(--tx,inherit);box-shadow:0 2px 12px rgba(0,0,0,.06)">
       <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px">
         <div>
-          <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#f5c542;font-weight:700">ÁUREA INTELLIGENCE · INVESTIGAÇÃO DE INVESTIMENTOS</div>
+          <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac,#9a6b16);font-weight:700">ÁUREA INTELLIGENCE · INVESTIGAÇÃO DE INVESTIMENTOS</div>
           <h2 style="margin:2px 0 4px;font-size:17px">${esc(dossie.titulo || 'Nova Investigação')}</h2>
           <div style="font-size:11.5px;opacity:.8">Cobertura real: ${esc(cobTxt)}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-          <select data-inv-trocar-dossie style="padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.06);color:inherit;border:1px solid rgba(255,255,255,.18);font-size:12px;max-width:190px">
+          <select data-inv-trocar-dossie style="padding:5px 8px;border-radius:8px;background:var(--bg2,rgba(128,128,128,.08));color:inherit;border:1px solid var(--bd,rgba(128,128,128,.25));font-size:12px;max-width:190px">
             ${todosDossies.map((d) => `<option value="${esc(d.id)}" ${d.id === dossie.id ? 'selected' : ''}>📁 ${esc(d.titulo.slice(0, 34))}</option>`).join('')}
           </select>
           <button type="button" class="btn s" data-inv-novo style="font-size:12px">+ Nova</button>
@@ -1634,7 +1634,7 @@
           (dossie.filtros_ativos || []).length
             ? dossie.filtros_ativos
                 .map(
-                  (f) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(245,197,66,.14);border:1px solid rgba(245,197,66,.4);font-size:11.5px;color:#fde68a">
+                  (f) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(245,197,66,.14);border:1px solid rgba(245,197,66,.4);font-size:11.5px;color:var(--ac,#9a6b16)">
                     ${esc(f.label)}
                     <button type="button" data-inv-rem-filtro="${esc(f.id)}" aria-label="Remover filtro" style="background:none;border:none;color:inherit;cursor:pointer;padding:0;font-weight:700">×</button>
                   </span>`
@@ -1645,7 +1645,7 @@
       </div>
 
       <form data-inv-form style="display:flex;gap:8px;margin-bottom:10px">
-        <input type="text" data-inv-input value="${esc(uiState.input)}" placeholder="Ex.: empresas brasileiras e americanas com lucro crescente 5 anos, ROE > 15%, baixa dívida…" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:inherit;font-size:13px" ${uiState.carregando ? 'disabled' : ''}>
+        <input type="text" data-inv-input value="${esc(uiState.input)}" placeholder="Ex.: empresas brasileiras e americanas com lucro crescente 5 anos, ROE > 15%, baixa dívida…" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--bd,rgba(128,128,128,.25));background:var(--bg2,rgba(128,128,128,.07));color:inherit;font-size:13px" ${uiState.carregando ? 'disabled' : ''}>
         <button type="submit" class="btn an-conselho-cta" ${uiState.carregando ? 'disabled' : ''}>${uiState.carregando ? 'Filtrando…' : 'Investigar'}</button>
       </form>
 
@@ -1654,7 +1654,7 @@
           ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
               ${dossie.perguntas_abertas
                 .map(
-                  (q) => `<button type="button" data-inv-sug="${esc(q)}" style="padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);color:inherit;font-size:11.5px;cursor:pointer;text-align:left">✨ ${esc(q)}</button>`
+                  (q) => `<button type="button" data-inv-sug="${esc(q)}" style="padding:5px 10px;border-radius:999px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.22));color:inherit;font-size:11.5px;cursor:pointer;text-align:left">✨ ${esc(q)}</button>`
                 )
                 .join('')}
             </div>`
@@ -1663,7 +1663,7 @@
 
       ${
         (dossie.mensagens || []).length
-          ? `<div style="max-height:140px;overflow-y:auto;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.08);margin-bottom:12px;font-size:12px;display:grid;gap:6px">
+          ? `<div style="max-height:140px;overflow-y:auto;padding:8px 10px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.08));border:1px solid rgba(255,255,255,.08);margin-bottom:12px;font-size:12px;display:grid;gap:6px">
               ${dossie.mensagens
                 .slice(-4)
                 .map(
@@ -1676,10 +1676,10 @@
 
       ${uiState.erro ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(239,68,68,.12);color:#fca5a5;font-size:12px;margin-bottom:10px">${esc(uiState.erro)}</div>` : ''}
 
-      <div style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,.12);padding-bottom:8px;margin-bottom:10px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--bd,rgba(128,128,128,.2));padding-bottom:8px;margin-bottom:10px">
         ${tabs
           .map(
-            ([id, lbl]) => `<button type="button" data-inv-aba="${id}" style="padding:6px 10px;border-radius:8px;border:1px solid ${uiState.aba === id ? '#f5c542' : 'rgba(255,255,255,.14)'};background:${uiState.aba === id ? 'rgba(245,197,66,.16)' : 'transparent'};color:inherit;font-size:12px;font-weight:${uiState.aba === id ? '700' : '500'};cursor:pointer">${esc(lbl)}</button>`
+            ([id, lbl]) => `<button type="button" data-inv-aba="${id}" style="padding:6px 10px;border-radius:8px;border:1px solid ${uiState.aba === id ? '#f5c542' : 'var(--bd,rgba(128,128,128,.22))'};background:${uiState.aba === id ? 'rgba(245,197,66,.16)' : 'transparent'};color:inherit;font-size:12px;font-weight:${uiState.aba === id ? '700' : '500'};cursor:pointer">${esc(lbl)}</button>`
           )
           .join('')}
       </div>
@@ -1696,21 +1696,19 @@
     const root = d.getElementById('an-root');
     if (!root) return;
 
-    // 1) Injeta o botão "🔍 Investigação" dentro de Research > Conselho (barra de modos ou barra de especialistas)
-    const modoBar = root.querySelector('[data-an-cmodo]')?.parentElement;
+    // 1) Injeta o botão "Investigação" com o MESMO layout (.an-c-pill) de Mesa Redonda e Duelo
     const conselhoBar = root.querySelector('.an-conselho-bar');
-    const alvoBar = modoBar || conselhoBar;
-    if (alvoBar && !alvoBar.querySelector('[data-inv-abrir]')) {
-      const btn = d.createElement('button');
-      btn.type = 'button';
-      btn.className = modoBar ? 'btn s' : 'an-conselho-pill';
-      btn.setAttribute('data-inv-abrir', '1');
-      btn.style.cssText = uiState.ativo
-        ? 'background:rgba(245,197,66,.22);border:1px solid #f5c542;color:#fde68a;font-weight:700'
-        : 'background:rgba(245,197,66,.12);border:1px solid rgba(245,197,66,.45);color:#fde68a;font-weight:600';
-      btn.textContent = '🔍 Investigação';
-      btn.title = 'Áurea Intelligence — Investigação Inteligente de Investimentos (BR + EUA)';
-      alvoBar.appendChild(btn);
+    if (conselhoBar) {
+      let btn = conselhoBar.querySelector('[data-inv-abrir]');
+      if (!btn) {
+        btn = d.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('data-inv-abrir', '1');
+        btn.title = 'Áurea Intelligence — Investigação Inteligente de Investimentos (BR + EUA)';
+        btn.innerHTML = '<span class="an-mono sm">✦</span><span><b>Investigação</b><small>Áurea · BR + EUA</small></span>';
+        conselhoBar.appendChild(btn);
+      }
+      btn.className = 'an-c-pill' + (uiState.ativo ? ' on' : '');
     }
 
     // 2) Se ativo, renderiza o estúdio dentro de Research > Conselho preservando o cabeçalho/navegação
