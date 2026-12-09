@@ -1,25 +1,25 @@
 {
   "coberturaTesesUS": 558,
-  "processedAt": "2026-12-08T23:39:42.818Z",
+  "processedAt": "2026-12-09T11:43:51.651Z",
   "mode": "rotina",
   "records": {
     "BR": 174,
     "US": 624
   },
   "changed": {
-    "BR": 173,
-    "US": 863
+    "BR": 164,
+    "US": 651
   },
   "metrics": {
     "universo_novos_BR": 0,
     "scanner": {
       "BR": {
-        "updates": 173,
+        "updates": 164,
         "errors": [],
         "blocked": false
       },
       "US": {
-        "updates": 294,
+        "updates": 328,
         "errors": [],
         "blocked": false
       }
@@ -37,12 +37,12 @@
       "source": "SEC company_tickers"
     },
     "sec": {
-      "updates": 556,
+      "updates": 311,
       "companies": 596,
       "asOf": "2026-12-08T19:03:04.717Z"
     },
     "documentos": {
-      "updates": 1,
+      "updates": 0,
       "blocked": false,
       "checked": 12
     },
