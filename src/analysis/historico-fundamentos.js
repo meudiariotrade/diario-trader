@@ -11,6 +11,9 @@
  const bi=v=>v==null||!Number.isFinite(v)?'—':Math.abs(v)>=1e9?fmt(v/1e9,1)+' bi':fmt(v/1e6,0)+' mi';
  const div=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&b!==0?a/b:null;
  const media=xs=>{const v=xs.filter(Number.isFinite);return v.length?v.reduce((s,x)=>s+x,0)/v.length:null};
+ /* v1436: Graham pela fonte única (DiarioScreenersInteligencia.grahamValor). */
+ const SIg=()=>w.DiarioScreenersInteligencia||(typeof require==='function'?(()=>{try{return require('./screeners-inteligencia.js')}catch(_){return null}})():null);
+ const grahamU=(lpa,vpa)=>{const s=SIg();return s?.grahamValor?s.grahamValor(lpa,vpa):null};
  const cagr=(a,b,n)=>Number.isFinite(a)&&Number.isFinite(b)&&a>0&&b>0&&n>0?Math.pow(b/a,1/n)-1:null;
 
  /* ---------- cálculo puro ---------- */
@@ -22,7 +25,7 @@
   const ult=anos.length?hist.anos[anos[anos.length-1]]:null,acoesHoje=ult?.acoes>0?(!hist.cik&&ult.pl>0&&ult.pl/ult.acoes>1000?ult.acoes*1000:ult.acoes):null;
   // v1425 (auditoria 360): ROE só com PL positivo (prejuízo ÷ PL negativo aparecia como ROE positivo, ex.: SEQL3 +107%).
   const serie=anos.map(ano=>{const x=hist.anos[ano]||{},p=fimAno(ano),dl=Number.isFinite(x.div)?x.div-(x.cx||0):null;
-   const intr=x.luc>0&&x.pl>0&&acoesHoje?Math.sqrt(22.5*x.luc*x.pl)/acoesHoje:null,d=dps(ano);
+   const intr=x.luc>0&&x.pl>0&&acoesHoje?grahamU(x.luc/acoesHoje,x.pl/acoesHoje):null,d=dps(ano);
    return {ano,rec:x.rec??null,luc:x.luc??null,pl:x.pl??null,dl,dvd:x.dvd??null,acoes:x.acoes??null,fco:Number.isFinite(x.fco)?x.fco:null,ebitda:Number.isFinite(x.ebit)?x.ebit+(x.da||0):null,
     roe:x.pl>0?div(x.luc,x.pl):null,margem:div(x.luc,x.rec),dlpl:dl==null?null:div(dl,x.pl),payout:div(x.dvd,x.luc),
     preco:p?.c??null,dy:p&&d>0?d/p.c:p?0:null,dps:d||null,intrinseco:intr,
@@ -44,7 +47,7 @@
   const desconto=atual.preco&&atual.intrinseco?atual.preco/atual.intrinseco-1:null;
   /* v1432: Graham com lucro médio dos últimos 5 exercícios (suaviza ano fora da curva) sobre o PL do último balanço. */
   const ult5=serie.slice(-5),lucMedio=media(ult5.map(x=>x.luc)),anosLuc=ult5.filter(x=>Number.isFinite(x.luc)).length;
-  const grahamMedio=anosLuc>=3&&lucMedio>0&&u.pl>0&&acoesHoje?Math.sqrt(22.5*lucMedio*u.pl)/acoesHoje:null;
+  const grahamMedio=anosLuc>=3&&lucMedio>0&&u.pl>0&&acoesHoje?grahamU(lucMedio/acoesHoje,u.pl/acoesHoje):null;
   const descontoMedio=atual.preco&&grahamMedio?atual.preco/grahamMedio-1:null;
   /* v1432: qualidade do lucro — quanto do lucro virou caixa (FCO ÷ lucro, soma de 5 exercícios) e trajetória da dívida. */
   const par=ult5.filter(x=>Number.isFinite(x.fco)&&Number.isFinite(x.luc)),somaF=par.reduce((a,x)=>a+x.fco,0),somaL=par.reduce((a,x)=>a+x.luc,0);

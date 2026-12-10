@@ -2258,7 +2258,7 @@ function rebalancearCarteiraUS(usRows,opts={}){
   const px=N(r.preco_referencia??r.preco??r.price);
   const pl=N(r.pl),pvp=N(r.pvp),dy=N(r.dividend_yield??r.dy);
   const lpa=px&&pl>0?px/pl:null,vpa=px&&pvp>0?px/pvp:null;
-  const graham=lpa>0&&vpa>0?Math.sqrt(22.5*lpa*vpa):null;
+  const graham=root.DiarioScreenersInteligencia?.grahamValor?root.DiarioScreenersInteligencia.grahamValor(lpa,vpa):null; // v1436: fonte única
   return {
    ...r,
    ticker:String(r.ticker).toUpperCase(),

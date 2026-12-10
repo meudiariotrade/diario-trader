@@ -331,6 +331,9 @@
  // próprio snapshot (P/L, P/VP, DY, valor de mercado e cotação da mesma data) e marca o método como "estimado".
  // A nota (score) continua exigindo os insumos auditados; a estimativa serve só para o preço justo exibido.
  const finitePositive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0?x:null;
+ /* v1436: fórmula de Graham numa fonte única para todo o app (Rankings, Análises, teses, avaliação histórica e recuperação de dados). */
+ const grahamValor=(lpa,vpa)=>{const l=Number(lpa),v=Number(vpa);return Number.isFinite(l)&&Number.isFinite(v)&&l>0&&v>0?Math.sqrt(22.5*l*v):null};
+ const grahamPorMultiplos=(preco,pl,pvp)=>{const p=Number(preco),a=Number(pl),b=Number(pvp);return Number.isFinite(p)&&p>0&&Number.isFinite(a)&&a>0&&Number.isFinite(b)&&b>0?grahamValor(p/a,p/b):null};
  const pctRatio=x=>typeof x!=='number'||!Number.isFinite(x)||x<0?null:x<=1?x:x<=100?x/100:null;
  // v1425 (auditoria 360): DY e payout implícito do snapshot vêm SEMPRE em % (0,7 = 0,7%). pctRatio tratava
  // valor ≤ 1 como fração e inflava o Bazin em até 100× (DY 1,0% virava 100%). Payout projetado e manual seguem aceitando fração (contrato v781).
@@ -400,7 +403,7 @@
   const pvpRef=finitePositive(row.pvp);
   const lpa=finitePositive(row.lpa)??(price!==null&&plRef!==null?(est.graham=true,price/plRef):null),
    vpa=finitePositive(row.vpa)??(price!==null&&pvpRef!==null?(est.graham=true,price/pvpRef):null);
-  if(lpa!==null&&vpa!==null)result.methods.graham=Math.sqrt(22.5*lpa*vpa);
+  if(lpa!==null&&vpa!==null)result.methods.graham=grahamValor(lpa,vpa);
   else result.reasons.graham='Graham requer LPA e VPA positivos da mesma classe da ação';
   for(const [key,fair]of Object.entries(result.methods)){
    if(fair!==null&&(!Number.isFinite(fair)||fair<=0)){
@@ -656,7 +659,7 @@
   const vpa=preco&&pvp?preco/pvp:finitePositive(row.vpa);
   const dpa=preco&&dy&&dy>0?preco*dy/100:finitePositive(row.dpa_12m);
 
-  const graham=lpa&&vpa?Math.sqrt(22.5*lpa*vpa):null;
+  const graham=lpa&&vpa?grahamValor(lpa,vpa):null;
   const bazinDin=dpa?dpa/yieldBazin:null;
   const gordonDin=dpa?dpa*(1+gordonG)/(gordonKe-gordonG):null;
 
@@ -738,5 +741,5 @@
  }
 
  function methodology(m){return (weights[m==='US'?'US':'BR']).map(g=>g.name+' '+g.weight+'%').join(' • ')}
- return Object.freeze({diagnostics,qualityFlags,methodology,weights,financeWeights,financialSubtype,groupsFor,definitions:defs,calculate:item,valuationBR,dynamicValuationBR,precoJustoAcao,precoTeto:(lucro,payout,acoes,y)=>{const l=finitePositive(lucro),p=pctRatio(payout),a=finitePositive(acoes),r=finitePositive(y);return l!==null&&p!==null&&p>0&&a!==null&&r!==null?l*p/a/r:null},dividendYears,auditLineage,blendValuationBR,auditValuationEvidenceBR,reconcileValuationBR,SECTOR_PROFILES,sectorProfile,sectorRiskAssessment,version:'v2.4-valdin'});
+ return Object.freeze({diagnostics,qualityFlags,methodology,weights,financeWeights,financialSubtype,groupsFor,definitions:defs,calculate:item,valuationBR,dynamicValuationBR,precoJustoAcao,grahamValor,grahamPorMultiplos,precoTeto:(lucro,payout,acoes,y)=>{const l=finitePositive(lucro),p=pctRatio(payout),a=finitePositive(acoes),r=finitePositive(y);return l!==null&&p!==null&&p>0&&a!==null&&r!==null?l*p/a/r:null},dividendYears,auditLineage,blendValuationBR,auditValuationEvidenceBR,reconcileValuationBR,SECTOR_PROFILES,sectorProfile,sectorRiskAssessment,version:'v2.4-valdin'});
 });

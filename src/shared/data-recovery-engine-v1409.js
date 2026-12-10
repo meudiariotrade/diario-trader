@@ -18,6 +18,10 @@
   else root.DiarioDataRecovery = api;
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
+  /* v1436: fórmula de Graham pela fonte única (DiarioScreenersInteligencia), a mesma de Rankings, Análises e PDFs. */
+  const SIg = () => (w && w.DiarioScreenersInteligencia) || (typeof require === 'function' ? (() => { try { return require('../analysis/screeners-inteligencia.js'); } catch (_) { return null; } })() : null);
+  const grahamU = (lpa, vpa) => { const s = SIg(); return s && s.grahamValor ? s.grahamValor(lpa, vpa) : null; };
+  const grahamMult = (preco, pl, pvp) => { const s = SIg(); return s && s.grahamPorMultiplos ? s.grahamPorMultiplos(preco, pl, pvp) : null; };
 
   const VERSAO = 1428;
   const CHECKPOINT_KEY = 'dt-data-health-checkpoint-v1409';
@@ -1629,10 +1633,10 @@
     if (checkSetor('preco_justo')) {
       const grahamScreener =
         recuperar && preco > 0 && plScrRaw > 0 && pvpScrRaw > 0
-          ? round(preco * Math.sqrt(22.5 / (plScrRaw * pvpScrRaw)), 2)
+          ? round(grahamMult(preco, plScrRaw, pvpScrRaw), 2)
           : null;
       if (recuperar && lpaCvm > 0 && vpaCvm > 0) {
-        const graham = round(Math.sqrt(22.5 * lpaCvm * vpaCvm), 2);
+        const graham = round(grahamU(lpaCvm, vpaCvm), 2);
         indicadores.preco_justo = criarRegistroIndicador({
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'preco_justo',
           valor: graham, moeda, unidade: moeda,
@@ -1765,7 +1769,7 @@
             const lpaUs = ni / acoesUs, vpaUs = pat / acoesUs;
             indicadores.preco_justo = criarRegistroIndicador({
               ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'preco_justo',
-              valor: round(Math.sqrt(22.5 * lpaUs * vpaUs), 2), moeda: 'USD', unidade: 'USD',
+              valor: round(grahamU(lpaUs, vpaUs), 2), moeda: 'USD', unidade: 'USD',
               periodo: per, data_divulgacao: per, fonte: `${f} + preço e valor de mercado do Screener`,
               metodologia: `Fórmula de Graham √(22,5 × LPA ${round(lpaUs, 2)} × VPA ${round(vpaUs, 2)}), com lucro e patrimônio do 10-K ÷ ações (valor de mercado ÷ preço)`,
               status: ESTADOS.OK, recuperado: true,
