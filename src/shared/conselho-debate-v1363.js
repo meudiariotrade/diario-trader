@@ -155,12 +155,17 @@
       if (risco.alertas.length) linhasRisco.push(`Alertas ativos de risco: ${risco.alertas.join(' | ')}`);
     }
 
+    /* v1437: tese registrada pelo usuário e mudanças vistas pelo Monitor de Teses (sem recomendação automática). */
+    let linhasTese = [];
+    try { linhasTese = w.DiarioTeses?.paraConselhoTk?.(tk) || []; } catch { linhasTese = []; }
+
     return [
       `Ative o MODO DEBATE DO CONSELHO (arquitetura TradingAgents) para ${tk}. Use APENAS os dados reais abaixo sem inventar preços ou indicadores.`,
       '',
       '=== DOSSIÊ DO ATIVO ===',
       ...linhasDados,
       ...(linhasRisco.length ? ['', '=== COMITÊ DE RISCO & MEMÓRIA REFLEXIVA DO TRADER ===', ...linhasRisco] : []),
+      ...(linhasTese.length ? ['', '=== MINHA TESE REGISTRADA ===', ...linhasTese, 'Diga se os dados e as mudanças acima confirmam, enfraquecem ou invalidam a minha tese, ponto a ponto. Uma mudança de indicador sozinha não é motivo para comprar ou vender.'] : []),
       '',
       'Estruture a resposta EXATAMENTE nestas 4 seções curtas e objetivas:',
       '1) 🐂 TOURO (Graham + Livermore): melhor argumento pró-operação com base em fundamentos, tendência e assimetria.',
