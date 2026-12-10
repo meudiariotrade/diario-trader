@@ -810,6 +810,8 @@
     ativo: false,
     carregando: false,
     progresso: '',
+    mensagem: '',
+    modoUltimo: 'rec',
     relatorio: null,
     filtroMercado: 'TODOS',
     filtroSetor: 'TODOS',
@@ -818,30 +820,42 @@
     tickerDetalhe: 'BPAC11',
   };
 
-  async function fetchJsonSafe(localPath, fallbackUrl) {
+  async function fetchJsonSafe(localPath, fallbackUrl, forcarRede = false) {
+    const opts = { cache: forcarRede ? 'no-store' : 'default' };
+    const bust = (u) => {
+      if (!forcarRede || !u) return u;
+      return u + (u.includes('?') ? '&' : '?') + '_dhc=' + Date.now();
+    };
     try {
-      const r = await fetch(localPath, { cache: 'default' });
+      const r = await fetch(bust(localPath), opts);
       if (r.ok) return await r.json();
     } catch {}
     if (fallbackUrl) {
       try {
-        const r2 = await fetch(fallbackUrl, { cache: 'default' });
+        const r2 = await fetch(bust(fallbackUrl), opts);
         if (r2.ok) return await r2.json();
       } catch {}
     }
     return null;
   }
 
-  async function rodarDiagnosticoBrowser(recuperar = true) {
+  async function rodarDiagnosticoBrowser(recuperar = true, opcoes = {}) {
+    if (ui.carregando) return ui.relatorio;
+    const forcarRede = Boolean(opcoes && opcoes.forcarRede);
     ui.carregando = true;
-    ui.progresso = 'Carregando bases CVM, SEC EDGAR e Screeners…';
+    ui.modoUltimo = recuperar ? 'rec' : 'diag';
+    ui.mensagem = '';
+    ui.progresso = forcarRede
+      ? 'Buscando bases atualizadas (CVM, SEC EDGAR e Screeners)…'
+      : 'Carregando bases CVM, SEC EDGAR e Screeners…';
     montarHealthCenter();
+    let ultimoPaint = 0;
     try {
       const [cvm, sec, scrBR, scrUS] = await Promise.all([
-        fetchJsonSafe('./dados-publicos/cvm-historico.json', RAW_GITHUB + 'cvm-historico.json'),
-        fetchJsonSafe('./dados-publicos/sec-fundamentos.json', RAW_GITHUB + 'sec-fundamentos.json'),
-        fetchJsonSafe(SCREENERS_BASE + '/v1/screeners?market=BR&snapshot=1&universe=1', null),
-        fetchJsonSafe(SCREENERS_BASE + '/v1/screeners?market=US&snapshot=1&universe=1', null),
+        fetchJsonSafe('./dados-publicos/cvm-historico.json', RAW_GITHUB + 'cvm-historico.json', forcarRede),
+        fetchJsonSafe('./dados-publicos/sec-fundamentos.json', RAW_GITHUB + 'sec-fundamentos.json', forcarRede),
+        fetchJsonSafe(SCREENERS_BASE + '/v1/screeners?market=BR&snapshot=1&universe=1', null, forcarRede),
+        fetchJsonSafe(SCREENERS_BASE + '/v1/screeners?market=US&snapshot=1&universe=1', null, forcarRede),
       ]);
       const listaBr = Array.isArray(scrBR?.universe_rows) ? scrBR.universe_rows : Array.isArray(scrBR?.rows) ? scrBR.rows : [];
       const listaUs = Array.isArray(scrUS?.universe_rows) ? scrUS.universe_rows : Array.isArray(scrUS?.rows) ? scrUS.rows : [];
@@ -854,9 +868,27 @@
         batchSize: 60,
         recuperar,
         onProgress: ({ offset, total }) => {
-          ui.progresso = `Analisando em lotes: ${offset}/${total} ativos…`;
+          ui.progresso = `${recuperar ? 'Recuperando' : 'Auditando'} em lotes: ${offset}/${total} ativos…`;
+          const agora = Date.now();
+          if (agora - ultimoPaint > 180 || offset >= total) {
+            ultimoPaint = agora;
+            montarHealthCenter();
+          }
         },
       });
+      const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const r = ui.relatorio;
+      if (recuperar) {
+        ui.mensagem = r.falhas_pendentes > 0
+          ? `Recuperação concluída às ${hora}: ${r.indicadores_recuperados} indicadores recuperados (cobertura ${fmtNum(r.taxa_cobertura_pct, 1, '%')}). Os ${r.falhas_pendentes} pendentes não constam nas bases CVM/SEC/Screeners atuais — toque no card PENDENTES para inspecionar.`
+          : `Recuperação concluída às ${hora}: 100% dos indicadores aplicáveis preenchidos.`;
+      } else {
+        ui.mensagem = `Diagnóstico (sem recuperação) concluído às ${hora}: cobertura base de ${fmtNum(r.taxa_cobertura_pct, 1, '%')} com ${r.falhas_pendentes} indicadores pendentes. Toque em ⚡ Recuperar Ausentes para aplicar o motor de recuperação.`;
+      }
+      return ui.relatorio;
+    } catch (err) {
+      ui.mensagem = 'Falha ao consultar bases de dados: ' + (err?.message || 'verifique sua conexão e tente novamente.');
+      return null;
     } finally {
       ui.carregando = false;
       ui.progresso = '';
@@ -869,7 +901,11 @@
     const ativosFiltrados = (r?.ativos || []).filter((a) => {
       if (ui.filtroMercado !== 'TODOS' && a.mercado !== ui.filtroMercado) return false;
       if (ui.filtroSetor !== 'TODOS' && a.tipo_setor !== ui.filtroSetor) return false;
-      if (ui.filtroStatus !== 'TODOS' && a.status_ativo !== ui.filtroStatus) return false;
+      if (ui.filtroStatus === 'PENDENTES') {
+        if ((a.ok_count || 0) >= (a.aplicaveis || 0)) return false;
+      } else if (ui.filtroStatus !== 'TODOS' && a.status_ativo !== ui.filtroStatus) {
+        return false;
+      }
       if (ui.buscaTicker && !`${a.ticker} ${a.empresa}`.toUpperCase().includes(ui.buscaTicker.toUpperCase())) return false;
       return true;
     });
@@ -883,13 +919,14 @@
           <div style="font-size:11.5px;opacity:.8">${esc(r?.cobertura_real || 'Pronto para auditar Brasil (CVM/B3) e EUA (SEC EDGAR/NYSE/Nasdaq) em lotes.')}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" class="btn s" data-dhc-run="diag" ${ui.carregando ? 'disabled' : ''}>🔍 Diagnóstico</button>
-          <button type="button" class="btn an-conselho-cta" data-dhc-run="rec" ${ui.carregando ? 'disabled' : ''} style="padding:6px 12px;font-size:12px">⚡ Recuperar Ausentes</button>
-          ${r ? '<button type="button" class="btn s" data-dhc-export="1">⬇ Exportar JSON</button>' : ''}
+          <button type="button" class="btn s" data-dhc-run="diag" ${ui.carregando ? 'disabled' : ''} style="touch-action:manipulation;cursor:pointer">🔍 Diagnóstico</button>
+          <button type="button" class="btn an-conselho-cta" data-dhc-run="rec" ${ui.carregando ? 'disabled' : ''} style="padding:6px 12px;font-size:12px;touch-action:manipulation;cursor:pointer">⚡ Recuperar Ausentes</button>
+          ${r ? '<button type="button" class="btn s" data-dhc-export="1" style="touch-action:manipulation;cursor:pointer">⬇ Exportar JSON</button>' : ''}
         </div>
       </header>
 
       ${ui.carregando ? `<div style="padding:10px;border-radius:8px;background:var(--bg2,rgba(128,128,128,.08));font-size:12.5px;margin-bottom:10px">⏳ ${esc(ui.progresso || 'Executando varredura em lotes…')}</div>` : ''}
+      ${!ui.carregando && ui.mensagem ? `<div style="padding:9px 10px;border-radius:8px;background:rgba(16,185,129,.10);border:1px solid rgba(16,185,129,.30);font-size:12px;line-height:1.4;margin-bottom:10px">✓ ${esc(ui.mensagem)}</div>` : ''}
 
       ${
         r
@@ -899,8 +936,17 @@
               <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">COBERTURA REAL</div><b style="font-size:16px;color:#10b981">${fmtNum(r.taxa_cobertura_pct, 1, '%')}</b></div>
               <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">RECUPERADOS</div><b style="font-size:16px;color:var(--ac,#9a6b16)">${r.indicadores_recuperados}</b></div>
               <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">NÃO APLICÁVEIS (SETOR)</div><b style="font-size:16px">${r.indicadores_nao_aplicaveis}</b></div>
-              <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">PENDENTES</div><b style="font-size:16px;color:#ef4444">${r.falhas_pendentes}</b></div>
+              <button type="button" data-dhc-status="PENDENTES" title="Filtrar ativos com indicadores pendentes" style="text-align:left;padding:8px;border-radius:10px;background:${ui.filtroStatus === 'PENDENTES' ? 'rgba(239,68,68,.12)' : 'var(--bg2,rgba(128,128,128,.07))'};border:1px solid ${ui.filtroStatus === 'PENDENTES' ? '#ef4444' : 'var(--bd,rgba(128,128,128,.18))'};color:inherit;cursor:pointer;touch-action:manipulation"><div style="font-size:10px;opacity:.75">PENDENTES ▸</div><b style="font-size:16px;color:#ef4444">${r.falhas_pendentes}</b></button>
             </div>
+            ${
+              Object.keys(r.por_categoria || {}).length
+                ? `<div style="font-size:11px;opacity:.82;margin-bottom:10px;line-height:1.45"><b>Causas dos pendentes:</b> ${Object.entries(r.por_categoria)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 4)
+                    .map(([k, v]) => `${esc(k.replace(/_/g, ' '))}: <b>${v}</b>`)
+                    .join(' · ')}</div>`
+                : ''
+            }
 
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
               <input type="text" data-dhc-busca value="${esc(ui.buscaTicker)}" placeholder="Buscar ticker (ex.: BPAC11, WEGE3, MSFT)…" style="flex:1;min-width:160px;padding:6px 10px;border-radius:8px;border:1px solid var(--bd,rgba(128,128,128,.25));background:var(--bg2,transparent);color:inherit;font-size:12px">
@@ -915,6 +961,13 @@
                 <option value="SEGURADORA" ${ui.filtroSetor === 'SEGURADORA' ? 'selected' : ''}>Seguradoras</option>
                 <option value="REIT_FII" ${ui.filtroSetor === 'REIT_FII' ? 'selected' : ''}>REITs / FIIs</option>
                 <option value="INDUSTRIAL_GERAL" ${ui.filtroSetor === 'INDUSTRIAL_GERAL' ? 'selected' : ''}>Geral / Indústria</option>
+              </select>
+              <select data-dhc-f="status" style="padding:6px;border-radius:8px;border:1px solid var(--bd,rgba(128,128,128,.25));background:var(--bg2,transparent);color:inherit;font-size:12px">
+                <option value="TODOS" ${ui.filtroStatus === 'TODOS' ? 'selected' : ''}>Todos Status</option>
+                <option value="PENDENTES" ${ui.filtroStatus === 'PENDENTES' ? 'selected' : ''}>Somente Pendentes</option>
+                <option value="COMPLETO" ${ui.filtroStatus === 'COMPLETO' ? 'selected' : ''}>Completos</option>
+                <option value="PARCIAL" ${ui.filtroStatus === 'PARCIAL' ? 'selected' : ''}>Parciais</option>
+                <option value="SEM_DADOS" ${ui.filtroStatus === 'SEM_DADOS' ? 'selected' : ''}>Sem Dados</option>
               </select>
             </div>
 
@@ -1014,41 +1067,86 @@
       }
       const runBtn = t?.closest?.('[data-dhc-run]');
       if (runBtn) {
-        void rodarDiagnosticoBrowser(runBtn.getAttribute('data-dhc-run') === 'rec');
+        e.preventDefault();
+        e.stopPropagation();
+        void rodarDiagnosticoBrowser(runBtn.getAttribute('data-dhc-run') === 'rec', { forcarRede: true });
+        return;
+      }
+      const stBtn = t?.closest?.('[data-dhc-status]');
+      if (stBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const alvo = stBtn.getAttribute('data-dhc-status');
+        ui.filtroStatus = ui.filtroStatus === alvo ? 'TODOS' : alvo;
+        montarHealthCenter();
         return;
       }
       const detBtn = t?.closest?.('[data-dhc-det]');
       if (detBtn) {
+        e.preventDefault();
+        e.stopPropagation();
         ui.tickerDetalhe = detBtn.getAttribute('data-dhc-det');
         montarHealthCenter();
         return;
       }
       if (t?.closest?.('[data-dhc-export]') && ui.relatorio) {
+        e.preventDefault();
+        e.stopPropagation();
+        const jsonTxt = JSON.stringify(ui.relatorio, null, 2);
+        const fname = `data-health-report-${new Date().toISOString().slice(0, 10)}.json`;
         try {
-          const blob = new Blob([JSON.stringify(ui.relatorio, null, 2)], { type: 'application/json' });
+          const blob = new Blob([jsonTxt], { type: 'application/json' });
+          const file = typeof File === 'function' ? new File([blob], fname, { type: 'application/json' }) : null;
+          if (file && w.navigator?.canShare?.({ files: [file] }) && typeof w.navigator?.share === 'function') {
+            w.navigator.share({ files: [file], title: 'Data Health Report' }).catch(() => {});
+            ui.mensagem = `Relatório pronto para compartilhar (${fname}).`;
+            montarHealthCenter();
+            return;
+          }
           const url = URL.createObjectURL(blob);
           const a = doc.createElement('a');
           a.href = url;
-          a.download = `data-health-report-${new Date().toISOString().slice(0, 10)}.json`;
+          a.download = fname;
+          a.style.display = 'none';
+          (doc.body || doc.documentElement).appendChild(a);
           a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-        } catch {}
+          setTimeout(() => {
+            a.remove();
+            URL.revokeObjectURL(url);
+          }, 1500);
+          ui.mensagem = `Download iniciado: ${fname}.`;
+          montarHealthCenter();
+        } catch {
+          try {
+            w.navigator?.clipboard?.writeText?.(jsonTxt);
+            ui.mensagem = 'JSON copiado para a área de transferência.';
+            montarHealthCenter();
+          } catch {}
+        }
       }
     });
     doc.addEventListener('change', (e) => {
       const f = e.target?.getAttribute?.('data-dhc-f');
       if (f === 'mercado') { ui.filtroMercado = e.target.value; montarHealthCenter(); }
       else if (f === 'setor') { ui.filtroSetor = e.target.value; montarHealthCenter(); }
+      else if (f === 'status') { ui.filtroStatus = e.target.value; montarHealthCenter(); }
     });
     doc.addEventListener('input', (e) => {
       if (e.target?.matches?.('[data-dhc-busca]')) {
+        const pos = e.target.selectionStart;
         ui.buscaTicker = e.target.value;
         if (ui.buscaTicker.trim().length >= 4) ui.tickerDetalhe = ui.buscaTicker.trim().toUpperCase();
         montarHealthCenter();
+        const inp = doc.querySelector('#data-health-v1409 [data-dhc-busca]');
+        if (inp) {
+          inp.focus();
+          try { if (typeof pos === 'number') inp.setSelectionRange(pos, pos); } catch {}
+        }
       }
     });
     doc.addEventListener('diario:render', () => w.requestAnimationFrame(montarHealthCenter));
     doc.addEventListener('click', (e) => {
+      if (e.target?.closest?.('#data-health-v1409')) return;
       if (e.target?.closest?.('#an-root')) w.requestAnimationFrame(montarHealthCenter);
     });
   }
