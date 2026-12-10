@@ -300,8 +300,10 @@ try {
         const v=viva(k);if(!v||!(+v.px>0))return null;const c=v.chg==null||v.chg===""?null:+v.chg;const eua=/^(\^GSPC|\^IXIC|EWZ)$/.test(k)&&+v.fechamentoAnterior>0?baseEua:"";
         return {rotulo:n,valor:q(v.px),detalhe:c==null?"variação indisponível":Q(c)+eua+(v.fechado?" · fechado":""),tom:c==null?"":c>=0?"g":"r"};
       }).filter(Boolean);
-      return '<section class="v4-summary v829-kpis" aria-label="Resumo do mercado"'+(itens.length?'':' data-v1119-empty="1"')+'>'+(itens.length?U.kpis(itens):'<p class="v4-sub">Cotações carregando na barra superior.</p>')+'</section>';
+      return '<section class="v4-summary v829-kpis" aria-label="Resumo do mercado"'+(itens.length?'':window.DiarioVivo?.esqueletoKpis?' data-dv-carregando="1"':' data-v1119-empty="1"')+'>'+(itens.length?U.kpis(itens):(window.DiarioVivo?.esqueletoKpis?window.DiarioVivo.esqueletoKpis(["Ibovespa","Dólar","S&P 500","Nasdaq Comp.","EWZ","Bitcoin"]):'<p class="v4-sub">Cotações carregando na barra superior.</p>'))+'</section>';
     }
+    /* v1438: os cards de mercado se atualizam sozinhos (src/shared/cotacoes-vivas.js), lendo os mesmos caches. */
+    window.DiarioInicioKpisV1438=v829MercadoKpis;
     /* v829: KPIs pessoais no topo do Meu dia (resultado, limites, risco disponível, trades). */
     function v829DiaKpis(resultado,meta,perdaMax,trades) {
       const U=window.DiarioUI;if(!U)return "";

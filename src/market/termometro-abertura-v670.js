@@ -245,7 +245,7 @@
       ? '<small class="dt670-pend">Variação teórica calculada · aguardando '+detalhe+'</small>'
       : '<small>Ref. sessão '+nfmt(base, nome==="WIN"?0:2)+' → teórico <b>'+nfmt(projetado,nome==="WIN"?0:2)+'</b> '+(nome==="WIN"?"pts":"pts · futuro")+'</small>';
     const diferenca = !semProxies && !semBase && nome === "WIN" ? '<small class="dt670-pt">'+(d>0?"+":"")+nfmt(d,0)+' pontos</small>' : '';
-    return '<div class="dt670-instrument" data-dt670-ativo="'+sigla+'"><div class="dt670-val"><span><b>'+nome+'</b><small>'+sigla+'</small></span><strong class="'+cls(value)+'">'+taxa(value)+'</strong></div>'+diferenca+complemento+'</div>';
+    return '<div class="dt670-instrument" data-dt670-ativo="'+sigla+'"><div class="dt670-val"><span><b>'+nome+'</b><small>'+sigla+'</small></span><strong data-odo="dt670-'+nome+'" class="'+cls(value)+'">'+taxa(value)+'</strong></div>'+diferenca+complemento+'</div>';
   }
   function html(v) {
     const pendWin = [["EWZ","ewz"],["S&P futuro","spf"],["WTI","wti"],["fechamento WIN","winBase"]].filter(([_,k])=>v[k]===null).map(([n])=>n);

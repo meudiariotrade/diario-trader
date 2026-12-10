@@ -74,9 +74,10 @@ const NUMEROS = '.ui-kpi b, .dt975-ops-pl, .ib1301-k>b, [data-contar]';
 const BARRAS = '.dt975-pbar>*, .v4-rbar>*, .v514-bar>*, .ib1301-amp>i, [role=progressbar]>*';
 const TABLIST_SEL = '[role="tablist"], .m403-primary-tabs, .v4-tabs, .mt1341-subtabs, .jr-subtabs, .rtq-tabs, .mtv-modos, .an830-seg, .dt394-nav-list';
 const SHARED_TRIGGERS = '[data-fa-abrir], [data-tech-detail], [data-mt-ev], [data-mtv-ab], [data-jrab], [data-c561]';
-const MAX_CARDS = 10, MAX_NUMEROS = 12, MAX_BARRAS = 24;
+const GRAFICOS = 'svg[data-uim-vals], svg.v4-chart, svg.eco-plot, svg.m403-line-chart, svg.dt393-perf-svg, svg.pfsvg, svg.gp-spark, svg.dt966-spark, svg.m409-plot, svg.lvg-svg, svg.dt968-svg, svg.tf413-svg, svg.a691-svg, svg.scr-svg, svg.rd-svg, svg.m606-svg';
+const MAX_CARDS = 10, MAX_NUMEROS = 12, MAX_BARRAS = 24, MAX_GRAFICOS = 6;
 
-const API = { versao: 1353, numeroNoTexto, formatar, quadro, deveAnimar, direcaoRota, direcaoAba, suave, EASE, CARDS, NUMEROS, BARRAS, ORDEM_ROTAS };
+const API = { versao: 1438, numeroNoTexto, formatar, quadro, deveAnimar, direcaoRota, direcaoAba, suave, EASE, CARDS, NUMEROS, BARRAS, GRAFICOS, ORDEM_ROTAS };
 const d = w.document;
 if (!d || !d.addEventListener || typeof w.matchMedia !== 'function') return API;
 
@@ -101,21 +102,34 @@ function cancelarAtivas() {
 }
 
 /* ---------- 1) Smooth Page Transitions + contagem de KPIs ---------- */
-function contar(el, dur = 560) {
+function contar(el, dur = 520) {
+  // v1438: só número puro (sem filhos), para nunca apagar marcação interna.
+  if (!el || el.childElementCount || el.hasAttribute('data-contando') || el.hasAttribute('data-uim-final')) return;
   const original = el.textContent;
   const info = numeroNoTexto(original);
   if (!info || info.valor === 0) return;
+  // data-contando avisa ui-momentos (números rolando) e as cotações vivas para não mexerem durante a contagem.
+  el.setAttribute('data-contando', original);
+  const fim = () => el.removeAttribute('data-contando');
   let escrito = null;
   const t0 = performance.now();
   const passo = (t) => {
     // a tela foi repintada no meio (cotação nova, troca de aba): para e não mexe mais
-    if (!el.isConnected || (escrito !== null && el.textContent !== escrito)) return;
+    if (!el.isConnected || (escrito !== null && el.textContent !== escrito)) { fim(); return; }
     const q = quadro(info, (t - t0) / dur);
-    if (q === null) { el.textContent = original; return; }
+    if (q === null) { el.textContent = original; w.setTimeout(fim, 80); return; }
     el.textContent = escrito = q;
     w.requestAnimationFrame(passo);
   };
   w.requestAnimationFrame(passo);
+}
+/* v1438: gráficos de linha entram desenhando da esquerda para a direita (uma vez por troca de tela).
+ * clip-path não mexe no layout (CLS 0); tudo some com prefers-reduced-motion. */
+function desenharGrafico(svg, i = 0) {
+  rodarAnim(svg, [
+    { clipPath: 'inset(0 100% 0 0)', opacity: 0.4 },
+    { clipPath: 'inset(0 0 0 0)', opacity: 1 },
+  ], { duration: 520, delay: 80 + i * 40, easing: EASE, fill: 'backwards' });
 }
 
 function entrar(app, dir = 0) {
@@ -142,6 +156,10 @@ function entrar(app, dir = 0) {
       { transform: 'scaleX(1)', transformOrigin: 'left center' },
     ], { duration: 280, delay: 40 + i * 14, easing: EASE, fill: 'backwards' });
   });
+  if (reduzir()) return;
+  // v1438: indicadores principais contam até o valor real (devolvendo o texto exato no fim)
+  [...app.querySelectorAll(NUMEROS)].slice(0, MAX_NUMEROS).forEach((el) => contar(el));
+  [...app.querySelectorAll(GRAFICOS)].slice(0, MAX_GRAFICOS).forEach((g, i) => desenharGrafico(g, i));
 }
 
 /* ---------- 2) SPA Navigation State Preservation (sem manter múltiplas telas montadas) ---------- */
@@ -261,5 +279,5 @@ d.addEventListener('click', (e) => {
   } catch (er) { reenviando = true; try { bt.click(); } finally { reenviando = false; } }
 }, true);
 
-return Object.freeze({ ...API, entrar, contar, animarAba, animarElementoCompartilhado, animarMorph, cancelarAtivas });
+return Object.freeze({ ...API, entrar, contar, desenharGrafico, animarAba, animarElementoCompartilhado, animarMorph, cancelarAtivas });
 });

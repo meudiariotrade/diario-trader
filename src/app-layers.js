@@ -31786,8 +31786,10 @@ try {
         const v=viva(k);if(!v||!(+v.px>0))return null;const c=v.chg==null||v.chg===""?null:+v.chg;const eua=/^(\^GSPC|\^IXIC|EWZ)$/.test(k)&&+v.fechamentoAnterior>0?baseEua:"";
         return {rotulo:n,valor:q(v.px),detalhe:c==null?"variação indisponível":Q(c)+eua+(v.fechado?" · fechado":""),tom:c==null?"":c>=0?"g":"r"};
       }).filter(Boolean);
-      return '<section class="v4-summary v829-kpis" aria-label="Resumo do mercado"'+(itens.length?'':' data-v1119-empty="1"')+'>'+(itens.length?U.kpis(itens):'<p class="v4-sub">Cotações carregando na barra superior.</p>')+'</section>';
+      return '<section class="v4-summary v829-kpis" aria-label="Resumo do mercado"'+(itens.length?'':window.DiarioVivo?.esqueletoKpis?' data-dv-carregando="1"':' data-v1119-empty="1"')+'>'+(itens.length?U.kpis(itens):(window.DiarioVivo?.esqueletoKpis?window.DiarioVivo.esqueletoKpis(["Ibovespa","Dólar","S&P 500","Nasdaq Comp.","EWZ","Bitcoin"]):'<p class="v4-sub">Cotações carregando na barra superior.</p>'))+'</section>';
     }
+    /* v1438: os cards de mercado se atualizam sozinhos (src/shared/cotacoes-vivas.js), lendo os mesmos caches. */
+    window.DiarioInicioKpisV1438=v829MercadoKpis;
     /* v829: KPIs pessoais no topo do Meu dia (resultado, limites, risco disponível, trades). */
     function v829DiaKpis(resultado,meta,perdaMax,trades) {
       const U=window.DiarioUI;if(!U)return "";
@@ -50903,7 +50905,7 @@ s.textContent += `
       ? '<small class="dt670-pend">Variação teórica calculada · aguardando '+detalhe+'</small>'
       : '<small>Ref. sessão '+nfmt(base, nome==="WIN"?0:2)+' → teórico <b>'+nfmt(projetado,nome==="WIN"?0:2)+'</b> '+(nome==="WIN"?"pts":"pts · futuro")+'</small>';
     const diferenca = !semProxies && !semBase && nome === "WIN" ? '<small class="dt670-pt">'+(d>0?"+":"")+nfmt(d,0)+' pontos</small>' : '';
-    return '<div class="dt670-instrument" data-dt670-ativo="'+sigla+'"><div class="dt670-val"><span><b>'+nome+'</b><small>'+sigla+'</small></span><strong class="'+cls(value)+'">'+taxa(value)+'</strong></div>'+diferenca+complemento+'</div>';
+    return '<div class="dt670-instrument" data-dt670-ativo="'+sigla+'"><div class="dt670-val"><span><b>'+nome+'</b><small>'+sigla+'</small></span><strong data-odo="dt670-'+nome+'" class="'+cls(value)+'">'+taxa(value)+'</strong></div>'+diferenca+complemento+'</div>';
   }
   function html(v) {
     const pendWin = [["EWZ","ewz"],["S&P futuro","spf"],["WTI","wti"],["fechamento WIN","winBase"]].filter(([_,k])=>v[k]===null).map(([n])=>n);
