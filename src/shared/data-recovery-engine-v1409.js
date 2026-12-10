@@ -1718,6 +1718,25 @@
           baseNegativa('pl', 'Prejuízo no último exercício: P/L não é significativo', f);
         }
       }
+      // ROIC BR: EBIT 12 meses (margem operacional × receita, TradingView) sobre o capital investido do último
+      // balanço anual CVM (patrimônio + empréstimos − caixa). Períodos diferentes ficam escritos na metodologia.
+      if (mkt === 'BR' && pendenteSemDado(indicadores.roic) && ultCvm) {
+        const plB = num(ultCvm.pl), divB = num(ultCvm.div), cxB = num(ultCvm.cx) || 0;
+        const linhasR = [screenerDireto, ...(normCnpj(cnpj) && idx.linhasBrPorCnpj ? idx.linhasBrPorCnpj.get(normCnpj(cnpj)) || [] : [])];
+        const op = linhasR.find((r) => r && num(r.margem_operacional) != null && num(r.receita_ttm) > 0);
+        if (plB != null && divB != null) {
+          const investido = plB + divB - cxB;
+          const fCvm = `CVM DFP ${ultAnoCvm} (patrimônio, empréstimos e caixa)`;
+          if (investido <= 0) baseNegativa('roic', `Capital investido negativo em ${ultAnoCvm} (patrimônio + empréstimos − caixa): ROIC não é significativo`, fCvm);
+          else if (op) {
+            const ebitB = (num(op.margem_operacional) / 100) * num(op.receita_ttm);
+            const nopatB = ebitB > 0 ? ebitB * (1 - 0.34) : ebitB;
+            calculado('roic', (nopatB / investido) * 100, '%', `EBIT 12m ÷ capital DFP ${ultAnoCvm}`,
+              `${op.fonte_principal || 'TradingView'} (${tickerLinha(op)}) + ${fCvm}`,
+              `EBIT 12 meses (margem operacional ${round(num(op.margem_operacional), 2)}% × receita) × (1 − 34% IR/CSLL nominal) ÷ (Patrimônio + Empréstimos − Caixa) da DFP ${ultAnoCvm}`);
+          }
+        }
+      }
       if (mkt === 'BR' && pendenteSemDado(indicadores.dl_ebitda)) {
         const linhas = [screenerDireto, ...(normCnpj(cnpj) && idx.linhasBrPorCnpj ? idx.linhasBrPorCnpj.get(normCnpj(cnpj)) || [] : [])];
         const comEbitda = linhas.find((r) => r && num(r.ebitda_ttm) != null);

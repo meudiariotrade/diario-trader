@@ -95,3 +95,14 @@ test('v1424-7: SEC lê 20-F em IFRS e soma dívida de curto e longo prazo do mes
   assert.equal(b.divida_bruta, 320);
   assert.equal(b.patrimonio_liquido, 400);
 });
+
+test('v1424-8: ROIC BR pelo EBIT 12m e capital da DFP; capital negativo vira base negativa', () => {
+  const mk = (pl) => ({ gerado_em: '2026-12-09', tickers: { ROIC3: '55555555000191' },
+    empresas: { '55555555000191': { n: 'ROIC SA', a: { '2025': { rec: 1000, luc: 50, pl, div: 400, cx: 100, acoes: 10 } } } } });
+  const complementoBR = { rows: [{ ticker: 'ROIC3', preco_referencia: 10, margem_operacional: 20, receita_ttm: 1000 }], nao_encontrados: [] };
+  const ok = rec.auditarERecuperarAtivo({ ticker: 'ROIC3', mercado: 'BR', cvm: mk(700), complementoBR, recuperar: true });
+  assert.equal(ok.indicadores.roic.status, rec.ESTADOS.OK);
+  assert.equal(ok.indicadores.roic.valor, 13.2);
+  const neg = rec.auditarERecuperarAtivo({ ticker: 'ROIC3', mercado: 'BR', cvm: mk(-900), complementoBR, recuperar: true });
+  assert.equal(neg.indicadores.roic.causa, rec.CAUSAS.BASE_NEGATIVA);
+});

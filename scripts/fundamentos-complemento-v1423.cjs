@@ -20,6 +20,8 @@ const COLUNAS_BR = ['name', 'description', 'sector', 'market_cap_basic', 'return
   'free_cash_flow_ttm', 'net_margin_ttm', 'net_debt_to_ebitda_fq', 'RSI', 'EMA200', 'close', 'Perf.1Y', 'Perf.1M', 'average_volume_30d_calc'];
 // v1424: EBITDA 12 meses e dívida líquida, pedidos à parte para que um campo novo nunca derrube a coleta principal.
 const COLUNAS_EXTRA = ['ebitda', 'net_debt'];
+// v1424: margem operacional e receita 12 meses (EBIT = margem × receita), também em consulta própria.
+const COLUNAS_OPERACIONAL = ['operating_margin', 'total_revenue'];
 const LOTE = 40;
 const COBERTURA_MINIMA = 0.9; // fração de lotes que precisa responder para gravar o arquivo
 
@@ -93,6 +95,15 @@ function montarRegistro(ticker, item, hojeIso) {
   };
 }
 
+function aplicarOperacional(reg, item) {
+  const v = Array.isArray(item?.d) ? item.d : [];
+  const margem = finito(v[0]);
+  const receita = finito(v[1]);
+  if (margem != null) reg.margem_operacional = margem;
+  if (receita != null) reg.receita_ttm = receita;
+  return reg;
+}
+
 function aplicarExtras(reg, item) {
   const v = Array.isArray(item?.d) ? item.d : [];
   const ebitda = finito(v[0]);
@@ -111,6 +122,7 @@ async function coletar(tickers, consultar = consultarLote, agora = new Date(), c
   let lotes = 0;
   let bloqueado = false;
   let extrasAtivos = true;
+  let operacionalAtivo = true;
   const lista = [...tickers, ...[...classes.keys()].filter((t) => !tickers.includes(t))];
   for (let i = 0; i < lista.length; i += LOTE) {
     const parte = lista.slice(i, i + LOTE);
@@ -134,11 +146,23 @@ async function coletar(tickers, consultar = consultarLote, agora = new Date(), c
           erros.push('extras: ' + String(e?.message || e).slice(0, 100));
         }
       }
+      const operacional = new Map();
+      if (operacionalAtivo) {
+        try {
+          const dx = await consultar(parte, 2, COLUNAS_OPERACIONAL);
+          for (const item of dx) operacional.set(String(item?.s || '').split(':').pop().trim().toUpperCase(), item);
+        } catch (e) {
+          if (e?.bloqueio) throw e;
+          if (e?.colunas) operacionalAtivo = false;
+          erros.push('operacional: ' + String(e?.message || e).slice(0, 100));
+        }
+      }
       for (const tk of parte) {
         const reg = porTicker.has(tk) ? montarRegistro(tk, porTicker.get(tk), hojeIso) : null;
         const classe = classes.get(tk);
         if (reg) {
           if (extras.has(tk)) aplicarExtras(reg, extras.get(tk));
+          if (operacional.has(tk)) aplicarOperacional(reg, operacional.get(tk));
           if (classe) Object.assign(reg, { emissor_cnpj: classe.cnpj, classe_de_unit: classe.unit });
           rows.push(reg);
         } else if (!classe) naoEncontrados.push(tk);
@@ -171,7 +195,7 @@ async function main() {
   const tickers = listarTickers(cvm);
   const res = await coletar(tickers, consultarLote, new Date(), listarClassesDeUnits(cvm, tickers));
   const cobertura = res.lotes ? res.lotesOk / res.lotes : 0;
-  const resumo = { tickers: tickers.length, com_cotacao: res.rows.length, nao_encontrados: res.naoEncontrados.length, lotes: res.lotes, lotes_ok: res.lotesOk, bloqueado: res.bloqueado, extras: res.extrasAtivos, com_ebitda: res.rows.filter((r) => r.ebitda_ttm != null).length, erros: res.erros.slice(0, 5) };
+  const resumo = { tickers: tickers.length, com_cotacao: res.rows.length, nao_encontrados: res.naoEncontrados.length, lotes: res.lotes, lotes_ok: res.lotesOk, bloqueado: res.bloqueado, extras: res.extrasAtivos, com_ebitda: res.rows.filter((r) => r.ebitda_ttm != null).length, com_margem_operacional: res.rows.filter((r) => r.margem_operacional != null).length, erros: res.erros.slice(0, 5) };
   console.log(JSON.stringify(resumo));
   if (res.bloqueado || cobertura < COBERTURA_MINIMA || res.rows.length < tickers.length * 0.3) {
     // Mantém o arquivo anterior: um retrato parcial faria tickers bons parecerem sem negociação.
@@ -182,4 +206,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error('COMPLEMENTO NÃO GRAVADO: ' + String(e?.message || e)); process.exitCode = 1; });
-module.exports = { listarTickers, listarClassesDeUnits, coletar, montarRegistro, montarArquivo, aplicarExtras, COLUNAS_BR, COLUNAS_EXTRA };
+module.exports = { listarTickers, listarClassesDeUnits, coletar, montarRegistro, montarArquivo, aplicarExtras, aplicarOperacional, COLUNAS_BR, COLUNAS_EXTRA, COLUNAS_OPERACIONAL };
