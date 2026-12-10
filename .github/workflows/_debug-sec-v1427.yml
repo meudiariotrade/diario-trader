@@ -1,0 +1,14 @@
+name: debug sec v1427 (temporário)
+on:
+  push:
+    branches: [debug-sec-tags-v1427]
+jobs:
+  dbg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/_debug-sec-v1427.cjs
