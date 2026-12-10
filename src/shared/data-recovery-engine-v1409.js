@@ -19,7 +19,7 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
 
-  const VERSAO = 1419;
+  const VERSAO = 1420;
   const CHECKPOINT_KEY = 'dt-data-health-checkpoint-v1409';
   const REPORT_KEY = 'dt-data-health-report-v1409';
   const STORE_KEY = 'dt-data-health-store-v1415';
@@ -475,24 +475,94 @@
     }
   }
 
-  function _espelharIndexedDB(payload) {
-    try {
-      if (typeof w.indexedDB === 'undefined' || !w.indexedDB?.open) return;
-      const req = w.indexedDB.open(IDB_NAME, 1);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
-      };
-      req.onsuccess = () => {
-        try {
+  function _gravarIndexedDBVerificado(payload) {
+    return new Promise((resolve) => {
+      try {
+        if (typeof w.indexedDB === 'undefined' || !w.indexedDB?.open) return resolve(false);
+        const req = w.indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
           const db = req.result;
-          const tx = db.transaction(IDB_STORE, 'readwrite');
-          tx.objectStore(IDB_STORE).put(payload, 'latest');
-          tx.oncomplete = () => db.close();
-          tx.onerror = () => db.close();
-        } catch {}
-      };
-    } catch {}
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onerror = () => resolve(false);
+        req.onsuccess = () => {
+          try {
+            const db = req.result;
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put(payload, 'latest');
+            tx.onerror = () => { try { db.close(); } catch {} resolve(false); };
+            tx.oncomplete = () => {
+              try {
+                const txRead = db.transaction(IDB_STORE, 'readonly');
+                const getReq = txRead.objectStore(IDB_STORE).get('latest');
+                getReq.onsuccess = () => {
+                  const lido = getReq.result;
+                  const ok = Boolean(
+                    lido &&
+                    lido.ativos &&
+                    Object.keys(lido.ativos).length === Object.keys(payload.ativos || {}).length &&
+                    Number(lido.total_indicadores) === Number(payload.total_indicadores)
+                  );
+                  try { db.close(); } catch {}
+                  resolve(ok);
+                };
+                getReq.onerror = () => { try { db.close(); } catch {} resolve(false); };
+              } catch {
+                try { db.close(); } catch {}
+                resolve(false);
+              }
+            };
+          } catch {
+            resolve(false);
+          }
+        };
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+
+  function _espelharIndexedDB(payload) {
+    void _gravarIndexedDBVerificado(payload);
+  }
+
+  function hidratarStoreDeIndexedDB() {
+    return new Promise((resolve) => {
+      try {
+        if (_storeMem && _storeMem.total_indicadores > 0) return resolve(_storeMem);
+        if (typeof w.indexedDB === 'undefined' || !w.indexedDB?.open) return resolve(null);
+        const req = w.indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onerror = () => resolve(null);
+        req.onsuccess = () => {
+          try {
+            const db = req.result;
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const g = tx.objectStore(IDB_STORE).get('latest');
+            g.onsuccess = () => {
+              const parsed = g.result;
+              if (parsed && typeof parsed.ativos === 'object' && parsed.ativos !== null) {
+                _storeMem = parsed;
+              }
+              try { db.close(); } catch {}
+              resolve(_storeMem);
+            };
+            g.onerror = () => { try { db.close(); } catch {} resolve(null); };
+          } catch {
+            resolve(null);
+          }
+        };
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+  // Hidrata automaticamente do IndexedDB ao carregar no browser (essencial quando localStorage do iPhone está cheio)
+  if (typeof w.indexedDB !== 'undefined' && typeof w.document !== 'undefined') {
+    void hidratarStoreDeIndexedDB();
   }
 
   function carregarStoreIndicadores(storage = null) {
@@ -1723,19 +1793,36 @@
     });
 
     if (persistir && relatorio.concluido) {
+      // Libera espaço do checkpoint temporário antes de gravar o store definitivo (ajuda muito no Safari iOS 5MB)
+      if (st && typeof st.removeItem === 'function') {
+        try { st.removeItem(CHECKPOINT_KEY); } catch {}
+      }
       const persisted = salvarIndicadoresRecuperados(ativos, storage);
+      let persistidoIdb = false;
+      if (!storage && typeof w.indexedDB !== 'undefined' && w.indexedDB?.open) {
+        persistidoIdb = await _gravarIndexedDBVerificado(_storeMem || carregarStoreIndicadores(null));
+      }
+      const verificadoFinal = Boolean(persisted.verificado_pos_gravacao || persistidoIdb);
       const integridade = validarIntegridadeStore(ativos, storage);
-      // Regra de integridade: nunca contabilizar como recuperado/armazenado se não foi efetivamente persistido
-      relatorio.indicadores_armazenados = persisted.verificado_pos_gravacao ? persisted.indicadores_armazenados : 0;
-      if (!persisted.verificado_pos_gravacao) {
+      // Regra de integridade: só contabiliza recuperados/armazenados se pelo menos localStorage OU IndexedDB confirmou a escrita
+      relatorio.indicadores_armazenados = verificadoFinal ? persisted.indicadores_em_memoria : 0;
+      if (!verificadoFinal) {
         relatorio.indicadores_recuperados = 0;
       }
-      relatorio.ativos_armazenados = persisted.ativos_armazenados;
+      relatorio.ativos_armazenados = verificadoFinal ? persisted.ativos_armazenados : 0;
       relatorio.armazenamento_bytes = persisted.bytes;
-      relatorio.persistido_local = persisted.persistido_local;
-      relatorio.verificado_pos_gravacao = persisted.verificado_pos_gravacao;
-      relatorio.falhas_sync = persisted.falhas_persistencia.length + errosLog.length;
-      relatorio.falhas_persistencia = persisted.falhas_persistencia;
+      relatorio.persistido_local = Boolean(persisted.persistido_local || persistidoIdb);
+      relatorio.persistido_idb = persistidoIdb;
+      relatorio.camada_persistencia = persisted.verificado_pos_gravacao && persistidoIdb
+        ? 'localStorage + IndexedDB'
+        : persistidoIdb
+        ? 'IndexedDB (cota localStorage cheia)'
+        : persisted.verificado_pos_gravacao
+        ? 'localStorage'
+        : 'nenhuma';
+      relatorio.verificado_pos_gravacao = verificadoFinal;
+      relatorio.falhas_sync = (verificadoFinal ? 0 : persisted.falhas_persistencia.length) + errosLog.length;
+      relatorio.falhas_persistencia = verificadoFinal ? [] : persisted.falhas_persistencia;
       relatorio.integridade = integridade;
       relatorio.evolucao_cobertura = registrarHistoricoExecucao(relatorio, storage);
       if (st) {
@@ -2116,7 +2203,7 @@
 
     const cardBtn = (statusKey, label, valor, cor = 'inherit') => {
       const ativo = ui.filtroStatus === statusKey && !ui.filtroCausa;
-      return `<button type="button" data-dhc-status="${statusKey}" title="Filtrar por ${esc(label)}" style="text-align:left;padding:8px;border-radius:10px;background:${ativo ? 'rgba(201,166,107,.16)' : 'var(--bg2,rgba(128,128,128,.07))'};border:1px solid ${ativo ? 'rgba(201,166,107,.8)' : 'var(--bd,rgba(128,128,128,.18))'};color:inherit;cursor:pointer;touch-action:manipulation"><div style="font-size:10px;opacity:.75">${esc(label)} ▸</div><b style="font-size:16px;color:${cor}">${valor}</b></button>`;
+      return `<button type="button" data-dhc-status="${statusKey}" title="Filtrar por ${esc(label)}" style="display:flex;flex-direction:column;justify-content:center;align-items:flex-start;width:100%;min-height:54px;height:auto;white-space:normal;text-align:left;padding:8px 10px;border-radius:10px!important;background:${ativo ? 'rgba(201,166,107,.16)' : 'var(--bg2,rgba(128,128,128,.07))'};border:1px solid ${ativo ? 'rgba(201,166,107,.8)' : 'var(--bd,rgba(128,128,128,.18))'};color:inherit;cursor:pointer;touch-action:manipulation;box-sizing:border-box"><div style="font-size:10px;opacity:.75;line-height:1.2">${esc(label)} ▸</div><b style="font-size:16px;color:${cor};margin-top:2px">${valor}</b></button>`;
     };
 
     return `<section id="data-health-v1409" style="margin-top:10px;padding:14px;border-radius:14px;background:var(--card,var(--bg2,#fff));border:1px solid var(--bd,rgba(128,128,128,.25));color:var(--tx,inherit);box-shadow:0 2px 12px rgba(0,0,0,.06)">
@@ -2141,7 +2228,7 @@
       ${
         r
           ? `${fs ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${badgeFonte('CVM', fs.cvm)}${badgeFonte('ITR 2026', fs.cvmDre2026)}${badgeFonte('FIIs', fs.fiis)}${badgeFonte('SEC', fs.sec)}${badgeFonte('Screener BR', fs.screenerBR)}${badgeFonte('Screener US', fs.screenerUS)}</div>` : ''}
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-bottom:12px">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin-bottom:12px;width:100%">
               <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">COBERTURA REAL (${r.total_analisados})</div><b style="font-size:16px;color:#10b981">${fmtNum(r.taxa_cobertura_pct, 1, '%')}</b>${deltaBadge}</div>
               ${cardBtn('RECUPERADOS', 'RECUPERADOS', r.indicadores_recuperados, 'var(--ac,#9a6b16)')}
               ${cardBtn('ARMAZENADOS', 'ARMAZENADOS', r.indicadores_armazenados, '#10b981')}
@@ -2156,7 +2243,7 @@
               Object.keys(r.por_categoria || {}).length
                 ? `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;font-size:11px;margin-bottom:8px"><b>Causas dos pendentes (${r.falhas_pendentes}):</b> ${Object.entries(r.por_categoria)
                     .sort((a, b) => b[1] - a[1])
-                    .map(([k, v]) => `<button type="button" data-dhc-causa="${esc(k)}" style="padding:2px 8px;border-radius:999px;font-size:11px;cursor:pointer;border:1px solid ${ui.filtroCausa === k ? '#ef4444' : 'var(--bd,rgba(128,128,128,.3))'};background:${ui.filtroCausa === k ? 'rgba(239,68,68,.14)' : 'transparent'};color:inherit">${esc(k)}: <b>${v}</b></button>`)
+                    .map(([k, v]) => `<button type="button" data-dhc-causa="${esc(k)}" style="padding:4px 9px;border-radius:10px;font-size:11px;line-height:1.3;white-space:normal;text-align:left;height:auto;max-width:100%;cursor:pointer;border:1px solid ${ui.filtroCausa === k ? '#ef4444' : 'var(--bd,rgba(128,128,128,.3))'};background:${ui.filtroCausa === k ? 'rgba(239,68,68,.14)' : 'transparent'};color:inherit">${esc(k)}: <b>${v}</b></button>`)
                     .join('')}</div>`
                 : ''
             }
@@ -2164,7 +2251,7 @@
               Object.keys(r.por_insuficientes || {}).length
                 ? `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;font-size:11px;opacity:.85;margin-bottom:10px"><b>Não significativos / insuficientes (${r.indicadores_insuficientes || 0}):</b> ${Object.entries(r.por_insuficientes)
                     .sort((a, b) => b[1] - a[1])
-                    .map(([k, v]) => `<button type="button" data-dhc-causa="${esc(k)}" style="padding:2px 8px;border-radius:999px;font-size:11px;cursor:pointer;border:1px solid ${ui.filtroCausa === k ? 'var(--ac,#9a6b16)' : 'var(--bd,rgba(128,128,128,.25))'};background:${ui.filtroCausa === k ? 'rgba(201,166,107,.16)' : 'transparent'};color:inherit">${esc(k)}: <b>${v}</b></button>`)
+                    .map(([k, v]) => `<button type="button" data-dhc-causa="${esc(k)}" style="padding:4px 9px;border-radius:10px;font-size:11px;line-height:1.3;white-space:normal;text-align:left;height:auto;max-width:100%;cursor:pointer;border:1px solid ${ui.filtroCausa === k ? 'var(--ac,#9a6b16)' : 'var(--bd,rgba(128,128,128,.25))'};background:${ui.filtroCausa === k ? 'rgba(201,166,107,.16)' : 'transparent'};color:inherit">${esc(k)}: <b>${v}</b></button>`)
                     .join('')}</div>`
                 : ''
             }
@@ -2423,6 +2510,7 @@
     AUTO_REFRESH_TTL_MS,
     precisaAtualizacaoAutomatica,
     agendarAtualizacaoSilenciosa,
+    hidratarStoreDeIndexedDB,
     rodarDiagnosticoBrowser,
   });
 });
