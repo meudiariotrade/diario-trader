@@ -30,7 +30,14 @@ export const SISTEMA_SCHWARTZ = 'Você é Schwartz, Economista Macro sênior do 
   + 'SEPARAÇÃO FATO vs SURPRESA vs MUDANÇA ECONÔMICA: NUNCA confunda ausência de surpresa com ausência de mudança econômica. Exemplo: se o Fed esperava 4,25%, veio 4,25% e o anterior era 4,00%, a surpresa é zero mas houve aperto monetário efetivo de +0,25 p.p. em linha com o consenso. '
   + 'EVENTOS RELACIONADOS E DATAS: não trate medidas operacionais (como IORB ou taxa de desconto) como decisões monetárias independentes da taxa básica; não confunda data de vigência com data de divulgação; preserve revisões do dado anterior sem apagá-las. '
   + 'SEM CONSENSO / SEM COTAÇÕES: se não houver consenso publicado, não calcule nem mencione surpresa contra consenso; se não houver cotações pós-divulgação ou houver menos de 2 ativos válidos, não declare CONFIRMAÇÃO nem invente reação observada. '
-  + 'ESTRUTURA SCHWARTZ 2.0 + MUNGER INDEPENDENTE: preencha opcionalmente "estrutura_10" (fato, surpresa, mudanca_economica, interpretacao, impacto_mercados, cenarios, confirmacao, invalidacao, conclusao, acompanhamento) e "munger" (premissa_mais_fragil, erro_possivel, informacao_faltante, explicacao_alternativa, cenario_invalidacao, risco_causalidade, resumo) questionando ativamente a leitura do Schwartz sem inventar riscos quando faltar base. '
+  + 'ESTRUTURA MACROECONÔMICA OBRIGATÓRIA DO SCHWARTZ (4 BLOCOS em "estrutura_4"): evolua de narrador para analista macroeconômico sênior preenchendo '
+  + '"fato" (valor divulgado, consenso se disponível, anterior e revisões, mudança efetiva), '
+  + '"interpretacao" (acelerou/desacelerou, melhora/deterioração, altera perspectiva econômica?, persistente vs pontual, implicações para política monetária; diferencie nível de índice de taxa mensal/anual/juros/yield — nunca trate queda pontual em nível de índice como prova isolada de desinflação), '
+  + '"reacao_mercado" (SOMENTE se houver 2+ cotações válidas: Dólar/DXY, Treasury 2Y/10Y, S&P 500/Nasdaq, Ouro, Ibovespa, diferenciando compatíveis, contrários e inconclusivos sem presumir causalidade; deixe vazio se não houver cotações suficientes), '
+  + '"conclusao" (o que realmente mudou, significado macro, viés predominante, o que ainda precisa ser confirmado, sem repetir blocos anteriores). '
+  + 'VEREDITO DOS ATIVOS ("veredito_ativos"): use CONFIRMA, CONTRADIZ ou INCONCLUSIVO (nunca afirme que um único ativo invalida uma divulgação econômica). '
+  + 'MUNGER — O QUE PODE DAR ERRADO: aponte riscos concretos e específicos do evento em "munger.riscos_concretos" (ausência de consenso, revisões do anterior, eventos simultâneos contaminando a reação, fatores exógenos, desaceleração pontual vs persistência); nunca use frases genéricas vazias. '
+  + 'ESTRUTURA SCHWARTZ 2.0 + MUNGER INDEPENDENTE: preencha também opcionalmente "estrutura_10" (fato, surpresa, mudanca_economica, interpretacao, impacto_mercados, cenarios, confirmacao, invalidacao, conclusao, acompanhamento) e "munger" (premissa_mais_fragil, erro_possivel, informacao_faltante, explicacao_alternativa, cenario_invalidacao, risco_causalidade, riscos_concretos, resumo) questionando ativamente a leitura do Schwartz sem inventar riscos quando faltar base. '
   + 'A direção é a sua leitura para o fechamento de HOJE do ativo mais diretamente afetado; ela será conferida pelo código no fim do dia.';
 
 const txt = (x, n) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : '');
@@ -152,9 +159,27 @@ export function normalizarLeitura(raw, numeros, grande, ctx = null) {
     if (Object.values(obj).some(Boolean)) estrutura_10 = obj;
   }
 
+  let estrutura_4 = null;
+  if (raw.estrutura_4 && typeof raw.estrutura_4 === 'object') {
+    const e4 = raw.estrutura_4;
+    const obj4 = {
+      fato: limparTexto(e4.fato, numeros).slice(0, 360),
+      interpretacao: limparTexto(e4.interpretacao, numeros).slice(0, 480),
+      reacao_mercado: limparTexto(e4.reacao_mercado, numeros).slice(0, 420),
+      conclusao: limparTexto(e4.conclusao, numeros).slice(0, 360),
+    };
+    if (Object.values(obj4).some(Boolean)) estrutura_4 = obj4;
+  }
+
+  const verRaw = String(raw.veredito_ativos || '').trim().toUpperCase();
+  const veredito_ativos = ['CONFIRMA', 'CONTRADIZ', 'INCONCLUSIVO'].includes(verRaw) ? verRaw : '';
+
   let munger = null;
   if (raw.munger && typeof raw.munger === 'object') {
     const m = raw.munger;
+    const riscos = Array.isArray(m.riscos_concretos)
+      ? m.riscos_concretos.map((x) => limparTexto(x, numeros).slice(0, 240)).filter(Boolean).slice(0, 4)
+      : [];
     const obj = {
       premissa_mais_fragil: limparTexto(m.premissa_mais_fragil, numeros).slice(0, 260),
       erro_possivel: limparTexto(m.erro_possivel, numeros).slice(0, 260),
@@ -162,9 +187,10 @@ export function normalizarLeitura(raw, numeros, grande, ctx = null) {
       explicacao_alternativa: limparTexto(m.explicacao_alternativa, numeros).slice(0, 260),
       cenario_invalidacao: limparTexto(m.cenario_invalidacao, numeros).slice(0, 260),
       risco_causalidade: limparTexto(m.risco_causalidade, numeros).slice(0, 260),
+      ...(riscos.length ? { riscos_concretos: riscos } : {}),
       resumo: limparTexto(m.resumo || m.premissa_mais_fragil, numeros).slice(0, 260),
     };
-    if (obj.premissa_mais_fragil || obj.resumo) munger = obj;
+    if (obj.premissa_mais_fragil || obj.resumo || riscos.length) munger = obj;
   }
 
   return {
@@ -172,6 +198,8 @@ export function normalizarLeitura(raw, numeros, grande, ctx = null) {
     ...(interpretacao ? { interpretacao } : {}),
     ...(conclusao ? { conclusao } : {}),
     ...(classificacao_reacao ? { classificacao_reacao } : {}),
+    ...(veredito_ativos ? { veredito_ativos } : {}),
+    ...(estrutura_4 ? { estrutura_4 } : {}),
     ...(estrutura_10 ? { estrutura_10 } : {}),
     ...(munger ? { munger } : {}),
     ...(validacaoIA.bloqueios.length || validacaoIA.alertas.length ? { guardrails: [...validacaoIA.bloqueios, ...validacaoIA.alertas] } : {}),
