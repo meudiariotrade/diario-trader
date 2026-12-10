@@ -623,6 +623,8 @@
       filtros.push({ id: 'receita_crescente', campo: 'crescimento_receita', valor: v, label: `Crescimento de receita ≥ ${v}%` });
     } else if (/crescimento\s+(da\s+)?receita|receita\s+crescen/i.test(low)) {
       filtros.push({ id: 'receita_crescente', campo: 'crescimento_receita', valor: 5, label: 'Receita em crescimento (≥ 5% a.a.)' });
+    } else if (/(?:mais\s+cresceram|mais\s+crescem|maior\s+crescimento|crescimento\s+(?:forte|acelerado|alto|expressivo)|(?:empresas?|a[cç][oõ]es|companhias?)\s+que\s+(?:mais\s+)?cresce\w*)/i.test(low)) {
+      filtros.push({ id: 'receita_crescente', campo: 'crescimento_receita', valor: 10, label: 'Maior crescimento de receita (≥ 10% a.a.)' });
     }
 
     // 4) ROE
