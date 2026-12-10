@@ -6,7 +6,7 @@
 import { generate } from './aurea-resumao-v904.mjs';
 import { conferirNumerosV1048 } from './aurea-qualidade-v1048.mjs';
 
-export const ATIVOS_DIRECAO = Object.freeze(['dolar', 'dxy', 'us2y', 'us10y', 'ouro', 'spx', 'ibov']);
+export const ATIVOS_DIRECAO = Object.freeze(['dolar', 'dxy', 'us2y', 'us10y', 'ouro', 'spx', 'nasdaq', 'ibov', 'btc']);
 export const CLASSIFICACOES_REACAO = Object.freeze(['CONFIRMAÇÃO', 'DIVERGÊNCIA', 'CONFLITO MACRO', 'REAÇÃO INCOMPLETA']);
 
 export const SISTEMA_SCHWARTZ = 'Você é Schwartz, Economista Macro sênior do Conselho do Diário de Trader, com linguagem institucional, objetiva e criteriosa. '
@@ -27,6 +27,10 @@ export const SISTEMA_SCHWARTZ = 'Você é Schwartz, Economista Macro sênior do 
   + 'GATILHOS CONFIRMA E INVALIDA (PÓS-DADO): baseie "confirma" e "invalida" EXCLUSIVAMENTE na reação de preço intradiária dos ativos relevantes para a origem do dado (nunca em revisões futuras de relatórios): '
   + 'EUA/China/Global → DXY, US2Y/US10Y, USD/CNH, S&P 500 e minério/petróleo; Brasil → WDO (Dólar Futuro), curva DI (Juros Futuros) e IBOV/WIN; Zona do Euro/Reino Unido → EUR/USD ou GBP/USD, yields soberanos locais e DXY; Japão → USD/JPY, JGB 10Y e DXY. '
   + 'Responda SOMENTE JSON {"resultado":{"texto":"síntese editorial em PT-BR (2 a 4 frases) separando fato, histórico e interpretação com rigor","interpretacao":"implicações econômicas condicionais sem inventar causalidade","conclusao":"síntese final honesta considerando evidências disponíveis e o que permanece inconclusivo","classificacao_reacao":"CONFIRMAÇÃO|DIVERGÊNCIA|CONFLITO MACRO|REAÇÃO INCOMPLETA","confirma":"reação intradiária de preço que confirma a leitura (ativos da região)","invalida":"reação intradiária de preço que invalida a leitura (ativos da região)","direcao":{"ativo":"um de: dolar, dxy, us2y, us10y, ouro, spx, ibov","sentido":"sobe|cai"},"risco":"só se evento_grande=true: 1 frase de Munger com a premissa mais frágil desta leitura; senão vazio"}}. '
+  + 'SEPARAÇÃO FATO vs SURPRESA vs MUDANÇA ECONÔMICA: NUNCA confunda ausência de surpresa com ausência de mudança econômica. Exemplo: se o Fed esperava 4,25%, veio 4,25% e o anterior era 4,00%, a surpresa é zero mas houve aperto monetário efetivo de +0,25 p.p. em linha com o consenso. '
+  + 'EVENTOS RELACIONADOS E DATAS: não trate medidas operacionais (como IORB ou taxa de desconto) como decisões monetárias independentes da taxa básica; não confunda data de vigência com data de divulgação; preserve revisões do dado anterior sem apagá-las. '
+  + 'SEM CONSENSO / SEM COTAÇÕES: se não houver consenso publicado, não calcule nem mencione surpresa contra consenso; se não houver cotações pós-divulgação ou houver menos de 2 ativos válidos, não declare CONFIRMAÇÃO nem invente reação observada. '
+  + 'ESTRUTURA SCHWARTZ 2.0 + MUNGER INDEPENDENTE: preencha opcionalmente "estrutura_10" (fato, surpresa, mudanca_economica, interpretacao, impacto_mercados, cenarios, confirmacao, invalidacao, conclusao, acompanhamento) e "munger" (premissa_mais_fragil, erro_possivel, informacao_faltante, explicacao_alternativa, cenario_invalidacao, risco_causalidade, resumo) questionando ativamente a leitura do Schwartz sem inventar riscos quando faltar base. '
   + 'A direção é a sua leitura para o fechamento de HOJE do ativo mais diretamente afetado; ela será conferida pelo código no fim do dia.';
 
 const txt = (x, n) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : '');
@@ -47,8 +51,74 @@ function normalizarClassificacao(v) {
   return '';
 }
 
+/** v1411 (Seção 11): valida automaticamente erros proibidos de IA antes da publicação. */
+export function validarErrosIA(raw, ctx = {}) {
+  const bloqueios = [];
+  const alertas = [];
+  const textoTotal = [
+    raw?.texto, raw?.interpretacao, raw?.conclusao,
+    raw?.estrutura_10?.fato, raw?.estrutura_10?.surpresa, raw?.estrutura_10?.mudanca_economica,
+    raw?.estrutura_10?.interpretacao, raw?.estrutura_10?.impacto_mercados, raw?.estrutura_10?.conclusao
+  ].filter((x) => typeof x === 'string' && x.trim()).join(' ');
+
+  const mud = ctx?.mudanca_economica;
+  const val = ctx?.validacao_dados || ctx?.validacao || {};
+  const cls = ctx?.classificacao_preliminar || ctx?.classificacao || {};
+  const reacao = Array.isArray(ctx?.reacao_agora) ? ctx.reacao_agora : (Array.isArray(ctx?.reacao) ? ctx.reacao : []);
+  const rel = ctx?.eventos_relacionados || {};
+  const temp = ctx?.temporal || val?.temporal || {};
+
+  // 1. Confundir ausência de surpresa com ausência de mudança econômica
+  if (mud?.surpresa?.zero && mud?.mudanca_efetiva?.houve_mudanca) {
+    if (/(?:sem\s+mudan[çc]a\s+econ[ôo]mica|n[ãa]o\s+houve\s+mudan[çc]a|manteve\s+inalterad[oa]|sem\s+altera[çc][ãa]o\s+na\s+taxa)/i.test(textoTotal)) {
+      bloqueios.push('confusao_surpresa_mudanca');
+    }
+  }
+  // 2. Confundir data de vigência com data de divulgação
+  if (temp?.vigencia_diferente_da_divulgacao && /(?:divulgad[oa]\s+na\s+data\s+de\s+vig[êe]ncia|vig[êe]ncia\s+como\s+divulga[çc][ãa]o)/i.test(textoTotal)) {
+    bloqueios.push('confusao_vigencia_divulgacao');
+  }
+  // 3. Interpretar dado revisado como original sem revisão
+  if (val?.revisaoAnterior && /(?:sem\s+revis[ãa]o|dado\s+anterior\s+original\s+inalterado|n[ãa]o\s+foi\s+revisado)/i.test(textoTotal)) {
+    bloqueios.push('revisao_ignorada');
+  }
+  // 4. Afirmar consenso/surpresa quando não existe consenso
+  if (val?.semConsenso && /(?:acima\s+do\s+consenso|abaixo\s+do\s+consenso|surpresa\s+(?:positiva|negativa)|superou\s+a\s+expectativa|veio\s+abaixo\s+do\s+esperado|veio\s+acima\s+do\s+esperado)/i.test(textoTotal)) {
+    bloqueios.push('consenso_inventado');
+  }
+  // 5. Afirmar reação de mercado sem cotações posteriores
+  if (reacao.length === 0 && /(?:o\s+d[óo]lar\s+(?:subiu|caiu|disparou|recuou)|as\s+bolsas\s+(?:subiram|ca[íi]ram)|a\s+treasury\s+(?:subiu|caiu)|rea[çc][ãa]o\s+observada\s+confirmou)/i.test(textoTotal)) {
+    bloqueios.push('reacao_sem_cotacoes');
+  }
+  // 6. Declarar confirmação com amostra insuficiente (< 2 ativos válidos)
+  const validos = cls?.cobertura?.validos ?? reacao.length;
+  const clsRaw = normalizarClassificacao(raw?.classificacao_reacao);
+  if (validos < 2 && (clsRaw === 'CONFIRMAÇÃO' || /confirma[çc][ãa]o\s+macroecon[ôo]mica\s+robusta/i.test(textoTotal))) {
+    bloqueios.push('confirmacao_amostra_insuficiente');
+  }
+  // 7. Tratar medida operacional (IORB/desconto) como decisão monetária independente
+  if (rel?.consolidado && /(?:decis[ãa]o\s+monet[áa]ria\s+independente|segundo\s+choque\s+de\s+juros|dois\s+apertos\s+distintos)/i.test(textoTotal)) {
+    bloqueios.push('operacional_como_decisao_independente');
+  }
+  // 8. Apresentar correlação como causalidade comprovada
+  if (/(?:comprova\s+causalidade|causou\s+diretamente\s+sem\s+d[úu]vida|prova\s+inequ[íi]voca\s+de\s+causalidade)/i.test(textoTotal)) {
+    bloqueios.push('causalidade_nao_comprovada');
+  }
+  // 10. Contradição interna de sinal da surpresa
+  const sVal = mud?.surpresa?.valor ?? ctx?.surpresa?.valor ?? null;
+  if (sVal != null && Math.abs(sVal) > 1e-6) {
+    if (sVal < 0 && /veio\s+acima\s+do\s+(?:esperado|consenso)/i.test(textoTotal)) bloqueios.push('contradicao_interna');
+    if (sVal > 0 && /veio\s+abaixo\s+do\s+(?:esperado|consenso)/i.test(textoTotal)) bloqueios.push('contradicao_interna');
+  }
+  if (Array.isArray(ctx?.eventos_concorrentes) && ctx.eventos_concorrentes.length > 0 && !/(?:concorrente|simult[âa]neo|outro\s+evento|outros\s+fatores|isolad)/i.test(textoTotal)) {
+    alertas.push('eventos_concorrentes_nao_mencionados');
+  }
+
+  return { ok: bloqueios.length === 0, bloqueios, alertas };
+}
+
 /** Valida e normaliza a resposta da IA. */
-export function normalizarLeitura(raw, numeros, grande) {
+export function normalizarLeitura(raw, numeros, grande, ctx = null) {
   if (!raw || typeof raw !== 'object') return null;
   const texto = limparTexto(raw.texto, numeros);
   if (texto.length < 40) return null;
@@ -56,16 +126,59 @@ export function normalizarLeitura(raw, numeros, grande) {
   const direcao = d && ATIVOS_DIRECAO.includes(d.ativo) && ['sobe', 'cai'].includes(d.sentido) ? { ativo: d.ativo, sentido: d.sentido } : null;
   const interpretacao = limparTexto(raw.interpretacao, numeros).slice(0, 420);
   const conclusao = limparTexto(raw.conclusao, numeros).slice(0, 360);
-  const classificacao_reacao = normalizarClassificacao(raw.classificacao_reacao);
+  let classificacao_reacao = normalizarClassificacao(raw.classificacao_reacao);
+
+  const validacaoIA = ctx ? validarErrosIA(raw, ctx) : { ok: true, bloqueios: [], alertas: [] };
+  if (validacaoIA.bloqueios.includes('confirmacao_amostra_insuficiente')) {
+    classificacao_reacao = 'REAÇÃO INCOMPLETA';
+  }
+
+  let estrutura_10 = null;
+  if (raw.estrutura_10 && typeof raw.estrutura_10 === 'object') {
+    const e10 = raw.estrutura_10;
+    const limpaCampo = (k, lim = 360) => limparTexto(e10[k], numeros).slice(0, lim);
+    const obj = {
+      fato: limpaCampo('fato'),
+      surpresa: limpaCampo('surpresa'),
+      mudanca_economica: limpaCampo('mudanca_economica'),
+      interpretacao: limpaCampo('interpretacao', 420),
+      impacto_mercados: limpaCampo('impacto_mercados', 420),
+      cenarios: limpaCampo('cenarios', 420),
+      confirmacao: limpaCampo('confirmacao', 260),
+      invalidacao: limpaCampo('invalidacao', 260),
+      conclusao: limpaCampo('conclusao', 360),
+      acompanhamento: limpaCampo('acompanhamento', 300),
+    };
+    if (Object.values(obj).some(Boolean)) estrutura_10 = obj;
+  }
+
+  let munger = null;
+  if (raw.munger && typeof raw.munger === 'object') {
+    const m = raw.munger;
+    const obj = {
+      premissa_mais_fragil: limparTexto(m.premissa_mais_fragil, numeros).slice(0, 260),
+      erro_possivel: limparTexto(m.erro_possivel, numeros).slice(0, 260),
+      informacao_faltante: limparTexto(m.informacao_faltante, numeros).slice(0, 260),
+      explicacao_alternativa: limparTexto(m.explicacao_alternativa, numeros).slice(0, 260),
+      cenario_invalidacao: limparTexto(m.cenario_invalidacao, numeros).slice(0, 260),
+      risco_causalidade: limparTexto(m.risco_causalidade, numeros).slice(0, 260),
+      resumo: limparTexto(m.resumo || m.premissa_mais_fragil, numeros).slice(0, 260),
+    };
+    if (obj.premissa_mais_fragil || obj.resumo) munger = obj;
+  }
+
   return {
     texto,
     ...(interpretacao ? { interpretacao } : {}),
     ...(conclusao ? { conclusao } : {}),
     ...(classificacao_reacao ? { classificacao_reacao } : {}),
+    ...(estrutura_10 ? { estrutura_10 } : {}),
+    ...(munger ? { munger } : {}),
+    ...(validacaoIA.bloqueios.length || validacaoIA.alertas.length ? { guardrails: [...validacaoIA.bloqueios, ...validacaoIA.alertas] } : {}),
     confirma: limparTexto(raw.confirma, numeros).slice(0, 260),
     invalida: limparTexto(raw.invalida, numeros).slice(0, 260),
     direcao,
-    risco: grande ? limparTexto(raw.risco, numeros).slice(0, 260) : '',
+    risco: grande ? limparTexto(raw.risco || munger?.premissa_mais_fragil, numeros).slice(0, 260) : '',
     conselheiro: 'schwartz', ia: true,
   };
 }
@@ -77,9 +190,9 @@ export async function leituraMacroV1316(env, payload, numeros, deps = {}) {
   const grande = !!payload?.evento_grande;
   const pedido = 'DADOS (JSON):\n' + JSON.stringify(payload ?? {}).slice(0, 10000);
   let out = null;
-  const r = await gen(env, pedido, 'conselho-macro', (res) => !!(out = normalizarLeitura(res, ok, grande)), { sistemaMotor: SISTEMA_SCHWARTZ, json: true }).catch(() => null);
+  const r = await gen(env, pedido, 'conselho-macro', (res) => !!(out = normalizarLeitura(res, ok, grande, payload)), { sistemaMotor: SISTEMA_SCHWARTZ, json: true }).catch(() => null);
   if (!r) return null;
-  if (!out) { try { out = normalizarLeitura(JSON.parse(r.text).resultado, ok, grande); } catch { out = null; } }
+  if (!out) { try { out = normalizarLeitura(JSON.parse(r.text).resultado, ok, grande, payload); } catch { out = null; } }
   return out ? { ...out, modelo: String(r.model || '').slice(0, 60) } : null;
 }
 
