@@ -1222,9 +1222,8 @@ function rankedSnapshot(snapshot){
  // A primeira página da tabela continua inalterada em snapshot.rows.
  if(snapshot?.universe_complete&&Array.isArray(snapshot.universe_rows)){
   const rec=w.DiarioDataRecovery?.mesclarListaScreener;
-  const mkt=String(snapshot.market||'BR').toUpperCase();
-  const enriched=typeof rec==='function'?rec(snapshot.universe_rows,mkt):snapshot.universe_rows;
-  return {...snapshot,universe_rows:enriched,rows:enriched.slice(0,250)};
+  if(typeof rec==='function')snapshot={...snapshot,universe_rows:rec(snapshot.universe_rows,String(snapshot.market||'BR').toUpperCase())};
+  return {...snapshot,rows:snapshot.universe_rows.slice(0,250)};
  }
  return snapshot;
 }
