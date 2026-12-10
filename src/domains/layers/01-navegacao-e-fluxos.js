@@ -3382,9 +3382,33 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
         try{return window.DiarioLivermoreGraficos.renderHtmlPanel({ticker:d.ticker,candles:d._candles,tf:"1d",theme:"dark"});}
         catch{return "";}
       }
+      function txtAureaV1421(v, depth) {
+        const d = depth || 0;
+        if (v == null) return "";
+        if (typeof v === "string") return v.trim() === "[object Object]" ? "" : v;
+        if (typeof v === "number" || typeof v === "boolean") return String(v);
+        if (d > 3) return "";
+        if (Array.isArray(v)) return v.map((x) => txtAureaV1421(x, d + 1)).filter(Boolean).join(" · ");
+        if (typeof v === "object") {
+          const head = txtAureaV1421(v.titulo ?? v.nome ?? v.empresa ?? v.ticker ?? v.topico ?? v.ponto, d + 1).trim();
+          const body = txtAureaV1421(v.texto ?? v.resumo ?? v.descricao ?? v.argumento ?? v.conteudo ?? v.mensagem ?? v.explicacao ?? v.valor ?? v.detalhe, d + 1).trim();
+          if (head && body) return head + ": " + body;
+          if (body) return body;
+          if (head) return head;
+          return Object.entries(v).map(([k, val]) => {
+            const sv = txtAureaV1421(val, d + 1).trim();
+            return sv ? k + ": " + sv : "";
+          }).filter(Boolean).join(" · ");
+        }
+        return "";
+      }
       function e(M) {
         const E = M.r || {};
-        return `<article class="wf-chat-message" data-aurea-message="${s(String(M.id||""))}"><p class="wf-chat-question">${s(M.q)}</p>${graficosAureaV1011(M,E)}${aureaAcao(M)}${vereditoAureaV1048(E,M)}${revisaoAureaV1050(E)}${dossieAureaV1048(E)}${E.revisao_v1050?'<details class="wf-chat-parecer"><summary>Leitura visual inicial</summary>':''}<h3>${s(E.titulo || "Resposta da Áurea")}</h3><p>${s(E.resumo || "")}</p>${(E.explicacao || []).map((u) => `<p>${s(u)}</p>`).join("")}${estruturaAureaV1007(E)}${M.por === "conselho"&&E.revisao_v1050 ? (E.visoes || []).map(v=>`<section class="wf-chat-parecer"><b>${s(v.escola)}</b><p style="white-space:pre-line">${s(v.argumento)}</p></section>`).join("")+'</details>' : ""}${comparacaoAureaV1011(E)}${graficosAutomaticosLivermoreV1061(M,E)}
+        const tituloLimpo = txtAureaV1421(E.titulo) || "Resposta da Áurea";
+        const resumoLimpo = txtAureaV1421(E.resumo);
+        const expLimpa = (Array.isArray(E.explicacao) ? E.explicacao : E.explicacao ? [E.explicacao] : []).map((u) => txtAureaV1421(u)).filter(Boolean);
+        const resumoFinal = resumoLimpo || (!expLimpa.length && (String(E.resumo||"").trim()==="[object Object]" || (Array.isArray(E.explicacao)&&E.explicacao.some((u)=>String(u||"").trim()==="[object Object]"))) ? "A resposta estruturada voltou em formato incompatível do servidor. Reenvie a pergunta ou especifique um critério/ticker (ex.: empresas com receita crescente ou VALE3)." : "");
+        return `<article class="wf-chat-message" data-aurea-message="${s(String(M.id||""))}"><p class="wf-chat-question">${s(M.q)}</p>${graficosAureaV1011(M,E)}${aureaAcao(M)}${vereditoAureaV1048(E,M)}${revisaoAureaV1050(E)}${dossieAureaV1048(E)}${E.revisao_v1050?'<details class="wf-chat-parecer"><summary>Leitura visual inicial</summary>':''}<h3>${s(tituloLimpo)}</h3>${resumoFinal?`<p>${s(resumoFinal)}</p>`:""}${expLimpa.map((u) => `<p>${s(u)}</p>`).join("")}${estruturaAureaV1007(E)}${M.por === "conselho"&&E.revisao_v1050 ? (E.visoes || []).map(v=>`<section class="wf-chat-parecer"><b>${s(v.escola)}</b><p style="white-space:pre-line">${s(v.argumento)}</p></section>`).join("")+'</details>' : ""}${comparacaoAureaV1011(E)}${graficosAutomaticosLivermoreV1061(M,E)}
       ${N("Fatos relevantes", E.fatos)}
       ${N(
         "Impactos descritos",
