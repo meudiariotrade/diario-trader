@@ -89,15 +89,230 @@ const COTAS_DEF = [
   { re: /^TVC:GOLD$/, key: 'ouro', nome: 'Ouro', casas: 0, pre: 'US$ ', suf: '', grupo: 'cmd', tipo: 'vista' },
 ];
 
+export const ADR_LISTA_PADRAO = Object.freeze([
+  'EWZ', 'ITUB', 'PBR', 'VALE', 'GGB', 'BBD', 'ABEV', 'SID', 'SUZ', 'WEGZY', 'BBSEY', 'BDORY',
+]);
+
+const ADR_NOMES_PT = Object.freeze({
+  EWZ: 'EWZ (Brasil em NY)',
+  ITUB: 'Itaú (ITUB)',
+  PBR: 'Petrobras (PBR)',
+  VALE: 'Vale (VALE)',
+  GGB: 'Gerdau (GGB)',
+  BBD: 'Bradesco (BBD)',
+  ABEV: 'Ambev (ABEV)',
+  SID: 'CSN (SID)',
+  SUZ: 'Suzano (SUZ)',
+  WEGZY: 'WEG (WEGZY)',
+  BBSEY: 'Banco do Brasil (BBSEY)',
+  BDORY: 'Bradesco ON (BDORY)',
+});
+
+const SESSAO_ROTULO = Object.freeze({
+  pre: 'pré-mercado',
+  overnight: 'overnight',
+  post: 'pós-mercado',
+  reg: 'pregão regular',
+  closed: 'último fechamento',
+});
+
+function partesNY(ms) {
+  return Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date(ms)).map((p) => [p.type, p.value])
+  );
+}
+
+function faseNY(ms = Date.now()) {
+  const p = partesNY(ms);
+  const m = Number(p.hour) * 60 + Number(p.minute);
+  if (p.weekday === 'Sat' || (p.weekday === 'Sun' && m < 1200) || (p.weekday === 'Fri' && m >= 1200)) return 'closed';
+  if (m < 240 || m >= 1200) return 'overnight';
+  if (m < 570) return 'pre';
+  if (m < 960) return 'reg';
+  return 'post';
+}
+
+function chaveNoiteNY(ms) {
+  if (faseNY(ms) !== 'overnight') return null;
+  const p = partesNY(ms);
+  return new Date(Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) - (Number(p.hour) < 4 ? 1 : 0)))
+    .toISOString()
+    .slice(0, 10);
+}
+
+function mesmoDiaNY(msA, msB) {
+  const a = partesNY(msA);
+  const b = partesNY(msB);
+  return a.year === b.year && a.month === b.month && a.day === b.day;
+}
+
+function numVal(v) {
+  if (v == null || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Resolve um item de /v1/adrs com a mesma regra canônica da tela de Mercado (TraderAdr.view):
+ * - Prioriza pré-mercado ativo (calculando variação frente ao fechamento regular anterior se ausente);
+ * - Mantém fechamento regular anterior apenas como referência complementar;
+ * - Sinaliza atraso e informa explicitamente quando está usando o último fechamento.
+ */
+export function resolverAtivoAdr(item, agora = Date.now(), metaAdrs = null) {
+  if (!item || typeof item !== 'object') return null;
+  const s = String(item.s || '').toUpperCase().trim();
+  if (!s) return null;
+
+  const regBase = item.regular && typeof item.regular === 'object'
+    ? item.regular
+    : {
+        px: item.state === 'pre' ? numVal(item.base) : numVal(item.px),
+        chp: item.state === 'pre' ? null : numVal(item.chp),
+        at: null,
+        fonte: item.fonte === 'tv' ? 'TradingView' : item.fonte === 'yahoo' ? 'Yahoo Finance' : (metaAdrs?.fonte || 'TradingView'),
+        delay: item.atraso ? 'delayed' : 'unknown',
+      };
+
+  const regPx = numVal(regBase.px) ?? numVal(item.base) ?? numVal(item.px);
+  if (!(regPx > 0)) return null;
+  const regChp = numVal(regBase.chp);
+  const regAt = regBase.at || null;
+  const regTs = regAt ? Date.parse(regAt) : NaN;
+
+  const expected = faseNY(agora);
+  const itemPhase = String(item.phase || item.state || metaAdrs?.phase || '').toLowerCase();
+  const extras = [
+    ['overnight', item.overnight],
+    ['pre', item.pre],
+    ['post', item.pos],
+  ].filter(([, obj]) => obj && numVal(obj.px) > 0);
+
+  let ativa = null;
+  for (const [kind, obj] of extras) {
+    const tMs = obj.at ? Date.parse(obj.at) : NaN;
+    const temTsValido = Number.isFinite(tMs) && tMs <= agora + 6e4;
+    const bateJanela = kind === 'overnight'
+      ? expected === 'overnight' && temTsValido && chaveNoiteNY(tMs) === chaveNoiteNY(agora) && obj.active === true
+      : expected === kind && (temTsValido ? mesmoDiaNY(tMs, agora) : true) && (itemPhase === kind || !itemPhase);
+    if (bateJanela) {
+      ativa = { ...obj, kind, active: true };
+      break;
+    }
+  }
+
+  // Garante paridade com adrs.mjs quando o endpoint já sinalizou fase 'pre' com preço de pré-mercado válido
+  if (!ativa && itemPhase === 'pre' && item.pre && numVal(item.pre.px) > 0) {
+    const tMs = item.pre.at ? Date.parse(item.pre.at) : NaN;
+    if (!item.pre.at || (Number.isFinite(tMs) && tMs <= agora + 6e4 && mesmoDiaNY(tMs, agora))) {
+      ativa = { ...item.pre, kind: 'pre', active: true };
+    }
+  }
+
+  let px = regPx;
+  let d1 = regChp;
+  let sessao = itemPhase === 'reg' && expected === 'reg' ? 'reg' : 'closed';
+  let ts = Number.isFinite(regTs) ? regTs : null;
+  let at = regAt;
+  let fonte = regBase.fonte || (item.fonte === 'tv' ? 'TradingView' : 'Yahoo Finance');
+  let delayStr = String(regBase.delay || '');
+
+  if (ativa) {
+    px = numVal(ativa.px);
+    const chpAtiva = numVal(ativa.chp);
+    d1 = chpAtiva != null ? chpAtiva : (regPx > 0 ? ((px / regPx) - 1) * 100 : null);
+    sessao = ativa.kind;
+    const aTs = ativa.at ? Date.parse(ativa.at) : NaN;
+    ts = Number.isFinite(aTs) ? aTs : ts;
+    at = ativa.at || at;
+    fonte = ativa.fonte || fonte;
+    delayStr = String(ativa.delay || delayStr);
+  }
+
+  const atrasado = delayStr.startsWith('delayed') || Boolean(item.atraso);
+  const ehPreMercado = sessao === 'pre';
+  const usandoUltimoFechamento = sessao === 'closed';
+  const hojeSp = diaSp(agora);
+  const diaCot = ts != null ? diaSp(ts) : '';
+  const defasado = usandoUltimoFechamento && Boolean(diaCot) && diaCot !== hojeSp;
+  const refCurta = defasado && ts != null ? `${diaSemSp(ts)} ${horaSp(ts)}` : '';
+  const nome = ADR_NOMES_PT[s] || (item.n && item.n !== s ? `${item.n} (${s})` : s);
+
+  return {
+    s,
+    key: s.toLowerCase(),
+    nome,
+    casas: 2,
+    pre: 'US$ ',
+    suf: '',
+    grupo: 'br',
+    tipo: s === 'EWZ' ? 'etf' : 'adr',
+    px,
+    d1,
+    ts,
+    at,
+    diaCot,
+    defasado,
+    refCurta,
+    sessao,
+    sessaoRotulo: SESSAO_ROTULO[sessao] || 'último fechamento',
+    ehPreMercado,
+    usandoUltimoFechamento,
+    atrasado,
+    fonte,
+    fechamentoAnterior: {
+      px: regPx,
+      d1: regChp,
+      at: regAt,
+    },
+  };
+}
+
+export function extrairAdrsPreMercado(adrsResp, agora = Date.now()) {
+  const itens = lista(adrsResp?.itens);
+  if (!itens.length) return { ewz: null, adrs: [], fonte: null, atraso: false };
+  const resolvidos = itens.map((it) => resolverAtivoAdr(it, agora, adrsResp)).filter(Boolean);
+  const ewz = resolvidos.find((x) => x.s === 'EWZ') || null;
+  const ordem = new Map(ADR_LISTA_PADRAO.map((tk, idx) => [tk, idx]));
+  const adrs = resolvidos
+    .filter((x) => x.s !== 'EWZ')
+    .sort((a, b) => (ordem.get(a.s) ?? 999) - (ordem.get(b.s) ?? 999));
+  return {
+    ewz,
+    adrs,
+    fonte: adrsResp?.fonte || ewz?.fonte || adrs[0]?.fonte || 'TradingView',
+    atraso: Boolean(adrsResp?.atraso || ewz?.atrasado || adrs.some((a) => a.atrasado)),
+  };
+}
+
+
 /* ============================================================================
  * 1. EXTRAÇÃO E CONSISTÊNCIA DE DADOS (Seção 10 e Seção 13)
  * ============================================================================ */
 
-export function extrairCotacoesEstruturadas(mercado, agora = Date.now()) {
+export function extrairCotacoesEstruturadas(mercado, agora = Date.now(), adrsResp = null) {
   const itens = lista(mercado?.mercados?.grupos).flatMap((g) => lista(g?.itens));
   const hojeSp = diaSp(agora);
+  const adrPack = extrairAdrsPreMercado(adrsResp, agora);
   const out = [];
   for (const def of COTAS_DEF) {
+    if (def.key === 'ewz' && adrPack.ewz) {
+      out.push({
+        ...def,
+        ...adrPack.ewz,
+        key: 'ewz',
+        nome: def.nome,
+      });
+      continue;
+    }
     const x = itens.find((i) => def.re.test(String(i?.s || '')));
     const px = Number(x?.px);
     const d1 = Number(x?.d1);
@@ -107,6 +322,7 @@ export function extrairCotacoesEstruturadas(mercado, agora = Date.now()) {
     const diaCot = temHora ? diaSp(ts) : '';
     const defasado = temHora && diaCot !== hojeSp;
     const refCurta = defasado ? `${diaSemSp(ts)} ${horaSp(ts)}` : '';
+    const usandoUltimoFechamento = def.key === 'ewz' ? (defasado || !adrPack.ewz) : false;
     out.push({
       ...def,
       px,
@@ -115,6 +331,12 @@ export function extrairCotacoesEstruturadas(mercado, agora = Date.now()) {
       diaCot,
       defasado,
       refCurta,
+      sessao: def.key === 'ewz' ? 'closed' : null,
+      sessaoRotulo: def.key === 'ewz' ? 'último fechamento' : '',
+      ehPreMercado: false,
+      usandoUltimoFechamento,
+      atrasado: String(x?.modoAtualizacao || '').startsWith('delayed'),
+      fechamentoAnterior: null,
     });
   }
   return out;
@@ -404,7 +626,7 @@ export function explicarAgendaBomDia(eventos, dia, juros, max = 8) {
  * 4. ANÁLISE DOS MERCADOS (Seção 4)
  * ============================================================================ */
 
-export function analisarMercadosBomDia(cots) {
+export function analisarMercadosBomDia(cots, adrsLista = []) {
   const comVar = cots.filter((c) => c.d1 != null);
   const subindo = comVar.filter((c) => c.d1 > 0.1).sort((a, b) => b.d1 - a.d1);
   const caindo = comVar.filter((c) => c.d1 < -0.1).sort((a, b) => a.d1 - b.d1);
@@ -420,6 +642,41 @@ export function analisarMercadosBomDia(cots) {
   const minerio = byKey.minerio;
   const ouro = byKey.ouro;
 
+  // Resumo das ADRs brasileiras em NY (priorizando pré-mercado quando ativo)
+  const adrsComVar = lista(adrsLista).filter((a) => a && a.d1 != null);
+  const adrsPre = adrsComVar.filter((a) => a.ehPreMercado);
+  const adrsAltas = adrsComVar.filter((a) => a.d1 > 0.1).sort((a, b) => b.d1 - a.d1);
+  const adrsBaixas = adrsComVar.filter((a) => a.d1 < -0.1).sort((a, b) => a.d1 - b.d1);
+  const mediaAdrs = adrsComVar.length
+    ? adrsComVar.reduce((acc, a) => acc + a.d1, 0) / adrsComVar.length
+    : null;
+
+  let resumoAdrs = '';
+  if (adrsComVar.length) {
+    const modoAdrs = adrsPre.length ? 'no pré-mercado de NY' : 'no último fechamento em NY';
+    const principais = (adrsBaixas.length > adrsAltas.length ? adrsBaixas : adrsAltas.length ? adrsAltas : adrsComVar)
+      .slice(0, 3)
+      .map((a) => `${a.nome} ${sinal(a.d1)}%`)
+      .join(', ');
+    const direcaoAdrs = mediaAdrs != null && mediaAdrs <= -0.25
+      ? 'operam em queda'
+      : mediaAdrs != null && mediaAdrs >= 0.25
+        ? 'operam em alta'
+        : 'mostram sinal misto';
+    resumoAdrs = `ADRs brasileiras ${direcaoAdrs} ${modoAdrs} (${principais})`;
+  }
+
+  // Detecta inversão entre o fechamento anterior e o pré-mercado atual (EWZ ou ADRs)
+  let inversaoPreMercado = '';
+  if (ewz?.ehPreMercado && ewz.d1 != null && ewz.fechamentoAnterior?.d1 != null) {
+    const prev = ewz.fechamentoAnterior.d1;
+    if (prev > 0.15 && ewz.d1 < -0.15) {
+      inversaoPreMercado = `Apesar de ter fechado em alta no pregão anterior (${sinal(prev)}%), o EWZ vira para queda no pré-mercado (${sinal(ewz.d1)}%), sinalizando abertura mais cautelosa para o Brasil.`;
+    } else if (prev < -0.15 && ewz.d1 > 0.15) {
+      inversaoPreMercado = `Depois de recuar no fechamento anterior (${sinal(prev)}%), o EWZ reage em alta no pré-mercado (${sinal(ewz.d1)}%), melhorando o humor para a abertura local.`;
+    }
+  }
+
   // Dados observados vs. Hipótese explicativa vs. Confirmação/Contradição
   const dados = [];
   if (subindo.length) {
@@ -427,6 +684,9 @@ export function analisarMercadosBomDia(cots) {
   }
   if (caindo.length) {
     dados.push(`Pressionam na baixa: ${caindo.slice(0, 2).map((x) => `${x.nome} (${sinal(x.d1)}%)`).join(' e ')}.`);
+  }
+  if (resumoAdrs) {
+    dados.push(`${resumoAdrs}.`);
   }
 
   let hipotese = 'Os mercados operam sem direção única, refletindo postura de espera antes dos catalisadores do dia.';
@@ -450,23 +710,39 @@ export function analisarMercadosBomDia(cots) {
       hipotese = 'Os futuros americanos apontam para abertura construtiva, com apetite a risco predominando no exterior.';
     }
     confirmacao = ewz?.d1 != null && ewz.d1 < -0.2
-      ? 'Contradição importante: apesar do exterior positivo, o EWZ recua, sugerindo fator doméstico (fiscal ou juros locais) pesando sobre o Brasil.'
+      ? `Contradição importante: apesar do exterior positivo, o EWZ recua${ewz.ehPreMercado ? ' no pré-mercado' : ''} (${sinal(ewz.d1)}%), sugerindo fator doméstico (fiscal ou juros locais) pesando sobre o Brasil.`
       : 'A continuidade da alta se confirma se o dólar perder força e o volume acompanhar após a abertura de Nova York.';
+  } else if (ewz?.ehPreMercado && ewz.d1 != null && Math.abs(ewz.d1) >= 0.5) {
+    hipotese = ewz.d1 < 0
+      ? `No pré-mercado de Nova York, o EWZ recua (${sinal(ewz.d1)}%)${resumoAdrs ? ` acompanhado pelas ADRs brasileiras` : ''}, indicando pressão vendedora sobre ativos ligados ao Brasil antes da abertura da B3.`
+      : `No pré-mercado de Nova York, o EWZ avança (${sinal(ewz.d1)}%)${resumoAdrs ? ` com suporte das ADRs brasileiras` : ''}, sinalizando viés construtivo para a abertura local.`;
   } else if (brent?.d1 != null && Math.abs(brent.d1) >= 1.5) {
     hipotese = `O movimento forte do petróleo Brent (${sinal(brent.d1)}%) ganha protagonismo, com potencial efeito sobre inflação implícita e ações de energia.`;
   } else if (minerio?.d1 != null && Math.abs(minerio.d1) >= 1.5) {
     hipotese = `A oscilação do minério de ferro (${sinal(minerio.d1)}%) tende a ditar o humor do setor de materiais básicos e influenciar o Ibovespa.`;
   }
 
+  if (inversaoPreMercado) {
+    hipotese = `${inversaoPreMercado} ${hipotese}`;
+  }
+
+  const ewzRotuloResumo = ewz
+    ? `${ewz.nome}${ewz.ehPreMercado ? ' no pré-mercado' : ewz.usandoUltimoFechamento ? ' (último fechamento)' : ''} ${sinal(ewz.d1 ?? 0)}%`
+    : '';
+  const usdRotuloResumo = usd ? `${usd.nome} ${sinal(usd.d1 ?? 0)}%` : '';
+
   return {
     cotacoes: cots,
+    adrs: lista(adrsLista),
     subindo: subindo.slice(0, 3),
     caindo: caindo.slice(0, 3),
     dadosObservados: dados.join(' '),
     hipotese,
     confirmacao,
+    inversaoPreMercado,
+    resumoAdrs,
     resumoEua: [es, nq].filter(Boolean).map((x) => `${x.nome} ${sinal(x.d1 ?? 0)}%`).join(' e '),
-    resumoBr: [ewz, usd].filter(Boolean).map((x) => `${x.nome} ${sinal(x.d1 ?? 0)}%`).join(' e '),
+    resumoBr: [ewzRotuloResumo, usdRotuloResumo].filter(Boolean).join(' e '),
   };
 }
 
@@ -636,9 +912,10 @@ function gerarAberturaEditorial({ agenda, mercados, jurosFluxo, noticias, consis
     );
   }
 
-  // Parágrafo 3: Cenário brasileiro
+  // Parágrafo 3: Cenário brasileiro (sempre refletindo o pré-mercado atual de EWZ e ADRs quando disponível)
   const partesBr = [];
   if (mercados.resumoBr) partesBr.push(`ativos ligados ao Brasil mostram ${esc(mercados.resumoBr)}`);
+  if (mercados.resumoAdrs) partesBr.push(esc(mercados.resumoAdrs));
   if (jurosFluxo.selic && jurosFluxo.juroReal != null) {
     partesBr.push(`com Selic em ${nBr(jurosFluxo.selic, 2)}% e juro real de ${nBr(jurosFluxo.juroReal, 2)}%`);
   }
@@ -646,7 +923,8 @@ function gerarAberturaEditorial({ agenda, mercados, jurosFluxo, noticias, consis
     partesBr.push(`enquanto o capital estrangeiro registrou ${esc(jurosFluxo.fluxoResumo.replace(/^Estrangeiro na B3\s*/i, '').replace(/\.$/, ''))}`);
   }
   if (partesBr.length) {
-    paragrafos.push(`No Brasil, ${partesBr.join(', ')}.`);
+    const notaInversao = mercados.inversaoPreMercado ? ` ${esc(mercados.inversaoPreMercado)}` : '';
+    paragrafos.push(`No Brasil, ${partesBr.join(', ')}.${notaInversao}`);
   }
 
   // Parágrafo 4: Principal risco e eventos a acompanhar
@@ -710,13 +988,14 @@ function gerarConclusaoEditorial({ agenda, mercados, jurosFluxo }) {
  * ============================================================================ */
 
 export function gerarBriefingEditorialBomDia(d, dia, agora = Date.now()) {
-  const cots = extrairCotacoesEstruturadas(d?.mercado, agora);
+  const adrPack = extrairAdrsPreMercado(d?.adrs, agora);
+  const cots = extrairCotacoesEstruturadas(d?.mercado, agora, d?.adrs);
   if (cots.length < 3) return null;
 
   const agenda = explicarAgendaBomDia(d?.agenda, dia, d?.juros);
   const noticias = priorizarNoticiasBomDia(d?.mesa, agora, agenda, 18, 6);
   const destaquesAgrupados = agruparDestaquesBomDia(noticias);
-  const mercados = analisarMercadosBomDia(cots);
+  const mercados = analisarMercadosBomDia(cots, adrPack.adrs);
   const jurosFluxo = analisarJurosEFluxoBomDia(d?.juros, d?.fluxo);
   const maquinaTempo = analisarMaquinaTempoBomDia(d?.extremos);
   const consistencia = verificarConsistenciaBomDia(cots, d, dia);
@@ -736,6 +1015,28 @@ export function gerarBriefingEditorialBomDia(d, dia, agora = Date.now()) {
     riscoPrincipal: (abertura[3] || '').replace(/<[^>]+>/g, ''),
     conclusaoPontos: conclusao.pontosAtencao,
     ativosSensiveis: conclusao.ativosSensiveis,
+    ewzPreMercado: adrPack.ewz
+      ? {
+          px: adrPack.ewz.px,
+          d1: adrPack.ewz.d1,
+          sessao: adrPack.ewz.sessao,
+          ehPreMercado: adrPack.ewz.ehPreMercado,
+          atrasado: adrPack.ewz.atrasado,
+          fechamentoAnterior: adrPack.ewz.fechamentoAnterior,
+          fonte: adrPack.ewz.fonte,
+        }
+      : null,
+    adrsPreMercado: adrPack.adrs.map((a) => ({
+      s: a.s,
+      nome: a.nome,
+      px: a.px,
+      d1: a.d1,
+      sessao: a.sessao,
+      ehPreMercado: a.ehPreMercado,
+      atrasado: a.atrasado,
+      fechamentoAnterior: a.fechamentoAnterior,
+      fonte: a.fonte,
+    })),
     destaquesPrioritarios: noticias.slice(0, 3).map((n) => ({ titulo: n.titulo, tema: n.tema, porque: n.porque })),
     agendaPrincipal: agenda.eventos.slice(0, 4).map((e) => ({
       hora: e.hora,
@@ -772,12 +1073,44 @@ export function formatarBomDiaEditorialHtml(b, dia, agora = Date.now()) {
   // 1. Abertura editorial (3 a 4 parágrafos)
   for (const p of b.abertura) L.push(p, '');
 
-  // 2. Mercados (cotações limpas — horário só quando houver defasagem de dia anterior — + leitura integrada)
+  // Helper de formatação para EWZ e ADRs (pré-mercado, atraso, fechamento anterior complementar ou último fechamento)
+  const formatarLinhaAdr = (c) => {
+    const varTxt = c.d1 != null ? ` (${sinal(c.d1)}%)` : '';
+    const tags = [];
+    if (c.ehPreMercado) {
+      tags.push(c.atrasado ? 'pré-mercado · atrasada' : 'pré-mercado');
+    } else if (c.sessao === 'overnight' || c.sessao === 'post') {
+      tags.push(c.atrasado ? `${c.sessaoRotulo} · atrasada` : c.sessaoRotulo);
+    } else if (c.usandoUltimoFechamento) {
+      tags.push(c.atrasado ? 'último fechamento · atrasada' : 'último fechamento');
+    } else if (c.atrasado) {
+      tags.push('atrasada');
+    }
+    const fechAnt = c.ehPreMercado && c.fechamentoAnterior?.px > 0
+      ? `fech. ant. US$ ${nBr(c.fechamentoAnterior.px, 2)}${c.fechamentoAnterior.d1 != null ? ` (${sinal(c.fechamentoAnterior.d1)}%)` : ''}`
+      : '';
+    const refTxt = c.refCurta ? ` <i>ref. ${esc(c.refCurta)}</i>` : '';
+    const meta = [...tags, fechAnt].filter(Boolean).join(' · ');
+    const metaTxt = meta ? ` <i>${esc(meta)}</i>` : '';
+    return `• ${esc(c.nome)}: <code>${c.pre}${nBr(c.px, c.casas)}${c.suf}</code>${varTxt}${refTxt}${metaTxt}`;
+  };
+
+  // 2. Mercados (cotações limpas — pré-mercado para EWZ/ADRs, horário só quando houver defasagem de dia anterior — + leitura integrada)
   L.push('<b>📈 Mercados</b>');
   for (const c of b.mercados.cotacoes) {
+    if (c.key === 'ewz' && (c.ehPreMercado || c.sessao === 'overnight' || c.sessao === 'post' || c.usandoUltimoFechamento || c.atrasado)) {
+      L.push(formatarLinhaAdr(c));
+      continue;
+    }
     const varTxt = c.d1 != null ? ` (${sinal(c.d1)}%)` : '';
     const refTxt = c.refCurta ? ` <i>ref. ${esc(c.refCurta)}</i>` : '';
     L.push(`• ${esc(c.nome)}: <code>${c.pre}${nBr(c.px, c.casas)}${c.suf}</code>${varTxt}${refTxt}`);
+  }
+  if (lista(b.mercados.adrs).length) {
+    L.push('', '<b>🇧🇷 ADRs brasileiras em NY</b>');
+    for (const adr of b.mercados.adrs) {
+      L.push(formatarLinhaAdr(adr));
+    }
   }
   if (b.mercados.dadosObservados) L.push(`<i>Dados:</i> ${esc(b.mercados.dadosObservados)}`);
   L.push(`<i>Leitura:</i> ${esc(b.mercados.hipotese)}`);

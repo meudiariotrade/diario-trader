@@ -231,7 +231,7 @@ export async function cronTelegramJornal(ms, env, f = fetch, buscarLocal = null)
     const ids = [];
     let capaId = null;
     try {
-      const capa = escolherCapaTelegram(e.tipo, dados, e.dia);
+      const capa = escolherCapaTelegram(e.tipo, dados, e.dia, ms);
       if (capa?.url) capaId = await enviarFotoUrl(token, chatId, capa.url, capa.caption, f).catch(() => null);
     } catch { /* capa opcional: nunca bloqueia o envio da edição */ }
     try { for (const parte of dividirMensagem(html)) ids.push(await enviar(token, chatId, parte, f)); }

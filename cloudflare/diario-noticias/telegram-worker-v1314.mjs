@@ -6,8 +6,8 @@
  * /v1/mercado, /v1/juros, /v1/fluxo, /v1/agenda e /v1/mesa), chamadas por dentro, sem rede extra e sem Supabase.
  * Código monta o texto; só os títulos da mesa traduzidos do inglês vêm de IA (e o rodapé diz isso).
  */
-import { gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml } from './bom-dia-editorial-v1413.mjs';
-export { gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml };
+import { ADR_LISTA_PADRAO, extrairAdrsPreMercado, gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml } from './bom-dia-editorial-v1413.mjs';
+export { ADR_LISTA_PADRAO, extrairAdrsPreMercado, gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml };
 
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -20,7 +20,8 @@ const horaSp = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit
 const diaSemSp = (ms) => DIAS[new Date(diaSp(ms) + 'T12:00:00Z').getUTCDay()];
 function diaBr(dia) { const d = new Date(dia + 'T12:00:00Z'); return DIAS[d.getUTCDay()] + ' ' + dia.slice(8, 10) + '/' + dia.slice(5, 7); }
 
-export const ROTAS_TG_V1314 = Object.freeze(['/v1/mercado', '/v1/juros', '/v1/fluxo', '/v1/agenda?semana=0', '/v1/agenda?semana=1', '/v1/mesa', '/v1/extremos']);
+export const ROTA_ADRS_V1314 = '/v1/adrs?s=' + ADR_LISTA_PADRAO.join(',');
+export const ROTAS_TG_V1314 = Object.freeze(['/v1/mercado', ROTA_ADRS_V1314, '/v1/juros', '/v1/fluxo', '/v1/agenda?semana=0', '/v1/agenda?semana=1', '/v1/mesa', '/v1/extremos']);
 
 /** Busca as rotas pelo próprio Worker (buscarLocal(rota) → Response). Falha de uma rota não derruba as outras. */
 export async function coletarDadosTelegram(buscarLocal) {
@@ -29,7 +30,7 @@ export async function coletarDadosTelegram(buscarLocal) {
     try { const res = await buscarLocal(r); out[r] = res && res.ok ? await res.json() : null; } catch { out[r] = null; }
   }));
   return {
-    mercado: out['/v1/mercado'], juros: out['/v1/juros'], fluxo: out['/v1/fluxo'],
+    mercado: out['/v1/mercado'], adrs: out[ROTA_ADRS_V1314], juros: out['/v1/juros'], fluxo: out['/v1/fluxo'],
     agenda: [...lista(out['/v1/agenda?semana=0']?.eventos), ...lista(out['/v1/agenda?semana=1']?.eventos)], mesa: out['/v1/mesa'],
     extremos: out['/v1/extremos'],
   };
@@ -132,10 +133,11 @@ export function linhasMaquinaTempo(extremos) {
 const CAPA_BASE_URL = 'https://meudiariotrade.github.io/diario-trader/assets/capas/tg/';
 
 /** Escolhe automaticamente a cena cinematográfica e legenda de capa para o Telegram (sem repetir títulos genéricos). */
-export function escolherCapaTelegram(tipo, d, dia) {
+export function escolherCapaTelegram(tipo, d, dia, agora = Date.now()) {
   const itens = lista(d?.mercado?.mercados?.grupos).flatMap((g) => lista(g?.itens));
   const find = (re) => itens.find((i) => re.test(String(i?.s || '')));
-  const sp = find(/^(CME_MINI:ES1!|SP:SPX)$/), ewz = find(/^AMEX:EWZ$/), dol = find(/^FX_IDC:USDBRL$/), btc = find(/^(BINANCE:BTCUSDT|CRYPTO:BTCUSD)$/);
+  const ewzAdr = extrairAdrsPreMercado(d?.adrs, agora).ewz;
+  const sp = find(/^(CME_MINI:ES1!|SP:SPX)$/), ewz = ewzAdr || find(/^AMEX:EWZ$/), dol = find(/^FX_IDC:USDBRL$/), btc = find(/^(BINANCE:BTCUSDT|CRYPTO:BTCUSD)$/);
   const topNoticia = lista(d?.mesa?.itens)
     .sort((a, b) => (Number(b?.nota) || 0) - (Number(a?.nota) || 0))
     .map((x) => String(x?.ia?.titulo_pt || x?.titulo || '').trim())
@@ -157,7 +159,7 @@ export function escolherCapaTelegram(tipo, d, dia) {
   const an = lista(d?.extremos?.maquina?.hojeVsPassado)[0];
   const kpis = [
     sp?.px > 0 ? `S&P ${nBr(sp.px, 0)} (${sinal(sp.d1 || 0)}%)` : '',
-    ewz?.px > 0 ? `EWZ US$ ${nBr(ewz.px, 2)} (${sinal(ewz.d1 || 0)}%)` : '',
+    ewz?.px > 0 ? `EWZ US$ ${nBr(ewz.px, 2)} (${sinal(ewz.d1 || 0)}%${ewz.ehPreMercado ? ' pré' : ''})` : '',
     dol?.px > 0 ? `Dólar R$ ${nBr(dol.px, 4)} (${sinal(dol.d1 || 0)}%)` : '',
     !ewz?.px && btc?.px > 0 ? `BTC US$ ${nBr(btc.px, 0)} (${sinal(btc.d1 || 0)}%)` : '',
   ].filter(Boolean).join(' · ');
