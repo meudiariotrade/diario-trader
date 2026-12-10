@@ -24,7 +24,8 @@ export function conferirNumerosV1048(texto,fonte){
   const antes=full.slice(Math.max(0,off-4),off);
   if(/(?:MM|IFR|RSI|ATR|EMA|SMA)\s?$/i.test(antes))return m; // MM200, IFR14
   if(Number.isInteger(n)&&n>=1990&&n<=2100)return m; // ano
-  if(Number.isInteger(n)&&Math.abs(n)<=12)return m; // contagens curtas
+  // v1425: contagem curta só fica isenta quando não é variação ("2%", "+2 p.p.", "3 bps" precisam de lastro).
+ if(Number.isInteger(n)&&Math.abs(n)<=12&&!/^\s?(?:%|p\.\s?p\.?|pp\b|bps?\b|pontos?[- ]base)/i.test(full.slice(off+m.length,off+m.length+12)))return m; // contagens curtas
   if(PERIODOS.has(Math.abs(n))&&/\b(dias?|barras?|per[ií]odos?|semanas?|sess[õo]es|preg[õo]es)/i.test(full.slice(off,off+14)))return m;
   const a=Math.abs(n);
   const inteiro=!/[.,]\d{1,2}$/.test(m)||/^\d{1,3}(?:\.\d{3})+$/.test(m);
@@ -68,6 +69,7 @@ export function validarRespostaIAV1084(texto,fonte){
   if(!/\d/.test(trecho)){alertas.push('Adjetivo sem quantificação: "'+m[0]+'"');score-=10;}
  }
  // 3. Afirmações categóricas / probabilidades inventadas
+ CERTEZA_RX.lastIndex=0; // v1425: regex com /g guardava a posição entre chamadas e falhava na 2ª resposta
  if(CERTEZA_RX.test(raw)){alertas.push('Linguagem categórica indevida detectada');score-=20;}
  // 4. Critérios de confirmação ou invalidação em textos analíticos longos
  if(raw.length>=220&&!/(?:invalida[çc][ãa]o|invalida|perder|romper|fechamento|gatilho|stop)/i.test(raw)){

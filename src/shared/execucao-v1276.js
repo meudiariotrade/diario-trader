@@ -111,7 +111,7 @@ function htmlExecucao(rows) {
       `<div><span>Ganhadores: pior recuo (90% ficaram até)</span><b>${rs.maeGanhP90 == null ? '—' : N(rs.maeGanhP90, 2) + ' R'}</b><small>${rs.ganhadores} ganhadores medidos</small></div>` +
       `<div><span>Ganhadores: melhor ponto × saída (medianas)</span><b>${rs.mfeGanhMed == null ? '—' : N(rs.mfeGanhMed, 2) + ' R × ' + N(rs.resGanhMed, 2) + ' R'}</b><small>deixou na mesa ${rs.deixouMed == null ? '—' : N(rs.deixouMed, 2) + ' R'} por trade (mediana)</small></div>` +
       `<div><span>Estopados que voltaram 1 R a favor no mesmo dia</span><b>${rs.estopados ? rs.voltaram + ' de ' + rs.estopados : '—'}</b><small>se for muitos, o stop pode estar curto</small></div></div>` +
-      `<p class="sm mut">${rs.n} operações medidas${rs.amostraPequena ? ' (amostra pequena, menos de 20)' : ''}. MAE = maior recuo contra a entrada; MFE = maior avanço a favor; em R (distância até o stop).</p>`;
+      `<p class="sm mut">${rs.n} operações medidas${rs.amostraPequena ? ' (amostra pequena, menos de 20)' : ''}. MAE = maior recuo contra a entrada; MFE = maior avanço a favor; em vezes o risco (distância até o stop).</p>`;
   } else {
     h += `<p class="sm mut">${med.length ? 'Medidas ' + med.length + ' operação(ões); são precisas 3 para o resumo.' : 'Ainda não medido.'} Usa candles de 1 min do Profit (WIN/WDO) ou de 5 min públicos (ações, USTEC, ouro) dos últimos 58 dias.</p>`;
   }

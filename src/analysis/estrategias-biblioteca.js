@@ -108,7 +108,7 @@ const CATALOGO=[
   resumo:'Modelos objetivos de entrada em retomada de tendência usando a inclinação da EMA9 (9.1, 9.2, 9.3) e Preço de Fechamento de Reversão (PFR) em regiões de suporte/resistência.',
   identificacao:['9.1: EMA9 vira para cima/baixo após movimento contrário.','9.2/9.3: correção de 1 a 3 candles contra a EMA9 ascendente/descendente sem virar a média.','PFR: candle faz nova mínima (na compra) e fecha acima do fechamento anterior.'],
   entrada:['Superação da máxima do candle sinal (na compra) ou perda da mínima (na venda) após fechamento confirmado.'],
-  gestao:['Stop técnico na mínima/máxima do candle sinal ou fundo imediato.','Alvos por projeção de amplitude do risco (1,5R a 2,5R) ou resistência anterior.','Invalidação se o gatilho não for acionado e a EMA9 perder inclinação.'],
+  gestao:['Stop técnico na mínima/máxima do candle sinal ou fundo imediato.','Alvos por projeção de amplitude do risco (1,5 a 2,5 vezes o risco) ou resistência anterior.','Invalidação se o gatilho não for acionado e a EMA9 perder inclinação.'],
   erros:['Operar 9.1 em mercado estritamente lateral (gera múltiplas violinadas).','Ignorar o contexto do gráfico diário/semanal ao operar sinais curtos.'],
   favoravel:['Tendências limpas e direcionais com correções curtas até a EMA9.'],
   desfavoravel:['Congestões estreitas onde a EMA9 cruza horizontalmente o preço.']
