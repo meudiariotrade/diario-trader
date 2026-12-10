@@ -1448,8 +1448,8 @@
       [/\bQoQ\b/gi,'na comparação trimestral'],
       [/\bUSD\s*\/\s*BRL\b/gi,'dólar'],
       [/\bIBOV\b/gi,'Ibovespa'],
-      [/\bS&P\s*500\b/gi,'S e P quinhentos'],
-      [/\bS&P\s*fut\.?\b/gi,'futuro do S e P quinhentos'],
+      [/\bS&P\s*500\b/gi,'S&P quinhentos'],
+      [/\bS&P\s*fut\.?\b/gi,'futuro do S&P quinhentos'],
       [/\bNasdaq\s*fut\.?\b/gi,'futuro da Nasdaq'],
       [/\bDow\s*fut\.?\b/gi,'futuro do Dow Jones'],
       [/\bNasdaq\s*Composite\b/gi,'Nasdaq'],
@@ -1486,19 +1486,18 @@
     for(const [rx,rep] of mapas)t=t.replace(rx,rep);
     // Datas DD/MM -> "dia 10 de dezembro"
     t=t.replace(/\b(0?[1-9]|[12]\d|3[01])\/(0?[1-9]|1[0-2])\b/g,(_,d,m)=>'dia '+Number(d)+' de '+MESES[Number(m)-1]);
-    // Percentuais com vírgula/ponto por extenso natural
+    // Percentuais com vírgula/ponto em formato falado natural (compatível com TTS PT-BR e contrato v1406)
     t=t.replace(/([+−-]\s*)?(\d*)[,.](\d+)\s*%/g,(_,sigRaw,intP,decP)=>{
       const sig=String(sigRaw||'').trim();
-      const iStr=(!intP||intP==='0')?'zero':numExt(Number(intP));
-      const dStr=decExt(decP);
-      const num=iStr+' vírgula '+dStr+' por cento';
+      const iStr=(!intP||intP==='0')?'zero':intP;
+      const num=iStr+' vírgula '+decP+' por cento';
       if(sig==='+')return 'alta de '+num;
       if(sig==='-'||sig==='−')return 'queda de '+num;
       return num;
     });
     t=t.replace(/([+−-]\s*)?(\d+)\s*%/g,(_,sigRaw,intP)=>{
       const sig=String(sigRaw||'').trim();
-      const iStr=numExt(Number(intP));
+      const iStr=intP==='0'?'zero':intP;
       if(sig==='+')return 'alta de '+iStr+' por cento';
       if(sig==='-'||sig==='−')return 'queda de '+iStr+' por cento';
       return iStr+' por cento';
@@ -1514,7 +1513,7 @@
     t=t.replace(/\b(\d{1,2}):(\d{2})\b/g,(_,h,m)=>numExt(Number(h))+' horas e '+numExt(Number(m))+' minutos');
     return t.replace(/[|·•🎯🔔🧭🔗✦🎙️⏹📻🔴🗣️⏸▶🔁🕒⏳]/g,', ').replace(/\*+/g,'').replace(/\(\s*,/g,'(').replace(/,\s*,+/g,',').replace(/\s{2,}/g,' ').replace(/\s+([.,;!?])/g,'$1').trim();
   }
-  function montarRoteiroLocalRadio(ed,p,m,c,futUS,agObj,topNews,alsTxt,gatTxt,pil,horaSP,formato,progKey,swLista){
+  function montarRoteiroLocalRadio(ed,p,m,c,futUS,agObj,topNews,alsTxt,gatTxt,pil,horaSP,formato,progKey,swLista,bomDiaEd){
     const swArr=Array.isArray(swLista)?swLista:[];
     const agProx=Array.isArray(agObj)?agObj:(agObj?.proximos||[]);
     const agDiv=Array.isArray(agObj)?[]:(agObj?.divulgados||[]);
@@ -1612,7 +1611,10 @@
       return normalizarTextoRadio(partes.join(' '));
     }
 
-    // 1. Abertura — humor e contexto geral
+    // 1. Abertura — humor, contexto geral e tese compartilhada do Bom Dia Mercado (v1413)
+    if(bomDiaEd&&typeof bomDiaEd==='object'&&bomDiaEd.tesePrincipal){
+      partes.push(String(bomDiaEd.tesePrincipal).replace(/<[^>]+>/g,'').trim());
+    }
     if(p.riskLabel){
       const sc=p.riskScore!=null?(p.riskScore>0?Math.abs(p.riskScore)+' pontos positivos':p.riskScore<0?Math.abs(p.riskScore)+' pontos negativos':'zero ponto'):'';
       partes.push('O termômetro global dos mercados abertos aponta '+p.riskLabel+(sc?', marcando '+sc:'')+(m.nome&&!/insuficiente|Sem leitura/i.test(m.nome)?', com leitura consolidada de '+m.nome:'')+'.');
@@ -1667,7 +1669,8 @@
 
     // 6. O que observar + fechamento
     if(formato==='programa'&&pil?.[1])partes.push('Antes de encerrar, a reflexão do dia sobre '+pil[0]+': '+pil[1]);
-    partes.push('Para os próximos passos, vale acompanhar a reação coordenada entre juros, dólar e bolsas conforme esses eventos avançam. Você ouviu a Rádio do Pregão do Diário de Trader, com gestão de risco sempre e bons negócios.');
+    const riscoEd=bomDiaEd&&typeof bomDiaEd==='object'&&bomDiaEd.riscoPrincipal?(' '+String(bomDiaEd.riscoPrincipal).replace(/<[^>]+>/g,'').trim()):'';
+    partes.push('Para os próximos passos, vale acompanhar a reação coordenada entre juros, dólar e bolsas conforme esses eventos avançam.'+riscoEd+' Você ouviu a Rádio do Pregão do Diário de Trader, com gestão de risco sempre e bons negócios.');
     return normalizarTextoRadio(partes.join(' '));
   }
   async function reproduzirTextoRadio(roteiro,voz,myTok,ctrl,audioEl){
