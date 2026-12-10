@@ -437,7 +437,7 @@ async function backtestFor(s,r,raw,tf){
 }
 async function historicoNoDetalhe(m,ticker){
  const s=states[m],token=s.token,r=s.rows.find(x=>x.ticker===ticker);
- if(!r||(r.backtest&&r.evidencias&&(r.entreMercados||r.market!=='BR'||!w.DiarioEvidenciasEngine?.PARES_ADR?.[ticker]))||s.busyPDF)return;
+ if(!r||(r.backtest&&r.evidencias&&r.acertoConf?.dir===(side(r,s)[0]==='sell'?-1:1)&&(r.entreMercados||r.market!=='BR'||!w.DiarioEvidenciasEngine?.PARES_ADR?.[ticker]))||s.busyPDF)return;
  const data=await read('candles|'+r.market+'|'+ticker+'|1d',6*3600000);
  if(token!==s.token||current!==m)return;
  if(!r.evidencias&&data?.candles?.length&&w.DiarioEvidenciasEngine?.analyzeTechnicalAsset){
@@ -453,6 +453,11 @@ async function historicoNoDetalhe(m,ticker){
    r.entreMercados=adr?w.DiarioEvidenciasEngine.analyzeCrossMarket({local:data.candles,adr,ticker,adrTicker:parAdr.adr,fatorNome:parAdr.fatorNome,
     fatores:parAdr.fatores.map((t,i)=>({ticker:t,candles:fat[i]})).filter(f=>f.candles)}):{valido:false,motivo:'Histórico da ADR '+parAdr.adr+' indisponível agora.'};
   }catch(e){r.entreMercados={valido:false,motivo:String(e.message||e).slice(0,120)}}
+ }
+ // v1431: taxa de acerto da zona de confluência no próprio ativo (calculada só ao abrir o detalhe).
+ const dirConf=side(r,s)[0]==='sell'?-1:1;
+ if(r.acertoConf?.dir!==dirConf&&data?.candles?.length&&w.DiarioTecnicoEngine?.acertoConfluencia){
+  try{r.acertoConf={dir:dirConf,...w.DiarioTecnicoEngine.acertoConfluencia(data.adjustedCandles||data.candles,dirConf)}}catch{}
  }
  if(!r.backtest){
   try{r.backtest=await backtestFor(s,r,data?.adjustedCandles||data?.candles,'1d')}
@@ -607,6 +612,11 @@ function calcMaoHtml(plan,direction,mkt){
   '<label style="display:inline-flex;align-items:center;gap:6px"><span>Risco/trade:</span><input type="number" min="10" step="50" value="'+risco+'" data-tech-risco="1" data-e="'+(plan?.entry??'')+'" data-s="'+(plan?.stop??'')+'" data-t1="'+(plan?.target1??'')+'" data-tf="'+(plan?.targetFinal??'')+'" data-dir="'+E(direction)+'" data-mkt="'+E(mkt)+'" style="width:92px;padding:3px 6px"></label>'+
   '<span data-tech-mao-out="1">'+resumo+'</span></div>';
 }
+function acertoConfHtml(a,direction){
+ if(!a||a.dir!==(direction==='sell'?-1:1))return '';
+ if(!a.operacoes)return '<div style="margin-top:4px">No histórico deste ativo: '+E(a.motivo||'sem amostra')+'.</div>';
+ return '<div style="margin-top:4px">No histórico deste ativo: <b>'+a.acertos+' de '+a.operacoes+'</b> vezes a zona levou ao alvo antes do stop (<b>'+fmt(a.taxaAcerto,1)+'%</b>'+(a.intervalo95?', faixa provável '+fmt(a.intervalo95.min,0)+'–'+fmt(a.intervalo95.max,0)+'%':'')+') · ganho médio '+fmt(a.ganhoMedioPct,2)+'% · perda média '+fmt(a.perdaMediaPct,2)+'% · resultado médio por operação '+(a.resultadoMedioPct>=0?'+':'')+fmt(a.resultadoMedioPct,2)+'% ('+fmt(a.vezesORisco,2)+' vezes o risco)'+(a.suficiente?'':' · <i>'+E(a.motivo)+'</i>')+'</div>';
+}
 function detail(s,rows){
  const r=rows.find(x=>x.ticker===s.detail)||markHoldings(s.rows).find(x=>x.ticker===s.detail);if(!r)return '';
  const [direction,x]=side(r,s);if(!x?.valid)return '';
@@ -624,7 +634,7 @@ function detail(s,rows){
  // v1430: pivôs clássicos (diário, semanal e mensal) e zona de confluência com entrada, stop e alvo.
  const pivHtml=x.pivos?'<div class="tech-pivos"><h4>Pivôs clássicos</h4><div class="tech-metrics">'+[['diario','Diário'],['semanal','Semanal'],['mensal','Mensal']].filter(([k])=>x.pivos[k]).map(([k,lab])=>{const v=x.pivos[k];return '<div><span>'+lab+' · base até '+E(v.base.ate.split('-').reverse().join('/'))+'</span><b>PP '+money(v.pp)+'</b><small>R1 '+money(v.r1)+' · R2 '+money(v.r2)+' · R3 '+money(v.r3)+'<br>S1 '+money(v.s1)+' · S2 '+money(v.s2)+' · S3 '+money(v.s3)+'</small></div>'}).join('')+'</div></div>':'';
  const cf=x.confluencia,cp=cf?.plano;
- const conflHtml=cf?'<div class="tech-trade-plan tech-confluencia"><h4>Zona de confluência'+(cf.entrada?' · '+E(cf.entrada.forca==='forte'?'forte':'moderada'):'')+'</h4><div>'+E(cf.resumo)+'</div>'+(cp?'<div style="margin-top:4px">Entrada <b>'+money(cp.entrada)+'</b> · Stop <b>'+money(cp.stop)+'</b>'+(cp.stopPct!=null?' ('+fmt(cp.stopPct,2)+'%)':'')+' · Alvo <b>'+(cp.alvo!=null?money(cp.alvo):'N/D')+'</b>'+(cp.alvoPct!=null?' (+'+fmt(cp.alvoPct,2)+'%)':'')+(cp.retornoPorRisco!=null?' · Retorno/risco <b>'+fmt(cp.retornoPorRisco,2)+'x</b>':'')+'</div>':'')+'<small style="display:block;margin-top:6px">Zona = ao menos dois tipos de nível (pivô, Fibonacci, médias, VWAP/POC) a até '+money(cf.tolerancia*2)+' entre si. Stop meio ATR além da zona; alvo na próxima zona oposta.</small></div>':'';
+ const conflHtml=cf?'<div class="tech-trade-plan tech-confluencia"><h4>Zona de confluência'+(cf.entrada?' · '+E(cf.entrada.forca==='forte'?'forte':'moderada'):'')+'</h4><div>'+E(cf.resumo)+'</div>'+(cp?'<div style="margin-top:4px">Entrada <b>'+money(cp.entrada)+'</b> · Stop <b>'+money(cp.stop)+'</b>'+(cp.stopPct!=null?' ('+fmt(cp.stopPct,2)+'%)':'')+' · Alvo <b>'+(cp.alvo!=null?money(cp.alvo):'N/D')+'</b>'+(cp.alvoPct!=null?' (+'+fmt(cp.alvoPct,2)+'%)':'')+(cp.retornoPorRisco!=null?' · Retorno/risco <b>'+fmt(cp.retornoPorRisco,2)+'x</b>':'')+'</div>':'')+acertoConfHtml(r.acertoConf,direction)+'<small style="display:block;margin-top:6px">Zona = ao menos dois tipos de nível (pivô, Fibonacci, médias, VWAP/POC) a até '+money(cf.tolerancia*2)+' entre si. Stop meio ATR além da zona; alvo na próxima zona oposta.</small></div>':'';
  return '<section class="scr-panel tech-detail" id="tech-detail"><div class="scr-head"><h3>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),22)||'')+E(r.ticker)+' · '+(direction==='buy'?'Compra':'Venda/Short')+' · '+E(marketMeta(mkt).label)+(vivo.px?' · <small style="font-weight:600;opacity:.85">'+money(vivo.px)+' ('+E(vivo.src)+')</small>':'')+'</h3><button type="button" data-fa-abrir="'+E(r.ticker)+'">Ficha completa</button><button type="button" data-tech-close="1" aria-label="Fechar detalhes">Fechar</button></div>'+
  '<div class="tech-tags">'+badges(r,x)+conf.pills.join('')+(stVivo?'<span class="tech-st-pill">'+E(stVivo.txt)+'</span>':'')+'</div>'+
  leituraHumanaTec(r,x,direction,conf,stVivo,money)+
@@ -1011,7 +1021,10 @@ d.addEventListener('click',async e=>{
      throw Error('Histórico de candles de '+r.ticker+' vencido ou ausente: atualize antes do PDF.');
     const history=s.tf==='1d'?saved:await read('candles|'+r.market+'|'+r.ticker+'|1d',6*3600000);
     const backtest=r.backtest||await backtestFor(s,r,history?.candles,'1d');
-    reportRows.push({...r,chartCandles:saved.candles,chartTimeframe:s.tf,chartSource:saved.source||r.source,backtest});
+    const dirConf=side(r,s)[0]==='sell'?-1:1;
+    let acertoConf=r.acertoConf?.dir===dirConf?r.acertoConf:null;
+    if(!acertoConf&&history?.candles?.length&&w.DiarioTecnicoEngine?.acertoConfluencia){try{acertoConf={dir:dirConf,...w.DiarioTecnicoEngine.acertoConfluencia(history.adjustedCandles||history.candles,dirConf)}}catch{}}
+    reportRows.push({...r,acertoConf,chartCandles:saved.candles,chartTimeframe:s.tf,chartSource:saved.source||r.source,backtest});
    }
    const result=await w.DiarioTecnicoPDF.share(m,reportRows,s.tf,ticket);
    if(!result.cancelled)s.info='Dossiê técnico de 10 ativos: '+result.pages+' páginas.';

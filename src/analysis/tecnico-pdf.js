@@ -144,7 +144,7 @@ async function build(m,rows,tf='1d'){
  for(const [head,paragraph] of [
   ['DADOS / HISTÓRICO','Cálculos exclusivamente sobre candles fechados normalizados, descartando barras inconsistentes. Mínimo 210 candles e 100 candles com volume positivo. Timeframes intradiários são conferidos contra um período superior quando disponível.'],
   ['FIBONACCING · ESTRUTURA','Retração 23,6/38,2/50/61,8/76,4/78,6% e projeção simétrica separada 100/127,2/141,4/161,8% a partir do pivô C nos pavios reais. Ancoragem em ZigZag dominante de até 250 candles fechados, com dois candles posteriores de confirmação.'],
-  ['PIVÔS · CONFLUÊNCIA','Pivôs clássicos do período anterior fechado: PP=(Máx+Mín+Fech)/3, R1=2PP−Mín, S1=2PP−Máx, R2/S2=PP±(Máx−Mín), R3/S3 nos extremos. Zona de confluência exige ao menos dois tipos de nível (pivô, Fibonacci, médias, VWAP/POC) próximos; stop meio ATR além da zona e alvo na próxima zona oposta.'],
+  ['PIVÔS · CONFLUÊNCIA','Pivôs clássicos do período anterior fechado: PP=(Máx+Mín+Fech)/3, R1=2PP−Mín, S1=2PP−Máx, R2/S2=PP±(Máx−Mín), R3/S3 nos extremos. Zona de confluência exige ao menos dois tipos de nível (pivô, Fibonacci, médias, VWAP/POC) próximos; stop meio ATR além da zona e alvo na próxima zona oposta. A taxa de acerto refaz a zona em cada pregão passado só com dados até aquele dia (pivôs, médias e VWAP), ordem válida por 10 pregões e saída em até 20; stop conta primeiro quando stop e alvo caem no mesmo candle.'],
   ['MÉDIAS · FLUXO · ELLIOTT','MM20/50/150/200 diárias, MM10/40 semanais, OBV, volume relativo, volatilidade semanal, VCP e fractalidade Mensal/Semanal/Diário. Elliott é hipótese de contagem com cenário alternativo ou indefinição explícita.'],
   ['CONFERÊNCIA / ANTIARMADILHA','Selo atesta soma ponderada dos quatro pilares, 100% de pesos e histórico mínimo de candles fechados. O ranking bloqueia sinais esticados, falta de volume ou OBV não confirmado.'],
   ['ESCOPO DO ESTUDO','Leitura técnica condicional gerada localmente sobre candles fechados. Liquidez, custos, ajustes corporativos e gestão de risco devem ser conferidos antes de qualquer decisão.']
@@ -366,7 +366,9 @@ function descricaoGrafico(kind,r,x,candles,graph){
    [p.target1,p.target2a,p.target2,p.targetFinal].map(safe).join(' / ')+
    '. Relação risco/retorno para 127,2% = '+rr+'. Nenhuma projeção menor ou igual a zero é plotada.'+
    // v1430: zona de confluência (pivô + Fibonacci + médias + fluxo), no mesmo padrão de leitura do plano.
-   (x.confluencia?' Confluência: '+x.confluencia.resumo+(x.confluencia.plano?' Entrada '+n(x.confluencia.plano.entrada,2)+', stop '+safe(x.confluencia.plano.stop)+(x.confluencia.plano.stopPct!=null?' ('+n(x.confluencia.plano.stopPct,2)+'%)':'')+', alvo '+(positivo(x.confluencia.plano.alvo)?n(x.confluencia.plano.alvo,2)+' (+'+n(x.confluencia.plano.alvoPct,2)+'%)':'não calculável')+'.':''):'');
+   (x.confluencia?' Confluência: '+x.confluencia.resumo+(x.confluencia.plano?' Entrada '+n(x.confluencia.plano.entrada,2)+', stop '+safe(x.confluencia.plano.stop)+(x.confluencia.plano.stopPct!=null?' ('+n(x.confluencia.plano.stopPct,2)+'%)':'')+', alvo '+(positivo(x.confluencia.plano.alvo)?n(x.confluencia.plano.alvo,2)+' (+'+n(x.confluencia.plano.alvoPct,2)+'%)':'não calculável')+'.':''):'')+
+   // v1431: taxa de acerto da zona no próprio ativo.
+   (r.acertoConf?.operacoes?' No histórico deste ativo, a zona levou ao alvo antes do stop em '+r.acertoConf.acertos+' de '+r.acertoConf.operacoes+' vezes ('+n(r.acertoConf.taxaAcerto,1)+'%), resultado médio de '+n(r.acertoConf.resultadoMedioPct,2)+'% por operação'+(r.acertoConf.suficiente?'':' (amostra pequena)')+'.':'');
  }
  const points=graph.pivots||[],initial=points.length>=4?points[0]:null;
  const reference=initial&&positivo(initial.p)?n(initial.p,2):'não confirmada';
