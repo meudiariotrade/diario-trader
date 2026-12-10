@@ -51,6 +51,88 @@ async function row(db,uid,meta){
  return db.prepare(meta?'SELECT revision,source_mt FROM diario_snapshots WHERE user_id=?':'SELECT revision,source_mt,payload,updated_at FROM diario_snapshots WHERE user_id=?').bind(uid).first();
 }
 
+/* v1418: envio do snapshot em lotes menores com idempotência e retomada (evita 413 muito_grande).
+ * Usa a tabela private_documents já existente (collection='diario_upload_lote'), sem alterar schema D1. */
+const CHUNK_LIMIT=750000;
+const CHUNK_MAX_PARTS=24;
+const CHUNK_COL='diario_upload_lote';
+const CHUNK_ID_RE=/^[a-zA-Z0-9_-]{8,64}$/;
+async function diarioLotes(req,env,uid,url,origin){
+ if(url.pathname==='/v1/diario/lote'&&req.method==='PUT'){
+  if(Number(req.headers.get('content-length')||0)>CHUNK_LIMIT)return out({error:'lote_muito_grande'},413,origin,env);
+  const raw=await req.text();
+  if(new TextEncoder().encode(raw).length>CHUNK_LIMIT)return out({error:'lote_muito_grande'},413,origin,env);
+  let body;try{body=JSON.parse(raw);}catch{return out({error:'json_invalido'},400,origin,env);}
+  const uploadId=String(body?.upload_id||'');
+  const part=Number(body?.part),total=Number(body?.total),chunk=body?.chunk;
+  if(!CHUNK_ID_RE.test(uploadId)||!Number.isSafeInteger(total)||total<1||total>CHUNK_MAX_PARTS||
+     !Number.isSafeInteger(part)||part<0||part>=total||typeof chunk!=='string'||!chunk.length||chunk.length>CHUNK_LIMIT)
+   return out({error:'lote_invalido'},400,origin,env);
+  const key=uploadId+':'+String(part).padStart(3,'0');
+  try{
+   await env.DB.prepare(
+    "INSERT INTO private_documents(owner,collection,doc_key,payload,updated_at) VALUES (?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now')) "+
+    "ON CONFLICT(owner,collection,doc_key) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at"
+   ).bind(uid,CHUNK_COL,key,chunk).run();
+  }catch(err){
+   return out({error:'d1_gravacao',detail:String(err?.message||err).slice(0,140)},500,origin,env);
+  }
+  return out({ok:true,upload_id:uploadId,part,total,received_chars:chunk.length},200,origin,env);
+ }
+ if(url.pathname==='/v1/diario/lote/finalizar'&&req.method==='POST'){
+  let body;try{body=await req.json();}catch{return out({error:'json_invalido'},400,origin,env);}
+  const uploadId=String(body?.upload_id||'');
+  const total=Number(body?.total);
+  const expected=body?.expected_revision;
+  if(!CHUNK_ID_RE.test(uploadId)||!Number.isSafeInteger(total)||total<1||total>CHUNK_MAX_PARTS)
+   return out({error:'lote_invalido'},400,origin,env);
+  if(expected!==null&&(!Number.isSafeInteger(expected)||expected<1))
+   return out({error:'revisao_invalida'},400,origin,env);
+  const prefix=uploadId+':';
+  const rows=await env.DB.prepare(
+   'SELECT doc_key,payload FROM private_documents WHERE owner=? AND collection=? AND doc_key LIKE ? ORDER BY doc_key ASC'
+  ).bind(uid,CHUNK_COL,prefix+'%').all();
+  const list=rows.results||[];
+  if(list.length!==total)return out({error:'lotes_incompletos',received:list.length,expected_total:total},409,origin,env);
+  const partes=new Array(total);
+  for(const r of list){
+   const idx=Number(String(r.doc_key||'').slice(prefix.length));
+   if(!Number.isSafeInteger(idx)||idx<0||idx>=total||typeof r.payload!=='string')
+    return out({error:'lotes_incompletos',received:list.length,expected_total:total},409,origin,env);
+   partes[idx]=r.payload;
+  }
+  if(partes.some(x=>typeof x!=='string'))return out({error:'lotes_incompletos',received:list.length,expected_total:total},409,origin,env);
+  const json=partes.join('');
+  let data;try{data=JSON.parse(json);}catch{return out({error:'json_invalido'},400,origin,env);}
+  const mt=Number(data?.mt);
+  if(!data||typeof data!=='object'||Array.isArray(data)||!Number.isSafeInteger(mt)||mt<0||mt>Date.now()+86400000)
+   return out({error:'dados_invalidos'},400,origin,env);
+  const payload=await empacotarSnapshot(json);
+  if(payload===null)return out({error:'muito_grande',detail:'mesmo_comprimido'},413,origin,env);
+  let result;
+  try{
+   if(expected===null){
+    result=await env.DB.prepare('INSERT OR IGNORE INTO diario_snapshots(user_id,revision,source_mt,payload) VALUES (?,1,?,?)').bind(uid,mt,payload).run();
+    if(result.meta?.changes===1){
+     await env.DB.prepare('DELETE FROM private_documents WHERE owner=? AND collection=? AND doc_key LIKE ?').bind(uid,CHUNK_COL,prefix+'%').run().catch(()=>{});
+     return out({saved:true,revision:1,source_mt:mt,chunked:true,parts:total},200,origin,env);
+    }
+   }else{
+    result=await env.DB.prepare("UPDATE diario_snapshots SET payload=?,source_mt=?,revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND revision=? AND source_mt<=?").bind(payload,mt,uid,expected,mt).run();
+    if(result.meta?.changes===1){
+     await env.DB.prepare('DELETE FROM private_documents WHERE owner=? AND collection=? AND doc_key LIKE ?').bind(uid,CHUNK_COL,prefix+'%').run().catch(()=>{});
+     return out({saved:true,revision:expected+1,source_mt:mt,chunked:true,parts:total},200,origin,env);
+    }
+   }
+  }catch(err){
+   return out({error:'d1_gravacao',detail:String(err?.message||err).slice(0,140)},500,origin,env);
+  }
+  const newer=await row(env.DB,uid,true);
+  return out({saved:false,revision:newer?.revision??null,source_mt:newer?.source_mt??0,reason:'conflito'},409,origin,env);
+ }
+ return out({error:'metodo_invalido'},405,origin,env);
+}
+
 /* v901: arquivos privados no KV gratuito. A chave sempre inclui o UID autenticado. */
 const MAX_ARQUIVO=8*1024*1024;
 const MAX_POR_CONTA=100*1024*1024;
@@ -612,6 +694,7 @@ export default {
   if(url.pathname==='/v1/saude/ponte'&&req.method==='GET')return out(await saudePonteV1245(env.DB).catch(()=>({ok:false})),200,origin,env);
   if(url.pathname==='/health'&&req.method==='GET')return out({ok:!!env.DB,servico:'diario-sync',fase:'espelho'},env.DB?200:503,origin,env);
   const isDiary=url.pathname==='/v1/diario'&&['GET','PUT'].includes(req.method);
+  const isDiaryChunk=(url.pathname==='/v1/diario/lote'&&req.method==='PUT')||(url.pathname==='/v1/diario/lote/finalizar'&&req.method==='POST');
   const isFiles=url.pathname.startsWith('/v1/files/');
   const isMigration=url.pathname.startsWith('/v1/migrate/');
   const isBackup=url.pathname==='/v1/backups'||url.pathname.startsWith('/v1/backups/');
@@ -619,10 +702,11 @@ export default {
   const isRecords=url.pathname.startsWith('/v1/records/');
   const isConta=url.pathname==='/v1/conta/excluir';
   const isAprender=url.pathname==='/v1/aprender/compartilhar'||url.pathname.startsWith('/v1/aprender/compartilhar/');
-  if(!isDiary&&!isFiles&&!isMigration&&!isBackup&&!isProfit&&!isRecords&&!isConta&&!isAprender)return out({error:'nao_encontrado'},404,origin,env);
+  if(!isDiary&&!isDiaryChunk&&!isFiles&&!isMigration&&!isBackup&&!isProfit&&!isRecords&&!isConta&&!isAprender)return out({error:'nao_encontrado'},404,origin,env);
   if(!env.DB)return out({error:'db_indisponivel'},503,origin,env);
   const uid=await owner(req,env);
   if(!uid)return out({error:'login_invalido'},401,origin,env);
+  if(isDiaryChunk)return diarioLotes(req,env,uid,url,origin);
   if(isConta)return excluirContaV1061(req,env,uid,origin);
   if(isAprender)return compartilharAprenderV1080(req,env,uid,url,origin);
   if(isFiles)return arquivos(req,env,uid,url,origin);
