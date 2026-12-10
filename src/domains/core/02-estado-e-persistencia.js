@@ -2345,6 +2345,10 @@ const pub = () => {
     // v1335/v1418: mantém o snapshot enxuto (<= 950KB quando possível) podando APENAS caches reconstruíveis,
     // sem nunca apagar trades, days, ops, mesaTr, lanc, cart, rules, ir, planos ou watch.
     const MAX_BYTES = 950000;
+    // v1427 (auditoria 360): com a nuvem D1 ativa o envio vai em lotes e comprimido, então nada é podado.
+    // A poda abaixo apagava chaves grandes de ax (mesas, cartas, checklists, Research), o histórico cnpi.ia e
+    // relatórios; outro aparelho adotava essa cópia podada e perdia os dados. Fica só para o caminho legado.
+    if (SESS?.uid && window.DiarioD1Principal?.active?.(SESS.uid)) return limpo;
     const byteLen = (obj) => {
       const str = JSON.stringify(obj);
       return typeof TextEncoder === "function" ? new TextEncoder().encode(str).length : str.length * 2;
@@ -2398,11 +2402,38 @@ function uiSy() {
   const e = $("#sy");
   e && (e.textContent = SY.msg);
 }
-function adopt(e) {
+// v1427 (auditoria 360): cópias antigas na nuvem foram podadas pelo pub() (ax grandes, cnpi.ia, relatórios).
+// Ao adotar ou mesclar a versão remota, o que só existe neste aparelho nessas chaves é mantido, não apagado.
+const CHAVES_PODADAS_V1418 = ["olR", "olRu", "olRv", "replaySess", "replay", "ivh", "relsem", "relmes"];
+function preservaPodadosV1427(novo, antigo) {
+  if (!novo || !antigo || typeof novo !== "object" || typeof antigo !== "object") return novo;
+  if (antigo.uid && novo.uid && antigo.uid !== novo.uid) return novo;
+  if (antigo.ax && typeof antigo.ax === "object") {
+    const ax = { ...(novo.ax || {}) };
+    // Só chaves grandes (>= 2 KB), as únicas que a poda removia; chave pequena ausente é exclusão de verdade.
+    for (const [k, v] of Object.entries(antigo.ax)) {
+      if (k in ax || v === undefined) continue;
+      let tam = 0; try { tam = JSON.stringify(v ?? "").length; } catch {}
+      if (tam >= 2048) ax[k] = v;
+    }
+    novo.ax = ax;
+  }
+  for (const k of CHAVES_PODADAS_V1418) if (novo[k] === undefined && antigo[k] !== undefined) novo[k] = antigo[k];
+  const iaA = antigo.cnpi?.ia, iaN = novo.cnpi?.ia;
+  if (Array.isArray(iaA) && iaA.length && (!Array.isArray(iaN) || iaN.length < iaA.length)) {
+    const vistos = new Set(iaA.map((x) => JSON.stringify(x)));
+    const extras = (Array.isArray(iaN) ? iaN : []).filter((x) => !vistos.has(JSON.stringify(x)));
+    novo.cnpi = { ...(novo.cnpi || {}), ia: [...iaA, ...extras] };
+  }
+  return novo;
+}
+function adopt(e, opcoes = {}) {
+  const antigoV1427 = S;
   const t = { uid: S.uid, up: S.up };
   // Migração aditiva: preserva livros deste dispositivo e recupera antigos do diário remoto uma vez.
   const livros = new Map([...(e.books || []), ...(S.books || [])].filter(b => b && b.id).map(b => [b.id, b]));
   ((S = { trades: [], days: {}, rules: [], seed: 1, ...e, ...t, books: [...livros.values()], st: e.mt }),
+    opcoes.exato || preservaPodadosV1427(S, antigoV1427),
     window.DiarioDados?.reset(S.days),
     persist());
 }
@@ -2414,6 +2445,11 @@ function diarioDaysCanonical() {
   return S.days || {};
 }
 function mergeIn(e) {
+  const antigoV1427 = S;
+  mergeInV1427(e);
+  preservaPodadosV1427(S, antigoV1427);
+}
+function mergeInV1427(e) {
   const t = { ...(e.del || {}) };
   for (const [p, u] of Object.entries(S.del || {}))
     t[p] = Math.max(+t[p] || 0, +u || 0);

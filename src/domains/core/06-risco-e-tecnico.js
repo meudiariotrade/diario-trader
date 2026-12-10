@@ -500,7 +500,16 @@ async function bkSnapshot() {
   if(ls.get('diario-snap-dia')===marker)return;
   try{
     if(emD1){
-      await window.DiarioD1Principal.backupSave(SESS.at,dia,pub());
+      // v1427 (auditoria 360): diário grande passava de 1,95 MB e a cópia do dia falhava ("muito_grande").
+      // Sincronizado → o servidor copia a versão que já guardou (comprimida). Com alteração local pendente,
+      // tenta enviar o estado deste aparelho e, se não couber, cai na cópia do servidor.
+      const D=window.DiarioD1Principal,sincronizado=!(S.mt>S.st);
+      if(sincronizado&&typeof D.backupFromCloud==='function'){
+        try{await D.backupFromCloud(SESS.at,dia);}catch(e1){await D.backupSave(SESS.at,dia,pub());}
+      }else{
+        try{await D.backupSave(SESS.at,dia,pub());}
+        catch(e2){if(typeof D.backupFromCloud==='function'&&(e2?.status===413||/muito_grande/i.test(String(e2?.message||''))))await D.backupFromCloud(SESS.at,dia);else throw e2;}
+      }
     }else{
       await rq('/rest/v1/diario_backup',{
         method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},
@@ -512,10 +521,28 @@ async function bkSnapshot() {
     BK.err='Não consegui guardar a cópia de hoje: '+(err?.message||String(err));
   }
 }
+// v1427 (auditoria 360): antes do primeiro envio desta versão (que deixa de podar o diário), o servidor
+// guarda uma cópia do que já tem. Uma vez por usuário e aparelho; falha não impede a sincronização.
+let bkCopiaTentouV1427 = 0;
+async function bkCopiaAntesV1427() {
+  try {
+    if (bkCopiaTentouV1427 || !usaBackupD1() || navigator.onLine === false) return;
+    bkCopiaTentouV1427 = 1;
+    const marca = "diario-copia-v1427|" + SESS.uid;
+    if (ls.get(marca)) return;
+    const D = window.DiarioD1Principal;
+    if (typeof D?.backupFromCloud !== "function") return;
+    await D.backupFromCloud(SESS.at, loc().slice(0, 10));
+    ls.set(marca, "1");
+  } catch (err) {
+    // 404 = ainda não há diário na nuvem: nada a copiar.
+    if (err?.status === 404 || /sem_diario/i.test(String(err?.message || ""))) ls.set("diario-copia-v1427|" + SESS.uid, "1");
+  }
+}
 if (typeof sync == "function") {
   const e = sync;
   sync = async function (t) {
-    (await e(t),
+    (await bkCopiaAntesV1427(), await e(t),
       SESS && S.lastSyncAt && Date.now() - S.lastSyncAt < 6e4 && bkSnapshot());
   };
 }
@@ -548,7 +575,7 @@ async function bkRestaura(e) {
         t=await (await rq("/rest/v1/diario_backup?select=data&user_id=eq."+SESS.uid+"&dia=eq."+e)).json();
       }
       if (!t[0] || !t[0].data) throw new Error("Cópia não encontrada.");
-      (adopt(t[0].data),
+      (adopt(t[0].data, { exato: true }),
         (S.mt = Date.now()),
         save(),
         render(),

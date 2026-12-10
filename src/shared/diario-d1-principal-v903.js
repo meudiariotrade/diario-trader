@@ -132,6 +132,8 @@
  async function backupList(token){return (await call(token,'GET',BACKUPS)).data.items||[];}
  async function backupGet(token,dia){return (await call(token,'GET',BACKUPS+'/'+backupDia(dia))).data.data||null;}
  async function backupSave(token,dia,data){return (await call(token,'PUT',BACKUPS+'/'+backupDia(dia),{data})).data;}
+ // v1427: cópia do dia feita no servidor a partir do diário já sincronizado (sem reenviar o JSON inteiro).
+ async function backupFromCloud(token,dia){return (await call(token,'POST',BACKUPS+'/'+backupDia(dia),{origem:'diario'})).data;}
  const active=uid=>ativos.has(uid);
- window.DiarioD1Principal=Object.freeze({active,prepare,get,getRows,getMetaAsRows,save,saveChunked,backupList,backupGet,backupSave,versao:1418});
+ window.DiarioD1Principal=Object.freeze({active,prepare,get,getRows,getMetaAsRows,save,saveChunked,backupList,backupGet,backupSave,backupFromCloud,versao:1427});
 })();
