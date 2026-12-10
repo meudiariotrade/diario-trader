@@ -935,7 +935,7 @@
     const b3=context?.b3?.state,us=context?.us?.state;
     if(context?.mode==='cripto_macro'||context?.mode==='b3_fechada')return 'fimdesemana';
     if(b3==='pre'||(hm<720&&b3!=='post'&&b3!=='fechado'))return 'manha';
-    if((b3==='regular'||us==='regular')&&hm>=720&&hm<990)return 'meiodia';
+    if((b3==='regular'||us==='regular'||(!b3&&!us))&&hm>=720&&hm<990&&b3!=='post'&&b3!=='fechado')return 'meiodia';
     return 'fechamento';
   }
   /* v896: Status real dos Futuros EUA (CME Globex) em America/New_York (dom 18h ET -> sex 17h ET, pausa 17h-18h ET). */
@@ -1135,11 +1135,11 @@
     try{const arr=JSON.parse(localStorage.getItem(RADIO_HIST_KEY)||'[]');return Array.isArray(arr)?arr:[];}catch(_){return [];}
   }
   function radioHistoricoSalvar(item){
-    try{
-      const atual=radioHistoricoLer().filter(x=>x&&x.roteiro!==item.roteiro);
-      atual.unshift(item);
-      localStorage.setItem(RADIO_HIST_KEY,JSON.stringify(atual.slice(0,10)));
-    }catch(_){}
+    const atual=radioHistoricoLer().filter(x=>x&&x.roteiro!==item.roteiro);
+    atual.unshift(item);
+    for(const lim of [10,3,1]){
+      try{localStorage.setItem(RADIO_HIST_KEY,JSON.stringify(atual.slice(0,lim)));return;}catch(_){}
+    }
   }
   function pedacosRadio(t){
     const out=[];let cur='';
@@ -1735,7 +1735,9 @@
   }
   async function reproduzirDoHistoricoRadio(idx){
     const hist=radioHistoricoLer();
-    const item=hist[idx]||(idx===0&&state.radioRoteiro?{roteiro:state.radioRoteiro,manchete:state.radioManchete,voz:radioVozAtual(),programa:state.radioPrograma}:null);
+    const item=idx==='atual'
+      ?(state.radioRoteiro?{roteiro:state.radioRoteiro,manchete:state.radioManchete,voz:radioVozAtual(),programa:state.radioPrograma}:hist[0]||null)
+      :(hist[idx]||(idx===0&&state.radioRoteiro?{roteiro:state.radioRoteiro,manchete:state.radioManchete,voz:radioVozAtual(),programa:state.radioPrograma}:null));
     if(!item||!item.roteiro)return;
     pararRadio();
     const myTok=state.radioToken;
@@ -1746,7 +1748,6 @@
     state.radioTgStatus='';
     state.radioRoteiro=item.roteiro;
     state.radioManchete=item.manchete||'';
-    if(item.programa&&RADIO_PROGRAMAS[item.programa])state.radioPrograma=item.programa;
     let audioEl=null;
     try{
       audioEl=new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
@@ -1766,6 +1767,7 @@
     state.radioAudioBlob=null;
     state.radioTgStatus='';
     state.radioManchete='';
+    state.radioRoteiro='';
     state.radioCur=0;state.radioDur=0;
     let audioEl=null;
     try{
@@ -1956,7 +1958,7 @@
           '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
             '<button type="button" class="btn s" data-aurea-ouvir="'+ed+'" style="font-weight:700;'+(aoVivo?'border-color:#EF4444;color:#EF4444':'border-color:#C9A66B')+'">'+(state.radioBusy?'⏳ Sintonizando…':state.falando?'⏹ Encerrar':'🎙️ Iniciar Transmissão')+'</button>'+
             (state.falando?'<button type="button" class="btn s" data-aurea-pausar="1">'+(state.pausado?'▶ Retomar':'⏸ Pausar')+'</button>':'')+
-            (state.radioRoteiro&&!state.radioBusy?'<button type="button" class="btn s" data-aurea-replay="0" title="Ouvir novamente sem gerar novo roteiro">🔁 Ouvir novamente</button>':'')+
+            (state.radioRoteiro&&!state.radioBusy?'<button type="button" class="btn s" data-aurea-replay="atual" title="Ouvir novamente sem gerar novo roteiro">🔁 Ouvir novamente</button>':'')+
             '<button type="button" class="btn s" data-aurea-formato="1" title="Alternar entre Boletim curto e Programa completo">📻 '+fmtNome+'</button>'+
             '<button type="button" class="btn s" data-aurea-vel="1" title="Velocidade da Rádio">'+vel+'x</button>'+
             '<button type="button" class="btn s" data-aurea-voz="1" title="Trocar apresentador">🗣️ '+escape(vozMeta.curto)+'</button>'+
@@ -2182,7 +2184,12 @@
     const progBtn=event.target.closest('[data-aurea-prog]');
     if(progBtn){
       const pk=progBtn.dataset.aureaProg||'abertura';
-      if(RADIO_PROGRAMAS[pk])state.radioPrograma=pk;
+      if(RADIO_PROGRAMAS[pk]&&state.radioPrograma!==pk){
+        state.radioPrograma=pk;
+        state.radioRoteiro='';
+        state.radioManchete='';
+        state.radioAudioBlob=null;
+      }
       repaint();
       return;
     }
@@ -2194,7 +2201,8 @@
     }
     const replayBtn=event.target.closest('[data-aurea-replay]');
     if(replayBtn){
-      const idx=Number(replayBtn.dataset.aureaReplay||0);
+      const raw=replayBtn.dataset.aureaReplay;
+      const idx=raw==='atual'?'atual':Number(raw||0);
       reproduzirDoHistoricoRadio(idx);
       return;
     }
@@ -2290,6 +2298,10 @@
     const edBtn=event.target.closest('[data-aurea-edicao]');
     if(edBtn){
       state.edicaoManual=edBtn.dataset.aureaEdicao||'';
+      state.radioPrograma='';
+      state.radioRoteiro='';
+      state.radioManchete='';
+      state.radioAudioBlob=null;
       repaint();
       return;
     }
