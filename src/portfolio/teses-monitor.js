@@ -13,6 +13,7 @@
   'use strict';
   const VERSAO = 'v1437';
   const PUB = 'https://diario-trader.lucianosilva43567.workers.dev';
+  const SCREENERS = 'https://diario-screeners-quant.lucianosilva43567.workers.dev';
   const DIAS_REVISAO = 180, DIAS_BALANCO = 14, TTL_CONFERENCIA = 12 * 3600e3;
   /* Quanto um número precisa piorar desde a última revisão para pedir atenção. */
   const LIMIARES = Object.freeze({ roePP: 5, margemPP: 3, lucroQueda: 0.25, receitaQueda: 0.1, alavancagemSobe: 1, dlplSobe: 0.3, dyCorte: 0.3, caixaMin: 0.6 });
@@ -65,6 +66,7 @@
       status: anterior?.status === 'arquivada' ? 'arquivada' : 'ativa',
       gatilhos: normalizarGatilhos(dados?.gatilhos ?? anterior?.gatilhos),
       base: anterior?.base || null,
+      conselho: anterior?.conselho || null,
     };
     for (const [k] of CAMPOS) t[k] = limpaTexto(dados?.[k] ?? anterior?.[k]);
     if (!t.motivo) throw Error('Escreva o motivo do investimento.');
@@ -242,6 +244,129 @@
     return t ? paraConselho(t, resultado(t.id)) : [];
   }
 
+
+  /* ---------------- v1439: revisão da tese pelo Conselho (sete lentes) ---------------- */
+  const LENTES = Object.freeze([
+    ['graham', 'Graham', 'Fundamentos e valuation'], ['helmer', 'Helmer', 'Vantagem competitiva'], ['munger', 'Munger', 'Riscos'],
+    ['markowitz', 'Markowitz', 'Risco e alocação'], ['livermore', 'Livermore', 'Técnico e fluxo'], ['schwartz', 'Schwartz', 'Macro'], ['dalio', 'Dalio', 'Geopolítica'],
+  ]);
+  const SITUACAO = Object.freeze({ confirma: 'Confirma', mantem: 'Sem mudança', enfraquece: 'Enfraquece', invalida: 'Invalida', sem_dados: 'Faltam dados' });
+  const r2 = (x) => (fin(x) ? Math.round(x * 100) / 100 : null);
+  /* Carteira para Markowitz e Dalio: pesos atuais (sem buscar nada) e o último cálculo de risco, se ainda vale. */
+  function contextoCarteira(tk) {
+    const RC = w.DiarioRiscoCarteira;
+    if (!RC?.posAtual || !RC?.exposicao) return null;
+    const pos = RC.posAtual() || [];
+    const exp = RC.exposicao(pos);
+    if (!exp?.n) return null;
+    const p = pos.find((x) => tkNorm(x.tk) === tk);
+    const peso = exp.porAtivo.find((x) => tkNorm(x.tk) === tk)?.peso ?? 0;
+    const setor = p?.setor || '';
+    const ult = RC.ultimo?.() || null;
+    const a = ult?.ativos?.find((x) => tkNorm(x.tk) === tk) || null;
+    const alertas = [...(exp.alertas || []), ...(ult?.alertas || [])].map((x) => x.texto).filter((t) => t && (t.includes(tk) || /setor|3 maiores/.test(t)));
+    if (!p) alertas.unshift(`${tk} não está na carteira hoje.`);
+    return {
+      peso: r2(peso), setor, pesoSetor: r2(exp.porSetor.find(([k]) => k === setor)?.[1] ?? null), posicoes: exp.n, usdPct: r2(exp.usdPct),
+      pesoRisco: r2(a?.pesoRisco), volAnual: r2(a?.volAnual),
+      pares: (ult?.pares || []).filter(([x, y]) => tkNorm(x) === tk || tkNorm(y) === tk).map(([x, y, c]) => `${x} e ${y}: correlação ${num(c, 2)}`),
+      alertas: [...new Set(alertas)].slice(0, 5), porPais: (exp.porPais || []).map(([k, v]) => `${k}: ${num(v, 1)}%`),
+      fonte: 'Carteira do app' + (ult ? `; risco calculado em ${dataBR(new Date(ult.em - 3 * 3600e3).toISOString())}` : '; risco ainda não calculado hoje'),
+    };
+  }
+  function contextoTecnico(tk) {
+    try {
+      const av = w.DiarioAnalisesPlus?.avaliarAtivo?.(tk);
+      const fatos = (av?.livermore?.fatos || []).map(String).filter(Boolean);
+      return fatos.length || fin(av?.preco) ? { preco: fin(av?.preco) ? av.preco : null, fatos, fonte: 'Análises do app (dados já carregados no aparelho)' } : null;
+    } catch { return null; }
+  }
+  const MACRO = Object.freeze([['^BVSP', 'Ibovespa'], ['BRL=X', 'Dólar (R$)'], ['DX-Y.NYB', 'Índice do dólar (DXY)'], ['^GSPC', 'S&P 500'], ['^VIX', 'VIX'], ['BZ=F', 'Petróleo Brent'], ['GC=F', 'Ouro']]);
+  function contextoMacro(agora = Date.now()) {
+    const itens = [];
+    for (const [k, nome] of MACRO) {
+      try { const q = w.DiarioMarketData?.get?.(k); if (q && fin(q.px)) itens.push({ nome, valor: q.px, variacaoPct: fin(q.d1) ? q.d1 : null, data: q.priceAt || '' }); } catch {}
+    }
+    let agenda = [];
+    try {
+      const ev = w.DiarioPublico?.peek?.('/v1/agenda?semana=0')?.eventos || [];
+      agenda = ev.filter((e) => { const ms = Date.parse(e?.em || ''); return fin(ms) && ms > agora && ms - agora <= 7 * 864e5 && Number(e?.imp || 0) >= 1; })
+        .slice(0, 8).map((e) => `${dataBR(new Date(Date.parse(e.em) - 3 * 3600e3).toISOString())}: ${String(e.t || e.orig || '').slice(0, 120)}`);
+    } catch {}
+    return itens.length || agenda.length ? { itens, agenda, fonte: 'Cotações e agenda já carregadas no app' } : null;
+  }
+  /* Pedido enviado ao Conselho: a tese como você escreveu, os números da revisão e de hoje, o que mudou e o contexto. */
+  function montarPedidoConselho(tese, res, ctx = {}) {
+    const g = (tese.gatilhos || []).map((x) => `${x.tipo === 'invalida' ? 'Invalida' : 'Confirma'} se ${METRICAS[x.m]?.nome || x.m} ${x.op === '<' ? 'abaixo de' : 'acima de'} ${num(x.v, METRICAS[x.m]?.pct ? 1 : 2)}${METRICAS[x.m]?.pct ? '%' : METRICAS[x.m]?.suf || ''}`);
+    const t = { tk: tese.tk, empresa: tese.empresa || res?.atual?.nome || '', setor: res?.atual?.setor || '', revisada: tese.revisada, gatilhos: g };
+    for (const [k] of CAMPOS) t[k] = tese[k] || '';
+    const pick = (o) => (o ? Object.fromEntries(['ano', 'roe', 'margem', 'dlpl', 'alavancagem', 'receita', 'lucro', 'dy', 'preco', 'descontoGraham', 'conversaoCaixa'].filter((k) => fin(o[k])).map((k) => [k, o[k]])) : null);
+    return {
+      tese: t,
+      fundamentos: { base: pick(tese.base), atual: pick(res?.atual), fonte: res?.fonte || tese.base?.fonte || '' },
+      mudancas: (res?.itens || []).filter((i) => i.tipo !== 'dados').map((i) => ({ texto: i.texto, nivel: i.nivel, tipo: i.tipo })),
+      carteira: ctx.carteira || null, tecnico: ctx.tecnico || null, macro: ctx.macro || null,
+    };
+  }
+  /* Guarda só o necessário da resposta na própria tese (sincroniza com a carteira). */
+  function compactarRevisao(out, agora = Date.now()) {
+    const r = out?.resultado;
+    if (!r || !Array.isArray(r.pareceres)) return null;
+    const lim = (a, n, m) => (Array.isArray(a) ? a : []).slice(0, n).map((x) => String(x).slice(0, m));
+    return {
+      em: agora, modelo: String(out.modelo || '').slice(0, 60), ia: out.fallback_deterministico !== true, rotulo: String(r.rotulo || '').slice(0, 60),
+      sintese: String(r.sintese_aurea || '').slice(0, 1400),
+      pareceres: r.pareceres.filter((p) => LENTES.some(([id]) => id === p.id)).map((p) => ({ id: p.id, situacao: SITUACAO[p.situacao] ? p.situacao : 'sem_dados', leitura: String(p.leitura || '').slice(0, 800), evidencias: lim(p.evidencias, 4, 220), lacunas: lim(p.lacunas, 3, 200) })),
+      divergencias: (r.divergencias || []).slice(0, 4).map((x) => ({ a: x.a, b: x.b, tema: String(x.tema || '').slice(0, 120), posicao_a: String(x.posicao_a || '').slice(0, 360), posicao_b: String(x.posicao_b || '').slice(0, 360), por_que: String(x.por_que || '').slice(0, 360) })),
+      concordancias: lim(r.concordancias, 4, 300),
+      munger: { premissa: String(r.contestacao_munger?.premissa_mais_fragil || '').slice(0, 400), pior: String(r.contestacao_munger?.pior_cenario || '').slice(0, 400) },
+      acompanhar: lim(r.o_que_acompanhar, 5, 220), perguntas: lim(r.perguntas_para_voce, 4, 200),
+    };
+  }
+  function token() {
+    try { const s = (typeof SESS !== 'undefined' && SESS) || w.SESS; return String(s?.at || s?.access_token || ''); } catch { return ''; }
+  }
+  let ctrlConselho = null, revisando = null;
+  /* Só por toque seu: envia a tese ao Conselho e guarda a revisão nela. */
+  async function revisarNoConselho(id) {
+    const t = mapa()[id];
+    if (!t) return null;
+    const tk = token();
+    if (!tk) throw Error('Entre na sua conta para pedir a revisão do Conselho.');
+    let res = resultado(id);
+    if (!res?.atual) {
+      let atual = null, erro = null;
+      try { atual = await numeros(t.tk); } catch (e) { erro = `Não consegui os balanços de ${t.tk} agora.`; }
+      res = avaliar(t, { atual, erro, balanco: w.DiarioAgendaAtivos?.proxBalanco?.(t.tk) || null });
+    }
+    const pedido = montarPedidoConselho(t, res, { carteira: contextoCarteira(t.tk), tecnico: contextoTecnico(t.tk), macro: contextoMacro() });
+    ctrlConselho?.abort(); ctrlConselho = new AbortController();
+    const tempo = setTimeout(() => ctrlConselho?.abort(), 90000);
+    let r, out;
+    try {
+      r = await fetch(SCREENERS + '/v1/aurea-tese', { method: 'POST', credentials: 'omit', signal: ctrlConselho.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk }, body: JSON.stringify(pedido) });
+      out = await r.json().catch(() => null);
+    } finally { clearTimeout(tempo); }
+    if (!r.ok || !out?.ok) throw Error(out?.erro || 'O Conselho não respondeu agora. Tente de novo em instantes.');
+    const conselho = compactarRevisao(out);
+    if (!conselho) throw Error('A resposta do Conselho veio incompleta.');
+    gravar({ ...mapa()[id], conselho, u: Date.now() });
+    return conselho;
+  }
+  function revisaoHtml(t) {
+    const c = t.conselho;
+    if (!c) return '';
+    const nome = (id) => LENTES.find(([k]) => k === id)?.[1] || id;
+    const chips = LENTES.map(([id, n, foco]) => { const p = c.pareceres.find((x) => x.id === id); const st = p?.situacao || 'sem_dados'; return `<span class="ts-chip ts-s-${st}" title="${E(foco)}">${E(n)}: ${E(SITUACAO[st])}</span>`; }).join('');
+    const par = LENTES.map(([id, n, foco]) => { const p = c.pareceres.find((x) => x.id === id); if (!p) return ''; return `<div class="ts-par ts-s-${p.situacao}"><b>${E(n)}</b> <span class="ts-mut">${E(foco)} · ${E(SITUACAO[p.situacao])}</span><p>${E(p.leitura)}</p>${p.evidencias.length ? `<small class="ts-mut">Dados citados: ${E(p.evidencias.join(' · '))}</small>` : ''}${p.lacunas.length ? `<small class="ts-mut">Faltou: ${E(p.lacunas.join(' · '))}</small>` : ''}</div>`; }).join('');
+    const div = c.divergencias.length ? `<h4>Onde o Conselho diverge</h4>${c.divergencias.map((x) => `<div class="ts-div"><b>${E(x.tema)}</b><p><b>${E(nome(x.a))}:</b> ${E(x.posicao_a)}</p><p><b>${E(nome(x.b))}:</b> ${E(x.posicao_b)}</p>${x.por_que ? `<small class="ts-mut">${E(x.por_que)}</small>` : ''}</div>`).join('')}` : '<p class="ts-mut">Sem divergência material entre os especialistas que tinham dados.</p>';
+    const mg = c.munger.premissa || c.munger.pior ? `<h4>Munger contesta</h4>${c.munger.premissa ? `<p>Premissa mais frágil: ${E(c.munger.premissa)}</p>` : ''}${c.munger.pior ? `<p>Pior cenário: ${E(c.munger.pior)}</p>` : ''}` : '';
+    const lst = (tit, a) => (a.length ? `<h4>${tit}</h4><ul>${a.map((x) => `<li>${E(x)}</li>`).join('')}</ul>` : '');
+    return `<details class="ts-cons"><summary>Revisão do Conselho em ${dataBR(new Date(c.em - 3 * 3600e3).toISOString())}${c.ia ? '' : ' (só com os dados, sem IA)'}</summary>` +
+      `<p class="ts-sint">${E(c.sintese)}</p><div class="ts-chips">${chips}</div>${par}${div}${mg}${lst('Pontos em comum', c.concordancias)}${lst('Para você responder ao revisar a tese', c.perguntas)}${lst('O que acompanhar', c.acompanhar)}` +
+      `<small class="ts-mut">${E(c.rotulo || '')}. Cada especialista lê só os dados enviados: tese, balanços da CVM ou SEC, carteira, cotações e agenda já carregadas. Não é recomendação de compra ou venda.</small></details>`;
+  }
+
   /* ---------------- tela ---------------- */
   const d = w.document;
   let vista = 'lista', editando = null, gatTmp = [], msg = '', excluir = null;
@@ -257,9 +382,10 @@
       `<small class="ts-mut">Revisada em ${dataBR(t.revisada)}${t.base ? ` com o balanço de ${t.base.ano}` : ' · números de base ainda não lidos'}${r?.fonte ? ` · Fonte: ${E(r.fonte)}` : ''}${r ? ` · conferida em ${dataBR(new Date(r.em - 3 * 3600e3).toISOString())}` : ''}.</small>` +
       `<div class="ts-acoes"><button type="button" class="btn s" data-ts="revisada" data-id="${E(t.id)}">Marquei como revisada</button>` +
       `<button type="button" class="btn s" data-ts="editar" data-id="${E(t.id)}">Editar</button>` +
-      (w.DiarioConselhoDebate?.dispararDebate ? `<button type="button" class="btn s" data-ts="conselho" data-id="${E(t.id)}">Levar ao Conselho</button>` : '') +
+      `<button type="button" class="btn s" data-ts="revisao" data-id="${E(t.id)}"${revisando === t.id ? ' disabled' : ''}>${revisando === t.id ? 'O Conselho está revisando…' : t.conselho ? 'Nova revisão do Conselho' : 'Revisão do Conselho'}</button>` +
+      (w.DiarioConselhoDebate?.dispararDebate ? `<button type="button" class="btn s" data-ts="conselho" data-id="${E(t.id)}">Debater no chat</button>` : '') +
       (excluir === t.id ? `<button type="button" class="btn s ts-perigo" data-ts="excluir-ok" data-id="${E(t.id)}">Confirmar exclusão</button>` : `<button type="button" class="btn s" data-ts="arquivar" data-id="${E(t.id)}">Arquivar</button><button type="button" class="btn s" data-ts="excluir" data-id="${E(t.id)}">Excluir</button>`) +
-      `</div></article>`;
+      `</div>${revisaoHtml(t)}</article>`;
   }
   function listaHtml() {
     const L = listar(mapa()), arq = listar(mapa(), { arquivadas: true }).filter((t) => t.status === 'arquivada');
@@ -314,7 +440,7 @@
     pintar();
     void conferir().catch(() => {});
   }
-  function fechar() { ctrl?.abort(); d?.getElementById('ts1437')?.remove(); }
+  function fechar() { ctrl?.abort(); ctrlConselho?.abort(); d?.getElementById('ts1437')?.remove(); }
 
   async function salvar() {
     const f = d.querySelector('[data-ts-form]');
@@ -378,6 +504,12 @@
       if (a === 'excluir' && t) { excluir = id; return pintar(); }
       if (a === 'excluir-ok' && t) { gravar({ id, tk: t.tk, excluida: true, u: Date.now() }); excluir = null; msg = `Tese de ${t.tk} excluída.`; if (resultados.porId) delete resultados.porId[id]; guardarRes(); return pintar(); }
       if (a === 'conselho' && t) { fechar(); w.DiarioConselhoDebate?.dispararDebate?.(t.tk); }
+      if (a === 'revisao' && t && !revisando) {
+        revisando = id; pintar();
+        revisarNoConselho(id).then((c) => { msg = c ? `Revisão do Conselho para ${t.tk} pronta${c.ia ? '' : ', só com os dados (a IA não respondeu agora)'}. Abra "Revisão do Conselho" no cartão.` : ''; })
+          .catch((e) => { msg = e?.name === 'AbortError' ? 'Revisão do Conselho cancelada.' : String(e?.message || e); })
+          .finally(() => { revisando = null; pintar(); });
+      }
     });
     d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && d.getElementById('ts1437')) fechar(); });
     /* Botão na Carteira, ao lado das abas. Sair da Carteira e do Início cancela a conferência pendente. */
@@ -414,9 +546,15 @@
 @media (max-width:640px){.ts-gat{grid-template-columns:1fr 1fr}.ts-gat [data-g="m"]{grid-column:1/-1}.ts-2{grid-template-columns:1fr}#ts1437{padding:0}#ts1437 .ts-wrap{max-height:100vh;height:100%;border-radius:0}}
 .ts-arq summary{cursor:pointer;min-height:40px;line-height:40px;color:#94A3B8}.ts-arq-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0}
 .ts-botao{margin:6px 0 10px 6px;font-size:12px;min-height:40px;padding:4px 12px}
+.ts-cons{margin-top:8px;border-top:1px solid #1E232E;padding-top:6px}.ts-cons summary{cursor:pointer;min-height:40px;line-height:40px;color:#93C5FD;font-size:13px}
+.ts-cons h4{font-size:13px;margin:10px 0 4px}.ts-cons p{font-size:13px;margin:4px 0}.ts-cons ul{font-size:13px;margin:4px 0;padding-left:18px}.ts-sint{color:#E2E8F0}
+.ts-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.ts-chip{font-size:12px;padding:3px 8px;border-radius:10px;background:#1E232E;color:#CBD5E1}
+.ts-par{border-left:3px solid #64748B;padding:4px 8px;margin:6px 0}.ts-div{border:1px solid #1E232E;border-radius:6px;padding:6px 8px;margin:6px 0}
+.ts-s-confirma{border-color:#10B981}.ts-chip.ts-s-confirma{background:rgba(16,185,129,.16);color:#6EE7B7}.ts-s-enfraquece{border-color:#F59E0B}.ts-chip.ts-s-enfraquece{background:rgba(245,158,11,.18);color:#FDE68A}
+.ts-s-invalida{border-color:#EF4444}.ts-chip.ts-s-invalida{background:rgba(239,68,68,.18);color:#FCA5A5}.ts-chip.ts-s-sem_dados{color:#94A3B8}
 .ts-ini{font-size:13px;margin:6px 0}.ts-ini-alto{color:#FCA5A5}.pc868 .ts-ini-b{margin-top:4px}`;
     d.head?.appendChild(css);
   }
 
-  return Object.freeze({ VERSAO, LIMIARES, CAMPOS, METRICAS, montarTese, listar, extrair, avaliar, paraConselho, paraConselhoTk, conferir, pendentes, resultado, marcarRevisada, abrir, fechar, htmlInicio });
+  return Object.freeze({ VERSAO, LIMIARES, CAMPOS, METRICAS, montarTese, listar, extrair, avaliar, paraConselho, paraConselhoTk, montarPedidoConselho, compactarRevisao, contextoCarteira, contextoMacro, revisarNoConselho, conferir, pendentes, resultado, marcarRevisada, abrir, fechar, htmlInicio });
 });
