@@ -65,7 +65,10 @@
   }
   function getToken() {
     try {
-      return String(w.SESS?.at || w.SESS?.access_token || '');
+      // v1426 (auditoria 360): SESS é declarada com let no núcleo, então não existe em window.SESS.
+      // Lendo só w.SESS o token vinha sempre vazio e o debate do Conselho nunca chegava ao servidor.
+      const s = (typeof SESS !== 'undefined' && SESS) || w.SESS;
+      return String(s?.at || s?.access_token || '');
     } catch {
       return '';
     }

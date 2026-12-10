@@ -5823,7 +5823,7 @@ if(typeof document!=='undefined'){
    if(typeof root.DiarioAnalisesPlus?.carregarConsensoBtc==='function')tarefas.push(Promise.resolve(root.DiarioAnalisesPlus.carregarConsensoBtc(true)).catch(()=>null));
    if(typeof root.DiarioAnalisesPlus?.carregarCvmReleases==='function')tarefas.push(Promise.resolve(root.DiarioAnalisesPlus.carregarCvmReleases(true)).catch(()=>null));
    if(typeof root.DiarioAnalisesPlus?.carregarUS==='function')tarefas.push(Promise.resolve(root.DiarioAnalisesPlus.carregarUS(true)).catch(()=>null));
-   if(typeof root.cqPonte==='function'&&typeof root.SESS!=='undefined'&&root.SESS?.uid)tarefas.push(Promise.resolve(root.cqPonte()).catch(()=>null));
+   if(typeof root.cqPonte==='function'&&((typeof SESS!=='undefined'&&SESS)||root.SESS)?.uid)tarefas.push(Promise.resolve(root.cqPonte()).catch(()=>null));
    if(typeof root.opgCarrega==='function'&&(!root.OPG?.rows||!root.OPG.rows.length))tarefas.push(Promise.resolve(root.opgCarrega(false)).catch(()=>null));
    const timeout=new Promise(res=>setTimeout(res,4000));
    Promise.race([Promise.allSettled(tarefas),timeout]).finally(()=>{

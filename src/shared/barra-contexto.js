@@ -14,7 +14,7 @@
     b3_fechada: ['B3 FECHADA', 'fechada', 'Próxima fase em'],
     cripto_macro: ['FIM DE SEMANA', 'fechada', 'Próxima fase em']
   };
-  var el = null, ultimo = {}, prox = 0, agLido = 0, agEventos = [];
+  var el = null, ultimo = {}, prox = 0, agLido = 0, agEventos = [], faltaRaiz = null;
 
   /* Próximo evento de alto impacto (BR/EUA) da agenda já guardada no aparelho; relido no máximo 1x/min. */
   function proximoEvento(now) {
@@ -98,11 +98,21 @@
       '<button type="button" class="dt815-st" data-dt815="dia"></button>';
     alvo.insertAdjacentElement('afterend', el);
     ultimo = {};
+    /* v1426 (auditoria 360): a contagem regressiva muda a cada segundo. O texto fica numa raiz sombra para
+     * que a troca não acorde os observadores de mutação do <body> (eram ~18 reagindo 1×/s: tremor no celular). */
+    faltaRaiz = null;
+    try {
+      var fh = el.querySelector('[data-k="falta"]');
+      if (fh && typeof doc.createElement('span').attachShadow === 'function') {
+        var sp = doc.createElement('span'); fh.appendChild(sp); faltaRaiz = sp.attachShadow({ mode: 'open' });
+      }
+    } catch (e) { faltaRaiz = null; }
     return el;
   }
   function txt(k, v) {
     if (ultimo[k] === v) return;
     ultimo[k] = v;
+    if (k === 'falta' && faltaRaiz) { faltaRaiz.textContent = v; return; }
     var n = el.querySelector('[data-k="' + k + '"]');
     if (n) n.textContent = v;
   }

@@ -8564,6 +8564,12 @@ html:root body #app .dt962-pill{
   -webkit-backdrop-filter:none!important;
   backdrop-filter:none!important
  }
+ /* v1426 (auditoria 360): a regra acima perdia para o vidro do tema escuro (#app#app …:not(#lg)), que é mais
+  * específico; o desfoque continuava ligado nos cartões que rolam. Esta tem especificidade maior e cobre a mesma lista. */
+ html:root body:not([data-v4route=term]) #app#app :is(.card,.ui-card,.v4-card,.pfc,.m623-sec,.an-section,.an-conselho-hero,.dt670-opening,.dt987-pulso,.v4-emo,.dt962-pulso,.m606-card,.org-opsnav,.dt397-panel,[data-intel-etapa2],.dt975-iacard,.dt966-orb,.dt966-pill,.cqr,.m623-card,.v4-kpi,.ui-kpi,.dt981-bkp,.i833-card):not(#lg):not(#lg-movel){
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important
+ }
  html:root body:not([data-v4route=term]) #app :is(.uim-tide::after,.bnc-up,.bnc-dn,.cp-ouro){
   animation:none!important
  }
