@@ -78,7 +78,8 @@ async function gerar(tk,c,meta={},pos=null){
  card(M,y,CW,52);txt('Preço × valor intrínseco (Graham)',M+8,y+7,{bold:true,size:8.4});
  txt('Valor intrínseco '+MO+fmt(a.intrinseco,2)+'   ·   Preço '+MO+fmt(a.preco,2),M+8,y+24,{size:9});
  txt(c.desconto==null?'—':(c.desconto<0?'Desconto ':'Ágio ')+pct(Math.abs(c.desconto)),W-M-8,y+18,{bold:true,size:14,align:'right',color:c.desconto<0?C.ok:C.neg});
- txt('√(22,5 × lucro × patrimônio) por ação de hoje, sobre o último balanço anual. Estimativa, não recomendação.',M+8,y+38,{size:6.8,color:C.mut,max:CW-16});
+ // v1432: Graham com lucro médio de 5 exercícios ao lado do Graham do último balanço.
+ txt((c.grahamMedio?'Com lucro médio de '+c.anosLucroMedio+' anos: '+MO+fmt(c.grahamMedio,2)+(c.descontoMedio==null?'':' ('+(c.descontoMedio<0?'desconto ':'ágio ')+pct(Math.abs(c.descontoMedio))+')')+'. ':'')+'√(22,5 × lucro × patrimônio) por ação de hoje. Estimativa, não recomendação.',M+8,y+38,{size:6.8,color:C.mut,max:CW-16});
  y+=62;
  // Preço mensal × degraus do valor intrínseco
  {const m=c.meses.filter(q=>q.c>0),ht=170;card(M,y,CW,ht);txt('Criação de valor · preço mensal × valor intrínseco anual',M+8,y+7,{bold:true,size:8.4});
@@ -98,6 +99,12 @@ async function gerar(tk,c,meta={},pos=null){
  grafico(M,y,gw,gh,'Histórico do dividend yield',c.serie.map(q=>({x:q.ano,y:q.dy!=null?q.dy*100:null})),{f:v=>fmt(v,1)+'%'});
  grafico(M+gw+8,y,gw,gh,'Dívida líquida ('+MO.trim()+')',c.serie.map(q=>({x:q.ano,y:q.dl})),{f:bi,barras:true});
  y+=gh+14;
+ // v1432: qualidade do lucro (caixa operacional ÷ lucro) e dívida líquida em 5 anos.
+ {const q=c.qualidade,d=q?.divida,xx=v=>v==null||!Number.isFinite(v)?'—':fmt(v,1)+'x';
+  if(q&&(q.conversaoCaixa!=null||d)){card(M,y,CW,40);txt('Qualidade do lucro e da dívida',M+8,y+6,{bold:true,size:8.4});
+   txt('Caixa operacional ÷ lucro ('+q.anosCaixa+' anos): '+(q.conversaoCaixa==null?'—':fmt(q.conversaoCaixa*100,0)+'%'+(q.leituraCaixa?' · '+q.leituraCaixa:''))+
+    (d?'   ·   Dívida líquida '+d.anoIni+'→'+d.anoFim+': '+MO+bi(d.dlIni)+' → '+MO+bi(d.dlFim)+' ('+d.tendencia+'), dív./EBITDA '+xx(d.alavIni)+' → '+xx(d.alavFim):''),M+8,y+22,{size:7.6,max:CW-16});
+   y+=50}}
  sec('Crescimento histórico');
  grafico(M,y,CW,gh,'Lucro líquido ('+MO.trim()+')',c.serie.map(q=>({x:q.ano,y:q.luc})),{f:bi,barras:true});y+=gh+8;
  const kw=(CW-3*8)/4;

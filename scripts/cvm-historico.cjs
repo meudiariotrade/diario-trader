@@ -59,6 +59,7 @@ function conta(emp,ano){emp.anos[ano]=emp.anos[ano]||{};return emp.anos[ano]}
 /* Contas usadas (CVM, DFP consolidado; individual se a companhia não tem consolidado):
    receita 3.01 · lucro 3.11 · ativo 1 · caixa 1.01.01 + 1.01.02 · PL (grupo 2.xx "Patrimônio Líquido")
    · dívida bruta = empréstimos (2.01.04 + 2.02.01) · dividendos/JCP pagos (6.03.* no DFC) · ações (composição do capital).
+   v1432: FCO = DFC 6.01 (caixa líquido das atividades operacionais).
    v1428: EBIT = DRE 3.05 "Resultado antes do resultado financeiro e dos tributos" (padrão das companhias não
    financeiras; bancos e seguradoras usam outra numeração e ficam de fora) · D&A = ajustes do DFC (6.01.01.*)
    de depreciação, amortização e exaustão, somando só as contas-folha. */
@@ -85,6 +86,8 @@ function aplicaDFC(text,emps,ano,grupo){const v=versoes(text),achados=new Map(),
  for(const r of linhas(text)){const c=cnpj(r.CNPJ_CIA);if(!ultimo(r)||Number(r.VERSAO)!==v.get(c)||r.DT_FIM_EXERC.slice(0,4)!==String(ano))continue;
   const e=emps.get(c);if(!e||e.grupo[ano]!==grupo)continue;
   const dsn=norm(r.DS_CONTA);
+  /* v1432: caixa líquido das atividades operacionais (DFC 6.01), para a qualidade do lucro. */
+  if(r.CD_CONTA==='6.01'){const n=numero(r.VL_CONTA);if(n!=null)conta(e,ano).fco=Math.round(n*escala(r));continue}
   if(/^6\.01\.01\.\d/.test(r.CD_CONTA)&&RE_DA.test(dsn)&&!RE_DA_NAO.test(dsn)){const n=numero(r.VL_CONTA);
    if(n!=null)(da.get(c)||da.set(c,[]).get(c)).push({cd:r.CD_CONTA,x:Math.abs(n*escala(r))});continue}
   if(!/^6\.03\./.test(r.CD_CONTA)||!/dividend|juros sobre (o )?capital|jcp/.test(dsn))continue;
@@ -135,7 +138,7 @@ async function main(){
  const usados=Object.fromEntries(Object.entries(tickers).filter(([,c])=>empresas[c]));
  if(Object.keys(empresas).length<150||Object.keys(usados).length<150)throw Error('Histórico incompleto: '+Object.keys(empresas).length+' empresas, '+Object.keys(usados).length+' tickers. '+falhas.slice(0,5).join(' | '));
  const out={versao:1,gerado_em:agora.toISOString(),exercicios:[inicio,fim],fonte:'CVM · DFP (DRE, BPA, BPP, DFC, composição do capital) + FCA (códigos de negociação) + cadastro',
-  unidade:'reais (escala MIL convertida)',campos:{rec:'receita 3.01',luc:'lucro 3.11',at:'ativo total',cx:'caixa + aplicações (1.01.01/1.01.02)',pl:'patrimônio líquido',div:'empréstimos e financiamentos (2.01.04 + 2.02.01)',ebit:'resultado antes do resultado financeiro e dos tributos (DRE 3.05)',da:'depreciação, amortização e exaustão (ajustes do DFC 6.01.01)',dvd:'dividendos e JCP pagos (DFC 6.03)',acoes:'ações em circulação (total − tesouraria)'},
+  unidade:'reais (escala MIL convertida)',campos:{rec:'receita 3.01',luc:'lucro 3.11',at:'ativo total',cx:'caixa + aplicações (1.01.01/1.01.02)',pl:'patrimônio líquido',div:'empréstimos e financiamentos (2.01.04 + 2.02.01)',ebit:'resultado antes do resultado financeiro e dos tributos (DRE 3.05)',da:'depreciação, amortização e exaustão (ajustes do DFC 6.01.01)',dvd:'dividendos e JCP pagos (DFC 6.03)',fco:'caixa líquido das atividades operacionais (DFC 6.01)',acoes:'ações em circulação (total − tesouraria)'},
   advertencias:falhas.slice(0,40),tickers:usados,empresas};
  fs.writeFileSync(OUT,JSON.stringify(out));
  console.log('cvm-historico:',Object.keys(empresas).length,'empresas,',Object.keys(usados).length,'tickers,',(fs.statSync(OUT).size/1e6).toFixed(2),'MB');

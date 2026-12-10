@@ -285,7 +285,7 @@ const screenersWorker={
   if(url.pathname==='/v1/sec-historico'){
    const ticker=(url.searchParams.get('ticker')||'').toUpperCase();
    if([...url.searchParams.keys()].some(k=>k!=='ticker')||!/^[A-Z]{1,5}(?:[.-][A-Z])?$/.test(ticker))return json({error:'Ticker EUA obrigatório'},400);
-   const cache=caches.default,key=new Request(url.origin+'/v1/sec-historico?ticker='+ticker+'&rev=v850');
+   const cache=caches.default,key=new Request(url.origin+'/v1/sec-historico?ticker='+ticker+'&rev=v1432');
    const hit=await cache.match(key);if(hit)return conditional(request,hit,true);
    const UA={'User-Agent':'DiarioTraderQuant/1.0 (contato@diariotrader.app)',Accept:'application/json'};
    try{
@@ -321,6 +321,7 @@ const screenersWorker={
      at:serie([[G,'Assets'],[I,'Assets']],'saldo'),
      cx:serie([[G,'CashAndCashEquivalentsAtCarryingValue'],[G,'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'],[I,'CashAndCashEquivalents']],'saldo'),
      div:serie([[G,'LongTermDebt'],[G,'LongTermDebtNoncurrent'],[I,'Borrowings'],[I,'NoncurrentBorrowings']],'saldo'),
+     fco:serie([[G,'NetCashProvidedByUsedInOperatingActivities'],[G,'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'],[I,'CashFlowsFromUsedInOperatingActivities']],'fluxo'),
      dvd:serie([[G,'PaymentsOfDividends'],[G,'PaymentsOfDividendsCommonStock'],[I,'DividendsPaidClassifiedAsFinancingActivities']],'fluxo'),
      acoes:serie([[G,'WeightedAverageNumberOfDilutedSharesOutstanding'],[G,'WeightedAverageNumberOfSharesOutstandingBasic'],[I,'WeightedAverageShares']],'acoes')};
     const anosTodos=[...new Set(Object.values(campos).flatMap(o=>Object.keys(o).map(Number)))].sort((a,b)=>a-b).slice(-10),anos={};
