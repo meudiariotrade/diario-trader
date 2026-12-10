@@ -19,7 +19,7 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
 
-  const VERSAO = 1423;
+  const VERSAO = 1424;
   const CHECKPOINT_KEY = 'dt-data-health-checkpoint-v1409';
   const REPORT_KEY = 'dt-data-health-report-v1409';
   const STORE_KEY = 'dt-data-health-store-v1415';
@@ -307,6 +307,18 @@
       const tk = String(r?.ticker || '').trim().toUpperCase();
       if (tk && num(r?.preco_referencia) > 0) compBrPorTicker.set(tk, r);
     }
+    // v1424: todas as linhas (Screener elegível + complemento) agrupadas por CNPJ, para buscar
+    // indicadores corporativos (ROE, ROIC, DL/EBITDA) em outra classe da mesma empresa (ON/PN/unit).
+    const linhasBrPorCnpj = new Map();
+    const registrarLinhaCnpj = (r) => {
+      const tk = String(r?.ticker || r?.tk || '').trim().toUpperCase();
+      const cn = normCnpj(r?.cnpj) || normCnpj(cvm?.tickers?.[tk]) || normCnpj(FALLBACK_CVM_OFICIAL[tk]) || normCnpj(r?.emissor_cnpj);
+      if (!tk || !cn) return;
+      if (!linhasBrPorCnpj.has(cn)) linhasBrPorCnpj.set(cn, []);
+      linhasBrPorCnpj.get(cn).push(r);
+    };
+    for (const r of Array.isArray(screenerBR) ? screenerBR : []) registrarLinhaCnpj(r);
+    for (const r of compRows) if (num(r?.preco_referencia) > 0) registrarLinhaCnpj(r);
     for (const t of Array.isArray(complementoBR?.nao_encontrados) ? complementoBR.nao_encontrados : []) {
       const tk = String(t || '').trim().toUpperCase();
       if (tk && !compBrPorTicker.has(tk)) compBrSemNegociacao.add(tk);
@@ -353,6 +365,7 @@
       scrBrPorPrefixo,
       compBrPorTicker,
       compBrSemNegociacao,
+      linhasBrPorCnpj,
       scrUsPorTicker,
       scrUsPorAlias,
       secPorAlias,
@@ -1046,6 +1059,25 @@
     });
     const { cnpj, empCvm, empSec, fiiRow, screenerDireto, screenerEmissor, herdouScreenerEmissor, vinculoRecuperado, metodoVinculo, viaComplemento, semNegociacao } = id;
 
+    // v1424: indicador corporativo (mesmo CNPJ) lido de outra classe da empresa (ON/PN/unit)
+    // quando a linha do próprio ticker não traz o campo. Nunca cruza CNPJs diferentes.
+    const tickerLinha = (r) => String(r?.ticker || r?.tk || '').trim().toUpperCase();
+    const corporativoBR = (reader) => {
+      if (!recuperar || mkt !== 'BR') return null;
+      if (herdouScreenerEmissor && screenerEmissor) {
+        const v = reader(screenerEmissor);
+        if (v != null) return { v, row: screenerEmissor };
+      }
+      const cn = normCnpj(cnpj);
+      const linhas = cn && idx.linhasBrPorCnpj ? idx.linhasBrPorCnpj.get(cn) || [] : [];
+      for (const r of linhas) {
+        if (tickerLinha(r) === tk) continue;
+        const v = reader(r);
+        if (v != null) return { v, row: r };
+      }
+      return null;
+    };
+
     const docDre2026 = mkt === 'BR' && cnpj ? idx.dre2026Map.get(cnpj) || null : null;
     const docDem2026 = mkt === 'BR' && cnpj ? idx.dem2026Map.get(cnpj) || null : null;
     const dados2026 = extrairDados2026Cvm(docDre2026, docDem2026);
@@ -1252,7 +1284,8 @@
     // --- 2) ROE ---
     if (checkSetor('roe')) {
       const roeScr = num(screenerDireto?.roe);
-      const roeEmissor = recuperar && herdouScreenerEmissor ? num(screenerEmissor?.roe) : null;
+      const roeCorp = corporativoBR((r) => num(r?.roe));
+      const roeEmissor = roeCorp ? roeCorp.v : null;
       const plCvmNum = num(ultCvm?.pl);
       const lucCvmNum = num(ultCvm?.luc);
       const roeCvm = ultCvm && lucCvmNum != null && plCvmNum > 0 ? round((lucCvmNum / plCvmNum) * 100, 2) : null;
@@ -1293,7 +1326,7 @@
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'roe',
           valor: round(roeEmissor, 2), moeda: '—', unidade: '%',
           periodo: scrData || 'TTM', data_divulgacao: scrData || cvmData,
-          fonte: `Screener Quant (emissor ${screenerEmissor.ticker || screenerEmissor.tk})`,
+          fonte: `${roeCorp.row.fonte_principal || 'Screener Quant'} (mesma empresa, ${tickerLinha(roeCorp.row)})`,
           metodologia: 'ROE corporativo associado ao mesmo emissor (CNPJ/prefixo verificado)',
           status: ESTADOS.OK, recuperado: true,
         });
@@ -1322,7 +1355,8 @@
     // --- 3) ROIC ---
     if (checkSetor('roic')) {
       const roicScr = num(screenerDireto?.roic);
-      const roicEmissor = recuperar && herdouScreenerEmissor ? num(screenerEmissor?.roic) : null;
+      const roicCorp = corporativoBR((r) => num(r?.roic));
+      const roicEmissor = roicCorp ? roicCorp.v : null;
       if (roicScr != null) {
         indicadores.roic = criarRegistroIndicador({
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'roic',
@@ -1336,7 +1370,7 @@
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'roic',
           valor: round(roicEmissor, 2), moeda: '—', unidade: '%',
           periodo: scrData || 'TTM', data_divulgacao: scrData || cvmData,
-          fonte: `Screener Quant (emissor ${screenerEmissor.ticker || screenerEmissor.tk})`,
+          fonte: `${roicCorp.row.fonte_principal || 'Screener Quant'} (mesma empresa, ${tickerLinha(roicCorp.row)})`,
           metodologia: 'ROIC corporativo associado ao mesmo emissor (CNPJ/prefixo verificado)',
           status: ESTADOS.OK, recuperado: true,
         });
@@ -1540,7 +1574,8 @@
     if (checkSetor('dl_ebitda')) {
       const readDl = (r) => num(r?.div_liq_ebitda ?? r?.net_debt_ebitda ?? r?.dl_ebitda ?? r?.divLiqEbitda ?? r?.divida_ebitda);
       const dlScr = readDl(screenerDireto);
-      const dlEmissor = recuperar && herdouScreenerEmissor ? readDl(screenerEmissor) : null;
+      const dlCorp = corporativoBR(readDl);
+      const dlEmissor = dlCorp ? dlCorp.v : null;
       if (dlScr != null) {
         indicadores.dl_ebitda = criarRegistroIndicador({
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'dl_ebitda',
@@ -1554,7 +1589,7 @@
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'dl_ebitda',
           valor: round(dlEmissor, 2), moeda: '—', unidade: 'x',
           periodo: scrData || 'FQ', data_divulgacao: scrData || cvmData,
-          fonte: `Screener Quant (emissor ${screenerEmissor.ticker || screenerEmissor.tk})`,
+          fonte: `${dlCorp.row.fonte_principal || 'Screener Quant'} (mesma empresa, ${tickerLinha(dlCorp.row)})`,
           metodologia: 'DL/EBITDA corporativo associado ao mesmo emissor (CNPJ/prefixo verificado)',
           status: ESTADOS.OK, recuperado: true,
         });
@@ -1627,6 +1662,70 @@
         if (pendente && (reg.causa === CAUSAS.NAO_COLETADO || (dependeDePreco && reg.status === ESTADOS.MISSING))) {
           indicadores[k] = { ...reg, status: ESTADOS.INSUFFICIENT_DATA, causa: CAUSAS.SEM_NEGOCIACAO,
             metodologia: 'Código sem cotação na B3 (cancelado, incorporado ou sem negócios); indicadores de mercado não se aplicam' };
+        }
+      }
+    }
+
+    // v1424: ROE, ROIC, Dívida líquida/EBITDA e P/L que a fonte de mercado não trouxe são calculados
+    // a partir das contas oficiais do último exercício (SEC 10-K/20-F ou complemento B3). Quando a base é
+    // negativa (patrimônio, EBITDA, capital investido ou lucro), o indicador não é significativo e recebe
+    // esse motivo em vez de ficar pendente. Nunca substitui um valor que já veio OK.
+    if (recuperar) {
+      const pendenteSemDado = (reg) =>
+        reg && reg.status === ESTADOS.MISSING &&
+        (reg.causa === CAUSAS.INDISPONIVEL_FONTE || reg.causa === CAUSAS.NAO_COLETADO);
+      const baseNegativa = (k, metodologia, fonte) => {
+        indicadores[k] = criarRegistroIndicador({
+          ticker: tk, empresa: empresaNome, mercado: mkt, indicador: k,
+          status: ESTADOS.INSUFFICIENT_DATA, causa: CAUSAS.BASE_NEGATIVA, fonte, metodologia,
+        });
+      };
+      const calculado = (k, valor, unidade, periodo, fonte, metodologia) => {
+        indicadores[k] = criarRegistroIndicador({
+          ticker: tk, empresa: empresaNome, mercado: mkt, indicador: k,
+          valor: round(valor, 2), moeda: '—', unidade, periodo, data_divulgacao: periodo,
+          fonte, metodologia, status: ESTADOS.OK, recuperado: true,
+        });
+      };
+      const bal = mkt === 'US' ? empSec?.balanco : null;
+      const balRecente = bal && Number.isFinite(Date.parse(bal.exercicio)) && (Date.now() - Date.parse(bal.exercicio)) / 864e5 < 640;
+      if (balRecente) {
+        const f = `SEC EDGAR ${bal.formulario || '10-K'} ${bal.exercicio} (${bal.namespace}, ${bal.moeda})`;
+        const per = `Exercício ${String(bal.exercicio).slice(0, 4)}`;
+        const ni = num(bal.lucro_liquido), pat = num(bal.patrimonio_liquido), ebit = num(bal.ebit), da = num(bal.depreciacao_amortizacao);
+        const div = num(bal.divida_bruta), cx = num(bal.caixa) || 0, ir = num(bal.imposto_renda), lair = num(bal.lucro_antes_ir);
+        if (pendenteSemDado(indicadores.roe) && pat != null && ni != null) {
+          if (pat <= 0) baseNegativa('roe', 'Patrimônio líquido negativo no último exercício: ROE não é significativo', f);
+          else calculado('roe', (ni / pat) * 100, '%', per, f, `Lucro líquido (${ni}) ÷ Patrimônio líquido (${pat}) × 100, mesmo exercício`);
+        }
+        if (pendenteSemDado(indicadores.dl_ebitda) && ebit != null && da != null) {
+          const ebitda = ebit + da;
+          if (ebitda <= 0) baseNegativa('dl_ebitda', 'EBITDA negativo ou zero no último exercício: Dívida líquida/EBITDA não é significativo', f);
+          else if (div != null) calculado('dl_ebitda', (div - cx) / ebitda, 'x', per, f, `(Dívida bruta ${div} − Caixa ${cx}) ÷ EBITDA (EBIT ${ebit} + D&A ${da})`);
+        }
+        if (pendenteSemDado(indicadores.roic) && ebit != null && pat != null && div != null) {
+          const investido = pat + div - cx;
+          if (investido <= 0) baseNegativa('roic', 'Capital investido negativo no último exercício: ROIC não é significativo', f);
+          else {
+            const aliqEf = lair > 0 && ir != null ? ir / lair : null;
+            const aliq = aliqEf != null && aliqEf >= 0 && aliqEf <= 0.5 ? aliqEf : 0.21;
+            const nopat = ebit > 0 ? ebit * (1 - aliq) : ebit;
+            calculado('roic', (nopat / investido) * 100, '%', per, f,
+              `EBIT × (1 − alíquota ${round(aliq * 100, 1)}%${aliqEf != null && aliq === aliqEf ? ' efetiva' : ' nominal EUA'}) ÷ (Patrimônio + Dívida − Caixa)`);
+          }
+        }
+        if (pendenteSemDado(indicadores.pl) && ni != null && ni <= 0) {
+          baseNegativa('pl', 'Prejuízo no último exercício: P/L não é significativo', f);
+        }
+      }
+      if (mkt === 'BR' && pendenteSemDado(indicadores.dl_ebitda)) {
+        const linhas = [screenerDireto, ...(normCnpj(cnpj) && idx.linhasBrPorCnpj ? idx.linhasBrPorCnpj.get(normCnpj(cnpj)) || [] : [])];
+        const comEbitda = linhas.find((r) => r && num(r.ebitda_ttm) != null);
+        if (comEbitda) {
+          const e = num(comEbitda.ebitda_ttm), dl = num(comEbitda.divida_liquida);
+          const f = `${comEbitda.fonte_principal || 'TradingView'} (${tickerLinha(comEbitda)})`;
+          if (e <= 0) baseNegativa('dl_ebitda', 'EBITDA negativo ou zero (12 meses): Dívida líquida/EBITDA não é significativo', f);
+          else if (dl != null) calculado('dl_ebitda', dl / e, 'x', 'TTM', f, `Dívida líquida (${dl}) ÷ EBITDA 12 meses (${e})`);
         }
       }
     }
