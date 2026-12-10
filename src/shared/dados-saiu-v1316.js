@@ -80,7 +80,31 @@ function placarHtml(p) {
 }
 
 
-/* v1411 — Painel de Auditoria e Explicação do Schwartz 2.0 + Munger (dentro do card existente). */
+/* v1417 — Identidade visual com setas (zero bolinhas coloridas) e cálculo de direção quando schwartz20 não vem pré-calculado. */
+function direcaoVisualCard(r) {
+  const dv = r?.schwartz20?.direcao_visual || r?.schwartz20?.mudanca_economica?.direcao_visual;
+  if (dv && dv.simbolo && dv.rotulo) return dv;
+  const atual = r?.atual != null ? Number(r.atual) : null;
+  const proj = r?.proj != null ? Number(r.proj) : null;
+  const ant = r?.ant != null ? Number(r.ant) : null;
+  if (atual != null && proj != null && Number.isFinite(atual) && Number.isFinite(proj)) {
+    const diff = atual - proj;
+    if (Math.abs(diff) < 1e-6) return { simbolo: '=', rotulo: 'EM LINHA', base: 'consenso' };
+    return diff > 0
+      ? { simbolo: '↑', rotulo: 'ACIMA DO ESPERADO', base: 'consenso' }
+      : { simbolo: '↓', rotulo: 'ABAIXO DO ESPERADO', base: 'consenso' };
+  }
+  if (atual != null && ant != null && Number.isFinite(atual) && Number.isFinite(ant)) {
+    const diff = atual - ant;
+    if (Math.abs(diff) < 1e-6) return { simbolo: '→', rotulo: 'ESTABILIDADE EM RELAÇÃO AO ANTERIOR', base: 'anterior' };
+    return diff > 0
+      ? { simbolo: '↗', rotulo: 'AUMENTO EM RELAÇÃO AO ANTERIOR', base: 'anterior' }
+      : { simbolo: '↘', rotulo: 'REDUÇÃO EM RELAÇÃO AO ANTERIOR', base: 'anterior' };
+  }
+  return { simbolo: '→', rotulo: 'SEM REFERÊNCIA COMPARATIVA', base: 'nenhuma' };
+}
+
+/* v1417 — Painel de Auditoria e Explicação do Schwartz 2.0 + Munger (dentro do card existente). */
 function auditoriaHtml(r) {
   const s20 = r && r.schwartz20;
   if (!s20 || typeof s20 !== 'object') return '';
@@ -88,9 +112,11 @@ function auditoriaHtml(r) {
   const cls = s20.classificacao;
   const conf = s20.confianca;
   const munger = s20.munger;
+  const e4 = s20.estrutura_4;
   const e10 = s20.estrutura_10;
   const aud = s20.auditoria;
   const rel = s20.eventos_relacionados;
+  const exibirReacao = Boolean(cls?.exibir_reacao ?? ((cls?.cobertura?.validos ?? (r.reacao || []).length) >= 2));
 
   const resumo = [];
   if (mud?.mudanca_efetiva?.resumo) {
@@ -99,27 +125,55 @@ function auditoriaHtml(r) {
   if (rel?.consolidado && rel.resumo_relacao) {
     resumo.push(`<p class="ds-l"><b>Eventos relacionados:</b> ${esc(rel.resumo_relacao)}</p>`);
   }
-  if (cls?.codigo || conf?.nivel) {
-    const tagSem = cls?.sem_surpresa ? ' · <span class="ds-tag">SEM SURPRESA</span>' : '';
-    const tagConf = conf?.nivel ? ` · <b>Confiança:</b> ${esc(conf.nivel)} (<span class="ds-num">${conf.score ?? 0}</span>/100)` : '';
-    resumo.push(`<p class="ds-l"><b>Reação:</b> <span class="ds-tag">${esc(cls?.categoria_v2 || cls?.codigo || 'REAÇÃO INCOMPLETA')}</span>${tagSem}${tagConf}</p>`);
+  // Regra 4: Exibir classificação da reação SOMENTE quando houver cotações suficientes (validos >= 2)
+  if (exibirReacao && cls?.codigo) {
+    const confReac = conf?.dimensoes?.reacao_mercado;
+    const compNomes = (cls.ativos_compativeis || []).map((a) => a.n).join(', ');
+    const contNomes = (cls.ativos_contrarios || []).map((a) => a.n).join(', ');
+    resumo.push(`<p class="ds-l"><b>Reação do mercado:</b> <span class="ds-tag">${esc(cls.categoria_v2 || cls.codigo)}</span> · <b>Leitura dos ativos:</b> <span class="ds-tag">${esc(cls.veredito_ativos || 'INCONCLUSIVO')}</span>${confReac ? ` · <b>Confiança na reação:</b> ${esc(confReac.nivel)} (<span class="ds-num">${confReac.score}</span>/100)` : ''}${compNomes ? `<br><span class="mut">Compatíveis: ${esc(compNomes)}</span>` : ''}${contNomes ? `<br><span class="mut">Contrários: ${esc(contNomes)}</span>` : ''}</p>`);
   }
-  if (munger?.premissa_mais_fragil && !(r.leitura?.risco)) {
-    resumo.push(`<p class="ds-l"><b>⚖️ Munger (contraponto):</b> ${esc(munger.premissa_mais_fragil)}</p>`);
+  // Regra 10: Confiança separada em dimensões
+  if (conf?.dimensoes) {
+    const d = conf.dimensoes;
+    const pDim = [
+      `Dados: <b>${esc(d.dados?.nivel || '—')}</b>`,
+      `Interpretação: <b>${esc(d.interpretacao_economica?.nivel || '—')}</b>`,
+    ];
+    if (exibirReacao && d.reacao_mercado?.disponivel) {
+      pDim.push(`Reação: <b>${esc(d.reacao_mercado.nivel)}</b>`);
+    }
+    resumo.push(`<p class="ds-l"><b>Confiança:</b> ${pDim.join(' · ')}</p>`);
+  } else if (conf?.nivel) {
+    resumo.push(`<p class="ds-l"><b>Confiança:</b> ${esc(conf.nivel)} (<span class="ds-num">${conf.score ?? 0}</span>/100)</p>`);
+  }
+
+  const riscosMunger = Array.isArray(munger?.riscos_concretos) ? munger.riscos_concretos : [];
+  if ((riscosMunger.length || munger?.premissa_mais_fragil) && !(r.leitura?.risco)) {
+    resumo.push(`<p class="ds-l"><b>⚖️ Munger — O que pode dar errado:</b> ${esc(riscosMunger[0] || munger.premissa_mais_fragil)}</p>`);
   }
 
   const blocos = [];
+  if (e4) {
+    const nomes4 = [
+      ['FATO', e4.fato],
+      ['INTERPRETAÇÃO', e4.interpretacao],
+      ...(exibirReacao && e4.reacao_mercado ? [['REAÇÃO DO MERCADO', e4.reacao_mercado]] : []),
+      ['CONCLUSÃO', e4.conclusao],
+    ];
+    blocos.push('<div class="ds-audit-sec"><b>🧠 Schwartz — Análise Macroeconômica</b>' + nomes4.filter(([, v]) => v).map(([k, v]) => `<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('') + '</div>');
+  }
   if (e10) {
     const nomes = [
       ['1. Fato', e10.fato], ['2. Surpresa', e10.surpresa], ['3. Mudança econômica', e10.mudanca_economica],
-      ['4. Interpretação', e10.interpretacao], ['5. Impacto nos mercados', e10.impacto_mercados],
+      ['4. Interpretação', e10.interpretacao], ...(exibirReacao ? [['5. Impacto nos mercados', e10.impacto_mercados]] : []),
       ['6. Cenários', e10.cenarios], ['7. Confirmação', e10.confirmacao], ['8. Invalidação', e10.invalidacao],
       ['9. Conclusão', e10.conclusao], ['10. Acompanhamento', e10.acompanhamento]
     ];
-    blocos.push('<div class="ds-audit-sec"><b>🧠 Schwartz — 10 blocos</b>' + nomes.filter(([, v]) => v).map(([k, v]) => `<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('') + '</div>');
+    blocos.push('<div class="ds-audit-sec"><b>📋 Schwartz — Detalhamento completo</b>' + nomes.filter(([, v]) => v).map(([k, v]) => `<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('') + '</div>');
   }
   if (munger) {
     blocos.push(`<div class="ds-audit-sec"><b>⚖️ Munger — Contraponto Crítico</b>
+      ${riscosMunger.length ? riscosMunger.map((rk) => `<p>• ${esc(rk)}</p>`).join('') : ''}
       ${munger.premissa_mais_fragil ? `<p><b>Premissa mais frágil:</b> ${esc(munger.premissa_mais_fragil)}</p>` : ''}
       ${munger.erro_possivel ? `<p><b>O que pode estar errado:</b> ${esc(munger.erro_possivel)}</p>` : ''}
       ${munger.informacao_faltante ? `<p><b>Informação faltante:</b> ${esc(munger.informacao_faltante)}</p>` : ''}
@@ -138,37 +192,53 @@ function auditoriaHtml(r) {
       <p><b>Divulgação (BRT):</b> ${esc(t.horario_brasilia || '—')}${t.periodo_referencia ? ` · <b>Ref.:</b> ${esc(t.periodo_referencia)}` : ''}${t.vigencia_diferente_da_divulgacao ? ` · <b>Vigência (BRT):</b> ${esc(t.horario_vigencia_brasilia)}` : ''}</p>
       <p><b>Fonte:</b> ${esc(f?.nome || t.fonte_original || '—')}${f?.nivel ? ` (nível ${f.nivel} — ${esc(f.rotulo || '')})` : ''}</p>
       ${revs ? `<p><b>Revisões:</b> ${esc(revs)}</p>` : ''}
-      ${cob ? `<p><b>Cobertura da amostra:</b> consultados ${cob.consultados} · válidos ${cob.validos} · compatíveis ${cob.compativeis} · contrários ${cob.contrarios} · sem dados ${cob.sem_dados}</p>` : ''}
+      ${exibirReacao && cob ? `<p><b>Cobertura da amostra:</b> consultados ${cob.consultados} · válidos ${cob.validos} · compatíveis ${cob.compativeis} · contrários ${cob.contrarios}</p>` : ''}
       ${vals ? `<p><b>Validações:</b> ${esc(vals)}</p>` : ''}
       ${lims ? `<p><b>Limitações:</b> ${esc(lims)}</p>` : ''}
     </div>`);
   }
 
   return resumo.join('') + (blocos.length
-    ? `<details class="ds-audit" style="margin:6px 0;padding:6px 8px;border:1px solid rgba(180,150,90,.28);border-radius:8px;font-size:12px"><summary style="cursor:pointer;font-weight:600">🔍 Auditoria Schwartz 2.0 (fontes, 10 blocos e Munger)</summary><div style="margin-top:6px;display:grid;gap:6px">${blocos.join('')}</div></details>`
+    ? `<details class="ds-audit" style="margin:6px 0;padding:6px 8px;border:1px solid rgba(180,150,90,.28);border-radius:8px;font-size:12px"><summary style="cursor:pointer;font-weight:600">🔍 Auditoria Schwartz 2.0 (fontes, análise e Munger)</summary><div style="margin-top:6px;display:grid;gap:6px">${blocos.join('')}</div></details>`
     : '');
 }
 
 function itemHtml(r) {
   const e = r.est || {};
+  const dv = direcaoVisualCard(r);
+  const s20 = r.schwartz20;
+  const cls = s20?.classificacao;
+  const exibirReacao = Boolean(cls?.exibir_reacao ?? ((r.reacao || []).length >= 2));
+  const rev = s20?.mudanca_economica?.revisao;
   const casasSurp = r.un === '%' ? 2 : (RE_MOEDA.test(String(r.un || '')) || /^(?:B|M|T)$/i.test(String(r.escala || '')) ? 1 : (Number.isInteger(e.surpresa) || Math.abs(e.surpresa) >= 100 ? 0 : 2));
-  const surp = e.surpresa != null ? `Surpresa <span class="ds-num">${sinal(e.surpresa, casasSurp)}${r.un === '%' ? ' p.p.' : esc(r.escala || '')}</span>${rotuloDesvioHtml(e.surpresa, e.z, e.n)}` : '<i>sem consenso publicado</i>';
-  const reac = (r.reacao || []).map((x) => `${esc(x.n)} <span class="ds-num">${x.pb ? sinal(x.v, 1) + ' pb' : sinal(x.v) + '%'}</span>`).join(' · ');
+  const surp = e.surpresa != null
+    ? `<b>${esc(dv.simbolo)} ${esc(dv.rotulo)}</b> · Surpresa <span class="ds-num">${sinal(e.surpresa, casasSurp)}${r.un === '%' ? ' p.p.' : esc(r.escala || '')}</span>${rotuloDesvioHtml(e.surpresa, e.z, e.n)}`
+    : `<b>${esc(dv.simbolo)} ${esc(dv.rotulo)}</b> · <i>Sem consenso publicado. Comparação realizada somente com o período anterior.</i>`;
+  const reac = exibirReacao
+    ? (r.reacao || []).map((x) => `${esc(x.n)} <span class="ds-num">${x.pb ? sinal(x.v, 1) + ' pb' : sinal(x.v) + '%'}</span>`).join(' · ')
+    : '';
   const hist = (r.hist?.ativos || []).slice(0, 3).map((a) => `${esc(a.n)}: subiu ${a.sobe}/${a.amostra}, mediana <span class="ds-num">${a.pb ? sinal(a.mediana, 1) + ' pb' : sinal(a.mediana) + '%'}</span>`).join(' · ');
   const le = r.leitura;
-  const res = r.resultado ? (r.resultado.acerto == null ? 'neutro (variação desprezível)' : r.resultado.acerto ? '✅ acertou' : '❌ errou') + ` · ${esc(NOME[le?.direcao?.ativo] || '')} <span class="ds-num">${sinal(r.resultado.d1)}%</span> no dia` : le?.direcao ? 'confere às 19h' : '';
+  const e4 = s20?.estrutura_4;
+  const res = r.resultado ? (r.resultado.acerto == null ? 'neutro (variação desprezível)' : r.resultado.acerto ? '↑ acertou' : '↓ errou') + ` · ${esc(NOME[le?.direcao?.ativo] || '')} <span class="ds-num">${sinal(r.resultado.d1)}%</span> no dia` : le?.direcao ? 'confere às 19h' : '';
   const votado = estado.votados[r.id];
   return `<article class="ds-item" aria-label="${esc(r.t)}">
-  <header class="ds-hd"><span class="ds-pais" aria-hidden="true">${BAND[r.p] || '🌐'}</span><b>${esc(r.t)}</b>${r.per ? ` <span class="mut">(${esc(r.per)})</span>` : ''}<time class="mut ds-num">${esc(hora(r.em))}</time></header>
-  <div class="ds-nums" role="group" aria-label="Esperado, veio e anterior">
-    <div><small>Esperado</small><b class="ds-num">${esc(val(r.proj, r))}</b></div>
-    <div><small>Veio</small><b class="ds-num">${esc(val(r.atual, r))}</b></div>
-    <div><small>Anterior</small><b class="ds-num">${esc(val(r.ant, r))}</b></div>
+  <header class="ds-hd"><span class="ds-pais" aria-hidden="true">${BAND[r.p] || '🌐'}</span><b>${esc(r.t)}</b>${r.per ? ` <span class="mut">· ${esc(r.per)}</span>` : ''}<time class="mut ds-num">${esc(hora(r.em))}</time></header>
+  <div class="ds-nums" role="group" aria-label="Atual, previsão e anterior">
+    <div><small>Atual</small><b class="ds-num">${esc(val(r.atual, r))}</b></div>
+    <div><small>Previsão</small><b class="ds-num">${r.proj != null ? esc(val(r.proj, r)) : 'Não disponível'}</b></div>
+    <div><small>Anterior</small><b class="ds-num">${esc(val(r.ant, r))}</b>${rev?.houve ? ` <small class="mut">(rev. de ${esc(val(rev.anterior_original, r))})</small>` : ''}</div>
   </div>
   <p class="ds-l">${surp}</p>
-  ${reac ? `<p class="ds-l"><b>Reação</b> (antes × depois): ${reac}</p>` : ''}
+  ${reac ? `<p class="ds-l"><b>Reação do mercado</b> (antes × depois): ${reac}</p>` : ''}
   ${hist ? `<p class="ds-l"><b>Histórico</b> (${r.hist.n} vezes no mesmo sentido): ${hist}${r.hist.n < 10 ? ' · <i>amostra pequena, não é garantia</i>' : ''}</p>` : ''}
-  ${le?.texto ? `<div class="ds-ia"><p class="ds-ia-h">🧠 Schwartz <span class="ds-tag">gerado por IA</span></p><p>${esc(le.texto)}</p>${le.confirma ? `<p><b>Confirma:</b> ${esc(le.confirma)}</p>` : ''}${le.invalida ? `<p><b>Invalida:</b> ${esc(le.invalida)}</p>` : ''}${le.risco ? `<p><b>Munger:</b> ${esc(le.risco)}</p>` : ''}${le.direcao ? `<p class="mut">Direção para o dia: ${esc(NOME[le.direcao.ativo] || le.direcao.ativo)} ${le.direcao.sentido === 'sobe' ? 'sobe' : 'cai'}${res ? ' · ' + res : ''}</p>` : ''}
+  ${le?.texto ? `<div class="ds-ia"><p class="ds-ia-h">🧠 Schwartz <span class="ds-tag">gerado por IA</span></p>
+    ${e4?.fato ? `<p><b>FATO:</b> ${esc(e4.fato)}</p>` : ''}
+    <p>${e4?.interpretacao ? `<b>INTERPRETAÇÃO:</b> ${esc(e4.interpretacao)}` : esc(le.texto)}</p>
+    ${exibirReacao && e4?.reacao_mercado ? `<p><b>REAÇÃO DO MERCADO:</b> ${esc(e4.reacao_mercado)}</p>` : ''}
+    ${e4?.conclusao ? `<p><b>CONCLUSÃO:</b> ${esc(e4.conclusao)}</p>` : ''}
+    ${le.risco ? `<p><b>Munger — O que pode dar errado:</b> ${esc(le.risco)}</p>` : ''}
+    ${le.direcao ? `<p class="mut">Direção para o dia: ${esc(NOME[le.direcao.ativo] || le.direcao.ativo)} ${le.direcao.sentido === 'sobe' ? '↑ sobe' : '↓ cai'}${res ? ' · ' + res : ''}</p>` : ''}
     <div class="ds-voto" role="group" aria-label="Esta leitura ajudou?"><span class="mut">Ajudou?</span>
       <button type="button" class="ds-vb" data-ds-voto="${esc(r.id)}|1" aria-pressed="${votado === 1}" ${votado ? 'disabled' : ''} aria-label="Ajudou">👍 Sim <span class="ds-num">${r.votos?.up || 0}</span></button>
       <button type="button" class="ds-vb" data-ds-voto="${esc(r.id)}|-1" aria-pressed="${votado === -1}" ${votado ? 'disabled' : ''} aria-label="Não ajudou">👎 Não <span class="ds-num">${r.votos?.down || 0}</span></button>
@@ -231,7 +301,7 @@ if (w.document) {
   });
 }
 
-const api = { versao: 1411, html, carregar, votar, placarHtml, itemHtml, auditoriaHtml, temaDe, carteira, entender, _estado: () => estado };
+const api = { versao: 1417, html, carregar, votar, placarHtml, itemHtml, auditoriaHtml, temaDe, carteira, entender, _estado: () => estado };
 if (typeof module === 'object' && module.exports) module.exports = api;
 w.DiarioDadosSaiu = api;
 })(typeof window !== 'undefined' ? window : globalThis);
