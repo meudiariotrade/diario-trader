@@ -62,7 +62,9 @@
   return Number(row.dividend_yield)*Number(row.pl);
   return v}
  function clamp(n){return Math.max(0,Math.min(100,n))}
- function scale(v,lo,hi,inv=false){return v==null?null:(inv?100-clamp((v-lo)/(hi-lo)*100):clamp((v-lo)/(hi-lo)*100))}
+ // v1425 (auditoria 360): na escala invertida (múltiplos: P/L, P/VP, EV/EBITDA, forward P/E, PEG, EV/FCF) valor ≤ 0
+ // significa prejuízo, PL negativo ou EBITDA negativo. Antes virava nota 100 ("o mais barato possível"); agora é 0.
+ function scale(v,lo,hi,inv=false){return v==null?null:(inv?(v<=0?0:100-clamp((v-lo)/(hi-lo)*100)):clamp((v-lo)/(hi-lo)*100))}
  function avg(vs){const a=vs.filter(x=>x!==null);return a.length?a.reduce((a,b)=>a+b,0)/a.length:null}
  function blendValuationBR(base,row){
   if(base===null)return null;
@@ -330,6 +332,9 @@
  // A nota (score) continua exigindo os insumos auditados; a estimativa serve só para o preço justo exibido.
  const finitePositive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0?x:null;
  const pctRatio=x=>typeof x!=='number'||!Number.isFinite(x)||x<0?null:x<=1?x:x<=100?x/100:null;
+ // v1425 (auditoria 360): DY e payout implícito do snapshot vêm SEMPRE em % (0,7 = 0,7%). pctRatio tratava
+ // valor ≤ 1 como fração e inflava o Bazin em até 100× (DY 1,0% virava 100%). Payout projetado e manual seguem aceitando fração (contrato v781).
+ const pctCampo=x=>typeof x!=='number'||!Number.isFinite(x)||x<0||x>100?null:x/100;
  function dividendYears(input){
   if(!Array.isArray(input)||input.length<3)return null;
   const unique=new Set(),years=[];
@@ -364,7 +369,7 @@
   const sharesUse=finitePositive(man.acoes)??shares??(cap!==null&&price!==null?(est.proprio=true,cap/price):null);
   const payoutMan=pctRatio(man.payout);
   const payout=payoutMan!==null&&payoutMan>0?payoutMan:pctRatio(row.payout_projetado??(row.valuation_insumos_conferidos===true?row.payout_medio_historico:null))??
-   (pctRatio(row.payout_implicito)!==null?(est.proprio=true,pctRatio(row.payout_implicito)):null);
+   (pctCampo(row.payout_implicito)!==null?(est.proprio=true,pctCampo(row.payout_implicito)):null);
   if(lucroManual!==null&&finitePositive(man.acoes)!==null&&payoutMan!==null)delete est.proprio;
   const yManual=[.05,.06,.07,.08,.09,.1].includes(Number(man.yield))?Number(man.yield):null;
   if(yManual!==null)result.config.yieldAceitavel=yManual;
@@ -372,7 +377,7 @@
    result.methods.proprio=(lucro*payout/sharesUse)/(yManual??yieldOwn);
    result.insumosProprio={lucro,payout,acoes:sharesUse,yield:yManual??yieldOwn};
   }else result.reasons.proprio='Exige lucro projetado BRL, payout projetado e total de ações de mesma base/competência';
-  const dyR=pctRatio(row.dividend_yield);
+  const dyR=pctCampo(row.dividend_yield);
   const dpa=finitePositive(row.dpa_12m)??(price!==null&&dyR!==null&&dyR>0?(est.bazin=true,price*dyR):null);
   if(dpa!==null)result.methods.bazin=dpa/.06;
   else result.reasons.bazin='Exige DPA acumulado 12 meses ajustado a eventos corporativos';

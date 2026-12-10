@@ -7,7 +7,14 @@ const path = require('node:path');
 
 const OUT_DEFAULT = path.resolve(__dirname, '../dados-publicos/quant-track-record.json');
 const MACRO_PATH = path.resolve(__dirname, '../dados-publicos/macro-fiscal.json');
-const SCREENER_BR_URL = process.env.QUANT_SCREENER_BR_URL || 'https://diario-trader-api.diario-trader.workers.dev/v1/screener?market=BR';
+// v1425 (auditoria 360): o endereço antigo (diario-trader-api…/v1/screener) nunca existiu, por isso o
+// histórico nunca recebeu um pregão. Fonte = snapshot público do Screener (mesma rota do app) com
+// reserva no ramo screeners-dados do GitHub.
+const SCREENER_BR_URLS = [
+  process.env.QUANT_SCREENER_BR_URL,
+  'https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=BR&snapshot=1&universe=1',
+  'https://raw.githubusercontent.com/meudiariotrade/diario-trader/screeners-dados/dados-publicos/screeners-BR.json',
+].filter(Boolean);
 
 function readJsonSafe(file, fallback) {
   try {
@@ -16,11 +23,27 @@ function readJsonSafe(file, fallback) {
   return fallback;
 }
 
-async function fetchRowsBR() {
-  const res = await fetch(SCREENER_BR_URL, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status} ao buscar screener BR`);
-  const json = await res.json();
-  return Array.isArray(json) ? json : (Array.isArray(json?.rows) ? json.rows : (Array.isArray(json?.data) ? json.data : []));
+function linhasDoSnapshot(json) {
+  if (Array.isArray(json)) return json;
+  // universe_rows = universo inteiro; rows = só o top 50 exibido.
+  for (const k of ['universe_rows', 'rows', 'data']) if (Array.isArray(json?.[k]) && json[k].length) return json[k];
+  return [];
+}
+
+async function fetchRowsBR(urls = SCREENER_BR_URLS, fetcher = fetch) {
+  const falhas = [];
+  for (const url of urls) {
+    try {
+      const res = await fetcher(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+      if (!res.ok) { falhas.push(`${new URL(url).host}: HTTP ${res.status}`); continue; }
+      const rows = linhasDoSnapshot(await res.json());
+      if (rows.length) return rows;
+      falhas.push(`${new URL(url).host}: sem linhas`);
+    } catch (e) {
+      falhas.push(`${new URL(url).host}: ${e?.cause?.code || e?.message || e}`);
+    }
+  }
+  throw new Error('Nenhuma fonte do screener BR respondeu (' + falhas.join('; ') + ')');
 }
 
 async function executarAtualizacao(opts = {}) {
@@ -124,4 +147,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { executarAtualizacao };
+module.exports = { executarAtualizacao, fetchRowsBR, linhasDoSnapshot, SCREENER_BR_URLS };

@@ -124,6 +124,11 @@ export function validarErrosIA(raw, ctx = {}) {
   return { ok: bloqueios.length === 0, bloqueios, alertas };
 }
 
+export const BLOQUEIOS_FATAIS_V1425 = new Set([
+  'confusao_surpresa_mudanca', 'confusao_vigencia_divulgacao', 'revisao_ignorada', 'consenso_inventado',
+  'reacao_sem_cotacoes', 'operacional_como_decisao_independente', 'causalidade_nao_comprovada', 'contradicao_interna',
+]);
+
 /** Valida e normaliza a resposta da IA. */
 export function normalizarLeitura(raw, numeros, grande, ctx = null) {
   if (!raw || typeof raw !== 'object') return null;
@@ -139,6 +144,10 @@ export function normalizarLeitura(raw, numeros, grande, ctx = null) {
   if (validacaoIA.bloqueios.includes('confirmacao_amostra_insuficiente')) {
     classificacao_reacao = 'REAÇÃO INCOMPLETA';
   }
+  // v1425 (auditoria 360): bloqueio grave (consenso inventado, reação sem cotação, contradição, causalidade
+  // sem prova…) recusa a leitura. Antes virava só um rótulo em "guardrails" e o texto ia ao Telegram assim
+  // mesmo. Recusando, o próximo provedor tenta e, se todos falharem, entra o texto determinístico.
+  if (validacaoIA.bloqueios.some((b) => BLOQUEIOS_FATAIS_V1425.has(b))) return null;
 
   let estrutura_10 = null;
   if (raw.estrutura_10 && typeof raw.estrutura_10 === 'object') {

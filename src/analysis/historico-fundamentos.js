@@ -20,10 +20,11 @@
   const fimAno=ano=>{const m=meses.filter(x=>x.ano===ano);return m.length?m[m.length-1]:null};
   const dps=ano=>(precos?.dividendos||[]).filter(([t])=>new Date(t*1000).getUTCFullYear()===ano).reduce((s,[,v])=>s+v,0);
   const ult=anos.length?hist.anos[anos[anos.length-1]]:null,acoesHoje=ult?.acoes>0?(!hist.cik&&ult.pl>0&&ult.pl/ult.acoes>1000?ult.acoes*1000:ult.acoes):null;
+  // v1425 (auditoria 360): ROE só com PL positivo (prejuízo ÷ PL negativo aparecia como ROE positivo, ex.: SEQL3 +107%).
   const serie=anos.map(ano=>{const x=hist.anos[ano]||{},p=fimAno(ano),dl=Number.isFinite(x.div)?x.div-(x.cx||0):null;
    const intr=x.luc>0&&x.pl>0&&acoesHoje?Math.sqrt(22.5*x.luc*x.pl)/acoesHoje:null,d=dps(ano);
    return {ano,rec:x.rec??null,luc:x.luc??null,pl:x.pl??null,dl,dvd:x.dvd??null,acoes:x.acoes??null,
-    roe:div(x.luc,x.pl),margem:div(x.luc,x.rec),dlpl:dl==null?null:div(dl,x.pl),payout:div(x.dvd,x.luc),
+    roe:x.pl>0?div(x.luc,x.pl):null,margem:div(x.luc,x.rec),dlpl:dl==null?null:div(dl,x.pl),payout:div(x.dvd,x.luc),
     preco:p?.c??null,dy:p&&d>0?d/p.c:p?0:null,dps:d||null,intrinseco:intr,
     valorMercado:p&&acoesHoje?p.c*acoesHoje:null}});
   const hoje=meses.length?meses[meses.length-1]:null,u=serie[serie.length-1]||{};

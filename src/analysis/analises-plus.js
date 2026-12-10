@@ -51,7 +51,11 @@ const PRESETS={
 
 /* ---------- dados ---------- */
 const median=a=>{const v=a.filter(x=>x!=null&&Number.isFinite(x)).sort((x,y)=>x-y);return v.length?v[Math.floor((v.length-1)/2)]:null};
-function rankPct(rows,key,desc){const v=rows.filter(r=>r[key]!=null).sort((a,b)=>desc?a[key]-b[key]:b[key]-a[key]),n=v.length,m=new Map();v.forEach((r,i)=>m.set(r.ticker,n>1?i/(n-1):.5));return m}
+// v1425 (auditoria 360): percentil com empates resolvidos pela média (antes dependia da ordem do array: 117 empresas
+// com DY 0 recebiam notas de 0 a 1,28) e com filtro de validade (múltiplo ≤ 0 não pode virar "o mais barato").
+function rankPct(rows,key,desc,valido){const v=rows.filter(r=>r[key]!=null&&Number.isFinite(r[key])&&(!valido||valido(r[key],r))).sort((a,b)=>desc?a[key]-b[key]:b[key]-a[key]),n=v.length,m=new Map();
+ for(let i=0;i<n;){let j=i;while(j+1<n&&v[j+1][key]===v[i][key])j++;const p=n>1?((i+j)/2)/(n-1):.5;for(let k=i;k<=j;k++)m.set(v[k].ticker,p);i=j+1}return m}
+const ehBancoPerfilV1425=(perfil,texto)=>perfil?.id?/^bancos/.test(perfil.id):/banc|segur/i.test(texto);
 function porte(cap){return cap==null?null:cap>=2e10?'Large':cap>=5e9?'Mid':cap>=1e9?'Small':'Micro'}
 function cvmRecuperarLinha(tk,r,CVM){
  const cnpj=CVM?.tickers?.[tk];
@@ -99,7 +103,7 @@ function enrich(raw,X,CVM){const CR=X?.crescimento||{};
   const rRec=recCvm?.recuperado?{...r,pl:pl??r.pl,pvp:pvp??r.pvp,dividend_yield:dy??r.dividend_yield,roe:roeVal??r.roe,margem_liquida:mlVal??r.margem_liquida,payout_implicito:payVal??r.payout_implicito}:r;
   const lpa=preco&&pl>0?preco/pl:null,vpa=preco&&pvp>0?preco/pvp:null,dpa=preco&&dy>0?preco*dy/100:null;
   const prof=SI?.sectorProfile?SI.sectorProfile(rRec):null;
-  const isBanco=prof?.id==='bancos'||/banc|financ|segur/i.test(String(r.setor||r.sector||'')+' '+String(recCvm?.setorCvm||'')+' '+String(r.empresa||r.company_name||''));
+  const isBanco=ehBancoPerfilV1425(prof,String(r.setor||r.sector||'')+' '+String(recCvm?.setorCvm||'')+' '+String(r.empresa||r.company_name||''));
   /* v1185: Valuation dinâmico ancorado na Selic/Juro Real + Justified P/B para bancos. */
   const vd=SI?.dynamicValuationBR?SI.dynamicValuationBR(rRec,macro):null;
   const graham=vd?vd.graham:(lpa>0&&vpa>0?Math.sqrt(22.5*lpa*vpa):null);
@@ -138,9 +142,9 @@ function enrich(raw,X,CVM){const CR=X?.crescimento||{};
    const pegC=pl>0&&cagr3>0&&(!c||(!c.prejuizo4&&c.atualizado))?pl/cagr3:null;return {g1,cagr3,pegC}})()};
  });
  const mg=median(rows.map(r=>r.giro));rows.forEach(r=>r.crowded=r.giro!=null&&mg?r.giro/mg*100:null);
- const P=(k,desc)=>rankPct(rows,k,desc);
- const pl=P('pl',false),pvp=P('pvp',false),ev=P('ev_ebitda',false),roe=P('roe',true),roic=P('roic',true),ml=P('margem_liquida',true),fcf=P('fcf_yield',true),
-  dl=P('div_liq_ebitda',false),dy=P('dy',true),mo=P('momentum',true),m2=P('mm200',true);
+ const P=(k,desc,valido)=>rankPct(rows,k,desc,valido),pos=x=>x>0;
+ const pl=P('pl',false,pos),pvp=P('pvp',false,pos),ev=P('ev_ebitda',false,pos),roe=P('roe',true),roic=P('roic',true),ml=P('margem_liquida',true),fcf=P('fcf_yield',true),
+  dl=P('div_liq_ebitda',false,(x,r)=>x>=0||r.ev_ebitda>0||r.margem_liquida>0),dy=P('dy',true),mo=P('momentum',true),m2=P('mm200',true);
  const av=(...ms)=>t=>{const v=ms.map(m=>m.get(t)).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length*4:null};
  const eixos={Valuation:av(pl,pvp,ev),Rentabilidade:av(roe,roic),Margens:av(ml,fcf),Endividamento:av(dl),Dividendos:av(dy),Momentum:av(mo,m2)};
  rows.forEach(r=>{if(!(r.pl>0))pl.delete(r.ticker);r.eixos={};for(const[k,f]of Object.entries(eixos))r.eixos[k]=f(r.ticker);
@@ -158,7 +162,7 @@ function enrich(raw,X,CVM){const CR=X?.crescimento||{};
    /* v1232: Ajuste institucional na Nota Raio-X (Qualidade FCF/Lucro, Spread ROIC-WACC e Desconto relativo vs pares) */
    if(r.nota!=null){
     let adj=0;
-    const isB=r.setorPerfil?.id==='bancos'||/banc|financ|segur/i.test(String(r.setor||''));
+    const isB=ehBancoPerfilV1425(r.setorPerfil,String(r.setor||''));
     const ey=r.pl>0?100/r.pl:null;
     const conv=r.fcf_yield!=null&&ey>0?(r.fcf_yield/ey)*100:null;
     if(conv!=null){if(conv>=75)adj+=0.10;else if(conv<40)adj-=0.28;}
@@ -786,7 +790,7 @@ function calcs(r){const lucro=r.cap&&r.pl>0?r.cap/r.pl:null,acoes=r.cap&&r.preco
  const fcfBaseMi=r.cap&&r.fcf_yield>0?(r.cap*(r.fcf_yield/100))/1e6:(lucro>0?(lucro*0.75)/1e6:null);
  const acoesMi=acoes?acoes/1e6:null;
  const waccDef=r.porte==='Large'?13.0:r.porte==='Mid'?14.0:15.0;
- const isBanco=r.setorPerfil?.id==='bancos'||/banc|financ|segur/i.test(String(r.setor||'')+' '+String(r.segmento||''));
+ const isBanco=ehBancoPerfilV1425(r.setorPerfil,String(r.setor||'')+' '+String(r.segmento||''));
  const isCicl=r.setorPerfil?.id==='commodities_ciclicas'||/miner|petr[oó]|sider|papel|celul/i.test(String(r.setor||'')+' '+String(r.segmento||''));
  const g1Def=isCicl?4:r.roic>=18?9:6.5;
  const dlEstMi=(r.cap&&r.div_liq_ebitda!=null&&r.ev_ebitda>0&&r.div_liq_ebitda!==r.ev_ebitda)?((r.cap*r.div_liq_ebitda)/(r.ev_ebitda-r.div_liq_ebitda))/1e6:0;
@@ -1282,7 +1286,7 @@ function analisarTomTexto(txt){
 }
 function leituraHumana(r){
  const pros=[],cons=[];
- const isB=r.setorPerfil?.id==='bancos'||/banc|financ|segur/i.test(String(r.setor||''));
+ const isB=ehBancoPerfilV1425(r.setorPerfil,String(r.setor||''));
  const ey=r.pl>0?100/r.pl:null,conv=r.fcf_yield!=null&&ey>0?(r.fcf_yield/ey)*100:null;
  const wRef=r.porte==='Large'?13:r.porte==='Mid'?14:15;
  const dRel=r.descontoEVSetorPct??r.descontoPLSetorPct;

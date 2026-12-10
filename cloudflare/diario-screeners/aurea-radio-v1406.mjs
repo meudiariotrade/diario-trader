@@ -64,6 +64,9 @@ function limparSchwartzItem(x){
  };
 }
 
+export function radioResultadoValidoV1425(r){
+ return !!r&&typeof r==='object'&&typeof r.roteiro==='string'&&r.roteiro.trim().length>=40&&(r.manchete==null||typeof r.manchete==='string');
+}
 export async function radioAureaV1406(request,env){
  if(request.headers.get('Origin')!==ORIGIN)return Response.json({erro:'Origem não autorizada'},{status:403,headers:{'Cache-Control':'no-store'}});
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,
@@ -183,16 +186,19 @@ export async function radioAureaV1406(request,env){
   '3) Traduza siglas para fala fluida: "IBOV" = "Ibovespa"; "USD/BRL" = "dólar"; "S&P 500" = "S&P quinhentos"; "S&P fut." = "futuro do S&P"; "Nasdaq fut." = "futuro da Nasdaq"; "Dow fut." = "futuro do Dow Jones"; "SGX FEF2!" = "minério de ferro em Singapura"; "DXY" = "índice dólar"; "EWZ" = "E T F brasileiro em Nova York"; "BTC" = "Bitcoin"; "ETH" = "Ethereum"; "SOL" = "Solana"; "DI1" = "juros futuros"; "pb" = "pontos-base". '+
   '4) Horários falados: "12:00" = "meio-dia", "10:30" = "dez e meia da manhã", "16:00" = "quatro da tarde", "18:30" = "seis e meia da tarde". '+
   '5) Use EXCLUSIVAMENTE os números e fatos recebidos; nunca invente cotações, horários ou recomendações de compra/venda. '+
-  'Responda SOMENTE com JSON válido: {"manchete":"frase jornalística curta em português de até 75 caracteres","roteiro":"texto corrido em português pronto para locução"}.';
+  'Responda SOMENTE com JSON válido: {"resultado":{"manchete":"frase jornalística curta em português de até 75 caracteres","roteiro":"texto corrido em português pronto para locução"}}.';
 
  const prompt='Dados ao vivo do Diário de Trader para '+programa.nome+' ('+formato+'):\n'+JSON.stringify(dados);
- const output=await generate(env,prompt,'radio',null,{sistemaMotor,json:true});
+ // v1425 (auditoria 360): generate() em modo JSON só aceita {"resultado":{...}}. O contrato antigo
+ // ({manchete,roteiro} no topo) era recusado por todos os provedores e a Rádio nunca usava a IA.
+ const output=await generate(env,prompt,'radio',radioResultadoValidoV1425,{sistemaMotor,json:true});
  if(output.error)return respond({erro:'Não foi possível gerar a transmissão da Rádio agora.'},503);
 
  let obj=null;
  try{
   const raw=String(output.text||'').replace(/^```json\s*/i,'').replace(/```$/,'').trim();
   obj=JSON.parse(raw);
+  if(obj&&typeof obj.resultado==='object'&&obj.resultado)obj=obj.resultado;
  }catch{}
  const roteiro=plain(obj?.roteiro,5600);
  const manchete=plain(obj?.manchete,90)||programa.nome+' · Rádio do Pregão';
