@@ -19,7 +19,7 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
 
-  const VERSAO = 1420;
+  const VERSAO = 1423;
   const CHECKPOINT_KEY = 'dt-data-health-checkpoint-v1409';
   const REPORT_KEY = 'dt-data-health-report-v1409';
   const STORE_KEY = 'dt-data-health-store-v1415';
@@ -30,6 +30,8 @@
   const SCREENERS_BASE = 'https://diario-screeners-quant.lucianosilva43567.workers.dev';
   const RAW_GITHUB = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/';
   const RAW_SCREENER_BASE = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/screeners-dados/dados-publicos/';
+  // v1423: cotação + fundamentos (TradingView, coleta no GitHub Actions) dos tickers CVM fora do Screener BR elegível
+  const COMPLEMENTO_BR_PATH = './dados-publicos/fundamentos-complemento-br.json';
 
   const ESTADOS = Object.freeze({
     OK: 'OK',
@@ -58,6 +60,7 @@
     DESATUALIZADO: '11. Dados desatualizados',
     DIVERGENCIA_FONTES: '12. Divergência entre fontes',
     BASE_NEGATIVA: '13. Base negativa ou prejuízo (não significativo)',
+    SEM_NEGOCIACAO: '14. Ticker sem negociação na B3 (sem cotação na fonte)',
   });
 
   // Fallback oficial CVM verificado para emissores listados (Units/ações/classes sem linha direta no FCA simples)
@@ -236,6 +239,7 @@
     fiis = null,
     screenerBR = [],
     screenerUS = [],
+    complementoBR = null,
   } = {}) {
     const dre2026Map = indexarDocumentosCvmPorCnpj(cvmDre2026);
     const dem2026Map = indexarDocumentosCvmPorCnpj(cvmDem2026);
@@ -295,6 +299,19 @@
       if (m && !scrBrPorPrefixo.has(m[1])) scrBrPorPrefixo.set(m[1], r);
     }
 
+    // v1423: complemento BR (tickers CVM fora do Screener elegível) + lista de tickers sem cotação na fonte
+    const compBrPorTicker = new Map();
+    const compBrSemNegociacao = new Set();
+    const compRows = Array.isArray(complementoBR?.rows) ? complementoBR.rows : Array.isArray(complementoBR) ? complementoBR : [];
+    for (const r of compRows) {
+      const tk = String(r?.ticker || '').trim().toUpperCase();
+      if (tk && num(r?.preco_referencia) > 0) compBrPorTicker.set(tk, r);
+    }
+    for (const t of Array.isArray(complementoBR?.nao_encontrados) ? complementoBR.nao_encontrados : []) {
+      const tk = String(t || '').trim().toUpperCase();
+      if (tk && !compBrPorTicker.has(tk)) compBrSemNegociacao.add(tk);
+    }
+
     // Índices de Screener US (normalizando ponto <-> hífen, ex.: BRK.B <-> BRK-B)
     const scrUsPorTicker = new Map();
     const scrUsPorAlias = new Map();
@@ -334,6 +351,8 @@
       scrBrPorTicker,
       scrBrPorCnpj,
       scrBrPorPrefixo,
+      compBrPorTicker,
+      compBrSemNegociacao,
       scrUsPorTicker,
       scrUsPorAlias,
       secPorAlias,
@@ -413,16 +432,22 @@
         }
       }
       const fiiRow = idx.fiisPorTicker.get(tk) || null;
+      // v1423: fora do Screener elegível, usa a linha própria do complemento (cotação e fundamentos do mesmo ticker)
+      const eleg = screenerRow || idx.scrBrPorTicker.get(tk) || null;
+      const comp = !eleg && recuperar && idx.compBrPorTicker ? idx.compBrPorTicker.get(tk) || null : null;
+      if (!screenerEmissor && comp) screenerEmissor = comp;
       return {
         cnpj,
         empCvm,
         empSec: null,
         fiiRow,
-        screenerDireto: screenerRow || idx.scrBrPorTicker.get(tk) || null,
+        screenerDireto: eleg || comp,
         screenerEmissor,
         herdouScreenerEmissor,
         vinculoRecuperado,
         metodoVinculo,
+        viaComplemento: Boolean(comp),
+        semNegociacao: Boolean(!eleg && !comp && idx.compBrSemNegociacao && idx.compBrSemNegociacao.has(tk)),
       };
     }
 
@@ -983,6 +1008,7 @@
     cvmDem2026 = null,
     cvmEmissores2026 = null,
     fiis = null,
+    complementoBR = null,
     screenerRow = null,
     indices = null,
     storeExistente = null,
@@ -1005,6 +1031,7 @@
         fiis,
         screenerBR: mkt === 'BR' && screenerRow ? [screenerRow] : [],
         screenerUS: mkt === 'US' && screenerRow ? [screenerRow] : [],
+        complementoBR,
       });
 
     // 1) Resolução de identidade multi-chave (Ticker, CNPJ, Prefixo B3, Razão Social, Alias/CIK US)
@@ -1017,7 +1044,7 @@
       indices: idx,
       recuperar,
     });
-    const { cnpj, empCvm, empSec, fiiRow, screenerDireto, screenerEmissor, herdouScreenerEmissor, vinculoRecuperado, metodoVinculo } = id;
+    const { cnpj, empCvm, empSec, fiiRow, screenerDireto, screenerEmissor, herdouScreenerEmissor, vinculoRecuperado, metodoVinculo, viaComplemento, semNegociacao } = id;
 
     const docDre2026 = mkt === 'BR' && cnpj ? idx.dre2026Map.get(cnpj) || null : null;
     const docDem2026 = mkt === 'BR' && cnpj ? idx.dem2026Map.get(cnpj) || null : null;
@@ -1348,7 +1375,11 @@
           metodologia: `Preço (${preco}) / LPA CVM (${round(lpaCvm, 4)})`,
           status: ESTADOS.OK, recuperado: true,
         });
-      } else if ((lpaCvm != null && lpaCvm <= 0) || (plScrRaw != null && plScrRaw <= 0)) {
+      } else if (
+        (lpaCvm != null && lpaCvm <= 0) ||
+        (plScrRaw != null && plScrRaw <= 0) ||
+        (plScrRaw == null && screenerDireto && num(screenerDireto.margem_liquida) != null && num(screenerDireto.margem_liquida) < 0)
+      ) {
         indicadores.pl = criarRegistroIndicador({
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'pl',
           status: ESTADOS.INSUFFICIENT_DATA,
@@ -1408,6 +1439,15 @@
           periodo: `DFP ${ultAnoCvm}`, data_divulgacao: cvmData,
           fonte: 'CVM DFC 6.03 + Preço de referência',
           metodologia: `Dividendos pagos por ação (${round(dpaCvm, 4)}) / Preço (${preco}) × 100`,
+          status: ESTADOS.OK, recuperado: true,
+        });
+      } else if (recuperar && preco > 0 && dpaCvm === 0) {
+        indicadores.dy = criarRegistroIndicador({
+          ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'dy',
+          valor: 0, moeda: '—', unidade: '%',
+          periodo: `DFP ${ultAnoCvm}`, data_divulgacao: cvmData,
+          fonte: 'CVM DFC 6.03 + Preço de referência',
+          metodologia: `Nenhum dividendo/JCP pago no exercício ${ultAnoCvm} (DFC CVM = 0)`,
           status: ESTADOS.OK, recuperado: true,
         });
       } else {
@@ -1578,6 +1618,19 @@
       }
     }
 
+    // v1423: o que sobrou "ainda não coletado" de um ticker que a fonte confirmou sem negociação na B3
+    // passa a ter motivo claro (não é falha de coleta: não existe cotação para esse código).
+    if (semNegociacao) {
+      for (const [k, reg] of Object.entries(indicadores)) {
+        const dependeDePreco = k === 'pl' || k === 'dy';
+        const pendente = reg.status === ESTADOS.MISSING || reg.status === ESTADOS.INSUFFICIENT_DATA;
+        if (pendente && (reg.causa === CAUSAS.NAO_COLETADO || (dependeDePreco && reg.status === ESTADOS.MISSING))) {
+          indicadores[k] = { ...reg, status: ESTADOS.INSUFFICIENT_DATA, causa: CAUSAS.SEM_NEGOCIACAO,
+            metodologia: 'Código sem cotação na B3 (cancelado, incorporado ou sem negócios); indicadores de mercado não se aplicam' };
+        }
+      }
+    }
+
     // Classificação geral do ativo (ignorando NOT_APPLICABLE no denominador!)
     const aplicaveis = Object.values(indicadores).filter((x) => x.status !== ESTADOS.NOT_APPLICABLE);
     const okCount = aplicaveis.filter((x) => x.status === ESTADOS.OK).length;
@@ -1600,6 +1653,8 @@
       vinculo_recuperado: vinculoRecuperado,
       metodo_vinculo: metodoVinculo,
       herdou_screener_emissor: herdouScreenerEmissor,
+      via_complemento: Boolean(viaComplemento),
+      sem_negociacao: Boolean(semNegociacao),
       status_ativo: statusAtivo,
       aplicaveis: aplicaveis.length,
       ok_count: okCount,
@@ -1665,6 +1720,7 @@
     cvmDem2026 = null,
     cvmEmissores2026 = null,
     fiis = null,
+    complementoBR = null,
     screenerBR = [],
     screenerUS = [],
     fontesStatus = null,
@@ -1689,6 +1745,7 @@
       fiis,
       screenerBR,
       screenerUS,
+      complementoBR,
     });
     const listaCompleta = montarListaUniverso({ cvm, sec, screenerBR, screenerUS });
     const lista = somentePendentes
@@ -1732,6 +1789,7 @@
               cvmDem2026,
               cvmEmissores2026,
               fiis,
+              complementoBR,
               screenerRow: entry.screenerRow,
               indices,
               storeExistente,
@@ -1949,7 +2007,7 @@
       erros_log: extra.errosLog || [],
       tentativas_log: extra.tentativasLog || null,
       evolucao_cobertura: null,
-      cobertura_real: 'Brasil (CVM DFP/ITR 2026 + Emissores + FIIs + Screener B3) e EUA (SEC EDGAR 10-K + Screener NYSE/Nasdaq). Persistência verificada fora do D1.',
+      cobertura_real: 'Brasil (CVM DFP/ITR 2026 + Emissores + FIIs + Screener B3 + Complemento B3) e EUA (SEC EDGAR 10-K + Screener NYSE/Nasdaq). Persistência verificada fora do D1.',
       ativos,
     };
   }
@@ -2013,6 +2071,8 @@
   function precisaAtualizacaoAutomatica({ ttlMs = AUTO_REFRESH_TTL_MS, agoraMs = Date.now(), storage = null } = {}) {
     const store = carregarStoreIndicadores(storage);
     if (!store?.atualizado_em || !store?.total_indicadores) return true;
+    // v1423: motor novo recalcula sozinho na próxima abertura (sem esperar 24h)
+    if (Number(store.versao || 0) < VERSAO) return true;
     const lastMs = Date.parse(String(store.atualizado_em));
     if (!Number.isFinite(lastMs)) return true;
     return agoraMs - lastMs >= ttlMs;
@@ -2066,7 +2126,7 @@
     }
     let ultimoPaint = 0;
     try {
-      const [cvmRes, secRes, scrBrRes, scrUsRes, dre2026Res, dem2026Res, emissoresRes, fiisRes] = await Promise.all([
+      const [cvmRes, secRes, scrBrRes, scrUsRes, dre2026Res, dem2026Res, emissoresRes, fiisRes, compBrRes] = await Promise.all([
         fetchJsonSafe('./dados-publicos/cvm-historico.json', RAW_GITHUB + 'cvm-historico.json', forcarRede),
         fetchJsonSafe('./dados-publicos/sec-fundamentos.json', RAW_GITHUB + 'sec-fundamentos.json', forcarRede),
         fetchJsonSafe(
@@ -2083,6 +2143,7 @@
         fetchJsonSafe('./dados-publicos/cvm-demonstracoes-2026.json', RAW_GITHUB + 'cvm-demonstracoes-2026.json', false),
         fetchJsonSafe('./dados-publicos/cvm-emissores-2026.json', RAW_GITHUB + 'cvm-emissores-2026.json', false),
         fetchJsonSafe('./dados-publicos/fiis.json', RAW_GITHUB + 'fiis.json', false),
+        fetchJsonSafe(COMPLEMENTO_BR_PATH, RAW_GITHUB + 'fundamentos-complemento-br.json', forcarRede),
       ]);
 
       const cvm = cvmRes.data;
@@ -2099,6 +2160,7 @@
         screenerUS: { ok: scrUsRes.ok && listaUs.length > 0, origem: scrUsRes.origem, registros: listaUs.length, erro: scrUsRes.erro || null },
         cvmDre2026: { ok: dre2026Res.ok && Boolean(dre2026Res.data), origem: dre2026Res.origem, registros: Array.isArray(dre2026Res.data?.documentos) ? dre2026Res.data.documentos.length : 0 },
         fiis: { ok: fiisRes.ok && Boolean(fiisRes.data), origem: fiisRes.origem, registros: Array.isArray(fiisRes.data?.rows) ? fiisRes.data.rows.length : 0 },
+        complementoBR: { ok: compBrRes.ok && Array.isArray(compBrRes.data?.rows), origem: compBrRes.origem, registros: Array.isArray(compBrRes.data?.rows) ? compBrRes.data.rows.length : 0, erro: compBrRes.erro || null },
       };
 
       const fontesFalhas = Object.entries(fontesStatus)
@@ -2115,6 +2177,7 @@
         cvmDem2026: dem2026Res.data,
         cvmEmissores2026: emissoresRes.data,
         fiis: fiisRes.data,
+        complementoBR: compBrRes.data,
         screenerBR: listaBr,
         screenerUS: listaUs,
         fontesStatus,
@@ -2227,7 +2290,7 @@
 
       ${
         r
-          ? `${fs ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${badgeFonte('CVM', fs.cvm)}${badgeFonte('ITR 2026', fs.cvmDre2026)}${badgeFonte('FIIs', fs.fiis)}${badgeFonte('SEC', fs.sec)}${badgeFonte('Screener BR', fs.screenerBR)}${badgeFonte('Screener US', fs.screenerUS)}</div>` : ''}
+          ? `${fs ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${badgeFonte('CVM', fs.cvm)}${badgeFonte('ITR 2026', fs.cvmDre2026)}${badgeFonte('FIIs', fs.fiis)}${badgeFonte('SEC', fs.sec)}${badgeFonte('Screener BR', fs.screenerBR)}${badgeFonte('Screener US', fs.screenerUS)}${fs.complementoBR ? badgeFonte('Complemento BR', fs.complementoBR) : ''}</div>` : ''}
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin-bottom:12px;width:100%">
               <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">COBERTURA REAL (${r.total_analisados})</div><b style="font-size:16px;color:#10b981">${fmtNum(r.taxa_cobertura_pct, 1, '%')}</b>${deltaBadge}</div>
               ${cardBtn('RECUPERADOS', 'RECUPERADOS', r.indicadores_recuperados, 'var(--ac,#9a6b16)')}

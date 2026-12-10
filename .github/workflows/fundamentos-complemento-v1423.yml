@@ -1,0 +1,38 @@
+name: Complemento de fundamentos BR (Research v1423)
+on:
+  push:
+    paths:
+      - 'scripts/fundamentos-complemento-v1423.cjs'
+      - '.github/workflows/fundamentos-complemento-v1423.yml'
+  schedule:
+    - cron: '40 22 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: fundamentos-complemento-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  coletar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Coletar cotação e fundamentos dos tickers CVM fora do Screener (sem Supabase)
+        run: node scripts/fundamentos-complemento-v1423.cjs
+      - name: Versionar somente o arquivo público
+        shell: bash
+        run: |
+          git add dados-publicos/fundamentos-complemento-br.json
+          if git diff --cached --quiet; then echo 'Sem mudanças'; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'dados(Research): complemento de fundamentos BR (TradingView, sem Supabase)'
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin HEAD:"$GITHUB_REF_NAME"
