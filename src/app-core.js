@@ -44100,7 +44100,7 @@ function aureaRota(texto) {
         /\b(helmer|7 ?powers?|sete poderes|fosso|moat|vantagem competitiva|vantagens competitivas|efeito de rede|network econom\w*|economias? de escala|scale econom\w*|contraposicionamento|counter-?positioning|custos? de troca|switching costs?|poder de marca|branding|recurso exclusivo|cornered resource|poder de processo|process power|barreira de entrada|barreiras? competitivas?|poder de preco|pricing power|concorrencia)\b/g,
       ),
       graham: conta(
-        /\b(valuation|preco (justo|teto)|dividend\w*|proventos?|balanco|lucro|receita|p\/?l|p\/?vp|roe|roic|ebitda|divida|alavancag\w*|fundament\w*|vale a pena|barat[oa]|car[oa]|margem de seguranca|dossie|graham|bazin|dcf|resultado trimestral)\b/g,
+        /\b(valuation|preco (justo|teto)|dividend\w*|proventos?|balanco|lucro|receita|p\/?l|p\/?vp|roe|roic|ebitda|divida|alavancag\w*|fundament\w*|vale a pena|barat[oa]|car[oa]|margem de seguranca|dossie|graham|bazin|dcf|resultado trimestral|crescimento|cresceram|crescem|empresas?|companhias?|rentave(?:l|is))\b/g,
       ),
       livermore: conta(
         /\b(tecnic\w*|grafico|suporte|resistencia|tendencia|media movel|mm ?\d+|rsi|ifr|rompimento|rompeu|candle\w*|fibonacci|fibo|stop|entrada|alvo|price action|topo|fundo|pivo\w*|volume|livermore|elliott)\b/g,
@@ -45197,7 +45197,8 @@ async function ecoPergunta(e, opt) {
       if(!ativo())return;
       if(!resposta){
         const e1048=dossieTxt?e.slice(0,Math.max(600,4300-dossieTxt.length))+"\n"+dossieTxt:e;
-        const extra1247=agregado+bloco+aoVivo1247;
+        const webGil1421=(typeof window.DiarioInteligenciaGlobal?.obterResumoFrescoParaAgente==='function')?window.DiarioInteligenciaGlobal.obterResumoFrescoParaAgente(rota?.id||'aurea',tk1048||rota?.tickers?.[0]||null,4):'';
+        const extra1247=agregado+bloco+aoVivo1247+webGil1421;
         const o=await anxCall({modo:"economista",texto:aureaTexto(extra1247?e1048.slice(0,Math.max(500,5200-extra1247.length))+extra1247:e1048,rota),link:a,
           hist:ECO.l.filter(s=>(!s.privado||opt.dadosPrivados)&&(!s.livros||opt.livros)).slice(-4).map(s=>({p:s.q,r:[s.r.resumo,...(s.r.explicacao||[]).slice(0,2),...(s.por==="conselho"?(s.r.visoes||[]).map(v=>v.escola+": "+v.argumento):[])].join(" ").slice(0,3500)}))
         },{signal:controller.signal});
