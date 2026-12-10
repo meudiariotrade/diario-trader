@@ -108,3 +108,43 @@ test('Linguagem: sem notação "R" para resultado nos textos ao usuário e nos p
     assert.doesNotMatch(s, /(?:expectativa|resultado)\s+em\s+R\b(?![$/])/i, f);
   }
 });
+
+// ---- v1426 ----
+test('v1426: pesquisas web do Schwartz e Inteligência Global liberam POST no pré-voo e exigem sessão', () => {
+  const idx = ler('cloudflare/diario-screeners/index.mjs');
+  const i = idx.indexOf("if(url.pathname==='/v1/inteligencia-global'||url.pathname==='/v1/schwartz-pesquisa'){");
+  const geral = idx.indexOf("if(request.method==='OPTIONS')return new Response(null,{status:204,headers:CORS});");
+  assert.ok(i > 0 && i < geral, 'tratamento próprio antes do OPTIONS geral');
+  const bloco = idx.slice(i, geral);
+  assert.match(bloco, /'Access-Control-Allow-Methods':'GET, POST, OPTIONS'/);
+  assert.match(bloco, /content-type, authorization/);
+  assert.match(bloco, /if\(!await logado\(env,request\)\)return json\(\{ok:false[^)]*\},401\)/);
+  const cli = ler('src/shared/schwartz-inteligencia-v1421.js');
+  assert.equal((cli.match(/headers: cabecalhosPesquisaV1426\(\)/g) || []).length, 2);
+});
+
+test('v1426: token de sessão lido da variável global do núcleo (não existe window.SESS)', () => {
+  const nucleo = ler('src/domains/core/02-estado-e-persistencia.js');
+  assert.match(nucleo, /^let S = /m);
+  const src = ler('src/shared/aurea-investigacao-v1407.js');
+  const ini = src.indexOf('function getToken()'), fim = src.indexOf('\n  }', ini) + 4;
+  const getToken = (ctx) => vm.runInNewContext(src.slice(ini, fim) + '\ngetToken()', ctx);
+  assert.equal(getToken({ w: {}, SESS: { at: 'abc' } }), 'abc');
+  assert.equal(getToken({ w: { SESS: { at: 'x' } } }), 'x');
+  assert.equal(getToken({ w: {} }), '');
+  assert.doesNotMatch(ler('src/analysis/research-teses-quant.js'), /typeof root\.SESS!=='undefined'&&root\.SESS\?\.uid/);
+});
+
+test('v1426: contagem regressiva da barra não mexe no DOM observado a cada segundo', () => {
+  const b = ler('src/shared/barra-contexto.js');
+  assert.match(b, /faltaRaiz = sp\.attachShadow\(\{ mode: 'open' \}\)/);
+  assert.match(b, /if \(k === 'falta' && faltaRaiz\) \{ faltaRaiz\.textContent = v; return; \}/);
+});
+
+test('v1426: no celular o vidro dos cartões perde para a regra sem desfoque', () => {
+  const css = ler('src/app-theme.css');
+  const ini = css.indexOf('@media (max-width:900px){\n html:root body:not([data-v4route=term]) #app :is(.card');
+  assert.ok(ini > 0);
+  const trecho = css.slice(ini, ini + 1800);
+  assert.match(trecho, /#app#app :is\([^)]*\.pfc[^)]*\):not\(#lg\):not\(#lg-movel\)\{\s*-webkit-backdrop-filter:none!important;\s*backdrop-filter:none!important/);
+});

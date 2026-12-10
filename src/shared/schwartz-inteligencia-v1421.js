@@ -17,6 +17,12 @@
   const CFG_LS_KEY = 'diario_schwartz2_cfg_v1421';
   const WORKER_SCREENERS = 'https://diario-screeners-quant.lucianosilva43567.workers.dev';
   const WORKER_NOTICIAS = 'https://diario-trader.lucianosilva43567.workers.dev';
+  // v1426 (auditoria 360): as rotas de pesquisa do servidor exigem sessão. SESS é global léxica do núcleo.
+  function cabecalhosPesquisaV1426() {
+    const h = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    try { const s = (typeof SESS !== 'undefined' && SESS) || w.SESS; if (s && s.at) h.Authorization = 'Bearer ' + s.at; } catch (e) { /* sem sessão */ }
+    return h;
+  }
 
   const DOMINIOS_N1 = [
     'cvm.gov.br', 'b3.com.br', 'bcb.gov.br', 'ibge.gov.br', 'tesourotransparente.gov.br',
@@ -232,7 +238,7 @@
       try {
         const res = await fetch(`${WORKER_SCREENERS}/v1/schwartz-pesquisa`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          headers: cabecalhosPesquisaV1426(),
           body: JSON.stringify({ pergunta: q, ativo: ativoMatch }),
           signal: AbortSignal.timeout(14000),
         });
@@ -605,7 +611,7 @@
     try {
       const r = await fetch(`${WORKER_SCREENERS}/v1/inteligencia-global`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: cabecalhosPesquisaV1426(),
         body: JSON.stringify({ agente: ag, modo: opts.modo || 'agente', pergunta: q, ativo: ativoMatch, especialistas: opts.especialistas }),
         signal: AbortSignal.timeout(15000),
       });

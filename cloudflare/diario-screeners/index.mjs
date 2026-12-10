@@ -121,6 +121,13 @@ const screenersWorker={
   if(url.pathname==='/v1/ia-diario')return diarioIaV933(request,env);
   if(url.pathname==='/v1/ia-extras')return extrasV936(request,env);
   if(url.pathname==='/v1/ia-central')return centralV939(request,env);
+  // v1426 (auditoria 360): as pesquisas web (Schwartz 2.0 e Inteligência Global) são POST com JSON. O OPTIONS
+  // geral só libera GET e não libera content-type, então o navegador barrava a chamada e o app caía sempre na
+  // reserva. Agora o pré-voo libera POST e as rotas exigem sessão (usam cota de provedores de busca).
+  if(url.pathname==='/v1/inteligencia-global'||url.pathname==='/v1/schwartz-pesquisa'){
+   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...CORS,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Max-Age':'86400'}});
+   if(!await logado(env,request))return json({ok:false,error:'Entre na sua conta para usar a pesquisa.'},401);
+  }
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:CORS});
   if(request.method!=='GET')return json({error:'Somente leitura'},405);
   if(url.pathname==='/health')return json({ok:true,servico:'screeners-edge',sem_dados_privados:true});
