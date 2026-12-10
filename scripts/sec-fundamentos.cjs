@@ -5,6 +5,8 @@
 // margem de FCF = (caixa operacional − capex) ÷ receita; crescimento anual de receita e EPS diluído.
 // v1424: também guarda, por empresa, lucro, EBIT, D&A, patrimônio, caixa e dívida do último exercício
 // (10-K us-gaap ou 20-F ifrs-full), para o Research calcular ROE, ROIC e Dívida líquida/EBITDA com prova.
+// v1428: escolhe sempre o conceito XBRL mais recente (empresas trocam de tag ao longo dos anos), guarda o lucro do
+// exercício anterior, o código SIC oficial (bancos, seguradoras e REITs) e quem ainda não publicou relatório anual.
 const fs=require('node:fs'),path=require('node:path');
 const OUT=path.resolve(__dirname,'../dados-publicos/sec-fundamentos.json');
 const SNAP='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=US&snapshot=1&universe=1';
@@ -31,7 +33,8 @@ function anuais(facts,tag,unit='USD'){
 }
 const prova=(x,tag,unit)=>({documento_id:x.accn,competencia:x.end,publicado_em:x.filed,periodo_inicio:x.start,
  namespace:'us-gaap',codigo_xbrl:tag,unidade:unit,valor_reportado:x.val});
-function primeiro(facts,tags,unit='USD'){for(const t of tags){const a=anuais(facts,t,unit);if(a.length)return {tag:t,rows:a}}return null}
+// v1428: entre as tags candidatas, a série com o exercício mais recente (empate: ordem da lista).
+function primeiro(facts,tags,unit='USD'){let best=null;for(const t of tags){const a=anuais(facts,t,unit);if(a.length&&(!best||a[0].end>best.rows[0].end))best={tag:t,rows:a}}return best}
 // Mesmo conceito, exercícios consecutivos (320–410 dias entre os fins).
 function crescimento(serie,unit){
  if(!serie||serie.rows.length<2)return null;
@@ -81,14 +84,15 @@ const T={
  da:{'us-gaap':['DepreciationDepletionAndAmortization','DepreciationAmortizationAndAccretionNet','DepreciationAndAmortization','Depreciation'],'ifrs-full':['DepreciationAndAmortisationExpense','DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss','DepreciationExpense']},
  ir:{'us-gaap':['IncomeTaxExpenseBenefit'],'ifrs-full':['IncomeTaxExpenseContinuingOperations']},
  lair:{'us-gaap':['IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest','IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments'],'ifrs-full':['ProfitLossBeforeTax']},
- patrimonio:{'us-gaap':['StockholdersEquity','StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest'],'ifrs-full':['EquityAttributableToOwnersOfParent','Equity']},
+ patrimonio:{'us-gaap':['StockholdersEquity','StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest','PartnersCapital','MembersEquity'],'ifrs-full':['EquityAttributableToOwnersOfParent','Equity']},
  caixa:{'us-gaap':['CashAndCashEquivalentsAtCarryingValue','CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents','Cash'],'ifrs-full':['CashAndCashEquivalents']},
 };
 // Dívida bruta: uma tag que já soma curto+longo prazo, ou a soma das partes do mesmo balanço.
-const DIVIDA={'us-gaap':{total:['LongTermDebt','DebtLongtermAndShorttermCombinedAmount','LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities'],
+const DIVIDA={'us-gaap':{total:['LongTermDebt','DebtLongtermAndShorttermCombinedAmount','LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities','SeniorLongTermNotes','SeniorNotes'],
   partes:[['LongTermDebtNoncurrent','LongTermDebtAndCapitalLeaseObligations'],['LongTermDebtCurrent','DebtCurrent','LongTermDebtAndCapitalLeaseObligationsCurrent'],['ShortTermBorrowings','CommercialPaper']]},
  'ifrs-full':{total:['Borrowings'],partes:[['NoncurrentPortionOfNoncurrentBorrowings','LongtermBorrowings','NoncurrentBorrowings'],['CurrentPortionOfNoncurrentBorrowings','CurrentBorrowings','ShorttermBorrowings']]}};
 function fluxoNs(facts,ns,tags,unit){
+ let best=null;
  for(const t of tags){const us=facts?.[ns]?.[t]?.units;if(!us)continue;
   for(const u of unit?[unit]:Object.keys(us)){const por=new Map();
    for(const x of us[u]||[]){
@@ -97,9 +101,20 @@ function fluxoNs(facts,ns,tags,unit){
     const d=dias(x.start,x.end);if(d<330||d>390)continue;
     const old=por.get(x.end);if(!old||x.filed<old.filed)por.set(x.end,x);
    }
-   if(por.size)return {ns,tag:t,unit:u,rows:[...por.values()].sort((a,b)=>b.end.localeCompare(a.end))};
+   if(por.size){const rows=[...por.values()].sort((a,b)=>b.end.localeCompare(a.end));
+    if(!best||rows[0].end>best.rows[0].end)best={ns,tag:t,unit:u,rows};}
   }}
- return null;
+ return best;
+}
+// v1428: nenhum conceito de dívida financeira informado no balanço do exercício (empresa sem dívida).
+const RE_DIVIDA=/(Debt|Borrowings|NotesPayable|SeniorNotes|ConvertibleNotes|CommercialPaper|LineOfCredit)/,
+ RE_NAO_DIVIDA=/(Securit|Investment|Receivable|Repayment|Proceeds|Payment|Maturit|FairValue|Discount|Premium|Issuance|Extinguish|Interest|Covenant|Capacity|Held|AvailableForSale|Increase|Decrease|Weighted|Percent|Rate|Number|Conversion|Accrued|Fee|Cost)/;
+function semDividaInformada(facts,ns,unit,fim){
+ for(const [k,v] of Object.entries(facts?.[ns]||{})){
+  if(!RE_DIVIDA.test(k)||RE_NAO_DIVIDA.test(k))continue;
+  if((v?.units?.[unit]||[]).some(x=>!x.start&&x.end===fim&&ANUAL.has(String(x.form))))return false;
+ }
+ return true;
 }
 function instanteNs(facts,ns,tags,unit,fim){
  for(const t of tags){const xs=facts?.[ns]?.[t]?.units?.[unit]||[];let best=null;
@@ -121,11 +136,16 @@ function balanco(facts){
   if(!divida){for(const grupo of DIVIDA[ns].partes){const p=instanteNs(facts,ns,grupo,moeda,fim);if(p)partes.push(p)}}
   const L={lucro:{ns,tag:luc.tag,unit:moeda,x:base},ebit:no('ebit'),da:no('da'),ir:no('ir'),lair:no('lair'),patrimonio:inst('patrimonio'),caixa:inst('caixa')};
   const v=(o)=>o?o.x.val:null;
+  const ant=luc.rows[1],gapAnt=ant?dias(ant.end,fim):0,anterior=ant&&gapAnt>=320&&gapAnt<=410?ant:null;
+  const semDivida=!divida&&!partes.length&&semDividaInformada(facts,ns,moeda,fim);
   const out={exercicio:fim,moeda,namespace:ns,formulario:String(base.form),documento_id:base.accn,
    lucro_liquido:v(L.lucro),ebit:v(L.ebit),depreciacao_amortizacao:v(L.da),imposto_renda:v(L.ir),lucro_antes_ir:v(L.lair),
    patrimonio_liquido:v(L.patrimonio),caixa:v(L.caixa),
    divida_bruta:divida?divida.x.val:partes.length?partes.reduce((a,p)=>a+p.x.val,0):null,
+   lucro_liquido_anterior:anterior?anterior.val:null,exercicio_anterior:anterior?anterior.end:null,
+   ...(semDivida?{sem_divida_informada:true}:{}),
    prova:[L.lucro,L.ebit,L.da,L.ir,L.lair,L.patrimonio,L.caixa,divida,...partes].filter(Boolean).map(provaNs)};
+  if(anterior)out.prova.push(provaNs({ns,tag:luc.tag,unit:moeda,x:anterior}));
   return out;
  }
  return null;
@@ -156,19 +176,37 @@ async function fatos(cik,estado){
  const e=await json(EDGE+cik,{Accept:'application/json'}).catch(()=>({status:0}));
  return e.body?.facts||null;
 }
-if(require.main!==module){module.exports={balanco,serieAlternativa,crescimentoNs,fluxoNs,instanteNs};return;}
+// v1428: código SIC e últimos formulários do próprio cadastro da SEC (submissions), só na SEC direta.
+async function cadastro(cik,estado){
+ if(estado.borda||estado.semCadastro)return null;
+ const r=await json('https://data.sec.gov/submissions/CIK'+cik+'.json',UA).catch(()=>({status:0}));
+ if(r.status===403||r.status===429){estado.semCadastro=true;return null}
+ const b=r.body;if(!b)return null;
+ const rec=b.filings?.recent||{},forms=rec.form||[],datas=rec.filingDate||[];
+ const iAnual=forms.findIndex(f=>ANUAL.has(String(f)));
+ return {sic:/^\d{3,4}$/.test(String(b.sic||''))?String(b.sic):null,sic_descricao:String(b.sicDescription||'').slice(0,80)||null,
+  tem_anual:iAnual>=0,ultimo_formulario:forms[0]?String(forms[0]):null,ultimo_registro:datas[0]?String(datas[0]):null};
+}
+if(require.main!==module){module.exports={balanco,serieAlternativa,crescimentoNs,fluxoNs,instanteNs,primeiro,semDividaInformada};return;}
 (async()=>{
  const snap=await fetch(SNAP,{signal:AbortSignal.timeout(30000)}).then(r=>r.json());
  // v1053: usa o CIK da própria linha (100% preenchido) quando a URL da SEC não veio no snapshot.
  const cikDe=x=>(String(x?.sec_source_url||'').match(/CIK(\d{10})/)||[])[1]||(/^\d{1,10}$/.test(String(x?.cik||''))?String(x.cik).padStart(10,'0'):null);
- const rows=(snap.universe_rows||snap.rows||[]).filter(x=>x?.ticker&&cikDe(x));
- const estado={borda:false},tickers={};let ok=0,falhas=0;
+ // v1428: CIK oficial da SEC (company_tickers) quando a linha do Screener não traz (ex.: BF.B → BF-B).
+ const mapaSec=await json('https://www.sec.gov/files/company_tickers.json',UA).then(r=>{const m={};for(const v of Object.values(r.body||{}))if(v?.ticker&&v?.cik_str)m[String(v.ticker).toUpperCase()]=String(v.cik_str).padStart(10,'0');return m}).catch(()=>({}));
+ const cikLinha=x=>cikDe(x)||mapaSec[String(x?.ticker||'').toUpperCase().replace(/\./g,'-')]||null;
+ const rows=(snap.universe_rows||snap.rows||[]).filter(x=>x?.ticker&&cikLinha(x));
+ const estado={borda:false,semCadastro:false},tickers={},semAnual={};let ok=0,falhas=0;
  for(const row of rows){
-  const cik=cikDe(row);
+  const cik=cikLinha(row);
   try{
-   const f=await fatos(cik,estado);if(!f){falhas++;continue}
+   const cad=await cadastro(cik,estado);if(cad)await sleep(110);
+   const f=await fatos(cik,estado);
+   if(!f){
+    if(cad&&!cad.tem_anual)semAnual[row.ticker]={cik,sic:cad.sic,ultimo_formulario:cad.ultimo_formulario,ultimo_registro:cad.ultimo_registro};
+    falhas++;continue}
    const cap=Number(row.market_cap_usd);
-   const rec=crescimento(primeiro(f,REV),'USD'),eps=crescimento(primeiro(f,['EarningsPerShareDiluted'],'USD/shares'),'USD/shares'),
+   const rec=crescimento(primeiro(f,REV),'USD'),eps=crescimento(primeiro(f,['EarningsPerShareDiluted','EarningsPerShareBasicAndDiluted','EarningsPerShareBasic'],'USD/shares'),'USD/shares'),
     fcf=margemFcf(f),ret=retorno(f,cap);
    // v1053: remuneração em ações (% da receita, mesmo exercício) e série anual de receita (até 6 anos).
    let revS=primeiro(f,REV);const sbcX=anuais(f,'ShareBasedCompensation')[0],revSbc=sbcX&&revS?.rows.find(x=>x.end===sbcX.end&&x.val>0);
@@ -180,8 +218,11 @@ if(require.main!==module){module.exports={balanco,serieAlternativa,crescimentoNs
    const bal=balanco(f);
    const serieRec=revS?revS.rows.slice(0,6).map(x=>({fim:x.end,valor:x.val,documento_id:x.accn})):[];
    const c3=serieRec.length>=4&&serieRec[3].valor>0&&serieRec[0].valor>0?r4((Math.pow(serieRec[0].valor/serieRec[3].valor,1/3)-1)*100):null;
-   if(!rec&&!eps&&!fcf&&!ret&&!sbc&&!recAlt&&!epsAlt&&!bal&&serieRec.length<3){falhas++;continue}
+   if(!rec&&!eps&&!fcf&&!ret&&!sbc&&!recAlt&&!epsAlt&&!bal&&serieRec.length<3){
+    if(cad&&!cad.tem_anual)semAnual[row.ticker]={cik,sic:cad.sic,ultimo_formulario:cad.ultimo_formulario,ultimo_registro:cad.ultimo_registro};
+    falhas++;continue}
    const o={cik};
+   if(cad?.sic){o.sic=cad.sic;if(cad.sic_descricao)o.sic_descricao=cad.sic_descricao}
    if(sbc)o.stock_based_compensation=sbc.valor;if(serieRec.length>=3)o.serie_receita=serieRec;if(c3!==null)o.cagr_receita_3a=c3;
    if(rec)o.revenue_growth_yoy=rec.valor;if(eps)o.eps_growth_yoy=eps.valor;
    if(recAlt)o.revenue_growth_yoy=recAlt.valor;if(epsAlt)o.eps_growth_yoy=epsAlt.valor;
@@ -206,7 +247,8 @@ if(require.main!==module){module.exports={balanco,serieAlternativa,crescimentoNs
  if(ok<50)throw Error('Poucas empresas com fatos SEC ('+ok+'); arquivo anterior mantido');
  const body={gerado_em:new Date().toISOString(),fonte:'SEC EDGAR XBRL Companyfacts (10-K/20-F/40-F)',
   metodo:'Total Yield = (dividendos pagos + recompras − emissões de ações) ÷ valor de mercado; margem FCF = (caixa operacional − capex) ÷ receita; crescimento anual de receita e EPS diluído no mesmo conceito XBRL',
-  empresas:ok,falhas,tickers};
+  empresas:ok,falhas,tickers,
+  sem_relatorio_anual:semAnual};
  fs.mkdirSync(path.dirname(OUT),{recursive:true});fs.writeFileSync(OUT,JSON.stringify(body));
  console.log('SEC fundamentos:',ok,'empresas,',falhas,'sem fatos');
 })().catch(e=>{console.error(String(e));process.exit(1)});

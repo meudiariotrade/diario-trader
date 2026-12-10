@@ -19,7 +19,7 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
 
-  const VERSAO = 1424;
+  const VERSAO = 1428;
   const CHECKPOINT_KEY = 'dt-data-health-checkpoint-v1409';
   const REPORT_KEY = 'dt-data-health-report-v1409';
   const STORE_KEY = 'dt-data-health-store-v1415';
@@ -175,6 +175,18 @@
       return 'HOLDING_FINANCEIRA';
     }
     return 'INDUSTRIAL_GERAL';
+  }
+
+  // v1428: código SIC oficial da SEC (cadastro submissions) para empresas dos EUA que a classificação
+  // por nome/setor deixou como industriais: bancos, seguradoras, REITs e financeiras pela fonte oficial.
+  function tipoSetorPorSic(sic) {
+    const n = Number(String(sic || '').trim());
+    if (!Number.isFinite(n) || n <= 0) return null;
+    if (n >= 6020 && n <= 6036) return 'BANCO';
+    if (n >= 6310 && n <= 6411) return 'SEGURADORA';
+    if (n === 6798) return 'REIT_FII';
+    if ((n >= 6140 && n <= 6199) || (n >= 6200 && n <= 6299)) return 'HOLDING_FINANCEIRA';
+    return null;
   }
 
   function indicadorAplicavelAoSetor(indicador, tipoSetor) {
@@ -1091,7 +1103,12 @@
     const setorBruto = String(
       empCvm?.s || screenerDireto?.setor || screenerDireto?.sector || screenerEmissor?.setor || (fiiRow ? `FII ${fiiRow.tipo || fiiRow.segmento || ''}` : 'Não classificado')
     ).trim();
-    const tipoSetor = classificarSetorMetodologia(setorBruto, empresaNome, tk);
+    const semAnualSec = mkt === 'US' && !empSec ? sec?.sem_relatorio_anual?.[tk] || null : null;
+    const tipoSetorBase = classificarSetorMetodologia(setorBruto, empresaNome, tk);
+    const tipoSetor =
+      mkt === 'US' && tipoSetorBase === 'INDUSTRIAL_GERAL'
+        ? tipoSetorPorSic(empSec?.sic ?? semAnualSec?.sic) || tipoSetorBase
+        : tipoSetorBase;
 
     // 2) Série histórica CVM (BR) com backfill automático de 2026 sem duplicação e em ordem cronológica
     const anosCvmSet = new Set(
@@ -1693,7 +1710,13 @@
         const f = `SEC EDGAR ${bal.formulario || '10-K'} ${bal.exercicio} (${bal.namespace}, ${bal.moeda})`;
         const per = `Exercício ${String(bal.exercicio).slice(0, 4)}`;
         const ni = num(bal.lucro_liquido), pat = num(bal.patrimonio_liquido), ebit = num(bal.ebit), da = num(bal.depreciacao_amortizacao);
-        const div = num(bal.divida_bruta), cx = num(bal.caixa) || 0, ir = num(bal.imposto_renda), lair = num(bal.lucro_antes_ir);
+        const cx = num(bal.caixa) || 0, ir = num(bal.imposto_renda), lair = num(bal.lucro_antes_ir);
+        // v1428: 10-K sem nenhum conceito de dívida financeira no balanço do exercício = empresa sem dívida.
+        const semDivida = num(bal.divida_bruta) == null && bal.sem_divida_informada === true;
+        const div = semDivida ? 0 : num(bal.divida_bruta);
+        const notaDiv = semDivida ? '; o 10-K não informa dívida financeira (dívida = 0)' : '';
+        const usd = bal.moeda === 'USD';
+        const cap = num(screenerDireto?.market_cap_usd);
         if (pendenteSemDado(indicadores.roe) && pat != null && ni != null) {
           if (pat <= 0) baseNegativa('roe', 'Patrimônio líquido negativo no último exercício: ROE não é significativo', f);
           else calculado('roe', (ni / pat) * 100, '%', per, f, `Lucro líquido (${ni}) ÷ Patrimônio líquido (${pat}) × 100, mesmo exercício`);
@@ -1701,7 +1724,7 @@
         if (pendenteSemDado(indicadores.dl_ebitda) && ebit != null && da != null) {
           const ebitda = ebit + da;
           if (ebitda <= 0) baseNegativa('dl_ebitda', 'EBITDA negativo ou zero no último exercício: Dívida líquida/EBITDA não é significativo', f);
-          else if (div != null) calculado('dl_ebitda', (div - cx) / ebitda, 'x', per, f, `(Dívida bruta ${div} − Caixa ${cx}) ÷ EBITDA (EBIT ${ebit} + D&A ${da})`);
+          else if (div != null) calculado('dl_ebitda', (div - cx) / ebitda, 'x', per, f, `(Dívida bruta ${div} − Caixa ${cx}) ÷ EBITDA (EBIT ${ebit} + D&A ${da})${notaDiv}`);
         }
         if (pendenteSemDado(indicadores.roic) && ebit != null && pat != null && div != null) {
           const investido = pat + div - cx;
@@ -1711,11 +1734,66 @@
             const aliq = aliqEf != null && aliqEf >= 0 && aliqEf <= 0.5 ? aliqEf : 0.21;
             const nopat = ebit > 0 ? ebit * (1 - aliq) : ebit;
             calculado('roic', (nopat / investido) * 100, '%', per, f,
-              `EBIT × (1 − alíquota ${round(aliq * 100, 1)}%${aliqEf != null && aliq === aliqEf ? ' efetiva' : ' nominal EUA'}) ÷ (Patrimônio + Dívida − Caixa)`);
+              `EBIT × (1 − alíquota ${round(aliq * 100, 1)}%${aliqEf != null && aliq === aliqEf ? ' efetiva' : ' nominal EUA'}) ÷ (Patrimônio + Dívida − Caixa)${notaDiv}`);
           }
         }
         if (pendenteSemDado(indicadores.pl) && ni != null && ni <= 0) {
           baseNegativa('pl', 'Prejuízo no último exercício: P/L não é significativo', f);
+        } else if (pendenteSemDado(indicadores.pl) && ni > 0 && usd && cap > 0) {
+          calculado('pl', cap / ni, 'x', per, `${f} + valor de mercado do Screener`,
+            `Valor de mercado (US$ ${round(cap / 1e6, 1)} mi) ÷ Lucro líquido do exercício (US$ ${round(ni / 1e6, 1)} mi)`);
+        }
+        // v1428: crescimento do lucro pelo próprio 10-K quando o LPA não veio no mesmo conceito.
+        const cl = indicadores.crescimento_lucros;
+        const ant = num(bal.lucro_liquido_anterior);
+        if (cl && cl.status === ESTADOS.MISSING && [CAUSAS.HISTORICO_INCOMPLETO, CAUSAS.INDISPONIVEL_FONTE, CAUSAS.NAO_COLETADO].includes(cl.causa) && ni != null) {
+          if (ni <= 0) baseNegativa('crescimento_lucros', 'Prejuízo no último exercício: crescimento do lucro não é significativo', f);
+          else if (ant != null && ant <= 0) baseNegativa('crescimento_lucros', `Prejuízo no exercício anterior (${String(bal.exercicio_anterior || '').slice(0, 4)}): crescimento do lucro não é significativo`, f);
+          else if (ant > 0) {
+            calculado('crescimento_lucros', (ni / ant - 1) * 100, '% YoY',
+              `${String(bal.exercicio_anterior || '').slice(0, 4)}–${String(bal.exercicio).slice(0, 4)}`, f,
+              `Lucro líquido ${ni} ÷ lucro do exercício anterior ${ant} − 1 (mesmo conceito XBRL)`);
+          }
+        }
+        // v1428: preço justo de Graham com lucro e patrimônio do 10-K; ações = valor de mercado ÷ preço.
+        const pj = indicadores.preco_justo;
+        if (pj && pj.status === ESTADOS.INSUFFICIENT_DATA && [CAUSAS.HISTORICO_INCOMPLETO, CAUSAS.NAO_COLETADO].includes(pj.causa) && ni != null && pat != null) {
+          if (ni <= 0 || pat <= 0) {
+            baseNegativa('preco_justo', 'Lucro ou patrimônio não positivo no último exercício: fórmula de Graham não se aplica', f);
+          } else if (usd && preco > 0 && cap > 0) {
+            const acoesUs = cap / preco;
+            const lpaUs = ni / acoesUs, vpaUs = pat / acoesUs;
+            indicadores.preco_justo = criarRegistroIndicador({
+              ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'preco_justo',
+              valor: round(Math.sqrt(22.5 * lpaUs * vpaUs), 2), moeda: 'USD', unidade: 'USD',
+              periodo: per, data_divulgacao: per, fonte: `${f} + preço e valor de mercado do Screener`,
+              metodologia: `Fórmula de Graham √(22,5 × LPA ${round(lpaUs, 2)} × VPA ${round(vpaUs, 2)}), com lucro e patrimônio do 10-K ÷ ações (valor de mercado ÷ preço)`,
+              status: ESTADOS.OK, recuperado: true,
+            });
+          }
+        }
+      }
+      // v1428: ROIC e Dívida líquida/EBITDA pelo próprio DFP da CVM (EBIT da DRE 3.05 e D&A do DFC), também
+      // para empresas sem negociação na B3: são indicadores da empresa, não dependem de cotação.
+      if (mkt === 'BR' && ultCvm && ultAnoCvm >= new Date(agoraMs).getUTCFullYear() - 2) {
+        const semNeg = (reg) => reg && reg.status === ESTADOS.INSUFFICIENT_DATA && reg.causa === CAUSAS.SEM_NEGOCIACAO;
+        const alvo = (reg) => pendenteSemDado(reg) || semNeg(reg);
+        const ebitC = num(ultCvm.ebit), daC = num(ultCvm.da), plC = num(ultCvm.pl), divC = num(ultCvm.div), cxC = num(ultCvm.cx) || 0;
+        const fC = `CVM DFP ${ultAnoCvm} (DRE 3.05, DFC e balanço)`, perC = `Exercício ${ultAnoCvm}`;
+        if (alvo(indicadores.roic) && ebitC != null && plC != null && divC != null) {
+          const investidoC = plC + divC - cxC;
+          if (investidoC <= 0) baseNegativa('roic', `Capital investido negativo em ${ultAnoCvm} (patrimônio + empréstimos − caixa): ROIC não é significativo`, fC);
+          else {
+            const nopatC = ebitC > 0 ? ebitC * (1 - 0.34) : ebitC;
+            calculado('roic', (nopatC / investidoC) * 100, '%', perC, fC,
+              `EBIT ${ebitC} (DRE 3.05) × (1 − 34% IR/CSLL nominal) ÷ (Patrimônio ${plC} + Empréstimos ${divC} − Caixa ${cxC}), mesmo exercício`);
+          }
+        }
+        if (alvo(indicadores.dl_ebitda) && ebitC != null && daC != null && divC != null) {
+          const ebitdaC = ebitC + daC;
+          if (ebitdaC <= 0) baseNegativa('dl_ebitda', `EBITDA negativo ou zero em ${ultAnoCvm}: Dívida líquida/EBITDA não é significativo`, fC);
+          else calculado('dl_ebitda', (divC - cxC) / ebitdaC, 'x', perC, fC,
+            `(Empréstimos ${divC} − Caixa ${cxC}) ÷ EBITDA (EBIT ${ebitC} + D&A ${daC}), mesmo exercício`);
         }
       }
       // ROIC BR: EBIT 12 meses (margem operacional × receita, TradingView) sobre o capital investido do último
@@ -1746,6 +1824,18 @@
           if (e <= 0) baseNegativa('dl_ebitda', 'EBITDA negativo ou zero (12 meses): Dívida líquida/EBITDA não é significativo', f);
           else if (dl != null) calculado('dl_ebitda', dl / e, 'x', 'TTM', f, `Dívida líquida (${dl}) ÷ EBITDA 12 meses (${e})`);
         }
+      }
+    }
+
+    // v1428: empresa listada nos EUA que ainda não publicou relatório anual na SEC (listagem recente):
+    // o motivo do pendente passa a ser esse, com o último documento que ela entregou.
+    if (semAnualSec) {
+      const ultimoDoc = [semAnualSec.ultimo_formulario, semAnualSec.ultimo_registro].filter(Boolean).join(' em ');
+      for (const [k, reg] of Object.entries(indicadores)) {
+        if (reg.status !== ESTADOS.MISSING) continue;
+        if (![CAUSAS.SEM_CORRESPONDENCIA_FONTE, CAUSAS.INDISPONIVEL_FONTE, CAUSAS.NAO_COLETADO, CAUSAS.HISTORICO_INCOMPLETO].includes(reg.causa)) continue;
+        reg.causa = CAUSAS.NAO_PUBLICADO;
+        reg.metodologia = `Empresa ainda sem relatório anual (10-K/20-F) na SEC${ultimoDoc ? `; último documento: ${ultimoDoc}` : ''}`;
       }
     }
 
