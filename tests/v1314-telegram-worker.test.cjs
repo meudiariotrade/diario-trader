@@ -64,6 +64,8 @@ test('v1314: coletor usa só rotas do próprio Worker e tolera falha de uma dela
   assert.equal(d.fluxo, null);
   assert.equal(d.agenda.length, 2);
   assert.ok(ROTAS_TG_V1314.every((r) => r.startsWith('/v1/')));
+  assert.ok(ROTAS_TG_V1314.some((r) => r.startsWith('/v1/adrs?s=EWZ,ITUB,PBR,VALE,GGB')), 'Deve consultar /v1/adrs com EWZ e ADRs brasileiras');
+  assert.ok(d.adrs && d.adrs.r && d.adrs.r.startsWith('/v1/adrs?s='), 'Deve devolver payload de /v1/adrs');
   const s = fs.readFileSync('cloudflare/diario-noticias/telegram-worker-v1314.mjs', 'utf8');
   assert.doesNotMatch(s, /supabase\.co|createClient|setInterval/);
   const w = fs.readFileSync('.github/workflows/cloudflare-noticias.yml', 'utf8');

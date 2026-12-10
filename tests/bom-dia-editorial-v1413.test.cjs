@@ -203,3 +203,153 @@ test('v1413: Integração editorial com a Rádio do Pregão (etapa1.js + aurea-r
   assert.match(roteiro, /Superquarta/i, 'Roteiro da Rádio deve incorporar a tese editorial compartilhada');
   assert.match(roteiro, /principal risco do dia/i, 'Roteiro da Rádio deve incorporar o risco principal do Bom Dia');
 });
+
+test('v1415: Paridade exata entre tela de Mercado (TraderAdr.view) e Bom Dia Mercado no pré-mercado de EWZ e ADRs', async () => {
+  const { gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml, ADR_LISTA_PADRAO } = await modEd();
+  const { escolherCapaTelegram } = await modTg();
+
+  // Carrega o TraderAdr real da tela de Mercado para validar paridade 1:1
+  const runtimeSrc = fs.readFileSync('src/domains/core/01-runtime-estilos.js', 'utf8');
+  const idx = runtimeSrc.indexOf('w.TraderAdr = Object.freeze');
+  assert.ok(idx > 0, 'TraderAdr não encontrado em 01-runtime-estilos.js');
+  const ini = runtimeSrc.lastIndexOf('(function (w) {', idx);
+  const fim = runtimeSrc.indexOf('})(typeof window > "u" ? globalThis : window)', idx);
+  const sb = {};
+  vm.runInNewContext(runtimeSrc.slice(ini, fim) + '})(this);', sb);
+  assert.ok(sb.TraderAdr && typeof sb.TraderAdr.view === 'function');
+
+  // 2026-12-10 08:30 BRT = 2026-12-10 06:30 NY (janela ativa de pré-mercado NY: 04:00–09:30)
+  const dia = '2026-12-10';
+  const agora = ms('2026-12-10T11:30:00Z');
+  const atPre = '2026-12-10T11:25:00.000Z';
+  const atReg = '2026-12-09T21:00:00.000Z';
+
+  const makeAdr = (s, n, regPx, regChp, prePx, preChp, delay = 'delayed_streaming_900') => ({
+    s,
+    n,
+    px: prePx,
+    chp: preChp,
+    base: regPx,
+    state: 'pre',
+    phase: 'pre',
+    regular: { px: regPx, chp: regChp, at: atReg, fonte: 'TradingView', delay },
+    pre: { px: prePx, chp: preChp, at: atPre, fonte: 'TradingView', delay },
+    pos: null,
+    overnight: null,
+    atraso: delay.startsWith('delayed'),
+    fonte: 'tv',
+  });
+
+  // Cenário crítico: EWZ e ADRs fecharam POSITIVOS ontem, mas estão NEGATIVOS no pré-mercado de hoje
+  const adrsPayload = {
+    revision: 'v295',
+    consultedAt: '2026-12-10T11:29:00.000Z',
+    fonte: 'TradingView · Yahoo como reserva',
+    atraso: true,
+    estado: 'pre',
+    phase: 'pre',
+    itens: [
+      makeAdr('EWZ', 'iShares MSCI Brazil ETF', 31.50, 1.20, 30.87, -2.00),
+      makeAdr('ITUB', 'Itau Unibanco', 6.30, 0.90, 6.24, -0.95),
+      makeAdr('PBR', 'Petroleo Brasileiro', 14.20, 1.40, 14.00, -1.41),
+      makeAdr('VALE', 'Vale S.A.', 10.80, 1.10, 10.60, -1.85),
+      makeAdr('GGB', 'Gerdau S.A.', 3.60, 0.80, 3.56, null), // testa cálculo automático sobre fechamento anterior
+      makeAdr('BBD', 'Banco Bradesco', 2.85, 0.50, 2.82, -1.05),
+      makeAdr('ABEV', 'Ambev S.A.', 2.40, 0.40, 2.38, -0.83),
+    ],
+  };
+
+  // /v1/mercado ainda traz o fechamento positivo de ontem para o EWZ (+1,20%)
+  const d = baseDados(dia, {
+    mercado: {
+      mercados: {
+        grupos: [{
+          g: 'global',
+          itens: [
+            { s: 'CME_MINI:ES1!', px: 7340, d1: 0.15, horarioPreco: `${dia}T11:20:00Z` },
+            { s: 'CME_MINI:NQ1!', px: 21500, d1: 0.10, horarioPreco: `${dia}T11:20:00Z` },
+            { s: 'AMEX:EWZ', px: 31.50, d1: 1.20, horarioPreco: atReg },
+            { s: 'FX_IDC:USDBRL', px: 5.7500, d1: 0.45, horarioPreco: `${dia}T11:25:00Z` },
+          ],
+        }],
+      },
+    },
+    adrs: adrsPayload,
+    mesa: { itens: [] },
+  });
+
+  const b = gerarBriefingEditorialBomDia(d, dia, agora);
+  assert.ok(b);
+  const html = formatarBomDiaEditorialHtml(b, dia, agora);
+
+  // 1. Paridade exata com TraderAdr.view() para EWZ e cada ADR
+  const ewzBriefing = b.mercados.cotacoes.find((c) => c.key === 'ewz');
+  const ewzTela = sb.TraderAdr.view(adrsPayload.itens[0], new Date(agora));
+  assert.equal(ewzBriefing.px, ewzTela.active.px, 'Mesma cotação do EWZ que a tela de Mercado');
+  assert.equal(ewzBriefing.d1, ewzTela.change, 'Mesma variação percentual do EWZ que a tela de Mercado');
+  assert.equal(ewzBriefing.at, ewzTela.active.at, 'Mesma referência temporal do EWZ');
+  assert.equal(ewzBriefing.fonte, ewzTela.active.fonte, 'Mesma fonte do EWZ');
+  assert.equal(ewzBriefing.ehPreMercado, true);
+  assert.equal(ewzBriefing.atrasado, true);
+
+  for (const raw of adrsPayload.itens.slice(1)) {
+    const adrBrief = b.mercados.adrs.find((a) => a.s === raw.s);
+    const adrTela = sb.TraderAdr.view(raw, new Date(agora));
+    assert.ok(adrBrief, `ADR ${raw.s} deve estar presente no briefing`);
+    assert.equal(adrBrief.px, adrTela.active.px, `Mesma cotação para ${raw.s}`);
+    assert.equal(adrBrief.at, adrTela.active.at, `Mesma referência temporal para ${raw.s}`);
+    assert.equal(adrBrief.fonte, adrTela.active.fonte, `Mesma fonte para ${raw.s}`);
+    if (raw.pre.chp != null) {
+      assert.equal(adrBrief.d1, adrTela.change, `Mesma variação percentual para ${raw.s}`);
+    } else {
+      const esperado = ((raw.pre.px / raw.regular.px) - 1) * 100;
+      assert.ok(Math.abs(adrBrief.d1 - esperado) < 1e-6, `Deve calcular variação de ${raw.s} sobre fechamento anterior`);
+    }
+  }
+
+  // 2. Regras de apresentação no HTML
+  assert.match(html, /EWZ \(Brasil em NY\): <code>US\$ 30,87<\/code> \(−2,00%\) <i>pré-mercado · atrasada · fech\. ant\. US\$ 31,50 \(\+1,20%\)<\/i>/);
+  assert.match(html, /<b>🇧🇷 ADRs brasileiras em NY<\/b>/);
+  assert.match(html, /Itaú \(ITUB\): <code>US\$ 6,24<\/code> \(−0,95%\) <i>pré-mercado · atrasada · fech\. ant\. US\$ 6,30 \(\+0,90%\)<\/i>/);
+  assert.match(html, /Petrobras \(PBR\): <code>US\$ 14,00<\/code> \(−1,41%\)/);
+  assert.match(html, /Vale \(VALE\): <code>US\$ 10,60<\/code> \(−1,85%\)/);
+  assert.match(html, /Gerdau \(GGB\): <code>US\$ 3,56<\/code> \(−1,11%\)/);
+
+  // 3. Inteligência editorial reflete o pré-mercado negativo (não o fechamento positivo de ontem)
+  const aberturaTxt = b.abertura.join(' ');
+  assert.match(aberturaTxt, /EWZ \(Brasil em NY\) no pré-mercado −2,00%/);
+  assert.match(aberturaTxt, /ADRs brasileiras operam em queda no pré-mercado de NY/);
+  assert.match(aberturaTxt, /vira para queda no pré-mercado/i);
+
+  // 4. Capa do Telegram também usa EWZ pré-mercado e escolhe bolsa-baixa
+  const capa = escolherCapaTelegram('bomdia', d, dia, agora);
+  assert.equal(capa.cena, 'bolsa-baixa');
+  assert.match(capa.caption, /EWZ US\$ 30,87 \(−2,00% pré\)/);
+  assert.ok(ADR_LISTA_PADRAO.includes('ITUB') && ADR_LISTA_PADRAO.includes('PBR') && ADR_LISTA_PADRAO.includes('VALE') && ADR_LISTA_PADRAO.includes('GGB'));
+});
+
+test('v1415: Quando não há negociação de pré-mercado disponível, informa explicitamente último fechamento', async () => {
+  const { gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml } = await modEd();
+  const dia = '2026-12-10';
+  const agora = ms('2026-12-10T11:30:00Z');
+  const atReg = '2026-12-09T21:00:00.000Z';
+
+  const d = baseDados(dia, {
+    adrs: {
+      fonte: 'TradingView',
+      atraso: false,
+      estado: 'closed',
+      phase: 'closed',
+      itens: [
+        { s: 'EWZ', n: 'EWZ', px: 31.15, chp: -0.65, base: 31.35, state: 'closed', phase: 'closed', regular: { px: 31.15, chp: -0.65, at: atReg, fonte: 'TradingView', delay: 'streaming' }, pre: null, pos: null, overnight: null, atraso: false, fonte: 'tv' },
+        { s: 'VALE', n: 'Vale S.A.', px: 10.80, chp: 0.50, base: 10.75, state: 'closed', phase: 'closed', regular: { px: 10.80, chp: 0.50, at: atReg, fonte: 'TradingView', delay: 'streaming' }, pre: null, pos: null, overnight: null, atraso: false, fonte: 'tv' },
+      ],
+    },
+  });
+
+  const b = gerarBriefingEditorialBomDia(d, dia, agora);
+  const html = formatarBomDiaEditorialHtml(b, dia, agora);
+  assert.match(html, /EWZ \(Brasil em NY\): <code>US\$ 31,15<\/code> \(−0,65%\).*<i>último fechamento<\/i>/);
+  assert.match(html, /Vale \(VALE\): <code>US\$ 10,80<\/code> \(\+0,50%\).*<i>último fechamento<\/i>/);
+  assert.doesNotMatch(html, /EWZ \(Brasil em NY\):.*pré-mercado/);
+});
