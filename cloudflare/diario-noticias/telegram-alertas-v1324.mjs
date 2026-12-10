@@ -63,6 +63,24 @@ export function formatarPlantao(p) {
 /* ---------- 2) Lembrete Pré-Dado Macro (8–20 min antes) ---------- */
 const RE_MACRO_FORTE = /\b(payroll|cpi|pce|ppi|fomc|fed|copom|selic|ipca|ibc-br|pib|gdp|juros|infla[çc][aã]o|desemprego|ism|pmi)\b/i;
 
+const BANDEIRA_PRE = Object.freeze({ BR: '🇧🇷', US: '🇺🇸', EU: '🇪🇺', DE: '🇩🇪', CN: '🇨🇳', GB: '🇬🇧', JP: '🇯🇵', CA: '🇨🇦' });
+
+function extrairBandeira(ev) {
+  if (ev?.bandeira) return ev.bandeira;
+  const p = String(ev?.p || ev?.pais || '');
+  if (/🇧🇷|BR|Brasil/i.test(p)) return '🇧🇷';
+  if (/🇺🇸|US|EUA/i.test(p)) return '🇺🇸';
+  const cod = p.trim().toUpperCase();
+  return BANDEIRA_PRE[cod] || '🌐';
+}
+
+function setaVarPct(v, c = 1) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '';
+  const seta = n > 0 ? '↑' : n < 0 ? '↓' : '=';
+  return `${seta} ${nBr(Math.abs(n), c)}%`;
+}
+
 export function detectarPreDados(agenda, agora = Date.now()) {
   return lista(agenda?.eventos)
     .filter((e) => {
@@ -76,8 +94,11 @@ export function detectarPreDados(agenda, agora = Date.now()) {
     .slice(0, 3)
     .map((e) => ({
       id: String(e.id || `${e.p}-${e.t}-${e.em}`).slice(0, 80),
+      p: String(e.p || '').toUpperCase(),
+      bandeira: BANDEIRA_PRE[String(e.p || '').toUpperCase()] || (e.p === 'BR' ? '🇧🇷' : '🇺🇸'),
       pais: e.p === 'BR' ? '🇧🇷 Brasil' : '🇺🇸 EUA',
       titulo: String(e.t || e.orig || 'Indicador').trim(),
+      per: String(e.per || e.periodo || '').trim(),
       hora: horaSp(Date.parse(e.em)),
       faltam: Math.max(1, Math.round((Date.parse(e.em) - agora) / 60e3)),
       proj: e.proj != null && e.proj !== '' ? String(e.proj) : null,
@@ -100,21 +121,25 @@ export function contextoHistoricoPreDado(titulo, extremos, pais = '') {
   if (!alvo || !Array.isArray(alvo.linhas) || !alvo.linhas.length) return '';
   const pts = alvo.linhas
     .filter((l) => Number.isFinite(Number(l.s1)))
-    .map((l) => `${esc(String(l.ativo || '').replace(/ \(proxy .*\)/, ''))} ${sinal(Number(l.s1), 1)}%`);
+    .map((l) => `${esc(String(l.ativo || '').replace(/ \(proxy .*\)/, ''))} ${setaVarPct(Number(l.s1), 1)}`);
   if (!pts.length) return '';
-  return `⏳ <i>Da última vez (${esc(alvo.titulo || alvo.id)}): reação média 1s → ${pts.join(' · ')}</i>`;
+  return `↳ Histórico (1 sessão):\n${pts.join(' · ')}`;
 }
 
 export function formatarPreDado(ev, extremos = null) {
-  const detalhes = [ev.proj ? `Consenso: <code>${esc(ev.proj)}</code>` : '', ev.ant ? `Anterior: <code>${esc(ev.ant)}</code>` : ''].filter(Boolean).join(' · ');
+  const band = extrairBandeira(ev);
+  const perTxt = ev.per ? ` · ${esc(ev.per)}` : '';
+  const blocos = [
+    `⏰ <b>Pré-dado · ${esc(ev.hora)}</b>`,
+    `${band} <b>${esc(ev.titulo)}</b>${perTxt}`,
+  ];
+  const nums = [];
+  if (ev.proj) nums.push(`Consenso: <code>${esc(ev.proj)}</code>`);
+  if (ev.ant) nums.push(`Anterior: <code>${esc(ev.ant)}</code>`);
+  if (nums.length) blocos.push(nums.join('\n'));
   const hist = contextoHistoricoPreDado(ev.titulo, extremos, ev.pais);
-  return [
-    `⏰ <b>Alerta Pré-Dado · em ~${ev.faltam} min (${esc(ev.hora)})</b>`,
-    `${ev.pais} · <b>${esc(ev.titulo)}</b>`,
-    detalhes ? detalhes : '',
-    hist ? hist : '',
-    '<i>Atenção a posições abertas e stops no WIN/WDO/EUA antes da divulgação.</i>',
-  ].filter(Boolean).join('\n');
+  if (hist) blocos.push(hist);
+  return blocos.join('\n\n');
 }
 
 export function formatarResumoSemanalMaquinaTempo(extremos, diaBrTxt = '') {

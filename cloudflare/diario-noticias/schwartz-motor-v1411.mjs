@@ -69,6 +69,77 @@ export function detectarNaturezaIndicador(ev) {
 }
 
 /**
+ * v1417 (Seção 7): Diferencia nível de índice (ex.: CPI 337,20), taxa mensal (%),
+ * taxa anual (%), taxa de juros (p.p.), yield de Treasury e volume monetário.
+ */
+export function classificarTipoMetrica(ev) {
+  const txt = `${ev?.orig || ''} ${ev?.t || ''} ${ev?.per || ''}`.trim();
+  const un = String(ev?.un || '').trim();
+  const escala = String(ev?.escala || '').trim();
+  const nat = detectarNaturezaIndicador(ev);
+  const atual = num(ev?.atual);
+
+  if (/\b(yield|treasury|bund|gilt|jgb|t-?note|t-?bond)\b/i.test(txt)) return 'yield_treasury';
+  if (nat === 'juros_decisao' || nat === 'juros_operacional') return 'taxa_juros';
+  if (un === '%') {
+    if (/\b(mom|m\/m|mensal|monthly)\b/i.test(txt)) return 'taxa_mensal';
+    if (/\b(yoy|y\/y|anual|annual|12\s*meses|12m)\b/i.test(txt)) return 'taxa_anual';
+    return 'taxa_percentual';
+  }
+  if (RE_MOEDA.test(un) || /^[BMKT]$/i.test(escala)) return 'volume_monetario';
+  if (!un && !escala && (
+    /\b(cpi|pce|ppi|pmi|ism|index|[ií]ndice|confian[çc]a|confidence|sentimento|sentiment|s\.a\.|n\.s\.a\.)\b/i.test(txt)
+    || (atual != null && Math.abs(atual) >= 20)
+  )) {
+    return 'nivel_indice';
+  }
+  return 'nivel_absoluto';
+}
+
+/**
+ * v1417 (Seções 1, 3 e 6): Classificação visual estritamente com setas e símbolos (zero bolinhas coloridas).
+ *  - Com consenso: ↑ ACIMA DO ESPERADO | ↓ ABAIXO DO ESPERADO | = EM LINHA
+ *  - Sem consenso: ↗ AUMENTO EM RELAÇÃO AO ANTERIOR | ↘ REDUÇÃO EM RELAÇÃO AO ANTERIOR | → ESTABILIDADE EM RELAÇÃO AO ANTERIOR
+ */
+export function classificarDirecaoVisual(ev, mudanca) {
+  const surp = mudanca?.surpresa;
+  const mef = mudanca?.mudanca_efetiva;
+
+  let variacao_anterior = null;
+  if (mef?.disponivel && mef.valor != null) {
+    if (Math.abs(mef.valor) < 1e-6) {
+      variacao_anterior = { simbolo: '→', rotulo: 'Estabilidade', rotulo_completo: 'ESTABILIDADE EM RELAÇÃO AO ANTERIOR' };
+    } else if (mef.valor > 0) {
+      variacao_anterior = { simbolo: '↗', rotulo: 'Aumento', rotulo_completo: 'AUMENTO EM RELAÇÃO AO ANTERIOR' };
+    } else {
+      variacao_anterior = { simbolo: '↘', rotulo: 'Redução', rotulo_completo: 'REDUÇÃO EM RELAÇÃO AO ANTERIOR' };
+    }
+  }
+
+  if (surp?.disponivel) {
+    if (surp.sentido === 'acima_consenso') {
+      return { simbolo: '↑', rotulo: 'ACIMA DO ESPERADO', rotulo_curto: 'Acima do esperado', base: 'consenso', variacao_anterior };
+    }
+    if (surp.sentido === 'abaixo_consenso') {
+      return { simbolo: '↓', rotulo: 'ABAIXO DO ESPERADO', rotulo_curto: 'Abaixo do esperado', base: 'consenso', variacao_anterior };
+    }
+    return { simbolo: '=', rotulo: 'EM LINHA', rotulo_curto: 'Em linha', base: 'consenso', variacao_anterior };
+  }
+
+  if (variacao_anterior) {
+    return {
+      simbolo: variacao_anterior.simbolo,
+      rotulo: variacao_anterior.rotulo_completo,
+      rotulo_curto: variacao_anterior.rotulo,
+      base: 'anterior',
+      variacao_anterior,
+    };
+  }
+
+  return { simbolo: '→', rotulo: 'SEM REFERÊNCIA COMPARATIVA', rotulo_curto: 'Sem referência', base: 'nenhuma', variacao_anterior: null };
+}
+
+/**
  * Seção 1: Separação obrigatória entre Fato, Consenso, Anterior, Revisão,
  * Surpresa Estatística e Mudança Econômica Efetiva.
  * NUNCA confunde ausência de surpresa com ausência de mudança econômica.
@@ -160,8 +231,21 @@ export function analisarMudancaEconomica(ev, hist = [], est = null) {
     }
   }
 
-  return {
+  const tipoMetrica = classificarTipoMetrica(ev);
+  const variacaoPctSobreAnterior = tipoMetrica === 'nivel_indice' && atual != null && baseAnterior != null && Math.abs(baseAnterior) > 1e-6
+    ? Math.round(((atual - baseAnterior) / Math.abs(baseAnterior)) * 10000) / 100
+    : null;
+  let notaMetrica = '';
+  if (tipoMetrica === 'nivel_indice') {
+    const pctTxt = variacaoPctSobreAnterior != null ? ` (variação comparável de ${sinal(variacaoPctSobreAnterior, 2)}% frente ao anterior)` : '';
+    notaMetrica = `Indicador em nível de índice absoluto, não taxa percentual${pctTxt}. Uma queda ou alta pontual no nível não comprova, isoladamente, tendência consistente sem checar revisões e série acumulada.`;
+  }
+
+  const baseRes = {
     natureza,
+    tipo_metrica: tipoMetrica,
+    variacao_pct_sobre_anterior: variacaoPctSobreAnterior,
+    nota_metrica: notaMetrica,
     resultado: atual,
     consenso: proj,
     anterior: ant,
@@ -179,6 +263,7 @@ export function analisarMudancaEconomica(ev, hist = [], est = null) {
       disponivel: deltaEfetivo != null,
       valor: deltaEfetivo,
       formatado: fmtDelta(deltaEfetivo, un, escala),
+      variacao_pct: variacaoPctSobreAnterior,
       contra_anterior_original: deltaContraOriginal,
       houve_mudanca: houveMudanca,
       direcao: direcaoEconomica,
@@ -187,6 +272,8 @@ export function analisarMudancaEconomica(ev, hist = [], est = null) {
     implicacao_monetaria: implicacaoMonetaria,
     alerta_sem_surpresa_com_mudanca: Boolean(surpresaZero && houveMudanca),
   };
+  baseRes.direcao_visual = classificarDirecaoVisual(ev, baseRes);
+  return baseRes;
 }
 
 /* ============================================================================
@@ -546,13 +633,30 @@ export function classificarReacaoV2(reg, opcoes = {}) {
   let compativeis = 0;
   let contrarios = 0;
   let comparados = 0;
-  for (const x of relevantes) {
+  const ativosCompativeis = [];
+  const ativosContrarios = [];
+  const ativosInconclusivos = [];
+  for (const x of reacaoValida) {
+    const ehRelevante = Math.abs(Number(x.v)) >= (x.pb ? 1 : 0.05);
     const esp = ref.get(x.k);
-    if (!esp) continue;
+    if (!ehRelevante || !esp) {
+      ativosInconclusivos.push({ k: x.k, n: x.n, v: x.v, pb: !!x.pb });
+      continue;
+    }
     comparados++;
-    if (Math.sign(x.v) === esp) compativeis++;
-    else contrarios++;
+    if (Math.sign(x.v) === esp) {
+      compativeis++;
+      ativosCompativeis.push({ k: x.k, n: x.n, v: x.v, pb: !!x.pb });
+    } else {
+      contrarios++;
+      ativosContrarios.push({ k: x.k, n: x.n, v: x.v, pb: !!x.pb });
+    }
   }
+  const exibirReacao = validos >= 2;
+  const RE_SIMULTANEO_ALTO = /\b(payroll|non.?farm|cpi|pce|fomc|fed|copom|selic|interest rate|gdp|pib|ipca)\b/i;
+  const relevanciaSimultanea = concorrentes.length
+    ? (concorrentes.some((c) => RE_SIMULTANEO_ALTO.test(String(c?.t || c?.orig || c || ''))) ? 'alta' : 'moderada')
+    : 'nenhuma';
 
   const taxaCobertura = consultados > 0 ? validos / consultados : 0;
   const nivelCobertura = validos === 0
@@ -579,25 +683,34 @@ export function classificarReacaoV2(reg, opcoes = {}) {
     : '';
   const notaSemSurpresa = semSurpresa ? ' [SEM SURPRESA frente ao consenso — avalia-se a reação à mudança efetiva/comunicação.]' : '';
 
+  const baseOut = {
+    exibir_reacao: exibirReacao,
+    ativos_compativeis: ativosCompativeis,
+    ativos_contrarios: ativosContrarios,
+    ativos_inconclusivos: ativosInconclusivos,
+    relevancia_simultanea: relevanciaSimultanea,
+    sem_surpresa: semSurpresa,
+    cobertura,
+    fatores_concorrentes: concorrentes,
+  };
+
   // Caso 7 e Caso 9: zero ativos ou apenas 1 ativo válido -> NUNCA declara confirmação/contradição robusta
   if (validos === 0) {
     return {
+      ...baseOut,
       codigo: 'REAÇÃO INCOMPLETA',
       categoria_v2: 'REAÇÃO INCOMPLETA',
-      sem_surpresa: semSurpresa,
-      cobertura,
-      fatores_concorrentes: concorrentes,
+      veredito_ativos: 'INCONCLUSIVO',
       justificativa: `Ainda não há cotações pós-divulgação disponíveis para avaliar a reação dos ativos. ${notaCobertura}${notaSemSurpresa}`,
     };
   }
 
   if (validos < 2 || relevantes.length < 2) {
     return {
+      ...baseOut,
       codigo: 'REAÇÃO INCOMPLETA',
       categoria_v2: validos === 1 ? 'REAÇÃO INCONCLUSIVA' : 'REAÇÃO INCOMPLETA',
-      sem_surpresa: semSurpresa,
-      cobertura,
-      fatores_concorrentes: concorrentes,
+      veredito_ativos: 'INCONCLUSIVO',
       justificativa: `Apenas ${validos} ativo(s) válido(s) (${relevantes.length} com movimento mensurável); cobertura insuficiente para confirmação macroeconômica robusta. ${notaCobertura}${notaConcorrente}${notaSemSurpresa}`,
     };
   }
@@ -607,20 +720,18 @@ export function classificarReacaoV2(reg, opcoes = {}) {
     const neg = relevantes.length - pos;
     if (pos > 0 && neg > 0) {
       return {
+        ...baseOut,
         codigo: 'CONFLITO MACRO',
         categoria_v2: 'REAÇÃO MISTA',
-        sem_surpresa: semSurpresa,
-        cobertura,
-        fatores_concorrentes: concorrentes,
+        veredito_ativos: 'INCONCLUSIVO',
         justificativa: `Os ativos observados reagem em direções opostas sem referência histórica suficiente para direção única. ${notaCobertura}${notaConcorrente}${notaSemSurpresa}`,
       };
     }
     return {
+      ...baseOut,
       codigo: 'REAÇÃO INCOMPLETA',
       categoria_v2: 'REAÇÃO INCONCLUSIVA',
-      sem_surpresa: semSurpresa,
-      cobertura,
-      fatores_concorrentes: concorrentes,
+      veredito_ativos: 'INCONCLUSIVO',
       justificativa: `Há movimento nos ativos, mas sem referência de consenso/histórico suficiente para confirmar direção macro. ${notaCobertura}${notaConcorrente}${notaSemSurpresa}`,
     };
   }
@@ -629,32 +740,28 @@ export function classificarReacaoV2(reg, opcoes = {}) {
   const taxaDiv = contrarios / comparados;
 
   if (taxaConf >= 0.65) {
-    // Se há evento simultâneo forte, mantém cautela explícita
     return {
+      ...baseOut,
       codigo: 'CONFIRMAÇÃO',
       categoria_v2: concorrentes.length ? 'REAÇÃO INCONCLUSIVA' : 'CONFIRMAÇÃO',
-      sem_surpresa: semSurpresa,
-      cobertura,
-      fatores_concorrentes: concorrentes,
+      veredito_ativos: concorrentes.length ? 'INCONCLUSIVO' : 'CONFIRMA',
       justificativa: `${compativeis} de ${comparados} ativo(s) com referência reagem no sentido compatível com a leitura macro. ${notaCobertura}${notaConcorrente}${notaSemSurpresa}`,
     };
   }
   if (taxaDiv >= 0.65) {
     return {
+      ...baseOut,
       codigo: 'DIVERGÊNCIA',
       categoria_v2: 'CONTRADIÇÃO',
-      sem_surpresa: semSurpresa,
-      cobertura,
-      fatores_concorrentes: concorrentes,
+      veredito_ativos: 'CONTRADIZ',
       justificativa: `${contrarios} de ${comparados} ativo(s) com referência reagem em sentido contrário à interpretação macro. ${notaCobertura}${notaConcorrente}${notaSemSurpresa}`,
     };
   }
   return {
+    ...baseOut,
     codigo: 'CONFLITO MACRO',
     categoria_v2: 'REAÇÃO MISTA',
-    sem_surpresa: semSurpresa,
-    cobertura,
-    fatores_concorrentes: concorrentes,
+    veredito_ativos: 'INCONCLUSIVO',
     justificativa: `Sinais mistos entre os ativos (${compativeis} compatível(is) vs. ${contrarios} contrário(s)); existem forças opostas no pregão. ${notaCobertura}${notaConcorrente}${notaSemSurpresa}`,
   };
 }
@@ -667,10 +774,17 @@ export function calcularConfiancaAnalise(reg, validacao, classificacao) {
   const limitacoes = [];
   let pontos = 100;
 
+  const rotuloNivelDim = (sc) => (sc >= 80 ? 'Alta' : sc >= 55 ? 'Moderada' : sc >= 30 ? 'Baixa' : 'Insuficiente');
+
   if (!validacao?.ok) {
     return {
       nivel: 'Dados insuficientes',
       score: 0,
+      dimensoes: {
+        dados: { nivel: 'Insuficiente', score: 0, motivo: 'Valor realizado ausente ou inválido.' },
+        interpretacao_economica: { nivel: 'Insuficiente', score: 0, motivo: 'Sem dado publicado para interpretação.' },
+        reacao_mercado: { nivel: 'Sem cotações disponíveis', score: 0, disponivel: false, motivo: 'Sem base de divulgação.' },
+      },
       limitacoes: ['Valor realizado ausente ou inválido.'],
       aviso_nao_certeza: 'Confiança mede a qualidade dos dados disponíveis, nunca certeza sobre o futuro do mercado.',
     };
@@ -707,9 +821,66 @@ export function calcularConfiancaAnalise(reg, validacao, classificacao) {
   else if (pontos < 60) nivel = 'Baixa confiança';
   else if (pontos < 82 || incompleto) nivel = 'Confiança moderada';
 
+  // v1417 (Seção 10): Separação em 3 dimensões independentes
+  // 1) Confiança nos dados (fonte, divergência, preliminar, revisão) — NÃO depende de cotações ou consenso
+  let scDados = 100;
+  const motDados = [];
+  if (nivelFonte >= 5) { scDados -= 30; motDados.push('fonte secundária'); }
+  else if (nivelFonte === 4) { scDados -= 8; }
+  if (validacao.divergenciaFontes) { scDados -= 25; motDados.push('divergência entre fontes'); }
+  if (validacao.preliminar) { scDados -= 10; motDados.push('leitura preliminar'); }
+  if (validacao.revisado) { scDados -= 6; motDados.push('anterior revisado'); }
+  scDados = Math.max(0, Math.min(100, scDados));
+
+  // 2) Confiança na interpretação econômica — NÃO é reduzida por ausência de cotações; sem consenso reduz apenas o aspecto de surpresa
+  let scInterp = 95;
+  const motInterp = [];
+  if (validacao.semConsenso) { scInterp -= 14; motInterp.push('sem consenso (impacta apenas surpresa)'); }
+  if (validacao.historicoInsuficiente || (reg?.est?.n ?? 0) < 6) { scInterp -= 14; motInterp.push('histórico limitado'); }
+  if (validacao.revisado) { scInterp -= 8; motInterp.push('revisão altera base de comparação'); }
+  if (validacao.divergenciaFontes) { scInterp -= 15; motInterp.push('divergência entre fontes'); }
+  scInterp = Math.max(0, Math.min(100, scInterp));
+
+  // 3) Confiança na reação do mercado — depende de cotações, consistência e eventos simultâneos
+  const temConcorrentes = lista(classificacao?.fatores_concorrentes).length > 0;
+  let reacaoDim;
+  if (validos < 2) {
+    reacaoDim = {
+      nivel: validos === 0 ? 'Sem cotações disponíveis' : 'Insuficiente',
+      score: 0,
+      disponivel: false,
+      motivo: validos === 0 ? 'Sem cotações pós-divulgação disponíveis.' : 'Apenas 1 ativo válido (insuficiente para avaliação robusta).',
+    };
+  } else {
+    let scReac = 92;
+    const motReac = [];
+    if (validos < 4) { scReac -= 12; motReac.push(`cobertura parcial (${validos} ativos)`); }
+    if (lista(validacao.cotacoesIncompativeis).length) { scReac -= 18; motReac.push('cotações com horário incompatível descartadas'); }
+    if (temConcorrentes) {
+      scReac -= classificacao?.relevancia_simultanea === 'alta' ? 28 : 18;
+      motReac.push('eventos simultâneos contaminam atribuição causal');
+    }
+    if ((classificacao?.cobertura?.compativeis || 0) > 0 && (classificacao?.cobertura?.contrarios || 0) > 0) {
+      scReac -= 18;
+      motReac.push('ativos em direções opostas');
+    }
+    scReac = Math.max(0, Math.min(100, scReac));
+    reacaoDim = {
+      nivel: rotuloNivelDim(scReac),
+      score: scReac,
+      disponivel: true,
+      motivo: motReac.length ? motReac.join('; ') : 'Cotações pós-divulgação consistentes e sem interferência simultânea.',
+    };
+  }
+
   return {
     nivel,
     score: pontos,
+    dimensoes: {
+      dados: { nivel: rotuloNivelDim(scDados), score: scDados, motivo: motDados.length ? motDados.join('; ') : 'Dado publicado por fonte reconhecida sem divergências.' },
+      interpretacao_economica: { nivel: rotuloNivelDim(scInterp), score: scInterp, motivo: motInterp.length ? motInterp.join('; ') : 'Base consistente para leitura macroeconômica.' },
+      reacao_mercado: reacaoDim,
+    },
     criterios: {
       fonte_nivel: nivelFonte,
       consenso_disponivel: !validacao.semConsenso,
@@ -728,20 +899,61 @@ export function calcularConfiancaAnalise(reg, validacao, classificacao) {
  * ============================================================================ */
 
 export function gerarContrapontoMungerPadrao(reg, mudanca, validacao, classificacao) {
-  const leMunger = reg?.leitura?.munger && typeof reg.leitura.munger === 'object' ? reg.leitura.munger : null;
-  if (leMunger && leMunger.premissa_mais_fragil) return leMunger;
-
   const concorrentes = lista(classificacao?.fatores_concorrentes);
-  let premissa = 'Assumir que um único dado isolado define a trajetória dos juros ou dos ativos sem confirmação na curva e na próxima divulgação.';
+  const riscosConcretos = [];
+
+  if (validacao?.semConsenso) {
+    riscosConcretos.push('Ausência de consenso publicado impede medir o grau de surpresa já precificado pelo mercado; a leitura apoia-se apenas na variação contra o período anterior.');
+  }
+  if (mudanca?.revisao?.houve) {
+    riscosConcretos.push(`A revisão do dado anterior (${mudanca.revisao.resumo.replace(/\.$/, '')}) altera a base de comparação e pode mascarar ou exagerar a tendência real do indicador.`);
+  }
+  if (mudanca?.tipo_metrica === 'nivel_indice') {
+    riscosConcretos.push('O indicador é um nível de índice absoluto, não taxa percentual: uma oscilação pontual no nível não comprova tendência consistente de desinflação ou aceleração.');
+  }
+  if (concorrentes.length) {
+    riscosConcretos.push(`Divulgação simultânea com ${concorrentes.map((c) => c.t || c.orig || c).join(', ')} contamina a reação intradiária e impede atribuir o movimento de preços exclusivamente a este dado.`);
+  }
+  if ((classificacao?.cobertura?.validos ?? 0) >= 2 && (classificacao?.cobertura?.contrarios ?? 0) > 0) {
+    riscosConcretos.push('Ativos de referência reagiram em direções opostas, sugerindo fatores exógenos (fluxo técnico, posicionamento prévio ou narrativa concorrente) sobrepondo-se ao dado.');
+  }
+  if (mudanca?.alerta_sem_surpresa_com_mudanca) {
+    riscosConcretos.push('O dado veio em linha com o consenso, mas houve mudança econômica efetiva; o risco é tratar ausência de surpresa estatística como neutralidade macroeconômica.');
+  }
+  if (validacao?.historicoInsuficiente) {
+    riscosConcretos.push('Amostra histórica reduzida impede calibrar se a magnitude atual está dentro ou fora do padrão histórico do indicador.');
+  }
+  if (riscosConcretos.length < 2) {
+    const nat = mudanca?.natureza || detectarNaturezaIndicador(reg);
+    if (nat === 'inflacao') {
+      riscosConcretos.push('Uma desaceleração ou aceleração pontual pode refletir itens voláteis (energia/alimentos) e não persistência nos núcleos de serviços.');
+    } else if (nat === 'emprego') {
+      riscosConcretos.push('Leituras de emprego sofrem revisões frequentes nos meses seguintes e podem divergir entre pesquisa de estabelecimentos e de domicílios.');
+    } else if (nat === 'juros_decisao' || nat === 'juros_operacional') {
+      riscosConcretos.push('O comunicado e o balanço de riscos do banco central podem pesar mais na curva futura do que a decisão pontual da taxa.');
+    } else {
+      riscosConcretos.push('Um dado isolado pode representar ruído sazonal ou ajuste pontual, exigindo confirmação nas próximas divulgações.');
+    }
+  }
+
+  const leMunger = reg?.leitura?.munger && typeof reg.leitura.munger === 'object' ? reg.leitura.munger : null;
+  if (leMunger && leMunger.premissa_mais_fragil) {
+    return {
+      ...leMunger,
+      riscos_concretos: Array.isArray(leMunger.riscos_concretos) && leMunger.riscos_concretos.length ? leMunger.riscos_concretos : riscosConcretos.slice(0, 4),
+    };
+  }
+
+  let premissa = riscosConcretos[0] || 'Assumir que um único dado isolado define a trajetória dos juros ou dos ativos sem confirmação na curva e na próxima divulgação.';
   let erroPossivel = 'Confundir movimento imediato de preço com tendência macroeconômica duradoura.';
   let falta = [];
 
-  if (validacao.semConsenso) falta.push('consenso de mercado para dimensionar a surpresa');
-  if (validacao.historicoInsuficiente) falta.push('série histórica suficiente para calibrar a reação típica');
+  if (validacao?.semConsenso) falta.push('consenso de mercado para dimensionar a surpresa');
+  if (validacao?.historicoInsuficiente) falta.push('série histórica suficiente para calibrar a reação típica');
   if ((classificacao?.cobertura?.validos ?? 0) < 2) falta.push('cotações pós-divulgação de múltiplos ativos relevantes');
-  if (mudanca.revisao.houve) {
+  if (mudanca?.revisao?.houve) {
     premissa = 'Ler apenas a manchete do dado atual ignorando que o período anterior foi revisado, alterando a trajetória subjacente.';
-  } else if (mudanca.alerta_sem_surpresa_com_mudanca) {
+  } else if (mudanca?.alerta_sem_surpresa_com_mudanca) {
     premissa = 'Tratar "em linha com o consenso" como evento neutro, ignorando que houve mudança efetiva nas condições monetárias/econômicas.';
   } else if (concorrentes.length) {
     premissa = `Atribuir o movimento dos ativos exclusivamente a ${reg?.t || reg?.orig} quando houve evento(s) simultâneo(s): ${concorrentes.map((c) => c.t || c.orig || c).join(', ')}.`;
@@ -759,6 +971,7 @@ export function gerarContrapontoMungerPadrao(reg, mudanca, validacao, classifica
     risco_causalidade: concorrentes.length
       ? 'Alto risco de atribuição causal indevida devido a fatores concorrentes na mesma janela.'
       : 'Correlação intradiária após um indicador não prova causalidade isolada.',
+    riscos_concretos: riscosConcretos.slice(0, 4),
     resumo: reg?.leitura?.risco || premissa,
   };
 }
@@ -780,7 +993,9 @@ export function montarEstrutura10Blocos(reg, { mudanca, validacao, classificacao
   const cenarios = est10.cenarios || 'Cenário base: manutenção da leitura condicional se os ativos sustentarem a direção no fechamento. Cenário alternativo: reversão dos juros/câmbio indicando precificação prévia ou força concorrente.';
   const confirmacao = est10.confirmacao || le.confirma || 'Sustentação da reação nos ativos de referência do país após a absorção inicial do dado.';
   const invalidacao = est10.invalidacao || le.invalida || 'Reversão completa dos ativos de referência no mesmo pregão ou revisão relevante na leitura seguinte.';
-  const conclusao = est10.conclusao || le.conclusao || `${classificacao.categoria_v2} (${confianca.nivel}). ${mudanca.alerta_sem_surpresa_com_mudanca ? 'Sem surpresa no consenso, porém com mudança econômica efetiva.' : classificacao.justificativa}`;
+  const conclusao = est10.conclusao || le.conclusao || (classificacao.exibir_reacao
+    ? `${classificacao.categoria_v2} (${confianca.nivel}). ${mudanca.alerta_sem_surpresa_com_mudanca ? 'Sem surpresa no consenso, porém com mudança econômica efetiva.' : classificacao.justificativa}`
+    : `${mudanca.mudanca_efetiva.resumo} Confiança na interpretação: ${confianca?.dimensoes?.interpretacao_economica?.nivel || confianca.nivel}.`);
   const acompanhamento = est10.acompanhamento || `Acompanhar próximos dados de inflação/atividade de ${reg.p || 'origem'}, comunicação do banco central e fechamento de ${selecionarAtivosContextuais(reg).slice(0, 4).join(', ').toUpperCase()}.`;
 
   return {
@@ -796,6 +1011,83 @@ export function montarEstrutura10Blocos(reg, { mudanca, validacao, classificacao
     acompanhamento,
     eventos_relacionados: relacao?.resumo_relacao || '',
     munger,
+  };
+}
+
+/**
+ * v1417 (Seção 5): Estrutura macroeconômica obrigatória do Schwartz em 4 blocos:
+ * FATO | INTERPRETAÇÃO | REAÇÃO DO MERCADO (apenas com cotações suficientes) | CONCLUSÃO
+ */
+export function montarEstrutura4Blocos(reg, { mudanca, validacao, classificacao, confianca, relacao }) {
+  const v = (x) => fmtValorMotor(x, reg.un, reg.escala);
+  const le = reg?.leitura || {};
+  const e4 = le.estrutura_4 && typeof le.estrutura_4 === 'object' ? le.estrutura_4 : {};
+  const dv = mudanca?.direcao_visual || classificarDirecaoVisual(reg, mudanca);
+
+  // 1) FATO
+  const partesFato = [
+    `${reg.t || reg.orig} foi divulgado em ${v(reg.atual)}${reg.per ? ` (${reg.per})` : ''}.`,
+    mudanca?.surpresa?.disponivel
+      ? `Consenso: ${v(reg.proj)} (${dv.simbolo} ${dv.rotulo_curto}; diferença de ${mudanca.surpresa.formatado}).`
+      : 'Consenso: não disponível (sem base para cálculo de surpresa estatística).',
+    reg.ant != null
+      ? `Anterior: ${v(reg.ant)}${mudanca?.revisao?.houve ? ` (revisado de ${v(mudanca.revisao.anterior_original)})` : ''}.`
+      : '',
+    mudanca?.mudanca_efetiva?.disponivel
+      ? `Mudança efetiva frente ao anterior: ${mudanca.mudanca_efetiva.formatado}${mudanca.variacao_pct_sobre_anterior != null ? ` (${sinal(mudanca.variacao_pct_sobre_anterior, 2)}%)` : ''}.`
+      : '',
+  ].filter(Boolean);
+  const fato = e4.fato || partesFato.join(' ');
+
+  // 2) INTERPRETAÇÃO
+  const partesInterp = [
+    le.interpretacao || mudanca?.implicacao_monetaria || '',
+    mudanca?.nota_metrica || '',
+    mudanca?.revisao?.houve ? mudanca.revisao.resumo : '',
+    relacao?.consolidado && relacao.resumo_relacao ? relacao.resumo_relacao : '',
+  ].filter(Boolean);
+  const interpretacao = e4.interpretacao || partesInterp.join(' ');
+
+  // 3) REAÇÃO DO MERCADO (APENAS quando exibir_reacao === true, ou seja, validos >= 2)
+  let reacaoMercado = '';
+  if (classificacao?.exibir_reacao) {
+    if (e4.reacao_mercado) {
+      reacaoMercado = e4.reacao_mercado;
+    } else {
+      const ativosTxt = lista(reg.reacao).map((x) => `${x.n} ${x.pb ? sinal(x.v, 1) + ' pb' : sinal(x.v) + '%'}`).join('; ');
+      const compTxt = classificacao.ativos_compativeis?.length
+        ? `Compatíveis: ${classificacao.ativos_compativeis.map((a) => a.n).join(', ')}.`
+        : '';
+      const contTxt = classificacao.ativos_contrarios?.length
+        ? `Contrários: ${classificacao.ativos_contrarios.map((a) => a.n).join(', ')}.`
+        : '';
+      const concTxt = classificacao.fatores_concorrentes?.length
+        ? `Eventos simultâneos (${classificacao.fatores_concorrentes.map((c) => c.t || c.orig || c).join(', ')}) reduzem a confiança de atribuição causal exclusiva.`
+        : 'Movimentos observados após a divulgação não comprovam causalidade isolada.';
+      reacaoMercado = [`Ativos observados: ${ativosTxt}.`, `Leitura dos ativos: ${classificacao.veredito_ativos}.`, compTxt, contTxt, concTxt].filter(Boolean).join(' ');
+    }
+  }
+
+  // 4) CONCLUSÃO
+  let conclusao = e4.conclusao || le.conclusao || '';
+  if (!conclusao) {
+    const oQueMudou = mudanca?.mudanca_efetiva?.houve_mudanca
+      ? `Mudança efetiva de ${mudanca.mudanca_efetiva.formatado} frente ao período anterior`
+      : 'Estabilidade na margem frente ao período anterior';
+    const vies = mudanca?.surpresa?.disponivel
+      ? `resultado ${dv.rotulo_curto.toLowerCase()} do consenso`
+      : 'sem consenso para surpresa, leitura ancorada na trajetória frente ao anterior';
+    const confirmar = classificacao?.exibir_reacao
+      ? `Veredito de mercado: ${classificacao.veredito_ativos} (confiança na interpretação: ${confianca?.dimensoes?.interpretacao_economica?.nivel || confianca?.nivel || 'Moderada'}).`
+      : `Ainda requer confirmação na persistência das próximas divulgações (confiança na interpretação: ${confianca?.dimensoes?.interpretacao_economica?.nivel || confianca?.nivel || 'Moderada'}).`;
+    conclusao = `${oQueMudou}; ${vies}. ${confirmar}`;
+  }
+
+  return {
+    fato,
+    interpretacao,
+    reacao_mercado: reacaoMercado,
+    conclusao,
   };
 }
 

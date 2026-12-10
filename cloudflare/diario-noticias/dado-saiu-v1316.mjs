@@ -30,6 +30,9 @@ import {
   classificarFonte,
   avaliarFontesEDivergencias,
   detectarNaturezaIndicador,
+  classificarTipoMetrica,
+  classificarDirecaoVisual,
+  montarEstrutura4Blocos,
 } from './schwartz-motor-v1411.mjs';
 
 export {
@@ -46,6 +49,9 @@ export {
   classificarFonte,
   avaliarFontesEDivergencias,
   detectarNaturezaIndicador,
+  classificarTipoMetrica,
+  classificarDirecaoVisual,
+  montarEstrutura4Blocos,
 };
 
 const KV_LISTA = 'diario:dados-saiu:v1';
@@ -347,6 +353,7 @@ export function montarAnaliseSchwartz20(reg, statusTelegram = 'pendente') {
   const confianca = calcularConfiancaAnalise(reg, validacao, classificacao);
   const munger = gerarContrapontoMungerPadrao(reg, mudanca, validacao, classificacao);
   const relacao = reg.relacao || { consolidado: false, associados: [], resumo_relacao: '' };
+  const estrutura_4 = montarEstrutura4Blocos(reg, { mudanca, validacao, classificacao, confianca, munger, relacao });
   const estrutura_10 = montarEstrutura10Blocos(reg, { mudanca, validacao, classificacao, confianca, munger, relacao });
   const auditoria = montarAuditoriaSchwartz20(reg, { mudanca, validacao, classificacao, confianca, munger, relacao, guardrails: reg?.leitura?.guardrails || [] });
   const casasSurp = reg.un === '%' ? 2 : (Math.abs(Math.round((e.surpresa || 0) * 100) % 10) > 0 ? 2 : (RE_MOEDA.test(String(reg.un || '')) || /^(?:B|M|T)$/i.test(String(reg.escala || '')) ? 1 : (Number.isInteger(e.surpresa) || Math.abs(e.surpresa || 0) >= 100 ? 0 : 2)));
@@ -391,10 +398,12 @@ export function montarAnaliseSchwartz20(reg, statusTelegram = 'pendente') {
     confirma: le.confirma || '',
     invalida: le.invalida || '',
     risco: le.risco || '',
+    direcao_visual: mudanca.direcao_visual,
     mudanca_economica: mudanca,
     confianca,
     munger,
     eventos_relacionados: relacao,
+    estrutura_4,
     estrutura_10,
     auditoria,
     temporal: validacao.temporal,
@@ -404,58 +413,110 @@ export function montarAnaliseSchwartz20(reg, statusTelegram = 'pendente') {
   };
 }
 
-/** Mensagem do Telegram (HTML). */
+/** Mensagem do Telegram (HTML) — v1417: identidade visual com setas, sem bolinhas coloridas,
+ * omissão completa de reação sem cotações suficientes, Schwartz em 4 blocos e Munger específico. */
 export function montarAlerta(reg, agora = Date.now()) {
   const L = [];
-  const em = Date.parse(reg.em);
-  L.push(`${BANDEIRA[reg.p] || '🌐'} <b>Saiu o dado: ${esc(reg.t)}</b>${reg.per ? ' (' + esc(reg.per) + ')' : ''} · ${esc(NOME_PAIS[reg.p] || reg.p)} · ${esc(horaSp(em))}`);
   const v = (x) => fmtValor(x, reg.un, reg.escala);
-  L.push(`Esperado: <code>${v(reg.proj)}</code> · Veio: <code>${v(reg.atual)}</code> · Anterior: <code>${v(reg.ant)}</code>`);
   const e = reg.est || {};
+  const s20 = reg.schwartz20 || montarAnaliseSchwartz20(reg);
+  const mud = s20.mudanca_economica;
+  const dv = s20.direcao_visual || mud?.direcao_visual || classificarDirecaoVisual(reg, mud);
+  const cls = s20.classificacao;
+  const exibirReacao = Boolean(cls?.exibir_reacao);
+
+  // Cabeçalho limpo: bandeira + nome + período
+  const perTxt = reg.per ? ` · ${esc(reg.per)}` : '';
+  L.push(`${BANDEIRA[reg.p] || '🌐'} <b>${esc(reg.t)}</b>${perTxt}`);
+  L.push('');
+
+  // Números em linhas separadas (Atual / Previsão / Anterior + revisão quando relevante)
+  L.push(`Atual: <code>${esc(v(reg.atual))}</code>`);
+  L.push(`Previsão: <code>${reg.proj != null ? esc(v(reg.proj)) : 'Não disponível'}</code>`);
+  const revTxt = mud?.revisao?.houve ? ` <i>(revisado de ${esc(v(mud.revisao.anterior_original))})</i>` : '';
+  L.push(`Anterior: <code>${esc(v(reg.ant))}</code>${revTxt}`);
+  L.push('');
+
+  // Classificação principal com setas/símbolos (zero bolinhas coloridas)
+  L.push(`<b>${esc(dv.simbolo)} ${esc(dv.rotulo)}</b>`);
+
   if (e.surpresa != null) {
     const rDesv = rotuloDesvio(e.surpresa, e.z, true);
     const tam = rDesv ? ` (${rDesv})` : '';
-    const desde = e.maiorDesde === 'nunca' ? `; a maior nesse sentido em ${e.n} divulgações desde ${mesAno(Date.parse(e.desde))}` : e.maiorDesde ? `; maior nesse sentido desde ${mesAno(Date.parse(e.maiorDesde))}` : '';
+    const desde = e.maiorDesde === 'nunca'
+      ? `; maior nesse sentido em ${e.n} divulgações desde ${mesAno(Date.parse(e.desde))}`
+      : e.maiorDesde ? `; maior nesse sentido desde ${mesAno(Date.parse(e.maiorDesde))}` : '';
     const casasSurp = reg.un === '%' ? 2 : (Math.abs(Math.round(e.surpresa * 100) % 10) > 0 ? 2 : (RE_MOEDA.test(String(reg.un || '')) || /^(?:B|M|T)$/i.test(String(reg.escala || '')) ? 1 : (Number.isInteger(e.surpresa) || Math.abs(e.surpresa) >= 100 ? 0 : 2)));
     L.push(`Surpresa: <code>${sinal(e.surpresa, casasSurp)}${reg.un === '%' ? ' p.p.' : reg.escala ? reg.escala : ''}</code>${tam}${desde}`);
-    if (e.z == null) L.push(`<i>Sem amostra suficiente para medir o tamanho da surpresa (${e.n} divulgações com consenso).</i>`);
-  } else L.push('<i>Sem consenso publicado: comparação só com o anterior.</i>');
-  const s20 = reg.schwartz20 || montarAnaliseSchwartz20(reg);
-  if (s20.validacao?.alertas?.length) {
-    L.push(`<i>Validação: ${esc(s20.validacao.alertas.join(' '))}</i>`);
+  } else {
+    L.push('<i>Sem consenso publicado. Comparação realizada somente com o período anterior.</i>');
   }
-  if (lista(reg.reacao).length) {
-    L.push('', '<b>Reação agora</b> (antes × depois da divulgação)');
-    L.push(reg.reacao.map((x) => `${esc(x.n)} <code>${x.pb ? sinal(x.v, 1) + ' pb' : sinal(x.v) + '%'}</code>`).join(' · ') + ` <i>(cotações até ${esc(reg.reacao[0].hora)})</i>`);
+
+  // Diferenciação de nível de índice absoluto vs taxa percentual
+  if (mud?.tipo_metrica === 'nivel_indice' && mud.variacao_pct_sobre_anterior != null) {
+    L.push(`<i>Nível de índice (${dv.variacao_anterior?.simbolo || '→'} ${sinal(mud.variacao_pct_sobre_anterior, 2)}% frente ao anterior).</i>`);
   }
-  if (s20.mudanca_economica?.mudanca_efetiva?.disponivel) {
-    L.push(`<b>Mudança econômica:</b> ${esc(s20.mudanca_economica.mudanca_efetiva.resumo)}`);
-  }
+
   if (s20.eventos_relacionados?.consolidado && s20.eventos_relacionados.resumo_relacao) {
     L.push(`<b>Eventos relacionados:</b> ${esc(s20.eventos_relacionados.resumo_relacao)}`);
   }
-  if (s20.classificacao?.codigo) {
-    const tagSemSurp = s20.classificacao.sem_surpresa ? ' · <code>SEM SURPRESA</code>' : '';
-    L.push(`<b>Classificação da reação:</b> <code>${esc(s20.classificacao.codigo)}</code>${tagSemSurp} — ${esc(s20.classificacao.justificativa)}`);
+
+  // Reação do mercado: EXIBIR SOMENTE quando houver cotações pós-divulgação suficientes (validos >= 2)
+  if (exibirReacao) {
+    const reacaoValida = lista(reg.reacao).filter((x) => x && Number.isFinite(Number(x.v)));
+    L.push('', '<b>Reação do mercado</b> (antes × depois)');
+    L.push(reacaoValida.map((x) => `${esc(x.n)} <code>${x.pb ? sinal(x.v, 1) + ' pb' : sinal(x.v) + '%'}</code>`).join(' · ') + (reacaoValida[0]?.hora ? ` <i>(até ${esc(reacaoValida[0].hora)})</i>` : ''));
+    const compNomes = (cls.ativos_compativeis || []).map((a) => a.n).join(', ');
+    const contNomes = (cls.ativos_contrarios || []).map((a) => a.n).join(', ');
+    const cob = cls.cobertura;
+    const confReac = s20.confianca?.dimensoes?.reacao_mercado;
+    const rotReacao = cls.codigo === 'REAÇÃO INCOMPLETA' ? (cls.categoria_v2 && cls.categoria_v2 !== 'REAÇÃO INCOMPLETA' ? cls.categoria_v2 : 'INCONCLUSIVO') : cls.codigo;
+    L.push(`<b>Classificação da reação:</b> <code>${esc(rotReacao)}</code> · <b>Leitura dos ativos:</b> <code>${esc(cls.veredito_ativos)}</code>`);
+    if (compNomes) L.push(`• Compatíveis: ${esc(compNomes)}`);
+    if (contNomes) L.push(`• Contrários: ${esc(contNomes)}`);
+    L.push(`<i>Cobertura: ${cob.validos}/${cob.consultados} ativos válidos${confReac ? ` · Confiança na reação: ${esc(confReac.nivel)} (${confReac.score}/100)` : ''}.</i>`);
   }
-  if (s20.confianca?.nivel) {
-    L.push(`<b>Confiança da análise:</b> <code>${esc(s20.confianca.nivel)}</code> (${s20.confianca.score}/100)`);
+
+  // Confiança separada em dimensões (sem penalizar interpretação pela falta de cotações)
+  const dims = s20.confianca?.dimensoes;
+  if (dims) {
+    const pConf = [
+      `Dados: <code>${esc(dims.dados.nivel)}</code>`,
+      `Interpretação: <code>${esc(dims.interpretacao_economica.nivel)}</code>`,
+    ];
+    if (exibirReacao && dims.reacao_mercado?.disponivel) {
+      pConf.push(`Reação: <code>${esc(dims.reacao_mercado.nivel)}</code>`);
+    }
+    L.push(`<b>Confiança:</b> ${pConf.join(' · ')}`);
   }
+
+  // Histórico condicional (quando válido)
   if (reg.hist?.ativos?.length) {
-    L.push('', `<b>Histórico</b>: nas ${reg.hist.n} vezes em que veio ${e.surpresa > 0 ? 'acima' : 'abaixo'} do esperado (desde ${esc(mesAno(Date.parse(e.desde)))}), no dia:`);
-    for (const a of reg.hist.ativos.slice(0, 5)) L.push(`• ${esc(a.n)}: subiu em ${a.sobe} de ${a.amostra} · mediana <code>${a.pb ? sinal(a.mediana, 1) + ' pb' : sinal(a.mediana) + '%'}</code>`);
+    L.push('', `<b>Histórico</b> (${reg.hist.n} divulgações no mesmo sentido desde ${esc(mesAno(Date.parse(e.desde)))})`);
+    for (const a of reg.hist.ativos.slice(0, 5)) {
+      L.push(`• ${esc(a.n)}: subiu em ${a.sobe} de ${a.amostra} · mediana <code>${a.pb ? sinal(a.mediana, 1) + ' pb' : sinal(a.mediana) + '%'}</code>`);
+    }
     L.push(reg.hist.n < 10 ? '<i>Amostra pequena: frequência passada, não garantia.</i>' : '<i>Frequência passada, não garantia.</i>');
   }
+
+  // Análise Macroeconômica do Schwartz em 4 blocos obrigatórios + Munger específico
   const le = reg.leitura;
+  const e4 = s20.estrutura_4;
   if (le?.texto) {
-    L.push('', `🧠 <b>Leitura do Schwartz</b> <i>(gerada por IA a partir dos números acima)</i>`, esc(le.texto));
-    if (le.interpretacao && le.interpretacao !== le.texto) L.push(`<b>Interpretação:</b> ${esc(le.interpretacao)}`);
-    if (le.conclusao) L.push(`<b>Conclusão:</b> ${esc(le.conclusao)}`);
-    if (le.confirma) L.push(`✅ <b>Confirma:</b> ${esc(le.confirma)}`);
-    if (le.invalida) L.push(`❌ <b>Invalida:</b> ${esc(le.invalida)}`);
-    if (le.risco) L.push(`⚠️ <b>Munger (o que pode dar errado):</b> ${esc(le.risco)}`);
+    L.push('', '🧠 <b>Leitura do Schwartz</b> <i>(gerada por IA a partir dos números acima)</i>');
+    if (e4?.fato) L.push(`<b>FATO</b>\n${esc(e4.fato)}`);
+    L.push(`<b>INTERPRETAÇÃO</b>\n${esc(e4?.interpretacao || le.interpretacao || le.texto)}`);
+    if (exibirReacao && e4?.reacao_mercado) {
+      L.push(`<b>REAÇÃO DO MERCADO</b>\n${esc(e4.reacao_mercado)}`);
+    }
+    L.push(`<b>CONCLUSÃO</b>\n${esc(e4?.conclusao || le.conclusao || le.texto)}`);
+    const riscos = lista(s20.munger?.riscos_concretos);
+    if (le.risco || riscos.length) {
+      L.push(`<b>Munger — O que pode dar errado</b>\n${esc(le.risco || riscos[0])}`);
+    }
   }
-  L.push('', `<i>Calendário: TradingView. Reação: cotações do TradingView; histórico diário: Yahoo. Montado pelo código às ${esc(horaSp(agora))}. Informativo, sem recomendação.</i>`);
+
+  L.push('', `<i>Calendário: TradingView. Reação: TradingView; histórico: Yahoo. ${esc(horaSp(agora))} (BRT). Informativo, sem recomendação.</i>`);
   return L.join('\n');
 }
 
