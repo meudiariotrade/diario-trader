@@ -104,33 +104,15 @@ function enrich(raw,X,CVM){const CR=X?.crescimento||{};
   const lpa=preco&&pl>0?preco/pl:null,vpa=preco&&pvp>0?preco/pvp:null,dpa=preco&&dy>0?preco*dy/100:null;
   const prof=SI?.sectorProfile?SI.sectorProfile(rRec):null;
   const isBanco=ehBancoPerfilV1425(prof,String(r.setor||r.sector||'')+' '+String(recCvm?.setorCvm||'')+' '+String(r.empresa||r.company_name||''));
-  /* v1185: Valuation dinâmico ancorado na Selic/Juro Real + Justified P/B para bancos. */
-  const vd=SI?.dynamicValuationBR?SI.dynamicValuationBR(rRec,macro):null;
-  const graham=vd?vd.graham:(lpa>0&&vpa>0?Math.sqrt(22.5*lpa*vpa):null);
-  const bazin=vd?vd.bazinDin:(dpa?dpa/.08:null);
-  const gordon=vd?vd.gordonDin:(dpa?dpa*1.04/(.14-.04):null);
-  const semDivVal=prof&&(prof.id==='varejo_consumo_ciclico'||prof.id==='construcao_aereas_educacao'||prof.id==='tech_software');
-  const met=semDivVal?[graham].filter(x=>x!=null):prof?.id==='commodities_ciclicas'?[graham,bazin].filter(x=>x!=null):[graham,bazin,gordon].filter(x=>x!=null);
-  let justo=vd?vd.justo:(met.length?met.reduce((a,b)=>a+b,0)/met.length:null);
-  let precoJustoPB=vd?.precoJustoPB??null;
-  let justifiedPB=vd?.justifiedPB??null;
-  if(isBanco&&justo==null&&vpa>0&&roeVal!=null&&roeVal>4.5){
-   const ke=vd?.keNominalPct||14.5,gB=4.5;
-   const pbvJ=(roeVal-gB)/(ke-gB);
-   if(pbvJ>0&&pbvJ<8){justifiedPB=+pbvJ.toFixed(2);precoJustoPB=+(pbvJ*vpa).toFixed(2);justo=precoJustoPB;}
-  }
-  /* v1232: Valuation setorial de meio de ciclo (EV/EBITDA 5,0x) para Commodities/Cíclicas — evita distorção de pico de ciclo */
+  /* v1429: preço justo da fonte única (DiarioScreenersInteligencia.precoJustoAcao), o mesmo dos PDFs e das Análises. */
+  const pj=SI?.precoJustoAcao?SI.precoJustoAcao(rRec,macro,{isBanco}):null;
+  const vd=pj?{keNominalPct:pj.keNominalPct,yieldBazinPct:pj.yieldBazinPct,metodoLabel:pj.metodo,justo:pj.justo}:null;
+  const graham=pj?pj.graham:(lpa>0&&vpa>0?Math.sqrt(22.5*lpa*vpa):null);
+  const bazin=pj?pj.bazin:null,gordon=pj?pj.gordon:null;
+  const justo=pj?pj.justo:graham;
+  const precoJustoPB=pj?.precoJustoPB??null,justifiedPB=pj?.justifiedPB??null;
+  const proprio=pj?.proprio??null;
   const evEb=N(r.ev_ebitda),dlEb=N(r.div_liq_ebitda??r.divida_liquida_ebitda);
-  if(prof?.id==='commodities_ciclicas'&&cap>0&&preco>0&&evEb>0){
-   const ac=cap/preco;
-   const dlEst=(dlEb!=null&&evEb!==dlEb)?(cap*dlEb)/(evEb-dlEb):0;
-   const dlOk=Number.isFinite(dlEst)&&Math.abs(dlEst)<cap*3?dlEst:0;
-   const ebEst=(cap+dlOk)/evEb;
-   const eqCyc=ebEst*5.0-dlOk;
-   const cycJusto=eqCyc>0&&ac>0?eqCyc/ac:null;
-   if(cycJusto>0)justo=justo>0?(justo*0.35+cycJusto*0.65):cycJusto;
-  }
-  let proprio=null;try{proprio=SI?.valuationBR?.(r,{yieldAceitavel:.07})?.methods?.proprio??null}catch{}
   return {raw:r,ticker:tkU,empresa:r.empresa||r.company_name||recCvm?.nomeCvm||'',setor:r.setor||r.sector||recCvm?.setorCvm||'Outros',segmento:r.segmento||'',
    setorPerfil:prof,isBanco,recuperadoCvm:!!recCvm?.recuperado,cvmAno:recCvm?.ano||null,
    preco,pl,pvp,dy,cap,liquidez:liq,lpa,vpa,dpa,graham,bazin,gordon,justo,proprio,
@@ -353,9 +335,9 @@ const GLOS={
  crowded:['Crowded (negociação)','Mostra se a ação é muito ou pouco negociada para o tamanho dela.','Volume financeiro diário ÷ valor de mercado, comparado com a mediana da bolsa. 100% = normal.','Acima de 150%: ação "lotada", muita gente operando (mais volátil). Abaixo de 80%: fora do radar do mercado — pode haver oportunidade ou falta de interesse.'],
  preco:['Preço','Última cotação da ação.','Do snapshot do Screener ou, com a ponte ligada, ao vivo pelo Profit (aparece a variação do dia ao lado).','É a base de comparação com o preço justo.'],
  graham:['Preço justo de Graham','Quanto a ação valeria pelo método de Benjamin Graham, que junta lucro e patrimônio.','√(22,5 × LPA × VPA). LPA = lucro por ação; VPA = patrimônio por ação.','O % ao lado é a distância do preço atual: +30% = a ação está 30% abaixo do valor de Graham (desconto). Funciona mal em empresas de tecnologia e com prejuízo.'],
- bazin:['Preço justo de Bazin','Preço máximo para receber pelo menos 6% ao ano em dividendos (método de Décio Bazin).','Dividendos pagos por ação em 12 meses ÷ 6%.','Se o preço atual está abaixo, você compra com yield acima de 6%. Só faz sentido para empresas que pagam dividendos de forma estável.'],
- gordon:['Preço justo de Gordon','Valor da ação pelo fluxo de dividendos futuros que crescem com o tempo.','DPA × (1 + g) ÷ (k − g), com retorno exigido k = 10% e crescimento g = 4% ao ano.','Bom para pagadoras estáveis (energia, saneamento, bancos). Pequenas mudanças em k e g mudam muito o resultado — ajuste na página do ativo.'],
- justo:['Preço justo médio','Média dos três métodos: Graham, Bazin e Gordon.','(Graham + Bazin + Gordon) ÷ 3, usando os que existirem.','Visão rápida de desconto ou ágio. Positivo (verde) = preço atual abaixo do justo. Sempre confira se os lucros e dividendos são recorrentes.'],
+ bazin:['Preço justo de Bazin','Preço máximo para receber o yield mínimo em dividendos (método de Décio Bazin).','Dividendos pagos por ação em 12 meses ÷ yield mínimo: o maior entre 6% e o juro real + 1,5 p.p. (teto de 11%).','Se o preço atual está abaixo, você compra com yield acima do mínimo. Só faz sentido para empresas que pagam dividendos de forma estável.'],
+ gordon:['Preço justo de Gordon','Valor da ação pelo fluxo de dividendos futuros que crescem com o tempo.','DPA × (1 + g) ÷ (k − g), com retorno exigido k = Selic + 3,5 p.p. e crescimento g = 4% ao ano.','Bom para pagadoras estáveis (energia, saneamento, bancos). Pequenas mudanças em k e g mudam muito o resultado — ajuste na página do ativo.'],
+ justo:['Preço justo médio','Média dos métodos que servem ao setor: Graham, Bazin e Gordon (bancos pelo P/VP justificado; cíclicas com EV/EBITDA de ciclo). É o mesmo número dos PDFs e das Análises.','Média de Graham, Bazin e Gordon conforme o perfil do setor, usando os que existirem.','Visão rápida de desconto ou ágio. Positivo (verde) = preço atual abaixo do justo. Sempre confira se os lucros e dividendos são recorrentes.'],
  proprio:['Teto próprio (Novo Bazin)','O seu método: preço teto pelo lucro projetado.','(lucro projetado × payout ÷ nº de ações) ÷ yield desejado (7%).','Abaixo do teto = margem de segurança. Edite lucro, payout e yield na aba Dividendos da página do ativo.'],
  pl:['P/L (Preço/Lucro)','Quantos anos de lucro atual você paga pela empresa.','Preço da ação ÷ lucro por ação dos últimos 12 meses.','Menor = mais barato. P/L 5 = paga 5 anos de lucro. Negativo = empresa com prejuízo. Compare com o setor.'],
  pvp:['P/VP (Preço/Valor Patrimonial)','Quanto você paga por cada R$ 1 de patrimônio da empresa.','Preço ÷ patrimônio líquido por ação.','Abaixo de 1 = paga menos que o patrimônio (pode ser barganha ou empresa com problema). Bancos costumam ficar entre 1 e 2.'],
@@ -1655,7 +1637,9 @@ d.addEventListener('click',async ev=>{const t=ev.target.closest?.('[data-ap-q],[
    const ws=[wacc-2,wacc-1,wacc,wacc+1,wacc+2].filter(x=>x>gp+0.25),gs=[gp-1,gp-0.5,gp,gp+0.5,gp+1];
    const mat=base?ws.map(wRow=>({w:wRow,cells:gs.map(gCol=>{const v=dcfValor(fcfBaseMi,g1,wRow,gCol,dl,acoesMi);return {v,u:v&&r.preco?(v/r.preco-1)*100:null,mid:Math.abs(wRow-wacc)<0.01&&Math.abs(gCol-gp)<0.01}})})):[];
    const teseAt=teses().find(x=>x.tk===tk&&x.status==='ativa')||null;
-   const alvo=N(teseAt?.alvo)||base||r.justo;
+   // v1429: o preço de referência do PDF é o mesmo preço justo dos Rankings; o DCF fica como cenário à parte.
+   const alvo=N(teseAt?.alvo)||r.justo||base;
+   const alvoFonte=N(teseAt?.alvo)?'Alvo da tese':r.justo?'Preço justo':'DCF base';
    const upside=alvo&&r.preco?(alvo/r.preco-1)*100:null;
    const rating=teseAt?.rating||(upside==null?'NEUTRO':upside>=15?'COMPRA':upside<=-10?'CAUTELA / VENDA':'NEUTRO');
    const pares=(st.rows.porSetor[r.setor]||[]).filter(p=>p.ticker!==tk).sort((a,b)=>(b.cap||0)-(a.cap||0)).slice(0,5);
@@ -1667,7 +1651,7 @@ d.addEventListener('click',async ev=>{const t=ev.target.closest?.('[data-ap-q],[
    const qualMsg=convCaixa==null?'Validar FCO no ITR da CVM.':convCaixa>=70?'Lucro bem convertido em caixa livre (baixo risco contábil).':convCaixa>=40?'Conversão moderada — checar Capex/capital de giro.':'ALERTA: FCF muito abaixo do lucro contábil — checar não-recorrentes.';
    await w.DiarioHistoricoPDF.cobertura({
     ticker:tk,empresa:r.empresa,setor:r.setor,porte:r.porte,preco:r.preco,pl:r.pl,pvp:r.pvp,ev_ebitda:r.ev_ebitda,roe:r.roe,dy:r.dy,dl_eb:r.div_liq_ebitda,
-    rating,alvo,upside,dcf:base?{base,bear,bull,ws,gs,mat}:null,comps,ey,fcf_yield:r.fcf_yield,convCaixa,spreadRoic,qualMsg,
+    rating,alvo,alvoFonte,justo:r.justo,metodoJusto:r.valDin?.metodoLabel||null,upside,dcf:base?{base,bear,bull,ws,gs,mat}:null,comps,ey,fcf_yield:r.fcf_yield,convCaixa,spreadRoic,qualMsg,
     ins:w.DiarioInsidersCache?.porTicker?.[tk]||null,tese:teseAt
    },ticket);
   }catch(err){ticket?.close?.();console.warn('PDF Cobertura:',err)}
@@ -2068,5 +2052,9 @@ function prepararBusca949(tipo,id){
 }
 function garantirFiis(){return carregarFiis(false)}
 function temDadosBusca(){return !!(st.rows?.rows?.length)}
-w.DiarioAnalisesPlus={view,enter,abrir,briefing,carregarUS,estadoUS,avaliarAtivo,dueloAtivos,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,carregarCvmReleases,carregarConsensoBtc,aplicaProfit,rowsMap:()=>st.rows?.map||null,TABS:['rankpro','radar','teses','guia','ativo']};
+/* v1429: preço justo do ativo exatamente como nos Rankings (linha já enriquecida com a CVM), para PDFs e Análises. */
+function precoJustoAtivo(tk){const r=st.rows?.map?.get(String(tk||'').toUpperCase());if(!r)return null;
+ return {graham:r.graham,bazin:r.bazin,gordon:r.gordon,proprio:r.proprio,precoJustoPB:r.precoJustoPB,justo:r.justo,preco:r.preco,
+  margem:r.justo&&r.preco?(r.justo/r.preco-1)*100:null,metodo:r.valDin?.metodoLabel||null}}
+w.DiarioAnalisesPlus={precoJustoAtivo,view,enter,abrir,briefing,carregarUS,estadoUS,avaliarAtivo,dueloAtivos,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,carregarCvmReleases,carregarConsensoBtc,aplicaProfit,rowsMap:()=>st.rows?.map||null,TABS:['rankpro','radar','teses','guia','ativo']};
 })(window,document);
