@@ -1,15 +1,16 @@
-/* v1415 — DATA RECOVERY ENGINE & DATA HEALTH CENTER (Diário de Trader)
- * Sistema permanente de auditoria, diagnóstico, classificação setorial, persistência
- * e recuperação automática em massa de dados fundamentalistas (Brasil CVM/B3 + EUA SEC EDGAR/NYSE/Nasdaq).
+/* v1419 — DATA RECOVERY ENGINE & DATA HEALTH CENTER (Diário de Trader)
+ * Sistema permanente de auditoria, diagnóstico, classificação setorial, resolução de identidade,
+ * backfill histórico, persistência verificada e recuperação automática em massa de dados
+ * fundamentalistas (Brasil CVM DFP/ITR + FIIs + Screener B3 e EUA SEC EDGAR + Screener US).
  *  - 7 estados semânticos: OK, MISSING, STALE, ERROR, NOT_APPLICABLE, INSUFFICIENT_DATA, PENDING
- *  - 13 categorias de causa (separando base negativa/prejuízo de fórmula incorreta)
- *  - Metodologia setorial BR + EUA (Bancos, Seguradoras, REITs/FIIs, Holdings Financeiras, Empresas Gerais)
- *  - Varredura em lotes com paginação, checkpoints, retomada idempotente e persistência local dedicada
- *    (fora do snapshot D1 de 1,95 MB para nunca disparar erro muito_grande)
- *  - API de leitura síncrona para Research (analises.js, research-teses-quant.js, aurea-investigacao-v1407.js)
- *  - Trilha completa de validação e evidência por indicador (zero invenção, zero 0 como ausência)
- *  - Painel administrativo DATA HEALTH CENTER integrado em Research > Conselho
- * Zero tabelas Supabase extras · 100% compatível com Desktop, iPhone e Node tests.
+ *  - Classificação fina de causas: distingue Não publicado, Indisponível na fonte, Ainda não coletado,
+ *    Base negativa/prejuízo, Histórico incompleto, Empresa sem correspondência e Não aplicável ao setor
+ *  - Camada de identificação multi-chave (Ticker, CNPJ, Prefixo de Emissor B3, Razão Social CVM e Alias US)
+ *  - Indexação correta dos arrays oficiais cvm-dre-2026.json, cvm-demonstracoes-2026.json e cvm-emissores-2026.json
+ *  - Backfill automático de períodos históricos faltantes com validação temporal e anti-duplicação
+ *  - Validação de integridade pré e pós-gravação (nunca contabiliza como recuperado sem persistência verificada)
+ *  - Painel DATA HEALTH CENTER com drill-down clicável em todas as 8 categorias
+ * Zero tabelas Supabase extras · Fora do snapshot D1 · 100% compatível com Desktop, iPhone e Node tests.
  */
 ;(function (root, factory) {
   const api = factory(root);
@@ -18,7 +19,7 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
 
-  const VERSAO = 1415;
+  const VERSAO = 1419;
   const CHECKPOINT_KEY = 'dt-data-health-checkpoint-v1409';
   const REPORT_KEY = 'dt-data-health-report-v1409';
   const STORE_KEY = 'dt-data-health-store-v1415';
@@ -51,17 +52,30 @@
     FORMULA_INCORRETA: '8. Fórmula de cálculo incorreta',
     NAO_APLICAVEL_SETOR: '9. Indicador não aplicável ao setor',
     REALMENTE_INDISPONIVEL: '10. Dados realmente indisponíveis',
+    NAO_PUBLICADO: '10a. Informação não publicada pela empresa',
+    INDISPONIVEL_FONTE: '10b. Informação indisponível na fonte',
+    NAO_COLETADO: '10c. Informação ainda não coletada',
     DESATUALIZADO: '11. Dados desatualizados',
     DIVERGENCIA_FONTES: '12. Divergência entre fontes',
     BASE_NEGATIVA: '13. Base negativa ou prejuízo (não significativo)',
   });
 
-  // Fallback oficial CVM verificado para emissores listados presentes na base CVM cujas Units/ações não vieram no FCA simples
+  // Fallback oficial CVM verificado para emissores listados (Units/ações/classes sem linha direta no FCA simples)
   const FALLBACK_CVM_OFICIAL = Object.freeze({
     BPAC11: '30306294000145',
     BPAC3: '30306294000145',
     BPAC5: '30306294000145',
     B3SA3: '09346601000125',
+    SANB11: '90400888000142',
+    TAEE11: '07859971000130',
+    KLBN11: '89637490000145',
+    ENGI11: '00864214000106',
+    ALUP11: '08364948000138',
+    SAPR11: '76484013000145',
+    CPLE11: '76483817000120',
+    IGTI11: '60543816000193',
+    CXSE3: '34020354000110',
+    BBSE3: '17344597000194',
   });
 
   const INDICADORES_ALVO = Object.freeze([
@@ -103,6 +117,20 @@
   const fmtNum = (v, d = 1, suf = '') =>
     v == null || !Number.isFinite(Number(v)) ? '—' : `${Number(v).toFixed(d).replace('.', ',')}${suf}`;
 
+  const normCnpj = (v) => {
+    const d = String(v || '').replace(/\D/g, '');
+    return d.length === 14 ? d : null;
+  };
+
+  const normNomeEmpresa = (s) =>
+    String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .replace(/\b(S\.?A\.?|S\/A|LTDA|CIA|COMPANHIA|HOLDING|HOLDINGS|PARTICIPACOES|PARTICIPACAO|INC|CORP|CORPORATION|PLC|LTD|GROUP|CO)\b/g, ' ')
+      .replace(/[^A-Z0-9]+/g, ' ')
+      .trim();
+
   /* =========================================================================
    * 1. METODOLOGIA SETORIAL BR + EUA (NOT_APPLICABLE vs APLICÁVEL)
    * ========================================================================= */
@@ -132,7 +160,7 @@
       return 'SEGURADORA';
     }
     if (
-      /\breit\b|real estate investment trust|fundo imobili[aá]rio|\bfii\b|equity real estate|mortgage reit/i.test(s) ||
+      /\breit\b|real estate investment trust|fundo imobili[aá]rio|\bfii\b|equity real estate|mortgage reit|tijolo|papel|h[ií]brido|multicategoria/i.test(s) ||
       RE_REITS_TK.test(tk)
     ) {
       return 'REIT_FII';
@@ -174,7 +202,266 @@
   }
 
   /* =========================================================================
-   * 1B. PERSISTÊNCIA LOCAL DEDICADA (FORA DO SYNC D1) + API PARA RESEARCH
+   * 1A. CAMADA DE INDEXAÇÃO DE FONTES & RESOLUÇÃO DE IDENTIDADE MULTI-CHAVE
+   * ========================================================================= */
+
+  function indexarDocumentosCvmPorCnpj(docFonte) {
+    const map = new Map();
+    if (!docFonte || !docFonte.documentos) return map;
+    if (Array.isArray(docFonte.documentos)) {
+      for (const d of docFonte.documentos) {
+        const cn = normCnpj(d?.cnpj);
+        if (!cn) continue;
+        const prev = map.get(cn);
+        // Preserva o documento mais recente (por competencia / publicado_em) sem duplicar
+        if (!prev || String(d.competencia || '') >= String(prev.competencia || '')) {
+          map.set(cn, d);
+        }
+      }
+    } else if (typeof docFonte.documentos === 'object') {
+      for (const [k, d] of Object.entries(docFonte.documentos)) {
+        const cn = normCnpj(d?.cnpj || k);
+        if (cn && d) map.set(cn, d);
+      }
+    }
+    return map;
+  }
+
+  function construirIndicesIdentidade({
+    cvm = null,
+    sec = null,
+    cvmDre2026 = null,
+    cvmDem2026 = null,
+    cvmEmissores2026 = null,
+    fiis = null,
+    screenerBR = [],
+    screenerUS = [],
+  } = {}) {
+    const dre2026Map = indexarDocumentosCvmPorCnpj(cvmDre2026);
+    const dem2026Map = indexarDocumentosCvmPorCnpj(cvmDem2026);
+
+    // Índice prefixo B3 (4 letras) -> conjunto de CNPJs conhecidos em cvm.tickers
+    const prefixoCnpjSet = new Map();
+    const registrarPrefixo = (tk, cn) => {
+      const m = /^([A-Z]{4})\d{1,2}$/.exec(String(tk || '').trim().toUpperCase());
+      if (!m || !cn) return;
+      let s = prefixoCnpjSet.get(m[1]);
+      if (!s) {
+        s = new Set();
+        prefixoCnpjSet.set(m[1], s);
+      }
+      s.add(cn);
+    };
+    if (cvm?.tickers) {
+      for (const [tk, cn] of Object.entries(cvm.tickers)) registrarPrefixo(tk, normCnpj(cn));
+    }
+    for (const [tk, cn] of Object.entries(FALLBACK_CVM_OFICIAL)) {
+      if (cvm?.empresas?.[cn]) registrarPrefixo(tk, cn);
+    }
+
+    // Índice razão social normalizada -> CNPJ único (evita colisões ambíguas)
+    const nomeCnpjUnico = new Map();
+    const registrarNome = (nomeRaw, cn) => {
+      const k = normNomeEmpresa(nomeRaw);
+      if (!k || k.length < 4 || !cn) return;
+      if (!nomeCnpjUnico.has(k)) nomeCnpjUnico.set(k, cn);
+      else if (nomeCnpjUnico.get(k) !== cn) nomeCnpjUnico.set(k, '__AMBIGUO__');
+    };
+    if (cvm?.empresas) {
+      for (const [cnRaw, emp] of Object.entries(cvm.empresas)) {
+        const cn = normCnpj(cnRaw);
+        if (cn && emp?.n) registrarNome(emp.n, cn);
+      }
+    }
+    if (Array.isArray(cvmEmissores2026?.emissores)) {
+      for (const em of cvmEmissores2026.emissores) {
+        const cn = normCnpj(em?.cnpj);
+        if (!cn || !cvm?.empresas?.[cn]) continue;
+        for (const nm of Array.isArray(em.nomes) ? em.nomes : []) registrarNome(nm, cn);
+      }
+    }
+
+    // Índices de Screener BR (por ticker, CNPJ e prefixo 4 letras para herança segura de métricas do emissor)
+    const scrBrPorTicker = new Map();
+    const scrBrPorCnpj = new Map();
+    const scrBrPorPrefixo = new Map();
+    for (const r of Array.isArray(screenerBR) ? screenerBR : []) {
+      const tk = String(r?.ticker || r?.tk || '').trim().toUpperCase();
+      if (!tk) continue;
+      scrBrPorTicker.set(tk, r);
+      const cn = normCnpj(r.cnpj) || normCnpj(cvm?.tickers?.[tk]) || normCnpj(FALLBACK_CVM_OFICIAL[tk]);
+      if (cn && !scrBrPorCnpj.has(cn)) scrBrPorCnpj.set(cn, r);
+      const m = /^([A-Z]{4})\d{1,2}$/.exec(tk);
+      if (m && !scrBrPorPrefixo.has(m[1])) scrBrPorPrefixo.set(m[1], r);
+    }
+
+    // Índices de Screener US (normalizando ponto <-> hífen, ex.: BRK.B <-> BRK-B)
+    const scrUsPorTicker = new Map();
+    const scrUsPorAlias = new Map();
+    const aliasUs = (tk) => String(tk || '').trim().toUpperCase().replace(/[.-]/g, '');
+    for (const r of Array.isArray(screenerUS) ? screenerUS : []) {
+      const tk = String(r?.ticker || r?.tk || '').trim().toUpperCase();
+      if (!tk) continue;
+      scrUsPorTicker.set(tk, r);
+      scrUsPorAlias.set(aliasUs(tk), r);
+    }
+
+    // Índice SEC por alias e por CIK
+    const secPorAlias = new Map();
+    const secPorCik = new Map();
+    if (sec?.tickers) {
+      for (const [tkRaw, obj] of Object.entries(sec.tickers)) {
+        const tk = String(tkRaw).trim().toUpperCase();
+        secPorAlias.set(aliasUs(tk), { tk, data: obj });
+        const cik = String(obj?.cik || '').replace(/\D/g, '').replace(/^0+/, '');
+        if (cik) secPorCik.set(cik, { tk, data: obj });
+      }
+    }
+
+    // Índice FIIs (dados-publicos/fiis.json)
+    const fiisPorTicker = new Map();
+    const fiisLista = Array.isArray(fiis?.rows) ? fiis.rows : Array.isArray(fiis?.fiis) ? fiis.fiis : [];
+    for (const f of fiisLista) {
+      const tk = String(f?.ticker || '').trim().toUpperCase();
+      if (tk) fiisPorTicker.set(tk, f);
+    }
+
+    return {
+      dre2026Map,
+      dem2026Map,
+      prefixoCnpjSet,
+      nomeCnpjUnico,
+      scrBrPorTicker,
+      scrBrPorCnpj,
+      scrBrPorPrefixo,
+      scrUsPorTicker,
+      scrUsPorAlias,
+      secPorAlias,
+      secPorCik,
+      fiisPorTicker,
+      aliasUs,
+    };
+  }
+
+  /**
+   * Resolve a identidade canônica de um ativo cruzando Ticker, CNPJ, Prefixo de Emissor B3,
+   * Razão Social CVM e Alias/CIK SEC — sem jamais associar empresas distintas.
+   */
+  function resolverIdentidadeAtivo({ ticker, mercado = 'BR', cvm = null, sec = null, screenerRow = null, indices = null, recuperar = true }) {
+    const tk = String(ticker || '').trim().toUpperCase();
+    const mkt = String(mercado || 'BR').toUpperCase();
+    const idx = indices || construirIndicesIdentidade({ cvm, sec });
+
+    if (mkt === 'BR') {
+      let cnpj = normCnpj(cvm?.tickers?.[tk]);
+      let metodoVinculo = cnpj ? 'ticker_cvm' : null;
+      let vinculoRecuperado = false;
+
+      if (!cnpj && recuperar) {
+        // 1. CNPJ direto vindo do Screener
+        const cnScr = normCnpj(screenerRow?.cnpj);
+        if (cnScr && cvm?.empresas?.[cnScr]) {
+          cnpj = cnScr;
+          metodoVinculo = 'cnpj_screener';
+          vinculoRecuperado = true;
+        }
+      }
+      if (!cnpj && recuperar && FALLBACK_CVM_OFICIAL[tk] && cvm?.empresas?.[FALLBACK_CVM_OFICIAL[tk]]) {
+        cnpj = FALLBACK_CVM_OFICIAL[tk];
+        metodoVinculo = 'fallback_cvm_oficial';
+        vinculoRecuperado = true;
+      }
+      if (!cnpj && recuperar) {
+        // 2. Mesmo emissor pelo prefixo de 4 letras (somente se único CNPJ!)
+        const m = /^([A-Z]{4})\d{1,2}$/.exec(tk);
+        const cSet = m ? idx.prefixoCnpjSet.get(m[1]) : null;
+        if (cSet && cSet.size === 1) {
+          const [unico] = [...cSet];
+          if (cvm?.empresas?.[unico]) {
+            cnpj = unico;
+            metodoVinculo = 'prefixo_emissor_unico';
+            vinculoRecuperado = true;
+          }
+        }
+      }
+      if (!cnpj && recuperar) {
+        // 3. Match exato de razão social normalizada (somente se único!)
+        const nm = normNomeEmpresa(screenerRow?.empresa || screenerRow?.company_name || screenerRow?.nome);
+        const cnNome = nm ? idx.nomeCnpjUnico.get(nm) : null;
+        if (cnNome && cnNome !== '__AMBIGUO__' && cvm?.empresas?.[cnNome]) {
+          cnpj = cnNome;
+          metodoVinculo = 'razao_social_cvm';
+          vinculoRecuperado = true;
+        }
+      }
+
+      const empCvm = cnpj && cvm?.empresas ? cvm.empresas[cnpj] || null : null;
+      // Screener do mesmo emissor (para herdar métricas corporativas como ROIC / DL_EBITDA / ROE quando classe não veio no screener)
+      let screenerEmissor = screenerRow || idx.scrBrPorTicker.get(tk) || null;
+      let herdouScreenerEmissor = false;
+      if (!screenerEmissor && recuperar) {
+        if (cnpj && idx.scrBrPorCnpj.has(cnpj)) {
+          screenerEmissor = idx.scrBrPorCnpj.get(cnpj);
+          herdouScreenerEmissor = true;
+        } else {
+          const m = /^([A-Z]{4})\d{1,2}$/.exec(tk);
+          const cSet = m ? idx.prefixoCnpjSet.get(m[1]) : null;
+          if (m && (!cSet || cSet.size <= 1) && idx.scrBrPorPrefixo.has(m[1])) {
+            screenerEmissor = idx.scrBrPorPrefixo.get(m[1]);
+            herdouScreenerEmissor = true;
+          }
+        }
+      }
+      const fiiRow = idx.fiisPorTicker.get(tk) || null;
+      return {
+        cnpj,
+        empCvm,
+        empSec: null,
+        fiiRow,
+        screenerDireto: screenerRow || idx.scrBrPorTicker.get(tk) || null,
+        screenerEmissor,
+        herdouScreenerEmissor,
+        vinculoRecuperado,
+        metodoVinculo,
+      };
+    }
+
+    // Mercado US (SEC EDGAR + Screener US)
+    let empSec = sec?.tickers?.[tk] || null;
+    let metodoVinculo = empSec ? 'ticker_sec' : null;
+    let vinculoRecuperado = false;
+    if (!empSec && recuperar) {
+      const hitAlias = idx.secPorAlias.get(idx.aliasUs(tk));
+      if (hitAlias) {
+        empSec = hitAlias.data;
+        metodoVinculo = 'alias_sec';
+        vinculoRecuperado = true;
+      } else if (screenerRow?.cik) {
+        const cikNorm = String(screenerRow.cik).replace(/\D/g, '').replace(/^0+/, '');
+        const hitCik = cikNorm ? idx.secPorCik.get(cikNorm) : null;
+        if (hitCik) {
+          empSec = hitCik.data;
+          metodoVinculo = 'cik_sec';
+          vinculoRecuperado = true;
+        }
+      }
+    }
+    const scrDireto = screenerRow || idx.scrUsPorTicker.get(tk) || idx.scrUsPorAlias.get(idx.aliasUs(tk)) || null;
+    return {
+      cnpj: null,
+      empCvm: null,
+      empSec,
+      fiiRow: null,
+      screenerDireto: scrDireto,
+      screenerEmissor: scrDireto,
+      herdouScreenerEmissor: Boolean(!screenerRow && scrDireto && !idx.scrUsPorTicker.has(tk)),
+      vinculoRecuperado,
+      metodoVinculo,
+    };
+  }
+
+  /* =========================================================================
+   * 1B. PERSISTÊNCIA LOCAL DEDICADA (FORA DO SYNC D1) + VALIDAÇÃO DE INTEGRIDADE
    * ========================================================================= */
 
   let _storeMem = null;
@@ -225,8 +512,21 @@
   }
 
   /**
-   * Persiste de forma deduplicada e compacta todos os indicadores válidos (OK)
-   * em chave local dedicada (fora do estado pessoal sincronizado no D1).
+   * Valida integridade de um indicador antes da gravação e pós-leitura do store.
+   */
+  function validarRegistroParaPersistencia(chave, ticker, mercado, indKey, reg) {
+    if (!chave || !ticker || !mercado || !indKey || !reg) return false;
+    if (reg.status !== ESTADOS.OK) return false;
+    const v = num(reg.valor);
+    if (v == null || !Number.isFinite(v)) return false;
+    if (!reg.periodo || String(reg.periodo).trim() === '') return false;
+    return true;
+  }
+
+  /**
+   * Persiste de forma deduplicada, validada e compacta todos os indicadores válidos (OK)
+   * em chave local dedicada (fora do estado pessoal sincronizado no D1),
+   * preservando indicadores válidos já gravados e confirmando a escrita pós-gravação.
    */
   function salvarIndicadoresRecuperados(ativos = [], storage = null) {
     const st = _getStorage(storage);
@@ -234,29 +534,36 @@
     const mapa = { ...(atual.ativos || {}) };
     const agora = new Date().toISOString();
     let ativosAtualizados = 0;
+    let indicadoresRejeitados = 0;
+    const falhasPersistencia = [];
 
     for (const a of Array.isArray(ativos) ? ativos : []) {
       if (!a || !a.chave || !a.indicadores) continue;
-      const indCompacto = {};
+      // Preserva indicadores válidos previamente salvos que não tenham sido reavaliados como OK agora
+      const existente = mapa[a.chave]?.i ? { ...mapa[a.chave].i } : {};
+      let mudou = false;
       for (const [k, reg] of Object.entries(a.indicadores)) {
-        if (reg && reg.status === ESTADOS.OK && reg.valor != null && Number.isFinite(Number(reg.valor))) {
-          indCompacto[k] = {
+        if (validarRegistroParaPersistencia(a.chave, a.ticker, a.mercado, k, reg)) {
+          existente[k] = {
             v: Number(reg.valor),
-            p: String(reg.periodo || 'n/d'),
-            f: String(reg.fonte || 'Base local').slice(0, 60),
-            d: String(reg.data_divulgacao || 'n/d'),
+            p: String(reg.periodo || 'n/d').slice(0, 32),
+            f: String(reg.fonte || 'Base local').slice(0, 48),
+            d: String(reg.data_divulgacao || 'n/d').slice(0, 16),
             r: reg.recuperado ? 1 : 0,
           };
+          mudou = true;
+        } else if (reg && reg.status === ESTADOS.OK) {
+          indicadoresRejeitados++;
         }
       }
-      if (Object.keys(indCompacto).length > 0) {
+      if (Object.keys(existente).length > 0 && (mudou || !mapa[a.chave])) {
         mapa[a.chave] = {
           t: a.ticker,
           m: a.mercado,
-          n: String(a.empresa || a.ticker).slice(0, 64),
+          n: String(a.empresa || a.ticker).slice(0, 52),
           s: a.tipo_setor || 'INDUSTRIAL_GERAL',
           u: agora,
-          i: indCompacto,
+          i: existente,
         };
         ativosAtualizados++;
       }
@@ -278,25 +585,122 @@
     if (!storage) _storeMem = payload;
     let bytes = 0;
     let persistidoLocal = false;
+    let verificadoPosGravacao = false;
+
     if (st) {
-      try {
-        const serialized = JSON.stringify(payload);
-        bytes = serialized.length;
+      const tentarGravar = (obj) => {
+        const serialized = JSON.stringify(obj);
         st.setItem(STORE_KEY, serialized);
-        persistidoLocal = true;
-      } catch {
-        persistidoLocal = false;
+        const lido = st.getItem(STORE_KEY);
+        if (!lido) return { ok: false, bytes: serialized.length };
+        const parsed = JSON.parse(lido);
+        const ok =
+          parsed &&
+          parsed.ativos &&
+          Object.keys(parsed.ativos).length === Object.keys(obj.ativos).length &&
+          Number(parsed.total_indicadores) === Number(obj.total_indicadores);
+        return { ok, bytes: serialized.length };
+      };
+      try {
+        const res = tentarGravar(payload);
+        bytes = res.bytes;
+        persistidoLocal = res.ok;
+        verificadoPosGravacao = res.ok;
+      } catch (err) {
+        // Fallback de compactação: encurta rótulos de fonte/nome para caber em cota apertada sem perder nenhum valor!
+        try {
+          const compactoAtivos = {};
+          for (const [k, entry] of Object.entries(mapa)) {
+            const ci = {};
+            for (const [ik, iv] of Object.entries(entry.i || {})) {
+              ci[ik] = { v: iv.v, p: String(iv.p || '').slice(0, 16), f: String(iv.f || '').slice(0, 20), d: iv.d, r: iv.r };
+            }
+            compactoAtivos[k] = { t: entry.t, m: entry.m, n: String(entry.n || '').slice(0, 24), s: entry.s, u: entry.u, i: ci };
+          }
+          const payloadCompacto = { ...payload, ativos: compactoAtivos };
+          const res2 = tentarGravar(payloadCompacto);
+          bytes = res2.bytes;
+          persistidoLocal = res2.ok;
+          verificadoPosGravacao = res2.ok;
+          if (!storage && res2.ok) _storeMem = payloadCompacto;
+        } catch (err2) {
+          persistidoLocal = false;
+          verificadoPosGravacao = false;
+          falhasPersistencia.push({
+            etapa: 'localStorage',
+            erro: String(err2?.message || err?.message || 'quota_excedida'),
+          });
+        }
       }
+    } else {
+      verificadoPosGravacao = true;
     }
+
     if (!storage) _espelharIndexedDB(payload);
 
     return {
       ativos_armazenados: Object.keys(mapa).length,
       ativos_atualizados: ativosAtualizados,
-      indicadores_armazenados: totalIndicadores,
+      indicadores_armazenados: verificadoPosGravacao ? totalIndicadores : 0,
+      indicadores_em_memoria: totalIndicadores,
+      indicadores_rejeitados: indicadoresRejeitados,
       bytes,
       persistido_local: persistidoLocal,
+      verificado_pos_gravacao: verificadoPosGravacao,
+      falhas_persistencia: falhasPersistencia,
       atualizado_em: agora,
+    };
+  }
+
+  /**
+   * Validação de integridade ponta-a-ponta após recuperação:
+   * confere amostra + totais gravados, associação empresa/mercado, período e legibilidade pelo Research.
+   */
+  function validarIntegridadeStore(ativos = [], storage = null) {
+    const store = carregarStoreIndicadores(storage);
+    let verificados = 0;
+    let falhasAssociacao = 0;
+    let falhasPeriodo = 0;
+    let falhasPersistencia = 0;
+    let falhasResearch = 0;
+
+    for (const a of Array.isArray(ativos) ? ativos : []) {
+      if (!a || !a.chave || !a.indicadores) continue;
+      const salvo = store?.ativos?.[a.chave];
+      const okEntries = Object.entries(a.indicadores).filter(([, r]) => r && r.status === ESTADOS.OK && num(r.valor) != null);
+      if (!okEntries.length) continue;
+
+      if (!salvo || !salvo.i) {
+        falhasPersistencia += okEntries.length;
+        continue;
+      }
+      if (salvo.t !== a.ticker || salvo.m !== a.mercado) {
+        falhasAssociacao++;
+      }
+      for (const [k, reg] of okEntries) {
+        const sInd = salvo.i[k];
+        if (!sInd || num(sInd.v) == null) {
+          falhasPersistencia++;
+        } else if (!sInd.p) {
+          falhasPeriodo++;
+        } else {
+          verificados++;
+        }
+      }
+      // Checagem rápida de leitura pelo Research (mesclarComScreener) para 1 amostra a cada 25 ativos
+      if (verificados % 25 === 0) {
+        const merged = mesclarComScreener({ ticker: a.ticker, mercado: a.mercado }, a.mercado, storage);
+        if (!merged || !merged._recuperados) falhasResearch++;
+      }
+    }
+
+    return {
+      ok: falhasPersistencia === 0 && falhasAssociacao === 0 && falhasPeriodo === 0 && falhasResearch === 0,
+      verificados,
+      falhas_persistencia: falhasPersistencia,
+      falhas_associacao: falhasAssociacao,
+      falhas_periodo: falhasPeriodo,
+      falhas_research: falhasResearch,
     };
   }
 
@@ -413,7 +817,7 @@
   }
 
   /* =========================================================================
-   * 2. AUDITORIA E RECUPERAÇÃO DETERMINÍSTICA POR ATIVO
+   * 2. AUDITORIA, BACKFILL HISTÓRICO E RECUPERAÇÃO DETERMINÍSTICA POR ATIVO
    * ========================================================================= */
 
   function diasDesde(isoStr, agoraMs = Date.now()) {
@@ -469,8 +873,36 @@
   }
 
   /**
+   * Extrai valores contábeis reais de cvm-dre-2026 / cvm-demonstracoes-2026 (ITR/DFP 2026).
+   */
+  function extrairDados2026Cvm(docDre, docDem) {
+    const valLin = (doc, chave) => num(doc?.linhagem?.[chave]?.valor_reportado);
+    const luc2026 = valLin(docDre, 'lucro_prejuizo_dre');
+    const rec2026 = valLin(docDre, 'receita_liquida_dre');
+    const pl2026 = valLin(docDem, 'patrimonio_liquido_bpp');
+    const at2026 = valLin(docDem, 'ativo_total_bpa');
+    const fco2026 = valLin(docDem, 'fluxo_caixa_operacional_dfc');
+    const competencia = String(docDre?.competencia || docDem?.competencia || '');
+    const anoComp = Number(competencia.slice(0, 4));
+    const publicadoEm = String(docDre?.publicado_em || docDem?.publicado_em || '');
+    const temDados = Boolean(docDre || docDem);
+    return {
+      temDados,
+      ano: Number.isFinite(anoComp) && anoComp >= 2020 ? anoComp : 2026,
+      competencia,
+      publicadoEm,
+      luc: luc2026,
+      rec: rec2026,
+      pl: pl2026,
+      at: at2026,
+      fco: fco2026,
+    };
+  }
+
+  /**
    * Audita e recupera os 8 indicadores-chave de um único ativo usando fontes reais
-   * (CVM DFP/ITR, SEC EDGAR 10-K e Screeners BR/US) sem jamais inventar valores.
+   * (CVM DFP/ITR, SEC EDGAR 10-K, FIIs, Screeners BR/US e Store local verificado)
+   * sem jamais inventar valores ou substituir ausência por zero.
    */
   function auditarERecuperarAtivo({
     ticker,
@@ -479,7 +911,11 @@
     sec = null,
     cvmDre2026 = null,
     cvmDem2026 = null,
+    cvmEmissores2026 = null,
+    fiis = null,
     screenerRow = null,
+    indices = null,
+    storeExistente = null,
     agoraMs = Date.now(),
     recuperar = true,
   }) {
@@ -488,57 +924,97 @@
     const moeda = mkt === 'BR' ? 'BRL' : 'USD';
     const indicadores = {};
 
-    // Resolver empresa na fonte primária (CVM ou SEC)
-    let cnpj = null;
-    let empCvm = null;
-    let vinculoRecuperado = false;
-    if (mkt === 'BR' && cvm) {
-      cnpj = cvm.tickers?.[tk] || null;
-      if (!cnpj && recuperar && FALLBACK_CVM_OFICIAL[tk] && cvm.empresas?.[FALLBACK_CVM_OFICIAL[tk]]) {
-        cnpj = FALLBACK_CVM_OFICIAL[tk];
-        vinculoRecuperado = true;
-      }
-      empCvm = cnpj ? cvm.empresas?.[cnpj] || null : null;
-    }
+    const idx =
+      indices ||
+      construirIndicesIdentidade({
+        cvm,
+        sec,
+        cvmDre2026,
+        cvmDem2026,
+        cvmEmissores2026,
+        fiis,
+        screenerBR: mkt === 'BR' && screenerRow ? [screenerRow] : [],
+        screenerUS: mkt === 'US' && screenerRow ? [screenerRow] : [],
+      });
 
-    const docDre2026 = mkt === 'BR' && cnpj && cvmDre2026?.documentos ? cvmDre2026.documentos[cnpj] || null : null;
-    const docDem2026 = mkt === 'BR' && cnpj && cvmDem2026?.documentos ? cvmDem2026.documentos[cnpj] || null : null;
+    // 1) Resolução de identidade multi-chave (Ticker, CNPJ, Prefixo B3, Razão Social, Alias/CIK US)
+    const id = resolverIdentidadeAtivo({
+      ticker: tk,
+      mercado: mkt,
+      cvm,
+      sec,
+      screenerRow,
+      indices: idx,
+      recuperar,
+    });
+    const { cnpj, empCvm, empSec, fiiRow, screenerDireto, screenerEmissor, herdouScreenerEmissor, vinculoRecuperado, metodoVinculo } = id;
 
-    const empSec = mkt === 'US' && sec ? sec.tickers?.[tk] || null : null;
+    const docDre2026 = mkt === 'BR' && cnpj ? idx.dre2026Map.get(cnpj) || null : null;
+    const docDem2026 = mkt === 'BR' && cnpj ? idx.dem2026Map.get(cnpj) || null : null;
+    const dados2026 = extrairDados2026Cvm(docDre2026, docDem2026);
+
+    const savedAtivo = recuperar && storeExistente?.ativos ? storeExistente.ativos[`${mkt}:${tk}`] || null : null;
+    const savedInd = savedAtivo?.i || null;
+
     const empresaNome = String(
-      empCvm?.n || screenerRow?.empresa || screenerRow?.company_name || screenerRow?.nome || tk
+      empCvm?.n || screenerDireto?.empresa || screenerDireto?.company_name || screenerDireto?.nome || screenerEmissor?.empresa || fiiRow?.ticker || tk
     ).trim();
-    const setorBruto = String(empCvm?.s || screenerRow?.setor || screenerRow?.sector || 'Não classificado').trim();
+    const setorBruto = String(
+      empCvm?.s || screenerDireto?.setor || screenerDireto?.sector || screenerEmissor?.setor || (fiiRow ? `FII ${fiiRow.tipo || fiiRow.segmento || ''}` : 'Não classificado')
+    ).trim();
     const tipoSetor = classificarSetorMetodologia(setorBruto, empresaNome, tk);
 
-    // Dados históricos CVM (se BR), preservando ordem cronológica e detectando lacunas
-    const anosCvm = empCvm?.a
-      ? Object.keys(empCvm.a)
-          .map(Number)
-          .filter(Number.isFinite)
-          .sort((a, b) => a - b)
-      : [];
-    const temComplemento2026 = Boolean(docDre2026 || docDem2026);
-    const anosComComplemento = temComplemento2026 && !anosCvm.includes(2026) ? [...anosCvm, 2026] : anosCvm;
-    const lacunasCvm = detectarLacunasAnos(anosCvm);
+    // 2) Série histórica CVM (BR) com backfill automático de 2026 sem duplicação e em ordem cronológica
+    const anosCvmSet = new Set(
+      empCvm?.a
+        ? Object.keys(empCvm.a)
+            .map(Number)
+            .filter(Number.isFinite)
+        : []
+    );
+    const anosCvm = [...anosCvmSet].sort((a, b) => a - b);
+    const backfill2026Aplicado = Boolean(recuperar && dados2026.temDados && !anosCvmSet.has(dados2026.ano));
+    const anosComBackfill = backfill2026Aplicado ? [...anosCvm, dados2026.ano].sort((a, b) => a - b) : anosCvm;
+    const lacunasCvm = detectarLacunasAnos(anosComBackfill);
 
     const ultAnoCvm = anosCvm.length ? anosCvm[anosCvm.length - 1] : null;
     const ultCvm = ultAnoCvm ? empCvm.a[String(ultAnoCvm)] || {} : null;
     const cvmData = cvm?.gerado_em ? String(cvm.gerado_em).slice(0, 10) : 'n/d';
     const secData = sec?.gerado_em ? String(sec.gerado_em).slice(0, 10) : 'n/d';
-    const scrData = screenerRow?.fundamentais_em || screenerRow?.preco_referencia_em?.slice(0, 10) || screenerRow?.updated_at?.slice(0, 10) || null;
+    const scrBase = screenerDireto || screenerEmissor;
+    const scrData = scrBase?.fundamentais_em || scrBase?.preco_referencia_em?.slice(0, 10) || scrBase?.updated_at?.slice(0, 10) || null;
     const idadeBaseDias = diasDesde(mkt === 'BR' ? cvm?.gerado_em : sec?.gerado_em, agoraMs);
     const baseDesatualizada = idadeBaseDias != null && idadeBaseDias > 180;
 
-    // Preço, ações e múltiplos auxiliares (somente insumos reais confirmados)
-    const preco = num(screenerRow?.preco_referencia ?? screenerRow?.preco ?? screenerRow?.price ?? screenerRow?.c);
-    const plScrRaw = num(screenerRow?.pl ?? screenerRow?.pe ?? screenerRow?.p_l);
-    const pvpScrRaw = num(screenerRow?.pvp ?? screenerRow?.pb ?? screenerRow?.p_vp);
+    // Preço e múltiplos (preço/múltiplos por ação sempre priorizam screenerDireto ou fiiRow)
+    const preco = num(screenerDireto?.preco_referencia ?? screenerDireto?.preco ?? screenerDireto?.price ?? screenerDireto?.c ?? fiiRow?.cotacao);
+    const plScrRaw = num(screenerDireto?.pl ?? screenerDireto?.pe ?? screenerDireto?.p_l);
+    const pvpScrRaw = num(screenerDireto?.pvp ?? screenerDireto?.pb ?? screenerDireto?.p_vp ?? fiiRow?.p_vp);
     const acoes = num(ultCvm?.acoes);
     const lpaCvm = ultCvm && num(ultCvm.luc) != null && acoes > 0 ? ultCvm.luc / acoes : null;
     const vpaCvm = ultCvm && num(ultCvm.pl) != null && acoes > 0 ? ultCvm.pl / acoes : null;
 
-    // Helper para verificar aplicabilidade setorial antes de diagnosticar/recuperar
+    // Helper: reutiliza valor válido já persistido no store local sem reconsulta desnecessária
+    const tentarDoStore = (indKey, unidade, moedaInd = '—') => {
+      if (!recuperar || !savedInd || !savedInd[indKey] || num(savedInd[indKey].v) == null) return null;
+      const s = savedInd[indKey];
+      return criarRegistroIndicador({
+        ticker: tk,
+        empresa: empresaNome,
+        mercado: mkt,
+        indicador: indKey,
+        valor: round(num(s.v), 2),
+        moeda: moedaInd,
+        unidade,
+        periodo: String(s.p || 'persistido'),
+        data_divulgacao: String(s.d || 'n/d'),
+        fonte: String(s.f || 'Store local verificado'),
+        metodologia: 'Reaproveitado do armazenamento local verificado (evita regressão por snapshot parcial)',
+        status: ESTADOS.OK,
+        recuperado: true,
+      });
+    };
+
     const checkSetor = (ind) => {
       const app = indicadorAplicavelAoSetor(ind, tipoSetor);
       if (!app.aplicavel) {
@@ -563,10 +1039,10 @@
       return true;
     };
 
-    // --- 1) HISTÓRICO FINANCEIRO ---
+    // --- 1) HISTÓRICO FINANCEIRO (com backfill automático de períodos faltantes) ---
     if (mkt === 'BR') {
-      const anosEfetivos = anosCvm.length >= 3 ? anosCvm : anosComComplemento;
-      const usouComplemento = anosCvm.length < 3 && anosComComplemento.length >= 3;
+      const anosEfetivos = anosCvm.length >= 3 ? anosCvm : anosComBackfill;
+      const usouBackfill = anosCvm.length < 3 && anosComBackfill.length >= 3;
       if (anosEfetivos.length >= 3) {
         const notaLacuna = lacunasCvm.length ? ` (lacuna em ${lacunasCvm.join(', ')})` : '';
         indicadores.historico = criarRegistroIndicador({
@@ -578,18 +1054,18 @@
           moeda,
           unidade: 'anos',
           periodo: `${anosEfetivos[0]}–${anosEfetivos[anosEfetivos.length - 1]}`,
-          data_divulgacao: usouComplemento ? String(docDre2026?.publicado_em || docDem2026?.publicado_em || cvmData) : cvmData,
-          fonte: usouComplemento
-            ? 'CVM DFP + ITR 2026 (cvm-historico + cvm-dre-2026)'
+          data_divulgacao: usouBackfill ? String(dados2026.publicadoEm || cvmData) : cvmData,
+          fonte: usouBackfill
+            ? 'CVM DFP + ITR 2026 (cvm-historico + cvm-dre/dem-2026)'
             : 'CVM DFP (dados-publicos/cvm-historico.json)',
           metodologia: vinculoRecuperado
-            ? `Série anual CVM recuperada via vínculo oficial CNPJ ${cnpj}${notaLacuna}`
-            : usouComplemento
-            ? `Série anual DFP CVM complementada com ITR 2026 oficial${notaLacuna}`
+            ? `Série anual CVM recuperada via vínculo ${metodoVinculo} (CNPJ ${cnpj})${notaLacuna}`
+            : usouBackfill
+            ? `Backfill automático com exercício ${dados2026.ano} (ITR/DFP oficial)${notaLacuna}`
             : `Série anual DFP CVM (DRE + BP + DFC)${notaLacuna}`,
           status: baseDesatualizada ? ESTADOS.STALE : ESTADOS.OK,
           causa: baseDesatualizada ? CAUSAS.DESATUALIZADO : null,
-          recuperado: vinculoRecuperado || usouComplemento,
+          recuperado: vinculoRecuperado || usouBackfill,
         });
       } else if (anosEfetivos.length > 0) {
         indicadores.historico = criarRegistroIndicador({
@@ -608,20 +1084,33 @@
           causa: CAUSAS.HISTORICO_INCOMPLETO,
         });
       } else {
-        indicadores.historico = criarRegistroIndicador({
-          ticker: tk,
-          empresa: empresaNome,
-          mercado: mkt,
-          indicador: 'historico',
-          status: ESTADOS.MISSING,
-          causa: cnpj ? CAUSAS.REALMENTE_INDISPONIVEL : CAUSAS.SEM_CORRESPONDENCIA_FONTE,
-          metodologia: cnpj ? 'Empresa sem DFP consolidada no espelho CVM' : 'Ticker sem vínculo CNPJ em cvm-historico.json',
-        });
+        const doStore = tentarDoStore('historico', 'anos', moeda);
+        indicadores.historico =
+          doStore ||
+          criarRegistroIndicador({
+            ticker: tk,
+            empresa: empresaNome,
+            mercado: mkt,
+            indicador: 'historico',
+            status: ESTADOS.MISSING,
+            causa: cnpj ? CAUSAS.NAO_PUBLICADO : CAUSAS.SEM_CORRESPONDENCIA_FONTE,
+            metodologia: cnpj
+              ? 'Empresa sem DFP consolidada publicada no espelho CVM'
+              : 'Ticker sem vínculo CNPJ em cvm-historico.json ou cvm-emissores-2026.json',
+          });
       }
     } else {
       const serieRec = Array.isArray(empSec?.serie_receita) ? empSec.serie_receita : [];
-      if (serieRec.length >= 3) {
-        const anosS = serieRec.map((x) => Number(String(x?.fim || '').slice(0, 4))).filter(Number.isFinite).sort((a, b) => a - b);
+      const anosSecSet = new Set(serieRec.map((x) => Number(String(x?.fim || '').slice(0, 4))).filter(Number.isFinite));
+      // Backfill SEC: inclui retorno_exercicio se for um ano válido ainda não presente na série
+      const anoRetSec = Number(String(empSec?.retorno_exercicio || '').slice(0, 4));
+      let usouBackfillSec = false;
+      if (recuperar && Number.isFinite(anoRetSec) && anoRetSec >= 2015 && !anosSecSet.has(anoRetSec)) {
+        anosSecSet.add(anoRetSec);
+        usouBackfillSec = true;
+      }
+      const anosS = [...anosSecSet].sort((a, b) => a - b);
+      if (anosS.length >= 3) {
         const lacunasSec = detectarLacunasAnos(anosS);
         const notaLacuna = lacunasSec.length ? ` (lacuna em ${lacunasSec.join(', ')})` : '';
         indicadores.historico = criarRegistroIndicador({
@@ -629,46 +1118,58 @@
           empresa: empresaNome,
           mercado: mkt,
           indicador: 'historico',
-          valor: serieRec.length,
+          valor: anosS.length,
           moeda,
           unidade: 'anos',
-          periodo: anosS.length ? `${anosS[0]}–${anosS[anosS.length - 1]}` : '10-K',
+          periodo: `${anosS[0]}–${anosS[anosS.length - 1]}`,
           data_divulgacao: secData,
           fonte: 'SEC EDGAR 10-K (dados-publicos/sec-fundamentos.json)',
-          metodologia: `Série plurianual de receita 10-K SEC EDGAR${notaLacuna}`,
+          metodologia: usouBackfillSec
+            ? `Série plurianual 10-K complementada via backfill (${anoRetSec})${notaLacuna}`
+            : `Série plurianual de receita 10-K SEC EDGAR${notaLacuna}`,
           status: baseDesatualizada ? ESTADOS.STALE : ESTADOS.OK,
           causa: baseDesatualizada ? CAUSAS.DESATUALIZADO : null,
+          recuperado: vinculoRecuperado || usouBackfillSec,
         });
       } else {
-        indicadores.historico = criarRegistroIndicador({
-          ticker: tk,
-          empresa: empresaNome,
-          mercado: mkt,
-          indicador: 'historico',
-          valor: serieRec.length || null,
-          moeda,
-          unidade: 'anos',
-          status: empSec ? ESTADOS.INSUFFICIENT_DATA : ESTADOS.MISSING,
-          causa: empSec ? CAUSAS.HISTORICO_INCOMPLETO : CAUSAS.SEM_CORRESPONDENCIA_FONTE,
-          metodologia: empSec
-            ? `Apenas ${serieRec.length} exercício(s) no espelho SEC 10-K (mínimo 3)`
-            : 'Ticker sem correspondência em sec-fundamentos.json',
-        });
+        const doStore = tentarDoStore('historico', 'anos', moeda);
+        indicadores.historico =
+          doStore ||
+          criarRegistroIndicador({
+            ticker: tk,
+            empresa: empresaNome,
+            mercado: mkt,
+            indicador: 'historico',
+            valor: anosS.length || null,
+            moeda,
+            unidade: 'anos',
+            status: empSec ? ESTADOS.INSUFFICIENT_DATA : ESTADOS.MISSING,
+            causa: empSec ? CAUSAS.HISTORICO_INCOMPLETO : CAUSAS.SEM_CORRESPONDENCIA_FONTE,
+            metodologia: empSec
+              ? `Apenas ${anosS.length} exercício(s) no espelho SEC 10-K (mínimo 3)`
+              : 'Ticker sem correspondência em sec-fundamentos.json',
+          });
       }
     }
 
     // --- 2) ROE ---
     if (checkSetor('roe')) {
-      const roeScr = num(screenerRow?.roe);
+      const roeScr = num(screenerDireto?.roe);
+      const roeEmissor = recuperar && herdouScreenerEmissor ? num(screenerEmissor?.roe) : null;
       const plCvmNum = num(ultCvm?.pl);
       const lucCvmNum = num(ultCvm?.luc);
       const roeCvm = ultCvm && lucCvmNum != null && plCvmNum > 0 ? round((lucCvmNum / plCvmNum) * 100, 2) : null;
+      const roe2026 =
+        recuperar && dados2026.luc != null && dados2026.pl != null && dados2026.pl > 0
+          ? round((dados2026.luc / dados2026.pl) * 100, 2)
+          : null;
+
       if (roeScr != null) {
         indicadores.roe = criarRegistroIndicador({
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'roe',
           valor: round(roeScr, 2), moeda: '—', unidade: '%',
           periodo: scrData || (ultAnoCvm ? String(ultAnoCvm) : 'TTM'),
-          data_divulgacao: scrData || cvmData, fonte: screenerRow?.fonte_principal || 'Screener Quant',
+          data_divulgacao: scrData || cvmData, fonte: screenerDireto?.fonte_principal || 'Screener Quant',
           metodologia: 'ROE TTM reportado pelo Screener', status: ESTADOS.OK,
         });
       } else if (recuperar && roeCvm != null) {
@@ -680,7 +1181,26 @@
           metodologia: `Lucro Líquido (${lucCvmNum}) / Patrimônio Líquido (${plCvmNum}) × 100`,
           status: ESTADOS.OK, recuperado: true,
         });
-      } else if (ultCvm && plCvmNum != null && plCvmNum <= 0) {
+      } else if (roe2026 != null) {
+        indicadores.roe = criarRegistroIndicador({
+          ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'roe',
+          valor: roe2026, moeda: '—', unidade: '%',
+          periodo: `ITR ${dados2026.competencia || dados2026.ano}`,
+          data_divulgacao: dados2026.publicadoEm || cvmData,
+          fonte: 'CVM ITR 2026 (cvm-dre-2026 + cvm-demonstracoes-2026)',
+          metodologia: `Lucro Líquido 2026 (${dados2026.luc}) / PL 2026 (${dados2026.pl}) × 100`,
+          status: ESTADOS.OK, recuperado: true,
+        });
+      } else if (roeEmissor != null) {
+        indicadores.roe = criarRegistroIndicador({
+          ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'roe',
+          valor: round(roeEmissor, 2), moeda: '—', unidade: '%',
+          periodo: scrData || 'TTM', data_divulgacao: scrData || cvmData,
+          fonte: `Screener Quant (emissor ${screenerEmissor.ticker || screenerEmissor.tk})`,
+          metodologia: 'ROE corporativo associado ao mesmo emissor (CNPJ/prefixo verificado)',
+          status: ESTADOS.OK, recuperado: true,
+        });
+      } else if ((ultCvm && plCvmNum != null && plCvmNum <= 0) || (dados2026.pl != null && dados2026.pl <= 0)) {
         indicadores.roe = criarRegistroIndicador({
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'roe',
           status: ESTADOS.INSUFFICIENT_DATA,
@@ -688,37 +1208,53 @@
           metodologia: 'Patrimônio Líquido negativo ou zero na DFP impede ROE economicamente significativo',
         });
       } else {
-        indicadores.roe = criarRegistroIndicador({
-          ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'roe',
-          status: ESTADOS.MISSING,
-          causa: screenerRow ? CAUSAS.REALMENTE_INDISPONIVEL : CAUSAS.DADO_EXISTENTE_NAO_ARMAZENADO,
-          metodologia: screenerRow
-            ? 'ROE ausente no Screener e sem PL positivo na base CVM/SEC'
-            : 'Screener ausente para este ativo e sem PL positivo na base CVM/SEC',
-        });
+        const doStore = tentarDoStore('roe', '%');
+        indicadores.roe =
+          doStore ||
+          criarRegistroIndicador({
+            ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'roe',
+            status: ESTADOS.MISSING,
+            causa: screenerDireto ? CAUSAS.INDISPONIVEL_FONTE : CAUSAS.NAO_COLETADO,
+            metodologia: screenerDireto
+              ? 'ROE não disponibilizado no Screener nem com PL positivo em CVM/SEC'
+              : 'Ativo ausente no snapshot Screener e sem PL positivo na base CVM/SEC',
+          });
       }
     }
 
     // --- 3) ROIC ---
     if (checkSetor('roic')) {
-      const roicScr = num(screenerRow?.roic);
+      const roicScr = num(screenerDireto?.roic);
+      const roicEmissor = recuperar && herdouScreenerEmissor ? num(screenerEmissor?.roic) : null;
       if (roicScr != null) {
         indicadores.roic = criarRegistroIndicador({
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'roic',
           valor: round(roicScr, 2), moeda: '—', unidade: '%',
           periodo: scrData || 'TTM', data_divulgacao: scrData || cvmData,
-          fonte: screenerRow?.fonte_principal || 'Screener Quant',
+          fonte: screenerDireto?.fonte_principal || 'Screener Quant',
           metodologia: 'ROIC TTM via Screener Quant', status: ESTADOS.OK,
         });
-      } else {
+      } else if (roicEmissor != null) {
         indicadores.roic = criarRegistroIndicador({
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'roic',
-          status: ESTADOS.MISSING,
-          causa: screenerRow ? CAUSAS.REALMENTE_INDISPONIVEL : CAUSAS.DADO_EXISTENTE_NAO_ARMAZENADO,
-          metodologia: screenerRow
-            ? 'ROIC não reportado pelo Screener e CVM/SEC compactos não trazem NOPAT separado'
-            : 'CVM/SEC compactos não trazem NOPAT separado; requer snapshot Screener ativo',
+          valor: round(roicEmissor, 2), moeda: '—', unidade: '%',
+          periodo: scrData || 'TTM', data_divulgacao: scrData || cvmData,
+          fonte: `Screener Quant (emissor ${screenerEmissor.ticker || screenerEmissor.tk})`,
+          metodologia: 'ROIC corporativo associado ao mesmo emissor (CNPJ/prefixo verificado)',
+          status: ESTADOS.OK, recuperado: true,
         });
+      } else {
+        const doStore = tentarDoStore('roic', '%');
+        indicadores.roic =
+          doStore ||
+          criarRegistroIndicador({
+            ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'roic',
+            status: ESTADOS.MISSING,
+            causa: screenerDireto ? CAUSAS.INDISPONIVEL_FONTE : CAUSAS.NAO_COLETADO,
+            metodologia: screenerDireto
+              ? 'ROIC não reportado pelo Screener e CVM/SEC compactos não trazem NOPAT separado'
+              : 'CVM/SEC compactos não trazem NOPAT separado; requer snapshot Screener ativo',
+          });
       }
     }
 
@@ -730,7 +1266,7 @@
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'pl',
           valor: round(plScrRaw, 2), moeda: '—', unidade: 'x',
           periodo: scrData || 'TTM', data_divulgacao: scrData || cvmData,
-          fonte: screenerRow?.fonte_principal || 'Screener Quant',
+          fonte: screenerDireto?.fonte_principal || 'Screener Quant',
           metodologia: 'Preço / Lucro por Ação (TTM)', status: ESTADOS.OK,
         });
       } else if (recuperar && plCalc != null) {
@@ -750,20 +1286,24 @@
           metodologia: 'Empresa com prejuízo no exercício (LPA ≤ 0); P/L não é significativo',
         });
       } else {
-        indicadores.pl = criarRegistroIndicador({
-          ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'pl',
-          status: ESTADOS.MISSING,
-          causa: screenerRow ? CAUSAS.REALMENTE_INDISPONIVEL : CAUSAS.DADO_EXISTENTE_NAO_ARMAZENADO,
-          metodologia: screenerRow
-            ? 'P/L ausente no Screener e sem LPA positivo + cotação para derivação'
-            : 'Requer cotação atual do Screener para calcular P/L',
-        });
+        const doStore = tentarDoStore('pl', 'x');
+        indicadores.pl =
+          doStore ||
+          criarRegistroIndicador({
+            ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'pl',
+            status: ESTADOS.MISSING,
+            causa: screenerDireto ? CAUSAS.INDISPONIVEL_FONTE : CAUSAS.NAO_COLETADO,
+            metodologia: screenerDireto
+              ? 'P/L ausente no Screener e sem LPA positivo + cotação para derivação'
+              : 'Requer cotação atual do Screener para calcular P/L desta classe de ação',
+          });
       }
     }
 
     // --- 5) DIVIDEND YIELD ---
     if (checkSetor('dy')) {
-      const dyScr = num(screenerRow?.dividend_yield ?? screenerRow?.dy);
+      const dyScr = num(screenerDireto?.dividend_yield ?? screenerDireto?.dy);
+      const dyFii = recuperar ? num(fiiRow?.dy) : null;
       const dySec = num(empSec?.dividendos_pagos_yield);
       const dpaCvm = ultCvm && num(ultCvm.dvd) != null && acoes > 0 ? ultCvm.dvd / acoes : null;
       const dyCalc = preco > 0 && dpaCvm != null && dpaCvm > 0 ? round((dpaCvm / preco) * 100, 2) : null;
@@ -772,8 +1312,16 @@
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'dy',
           valor: round(dyScr, 2), moeda: '—', unidade: '%',
           periodo: scrData || '12M', data_divulgacao: scrData || cvmData,
-          fonte: screenerRow?.fonte_principal || 'Screener Quant',
+          fonte: screenerDireto?.fonte_principal || 'Screener Quant',
           metodologia: 'Dividend Yield 12M via Screener', status: ESTADOS.OK,
+        });
+      } else if (dyFii != null && dyFii >= 0) {
+        indicadores.dy = criarRegistroIndicador({
+          ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'dy',
+          valor: round(dyFii, 2), moeda: '—', unidade: '%',
+          periodo: '12M', data_divulgacao: String(fiis?.gerado_em || cvmData).slice(0, 10),
+          fonte: 'Base FIIs B3 (dados-publicos/fiis.json)',
+          metodologia: 'Dividend Yield 12M oficial de FII', status: ESTADOS.OK, recuperado: true,
         });
       } else if (recuperar && dySec != null && dySec >= 0) {
         indicadores.dy = criarRegistroIndicador({
@@ -793,21 +1341,23 @@
           status: ESTADOS.OK, recuperado: true,
         });
       } else {
-        indicadores.dy = criarRegistroIndicador({
-          ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'dy',
-          status: ESTADOS.MISSING,
-          causa: (ultCvm && ultCvm.dvd == null) || screenerRow ? CAUSAS.REALMENTE_INDISPONIVEL : CAUSAS.DADO_EXISTENTE_NAO_ARMAZENADO,
-          metodologia: 'Sem pagamento de proventos no DFC CVM/SEC ou sem cotação para cálculo de yield',
-        });
+        const doStore = tentarDoStore('dy', '%');
+        indicadores.dy =
+          doStore ||
+          criarRegistroIndicador({
+            ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'dy',
+            status: ESTADOS.MISSING,
+            causa: (ultCvm && ultCvm.dvd == null) ? CAUSAS.NAO_PUBLICADO : screenerDireto ? CAUSAS.INDISPONIVEL_FONTE : CAUSAS.NAO_COLETADO,
+            metodologia: 'Sem pagamento de proventos publicado no DFC CVM/SEC ou sem cotação para cálculo de yield',
+          });
       }
     }
 
     // --- 6) CRESCIMENTO DOS LUCROS ---
     if (checkSetor('crescimento_lucros')) {
-      const epsScr = num(screenerRow?.eps_growth_yoy);
+      const epsScr = num(screenerDireto?.eps_growth_yoy ?? (herdouScreenerEmissor ? screenerEmissor?.eps_growth_yoy : null));
       if (mkt === 'BR' && anosCvm.length >= 2) {
         const lucFim = num(ultCvm?.luc);
-        // Tenta janela primária (5a) e, se base inicial <= 0 mas lucro final > 0, tenta janelas reais menores (3a, 2a, 1a)
         const candidatas = [];
         if (anosCvm.length >= 6) candidatas.push({ idx: anosCvm.length - 6, rotulo: '5a' });
         else candidatas.push({ idx: 0, rotulo: `${ultAnoCvm - anosCvm[0]}a` });
@@ -853,46 +1403,63 @@
           periodo: String(empSec?.retorno_exercicio || '10-K'), data_divulgacao: secData,
           fonte: 'SEC EDGAR 10-K (dados-publicos/sec-fundamentos.json)',
           metodologia: 'Crescimento anual de EPS reportado no 10-K SEC',
-          status: ESTADOS.OK, recuperado: false,
+          status: ESTADOS.OK, recuperado: vinculoRecuperado,
         });
       } else if (recuperar && epsScr != null) {
         indicadores.crescimento_lucros = criarRegistroIndicador({
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'crescimento_lucros',
           valor: round(epsScr, 2), moeda: '—', unidade: '% YoY',
           periodo: scrData || 'TTM', data_divulgacao: scrData || secData,
-          fonte: screenerRow?.fonte_principal || 'Screener Quant',
+          fonte: (screenerDireto || screenerEmissor)?.fonte_principal || 'Screener Quant',
           metodologia: 'Crescimento anual de EPS diluído TTM via Screener Quant',
           status: ESTADOS.OK, recuperado: true,
         });
       } else {
-        indicadores.crescimento_lucros = criarRegistroIndicador({
-          ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'crescimento_lucros',
-          status: ESTADOS.MISSING, causa: CAUSAS.HISTORICO_INCOMPLETO,
-          metodologia: 'Série de lucros insuficiente na base para calcular crescimento',
-        });
+        const doStore = tentarDoStore('crescimento_lucros', '% YoY');
+        indicadores.crescimento_lucros =
+          doStore ||
+          criarRegistroIndicador({
+            ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'crescimento_lucros',
+            status: ESTADOS.MISSING, causa: CAUSAS.HISTORICO_INCOMPLETO,
+            metodologia: 'Série de lucros insuficiente na base para calcular crescimento',
+          });
       }
     }
 
     // --- 7) DL/EBITDA ---
     if (checkSetor('dl_ebitda')) {
-      const dlScr = num(screenerRow?.div_liq_ebitda ?? screenerRow?.net_debt_ebitda ?? screenerRow?.dl_ebitda ?? screenerRow?.divLiqEbitda ?? screenerRow?.divida_ebitda);
+      const readDl = (r) => num(r?.div_liq_ebitda ?? r?.net_debt_ebitda ?? r?.dl_ebitda ?? r?.divLiqEbitda ?? r?.divida_ebitda);
+      const dlScr = readDl(screenerDireto);
+      const dlEmissor = recuperar && herdouScreenerEmissor ? readDl(screenerEmissor) : null;
       if (dlScr != null) {
         indicadores.dl_ebitda = criarRegistroIndicador({
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'dl_ebitda',
           valor: round(dlScr, 2), moeda: '—', unidade: 'x',
           periodo: scrData || 'FQ', data_divulgacao: scrData || cvmData,
-          fonte: screenerRow?.fonte_principal || 'Screener Quant',
+          fonte: screenerDireto?.fonte_principal || 'Screener Quant',
           metodologia: 'Dívida Líquida / EBITDA via Screener', status: ESTADOS.OK,
         });
-      } else {
+      } else if (dlEmissor != null) {
         indicadores.dl_ebitda = criarRegistroIndicador({
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'dl_ebitda',
-          status: ESTADOS.MISSING,
-          causa: screenerRow ? CAUSAS.REALMENTE_INDISPONIVEL : CAUSAS.DADO_EXISTENTE_NAO_ARMAZENADO,
-          metodologia: screenerRow
-            ? 'DL/EBITDA não reportado no Screener e CVM/SEC compactos não trazem EBITDA'
-            : 'CVM compacta traz Dívida Líq./PL mas não EBITDA; requer snapshot Screener',
+          valor: round(dlEmissor, 2), moeda: '—', unidade: 'x',
+          periodo: scrData || 'FQ', data_divulgacao: scrData || cvmData,
+          fonte: `Screener Quant (emissor ${screenerEmissor.ticker || screenerEmissor.tk})`,
+          metodologia: 'DL/EBITDA corporativo associado ao mesmo emissor (CNPJ/prefixo verificado)',
+          status: ESTADOS.OK, recuperado: true,
         });
+      } else {
+        const doStore = tentarDoStore('dl_ebitda', 'x');
+        indicadores.dl_ebitda =
+          doStore ||
+          criarRegistroIndicador({
+            ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'dl_ebitda',
+            status: ESTADOS.MISSING,
+            causa: screenerDireto ? CAUSAS.INDISPONIVEL_FONTE : CAUSAS.NAO_COLETADO,
+            metodologia: screenerDireto
+              ? 'DL/EBITDA não reportado no Screener e CVM/SEC compactos não trazem EBITDA'
+              : 'CVM compacta traz Dívida Líq./PL mas não EBITDA; requer snapshot Screener',
+          });
       }
     }
 
@@ -917,7 +1484,7 @@
           ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'preco_justo',
           valor: grahamScreener, moeda, unidade: moeda,
           periodo: scrData || 'TTM', data_divulgacao: scrData || secData,
-          fonte: screenerRow?.fonte_principal || 'Screener Quant (Graham TTM)',
+          fonte: screenerDireto?.fonte_principal || 'Screener Quant (Graham TTM)',
           metodologia: `Fórmula de Graham via múltiplos reais: Preço (${preco}) × √(22,5 / (P/L ${round(plScrRaw, 2)} × P/VP ${round(pvpScrRaw, 2)}))`,
           status: ESTADOS.OK, recuperado: true,
         });
@@ -929,12 +1496,15 @@
           metodologia: 'LPA ou VPA não positivo impede fórmula de Graham sem distorção',
         });
       } else {
-        indicadores.preco_justo = criarRegistroIndicador({
-          ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'preco_justo',
-          status: ESTADOS.INSUFFICIENT_DATA,
-          causa: screenerRow ? CAUSAS.HISTORICO_INCOMPLETO : CAUSAS.DADO_EXISTENTE_NAO_ARMAZENADO,
-          metodologia: 'Requer LPA > 0 e VPA > 0 (ou Preço + P/L + P/VP > 0) confirmados para valuation automático',
-        });
+        const doStore = tentarDoStore('preco_justo', moeda, moeda);
+        indicadores.preco_justo =
+          doStore ||
+          criarRegistroIndicador({
+            ticker: tk, empresa: empresaNome, mercado: mkt, indicador: 'preco_justo',
+            status: ESTADOS.INSUFFICIENT_DATA,
+            causa: screenerDireto ? CAUSAS.HISTORICO_INCOMPLETO : CAUSAS.NAO_COLETADO,
+            metodologia: 'Requer LPA > 0 e VPA > 0 (ou Preço + P/L + P/VP > 0) confirmados para valuation automático',
+          });
       }
     }
 
@@ -958,6 +1528,8 @@
       tipo_setor: tipoSetor,
       cnpj: cnpj || null,
       vinculo_recuperado: vinculoRecuperado,
+      metodo_vinculo: metodoVinculo,
+      herdou_screener_emissor: herdouScreenerEmissor,
       status_ativo: statusAtivo,
       aplicaveis: aplicaveis.length,
       ok_count: okCount,
@@ -968,7 +1540,7 @@
   }
 
   /* =========================================================================
-   * 3. EXECUÇÃO EM LOTES COM CHECKPOINT, RETOMADA, PERSISTÊNCIA E IDEMPOTÊNCIA
+   * 3. EXECUÇÃO EM LOTES COM PRIORIZAÇÃO, RETENTATIVAS, CHECKPOINT E INTEGRIDADE
    * ========================================================================= */
 
   function montarListaUniverso({ cvm = null, sec = null, screenerBR = [], screenerUS = [] } = {}) {
@@ -978,7 +1550,7 @@
       const tk = String(r?.ticker || r?.tk || '').trim().toUpperCase();
       if (tk) {
         scrBrMap.set(tk, r);
-        itens.set(`BR:${tk}`, { ticker: tk, mercado: 'BR', screenerRow: r });
+        itens.set(`BR:${tk}`, { ticker: tk, mercado: 'BR', screenerRow: r, prioridade: 1 });
       }
     }
     const scrUsMap = new Map();
@@ -986,54 +1558,80 @@
       const tk = String(r?.ticker || r?.tk || '').trim().toUpperCase();
       if (tk) {
         scrUsMap.set(tk, r);
-        itens.set(`US:${tk}`, { ticker: tk, mercado: 'US', screenerRow: r });
+        itens.set(`US:${tk}`, { ticker: tk, mercado: 'US', screenerRow: r, prioridade: 1 });
       }
     }
     if (cvm?.tickers) {
       for (const tkRaw of Object.keys(cvm.tickers)) {
         const tk = String(tkRaw).trim().toUpperCase();
-        if (tk && !itens.has(`BR:${tk}`)) itens.set(`BR:${tk}`, { ticker: tk, mercado: 'BR', screenerRow: scrBrMap.get(tk) || null });
+        if (tk && !itens.has(`BR:${tk}`)) itens.set(`BR:${tk}`, { ticker: tk, mercado: 'BR', screenerRow: scrBrMap.get(tk) || null, prioridade: 2 });
       }
     }
     for (const [tk, cn] of Object.entries(FALLBACK_CVM_OFICIAL)) {
       if (cvm?.empresas?.[cn] && !itens.has(`BR:${tk}`)) {
-        itens.set(`BR:${tk}`, { ticker: tk, mercado: 'BR', screenerRow: scrBrMap.get(tk) || null });
+        itens.set(`BR:${tk}`, { ticker: tk, mercado: 'BR', screenerRow: scrBrMap.get(tk) || null, prioridade: 2 });
       }
     }
     if (sec?.tickers) {
       for (const tkRaw of Object.keys(sec.tickers)) {
         const tk = String(tkRaw).trim().toUpperCase();
-        if (tk && !itens.has(`US:${tk}`)) itens.set(`US:${tk}`, { ticker: tk, mercado: 'US', screenerRow: scrUsMap.get(tk) || null });
+        if (tk && !itens.has(`US:${tk}`)) itens.set(`US:${tk}`, { ticker: tk, mercado: 'US', screenerRow: scrUsMap.get(tk) || null, prioridade: 2 });
       }
     }
-    return [...itens.values()].sort((a, b) => a.mercado.localeCompare(b.mercado) || a.ticker.localeCompare(b.ticker));
+    // Prioriza ativos com dados recuperáveis (screener + base oficial) em ordem determinística
+    return [...itens.values()].sort(
+      (a, b) => (a.prioridade || 9) - (b.prioridade || 9) || a.mercado.localeCompare(b.mercado) || a.ticker.localeCompare(b.ticker)
+    );
   }
 
   /**
-   * Executa varredura + recuperação em lotes configuráveis, com checkpoint persistido
-   * a cada lote, persistência real dos indicadores recuperados e log de erros.
+   * Executa varredura + recuperação inteligente em lotes, com priorização, retentativas automáticas,
+   * checkpoint persistido, validação de integridade pós-gravação e log de tentativas/erros.
    */
   async function executarVarreduraEmLotes({
     cvm = null,
     sec = null,
     cvmDre2026 = null,
     cvmDem2026 = null,
+    cvmEmissores2026 = null,
+    fiis = null,
     screenerBR = [],
     screenerUS = [],
     fontesStatus = null,
     batchSize = 50,
     recuperar = true,
     retomar = false,
+    somentePendentes = false,
     persistir = true,
     maxLotes = Infinity,
+    maxTentativasPorAtivo = 2,
     storage = null,
     onProgress = null,
   } = {}) {
     const st = _getStorage(storage);
-    const lista = montarListaUniverso({ cvm, sec, screenerBR, screenerUS });
+    const storeExistente = carregarStoreIndicadores(storage);
+    const indices = construirIndicesIdentidade({
+      cvm,
+      sec,
+      cvmDre2026,
+      cvmDem2026,
+      cvmEmissores2026,
+      fiis,
+      screenerBR,
+      screenerUS,
+    });
+    const listaCompleta = montarListaUniverso({ cvm, sec, screenerBR, screenerUS });
+    const lista = somentePendentes
+      ? listaCompleta.filter((entry) => {
+          const saved = storeExistente?.ativos?.[`${entry.mercado}:${entry.ticker}`];
+          return !saved || Object.keys(saved.i || {}).length < 5;
+        })
+      : listaCompleta;
+
     let offset = 0;
     const resultadosMap = new Map();
     const errosLog = [];
+    const tentativasLog = { total: 0, retentativas: 0, recuperados_em_retentativa: 0 };
 
     if (retomar && st) {
       try {
@@ -1049,22 +1647,36 @@
     while (offset < lista.length && lotesExecutados < maxLotes) {
       const lote = lista.slice(offset, offset + batchSize);
       for (const entry of lote) {
-        try {
-          const res = auditarERecuperarAtivo({
-            ticker: entry.ticker,
-            mercado: entry.mercado,
-            cvm,
-            sec,
-            cvmDre2026,
-            cvmDem2026,
-            screenerRow: entry.screenerRow,
-            recuperar,
-          });
-          resultadosMap.set(res.chave, res);
-        } catch (err) {
-          if (errosLog.length < 100) {
-            errosLog.push({ chave: `${entry.mercado}:${entry.ticker}`, erro: String(err?.message || err) });
+        let sucesso = false;
+        let ultimoErro = null;
+        for (let tent = 1; tent <= maxTentativasPorAtivo; tent++) {
+          tentativasLog.total++;
+          if (tent > 1) tentativasLog.retentativas++;
+          try {
+            const res = auditarERecuperarAtivo({
+              ticker: entry.ticker,
+              mercado: entry.mercado,
+              cvm,
+              sec,
+              cvmDre2026,
+              cvmDem2026,
+              cvmEmissores2026,
+              fiis,
+              screenerRow: entry.screenerRow,
+              indices,
+              storeExistente,
+              recuperar,
+            });
+            resultadosMap.set(res.chave, res);
+            if (tent > 1) tentativasLog.recuperados_em_retentativa++;
+            sucesso = true;
+            break;
+          } catch (err) {
+            ultimoErro = err;
           }
+        }
+        if (!sucesso && errosLog.length < 100) {
+          errosLog.push({ chave: `${entry.mercado}:${entry.ticker}`, erro: String(ultimoErro?.message || ultimoErro) });
         }
       }
       offset += lote.length;
@@ -1107,14 +1719,24 @@
     const relatorio = sintetizarSaude(ativos, lista.length, offset >= lista.length, {
       fontesStatus,
       errosLog,
+      tentativasLog,
     });
 
     if (persistir && relatorio.concluido) {
       const persisted = salvarIndicadoresRecuperados(ativos, storage);
-      relatorio.indicadores_armazenados = persisted.indicadores_armazenados;
+      const integridade = validarIntegridadeStore(ativos, storage);
+      // Regra de integridade: nunca contabilizar como recuperado/armazenado se não foi efetivamente persistido
+      relatorio.indicadores_armazenados = persisted.verificado_pos_gravacao ? persisted.indicadores_armazenados : 0;
+      if (!persisted.verificado_pos_gravacao) {
+        relatorio.indicadores_recuperados = 0;
+      }
       relatorio.ativos_armazenados = persisted.ativos_armazenados;
       relatorio.armazenamento_bytes = persisted.bytes;
       relatorio.persistido_local = persisted.persistido_local;
+      relatorio.verificado_pos_gravacao = persisted.verificado_pos_gravacao;
+      relatorio.falhas_sync = persisted.falhas_persistencia.length + errosLog.length;
+      relatorio.falhas_persistencia = persisted.falhas_persistencia;
+      relatorio.integridade = integridade;
       relatorio.evolucao_cobertura = registrarHistoricoExecucao(relatorio, storage);
       if (st) {
         try {
@@ -1146,8 +1768,18 @@
     let totalOk = 0;
     let totalNaoAplicaveis = 0;
     let totalInsuficientes = 0;
+    let totalBaseNegativa = 0;
+    let totalIndisponiveis = 0;
     let falhasPendentes = 0;
+    let vinculosRecuperados = 0;
     const ativosSemDados = [];
+
+    const CAUSAS_INDISPONIVEIS = new Set([
+      CAUSAS.REALMENTE_INDISPONIVEL,
+      CAUSAS.NAO_PUBLICADO,
+      CAUSAS.INDISPONIVEL_FONTE,
+      CAUSAS.NAO_COLETADO,
+    ]);
 
     for (const a of ativos) {
       if (a.status_ativo === 'COMPLETO') completos++;
@@ -1158,6 +1790,7 @@
           ativosSemDados.push({ ticker: a.ticker, mercado: a.mercado, empresa: a.empresa, motivo: 'Sem indicadores OK nas fontes integradas' });
         }
       }
+      if (a.vinculo_recuperado) vinculosRecuperados++;
 
       const m = porMercado[a.mercado] || (porMercado[a.mercado] = { total: 0, completos: 0, parciais: 0, sem_dados: 0, recuperados: 0 });
       m.total++;
@@ -1185,12 +1818,14 @@
           const ehPendente = [ESTADOS.MISSING, ESTADOS.STALE, ESTADOS.ERROR].includes(reg.status);
           if (ehPendente) {
             falhasPendentes++;
-            const causaKey = reg.causa || CAUSAS.REALMENTE_INDISPONIVEL;
+            const causaKey = reg.causa || CAUSAS.INDISPONIVEL_FONTE;
             porCategoria[causaKey] = (porCategoria[causaKey] || 0) + 1;
+            if (CAUSAS_INDISPONIVEIS.has(causaKey)) totalIndisponiveis++;
           } else if (reg.status === ESTADOS.INSUFFICIENT_DATA) {
             totalInsuficientes++;
             const causaKey = reg.causa || CAUSAS.HISTORICO_INCOMPLETO;
             porInsuficientes[causaKey] = (porInsuficientes[causaKey] || 0) + 1;
+            if (causaKey === CAUSAS.BASE_NEGATIVA) totalBaseNegativa++;
           }
         }
       }
@@ -1211,7 +1846,11 @@
       indicadores_armazenados: totalOk,
       indicadores_nao_aplicaveis: totalNaoAplicaveis,
       indicadores_insuficientes: totalInsuficientes,
+      indicadores_base_negativa: totalBaseNegativa,
+      indicadores_indisponiveis: totalIndisponiveis,
       falhas_pendentes: falhasPendentes,
+      falhas_sync: (extra.errosLog || []).length,
+      vinculos_recuperados: vinculosRecuperados,
       taxa_cobertura_pct: totalAplicaveis > 0 ? round((totalOk / totalAplicaveis) * 100, 1) : 0,
       taxa_recuperacao_pct: totalAplicaveis > 0 ? round((totalRecuperados / totalAplicaveis) * 100, 1) : 0,
       por_categoria: porCategoria,
@@ -1221,14 +1860,15 @@
       ativos_sem_dados: ativosSemDados,
       fontes_status: extra.fontesStatus || null,
       erros_log: extra.errosLog || [],
+      tentativas_log: extra.tentativasLog || null,
       evolucao_cobertura: null,
-      cobertura_real: 'Brasil (CVM DFP/ITR + Screener B3) e EUA (SEC EDGAR 10-K + Screener NYSE/Nasdaq). Dados recuperados persistidos localmente fora do sync D1.',
+      cobertura_real: 'Brasil (CVM DFP/ITR 2026 + Emissores + FIIs + Screener B3) e EUA (SEC EDGAR 10-K + Screener NYSE/Nasdaq). Persistência verificada fora do D1.',
       ativos,
     };
   }
 
   /* =========================================================================
-   * 4. DATA HEALTH CENTER — PAINEL ADMINISTRATIVO INTEGRADO AO CONSELHO
+   * 4. DATA HEALTH CENTER — PAINEL ADMINISTRATIVO COM DRILL-DOWN POR CATEGORIA
    * ========================================================================= */
 
   const ui = {
@@ -1242,14 +1882,11 @@
     filtroMercado: 'TODOS',
     filtroSetor: 'TODOS',
     filtroStatus: 'TODOS',
+    filtroCausa: '',
     buscaTicker: '',
     tickerDetalhe: 'BPAC11',
   };
 
-  /**
-   * Monta a URL respeitando a whitelist do worker Cloudflare `/v1/screeners`
-   * (`market`, `v`, `snapshot`, `universe`) — evita HTTP 400 por `_dhc`.
-   */
   function construirUrlFonte(url, forcarRede = false, nowMs = Date.now()) {
     if (!forcarRede || !url) return url;
     if (url.includes('/v1/screeners')) {
@@ -1258,15 +1895,18 @@
     return url + (url.includes('?') ? '&' : '?') + '_dhc=' + nowMs;
   }
 
-  async function fetchJsonSafe(localPath, fallbackUrl, forcarRede = false) {
+  async function fetchJsonSafe(localPath, fallbackUrl, forcarRede = false, tentativas = 2) {
     const opts = { cache: forcarRede ? 'no-store' : 'default' };
     let lastErr = null;
-    try {
-      const r = await fetch(construirUrlFonte(localPath, forcarRede), opts);
-      if (r.ok) return { data: await r.json(), origem: 'primaria', status: r.status, ok: true };
-      lastErr = `HTTP ${r.status}`;
-    } catch (e) {
-      lastErr = e?.message || 'erro de rede';
+    for (let t = 1; t <= tentativas; t++) {
+      try {
+        const r = await fetch(construirUrlFonte(localPath, forcarRede), opts);
+        if (r.ok) return { data: await r.json(), origem: 'primaria', status: r.status, ok: true };
+        lastErr = `HTTP ${r.status}`;
+      } catch (e) {
+        lastErr = e?.message || 'erro de rede';
+      }
+      if (t < tentativas && typeof setTimeout === 'function') await new Promise((r) => setTimeout(r, 250 * t));
     }
     if (fallbackUrl) {
       try {
@@ -1326,19 +1966,20 @@
     if (ui.carregando) return ui.relatorio;
     const forcarRede = Boolean(opcoes && opcoes.forcarRede);
     const silencioso = Boolean(opcoes && opcoes.silencioso);
+    const somentePendentes = Boolean(opcoes && opcoes.somentePendentes);
     ui.carregando = true;
     ui.modoUltimo = recuperar ? 'rec' : 'diag';
     if (!silencioso) {
       ui.mensagem = '';
       ui.alertaFontes = '';
       ui.progresso = forcarRede
-        ? 'Buscando bases atualizadas (CVM, SEC EDGAR e Screeners)…'
-        : 'Carregando bases CVM, SEC EDGAR e Screeners…';
+        ? 'Buscando bases atualizadas (CVM, Emissores, FIIs, SEC EDGAR e Screeners)…'
+        : 'Carregando bases CVM, Emissores, FIIs, SEC EDGAR e Screeners…';
       montarHealthCenter();
     }
     let ultimoPaint = 0;
     try {
-      const [cvmRes, secRes, scrBrRes, scrUsRes, dre2026Res, dem2026Res] = await Promise.all([
+      const [cvmRes, secRes, scrBrRes, scrUsRes, dre2026Res, dem2026Res, emissoresRes, fiisRes] = await Promise.all([
         fetchJsonSafe('./dados-publicos/cvm-historico.json', RAW_GITHUB + 'cvm-historico.json', forcarRede),
         fetchJsonSafe('./dados-publicos/sec-fundamentos.json', RAW_GITHUB + 'sec-fundamentos.json', forcarRede),
         fetchJsonSafe(
@@ -1353,6 +1994,8 @@
         ),
         fetchJsonSafe('./dados-publicos/cvm-dre-2026.json', RAW_GITHUB + 'cvm-dre-2026.json', false),
         fetchJsonSafe('./dados-publicos/cvm-demonstracoes-2026.json', RAW_GITHUB + 'cvm-demonstracoes-2026.json', false),
+        fetchJsonSafe('./dados-publicos/cvm-emissores-2026.json', RAW_GITHUB + 'cvm-emissores-2026.json', false),
+        fetchJsonSafe('./dados-publicos/fiis.json', RAW_GITHUB + 'fiis.json', false),
       ]);
 
       const cvm = cvmRes.data;
@@ -1367,11 +2010,12 @@
         sec: { ok: secRes.ok && Boolean(sec), origem: secRes.origem, registros: Object.keys(sec?.tickers || {}).length, erro: secRes.erro || null },
         screenerBR: { ok: scrBrRes.ok && listaBr.length > 0, origem: scrBrRes.origem, registros: listaBr.length, erro: scrBrRes.erro || null },
         screenerUS: { ok: scrUsRes.ok && listaUs.length > 0, origem: scrUsRes.origem, registros: listaUs.length, erro: scrUsRes.erro || null },
-        cvmDre2026: { ok: dre2026Res.ok && Boolean(dre2026Res.data), origem: dre2026Res.origem, registros: Object.keys(dre2026Res.data?.documentos || {}).length },
+        cvmDre2026: { ok: dre2026Res.ok && Boolean(dre2026Res.data), origem: dre2026Res.origem, registros: Array.isArray(dre2026Res.data?.documentos) ? dre2026Res.data.documentos.length : 0 },
+        fiis: { ok: fiisRes.ok && Boolean(fiisRes.data), origem: fiisRes.origem, registros: Array.isArray(fiisRes.data?.rows) ? fiisRes.data.rows.length : 0 },
       };
 
       const fontesFalhas = Object.entries(fontesStatus)
-        .filter(([k, v]) => k !== 'cvmDre2026' && !v.ok)
+        .filter(([k, v]) => !['cvmDre2026', 'fiis'].includes(k) && !v.ok)
         .map(([k, v]) => `${k} (${v.erro || 'vazio'})`);
       if (fontesFalhas.length) {
         ui.alertaFontes = `Atenção: falha ao carregar ${fontesFalhas.join(', ')}. A cobertura pode estar reduzida temporariamente.`;
@@ -1382,11 +2026,14 @@
         sec,
         cvmDre2026: dre2026Res.data,
         cvmDem2026: dem2026Res.data,
+        cvmEmissores2026: emissoresRes.data,
+        fiis: fiisRes.data,
         screenerBR: listaBr,
         screenerUS: listaUs,
         fontesStatus,
         batchSize: silencioso ? 40 : 60,
         recuperar,
+        somentePendentes,
         persistir: true,
         onProgress: ({ offset, total }) => {
           if (silencioso && !ui.ativo) return;
@@ -1405,9 +2052,10 @@
           ? ` (${r.evolucao_cobertura.delta_pct > 0 ? '+' : ''}${fmtNum(r.evolucao_cobertura.delta_pct, 1, ' p.p.')} vs anterior)`
           : '';
       if (recuperar) {
+        const intTxt = r.integridade?.ok ? ' · integridade verificada' : '';
         ui.mensagem = r.falhas_pendentes > 0
-          ? `Recuperação concluída às ${hora}: ${r.indicadores_recuperados} indicadores recuperados e ${r.indicadores_armazenados} armazenados para o Research (cobertura ${fmtNum(r.taxa_cobertura_pct, 1, '%')}${deltaTxt}). Restam ${r.falhas_pendentes} pendentes — toque em PENDENTES para inspecionar.`
-          : `Recuperação concluída às ${hora}: 100% dos indicadores aplicáveis preenchidos e armazenados (${r.indicadores_armazenados} indicadores).`;
+          ? `Recuperação concluída às ${hora}: ${r.indicadores_recuperados} recuperados e ${r.indicadores_armazenados} armazenados para o Research (cobertura ${fmtNum(r.taxa_cobertura_pct, 1, '%')}${deltaTxt}${intTxt}). Restam ${r.falhas_pendentes} pendentes — toque em qualquer categoria para inspecionar.`
+          : `Recuperação concluída às ${hora}: 100% dos indicadores aplicáveis preenchidos e armazenados (${r.indicadores_armazenados} indicadores${intTxt}).`;
       } else {
         ui.mensagem = `Diagnóstico concluído às ${hora}: cobertura base de ${fmtNum(r.taxa_cobertura_pct, 1, '%')} com ${r.falhas_pendentes} pendentes. Toque em ⚡ Recuperar Ausentes para aplicar o motor de recuperação.`;
       }
@@ -1422,19 +2070,40 @@
     }
   }
 
-  function renderHealthCenterHtml() {
-    const r = ui.relatorio;
-    const ativosFiltrados = (r?.ativos || []).filter((a) => {
+  function filtrarAtivosUi(r) {
+    const CAUSAS_INDISP = new Set([CAUSAS.REALMENTE_INDISPONIVEL, CAUSAS.NAO_PUBLICADO, CAUSAS.INDISPONIVEL_FONTE, CAUSAS.NAO_COLETADO]);
+    return (r?.ativos || []).filter((a) => {
       if (ui.filtroMercado !== 'TODOS' && a.mercado !== ui.filtroMercado) return false;
       if (ui.filtroSetor !== 'TODOS' && a.tipo_setor !== ui.filtroSetor) return false;
-      if (ui.filtroStatus === 'PENDENTES') {
-        if ((a.ok_count || 0) >= (a.aplicaveis || 0)) return false;
+      const inds = Object.values(a.indicadores || {});
+      if (ui.filtroCausa) {
+        if (!inds.some((x) => x.causa === ui.filtroCausa)) return false;
+      } else if (ui.filtroStatus === 'PENDENTES') {
+        if (!inds.some((x) => [ESTADOS.MISSING, ESTADOS.STALE, ESTADOS.ERROR].includes(x.status))) return false;
+      } else if (ui.filtroStatus === 'RECUPERADOS') {
+        if (!(a.recuperados_count > 0)) return false;
+      } else if (ui.filtroStatus === 'ARMAZENADOS') {
+        if (!(a.ok_count > 0)) return false;
+      } else if (ui.filtroStatus === 'INDISPONIVEIS') {
+        if (!inds.some((x) => [ESTADOS.MISSING, ESTADOS.STALE, ESTADOS.ERROR].includes(x.status) && CAUSAS_INDISP.has(x.causa))) return false;
+      } else if (ui.filtroStatus === 'NAO_APLICAVEIS') {
+        if (!(a.nao_aplicaveis_count > 0)) return false;
+      } else if (ui.filtroStatus === 'BASE_NEGATIVA') {
+        if (!inds.some((x) => x.causa === CAUSAS.BASE_NEGATIVA)) return false;
+      } else if (ui.filtroStatus === 'FALHAS_SYNC') {
+        const chavesErro = new Set((r?.erros_log || []).map((e) => e.chave));
+        if (!chavesErro.has(a.chave)) return false;
       } else if (ui.filtroStatus !== 'TODOS' && a.status_ativo !== ui.filtroStatus) {
         return false;
       }
       if (ui.buscaTicker && !`${a.ticker} ${a.empresa}`.toUpperCase().includes(ui.buscaTicker.toUpperCase())) return false;
       return true;
     });
+  }
+
+  function renderHealthCenterHtml() {
+    const r = ui.relatorio;
+    const ativosFiltrados = filtrarAtivosUi(r);
     const detalhe = (r?.ativos || []).find((a) => a.ticker === ui.tickerDetalhe.toUpperCase()) || ativosFiltrados[0] || null;
     const fs = r?.fontes_status;
     const badgeFonte = (nome, st) =>
@@ -1445,16 +2114,22 @@
         ? ` <span style="font-size:11px;font-weight:600;color:${delta > 0 ? '#10b981' : '#ef4444'}">${delta > 0 ? '+' : ''}${fmtNum(delta, 1, 'pp')}</span>`
         : '';
 
+    const cardBtn = (statusKey, label, valor, cor = 'inherit') => {
+      const ativo = ui.filtroStatus === statusKey && !ui.filtroCausa;
+      return `<button type="button" data-dhc-status="${statusKey}" title="Filtrar por ${esc(label)}" style="text-align:left;padding:8px;border-radius:10px;background:${ativo ? 'rgba(201,166,107,.16)' : 'var(--bg2,rgba(128,128,128,.07))'};border:1px solid ${ativo ? 'rgba(201,166,107,.8)' : 'var(--bd,rgba(128,128,128,.18))'};color:inherit;cursor:pointer;touch-action:manipulation"><div style="font-size:10px;opacity:.75">${esc(label)} ▸</div><b style="font-size:16px;color:${cor}">${valor}</b></button>`;
+    };
+
     return `<section id="data-health-v1409" style="margin-top:10px;padding:14px;border-radius:14px;background:var(--card,var(--bg2,#fff));border:1px solid var(--bd,rgba(128,128,128,.25));color:var(--tx,inherit);box-shadow:0 2px 12px rgba(0,0,0,.06)">
       <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <div>
           <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac,#9a6b16);font-weight:700">DATA HEALTH CENTER · RECOVERY ENGINE v${VERSAO}</div>
           <h2 style="margin:2px 0 4px;font-size:17px">Central de Saúde dos Dados Fundamentalistas</h2>
-          <div style="font-size:11.5px;opacity:.8">${esc(r?.cobertura_real || 'Pronto para auditar e recuperar Brasil (CVM/B3) e EUA (SEC EDGAR/NYSE/Nasdaq) em lotes.')}</div>
+          <div style="font-size:11.5px;opacity:.8">${esc(r?.cobertura_real || 'Pronto para auditar e recuperar Brasil (CVM/B3/FIIs) e EUA (SEC EDGAR/NYSE/Nasdaq) em lotes.')}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button type="button" class="btn s" data-dhc-run="diag" ${ui.carregando ? 'disabled' : ''} style="touch-action:manipulation;cursor:pointer">🔍 Diagnóstico</button>
           <button type="button" class="btn an-conselho-cta" data-dhc-run="rec" ${ui.carregando ? 'disabled' : ''} style="padding:6px 12px;font-size:12px;touch-action:manipulation;cursor:pointer">⚡ Recuperar Ausentes</button>
+          ${r && r.falhas_pendentes > 0 ? `<button type="button" class="btn s" data-dhc-run="pend" ${ui.carregando ? 'disabled' : ''} style="touch-action:manipulation;cursor:pointer">↻ Reprocessar Pendentes</button>` : ''}
           ${r ? '<button type="button" class="btn s" data-dhc-export="1" style="touch-action:manipulation;cursor:pointer">⬇ Exportar JSON</button>' : ''}
         </div>
       </header>
@@ -1465,32 +2140,32 @@
 
       ${
         r
-          ? `${fs ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${badgeFonte('CVM', fs.cvm)}${badgeFonte('SEC', fs.sec)}${badgeFonte('Screener BR', fs.screenerBR)}${badgeFonte('Screener US', fs.screenerUS)}</div>` : ''}
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;margin-bottom:12px">
-              <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">ATIVOS ANALISADOS</div><b style="font-size:16px">${r.total_analisados}</b></div>
-              <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">COMPLETOS</div><b style="font-size:16px;color:#10b981">${r.completos}</b></div>
-              <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">PARCIAIS / SEM DADOS</div><b style="font-size:16px">${r.parciais} / ${r.sem_dados}</b></div>
-              <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">COBERTURA REAL</div><b style="font-size:16px;color:#10b981">${fmtNum(r.taxa_cobertura_pct, 1, '%')}</b>${deltaBadge}</div>
-              <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">RECUP. / ARMAZENADOS</div><b style="font-size:16px;color:var(--ac,#9a6b16)">${r.indicadores_recuperados} / ${r.indicadores_armazenados}</b></div>
-              <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">NÃO APLICÁVEIS (SETOR)</div><b style="font-size:16px">${r.indicadores_nao_aplicaveis}</b></div>
-              <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">BASE NEG. / INSUF.</div><b style="font-size:16px">${r.indicadores_insuficientes || 0}</b></div>
-              <button type="button" data-dhc-status="PENDENTES" title="Filtrar ativos com indicadores pendentes" style="text-align:left;padding:8px;border-radius:10px;background:${ui.filtroStatus === 'PENDENTES' ? 'rgba(239,68,68,.12)' : 'var(--bg2,rgba(128,128,128,.07))'};border:1px solid ${ui.filtroStatus === 'PENDENTES' ? '#ef4444' : 'var(--bd,rgba(128,128,128,.18))'};color:inherit;cursor:pointer;touch-action:manipulation"><div style="font-size:10px;opacity:.75">PENDENTES ▸</div><b style="font-size:16px;color:#ef4444">${r.falhas_pendentes}</b></button>
+          ? `${fs ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${badgeFonte('CVM', fs.cvm)}${badgeFonte('ITR 2026', fs.cvmDre2026)}${badgeFonte('FIIs', fs.fiis)}${badgeFonte('SEC', fs.sec)}${badgeFonte('Screener BR', fs.screenerBR)}${badgeFonte('Screener US', fs.screenerUS)}</div>` : ''}
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-bottom:12px">
+              <div style="padding:8px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.07));border:1px solid var(--bd,rgba(128,128,128,.18))"><div style="font-size:10px;opacity:.75">COBERTURA REAL (${r.total_analisados})</div><b style="font-size:16px;color:#10b981">${fmtNum(r.taxa_cobertura_pct, 1, '%')}</b>${deltaBadge}</div>
+              ${cardBtn('RECUPERADOS', 'RECUPERADOS', r.indicadores_recuperados, 'var(--ac,#9a6b16)')}
+              ${cardBtn('ARMAZENADOS', 'ARMAZENADOS', r.indicadores_armazenados, '#10b981')}
+              ${cardBtn('COMPLETO', 'COMPLETOS', r.completos, '#10b981')}
+              ${cardBtn('PENDENTES', 'PENDENTES', r.falhas_pendentes, '#ef4444')}
+              ${cardBtn('INDISPONIVEIS', 'INDISPONÍVEIS', r.indicadores_indisponiveis || 0, '#f59e0b')}
+              ${cardBtn('NAO_APLICAVEIS', 'NÃO APLICÁVEIS', r.indicadores_nao_aplicaveis, 'inherit')}
+              ${cardBtn('BASE_NEGATIVA', 'BASE NEGATIVA', r.indicadores_base_negativa || 0, 'inherit')}
+              ${cardBtn('FALHAS_SYNC', 'FALHAS SYNC', r.falhas_sync || 0, (r.falhas_sync || 0) > 0 ? '#ef4444' : '#10b981')}
             </div>
             ${
               Object.keys(r.por_categoria || {}).length
-                ? `<div style="font-size:11px;opacity:.85;margin-bottom:6px;line-height:1.45"><b>Causas dos pendentes (${r.falhas_pendentes}):</b> ${Object.entries(r.por_categoria)
+                ? `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;font-size:11px;margin-bottom:8px"><b>Causas dos pendentes (${r.falhas_pendentes}):</b> ${Object.entries(r.por_categoria)
                     .sort((a, b) => b[1] - a[1])
-                    .slice(0, 5)
-                    .map(([k, v]) => `${esc(k)}: <b>${v}</b>`)
-                    .join(' · ')}</div>`
+                    .map(([k, v]) => `<button type="button" data-dhc-causa="${esc(k)}" style="padding:2px 8px;border-radius:999px;font-size:11px;cursor:pointer;border:1px solid ${ui.filtroCausa === k ? '#ef4444' : 'var(--bd,rgba(128,128,128,.3))'};background:${ui.filtroCausa === k ? 'rgba(239,68,68,.14)' : 'transparent'};color:inherit">${esc(k)}: <b>${v}</b></button>`)
+                    .join('')}</div>`
                 : ''
             }
             ${
               Object.keys(r.por_insuficientes || {}).length
-                ? `<div style="font-size:11px;opacity:.75;margin-bottom:10px;line-height:1.45"><b>Não significativos / insuficientes (${r.indicadores_insuficientes || 0}):</b> ${Object.entries(r.por_insuficientes)
+                ? `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;font-size:11px;opacity:.85;margin-bottom:10px"><b>Não significativos / insuficientes (${r.indicadores_insuficientes || 0}):</b> ${Object.entries(r.por_insuficientes)
                     .sort((a, b) => b[1] - a[1])
-                    .map(([k, v]) => `${esc(k)}: <b>${v}</b>`)
-                    .join(' · ')}</div>`
+                    .map(([k, v]) => `<button type="button" data-dhc-causa="${esc(k)}" style="padding:2px 8px;border-radius:999px;font-size:11px;cursor:pointer;border:1px solid ${ui.filtroCausa === k ? 'var(--ac,#9a6b16)' : 'var(--bd,rgba(128,128,128,.25))'};background:${ui.filtroCausa === k ? 'rgba(201,166,107,.16)' : 'transparent'};color:inherit">${esc(k)}: <b>${v}</b></button>`)
+                    .join('')}</div>`
                 : ''
             }
 
@@ -1512,6 +2187,12 @@
               <select data-dhc-f="status" style="padding:6px;border-radius:8px;border:1px solid var(--bd,rgba(128,128,128,.25));background:var(--bg2,transparent);color:inherit;font-size:12px">
                 <option value="TODOS" ${ui.filtroStatus === 'TODOS' ? 'selected' : ''}>Todos Status</option>
                 <option value="PENDENTES" ${ui.filtroStatus === 'PENDENTES' ? 'selected' : ''}>Somente Pendentes</option>
+                <option value="RECUPERADOS" ${ui.filtroStatus === 'RECUPERADOS' ? 'selected' : ''}>Recuperados</option>
+                <option value="ARMAZENADOS" ${ui.filtroStatus === 'ARMAZENADOS' ? 'selected' : ''}>Armazenados</option>
+                <option value="INDISPONIVEIS" ${ui.filtroStatus === 'INDISPONIVEIS' ? 'selected' : ''}>Indisponíveis</option>
+                <option value="NAO_APLICAVEIS" ${ui.filtroStatus === 'NAO_APLICAVEIS' ? 'selected' : ''}>Não Aplicáveis</option>
+                <option value="BASE_NEGATIVA" ${ui.filtroStatus === 'BASE_NEGATIVA' ? 'selected' : ''}>Base Negativa</option>
+                <option value="FALHAS_SYNC" ${ui.filtroStatus === 'FALHAS_SYNC' ? 'selected' : ''}>Falhas de Sync</option>
                 <option value="COMPLETO" ${ui.filtroStatus === 'COMPLETO' ? 'selected' : ''}>Completos</option>
                 <option value="PARCIAL" ${ui.filtroStatus === 'PARCIAL' ? 'selected' : ''}>Parciais</option>
                 <option value="SEM_DADOS" ${ui.filtroStatus === 'SEM_DADOS' ? 'selected' : ''}>Sem Dados</option>
@@ -1521,9 +2202,9 @@
             ${
               detalhe
                 ? `<div style="padding:10px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.06));border:1px solid var(--bd,rgba(128,128,128,.2));margin-bottom:12px">
-                    <div style="font-size:13px;font-weight:700;margin-bottom:6px">Auditoria do Ativo: ${esc(detalhe.ticker)} · ${esc(detalhe.empresa)} (${esc(detalhe.tipo_setor)})</div>
+                    <div style="font-size:13px;font-weight:700;margin-bottom:6px">Auditoria do Ativo: ${esc(detalhe.ticker)} · ${esc(detalhe.empresa)} (${esc(detalhe.tipo_setor)})${detalhe.cnpj ? ` · CNPJ ${esc(detalhe.cnpj)}` : ''}</div>
                     <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11.5px">
-                      <thead><tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.2));text-align:left"><th style="padding:5px">Indicador</th><th>Valor</th><th>Status</th><th>Período</th><th>Fonte / Metodologia</th></tr></thead>
+                      <thead><tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.2));text-align:left"><th style="padding:5px">Indicador</th><th>Valor</th><th>Status</th><th>Período</th><th>Causa / Fonte / Metodologia</th></tr></thead>
                       <tbody>${Object.values(detalhe.indicadores || {})
                         .map(
                           (ind) => `<tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.1))">
@@ -1531,7 +2212,7 @@
                             <td>${ind.valor == null ? '—' : esc(String(ind.valor) + (ind.unidade ? ' ' + ind.unidade : ''))}</td>
                             <td><b>${esc(ind.status)}</b>${ind.recuperado ? ' ⚡' : ''}</td>
                             <td>${esc(ind.periodo)}</td>
-                            <td style="opacity:.85">${esc(ind.fonte)} · ${esc(ind.metodologia)}</td>
+                            <td style="opacity:.85">${ind.causa ? `<b>${esc(ind.causa)}</b> · ` : ''}${esc(ind.fonte)} · ${esc(ind.metodologia)}</td>
                           </tr>`
                         )
                         .join('')}</tbody>
@@ -1540,6 +2221,7 @@
                 : ''
             }
 
+            <div style="font-size:11px;opacity:.75;margin-bottom:4px">Exibindo ${Math.min(25, ativosFiltrados.length)} de ${ativosFiltrados.length} ativo(s)${ui.filtroCausa ? ` · causa: ${esc(ui.filtroCausa)}` : ''}</div>
             <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
               <thead><tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.2));text-align:left"><th style="padding:5px">Ativo</th><th>Mkt</th><th>Setor</th><th>Status</th><th>OK/Aplic.</th><th>Recup.</th><th></th></tr></thead>
               <tbody>${ativosFiltrados
@@ -1617,7 +2299,11 @@
       if (runBtn) {
         e.preventDefault();
         e.stopPropagation();
-        void rodarDiagnosticoBrowser(runBtn.getAttribute('data-dhc-run') === 'rec', { forcarRede: true });
+        const modo = runBtn.getAttribute('data-dhc-run');
+        void rodarDiagnosticoBrowser(modo !== 'diag', {
+          forcarRede: true,
+          somentePendentes: modo === 'pend',
+        });
         return;
       }
       const stBtn = t?.closest?.('[data-dhc-status]');
@@ -1625,7 +2311,17 @@
         e.preventDefault();
         e.stopPropagation();
         const alvo = stBtn.getAttribute('data-dhc-status');
+        ui.filtroCausa = '';
         ui.filtroStatus = ui.filtroStatus === alvo ? 'TODOS' : alvo;
+        montarHealthCenter();
+        return;
+      }
+      const causaBtn = t?.closest?.('[data-dhc-causa]');
+      if (causaBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const alvo = causaBtn.getAttribute('data-dhc-causa');
+        ui.filtroCausa = ui.filtroCausa === alvo ? '' : alvo;
         montarHealthCenter();
         return;
       }
@@ -1677,7 +2373,7 @@
       const f = e.target?.getAttribute?.('data-dhc-f');
       if (f === 'mercado') { ui.filtroMercado = e.target.value; montarHealthCenter(); }
       else if (f === 'setor') { ui.filtroSetor = e.target.value; montarHealthCenter(); }
-      else if (f === 'status') { ui.filtroStatus = e.target.value; montarHealthCenter(); }
+      else if (f === 'status') { ui.filtroCausa = ''; ui.filtroStatus = e.target.value; montarHealthCenter(); }
     });
     doc.addEventListener('input', (e) => {
       if (e.target?.matches?.('[data-dhc-busca]')) {
@@ -1709,6 +2405,10 @@
     INDICADORES_ALVO,
     classificarSetorMetodologia,
     indicadorAplicavelAoSetor,
+    indexarDocumentosCvmPorCnpj,
+    construirIndicesIdentidade,
+    resolverIdentidadeAtivo,
+    validarIntegridadeStore,
     construirUrlFonte,
     salvarIndicadoresRecuperados,
     carregarStoreIndicadores,
