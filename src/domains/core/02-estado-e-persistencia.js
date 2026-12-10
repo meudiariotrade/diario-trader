@@ -2326,8 +2326,13 @@ async function doAuth(e) {
 // Biblioteca e buffers pesados de estudo são locais: não entram no JSON do diário sincronizado.
 const pub = () => {
   const {
-    uid: e, st: t, up: a, lastSyncAt: o, books: livrosLocais,
+    uid: e, st: t, up: a, lastSyncAt: o, books: livrosLocais, mesaUndo: _mu,
     uniText: _ut, uniSerie: _us, uniCard: _uc, uniRevisaoNotas: _un, uniPdfStatus: _up,
+    uniStatus: _ust, uniFid: _uf, uniFlip: _ufl, uniTitle: _uti, uniDisc: _ud,
+    uniFlashDisc: _ufd, uniBusy: _ub, uniSource: _uso, uniRevisaoTema: _urt,
+    uniRevisaoAtual: _ura, uniRevisaoAviso: _urv, uniJanela: _uj,
+    uniSerieBusy: _usb, uniSerieErro: _use, uniSerieAtual: _usa,
+    erroSerie: _es, loading: _ld, busy: _bs,
     ...s
   } = S;
   const raw = { ...s, days: diarioDaysCanonical() };
@@ -2337,7 +2342,8 @@ const pub = () => {
       if (typeof v === "string" && v.length > 2000 && /^data:[^;]+;base64,/i.test(v)) return "";
       return v;
     }));
-    // v1335: garante que o snapshot fique abaixo de 950KB (limite seguro do Cloudflare D1) sem perder trades/dias/carteira.
+    // v1335/v1418: mantém o snapshot enxuto (<= 950KB quando possível) podando APENAS caches reconstruíveis,
+    // sem nunca apagar trades, days, ops, mesaTr, lanc, cart, rules, ir, planos ou watch.
     const MAX_BYTES = 950000;
     const byteLen = (obj) => {
       const str = JSON.stringify(obj);
@@ -2345,7 +2351,6 @@ const pub = () => {
     };
     if (byteLen(limpo) > MAX_BYTES) {
       if (limpo.ax && typeof limpo.ax === "object") {
-        // Remove primeiro caches/jornais/estudos pesados dentro de S.ax, preservando configurações leves.
         const pares = Object.entries(limpo.ax).map(([k, v]) => [k, JSON.stringify(v || "").length]).sort((x, y) => y[1] - x[1]);
         for (const [k, sz] of pares) {
           if (sz < 2048) break;
@@ -2356,11 +2361,35 @@ const pub = () => {
       if (byteLen(limpo) > MAX_BYTES && limpo.cnpi && Array.isArray(limpo.cnpi.ia) && limpo.cnpi.ia.length > 5) {
         limpo.cnpi = { ...limpo.cnpi, ia: limpo.cnpi.ia.slice(-5) };
       }
+      // v1418: se ainda exceder 950KB, remove caches transitórios de topo reconstruíveis antes de cair em lotes.
+      for (const cacheKey of ["olR", "olRu", "olRv", "replaySess", "replay", "ivh", "relsem", "relmes"]) {
+        if (byteLen(limpo) <= MAX_BYTES) break;
+        if (limpo[cacheKey] !== undefined) delete limpo[cacheKey];
+      }
     }
     return limpo;
   } catch {
     return raw;
   }
+};
+window.DiarioDiagnosticoSync = () => {
+  try {
+    const enc = typeof TextEncoder === "function" ? (x) => new TextEncoder().encode(x).length : (x) => x.length * 2;
+    const top = Object.entries(S || {}).map(([k, v]) => {
+      let b = 0; try { b = enc(JSON.stringify(v)); } catch {}
+      return { chave: k, bytes: b, kb: Math.round(b / 102.4) / 10 };
+    }).sort((a, b) => b.bytes - a.bytes).slice(0, 10);
+    const limpo = pub();
+    const bytesLimpo = enc(JSON.stringify(limpo));
+    return {
+      bytesLimpo,
+      kbLimpo: Math.round(bytesLimpo / 102.4) / 10,
+      usaLotes: bytesLimpo > 1400000,
+      pendentes: typeof filaPend === "function" ? filaPend() : null,
+      progresso: window.DiarioSyncProgresso || null,
+      maioresCampos: top,
+    };
+  } catch (e) { return { erro: String(e?.message || e) }; }
 };
 function syncSoon() {
   (clearTimeout(sT), SESS && (sT = setTimeout(() => sync(), 3e3)));
@@ -2519,7 +2548,7 @@ async function up(e = null, revision = null) {
     const data = pub();
     // Após conferência do espelho, todas as gravações do Diário usam D1.
     const result = window.DiarioD1Principal?.active(owner)
-      ? await window.DiarioD1Principal.save(SESS.at,revision,data)
+      ? await window.DiarioD1Principal.save(SESS.at,revision,data,(st)=>{if(st&&st.total>1){SY.msg=st.fase==='finalizando'?'Finalizando sincronização ('+st.total+'/'+st.total+')…':'Sincronizando parte '+st.atual+'/'+st.total+'…';uiSy();}})
       : await (await rq("/rest/v1/rpc/diario_salvar_revisao", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
