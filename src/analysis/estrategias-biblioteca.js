@@ -272,7 +272,7 @@ function renderModal(){
     :'<p class="eb-note">Ainda sem operações prospectivas encerradas para esta estratégia. Os sinais confirmados passam a ser registrados automaticamente sem alteração retroativa.</p>')+'</section></div>';
  }else if(modalState.tab==='ops'){
   body=ops.length
-   ?'<div class="eb-ops-list">'+ops.map(o=>'<div class="eb-op-row"><b>'+E(o.ticker)+'</b><span>'+E(o.market)+' · '+E(o.tf)+'</span><span>Nota '+E(o.score)+'/10</span><span>R/R '+E(o.rr)+'</span><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button></div>').join('')+'</div>'
+   ?'<div class="eb-ops-list">'+ops.map(o=>'<div class="eb-op-row"><b>'+E(o.ticker)+'</b><span>'+E(o.market)+' · '+E(o.tf)+'</span><span>Nota '+E(o.score)+'/10</span><span>Retorno '+E(o.rr)+'x o risco</span><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button></div>').join('')+'</div>'
    :'<p class="eb-note">Nenhuma oportunidade ativa registrada no momento para esta estratégia. Execute a varredura no Scanner Técnico para atualizar em tempo real.</p>';
  }
  el.innerHTML='<div class="eb-dialog" role="dialog" aria-modal="true" aria-label="Biblioteca de Estratégias">'+

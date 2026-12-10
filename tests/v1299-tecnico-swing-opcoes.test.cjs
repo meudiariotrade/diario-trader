@@ -33,7 +33,7 @@ test('v1299: scan do Técnico guarda os sinais com plano completo (nota ≥ 5, e
   assert.equal(x.rr, 1.08, 'Mesmo R/R do card do Técnico');
   assert.equal(x.confirmado, false);
   assert.ok(x.alertas.includes('Sem Volume'));
-  assert.ok(x.alertas.some((a) => /R\/R 1,08 abaixo de 1,5/.test(a)));
+  assert.ok(x.alertas.some((a) => /Retorno de 1,1 vezes o risco, abaixo de 1,5/.test(a)));
   // tempo gráfico intradiário não alimenta Swing/Opções
   T.syncFromTechnicalScan([linha('PETR4')], { market: 'BR', tf: '1h' });
   assert.equal(T.sinaisTecnico().length, 1);

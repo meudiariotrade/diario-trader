@@ -326,7 +326,7 @@ function tgDesenharGraficoPng(payload,candles){
   ctx.fillText(String(payload.ticker||'')+'  ·  '+subTit,padL,36);
   ctx.fillStyle='#94a3b8';
   ctx.font='500 13px system-ui, -apple-system, sans-serif';
-  const metaR=isOp?('Payoff '+fmt(payload.payoff,2)+'x · Venc. '+String(payload.vencimento||'')):('R/R '+fmt(payload.rr,2)+'x · MM20 (azul) · MM200 (cinza)');
+  const metaR=isOp?('Payoff '+fmt(payload.payoff,2)+'x · Venc. '+String(payload.vencimento||'')):('Retorno '+fmt(payload.rr,1)+' vezes o risco · MM20 (azul) · MM200 (cinza)');
   ctx.fillText(metaR,W-padR-ctx.measureText(metaR).width+16,35);
 
   ctx.fillStyle='#64748b';
@@ -445,7 +445,7 @@ async function tgEnviarEvento({id,tipo,payload,forcar=false}){
      :('<b>📊 '+E(pEnriq.ticker||'')+' · '+(pEnriq.categoria==='opcoes'?E(pEnriq.estrutura||'Opções'):'Swing Trade ('+E(pEnriq.market||'BR')+')')+'</b>\n'
       +(pEnriq.categoria==='opcoes'
         ?('Spot '+cur+' '+fmt(pEnriq.spotEntrada)+' · Débito '+cur+' '+fmt(pEnriq.riscoMax)+' · Payoff '+fmt(pEnriq.payoff,2)+'x')
-        :('Entrada '+cur+' '+fmt(pEnriq.entrada)+' · Stop '+cur+' '+fmt(pEnriq.stop)+' · Alvo '+cur+' '+fmt(pEnriq.alvo2||pEnriq.alvo1)+' (R/R '+fmt(pEnriq.rr,2)+'x)'))))
+        :('Entrada '+cur+' '+fmt(pEnriq.entrada)+' · Stop '+cur+' '+fmt(pEnriq.stop)+' · Alvo '+cur+' '+fmt(pEnriq.alvo2||pEnriq.alvo1)+' (retorno '+fmt(pEnriq.rr,1)+' vezes o risco)'))))
    :'';
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,tipo,payload:pEnriq,pngBase64,filename:'grafico-'+String(pEnriq.ticker||'ativo').toLowerCase()+'.png',caption,forcar})});
   const j=await r.json().catch(()=>({}));
@@ -817,7 +817,7 @@ function syncFromTechnicalScan(rows,opts={}){
      if(!mems.some(m=>m.dedup===mKey)){
       const motivo=x.radars?.falsoRompimento?'Falso rompimento / armadilha'
        :(x.flags||[]).length?'Filtro: '+x.flags.join(', ')
-       :rr===null||rr<1.5?'R/R abaixo do mínimo (1,5)'
+       :rr===null||rr<1.5?'Retorno abaixo do mínimo (1,5 vez o risco)'
        :'Sinal incompleto / aguardando confirmação';
       mems.unshift({
        id:'mem-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),
@@ -870,7 +870,7 @@ function syncFromTechnicalScan(rows,opts={}){
    pushAureaEvent({
     tipo:'confirmacao_entrada',ticker:r.ticker,teseId:id,
     titulo:'Entrada confirmada ('+(dir==='buy'?'Compra':'Venda')+') · '+r.ticker,
-    detalhe:'Estratégia '+strat+' em '+tf+' com nota '+fmt(x.score,1)+'/10 e R/R '+fmt(rr,2)+'.'
+    detalhe:'Estratégia '+strat+' em '+tf+' com nota '+fmt(x.score,1)+'/10 e retorno de '+fmt(rr,1)+' vezes o risco.'
    });
    criadas++;
   }
@@ -1878,7 +1878,7 @@ function syncSwingCripto(opts={}){
   const t1=R(entry*1.15,a.px>=100?2:4);
   const t2=R(entry*1.25,a.px>=100?2:4);
   const rr=R((t2-entry)/(entry-stop),2);
-  const explicacao='Entrada de Swing Trade em Cripto ('+a.tk+' · US$) com aceleração de momentum (+'+fmt(a.d1,1)+'% nas últimas 24h), gestão assimétrica de risco (-8% stop técnico) buscando alvos em US$ '+fmt(t1)+' e US$ '+fmt(t2)+' (R/R '+fmt(rr,2)+'x).';
+  const explicacao='Entrada de Swing Trade em Cripto ('+a.tk+' · US$) com aceleração de momentum (+'+fmt(a.d1,1)+'% nas últimas 24h), gestão assimétrica de risco (-8% stop técnico) buscando alvos em US$ '+fmt(t1)+' e US$ '+fmt(t2)+' (retorno de '+fmt(rr,1)+' vezes o risco).';
   const id='swg-cri-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);
   const tese={
    id,tipo:'tecnica',dedup:a.tk+'|cripto|buy|1d',status:'ativa',simulada:true,
@@ -1886,7 +1886,7 @@ function syncSwingCripto(opts={}){
    criadaEm:agora,expiraEm:new Date(Date.now()+20*86400000).toISOString(),validadeDias:20,
    cotacaoConfirmacao:entry,cotacaoAtual:entry,
    originais:{entrada:entry,gatilho:entry,stop,alvos:[t1,t2],rr,nota:7.5,costBps:COST_BPS.CRYPTO,slipBps:SLIP_BPS.CRYPTO},
-   confluencias:['Momentum 24h +'+fmt(a.d1,1)+'%','Liquidez global 24/7','R/R '+fmt(rr,2)+'x'],
+   confluencias:['Momentum 24h +'+fmt(a.d1,1)+'%','Liquidez global 24/7','Retorno '+fmt(rr,1)+' vezes o risco'],
    estrutura:'Momentum Cripto 24/7 · Stop Técnico -8%',explicacao,
    sparkline:[],ajustes:[],mfeR:0,maeR:0,resultadoR:null,motivoEncerramento:null,encerradaEm:null
   };
@@ -3125,7 +3125,7 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
    if(!arrSw.length)return;
    drawSectionHeader(titSw,subSw,MESAS_COR.sw);
    drawSummaryTable(
-    ['ATIVO','MERC.','ENTRADA (DATA)','ENT.','STOP','ALVO / R/R'],
+    ['ATIVO','MERC.','ENTRADA (DATA)','ENT.','STOP','ALVO / RETORNO'],
     arrSw.map(t=>{
      const o=t.originais||{},cur=CURR[t.market]||'R$';
      return [t.ticker,t.market||'BR',fmtDataCurta(t.criadaEm)||'-',cur+' '+fmt(o.entrada,2),cur+' '+fmt(o.stop,2),cur+' '+fmt(o.alvos?.[1]||o.alvos?.[0],2)+' ('+fmt(o.rr,2)+'x)'];
@@ -4308,7 +4308,7 @@ function guardarSinaisTecnico(rows,opts={}){
    const risco=Math.abs(g-stop),rr=N(pl.rr)!=null?R(N(pl.rr),2):risco>0?R(Math.abs(a1-g)/risco,2):null; // mesmo R/R do card do Técnico
    const alertas=[...(Array.isArray(x.flags)?x.flags:[])].map(String);
    if(x.radars?.falsoRompimento)alertas.push('Falso rompimento');
-   if(rr!==null&&rr<1.5)alertas.push('R/R '+fmt(rr,2)+' abaixo de 1,5');
+   if(rr!==null&&rr<1.5)alertas.push('Retorno de '+fmt(rr,1)+' vezes o risco, abaixo de 1,5');
    const tkU=String(r.ticker).toUpperCase();
    const prev=antMap.get(tkU+'|'+dir);
    const geradoEm=prev?.geradoEm||prev?.em||agora;
@@ -4408,7 +4408,7 @@ function cardSinalTec(x,corpo,acoes){
   '<span class="rtq-pill'+(x.confirmado?' ativa':'')+'">Nota '+fmt(x.nota,1)+'/10</span></div>'+
   (dtGer?'<p class="rtq-meta" style="margin:4px 0 6px">📅 Sinal gerado em <b>'+E(dtGer)+'</b></p>':'')+
   '<div class="rtq-kv"><div><span>Atual'+(cv.src?' · '+E(cv.src):'')+'</span><b>'+(px>0?cur+' '+fmt(px):'—')+'</b></div><div><span>'+(vd?'Gatilho (perder)':'Gatilho (romper)')+'</span><b>'+cur+' '+fmt(x.gatilho)+(dist!=null?' <small>('+(dist>0?'+':dist<0?'−':'')+fmt(Math.abs(dist),1)+'%)</small>':'')+'</b></div>'+
-  '<div><span>Stop</span><b>'+cur+' '+fmt(x.stop)+'</b></div><div><span>Alvo 1</span><b>'+cur+' '+fmt(x.alvo1)+'</b></div><div><span>R/R</span><b>'+(x.rr!=null?fmt(x.rr,2)+'×':'—')+'</b></div><div><span>Risco até o stop</span><b>'+(x.riscoPct!=null?fmt(x.riscoPct,2)+'%':'—')+'</b></div></div>'+
+  '<div><span>Stop</span><b>'+cur+' '+fmt(x.stop)+'</b></div><div><span>Alvo 1</span><b>'+cur+' '+fmt(x.alvo1)+'</b></div><div><span>Retorno/risco</span><b>'+(x.rr!=null?fmt(x.rr,1)+'x':'—')+'</b></div><div><span>Risco até o stop</span><b>'+(x.riscoPct!=null?fmt(x.riscoPct,2)+'%':'—')+'</b></div></div>'+
   (x.alertas?.length?'<p class="rtq-warn">⚠ '+x.alertas.map(E).join(' · ')+'</p>':'')+
   (x.obv||x.mtf?'<p class="rtq-meta">'+[x.obv?'OBV confirmado':'',x.mtf?'Tempos gráficos alinhados':''].filter(Boolean).join(' · ')+'</p>':'')+
   corpo+'<div class="rtq-acts">'+acoes+'<button type="button" class="btn s" data-dt815="foco" data-tk="'+E(x.ticker)+'">Terminal</button></div></article>';
@@ -4886,10 +4886,10 @@ function renderCentralTeses(manualHtml){
    const diasAb=diasEmAberto(t.criadaEm);
    const foraLegacy=foiCriadaForaDoPregao(t.criadaEm,t.market||'BR');
    const avSw=avisosMesaHtml(avisosMesaCard({...t,saude5:t.saude5,mm200:t.mm200},'swing',ctxAvSw));
-   const why=t.explicacao||('Setup '+t.estrategia+' confirmado com confluências: '+((t.confluencias||[]).join(', ')||'estrutura de tendência')+' e R/R '+fmt(o.rr)+'×.');
+   const why=t.explicacao||('Setup '+t.estrategia+' confirmado com confluências: '+((t.confluencias||[]).join(', ')||'estrutura de tendência')+' e retorno de '+fmt(o.rr)+' vezes o risco.');
    return '<article class="rtq-card rtq-card-swing"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(String(t.ticker).replace(/USDT$/,''),30)+'<div><span class="rtq-desk-tag rtq-tag-swing">SWING · '+(t.dir==='sell'?'VENDA · ':'')+E(t.market||'BR')+'</span> '+seloCarteiraReal(t.ticker,realMap,cur)+' <b>'+E(t.ticker)+'</b> <small>'+E(t.tf)+' · '+E(t.estrategia)+(t.dir==='sell'?' de venda':'')+'</small></div></div><span class="rtq-pill ativa">Em aberto · '+diasAb+'d</span></div>'+
     '<p class="rtq-meta" style="margin:6px 0 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>🔒 Entrada travada: <b>'+E(fmtDataCurta(t.criadaEm)||'—')+'</b> a <b>'+cur+' '+fmt(o.entrada)+'</b></span>'+(foraLegacy?'<span style="padding:1px 6px;border-radius:999px;font-size:10.5px;background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.35)">⚠ Criada fora do pregão (legada)</span>':'')+'</p>'+
-    '<div class="rtq-kv"><div><span>Entrada travada</span><b>'+cur+' '+fmt(o.entrada)+'</b></div><div><span>Atual'+tagSrc(cv.src)+'</span><b>'+cur+' '+fmt(pxAt)+(varPct!=null?' <small style="font-size:10.5px;color:'+(varPct>=0?'#34d399':'#f87171')+'">'+(varPct>=0?'+':'')+fmt(varPct,1)+'%</small>':'')+'</b></div><div><span>Stop travado</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo 1 / 2</span><b>'+cur+' '+fmt(o.alvos?.[0])+(o.alvos?.[1]?' / '+fmt(o.alvos[1]):'')+'</b></div><div><span>R/R · Nota</span><b>'+fmt(o.rr)+' · '+fmt(o.nota,1)+'</b></div><div><span>Status</span><b>Em aberto</b></div></div>'+
+    '<div class="rtq-kv"><div><span>Entrada travada</span><b>'+cur+' '+fmt(o.entrada)+'</b></div><div><span>Atual'+tagSrc(cv.src)+'</span><b>'+cur+' '+fmt(pxAt)+(varPct!=null?' <small style="font-size:10.5px;color:'+(varPct>=0?'#34d399':'#f87171')+'">'+(varPct>=0?'+':'')+fmt(varPct,1)+'%</small>':'')+'</b></div><div><span>Stop travado</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo 1 / 2</span><b>'+cur+' '+fmt(o.alvos?.[0])+(o.alvos?.[1]?' / '+fmt(o.alvos[1]):'')+'</b></div><div><span>Retorno/risco · Nota</span><b>'+fmt(o.rr)+' · '+fmt(o.nota,1)+'</b></div><div><span>Status</span><b>Em aberto</b></div></div>'+
     avSw+
     (d=>d?'<p class="rtq-meta rtq-dim">💼 Pelo capital: '+(d.qtd?'<b>'+d.qtd+' ações</b> · R$ '+fmt(d.alocado,2)+' · risco R$ '+fmt(d.risco,2)+' ('+fmt(d.riscoPct,2)+'%)'+(d.limitante!=='risco'?' · limitado pelo '+E(d.limitante):''):E(d.motivo))+'</p>':'')(dimSw.porId.get(t.id))+
     '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(why)+'</div>'+

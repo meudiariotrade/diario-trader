@@ -27,7 +27,7 @@ test('v1307: tocar na mesma coluna inverte; outra começa do maior (texto A→Z)
 
 test('v1307: cabeçalho com aria-sort e alternador com aria-pressed', () => {
   const h = T.cabecalho({ k: 'rr', dir: 1 }, '<th>Ações</th>');
-  assert.match(h, /aria-sort="ascending"><button type="button" class="tech1307-ord on" data-tech-ord="rr">R\/R ▲/);
+  assert.match(h, /aria-sort="ascending"><button type="button" class="tech1307-ord on" data-tech-ord="rr">Retorno\/risco ▲/);
   assert.equal((h.match(/aria-sort="none"/g) || []).length, T.COLS.length - 1);
   assert.match(h, /<th>Ações<\/th><\/tr>$/);
   const a = T.alternador('tabela');

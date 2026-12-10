@@ -99,7 +99,7 @@ test('v1200: Ficha dedicada Acoes EUA (viewUsAtivo) + graficos historicos 10 ano
   const hf = read('src/analysis/historico-fundamentos.js');
   const css = read('analises.css');
   assert.match(hf, /async function carregar\(tk,market\)/);
-  assert.match(hf, /return \{calcular,velocimetro,html,abrir,fechar,carregar\}/);
+  assert.match(hf, /return \{calcular,velocimetro,html,(?:qualidadeHtml,)?abrir,fechar,carregar\}/);
   assert.match(plus, /function histFundHtml\(/);
   assert.match(plus, /function viewUsAtivo\(/);
   assert.match(plus, /data-ap-usabrir="/);
