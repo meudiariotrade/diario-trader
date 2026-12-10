@@ -1273,15 +1273,19 @@
     if (_loadingUniverso && !force) return _loadingUniverso;
 
     _loadingUniverso = (async () => {
+      const RAW_SCR = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/screeners-dados/dados-publicos/';
       const [cvm, sec, scrBR, scrUS] = await Promise.all([
         fetchJsonComFallback('./dados-publicos/cvm-historico.json', RAW_GITHUB + 'cvm-historico.json'),
         fetchJsonComFallback('./dados-publicos/sec-fundamentos.json', RAW_GITHUB + 'sec-fundamentos.json'),
-        fetchJsonComFallback(SCREENERS_BASE + '/v1/screeners?market=BR&snapshot=1&universe=1', null),
-        fetchJsonComFallback(SCREENERS_BASE + '/v1/screeners?market=US&snapshot=1&universe=1', null),
+        fetchJsonComFallback(SCREENERS_BASE + '/v1/screeners?market=BR&snapshot=1&universe=1', RAW_SCR + 'screeners-BR.json'),
+        fetchJsonComFallback(SCREENERS_BASE + '/v1/screeners?market=US&snapshot=1&universe=1', RAW_SCR + 'screeners-US.json'),
       ]);
 
-      const listaBr = Array.isArray(scrBR?.items) ? scrBR.items : Array.isArray(scrBR?.rows) ? scrBR.rows : Array.isArray(scrBR) ? scrBR : [];
-      const listaUs = Array.isArray(scrUS?.items) ? scrUS.items : Array.isArray(scrUS?.rows) ? scrUS.rows : Array.isArray(scrUS) ? scrUS : [];
+      const recMesclar = typeof w.DiarioDataRecovery?.mesclarListaScreener === 'function' ? w.DiarioDataRecovery.mesclarListaScreener : null;
+      const brRaw = Array.isArray(scrBR?.universe_rows) ? scrBR.universe_rows : Array.isArray(scrBR?.items) ? scrBR.items : Array.isArray(scrBR?.rows) ? scrBR.rows : Array.isArray(scrBR) ? scrBR : [];
+      const usRaw = Array.isArray(scrUS?.universe_rows) ? scrUS.universe_rows : Array.isArray(scrUS?.items) ? scrUS.items : Array.isArray(scrUS?.rows) ? scrUS.rows : Array.isArray(scrUS) ? scrUS : [];
+      const listaBr = recMesclar ? recMesclar(brRaw, 'BR') : brRaw;
+      const listaUs = recMesclar ? recMesclar(usRaw, 'US') : usRaw;
 
       _cacheUniverso = normalizarUniversoQuant({ cvm, sec, screenerBR: listaBr, screenerUS: listaUs });
       return _cacheUniverso;
