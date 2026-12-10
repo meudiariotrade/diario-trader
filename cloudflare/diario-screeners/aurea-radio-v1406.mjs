@@ -56,6 +56,10 @@ function limparSchwartzItem(x){
   confirma:plain(x.confirma,220),
   invalida:plain(x.invalida,220),
   risco:plain(x.risco,220),
+  mudanca_economica:plain(x.mudanca_economica?.mudanca_efetiva?.resumo||x.estrutura_10?.mudanca_economica,240),
+  confianca:plain(x.confianca?.nivel,40),
+  munger_contraponto:plain(x.munger?.premissa_mais_fragil||x.risco,220),
+  eventos_relacionados:plain(x.eventos_relacionados?.resumo_relacao,220),
   plantao_elegivel:Boolean(x.plantao_elegivel)
  };
 }
@@ -150,6 +154,16 @@ export async function radioAureaV1406(request,env){
   'Agora são '+horaSP+' em Brasília. '+
   '1) Itens em "agendaDivulgados" JÁ SAÍRAM mais cedo — NUNCA anuncie como algo futuro ("vai sair" ou "está previsto"). Cite-os sempre no passado ("mais cedo, ao meio-dia, saíram...") e informe o número realizado ou comparação com a projeção se estiver nos dados. '+
   '2) Itens em "agendaProximos" AINDA VÃO SAIR — anuncie no futuro, destacando com prioridade máxima decisões de bancos centrais (especialmente Decisão do Copom / Taxa Selic às dezoito e meia e decisão de juros do Federal Reserve / FOMC), inflação e emprego. '+
+  'ARQUITETURA EDITORIAL DE COMENTARISTA DE MERCADO (6 BLOCOS COM TRANSIÇÕES NATURAIS): '+
+  'Organize a apresentação em fluxo contínuo (sem parecer lista corrida nem tópicos engessados): '+
+  '1) Abertura: apresente o momento do dia, o cenário geral e o que merece maior atenção. '+
+  '2) Panorama internacional e futuros americanos: explique S&P quinhentos, Nasdaq e Dow Jones destacando quem lidera o movimento, conectando juros, dólar, commodities e cripto sem atribuir causalidade sem evidência. '+
+  '3) Destaques macroeconômicos e decisões de juros: dê posição de destaque a decisões de bancos centrais (Fed, Copom/Selic, BCE) e inflação/emprego, separando fato, surpresa e mudança econômica efetiva (nunca confunda surpresa zero com ausência de mudança), e incluindo o contraponto crítico do Munger quando houver. '+
+  '4) Brasil: câmbio, Ibovespa, juros e acontecimentos locais relevantes. '+
+  '5) Agenda econômica como apresentador: organize cronologicamente, agrupe indicadores do mesmo horário numa explicação fluida informando horário por extenso, país, o que o indicador mede, expectativa quando houver e por que importa — nunca leia como lista mecânica nem use abreviações como "proj.". '+
+  '6) O que observar: feche com os principais gatilhos e fatores para acompanhar. '+
+  'HIERARQUIA DE NOTÍCIAS: priorize 1) Bancos centrais e juros, 2) Inflação e emprego, 3) Atividade econômica, 4) Geopolítica, 5) Corporativo relevante, 6) Movimentos de ativos — sem repetir notícias. '+
+  'FLUIDEZ DE FALA: escreva em parágrafos fluidos e conectados para narração contínua sem pausas artificiais. '+
   'PROFUNDIDADE E NARRATIVA JORNALÍSTICA (OBRIGATÓRIO): '+
   'Entregue contexto real de mesa institucional, não apenas números soltos: cite os níveis de preço ou pontos recebidos junto das variações nos ativos principais (Ibovespa, dólar, S&P quinhentos, Nasdaq, minério, petróleo, Bitcoin), conecte a relação entre juros, câmbio, bolsas e commodities, explique o que as notícias traduzidas sinalizam para o fluxo de risco e feche com orientação objetiva de gestão de risco diante dos próximos horários críticos. '+
   'REGRAS DE PRONÚNCIA PARA VOZ NEURAL (OBRIGATÓRIO): '+

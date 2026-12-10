@@ -38,12 +38,52 @@ function conditional(req,response,hit,policy=CACHE_CONTROL){
 // Só gera para quem está logado no app (token Supabase conferido apenas quando não há cache).
 const VOZES=new Set(['Charon','Kore','Puck','Fenrir','Aoede','Orus']);
 async function sha256Hex(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()}
+// v1412 — Compactador suave de silêncios PCM16 (elimina pausas artificiais >420ms mantendo respirações naturais de ~300ms).
+export function compactarSilenciosPcm16(pcm,rate=24000,opts={}){
+ if(!(pcm instanceof Uint8Array)||pcm.length<400)return pcm;
+ const sampleRate=Number(rate)>0?Number(rate):24000;
+ const maxSilMs=Number(opts.maxSilMs)||420;
+ const alvoSilMs=Number(opts.alvoSilMs)||300;
+ const bordaMs=Number(opts.bordaMs)||100;
+ const limiar=Number(opts.limiar)||260; // amplitude PCM16 (~0.8% full scale)
+ const janelaAmostras=Math.max(1,Math.round(sampleRate*0.02)); // blocos de 20ms
+ const totalAmostras=Math.floor(pcm.length/2);
+ const dv=new DataView(pcm.buffer,pcm.byteOffset,totalAmostras*2);
+ const blocos=[];
+ for(let i=0;i<totalAmostras;i+=janelaAmostras){
+  const fim=Math.min(totalAmostras,i+janelaAmostras);
+  let soma=0;
+  for(let j=i;j<fim;j++)soma+=Math.abs(dv.getInt16(j*2,true));
+  const media=soma/Math.max(1,fim-i);
+  blocos.push({ini:i,fim,sil:media<limiar});
+ }
+ const maxBlocos=Math.max(1,Math.round(maxSilMs/20));
+ const alvoBlocos=Math.max(1,Math.round(alvoSilMs/20));
+ const bordaBlocos=Math.max(1,Math.round(bordaMs/20));
+ const partes=[];
+ let i=0;
+ while(i<blocos.length){
+  if(!blocos[i].sil){partes.push(pcm.subarray(blocos[i].ini*2,blocos[i].fim*2));i++;continue;}
+  let j=i;
+  while(j<blocos.length&&blocos[j].sil)j++;
+  const run=j-i;
+  const ehBorda=(i===0||j===blocos.length);
+  const manter=ehBorda?Math.min(run,bordaBlocos):(run>maxBlocos?alvoBlocos:run);
+  if(manter>0)partes.push(pcm.subarray(blocos[i].ini*2,blocos[i+manter-1].fim*2));
+  i=j;
+ }
+ const totalBytes=partes.reduce((a,x)=>a+x.length,0);
+ if(totalBytes>=pcm.length||totalBytes<100)return pcm;
+ const out=new Uint8Array(totalBytes);
+ let off=0;for(const pt of partes){out.set(pt,off);off+=pt.length;}
+ return out;
+}
 function wav(pcm,rate=24000){const b=new Uint8Array(44+pcm.length),v=new DataView(b.buffer),t=(o,s)=>{for(let i=0;i<s.length;i++)b[o+i]=s.charCodeAt(i)};
  t(0,'RIFF');v.setUint32(4,36+pcm.length,true);t(8,'WAVE');t(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
  v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);t(36,'data');v.setUint32(40,pcm.length,true);b.set(pcm,44);return b}
 async function geminiTTS(env,texto,voz,estilo='aula'){
  const instr=estilo==='radio'
-  ?'Você é âncora titular da Rádio do Pregão, jornalista financeiro estilo Bloomberg em português brasileiro. Narre exatamente este texto com voz firme, elegante, sóbria e ritmo de boletim institucional ao vivo, com pausas naturais entre blocos e pronúncia brasileira impecável. Não invente nem acrescente palavras. Texto: '+texto
+  ?'Você é comentarista titular da Rádio do Pregão, analista de economia e mercado financeiro em português brasileiro. Narre exatamente este texto em fluxo contínuo, natural, claro e seguro, como uma conversa profissional ao vivo: use apenas respirações curtas na pontuação, SEM pausas longas ou silêncios prolongados entre frases ou assuntos, e com pronúncia brasileira impecável. Não invente nem acrescente palavras. Texto: '+texto
   :'Narre exatamente este texto em português brasileiro natural, como um professor experiente e acolhedor de análise técnica. Tom claro, conversacional, pausas naturais. Não invente nem acrescente palavras. Texto: '+texto;
  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',{method:'POST',
   headers:{'Content-Type':'application/json','x-goog-api-key':env.GEMINI_API_KEY},signal:AbortSignal.timeout(110000),
@@ -53,7 +93,12 @@ async function geminiTTS(env,texto,voz,estilo='aula'){
  const bin=atob(d.data),raw=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)raw[i]=bin.charCodeAt(i);
  if(raw.length>20e6)throw Error('Áudio grande demais');
  const rate=Number(/rate=(\d+)/.exec(String(d.mimeType||''))?.[1]||24000);
- return String(d.mimeType||'').includes('wav')?raw:wav(raw,rate);
+ if(String(d.mimeType||'').includes('wav')){
+  if(estilo==='radio'&&raw.length>44){const limpo=compactarSilenciosPcm16(raw.slice(44),rate);return wav(limpo,rate);}
+  return raw;
+ }
+ const pcmFinal=estilo==='radio'?compactarSilenciosPcm16(raw,rate):raw;
+ return wav(pcmFinal,rate);
 }
 async function logado(env,req){
  try{return Boolean(await autenticarUsuario(env,req))}catch{return false}
@@ -81,7 +126,7 @@ const screenersWorker={
    const texto=String(url.searchParams.get('t')||'').replace(/\s+/g,' ').trim(),voz=url.searchParams.get('v')||'Charon',estilo=url.searchParams.get('s')==='radio'?'radio':'aula';
    if([...url.searchParams.keys()].some(k=>!['t','v','s'].includes(k))||texto.length<2||texto.length>2500||!VOZES.has(voz))
     return json({error:'Texto ou voz inválidos'},400);
-   const cache=caches.default,key=new Request(url.origin+'/v1/voz?k='+(await sha256Hex(estilo+'|'+voz+'|'+texto)).slice(0,40)+'&rev='+(estilo==='radio'?'v1406-radio':'v861'));
+   const cache=caches.default,key=new Request(url.origin+'/v1/voz?k='+(await sha256Hex(estilo+'|'+voz+'|'+texto)).slice(0,40)+'&rev='+(estilo==='radio'?'v1412-radio':'v861'));
    const hit=await cache.match(key);if(hit)return hit;
    if(!env.GEMINI_API_KEY)return json({error:'Voz por IA ainda não configurada na Cloudflare (GEMINI_API_KEY)'},503);
    if(!await logado(env,request))return json({error:'Entre na conta do app para gerar a voz'},401);
