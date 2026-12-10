@@ -69,6 +69,9 @@ async function diarioLotes(req,env,uid,url,origin){
      !Number.isSafeInteger(part)||part<0||part>=total||typeof chunk!=='string'||!chunk.length||chunk.length>CHUNK_LIMIT)
    return out({error:'lote_invalido'},400,origin,env);
   const key=uploadId+':'+String(part).padStart(3,'0');
+  // v1427 (auditoria 360): envio interrompido deixava lotes para sempre. Na primeira parte de um envio novo,
+  // apaga só os lotes DESTE usuário com mais de 1 dia (nunca o diário nem cópias).
+  if(part===0)await env.DB.prepare("DELETE FROM private_documents WHERE owner=? AND collection=? AND updated_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day')").bind(uid,CHUNK_COL).run().catch(()=>{});
   try{
    await env.DB.prepare(
     "INSERT INTO private_documents(owner,collection,doc_key,payload,updated_at) VALUES (?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now')) "+
@@ -260,7 +263,20 @@ async function backups(req,env,uid,url,origin){
    const row=await env.DB.prepare("SELECT payload FROM private_documents WHERE owner=? AND collection='diario_backup' AND doc_key=?").bind(uid,key).first();
    if(!row)return out({error:'copia_nao_encontrada'},404,origin,env);
    const item=JSON.parse(row.payload);
-   return out({data:item.data,criado:item.criado},200,origin,env);
+   // v1427: cópia feita no servidor guarda o diário comprimido em "pacote".
+   const data=item.data??(typeof item.pacote==='string'?JSON.parse(await desempacotarSnapshot(item.pacote)):null);
+   return out({data,criado:item.criado},200,origin,env);
+ }
+ if(req.method==='POST'){
+   // v1427 (auditoria 360): cópia do dia a partir do diário já guardado, sem o aparelho reenviar o JSON
+   // (diário grande passava de 1,95 MB e a cópia falhava com "muito_grande").
+   const atual=await row(env.DB,uid,false);
+   if(!atual?.payload)return out({error:'sem_diario'},404,origin,env);
+   const pacote=String(atual.payload).startsWith('gz1:')?String(atual.payload):'gz1:'+b64(await fluxo(new TextEncoder().encode(String(atual.payload)),new CompressionStream('gzip')));
+   const item=JSON.stringify({user_id:uid,dia,criado:new Date().toISOString(),source_mt:Number(atual.source_mt)||0,pacote});
+   if(new TextEncoder().encode(item).length>LIMIT)return out({error:'muito_grande'},413,origin,env);
+   await env.DB.prepare("INSERT OR IGNORE INTO private_documents(owner,collection,doc_key,payload) VALUES (?,'diario_backup',?,?)").bind(uid,key,item).run();
+   return out({saved:true,dia,origem:'servidor'},200,origin,env);
  }
  if(req.method==='PUT'){
    if(Number(req.headers.get('content-length')||0)>LIMIT)return out({error:'muito_grande'},413,origin,env);
