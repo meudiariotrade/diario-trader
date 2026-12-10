@@ -51,7 +51,7 @@
   }
 
   /** Avalia risco real da operação cruzando Carteira, Memória, Sentimento e Agenda 48h. */
-  function avaliarComiteRisco({ ticker, setor = '', carteiraPos = [], trades = [], sentimento = null, agendaEvs = [], agoraMs = Date.now() } = {}) {
+  function avaliarComiteRisco({ ticker, setor = '', carteiraPos = [], trades = [], sentimento = null, agendaEvs = [], agoraMs = Date.now(), riscoCarteira } = {}) {
     const tk = String(ticker || '').trim().toUpperCase();
     const sec = String(setor || '').trim().toLowerCase();
     const pos = Array.isArray(carteiraPos) ? carteiraPos : [];
@@ -113,8 +113,21 @@
       severidade += 1;
     }
 
+    /* v1434: motor único de risco da carteira. Só pesa quando o cálculo do Início existe e é da carteira atual. */
+    const rc = riscoCarteira === undefined ? (w.DiarioRiscoCarteira?.ultimo?.() || null) : riscoCarteira;
+    let riscoCart = null;
+    if (rc && !rc.erro) {
+      const juntos = (Array.isArray(rc.pares) ? rc.pares : []).filter((p) => p && (p[0] === tk || p[1] === tk)).map((p) => [p[0] === tk ? p[1] : p[0], Number(p[2])]);
+      const at = (Array.isArray(rc.ativos) ? rc.ativos : []).find((a) => a?.tk === tk) || null;
+      const oculto = at && Number.isFinite(at.pesoRisco) && Number.isFinite(at.pesoValor) && at.pesoRisco - at.pesoValor >= 10;
+      if (juntos.length) alertas.push(`${tk} anda junto com ${juntos.slice(0, 3).map(([o, c]) => `${o} (correlação ${c.toFixed(2).replace('.', ',')})`).join(', ')} na carteira: aumentar a posição concentra a mesma aposta.`);
+      if (oculto) alertas.push(`${tk} é ${fmtPct(at.pesoValor)} do valor, mas responde por ${fmtPct(at.pesoRisco)} do risco da carteira.`);
+      if (juntos.length || oculto) severidade += 1;
+      riscoCart = { pares: juntos, pesoValor: at?.pesoValor ?? null, pesoRisco: at?.pesoRisco ?? null, ate: rc.ate || null, amostra: rc.amostra || null };
+    }
+
     const vereditoRisco = severidade >= 3 ? 'VETADO / AGUARDAR' : severidade >= 1 ? 'MEIA MÃO' : 'MÃO CHEIA (DENTRO DO PLANO)';
-    return { ticker: tk, pesoAtivo, pesoSetor, memoria: mem, sntVal, macroProx, alertas, severidade, vereditoRisco };
+    return { ticker: tk, pesoAtivo, pesoSetor, memoria: mem, sntVal, macroProx, alertas, severidade, vereditoRisco, riscoCarteira: riscoCart };
   }
 
   /** Monta o prompt estruturado de Debate Adversarial (TradingAgents) com contexto real do usuário. */
