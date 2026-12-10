@@ -179,5 +179,7 @@ jobs:
           git add -u
           if ! git diff --cached --quiet; then
             git commit -m "build: sincroniza bundles e manifestos da v891"
+            # v1424: coletas de dados publicam em dados-publicos/ no mesmo minuto; integra antes de enviar.
+            git pull --rebase origin main
             git push origin HEAD:main
           fi

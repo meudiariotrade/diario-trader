@@ -18,6 +18,10 @@ const TICKER_OK = /^[A-Z]{4}\d{1,2}$/;
 const COLUNAS_BR = ['name', 'description', 'sector', 'market_cap_basic', 'return_on_equity', 'return_on_invested_capital', 'price_earnings_ttm',
   'dividends_yield_current', 'dividend_payout_ratio_ttm', 'price_book_fq', 'enterprise_value_ebitda_current',
   'free_cash_flow_ttm', 'net_margin_ttm', 'net_debt_to_ebitda_fq', 'RSI', 'EMA200', 'close', 'Perf.1Y', 'Perf.1M', 'average_volume_30d_calc'];
+// v1424: EBITDA 12 meses e dívida líquida, pedidos à parte para que um campo novo nunca derrube a coleta principal.
+const COLUNAS_EXTRA = ['ebitda', 'net_debt'];
+// v1424: margem operacional e receita 12 meses (EBIT = margem × receita), também em consulta própria.
+const COLUNAS_OPERACIONAL = ['operating_margin', 'total_revenue'];
 const LOTE = 40;
 const COBERTURA_MINIMA = 0.9; // fração de lotes que precisa responder para gravar o arquivo
 
@@ -36,7 +40,24 @@ function listarTickers(cvm) {
   return [...set].sort();
 }
 
-async function consultarLote(tickers, tentativas = 2) {
+// v1424: ações ON/PN que compõem as units da base CVM (ex.: ALUP11 -> ALUP3/ALUP4). Servem só como
+// fonte de indicadores corporativos do mesmo CNPJ; não entram em "nao_encontrados".
+function listarClassesDeUnits(cvm, base = listarTickers(cvm)) {
+  const ja = new Set(base);
+  const out = new Map();
+  for (const tk of base) {
+    const m = /^([A-Z]{4})11$/.exec(tk);
+    const cnpj = cvm?.tickers?.[tk] || Motor.FALLBACK_CVM_OFICIAL?.[tk];
+    if (!m || !cnpj) continue;
+    for (const c of ['3', '4']) {
+      const alvo = m[1] + c;
+      if (!ja.has(alvo)) out.set(alvo, { unit: tk, cnpj: String(cnpj).replace(/\D/g, '') });
+    }
+  }
+  return out;
+}
+
+async function consultarLote(tickers, tentativas = 2, colunas = COLUNAS_BR) {
   let erro = null;
   for (let t = 1; t <= tentativas; t++) {
     try {
@@ -45,16 +66,17 @@ async function consultarLote(tickers, tentativas = 2) {
         redirect: 'error',
         signal: AbortSignal.timeout(18000),
         headers: { 'Content-Type': 'application/json', Origin: 'https://www.tradingview.com', Referer: 'https://www.tradingview.com/' },
-        body: JSON.stringify({ symbols: { tickers: tickers.map((x) => 'BMFBOVESPA:' + x), query: { types: [] } }, columns: COLUNAS_BR }),
+        body: JSON.stringify({ symbols: { tickers: tickers.map((x) => 'BMFBOVESPA:' + x), query: { types: [] } }, columns: colunas }),
       });
       if (r.status === 429 || r.status === 403) throw Object.assign(new Error('Fonte bloqueada/limitada HTTP ' + r.status), { bloqueio: true });
+      if (r.status === 400) throw Object.assign(new Error('Fonte recusou as colunas HTTP 400'), { colunas: true });
       if (!r.ok) throw new Error('Fonte HTTP ' + r.status);
       const d = await r.json();
       if (!Array.isArray(d?.data)) throw new Error('Scanner sem dados');
       return d.data;
     } catch (e) {
       erro = e;
-      if (e.bloqueio) throw e;
+      if (e.bloqueio || e.colunas) throw e;
       await new Promise((ok) => setTimeout(ok, 800 * t));
     }
   }
@@ -73,7 +95,25 @@ function montarRegistro(ticker, item, hojeIso) {
   };
 }
 
-async function coletar(tickers, consultar = consultarLote, agora = new Date()) {
+function aplicarOperacional(reg, item) {
+  const v = Array.isArray(item?.d) ? item.d : [];
+  const margem = finito(v[0]);
+  const receita = finito(v[1]);
+  if (margem != null) reg.margem_operacional = margem;
+  if (receita != null) reg.receita_ttm = receita;
+  return reg;
+}
+
+function aplicarExtras(reg, item) {
+  const v = Array.isArray(item?.d) ? item.d : [];
+  const ebitda = finito(v[0]);
+  const dl = finito(v[1]);
+  if (ebitda != null) reg.ebitda_ttm = ebitda;
+  if (dl != null) reg.divida_liquida = dl;
+  return reg;
+}
+
+async function coletar(tickers, consultar = consultarLote, agora = new Date(), classes = new Map()) {
   const hojeIso = agora.toISOString();
   const rows = [];
   const naoEncontrados = [];
@@ -81,8 +121,11 @@ async function coletar(tickers, consultar = consultarLote, agora = new Date()) {
   let lotesOk = 0;
   let lotes = 0;
   let bloqueado = false;
-  for (let i = 0; i < tickers.length; i += LOTE) {
-    const parte = tickers.slice(i, i + LOTE);
+  let extrasAtivos = true;
+  let operacionalAtivo = true;
+  const lista = [...tickers, ...[...classes.keys()].filter((t) => !tickers.includes(t))];
+  for (let i = 0; i < lista.length; i += LOTE) {
+    const parte = lista.slice(i, i + LOTE);
     lotes++;
     try {
       const dados = await consultar(parte);
@@ -92,23 +135,50 @@ async function coletar(tickers, consultar = consultarLote, agora = new Date()) {
         const tk = String(item?.s || '').split(':').pop().trim().toUpperCase();
         if (parte.includes(tk)) porTicker.set(tk, item);
       }
+      let extras = new Map();
+      if (extrasAtivos) {
+        try {
+          const dx = await consultar(parte, 2, COLUNAS_EXTRA);
+          for (const item of dx) extras.set(String(item?.s || '').split(':').pop().trim().toUpperCase(), item);
+        } catch (e) {
+          if (e?.bloqueio) throw e;
+          if (e?.colunas) extrasAtivos = false;
+          erros.push('extras: ' + String(e?.message || e).slice(0, 100));
+        }
+      }
+      const operacional = new Map();
+      if (operacionalAtivo) {
+        try {
+          const dx = await consultar(parte, 2, COLUNAS_OPERACIONAL);
+          for (const item of dx) operacional.set(String(item?.s || '').split(':').pop().trim().toUpperCase(), item);
+        } catch (e) {
+          if (e?.bloqueio) throw e;
+          if (e?.colunas) operacionalAtivo = false;
+          erros.push('operacional: ' + String(e?.message || e).slice(0, 100));
+        }
+      }
       for (const tk of parte) {
         const reg = porTicker.has(tk) ? montarRegistro(tk, porTicker.get(tk), hojeIso) : null;
-        if (reg) rows.push(reg);
-        else naoEncontrados.push(tk);
+        const classe = classes.get(tk);
+        if (reg) {
+          if (extras.has(tk)) aplicarExtras(reg, extras.get(tk));
+          if (operacional.has(tk)) aplicarOperacional(reg, operacional.get(tk));
+          if (classe) Object.assign(reg, { emissor_cnpj: classe.cnpj, classe_de_unit: classe.unit });
+          rows.push(reg);
+        } else if (!classe) naoEncontrados.push(tk);
       }
     } catch (e) {
       erros.push(String(e?.message || e).slice(0, 120));
       if (e?.bloqueio) { bloqueado = true; break; }
     }
   }
-  return { rows, naoEncontrados, erros, lotes, lotesOk, bloqueado, hojeIso };
+  return { rows, naoEncontrados, erros, lotes, lotesOk, bloqueado, hojeIso, extrasAtivos };
 }
 
 function montarArquivo(res, totalConsultados) {
   return {
     ok: true,
-    versao: 1423,
+    versao: 1424,
     gerado_em: res.hojeIso,
     fonte: 'TradingView scanner público (BMFBOVESPA) · coleta no GitHub Actions',
     escopo: 'Tickers da base CVM DFP (cvm-historico.json) — complemento do Screener BR elegível',
@@ -123,9 +193,9 @@ async function main() {
   const cvm = lerJson(CVM);
   if (!cvm?.tickers) throw new Error('cvm-historico.json ausente ou inválido');
   const tickers = listarTickers(cvm);
-  const res = await coletar(tickers);
+  const res = await coletar(tickers, consultarLote, new Date(), listarClassesDeUnits(cvm, tickers));
   const cobertura = res.lotes ? res.lotesOk / res.lotes : 0;
-  const resumo = { tickers: tickers.length, com_cotacao: res.rows.length, nao_encontrados: res.naoEncontrados.length, lotes: res.lotes, lotes_ok: res.lotesOk, bloqueado: res.bloqueado, erros: res.erros.slice(0, 5) };
+  const resumo = { tickers: tickers.length, com_cotacao: res.rows.length, nao_encontrados: res.naoEncontrados.length, lotes: res.lotes, lotes_ok: res.lotesOk, bloqueado: res.bloqueado, extras: res.extrasAtivos, com_ebitda: res.rows.filter((r) => r.ebitda_ttm != null).length, com_margem_operacional: res.rows.filter((r) => r.margem_operacional != null).length, erros: res.erros.slice(0, 5) };
   console.log(JSON.stringify(resumo));
   if (res.bloqueado || cobertura < COBERTURA_MINIMA || res.rows.length < tickers.length * 0.3) {
     // Mantém o arquivo anterior: um retrato parcial faria tickers bons parecerem sem negociação.
@@ -136,4 +206,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error('COMPLEMENTO NÃO GRAVADO: ' + String(e?.message || e)); process.exitCode = 1; });
-module.exports = { listarTickers, coletar, montarRegistro, montarArquivo, COLUNAS_BR };
+module.exports = { listarTickers, listarClassesDeUnits, coletar, montarRegistro, montarArquivo, aplicarExtras, aplicarOperacional, COLUNAS_BR, COLUNAS_EXTRA, COLUNAS_OPERACIONAL };

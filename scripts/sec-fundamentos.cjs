@@ -3,6 +3,8 @@
 // Roda no GitHub Actions; o app lê o JSON estático. Nenhum dado privado, nenhum acesso ao Supabase.
 // Metodologia (Faber/Morningstar/CFA): Total Yield = (dividendos pagos + recompras − emissões) ÷ valor de mercado;
 // margem de FCF = (caixa operacional − capex) ÷ receita; crescimento anual de receita e EPS diluído.
+// v1424: também guarda, por empresa, lucro, EBIT, D&A, patrimônio, caixa e dívida do último exercício
+// (10-K us-gaap ou 20-F ifrs-full), para o Research calcular ROE, ROIC e Dívida líquida/EBITDA com prova.
 const fs=require('node:fs'),path=require('node:path');
 const OUT=path.resolve(__dirname,'../dados-publicos/sec-fundamentos.json');
 const SNAP='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=US&snapshot=1&universe=1';
@@ -68,6 +70,81 @@ function retorno(facts,cap){
   total_shareholder_yield:r4((dividendos+liquida)/cap*100),
   prova:[rec&&prova(rec.x,rec.tag,'USD'),emi&&prova(emi.x,emi.tag,'USD'),div&&prova(div.x,div.tag,'USD')].filter(Boolean)};
 }
+// v1424: base para ROE, ROIC e Dívida líquida/EBITDA (10-K us-gaap ou 20-F ifrs-full), tudo do MESMO exercício
+// e na MESMA moeda do documento. Fatos de balanço (instantâneos) são lidos no fim desse exercício.
+const NS=['us-gaap','ifrs-full'];
+const T={
+ lucro:{'us-gaap':['NetIncomeLoss','NetIncomeLossAvailableToCommonStockholdersBasic','ProfitLoss'],'ifrs-full':['ProfitLossAttributableToOwnersOfParent','ProfitLoss']},
+ receita:{'us-gaap':REV,'ifrs-full':['Revenue','RevenueFromContractsWithCustomers']},
+ lpa:{'us-gaap':['EarningsPerShareDiluted'],'ifrs-full':['DilutedEarningsLossPerShare','BasicAndDilutedEarningsLossPerShare']},
+ ebit:{'us-gaap':['OperatingIncomeLoss'],'ifrs-full':['ProfitLossFromOperatingActivities']},
+ da:{'us-gaap':['DepreciationDepletionAndAmortization','DepreciationAmortizationAndAccretionNet','DepreciationAndAmortization','Depreciation'],'ifrs-full':['DepreciationAndAmortisationExpense','DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss','DepreciationExpense']},
+ ir:{'us-gaap':['IncomeTaxExpenseBenefit'],'ifrs-full':['IncomeTaxExpenseContinuingOperations']},
+ lair:{'us-gaap':['IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest','IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments'],'ifrs-full':['ProfitLossBeforeTax']},
+ patrimonio:{'us-gaap':['StockholdersEquity','StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest'],'ifrs-full':['EquityAttributableToOwnersOfParent','Equity']},
+ caixa:{'us-gaap':['CashAndCashEquivalentsAtCarryingValue','CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents','Cash'],'ifrs-full':['CashAndCashEquivalents']},
+};
+// Dívida bruta: uma tag que já soma curto+longo prazo, ou a soma das partes do mesmo balanço.
+const DIVIDA={'us-gaap':{total:['LongTermDebt','DebtLongtermAndShorttermCombinedAmount','LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities'],
+  partes:[['LongTermDebtNoncurrent','LongTermDebtAndCapitalLeaseObligations'],['LongTermDebtCurrent','DebtCurrent','LongTermDebtAndCapitalLeaseObligationsCurrent'],['ShortTermBorrowings','CommercialPaper']]},
+ 'ifrs-full':{total:['Borrowings'],partes:[['NoncurrentPortionOfNoncurrentBorrowings','LongtermBorrowings','NoncurrentBorrowings'],['CurrentPortionOfNoncurrentBorrowings','CurrentBorrowings','ShorttermBorrowings']]}};
+function fluxoNs(facts,ns,tags,unit){
+ for(const t of tags){const us=facts?.[ns]?.[t]?.units;if(!us)continue;
+  for(const u of unit?[unit]:Object.keys(us)){const por=new Map();
+   for(const x of us[u]||[]){
+    if(!ANUAL.has(String(x.form))||!x.start||!x.end||!x.filed||typeof x.val!=='number'||!Number.isFinite(x.val))continue;
+    if(!/^\d{10}-\d{2}-\d{6}$/.test(String(x.accn||'')))continue;
+    const d=dias(x.start,x.end);if(d<330||d>390)continue;
+    const old=por.get(x.end);if(!old||x.filed<old.filed)por.set(x.end,x);
+   }
+   if(por.size)return {ns,tag:t,unit:u,rows:[...por.values()].sort((a,b)=>b.end.localeCompare(a.end))};
+  }}
+ return null;
+}
+function instanteNs(facts,ns,tags,unit,fim){
+ for(const t of tags){const xs=facts?.[ns]?.[t]?.units?.[unit]||[];let best=null;
+  for(const x of xs){if(x.start||x.end!==fim||!ANUAL.has(String(x.form))||typeof x.val!=='number'||!Number.isFinite(x.val))continue;
+   if(!best||x.filed<best.filed)best=x}
+  if(best)return {ns,tag:t,unit,x:best};
+ }
+ return null;
+}
+const provaNs=(o)=>o&&({documento_id:o.x.accn,competencia:o.x.end,publicado_em:o.x.filed,periodo_inicio:o.x.start||null,
+ namespace:o.ns,codigo_xbrl:o.tag,unidade:o.unit,valor_reportado:o.x.val});
+function balanco(facts){
+ for(const ns of NS){
+  const luc=fluxoNs(facts,ns,T.lucro[ns]);if(!luc)continue;
+  const base=luc.rows[0],fim=base.end,moeda=luc.unit;
+  const no=(k)=>{const s=fluxoNs(facts,ns,T[k][ns],moeda);const x=s&&s.rows.find(r=>r.end===fim);return x?{ns,tag:s.tag,unit:moeda,x}:null};
+  const inst=(k)=>instanteNs(facts,ns,T[k][ns],moeda,fim);
+  let divida=instanteNs(facts,ns,DIVIDA[ns].total,moeda,fim),partes=[];
+  if(!divida){for(const grupo of DIVIDA[ns].partes){const p=instanteNs(facts,ns,grupo,moeda,fim);if(p)partes.push(p)}}
+  const L={lucro:{ns,tag:luc.tag,unit:moeda,x:base},ebit:no('ebit'),da:no('da'),ir:no('ir'),lair:no('lair'),patrimonio:inst('patrimonio'),caixa:inst('caixa')};
+  const v=(o)=>o?o.x.val:null;
+  const out={exercicio:fim,moeda,namespace:ns,formulario:String(base.form),documento_id:base.accn,
+   lucro_liquido:v(L.lucro),ebit:v(L.ebit),depreciacao_amortizacao:v(L.da),imposto_renda:v(L.ir),lucro_antes_ir:v(L.lair),
+   patrimonio_liquido:v(L.patrimonio),caixa:v(L.caixa),
+   divida_bruta:divida?divida.x.val:partes.length?partes.reduce((a,p)=>a+p.x.val,0):null,
+   prova:[L.lucro,L.ebit,L.da,L.ir,L.lair,L.patrimonio,L.caixa,divida,...partes].filter(Boolean).map(provaNs)};
+  return out;
+ }
+ return null;
+}
+// Receita e LPA anuais quando o emissor não usa us-gaap em USD (20-F em IFRS ou outra moeda).
+function serieAlternativa(facts,chave,unitSufixo=''){
+ for(const ns of NS){const t=T[chave][ns];
+  for(const tag of t){const us=facts?.[ns]?.[tag]?.units;if(!us)continue;
+   for(const u of Object.keys(us)){if(unitSufixo&&!u.endsWith(unitSufixo))continue;if(!unitSufixo&&u.includes('/'))continue;
+    const s=fluxoNs(facts,ns,[tag],u);if(s)return s}}}
+ return null;
+}
+function crescimentoNs(s){
+ if(!s||s.rows.length<2)return null;
+ const [cur,prev]=s.rows,gap=dias(prev.end,cur.end);
+ if(gap<320||gap>410||!(prev.val>0))return null;
+ const pv=(x)=>provaNs({ns:s.ns,tag:s.tag,unit:s.unit,x});
+ return {valor:r4((cur.val/prev.val-1)*100),prova:[pv(cur),pv(prev)]};
+}
 async function json(url,headers){const r=await fetch(url,{headers,signal:AbortSignal.timeout(25000)});return {status:r.status,body:r.ok?await r.json():null}}
 async function fatos(cik,estado){
  if(!estado.borda){
@@ -79,6 +156,7 @@ async function fatos(cik,estado){
  const e=await json(EDGE+cik,{Accept:'application/json'}).catch(()=>({status:0}));
  return e.body?.facts||null;
 }
+if(require.main!==module){module.exports={balanco,serieAlternativa,crescimentoNs,fluxoNs,instanteNs};return;}
 (async()=>{
  const snap=await fetch(SNAP,{signal:AbortSignal.timeout(30000)}).then(r=>r.json());
  // v1053: usa o CIK da própria linha (100% preenchido) quando a URL da SEC não veio no snapshot.
@@ -93,20 +171,31 @@ async function fatos(cik,estado){
    const rec=crescimento(primeiro(f,REV),'USD'),eps=crescimento(primeiro(f,['EarningsPerShareDiluted'],'USD/shares'),'USD/shares'),
     fcf=margemFcf(f),ret=retorno(f,cap);
    // v1053: remuneração em ações (% da receita, mesmo exercício) e série anual de receita (até 6 anos).
-   const revS=primeiro(f,REV),sbcX=anuais(f,'ShareBasedCompensation')[0],revSbc=sbcX&&revS?.rows.find(x=>x.end===sbcX.end&&x.val>0);
+   let revS=primeiro(f,REV);const sbcX=anuais(f,'ShareBasedCompensation')[0],revSbc=sbcX&&revS?.rows.find(x=>x.end===sbcX.end&&x.val>0);
    const sbc=sbcX&&revSbc?{valor:r4(sbcX.val/revSbc.val*100),prova:[prova(sbcX,'ShareBasedCompensation','USD'),prova(revSbc,revS.tag,'USD')]}:null;
+   // v1424: 20-F em IFRS (ou us-gaap em outra moeda): receita e LPA no padrão do próprio documento.
+   const revAlt=revS?null:serieAlternativa(f,'receita'),lpaAlt=eps?null:serieAlternativa(f,'lpa','/shares');
+   const recAlt=rec?null:crescimentoNs(revAlt),epsAlt=eps?null:crescimentoNs(lpaAlt);
+   if(!revS&&revAlt)revS={tag:revAlt.tag,rows:revAlt.rows};
+   const bal=balanco(f);
    const serieRec=revS?revS.rows.slice(0,6).map(x=>({fim:x.end,valor:x.val,documento_id:x.accn})):[];
    const c3=serieRec.length>=4&&serieRec[3].valor>0&&serieRec[0].valor>0?r4((Math.pow(serieRec[0].valor/serieRec[3].valor,1/3)-1)*100):null;
-   if(!rec&&!eps&&!fcf&&!ret&&!sbc){falhas++;continue}
+   if(!rec&&!eps&&!fcf&&!ret&&!sbc&&!recAlt&&!epsAlt&&!bal&&serieRec.length<3){falhas++;continue}
    const o={cik};
    if(sbc)o.stock_based_compensation=sbc.valor;if(serieRec.length>=3)o.serie_receita=serieRec;if(c3!==null)o.cagr_receita_3a=c3;
-   if(rec)o.revenue_growth_yoy=rec.valor;if(eps)o.eps_growth_yoy=eps.valor;if(fcf)o.fcf_margin=fcf.valor;
+   if(rec)o.revenue_growth_yoy=rec.valor;if(eps)o.eps_growth_yoy=eps.valor;
+   if(recAlt)o.revenue_growth_yoy=recAlt.valor;if(epsAlt)o.eps_growth_yoy=epsAlt.valor;
+   if(revAlt)o.moeda_documento=revAlt.unit;
+   if(bal){const {prova:pb,...resto}=bal;o.balanco=resto;}if(fcf)o.fcf_margin=fcf.valor;
    if(ret)Object.assign(o,{buyback_yield:ret.buyback_yield,total_shareholder_yield:ret.total_shareholder_yield,
     dividendos_pagos_yield:ret.dividendos_pagos_yield,retorno_exercicio:ret.exercicio,
     recompra_usd:ret.recompra_usd,emissao_usd:ret.emissao_usd,dividendos_pagos_usd:ret.dividendos_pagos_usd,market_cap_usd:cap});
    o.linhagem_indicadores={};
    if(rec)o.linhagem_indicadores.revenue_growth_yoy=rec.prova;
    if(eps)o.linhagem_indicadores.eps_growth_yoy=eps.prova;
+   if(recAlt)o.linhagem_indicadores.revenue_growth_yoy=recAlt.prova;
+   if(epsAlt)o.linhagem_indicadores.eps_growth_yoy=epsAlt.prova;
+   if(bal)o.linhagem_indicadores.balanco=bal.prova;
    if(fcf)o.linhagem_indicadores.fcf_margin=fcf.prova;
    if(ret)o.linhagem_indicadores.total_shareholder_yield=ret.prova;
    if(sbc)o.linhagem_indicadores.stock_based_compensation=sbc.prova;
