@@ -16,6 +16,38 @@
  * para o Schwartz como memória curta. Tudo no KV da Cloudflare; zero Supabase.
  */
 
+import {
+  analisarMudancaEconomica,
+  agruparEventosRelacionados,
+  classificarPapelEvento,
+  validarTemporalEQualidade,
+  selecionarAtivosContextuais,
+  classificarReacaoV2,
+  calcularConfiancaAnalise,
+  gerarContrapontoMungerPadrao,
+  montarEstrutura10Blocos,
+  montarAuditoriaSchwartz20,
+  classificarFonte,
+  avaliarFontesEDivergencias,
+  detectarNaturezaIndicador,
+} from './schwartz-motor-v1411.mjs';
+
+export {
+  analisarMudancaEconomica,
+  agruparEventosRelacionados,
+  classificarPapelEvento,
+  validarTemporalEQualidade,
+  selecionarAtivosContextuais,
+  classificarReacaoV2,
+  calcularConfiancaAnalise,
+  gerarContrapontoMungerPadrao,
+  montarEstrutura10Blocos,
+  montarAuditoriaSchwartz20,
+  classificarFonte,
+  avaliarFontesEDivergencias,
+  detectarNaturezaIndicador,
+};
+
 const KV_LISTA = 'diario:dados-saiu:v1';
 const KV_PLACAR = 'diario:placar-conselho:v1';
 const KV_PRE = 'diario:dado-pre:v1:';
@@ -37,7 +69,9 @@ export const ATIVOS = Object.freeze([
   { k: 'us10y', n: 'Treasury 10 anos', re: /^TVC:US10Y$/, y: '^TNX', tr: true, pb: true },
   { k: 'ouro', n: 'Ouro', re: /^TVC:GOLD$/, y: 'GC=F', tr: true },
   { k: 'spx', n: 'S&P 500', re: /^SP:SPX$/, y: '^GSPC' },
+  { k: 'nasdaq', n: 'Nasdaq 100', re: /^(?:NASDAQ:NDX|NASDAQ:IXIC)$/, y: '^IXIC' },
   { k: 'ibov', n: 'Ibovespa', re: /^BMFBOVESPA:WIN1!$/, y: '^BVSP' },
+  { k: 'btc', n: 'Bitcoin', re: /^(?:BINANCE:BTCUSDT|BITSTAMP:BTCUSD)$/, y: 'BTC-USD', tr: true },
 ]);
 const NOME_ATIVO = Object.fromEntries(ATIVOS.map((a) => [a.k, a.n]));
 
@@ -77,6 +111,10 @@ export function eventoTV(r) {
   return {
     id: String(r.id ?? ''), p: String(r.country || '').toUpperCase(), orig: String(r.title || r.indicator || '').trim(),
     em: r.date ? new Date(r.date).toISOString() : null, per: r.period || '',
+    data_divulgacao: r.date ? new Date(r.date).toISOString() : null,
+    data_vigencia: r.effectiveDate ? new Date(r.effectiveDate).toISOString() : (r.data_vigencia || null),
+    fonte: String(r.source || 'TradingView Economic Calendar').trim(),
+    coletado_em: new Date().toISOString(),
     atual: num(r.actual), proj: num(r.forecast), ant: num(r.previous), un: unit, escala: String(r.scale || ''),
   };
 }
@@ -105,7 +143,13 @@ export function reacaoAgora(pre, agoraItens, emMs) {
     const px = num(x?.px), t = Date.parse(x?.horarioPreco || x?.priceAt || '');
     if (!p || !(p.px > 0) || !(px > 0) || !Number.isFinite(t) || t < emMs + 60e3) continue;
     const v = a.pb ? (px - p.px) * 100 : (px / p.px - 1) * 100;
-    out.push({ k: a.k, n: a.n, v: Math.round(v * 100) / 100, pb: !!a.pb, hora: horaSp(t), min: Math.round((t - emMs) / 60e3) });
+    const vAbs = Math.round((px - p.px) * 1e4) / 1e4;
+    out.push({
+      k: a.k, n: a.n, v: Math.round(v * 100) / 100, pb: !!a.pb, hora: horaSp(t), min: Math.round((t - emMs) / 60e3),
+      cotacao_anterior: p.px, cotacao_posterior: px, variacao_abs: vAbs,
+      horario_pre: p.t || null, horario_pos: new Date(t).toISOString(),
+      fonte: String(x?.fonte || 'TradingView'), qualidade: a.tr ? 'tempo_real' : 'padrao',
+    });
   }
   return out;
 }
@@ -282,70 +326,14 @@ export function rotuloDesvio(surpresa, z, comDoEsperado = false) {
   return `${nBr(az, 1)} desvio${az >= 1.95 ? 's' : ''} ${dir}${comDoEsperado ? ' do esperado' : ''}`;
 }
 
-/** v1407 (Schwartz 2.0): valida realizado, esperado, anterior, unidades, preliminares e revisões antes de gerar análise. */
-export function validarDadoMacro(ev, hist = []) {
-  const alertas = [];
-  const atualOk = ev?.atual != null && Number.isFinite(Number(ev.atual));
-  const projOk = ev?.proj != null && Number.isFinite(Number(ev.proj));
-  const antOk = ev?.ant != null && Number.isFinite(Number(ev.ant));
-  if (!atualOk) alertas.push('Valor realizado ausente ou inválido.');
-  if (!projOk) alertas.push('Consenso de mercado ausente (sem base para surpresa).');
-  if (!antOk) alertas.push('Valor anterior ausente.');
-  const txtMeta = `${ev?.t || ''} ${ev?.orig || ''} ${ev?.per || ''}`;
-  const preliminar = /\b(prelim|preliminar|flash|pr[ée]via|1st est|advance)\b/i.test(txtMeta);
-  const revisadoLabel = /\b(revised|revisad[oa]|final)\b/i.test(txtMeta);
-  let revisaoAnterior = null;
-  const ult = lista(hist).filter((h) => h && h.atual != null && Number.isFinite(Number(h.atual))).slice(-1)[0];
-  if (antOk && ult && Math.abs(Number(ev.ant) - Number(ult.atual)) > 1e-6) {
-    revisaoAnterior = { anteriorPublicado: Number(ult.atual), anteriorRevisado: Number(ev.ant), diferenca: Math.round((Number(ev.ant) - Number(ult.atual)) * 1e6) / 1e6 };
-    alertas.push(`Dado anterior revisado de ${fmtValor(ult.atual, ev.un, ev.escala)} para ${fmtValor(ev.ant, ev.un, ev.escala)}.`);
-  }
-  return { ok: atualOk, alertas, preliminar, revisado: revisadoLabel || !!revisaoAnterior, revisaoAnterior, semConsenso: !projOk, unidade: String(ev?.un || ''), escala: String(ev?.escala || '') };
+/** v1411 (Schwartz 2.0): valida realizado, esperado, anterior, datas (divulgação/referência/vigência), revisões, fontes e cotações. */
+export function validarDadoMacro(ev, hist = [], reacao = [], opcoes = {}) {
+  return validarTemporalEQualidade(ev, hist, reacao, opcoes);
 }
 
-/** v1407 (Schwartz 2.0): classifica automaticamente a reação de mercado em 4 categorias fechadas. */
-export function classificarReacaoMacro(reg) {
-  const reacao = lista(reg?.reacao);
-  const relevantes = reacao.filter((x) => Number.isFinite(x?.v) && Math.abs(x.v) >= (x.pb ? 1 : 0.05));
-  if (reacao.length < 2 || relevantes.length < 2) {
-    return {
-      codigo: 'REAÇÃO INCOMPLETA',
-      justificativa: reacao.length === 0
-        ? 'Ainda não há cotações pós-divulgação disponíveis para avaliar a reação dos ativos.'
-        : `Apenas ${relevantes.length} ativo(s) com movimento mensurável após o dado; evidência insuficiente para concluir direção.`,
-    };
-  }
-  const ref = new Map();
-  for (const a of lista(reg?.hist?.ativos)) {
-    if (a?.k && Number.isFinite(a.mediana) && Math.abs(a.mediana) >= (a.pb ? 1 : 0.05)) ref.set(a.k, Math.sign(a.mediana));
-  }
-  const dir = reg?.leitura?.direcao;
-  if (dir?.ativo && ['sobe', 'cai'].includes(dir.sentido)) ref.set(dir.ativo, dir.sentido === 'sobe' ? 1 : -1);
-
-  let alinhados = 0, opostos = 0, comparados = 0;
-  for (const x of relevantes) {
-    const esp = ref.get(x.k);
-    if (!esp) continue;
-    comparados++;
-    if (Math.sign(x.v) === esp) alinhados++; else opostos++;
-  }
-  if (comparados === 0) {
-    const pos = relevantes.filter((x) => x.v > 0).length;
-    const neg = relevantes.length - pos;
-    if (pos > 0 && neg > 0) {
-      return { codigo: 'CONFLITO MACRO', justificativa: 'Os ativos observados reagem em direções opostas e não há referência histórica suficiente para uma leitura direcional única.' };
-    }
-    return { codigo: 'REAÇÃO INCOMPLETA', justificativa: 'Há movimento inicial nos ativos, mas sem referência de consenso/histórico suficiente para confirmar direção macro.' };
-  }
-  const taxaConf = alinhados / comparados;
-  const taxaDiv = opostos / comparados;
-  if (taxaConf >= 0.65) {
-    return { codigo: 'CONFIRMAÇÃO', justificativa: `${alinhados} de ${comparados} ativo(s) com referência reagem no sentido compatível com a leitura macro.` };
-  }
-  if (taxaDiv >= 0.65) {
-    return { codigo: 'DIVERGÊNCIA', justificativa: `${opostos} de ${comparados} ativo(s) com referência reagem em sentido oposto ao sugerido pela leitura macro.` };
-  }
-  return { codigo: 'CONFLITO MACRO', justificativa: `Sinais mistos entre os ativos (${alinhados} compatível(is) vs. ${opostos} em sentido oposto); existem forças opostas no pregão.` };
+/** v1411 (Schwartz 2.0): classifica reação com cobertura de amostra, fatores concorrentes e rótulo complementar SEM SURPRESA. */
+export function classificarReacaoMacro(reg, opcoes = {}) {
+  return classificarReacaoV2(reg, opcoes);
 }
 
 /** v1407 (Schwartz 2.0): constrói a análise estruturada canônica (fonte única de verdade para Telegram e Rádio 2.0). */
@@ -353,8 +341,14 @@ export function montarAnaliseSchwartz20(reg, statusTelegram = 'pendente') {
   const em = Date.parse(reg.em);
   const v = (x) => fmtValor(x, reg.un, reg.escala);
   const e = reg.est || {};
-  const validacao = reg.validacao || validarDadoMacro(reg, []);
+  const validacao = reg.validacao || validarDadoMacro(reg, reg.histBruto || [], reg.reacao || []);
+  const mudanca = reg.mudanca || analisarMudancaEconomica(reg, reg.histBruto || [], e);
   const classificacao = classificarReacaoMacro(reg);
+  const confianca = calcularConfiancaAnalise(reg, validacao, classificacao);
+  const munger = gerarContrapontoMungerPadrao(reg, mudanca, validacao, classificacao);
+  const relacao = reg.relacao || { consolidado: false, associados: [], resumo_relacao: '' };
+  const estrutura_10 = montarEstrutura10Blocos(reg, { mudanca, validacao, classificacao, confianca, munger, relacao });
+  const auditoria = montarAuditoriaSchwartz20(reg, { mudanca, validacao, classificacao, confianca, munger, relacao, guardrails: reg?.leitura?.guardrails || [] });
   const casasSurp = reg.un === '%' ? 2 : (Math.abs(Math.round((e.surpresa || 0) * 100) % 10) > 0 ? 2 : (RE_MOEDA.test(String(reg.un || '')) || /^(?:B|M|T)$/i.test(String(reg.escala || '')) ? 1 : (Number.isInteger(e.surpresa) || Math.abs(e.surpresa || 0) >= 100 ? 0 : 2)));
   const surpStr = e.surpresa != null
     ? `${sinal(e.surpresa, casasSurp)}${reg.un === '%' ? ' p.p.' : (reg.escala || '')}${rotuloDesvio(e.surpresa, e.z, true) ? ' (' + rotuloDesvio(e.surpresa, e.z, true) + ')' : ''}`
@@ -397,6 +391,13 @@ export function montarAnaliseSchwartz20(reg, statusTelegram = 'pendente') {
     confirma: le.confirma || '',
     invalida: le.invalida || '',
     risco: le.risco || '',
+    mudanca_economica: mudanca,
+    confianca,
+    munger,
+    eventos_relacionados: relacao,
+    estrutura_10,
+    auditoria,
+    temporal: validacao.temporal,
     validacao,
     plantao_elegivel: plantaoElegivel,
     status: { telegram: statusTelegram, radio: 'disponivel' },
@@ -427,8 +428,18 @@ export function montarAlerta(reg, agora = Date.now()) {
     L.push('', '<b>Reação agora</b> (antes × depois da divulgação)');
     L.push(reg.reacao.map((x) => `${esc(x.n)} <code>${x.pb ? sinal(x.v, 1) + ' pb' : sinal(x.v) + '%'}</code>`).join(' · ') + ` <i>(cotações até ${esc(reg.reacao[0].hora)})</i>`);
   }
+  if (s20.mudanca_economica?.mudanca_efetiva?.disponivel) {
+    L.push(`<b>Mudança econômica:</b> ${esc(s20.mudanca_economica.mudanca_efetiva.resumo)}`);
+  }
+  if (s20.eventos_relacionados?.consolidado && s20.eventos_relacionados.resumo_relacao) {
+    L.push(`<b>Eventos relacionados:</b> ${esc(s20.eventos_relacionados.resumo_relacao)}`);
+  }
   if (s20.classificacao?.codigo) {
-    L.push(`<b>Classificação da reação:</b> <code>${esc(s20.classificacao.codigo)}</code> — ${esc(s20.classificacao.justificativa)}`);
+    const tagSemSurp = s20.classificacao.sem_surpresa ? ' · <code>SEM SURPRESA</code>' : '';
+    L.push(`<b>Classificação da reação:</b> <code>${esc(s20.classificacao.codigo)}</code>${tagSemSurp} — ${esc(s20.classificacao.justificativa)}`);
+  }
+  if (s20.confianca?.nivel) {
+    L.push(`<b>Confiança da análise:</b> <code>${esc(s20.confianca.nivel)}</code> (${s20.confianca.score}/100)`);
   }
   if (reg.hist?.ativos?.length) {
     L.push('', `<b>Histórico</b>: nas ${reg.hist.n} vezes em que veio ${e.surpresa > 0 ? 'acima' : 'abaixo'} do esperado (desde ${esc(mesAno(Date.parse(e.desde)))}), no dia:`);
@@ -527,8 +538,13 @@ async function leituraConselho(env, reg, memo) {
     evento: { pais: NOME_PAIS[reg.p] || reg.p, codigo_pais: reg.p, titulo: reg.t, titulo_original: reg.orig, periodo: reg.per, hora_brasilia: horaSp(Date.parse(reg.em)) },
     numeros: { veio: reg.atual, esperado: reg.proj, anterior: reg.ant, unidade: reg.un, escala: reg.escala },
     surpresa: reg.est ? { valor: reg.est.surpresa, unidade_diferenca: reg.un === '%' ? 'p.p.' : (reg.escala || reg.un || ''), desvios: reg.est.z, amostra: reg.est.n, amostra_pequena: reg.est.pequena } : null,
+    mudanca_economica: reg.mudanca || analisarMudancaEconomica(reg, [], reg.est),
+    temporal: reg.validacao?.temporal || null,
     validacao_dados: reg.validacao || null,
     classificacao_preliminar: classificarReacaoMacro(reg),
+    confianca_preliminar: calcularConfiancaAnalise(reg, reg.validacao || validarDadoMacro(reg, []), classificarReacaoMacro(reg)),
+    eventos_relacionados: reg.relacao || null,
+    eventos_concorrentes: lista(reg.eventos_concorrentes),
     reacao_agora: reg.reacao, historico_mesmo_sentido: reg.hist, memoria_do_conselheiro: memo,
     ativos_referencia_pais: ATIVOS_REF_PAIS[reg.p] || ATIVOS_REF_PAIS.US,
     ativos_validos_para_direcao: ATIVOS.map((a) => a.k), evento_grande: reg.grande,
@@ -556,7 +572,11 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     if (Object.keys(snap).length) await env.NEWS_CACHE.put(k, JSON.stringify({ em: ms, snap }), { expirationTtl: 86400 }).catch(() => {});
     feitos.push({ id: e.id, status: 'snapshot' });
   }
-  for (const e of pos) {
+  const gruposPos = agruparEventosRelacionados(pos);
+  for (const grupo of gruposPos) {
+    const e = grupo.principal;
+    const tPrinc = Date.parse(e.em);
+    const concorrentes = pos.filter((o) => o && o.id !== e.id && !grupo.associados.some((a) => a.id === o.id) && Number.isFinite(Date.parse(o.em)) && Math.abs(Date.parse(o.em) - tPrinc) <= 30 * 60e3).map((o) => ({ id: o.id, p: o.p, t: o.t || o.orig, em: o.em }));
     const lock = KV_ENV + e.id;
     const lockObj = await env.NEWS_CACHE.get(lock, 'json').catch(() => null);
     if (lockObj?.fase === 'montando' && ms - Number(lockObj.em || 0) < 120e3) continue;
@@ -582,8 +602,10 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
       await Promise.all(ATIVOS.map(async (a) => { series[a.k] = await serieDiaria(env, f, a.y).catch(() => null); }));
       histC = historicoCondicional(hist, est, series);
     }
-    const validacao = validarDadoMacro({ ...ev, t: e.t || ev.orig }, hist);
-    const reg = { id: String(e.id), p: ev.p, t: e.t || ev.orig, orig: ev.orig, em: ev.em || e.em, per: ev.per, atual: ev.atual, proj: ev.proj, ant: ev.ant, un: ev.un, escala: ev.escala, est, reacao, hist: histC, validacao, grande: GRANDE.test(ev.orig), modo: 'pos_divulgacao', votos: { up: 0, down: 0 } };
+    const validacao = validarDadoMacro({ ...ev, t: e.t || ev.orig }, hist, reacao);
+    const mudanca = analisarMudancaEconomica({ ...ev, t: e.t || ev.orig }, hist, est);
+    const relacao = { consolidado: grupo.consolidado, evitou_dupla_contagem: grupo.evitou_dupla_contagem, associados: grupo.associados.map((a) => ({ id: a.id, t: a.t || a.orig, orig: a.orig, em: a.em })), resumo_relacao: grupo.resumo_relacao };
+    const reg = { id: String(e.id), p: ev.p, t: e.t || ev.orig, orig: ev.orig, em: ev.em || e.em, per: ev.per, atual: ev.atual, proj: ev.proj, ant: ev.ant, un: ev.un, escala: ev.escala, est, mudanca, relacao, eventos_concorrentes: concorrentes, reacao, hist: histC, validacao, grande: GRANDE.test(ev.orig), modo: 'pos_divulgacao', votos: { up: 0, down: 0 } };
     const regs = lista(await env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null));
     reg.leitura = await leituraConselho(env, reg, memoria(regs, reg.orig));
     reg.schwartz20 = montarAnaliseSchwartz20(reg, 'pendente');
