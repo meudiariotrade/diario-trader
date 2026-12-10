@@ -107,7 +107,7 @@ function enrich(raw,X,CVM){const CR=X?.crescimento||{};
   /* v1429: preço justo da fonte única (DiarioScreenersInteligencia.precoJustoAcao), o mesmo dos PDFs e das Análises. */
   const pj=SI?.precoJustoAcao?SI.precoJustoAcao(rRec,macro,{isBanco}):null;
   const vd=pj?{keNominalPct:pj.keNominalPct,yieldBazinPct:pj.yieldBazinPct,metodoLabel:pj.metodo,justo:pj.justo}:null;
-  const graham=pj?pj.graham:(lpa>0&&vpa>0?Math.sqrt(22.5*lpa*vpa):null);
+  const graham=pj?pj.graham:(SI?.grahamValor?SI.grahamValor(lpa,vpa):null);
   const bazin=pj?pj.bazin:null,gordon=pj?pj.gordon:null;
   const justo=pj?pj.justo:graham;
   const precoJustoPB=pj?.precoJustoPB??null,justifiedPB=pj?.justifiedPB??null;
@@ -866,7 +866,7 @@ function calcRun(root){if(!root)return;const p=Number(root.dataset.preco);root.q
    custom='<div class="ap-dcf-top"><span class="ap-tag '+ratCls+'">Rating DCF: '+rat+'</span><small class="ap-mut">Cotação atual: '+(p?brl(p):'—')+'</small></div>'+
     '<div class="ap-dcf-scs">'+scen('Bear (Conservador)',bear,'g−2% · WACC+1,5%')+scen('Base (Alvo 12M)',base,'Premissas atuais')+scen('Bull (Otimista)',bull,'g+2% · WACC−1,5%')+'</div>'+mat;
    break}
-  case 'graham':v=g('lpa')>0&&g('vpa')>0?Math.sqrt(22.5*g('lpa')*g('vpa')):null;break;case 'bazin':v=g('dpa')>0&&g('y')>0?g('dpa')/(g('y')/100):null;break;
+  case 'graham':v=w.DiarioScreenersInteligencia?.grahamValor?w.DiarioScreenersInteligencia.grahamValor(g('lpa'),g('vpa')):null;break;case 'bazin':v=g('dpa')>0&&g('y')>0?g('dpa')/(g('y')/100):null;break;
   case 'gordon':v=g('dpa')>0&&g('k')>g('g')?g('dpa')*(1+g('g')/100)/((g('k')-g('g'))/100):null;break;case 'novo':v=g('l')>0&&g('a')>0&&g('y')>0?g('l')*(g('p')/100)/g('a')/(g('y')/100):null;break;
   case 'fii_bazin':v=g('dpa')>0&&g('y')>0?g('dpa')/(g('y')/100):null;break;
   case 'fii_spread':v=g('dpa')>0&&(g('ntnb')+g('sp'))>0?g('dpa')/((g('ntnb')+g('sp'))/100):null;break;
