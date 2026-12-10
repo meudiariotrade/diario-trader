@@ -46,16 +46,38 @@
       subsFh = fh; g(() => root.TRM.trFinnhub(fh ? [...new Set([...atuais, fh])] : atuais));
     }
   }
+  /* v1422: junta candles diários repetidos no fim do vetor (mesmo dia ou horário fora de ordem), que a versão
+   * anterior deixava no cache. O candle mais antigo do dia fica com a abertura e o volume; os de cima só levam
+   * máxima, mínima e fechamento. */
+  function limpaDiario(L, dia) {
+    while (L.length > 1) {
+      const a = L[L.length - 2], b = L[L.length - 1];
+      if (!Array.isArray(a) || !Array.isArray(b) || (b[0] > a[0] && dia(b[0]) !== dia(a[0]))) break;
+      if (b[2] > 0) a[2] = Math.max(a[2], b[2]);
+      if (b[3] > 0) a[3] = Math.min(a[3], b[3]);
+      if (b[4] > 0) a[4] = b[4];
+      L.pop();
+    }
+  }
   /* Aplica o preço ao vetor de candles em cache (mesma referência que o gráfico lê). */
   function aplica(L, iv, px, tsMs) {
     const passo = IV_S[iv]; if (!passo || !Array.isArray(L) || !L.length) return false;
     const ult = L[L.length - 1], t = Math.floor(tsMs / 1000);
     if (!Array.isArray(ult) || !(ult[4] > 0)) return false;
     if (iv === '1d') {
-      const dia = s => new Date(s * 1000 + (-3 * 3600) * 1000).toISOString().slice(0, 10); // pregão em horário de Brasília
-      if (dia(t) === dia(ult[0])) { ult[2] = Math.max(ult[2], px); ult[3] = Math.min(ult[3], px); ult[4] = px; return true; }
-      if (t > ult[0]) { L.push([t - (t % 86400), px, px, px, px, 0]); return true; }
-      return false;
+      /* v1422: o dia do candle segue a fonte. Candle que começa à meia-noite UTC (cripto) conta o dia em UTC;
+       * os demais contam em horário de Brasília. Antes o dia era sempre o de Brasília e o candle novo nascia à
+       * meia-noite UTC, que em Brasília ainda é o dia anterior: a cada segundo entrava mais um candle reto sem
+       * volume e o gráfico corria para o lado. */
+      const utc = ult[0] % 86400 === 0, fuso = utc ? 0 : -3 * 3600;
+      const dia = s => Math.floor((s + fuso) / 86400);
+      limpaDiario(L, dia);
+      const ul = L[L.length - 1];
+      if (dia(t) === dia(ul[0])) { ul[2] = Math.max(ul[2], px); ul[3] = Math.min(ul[3], px); ul[4] = px; return true; }
+      if (dia(t) < dia(ul[0])) return false;
+      const ini = dia(t) * 86400 - fuso;
+      if (ini <= ul[0]) return false;
+      L.push([ini, px, px, px, px, 0]); return true;
     }
     if (t < ult[0]) return false;
     if (t < ult[0] + passo) { ult[2] = Math.max(ult[2], px); ult[3] = Math.min(ult[3], px); ult[4] = px; return true; }
@@ -92,5 +114,5 @@
   root.TraderUI?.onRender?.('terminal-gp-vivo-v1138', () => { if (g(() => tab, '') === 'term') inicia(); else para(); });
   if (typeof MutationObserver !== 'undefined' && doc.body) new MutationObserver(() => { if (!timer && doc.getElementById('v421-gp')) inicia(); }).observe(doc.body, { childList: true });
   setTimeout(inicia, 1500);
-  root.DiarioGraficoVivo = Object.freeze({ VERSION: 'v1138', aplica, fonte, status: () => ({ ativo: !!timer, fonte: fonteAtual }) });
+  root.DiarioGraficoVivo = Object.freeze({ VERSION: 'v1422', aplica, limpaDiario, fonte, status: () => ({ ativo: !!timer, fonte: fonteAtual }) });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);

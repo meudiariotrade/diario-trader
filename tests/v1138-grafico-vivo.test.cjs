@@ -22,3 +22,20 @@ test('diário: mesmo pregão atualiza máxima/mínima/fechamento',()=>{
 test('sem polling de rede e encerra ao sair da aba',()=>{
  assert.doesNotMatch(src,/fetch\(|supabase\.co|rest\/v1/);assert.match(src,/function para\(\)/);assert.match(src,/trBinance\(\[\], 'gp'\)/);
 });
+test('v1422 cripto diário (meia-noite UTC): não cria candle reto repetido a cada segundo',()=>{
+ const d0=Date.UTC(2026,11,10)/1000,L=[[d0-86400,100,110,90,105,500],[d0,105,108,104,106,300]];
+ for(let k=0;k<30;k++)assert.ok(V.aplica(L,'1d',106+k/10,(d0+19*3600+k)*1000));
+ assert.equal(L.length,2,'mesmo dia UTC atualiza o último candle');assert.equal(L[1][4],106+2.9);assert.equal(L[1][5],300,'volume preservado');
+ assert.ok(V.aplica(L,'1d',120,(d0+86400+60)*1000));assert.equal(L.length,3);assert.equal(L[2][0],d0+86400);
+ assert.ok(V.aplica(L,'1d',121,(d0+86400+120)*1000));assert.equal(L.length,3);
+});
+test('v1422 limpa candles repetidos que ficaram no cache',()=>{
+ const d0=Date.UTC(2026,11,10)/1000,L=[[d0,105,108,104,106,300],[d0,106,106,106,106,0],[d0,107,107,107,107,0],[d0,103,103,103,103,0]];
+ assert.ok(V.aplica(L,'1d',104,(d0+20*3600)*1000));assert.equal(L.length,1);assert.deepEqual(L[0],[d0,105,108,103,104,300]);
+});
+test('v1422 ação no Brasil/EUA: dia em horário de Brasília, novo pregão abre um candle só',()=>{
+ const t0=Date.UTC(2026,11,9,13,0)/1000,L=[[t0,20,21,19,20,1]];
+ assert.ok(V.aplica(L,'1d',22,(t0+86400+3600)*1000));assert.equal(L.length,2);
+ assert.equal(new Date(L[1][0]*1000).toISOString(),'2026-12-10T03:00:00.000Z');
+ assert.ok(V.aplica(L,'1d',23,(t0+86400+7200)*1000));assert.equal(L.length,2);assert.equal(L[1][4],23);
+});

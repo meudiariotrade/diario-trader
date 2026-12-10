@@ -1,8 +1,12 @@
 /* v541 — comandos do Terminal permanecem na área de painéis. */
 (function(root,doc){
  'use strict';if(root.TerminalCommandPolicy)return;
- const blocked=new Set(['JORNAL','GIRO','PAINEL','MUNDO','AGENDA','NOTICIAS','ECONOMISTA','SENT','SAZ','RANK','ALERTAS','FLUXO','JEDU','JUROS','AOVIVO','GRAF','BTST','REPLAY','GRADE','PESQUISA','COMPF','RADAR','RISCO']);
+ const blocked=new Set(['JORNAL','GIRO','PAINEL','AGENDA','NOTICIAS','ECONOMISTA','SENT','SAZ','RANK','ALERTAS','FLUXO','JEDU','JUROS','AOVIVO','GRAF','BTST','REPLAY','GRADE','PESQUISA','COMPF','RADAR','RISCO']);
  const helperCommands=new Set(['MESA','ATIVO','COMPARAR','VOLTAR']);
+ // v1422: MUNDO voltou a ser um painel do próprio Terminal (terminal-bloomberg-v1422.js), não abre outra tela.
+ const panelCommands=new Set(['MUNDO']);
+ // v1422: "NVDA CN" (notícias da empresa, como no Bloomberg) vira "NVDA N"; CN sozinho segue na central de notícias.
+ const normalize=value=>{const raw=String(value||'').trim(),w=raw.split(/\s+/);if(w.length===2&&/^CN$/i.test(w[1])&&/^[A-Z0-9.^=_:-]{1,24}$/i.test(w[0])&&!root.TRM?.FN?.[w[0].toUpperCase()])return w[0]+' N';return value};
  const internalActions=new Set(['@favorite','@manage','@organize','@add','@rename','@layout','@auto','@plan','@focus','@radar','@commands']);
  const active=()=>{try{return doc.body.classList.contains('trmon')||typeof tab!=='undefined'&&tab==='term'}catch{return false}};
  const token=value=>String(value||'').trim().toUpperCase().split(/\s+/)[0];
@@ -26,6 +30,7 @@
   return ok;
  }
  function open(value, entries){
+  value=normalize(value);
   if(!active()||root.TRPOP||!allows(value))return false;
   if(openGraph(value))return true;
   const parsed=root.TRM?.parse?.(value);
@@ -37,7 +42,7 @@
  function wrap(owner,key,fn){const old=owner?.[key];if(typeof old!=='function'||old.__terminalInternal)return;const next=function(...args){return fn.call(this,old,args)};next.__terminalInternal=true;owner[key]=next}
  function install(){
   queued=false;const api=root.TRM;if(!api)return;
-  for(const [key,description]of Object.entries(api.FN))if(typeof description==='string'&&/\((?:tela cheia|abre a tela?)\)/i.test(description))blocked.add(key);
+  for(const [key,description]of Object.entries(api.FN))if(!panelCommands.has(key)&&typeof description==='string'&&/\((?:tela cheia|abre a tela?)\)/i.test(description))blocked.add(key);
   for(const [key]of root.TraderTerminalActions?.commands||[])if(!helperCommands.has(key)&&key!=='GUIA')blocked.add(key);
   // Os nomes continuam reconhecidos para tratar layouts antigos, mas deixam de ser comandos disponíveis.
   for(const key of blocked){if(Object.hasOwn(api.FN,key))Object.defineProperty(api.FN,key,{value:api.FN[key],enumerable:false,writable:true,configurable:true});if(api.EXT[key]&&!api.EXT[key].terminalBlocked)api.EXT[key]={livre:true,terminalBlocked:true,body:unavailable}}
@@ -45,8 +50,8 @@
   const actions=root.TraderTerminalActions;
   if(actions){const visible=actions.commands?.filter(([k])=>helperCommands.has(k))||[];if(actions.commands?.length!==visible.length)actions.commands=visible;
    wrap(actions,'execute',function(old,args){if(active()){if(!allows(args[0])){notice();return true}if(token(args[0])==='GUIA'){api.roda('HELP');return true}}return old.apply(this,args)})}
-  wrap(api,'roda',function(old,args){if(active()&&openGraph(args[0]))return true;if(active()&&!allows(args[0])){notice();return}if(active()&&token(args[0])==='GUIA')args[0]='HELP';return old.apply(this,args)});
-  wrap(root,'trRoda',function(old,args){if(active()&&openGraph(args[0]))return true;if(active()&&!allows(args[0])){notice();return}if(active()&&token(args[0])==='GUIA')args[0]='HELP';return old.apply(this,args)});
+  wrap(api,'roda',function(old,args){args[0]=normalize(args[0]);if(active()&&openGraph(args[0]))return true;if(active()&&!allows(args[0])){notice();return}if(active()&&token(args[0])==='GUIA')args[0]='HELP';return old.apply(this,args)});
+  wrap(root,'trRoda',function(old,args){args[0]=normalize(args[0]);if(active()&&openGraph(args[0]))return true;if(active()&&!allows(args[0])){notice();return}if(active()&&token(args[0])==='GUIA')args[0]='HELP';return old.apply(this,args)});
   wrap(root.DiarioTerminalTools,'run',function(old,args){if(active()&&open(args[0]))return true;return old.apply(this,args)});
   wrap(root,'trTela',function(old,args){return active()?false:old.apply(this,args)});
   // Uma cotação por ticker deve abrir o painel Q, não a pesquisa em uma tela separada.
@@ -73,5 +78,5 @@
  const style=doc.createElement('style');style.textContent='html body.trmon #app#app#app .trm [data-terminal-external]{display:none!important}';doc.head.append(style);
  new MutationObserver(schedule).observe(doc.body,{childList:true,subtree:true});
  doc.addEventListener('DOMContentLoaded',install,{once:true});
- root.TerminalCommandPolicy={allows,graphRequest,openGraph,open,allowsAction:id=>internalActions.has(id),get blocked(){return [...blocked]},install};install();
+ root.TerminalCommandPolicy={allows,graphRequest,openGraph,open,normalize,allowsAction:id=>internalActions.has(id),get blocked(){return [...blocked]},install};install();
 })(window,document);
