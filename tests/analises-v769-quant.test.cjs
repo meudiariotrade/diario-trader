@@ -64,8 +64,8 @@ test('P1: SQL/JS definem modelo especial somente para subtipo comprovado; P/VP E
  assert.match(sql,/ADD COLUMN IF NOT EXISTS/);
  assert.doesNotMatch(sql,/\b(?:TRUNCATE|DELETE|DROP)\b/i);
  const ui=source('src/analysis/tecnico-ui.js'),pdf=source('src/analysis/tecnico-pdf.js');
- assert.match(ui,/R\/R líquido estimado/);assert.match(ui,/historicoNoDetalhe/);
- assert.match(pdf,/R\/R bruto \/ líquido \(est\.\)/);
+ assert.match(ui,/líquido estimado <b>'\+vezesRisco\(plan\.rrNet\)/);assert.match(ui,/historicoNoDetalhe/);
+ assert.match(pdf,/Retorno bruto \/ líquido \(est\.\)/);
  for(const f of ['src/analysis/tecnico-engine.js','src/analysis/tecnico-worker.js','src/analysis/tecnico-ui.js','src/analysis/tecnico-pdf.js'])
   new vm.Script(source(f),{filename:f});
 });
