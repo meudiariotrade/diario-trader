@@ -23,7 +23,7 @@
   // v1425 (auditoria 360): ROE só com PL positivo (prejuízo ÷ PL negativo aparecia como ROE positivo, ex.: SEQL3 +107%).
   const serie=anos.map(ano=>{const x=hist.anos[ano]||{},p=fimAno(ano),dl=Number.isFinite(x.div)?x.div-(x.cx||0):null;
    const intr=x.luc>0&&x.pl>0&&acoesHoje?Math.sqrt(22.5*x.luc*x.pl)/acoesHoje:null,d=dps(ano);
-   return {ano,rec:x.rec??null,luc:x.luc??null,pl:x.pl??null,dl,dvd:x.dvd??null,acoes:x.acoes??null,
+   return {ano,rec:x.rec??null,luc:x.luc??null,pl:x.pl??null,dl,dvd:x.dvd??null,acoes:x.acoes??null,fco:Number.isFinite(x.fco)?x.fco:null,ebitda:Number.isFinite(x.ebit)?x.ebit+(x.da||0):null,
     roe:x.pl>0?div(x.luc,x.pl):null,margem:div(x.luc,x.rec),dlpl:dl==null?null:div(dl,x.pl),payout:div(x.dvd,x.luc),
     preco:p?.c??null,dy:p&&d>0?d/p.c:p?0:null,dps:d||null,intrinseco:intr,
     valorMercado:p&&acoesHoje?p.c*acoesHoje:null}});
@@ -42,7 +42,21 @@
    totalReturn:a1?.a&&an?.a?cagr(a1.a,an.a,anosPreco):null,
    totalReturnAcum:a1?.a&&an?.a?an.a/a1.a-1:null};
   const desconto=atual.preco&&atual.intrinseco?atual.preco/atual.intrinseco-1:null;
-  return {serie,atual,historico,crescimento,desconto,meses,anos};
+  /* v1432: Graham com lucro médio dos últimos 5 exercícios (suaviza ano fora da curva) sobre o PL do último balanço. */
+  const ult5=serie.slice(-5),lucMedio=media(ult5.map(x=>x.luc)),anosLuc=ult5.filter(x=>Number.isFinite(x.luc)).length;
+  const grahamMedio=anosLuc>=3&&lucMedio>0&&u.pl>0&&acoesHoje?Math.sqrt(22.5*lucMedio*u.pl)/acoesHoje:null;
+  const descontoMedio=atual.preco&&grahamMedio?atual.preco/grahamMedio-1:null;
+  /* v1432: qualidade do lucro — quanto do lucro virou caixa (FCO ÷ lucro, soma de 5 exercícios) e trajetória da dívida. */
+  const par=ult5.filter(x=>Number.isFinite(x.fco)&&Number.isFinite(x.luc)),somaF=par.reduce((a,x)=>a+x.fco,0),somaL=par.reduce((a,x)=>a+x.luc,0);
+  const conversao=par.length>=3&&somaL>0?somaF/somaL:null;
+  const dls=ult5.filter(x=>Number.isFinite(x.dl)),dlIni=dls[0]||null,dlFim=dls[dls.length-1]||null;
+  const alav=x=>x&&Number.isFinite(x.dl)&&x.ebitda>0?x.dl/x.ebitda:null;
+  const qualidade={conversaoCaixa:conversao,anosCaixa:par.length,
+   leituraCaixa:conversao==null?null:conversao>=.9?'lucro sustentado por caixa':conversao>=.6?'caixa abaixo do lucro':'lucro pouco convertido em caixa',
+   divida:dls.length>=2?{anoIni:dlIni.ano,anoFim:dlFim.ano,dlIni:dlIni.dl,dlFim:dlFim.dl,alavIni:alav(dlIni),alavFim:alav(dlFim),
+    dlplIni:dlIni.dlpl,dlplFim:dlFim.dlpl,
+    tendencia:dlFim.dl<=0&&dlIni.dl<=0?'caixa líquido':Math.abs(dlFim.dl-dlIni.dl)<=Math.abs(dlIni.dl||1)*.1?'estável':dlFim.dl>dlIni.dl?'subindo':'caindo'}:null};
+  return {serie,atual,historico,crescimento,desconto,grahamMedio,lucroMedio:lucMedio,anosLucroMedio:anosLuc,descontoMedio,qualidade,meses,anos};
  }
 
  /* ---------- desenho (SVG) ---------- */
@@ -96,6 +110,14 @@
    (qtd?'<span><small>Você recebe (média, '+qtd+' ações)</small><b class="ok">'+MO+fmt(med*qtd,2)+'/ano</b></span>':'')+'</div>'+
    '<p class="hf-leg">Datas-com futuras ainda não são publicadas em fonte aberta confiável; o valor acima é a média paga nos últimos 5 anos.</p></div>';
  }
+ /* v1432: qualidade do lucro (caixa operacional ÷ lucro) e dívida líquida em 5 anos. */
+ function qualidadeHtml(q){
+  if(!q)return '';
+  const d=q.divida,x=v=>v==null||!Number.isFinite(v)?'—':fmt(v,1)+'x';
+  const cx='<div class="hf-card"><h4>Qualidade do lucro · caixa ÷ lucro</h4><div class="hf-pares"><span><small>Caixa operacional ÷ lucro ('+q.anosCaixa+' anos)</small><b class="'+(q.conversaoCaixa>=.9?'ok':q.conversaoCaixa!=null&&q.conversaoCaixa<.6?'neg':'')+'">'+(q.conversaoCaixa==null?'—':fmt(q.conversaoCaixa*100,0)+'%')+'</b></span></div><p class="hf-leg">'+E(q.leituraCaixa?q.leituraCaixa[0].toUpperCase()+q.leituraCaixa.slice(1)+'. ':'Sem caixa operacional suficiente nos balanços. ')+'Acima de 90% o lucro vira caixa; abaixo de 60% pede conferência.</p></div>';
+  const dv=d?'<div class="hf-card"><h4>Dívida líquida em 5 anos</h4><div class="hf-pares"><span><small>'+d.anoIni+'</small><b>'+MO+bi(d.dlIni)+'</b></span><span><small>'+d.anoFim+'</small><b>'+MO+bi(d.dlFim)+'</b></span></div><div class="hf-pares"><span><small>Dív. líq./EBITDA</small><b>'+x(d.alavIni)+' → '+x(d.alavFim)+'</b></span><span><small>Dív. líq./PL</small><b>'+x(d.dlplIni)+' → '+x(d.dlplFim)+'</b></span></div><p class="hf-leg">Tendência: <b class="'+(d.tendencia==='subindo'?'neg':d.tendencia==='caindo'||d.tendencia==='caixa líquido'?'ok':'')+'">'+E(d.tendencia)+'</b>.</p></div>':'';
+  return '<h3 class="hf-sec">Qualidade do lucro e da dívida</h3><div class="hf-grid hf-g2">'+cx+dv+'</div>';
+ }
  function html(tk,c,meta,pos){
   const a=c.atual,h=c.historico,cr=c.crescimento,u=c.serie[c.serie.length-1]||{};
   return '<header class="hf-head"><div><h2>'+(w.DiarioLogos?.html?.(tk,26)||'')+E(tk)+' · '+E(meta.nome||'')+'</h2><p>'+E(meta.setor||'')+' · exercícios '+E((meta.exercicios||[]).join('–'))+' · preço '+MO+fmt(a.preco,2)+'</p></div>'+
@@ -104,13 +126,15 @@
    '<div class="hf-grid hf-g5">'+cartaoIndicador('roe','Rentabilidade (ROE)',a.roe,h.roe,v=>pct(v))+cartaoIndicador('margem','Margem líquida',a.margem,h.margem,v=>pct(v))+
    cartaoIndicador('dy','Dividend yield',a.dy,h.dy,v=>pct(v))+cartaoIndicador('dlpl','Dívida líquida / PL',a.dlpl,h.dlpl,v=>v==null||!Number.isFinite(v)?'—':fmt(v,2)+'x')+
    '<div class="hf-card hf-desc"><h4>Preço × valor intrínseco</h4><div class="hf-pares"><span><small>Valor intrínseco</small><b>'+MO+fmt(a.intrinseco,2)+'</b></span><span><small>Preço</small><b>'+MO+fmt(a.preco,2)+'</b></span></div>'+
-   '<p class="hf-big '+(c.desconto<0?'ok':'neg')+'">'+(c.desconto==null?'—':(c.desconto<0?'Desconto ':'Ágio ')+pct(Math.abs(c.desconto)))+'</p><p class="hf-leg">Graham sobre o último balanço anual. Estimativa, não recomendação.</p></div></div>'+
+   '<p class="hf-big '+(c.desconto<0?'ok':'neg')+'">'+(c.desconto==null?'—':(c.desconto<0?'Desconto ':'Ágio ')+pct(Math.abs(c.desconto)))+'</p><p class="hf-leg">Graham sobre o último balanço anual. Estimativa, não recomendação.</p>'+
+   '<div class="hf-pares"><span><small>Graham com lucro médio ('+c.anosLucroMedio+' anos)</small><b>'+MO+fmt(c.grahamMedio,2)+'</b></span><span><small>'+(c.descontoMedio==null?'Diferença':c.descontoMedio<0?'Desconto':'Ágio')+'</small><b class="'+(c.descontoMedio<0?'ok':c.descontoMedio>0?'neg':'')+'">'+(c.descontoMedio==null?'—':pct(Math.abs(c.descontoMedio)))+'</b></span></div></div></div>'+
    '<div class="hf-card hf-full"><h4>Criação de valor · preço × valor intrínseco</h4>'+precoIntrinseco(c)+'</div>'+
    '<div class="hf-grid hf-g4">'+
    '<div class="hf-card"><h4>Histórico do ROE</h4>'+linha(c.serie.map(x=>({x:x.ano,y:x.roe!=null?x.roe*100:null})),{fmtY:v=>fmt(v,0)+'%'})+'</div>'+
    '<div class="hf-card"><h4>Histórico da margem líquida</h4>'+linha(c.serie.map(x=>({x:x.ano,y:x.margem!=null?x.margem*100:null})),{fmtY:v=>fmt(v,0)+'%'})+'</div>'+
    '<div class="hf-card"><h4>Histórico do dividend yield</h4>'+linha(c.serie.map(x=>({x:x.ano,y:x.dy!=null?x.dy*100:null})),{fmtY:v=>fmt(v,1)+'%'})+'</div>'+
    '<div class="hf-card"><h4>Dívida líquida ('+MO.trim()+')</h4>'+linha(c.serie.map(x=>({x:x.ano,y:x.dl})),{fmtY:bi,barras:true})+'</div></div>'+
+   qualidadeHtml(c.qualidade)+
    '<h3 class="hf-sec">Crescimento histórico</h3>'+
    '<div class="hf-grid hf-g6"><div class="hf-card hf-span2"><h4>Lucro líquido ('+MO.trim()+')</h4>'+linha(c.serie.map(x=>({x:x.ano,y:x.luc})),{fmtY:bi,barras:true})+'</div>'+
    cagrCard('CAGR de lucros',cr.lucros)+cagrCard('CAGR do valor de mercado',cr.valorMercado)+cagrCard('CAGR do valor intrínseco',cr.intrinseco)+cagrCard('Retorno total (com dividendos)',cr.totalReturn,'tr')+'</div>'+
@@ -159,5 +183,5 @@
   ]);
   return {tk,us,meta:h,c:calcular(h,p)};
  }
- return {calcular,velocimetro,html,abrir,fechar,carregar};
+ return {calcular,velocimetro,html,qualidadeHtml,abrir,fechar,carregar};
 });
