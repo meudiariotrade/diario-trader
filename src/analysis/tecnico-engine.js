@@ -630,6 +630,53 @@
    :'Sem confluência de ao menos dois tipos de nível '+(dir===1?'abaixo':'acima')+' do preço.';
   return {tolerancia:round(tol,2),entrada:e,alvo:a,plano,zonas:zonas.slice(0,8).map(fmtZ).sort((x,y)=>y.centro-x.centro),resumo};
  }
+ /* v1431 — Taxa de acerto da zona de confluência no próprio ativo. Em cada pregão passado monta a zona só com
+    dados até aquele fechamento (pivôs do período anterior fechado, MM20/50/200 e VWAP 20), deixa a ordem na borda
+    da zona por até 10 pregões e acompanha até 20 pregões: alvo, stop (o stop vale primeiro se os dois caem no
+    mesmo candle) ou saída no prazo. Sem sobreposição de operações. Fibonacci e POC ficam de fora do teste. */
+ function acertoConfluencia(raw,dir=1,opts={}){
+  const c=normalize(raw).slice(-(opts.barras||750)),n=c.length,espera=10,prazo=20,minAmostra=15;
+  const vazio=motivo=>({operacoes:0,acertos:0,stops:0,prazo:0,taxaAcerto:null,ganhoMedioPct:null,perdaMediaPct:null,
+   resultadoMedioPct:null,vezesORisco:null,intervalo95:null,suficiente:false,motivo});
+  if(n<260)return vazio('Histórico curto: são precisos 260 pregões fechados');
+  const pre=k=>{const a=[0];for(const x of c)a.push(a.at(-1)+k(x));return a};
+  const sc=pre(x=>x.c),spv=pre(x=>(x.h+x.l+x.c)/3*x.v),sv=pre(x=>x.v),at=atrSerie(c);
+  const media=(i,m)=>i+1>=m?(sc[i+1]-sc[i+1-m])/m:null,vwap20=i=>{const v=sv[i+1]-sv[Math.max(0,i-19)];return v>0?(spv[i+1]-spv[Math.max(0,i-19)])/v:null};
+  const wk=t=>{const d=new Date(t),day=d.getUTCDay();return new Date(t-(day+6)%7*864e5).toISOString().slice(0,10)},mk=t=>new Date(t).toISOString().slice(0,7);
+  const agrega=fk=>{const out=[],idx=[];for(let i=0;i<n;i++){const k=fk(c[i].t),last=out.at(-1);if(!last||last.k!==k)out.push({k,h:c[i].h,l:c[i].l,c:c[i].c,t:c[i].t});else{last.h=Math.max(last.h,c[i].h);last.l=Math.min(last.l,c[i].l);last.c=c[i].c;last.t=c[i].t}idx.push(out.length-1)}return {out,idx}};
+  const W=agrega(wk),M=agrega(mk),tr=[];
+  for(let i=Math.max(210,n-520);i<n-1;){
+   const fech=(F,ok)=>{const j=F.idx[i]-(ok?0:1);if(j<0)return null;const b=F.out[j];return ok?b:{...b}};
+   const nx=c[i+1].t,semanaOk=wk(nx)!==wk(c[i].t),mesOk=mk(nx)!==mk(c[i].t);
+   const pivos={diario:pivotSet(c[i]),semanal:pivotSet(fech(W,semanaOk)),mensal:pivotSet(fech(M,mesOk))};
+   const a=at[i],p=c[i].c;
+   const cf=a>0?confluencia(p,dir,a,{pivos,s20:media(i,20),s50:media(i,50),s200:media(i,200),vwap20:vwap20(i)}):null,pl=cf?.plano;
+   if(!pl||pl.alvo==null||pl.stop==null||Math.abs(p-pl.entrada)>a*2){i++;continue}
+   let ent=-1,preco=null;
+   for(let j=i+1;j<=Math.min(n-1,i+espera);j++){const q=c[j];if(dir===1?q.l<=pl.entrada:q.h>=pl.entrada){ent=j;preco=dir===1?Math.min(q.o,pl.entrada):Math.max(q.o,pl.entrada);break}}
+   if(ent<0){i++;continue}
+   const risco=(preco-pl.stop)*dir;
+   if(!(risco>0)||(pl.alvo-preco)*dir<=0){i=ent;continue}
+   let saida=null,fim=null,tipo='prazo';
+   for(let j=ent;j<=Math.min(n-1,ent+prazo);j++){
+    const q=c[j],stopOk=dir===1?q.l<=pl.stop:q.h>=pl.stop,alvoOk=j>ent||(dir===1?q.c>=pl.alvo:q.c<=pl.alvo)?(dir===1?q.h>=pl.alvo:q.l<=pl.alvo):false;
+    if(stopOk){saida=j>ent&&(q.o-pl.stop)*dir<=0?q.o:pl.stop;fim=j;tipo='stop';break}
+    if(alvoOk){saida=pl.alvo;fim=j;tipo='alvo';break}
+   }
+   if(fim===null){if(ent+prazo>n-1)break;fim=ent+prazo;saida=c[fim].c}
+   tr.push({tipo,pct:(saida-preco)*dir/preco*100,vezes:(saida-preco)*dir/risco});
+   i=fim+1;
+  }
+  const ops=tr.length;
+  if(!ops)return vazio('Nenhuma vez a zona foi tocada no período testado');
+  const ac=tr.filter(x=>x.tipo==='alvo').length,st=tr.filter(x=>x.tipo==='stop').length,ganhos=tr.filter(x=>x.pct>0),perdas=tr.filter(x=>x.pct<0);
+  const suficiente=ops>=minAmostra,z=1.96,ph=ac/ops,den=1+z*z/ops,cen=(ph+z*z/(2*ops))/den,err=z*Math.sqrt(ph*(1-ph)/ops+z*z/(4*ops*ops))/den;
+  return {operacoes:ops,acertos:ac,stops:st,prazo:ops-ac-st,taxaAcerto:round(ph*100,1),
+   ganhoMedioPct:ganhos.length?round(mean(ganhos.map(x=>x.pct)),2):null,perdaMediaPct:perdas.length?round(mean(perdas.map(x=>x.pct)),2):null,
+   resultadoMedioPct:round(mean(tr.map(x=>x.pct)),2),vezesORisco:round(mean(tr.map(x=>x.vezes)),2),
+   intervalo95:suficiente?{min:round(Math.max(0,cen-err)*100,1),max:round(Math.min(1,cen+err)*100,1)}:null,
+   suficiente,motivo:suficiente?null:'Amostra pequena: menos de '+minAmostra+' operações'};
+ }
  function one(c0,dir=1,opts={}){
   const c=normalize(c0,{closedOnly:opts.closedOnly!==false,dropLastForming:opts.dropLastForming===true}),last=c.at(-1);
   if(!last||c.length<210||c.filter(x=>x.v>0).length<100)return {valid:false,score:null,reason:'Histórico de candles fechados insuficiente (mín. 210 barras, 100 com volume)'};
@@ -898,5 +945,5 @@
   try{const bars=normalize(c);out.integridade=integridade(c,opts);out.zigzag=Object.fromEntries(Object.keys(ESCALAS).map(k=>[k,zigzagAdaptativo(bars,{escala:k})]))}catch(_){}
   return out;
  }
- return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore,pivosClassicos,confluencia,aggregateDaily});
+ return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore,pivosClassicos,confluencia,aggregateDaily,acertoConfluencia});
 });
