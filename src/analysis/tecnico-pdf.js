@@ -144,6 +144,7 @@ async function build(m,rows,tf='1d'){
  for(const [head,paragraph] of [
   ['DADOS / HISTÓRICO','Cálculos exclusivamente sobre candles fechados normalizados, descartando barras inconsistentes. Mínimo 210 candles e 100 candles com volume positivo. Timeframes intradiários são conferidos contra um período superior quando disponível.'],
   ['FIBONACCING · ESTRUTURA','Retração 23,6/38,2/50/61,8/76,4/78,6% e projeção simétrica separada 100/127,2/141,4/161,8% a partir do pivô C nos pavios reais. Ancoragem em ZigZag dominante de até 250 candles fechados, com dois candles posteriores de confirmação.'],
+  ['PIVÔS · CONFLUÊNCIA','Pivôs clássicos do período anterior fechado: PP=(Máx+Mín+Fech)/3, R1=2PP−Mín, S1=2PP−Máx, R2/S2=PP±(Máx−Mín), R3/S3 nos extremos. Zona de confluência exige ao menos dois tipos de nível (pivô, Fibonacci, médias, VWAP/POC) próximos; stop meio ATR além da zona e alvo na próxima zona oposta.'],
   ['MÉDIAS · FLUXO · ELLIOTT','MM20/50/150/200 diárias, MM10/40 semanais, OBV, volume relativo, volatilidade semanal, VCP e fractalidade Mensal/Semanal/Diário. Elliott é hipótese de contagem com cenário alternativo ou indefinição explícita.'],
   ['CONFERÊNCIA / ANTIARMADILHA','Selo atesta soma ponderada dos quatro pilares, 100% de pesos e histórico mínimo de candles fechados. O ranking bloqueia sinais esticados, falta de volume ou OBV não confirmado.'],
   ['ESCOPO DO ESTUDO','Leitura técnica condicional gerada localmente sobre candles fechados. Liquidez, custos, ajustes corporativos e gestão de risco devem ser conferidos antes de qualquer decisão.']
@@ -363,12 +364,15 @@ function descricaoGrafico(kind,r,x,candles,graph){
    '; CISD '+(x.turn?.cisd?'confirmado':'pendente')+
    '. Stop técnico '+safe(p.stop)+'; alvos 111/127,2/141,4/161,8%: '+
    [p.target1,p.target2a,p.target2,p.targetFinal].map(safe).join(' / ')+
-   '. Relação risco/retorno para 127,2% = '+rr+'. Nenhuma projeção menor ou igual a zero é plotada.';
+   '. Relação risco/retorno para 127,2% = '+rr+'. Nenhuma projeção menor ou igual a zero é plotada.'+
+   // v1430: zona de confluência (pivô + Fibonacci + médias + fluxo), no mesmo padrão de leitura do plano.
+   (x.confluencia?' Confluência: '+x.confluencia.resumo+(x.confluencia.plano?' Entrada '+n(x.confluencia.plano.entrada,2)+', stop '+safe(x.confluencia.plano.stop)+(x.confluencia.plano.stopPct!=null?' ('+n(x.confluencia.plano.stopPct,2)+'%)':'')+', alvo '+(positivo(x.confluencia.plano.alvo)?n(x.confluencia.plano.alvo,2)+' (+'+n(x.confluencia.plano.alvoPct,2)+'%)':'não calculável')+'.':''):'');
  }
  const points=graph.pivots||[],initial=points.length>=4?points[0]:null;
  const reference=initial&&positivo(initial.p)?n(initial.p,2):'não confirmada';
  const last=points.at(-1);
- return 'Contagem ZigZag baseada exclusivamente em pivôs observados com duas barras de confirmação. '+
+ const pv=x.pivos,pivTxt=pv?'Pivôs clássicos do período anterior fechado: '+[['diario','diário'],['semanal','semanal'],['mensal','mensal']].filter(([k])=>pv[k]).map(([k,lab])=>lab+' PP '+n(pv[k].pp,2)+' (S1 '+n(pv[k].s1,2)+' · R1 '+n(pv[k].r1,2)+')').join(' · ')+'. ':'';
+ return pivTxt+'Contagem ZigZag baseada exclusivamente em pivôs observados com duas barras de confirmação. '+
   'Hipótese Elliott: '+String(x.elliott?.label||'Indeterminada')+'. '+
   String(x.elliott?.reason||'Sem estrutura suficiente')+'. '+
   (x.elliott?.valid&&last?'Confirmação condicional exige rompimento do pivô '+n(last.p,2)+'. ':

@@ -566,6 +566,70 @@
    historyDecisions:Math.max(0,last-start+1),sampleSplitAt:splitTimestamp,
    costs,holdBars:hold,setups:stats};
  }
+ /* v1430 — Pivôs clássicos (diário, semanal e mensal) e zona de confluência (pivô + Fibonacci + médias + fluxo).
+    PP=(H+L+C)/3; R1=2PP−L; S1=2PP−H; R2=PP+(H−L); S2=PP−(H−L); R3=H+2(PP−L); S3=L−2(H−PP).
+    O período em curso usa o período anterior já fechado; nada é estimado. */
+ function pivotSet(b){
+  if(!b||!(b.h>0)||!(b.l>0)||!(b.c>0)||b.h<b.l)return null;
+  const pp=(b.h+b.l+b.c)/3,amp=b.h-b.l,pos=v=>v>0?round(v,2):null;
+  return {pp:pos(pp),r1:pos(2*pp-b.l),s1:pos(2*pp-b.h),r2:pos(pp+amp),s2:pos(pp-amp),r3:pos(b.h+2*(pp-b.l)),s3:pos(b.l-2*(b.h-pp)),
+   base:{h:round(b.h,2),l:round(b.l,2),c:round(b.c,2),ate:new Date(b.t).toISOString().slice(0,10)}};
+ }
+ function aggregateDaily(bars){
+  const buckets=new Map();
+  for(const x of normalize(bars)){const k=new Date(x.t).toISOString().slice(0,10);const prev=buckets.get(k);if(!prev)buckets.set(k,{...x});else{prev.h=Math.max(prev.h,x.h);prev.l=Math.min(prev.l,x.l);prev.c=x.c;prev.t=x.t;prev.v+=x.v}}
+  return [...buckets.values()];
+ }
+ function pivosClassicos(dailyInput){
+  const days=aggregateDaily(dailyInput);
+  if(days.length<2)return null;
+  const last=days.at(-1),dt=new Date(last.t),wd=dt.getUTCDay(),step=wd===5?3:wd===6?2:1,next=new Date(last.t+step*864e5);
+  const weeks=aggregateWeekly(days),months=aggregateMonthly(days);
+  const semanaFechada=next.getUTCDay()===1,mesFechado=next.toISOString().slice(0,7)!==dt.toISOString().slice(0,7);
+  return {diario:pivotSet(last),semanal:pivotSet(semanaFechada?weeks.at(-1):weeks.at(-2)),mensal:pivotSet(mesFechado?months.at(-1):months.at(-2)),
+   formula:'PP=(Máx+Mín+Fech)/3 do período anterior fechado'};
+ }
+ function confluencia(price,dir,atr14,ctx={}){
+  if(!(price>0)||!(atr14>0))return null;
+  const lv=[],add=(p,nome,fam)=>{if(valid(p)&&p>0&&Math.abs(p/price-1)<=.15)lv.push({p,nome,fam})};
+  const tag={diario:'diário',semanal:'semanal',mensal:'mensal'};
+  for(const k of Object.keys(tag)){const s=ctx.pivos?.[k];if(!s)continue;for(const n of ['pp','r1','r2','r3','s1','s2','s3'])add(s[n],(n==='pp'?'Pivô':n.toUpperCase())+' '+tag[k],'pivo')}
+  for(const x of ctx.fib?.retracement?.levels||[])if(x.ratio>0&&x.ratio<1)add(x.price,'Fibo '+x.label,'fibo');
+  for(const x of ctx.fib?.projection?.levels||[])add(x.price,'Projeção '+x.label,'fibo');
+  add(ctx.s20,'MM20','media');add(ctx.s50,'MM50','media');add(ctx.s200,'MM200','media');
+  add(ctx.vwap20,'VWAP 20','fluxo');add(ctx.poc,'POC','fluxo');
+  if(lv.length<2)return null;
+  lv.sort((a,b)=>a.p-b.p);
+  const tol=Math.max(atr14*.35,price*.004),cands=[];
+  for(let i=0;i<lv.length;i++){
+   const grp=lv.filter(x=>x.p>=lv[i].p&&x.p<=lv[i].p+tol*2),fams=new Set(grp.map(x=>x.fam));
+   if(grp.length<2||fams.size<2)continue;
+   const min=grp[0].p,max=grp.at(-1).p;
+   cands.push({min,max,centro:(min+max)/2,fontes:grp.map(x=>x.nome),familias:fams.size,score:fams.size*10+grp.length});
+  }
+  cands.sort((a,b)=>b.score-a.score||a.max-a.min-(b.max-b.min));
+  const zonas=[];
+  for(const z of cands)if(!zonas.some(o=>z.min<=o.max&&z.max>=o.min))zonas.push(z);
+  const fmtZ=z=>z?{min:round(z.min,2),max:round(z.max,2),centro:round(z.centro,2),fontes:z.fontes,familias:z.familias,
+   forca:z.familias>=3?'forte':'moderada',lado:z.centro<=price?'suporte':'resistencia',distPct:round((z.centro/price-1)*100,2)}:null;
+  const abaixo=zonas.filter(z=>z.centro<=price).sort((a,b)=>b.centro-a.centro),acima=zonas.filter(z=>z.centro>price).sort((a,b)=>a.centro-b.centro);
+  const zEntrada=dir===1?abaixo[0]:acima[0],zAlvo=dir===1?acima[0]:abaixo[0];
+  let plano=null;
+  if(zEntrada){
+   const entrada=dir===1?zEntrada.max:zEntrada.min,stop=dir===1?zEntrada.min-atr14*.5:zEntrada.max+atr14*.5;
+   const alvoBruto=zAlvo?(dir===1?zAlvo.min:zAlvo.max):null,alvo=alvoBruto!==null&&(alvoBruto-entrada)*dir>0?alvoBruto:null;
+   const stopPct=stop>0?(entrada-stop)*dir/entrada*100:null,alvoPct=alvo!==null?(alvo-entrada)*dir/entrada*100:null;
+   plano={entrada:round(entrada,2),stop:stop>0?round(stop,2):null,alvo:round(alvo,2),stopPct:round(stopPct,2),alvoPct:round(alvoPct,2),
+    retornoPorRisco:stopPct>0&&alvoPct!==null?round(alvoPct/stopPct,2):null,
+    noPreco:price>=zEntrada.min-tol&&price<=zEntrada.max+tol};
+  }
+  const e=fmtZ(zEntrada),a=fmtZ(zAlvo),br=v=>v.toFixed(2).replace('.',',');
+  const resumo=e?('Zona '+(e.forca==='forte'?'forte':'moderada')+' de '+(dir===1?'compra':'venda')+' entre '+br(e.min)+' e '+br(e.max)+
+   ' ('+e.fontes.join(' + ')+')'+(plano?.noPreco?', com o preço dentro da zona':', a '+br(Math.abs(e.distPct))+'% do preço')+
+   (a?'; próxima zona oposta entre '+br(a.min)+' e '+br(a.max):'')+'.')
+   :'Sem confluência de ao menos dois tipos de nível '+(dir===1?'abaixo':'acima')+' do preço.';
+  return {tolerancia:round(tol,2),entrada:e,alvo:a,plano,zonas:zonas.slice(0,8).map(fmtZ).sort((x,y)=>y.centro-x.centro),resumo};
+ }
  function one(c0,dir=1,opts={}){
   const c=normalize(c0,{closedOnly:opts.closedOnly!==false,dropLastForming:opts.dropLastForming===true}),last=c.at(-1);
   if(!last||c.length<210||c.filter(x=>x.v>0).length<100)return {valid:false,score:null,reason:'Histórico de candles fechados insuficiente (mín. 210 barras, 100 com volume)'};
@@ -665,7 +729,9 @@
   const vp=volumeProfile(c,90,24);
   const vwap=vwapInfo(c,dir);
   const quant=regimeVolZscore(c);
-  return {valid:true,dir,price:round(p),score,scoreDetail,stage,radars,sparkline,pillars,divergencia,vp,vwap,quant,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
+  const pivos=pivosClassicos(dailyBase);
+  const confl=confluencia(p,dir,atr14,{pivos,fib,s20,s50,s200,vwap20:vwap?.vwap20,poc:vp?.poc});
+  return {valid:true,dir,price:round(p),score,scoreDetail,stage,radars,sparkline,pillars,divergencia,vp,vwap,quant,pivos,confluencia:confl,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
    timestamp:last.t,barCount:c.length,closedValidated:true,candleMode:opts.dropLastForming?'fechado_estrito':'fechado_referencia',
    metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),rs,mtf,poc:vp?.poc??null,vah:vp?.vah??null,val:vp?.val??null,zscore20:quant?.zscore20??null,volRatio:quant?.volRatio??null},
    fib,turn,structure:{dow,impulseCorrection,resumption:impulseCorrection.resumption,fractality:fractal},
@@ -832,5 +898,5 @@
   try{const bars=normalize(c);out.integridade=integridade(c,opts);out.zigzag=Object.fromEntries(Object.keys(ESCALAS).map(k=>[k,zigzagAdaptativo(bars,{escala:k})]))}catch(_){}
   return out;
  }
- return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore});
+ return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore,pivosClassicos,confluencia,aggregateDaily});
 });

@@ -312,6 +312,9 @@ html body #app nav.an-subs > button[aria-selected="true"] {
 #an-root .tech-metrics>div{display:flex;flex-direction:column;gap:3px;padding:11px 8px;min-width:0}
 #an-root .tech-metrics span{font-size:10px;color:#9ca6b3}
 #an-root .tech-metrics b{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#an-root .tech-pivos .tech-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+#an-root .tech-pivos .tech-metrics small{font-size:11px;line-height:1.45;color:#9ca6b3;font-variant-numeric:tabular-nums}
+@media(max-width:480px){#an-root .tech-pivos .tech-metrics{grid-template-columns:1fr}}
 #an-root .tech-pillar{display:grid;grid-template-columns:minmax(0,1fr) 68px;column-gap:10px;padding:5px 0;font-size:12px}
 #an-root .tech-pillar b{text-align:right;font-variant-numeric:tabular-nums}
 #an-root .tech-pillar i{grid-column:1/-1;height:5px;background:#2b303b;display:block;margin-top:6px}
