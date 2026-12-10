@@ -28,7 +28,7 @@ const CATALOGO = Object.freeze([
   // Ações
   T('acoes-rankings', 'acoes', 'antes', 'Rankings de ações, FIIs e ETFs', 'Brasil e EUA com nota fundamentalista', 'ranking screener acoes fiis etfs fundamentos', { rota: 'analises', clique: '[data-an-sub="rankpro"]' }),
   T('acoes-radar', 'acoes', 'antes', 'Radar e distorções', 'Dispersão visual e ativos fora do padrão', 'radar distorcao dispersao', { rota: 'analises', clique: '[data-an-sub="radar"]' }),
-  T('acoes-tecnico', 'acoes', 'antes', 'Técnico Brasil', 'Varredura com nota, gatilho, stop, alvo e R/R', 'tecnico screener sinais pullback rompimento nota setup', { rota: 'analises', clique: '[data-an-sub="tecnico-br"]' }),
+  T('acoes-tecnico', 'acoes', 'antes', 'Técnico Brasil', 'Varredura com nota, gatilho, stop, alvo e retorno sobre o risco', 'tecnico screener sinais pullback rompimento nota setup', { rota: 'analises', clique: '[data-an-sub="tecnico-br"]' }),
   T('acoes-tecnico-eua', 'acoes', 'antes', 'Técnico EUA e cripto', 'A mesma varredura para EUA e cripto', 'tecnico eua stocks cripto', { rota: 'analises', clique: '[data-an-sub="tecnico-world"]' }),
   T('acoes-cotacoes', 'acoes', 'durante', 'Cotações e Panorama do mercado', 'Monitor de cotações; toque no ativo abre a ficha', 'cotacoes monitor panorama ibov b3 ficha ativo', { rota: 'mercado:cq' }),
   T('acoes-panorama-img', 'acoes', 'qualquer', 'Gerar imagem do Panorama', 'A imagem do Panorama do Mercado para compartilhar', 'imagem png panorama compartilhar print', { rota: 'mercado:cq', clique: '[data-imgger="1"]' }),

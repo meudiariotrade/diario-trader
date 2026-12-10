@@ -109,7 +109,7 @@ async function build(m,rows,tf='1d'){
   for(const p of x.pillars)bar(p.name,p.score,p.weight);
   y+=10;write('PLANO CONDICIONAL · REFERÊNCIAS FIBONACCING',M,y,10,bold,col.gold);y+=24;
   const pl=x.plan||{};
-  for(const [a,b] of [['Gatilho',pl.entry],['Stop técnico',pl.stop],['Alvo 1 · 111%',pl.target1],['Alvo 2 · 127,2%',pl.target2a],['Alvo 3 · 141,4%',pl.target2],['Alvo final · 161,8%',pl.targetFinal],['R/R bruto / líquido (est.)',n(pl.rr,2)+' / '+n(pl.rrNet,2)]]){
+  for(const [a,b] of [['Gatilho',pl.entry],['Stop técnico',pl.stop],['Alvo 1 · 111%',pl.target1],['Alvo 2 · 127,2%',pl.target2a],['Alvo 3 · 141,4%',pl.target2],['Alvo final · 161,8%',pl.targetFinal],['Retorno bruto / líquido (est.)',n(pl.rr,1)+' / '+n(pl.rrNet,1)+' vezes o risco']]){
    write(a,M,y,9,reg,col.muted);write(typeof b==='string'?b:n(b,2),W-M,y,9,bold,col.ink,true);y+=21;
   }
   y+=9;write('SINAIS E INVALIDAÇÕES',M,y,10,bold,col.gold);y+=21;
@@ -358,13 +358,13 @@ function descricaoGrafico(kind,r,x,candles,graph){
  }
  if(kind==='fibo'){
   const safe=v=>positivo(v)?n(v,2):'Não calculável';
-  const rr=Number.isFinite(p.rr)?n(p.rr,2):'Não calculável';
+  const rr=Number.isFinite(p.rr)?n(p.rr,1)+' vezes o risco':'Não calculável';
   return 'Fibonaccing derivado de pivôs confirmados (heurística, não marcação autoral certificada). '+
    'Gatilho '+safe(p.entry)+' via '+(x.turn?.confirmed?'modelo 4-Barras confirmado':'pivô condicional')+
    '; CISD '+(x.turn?.cisd?'confirmado':'pendente')+
    '. Stop técnico '+safe(p.stop)+'; alvos 111/127,2/141,4/161,8%: '+
    [p.target1,p.target2a,p.target2,p.targetFinal].map(safe).join(' / ')+
-   '. Relação risco/retorno para 127,2% = '+rr+'. Nenhuma projeção menor ou igual a zero é plotada.'+
+   '. Retorno até 127,2% = '+rr+'. Nenhuma projeção menor ou igual a zero é plotada.'+
    // v1430: zona de confluência (pivô + Fibonacci + médias + fluxo), no mesmo padrão de leitura do plano.
    (x.confluencia?' Confluência: '+x.confluencia.resumo+(x.confluencia.plano?' Entrada '+n(x.confluencia.plano.entrada,2)+', stop '+safe(x.confluencia.plano.stop)+(x.confluencia.plano.stopPct!=null?' ('+n(x.confluencia.plano.stopPct,2)+'%)':'')+', alvo '+(positivo(x.confluencia.plano.alvo)?n(x.confluencia.plano.alvo,2)+' (+'+n(x.confluencia.plano.alvoPct,2)+'%)':'não calculável')+'.':''):'')+
    // v1431: taxa de acerto da zona no próprio ativo.

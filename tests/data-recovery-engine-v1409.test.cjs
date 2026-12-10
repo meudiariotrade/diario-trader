@@ -63,8 +63,15 @@ test('2. B3SA3 e setores distintos (Industrial WEGE3, Seguradora PSSA3, Tech EUA
   assert.equal(wege.indicadores.roe.status, rec.ESTADOS.OK);
   assert.equal(wege.indicadores.preco_justo.status, rec.ESTADOS.OK);
   assert.ok(wege.indicadores.preco_justo.valor > 0);
-  // Para empresa industrial sem Screener, ROIC é MISSING (não NOT_APPLICABLE)
-  assert.equal(wege.indicadores.roic.status, rec.ESTADOS.MISSING);
+  // Para empresa industrial sem Screener, ROIC vem das contas oficiais da CVM (v1424/v1428: EBIT × (1 − 34%) ÷ capital investido)
+  // quando a DFP traz EBIT; sem EBIT fica MISSING. Nunca NOT_APPLICABLE.
+  assert.notEqual(wege.indicadores.roic.status, rec.ESTADOS.NOT_APPLICABLE);
+  if (wege.indicadores.roic.status === rec.ESTADOS.OK) {
+    assert.ok(wege.indicadores.roic.valor > 0);
+    assert.match(wege.indicadores.roic.fonte, /CVM/);
+  } else {
+    assert.equal(wege.indicadores.roic.status, rec.ESTADOS.MISSING);
+  }
 
   const pssa = rec.auditarERecuperarAtivo({ ticker: 'PSSA3', mercado: 'BR', cvm: cvmReal, recuperar: true });
   assert.equal(pssa.tipo_setor, 'SEGURADORA');
