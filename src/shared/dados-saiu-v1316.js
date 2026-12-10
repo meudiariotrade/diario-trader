@@ -6,7 +6,7 @@
 const BASE = 'https://diario-trader.lucianosilva43567.workers.dev';
 const TTL = 120e3;
 const BAND = { US: '🇺🇸', BR: '🇧🇷', EU: '🇪🇺', DE: '🇩🇪', CN: '🇨🇳', GB: '🇬🇧', JP: '🇯🇵' };
-const NOME = { dolar: 'Dólar', dxy: 'DXY', us10y: 'Treasury 10 anos', ouro: 'Ouro', spx: 'S&P 500', ibov: 'Ibovespa' };
+const NOME = { dolar: 'Dólar', dxy: 'DXY', us2y: 'Treasury 2 anos', us10y: 'Treasury 10 anos', ouro: 'Ouro', spx: 'S&P 500', nasdaq: 'Nasdaq 100', ibov: 'Ibovespa', btc: 'Bitcoin' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (v, c = 2) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
 const sinal = (v, c = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), c);
@@ -79,6 +79,76 @@ function placarHtml(p) {
   return `<p class="ds-placar"><b>Placar do Schwartz:</b> acertou <span class="ds-num">${s.acertos} de ${s.n}</span> direções (<span class="ds-num">${pct}%</span>) desde ${esc(String(s.desde || '').split('-').reverse().join('/'))}${s.n < 20 ? ' · <i>amostra pequena</i>' : ''}${por ? `<br><span class="mut">Por dado: ${por}</span>` : ''}</p>`;
 }
 
+
+/* v1411 — Painel de Auditoria e Explicação do Schwartz 2.0 + Munger (dentro do card existente). */
+function auditoriaHtml(r) {
+  const s20 = r && r.schwartz20;
+  if (!s20 || typeof s20 !== 'object') return '';
+  const mud = s20.mudanca_economica;
+  const cls = s20.classificacao;
+  const conf = s20.confianca;
+  const munger = s20.munger;
+  const e10 = s20.estrutura_10;
+  const aud = s20.auditoria;
+  const rel = s20.eventos_relacionados;
+
+  const resumo = [];
+  if (mud?.mudanca_efetiva?.resumo) {
+    resumo.push(`<p class="ds-l"><b>Mudança econômica:</b> ${esc(mud.mudanca_efetiva.resumo)}</p>`);
+  }
+  if (rel?.consolidado && rel.resumo_relacao) {
+    resumo.push(`<p class="ds-l"><b>Eventos relacionados:</b> ${esc(rel.resumo_relacao)}</p>`);
+  }
+  if (cls?.codigo || conf?.nivel) {
+    const tagSem = cls?.sem_surpresa ? ' · <span class="ds-tag">SEM SURPRESA</span>' : '';
+    const tagConf = conf?.nivel ? ` · <b>Confiança:</b> ${esc(conf.nivel)} (<span class="ds-num">${conf.score ?? 0}</span>/100)` : '';
+    resumo.push(`<p class="ds-l"><b>Reação:</b> <span class="ds-tag">${esc(cls?.categoria_v2 || cls?.codigo || 'REAÇÃO INCOMPLETA')}</span>${tagSem}${tagConf}</p>`);
+  }
+  if (munger?.premissa_mais_fragil && !(r.leitura?.risco)) {
+    resumo.push(`<p class="ds-l"><b>⚖️ Munger (contraponto):</b> ${esc(munger.premissa_mais_fragil)}</p>`);
+  }
+
+  const blocos = [];
+  if (e10) {
+    const nomes = [
+      ['1. Fato', e10.fato], ['2. Surpresa', e10.surpresa], ['3. Mudança econômica', e10.mudanca_economica],
+      ['4. Interpretação', e10.interpretacao], ['5. Impacto nos mercados', e10.impacto_mercados],
+      ['6. Cenários', e10.cenarios], ['7. Confirmação', e10.confirmacao], ['8. Invalidação', e10.invalidacao],
+      ['9. Conclusão', e10.conclusao], ['10. Acompanhamento', e10.acompanhamento]
+    ];
+    blocos.push('<div class="ds-audit-sec"><b>🧠 Schwartz — 10 blocos</b>' + nomes.filter(([, v]) => v).map(([k, v]) => `<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('') + '</div>');
+  }
+  if (munger) {
+    blocos.push(`<div class="ds-audit-sec"><b>⚖️ Munger — Contraponto Crítico</b>
+      ${munger.premissa_mais_fragil ? `<p><b>Premissa mais frágil:</b> ${esc(munger.premissa_mais_fragil)}</p>` : ''}
+      ${munger.erro_possivel ? `<p><b>O que pode estar errado:</b> ${esc(munger.erro_possivel)}</p>` : ''}
+      ${munger.informacao_faltante ? `<p><b>Informação faltante:</b> ${esc(munger.informacao_faltante)}</p>` : ''}
+      ${munger.explicacao_alternativa ? `<p><b>Explicação alternativa:</b> ${esc(munger.explicacao_alternativa)}</p>` : ''}
+      ${munger.risco_causalidade ? `<p><b>Correlação vs. causalidade:</b> ${esc(munger.risco_causalidade)}</p>` : ''}
+    </div>`);
+  }
+  if (aud) {
+    const t = aud.temporal || {};
+    const f = aud.fontes?.principal;
+    const cob = aud.regras_classificacao?.cobertura;
+    const revs = (aud.revisoes || []).map((rv) => rv.resumo).filter(Boolean).join(' ');
+    const lims = (aud.limitacoes || []).join(' · ');
+    const vals = (aud.validacoes_executadas || []).join(' · ');
+    blocos.push(`<div class="ds-audit-sec"><b>🔎 Trilha de auditoria</b>
+      <p><b>Divulgação (BRT):</b> ${esc(t.horario_brasilia || '—')}${t.periodo_referencia ? ` · <b>Ref.:</b> ${esc(t.periodo_referencia)}` : ''}${t.vigencia_diferente_da_divulgacao ? ` · <b>Vigência (BRT):</b> ${esc(t.horario_vigencia_brasilia)}` : ''}</p>
+      <p><b>Fonte:</b> ${esc(f?.nome || t.fonte_original || '—')}${f?.nivel ? ` (nível ${f.nivel} — ${esc(f.rotulo || '')})` : ''}</p>
+      ${revs ? `<p><b>Revisões:</b> ${esc(revs)}</p>` : ''}
+      ${cob ? `<p><b>Cobertura da amostra:</b> consultados ${cob.consultados} · válidos ${cob.validos} · compatíveis ${cob.compativeis} · contrários ${cob.contrarios} · sem dados ${cob.sem_dados}</p>` : ''}
+      ${vals ? `<p><b>Validações:</b> ${esc(vals)}</p>` : ''}
+      ${lims ? `<p><b>Limitações:</b> ${esc(lims)}</p>` : ''}
+    </div>`);
+  }
+
+  return resumo.join('') + (blocos.length
+    ? `<details class="ds-audit" style="margin:6px 0;padding:6px 8px;border:1px solid rgba(180,150,90,.28);border-radius:8px;font-size:12px"><summary style="cursor:pointer;font-weight:600">🔍 Auditoria Schwartz 2.0 (fontes, 10 blocos e Munger)</summary><div style="margin-top:6px;display:grid;gap:6px">${blocos.join('')}</div></details>`
+    : '');
+}
+
 function itemHtml(r) {
   const e = r.est || {};
   const casasSurp = r.un === '%' ? 2 : (RE_MOEDA.test(String(r.un || '')) || /^(?:B|M|T)$/i.test(String(r.escala || '')) ? 1 : (Number.isInteger(e.surpresa) || Math.abs(e.surpresa) >= 100 ? 0 : 2));
@@ -103,6 +173,7 @@ function itemHtml(r) {
       <button type="button" class="ds-vb" data-ds-voto="${esc(r.id)}|1" aria-pressed="${votado === 1}" ${votado ? 'disabled' : ''} aria-label="Ajudou">👍 Sim <span class="ds-num">${r.votos?.up || 0}</span></button>
       <button type="button" class="ds-vb" data-ds-voto="${esc(r.id)}|-1" aria-pressed="${votado === -1}" ${votado ? 'disabled' : ''} aria-label="Não ajudou">👎 Não <span class="ds-num">${r.votos?.down || 0}</span></button>
     </div></div>` : ''}
+  ${auditoriaHtml(r)}
   ${carteiraHtml(r)}
   <button type="button" class="ds-entenda" data-ds-entenda="${esc(temaDe(r.orig + ' ' + r.t))}">📘 Entenda o dado</button>
 </article>`;
@@ -160,7 +231,7 @@ if (w.document) {
   });
 }
 
-const api = { versao: 1317, html, carregar, votar, placarHtml, itemHtml, temaDe, carteira, entender, _estado: () => estado };
+const api = { versao: 1411, html, carregar, votar, placarHtml, itemHtml, auditoriaHtml, temaDe, carteira, entender, _estado: () => estado };
 if (typeof module === 'object' && module.exports) module.exports = api;
 w.DiarioDadosSaiu = api;
 })(typeof window !== 'undefined' ? window : globalThis);
