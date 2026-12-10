@@ -171,7 +171,7 @@ async function gerarCobertura(d){
  rect(W-M-136,16,136,54,ratBg);
  txt('RATING',W-M-68,21,{bold:true,size:6.8,color:C.mut,align:'center'});
  txt(rat,W-M-68,31,{bold:true,size:11.5,color:ratCol,align:'center'});
- txt('Alvo 12M: '+brl(d.alvo)+' ('+sin(d.upside,1)+')',W-M-68,50,{bold:true,size:7.6,color:C.tx,align:'center',max:128});
+ txt((d.alvoFonte||'Alvo 12M')+': '+brl(d.alvo)+' ('+sin(d.upside,1)+')',W-M-68,50,{bold:true,size:7.6,color:C.tx,align:'center',max:128});
  y=98;
 
  // Barra de métricas-chave
@@ -185,7 +185,7 @@ async function gerarCobertura(d){
  if(d.dcf){
   sec('1. Valuation DCF (5 anos) — Cenários & Sensibilidade (WACC × g)');
   const scW=(CW-16)/3;
-  const scs=[['BEAR (CONSERVADOR)',d.dcf.bear,C.negBg,C.neg,'g−2% · WACC+1,5%'],['BASE (ALVO 12M)',d.dcf.base,C.okBg,C.ok,'Premissas base'],['BULL (OTIMISTA)',d.dcf.bull,C.bg,C.tx,'g+2% · WACC−1,5%']];
+  const scs=[['BEAR (CONSERVADOR)',d.dcf.bear,C.negBg,C.neg,'g−2% · WACC+1,5%'],[d.alvoFonte&&d.alvoFonte!=='DCF base'?'BASE':'BASE (ALVO 12M)',d.dcf.base,C.okBg,C.ok,'Premissas base'],['BULL (OTIMISTA)',d.dcf.bull,C.bg,C.tx,'g+2% · WACC−1,5%']];
   scs.forEach(([lb,val,bg,col,nt],i)=>{
    const sx=M+i*(scW+8),up=val&&d.preco?(val/d.preco-1)*100:null;
    rect(sx,y,scW,48,bg);

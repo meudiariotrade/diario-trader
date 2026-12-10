@@ -696,6 +696,47 @@
   };
  }
 
+ /* v1429: FONTE ÚNICA do preço justo das ações BR. Rankings, PDFs e Análises leem daqui, para o mesmo ativo
+  * mostrar o mesmo número em todo o app. Graham √(22,5 × LPA × VPA); Bazin = DPA 12m ÷ yield mínimo (maior entre 6% e
+  * juro real + 1,5 p.p., teto 11%); Gordon com Ke = Selic + 3,5 p.p.; bancos por P/VP justificado; cíclicas com
+  * EV/EBITDA de meio de ciclo (5,0x) pesando 65%. Preço justo = média dos métodos do perfil do setor. */
+ function precoJustoAcao(row={},macro={},opts={}){
+  const fin=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null};
+  const dv=dynamicValuationBR(row,macro,opts.sectorStats||{});
+  const prof=sectorProfile(row);
+  const preco=finitePositive(row.preco_referencia??row.preco),cap=finitePositive(row.valor_mercado_brl);
+  const pvp=finitePositive(row.pvp),roe=fin(row.roe);
+  const vpa=preco&&pvp?preco/pvp:finitePositive(row.vpa);
+  const isBanco=typeof opts.isBanco==='boolean'?opts.isBanco:/^bancos/.test(String(prof?.id||''));
+  let justo=dv.justo,precoJustoPB=dv.precoJustoPB,justifiedPB=dv.justifiedPB,metodo=dv.metodoLabel,cicloEvEbitda=null;
+  if(isBanco&&justo==null&&vpa>0&&roe!=null&&roe>4.5){
+   const ke=dv.keNominalPct||14.5,gB=4.5,pbvJ=(roe-gB)/(ke-gB);
+   if(pbvJ>0&&pbvJ<8){justifiedPB=+pbvJ.toFixed(2);precoJustoPB=+(pbvJ*vpa).toFixed(2);justo=precoJustoPB;metodo='P/VP justificado (Ke '+ke.toFixed(1)+'%)'}
+  }
+  const evEb=fin(row.ev_ebitda),dlEb=fin(row.div_liq_ebitda??row.divida_liquida_ebitda);
+  if(prof?.id==='commodities_ciclicas'&&cap>0&&preco>0&&evEb>0){
+   const ac=cap/preco;
+   const dlEst=(dlEb!=null&&evEb!==dlEb)?(cap*dlEb)/(evEb-dlEb):0;
+   const dlOk=Number.isFinite(dlEst)&&Math.abs(dlEst)<cap*3?dlEst:0;
+   const eqCyc=(cap+dlOk)/evEb*5.0-dlOk;
+   const cyc=eqCyc>0&&ac>0?eqCyc/ac:null;
+   if(cyc>0){cicloEvEbitda=cyc;justo=justo>0?(justo*0.35+cyc*0.65):cyc;metodo+=' + EV/EBITDA de ciclo 5,0x (65%)'}
+  }
+  let proprio=null,bazinHistorico=null,lucroBase=null;
+  try{
+   const vb=valuationBR(row,{yieldAceitavel:[.06,.07,.08].includes(opts.yieldAceitavel)?opts.yieldAceitavel:.07,manual:opts.manual||null});
+   proprio=vb.methods.proprio;lucroBase=vb.lucroBase||null;
+   const yb=dv.yieldBazinPct/100;
+   if(vb.methods.bazinDinamico!=null&&yb>0)bazinHistorico=vb.methods.bazinDinamico*vb.config.yieldDinamico/yb;
+  }catch{}
+  const ok=x=>x!=null&&Number.isFinite(x)&&x>0?x:null;
+  justo=ok(justo);
+  return {graham:ok(dv.graham),bazin:ok(dv.bazinDin),gordon:ok(dv.gordonDin),bazinHistorico:ok(bazinHistorico),proprio:ok(proprio),
+   precoJustoPB:ok(precoJustoPB),justifiedPB,cicloEvEbitda:ok(cicloEvEbitda),justo,
+   margem:justo&&preco?(justo/preco-1)*100:null,metodo,keNominalPct:dv.keNominalPct,yieldBazinPct:dv.yieldBazinPct,
+   lucroBase,isBanco,perfil:prof?.id||null};
+ }
+
  function methodology(m){return (weights[m==='US'?'US':'BR']).map(g=>g.name+' '+g.weight+'%').join(' • ')}
- return Object.freeze({diagnostics,qualityFlags,methodology,weights,financeWeights,financialSubtype,groupsFor,definitions:defs,calculate:item,valuationBR,dynamicValuationBR,precoTeto:(lucro,payout,acoes,y)=>{const l=finitePositive(lucro),p=pctRatio(payout),a=finitePositive(acoes),r=finitePositive(y);return l!==null&&p!==null&&p>0&&a!==null&&r!==null?l*p/a/r:null},dividendYears,auditLineage,blendValuationBR,auditValuationEvidenceBR,reconcileValuationBR,SECTOR_PROFILES,sectorProfile,sectorRiskAssessment,version:'v2.4-valdin'});
+ return Object.freeze({diagnostics,qualityFlags,methodology,weights,financeWeights,financialSubtype,groupsFor,definitions:defs,calculate:item,valuationBR,dynamicValuationBR,precoJustoAcao,precoTeto:(lucro,payout,acoes,y)=>{const l=finitePositive(lucro),p=pctRatio(payout),a=finitePositive(acoes),r=finitePositive(y);return l!==null&&p!==null&&p>0&&a!==null&&r!==null?l*p/a/r:null},dividendYears,auditLineage,blendValuationBR,auditValuationEvidenceBR,reconcileValuationBR,SECTOR_PROFILES,sectorProfile,sectorRiskAssessment,version:'v2.4-valdin'});
 });

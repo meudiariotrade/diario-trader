@@ -374,10 +374,14 @@ ${f.obv?`<p class="an-swf-sub">OBV agora: ${(venda?f.obv.venda:f.obv.compra)?'�
   const n=x=>x==null?'—':'R$ '+x.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   return '<section class="an-section"><h3>Preço justo / teto · Brasil</h3>'+
    '<p class="an-notice">Estimativas condicionais de valuation para referência, cruzando múltiplos atuais com o histórico anual de proventos da CVM quando disponível.</p>'+
-   '<div class="an-table"><table><thead><tr><th>Ativo</th><th>Próprio · 7%</th><th>Bazin · 6%</th><th>Bazin dinâmico</th><th>Graham</th></tr></thead><tbody>'+
-   rows.map(row=>{const v=w.DiarioScreenersInteligencia.valuationBR(row);
-    return '<tr><th>'+E(row.ticker)+'</th>'+['proprio','bazin','bazinDinamico','graham'].map(k=>
-     '<td>'+E(n(v.methods[k]))+'<small> '+(v.margins[k]===null?'—':v.margins[k].toFixed(1)+'%')+'</small></td>').join('')+'</tr>';
+   '<div class="an-table"><table><thead><tr><th>Ativo</th><th>Próprio · 7%</th><th>Bazin</th><th>Bazin hist.</th><th>Graham</th><th>Justo</th></tr></thead><tbody>'+
+   rows.map(row=>{const SI=w.DiarioScreenersInteligencia,v=SI.valuationBR(row);
+    // v1429: Bazin, Graham e o preço justo da mesma fonte dos Rankings e dos PDFs.
+    const pj=SI.precoJustoAcao?SI.precoJustoAcao(row,w.DiarioMacroFiscal||{}):{},rk=w.DiarioAnalisesPlus?.precoJustoAtivo?.(row.ticker);
+    const val={proprio:v.methods.proprio,bazin:rk?.bazin??pj.bazin??null,bazinHistorico:pj.bazinHistorico??null,graham:rk?.graham??pj.graham??null,justo:rk?.justo??pj.justo??null};
+    const px=Number(row.preco_referencia)>0?Number(row.preco_referencia):null;
+    return '<tr><th>'+E(row.ticker)+'</th>'+['proprio','bazin','bazinHistorico','graham','justo'].map(k=>{const f=val[k],mg=f>0&&px?(f-px)/f*100:null;
+     return '<td>'+E(n(f))+'<small> '+(mg===null?'—':mg.toFixed(1)+'%')+'</small></td>'}).join('')+'</tr>';
    }).join('')+'</tbody></table></div></section>';
  }
  async function loadValuationLocal(){
@@ -1077,7 +1081,7 @@ const COB=['cobertura_pct','Cobertura'];
 const conf=row=>{try{const d=w.DiarioScreenersInteligencia?.diagnostics(m.toUpperCase(),row);return d&&!d.validated?' <span class="scr853-conf" title="'+E(d.level)+': confira fonte e documento antes de usar">!</span>':''}catch{return ''}};
 const th=(lbl,ord,title)=>'<th'+(ord?' class="scr849-ord'+(s.order===ord?' on':'')+'"':'')+(title?' title="'+title+'"':'')+'>'+(ord?'<button type="button" data-scr-sort="'+ord+'">'+lbl+(s.order===ord?' ↓':'')+'</button>':lbl)+'</th>';
 const heads=us?[th('Ticker'),th('Empresa'),th('Cotação'),th('Nota','score'),th('Ranking','rk'),th('F. Mágica','mag','Greenblatt: ROIC alto + lucro barato'),th('ROIC %','roic'),th('Fwd P/E','forward_pe'),th('Rank yield','rkdy'),th('Total yield %','yield'),th('Momentum %','momentum'),th('Dív/EBITDA'),th(COB[1],'','Parte dos critérios do score com dado')]
- :[th('Ticker'),th('Cotação'),th('Preço justo','','Preço teto da sua fórmula'),th('Desconto %','margem_proprio'),th('Ranking','rk'),th('F. Mágica','mag','Greenblatt: ROIC alto + lucro barato'),th('ROE %','roe'),th('Rank DY','rkdy'),th('DY %','dy'),th('Nota','score'),th('Dív/EBITDA'),th(COB[1],'','Parte dos critérios do score com dado'),th('')];
+ :[th('Ticker'),th('Cotação'),th('Preço teto','','Preço teto da sua fórmula (o preço justo médio fica nos Rankings e no PDF)'),th('Desconto %','margem_proprio'),th('Ranking','rk'),th('F. Mágica','mag','Greenblatt: ROIC alto + lucro barato'),th('ROE %','roe'),th('Rank DY','rkdy'),th('DY %','dy'),th('Nota','score'),th('Dív/EBITDA'),th(COB[1],'','Parte dos critérios do score com dado'),th('')];
 return '<section class="scr-panel"><div class="scr-head"><h3>Ranking · '+fmt(s.data?.total||0,0)+' ações</h3><div class="scr-actions"><label>Ordenação <select data-scr-filter="order">'+options(us?[['score','Score'],['rk','Ranking geral'],['mag','Fórmula Mágica'],['rkdy','Ranking de yield'],['roic','ROIC'],['forward_pe','Forward P/E'],['yield','Total Yield'],['momentum','Momentum']]:[['score','Score'],['rk','Ranking geral'],['mag','Fórmula Mágica'],['rkdy','Ranking DY'],['margem_proprio','Desconto (preço teto)'],['roe','ROE'],['dy','DY'],['pvp','P/VP'],['momentum','Momentum'],['margem_bazin','Margem Bazin'],['margem_graham','Margem Graham']],s.order)+'</select></label>'+
 '<button class="btn s" data-scr-bulk="1" '+(s.selected.length<2||s.selected.length>4?'disabled':'')+'>Comparar na Pesquisa (até 4)</button></div></div>'+
 '<div class="scr849-tg" role="group" aria-label="Filtros rápidos">'+[['tgLP',us?'Lucro positivo':'Lucro e patrimônio positivos'],['tgDiv',us?'Paga dividendos ou recompra':'Paga dividendos'],['tgMag','Entre as 30 da Fórmula Mágica']].map(([k,l])=>'<label class="scr849-sw"><input type="checkbox" data-scr-tg="'+k+'"'+(s[k]==='1'?' checked':'')+'><span>'+l+'</span></label>').join('')+'</div>'+

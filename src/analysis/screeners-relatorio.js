@@ -127,26 +127,34 @@ function methodology(L,m,opts={}){
  // Página informativa adicional com a mesma tipografia/paleta editorial existente.
  // Não desloca a capa nem as fichas fundamentais já publicadas.
  function valuationPage(L,rows,opts={}){
-  L.page('Preço justo e preços-teto','Quatro métodos independentes · dados faltantes são N/D');
-  const calc=intelligence()?.valuationBR;
-  if(typeof calc!=='function')throw Error('Motor de valuation BR indisponível');
-  L.y=L.wrap('Fórmula própria: lucro projetado × payout / ações / yield aceito ('+
-   (Number(opts.yieldAceitavel||.07)*100).toFixed(0)+'%). Bazin: DPA 12m / 6%. '+
-   'Bazin dinâmico: média de 3 a 5 anos válidos / 6%. Graham: raiz de 22,5 × LPA × VPA.',
+  L.page('Preço justo e preços-teto','Mesma fonte dos Rankings · dados faltantes são N/D');
+  const calc=intelligence()?.valuationBR,unico=intelligence()?.precoJustoAcao;
+  if(typeof calc!=='function'||typeof unico!=='function')throw Error('Motor de valuation BR indisponível');
+  // v1429: Bazin, Graham e o preço justo vêm da mesma fonte dos Rankings (mesmo número no app e no PDF).
+  const macro=w.DiarioMacroFiscal||{},yAc=Number(opts.yieldAceitavel)||.07;
+  const pjDe=r=>{const base=unico(r,macro,{yieldAceitavel:yAc}),rk=w.DiarioAnalisesPlus?.precoJustoAtivo?.(r.ticker);
+   return rk?{...base,graham:rk.graham??null,bazin:rk.bazin??null,justo:rk.justo??null}:base};
+  const yb=unico(rows[0]||{},macro).yieldBazinPct;
+  L.y=L.wrap('Fórmula própria: lucro projetado × payout / ações / yield aceito ('+(yAc*100).toFixed(0)+'%). '+
+   'Bazin: DPA 12m / yield mínimo ('+(yb!=null?yb.toFixed(1).replace('.',','):'6')+'%, o maior entre 6% e juro real + 1,5 p.p.). '+
+   'Bazin hist.: média de 3 a 5 anos válidos / o mesmo yield. Graham: raiz de 22,5 × LPA × VPA. '+
+   'Justo: média dos métodos do perfil do setor, o mesmo preço justo dos Rankings.',
    L.M,L.y,L.CW,{size:8.5,leading:12})+17;
   L.write('PREÇO JUSTO/TETO (R$) E MARGEM DE SEGURANÇA (%)',L.M,L.y,{font:'bold',size:9,color:L.C.gold});L.y+=20;
-  const cols=[['Próprio','proprio'],['Bazin','bazin'],['Dinâmico','bazinDinamico'],['Graham','graham']];
+  const cols=[['Próprio','proprio'],['Bazin','bazin'],['Bazin hist.','bazinHistorico'],['Graham','graham'],['Justo','justo']],CWID=74;
   L.rectangle(L.M,L.y,L.CW,27,L.C.ink);
   L.write('ATIVO',L.M+7,L.y+7,{font:'bold',size:7.4,color:L.C.white});
-  cols.forEach(([label],i)=>L.write(label,L.M+124+i*92,L.y+7,{font:'bold',size:7.2,color:L.C.white}));L.y+=27;
+  cols.forEach(([label],i)=>L.write(label,L.M+124+i*CWID,L.y+7,{font:'bold',size:7.2,color:L.C.white}));L.y+=27;
   for(const [i,r]of rows.entries()){
-   const v=calc(r,{yieldAceitavel:Number(opts.yieldAceitavel)||.07});
+   const v=calc(r,{yieldAceitavel:yAc}),pj=pjDe(r),price=Number(r.preco_referencia)>0?Number(r.preco_referencia):null;
+   const valor=k=>k==='proprio'?v.methods.proprio:pj[k]??null;
+   const margemDe=f=>f!=null&&price!=null&&f>0?(f-price)/f*100:null;
    L.rectangle(L.M,L.y,L.CW,43,i%2?L.C.paper:L.C.panel);
    L.write(String(r.ticker).slice(0,15),L.M+7,L.y+9,{font:'bold',size:8.2});
    L.write(/TTM|12 meses/.test(v.lucroBase||'')?'Lucro TTM':(v.lucroBase||'').includes('projetado')?'Lucro proj.':'Lucro N/D',L.M+7,L.y+25,{size:6.8,color:L.C.muted});
    for(let j=0;j<cols.length;j++){
-    const key=cols[j][1],price=v.methods[key],margin=v.margins[key],x=L.M+124+j*92;
-    L.write(price===null?'N/D':'R$ '+num(price,2),x,L.y+6,{size:7.4});
+    const key=cols[j][1],fair=valor(key),margin=margemDe(fair),x=L.M+124+j*CWID;
+    L.write(fair==null?'N/D':'R$ '+num(fair,2),x,L.y+6,{size:7.4});
     L.write(margin===null?'Margem N/D':num(margin,1)+'%',x,L.y+23,{size:7.3,
      color:margin!==null&&margin>=0?L.C.green:L.C.red});
    }
@@ -155,7 +163,7 @@ function methodology(L,m,opts={}){
   L.y+=18;
   L.y=L.wrap('A fórmula própria usa lucro projetado informado ou lucro TTM implícito (valor mercado / P/L), ' +
    'identificado em cada linha. A média de Bazin de 3–5 anos é uma adaptação certificada por proventos. ' +
-   'Margem composta é média aritmética das quatro margens e, quando 100% auditada, entra com 20% do pilar Valuation (30% do score). '+
+   'Margem = (preço justo − cotação) ÷ preço justo. A nota usa as margens auditadas do motor de score. '+
    'N/D não significa preço justo igual a zero. É ausência de insumo '+
    'documentado e compatível (lucro projetado, payout, ações, DPA, histórico, LPA/VPA). '+
    'A versão ajustada de Bazin é uma adaptação, não a formulação clássica. '+

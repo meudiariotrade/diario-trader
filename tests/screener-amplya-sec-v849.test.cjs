@@ -21,7 +21,7 @@ test('v849: SEC Companyfacts → histórico anual dos EUA (fluxo de 1 ano, saldo
 });
 test('v849: ranking denso no estilo planilha — preço justo, desconto, rankings, Fórmula Mágica, filtros rápidos e cabeçalho que ordena',()=>{
  const a=fs.readFileSync('src/analysis/analises.js','utf8');
- for(const r of [/function rankings\(m\)/,/Greenblatt/,/data-scr-sort=/,/data-scr-tg=/,/tgMag==='1'&&!\(rkm\?\.get\(r\.ticker\)\?\.mag<=30\)/,/scr849-bar/,/scr849-chip/,/th\('Preço justo'/,/th\('F\. Mágica','mag'/,/data-hf-market=/])assert.match(a,r);
+ for(const r of [/function rankings\(m\)/,/Greenblatt/,/data-scr-sort=/,/data-scr-tg=/,/tgMag==='1'&&!\(rkm\?\.get\(r\.ticker\)\?\.mag<=30\)/,/scr849-bar/,/scr849-chip/,/th\('Preço teto'/,/th\('F\. Mágica','mag'/,/data-hf-market=/])assert.match(a,r);
  const h=fs.readFileSync('src/analysis/historico-fundamentos.js','utf8');assert.match(h,/\/v1\/sec-historico/);assert.match(h,/US\$ /);
  assert.match(fs.readFileSync('analises.css','utf8'),/\.scr849-table/);
 });
