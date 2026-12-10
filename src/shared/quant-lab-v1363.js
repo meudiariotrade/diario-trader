@@ -16,6 +16,7 @@
   const r4 = (x) => (Number.isFinite(Number(x)) ? Math.round(Number(x) * 10000) / 10000 : 0);
   const fmtBrl = (v) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const fmtPct = (v, s = true) => `${s && v > 0 ? '+' : ''}${Number(v || 0).toFixed(2).replace('.', ',')}%`;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /* ==================== 1) TEARSHEET QUANTSTATS ==================== */
   function calcularTearsheet(trades, capitalInicial = 50000) {
@@ -163,11 +164,11 @@
 
   function calcularStressECvar(carteiraPos, retornosDiarios = []) {
     const pos = Array.isArray(carteiraPos) ? carteiraPos : [];
-    const total = pos.reduce((s, p) => s + (Number(p.val ?? p.valor ?? 0) || 0), 0);
+    const total = pos.reduce((s, p) => s + (Number(p.val ?? p.valor ?? p.v ?? 0) || 0), 0);
     const cenarios = CENARIOS_STRESS.map((c) => {
       let impacto = 0;
       for (const p of pos) {
-        const v = Number(p.val ?? p.valor ?? 0) || 0;
+        const v = Number(p.val ?? p.valor ?? p.v ?? 0) || 0;
         const cl = String(p.cl || p.classe || (p.mk === 'US' ? 'acao_ext' : 'acao')).toLowerCase();
         const k = cl.includes('fii') ? 'fii' : cl.includes('cripto') ? 'cripto' : cl.includes('rf') || cl.includes('tesouro') ? 'rf' : cl.includes('ext') || cl.includes('bdr') || p.mk === 'US' ? 'acao_ext' : 'acao';
         impacto += v * (c.choques[k] ?? -0.2);
@@ -289,10 +290,15 @@
       wrap.style.cssText = 'position:fixed;inset:0;z-index:9610;background:rgba(4,7,13,.84);backdrop-filter:blur(8px);display:grid;place-items:center;padding:14px';
       const st = w.S || (typeof S !== 'undefined' ? S : {});
       const trades = Array.isArray(st?.trades) ? st.trades : (Array.isArray(st?.ops) ? st.ops : []);
-      const calc = typeof w.carCalc === 'function' ? w.carCalc() : null;
-      const pos = [...(calc?.BR?.pos || []), ...(calc?.US?.pos || [])];
+      /* v1434: posições em reais do motor único de risco (pfCalc converte o dólar); carCalc fica de reserva. */
+      const RC = w.DiarioRiscoCarteira;
+      const posRC = RC?.posAtual?.() || [];
+      const calc = !posRC.length && typeof w.carCalc === 'function' ? w.carCalc() : null;
+      const pos = posRC.length ? posRC : [...(calc?.BR?.pos || []), ...(calc?.US?.pos || [])];
       const ts = calcularTearsheet(trades, Number(st?.cap || 50000));
-      const stress = calcularStressECvar(pos);
+      const riscoRC = RC?.ultimo?.() || null;
+      const crises = RC?.ultimoEstresse?.() || null;
+      const stress = calcularStressECvar(pos, riscoRC?.retornos || []);
       const alfa = placarEstrategias(trades);
       const papers = listarPaper();
       const bsDef = blackScholes({ tipo: 'call', S: 38, K: 40, dias: 21, sigma: 0.35, hv: 0.28 });
@@ -307,7 +313,14 @@
           : '<p style="color:#94A3B8">Registre trades encerrados no Diário para gerar o Tearsheet QuantStats e o Placar de Alfa.</p>')
         : aba === 'stress'
         ? `<p style="font-size:13px;color:#94A3B8;margin-bottom:10px">Patrimônio mapeado na Carteira: <b style="color:#F8FAFC">${fmtBrl(stress.total)}</b></p>
-           <div style="display:grid;gap:8px">${stress.cenarios.map((c) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)"><span><b>${c.nome}</b></span><b style="color:${c.impacto < 0 ? '#F87171' : '#34D399'}">${fmtBrl(c.impacto)} (${fmtPct(c.impactoPct)})</b></div>`).join('')}</div>`
+           ${stress.var95 != null ? `<p style="font-size:13px;color:#94A3B8;margin-bottom:10px">Perda provável em 1 dia (95%): <b style="color:#F87171">${fmtPct(stress.var95)}</b> · média nos 5% piores dias: <b style="color:#F87171">${fmtPct(stress.cvar95)}</b><br><small>${riscoRC.amostra} pregões até ${String(riscoRC.ate).split('-').reverse().join('/')}, cobrindo ${String(riscoRC.coberturaPct).replace('.', ',')}% do valor. Mesmo cálculo do cartão de risco do Início.</small></p>` : '<p style="font-size:12.5px;color:#94A3B8;margin-bottom:10px">Perda provável em 1 dia: toque em "Calcular risco da carteira" no Início para ver com o histórico real.</p>'}
+           <h4 style="margin:10px 0 6px;font-size:13px;color:#FDE68A">Crises reais (preços históricos)</h4>
+           ${crises ? `<div style="display:grid;gap:8px">${crises.cenarios.map((c) => `<div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(c.nome)}</b>${c.pct == null ? '<span style="color:#94A3B8">sem preço histórico dos seus ativos</span>' : `<b style="color:${c.pct < 0 ? '#F87171' : '#34D399'}">${fmtBrl(c.valor)} (${fmtPct(c.pct)})</b>`}</div><small style="color:#94A3B8">${c.ibovPct != null ? 'Ibovespa ' + fmtPct(c.ibovPct) + ' · ' : ''}cobre ${String(c.coberturaPct).replace('.', ',')}% do valor${c.semDado.length ? ' · sem dado: ' + esc(c.semDado.slice(0, 5).join(', ')) : ''}</small></div>`).join('')}</div>
+              <p style="font-size:11.5px;color:#94A3B8;margin-top:6px">Fechamentos reais (Yahoo Finance via Cloudflare). Só entram ativos que já tinham preço na época, sem estimativa para os demais.</p>`
+             : `<button type="button" class="btn s" data-ql-crises="1" style="min-height:40px">Testar crises reais</button><p style="font-size:12px;color:#94A3B8;margin-top:6px">Aplica à carteira de hoje a queda real de cada ativo em 2008, Joesley Day, Covid e fim de 2024.</p>`}
+           <h4 style="margin:14px 0 6px;font-size:13px;color:#FDE68A">Cenários hipotéticos (choque fixo por classe)</h4>
+           <div style="display:grid;gap:8px">${stress.cenarios.map((c) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)"><span><b>${c.nome}</b></span><b style="color:${c.impacto < 0 ? '#F87171' : '#34D399'}">${fmtBrl(c.impacto)} (${fmtPct(c.impactoPct)})</b></div>`).join('')}</div>
+           <p style="font-size:11.5px;color:#94A3B8;margin-top:6px">Choques fixos por classe de ativo, iguais para todos os ativos da mesma classe. Servem de referência rápida; as crises reais acima usam os preços de cada ativo.</p>`
         : aba === 'bs'
         ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin-bottom:10px">
             <label style="font-size:11.5px;color:#94A3B8">Tipo<select id="ql-tp" style="width:100%;margin-top:4px"><option value="call">Call</option><option value="put">Put</option></select></label>
@@ -332,8 +345,17 @@
         ${bodyHtml}
       </div>`;
       d.body.appendChild(wrap);
+      const ctrlCrises = new AbortController();
       wrap.addEventListener('click', (e) => {
-        if (e.target === wrap || e.target.id === 'ql-x') { wrap.remove(); return; }
+        if (e.target === wrap || e.target.id === 'ql-x') { ctrlCrises.abort(); wrap.remove(); return; }
+        const cr = e.target.closest?.('[data-ql-crises]');
+        if (cr && RC?.testarCrises) {
+          cr.disabled = true; cr.textContent = 'Buscando os preços das crises…';
+          RC.testarCrises(undefined, { signal: ctrlCrises.signal })
+            .then(() => { if (!ctrlCrises.signal.aborted && wrap.isConnected) abrirLab('stress'); })
+            .catch(() => { if (wrap.isConnected) { cr.disabled = false; cr.textContent = 'Tentar de novo'; } });
+          return;
+        }
         const ab = e.target.closest?.('[data-ql-aba]');
         if (ab) abrirLab(ab.dataset.qlAba);
       });

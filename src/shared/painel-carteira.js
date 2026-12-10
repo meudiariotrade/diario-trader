@@ -1,4 +1,5 @@
-/* v868 — Início: abertura do dia (mapa de calor da carteira, maiores altas/baixas, referências)
+/* v1434: o risco agora vem do motor único DiarioRiscoCarteira (câmbio, vol, CVaR, drawdown, sensibilidade, liquidez, crises reais).
+ * v868 — Início: abertura do dia (mapa de calor da carteira, maiores altas/baixas, referências)
  * e risco da carteira (concentração, setores, correlação e perda provável em um dia).
  * Lê preços já na memória do app (TRM.melhorPx). Correlação e perda provável só com toque em "Calcular",
  * usando candles diários servidos pela Cloudflare; cálculo no aparelho. Nenhuma consulta ao Supabase. */
@@ -9,11 +10,12 @@ const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const N=(v,c=2)=>v==null||!Number.isFinite(+v)?'—':(+v).toLocaleString('pt-BR',{minimumFractionDigits:c,maximumFractionDigits:c});
 const P=(v,c=1)=>v==null||!Number.isFinite(+v)?'—':((v>0?'+':'')+N(v,c))+'%';
 const ehBR=tk=>/^[A-Z]{4}\d{1,2}$/.test(tk);
-let risco=null,calculando=false,riscoIdentidade=null;
+const RC=()=>w.DiarioRiscoCarteira;/* v1434: motor único de risco (src/portfolio/risco-carteira.js) */
+let risco=null,calculando=false,riscoIdentidade=null,estresse=null,estressando=false,ctrl=null;
 const riscoKey=()=>JSON.stringify([typeof SESS!=='undefined'?SESS?.uid||'local':'local',pos().map(p=>[p.tk,p.mk,p.v]).sort()]);
-function riscoConselho(){return risco&&!risco.erro&&riscoIdentidade===riscoKey()&&Date.now()-risco.em<86400000?{pares:risco.pares,n:risco.n,amostra:risco.amostra,ate:risco.ate,base:'Retornos diários em moeda de cotação; não ajustados por câmbio',coberturaPct:risco.coberturaPct}:null;}
+function riscoConselho(){return risco&&!risco.erro&&riscoIdentidade===riscoKey()&&Date.now()-risco.em<86400000?{pares:risco.pares,n:risco.n,amostra:risco.amostra,ate:risco.ate,base:risco.base,coberturaPct:risco.coberturaPct,volCarteiraAnualPct:risco.volCarteira,perdaProvavel1dPct:risco.var95Pct,perdaMediaPioresDiasPct:risco.cvar95Pct,maiorQuedaPct:risco.drawdown?.pct,dolarPct:risco.usdPct,maisPesamNoRisco:(risco.ativos||[]).slice().sort((x,y)=>(y.pesoRisco??0)-(x.pesoRisco??0)).slice(0,5).map(x=>[x.tk,x.pesoValor,x.pesoRisco]),sensibilidade:(risco.sens||[]).filter(x=>!x.erro).map(x=>[x.nome,x.beta,x.r2,x.fraca?'fraca':'ok']),alertas:(risco.alertas||[]).map(x=>x.texto).slice(0,6)}:null;}
 const px=tk=>{try{const q=w.TRM?.melhorPx?.(tk);return q&&q.px>0?q:null}catch{return null}};
-function pos(){try{return (w.pfCalc?.().pos||[]).filter(p=>+p.q>0&&+p.v>0).map(p=>({tk:String(p.tk||'').toUpperCase().replace(/\.SA$/,''),v:+p.v,peso:+p.peso||0,setor:p.setor||'Sem setor',mk:p.mk}))}catch{return []}}
+function pos(){try{return (w.pfCalc?.().pos||[]).filter(p=>+p.q>0&&+p.v>0).map(p=>({tk:String(p.tk||'').toUpperCase().replace(/\.SA$/,''),v:+p.v,peso:+p.peso||0,setor:p.setor||'Sem setor',mk:p.mk,cl:p.cl,moeda:p.moeda,q:+p.q}))}catch{return []}}
 const cor=pct=>pct<=50?'#10B981':pct<=80?'#F59E0B':'#EF4444';
 function calor(L){
  if(!L.length)return '<p class="pc-mut">Cadastre posições na Carteira para ver o mapa.</p>';
@@ -41,33 +43,66 @@ function concentracao(L){
  const st=Object.entries(setores).sort((a,b)=>b[1]-a[1]).slice(0,5);
  const barra=(l,v,ref)=>{const pct=Math.min(100,v/ref*100);return '<div class="pc-bar"><span>'+E(l)+'</span><i><em style="width:'+pct.toFixed(0)+'%;background:'+cor(pct)+'"></em></i><b>'+N(v,1)+'%</b></div>'};
  return barra('Maior posição ('+top.tk+')',top.peso,25)+barra('3 maiores juntas',top3,60)+'<small class="pc-mut">Barras em relação a limites prudentes: 25% numa ação, 60% nas três maiores, 40% num setor.</small>'+
-  '<div class="pc-set">'+st.map(([k,v])=>barra(k,v,40)).join('')+'</div>';
+  '<div class="pc-set">'+st.map(([k,v])=>barra(k,v,40)).join('')+'</div>'+distribuicao(L);
+}
+/* v1434: país e moeda da exposição econômica (BDR conta como dólar, mesmo cotado em reais) */
+function distribuicao(L){
+ const ex=RC()?.exposicao?.(L);if(!ex||!ex.n)return '';
+ const linha=(l,v)=>'<div class="pc-bar"><span>'+E(l)+'</span><i><em style="width:'+Math.min(100,v).toFixed(0)+'%;background:#64748B"></em></i><b>'+N(v,1)+'%</b></div>';
+ return '<div class="pc-set"><small class="pc-mut">Por país</small>'+ex.porPais.slice(0,5).map(([k,v])=>linha(k,v)).join('')+'<small class="pc-mut">Por moeda (exposição econômica: BDR conta como dólar)</small>'+ex.porMoeda.map(([k,v])=>linha(k==='USD'?'Dólar (USD)':'Real (BRL)',v)).join('')+'</div>';
+}
+const dataBR=x=>x?String(x).split('-').reverse().join('/'):'—';
+const RS=v=>v==null||!Number.isFinite(+v)?'—':'R$ '+N(v,0);
+function sensTexto(x){
+ if(x.erro)return E(x.nome)+': '+E(x.erro)+'.';
+ const b=x.beta,dir=b>=0?'subir':'cair';
+ return E(x.nome)+': '+(x.fraca?'relação fraca, a carteira não segue esse fator de forma consistente':'a carteira costuma '+dir+' '+N(Math.abs(b),2)+'% '+E(x.leitura))+' (R² '+N(x.r2,2)+', '+x.n+' pregões).';
 }
 function riscoHtml(){
- if(riscoIdentidade!==riscoKey())risco=null;
+ if(riscoIdentidade!==riscoKey()){risco=null;estresse=null}
  if(calculando)return '<p class="pc-mut">Calculando com candles diários…</p>';
- if(!risco)return '<button type="button" class="pc-btn" data-pc-risco="1">Calcular correlação e perda provável</button><p class="pc-mut">Usa 1 ano de fechamentos diários das suas maiores posições.</p>';
+ if(!RC())return '<p class="pc-mut">O cálculo de risco ainda está carregando. Tente de novo em instantes.</p>';
+ if(!risco)return '<button type="button" class="pc-btn" data-pc-risco="1">Calcular risco da carteira</button><p class="pc-mut">Usa 1 ano de fechamentos diários das suas 15 maiores posições. Ativos em dólar entram convertidos pelo câmbio de cada dia.</p>';
  if(risco.erro)return '<p class="pc-mut">'+E(risco.erro)+'</p><button type="button" class="pc-btn" data-pc-risco="1">Tentar de novo</button>';
- return '<div class="pc-kvs"><div><span>Perda provável em 1 dia (95%)</span><b class="pc-neg">'+N(risco.var,0)+'</b></div><div><span>Em % da carteira</span><b>'+N(risco.varPct,2)+'%</b></div><div><span>Ativos no cálculo</span><b>'+risco.n+'</b></div></div>'+
-  (risco.pares.length?'<small class="pc-mut">Andam muito juntos (correlação ≥ 0,7): '+risco.pares.map(p=>E(p[0])+' e '+E(p[1])+' ('+N(p[2],2)+')').join(' · ')+'</small>':'<small class="pc-mut">Nenhum par com correlação alta: posições bem diversificadas entre si.</small>')+
-  '<small class="pc-mut">Perda provável: em 95% dos dias do último ano, a carteira de hoje teria perdido menos que isso. Não é garantia.</small>';
+ const r=risco,alertas=[...(r.exposicao?.alertas||[]),...(r.alertas||[]),...(r.mudancas||[])];
+ const fora=[[r.semSerie,'sem histórico de preço (renda fixa ou fora da cobertura)'],[r.curtas,'histórico curto'],[r.semCambio,'sem câmbio agora']].filter(([l])=>l&&l.length).map(([l,t])=>E(l.slice(0,6).join(', '))+(l.length>6?' e mais '+(l.length-6):'')+' ('+t+')');
+ const top=(r.ativos||[]).slice().sort((a,b)=>(b.pesoRisco??0)-(a.pesoRisco??0)).slice(0,5);
+ const liq=(r.liquidez||[]).filter(x=>Number.isFinite(x.dias)).slice(0,3);
+ return '<div class="pc-kvs">'+
+   '<div><span>Perda provável em 1 dia (95%)</span><b class="pc-neg">'+RS(r.var95)+'</b><small>'+N(r.var95Pct,2)+'% do valor calculado</small></div>'+
+   '<div><span>Perda média nos 5% piores dias</span><b class="pc-neg">'+RS(r.cvar95)+'</b><small>'+N(r.cvar95Pct,2)+'%</small></div>'+
+   '<div><span>Oscilação anual (volatilidade)</span><b>'+N(r.volCarteira,1)+'%</b><small>'+(r.diversificacaoPct!=null?'diversificação reduz '+N(r.diversificacaoPct,0)+'% do risco somado':'')+'</small></div>'+
+   '<div><span>Maior queda no período</span><b class="pc-neg">'+N(r.drawdown?.pct,1)+'%</b><small>'+dataBR(r.drawdown?.pico)+' a '+dataBR(r.drawdown?.vale)+'</small></div></div>'+
+  (alertas.length?'<ul class="pc-alertas">'+alertas.slice(0,6).map(x=>'<li class="pc-al-'+E(x.nivel)+'">'+E(x.texto)+'</li>').join('')+'</ul>':'<small class="pc-mut">Nenhum alerta de risco com os limites atuais.</small>')+
+  '<h4 class="pc-h4">Quem mais pesa no risco</h4>'+top.map(x=>'<div class="pc-bar"><span>'+E(x.tk)+'</span><i><em style="width:'+Math.max(0,Math.min(100,x.pesoRisco||0)).toFixed(0)+'%;background:'+((x.pesoRisco??0)-(x.pesoValor??0)>=10?'#EF4444':'#F59E0B')+'"></em></i><b>'+N(x.pesoRisco,1)+'%</b></div>').join('')+
+  '<small class="pc-mut">Fatia de cada ativo no risco da carteira, comparada à fatia no valor ('+top.map(x=>E(x.tk)+' '+N(x.pesoValor,1)+'% do valor').join(' · ')+').</small>'+
+  (r.pares.length?'<small class="pc-mut">Andam muito juntos (correlação ≥ 0,7): '+r.pares.slice(0,4).map(p=>E(p[0])+' e '+E(p[1])+' ('+N(p[2],2)+')').join(' · ')+'</small>':'<small class="pc-mut">Nenhum par com correlação alta entre as posições calculadas.</small>')+
+  '<h4 class="pc-h4">Sensibilidade a dólar, juros e inflação</h4>'+(r.sens||[]).map(x=>'<small class="pc-mut">'+sensTexto(x)+'</small>').join('')+
+  (liq.length?'<h4 class="pc-h4">Liquidez</h4>'+liq.map(x=>'<small class="pc-mut">'+E(x.tk)+': cerca de '+N(x.dias,1)+' pregões para zerar usando 20% do volume médio de '+RS(x.volumeMedioBRL)+' por dia.</small>').join(''):'')+
+  '<small class="pc-mut pc-fonte">Base: '+r.amostra+' pregões, de '+dataBR(r.de)+' a '+dataBR(r.ate)+'. Cobre '+N(r.coberturaPct,1)+'% do valor da carteira ('+r.n+' ativos).'+(fora.length?' Fora do cálculo: '+fora.join('; ')+'.':'')+' '+E(r.base)+' Perda provável: em 95% dos dias do período, a carteira de hoje teria perdido menos que isso. Não é garantia.</small>'+
+  '<div data-pc-estresse-box>'+estresseHtml()+'</div>';
+}
+function estresseHtml(){
+ if(estressando)return '<p class="pc-mut">Buscando os preços das crises…</p>';
+ if(!estresse)return '<button type="button" class="pc-btn" data-pc-estresse="1">Testar crises reais</button><p class="pc-mut">Aplica à carteira de hoje a queda que cada ativo teve de verdade em 2008, no Joesley Day, na Covid e no estresse de juros do fim de 2024.</p>';
+ if(estresse.erro)return '<p class="pc-mut">'+E(estresse.erro)+'</p><button type="button" class="pc-btn" data-pc-estresse="1">Tentar de novo</button>';
+ return '<h4 class="pc-h4">Crises reais com a carteira de hoje</h4>'+estresse.cenarios.map(c=>'<div class="pc-crise"><span>'+E(c.nome)+'</span>'+(c.pct==null?'<b class="pc-mut">sem preço histórico dos seus ativos</b>':'<b class="'+(c.pct<0?'pc-neg':'pc-pos')+'">'+P(c.pct,1)+' ('+RS(c.valor)+')</b>')+'<small>'+(c.ibovPct!=null?'Ibovespa '+P(c.ibovPct,1)+' · ':'')+'cobre '+N(c.coberturaPct,0)+'% do valor'+(c.itens.length?' · pior: '+E(c.itens[0].tk)+' '+P(c.itens[0].pct,1):'')+'</small></div>').join('')+
+  '<small class="pc-mut">Preços reais de fechamento (Yahoo Finance via Cloudflare). Só entram ativos que já tinham preço na época; os demais ficam de fora, sem estimativa. O valor em reais vale para a parte coberta.</small>';
 }
 async function calcularRisco(){
- const identidade=riscoKey(),todos=pos(),L=todos.slice().sort((a,b)=>b.v-a.v).slice(0,10);riscoIdentidade=identidade;if(L.length<2){risco={erro:'Precisa de pelo menos 2 posições.'};return}
- const S=await Promise.all(L.map(p=>w.DiarioTecnico?.serie?.(p.tk,ehBR(p.tk)?'br':'us').catch(()=>null)));
- if(identidade!==riscoKey())return;
- const ok=L.map((p,i)=>({p,s:(S[i]?.closes||[]).filter(c=>Number.isFinite(+c.c)&&+c.c>0&&c.d)})).filter(x=>x.s.length>60);
- if(ok.length<2){risco={erro:'Não consegui os fechamentos diários agora. Tente de novo em instantes.'};return}
- const datas=ok.map(x=>new Map(x.s.map(c=>[c.d,c.c])));
- const comuns=[...datas[0].keys()].filter(k=>datas.every(m=>m.has(k))).sort().slice(-253);
- if(comuns.length<61){risco={erro:'Amostra comum insuficiente: pelo menos 60 retornos alinhados.'};return}
- const ret=ok.map((x,i)=>comuns.slice(1).map((k,j)=>datas[i].get(k)/datas[i].get(comuns[j])-1));
- const tot=ok.reduce((s,x)=>s+x.p.v,0),pesos=ok.map(x=>x.p.v/tot);
- const port=ret[0].map((_,t)=>ret.reduce((s,r,i)=>s+r[t]*pesos[i],0)).sort((a,b)=>a-b);
- const q=port[Math.floor(port.length*.05)]||0;
- const corr=(a,b)=>{const ma=a.reduce((s,x)=>s+x,0)/a.length,mb=b.reduce((s,x)=>s+x,0)/b.length;let c=0,va=0,vb=0;for(let i=0;i<a.length;i++){c+=(a[i]-ma)*(b[i]-mb);va+=(a[i]-ma)**2;vb+=(b[i]-mb)**2}return c/Math.sqrt(va*vb||1)};
- const pares=[];for(let i=0;i<ret.length;i++)for(let j=i+1;j<ret.length;j++){const c=corr(ret[i],ret[j]);if(c>=.7)pares.push([ok[i].p.tk,ok[j].p.tk,c])}
- risco={var:Math.abs(q)*tot,varPct:Math.abs(q)*100,n:ok.length,pares:pares.sort((a,b)=>b[2]-a[2]).slice(0,4),amostra:comuns.length-1,ate:comuns.at(-1),em:Date.now(),coberturaPct:Math.round(10000*tot/todos.reduce((s,p)=>s+p.v,0))/100};
+ const identidade=riscoKey();riscoIdentidade=identidade;
+ if(!RC()){risco={erro:'O cálculo de risco ainda está carregando. Tente de novo em instantes.'};return}
+ ctrl?.abort();ctrl=new AbortController();const sig=ctrl.signal;
+ const r=await RC().calcular(pos(),{signal:sig});
+ if(sig.aborted||identidade!==riscoKey())return;
+ risco=r.erro&&!r.semSerie&&!r.curtas?{erro:r.erro}:r;
+}
+async function testarEstresse(){
+ const identidade=riscoKey();
+ ctrl?.abort();ctrl=new AbortController();const sig=ctrl.signal;
+ const r=await RC().testarCrises(pos(),{signal:sig});
+ if(sig.aborted||identidade!==riscoKey())return;
+ estresse=r.cenarios.every(c=>c.pct==null)?{erro:'Não consegui os preços históricos agora. Tente de novo em instantes.'}:r;
 }
 function html(){
  const L=pos(),h=new Date().getHours();
@@ -87,7 +122,10 @@ function montar(){
 d.addEventListener('click',e=>{const b=e.target.closest?.('[data-pc-risco]');if(!b)return;e.preventDefault();if(calculando)return;calculando=true;risco=null;
  const box=()=>d.querySelector('[data-pc-risco-box]');if(box())box().innerHTML=riscoHtml();
  calcularRisco().catch(()=>{risco={erro:'Falha ao calcular agora.'}}).finally(()=>{calculando=false;if(box())box().innerHTML=riscoHtml()})});
-const agenda=()=>{setTimeout(montar,350);setTimeout(montar,1500)};
+d.addEventListener('click',e=>{const b=e.target.closest?.('[data-pc-estresse]');if(!b||!RC())return;e.preventDefault();if(estressando)return;estressando=true;estresse=null;
+ const box=()=>d.querySelector('[data-pc-estresse-box]');if(box())box().innerHTML=estresseHtml();
+ testarEstresse().catch(()=>{estresse={erro:'Falha ao buscar as crises agora.'}}).finally(()=>{estressando=false;if(box())box().innerHTML=estresseHtml()})});
+const agenda=()=>{if(typeof tab!=='undefined'&&tab!=='home'&&ctrl){ctrl.abort();ctrl=null}setTimeout(montar,350);setTimeout(montar,1500)};
 w.addEventListener('diario:render',agenda);d.addEventListener('diario:render',agenda);
 // O Início é redesenhado pelo painel de sessão sem evento: recoloca se o cartão sumir (só observa a raiz do app).
 let obsT=0;new MutationObserver(()=>{if(typeof tab!=='undefined'&&tab==='home'&&!d.getElementById('pc868')){clearTimeout(obsT);obsT=setTimeout(montar,200)}}).observe(d.getElementById('app')||d.body,{childList:true,subtree:false});
@@ -99,7 +137,9 @@ const css=d.createElement('style');css.textContent=`
 .pc-mov{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0}.pc-mov small{color:#64748B}.pc-mov ul{list-style:none;margin:4px 0 0;padding:0}.pc868 .pc-mov button{width:100%;display:flex;justify-content:space-between;min-height:40px;background:transparent;border:0;border-bottom:1px solid #1E232E;color:inherit;padding:4px 0}
 .pc-pos{color:#10B981}.pc-neg{color:#EF4444}.pc-mut{display:block;color:#64748B;font-size:12px;margin:6px 0}
 .pc-bar{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;margin:4px 0}.pc-bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc-bar i{height:6px;background:#181C28;border-radius:3px;overflow:hidden}.pc-bar em{display:block;height:100%}.pc-bar b{text-align:right;min-width:52px}
-.pc-set{margin-top:6px}.pc-kvs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}.pc-kvs span{display:block;color:#64748B;font-size:12px}.pc-kvs b{font-size:16px}
+.pc-set{margin-top:6px}.pc-kvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0}.pc-kvs span{display:block;color:#64748B;font-size:12px}.pc-kvs b{font-size:16px}.pc-kvs small{display:block;color:#64748B;font-size:11px}
+.pc-h4{font-size:12px;margin:12px 0 4px;color:var(--ui-tx-2,#E2E8F0)}.pc-alertas{list-style:none;margin:8px 0;padding:0;font-size:13px}.pc-alertas li{padding:6px 8px;border-left:3px solid #64748B;margin:4px 0;background:#11141C}.pc-alertas .pc-al-alto{border-color:#EF4444}.pc-alertas .pc-al-medio{border-color:#F59E0B}
+.pc-crise{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;font-size:13px;padding:6px 0;border-bottom:1px solid #1E232E}.pc-crise small{grid-column:1/-1;color:#64748B;font-size:11px}
 .pc868 .pc-btn{min-height:44px;padding:8px 14px;border-radius:4px;border:1px solid #F59E0B;background:transparent;color:#F59E0B;margin-top:8px}`;
 d.head.appendChild(css);
 w.DiarioPainelCarteira=Object.freeze({montar,riscoConselho});
