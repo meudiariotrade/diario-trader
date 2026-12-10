@@ -6,6 +6,9 @@
  * /v1/mercado, /v1/juros, /v1/fluxo, /v1/agenda e /v1/mesa), chamadas por dentro, sem rede extra e sem Supabase.
  * Código monta o texto; só os títulos da mesa traduzidos do inglês vêm de IA (e o rodapé diz isso).
  */
+import { gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml } from './bom-dia-editorial-v1413.mjs';
+export { gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml };
+
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const nBr = (v, c = 2) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
@@ -99,7 +102,7 @@ export function linhasDestaques(mesa, agora, horas = 18, max = 5) {
     if (escolhidos.some((p) => titSimilar(p.t, x.t))) continue;
     escolhidos.push(x);
   }
-  return escolhidos.map((x) => `• ${esc(corta(x.t, 150))} <i>(nota ${x.nota})</i>`);
+  return escolhidos.map((x) => `• ${esc(corta(x.t, 150))}`);
 }
 
 /** Resumo compacto da Máquina do Tempo (Termômetros + Hoje × Passado) para o Telegram. */
@@ -198,13 +201,8 @@ export function montarTelegramV1314(tipo, d, dia, agora = Date.now()) {
   const L = [];
   const ju = linhasJuros(d?.juros), fl = linhaFluxo(d?.fluxo), mt = linhasMaquinaTempo(d?.extremos);
   if (tipo === 'bomdia') {
-    L.push(`☀️ <b>Bom Dia Mercado</b> · ${esc(diaBr(dia))}`, '', '<b>📈 Mercados</b>', ...cot);
-    if (ju.length || fl) L.push('', '<b>🏦 Juros e fluxo</b>', ...ju, ...(fl ? [fl] : []));
-    if (mt.length) L.push('', '<b>⏳ Máquina do Tempo</b>', ...mt);
-    const de = linhasDestaques(d?.mesa, agora, 18);
-    if (de.length) L.push('', '<b>🔎 Destaques da mesa</b>', ...de);
-    const ag = linhasAgenda(d?.agenda, dia, dia, d?.juros);
-    L.push('', '<b>🗓️ Agenda de hoje (BR e EUA)</b>', ...(ag.length ? ag : ['• Sem evento de impacto no Brasil e nos EUA hoje.']));
+    const briefing = gerarBriefingEditorialBomDia(d, dia, agora);
+    return briefing ? formatarBomDiaEditorialHtml(briefing, dia, agora) : '';
   } else if (tipo === 'fechamento') {
     L.push(`🔔 <b>Fechamento do Pregão</b> · ${esc(diaBr(dia))}`, '', '<b>📈 Como fechou</b>', ...cot);
     if (ju.length || fl) L.push('', '<b>🏦 Juros e fluxo</b>', ...ju, ...(fl ? [fl] : []));
