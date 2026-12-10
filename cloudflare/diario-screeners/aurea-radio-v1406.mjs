@@ -122,7 +122,14 @@ export async function radioAureaV1406(request,env){
   noticias:(Array.isArray(b.noticias)?b.noticias:[]).slice(0,5).map(x=>plain(x,160)).filter(Boolean),
   gatilhos:(Array.isArray(b.gatilhos)?b.gatilhos:[]).slice(0,3).map(x=>plain(x,110)).filter(Boolean),
   alertas:(Array.isArray(b.alertas)?b.alertas:[]).slice(0,3).map(x=>plain(x,110)).filter(Boolean),
-  pilula:plain(b.pilula,240)
+  pilula:plain(b.pilula,240),
+  bomDiaEditorial:b.bomDiaEditorial&&typeof b.bomDiaEditorial==='object'?{
+   superquarta:Boolean(b.bomDiaEditorial.superquarta),
+   tesePrincipal:plain(b.bomDiaEditorial.tesePrincipal,320),
+   riscoPrincipal:plain(b.bomDiaEditorial.riscoPrincipal,260),
+   ativosSensiveis:plain(b.bomDiaEditorial.ativosSensiveis,180),
+   conclusaoPontos:Array.isArray(b.bomDiaEditorial.conclusaoPontos)?b.bomDiaEditorial.conclusaoPontos.slice(0,3).map(x=>plain(x,180)).filter(Boolean):[]
+  }:null
  };
 
  const perfil={
@@ -146,8 +153,12 @@ export async function radioAureaV1406(request,env){
    +'Não elimine informações essenciais para encurtar artificialmente. '
   :'';
 
+ const regraBomDia=dados.bomDiaEditorial?.tesePrincipal
+  ?'INTEGRAÇÃO EDITORIAL BOM DIA MERCADO (v1413): Use "bomDiaEditorial" como espinha dorsal compartilhada com o relatório escrito (tese principal, risco central e pontos de conclusão), transformando a análise em apresentação falada natural e contínua — NUNCA leia tópicos de forma mecânica nem cite pontuações de notícias. '
+  :'';
+
  const sistemaMotor=
-  perfil+' '+regraTamanho+' '+regraSchwartz+
+  perfil+' '+regraTamanho+' '+regraSchwartz+regraBomDia+
   'IDIOMA 100% PORTUGUÊS DO BRASIL (OBRIGATÓRIO — ZERO INGLÊS): '+
   'NUNCA leia, copie ou mantenha qualquer frase, manchete ou título de agenda em inglês. Se alguma manchete em "noticias" ou item da agenda vier em inglês (como "Interest Rate", "Fed holds...", notícias da Reuters/CNBC), TRADUZA integralmente para português brasileiro natural de jornalismo financeiro. Mantenha apenas nomes próprios inevitáveis (como Nasdaq, Dow Jones, S&P quinhentos, Bitcoin, Ethereum, Solana, Federal Reserve). '+
   'PRECISÃO TEMPORAL NA AGENDA (OBRIGATÓRIO): '+
