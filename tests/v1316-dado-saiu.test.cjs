@@ -85,8 +85,9 @@ test('v1316: mensagem do Telegram com esperado × veio × anterior, reação, hi
     reacao: [{ k: 'us10y', n: 'Treasury 10 anos', v: 9, pb: true, hora: '10:35' }, { k: 'dolar', n: 'Dólar (USDBRL)', v: 0.5, hora: '10:35' }],
     hist: { n: 7, ativos: [{ k: 'dolar', n: 'Dólar (USDBRL)', amostra: 7, sobe: 6, mediana: 0.6 }] },
     leitura: { texto: 'Emprego mais forte reduz o espaço para cortes do Fed.', confirma: 'Treasury acima do nível de antes.', invalida: 'Revisão para baixo.', risco: '' } }, T0 + 6 * 60e3);
-  assert.match(html, /Saiu o dado: Payroll/);
-  assert.match(html, /Esperado: <code>180K<\/code> · Veio: <code>245K<\/code> · Anterior: <code>150K<\/code>/);
+  assert.match(html, /🇺🇸 <b>Payroll<\/b>/);
+  assert.match(html, /Atual: <code>245K<\/code>\nPrevisão: <code>180K<\/code>\nAnterior: <code>150K<\/code>/);
+  assert.match(html, /↑ ACIMA DO ESPERADO/);
   assert.match(html, /2,2 desvios acima do esperado/);
   assert.match(html, /Treasury 10 anos <code>\+9,0 pb<\/code>/);
   assert.match(html, /subiu em 6 de 7/);
@@ -132,7 +133,7 @@ test('v1316: cron — snapshot antes, alerta depois, trava contra repetição, s
   const r2 = await cronDadoSaiu(T0 + 6 * 60e3, env, f, local);
   assert.deepEqual(r2, [{ id: '77', status: 'enviado' }]);
   assert.equal(enviados.length, 1);
-  assert.match(enviados[0], /Veio: <code>245K<\/code>/);
+  assert.match(enviados[0], /Atual: <code>245K<\/code>/);
   assert.match(enviados[0], /Dólar \(USDBRL\) <code>\+0,50%<\/code>/);
   const r3 = await cronDadoSaiu(T0 + 8 * 60e3, env, f, local);
   assert.deepEqual(r3, [], 'não repete');

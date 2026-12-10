@@ -37,7 +37,7 @@ test('v1324: Pré-Dado Macro detecta eventos BR/US entre 8 e 20 min antes', asyn
   assert.equal(evs.length, 1);
   assert.equal(evs[0].id, 'cpi');
   const html = m.formatarPreDado(evs[0]);
-  assert.match(html, /Alerta Pré-Dado/);
+  assert.match(html, /Pré-dado · /);
   assert.match(html, /0,3%/);
 });
 
@@ -104,8 +104,8 @@ test('v1347: Pré-Dado inclui histórico Da última vez que e Resumo Semanal da 
     },
   };
   const pre = m.formatarPreDado({ pais: '🇺🇸 EUA', titulo: 'CPI (Inflação EUA)', hora: '10:30', faltam: 15, proj: '0,3%', ant: '0,2%' }, ext);
-  assert.match(pre, /Da última vez \(CPI acima do esperado\)/);
-  assert.match(pre, /S&amp;P 500 −2,1%/);
+  assert.match(pre, /Histórico \(1 sessão\):/);
+  assert.match(pre, /S&amp;P 500 ↓ 2,1%/);
 
   const sem = m.formatarResumoSemanalMaquinaTempo(ext, '06/12');
   assert.match(sem, /Máquina do Tempo · Panorama da Semana/);

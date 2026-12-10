@@ -99,8 +99,8 @@ test('Cenário 1 (Schwartz 2.0): 3,49M vs 3,65M esperado vs 3,72M anterior — s
   assert.match(html, /3,65M/);
   assert.match(html, /3,72M/);
   assert.match(html, /Classificação da reação:<\/b> <code>CONFIRMAÇÃO<\/code>/);
-  assert.match(html, /Interpretação:/);
-  assert.match(html, /Conclusão:/);
+  assert.match(html, /<b>INTERPRETAÇÃO<\/b>/);
+  assert.match(html, /<b>CONCLUSÃO<\/b>/);
 
   // Prompt Schwartz 2.0 contém rigor estatístico e cautela multiativos
   assert.match(SISTEMA_SCHWARTZ, /DXY em alta não significa necessariamente busca por proteção/);
