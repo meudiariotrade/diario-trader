@@ -121,11 +121,13 @@
     if(typeof tab==='undefined')return;
     const painel=['home','dia'].includes(tab);
     if(painel)root.DiarioInteligenciaEtapa1?.atualizarPulso?.();
+    // v1438: cards de mercado do Início acompanham a barra (mesmos caches, sem rede).
+    if(tab==='home')root.DiarioVivo?.atualizarInicio?.();
     if(!painel&&tab!=='mercado')return;
     if(root.DIARIO_DEMO||typeof navigator!=='undefined'&&navigator.onLine===false)return;
     if(Date.now()-ultimaBordaV1027<30000)return;
     ultimaBordaV1027=Date.now();
-    root.DiarioMarketData?.refresh?.().then(()=>{if(!doc.hidden){root.tapeRedraw?.();root.DiarioInteligenciaEtapa1?.atualizarPulso?.();}}).catch(()=>{});
+    root.DiarioMarketData?.refresh?.().then(()=>{if(!doc.hidden){root.tapeRedraw?.();root.DiarioInteligenciaEtapa1?.atualizarPulso?.();root.DiarioVivo?.atualizarInicio?.();}}).catch(()=>{});
   }
   setTimeout(conexoes, 700);
   setInterval(conexoes, 60000);

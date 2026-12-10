@@ -182,6 +182,9 @@
   function verOdo(el) {
     if (el.hasAttribute('data-uim-final')) { if (!animando.has(el)) limparOdo(el); return; }
     var k = chaveOdo(el); if (!k) return;
+    /* v1438: durante a contagem de entrada (transicao-tela) só guarda o valor final, sem rolar. */
+    var contando = el.getAttribute('data-contando');
+    if (contando != null) { ultimos.set(k, contando.trim()); return; }
     var agora = (el.textContent || '').trim(), antes = ultimos.get(k);
     ultimos.set(k, agora);
     if (antes != null && antes !== agora) rolar(el, antes, agora);
