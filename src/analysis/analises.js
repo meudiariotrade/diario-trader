@@ -1220,8 +1220,13 @@ async function getGlobalSnapshotRaw(m,refresh=false){
 function rankedSnapshot(snapshot){
  // Ranking/PDF usa exclusivamente o universo elegível inteiro, ordenado por score na RPC.
  // A primeira página da tabela continua inalterada em snapshot.rows.
- return snapshot?.universe_complete&&Array.isArray(snapshot.universe_rows)?
-  {...snapshot,rows:snapshot.universe_rows.slice(0,250)}:snapshot;
+ if(snapshot?.universe_complete&&Array.isArray(snapshot.universe_rows)){
+  const rec=w.DiarioDataRecovery?.mesclarListaScreener;
+  const mkt=String(snapshot.market||'BR').toUpperCase();
+  const enriched=typeof rec==='function'?rec(snapshot.universe_rows,mkt):snapshot.universe_rows;
+  return {...snapshot,universe_rows:enriched,rows:enriched.slice(0,250)};
+ }
+ return snapshot;
 }
 /* v849: rankings do universo inteiro, calculados no aparelho (posição geral, Fórmula Mágica e dividendos). */
 const rankMemo=new WeakMap();

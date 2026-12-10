@@ -1193,10 +1193,12 @@ function proximoBalancoDias(ticker,opts={}){
 }
 
 /* ---------- v1122/v1186: MODELOS QUANTITATIVOS (SAÚDE 0–5, PIOTROSKI 0–9, MAGIC FORMULA, ACCRUALS & RS) ---------- */
-function avaliarQuantAcao(r,opts={}){
- const px=N(r?.preco??r?.price),pl=N(r?.pl),pvp=N(r?.pvp),ev=N(r?.ev_ebitda),dy=N(r?.dy);
+function avaliarQuantAcao(rRaw,opts={}){
+ const mktOpt=String(opts?.market||rRaw?.mercado||rRaw?.market||'BR').toUpperCase();
+ const r=typeof root?.DiarioDataRecovery?.mesclarComScreener==='function'?root.DiarioDataRecovery.mesclarComScreener(rRaw,mktOpt):rRaw;
+ const px=N(r?.preco??r?.price??r?.preco_referencia),pl=N(r?.pl),pvp=N(r?.pvp),ev=N(r?.ev_ebitda),dy=N(r?.dy??r?.dividend_yield);
  const roe=N(r?.roe),roic=N(r?.roic),ml=N(r?.margem_liquida??r?.margem_liq),fcf=N(r?.fcf_yield);
- const dl=N(r?.div_liq_ebitda??r?.dl_ebitda??r?.divida_ebitda),pay=N(r?.payout??r?.payout_implicito);
+ const dl=N(r?.div_liq_ebitda??r?.net_debt_ebitda??r?.dl_ebitda??r?.divida_ebitda),pay=N(r?.payout??r?.payout_implicito);
  const mom=N(r?.momentum??r?.momentum_12_1??r?.mom),mm200=N(r?.mm200??r?.dist_mm200_pct),rsi=N(r?.rsi??r?.rsi_14);
  const g1=N(r?.g1),cagr3=N(r?.cagr3),peg=N(r?.pegC??r?.peg);
  const justo=N(r?.justo??r?.graham??r?.bazin);
