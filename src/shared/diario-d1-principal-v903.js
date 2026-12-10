@@ -1,11 +1,28 @@
-/* v903 — troca segura do Diário principal para Cloudflare D1.
+/* v903/v1418 — troca segura do Diário principal para Cloudflare D1.
  * Só ativa em uma sessão após confirmar que o D1 contém versão >= Supabase legado.
  * Não apaga o Supabase e não usa service_role nem rotas públicas de dados.
+ * v1418: divisão automática em lotes com idempotência, retentativas, progresso e retomada em caso de payload grande.
  */
 (function(){
  'use strict';
  const API='https://diario-sync.lucianosilva43567.workers.dev/v1/diario';
- const ativos=new Set(),verificando=new Map();
+ const API_LOTE=API+'/lote';
+ const API_LOTE_FIM=API+'/lote/finalizar';
+ const SINGLE_MAX_BYTES=1400000;
+ const CHUNK_CHARS=480000;
+ const MAX_RETRIES=3;
+ const ativos=new Set(),verificando=new Map(),lotesConfirmados=new Map();
+ const byteLen=s=>{
+  if(typeof TextEncoder==='function')return new TextEncoder().encode(s).length;
+  return s.length*2;
+ };
+ const esperar=ms=>typeof setTimeout==='function'?new Promise(r=>setTimeout(r,ms)):Promise.resolve();
+ function hashUpload(json,mt){
+  let h=2166136261;
+  const step=Math.max(1,Math.floor(json.length/512));
+  for(let i=0;i<json.length;i+=step){h^=json.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}
+  return 'u'+String(Number(mt)||0)+'_'+String(json.length)+'_'+h.toString(36);
+ }
  async function call(token,method='GET',url=API,body){
   if(!token||token.length<30)throw Error('Login necessário para sincronização.');
   const opts={method,credentials:'omit',cache:'no-store',mode:'cors',redirect:'error',
@@ -25,11 +42,61 @@
   const data=await get(token);
   return data.exists?[{data:data.data,revision:data.revision}]:[];
  }
- async function save(token,expected_revision,data){
-  const response=await call(token,'PUT',API,{expected_revision,data});
-  if(response.status!==409)return response.data;
-  const current=await get(token);
-  return {saved:false,revision:current.revision??null,data:current.data||null};
+ async function saveChunked(token,expected_revision,data,json,onProgress){
+  const upload_id=hashUpload(json,data?.mt);
+  const total=Math.max(1,Math.ceil(json.length/CHUNK_CHARS));
+  let doneSet=lotesConfirmados.get(upload_id);
+  if(!doneSet){doneSet=new Set();lotesConfirmados.set(upload_id,doneSet);}
+  const report=(fase,atual)=>{
+   const st={fase,atual,total,upload_id,bytes:byteLen(json)};
+   try{window.DiarioSyncProgresso=st;}catch(_){}
+   if(typeof onProgress==='function'){try{onProgress(st);}catch(_){}}
+  };
+  for(let part=0;part<total;part++){
+   if(doneSet.has(part)){report('retomado',part+1);continue;}
+   const chunk=json.slice(part*CHUNK_CHARS,(part+1)*CHUNK_CHARS);
+   report('enviando',part+1);
+   let ok=false,lastErr=null;
+   for(let tentativa=1;tentativa<=MAX_RETRIES;tentativa++){
+    try{
+     const res=await call(token,'PUT',API_LOTE,{upload_id,part,total,chunk});
+     if(res.data?.ok){ok=true;doneSet.add(part);break;}
+     lastErr=new Error('Lote não confirmado pelo servidor.');
+    }catch(err){
+     lastErr=err;
+     if(err?.status&&err.status>=400&&err.status<500&&err.status!==408&&err.status!==429)throw err;
+     if(tentativa<MAX_RETRIES)await esperar(350*tentativa);
+    }
+   }
+   if(!ok)throw lastErr||new Error('Falha ao enviar lote '+(part+1)+'/'+total);
+  }
+  report('finalizando',total);
+  const fin=await call(token,'POST',API_LOTE_FIM,{upload_id,total,expected_revision});
+  if(fin.status===409){
+   if(fin.data?.error==='lotes_incompletos'){lotesConfirmados.delete(upload_id);throw Error('lotes_incompletos');}
+   const current=await get(token);
+   return {saved:false,revision:current.revision??null,data:current.data||null};
+  }
+  lotesConfirmados.delete(upload_id);
+  report('concluido',total);
+  return fin.data;
+ }
+ async function save(token,expected_revision,data,onProgress){
+  const json=JSON.stringify(data);
+  if(byteLen(json)>SINGLE_MAX_BYTES){
+   return saveChunked(token,expected_revision,data,json,onProgress);
+  }
+  try{
+   const response=await call(token,'PUT',API,{expected_revision,data});
+   if(response.status!==409)return response.data;
+   const current=await get(token);
+   return {saved:false,revision:current.revision??null,data:current.data||null};
+  }catch(err){
+   if(err?.status===413||/muito_grande/i.test(String(err?.message||''))){
+    return saveChunked(token,expected_revision,data,json,onProgress);
+   }
+   throw err;
+  }
  }
  async function prepare(uid,token,readLegacy){
   if(!uid||!token)return false;
@@ -66,5 +133,5 @@
  async function backupGet(token,dia){return (await call(token,'GET',BACKUPS+'/'+backupDia(dia))).data.data||null;}
  async function backupSave(token,dia,data){return (await call(token,'PUT',BACKUPS+'/'+backupDia(dia),{data})).data;}
  const active=uid=>ativos.has(uid);
- window.DiarioD1Principal=Object.freeze({active,prepare,get,getRows,getMetaAsRows,save,backupList,backupGet,backupSave,versao:906});
+ window.DiarioD1Principal=Object.freeze({active,prepare,get,getRows,getMetaAsRows,save,saveChunked,backupList,backupGet,backupSave,versao:1418});
 })();
