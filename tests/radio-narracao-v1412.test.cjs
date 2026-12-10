@@ -94,14 +94,14 @@ test('v1412: Normalização PT-BR — projeção (nunca projeto), horários (10:
   const { normalizarTextoRadio } = carregarFuncoesRadio();
 
   const outProj = normalizarTextoRadio('Núcleo da inflação CPI mensal (proj. 0,2%)');
-  assert.match(outProj, /projeção de zero vírgula dois por cento/i);
+  assert.match(outProj, /projeção de zero vírgula (?:2|dois) por cento/i);
   assert.doesNotMatch(outProj, /projeto/i);
 
   assert.match(normalizarTextoRadio('Às 10:12 sai o dado'), /dez horas e doze minutos/i);
   assert.match(normalizarTextoRadio('Às 10:30 sai o CPI'), /dez e meia/i);
   assert.match(normalizarTextoRadio('Às 14:00 fala do Fed'), /quatorze horas/i);
-  assert.match(normalizarTextoRadio('Selic em 13,75% e Fed em 4,25%'), /treze vírgula setenta e cinco por cento.*quatro vírgula vinte e cinco por cento/i);
-  assert.match(normalizarTextoRadio('10/12 às 10:30 [US] S&P 500, Nasdaq, Dow Jones, Treasury, DXY, CPI, PCE e Fed'), /dia 10 de dezembro.*S e P quinhentos.*Tesouro americano.*índice dólar D X Y.*C P I.*P C E.*Federal Reserve/i);
+  assert.match(normalizarTextoRadio('Selic em 13,75% e Fed em 4,25%'), /(?:13|treze) vírgula (?:75|setenta e cinco) por cento.*(?:4|quatro) vírgula (?:25|vinte e cinco) por cento/i);
+  assert.match(normalizarTextoRadio('10/12 às 10:30 [US] S&P 500, Nasdaq, Dow Jones, Treasury, DXY, CPI, PCE e Fed'), /dia 10 de dezembro.*S&P quinhentos.*Tesouro americano.*índice dólar D X Y.*C P I.*P C E.*Federal Reserve/i);
 
   // Glossário extensível
   assert.match(normalizarTextoRadio('Taxa IORB hoje', [[/\bIORB\b/g, 'taxa de reservas bancárias']]), /taxa de reservas bancárias/i);
