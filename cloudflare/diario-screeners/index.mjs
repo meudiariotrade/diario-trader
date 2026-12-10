@@ -1,3 +1,5 @@
+import {criarMotorWebResearch} from './schwartz-web-research-v1421.mjs';
+import {criarGlobalIntelligenceLayer} from './global-intelligence-layer-v1421.mjs';
 import {materialEstudoV1140} from './material-estudo-v1140.mjs';
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
 import {servePublicSnapshot,refreshBoth,SCREENER_CRON} from './snapshot-cache-v896.mjs';
@@ -627,6 +629,34 @@ const screenersWorker={
    }catch(e){return json({error:String(e.message||e).slice(0,120)},502)}
   }
 
+  if(url.pathname==='/v1/inteligencia-global'){
+   if(request.method!=='GET'&&request.method!=='POST')return json({error:'Método não permitido'},405);
+   try{
+    const body=request.method==='POST'?await request.json().catch(()=>({})):{};
+    const q=String(body.pergunta||body.q||url.searchParams.get('q')||'').trim().slice(0,500);
+    const ativo=String(body.ativo||url.searchParams.get('ativo')||'').trim().toUpperCase().slice(0,12)||undefined;
+    const agente=String(body.agente||url.searchParams.get('agente')||'aurea').trim().toLowerCase().slice(0,24);
+    const modo=String(body.modo||url.searchParams.get('modo')||'agente').trim().toLowerCase();
+    if(!q&&!ativo)return json({error:'Informe pergunta (q) ou ativo'},400);
+    const gil=criarGlobalIntelligenceLayer({env});
+    const rel=modo==='conselho'
+      ? await gil.coordenarInvestigacaoAurea(q||`${ativo} análise completa`,{ativo,especialistas:Array.isArray(body.especialistas)?body.especialistas:undefined,signal:AbortSignal.timeout(18000)})
+      : await gil.pesquisarComoAgente(agente,q||`${ativo} notícias fatos relevantes`,{ativo,forcarNovaPesquisa:Boolean(body.forcarNovaPesquisa),signal:AbortSignal.timeout(15000)});
+    return json({ok:true,...rel},200);
+   }catch(e){return json({ok:false,error:String(e?.message||e).slice(0,140)},502)}
+  }
+  if(url.pathname==='/v1/schwartz-pesquisa'){
+   if(request.method!=='GET'&&request.method!=='POST')return json({error:'Método não permitido'},405);
+   try{
+    const body=request.method==='POST'?await request.json().catch(()=>({})):{};
+    const q=String(body.pergunta||body.q||url.searchParams.get('q')||'').trim().slice(0,500);
+    const ativo=String(body.ativo||url.searchParams.get('ativo')||'').trim().toUpperCase().slice(0,12)||undefined;
+    if(!q&&!ativo)return json({error:'Informe pergunta (q) ou ativo'},400);
+    const motor=criarMotorWebResearch({env});
+    const rel=await motor.investigar(q||`${ativo} notícias fatos relevantes`,{ativo,signal:AbortSignal.timeout(15000)});
+    return json({ok:true,...rel},200);
+   }catch(e){return json({ok:false,error:String(e?.message||e).slice(0,140)},502)}
+  }
   if(url.pathname==='/v1/screeners')return servePublicSnapshot(request,env,ctx);
   return json({error:'Rota nao encontrada'},404);
  },
