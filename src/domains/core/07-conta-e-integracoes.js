@@ -4651,6 +4651,17 @@ function aureaCalcularGrahamV1014(perfis){
   });
 }
 
+// v1435: os conselheiros pesquisam na internet (fontes gratuitas) quando a pergunta depende de fato recente.
+function aureaPrecisaWebV1435(q,rota){
+  if((rota?.tickers||[]).length)return true;
+  return /\b(not[ií]cias?|news|hoje|agora|ontem|nesta\s+semana|recente\w*|[uú]ltim[ao]s?\s+(dias|semanas|not[ií]cias)|caiu|cai|subiu|sobe|disparou|despencou|balan[cç]o|resultado|trimestr\w*|guidance|fato\s+relevante|aquisi[cç][aã]o|fus[aã]o|dividendos?|jcp|recompra|copom|selic|fed|fomc|payroll|ipca|cpi|infla\w*|juros|d[oó]lar|petr[oó]leo|guerra|elei[cç]\w*|governo|tarifa\w*|china|ibovespa|ibov)\b/i.test(String(q||""));
+}
+async function aureaWebV1435(rota,q,tk,signal){
+  const vazio={texto:"",total:0,fontes:[]},G=window.DiarioInteligenciaGlobal;
+  if(!G)return vazio;
+  try{if(typeof G.contextoWebParaAgente==="function"){const r=await G.contextoWebParaAgente(rota?.id||"aurea",q,{ativo:tk||null,timeoutMs:9000,signal});if(r)return r;}}catch{}
+  try{const t=typeof G.obterResumoFrescoParaAgente==="function"?G.obterResumoFrescoParaAgente(rota?.id||"aurea",tk||null,4):"";return {...vazio,texto:t||""};}catch{return vazio;}
+}
 async function ecoPergunta(e, opt) {
   e=String(e||"").trim();opt=opt||{};
   if(ECO.owner!==syncOwner())ecoLimpa();
@@ -4688,8 +4699,12 @@ async function ecoPergunta(e, opt) {
         if(bl.length)quantCtx1332="\n\nDADOS REAIS DA MESA QUANT DO APP (use estes ativos para responder seleções/carteiras modelo sem inventar tickers ou preços):\n"+bl.join("\n");
       }catch{}
     }
-    const ctxPub=((e===q?"":e.slice(q.length))+(dossieTxt?"\n"+dossieTxt:"")+quantCtx1332).trim();
+    const ctxPub0=((e===q?"":e.slice(q.length))+(dossieTxt?"\n"+dossieTxt:"")+quantCtx1332).trim();
     if(!ativo())return;
+    // v1435: pesquisa na hora (no máximo 9 s); sem dado privado, sem imagem e sem link colado.
+    const web1435=!opt.imagem&&!opt.dadosPrivados&&!a&&aureaPrecisaWebV1435(q,rota)?await aureaWebV1435(rota,q,tk1048||rota.tickers?.[0],controller.signal):{texto:"",total:0,fontes:[]};
+    if(!ativo())return;
+    const ctxPub=(ctxPub0+(web1435.texto||"")).trim();
     if(opt.livros===true){
       try{livros=await window.DiarioCerebroIA?.contextoConselho?.(rota.id,q,true,controller.signal)||[];}catch{}
     }
@@ -4703,11 +4718,11 @@ async function ecoPergunta(e, opt) {
     }
     else if(rota.tema==="renda_fixa"&&!opt.dadosPrivados&&!a){
       const rf=aureaRendaFixaLocalV1016(q);
-      const j=await aureaDebateCallV1013({fase:"renda_fixa",lente:rota.id,pergunta:q,contexto_publico:e===q?"":e.slice(q.length),biblioteca:livros,simulacao_rf:rf},AbortSignal.any([controller.signal,AbortSignal.timeout(50000)]),titular);
+      const j=await aureaDebateCallV1013({fase:"renda_fixa",lente:rota.id,pergunta:q,contexto_publico:((e===q?"":e.slice(q.length))+(web1435.texto||"")).trim(),biblioteca:livros,simulacao_rf:rf},AbortSignal.any([controller.signal,AbortSignal.timeout(50000)]),titular);
       resposta={...j.resultado,modelo:j.modelo||"",renda_fixa_v1016:j.renda_fixa_v1016||null};
     }
     else if(rota.tema==="commodities"&&!opt.dadosPrivados&&!a){
-      const j=await aureaDebateCallV1013({fase:"commodities",lente:rota.id,pergunta:q,contexto_publico:e===q?"":e.slice(q.length),biblioteca:livros},AbortSignal.any([controller.signal,AbortSignal.timeout(50000)]),titular);
+      const j=await aureaDebateCallV1013({fase:"commodities",lente:rota.id,pergunta:q,contexto_publico:((e===q?"":e.slice(q.length))+(web1435.texto||"")).trim(),biblioteca:livros},AbortSignal.any([controller.signal,AbortSignal.timeout(50000)]),titular);
       resposta={...j.resultado,modelo:j.modelo||"",commodities_v1015:j.commodities_v1015||[]};
     }
     else if(rota.id==="graham"&&!opt.dadosPrivados&&!a){
@@ -4728,7 +4743,7 @@ async function ecoPergunta(e, opt) {
       if(!ativo())return;
       if(!resposta){
         const e1048=dossieTxt?e.slice(0,Math.max(600,4300-dossieTxt.length))+"\n"+dossieTxt:e;
-        const webGil1421=(typeof window.DiarioInteligenciaGlobal?.obterResumoFrescoParaAgente==='function')?window.DiarioInteligenciaGlobal.obterResumoFrescoParaAgente(rota?.id||'aurea',tk1048||rota?.tickers?.[0]||null,4):'';
+        const webGil1421=web1435.texto||((typeof window.DiarioInteligenciaGlobal?.obterResumoFrescoParaAgente==='function')?window.DiarioInteligenciaGlobal.obterResumoFrescoParaAgente(rota?.id||'aurea',tk1048||rota?.tickers?.[0]||null,4):'');
         const extra1247=agregado+bloco+aoVivo1247+webGil1421;
         const o=await anxCall({modo:"economista",texto:aureaTexto(extra1247?e1048.slice(0,Math.max(500,5200-extra1247.length))+extra1247:e1048,rota),link:a,
           hist:ECO.l.filter(s=>(!s.privado||opt.dadosPrivados)&&(!s.livros||opt.livros)).slice(-4).map(s=>({p:s.q,r:[s.r.resumo,...(s.r.explicacao||[]).slice(0,2),...(s.por==="conselho"?(s.r.visoes||[]).map(v=>v.escola+": "+v.argumento):[])].join(" ").slice(0,3500)}))
@@ -4756,6 +4771,13 @@ async function ecoPergunta(e, opt) {
       try{window.DiarioPlacarAurea?.registrar?.(resposta,"conselho",di);}catch{}}}
     if(dossie){resposta.dossie_v1048=dossie;try{window.DiarioPlacarAurea?.registrar?.(resposta,rota.id,dossie);}catch{}}
     if(aureaRendaFixaTemaV1016(q))resposta.renda_fixa_v1016={...(resposta.renda_fixa_v1016||{}),simulacao:aureaRendaFixaLocalV1016(q)};
+    if(web1435.fontes?.length&&resposta&&typeof resposta==="object"){
+      // v1435: mostra o que foi lido na internet, com fonte e data.
+      const dt=d=>d?String(d).slice(8,10)+"/"+String(d).slice(5,7):"";
+      const lw="Pesquisado na internet agora: "+web1435.fontes.slice(0,4).map(f=>f.fonte+(f.data?" ("+dt(f.data)+")":"")+": "+f.titulo).join(" · ");
+      resposta.web_v1435={total:web1435.total,consultado_em:web1435.consultado_em,fontes:web1435.fontes};
+      resposta.explicacao=[...(Array.isArray(resposta.explicacao)?resposta.explicacao:resposta.explicacao?[resposta.explicacao]:[]),lw];
+    }
     ECO.l.push({id:Date.now().toString(36),q,em:new Date().toISOString(),r:resposta,por:rota.id,
       modo:window.DiarioAureaUI?.modoConselho?.()||"objetivo",
       motivo:rota.motivo,tickers:rota.tickers,privado:!!opt.dadosPrivados,livros:livros.length>0,...(opt.imagem?{imagens:(Array.isArray(opt.imagem)?opt.imagem:[opt.imagem]).map(x=>x.url)}:{})});

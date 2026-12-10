@@ -285,7 +285,7 @@ test('10. Chat da Áurea: "Quais ações estão em crescimento recorrente?" ativ
   assert.ok(dossie.encontradas.length > 10, 'Deve retornar empresas reais BR e EUA');
 
   const respChat = inv.montarRespostaChatAurea(dossie, comando);
-  assert.match(respChat.titulo, /Áurea Intelligence/);
+  assert.match(respChat.titulo, /Triagem do Research/);
   assert.ok(respChat.explicacao.length >= 5);
   assert.ok(respChat.o_que_observar.length >= 2);
 });
