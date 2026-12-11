@@ -688,7 +688,14 @@ async function reconciliarEspelhoV942(req,env,uid,origin){
 }
 
 import {saudePonteV1245,motivoFalhaD1} from './interno-v1245.mjs';
-export default {
+
+let saudePonteMemV1485=null;
+export async function saudePonteCacheV1485(db,agora=Date.now(),ler=saudePonteV1245){
+ if(saudePonteMemV1485&&agora-saudePonteMemV1485.em<60000)return saudePonteMemV1485.v;
+ const v=await ler(db).catch(()=>({ok:false}));
+ if(v&&v.ok)saudePonteMemV1485={em:agora,v};
+ return v;
+}export default {
  async fetch(req,env){
   const origin=req.headers.get('origin');
   const allowed=env.ALLOWED_ORIGIN||'https://meudiariotrade.github.io';
@@ -707,7 +714,8 @@ export default {
    let m;try{m=JSON.parse(v)}catch{return out({error:'link_invalido'},404,origin,env)}
    return out({material:m.material,criado:m.criado},200,origin,env);
   }
-  if(url.pathname==='/v1/saude/ponte'&&req.method==='GET')return out(await saudePonteV1245(env.DB).catch(()=>({ok:false})),200,origin,env);
+  // v1485: a saúde da ponte varre o D1; guarda o resultado por 60 s para pedidos repetidos não gastarem leituras.
+  if(url.pathname==='/v1/saude/ponte'&&req.method==='GET')return out(await saudePonteCacheV1485(env.DB),200,origin,env);
   if(url.pathname==='/health'&&req.method==='GET')return out({ok:!!env.DB,servico:'diario-sync',fase:'espelho'},env.DB?200:503,origin,env);
   const isDiary=url.pathname==='/v1/diario'&&['GET','PUT'].includes(req.method);
   const isDiaryChunk=(url.pathname==='/v1/diario/lote'&&req.method==='PUT')||(url.pathname==='/v1/diario/lote/finalizar'&&req.method==='POST');
