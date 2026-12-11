@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 05fcf0fc883498b489b56f1df623184fa8798e783265cd8631576900e8e80b42 */
+/* Gerado de src/app-theme.css · SHA256 97185f72abc483d6d4b60b76b0be87d3e7c735bcca82a76d19c6b91c02a069e7 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -10292,3 +10292,8 @@ html:root body dialog#conselho-ia-resposta .mut{color:#B4AEA4!important}
 #app .dt1465-rc i{display:block;font-style:normal;font-size:11.5px;font-weight:800;letter-spacing:.04em;color:var(--gold,#A9813E);margin-bottom:3px}
 #app .dt1465-rc p,#app .dt1465-vazio{margin:0;font-size:13.5px;line-height:1.45;color:var(--tx,inherit)}
 #app .dt1465-radar>button{justify-self:start}
+/* v1469: Radar da Mesa ao vivo (WIN, WDO e DI) */
+#app .dt1465-rc p.dt1469-vivo{font-variant-numeric:tabular-nums;margin-bottom:2px}
+#app .dt1465-rc p.dt1469-vivo b.g{color:var(--g)}
+#app .dt1465-rc p.dt1469-vivo b.r{color:var(--r)}
+#app .dt1465-rc p.dt1469-vivo small{color:var(--mut);font-size:11.5px;margin-left:4px}

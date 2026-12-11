@@ -80,14 +80,14 @@ test('Radar da Mesa abre no Início e não leva mais para Notícias', () => {
   const rodar = (JRN) => new Function('JRN', corpo + 'return radar1465();')(JRN);
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
   const html = rodar({ v: { dia: hoje, radar_mesa: { win: 'WIN <abre> fraco.', wdo: 'WDO firme.', di: '' }, cotacoes: [] } });
-  assert.match(html, /Radar da Mesa · 30s/);
-  assert.match(html, /Edição de hoje/);
+  assert.match(html, /Radar da Mesa · ao vivo/);
+  assert.match(html, /Leitura da edição de hoje/);
   assert.match(html, /WIN &lt;abre&gt; fraco\./);
   assert.doesNotMatch(html, /DI · Juros/, 'sem texto e sem cotação, o DI não aparece');
   assert.match(html, /data-v4mkt="jr">Abrir o Jornal do Pregão/);
-  const velho = rodar({ v: { dia: '2026-12-05', radar_mesa: { win: 'x' } } });
-  assert.match(velho, /Edição de 05\/12\/2026, não é a de hoje/);
-  assert.match(rodar({ v: null }), /ainda não tem o Radar da Mesa/);
+  // v1469: texto de edição de outro dia não entra no Radar ao vivo
+  assert.match(rodar({ v: { dia: '2026-12-05', radar_mesa: { win: 'x' } } }), /ainda não tem o Radar da Mesa/i);
+  assert.match(rodar({ v: null }), /ainda não tem o Radar da Mesa/i);
 });
 
 test('janela da Áurea tem texto claro sobre o fundo escuro', () => {

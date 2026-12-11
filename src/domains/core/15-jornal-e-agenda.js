@@ -949,12 +949,15 @@ try {
   e && e.manchete && (JRN.v = e);
 } catch {}
 function jrPinta() {
-  if (tab === "mercado" && MKT.tab === "jr") {
-    const rf = document.querySelector(".jrcard [data-jrrf]");
-    if (rf && JR_MODO === "edicao") rf.textContent = JRN.busy ? "Atualizando…" : "Atualizar";
-    if (JR_MODO !== "edicao") return;
+  // v1469: o Jornal mora na Central de Notícias (Mercado › Notícias, aba Jornal).
+  if (tab === "mercado" && MKT.tab === "nt") {
     const e = document.getElementById("jrbox");
-    if (e) {
+    if (!e) {
+      if (window.DiarioMesaTV?.estado?.().ntModo === "jornal") window.DiarioMesaTV.pinta?.();
+      return;
+    }
+    if (JR_MODO !== "edicao") return;
+    {
       if (JRN.busy && JRN.v && e.innerHTML.trim()) return;
       const html = jrCorpo();
       const sig = String(html.length) + ":" + (JRN.v?.dia || "") + ":" + (JRN.v?.edicao || "") + ":" + (JRN.err || "");
@@ -963,9 +966,6 @@ function jrPinta() {
         e.innerHTML = html;
         window.DiarioJornalHost?.repinta?.();
       }
-    } else {
-      const t = scrollY;
-      (render(), scrollTo(0, t));
     }
   }
 }

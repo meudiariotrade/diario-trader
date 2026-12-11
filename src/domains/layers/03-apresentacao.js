@@ -3,40 +3,60 @@ try {
     "use strict";
     const v = document;
     window.DIARIO_V420 = 1;
-    /* v1465: Radar da Mesa no próprio Início (WIN · WDO · DI da edição do Jornal salva no aparelho).
-       Não abre mais a tela inteira de Notícias; o Jornal completo fica a um toque. Sem consulta nova. */
+    /* v1465/v1469: Radar da Mesa no próprio Início. v1469: WIN, WDO e DI ao vivo, com a mesma leitura
+       das outras telas (Profit primeiro, depois a referência pública), sem consulta nova: lê os caches que a
+       barra de cotações já mantém. O texto do Radar só entra quando é da edição de hoje do Jornal. */
     const radar1465 = () => {
       const esc1465 = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      const w0 = typeof window !== "undefined" ? window : {};
+      const n0 = (x) => (x === null || x === undefined || x === "" ? null : Number.isFinite(+x) ? +x : null);
+      const fmt0 = (x, d) => Number(x).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+      const hhmm = (t) => { const ms = typeof t === "number" ? t : Date.parse(t || ""); return Number.isFinite(ms) && ms > 0 ? new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }) : ""; };
+      const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+      const futuro = (k) => { try { const q = w0.DiarioMarketData?.get?.(k); return q && n0(q.px) > 0 ? { px: n0(q.px), d1: n0(q.d1), fonte: String(q.fonte || "").startsWith("Profit") ? "Profit" : q.fonte || "", em: q.priceAt || q.horarioPreco || "" } : null; } catch { return null; } };
+      const di = () => {
+        const ano = Number(hoje.slice(2, 4));
+        const vale = (k) => { const m = /^DI1F(\d{2})$/.exec(k); return m && Number(m[1]) > ano; };
+        try {
+          const pf = typeof CQ !== "undefined" && CQ?.pf ? CQ.pf : null;
+          for (const k of Object.keys(pf || {}).filter(vale).sort()) {
+            const q = pf[k], ts = Date.parse(q?.at || q?.horarioPreco || q?.em || "");
+            if (n0(q?.px) > 0 && Number.isFinite(ts) && Date.now() - ts < 18e4) return { k, px: n0(q.px), ant: n0(q.fechamentoAnterior ?? q.pc), fonte: "Profit", em: ts };
+          }
+        } catch {}
+        try {
+          const k = "DI1F" + String(ano + 1).padStart(2, "0");
+          const q = typeof ht === "function" ? ht(k) : null;
+          if (q && n0(q.px) > 0) return { k, px: n0(q.px), ant: null, fonte: "", em: q.ts || "" };
+        } catch {}
+        return null;
+      };
       let e = null;
       try { e = typeof JRN !== "undefined" ? JRN.v : null; } catch {}
-      const rm = e && e.radar_mesa && typeof e.radar_mesa === "object" ? e.radar_mesa : null;
-      const cots = (e && (e.snapshot?.cotacoes || e.cotacoes)) || [];
-      const acha = (rx) => cots.find((q) => rx.test(String(q?.k || "") + " " + String(q?.n || "")));
-      const ref = (q) => {
-        if (!q || !Number.isFinite(+q.px)) return "";
-        const dec = q.px > 1000 ? 0 : q.px < 10 ? 4 : 2;
-        const px = Number(q.px).toLocaleString("pt-BR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
-        const d1 = Number.isFinite(+q.d1) ? ` (${q.d1 > 0 ? "+" : ""}${Number(q.d1).toFixed(2).replace(".", ",")}%)` : "";
-        return `${q.n || q.k} em ${px}${d1} na edição.`;
-      };
+      const deHoje = !!(e && String(e.dia || "").slice(0, 10) === hoje);
+      const rm = deHoje && e.radar_mesa && typeof e.radar_mesa === "object" ? e.radar_mesa : null;
+      const var0 = (d) => (d === null ? "" : ` · <b class="${d > 0 ? "g" : d < 0 ? "r" : ""}">${d > 0 ? "+" : ""}${fmt0(d, 2)}%</b>`);
+      const origem = (q) => { const h = hhmm(q.em); return q.fonte || h ? ` <small>${esc1465([q.fonte, h && "às " + h].filter(Boolean).join(" "))}</small>` : ""; };
+      const qWin = futuro("WIN"), qWdo = futuro("WDO"), qDi = di();
       const linhas = [
-        ["WIN · Índice", rm?.win, acha(/\b(win|ibov)\b|ibovespa/i)],
-        ["WDO · Dólar", rm?.wdo, acha(/\b(wdo|dolar|usd)\b|d[oó]lar/i)],
-        ["DI · Juros", rm?.di, acha(/\bdi\d|di\s*jan|juros/i)],
-      ].map(([k, txt, q]) => [k, String(txt || "").trim() || ref(q)]).filter(([, t]) => t);
-      let quando = "";
-      try {
-        const dia = e?.dia ? String(e.dia).slice(0, 10) : "";
-        const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-        const hora = e?.gerado ? new Date(e.gerado).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }) : "";
-        quando = dia ? (dia === hoje ? "Edição de hoje" : "Edição de " + dia.split("-").reverse().join("/") + ", não é a de hoje") + (hora ? " · fechada às " + hora : "") : "";
-      } catch {}
+        ["WIN · Índice", qWin ? `<b>${fmt0(qWin.px, 0)}</b> pts${var0(qWin.d1)}${origem(qWin)}` : "", rm?.win],
+        ["WDO · Dólar", qWdo ? `<b>${fmt0(qWdo.px, 1)}</b>${var0(qWdo.d1)}${origem(qWdo)}` : "", rm?.wdo],
+        ["DI · Juros", qDi ? `${esc1465(qDi.k)} <b>${fmt0(qDi.px, 3)}%</b>${qDi.ant > 0 ? ` · ${qDi.px - qDi.ant > 0 ? "+" : ""}${fmt0((qDi.px - qDi.ant) * 100, 1)} pb` : ""}${origem(qDi)}` : "", rm?.di],
+      ].map(([k, vivo, txt]) => [k, vivo, String(txt || "").trim()]).filter(([, vivo, txt]) => vivo || txt);
       const abrir = '<button type="button" class="dt975-pill-glass" data-v4mkt="jr">Abrir o Jornal do Pregão</button>';
       if (!linhas.length)
-        return `<div class="dt1465-radar" role="region" aria-label="Radar da Mesa"><p class="dt1465-vazio">O Jornal salvo neste aparelho ainda não tem o Radar da Mesa (WIN, WDO e DI).</p>${abrir}</div>`;
-      return `<div class="dt1465-radar" role="region" aria-label="Radar da Mesa"><div class="dt1465-rh"><b>Radar da Mesa · 30s</b>${quando ? `<span>${esc1465(quando)}</span>` : ""}</div>${linhas.map(([k, t]) => `<div class="dt1465-rc"><i>${esc1465(k)}</i><p>${esc1465(t)}</p></div>`).join("")}${abrir}</div>`;
+        return `<div class="dt1465-radar" role="region" aria-label="Radar da Mesa"><p class="dt1465-vazio">Ainda não tem o Radar da Mesa: sem cotação de WIN, WDO e DI neste aparelho agora.</p>${abrir}</div>`;
+      return `<div class="dt1465-radar" role="region" aria-label="Radar da Mesa"><div class="dt1465-rh"><b>Radar da Mesa · ao vivo</b>${rm ? "<span>Leitura da edição de hoje</span>" : ""}</div>${linhas.map(([k, vivo, txt]) => `<div class="dt1465-rc"><i>${esc1465(k)}</i>${vivo ? `<p class="dt1469-vivo">${vivo}</p>` : ""}${txt ? `<p>${esc1465(txt)}</p>` : ""}</div>`).join("")}${abrir}</div>`;
     };
+    /* v1469: repinta o Radar aberto junto do ciclo da barra de cotações (sem rede), só quando muda. */
     window.__dt1465Radar = radar1465;
+    window.__dt1469RadarVivo = () => {
+      if (!window.__dt1465RadarAberto) return;
+      const box = document.querySelector("#app [data-dt1465-radar-box]");
+      if (!box || box.hidden) return;
+      const html = radar1465();
+      if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
+    };
     const It = {
         home: '<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/>',
         cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',
@@ -2728,7 +2748,9 @@ try {
         const irmao = radar1465b.closest(".dt975-ia-acts")?.nextElementSibling;
         const box = irmao?.matches?.("[data-dt1465-radar-box]") ? irmao : document.querySelector("#app [data-dt1465-radar-box]");
         if (box) {
-          box.innerHTML = window.__dt1465RadarAberto ? radar1465() : "";
+          const h1469 = window.__dt1465RadarAberto ? radar1465() : "";
+          box.innerHTML = h1469;
+          box.dataset.h = h1469;
           box.hidden = !window.__dt1465RadarAberto;
         }
         return;
