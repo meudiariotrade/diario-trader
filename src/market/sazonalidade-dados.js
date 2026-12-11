@@ -119,12 +119,28 @@
     } catch { return null; }
   }
 
+  /* v1489: cache próprio do contexto calculado. Conselho, Cérebro central e telas pedem o mesmo contexto várias
+   * vezes por minuto; o cálculo só é refeito quando muda a série gravada, o preço vivo, o pedido ou o dia. */
+  const memoCtx = new Map();
+  const MEMO_MAX = 64, MEMO_TTL = 60e3;
+  function calcular(tk, r, opts) {
+    const v = opts.vivo === undefined ? vivo(norm(tk)) : opts.vivo;
+    const hoje = opts.hoje ? String(opts.hoje).slice(0, 10) : new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+    const chave = [norm(tk), opts.serie || '', opts.anos || '', opts.mes || '', hoje, r.em || 0, v?.px ?? '-'].join('|');
+    const m = memoCtx.get(chave);
+    if (m && Date.now() - m.t < MEMO_TTL) return m.c;
+    const c0 = MOT().contexto(r.body, { ...opts, vivo: v });
+    const c = c0 ? { ...c0, atualizadoEm: new Date(r.em).toISOString(), desatualizado: !!r.desatualizado } : null;
+    memoCtx.set(chave, { t: Date.now(), c });
+    if (memoCtx.size > MEMO_MAX) memoCtx.delete(memoCtx.keys().next().value);
+    return c;
+  }
+
   /** Contexto estruturado (mesmo motor da tela). opts: {serie, anos, mes, hoje} */
   async function contexto(tk, opts = {}) {
     const r = await obter(tk, opts).catch(() => atual(tk));
     if (!r?.body) return null;
-    const c = MOT().contexto(r.body, { ...opts, vivo: opts.vivo === undefined ? vivo(norm(tk)) : opts.vivo });
-    return c ? { ...c, atualizadoEm: new Date(r.em).toISOString(), desatualizado: !!r.desatualizado } : null;
+    return calcular(tk, r, opts);
   }
   async function frase(tk, opts = {}) { return MOT().frase(await contexto(tk, opts)); }
   /** Versão sem espera, para pacotes montados na hora (Conselho, Cérebro central): usa o que já está na memória
@@ -132,10 +148,7 @@
   function contextoJa(tk, opts = {}) {
     const r = atual(tk);
     if (!r?.body) { try { obter(tk).catch(() => {}); } catch {} return null; }
-    try {
-      const c = MOT().contexto(r.body, { ...opts, vivo: opts.vivo === undefined ? vivo(norm(tk)) : opts.vivo });
-      return c ? { ...c, atualizadoEm: new Date(r.em).toISOString(), desatualizado: !!r.desatualizado } : null;
-    } catch { return null; }
+    try { return calcular(tk, r, opts); } catch { return null; }
   }
 
   /** Grava um resumo no conhecimento do cérebro central (mesmo registro que Conselho, Áurea e teses leem). */
@@ -156,5 +169,5 @@
     } catch { /* o cérebro é opcional */ }
   }
 
-  return Object.freeze({ VERSAO, PRIORIDADE, ESPECIAIS, norm, obter, atual, vivo, contexto, contextoJa, frase, juntar, _limpar: () => { mem.clear(); ultimos.clear(); } });
+  return Object.freeze({ VERSAO, PRIORIDADE, ESPECIAIS, norm, obter, atual, vivo, contexto, contextoJa, frase, juntar, _memoTamanho: () => memoCtx.size, _limpar: () => { mem.clear(); ultimos.clear(); memoCtx.clear(); } });
 });

@@ -5,7 +5,7 @@ const JORNAL_Q = (globalThis as any).DiarioJornalQualidade;
 import { numerosFato, validaRelatorio, textoTecnicoConfere } from './validacao.ts';
 import { fatosTecnicos, revisaTecnica, VERSAO_CONSISTENCIA, INSTRUCAO_CONSISTENCIA } from '../_shared/consistencia-tecnica.ts';
 import { decodeEntidades } from '../_shared/entidades.ts';
-import { gerarTexto, status as iaStatus, especializarSistema, contextoPrivadoTrading } from '../_shared/ai-router.ts';
+import { gerarTexto, gerarTextoPrivado, status as iaStatus, especializarSistema, contextoPrivadoTrading } from '../_shared/ai-router.ts';
 export { numerosFato, validaRelatorio };
 
 /** Calendário B3: fins de semana, feriados fixos, móveis e encerramentos de fim de ano. */
@@ -4013,15 +4013,17 @@ export const IA_CONTA = { gemini: 0, groq: 0, openrouter: 0, falhasGemini: 0 };
  *  Mistral, Hugging Face, DeepSeek, Pollinations). Com busca na web ou imagens → Gemini; se falhar, o roteador
  *  responde sem busca. IA_ULTIMA guarda quem respondeu (vai para o rodapé da edição). */
 export const IA_ULTIMA = { rotulo: '' };
-// v1485: dados privados (diário, posições, estatísticas, coach e carteira) nunca vão para provedores sem chave
-// ou modelos gratuitos que guardam os pedidos (Pollinations e OpenRouter :free).
+// v1485/v1489: dados privados (diário, posições, estatísticas, coach e carteira) vão primeiro só para IAs com chave;
+// Pollinations e OpenRouter :free ficam como reserva e recebem o pedido anonimizado (gerarTextoPrivado).
 export const EXCLUIR_PRIVADO = ['pollinations', 'openrouter', 'openrouter-reserva'];
 async function gemini(system: string, parts: any[], opt: { json?: boolean; search?: boolean; model?: string; ate?: number; temp?: number; prefer?: 'or' | 'gemini'; privado?: boolean } = {}) {
   const soTexto = parts.every((p) => p && typeof p.text === 'string');
   const reservaJornal = soTexto && !!opt.search && system.includes('PROTOCOLO EDITORIAL OBRIGATÓRIO');
   const viaRoteador = async (semBusca: boolean) => {
     const reserva = reservaJornal && semBusca;
-    const r = await gerarTexto(system + (semBusca ? SEM_BUSCA : ''), parts.map((p) => p.text).join('\n\n'), { json: opt.json, temp: opt.temp, ate: opt.ate, ...(reserva ? { preferir:['groq'], excluir:['gemini'], porTentativaMs: 12000 } : {}), ...(opt.privado ? { excluir: EXCLUIR_PRIVADO } : {}) });
+    const optIA = { json: opt.json, temp: opt.temp, ate: opt.ate, ...(reserva ? { preferir:['groq'], excluir:['gemini'], porTentativaMs: 12000 } : {}) };
+    // v1489: privado tenta só IAs com chave; a gratuita entra como reserva, com o pedido anonimizado.
+    const r = opt.privado ? await gerarTextoPrivado(system + (semBusca ? SEM_BUSCA : ''), parts.map((p) => p.text).join('\n\n'), optIA) : await gerarTexto(system + (semBusca ? SEM_BUSCA : ''), parts.map((p) => p.text).join('\n\n'), optIA);
     IA_ULTIMA.rotulo = r.rotulo;
     if (r.provedor === 'Groq') IA_CONTA.groq++;
     else if (/OpenRouter/i.test(r.provedor)) IA_CONTA.openrouter++;

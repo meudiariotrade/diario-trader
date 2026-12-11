@@ -162,7 +162,42 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
    }catch{ /* tenta o próximo modelo Cloudflare Workers AI */ }
   }
  }
+ // v1489: IA gratuita como reserva final (Pollinations e OpenRouter :free), depois das IAs com chave e do Workers AI.
+ // Toda edição que não é a pública vai anonimizada (nomes, notas, contatos e documentos saem); Estudos e material
+ // (livros privados) nunca vão. Desligar: IA_DESLIGAR=reserva-gratuita.
+ const desligadas=new Set(String(env.IA_DESLIGAR||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean));
+ if(!material&&edition!=='estudos'&&!desligadas.has('reserva-gratuita')){
+  const privada=edition!=='public';
+  const promptLivre=privada?anonimizarTextoV1489(prompt):prompt;
+  const gratis=[
+   ...(desligadas.has('pollinations')||(edition==='public'&&env.ALLOW_PUBLIC_AI_FALLBACK==='1')?[]:[{nome:'Pollinations',url:'https://text.pollinations.ai/openai',model:'openai'}]),
+   ...(env.OPENROUTER_API_KEY&&!desligadas.has('openrouter')?[{nome:'OpenRouter',key:env.OPENROUTER_API_KEY,url:'https://openrouter.ai/api/v1/chat/completions',model:'openrouter/free'}]:[])
+  ];
+  for(const g of gratis){
+   const restante=prazoTotal-Date.now()-300;
+   if(restante<1500)break;
+   try{
+    const res=await fetch(g.url,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(Math.min(6000,restante)),
+     headers:{'Content-Type':'application/json',...(g.key?{Authorization:'Bearer '+g.key}:{})},
+     body:JSON.stringify({model:g.model,messages:[{role:'system',content:instruction+(privada?' Campos [omitido] foram retirados por privacidade; não tente deduzi-los.':'')},{role:'user',content:promptLivre}],
+      temperature:0.2,...(g.key?{max_tokens:estruturado?2400:1400}:{}),...(estruturado&&g.key?{response_format:{type:'json_object'}}:{})})});
+    if(!res.ok)continue;
+    const json=await res.json();
+    const r=aceitar(String(json.choices?.[0]?.message?.content||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim(),g.nome+' · reserva gratuita'+(privada?' (dados anonimizados)':''));
+    if(r)return r;
+   }catch{/* próxima reserva gratuita */}
+  }
+ }
  return {error,status:503};
+}
+/* v1489: retira textos livres e identificadores antes de qualquer IA gratuita. */
+const CAMPOS_PESSOAIS_V1489=/^(?:nota|notas|obs|observa\w*|coment\w*|texto|descri\w*|li[cç](?:ao|oes|ão|ões)|anota\w*|pensamento\w*|emo[cç]\w*|sentimento\w*|nome|apelido|email|e-mail|telefone|celular|cpf|cnpj|conta|corretora|endere[cç]o|cidade|mentor|relato|reflex\w*|diario)$/i;
+export function anonimizarTextoV1489(texto){
+ let t=String(texto??'');
+ t=t.replace(/"([^"\\]{1,40})"\s*:\s*"((?:[^"\\]|\\.)*)"/g,(m,k,v)=>CAMPOS_PESSOAIS_V1489.test(String(k).trim())&&String(v).length?'"'+k+'":"[omitido]"':m);
+ return t.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,'[e-mail]').replace(/https?:\/\/\S+/gi,'[link]')
+  .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g,'[documento]').replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g,'[documento]')
+  .replace(/(?:\+?55\s?)?\(?\d{2}\)?\s?9?\d{4}-?\d{4}\b/g,m=>/[()\s+-]/.test(m)?'[telefone]':m).replace(/\b\d{9,}\b/g,'[número]');
 }
 export async function resumoAurea(request,env){
  const origin=request.headers.get('Origin');

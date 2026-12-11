@@ -53,7 +53,12 @@ test('fallback por contrato: JSON válido mas incompleto não encerra a cadeia; 
  const r=await generate({MISTRAL_API_KEY:'mock',GROQ_API_KEY:'mock'},'simulação','central',raw=>d.normalizarOpcoesParecerV1017(raw,'livermore'));assert.equal(m,1);assert.equal(g,1);assert.match(r.model,/Groq/);assert.equal(JSON.parse(r.text).resultado.resumo,good.resumo);
  }finally{global.fetch=old}
 });
-test('falha total não fabrica parecer e não chama fallback anônimo para consulta privada',async()=>{
- const [{generate}]=await modules;const old=global.fetch;const urls=[];
- try{global.fetch=async url=>{urls.push(String(url));return Response.json({}, {status:503})};const r=await generate({MISTRAL_API_KEY:'mock',GROQ_API_KEY:'mock',ALLOW_PUBLIC_AI_FALLBACK:'1'},'exercício','central');assert.equal(r.status,503);assert.ok(!r.text);assert.equal(urls.length,2);assert.ok(urls.every(x=>/mistral|groq/.test(x)))}finally{global.fetch=old}
+test('falha total não fabrica parecer; consulta privada só vai à reserva gratuita anonimizada (v1489)',async()=>{
+ const [{generate}]=await modules;const old=global.fetch;const urls=[];const corpos=[];
+ try{global.fetch=async (url,init)=>{urls.push(String(url));corpos.push(String(init?.body||''));return Response.json({}, {status:503})};const r=await generate({MISTRAL_API_KEY:'mock',GROQ_API_KEY:'mock',ALLOW_PUBLIC_AI_FALLBACK:'1'},'exercício {"nota":"segredo do usuário"} fulano@ex.com','central');assert.equal(r.status,503);assert.ok(!r.text);
+  assert.ok(urls.slice(0,2).every(x=>/mistral|groq/.test(x)));
+  const gratis=urls.map((u,i)=>[u,corpos[i]]).filter(([u])=>/pollinations/.test(u));assert.ok(gratis.length<=1);
+  for(const [,b] of gratis){assert.ok(!b.includes('segredo do usuário')&&!b.includes('fulano@ex.com'));assert.ok(b.includes('[omitido]'))}
+  // Desligável por segredo do Worker.
+  urls.length=0;await generate({MISTRAL_API_KEY:'mock',GROQ_API_KEY:'mock',IA_DESLIGAR:'reserva-gratuita'},'exercício','central');assert.equal(urls.length,2);assert.ok(urls.every(x=>/mistral|groq/.test(x)))}finally{global.fetch=old}
 });

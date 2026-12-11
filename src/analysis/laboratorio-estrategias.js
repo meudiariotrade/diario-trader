@@ -267,8 +267,65 @@
     '.lab-regras summary{cursor:pointer;font-size:12.5px;min-height:40px;display:flex;align-items:center}.lab-regras ul{margin:0;padding-left:18px;font-size:12px;color:var(--mut,#94A3B8)}.lab-erro{color:#FCA5A5;margin:0}' +
     '@media (max-width:600px){.lab-grid{grid-template-columns:minmax(0,1fr)}.lab-form input{flex:1 1 120px;min-width:0}.lab-form .btn{flex:1 1 auto}}';
 
-  /* Estado da tela: nada é salvo além do último ativo escolhido. */
-  const st = { tk: '', carregando: false, etapa: '', res: null, cache: new Map(), worker: null, pedido: 0, req: 0 };
+  /* Estado da tela. v1489: o resultado de cada ativo fica salvo neste aparelho (IndexedDB), sem servidor,
+   * com os últimos testes de cada ativo, para reabrir sem refazer o cálculo e ver o que mudou. */
+  const st = { tk: '', carregando: false, etapa: '', res: null, cache: new Map(), worker: null, pedido: 0, req: 0, salvoEm: 0 };
+
+  const LDB = 'diario-laboratorio-v1489', LSTORE = 'testes', HIST_MAX = 8, TK_MAX = 40, FRESCO = 30 * 60e3;
+  let dbP = null;
+  function abrirDb() {
+    if (dbP) return dbP;
+    dbP = new Promise((resolve) => {
+      try {
+        const idb = w.indexedDB; if (!idb) return resolve(null);
+        const r = idb.open(LDB, 1);
+        r.onupgradeneeded = () => { try { r.result.createObjectStore(LSTORE); } catch {} };
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => resolve(null);
+        r.onblocked = () => resolve(null);
+      } catch { resolve(null); }
+    });
+    return dbP;
+  }
+  async function lerSalvo(tk) {
+    const db = await abrirDb(); if (!db) return null;
+    return new Promise((resolve) => {
+      try { const q = db.transaction(LSTORE, 'readonly').objectStore(LSTORE).get(tk); q.onsuccess = () => resolve(q.result || null); q.onerror = () => resolve(null); }
+      catch { resolve(null); }
+    });
+  }
+  function resumoHist(res, em) {
+    const out = { em, ate: res?.janela?.ate || null };
+    try { out.resumo = resumo(res) || null; } catch {}
+    return out;
+  }
+  async function gravarSalvo(tk, res, em) {
+    const db = await abrirDb(); if (!db) return false;
+    const antigo = await lerSalvo(tk);
+    const hist = [resumoHist(res, em)].concat(antigo?.hist || []).slice(0, HIST_MAX);
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(LSTORE, 'readwrite'), os = tx.objectStore(LSTORE);
+        os.put({ tk, em, res, hist }, tk);
+        /* Limite de ativos guardados: apaga os mais antigos além de TK_MAX (só resultados deste laboratório). */
+        const todos = os.getAll();
+        todos.onsuccess = () => {
+          const lista = (todos.result || []).sort((a, b) => b.em - a.em);
+          for (const x of lista.slice(TK_MAX)) { try { os.delete(x.tk); } catch {} }
+        };
+        tx.oncomplete = () => resolve(true); tx.onerror = () => resolve(false);
+      } catch { resolve(false); }
+    });
+  }
+  async function historico(tk) { const x = await lerSalvo(String(tk || '').toUpperCase()); return x?.hist || []; }
+  /* Ao abrir a tela: mostra o último teste salvo do ativo, com a data, sem buscar nada na rede. */
+  let restaurando = '';
+  async function restaurar(tk) {
+    if (!tk || st.res || st.carregando || restaurando === tk) return;
+    restaurando = tk;
+    const x = await lerSalvo(tk).catch(() => null);
+    if (x?.res && !st.res && !st.carregando && (st.tk || tk) === tk) { st.res = x.res; st.salvoEm = x.em; st.cache.set(tk, { em: x.em, res: x.res }); pinta(); }
+  }
 
   function sugestoes() {
     const set = new Set();
@@ -283,7 +340,7 @@
     return '<div class="lab-form"><input id="lab1445-tk" list="lab1445-dl" value="' + esc(tk) + '" aria-label="Ativo para comparar" autocomplete="off" spellcheck="false"/>' +
       '<datalist id="lab1445-dl">' + lista.map((t) => '<option value="' + esc(t) + '"></option>').join('') + '</datalist>' +
       '<button type="button" class="btn" data-lab-rodar="1"' + (st.carregando ? ' disabled' : '') + '>' + (st.carregando ? 'Calculando…' : 'Comparar estratégias') + '</button></div>' +
-      (st.carregando ? '<p class="lab-nota" role="status">' + esc(st.etapa) + '</p>' : htmlResultado(st.res)) +
+      (st.carregando ? '<p class="lab-nota" role="status">' + esc(st.etapa) + '</p>' : (st.res && st.salvoEm && Date.now() - st.salvoEm >= FRESCO ? '<p class="lab-nota">Último teste salvo neste aparelho em ' + esc(new Date(st.salvoEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + '. Toque em Comparar para refazer com os dados de hoje.</p>' : '') + htmlResultado(st.res)) +
       (!st.res && !st.carregando ? '<p class="lab-nota">Escolha um ativo da carteira ou digite outro. O app busca até 10 anos de candles diários e testa as 7 estratégias no mesmo período, com o mesmo custo.</p>' : '');
   }
 
@@ -364,8 +421,9 @@
     if (!tk) return;
     st.tk = tk;
     try { w.localStorage?.setItem('lab1445:tk', tk); } catch {}
-    const hit = st.cache.get(tk);
-    if (hit && Date.now() - hit.em < 30 * 60e3) { st.res = hit.res; pinta(); return; }
+    let hit = st.cache.get(tk);
+    if (!hit) { const x = await lerSalvo(tk).catch(() => null); if (x?.res) { hit = { em: x.em, res: x.res }; st.cache.set(tk, hit); } }
+    if (hit && Date.now() - hit.em < FRESCO) { st.res = hit.res; st.salvoEm = hit.em; pinta(); return; }
     const Bt = w.DiarioTerminalBloomberg, E = w.DiarioTecnicoEngine;
     if (!Bt?.historico || !Bt?.backtest) { st.res = { erro: 'O motor de backtest do Terminal não carregou. Recarregue o app.' }; pinta(); return; }
     st.carregando = true; st.etapa = 'Buscando até 10 anos de candles diários de ' + tk + '…'; st.res = null; pinta();
@@ -382,7 +440,7 @@
       if (meu !== st.pedido || !w.document?.getElementById('lab1445-in')) return;
       const res = comparar({ L, wf, Bt, custoIdaVolta: custo.roundTripBps / 10000, tk, market, semVolume });
       st.res = res;
-      if (!res.erro) st.cache.set(tk, { em: Date.now(), res });
+      if (!res.erro) { const em = Date.now(); st.cache.set(tk, { em, res }); st.salvoEm = em; gravarSalvo(tk, res, em).catch(() => {}); }
     } catch (e) {
       st.res = { erro: e?.name === 'AbortError' ? 'A busca do histórico demorou demais. Tente de novo.' : String(e?.message || e) };
     } finally {
@@ -406,9 +464,10 @@
      * Logo após a repintura: mantém o nó já pintado e, se saiu da tela, encerra o worker. */
     w.addEventListener?.('diario:render', () => {
       manterNo();
+      if (d.getElementById('lab1445-in') && !st.res && !st.carregando) restaurar(st.tk || d.getElementById('lab1445-tk')?.value || '');
       if (st.carregando && !d.getElementById('lab1445-in')) { paraWorker(); st.carregando = false; st.pedido++; }
     });
   }
 
-  return Object.freeze({ VERSAO, JANELA, ESTRATEGIAS, mercadoDe, limpar, serieSetup, serieTerminal, metricas, situacao, comparar, resumo, htmlResultado, html, rodar });
+  return Object.freeze({ VERSAO, JANELA, ESTRATEGIAS, mercadoDe, limpar, serieSetup, serieTerminal, metricas, situacao, comparar, resumo, htmlResultado, html, rodar, historico, _gravarSalvo: gravarSalvo, _lerSalvo: lerSalvo });
 });
