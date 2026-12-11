@@ -73,3 +73,35 @@ test('nada novo no Supabase: os módulos novos só falam com o Cloudflare', () =
     assert.doesNotMatch(t, /supabase\.co|functions\/v1|sb\.from\(/i, f);
   }
 });
+
+test('contextoJa: sem nada na memória não espera nem inventa, e busca para a próxima vez', async () => {
+  D._limpar();
+  const s = servidor();
+  assert.equal(D.contextoJa('VALE3', { hoje: '2026-12-11' }), null);
+  await new Promise((ok) => setTimeout(ok, 20));
+  assert.equal(s.pedidos.length, 1, 'pediu em segundo plano');
+  const c = D.contextoJa('VALE3', { hoje: '2026-12-11', vivo: null });
+  assert.ok(c && c.mes.nome === 'dezembro' && c.mes.n > 0);
+  assert.equal(c.natureza, 'evidencia_historica');
+});
+
+test('Cérebro central: o pacote do Conselho leva a sazonalidade do mesmo motor, marcada como evidência histórica', async () => {
+  const mem = new Map();
+  global.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  global.window = global;
+  global.DiarioSazonalidade = D;
+  for (const f of ['central-ativos', 'central-conhecimento', 'central-eventos', 'central-memoria']) require('../src/intelligence/' + f + '.js');
+  const M = require('../src/intelligence/central-modulos.js');
+  D._limpar();
+  servidor();
+  D.contextoJa('VALE3');
+  await new Promise((ok) => setTimeout(ok, 20));
+  const p = M.pacoteConselho('VALE3');
+  assert.ok(p && p.sazonalidade, 'pacote com sazonalidade');
+  assert.equal(p.sazonalidade.natureza, 'evidencia_historica');
+  assert.match(M.textoConselho('VALE3'), /Sazonalidade de VALE3 em .*Evidência histórica, não previsão\./);
+  const { normalizarCentralV1446 } = await import('../cloudflare/diario-screeners/aurea-tese-v1439.mjs');
+  const n = normalizarCentralV1446({ sazonalidade: { texto: p.sazonalidade.texto, media: 1 } });
+  assert.deepEqual(Object.keys(n.sazonalidade), ['texto', 'natureza']);
+  delete global.window;
+});

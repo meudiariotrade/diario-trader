@@ -127,6 +127,16 @@
     return c ? { ...c, atualizadoEm: new Date(r.em).toISOString(), desatualizado: !!r.desatualizado } : null;
   }
   async function frase(tk, opts = {}) { return MOT().frase(await contexto(tk, opts)); }
+  /** Versão sem espera, para pacotes montados na hora (Conselho, Cérebro central): usa o que já está na memória
+   *  e, se ainda não houver, pede em segundo plano para a próxima vez. Nunca inventa nem bloqueia. */
+  function contextoJa(tk, opts = {}) {
+    const r = atual(tk);
+    if (!r?.body) { try { obter(tk).catch(() => {}); } catch {} return null; }
+    try {
+      const c = MOT().contexto(r.body, { ...opts, vivo: opts.vivo === undefined ? vivo(norm(tk)) : opts.vivo });
+      return c ? { ...c, atualizadoEm: new Date(r.em).toISOString(), desatualizado: !!r.desatualizado } : null;
+    } catch { return null; }
+  }
 
   /** Grava um resumo no conhecimento do cérebro central (mesmo registro que Conselho, Áurea e teses leem). */
   function registrarNoCerebro(tk, rec) {
@@ -146,5 +156,5 @@
     } catch { /* o cérebro é opcional */ }
   }
 
-  return Object.freeze({ VERSAO, PRIORIDADE, ESPECIAIS, norm, obter, atual, vivo, contexto, frase, juntar, _limpar: () => { mem.clear(); ultimos.clear(); } });
+  return Object.freeze({ VERSAO, PRIORIDADE, ESPECIAIS, norm, obter, atual, vivo, contexto, contextoJa, frase, juntar, _limpar: () => { mem.clear(); ultimos.clear(); } });
 });
