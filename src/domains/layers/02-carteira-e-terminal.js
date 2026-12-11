@@ -2139,7 +2139,6 @@ try {
           term: "Terminal",
           estudos: "Estudos",
           stats: "Desempenho",
-          import: "Trades",
           carteiras: "Carteira",
           painel: "Metas e risco",
           mesa: "Mesa e risco",

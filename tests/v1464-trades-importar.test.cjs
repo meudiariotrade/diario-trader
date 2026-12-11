@@ -26,7 +26,8 @@ for (const [largura, altura] of [[390, 844], [1440, 900]]) {
         lateral: document.documentElement.scrollWidth - innerWidth,
       }));
 
-      await page.locator('#v4-bnav [data-dt393-route="ops"]').click();
+      if (largura > 900) await page.evaluate(() => irPara('ops')); // no PC o menu de baixo dá lugar à barra lateral
+      else await page.locator('#v4-bnav [data-dt393-route="ops"]').click();
       await page.waitForTimeout(900);
       await page.locator('#app .v4-tools-head [data-v4tool="mod"]').click();
       await page.waitForTimeout(900);
@@ -41,7 +42,7 @@ for (const [largura, altura] of [[390, 844], [1440, 900]]) {
       await page.screenshot({ path: `test-results/v1464-importar-${largura}.png` }).catch(() => {});
       assert.equal(e.tela, 'import');
       assert.deepEqual(e.menu, ['ops'], `Importar acendeu outra aba do menu: ${e.menu}`);
-      assert.equal(e.titulo, 'Trades');
+      assert.equal(e.titulo, 'Importar dados');
       assert.deepEqual(e.abas, ['Modalidades', 'Visão geral', 'Importar*']);
       assert.ok(e.lateral <= 0, 'rolagem lateral');
 
