@@ -82,6 +82,12 @@ async function publicKeys(origin, force = false, env = null) {
 }
 
 export async function autenticarUsuario(env, request) {
+  const claims = await verificarSessao(env, request);
+  return claims ? claims.sub : null;
+}
+
+/* v1485: mesma verificação, devolvendo as claims (sub e email) para rotas só do dono. */
+export async function verificarSessao(env, request) {
   const match = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') || '');
   const jwt = match?.[1] || '';
   if (jwt.length < 40 || jwt.length > 4096) return null;
@@ -114,5 +120,27 @@ export async function autenticarUsuario(env, request) {
     { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
   const verified = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' },
     publicKey, signature, new TextEncoder().encode(parts[0] + '.' + parts[1]));
-  return verified ? claims.sub : null;
+  return verified ? claims : null;
+}
+
+/* v1485: dono do app = e-mail cujo SHA-256 confere (mesmo critério da função analise)
+ * ou DONO_EMAIL / DONO_UID definidos como segredo do Worker. Nada do e-mail fica no código. */
+export const DONO_EMAIL_SHA256 = '2ff0db9763be138adec7e1ea4c1bde6022e2c54ec93cf49f480b0e2afcf8f1a2';
+async function sha256Hex(texto) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+export async function ehDonoClaims(env, claims) {
+  if (!claims?.sub) return false;
+  if (env?.DONO_UID && String(env.DONO_UID).trim() === claims.sub) return true;
+  const email = String(claims.email || '').trim().toLowerCase();
+  if (!email) return false;
+  if (env?.DONO_EMAIL && String(env.DONO_EMAIL).trim().toLowerCase() === email) return true;
+  return (await sha256Hex(email)) === DONO_EMAIL_SHA256;
+}
+/* Devolve 'dono', 'usuario' ou null (sem sessão válida). */
+export async function papelDaSessao(env, request) {
+  const claims = await verificarSessao(env, request);
+  if (!claims) return null;
+  return (await ehDonoClaims(env, claims)) ? 'dono' : 'usuario';
 }

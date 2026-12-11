@@ -15,6 +15,9 @@ on:
       - 'cloudflare/diario-noticias/telegram-v1263.mjs'
       - 'cloudflare/diario-noticias/telegram-jornal-v1451.mjs'
       - 'tests/v1451-jornal-2.test.cjs'
+      - 'cloudflare/diario-screeners/auth-jwks-v924.mjs'
+      - 'scripts/verificar-telegram-jornal-v1451.mjs'
+      - 'tests/v1485-seguranca.test.cjs'
       - 'cloudflare/diario-noticias/telegram-pulso-v1457.mjs'
       - 'tests/v1457-pulso-telegram.test.cjs'
       - 'scripts/previa-pulso-telegram-v1457.mjs'
@@ -136,6 +139,7 @@ jobs:
       - run: node --check cloudflare/diario-noticias/ewz-tv-v1311.mjs && node --test tests/v1311-ewz-tv.test.cjs
       - run: node --check cloudflare/diario-noticias/telegram-worker-v1314.mjs && node --test tests/v1314-telegram-worker.test.cjs tests/v1298-telegram-jornais.test.cjs
       - run: node --check cloudflare/diario-noticias/telegram-jornal-v1451.mjs && node --test tests/v1451-jornal-2.test.cjs
+      - run: node --test tests/v1485-seguranca.test.cjs
       - run: node --check src/shared/estado-mercado.js && node --check cloudflare/diario-noticias/bom-dia-editorial-v1413.mjs && node --test tests/estado-mercado-v1474.test.cjs tests/bom-dia-editorial-v1413.test.cjs
       - run: node --check cloudflare/diario-noticias/telegram-pulso-v1457.mjs && node --test tests/v1457-pulso-telegram.test.cjs
       - run: node --check cloudflare/diario-noticias/historico-v1447.mjs && node --test tests/v1447-historico.test.cjs tests/v1450-associativo.test.cjs tests/v1452-limites.test.cjs

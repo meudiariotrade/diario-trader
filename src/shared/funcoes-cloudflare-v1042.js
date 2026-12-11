@@ -26,7 +26,24 @@
     } catch (e) { return null; }
   }
 
+  // v1485: o Worker só aceita envios ao Telegram com a sessão do dono; o login segue em todos os botões de envio.
+  var TELEGRAM = 'https://diario-trader.lucianosilva43567.workers.dev/v1/telegram/';
+  function comSessaoTelegram(input, init) {
+    try {
+      var url = typeof input === 'string' ? input : input && input.url;
+      var metodo = String((init && init.method) || (input instanceof Request && input.method) || 'GET').toUpperCase();
+      if (metodo !== 'POST' || typeof url !== 'string' || url.indexOf(TELEGRAM) !== 0 || url.indexOf(TELEGRAM + 'pulso') === 0) return null;
+      var at = typeof SESS !== 'undefined' && SESS && SESS.at;
+      if (!at) return null;
+      var h = new Headers((init && init.headers) || (input instanceof Request ? input.headers : undefined));
+      if (!h.has('Authorization')) h.set('Authorization', 'Bearer ' + at);
+      return Object.assign({}, init || {}, { headers: h });
+    } catch (e) { return null; }
+  }
+
   window.fetch = function (input, init) {
+    var tg = comSessaoTelegram(input, init);
+    if (tg) return anterior(input instanceof Request ? new Request(input, tg) : input, input instanceof Request ? undefined : tg);
     var a = alvo(input);
     if (!a) return anterior(input, init);
     var destino = DESTINO[a.nome] + a.nome + a.busca;
@@ -37,5 +54,5 @@
       catch (e) { return r; }
     });
   };
-  window.DiarioFuncoesCloudflare = Object.freeze({ migradas: Object.keys(DESTINO), versao: 1063, reservaSupabase: false });
+  window.DiarioFuncoesCloudflare = Object.freeze({ migradas: Object.keys(DESTINO), versao: 1485, reservaSupabase: false });
 })();

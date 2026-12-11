@@ -4013,12 +4013,15 @@ export const IA_CONTA = { gemini: 0, groq: 0, openrouter: 0, falhasGemini: 0 };
  *  Mistral, Hugging Face, DeepSeek, Pollinations). Com busca na web ou imagens → Gemini; se falhar, o roteador
  *  responde sem busca. IA_ULTIMA guarda quem respondeu (vai para o rodapé da edição). */
 export const IA_ULTIMA = { rotulo: '' };
-async function gemini(system: string, parts: any[], opt: { json?: boolean; search?: boolean; model?: string; ate?: number; temp?: number; prefer?: 'or' | 'gemini' } = {}) {
+// v1485: dados privados (diário, posições, estatísticas, coach e carteira) nunca vão para provedores sem chave
+// ou modelos gratuitos que guardam os pedidos (Pollinations e OpenRouter :free).
+export const EXCLUIR_PRIVADO = ['pollinations', 'openrouter', 'openrouter-reserva'];
+async function gemini(system: string, parts: any[], opt: { json?: boolean; search?: boolean; model?: string; ate?: number; temp?: number; prefer?: 'or' | 'gemini'; privado?: boolean } = {}) {
   const soTexto = parts.every((p) => p && typeof p.text === 'string');
   const reservaJornal = soTexto && !!opt.search && system.includes('PROTOCOLO EDITORIAL OBRIGATÓRIO');
   const viaRoteador = async (semBusca: boolean) => {
     const reserva = reservaJornal && semBusca;
-    const r = await gerarTexto(system + (semBusca ? SEM_BUSCA : ''), parts.map((p) => p.text).join('\n\n'), { json: opt.json, temp: opt.temp, ate: opt.ate, ...(reserva ? { preferir:['groq'], excluir:['gemini'], porTentativaMs: 12000 } : {}) });
+    const r = await gerarTexto(system + (semBusca ? SEM_BUSCA : ''), parts.map((p) => p.text).join('\n\n'), { json: opt.json, temp: opt.temp, ate: opt.ate, ...(reserva ? { preferir:['groq'], excluir:['gemini'], porTentativaMs: 12000 } : {}), ...(opt.privado ? { excluir: EXCLUIR_PRIVADO } : {}) });
     IA_ULTIMA.rotulo = r.rotulo;
     if (r.provedor === 'Groq') IA_CONTA.groq++;
     else if (/OpenRouter/i.test(r.provedor)) IA_CONTA.openrouter++;
@@ -4924,7 +4927,7 @@ async function relAtivo(uid: string, it: any, o: { force?: boolean; ate: number;
     macro: C.fam === 'acao' || C.fam === 'fii' ? o.mac : 'não usado', motivos_da_atualizacao: dec.motivos, avisos_dos_dados: C.avisos, RELATORIO_ANTERIOR: antResumo,
   };
   const or0 = IA_CONTA.openrouter;
-  const j = await gemini(SYS_ATIVO, [{ text: `Relatório individual de ${it.tk}. DADOS (JSON):\n${JSON.stringify(dados)}` }], { json: true, model: MODELO_CART, ate: o.ate, temp: 0.2 });
+  const j = await gemini(SYS_ATIVO, [{ text: `Relatório individual de ${it.tk}. DADOS (JSON):\n${JSON.stringify(dados)}` }], { privado: true, json: true, model: MODELO_CART, ate: o.ate, temp: 0.2 });
   const rel = normalizaAtivo(j);
   if (!rel.resumo_executivo.fatos.length && !rel.tecnica.fatos.length) throw new Error('A IA não respondeu o relatório de ' + it.tk);
   const modelo = IA_CONTA.openrouter > or0 ? 'OpenRouter ' + (OR_ULTIMO || '') : MODELO_CART;
@@ -4979,7 +4982,7 @@ async function relConsolidado(uid: string, itens: any[], metricasApp: any, o: { 
   if (o.mac) fontes.add('Banco Central: Selic e IPCA'); if (indiv.length) fontes.add('relatórios individuais salvos'); if (metricasApp) fontes.add('rentabilidade calculada pelo app (movimentações)');
   if (o.lim) { const l = await o.lim('carteira'); if (l) throw new Error('Limite diário de análises atingido. Tente amanhã.'); }
   const or0 = IA_CONTA.openrouter;
-  const j = await gemini(SYS_CONS, [{ text: `Relatório consolidado da carteira. DADOS (JSON):\n${JSON.stringify(dados)}` }], { json: true, model: MODELO_CART, ate: o.ate, temp: 0.2 });
+  const j = await gemini(SYS_CONS, [{ text: `Relatório consolidado da carteira. DADOS (JSON):\n${JSON.stringify(dados)}` }], { privado: true, json: true, model: MODELO_CART, ate: o.ate, temp: 0.2 });
   const rel = normalizaCons(j);
   if (!rel.resumo_executivo.fatos.length) throw new Error('A IA não respondeu o relatório consolidado.');
   const modelo = IA_CONTA.openrouter > or0 ? 'OpenRouter ' + (OR_ULTIMO || '') : MODELO_CART;
@@ -5135,7 +5138,7 @@ Deno.serve(async (req) => {
       if (!txt || txt.length > 120_000) return out({ erro: dados ? 'Dados demais para o resumo.' : 'Sem dados para resumir.' }, 400);
       { const lim = await limite('coach'); if (lim) return lim; }
       const m = Deno.env.get('GEMINI_MODEL_GIRO') || (await modelosReserva().catch(() => [] as string[]))[0] || MODELO;
-      const r = await gemini(SYS_COACH, [{ text: `Período: ${per === 'dia' ? 'o dia de hoje' : per === 'mes' ? 'o mês inteiro (fechamento mensal). Compare "este_mes" com "mes_anterior": diga o que melhorou e o que piorou, com números, e no "plano" dê até 4 focos para o próximo mês' : 'a semana (segunda a sexta)'}. Data: ${hoje()}.\nDados do trader (JSON):\n${txt}` }], { json: true, model: m, ate });
+      const r = await gemini(SYS_COACH, [{ text: `Período: ${per === 'dia' ? 'o dia de hoje' : per === 'mes' ? 'o mês inteiro (fechamento mensal). Compare "este_mes" com "mes_anterior": diga o que melhorou e o que piorou, com números, e no "plano" dê até 4 focos para o próximo mês' : 'a semana (segunda a sexta)'}. Data: ${hoje()}.\nDados do trader (JSON):\n${txt}` }], { privado: true, json: true, model: m, ate });
       return out({ periodo: per, gerado, ...coachNormaliza(r) });
     }
     // ----- uso de hoje (contador no app) -----
@@ -5529,7 +5532,7 @@ Deno.serve(async (req) => {
         };
       });
       const prompt = 'Data de hoje: ' + hoje() + '\nPosições abertas do usuário:\n' + JSON.stringify(dados);
-      const rel = await gemini(SYS_POS, [{ text: prompt }], { json: true, model: MODELO_TEC, ate });
+      const rel = await gemini(SYS_POS, [{ text: prompt }], { privado: true, json: true, model: MODELO_TEC, ate });
       return out({ ia: 'Gemini', modelo: MODELO_TEC, gerado, ativos: ativos.map(({ candles, graficos, ...r }) => r), relatorio: rel.relatorio || rel, erros });
     }
 
@@ -5550,7 +5553,7 @@ Deno.serve(async (req) => {
         const parts: any[] = [];
         if (au && au.data) parts.push({ inline_data: { mime_type: /^audio\/[a-z0-9.+-]+$/.test(String(au.mime)) ? String(au.mime) : 'audio/mp4', data: String(au.data) } });
         parts.push({ text: `${texto ? 'Debriefing escrito:\n' + texto + '\n\n' : au ? 'O debriefing está no áudio acima.\n\n' : ''}Trades e plano do dia (JSON): ${dados}` });
-        const r = await gemini(SYS_DB, parts, { json: true, model: mq, ate, temp: 0.3 });
+        const r = await gemini(SYS_DB, parts, { privado: true, json: true, model: mq, ate, temp: 0.3 });
         const arr = (x: unknown) => (Array.isArray(x) ? x : []).map((y) => lim1(y, 60)).filter(Boolean).slice(0, 4);
         return out({ gerado, transcricao: au ? lim1(r?.transcricao, 6000) : '', bem: lim1(r?.bem, 600), aprendizado: lim1(r?.aprendizado, 600), condicoes_erros: lim1(r?.condicoes_erros, 600), para_nao_repetir: lim1(r?.para_nao_repetir, 400), emocoes: arr(r?.emocoes), erros: arr(r?.erros) });
       }
@@ -5558,7 +5561,7 @@ Deno.serve(async (req) => {
         const P = (Array.isArray(b.perdas) ? b.perdas : []).slice(0, 150).map((x: any) => ({ id: lim1(x?.id, 40), d: lim1(x?.d, 10), h: lim1(x?.h, 5), at: lim1(x?.at, 16), lado: lim1(x?.lado, 2), setup: lim1(x?.setup, 40), r: Number.isFinite(+x?.r) ? +x.r : null, v: +x?.v || 0, erro: lim1(x?.erro, 60), regras: lim1(x?.regras, 10), emo: lim1(x?.emo, 20), nota: lim1(x?.nota, 2), tilt: lim1(x?.tilt, 80), ctx: lim1(x?.ctx, 8), obs: lim1(x?.obs, 160) })).filter((x: any) => x.id);
         if (P.length < 5) return out({ erro: 'Poucas perdas para agrupar.' }, 400);
         const SYS_P = `Você analisa as perdas de um trader e as separa em 3 a 6 PADRÕES de comportamento ou de mercado (ex.: "entrada atrasada depois de candle grande", "contra a tendência do dia", "revanche logo depois de stop", "stop esticado"). Use horário, setup, erro, emoção, regras, tilt, contexto e anotações. Cada trade entra em no máximo um grupo; trades sem padrão claro podem ficar de fora. Responda em português do Brasil, em JSON: {"grupos":[{"nome": string curto (até 50), "descricao": string (1 frase, o que caracteriza), "evitar": string (1 ação concreta), "ids": [ids dos trades]}]}. Não calcule valores: o app calcula.`;
-        const r = await gemini(SYS_P, [{ text: 'Perdas (JSON): ' + JSON.stringify(P) }], { json: true, model: mq, ate, temp: 0.3 });
+        const r = await gemini(SYS_P, [{ text: 'Perdas (JSON): ' + JSON.stringify(P) }], { privado: true, json: true, model: mq, ate, temp: 0.3 });
         const ok = new Set(P.map((x: any) => x.id));
         const G = (Array.isArray(r?.grupos) ? r.grupos : []).slice(0, 6).map((g: any) => ({ nome: lim1(g?.nome, 60), descricao: lim1(g?.descricao, 240), evitar: lim1(g?.evitar, 200), ids: (Array.isArray(g?.ids) ? g.ids : []).map((x: unknown) => String(x)).filter((x: string) => ok.has(x)) })).filter((g: any) => g.nome && g.ids.length);
         return out({ gerado, grupos: G });
@@ -5569,7 +5572,7 @@ Deno.serve(async (req) => {
       if (dados.length > 90_000) return out({ erro: 'Dados demais. Escolha um período menor.' }, 413);
       const hist = (Array.isArray(b.hist) ? b.hist : []).slice(-4).map((h: any) => `P: ${lim1(h?.p, 300)}\nR: ${lim1(h?.r, 600)}`).join('\n');
       const SYS_C = `Você é o analista do diário de um trader. Responda à pergunta usando SOMENTE os dados enviados (resumo e lista de trades com data, hora, ativo, setup, resultado em R e em dinheiro, erro, regras, emoção, nota A/B/C, tilt, contexto do dia e sono). Faça as contas com cuidado e mostre os números que usou (quantos trades, soma, média). Se os dados não permitem responder, diga o que falta. Português do Brasil, direto, no máximo 8 linhas, sem markdown pesado. Responda em JSON: {"resposta": string}.`;
-      const r = await gemini(SYS_C, [{ text: `Data de hoje: ${hoje()}.\n${hist ? 'Conversa anterior:\n' + hist + '\n\n' : ''}Dados (JSON): ${dados}\n\nPergunta: ${pergunta}` }], { json: true, model: mq, ate, temp: 0.2 });
+      const r = await gemini(SYS_C, [{ text: `Data de hoje: ${hoje()}.\n${hist ? 'Conversa anterior:\n' + hist + '\n\n' : ''}Dados (JSON): ${dados}\n\nPergunta: ${pergunta}` }], { privado: true, json: true, model: mq, ate, temp: 0.2 });
       return out({ gerado, resposta: lim1(r?.resposta, 2500) });
     }
 
@@ -5578,7 +5581,7 @@ Deno.serve(async (req) => {
       const pacote = JSON.stringify({ resumo: b.resumo, diagnosticos: Array.isArray(b.diagnosticos) ? b.diagnosticos.slice(0, 20) : [], grupos: b.grupos && typeof b.grupos === 'object' ? b.grupos : null });
       if (pacote.length > 30000) return out({ erro: 'Dados grandes demais' }, 413);
       { const lim = await limite('estatisticas'); if (lim) return lim; }
-      const rel = await gemini(SYS_EST, [{ text: 'Data de hoje: ' + hoje() + '\nEstatísticas calculadas (não recalcule):\n' + pacote }], { json: true, model: MODELO_TEC, ate });
+      const rel = await gemini(SYS_EST, [{ text: 'Data de hoje: ' + hoje() + '\nEstatísticas calculadas (não recalcule):\n' + pacote }], { privado: true, json: true, model: MODELO_TEC, ate });
       return out({ ia: 'Gemini', modelo: MODELO_TEC, gerado, base: 'números calculados pelo app', relatorio: rel.relatorio || rel });
     }
 
