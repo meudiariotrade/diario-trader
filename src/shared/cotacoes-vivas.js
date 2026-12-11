@@ -65,7 +65,7 @@ function esqueletoKpis(rotulos) {
     '<div class="ui-kpi dv-skel" aria-hidden="true"><span>' + esc(r) + '</span><i class="dv-sk dv-sk-v"></i><i class="dv-sk dv-sk-d"></i></div>').join('') + '</div>';
 }
 
-const API = { versao: 1438, numeroBr, direcao, plano, esqueletoKpis };
+const API = { versao: 1444, numeroBr, direcao, plano, esqueletoKpis };
 const d = w.document;
 if (!d || !d.addEventListener || typeof w.matchMedia !== 'function') return Object.freeze({ ...API, lerKpis });
 
@@ -74,10 +74,10 @@ const reduzir = () => { try { return w.matchMedia('(prefers-reduced-motion: redu
 const CSS = [
   '.dv-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}',
   /* véu de alta/baixa: pseudo-elemento, só opacity, uma vez */
-  '#app .ui-kpi.dv-up,#app .ui-kpi.dv-down{position:relative}',
-  '#app .ui-kpi.dv-up::after,#app .ui-kpi.dv-down::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;animation:dv-veu 1.1s ease-out 1}',
-  '#app .ui-kpi.dv-up::after{background:rgba(16,185,129,.14)}',
-  '#app .ui-kpi.dv-down::after{background:rgba(239,68,68,.14)}',
+  ':is(.ui-kpi,.cqr,.ti,.gp-head).dv-up,:is(.ui-kpi,.cqr,.ti,.gp-head).dv-down{position:relative}',
+  ':is(.ui-kpi,.cqr,.ti,.gp-head).dv-up::after,:is(.ui-kpi,.cqr,.ti,.gp-head).dv-down::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;animation:dv-veu 1.1s ease-out 1}',
+  ':is(.ui-kpi,.cqr,.ti,.gp-head).dv-up::after{background:rgba(16,185,129,.14)}',
+  ':is(.ui-kpi,.cqr,.ti,.gp-head).dv-down::after{background:rgba(239,68,68,.14)}',
   '@keyframes dv-veu{0%{opacity:1}100%{opacity:0}}',
   /* esqueleto: blocos neutros nos dois temas; brilho finito (nada infinito no celular) */
   '.dv-sk{display:block;position:relative;overflow:hidden;border-radius:4px;background:rgba(127,127,127,.16)}',
@@ -85,7 +85,7 @@ const CSS = [
   '.dv-sk-d{height:12px;width:44%}',
   '.dv-sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);animation:dv-brilho 1.3s ease-in-out 6}',
   '@keyframes dv-brilho{100%{transform:translateX(100%)}}',
-  '@media (prefers-reduced-motion:reduce){.dv-sk::after,#app .ui-kpi.dv-up::after,#app .ui-kpi.dv-down::after{animation:none!important;opacity:0!important}}',
+  '@media (prefers-reduced-motion:reduce){.dv-sk::after,.dv-up::after,.dv-down::after{animation:none!important;opacity:0!important}}',
 ].join('\n');
 function montarCss() {
   if (d.getElementById('dv-css')) return;
@@ -156,8 +156,23 @@ function atualizarInicio() {
   return 'atualizado';
 }
 
+/* v1444: qualquer número que rola no app (fita, Cotações, Terminal, cards) ganha o mesmo véu de alta/baixa. */
+const ALVOS_VEU = '.ui-kpi,.cqr,.ti,.gp-head';
+function veuNumero(ev) {
+  const det = ev && ev.detail;
+  const el = det && det.el;
+  if (!el || !el.closest || d.hidden) return;
+  const alvo = el.closest(ALVOS_VEU);
+  if (!alvo) return;
+  const c = alvo.classList;
+  // Linha já sinalizada pelo próprio app (Binance) ou véu em curso: não sobrepõe.
+  if (c.contains('bnc-up') || c.contains('bnc-dn') || c.contains('dv-up') || c.contains('dv-down')) return;
+  destacar(alvo, direcao(det.antes, det.agora));
+}
+
 montarCss();
 d.addEventListener('diario:render', () => { ultimoHtml = ''; });
+d.addEventListener('diario:numero', veuNumero);
 
 return Object.freeze({ ...API, lerKpis, atualizarInicio });
 });

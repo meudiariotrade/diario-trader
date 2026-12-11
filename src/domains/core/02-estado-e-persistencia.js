@@ -5596,7 +5596,7 @@ const IC = (e) =>
     const classe = positivo ? "up" : "dn";
     const seta = m == null ? "" : positivo ? "▲" : "▼";
     const percentual = m == null ? "—" : (positivo ? "+" : "") + f2(m) + "%";
-    return `<span>${nome} <span class="${classe}">${seta}</span></span><span class="${classe}">${pxTape(v.px)} <b>${percentual}</b></span>`;
+    return `<span>${nome} <span class="${classe}">${seta}</span></span><span class="${classe}"><span class="ti-px">${pxTape(v.px)}</span> <b>${percentual}</b></span>`;
   };
   let _ultTapeMs = 0;
   function l() {

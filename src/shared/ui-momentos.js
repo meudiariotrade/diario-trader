@@ -135,7 +135,8 @@
   }
 
   /* ---------- 2. Números rolando ---------- */
-  var SEL_ODO = '.ui-kpi>b,.dt975-ops-pl,[data-odo]';
+  /* v1444: além dos cards, rolam os preços da fita, das Cotações do Mercado e do cabeçalho do Terminal. */
+  var SEL_ODO = '.ui-kpi>b,.dt975-ops-pl,[data-odo],#tape .ti-px,#cotbox .cqr .cqp>b,#cotbox .cqr .cqv,#v421-gp .gp-px';
   var ultimos = new Map(), animando = new WeakSet();
   function limparOdo(el) {
     var final = el.getAttribute('data-uim-final');
@@ -144,6 +145,17 @@
   function chaveOdo(el) {
     if (el.dataset.odo) return 'o:' + el.dataset.odo;
     if (el.classList.contains('dt975-ops-pl')) return 'c:ops-pl';
+    if (el.classList.contains('ti-px')) {
+      var ti = el.closest('.ti'); if (!ti || !ti.dataset.s) return null;
+      var iguais = ti.parentNode ? ti.parentNode.querySelectorAll('.ti[data-s="' + ti.dataset.s + '"]') : [];
+      return 't:' + ti.dataset.s + ':' + Array.prototype.indexOf.call(iguais, ti);
+    }
+    var cq = el.closest('#cotbox .cqr[data-market-symbol]');
+    if (cq) return 'q:' + cq.getAttribute('data-market-symbol') + ':' + (el.classList.contains('cqv') ? 'v' : 'p');
+    if (el.classList.contains('gp-px')) {
+      var tk = el.parentNode && el.parentNode.querySelector('.gp-tk');
+      return tk ? 'g:' + tk.textContent.trim() : null;
+    }
     var k = el.closest('.ui-kpi');
     var r = k && k.querySelector('span');
     return r ? 'k:' + (window.tab || '') + ':' + r.textContent.trim() : null;
@@ -187,7 +199,10 @@
     if (contando != null) { ultimos.set(k, contando.trim()); return; }
     var agora = (el.textContent || '').trim(), antes = ultimos.get(k);
     ultimos.set(k, agora);
-    if (antes != null && antes !== agora) rolar(el, antes, agora);
+    if (antes == null || antes === agora) return;
+    /* v1444: avisa quem destaca alta/baixa (cotacoes-vivas.js); só rola texto puro, sem marcação interna. */
+    try { doc.dispatchEvent(new CustomEvent('diario:numero', { detail: { el: el, antes: antes, agora: agora } })); } catch (e) {}
+    if (el.childElementCount === 0) rolar(el, antes, agora);
   }
 
   /* ---------- 4. Puxar para atualizar (só toque) ---------- */
