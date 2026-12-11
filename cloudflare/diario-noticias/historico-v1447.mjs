@@ -13,7 +13,7 @@
 
 import { EVENTOS_HISTORICOS, JUROS_RESERVA } from './maquina-tempo-v1341.mjs';
 
-export const VERSAO_HISTORICO = 1450;
+export const VERSAO_HISTORICO = 1452;
 
 /* v1450: critérios para um acontecimento entrar no catálogo (os mesmos para todos). */
 export const CRITERIOS_RELEVANCIA = Object.freeze([
@@ -51,16 +51,16 @@ const SELIC_ANTIGA = Object.freeze([
 
 /* Enriquecimento dos eventos da Máquina do Tempo, por id. ativos = mais expostos (curadoria, não medição). */
 const ENRIQ = Object.freeze({
-  payroll_dez_2026: { ativos: ['IBOV', 'USDBRL'], temas: ['emprego', 'recessão', 'juros americanos'] },
-  eleicao_br_2026: { ativos: ['IBOV', 'USDBRL', 'PETR4', 'BBAS3'], setores: ['estatais', 'bancos'], temas: ['eleição', 'risco fiscal', 'incerteza política'] },
-  oriente_medio_2026: { ativos: ['PETR4', 'PRIO3', 'IBOV', 'USDBRL'], setores: ['petróleo'], temas: ['guerra', 'petróleo', 'geopolítica'] },
+  payroll_dez_2026: { ativos: ['IBOV', 'USDBRL'], temas: ['emprego', 'recessão', 'juros americanos'], fontes: [{ nome: 'BLS — Employment Situation de novembro de 2026 (04/12/2026)', url: 'https://www.bls.gov/news.release/archives/empsit_12042026.htm' }], resumo: 'O relatório de emprego de novembro, divulgado em 4 de dezembro de 2026, mostrou corte de 6 mil vagas fora do setor agrícola nos EUA.' },
+  eleicao_br_2026: { ativos: ['IBOV', 'USDBRL', 'PETR4', 'BBAS3'], setores: ['estatais', 'bancos'], temas: ['eleição', 'risco fiscal', 'incerteza política'], fontes: [{ nome: 'Money Times — Ibovespa após a reeleição de Lula (26/10/2026)', url: 'https://www.moneytimes.com.br/ibovespa-26-10-26-lils/' }, W('2026 Brazilian general election', 'https://en.wikipedia.org/wiki/2026_Brazilian_general_election')], resumo: 'No primeiro pregão depois do segundo turno de 25 de outubro de 2026, o Ibovespa caiu forte e o dólar subiu com a reeleição de Lula, resultado que contrariou as pesquisas.' },
+  oriente_medio_2026: { ativos: ['PETR4', 'PRIO3', 'IBOV', 'USDBRL'], setores: ['petróleo'], temas: ['guerra', 'petróleo', 'geopolítica'], fontes: [{ nome: 'IstoÉ Dinheiro — mercados em 02/03/2026', url: 'https://istoedinheiro.com.br/dolar-ibovespa-02032026' }], resumo: 'Depois do ataque dos EUA e de Israel ao Irã, o petróleo subiu cerca de 7% em 2 de março de 2026; o dólar subiu 0,6% e o Ibovespa fechou em leve alta, sustentado pela Petrobras.' },
   selic_15_2025: { ativos: ['IBOV', 'ITUB4', 'CYRE3', 'MGLU3'], setores: ['bancos', 'construção', 'varejo'], temas: ['juros altos', 'política monetária', 'inflação'], fontes: [BCB_JUROS] },
   tarifaco_2025: { ativos: ['IBOV', 'USDBRL', 'EMBR3', 'VALE3'], setores: ['exportadoras'], temas: ['tarifas', 'comércio exterior', 'protecionismo'], fontes: [W('Liberation Day tariffs', 'https://en.wikipedia.org/wiki/Liberation_Day_tariffs')] },
-  fiscal_br_2024: { ativos: ['IBOV', 'USDBRL'], temas: ['risco fiscal', 'dívida pública', 'câmbio'] },
+  fiscal_br_2024: { ativos: ['IBOV', 'USDBRL'], temas: ['risco fiscal', 'dívida pública', 'câmbio'], fontes: [{ nome: 'Money Times — dólar fecha em recorde (16/12/2024)', url: 'https://www.moneytimes.com.br/dolar-hoje-fecha-alta-16-12-24-lils/' }, { nome: 'CNN Brasil — dólar bate R$ 6,20 (17/12/2024)', url: 'https://www.cnnbrasil.com.br/economia/mercado/dolar-bate-r-620-entenda-por-que-moeda-disparou-e-continua-subindo/' }], resumo: 'Com dúvida sobre o pacote de corte de gastos, o dólar fechou em R$ 6,09 em 16 de dezembro de 2024, recorde nominal, e tocou R$ 6,20 no dia seguinte.' },
   trump_2024: { ativos: ['IBOV', 'USDBRL'], temas: ['eleição', 'dólar', 'emergentes'], fontes: [W('2024 United States presidential election', 'https://en.wikipedia.org/wiki/2024_United_States_presidential_election')] },
   copom_alta_2024: { ativos: ['IBOV', 'ITUB4', 'CYRE3', 'MGLU3'], setores: ['bancos', 'construção', 'varejo'], temas: ['juros', 'política monetária', 'ciclo de alta'], fontes: [BCB_JUROS] },
   fed_corte_2024: { ativos: ['IBOV', 'USDBRL'], temas: ['juros americanos', 'política monetária', 'corte de juros'], fontes: [FED_JUROS] },
-  carry_iene_2024: { ativos: ['IBOV', 'USDBRL'], temas: ['carry trade', 'liquidez', 'pânico', 'alavancagem'] },
+  carry_iene_2024: { ativos: ['IBOV', 'USDBRL'], temas: ['carry trade', 'liquidez', 'pânico', 'alavancagem'], fontes: [{ nome: 'ABC News/AP — Nikkei cai mais de 12% (05/08/2024)', url: 'https://abcnews.go.com/US/wireStory/japans-benchmark-nikkei-225-stock-index-tumbles-12-112569010' }, { nome: 'BIS Bulletin 90 — turbulência e desmonte do carry trade (27/08/2024)', url: 'https://www.bis.org/publ/bisbull90.pdf' }], resumo: 'Depois da alta de juros do BoJ e de dados fracos de emprego nos EUA, o Nikkei caiu mais de 12% em 5 de agosto de 2024, no desmonte das operações de carry trade com o iene.' },
   ira_israel_2024: { ativos: ['PETR4', 'IBOV'], setores: ['petróleo'], temas: ['guerra', 'petróleo', 'geopolítica'], fontes: [W('April 2024 Iranian strikes against Israel', 'https://en.wikipedia.org/wiki/April_2024_Iranian_strikes_against_Israel')] },
   etf_btc_2024: { ativos: ['BTC'], temas: ['bitcoin', 'fluxo institucional'], fontes: [SEC_ETF_BTC] },
   israel_gaza_2023: { ativos: ['PETR4', 'IBOV'], setores: ['petróleo'], temas: ['guerra', 'petróleo', 'geopolítica'], fontes: [W('Gaza war', 'https://en.wikipedia.org/wiki/Gaza_war')] },
@@ -79,7 +79,7 @@ const ENRIQ = Object.freeze({
   covid_2020: { ativos: ['IBOV', 'USDBRL', 'AZUL4'], setores: ['aéreas', 'turismo'], temas: ['crash', 'pânico', 'liquidez', 'recessão'], fontes: [W('2020 stock market crash', 'https://en.wikipedia.org/wiki/2020_stock_market_crash')],
     antes: { texto: 'Em fevereiro de 2020 a leitura dominante tratava o vírus como problema restrito à China; o Ibovespa marcou recorde em 23/01/2020.', fonte: 'Imprensa da época (curadoria)' } },
   aramco_2019: { ativos: ['PETR4'], setores: ['petróleo'], temas: ['petróleo', 'geopolítica', 'oferta'], fontes: [W('Abqaiq–Khurais attack', 'https://en.wikipedia.org/wiki/Abqaiq%E2%80%93Khurais_attack')] },
-  inverno_cripto_2018: { ativos: ['BTC'], temas: ['bitcoin', 'bolha', 'capitulação'] },
+  inverno_cripto_2018: { ativos: ['BTC'], temas: ['bitcoin', 'bolha', 'capitulação'], fontes: [{ nome: 'Fortune — bitcoin abaixo de US$ 5.000 (19/11/2018)', url: 'https://fortune.com/2018/11/19/bitcoin-falls-below-5000-for-first-time-in-13-months-as-crypto-selloff-continues/' }], resumo: 'Em 19 de novembro de 2018 o bitcoin caiu abaixo de US$ 5.000 pela primeira vez em 13 meses, numa sequência de vendas no mercado cripto.' },
   eleicao_br_2018: { ativos: ['IBOV', 'USDBRL', 'PETR4', 'BBAS3'], setores: ['estatais'], temas: ['eleição', 'reformas', 'estatais'], fontes: [W('2018 Brazilian general election', 'https://en.wikipedia.org/wiki/2018_Brazilian_general_election')] },
   caminhoneiros_2018: { ativos: ['PETR4', 'IBOV'], setores: ['petróleo', 'logística'], temas: ['greve', 'interferência', 'combustíveis'], fontes: [W("2018 Brazil truck drivers' strike", 'https://en.wikipedia.org/wiki/2018_Brazil_truck_drivers%27_strike')] },
   joesley_2017: { ativos: ['IBOV', 'USDBRL', 'JBSS3'], temas: ['crise política', 'pânico', 'circuit breaker'], fontes: [W('JBS S.A.', 'https://en.wikipedia.org/wiki/JBS_S.A.')],
@@ -88,7 +88,7 @@ const ENRIQ = Object.freeze({
     antes: { texto: 'As principais pesquisas e os mercados de apostas apontavam Hillary Clinton como favorita.', fonte: 'Pesquisas eleitorais da época (curadoria)' } },
   brexit_2016: { ativos: ['IBOV', 'USDBRL'], temas: ['referendo', 'surpresa', 'aversão a risco'], fontes: [W('2016 UK EU membership referendum', 'https://en.wikipedia.org/wiki/2016_United_Kingdom_European_Union_membership_referendum')],
     antes: { texto: 'Pesquisas e casas de apostas indicavam a permanência do Reino Unido na União Europeia.', fonte: 'Pesquisas e casas de apostas da época (curadoria)' } },
-  grau_inv_2015: { ativos: ['IBOV', 'USDBRL', 'PETR4'], temas: ['rebaixamento', 'risco fiscal', 'recessão'] },
+  grau_inv_2015: { ativos: ['IBOV', 'USDBRL', 'PETR4'], temas: ['rebaixamento', 'risco fiscal', 'recessão'], fontes: [{ nome: 'Agência Brasil — S&P rebaixa o Brasil (09/09/2015)', url: 'https://agenciabrasil.ebc.com.br/economia/noticia/2015-09/standardpoors-rebaixa-brasil-e-pais-perde-grau-de-investimento' }], resumo: 'A S&P rebaixou a nota soberana do Brasil de BBB- para BB+, e o país perdeu o grau de investimento.' },
   selic_1425_2015: { ativos: ['IBOV'], temas: ['juros altos', 'recessão', 'inflação'], fontes: [BCB_JUROS] },
   eleicao_br_2014: { ativos: ['IBOV', 'PETR4', 'BBAS3'], setores: ['estatais'], temas: ['eleição', 'estatais', 'risco fiscal'], fontes: [W('2014 Brazilian general election', 'https://en.wikipedia.org/wiki/2014_Brazilian_general_election')] },
   crimeia_2014: { ativos: ['IBOV', 'VALE3'], temas: ['guerra', 'sanções', 'commodities'], fontes: [W('2014 Russian annexation of Crimea', 'https://en.wikipedia.org/wiki/Annexation_of_Crimea_by_the_Russian_Federation')] },
@@ -100,17 +100,18 @@ const ENRIQ = Object.freeze({
 
 /* Acontecimentos de empresas e da política brasileira que a Máquina do Tempo não cobre (datas do primeiro pregão afetado). */
 const EXTRAS = Object.freeze([
-  { id: 'americanas_2023', d: '2023-01-12', cat: 'crise', tipo: 'fato', titulo: 'Americanas revela rombo contábil', resumo: 'Na noite de 11/01 a empresa comunicou inconsistências contábeis de cerca de R$ 20 bilhões; a ação desabou no pregão seguinte e a empresa pediu recuperação judicial dias depois.',
+  { id: 'americanas_2023', d: '2023-01-12', cat: 'crise', tipo: 'fato', titulo: 'Americanas revela rombo contábil', resumo: 'Na noite de 11/01 a empresa comunicou inconsistências contábeis de cerca de R$ 20 bilhões; e o presidente da empresa renunciou; o primeiro pregão depois foi 12/01.',
     ativos: ['AMER3', 'IBOV'], setores: ['varejo'], temas: ['fraude contábil', 'governança', 'recuperação judicial', 'balanço'],
+    fontes: [{ nome: 'CNN Brasil — fato relevante da Americanas (11/01/2023)', url: 'https://www.cnnbrasil.com.br/economia/macroeconomia/fato-relevante-americanas-11-jan-23/' }],
     antes: { texto: 'A empresa tinha classificação de risco no topo da escala local e não havia alerta público de agências antes do comunicado.', fonte: 'Agências de classificação de risco (curadoria)' } },
-  { id: 'petrobras_ceo_2021', d: '2021-02-19', cat: 'noticia', tipo: 'fato', titulo: 'Troca do presidente da Petrobras pelo governo', resumo: 'Após críticas à política de preços, o governo indicou um novo presidente para a Petrobras; a ação caiu forte no pregão de 22/02.',
-    ativos: ['PETR4', 'BBAS3', 'IBOV'], setores: ['estatais', 'petróleo'], temas: ['interferência', 'estatais', 'governança'] },
+  { id: 'petrobras_ceo_2021', d: '2021-02-22', cat: 'noticia', tipo: 'fato', titulo: 'Troca do presidente da Petrobras pelo governo', resumo: 'Após críticas à política de preços, o governo indicou um novo presidente para a Petrobras; a indicação saiu na sexta, 19/02, e a ação caiu mais de 16% na abertura de segunda, 22/02.',
+    ativos: ['PETR4', 'BBAS3', 'IBOV'], setores: ['estatais', 'petróleo'], temas: ['interferência', 'estatais', 'governança'], fontes: [{ nome: 'O Povo — troca no comando da Petrobras (19/02/2021)', url: 'https://www.opovo.com.br/noticias/economia/2021/02/19/bolsonaro-pede-demissao-de-presidente-da-petrobras-e-indica-general-para-vaga.html' }, { nome: 'Diário do Nordeste — Petrobras cai mais de 16% na abertura (22/02/2021)', url: 'https://diariodonordeste.verdesmares.com.br/negocios/acoes-da-petrobras-caem-mais-de-16-na-abertura-da-bolsa-brasileira-1.3050489' }] },
   { id: 'brumadinho_2019', d: '2019-01-25', cat: 'crise', tipo: 'fato', titulo: 'Rompimento da barragem de Brumadinho (Vale)', resumo: 'A barragem da mina Córrego do Feijão se rompeu numa sexta-feira; a ação da Vale caiu cerca de um quarto no pregão seguinte.',
     ativos: ['VALE3', 'IBOV'], setores: ['mineração'], temas: ['desastre ambiental', 'responsabilidade', 'mineração'], fontes: [W('Brumadinho dam disaster', 'https://en.wikipedia.org/wiki/Brumadinho_dam_disaster')] },
   { id: 'mariana_2015', d: '2015-11-05', cat: 'crise', tipo: 'fato', titulo: 'Rompimento da barragem de Mariana (Samarco)', resumo: 'A barragem de Fundão, da Samarco (Vale e BHP), se rompeu em Mariana (MG).',
     ativos: ['VALE3', 'IBOV'], setores: ['mineração'], temas: ['desastre ambiental', 'responsabilidade', 'mineração'], fontes: [W('Mariana dam disaster', 'https://en.wikipedia.org/wiki/Mariana_dam_disaster')] },
   { id: 'oi_rj_2016', d: '2016-06-20', cat: 'crise', tipo: 'fato', titulo: 'Oi pede recuperação judicial', resumo: 'O grupo Oi entrou com o maior pedido de recuperação judicial do país até então.',
-    ativos: ['OIBR3', 'IBOV'], setores: ['telecomunicações'], temas: ['recuperação judicial', 'dívida', 'endividamento'] },
+    ativos: ['OIBR3', 'IBOV'], setores: ['telecomunicações'], temas: ['recuperação judicial', 'dívida', 'endividamento'], fontes: [W('Oi (telecommunications)', 'https://en.wikipedia.org/wiki/Oi_(telecommunications)')] },
   { id: 'impeachment_2016', d: '2016-04-18', cat: 'eleicao', tipo: 'eleicao', titulo: 'Câmara aprova abertura do impeachment', resumo: 'A votação de domingo (17/04) autorizou o processo contra a presidente; primeiro pregão depois foi 18/04.',
     ativos: ['IBOV', 'USDBRL', 'PETR4', 'BBAS3'], setores: ['estatais'], temas: ['crise política', 'impeachment', 'estatais'], fontes: [W('Impeachment of Dilma Rousseff', 'https://en.wikipedia.org/wiki/Impeachment_of_Dilma_Rousseff')] },
   { id: 'eleicao_br_2002', d: '2002-10-28', cat: 'eleicao', tipo: 'eleicao', titulo: 'Eleição presidencial Brasil 2002', resumo: 'Fim de um ano de estresse com o risco-país e o dólar em alta; a Selic tinha subido para 21% em outubro.',
@@ -192,7 +193,7 @@ export function selicNaData(d, reserva = JUROS_RESERVA.selic) {
 export function montarCatalogo() {
   const base = EVENTOS_HISTORICOS.map((e) => {
     const x = ENRIQ[e.id] || {};
-    return { ...e, tipo: TIPO_POR_CAT[e.cat] || 'noticia', ativos: x.ativos || ['IBOV', 'USDBRL'], setores: x.setores || [], temas: x.temas || [], fontes: x.fontes || [], antes: x.antes || null, origem: 'Máquina do Tempo (v1341)' };
+    return { ...e, tipo: TIPO_POR_CAT[e.cat] || 'noticia', ativos: x.ativos || ['IBOV', 'USDBRL'], setores: x.setores || [], temas: x.temas || [], fontes: x.fontes || [], resumo: x.resumo || e.resumo, antes: x.antes || null, origem: 'Máquina do Tempo (v1341)' };
   });
   const extras = EXTRAS.map((e) => ({ ...e, setores: e.setores || [], fontes: e.fontes || [], antes: e.antes || null, origem: e.classificacao ? 'Memória histórica (v1450)' : 'Memória histórica (v1447)' }));
   const datasJuros = new Set(base.filter((e) => e.cat === 'juros' && /selic|copom/i.test(e.titulo)).map((e) => e.d));

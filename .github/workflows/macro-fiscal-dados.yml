@@ -43,12 +43,15 @@ jobs:
       - name: Histórico US 10Y × Inflação EUA desde 1965 (FRED · v1401)
         continue-on-error: true
         run: node scripts/atualizar-us10y-historia.mjs
+      - name: Macro histórica mensal para comparar acontecimentos (BCB, Tesouro, FRED, Yahoo · v1452)
+        continue-on-error: true
+        run: node scripts/atualizar-macro-historica.mjs
       - name: Publicar dados públicos macro/fiscais se mudaram
         run: |
-          if [ -n "$(git status --porcelain dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json dados-publicos/focus-ipca.json dados-publicos/arcabouco-fiscal.json dados-publicos/fred-eua.json dados-publicos/us10y-historia.json)" ]; then
+          if [ -n "$(git status --porcelain dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json dados-publicos/focus-ipca.json dados-publicos/arcabouco-fiscal.json dados-publicos/fred-eua.json dados-publicos/us10y-historia.json dados-publicos/macro-historica.json)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            for f in dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json dados-publicos/focus-ipca.json dados-publicos/arcabouco-fiscal.json dados-publicos/fred-eua.json dados-publicos/us10y-historia.json; do [ -f "$f" ] && git add "$f"; done
+            for f in dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json dados-publicos/focus-ipca.json dados-publicos/arcabouco-fiscal.json dados-publicos/fred-eua.json dados-publicos/us10y-historia.json dados-publicos/macro-historica.json; do [ -f "$f" ] && git add "$f"; done
             git commit -m "dados: atualiza termômetro fiscal, macro global, Focus, Arcabouço e FRED EUA"
             git push
           fi

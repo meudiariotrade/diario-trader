@@ -68,6 +68,53 @@ ${p.semConselho.length ? `<p class="ct-mut">Sem revisão do Conselho há mais de
 ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`;
   }
 
+  /* v1452 — Bloco próprio "Já aconteceu antes?" para Radar, Quant, Carteira e Mercado.
+   * Lê o mesmo registro do cérebro central que a ficha e o Conselho leem (DiarioCentralModulos.precedente):
+   * só mostra investigação que o usuário já rodou na Máquina do Tempo. Nada de rede, nada de IA, nada inventado.
+   * Sem registro: diz isso e oferece o botão para investigar (abre a Máquina do Tempo, por toque). */
+  function precedentesDe(tickers, max = 4) {
+    const vistos = new Set(), out = [];
+    for (const raw of tickers || []) {
+      const tk = String(raw || '').trim().toUpperCase(); if (!tk || vistos.has(tk)) continue; vistos.add(tk);
+      let p = null; try { p = M()?.precedente?.(tk) || null; } catch {}
+      if (p) out.push({ tk, ...p });
+      if (out.length >= max) break;
+    }
+    return { itens: out, avaliados: vistos.size, semRegistro: [...vistos].filter((t) => !out.some((x) => x.tk === t)) };
+  }
+  function htmlPrecedentes(tickers, o = {}) {
+    const r = precedentesDe(tickers, o.max || 4);
+    if (!r.avaliados && !o.geral) return '';
+    css();
+    const modulo = o.modulo ? ` data-ct-prec="${E(o.modulo)}"` : '';
+    const L = r.itens.map((p) => `<li class="ct-al"><button type="button" class="ct-tk" data-hist-abrir="${E(p.tk)}" aria-label="Ver a investigação de ${E(p.tk)}">${E(p.tk)}</button> ${E(p.resumo || p.titulo || '')}${p.comparabilidade ? `<small class="ct-mut">Comparabilidade com hoje: ${E(p.comparabilidade)}.</small>` : ''}<small class="ct-mut">Registro de ${E(dataBR(p.em))}.</small></li>`).join('');
+    const alvo = r.semRegistro[0] || null;
+    const botao = alvo ? `<button type="button" class="ct-btn ct-pri" data-hist-abrir="${E(alvo)}">Investigar ${E(alvo)} na Máquina do Tempo</button>` : (o.geral ? '<button type="button" class="ct-btn ct-pri" data-hist-geral="1">Abrir a Máquina do Tempo</button>' : '');
+    const vazio = r.itens.length ? '' : `<p class="ct-mut">${E(o.vazio || 'Nenhum destes ativos foi investigado na Máquina do Tempo ainda.')}</p>`;
+    return `<section class="ct1446 ct-prec"${modulo}><h3 class="pc-h3">${E(o.titulo || 'Já aconteceu antes?')}</h3>${L ? `<ul class="ct-als">${L}</ul>` : ''}${vazio}<div class="ct-acts">${botao}</div><p class="ct-mut">Evidência histórica, não previsão. ${E(o.nota || 'É o mesmo registro que a ficha da empresa e o Conselho leem.')}</p></section>`;
+  }
+
+  /* v1452: bloco do Mercado (Notícias). Mostra as últimas investigações guardadas NESTE aparelho (IndexedDB),
+   * sem rede e sem consulta repetida: lê uma vez cada vez que a aba é desenhada. Nada é calculado de novo. */
+  let precMercTok = 0;
+  async function pintarPrecedentesMercado(el, o = {}) {
+    if (!el || !el.isConnected) return 0;
+    css();
+    const tok = ++precMercTok;
+    let L = [];
+    try { L = (await w.DiarioHistoricoDados?.investigacoes?.()) || []; } catch { L = []; }
+    if (tok !== precMercTok || !el.isConnected) return 0;
+    const itens = L.filter((x) => x && x.pergunta).slice(0, o.max || 3);
+    const li = itens.map((x) => {
+      const ev = Array.isArray(x.eventos) ? x.eventos : [];
+      const parecido = x.cenario?.leitura ? `<small class="ct-mut">Cenário mais parecido: ${E(x.cenario.leitura)}.</small>` : '';
+      return `<li class="ct-al"><button type="button" class="ct-tk" data-hist-abrir="${E(x.alvo || 'IBOV')}" data-hist-perg="${E(x.pergunta)}" aria-label="Abrir de novo: ${E(x.pergunta)}">${E(x.alvo || 'Mercado')}</button> ${E(x.pergunta)}<small class="ct-mut">${ev.length} acontecimento${ev.length === 1 ? '' : 's'} parecido${ev.length === 1 ? '' : 's'}${ev[0]?.titulo ? ', o mais próximo: ' + E(ev[0].titulo) : ''}.</small>${parecido}<small class="ct-mut">Investigado em ${E(dataBR(x.em))}.</small></li>`;
+    }).join('');
+    const vazio = itens.length ? '' : '<p class="ct-mut">Nenhuma investigação guardada neste aparelho ainda. Pergunte, por exemplo, como a bolsa reagiu a choques de juros parecidos.</p>';
+    el.innerHTML = `<details class="ct-det ct1446 ct-prec" data-ct-prec="mercado"><summary>Já aconteceu antes? (suas investigações)</summary>${li ? `<ul class="ct-als">${li}</ul>` : ''}${vazio}<div class="ct-acts"><button type="button" class="ct-btn ct-pri" data-hist-geral="1">Abrir a Máquina do Tempo</button></div><p class="ct-mut">Evidência histórica, não previsão. Guardado só neste aparelho.</p></details>`;
+    return itens.length;
+  }
+
   /* Aprendizado (fase 14): placar de previsões, para a tela de teses ou a ficha. */
   function htmlAprendizado() {
     const a = MEM()?.aprendizado?.();
@@ -92,7 +139,7 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
 .ct-esp{list-style:none;margin:0;padding:0}.ct-esp li{padding:6px 0;border-bottom:1px solid #1E232E}.ct-sit{font-size:12px;color:#94A3B8}.ct-confirma,.ct-mantem{color:#86EFAC}.ct-enfraquece{color:#FDE68A}.ct-invalida{color:#FCA5A5}
 .ct-ia{font-size:11px;color:#64748B}.ct-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .ct-btn,.ct-tk{min-height:40px;min-width:40px;padding:6px 12px;border-radius:8px;border:1px solid #1E232E;background:#0F1420;color:#F8FAFC;font-size:12px;cursor:pointer}.ct-btn.ct-pri{border-color:#93C5FD;color:#93C5FD}
-.ct-kvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0}.ct-kvs span{display:block;color:#64748B;font-size:12px}.ct-kvs b{font-size:16px}.ct-kvs small{display:block;color:#64748B;font-size:11px}`;
+.ct-prec .ct-al small{display:block;margin:2px 0 0}.ct-kvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0}.ct-kvs span{display:block;color:#64748B;font-size:12px}.ct-kvs b{font-size:16px}.ct-kvs small{display:block;color:#64748B;font-size:11px}`;
     d.head.appendChild(s);
   }
 
@@ -116,5 +163,5 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
     });
   }
 
-  return Object.freeze({ VERSAO, htmlEmpresa, htmlPainel, htmlAprendizado });
+  return Object.freeze({ VERSAO, htmlEmpresa, htmlPainel, htmlAprendizado, htmlPrecedentes, precedentesDe, pintarPrecedentesMercado });
 });

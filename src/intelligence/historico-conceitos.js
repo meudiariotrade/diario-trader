@@ -15,7 +15,7 @@
   else root.DiarioHistoricoConceitos = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const VERSAO = 1450;
+  const VERSAO = 1452;
   const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
   /* Grupos pedidos: economia, princípios de investimento, comportamento do mercado, ciclos, psicologia,
@@ -173,6 +173,32 @@
   }
   const normalWs = (t) => String(t || '').replace(/\r/g, '').replace(/[^\S\n]+/g, ' ');
 
+  /* v1452 — Recupera o número da página de um PDF importado antes da v1450, sem reimportar a obra.
+   * O usuário escolhe de novo o mesmo PDF; o app extrai o texto no aparelho e só grava as páginas se o texto
+   * conferir com o que já está salvo. Se não conferir, devolve ok:false e nenhuma página é inventada.
+   * textoSalvo = obra.texto; partes = texto de cada página do PDF escolhido, na ordem. */
+  function recuperarPaginas(textoSalvo, partes) {
+    const full = normalWs(textoSalvo);
+    const ps = Array.isArray(partes) ? partes.map((p) => normalWs(p)) : [];
+    if (!full || !ps.length) return { ok: false, motivo: 'Sem texto para conferir.' };
+    const ini = []; let pos = 0;
+    for (const p of ps) { ini.push(pos); pos += p.length + 2; }
+    if (normalWs(ps.join('\n\n')) === full) return { ok: true, modo: 'exato', paginas: ini, total: ps.length };
+    /* Texto quase igual (outra versão do leitor de PDF): ancora o começo de cada página no texto salvo, em ordem. */
+    const out = []; let cursor = 0, comTexto = 0, achadas = 0;
+    for (const p of ps) {
+      const t = p.trim();
+      if (t.length < 24) { out.push(cursor); continue; }
+      comTexto++;
+      const sonda = t.slice(0, 60);
+      const at = full.indexOf(sonda, cursor);
+      if (at < 0) return { ok: false, motivo: 'O PDF escolhido não confere com o texto salvo desta obra (página ' + (out.length + 1) + ').', total: ps.length };
+      achadas++; out.push(at); cursor = at + 1;
+    }
+    if (!comTexto) return { ok: false, motivo: 'O PDF não tem texto legível (pode ser digitalizado como imagem).', total: ps.length };
+    return { ok: true, modo: 'ancora', paginas: out, total: ps.length, conferidas: achadas };
+  }
+
   /* obra = {id, titulo, autor, texto?, paginas?, trechosLocais?}; partes = [{texto, indice}] (os mesmos trechos da busca antiga). */
   function indexarObra(obra, partes) {
     const full = obra?.texto ? normalWs(obra.texto) : '';
@@ -275,5 +301,5 @@
     interpretacao: 'Interpretação do app',
   });
 
-  return Object.freeze({ VERSAO, GRUPOS, CONCEITOS, RELACOES, CAMADAS, conceitosDoTexto, conceitosDaPergunta, expandir, conceitosDoEvento, indexarObra, buscar, paginaEm, capitulos, recorte, nome: (id) => POR_ID[id]?.nome || id });
+  return Object.freeze({ VERSAO, GRUPOS, CONCEITOS, RELACOES, CAMADAS, conceitosDoTexto, conceitosDaPergunta, expandir, conceitosDoEvento, indexarObra, buscar, paginaEm, capitulos, recuperarPaginas, recorte, nome: (id) => POR_ID[id]?.nome || id });
 });

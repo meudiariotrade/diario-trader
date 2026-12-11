@@ -11,7 +11,7 @@
   else root.DiarioHistoricoMotor = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
-  const VERSAO = 1450;
+  const VERSAO = 1452;
   const JANELAS = Object.freeze([1, 5, 30]);
   const AMOSTRA_MIN = 5;
   const fin = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -168,14 +168,15 @@
   }
 
   /* Junta tudo nas oito respostas. Cada resposta diz de onde veio e o que falta. */
-  function responder({ pergunta = '', alvo = null, parecidos = [], reacoes = {}, cenarios = {}, hoje = null, opinioes = {}, livros = [], contexto = null } = {}) {
+  function responder({ pergunta = '', alvo = null, parecidos = [], reacoes = {}, cenarios = {}, hoje = null, opinioes = {}, livros = [], contexto = null, macro = null, agora = Date.now() } = {}) {
+    const macroHoje = macro ? macroNaData(macro, new Date(agora + 864e5).toISOString().slice(0, 10)) : null;
     if (!contexto) { const q = interpretarPergunta(pergunta); contexto = { causa: CAUSA_POR_TIPO[q.tipo] || null, tk: alvo }; }
     const lac = [];
     const evs = parecidos.map((p) => p.ev);
     const linhas = evs.map((e) => {
       const rs = reacoes[e.id] || {}, cmp = comparar(hoje, cenarios[e.id]);
       const porque = parecidos.find((p) => p.ev === e)?.porque || [];
-      const completa = compararCenarios(hoje, cenarios[e.id], { evento: e, contexto, reacaoAlvo: rs[alvo || (e.ativos || [])[0] || 'IBOV'] || rs.IBOV || null });
+      const completa = compararCenarios(hoje, cenarios[e.id], { evento: e, contexto, reacaoAlvo: rs[alvo || (e.ativos || [])[0] || 'IBOV'] || rs.IBOV || null, macro: macro ? { hoje: macroHoje, epoca: macroNaData(macro, e.d) } : null });
       return { id: e.id, data: e.d, titulo: e.titulo, tipo: e.tipo, porque, ativos: e.ativos || [], setores: e.setores || [], fontes: e.fontes || [], antesConsenso: e.antes || null, reacoes: rs, cenario: cenarios[e.id] || null, comparacao: cmp, opinioes: opinioes[e.id] || [],
         selic: e.selic || null, classificacao: classificar(e), resumo: e.resumo || '', comparacaoCompleta: completa,
         evidencias: { aFavor: [...porque.map((x) => x[0].toUpperCase() + x.slice(1)), ...(completa?.semelhancas || [])], contra: [...(completa?.importantes || []), ...(completa?.diferencas || [])], limitacoes: completa?.limitacoes || [] },
@@ -239,15 +240,48 @@
     partes.push(r.voltouEm === 0 ? 'não ficou abaixo do preço de antes no fechamento do 1º pregão' : r.voltouEm ? `voltou ao preço de antes em ${r.voltouEm} pregões` : r.completo ? 'não voltou ao preço de antes em 30 pregões' : 'janela de 30 pregões ainda incompleta');
     return { tk: t, texto: partes.join('; ') + '.', completo: !!r.completo };
   }
+  /* v1452 — Macro da época x macro de hoje (dados-publicos/macro-historica.json: BCB, Tesouro, FRED, Yahoo).
+   * Sem olhar o futuro: mercado usa o fechamento do mês anterior à data; IPCA, dívida e crédito usam dois meses antes,
+   * porque saem com atraso. Se o mês exato faltar, aceita até 3 meses antes; depois disso fica sem dado. */
+  const ymMenos = (ym, n) => { let [a, m] = ym.split('-').map(Number); m -= n; while (m < 1) { m += 12; a--; } return `${a}-${String(m).padStart(2, '0')}`; };
+  function valorAte(serie, ym) {
+    if (!Array.isArray(serie) || !serie.length) return null;
+    const lim = ymMenos(ym, 3);
+    for (let i = serie.length - 1; i >= 0; i--) { const [m, v] = serie[i]; if (m <= ym) return m >= lim && fin(v) ? { valor: v, mes: m } : null; }
+    return null;
+  }
+  function macroNaData(dados, d) {
+    const S = dados?.series; if (!S || !d) return null;
+    const ym = String(d).slice(0, 7), mkt = ymMenos(ym, 1), lento = ymMenos(ym, 2);
+    const cred = valorAte(S.credPJ, lento), cred12 = cred ? valorAte(S.credPJ, ymMenos(cred.mes, 12)) : null;
+    const pc = valorAte(S.preCurto, mkt), pl = valorAte(S.preLongo, mkt);
+    return {
+      ipca12: valorAte(S.ipca12, lento), cpiEua: valorAte(S.cpiEua, lento), divBruta: valorAte(S.divBruta, lento),
+      credPJ: cred, credPJ12m: cred && cred12 && cred12.mes === ymMenos(cred.mes, 12) ? { valor: r2(cred.valor - cred12.valor), mes: cred.mes } : null,
+      preCurto: pc, preLongo: pl, inclinacao: pc && pl && pc.mes === pl.mes ? { valor: r2(pl.valor - pc.valor), mes: pc.mes } : null,
+      nfci: valorAte(S.nfci, mkt), vix: valorAte(S.vix, mkt), ibovUsd: valorAte(S.ibovUsdMedia5a, mkt),
+    };
+  }
+  const pctBR = (x, casas = 1) => (fin(x) ? x.toFixed(casas).replace('.', ',') : '—');
+  /* [chave, nome, faixa(valor), texto(valor), ordem das faixas] */
+  const MACRO_DIMS = Object.freeze([
+    ['ipca12', 'Inflação no Brasil (IPCA 12 meses)', (x) => (x < 4 ? 'baixa' : x <= 6.5 ? 'moderada' : 'alta'), (x) => pctBR(x) + '%', ['baixa', 'moderada', 'alta']],
+    ['cpiEua', 'Inflação nos EUA (CPI 12 meses)', (x) => (x < 2.5 ? 'controlada' : x <= 4 ? 'acima da meta' : 'alta'), (x) => pctBR(x) + '%', ['controlada', 'acima da meta', 'alta']],
+    ['inclinacao', 'Curva de juros prefixada (5 anos menos 1 ano)', (x) => (x < -0.25 ? 'invertida' : x <= 1 ? 'plana' : 'inclinada'), (x) => (x > 0 ? '+' : '') + pctBR(x, 2) + ' p.p.', ['invertida', 'plana', 'inclinada']],
+    ['divBruta', 'Dívida pública bruta (% do PIB)', (x) => (x < 60 ? 'abaixo de 60%' : x <= 75 ? '60% a 75%' : 'acima de 75%'), (x) => pctBR(x) + '%', ['abaixo de 60%', '60% a 75%', 'acima de 75%']],
+    ['credPJ12m', 'Endividamento das empresas (crédito bancário, % do PIB, em 12 meses)', (x) => (x > 1 ? 'subindo' : x < -1 ? 'caindo' : 'estável'), (x) => (x > 0 ? '+' : '') + pctBR(x) + ' p.p.', ['caindo', 'estável', 'subindo']],
+    ['nfci', 'Liquidez global (condições financeiras, NFCI)', (x) => (x > 0 ? 'apertada' : x >= -0.4 ? 'normal' : 'folgada'), (x) => pctBR(x, 2), ['folgada', 'normal', 'apertada']],
+    ['vix', 'Medo no mercado global (VIX)', (x) => (x < 15 ? 'baixo' : x <= 25 ? 'normal' : 'alto'), (x) => pctBR(x), ['baixo', 'normal', 'alto']],
+    ['ibovUsd', 'Preço do Ibovespa em dólar contra a média de 5 anos (não é P/L)', (x) => (x < -15 ? 'abaixo da média' : x <= 15 ? 'perto da média' : 'acima da média'), (x) => (x > 0 ? '+' : '') + pctBR(x) + '%', ['abaixo da média', 'perto da média', 'acima da média']],
+  ]);
+  const NOTA_MACRO = 'Macro: fechamento do mês anterior ao acontecimento; IPCA, dívida e crédito de dois meses antes, porque saem com atraso. Fontes: Banco Central, Tesouro Nacional, FRED e Yahoo Finance.';
+  const NOTA_VALUATION = 'Valuation: o P/L histórico do índice não tem fonte pública gratuita; o app compara o preço do Ibovespa em dólar contra a média de 5 anos, que não é P/L.';
   const LIMITACOES_FIXAS = Object.freeze([
-    ['Inflação', 'o app não guarda a inflação da época de cada acontecimento'],
-    ['Endividamento das empresas', 'não há série de dívida das empresas na data do acontecimento'],
-    ['Liquidez do sistema', 'não há medida de liquidez da época no app'],
-    ['Valuation do mercado', 'o app não guarda o P/L do índice na data do acontecimento'],
+    ['Inflação, curva de juros, dívida, liquidez e valuation', 'a série macro histórica do app não carregou agora (sem conexão)'],
   ]);
   /* Comparação completa: causa, condições macro, juros, câmbio, tendência, volatilidade, exposição do setor,
    * intensidade e duração. O que não tem dado vira LIMITAÇÃO explícita e não entra na nota. */
-  function compararCenarios(hoje, passado, { evento = null, contexto = null, reacaoAlvo = null } = {}) {
+  function compararCenarios(hoje, passado, { evento = null, contexto = null, reacaoAlvo = null, macro = null } = {}) {
     const base = comparar(hoje, passado) || { semelhancas: [], diferencas: [], importantes: [] };
     const sem = [...base.semelhancas], dif = [...base.diferencas], imp = [...base.importantes], lim = [];
     const dims = [];
@@ -277,7 +311,28 @@
       else if (contexto?.setor && (evento.setores || []).some((x) => norm(x) === norm(contexto.setor))) { pontos += 1; sem.push(`Mesmo setor exposto (${contexto.setor})`); dims.push({ nome: 'Exposição do setor', status: 'igual' }); }
       else { dif.push(`${T} não estava entre os mais expostos na época`); dims.push({ nome: 'Exposição do ativo', status: 'diferente' }); }
     }
-    for (const [nome, porque] of LIMITACOES_FIXAS) { lim.push(`${nome}: ${porque}.`); dims.push({ nome, status: 'sem_dado' }); }
+    if (macro && (macro.hoje || macro.epoca)) {
+      let algum = 0;
+      for (const [k, nome, fx, txt, ordem] of MACRO_DIMS) {
+        const a = macro.hoje?.[k], b = macro.epoca?.[k];
+        if (!a || !b) {
+          dims.push({ nome, status: 'sem_dado' });
+          const ini = { divBruta: ['2007-02', 'a série do Banco Central começa em dezembro de 2006'], credPJ12m: ['2008-05', 'a série de crédito às empresas começa em 2007 e a variação pede 12 meses'], inclinacao: ['2002-03', 'as taxas do Tesouro Direto começam em 2002'] }[k];
+          const antes = !b && ini && evento?.d && String(evento.d).slice(0, 7) < ini[0];
+          lim.push(`${nome}: sem dado ${!b ? 'da época' + (antes ? ` (${ini[1]})` : '') : 'de hoje'}.`);
+          continue;
+        }
+        algum++;
+        const fa = fx(a.valor), fb = fx(b.valor), igual = fa === fb;
+        total += 1; if (igual) pontos += 1;
+        dims.push({ nome, hoje: `${fa} (${txt(a.valor)})`, epoca: `${fb} (${txt(b.valor)})`, status: igual ? 'igual' : 'diferente', macro: k });
+        if (igual) sem.push(`${nome}: ${fa} nos dois casos`);
+        else if (Math.abs(ordem.indexOf(fa) - ordem.indexOf(fb)) >= 2) imp.push(`${nome}: hoje ${fa}, na época ${fb}`);
+        else dif.push(`${nome}: hoje ${fa}, na época ${fb}`);
+      }
+      if (algum) lim.push(NOTA_MACRO);
+      lim.push(NOTA_VALUATION);
+    } else for (const [nome, porque] of LIMITACOES_FIXAS) { lim.push(`${nome}: ${porque}.`); dims.push({ nome, status: 'sem_dado' }); }
     /* Intensidade e duração do choque da época (medidas). O choque de hoje ainda não tem reação fechada. */
     let intensidade = null;
     if (reacaoAlvo && fin(reacaoAlvo.pior)) {
@@ -473,5 +528,5 @@
     return `${resp.alvo}: em ${e.n} acontecimento${e.n > 1 ? 's' : ''} parecido${e.n > 1 ? 's' : ''}, mediana de ${String(e.mediana).replace('.', ',')}% em 5 pregões (${e.positivos} de ${e.n} subiram).`;
   }
 
-  return Object.freeze({ VERSAO, JANELAS, AMOSTRA_MIN, AMOSTRA_QUALIDADE, CAUSA_POR_TIPO, CAUSA_NOME, CAMADAS: CAMADAS_TXT, normCandles, reacao, cenario, comparar, compararCenarios, classificar, interpretarPergunta, buscarParecidos, estatistica, opiniaoComResultado, responder, resumoCentral, faixa, foco, respostasFoco, empresasMaisAfetadas, jurosDolar, previsoesResumo, divergencias, maisParecido, ligacoes, qualidade, classeAtivo });
+  return Object.freeze({ VERSAO, JANELAS, MACRO_DIMS, macroNaData, AMOSTRA_MIN, AMOSTRA_QUALIDADE, CAUSA_POR_TIPO, CAUSA_NOME, CAMADAS: CAMADAS_TXT, normCandles, reacao, cenario, comparar, compararCenarios, classificar, interpretarPergunta, buscarParecidos, estatistica, opiniaoComResultado, responder, resumoCentral, faixa, foco, respostasFoco, empresasMaisAfetadas, jurosDolar, previsoesResumo, divergencias, maisParecido, ligacoes, qualidade, classeAtivo });
 });
