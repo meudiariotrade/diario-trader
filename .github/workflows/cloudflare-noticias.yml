@@ -145,7 +145,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 1
         run: node scripts/diagnosticar-traducao-noticias-v1451.mjs
-      - run: node --check cloudflare/diario-noticias/dado-saiu-v1316.mjs && node --test tests/v1316-dado-saiu.test.cjs tests/v1317-global-surpresa.test.cjs
+      - run: node --check cloudflare/diario-noticias/dado-saiu-v1316.mjs && node --test tests/v1316-dado-saiu.test.cjs tests/v1317-global-surpresa.test.cjs tests/v1466-ipca-telegram.test.cjs
       - name: Validar bundle Wrangler com o módulo Finnhub
         run: npx --yes wrangler@4.166.0 deploy --dry-run --config cloudflare/diario-noticias/wrangler.jsonc
       - name: Bloquear redirect incompatível no Worker
