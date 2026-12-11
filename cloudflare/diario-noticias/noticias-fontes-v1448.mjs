@@ -272,6 +272,16 @@ export function montarItensV1448(novosPorFonte, anteriores, agora = Date.now(), 
 export const TRADUCAO_LOTES_V1448 = 4;
 export const TRADUCAO_POR_LOTE_V1448 = 15;
 export const MODELO_TRADUCAO_V1451 = '@cf/meta/m2m100-1.2b';
+export const MODELO_LOTE_V1452 = '@cf/meta/llama-3.1-8b-instruct-fast';
+export function lerLoteNumeradoV1452(texto, linhas) {
+  for (const l of String(texto || '').split('\n')) {
+    const m = l.match(/^\s*\**\s*(\d{1,2})\s*[.)\-:]\s*(.+?)\s*$/);
+    if (!m) continue;
+    const i = Number(m[1]) - 1, t = m[2].replace(/^\*+|\*+$/g, '').replace(/^["“]|["”]$/g, '').trim();
+    if (i >= 0 && i < linhas.length && !linhas[i] && t.length >= 3) linhas[i] = t.slice(0, 260);
+  }
+  return linhas;
+}
 export async function traduzirTitulosV1448(fetcher, titulos, ai = null, pularGoogle = false, registro = null) {
   const limpos = titulos.map((t) => t.replace(/\s+/g, ' ').trim());
   const erros = [];
@@ -299,19 +309,34 @@ export async function traduzirTitulosV1448(fetcher, titulos, ai = null, pularGoo
   } catch (e) { erros.push(String(e?.message || e)); }
   if (registro && erros.length) registro.google = erros.join('; ');
   }
-  // 3) Contingência na própria Cloudflare (Workers AI, já ligado ao Worker), uma manchete por vez.
+  // 3) Contingência na própria Cloudflare (Workers AI, já ligado ao Worker). Cada chamada conta como
+  //    subrequisição e a coleta já usa boa parte do limite, então o lote inteiro vai numa chamada só
+  //    (v1452); só o que faltar vai ao tradutor m2m100, uma manchete por vez, parando no primeiro erro.
   if (ai && typeof ai.run === 'function') {
+    const comPrazo = (p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Error('IA tempo esgotado')), 12000))]);
+    const linhas = limpos.map(() => '');
     try {
-      const linhas = await Promise.all(limpos.map(async (text) => {
-        const r = await Promise.race([
-          ai.run(MODELO_TRADUCAO_V1451, { text, source_lang: 'english', target_lang: 'portuguese' }),
-          new Promise((_, rej) => setTimeout(() => rej(Error('IA tempo esgotado')), 8000)),
-        ]);
-        return String(r?.translated_text || '').trim();
+      const r = await comPrazo(ai.run(MODELO_LOTE_V1452, {
+        messages: [
+          { role: 'system', content: 'Você traduz manchetes de notícias do inglês para o português do Brasil. Responda só com as traduções, uma por linha, cada uma começando pelo mesmo número da manchete original (formato "N. tradução"). Mantenha nomes próprios, siglas, tickers e números. Não comente nada.' },
+          { role: 'user', content: limpos.map((t, i) => (i + 1) + '. ' + t).join('\n') },
+        ],
+        max_tokens: 2000, temperature: 0,
       }));
-      if (linhas.some((x) => x.length < 3)) throw Error('IA incompleta');
-      return linhas;
-    } catch (e) { erros.push(String(e?.message || e)); }
+      lerLoteNumeradoV1452(String(r?.response || ''), linhas);
+    } catch (e) { erros.push('IA lote: ' + String(e?.message || e)); }
+    for (let i = 0; i < limpos.length; i++) {
+      if (linhas[i]) continue;
+      try {
+        const r = await comPrazo(ai.run(MODELO_TRADUCAO_V1451, { text: limpos[i], source_lang: 'english', target_lang: 'portuguese' }));
+        const t = String(r?.translated_text || '').trim();
+        if (t.length >= 3) linhas[i] = t;
+      } catch (e) { erros.push('IA: ' + String(e?.message || e)); break; }
+    }
+    const errosIa = erros.filter((x) => x.startsWith('IA'));
+    if (registro && errosIa.length) registro.ia = errosIa.join('; ');
+    if (linhas.some(Boolean)) return linhas;
+    if (!erros.length) erros.push('IA incompleta');
   }
   throw Error(erros.join('; '));
 }
@@ -336,7 +361,7 @@ export async function traduzirItensV1448(fetcher, itens, anteriores = [], lista 
     if (r.status !== 'fulfilled') { erro = String(r.reason?.message || r.reason).slice(0, 160); return; }
     lotes[i].forEach((x, j) => { const pt = r.value[j]; if (pt && pt !== x.t) { x.tOrig = x.t; x.t = pt; feitas++; } });
   });
-  if (diag) Object.assign(diag, { pendentes: pendentes.length, lotes: lotes.length, feitas, erro, ...(registro.google ? { google: registro.google.slice(0, 120) } : {}), ...(pularGoogle && ai ? { googlePulado: 1 } : {}) });
+  if (diag) Object.assign(diag, { pendentes: pendentes.length, lotes: lotes.length, feitas, erro, ...(registro.google ? { google: registro.google.slice(0, 120) } : {}), ...(registro.ia ? { ia: registro.ia.slice(0, 160) } : {}), ...(pularGoogle && ai ? { googlePulado: 1 } : {}) });
   return feitas;
 }
 
