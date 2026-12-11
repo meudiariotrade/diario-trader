@@ -182,7 +182,25 @@
   if(!res.ok||!out.ok||!out.text)throw Error(out.error||'IA indisponível na Cloudflare');
   let dados;try{dados=JSON.parse(out.text)}catch{throw Error('IA não devolveu uma resposta de estudos válida')}
   if(!dados?.resultado||typeof dados.resultado!=='object')throw Error('Resposta sem conteúdo de estudos');
-  return {...dados,fontes:[...new Set(trechos.map(x=>x.titulo_obra))]};
+  const retiradas=conferirCitacoes(dados.resultado,trechos);
+  return {...dados,fontes:[...new Set(trechos.map(x=>x.titulo_obra))],...(retiradas?{citacoes_retiradas:retiradas}:{})};
+ }
+ /* v1491: citação só fica se o trecho estiver, palavra por palavra, num dos excertos enviados à IA.
+  * O que não confere é retirado (omitir em vez de inventar). Devolve quantas foram retiradas. */
+ function conferirCitacoes(r,trechos){
+  const lim=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[“”"'‘’«»]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const base=(trechos||[]).map(x=>({obra:x.titulo_obra,t:lim(x.conteudo_chunk)}));
+  const confere=(trecho)=>{
+   const partes=String(trecho||'').split(/\.{3}|…|\[\.\.\.\]/).map(lim).filter(p=>p.length>=12);
+   if(!partes.length)return null;
+   return base.find(b=>partes.every(p=>b.t.includes(p)))||null;
+  };
+  let fora=0;
+  const ajusta=(c)=>{const b=confere(c?.trecho);if(!b){fora++;return null}return {...c,obra:b.obra,conferida:true}};
+  if(Array.isArray(r.citacoes))r.citacoes=r.citacoes.map(ajusta).filter(Boolean);
+  if(typeof r.trecho==='string'&&r.trecho){const c=ajusta({trecho:r.trecho,obra:r.obra});if(c){r.obra=c.obra;r.trecho_conferido=true}else{r.trecho=null;r.trecho_conferido=false}}
+  if(Array.isArray(r.questoes))for(const q of r.questoes)if(q&&typeof q.trecho==='string'&&q.trecho){const c=ajusta({trecho:q.trecho,obra:q.fonte});if(c){q.fonte=c.obra;q.trecho_conferido=true}else{q.trecho=null;q.trecho_conferido=false}}
+  return fora;
  }
  function chunks(text){
   const paragraphs=String(text||'').replace(/\r/g,'').replace(/[^\S\n]+/g,' ').split(/\n\s*\n|(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚ])/).map(x=>x.trim()).filter(Boolean);
@@ -395,5 +413,5 @@
   status('Extraindo '+f.name+'…',5);ultPaginas=null;const s=ext==='pdf'?await extractPDF(f):await f.text();
   return ingest({titulo:f.name.replace(/\.[^.]+$/,'').slice(0,200),autor,tipo:'Livro_PDF',categoria,texto:s,paginas:ext==='pdf'?ultPaginas:null},null,true);
  }
- w.DiarioCerebroIA={view,enter:sync,licoes,porFonte,textoLicao,api,importar,contextoConselho,blocoConselho,leave(){controller?.abort();controller=null;observer?.disconnect();observer=null;w.DiarioCerebroEstudos?.leave?.()},chunks,manual};
+ w.DiarioCerebroIA={view,enter:sync,licoes,porFonte,textoLicao,api,importar,contextoConselho,blocoConselho,conferirCitacoes,leave(){controller?.abort();controller=null;observer?.disconnect();observer=null;w.DiarioCerebroEstudos?.leave?.()},chunks,manual};
 })(window,document);

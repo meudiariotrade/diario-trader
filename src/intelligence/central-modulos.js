@@ -152,6 +152,11 @@
     if (p.estadoTese) L.push(`Estado da tese: ${ESTADOS[p.estadoTese.estado]}. ${p.estadoTese.motivos.slice(0, 2).join(' ')}`);
     if (p.sazonalidade && p.sazonalidade.texto) L.push(p.sazonalidade.texto);
     if (p.precedente) L.push(`Precedente histórico (evidência histórica, não previsão; registro v${p.precedente.versao || 1} de ${String(p.precedente.em || '').slice(0, 10)}): ${p.precedente.resumo}${p.precedente.comparabilidade ? ' Comparabilidade com hoje: ' + p.precedente.comparabilidade + '.' : ''}`);
+    // v1491: estudos do Terminal já calculados no aparelho (formato único, com amostra e data). Sazonalidade já entra acima.
+    try {
+      const ES = w.DiarioEstudos;
+      for (const r of (ES?.consultar?.({ ativo: norm(tk), minConfianca: 'baixa' }) || []).filter((x) => !/^sazonalidade/.test(x.estudo)).slice(0, 4)) { const t = ES.texto(r); if (t) L.push('Estudo (evidência histórica): ' + t); }
+    } catch {}
     return L.join('\n');
   }
   /* Confronto das opiniões: mostra consenso só quando todos com dados concordam; senão, os dois lados com as evidências. */
@@ -330,6 +335,7 @@
     let n = 0;
     for (const m of L.mudancas) {
       const af = afetadosMacro(m, o);
+      try { w.DiarioRelacoes?.deMacro?.(m, af, { fonte: L.fonte }); } catch {}
       KB().registrar({ empresa: 'IDX:MACRO', tipo: 'macro', modulo: 'macro', chave: 'macro:' + m.k + ':' + (m.data || ''), titulo: `${m.nome}: ${m.anterior} → ${m.valor}`, resumo: af.map((x) => x.texto).slice(0, 3).join(' '), valor: { ...m, afetados: af }, natureza: 'dado_real', validacao: 'verificado', fonte: L.fonte, publicadoEm: m.data || null }, { agora: o.agora });
       const ativos = af.filter((x) => x.tk).map((x) => ({ tk: x.tk, carteira: true, ligacao: x.natureza === 'hipotese' ? 'hipotese' : 'tema' }));
       const r = await EV().publicar({ tipoCentral: 'macro', origem: 'macro', conf: 'oficial', impacto: 2, titulo: `${m.nome} mudou de ${m.anterior} para ${m.valor}`, quando: m.data || o.agora || Date.now(), fonte: L.fonte, ativos, valor: m, chaveCentral: 'macro:' + m.k + ':' + (m.data || '') }, { agora: o.agora, processar: false });

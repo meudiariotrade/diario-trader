@@ -103549,7 +103549,7 @@ Validação do app: atenção a ` +
           return xe >= 0 ? oe.d[xe + re] : null;
         },
         be = ie.map(me).filter(Boolean);
-      return R.map((X) => {
+      const out = R.map((X) => {
         const xe = se(X);
         if (!xe) return null;
         const $e = be.map((w) => xe.get(w)).filter((w) => w != null),
@@ -103557,6 +103557,14 @@ Validação do app: atenção a ` +
           Fe = (w) => Pe(w.map(Math.abs)).media;
         return { k: X, ...Pe($e), absEv: Fe($e), absTodos: Fe(fe), dias: be };
       }).filter(Boolean);
+      // v1491: estudo de evento (Copom, Fed, Payroll) na camada única de estudos, com amostra e data.
+      try {
+        const E = window.DiarioEstudos,
+          est = { copom: "copom", fomc: "fed", fed: "fed", payroll: "payroll" }[Q] || "evento",
+          of = datasEv(Q).oficial;
+        E && E.publicar(out.map((r) => E.resultado({ estudo: est, ativo: r.k, janela: re === 0 ? "no dia" : re + (re === 1 ? " pregão depois" : " pregões depois"), unidade: J(r.k) ? "pb" : "pct", amostra: r.n | 0, media: r.media, mediana: r.mediana, desvio: r.sd, frequencia: r.pos, periodo: r.dias && r.dias.length ? String(r.dias[0]).slice(0, 4) + " a " + String(r.dias[r.dias.length - 1]).slice(0, 4) : null, fonte: (of ? "Datas oficiais" : "Datas da reserva do app") + " · preços do Terminal" })).filter(Boolean));
+      } catch {}
+      return out;
     }
     function ot() {
       /* v1473: decisões oficiais do Copom (Cloudflare), não mais a série da Selic pelo Supabase. */
@@ -103564,7 +103572,9 @@ Validação do app: atenção a ` +
         BH = window.DiarioBibliotecaHist,
         Q = A();
       if (!ev || !ev.selic || !BH) return [];
-      return BH.ciclosSelic(ev.selic.decisoes, Q && Q.series, new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10));
+      const ciclos = BH.ciclosSelic(ev.selic.decisoes, Q && Q.series, new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10));
+      try { const E = window.DiarioEstudos; E && E.publicar(E.deCiclosSelic(ciclos, { fonte: "Decisões do Copom (Banco Central) · Ibovespa Yahoo Finance" })); } catch {}
+      return ciclos;
     }
     function Ke(Q, re, desde) {
       const ie = ve(Q, re, desde);

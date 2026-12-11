@@ -95,9 +95,13 @@ export function normalizarCentralV1446(ce){
  /* v1473: sazonalidade do Terminal (evidência histórica, não previsão), só como texto curto do mesmo motor. */
  const sz=obj(ce.sazonalidade)?ce.sazonalidade:null;
  const sazonalidade=sz&&txt(sz.texto,400)?{texto:txt(sz.texto,400),natureza:'evidencia_historica'}:null;
+ /* v1491: precedente histórico (memória 1/5/30 pregões) chega aos 7 especialistas, como evidência e não previsão. */
+ const pr=obj(ce.precedente)?ce.precedente:null;
+ const precedente=pr&&txt(pr.titulo,200)?{titulo:txt(pr.titulo,200),resumo:txt(pr.resumo,500),em:txt(pr.em,25),natureza:'evidencia_historica'}:null;
  const out={precoJusto,indicadores:Object.keys(indicadores).length?indicadores:null,eventos,aurea,estadoTese,fonte:txt(ce.fonte,160)};
  if(sazonalidade)out.sazonalidade=sazonalidade;
- return out.precoJusto||out.indicadores||out.eventos.length||out.aurea.length||out.estadoTese||out.sazonalidade?out:null;
+ if(precedente)out.precedente=precedente;
+ return out.precoJusto||out.indicadores||out.eventos.length||out.aurea.length||out.estadoTese||out.sazonalidade||out.precedente?out:null;
 }
 
 /* Números com lastro: os enviados, as frações em % e as variações entre a revisão e o balanço atual. */
@@ -223,7 +227,7 @@ const SYS='Você é Áurea, estrategista-chefe do Conselho do Diário de Trader,
  +'4) Não faça votação nem force consenso. Divergência só entre dois pareceres com dados e posições realmente diferentes, citando a evidência de cada lado. '
  +'5) Munger contesta a tese ativamente. 6) NUNCA recomende comprar, vender, zerar, aumentar ou reduzir posição, nem tamanho de mão: o objetivo é ajudar o usuário a reavaliar a própria tese. Não use notação R. '
  +'7) Termine com perguntas que o usuário deve responder para revisar a tese e condições observáveis para acompanhar. '
- +'8) Todos os especialistas recebem o mesmo pacote de dados (inclusive "central", quando houver). Eventos e notícias com validacao diferente de "verificado" ou "corroborado" são alegações, não fatos. central.sazonalidade é frequência histórica de um mês, não probabilidade nem motivo para mudar a tese. '
+ +'8) Todos os especialistas recebem o mesmo pacote de dados (inclusive "central", quando houver). Eventos e notícias com validacao diferente de "verificado" ou "corroborado" são alegações, não fatos. central.sazonalidade é frequência histórica de um mês, não probabilidade nem motivo para mudar a tese. central.precedente é o que aconteceu em casos parecidos no passado (evidência histórica, não previsão). '
  +'9) Em cada parecer com dados, diga também o que pesa a favor e contra, os riscos, o impacto na tese, a leitura de curto, médio e longo prazo, a sua confiança e o que faria você mudar de opinião.'+REGRA_UNIVERSAL_EVIDENCIAS_V1084;
 const CONTRATO='Contrato de "resultado": {"sintese_aurea":"2 a 4 frases: o que mudou, quais lentes veem a tese mais forte ou mais fraca e o que o usuário precisa decidir",'
  +'"pareceres":[{"id":"graham|helmer|munger|markowitz|livermore|schwartz|dalio","situacao":"confirma|mantem|enfraquece|invalida|sem_dados","leitura":"2 a 4 frases no papel do especialista","evidencias":["fato dos dados"],"lacunas":["dado que faltou"],'
