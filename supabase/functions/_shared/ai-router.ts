@@ -327,6 +327,38 @@ export async function gerarTexto(system: string, prompt: string, opt: { json?: b
   return falha(erros);
 }
 
+// v1489: IA gratuita como RESERVA também nos pedidos privados (diário, carteira, coach, estatísticas).
+// Ordem: primeiro só provedores com chave; se todos falharem, os gratuitos recebem o pedido ANONIMIZADO
+// (sem textos livres, e-mails, telefones, documentos, links ou números de conta). IA_DESLIGAR continua valendo.
+export const GRATUITOS_V1489 = ['pollinations', 'openrouter', 'openrouter-reserva'];
+const CAMPOS_PESSOAIS_V1489 = /^(?:nota|notas|obs|observa\w*|coment\w*|texto|descri\w*|li[cç](?:ao|oes|ão|ões)|anota\w*|pensamento\w*|emo[cç]\w*|sentimento\w*|nome|apelido|email|e-mail|telefone|celular|cpf|cnpj|conta|corretora|endere[cç]o|cidade|mentor|relato|reflex\w*|erro_?pessoal|diario|di[aá]rio_?texto)$/i;
+export function anonimizarPrivado(texto: string): string {
+  let t = String(texto ?? '');
+  t = t.replace(/"([^"\\]{1,40})"\s*:\s*"((?:[^"\\]|\\.)*)"/g, (m, k, v) => CAMPOS_PESSOAIS_V1489.test(String(k).trim()) && String(v).length ? `"${k}":"[omitido]"` : m);
+  return t
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[e-mail]')
+    .replace(/https?:\/\/\S+/gi, '[link]')
+    .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '[documento]')
+    .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, '[documento]')
+    .replace(/(?:\+?55\s?)?\(?\d{2}\)?\s?9?\d{4}-?\d{4}\b/g, (m) => /[()\s+-]/.test(m) ? '[telefone]' : m)
+    .replace(/\b\d{9,}\b/g, '[número]');
+}
+export async function gerarTextoPrivado(system: string, prompt: string, opt: Parameters<typeof gerarTexto>[2] = {}): Promise<Resposta> {
+  const excluirBase = opt?.excluir || [];
+  try {
+    return await gerarTexto(system, prompt, { ...opt, excluir: [...new Set([...excluirBase, ...GRATUITOS_V1489])] });
+  } catch (e) {
+    const restam = GRATUITOS_V1489.filter((id) => !excluirBase.includes(id));
+    const env = opt?.env ? opt.env : await envComVault(ENV0, opt?.fetcher || fetch);
+    const ativos = provedores(env).map((p) => p.id).concat(env('OPENROUTER_API_KEY') ? ['openrouter-reserva'] : []).filter((id) => restam.includes(id));
+    if (!ativos.length || (opt?.ate && opt.ate - Date.now() < 7000)) throw e;
+    const comChave = provedores(env).map((p) => p.id).filter((id) => !GRATUITOS_V1489.includes(id));
+    const aviso = '\n\nOs campos marcados como [omitido] foram retirados por privacidade; não tente deduzi-los.';
+    const r = await gerarTexto(system + aviso, anonimizarPrivado(prompt), { ...opt, preferir: [], excluir: [...new Set([...excluirBase, ...comChave, 'gemini', 'cloudflare'])] });
+    return { ...r, rotulo: r.rotulo + ' · reserva gratuita (dados anonimizados)', tentativas: [...(r.tentativas || [])] };
+  }
+}
+
 function falha(erros: string[]): never {
   throw Object.assign(new Error('Nenhum provedor de IA respondeu. ' + (erros.join(' | ') || 'nenhum provedor ativo')), { erros });
 }
