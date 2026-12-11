@@ -53,7 +53,13 @@ for (const largura of [390, 1440]) {
 
       await page.evaluate(() => scrollTo(0, 0));
       await page.locator('#app [data-rotina-preparo]:visible').first().click();
-      await page.waitForTimeout(2100);
+      /* espera a tela parar de se redesenhar (no CI carregado pode passar de 2 s) */
+      await page.waitForTimeout(600);
+      await page.evaluate(() => new Promise((ok) => {
+        let t = 0; const quieto = () => { clearTimeout(t); t = setTimeout(fim, 900); };
+        const fim = () => { document.removeEventListener('diario:render', quieto); ok(); };
+        document.addEventListener('diario:render', quieto); quieto(); setTimeout(fim, 5000);
+      }));
       const chk = await page.evaluate(() => { const r = document.querySelector('#app:not(.v503-fantasma) .dt393-checklist').getBoundingClientRect(); return { y: scrollY, topo: r.top, fim: r.bottom, alto: innerHeight, trava: !!document.getElementById('gateov') }; });
       assert.ok(chk.trava || (chk.topo < chk.alto - 80 && chk.fim > 80), `Abrir Checklist não levou ao checklist: ${JSON.stringify(chk)}`);
 
