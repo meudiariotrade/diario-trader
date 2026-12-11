@@ -385,7 +385,7 @@
       `<button type="button" class="btn s" data-ts="revisao" data-id="${E(t.id)}"${revisando === t.id ? ' disabled' : ''}>${revisando === t.id ? 'O Conselho está revisando…' : t.conselho ? 'Nova revisão do Conselho' : 'Revisão do Conselho'}</button>` +
       (w.DiarioConselhoDebate?.dispararDebate ? `<button type="button" class="btn s" data-ts="conselho" data-id="${E(t.id)}">Debater no chat</button>` : '') +
       (excluir === t.id ? `<button type="button" class="btn s ts-perigo" data-ts="excluir-ok" data-id="${E(t.id)}">Confirmar exclusão</button>` : `<button type="button" class="btn s" data-ts="arquivar" data-id="${E(t.id)}">Arquivar</button><button type="button" class="btn s" data-ts="excluir" data-id="${E(t.id)}">Excluir</button>`) +
-      `</div>${revisaoHtml(t)}</article>`;
+      `</div>${w.DiarioRadarEventos?.htmlAtivo?.(t.tk) || ''}${revisaoHtml(t)}</article>`;
   }
   function listaHtml() {
     const L = listar(mapa()), arq = listar(mapa(), { arquivadas: true }).filter((t) => t.status === 'arquivada');
@@ -556,5 +556,6 @@
     d.head?.appendChild(css);
   }
 
-  return Object.freeze({ VERSAO, LIMIARES, CAMPOS, METRICAS, montarTese, listar, extrair, avaliar, paraConselho, paraConselhoTk, montarPedidoConselho, compactarRevisao, contextoCarteira, contextoMacro, revisarNoConselho, conferir, pendentes, resultado, marcarRevisada, abrir, fechar, htmlInicio });
+  const ativas = () => listar(mapa());
+  return Object.freeze({ VERSAO, LIMIARES, CAMPOS, METRICAS, montarTese, listar, ativas, extrair, avaliar, paraConselho, paraConselhoTk, montarPedidoConselho, compactarRevisao, contextoCarteira, contextoMacro, revisarNoConselho, conferir, pendentes, resultado, marcarRevisada, abrir, fechar, htmlInicio });
 });

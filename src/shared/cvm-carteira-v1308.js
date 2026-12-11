@@ -60,6 +60,7 @@ async function buscar(chave) {
   carregando = false;
   ls((s) => s.setItem(LS_DADOS, JSON.stringify(estado)));
   pintar();
+  try { w.document?.dispatchEvent?.(new CustomEvent('diario:cvm', { detail: { em: estado.em } })); } catch (e) { /* v1441: avisa o radar de eventos */ }
 }
 
 /* ---------- tela ---------- */
