@@ -1,6 +1,6 @@
 {
   "name": "diario-trader",
-  "version": "1486.0.0",
+  "version": "1487.0.0",
   "private": true,
   "scripts": {
     "build": "node scripts/export-tecnica.cjs && npm run bundle && node scripts/build.cjs",
@@ -15,7 +15,6 @@
     "fake-indexeddb": "6.0.0",
     "jsdom": "26.1.0",
     "playwright": "1.56.1",
-    "prettier": "3.6.2",
     "terser": "5.44.0"
   }
 }
