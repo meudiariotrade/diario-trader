@@ -48136,7 +48136,9 @@ async function szCarrega(e) {
     (!e &&
       SZ.v &&
       Date.now() - Date.parse(SZ.v.gerado || 0) < 12 * 36e5 &&
-      SZ.v.hoje === loc().slice(0, 10)) ||
+      SZ.v.hoje === loc().slice(0, 10) &&
+      /* v1457: sem o Copom (o Banco Central recusava a borda), pede de novo a cada 10 min em vez de esperar o dia seguinte. */
+      (SZ.v.copom || Date.now() - (SZ.ts || 0) < 6e5)) ||
     (!e && SZ.err && Date.now() - SZ.ts < 12e4)
   )
     return;
@@ -104249,7 +104251,7 @@ Validação do app: atenção a ` +
       const Q = sntPaint;
       sntPaint = function () {
         if (tab === "mercado" && MKT.tab === "lab") {
-          render();
+          labRepinta(); /* v1457: só redesenha o Pulso se algo mudou */
           return;
         }
         return Q.apply(this, arguments);
@@ -104344,6 +104346,8 @@ Validação do app: atenção a ` +
       K.rt = setTimeout(() => {
         try {
           if (tab !== "mercado" || MKT.tab !== "lab") return;
+          /* v1457: dado que chegou igual não redesenha a tela inteira (era o pisca-pisca dos cards do Pulso). */
+          if (K.h && pe() === K.h) return;
           const sy = window.scrollY;
           render();
           if (sy > 0) requestAnimationFrame(() => window.scrollTo(0, sy));
@@ -104511,7 +104515,7 @@ Validação do app: atenção a ` +
               ie && ie.scrollIntoView({ block: "start" });
             }, 120));
         }
-        return pe();
+        return (K.h = pe());
       };
     }
     (document.addEventListener(
@@ -104530,7 +104534,21 @@ Validação do app: atenção a ` +
             oe = [...new Set(R.concat(z))].slice(0, 3);
           ie = "PESQ " + (oe.length >= 2 ? oe.join(" ") : "PETR4 PRIO3 VALE3");
         }
-        setTimeout(() => v(ie), 80);
+        /* v1457: no celular o Terminal abre no gráfico e o painel pedido ficava escondido atrás dele.
+           Lá o comando vai direto para o painel de leitura do Terminal (Relações, Biblioteca, Cenários, Pesquisa). */
+        const abre = (n) => {
+          if (
+            document.body.classList.contains("tpro-mobile") &&
+            window.TerminalCommandPolicy?.open?.(ie)
+          )
+            return;
+          if (n && !document.body.classList.contains("tpro-mobile") && !window.DIARIO_DEMO && matchMedia("(max-width: 860px)").matches) {
+            setTimeout(() => abre(0), 220);
+            return;
+          }
+          v(ie);
+        };
+        setTimeout(() => abre(1), 80);
       },
       !0,
     ),

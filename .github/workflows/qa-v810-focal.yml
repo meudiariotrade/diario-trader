@@ -33,7 +33,7 @@ jobs:
       - name: Build local da candidata
         run: npm run build
       - name: Testes focais de layout e navegação
-        run: node --test --test-concurrency=1 tests/navegacao-simples.test.cjs tests/inicio-meudia-visual-v810.test.cjs tests/v1453-laboratorio-tela.test.cjs
+        run: node --test --test-concurrency=1 tests/navegacao-simples.test.cjs tests/inicio-meudia-visual-v810.test.cjs tests/v1453-laboratorio-tela.test.cjs tests/v1457-pulso-liquidez.test.cjs
       - name: Evidências de layout
         if: always()
         uses: actions/upload-artifact@v4
@@ -42,4 +42,5 @@ jobs:
           path: |
             test-results/v810-*.png
             test-results/v1453-*.png
+            test-results/v1457-*.png
           if-no-files-found: ignore
