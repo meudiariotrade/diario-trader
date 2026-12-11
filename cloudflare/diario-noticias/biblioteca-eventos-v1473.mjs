@@ -35,24 +35,36 @@ const FOMC_2023_2025 = Object.freeze([
 /* Payroll: datas em que o BLS divulgou o Employment Situation. A regra "primeira sexta do mês" vale na maioria
  * dos meses; as exceções abaixo foram conferidas no arquivo oficial do BLS (bls.gov/bls/news-release/empsit.htm).
  * troca: data da regra → data real; sem: data da regra em que não houve divulgação. */
-export const PAYROLL_EXCECOES = Object.freeze({ troca: {}, sem: [] });
+/* Payroll: a divulgação é a 3ª sexta depois da semana de referência (a que contém o dia 12 do mês anterior).
+   Conferido contra o arquivo do BLS (empsit.htm) de 2016 a dez/2026: a regra acerta todos os meses
+   fora dos ajustes abaixo. Janeiro que cairia de 1 a 3 vai para a sexta seguinte; 3 ou 4 de julho
+   (feriado) vai para a quinta anterior. As trocas e o mês sem divulgação são da paralisação do
+   governo dos EUA em out/2025–fev/2026. */
+export const PAYROLL_EXCECOES = Object.freeze({
+  troca: Object.freeze({ '2025-11-07': '2025-11-20', '2025-12-05': '2025-12-16', '2026-02-06': '2026-02-11' }),
+  sem: Object.freeze(['2025-10-03']),
+});
 
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
-function primeiraSexta(ano, mes) {
-  const z = new Date(Date.UTC(ano, mes, 1));
-  while (z.getUTCDay() !== 5) z.setUTCDate(z.getUTCDate() + 1);
-  return iso(z);
+/** Data da regra para o mês de divulgação (mes 0–11). */
+export function payrollRegra(ano, mes) {
+  const ref = new Date(Date.UTC(ano, mes - 1, 12));
+  const d = new Date(ref);
+  d.setUTCDate(ref.getUTCDate() + (6 - ref.getUTCDay()) + 20);
+  const m = d.getUTCMonth(), dia = d.getUTCDate();
+  if (m === 0 && dia <= 3) d.setUTCDate(dia + 7);
+  else if (m === 6 && (dia === 3 || dia === 4)) d.setUTCDate(dia - 1);
+  return iso(d);
 }
 
-/** Datas de divulgação do payroll de 2016 até o fim do ano seguinte, com as exceções oficiais aplicadas. */
+/** Datas de divulgação do payroll de 2016 até o fim do ano pedido, com as exceções oficiais aplicadas. */
 export function datasPayrollOficiais(ateAno = new Date().getUTCFullYear() + 1) {
   const sem = new Set(PAYROLL_EXCECOES.sem), out = [];
   for (let a = 2016; a <= ateAno; a++) for (let m = 0; m < 12; m++) {
-    const d = primeiraSexta(a, m);
+    const d = payrollRegra(a, m);
     if (sem.has(d)) continue;
     out.push(PAYROLL_EXCECOES.troca[d] || d);
   }
-  for (const d of Object.values(PAYROLL_EXCECOES.troca)) if (!out.includes(d)) out.push(d);
   return [...new Set(out)].sort();
 }
 

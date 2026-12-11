@@ -179,7 +179,26 @@
     reduzir: (j) => ({ ...volHora(j.candles, tk), simbolo: j.simbolo || tk, fonte: j.fonte || 'Yahoo Finance', consultadoEm: j.consultadoEm || null }),
   });
   /** Leitura síncrona do que já está guardado (para a tela pintar sem esperar). */
+  /* Reserva do payroll quando a rota oficial falha: mesma regra do Worker (3ª sexta depois da semana
+     que contém o dia 12 do mês anterior), que reproduz as divulgações do BLS de 2016 a dez/2026. */
+  const PAYROLL_TROCA = { '2025-11-07': '2025-11-20', '2025-12-05': '2025-12-16', '2026-02-06': '2026-02-11' };
+  const PAYROLL_SEM = ['2025-10-03'];
+  function payrollDatas(ateISO) {
+    const out = [], fim = ateISO || new Date().toISOString().slice(0, 10), ateAno = +fim.slice(0, 4);
+    for (let a = 2016; a <= ateAno; a++) for (let m = 0; m < 12; m++) {
+      const ref = new Date(Date.UTC(a, m - 1, 12)), d = new Date(ref);
+      d.setUTCDate(ref.getUTCDate() + (6 - ref.getUTCDay()) + 20);
+      const mm = d.getUTCMonth(), dia = d.getUTCDate();
+      if (mm === 0 && dia <= 3) d.setUTCDate(dia + 7);
+      else if (mm === 6 && (dia === 3 || dia === 4)) d.setUTCDate(dia - 1);
+      let k = d.toISOString().slice(0, 10);
+      if (PAYROLL_SEM.includes(k)) continue;
+      k = PAYROLL_TROCA[k] || k;
+      if (k < fim) out.push(k);
+    }
+    return out;
+  }
   const atual = (chave) => guardado(chave);
 
-  return Object.freeze({ VERSAO, HORARIO, alinhar, correlacao, matriz, volHora, ciclosSelic, eventos, horas, atual, _limpar: () => memo.clear() });
+  return Object.freeze({ VERSAO, HORARIO, alinhar, correlacao, matriz, volHora, ciclosSelic, payrollDatas, eventos, horas, atual, _limpar: () => memo.clear() });
 });

@@ -103412,6 +103412,8 @@ Validação do app: atenção a ` +
       ],
     };
     function Je() {
+      const BH = window.DiarioBibliotecaHist;
+      if (BH && BH.payrollDatas) return BH.payrollDatas();
       const Q = [],
         re = new Date();
       for (let ie = 2017; ie <= re.getFullYear(); ie++)
@@ -103435,7 +103437,7 @@ Validação do app: atenção a ` +
       ],
       payroll: [
         "Payroll (emprego nos EUA)",
-        "primeira sexta do mês, antes da abertura (regra; em alguns meses a data muda)",
+        "8h30 de Nova York (9h30 ou 10h30 de Brasília, conforme o horário de verão dos EUA), em geral na primeira sexta do mês",
         0,
       ],
     };
