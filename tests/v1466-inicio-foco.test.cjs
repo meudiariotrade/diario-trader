@@ -9,6 +9,7 @@ const pular = !temNavegador && 'sem navegador';
 async function abre(browser, base, { largura = 390, altura = 844 } = {}) {
   const page = await browser.newPage({ viewport: { width: largura, height: altura }, timezoneId: 'America/Sao_Paulo', serviceWorkers: 'block' });
   await page.route('https://**', (r) => r.abort());
+  page.on('pageerror', (e) => console.log('v1466 pageerror', String(e).slice(0, 300)));
   await page.clock.setFixedTime(new Date('2026-12-11T05:31:00Z')); // 02:31 em Brasília: fora da janela da trava
   await page.goto(base + '/?demo=1', { waitUntil: 'load' });
   await page.locator('#splash').waitFor({ state: 'hidden' });
@@ -51,6 +52,12 @@ for (const largura of [390, 1440]) {
         await page.waitForTimeout(250);
       }
       const logo = await focoTela(page);
+      if (process.env.SONDA) console.log('v1466 sonda', JSON.stringify(await page.evaluate(async () => {
+        const src = [...document.scripts].map((x) => x.src).filter((x) => /camadas|app-layers/.test(x));
+        const txt = await Promise.all(src.map((u) => fetch(u).then((r) => r.text()).then((t) => t.includes('salvaFoco1466')).catch((e) => String(e))));
+        return { D: typeof D == 'string' ? D : null, loc: typeof loc == 'function' ? loc() : null, dia: document.querySelector('#app:not(.v503-fantasma) #v789-plano')?.dataset.v789Day, MDM: typeof MDM != 'undefined' ? MDM : null, save: typeof save, src, txt,
+          mods: Object.entries(S.days).filter(([, d]) => d.pl2?.mods || d.us?.pl2?.mods).map(([k, d]) => [k, d.pl2?.mods, d.us?.pl2?.mods]), erros: window.__erros1466 };
+      })));
       const diag = await page.evaluate(() => { const b = document.querySelector('#app:not(.v503-fantasma) #v789-plano [data-v789-mode="dt"]'); const r = b.getBoundingClientRect(); const em = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { topo: em?.outerHTML.slice(0, 160), on: b.className, aberto: b.closest('#v789-plano').open }; });
       console.log('v1466 diag', largura, JSON.stringify({ logo, diag }));
       assert.deepEqual(logo, ['dt', 'op'], `escolha não ficou marcada: ${JSON.stringify(diag)}`);

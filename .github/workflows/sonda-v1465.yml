@@ -1,0 +1,13 @@
+name: sonda v1465
+on: push
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: SONDA=1 node --test tests/v1466-inicio-foco.test.cjs
