@@ -3343,11 +3343,18 @@ html:root body #app #v508-ontem>*,html:root body #app #rotina-estado.card>*{marg
 html:root body #app :is(#v508-ontem,#rotina-estado) :is(button,.btn){min-height:40px!important;padding:0 12px!important;font-size:13px!important}
 html:root body #app .v810-day .v508-falta{border:0!important;border-top:1px solid var(--dt-line)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:12px 0 0!important;margin:8px 0 0!important}
 html:root body #app .v810-day .v508-falta.ruim h3{color:var(--dt-loss)}
-html:root body #app .v825-niv{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
-html:root body #app .v825-niv th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dt-mut);text-align:right;font-weight:600;padding:0 8px 6px;border-bottom:1px solid var(--dt-line)}
-html:root body #app .v825-niv th:first-child,html:root body #app .v825-niv td:first-child{text-align:left;padding-left:0}
-html:root body #app .v825-niv td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--dt-line);white-space:nowrap}
-html:root body #app .v825-niv td button{min-height:40px;padding:0 8px;border:0;background:transparent;color:var(--dt-gold);font:inherit;font-weight:700;cursor:pointer}
+/* v1458: seletor de fase (Pré/Durante/Pós) de cada regra sem cortar o texto: altura e respiro próprios. */
+html:root body #app select.v1458-fase,html:root body.dt393-active #app .dt393-checkitem select.v1458-fase{flex:none;width:auto!important;min-width:0!important;max-width:124px!important;height:40px!important;min-height:40px!important;margin:0!important;padding:0 10px!important;line-height:1.2!important;font-size:14px}
+@media (max-width:900px){html:root body #app select.v1458-fase,html:root body.dt393-active #app .dt393-checkitem select.v1458-fase{font-size:16px!important}}
+/* v1458: Níveis do plano em linhas com rótulo (Entrada, Stop, Alvo 1…), sem tabela nem rolagem lateral. */
+html:root body #app .v825-niv{display:grid;gap:8px;min-width:0;font-variant-numeric:tabular-nums}
+html:root body #app .v825-niv-row{display:grid;gap:4px;min-width:0;padding:8px 0;border-bottom:1px solid var(--dt-line)}
+html:root body #app .v825-niv-row:last-child{border-bottom:0}
+html:root body #app .v825-niv-row>button{justify-self:start;min-height:40px;padding:0;border:0;background:transparent;color:var(--dt-gold);font:inherit;font-size:15px;font-weight:700;cursor:pointer;white-space:nowrap}
+html:root body #app .v825-niv-row dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px 12px;margin:0;min-width:0}
+html:root body #app .v825-niv-v{min-width:0}
+html:root body #app .v825-niv-v dt{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--dt-mut);font-weight:600;margin:0}
+html:root body #app .v825-niv-v dd{margin:2px 0 0;font-size:14px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* v827 — EUA e ADRs agora (Início) */
 html:root body #app .v827-adr{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:0 16px;font-variant-numeric:tabular-nums}
 html:root body #app .v827-adr li{display:flex;align-items:baseline;gap:8px;min-height:32px;border-top:1px solid var(--dt-line);font-size:13px;white-space:nowrap}
