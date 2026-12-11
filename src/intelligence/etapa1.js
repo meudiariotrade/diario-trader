@@ -1440,7 +1440,8 @@
         method:'POST',mode:'cors',credentials:'omit',cache:'no-store',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
-          forcar:true,
+          // v1493: id fixo por dia, programa e texto; o mesmo áudio não sai duas vezes no canal.
+          id:w.DiarioContextoEditorial?w.DiarioContextoEditorial.idAudioTelegram(hojeIso,progKey,state.radioRoteiro||''):undefined,
           filename:'radio-do-pregao-'+progKey+'-'+hojeIso+'.wav',
           title:progNome+' · '+horaSP,
           performer:'Rádio do Pregão 2.0 · Diário de Trader',
@@ -1558,7 +1559,7 @@
     t=t.replace(/\b(\d{1,2}):(\d{2})\b/g,(_,h,m)=>numExt(Number(h))+' horas e '+numExt(Number(m))+' minutos');
     return t.replace(/[|·•🎯🔔🧭🔗✦🎙️⏹📻🔴🗣️⏸▶🔁🕒⏳]/g,', ').replace(/\*+/g,'').replace(/\(\s*,/g,'(').replace(/,\s*,+/g,',').replace(/\s{2,}/g,' ').replace(/\s+([.,;!?])/g,'$1').trim();
   }
-  function montarRoteiroLocalRadio(ed,p,m,c,futUS,agObj,topNews,alsTxt,gatTxt,pil,horaSP,formato,progKey,swLista,bomDiaEd){
+  function montarRoteiroLocalRadio(ed,p,m,c,futUS,agObj,topNews,alsTxt,gatTxt,pil,horaSP,formato,progKey,swLista,bomDiaEd,ctxEd){
     const swArr=Array.isArray(swLista)?swLista:[];
     const agProx=Array.isArray(agObj)?agObj:(agObj?.proximos||[]);
     const agDiv=Array.isArray(agObj)?[]:(agObj?.divulgados||[]);
@@ -1647,6 +1648,12 @@
     };
 
     const partes=['No ar, '+progNome+' na Rádio do Pregão, agora são '+horaSP+' em Brasília.'];
+    // v1493: continuidade entre edições do mesmo dia (retoma sem repetir).
+    const CEd=ctxEd&&typeof w!=='undefined'?w.DiarioContextoEditorial:null;
+    if(CEd&&ctxEd&&progKey!=='abertura'){
+      const ant=(ctxEd.memoria||[]).slice(-1)[0];
+      if(ant&&ant.manchete)partes.push('Na edição das '+ant.hora+', a Rádio destacou: '+String(ant.manchete).replace(/[.]$/,'')+'. Veja o que mudou desde então.');
+    }
 
     if(progKey==='plantao'){
       if(swArr.length){
@@ -1718,6 +1725,13 @@
       }
     }
 
+    // v1493: pontos do Ibov, sentimento e estudos, só com o que o app já mediu.
+    if(CEd&&ctxEd){
+      for(const l of CEd.linhasContribuicao(ctxEd.contribuicao))partes.push(l);
+      const ibvVar=(p.br||[]).find(x=>x&&x.n==='IBOV'&&x.atual!==false)?.d1;
+      for(const l of CEd.linhasSentimento(ctxEd.sentimento,Number(ibvVar)))partes.push(l);
+      for(const e of (ctxEd.estudos||[]))partes.push('Como contexto, e não previsão: '+e.frase);
+    }
     const nPrio=priorizarNoticias(topNews);
     if(nPrio.length)partes.push('No noticiário prioritário do dia, o foco recai sobre '+nPrio.join('. Também entra no radar: ')+'.');
     if(p.divergencia)partes.push('Um ponto de atenção técnica é que '+p.divergencia+'.');
@@ -1728,6 +1742,7 @@
     if(agDiv.length&&!swArr.length)partes.push('Mais cedo na agenda econômica, '+narrarAgendaGrupo(agDiv)+'.');
     if(agProx.length)partes.push('Olhando para a agenda econômica à frente, '+narrarAgendaGrupo(agProx)+'.');
 
+    if(CEd&&ctxEd&&progKey==='fechamento')for(const l of CEd.linhasRetrospectiva(ctxEd.hipoteses))partes.push(l);
     // 6. O que observar + fechamento
     if(formato==='programa'&&pil?.[1])partes.push('Antes de encerrar, a reflexão do dia sobre '+pil[0]+': '+pil[1]);
     const riscoEd=bomDiaEd&&typeof bomDiaEd==='object'&&bomDiaEd.riscoPrincipal?(' '+String(bomDiaEd.riscoPrincipal).replace(/<[^>]+>/g,'').trim()):'';
@@ -1853,6 +1868,27 @@
     const precosRadio={};
     try{for(const x of [...(p.br||[]),...(p.us||[]),...(p.futuros||[]),...(p.cripto||[])]){if(x&&x.n&&Number(x.px)>0&&x.usavel!==false&&x.sessao!=='UNAVAILABLE'){const t=Date.parse(x.priceAt||'');precosRadio[x.n]={px:Number(x.px),at:Number.isFinite(t)?t:Date.now(),fonte:x.fonte||'Pulso do app'};}}}catch(_){}
     try{w.DiarioRadioHipoteses?.conferir(precosRadio);}catch(_){}
+    // v1493: contexto editorial (edições anteriores do dia, pontos do Ibov, estudos e sentimento), só com dado existente.
+    let ctxEd={};
+    try{
+      const CE=w.DiarioContextoEditorial;
+      if(CE){
+        const agoraMs=Date.now(),hojeSP=new Date(agoraMs).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+        const memoria=CE.memoriaEdicoes(radioHistoricoLer(),agoraMs,progKey);
+        const hipoteses=CE.hipotesesDoDia(agoraMs);
+        let contribuicao=null;
+        if(progKey!=='abertura'&&w.DiarioIndicesB3?.contribuicaoIbov){
+          try{
+            const r=await w.DiarioIndicesB3.contribuicaoIbov(AbortSignal.any([ctrl.signal,AbortSignal.timeout(6000)]));
+            if(r&&r.at&&new Date(r.at).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})===hojeSP)contribuicao=CE.contribuicao(r.calc,r);
+          }catch(_){}
+        }
+        const sentimento=await CE.sentimento(agoraMs).catch(()=>null);
+        const estudos=CE.estudosDoDia(state.agenda?.eventos||[],progKey,agoraMs);
+        ctxEd={memoria,hipoteses,contribuicao,estudos,sentimento};
+      }
+    }catch(_){}
+    if(myTok!==state.radioToken)return;
     let hipotesesIA=[];
     const swSel=obterAnalisesSchwartzRadio(progKey);
     const agSel=selecionarAgendaRadio(ed,c);
@@ -1899,7 +1935,8 @@
           analisesSchwartz:swSel.lista,
           agenda:agSel.proximos,agendaProximos:agSel.proximos,agendaDivulgados:agSel.divulgados,
           noticias:topNewsArr,gatilhos:gatArr.slice(0,3),alertas:alsArr,
-          pilula:pil?.[0]?pil[0]+': '+pil[1]:''
+          pilula:pil?.[0]?pil[0]+': '+pil[1]:'',
+          ...(w.DiarioContextoEditorial?.paraRadio(ctxEd)||{})
         };
         const r=await w.fetch('https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/aurea-radio',{
           method:'POST',mode:'cors',credentials:'omit',cache:'no-store',
@@ -1920,7 +1957,7 @@
       }catch(_){}
     }
     if(myTok!==state.radioToken)return;
-    if(!roteiro)roteiro=montarRoteiroLocalRadio(ed,p,m,c,futUS,agSel,topNews,alsTxt,gatTxt,pil,horaSP,formato,progKey,swSel.lista);
+    if(!roteiro)roteiro=montarRoteiroLocalRadio(ed,p,m,c,futUS,agSel,topNews,alsTxt,gatTxt,pil,horaSP,formato,progKey,swSel.lista,undefined,ctxEd);
     const voz=radioVozAtual();
     state.radioRoteiro=roteiro;
     state.radioManchete=manchete;

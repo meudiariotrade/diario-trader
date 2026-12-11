@@ -161,6 +161,18 @@ async function nivelIbov(sinal) {
   return { nivel: x.nivel, anterior: x.anterior, var: x.var, cobertura: x.cobertura, n: x.n, sem: x.sem, at: st.at, rotulo: st.rot, data: c.j.indices.IBOV.data };
 }
 
+/** v1493: contribuição do Ibovespa para os produtos (Rádio). Reaproveita as cotações do card se tiverem < 1 min. */
+async function contribuicaoIbov(sinal) {
+  const c = await garantirCarteira(sinal);
+  let mapa = cot && Date.now() - cot.ts < TTL_COT ? cot.mapa : null;
+  if (!mapa) mapa = await buscarCotas({ IBOV: c.j.indices.IBOV }, sinal);
+  mapa = mapaAtual(mapa).mapa; // Profit primeiro
+  const x = calcIndice(c.j.indices.IBOV, mapa);
+  if (!x) return null;
+  const st = estadoCotas(mapa);
+  return { calc: x, at: st.at, rotulo: st.rot, data: c.j.indices.IBOV.data };
+}
+
 async function carregar(forcar) {
   if (carregando) return;
   if (!forcar && cot && Date.now() - cot.ts < TTL_COT && cart) return;
@@ -300,5 +312,5 @@ d.addEventListener('click', (e) => {
 });
 if (w.TraderUI?.onRender) w.TraderUI.onRender('indices-b3-v1301', montar);
 d.addEventListener('diario:render', montar);
-w.DiarioIndicesB3 = Object.freeze({ ...API, montar, carregar, html, vivo, nivelIbov, selecionado: () => sel });
+w.DiarioIndicesB3 = Object.freeze({ ...API, montar, carregar, html, vivo, nivelIbov, contribuicaoIbov, selecionado: () => sel });
 })(typeof window !== 'undefined' ? window : globalThis);

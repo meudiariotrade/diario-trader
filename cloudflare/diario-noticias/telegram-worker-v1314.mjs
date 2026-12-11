@@ -7,6 +7,7 @@
  * Código monta o texto; só os títulos da mesa traduzidos do inglês vêm de IA (e o rodapé diz isso).
  */
 import { ADR_LISTA_PADRAO, extrairAdrsPreMercado, gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml } from './bom-dia-editorial-v1413.mjs';
+import { blocosContexto, htmlBlocos } from './editorial-contexto-v1493.mjs';
 export { ADR_LISTA_PADRAO, extrairAdrsPreMercado, gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml };
 
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -204,9 +205,15 @@ export function montarTelegramV1314(tipo, d, dia, agora = Date.now()) {
   const ju = linhasJuros(d?.juros), fl = linhaFluxo(d?.fluxo), mt = linhasMaquinaTempo(d?.extremos);
   if (tipo === 'bomdia') {
     const briefing = gerarBriefingEditorialBomDia(d, dia, agora);
-    return briefing ? formatarBomDiaEditorialHtml(briefing, dia, agora) : '';
+    const html = briefing ? formatarBomDiaEditorialHtml(briefing, dia, agora) : '';
+    // v1493: pontos do Ibovespa no pregão anterior, Medo e Ganância e sazonalidade entram antes da conclusão (sem mensagem nova).
+    const extra = html ? htmlBlocos(blocosContexto('bomdia', d?.contexto, dia)) : '';
+    if (!extra) return html;
+    const marca = '\n\n<b>🧭 Conclusão editorial</b>';
+    return html.includes(marca) ? html.replace(marca, extra + marca) : html + extra;
   } else if (tipo === 'fechamento') {
     L.push(`🔔 <b>Fechamento do Pregão</b> · ${esc(diaBr(dia))}`, '', '<b>📈 Como fechou</b>', ...cot);
+    for (const [t, l] of blocosContexto('fechamento', d?.contexto, dia)) L.push('', `<b>${esc(t)}</b>`, ...l); // v1493
     if (ju.length || fl) L.push('', '<b>🏦 Juros e fluxo</b>', ...ju, ...(fl ? [fl] : []));
     if (mt.length) L.push('', '<b>⏳ Máquina do Tempo</b>', ...mt);
     const de = linhasDestaques(d?.mesa, agora, 12);
@@ -222,6 +229,7 @@ export function montarTelegramV1314(tipo, d, dia, agora = Date.now()) {
     const de = linhasDestaques(d?.mesa, agora, 48, 6);
     if (de.length) L.push('', '<b>📰 No fim de semana</b>', ...de);
     if (lista(d?.global).length) L.push('', ...d.global);
+    for (const [t, l] of blocosContexto('fds', d?.contexto, dia)) L.push('', `<b>${esc(t)}</b>`, ...l); // v1493
     const ag = linhasAgenda(d?.agenda, seg, somaDias(seg, 4), d?.juros, 16);
     L.push('', '<b>🗓️ Agenda da semana (BR e EUA)</b>', ...(ag.length ? ag : ['• A agenda da semana ainda não foi publicada pela fonte.']));
   } else return '';
