@@ -44811,12 +44811,21 @@ ${e("div", "Divergência: petróleo × PETR4, minério × VALE3, S&P × Ibovespa
         d.DIARIO_V520?.cartao?.();
         return;
       }
-      const o = a.filter(
+      /* v1474: linha de S&P ou EWZ gravada antes do pregão à vista de Nova York traz a variação do pregão anterior
+         (ex.: "Divergência: S&P 500 × Ibovespa" às 10h30 com NY abrindo às 11h30). A camada central decide pela hora de NY,
+         então a regra acompanha sozinha o horário de verão americano. */
+      const vNY = (i) => {
+        if (!/(^|\|)(SP:SPX|AMEX:EWZ)(\||$)/.test(String(i.simbolo || ""))) return !0;
+        const E = d.DiarioEstadoMercado, t = new Date(i.criado).getTime();
+        return !E || typeof E.vistaEuaDoDia !== "function" || !Number.isFinite(t) || E.vistaEuaDoDia(t, 20);
+      };
+      const aa = a.filter(vNY);
+      const o = aa.filter(
           (i) =>
             String(i.criado).slice(0, 10) >= b() ||
             new Date(i.criado) > Date.now() - 18 * 36e5,
         ),
-        s = o.length ? o : a.slice(0, 3);
+        s = o.length ? o : aa.slice(0, 3);
       e.innerHTML =
         `<summary class="v518-h" style="cursor:pointer">Movimentos fortes <span class="mut">${s.length ? s.length + " · " + (o.length ? "hoje" : "últimos dias") : "sem alertas"} · toque para abrir</span></summary>` +
         (s.length
