@@ -1526,6 +1526,7 @@
     carregando: false,
     carregandoIA: false,
     erro: '',
+    aviso: '',
     input: '',
   };
 
@@ -1598,7 +1599,7 @@
       if (!dossie.encontradas?.length) {
         corpoAba = `<div style="padding:14px;border-radius:10px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);font-size:13px">Nenhuma empresa atendeu a todos os filtros simultaneamente. Clique em <b>↩ Desfazer</b> ou remova um chip de filtro acima para recuperar candidatas.</div>`;
       } else {
-        corpoAba = `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
+        corpoAba = `<div style="overflow-x:auto"><table class="inv-tab" style="width:100%;border-collapse:collapse;font-size:12px">
           <thead><tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.2));text-align:left;opacity:.8">
             <th style="padding:7px 6px">Ativo</th><th>Mkt</th><th>ROE</th><th>Mg. Líq.</th><th>Cresc. Rec.</th><th>Dív/PL</th><th>P/L</th><th>Evidência</th>
           </tr></thead><tbody>
@@ -1606,14 +1607,14 @@
             .slice(0, 25)
             .map(
               (e) => `<tr style="border-bottom:1px solid var(--bg2,rgba(128,128,128,.08))">
-                <td style="padding:7px 6px"><b>${esc(e.ticker)}</b><div style="font-size:10px;opacity:.7;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.nome)}</div></td>
-                <td>${esc(e.mercado)}</td>
-                <td>${fmtNum(e.roe, 1, '%')}</td>
-                <td>${fmtNum(e.margem_liquida, 1, '%')}</td>
-                <td>${fmtNum(e.crescimento_receita, 1, '%')}</td>
-                <td>${fmtNum(e.divida_liq_pl, 2, 'x')}</td>
-                <td>${fmtNum(e.pl, 1, 'x')}</td>
-                <td><button type="button" class="btn s" data-inv-ev="${esc(e.chave)}" style="font-size:11px;padding:3px 8px">Matriz</button></td>
+                <td class="inv-l1" style="padding:7px 6px"><b>${esc(e.ticker)}</b><div style="font-size:10px;opacity:.7;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.nome)}</div></td>
+                <td data-l="Mercado">${esc(e.mercado)}</td>
+                <td data-l="ROE">${fmtNum(e.roe, 1, '%')}</td>
+                <td data-l="Mg. Líq.">${fmtNum(e.margem_liquida, 1, '%')}</td>
+                <td data-l="Cresc. Rec.">${fmtNum(e.crescimento_receita, 1, '%')}</td>
+                <td data-l="Dív/PL">${fmtNum(e.divida_liq_pl, 2, 'x')}</td>
+                <td data-l="P/L">${fmtNum(e.pl, 1, 'x')}</td>
+                <td class="inv-l1"><button type="button" class="btn s" data-inv-ev="${esc(e.chave)}" style="font-size:11px;padding:3px 8px">Matriz</button></td>
               </tr>`
             )
             .join('')}
@@ -1622,19 +1623,19 @@
     } else if (uiState.aba === 'comparativo') {
       const comp = dossie.relatorio_comparativo || gerarRelatorioComparativo(dossie.encontradas);
       corpoAba = comp.length
-        ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
+        ? `<div style="overflow-x:auto"><table class="inv-tab" style="width:100%;border-collapse:collapse;font-size:12px">
             <thead><tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.2));text-align:left;opacity:.85">
               <th style="padding:7px 6px">Ativo</th><th>Qualidade Empresa</th><th>Qualidade Financeira</th><th>Preço da Ação</th><th>Crescimento</th><th>Atratividade</th>
             </tr></thead><tbody>
             ${comp
               .map(
                 (c) => `<tr style="border-bottom:1px solid var(--bg2,rgba(128,128,128,.08));vertical-align:top">
-                  <td style="padding:8px 6px"><b>${esc(c.ticker)}</b><div style="font-size:10px;opacity:.7">${esc(c.mercado)}</div></td>
-                  <td style="padding:8px 6px">${esc(c.qualidade_empresa)}</td>
-                  <td style="padding:8px 6px">${esc(c.qualidade_financeira)}</td>
-                  <td style="padding:8px 6px">${esc(c.preco_acao)}</td>
-                  <td style="padding:8px 6px">${esc(c.potencial_crescimento)}</td>
-                  <td style="padding:8px 6px">${esc(c.atratividade)}</td>
+                  <td class="inv-l1" style="padding:8px 6px"><b>${esc(c.ticker)}</b><div style="font-size:10px;opacity:.7">${esc(c.mercado)}</div></td>
+                  <td class="inv-l1" data-l="Qualidade da empresa" style="padding:8px 6px">${esc(c.qualidade_empresa)}</td>
+                  <td class="inv-l1" data-l="Qualidade financeira" style="padding:8px 6px">${esc(c.qualidade_financeira)}</td>
+                  <td class="inv-l1" data-l="Preço da ação" style="padding:8px 6px">${esc(c.preco_acao)}</td>
+                  <td class="inv-l1" data-l="Crescimento" style="padding:8px 6px">${esc(c.potencial_crescimento)}</td>
+                  <td class="inv-l1" data-l="Atratividade" style="padding:8px 6px">${esc(c.atratividade)}</td>
                 </tr>`
               )
               .join('')}
@@ -1651,18 +1652,18 @@
                 .join('')}
             </select>
           </div>
-          <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
+          <div style="overflow-x:auto"><table class="inv-tab" style="width:100%;border-collapse:collapse;font-size:12px">
             <thead><tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.2));text-align:left;opacity:.8">
               <th style="padding:6px">Indicador</th><th>Valor</th><th>Período</th><th>Status</th><th>Fonte / Metodologia</th>
             </tr></thead><tbody>
             ${matriz
               .map(
                 (m) => `<tr style="border-bottom:1px solid var(--bg2,rgba(128,128,128,.08));vertical-align:top">
-                  <td style="padding:6px"><b>${esc(m.indicador)}</b></td>
-                  <td style="padding:6px">${esc(m.valor)}</td>
-                  <td style="padding:6px">${esc(m.periodo)}</td>
-                  <td style="padding:6px">${badgeStatusHtml(m.status)}</td>
-                  <td style="padding:6px;font-size:11px;opacity:.85">${esc(m.fonte)} · ${esc(m.metodologia)}${m.limitacoes ? `<div style="color:#fbbf24;margin-top:2px">⚠ ${esc(m.limitacoes)}</div>` : ''}</td>
+                  <td class="inv-l1" style="padding:6px"><b>${esc(m.indicador)}</b></td>
+                  <td data-l="Valor" style="padding:6px">${esc(m.valor)}</td>
+                  <td data-l="Período" style="padding:6px">${esc(m.periodo)}</td>
+                  <td data-l="Status" style="padding:6px">${badgeStatusHtml(m.status)}</td>
+                  <td class="inv-l1" data-l="Fonte / metodologia" style="padding:6px;font-size:11px;opacity:.85">${esc(m.fonte)} · ${esc(m.metodologia)}${m.limitacoes ? `<div style="color:#fbbf24;margin-top:2px">⚠ ${esc(m.limitacoes)}</div>` : ''}</td>
                 </tr>`
               )
               .join('')}
@@ -1718,15 +1719,15 @@
       const elim = dossie.eliminadas || [];
       corpoAba = elim.length
         ? `<div style="font-size:12px;opacity:.85;margin-bottom:8px">Mostrando até 40 das ${elim.length} empresas eliminadas (${dossie.eliminadas_por_dado_ausente || 0} por dado indisponível na base).</div>
-           <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
+           <div style="overflow-x:auto"><table class="inv-tab" style="width:100%;border-collapse:collapse;font-size:12px">
              <thead><tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.2));text-align:left;opacity:.8"><th style="padding:6px">Ativo</th><th>Mkt</th><th>Motivo da Eliminação</th></tr></thead>
              <tbody>${elim
                .slice(0, 40)
                .map(
                  (el) => `<tr style="border-bottom:1px solid var(--bg2,rgba(128,128,128,.08))">
-                   <td style="padding:6px"><b>${esc(el.ticker)}</b> · ${esc(el.nome)}</td>
-                   <td>${esc(el.mercado)}</td>
-                   <td style="color:${el.dado_ausente ? '#fbbf24' : '#fca5a5'}">${esc(el.motivo)}</td>
+                   <td class="inv-l1" style="padding:6px"><b>${esc(el.ticker)}</b> · ${esc(el.nome)}</td>
+                   <td data-l="Mercado">${esc(el.mercado)}</td>
+                   <td class="inv-l2" data-l="Motivo da eliminação" style="color:${el.dado_ausente ? '#fbbf24' : '#fca5a5'}">${esc(el.motivo)}</td>
                  </tr>`
                )
                .join('')}</tbody></table></div>`
@@ -1753,9 +1754,9 @@
           <div style="font-size:11.5px;opacity:.8">Cobertura real: ${esc(cobTxt)}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-          <select data-inv-trocar-dossie style="padding:5px 8px;border-radius:8px;background:var(--bg2,rgba(128,128,128,.08));color:inherit;border:1px solid var(--bd,rgba(128,128,128,.25));font-size:12px;max-width:190px">
-            ${todosDossies.map((d) => `<option value="${esc(d.id)}" ${d.id === dossie.id ? 'selected' : ''}>📁 ${esc(d.titulo.slice(0, 34))}</option>`).join('')}
-          </select>
+          ${todosDossies.length > 1 ? `<select data-inv-trocar-dossie aria-label="Trocar de investigação" style="padding:5px 8px;border-radius:8px;background:var(--bg2,rgba(128,128,128,.08));color:inherit;border:1px solid var(--bd,rgba(128,128,128,.25));font-size:12px;max-width:190px">
+            ${todosDossies.map((d) => `<option value="${esc(d.id)}" ${d.id === dossie.id ? 'selected' : ''}>📁 ${esc(d.titulo.slice(0, 34))}${d.criado_em ? ' · ' + esc(new Date(d.criado_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })) : ''}</option>`).join('')}
+          </select>` : ''}
           <button type="button" class="btn s" data-inv-novo style="font-size:12px">+ Nova</button>
           <button type="button" class="btn s" data-inv-desfazer ${!(dossie.historico_etapas || []).length ? 'disabled' : ''} style="font-size:12px">↩ Desfazer</button>
         </div>
@@ -1807,9 +1808,10 @@
           : ''
       }
 
+      ${uiState.aviso ? `<div role="status" data-inv-aviso style="padding:8px 10px;border-radius:8px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);font-size:12.5px;margin-bottom:10px">${esc(uiState.aviso)}</div>` : ''}
       ${uiState.erro ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(239,68,68,.12);color:#fca5a5;font-size:12px;margin-bottom:10px">${esc(uiState.erro)}</div>` : ''}
 
-      <div style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--bd,rgba(128,128,128,.2));padding-bottom:8px;margin-bottom:10px">
+      <div data-inv-tabs style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--bd,rgba(128,128,128,.2));padding-bottom:8px;margin-bottom:10px">
         ${tabs
           .map(
             ([id, lbl]) => `<button type="button" data-inv-aba="${id}" style="padding:6px 10px;border-radius:8px;border:1px solid ${uiState.aba === id ? '#f5c542' : 'var(--bd,rgba(128,128,128,.22))'};background:${uiState.aba === id ? 'rgba(245,197,66,.16)' : 'transparent'};color:inherit;font-size:12px;font-weight:${uiState.aba === id ? '700' : '500'};cursor:pointer">${esc(lbl)}</button>`
@@ -1872,11 +1874,33 @@
     }
   }
 
+  /* v1457: no celular as abas viram duas colunas e cada tabela vira uma lista com o nome do dado acima do valor. */
+  const CSS_V1457 = `@media (max-width:640px){
+html body #app #aurea-inv-v1407 [data-inv-tabs]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;overflow:visible!important;flex-wrap:wrap!important}
+html body #app #aurea-inv-v1407 [data-inv-tabs]>button{width:100%!important;min-width:0!important;max-width:none!important;white-space:normal!important;padding:8px 6px!important;font-size:12.5px!important;line-height:1.25!important;margin:0!important}
+html body #app #aurea-inv-v1407 table.inv-tab,html body #app #aurea-inv-v1407 table.inv-tab tbody{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important}
+html body #app #aurea-inv-v1407 table.inv-tab thead{display:none!important}
+html body #app #aurea-inv-v1407 table.inv-tab tr{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px 10px!important;padding:10px 2px!important;width:100%!important}
+html body #app #aurea-inv-v1407 table.inv-tab td{display:block!important;padding:0!important;min-width:0!important;max-width:none!important;width:auto!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere!important;position:static!important;border:0!important;background:none!important}
+html body #app #aurea-inv-v1407 table.inv-tab td.inv-l1{grid-column:1/-1!important}
+html body #app #aurea-inv-v1407 table.inv-tab td.inv-l2{grid-column:span 2!important}
+html body #app #aurea-inv-v1407 table.inv-tab td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;opacity:.65;text-transform:uppercase;letter-spacing:.03em;margin-bottom:1px}
+html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!important}
+}`;
+  function garantirCssV1457(d) {
+    if (d.getElementById('aurea-inv-v1457-css')) return;
+    const st = d.createElement('style');
+    st.id = 'aurea-inv-v1457-css';
+    st.textContent = CSS_V1457;
+    (d.head || d.documentElement).appendChild(st);
+  }
+
   function montarNaTela() {
     const d = w.document;
     if (!d) return;
     const root = d.getElementById('an-root');
     if (!root) return;
+    garantirCssV1457(d);
 
     // 1) Injeta o botão "Investigação" com o MESMO layout (.an-c-pill) de Mesa Redonda e Duelo
     const conselhoBar = root.querySelector('.an-conselho-bar');
@@ -1943,18 +1967,26 @@
     uiState.input = '';
     uiState.carregando = true;
     uiState.erro = '';
+    uiState.aviso = '';
     montarNaTela();
     try {
       const uni = await carregarUniversoReal();
       const { atual } = garantirDossieAtivo(uni);
       const cmd = interpretarComandoInvestigacao(q);
       if (cmd.acao === 'nova') {
-        const novo = criarDossie({ cobertura: uni.cobertura });
+        /* v1457: investigação ainda vazia é reaproveitada, em vez de criar outra idêntica (parecia que o botão não fazia nada). */
+        const vazia = !(atual.filtros_ativos || []).length && !(atual.historico_etapas || []).length && !atual.pergunta_original;
+        const novo = vazia ? atual : criarDossie({ cobertura: uni.cobertura });
+        novo.cobertura = uni.cobertura;
         novo.encontradas = uni.empresas.slice(0, 40).map((e) => ({ ...e, score_quant: scoreQuantitativo(e) }));
         novo.total_universo = uni.empresas.length;
         novo.perguntas_abertas = gerarPerguntasContextuais(novo);
         atualizarDossieNaLista(novo);
         uiState.aba = 'finalistas';
+        uiState.tickerEvidencia = '';
+        uiState.aviso = vazia
+          ? 'Esta investigação já está em branco. Escreva abaixo o que você procura e toque em Investigar.'
+          : 'Nova investigação aberta, sem filtros. A anterior continua salva no seletor acima.';
       } else if (cmd.acao === 'ver_eliminadas') {
         uiState.aba = 'eliminadas';
       } else if (cmd.acao === 'debater') {
@@ -2030,6 +2062,7 @@
       }
       if (t?.closest?.('[data-inv-novo]')) {
         await processarInputUsuario('nova investigação');
+        try { w.document.querySelector('#aurea-inv-v1407 [data-inv-input]')?.focus({ preventScroll: true }); } catch {}
         return;
       }
       const restBtn = t?.closest?.('[data-inv-restaurar]');
