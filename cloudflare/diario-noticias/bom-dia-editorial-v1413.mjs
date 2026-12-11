@@ -6,7 +6,34 @@
  * (TradingView, Selic/IPCA, Curva de DI, Fluxo B3, Máquina do Tempo, Destaques da Mesa
  * e Agenda Econômica), zero Supabase, zero chamadas extras de rede e integração direta
  * com a narração da Rádio do Pregão.
+ *
+ * v1474 — cada cotação passa pela Inteligência Central de Mercado (DiarioEstadoMercado):
+ * futuro só é narrado como "agora" quando está na sessão corrente; índice à vista fechado
+ * entra como fechamento anterior, nunca como substituto silencioso do futuro.
  */
+import '../../src/shared/sessoes-mercado.js';
+import '../../src/shared/estado-mercado.js';
+
+const EM = () => globalThis.DiarioEstadoMercado || null;
+/** Classificação central (ou null se a camada não carregou). */
+function classificarCota(simbolo, x, agora) {
+  const E = EM();
+  if (!E) return null;
+  try {
+    return E.classificar(simbolo, {
+      px: x.px, d1: x.d1, priceAt: x.priceAt || x.horarioPreco || null,
+      fonte: x.fonte || 'TradingView', modoAtualizacao: x.modoAtualizacao || null, simboloFonte: simbolo,
+    }, agora);
+  } catch (_) { return null; }
+}
+/** Cotação da sessão corrente (em pregão, pré, pós, futuros ou atrasada da mesma sessão). */
+function daSessaoCorrente(c) {
+  if (!c || c.d1 == null) return false;
+  const cl = c.classe;
+  if (!cl) return !c.defasado;
+  if (cl.usavelNarrativa === false) return false;
+  return cl.sessao !== 'LAST_CLOSE' && cl.sessao !== 'UNAVAILABLE';
+}
 
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -339,6 +366,21 @@ export function extrairCotacoesEstruturadas(mercado, agora = Date.now(), adrsRes
       fechamentoAnterior: null,
     });
   }
+  // v1474: classificação central por cotação (sessão, data da sessão, rótulo e alertas).
+  for (const c of out) {
+    const sim = c.key === 'ewz' ? 'EWZ' : String(itens.find((i) => c.re.test(String(i?.s || '')))?.s || c.key);
+    const cl = classificarCota(sim, { px: c.px, d1: c.d1, priceAt: c.ts ? new Date(c.ts).toISOString() : null, modoAtualizacao: c.atrasado ? 'delayed_streaming_900' : null }, agora);
+    if (!cl) continue;
+    c.classe = cl;
+    c.sessaoCentral = cl.sessao;
+    c.sessaoData = cl.sessaoData || null;
+    c.rotuloSessao = cl.rotulo || '';
+    c.daSessaoAtual = daSessaoCorrente(c);
+    if (c.key !== 'ewz' && cl.sessao === 'LAST_CLOSE' && !c.defasado) {
+      // Mesmo dia civil, mas sessão já encerrada (ex.: índice à vista dos EUA às 7h): marca como fechamento.
+      c.fechado = true;
+    }
+  }
   return out;
 }
 
@@ -627,13 +669,16 @@ export function explicarAgendaBomDia(eventos, dia, juros, max = 8) {
  * ============================================================================ */
 
 export function analisarMercadosBomDia(cots, adrsLista = []) {
-  const comVar = cots.filter((c) => c.d1 != null);
+  const comVar = cots.filter((c) => daSessaoCorrente(c));
   const subindo = comVar.filter((c) => c.d1 > 0.1).sort((a, b) => b.d1 - a.d1);
   const caindo = comVar.filter((c) => c.d1 < -0.1).sort((a, b) => a.d1 - b.d1);
   const byKey = Object.fromEntries(cots.map((c) => [c.key, c]));
 
-  const es = byKey.es || byKey.spx;
-  const nq = byKey.nq || byKey.ixic;
+  // v1474: futuro só entra como movimento de agora se estiver na sessão corrente.
+  // O índice à vista não substitui o futuro: quando fechado, vira "fechamento anterior".
+  const es = daSessaoCorrente(byKey.es) ? byKey.es : (daSessaoCorrente(byKey.spx) ? byKey.spx : null);
+  const nq = daSessaoCorrente(byKey.nq) ? byKey.nq : (daSessaoCorrente(byKey.ixic) ? byKey.ixic : null);
+  const vistaFechada = [byKey.spx, byKey.ixic].filter((c) => c && c.d1 != null && !daSessaoCorrente(c));
   const ewz = byKey.ewz;
   const usd = byKey.usdbrl;
   const dxy = byKey.dxy;
@@ -687,6 +732,9 @@ export function analisarMercadosBomDia(cots, adrsLista = []) {
   }
   if (resumoAdrs) {
     dados.push(`${resumoAdrs}.`);
+  }
+  if (vistaFechada.length) {
+    dados.push(`Na última sessão à vista em Nova York (${vistaFechada.map((x) => `${x.nome} ${sinal(x.d1)}%`).join(', ')}), um período diferente do dos futuros que negociam agora.`);
   }
 
   let hipotese = 'Os mercados operam sem direção única, refletindo postura de espera antes dos catalisadores do dia.';
@@ -1104,7 +1152,12 @@ export function formatarBomDiaEditorialHtml(b, dia, agora = Date.now()) {
     }
     const varTxt = c.d1 != null ? ` (${sinal(c.d1)}%)` : '';
     const refTxt = c.refCurta ? ` <i>ref. ${esc(c.refCurta)}</i>` : '';
-    L.push(`• ${esc(c.nome)}: <code>${c.pre}${nBr(c.px, c.casas)}${c.suf}</code>${varTxt}${refTxt}`);
+    // v1474: sessão central na linha (fechamento anterior / atrasada), sem poluir quem está em pregão.
+    const sc = c.sessaoCentral;
+    const tagSessao = !c.refCurta && (c.fechado || sc === 'LAST_CLOSE') ? ' <i>últ. fechamento</i>'
+      : sc === 'DELAYED' ? ' <i>atrasada</i>'
+        : sc === 'UNAVAILABLE' ? ' <i>sem horário</i>' : '';
+    L.push(`• ${esc(c.nome)}: <code>${c.pre}${nBr(c.px, c.casas)}${c.suf}</code>${varTxt}${refTxt}${tagSessao}`);
   }
   if (lista(b.mercados.adrs).length) {
     L.push('', '<b>🇧🇷 ADRs brasileiras em NY</b>');

@@ -72,8 +72,20 @@
     const r = lista.find((c) => RX[tema]?.test(String(c.k || '') + ' ' + String(c.n || '')));
     if (r && Number.isFinite(+r.px)) return { k: r.k || r.n, px: +r.px, d1: r.d1 == null ? null : +r.d1, fonte: 'cotações da edição', em: ed?.gerado || null };
     const ler = ctx.cotacao || cotacaoApp;
-    for (const k of CHAVES_COT[tema] || []) { const q = ler(k); if (q) return q; }
-    return null;
+    // v1474: prefere a cotação da sessão corrente (ex.: futuro do S&P às 7h) e marca o fechamento anterior como tal.
+    const E = w.DiarioEstadoMercado;
+    let reserva = null;
+    for (const k of CHAVES_COT[tema] || []) {
+      const q = ler(k);
+      if (!q) continue;
+      let cl = null;
+      try { cl = E?.classificar?.(k, { px: q.px, d1: q.d1, priceAt: q.em, fonte: q.fonte }); } catch { cl = null; }
+      if (!cl) return q;
+      const qq = { ...q, sessao: cl.sessao, rotulo: cl.rotulo, atual: cl.atual };
+      if (cl.atual) return qq;
+      if (!reserva && cl.usavelNarrativa !== false) reserva = qq;
+    }
+    return reserva;
   }
 
   /* ---------- direção afirmada no texto ---------- */
