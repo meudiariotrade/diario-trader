@@ -39,6 +39,13 @@ test("v678: Safari/PWA mantém a mesma IMG nos ticks de preço e desliga lazy/as
     cqPinta();
    }
   });
+  // v1444: o preço novo rola dígito a dígito (~0,7 s, a partir do próximo quadro); espera a rolagem
+  // terminar com o último preço na tela; se não aparecer, a conferência abaixo acusa a falha.
+  await page.waitForFunction(()=>{
+   const row=document.querySelector('#cotbox .cqr[data-market-symbol="BMFBOVESPA:WIN1!"]');
+   const cqp=row?.querySelector(".cqp");
+   return !!cqp&&!row.querySelector("[data-uim-final]")&&/173\.630/.test(cqp.textContent||"");
+  },null,{timeout:5000}).catch(()=>{});
   const after=await page.evaluate(()=>{
    const row=document.querySelector('#cotbox .cqr[data-market-symbol="BMFBOVESPA:WIN1!"]');
    const logo=row?.querySelector(".cqm-logo");
