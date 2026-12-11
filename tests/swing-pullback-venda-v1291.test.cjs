@@ -1,4 +1,5 @@
 const test = require('node:test');
+const { vivo } = require('./helpers/preco-vivo.cjs');
 const assert = require('node:assert/strict');
 
 const memStore = new Map();
@@ -45,13 +46,13 @@ test('v1291: syncSwingOportunidades abre operação vendida só quando perde a m
   const cs = seriePullbackVenda(20);
   const s = teses.detectarPullbackVenda(cs);
   const row = { ticker: 'CSNA3', empresa: 'CSN', setor: 'Siderurgia', preco: s.gatilho + 0.08, justo: 15, nota: 2.2, roe: 4, roic: 5, pl: 30, pvp: 0.8, dy: 1, div_liq_ebitda: 3.5, margem_liq: 2, liquidez: 120e6, mm200: -12, mom: -18, rsi: 41 };
-  const r1 = teses.syncSwingOportunidades([row], { market: 'BR', candles: { CSNA3: cs } });
+  const r1 = teses.syncSwingOportunidades([row], { precoVivo: vivo([row]), market: 'BR', candles: { CSNA3: cs } });
   assert.equal(r1.criadas, 0);
   assert.equal(r1.armados, 1);
   const obs = JSON.parse(localStorage.getItem('diario-observacao-v1284'));
   assert.equal(obs[0].dir, 'sell');
 
-  const r2 = teses.syncSwingOportunidades([{ ...row, preco: s.gatilho }], { market: 'BR', candles: { CSNA3: cs } });
+  const r2 = teses.syncSwingOportunidades([{ ...row, preco: s.gatilho }], { precoVivo: vivo([{ ...row, preco: s.gatilho }]), market: 'BR', candles: { CSNA3: cs } });
   assert.equal(r2.criadas, 1);
   const tec = JSON.parse(localStorage.getItem('diario-teses-auto-tec-v1083'))[0];
   assert.equal(tec.dir, 'sell');

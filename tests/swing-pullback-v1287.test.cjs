@@ -1,4 +1,5 @@
 const test = require('node:test');
+const { vivo } = require('./helpers/preco-vivo.cjs');
 const assert = require('node:assert/strict');
 
 const memStore = new Map();
@@ -55,14 +56,14 @@ test('v1287: syncSwingOportunidades arma o pullback e só abre a operação quan
   const cs = seriePullback(48);
   const s = teses.detectarPullbackCompra(cs);
   const row = { ticker: 'WEGE3', empresa: 'WEG', setor: 'Industria', preco: s.gatilho - 0.10, justo: 62, nota: 3.5, roe: 28, roic: 25, pl: 24, pvp: 8, dy: 1.6, div_liq_ebitda: -0.2, margem_liq: 17, liquidez: 300e6, mm200: 9, mom: 16, rsi: 52 };
-  const r1 = teses.syncSwingOportunidades([row], { market: 'BR', candles: { WEGE3: cs } });
+  const r1 = teses.syncSwingOportunidades([row], { precoVivo: vivo([row]), market: 'BR', candles: { WEGE3: cs } });
   assert.equal(r1.criadas, 0, 'Abaixo do gatilho não entra');
   assert.equal(r1.armados, 1);
   const obs = JSON.parse(localStorage.getItem('diario-observacao-v1284'));
   assert.equal(obs[0].tipoSetup, 'pullback');
   assert.equal(obs[0].gatilho, s.gatilho);
 
-  const r2 = teses.syncSwingOportunidades([{ ...row, preco: s.gatilho }], { market: 'BR', candles: { WEGE3: cs } });
+  const r2 = teses.syncSwingOportunidades([{ ...row, preco: s.gatilho }], { precoVivo: vivo([{ ...row, preco: s.gatilho }]), market: 'BR', candles: { WEGE3: cs } });
   assert.equal(r2.criadas, 1, 'Rompeu a máxima do candle: entra');
   const tec = JSON.parse(localStorage.getItem('diario-teses-auto-tec-v1083'))[0];
   assert.equal(tec.estrategia, 'pullback');

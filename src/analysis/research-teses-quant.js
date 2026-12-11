@@ -146,44 +146,57 @@ async function tgBuscarCandles(tk,mkt){
  }catch{return [];}
  finally{if(tm)clearTimeout(tm);}
 }
-async function tgBuscarCandlesEAnalise(tk,mkt,entrada,stop,alvo1,alvo2){
+async function tgBuscarCandlesEAnalise(tk,mkt,entrada,stop,alvo1,alvo2,nowMs=Date.now(),candlesProntos=null){
  try{
-  const r=await fetch(TG_API+'/v1/telegram/candles?tk='+encodeURIComponent(tk)+'&mkt='+encodeURIComponent(mkt||'BR'));
-  const j=await r.json().catch(()=>null);
-  const cs=Array.isArray(j?.candles)?j.candles:[];
-  if(cs.length<15)return {candles:cs,tecnico:null};
-  const closes=cs.map(x=>x.c);
+  let cs=Array.isArray(candlesProntos)?candlesProntos:null;
+  if(!cs){
+   const r=await fetch(TG_API+'/v1/telegram/candles?tk='+encodeURIComponent(tk)+'&mkt='+encodeURIComponent(mkt||'BR'));
+   const j=await r.json().catch(()=>null);
+   cs=Array.isArray(j?.candles)?j.candles:[];
+  }
+  // v1478: indicadores só com candles FECHADOS. Antes o candle do dia, ainda em formação, entrava no volume
+  // relativo (GOAU4 saiu com 0,15× às 12h), no OBV, nos pivôs e no ATR, e o alerta se contradizia.
+  const cf=candlesFechados(cs,mkt||'BR',nowMs);
+  if(cf.length<15)return {candles:cs,tecnico:null};
+  const parcial=cs.length>cf.length?cs[cs.length-1]:null;
+  const closes=cf.map(x=>x.c);
   const sma=(arr,n)=>arr.length>=n?R(arr.slice(-n).reduce((s,v)=>s+v,0)/n,2):null;
   const mm20=sma(closes,20),mm200=sma(closes,Math.min(200,closes.length));
-  const ult20=cs.slice(-20);
+  const ult20=cf.slice(-20);
   const sup20=R(Math.min(...ult20.map(x=>x.l)),2);
   const res20=R(Math.max(...ult20.map(x=>x.h)),2);
   let trSum=0,trN=0;
-  for(let i=Math.max(1,cs.length-14);i<cs.length;i++){
-   const tr=Math.max(cs[i].h-cs[i].l,Math.abs(cs[i].h-cs[i-1].c),Math.abs(cs[i].l-cs[i-1].c));
+  for(let i=Math.max(1,cf.length-14);i<cf.length;i++){
+   const tr=Math.max(cf[i].h-cf[i].l,Math.abs(cf[i].h-cf[i-1].c),Math.abs(cf[i].l-cf[i-1].c));
    trSum+=tr;trN++;
   }
   const atr14=trN?R(trSum/trN,2):null;
-  const last=cs[cs.length-1];
+  const last=cf[cf.length-1];
   const vMed=ult20.reduce((s,x)=>s+(x.v||0),0)/ult20.length;
-  const volRel=vMed>0&&last.v>0?R(last.v/vMed,2):null;
-  const ent=N(entrada)||last.c;
+  // Volume do dia em andamento: projetado pela fração do pregão já decorrida (mínimo 15%), marcado como parcial
+  let volRel=null,volParcial=false;
+  if(parcial&&N(parcial.v)>0&&vMed>0){
+   const us=String(mkt||'BR').toUpperCase()==='US',ini=us?9*60+30:10*60,fim=us?16*60:17*60;
+   const frac=Math.min(1,Math.max(0.15,(pbMinLocal(nowMs,pbTz(mkt))-ini)/(fim-ini)));
+   volRel=R((parcial.v/frac)/vMed,2);volParcial=true;
+  }else if(vMed>0&&last.v>0)volRel=R(last.v/vMed,2);
+  const ent=N(entrada)||(parcial?parcial.c:last.c);
   const st=N(stop),a1=N(alvo1),a2=N(alvo2);
   const distStopPct=st&&ent?R(Math.abs((ent-st)/ent)*100,1):null;
   const distAlvo1Pct=a1&&ent?R(Math.abs((a1-ent)/ent)*100,1):null;
   const distAlvo2Pct=a2&&ent?R(Math.abs((a2-ent)/ent)*100,1):null;
   const stopEmAtrs=st&&ent&&atr14>0?R(Math.abs(ent-st)/atr14,1):null;
   // v1293: pivôs confirmados (3 candles de cada lado) nos últimos 120 pregões = resistências/suportes para a barreira intermediária
-  const piv=[],ini=Math.max(3,cs.length-120);
-  for(let i=ini;i<cs.length-3;i++){
-   const jan=cs.slice(i-3,i+4);
-   if(cs[i].h>=Math.max(...jan.map(x=>x.h)))piv.push({t:'R',v:R(cs[i].h,2)});
-   if(cs[i].l<=Math.min(...jan.map(x=>x.l)))piv.push({t:'S',v:R(cs[i].l,2)});
+  const piv=[],ini=Math.max(3,cf.length-120);
+  for(let i=ini;i<cf.length-3;i++){
+   const jan=cf.slice(i-3,i+4);
+   if(cf[i].h>=Math.max(...jan.map(x=>x.h)))piv.push({t:'R',v:R(cf[i].h,2)});
+   if(cf[i].l<=Math.min(...jan.map(x=>x.l)))piv.push({t:'S',v:R(cf[i].l,2)});
   }
-  const resistencias=piv.filter(p=>p.t==='R'&&p.v>last.c).map(p=>p.v).sort((a,b)=>a-b).slice(0,6);
-  const suportes=piv.filter(p=>p.t==='S'&&p.v<last.c).map(p=>p.v).sort((a,b)=>b-a).slice(0,6);
-  const esticamento=esticamentoMedias(closes),obv=obvConfirmacao(cs);
-  return {candles:cs,tecnico:{mm20,mm200,sup20,res20,atr14,volRel,distStopPct,distAlvo1Pct,distAlvo2Pct,stopEmAtrs,resistencias,suportes,esticamento,obv}};
+  const resistencias=piv.filter(p=>p.t==='R'&&p.v>ent).map(p=>p.v).sort((a,b)=>a-b).slice(0,6);
+  const suportes=piv.filter(p=>p.t==='S'&&p.v<ent).map(p=>p.v).sort((a,b)=>b-a).slice(0,6);
+  const esticamento=esticamentoMedias(closes),obv=obvConfirmacao(cf);
+  return {candles:cs,tecnico:{mm20,mm200,sup20,res20,atr14,volRel,volParcial,distStopPct,distAlvo1Pct,distAlvo2Pct,stopEmAtrs,resistencias,suportes,esticamento,obv}};
  }catch{return {candles:[],tecnico:null};}
 }
 
@@ -678,6 +691,46 @@ function executarGatilhoPullback(setup,px){
  const rr=risco>0?((setup.alvo2-entrada)*sg)/risco:0;
  if(rr<PB_RR_MIN)return {status:'atrasado',motivo:'Preço passou do gatilho e o alvo deixou de pagar 2 vezes o risco ('+fmt(rr,2)+'x)',rr:R(rr,2)};
  return {status:'executar',entrada,rr:R(rr,2)};
+}
+/* v1478: preço VIVO para a Mesa executar e marcar operações simuladas.
+   Antes, o gatilho do swing, o stop/alvo das teses ativas, os setups manuais e as travas de opções usavam o
+   preço das linhas do screener (preco_referencia do snapshot do Cloudflare, que é o fechamento de um pregão
+   anterior). GOAU4 "entrou" em 11,39 com o snapshot em 11,44 e o preço real em 11,17 (máxima do dia 11,24).
+   Agora só vale a cotação ao vivo (DiarioPreco: Profit fresco primeiro, depois a mesma leitura da barra e a
+   rota /v1/cotacoes-ativos), com horário conhecido e recente. Sem preço vivo, a Mesa não executa nem marca. */
+const PRECO_VIVO_MAX_MS=20*60000;     // pregão aberto: negócio de no máximo 20 min
+const PRECO_FECHADO_MAX_MS=4*864e5;   // bolsa fechada (só marcação/estimativa): último preço de até 4 dias
+function precoVivoMesa(tk,mkt='BR',nowMs=Date.now(),opts={}){
+ const k=String(tk||'').toUpperCase();
+ if(!k)return null;
+ const ext=opts&&opts.precoVivo;
+ if(ext){
+  try{
+   const q=typeof ext==='function'?ext(k,mkt,nowMs):(ext instanceof Map?ext.get(k):ext[k]);
+   const px=N(q&&typeof q==='object'?q.px:q);
+   return px>0?{px:R(px,2),src:(q&&q.src)||'teste',at:(q&&q.at)||new Date(nowMs).toISOString()}:null;
+  }catch{return null;}
+ }
+ const maxIdade=opts&&opts.bolsaFechada?PRECO_FECHADO_MAX_MS:PRECO_VIVO_MAX_MS;
+ const okHora=at=>{const h=Date.parse(at||'');return Number.isFinite(h)&&h<=nowMs+60000&&nowMs-h<=maxIdade;};
+ try{
+  const DP=typeof window!=='undefined'&&window.DiarioPreco?window.DiarioPreco:root.DiarioPreco;
+  if(DP&&typeof DP.get==='function'&&!/USDT$|-USD$/.test(k)){
+   const q=DP.get(k,String(mkt||'BR').toUpperCase(),nowMs); // também registra o ativo para a próxima busca da rota
+   if(q&&N(q.px)>0&&okHora(q.at))return {px:R(N(q.px),2),src:q.src||q.fonte||'',at:q.at};
+  }
+ }catch{}
+ try{
+  const cq=typeof CQ!=='undefined'&&CQ?CQ:root.CQ;
+  const p=cq?.pf?.[k],at=p?.at||p?.horarioPreco||p?.em||p?.dado_em;
+  if(p&&N(p.px)>0&&okHora(at))return {px:R(N(p.px),2),src:'Profit',at};
+ }catch{}
+ return null;
+}
+/** Mapa {get(tk)} com preço vivo (memoizado por varredura). */
+function mapaPrecoVivo(mkt,nowMs,opts={}){
+ const memo=new Map();
+ return {get(tk){const k=String(tk||'').toUpperCase();if(!memo.has(k))memo.set(k,precoVivoMesa(k,mkt,nowMs,opts));const q=memo.get(k);return q?q.px:null;},info(tk){this.get(tk);return memo.get(String(tk||'').toUpperCase())||null;}};
 }
 function pbCacheLer(){const c=lsGet(PB_CACHE_KEY,{});return c&&typeof c==='object'?c:{};}
 function pbCacheSetup(tk,mkt,nowMs=Date.now()){
@@ -1691,7 +1744,8 @@ function syncSwingOportunidades(rows,opts={}){
  const ativasHoje=tecs.filter(t=>t.status==='ativa');
  let criadas=0;
 
- const pxMap=new Map(rows.map(r=>[String(r?.ticker||'').toUpperCase(),N(r?.preco??r?.price)]));
+ // v1478: execução, stop/alvo e setups manuais usam só o preço VIVO (nunca o preço do snapshot do screener)
+ const pxMap=mapaPrecoVivo(mkt,nowMs,opts);
  const podeExecutar=janelaExecucaoAberta(mkt);
  // v1295: setups manuais (Livermore) entram antes da varredura, para a dedup por raiz valer também para eles
  let criadasManuais=0;
@@ -1754,6 +1808,9 @@ function syncSwingOportunidades(rows,opts={}){
  // Lista "Pullbacks armados": setup válido aguardando o rompimento do candle anterior
  const obsAnt=lsGet(K.OBS,[])||[];
  const antPorTk=new Map(obsAnt.filter(x=>x&&x.market===mkt&&x.tipoSetup==='pullback').map(x=>[x.ticker+'|'+(x.dir||'buy'),x]));
+ // v1478: "Atual" do armado mostra a cotação ao vivo (com a bolsa fechada, o último negócio); o snapshot só se não houver nenhuma
+ const pxFechado=mapaPrecoVivo(mkt,nowMs,{...opts,bolsaFechada:true});
+ const pxArm=a=>pxMap.get(a.ticker)??pxFechado.get(a.ticker)??a.preco;
  let armados=cands.filter(({a,dir})=>setups.get(a.ticker+'|'+dir)?.ok&&!raizesAt.has(a.raiz)).map(({a,dir})=>{
   const s=setups.get(a.ticker+'|'+dir);
   const ant=antPorTk.get(a.ticker+'|'+dir);
@@ -1768,8 +1825,8 @@ function syncSwingOportunidades(rows,opts={}){
     'Stop abaixo do fundo da correção ('+cur+' '+fmt(s.stop)+', −'+fmt(s.riscoPct,1)+'%), alvo 1 no topo anterior ('+cur+' '+fmt(s.alvo1)+') e alvo 2 na projeção do impulso ('+cur+' '+fmt(s.alvo2)+'), '+fmt(s.rr,2)+' vezes o risco.';
   return {
    id:'pb-'+mkt+'-'+a.ticker+(venda?'-sell':''),tipoSetup:'pullback',dir,ticker:a.ticker,raiz:a.raiz,empresa:a.empresa||a.ticker,market:mkt,
-   criadaEm:mesmoCandle?ant.criadaEm:agora,armadoEm:ant?.armadoEm||agora,precoAtual:a.preco,
-   gatilho:s.gatilho,rompimento:s.gatilho,distRompPct:a.preco>0?R(((s.gatilho/a.preco)-1)*100,1):null,
+   criadaEm:mesmoCandle?ant.criadaEm:agora,armadoEm:ant?.armadoEm||agora,precoAtual:pxArm(a),
+   gatilho:s.gatilho,rompimento:s.gatilho,distRompPct:pxArm(a)>0?R(((s.gatilho/pxArm(a))-1)*100,1):null,
    stop:s.stop,alvo1:s.alvo1,alvo2:s.alvo2,rr:s.rr,riscoPct:s.riscoPct,
    topo:s.topo,fundoCorrecao:s.fundoCorrecao,retracaoPct:s.retracaoPct,barrasCorrecao:s.barrasCorrecao,
    atr14:s.atr14,mm20:s.mm20,candleRef:s.candleRef,confluencias:s.confluencias,
@@ -1791,8 +1848,10 @@ function syncSwingOportunidades(rows,opts={}){
  const ficam=[];
  for(const o of armados){
   const px=pxMap.get(o.ticker);
+  // v1478: sem cotação ao vivo com horário recente, o armado continua esperando (não entra pelo preço do snapshot)
+  if(!(px>0)){ficam.push({...o,semPrecoVivo:true});continue;}
   const ex=executarGatilhoPullback(o,px);
-  if(ex.status==='aguardando'){ficam.push({...o,precoAtual:px>0?R(px,2):o.precoAtual,distRompPct:px>0?R(((o.gatilho/px)-1)*100,1):o.distRompPct});continue;}
+  if(ex.status==='aguardando'){ficam.push({...o,semPrecoVivo:false,precoAtual:R(px,2),distRompPct:R(((o.gatilho/px)-1)*100,1)});continue;}
   const vendaO=o.dir==='sell';
   if(ex.status==='invalidado'||ex.status==='atrasado'){
    pushAureaEvent({tipo:'pullback_'+ex.status,ticker:o.ticker,titulo:(ex.status==='invalidado'?'Pullback invalidado':'Entrada atrasada descartada')+' · '+o.ticker,detalhe:ex.motivo+'.'});
@@ -1989,7 +2048,9 @@ function syncRadarOpcoes(rows,opts={}){
  const regime=opts.regime||lsGet(K.REGIME,null)||{codigo:'neutro'};
  const opgRows=Array.isArray(opts.opgRows)?opts.opgRows:(typeof root.OPG!=='undefined'&&Array.isArray(root.OPG.rows)?root.OPG.rows:[]);
  const opgMap=new Map(opgRows.filter(r=>r&&r.ativo).map(r=>[String(r.ativo).toUpperCase(),r]));
- const pxMap=new Map(rows.map(r=>[String(r?.ticker||'').toUpperCase(),N(r?.preco??r?.price)]));
+ // v1478: spot das travas vem da grade do Profit ou da cotação ao vivo; nunca do preço do snapshot do screener
+ const nowMsOp=Number.isFinite(opts.nowMs)?opts.nowMs:Date.now();
+ const pxMap=mapaPrecoVivo('BR',nowMsOp,{...opts,bolsaFechada:!janelaExecucaoAberta('BR',nowMsOp)});
 
  // 1) Atualizar marcação das estruturas abertas (prefere Bid/Ask real do Profit quando disponível)
  for(const o of ops){
@@ -2089,6 +2150,10 @@ function syncRadarOpcoes(rows,opts={}){
    return;
   }
 
+  // v1478: estimativa sem Profit usa o spot ao vivo; sem cotação ao vivo, não monta (tenta na próxima varredura)
+  const spot=pxMap.get(a.ticker);
+  if(!(spot>0)){raizesOpsAtivas.delete(a.raiz+'|'+tipo);return;}
+  a={...a,preco:spot};
   const step=passoStrike(a.preco);
   if(tipo==='alta'){
    const k1=roundStrike(a.preco),k2=roundStrike(a.preco+Math.max(step*2,a.preco*0.06));
@@ -5977,7 +6042,7 @@ const api=Object.freeze({
  VERSION:'v1291',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
  classificarDuplaConfluencia,calcularMetricasForward,resumoPorEstrategia,
  rankingEstrategias,carteirasVirtuais,renderCentralTeses,renderEstudioJornal,listarOportunidadesPorEstrategia,
- avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,detectarPullbackCompra,detectarPullbackVenda,executarGatilhoPullback,candlesFechados,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
+ avaliarQuantAcao,rebalancearCarteiraMensal,syncSwingOportunidades,detectarPullbackCompra,detectarPullbackVenda,executarGatilhoPullback,candlesFechados,precoVivoMesa,tgBuscarCandlesEAnalise,syncRadarOpcoes,gerarRelatorioPeriodo,syncMesaQuant,
  rebalancearCarteiraFiis,rebalancearCarteiraEtfs,rebalancearCarteiraUS,
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
