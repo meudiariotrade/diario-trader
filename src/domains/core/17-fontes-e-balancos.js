@@ -16703,8 +16703,27 @@ Validação do app: atenção a ` +
       return window.CarteiraCalculo.apply(K, pe, Q, c);
     }
     const y = (K) => {
-        const pe = ((S.cart || {}).px || {})[K.mk + ":" + K.tk];
-        return pe && +pe.p > 0 ? pe : null;
+        const pe = ((S.cart || {}).px || {})[K.mk + ":" + K.tk],
+          salvo = pe && +pe.p > 0 ? pe : null;
+        // v1454: preço único — a mesma cotação ao vivo das outras telas quando for mais nova
+        // que a última gravada (só em memória: não grava nem sincroniza a cada tique).
+        try {
+          const q = K.mk !== "CR" && window.DiarioPreco?.get?.(K.tk, K.mk);
+          if (q && +q.px > 0) {
+            const hq = Date.parse(q.at || ""),
+              hs = Date.parse((salvo && (salvo.em || salvo.d)) || "");
+            if (!salvo || (Number.isFinite(hq) && (!Number.isFinite(hs) || hq >= hs)))
+              return {
+                ...(salvo || {}),
+                p: +q.px,
+                d1: q.d1 != null ? +q.d1 : salvo ? salvo.d1 : null,
+                em: q.at || (salvo && salvo.em) || null,
+                src: q.src,
+                vivo: !0,
+              };
+          }
+        } catch {}
+        return salvo;
       },
       j = () => +(S.cart || {}).fx || 0;
     function k() {
@@ -18651,11 +18670,21 @@ Validação do app: atenção a ` +
         "",
       )}</div><p class="pfnota">Quatro dimensões independentes, sem nota única: cada ativo recebe estado, justificativa e cobertura (abra um ativo para ver).</p>`;
     }
+    // v1454: preço único — células da posição seguem a cotação ao vivo, no lugar, sem redesenhar a Carteira.
+    const puCart = (le, campo, extra = {}) => {
+      try {
+        return window.DiarioPreco && le && le.mk !== "CR" && le.q > 0
+          ? window.DiarioPreco.attrs(le.tk, le.mk, campo, extra)
+          : "";
+      } catch {
+        return "";
+      }
+    };
     function ze(V) {
       const ae = e.amb;
       let ee = `<div class="pfbar2"><div class="pfchs">${Ve("pos", ae, "Posições (" + V.pos.length + ")", "amb")}${Ve("wl", ae, "Watchlist (" + m().filter((le) => !le.virou).length + ")", "amb")}${Ve("mov", ae, "Movimentações (" + c().length + ")", "amb")}</div><div class="pfrow"><button class="pfbt pfam" data-pf="form|C">${he(we.mais, 15)} Movimentação</button><button class="pfbt" data-pf="form|W">${he(we.mais, 15)} Watchlist</button></div></div>`;
       if (ae === "pos")
-        ((ee += `<section class="pfc"><div class="pftw"><table class="pft"><thead><tr><th>Ativo</th><th>Classe</th><th class="n">Qtd</th><th class="n">Preço médio</th><th class="n">Custo</th><th class="n">Preço atual</th><th class="n">Valor (R$)</th><th class="n">Resultado</th><th class="n">Rent.</th><th class="n">Proventos</th><th class="n">Peso</th><th class="n">Dia</th><th>1ª compra</th></tr></thead><tbody>${V.pos.map((le) => { const si = pfSinalInst(le); return `<tr data-pf="sel|${le.k}" tabindex="0"><td><b>${esc(le.tk)}</b><em>${esc(le.nome || le.setor)}</em>${si.pills.length ? `<div class="pf-ib-row">${si.pills.join("")}</div>` : ""}</td><td><span class="pfcl" style="--c:${s[le.cl]}">${esc(o[le.cl] || le.cl)}</span></td><td class="n">${Me(le.q)}</td><td class="n">${se(le, le.pm)}</td><td class="n">${I(le.custo)}${le.mk === "US" ? `<em>${J(le.c)}</em>` : ""}</td><td class="n">${le.tem ? se(le, le.pa) : '<span class="pfmut" title="sem cotação: usando o preço médio">—</span>'}</td><td class="n">${I(le.v)}${le.mk === "US" ? `<em>${J(le.q * le.pa)}</em>` : ""}</td><td class="n ${Pe(le.lu)}">${I(le.lu)}</td><td class="n ${Pe(le.pc)}">${Ie(le.pc)}</td><td class="n">${le.provR ? I(le.provR) : "—"}</td><td class="n">${y(le.peso)}%</td><td class="n ${Pe(le.d1)}">${Ie(le.d1)}</td><td>${ue(le.first)}</td></tr>`; }).join("") || '<tr><td colspan="13" class="pfmut">Nenhuma posição.</td></tr>'}</tbody></table></div></section>`),
+        ((ee += `<section class="pfc"><div class="pftw"><table class="pft"><thead><tr><th>Ativo</th><th>Classe</th><th class="n">Qtd</th><th class="n">Preço médio</th><th class="n">Custo</th><th class="n">Preço atual</th><th class="n">Valor (R$)</th><th class="n">Resultado</th><th class="n">Rent.</th><th class="n">Proventos</th><th class="n">Peso</th><th class="n">Dia</th><th>1ª compra</th></tr></thead><tbody>${V.pos.map((le) => { const si = pfSinalInst(le); return `<tr data-pf="sel|${le.k}" tabindex="0"><td><b>${esc(le.tk)}</b><em>${esc(le.nome || le.setor)}</em>${si.pills.length ? `<div class="pf-ib-row">${si.pills.join("")}</div>` : ""}</td><td><span class="pfcl" style="--c:${s[le.cl]}">${esc(o[le.cl] || le.cl)}</span></td><td class="n">${Me(le.q)}</td><td class="n">${se(le, le.pm)}</td><td class="n">${I(le.custo)}${le.mk === "US" ? `<em>${J(le.c)}</em>` : ""}</td><td class="n"><span${puCart(le, "px", { fmt: u(le) ? "usd" : "brl" })}>${le.tem ? se(le, le.pa) : '<span class="pfmut" title="sem cotação: usando o preço médio">—</span>'}</span></td><td class="n"><span${puCart(le, "calc", { modo: "valor", qtd: le.q, fx: le.q > 0 && le.pa > 0 ? le.v / (le.q * le.pa) : 1 })}>${I(le.v)}</span>${le.mk === "US" ? `<em${puCart(le, "calc", { modo: "valor", qtd: le.q, fmt: "usd" })}>${J(le.q * le.pa)}</em>` : ""}</td><td class="n ${Pe(le.lu)}"${puCart(le, "calc", { modo: "lucro", qtd: le.q, fx: le.q > 0 && le.pa > 0 ? le.v / (le.q * le.pa) : 1, custo: le.custo, classe: 1 })}>${I(le.lu)}</td><td class="n ${Pe(le.pc)}"${puCart(le, "calc", { modo: "rent", qtd: le.q, fx: le.q > 0 && le.pa > 0 ? le.v / (le.q * le.pa) : 1, custo: le.custo, classe: 1 })}>${Ie(le.pc)}</td><td class="n">${le.provR ? I(le.provR) : "—"}</td><td class="n">${y(le.peso)}%</td><td class="n ${Pe(le.d1)}"${puCart(le, "dia", { classe: 1 })}>${Ie(le.d1)}</td><td>${ue(le.first)}</td></tr>`; }).join("") || '<tr><td colspan="13" class="pfmut">Nenhuma posição.</td></tr>'}</tbody></table></div></section>`),
           V.fech.length &&
             (ee += Se(
               "Posições encerradas",
@@ -18683,7 +18712,7 @@ Validação do app: atenção a ` +
                       : ne === "acao" || ne === "fii"
                         ? "carregando…"
                         : "não se aplica";
-              return `<tr data-pf="sel|${q.k}" tabindex="0"><td><b>${esc(Y.tk)}</b><em>${esc(o[Y.cl] || Y.cl)}${Y.nota ? " · " + esc(Y.nota) : ""}</em></td><td class="n">${L ? se(q, L.p) : "—"}</td><td class="n ${Pe(L && L.d1)}">${Ie(L && L.d1)}</td><td>${F ? `<span class="pftd ${F.tend}">${F.tend}</span>` : "—"}</td><td class="n">${F && F.rsi != null ? y(F.rsi) : "—"}</td><td>${F && F.m200 != null ? (F.px > F.m200 ? "acima" : "abaixo") : "—"}</td><td class="pfsm">${ge}</td><td class="n">${Ae || "—"}</td><td class="pfsm">${Ee ? ue(Ee.ref) + " · " + esc((Ee.conteudo.tecnica || {}).tendencias ? Ee.conteudo.tecnica.tendencias.curto : "") : "—"}</td><td><button class="pfbt pfmini" data-pf="virar|${esc(Y.tk)}">Virar posição</button><button class="pfbt pfmini" data-pf="wlrm|${esc(Y.tk)}" aria-label="remover">${he(we.x, 12)}</button></td></tr>`;
+              return `<tr data-pf="sel|${q.k}" tabindex="0"><td><b>${esc(Y.tk)}</b><em>${esc(o[Y.cl] || Y.cl)}${Y.nota ? " · " + esc(Y.nota) : ""}</em></td><td class="n"><span${puCart({ ...q, q: 1 }, "px", { fmt: u(q) ? "usd" : "brl" })}>${L ? se(q, L.p) : "—"}</span></td><td class="n ${Pe(L && L.d1)}"${puCart({ ...q, q: 1 }, "dia", { classe: 1 })}>${Ie(L && L.d1)}</td><td>${F ? `<span class="pftd ${F.tend}">${F.tend}</span>` : "—"}</td><td class="n">${F && F.rsi != null ? y(F.rsi) : "—"}</td><td>${F && F.m200 != null ? (F.px > F.m200 ? "acima" : "abaixo") : "—"}</td><td class="pfsm">${ge}</td><td class="n">${Ae || "—"}</td><td class="pfsm">${Ee ? ue(Ee.ref) + " · " + esc((Ee.conteudo.tecnica || {}).tendencias ? Ee.conteudo.tecnica.tendencias.curto : "") : "—"}</td><td><button class="pfbt pfmini" data-pf="virar|${esc(Y.tk)}">Virar posição</button><button class="pfbt pfmini" data-pf="wlrm|${esc(Y.tk)}" aria-label="remover">${he(we.x, 12)}</button></td></tr>`;
             })
             .join("") ||
           '<tr><td colspan="10" class="pfmut">Nenhum ativo na watchlist.</td></tr>'
