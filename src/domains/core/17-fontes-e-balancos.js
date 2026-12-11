@@ -14067,7 +14067,8 @@ Validação do app: atenção a ` +
         return {
           n: ie,
           media: R,
-          mediana: z[Math.floor(ie / 2)],
+          // v1473: mediana verdadeira (com número par, média dos dois do meio)
+          mediana: ie % 2 ? z[(ie - 1) / 2] : (z[ie / 2 - 1] + z[ie / 2]) / 2,
           sd: oe,
           pos: (re.filter((me) => me > 0).length / ie) * 100,
           ic: ie > 1 ? (1.96 * oe) / Math.sqrt(ie) : null,
@@ -14572,29 +14573,116 @@ Validação do app: atenção a ` +
     function rt(Q, re) {
       return `<table class="hm9"><tr><th></th>${Q.ks.map((ie) => `<th>${l(I(ie).split(" ")[0])}</th>`).join("")}</tr>${Q.ks.map((ie, R) => `<tr><th>${l(I(ie).split(" ")[0])}</th>${Q.m[R].map((z, oe) => `<td style="background:${at(R === oe ? null : z)}">${R === oe ? "—" : d(z, 2)}</td>`).join("")}</tr>`).join("")}</table>`;
     }
-    function dt(Q) {
-      const re = A() && A().series[Q];
-      if (!re) return null;
-      const ie = {};
-      re.d.forEach((oe, me) => {
-        ie[oe.slice(0, 7)] = re.c[me];
-      });
-      const R = Object.keys(ie).sort(),
-        z = {};
-      for (let oe = 1; oe < R.length; oe++)
-        z[R[oe]] = (ie[R[oe]] / ie[R[oe - 1]] - 1) * 100;
-      return {
-        out: Array.from({ length: 12 }, (oe, me) => ({
-          m: me + 1,
-          ...Pe(
-            Object.entries(z)
-              .filter(([be]) => +be.slice(5) === me + 1)
-              .map(([, be]) => be),
-          ),
-        })),
-        de: R[1],
-        ate: R[R.length - 1],
-      };
+    /* v1473: sazonalidade com o motor único (DiarioSazonalidadeMotor) e dados do Cloudflare guardados no aparelho.
+     * Só meses fechados entram na estatística; o mês em andamento aparece à parte. Nada vem do Supabase. */
+    const SZ_OUTROS = ["USDBRL", "BRENT", "US10Y", "SPX", "OURO", "DXY", "VIX", "COBRE", "BTC"],
+      SZ_MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"],
+      szYm = (ym) => (ym ? SZ_MES[+ym.slice(5, 7) - 1] + "/" + ym.slice(0, 4) : "—"),
+      szDia = (x) => {
+        const t0 = Date.parse(x || "");
+        if (!isFinite(t0)) return String(x || "").slice(0, 10).split("-").reverse().join("/");
+        const z = new Date(t0);
+        return z.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }) + (/T\d/.test(String(x)) ? " " + z.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "");
+      },
+      szRot = (k) => (/\d$/.test(k) ? k : I(k).split(" ")[0]);
+    function sazOutro(re) {
+      const el = document.getElementById("szout" + re),
+        SD = window.DiarioSazonalidade,
+        tk = SD && el ? SD.norm(el.value) : "";
+      if (tk) ((t.hs.ativo = tk), (t.hs.sdet = null));
+      else el && (el.setAttribute("aria-invalid", "true"), (el.placeholder = "Código inválido (ex.: ABEV3)"), (el.value = ""));
+    }
+    function sazTerm(re) {
+      const SD = window.DiarioSazonalidade,
+        MO = window.DiarioSazonalidadeMotor;
+      if (!SD || !MO) return f("Sazonalidade indisponível nesta versão.");
+      const R = t.hs,
+        tk = SD.norm(R.ativo) || "IBOV";
+      R.ativo = tk;
+      R.szVisto = R.szVisto || {};
+      R.szErr = R.szErr || {};
+      const rec = SD.atual(tk);
+      if (!R.szVisto[tk] || Date.now() - R.szVisto[tk] > 30 * 6e4) {
+        R.szVisto[tk] = Date.now();
+        SD.obter(tk)
+          .then(() => delete R.szErr[tk], (e) => (R.szErr[tk] = String((e && e.message) || e)))
+          .finally(() => t.hs.aba === "saz" && t.hs.ativo === tk && x(re));
+      }
+      const base = SD.PRIORIDADE.concat(j().extra.filter((k) => !SD.PRIORIDADE.includes(k)));
+      if (!base.includes(tk) && !SZ_OUTROS.includes(tk)) base.push(tk);
+      const chip = (k) => `<button class="g9b${k === tk ? " on" : ""}" role="tab" aria-selected="${k === tk}" data-hs="ativo|${k}|${re}">${l(szRot(k))}</button>`;
+      let h =
+        `<div class="g9bar" role="tablist" aria-label="Ações">${base.map(chip).join("")}</div>` +
+        `<div class="g9bar" role="tablist" aria-label="Outros mercados">${SZ_OUTROS.map(chip).join("")}</div>` +
+        `<div class="trrow"><input id="szout${re}" class="trin" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="Outro ativo (ex.: ABEV3)" aria-label="Outro ativo"><button class="trbtn" data-hs="outro|_|${re}">Ver</button></div>`;
+      if (!rec || !rec.body) return h + f(R.szErr[tk] ? "Não consegui carregar o histórico de " + tk + ": " + R.szErr[tk] : null);
+      const b = rec.body,
+        pb = b.unidade === "pb",
+        hoje = MO.hojeBR(),
+        temTotal = b.tipo === "acao" && b.totalDisponivel,
+        serie = temTotal && R.sser === "rt" ? "rt" : "rp",
+        anos = R.sjan != null ? R.sjan : MO.padrao(b, serie, hoje),
+        T = MO.tabela(b, { serie, anos, hoje }),
+        fv = (v, n = 2) => (v == null || !isFinite(v) ? "—" : pb ? (v > 0 ? "+" : "") + d(v, 0) + " pb" : c(v * 100, n)),
+        mesHoje = +hoje.slice(5, 7);
+      h +=
+        `<div class="g9bar" role="tablist" aria-label="Período">${[[5, "5 anos"], [10, "10 anos"], [15, "15 anos"], [20, "20 anos"], ["max", "Máximo"]]
+          .map(([a, n]) => `<button class="g9b${String(anos) === String(a) ? " on" : ""}" role="tab" aria-selected="${String(anos) === String(a)}" data-hs="sjan|${a}|${re}">${n}</button>`)
+          .join("")}</div>` +
+        (temTotal
+          ? `<div class="g9bar" role="tablist" aria-label="Série">${[["rp", "Preço"], ["rt", "Com proventos"]]
+              .map(([a, n]) => `<button class="g9b${serie === a ? " on" : ""}" role="tab" aria-selected="${serie === a}" data-hs="sser|${a}|${re}">${n}</button>`)
+              .join("")}</div>`
+          : "");
+      if (T.aviso) h += `<div class="trnote">${l(T.aviso)}</div>`;
+      h += m(
+        ["Mês", "Média", "Mediana", "Frequência de alta", "Anos"],
+        T.linhas.map(
+          (L) =>
+            `<tr class="${L.atual ? "eu" : ""}"><td><button class="trlk" data-hs="sdet|${L.mes}|${re}" aria-expanded="${R.sdet === L.mes}" aria-label="Detalhes de ${SZ_MES[L.mes - 1]}">${SZ_MES[L.mes - 1]}${L.atual ? " (mês atual)" : ""}</button></td><td class="num ${p(L.media)}">${fv(L.media)}</td><td class="num">${fv(L.mediana)}</td><td class="num">${L.pctPos != null ? d(L.pctPos, 0) + "%" : "—"}</td><td class="num${L.pequena ? " mut" : ""}">${L.n}${L.pequena ? "*" : ""}</td></tr>`,
+        ),
+        "saz",
+      );
+      const D = R.sdet ? T.linhas[R.sdet - 1] : null;
+      if (D && D.n)
+        h += `<div class="trnote"><b>${SZ_MES[D.mes - 1]}</b>: subiu em ${D.nPos} de ${D.n} anos (${d(D.pctPos, 0)}%), caiu em ${D.nNeg} (${d(D.pctNeg, 0)}%)${D.nEst ? ", estável em " + D.nEst : ""}. Melhor ${fv(D.melhor.v)} em ${D.melhor.ano}; pior ${fv(D.pior.v)} em ${D.pior.ano}.${D.dp != null ? " Desvio-padrão " + fv(D.dp).replace(/^\+/, "") + "." : ""}${D.faltam.length ? " Sem dado em " + D.faltam.join(", ") + "." : ""}</div>`;
+      else if (D) h += `<div class="trnote">Sem meses fechados de ${SZ_MES[D.mes - 1]} nesta janela.</div>`;
+      const P = MO.parcial(b, { hoje, serie, vivo: SD.vivo(tk) });
+      h += P
+        ? `<div class="trnote"><b>${szYm(P.mes)} em andamento</b>: <span class="num ${p(P.v)}">${fv(P.v)}</span> até ${l(szDia(P.ate))} (${l(P.fonte)}), contra o fechamento de ${l(szDia(P.base))}. Não entra na média, na mediana nem na frequência.</div>`
+        : `<div class="trnote">${SZ_MES[mesHoje - 1]}/${hoje.slice(0, 4)} ainda sem pregão com dado; não entra na estatística.</div>`;
+      const cob = T.cobertura,
+        lac = cob.lacunas || [];
+      h += `<div class="trfont">${l(b.nome || tk)}: ${MO.fmtAnos(cob.anos)} de histórico disponível (${szYm(cob.de)} a ${szYm(cob.ate)}${b.primeiroPregao ? ", primeiro pregão do código na fonte em " + szDia(b.primeiroPregao) : ""}).${T.janela ? " Nesta janela: " + szYm(T.janela.de) + " a " + szYm(T.janela.ate) + "." : ""}${lac.length ? " " + lac.length + (lac.length > 1 ? " meses" : " mês") + " sem dado: " + lac.slice(0, 6).map(szYm).join(", ") + (lac.length > 6 ? "…" : "") + "." : ""} Atualizado em ${l(szDia(new Date(rec.em).toISOString()))}${rec.desatualizado ? " (a fonte não respondeu agora; é o último dado bom)" : ""}.${T.linhas.some((L) => L.pequena) ? " * menos de " + MO.AMOSTRA_PEQUENA + " anos: amostra pequena." : ""}</div>`;
+      const LE = MO.leituras(b, { serie, anos, hoje }),
+        av = LE.filter((x) => x.tipo === "aviso"),
+        rest = LE.filter((x) => x.tipo !== "aviso");
+      if (rest.length)
+        h +=
+          `<div class="trsec">Leitura</div>` +
+          rest.slice(0, 3).map((x) => `<div class="trnote">${l(x.texto)}</div>`).join("") +
+          (rest.length > 3 ? `<details><summary class="trlk">Mais ${rest.length - 3} leituras</summary>${rest.slice(3).map((x) => `<div class="trnote">${l(x.texto)}</div>`).join("")}</details>` : "") +
+          av.map((x) => `<div class="trfont">${l(x.texto)}</div>`).join("");
+      const CP = MO.comparar(b, serie, hoje),
+        cel = (o) => (o && o.n ? `${fv(o.media, 1)} · ${d(o.pctPos, 0)}% (${o.n})` : "—");
+      h +=
+        `<details><summary class="trlk">Comparar 5, 10, 15 e 20 anos</summary>` +
+        m(
+          ["Mês", "5 anos", "10 anos", "15 anos", "20 anos", "Máximo"],
+          CP.map((L) => `<tr class="${L.mes === mesHoje ? "eu" : ""}"><td>${SZ_MES[L.mes - 1]}</td>${[5, 10, 15, 20, "max"].map((a) => `<td class="num">${cel(L.por[a])}</td>`).join("")}</tr>`),
+          "sazcmp",
+        ) +
+        `<div class="trfont">Cada célula: média · frequência de alta (anos com dado).</div></details>`;
+      const ev = b.eventos || {},
+        avs = b.avisos || [];
+      h +=
+        `<details><summary class="trlk">Como calculo</summary><div class="trnote">Retorno do mês = fechamento do último pregão do mês ÷ fechamento do último pregão do mês anterior − 1. Só meses fechados entram na média, na mediana e na frequência; o mês em andamento aparece à parte. Mês sem dado fica fora do denominador e nada é estimado. Frequência de alta = meses positivos ÷ meses com dado (variação zero conta como estável). Mediana verdadeira (com número par, média dos dois do meio). Janela de N anos = do ano atual − N + 1 até hoje; por isso o mês atual tem um ano a menos. Arredondo só na tela.</div>` +
+        `<div class="trnote">${pb ? "Juros: variação em pontos-base (pb)." : serie === "rt" ? "Série com proventos: preço ajustado mais dividendos e JCP reinvestidos (retorno total)." : "Série de preço: ajustada por desdobramentos, grupamentos e bonificações, sem dividendos nem JCP."}${b.nota ? " " + l(b.nota) : ""}</div>` +
+        (ev.desdobramentos && ev.desdobramentos.length ? `<div class="trnote">Eventos na fonte: ${ev.desdobramentos.slice(-6).map((e) => szDia(e.data) + " (" + l(e.fator) + ")").join(", ")}${ev.proventos ? "; " + ev.proventos + " proventos" : ""}.</div>` : ev.proventos ? `<div class="trnote">${ev.proventos} proventos registrados na fonte.</div>` : "") +
+        (avs.length ? `<div class="trnote">Avisos da fonte: ${avs.slice(0, 5).map((a) => l(a.texto)).join(" ")}</div>` : "") +
+        `</details>` +
+        `<div class="trfont">${l(b.fonte || "")}. Calculado no aparelho. Frequência do passado não é probabilidade do futuro. Para o Ibovespa desde 2000, eleições e fim de ano: <button class="trlk" data-trtela="SAZ">Sazonalidade completa</button></div>`;
+      return h;
     }
     ((t.hs = t.hs || { aba: "corr", jan: 250, ev: "copom", ativo: "IBOV" }),
       (s.HIST =
@@ -14604,11 +14692,9 @@ Validação do app: atenção a ` +
       (o.HIST = {
         load: k,
         body: (Q, re) => {
-          const ie = A();
-          if (!ie) return f(i("hist", j()).err || "");
           const R = t.hs,
             z = R.aba;
-          let oe = `<div class="g9bar">${[
+          let oe = `<div class="g9bar" role="tablist" aria-label="Biblioteca histórica">${[
             ["corr", "Correlação"],
             ["ev", "Copom, Fed e payroll"],
             ["hora", "Volatilidade por horário"],
@@ -14617,9 +14703,12 @@ Validação do app: atenção a ` +
           ]
             .map(
               ([me, be]) =>
-                `<button class="g9b${z === me ? " on" : ""}" data-hs="aba|${me}|${re}">${be}</button>`,
+                `<button class="g9b${z === me ? " on" : ""}" role="tab" aria-selected="${z === me}" data-hs="aba|${me}|${re}">${be}</button>`,
             )
             .join("")}</div>`;
+          if (z === "saz") return oe + sazTerm(re);
+          const ie = A();
+          if (!ie) return oe + f(i("hist", j()).err || "");
           if (z === "corr") {
             const me = [
                 "IBOV",
@@ -14733,38 +14822,6 @@ Validação do app: atenção a ` +
                 ) +
                 `<div class="trfont">Ciclo = mudanças seguidas da Selic no mesmo sentido; período vai até o começo do ciclo seguinte (ou hoje). ${me.length} ciclos em 10 anos: amostra pequena, cada ciclo teve um contexto diferente.</div>`
               : f("Sem a série da Selic agora.");
-          } else {
-            const me = Object.keys(ie.series),
-              be = me.includes(R.ativo) ? R.ativo : "IBOV",
-              X = dt(be),
-              xe = [
-                "jan",
-                "fev",
-                "mar",
-                "abr",
-                "mai",
-                "jun",
-                "jul",
-                "ago",
-                "set",
-                "out",
-                "nov",
-                "dez",
-              ],
-              $e = new Date().getMonth() + 1;
-            oe +=
-              `<div class="g9bar">${me.map((fe) => `<button class="g9b${fe === be ? " on" : ""}" data-hs="ativo|${fe}|${re}">${l(I(fe).split(" ")[0])}</button>`).join("")}</div>` +
-              (X
-                ? m(
-                    ["Mês", "Média", "Mediana", "Subiu em", "Anos"],
-                    X.out.map(
-                      (fe) =>
-                        `<tr class="${fe.m === $e ? "eu" : ""}"><td>${xe[fe.m - 1]}${fe.m === $e ? " (agora)" : ""}</td><td class="num ${p(fe.media)}">${c(fe.media)}</td><td class="num">${c(fe.mediana)}</td><td class="num">${fe.pos != null ? d(fe.pos, 0) + "%" : "—"}</td><td class="num">${fe.n}</td></tr>`,
-                    ),
-                    "saz",
-                  ) +
-                  `<div class="trfont">${l(I(be))}, ${X.de} a ${X.ate}: só ~10 anos por mês, amostra pequena. Para o Ibovespa desde 2000, eleições e fim de ano: <button class="trlk" data-trtela="SAZ">Sazonalidade completa</button></div>`
-                : "");
           }
           return (
             oe +
@@ -15243,7 +15300,15 @@ Validação do app: atenção a ` +
                 ? (t.hs.jan = +z)
                 : R === "ev"
                   ? (t.hs.ev = z)
-                  : R === "ativo" && (t.hs.ativo = z),
+                  : R === "ativo"
+                    ? ((t.hs.ativo = z), (t.hs.sdet = null))
+                    : R === "sjan"
+                      ? (t.hs.sjan = z === "max" ? "max" : +z)
+                      : R === "sser"
+                        ? (t.hs.sser = z)
+                        : R === "sdet"
+                          ? (t.hs.sdet = t.hs.sdet === +z ? null : +z)
+                          : R === "outro" && sazOutro(oe),
               x(+oe));
             return;
           }
