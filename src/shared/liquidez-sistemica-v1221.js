@@ -12,9 +12,12 @@
   let carregando = false;
   let ativoId = 'fed_repo';
   let agendado = 0;
+  let painelGuardado = null;
 
   const META = [
     {
+      rot: 'Repo do Fed',
+      paraVoce: { oque: 'Bancos americanos estão pegando dinheiro de emergência no Fed. Em dias assim a volatilidade costuma subir no S&P 500, no dólar e em cripto.', fazer: 'Day trade: mão menor e stop respeitado. Swing: não aumente posição em ativo de risco até o pedido voltar para perto de zero.' },
       id: 'fed_repo', reg: 'EUA', code: 'RPONTSYD', nome: 'Fed Overnight Repo (SRF)',
       fmt: (v) => 'US$ ' + v.toFixed(1) + ' bi', un: 'bi', refLine: 5,
       nivel: (v) => (v >= 15 ? 'estresse' : v >= 5 ? 'atencao' : 'normal'),
@@ -22,6 +25,8 @@
       impacto: 'Picos acima de US$ 5–15 bi sinalizam aperto de liquidez em Wall Street → aumenta volatilidade em S&P 500, Dólar, Ouro e Cripto.',
     },
     {
+      rot: 'Reverse Repo',
+      paraVoce: { oque: 'O colchão de dinheiro parado no Fed está quase vazio. Isso sozinho não derruba a bolsa, mas tira o amortecedor: se o Tesouro americano captar muito ou um banco apertar, o efeito chega mais rápido nos ativos de risco.', fazer: 'Day trade: mão menor em dia de leilão grande do Tesouro americano ou de dado forte dos EUA. Swing: evite aumentar posição em small caps e cripto; confira a Caixa do Tesouro ao lado, porque se ela subir rápido junto, o aperto é maior.' },
       id: 'fed_rrp', reg: 'EUA', code: 'RRPONTSYD', nome: 'Fed Reverse Repo (ON RRP)',
       fmt: (v) => 'US$ ' + v.toFixed(1) + ' bi', un: 'bi', refLine: 50,
       nivel: (v) => (v < 15 ? 'estresse' : v < 50 ? 'atencao' : 'normal'),
@@ -29,6 +34,8 @@
       impacto: 'Com o RRP seco (< US$ 50 bi), qualquer emissão pesada do Tesouro (TGA) drena liquidez direto das bolsas.',
     },
     {
+      rot: 'SOFR − IORB',
+      paraVoce: { oque: 'Está faltando dólar entre os bancos nos EUA: a taxa do mercado passou a que o Fed paga às reservas.', fazer: 'Day trade: cuidado com movimentos bruscos no dólar (WDO) e no índice; reduza a mão. Swing: evite aumentar posição em ativo de risco.' },
       id: 'sofr_iorb', reg: 'EUA', code: 'SOFR − IORB', nome: 'Spread SOFR − IORB',
       fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' bps', un: 'bps', refLine: 5,
       nivel: (v) => (v > 15 ? 'estresse' : v > 5 ? 'atencao' : 'normal'),
@@ -36,6 +43,8 @@
       impacto: 'Spread positivo acima de +5 bps indica escassez de dólar no interbancário (funding apertado).',
     },
     {
+      rot: 'Crédito HY',
+      paraVoce: { oque: 'Investidores estão cobrando bem mais para emprestar a empresas de risco nos EUA. Isso costuma vir junto com queda das bolsas no mundo.', fazer: 'Day trade: mão menor. Swing: proteja o lucro subindo o stop e evite novas compras em ações de risco.' },
       id: 'hy_oas', reg: 'EUA', code: 'BAMLH0A0HYM2', nome: 'Crédito High Yield (HY OAS)',
       fmt: (v) => v.toFixed(2) + '%', un: '%', refLine: 4.5,
       nivel: (v) => (v >= 6 ? 'estresse' : v >= 4.5 ? 'atencao' : 'normal'),
@@ -43,6 +52,8 @@
       impacto: 'Termômetro nº 1 de estresse de crédito em Wall Street: acima de 4,5%–6% costuma pressionar bolsas globais.',
     },
     {
+      rot: 'Curva 10a − 2a',
+      paraVoce: { oque: 'A curva americana está invertida: o juro de 2 anos paga mais que o de 10. É um sinal lento, de meses, de juro apertado.', fazer: 'Day trade: não muda nada hoje. Swing: fique atento quando a curva voltar a ficar positiva rápido, que historicamente antecede desaceleração.' },
       id: 'us_10y2y', reg: 'EUA', code: 'T10Y2Y', nome: 'Curva de Juros EUA (10Y − 2Y)',
       fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(2) + '%', un: '%', refLine: 0,
       nivel: (v) => (v < 0 ? 'atencao' : 'normal'),
@@ -50,6 +61,7 @@
       impacto: 'Curva invertida (< 0%) sinaliza juro restritivo; desinversão rápida historicamente antecede desaceleração.',
     },
     {
+      rot: 'Caixa do Tesouro',
       id: 'us_tga', reg: 'EUA', code: 'WTREGEN', nome: 'Conta do Tesouro EUA (TGA)',
       fmt: (v) => 'US$ ' + v.toFixed(0) + ' bi', un: 'bi', refLine: null,
       nivel: () => 'normal',
@@ -57,6 +69,8 @@
       impacto: 'Acompanhe em conjunto com o Reverse Repo: TGA subindo com RRP zerado aperta liquidez global.',
     },
     {
+      rot: 'Fluxo cambial',
+      paraVoce: { oque: 'Está saindo bem mais dólar do que entrando no Brasil. Isso pressiona o dólar (WDO) para cima e os juros futuros (DI).', fazer: 'Day trade: cuidado ao vender dólar contra esse fluxo. Swing: ações que dependem de juros, como varejo, construção e small caps, tendem a sofrer mais.' },
       id: 'br_fluxo_cambial', reg: 'BR', code: 'BCB SGS', nome: 'Fluxo Cambial Brasil',
       fmt: (v) => (v > 0 ? '+' : '') + 'US$ ' + v.toFixed(2) + ' bi', un: 'bi', refLine: 0,
       nivel: (v) => (v <= -8 ? 'estresse' : v <= -4 ? 'atencao' : 'normal'),
@@ -64,6 +78,7 @@
       impacto: 'Fluxo fortemente negativo pressiona Dólar (WDO) para cima e abre a curva DI.',
     },
     {
+      rot: 'Boletim Focus',
       id: 'br_focus', reg: 'BR', code: 'BCB Olinda', nome: 'Boletim Focus (IPCA / Selic)',
       fmt: (v, item) => {
         const ip = item?.ipca?.valor != null ? 'IPCA ' + item.ipca.valor.toFixed(2) + '%' : '';
@@ -83,6 +98,50 @@
     if (n === 'estresse') return { bg: 'rgba(239,68,68,.14)', bd: 'rgba(239,68,68,.45)', tx: '#f87171', lb: 'ESTRESSE' };
     if (n === 'atencao') return { bg: 'rgba(245,158,11,.14)', bd: 'rgba(245,158,11,.45)', tx: '#fbbf24', lb: 'ATENÇÃO' };
     return { bg: 'rgba(16,185,129,.12)', bd: 'rgba(16,185,129,.35)', tx: '#34d399', lb: 'NORMAL' };
+  }
+
+  /* v1457: leitura fixa (sem IA e sem número inventado) do que o nível muda para quem opera day trade ou swing no Brasil.
+     Usa só o nível de cada sinal já calculado pelas regras acima. */
+  function sinaisPorNivel(liq) {
+    const out = { estresse: [], atencao: [] };
+    for (const m of META) {
+      const it = liq?.itens?.[m.id];
+      if (!it || it.valor == null) continue;
+      const n = m.nivel(it.valor);
+      if (out[n]) out[n].push(m);
+    }
+    return out;
+  }
+  function explicar(liq) {
+    const s = sinaisPorNivel(liq), ne = s.estresse.length, na = s.atencao.length;
+    const nomes = (l) => l.map((m) => m.rot).join(', ');
+    const total = META.length;
+    let titulo, texto, fazer;
+    if (ne) {
+      titulo = ne + ' de ' + total + ' sinais em estresse' + (na ? ' e ' + na + ' em atenção' : '') + ': ' + nomes(s.estresse) + (na ? '; ' + nomes(s.atencao) : '');
+      texto = 'Estresse quer dizer que sobra pouco dinheiro no sistema para amortecer um choque. Não é ordem de vender: é sinal de que bolsa, small caps e cripto ficam mais sujeitas a quedas rápidas se vier notícia ruim.';
+      fazer = 'Enquanto o sinal estiver vermelho: day trade com mão menor e stop respeitado; swing sem aumentar posição em ativo de risco. Toque no cartão vermelho para ver o que ele significa.';
+    } else if (na) {
+      titulo = na + ' de ' + total + ' sinais em atenção: ' + nomes(s.atencao);
+      texto = 'Atenção ainda não é estresse. O mercado fica mais sensível a notícia, mas a liquidez segue funcionando.';
+      fazer = 'Opere o plano normal, sem aumentar a mão. Toque no cartão amarelo para ver o que ele significa.';
+    } else {
+      titulo = 'Todos os ' + total + ' sinais normais';
+      texto = 'Liquidez normal nos EUA e no Brasil: nenhum sinal pede cuidado extra hoje.';
+      fazer = 'Opere o plano normal.';
+    }
+    return { titulo, texto, fazer, estresse: s.estresse.map((m) => m.id), atencao: s.atencao.map((m) => m.id) };
+  }
+  function paraVoceHtml(m, niv) {
+    if (niv === 'normal' || !m.paraVoce) {
+      return `<div style="font-size:12px;color:var(--tx);margin-top:6px;line-height:1.4"><b>Para você hoje:</b> sinal normal, nada a mudar por causa dele.</div>`;
+    }
+    const c = corNivel(niv);
+    return `<div class="liq-pv" style="margin-top:8px;padding:9px 10px;border-radius:8px;background:${c.bg};border:1px solid ${c.bd};font-size:12px;line-height:1.45">
+      <b style="color:${c.tx}">${niv === 'estresse' ? 'Em estresse' : 'Em atenção (ainda não é estresse)'}: o que isso muda para você</b>
+      <div style="margin-top:3px;color:var(--tx)">${esc(m.paraVoce.oque)}</div>
+      <div style="margin-top:3px;color:var(--tx)"><b>O que fazer:</b> ${esc(m.paraVoce.fazer)}</div>
+    </div>`;
   }
 
   function svgChart(hist, refLine, corStroke, W, H) {
@@ -127,7 +186,8 @@
 #liq-sys-panel .liq-card{display:flex!important;flex-direction:column!important;justify-content:space-between!important;gap:5px!important;padding:10px!important;border-radius:10px!important;height:auto!important;min-height:80px!important;max-height:none!important;overflow:visible!important;cursor:pointer;min-width:0!important;white-space:normal!important;text-align:left!important;user-select:none;-webkit-tap-highlight-color:transparent}
 #liq-sys-panel .liq-card:focus-visible{outline:2px solid var(--ac,#d4af69);outline-offset:2px}
 #liq-sys-panel .liq-top{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
-#liq-sys-panel .liq-code{font-size:9.5px;font-weight:700;letter-spacing:.03em;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#liq-sys-panel .liq-code{font-size:9.5px;font-weight:700;letter-spacing:.02em;color:var(--mut);white-space:normal;overflow-wrap:anywhere;line-height:1.25;min-width:0}
+#liq-sys-panel .liq-top{align-items:flex-start!important}
 #liq-sys-panel .liq-badge{font-size:8.5px;font-weight:700;padding:1px 5px;border-radius:999px;white-space:nowrap;flex-shrink:0;line-height:1.35}
 #liq-sys-panel .liq-name{font-size:11.5px;font-weight:600;color:var(--tx);line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #liq-sys-panel .liq-bot{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:2px;min-width:0}
@@ -223,6 +283,7 @@
     const selNiv = selItem && selItem.valor != null ? selMeta.nivel(selItem.valor) : 'normal';
     const selCor = corNivel(selNiv);
     const notifPerm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+    const ex = explicar(dados);
 
     const cardsHtml = META.map((m) => {
       const it = dados.itens[m.id];
@@ -233,7 +294,7 @@
       const valTxt = temVal ? m.fmt(it.valor, it) : '–';
       return `<div role="button" tabindex="0" aria-pressed="${on ? 'true' : 'false'}" class="liq-card" data-liq-sel="${m.id}" style="border:1px solid ${on ? cor.tx : 'var(--bd)'};background:${on ? cor.bg : 'var(--bg)'}">
         <div class="liq-top">
-          <span class="liq-code">${m.reg} · ${esc(m.code)}</span>
+          <span class="liq-code" title="${esc(m.code)}">${m.reg} · ${esc(m.rot)}</span>
           <span class="liq-badge" style="background:${cor.bg};color:${cor.tx};border:1px solid ${cor.bd}">${cor.lb}</span>
         </div>
         <div class="liq-name">${esc(m.nome)}</div>
@@ -260,9 +321,15 @@
         <b style="font-size:15px">🏦 Liquidez &amp; Risco Sistêmico</b>
       </div>
       <div style="display:flex;align-items:center;gap:6px">
-        <span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:${geral.bg};color:${geral.tx};border:1px solid ${geral.bd}">${geral.lb}${dados.alertas?.length ? ' · ' + dados.alertas.length : ''}</span>
+        <span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:${geral.bg};color:${geral.tx};border:1px solid ${geral.bd}">${geral.lb}${dados.alertas?.length ? ' · ' + dados.alertas.length + (dados.alertas.length > 1 ? ' alertas' : ' alerta') : ''}</span>
         ${notifPerm === 'default' ? '<button type="button" class="btn s" data-liq-notif="1" style="font-size:11px;padding:4px 8px">🔔 Ativar alertas</button>' : ''}
       </div>
+    </div>
+    <div class="liq-resumo" style="margin-top:10px;padding:10px 12px;border-radius:10px;background:${geral.bg};border:1px solid ${geral.bd};font-size:12.5px;line-height:1.45">
+      <b style="color:${geral.tx}">${esc(ex.titulo)}</b>
+      <div style="margin-top:3px;color:var(--tx)">${esc(ex.texto)}</div>
+      <div style="margin-top:3px;color:var(--tx)"><b>O que fazer:</b> ${esc(ex.fazer)}</div>
+      <div style="margin-top:4px;color:var(--mut);font-size:11px">Normal, atenção e estresse seguem limites fixos de cada indicador (linha tracejada no gráfico). Leitura de contexto, não recomendação de compra ou venda.</div>
     </div>
     ${alertasHtml}
     <div class="liq-grid">${cardsHtml}</div>
@@ -277,6 +344,7 @@
       <div style="margin:8px 0 4px">${svgChart(selItem?.hist, selMeta.refLine, selCor.tx, 520, 130)}</div>
       <div style="font-size:12px;color:var(--mut);line-height:1.4"><b>O que mede:</b> ${esc(selMeta.desc)}</div>
       <div style="font-size:12px;color:var(--tx);margin-top:4px;line-height:1.4"><b>Impacto no mercado:</b> ${esc(selMeta.impacto)}</div>
+      ${selItem && selItem.valor != null ? paraVoceHtml(selMeta, selNiv) : ''}
     </div>`;
   }
 
@@ -323,7 +391,9 @@
       return;
     }
     if (!dados) return;
-    const el = existing || document.createElement('section');
+    /* v1457: reaproveita o painel já montado depois de um redesenho da tela (não refaz os gráficos à toa). */
+    const el = existing || painelGuardado || document.createElement('section');
+    painelGuardado = el;
     el.id = 'liq-sys-panel';
     el.className = 'card';
     el.style.marginTop = '12px';
@@ -339,14 +409,16 @@
     agendado = 0;
     const app = document.querySelector('#app:not(.v503-fantasma)');
     if (!app) return;
-    if (!dados) { void carregar(); return; }
+    if (!dados) { void carregar(); if (!dados) return; } /* v1457: do cache já monta neste quadro */
     montarBanner(app);
     montarPainelMercado(app);
   }
 
+  /* v1457: monta no mesmo quadro da tela (antes era um quadro depois e o Pulso pulava a cada redesenho). */
   function agendar() {
     if (agendado) return;
-    agendado = requestAnimationFrame(run);
+    agendado = 1;
+    try { run(); } finally { agendado = 0; }
   }
 
   document.addEventListener('click', (ev) => {
@@ -396,6 +468,6 @@
 
   if (window.TraderUI?.onRender) window.TraderUI.onRender('liquidez-sistemica-v1221', agendar);
   document.addEventListener('diario:render', agendar);
-  window.DiarioLiquidezSistemica = Object.freeze({ carregar, run, versao: 1226 });
+  window.DiarioLiquidezSistemica = Object.freeze({ carregar, run, explicar, versao: 1457 });
   setTimeout(agendar, 400);
 })();

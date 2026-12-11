@@ -1,4 +1,5 @@
 import {scanMercadoV954,cotacaoMetaV954} from './cotacoes-v954.mjs';
+import {serieSelicDasDecisoes} from './copom-decisoes-v1457.mjs';
 /* GERADO por scripts/gerar-worker-macro.cjs a partir de supabase/functions/macro — não edite aqui. */
 // Estudos históricos em índices dos EUA. Não usa dados pessoais nem produz sinais.
                                                
@@ -1137,8 +1138,8 @@ export async function sazonalidade() {
     gerado: new Date().toISOString(), hoje,
     ativos: ativos.map((a) => ({ k: a.k, n: a.n, membros: a.membros || null })),
     mes: szMesAMes(ativos, ib, hoje), fim_ano: szFimDeAno(ativos, ib, hoje), eleicoes: szEleicoes(ativos, ib, hoje),
-    copom: selic.length ? szCopom(ativos, ib, selic, hoje) : null,
-    fontes: 'Ibovespa e ações: Yahoo Finance (fechamento ajustado); dólar: PTAX venda e Selic meta: Banco Central (SGS 1 e 432). Setores: média das ações de cada cesta. Sem custos. Passado não garante resultado futuro.',
+    copom: selic.length ? szCopom(ativos, ib, selic, hoje) : szCopom(ativos, ib, serieSelicDasDecisoes(), hoje),
+    fontes: 'Ibovespa e ações: Yahoo Finance (fechamento ajustado); dólar: PTAX venda e Selic meta: Banco Central (SGS 1 e 432; quando o SGS não responde, decisões oficiais do Copom guardadas no app, de 2014 em diante). Setores: média das ações de cada cesta. Sem custos. Passado não garante resultado futuro.',
   };
   cSaz = { ts: Date.now(), v };
   return v;

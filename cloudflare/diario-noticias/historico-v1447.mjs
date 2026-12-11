@@ -34,7 +34,7 @@ const W = (titulo, url) => ({ nome: 'Wikipedia — ' + titulo, url });
 
 /* Selic antes de 2018 (não está na reserva da Máquina do Tempo): [data da decisão, taxa nova, direção].
  * Completa de 2014 em diante; antes disso, só as decisões que cercam os eventos do catálogo. Fonte: histórico do Copom no BCB. */
-const SELIC_ANTIGA = Object.freeze([
+export const SELIC_ANTIGA = Object.freeze([
   ['2002-10-14', 21.0, 'alta'], ['2008-09-10', 13.75, 'alta'], ['2009-01-21', 12.75, 'corte'],
   /* v1450: decisões de 2009 a 2011 para os acontecimentos novos desse período (fonte: histórico do Copom no BCB). */
   ['2009-03-11', 11.25, 'corte'], ['2009-04-29', 10.25, 'corte'], ['2009-06-10', 9.25, 'corte'], ['2009-07-22', 8.75, 'corte'],

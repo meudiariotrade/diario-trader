@@ -9863,6 +9863,33 @@ html[data-v427-tema=claro] .ext1329-kpis>div{background:#0F172A;color:#F8FAFC}
  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;grid-auto-flow:row!important;overflow-x:hidden!important;gap:1px!important}
  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button{min-width:0!important;width:auto!important;padding-inline:1px!important;font-size:10.5px!important;letter-spacing:-0.02em!important;overflow:hidden!important;text-overflow:clip!important;white-space:nowrap!important}
 }
+/* v1457 — "Cotações" aparecia cortado ("Cotaçõe") no iPhone: as 7 colunas tinham a mesma largura.
+   Agora cada aba ocupa a largura do próprio nome e o espaço que sobra é dividido; todos os nomes cabem numa linha. */
+@media (max-width:900px){
+ html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs{display:flex!important;flex-wrap:nowrap!important;grid-template-columns:none!important}
+ html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button{flex:1 1 auto!important;min-width:max-content!important;padding-inline:3px!important}
+}
+/* v1457 — Sazonalidade EUA (CPI, Payroll e FOMC): a grade das janelas usava a largura da tabela (min-width 500px)
+   e empurrava o cartão para fora da tela. Agora a grade fica na largura da tela e a tabela se ajusta a ela. */
+html:root body #app#app .v357-event-list{grid-template-columns:minmax(0,1fr)!important}
+html:root body #app#app .v357-event{min-width:0!important;max-width:100%!important}
+html:root body #app#app .v357-event>summary{display:flex!important;justify-content:flex-start!important;align-items:center!important;gap:8px!important;text-align:left!important}
+html:root body #app#app .v357-event>summary>span{margin-left:auto!important;flex:0 0 auto!important;white-space:nowrap!important;text-align:right!important}
+@media (max-width:680px){
+ html:root body #app#app .v357-extra .pro-table-scroll{margin:10px 0!important}
+ html:root body #app#app .v357-extra table.us-v357-table{min-width:0!important;width:100%!important;table-layout:fixed!important;white-space:normal!important;font-size:12px!important}
+ html:root body #app#app .v357-extra table.us-v357-table :is(th,td){padding:8px 3px!important;letter-spacing:0!important;overflow-wrap:anywhere!important;white-space:normal!important}
+ html:root body #app#app .v357-extra table.us-v357-table thead th{font-size:10.5px!important;line-height:1.25!important;vertical-align:bottom!important}
+ html:root body #app#app .v357-extra table.us-v357-table :is(th,td):first-child{width:31%!important}
+}
+/* v1457 — Long & Short, "Como ficaria a montagem": as células não quebravam linha e a terceira coluna saía da tela. */
+html:root:root:root body #app#app #v512-ls#v512-ls table.v512-tab{width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important}
+html:root:root:root body #app#app #v512-ls#v512-ls table.v512-tab :is(td,th){white-space:normal!important;overflow-wrap:anywhere!important;max-width:none!important}
+@media (max-width:680px){
+ html:root:root:root body #app#app #v512-ls#v512-ls table.v512-tab{font-size:12.5px!important}
+ html:root:root:root body #app#app #v512-ls#v512-ls table.v512-tab :is(td,th){padding:7px 3px!important}
+ html:root:root:root body #app#app #v512-ls#v512-ls table.v512-tab tr>:first-child{width:38%!important}
+}
 /* v1341/v1343 — Máquina do Tempo (Linha do Tempo, Ciclos de Juros & Hoje × Passado) */
 .mt1341-subtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 html body #app .ext1329-root .mt1341-subtabs>button{height:auto!important;min-height:38px!important;max-height:none!important;padding:8px 4px!important;font-size:12px!important;line-height:1.2!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}

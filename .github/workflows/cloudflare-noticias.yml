@@ -47,6 +47,8 @@ on:
       - 'cloudflare/diario-noticias/extremos-v1329.mjs'
       - 'cloudflare/diario-noticias/maquina-tempo-v1341.mjs'
       - 'cloudflare/diario-noticias/historico-v1447.mjs'
+      - 'cloudflare/diario-noticias/copom-decisoes-v1457.mjs'
+      - 'tests/v1457-copom-sazonalidade.test.cjs'
       - 'cloudflare/diario-noticias/cotacoes-ativos-v1454.mjs'
       - 'tests/v1454-preco-unico.test.cjs'
       - 'tests/v1455-preco-unico-b3sa3.test.cjs'
@@ -126,6 +128,7 @@ jobs:
       - run: node --check cloudflare/diario-noticias/telegram-pulso-v1457.mjs && node --test tests/v1457-pulso-telegram.test.cjs
       - run: node --check cloudflare/diario-noticias/historico-v1447.mjs && node --test tests/v1447-historico.test.cjs tests/v1450-associativo.test.cjs tests/v1452-limites.test.cjs
       - run: node --check cloudflare/diario-noticias/noticias-fontes-v1448.mjs && node --test tests/v1448-mais-fontes-noticias.test.cjs
+      - run: node --check cloudflare/diario-noticias/copom-decisoes-v1457.mjs && node --test tests/v1457-copom-sazonalidade.test.cjs
       - run: node --check cloudflare/diario-noticias/cotacoes-ativos-v1454.mjs && node --test tests/v1454-preco-unico.test.cjs tests/v1455-preco-unico-b3sa3.test.cjs
       - name: Conferir preços ao vivo contra o Yahoo (informativo)
         if: github.event_name != 'push'
