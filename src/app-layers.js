@@ -32793,7 +32793,9 @@ try {
       const data = root?.dataset.v789Day;
       if (!data || data !== ft() || data < V()) return;
       const base = S.days[data] ?? (S.days[data] = { chk: {} });
-      const dia = Tt() ? (base.us ?? (base.us = {})) : base;
+      /* No modo EUA o app já troca o dia pela versão EUA durante o toque; não descer mais um nível. */
+      const trocado = f(() => typeof MDU < "u" && MDU.k === data && base === MDU.obj, false);
+      const dia = trocado ? base : Tt() ? (base.us ?? (base.us = {})) : base;
       const p = dia.pl2 ?? (dia.pl2 = {});
       const antes = JSON.stringify(p.mods || []);
       p.mods = [...root.querySelectorAll("[data-v789-mode].on")].map(el => el.dataset.v789Mode);

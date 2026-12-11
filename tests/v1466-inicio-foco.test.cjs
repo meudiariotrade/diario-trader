@@ -26,7 +26,7 @@ const quieto = (page, ms = 900, teto = 5000) => page.evaluate(([ms, teto]) => ne
 const focoTela = (page) => page.evaluate(() => [...document.querySelectorAll('#app:not(.v503-fantasma) #v789-plano [data-v789-mode]')].filter((b) => b.classList.contains('on')).map((b) => b.dataset.v789Mode).sort());
 const focoSalvo = (page) => page.evaluate(() => {
   const raiz = document.querySelector('#app:not(.v503-fantasma) #v789-plano'); const d = S.days[raiz?.dataset.v789Day] || {};
-  return [...(((Tt() ? d.us : d) || {}).pl2?.mods || [])].sort();
+  return [...((((typeof MDM != 'undefined' && MDM === 'us') ? d.us : d) || {}).pl2?.mods || [])].sort();
 });
 
 for (const largura of [390, 1440]) {
@@ -69,6 +69,17 @@ for (const largura of [390, 1440]) {
       await quieto(page);
       assert.deepEqual(await focoSalvo(page), ['dt']);
       assert.deepEqual(await focoTela(page), ['dt']);
+
+      // Mesmo toque no modo Brasil (o de cima era o modo EUA, que o app usa à noite).
+      await page.evaluate(() => { mdmSet('br'); render(); });
+      await quieto(page);
+      await page.evaluate(() => { const r = document.querySelector('#app:not(.v503-fantasma) #v789-plano'); r.closest('details.v810-more').open = true; r.open = true; r.scrollIntoView({ block: 'center' }); });
+      await page.locator('#app #v789-plano [data-v789-mode]:visible', { hasText: 'Swing' }).first().click();
+      await page.waitForTimeout(250);
+      await page.evaluate(() => render());
+      await quieto(page);
+      assert.ok((await focoTela(page)).includes('sw'), 'Swing não ficou marcado no modo Brasil');
+      assert.ok((await focoSalvo(page)).includes('sw'), 'Swing não foi salvo no modo Brasil');
 
       fs.mkdirSync('test-results', { recursive: true });
       await page.evaluate(() => { const r = document.querySelector('#app:not(.v503-fantasma) #v789-plano'); r.closest('details.v810-more').open = true; r.open = true; r.scrollIntoView({ block: 'center' }); });
