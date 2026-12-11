@@ -70,6 +70,21 @@ for (const largura of [390, 1440]) {
       assert.deepEqual(await focoSalvo(page), ['dt']);
       assert.deepEqual(await focoTela(page), ['dt']);
 
+      // v1471: "Salvar plano" no modo EUA grava meta, perda máxima e viés no dia certo.
+      await page.locator('#app #v789-plano [data-v789-field="metaDia"]:visible').first().fill('300');
+      await page.locator('#app #v789-plano [data-v789-field="maxP"]:visible').first().fill('150');
+      await page.locator('#app #v789-plano select[data-v789-field="vies"]:visible').first().selectOption('compra');
+      await page.locator('#app #v789-plano [data-v789-action="save"]:visible').first().click();
+      await quieto(page);
+      await page.evaluate(() => render());
+      await quieto(page);
+      const plano = await page.evaluate(() => {
+        const raiz = document.querySelector('#app:not(.v503-fantasma) #v789-plano'); const d = ((S.days[raiz.dataset.v789Day] || {}).us) || {};
+        const campo = (k) => raiz.querySelector(`[data-v789-field="${k}"]`)?.value;
+        return { meta: d.metaDia, maxP: d.maxP, vies: d.pl2?.vies, mods: d.pl2?.mods, tela: [campo('metaDia'), campo('maxP'), campo('vies')] };
+      });
+      assert.deepEqual(plano, { meta: 300, maxP: 150, vies: 'compra', mods: ['dt'], tela: ['300', '150', 'compra'] }, 'Salvar plano não guardou no modo EUA');
+
       // Mesmo toque no modo Brasil (o de cima era o modo EUA, que o app usa à noite).
       await page.evaluate(() => { mdmSet('br'); render(); });
       await quieto(page);

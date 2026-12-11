@@ -32750,7 +32750,9 @@ try {
       const data = root.dataset.v789Day;
       if (data !== ft() || data < V()) return false;
       const base = S.days[data] ?? (S.days[data] = { chk: {} });
-      const dia = Tt() ? (base.us ?? (base.us = {})) : base;
+      /* v1471: no modo EUA o app já troca o dia pela versão EUA durante o toque; não descer mais um nível. */
+      const trocado = f(() => typeof MDU < "u" && MDU.k === data && base === MDU.obj, false);
+      const dia = trocado ? base : Tt() ? (base.us ?? (base.us = {})) : base;
       const p = dia.pl2 ?? (dia.pl2 = {});
       const anterior = JSON.stringify({metaDia:dia.metaDia,maxP:dia.maxP,estado:dia.estado,pl2:p,cl:dia.cl});
       const value = (key) => root.querySelector('[data-v789-field="' + key + '"]')?.value ?? "";
