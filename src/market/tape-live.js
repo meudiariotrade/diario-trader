@@ -125,6 +125,8 @@
     if(painel)root.DiarioInteligenciaEtapa1?.atualizarPulso?.();
     // v1438: cards de mercado do Início acompanham a barra (mesmos caches, sem rede).
     if(tab==='home')root.DiarioVivo?.atualizarInicio?.();
+    // v1469: Radar da Mesa aberto no Início segue WIN, WDO e DI ao vivo (mesmos caches, sem rede).
+    if(tab==='home')root.__dt1469RadarVivo?.();
     if(!painel&&tab!=='mercado')return;
     if(root.DIARIO_DEMO||typeof navigator!=='undefined'&&navigator.onLine===false)return;
     if(Date.now()-ultimaBordaV1027<30000)return;

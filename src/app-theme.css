@@ -10291,3 +10291,8 @@ html:root body dialog#conselho-ia-resposta .mut{color:#B4AEA4!important}
 #app .dt1465-rc i{display:block;font-style:normal;font-size:11.5px;font-weight:800;letter-spacing:.04em;color:var(--gold,#A9813E);margin-bottom:3px}
 #app .dt1465-rc p,#app .dt1465-vazio{margin:0;font-size:13.5px;line-height:1.45;color:var(--tx,inherit)}
 #app .dt1465-radar>button{justify-self:start}
+/* v1469: Radar da Mesa ao vivo (WIN, WDO e DI) */
+#app .dt1465-rc p.dt1469-vivo{font-variant-numeric:tabular-nums;margin-bottom:2px}
+#app .dt1465-rc p.dt1469-vivo b.g{color:var(--g)}
+#app .dt1465-rc p.dt1469-vivo b.r{color:var(--r)}
+#app .dt1465-rc p.dt1469-vivo small{color:var(--mut);font-size:11.5px;margin-left:4px}
