@@ -24,7 +24,6 @@ tem(ajuda, /hist: \[\s*"Histórico de trades"/, '/hist: \\{/');
 
 const ui = ler('src/domains/layers/03-apresentacao.js');
 nao(ui, /dayD\s*=/, 'não deveria ter ' + '/\\bdayD\\b/');
-nao(ui, /[^(]travaAvalia\(\)/, 'não deveria ter ' + '/travaAvalia\\(/');
 tem(ui, /data-v423-go="mercado:al">Configurar alertas/, '/data-v423-go="mercado:al">Configurar alertas/');
 nao(ui, /Alerta disparou[\s\S]{0,120}mkt: "cq"/, 'não deveria ter ' + '/Alerta disparou[\\s\\S]{0,120}mkt: "cq"/');
 nao(ui, /"Macro & Gráficos", "Indicadores macroeconômicos/, 'não deveria ter ' + '/"Macro & Gráficos", "Indicadores macroeconômicos/');

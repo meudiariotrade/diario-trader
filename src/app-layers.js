@@ -33461,7 +33461,7 @@ try {
             <button type="button" class="dt975-btn-glass" data-dt975-calc-toggle="1">Calculadora</button>
           </div>
           ${(() => {
-            const tv = f(() => typeof travaEstado === "function" ? travaEstado() : null, null); // v1478: travaAvalia não existe; o selo nunca mostrava Travado/Pausa
+            const tv = f(() => typeof travaAvalia === "function" ? travaAvalia() : null, null);
             const tc = f(() => (typeof S !== "undefined" && S?.ax?.trava) || {}, {});
             const txtTv = tv?.duro?.length
               ? `🔒 Travado: ${b(tv.duro[0])}`
