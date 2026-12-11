@@ -47,11 +47,19 @@ for (const largura of [390, 1440]) {
       await page.waitForTimeout(250);
       await page.locator('#app #v789-plano > summary:visible').first().click();
       await page.waitForTimeout(300);
+      if (process.env.SONDA) await page.evaluate(() => {
+        window.__log1466 = [];
+        const tg = DOMTokenList.prototype.toggle; DOMTokenList.prototype.toggle = function (...a) { const r = tg.apply(this, a); try { if (a[0] === 'on' && this.contains !== undefined && (this.value || '').includes('btn s')) window.__log1466.push(['toggle', r, (new Error().stack || '').split('\n').slice(1, 5).join(' | ')]); } catch {} return r; };
+        if (typeof window.render === 'function') { const rr = window.render; window.render = function (...a) { window.__log1466.push(['render', (new Error().stack || '').split('\n').slice(1, 6).join(' | ')]); return rr.apply(this, a); }; }
+        const sv = window.save; if (typeof sv === 'function') window.save = function (...a) { window.__log1466.push(['save', JSON.stringify(S.days['2026-12-11']?.us?.pl2?.mods || null)]); return sv.apply(this, a); };
+        addEventListener('click', (e) => window.__log1466.push(['click-window', e.target?.dataset?.v789Mode || e.target?.tagName]), true);
+      });
       for (const nome of ['Day trade', 'Opções']) {
         await page.locator('#app #v789-plano [data-v789-mode]:visible', { hasText: nome }).first().click();
         await page.waitForTimeout(250);
       }
       const logo = await focoTela(page);
+      if (process.env.SONDA) console.log('v1466 log', largura, JSON.stringify(await page.evaluate(() => window.__log1466)));
       if (process.env.SONDA) console.log('v1466 sonda', JSON.stringify(await page.evaluate(async () => {
         const src = [...document.scripts].map((x) => x.src).filter((x) => /camadas|app-layers/.test(x));
         const txt = await Promise.all(src.map((u) => fetch(u).then((r) => r.text()).then((t) => t.includes('salvaFoco1466')).catch((e) => String(e))));
