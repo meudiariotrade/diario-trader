@@ -100,7 +100,8 @@ export function candidatos(agenda, agora) {
   for (const e of lista(agenda?.eventos)) {
     if (!e || !PAISES_ALERTA.includes(e.p) || e.rotina || e.extra) continue;
     const imp = e.imp | 0;
-    const chave = imp === 0 && RE_MACRO_CHAVE.test(String(e.orig || e.t || ''));
+    // v1466: o título em português também conta ("Inflação ao consumidor (CPI) mensal" tem orig "Inflation Rate MoM").
+    const chave = imp === 0 && RE_MACRO_CHAVE.test(String(e.orig || '') + ' ' + String(e.t || ''));
     if (imp < 1 && !chave) continue;
     const t = Date.parse(e.em);
     if (!Number.isFinite(t)) continue;
@@ -108,6 +109,39 @@ export function candidatos(agenda, agora) {
     else if (agora - t >= 3 * 60e3 && agora - t <= 45 * 60e3) pos.push(e);
   }
   return { pre, pos };
+}
+
+/** v1466: IPCA oficial do IBGE (SIDRA, tabela 1737) quando o calendário do TradingView demora a preencher o resultado. */
+export const VAR_IPCA_IBGE = Object.freeze({ 'Inflation Rate MoM': '63', 'Inflation Rate YoY': '2265' });
+/** Mês de referência (AAAAMM): o mês anterior ao da divulgação, no horário de Brasília. */
+export function periodoReferencia(emIso) {
+  const t = Date.parse(emIso);
+  if (!Number.isFinite(t)) return null;
+  const d = new Date(t - 3 * 3600e3);
+  let y = d.getUTCFullYear(), m = d.getUTCMonth();
+  if (m === 0) { y--; m = 12; }
+  return `${y}${String(m).padStart(2, '0')}`;
+}
+/** Valor de uma variável do agregado do IBGE no período pedido; null se o período ainda não saiu. */
+export function valorIbge(json, variavel, periodo) {
+  const v = lista(json).find((x) => String(x?.id) === String(variavel));
+  return num(v?.resultados?.[0]?.series?.[0]?.serie?.[periodo]);
+}
+const numBr = (v) => (v == null ? null : num(String(v).replace(/[%\s]/g, '').replace(/\./g, '').replace(',', '.')));
+/** Evento da agenda → mesmo formato de eventoTV (projeção e anterior vêm do texto da agenda). */
+export function eventoAgenda(e) {
+  return { id: String(e.id ?? ''), p: String(e.p || ''), orig: String(e.orig || e.t || ''), em: e.em || null, per: '', data_divulgacao: e.em || null, data_vigencia: null, fonte: '', coletado_em: new Date().toISOString(), atual: null, proj: numBr(e.proj), ant: numBr(e.ant), un: '%', escala: '' };
+}
+/** Completa o resultado do IPCA com o número oficial do IBGE do mês de referência certo (nunca de outro mês). */
+export function completarIpcaIbge(e, ev, json) {
+  const variavel = e?.p === 'BR' ? VAR_IPCA_IBGE[e.orig] : null;
+  if (!variavel || (ev && ev.atual != null)) return ev;
+  const periodo = periodoReferencia(e.em);
+  const v = periodo ? valorIbge(json, variavel, periodo) : null;
+  if (v == null) return ev;
+  const ag = eventoAgenda(e);
+  const base = ev || ag;
+  return { ...base, proj: base.proj ?? ag.proj, ant: base.ant ?? ag.ant, atual: v, un: '%', fonte: 'IBGE (SIDRA, tabela 1737, ' + periodo + ')' };
 }
 
 /** Evento bruto do TradingView → números (sem formatação). */
@@ -516,7 +550,7 @@ export function montarAlerta(reg, agora = Date.now()) {
     }
   }
 
-  L.push('', `<i>Calendário: TradingView. Reação: TradingView; histórico: Yahoo. ${esc(horaSp(agora))} (BRT). Informativo, sem recomendação.</i>`);
+  L.push('', `<i>${/^IBGE/.test(String(reg.fonte || '')) ? 'Resultado: IBGE; consenso: TradingView' : 'Calendário: TradingView'}. Reação: TradingView; histórico: Yahoo. ${esc(horaSp(agora))} (BRT). Informativo, sem recomendação.</i>`);
   return L.join('\n');
 }
 
@@ -528,6 +562,12 @@ async function calendario(f, de, ate, pais) {
   if (!r.ok) throw new Error('calendário ' + r.status);
   const j = await r.json();
   return lista(j?.result ?? j);
+}
+async function ipcaIbge(f, periodo) {
+  if (!/^\d{6}$/.test(String(periodo || ''))) return null;
+  const r = await f(`https://servicodados.ibge.gov.br/api/v3/agregados/1737/periodos/${periodo}/variaveis/63|2265?localidades=N1[all]`, { headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(10e3) });
+  if (!r.ok) throw new Error('ibge ' + r.status);
+  return r.json();
 }
 /** Divulgações anteriores do mesmo indicador (até 5 anos), cache de 20 dias no KV. */
 async function historicoEvento(env, f, ev) {
@@ -634,6 +674,7 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     feitos.push({ id: e.id, status: 'snapshot' });
   }
   const gruposPos = agruparEventosRelacionados(pos);
+  let ibge = null;
   for (const grupo of gruposPos) {
     const e = grupo.principal;
     const tPrinc = Date.parse(e.em);
@@ -644,6 +685,10 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     const t = Date.parse(e.em);
     let ev = null;
     try { ev = (await calendario(f, t - 3600e3, t + 3600e3, e.p)).map(eventoTV).find((x) => x && (x.id === String(e.id) || (x.orig === e.orig && x.em === e.em))); } catch { /* tenta na próxima rodada */ }
+    if ((!ev || ev.atual == null) && e.p === 'BR' && VAR_IPCA_IBGE[e.orig]) {
+      ibge ||= ipcaIbge(f, periodoReferencia(e.em)).catch(() => null);
+      ev = completarIpcaIbge(e, ev, await ibge);
+    }
     if (!ev || ev.atual == null) { feitos.push({ id: e.id, status: 'sem_resultado' }); continue; }
     // Invalidação automática de cache: se o dado Veio foi preenchido agora ou mudou no feed, regenera em modo pós-divulgação.
     if (lockObj && lockObj.atual != null && Number(lockObj.atual) === Number(ev.atual)) continue;
@@ -666,7 +711,7 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     const validacao = validarDadoMacro({ ...ev, t: e.t || ev.orig }, hist, reacao);
     const mudanca = analisarMudancaEconomica({ ...ev, t: e.t || ev.orig }, hist, est);
     const relacao = { consolidado: grupo.consolidado, evitou_dupla_contagem: grupo.evitou_dupla_contagem, associados: grupo.associados.map((a) => ({ id: a.id, t: a.t || a.orig, orig: a.orig, em: a.em })), resumo_relacao: grupo.resumo_relacao };
-    const reg = { id: String(e.id), p: ev.p, t: e.t || ev.orig, orig: ev.orig, em: ev.em || e.em, per: ev.per, atual: ev.atual, proj: ev.proj, ant: ev.ant, un: ev.un, escala: ev.escala, est, mudanca, relacao, eventos_concorrentes: concorrentes, reacao, hist: histC, validacao, grande: GRANDE.test(ev.orig), modo: 'pos_divulgacao', votos: { up: 0, down: 0 } };
+    const reg = { id: String(e.id), p: ev.p, t: e.t || ev.orig, orig: ev.orig, em: ev.em || e.em, per: ev.per, fonte: ev.fonte, atual: ev.atual, proj: ev.proj, ant: ev.ant, un: ev.un, escala: ev.escala, est, mudanca, relacao, eventos_concorrentes: concorrentes, reacao, hist: histC, validacao, grande: GRANDE.test(ev.orig), modo: 'pos_divulgacao', votos: { up: 0, down: 0 } };
     const regs = lista(await env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null));
     reg.leitura = await leituraConselho(env, reg, memoria(regs, reg.orig));
     reg.schwartz20 = montarAnaliseSchwartz20(reg, 'pendente');
@@ -679,6 +724,9 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify([reg, ...regs.filter((r) => r.id !== reg.id)].slice(0, MAX_LISTA))).catch(() => {});
     await env.NEWS_CACHE.put(lock, JSON.stringify({ em: ms, enviado, atual: ev.atual, modo: 'pos_divulgacao' }), { expirationTtl: 30 * 86400 }).catch(() => {});
     feitos.push({ id: e.id, status: enviado ? 'enviado' : 'registrado' });
+    // v1466: um dado completo por rodada. Dois na mesma rodada passavam do limite de requisições do Worker
+    // ("Too many subrequests") e o Telegram falhava; o próximo sai na rodada seguinte, 2 minutos depois.
+    break;
   }
   return feitos;
 }
