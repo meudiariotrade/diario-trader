@@ -34,6 +34,8 @@ export function metodoConselhoV1007(edition,prompt){
  const id=edition==='ativo'?(/ATIVO TÉCNICO|parecer técnico|setup técnico/i.test(prompt)?'livermore':'graham'):edition==='carteira'?'markowitz':edition;
  return (metodoV1007.get(id)||'')+' '+qualidadeV1007;
 }
+/* v1485: edições com dados do próprio usuário (diário e carteira) não vão para modelos gratuitos. */
+export const EDICOES_PRIVADAS_V1485=new Set(['diario','carteira']);
 export async function generate(env,prompt,edition,validarResultado=null,opcoes={}){
  const base='https://generativelanguage.googleapis.com/v1beta/models/';
  const material=edition==='material-estudio';
@@ -59,7 +61,7 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
   mistral,
   {nome:'Groq',key:env.GROQ_API_KEY,url:'https://api.groq.com/openai/v1/chat/completions',model:'openai/gpt-oss-20b'},
   {nome:'OpenRouter',key:env.OPENROUTER_API_KEY,url:'https://openrouter.ai/api/v1/chat/completions',model:'openrouter/free'}
- ].filter(r=>r.key);
+ ].filter(r=>r.key&&!(r.nome==='OpenRouter'&&EDICOES_PRIVADAS_V1485.has(edition)));/* v1485: modelos :free guardam o pedido */
  // v937: dados de Diário, Estudos e carteira nunca saem para IA anônima sem contrato.
  // A alternativa sem chave é o Workers AI vinculado à própria conta Cloudflare.
  if(edition==='public'&&env.ALLOW_PUBLIC_AI_FALLBACK==='1')

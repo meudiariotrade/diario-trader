@@ -265,7 +265,8 @@ export async function gerarTexto(system: string, prompt: string, opt: { json?: b
   if(opt.geminiModelos?.length){const g=fila.find(p=>p.id==='gemini');if(g)g.modelos=[...new Set(opt.geminiModelos)];}
   const desativados = new Set(lista(env('IA_DESLIGAR')).map((x) => x.toLowerCase()));
   const chaveReserva = env('OPENROUTER_API_KEY');
-  if (chaveReserva && !desativados.has('openrouter') && !desativados.has('openrouter-reserva')) {
+  // v1485: a reserva também respeita `excluir` (pedidos com dados privados não vão para modelos :free).
+  if (chaveReserva && !desativados.has('openrouter') && !desativados.has('openrouter-reserva') && !(opt.excluir || []).includes('openrouter-reserva')) {
     fila.push({
       id: 'openrouter-reserva', nome: 'OpenRouter Reserva', tipo: 'openai', chave: chaveReserva,
       url: 'https://openrouter.ai/api/v1/chat/completions', modelos: [],
