@@ -52,7 +52,7 @@ export function mesclarFinnhubV940(snapshot,extra){
   exists.add(k);itens.push(x);
  }
  itens.sort((a,b)=>String(b.d||'').localeCompare(String(a.d||'')));
- return {...snapshot,itens:itens.slice(0,70),
+ return {...snapshot,itens:itens.slice(0,260),
   fontesOk:[...new Set([...(snapshot.fontesOk||[]),...extra.fontesOk])],
   fontesIndisponiveis:[...new Set([...(snapshot.fontesIndisponiveis||[]),...(extra.fontesIndisponiveis||[])])]};
 }
