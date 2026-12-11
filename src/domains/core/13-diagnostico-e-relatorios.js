@@ -5138,15 +5138,18 @@ function fhAplica(code, tvPx, tvD1, grupo = "") {
 }
 async function fhChave() {
   if (FH.tok === null || Date.now() - FH.tokEm > 6e5) {
-    let tok = "";
+    let tok = "", resp = false;
     try {
       const a = typeof cfg === "function" ? cfg() : null;
       if (a && typeof SESS < "u" && SESS && SESS.at) {
         const r = await fetch(a.url + "/functions/v1/finnhub-token", { method: "POST", headers: { "Content-Type": "application/json", apikey: a.key, Authorization: "Bearer " + SESS.at }, body: "{}", signal: AbortSignal.timeout(1e4) });
-        tok = r.ok ? String((await r.json()).token || "") : "";
+        const j = r.ok ? await r.json() : {};
+        tok = String(j.token || "");
+        // v1485: a chave é só do dono; para as outras contas a resposta vale 10 min (sem perguntar a cada 30 s).
+        resp = r.ok && j.motivo === "somente_dono";
       }
     } catch {}
-    ((FH.tok = tok), (FH.tokEm = tok ? Date.now() : Date.now() - 57e4), (window.fhTokServidor = tok)); // sem login ainda: tenta de novo em 30 s
+    ((FH.tok = tok), (FH.tokEm = tok || resp ? Date.now() : Date.now() - 57e4), (window.fhTokServidor = tok)); // sem login ainda: tenta de novo em 30 s
     // v625: o Terminal também passa a usar a chave do servidor (não depende mais do campo colado).
     try {
       tok && window.TR && !window.TR.fh && (window.TR.fhWanted || []).length && window.TRM && window.TRM.trFinnhub(window.TR.fhWanted);
