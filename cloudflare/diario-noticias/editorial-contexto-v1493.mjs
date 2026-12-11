@@ -45,11 +45,27 @@ export function sessaoDaContribuicao(calc, carteira) {
   const ultimo = Math.max(...calc.itens.map((x) => Date.parse(x.at)).filter(fin));
   return { calc, dia, ultimo: new Date(ultimo).toISOString(), altas, baixas, concentracao3: abs > 0 ? top3.reduce((s, x) => s + Math.abs(x.pts), 0) / abs * 100 : null, top3: top3.map((x) => x.t) };
 }
+/** Pelas rotas do próprio Worker (cache de borda já existente); sem elas, como o Pulso faz. */
+async function carteiraLocal(buscarLocal) {
+  const r = await buscarLocal('/v1/indices-b3');
+  const j = r && r.ok ? await r.json().catch(() => null) : null;
+  const c = j?.indices?.IBOV;
+  return c?.redutor > 0 && Array.isArray(c.itens) ? c : null;
+}
+async function cotacoesLocais(buscarLocal, br) {
+  const itens = {};
+  for (let i = 0; i < br.length; i += 60) {
+    const r = await buscarLocal('/v1/cotacoes-ativos?br=' + encodeURIComponent(br.slice(i, i + 60).join(','))).catch(() => null);
+    const j = r && r.ok ? await r.json().catch(() => null) : null;
+    if (j?.itens) Object.assign(itens, j.itens);
+  }
+  return { itens };
+}
 export async function contribuicaoSessao(env, ms, deps = {}) {
-  const carteira = deps.carteira || await carteiraIbov(env).catch(() => null);
+  const carteira = deps.carteira || await (deps.buscarLocal ? carteiraLocal(deps.buscarLocal) : carteiraIbov(env)).catch(() => null);
   if (!carteira) return null;
   const br = carteira.itens.map((x) => x[0]);
-  const cot = deps.cotacoes || await cotarAtivos({ br, us: [] }, deps.fetchFn || fetch, ms).catch(() => null);
+  const cot = deps.cotacoes || await (deps.buscarLocal ? cotacoesLocais(deps.buscarLocal, br) : cotarAtivos({ br, us: [] }, deps.fetchFn || fetch, ms)).catch(() => null);
   const cotas = {}, fontes = new Set();
   for (const t of br) { const q = cot?.itens?.['BR:' + t]; if (q && q.px > 0 && q.ant > 0) { cotas[t] = { px: q.px, base: q.ant, at: q.at }; fontes.add(q.fonte || 'TradingView'); } }
   const s = sessaoDaContribuicao(calcularContribuicao(carteira, cotas), carteira);
@@ -134,7 +150,12 @@ export async function coletarContextoEditorial(env, ms, tipo, dia, deps = {}) {
   if (tipo === 'fechamento' || tipo === 'bomdia') out.ibov = await contribuicaoSessao(env, ms, deps).catch(() => null);
   if (horaDaSazonalidade(tipo, dia)) {
     out.sazonalidade = {};
-    await Promise.all(SAZ_ATIVOS.map(async (a) => { try { out.sazonalidade[a.tk] = await obterSazonalidade(a, env, deps.fetchFn || fetch, ms); } catch { /* sem série, sem linha */ } }));
+    await Promise.all(SAZ_ATIVOS.map(async (a) => {
+      try {
+        if (deps.buscarLocal) { const r = await deps.buscarLocal('/v1/sazonalidade?tk=' + a.tk); const j = r && r.ok ? await r.json() : null; if (j && Array.isArray(j.meses)) out.sazonalidade[a.tk] = j; }
+        else out.sazonalidade[a.tk] = await obterSazonalidade(a, env, deps.fetchFn || fetch, ms);
+      } catch { /* sem série, sem linha */ }
+    }));
   }
   return out;
 }

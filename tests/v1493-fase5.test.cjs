@@ -256,3 +256,25 @@ test('app: módulo registrado, sem rede nova fora do Worker público e Índices 
   assert.match(e1, /\.\.\.\(w\.DiarioContextoEditorial\?\.paraRadio\(ctxEd\)\|\|\{\}\)/);
   assert.match(e1, /progKey!=='abertura'&&w\.DiarioIndicesB3\?\.contribuicaoIbov/);
 });
+
+test('Jornal: carteira, cotações e sazonalidade vêm das rotas do próprio Worker, sem rede direta', async () => {
+  const C = await imp('cloudflare/diario-noticias/editorial-contexto-v1493.mjs');
+  const rotas = [];
+  const q = (v) => ({ px: 50 * (1 + v / 100), ant: 50, at: AT, fonte: 'TradingView' });
+  const meses = Array.from({ length: 12 }, (_, i) => [(2000 + i) + '-12', i % 3 ? 0.02 : -0.01]);
+  const local = async (r) => {
+    rotas.push(r);
+    if (r === '/v1/indices-b3') return new Response(JSON.stringify({ indices: { IBOV: { ...CART_PESO, data: '2026-12-08' } } }));
+    if (r.startsWith('/v1/cotacoes-ativos')) return new Response(JSON.stringify({ itens: Object.fromEntries(CART.itens.map(([t]) => ['BR:' + t, q(t === 'VALE3' ? 3 : 0.1)])) }));
+    if (r.startsWith('/v1/sazonalidade')) return new Response(JSON.stringify({ meses }));
+    if (r === '/v1/sentimento') return new Response(JSON.stringify({ b3: { valor: 55, ontem: 50, rotulo: 'Neutro' } }));
+    return new Response('{}', { status: 404 });
+  };
+  let rede = 0;
+  const ctx = await C.coletarContextoEditorial({}, Date.parse('2026-12-11T11:00:00Z'), 'bomdia', '2026-12-01', { buscarLocal: local, fetchFn: async () => { rede++; return new Response('{}'); } });
+  assert.equal(rede, 0);
+  assert.ok(rotas.includes('/v1/indices-b3') && rotas.some((r) => r.startsWith('/v1/cotacoes-ativos')) && rotas.includes('/v1/sazonalidade?tk=IBOV'));
+  assert.equal(ctx.ibov.dia, '2026-12-10');
+  const B = C.blocosContexto('bomdia', ctx, '2026-12-11');
+  assert.deepEqual(B.map((b) => b[0]), ['📊 Quem mexeu no Ibovespa no pregão anterior', '🌡️ Medo e Ganância', '🗓️ Sazonalidade de dezembro']);
+});
