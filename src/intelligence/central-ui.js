@@ -1,0 +1,119 @@
+/* v1446 — Cérebro central, fase 15: visão integrada na ficha da empresa e resumo executivo no Início.
+ * Mesmo visual das fichas (cartões escuros, números tabulares, alvos de 40px), sem animação nova.
+ * A IA só roda por toque: "Pedir revisão do Conselho" usa o fluxo já existente do monitor de teses. */
+;(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.DiarioCentralUI = api;
+})(typeof window !== 'undefined' ? window : globalThis, function (w) {
+  'use strict';
+  const VERSAO = 1446;
+  const req = (g, f) => w[g] || (typeof require === 'function' ? require(f) : null);
+  const C = () => req('DiarioCentralConsolidador', './central-consolidador.js');
+  const M = () => req('DiarioCentralModulos', './central-modulos.js');
+  const EV = () => req('DiarioCentralEventos', './central-eventos.js');
+  const MEM = () => req('DiarioCentralMemoria', './central-memoria.js');
+  const E = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const CONF = { alta: 'Confiança alta', media: 'Confiança média', baixa: 'Confiança baixa' };
+  const dataBR = (iso) => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'; };
+  const SIT = { confirma: 'confirma', mantem: 'mantém', enfraquece: 'enfraquece', invalida: 'invalida', sem_dados: 'sem dados' };
+  let cssOk = false;
+
+  function htmlEmpresa(tk, o = {}) {
+    let c;
+    try { c = C().consolidar(tk, o); } catch (e) { return '<p class="ct-mut">Visão integrada indisponível agora.</p>'; }
+    css();
+    const R = c.respostas;
+    const alertas = c.alertas.slice(0, 3).map((a) => `<li class="ct-al ct-${a.nivel === 'alto' ? 'alto' : 'medio'}">${E(a.texto)}</li>`).join('');
+    const contra = c.contradicoes.slice(0, 2).map((x) => `<li class="ct-al ct-medio">${E(x.texto)}</li>`).join('');
+    const perguntas = c.perguntas.map((k) => R[k] ? `<div class="ct-qa"><dt>${E(R[k].pergunta)}</dt><dd>${E(R[k].texto)}${R[k].fonte ? `<small>Fonte: ${E(R[k].fonte)}</small>` : ''}</dd></div>` : '').join('');
+    const esp = (R.conselho?.especialistas || []).map((p) => `<li><b>${E(p.nome)}</b> <span class="ct-sit ct-${E(p.situacao)}">${E(SIT[p.situacao] || p.situacao)}</span><small>${E(String(p.leitura || '').slice(0, 220))}</small></li>`).join('');
+    const est = M().estadoTese(c.tk, o);
+    const ped = EV().pedidos({ empresa: c.id });
+    const acoes = [];
+    if (est.teseId) acoes.push(`<button type="button" class="ct-btn" data-ct-tese="${E(est.teseId)}">Abrir a tese</button>`);
+    if (est.teseId) acoes.push(`<button type="button" class="ct-btn${ped.some((p) => p.modulo === 'conselho') ? ' ct-pri' : ''}" data-ct-conselho="${E(est.teseId)}" data-ct-empresa="${E(c.id)}">Pedir revisão do Conselho</button>`);
+    acoes.push('<button type="button" class="ct-btn" data-fa-ir="hist">Fundamentos 10 anos</button>', '<button type="button" class="ct-btn" data-fa-ir="pesq">Investigar com a Áurea</button>', `<button type="button" class="ct-btn" data-ct-ir="ev">Eventos</button>`);
+    return `<div class="ct1446" data-ct-empresa-box="${E(c.tk)}">
+<p class="ct-resumo">${E(c.resumo)}</p>
+<div class="ct-meta"><span class="ct-conf ct-c-${E(c.confianca)}">${E(CONF[c.confianca])}</span><span>Atualizado ${E(dataBR(c.atualizadoEm))}</span>${c.lacunas.length ? `<span>Faltam: ${E(c.lacunas.join(', '))}</span>` : ''}</div>
+${alertas || contra ? `<ul class="ct-als" aria-label="Alertas prioritários">${alertas}${contra}</ul>` : ''}
+${ped.length ? `<p class="ct-mut">${ped.length === 1 ? '1 pedido de análise aberto' : ped.length + ' pedidos de análise abertos'}: ${E(ped[0].motivos[0])}</p>` : ''}
+<details class="ct-det"><summary>As 13 respostas, com as fontes</summary><dl>${perguntas}</dl></details>
+${esp ? `<details class="ct-det"><summary>Os 7 especialistas (cada um com a sua opinião)</summary><ul class="ct-esp">${esp}</ul><p class="ct-ia">Conteúdo gerado por IA na revisão do Conselho.</p></details>` : ''}
+<div class="ct-acts">${acoes.join('')}</div></div>`;
+  }
+
+  function htmlPainel(o = {}) {
+    let p;
+    try { p = C().painelExecutivo(o); } catch { return ''; }
+    if (!p.posicoes && !p.teses) return '';
+    css();
+    const est = p.estados || {};
+    const kv = (rot, val, sub) => `<div><span>${E(rot)}</span><b>${E(val)}</b>${sub ? `<small>${E(sub)}</small>` : ''}</div>`;
+    const ruins = (est.enfraquecida || 0) + (est.potencialmente_invalidada || 0);
+    const k = [
+      kv('Teses', p.teses ? `${p.teses - ruins - (est.sob_pressao || 0)} ok` : '—', p.teses ? `${est.sob_pressao || 0} sob pressão · ${ruins} enfraquecidas ou piores` : 'Nenhuma tese registrada'),
+      kv('Eventos importantes', p.radar ? String(p.radar.alta) : '—', p.radar ? `${p.radar.total} no radar` : ''),
+      kv('Carteira com evento importante', p.impacto.pesoComEventoAlto != null ? String(p.impacto.pesoComEventoAlto).replace('.', ',') + '%' : '—', 'do valor'),
+      kv('Risco (perda de 1 dia em 95% dos dias)', p.risco?.var95Pct != null ? 'até ' + String(p.risco.var95Pct).replace('.', ',') + '%' : '—', p.risco ? 'motor único de risco' : 'calcule em Risco da carteira'),
+    ].join('');
+    const pr = p.prioridades.map((x) => `<li class="ct-al ct-${x.nivel === 'alto' ? 'alto' : 'medio'}">${x.tk ? `<button type="button" class="ct-tk" data-fa-abrir="${E(x.tk)}" aria-label="Abrir a ficha de ${E(x.tk)}">${E(x.tk)}</button> ` : ''}${E(x.texto)}</li>`).join('');
+    const ped = p.pedidos.aurea + p.pedidos.conselho;
+    return `<div class="ct1446 ct-painel"><h3 class="pc-h3">Resumo executivo</h3><div class="ct-kvs">${k}</div>
+${pr ? `<ul class="ct-als" aria-label="Prioridades">${pr}</ul>` : '<p class="ct-mut">Nada exige atenção agora nos dados do app.</p>'}
+${ped ? `<p class="ct-mut">${ped} ${ped === 1 ? 'pedido aberto' : 'pedidos abertos'} para a Áurea ou o Conselho. Abra a ficha da empresa para pedir a análise.</p>` : ''}
+${p.semConselho.length ? `<p class="ct-mut">Sem revisão do Conselho há mais de 90 dias: ${E(p.semConselho.slice(0, 6).join(', '))}.</p>` : ''}
+${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`;
+  }
+
+  /* Aprendizado (fase 14): placar de previsões, para a tela de teses ou a ficha. */
+  function htmlAprendizado() {
+    const a = MEM()?.aprendizado?.();
+    if (!a || !a.porOrigem.length) return '';
+    css();
+    const L = a.porOrigem.slice(0, 8).map((x) => `<li><b>${E(x.chave)}</b> ${x.taxa != null ? E(String(x.taxa).replace('.', ',') + '% de acerto') : E(x.aviso || '')}<small>${x.acerto} acertos · ${x.erro} erros · ${x.neutro} neutros · ${x.inconclusivo} sem dado · ${x.abertas} abertas</small></li>`).join('');
+    return `<details class="ct-det ct1446"><summary>Histórico de acertos das previsões</summary><ul class="ct-esp">${L}</ul><p class="ct-mut">${E(a.regra)}${a.integridade.ok ? '' : ' Atenção: o registro foi alterado fora do app.'}</p></details>`;
+  }
+
+  function css() {
+    const d = w.document;
+    if (cssOk || !d?.createElement || !d.head) return;
+    cssOk = true;
+    const s = d.createElement('style');
+    s.textContent = `
+.ct1446{font-variant-numeric:tabular-nums;font-size:13px}.ct-resumo{margin:0 0 6px;color:#E2E8F0;line-height:1.45}
+.ct-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:#94A3B8;margin:4px 0}.ct-conf{font-weight:600}.ct-c-alta{color:#86EFAC}.ct-c-media{color:#FDE68A}.ct-c-baixa{color:#FCA5A5}
+.ct-als{list-style:none;margin:6px 0;padding:0}.ct-al{border:1px solid #1E232E;border-left:3px solid #64748B;border-radius:8px;padding:8px 10px;margin:6px 0;background:#11141C;color:#E2E8F0;overflow-wrap:anywhere}
+.ct-al.ct-alto{border-left-color:#EF4444}.ct-al.ct-medio{border-left-color:#F59E0B}
+.ct-mut{color:#94A3B8;font-size:12px;margin:6px 0}.ct-det{margin:6px 0}.ct-det summary{cursor:pointer;min-height:40px;line-height:40px;color:#93C5FD}
+.ct-qa{border-bottom:1px solid #1E232E;padding:6px 0}.ct-qa dt{color:#CBD5E1;font-weight:600}.ct-qa dd{margin:2px 0 0;color:#E2E8F0}.ct-qa small,.ct-esp small{display:block;color:#64748B;font-size:11px;margin-top:2px}
+.ct-esp{list-style:none;margin:0;padding:0}.ct-esp li{padding:6px 0;border-bottom:1px solid #1E232E}.ct-sit{font-size:12px;color:#94A3B8}.ct-confirma,.ct-mantem{color:#86EFAC}.ct-enfraquece{color:#FDE68A}.ct-invalida{color:#FCA5A5}
+.ct-ia{font-size:11px;color:#64748B}.ct-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ct-btn,.ct-tk{min-height:40px;min-width:40px;padding:6px 12px;border-radius:8px;border:1px solid #1E232E;background:#0F1420;color:#F8FAFC;font-size:12px;cursor:pointer}.ct-btn.ct-pri{border-color:#93C5FD;color:#93C5FD}
+.ct-kvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0}.ct-kvs span{display:block;color:#64748B;font-size:12px}.ct-kvs b{font-size:16px}.ct-kvs small{display:block;color:#64748B;font-size:11px}`;
+    d.head.appendChild(s);
+  }
+
+  /* Cliques: abre a tese, pede revisão do Conselho (toque do usuário) e leva às seções da ficha. */
+  if (w.document?.addEventListener) {
+    w.document.addEventListener('click', (e) => {
+      const t = e.target?.closest?.('[data-ct-tese]');
+      if (t) { e.preventDefault(); try { w.DiarioFicha?.fechar?.(); w.DiarioTeses?.abrir?.(t.dataset.ctTese); } catch {} return; }
+      const c = e.target?.closest?.('[data-ct-conselho]');
+      if (c) {
+        e.preventDefault();
+        const id = c.dataset.ctConselho, emp = c.dataset.ctEmpresa;
+        c.disabled = true; c.textContent = 'Revisando…';
+        Promise.resolve(w.DiarioTeses?.revisarNoConselho?.(id)).then(() => { for (const p of EV().pedidos({ empresa: emp, modulo: 'conselho' })) EV().concluirPedido(p.id); c.textContent = 'Revisão pedida'; }).catch(() => { c.disabled = false; c.textContent = 'Pedir revisão do Conselho'; });
+        return;
+      }
+      const ir = e.target?.closest?.('[data-ct-ir]');
+      if (ir) { e.preventDefault(); const sec = w.document.querySelector(`#fa-sheet [data-fa-sec="${ir.dataset.ctIr}"]`); try { sec?.scrollIntoView?.({ behavior: w.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth', block: 'start' }); } catch {} }
+      const p = e.target?.closest?.('[data-fa-ir="pesq"]');
+      if (p && p.closest('.ct1446')) { const box = p.closest('[data-ct-empresa-box]'); const id = box && w.DiarioCentralAtivos?.idDe?.(box.dataset.ctEmpresaBox); for (const x of EV().pedidos({ empresa: id, modulo: 'aurea' })) EV().concluirPedido(x.id); }
+    });
+  }
+
+  return Object.freeze({ VERSAO, htmlEmpresa, htmlPainel, htmlAprendizado });
+});

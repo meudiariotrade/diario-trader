@@ -73,7 +73,27 @@ export function normalizarPedidoTeseV1439(body){
  const mc=obj(body.macro)?body.macro:null;
  const macro=mc?{itens:(Array.isArray(mc.itens)?mc.itens:[]).slice(0,14).flatMap(i=>{const nome=txt(i?.nome,60);return nome&&fin(i?.valor)?[{nome,valor:i.valor,variacaoPct:fin(i.variacaoPct)?i.variacaoPct:null,data:txt(i.data,25)}]:[]}),
   agenda:lista(mc.agenda,8,160),fonte:txt(mc.fonte,160)}:null;
- return {tese,fundamentos,mudancas,carteira,tecnico,macro};
+ const ce=obj(body.central)?body.central:null;
+ const central=ce?normalizarCentralV1446(ce):null;
+ return central?{tese,fundamentos,mudancas,carteira,tecnico,macro,central}:{tese,fundamentos,mudancas,carteira,tecnico,macro};
+}
+
+/* v1446: pacote único do cérebro central, igual para os 7 especialistas. Só números e fatos com fonte; nada é obrigatório. */
+const VALIDACOES_V1446=['verificado','corroborado','fonte_unica','contraditorio','hipotese','nao_verificado'];
+const ESTADOS_TESE_V1446=['fortalecida','inalterada','sob_pressao','enfraquecida','potencialmente_invalidada','sem_tese'];
+export function normalizarCentralV1446(ce){
+ if(!obj(ce))return null;
+ const pj=obj(ce.precoJusto)?ce.precoJusto:null;
+ const precoJusto=pj&&fin(pj.justo)?{justo:pj.justo,preco:fin(pj.preco)?pj.preco:null,margemPct:fin(pj.margemPct)?pj.margemPct:null,metodo:txt(pj.metodo,60),fonte:txt(pj.fonte,120)}:null;
+ const ind=obj(ce.indicadores)?ce.indicadores:{};
+ const indicadores={};
+ for(const [k,v] of Object.entries(ind).slice(0,16))if(/^[a-zA-Z]{1,20}$/.test(k)&&fin(v))indicadores[k]=Math.round(v*1e4)/1e4;
+ const eventos=(Array.isArray(ce.eventos)?ce.eventos:[]).slice(0,8).flatMap(e=>{const titulo=txt(e?.titulo,200);return titulo?[{tipo:txt(e.tipo,40),titulo,quando:txt(e.quando,25),validacao:VALIDACOES_V1446.includes(e?.validacao)?e.validacao:'nao_verificado',fonte:txt(e.fonte,80)}]:[]});
+ const aurea=(Array.isArray(ce.aurea)?ce.aurea:[]).slice(0,6).flatMap(a=>{const texto=txt(a?.texto,240);return texto?[{texto,validacao:VALIDACOES_V1446.includes(a?.validacao)?a.validacao:'nao_verificado'}]:[]});
+ const et=obj(ce.estadoTese)?ce.estadoTese:null;
+ const estadoTese=et&&ESTADOS_TESE_V1446.includes(et.estado)?{estado:et.estado,motivos:lista(et.motivos,4,220)}:null;
+ const out={precoJusto,indicadores:Object.keys(indicadores).length?indicadores:null,eventos,aurea,estadoTese,fonte:txt(ce.fonte,160)};
+ return out.precoJusto||out.indicadores||out.eventos.length||out.aurea.length||out.estadoTese?out:null;
 }
 
 /* Números com lastro: os enviados, as frações em % e as variações entre a revisão e o balanço atual. */
@@ -109,7 +129,8 @@ export function normalizarRevisaoTeseV1439(raw,fonte=''){
   if(!situacao||leitura.length<15)continue;
   vistos.set(id,{id,especialista:LENTES[id]||id,foco:ESPECIALISTAS_TESE_V1439.find(e=>e.id===id).foco,situacao,leitura,
    evidencias:(Array.isArray(p.evidencias)?p.evidencias:[]).slice(0,4).map(x=>safe(x,220)).filter(Boolean),
-   lacunas:(Array.isArray(p.lacunas)?p.lacunas:[]).slice(0,3).map(x=>safe(x,200)).filter(Boolean)});
+   lacunas:(Array.isArray(p.lacunas)?p.lacunas:[]).slice(0,3).map(x=>safe(x,200)).filter(Boolean),
+   ...extrasParecerV1446(p,safe)});
  }
  const substantivos=[...vistos.values()].filter(p=>p.situacao!=='sem_dados');
  if(substantivos.length<2)return null;
@@ -134,6 +155,23 @@ export function normalizarRevisaoTeseV1439(raw,fonte=''){
  };
 }
 
+/* v1446: campos opcionais de cada parecer (a favor, contra, riscos, impacto, horizontes, confiança e o que mudaria a opinião).
+ * Só entram quando vêm preenchidos; um parecer antigo continua válido sem eles. */
+const HORIZ_V1446=['positivo','neutro','negativo','sem_dados'];
+export function extrasParecerV1446(p,safe=(s,m)=>txt(s,m)){
+ const l=(a,n,m)=>(Array.isArray(a)?a:[]).slice(0,n).map(x=>safe(x,m)).filter(Boolean);
+ const out={};
+ const fav=l(p?.favoraveis,3,200),con=l(p?.contrarios,3,200),ris=l(p?.riscos,3,200),muda=l(p?.muda_se,3,200);
+ if(fav.length)out.favoraveis=fav;
+ if(con.length)out.contrarios=con;
+ if(ris.length)out.riscos=ris;
+ if(muda.length)out.muda_se=muda;
+ const imp=safe(p?.impacto,240);if(imp.length>=8)out.impacto=imp;
+ if(obj(p?.horizontes)){const h={};for(const k of ['curto','medio','longo'])if(HORIZ_V1446.includes(p.horizontes[k]))h[k]=p.horizontes[k];if(Object.keys(h).length)out.horizontes=h}
+ if(['alta','media','baixa'].includes(p?.confianca))out.confianca=p.confianca;
+ return out;
+}
+
 /* ---------------- sem IA: só o que os dados dizem ---------------- */
 export function revisaoDeterministicaTeseV1439(p){
  const {tese,fundamentos,mudancas,carteira,tecnico,macro}=p;
@@ -153,6 +191,15 @@ export function revisaoDeterministicaTeseV1439(p){
  const helmer=par('helmer','sem_dados','Vantagem competitiva exige leitura qualitativa, indisponível nesta rodada.',tese.vantagens?[`Vantagens que você registrou: ${tese.vantagens}`]:[],[]);
  const dalio=par('dalio','sem_dados','Leitura de geopolítica e ciclo de dívida indisponível nesta rodada.',carteira?.porPais?.slice(0,3)||[],[]);
  const pareceres=[graham,helmer,munger,markowitz,livermore,schwartz,dalio];
+ const conf=mudancas.filter(x=>x.tipo==='confirma').map(x=>x.texto),contra=mudancas.filter(x=>x.nivel!=='info'&&x.tipo!=='confirma').map(x=>x.texto);
+ for(const x of pareceres){
+  if(x.situacao==='sem_dados'){x.confianca='baixa';continue}
+  if(conf.length)x.favoraveis=conf.slice(0,3);
+  if(contra.length&&x.evidencias.length)x.contrarios=x.evidencias.slice(0,3);
+  x.confianca='baixa';
+  const muda=[tese.invalida,tese.confirma].filter(Boolean).map(s=>txt(s,200));
+  if(muda.length)x.muda_se=muda.slice(0,2);
+ }
  const alertas=pareceres.filter(x=>['invalida','enfraquece'].includes(x.situacao)).map(x=>x.especialista);
  return {
   sintese_aurea:alertas.length?`Os dados pedem uma nova avaliação da tese de ${tese.tk}: ${alertas.join(', ')} apontam mudanças. A leitura completa do Conselho volta quando a IA estiver disponível.`:`Os dados disponíveis não mostram mudança que derrube a tese de ${tese.tk}. A leitura completa do Conselho volta quando a IA estiver disponível.`,
@@ -171,9 +218,12 @@ const SYS='Você é Áurea, estrategista-chefe do Conselho do Diário de Trader,
  +'3) situacao de cada parecer: "confirma" (dados novos reforçam a tese), "mantem" (nada relevante mudou), "enfraquece", "invalida" (uma condição de invalidação da própria tese foi atingida) ou "sem_dados" (faltam os dados do seu papel; não opine sem dados). '
  +'4) Não faça votação nem force consenso. Divergência só entre dois pareceres com dados e posições realmente diferentes, citando a evidência de cada lado. '
  +'5) Munger contesta a tese ativamente. 6) NUNCA recomende comprar, vender, zerar, aumentar ou reduzir posição, nem tamanho de mão: o objetivo é ajudar o usuário a reavaliar a própria tese. Não use notação R. '
- +'7) Termine com perguntas que o usuário deve responder para revisar a tese e condições observáveis para acompanhar.'+REGRA_UNIVERSAL_EVIDENCIAS_V1084;
+ +'7) Termine com perguntas que o usuário deve responder para revisar a tese e condições observáveis para acompanhar. '
+ +'8) Todos os especialistas recebem o mesmo pacote de dados (inclusive "central", quando houver). Eventos e notícias com validacao diferente de "verificado" ou "corroborado" são alegações, não fatos. '
+ +'9) Em cada parecer com dados, diga também o que pesa a favor e contra, os riscos, o impacto na tese, a leitura de curto, médio e longo prazo, a sua confiança e o que faria você mudar de opinião.'+REGRA_UNIVERSAL_EVIDENCIAS_V1084;
 const CONTRATO='Contrato de "resultado": {"sintese_aurea":"2 a 4 frases: o que mudou, quais lentes veem a tese mais forte ou mais fraca e o que o usuário precisa decidir",'
- +'"pareceres":[{"id":"graham|helmer|munger|markowitz|livermore|schwartz|dalio","situacao":"confirma|mantem|enfraquece|invalida|sem_dados","leitura":"2 a 4 frases no papel do especialista","evidencias":["fato dos dados"],"lacunas":["dado que faltou"]}],'
+ +'"pareceres":[{"id":"graham|helmer|munger|markowitz|livermore|schwartz|dalio","situacao":"confirma|mantem|enfraquece|invalida|sem_dados","leitura":"2 a 4 frases no papel do especialista","evidencias":["fato dos dados"],"lacunas":["dado que faltou"],'
+ +'"favoraveis":["..."],"contrarios":["..."],"riscos":["..."],"impacto":"efeito na tese em 1 frase","horizontes":{"curto":"positivo|neutro|negativo|sem_dados","medio":"...","longo":"..."},"confianca":"alta|media|baixa","muda_se":["condição observável que mudaria o parecer"]}],'
  +'"divergencias":[{"a":"id","b":"id","tema":"...","posicao_a":"...","posicao_b":"...","por_que":"por que divergem"}],'
  +'"concordancias":["ponto comum com base nos dados"],'
  +'"contestacao_munger":{"premissa_mais_fragil":"...","pior_cenario":"..."},'

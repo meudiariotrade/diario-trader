@@ -421,6 +421,11 @@ async function pintaReacoes(tk,body,sig){
  }
  try{const ks=Object.keys(cache);if(ks.length>60)ks.sort((a,b)=>cache[a].em-cache[b].em).slice(0,ks.length-60).forEach(x=>delete cache[x]);localStorage.setItem(RX,JSON.stringify(cache))}catch{}
 }
+/* v1446: visão integrada do cérebro central. Só lê os módulos; a IA continua só por toque. */
+function pintaCentral(tk,body,sig){
+ const box=body.querySelector('[data-fa-sec="central"] .fa-in');if(!box||!w.DiarioCentralUI)return;
+ Promise.resolve().then(()=>w.DiarioCentralModulos?.sincronizarResearch?.(tk)).catch(()=>{}).then(()=>w.DiarioCentralModulos?.rodada?.()).catch(()=>{}).then(()=>{if(sig.aborted||aberto!==tk)return;try{box.innerHTML=w.DiarioCentralUI.htmlEmpresa(tk)}catch{box.innerHTML='<p class="fa-mut">Visão integrada indisponível agora.</p>'}});
+}
 async function montar(tk){
  const el=d.getElementById('fa-sheet');if(!el)return;
  ctrl?.abort();ctrl=new AbortController();const sig=ctrl.signal;fx=null;posNiveis=null;
@@ -431,6 +436,7 @@ async function montar(tk){
  body.innerHTML=
   '<header class="fa-head"><div class="fa-tit">'+(w.DiarioLogos?.html?.(tk,28)||'')+'<div><b>'+E(tk)+'</b><small data-fa-nome></small></div></div><div class="fa-px" data-fa-px>'+(q?'<b>'+N(q.px)+'</b><small class="'+((q.d1||0)>=0?'fa-pos':'fa-neg')+'">'+(q.d1!=null?P(q.d1,2):'')+'</small>'+(w.DiarioSelo?.html?.(q,{ativo:tk})||'<small>'+E(q.fonte||'')+'</small>'):'<small>Buscando último fechamento…</small>')+'</div></header>'+
   '<div class="fa-acts"><button type="button" data-fa-ir="hist">Avaliação 10 anos</button><button type="button" data-fa-ir="tec">Técnico</button><button type="button" data-fa-ir="pesq">Pesquisa com IA</button><button type="button" data-fa-ir="term">Gráfico no Terminal</button></div>'+
+  (w.DiarioCentralUI?sec('central','Visão integrada','<p class="fa-mut">Juntando o que cada módulo sabe desta empresa…</p>'):'')+
   (pos?sec('pos','Sua posição','<div class="fa-grid"><div class="fa-kv"><span>Quantidade</span><b>'+N(pos.q,0)+'</b></div><div class="fa-kv"><span>Valor</span><b>'+N(pos.v)+'</b></div><div class="fa-kv"><span>Peso na carteira</span><b>'+P(pos.peso)+'</b></div></div>'):'')+
   sec('ops','Suas operações',opsHtml(ops))+
   sec('ev','Próximos eventos',eventosHtml(tk))+
@@ -454,6 +460,7 @@ async function montar(tk){
  body.querySelector('[data-fa-sec="fund"] .fa-in').innerHTML=fundHtml(tk,f);
  body.querySelector('[data-fa-sec="agenda"] .fa-in').innerHTML=agendaHtml(f,null);
  pintaComp(tk,f);
+ pintaCentral(tk,body,sig);
  proventos(tk,sig).then(pv=>{if(!sig.aborted&&aberto===tk)body.querySelector('[data-fa-sec="agenda"] .fa-in').innerHTML=agendaHtml(f,pv)}).catch(()=>{});
 }
 function montarFut(tk,key,el,sig){
