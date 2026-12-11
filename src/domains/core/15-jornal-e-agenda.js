@@ -1148,7 +1148,8 @@ var jrAgoraK;
 {
   const e = vMercado;
   vMercado = function () {
-    return MKT.tab === "jr" ? vJornal() : e.apply(this, arguments);
+    // v1467: a tela antiga do Jornal saiu; o Jornal fica na Central de Notícias.
+    return e.apply(this, arguments);
   };
 }
 function jrTexto(e) {
