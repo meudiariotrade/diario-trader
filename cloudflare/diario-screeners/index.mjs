@@ -106,6 +106,22 @@ async function geminiTTS(env,texto,voz,estilo='aula'){
 async function logado(env,req){
  try{return Boolean(await autenticarUsuario(env,req))}catch{return false}
 }
+/* v1485: limite por conta (Rate Limiting da Cloudflare, sem gravar no KV) para rotas que gastam cota paga
+ * de provedores (voz Gemini e pesquisa web). Sem o binding, segue como antes. Devolve o uid ou um Response. */
+/* v1485: um motor por isolate (não por pedido), para o cache de 10 min das pesquisas valer entre chamadas. */
+let gilAtualV1485=null,motorAtualV1485=null;
+function gilV1485(env){if(!gilAtualV1485||gilAtualV1485.env!==env)gilAtualV1485={env,v:criarGlobalIntelligenceLayer({env})};return gilAtualV1485.v}
+function motorWebV1485(env){if(!motorAtualV1485||motorAtualV1485.env!==env)motorAtualV1485={env,v:criarMotorWebResearch({env})};return motorAtualV1485.v}
+export async function sessaoComLimiteV1485(env,req,binding){
+ let uid=null;try{uid=await autenticarUsuario(env,req)}catch{uid=null}
+ if(!uid)return null;
+ const lim=env?.[binding];
+ if(lim&&typeof lim.limit==='function'){
+  let ok=true;try{ok=(await lim.limit({key:uid})).success}catch{ok=true}
+  if(!ok)return json({ok:false,error:'Muitos pedidos em sequência. Aguarde um minuto e tente de novo.'},429);
+ }
+ return uid;
+}
 const screenersWorker={
  async fetch(request,env,ctx){
   const url=new URL(request.url);
@@ -128,7 +144,9 @@ const screenersWorker={
   // reserva. Agora o pré-voo libera POST e as rotas exigem sessão (usam cota de provedores de busca).
   if(url.pathname==='/v1/inteligencia-global'||url.pathname==='/v1/schwartz-pesquisa'){
    if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...CORS,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Max-Age':'86400'}});
-   if(!await logado(env,request))return json({ok:false,error:'Entre na sua conta para usar a pesquisa.'},401);
+   const sess=await sessaoComLimiteV1485(env,request,'PESQUISA_LIMIT');
+   if(!sess)return json({ok:false,error:'Entre na sua conta para usar a pesquisa.'},401);
+   if(sess instanceof Response)return sess;
   }
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:CORS});
   if(request.method!=='GET')return json({error:'Somente leitura'},405);
@@ -140,7 +158,9 @@ const screenersWorker={
    const cache=caches.default,key=new Request(url.origin+'/v1/voz?k='+(await sha256Hex(estilo+'|'+voz+'|'+texto)).slice(0,40)+'&rev='+(estilo==='radio'?'v1412-radio':'v861'));
    const hit=await cache.match(key);if(hit)return hit;
    if(!env.GEMINI_API_KEY)return json({error:'Voz por IA ainda não configurada na Cloudflare (GEMINI_API_KEY)'},503);
-   if(!await logado(env,request))return json({error:'Entre na conta do app para gerar a voz'},401);
+   const sess=await sessaoComLimiteV1485(env,request,'VOZ_LIMIT');
+   if(!sess)return json({error:'Entre na conta do app para gerar a voz'},401);
+   if(sess instanceof Response)return sess;
    try{
     const audio=await geminiTTS(env,texto,voz,estilo);
     const out=new Response(audio,{headers:{...CORS,'Content-Type':'audio/wav','Cache-Control':'public, max-age=2592000, s-maxage=2592000','X-Snapshot-Source':'gemini-tts-borda'}});
@@ -648,7 +668,7 @@ const screenersWorker={
     const agente=String(body.agente||url.searchParams.get('agente')||'aurea').trim().toLowerCase().slice(0,24);
     const modo=String(body.modo||url.searchParams.get('modo')||'agente').trim().toLowerCase();
     if(!q&&!ativo)return json({error:'Informe pergunta (q) ou ativo'},400);
-    const gil=criarGlobalIntelligenceLayer({env});
+    const gil=gilV1485(env);
     const rel=modo==='conselho'
       ? await gil.coordenarInvestigacaoAurea(q||`${ativo} análise completa`,{ativo,especialistas:Array.isArray(body.especialistas)?body.especialistas:undefined,signal:AbortSignal.timeout(18000)})
       : await gil.pesquisarComoAgente(agente,q||`${ativo} notícias fatos relevantes`,{ativo,forcarNovaPesquisa:Boolean(body.forcarNovaPesquisa),signal:AbortSignal.timeout(15000)});
@@ -662,7 +682,7 @@ const screenersWorker={
     const q=String(body.pergunta||body.q||url.searchParams.get('q')||'').trim().slice(0,500);
     const ativo=String(body.ativo||url.searchParams.get('ativo')||'').trim().toUpperCase().slice(0,12)||undefined;
     if(!q&&!ativo)return json({error:'Informe pergunta (q) ou ativo'},400);
-    const motor=criarMotorWebResearch({env});
+    const motor=motorWebV1485(env);
     const rel=await motor.investigar(q||`${ativo} notícias fatos relevantes`,{ativo,signal:AbortSignal.timeout(15000)});
     return json({ok:true,...rel},200);
    }catch(e){return json({ok:false,error:String(e?.message||e).slice(0,140)},502)}

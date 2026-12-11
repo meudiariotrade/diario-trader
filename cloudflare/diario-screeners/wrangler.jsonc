@@ -31,6 +31,18 @@
       }
     ]
   },
+  "ratelimits": [
+    {
+      "name": "VOZ_LIMIT",
+      "namespace_id": "14851",
+      "simple": { "limit": 20, "period": 60 }
+    },
+    {
+      "name": "PESQUISA_LIMIT",
+      "namespace_id": "14852",
+      "simple": { "limit": 8, "period": 60 }
+    }
+  ],
   "migrations": [
     {
       "tag": "profit-v947",
