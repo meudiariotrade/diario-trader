@@ -81,6 +81,33 @@ export function normalizarHipotesesRadioV1492(lista,ativosOk){
  }
  return out;
 }
+/** v1493: contexto editorial enviado pelo app (memória do dia, pontos do Ibov, estudos e sentimento). Só limpa e limita. */
+const numOk=(x)=>{const n=Number(x);return x!==null&&x!==''&&Number.isFinite(n)?n:null;};
+export function normalizarContextoRadioV1493(b){
+ const out={};
+ const mem=(Array.isArray(b?.memoria)?b.memoria:[]).slice(-3).map(x=>x&&typeof x==='object'?{programa:plain(x.programaNome,40),hora:plain(x.hora,5),manchete:plain(x.manchete,140),resumo:plain(x.resumo,300)}:null).filter(x=>x&&(x.manchete||x.resumo));
+ if(mem.length)out.edicoesAnterioresHoje=mem;
+ const hip=(Array.isArray(b?.hipotesesDoDia)?b.hipotesesDoDia:[]).slice(-8).map(x=>x&&typeof x==='object'?{edicao:plain(x.edicao,30),hora:plain(x.hora,5),ativo:plain(x.ativo,20),hipotese:plain(x.hipotese,160),status:plain(x.status,30),retornoPct:numOk(x.retornoPct)}:null).filter(x=>x&&x.hipotese&&x.status);
+ if(hip.length)out.hipotesesDoDia=hip;
+ const c=b?.contribuicao;
+ if(c&&typeof c==='object'&&numOk(c.pontos)!=null&&numOk(c.cobertura)>=90){
+  const it=(L)=>(Array.isArray(L)?L:[]).slice(0,3).map(x=>x&&typeof x==='object'?{ativo:plain(x.ativo,8),pontos:numOk(x.pontos),variacaoPct:numOk(x.variacao)}:null).filter(x=>x&&x.ativo&&x.pontos!=null);
+  out.contribuicaoIbov={pontos:numOk(c.pontos),variacaoPct:numOk(c.variacao),somaram:it(c.somaram),tiraram:it(c.tiraram),
+   maiorQuedaPct:it([c.maiorQuedaPct])[0]||null,maiorAltaPct:it([c.maiorAltaPct])[0]||null,
+   concentracaoTop3Pct:numOk(c.concentracao3),top3:(Array.isArray(c.top3)?c.top3:[]).slice(0,3).map(x=>plain(x,8)),
+   altas:numOk(c.altas),baixas:numOk(c.baixas),coberturaPct:numOk(c.cobertura),fonte:plain(c.fonte,80)};
+ }
+ const es=(Array.isArray(b?.estudos)?b.estudos:[]).slice(0,3).map(x=>x&&typeof x==='object'&&/^(media|alta)$/.test(String(x.confianca))&&numOk(x.amostra)>=5?{estudo:plain(x.estudo,20),frase:plain(x.frase,320),amostra:numOk(x.amostra),confianca:plain(x.confianca,10)}:null).filter(x=>x&&x.frase);
+ if(es.length)out.estudos=es;
+ const s=b?.sentimento;
+ if(s&&typeof s==='object'){
+  const sm={};
+  for(const k of ['b3','eua','cripto']){const x=s[k];if(x&&typeof x==='object'&&numOk(x.valor)!=null)sm[k]={valor:numOk(x.valor),rotulo:plain(x.rotulo,30),ontem:numOk(x.ontem),data:plain(x.data,10)};}
+  if(Object.keys(sm).length)out.sentimento={...sm,desatualizado:!!s.desatualizado};
+ }
+ return out;
+}
+
 export async function radioAureaV1406(request,env){
  if(request.headers.get('Origin')!==ORIGIN)return Response.json({erro:'Origem não autorizada'},{status:403,headers:{'Cache-Control':'no-store'}});
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,
@@ -156,6 +183,8 @@ export async function radioAureaV1406(request,env){
    ativosSensiveis:plain(b.bomDiaEditorial.ativosSensiveis,180),
    conclusaoPontos:Array.isArray(b.bomDiaEditorial.conclusaoPontos)?b.bomDiaEditorial.conclusaoPontos.slice(0,3).map(x=>plain(x,180)).filter(Boolean):[]
   }:null
+,
+  ...normalizarContextoRadioV1493(b)
  };
 
  const E=globalThis.DiarioEstadoMercado;
@@ -212,6 +241,12 @@ export async function radioAureaV1406(request,env){
   '4) Horários falados: "12:00" = "meio-dia", "10:30" = "dez e meia da manhã", "16:00" = "quatro da tarde", "18:30" = "seis e meia da tarde". '+
   '5) Use EXCLUSIVAMENTE os números e fatos recebidos; nunca invente cotações, horários ou recomendações de compra/venda. '+
   'INTELIGÊNCIA CENTRAL DE MERCADO (v1474, OBRIGATÓRIO):\n'+REGRAS+' Itens em "indisponiveis" não podem ser citados com número. '+
+  'CONTEXTO EDITORIAL DO DIA (v1493): '+
+  '1) Se houver "edicoesAnterioresHoje", retome em uma ou duas frases o que a edição anterior destacou e diga o que mudou desde então; não repita o roteiro anterior. '+
+  '2) No Fechamento, se houver "hipotesesDoDia", faça uma retrospectiva curta usando exatamente o "status" de cada uma (confirmada, invalidada, parcialmente confirmada, sem dados ou em aberto); nunca invente nem troque um status. '+
+  '3) "contribuicaoIbov" está em pontos do índice: diga "pontos" para a contribuição e "por cento" para a variação da ação, sem misturar; quem mais caiu em percentual pode não ser quem mais tirou pontos. Cite a concentração só se "concentracaoTop3Pct" for 50 ou mais. '+
+  '4) "estudos" são frequências do passado com amostra e confiança: cite a amostra e diga que é contexto, não previsão; não diga que um evento causou o movimento. '+
+  '5) "sentimento" é um índice de humor: trate como contexto, nunca como sinal de compra ou venda; se "desatualizado" for verdadeiro, avise ou omita. '+
   'HIPÓTESES DA EDIÇÃO (v1492, opcional): se o roteiro levantar uma hipótese de mercado para o restante do dia, registre até 3 em "hipoteses", cada uma sobre um ativo que está em "brasil", "exterior", "futurosEua" ou "cripto" (use o nome exatamente como veio no campo "n"), com condição medível: {"ativo":"IBOV","hipotese":"frase curta","confirma":{"direcao":"alta","pct":0.5},"invalida":{"direcao":"queda","pct":0.5}}. pct é a variação em por cento a partir do preço de agora, entre 0.1 e 5. Hipótese é hipótese: nada de certeza nem recomendação. Sem hipótese clara, devolva "hipoteses":[]. '+
   'Responda SOMENTE com JSON válido: {"resultado":{"manchete":"frase jornalística curta em português de até 75 caracteres","roteiro":"texto corrido em português pronto para locução","hipoteses":[]}}.';
 

@@ -63,7 +63,7 @@ test('v1302: ficha do WIN/IND ganha a seção, o mapa das mesas abre a ficha e o
   assert.match(ficha, /async function justoFut\(sig\)/);
   assert.match(ficha, /DiarioPublico\.get\('\/v1\/juros'/);
   assert.match(ficha, /IB\.nivelIbov\(sig\)/);
-  assert.match(fs.readFileSync(path.join(raiz, 'src/shared/indices-b3-v1301.js'), 'utf8'), /nivelIbov, selecionado/);
+  assert.match(fs.readFileSync(path.join(raiz, 'src/shared/indices-b3-v1301.js'), 'utf8'), /nivelIbov, (contribuicaoIbov, )?selecionado/);
   for (const f of ['src/index.html', 'src/service-worker.js']) assert.match(fs.readFileSync(path.join(raiz, f), 'utf8'), /src\/shared\/preco-justo-v1302\.js/);
   const M = require('../src/shared/mesas-v1300.js');
   assert.equal(M.buscar('preco justo')[0].id, 'fut-justo');

@@ -114,7 +114,7 @@ export function formatarCardPulso(calc, { dia, horaRotulo, ultimo, carteiraData,
 }
 
 /** Lê a carteira do Ibovespa pela rota do próprio Worker (cache de borda + KV). */
-async function carteiraIbov(env) {
+export async function carteiraIbov(env) {
   const r = await indicesB3Rota(new Request('https://diario-trader.interno/v1/indices-b3'), env);
   if (!r.ok) return null;
   const j = await r.json().catch(() => null);
