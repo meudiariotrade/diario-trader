@@ -4588,6 +4588,8 @@ function processarSetupsManuais(mkt,pxMap,podeExecutar){
  if(criadas){lsSet(K.TEC,tecs.slice(0,250));lsSet(K.FWD,fwds.slice(0,400));}
  return criadas;
 }
+// v1476: pu no escopo do módulo. renderSetupsManuais (Swing e Carteiras) usava pu, que só existia dentro de renderCentralTeses, e a tela quebrava com "Can't find variable: pu".
+const pu=(tk,mk,campo,extra)=>{try{const DP=typeof window!=='undefined'?window.DiarioPreco:null;return DP&&tk&&!/USDT$|-USD$/i.test(String(tk))?DP.attrs(tk,mk,campo,extra):'';}catch{return '';}};
 function renderSetupsManuais(realMap){
  const lista=setupsManuais();
  const logoTk=(tk,sz=28)=>root.DiarioLogos?.html?.(tk,sz)||'';
@@ -4704,7 +4706,6 @@ function renderCentralTeses(manualHtml){
   '<details class="rtq-sec-nav" style="margin:4px 0 10px"'+(emSec?' open':'')+'><summary style="cursor:pointer;font-size:12px;color:var(--mut);padding:4px 2px">Mais mesas e auditoria (Fundamentalistas · Dupla · Forward · Manuais)</summary><div class="rtq-tabs" style="margin-top:6px" role="tablist" aria-label="Sub-abas secundárias da Mesa Quant">'+navSec.map(([k,lbl])=>'<button type="button" role="tab" aria-selected="'+(sub===k)+'" class="'+(sub===k?'on':'')+'" data-rtq-sub="'+k+'">'+E(lbl)+'</button>').join('')+'</div></details>';
 
  // v1454: valores "Atual" marcados para seguir a cotação ao vivo no lugar (sem redesenhar a tela).
- const pu=(tk,mk,campo,extra)=>{try{const DP=typeof window!=='undefined'?window.DiarioPreco:null;return DP&&tk&&!/USDT$|-USD$/i.test(String(tk))?DP.attrs(tk,mk,campo,extra):'';}catch{return '';}};
  const tagSrc=(src,tk,mk)=>{const a=tk?pu(tk,mk,'src'):'';return src||a?' <small style="font-size:9.5px;opacity:.72"'+a+'>'+(src?'· '+src:'')+'</small>':'';};
  let body='';
  if(sub==='geral'){
