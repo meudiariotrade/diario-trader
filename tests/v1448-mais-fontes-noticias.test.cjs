@@ -216,8 +216,8 @@ test('v1451: sem o tradutor do Google, a borda traduz com o Workers AI já ligad
   const diag = {};
   assert.equal(await traduzirItensV1448(async () => new Response('', { status: 403 }), itens, [], undefined, diag, ai), 1);
   assert.equal(itens[0].t, 'PT Oil falls as OPEC raises output');
-  assert.equal(chamadas[0][0], MODELO_TRADUCAO_V1451);
-  assert.deepEqual(chamadas[0][1], { text: 'Oil falls as OPEC raises output', source_lang: 'english', target_lang: 'portuguese' });
+  assert.equal(chamadas[1][0], MODELO_TRADUCAO_V1451);
+  assert.deepEqual(chamadas[1][1], { text: 'Oil falls as OPEC raises output', source_lang: 'english', target_lang: 'portuguese' });
   assert.equal(diag.erro, null);
 });
 
@@ -243,4 +243,38 @@ test('v1451: depois que o Google recusa a Cloudflare, a coleta vai direto ao Wor
   const c = await coletarNoticiasV1448(fetcher, agora + 3700e3, { ...b, itens: [] }, null, lista, { ai });
   assert.ok(urls.some((u) => /google/.test(u)), 'tenta o Google de novo depois de 1 hora');
   assert.equal(c.traducaoV1448.feitas, 1);
+});
+
+test('v1452: o Workers AI traduz o lote inteiro numa chamada só (limite de subrequisições da Cloudflare)', async () => {
+  const { traduzirTitulosV1448, MODELO_LOTE_V1452 } = await mod();
+  const chamadas = [];
+  const ai = { run: async (modelo, entrada) => {
+    chamadas.push(modelo);
+    const linhas = entrada.messages[1].content.split('\n');
+    return { response: 'Aqui estão as traduções:\n' + linhas.map((l) => l.replace(/^(\d+)\. /, '$1. PT ')).join('\n') };
+  } };
+  const r = await traduzirTitulosV1448(null, ['Fed holds rates', 'Oil falls again', 'Bitcoin tops record'], ai, true);
+  assert.deepEqual(r, ['PT Fed holds rates', 'PT Oil falls again', 'PT Bitcoin tops record']);
+  assert.deepEqual(chamadas, [MODELO_LOTE_V1452]);
+});
+
+test('v1452: sem subrequisições sobrando, para no primeiro erro e guarda o que já traduziu', async () => {
+  const { traduzirItensV1448 } = await mod();
+  let n = 0;
+  const ai = { run: async (_m, e) => {
+    n++;
+    if (e.messages) return { response: '1. Fed mantém os juros' };
+    throw Error('Too many subrequests by single Worker invocation.');
+  } };
+  const itens = [
+    { t: 'Fed holds rates steady', l: 'https://cnbc.com/a', fid: 'cnbc' },
+    { t: 'Oil falls again today', l: 'https://cnbc.com/b', fid: 'cnbc' },
+    { t: 'Gold rises on safe haven', l: 'https://cnbc.com/c', fid: 'cnbc' },
+  ];
+  const diag = {};
+  assert.equal(await traduzirItensV1448(null, itens, [], undefined, diag, ai, true), 1);
+  assert.equal(itens[0].t, 'Fed mantém os juros');
+  assert.equal(itens[1].t, 'Oil falls again today');
+  assert.equal(n, 2, 'não insiste depois do erro');
+  assert.match(diag.ia, /Too many subrequests/);
 });
