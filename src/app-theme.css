@@ -9856,6 +9856,12 @@ html[data-v427-tema=claro] .ext1329-kpis>div{background:#0F172A;color:#F8FAFC}
  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;grid-auto-flow:row!important;overflow-x:hidden!important;gap:1px!important}
  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button{min-width:0!important;width:auto!important;padding-inline:1px!important;font-size:10.5px!important;letter-spacing:-0.02em!important;overflow:hidden!important;text-overflow:clip!important;white-space:nowrap!important}
 }
+/* v1457 — "Cotações" aparecia cortado ("Cotaçõe") no iPhone: as 7 colunas tinham a mesma largura.
+   Agora cada aba ocupa a largura do próprio nome e o espaço que sobra é dividido; todos os nomes cabem numa linha. */
+@media (max-width:900px){
+ html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs{display:flex!important;flex-wrap:nowrap!important;grid-template-columns:none!important}
+ html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button{flex:1 1 auto!important;min-width:max-content!important;padding-inline:3px!important}
+}
 /* v1341/v1343 — Máquina do Tempo (Linha do Tempo, Ciclos de Juros & Hoje × Passado) */
 .mt1341-subtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 html body #app .ext1329-root .mt1341-subtabs>button{height:auto!important;min-height:38px!important;max-height:none!important;padding:8px 4px!important;font-size:12px!important;line-height:1.2!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
