@@ -66,17 +66,33 @@ test('v1453 E2E: Laboratório sem corte lateral no iPhone e no PC', { skip: !tem
       await page.route('https://**', (r) => r.abort());
       await page.goto(base + '/?demo=1', { waitUntil: 'load' });
       await page.locator('#splash').waitFor({ state: 'hidden' });
-      const r = await page.evaluate((res) => {
-        const app = document.getElementById('app');
-        const host = document.createElement('div'); host.className = 'card'; host.innerHTML = window.DiarioLaboratorio.html();
-        app.prepend(host);
-        document.getElementById('lab1445-in').insertAdjacentHTML('beforeend', window.DiarioLaboratorio.htmlResultado(res));
-        const box = document.getElementById('lab1445').getBoundingClientRect();
-        const cards = [...document.querySelectorAll('#lab1445 .lab-card')].map((c) => c.getBoundingClientRect().right);
-        return { overflow: document.documentElement.scrollWidth - innerWidth, boxRight: box.right, maxCard: Math.max(...cards), vw: innerWidth };
-      }, resultadoFalso());
-      /* v1459: a troca de tela com transição (v1458) pode redesenhar o #app logo depois do splash; a medida acima já foi feita. */
-      await page.locator('#lab1445').screenshot({ path: 'test-results/v1453-lab-' + nome + '.png', timeout: 5000 }).catch(() => page.screenshot({ path: 'test-results/v1453-lab-' + nome + '.png' }));
+      /* v1458: logo depois do splash o app ainda redesenha a tela inicial uma vez (dados da demo chegando) e
+         apagava o laboratório injetado antes da foto. Espera a tela ficar quieta (sem novo desenho por 800 ms). */
+      await page.evaluate(() => new Promise((ok) => {
+        let t = 0; const quieto = () => { clearTimeout(t); t = setTimeout(fim, 800); };
+        const fim = () => { document.removeEventListener('diario:render', quieto); ok(); };
+        document.addEventListener('diario:render', quieto); quieto(); setTimeout(fim, 6000);
+      }));
+      /* v1460: se o app redesenhar a tela no meio (CI carregado), monta o laboratório de novo e tira outra foto. */
+      let r;
+      for (let tentativa = 1; ; tentativa++) {
+        try {
+          r = await page.evaluate((res) => {
+            document.getElementById('lab1445')?.closest('.card')?.remove();
+            const app = document.getElementById('app');
+            const host = document.createElement('div'); host.className = 'card'; host.innerHTML = window.DiarioLaboratorio.html();
+            app.prepend(host);
+            document.getElementById('lab1445-in').insertAdjacentHTML('beforeend', window.DiarioLaboratorio.htmlResultado(res));
+            const box = document.getElementById('lab1445').getBoundingClientRect();
+            const cards = [...document.querySelectorAll('#lab1445 .lab-card')].map((c) => c.getBoundingClientRect().right);
+            return { overflow: document.documentElement.scrollWidth - innerWidth, boxRight: box.right, maxCard: Math.max(...cards), vw: innerWidth };
+          }, resultadoFalso());
+          await page.locator('#lab1445').screenshot({ path: 'test-results/v1453-lab-' + nome + '.png' });
+          break;
+        } catch (e) {
+          if (tentativa >= 4 || !/not attached/i.test(String(e?.message))) throw e;
+        }
+      }
       assert.ok(r.overflow <= 1, nome + ': página sem rolagem lateral (' + r.overflow + 'px)');
       assert.ok(r.maxCard <= r.boxRight + 1, nome + ': cartão dentro do laboratório');
       assert.ok(r.maxCard <= r.vw, nome + ': cartão dentro da tela');
