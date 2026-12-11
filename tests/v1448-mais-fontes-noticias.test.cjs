@@ -79,6 +79,10 @@ test('v1448: coleta guarda manchetes das fontes que ficaram fora desta rodada e 
   };
   const pedidos = [];
   const fetcher = async (url) => {
+    if (String(url).startsWith('https://translate.googleapis.com/')) {
+      const q = decodeURIComponent(new URL(url).searchParams.get('q'));
+      return new Response(JSON.stringify([[[q.split('\n').map((t) => 'PT ' + t).join('\n'), q]]]));
+    }
     pedidos.push(url);
     const f = FONTES_V1448.find((x) => x.url === url);
     if (f.id === 'infomoney') return new Response('erro', { status: 503 });
@@ -95,6 +99,10 @@ test('v1448: coleta guarda manchetes das fontes que ficaram fora desta rodada e 
   assert.ok(!s.itens.some((x) => x.l === 'https://exemplo/fh'), 'Finnhub volta pela própria coleta');
   assert.ok(s.fontesIndisponiveis.includes('InfoMoney'));
   assert.ok(s.fontesOk.includes('X · @FirstSquawk'));
+  const x = s.itens.find((i) => i.fonte === 'X · @FirstSquawk');
+  assert.ok(x.t.startsWith('PT ') && x.tOrig && x.en, 'manchete do X chega traduzida');
+  assert.ok(novosAgrupados.some((i) => i.tOrig), 'eventos do Início usam o título traduzido');
+  assert.ok(s.traduzidasV1448 > 0);
   assert.equal(s.estadoFontesV1448.infomoney.ok, 0);
   assert.ok(novosAgrupados.every((x) => x.l !== 'https://exemplo/guardada'), 'agrupador só recebe manchete nova');
   assert.deepEqual(s.eventos, [{ id: 'evt' }]);
@@ -139,4 +147,41 @@ test('v1448: cron de produção grava o feed novo no KV com o rodízio', async (
     assert.ok(s.fontesOk.includes('InfoMoney'));
     assert.ok(Array.isArray(s.eventos) && s.eventos.length >= 1);
   } finally { global.fetch = antigo; }
+});
+
+test('v1449: manchetes em inglês chegam traduzidas da borda e a tradução é reaproveitada', async () => {
+  const { FONTES_V1448, inglesV1448, traduzirItensV1448 } = await mod();
+  const por = (id) => FONTES_V1448.find((f) => f.id === id);
+  for (const id of ['cnbc', 'reuters', 'coindesk', 'gn-cripto-us', 'x-firstsquawk']) assert.equal(inglesV1448(por(id)), true, id);
+  for (const id of ['infomoney', 'valor', 'livecoins', 'portaldobitcoin', 'gn-cripto-br', 'folha']) assert.equal(inglesV1448(por(id)), false, id);
+  let chamadas = 0;
+  const fetcher = async (url) => {
+    chamadas++;
+    assert.match(String(url), /^https:\/\/translate\.googleapis\.com\/translate_a\/single\?client=gtx&sl=en&tl=pt/);
+    const q = decodeURIComponent(new URL(url).searchParams.get('q'));
+    return new Response(JSON.stringify([[[q.split('\n').map((t) => 'PT: ' + t).join('\n'), q]]]));
+  };
+  const itens = [
+    { t: 'Stocks rally as Fed holds rates', l: 'https://cnbc.com/a', en: 1 },
+    { t: 'Bitcoin tops record high', l: 'https://coindesk.com/b', en: 1 },
+    { t: 'Ibovespa sobe com Petrobras', l: 'https://infomoney.com.br/c' },
+  ];
+  assert.equal(await traduzirItensV1448(fetcher, itens), 2);
+  assert.equal(chamadas, 1);
+  assert.equal(itens[0].t, 'PT: Stocks rally as Fed holds rates');
+  assert.equal(itens[0].tOrig, 'Stocks rally as Fed holds rates');
+  assert.equal(itens[2].t, 'Ibovespa sobe com Petrobras');
+  // Mesma manchete lida de novo: usa a tradução anterior, sem chamar o tradutor.
+  const de_novo = [{ t: 'Stocks rally as Fed holds rates', l: 'https://cnbc.com/a', en: 1 }];
+  assert.equal(await traduzirItensV1448(fetcher, de_novo, itens), 0);
+  assert.equal(chamadas, 1);
+  assert.equal(de_novo[0].t, 'PT: Stocks rally as Fed holds rates');
+  // Tradutor fora do ar: manchete segue em inglês para o app traduzir.
+  const fora = [{ t: 'Oil falls on OPEC output', l: 'https://x.com/1', en: 1 }];
+  assert.equal(await traduzirItensV1448(async () => new Response('', { status: 429 }), fora), 0);
+  assert.equal(fora[0].t, 'Oil falls on OPEC output');
+  assert.equal(fora[0].tOrig, undefined);
+  const app = fs.readFileSync('src/domains/core/04-analises-e-estudos.js', 'utf8');
+  assert.match(app, /trad:!!n\.tOrig,ing:!!n\.en&&!n\.tOrig/);
+  assert.match(app, /if \(n\.trad\) return false;\s*if \(n\.ing\) return true;/);
 });

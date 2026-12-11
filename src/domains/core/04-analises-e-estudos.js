@@ -1728,6 +1728,9 @@ function mkNoticiaDeMercado(titulo) {
   return relevante;
 }
 function mkTituloIngles(n) {
+  /* v1448: a borda marca a origem em inglês e já traduz; o aparelho só traduz o que ficou em inglês. */
+  if (n.trad) return false;
+  if (n.ing) return true;
   const titulo=String(n.t || "");
   if (/[áàâãéêíóôõúç]/i.test(titulo) || /\b(?:de|da|do|das|dos|para|com|que|apos|sobre|mais|alta|queda|acoes|juros|dolar|mercado|bolsa|governo|empresas|bancos)\b/i.test(titulo)) return false;
   return /(?:finnhub|marketwatch|reuters|cnbc|^X\s*·\s*@)/i.test(String(n.a || ""))
@@ -1788,7 +1791,9 @@ function mkNoticia(dado) {
   if (/juros|selic|copom|\bfed\b|fomc|treasury|interest|rates|yield/.test(assunto)) cats.add("juros");
   if (/urgent|urgente|breaking|alerta|alert\b|squawk/.test(assunto)) cats.add("urgente");
   if (String(dado.a || "").startsWith("X · @")) cats.add("x");
-  return { t, l:url.href, d:new Date(ms).toISOString(), a:String(dado.a || "Fonte não indicada"), c:[...cats] };
+  const noticia = { t, l:url.href, d:new Date(ms).toISOString(), a:String(dado.a || "Fonte não indicada"), c:[...cats] };
+  if (dado.trad) noticia.trad = 1; else if (dado.ing) noticia.ing = 1;
+  return noticia;
 }
 function mkRssXml(xml, fonte, perfil) {
   const doc = new DOMParser().parseFromString(xml, "text/xml");
@@ -1841,7 +1846,8 @@ async function mkCloudflareNoticias() {
   const itens=obj.itens.slice(0,240).map(n=>mkNoticia({
     t:n.t,l:n.l,d:n.d,a:n.fonte||"Fonte não indicada",
     c:n.tema==="politica_economica"||n.tema==="geopolitica"?["politica"]:[n.tema],
-    temaBorda:n.tema&&n.tema!=="mercado"
+    temaBorda:n.tema&&n.tema!=="mercado",
+    trad:!!n.tOrig,ing:!!n.en&&!n.tOrig
   })).filter(Boolean);
   if(typeof MKT!=="undefined")MKT.fontesBorda={ok:obj.fontesOk.length,total:Number(obj.fontesTotalV1448?.total)||obj.fontesOk.length+(obj.fontesIndisponiveis||[]).length};
   if(!itens.length)throw new Error("Cloudflare: nenhum título financeiro válido");
