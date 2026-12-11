@@ -33461,7 +33461,7 @@ try {
             <button type="button" class="dt975-btn-glass" data-dt975-calc-toggle="1">Calculadora</button>
           </div>
           ${(() => {
-            const tv = f(() => typeof travaAvalia === "function" ? travaAvalia() : null, null);
+            const tv = f(() => typeof travaEstado === "function" ? travaEstado() : null, null); // v1478: travaAvalia não existe; o selo nunca mostrava Travado/Pausa
             const tc = f(() => (typeof S !== "undefined" && S?.ax?.trava) || {}, {});
             const txtTv = tv?.duro?.length
               ? `🔒 Travado: ${b(tv.duro[0])}`
@@ -34431,7 +34431,7 @@ try {
       if (ev.target.closest?.("[data-dt983-alert-go]")) {
         ev.preventDefault();
         ev.target.closest(".dt983-alert")?.remove();
-        f(() => typeof ir === "function" && ir("ops"));
+        f(() => typeof irPara === "function" && irPara("ops")); // v1478: ir() não existe; o botão só fechava a barra
         return;
       }
       const simSum = ev.target.closest?.("[data-dt976-sim] > summary");
@@ -36023,7 +36023,7 @@ try {
             ic: "🔔",
             t: `Alerta disparou: ${r.c}`,
             d: `${r.op === ">" ? "acima de" : "abaixo de"} ${r.v}`,
-            mkt: "cq",
+            mkt: "al", // v1478: abre Alertas (antes Cotações)
           }),
         ),
           n.length &&
@@ -36032,7 +36032,7 @@ try {
               ic: "🔔",
               t: "Alertas de preço ativos",
               d: `${n.length} esperando`,
-              mkt: "cq",
+              mkt: "al",
             }));
       } catch {}
       try {
@@ -36099,7 +36099,7 @@ try {
         i.body.appendChild(a)),
         (a.innerHTML = `<button type="button" class="v423-bell-bg" data-v423-close aria-label="Fechar avisos"></button><section class="v423-bell-panel"><header><h2>Avisos de hoje</h2><button type="button" data-v423-close aria-label="Fechar">✕</button></header>
    ${t.length ? `<ul>${t.map((e) => `<li class="v423-${e.k}"><button type="button" ${e.go ? `data-v423-go="${e.go}"` : e.mkt ? `data-v423-mkt="${e.mkt}"` : e.deb ? 'data-v423-deb="1"' : ""}><span class="ic" aria-hidden="true">${e.ic}</span><span><b>${m(e.t)}</b><small>${m(e.d)}</small></span><i aria-hidden="true">›</i></button></li>`).join("")}</ul>` : '<p class="v423-none">Nenhum aviso agora. Tudo dentro do plano.</p>'}
-   <footer><button type="button" data-v423-go="mais">Configurar alertas e notificações</button></footer></section>`),
+   <footer><button type="button" data-v423-go="mercado:al">Configurar alertas e notificações</button></footer></section>`),
         (a.hidden = !1),
         i.body.classList.add("v423-bell-open"),
         a
@@ -40543,7 +40543,7 @@ try {
       ["Opções", "Posições abertas, vencimentos e performance", "opc"],
       ["Swing Trade", "Posições de swing e scanner", "swing"],
       ["Mercado", "Agenda econômica, cotações e notícias", "mercado"],
-      ["Macro & Gráficos", "Indicadores macroeconômicos e comparação de séries", "graf"],
+      ["Gráficos TradingView", "Atalhos para abrir gráficos no TradingView", "graf"], // v1478: o nome dizia macro, mas a tela só tem gráficos
       ["Terminal", "Gráficos avançados e comandos", "term"],
       ["Juros e DI", "Selic, curva de juros e DI futuro", "juros"],
       ["Desempenho", "Estatísticas, curva de capital e revisão", "stats"],
@@ -40592,7 +40592,7 @@ try {
             return;
           }
           if (tipo === "diario") {
-            try { if (typeof dayD !== "undefined" && val) dayD = val; } catch {}
+            try { if (typeof D !== "undefined" && val) D = val; } catch {} // v1478: o dia escolhido é a global D (antes: dayD, que não existe)
             irRota("dia");
             return;
           }

@@ -49,14 +49,14 @@ const CATALOGO = Object.freeze([
   T('fut-preparo', 'futuros', 'antes', 'Preparo do pregão e checklist', 'Plano do dia, limites e "Posso operar agora?"', 'preparo checklist plano limites posso operar rotina', { rota: 'dia' }),
   T('fut-terminal', 'futuros', 'durante', 'Terminal', 'Gráfico avançado, comandos e contexto do ativo', 'terminal grafico comandos win wdo', { rota: 'term' }),
   T('fut-daytrade', 'futuros', 'durante', 'Day trade B3', 'Registrar e acompanhar as operações do dia', 'day trade operacoes registrar win wdo', { rota: 'ops' }),
-  T('fut-posicao', 'futuros', 'durante', 'Tamanho de posição pelo risco', 'Contratos pelo risco em R$, parcial e risco zero', 'calculadora posicao risco contratos parcial', { rota: 'stats' }),
+  T('fut-posicao', 'futuros', 'durante', 'Tamanho de posição pelo risco', 'Contratos pelo risco em R$, parcial e risco zero', 'calculadora posicao risco contratos parcial', { rota: 'ops' }) /* v1478: a calculadora fica em Trades (antes abria Desempenho) */,
   T('fut-importar', 'futuros', 'depois', 'Importar do Profit', 'Subir o relatório de operações', 'importar profit csv relatorio', { rota: 'import' }),
   T('fut-desempenho', 'futuros', 'depois', 'Desempenho e revisão', 'Estatísticas, curva de capital e revisão', 'desempenho estatisticas revisao curva capital', { rota: 'stats' }),
   // Notícias, agenda e macro
   T('macro-noticias', 'macro', 'qualquer', 'Notícias, Jornal e Revista', 'Mesa de notícias, Bom Dia, Jornal do Pregão, Fechamento e Revista de fim de semana', 'noticias jornal revista bom dia fechamento cvm fato relevante', { rota: 'mercado:nt' }),
   T('macro-agenda', 'macro', 'antes', 'Agenda econômica', 'Indicadores, balanços e vencimentos da B3', 'agenda calendario economico balancos vencimentos copom payroll', { rota: 'mercado:ag' }),
   T('macro-juros', 'macro', 'antes', 'Juros e DI', 'Selic, curva de juros e DI futuro', 'juros di selic curva copom', { rota: 'juros' }),
-  T('macro-graficos', 'macro', 'qualquer', 'Macro e gráficos', 'Indicadores macroeconômicos e comparação de séries', 'macro indicadores series graficos', { rota: 'graf' }),
+  T('macro-graficos', 'macro', 'qualquer', 'Gráficos TradingView', 'Atalhos para abrir gráficos no TradingView', 'graficos tradingview grafico macro', { rota: 'graf' }),
   T('macro-pulso', 'macro', 'durante', 'Pulso do mercado', 'Leitura do pregão em tempo real', 'pulso sessao leitura', { rota: 'mercado:lab' }),
   // Cripto
   T('cripto-mesa', 'cripto', 'qualquer', 'Cripto ao vivo', 'BTC e ETH, funding, posições em aberto e liquidações', 'cripto btc eth bitcoin funding liquidacoes', { rota: 'mercado:cq', clique: '[data-cqa="cripto"]' }),
@@ -133,15 +133,30 @@ function abrir(id, env = root) {
     if (env.DiarioRotas?.navigate) env.DiarioRotas.navigate(x.rota);
     else if (typeof env.irPara === 'function') env.irPara(String(x.rota).split(':')[0]);
   } catch (e) { return false; }
-  if (x.clique && d) {
-    const alvo = d.querySelector('#app:not(.v503-fantasma) ' + x.clique) || d.querySelector(x.clique);
-    if (alvo && !alvo.classList.contains('selected') && !alvo.classList.contains('on')) alvo.click();
-    else if (alvo && x.clique.includes('imgger')) alvo.click();
+  /* v1478: a troca de tela usa startViewTransition, então a tela nova ainda não existe logo após navegar.
+     O clique de sub-aba e a rolagem esperam a tela aparecer (algumas tentativas curtas, sem polling contínuo). */
+  const acha = (sel) => d && (d.querySelector('#app:not(.v503-fantasma) ' + sel) || d.querySelector(sel));
+  let clicou = !x.clique, rolou = !x.rolar;
+  const tenta = () => {
+    if (!clicou) {
+      const alvo = acha(x.clique);
+      if (alvo) {
+        clicou = true;
+        if (!alvo.classList.contains('selected') && !alvo.classList.contains('on')) alvo.click();
+        else if (x.clique.includes('imgger')) alvo.click();
+      }
+    }
+    if (!rolou) {
+      const alvo = acha(x.rolar);
+      if (alvo) { rolou = true; try { alvo.scrollIntoView?.({ block: 'start' }); } catch (e) {} }
+    }
+    return clicou && rolou;
+  };
+  if (!tenta() && d) {
+    const st = env.setTimeout ? env.setTimeout.bind(env) : setTimeout;
+    [60, 160, 320, 600, 1000, 1600].forEach((ms) => st(() => { if (!(clicou && rolou)) tenta(); }, ms));
   }
   if (x.ficha) { try { env.DiarioFicha?.abrir?.(x.ficha); } catch (e) {} } // v1302: abre a ficha do ativo por cima da tela
-  if (x.rolar && d) { // v1301: card dentro da tela (sem sub-aba própria) — só leva até ele
-    try { (d.querySelector('#app:not(.v503-fantasma) ' + x.rolar) || d.querySelector(x.rolar))?.scrollIntoView?.({ block: 'start' }); } catch (e) {}
-  }
   return true;
 }
 

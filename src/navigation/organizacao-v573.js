@@ -87,7 +87,7 @@ html body #app[data-tela=mercado] .m550-card{padding:24px!important}
 html body #app .v4-head h2{font-size:20px!important}
 html body #app .v4-sub{font-size:14px!important}
 @media (max-width:760px){
- html body #app#app:not(.v503-fantasma):not([data-tela=estudos]):not([data-tela=term]){padding-left:16px!important;padding-right:16px!important;padding-bottom:96px!important}
+ html body #app#app:not(.v503-fantasma):not([data-tela=estudos]):not([data-tela=term]){padding-left:16px!important;padding-right:16px!important;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))!important}
  html body #app .v4-card,html body #app[data-tela=mercado] .m550-card,html body #app .v4-tools-ws{padding:16px!important}
 }
 html body:not(.org-rolou) #btop{display:none!important}
