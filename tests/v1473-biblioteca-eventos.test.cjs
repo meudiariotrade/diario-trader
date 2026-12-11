@@ -100,3 +100,23 @@ test('rota: com o feed em dia, sem aviso de decisão pendente', async () => {
   assert.equal(b.selic.atual, 13.75);
   assert.ok(!b.avisos.some((a) => /ainda não foi lida/.test(a)));
 });
+
+test('velas de 1 h por 1 ano: a rota responde em vez do 400 do código antigo da produção', async () => {
+  const { velasHoraRotaV1473 } = await mod();
+  const pedidos = [];
+  const fetcher = async (url) => {
+    pedidos.push(url);
+    const ts = [1765454400, 1765458000];
+    return new Response(JSON.stringify({ chart: { result: [{ timestamp: ts, indicators: { quote: [{ open: [100, 101], high: [102, 103], low: [99, 100], close: [101, 102], volume: [10, 20] }] } }] } }), { status: 200 });
+  };
+  const r = await velasHoraRotaV1473(new Request('https://x.dev/v1/candles?ativo=IBOV&intervalo=60m1a'), {}, E, fetcher, Date.parse('2026-12-11T15:00:00Z'));
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.simbolo, '^BVSP');
+  assert.equal(j.candles.length, 2);
+  assert.match(pedidos[0], /range=1y&interval=60m/);
+  const ruim = await velasHoraRotaV1473(new Request('https://x.dev/v1/candles?ativo=&intervalo=60m1a'), {}, E, fetcher);
+  assert.equal(ruim.status, 400);
+  const fonte = require('node:fs').readFileSync(require('node:path').join(__dirname, '../cloudflare/diario-noticias/producao-snapshot-v894.mjs'), 'utf8');
+  assert.match(fonte, /searchParams\.get\('intervalo'\)==='60m1a'\)return velasHoraRotaV1473/);
+});

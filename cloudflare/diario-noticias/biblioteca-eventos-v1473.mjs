@@ -15,6 +15,7 @@
 import { COPOM } from './juros.mjs';
 import { FOMC_DATAS, FEED_COPOM, lerTituloCopom } from './juros-decisoes-v1456.mjs';
 import { decisoesCopomOficiais } from './copom-decisoes-v1457.mjs';
+import { buscarCandles } from './candles.mjs';
 
 export const VERSAO_BIBLIOTECA_EVENTOS = 1473;
 const UA = 'Mozilla/5.0 (compatible; diario-trader/1.0)';
@@ -152,4 +153,25 @@ export async function bibliotecaEventosRotaV1473(req, env, E, fetcher = fetch, a
   const body = await montarBiblioteca(env, fetcher, agora);
   if (cache) await cache.put(ck, new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=21600' } })).catch(() => {});
   return E(body, req, env, 200, 'public, max-age=1800');
+}
+
+/* v1473: 1 ano de velas de 1 h (intervalo=60m1a). O código de candles da produção (snapshot v894) não conhece
+   esse intervalo e devolvia 400; a volatilidade por horário e o estudo de reação da ficha do ativo dependem dele.
+   Usa o mesmo leitor de candles.mjs, com cache de borda de 1 h. */
+export async function velasHoraRotaV1473(req, env, E, fetcher = fetch, agora = Date.now()) {
+  const u = new URL(req.url);
+  const p = { ativo: String(u.searchParams.get('ativo') || '').slice(0, 20), sub: String(u.searchParams.get('sub') || '').slice(0, 12), intervalo: '60m1a' };
+  const cache = globalThis.caches?.default;
+  const ck = new Request(`${u.origin}/v1/candles?ativo=${encodeURIComponent(p.ativo.toUpperCase())}&sub=${encodeURIComponent(p.sub.toUpperCase())}&intervalo=60m1a&h=${Math.floor(agora / 3600e3)}`);
+  if (cache) {
+    const hit = await cache.match(ck).catch(() => null);
+    if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=1800');
+  }
+  try {
+    const r = await buscarCandles(p, fetcher, agora / 1000);
+    if (r.status === 200 && cache) await cache.put(ck, new Response(JSON.stringify(r.body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' } })).catch(() => {});
+    return E(r.body, req, env, r.status, r.status === 200 ? 'public, max-age=1800' : 'no-store');
+  } catch (e) {
+    return E({ error: String(e?.message || e).slice(0, 160) }, req, env, 502, 'no-store');
+  }
 }
