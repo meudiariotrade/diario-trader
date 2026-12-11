@@ -27210,6 +27210,7 @@ function render() {
   const mudouAba = __lastTabV1325 !== null && __lastTabV1325 !== tab;
   __lastTabV1325 = tab;
   const runRender = () => {
+    window.__dtDesenhoAdiado = false;
     try {
       render0();
       /* v811: avisa módulos com ciclo de vida por tela (ex.: faixa do Terminal) sem polling. */
@@ -27240,6 +27241,8 @@ function render() {
     const red = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!red && typeof document.startViewTransition === "function") {
       try {
+        /* v1458: avisa que a tela nova só será desenhada depois (organizacao.js espera por ela). */
+        window.__dtDesenhoAdiado = true;
         document.startViewTransition(runRender);
         return;
       } catch {}
