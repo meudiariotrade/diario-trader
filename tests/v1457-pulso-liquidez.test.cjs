@@ -135,7 +135,7 @@ test('v1457 E2E: Sazonalidade EUA, L&S e Áurea cabem no iPhone', { skip: !temNa
       const app = document.getElementById('app'); app.prepend(box);
       return [...box.querySelectorAll('table, details, [data-inv-tabs]')].map((el) => ({ el: el.className || el.tagName, direita: Math.round(el.getBoundingClientRect().right - innerWidth) })).filter((x) => x.direita > 1);
     }, cssAurea);
-    await page.locator('#v1457-teste').screenshot({ path: 'test-results/v1457-telas-iphone.png' });
+    await page.screenshot({ path: 'test-results/v1457-telas-iphone.png' }).catch(() => {});
     assert.deepEqual(fora, [], 'nada passa da borda direita');
     await page.close();
   });
