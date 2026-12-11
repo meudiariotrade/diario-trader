@@ -1,0 +1,42 @@
+name: Sonda v1453 (temporaria)
+on:
+  push:
+    branches: [sonda-v1453]
+permissions:
+  contents: read
+jobs:
+  sonda:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: main
+        run: |
+          git checkout -q e02c60f63ab3942df6fd25ab79e8c593d26f2eed -- .
+          npm run build >/dev/null
+          for i in 1 2 3; do node --test tests/v1453-laboratorio-tela.test.cjs 2>&1 | grep -E "^(✔|✖) v1453 E2E" || true; done
+      - name: pr
+        run: |
+          git checkout -q 6cf26210121519bc13be98548a717eb05a4077c8 -- .
+          npm run build >/dev/null
+          for i in 1 2 3; do node --test tests/v1453-laboratorio-tela.test.cjs 2>&1 | grep -E "^(✔|✖) v1453 E2E" || true; done
+      - name: pr-sem-organizacao
+        run: |
+          git checkout -q 6cf26210121519bc13be98548a717eb05a4077c8 -- .
+          git checkout -q e02c60f63ab3942df6fd25ab79e8c593d26f2eed -- src/navigation/organizacao.js
+          npm run build >/dev/null
+          for i in 1 2 3; do node --test tests/v1453-laboratorio-tela.test.cjs 2>&1 | grep -E "^(✔|✖) v1453 E2E" || true; done
+      - name: pr-sem-v573
+        run: |
+          git checkout -q 6cf26210121519bc13be98548a717eb05a4077c8 -- .
+          git checkout -q e02c60f63ab3942df6fd25ab79e8c593d26f2eed -- src/navigation/organizacao-v573.js
+          npm run build >/dev/null
+          for i in 1 2 3; do node --test tests/v1453-laboratorio-tela.test.cjs 2>&1 | grep -E "^(✔|✖) v1453 E2E" || true; done
