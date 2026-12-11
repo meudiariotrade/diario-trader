@@ -28618,6 +28618,8 @@ try {
         "click",
         (a) => {
           const i = a.target.closest?.("[data-dt414-go]");
+          // v1482: Capital e Contratos ficam com ajustes-v564 (cartão de capital em Trades). Antes este ouvinte parava o clique e abria a tela antiga do Painel.
+          if (i && /^(painel|contratos)$/.test(i.dataset.dt414Go || "")) return;
           if (i) {
             (a.preventDefault(), a.stopImmediatePropagation());
             const s = i.dataset.dt414Go;
@@ -32744,8 +32746,9 @@ try {
         '<button type="button" class="btn" style="min-height:44px" data-v789-action="complete">' +
         (dia.ckok ? 'Preparação concluída' : 'Concluir preparação do dia') + '</button></div></details>';
     }
-    function salvaPlano789(completar = false) {
-      const root = v.querySelector("#v789-plano");
+    function salvaPlano789(completar = false, raiz = null) {
+      /* v1481: lê os campos do editor que recebeu o toque; durante o redesenho pode haver uma cópia oculta antes dele. */
+      const root = raiz?.isConnected ? raiz : v.querySelector("#v789-plano");
       if (!root) return false;
       const data = root.dataset.v789Day;
       if (data !== ft() || data < V()) return false;
@@ -32833,7 +32836,7 @@ try {
       const save = ev.target.closest?.("#v789-plano [data-v789-action]");
       if (save) {
         ev.preventDefault(); ev.stopImmediatePropagation();
-        salvaPlano789(save.dataset.v789Action === "complete");
+        salvaPlano789(save.dataset.v789Action === "complete", save.closest("#v789-plano"));
       }
     }, true);
 
@@ -33398,7 +33401,7 @@ try {
           : sessao==="pregao"
           ? '<div class="ui-split v829-split"><div class="ui-main">'+U+operacoes+niveis825+'</div><aside class="ui-aside">'+foldFin1325+foldCtx1325+y+lado829+'</aside></div>'
           : '<div class="ui-split v829-split"><div class="ui-main">'+U+posDayTrades1323+fech60+'</div><aside class="ui-aside">'+y+foldFin1325+foldPosDet1325+
-            '<button type="button" class="v4-cta" data-dt393-route="stats">'+p("book",20)+' Ver diário de trades</button>'+
+            '<button type="button" class="v4-cta" data-dt393-route="historico">'+p("book",20)+' Ver diário de trades</button>'+
             '<details class="v810-more dt1325-rot-fold"><summary>📝 Etapas do dia &amp; Revisão detalhada</summary><div class="v810-more-inner">'+it+planoIntegrado789(t, e)+dt+'</div></details></aside></div>')+
         '</div>';
     }
@@ -33461,7 +33464,7 @@ try {
             <button type="button" class="dt975-btn-glass" data-dt975-calc-toggle="1">Calculadora</button>
           </div>
           ${(() => {
-            const tv = f(() => typeof travaAvalia === "function" ? travaAvalia() : null, null);
+            const tv = f(() => typeof travaEstado === "function" ? travaEstado() : null, null); // v1482: travaAvalia não existe; o selo nunca mostrava Travado/Pausa
             const tc = f(() => (typeof S !== "undefined" && S?.ax?.trava) || {}, {});
             const txtTv = tv?.duro?.length
               ? `🔒 Travado: ${b(tv.duro[0])}`
@@ -33489,7 +33492,7 @@ try {
               <button type="button" class="dt975-badge ${clsTv}" data-dt393-route="regras" style="cursor:pointer;border:1px solid currentColor">${txtTv}</button>
               <div style="display:flex;gap:6px;align-items:center">
                 <button type="button" class="dt975-badge" data-dt983-evit-tog="1" style="cursor:pointer">✋ Evitei${evMes ? ` (${evMes})` : ""}</button>
-                <button type="button" class="dt975-badge" data-dt393-route="contratos" style="cursor:pointer">⚖️ Contratos</button>
+                <button type="button" class="dt975-badge" data-dt414-go="contratos" style="cursor:pointer">⚖️ Contratos</button>
               </div>
             </div>
             <div class="dt983-evit-pop" data-dt983-evit-box hidden>
@@ -34633,7 +34636,7 @@ try {
           [["r", "import", "Importar do Profit"]],
         ],
         [
-          ["r", "stats", "Diário", "book"],
+          ["r", "historico", "Diário", "book"], // v1482: Diário abre Trades › Histórico (antes Desempenho)
           [
             ["r", "rev", "Revisão da semana"],
             ["g", "carreira", "Plano de transição"],

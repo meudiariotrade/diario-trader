@@ -39,3 +39,14 @@ tem(fonte, /'fut-posicao'[^\n]*\{ rota: 'ops' \}/, "/'fut-posicao'[^\\n]*\\{ rot
 tem(fonte, /\[60, 160, 320, 600, 1000, 1600\]/, '/\\[60, 160, 320, 600, 1000, 1600\\]/');
 void lista;
 console.log('v1478 ajuda e botões ok');
+
+// v1482: os 3 pontos que o Luciano pediu.
+const term = ler('src/domains/layers/02-carteira-e-terminal.js');
+tem(term, /if \(i && \/\^\(painel\|contratos\)\$\/\.test/, 'Capital/Contratos devem ficar com ajustes-v564');
+tem(ui, /data-dt414-go="contratos" style="cursor:pointer">⚖️ Contratos/, 'Contratos da Rotina abre o cartão de capital');
+tem(ui, /data-dt393-route="historico">'\+p\("book",20\)\+' Ver diário de trades/, 'Ver diário de trades abre o Histórico');
+tem(ui, /\["r", "historico", "Diário", "book"\]/, 'Diário do menu abre o Histórico');
+tem(ui, /typeof travaEstado === "function" \? travaEstado\(\)/, 'selo de trava usa travaEstado');
+const nav = ler('src/navigation/organizacao.js');
+tem(nav, /sub==='historico'\)\{fechaGaveta\(\);/, 'Histórico fecha a gaveta');
+console.log('v1482 três pontos ok');
