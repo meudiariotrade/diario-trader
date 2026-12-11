@@ -32590,10 +32590,7 @@ try {
             <button type="button" class="dt975-pill-glass" data-dt1465-radar="1" aria-expanded="${window.__dt1465RadarAberto ? "true" : "false"}">📰 Radar da Mesa</button>
           </div>
           <div data-dt1465-radar-box${window.__dt1465RadarAberto ? "" : " hidden"}>${window.__dt1465RadarAberto ? radar1465() : ""}</div>
-          <div data-intel-content class="sm"></div><details style="margin-top:10px;border-top:1px solid var(--bd);padding-top:8px"><summary class="mut sm" style="cursor:pointer;font-weight:600">Atalhos rápidos (Terminal, Risco e Estatísticas)</summary><div class="v4-ia" style="margin-top:8px"><div class="v4-ialist">
-    <button type="button" data-dt393-route="term">${p("crosshair", 20)}<span><b>Radar global e oportunidades</b><small>Fluxo, juros, índices e ativos no Terminal.</small></span>${p("right", 16)}</button>
-    <button type="button" data-dt393-route="ops">${p("shield", 20)}<span><b>Revisar trades e risco</b><small>Posições abertas, stops e risco consumido.</small></span>${p("right", 16)}</button>
-    <button type="button" data-dt393-route="stats">${p("up", 20)}<span><b>Avaliar resultados e consistência</b><small>Curva, win rate e pontos de atenção.</small></span>${p("right", 16)}</button></div></div></details>`,
+          <div data-intel-content class="sm"></div>`,
           "v4-iacard dt975-iacard",
         );
       window.__dt975Brief30Prompt = brief30Prompt;
@@ -32792,6 +32789,23 @@ try {
         toast("Preparo concluído. Bom pregão!");
       return pendencias.length === 0;
     }
+    function salvaFoco1466(root) {
+      const data = root?.dataset.v789Day;
+      if (!data || data !== ft() || data < V()) return;
+      const base = S.days[data] ?? (S.days[data] = { chk: {} });
+      const dia = Tt() ? (base.us ?? (base.us = {})) : base;
+      const p = dia.pl2 ?? (dia.pl2 = {});
+      const antes = JSON.stringify(p.mods || []);
+      p.mods = [...root.querySelectorAll("[data-v789-mode].on")].map(el => el.dataset.v789Mode);
+      if (antes === JSON.stringify(p.mods)) return;
+      if (dia.ckok) dia.ckok = 0;
+      dia.u = Date.now();
+      save();
+    }
+    /* v1466: lembra se "Editar preparação do dia" está aberto, para o redesenho não fechá-lo. */
+    v.addEventListener("toggle", (ev) => {
+      if (ev.target?.id === "v789-plano" && !ev.target.closest(".v503-fantasma")) planoAberto789 = ev.target.open;
+    }, true);
     v.addEventListener("click", (ev) => {
       const abrir = ev.target.closest?.('[data-v4tool="plano"][data-v4route="dia"]');
       if (abrir) {
@@ -32806,6 +32820,10 @@ try {
         ev.preventDefault(); ev.stopImmediatePropagation();
         mode.classList.toggle("on");
         mode.setAttribute("aria-pressed",String(mode.classList.contains("on")));
+        /* v1466: o toque redesenhava a tela e apagava a escolha; agora o foco é salvo na hora
+           e o editor continua aberto. */
+        planoAberto789 = true;
+        salvaFoco1466(mode.closest("#v789-plano"));
         return;
       }
       const save = ev.target.closest?.("#v789-plano [data-v789-action]");
