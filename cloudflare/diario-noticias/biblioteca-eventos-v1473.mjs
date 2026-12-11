@@ -1,0 +1,143 @@
+/**
+ * v1473 — Datas oficiais e decisões de juros para a Biblioteca histórica do Terminal (abas Copom/Fed/payroll
+ * e Ciclos da Selic). Antes a Selic vinha do Banco Central passando pelo Supabase e falhava; as datas do Copom,
+ * do Fed e do payroll eram listas fixas dentro do app (com uma data errada e reuniões faltando).
+ *
+ * Fontes (só oficiais; nada estimado):
+ *  - Decisões do Copom que mudaram a Selic: decisoesCopomOficiais() (histórico do Copom no site do BC, completo
+ *    de 2014 em diante) + feed oficial de comunicados do Copom para as reuniões mais novas que a lista.
+ *  - Calendário do Copom e do FOMC: as listas oficiais únicas do worker (juros.mjs e juros-decisoes-v1456.mjs),
+ *    mais as reuniões de 2023 a 2025 que já estavam no app.
+ *  - Payroll: datas de divulgação do Employment Situation conferidas no arquivo oficial do BLS.
+ *
+ * Rota pública GET /v1/biblioteca-eventos. Nada vai para o Supabase. Cache de 6 h na borda.
+ */
+import { COPOM } from './juros.mjs';
+import { FOMC_DATAS, FEED_COPOM, lerTituloCopom } from './juros-decisoes-v1456.mjs';
+import { decisoesCopomOficiais } from './copom-decisoes-v1457.mjs';
+
+export const VERSAO_BIBLIOTECA_EVENTOS = 1473;
+const UA = 'Mozilla/5.0 (compatible; diario-trader/1.0)';
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/* Dia do anúncio (Copom sai depois do fechamento da B3; FOMC às 15h/16h de Brasília). */
+const COPOM_2023_2025 = Object.freeze([
+  '2023-02-01', '2023-03-22', '2023-05-03', '2023-06-21', '2023-08-02', '2023-09-20', '2023-11-01', '2023-12-13',
+  '2024-01-31', '2024-03-20', '2024-05-08', '2024-06-19', '2024-07-31', '2024-09-18', '2024-11-06', '2024-12-11',
+  '2025-01-29', '2025-03-19', '2025-05-07', '2025-06-18', '2025-07-30', '2025-09-17', '2025-11-05', '2025-12-10',
+]);
+const FOMC_2023_2025 = Object.freeze([
+  '2023-02-01', '2023-03-22', '2023-05-03', '2023-06-14', '2023-07-26', '2023-09-20', '2023-11-01', '2023-12-13',
+  '2024-01-31', '2024-03-20', '2024-05-01', '2024-06-12', '2024-07-31', '2024-09-18', '2024-11-07', '2024-12-18',
+  '2025-01-29', '2025-03-19', '2025-05-07', '2025-06-18', '2025-07-30', '2025-09-17', '2025-10-29', '2025-12-10',
+]);
+
+/* Payroll: datas em que o BLS divulgou o Employment Situation. A regra "primeira sexta do mês" vale na maioria
+ * dos meses; as exceções abaixo foram conferidas no arquivo oficial do BLS (bls.gov/bls/news-release/empsit.htm).
+ * troca: data da regra → data real; sem: data da regra em que não houve divulgação. */
+export const PAYROLL_EXCECOES = Object.freeze({ troca: {}, sem: [] });
+
+const iso = (t) => new Date(t).toISOString().slice(0, 10);
+function primeiraSexta(ano, mes) {
+  const z = new Date(Date.UTC(ano, mes, 1));
+  while (z.getUTCDay() !== 5) z.setUTCDate(z.getUTCDate() + 1);
+  return iso(z);
+}
+
+/** Datas de divulgação do payroll de 2016 até o fim do ano seguinte, com as exceções oficiais aplicadas. */
+export function datasPayrollOficiais(ateAno = new Date().getUTCFullYear() + 1) {
+  const sem = new Set(PAYROLL_EXCECOES.sem), out = [];
+  for (let a = 2016; a <= ateAno; a++) for (let m = 0; m < 12; m++) {
+    const d = primeiraSexta(a, m);
+    if (sem.has(d)) continue;
+    out.push(PAYROLL_EXCECOES.troca[d] || d);
+  }
+  for (const d of Object.values(PAYROLL_EXCECOES.troca)) if (!out.includes(d)) out.push(d);
+  return [...new Set(out)].sort();
+}
+
+/** Reuniões já anunciadas até agora. O Copom e o FOMC anunciam à tarde/noite: o dia só conta depois das 22h30 UTC. */
+export function reunioesPassadas(agora = Date.now()) {
+  const ok = (d, hUTC) => ISO.test(d) && Date.parse(`${d}T${hUTC}:00Z`) <= agora;
+  const copom = [...new Set([...COPOM_2023_2025, ...COPOM.map((r) => r[1])])].filter((d) => ok(d, '22:30')).sort();
+  const fomc = [...new Set([...FOMC_2023_2025, ...FOMC_DATAS])].filter((d) => ok(d, '19:00')).sort();
+  const payroll = datasPayrollOficiais().filter((d) => ok(d, '13:30'));
+  return { copom, fomc, payroll };
+}
+
+/** Todas as decisões do feed oficial do Copom (o leitor da v1456 devolve só a última). */
+export function lerTodasCopom(xml) {
+  const out = [];
+  for (const e of String(xml || '').split(/<entry[\s>]/i).slice(1)) {
+    const titulo = (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(e) || [])[1];
+    const upd = (/<updated>([^<]+)<\/updated>/i.exec(e) || [])[1] || (/<published>([^<]+)<\/published>/i.exec(e) || [])[1] || '';
+    const dec = lerTituloCopom(titulo);
+    if (dec && ISO.test(upd.slice(0, 10))) out.push({ ...dec, data: upd.slice(0, 10) });
+  }
+  return out.sort((a, b) => a.data.localeCompare(b.data));
+}
+
+/**
+ * Junta o histórico oficial (decisões que mudaram a Selic) com as decisões do feed mais novas que ele.
+ * Manutenções não entram (não mudam a taxa), mas a data da última reunião lida fica registrada.
+ */
+export function juntarSelic(hist, feed) {
+  const base = hist.map((x) => ({ d: x.d, de: x.de, para: x.para, fonte: 'historico' }));
+  const ult = base[base.length - 1];
+  let nivel = ult ? ult.para : null, desde = ult ? ult.d : null;
+  for (const f of feed || []) {
+    if (!ult || f.data <= ult.d || !Number.isFinite(f.taxa)) continue;
+    if (f.taxa !== nivel) { base.push({ d: f.data, de: nivel, para: f.taxa, fonte: 'comunicado' }); nivel = f.taxa; }
+    desde = f.data;
+  }
+  return { decisoes: base, atual: nivel, conferidoAte: desde };
+}
+
+export async function montarBiblioteca(env, fetcher = fetch, agora = Date.now()) {
+  const avisos = [];
+  let feed = [];
+  try {
+    const r = await fetcher(FEED_COPOM, { headers: { Accept: 'application/atom+xml, application/xml, text/xml', 'User-Agent': UA }, signal: AbortSignal.timeout(10000) });
+    feed = r && r.ok ? lerTodasCopom(await r.text()) : [];
+    if (!feed.length) avisos.push('Feed oficial do Copom sem resposta agora: decisões depois da lista histórica podem faltar.');
+  } catch { avisos.push('Feed oficial do Copom sem resposta agora: decisões depois da lista histórica podem faltar.'); }
+  const sel = juntarSelic(decisoesCopomOficiais(), feed);
+  const reun = reunioesPassadas(agora);
+  const ultReuniao = reun.copom[reun.copom.length - 1] || null;
+  if (ultReuniao && sel.conferidoAte && sel.conferidoAte < ultReuniao) {
+    avisos.push(`A decisão do Copom de ${ultReuniao.split('-').reverse().join('/')} ainda não foi lida da fonte oficial.`);
+  }
+  let selicApp = null;
+  try { selicApp = (await env?.NEWS_CACHE?.get('diario:juros:v1', 'json'))?.selic || null; } catch { selicApp = null; }
+  const vApp = Number(selicApp?.v);
+  if (Number.isFinite(vApp) && vApp > 0 && sel.atual != null && Math.abs(vApp - sel.atual) > 0.001) {
+    avisos.push(`A Selic de hoje (${String(vApp).replace('.', ',')}%) difere da última decisão registrada (${String(sel.atual).replace('.', ',')}%): falta alguma decisão recente.`);
+  }
+  return {
+    versao: VERSAO_BIBLIOTECA_EVENTOS, hoje: iso(agora - 3 * 3600e3), geradoEm: new Date(agora).toISOString(),
+    selic: {
+      decisoes: sel.decisoes, atual: sel.atual, conferidoAte: sel.conferidoAte, completaDesde: '2014-01-01',
+      fonte: 'Banco Central do Brasil: histórico das decisões do Copom e comunicados oficiais',
+    },
+    eventos: {
+      copom: { datas: reun.copom, fonte: 'Calendário oficial do Copom (Banco Central)' },
+      fomc: { datas: reun.fomc, fonte: 'Calendário oficial do FOMC (Federal Reserve)' },
+      payroll: { datas: reun.payroll.filter((d) => d >= '2016-01-01'), fonte: 'Datas de divulgação do Employment Situation (BLS)' },
+    },
+    avisos,
+  };
+}
+
+/** GET /v1/biblioteca-eventos — 6 h na borda (as decisões só mudam em dia de reunião). */
+export async function bibliotecaEventosRotaV1473(req, env, E, fetcher = fetch, agora = Date.now()) {
+  const cache = globalThis.caches?.default;
+  const bloco = Math.floor(agora / (6 * 3600e3));
+  const ck = new Request(new URL(req.url).origin + '/v1/biblioteca-eventos?v=' + VERSAO_BIBLIOTECA_EVENTOS + '&b=' + bloco);
+  if (cache) {
+    const hit = await cache.match(ck).catch(() => null);
+    if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=1800');
+  }
+  const body = await montarBiblioteca(env, fetcher, agora);
+  if (cache) await cache.put(ck, new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=21600' } })).catch(() => {});
+  return E(body, req, env, 200, 'public, max-age=1800');
+}
