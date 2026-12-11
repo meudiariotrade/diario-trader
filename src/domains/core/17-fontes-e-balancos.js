@@ -4510,6 +4510,11 @@ function net188() {
         ? (te.err = "")
         : (te.falhas++, (te.err = String(G || "").slice(0, 160))),
       (e.fst[E] = te));
+    // v1490: Central de Qualidade de Dados guarda o histórico diário da fonte (só no aparelho).
+    try {
+      window.DiarioQualidadeDados &&
+        window.DiarioQualidadeDados.registrar(E, { ok: !!P, ms: B });
+    } catch {}
   }
   async function h(E, P = {}, B = 2e4) {
     const G = E + "|" + JSON.stringify(P),
@@ -13007,6 +13012,7 @@ Depois ele abre em janela própria, sem a barra do navegador, com ícone na áre
               ["fontes", "Mapa das fontes"],
               ["comp", "Comparação entre fontes"],
               ["val", "Validação da IA"],
+              ["qual", "Qualidade"],
             ]
               .map(
                 ([de, Se]) =>
@@ -13070,6 +13076,28 @@ Depois ele abre em janela própria, sem a barra do navegador, com ícone na áre
                 (Qe += `<div class="trnote">Para ter 3 ou 4 fontes por ativo, crie as chaves grátis e cadastre no Supabase → Edge Functions → Secrets:${de.brapi ? "" : " <b>BRAPI_TOKEN</b> (brapi.dev, ações da B3)"}${!de.brapi && !de.twelve ? " e" : ""}${de.twelve ? "" : " <b>TWELVE_API_KEY</b> (twelvedata.com, EUA e moedas)"}. Com 3 fontes, o painel aponta qual delas está fora do consenso. Elas também viram reserva quando o TradingView não acha um ativo.</div>`),
               Qe +
                 '<div class="trfont">Tolerância: 0,4% (1,5% quando o TradingView está 15 min atrasado). Consenso pela mediana das fontes.</div>'
+            );
+          }
+          if (Be === "qual") {
+            const QD = window.DiarioQualidadeDados;
+            if (!QD) return Qe + '<div class="trnote">Central de Qualidade indisponível nesta versão.</div>';
+            const hist = t.dc.qhist || {};
+            if (!t.dc.qhistEm || Date.now() - t.dc.qhistEm > 6e4) {
+              t.dc.qhistEm = Date.now();
+              QD.metricas(7)
+                .then((m) => {
+                  t.dc.qhist = m;
+                  t.dc.aba === "qual" && v(+he);
+                })
+                .catch(() => {});
+            }
+            return (
+              Qe +
+              QD.painelHtml(t.fst, hist, {
+                mobile: Ge,
+                dias: 7,
+                mercadoAberto: k(),
+              })
             );
           }
           if (Be === "val") {
@@ -13146,7 +13174,8 @@ Depois ele abre em janela própria, sem a barra do navegador, com ícone na áre
     function Pe(Me) {
       if (!Me || typeof Me != "object") return Me;
       const ue = Date.now(),
-        ve = { ok: 0, atrasado: 0, parado: 0, divergente: 0, sem_fonte: 0 },
+        ve = { ok: 0, atrasado: 0, parado: 0, divergente: 0, sem_fonte: 0, bloqueado: 0 },
+        QD = window.DiarioQualidadeDados,
         he = [],
         { iss: we } = window.trChecagens(),
         Be = new Set(we.filter((de) => de.chk === "div").map((de) => de.item)),
@@ -13175,7 +13204,13 @@ Depois ele abre em janela própria, sem a barra do navegador, com ícone na áre
                     ))
                   : de.atraso && (Xe = "atrasado"),
             ve[Xe]++,
-            { ...de, qualidade: Xe }
+            QD &&
+            !QD.podeUsar({ estado: Xe, at: de.dado_em || de.horarioPreco })
+              ? (ve.bloqueado++,
+                he.push(`${Se}: retirado do envio (${QD.ROTULO[QD.normalizar(Xe)]})`),
+                QD.registrar(de.fonte || "ia", { estado: Xe }),
+                null)
+              : { ...de, qualidade: Xe }
           );
         },
         Qe = JSON.parse(JSON.stringify(Me));
@@ -13201,6 +13236,17 @@ Depois ele abre em janela própria, sem a barra do navegador, com ícone na áre
               qualidade: "sem_fonte",
             });
       }
+      // v1490: macro conferida pela Central de Qualidade (fora da faixa plausível = retirado do envio).
+      if (QD && Qe.macro && typeof Qe.macro == "object")
+        for (const mk of ["selic", "cdi"]) {
+          if (typeof Qe.macro[mk] != "number") continue;
+          const av = QD.avaliarMacro(mk, Qe.macro[mk], Qe.macro.dado_em);
+          QD.podeUsar({ estado: av.estado, at: Qe.macro.dado_em }) ||
+            (ve.bloqueado++,
+            he.push(`${mk.toUpperCase()}: retirado do envio (${av.motivos[0] || QD.ROTULO[av.estado]})`),
+            QD.registrar("bcb", { estado: av.estado }),
+            (Qe.macro[mk] = null));
+        }
       return (
         Qe.tecnico &&
           Array.isArray(Qe.tecnico.itens) &&
@@ -13223,6 +13269,7 @@ Depois ele abre em janela própria, sem a barra do navegador, com ícone na áre
             "Profit sem atualizar há mais de 2 min no pregão = parado",
             "dado com mais de 30 min no pregão = parado",
             "TradingView com atraso = atrasado",
+            "divergente ou parado = retirado do envio (Central de Qualidade)",
           ],
         }),
         Qe
