@@ -1210,8 +1210,12 @@ try {
 
     /* v789: editor no próprio Meu dia; não remonta abas antigas do plano. */
     let planoAberto789 = false;
+    /* v1483: o que foi digitado e ainda não salvo sobrevive quando a tela se redesenha no meio da digitação. */
+    const rascunho789 = {};
     function planoIntegrado789(data, dia) {
       const p = dia.pl2 || {}, cl = dia.cl || {};
+      const rasc = rascunho789[data] || {};
+      const dv = (key, val) => Object.prototype.hasOwnProperty.call(rasc, key) ? rasc[key] : val;
       const esc789 = (x) => b(x == null ? "" : String(x));
       const field = (key, label, val, numeric = true) => '<label style="min-width:0;display:block;font-size:13px">' +
         label + '<input data-v789-field="' + key + '" value="' + esc789(val) + '" ' +
@@ -1230,19 +1234,19 @@ try {
         '<summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;color:#D4A017;font-weight:700">Editar preparação do dia <span>' +
         (dia.ckok ? 'Concluída' : lack.length ? lack.length + ' pendência(s)' : 'Pronto para concluir') + '</span></summary>' +
         '<div class="g2" style="margin-top:10px;gap:8px">' +
-        field("metaDia","Meta diária (R$)",dia.metaDia) +
-        field("maxP","Perda máxima (R$)",dia.maxP) +
-        field("max","Máximo de trades",p.max) +
+        field("metaDia","Meta diária (R$)",dv("metaDia",dia.metaDia)) +
+        field("maxP","Perda máxima (R$)",dv("maxP",dia.maxP)) +
+        field("max","Máximo de trades",dv("max",p.max)) +
         '<label style="font-size:13px">Viés do dia<select data-v789-field="vies" style="min-height:44px;font-size:16px;width:100%;margin-top:4px">' +
-        [["","Escolher"],["compra","Compra"],["venda","Venda"],["neutro","Neutro"]].map(([v,t])=>option(v,t,p.vies||"")).join("") +
+        [["","Escolher"],["compra","Compra"],["venda","Venda"],["neutro","Neutro"]].map(([v,t])=>option(v,t,dv("vies",p.vies||""))).join("") +
         '</select></label></div>' +
         '<div style="margin-top:10px;font-size:13px;font-weight:700">Foco operacional</div>' + checklist +
         '<label style="display:block;margin-top:10px;font-size:13px">Como estou hoje? (1 a 5)<select data-v789-field="estado" style="min-height:44px;width:100%;font-size:16px">' +
-        [["","Escolher"],["1","1 — Muito mal"],["2","2 — Mal"],["3","3 — Neutro"],["4","4 — Bem"],["5","5 — Muito bem"]].map(([v,t])=>option(v,t,String(dia.estado||""))).join("") +
+        [["","Escolher"],["1","1 — Muito mal"],["2","2 — Mal"],["3","3 — Neutro"],["4","4 — Bem"],["5","5 — Muito bem"]].map(([v,t])=>option(v,t,dv("estado",String(dia.estado||"")))).join("") +
         '</select></label>' +
         '<label style="display:flex;align-items:center;min-height:44px;gap:8px;font-size:14px;margin-top:8px"><input type="checkbox" data-v789-stop ' +
         (cl.p_stop?'checked ':'') + '> Confirmei que definirei stop e alvo antes das entradas</label>' +
-        '<label style="display:block;font-size:13px;margin-top:8px">Cenário e níveis (opcional)<textarea data-v789-field="txt" style="width:100%;min-height:70px;font-size:16px">' + esc789(p.txt) + '</textarea></label>' +
+        '<label style="display:block;font-size:13px;margin-top:8px">Cenário e níveis (opcional)<textarea data-v789-field="txt" style="width:100%;min-height:70px;font-size:16px">' + esc789(dv("txt",p.txt)) + '</textarea></label>' +
         '<p style="font-size:13px;margin:10px 0;color:#aeb3bd">' + (lack.length ? 'Pendente: ' + esc789(lack.join(", ")) : 'Dados obrigatórios preenchidos. Confira antes de concluir.') + '</p>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn s" style="min-height:44px" data-v789-action="save">Salvar plano</button>' +
         '<button type="button" class="btn" style="min-height:44px" data-v789-action="complete">' +
@@ -1287,6 +1291,7 @@ try {
         dia.planoSnap = { em: new Date().toISOString(), metaDia: dia.metaDia, maxP: dia.maxP, max: p.max, vies: p.vies, mods: [...(p.mods || [])], txt: p.txt, stopConfirmado: !!dia.cl.p_stop };
       }
       dia.u = Date.now();
+      delete rascunho789[data];
       save();
       planoAberto789 = true;
       render();
@@ -1311,6 +1316,15 @@ try {
       dia.u = Date.now();
       save();
     }
+    /* v1483: guarda o que foi digitado no editor até o Salvar plano. */
+    const guardaRascunho789 = (ev) => {
+      const el = ev.target?.closest?.("#v789-plano [data-v789-field]");
+      if (!el || el.closest(".v503-fantasma")) return;
+      const d = el.closest("#v789-plano").dataset.v789Day;
+      if (d) (rascunho789[d] ??= {})[el.dataset.v789Field] = el.value;
+    };
+    v.addEventListener("input", guardaRascunho789, true);
+    v.addEventListener("change", guardaRascunho789, true);
     /* v1466: lembra se "Editar preparação do dia" está aberto, para o redesenho não fechá-lo. */
     v.addEventListener("toggle", (ev) => {
       if (ev.target?.id === "v789-plano" && !ev.target.closest(".v503-fantasma")) planoAberto789 = ev.target.open;
