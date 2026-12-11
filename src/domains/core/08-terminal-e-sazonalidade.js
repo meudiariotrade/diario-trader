@@ -2751,7 +2751,9 @@ async function szCarrega(e) {
     (!e &&
       SZ.v &&
       Date.now() - Date.parse(SZ.v.gerado || 0) < 12 * 36e5 &&
-      SZ.v.hoje === loc().slice(0, 10)) ||
+      SZ.v.hoje === loc().slice(0, 10) &&
+      /* v1457: sem o Copom (o Banco Central recusava a borda), pede de novo a cada 10 min em vez de esperar o dia seguinte. */
+      (SZ.v.copom || Date.now() - (SZ.ts || 0) < 6e5)) ||
     (!e && SZ.err && Date.now() - SZ.ts < 12e4)
   )
     return;

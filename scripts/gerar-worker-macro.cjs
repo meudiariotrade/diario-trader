@@ -40,7 +40,14 @@ for (const [antes,depois] of [["const pr = /OpenDownloadDocumentos\\(\\s*'(\\d+)
   if (!corpo.includes(antes)) throw Error('Contrato RAD mudou: '+antes.slice(0,80));
   corpo=corpo.replace(antes,()=>depois);
 }
-const out = "import {scanMercadoV954,cotacaoMetaV954} from './cotacoes-v954.mjs';\n" + '/* GERADO por scripts/gerar-worker-macro.cjs a partir de supabase/functions/macro — não edite aqui. */\n' + saz + '\n' + corpo + desp;
+// v1457: o Banco Central costuma recusar o Worker (SGS 432 vazio) e o Copom da Sazonalidade sumia.
+// Só na borda: sem a série diária, usa as decisões oficiais do Copom já guardadas no app (2014 em diante).
+{
+  const antes = "    copom: selic.length ? szCopom(ativos, ib, selic, hoje) : null,\n    fontes: 'Ibovespa e ações: Yahoo Finance (fechamento ajustado); dólar: PTAX venda e Selic meta: Banco Central (SGS 1 e 432).";
+  if (!corpo.includes(antes)) throw Error('Contrato da Sazonalidade mudou (copom/fontes)');
+  corpo = corpo.replace(antes, "    copom: selic.length ? szCopom(ativos, ib, selic, hoje) : szCopom(ativos, ib, serieSelicDasDecisoes(), hoje),\n    fontes: 'Ibovespa e ações: Yahoo Finance (fechamento ajustado); dólar: PTAX venda e Selic meta: Banco Central (SGS 1 e 432; " + "quando o SGS não responde, decisões oficiais do Copom guardadas no app, de 2014 em diante).");
+}
+const out = "import {scanMercadoV954,cotacaoMetaV954} from './cotacoes-v954.mjs';\nimport {serieSelicDasDecisoes} from './copom-decisoes-v1457.mjs';\n" + '/* GERADO por scripts/gerar-worker-macro.cjs a partir de supabase/functions/macro — não edite aqui. */\n' + saz + '\n' + corpo + desp;
 fs.writeFileSync(path.join(raiz, 'cloudflare/diario-noticias/macro-gerado.mjs'), out);
 console.log('macro-gerado.mjs', out.length, 'bytes');
 // EWZ: só as regras puras (contratos, resumo, volatilidade, OI, incremento, estruturas, horaNY).
