@@ -1,7 +1,7 @@
 const{test}=require('node:test');const assert=require('node:assert/strict');const{JSDOM}=require('jsdom');const fs=require('node:fs');
 test('Movimentos, Insiders e Fluxo só consultam e montam no Início (v834); movimentos preservam itens',async()=>{
  const dom=new JSDOM('<main id="app"><div class="v829-home"><div class="v829-split"><div class="ui-main"></div></div></div></main>',{url:'https://example.test/',runScripts:'outside-only'}),w=dom.window,d=w.document;
- w.setInterval=()=>0;w.setTimeout=()=>0;w.tab='mercado';w.MKT={tab:'ag'};w.SESS={uid:'fixture',at:'fixture'};w.tok=async()=>{};w.cfg=()=>({url:'https://example.test',key:'fixture'});w.S={trades:[],ativos:[]};let requests=0;
+ w.setInterval=()=>0;w.setTimeout=()=>0;w.tab='mercado';w.MKT={tab:'ag'};w.SESS={uid:'fixture',at:'fixture'};w.tok=async()=>{};w.cfg=()=>({url:'https://example.test',key:'fixture'});w.S={trades:[],ativos:[]};let requests=0;w.rq=p=>w.fetch(p); /* v1472: o fluxo vem do D1 por rq() */
  w.fetch=async url=>{requests++;return{ok:true,json:async()=>String(url).includes('/movimentos?')?Array.from({length:10},(_,i)=>({ativo:'Teste '+i,variacao:5,criado:new Date().toISOString(),motivo:'Motivo '+i,manchetes:[]})):[]}};
  const {layer}=require('./helpers/source.cjs');
  for(const file of ['extras-v518.js','extras-v519.js','extras-v520.js'])w.eval(layer(file));

@@ -38,6 +38,7 @@ ATIVOS_FILE = BASE_DIR / "ativos_ponte.txt"
 ATIVOS_AUTO_CACHE = BASE_DIR / "ativos_auto_cache.txt"
 OPCOES_FILE = BASE_DIR / "opcoes_ponte.txt"
 OPCOES_AUTO_CACHE = BASE_DIR / "opcoes_auto_cache.json"
+FLUXO_ESTADO_FILE = BASE_DIR / "fluxo_estado.json"  # v1472: fluxo do dia guardado no PC (religar não zera)
 RELATORIOS_DIR = Path(os.environ.get("PASTA_CSV_PROFIT") or (BASE_DIR / "relatorios_profit"))
 PRINTS_DIR = Path(os.environ.get("PASTA_PRINTS_PROFIT") or (BASE_DIR / "prints_profit"))
 
@@ -1139,9 +1140,38 @@ class FluxoTracker:
         self.negocios: list[dict[str, Any]] = []
         self._seq = 0
         self._enviado: dict[str, tuple] = {}  # v1256: último fluxo enviado por ativo (só reenvia o que mudou)
+        self._quando: dict[str, float] = {}  # v1472: quando cada ativo subiu por último (revezamento dos lotes de 50)
+        self.dia = datetime.now(TZ_BRT).strftime("%Y-%m-%d")
+        self._guardado: dict[str, dict[str, float]] = self._carregar()
+
+    def _carregar(self) -> dict[str, dict[str, float]]:
+        """v1472: se a ponte foi religada no mesmo dia, continua a compra e a venda de onde parou."""
+        try:
+            d = json.loads(FLUXO_ESTADO_FILE.read_text(encoding="utf-8"))
+            if d.get("dia") == self.dia and isinstance(d.get("ativos"), dict):
+                return {
+                    str(k): {"compra": float(v.get("compra") or 0), "venda": float(v.get("venda") or 0)}
+                    for k, v in d["ativos"].items() if isinstance(v, dict)
+                }
+        except Exception:
+            pass
+        return {}
+
+    def guardar(self) -> None:
+        try:
+            FLUXO_ESTADO_FILE.write_text(json.dumps({
+                "dia": self.dia,
+                "ativos": {tk: {"compra": round(st["compra"], 2), "venda": round(st["venda"], 2)} for tk, st in self.estado.items()},
+            }), encoding="utf-8")
+        except Exception:
+            pass
 
     def atualizar(self, leitor: ProfitRTDReader) -> None:
         agora_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        dia = datetime.now(TZ_BRT).strftime("%Y-%m-%d")
+        if dia != self.dia:
+            # v1472: virou o dia — a compra e a venda de ontem não entram no fluxo de hoje.
+            self.dia, self.estado, self._enviado, self._quando, self._guardado = dia, {}, {}, {}, {}
         for tk in leitor.ativos:
             d = leitor.dados.get(tk) or {}
             ult = to_float(d.get("ULT"))
@@ -1152,7 +1182,9 @@ class FluxoTracker:
                 continue
             st = self.estado.get(tk)
             if st is None:
-                self.estado[tk] = {"ult": ult, "vol": vol, "neg": neg, "var": var, "compra": 0.0, "venda": 0.0}
+                g = self._guardado.get(tk) or {}
+                self.estado[tk] = {"ult": ult, "vol": vol, "neg": neg, "var": var,
+                                   "compra": g.get("compra", 0.0), "venda": g.get("venda", 0.0)}
                 continue
             dv = max(0.0, vol - st["vol"])
             dn = max(0.0, neg - st["neg"])
@@ -1193,7 +1225,7 @@ class FluxoTracker:
         return out
 
     def snapshot(self) -> list[dict[str, Any]]:
-        dia = datetime.now(TZ_BRT).strftime("%Y-%m-%d")
+        dia = self.dia
         agora_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         rows: list[dict[str, Any]] = []
         for tk, st in self.estado.items():
@@ -1216,12 +1248,17 @@ class FluxoTracker:
                     "updated_at": agora_iso,
                 }
             )
+        # v1472: com até 250 ativos, os 50 primeiros mudavam sempre e os outros nunca subiam.
+        # Agora sobe primeiro quem está há mais tempo sem subir (mesmo número de escritas no D1).
+        rows.sort(key=lambda r: self._quando.get(r["ativo"], 0.0))
         return rows[:50]
 
     def confirmar(self, rows: list[dict[str, Any]]) -> None:
         """v1256: marca como enviados (só depois de o D1 aceitar), para não regravar ativo parado."""
+        agora = time.time()
         for r in rows:
             self._enviado[r["ativo"]] = (r["dia"], r["vol"], r["neg"])
+            self._quando[r["ativo"]] = agora
 
 
 class ProfitPrintWatcher:
@@ -1602,7 +1639,7 @@ def _garantir_instancia_unica() -> None:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1295)")
+    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1472)")
     print("  Auto-Update + Espera Profit + 250 Ativos + Opções do Research")
     print("============================================================\n")
 
@@ -1730,12 +1767,13 @@ def main() -> None:
 
             if agora - ultimo_flush_fluxo >= INTERVALO_FLUXO_S:
                 f_rows = fluxo.snapshot()
+                fluxo.guardar()
                 if f_rows:
                     ok_f, info_f = enviar_records_d1(auth, "fluxo_acoes", f_rows)
                     if ok_f:
                         fluxo.confirmar(f_rows)
-                    if not ok_f:
-                        log(f"Fluxo D1 aviso: {info_f}")
+                    if not ok_f or ciclos <= 200:
+                        log(f"Fluxo D1: {info_f}" if ok_f else f"Fluxo D1 aviso: {info_f}")
                 neg_rows = fluxo.drenar_negocios()
                 if neg_rows:
                     for i in range(0, len(neg_rows), 60):
