@@ -2120,9 +2120,9 @@ try {
           const c = AD.list.slice();
           return (
             (AD.busy = 1),
-            (AD.err = ""),
-            (AD.failed = !1),
-            adrPaint(),
+            /* v1465: na consulta automática com lista na tela, o aviso anterior e a lista
+               ficam como estão até a resposta chegar (sem sumir e voltar a cada 25 s). */
+            (P || !AD.data?.itens?.length) && ((AD.err = ""), (AD.failed = !1), adrPaint()),
             (j = (async () => {
               try {
                 let H = null;
@@ -2162,6 +2162,7 @@ try {
                   revision: H.revision || null,
                 }),
                   ls.set("diario-adr-d", AD.data));
+                AD.failed = !1;
                 const n = c.filter((f) => !g.some((h) => h.s === f));
                 return (
                   (AD.err = [

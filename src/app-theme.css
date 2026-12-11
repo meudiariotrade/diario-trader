@@ -10274,3 +10274,20 @@ html:root:root body #app#app .ext1329-root .ext1329-fbar>button.btn[data-mt-cicl
 html:root:root[data-v427-tema=claro] body #app#app .ext1329-root .ext1329-fbar>button.btn[data-mt-ciclo]{background:#FFFFFF!important;border:1px solid #CBD5E1!important;color:#334155!important;-webkit-text-fill-color:#334155!important;opacity:1!important}
 html:root:root[data-v427-tema=claro] body #app#app .ext1329-root .ext1329-fbar>button.btn[data-mt-ciclo].on{background:#FEF3C7!important;border-color:#D97706!important;color:#92400E!important;-webkit-text-fill-color:#92400E!important;font-weight:700!important}
 html:root:root:not([data-v427-tema=claro]) body #app#app .ext1329-root .ext1329-fbar>button.btn[data-mt-ciclo].on{background:rgba(245,158,11,.16)!important;border-color:rgba(245,158,11,.6)!important;color:#FDE68A!important;-webkit-text-fill-color:#FDE68A!important}
+
+/* v1465: a janela da Áurea (Briefing 30s e demais análises) tem fundo sempre escuro;
+   o texto não herda mais a cor escura do tema claro. */
+html:root body dialog#conselho-ia-resposta{color:#ECE7DD!important}
+html:root body dialog#conselho-ia-resposta [role="status"],html:root body dialog#conselho-ia-resposta [role="status"] :is(p,li,div:not([style*="gold"])){color:#ECE7DD!important}
+html:root body dialog#conselho-ia-resposta .mut{color:#B4AEA4!important}
+
+/* v1465: Radar da Mesa aberto no próprio Início (Central Áurea). */
+#app [data-dt1465-radar-box][hidden]{display:none!important}
+#app .dt1465-radar{margin:0 0 12px;padding:12px;border-radius:14px;border:1px solid var(--bd,rgba(201,166,107,.35));background:var(--card,transparent);display:grid;gap:8px}
+#app .dt1465-rh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 8px}
+#app .dt1465-rh b{font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--gold,#A9813E)}
+#app .dt1465-rh span{font-size:12px;color:var(--mut,#6b7280)}
+#app .dt1465-rc{padding:8px 10px;border-radius:10px;border:1px solid var(--bd,rgba(127,127,127,.25))}
+#app .dt1465-rc i{display:block;font-style:normal;font-size:11.5px;font-weight:800;letter-spacing:.04em;color:var(--gold,#A9813E);margin-bottom:3px}
+#app .dt1465-rc p,#app .dt1465-vazio{margin:0;font-size:13.5px;line-height:1.45;color:var(--tx,inherit)}
+#app .dt1465-radar>button{justify-self:start}

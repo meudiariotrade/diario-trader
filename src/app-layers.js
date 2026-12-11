@@ -2175,9 +2175,9 @@ try {
           const c = AD.list.slice();
           return (
             (AD.busy = 1),
-            (AD.err = ""),
-            (AD.failed = !1),
-            adrPaint(),
+            /* v1465: na consulta automática com lista na tela, o aviso anterior e a lista
+               ficam como estão até a resposta chegar (sem sumir e voltar a cada 25 s). */
+            (P || !AD.data?.itens?.length) && ((AD.err = ""), (AD.failed = !1), adrPaint()),
             (j = (async () => {
               try {
                 let H = null;
@@ -2217,6 +2217,7 @@ try {
                   revision: H.revision || null,
                 }),
                   ls.set("diario-adr-d", AD.data));
+                AD.failed = !1;
                 const n = c.filter((f) => !g.some((h) => h.s === f));
                 return (
                   (AD.err = [
@@ -29204,6 +29205,13 @@ try {
             return t.apply(this, arguments);
           }
           const r = C(o);
+          /* v1465: atualiza a lista de ADRs no lugar, mantendo os logos já carregados
+             (sem apagar e redesenhar o quadro a cada consulta automática). */
+          if (typeof cqmFilhos == "function" && typeof cqmDecoracaoAdr == "function")
+            try {
+              const a = n.cloneNode(!1);
+              return (a.appendChild(r.cloneNode(!0)), cqmDecoracaoAdr(n, a), void cqmFilhos(n, a));
+            } catch {}
           try {
             const a = i.createElement("div");
             if ((a.appendChild(r.cloneNode(!0)), L(n, a))) return;
@@ -31491,6 +31499,40 @@ try {
     "use strict";
     const v = document;
     window.DIARIO_V420 = 1;
+    /* v1465: Radar da Mesa no próprio Início (WIN · WDO · DI da edição do Jornal salva no aparelho).
+       Não abre mais a tela inteira de Notícias; o Jornal completo fica a um toque. Sem consulta nova. */
+    const radar1465 = () => {
+      const esc1465 = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      let e = null;
+      try { e = typeof JRN !== "undefined" ? JRN.v : null; } catch {}
+      const rm = e && e.radar_mesa && typeof e.radar_mesa === "object" ? e.radar_mesa : null;
+      const cots = (e && (e.snapshot?.cotacoes || e.cotacoes)) || [];
+      const acha = (rx) => cots.find((q) => rx.test(String(q?.k || "") + " " + String(q?.n || "")));
+      const ref = (q) => {
+        if (!q || !Number.isFinite(+q.px)) return "";
+        const dec = q.px > 1000 ? 0 : q.px < 10 ? 4 : 2;
+        const px = Number(q.px).toLocaleString("pt-BR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+        const d1 = Number.isFinite(+q.d1) ? ` (${q.d1 > 0 ? "+" : ""}${Number(q.d1).toFixed(2).replace(".", ",")}%)` : "";
+        return `${q.n || q.k} em ${px}${d1} na edição.`;
+      };
+      const linhas = [
+        ["WIN · Índice", rm?.win, acha(/\b(win|ibov)\b|ibovespa/i)],
+        ["WDO · Dólar", rm?.wdo, acha(/\b(wdo|dolar|usd)\b|d[oó]lar/i)],
+        ["DI · Juros", rm?.di, acha(/\bdi\d|di\s*jan|juros/i)],
+      ].map(([k, txt, q]) => [k, String(txt || "").trim() || ref(q)]).filter(([, t]) => t);
+      let quando = "";
+      try {
+        const dia = e?.dia ? String(e.dia).slice(0, 10) : "";
+        const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+        const hora = e?.gerado ? new Date(e.gerado).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }) : "";
+        quando = dia ? (dia === hoje ? "Edição de hoje" : "Edição de " + dia.split("-").reverse().join("/") + ", não é a de hoje") + (hora ? " · fechada às " + hora : "") : "";
+      } catch {}
+      const abrir = '<button type="button" class="dt975-pill-glass" data-v4mkt="jr">Abrir o Jornal do Pregão</button>';
+      if (!linhas.length)
+        return `<div class="dt1465-radar" role="region" aria-label="Radar da Mesa"><p class="dt1465-vazio">O Jornal salvo neste aparelho ainda não tem o Radar da Mesa. Abra o Jornal do Pregão para carregar a edição de hoje.</p>${abrir}</div>`;
+      return `<div class="dt1465-radar" role="region" aria-label="Radar da Mesa"><div class="dt1465-rh"><b>Radar da Mesa · 30s</b>${quando ? `<span>${esc1465(quando)}</span>` : ""}</div>${linhas.map(([k, t]) => `<div class="dt1465-rc"><i>${esc1465(k)}</i><p>${esc1465(t)}</p></div>`).join("")}${abrir}</div>`;
+    };
+    window.__dt1465Radar = radar1465;
     const It = {
         home: '<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/>',
         cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',
@@ -32525,8 +32567,9 @@ try {
           st("Perguntar à IA", 'data-v4ia="1"'),
           `<div class="dt975-ia-acts">
             <button type="button" class="dt975-pill-gold" data-dt978-ia="brief30">✦ Briefing 30s</button>
-            <button type="button" class="dt975-pill-glass" data-v4mkt="jr">📰 Radar da Mesa</button>
+            <button type="button" class="dt975-pill-glass" data-dt1465-radar="1" aria-expanded="${window.__dt1465RadarAberto ? "true" : "false"}">📰 Radar da Mesa</button>
           </div>
+          <div data-dt1465-radar-box${window.__dt1465RadarAberto ? "" : " hidden"}>${window.__dt1465RadarAberto ? radar1465() : ""}</div>
           <div data-intel-content class="sm"></div><details style="margin-top:10px;border-top:1px solid var(--bd);padding-top:8px"><summary class="mut sm" style="cursor:pointer;font-weight:600">Atalhos rápidos (Terminal, Risco e Estatísticas)</summary><div class="v4-ia" style="margin-top:8px"><div class="v4-ialist">
     <button type="button" data-dt393-route="term">${p("crosshair", 20)}<span><b>Radar global e oportunidades</b><small>Fluxo, juros, índices e ativos no Terminal.</small></span>${p("right", 16)}</button>
     <button type="button" data-dt393-route="ops">${p("shield", 20)}<span><b>Revisar trades e risco</b><small>Posições abertas, stops e risco consumido.</small></span>${p("right", 16)}</button>
@@ -34170,6 +34213,19 @@ try {
         ev.preventDefault();
         if (typeof window.DiarioConselhoIA === "function") {
           window.DiarioConselhoIA("munger", "Auditoria 30 dias · Munger", window.__dt976Aud30Prompt || "");
+        }
+        return;
+      }
+      const radar1465b = ev.target.closest?.("[data-dt1465-radar]");
+      if (radar1465b) {
+        ev.preventDefault();
+        window.__dt1465RadarAberto = !window.__dt1465RadarAberto;
+        radar1465b.setAttribute("aria-expanded", window.__dt1465RadarAberto ? "true" : "false");
+        const irmao = radar1465b.closest(".dt975-ia-acts")?.nextElementSibling;
+        const box = irmao?.matches?.("[data-dt1465-radar-box]") ? irmao : document.querySelector("#app [data-dt1465-radar-box]");
+        if (box) {
+          box.innerHTML = window.__dt1465RadarAberto ? radar1465() : "";
+          box.hidden = !window.__dt1465RadarAberto;
         }
         return;
       }

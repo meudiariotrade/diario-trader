@@ -7083,6 +7083,13 @@ try {
             return t.apply(this, arguments);
           }
           const r = C(o);
+          /* v1465: atualiza a lista de ADRs no lugar, mantendo os logos já carregados
+             (sem apagar e redesenhar o quadro a cada consulta automática). */
+          if (typeof cqmFilhos == "function" && typeof cqmDecoracaoAdr == "function")
+            try {
+              const a = n.cloneNode(!1);
+              return (a.appendChild(r.cloneNode(!0)), cqmDecoracaoAdr(n, a), void cqmFilhos(n, a));
+            } catch {}
           try {
             const a = i.createElement("div");
             if ((a.appendChild(r.cloneNode(!0)), L(n, a))) return;
