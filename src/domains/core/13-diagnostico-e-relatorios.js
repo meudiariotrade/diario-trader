@@ -682,16 +682,20 @@ const AJUDA = {
     'O resumo do seu dia: se pode operar hoje (turno, trava e limites), resultado, metas e atalhos. Em "Personalizar" você escolhe o que aparece e em que ordem.',
   ],
   dia: [
-    "Meu dia",
+    "Rotina",
     'Preparação da manhã, plano do dia, checklists e o fechamento da noite. O "Plano × execução" compara o que você planejou com o que fez e dá uma nota de disciplina.',
   ],
   ops: [
-    "Operações",
-    'Os quatro módulos: Day trade, Swing, Opções e EUA/Forex. Cada um tem as próprias operações, análises e números. "Geral" junta tudo.',
+    "Trades",
+    'Hoje mostra e registra os trades do dia, Histórico guarda tudo o que já foi lançado e Desempenho traz os números. A importação do Profit também fica aqui. "Por modalidade" separa Day trade, Swing, Opções e EUA/Forex; "Todas" junta tudo.',
+  ],
+  hist: [
+    "Histórico de trades",
+    "Os dias e os trades já registrados, para rever o que foi feito em cada pregão.",
   ],
   trades: [
     "Day trade",
-    "Seus trades do dia na B3 (mini índice, mini dólar, ações). O + registra um trade novo já como day trade.",
+    "Seus trades do dia na B3 (mini índice, mini dólar, ações). Toque em \"+ Registrar\" para lançar um trade novo.",
   ],
   swing: [
     "Swing trade",
@@ -699,7 +703,7 @@ const AJUDA = {
   ],
   opc: [
     "Opções",
-    "Suas operações com opções. Carteira mostra a posição montada e os vencimentos; Grade ao vivo e Fluxo trazem o mercado.",
+    "Suas operações com opções. A carteira mostra a posição montada e os vencimentos. A grade ao vivo fica em Research › Opções e o fluxo em Mercado › Fluxo.",
   ],
   opcart: [
     "Carteira de opções",
@@ -710,15 +714,15 @@ const AJUDA = {
     "Grade de opções com compra × venda e spread vindos do Profit pela ponte. Digite um código para analisar uma opção.",
   ],
   opfluxo: [
-    "Fluxo EWZ",
-    "Boletas grandes de opções do EWZ lá fora para ler o humor dos estrangeiros com o Brasil.",
+    "Fluxo",
+    "Entrada e saída de estrangeiros na B3 e as boletas grandes de opções do EWZ lá fora, para ler o humor dos estrangeiros com o Brasil.",
   ],
   ativos: [
     "EUA e Forex",
     "Operações em dólar: pares de moedas, futuros americanos e o capital em US$.",
   ],
   stats: [
-    "Números",
+    "Desempenho",
     'Resultado, acerto, payoff, drawdown e gráficos. Em cada módulo há meta e limite próprios, horários, custo real e comparação entre meses. "Simulações" mostra o "e se".',
   ],
   rev: [
@@ -727,7 +731,7 @@ const AJUDA = {
   ],
   mercado: [
     "Mercado",
-    "Agenda, balanços, notícias, juros e câmbio. O Ao vivo (altas e baixas, cotações) fica no menu.",
+    "Cotações, Notícias, Agenda, Pulso, Long & Short, Fluxo e Tempo (termômetros, linha do tempo e juros).",
   ],
   live: [
     "Ao vivo",
@@ -742,7 +746,7 @@ const AJUDA = {
     "Mostra, com os seus resultados líquidos, quantos critérios faltam para sair da CLT com segurança: meses positivos seguidos, média, pior mês, reserva e disciplina.",
   ],
   conta: [
-    "Conta",
+    "Configurações",
     'Login, sincronização, cópias de segurança, bloqueio com Face ID, "Testar tudo" e o registro de erros do app.',
   ],
   imposto: [
@@ -750,8 +754,8 @@ const AJUDA = {
     "Imposto do mês (DARF), custo real e o pacote do contador. A importação do Profit fica junto.",
   ],
   import: [
-    "Imposto e importar",
-    "Importa o relatório do Profit (ou chega sozinho pela ponte) e calcula o imposto do mês e o custo real.",
+    "Importar",
+    "Traga o relatório do Profit (ou ele chega sozinho pela ponte). Com ele o app calcula o imposto do mês e o custo real. Fica em Trades e também em Imposto.",
   ],
   estudos: [
     "Estudos",
@@ -763,6 +767,8 @@ const AJUDA = {
   ],
 };
 function ajudaKey() {
+  // v1478: o Histórico de trades roda sobre a tela "dia"; sem isto o "?" mostrava a ajuda da Rotina.
+  if (tab === "dia" && window.DiarioOrganizacao?.modo === "hist") return "hist";
   return tab === "stats" && typeof STMOD < "u" && STMOD ? "stats" : tab;
 }
 function ajudaPoe(e) {

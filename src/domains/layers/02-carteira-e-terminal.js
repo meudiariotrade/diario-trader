@@ -6496,6 +6496,8 @@ try {
         "click",
         (a) => {
           const i = a.target.closest?.("[data-dt414-go]");
+          // v1482: Capital e Contratos ficam com ajustes-v564 (cartão de capital em Trades). Antes este ouvinte parava o clique e abria a tela antiga do Painel.
+          if (i && /^(painel|contratos)$/.test(i.dataset.dt414Go || "")) return;
           if (i) {
             (a.preventDefault(), a.stopImmediatePropagation());
             const s = i.dataset.dt414Go;

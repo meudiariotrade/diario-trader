@@ -7325,6 +7325,11 @@ details.avg summary {
   max-width: 460px;
   width: 100%;
   margin-bottom: env(safe-area-inset-bottom, 0px);
+  /* v1478: texto longo rola dentro da caixa em vez de sair da tela */
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 details.nfer {
   border: 1px solid var(--bd);
