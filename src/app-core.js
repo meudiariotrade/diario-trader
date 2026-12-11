@@ -72558,7 +72558,7 @@ function cqItens(category) {
       try {
         const t=document.createElement("template");t.innerHTML=html.trim();
         const next=t.content.firstElementChild;
-        if(next?.id==="cotbox"){cqmMorph(node,next);cqLogoAcompanha(node);return;}
+        if(next?.id==="cotbox"){cqmDecoracaoAdr(node,next);cqmMorph(node,next);cqLogoAcompanha(node);return;}
       }catch{}
     }
     node.outerHTML = html;
@@ -74367,6 +74367,39 @@ function cqmFilhos(a, b) {
   for (let i = n; i < na.length; i++) na[i].remove();
   for (let i = n; i < nb.length; i++) a.appendChild(nb[i]);
 }
+/* v1465 — ADRs sem piscar: a identidade visual (logo) é colocada nas linhas das ADRs
+   depois do desenho. Antes de atualizar no lugar, a nova versão recebe a mesma decoração
+   da tela atual (cópia do logo já carregado), então o morph não apaga nem recria o logo. */
+function cqmDecoracaoAdr(velho, novo) {
+  if (!velho || !novo || !velho.querySelector) return;
+  const feitos = new Map();
+  for (const art of velho.querySelectorAll(".adr-quote[data-adr-symbol][data-ta-done]")) feitos.has(art.getAttribute("data-adr-symbol")) || feitos.set(art.getAttribute("data-adr-symbol"), art);
+  for (const art of novo.querySelectorAll(".adr-quote[data-adr-symbol]:not([data-ta-done])")) {
+    const antigo = feitos.get(art.getAttribute("data-adr-symbol"));
+    const cab = art.querySelector(".adr-quote-heading > div:first-child");
+    const logo = antigo?.querySelector(".adr-quote-heading > div.ta-brand:first-child > .ta-avatar:first-child");
+    if (!cab || !logo || cab.classList.contains("ta-brand")) continue;
+    const copia = document.createElement("span");
+    copia.className = "ta-copy";
+    while (cab.firstChild) copia.append(cab.firstChild);
+    cab.append(logo.cloneNode(true), copia);
+    cab.classList.add("ta-brand");
+    art.setAttribute("data-ta-done", "1");
+  }
+  const linhas = new Map();
+  for (const tr of velho.querySelectorAll(".adr-ab-tab tbody tr[data-ta-done]")) {
+    const b = tr.querySelector("td:first-child > b"), logo = b?.previousElementSibling;
+    const k = (b?.textContent || "").trim();
+    k && logo?.classList.contains("ta-avatar") && !linhas.has(k) && linhas.set(k, logo);
+  }
+  for (const tr of novo.querySelectorAll(".adr-ab-tab tbody tr:not([data-ta-done])")) {
+    const b = tr.querySelector("td:first-child > b"), logo = linhas.get((b?.textContent || "").trim());
+    if (!b || !logo || b.previousElementSibling?.classList.contains("ta-avatar")) continue;
+    b.before(logo.cloneNode(true));
+    tr.setAttribute("data-ta-done", "1");
+    tr.classList.add("ta-open-row");
+  }
+}
 /** Atualiza #cotbox no lugar; se algo der errado, volta ao repinte completo. */
 function cqMorph() {
   if (typeof tab > "u" || tab !== "mercado" || MKT.tab !== "cq") return;
@@ -74377,6 +74410,7 @@ function cqMorph() {
     t.innerHTML = cotHtml().trim();
     const fresh = t.content.firstElementChild;
     if (!fresh || fresh.id !== "cotbox") return void cqPinta();
+    cqmDecoracaoAdr(node, fresh);
     cqmMorph(node, fresh);
     cqLogoAcompanha(node);
   } catch {
