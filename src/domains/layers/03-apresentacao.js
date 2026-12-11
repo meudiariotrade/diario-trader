@@ -343,16 +343,34 @@ try {
         '<p class="v4-sub">'+b(texto)+'</p><ul class="v827-adr">'+adrs+'</ul>',
         "v827-eua");
     }
-    /* v825: níveis levados ao plano (Técnico / Fibonaccing) no Meu dia; tocar no ativo abre o Terminal. */
+    /* v825: níveis levados ao plano (Técnico / Fibonaccing) no Meu dia; tocar no ativo abre o Terminal.
+       v1458: cada número com o nome (Entrada, Stop, Alvo 1, 2, 3) e em reais nas ações da B3; sem tabela
+       com rolagem lateral no celular. Futuros (WIN, WDO…) ficam em pontos; ativo em dólar, em US$. */
     function v825Niveis() {
       const lista=f(()=>window.DiarioNiveis?.list()||[],[]).slice(0,6);
       if(!lista.length)return "";
-      const fx=v=>v==null?"—":q(v);
+      const unidade=tk=>{
+        const t=String(tk||"").toUpperCase();
+        if(/^(WIN|WDO|IND|DOL|BIT|DI1)/.test(t))return "pts";
+        const m=f(()=>window.DiarioDominios?.asset(t)?.moeda,null);
+        if(m==="BRL"||/^[A-Z]{4}\d{1,2}(F)?$/.test(t))return "brl";
+        if(m==="USD"||/USDT?$/.test(t))return "usd";
+        return "";
+      };
+      const fmt=(v,u)=>{
+        if(v==null||!Number.isFinite(+v))return "—";
+        if(u==="brl"||u==="usd")return (u==="brl"?"R$ ":"US$ ")+(+v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+        return q(v)+(u==="pts"?" pts":"");
+      };
+      const item=(rot,val,cls)=>'<div class="v825-niv-v'+(cls?" "+cls:"")+'"><dt>'+rot+'</dt><dd>'+val+'</dd></div>';
       return C("target","Níveis do plano",'<span class="v4-muted">'+lista.length+' ativo(s)</span>',
-        '<table class="v825-niv"><thead><tr><th>Ativo</th><th>Entrada</th><th>Stop</th><th>Alvos</th></tr></thead><tbody>'+
-        lista.map(n=>'<tr><td><button type="button" data-dt815="foco" data-tk="'+b(n.ticker)+'">'+b(n.ticker)+'</button></td><td>'+fx(n.entrada)+
-          '</td><td class="v-neg">'+fx(n.stop)+'</td><td class="v-pos">'+(n.alvos||[]).map(fx).join(" · ")+'</td></tr>').join("")+
-        '</tbody></table>');
+        '<div class="v825-niv">'+
+        lista.map(n=>{const u=unidade(n.ticker),alvos=n.alvos||[];
+          return '<div class="v825-niv-row" role="group" aria-label="Níveis de '+b(n.ticker)+'"><button type="button" data-dt815="foco" data-tk="'+b(n.ticker)+'">'+b(n.ticker)+'</button><dl>'+
+            item("Entrada",fmt(n.entrada,u),"")+item("Stop",fmt(n.stop,u),"v-neg")+
+            alvos.map((a,i)=>item(alvos.length>1?"Alvo "+(i+1):"Alvo",fmt(a,u),"v-pos")).join("")+
+          '</dl></div>';}).join("")+
+        '</div>');
     }
     function v811PlanoExecucao(dia,registro) {
       const api=window.DiarioPlanoExecucao;
@@ -1528,7 +1546,7 @@ try {
         Y = P.map((g) => {
           const isC = !!g.crit;
           const controls = chkOrg932
-            ? `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0"><button type="button" data-chk932-crit="${b(g.id)}" title="Marcar como crítica (trava)" style="min-height:40px;padding:2px 7px;border-radius:6px;border:1px solid ${isC ? "rgba(201,166,107,.65)" : "var(--bd)"};background:${isC ? "rgba(201,166,107,.16)" : "transparent"};color:${isC ? "var(--gold,#C9A66B)" : "var(--mut)"};font-size:12px;cursor:pointer">★</button><select data-dt393-rule-phase="${b(g.id)}" aria-label="Fase da regra" style="min-height:28px;font-size:11.5px"><option value="pre" ${at(g) === "pre" ? "selected" : ""}>Pré</option><option value="during" ${at(g) === "during" ? "selected" : ""}>Durante</option><option value="post" ${at(g) === "post" ? "selected" : ""}>Pós</option></select><button type="button" data-chk932-del="${b(g.id)}" aria-label="Apagar regra" style="min-height:28px;padding:2px 7px;border-radius:6px;border:1px solid var(--bd);background:transparent;color:var(--mut);font-size:12px;cursor:pointer">✕</button></div>`
+            ? `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0"><button type="button" data-chk932-crit="${b(g.id)}" title="Marcar como crítica (trava)" style="min-height:40px;padding:2px 7px;border-radius:6px;border:1px solid ${isC ? "rgba(201,166,107,.65)" : "var(--bd)"};background:${isC ? "rgba(201,166,107,.16)" : "transparent"};color:${isC ? "var(--gold,#C9A66B)" : "var(--mut)"};font-size:12px;cursor:pointer">★</button><select class="v1458-fase" data-dt393-rule-phase="${b(g.id)}" aria-label="Fase da regra"><option value="pre" ${at(g) === "pre" ? "selected" : ""}>Pré</option><option value="during" ${at(g) === "during" ? "selected" : ""}>Durante</option><option value="post" ${at(g) === "post" ? "selected" : ""}>Pós</option></select><button type="button" data-chk932-del="${b(g.id)}" aria-label="Apagar regra" style="min-height:28px;padding:2px 7px;border-radius:6px;border:1px solid var(--bd);background:transparent;color:var(--mut);font-size:12px;cursor:pointer">✕</button></div>`
             : (isC ? `<span title="Regra crítica (trava)" style="color:var(--gold,#C9A66B);font-size:12px;flex-shrink:0">★</span>` : "");
           return `<div class="dt393-checkitem v4-check" data-rule-phase="${at(g)}" ${at(g) !== H ? "hidden" : ""} style="gap:8px"><label style="flex:1"><input type="checkbox" data-chk="${b(g.id)}" ${A[g.id] ? "checked" : ""}/><span>${b(g.t)}</span></label>${controls}</div>`;
         }).join(""),
@@ -2907,6 +2925,7 @@ try {
         dtrpy: "ops",
         analises: "analises",
         carteiras: "carteiras",
+        stats: "ops", // v1458: Desempenho/Números/Geral é parte de Trades; antes acendia "Mais".
         // mercado, juros, live, graf, estudos e livro ficam fora da barra → acendem "Mais".
       };
     function ve() {
@@ -2918,7 +2937,8 @@ try {
         v.body.appendChild(t));
       /* Etapa 3 (v1054): telas fora da barra (Mercado, Estudos, Terminal, IR…) não
          acendem mais "Início"/"Research" por engano; acendem "Mais", que abre o menu. */
-      const e = Vt[et()] || "";
+      /* v1458: o Histórico de Trades usa a tela "dia" por baixo; o menu continua em Trades. */
+      const e = et() === "dia" && window.DiarioOrganizacao?.modo === "hist" ? "ops" : Vt[et()] || "";
       t.innerHTML = me
         .map(
           ([a, r, n]) =>

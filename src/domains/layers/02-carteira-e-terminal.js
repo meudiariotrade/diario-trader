@@ -2138,13 +2138,13 @@ try {
           mercado: "Mercado",
           term: "Terminal",
           estudos: "Estudos",
-          stats: "Diário",
+          stats: "Desempenho",
           carteiras: "Carteira",
           painel: "Metas e risco",
           mesa: "Mesa e risco",
           rev: "Revisão",
           mais: "Configurações",
-        }[tab] || "Diário de Trader";
+        }[tab === "dia" && window.DiarioOrganizacao?.modo === "hist" ? "ops" : tab] || "Diário de Trader";
       return `<header class="dt393-topbar"><button class="dt393-menubtn" type="button" aria-label="Abrir menu do aplicativo" data-dt393-action="menu">${a("layers", 23)}</button><div class="dt393-brand"><span class="dt393-brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Diário de Trader</span></div><span class="dt393-title">${c(t)}</span><button class="dt954-search-pill" aria-label="Buscar no aplicativo" type="button" data-dt393-action="search">${a("search", 15)}<span>Buscar…</span></button><div class="dt393-topactions"><button aria-label="Abrir notificações" type="button" data-dt393-route="mais">${a("bell", 20)}</button></div></header>`;
     }
     const ht = ["IBOV", "S&P 500", "NASDAQ", "DXY", "USD/BRL", "PETR4"];
@@ -2257,7 +2257,7 @@ try {
         g = s
           .map(
             (m) =>
-              `<div class="dt393-checkitem" data-rule-phase="${M(m)}" ${M(m) !== I ? "hidden" : ""}><label><input type="checkbox" data-chk="${c(m.id)}" ${o.chk?.[m.id] ? "checked" : ""}/><span>${c(m.t)}</span></label><select data-dt393-rule-phase="${c(m.id)}" aria-label="Fase da regra: ${c(m.t)}"><option value="pre" ${M(m) === "pre" ? "selected" : ""}>Pré</option><option value="during" ${M(m) === "during" ? "selected" : ""}>Durante</option><option value="post" ${M(m) === "post" ? "selected" : ""}>Pós</option></select></div>`,
+              `<div class="dt393-checkitem" data-rule-phase="${M(m)}" ${M(m) !== I ? "hidden" : ""}><label><input type="checkbox" data-chk="${c(m.id)}" ${o.chk?.[m.id] ? "checked" : ""}/><span>${c(m.t)}</span></label><select class="v1458-fase" data-dt393-rule-phase="${c(m.id)}" aria-label="Fase da regra: ${c(m.t)}"><option value="pre" ${M(m) === "pre" ? "selected" : ""}>Pré</option><option value="during" ${M(m) === "during" ? "selected" : ""}>Durante</option><option value="post" ${M(m) === "post" ? "selected" : ""}>Pós</option></select></div>`,
           )
           .join(""),
         $ = c(R().split("-").reverse().join("/"));
