@@ -1,6 +1,6 @@
 {
   "versao": "v1387",
-  "gerado_em": "2026-12-10T10:41:49.126Z",
+  "gerado_em": "2026-12-11T05:11:25.505Z",
   "fonte": "Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE, Yahoo Finance (correlações diárias) e Ministério da Fazenda (07/12/2026)",
   "termometro_fiscal": {
     "score": 74,
@@ -147,8 +147,8 @@
     "nota": "Execução parcial (10/12m) acima da taxa anual de +2,5%; exercício em curso não configura descumprimento anual."
   },
   "impacto_mercado": {
-    "dolar_ptax": 5.69,
-    "dolar_data": "09/12/2026",
+    "dolar_ptax": 5.73,
+    "dolar_data": "10/12/2026",
     "selic_meta": 13.75,
     "juro_real_expost": 8.72,
     "juros_nominais_12m_pib": 9.03,
@@ -196,20 +196,20 @@
       "pares_observados": [
         {
           "par": "Dólar (USDBRL) × Ibovespa (^BVSP)",
-          "d30": -0.01,
-          "d60": -0.28,
+          "d30": -0.33,
+          "d60": -0.27,
           "d90": -0.29,
           "observacoes": 215,
-          "data_fim": "2026-12-09",
+          "data_fim": "2026-12-10",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         },
         {
           "par": "Dólar (USDBRL) × ETF Brasil (EWZ)",
-          "d30": 0,
-          "d60": -0.29,
-          "d90": -0.32,
+          "d30": -0.26,
+          "d60": -0.28,
+          "d90": -0.31,
           "observacoes": 215,
-          "data_fim": "2026-12-09",
+          "data_fim": "2026-12-10",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         }
       ],
@@ -652,8 +652,8 @@
       "fonte": "BCB · SGS 432"
     },
     "dolar_ptax": {
-      "valor": 5.69,
-      "data": "09/12/2026",
+      "valor": 5.73,
+      "data": "10/12/2026",
       "fonte": "BCB · PTAX"
     },
     "juro_real_expost": {
