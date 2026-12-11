@@ -36,6 +36,18 @@
     if (!(px > 0) || !ts || ts > agora + 60000 || agora - ts > 90000) return null;
     return { px, ts, nome };
   }
+  /* v1486: negócio fora do pregão regular (pré, pós, overnight, leilão de fechamento já encerrado) não mexe no
+   * candle do pregão: antes o pós-mercado da Finnhub virava fechamento do dia e o overnight abria o candle de amanhã.
+   * Sem calendário (ou fora da cobertura) segue aplicando, como antes. */
+  function noPregao(sym, ts) {
+    const f = fonte(sym); if (f === 'binance') return true;
+    const S = root.DiarioSessoes; if (!S?.session) return true;
+    if (/^(WTI|OURO|DXY|USDBRL)$/.test(sym)) return true; // sem grade única de sessão
+    const id = /^(WIN|IND)/.test(sym) ? 'WIN' : /^(WDO|DOL)/.test(sym) ? 'WDO' : /^(SPX|NDX|DJI|EWZ)$/.test(sym) || f === 'finnhub' ? 'NYSE' : 'B3';
+    const s = g(() => S.session(id, ts), null);
+    if (!s || s.state === 'desconhecido') return true;
+    return s.state === 'regular' || s.state === 'leilao';
+  }
   function assina(sym) {
     const f = fonte(sym);
     const p = f === 'binance' ? par(sym) : '';
@@ -98,6 +110,7 @@
     assina(st.a);
     const agora = Date.now(), q = cotacao(st.a, agora);
     if (!q) { fonteAtual = ''; selo(fonte(st.a) === 'profit' ? 'ATRASADO · abra o Profit para tempo real' : 'ATRASADO · ~1 min', false); return; }
+    if (!noPregao(st.a, q.ts)) { fonteAtual = ''; selo('FORA DO PREGÃO · candle do pregão mantido', false); return; }
     fonteAtual = q.nome; selo('AO VIVO · ' + q.nome, true);
     if (q.px === ultimoPx && q.ts === ultimoTs) return;
     const iv = g(() => root.DIARIO_GP421.indicatorData()?.interval, null);
@@ -114,5 +127,5 @@
   root.TraderUI?.onRender?.('terminal-gp-vivo-v1138', () => { if (g(() => tab, '') === 'term') inicia(); else para(); });
   if (typeof MutationObserver !== 'undefined' && doc.body) new MutationObserver(() => { if (!timer && doc.getElementById('v421-gp')) inicia(); }).observe(doc.body, { childList: true });
   setTimeout(inicia, 1500);
-  root.DiarioGraficoVivo = Object.freeze({ VERSION: 'v1422', aplica, limpaDiario, fonte, status: () => ({ ativo: !!timer, fonte: fonteAtual }) });
+  root.DiarioGraficoVivo = Object.freeze({ VERSION: 'v1486', aplica, limpaDiario, fonte, noPregao, status: () => ({ ativo: !!timer, fonte: fonteAtual }) });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);

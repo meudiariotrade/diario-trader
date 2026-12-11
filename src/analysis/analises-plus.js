@@ -232,6 +232,8 @@ function pregaoB3(now){
   minute:'2-digit',hourCycle:'h23'
  }).formatToParts(new Date(now)).map(x=>[x.type,x.value]));
  const minutos=Number(p.hour)*60+Number(p.minute);
+ // v1486: feriado da B3 (calendário único) conta como pregão fechado; fora da cobertura vale só o horário.
+ try{const S=w.DiarioSessoes;if(S?.tradingDay&&S.tradingDay('B3',S.local(now,'America/Sao_Paulo').date)===false)return false}catch{}
  return !['Sat','Sun'].includes(p.weekday)&&minutos>=540&&minutos<1110;
 }
 function aplicaProfit(){

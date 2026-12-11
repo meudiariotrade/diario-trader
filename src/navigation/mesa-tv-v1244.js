@@ -239,17 +239,19 @@
         for (const k of lista) {
           const md = root.DiarioMarketData?.has?.(k) ? root.DiarioMarketData.get(k) : null;
           const v = md || root.tapeVivo?.(k) || tape[k];
-          if (v && v.chg != null && v.chg !== '' && Number.isFinite(+v.chg)) return +v.chg;
-          if (v && v.d1 != null && v.d1 !== '' && Number.isFinite(+v.d1)) return +v.d1;
+          if (v && v.chg != null && v.chg !== '' && Number.isFinite(+v.chg)) return { v: +v.chg, k };
+          if (v && v.d1 != null && v.d1 !== '' && Number.isFinite(+v.d1)) return { v: +v.d1, k };
         }
         return null;
       };
+      /* v1486: sem o futuro, o chip mostra o nome do que foi lido (IBOV, USD) em vez de chamar o índice à vista de WIN. */
+      const rotulo = { '^BVSP': 'IBOV', 'BRL=X': 'USD' };
       const diKeys = Object.keys(tape).filter(k => /^DI1F\d{2}$/i.test(k)).sort();
       const itens = [
         ['WIN', pegar(['WINFUT', 'WIN', '^BVSP'])],
         ['WDO', pegar(['WDOFUT', 'WDO', 'BRL=X'])],
         ['DI', pegar([...diKeys, 'DI1F27', 'DI1F28', 'DI1F29'])],
-      ].filter(([, v]) => v != null);
+      ].filter(([, r]) => r != null).map(([nm, r]) => [rotulo[r.k] || nm, r.v]);
       if (!itens.length) return '';
       return itens.map(([nm, v]) => `<span class="mtv-rc ${v > 0 ? 'g' : v < 0 ? 'r' : ''}">${nm} ${esc(pc(v))}</span>`).join('');
     } catch { return ''; }

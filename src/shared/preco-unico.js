@@ -75,6 +75,8 @@
     // Janela larga (B3 9h55 e EUA até o fim do pós-mercado, em horário de Brasília).
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(agora)).map((x) => [x.type, x.value]));
     const min = +p.hour * 60 + +p.minute;
+    // v1486: feriado na B3 e nos EUA ao mesmo tempo = mercado fechado (busca a cada 5 min, não 30 s).
+    try { const S = root.DiarioSessoes; if (S?.tradingDay) { const d = S.local(agora, 'America/Sao_Paulo').date; if (S.tradingDay('B3', d) === false && S.tradingDay('US', d) === false) return false; } } catch {}
     return !['Sat', 'Sun'].includes(p.weekday) && min >= 9 * 60 + 55 && min <= 22 * 60;
   };
   const intervalo = (agora) => (aberta(agora) ? 30000 : 300000) * Math.min(8, 2 ** falhas);

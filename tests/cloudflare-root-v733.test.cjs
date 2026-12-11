@@ -20,4 +20,8 @@ test('Cloudflare conectado com diretório / encontra Worker de notícias isolado
   assert.deepEqual(root.kv_namespaces, [{ binding: 'NEWS_CACHE',id:'6fbbde51848b47919b38de922f6c0362' }]);
   assert.deepEqual(root.d1_databases,nested.d1_databases);
   assert.deepEqual(root.ratelimits,nested.ratelimits);
+  // v1486: a configuração da raiz não pode perder ligações (IA e Conselho faltavam desde a v891)
+  assert.deepEqual(root.services,nested.services);
+  assert.deepEqual(root.ai,nested.ai);
+  assert.deepEqual({...root,main:null},{...nested,main:null});
 });
