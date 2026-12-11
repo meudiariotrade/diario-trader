@@ -67580,7 +67580,9 @@ vOpsHub = function () {
       (n, r) => (e.includes(r) ? n : ""),
     ));
   const s = `<div class="card" style="margin-top:10px"><div class="top"><b class="sm">Minhas modalidades</b><button class="btn s" data-opsv="ed" style="padding:4px 10px">${a ? "Pronto" : "Escolher"}</button></div>${a ? `<div class="sm mut" style="margin:4px 0 6px">Marque o que você opera: o Início, os atalhos e o checklist do Meu dia mostram só essas.</div><div class="chips2">${MODS.map(([n, r]) => `<button class="${e.includes(n) ? "on" : ""}" data-modon="${n}">${r}</button>`).join("")}</div>` : `<div class="sm mut" style="margin-top:4px">${e.length === MODS.length ? "Todas" : e.map((n) => MODS.find((r) => r[0] === n)[1]).join(" · ")}${e.length < MODS.length ? ` · <a href="#" data-opsv="todas">${t ? "mostrar só as minhas" : "mostrar todas"}</a>` : ""}</div>`}</div>`;
-  return o.replace("<h2>Visão geral</h2>", s + "<h2>Visão geral</h2>");
+  /* v1464: o card "Minhas modalidades" repetia o seletor de cima em Trades; fica só o de cima. */
+  void s;
+  return o;
 };
 const OPSV = { todas: !1, ed: !1 };
 document.addEventListener("click", (e) => {
