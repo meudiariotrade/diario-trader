@@ -24260,6 +24260,7 @@ try {
           term: "Terminal",
           estudos: "Estudos",
           stats: "Desempenho",
+          import: "Trades",
           carteiras: "Carteira",
           painel: "Metas e risco",
           mesa: "Mesa e risco",
@@ -34414,6 +34415,7 @@ try {
         analises: "analises",
         carteiras: "carteiras",
         stats: "ops", // v1458: Desempenho/Números/Geral é parte de Trades; antes acendia "Mais".
+        import: "ops", // v1464: Importar é a terceira aba de Trades; antes acendia "Mais".
         // mercado, juros, live, graf, estudos e livro ficam fora da barra → acendem "Mais".
       };
     function ve() {
@@ -34751,6 +34753,17 @@ try {
       } catch {}
       const a = e.querySelector("#dt393-workspace .dt393-native");
       oe.includes(t) ? re(a) : v.getElementById("v4-subnav")?.remove();
+      /* v1464: Importar abre como a terceira aba de Trades, com as mesmas abas no topo. */
+      if (t === "import") {
+        const w = e.querySelector("#dt393-workspace");
+        if (w && !w.querySelector(":scope>.v1464-imp-head")) {
+          const u = v.createElement("div");
+          u.className = "v4-tools-head v1464-imp-head";
+          u.innerHTML = `<h2>${p("tools", 20)}<span>Por modalidade</span></h2><div class="v4-tabs" role="tablist">${Zt.ops.groups.map(([i, h]) => `<button type="button" role="tab" data-v4tool="${i}" data-v4route="ops" class="${i === "import" ? "on" : ""}" aria-selected="${i === "import"}">${h}</button>`).join("")}</div>`;
+          w.classList.add("v4-tools-ws");
+          w.prepend(u);
+        }
+      }
       const r = be[t];
       if (!r || (t === "dia" && f(() => DV === "hist", !1))) return;
       let n;
@@ -34828,6 +34841,12 @@ try {
         const a = t.target.closest("[data-v4tool]");
         if (a && a.dataset.v4route === "home") {
           (t.preventDefault(), Pt(a.dataset.v4tool));
+          return;
+        }
+        if (a && a.dataset.v4route === "ops" && a.dataset.v4tool !== "import" && et() === "import") {
+          t.preventDefault();
+          ((Mt.ops = a.dataset.v4tool), te());
+          irPara("ops"); // v1464: volta de Importar para a aba escolhida de Trades
           return;
         }
         if (a && a.dataset.v4route === "ops" && a.dataset.v4tool === "import") {
