@@ -36,7 +36,7 @@ test('v940: falha de Finnhub não apaga cache RSS e X existente nem replica cham
  assert.deepEqual(result.fontesOk,['InfoMoney','Finnhub general']);
  assert.equal(result.atualizadoEm,anterior.atualizadoEm);
  const compiled=fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs','utf8');
- assert.match(compiled,/await coletarNoticiasV1448\(fetch,e\.scheduledTime,a,Ye\);if\(t\.FINNHUB_API_KEY\)/);
+ assert.match(compiled,/await coletarNoticiasV1448\(fetch,e\.scheduledTime,a,Ye,void 0,\{ai:t\.AI\}\);if\(t\.FINNHUB_API_KEY\)/);
  assert.equal((compiled.match(/NEWS_CACHE\.put\(yt/g)||[]).length,1,'um único write KV por ciclo');
 });
 test('v940: notificador Supabase usa RSS X/Finnhub apenas como reserva se não vier no Cloudflare',async()=>{

@@ -11,3 +11,12 @@ try {
 } catch (e) { console.log('Rota ao vivo: XX', String(e?.message || e).slice(0, 80)); }
 try { console.log('Tradutor daqui:', (await traduzirTitulosV1448(fetch, ['Oil falls as OPEC raises output'])).join(' | ')); }
 catch (e) { console.log('Tradutor daqui: XX', String(e?.message || e).slice(0, 120)); }
+// Outras chaves gravadas pelo mesmo cron: mostram se o Worker está gravando no KV.
+for (const rota of ['/v1/mercado', '/v1/sentimento', '/v1/mesa', '/health']) {
+  try {
+    const r = await fetch(base + rota, { headers: { Origin: 'https://meudiariotrade.github.io' }, signal: AbortSignal.timeout(15000) });
+    const s = await r.json().catch(() => ({}));
+    console.log('Rota', rota, r.status, JSON.stringify({ atualizadoEm: s.atualizadoEm || s.gerado || s.em || s.geradoEm, erro: s.erro || s.error, desatualizado: s.desatualizado, ok: s.ok }));
+  } catch (e) { console.log('Rota', rota, 'XX', String(e?.message || e).slice(0, 80)); }
+}
+console.log('Agora (runner):', new Date().toISOString());

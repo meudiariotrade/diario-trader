@@ -112,7 +112,7 @@ test('v1448: coleta guarda manchetes das fontes que ficaram fora desta rodada e 
 test('v1448: Worker de produção usa a nova coleta, uma gravação KV por ciclo, e o app aceita o feed maior', async () => {
   const w = fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs', 'utf8');
   assert.match(w, /import \{coletarNoticiasV1448\} from '\.\/noticias-fontes-v1448\.mjs'/);
-  assert.match(w, /await coletarNoticiasV1448\(fetch,e\.scheduledTime,a,Ye\)/);
+  assert.match(w, /await coletarNoticiasV1448\(fetch,e\.scheduledTime,a,Ye,void 0,\{ai:t\.AI\}\)/);
   assert.equal((w.match(/NEWS_CACHE\.put\(yt/g) || []).length, 1);
   const y = fs.readFileSync('.github/workflows/cloudflare-noticias.yml', 'utf8');
   assert.match(y, /noticias-fontes-v1448\.mjs/);
@@ -206,4 +206,41 @@ test('v1451: tradução usa o tradutor do Chrome quando o primeiro falha e marca
   assert.equal(itens[1].t, 'Ibovespa fecha em alta');
   assert.ok(urls.some((u) => u.startsWith('https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=pt&q=')));
   assert.deepEqual({ pendentes: diag.pendentes, feitas: diag.feitas, erro: diag.erro }, { pendentes: 1, feitas: 1, erro: null });
+});
+
+test('v1451: sem o tradutor do Google, a borda traduz com o Workers AI já ligado ao Worker', async () => {
+  const { traduzirItensV1448, MODELO_TRADUCAO_V1451 } = await mod();
+  const chamadas = [];
+  const ai = { run: async (modelo, entrada) => { chamadas.push([modelo, entrada]); return { translated_text: 'PT ' + entrada.text }; } };
+  const itens = [{ t: 'Oil falls as OPEC raises output', l: 'https://cnbc.com/o', fid: 'cnbc' }];
+  const diag = {};
+  assert.equal(await traduzirItensV1448(async () => new Response('', { status: 403 }), itens, [], undefined, diag, ai), 1);
+  assert.equal(itens[0].t, 'PT Oil falls as OPEC raises output');
+  assert.equal(chamadas[0][0], MODELO_TRADUCAO_V1451);
+  assert.deepEqual(chamadas[0][1], { text: 'Oil falls as OPEC raises output', source_lang: 'english', target_lang: 'portuguese' });
+  assert.equal(diag.erro, null);
+});
+
+test('v1451: depois que o Google recusa a Cloudflare, a coleta vai direto ao Workers AI por 1 hora', async () => {
+  const { coletarNoticiasV1448, FONTES_V1448 } = await mod();
+  const lista = FONTES_V1448.filter((f) => f.id === 'cnbc');
+  const urls = [];
+  const fetcher = async (url) => {
+    urls.push(String(url));
+    if (/google/.test(String(url))) return new Response('', { status: 429 });
+    return new Response(rss([['Oil falls as OPEC raises output again', 'https://www.cnbc.com/n/' + urls.length, agora - 60000]]));
+  };
+  const ai = { run: async (_m, e) => ({ translated_text: 'PT ' + e.text }) };
+  const a = await coletarNoticiasV1448(fetcher, agora, null, null, lista, { ai });
+  assert.equal(a.traducaoV1448.feitas, 1);
+  assert.match(a.traducaoV1448.google, /gtx HTTP 429; chrome HTTP 429/);
+  assert.equal(a.itens[0].t, 'PT Oil falls as OPEC raises output again');
+  urls.length = 0;
+  const b = await coletarNoticiasV1448(fetcher, agora + 600e3, { ...a, itens: [] }, null, lista, { ai });
+  assert.ok(!urls.some((u) => /google/.test(u)), 'não insiste no Google');
+  assert.equal(b.traducaoV1448.googlePulado, 1);
+  assert.equal(b.traducaoV1448.desde, a.traducaoV1448.em);
+  const c = await coletarNoticiasV1448(fetcher, agora + 3700e3, { ...b, itens: [] }, null, lista, { ai });
+  assert.ok(urls.some((u) => /google/.test(u)), 'tenta o Google de novo depois de 1 hora');
+  assert.equal(c.traducaoV1448.feitas, 1);
 });
