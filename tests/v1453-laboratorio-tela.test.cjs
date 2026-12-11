@@ -75,7 +75,8 @@ test('v1453 E2E: Laboratório sem corte lateral no iPhone e no PC', { skip: !tem
         const cards = [...document.querySelectorAll('#lab1445 .lab-card')].map((c) => c.getBoundingClientRect().right);
         return { overflow: document.documentElement.scrollWidth - innerWidth, boxRight: box.right, maxCard: Math.max(...cards), vw: innerWidth };
       }, resultadoFalso());
-      await page.locator('#lab1445').screenshot({ path: 'test-results/v1453-lab-' + nome + '.png' });
+      /* v1459: a troca de tela com transição (v1458) pode redesenhar o #app logo depois do splash; a medida acima já foi feita. */
+      await page.locator('#lab1445').screenshot({ path: 'test-results/v1453-lab-' + nome + '.png', timeout: 5000 }).catch(() => page.screenshot({ path: 'test-results/v1453-lab-' + nome + '.png' }));
       assert.ok(r.overflow <= 1, nome + ': página sem rolagem lateral (' + r.overflow + 'px)');
       assert.ok(r.maxCard <= r.boxRight + 1, nome + ': cartão dentro do laboratório');
       assert.ok(r.maxCard <= r.vw, nome + ': cartão dentro da tela');
