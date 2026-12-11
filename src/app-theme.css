@@ -9864,9 +9864,10 @@ html[data-v427-tema=claro] .ext1329-kpis>div{background:#0F172A;color:#F8FAFC}
  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button{min-width:0!important;width:auto!important;padding-inline:1px!important;font-size:10.5px!important;letter-spacing:-0.02em!important;overflow:hidden!important;text-overflow:clip!important;white-space:nowrap!important}
 }
 /* v1457 — "Cotações" aparecia cortado ("Cotaçõe") no iPhone: as 7 colunas tinham a mesma largura.
-   Agora cada aba ocupa a largura do próprio nome e o espaço que sobra é dividido; todos os nomes cabem numa linha. */
+   Agora cada aba ocupa a largura do próprio nome e o espaço que sobra é dividido; no iPhone todos cabem numa linha.
+   v1463: em telas menores que isso (320px) as abas descem para uma segunda linha, sem rolagem lateral. */
 @media (max-width:900px){
- html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs{display:flex!important;flex-wrap:nowrap!important;grid-template-columns:none!important}
+ html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs{display:flex!important;flex-wrap:wrap!important;grid-template-columns:none!important;row-gap:4px!important}
  html:root body #app#app#app .dt395-native-mercado nav.m403-primary-tabs.m403-primary-tabs>button{flex:1 1 auto!important;min-width:max-content!important;padding-inline:3px!important}
 }
 /* v1457 — Sazonalidade EUA (CPI, Payroll e FOMC): a grade das janelas usava a largura da tabela (min-width 500px)

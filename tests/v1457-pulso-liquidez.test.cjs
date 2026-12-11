@@ -31,7 +31,7 @@ test('v1457: abas do Mercado cabem sem cortar a palavra no celular', () => {
   const bloco = CSS.slice(i, i + 900);
   assert.match(bloco, /max-width:\s*900px/);
   assert.match(bloco, /m403-primary-tabs/);
-  assert.match(bloco, /flex-wrap:\s*nowrap/);
+  assert.match(bloco, /flex-wrap:\s*wrap/);
   assert.match(bloco, /min-width:\s*max-content/);
 });
 
