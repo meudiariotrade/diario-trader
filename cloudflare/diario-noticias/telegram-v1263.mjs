@@ -1,5 +1,6 @@
 import { telegramJornalRotaV1451 } from './telegram-jornal-v1451.mjs';
 import { telegramPulsoRotaV1457 } from './telegram-pulso-v1457.mjs';
+import { papelDaSessao } from '../diario-screeners/auth-jwks-v924.mjs';
 // v1284 — Canal institucional automático no Telegram com trava anti-alucinação, gráfico PNG limpo, Lista de Observação e janela real de pregão (até 17h30 / 16h30).
 // Roda 100% no Cloudflare Worker (zero egress no Supabase; token e chat_id ficam só como secrets do Worker).
 import { motorDaCategoria, prepararMotor, validarTextoMotor, garantirAvisosMotor, tickersPermitidos, montarPayloadMotor } from '../diario-screeners/research-motores-v1292.mjs';
@@ -423,17 +424,30 @@ async function buscarCandlesYahoo(tkRaw, mktRaw) {
   return out;
 }
 
+export async function exigirDonoTelegram(req, env, E, papel = papelDaSessao) {
+  let p = null;
+  try { p = await papel(env, req); } catch { p = null; }
+  if (p === 'dono') return null;
+  return E({ ok: false, erro: p ? 'somente_dono' : 'sessao_obrigatoria' }, req, env, p ? 403 : 401, 'no-store');
+}
+
 export async function telegramRotaV1263(req, env, E) {
   const u = new URL(req.url);
   const path = u.pathname;
   const origin = req.headers.get('origin');
   const cors = {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Vary': 'Origin',
     ...(origin && (!env.ALLOWED_ORIGIN || origin === env.ALLOWED_ORIGIN) ? { 'Access-Control-Allow-Origin': origin } : {})
   };
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  // v1485: envio ao grupo (evento, foto, PDF, áudio, watchlist e Jornal) só com a sessão do dono do app.
+  // Leituras (candles, histórico e status do Jornal) continuam públicas; o Pulso tem chave própria.
+  if (req.method === 'POST' && !path.startsWith('/v1/telegram/pulso')) {
+    const negado = await exigirDonoTelegram(req, env, E);
+    if (negado) return negado;
+  }
   // v1451: Jornal do Pregão 2.0 (resumo, PDF, histórico e status), mesmo bot e mesmo chat.
   if (path.startsWith('/v1/telegram/jornal')) return telegramJornalRotaV1451(req, env, E);
   // v1457: card do Pulso (ações que mais somaram/tiraram pontos do Ibovespa). Rotas só com x-pulso-chave.
