@@ -1,4 +1,5 @@
 import { telegramJornalRotaV1451 } from './telegram-jornal-v1451.mjs';
+import { telegramPulsoRotaV1457 } from './telegram-pulso-v1457.mjs';
 // v1284 — Canal institucional automático no Telegram com trava anti-alucinação, gráfico PNG limpo, Lista de Observação e janela real de pregão (até 17h30 / 16h30).
 // Roda 100% no Cloudflare Worker (zero egress no Supabase; token e chat_id ficam só como secrets do Worker).
 import { motorDaCategoria, prepararMotor, validarTextoMotor, garantirAvisosMotor, tickersPermitidos, montarPayloadMotor } from '../diario-screeners/research-motores-v1292.mjs';
@@ -435,6 +436,8 @@ export async function telegramRotaV1263(req, env, E) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   // v1451: Jornal do Pregão 2.0 (resumo, PDF, histórico e status), mesmo bot e mesmo chat.
   if (path.startsWith('/v1/telegram/jornal')) return telegramJornalRotaV1451(req, env, E);
+  // v1457: card do Pulso (ações que mais somaram/tiraram pontos do Ibovespa). Rotas só com x-pulso-chave.
+  if (path.startsWith('/v1/telegram/pulso')) return telegramPulsoRotaV1457(req, env, E);
 
   if (path === '/v1/telegram/candles' && req.method === 'GET') {
     const tk = u.searchParams.get('tk') || '';
