@@ -4092,8 +4092,8 @@ ${e("div", "Divergência: petróleo × PETR4, minério × VALE3, S&P × Ibovespa
       if (!a) {
         e.innerHTML = '<summary class="v518-h" style="cursor:pointer">Movimentos fortes <span class="mut">toque para abrir</span></summary><p class="mut">' + (c(() => SESS && SESS.uid, null) ? 'Não foi possível consultar os movimentos agora.' : 'Entre na sua conta para consultar os movimentos.') + '</p><button type="button" data-v518-refresh>Atualizar movimentos</button>';
         e.dataset.v518Ready = "1";
-        p.DIARIO_V519?.insCartao?.();
-        p.DIARIO_V520?.cartao?.();
+        d.DIARIO_V519?.insCartao?.(); /* v1472: era p (lista de limites), e Insiders nunca voltava depois de redesenhar */
+        d.DIARIO_V520?.cartao?.();
         return;
       }
       const o = a.filter(
@@ -4123,12 +4123,12 @@ ${e("div", "Divergência: petróleo × PETR4, minério × VALE3, S&P × Ibovespa
               .join("")
           : '<div class="mut" style="padding:6px 0">Nenhum movimento forte. Você é avisado quando algo passar do limite.</div>');
       e.dataset.v518Ready = "1";
-      p.DIARIO_V519?.insCartao?.();
-      p.DIARIO_V520?.cartao?.();
+      d.DIARIO_V519?.insCartao?.(); /* v1472: era p (lista de limites), e Insiders nunca voltava depois de redesenhar */
+      d.DIARIO_V520?.cartao?.();
     }
     setTimeout(() => { u().catch(() => {}); }, 250);
     setInterval(() => { if (!r.hidden) u().catch(() => {}); }, 3e4);
-    p.addEventListener?.("diario:render", () => { u().catch(() => {}); });
+    d.addEventListener?.("diario:render", () => { u().catch(() => {}); }); /* v1472: render() avisa na janela */
     try {
       const t = r.createElement("style");
       ((t.textContent =
@@ -4415,7 +4415,8 @@ try {
               (t, v) =>
                 i(v.ativo) - i(t.ativo) || Math.abs(v.sag) - Math.abs(t.sag),
             );
-        r.outerHTML = `<div class="sm mut" style="margin:4px 0 6px">${u.split("-").reverse().join("/")} · atualizado ${new Date(g[0].atualizado).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Estimativa pelo RTD do Profit (vê o último negócio a cada meio segundo), não é o número oficial.</div>
+        const velho = u !== new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); /* v1472: dado de outro dia não passa por atual */
+        r.outerHTML = (velho ? `<div class="sm" style="margin:4px 0 6px;color:var(--warn,#d4a54a)">A ponte do Profit não mandou o fluxo de hoje. O último é de ${u.split("-").reverse().join("/")}: ligue a ponte com o Profit aberto no pregão.</div>` : "") + `<div class="sm mut" style="margin:4px 0 6px">${u.split("-").reverse().join("/")} · atualizado ${new Date(g[0].atualizado).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Estimativa pelo RTD do Profit (vê o último negócio a cada meio segundo), não é o número oficial.</div>
 <div class="v520-t"><div class="v520-r v520-c"><span>Ação</span><span>Saldo da agressão</span><span>Estrangeiras</span></div>${g.map((t) => `<div class="v520-r"><b>${f(t.ativo.replace(/FUT$/, ""))}</b><span class="${t.sag >= 0 ? "v518-up" : "v518-dn"}">${l(t.ativo, t.sag)}<small> · ${t.pct}% compra</small></span><span class="${t.sest >= 0 ? "v518-up" : "v518-dn"}">${t.est_compra || t.est_venda ? l(t.ativo, t.sest) : "—"}</span></div>`).join("")}</div>
 <div class="sm mut" style="margin-top:6px">Saldo da agressão: quem foi a mercado comprando menos quem foi vendendo. Estrangeiras: compras menos vendas de corretoras como Morgan, JP, UBS e Goldman.</div>`;
       } catch {
