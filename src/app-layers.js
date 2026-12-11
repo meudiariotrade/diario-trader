@@ -42876,6 +42876,11 @@ html[data-v508-semmesa] [data-dt414-go="mesa"]{display:none!important}
       const t = l.render0,
         a = function () {
           const e = t.apply(this, arguments);
+          /* v1489: no Meu dia o aviso de trade sem foto entra junto com a pintura (antes entrava 40 ms depois
+           * e empurrava a tela para baixo no iPhone: deslocamento de layout). */
+          try {
+            d(() => tab, "") === "dia" && J();
+          } catch {}
           return (O(), e);
         };
       ((a.__v508 = 1), (l.render0 = a));
