@@ -42,7 +42,10 @@
   if(!br&&!us){
    if(['ES','NQ'].includes(id)){
     const c=local(now,'America/Chicago'),u=local(now,'America/New_York');
-    const special=usClosed.has(u.date)||usEarly.has(u.date)||usClosed.has(shift(u.date,1))||usEarly.has(shift(u.date,1));
+    /* v1486: a véspera de feriado/pregão curto é dia normal na CME; só a sessão que reabre às 17h CT (pertence ao dia especial) fica a conferir.
+       Antes, 23/12 e 31/12 inteiros ficavam 'desconhecido' e o ES sumia das telas. */
+    const especial=d=>usClosed.has(d)||usEarly.has(d);
+    const special=especial(u.date)||(especial(shift(u.date,1))&&c.minute>=1020);
     if(special||!COBERTURA.test(u.date))return {instrument:id,state:'desconhecido',tradable:false,phase:'post',reason:'Conferir grade especial CME por contrato',source:sources.cme};
     const closed=c.day==='Sat'||(c.day==='Sun'&&c.minute<1020)||(c.day==='Fri'&&c.minute>=960);
     const pause=c.minute>=960&&c.minute<1020;

@@ -2055,6 +2055,18 @@ Risco em USD e efeito cambial:
               .map((e) => [e.type, e.value]),
           );
       function P(r = new Date()) {
+        /* v1486: feriados e pregões curtos da NYSE vêm do calendário único (DiarioSessoes). */
+        const S = w.DiarioSessoes?.session?.("NYSE", +r);
+        if (S && S.state !== "desconhecido")
+          return S.sessao === "overnight"
+            ? "overnight"
+            : S.sessao === "pre"
+              ? "pre"
+              : S.sessao === "regular" || S.state === "regular"
+                ? "reg"
+                : S.sessao === "pos"
+                  ? "post"
+                  : "closed";
         const e = y(r),
           n = +e.hour * 60 + +e.minute;
         return e.weekday === "Sat" ||
