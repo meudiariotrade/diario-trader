@@ -290,7 +290,8 @@ test('v1150: Visao Geral (6 mesas), Simulador de Aporte (qtd + renda FIIs), cruz
 
   localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('mensal'));
   const htmlMensal = teses.renderCentralTeses('');
-  assert.match(htmlMensal, /Simular aporte/);
+  assert.match(htmlMensal, /Capital inicial/); // v1480: o capital vem do Patrimônio da mesa (Visão Geral)
+  assert.doesNotMatch(htmlMensal, /Simular aporte/);
   assert.match(htmlMensal, /Na sua carteira/);
   assert.match(htmlMensal, /Histórico de trocas da Carteira Mensal/);
 
