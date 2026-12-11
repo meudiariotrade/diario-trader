@@ -32728,6 +32728,7 @@ try {
     }
     function salvaFoco1466(root) {
       const data = root?.dataset.v789Day;
+      console.log("v1466 foco", JSON.stringify({ data, ft: ft(), V: V(), Tt: Tt(), on: [...(root?.querySelectorAll("[data-v789-mode].on") || [])].map(el => el.dataset.v789Mode) }));
       if (!data || data !== ft() || data < V()) return;
       const base = S.days[data] ?? (S.days[data] = { chk: {} });
       const dia = Tt() ? (base.us ?? (base.us = {})) : base;
@@ -32738,6 +32739,8 @@ try {
       if (dia.ckok) dia.ckok = 0;
       dia.u = Date.now();
       save();
+      console.log("v1466 salvo", JSON.stringify(p.mods), JSON.stringify((S.days[data]?.us||{}).pl2), typeof S.days[data]);
+      setTimeout(() => console.log("v1466 depois", JSON.stringify((S.days[data]?.us||{}).pl2), JSON.stringify(S.days[data]?.pl2)), 200);
     }
     /* v1466: lembra se "Editar preparação do dia" está aberto, para o redesenho não fechá-lo. */
     v.addEventListener("toggle", (ev) => {

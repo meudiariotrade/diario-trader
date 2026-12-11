@@ -10,6 +10,7 @@ async function abre(browser, base, { largura = 390, altura = 844 } = {}) {
   const page = await browser.newPage({ viewport: { width: largura, height: altura }, timezoneId: 'America/Sao_Paulo', serviceWorkers: 'block' });
   await page.route('https://**', (r) => r.abort());
   page.on('pageerror', (e) => console.log('v1466 pageerror', String(e).slice(0, 300)));
+  page.on('console', (m) => { if (m.text().startsWith('v1466')) console.log('PAGE', m.text().slice(0, 400)); });
   await page.clock.setFixedTime(new Date('2026-12-11T05:31:00Z')); // 02:31 em Brasília: fora da janela da trava
   await page.goto(base + '/?demo=1', { waitUntil: 'load' });
   await page.locator('#splash').waitFor({ state: 'hidden' });
