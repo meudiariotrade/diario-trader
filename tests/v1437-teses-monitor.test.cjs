@@ -127,3 +127,10 @@ test('v1437 regressão: script registrado na página, no cache offline e no Iní
   assert.match(pc, /DiarioTeses\?\.htmlInicio/);
   assert.equal(T.VERSAO, 'v1437');
 });
+
+test('v1442 regressão: o botão da Carteira usa o mesmo atributo que o clique abre', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/portfolio/teses-monitor.js'), 'utf8');
+  assert.match(src, /bt\.dataset\.openTs1437 = '1'/);
+  assert.match(src, /closest\?\.\('\[data-open-ts1437\],\[data-open-ts1437-ini\]'\)/);
+  assert.doesNotMatch(src, /openTs1436|open-ts1436/);
+});

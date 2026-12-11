@@ -518,7 +518,7 @@
       const alvo = app?.querySelector('.pf .pftabs');
       if (!alvo || app.querySelector('[data-open-ts1437]')) return;
       const bt = d.createElement('button');
-      bt.type = 'button'; bt.className = 'btn s ts-botao'; bt.dataset.openTs1436 = '1'; bt.textContent = rotuloBotao();
+      bt.type = 'button'; bt.className = 'btn s ts-botao'; bt.dataset.openTs1437 = '1'; bt.textContent = rotuloBotao();
       (app.querySelector('[data-open-ql1363]') || alvo).insertAdjacentElement('afterend', bt);
     };
     d.addEventListener('diario:render', () => {
