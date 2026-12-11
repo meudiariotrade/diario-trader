@@ -4288,18 +4288,18 @@ html:root body:not([data-v4route=term]) #dt393-global-head .dt393-topactions{ord
   color:#cbd5e1!important;-webkit-text-fill-color:#cbd5e1!important
  }
  /* Transforma grupos com muitos chips de filtro (Notícias / Agenda / Análises) em carrossel horizontal compacto */
- html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases),
- html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases),
- html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases){
+ html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board),
+ html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board),
+ html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board){
   display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;
   gap:6px!important;padding:2px 0 6px!important;scrollbar-width:none;-webkit-overflow-scrolling:touch
  }
- html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.mt1341-tl):not(.mt1341-fases)::-webkit-scrollbar,
- html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid):not(.mt1341-tl):not(.mt1341-fases)::-webkit-scrollbar,
- html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid):not(.mt1341-tl):not(.mt1341-fases)::-webkit-scrollbar{display:none}
- html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases) > button,
- html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases) > button,
- html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases) > button{
+ html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board)::-webkit-scrollbar,
+ html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board)::-webkit-scrollbar,
+ html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board)::-webkit-scrollbar{display:none}
+ html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board) > button,
+ html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board) > button,
+ html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board) > button{
   flex:0 0 auto!important;white-space:nowrap!important;min-height:32px!important;height:32px!important;
   padding:0 11px!important;font-size:12px!important;border-radius:999px!important
  }
@@ -10260,3 +10260,9 @@ html:root:root.terminal-window body.trmon #app #tf413>.tf413-layout{flex:1 1 aut
 html:root:root.terminal-window body.trmon #app #v421-gp{flex-direction:row!important;flex-wrap:wrap!important;align-content:flex-start!important;align-items:center!important;width:100%!important;min-height:calc(100dvh - 90px)!important}
 html:root:root.terminal-window body.trmon #app #v421-gp>.gp-pro-stage{flex:1 1 100%!important;min-height:calc(100dvh - 220px)!important}
 html:root:root.terminal-window body.trmon #app #v421-gp .gp-plot{min-height:calc(100dvh - 240px)!important}
+/* v1456 — Máquina do Tempo: abas de visão cabem no celular (texto quebra em 2 linhas em vez de cortar) e botões Selic/Fed legíveis no tema claro */
+html body #app#app .ext1329-root .mt1341-subtabs>button{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;min-width:0!important;padding:6px 8px!important;line-height:1.2!important;text-align:center!important;overflow-wrap:normal!important}
+html:root:root body #app#app .ext1329-root .ext1329-fbar>button.btn[data-mt-ciclo]{min-height:40px!important;padding:0 16px!important;font-weight:600!important}
+html:root:root[data-v427-tema=claro] body #app#app .ext1329-root .ext1329-fbar>button.btn[data-mt-ciclo]{background:#FFFFFF!important;border:1px solid #CBD5E1!important;color:#334155!important;-webkit-text-fill-color:#334155!important;opacity:1!important}
+html:root:root[data-v427-tema=claro] body #app#app .ext1329-root .ext1329-fbar>button.btn[data-mt-ciclo].on{background:#FEF3C7!important;border-color:#D97706!important;color:#92400E!important;-webkit-text-fill-color:#92400E!important;font-weight:700!important}
+html:root:root:not([data-v427-tema=claro]) body #app#app .ext1329-root .ext1329-fbar>button.btn[data-mt-ciclo].on{background:rgba(245,158,11,.16)!important;border-color:rgba(245,158,11,.6)!important;color:#FDE68A!important;-webkit-text-fill-color:#FDE68A!important}

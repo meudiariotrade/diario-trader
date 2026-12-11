@@ -11,6 +11,7 @@
  */
 
 import { montarMaquinaTempo, buscarJurosOficiais } from './maquina-tempo-v1341.mjs';
+import { decisaoPendente } from './juros-decisoes-v1456.mjs';
 
 export const KV_EXTREMOS = 'diario:extremos:v1350';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
@@ -527,30 +528,59 @@ export async function coletarExtremosV1329(buscar = fetch, agora = Date.now(), s
   return montarExtremosDeSeries(map, agora, juros);
 }
 
-/** Rota pública GET /v1/extremos (cache 30 min na borda + KV; só grava cache se >=4 índices válidos). */
-export async function extremosRotaV1329(req, env, E) {
-  const cache = globalThis.caches?.default;
-  const ck = new Request(new URL(req.url).origin + '/v1/extremos?v=1350');
-  if (cache) {
-    const hit = await cache.match(ck).catch(() => null);
-    if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=1800');
+/* v1456 — Atualização automática e botão Atualizar de verdade.
+ * Antes: cache de 30 min na borda + 30 min no navegador + KV só refeito com mais de 6 h e só quando alguém abria a tela.
+ * Agora: o cron do Worker refaz o KV sozinho (a cada 6 h e logo depois de cada reunião do Copom/FOMC), a rota lê o KV
+ * (sem cache de borda) e ?fresh=1 refaz na hora se o dado tiver mais de 10 min. Zero Supabase. */
+const IDADE = (dados, agora) => agora - Date.parse(dados?.geradoEm || 0);
+function invalido(dados) { return !dados || !Array.isArray(dados.indices) || dados.indices.length < 4; }
+
+/** Decide se precisa recalcular. `fresh` = pedido do botão Atualizar. */
+export function extremosPrecisaRefazer(dados, agora = Date.now(), { fresh = false } = {}) {
+  if (invalido(dados)) return true;
+  const idade = IDADE(dados, agora);
+  if (!(idade >= 0)) return true;
+  if (idade > 6 * 3600e3) return true;
+  if (decisaoPendente(dados, agora) && idade > 30 * 60e3) return true;
+  if (fresh && idade > 10 * 60e3) return true;
+  return false;
+}
+
+async function refazerExtremos(env, dados) {
+  let selicApp = null;
+  try { selicApp = (await env?.NEWS_CACHE?.get('diario:juros:v1', 'json'))?.selic || null; } catch {}
+  const novo = await coletarExtremosV1329(fetch, Date.now(), selicApp);
+  let out = dados;
+  if (!out || novo.indices.length >= (out?.indices?.length || 0)) out = novo;
+  else if (novo?.maquina?.ciclos) out = { ...out, maquina: { ...out.maquina, ciclos: novo.maquina.ciclos } };
+  if (out && out.indices?.length >= 4 && env?.NEWS_CACHE) {
+    await env.NEWS_CACHE.put(KV_EXTREMOS, JSON.stringify(out), { expirationTtl: 86400 * 2 }).catch(() => {});
   }
+  return out;
+}
+
+/** Cron (a cada 2 min no wrangler): só age nos minutos múltiplos de 10 e só quando o dado está velho. */
+export async function extremosCronV1456(evento, env) {
+  const t = Number(evento?.scheduledTime) || Date.now();
+  if (new Date(t).getUTCMinutes() % 10 !== 0) return false;
+  if (!env?.NEWS_CACHE) return false;
+  let dados = null;
+  try { dados = await env.NEWS_CACHE.get(KV_EXTREMOS, 'json'); } catch {}
+  if (!extremosPrecisaRefazer(dados, Date.now())) return false;
+  await refazerExtremos(env, dados);
+  return true;
+}
+
+/** Rota pública GET /v1/extremos (KV; ?fresh=1 refaz se o dado tiver mais de 10 min). */
+export async function extremosRotaV1329(req, env, E) {
+  const fresh = new URL(req.url).searchParams.get('fresh') === '1';
   let dados = null;
   if (env?.NEWS_CACHE) {
     try { dados = await env.NEWS_CACHE.get(KV_EXTREMOS, 'json'); } catch {}
   }
-  const stale = !dados || !Array.isArray(dados.indices) || dados.indices.length < 4 || (Date.now() - Date.parse(dados.geradoEm || 0) > 6 * 3600e3);
-  if (stale) {
-    let selicApp = null;
-    try { selicApp = (await env?.NEWS_CACHE?.get('diario:juros:v1', 'json'))?.selic || null; } catch {}
-    const novo = await coletarExtremosV1329(fetch, Date.now(), selicApp);
-    if (novo.indices.length >= (dados?.indices?.length || 0)) dados = novo;
-    if (dados.indices.length >= 4 && env?.NEWS_CACHE) {
-      await env.NEWS_CACHE.put(KV_EXTREMOS, JSON.stringify(dados), { expirationTtl: 86400 }).catch(() => {});
-    }
+  if (extremosPrecisaRefazer(dados, Date.now(), { fresh })) {
+    try { dados = await refazerExtremos(env, dados); } catch {}
   }
-  if (cache && dados.indices.length >= 4) {
-    await cache.put(ck, new Response(JSON.stringify(dados), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=1800' } })).catch(() => {});
-  }
-  return E(dados, req, env, 200, dados.indices.length >= 4 ? 'public, max-age=1800' : 'no-store');
+  if (invalido(dados)) return E(dados || { indices: [], anomalias: [] }, req, env, 200, 'no-store');
+  return E(dados, req, env, 200, fresh ? 'no-store' : 'public, max-age=300');
 }

@@ -635,6 +635,11 @@ html[data-v427-tema=claro] .an-history-summary::before{color:#8B6524}
 @media(max-width:1024px){#an-root .tech-opp-board{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:859px){#an-root .tech-desk-table{display:none}#an-root .tech-cards-mobile{display:grid;grid-template-columns:1fr;gap:10px}#an-root .tech-opp-board{grid-template-columns:repeat(2,minmax(0,1fr))}#an-root .tech-mcard-acts{grid-template-columns:repeat(3,minmax(0,1fr))}}
 html[data-v427-tema=claro] #an-root .tech-opp-card,html[data-v427-tema=claro] #an-root .tech-cov-box,html[data-v427-tema=claro] #an-root .tech-mcard{background:#FFFDF9;border-color:rgba(28,25,23,.14);color:#1C1917}
+/* v1456 — painel de oportunidades do Técnico: número e rótulo sempre dentro da caixa (2 colunas no celular, sem carrossel) */
+html body #an-root .tech-opp-board{display:grid!important;flex-wrap:wrap!important;overflow:visible!important;padding:0!important}
+html body #an-root .tech-opp-board>button.tech-opp-card{flex:none!important;width:auto!important;min-width:0!important;height:auto!important;min-height:58px!important;max-height:none!important;padding:10px 12px!important;border-radius:10px!important;white-space:normal!important;overflow:hidden!important;font-size:inherit!important;align-items:flex-start!important;justify-content:center!important}
+html body #an-root .tech-opp-board>button.tech-opp-card span{display:block;max-width:100%;overflow-wrap:anywhere}
+html[data-v427-tema=claro] body #an-root .tech-opp-card span{color:#57534E}
 html[data-v427-tema=claro] #an-root .tech-opp-card b,html[data-v427-tema=claro] #an-root .tech-cov-pills b,html[data-v427-tema=claro] #an-root .tech-mcard-id b,html[data-v427-tema=claro] #an-root .tech-mcard-grid b{color:#1C1917}
 html[data-v427-tema=claro] #an-root .tech-spark{background:#F5F1E8;border-color:rgba(28,25,23,.1)}
 html[data-v427-tema=claro] #an-root .tech-mcard-acts button{background:#F0ECE2;border-color:rgba(28,25,23,.18);color:#78551C}

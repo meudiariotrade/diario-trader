@@ -14,7 +14,8 @@ function semanal(ini, n, f) {
 
 test('v1347: ciclos de juros saem das mudanças de taxa (Selic em pausa a 13,75% e Fed com faixa 3,75–4,00%)', async () => {
   const m = await import(modUrl('cloudflare/diario-noticias/maquina-tempo-v1341.mjs'));
-  const res = (id) => m.JUROS_RESERVA[id].map(([d, v]) => ({ d, v }));
+  // v1456: a reserva já tem a reunião do FOMC de 09/12/2026; o cenário deste teste é o dia 07/12.
+  const res = (id) => m.JUROS_RESERVA[id].filter(([d]) => d <= '2026-12-07').map(([d, v]) => ({ d, v }));
   const selic = m.construirCiclo('selic', res('selic'), '2026-12-07');
   assert.equal(selic.taxaAtual, '13,75%');
   const atual = selic.fases.find((f) => f.atual);
