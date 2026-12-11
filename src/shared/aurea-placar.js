@@ -21,8 +21,13 @@
     if (v.direcao === "alta" ? !(g > inv) : !(g < inv)) return;
     const l = ler();
     if (l.some((x) => x.ticker === dossie.ticker && x.lente === lente && x.em === dossie.data && x.status === "aberto")) return;
-    l.push({ id: Date.now().toString(36), ticker: dossie.ticker, lente: lente || "conselho", em: dossie.data, preco: p, direcao: v.direcao, gatilho: g, invalidacao: inv, status: "aberto" });
+    // v1492: id com sufixo aleatório (dois vereditos no mesmo milissegundo tinham o mesmo id).
+    l.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ticker: dossie.ticker, lente: lente || "conselho", em: dossie.data, preco: p, direcao: v.direcao, gatilho: g, invalidacao: inv, status: "aberto" });
     salvar(l);
+    // v1492 (Fase 4): cópia congelada no registro de cenários (1, 5 e 30 pregões). Este placar continua como estava.
+    try {
+      window.DiarioCentralMemoria?.registrarCenario?.({ origem: "aurea:" + (lente || "conselho"), tk: dossie.ticker, chave: "aurea:" + (lente || "conselho"), direcao: v.direcao === "alta" ? "alta" : "queda", referencia: { preco: p, data: dossie.data, fonte: "dossiê da Áurea" }, afirmacao: (v.direcao === "alta" ? "Alta" : "Queda") + " com gatilho em " + g + " e invalidação em " + inv });
+    } catch {}
   }
 
   function avaliar(ticker, rows) {

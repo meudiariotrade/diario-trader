@@ -495,7 +495,7 @@
       if ((fin(tDado) && fin(p.em) && tDado < p.em) || (fin(r.em) && r.em < p.em)) { invalidos.push(r.ref); continue; }
       if (!res.has(r.ref)) res.set(r.ref, r);
     }
-    const dims = { especialista: (p) => String(p.origem || 'sem origem').split(':')[0] === 'conselho' ? p.origem : String(p.origem || 'sem origem'), tipoEvento: (p) => p.tipoEvento || eventoDe?.(p) || 'sem acontecimento ligado', classe: (p) => classeAtivo(p.tk), horizonte: (p) => horizonte(p.horizonteDias), tipoPrevisao: (p) => p.categoria || 'sem tipo', confianca: (p) => p.confianca || 'não informada' };
+    const dims = { especialista: (p) => String(p.origem || 'sem origem').split(':')[0] === 'conselho' ? p.origem : String(p.origem || 'sem origem'), tipoEvento: (p) => p.tipoEvento || eventoDe?.(p) || 'sem acontecimento ligado', classe: (p) => classeAtivo(p.tk), horizonte: (p) => (p.categoria === 'cenario' && +p.horizonte > 0 ? p.horizonte + (+p.horizonte === 1 ? ' pregão' : ' pregões') : horizonte(p.horizonteDias)), /* v1492: cenários por pregões */ tipoPrevisao: (p) => p.categoria || 'sem tipo', confianca: (p) => p.confianca || 'não informada' };
     const grupos = Object.fromEntries(Object.keys(dims).map((k) => [k, new Map()]));
     const total = { acerto: 0, erro: 0, neutro: 0, inconclusivo: 0, em_aberto: 0, sem_dados: 0, nao_avaliavel: 0 };
     for (const p of prevs) {

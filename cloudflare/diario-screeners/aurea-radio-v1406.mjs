@@ -69,6 +69,18 @@ function limparSchwartzItem(x){
 export function radioResultadoValidoV1425(r){
  return !!r&&typeof r==='object'&&typeof r.roteiro==='string'&&r.roteiro.trim().length>=40&&(r.manchete==null||typeof r.manchete==='string');
 }
+/* v1492: hipóteses medíveis da edição (o app registra e confere com preço posterior; aqui só limpa o formato). */
+export function normalizarHipotesesRadioV1492(lista,ativosOk){
+ const cond=c=>{if(!c||typeof c!=='object')return null;const d=String(c.direcao||'').toLowerCase(),p=Number(String(c.pct??'').replace(',','.'));return (d==='alta'||d==='queda')&&Number.isFinite(p)&&p>=0.1&&p<=5?{direcao:d,pct:Math.round(p*100)/100}:null;};
+ const out=[];
+ for(const h of Array.isArray(lista)?lista.slice(0,3):[]){
+  const ativo=plain(h?.ativo,30),hipotese=plain(h?.hipotese,220),confirma=cond(h?.confirma),invalida=cond(h?.invalida);
+  if(!ativo||!hipotese||hipotese.length<12||!confirma||!invalida||confirma.direcao===invalida.direcao)continue;
+  if(ativosOk&&ativosOk.size&&!ativosOk.has(ativo))continue;
+  out.push({ativo,hipotese,confirma,invalida});
+ }
+ return out;
+}
 export async function radioAureaV1406(request,env){
  if(request.headers.get('Origin')!==ORIGIN)return Response.json({erro:'Origem não autorizada'},{status:403,headers:{'Cache-Control':'no-store'}});
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,
@@ -200,7 +212,8 @@ export async function radioAureaV1406(request,env){
   '4) Horários falados: "12:00" = "meio-dia", "10:30" = "dez e meia da manhã", "16:00" = "quatro da tarde", "18:30" = "seis e meia da tarde". '+
   '5) Use EXCLUSIVAMENTE os números e fatos recebidos; nunca invente cotações, horários ou recomendações de compra/venda. '+
   'INTELIGÊNCIA CENTRAL DE MERCADO (v1474, OBRIGATÓRIO):\n'+REGRAS+' Itens em "indisponiveis" não podem ser citados com número. '+
-  'Responda SOMENTE com JSON válido: {"resultado":{"manchete":"frase jornalística curta em português de até 75 caracteres","roteiro":"texto corrido em português pronto para locução"}}.';
+  'HIPÓTESES DA EDIÇÃO (v1492, opcional): se o roteiro levantar uma hipótese de mercado para o restante do dia, registre até 3 em "hipoteses", cada uma sobre um ativo que está em "brasil", "exterior", "futurosEua" ou "cripto" (use o nome exatamente como veio no campo "n"), com condição medível: {"ativo":"IBOV","hipotese":"frase curta","confirma":{"direcao":"alta","pct":0.5},"invalida":{"direcao":"queda","pct":0.5}}. pct é a variação em por cento a partir do preço de agora, entre 0.1 e 5. Hipótese é hipótese: nada de certeza nem recomendação. Sem hipótese clara, devolva "hipoteses":[]. '+
+  'Responda SOMENTE com JSON válido: {"resultado":{"manchete":"frase jornalística curta em português de até 75 caracteres","roteiro":"texto corrido em português pronto para locução","hipoteses":[]}}.';
 
  const prompt='Dados ao vivo do Diário de Trader para '+programa.nome+' ('+formato+'):\n'+JSON.stringify(dados);
  // v1425 (auditoria 360): generate() em modo JSON só aceita {"resultado":{...}}. O contrato antigo
@@ -225,5 +238,7 @@ export async function radioAureaV1406(request,env){
   const guarda=E.validarTexto(roteiro,ctx);
   if(!guarda.ok)return respond({erro:'Roteiro contradiz o estado dos mercados.',codigo:'roteiro_incoerente',violacoes:guarda.violacoes.slice(0,4).map(v=>v.regra)},422);
  }
- return respond({ok:true,programa:programaKey,programaNome:programa.nome,formato,manchete,roteiro,usaSchwartz:schwartzIds.length>0,schwartzIds,modelo:output.model,gerado:new Date().toISOString()});
+ const ativosOk=new Set([...(Array.isArray(b.br)?b.br:[]),...(Array.isArray(b.us)?b.us:[]),...(Array.isArray(b.futuros)?b.futuros:[]),...(Array.isArray(b.cripto)?b.cripto:[])].map(x=>plain(x?.n,30)).filter(Boolean));
+ const hipoteses=normalizarHipotesesRadioV1492(obj?.hipoteses,ativosOk);
+return respond({ok:true,programa:programaKey,programaNome:programa.nome,formato,manchete,roteiro,usaSchwartz:schwartzIds.length>0,schwartzIds,hipoteses,modelo:output.model,gerado:new Date().toISOString()});
 }

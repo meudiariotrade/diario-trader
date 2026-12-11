@@ -154,7 +154,23 @@
       <p>${q.previsoes} previsão${q.previsoes === 1 ? '' : 'ões'} no livro de registros: ${t.acerto} acerto${t.acerto === 1 ? '' : 's'}, ${t.erro} erro${t.erro === 1 ? '' : 's'}, ${t.neutro + t.inconclusivo} sem conclusão, ${t.em_aberto} em aberto, ${t.sem_dados} sem dados para conferir e ${t.nao_avaliavel} não avaliáve${t.nao_avaliavel === 1 ? 'l' : 'is'}.</p>
       <p class="hs-s">Taxa geral: ${taxa(t)}${q.invalidadas ? ` · ${q.invalidadas} resultado${q.invalidadas > 1 ? 's' : ''} ignorado${q.invalidadas > 1 ? 's' : ''} por usar dado anterior à previsão` : ''}${q.integridade ? ` · integridade do livro de registros: ${q.integridade.ok ? 'ok' : 'quebrada no registro ' + esc(q.integridade.quebra)}` : ''}</p>
       ${q.previsoes ? DIM_QUAL.map(([k, nome]) => (q.por?.[k]?.length ? `<details class="hs-det"><summary>${nome}</summary><div class="hs-in">${tab(q.por[k])}</div></details>` : '')).join('') : '<p class="hs-m">O Conselho e a Áurea ainda não registraram previsões neste aparelho.</p>'}
+      ${htmlAprendizado1492()}
       <h3>Regras</h3>${lista(q.regras, 'hs-s')}`;
+  }
+  /* v1492 (Fase 4): painel de aprendizado. Cenários por versão e horizonte e o placar das hipóteses da Rádio.
+   * Só leitura; nenhuma taxa sem amostra mínima. */
+  const ST_CEN = { acerto: 'acertou', erro: 'errou', neutro: 'neutro', inconclusivo: 'sem dado', aberto: 'em aberto' };
+  function htmlAprendizado1492() {
+    let cen = [], rad = [];
+    try { cen = w.DiarioCentralMemoria?.cenarios?.() || []; } catch {}
+    try { rad = w.DiarioRadioHipoteses?.placar?.() || []; } catch {}
+    const taxa = (x) => (x.taxa != null ? `${num(x.taxa)}%` : `<span class="hs-s">${esc(x.aviso || '—')}</span>`);
+    const c = cen.slice(0, 8).map((k) => `<li><b>${esc(k.tk)}</b> · ${esc(k.direcao)} · versão ${k.versao}${k.substitui ? ' (revisão)' : ''} · ${esc(k.origem)}<small>${k.horizontes.map((h) => `${h.horizonte} ${h.horizonte === 1 ? 'pregão' : 'pregões'}: ${esc(ST_CEN[h.status] || h.status)}${h.retornoPct != null ? ` (${num(h.retornoPct)}%)` : ''}`).join(' · ')}</small></li>`).join('');
+    const r = rad.map((x) => `<tr><td>${esc(x.nome)}</td><td class="hs-g">${x.confirmado}</td><td>${x.parcialmente_confirmado}</td><td class="hs-r">${x.invalidado}</td><td>${x.sem_dados}</td><td>${x.aberto}</td><td>${taxa(x)}</td></tr>`).join('');
+    if (!c && !r) return '';
+    return `<h3>Aprendizado</h3>
+      ${c ? `<details class="hs-det"><summary>Cenários registrados (${cen.length})</summary><div class="hs-in"><ul class="hs-li">${c}</ul><p class="hs-s">Cada cenário fica congelado. Uma revisão cria uma versão nova; a anterior continua sendo conferida.</p></div></details>` : ''}
+      ${r ? `<details class="hs-det"><summary>Hipóteses da Rádio</summary><div class="hs-in"><div class="hs-wrap"><table class="hs-tab"><thead><tr><th>Edição</th><th>Confirmadas</th><th>Parciais</th><th>Invalidadas</th><th>Sem dados</th><th>Em aberto</th><th>Taxa</th></tr></thead><tbody>${r}</tbody></table></div><p class="hs-s">Parcial conta como meio acerto. Acerto mostra coincidência, não causa.</p></div></details>` : ''}`;
   }
   async function mostrarQualidade() {
     const box = w.document.querySelector('.hs1447 [data-hist-res]'); if (!box || !D()?.qualidade) return;
