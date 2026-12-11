@@ -13,7 +13,7 @@
   else root.DiarioLaboratorio = api;
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
-  const VERSAO = 'v1445';
+  const VERSAO = 'v1453';
   const JANELA = 500;            // decisões do walk-forward (cerca de 2 anos de pregões)
   const DIA = 86400;
   const MIN_OPS = 30, MIN_FORA = 10;
@@ -259,13 +259,13 @@
   }
 
   const CSS = '.lab-box{display:grid;gap:10px}.lab-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.lab-form input{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--ui-card-line,rgba(255,255,255,.14));background:var(--ui-sub,#181C28);color:inherit;font:inherit;text-transform:uppercase;width:150px}.lab-form .btn{min-height:40px}' +
-    '.lab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px}.lab-card{padding:12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);display:grid;gap:6px;align-content:start}' +
-    '.lab-card header{display:flex;justify-content:space-between;align-items:center;gap:8px}.lab-desc,.lab-nota,.lab-fonte{font-size:12px;color:var(--mut,#94A3B8);margin:0}.lab-resumo{margin:0;font-size:14px;font-weight:600}' +
-    '.lab-tab{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}.lab-tab th,.lab-tab td{padding:3px 4px;text-align:right;border-bottom:1px solid rgba(255,255,255,.05)}.lab-tab th[scope=row]{text-align:left;font-weight:400;color:var(--mut,#94A3B8)}.lab-tab thead th{font-size:11px;color:var(--mut,#94A3B8);font-weight:600}' +
+    '.lab-box,#lab1445-in{min-width:0;max-width:100%}.lab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px;min-width:0}.lab-card{padding:12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-content:start;min-width:0;overflow:hidden}' +
+    '.lab-card header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 8px;min-width:0}.lab-card header b{min-width:0;overflow-wrap:anywhere}.lab-resumo,.lab-nota,.lab-desc{overflow-wrap:anywhere}.lab-desc,.lab-nota,.lab-fonte{font-size:12px;color:var(--mut,#94A3B8);margin:0}.lab-resumo{margin:0;font-size:14px;font-weight:600}' +
+    '#lab1445 .lab-tab{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}#lab1445 .lab-tab th,#lab1445 .lab-tab td{padding:3px 4px;text-align:right;border-bottom:1px solid rgba(255,255,255,.05);white-space:normal;overflow-wrap:anywhere;letter-spacing:0;text-transform:none}#lab1445 .lab-tab th:first-child{width:44%}#lab1445 .lab-tab th[scope=row]{text-align:left;font-weight:400;color:var(--mut,#94A3B8)}#lab1445 .lab-tab thead th{font-size:11px;color:var(--mut,#94A3B8);font-weight:600}' +
     '.lab-pos{color:#34D399}.lab-neg{color:#F87171}.lab-pill{font-size:11px;padding:2px 8px;border-radius:999px;white-space:nowrap;border:1px solid}.lab-ref{color:#94A3B8;border-color:rgba(148,163,184,.4)}.lab-exp{color:#FDE68A;border-color:rgba(245,158,11,.5)}.lab-nao{color:#FCA5A5;border-color:rgba(248,113,113,.5)}' +
     '.lab-spark{width:100%;height:54px}.lab-spark .lab-oos{fill:#D4A017;fill-opacity:.08}.lab-linha{fill:none;stroke-width:1.6}.lab-linha.lab-pos{stroke:#34D399}.lab-linha.lab-neg{stroke:#F87171}.lab-bt{min-height:40px;justify-self:start}' +
     '.lab-regras summary{cursor:pointer;font-size:12.5px;min-height:40px;display:flex;align-items:center}.lab-regras ul{margin:0;padding-left:18px;font-size:12px;color:var(--mut,#94A3B8)}.lab-erro{color:#FCA5A5;margin:0}' +
-    '@media (max-width:600px){.lab-grid{grid-template-columns:1fr}.lab-form input{flex:1 1 120px}}';
+    '@media (max-width:600px){.lab-grid{grid-template-columns:minmax(0,1fr)}.lab-form input{flex:1 1 120px;min-width:0}.lab-form .btn{flex:1 1 auto}}';
 
   /* Estado da tela: nada é salvo além do último ativo escolhido. */
   const st = { tk: '', carregando: false, etapa: '', res: null, cache: new Map(), worker: null, pedido: 0, req: 0 };
@@ -287,15 +287,42 @@
       (!st.res && !st.carregando ? '<p class="lab-nota">Escolha um ativo da carteira ou digite outro. O app busca até 10 anos de candles diários e testa as 7 estratégias no mesmo período, com o mesmo custo.</p>' : '');
   }
 
+  /* v1453: CSS uma vez no <head> (antes ia dentro da tela e era reprocessado a cada repintura). */
+  function estilo() {
+    const doc = w.document;
+    if (!doc?.head || doc.getElementById('lab1445-css')) return;
+    const s = doc.createElement('style'); s.id = 'lab1445-css'; s.textContent = CSS; doc.head.appendChild(s);
+  }
+
+  function assinatura(t) { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + t.length.toString(36); }
+
   function html() {
-    return '<section class="lab-box" id="lab1445"><style>' + CSS + '</style>' +
+    estilo();
+    const corpo = inner();
+    return '<section class="lab-box" id="lab1445" data-lab-sig="' + assinatura(corpo) + '">' +
       '<header><h3 style="margin:0">Laboratório de estratégias</h3><p class="lab-nota">Compara lado a lado as regras que o app já testa no Terminal, no Técnico e na Mesa, com a mesma régua.</p></header>' +
-      '<div id="lab1445-in">' + inner() + '</div></section>';
+      '<div id="lab1445-in">' + corpo + '</div></section>';
+  }
+
+  /* Tela já pintada: quando o app reconstrói a página com o mesmo conteúdo, devolve o nó antigo
+   * (gráfico, tabela e o que foi digitado continuam no lugar, sem repintar). */
+  let noAnterior = null;
+  function manterNo() {
+    const doc = w.document, novo = doc?.getElementById('lab1445');
+    if (!novo) { noAnterior = null; return; }
+    if (noAnterior && noAnterior !== novo && !noAnterior.isConnected && noAnterior.dataset.labSig === novo.dataset.labSig) {
+      try { novo.replaceWith(noAnterior); return; } catch {}
+    }
+    noAnterior = novo;
   }
 
   function pinta() {
     const el = w.document?.getElementById('lab1445-in');
-    if (el) el.innerHTML = inner();
+    if (el) {
+      const corpo = inner();
+      el.innerHTML = corpo;
+      const box = el.closest?.('#lab1445'); if (box) box.dataset.labSig = assinatura(corpo);
+    }
     return !!el;
   }
 
@@ -375,10 +402,11 @@
     d.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && e.target?.id === 'lab1445-tk') { e.preventDefault(); rodar(e.target.value); }
     });
-    /* Saiu da tela: encerra o worker para não gastar bateria. */
-    d.addEventListener('diario:render', () => {
-      const confere = () => { if (st.carregando && !d.getElementById('lab1445-in')) { paraWorker(); st.carregando = false; st.pedido++; } };
-      if (typeof w.requestAnimationFrame === 'function') w.requestAnimationFrame(confere); else confere();
+    /* v1453: o app avisa 'diario:render' na window (antes ouvia no document e nunca recebia).
+     * Logo após a repintura: mantém o nó já pintado e, se saiu da tela, encerra o worker. */
+    w.addEventListener?.('diario:render', () => {
+      manterNo();
+      if (st.carregando && !d.getElementById('lab1445-in')) { paraWorker(); st.carregando = false; st.pedido++; }
     });
   }
 
