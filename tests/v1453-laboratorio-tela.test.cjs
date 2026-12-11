@@ -66,6 +66,13 @@ test('v1453 E2E: Laboratório sem corte lateral no iPhone e no PC', { skip: !tem
       await page.route('https://**', (r) => r.abort());
       await page.goto(base + '/?demo=1', { waitUntil: 'load' });
       await page.locator('#splash').waitFor({ state: 'hidden' });
+      /* v1458: logo depois do splash o app ainda redesenha a tela inicial uma vez (dados da demo chegando) e
+         apagava o laboratório injetado antes da foto. Espera a tela ficar quieta (sem novo desenho por 800 ms). */
+      await page.evaluate(() => new Promise((ok) => {
+        let t = 0; const quieto = () => { clearTimeout(t); t = setTimeout(fim, 800); };
+        const fim = () => { document.removeEventListener('diario:render', quieto); ok(); };
+        document.addEventListener('diario:render', quieto); quieto(); setTimeout(fim, 6000);
+      }));
       const r = await page.evaluate((res) => {
         const app = document.getElementById('app');
         const host = document.createElement('div'); host.className = 'card'; host.innerHTML = window.DiarioLaboratorio.html();
