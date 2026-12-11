@@ -11,7 +11,7 @@
   else root.DiarioHistoricoMotor = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
-  const VERSAO = 1447;
+  const VERSAO = 1450;
   const JANELAS = Object.freeze([1, 5, 30]);
   const AMOSTRA_MIN = 5;
   const fin = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -168,12 +168,18 @@
   }
 
   /* Junta tudo nas oito respostas. Cada resposta diz de onde veio e o que falta. */
-  function responder({ pergunta = '', alvo = null, parecidos = [], reacoes = {}, cenarios = {}, hoje = null, opinioes = {}, livros = [] } = {}) {
+  function responder({ pergunta = '', alvo = null, parecidos = [], reacoes = {}, cenarios = {}, hoje = null, opinioes = {}, livros = [], contexto = null } = {}) {
+    if (!contexto) { const q = interpretarPergunta(pergunta); contexto = { causa: CAUSA_POR_TIPO[q.tipo] || null, tk: alvo }; }
     const lac = [];
     const evs = parecidos.map((p) => p.ev);
     const linhas = evs.map((e) => {
       const rs = reacoes[e.id] || {}, cmp = comparar(hoje, cenarios[e.id]);
-      return { id: e.id, data: e.d, titulo: e.titulo, tipo: e.tipo, porque: parecidos.find((p) => p.ev === e)?.porque || [], ativos: e.ativos || [], fontes: e.fontes || [], antesConsenso: e.antes || null, reacoes: rs, cenario: cenarios[e.id] || null, comparacao: cmp, opinioes: opinioes[e.id] || [] };
+      const porque = parecidos.find((p) => p.ev === e)?.porque || [];
+      const completa = compararCenarios(hoje, cenarios[e.id], { evento: e, contexto, reacaoAlvo: rs[alvo || (e.ativos || [])[0] || 'IBOV'] || rs.IBOV || null });
+      return { id: e.id, data: e.d, titulo: e.titulo, tipo: e.tipo, porque, ativos: e.ativos || [], setores: e.setores || [], fontes: e.fontes || [], antesConsenso: e.antes || null, reacoes: rs, cenario: cenarios[e.id] || null, comparacao: cmp, opinioes: opinioes[e.id] || [],
+        selic: e.selic || null, classificacao: classificar(e), resumo: e.resumo || '', comparacaoCompleta: completa,
+        evidencias: { aFavor: [...porque.map((x) => x[0].toUpperCase() + x.slice(1)), ...(completa?.semelhancas || [])], contra: [...(completa?.importantes || []), ...(completa?.diferencas || [])], limitacoes: completa?.limitacoes || [] },
+        resultadoDepois: resultadoDepois(rs, alvo || (e.ativos || [])[0] || 'IBOV') };
     });
     if (!linhas.length) lac.push('Nenhum acontecimento parecido no catálogo. Tente outras palavras ou o nome do ativo.');
     const tkAlvo = alvo || (linhas[0]?.ativos || [])[0] || 'IBOV';
@@ -186,7 +192,7 @@
     if (!livros.length) lac.push('Nenhum trecho da sua biblioteca ligado a esse tema neste aparelho.');
     if (!hoje) lac.push('Cenário de hoje indisponível agora (sem conexão com os preços).');
     const melhor = linhas[0]?.comparacao || null;
-    return {
+    const out = {
       versao: VERSAO, pergunta, alvo: tkAlvo,
       jaAconteceu: linhas.length ? `Sim: ${linhas.length} acontecimento${linhas.length > 1 ? 's' : ''} parecido${linhas.length > 1 ? 's' : ''} no catálogo.` : 'Não encontrei nada parecido no catálogo.',
       quando: linhas.map((l) => ({ data: l.data, titulo: l.titulo })),
@@ -198,6 +204,266 @@
       linhas, lacunas: lac,
       nota: 'Números calculados pelo app com candles diários públicos. Frequência do passado não garante o futuro.',
     };
+    /* v1450: respostas por pergunta, caso mais parecido pela comparação completa e divergências. */
+    out.maisParecido = maisParecido(linhas);
+    out.foco = foco(pergunta);
+    out.respostas = respostasFoco(out);
+    out.divergencias = divergencias(out);
+    out.camadas = CAMADAS_TXT;
+    return out;
+  }
+
+
+  /* ======================= v1450: comparação completa, foco das perguntas e qualidade ======================= */
+  const CAUSA_POR_TIPO = Object.freeze({ juros: 'monetaria', guerra: 'geopolitica', eleicao: 'politica', fato: 'empresa', crise: 'financeira', noticia: 'macro' });
+  const CAUSA_NOME = Object.freeze({ monetaria: 'política monetária', geopolitica: 'geopolítica', politica: 'política', empresa: 'problema de empresa', financeira: 'crise financeira', macro: 'dado macroeconômico', fiscal: 'risco fiscal', commodities: 'choque de commodities', desastre: 'desastre', mercado: 'funcionamento do mercado' });
+  const CAMADAS_TXT = Object.freeze({
+    principio_teorico: 'Princípio teórico: o que o livro ensina, sem prever nada.',
+    evidencia_historica: 'Evidência histórica: fato datado com fonte e preço medido pelo app.',
+    aplicacao_atual: 'Aplicação ao cenário de hoje: comparação dimensão por dimensão, com limitações.',
+    interpretacao: 'Interpretação do app: leitura que junta as camadas; pode estar errada.',
+  });
+  function classificar(e) {
+    const causa = e?.classificacao?.causa || CAUSA_POR_TIPO[e?.tipo] || 'macro';
+    return { causa, causaNome: CAUSA_NOME[causa] || causa, tipo: e?.tipo || null, alcance: e?.classificacao?.alcance || null, canal: e?.classificacao?.canal || null };
+  }
+  /* O que veio depois para o ativo, medido pelo app (não é previsão). */
+  function resultadoDepois(rs, tk) {
+    const r = rs?.[tk] || rs?.IBOV;
+    if (!r) return null;
+    const t = r === rs?.[tk] ? tk : 'IBOV', j30 = r.janelas?.[30], j5 = r.janelas?.[5];
+    const partes = [];
+    if (j5 && fin(j5.pct)) partes.push(`${t} ${j5.pct > 0 ? '+' : ''}${String(j5.pct).replace('.', ',')}% em 5 pregões`);
+    if (j30 && fin(j30.pct)) partes.push(`${j30.pct > 0 ? '+' : ''}${String(j30.pct).replace('.', ',')}% em 30`);
+    if (fin(r.pior)) partes.push(`pior ponto ${String(r.pior).replace('.', ',')}%`);
+    partes.push(r.voltouEm === 0 ? 'não ficou abaixo do preço de antes no fechamento do 1º pregão' : r.voltouEm ? `voltou ao preço de antes em ${r.voltouEm} pregões` : r.completo ? 'não voltou ao preço de antes em 30 pregões' : 'janela de 30 pregões ainda incompleta');
+    return { tk: t, texto: partes.join('; ') + '.', completo: !!r.completo };
+  }
+  const LIMITACOES_FIXAS = Object.freeze([
+    ['Inflação', 'o app não guarda a inflação da época de cada acontecimento'],
+    ['Endividamento das empresas', 'não há série de dívida das empresas na data do acontecimento'],
+    ['Liquidez do sistema', 'não há medida de liquidez da época no app'],
+    ['Valuation do mercado', 'o app não guarda o P/L do índice na data do acontecimento'],
+  ]);
+  /* Comparação completa: causa, condições macro, juros, câmbio, tendência, volatilidade, exposição do setor,
+   * intensidade e duração. O que não tem dado vira LIMITAÇÃO explícita e não entra na nota. */
+  function compararCenarios(hoje, passado, { evento = null, contexto = null, reacaoAlvo = null } = {}) {
+    const base = comparar(hoje, passado) || { semelhancas: [], diferencas: [], importantes: [] };
+    const sem = [...base.semelhancas], dif = [...base.diferencas], imp = [...base.importantes], lim = [];
+    const dims = [];
+    let pontos = 0, total = 0;
+    const conta = (nome, a, b, peso) => { if (a == null || b == null) { dims.push({ nome, status: 'sem_dado' }); return; } total += peso; if (a === b) pontos += peso; dims.push({ nome, hoje: a, epoca: b, status: a === b ? 'igual' : 'diferente' }); };
+    if (hoje && passado) {
+      conta('Tendência do Ibovespa', hoje.tendencia, passado.tendencia, 2);
+      conta('Humor do mercado (distância do topo)', faixa.dd(hoje.drawdown), faixa.dd(passado.drawdown), 1);
+      conta('Volatilidade', faixa.vol(hoje.vol20), faixa.vol(passado.vol20), 1);
+      conta('Câmbio (30 dias)', faixa.dol(hoje.dolar30), faixa.dol(passado.dolar30), 1);
+      conta('Nível da Selic', faixa.selic(hoje.selic?.valor), faixa.selic(passado.selic?.valor), 1);
+      const dj = (x) => (x?.direcao === 'alta' ? 'subindo' : x?.direcao === 'corte' ? 'caindo' : null);
+      conta('Direção dos juros', dj(hoje.selic), dj(passado.selic), 2);
+    } else lim.push(!hoje ? 'Cenário de hoje sem preços agora: tendência, volatilidade, câmbio e juros não foram comparados.' : 'Sem preços da época para medir o cenário anterior ao acontecimento.');
+    /* Causa: o que provocou o acontecimento parecido x o que a pergunta descreve. */
+    const ce = classificar(evento).causa, cq = contexto?.causa || null;
+    if (evento && cq) {
+      total += 2;
+      if (ce === cq) { pontos += 2; sem.push(`Causa: ${CAUSA_NOME[ce] || ce} nos dois casos`); dims.push({ nome: 'Causa', hoje: CAUSA_NOME[cq] || cq, epoca: CAUSA_NOME[ce] || ce, status: 'igual' }); }
+      else { imp.push(`Causa: hoje ${CAUSA_NOME[cq] || cq}, na época ${CAUSA_NOME[ce] || ce}`); dims.push({ nome: 'Causa', hoje: CAUSA_NOME[cq] || cq, epoca: CAUSA_NOME[ce] || ce, status: 'diferente' }); }
+    } else dims.push({ nome: 'Causa', status: 'sem_dado' });
+    /* Exposição: o ativo ou o setor perguntado estava entre os mais expostos? */
+    const T = String(contexto?.tk || '').toUpperCase();
+    if (evento && T && T !== 'IBOV') {
+      total += 1;
+      if ((evento.ativos || []).includes(T)) { pontos += 1; sem.push(`${T} estava entre os mais expostos`); dims.push({ nome: 'Exposição do ativo', status: 'igual', hoje: T, epoca: T }); }
+      else if (contexto?.setor && (evento.setores || []).some((x) => norm(x) === norm(contexto.setor))) { pontos += 1; sem.push(`Mesmo setor exposto (${contexto.setor})`); dims.push({ nome: 'Exposição do setor', status: 'igual' }); }
+      else { dif.push(`${T} não estava entre os mais expostos na época`); dims.push({ nome: 'Exposição do ativo', status: 'diferente' }); }
+    }
+    for (const [nome, porque] of LIMITACOES_FIXAS) { lim.push(`${nome}: ${porque}.`); dims.push({ nome, status: 'sem_dado' }); }
+    /* Intensidade e duração do choque da época (medidas). O choque de hoje ainda não tem reação fechada. */
+    let intensidade = null;
+    if (reacaoAlvo && fin(reacaoAlvo.pior)) {
+      const forte = reacaoAlvo.pior <= -15 ? 'forte' : reacaoAlvo.pior <= -5 ? 'moderada' : 'leve';
+      intensidade = { pior: reacaoAlvo.pior, voltouEm: reacaoAlvo.voltouEm ?? null, completo: !!reacaoAlvo.completo, texto: `Na época a queda máxima foi ${forte} (${String(reacaoAlvo.pior).replace('.', ',')}% em até 30 pregões) e ${reacaoAlvo.voltouEm === 0 ? 'o 1º pregão fechou acima do preço de antes' : reacaoAlvo.voltouEm ? `voltou ao preço de antes em ${reacaoAlvo.voltouEm} pregões` : 'não voltou ao preço de antes em 30 pregões'}.` };
+      lim.push('Intensidade e duração: só a da época é medida; a de hoje depende do que ainda vai acontecer.');
+    }
+    const comparadas = dims.filter((d) => d.status !== 'sem_dado').length;
+    const score = total ? Math.round((pontos / total) * 100) : null;
+    let grau = comparadas < 3 || score == null ? 'insuficiente' : score >= 70 ? 'alta' : score >= 45 ? 'media' : 'baixa';
+    if (grau === 'alta' && imp.length) grau = 'media';
+    const GRAU = { alta: 'alta', media: 'média', baixa: 'baixa', insuficiente: 'insuficiente' };
+    const conclusao = grau === 'insuficiente'
+      ? `Comparabilidade insuficiente: só ${comparadas} dimens${comparadas === 1 ? 'ão' : 'ões'} com dado dos dois lados.`
+      : `Comparabilidade histórica ${GRAU[grau]}: ${comparadas} dimensões comparadas, ${dims.filter((d) => d.status === 'igual').length} iguais${imp.length ? `, ${imp.length} diferença${imp.length > 1 ? 's' : ''} que muda${imp.length > 1 ? 'm' : ''} a leitura` : ''}. Mede o quanto os cenários se parecem, não a chance de o resultado se repetir.`;
+    return { semelhancas: sem, diferencas: dif, importantes: imp, limitacoes: lim, dimensoes: dims, comparadas, score, grau, grauTexto: GRAU[grau], conclusao, intensidade, leitura: base.leitura || null };
+  }
+  const ORD_GRAU = { alta: 3, media: 2, baixa: 1, insuficiente: 0 };
+  function maisParecido(linhas) {
+    let melhor = null;
+    for (const [i, l] of (linhas || []).entries()) {
+      const c = l.comparacaoCompleta; if (!c) continue;
+      const k = [ORD_GRAU[c.grau] || 0, c.score ?? -1, -i];
+      if (!melhor || k[0] > melhor.k[0] || (k[0] === melhor.k[0] && (k[1] > melhor.k[1] || (k[1] === melhor.k[1] && k[2] > melhor.k[2])))) melhor = { k, l };
+    }
+    if (!melhor) return null;
+    const { l } = melhor;
+    return { id: l.id, titulo: l.titulo, data: l.data, grau: l.comparacaoCompleta.grau, grauTexto: l.comparacaoCompleta.grauTexto, score: l.comparacaoCompleta.score, conclusao: l.comparacaoCompleta.conclusao, aFavor: l.evidencias.aFavor.slice(0, 5), contra: l.evidencias.contra.slice(0, 5) };
+  }
+
+  /* As dez perguntas da investigação conversacional. */
+  const FOCOS = Object.freeze([
+    ['ja_aconteceu', /\b(ja aconteceu|aconteceu antes|ja houve|ja teve|precedente|outra vez|de novo)\b/, 'Isso já aconteceu antes?'],
+    ['mais_parecido', /\b(mais parecid\w*|mais semelhant\w*|casos? parecidos?|parecid\w* com hoje)\b/, 'Qual o caso mais parecido?'],
+    ['empresas', /\b(quais (empresas|acoes|ativos)|empresas? (que )?(mais )?(sofre|sofreu|sofreram|cai|caiu|cairam|perde)|mais afetad|mais sofre)/, 'Quais empresas sofreram mais?'],
+    ['ibov', /\b(ibovespa|ibov|a bolsa) (reag|fez|caiu|subiu|se comport)|como (o ibovespa|a bolsa|o ibov)/, 'Como o Ibovespa reagiu?'],
+    ['juros_dolar', /\b(o que aconteceu com|como (ficaram|ficou|reagiram|reagiu)|e (os )?)\s*(os )?(juros|dolar|cambio)|\bjuros e (o )?dolar\b|\bdolar e (os )?juros\b/, 'O que aconteceu com juros e dólar?'],
+    ['especialistas', /\b(especialistas?|analistas?|conselho|consenso|o que (se )?pensava|pensavam|opinioes? (de )?antes)\b/, 'O que os especialistas pensavam antes?'],
+    ['confirmadas', /\b(previs\w*|apostas?) .*(confirm|acert|deram certo|erraram|erros?)|(confirm|acert)\w* .*previs/, 'Quais previsões se confirmaram?'],
+    ['previsoes', /\b(quais previs|previsoes (foram )?feitas|o que foi previsto|previsoes registradas)\b/, 'Quais previsões foram feitas?'],
+    ['livro', /\b(livros?|autor|leitura|teoria|principio|biblioteca|o que ensina)\b/, 'Qual livro ajuda a entender?'],
+    ['diferente', /\b(diferente|diferenca|diferencas|o que mudou|mudou de la|e igual)\b/, 'O que é diferente hoje?'],
+  ]);
+  function foco(pergunta) {
+    const n = norm(pergunta);
+    const achados = FOCOS.filter(([, re]) => re.test(n)).map(([k]) => k);
+    if (achados.includes('confirmadas')) return [...new Set(['confirmadas', ...achados.filter((k) => k !== 'previsoes')])];
+    return achados.length ? achados : ['ja_aconteceu'];
+  }
+  function empresasMaisAfetadas(linhas, janela = 5) {
+    const por = new Map();
+    for (const l of linhas || []) for (const [tk, r] of Object.entries(l.reacoes || {})) {
+      if (tk === 'IBOV' || tk === 'USDBRL' || !fin(r?.janelas?.[janela]?.pct)) continue;
+      if (!por.has(tk)) por.set(tk, []);
+      por.get(tk).push({ ...r, evento: l.titulo, eventoId: l.id, data: l.data });
+    }
+    return [...por.entries()].map(([tk, rs]) => { const e = estatistica(rs, janela); return { tk, ...e, casos: rs.map((x) => ({ data: x.data, titulo: x.evento, pct: x.janelas[janela].pct })) }; })
+      .sort((a, b) => (a.mediana ?? 0) - (b.mediana ?? 0)).slice(0, 8);
+  }
+  function jurosDolar(linhas) {
+    const dol = (linhas || []).map((l) => l.reacoes?.USDBRL).filter(Boolean);
+    return {
+      dolar: { 1: estatistica(dol, 1), 5: estatistica(dol, 5), 30: estatistica(dol, 30) },
+      juros: (linhas || []).map((l) => ({ data: l.data, titulo: l.titulo, selic: l.selic?.valor ?? null, direcao: l.selic?.direcao || null, completo: l.selic?.completo !== false })).filter((x) => fin(x.selic)),
+      lacuna: 'Curva de juros futuros (DI) da época não está no app; aparece só a Selic vigente e a direção da última decisão.',
+    };
+  }
+  function previsoesResumo(linhas) {
+    const todas = (linhas || []).flatMap((l) => (l.opinioes || []).map((o) => ({ ...o, evento: l.titulo, eventoData: l.data })));
+    const prev = todas.filter((o) => o.tipo === 'previsao');
+    const cont = { acerto: 0, erro: 0, neutro: 0, inconclusivo: 0, sem_resultado: 0 };
+    for (const o of prev) cont[o.resultado?.status || 'sem_resultado'] = (cont[o.resultado?.status || 'sem_resultado'] || 0) + 1;
+    return { total: prev.length, contagem: cont, confirmadas: prev.filter((o) => o.resultado?.status === 'acerto'), lista: prev.slice(0, 12) };
+  }
+  function divergencias(resp) {
+    const out = [];
+    const v = (resp.linhas || []).map((l) => ({ l, p: l.reacoes?.[resp.alvo]?.janelas?.[5]?.pct })).filter((x) => fin(x.p));
+    const sobe = v.filter((x) => x.p > 0), cai = v.filter((x) => x.p < 0);
+    if (sobe.length && cai.length) out.push({ tema: `Reação de ${resp.alvo}`, leituras: [`Subiu em ${sobe.length} caso${sobe.length > 1 ? 's' : ''} (${sobe.slice(0, 3).map((x) => x.l.data.slice(0, 4)).join(', ')})`, `Caiu em ${cai.length} caso${cai.length > 1 ? 's' : ''} (${cai.slice(0, 3).map((x) => x.l.data.slice(0, 4)).join(', ')})`], nota: 'Os casos não apontam para um lado só; a resposta depende do cenário de cada época.' });
+    const ops = (resp.linhas || []).flatMap((l) => l.opinioes || []).filter((o) => o.direcao);
+    const dirs = [...new Set(ops.map((o) => o.direcao))];
+    if (dirs.length > 1) out.push({ tema: 'Opiniões registradas antes', leituras: dirs.map((d) => `${ops.filter((o) => o.direcao === d).length} apontavam ${d}`), nota: 'Houve opiniões em direções opostas antes dos acontecimentos.' });
+    const graus = [...new Set((resp.linhas || []).map((l) => l.comparacaoCompleta?.grau).filter((g) => g && g !== 'insuficiente'))];
+    if (graus.includes('alta') && graus.includes('baixa')) out.push({ tema: 'Comparação com hoje', leituras: ['Alguns casos têm cenário bem parecido com o de hoje', 'Outros têm cenário bem diferente'], nota: 'Pese mais os casos de comparabilidade alta.' });
+    return out;
+  }
+  /* Uma resposta para cada uma das dez perguntas, sempre com a camada e o que falta. */
+  function respostasFoco(resp) {
+    const est = resp.reacao?.estatistica?.[5], L = resp.linhas || [];
+    const ib = L.map((l) => l.reacoes?.IBOV).filter(Boolean), eib = { 1: estatistica(ib, 1), 5: estatistica(ib, 5), 30: estatistica(ib, 30) };
+    const emp = empresasMaisAfetadas(L), jd = jurosDolar(L), pv = previsoesResumo(L);
+    const n2 = (x) => String(x).replace('.', ',');
+    const txtEst = (e, tk) => (e?.n ? `${tk}: mediana de ${n2(e.mediana)}% em ${e.janela} pregões, ${e.positivos} de ${e.n} subiram${e.amostraPequena ? ' (amostra pequena)' : ''}.` : `Sem preços de ${tk} nesses casos.`);
+    return {
+      ja_aconteceu: { titulo: 'Isso já aconteceu antes?', texto: resp.jaAconteceu, camada: 'evidencia_historica' },
+      mais_parecido: { titulo: 'Qual o caso mais parecido?', texto: resp.maisParecido ? `${resp.maisParecido.titulo} (${resp.maisParecido.data}). ${resp.maisParecido.conclusao}` : 'Sem dados para comparar os cenários.', camada: 'aplicacao_atual' },
+      empresas: { titulo: 'Quais empresas sofreram mais?', texto: emp.length ? emp.slice(0, 4).map((x) => `${x.tk} ${n2(x.mediana)}% (mediana em ${x.n} caso${x.n > 1 ? 's' : ''})`).join('; ') + '.' : 'Sem preços de empresas nesses casos (só índice e câmbio).', lista: emp, camada: 'evidencia_historica' },
+      ibov: { titulo: 'Como o Ibovespa reagiu?', texto: [1, 5, 30].map((j) => txtEst(eib[j], 'IBOV')).filter((x, i, a) => a.indexOf(x) === i).join(' '), estatistica: eib, camada: 'evidencia_historica' },
+      juros_dolar: { titulo: 'O que aconteceu com juros e dólar?', texto: `${txtEst(jd.dolar[5], 'Dólar')} ${jd.juros.length ? 'Selic na véspera: ' + jd.juros.slice(0, 4).map((x) => `${x.data.slice(0, 4)} ${n2(x.selic)}%${x.direcao ? ' (' + (x.direcao === 'alta' ? 'subindo' : 'caindo') + ')' : ''}`).join('; ') + '.' : ''}`.trim(), dados: jd, camada: 'evidencia_historica' },
+      especialistas: { titulo: 'O que os especialistas pensavam antes?', texto: (resp.antes || []).length ? (resp.antes || []).slice(0, 3).map((a) => `${a.data}: ${a.consenso?.texto || a.opinioes.map((o) => o.titulo).slice(0, 2).join('; ')}`).join(' | ') : 'Nenhuma opinião registrada antes desses acontecimentos.', camada: 'evidencia_historica' },
+      previsoes: { titulo: 'Quais previsões foram feitas?', texto: pv.total ? `${pv.total} previsão${pv.total > 1 ? 'ões' : ''} registrada${pv.total > 1 ? 's' : ''} antes desses acontecimentos.` : 'Nenhuma previsão do livro de registros antes desses acontecimentos.', dados: pv, camada: 'evidencia_historica' },
+      confirmadas: { titulo: 'Quais previsões se confirmaram?', texto: pv.total ? `${pv.contagem.acerto} acerto${pv.contagem.acerto === 1 ? '' : 's'}, ${pv.contagem.erro} erro${pv.contagem.erro === 1 ? '' : 's'}, ${pv.contagem.inconclusivo + pv.contagem.neutro} sem conclusão e ${pv.contagem.sem_resultado} ainda sem resultado.${pv.total < 10 ? ' Amostra pequena: não vale como taxa de acerto.' : ''}` : 'Sem previsões registradas antes desses acontecimentos para conferir.', dados: pv, camada: 'evidencia_historica' },
+      livro: { titulo: 'Qual livro ajuda a entender?', texto: (resp.livros || []).length ? resp.livros.slice(0, 3).map((b) => `${b.obra}${b.autor ? ' (' + b.autor + ')' : ''}${b.pagina ? ', p. ' + b.pagina : ''}`).join('; ') + '.' : 'Nenhum trecho da sua biblioteca ligado a esse tema neste aparelho.', camada: 'principio_teorico' },
+      diferente: { titulo: 'O que é diferente hoje?', texto: resp.maisParecido ? (resp.maisParecido.contra.length ? resp.maisParecido.contra.slice(0, 3).join('; ') + '.' : 'Nas dimensões medidas, nada muda a leitura.') + ' ' + (L.find((l) => l.id === resp.maisParecido.id)?.comparacaoCompleta?.limitacoes?.length ? 'Sem dado: inflação, dívida, liquidez e valuation da época.' : '') : 'Sem cenário de hoje para comparar.', camada: 'aplicacao_atual' },
+      _ordem: resp.foco || ['ja_aconteceu'],
+      _nota: est?.n ? 'Frequência do passado não é probabilidade do futuro.' : null,
+    };
+  }
+
+  /* Ligações rastreáveis livro → conceito → acontecimento → ativo → análise da época → resultado. */
+  function ligacoes(resp) {
+    const out = [];
+    for (const b of resp?.livros || []) for (const l of (resp.linhas || []).slice(0, 3)) {
+      if (b.eventoId && b.eventoId !== l.id) continue;
+      out.push({
+        id: 'lg_' + String(l.id) + '_' + String(b.obra_id || b.obra).slice(0, 40) + '_' + (b.indice ?? ''),
+        obra: b.obra, obra_id: b.obra_id || null, autor: b.autor || null, capitulo: b.capitulo || null, pagina: b.pagina || null, trecho: String(b.trecho || '').slice(0, 300),
+        conceitos: b.conceitos || [], porque: b.porque || '',
+        evento: { id: l.id, data: l.data, titulo: l.titulo, fontes: (l.fontes || []).slice(0, 2) },
+        ativos: (l.ativos || []).slice(0, 5),
+        analiseAntes: (l.opinioes || []).slice(0, 3).map((o) => ({ id: o.id, em: o.em, origem: o.origem, titulo: o.titulo })),
+        resultado: l.resultadoDepois?.texto || null,
+        camadas: { principio: 'livro', evidencia: 'acontecimento e preço', interpretacao: 'ligação feita pelo app' },
+        aviso: 'O livro explica o princípio; não previu o acontecimento.',
+      });
+    }
+    return out.slice(0, 9);
+  }
+
+  /* Qualidade das análises: por especialista, tipo de acontecimento, classe de ativo, horizonte, tipo de previsão e confiança.
+   * Usa TODAS as previsões (sem escolher as boas), só resultados conferidos com dado POSTERIOR ao registro,
+   * e separa o que não dá para avaliar (sem horizonte ou sem critério). Taxa só com amostra mínima. */
+  const AMOSTRA_QUALIDADE = 10;
+  function classeAtivo(tk) {
+    const t = String(tk || '').toUpperCase();
+    if (!t) return 'sem ativo';
+    if (/^(IBOV|SMLL|IFIX|SPX|NDX|DJI|IDIV)$/.test(t)) return 'índice';
+    if (/^(USDBRL|EURBRL|DXY)$/.test(t)) return 'câmbio';
+    if (/^(BTC|ETH|SOL|XRP|BNB)/.test(t)) return 'cripto';
+    if (/^[A-Z]{4}11$/.test(t)) return 'fundo ou unit';
+    if (/^[A-Z]{4}\d{1,2}$/.test(t)) return 'ação';
+    return 'outro';
+  }
+  const horizonte = (d) => (!(+d > 0) ? 'sem horizonte' : d <= 5 ? 'até 5 dias' : d <= 30 ? 'até 30 dias' : d <= 180 ? 'até 6 meses' : 'mais de 6 meses');
+  function qualidade(registros, { agora = Date.now(), eventoDe = null } = {}) {
+    const L = Array.isArray(registros) ? registros : [];
+    const prevs = L.filter((x) => x.tipo === 'previsao');
+    const res = new Map();
+    const invalidos = [];
+    for (const r of L.filter((x) => x.tipo === 'resultado')) {
+      const p = prevs.find((x) => x.id === r.ref);
+      if (!p) continue;
+      /* Sem olhar o futuro ao contrário: resultado precisa usar dado posterior ao registro da previsão. */
+      if ((fin(r.dadoEm) && r.dadoEm < p.em) || (fin(r.em) && r.em < p.em)) { invalidos.push(r.ref); continue; }
+      if (!res.has(r.ref)) res.set(r.ref, r);
+    }
+    const dims = { especialista: (p) => String(p.origem || 'sem origem').split(':')[0] === 'conselho' ? p.origem : String(p.origem || 'sem origem'), tipoEvento: (p) => p.tipoEvento || eventoDe?.(p) || 'sem acontecimento ligado', classe: (p) => classeAtivo(p.tk), horizonte: (p) => horizonte(p.horizonteDias), tipoPrevisao: (p) => p.categoria || 'sem tipo', confianca: (p) => p.confianca || 'não informada' };
+    const grupos = Object.fromEntries(Object.keys(dims).map((k) => [k, new Map()]));
+    const total = { acerto: 0, erro: 0, neutro: 0, inconclusivo: 0, em_aberto: 0, sem_dados: 0, nao_avaliavel: 0 };
+    for (const p of prevs) {
+      const r = res.get(p.id);
+      let st;
+      if (r) st = r.status;
+      else if (!(+p.horizonteDias > 0) || (p.categoria === 'preco' && !p.referencia)) st = 'nao_avaliavel';
+      else if (fin(p.fim) && p.fim > agora) st = 'em_aberto';
+      else st = 'sem_dados';
+      total[st] = (total[st] || 0) + 1;
+      for (const [k, f] of Object.entries(dims)) {
+        const chave = f(p), g = grupos[k];
+        const x = g.get(chave) || { chave, acerto: 0, erro: 0, neutro: 0, inconclusivo: 0, em_aberto: 0, sem_dados: 0, nao_avaliavel: 0 };
+        x[st] = (x[st] || 0) + 1; g.set(chave, x);
+      }
+    }
+    const fecha = (x) => { const n = x.acerto + x.erro; return { ...x, decididas: n, taxa: n >= AMOSTRA_QUALIDADE ? Math.round((x.acerto / n) * 1000) / 10 : null, aviso: n < AMOSTRA_QUALIDADE ? `Amostra pequena: ${n} de ${AMOSTRA_QUALIDADE} previsões decididas` : null }; };
+    return {
+      versao: VERSAO, total: fecha(total), previsoes: prevs.length, invalidadas: invalidos.length,
+      por: Object.fromEntries(Object.entries(grupos).map(([k, g]) => [k, [...g.values()].map(fecha).sort((a, b) => (b.decididas - a.decididas) || String(a.chave).localeCompare(String(b.chave)))])),
+      regras: [
+        'Todas as previsões entram, inclusive as que deram errado.',
+        'A previsão original e a data de registro nunca mudam; o resultado é um registro novo.',
+        'Só vale resultado conferido com dado posterior ao registro.',
+        'Sem horizonte ou sem critério verificável: não avaliável (não conta como erro).',
+        `Taxa de acerto só com ${AMOSTRA_QUALIDADE} ou mais previsões decididas.`,
+        'Acerto mostra coincidência entre previsão e resultado, não prova que a análise causou o resultado.',
+      ],
+    };
   }
 
   /* Uma linha para o cérebro central: o mesmo resumo em qualquer aba. */
@@ -207,5 +473,5 @@
     return `${resp.alvo}: em ${e.n} acontecimento${e.n > 1 ? 's' : ''} parecido${e.n > 1 ? 's' : ''}, mediana de ${String(e.mediana).replace('.', ',')}% em 5 pregões (${e.positivos} de ${e.n} subiram).`;
   }
 
-  return Object.freeze({ VERSAO, JANELAS, AMOSTRA_MIN, normCandles, reacao, cenario, comparar, interpretarPergunta, buscarParecidos, estatistica, opiniaoComResultado, responder, resumoCentral, faixa });
+  return Object.freeze({ VERSAO, JANELAS, AMOSTRA_MIN, AMOSTRA_QUALIDADE, CAUSA_POR_TIPO, CAUSA_NOME, CAMADAS: CAMADAS_TXT, normCandles, reacao, cenario, comparar, compararCenarios, classificar, interpretarPergunta, buscarParecidos, estatistica, opiniaoComResultado, responder, resumoCentral, faixa, foco, respostasFoco, empresasMaisAfetadas, jurosDolar, previsoesResumo, divergencias, maisParecido, ligacoes, qualidade, classeAtivo });
 });

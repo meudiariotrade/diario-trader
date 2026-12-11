@@ -98,6 +98,16 @@
     return out;
   }
 
+  /* v1450: precedente histórico do ativo, lido do MESMO registro do conhecimento (mesma versão em qualquer aba).
+   * Quem grava é a memória histórica quando alguém investiga; aqui só lê. Nada novo é calculado. */
+  function precedente(tk) {
+    try {
+      const it = (KB().linha(norm(tk), { tipo: 'cenario', limite: 20 }) || []).find((x) => x.modulo === 'historico');
+      if (!it) return null;
+      return { titulo: it.titulo, resumo: it.resumo, versao: it.versao, em: it.atualizadoEm || it.publicadoEm || null, chave: it.chave, registro: it.h || null, eventos: it.valor?.eventos || [], cenario: it.valor?.cenario || null, comparabilidade: it.valor?.comparabilidade || null, fonte: it.fonte || 'Memória histórica do app', natureza: 'evidencia_historica', aviso: 'Frequência do passado não é probabilidade do futuro.' };
+    } catch { return null; }
+  }
+
   /* =================== Fase 7: Conselho com 7 especialistas =================== */
   /* Pacote único: os 7 recebem exatamente os mesmos dados (vai no campo "central" do /v1/aurea-tese). */
   function pacoteConselho(tk, o = {}) {
@@ -108,9 +118,10 @@
       eventos: inv.evidencias.slice(0, 8).map((e) => ({ tipo: e.tipo, titulo: e.texto, quando: String(e.quando || '').slice(0, 25), validacao: e.validacao, fonte: String(e.fonte || '').slice(0, 80) })),
       aurea: inv.contradicoes.map((c) => ({ texto: c.texto, validacao: 'contraditorio' })).concat(inv.ameacas.map((x) => ({ texto: 'Possível ameaça à tese: ' + x, validacao: 'nao_verificado' }))).slice(0, 6),
       estadoTese: est.estado !== 'sem_tese' ? { estado: est.estado, motivos: est.mudaTese.concat(est.atencao).slice(0, 4) } : null,
-      fonte: 'Cérebro central do Diário (Research, radar, monitor de teses)',
+      precedente: precedente(t),
+      fonte: 'Cérebro central do Diário (Research, radar, monitor de teses, memória histórica)',
     };
-    return out.precoJusto || out.indicadores || out.eventos.length || out.aurea.length || out.estadoTese ? out : null;
+    return out.precoJusto || out.indicadores || out.eventos.length || out.aurea.length || out.estadoTese || out.precedente ? out : null;
   }
   /* Mesmo pacote em texto, para o debate do Conselho (conselho-debate-v1363). */
   function textoConselho(tk, o = {}) {
@@ -122,6 +133,7 @@
     for (const e of p.eventos.slice(0, 5)) L.push(`Evento (${e.validacao === 'verificado' ? 'fonte oficial' : e.validacao === 'corroborado' ? 'duas fontes' : 'NÃO confirmado'}): ${e.titulo}`);
     for (const a of p.aurea.slice(0, 3)) L.push('Conferência da Áurea: ' + a.texto);
     if (p.estadoTese) L.push(`Estado da tese: ${ESTADOS[p.estadoTese.estado]}. ${p.estadoTese.motivos.slice(0, 2).join(' ')}`);
+    if (p.precedente) L.push(`Precedente histórico (evidência histórica, não previsão; registro v${p.precedente.versao || 1} de ${String(p.precedente.em || '').slice(0, 10)}): ${p.precedente.resumo}${p.precedente.comparabilidade ? ' Comparabilidade com hoje: ' + p.precedente.comparabilidade + '.' : ''}`);
     return L.join('\n');
   }
   /* Confronto das opiniões: mostra consenso só quando todos com dados concordam; senão, os dois lados com as evidências. */
@@ -230,7 +242,7 @@
     if (est.estado === 'potencialmente_invalidada' || est.estado === 'enfraquecida') alertas.push({ nivel: 'alto', texto: `Tese ${est.nome.toLowerCase()}: ${est.mudaTese[0] || 'veja o monitor de teses'}` });
     for (const e of evs.filter((x) => x.nivel === 'alta').slice(0, 2)) alertas.push({ nivel: 'alto', texto: e.titulo });
     for (const a of (r.alertas || []).filter((x) => String(x.texto || '').includes(t)).slice(0, 2)) alertas.push({ nivel: a.nivel === 'alto' ? 'alto' : 'medio', texto: a.texto });
-    return { tk: t, posicao: pos ? { q: pos.q, pm: pos.pm, valor: pos.v, peso: pos.peso } : null, cotacao: fin(px) ? { px: r2(px), fonte: q?.fonte || (pj ? 'Research' : null) } : null, precoJusto: pj ? pj.justo : null, margemPct: margem, metodo: pj?.metodo || null, risco: r, tese: est, eventos: evs.slice(0, 5).map((e) => ({ titulo: e.titulo, nivel: e.nivel, quando: e.quando, conf: e.confNome || e.conf })), alertas };
+    return { tk: t, posicao: pos ? { q: pos.q, pm: pos.pm, valor: pos.v, peso: pos.peso } : null, cotacao: fin(px) ? { px: r2(px), fonte: q?.fonte || (pj ? 'Research' : null) } : null, precoJusto: pj ? pj.justo : null, margemPct: margem, metodo: pj?.metodo || null, risco: r, tese: est, eventos: evs.slice(0, 5).map((e) => ({ titulo: e.titulo, nivel: e.nivel, quando: e.quando, conf: e.confNome || e.conf })), alertas, precedente: precedente(t) };
   }
   /* Impacto das notícias e eventos sobre a carteira inteira, com concentrações e riscos relacionados. Nunca sugere operação. */
   function impactoCarteira(o = {}) {
@@ -339,7 +351,7 @@
       /* Memória: cada especialista que viu a tese piorar ou se confirmar vira previsão conferida em 180 dias. */
       for (const p of t.conselho?.pareceres || []) {
         const dir = p.situacao === 'enfraquece' || p.situacao === 'invalida' ? 'piora' : p.situacao === 'confirma' ? 'melhora' : null;
-        if (dir && t.conselho.ia !== false && (o.agora || Date.now()) - (+t.conselho.em || 0) < 30 * 864e5) MEM()?.registrarPrevisao({ origem: 'conselho:' + p.id, categoria: 'tese', tk, direcao: dir, horizonteDias: 180, afirmacao: `${LENTES[p.id] || p.id}: ${p.situacao}` }, { agora: o.agora });
+        if (dir && t.conselho.ia !== false && (o.agora || Date.now()) - (+t.conselho.em || 0) < 30 * 864e5) MEM()?.registrarPrevisao({ origem: 'conselho:' + p.id, categoria: 'tese', tk, direcao: dir, horizonteDias: 180, afirmacao: `${LENTES[p.id] || p.id}: ${p.situacao}`, confianca: p.confianca }, { agora: o.agora });
       }
     }
     try { w.localStorage?.setItem(k, JSON.stringify(novo)); } catch {}
@@ -395,5 +407,5 @@
     w.document.addEventListener('diario:teses', vez);
   }
 
-  return Object.freeze({ VERSAO, LIMIAR, ESTADOS, LENTES, fundamental, sincronizarResearch, conferirFontes, investigar, pacoteConselho, textoConselho, confrontar, estadoTese, deRadar, alimentarDoRadar, riscoAtivo, impactoEvento, visaoAtivo, impactoCarteira, leituraMacro, afetadosMacro, publicarMacro, publicarQuedas, conferirTeses, memorizarAlerta, avaliarMemoria, conectar, rodada });
+  return Object.freeze({ VERSAO, LIMIAR, ESTADOS, LENTES, precedente, fundamental, sincronizarResearch, conferirFontes, investigar, pacoteConselho, textoConselho, confrontar, estadoTese, deRadar, alimentarDoRadar, riscoAtivo, impactoEvento, visaoAtivo, impactoCarteira, leituraMacro, afetadosMacro, publicarMacro, publicarQuedas, conferirTeses, memorizarAlerta, avaliarMemoria, conectar, rodada });
 });

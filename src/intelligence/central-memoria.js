@@ -54,6 +54,8 @@
   }
 
   /* Previsão: precisa de origem, categoria, empresa, direção, horizonte e, para preço, referência anterior ao registro. */
+  /* v1450: confiança original e tipo de acontecimento ficam gravados junto (campos novos, opcionais; registros antigos seguem válidos). */
+  const CONFIANCAS = ['alta', 'media', 'baixa'];
   function registrarPrevisao(p, o = {}) {
     const agora = o.agora || Date.now();
     if (!p || !CATEGORIAS[p.categoria]) return { ok: false, erro: 'categoria inválida' };
@@ -67,7 +69,7 @@
     const L = ler();
     const aberta = L.find((x) => x.tipo === 'previsao' && x.origem === p.origem && x.categoria === p.categoria && x.empresa === empresa && x.direcao === p.direcao && x.fim > agora && !L.some((y) => y.tipo === 'resultado' && y.ref === x.id));
     if (aberta) return { ok: true, nova: false, previsao: aberta };
-    const rec = anexar({ tipo: 'previsao', id: hash(p.origem + empresa + agora + Math.random()), origem: String(p.origem).slice(0, 40), categoria: p.categoria, tk, empresa, direcao: p.direcao, afirmacao: String(p.afirmacao || '').slice(0, 240), horizonteDias: +p.horizonteDias, limiarPct: fin(p.limiarPct) ? p.limiarPct : 0, referencia: p.referencia || null, em: agora, fim: agora + p.horizonteDias * 864e5 });
+    const rec = anexar({ tipo: 'previsao', id: hash(p.origem + empresa + agora + Math.random()), origem: String(p.origem).slice(0, 40), categoria: p.categoria, tk, empresa, direcao: p.direcao, afirmacao: String(p.afirmacao || '').slice(0, 240), horizonteDias: +p.horizonteDias, limiarPct: fin(p.limiarPct) ? p.limiarPct : 0, referencia: p.referencia || null, em: agora, fim: agora + p.horizonteDias * 864e5, ...(CONFIANCAS.includes(p.confianca) ? { confianca: p.confianca } : {}), ...(p.tipoEvento ? { tipoEvento: String(p.tipoEvento).slice(0, 20) } : {}) });
     return { ok: true, nova: true, previsao: rec };
   }
 
