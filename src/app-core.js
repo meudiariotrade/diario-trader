@@ -2267,6 +2267,18 @@ Risco em USD e efeito cambial:
               .map((e) => [e.type, e.value]),
           );
       function P(r = new Date()) {
+        /* v1486: feriados e pregões curtos da NYSE vêm do calendário único (DiarioSessoes). */
+        const S = w.DiarioSessoes?.session?.("NYSE", +r);
+        if (S && S.state !== "desconhecido")
+          return S.sessao === "overnight"
+            ? "overnight"
+            : S.sessao === "pre"
+              ? "pre"
+              : S.sessao === "regular" || S.state === "regular"
+                ? "reg"
+                : S.sessao === "pos"
+                  ? "post"
+                  : "closed";
         const e = y(r),
           n = +e.hour * 60 + +e.minute;
         return e.weekday === "Sat" ||
@@ -93643,8 +93655,10 @@ function net188() {
       te = B && e.px["BIN:" + B],
       _ = e.px["FH:" + E];
     let ye;
+    /* v1486: o Profit tem prioridade enquanto está vivo (mesma janela de 10 min da leitura da ponte).
+       Fora do Terminal a leitura para e o último preço ficava valendo por horas acima das outras fontes. */
     return (
-      G && G.px
+      G && G.px && Date.now() - (G.up || 0) < 6e5
         ? (ye = {
             px: G.px,
             d1: G.d1,
