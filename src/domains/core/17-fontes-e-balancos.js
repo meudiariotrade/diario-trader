@@ -14270,7 +14270,8 @@ Validação do app: atenção a ` +
         ));
       let oe = de.filter((X) => R(X) !== 0),
         me = null;
-      for (let X = 0; X < 4 && oe.length; X++) {
+      // v1488: sem a série do Ibovespa (Yahoo falhou), pula os dias parecidos em vez de quebrar a tela
+      for (let X = 0; X < 4 && oe.length && A().series.IBOV; X++) {
         const xe = oe.map(se),
           $e = oe.map((V) => Qe(V, 2500));
         if (xe.some((V) => !V)) break;
