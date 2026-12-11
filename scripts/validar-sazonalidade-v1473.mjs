@@ -35,7 +35,7 @@ for (const tk of ATIVOS) {
     corpos[tk] = body;
     const cob = MO.cobertura(body, 'rp');
     console.log(`${tk} (${s.y}): 1º pregão ${body.primeiroPregao} · ${body.pregoes} pregões · ${body.mesesValidos} meses válidos = ${body.anosComDados} anos · lacunas ${body.lacunas.length}${body.lacunas.length ? ' (' + body.lacunas.slice(0, 6).join(', ') + ')' : ''} · desdobramentos ${body.eventos?.desdobramentos?.length ?? 0} · proventos ${body.eventos?.proventos ?? 0} · total ${body.totalDisponivel ? 'sim' : 'não'} · parado ${body.paradoEm || 'não'}`);
-    console.log(`   cobertura ${cob.de} a ${cob.ate}; parcial ${body.parcial ? body.parcial.mes + ' até ' + body.parcial.ate + ' = ' + pct(body.parcial.rp) : '—'}`);
+    console.log(`   cobertura ${cob.de} a ${cob.ate}; parcial ${body.parcial ? body.parcial.mes + ' até ' + body.parcial.ate + ' = ' + (body.unidade === 'pb' ? body.parcial.rp.toFixed(1) + ' pb' : pct(body.parcial.rp)) : '—'}`);
     for (const a of body.avisos.slice(0, 5)) console.log('   aviso: ' + a.tipo + ' — ' + a.texto);
     const mes = +hoje.slice(5, 7);
     const linha = (anos) => { const t = MO.tabela(body, { serie: 'rp', anos, hoje }); const l = t.linhas[mes - 1]; return `${anos}: n=${l.n} média ${MO.fmt(l.media, t.unidade)} mediana ${MO.fmt(l.mediana, t.unidade)} alta ${l.pctPos == null ? '—' : l.pctPos.toFixed(0) + '%'}${t.insuficiente ? ' (janela maior que o histórico)' : ''}`; };
@@ -113,23 +113,33 @@ try {
 } catch (e) { console.log('IBOV × stooq: ERRO ' + e.message); }
 
 sec('4. Volatilidade por horário (velas de 1 h, 1 ano)');
+const BH = require('../src/market/biblioteca-historica.js');
+const WORKER = 'https://diario-trader.lucianosilva43567.workers.dev';
+async function velasHora(tk, sym) {
+  // 1º: a mesma fonte do app (rota pública do Worker). 2º: Yahoo direto, com nova tentativa se limitar.
+  try {
+    const r = await fetch(`${WORKER}/v1/candles?ativo=${tk}&intervalo=60m1a`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
+    const j = r.ok ? await r.json() : null;
+    if (j?.candles?.length) return { velas: j.candles, fonte: 'Worker /v1/candles (' + (j.fonte || 'Yahoo') + ')' };
+    console.log(`${tk}: Worker HTTP ${r.status}, sem velas`);
+  } catch (e) { console.log(`${tk}: Worker ERRO ${e.message}`); }
+  for (const [host, espera] of [['query2', 0], ['query1', 20000], ['query2', 40000]]) {
+    if (espera) await new Promise((ok) => setTimeout(ok, espera));
+    const r = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1y&interval=60m&includePrePost=false`, { headers: { 'User-Agent': UA } });
+    if (r.status === 429) { console.log(`${tk}: Yahoo ${host} limitou (429)`); continue; }
+    const j = await r.json(), x = j.chart.result[0], q = x.indicators.quote[0];
+    return { velas: x.timestamp.map((t, i) => [t * 1000, q.open[i], q.high[i], q.low[i], q.close[i], q.volume?.[i] ?? null]), fonte: 'Yahoo ' + host };
+  }
+  throw new Error('sem velas de 1 h');
+}
 for (const [tk, sym] of [['IBOV', '^BVSP'], ['USDBRL', 'BRL=X']]) {
   try {
-    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1y&interval=60m&includePrePost=false`, { headers: { 'User-Agent': UA } });
-    const j = await r.json(), x = j.chart.result[0], q = x.indicators.quote[0];
-    const velas = x.timestamp.map((t, i) => [t, q.open[i], q.high[i], q.low[i], q.close[i]]).filter((v) => v.slice(1).every((n) => n > 0));
-    const BR = (t) => new Date((t - 10800) * 1000), porDia = new Map();
-    for (const v of velas) { const d = BR(v[0]).toISOString().slice(0, 10); (porDia.get(d) || porDia.set(d, []).get(d)).push(v); }
-    const dias = [...porDia.keys()].sort(), hora = {};
-    let igualFech = 0, gaps = [];
-    for (let i = 0; i < dias.length; i++) {
-      const vs = porDia.get(dias[i]);
-      vs.forEach((v) => { const h = BR(v[0]).getUTCHours() + ':' + String(BR(v[0]).getUTCMinutes()).padStart(2, '0'); (hora[h] ||= []).push(Math.abs(v[4] / v[1] - 1) * 100); });
-      if (i) { const ant = porDia.get(dias[i - 1]).at(-1)[4], o = vs[0][1]; if (Math.abs(o / ant - 1) < 1e-6) igualFech++; gaps.push(Math.abs(o / ant - 1) * 100); }
-    }
-    const med = (L) => L.reduce((s, v) => s + v, 0) / L.length;
-    console.log(`${tk}: ${velas.length} velas em ${dias.length} dias; 1ª vela abre exatamente no fechamento anterior em ${igualFech} de ${dias.length - 1} dias; salto médio da abertura ${med(gaps).toFixed(3)}%`);
-    for (const h of Object.keys(hora).sort((a, b) => parseFloat(a) - parseFloat(b) || a.localeCompare(b))) console.log(`   ${h}: média ${med(hora[h]).toFixed(3)}% · n ${hora[h].length}`);
+    const { velas, fonte } = await velasHora(tk, sym);
+    const v = BH.volHora(velas, tk);
+    const ab = v.abertura || {};
+    console.log(`${tk} (${fonte}): ${velas.length} velas, ${v.dias} dias úteis de ${v.de} a ${v.ate}`);
+    console.log(`   abertura: salto médio ${ab.media != null ? ab.media.toFixed(3) + '%' : '—'} · 1ª vela abre no fechamento anterior em ${ab.mesmoFechamento ?? '—'} de ${ab.n ?? '—'} dias · 1ª hora inclui o salto: ${ab.primeiraHoraIncluiSalto ? 'sim' : 'não'}`);
+    for (const h of v.horas) console.log(`   ${String(h.h).padStart(2, '0')}h: média ${h.media.toFixed(3)}% · mediana ${h.mediana.toFixed(3)}% · n ${h.n}`);
   } catch (e) { console.log(`${tk}: ERRO ${e.message}`); }
 }
 
