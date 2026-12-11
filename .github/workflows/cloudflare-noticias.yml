@@ -44,6 +44,9 @@ on:
       - 'cloudflare/diario-noticias/extremos-v1329.mjs'
       - 'cloudflare/diario-noticias/maquina-tempo-v1341.mjs'
       - 'cloudflare/diario-noticias/historico-v1447.mjs'
+      - 'cloudflare/diario-noticias/cotacoes-ativos-v1454.mjs'
+      - 'tests/v1454-preco-unico.test.cjs'
+      - 'scripts/validar-precos-v1454.mjs'
       - 'cloudflare/diario-noticias/noticias-fontes-v1448.mjs'
       - 'tests/v1448-mais-fontes-noticias.test.cjs'
       - 'tests/v1447-historico.test.cjs'
@@ -118,6 +121,12 @@ jobs:
       - run: node --check cloudflare/diario-noticias/telegram-jornal-v1451.mjs && node --test tests/v1451-jornal-2.test.cjs
       - run: node --check cloudflare/diario-noticias/historico-v1447.mjs && node --test tests/v1447-historico.test.cjs tests/v1450-associativo.test.cjs tests/v1452-limites.test.cjs
       - run: node --check cloudflare/diario-noticias/noticias-fontes-v1448.mjs && node --test tests/v1448-mais-fontes-noticias.test.cjs
+      - run: node --check cloudflare/diario-noticias/cotacoes-ativos-v1454.mjs && node --test tests/v1454-preco-unico.test.cjs
+      - name: Conferir preços ao vivo contra o Yahoo (informativo)
+        if: github.event_name != 'push'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node scripts/validar-precos-v1454.mjs
       - name: Conferir fontes de notícias ao vivo (informativo)
         if: github.event_name != 'push'
         continue-on-error: true
@@ -170,6 +179,10 @@ jobs:
       - name: Conferir memória histórica em produção (catálogo v1452, todos com fonte)
         run: |
           node -e "(async()=>{const r=await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/historico');const j=await r.json().catch(()=>({}));const n=(j.eventos||[]).length;console.log('historico HTTP',r.status,'versao',j.versao,'eventos',n,'criterios',(j.criterios||[]).length);const sem=(j.eventos||[]).filter(e=>!(e.fontes||[]).length).map(e=>e.id);console.log('sem fonte',sem.length,sem.join(' '));if(!r.ok||!(j.versao>=1452)||n<94||sem.length||!(j.eventos||[]).every(e=>e.classificacao&&e.classificacao.causa))process.exit(1)})().catch(e=>{console.error(e);process.exit(1)})"
+      - name: Conferir preço único em produção (rota nova e listas de Cotações contra o Yahoo)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        run: node scripts/validar-precos-v1454.mjs --publicado --estrito
       - name: Conferir Telegram do Jornal 2.0 em produção (teste real só em chat privado)
         # Roda mesmo se uma conferência anterior de fonte externa (ex.: CVM/B3) falhar.
         if: ${{ !cancelled() }}
