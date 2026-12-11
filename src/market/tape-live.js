@@ -118,6 +118,8 @@
   function desenha() {
     if(doc.hidden)return;
     root.tapeRedraw?.();
+    // v1454: preço único — valores marcados em qualquer tela seguem a cotação ao vivo, no lugar.
+    root.DiarioPreco?.ciclo?.();
     if(typeof tab==='undefined')return;
     const painel=['home','dia'].includes(tab);
     if(painel)root.DiarioInteligenciaEtapa1?.atualizarPulso?.();
