@@ -416,6 +416,16 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
         linha_fina: it.ia?.porque || (it.ativos?.length ? 'Ativos em foco: ' + it.ativos.slice(0, 5).join(', ') : ''),
         texto: [it.ia?.resumo || it._tit, it.ia?.porque ? 'Por que importa: ' + it.ia.porque : '', it.ia?.acompanhar ? 'Acompanhar: ' + it.ia.acompanhar : '', it.reacao?.texto ? 'Reação medida: ' + it.reacao.texto : ''].filter(Boolean).join('\n\n'),
         por_que_importa: it.ia?.porque || '',
+        // v1451: dados de procedência para a validação editorial (aditivos; o layout não usa).
+        fonte: (it.fontes || []).map(f => f.nome).filter(Boolean).slice(0, 3).join(', '),
+        fonte_url: ((it.fontes || []).find(f => /^https:\/\//.test(f.url || '')) || {}).url || '',
+        fontes: (it.fontes || []).filter(f => f && f.nome).slice(0, 6).map(f => ({ nome: f.nome, url: /^https:\/\//.test(f.url || '') ? f.url : '', publicado_em: f.publicadoEm || '', titulo: f.titulo || '' })),
+        publicado_em: it.primeira || it.ultima || '',
+        titulo_original: it.ia?.titulo_pt && it.titulo && it.ia.titulo_pt !== it.titulo ? it.titulo : (((it.fontes || []).find(f => f.titulo && f.titulo !== it.titulo) || {}).titulo || ''),
+        ativos: (it.ativos || []).slice(0, 8),
+        tema: it.tema || '',
+        n_fontes: it.nFontes || (it.fontes || []).length || 0,
+        reacao_medida: it.reacao?.texto || '',
       };
     };
     const dados = dadosHoje();

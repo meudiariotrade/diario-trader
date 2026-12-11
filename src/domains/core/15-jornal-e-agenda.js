@@ -961,6 +961,7 @@ function jrPinta() {
       if (e.dataset.jrHash !== sig) {
         e.dataset.jrHash = sig;
         e.innerHTML = html;
+        window.DiarioJornalHost?.repinta?.();
       }
     } else {
       const t = scrollY;
@@ -983,10 +984,19 @@ function jrMateria(e, t, a) {
   const o = a || JRN.ab[t];
   return `<article class="jrart${a ? " jrman" : ""}" id="jra-${t}"><div class="jrchap" style="color:${jrCor(e.editoria)}">${esc(e.editoria)}${e.chapeu ? " · " + esc(e.chapeu) : ""}</div>
 <h2 class="jrtit">${esc(e.titulo)}</h2>${e.linha_fina ? `<div class="jrfina">${esc(e.linha_fina)}</div>` : ""}${a ? jrNums(e.numeros) : ""}
-${o ? `<div class="jrtxt">${jrPar(e.texto)}</div>${a ? "" : jrNums(e.numeros)}${e.por_que_importa ? `<div class="jrpq"><b>Por que importa</b> ${esc(e.por_que_importa)}</div>` : ""}<div class="jrbar"><span class="sm mut">${jrMin(e.texto)} min de leitura</span><span><button class="btn s" data-jrouve="${t}">🔊 Ouvir</button> <button class="btn s" data-jrsh="${t}">Compartilhar</button>${a ? "" : ` <button class="btn s" data-jrab="${t}">Fechar</button>`}</span></div>` : `<button class="jrler" data-jrab="${t}">Ler a matéria · ${jrMin(e.texto)} min</button>`}</article>`;
+${o ? `<div class="jrtxt">${jrPar(e.texto)}</div>${a ? "" : jrNums(e.numeros)}${e.por_que_importa ? `<div class="jrpq"><b>Por que importa</b> ${esc(e.por_que_importa)}</div>` : ""}${window.DiarioJornalEditorial?.blocoMateria ? window.DiarioJornalEditorial.blocoMateria(e) : ""}<div class="jrbar"><span class="sm mut">${jrMin(e.texto)} min de leitura</span><span><button class="btn s" data-jrouve="${t}">🔊 Ouvir</button> <button class="btn s" data-jrsh="${t}">Compartilhar</button>${a ? "" : ` <button class="btn s" data-jrab="${t}">Fechar</button>`}</span></div>` : `<button class="jrler" data-jrab="${t}">Ler a matéria · ${jrMin(e.texto)} min</button>`}</article>`;
 }
+// v1451: o Jornal mostra a cópia validada (manchete x texto, campos vazios, duplicadas, prioridade).
+function jrEditorial(e) {
+  try { return e && window.DiarioJornalEditorial?.aplicar ? window.DiarioJornalEditorial.aplicar(e) : e; } catch { return e; }
+}
+window.DiarioJornalHost = Object.freeze({
+  edicao: () => (typeof jrVer === "function" ? jrVer() : JRN.v),
+  pdfBytes: (e) => jvPdfBytes(e),
+  repinta: () => { const b = document.querySelector(".jrcard .jre-host"); if (b && JRN.v) b.innerHTML = window.DiarioJornalEditorial?.painel?.(JRN.v) || ""; },
+});
 function jrCorpo() {
-  const e = JRN.v;
+  const e = (JRN.v = jrEditorial(JRN.v));
   if (!e)
     return JRN.busy
       ? '<div class="jrvaz">Fechando a edição: a redação está pesquisando os fatos do dia… (até 1 minuto)</div>'
@@ -1009,7 +1019,7 @@ function jrCorpo() {
     o = (e.cotacoes || [])
       .map(
         (s) =>
-          `<span class="jrind"><small>${esc(s.n || s.k)}</small><b>${s.px != null ? Number(s.px).toLocaleString("pt-BR", { maximumFractionDigits: s.px > 1e3 ? 0 : 2 }) : "–"}</b>${s.d1 != null ? `<i class="${s.d1 >= 0 ? "g" : "r"}">${s.d1 >= 0 ? "▲" : "▼"} ${Math.abs(s.d1).toFixed(2).replace(".", ",")}%</i>` : ""}</span>`,
+          `<span class="jrind"><small>${esc(s.n || s.k)}</small><b>${s.px != null ? Number(s.px).toLocaleString("pt-BR", { maximumFractionDigits: s.px > 1e3 ? 0 : 2 }) : "–"}</b>${s.d1 != null ? `<i class="${s.d1 >= 0 ? "g" : "r"}">${s.d1 >= 0 ? "▲" : "▼"} ${Math.abs(s.d1).toFixed(2).replace(".", ",")}%</i>` : s.variacao_indisponivel ? `<i class="mut">var. indisponível</i>` : ""}</span>`,
       )
       .join("");
   return `<header class="jrcab"><div class="jrnome">Jornal do Pregão</div><div class="jrdata"><span class="cap1">${esc(t)}</span> · ${esc(e.nome || "")}${a ? " · fechada às " + a : ""}</div></header>
@@ -1132,7 +1142,7 @@ function vJornal() {
     }, 0);
   }
   const titulo = JR_MODO === "bomdia" ? "Bom Dia Mercado" : JR_MODO === "fechamento" ? "Fechamento do Pregão" : "Jornal do Pregão";
-  return `<div class="card jrcard${isEd ? "" : " jr-card-estudio"}"><div class="top jr-head-bar"><div><span class="jr-kicker">MERCADO · REDAÇÃO E PUBLICAÇÃO</span><b class="jr-title-main">${titulo}</b></div><button type="button" class="btn s" data-jrrf="1">${JRN.busy && isEd ? "…" : "Atualizar"}</button></div><div class="jr-subtabs" role="tablist" aria-label="Seções do Jornal do Pregão"><button type="button" role="tab" aria-selected="${isEd ? "true" : "false"}" class="${isEd ? "on" : ""}" data-jr-modo="edicao">Jornal</button><button type="button" role="tab" aria-selected="${JR_MODO === "bomdia" ? "true" : "false"}" class="${JR_MODO === "bomdia" ? "on" : ""}" data-jr-modo="bomdia">Bom Dia</button><button type="button" role="tab" aria-selected="${JR_MODO === "fechamento" ? "true" : "false"}" class="${JR_MODO === "fechamento" ? "on" : ""}" data-jr-modo="fechamento">Fechamento</button></div><div id="jrbox"${isEd ? "" : " hidden"}>${isEd ? jrCorpo() : ""}</div><div id="jr-estudio-host" data-jr-modo="${isEd ? "" : JR_MODO}"${isEd ? " hidden" : ""}>${isEd ? "" : jrRenderEstudio(JR_MODO)}</div></div>`;
+  return `<div class="card jrcard${isEd ? "" : " jr-card-estudio"}"><div class="top jr-head-bar"><div><span class="jr-kicker">MERCADO · REDAÇÃO E PUBLICAÇÃO</span><b class="jr-title-main">${titulo}</b></div><button type="button" class="btn s" data-jrrf="1">${JRN.busy && isEd ? "…" : "Atualizar"}</button></div><div class="jr-subtabs" role="tablist" aria-label="Seções do Jornal do Pregão"><button type="button" role="tab" aria-selected="${isEd ? "true" : "false"}" class="${isEd ? "on" : ""}" data-jr-modo="edicao">Jornal</button><button type="button" role="tab" aria-selected="${JR_MODO === "bomdia" ? "true" : "false"}" class="${JR_MODO === "bomdia" ? "on" : ""}" data-jr-modo="bomdia">Bom Dia</button><button type="button" role="tab" aria-selected="${JR_MODO === "fechamento" ? "true" : "false"}" class="${JR_MODO === "fechamento" ? "on" : ""}" data-jr-modo="fechamento">Fechamento</button></div>${isEd ? `<div class="jre-host">${JRN.v && window.DiarioJornalEditorial?.painel ? window.DiarioJornalEditorial.painel(JRN.v) : ""}</div>` : ""}<div id="jrbox"${isEd ? "" : " hidden"}>${isEd ? jrCorpo() : ""}</div><div id="jr-estudio-host" data-jr-modo="${isEd ? "" : JR_MODO}"${isEd ? " hidden" : ""}>${isEd ? "" : jrRenderEstudio(JR_MODO)}</div></div>`;
 }
 var jrAgoraK;
 {
