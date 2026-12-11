@@ -4669,6 +4669,7 @@ function renderCentralTeses(manualHtml){
   ['rf','Renda Fixa'],
   ['tec','Swing ('+tecs.length+')'],
   ['opcoes','Opções ('+ops.length+')'],
+  ['lab','Laboratório'],
   ['rel','Relatórios']
  ];
  const navSec=[
@@ -4933,6 +4934,9 @@ function renderCentralTeses(manualHtml){
    '<div class="scr-table-wrap"><table class="tech-table"><thead><tr><th>Estratégia</th><th>Amostra Fwd</th><th>Acerto</th><th>Exp. (R)</th><th>PF</th><th>DD Máx</th><th>Consistência</th></tr></thead><tbody>'+
    rk.map(r=>'<tr><th>'+E(r.nome)+'</th><td class="tech-num">'+r.prospectivo.total+' ('+r.prospectivo.encerradas+' enc.)</td><td class="tech-num">'+(r.prospectivo.winRate!=null?fmt(r.prospectivo.winRate,1)+'%':'N/D')+'</td><td class="tech-num">'+(r.prospectivo.expectancyR!=null?fmt(r.prospectivo.expectancyR,3)+'R':'N/D')+'</td><td class="tech-num">'+(r.prospectivo.profitFactor!=null?fmt(r.prospectivo.profitFactor,2):'N/D')+'</td><td class="tech-num">'+fmt(r.prospectivo.maxDrawdownR,2)+'R</td><td>'+E(r.consistencia)+'</td></tr>').join('')+'</tbody></table></div>'+
    (evs.length?'<section class="rtq-events"><h4>Acompanhamento Inteligente da Áurea ('+evs.length+' eventos)</h4>'+evs.slice(0,6).map(ev=>'<div class="rtq-ev"><b>'+E(ev.titulo)+'</b><span>'+E(ev.detalhe)+'</span></div>').join('')+'</section>':'');
+ }else if(sub==='lab'){
+  /* v1445: Laboratório de estratégias (src/analysis/laboratorio-estrategias.js) — compara os backtests que o app já tem com a mesma régua. */
+  body=root.DiarioLaboratorio?.html?.()||'<p class="rtq-empty">O Laboratório de estratégias não carregou. Recarregue o app.</p>';
  }else if(sub==='rel'){
   const modoRel=relP==='mensal'?'mensal':'semanal';
   const pubCfg=getPubConfig(),dimLbl=pubCfg.formato==='stories'?'1080×1920':'1080×1350';

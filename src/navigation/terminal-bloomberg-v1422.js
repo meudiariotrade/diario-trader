@@ -114,6 +114,7 @@
       todo: parte(0, n), dentro: parte(0, corte), foraAmostra: parte(corte, n),
       negocios: negocios.length, acerto: negocios.length ? ganhos / negocios.length : null,
       posicionadoAgora: pos[n - 1] === 1,
+      lista: negocios,
     };
   }
 
@@ -314,5 +315,5 @@
   let tentativas = 0;
   (function espera() { if (registra() || ++tentativas > 120) return; setTimeout(espera, 250); })();
 
-  root.DiarioTerminalBloomberg = Object.freeze({ VERSION: 'v1422', media, leRegra, metricas, backtest, junta, registra, MUNDO: MUNDO_Q, para: paraRelogio });
+  root.DiarioTerminalBloomberg = Object.freeze({ VERSION: 'v1422', media, leRegra, metricas, backtest, junta, historico, registra, MUNDO: MUNDO_Q, para: paraRelogio });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
