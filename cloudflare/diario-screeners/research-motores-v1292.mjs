@@ -386,7 +386,9 @@ function payloadTecnico(x, ctx) {
     ? 'OBV não confirma a ' + (venda ? 'venda' : 'compra') + (obv.texto ? ': ' + obv.texto.replace(/\.$/, '') : '') + '; rompimento sem fluxo acumulado a favor.'
     : null;
   if (!ob) lacunas.push('OBV');
-  const alertaVol = volRel !== null && volRel < 1.0 ? 'Volume relativo de ' + fmtBr(volRel, 2) + '× a média de 20 pregões (abaixo de 1,0): rompimento sem confirmação de fluxo.' : null;
+  // v1478: com o pregão em andamento o app manda o volume do dia projetado (volParcial); antes vinha o parcial cru (0,15× ao meio-dia)
+  const volParcial = tec.volParcial === true;
+  const alertaVol = volRel !== null && volRel < 1.0 ? (volParcial ? 'Volume do dia projetado em ' : 'Volume relativo de ') + fmtBr(volRel, 2) + '× a média de 20 pregões (abaixo de 1,0): rompimento sem confirmação de fluxo.' : null;
   const mm200Dist = num(x.mm200_dist_pct ?? x.mm200);  // no app, `mm200` do pullback é distância em %
   const mm200Ok = mm200Dist !== null && Math.abs(mm200Dist) < 300 ? mm200Dist : (num(tec.mm200) && entrada ? pct(entrada, tec.mm200) : null);
   const mercado = String(x.market || 'BR').toUpperCase();

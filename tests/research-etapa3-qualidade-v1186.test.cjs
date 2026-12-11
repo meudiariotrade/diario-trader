@@ -1,4 +1,5 @@
 const test = require('node:test');
+const { vivo } = require('./helpers/preco-vivo.cjs');
 const assert = require('node:assert/strict');
 
 const memStore = new Map();
@@ -51,10 +52,10 @@ test('v1186: proximoBalancoDias bloqueia novas entradas de Swing Trade e Opçõe
     const s = teses.detectarPullbackCompra(candles[r.ticker]);
     if (s.ok) r.preco = s.gatilho;
   }
-  const sw = teses.syncSwingOportunidades(rows, { market: 'BR', nowMs, calendarioBalancos: cal, candles });
+  const sw = teses.syncSwingOportunidades(rows, { precoVivo: vivo(rows), market: 'BR', nowMs, calendarioBalancos: cal, candles });
   assert.equal(sw.criadas, 1, 'Deve abrir apenas WEGE3 e bloquear PETR4 por balanço próximo');
   assert.equal(sw.bloqueadasBalanco, 1);
 
-  const ops = teses.syncRadarOpcoes(rows, { market: 'BR', nowMs, calendarioBalancos: cal });
+  const ops = teses.syncRadarOpcoes(rows, { precoVivo: vivo(rows), market: 'BR', nowMs, calendarioBalancos: cal });
   assert.ok(!ops.some((o) => o.ticker === 'PETR4'), 'PETR4 não pode abrir trava de opções a 3 dias do balanço');
 });

@@ -1,4 +1,5 @@
 const test = require('node:test');
+const { vivo } = require('./helpers/preco-vivo.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
@@ -90,7 +91,7 @@ test('v1122: syncSwingOportunidades captura entradas Swing Trade e alimenta Forw
   localStorage.clear();
   // v1287: entrada só por pullback confirmado (rompimento da máxima do último candle da correção)
   const { rows, candles } = universoNoGatilho();
-  const sw = teses.syncSwingOportunidades(rows, { market: 'BR', candles });
+  const sw = teses.syncSwingOportunidades(rows, { precoVivo: vivo(rows), market: 'BR', candles });
   assert.ok(sw.criadas >= 3, 'Deve capturar entradas Swing Trade validas');
   const fw = teses.calcularMetricasForward();
   assert.equal(fw.total, sw.criadas);
@@ -100,7 +101,7 @@ test('v1122: syncSwingOportunidades captura entradas Swing Trade e alimenta Forw
 test('v1122: syncRadarOpcoes monta travas verticais 100% risco definido e zero venda descoberta', () => {
   localStorage.clear();
   const rows = makeSampleUniverse();
-  const ops = teses.syncRadarOpcoes(rows, { market: 'BR' });
+  const ops = teses.syncRadarOpcoes(rows, { precoVivo: vivo(rows), market: 'BR' });
   assert.ok(ops.length >= 4, 'Deve gerar travas de alta e baixa');
   for (const o of ops) {
     assert.ok(o.estrutura === 'Trava de Alta (Call)' || o.estrutura === 'Trava de Baixa (Put)');
@@ -112,7 +113,7 @@ test('v1122: syncRadarOpcoes monta travas verticais 100% risco definido e zero v
 test('v1122: syncMesaQuant + gerarRelatorioPeriodo (semanal e mensal) consolidam as 3 carteiras com transparencia', () => {
   localStorage.clear();
   const { rows, candles } = universoNoGatilho();
-  const res = teses.syncMesaQuant(rows, { market: 'BR', candles });
+  const res = teses.syncMesaQuant(rows, { precoVivo: vivo(rows), market: 'BR', candles });
   assert.ok(res.mensal.posicoes.length === 12);
   assert.ok(res.swing.criadas >= 3);
   assert.ok(res.opcoes.length >= 4);
@@ -129,7 +130,7 @@ test('v1122: syncMesaQuant + gerarRelatorioPeriodo (semanal e mensal) consolidam
 
 test('v1122: renderCentralTeses exibe novas abas sem emojis e sem inline onclick, e integracao esta presente', () => {
   localStorage.clear();
-  teses.syncMesaQuant(makeSampleUniverse(), { market: 'BR' });
+  teses.syncMesaQuant(makeSampleUniverse(), { precoVivo: vivo(makeSampleUniverse()), market: 'BR' });
 
   for (const sub of ['mensal', 'tec', 'opcoes', 'rel']) {
     localStorage.setItem('diario_rtq_subtab', JSON.stringify(sub));
@@ -183,7 +184,7 @@ test('v1148: syncRadarOpcoes puxa grade real do Profit (OPG.rows) com codigos e 
     },
   ];
 
-  const ops = teses.syncRadarOpcoes(base, { market: 'BR', opgRows });
+  const ops = teses.syncRadarOpcoes(base, { precoVivo: vivo(base), market: 'BR', opgRows });
   const petr = ops.find((o) => o.ticker === 'PETR4');
   assert.ok(petr, 'Deve montar trava real para PETR4');
   assert.equal(petr.codCompra, 'PETRA380');
@@ -196,7 +197,7 @@ test('v1148: syncRadarOpcoes puxa grade real do Profit (OPG.rows) com codigos e 
 test('v1148: renderCentralTeses separa visualmente as 3 carteiras, mostra explicacao, curva SVG e Exportar PDF', () => {
   localStorage.clear();
   const u = universoNoGatilho();
-  teses.syncMesaQuant(u.rows, { market: 'BR', candles: u.candles });
+  teses.syncMesaQuant(u.rows, { precoVivo: vivo(u.rows), market: 'BR', candles: u.candles });
 
   localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('mensal'));
   const htmlMensal = teses.renderCentralTeses('');
@@ -239,7 +240,7 @@ test('v1149: Carteira FIIs, ETFs All Weather e Acoes EUA (sem GOOG+GOOGL) montam
     { ticker: 'UNH', company_name: 'UnitedHealth', sector: 'Healthcare', preco_referencia: 560, pl: 20, pvp: 5.5, roe: 24, roic: 18, fcf_yield: 5.0, dividend_yield: 1.5, div_liq_ebitda: 1.6, margem_liquida: 6.5, score_quant_us: 82 },
   ];
 
-  const res = teses.syncMesaQuant(makeSampleUniverse(), { market: 'BR', fiis: fiiRows, ntnb: 6.8, us: usRows });
+  const res = teses.syncMesaQuant(makeSampleUniverse(), { precoVivo: vivo(makeSampleUniverse()), market: 'BR', fiis: fiiRows, ntnb: 6.8, us: usRows });
   assert.ok(res.fiis.posicoes.length === 5, 'Deve filtrar TRAP11 (P/VP < 0.62 e DY > 17%) e limitar Logistica a max 2');
   assert.ok(!res.fiis.posicoes.some((p) => p.ticker === 'TRAP11'));
   assert.ok(res.etfs.posicoes.reduce((s, p) => s + p.pesoPct, 0) === 100, 'Carteira ETFs deve somar 100%');
@@ -279,7 +280,7 @@ test('v1150: Visao Geral (6 mesas), Simulador de Aporte (qtd + renda FIIs), cruz
   assert.ok(sim.totalInvestido === 9950 && sim.sobra === 50);
   assert.ok(sim.rendaMensalTotal > 80, 'Deve estimar renda mensal total em R$');
 
-  teses.syncMesaQuant(makeSampleUniverse(), { market: 'BR' });
+  teses.syncMesaQuant(makeSampleUniverse(), { precoVivo: vivo(makeSampleUniverse()), market: 'BR' });
 
   localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('geral'));
   const htmlGeral = teses.renderCentralTeses('');
@@ -340,7 +341,7 @@ test('v1151: Bom Dia Mercado (WhatsApp Broadcast) e Estudio de Publicacao (PNG 1
 test('v1152: Fase 2 — Fechamento do Pregao (18h30), Thread X (<=280 chars) e Carrossel (5 PNGs)', () => {
   localStorage.clear();
   const sample = makeSampleUniverse().map((r, i) => ({ ...r, d1: i % 2 === 0 ? 3.5 - i * 0.2 : -2.4 + i * 0.1 }));
-  teses.syncMesaQuant(sample, { market: 'BR' });
+  teses.syncMesaQuant(sample, { precoVivo: vivo(sample), market: 'BR' });
 
   const fc = teses.gerarFechamentoPregao(sample, {
     macro: {
