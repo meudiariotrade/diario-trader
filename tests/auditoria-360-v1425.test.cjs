@@ -118,7 +118,10 @@ test('v1426: pesquisas web do Schwartz e Inteligência Global liberam POST no pr
   const bloco = idx.slice(i, geral);
   assert.match(bloco, /'Access-Control-Allow-Methods':'GET, POST, OPTIONS'/);
   assert.match(bloco, /content-type, authorization/);
-  assert.match(bloco, /if\(!await logado\(env,request\)\)return json\(\{ok:false[^)]*\},401\)/);
+  // v1485: a sessão continua obrigatória (401) e passa também pelo limite por conta (429)
+  assert.match(bloco, /const sess=await sessaoComLimiteV1485\(env,request,'PESQUISA_LIMIT'\);/);
+  assert.match(bloco, /if\(!sess\)return json\(\{ok:false[^)]*\},401\)/);
+  assert.match(bloco, /if\(sess instanceof Response\)return sess;/);
   const cli = ler('src/shared/schwartz-inteligencia-v1421.js');
   assert.equal((cli.match(/headers: cabecalhosPesquisaV1426\(\)/g) || []).length, 2);
 });
