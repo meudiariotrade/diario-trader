@@ -272,9 +272,10 @@ export function montarItensV1448(novosPorFonte, anteriores, agora = Date.now(), 
 export const TRADUCAO_LOTES_V1448 = 4;
 export const TRADUCAO_POR_LOTE_V1448 = 15;
 export const MODELO_TRADUCAO_V1451 = '@cf/meta/m2m100-1.2b';
-export async function traduzirTitulosV1448(fetcher, titulos, ai = null) {
+export async function traduzirTitulosV1448(fetcher, titulos, ai = null, pularGoogle = false, registro = null) {
   const limpos = titulos.map((t) => t.replace(/\s+/g, ' ').trim());
   const erros = [];
+  if (!pularGoogle) {
   // 1) Tradutor público do Google, várias manchetes por linha.
   try {
     const r = await fetcher('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=pt&dt=t&q=' + encodeURIComponent(limpos.join('\n')),
@@ -296,6 +297,8 @@ export async function traduzirTitulosV1448(fetcher, titulos, ai = null) {
     if (linhas.length !== limpos.length || linhas.some((x) => x.length < 3)) throw Error('chrome incompleta');
     return linhas;
   } catch (e) { erros.push(String(e?.message || e)); }
+  if (registro && erros.length) registro.google = erros.join('; ');
+  }
   // 3) Contingência na própria Cloudflare (Workers AI, já ligado ao Worker), uma manchete por vez.
   if (ai && typeof ai.run === 'function') {
     try {
@@ -312,7 +315,7 @@ export async function traduzirTitulosV1448(fetcher, titulos, ai = null) {
   }
   throw Error(erros.join('; '));
 }
-export async function traduzirItensV1448(fetcher, itens, anteriores = [], lista = FONTES_V1448, diag = null, ai = null) {
+export async function traduzirItensV1448(fetcher, itens, anteriores = [], lista = FONTES_V1448, diag = null, ai = null, pularGoogle = false) {
   const porId = new Map(lista.map((f) => [f.id, f]));
   const prev = new Map();
   for (const x of Array.isArray(anteriores) ? anteriores : []) if (x?.tOrig && x.l) prev.set(x.l, x);
@@ -326,13 +329,14 @@ export async function traduzirItensV1448(fetcher, itens, anteriores = [], lista 
   }
   const lotes = [];
   for (let i = 0; i < pendentes.length && lotes.length < TRADUCAO_LOTES_V1448; i += TRADUCAO_POR_LOTE_V1448) lotes.push(pendentes.slice(i, i + TRADUCAO_POR_LOTE_V1448));
-  const res = await Promise.allSettled(lotes.map((l) => traduzirTitulosV1448(fetcher, l.map((x) => x.t), ai)));
+  const registro = {};
+  const res = await Promise.allSettled(lotes.map((l) => traduzirTitulosV1448(fetcher, l.map((x) => x.t), ai, pularGoogle && !!ai, registro)));
   let feitas = 0, erro = null;
   res.forEach((r, i) => {
     if (r.status !== 'fulfilled') { erro = String(r.reason?.message || r.reason).slice(0, 160); return; }
     lotes[i].forEach((x, j) => { const pt = r.value[j]; if (pt && pt !== x.t) { x.tOrig = x.t; x.t = pt; feitas++; } });
   });
-  if (diag) Object.assign(diag, { pendentes: pendentes.length, lotes: lotes.length, feitas, erro });
+  if (diag) Object.assign(diag, { pendentes: pendentes.length, lotes: lotes.length, feitas, erro, ...(registro.google ? { google: registro.google.slice(0, 120) } : {}), ...(pularGoogle && ai ? { googlePulado: 1 } : {}) });
   return feitas;
 }
 
@@ -363,7 +367,13 @@ export async function coletarNoticiasV1448(fetcher = fetch, agora = Date.now(), 
   const itens = montarItensV1448(novos, anterior?.itens, agora, lista);
   let traduzidasV1448 = 0;
   const traducaoV1448 = { em: new Date(agora).toISOString() };
-  try { traduzidasV1448 = await traduzirItensV1448(fetcher, itens, anterior?.itens, lista, traducaoV1448, opcoes?.ai); }
+  // O Google recusa (429) os pedidos da Cloudflare: depois de uma recusa, vai direto ao Workers AI por 1 hora.
+  const tAnt = anterior?.traducaoV1448;
+  const recusou = /HTTP 4\d\d/.test(String(tAnt?.google || tAnt?.erro || ''));
+  const desde = tAnt?.googlePulado ? tAnt.desde || tAnt.em : recusou ? tAnt.em : null;
+  const pularGoogle = !!(desde && Date.parse(desde) > agora - 3600e3);
+  if (pularGoogle) traducaoV1448.desde = desde;
+  try { traduzidasV1448 = await traduzirItensV1448(fetcher, itens, anterior?.itens, lista, traducaoV1448, opcoes?.ai, pularGoogle); }
   catch (e) { traducaoV1448.erro = String(e?.message || e).slice(0, 160); /* segue em inglês */ }
   const vistos = new Set((Array.isArray(anterior?.itens) ? anterior.itens : []).map((x) => x?.l));
   const novosItens = itens.filter((x) => !vistos.has(x.l)).slice(0, 120);

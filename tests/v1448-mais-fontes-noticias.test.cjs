@@ -220,3 +220,27 @@ test('v1451: sem o tradutor do Google, a borda traduz com o Workers AI já ligad
   assert.deepEqual(chamadas[0][1], { text: 'Oil falls as OPEC raises output', source_lang: 'english', target_lang: 'portuguese' });
   assert.equal(diag.erro, null);
 });
+
+test('v1451: depois que o Google recusa a Cloudflare, a coleta vai direto ao Workers AI por 1 hora', async () => {
+  const { coletarNoticiasV1448, FONTES_V1448 } = await mod();
+  const lista = FONTES_V1448.filter((f) => f.id === 'cnbc');
+  const urls = [];
+  const fetcher = async (url) => {
+    urls.push(String(url));
+    if (/google/.test(String(url))) return new Response('', { status: 429 });
+    return new Response(rss([['Oil falls as OPEC raises output again', 'https://www.cnbc.com/n/' + urls.length, agora - 60000]]));
+  };
+  const ai = { run: async (_m, e) => ({ translated_text: 'PT ' + e.text }) };
+  const a = await coletarNoticiasV1448(fetcher, agora, null, null, lista, { ai });
+  assert.equal(a.traducaoV1448.feitas, 1);
+  assert.match(a.traducaoV1448.google, /gtx HTTP 429; chrome HTTP 429/);
+  assert.equal(a.itens[0].t, 'PT Oil falls as OPEC raises output again');
+  urls.length = 0;
+  const b = await coletarNoticiasV1448(fetcher, agora + 600e3, { ...a, itens: [] }, null, lista, { ai });
+  assert.ok(!urls.some((u) => /google/.test(u)), 'não insiste no Google');
+  assert.equal(b.traducaoV1448.googlePulado, 1);
+  assert.equal(b.traducaoV1448.desde, a.traducaoV1448.em);
+  const c = await coletarNoticiasV1448(fetcher, agora + 3700e3, { ...b, itens: [] }, null, lista, { ai });
+  assert.ok(urls.some((u) => /google/.test(u)), 'tenta o Google de novo depois de 1 hora');
+  assert.equal(c.traducaoV1448.feitas, 1);
+});
