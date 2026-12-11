@@ -54,7 +54,7 @@
   }
   function daRota(k) {
     const m = memo[k];
-    return m ? { px: m.px, d1: m.d1, ant: m.ant, at: m.at, src: m.fonte === 'Yahoo' ? 'Yahoo' : 'TV', fonte: m.fonte } : null;
+    return m ? { px: m.px, d1: m.d1, ant: m.ant, at: m.at, src: m.fonte === 'Yahoo' ? 'Yahoo' : m.fonte === 'Finnhub' ? 'Finnhub' : 'TV', fonte: m.fonte } : null; // v1475: Finnhub nas ações dos EUA
   }
 
   /** Cotação atual do ativo, ou null. Registra o ativo para a próxima busca. */
@@ -155,7 +155,8 @@
         const v = variacao(el, q);
         if (v === null) return;
         txt = (v >= 0 ? '+' : '') + fmt(v, +(el.getAttribute('data-pu-dec') || 1)) + '%';
-        el.style.color = v >= 0 ? '#34d399' : '#f87171';
+        if (el.hasAttribute('data-pu-pill')) { el.classList.toggle('ativa', v >= 0); el.classList.toggle('stopada', v < 0); } // v1475: selo do Research troca de cor junto
+        else el.style.color = v >= 0 ? '#34d399' : '#f87171';
       } else if (campo === 'src') {
         txt = q.src ? '· ' + q.src : '';
       } else return;

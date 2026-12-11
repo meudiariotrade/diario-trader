@@ -7,6 +7,9 @@ const E=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const N=x=>x==null||x===''?null:Number.isFinite(Number(x))?Number(x):null;
 const fmt=(n,dg=2)=>n==null||!Number.isFinite(Number(n))?'—':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:dg,maximumFractionDigits:dg});
 const pct=(n,dg=1)=>n==null?'—':fmt(n,dg)+'%';
+// v1475: setores do screener vêm em inglês (classificação do TradingView); a tela mostra em português.
+const SETOR_PT={'Finance':'Financeiro','Energy Minerals':'Petróleo e gás','Non-Energy Minerals':'Mineração e siderurgia','Utilities':'Energia e saneamento','Retail Trade':'Varejo','Consumer Non-Durables':'Consumo básico','Consumer Durables':'Bens duráveis','Consumer Services':'Serviços ao consumidor','Process Industries':'Indústria de base','Producer Manufacturing':'Bens de capital','Transportation':'Transporte e logística','Technology Services':'Tecnologia','Electronic Technology':'Tecnologia (hardware)','Health Services':'Saúde','Health Technology':'Saúde (farma)','Communications':'Telecom','Industrial Services':'Serviços industriais','Commercial Services':'Serviços','Distribution Services':'Distribuição','Miscellaneous':'Outros','Government':'Governo'};
+const setorPT=s=>SETOR_PT[s]||s;
 const sinal=(n,dg=1)=>n==null?'—':(n>0?'+':'')+fmt(n,dg)+'%';
 const sinalN=(n,dg=1)=>n==null?'—':(n>0?'+':n<0?'−':'')+fmt(Math.abs(n),dg);
 const brl=n=>n==null?'—':'R$ '+fmt(n,2);
@@ -255,9 +258,12 @@ function aplicaProfit(){
  if(st.X){const ra=rotacaoArquivo(st.rows,st.X);if(ra)st.rot=ra}
  return vivos;
 }
-function rotacaoArquivo(D,X){const R=X?.retornos;if(!R||!Object.keys(R).length)return null;const s={};let data='';
+// v1475: o 1D da rotação é do dia. Vale a variação do Profit (ao vivo ou fechamento de hoje), senão a do mercado de hoje; durante o
+// pregão a variação do arquivo (fechamento anterior) não entra, para a tabela não misturar ontem com hoje.
+function diaSP(t){const x=Date.parse(t||'');return Number.isFinite(x)?new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(x):''}
+function rotacaoArquivo(D,X){const R=X?.retornos;if(!R||!Object.keys(R).length)return null;const s={};let data='';const aberto=pregaoB3(Date.now());
  for(const[setor,l]of Object.entries(D.porSetor)){const v=l.filter(r=>r.cap&&R[r.ticker]);if(!v.length)continue;const o={n:l.length};
-  const val=(r,k)=>k==='1D'&&r.profit&&r.d1!=null?r.d1:R[r.ticker]?.[k];for(const[k]of PER){const q=v.filter(r=>val(r,k)!=null),tw=q.reduce((a,r)=>a+r.cap,0);o[k]=tw?q.reduce((a,r)=>a+r.cap*val(r,k),0)/tw:null}
+  const val=(r,k)=>{if(k!=='1D')return R[r.ticker]?.[k];if(r.d1!=null&&(r.profit||((r.profitFechado||r.precoFonte==='Mercado / TV')&&diaSP(r.precoEm)>(R[r.ticker]?.data||''))))return r.d1;return aberto?null:R[r.ticker]?.[k]};for(const[k]of PER){const q=v.filter(r=>val(r,k)!=null),tw=q.reduce((a,r)=>a+r.cap,0);o[k]=tw?q.reduce((a,r)=>a+r.cap*val(r,k),0)/tw:null}
   v.forEach(r=>{if(R[r.ticker].data>data)data=R[r.ticker].data});s[setor]=o}
  return {at:Date.parse(X.gerado_em)||Date.now(),s,arquivo:1,data}}
 const URL_SCREENER_US='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=US&snapshot=1&universe=1';
@@ -393,7 +399,7 @@ function valor(r,k){if(['graham','bazin','gordon','justo','proprio'].includes(k)
 function justoCel(v,p){if(v==null)return '<td class="ap-n">—</td>';const u=p?(v/p-1)*100:null;return '<td class="ap-n"><span class="ap-est">~'+fmt(v)+'</span><small class="'+cor(u)+'">'+sinal(u,0)+'</small></td>'}
 function notaCel(n){if(n==null)return '<td>—</td>';const p=Math.round(n/4*100);return '<td><span class="ap-nota" style="--p:'+p+'">'+fmt(n,2)+'</span></td>'}
 function cel(r,k){
- switch(k){case 'nota':return notaCel(r.nota).replace('<td>','<td class="ap-c">');case 'setor':return '<td class="ap-up">'+E(r.setor)+'</td>';case 'porte':return '<td>'+E(r.porte||'—')+'</td>';
+ switch(k){case 'nota':return notaCel(r.nota).replace('<td>','<td class="ap-c">');case 'setor':return '<td class="ap-up">'+E(setorPT(r.setor))+'</td>';case 'porte':return '<td>'+E(r.porte||'—')+'</td>';
   case 'crowded':return '<td class="ap-n"><span class="ap-pill'+(r.crowded>150?' hot':'')+'">'+(r.crowded==null?'—':fmt(r.crowded,0)+'%')+'</span></td>';
   case 'preco':return '<td class="ap-n">'+brl(r.preco)+(r.profit&&r.d1!=null?'<small class="'+cor(r.d1)+'"> '+sinal(r.d1,2)+'</small>':r.profitFechado?' <small class="ap-mut">Profit · FECHADO</small>':'')+'</td>';case 'graham':case 'bazin':case 'gordon':case 'justo':case 'proprio':return justoCel(r[k],r.preco);
   case 'pl':case 'pvp':case 'ev_ebitda':case 'div_liq_ebitda':return '<td class="ap-n">'+(r[k]==null?'—':fmt(r[k],1)+'x')+'</td>';
@@ -405,7 +411,7 @@ function cardMob(r){
  const u=r.justo&&r.preco?(r.justo/r.preco-1)*100:null,p=r.nota!=null?Math.round(r.nota/4*100):0;
  return '<article class="ap-mcard" data-ap-ativo="'+r.ticker+'">'+
   '<div class="ap-mc-top"><span class="ap-nota" style="--p:'+p+'">'+(r.nota==null?'—':fmt(r.nota,1))+'</span>'+
-  '<div class="ap-mc-id"><b>'+logo(r.ticker)+r.ticker+'</b><small>'+E(r.empresa||r.setor)+'</small></div>'+
+  '<div class="ap-mc-id"><b>'+logo(r.ticker)+r.ticker+'</b><small>'+E(r.empresa||setorPT(r.setor))+'</small></div>'+
   '<div class="ap-mc-px"><b>'+brl(r.preco)+'</b>'+(r.profit&&r.d1!=null?'<small class="'+cor(r.d1)+'">'+sinal(r.d1,2)+'</small>':r.profitFechado?'<small class="ap-mut">Profit · FECHADO</small>':u!=null?'<small class="'+cor(u)+'">Justo '+sinal(u,0)+'</small>':'')+'</div></div>'+
   '<div class="ap-mc-met"><span>P/L <b>'+(r.pl==null?'—':fmt(r.pl,1)+'x')+'</b></span><span>DY <b>'+pct(r.dy)+'</b></span><span>ROE <b>'+pct(r.roe)+'</b></span><span>DL/EB <b>'+(r.div_liq_ebitda==null?'—':fmt(r.div_liq_ebitda,1)+'x')+'</b></span></div></article>';
 }
@@ -560,7 +566,7 @@ function viewRank(){
  const sw='<div class="ap-bar" style="margin-bottom:10px">'+rankSwitcher()+'</div>';
  return sw+'<div class="ap-rank"><aside class="ap-filtros"><details'+(desk?' open':'')+'><summary><span class="ap-fsum-l">Filtros'+(nFilt?' <span class="ap-fbadge">'+nFilt+'</span>':'')+'</span>'+(nFilt?'<button type="button" class="ap-link" data-ap-limpar>Limpar</button>':'')+'</summary>'+
   '<div class="ap-presets-desk"><p class="ap-lbl">Screeners por gestor</p>'+Object.entries(PRESETS).map(([k,p])=>'<button type="button" class="ap-preset'+(f.preset===k?' on':'')+'" data-ap-preset="'+k+'"><b>'+p.n+'</b><small>'+p.d+'</small></button>').join('')+'</div>'+
-  '<label class="ap-lbl">Setor<select data-ap-f="setor"><option value="">Todos</option>'+setores.map(s=>'<option'+(f.setor===s?' selected':'')+'>'+E(s)+'</option>').join('')+'</select></label>'+
+  '<label class="ap-lbl">Setor<select data-ap-f="setor"><option value="">Todos</option>'+setores.map(s=>'<option value="'+E(s)+'"'+(f.setor===s?' selected':'')+'>'+E(setorPT(s))+'</option>').join('')+'</select></label>'+
   '<label class="ap-lbl">Porte<select data-ap-f="porte"><option value="">Todos</option>'+['Large','Mid','Small','Micro'].map(s=>'<option'+(f.porte===s?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'+
   '<label class="ap-lbl">Nota Raio-X mínima <b>'+fmt(f.nota,1)+'</b><input type="range" min="0" max="4" step=".25" value="'+f.nota+'" data-ap-f="nota"></label>'+
   '<label class="ap-lbl">Liquidez diária mínima<select data-ap-f="liq">'+[[0,'Qualquer'],[1e5,'R$ 100 mil'],[1e6,'R$ 1 mi'],[5e6,'R$ 5 mi'],[2e7,'R$ 20 mi']].map(([v,t])=>'<option value="'+v+'"'+(Number(f.liq)===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
@@ -598,7 +604,7 @@ function listasRadar(){
 function cardsLista(t,desc,l,met,tone,k){
  if(!l.length)return '<section class="ap-lista ap-lista-empty'+(tone?' '+tone:'')+'"><h3>'+t+q(k)+' <span>(0)</span></h3><p class="ap-mut">Nenhum ativo detectado no filtro atual.</p></section>';
  return '<section class="ap-lista'+(tone?' '+tone:'')+'"><header><h3>'+t+q(k)+' <span>('+l.length+')</span></h3><p>'+desc+'</p></header><div class="ap-chips">'+
-  l.slice(0,80).map(r=>'<button type="button" data-ap-ativo="'+r.ticker+'"><b>'+logo(r.ticker)+r.ticker+'</b><small>'+E(r.setor)+'</small><em>'+met(r)+'</em></button>').join('')+'</div></section>';
+  l.slice(0,80).map(r=>'<button type="button" data-ap-ativo="'+r.ticker+'"><b>'+logo(r.ticker)+r.ticker+'</b><small>'+E(setorPT(r.setor))+'</small><em>'+met(r)+'</em></button>').join('')+'</div></section>';
 }
 const PER=[['1D',1],['7D',5],['1M',21],['6M',126],['12M',252],['YTD',0]];
 function retornos(cl){if(!cl?.length)return null;const u=cl[cl.length-1].c,ano=String(new Date().getFullYear()),o={};
@@ -635,12 +641,12 @@ function viewRadar(){
  return '<div class="ap-radar"><section class="ap-card ap-rot"><header><div><h3>Rotação setorial'+q('rot')+'</h3><p>Retorno por setor ponderado por valor de mercado'+(st.rot?.arquivo?' (fechamento de '+E(st.rot.data)+')':' (até 6 maiores líquidas de cada setor)')+'. Clique num setor para filtrar o Radar.</p></div>'+
   (st.rot?.arquivo?'':'<button type="button" class="btn s" data-ap-rot'+(st.rotLoading?' disabled':'')+'>'+(st.rotLoading?'Calculando…':rot?'Atualizar':'Calcular rotação')+'</button>')+'</header>'+
   (rot?'<div class="ap-rotgrid"><div class="ap-scroll"><table class="ap-t ap-heat"><thead><tr><th>Setor</th><th class="ap-n">Ações</th>'+PER.map(p=>'<th class="ap-n">'+p[0]+'</th>').join('')+'</tr></thead><tbody>'+
-   lin.map(([s,o])=>'<tr data-ap-setor="'+E(s)+'" class="'+(st.radarSetor===s?'on':'')+'"><td>'+E(s)+'</td><td class="ap-n">'+o.n+'</td>'+PER.map(p=>'<td class="ap-n" style="'+heat(o[p[0]],mx[p[0]])+'">'+sinal(o[p[0]])+'</td>').join('')+'</tr>').join('')+
-   '</tbody></table></div><aside class="ap-dest"><p class="ap-lbl">Mais fortes · mês</p>'+forte.map(([s,o])=>'<div><span>'+E(s)+'</span><b class="'+cor(o['1M'])+'">'+sinal(o['1M'])+'</b></div>').join('')+
-   '<p class="ap-lbl">Mais fracos · mês</p>'+fraco.map(([s,o])=>'<div><span>'+E(s)+'</span><b class="'+cor(o['1M'])+'">'+sinal(o['1M'])+'</b></div>').join('')+
+   lin.map(([s,o])=>'<tr data-ap-setor="'+E(s)+'" class="'+(st.radarSetor===s?'on':'')+'"><td>'+E(setorPT(s))+'</td><td class="ap-n">'+o.n+'</td>'+PER.map(p=>'<td class="ap-n" style="'+heat(o[p[0]],mx[p[0]])+'">'+sinal(o[p[0]])+'</td>').join('')+'</tr>').join('')+
+   '</tbody></table></div><aside class="ap-dest"><p class="ap-lbl">Mais fortes · mês</p>'+forte.map(([s,o])=>'<div><span>'+E(setorPT(s))+'</span><b class="'+cor(o['1M'])+'">'+sinal(o['1M'])+'</b></div>').join('')+
+   '<p class="ap-lbl">Mais fracos · mês</p>'+fraco.map(([s,o])=>'<div><span>'+E(setorPT(s))+'</span><b class="'+cor(o['1M'])+'">'+sinal(o['1M'])+'</b></div>').join('')+
    '<p class="ap-mut">Atualizado em '+new Date(st.rot.at).toLocaleString('pt-BR')+(st.nProfit?' · 1D ao vivo ('+st.nProfit+' ativos)':'')+'</p>'+'</aside></div>':'<p class="ap-mut">'+(st.rotLoading?'Buscando séries diárias…':'Toque em "Calcular rotação" (usa o cache de cotações do Técnico).')+'</p>')+'</section>'+
   '<div class="ap-bar"><b>Radar &amp; Distorções</b>'+['','Large','Mid','Small','Micro'].map(p=>'<button type="button" class="ap-chip'+(st.radarPorte===p?' on':'')+'" data-ap-rporte="'+p+'">'+(p||'Todas')+'</button>').join('')+
-  (st.radarSetor?'<button type="button" class="ap-chip on" data-ap-setor="">'+E(st.radarSetor)+' ✕</button>':'')+'</div>'+
+  (st.radarSetor?'<button type="button" class="ap-chip on" data-ap-setor="">'+E(setorPT(st.radarSetor))+' ✕</button>':'')+'</div>'+
   cardsLista('Oportunidades claras','Em Distorções de valuation e em pelo menos mais um radar (Reprecificação, PEG ou Ignoradas), sem risco elevado. Convergência reduz falsos positivos.',R.op,r=>'Nota '+fmt(r.nota,1),'dest','op')+
   cardsLista('Reprecificação (momentum)','Crescimento do lucro > 10% (último exercício CVM), ROIC > 10% e P/L < 20: momentum operacional forte com valuation ainda contido.',R.rep,r=>'Cresc. lucro '+sinal(r.g1,1),'','rep')+
   cardsLista('Distorções de valuation','P/L abaixo de 50% da mediana do setor. Desconto excessivo ou deterioração: analise caso a caso.',R.dist,r=>'P/L '+fmt(r.pl,1),'','dist')+
@@ -747,15 +753,15 @@ function raiox(r){const pares=st.rows.porSetor[r.setor]||[],M=[['P/L','pl',0,'x'
  const comps=[r,...outros];
  const medC=k=>median(outros.map(p=>k==='pl'&&!(p.pl>0)?null:p[k]));
  const prem=(k,lowerBetter)=>{const m=medC(k),v=r[k];if(m==null||v==null||m===0||(k==='pl'&&v<=0))return '—';const d=(v/m-1)*100;const bom=lowerBetter?d<0:d>0;return '<span class="'+(bom?'ap-g':'ap-r')+'">'+sinal(d,0)+'</span>'};
- const compsHtml=outros.length?'<section class="ap-card"><h3>Tabela de Pares (Comps) · '+E(r.setor)+'</h3><p class="ap-mut" style="margin:-4px 0 10px">Top concorrentes por valor de mercado. Clique em qualquer par para abrir a ficha.</p><div class="ap-scroll"><table class="ap-t ap-comps"><thead><tr><th>Ativo</th><th class="ap-n">Preço</th><th class="ap-n">P/L</th><th class="ap-n">P/VP</th><th class="ap-n">EV/EB</th><th class="ap-n">ROE</th><th class="ap-n">DY</th><th class="ap-n">DL/EB</th></tr></thead><tbody>'+
+ const compsHtml=outros.length?'<section class="ap-card"><h3>Tabela de Pares (Comps) · '+E(setorPT(r.setor))+'</h3><p class="ap-mut" style="margin:-4px 0 10px">Top concorrentes por valor de mercado. Clique em qualquer par para abrir a ficha.</p><div class="ap-scroll"><table class="ap-t ap-comps"><thead><tr><th>Ativo</th><th class="ap-n">Preço</th><th class="ap-n">P/L</th><th class="ap-n">P/VP</th><th class="ap-n">EV/EB</th><th class="ap-n">ROE</th><th class="ap-n">DY</th><th class="ap-n">DL/EB</th></tr></thead><tbody>'+
   comps.map((p,i)=>'<tr class="'+(i===0?'ap-comp-self':'')+'" data-ap-ativo="'+E(p.ticker)+'"><td><b>'+E(p.ticker)+'</b>'+(i===0?' <small class="ap-am">★</small>':'')+'</td><td class="ap-n">'+brl(p.preco)+'</td><td class="ap-n">'+(p.pl>0?fmt(p.pl,1)+'x':'—')+'</td><td class="ap-n">'+(p.pvp!=null?fmt(p.pvp,2)+'x':'—')+'</td><td class="ap-n">'+(p.ev_ebitda!=null?fmt(p.ev_ebitda,1)+'x':'—')+'</td><td class="ap-n">'+(p.roe!=null?pct(p.roe):'—')+'</td><td class="ap-n">'+(p.dy!=null?pct(p.dy):'—')+'</td><td class="ap-n">'+(p.div_liq_ebitda!=null?fmt(p.div_liq_ebitda,1)+'x':'—')+'</td></tr>').join('')+
   '<tr class="ap-comp-med"><td><b>Mediana pares</b></td><td class="ap-n">—</td><td class="ap-n">'+(medC('pl')!=null?fmt(medC('pl'),1)+'x':'—')+'</td><td class="ap-n">'+(medC('pvp')!=null?fmt(medC('pvp'),2)+'x':'—')+'</td><td class="ap-n">'+(medC('ev_ebitda')!=null?fmt(medC('ev_ebitda'),1)+'x':'—')+'</td><td class="ap-n">'+(medC('roe')!=null?pct(medC('roe')):'—')+'</td><td class="ap-n">'+(medC('dy')!=null?pct(medC('dy')):'—')+'</td><td class="ap-n">'+(medC('div_liq_ebitda')!=null?fmt(medC('div_liq_ebitda'),1)+'x':'—')+'</td></tr>'+
   '<tr class="ap-comp-diff"><td><b>'+E(r.ticker)+' vs. pares</b></td><td class="ap-n">—</td><td class="ap-n">'+prem('pl',true)+'</td><td class="ap-n">'+prem('pvp',true)+'</td><td class="ap-n">'+prem('ev_ebitda',true)+'</td><td class="ap-n">'+prem('roe',false)+'</td><td class="ap-n">'+prem('dy',false)+'</td><td class="ap-n">'+prem('div_liq_ebitda',true)+'</td></tr>'+
   '</tbody></table></div></section>':'';
  return qualHtml+consBtcHtml+insHtml+compsHtml+'<div class="ap-2"><section class="ap-card"><h3>Nota Raio-X'+q('eixos')+' <b class="ap-big">'+(r.nota==null?'—':fmt(r.nota,2))+'</b><small>/ 4</small></h3>'+radarSvg(r,pares)+
-  ((pares||[]).length>=3?'<p class="ap-mut"><span style="display:inline-block;width:14px;border-top:1.5px dashed #64748B;vertical-align:middle;margin-right:6px"></span>Mediana do setor '+E(r.setor)+'</p>':'')+
+  ((pares||[]).length>=3?'<p class="ap-mut"><span style="display:inline-block;width:14px;border-top:1.5px dashed #64748B;vertical-align:middle;margin-right:6px"></span>Mediana do setor '+E(setorPT(r.setor))+'</p>':'')+
   '<p class="ap-mut">Cada eixo = percentil do ativo no mercado (0–4). Cálculo próprio do app com o snapshot do Screener; não é recomendação.</p></section>'+
-  '<section class="ap-card"><h3>Comparar com pares · '+E(r.setor)+' <small>('+pares.length+')</small></h3><div class="ap-scroll"><table class="ap-t"><thead><tr><th>Métrica</th><th>'+r.ticker+'</th><th>Mediana setor</th><th>Posição'+q('pos')+'</th></tr></thead><tbody>'+
+  '<section class="ap-card"><h3>Comparar com pares · '+E(setorPT(r.setor))+' <small>('+pares.length+')</small></h3><div class="ap-scroll"><table class="ap-t"><thead><tr><th>Métrica</th><th>'+r.ticker+'</th><th>Mediana setor</th><th>Posição'+q('pos')+'</th></tr></thead><tbody>'+
   M.map(([t,k,hb,u])=>'<tr><td>'+t+'</td><td class="ap-n">'+(r[k]==null?'—':fmt(r[k],u==='x'?1:1)+u)+'</td><td class="ap-n">'+(()=>{const m=median(pares.map(p=>k==='pl'&&!(p.pl>0)?null:p[k]));return m==null?'—':fmt(m,1)+u})()+'</td><td class="ap-n">'+pos(k,hb===0?true:hb===1?false:null)+'</td></tr>').join('')+
   '</tbody></table></div></section></div>'}
 function dcfValor(fcfMi,g1Pct,waccPct,gPerpPct,dlMi,acoesMi){
@@ -1358,7 +1364,7 @@ function viewAtivo(){
   ['Ações (estimado)',r.cap&&r.preco?fmt(r.cap/r.preco,0):'—'],['Lucro 12m (estimado)',r.cap&&r.pl>0?cmp(r.cap/r.pl):'—'],['DL / EBITDA',r.div_liq_ebitda!=null?fmt(r.div_liq_ebitda,1)+'x':'—'],['FCF Yield',r.fcf_yield!=null?pct(r.fcf_yield):'—'],['Margem líquida',r.margem_liquida!=null?pct(r.margem_liquida):'—'],['Payout',r.payout!=null?pct(r.payout):'—'],['Balanço de referência',String(r.balanco).slice(0,10)||'—'],['Fonte',r.raw.fonte_principal||r.raw.source||'Screener público']].map(([k,v])=>'<div><span>'+k+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
   '<div class="ap-bar" style="margin-top:12px;gap:8px;flex-wrap:wrap">'+(r.raw.documento_balanco_url?'<a class="btn s" href="'+E(r.raw.documento_balanco_url)+'" target="_blank" rel="noopener">Documento CVM ↗</a>':'')+'<a class="btn s" href="https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx" target="_blank" rel="noopener">Portal CVM (ITR/DFP) ↗</a><a class="btn s" href="https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/empresas-listadas.htm" target="_blank" rel="noopener">B3 Empresas Listadas ↗</a></div></section>'+gestaoHtml(r);
  return '<div class="ap-ativo"><div class="ap-bc" aria-label="Caminho"><button type="button" class="ap-link" data-ap-voltar>← Rankings</button><span>/</span><b>'+r.ticker+'</b></div>'+
-  '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+logo(r.ticker)+r.ticker+'</h2><div class="ap-tags"><span class="ap-tag">'+E(r.setor)+'</span>'+(r.porte?'<span class="ap-tag">'+r.porte+' Cap</span>':'')+'</div></div><p class="ap-mut ap-hero-emp">'+E(r.empresa)+'</p>'+
+  '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+logo(r.ticker)+r.ticker+'</h2><div class="ap-tags"><span class="ap-tag">'+E(setorPT(r.setor))+'</span>'+(r.porte?'<span class="ap-tag">'+r.porte+' Cap</span>':'')+'</div></div><p class="ap-mut ap-hero-emp">'+E(r.empresa)+'</p>'+
   '<div class="ap-hk"><div><span>Cotação</span><b>'+brl(r.preco)+(r.profit&&r.d1!=null?' <small class="'+cor(r.d1)+'">'+sinal(r.d1,2)+'</small>':'')+'</b></div><div><span>'+(r.isBanco&&r.precoJustoPB?'Justo (P/VP Banco)':'Justo médio (3 métodos)')+'</span><b>'+(r.justo!=null?'~'+fmt(r.justo)+' <small class="'+cor(u)+'">'+sinal(u,0)+'</small>':(r.isBanco?'N/A · Banco':'—'))+'</b></div></div></div>'+
   '<div class="ap-acoes"><button type="button" class="ui-cta" data-noclaro data-dt815="foco" data-tk="'+r.ticker+'">Gráfico no Terminal</button><div class="ap-acoes-sec"><button type="button" class="btn s" data-ap-cobpdf="'+r.ticker+'">📄 Relatório PDF</button><button type="button" class="btn s" data-hf-abrir="'+r.ticker+'" data-hf-market="BR">Histórico 10 anos</button><button type="button" class="btn s" data-ap-ia="'+r.ticker+'">Parecer de Graham</button><button type="button" class="btn s ap-btn-acc" data-ap-cetico="'+r.ticker+'" data-ap-cetico-tipo="acao">Testar com Munger</button></div></div></header>'+
   '<div class="ap-subs" role="tablist">'+subs.map(([k,t])=>'<button type="button" role="tab" data-ap-sub="'+k+'" class="'+(st.sub===k?'on':'')+'">'+t+'</button>').join('')+'</div>'+body+'</div>';
@@ -1438,11 +1444,26 @@ function corpo(){
 // reconstrói tudo de novo quando nada mudou — antes a Mesa Quant era montada duas ou três vezes ao trocar
 // para Carteiras, recriando logos e sub-abas (o "apaga e volta").
 function view(tab){if(tab)st.tab=tab;css();const html=corpo()+(st.q?cartaoQ(st.q):'');st._viewHtml=html;requestAnimationFrame(()=>{const el=d.getElementById('ap-root');if(el&&el._apHtml===undefined&&el.hasAttribute('data-ap-v'))el._apHtml=html;w.DiarioFichaExtras1390?.hidratar?.(el)});return '<div id="ap-root" class="ap" data-ap-v="1">'+html+'</div>'}
-function render(){const el=d.getElementById('ap-root');if(!el)return;aplicaProfit();const html=corpo()+(st.q?cartaoQ(st.q):'');const anterior=el._apHtml!==undefined?el._apHtml:el.hasAttribute('data-ap-v')?st._viewHtml:undefined;if(anterior===html&&el.childElementCount>0){el._apHtml=html;w.DiarioFichaExtras1390?.hidratar?.(el);w.DiarioPreco?.pintar?.(el);return;}
+// v1475: na atualização de cotação a tela é ajustada no lugar (só o texto e os atributos que mudaram),
+// sem recriar logos, cartões e linhas. Antes o innerHTML inteiro era trocado a cada tique e o Research piscava.
+function apMantem(n){return n==='open'||/^data-.*-init$/.test(n)}
+function apMorph(a,b){const ac=[...a.childNodes],bc=[...b.childNodes];
+ if(ac.length!==bc.length){a.replaceChildren(...bc);return}
+ for(let i=0;i<ac.length;i++){const x=ac[i],y=bc[i];
+  if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName){a.replaceChild(y,x);continue}
+  if(x.nodeType!==1){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;continue}
+  if(x.isEqualNode(y))continue;
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test(x.nodeName)){a.replaceChild(y,x);continue}
+  for(const at of [...x.attributes])if(!y.hasAttribute(at.name)&&!apMantem(at.name))x.removeAttribute(at.name);
+  for(const at of [...y.attributes])if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);
+  if([...x.attributes].some(at=>/^data-.*-init$/.test(at.name)))continue;
+  apMorph(x,y)}}
+function render(suave){const el=d.getElementById('ap-root');if(!el)return;aplicaProfit();const html=corpo()+(st.q?cartaoQ(st.q):'');const anterior=el._apHtml!==undefined?el._apHtml:el.hasAttribute('data-ap-v')?st._viewHtml:undefined;if(anterior===html&&el.childElementCount>0){el._apHtml=html;w.DiarioFichaExtras1390?.hidratar?.(el);w.DiarioPreco?.pintar?.(el);return;}
  const abertos=[...el.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
+ if(suave==='cotacao'&&el.childElementCount>0){const t=d.createElement('template');t.innerHTML=html;apMorph(el,t.content);el._apHtml=html;}else{
  w.DiarioScrollAbas?.capture(el);const sc=el.querySelector('.ap-scroll')?.scrollLeft;el.innerHTML=html;el._apHtml=html;
  if(abertos.length){const set=new Set(abertos);el.querySelectorAll('details').forEach(dt=>{const k=dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50);if(k&&set.has(k))dt.open=true;});}
- if(sc)el.querySelector('.ap-scroll')&&(el.querySelector('.ap-scroll').scrollLeft=sc);w.DiarioScrollAbas?.restore(el);
+ if(sc)el.querySelector('.ap-scroll')&&(el.querySelector('.ap-scroll').scrollLeft=sc);w.DiarioScrollAbas?.restore(el);}
  calcRun(el.querySelector('.ap-calcs'));if(st.tk&&st.sub==='visao'){carregaSerie(st.tk);if(st.ibov)carregaSerie('BOVA11')}
  w.DiarioFichaExtras1390?.hidratar?.(el);
  if(st.tab==='radar'&&st.rows&&!st.rotLoading&&!st.tk&&!st.rot?.arquivo&&(!st.rot||Date.now()-st.rot.at>12*3600000)&&!st._rotTentou){st._rotTentou=1;rotacao()}}
@@ -1474,7 +1495,7 @@ function renderProfit(){
   if(!profitRenderTimer)profitRenderTimer=setTimeout(()=>{profitRenderTimer=null;renderProfit();},falta);
   return;
  }
- profitRenderUlt=agora;profitRenderPendente=false;render();
+ profitRenderUlt=agora;profitRenderPendente=false;render('cotacao');
 }
 d.addEventListener('diario:profit-cotacoes',renderProfit);
 d.addEventListener('focusout',()=>{if(profitRenderPendente)requestAnimationFrame(renderProfit)});
@@ -1873,8 +1894,8 @@ function briefing(){
   return {ticker:r.ticker,empresa:r.empresa,setor:r.setor,preco:r.preco,nota:r.nota,dl:r.div_liq_ebitda,margem:m,motivo:raz.join(' · ')};
  });
  const rotLin=st.rot?.s?Object.entries(st.rot.s).filter(([,o])=>o['1M']!=null).sort((a,b)=>b[1]['1M']-a[1]['1M']):[];
- const setoresFortes=rotLin.slice(0,3).map(([s,o])=>({setor:s,m1:o['1M']}));
- const setoresFracos=rotLin.slice(-3).reverse().map(([s,o])=>({setor:s,m1:o['1M']}));
+ const setoresFortes=rotLin.slice(0,3).map(([s,o])=>({setor:setorPT(s),m1:o['1M']}));
+ const setoresFracos=rotLin.slice(-3).reverse().map(([s,o])=>({setor:setorPT(s),m1:o['1M']}));
  const alta=pool.filter(r=>(r.momentum!=null&&r.momentum>0)&&(r.mm200==null||r.mm200>-2)&&(r.rsi==null||r.rsi<72))
   .sort((a,b)=>((b.momentum||0)+(b.mm200||0)*.5)-((a.momentum||0)+(a.mm200||0)*.5)).slice(0,4).map(r=>({
    ticker:r.ticker,empresa:r.empresa,setor:r.setor,preco:r.preco,momentum:r.momentum,mm200:r.mm200,rsi:r.rsi,

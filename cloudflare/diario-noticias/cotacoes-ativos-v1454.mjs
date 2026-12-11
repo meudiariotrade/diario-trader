@@ -1,10 +1,13 @@
 /* v1454 — Cotação de qualquer ativo (B3 e EUA) numa rota só.
  * GET /v1/cotacoes-ativos?br=ABEV3,LEVE3&us=AAPL,KO
  * Fonte principal: TradingView (mesma das listas de Mercado › Cotações), reserva: Yahoo.
+ * v1475: ações dos EUA também pelo Finnhub (chave só no servidor, no cabeçalho). Fica o negócio mais novo;
+ * Finnhub ganha o empate. No máximo 25 ações por pedido e 20 s de cache por ação (limite de 60/min do plano).
  * Dado público, cache de borda curto (15 s com bolsa aberta, 120 s fechada). Sem Supabase, sem chave.
  * Cada item leva preço, variação do dia, fechamento anterior, horário do negócio e fonte.
  */
-export const VERSAO_COTACOES_ATIVOS = 1455;
+export const VERSAO_COTACOES_ATIVOS = 1475;
+const FINNHUB_MAX = 25;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36';
 const COLS = ['close', 'change', 'change_abs', 'update_time', 'update_mode', 'description', 'currency'];
 const BOLSAS_US = ['NASDAQ', 'NYSE', 'AMEX'];
@@ -68,6 +71,30 @@ export function linhaYahoo(json, agora = Date.now()) {
   return { px, d1: ant > 0 ? +((px / ant - 1) * 100).toFixed(4) : null, ant: ant > 0 ? ant : null, at, modo: 'yahoo', moeda: m?.currency || null, nome: null, fonte: 'Yahoo', simbolo: m?.symbol || null, divergente: false };
 }
 
+/** v1475: /quote do Finnhub → mesmo formato da rota. c=0 é código que o Finnhub não conhece. */
+export function linhaFinnhub(j, tk, agora = Date.now()) {
+  const px = fin(j?.c);
+  if (!(px > 0)) return null;
+  const ant = fin(j?.pc) > 0 ? fin(j.pc) : null;
+  const ts = fin(j?.t);
+  const at = ts && ts * 1000 <= agora + 60000 ? new Date(ts * 1000).toISOString() : null;
+  return { px, d1: ant ? +((px / ant - 1) * 100).toFixed(4) : fin(j?.dp), ant, at, modo: 'finnhub', moeda: 'USD', nome: null, fonte: 'Finnhub', simbolo: tk, divergente: false };
+}
+
+async function finnhub(fetcher, token, tk, agora) {
+  const cache = globalThis.caches?.default;
+  const chave = new Request('https://cache.local/finnhub-quote/' + encodeURIComponent(tk));
+  if (cache) {
+    const hit = await cache.match(chave).catch(() => null);
+    if (hit) return linhaFinnhub(await hit.json().catch(() => null), tk, agora);
+  }
+  const r = await fetcher('https://finnhub.io/api/v1/quote?symbol=' + encodeURIComponent(tk), { headers: { 'X-Finnhub-Token': token, Accept: 'application/json' }, signal: AbortSignal.timeout(6000), redirect: 'manual' });
+  if (!r.ok) throw new Error('Finnhub ' + r.status);
+  const j = await r.json();
+  if (cache && fin(j?.c) > 0) await cache.put(chave, new Response(JSON.stringify(j), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=20' } })).catch(() => {});
+  return linhaFinnhub(j, tk, agora);
+}
+
 async function scan(fetcher, regiao, tickers) {
   if (!tickers.length) return [];
   const r = await fetcher('https://scanner.tradingview.com/' + regiao + '/scan', {
@@ -103,11 +130,13 @@ export function bolsaAberta(br, us, agora = Date.now()) {
   return false;
 }
 
-export async function cotarAtivos({ br, us }, fetcher = fetch, agora = Date.now()) {
+export async function cotarAtivos({ br, us }, fetcher = fetch, agora = Date.now(), finnhubToken = '') {
   const itens = {}, faltam = [];
-  const [rb, ru] = await Promise.allSettled([
+  const comFinnhub = String(finnhubToken || '').length >= 10 ? us.slice(0, FINNHUB_MAX) : [];
+  const [rb, ru, rf] = await Promise.allSettled([
     scan(fetcher, 'brazil', br.map((t) => 'BMFBOVESPA:' + t)),
     scan(fetcher, 'america', us.flatMap((t) => BOLSAS_US.map((b) => b + ':' + t))),
+    Promise.all(comFinnhub.map((t) => finnhub(fetcher, finnhubToken, t, agora).catch(() => null))),
   ]);
   for (const row of rb.status === 'fulfilled' ? rb.value : []) {
     const tk = String(row?.s || '').split(':')[1];
@@ -122,6 +151,13 @@ export async function cotarAtivos({ br, us }, fetcher = fetch, agora = Date.now(
     // Mesmo código em mais de uma bolsa: fica a listagem principal (ordem NASDAQ, NYSE, AMEX).
     if (!atual || BOLSAS_US.indexOf(bolsa) < BOLSAS_US.indexOf(String(atual.simbolo).split(':')[0])) itens['US:' + tk] = q;
   }
+  // v1475: Finnhub nas ações dos EUA. Fica o negócio mais novo; empate ou sem horário no TradingView → Finnhub.
+  const hora = (q) => Date.parse(q?.at || '') || 0;
+  (rf.status === 'fulfilled' ? rf.value : []).forEach((q, i) => {
+    if (!q) return;
+    const k = 'US:' + comFinnhub[i], tv = itens[k];
+    if (!tv || hora(tv) <= hora(q) + 1000) itens[k] = q;
+  });
   const reserva = [...br.filter((t) => !itens['BR:' + t]).map((t) => ['BR', t, t + '.SA']), ...us.filter((t) => !itens['US:' + t]).map((t) => ['US', t, t.replace('.', '-')])].slice(0, 20);
   const rs = await Promise.all(reserva.map(([, , s]) => yahoo(fetcher, s).catch(() => null)));
   reserva.forEach(([mk, tk], i) => { if (rs[i]) itens[mk + ':' + tk] = rs[i]; });
@@ -132,7 +168,7 @@ export async function cotarAtivos({ br, us }, fetcher = fetch, agora = Date.now(
     consultadoEm: new Date(agora).toISOString(),
     itens,
     faltam,
-    fontes: { tradingview: rb.status === 'fulfilled' || ru.status === 'fulfilled', erroTv: [rb, ru].filter((x) => x.status === 'rejected').map((x) => String(x.reason?.message || x.reason)).slice(0, 2) },
+    fontes: { tradingview: rb.status === 'fulfilled' || ru.status === 'fulfilled', finnhub: Object.values(itens).some((q) => q.fonte === 'Finnhub'), erroTv: [rb, ru].filter((x) => x.status === 'rejected').map((x) => String(x.reason?.message || x.reason)).slice(0, 2) },
   };
 }
 
@@ -149,7 +185,7 @@ export async function cotacoesAtivosRotaV1454(req, env, E, fetcher = fetch) {
     if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=' + ttl);
   }
   try {
-    const body = await cotarAtivos(pedido, fetcher);
+    const body = await cotarAtivos(pedido, fetcher, Date.now(), env?.FINNHUB_API_KEY);
     if (pedido.recusados?.length) body.faltam = [...body.faltam, ...pedido.recusados];
     if (cache && Object.keys(body.itens).length) await cache.put(chave, new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=' + ttl } })).catch(() => {});
     return E(body, req, env, 200, Object.keys(body.itens).length ? 'public, max-age=' + ttl : 'no-store');

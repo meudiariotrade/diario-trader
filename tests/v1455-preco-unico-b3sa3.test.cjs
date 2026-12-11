@@ -32,7 +32,7 @@ test('rota devolve o código recusado em faltam', async () => {
   };
   const r = await M.cotacoesAtivosRotaV1454(new Request('https://x.dev/v1/cotacoes-ativos?br=B3SA3,X$Y'), {}, E, fetcher);
   const j = await r.json();
-  assert.equal(j.versao, 1455);
+  assert.equal(j.versao, 1475);
   assert.equal(j.itens['BR:B3SA3'].px, 14.95);
   assert.ok(j.faltam.includes('BR:X$Y'));
 });
