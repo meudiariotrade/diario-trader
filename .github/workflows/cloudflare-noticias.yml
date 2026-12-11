@@ -53,6 +53,11 @@ on:
       - 'tests/v1454-preco-unico.test.cjs'
       - 'tests/v1455-preco-unico-b3sa3.test.cjs'
       - 'scripts/validar-precos-v1454.mjs'
+      - 'cloudflare/diario-noticias/sazonalidade-v1473.mjs'
+      - 'cloudflare/diario-noticias/biblioteca-eventos-v1473.mjs'
+      - 'tests/v1473-sazonalidade-worker.test.cjs'
+      - 'tests/v1473-biblioteca-eventos.test.cjs'
+      - 'scripts/validar-sazonalidade-v1473.mjs'
       - 'cloudflare/diario-noticias/noticias-fontes-v1448.mjs'
       - 'tests/v1448-mais-fontes-noticias.test.cjs'
       - 'tests/v1447-historico.test.cjs'
@@ -89,6 +94,8 @@ on:
   pull_request:
     paths:
       - 'cloudflare/diario-noticias/**'
+      - 'scripts/validar-sazonalidade-v1473.mjs'
+      - 'src/market/sazonalidade-motor.js'
       - 'supabase/functions/notificar/noticias-urgentes.ts'
       - 'tests/cloudflare-finnhub-v940.test.cjs'
       - '.github/workflows/cloudflare-noticias.yml'
@@ -130,6 +137,7 @@ jobs:
       - run: node --check cloudflare/diario-noticias/noticias-fontes-v1448.mjs && node --test tests/v1448-mais-fontes-noticias.test.cjs
       - run: node --check cloudflare/diario-noticias/copom-decisoes-v1457.mjs && node --test tests/v1457-copom-sazonalidade.test.cjs
       - run: node --check cloudflare/diario-noticias/cotacoes-ativos-v1454.mjs && node --test tests/v1454-preco-unico.test.cjs tests/v1455-preco-unico-b3sa3.test.cjs
+      - run: node --check cloudflare/diario-noticias/sazonalidade-v1473.mjs && node --check cloudflare/diario-noticias/biblioteca-eventos-v1473.mjs && node --test tests/v1473-sazonalidade-worker.test.cjs tests/v1473-biblioteca-eventos.test.cjs
       - name: Conferir preços ao vivo contra o Yahoo (informativo)
         if: github.event_name != 'push'
         continue-on-error: true
@@ -154,6 +162,19 @@ jobs:
             echo "::error::Worker contém redirect incompatível"
             exit 1
           fi
+  validar-sazonalidade:
+    # v1473: confere a Biblioteca histórica com dado real (Yahoo, COTAHIST da B3, BLS e BCB). Informativo, só em PR.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Conferir sazonalidade, horários e datas oficiais
+        run: node scripts/validar-sazonalidade-v1473.mjs
   publish:
     needs: [check]
     if: github.ref == 'refs/heads/main'

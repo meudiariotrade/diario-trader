@@ -108,6 +108,22 @@
     } catch { return null; }
   }
 
+  /* v1473: sazonalidade do ativo pelo mesmo motor da aba Sazonalidade do Terminal (janela padrão, mês atual).
+   * Só lê o que o aparelho já tem; é evidência histórica, não previsão. */
+  function sazonalidade(tk) {
+    try {
+      const SD = typeof window !== 'undefined' ? window.DiarioSazonalidade : null, MO = typeof window !== 'undefined' ? window.DiarioSazonalidadeMotor : null;
+      const c = SD?.contextoJa?.(tk);
+      if (!c || !c.mes) return null;
+      return {
+        texto: MO?.frase ? MO.frase(c) : '', mes: c.mes.nome, n: c.mes.n, media: c.mes.media, mediana: c.mes.mediana, pctAlta: c.mes.pctAlta,
+        janela: c.janela, serie: c.serie, unidade: c.unidade, amostraPequena: !!c.mes.amostraPequena,
+        parcial: c.parcial ? { mes: c.parcial.mes, v: c.parcial.v, ate: c.parcial.ate } : null,
+        atualizadoEm: c.atualizadoEm, natureza: 'evidencia_historica', aviso: c.aviso,
+      };
+    } catch { return null; }
+  }
+
   /* =================== Fase 7: Conselho com 7 especialistas =================== */
   /* Pacote único: os 7 recebem exatamente os mesmos dados (vai no campo "central" do /v1/aurea-tese). */
   function pacoteConselho(tk, o = {}) {
@@ -119,9 +135,10 @@
       aurea: inv.contradicoes.map((c) => ({ texto: c.texto, validacao: 'contraditorio' })).concat(inv.ameacas.map((x) => ({ texto: 'Possível ameaça à tese: ' + x, validacao: 'nao_verificado' }))).slice(0, 6),
       estadoTese: est.estado !== 'sem_tese' ? { estado: est.estado, motivos: est.mudaTese.concat(est.atencao).slice(0, 4) } : null,
       precedente: precedente(t),
-      fonte: 'Cérebro central do Diário (Research, radar, monitor de teses, memória histórica)',
+      sazonalidade: sazonalidade(t),
+      fonte: 'Cérebro central do Diário (Research, radar, monitor de teses, memória histórica, sazonalidade)',
     };
-    return out.precoJusto || out.indicadores || out.eventos.length || out.aurea.length || out.estadoTese || out.precedente ? out : null;
+    return out.precoJusto || out.indicadores || out.eventos.length || out.aurea.length || out.estadoTese || out.precedente || out.sazonalidade ? out : null;
   }
   /* Mesmo pacote em texto, para o debate do Conselho (conselho-debate-v1363). */
   function textoConselho(tk, o = {}) {
@@ -133,6 +150,7 @@
     for (const e of p.eventos.slice(0, 5)) L.push(`Evento (${e.validacao === 'verificado' ? 'fonte oficial' : e.validacao === 'corroborado' ? 'duas fontes' : 'NÃO confirmado'}): ${e.titulo}`);
     for (const a of p.aurea.slice(0, 3)) L.push('Conferência da Áurea: ' + a.texto);
     if (p.estadoTese) L.push(`Estado da tese: ${ESTADOS[p.estadoTese.estado]}. ${p.estadoTese.motivos.slice(0, 2).join(' ')}`);
+    if (p.sazonalidade && p.sazonalidade.texto) L.push(p.sazonalidade.texto);
     if (p.precedente) L.push(`Precedente histórico (evidência histórica, não previsão; registro v${p.precedente.versao || 1} de ${String(p.precedente.em || '').slice(0, 10)}): ${p.precedente.resumo}${p.precedente.comparabilidade ? ' Comparabilidade com hoje: ' + p.precedente.comparabilidade + '.' : ''}`);
     return L.join('\n');
   }
@@ -407,5 +425,5 @@
     w.document.addEventListener('diario:teses', vez);
   }
 
-  return Object.freeze({ VERSAO, LIMIAR, ESTADOS, LENTES, precedente, fundamental, sincronizarResearch, conferirFontes, investigar, pacoteConselho, textoConselho, confrontar, estadoTese, deRadar, alimentarDoRadar, riscoAtivo, impactoEvento, visaoAtivo, impactoCarteira, leituraMacro, afetadosMacro, publicarMacro, publicarQuedas, conferirTeses, memorizarAlerta, avaliarMemoria, conectar, rodada });
+  return Object.freeze({ VERSAO, LIMIAR, ESTADOS, LENTES, precedente, sazonalidade, fundamental, sincronizarResearch, conferirFontes, investigar, pacoteConselho, textoConselho, confrontar, estadoTese, deRadar, alimentarDoRadar, riscoAtivo, impactoEvento, visaoAtivo, impactoCarteira, leituraMacro, afetadosMacro, publicarMacro, publicarQuedas, conferirTeses, memorizarAlerta, avaliarMemoria, conectar, rodada });
 });
