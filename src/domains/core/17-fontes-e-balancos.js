@@ -14094,7 +14094,14 @@ Validação do app: atenção a ` +
           (be += (re[X] - z) ** 2));
       return oe / Math.sqrt(me * be);
     }
-    function ve(Q, re) {
+    function ve(Q, re, desde) {
+      /* v1473: variações medidas entre as MESMAS datas (dias em que todos os mercados abriram). */
+      const BH = window.DiarioBibliotecaHist,
+        H = A();
+      if (BH && H && H.series) {
+        const al = BH.alinhar(H.series, Q, { juros: J, ultimos: desde ? 0 : re, desde });
+        return al && al.D.length ? al : null;
+      }
       const ie = Q.map(se);
       if (ie.some((z) => !z)) return null;
       let R = [...ie[0].keys()].filter((z) => ie.every((oe) => oe.has(z)));
@@ -14421,10 +14428,12 @@ Validação do app: atenção a ` +
         "2025-12-10",
         "2026-01-28",
         "2026-03-18",
-        "2026-05-06",
+        "2026-04-29",
         "2026-06-17",
         "2026-08-05",
         "2026-09-16",
+        "2026-11-04",
+        "2026-12-09",
       ],
       fomc: [
         "2023-02-01",
@@ -14458,6 +14467,7 @@ Validação do app: atenção a ` +
         "2026-07-29",
         "2026-09-16",
         "2026-10-28",
+        "2026-12-09",
       ],
     };
     function Je() {
@@ -14488,8 +14498,28 @@ Validação do app: atenção a ` +
         0,
       ],
     };
+    /* v1473: datas oficiais (Copom, FOMC e payroll do BLS) vindas do Cloudflare; as listas acima são reserva. */
+    function bhEv() {
+      const BH = window.DiarioBibliotecaHist,
+        g = BH && BH.atual("eventos");
+      return (g && g.v) || null;
+    }
+    function bhPede(re, chave, fn) {
+      const BH = window.DiarioBibliotecaHist;
+      if (!BH) return;
+      const R = (t.hs._bh = t.hs._bh || {}),
+        g = BH.atual(chave);
+      if ((g && Date.now() - g.ts < 6 * 36e5) || Date.now() - (R[chave] || 0) < 18e5) return;
+      R[chave] = Date.now();
+      fn(BH).then(() => x(re), () => x(re));
+    }
+    function datasEv(Q) {
+      const ev = bhEv(),
+        L = ev && ev.eventos && ev.eventos[Q] && ev.eventos[Q].datas;
+      return L && L.length ? { L, oficial: !0 } : { L: Q === "payroll" ? Je() : Ve[Q], oficial: !1 };
+    }
     function Xe(Q, re) {
-      const ie = Q === "payroll" ? Je() : Ve[Q],
+      const ie = datasEv(Q).L,
         R = ["IBOV", "USDBRL", "US10Y", "SPX"],
         z = A();
       if (!z) return null;
@@ -14510,50 +14540,15 @@ Validação do app: atenção a ` +
       }).filter(Boolean);
     }
     function ot() {
-      const Q = A();
-      if (!Q || !Q.selic) return [];
-      const { d: re, v: ie } = Q.selic,
-        R = [];
-      for (let me = 1; me < ie.length; me++)
-        ie[me] !== ie[me - 1] &&
-          R.push({ d: re[me], de: ie[me - 1], para: ie[me] });
-      const z = [];
-      R.forEach((me) => {
-        const be = me.para > me.de ? "alta" : "queda",
-          X = z[z.length - 1];
-        X && X.dir === be && Date.parse(me.d) - Date.parse(X.fim) < 200 * 864e5
-          ? ((X.fim = me.d), (X.para = me.para), X.n++)
-          : z.push({
-              dir: be,
-              ini: me.d,
-              fim: me.d,
-              de: me.de,
-              para: me.para,
-              n: 1,
-            });
-      });
-      const oe = (me, be, X) => {
-        const xe = Q.series[me];
-        if (!xe) return null;
-        const $e = xe.d.findIndex((w) => w >= be),
-          fe = xe.d.findIndex((w) => w >= X),
-          Fe = fe < 0 ? xe.d.length - 1 : fe;
-        return $e >= 0 ? (xe.c[Fe] / xe.c[$e] - 1) * 100 : null;
-      };
-      return z.map((me, be) => {
-        const X = z[be + 1]
-          ? z[be + 1].ini
-          : new Date().toISOString().slice(0, 10);
-        return {
-          ...me,
-          fimPer: X,
-          ibov: oe("IBOV", me.ini, X),
-          dolar: oe("USDBRL", me.ini, X),
-        };
-      });
+      /* v1473: decisões oficiais do Copom (Cloudflare), não mais a série da Selic pelo Supabase. */
+      const ev = bhEv(),
+        BH = window.DiarioBibliotecaHist,
+        Q = A();
+      if (!ev || !ev.selic || !BH) return [];
+      return BH.ciclosSelic(ev.selic.decisoes, Q && Q.series, new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10));
     }
-    function Ke(Q, re) {
-      const ie = ve(Q, re);
+    function Ke(Q, re, desde) {
+      const ie = ve(Q, re, desde);
       return ie
         ? {
             ks: Q,
@@ -14572,6 +14567,63 @@ Validação do app: atenção a ` +
     };
     function rt(Q, re) {
       return `<table class="hm9"><tr><th></th>${Q.ks.map((ie) => `<th>${l(I(ie).split(" ")[0])}</th>`).join("")}</tr>${Q.ks.map((ie, R) => `<tr><th>${l(I(ie).split(" ")[0])}</th>${Q.m[R].map((z, oe) => `<td style="background:${at(R === oe ? null : z)}">${R === oe ? "—" : d(z, 2)}</td>`).join("")}</tr>`).join("")}</table>`;
+    }
+    /* v1473: volatilidade por horário com 1 ano de velas de 1 h do Cloudflare, só no horário de negócio do Brasil. */
+    function horaTerm(re) {
+      const BH = window.DiarioBibliotecaHist;
+      if (!BH) return f("Volatilidade por horário indisponível nesta versão.");
+      const bloco = (tk, nome) => {
+        bhPede(re, "horas-" + tk, (B) => B.horas(tk));
+        const g = BH.atual("horas-" + tk),
+          v = g && g.v;
+        if (!v) return `<div class="trsec">${nome}</div>` + f(null);
+        if (!v.horas || !v.horas.length) return `<div class="trsec">${nome}</div><div class="trnote">Sem velas de 1 h suficientes agora.</div>`;
+        const mx = Math.max(...v.horas.map((h) => h.media)),
+          ab = v.abertura || {},
+          inclui = ab.primeiraHoraIncluiSalto;
+        return (
+          `<div class="trsec">${nome}</div>` +
+          (tk === "IBOV" && ab.n
+            ? `<div class="vh9"><span class="num">Abertura</span><i style="width:${Math.min(100, (ab.media / mx) * 100)}%"></i><b>${d(ab.media, 2)}%</b><em class="mut">${ab.n}</em></div>`
+            : "") +
+          v.horas
+            .map(
+              (h, k) =>
+                `<div class="vh9"><span class="num">${String(h.h).padStart(2, "0")}h${inclui && k === 0 ? "*" : ""}</span><i style="width:${(h.media / mx) * 100}%"></i><b>${d(h.media, 2)}%</b><em class="mut">${h.n}</em></div>`,
+            )
+            .join("") +
+          `<div class="trfont">${v.dias} pregões, ${he([v.de, v.ate])}${g.desatualizado ? " · fonte fora do ar agora, mostrando a última leitura" : ""}${inclui ? " · *a fonte começa a 1ª vela no fechamento anterior: essa hora inclui o salto da abertura" : ""}.</div>`
+        );
+      };
+      return (
+        bloco("IBOV", "Ibovespa: movimento médio em cada hora") +
+        bloco("USDBRL", "Dólar: movimento médio em cada hora (9h às 17h)") +
+        '<div class="trfont">Movimento = |fechamento ÷ abertura − 1| de cada vela de 1 h, no horário de Brasília e só no horário de negócio; número à direita = quantidade de velas. "Abertura" = salto do fechamento do dia anterior até a primeira negociação. Dólar = cotação à vista internacional (Yahoo BRL=X), não o contrato futuro da B3. Fonte: Yahoo Finance pelo Cloudflare do Diário.</div>'
+      );
+    }
+    /* v1473: ciclos da Selic a partir das decisões oficiais do Copom (Cloudflare). */
+    function cicloTerm(re) {
+      bhPede(re, "eventos", (BH) => BH.eventos());
+      const ev = bhEv(),
+        me = ot(),
+        H = A();
+      if (!ev) return f(window.DiarioBibliotecaHist ? null : "Ciclos indisponíveis nesta versão.");
+      if (!me.length) return f("Sem as decisões do Copom agora.");
+      const sel = ev.selic || {},
+        g = window.DiarioBibliotecaHist.atual("eventos");
+      return (
+        m(
+          ["Ciclo", "Começou", "Última mudança", "Selic", "Ibovespa no período", "Dólar no período"],
+          me.map(
+            (be) =>
+              `<tr><td class="${be.dir === "alta" ? "tr" : "tg"}">${be.dir === "alta" ? "Alta" : "Queda"} (${be.n} ${be.n > 1 ? "decisões" : "decisão"})${be.emCurso ? " · atual" : ""}</td><td class="num">${be.ini.split("-").reverse().join("/")}</td><td class="num">${be.fim.split("-").reverse().join("/")}</td><td class="num">${d(be.de)}% → ${d(be.para)}%</td><td class="num ${be.ibov == null ? "" : p(be.ibov)}">${be.ibov == null ? "—" : c(be.ibov)}</td><td class="num ${be.dolar == null ? "" : p(be.dolar)}">${be.dolar == null ? "—" : c(be.dolar)}</td></tr>`,
+          ),
+          "ciclos",
+        ) +
+        `<div class="trfont">Ciclo = mudanças seguidas da Selic no mesmo sentido (até 200 dias entre uma e outra). Período vai da decisão que abriu o ciclo até a que abriu o seguinte (ou hoje). Selic atual ${sel.atual != null ? d(sel.atual) + "%" : "—"}${sel.conferidoAte ? ", decisões conferidas até " + sel.conferidoAte.split("-").reverse().join("/") : ""}. ${me.length} ciclos desde 2014: amostra pequena, cada ciclo teve um contexto diferente.${H ? "" : " Ibovespa e dólar aparecem quando o histórico de preços carregar."} "—" = o histórico de preços começa depois do ciclo.</div>` +
+        ((ev.avisos || []).length ? `<div class="trnote">${l(ev.avisos.join(" "))}</div>` : "") +
+        `<div class="trfont">${l(sel.fonte || "")}${g && g.desatualizado ? " · última leitura guardada (fonte fora do ar agora)" : ""}</div>`
+      );
     }
     /* v1473: sazonalidade com o motor único (DiarioSazonalidadeMotor) e dados do Cloudflare guardados no aparelho.
      * Só meses fechados entram na estatística; o mês em andamento aparece à parte. Nada vem do Supabase. */
@@ -14707,6 +14759,8 @@ Validação do app: atenção a ` +
             )
             .join("")}</div>`;
           if (z === "saz") return oe + sazTerm(re);
+          if (z === "hora") return oe + horaTerm(re);
+          if (z === "ciclo") return oe + cicloTerm(re);
           const ie = A();
           if (!ie) return oe + f(i("hist", j()).err || "");
           if (z === "corr") {
@@ -14721,26 +14775,28 @@ Validação do app: atenção a ` +
                 "PETR4",
                 "BTC",
               ].filter((X) => ie.series[X]),
-              be = Ke(me, R.jan);
+              janD = { 60: 90, 250: 365, 750: 1095, 2500: 3650 }[R.jan] || R.jan || 365,
+              be = Ke(me, 0, new Date(Date.now() - janD * 864e5).toISOString().slice(0, 10));
             oe +=
               `<div class="g9bar">${[
-                [60, "60 dias"],
-                [250, "1 ano"],
-                [750, "3 anos"],
-                [2500, "10 anos"],
+                [90, "3 meses"],
+                [365, "1 ano"],
+                [1095, "3 anos"],
+                [3650, "10 anos"],
               ]
                 .map(
                   ([X, xe]) =>
-                    `<button class="g9b${R.jan === X ? " on" : ""}" data-hs="jan|${X}|${re}">${xe}</button>`,
+                    `<button class="g9b${janD === X ? " on" : ""}" data-hs="jan|${X}|${re}">${xe}</button>`,
                 )
                 .join("")}</div>` +
               (be
                 ? rt(be) +
-                  `<div class="trfont">Correlação das variações diárias (azul = andam juntos, vermelho = em sentidos opostos). ${be.n} dias em comum, ${he(be.D)}. Correlação muda com o tempo e não indica causa.</div>`
+                  `<div class="trfont">Correlação das variações diárias (azul = andam juntos, vermelho = em sentidos opostos). ${be.n} variações de ${he(be.D)}, cada mercado medido entre as mesmas datas (dias em que todos abriram); Treasury em pontos-base. Os fechamentos acontecem em horários diferentes em cada bolsa. Correlação muda com o tempo e não indica causa.</div>`
                 : f("Séries insuficientes."));
           } else if (z === "ev") {
             const me = R.ev,
               be = Ye[me];
+            bhPede(re, "eventos", (BH) => BH.eventos());
             ((oe += `<div class="g9bar">${Object.entries(Ye)
               .map(
                 ([xe, $e]) =>
@@ -14756,72 +14812,35 @@ Validação do app: atenção a ` +
                 const fe = Xe(me, xe);
                 fe &&
                   (oe +=
-                    `<div class="trsec">${$e}</div>` +
+                    `<div class="trsec">${$e}</div><div style="overflow-x:auto">` +
                     m(
                       [
                         "Mercado",
                         "Média",
                         "Mediana",
                         "Subiu em",
-                        "Mexe (média absoluta)",
+                        "Mexe",
                         "Dia comum",
-                        "Amostra",
+                        "Dias",
                       ],
                       fe.map(
                         (Fe) =>
                           `<tr><td>${l(I(Fe.k))}</td><td class="num ${p(Fe.media)}">${Me(Fe.k, Fe.media)}</td><td class="num">${Me(Fe.k, Fe.mediana)}</td><td class="num">${Fe.pos != null ? d(Fe.pos, 0) + "%" : "—"}</td><td class="num">${Me(Fe.k, Fe.absEv)}</td><td class="num mut">${Me(Fe.k, Fe.absTodos)}</td><td class="num">${Fe.n}</td></tr>`,
                       ),
                       "ev" + xe,
-                    ));
+                    ) +
+                    "</div>");
               }));
-            const X = Xe(me, 0);
-            ((oe += `<div class="trfont">${X && X[0] ? l(we(X[0].n)) + " Períodos: " + (me === "payroll" ? "desde 2017 (regra da 1ª sexta)" : "2023 a 2026 (datas oficiais)") + '. "Mexe" compara o tamanho médio do movimento com um dia comum.' : ""}</div>`),
+            const X = Xe(me, 0),
+              dv = datasEv(me),
+              usados = X && X[0] ? X[0].dias || [] : [];
+            ((oe += `<div class="trfont">${X && X[0] ? l(we(X[0].n)) + " Período: " + (usados.length ? he([usados[0], usados[usados.length - 1]]) : "—") + (dv.oficial ? (me === "payroll" ? " (datas de divulgação do BLS)" : " (calendário oficial)") : " (lista guardada no app: datas oficiais indisponíveis agora)") + '. "Mexe" é o tamanho médio do movimento no dia do evento; "Dia comum" é o mesmo cálculo em todos os dias dos últimos 10 anos.' : ""}</div>`),
               me === "copom" &&
                 typeof SZ < "u" &&
                 SZ.v &&
                 SZ.v.copom &&
                 (oe +=
                   '<div class="trnote">Desde 2000, separado por alta e corte de juros: <button class="trlk" data-trtela="SAZ">Sazonalidade → Copom</button></div>'));
-          } else if (z === "hora") {
-            const me = ie.horas;
-            if (!me) return oe + f("Sem velas de 60 min agora.");
-            const be = (X, xe) => {
-              const $e = Math.max(...X.map((fe) => fe.media));
-              return (
-                `<div class="trsec">${xe}</div>` +
-                X.map(
-                  (fe) =>
-                    `<div class="vh9"><span class="num">${String(fe.h).padStart(2, "0")}h</span><i style="width:${(fe.media / $e) * 100}%"></i><b>${d(fe.media, 2)}%</b><em class="mut">${fe.n}</em></div>`,
-                ).join("")
-              );
-            };
-            oe +=
-              be(
-                me.ibov,
-                "Ibovespa: movimento médio em cada hora (velas de 60 min)",
-              ) +
-              be(me.dolar, "Dólar: movimento médio em cada hora") +
-              '<div class="trfont">Últimos 60 dias, horário de Brasília; número à direita = quantidade de velas. A primeira e a última hora costumam mexer mais. Amostra curta: confira de novo em alguns meses.</div>';
-          } else if (z === "ciclo") {
-            const me = ot();
-            oe += me.length
-              ? m(
-                  [
-                    "Ciclo",
-                    "Começou",
-                    "Última mudança",
-                    "Selic",
-                    "Ibovespa no período",
-                    "Dólar no período",
-                  ],
-                  me.map(
-                    (be) =>
-                      `<tr><td class="${be.dir === "alta" ? "tr" : "tg"}">${be.dir === "alta" ? "Alta" : "Queda"} (${be.n} ${be.n > 1 ? "decisões" : "decisão"})</td><td class="num">${be.ini.split("-").reverse().join("/")}</td><td class="num">${be.fim.split("-").reverse().join("/")}</td><td class="num">${d(be.de)}% → ${d(be.para)}%</td><td class="num ${p(be.ibov)}">${c(be.ibov, 1)}</td><td class="num ${p(-be.dolar)}">${c(be.dolar, 1)}</td></tr>`,
-                  ),
-                  "ciclos",
-                ) +
-                `<div class="trfont">Ciclo = mudanças seguidas da Selic no mesmo sentido; período vai até o começo do ciclo seguinte (ou hoje). ${me.length} ciclos em 10 anos: amostra pequena, cada ciclo teve um contexto diferente.</div>`
-              : f("Sem a série da Selic agora.");
           }
           return (
             oe +
