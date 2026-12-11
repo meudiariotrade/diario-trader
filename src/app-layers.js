@@ -33466,7 +33466,18 @@ try {
             <button type="button" class="dt975-btn-glass" data-dt975-calc-toggle="1">Calculadora</button>
           </div>
           ${(() => {
-            const tv = f(() => typeof travaEstado === "function" ? travaEstado() : null, null); // v1482: travaAvalia não existe; o selo nunca mostrava Travado/Pausa
+            // v1483: o estado real da trava (Travado/Pausa) é calculado depois do desenho, fora da troca do modo EUA,
+            // para não deixar o desenho da Rotina mais lento (v1482 calculava aqui e o "Salvar plano" perdia a meta digitada).
+            const tv = null;
+            setTimeout(() => {
+              try {
+                const el = document.querySelector("#app:not(.v503-fantasma) [data-v1483-trava]");
+                const st = el && typeof travaEstado === "function" ? travaEstado() : null;
+                if (!el || !st) return;
+                if (st.duro?.length) { el.textContent = `🔒 Travado: ${st.duro[0]}`; el.className = "dt975-badge no"; }
+                else if (st.pausaAte) { el.textContent = "⏸️ Pausa pós-stop ativa"; el.className = "dt975-badge am"; }
+              } catch {}
+            }, 0);
             const tc = f(() => (typeof S !== "undefined" && S?.ax?.trava) || {}, {});
             const txtTv = tv?.duro?.length
               ? `🔒 Travado: ${b(tv.duro[0])}`
@@ -33491,7 +33502,7 @@ try {
               return `${mm}:${ss}`;
             };
             return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;align-items:center;justify-content:space-between">
-              <button type="button" class="dt975-badge ${clsTv}" data-dt393-route="regras" style="cursor:pointer;border:1px solid currentColor">${txtTv}</button>
+              <button type="button" class="dt975-badge ${clsTv}" data-dt393-route="regras" data-v1483-trava style="cursor:pointer;border:1px solid currentColor">${txtTv}</button>
               <div style="display:flex;gap:6px;align-items:center">
                 <button type="button" class="dt975-badge" data-dt983-evit-tog="1" style="cursor:pointer">✋ Evitei${evMes ? ` (${evMes})` : ""}</button>
                 <button type="button" class="dt975-badge" data-dt414-go="contratos" style="cursor:pointer">⚖️ Contratos</button>
