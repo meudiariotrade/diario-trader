@@ -271,7 +271,8 @@ export function montarItensV1448(novosPorFonte, anteriores, agora = Date.now(), 
    tenta de novo na próxima coleta e o app ainda traduz no aparelho. */
 export const TRADUCAO_LOTES_V1448 = 4;
 export const TRADUCAO_POR_LOTE_V1448 = 15;
-export async function traduzirTitulosV1448(fetcher, titulos) {
+export const MODELO_TRADUCAO_V1451 = '@cf/meta/m2m100-1.2b';
+export async function traduzirTitulosV1448(fetcher, titulos, ai = null) {
   const limpos = titulos.map((t) => t.replace(/\s+/g, ' ').trim());
   const erros = [];
   // 1) Tradutor público do Google, várias manchetes por linha.
@@ -295,9 +296,23 @@ export async function traduzirTitulosV1448(fetcher, titulos) {
     if (linhas.length !== limpos.length || linhas.some((x) => x.length < 3)) throw Error('chrome incompleta');
     return linhas;
   } catch (e) { erros.push(String(e?.message || e)); }
+  // 3) Contingência na própria Cloudflare (Workers AI, já ligado ao Worker), uma manchete por vez.
+  if (ai && typeof ai.run === 'function') {
+    try {
+      const linhas = await Promise.all(limpos.map(async (text) => {
+        const r = await Promise.race([
+          ai.run(MODELO_TRADUCAO_V1451, { text, source_lang: 'english', target_lang: 'portuguese' }),
+          new Promise((_, rej) => setTimeout(() => rej(Error('IA tempo esgotado')), 8000)),
+        ]);
+        return String(r?.translated_text || '').trim();
+      }));
+      if (linhas.some((x) => x.length < 3)) throw Error('IA incompleta');
+      return linhas;
+    } catch (e) { erros.push(String(e?.message || e)); }
+  }
   throw Error(erros.join('; '));
 }
-export async function traduzirItensV1448(fetcher, itens, anteriores = [], lista = FONTES_V1448, diag = null) {
+export async function traduzirItensV1448(fetcher, itens, anteriores = [], lista = FONTES_V1448, diag = null, ai = null) {
   const porId = new Map(lista.map((f) => [f.id, f]));
   const prev = new Map();
   for (const x of Array.isArray(anteriores) ? anteriores : []) if (x?.tOrig && x.l) prev.set(x.l, x);
@@ -311,7 +326,7 @@ export async function traduzirItensV1448(fetcher, itens, anteriores = [], lista 
   }
   const lotes = [];
   for (let i = 0; i < pendentes.length && lotes.length < TRADUCAO_LOTES_V1448; i += TRADUCAO_POR_LOTE_V1448) lotes.push(pendentes.slice(i, i + TRADUCAO_POR_LOTE_V1448));
-  const res = await Promise.allSettled(lotes.map((l) => traduzirTitulosV1448(fetcher, l.map((x) => x.t))));
+  const res = await Promise.allSettled(lotes.map((l) => traduzirTitulosV1448(fetcher, l.map((x) => x.t), ai)));
   let feitas = 0, erro = null;
   res.forEach((r, i) => {
     if (r.status !== 'fulfilled') { erro = String(r.reason?.message || r.reason).slice(0, 160); return; }
@@ -325,7 +340,7 @@ export async function traduzirItensV1448(fetcher, itens, anteriores = [], lista 
  * Coleta da v1448. `anterior` é o snapshot gravado na coleta passada; `agrupar` é o agrupador
  * de eventos do Worker de produção (recebe só as manchetes novas, para poupar CPU).
  */
-export async function coletarNoticiasV1448(fetcher = fetch, agora = Date.now(), anterior = null, agrupar = null, lista = FONTES_V1448) {
+export async function coletarNoticiasV1448(fetcher = fetch, agora = Date.now(), anterior = null, agrupar = null, lista = FONTES_V1448, opcoes = {}) {
   const { fontes, proxima } = loteDaRodadaV1448(anterior?.rodadaV1448 || 0, lista);
   const res = await Promise.allSettled(fontes.map(async (f) => {
     const r = await fetcher(f.url, {
@@ -348,7 +363,7 @@ export async function coletarNoticiasV1448(fetcher = fetch, agora = Date.now(), 
   const itens = montarItensV1448(novos, anterior?.itens, agora, lista);
   let traduzidasV1448 = 0;
   const traducaoV1448 = { em: new Date(agora).toISOString() };
-  try { traduzidasV1448 = await traduzirItensV1448(fetcher, itens, anterior?.itens, lista, traducaoV1448); }
+  try { traduzidasV1448 = await traduzirItensV1448(fetcher, itens, anterior?.itens, lista, traducaoV1448, opcoes?.ai); }
   catch (e) { traducaoV1448.erro = String(e?.message || e).slice(0, 160); /* segue em inglês */ }
   const vistos = new Set((Array.isArray(anterior?.itens) ? anterior.itens : []).map((x) => x?.l));
   const novosItens = itens.filter((x) => !vistos.has(x.l)).slice(0, 120);
