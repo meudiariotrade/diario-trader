@@ -907,7 +907,7 @@
       'Conciliar operações encerradas, checklist original e plano de amanhã.';
     const st14=analiseTradesRecentes();
     const pil=pilulaDia();
-    const pilulaHtml='<div style="margin:8px 0;padding:8px 10px;border-radius:8px;border:1px solid rgba(201,166,107,.28);background:rgba(201,166,107,.05);font-size:12.5px"><b>🧠 Pílula do Cérebro · '+escape(pil[0])+'</b><p class="mut sm" style="margin:4px 0 0">'+escape(pil[1])+'</p></div>';
+    const pilulaHtml='<div style="margin:8px 0;padding:8px 10px;border-radius:8px;border:1px solid rgba(201,166,107,.28);background:rgba(201,166,107,.05);font-size:12.5px"><b>🧠 Pílula do Cérebro · '+escape(pil[0])+'</b><p class="mut sm" style="margin:4px 0 0">'+escape(pil[1])+'</p><p class="mut sm" style="margin:2px 0 0;font-size:11px">Ideia do autor contada em outras palavras, não é citação literal.</p></div>';
     const padroes=st14?
       '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;border:1px solid rgba(201,166,107,.28);background:rgba(201,166,107,.06)">'+
       '<p style="margin:0 0 4px"><b>✦ Revisão da Áurea (últimos 14 dias · '+st14.n+' trades)</b></p>'+

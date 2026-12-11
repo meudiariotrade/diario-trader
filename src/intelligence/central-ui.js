@@ -41,6 +41,7 @@ ${alertas || contra ? `<ul class="ct-als" aria-label="Alertas prioritários">${a
 ${ped.length ? `<p class="ct-mut">${ped.length === 1 ? '1 pedido de análise aberto' : ped.length + ' pedidos de análise abertos'}: ${E(ped[0].motivos[0])}</p>` : ''}
 <details class="ct-det"><summary>As 13 respostas, com as fontes</summary><dl>${perguntas}</dl></details>
 ${c.precedente ? `<details class="ct-det"><summary>Já aconteceu antes? (memória histórica)</summary><p>${E(c.precedente.resumo)}</p>${c.precedente.comparabilidade ? `<p class="ct-mut">Comparabilidade com hoje: ${E(c.precedente.comparabilidade)}.</p>` : ''}<p class="ct-mut">Evidência histórica, não previsão. Registro v${E(c.precedente.versao || 1)} de ${E(dataBR(c.precedente.em))}; o Conselho lê o mesmo registro.</p><button type="button" class="ct-btn" data-hist-abrir="${E(c.tk)}">Ver a investigação</button></details>` : ''}
+${htmlLigacoes(c.tk)}
 ${esp ? `<details class="ct-det"><summary>Os 7 especialistas (cada um com a sua opinião)</summary><ul class="ct-esp">${esp}</ul><p class="ct-ia">Conteúdo gerado por IA na revisão do Conselho.</p></details>` : ''}
 <div class="ct-acts">${acoes.join('')}</div></div>`;
   }
@@ -115,6 +116,21 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
     return itens.length;
   }
 
+  /* v1491 (Fase 3): ligações do ativo (correlação medida, mesma empresa, fatores, acontecimentos, livros)
+   * e os estudos do Terminal já calculados neste aparelho, no formato único (amostra, mediana, frequência, data). */
+  function htmlLigacoes(tk) {
+    const RL = w.DiarioRelacoes, ES = w.DiarioEstudos;
+    if (!tk || (!RL && !ES)) return '';
+    try { RL?.coletar?.({ tickers: [tk], conceitos: false }); } catch {}
+    const lig = (() => { try { return RL?.de?.(tk, { limite: 8 }) || []; } catch { return []; } })();
+    const est = (() => { try { return (ES?.consultar?.({ ativo: tk, minConfianca: 'baixa' }) || []).slice(0, 6); } catch { return []; } })();
+    if (!lig.length && !est.length) return '';
+    const L1 = lig.map((r) => `<li>${E(RL.texto(r))}<small>${E(RL.NATUREZAS[r.natureza])} · ${E(r.fonte)}</small></li>`).join('');
+    const L2 = est.map((r) => { const t = ES.texto(r, { aviso: false }); return t ? `<li>${E(t)}<small>Fonte: ${E(r.fonte)}</small></li>` : ''; }).join('');
+    const g = lig.length >= 2 ? (() => { try { return RL.svg(tk); } catch { return ''; } })() : '';
+    return `<details class="ct-det" data-ct-ligacoes="${E(tk)}"><summary>Ligações e estudos (${lig.length + est.length})</summary>${g}${L1 ? `<ul class="ct-esp" aria-label="Ligações">${L1}</ul>` : ''}${L2 ? `<ul class="ct-esp" aria-label="Estudos">${L2}</ul>` : ''}<p class="ct-mut">${E(ES?.AVISO || 'Frequência do passado não é probabilidade do futuro.')} Correlação não indica causa.</p></details>`;
+  }
+
   /* Aprendizado (fase 14): placar de previsões, para a tela de teses ou a ficha. */
   function htmlAprendizado() {
     const a = MEM()?.aprendizado?.();
@@ -163,5 +179,5 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
     });
   }
 
-  return Object.freeze({ VERSAO, htmlEmpresa, htmlPainel, htmlAprendizado, htmlPrecedentes, precedentesDe, pintarPrecedentesMercado });
+  return Object.freeze({ VERSAO, htmlEmpresa, htmlPainel, htmlAprendizado, htmlPrecedentes, htmlLigacoes, precedentesDe, pintarPrecedentesMercado });
 });

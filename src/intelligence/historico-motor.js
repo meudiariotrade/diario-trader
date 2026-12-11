@@ -158,7 +158,7 @@
     const v = reacoes.map((r) => r?.janelas?.[janela]?.pct).filter(fin);
     if (!v.length) return { n: 0, janela };
     const pos = v.filter((x) => x > 0).length;
-    return { n: v.length, janela, mediana: r2(mediana(v)), positivos: pos, pctPositivos: Math.round((pos / v.length) * 100), pior: r2(Math.min(...v)), melhor: r2(Math.max(...v)), amostraPequena: v.length < AMOSTRA_MIN };
+    return { n: v.length, janela, media: r2(v.reduce((a, b) => a + b, 0) / v.length), mediana: r2(mediana(v)), positivos: pos, pctPositivos: Math.round((pos / v.length) * 100), pior: r2(Math.min(...v)), melhor: r2(Math.max(...v)), amostraPequena: v.length < AMOSTRA_MIN };
   }
 
   /* Resultado de uma opinião registrada antes: a previsão está no livro de registros do cérebro central. */
@@ -186,6 +186,8 @@
     const tkAlvo = alvo || (linhas[0]?.ativos || [])[0] || 'IBOV';
     const doAlvo = linhas.map((l) => l.reacoes[tkAlvo]).filter(Boolean);
     const est = { 1: estatistica(doAlvo, 1), 5: estatistica(doAlvo, 5), 30: estatistica(doAlvo, 30) };
+    // v1491: memória de 1, 5 e 30 pregões na camada única de estudos (com amostra e data do cálculo).
+    try { const E = typeof globalThis !== 'undefined' ? globalThis.DiarioEstudos : null; if (E && doAlvo.length) E.publicar([1, 5, 30].map((j) => E.deMemoria(est[j], { ativo: tkAlvo, janela: j + (j === 1 ? ' pregão' : ' pregões'), fonte: 'Catálogo de acontecimentos do app · preços Yahoo Finance', extra: { eventos: linhas.slice(0, 8).map((l) => l.id) } })).filter(Boolean)); } catch {}
     if (linhas.length && !doAlvo.length) lac.push(`Sem preços de ${tkAlvo} nessas datas (o ativo pode não ter histórico gratuito).`);
     if (est[5].n && est[5].amostraPequena) lac.push(`Só ${est[5].n} caso${est[5].n > 1 ? 's' : ''} com preço: é frequência do passado, não probabilidade.`);
     const comOp = linhas.filter((l) => l.opinioes.length || l.antesConsenso);
@@ -459,7 +461,9 @@
         aviso: 'O livro explica o princípio; não previu o acontecimento.',
       });
     }
-    return out.slice(0, 9);
+    const fim = out.slice(0, 9);
+    try { const RL = typeof globalThis !== 'undefined' ? globalThis.DiarioRelacoes : null; RL && fim.length && RL.deLigacoes(fim); } catch {}
+    return fim;
   }
 
   /* Qualidade das análises: por especialista, tipo de acontecimento, classe de ativo, horizonte, tipo de previsão e confiança.
@@ -486,7 +490,9 @@
       const p = prevs.find((x) => x.id === r.ref);
       if (!p) continue;
       /* Sem olhar o futuro ao contrário: resultado precisa usar dado posterior ao registro da previsão. */
-      if ((fin(r.dadoEm) && r.dadoEm < p.em) || (fin(r.em) && r.em < p.em)) { invalidos.push(r.ref); continue; }
+      /* v1491: dadoEm é gravado como texto ISO pela memória central; converte antes de comparar (antes a checagem nunca rodava). */
+      const tDado = fin(r.dadoEm) ? r.dadoEm : typeof r.dadoEm === 'string' ? Date.parse(r.dadoEm) : NaN;
+      if ((fin(tDado) && fin(p.em) && tDado < p.em) || (fin(r.em) && r.em < p.em)) { invalidos.push(r.ref); continue; }
       if (!res.has(r.ref)) res.set(r.ref, r);
     }
     const dims = { especialista: (p) => String(p.origem || 'sem origem').split(':')[0] === 'conselho' ? p.origem : String(p.origem || 'sem origem'), tipoEvento: (p) => p.tipoEvento || eventoDe?.(p) || 'sem acontecimento ligado', classe: (p) => classeAtivo(p.tk), horizonte: (p) => horizonte(p.horizonteDias), tipoPrevisao: (p) => p.categoria || 'sem tipo', confianca: (p) => p.confianca || 'não informada' };

@@ -132,6 +132,8 @@
     const c0 = MOT().contexto(r.body, { ...opts, vivo: v });
     const c = c0 ? { ...c0, atualizadoEm: new Date(r.em).toISOString(), desatualizado: !!r.desatualizado } : null;
     memoCtx.set(chave, { t: Date.now(), c });
+    // v1491: o resultado também vai para a camada única de estudos (Rádio, Bom Dia, Fechamento, Jornal leem de lá).
+    try { const E = root.DiarioEstudos; c && E && E.publicar(E.deContextoSazonal(c)); } catch {}
     if (memoCtx.size > MEMO_MAX) memoCtx.delete(memoCtx.keys().next().value);
     return c;
   }

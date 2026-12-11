@@ -176,7 +176,11 @@
   const eventos = (opts) => buscar('eventos', PUB + '/v1/biblioteca-eventos', opts);
   const horas = (tk, opts) => buscar('horas-' + tk, PUB + '/v1/candles?ativo=' + encodeURIComponent(tk) + '&intervalo=60m1a', {
     ...opts,
-    reduzir: (j) => ({ ...volHora(j.candles, tk), simbolo: j.simbolo || tk, fonte: j.fonte || 'Yahoo Finance', consultadoEm: j.consultadoEm || null }),
+    reduzir: (j) => {
+      const v = { ...volHora(j.candles, tk), simbolo: j.simbolo || tk, fonte: j.fonte || 'Yahoo Finance', consultadoEm: j.consultadoEm || null };
+      try { const E = root && root.DiarioEstudos; E && E.publicar(E.deVolHora(v, { fonte: v.fonte + ' · velas de 60 min', calculadoEm: v.consultadoEm || Date.now() })); } catch {}
+      return v;
+    },
   });
   /** Leitura síncrona do que já está guardado (para a tela pintar sem esperar). */
   /* Reserva do payroll quando a rota oficial falha: mesma regra do Worker (3ª sexta depois da semana
