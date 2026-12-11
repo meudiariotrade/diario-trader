@@ -53,7 +53,7 @@ test('rota: TradingView primeiro, Yahoo só para o que faltou; listagem principa
     throw new Error('url inesperada ' + url);
   };
   const r = await M.cotarAtivos({ br: ['ABEV3', 'LEVE3'], us: ['AAPL'] }, fetcher, AGORA);
-  assert.equal(r.versao, 1455);
+  assert.equal(r.versao, 1475);
   assert.equal(r.itens['BR:ABEV3'].px, 15.59);
   assert.equal(r.itens['US:AAPL'].px, 200);
   assert.equal(r.itens['US:AAPL'].simbolo, 'NASDAQ:AAPL');
