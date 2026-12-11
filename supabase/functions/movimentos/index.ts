@@ -1,4 +1,8 @@
 import { decodeEntidades } from '../_shared/entidades.ts';
+// v1474: camada central de sessão (mesmo arquivo do app). Diz se o pregão à vista de Nova York já é "de hoje",
+// pela hora de Nova York, então a abertura em Brasília acompanha sozinha o horário de verão americano.
+import '../../../src/shared/sessoes-mercado.js';
+import '../../../src/shared/estado-mercado.js';
 // Função MOVIMENTOS — vigia petróleo, minério, dólar, índices etc. Quando um ativo passa do limite do dia (ex.: ±3%),
 // busca as notícias do dia (Google Notícias / Bing, em português e inglês), a IA resume o motivo em 1–2 frases e manda push. pg_cron a cada 5 min.
 // Também: ações da B3 com puxada forte, fluxo estrangeiro da B3 (acao 'fluxo' + aviso acima de R$ 1 bi) e fluxo forte por ação (dados da ponte).
@@ -71,6 +75,9 @@ async function manda(sub: any, title: string, body: string, tag: string) {
 }
 const ja = async (k: string) => !!(await db(`push_log?select=chave&chave=eq.${encodeURIComponent(k)}`))?.length;
 const marca = (k: string) => db('push_log', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ chave: k, em: new Date().toISOString() }) }).catch(() => {});
+// v1474: S&P e EWZ antes do pregão à vista de NY trazem a variação do pregão anterior; não viram movimento nem divergência de hoje.
+const VISTA_NY = new Set(['SP:SPX', 'AMEX:EWZ']);
+const nyDoDia = (t = Date.now()) => { try { return (globalThis as any).DiarioEstadoMercado?.vistaEuaDoDia?.(t, 20) === true; } catch { return false; } };
 const fmt = (v: number, c = 2) => v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
 // divergência: a matéria-prima andou forte e a ação ligada a ela não acompanhou (só no pregão)
 const PARES: [string, string, string, string][] = [['ICEEUR:BRN1!', 'BMFBOVESPA:PETR4', 'Petróleo', 'PETR4'], ['SGX:FEF1!', 'BMFBOVESPA:VALE3', 'Minério', 'VALE3'], ['SP:SPX', 'BMFBOVESPA:IBOV', 'S&P 500', 'Ibovespa']];
@@ -128,7 +135,8 @@ Deno.serve(async (req) => {
   for (const [nome, sym, , lim, b3, q, pre] of ATIVOS) {
     const c = C[sym]; if (!c || !isFinite(c.v)) continue;
     if ((dsem === 0 || dsem === 6) && !/BTC/.test(sym)) continue; // fim de semana: só cripto
-    if (/BMFBOVESPA/.test(sym) && !pregao && !b.teste) continue;
+    if (/BMFBOVESPA/.test(sym) && (!pregao || min < 620) && !b.teste) continue; // v1474: 20 min de folga do atraso da fonte depois da abertura
+    if (VISTA_NY.has(sym) && !nyDoDia() && !b.teste) continue; // v1474: ainda é o pregão anterior em NY
     const dir = c.v > 0 ? 'a' : 'b', alvo: [any, string][] = [];
     for (const s of subs) {
       const l = Number(s.prefs?.movLim?.[sym]); const L = isFinite(l) && l > 0 ? l : lim;
@@ -146,6 +154,7 @@ Deno.serve(async (req) => {
   }
   if (pregao && min >= 630) for (const [ms, as, mn, an] of PARES) {
     const x = C[ms], y = C[as]; if (!x || !y) continue;
+    if (VISTA_NY.has(ms) && !nyDoDia()) continue; // v1474: só compara S&P × Ibovespa com os dois pregões do dia abertos
     const forte = Math.abs(x.v) >= 2, contra = Math.sign(y.v) !== Math.sign(x.v) || Math.abs(y.v) < Math.abs(x.v) * 0.25;
     if (!forte || !contra) continue;
     const tit = `Divergência: ${mn} × ${an}`, corpo = `${mn} ${x.v > 0 ? '+' : ''}${fmt(x.v, 1)}% e ${an} ${y.v > 0 ? '+' : ''}${fmt(y.v, 1)}%. ${an} não acompanhou: pode ser força relativa ${x.v > 0 ? 'fraca' : 'forte'} da ação ou um ajuste ainda por vir. Confira antes de operar.`;
@@ -153,7 +162,7 @@ Deno.serve(async (req) => {
     const kg = `divg:${ms}:${dia}`; if (!(await ja(kg))) { await marca(kg); await db('movimentos', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ dia, ativo: tit, simbolo: ms + '|' + as, variacao: x.v, preco: y.v, motivo: corpo, manchetes: [], b3: an }) }).catch(() => {}); }
   }
   // ações da B3 com puxada forte (qualquer empresa líquida): 5% por padrão; ações que você opera, 3%
-  if (pregao && min >= 615) try {
+  if (pregao && min >= 620) try { // v1474: era 10h15; com o atraso de 15 min da fonte a variação ainda podia ser a de ontem
     const r = await fetch('https://scanner.tradingview.com/brazil/scan', { method: 'POST', signal: AbortSignal.timeout(10_000), body: JSON.stringify({ filter: [{ left: 'Value.Traded', operation: 'greater', right: 30_000_000 }, { left: 'change', operation: 'not_in_range', right: [-3, 3] }, { left: 'type', operation: 'equal', right: 'stock' }], columns: ['name', 'description', 'close', 'change', 'Value.Traded'], sort: { sortBy: 'change', sortOrder: 'desc' }, range: [0, 60] }) });
     const A = ((await r.json())?.data || []).map((x: any) => ({ tk: String(x.d[0]), nome: String(x.d[1] || '').replace(/\s+(S\.?A\.?|SA|Pfd|Participacoes.*|Holding.*)$/i, '').trim(), p: +x.d[2], v: +x.d[3] })).filter((a: any) => !['PETR4', 'VALE3'].includes(a.tk));
     if (A.length) {

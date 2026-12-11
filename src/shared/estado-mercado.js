@@ -318,6 +318,15 @@
    usEstendido:L0.euaEstendido.aberto===true&&L0.euaVista.aberto!==true,ewzAdrsNegociando:L0.euaEstendido.aberto===true,futurosEuaAberto:L0.futurosEua.aberto===true,
    futurosEuaVerificado:L0.futurosEua.verificado,faseEua:L0.euaEstendido.fase,mercados:L0};
  }
+ /* v1474: a variação de um ativo à vista de Nova York (S&P, Nasdaq, Dow, EWZ, ADRs) só é "de hoje" com o pregão regular aberto
+    e depois da folga do atraso da fonte. Antes disso ela ainda é a do pregão anterior. A hora vem de Nova York (America/New_York),
+    então a abertura em Brasília muda sozinha com o horário de verão americano (10h30 ou 11h30). */
+ function vistaEuaDoDia(now=Date.now(),folgaMin=20){
+  const t=new Date(now).getTime();if(!Number.isFinite(t))return false;
+  const ab=mercadosAbertos(t);if(!ab.usVistaAberto)return false;
+  const S=root.DiarioSessoes;if(!S||typeof S.local!=='function')return false;
+  return S.local(t,'America/New_York').minute>=570+Math.max(0,+folgaMin||0);
+ }
  /* Itens prontos para narrativa: só o que passou na validação, com rótulo de sessão. */
  function paraNarrativa(lt){
   if(!lt)return null;
@@ -359,5 +368,5 @@
   }
   return {ok:!violacoes.length,violacoes};
  }
- root.DiarioEstadoMercado=Object.freeze({SESSOES,instrumento,chave,estado,classificar,comparar,leitura,mercadosAbertos,paraNarrativa,validarTexto,registrar,reversao,REGRAS_EDITORIAIS,catalogo:()=>Object.keys(CAT),version:1474});
+ root.DiarioEstadoMercado=Object.freeze({SESSOES,instrumento,chave,estado,classificar,comparar,leitura,mercadosAbertos,vistaEuaDoDia,paraNarrativa,validarTexto,registrar,reversao,REGRAS_EDITORIAIS,catalogo:()=>Object.keys(CAT),version:1474});
 })(typeof window!=='undefined'?window:globalThis);

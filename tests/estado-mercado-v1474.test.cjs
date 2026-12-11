@@ -239,3 +239,24 @@ test('Integração: Rádio (app e worker) usam a camada central e barram roteiro
   assert.ok(html.indexOf('src/shared/estado-mercado.js') > 0 && html.indexOf('src/shared/estado-mercado.js') < html.indexOf('src/intelligence/etapa1.js'));
   assert.match(fs.readFileSync(path.join(raiz, 'src/service-worker.js'), 'utf8'), /"src\/shared\/estado-mercado\.js"/);
 });
+
+test('13. Abertura de Nova York segue o horário de verão americano sozinha (card Movimentos fortes)', () => {
+  // Dezembro (horário padrão): NY abre 11h30 de Brasília. 10h30 ainda é o pregão anterior.
+  assert.equal(E.vistaEuaDoDia(ms('2026-12-11T13:30:00Z')), false, '10h30 BRT em dezembro: NY fechada');
+  assert.equal(E.vistaEuaDoDia(ms('2026-12-11T14:40:00Z')), false, '11h40 BRT: dentro da folga de 20 min do atraso da fonte');
+  assert.equal(E.vistaEuaDoDia(ms('2026-12-11T14:55:00Z')), true, '11h55 BRT: variação do dia');
+  // Março de 2027: na sexta 12/03 ainda é horário padrão; a partir de 15/03 NY abre 10h30 de Brasília.
+  assert.equal(E.vistaEuaDoDia(ms('2027-03-12T14:10:00Z')), false, '11h10 BRT antes do horário de verão: NY fechada');
+  assert.equal(E.vistaEuaDoDia(ms('2027-03-15T13:55:00Z')), true, '10h55 BRT com horário de verão: NY aberta');
+  // Fim de semana e feriado americano.
+  assert.equal(E.vistaEuaDoDia(ms('2026-12-12T16:00:00Z')), false);
+  assert.equal(E.vistaEuaDoDia(ms('2026-12-25T16:00:00Z')), false);
+  // O worker de movimentos e o card usam a mesma regra (nada de hora fixa de Brasília).
+  const fn = fs.readFileSync(path.join(raiz, 'supabase/functions/movimentos/index.ts'), 'utf8');
+  assert.match(fn, /src\/shared\/estado-mercado\.js/);
+  assert.match(fn, /VISTA_NY\.has\(ms\) && !nyDoDia\(\)/);
+  assert.match(fn, /VISTA_NY\.has\(sym\) && !nyDoDia\(\)/);
+  const card = fs.readFileSync(path.join(raiz, 'src/domains/layers/04-design-e-navegacao.js'), 'utf8');
+  assert.match(card, /E\.vistaEuaDoDia\(t, 20\)/);
+  assert.match(fs.readFileSync(path.join(raiz, 'src/app-layers.js'), 'utf8'), /E\.vistaEuaDoDia\(t, 20\)/);
+});
