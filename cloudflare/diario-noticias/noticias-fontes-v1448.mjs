@@ -130,8 +130,17 @@ export const LOTE_V1448 = 15;
 export const POR_FONTE_V1448 = 20;
 export const COTAS_V1448 = Object.freeze({ brasil: 90, exterior: 100, cripto: 50 });
 
+/** Fonte que publica em inglês: perfis do X, buscas do Google em inglês e portais de fora (menos os brasileiros de cripto). */
+export function inglesV1448(fonte) {
+  if (!fonte) return false;
+  if (fonte.formato === 'x') return true;
+  if (fonte.formato === 'gnews') return /[?&]hl=en/.test(fonte.url);
+  return fonte.grupo !== 'brasil' && !['livecoins', 'portaldobitcoin'].includes(fonte.id);
+}
 function item(fonte, t, l, d, tm, extra) {
-  return { t, l, fonte: extra || fonte.nome, d: new Date(d).toISOString(), tema: tm, fid: fonte.id };
+  const x = { t, l, fonte: extra || fonte.nome, d: new Date(d).toISOString(), tema: tm, fid: fonte.id };
+  if (inglesV1448(fonte)) x.en = 1;
+  return x;
 }
 function valido(t, l, d, agora) {
   return t.length >= 12 && l && Number.isFinite(d) && d <= agora + 300000 && d >= agora - DIA && !RUIDO.test(normal(t));
@@ -257,6 +266,43 @@ export function montarItensV1448(novosPorFonte, anteriores, agora = Date.now(), 
   return out;
 }
 
+/* Tradução das manchetes em inglês, feita uma vez na borda para todas as abas.
+   Gratuita (tradutor público do Google), em poucos lotes por coleta; o que falhar fica em inglês,
+   tenta de novo na próxima coleta e o app ainda traduz no aparelho. */
+export const TRADUCAO_LOTES_V1448 = 4;
+export const TRADUCAO_POR_LOTE_V1448 = 15;
+export async function traduzirTitulosV1448(fetcher, titulos) {
+  const q = titulos.map((t) => t.replace(/\s+/g, ' ').trim()).join('\n');
+  const r = await fetcher('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=pt&dt=t&q=' + encodeURIComponent(q),
+    { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+  if (!r.ok) throw Error('Tradução HTTP ' + r.status);
+  const corpo = await r.json();
+  const texto = Array.isArray(corpo?.[0]) ? corpo[0].map((p) => String(p?.[0] || '')).join('') : '';
+  const linhas = texto.split('\n').map((x) => x.trim());
+  if (linhas.length !== titulos.length || linhas.some((x) => x.length < 3)) throw Error('Tradução incompleta');
+  return linhas;
+}
+export async function traduzirItensV1448(fetcher, itens, anteriores = []) {
+  const prev = new Map();
+  for (const x of Array.isArray(anteriores) ? anteriores : []) if (x?.tOrig && x.l) prev.set(x.l, x);
+  const pendentes = [];
+  for (const x of itens) {
+    if (!x.en || x.tOrig) continue;
+    const p = prev.get(x.l);
+    if (p && p.tOrig === x.t) { x.tOrig = x.t; x.t = p.t; continue; }
+    pendentes.push(x);
+  }
+  const lotes = [];
+  for (let i = 0; i < pendentes.length && lotes.length < TRADUCAO_LOTES_V1448; i += TRADUCAO_POR_LOTE_V1448) lotes.push(pendentes.slice(i, i + TRADUCAO_POR_LOTE_V1448));
+  const res = await Promise.allSettled(lotes.map((l) => traduzirTitulosV1448(fetcher, l.map((x) => x.t))));
+  let feitas = 0;
+  res.forEach((r, i) => {
+    if (r.status !== 'fulfilled') return;
+    lotes[i].forEach((x, j) => { const pt = r.value[j]; if (pt && pt !== x.t) { x.tOrig = x.t; x.t = pt; feitas++; } });
+  });
+  return feitas;
+}
+
 /**
  * Coleta da v1448. `anterior` é o snapshot gravado na coleta passada; `agrupar` é o agrupador
  * de eventos do Worker de produção (recebe só as manchetes novas, para poupar CPU).
@@ -282,6 +328,8 @@ export async function coletarNoticiasV1448(fetcher = fetch, agora = Date.now(), 
   });
   for (const id of Object.keys(estado)) if (!lista.some((f) => f.id === id)) delete estado[id];
   const itens = montarItensV1448(novos, anterior?.itens, agora, lista);
+  let traduzidasV1448 = 0;
+  try { traduzidasV1448 = await traduzirItensV1448(fetcher, itens, anterior?.itens); } catch { /* segue em inglês */ }
   const vistos = new Set((Array.isArray(anterior?.itens) ? anterior.itens : []).map((x) => x?.l));
   const novosItens = itens.filter((x) => !vistos.has(x.l)).slice(0, 120);
   const fontesOk = [], fontesIndisponiveis = [];
@@ -293,6 +341,7 @@ export async function coletarNoticiasV1448(fetcher = fetch, agora = Date.now(), 
     fontesOk, fontesIndisponiveis,
     fontesTotalV1448: contagemFontesV1448(lista),
     rodadaV1448: proxima,
+    traduzidasV1448,
     estadoFontesV1448: estado,
   };
 }
