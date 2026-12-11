@@ -255,7 +255,7 @@ try {
       );
       if (z && !e) {
         const M = document.body;
-        e = { x: s.scrollX || 0, y: s.scrollY || 0, styles: {} };
+        e = { x: s.scrollX || 0, y: s.scrollY || 0, styles: {}, rota: s.DiarioRotas?.current?.() }; // v1483: guarda a tela para saber se o menu trocou de tela
         for (const E of ["position", "top", "left", "right", "width"])
           e.styles[E] = M.style[E];
         (M.classList.add("ui-overlay-open"),
@@ -269,7 +269,9 @@ try {
         e = null;
         const E = document.body;
         for (const [u, P] of Object.entries(M.styles)) E.style[u] = P;
-        (E.classList.remove("ui-overlay-open"), s.scrollTo(M.x, M.y));
+        // v1483: se o menu abriu outra tela, ela começa no topo em vez de herdar a rolagem da tela anterior.
+        const trocou = M.rota && s.DiarioRotas?.current?.() !== M.rota;
+        (E.classList.remove("ui-overlay-open"), trocou ? s.scrollTo(0, 0) : s.scrollTo(M.x, M.y));
       }
     }
     let Y = !1;
