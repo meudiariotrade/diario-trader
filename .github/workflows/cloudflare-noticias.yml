@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths:
       - 'cloudflare/diario-noticias/macro-gerado.mjs'
+      - 'cloudflare/diario-noticias/bom-dia-editorial-v1413.mjs'
+      - 'src/shared/estado-mercado.js'
+      - 'src/shared/sessoes-mercado.js'
+      - 'tests/estado-mercado-v1474.test.cjs'
       - 'scripts/gerar-worker-macro.cjs'
       - 'tests/cvm-teses-eua-v1167.test.cjs'
       - 'cloudflare/diario-noticias/producao-snapshot-v894.mjs'
@@ -132,6 +136,7 @@ jobs:
       - run: node --check cloudflare/diario-noticias/ewz-tv-v1311.mjs && node --test tests/v1311-ewz-tv.test.cjs
       - run: node --check cloudflare/diario-noticias/telegram-worker-v1314.mjs && node --test tests/v1314-telegram-worker.test.cjs tests/v1298-telegram-jornais.test.cjs
       - run: node --check cloudflare/diario-noticias/telegram-jornal-v1451.mjs && node --test tests/v1451-jornal-2.test.cjs
+      - run: node --check src/shared/estado-mercado.js && node --check cloudflare/diario-noticias/bom-dia-editorial-v1413.mjs && node --test tests/estado-mercado-v1474.test.cjs tests/bom-dia-editorial-v1413.test.cjs
       - run: node --check cloudflare/diario-noticias/telegram-pulso-v1457.mjs && node --test tests/v1457-pulso-telegram.test.cjs
       - run: node --check cloudflare/diario-noticias/historico-v1447.mjs && node --test tests/v1447-historico.test.cjs tests/v1450-associativo.test.cjs tests/v1452-limites.test.cjs
       - run: node --check cloudflare/diario-noticias/noticias-fontes-v1448.mjs && node --test tests/v1448-mais-fontes-noticias.test.cjs

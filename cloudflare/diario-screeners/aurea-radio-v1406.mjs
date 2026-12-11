@@ -1,5 +1,7 @@
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
 import {generate} from './aurea-resumao-v904.mjs';
+import '../../src/shared/sessoes-mercado.js';
+import '../../src/shared/estado-mercado.js';
 
 /* v1407 — Cérebro da Rádio do Pregão 2.0 integrado ao Schwartz 2.0 (Cloudflare Worker, fora do Supabase).
  * Fonte única de verdade: consome as análises estruturadas já produzidas pelo Schwartz 2.0 (/v1/dados-saiu)
@@ -96,7 +98,12 @@ export async function radioAureaV1406(request,env){
  const horaSP=plain(b.horaSP,16),horaNY=plain(b.horaNY,16);
  const sessao=b.sessao&&typeof b.sessao==='object'?b.sessao:{};
  const humor=b.humor&&typeof b.humor==='object'?b.humor:{};
- const fmtLista=arr=>Array.isArray(arr)?arr.slice(0,12).map(x=>plain(x?.n,32)+(x?.px?' ('+plain(x.px,24)+')':'')+': '+plain(x?.var,24)).filter(Boolean).join('; '):'';
+ // v1474: cada item leva a sessão a que pertence (fechamento anterior nunca é movimento de agora).
+ const SESSAO_FALADA={REGULAR_SESSION:'sessão de hoje, agora',FUTURES_SESSION:'futuros, sessão atual, agora',PRE_MARKET:'pré-mercado, agora',AFTER_HOURS:'pós-mercado, agora',LAST_CLOSE:'FECHAMENTO ANTERIOR, não é movimento de agora',DELAYED:'cotação com atraso'};
+ const fmtLista=arr=>Array.isArray(arr)?arr.slice(0,12).filter(x=>x&&x.sessao!=='UNAVAILABLE').map(x=>plain(x?.falado||x?.n,48)+(x?.px?' ('+plain(x.px,24)+')':'')+': '+plain(x?.var,24)
+  +(x?.sessao?' ['+(SESSAO_FALADA[x.sessao]||plain(x.sessao,20))+(x.sessao==='LAST_CLOSE'&&x.data?' de '+plain(x.data,10):'')+(x.sessao==='DELAYED'&&x.atrasoMin?' de '+Number(x.atrasoMin)+' min':'')+']':'')).filter(Boolean).join('; '):'';
+ const em=b.estadoMercado&&typeof b.estadoMercado==='object'?b.estadoMercado:null;
+ const listaTxt=(v,n,max)=>(Array.isArray(v)?v:[]).slice(0,n).map(x=>plain(typeof x==='string'?x:x?.rotulo,max)).filter(Boolean);
  const agendaProximos=(Array.isArray(b.agendaProximos)?b.agendaProximos:Array.isArray(b.agenda)?b.agenda:[]).slice(0,5).map(x=>plain(x,120)).filter(Boolean);
  const agendaDivulgados=(Array.isArray(b.agendaDivulgados)?b.agendaDivulgados:[]).slice(0,4).map(x=>plain(x,120)).filter(Boolean);
  const analisesSchwartz=(Array.isArray(b.analisesSchwartz)?b.analisesSchwartz:[]).slice(0,4).map(limparSchwartzItem).filter(Boolean);
@@ -118,6 +125,10 @@ export async function radioAureaV1406(request,env){
   exterior:fmtLista(b.us),
   futurosEua:fmtLista(b.futuros),
   cripto:fmtLista(b.cripto),
+  estadoDosMercados:listaTxt(em?.estado,4,120),
+  periodosDiferentes:listaTxt(em?.periodosDiferentes,6,220),
+  alertasDeDados:listaTxt(em?.alertas,6,160),
+  indisponiveis:listaTxt(em?.indisponiveis,8,60),
   interpretacao:plain(b.interpretacao,200),
   analisesSchwartz,
   agendaProximos,
@@ -135,6 +146,8 @@ export async function radioAureaV1406(request,env){
   }:null
  };
 
+ const E=globalThis.DiarioEstadoMercado;
+ const REGRAS=E?.REGRAS_EDITORIAIS||'';
  const perfil={
   bloomberg:'Você é o âncora titular da Rádio do Pregão, jornalista financeiro sênior estilo Bloomberg em português brasileiro: sóbrio, preciso, analítico, elegante e com autoridade de mesa institucional.',
   energetica:'Você é a voz titular da Rádio do Pregão, locutor energético de rádio de mercado em português brasileiro: ritmo vivo, dinâmico e envolvente.',
@@ -171,7 +184,7 @@ export async function radioAureaV1406(request,env){
   'ARQUITETURA EDITORIAL DE COMENTARISTA DE MERCADO (6 BLOCOS COM TRANSIÇÕES NATURAIS): '+
   'Organize a apresentação em fluxo contínuo (sem parecer lista corrida nem tópicos engessados): '+
   '1) Abertura: apresente o momento do dia, o cenário geral e o que merece maior atenção. '+
-  '2) Panorama internacional e futuros americanos: explique S&P quinhentos, Nasdaq e Dow Jones destacando quem lidera o movimento, conectando juros, dólar, commodities e cripto sem atribuir causalidade sem evidência. '+
+  '2) Panorama internacional e futuros americanos: comece pelo estado dos mercados em "estadoDosMercados". Os futuros (S&P, Nasdaq e Dow futuros) são instrumentos diferentes dos índices à vista; narre o movimento de agora só com itens marcados como "agora". Itens marcados como FECHAMENTO ANTERIOR vão no passado ("o Nasdaq à vista fechou ontem em recuo de..."), nunca como movimento atual e nunca misturados à variação dos futuros. Use "periodosDiferentes" para explicar quando os números não são do mesmo período. Conecte juros, dólar, commodities e cripto sem atribuir causalidade sem evidência. '+
   '3) Destaques macroeconômicos e decisões de juros: dê posição de destaque a decisões de bancos centrais (Fed, Copom/Selic, BCE) e inflação/emprego, separando fato, surpresa e mudança econômica efetiva (nunca confunda surpresa zero com ausência de mudança), e incluindo o contraponto crítico do Munger quando houver. '+
   '4) Brasil: câmbio, Ibovespa, juros e acontecimentos locais relevantes. '+
   '5) Agenda econômica como apresentador: organize cronologicamente, agrupe indicadores do mesmo horário numa explicação fluida informando horário por extenso, país, o que o indicador mede, expectativa quando houver e por que importa — nunca leia como lista mecânica nem use abreviações como "proj.". '+
@@ -186,6 +199,7 @@ export async function radioAureaV1406(request,env){
   '3) Traduza siglas para fala fluida: "IBOV" = "Ibovespa"; "USD/BRL" = "dólar"; "S&P 500" = "S&P quinhentos"; "S&P fut." = "futuro do S&P"; "Nasdaq fut." = "futuro da Nasdaq"; "Dow fut." = "futuro do Dow Jones"; "SGX FEF2!" = "minério de ferro em Singapura"; "DXY" = "índice dólar"; "EWZ" = "E T F brasileiro em Nova York"; "BTC" = "Bitcoin"; "ETH" = "Ethereum"; "SOL" = "Solana"; "DI1" = "juros futuros"; "pb" = "pontos-base". '+
   '4) Horários falados: "12:00" = "meio-dia", "10:30" = "dez e meia da manhã", "16:00" = "quatro da tarde", "18:30" = "seis e meia da tarde". '+
   '5) Use EXCLUSIVAMENTE os números e fatos recebidos; nunca invente cotações, horários ou recomendações de compra/venda. '+
+  'INTELIGÊNCIA CENTRAL DE MERCADO (v1474, OBRIGATÓRIO):\n'+REGRAS+' Itens em "indisponiveis" não podem ser citados com número. '+
   'Responda SOMENTE com JSON válido: {"resultado":{"manchete":"frase jornalística curta em português de até 75 caracteres","roteiro":"texto corrido em português pronto para locução"}}.';
 
  const prompt='Dados ao vivo do Diário de Trader para '+programa.nome+' ('+formato+'):\n'+JSON.stringify(dados);
@@ -203,5 +217,13 @@ export async function radioAureaV1406(request,env){
  const roteiro=plain(obj?.roteiro,5600);
  const manchete=plain(obj?.manchete,90)||programa.nome+' · Rádio do Pregão';
  if(!roteiro||roteiro.length<40)return respond({erro:'Roteiro da Rádio veio incompleto.'},502);
+ // v1474: guarda pós-geração com o relógio do servidor. Texto que diz que mercado fechado "abriu", "sobe" ou "cai"
+ // agora é recusado; o app então usa o roteiro local, que segue a sessão de cada cotação.
+ if(E){
+  const temTempoReal=['br','us','futuros','cripto'].some(k=>Array.isArray(b[k])&&b[k].some(x=>x?.tempoReal===true));
+  const ctx={mercados:E.mercadosAbertos(Date.now()).mercados,itens:temTempoReal?[{tempoReal:true}]:[]};
+  const guarda=E.validarTexto(roteiro,ctx);
+  if(!guarda.ok)return respond({erro:'Roteiro contradiz o estado dos mercados.',codigo:'roteiro_incoerente',violacoes:guarda.violacoes.slice(0,4).map(v=>v.regra)},422);
+ }
  return respond({ok:true,programa:programaKey,programaNome:programa.nome,formato,manchete,roteiro,usaSchwartz:schwartzIds.length>0,schwartzIds,modelo:output.model,gerado:new Date().toISOString()});
 }
