@@ -24,8 +24,14 @@
     {
       "binding": "RADAR",
       "service": "diario-radar"
+    },
+    {
+      "binding": "CONSELHO",
+      "service": "diario-screeners-quant",
+      "entrypoint": "InternoV1245"
     }
   ],
+  "ai": {"binding": "AI"},
   "d1_databases": [
     {
       "binding": "HISTORICO",
