@@ -10,7 +10,20 @@
  const S=SESSOES;
  // tipo: indice_vista | futuro_indice | fx_vista | fx_futuro | etf | adr | commodity | cripto | taxa | indice_dolar | volatilidade
  // grade: US_VISTA (só pregão regular) | US_ACAO (pré/regular/pós/overnight) | CME (Globex) | B3_VISTA | B3_FUT | FX (24/5) | CRIPTO (24/7) | LOCAL (praça estrangeira)
- const L=(tz,janelas,mercado)=>({grade:'LOCAL',tz,janelas,mercado,feriadoVerificado:false});
+ // v1489: calendários de feriados das praças estrangeiras (fonte: circulares/calendários oficiais das bolsas).
+ // Cobertura: dez/2026 a dez/2027. Fora disso (ou praça sem calendário) o feriado segue "não verificado".
+ // meia: fechamento antecipado (minutos no horário local). Conferir e atualizar todo ano.
+ const CAL_EXT={
+  XETRA:{fechado:['2026-12-24','2026-12-25','2026-12-31','2027-01-01','2027-03-26','2027-03-29','2027-12-24','2027-12-31'],meia:{}},
+  EURONEXT:{fechado:['2026-12-25','2027-01-01','2027-03-26','2027-03-29'],meia:{'2026-12-24':845,'2026-12-31':845,'2027-12-24':845,'2027-12-31':845}},
+  LSE:{fechado:['2026-12-25','2026-12-28','2027-01-01','2027-03-26','2027-03-29','2027-05-03','2027-05-31','2027-08-30','2027-12-27','2027-12-28'],meia:{'2026-12-24':750,'2026-12-31':750,'2027-12-24':750,'2027-12-31':750}},
+  HKEX:{fechado:['2026-12-25','2027-01-01','2027-02-08','2027-02-09','2027-03-26','2027-03-29','2027-04-05','2027-05-13','2027-06-09','2027-07-01','2027-09-16','2027-10-01','2027-10-08','2027-12-27'],meia:{'2026-12-24':720,'2026-12-31':720,'2027-02-05':720,'2027-12-24':720,'2027-12-31':720}},
+  CHINA:{fechado:['2027-01-01','2027-02-05','2027-02-08','2027-02-09','2027-02-10','2027-02-11','2027-02-12','2027-04-05','2027-05-03','2027-05-04','2027-05-05','2027-06-09','2027-09-15','2027-10-01','2027-10-04','2027-10-05','2027-10-06','2027-10-07'],meia:{}},
+  TSE:{fechado:['2026-12-31','2027-01-01','2027-01-11','2027-02-11','2027-02-23','2027-03-22','2027-04-29','2027-05-03','2027-05-04','2027-05-05','2027-07-19','2027-08-11','2027-09-20','2027-09-23','2027-10-11','2027-11-03','2027-11-23','2027-12-31'],meia:{}}
+ };
+ for(const c of Object.values(CAL_EXT))c.set=new Set(c.fechado);
+ const CAL_COBRE=d=>d>='2026-12-01'&&d<='2027-12-31';
+ const L=(tz,janelas,mercado,cal)=>({grade:'LOCAL',tz,janelas,mercado,...(cal&&CAL_EXT[cal]?{cal}:{feriadoVerificado:false})});
  const CAT={
   '^GSPC':{nome:'S&P 500 à vista',falado:'S&P quinhentos à vista',tipo:'indice_vista',grade:'US_VISTA',mercado:'NYSE',par:'ES=F'},
   '^IXIC':{nome:'Nasdaq Composite à vista',falado:'Nasdaq Composite à vista',tipo:'indice_vista',grade:'US_VISTA',mercado:'Nasdaq',par:'NQ=F'},
@@ -24,7 +37,7 @@
   'BZ=F':{nome:'Petróleo Brent',falado:'petróleo Brent',tipo:'commodity',grade:'CME',mercado:'ICE'},
   'GC=F':{nome:'Ouro',falado:'ouro',tipo:'commodity',grade:'CME',mercado:'COMEX'},
   'TIO=F':{nome:'Minério de ferro (Singapura)',falado:'minério de ferro em Singapura',tipo:'commodity',grade:'DESCONHECIDA',mercado:'SGX'},
-  'DCE:I':{nome:'Minério de ferro (Dalian)',falado:'minério de ferro em Dalian',tipo:'commodity',...L('Asia/Shanghai',[[540,690],[810,900],[1260,1380]],'DCE')},
+  'DCE:I':{nome:'Minério de ferro (Dalian)',falado:'minério de ferro em Dalian',tipo:'commodity',...L('Asia/Shanghai',[[540,690],[810,900],[1260,1380]],'DCE','CHINA')},
   'DX-Y.NYB':{nome:'DXY',falado:'DXY',tipo:'indice_dolar',grade:'FX',mercado:'ICE'},
   'US10Y':{nome:'Treasury 10 anos',falado:'juro do Treasury de dez anos',tipo:'taxa',grade:'FX',mercado:'EUA'},
   'BRL=X':{nome:'Dólar à vista',falado:'dólar à vista',tipo:'fx_vista',grade:'FX',mercado:'Câmbio',par:'WDO'},
@@ -39,16 +52,16 @@
   'ETH-USD':{nome:'Ethereum',falado:'ethereum',tipo:'cripto',grade:'CRIPTO',mercado:'Cripto'},
   'SOL-USD':{nome:'Solana',falado:'solana',tipo:'cripto',grade:'CRIPTO',mercado:'Cripto'},
   'XRP-USD':{nome:'XRP',falado:'XRP',tipo:'cripto',grade:'CRIPTO',mercado:'Cripto'},
-  '^N225':{nome:'Nikkei 225',falado:'Nikkei',tipo:'indice_vista',...L('Asia/Tokyo',[[540,690],[750,930]],'Tóquio')},
+  '^N225':{nome:'Nikkei 225',falado:'Nikkei',tipo:'indice_vista',...L('Asia/Tokyo',[[540,690],[750,930]],'Tóquio','TSE')},
   '^KS11':{nome:'Kospi',falado:'Kospi',tipo:'indice_vista',...L('Asia/Seoul',[[540,930]],'Seul')},
   '^TWII':{nome:'Taiex',falado:'Taiex',tipo:'indice_vista',...L('Asia/Taipei',[[540,810]],'Taipé')},
-  '000001.SS':{nome:'Xangai Composto',falado:'bolsa de Xangai',tipo:'indice_vista',...L('Asia/Shanghai',[[570,690],[780,900]],'Xangai')},
-  '399001.SZ':{nome:'Shenzhen Component',falado:'bolsa de Shenzhen',tipo:'indice_vista',...L('Asia/Shanghai',[[570,690],[780,900]],'Shenzhen')},
-  '^HSI':{nome:'Hang Seng',falado:'Hang Seng',tipo:'indice_vista',...L('Asia/Hong_Kong',[[570,720],[780,960]],'Hong Kong')},
-  '^GDAXI':{nome:'DAX',falado:'DAX, de Frankfurt',tipo:'indice_vista',...L('Europe/Berlin',[[540,1050]],'Frankfurt')},
-  '^STOXX50E':{nome:'Euro Stoxx 50',falado:'Euro Stoxx cinquenta',tipo:'indice_vista',...L('Europe/Berlin',[[540,1050]],'Zona do euro')},
-  '^FTSE':{nome:'FTSE 100',falado:'FTSE cem, de Londres',tipo:'indice_vista',...L('Europe/London',[[480,990]],'Londres')},
-  '^FCHI':{nome:'CAC 40',falado:'CAC quarenta, de Paris',tipo:'indice_vista',...L('Europe/Paris',[[540,1050]],'Paris')}
+  '000001.SS':{nome:'Xangai Composto',falado:'bolsa de Xangai',tipo:'indice_vista',...L('Asia/Shanghai',[[570,690],[780,900]],'Xangai','CHINA')},
+  '399001.SZ':{nome:'Shenzhen Component',falado:'bolsa de Shenzhen',tipo:'indice_vista',...L('Asia/Shanghai',[[570,690],[780,900]],'Shenzhen','CHINA')},
+  '^HSI':{nome:'Hang Seng',falado:'Hang Seng',tipo:'indice_vista',...L('Asia/Hong_Kong',[[570,720],[780,960]],'Hong Kong','HKEX')},
+  '^GDAXI':{nome:'DAX',falado:'DAX, de Frankfurt',tipo:'indice_vista',...L('Europe/Berlin',[[540,1050]],'Frankfurt','XETRA')},
+  '^STOXX50E':{nome:'Euro Stoxx 50',falado:'Euro Stoxx cinquenta',tipo:'indice_vista',...L('Europe/Berlin',[[540,1050]],'Zona do euro','XETRA')},
+  '^FTSE':{nome:'FTSE 100',falado:'FTSE cem, de Londres',tipo:'indice_vista',...L('Europe/London',[[480,990]],'Londres','LSE')},
+  '^FCHI':{nome:'CAC 40',falado:'CAC quarenta, de Paris',tipo:'indice_vista',...L('Europe/Paris',[[540,1050]],'Paris','EURONEXT')}
  };
  const ADRS=['PBR','PBR.A','VALE','ITUB','BBD','BBDO','ABEV','SBS','GGB','SID','ERJ','EBR','CIG','UGP','BSBR','BDORY','XP','NU','STNE','PAGS','SUZ','BRFS','TIMB','VIV','CBD','AZUL','BAK','ELP','CSAN'];
  for(const a of ADRS)CAT[a]={nome:a+' (ADR)',falado:'ADR '+a.split('.')[0],tipo:'adr',grade:'US_ACAO',mercado:'NYSE'};
@@ -97,10 +110,14 @@
    return {aberto:!fech,fase:fech?'fechado':'24h',data:n.minute>=1020?shift(n.date,1):n.date,verificado:true,motivo:fech?'Fim de semana do mercado de câmbio':null};
   }
   if(meta.grade==='LOCAL'){
-   const n=local(t,meta.tz),dentro=!n.weekend&&meta.janelas.some(([a,b])=>n.minute>=a&&n.minute<b);
-   const primeira=meta.janelas[0][0],ultima=meta.janelas[meta.janelas.length-1][1];
-   return {aberto:dentro,fase:dentro?'regular':n.weekend?'fechado':n.minute<primeira?'pre':n.minute>=ultima?'pos':'intervalo',data:n.date,verificado:false,
-    abertura:primeira,motivo:dentro?null:n.weekend?'Fim de semana':'Fora do horário local','feriadoVerificado':false};
+   const n=local(t,meta.tz),cal=meta.cal&&CAL_EXT[meta.cal],cobre=!!cal&&CAL_COBRE(n.date);
+   const feriado=cobre&&cal.set.has(n.date);
+   const corte=cobre&&cal.meia[n.date]!=null?cal.meia[n.date]:null;
+   const janelas=corte==null?meta.janelas:meta.janelas.map(([a,b])=>[a,Math.min(b,corte)]).filter(([a,b])=>b>a);
+   const dentro=!n.weekend&&!feriado&&janelas.some(([a,b])=>n.minute>=a&&n.minute<b);
+   const primeira=meta.janelas[0][0],ultima=(janelas.length?janelas:meta.janelas)[(janelas.length?janelas:meta.janelas).length-1][1];
+   return {aberto:dentro,fase:dentro?'regular':(n.weekend||feriado)?'fechado':n.minute<primeira?'pre':n.minute>=ultima?'pos':'intervalo',data:n.date,verificado:cobre,
+    abertura:primeira,fechamento:ultima,meiaSessao:corte!=null,motivo:dentro?null:n.weekend?'Fim de semana':feriado?'Feriado em '+meta.mercado:corte!=null&&n.minute>=ultima?'Sessão reduzida (véspera de feriado) encerrada':'Fora do horário local','feriadoVerificado':cobre};
   }
   if(!ds)return {aberto:null,fase:'desconhecido',data:null,motivo:'Calendário indisponível'};
   if(meta.grade==='CME'){
@@ -214,7 +231,7 @@
   const tipoVariacao=q?.baseVariacao==='24h'||meta.grade==='CRIPTO'?'variacao_24h':sessao===S.FECH?'variacao_da_sessao_encerrada':meta.grade==='CME'||meta.grade==='B3_FUT'?'vs_ajuste_anterior':sessao===S.PRE?'pre_mercado_vs_fechamento':sessao===S.POS?'pos_mercado_vs_fechamento':'vs_fechamento_anterior';
   return fim({...base,horarioCotacao:new Date(t).toISOString(),horarioReferencia:new Date(t).toISOString(),atrasoMin:atraso||(sessao===S.ATRASO?Math.round(idade):0),idadeMin:Math.round(idade),tempoReal,
    estadoMercado:agora.fase,mercadoAberto:agora.aberto,sessao,sessaoBase,subsessao:doDado.fase==='overnight'?'overnight':meta.grade==='FX'||meta.grade==='CRIPTO'?'24h':null,
-   sessaoData,tipoVariacao,feriadoVerificado:meta.feriadoVerificado!==false&&agora.verificado!==false,alertas,usavelNarrativa:!alertas.some(a=>BLOQUEIAM.has(a.codigo)),motivo,now});
+   sessaoData,tipoVariacao,feriadoVerificado:meta.feriadoVerificado!==false&&(meta.grade!=='LOCAL'?agora.verificado!==false:agora.feriadoVerificado===true),alertas,usavelNarrativa:!alertas.some(a=>BLOQUEIAM.has(a.codigo)),motivo,now});
  }
  const BLOQUEIAM=new Set(['INSTRUMENTO_INCOMPATIVEL','HORARIO_INCOMPATIVEL','SEM_HORARIO','MERCADO_FECHADO_COMO_ATUAL','ATRASADO_COMO_ATUAL','VARIACAO_REFERENCIA_ERRADA']);
  const pct=v=>v==null?'s/ var.':(v>0?'+':'')+v.toFixed(2).replace('.',',')+'%';
