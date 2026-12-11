@@ -13,16 +13,33 @@
 
 import { EVENTOS_HISTORICOS, JUROS_RESERVA } from './maquina-tempo-v1341.mjs';
 
-export const VERSAO_HISTORICO = 1447;
+export const VERSAO_HISTORICO = 1450;
+
+/* v1450: critérios para um acontecimento entrar no catálogo (os mesmos para todos). */
+export const CRITERIOS_RELEVANCIA = Object.freeze([
+  'Data e fato confirmados por fonte pública citada no próprio evento.',
+  'Afetou o mercado brasileiro diretamente ou o risco global por um canal claro (juros, câmbio, commodities, bancos, crédito).',
+  'Há ativo brasileiro (ou o Ibovespa e o dólar) com preço público para medir a reação no aparelho.',
+  'Não repete o mesmo dia e tipo de outro acontecimento do catálogo.',
+  'A data é o primeiro pregão afetado; números de reação nunca vêm do catálogo, são medidos pelo app.',
+]);
+/* Classificação da causa: o que provocou o acontecimento (usada na comparação de cenários). */
+const CAUSA_POR_TIPO = Object.freeze({ juros: 'monetaria', guerra: 'geopolitica', eleicao: 'politica', fato: 'empresa', crise: 'financeira', noticia: 'macro' });
 
 const BCB_JUROS = { nome: 'Banco Central do Brasil — histórico das taxas de juros (Copom)', url: 'https://www.bcb.gov.br/controleinflacao/historicotaxasjuros' };
 const FED_JUROS = { nome: 'Federal Reserve — decisões do FOMC', url: 'https://www.federalreserve.gov/monetarypolicy/openmarket.htm' };
+const FED_TAPER = Object.freeze({ nome: 'Federal Reserve — depoimento de Bernanke ao Congresso (22/05/2013)', url: 'https://www.federalreserve.gov/newsevents/testimony/bernanke20130522a.htm' });
+const SEC_ETF_BTC = Object.freeze({ nome: 'SEC — aprovação dos ETPs de bitcoin à vista (10/01/2024)', url: 'https://www.sec.gov/newsroom/speeches-statements/gensler-statement-spot-bitcoin-011023' });
 const W = (titulo, url) => ({ nome: 'Wikipedia — ' + titulo, url });
 
 /* Selic antes de 2018 (não está na reserva da Máquina do Tempo): [data da decisão, taxa nova, direção].
  * Completa de 2014 em diante; antes disso, só as decisões que cercam os eventos do catálogo. Fonte: histórico do Copom no BCB. */
 const SELIC_ANTIGA = Object.freeze([
   ['2002-10-14', 21.0, 'alta'], ['2008-09-10', 13.75, 'alta'], ['2009-01-21', 12.75, 'corte'],
+  /* v1450: decisões de 2009 a 2011 para os acontecimentos novos desse período (fonte: histórico do Copom no BCB). */
+  ['2009-03-11', 11.25, 'corte'], ['2009-04-29', 10.25, 'corte'], ['2009-06-10', 9.25, 'corte'], ['2009-07-22', 8.75, 'corte'],
+  ['2010-04-28', 9.5, 'alta'], ['2010-06-09', 10.25, 'alta'], ['2010-07-21', 10.75, 'alta'],
+  ['2011-01-19', 11.25, 'alta'], ['2011-03-02', 11.75, 'alta'], ['2011-04-20', 12.0, 'alta'], ['2011-06-08', 12.25, 'alta'],
   ['2011-07-20', 12.5, 'alta'], ['2011-08-31', 12.0, 'corte'], ['2013-04-17', 7.5, 'alta'], ['2013-05-29', 8.0, 'alta'],
   ['2014-01-15', 10.5, 'alta'], ['2014-02-26', 10.75, 'alta'], ['2014-04-02', 11.0, 'alta'], ['2014-10-29', 11.25, 'alta'],
   ['2014-12-03', 11.75, 'alta'], ['2015-01-21', 12.25, 'alta'], ['2015-03-04', 12.75, 'alta'], ['2015-04-29', 13.25, 'alta'],
@@ -38,45 +55,45 @@ const ENRIQ = Object.freeze({
   eleicao_br_2026: { ativos: ['IBOV', 'USDBRL', 'PETR4', 'BBAS3'], setores: ['estatais', 'bancos'], temas: ['eleição', 'risco fiscal', 'incerteza política'] },
   oriente_medio_2026: { ativos: ['PETR4', 'PRIO3', 'IBOV', 'USDBRL'], setores: ['petróleo'], temas: ['guerra', 'petróleo', 'geopolítica'] },
   selic_15_2025: { ativos: ['IBOV', 'ITUB4', 'CYRE3', 'MGLU3'], setores: ['bancos', 'construção', 'varejo'], temas: ['juros altos', 'política monetária', 'inflação'], fontes: [BCB_JUROS] },
-  tarifaco_2025: { ativos: ['IBOV', 'USDBRL', 'EMBR3', 'VALE3'], setores: ['exportadoras'], temas: ['tarifas', 'comércio exterior', 'protecionismo'] },
+  tarifaco_2025: { ativos: ['IBOV', 'USDBRL', 'EMBR3', 'VALE3'], setores: ['exportadoras'], temas: ['tarifas', 'comércio exterior', 'protecionismo'], fontes: [W('Liberation Day tariffs', 'https://en.wikipedia.org/wiki/Liberation_Day_tariffs')] },
   fiscal_br_2024: { ativos: ['IBOV', 'USDBRL'], temas: ['risco fiscal', 'dívida pública', 'câmbio'] },
-  trump_2024: { ativos: ['IBOV', 'USDBRL'], temas: ['eleição', 'dólar', 'emergentes'] },
+  trump_2024: { ativos: ['IBOV', 'USDBRL'], temas: ['eleição', 'dólar', 'emergentes'], fontes: [W('2024 United States presidential election', 'https://en.wikipedia.org/wiki/2024_United_States_presidential_election')] },
   copom_alta_2024: { ativos: ['IBOV', 'ITUB4', 'CYRE3', 'MGLU3'], setores: ['bancos', 'construção', 'varejo'], temas: ['juros', 'política monetária', 'ciclo de alta'], fontes: [BCB_JUROS] },
   fed_corte_2024: { ativos: ['IBOV', 'USDBRL'], temas: ['juros americanos', 'política monetária', 'corte de juros'], fontes: [FED_JUROS] },
   carry_iene_2024: { ativos: ['IBOV', 'USDBRL'], temas: ['carry trade', 'liquidez', 'pânico', 'alavancagem'] },
-  ira_israel_2024: { ativos: ['PETR4', 'IBOV'], setores: ['petróleo'], temas: ['guerra', 'petróleo', 'geopolítica'] },
-  etf_btc_2024: { ativos: ['BTC'], temas: ['bitcoin', 'fluxo institucional'] },
-  israel_gaza_2023: { ativos: ['PETR4', 'IBOV'], setores: ['petróleo'], temas: ['guerra', 'petróleo', 'geopolítica'] },
+  ira_israel_2024: { ativos: ['PETR4', 'IBOV'], setores: ['petróleo'], temas: ['guerra', 'petróleo', 'geopolítica'], fontes: [W('April 2024 Iranian strikes against Israel', 'https://en.wikipedia.org/wiki/April_2024_Iranian_strikes_against_Israel')] },
+  etf_btc_2024: { ativos: ['BTC'], temas: ['bitcoin', 'fluxo institucional'], fontes: [SEC_ETF_BTC] },
+  israel_gaza_2023: { ativos: ['PETR4', 'IBOV'], setores: ['petróleo'], temas: ['guerra', 'petróleo', 'geopolítica'], fontes: [W('Gaza war', 'https://en.wikipedia.org/wiki/Gaza_war')] },
   copom_corte_2023: { ativos: ['IBOV', 'ITUB4', 'CYRE3', 'MGLU3'], setores: ['bancos', 'construção', 'varejo'], temas: ['juros', 'corte de juros', 'ciclo de queda'], fontes: [BCB_JUROS] },
   svb_2023: { ativos: ['ITUB4', 'BBDC4', 'IBOV'], setores: ['bancos'], temas: ['corrida bancária', 'liquidez', 'crise bancária'], fontes: [W('Collapse of Silicon Valley Bank', 'https://en.wikipedia.org/wiki/Collapse_of_Silicon_Valley_Bank')] },
   ftx_2022: { ativos: ['BTC'], temas: ['bitcoin', 'fraude', 'contágio'], fontes: [W('Bankruptcy of FTX', 'https://en.wikipedia.org/wiki/Bankruptcy_of_FTX')] },
-  eleicao_br_2022: { ativos: ['IBOV', 'USDBRL', 'PETR4', 'BBAS3'], setores: ['estatais'], temas: ['eleição', 'risco fiscal', 'estatais'] },
-  cpi_91_2022: { ativos: ['IBOV', 'USDBRL'], temas: ['inflação', 'juros americanos'] },
-  luna_celsius_2022: { ativos: ['BTC'], temas: ['bitcoin', 'contágio', 'alavancagem'] },
+  eleicao_br_2022: { ativos: ['IBOV', 'USDBRL', 'PETR4', 'BBAS3'], setores: ['estatais'], temas: ['eleição', 'risco fiscal', 'estatais'], fontes: [W('2022 Brazilian general election', 'https://en.wikipedia.org/wiki/2022_Brazilian_general_election')] },
+  cpi_91_2022: { ativos: ['IBOV', 'USDBRL'], temas: ['inflação', 'juros americanos'], fontes: [W('2021–2023 inflation surge', 'https://en.wikipedia.org/wiki/2021%E2%80%932023_inflation_surge')] },
+  luna_celsius_2022: { ativos: ['BTC'], temas: ['bitcoin', 'contágio', 'alavancagem'], fontes: [W('Terra (blockchain)', 'https://en.wikipedia.org/wiki/Terra_(blockchain)')] },
   fed_alta_2022: { ativos: ['IBOV', 'USDBRL'], temas: ['juros americanos', 'ciclo de alta', 'política monetária'], fontes: [FED_JUROS] },
   ucrania_2022: { ativos: ['PETR4', 'VALE3', 'IBOV', 'USDBRL'], setores: ['petróleo', 'mineração'], temas: ['guerra', 'commodities', 'inflação'], fontes: [W('Russian invasion of Ukraine', 'https://en.wikipedia.org/wiki/Russian_invasion_of_Ukraine')] },
   copom_alta_2021: { ativos: ['IBOV', 'ITUB4', 'CYRE3'], setores: ['bancos', 'construção'], temas: ['juros', 'ciclo de alta', 'inflação'], fontes: [BCB_JUROS] },
-  biden_2020: { ativos: ['IBOV', 'USDBRL'], temas: ['eleição', 'vacina', 'emergentes'] },
+  biden_2020: { ativos: ['IBOV', 'USDBRL'], temas: ['eleição', 'vacina', 'emergentes'], fontes: [W('2020 United States presidential election', 'https://en.wikipedia.org/wiki/2020_United_States_presidential_election')] },
   selic_2_2020: { ativos: ['IBOV', 'ITUB4', 'CYRE3'], setores: ['bancos', 'construção'], temas: ['juros baixos', 'corte de juros'], fontes: [BCB_JUROS] },
-  wti_negativo_2020: { ativos: ['PETR4', 'PRIO3'], setores: ['petróleo'], temas: ['petróleo', 'demanda', 'contango'] },
+  wti_negativo_2020: { ativos: ['PETR4', 'PRIO3'], setores: ['petróleo'], temas: ['petróleo', 'demanda', 'contango'], fontes: [W('2020 Russia–Saudi Arabia oil price war', 'https://en.wikipedia.org/wiki/2020_Russia%E2%80%93Saudi_Arabia_oil_price_war')] },
   covid_2020: { ativos: ['IBOV', 'USDBRL', 'AZUL4'], setores: ['aéreas', 'turismo'], temas: ['crash', 'pânico', 'liquidez', 'recessão'], fontes: [W('2020 stock market crash', 'https://en.wikipedia.org/wiki/2020_stock_market_crash')],
     antes: { texto: 'Em fevereiro de 2020 a leitura dominante tratava o vírus como problema restrito à China; o Ibovespa marcou recorde em 23/01/2020.', fonte: 'Imprensa da época (curadoria)' } },
-  aramco_2019: { ativos: ['PETR4'], setores: ['petróleo'], temas: ['petróleo', 'geopolítica', 'oferta'] },
+  aramco_2019: { ativos: ['PETR4'], setores: ['petróleo'], temas: ['petróleo', 'geopolítica', 'oferta'], fontes: [W('Abqaiq–Khurais attack', 'https://en.wikipedia.org/wiki/Abqaiq%E2%80%93Khurais_attack')] },
   inverno_cripto_2018: { ativos: ['BTC'], temas: ['bitcoin', 'bolha', 'capitulação'] },
-  eleicao_br_2018: { ativos: ['IBOV', 'USDBRL', 'PETR4', 'BBAS3'], setores: ['estatais'], temas: ['eleição', 'reformas', 'estatais'] },
-  caminhoneiros_2018: { ativos: ['PETR4', 'IBOV'], setores: ['petróleo', 'logística'], temas: ['greve', 'interferência', 'combustíveis'] },
-  joesley_2017: { ativos: ['IBOV', 'USDBRL', 'JBSS3'], temas: ['crise política', 'pânico', 'circuit breaker'],
+  eleicao_br_2018: { ativos: ['IBOV', 'USDBRL', 'PETR4', 'BBAS3'], setores: ['estatais'], temas: ['eleição', 'reformas', 'estatais'], fontes: [W('2018 Brazilian general election', 'https://en.wikipedia.org/wiki/2018_Brazilian_general_election')] },
+  caminhoneiros_2018: { ativos: ['PETR4', 'IBOV'], setores: ['petróleo', 'logística'], temas: ['greve', 'interferência', 'combustíveis'], fontes: [W("2018 Brazil truck drivers' strike", 'https://en.wikipedia.org/wiki/2018_Brazil_truck_drivers%27_strike')] },
+  joesley_2017: { ativos: ['IBOV', 'USDBRL', 'JBSS3'], temas: ['crise política', 'pânico', 'circuit breaker'], fontes: [W('JBS S.A.', 'https://en.wikipedia.org/wiki/JBS_S.A.')],
     antes: { texto: 'O mercado vinha apostando na aprovação da reforma da Previdência; a gravação divulgada na noite de 17/05 não estava no preço.', fonte: 'Imprensa da época (curadoria)' } },
-  trump_2016: { ativos: ['IBOV', 'USDBRL'], temas: ['eleição', 'surpresa', 'juros americanos'],
+  trump_2016: { ativos: ['IBOV', 'USDBRL'], temas: ['eleição', 'surpresa', 'juros americanos'], fontes: [W('2016 United States presidential election', 'https://en.wikipedia.org/wiki/2016_United_States_presidential_election')],
     antes: { texto: 'As principais pesquisas e os mercados de apostas apontavam Hillary Clinton como favorita.', fonte: 'Pesquisas eleitorais da época (curadoria)' } },
   brexit_2016: { ativos: ['IBOV', 'USDBRL'], temas: ['referendo', 'surpresa', 'aversão a risco'], fontes: [W('2016 UK EU membership referendum', 'https://en.wikipedia.org/wiki/2016_United_Kingdom_European_Union_membership_referendum')],
     antes: { texto: 'Pesquisas e casas de apostas indicavam a permanência do Reino Unido na União Europeia.', fonte: 'Pesquisas e casas de apostas da época (curadoria)' } },
   grau_inv_2015: { ativos: ['IBOV', 'USDBRL', 'PETR4'], temas: ['rebaixamento', 'risco fiscal', 'recessão'] },
   selic_1425_2015: { ativos: ['IBOV'], temas: ['juros altos', 'recessão', 'inflação'], fontes: [BCB_JUROS] },
-  eleicao_br_2014: { ativos: ['IBOV', 'PETR4', 'BBAS3'], setores: ['estatais'], temas: ['eleição', 'estatais', 'risco fiscal'] },
-  crimeia_2014: { ativos: ['IBOV', 'VALE3'], temas: ['guerra', 'sanções', 'commodities'] },
-  taper_2013: { ativos: ['IBOV', 'USDBRL'], temas: ['juros americanos', 'liquidez', 'emergentes'] },
-  europa_2011: { ativos: ['IBOV', 'USDBRL'], temas: ['dívida soberana', 'rebaixamento', 'crise'] },
+  eleicao_br_2014: { ativos: ['IBOV', 'PETR4', 'BBAS3'], setores: ['estatais'], temas: ['eleição', 'estatais', 'risco fiscal'], fontes: [W('2014 Brazilian general election', 'https://en.wikipedia.org/wiki/2014_Brazilian_general_election')] },
+  crimeia_2014: { ativos: ['IBOV', 'VALE3'], temas: ['guerra', 'sanções', 'commodities'], fontes: [W('2014 Russian annexation of Crimea', 'https://en.wikipedia.org/wiki/Annexation_of_Crimea_by_the_Russian_Federation')] },
+  taper_2013: { ativos: ['IBOV', 'USDBRL'], temas: ['juros americanos', 'liquidez', 'emergentes'], fontes: [FED_TAPER] },
+  europa_2011: { ativos: ['IBOV', 'USDBRL'], temas: ['dívida soberana', 'rebaixamento', 'crise'], fontes: [W('August 2011 stock markets fall', 'https://en.wikipedia.org/wiki/August_2011_stock_markets_fall')] },
   fed_zero_2008: { ativos: ['IBOV', 'USDBRL'], temas: ['juros zero', 'afrouxamento quantitativo', 'crise'], fontes: [FED_JUROS] },
   subprime_2008: { ativos: ['IBOV', 'USDBRL', 'VALE3', 'PETR4'], temas: ['crise de crédito', 'pânico', 'liquidez', 'alavancagem'], fontes: [W('Bankruptcy of Lehman Brothers', 'https://en.wikipedia.org/wiki/Bankruptcy_of_Lehman_Brothers')] },
 });
@@ -95,9 +112,43 @@ const EXTRAS = Object.freeze([
   { id: 'oi_rj_2016', d: '2016-06-20', cat: 'crise', tipo: 'fato', titulo: 'Oi pede recuperação judicial', resumo: 'O grupo Oi entrou com o maior pedido de recuperação judicial do país até então.',
     ativos: ['OIBR3', 'IBOV'], setores: ['telecomunicações'], temas: ['recuperação judicial', 'dívida', 'endividamento'] },
   { id: 'impeachment_2016', d: '2016-04-18', cat: 'eleicao', tipo: 'eleicao', titulo: 'Câmara aprova abertura do impeachment', resumo: 'A votação de domingo (17/04) autorizou o processo contra a presidente; primeiro pregão depois foi 18/04.',
-    ativos: ['IBOV', 'USDBRL', 'PETR4', 'BBAS3'], setores: ['estatais'], temas: ['crise política', 'impeachment', 'estatais'] },
+    ativos: ['IBOV', 'USDBRL', 'PETR4', 'BBAS3'], setores: ['estatais'], temas: ['crise política', 'impeachment', 'estatais'], fontes: [W('Impeachment of Dilma Rousseff', 'https://en.wikipedia.org/wiki/Impeachment_of_Dilma_Rousseff')] },
   { id: 'eleicao_br_2002', d: '2002-10-28', cat: 'eleicao', tipo: 'eleicao', titulo: 'Eleição presidencial Brasil 2002', resumo: 'Fim de um ano de estresse com o risco-país e o dólar em alta; a Selic tinha subido para 21% em outubro.',
     ativos: ['IBOV', 'USDBRL'], temas: ['eleição', 'risco país', 'câmbio', 'incerteza política'], fontes: [BCB_JUROS] },
+  /* v1450: acontecimentos novos, cada um com fonte pública, data do primeiro pregão afetado, classificação e ativos expostos. */
+  { id: 'flash_crash_2010', d: '2010-05-06', cat: 'crise', tipo: 'crise', titulo: 'Flash crash nas bolsas americanas', resumo: 'Em 6 de maio de 2010 os índices americanos despencaram e voltaram em poucos minutos, num colapso momentâneo de liquidez nas negociações eletrônicas.',
+    ativos: ['IBOV', 'USDBRL'], temas: ['liquidez', 'volatilidade', 'pânico', 'negociação automatizada'], fontes: [W('2010 flash crash', 'https://en.wikipedia.org/wiki/2010_flash_crash')],
+    classificacao: { causa: 'mercado', canal: 'liquidez', alcance: 'global' } },
+  { id: 'fukushima_2011', d: '2011-03-11', cat: 'crise', tipo: 'crise', titulo: 'Terremoto, tsunami e acidente nuclear no Japão', resumo: 'O terremoto e o tsunami de 11 de março de 2011 atingiram o Japão e provocaram o acidente na usina nuclear de Fukushima Daiichi.',
+    ativos: ['IBOV', 'USDBRL', 'VALE3'], temas: ['desastre', 'choque', 'aversão a risco'], fontes: [W('Fukushima nuclear accident', 'https://en.wikipedia.org/wiki/Fukushima_nuclear_accident')],
+    classificacao: { causa: 'desastre', canal: 'aversão a risco', alcance: 'global' } },
+  { id: 'lava_jato_2014', d: '2014-03-17', cat: 'noticia', tipo: 'fato', titulo: 'Polícia Federal deflagra a Operação Lava Jato', resumo: 'A operação começou em 17 de março de 2014 e, nos meses seguintes, chegou a contratos da Petrobras e a grandes empreiteiras.',
+    ativos: ['PETR4', 'IBOV'], setores: ['petróleo', 'estatais', 'construção'], temas: ['corrupção', 'governança', 'estatais'], fontes: [W('Operation Car Wash', 'https://en.wikipedia.org/wiki/Operation_Car_Wash')],
+    classificacao: { causa: 'empresa', canal: 'governança', alcance: 'Brasil' } },
+  { id: 'opep_2014', d: '2014-11-27', cat: 'noticia', tipo: 'noticia', titulo: 'OPEP decide não cortar a produção de petróleo', resumo: 'Na reunião de 27 de novembro de 2014 a OPEP decidiu manter a produção em 30 milhões de barris por dia; o Brent caiu US$ 5,17 no dia, para US$ 72,58.',
+    ativos: ['PETR4', 'USDBRL', 'IBOV'], setores: ['petróleo'], temas: ['petróleo', 'commodities', 'excesso de oferta'], fontes: [{ nome: 'OPEP — comunicado da 166ª reunião (27/11/2014)', url: 'https://www.opec.org/pr-detail/84-27-nov-2014.html' }, { nome: 'NPR — OPEC Holds Production Steady (27/11/2014)', url: 'https://www.npr.org/sections/thetwo-way/2014/11/27/367013836/opec-holds-production-steady-signaling-lower-fuel-prices' }],
+    classificacao: { causa: 'commodities', canal: 'preço do petróleo', alcance: 'global' } },
+  { id: 'grecia_2015', d: '2015-07-06', cat: 'crise', tipo: 'crise', titulo: 'Gregos rejeitam o acordo de resgate em referendo', resumo: 'No referendo de domingo, 5 de julho de 2015, a Grécia rejeitou as condições do resgate; o primeiro pregão depois foi 6 de julho.',
+    ativos: ['IBOV', 'USDBRL'], temas: ['dívida soberana', 'risco país', 'zona do euro', 'contágio'], fontes: [W('2015 Greek bailout referendum', 'https://en.wikipedia.org/wiki/2015_Greek_bailout_referendum')],
+    classificacao: { causa: 'fiscal', canal: 'risco soberano', alcance: 'global' } },
+  { id: 'china_2015', d: '2015-08-24', cat: 'crise', tipo: 'crise', titulo: 'Bolsa chinesa desaba e arrasta os mercados', resumo: 'Em 24 de agosto de 2015 a bolsa de Xangai teve uma das maiores quedas do período de turbulência chinesa, com efeito nas bolsas e nas commodities.',
+    ativos: ['IBOV', 'VALE3', 'USDBRL'], setores: ['mineração'], temas: ['China', 'commodities', 'pânico', 'desaceleração'], fontes: [W('2015–2016 Chinese stock market turbulence', 'https://en.wikipedia.org/wiki/2015%E2%80%932016_Chinese_stock_market_turbulence')],
+    classificacao: { causa: 'financeira', canal: 'commodities e aversão a risco', alcance: 'global' } },
+  { id: 'fed_alta_2015', d: '2015-12-17', cat: 'juros', tipo: 'juros', titulo: 'Fed sobe os juros pela primeira vez desde 2006', resumo: 'O Fed elevou a faixa dos Fed Funds para 0,25%–0,50%, encerrando sete anos de juros perto de zero; a tabela oficial do Fed registra a mudança em 17 de dezembro de 2015.',
+    ativos: ['IBOV', 'USDBRL'], temas: ['juros', 'Fed', 'política monetária', 'ciclo de alta'], fontes: [FED_JUROS],
+    classificacao: { causa: 'monetaria', canal: 'juros americanos e câmbio', alcance: 'global' } },
+  { id: 'carne_fraca_2017', d: '2017-03-17', cat: 'noticia', tipo: 'fato', titulo: 'Operação Carne Fraca atinge frigoríficos', resumo: 'Em 17 de março de 2017 a Polícia Federal deflagrou a operação sobre a fiscalização sanitária de frigoríficos, e países suspenderam compras de carne brasileira.',
+    ativos: ['BRFS3', 'JBSS3', 'IBOV'], setores: ['frigoríficos', 'alimentos'], temas: ['governança', 'fiscalização', 'exportação'], fontes: [W('Operation Weak Flesh', 'https://en.wikipedia.org/wiki/Operation_Weak_Flesh')],
+    classificacao: { causa: 'empresa', canal: 'exportações do setor', alcance: 'setor' } },
+  { id: 'argentina_paso_2019', d: '2019-08-12', cat: 'eleicao', tipo: 'eleicao', titulo: 'Prévias na Argentina: oposição vence com folga', resumo: 'Nas primárias de domingo, 11 de agosto de 2019, a chapa de Alberto Fernández teve 47,8% dos votos contra 31,8% do presidente Mauricio Macri; o primeiro pregão depois foi 12 de agosto.',
+    ativos: ['IBOV', 'USDBRL'], temas: ['eleição', 'câmbio', 'risco país', 'contágio'], fontes: [W('2019 Argentine general election', 'https://en.wikipedia.org/wiki/2019_Argentine_general_election')],
+    classificacao: { causa: 'politica', canal: 'câmbio e risco regional', alcance: 'região' } },
+  { id: 'mini_budget_uk_2022', d: '2022-09-23', cat: 'crise', tipo: 'crise', titulo: 'Mini-orçamento britânico derruba libra e títulos', resumo: 'O pacote fiscal anunciado em 23 de setembro de 2022 pelo governo britânico levou a uma venda forte de títulos públicos e da libra.',
+    ativos: ['IBOV', 'USDBRL'], temas: ['risco fiscal', 'dívida pública', 'juros longos', 'câmbio'], fontes: [W('2022 United Kingdom mini-budget', 'https://en.wikipedia.org/wiki/September_2022_United_Kingdom_mini-budget')],
+    classificacao: { causa: 'fiscal', canal: 'juros longos e câmbio', alcance: 'global' } },
+  { id: 'credit_suisse_2023', d: '2023-03-20', cat: 'crise', tipo: 'crise', titulo: 'UBS compra o Credit Suisse em resgate', resumo: 'No domingo, 19 de março de 2023, o UBS acertou a compra do Credit Suisse com apoio do governo suíço; o primeiro pregão depois foi 20 de março.',
+    ativos: ['ITUB4', 'BBDC4', 'IBOV'], setores: ['bancos'], temas: ['crise bancária', 'contágio', 'liquidez', 'confiança'], fontes: [W('Acquisition of Credit Suisse by UBS', 'https://en.wikipedia.org/wiki/Acquisition_of_Credit_Suisse_by_UBS')],
+    classificacao: { causa: 'financeira', canal: 'bancos e crédito', alcance: 'global' } },
 ]);
 
 const TIPO_POR_CAT = Object.freeze({ crise: 'crise', juros: 'juros', eleicao: 'eleicao', guerra: 'guerra', noticia: 'noticia' });
@@ -143,12 +194,16 @@ export function montarCatalogo() {
     const x = ENRIQ[e.id] || {};
     return { ...e, tipo: TIPO_POR_CAT[e.cat] || 'noticia', ativos: x.ativos || ['IBOV', 'USDBRL'], setores: x.setores || [], temas: x.temas || [], fontes: x.fontes || [], antes: x.antes || null, origem: 'Máquina do Tempo (v1341)' };
   });
-  const extras = EXTRAS.map((e) => ({ ...e, setores: e.setores || [], fontes: e.fontes || [], antes: e.antes || null, origem: 'Memória histórica (v1447)' }));
+  const extras = EXTRAS.map((e) => ({ ...e, setores: e.setores || [], fontes: e.fontes || [], antes: e.antes || null, origem: e.classificacao ? 'Memória histórica (v1450)' : 'Memória histórica (v1447)' }));
   const datasJuros = new Set(base.filter((e) => e.cat === 'juros' && /selic|copom/i.test(e.titulo)).map((e) => e.d));
   const copom = eventosCopom().filter((e) => !datasJuros.has(e.d)).map((e) => ({ ...e, antes: null, origem: 'Decisões do Copom (Banco Central)' }));
   const todos = [...base, ...extras, ...copom].map((e) => {
     const temas = [...new Set([...(e.temas || []), ...(TEMAS_POR_TIPO[e.tipo] || [])])];
-    return { ...e, temas, selic: selicNaData(e.d) };
+    const classificacao = { causa: CAUSA_POR_TIPO[e.tipo] || 'macro', canal: null, alcance: null, ...(e.classificacao || {}) };
+    const fontes = (e.fontes || []).filter((f) => f && /^https:\/\//.test(f.url || ''));
+    /* Sem fonte externa conferida: fica marcado em vez de receber uma fonte inventada. */
+    const verificacao = fontes.length ? 'fonte_externa' : 'sem_fonte_externa';
+    return { ...e, fontes, verificacao, temas, classificacao, selic: selicNaData(e.d) };
   });
   return todos.sort((a, b) => b.d.localeCompare(a.d));
 }
@@ -156,12 +211,13 @@ export function montarCatalogo() {
 export function payloadHistorico(agora = Date.now()) {
   const eventos = montarCatalogo();
   return {
-    versao: VERSAO_HISTORICO, geradoEm: new Date(agora).toISOString(), total: eventos.length,
+    versao: VERSAO_HISTORICO, geradoEm: new Date(agora).toISOString(), total: eventos.length, criterios: CRITERIOS_RELEVANCIA,
     regras: [
       'Ativos listados são os mais expostos por curadoria; a reação real é medida no aparelho com candles diários públicos.',
       'Data = primeiro pregão afetado. Preço "antes" = fechamento do pregão anterior.',
       'Selic e direção na data usam só decisões anteriores (sem olhar o futuro).',
       'Frequência histórica não é probabilidade garantida; amostras pequenas são sinalizadas.',
+      'Acontecimento sem fonte externa conferida vem marcado (verificacao = sem_fonte_externa): é curadoria do app, não fato documentado aqui.',
     ],
     fontesPreco: 'Yahoo Finance via /v1/candles do Diário (cache de borda)',
     eventos,

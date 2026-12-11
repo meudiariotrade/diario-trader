@@ -91,7 +91,9 @@
     const alto = vis.alertas.find((a) => a.nivel === 'alto'); if (alto) s.push(alto.texto);
     if (inv.contradicoes.length) s.push(inv.contradicoes[0].texto);
     const resumo = s.filter(Boolean).slice(0, 3).join(' ') || 'Poucos dados no aparelho para resumir esta empresa.';
-    return { tk: t, id, resumo, respostas: R, perguntas: PERGUNTAS.map((p) => p[0]), alertas: vis.alertas, contradicoes: inv.contradicoes, confianca, cobertura, lacunas, fontes: [...fontes], atualizadoEm: new Date(agora).toISOString() };
+    /* v1450: precedente histórico vem do mesmo registro que o Conselho lê (não é uma 14ª pergunta). */
+    let precedente = null; try { precedente = Mo.precedente ? Mo.precedente(t) : null; } catch {}
+    return { tk: t, id, resumo, respostas: R, perguntas: PERGUNTAS.map((p) => p[0]), alertas: vis.alertas, contradicoes: inv.contradicoes, confianca, cobertura, lacunas, fontes: [...fontes], precedente, atualizadoEm: new Date(agora).toISOString() };
   }
 
   /* ---------- painel executivo da carteira (etapa 6): só lê risco, teses, Conselho, radar, laboratório e eventos ---------- */

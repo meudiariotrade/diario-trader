@@ -1,4 +1,4 @@
-/* v1447 — Dados da memória histórica. Sem Supabase.
+/* v1447/v1450 — Dados da memória histórica. Sem Supabase.
  *  - Catálogo de acontecimentos: público, do worker (GET /v1/historico), guardado 7 dias no aparelho.
  *  - Preços: candles diários públicos (/v1/candles), medidos aqui e guardados no IndexedDB (reação fechada não muda mais).
  *  - Opiniões registradas antes (Conselho, Áurea, teses): arquivo só de acréscimo neste aparelho, com corrente de hashes.
@@ -11,12 +11,15 @@
   else root.DiarioHistoricoDados = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
-  const VERSAO = 1447;
+  const VERSAO = 1450;
+  /* Catálogo mínimo aceito do cache: o da v1450 traz eventos novos, critérios e classificação. */
+  const CATALOGO_MIN = 1450;
   const PUB = 'https://diario-trader.lucianosilva43567.workers.dev';
   const DB = 'diario-historico-v1447';
   const TTL = { catalogo: 7 * 864e5, aberto: 6 * 36e5, hoje: 6 * 36e5 };
-  const LIM = { ativosPorEvento: 5, opinioes: 3000, investigacoes: 30 };
+  const LIM = { ativosPorEvento: 5, opinioes: 3000, investigacoes: 30, ligacoes: 300 };
   const M = () => root.DiarioHistoricoMotor;
+  const CO = () => root.DiarioHistoricoConceitos;
   const KB = () => root.DiarioCentralConhecimento;
   const MEM = () => root.DiarioCentralMemoria;
   const A = () => root.DiarioCentralAtivos;
@@ -61,7 +64,7 @@
   /* ---------- Catálogo ---------- */
   async function catalogo({ signal, forcar = false } = {}) {
     const c = await pubGet('catalogo');
-    if (c && !forcar && Date.now() - c.em < TTL.catalogo && c.v?.versao >= VERSAO) return c.v;
+    if (c && !forcar && Date.now() - c.em < TTL.catalogo && c.v?.versao >= CATALOGO_MIN) return c.v;
     try { const j = await getJSON(PUB + '/v1/historico', signal); if (Array.isArray(j?.eventos)) { await pubSet('catalogo', j); return j; } } catch (e) { if (signal?.aborted) throw e; }
     return c?.v || null;
   }
@@ -165,17 +168,29 @@
       .map((x) => (x.ref ? M().opiniaoComResultado(x, regs) : x));
   }
 
-  /* ---------- Livros da biblioteca (só trechos locais, sem IA) ---------- */
-  async function livros(ev, pergunta = '') {
+  /* ---------- Livros da biblioteca (só trechos locais, sem IA) ----------
+   * v1450: busca associativa no aparelho (conceitos + palavras), com autor, capítulo e página quando existem.
+   * Se a biblioteca ainda não tiver a busca nova, cai na busca antiga por palavras. Nada sai do aparelho. */
+  async function buscarLivros(consulta, { conceitos = [], limite = 4 } = {}) {
     const b = root.DiarioCerebroIA;
     if (!b?.api) return [];
-    const consulta = [...(ev?.temas || []).slice(0, 5), pergunta].join(' ').slice(0, 240);
     try {
-      const r = await b.api({ acao: 'buscar', consulta });
+      const r = await b.api({ acao: 'buscar_conceitos', consulta: String(consulta || '').slice(0, 600), conceitos, limite });
+      /* Só vale a resposta da busca por conceitos (local:true); biblioteca antiga ou sem resultado cai na busca por palavras, também local. */
+      if (r?.local === true && Array.isArray(r.trechos) && r.trechos.length) return r.trechos;
+    } catch {}
+    try {
+      const r = await b.api({ acao: 'buscar', consulta: String(consulta || '').slice(0, 240) });
       const vistos = new Set();
       return (r?.trechos || []).filter((t) => !vistos.has(t.titulo_obra) && vistos.add(t.titulo_obra)).slice(0, 3)
-        .map((t) => ({ obra: String(t.titulo_obra || 'Livro'), trecho: String(t.conteudo_chunk || '').replace(/\s+/g, ' ').slice(0, 420), relevancia: Math.round((t.similarity || 0) * 100) }));
+        .map((t) => ({ obra: String(t.titulo_obra || 'Livro'), obra_id: t.obra_id || null, autor: null, capitulo: null, pagina: null, referencia: String(t.titulo_obra || 'Livro') + ' · página não disponível', trecho: String(t.conteudo_chunk || '').replace(/\s+/g, ' ').slice(0, 420), relevancia: Math.round((t.similarity || 0) * 100), conceitos: [], porque: 'Palavras em comum com a pergunta.', camada: 'principio_teorico' }));
     } catch { return []; }
+  }
+  async function livros(ev, pergunta = '') {
+    const conceitos = CO()?.conceitosDoEvento?.(ev) || [];
+    const consulta = [pergunta, ...(ev?.temas || []).slice(0, 5)].join(' ').slice(0, 600);
+    const r = await buscarLivros(consulta, { conceitos: conceitos.slice(0, 4), limite: 4 });
+    return r.map((t) => ({ ...t, eventoId: ev?.id || null }));
   }
 
   /* ---------- Investigação completa ---------- */
@@ -184,6 +199,9 @@
     if (!cat) return { erro: 'Sem conexão para baixar o catálogo de acontecimentos.' };
     const q = M().interpretarPergunta(pergunta);
     const alvo = (tk || q.tickers[0] || null);
+    const focos = M().foco ? M().foco(pergunta) : [];
+    let setor = null; try { setor = alvo && A()?.perfil ? (A().perfil(alvo)?.setor || null) : null; } catch {}
+    const contexto = { causa: (M().CAUSA_POR_TIPO || {})[q.tipo] || null, tk: alvo, setor };
     let parecidos;
     if (eventoId) {
       const base = cat.eventos.find((e) => e.id === eventoId);
@@ -198,14 +216,18 @@
     const hojeP = cenarioHoje(cat, { signal }).catch(() => null);
     for (const p of parecidos) {
       if (signal?.aborted) throw new DOMException('abortado', 'AbortError');
-      const ativos = [...new Set([alvo, ...(p.ev.ativos || []), 'IBOV'].filter(Boolean))].slice(0, LIM.ativosPorEvento);
+      const extra = focos.includes('juros_dolar') ? ['USDBRL'] : [];
+      const ativos = [...new Set([alvo, ...extra, 'IBOV', ...(p.ev.ativos || [])].filter(Boolean))].slice(0, LIM.ativosPorEvento);
       const [r, c, o] = await Promise.all([reacoes(p.ev, { signal, ativos }), cenarioEm(p.ev.d, p.ev.selic, { signal }).catch(() => null), opinioesAntes(ativos, p.ev.d)]);
       reac[p.ev.id] = r; cens[p.ev.id] = c; ops[p.ev.id] = o;
     }
     const lv = await livros(parecidos[0]?.ev, pergunta);
-    const resp = M().responder({ pergunta, alvo, parecidos, reacoes: reac, cenarios: cens, hoje: await hojeP, opinioes: ops, livros: lv });
+    const resp = M().responder({ pergunta, alvo, parecidos, reacoes: reac, cenarios: cens, hoje: await hojeP, opinioes: ops, livros: lv, contexto });
     resp.catalogoVersao = cat.versao; resp.em = new Date().toISOString();
+    resp.criterios = cat.criterios || null;
+    resp.ligacoes = M().ligacoes ? M().ligacoes(resp) : [];
     await guardarInvestigacao(resp);
+    await guardarLigacoes(resp.ligacoes);
     ligarCentral(resp);
     return resp;
   }
@@ -217,7 +239,8 @@
     try {
       kb.registrar({ tk: resp.alvo, tipo: 'cenario', modulo: 'historico', chave: 'historico:' + (resp.linhas[0]?.tipo || 'geral'),
         titulo: 'Precedente histórico: ' + (resp.linhas[0]?.titulo || 'acontecimentos parecidos'), resumo: linha,
-        valor: { estatistica: resp.reacao.estatistica, eventos: resp.linhas.map((l) => ({ id: l.id, data: l.data })), cenario: resp.cenario.maisParecido ? { score: resp.cenario.maisParecido.score, importantes: resp.cenario.maisParecido.importantes } : null },
+        valor: { estatistica: resp.reacao.estatistica, eventos: resp.linhas.map((l) => ({ id: l.id, data: l.data })), cenario: resp.cenario.maisParecido ? { score: resp.cenario.maisParecido.score, importantes: resp.cenario.maisParecido.importantes } : null,
+          comparabilidade: resp.maisParecido ? resp.maisParecido.grauTexto + ' (' + resp.maisParecido.titulo + ')' : null, catalogoVersao: resp.catalogoVersao || null },
         natureza: 'dado_real', validacao: 'fonte_unica', fonte: 'Memória histórica do app (candles diários públicos)' });
     } catch {}
   }
@@ -229,6 +252,37 @@
   }
   async function investigacoes() { return (await kvGet('investigacoes'))?.v || []; }
 
+  /* ---------- Ligações rastreáveis (só neste aparelho) ---------- */
+  async function guardarLigacoes(novas) {
+    if (!Array.isArray(novas) || !novas.length) return 0;
+    const L = (await kvGet('ligacoes'))?.v || [];
+    const ids = new Set(L.map((x) => x.id)), em = new Date().toISOString();
+    const add = novas.filter((x) => x && x.id && !ids.has(x.id)).map((x) => ({ ...x, em }));
+    if (add.length) await kvSet('ligacoes', [...add, ...L].slice(0, LIM.ligacoes));
+    return add.length;
+  }
+  async function ligacoes({ eventoId = null, obra = null } = {}) {
+    const L = (await kvGet('ligacoes'))?.v || [];
+    return L.filter((x) => (!eventoId || x.evento?.id === eventoId) && (!obra || x.obra === obra));
+  }
+
+  /* ---------- Qualidade das análises (lê o livro de registros; não grava nada) ---------- */
+  async function qualidade({ signal } = {}) {
+    const regs = MEM()?.registros?.() || [];
+    let cat = null; try { cat = await catalogo({ signal }); } catch {}
+    const evs = (cat?.eventos || []).slice().sort((a, b) => b.d.localeCompare(a.d));
+    /* Tipo do acontecimento: o que foi gravado junto com a previsão; senão, o acontecimento do catálogo
+     * com o mesmo ativo nos 10 dias ANTES do registro (o contexto em que a previsão foi feita, nunca depois). */
+    const eventoDe = (p) => {
+      const d = new Date(p.em).toISOString().slice(0, 10), ini = somaDias(d, -10);
+      const e = evs.find((x) => x.d <= d && x.d >= ini && (x.ativos || []).includes(String(p.tk || '').toUpperCase()));
+      return e ? e.tipo : null;
+    };
+    const q = M().qualidade(regs, { eventoDe });
+    q.integridade = MEM()?.verificar?.() || null;
+    return q;
+  }
+
   /* ---------- Backup local (exportar e importar) ---------- */
   const lsKey = (pre) => pre + dono();
   function lsLer(k) { try { return JSON.parse(root.localStorage?.getItem(k) || 'null'); } catch { return null; } }
@@ -236,7 +290,7 @@
     await arquivarOpinioes().catch(() => {});
     return {
       app: 'diario-trader', tipo: 'memoria-historica', versao: VERSAO, em: new Date().toISOString(),
-      opinioes: await opTodas(), investigacoes: await investigacoes(),
+      opinioes: await opTodas(), investigacoes: await investigacoes(), ligacoes: (await kvGet('ligacoes'))?.v || [],
       memoria: lsLer(lsKey('central-memoria-v1446:')), conhecimento: lsLer(lsKey('central-conhecimento-v1446:')),
     };
   }
@@ -250,14 +304,15 @@
     const inv = await investigacoes(), chaves = new Set(inv.map((x) => x.pergunta + '|' + x.alvo));
     const novasInv = (j.investigacoes || []).filter((x) => x && !chaves.has(x.pergunta + '|' + x.alvo));
     if (novasInv.length) await kvSet('investigacoes', [...inv, ...novasInv].slice(0, LIM.investigacoes));
+    const lg = Array.isArray(j.ligacoes) ? await guardarLigacoes(j.ligacoes) : 0;
     const extra = [];
     const vazio = (k) => { const v = lsLer(k); return !v || (Array.isArray(v) ? !v.length : !Object.keys(v).length); };
     try {
       if (j.memoria && vazio(lsKey('central-memoria-v1446:'))) { root.localStorage.setItem(lsKey('central-memoria-v1446:'), JSON.stringify(j.memoria)); extra.push('livro de registros'); }
       if (j.conhecimento && vazio(lsKey('central-conhecimento-v1446:'))) { root.localStorage.setItem(lsKey('central-conhecimento-v1446:'), JSON.stringify(j.conhecimento)); KB()?.limparCache?.(); extra.push('conhecimento do cérebro central'); }
     } catch {}
-    return { ok: true, opinioes: op1, investigacoes: novasInv.length, extra };
+    return { ok: true, opinioes: op1, investigacoes: novasInv.length, ligacoes: lg, extra };
   }
 
-  return Object.freeze({ VERSAO, PUB, LIM, catalogo, candles, reacoes, cenarioEm, cenarioHoje, selicHoje, arquivarOpinioes, verificarOpinioes, opinioesAntes, livros, investigar, investigacoes, exportar, importar, _janelaEvento: janelaEvento });
+  return Object.freeze({ VERSAO, CATALOGO_MIN, PUB, LIM, catalogo, candles, reacoes, cenarioEm, cenarioHoje, selicHoje, arquivarOpinioes, verificarOpinioes, opinioesAntes, livros, buscarLivros, investigar, investigacoes, ligacoes, qualidade, exportar, importar, _janelaEvento: janelaEvento });
 });

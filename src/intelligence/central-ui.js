@@ -40,6 +40,7 @@
 ${alertas || contra ? `<ul class="ct-als" aria-label="Alertas prioritários">${alertas}${contra}</ul>` : ''}
 ${ped.length ? `<p class="ct-mut">${ped.length === 1 ? '1 pedido de análise aberto' : ped.length + ' pedidos de análise abertos'}: ${E(ped[0].motivos[0])}</p>` : ''}
 <details class="ct-det"><summary>As 13 respostas, com as fontes</summary><dl>${perguntas}</dl></details>
+${c.precedente ? `<details class="ct-det"><summary>Já aconteceu antes? (memória histórica)</summary><p>${E(c.precedente.resumo)}</p>${c.precedente.comparabilidade ? `<p class="ct-mut">Comparabilidade com hoje: ${E(c.precedente.comparabilidade)}.</p>` : ''}<p class="ct-mut">Evidência histórica, não previsão. Registro v${E(c.precedente.versao || 1)} de ${E(dataBR(c.precedente.em))}; o Conselho lê o mesmo registro.</p><button type="button" class="ct-btn" data-hist-abrir="${E(c.tk)}">Ver a investigação</button></details>` : ''}
 ${esp ? `<details class="ct-det"><summary>Os 7 especialistas (cada um com a sua opinião)</summary><ul class="ct-esp">${esp}</ul><p class="ct-ia">Conteúdo gerado por IA na revisão do Conselho.</p></details>` : ''}
 <div class="ct-acts">${acoes.join('')}</div></div>`;
   }
