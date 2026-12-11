@@ -212,9 +212,10 @@
   function lerFundamentosResearch(ativo) {
     if (!ativo) return null;
     try {
-      const eng = w.DiarioDataRecoveryEngine;
-      const store = eng?.lerStore?.();
-      const rec = store?.ativos?.[ativo];
+      // v1490: o global certo é DiarioDataRecovery (DiarioDataRecoveryEngine nunca existiu; sempre devolvia null).
+      const eng = w.DiarioDataRecovery;
+      const tk = String(ativo).toUpperCase();
+      const rec = eng?.obterIndicadoresAtivo?.(tk, /^[A-Z]{4}\d{1,2}$/.test(tk) ? 'BR' : 'US') || eng?.carregarStoreIndicadores?.()?.ativos?.[tk] || null;
       return rec ? JSON.parse(JSON.stringify(rec)) : null;
     } catch { return null; }
   }
@@ -435,7 +436,8 @@
   function obterFalhasSyncAtuais() {
     try {
       const d1 = w.DiarioD1Principal?.status?.()?.pendentes || 0;
-      const rec = w.DiarioDataRecoveryEngine?.obterUltimoRelatorio?.()?.resumo?.falhas_sync || 0;
+      const hist = w.DiarioDataRecovery?.carregarHistoricoExecucoes?.() || [];
+      const rec = Number(hist.length ? hist[hist.length - 1]?.falhas_sync : 0) || 0; // v1490: global certo
       return d1 + rec;
     } catch { return 0; }
   }

@@ -925,6 +925,7 @@
       indicadores_recuperados: relatorio.indicadores_recuperados,
       indicadores_armazenados: relatorio.indicadores_armazenados || 0,
       falhas_pendentes: relatorio.falhas_pendentes,
+      falhas_sync: relatorio.falhas_sync || 0, // v1490: lido pelo painel do Schwartz
     };
     const novoHist = [...hist.slice(-19), registro];
     if (st) {
