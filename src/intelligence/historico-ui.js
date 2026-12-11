@@ -7,7 +7,7 @@
 (function (w) {
   'use strict';
   if (w.DiarioHistoricoUI) return;
-  const VERSAO = 1450;
+  const VERSAO = 1452;
   const D = () => w.DiarioHistoricoDados, M = () => w.DiarioHistoricoMotor;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]));
   const num = (x, c = 1) => (typeof x === 'number' && Number.isFinite(x) ? x.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) : '—');

@@ -295,6 +295,9 @@
       const posRC = RC?.posAtual?.() || [];
       const calc = !posRC.length && typeof w.carCalc === 'function' ? w.carCalc() : null;
       const pos = posRC.length ? posRC : [...(calc?.BR?.pos || []), ...(calc?.US?.pos || [])];
+      /* v1452: precedente próprio do Quant — os maiores ativos da carteira, do mesmo registro da Máquina do Tempo. */
+      const tksQuant = pos.slice().sort((a, b) => (Number(b.v ?? b.valor) || 0) - (Number(a.v ?? a.valor) || 0)).map((p) => String(p.tk || p.ticker || '').toUpperCase().replace(/\.SA$/, '')).filter(Boolean);
+      const precQuant = aba === 'stress' && tksQuant.length ? (w.DiarioCentralUI?.htmlPrecedentes?.(tksQuant.slice(0, 10), { modulo: 'quant', titulo: 'Já aconteceu antes? (seus ativos em crises parecidas)', vazio: 'Nenhum ativo da carteira foi investigado na Máquina do Tempo ainda. A investigação mostra como cada um reagiu a acontecimentos parecidos.' }) || '') : '';
       const ts = calcularTearsheet(trades, Number(st?.cap || 50000));
       const riscoRC = RC?.ultimo?.() || null;
       const crises = RC?.ultimoEstresse?.() || null;
@@ -318,6 +321,7 @@
            ${crises ? `<div style="display:grid;gap:8px">${crises.cenarios.map((c) => `<div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(c.nome)}</b>${c.pct == null ? '<span style="color:#94A3B8">sem preço histórico dos seus ativos</span>' : `<b style="color:${c.pct < 0 ? '#F87171' : '#34D399'}">${fmtBrl(c.valor)} (${fmtPct(c.pct)})</b>`}</div><small style="color:#94A3B8">${c.ibovPct != null ? 'Ibovespa ' + fmtPct(c.ibovPct) + ' · ' : ''}cobre ${String(c.coberturaPct).replace('.', ',')}% do valor${c.semDado.length ? ' · sem dado: ' + esc(c.semDado.slice(0, 5).join(', ')) : ''}</small></div>`).join('')}</div>
               <p style="font-size:11.5px;color:#94A3B8;margin-top:6px">Fechamentos reais (Yahoo Finance via Cloudflare). Só entram ativos que já tinham preço na época, sem estimativa para os demais.</p>`
              : `<button type="button" class="btn s" data-ql-crises="1" style="min-height:40px">Testar crises reais</button><p style="font-size:12px;color:#94A3B8;margin-top:6px">Aplica à carteira de hoje a queda real de cada ativo em 2008, Joesley Day, Covid e fim de 2024.</p>`}
+           ${precQuant}
            <h4 style="margin:14px 0 6px;font-size:13px;color:#FDE68A">Cenários hipotéticos (choque fixo por classe)</h4>
            <div style="display:grid;gap:8px">${stress.cenarios.map((c) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)"><span><b>${c.nome}</b></span><b style="color:${c.impacto < 0 ? '#F87171' : '#34D399'}">${fmtBrl(c.impacto)} (${fmtPct(c.impactoPct)})</b></div>`).join('')}</div>
            <p style="font-size:11.5px;color:#94A3B8;margin-top:6px">Choques fixos por classe de ativo, iguais para todos os ativos da mesma classe. Servem de referência rápida; as crises reais acima usam os preços de cada ativo.</p>`

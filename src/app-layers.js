@@ -25355,8 +25355,10 @@ try {
         (t.className = "m403-section-header"),
         e.prepend(t));
       const a = q();
-      ((t.innerHTML = `<nav class="m403-primary-tabs" aria-label="Páginas do Mercado">${R.map(([r, c]) => `<button type="button" data-navroute="mercado:${r}"${{ ls: ' data-curto="L&amp;S" aria-label="Long &amp; Short"', fl: ' aria-label="Fluxo: estrangeiro na B3 e EWZ"' }[r] || ""} ${(a === r || r === 'nt' && a === 'jr' || r === 'lab' && a === 'sazus') ? 'class="on" aria-current="page"' : ""}>${u(c)}</button>`).join("")}</nav><div class="m403-session-caption"><span>INTELIGÊNCIA DE MERCADO</span><strong>${u(H[a] || "Mercado")}</strong><small>Brasil e Estados Unidos · somente consulta</small></div>`),
+      ((t.innerHTML = `<nav class="m403-primary-tabs" aria-label="Páginas do Mercado">${R.map(([r, c]) => `<button type="button" data-navroute="mercado:${r}"${{ ls: ' data-curto="L&amp;S" aria-label="Long &amp; Short"', fl: ' aria-label="Fluxo: estrangeiro na B3 e EWZ"' }[r] || ""} ${(a === r || r === 'nt' && a === 'jr' || r === 'lab' && a === 'sazus') ? 'class="on" aria-current="page"' : ""}>${u(c)}</button>`).join("")}</nav><div class="m403-session-caption"><span>INTELIGÊNCIA DE MERCADO</span><strong>${u(H[a] || "Mercado")}</strong><small>Brasil e Estados Unidos · somente consulta</small></div>${a === "nt" || a === "jr" ? "<div data-ct-prec-mercado></div>" : ""}`),
         (e.dataset.m403Sub = a));
+      if ((a === "nt" || a === "jr") && typeof DiarioCentralUI == "object" && DiarioCentralUI.pintarPrecedentesMercado)
+        DiarioCentralUI.pintarPrecedentesMercado(t.querySelector("[data-ct-prec-mercado]")).catch(() => {});
     }
     function G(e) {
       const t = e.querySelector(":scope > .cqtabs");

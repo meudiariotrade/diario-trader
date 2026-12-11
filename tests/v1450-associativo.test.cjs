@@ -174,7 +174,8 @@ test('fase 3 e 4: investigação liga livro → conceito → acontecimento → a
   assert.ok(j.ligacoes.length >= 1, 'backup leva as ligações');
   const imp = await Dd.importar(JSON.parse(JSON.stringify(j)));
   assert.equal(imp.ok, true); assert.equal(imp.ligacoes, 0, 'restaurar não duplica');
-  assert.ok(chamadas.every((u) => u.startsWith('https://diario-trader.lucianosilva43567.workers.dev/')), 'só o servidor público do Diário');
+  /* v1452: a série macro pública (sem dado pessoal) vem do próprio repositório público do Diário. */
+  assert.ok(chamadas.every((u) => u.startsWith('https://diario-trader.lucianosilva43567.workers.dev/') || u.startsWith('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/') || u.startsWith('./dados-publicos/')), 'só o servidor público do Diário');
 });
 
 test('fase 6: opiniões da época só antes da data; nada posterior entra', async () => {
@@ -196,7 +197,8 @@ test('fase 5: comparação completa separa semelhanças, diferenças, limitaçõ
   assert.equal(igual.grau, 'alta');
   assert.match(igual.conclusao, /não a chance de o resultado se repetir/);
   for (const k of ['semelhancas', 'diferencas', 'limitacoes', 'conclusao', 'dimensoes']) assert.ok(k in igual, k);
-  for (const nome of ['Inflação', 'Endividamento', 'Liquidez', 'Valuation']) assert.ok(igual.limitacoes.some((t) => t.startsWith(nome)), nome);
+  /* v1452: sem a série macro carregada, a falta vira UMA limitação explícita que cita tudo o que ficou de fora. */
+  for (const nome of ['Inflação', 'dívida', 'liquidez', 'valuation']) assert.ok(igual.limitacoes.some((t) => t.includes(nome)), nome);
   const outraCausa = M.compararCenarios(hoje, { ...hoje }, { evento: { ...ev, tipo: 'guerra' }, contexto: { causa: 'monetaria' } });
   assert.notEqual(outraCausa.grau, 'alta', 'causa diferente nunca deixa a comparação como alta');
   assert.ok(outraCausa.importantes.some((t) => /Causa/.test(t)));
@@ -310,7 +312,7 @@ test('fase 4: catálogo ampliado com fonte, data, classificação, ativos e crit
   for (const id of ['flash_crash_2010', 'fukushima_2011', 'lava_jato_2014', 'opep_2014', 'grecia_2015', 'china_2015', 'fed_alta_2015', 'carne_fraca_2017', 'argentina_paso_2019', 'mini_budget_uk_2022', 'credit_suisse_2023']) assert.ok(cat.find((e) => e.id === id), id);
   for (const id of ['flash_crash_2010', 'fukushima_2011', 'lava_jato_2014', 'opep_2014', 'grecia_2015', 'china_2015', 'fed_alta_2015', 'carne_fraca_2017', 'argentina_paso_2019', 'mini_budget_uk_2022', 'credit_suisse_2023']) assert.equal(cat.find((e) => e.id === id).verificacao, 'fonte_externa', id);
   const semFonte = cat.filter((e) => e.verificacao === 'sem_fonte_externa');
-  assert.ok(semFonte.length <= 10, 'sem fonte: ' + semFonte.map((e) => e.id).join(' '));
+  assert.equal(semFonte.length, 0, 'sem fonte: ' + semFonte.map((e) => e.id).join(' '));
   assert.ok(payloadHistorico().regras.some((r) => /sem_fonte_externa/.test(r)));
   const cf = cat.find((e) => e.id === 'carne_fraca_2017');
   assert.equal(cf.selic.valor, 12.25); assert.equal(cf.selic.direcao, 'corte');
@@ -395,5 +397,5 @@ test('app: módulo de conceitos carrega antes do motor, está no service worker 
   assert.ok(ler('src/service-worker.js').includes('"src/intelligence/historico-conceitos.js"'));
   for (const f of ['historico-conceitos', 'historico-motor', 'historico-dados', 'historico-ui']) assert.doesNotMatch(ler(`src/intelligence/${f}.js`), /setInterval|supabase\.co|createClient|SUPABASE_/, f);
   assert.ok(JSON.parse(ler('release.config.json')).version >= 1450);
-  assert.equal(CO.VERSAO, 1450); assert.equal(M.VERSAO, 1450);
+  assert.ok(CO.VERSAO >= 1450); assert.ok(M.VERSAO >= 1450);
 });

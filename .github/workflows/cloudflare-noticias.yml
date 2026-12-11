@@ -46,6 +46,8 @@ on:
       - 'tests/v1448-mais-fontes-noticias.test.cjs'
       - 'tests/v1447-historico.test.cjs'
       - 'tests/v1450-associativo.test.cjs'
+      - 'tests/v1452-limites.test.cjs'
+      - 'scripts/atualizar-macro-historica.mjs'
       - 'cloudflare/diario-noticias/telegram-alertas-v1324.mjs'
       - 'tests/v1329-extremos-historicos.test.cjs'
       - 'tests/v1324-telegram-alertas.test.cjs'
@@ -111,7 +113,7 @@ jobs:
       - run: node --check cloudflare/diario-noticias/copom-di-v1310.mjs && node --test tests/v1310-copom-di.test.cjs
       - run: node --check cloudflare/diario-noticias/ewz-tv-v1311.mjs && node --test tests/v1311-ewz-tv.test.cjs
       - run: node --check cloudflare/diario-noticias/telegram-worker-v1314.mjs && node --test tests/v1314-telegram-worker.test.cjs tests/v1298-telegram-jornais.test.cjs
-      - run: node --check cloudflare/diario-noticias/historico-v1447.mjs && node --test tests/v1447-historico.test.cjs tests/v1450-associativo.test.cjs
+      - run: node --check cloudflare/diario-noticias/historico-v1447.mjs && node --test tests/v1447-historico.test.cjs tests/v1450-associativo.test.cjs tests/v1452-limites.test.cjs
       - run: node --check cloudflare/diario-noticias/noticias-fontes-v1448.mjs && node --test tests/v1448-mais-fontes-noticias.test.cjs
       - name: Conferir fontes de notícias ao vivo (informativo)
         if: github.event_name != 'push'
@@ -162,6 +164,6 @@ jobs:
       - name: Conferir mesa cripto em produção (quais corretoras responderam)
         run: |
           node -e "(async()=>{for(const a of ['BTC','ETH']){const r=await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/cripto?ativo='+a);const j=await r.json().catch(()=>({}));const f=j.fontes||[];console.log(a,'HTTP',r.status,'ok',f.filter(x=>x.ok).length+'/'+f.length);f.filter(x=>!x.ok).forEach(x=>console.log('  sem resposta:',x.id,x.erro));if(!r.ok||!f.some(x=>x.ok))process.exit(1)}})().catch(e=>{console.error(e);process.exit(1)})"
-      - name: Conferir memória histórica em produção (catálogo v1450)
+      - name: Conferir memória histórica em produção (catálogo v1452, todos com fonte)
         run: |
-          node -e "(async()=>{const r=await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/historico');const j=await r.json().catch(()=>({}));const n=(j.eventos||[]).length;console.log('historico HTTP',r.status,'versao',j.versao,'eventos',n,'criterios',(j.criterios||[]).length);if(!r.ok||!(j.versao>=1450)||n<94||!(j.eventos||[]).every(e=>e.classificacao&&e.classificacao.causa&&((e.fontes||[]).length||e.verificacao==='sem_fonte_externa')))process.exit(1)})().catch(e=>{console.error(e);process.exit(1)})"
+          node -e "(async()=>{const r=await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/historico');const j=await r.json().catch(()=>({}));const n=(j.eventos||[]).length;console.log('historico HTTP',r.status,'versao',j.versao,'eventos',n,'criterios',(j.criterios||[]).length);const sem=(j.eventos||[]).filter(e=>!(e.fontes||[]).length).map(e=>e.id);console.log('sem fonte',sem.length,sem.join(' '));if(!r.ok||!(j.versao>=1452)||n<94||sem.length||!(j.eventos||[]).every(e=>e.classificacao&&e.classificacao.causa))process.exit(1)})().catch(e=>{console.error(e);process.exit(1)})"

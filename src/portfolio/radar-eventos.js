@@ -262,11 +262,16 @@
     const f = r.fontes.map((x) => `${x.nome}: ${x.estado}${x.em ? ' (lida em ' + new Date(x.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(',', '') + ')' : ''}`).join(' · ');
     return `<p class="pc-mut rd-f">Fontes: ${E(f)}. ${E(r.limites.join(' '))} Não é recomendação de compra ou venda.</p>`;
   }
-  function htmlInicio() {
+  function htmlInicio(o = {}) {
     const r = coletar();
     if (r.vazio) return '';
     css();
-    return `<h3 class="pc-h3">Radar de eventos</h3><div id="rd1441" class="rd1441">${corpo(r)}</div>`;
+    /* v1452: precedente próprio do Radar — os ativos com evento, na ordem de prioridade do radar.
+     * Quem já aparece no bloco da Carteira (o.excluir) não se repete aqui. */
+    const fora = new Set((o.excluir || []).map((t) => String(t || '').toUpperCase()));
+    const tks = []; for (const it of r.itens) for (const x of it.ativos || []) { const tk = String(x.tk || '').toUpperCase(); if (tk && !fora.has(tk) && !tks.includes(tk)) tks.push(tk); }
+    const prec = tks.length ? (w.DiarioCentralUI?.htmlPrecedentes?.(tks.slice(0, 8), { modulo: 'radar', titulo: 'Já aconteceu antes? (ativos do radar)', vazio: 'Nenhum ativo com evento no radar foi investigado na Máquina do Tempo ainda.' }) || '') : '';
+    return `<h3 class="pc-h3">Radar de eventos</h3><div id="rd1441" class="rd1441">${corpo(r)}</div>${prec}`;
   }
   /* Bloco curto para o cartão da tese no Monitor de Teses. */
   function htmlAtivo(tk) {

@@ -11,10 +11,11 @@
   else root.DiarioHistoricoDados = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
-  const VERSAO = 1450;
+  const VERSAO = 1452;
   /* Catálogo mínimo aceito do cache: o da v1450 traz eventos novos, critérios e classificação. */
-  const CATALOGO_MIN = 1450;
+  const CATALOGO_MIN = 1452;
   const PUB = 'https://diario-trader.lucianosilva43567.workers.dev';
+  const MACRO_URLS = ['https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/macro-historica.json', './dados-publicos/macro-historica.json'];
   const DB = 'diario-historico-v1447';
   const TTL = { catalogo: 7 * 864e5, aberto: 6 * 36e5, hoje: 6 * 36e5 };
   const LIM = { ativosPorEvento: 5, opinioes: 3000, investigacoes: 30, ligacoes: 300 };
@@ -66,6 +67,17 @@
     const c = await pubGet('catalogo');
     if (c && !forcar && Date.now() - c.em < TTL.catalogo && c.v?.versao >= CATALOGO_MIN) return c.v;
     try { const j = await getJSON(PUB + '/v1/historico', signal); if (Array.isArray(j?.eventos)) { await pubSet('catalogo', j); return j; } } catch (e) { if (signal?.aborted) throw e; }
+    return c?.v || null;
+  }
+
+  /* v1452: macro histórica mensal (Pages, gerada pela Action com BCB, Tesouro, FRED e Yahoo). Baixa só quando uma
+     investigação é aberta e guarda por 1 dia; sem conexão, a comparação macro vira limitação explícita. */
+  async function macroHistorica({ signal } = {}) {
+    const c = await pubGet('macroHist');
+    if (c && Date.now() - c.em < 864e5 && c.v?.series) return c.v;
+    for (const url of MACRO_URLS) {
+      try { const j = await getJSON(url, signal); if (j?.series && typeof j.series === 'object') { await pubSet('macroHist', j); return j; } } catch (e) { if (signal?.aborted) throw e; }
+    }
     return c?.v || null;
   }
 
@@ -214,6 +226,7 @@
     }
     const reac = {}, cens = {}, ops = {};
     const hojeP = cenarioHoje(cat, { signal }).catch(() => null);
+    const macroP = macroHistorica({ signal }).catch(() => null);
     for (const p of parecidos) {
       if (signal?.aborted) throw new DOMException('abortado', 'AbortError');
       const extra = focos.includes('juros_dolar') ? ['USDBRL'] : [];
@@ -222,7 +235,7 @@
       reac[p.ev.id] = r; cens[p.ev.id] = c; ops[p.ev.id] = o;
     }
     const lv = await livros(parecidos[0]?.ev, pergunta);
-    const resp = M().responder({ pergunta, alvo, parecidos, reacoes: reac, cenarios: cens, hoje: await hojeP, opinioes: ops, livros: lv, contexto });
+    const resp = M().responder({ pergunta, alvo, parecidos, reacoes: reac, cenarios: cens, hoje: await hojeP, opinioes: ops, livros: lv, contexto, macro: await macroP });
     resp.catalogoVersao = cat.versao; resp.em = new Date().toISOString();
     resp.criterios = cat.criterios || null;
     resp.ligacoes = M().ligacoes ? M().ligacoes(resp) : [];
@@ -314,5 +327,5 @@
     return { ok: true, opinioes: op1, investigacoes: novasInv.length, ligacoes: lg, extra };
   }
 
-  return Object.freeze({ VERSAO, CATALOGO_MIN, PUB, LIM, catalogo, candles, reacoes, cenarioEm, cenarioHoje, selicHoje, arquivarOpinioes, verificarOpinioes, opinioesAntes, livros, buscarLivros, investigar, investigacoes, ligacoes, qualidade, exportar, importar, _janelaEvento: janelaEvento });
+  return Object.freeze({ VERSAO, CATALOGO_MIN, PUB, LIM, catalogo, macroHistorica, candles, reacoes, cenarioEm, cenarioHoje, selicHoje, arquivarOpinioes, verificarOpinioes, opinioesAntes, livros, buscarLivros, investigar, investigacoes, ligacoes, qualidade, exportar, importar, _janelaEvento: janelaEvento });
 });

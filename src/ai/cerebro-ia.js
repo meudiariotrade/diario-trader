@@ -4,7 +4,7 @@
  const DB='diario-cerebro-local-v805',ST='obras',MAX=12000;
  const categorias=['Analise_Tecnica','Fibonaccing','Price_Action','Fundamentalista','Fatos_Relevantes_Macro','Economia','Gestao_Risco','Opcoes'];
  const tipos={pdf:'Livro_PDF',txt:'Livro_PDF',md:'Livro_PDF'};
- let ultPaginas=null,progress='',progressPct=0,items=[],hits=[],busy=false,controller=null,viewer=false,observer=null;
+ let ultPaginas=null,ultPartes=null,progress='',progressPct=0,items=[],hits=[],busy=false,controller=null,viewer=false,observer=null;
  const owner=()=>typeof SESS!=='undefined'&&SESS?.uid?String(SESS.uid):'local';
  const key=(id)=>owner()+'|'+id;
  function open(){return new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(ST,{keyPath:'key'});r.onerror=()=>no(r.error);r.onsuccess=()=>ok(r.result)})}
@@ -214,7 +214,7 @@
    await loadingTask.destroy();
   }
   const ini=[];let pos=0;for(const p of parts){ini.push(pos);pos+=p.replace(/\r/g,'').replace(/[^\S\n]+/g,' ').length+2}
-  ultPaginas=ini;
+  ultPaginas=ini;ultPartes=parts;
   return parts.join('\n\n');
  }
  const invalidUrl=u=>!/^https:\/\//.test(u)||u.length>1000;
@@ -301,7 +301,7 @@
    '<section class="cb842-blk"><h3>Buscar na base</h3><div class="cb842-row"><input id="brain-query" maxlength="480" placeholder="Ex.: impacto do Copom no DI e Fibonaccing"><button class="btn s" data-brain-search="1">Buscar trechos</button></div>'+
    (hits.length?'<ol class="cb842-hits">'+hits.map((x,i)=>'<li><b>'+esc(x.titulo_obra)+'</b> <span class="cb842-sim">relevância '+Number(x.similarity||0).toFixed(2).replace('.',',')+'</span><p>'+esc(x.conteudo_chunk)+'</p><button class="btn s" data-brain-del-hit="'+i+'">Excluir este trecho</button></li>').join('')+'</ol>':'')+'</section>'+
    '<section class="cb842-blk"><div class="cb842-h2"><h3>Obras indexadas</h3><button class="btn s" data-brain-refresh="1">Atualizar lista</button></div>'+
-   (local.length?local.map(x=>'<div class="cb842-obra"><div><b>'+esc(x.titulo)+'</b><small>'+x.sincronizados+' de '+x.blocos+' trechos · '+esc(x.categoria==='Opcoes'?'Opções':String(x.categoria).replace(/_/g,' '))+'</small></div><div class="cb842-row">'+(x.sincronizados<x.blocos&&x.texto?'<button class="btn s" data-brain-resume="'+esc(x.id)+'">Continuar</button>':'')+'<button class="btn s" data-brain-remove="'+esc(x.id)+'">Excluir</button></div></div>').join(''):'<p class="cb842-mut">Nenhuma obra neste aparelho.</p>')+'</section>'+
+   (local.length?local.map(x=>'<div class="cb842-obra"><div><b>'+esc(x.titulo)+'</b><small>'+x.sincronizados+' de '+x.blocos+' trechos · '+esc(x.categoria==='Opcoes'?'Opções':String(x.categoria).replace(/_/g,' '))+'</small></div><div class="cb842-row">'+(x.sincronizados<x.blocos&&x.texto?'<button class="btn s" data-brain-resume="'+esc(x.id)+'">Continuar</button>':'')+(x.tipo==='Livro_PDF'&&x.texto&&!(Array.isArray(x.paginas)&&x.paginas.length)?'<button class="btn s" data-brain-pages="'+esc(x.id)+'" title="Escolha de novo o mesmo PDF. Ele é lido só neste aparelho.">Recuperar páginas</button>':'')+'<button class="btn s" data-brain-remove="'+esc(x.id)+'">Excluir</button></div></div>').join(''):'<p class="cb842-mut">Nenhuma obra neste aparelho.</p>')+'</section>'+
    '</div><aside class="cb842-side">'+
    '<section class="cb842-blk"><h3>Lições automáticas</h3><p class="cb842-mut">Toda leitura do placar que errou vira uma lição. Nas próximas análises do mesmo ativo, a IA lê o erro antes de escrever.</p>'+
    '<div class="cb842-kpi"><div><small>Lições gravadas</small><b>'+(st.total||0)+'</b></div><div><small>Erros no placar</small><b>'+erros+'</b></div></div>'+
@@ -344,10 +344,11 @@
   }
  }
  d.addEventListener('click',async e=>{
-  const btn=e.target.closest('[data-brain-del-hit],[data-brain-licoes],[data-brain-import-file],[data-brain-import-video],[data-brain-import-web],[data-brain-manual],[data-brain-refresh],[data-brain-cancel],[data-brain-search],[data-brain-remove],[data-brain-resume],[data-brain-back]');
+  const btn=e.target.closest('[data-brain-pages],[data-brain-del-hit],[data-brain-licoes],[data-brain-import-file],[data-brain-import-video],[data-brain-import-web],[data-brain-manual],[data-brain-refresh],[data-brain-cancel],[data-brain-search],[data-brain-remove],[data-brain-resume],[data-brain-back]');
   if(!btn||typeof tab==='undefined'||tab!=='estudos'||typeof ESV==='undefined'||ESV!=='brain')return;
   e.preventDefault();
   if(btn.hasAttribute('data-brain-back')){controller?.abort();ESV='est';if(typeof render==='function')render();return}
+  if(btn.dataset.brainPages){escolherPdfPaginas(btn.dataset.brainPages);return}
   if(btn.hasAttribute('data-brain-cancel')){controller?.abort();status('Importação interrompida.',0);return}
   try{
    if(btn.hasAttribute('data-brain-refresh'))return void await sync();
@@ -364,6 +365,30 @@
    await execute(action);
   }catch(err){status('Não foi possível concluir: '+String(err.message||err).slice(0,150),0)}
  });
+ /* v1452: páginas de PDFs importados antes da v1450. O original não fica salvo, então o usuário escolhe o mesmo
+    PDF de novo; o texto é extraído no aparelho e conferido com o texto salvo. Só grava se conferir. Nada vai à rede
+    além do leitor de PDF (PDF.js) que já era usado na importação. */
+ function escolherPdfPaginas(id){
+  const inp=d.createElement('input');inp.type='file';inp.accept='.pdf,application/pdf';
+  inp.addEventListener('change',()=>{const f=inp.files?.[0];if(f)recuperarPaginasObra(id,f).catch(err=>status('Não foi possível recuperar as páginas: '+String(err.message||err).slice(0,150),0))},{once:true});
+  inp.click();
+ }
+ async function recuperarPaginasObra(id,f){
+  if(busy)throw Error('Importação anterior em andamento');
+  const obra=(await all()).find(x=>x.owner===owner()&&x.id===id);
+  if(!obra?.texto)throw Error('Texto original indisponível neste dispositivo');
+  if(!/\.pdf$/i.test(f.name)||f.size>100*1024*1024)throw Error('Escolha o arquivo PDF desta obra');
+  const C=w.DiarioHistoricoConceitos;if(!C?.recuperarPaginas)throw Error('Módulo de páginas indisponível; atualize o app');
+  busy=true;controller=new AbortController();
+  try{
+   status('Lendo '+f.name+' neste aparelho…',5);ultPartes=null;await extractPDF(f);
+   const r=C.recuperarPaginas(obra.texto,ultPartes||[]);
+   if(!r.ok){status(r.motivo+' Nenhuma página foi gravada.',0);return}
+   const {key:_k,owner:_o,...resto}=obra;
+   await store({...resto,paginas:r.paginas});
+   status(r.total+' páginas recuperadas para '+obra.titulo+(r.modo==='ancora'?' (conferidas pelo começo de cada página).':'.'),100);
+  }finally{ultPartes=null;busy=false;controller=null;items=await all();refresh()}
+ }
  /* v845: importação em lote — um arquivo por vez, sem perguntar de novo a cada arquivo. */
  async function importar(f,{autor='',categoria='Analise_Tecnica'}={}){
   const ext=f.name.split('.').pop().toLowerCase();if(!tipos[ext]||f.size>100*1024*1024)throw Error('Formato ou tamanho não aceito');
