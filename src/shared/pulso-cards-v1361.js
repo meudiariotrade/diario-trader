@@ -1529,8 +1529,10 @@
     if (!bt) return;
     void abrirCard(bt.dataset.p1361, 'atual');
   });
-  d.addEventListener('diario:render', () => requestAnimationFrame(montarBarra));
-  if (d.readyState !== 'loading') requestAnimationFrame(montarBarra);
+  /* v1457: a barra entra no mesmo quadro da tela (antes vinha um quadro depois e empurrava os cards do Pulso, que pareciam piscar). */
+  w.TraderUI?.onRender?.('pulso-cards-v1361', montarBarra);
+  d.addEventListener('diario:render', montarBarra);
+  if (d.readyState !== 'loading') montarBarra();
 
   w.DiarioPulsoCards = Object.freeze({ abrirCard, desenharCardSazonal, desenharCardMedoGanancia, desenharCalendarioJornal, desenharFocusBloomberg, desenharArcaboucoFiscal, desenharImpactoMercadoFiscal, desenharUs10yHistoria, EVENTOS });
 })(window, document);
