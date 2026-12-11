@@ -1,8 +1,10 @@
 /* v1301 — Índices B3: contribuição de cada ação em pontos e amplitude por índice (Mercado › Cotações e Pulso).
  * Composição: carteira teórica oficial da B3 servida pela borda (Cloudflare /v1/indices-b3, cache de 6 h; aqui mais 12 h no aparelho).
- * Cotações: Worker público /v1/adrs (Yahoo, com atraso). Conta exata da B3, feita no aparelho:
+ * Cotações: Profit aberto primeiro; senão /v1/cotacoes-ativos (TradingView, Yahoo) e /v1/adrs de reserva. Conta exata da B3, feita no aparelho:
  *   nível = Σ(quantidade teórica × preço) ÷ redutor  →  pontos da ação = quantidade × (preço − fechamento anterior) ÷ redutor.
- * Sem Supabase, sem timers: um pedido ao abrir a aba e outro só pelo botão Atualizar (mínimo 1 min). Sair da aba cancela o pedido. */
+ * Sem Supabase, sem timers: um pedido ao abrir a aba e outro só pelo botão Atualizar (mínimo 1 min). Sair da aba cancela o pedido.
+ * v1472: preço de cada ação na ordem Profit (aberto e fresco, ≤3 min, sem rede) → TradingView → Yahoo (/v1/cotacoes-ativos,
+ * com /v1/adrs de reserva). Com o Profit aberto, a conta se refaz no ciclo da barra de cotações (tape-live), sem pedido novo. */
 ;(function (w) {
 'use strict';
 
@@ -49,6 +51,35 @@ function cotasDeAdrs(respostas) {
   return out;
 }
 
+/** v1472: resposta do /v1/cotacoes-ativos → {TICKER:{px, base, at, estado, fonte}} (só B3). */
+function cotasDeAtivos(j) {
+  const out = {};
+  for (const [k, q] of Object.entries(j?.itens || {})) {
+    if (!/^BR:/.test(k)) continue;
+    const t = k.slice(3), px = Number(q?.px), base = Number(q?.ant);
+    if (t && px > 0 && base > 0) out[t] = { px, base, at: q?.at || null, estado: q?.modo || '', fonte: q?.fonte === 'Yahoo' ? 'Yahoo' : 'TradingView' };
+  }
+  return out;
+}
+
+const PROFIT_FRESCO = 180e3;
+const horaDe = (o) => { const t = Date.parse(o?.at || o?.horarioPreco || o?.priceAt || o?.em || ''); return Number.isFinite(t) ? t : null; };
+/** v1472: põe por cima o preço do Profit (aberto e fresco). pf = CQ.pf. Fechamento anterior do Profit; sem ele, o da outra fonte. */
+function mesclarProfit(mapa, pf, agora = Date.now()) {
+  const out = { ...(mapa || {}) };
+  let n = 0;
+  for (const [t, p] of Object.entries(pf || {})) {
+    if (!/^[A-Z][A-Z0-9]{3}\d{1,2}$/.test(t) || (/^[A-Z][A-Z0-9]{2}[FGHJKMNQUVXZ]\d{2}$/.test(t) && !/11$/.test(t))) continue; // fora: futuros (WINZ26, DI1F27)
+    const h = horaDe(p), px = Number(p?.px);
+    if (!(px > 0) || !h || h > agora + 60e3 || agora - h >= PROFIT_FRESCO) continue;
+    const bp = Number(p?.fechamentoAnterior ?? p?.pc), base = bp > 0 ? bp : out[t]?.base;
+    if (!(base > 0)) continue;
+    out[t] = { px, base, at: new Date(h).toISOString(), estado: 'regular', fonte: 'Profit' };
+    n++;
+  }
+  return { mapa: out, n };
+}
+
 /** Lista única de tickers de todas as carteiras, em lotes de até 40 (limite do /v1/adrs). */
 function lotes(indices, tam = 40) {
   const s = [...new Set(Object.values(indices || {}).flatMap((x) => (x?.itens || []).map((i) => i[0])))].sort();
@@ -57,7 +88,7 @@ function lotes(indices, tam = 40) {
   return out;
 }
 
-const API = { versao: 1301, calcIndice, cotasDeAdrs, lotes, LIMIAR_ESTAVEL };
+const API = { versao: 1472, calcIndice, cotasDeAdrs, cotasDeAtivos, mesclarProfit, lotes, LIMIAR_ESTAVEL };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 
 const d = w.document;
@@ -65,6 +96,9 @@ if (!d || !d.addEventListener) { w.DiarioIndicesB3 = Object.freeze(API); return;
 
 /* ---------- tela ---------- */
 const PUB = 'https://diario-trader.lucianosilva43567.workers.dev';
+const cqPf = () => { try { return (typeof CQ !== 'undefined' && CQ ? CQ : w.CQ)?.pf || null; } catch (e) { return w.CQ?.pf || null; } };
+/** Mapa da rede com o Profit por cima, na hora de desenhar. */
+const mapaAtual = (base) => mesclarProfit(base, cqPf());
 const ABAS = ['lab']; // v1311: um lugar só (Mercado › Pulso), antes também em Cotações
 const LS_CART = 'ib1301.carteiras', LS_SEL = 'ib1301.indice';
 const TTL_CART = 12 * 3600e3, TTL_COT = 60e3;
@@ -98,12 +132,21 @@ async function garantirCarteira(sinal) {
   return cart;
 }
 async function buscarCotas(indices, sinal) {
-  const resp = [];
-  for (const l of lotes(indices)) { // um lote por vez para não pressionar o Worker
-    const r = await fetch(PUB + '/v1/adrs?s=' + encodeURIComponent(l.map((t) => t + '.SA').join(',')), { signal: sinal, credentials: 'omit' });
-    if (r.ok) resp.push(await r.json().catch(() => null));
+  // v1472: TradingView primeiro (Yahoo de reserva na própria rota); o que faltar vai ao /v1/adrs.
+  const out = {};
+  for (const l of lotes(indices, 60)) { // um lote por vez para não pressionar o Worker
+    try {
+      const r = await fetch(PUB + '/v1/cotacoes-ativos?br=' + encodeURIComponent(l.join(',')), { signal: sinal, credentials: 'omit' });
+      if (r.ok) Object.assign(out, cotasDeAtivos(await r.json().catch(() => null)));
+    } catch (e) { if (e?.name === 'AbortError') throw e; }
   }
-  return cotasDeAdrs(resp);
+  const faltam = lotes(indices, 1e4).flat().filter((t) => !out[t]);
+  for (let i = 0; i < faltam.length; i += 40) {
+    const l = faltam.slice(i, i + 40);
+    const r = await fetch(PUB + '/v1/adrs?s=' + encodeURIComponent(l.map((t) => t + '.SA').join(',')), { signal: sinal, credentials: 'omit' });
+    if (r.ok) { const m = cotasDeAdrs([await r.json().catch(() => null)]); for (const t of l) if (m[t]) out[t] = { ...m[t], fonte: 'Yahoo' }; }
+  }
+  return out;
 }
 
 /** v1302: nível do Ibovespa à vista pela conta da B3 (usado no preço justo do WIN). Reaproveita as cotações do card se tiverem < 1 min. */
@@ -111,6 +154,7 @@ async function nivelIbov(sinal) {
   const c = await garantirCarteira(sinal);
   let mapa = cot && Date.now() - cot.ts < TTL_COT ? cot.mapa : null;
   if (!mapa) mapa = await buscarCotas({ IBOV: c.j.indices.IBOV }, sinal);
+  mapa = mapaAtual(mapa).mapa; // v1472: Profit primeiro
   const x = calcIndice(c.j.indices.IBOV, mapa);
   if (!x) return null;
   const st = estadoCotas(mapa);
@@ -133,13 +177,29 @@ async function carregar(forcar) {
   } finally { carregando = false; ctrl = null; pinta(); }
 }
 
+const b3Fechada = (agora = Date.now()) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(agora)).map((x) => [x.type, x.value]));
+  const min = +p.hour * 60 + +p.minute;
+  return ['Sat', 'Sun'].includes(p.weekday) || min < 10 * 60 || min > 18 * 60 + 30;
+};
 function estadoCotas(mapa) {
   const v = Object.values(mapa || {});
   if (!v.length) return { rot: '', at: null };
   const ats = v.map((x) => Date.parse(x.at)).filter(Number.isFinite);
   const at = ats.length ? Math.max(...ats) : null;
-  const fechado = v.every((x) => /closed|post|pre/i.test(x.estado));
+  if (v.some((x) => x.fonte === 'Profit')) return { rot: 'AO VIVO', at };
+  const fechado = v.every((x) => /closed|post|pre/i.test(x.estado)) || b3Fechada();
   return { rot: fechado ? 'FECHADO' : 'ATRASADO', at };
+}
+/** v1472: de onde veio o preço das ações do índice escolhido, em palavras. */
+function fontesTexto(c, mapa) {
+  const n = { Profit: 0, TradingView: 0, Yahoo: 0 };
+  for (const x of c?.itens || []) { const f = mapa[x.t]?.fonte || 'Yahoo'; n[f] = (n[f] || 0) + 1; }
+  const partes = [];
+  if (n.Profit) partes.push(`Profit ao vivo em ${n.Profit}`);
+  if (n.TradingView) partes.push(`TradingView em ${n.TradingView}`);
+  if (n.Yahoo) partes.push(`Yahoo em ${n.Yahoo}`);
+  return partes.length ? 'preços: ' + partes.join(', ') + ' ações' : '';
 }
 
 // v1313: logo da empresa em toda linha de ação (DiarioLogos; sem logo, mostra as iniciais).
@@ -167,14 +227,14 @@ function blocoResumo(id, c, info) {
 
 function html() {
   const topo = `<div class="ib1301-top"><b>Índices B3 · quem move os pontos</b><button type="button" class="btn s ib1301-at" data-ib1301-atualizar="1"${carregando ? ' disabled' : ''}>${carregando ? 'Buscando…' : 'Atualizar'}</button></div>`;
-  const j = cart?.j, mapa = cot?.mapa;
+  const j = cart?.j, pf = mapaAtual(cot?.mapa), mapa = (cot?.mapa || pf.n) ? pf.mapa : null;
   if (!j || !mapa) return topo + `<p class="ib1301-v">${E(erro || (carregando ? 'Buscando a composição oficial da B3 e as cotações…' : 'Toque em Atualizar para buscar.'))}</p>`;
   const ids = Object.keys(j.indices);
   if (!j.indices[sel]) sel = 'IBOV';
   const calc = {}; for (const id of ids) calc[id] = calcIndice(j.indices[id], mapa);
   const c = calc[sel], info = j.indices[sel];
   const st = estadoCotas(mapa);
-  const selo = `<p class="ib1301-selo"><span class="ib1301-tag${st.rot === 'FECHADO' ? '' : ' at'}">${E(st.rot)}</span> Composição B3 de ${E(dataBR(info.data))}${info.antiga || j.antiga ? ' (última leitura guardada)' : ''} · cotações Yahoo ${st.at ? 'de ' + E(hora(st.at)) : ''}${st.rot === 'ATRASADO' ? ', com atraso' : ''}${erro ? ' · ' + E(erro) : ''}</p>`;
+  const selo = `<p class="ib1301-selo"><span class="ib1301-tag${st.rot === 'FECHADO' ? '' : ' at'}">${E(st.rot)}</span> Composição B3 de ${E(dataBR(info.data))}${info.antiga || j.antiga ? ' (última leitura guardada)' : ''} · ${E(fontesTexto(c, mapa))}${st.at ? ' · de ' + E(hora(st.at)) : ''}${st.rot === 'ATRASADO' ? ', com atraso' : ''}${erro ? ' · ' + E(erro) : ''}</p>`;
   if (!c) return topo + selo + `<p class="ib1301-v">Nenhuma ação do ${E(sel)} veio cotada agora. Toque em Atualizar em 1 minuto.</p>`;
   const lista = (tit, L, vaz) => `<div class="ib1301-b"><b>${E(tit)}</b>${L.length ? `<ol class="ib1301-l">${L.map(linhaAcao).join('')}</ol>` : `<p class="ib1301-v">${E(vaz)}</p>`}</div>`;
   const amp = ids.filter((id) => calc[id]).map((id) => {
@@ -190,11 +250,24 @@ function html() {
 function pinta() {
   const el = d.getElementById('ib1301');
   if (!el) return;
+  const h = html();
+  if (el.dataset.h === h) return; // v1472: nada mudou, não redesenha (sem piscar)
   const aberto = el.querySelector('.ib1301-todas')?.open;
   w.DiarioScrollAbas?.capture?.(el);
-  el.innerHTML = html();
+  el.dataset.h = h;
+  el.innerHTML = h;
   if (aberto) { const t = el.querySelector('.ib1301-todas'); if (t) t.open = true; }
   w.DiarioScrollAbas?.restore?.(el);
+}
+
+/** v1472: chamado no ciclo da barra de cotações; com o Profit aberto, refaz a conta sem rede. */
+let vivoAntes = false;
+function vivo() {
+  if (!d.getElementById('ib1301') || !cart) return;
+  const n = mapaAtual(cot?.mapa).n;
+  if (!n && !vivoAntes) return; // sem Profit: fica a leitura da rede, sem refazer a conta
+  vivoAntes = n > 0; // quando o Profit fecha, redesenha uma vez com a outra fonte
+  pinta();
 }
 
 function montar() {
@@ -227,5 +300,5 @@ d.addEventListener('click', (e) => {
 });
 if (w.TraderUI?.onRender) w.TraderUI.onRender('indices-b3-v1301', montar);
 d.addEventListener('diario:render', montar);
-w.DiarioIndicesB3 = Object.freeze({ ...API, montar, carregar, html, nivelIbov, selecionado: () => sel });
+w.DiarioIndicesB3 = Object.freeze({ ...API, montar, carregar, html, vivo, nivelIbov, selecionado: () => sel });
 })(typeof window !== 'undefined' ? window : globalThis);

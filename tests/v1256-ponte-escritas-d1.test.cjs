@@ -13,5 +13,5 @@ test('ponte: fluxo e grade só regravam o que mudou, e só marcam depois de o D1
  assert.match(p,/if ok_f:\s*fluxo\.confirmar\(f_rows\)/);
  assert.match(p,/grade_enviada\.get\(g\["ativo"\]\) != assinatura_grade\(g\)/);
  assert.match(p,/if ok_o:\s*for g in grades:\s*grade_enviada\[g\["ativo"\]\] = assinatura_grade\(g\)/);
- assert.match(p,/CLOUDFLARE \(v1295\)/);
+ assert.match(p,/CLOUDFLARE \(v1472\)/);
 });
