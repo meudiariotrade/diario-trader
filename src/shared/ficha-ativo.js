@@ -437,6 +437,7 @@ async function montar(tk){
   '<header class="fa-head"><div class="fa-tit">'+(w.DiarioLogos?.html?.(tk,28)||'')+'<div><b>'+E(tk)+'</b><small data-fa-nome></small></div></div><div class="fa-px" data-fa-px>'+(q?'<b>'+N(q.px)+'</b><small class="'+((q.d1||0)>=0?'fa-pos':'fa-neg')+'">'+(q.d1!=null?P(q.d1,2):'')+'</small>'+(w.DiarioSelo?.html?.(q,{ativo:tk})||'<small>'+E(q.fonte||'')+'</small>'):'<small>Buscando último fechamento…</small>')+'</div></header>'+
   '<div class="fa-acts"><button type="button" data-fa-ir="hist">Avaliação 10 anos</button><button type="button" data-fa-ir="tec">Técnico</button><button type="button" data-fa-ir="pesq">Pesquisa com IA</button><button type="button" data-fa-ir="term">Gráfico no Terminal</button></div>'+
   (w.DiarioCentralUI?sec('central','Visão integrada','<p class="fa-mut">Juntando o que cada módulo sabe desta empresa…</p>'):'')+
+  (w.DiarioHistoricoUI?sec('memhist','Já aconteceu antes?',w.DiarioHistoricoUI.htmlFicha(tk)):'')+
   (pos?sec('pos','Sua posição','<div class="fa-grid"><div class="fa-kv"><span>Quantidade</span><b>'+N(pos.q,0)+'</b></div><div class="fa-kv"><span>Valor</span><b>'+N(pos.v)+'</b></div><div class="fa-kv"><span>Peso na carteira</span><b>'+P(pos.peso)+'</b></div></div>'):'')+
   sec('ops','Suas operações',opsHtml(ops))+
   sec('ev','Próximos eventos',eventosHtml(tk))+
@@ -461,6 +462,7 @@ async function montar(tk){
  body.querySelector('[data-fa-sec="agenda"] .fa-in').innerHTML=agendaHtml(f,null);
  pintaComp(tk,f);
  pintaCentral(tk,body,sig);
+ w.DiarioHistoricoUI?.pintarFicha?.(tk,body,sig)?.catch?.(()=>{});
  proventos(tk,sig).then(pv=>{if(!sig.aborted&&aberto===tk)body.querySelector('[data-fa-sec="agenda"] .fa-in').innerHTML=agendaHtml(f,pv)}).catch(()=>{});
 }
 function montarFut(tk,key,el,sig){
