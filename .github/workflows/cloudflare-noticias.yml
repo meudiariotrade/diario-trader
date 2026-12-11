@@ -46,6 +46,7 @@ on:
       - 'cloudflare/diario-noticias/historico-v1447.mjs'
       - 'cloudflare/diario-noticias/cotacoes-ativos-v1454.mjs'
       - 'tests/v1454-preco-unico.test.cjs'
+      - 'tests/v1455-preco-unico-b3sa3.test.cjs'
       - 'scripts/validar-precos-v1454.mjs'
       - 'cloudflare/diario-noticias/noticias-fontes-v1448.mjs'
       - 'tests/v1448-mais-fontes-noticias.test.cjs'
@@ -121,7 +122,7 @@ jobs:
       - run: node --check cloudflare/diario-noticias/telegram-jornal-v1451.mjs && node --test tests/v1451-jornal-2.test.cjs
       - run: node --check cloudflare/diario-noticias/historico-v1447.mjs && node --test tests/v1447-historico.test.cjs tests/v1450-associativo.test.cjs tests/v1452-limites.test.cjs
       - run: node --check cloudflare/diario-noticias/noticias-fontes-v1448.mjs && node --test tests/v1448-mais-fontes-noticias.test.cjs
-      - run: node --check cloudflare/diario-noticias/cotacoes-ativos-v1454.mjs && node --test tests/v1454-preco-unico.test.cjs
+      - run: node --check cloudflare/diario-noticias/cotacoes-ativos-v1454.mjs && node --test tests/v1454-preco-unico.test.cjs tests/v1455-preco-unico-b3sa3.test.cjs
       - name: Conferir preços ao vivo contra o Yahoo (informativo)
         if: github.event_name != 'push'
         continue-on-error: true
