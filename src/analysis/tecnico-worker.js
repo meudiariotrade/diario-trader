@@ -74,7 +74,7 @@ self.onmessage=function(event){
    if(gate&&!gate.eligible){self.postMessage({action:'BACKTEST_DONE',reqId,ticker:safeText(data.ticker),result:BacktestGates.unavailable(gate)});return}
    const r=M.walkForward(data.candles,{tf:data.tf,market:data.market,
     adjustedVerified:gate?.adjustedVerified===true,
-    rsHistory:data.rsHistory||null});
+    rsHistory:data.rsHistory||null,janela:data.janela,incluirTrades:data.incluirTrades===true});
    if(gate)r.gate=gate;
    self.postMessage({action:'BACKTEST_DONE',reqId,ticker:safeText(data.ticker),result:r});
   }catch(e){self.postMessage({action:'ERROR',reqId,error:String(e.message||e).slice(0,220)})}

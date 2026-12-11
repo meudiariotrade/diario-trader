@@ -478,7 +478,9 @@
    netReward:round(netReward,5),rrNet:netReward>0?round(netReward/netRisk,2):null};
  }
  function walkForward(raw,opts={}){
-  const c=normalize(raw).slice(-800),market=String(opts.market||'').toUpperCase(),
+  // v1445: opts.janela (250 a 500 decisões) e opts.incluirTrades servem ao Laboratório de estratégias; sem eles, nada muda.
+  const jan=Math.min(500,Math.max(250,Math.floor(Number(opts.janela)||250))),
+   c=normalize(raw).slice(-Math.max(800,jan+262)),market=String(opts.market||'').toUpperCase(),
    tf=String(opts.tf||'1d'),costs=costScenario(market),hold=10;
   const setups=['pisani','minervini','fibonaccing','elliott'];
   const empty=(reason)=>Object.fromEntries(setups.map(k=>[k,{status:'não comprovado',trades:0,
@@ -487,7 +489,7 @@
   if(c.length<263)return {method:'walk-forward-next-open-v1',bars:c.length,
    setups:empty('Exige 252 barras de aquecimento e 11 barras posteriores; 250 isoladas não bastam'),costs};
   // A janela histórica de decisão ocupa no máximo os 250 candles finais; nunca usa candles futuros no indicador.
-  const start=Math.max(251,c.length-250),last=c.length-hold-1;
+  const start=Math.max(251,c.length-jan),last=c.length-hold-1;
   const trades=Object.fromEntries(setups.map(x=>[x,[]])),lastExit=Object.fromEntries(setups.map(x=>[x,-1]));
   const rsHistory=opts.rsHistory&&typeof opts.rsHistory==='object'?opts.rsHistory:{};
   for(let i=start;i<=last;i++){
@@ -523,7 +525,8 @@
       risk=(entry-stop)*dir+cost,pnl=(exitPrice-entry)*dir-cost;
      if(risk<=0)continue;
      trades[key].push({t:c[i].t,entryBar:c[i+1].t,exitBar:c[exitIndex].t,
-      direction:dir,r:round(pnl/risk,5),trigger});
+      direction:dir,r:round(pnl/risk,5),trigger,
+      entry:round(entry,6),exit:round(exitPrice,6),ret:round(pnl/entry,6)});
      lastExit[key]=exitIndex;
     }
    }
@@ -564,7 +567,8 @@
   }
   return {method:'walk-forward-next-open-v1',statsModel:'validation-v774',bars:c.length,
    historyDecisions:Math.max(0,last-start+1),sampleSplitAt:splitTimestamp,
-   costs,holdBars:hold,setups:stats};
+   costs,holdBars:hold,setups:stats,
+   ...(opts.incluirTrades===true?{janela:{de:c[start]?.t??null,ate:c.at(-1)?.t??null},trades}:{})};
  }
  /* v1430 — Pivôs clássicos (diário, semanal e mensal) e zona de confluência (pivô + Fibonacci + médias + fluxo).
     PP=(H+L+C)/3; R1=2PP−L; S1=2PP−H; R2=PP+(H−L); S2=PP−(H−L); R3=H+2(PP−L); S3=L−2(H−PP).
