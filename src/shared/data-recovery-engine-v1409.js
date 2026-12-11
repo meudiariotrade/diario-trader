@@ -2606,6 +2606,55 @@
     </section>`;
   }
 
+  // v1443: com esta aba aberta, o cabeçalho do Conselho mostra o título dela (não o do Graham)
+  // e o conteúdo do especialista abaixo (ex.: Levantamento automático) fica oculto até ela fechar.
+  const CONSELHO_PAINEIS_V1443 = ['aurea-inv-v1407', 'data-health-v1409'];
+  function cabecalhoConselhoV1443(root, ativo) {
+    const d = w.document;
+    const marca = 'dhc';
+    const main = root.querySelector('.an-main');
+    let hero = root.querySelector('.an-conselho-hero');
+    if (ativo) {
+      if (!hero) {
+        hero = d.createElement('header');
+        hero.className = 'an-header an-conselho-hero';
+        hero.setAttribute('data-conselho-hero-novo', '1');
+        const layout = root.querySelector('.an-layout');
+        if (layout) layout.parentNode.insertBefore(hero, layout);
+        else root.appendChild(hero);
+      } else if (!hero.hasAttribute('data-conselho-orig') && !hero.hasAttribute('data-conselho-hero-novo')) {
+        hero.setAttribute('data-conselho-orig', hero.innerHTML);
+      }
+      hero.setAttribute('data-conselho-dono', marca);
+      const html = '<span class="an-mono lg" aria-hidden="true">H</span><div><p class="an-kicker">O CONSELHO · SAÚDE DOS DADOS</p><h1 id="an-title">Diagnóstico e Recuperação de Dados Fundamentalistas</h1><p>Cobertura dos indicadores do Brasil e dos EUA, com a causa de cada ausência e a recuperação pelas fontes oficiais.</p></div>';
+      if (hero.innerHTML !== html) hero.innerHTML = html;
+      if (main) {
+        for (const el of Array.from(main.children)) {
+          if (CONSELHO_PAINEIS_V1443.includes(el.id) || el.classList.contains('an-disclaimer')) continue;
+          if (!el.hasAttribute('data-conselho-oculto')) el.setAttribute('data-conselho-display', el.style.display || '');
+          el.setAttribute('data-conselho-oculto', marca);
+          el.style.display = 'none';
+        }
+      }
+      return;
+    }
+    if (hero && hero.getAttribute('data-conselho-dono') === marca) {
+      if (hero.hasAttribute('data-conselho-hero-novo')) hero.remove();
+      else {
+        hero.innerHTML = hero.getAttribute('data-conselho-orig') || hero.innerHTML;
+        hero.removeAttribute('data-conselho-orig');
+        hero.removeAttribute('data-conselho-dono');
+      }
+    }
+    if (main) {
+      for (const el of Array.from(main.querySelectorAll('[data-conselho-oculto="' + marca + '"]'))) {
+        el.style.display = el.getAttribute('data-conselho-display') || '';
+        el.removeAttribute('data-conselho-display');
+        el.removeAttribute('data-conselho-oculto');
+      }
+    }
+  }
+
   function montarHealthCenter() {
     const d = w.document;
     if (!d) return;
@@ -2638,6 +2687,7 @@
         ex.remove();
       }
     }
+    cabecalhoConselhoV1443(root, !!ui.ativo);
   }
 
   const doc = w.document;
