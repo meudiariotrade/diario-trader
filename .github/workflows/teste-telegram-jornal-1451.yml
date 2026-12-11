@@ -1,0 +1,16 @@
+name: Teste único de envio do Jornal 2.0 ao Telegram
+on:
+  push:
+    branches: [teste-telegram-jornal-1451]
+permissions:
+  contents: read
+jobs:
+  enviar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node scripts/teste-envio-grupo-jornal-v1451.mjs
