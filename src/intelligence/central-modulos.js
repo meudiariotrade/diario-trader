@@ -388,12 +388,26 @@
     const q = o.cotacoes ? o.cotacoes[tk] : precoVivo(tk);
     return MEM()?.registrarPrevisao({ origem: 'alerta:' + origem, categoria: 'antecipa', tk, direcao: 'piora', horizonteDias: 90, limiarPct: 10, afirmacao: 'Alerta de ' + origem, referencia: q && fin(q.px) ? { preco: q.px, data: new Date(Math.min(o.agora || Date.now(), q.priceAt || o.agora || Date.now())).toISOString() } : null }, { agora: o.agora });
   }
+  /* v1492: fechamentos diários já carregados pelo gráfico (nenhuma chamada nova). O fechamento de um dia só vale
+   * a partir do fim daquele dia, para nunca parecer anterior ao registro. */
+  function fechamentosDiarios(tk, agora, o = {}) {
+    let rows = null;
+    try { rows = o.candles ? o.candles[tk] : w.TRM?.TR?.dados?.['cd|' + tk + '|1d']?.v?.candles; } catch {}
+    if (!Array.isArray(rows)) return [];
+    const out = [];
+    for (const r of rows) {
+      if (!Array.isArray(r) || !fin(r[0]) || !fin(r[4]) || !(r[4] > 0)) continue;
+      const fimDia = Math.floor(r[0] * 1000 / 864e5) * 864e5 + 864e5 - 1;
+      out.push({ t: Math.min(agora, fimDia), c: r[4] });
+    }
+    return out;
+  }
   async function avaliarMemoria(o = {}) {
     const Mm = MEM(); if (!Mm) return { avaliadas: 0 };
     const agora = o.agora || Date.now(), abertas = Mm.registros().filter((x) => x.tipo === 'previsao');
     const series = {}, estados = {}, estadosEm = {};
     for (const p of abertas) {
-      if (!series[p.tk]) { const q = o.cotacoes ? o.cotacoes[p.tk] : precoVivo(p.tk); if (q && fin(q.px)) series[p.tk] = [{ t: Math.min(agora, q.priceAt || agora), c: q.px }]; else series[p.tk] = []; }
+      if (!series[p.tk]) { const q = o.cotacoes ? o.cotacoes[p.tk] : precoVivo(p.tk); series[p.tk] = [...fechamentosDiarios(p.tk, agora, o), ...(q && fin(q.px) ? [{ t: Math.min(agora, q.priceAt || agora), c: q.px }] : [])]; }
       if (p.categoria === 'tese' && !estados[p.tk]) { const e = estadoTese(p.tk, o); if (e.estado !== 'sem_tese' && e.conferida) { estados[p.tk] = e.estado; estadosEm[p.tk] = e.em || agora; } }
     }
     const eventos = EV().log({ limite: 300 }).flatMap((l) => (l.empresas || []).map((empresa) => ({ empresa, quando: l.quando, relevancia: l.relevancia, titulo: l.titulo, origem: 'alerta:' + l.tipo })));

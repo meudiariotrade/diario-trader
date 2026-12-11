@@ -1170,14 +1170,20 @@
     if(state.radioPrograma&&RADIO_PROGRAMAS[state.radioPrograma])return state.radioPrograma;
     return ed==='fechamento'?'fechamento':ed==='meiodia'?'boletim':'abertura';
   }
+  /* v1492: histórico da Rádio separado por usuário; o histórico antigo (do aparelho) vai uma vez para quem estiver logado. */
+  function radioHistKey(){let u='local';try{u=(typeof syncOwner==='function'&&syncOwner())||(typeof SESS!=='undefined'&&SESS?.uid)||'local';}catch(_){}return RADIO_HIST_KEY+':'+u;}
   function radioHistoricoLer(){
-    try{const arr=JSON.parse(localStorage.getItem(RADIO_HIST_KEY)||'[]');return Array.isArray(arr)?arr:[];}catch(_){return [];}
+    try{
+      const k=radioHistKey();let raw=localStorage.getItem(k);
+      if(raw==null){const velho=localStorage.getItem(RADIO_HIST_KEY);if(velho!=null){localStorage.setItem(k,velho);localStorage.removeItem(RADIO_HIST_KEY);raw=velho;}}
+      const arr=JSON.parse(raw||'[]');return Array.isArray(arr)?arr:[];
+    }catch(_){return [];}
   }
   function radioHistoricoSalvar(item){
     const atual=radioHistoricoLer().filter(x=>x&&x.roteiro!==item.roteiro);
     atual.unshift(item);
     for(const lim of [10,3,1]){
-      try{localStorage.setItem(RADIO_HIST_KEY,JSON.stringify(atual.slice(0,lim)));return;}catch(_){}
+      try{localStorage.setItem(radioHistKey(),JSON.stringify(atual.slice(0,lim)));return;}catch(_){}
     }
   }
   function pedacosRadio(t){
@@ -1387,7 +1393,7 @@
   function radioHistoricoAtualizarStatus(statusAudio){
     try{
       const arr=radioHistoricoLer();
-      if(arr.length){arr[0].statusAudio=statusAudio;localStorage.setItem(RADIO_HIST_KEY,JSON.stringify(arr.slice(0,12)));}
+      if(arr.length){arr[0].statusAudio=statusAudio;localStorage.setItem(radioHistKey(),JSON.stringify(arr.slice(0,12)));}
     }catch(_){}
   }
   async function enviarRadioTelegram(ed){
@@ -1843,6 +1849,11 @@
       try{const ds=await request('/v1/dados-saiu',AbortSignal.any([ctrl.signal,AbortSignal.timeout(5000)]));if(ds&&Array.isArray(ds.itens))state.dadosSaiu=ds;}catch(_){}
       if(myTok!==state.radioToken)return;
     }
+    // v1492: preços desta edição (o mesmo Pulso que a Rádio lê) conferem as hipóteses das edições anteriores.
+    const precosRadio={};
+    try{for(const x of [...(p.br||[]),...(p.us||[]),...(p.futuros||[]),...(p.cripto||[])]){if(x&&x.n&&Number(x.px)>0&&x.usavel!==false&&x.sessao!=='UNAVAILABLE'){const t=Date.parse(x.priceAt||'');precosRadio[x.n]={px:Number(x.px),at:Number.isFinite(t)?t:Date.now(),fonte:x.fonte||'Pulso do app'};}}}catch(_){}
+    try{w.DiarioRadioHipoteses?.conferir(precosRadio);}catch(_){}
+    let hipotesesIA=[];
     const swSel=obterAnalisesSchwartzRadio(progKey);
     const agSel=selecionarAgendaRadio(ed,c);
     const agEvs=agSel.proximos;
@@ -1903,6 +1914,7 @@
           if(guarda.ok){
             roteiro=normalizarTextoRadio(j.roteiro);
             if(j.manchete)manchete=j.manchete;
+            if(Array.isArray(j.hipoteses))hipotesesIA=j.hipoteses;
           }else{try{console.warn('[Rádio] roteiro descartado pela inteligência central',guarda.violacoes);}catch(_){}}
         }
       }catch(_){}
@@ -1921,6 +1933,7 @@
       statusAudio:'gerando',
       em:new Date().toISOString()
     });
+    try{if(hipotesesIA.length)w.DiarioRadioHipoteses?.registrar(hipotesesIA,{edicao:progKey,programaNome:progMeta.nome,hora:horaSP,origem:'ia',precos:precosRadio});}catch(_){}
     await reproduzirTextoRadio(roteiro,voz,myTok,ctrl,audioEl);
   }
   function briefing() {
@@ -2032,6 +2045,7 @@
           (state.radioTgStatus==='erro'&&state.radioTgErro?'<p class="mut sm" style="margin:6px 0 0;color:#EF4444">'+escape(state.radioTgErro)+'</p>':'')+
           (state.radioVerRoteiro&&state.radioRoteiro?'<p class="mut sm" style="margin:8px 0 0;padding-top:8px;border-top:1px solid rgba(201,166,107,.2);line-height:1.58">'+escape(state.radioRoteiro)+'</p>':'')+
           histHtml+
+          (()=>{try{return w.DiarioRadioHipoteses?.html?.()||'';}catch(_){return '';}})()+
         '</div>';
         return '<div style="margin:10px 0 8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn s" data-aurea-resumao="'+ed+'"'+(state.resumaoBusy?' disabled aria-busy="true"':'')+'>'+(state.resumaoBusy?'Gerando resumão…':info.cta)+'</button>'+
           '<button type="button" class="btn s" data-aurea-foco="1" style="'+(state.modoFoco?'border-color:#C9A66B;color:#C9A66B;font-weight:700':'')+'">'+(state.modoFoco?'🎯 Foco ON':'🎯 Modo Foco')+'</button></div>'+playerCard;
