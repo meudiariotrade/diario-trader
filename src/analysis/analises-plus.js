@@ -1434,8 +1434,11 @@ function corpo(){
  if(st.tk&&st.tab!=='guia')return viewAtivo();
  return st.tab==='guia'?viewGuia():st.tab==='radar'?viewRadar():st.tab==='teses'?viewTeses():viewRank();
 }
-function view(tab){if(tab)st.tab=tab;css();requestAnimationFrame(()=>w.DiarioFichaExtras1390?.hidratar?.(d.getElementById('ap-root')));return '<div id="ap-root" class="ap">'+corpo()+'</div>'}
-function render(){const el=d.getElementById('ap-root');if(!el)return;aplicaProfit();const html=corpo()+(st.q?cartaoQ(st.q):'');if(el._apHtml===html&&el.childElementCount>0){w.DiarioFichaExtras1390?.hidratar?.(el);return;}
+// v1454: a tela montada por view() guarda o HTML que entregou. O primeiro render() logo depois (enter) não
+// reconstrói tudo de novo quando nada mudou — antes a Mesa Quant era montada duas ou três vezes ao trocar
+// para Carteiras, recriando logos e sub-abas (o "apaga e volta").
+function view(tab){if(tab)st.tab=tab;css();const html=corpo()+(st.q?cartaoQ(st.q):'');st._viewHtml=html;requestAnimationFrame(()=>{const el=d.getElementById('ap-root');if(el&&el._apHtml===undefined&&el.hasAttribute('data-ap-v'))el._apHtml=html;w.DiarioFichaExtras1390?.hidratar?.(el)});return '<div id="ap-root" class="ap" data-ap-v="1">'+html+'</div>'}
+function render(){const el=d.getElementById('ap-root');if(!el)return;aplicaProfit();const html=corpo()+(st.q?cartaoQ(st.q):'');const anterior=el._apHtml!==undefined?el._apHtml:el.hasAttribute('data-ap-v')?st._viewHtml:undefined;if(anterior===html&&el.childElementCount>0){el._apHtml=html;w.DiarioFichaExtras1390?.hidratar?.(el);w.DiarioPreco?.pintar?.(el);return;}
  const abertos=[...el.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
  w.DiarioScrollAbas?.capture(el);const sc=el.querySelector('.ap-scroll')?.scrollLeft;el.innerHTML=html;el._apHtml=html;
  if(abertos.length){const set=new Set(abertos);el.querySelectorAll('details').forEach(dt=>{const k=dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50);if(k&&set.has(k))dt.open=true;});}
@@ -1463,6 +1466,8 @@ let profitRenderPendente=false,profitRenderUlt=0,profitRenderTimer=null;
 function renderProfit(){
  if(!d.getElementById('ap-root')||d.hidden){profitRenderPendente=false;return}
  if(d.activeElement?.matches?.('#ap-root input, #ap-root textarea, #ap-root select, #ap-root [contenteditable="true"]')){profitRenderPendente=true;return}
+ // v1454: nas Carteiras os preços seguem a cotação no lugar (preço único); não remonta a tela a cada tique.
+ if(st.tab==='teses'&&!st.tk&&w.DiarioPreco){profitRenderPendente=false;w.DiarioPreco.pintar(d.getElementById('ap-root'));return}
  const intervalo=st.tab==='teses'?15000:4000;
  const agora=Date.now(),falta=intervalo-(agora-profitRenderUlt);
  if(falta>0){

@@ -46,6 +46,9 @@ function quadro(info, p) {
 function deveAnimar(rotaAnterior, rotaNova, ctx = {}) {
   if (!rotaNova || rotaNova === rotaAnterior) return false;
   if (ctx.reduzir || ctx.oculto) return false;
+  // v1454: troca de sub-aba dentro da mesma tela (ex.: mercado:cq → mercado:jornal) não é troca de página.
+  // Antes refazia o esmaecer da tela inteira, a cascata dos cards e a contagem dos números: era o "piscar".
+  if (String(rotaAnterior || '').split(':')[0] === String(rotaNova).split(':')[0]) return false;
   if (/^term\b/.test(rotaNova)) return false; // Terminal: gráfico ocupa a tela, sem cascata
   return true;
 }
@@ -77,7 +80,7 @@ const SHARED_TRIGGERS = '[data-fa-abrir], [data-tech-detail], [data-mt-ev], [dat
 const GRAFICOS = 'svg[data-uim-vals], svg.v4-chart, svg.eco-plot, svg.m403-line-chart, svg.dt393-perf-svg, svg.pfsvg, svg.gp-spark, svg.dt966-spark, svg.m409-plot, svg.lvg-svg, svg.dt968-svg, svg.tf413-svg, svg.a691-svg, svg.scr-svg, svg.rd-svg, svg.m606-svg';
 const MAX_CARDS = 10, MAX_NUMEROS = 12, MAX_BARRAS = 24, MAX_GRAFICOS = 6;
 
-const API = { versao: 1438, numeroNoTexto, formatar, quadro, deveAnimar, direcaoRota, direcaoAba, suave, EASE, CARDS, NUMEROS, BARRAS, GRAFICOS, ORDEM_ROTAS };
+const API = { versao: 1454, numeroNoTexto, formatar, quadro, deveAnimar, direcaoRota, direcaoAba, suave, EASE, CARDS, NUMEROS, BARRAS, GRAFICOS, ORDEM_ROTAS };
 const d = w.document;
 if (!d || !d.addEventListener || typeof w.matchMedia !== 'function') return API;
 
@@ -134,6 +137,9 @@ function desenharGrafico(svg, i = 0) {
 
 function entrar(app, dir = 0) {
   cancelarAtivas();
+  // v1454: o esmaecer da página já é feito pela transição de tela do app (View Transition ou dt1325-page-enter).
+  // Somar outro esmaecer no #app e a cascata dos cards saindo de opacidade zero fazia a tela piscar duas vezes.
+  if (opcoesEntrada.semCascata) { if (!reduzir()) { [...app.querySelectorAll(NUMEROS)].slice(0, MAX_NUMEROS).forEach((el) => contar(el)); [...app.querySelectorAll(GRAFICOS)].slice(0, MAX_GRAFICOS).forEach((g, i) => desenharGrafico(g, i)); } return; }
   // v1373: apenas opacity no #app (sem translate3d no contêiner inteiro para evitar promoção de camada GPU gigante no PC)
   rodarAnim(app, [
     { opacity: 0.35 },
@@ -161,6 +167,8 @@ function entrar(app, dir = 0) {
   [...app.querySelectorAll(NUMEROS)].slice(0, MAX_NUMEROS).forEach((el) => contar(el));
   [...app.querySelectorAll(GRAFICOS)].slice(0, MAX_GRAFICOS).forEach((g, i) => desenharGrafico(g, i));
 }
+
+const opcoesEntrada = { semCascata: true };
 
 /* ---------- 2) SPA Navigation State Preservation (sem manter múltiplas telas montadas) ---------- */
 const estadoRota = new Map();
@@ -232,8 +240,10 @@ d.addEventListener('diario:render', (e) => {
   if (anterior === null) return; // primeira pintura do app: sem cascata (abre direto)
   if (nova && nova !== anterior) restaurarEstadoRota(nova);
   if (!deveAnimar(anterior, nova, { reduzir: reduzir(), oculto: d.hidden })) return;
-  const app = d.querySelector('#app:not(.v503-fantasma)');
-  if (app) entrar(app, direcaoRota(anterior, nova));
+  // v1454: com View Transition o conteúdo novo entra um quadro depois deste aviso; espera dois quadros
+  // para contar os números da tela nova (e não os da tela que está saindo).
+  const ir = () => { const app = d.querySelector('#app:not(.v503-fantasma)'); if (app && rota === nova) entrar(app, direcaoRota(anterior, nova)); };
+  if (typeof w.requestAnimationFrame === 'function') w.requestAnimationFrame(() => w.requestAnimationFrame(ir)); else ir();
 });
 
 // Clique em abas, sub-abas e elementos compartilhados
