@@ -9,7 +9,7 @@
   if (!d || w.DiarioExtremos) return;
 
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
-  const LS_KEY = 'diario-extremos-cache-v1349';
+  const LS_KEY = 'diario-extremos-cache-v1456';
   const CACHE_MS = 15 * 60e3;
   const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '', profit: {} };
 
@@ -28,6 +28,14 @@
   const nBr = (v, c = 1) => (temNum(v) ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) : '—');
   const sinal = (v, c = 2) => (temNum(v) ? (Number(v) > 0 ? '+' : Number(v) < 0 ? '−' : '') + nBr(Math.abs(Number(v)), c) + '%' : '—');
   const corV = (v) => (temNum(v) ? (Number(v) >= 0 ? 'g' : 'r') : 'mut');
+
+  /** v1456: "11/12 às 03:20" a partir do geradoEm do Worker (horário de Brasília). */
+  function geradoTxt(iso) {
+    const t = Date.parse(iso || '');
+    if (!Number.isFinite(t)) return '';
+    const o = { timeZone: 'America/Sao_Paulo' };
+    return new Date(t).toLocaleDateString('pt-BR', { ...o, day: '2-digit', month: '2-digit' }) + ' às ' + new Date(t).toLocaleTimeString('pt-BR', { ...o, hour: '2-digit', minute: '2-digit' });
+  }
 
   function lerCache() {
     try {
@@ -83,7 +91,8 @@
     ST.loading = true; ST.erro = '';
     repinta();
     try {
-      const r = await fetch(API + '/v1/extremos', { credentials: 'omit', signal: AbortSignal.timeout(20000) });
+      // v1456: o botão Atualizar pede dado novo ao Worker (?fresh=1) e ignora o cache do navegador.
+      const r = await fetch(API + '/v1/extremos' + (forcar ? '?fresh=1' : ''), { credentials: 'omit', cache: forcar ? 'no-store' : 'default', signal: AbortSignal.timeout(forcar ? 45000 : 20000) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       if (!Array.isArray(j?.indices) || !j.indices.length) throw new Error('Série histórica vazia');
@@ -812,6 +821,7 @@
           <small class="ext1329-kick">MÁQUINA DO TEMPO · 2007–HOJE</small>
           <h2 style="margin:2px 0 4px">O mercado já esteve assim?</h2>
           <p class="sm mut" style="margin:0">Termômetros de estresse, ${(D.maquina?.eventos || []).length || 'os'} eventos históricos (crises, guerras, juros, notícias e eleições), ciclos de Selic/Fed e comparador Hoje × Passado.</p>
+          ${geradoTxt(D.geradoEm) ? `<small class="mut" data-mt-gerado style="display:block;margin-top:4px">Dados de ${esc(geradoTxt(D.geradoEm))} · atualiza sozinho após cada reunião do Copom e do Fed</small>` : ''}
         </div>
         <button type="button" class="btn s" data-ext-refresh="1">${ST.loading ? 'Atualizando…' : ICO.atualizar + 'Atualizar'}</button>
       </div>

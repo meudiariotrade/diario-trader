@@ -12,6 +12,7 @@
  */
 
 import { COPOM } from './juros.mjs';
+import { FOMC_DATAS, buscarDecisoesOficiais, aplicarDecisao, fraseDecisao } from './juros-decisoes-v1456.mjs';
 
 const rd = (v, c = 1) => (Number.isFinite(v) ? Math.round(v * 10 ** c) / 10 ** c : null);
 
@@ -90,12 +91,13 @@ export const JUROS_RESERVA = Object.freeze({
     ['2022-09-21', 3.25], ['2022-11-02', 4.0], ['2022-12-14', 4.5], ['2023-02-01', 4.75], ['2023-03-22', 5.0],
     ['2023-05-03', 5.25], ['2023-07-26', 5.5], ['2024-09-18', 5.0], ['2024-11-07', 4.75], ['2024-12-18', 4.5],
     ['2025-09-17', 4.25], ['2025-10-29', 4.0], ['2025-12-10', 3.75], ['2026-09-16', 4.0],
+    // v1456: comunicado do FOMC de 09/12/2026 — faixa elevada para 4,00%–4,25%.
+    ['2026-12-09', 4.25],
   ],
 });
 
-// Calendário oficial do FOMC (o do Copom vem de juros.mjs).
-const FOMC = ['2026-01-28', '2026-03-18', '2026-04-29', '2026-06-17', '2026-07-29', '2026-09-16', '2026-10-28', '2026-12-09',
-  '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-10-27', '2027-12-08'];
+// Calendário oficial do FOMC (o do Copom vem de juros.mjs); v1456: lista única em juros-decisoes-v1456.mjs.
+const FOMC = FOMC_DATAS;
 
 const JUROS_DESDE = '2019-01-01';
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -112,6 +114,7 @@ export async function buscarJurosOficiais(buscar = fetch, selicApp = null) {
   const sgs = (q) => buscar(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados${q}`,
     { headers: { Accept: 'application/json', 'User-Agent': UA_JUROS }, signal: AbortSignal.timeout(12000) })
     .then((r) => (r.ok ? r.json() : null)).then(sgsParse);
+  const decisoesP = buscarDecisoesOficiais(buscar).catch(() => null);
   const [sel, fed] = await Promise.allSettled([
     sgs(`?formato=json&dataInicial=${ini}&dataFinal=${fim}`).then(async (h) => {
       if (Array.isArray(h) && h.length > 300) return { pts: h, parcial: false };
@@ -133,7 +136,8 @@ export async function buscarJurosOficiais(buscar = fetch, selicApp = null) {
   if (fed.status === 'fulfilled' && Array.isArray(fed.value)) out.fed = mudancas(fed.value);
   if (out.selic && out.selic.length < 10) out.selic = null;
   if (out.fed && out.fed.length < 10) out.fed = null;
-  return out.selic || out.fed ? out : null;
+  out.decisoes = await decisoesP;
+  return out.selic || out.fed || out.decisoes?.selic || out.decisoes?.fed ? out : null;
 }
 
 /** Reduz uma série diária às datas em que a taxa mudou. */
@@ -145,7 +149,7 @@ export function mudancas(pts) {
 }
 
 /** Monta o ciclo (fases alta/corte/pausa, pontos em degrau e situação atual) a partir das mudanças de taxa. */
-export function construirCiclo(id, muds, hoje) {
+export function construirCiclo(id, muds, hoje, dec = null) {
   const fed = id === 'fed';
   const p = mudancas(muds);
   let base = null;
@@ -187,7 +191,10 @@ export function construirCiclo(id, muds, hoje) {
     f.ate = hoje; f.atual = true;
     statusAtual = `Ciclo de ${f.tipo} em andamento desde ${mesAno(f.de)}`;
   }
-  const prox = fed ? FOMC.find((d) => d >= hoje) : COPOM.map((r) => r[1]).find((d) => d >= hoje);
+  // v1456: a reunião de hoje só sai da "próxima decisão" quando o comunicado oficial já foi lido.
+  const jaDecidido = (d) => !!dec?.data && d <= dec.data;
+  if (dec) statusAtual += ` · ${fraseDecisao(id, dec)}`;
+  const prox = fed ? FOMC.find((d) => d >= hoje && !jaDecidido(d)) : COPOM.map((r) => r[1]).find((d) => d >= hoje && !jaDecidido(d));
   if (prox) statusAtual += ` · próxima decisão ${prox.slice(8, 10)}/${prox.slice(5, 7)}`;
   if (fed) statusAtual = `Faixa ${pct2(atualV - 0.25)}–${pct2(atualV)} · ` + statusAtual;
   const pontos = [{ d: JUROS_DESDE, v: base }];
@@ -197,6 +204,7 @@ export function construirCiclo(id, muds, hoje) {
     nome: fed ? 'Fed Funds (EUA, teto da faixa)' : 'Selic (Brasil)',
     taxaAtual: pct2(atualV),
     statusAtual,
+    ultimaDecisao: dec ? { data: dec.data, acao: dec.acao, taxa: dec.taxa, min: dec.min ?? null, max: dec.max ?? null, url: dec.url, fonte: dec.fonte } : null,
     pontos,
     fases,
   };
@@ -365,13 +373,18 @@ export function calcularCiclosJuros(seriesMap, ciclos) {
 
 /** Monta Selic e Fed a partir das fontes oficiais; usa a reserva só para a que faltar. */
 export function montarCiclos(juros, hoje) {
-  const res = (id) => JUROS_RESERVA[id].map(([d, v]) => ({ d, v }));
+  // v1456: a reserva nunca entra com uma reunião que ainda não aconteceu no dia calculado.
+  const res = (id) => JUROS_RESERVA[id].filter(([d]) => d <= hoje).map(([d, v]) => ({ d, v }));
   const out = {};
   for (const id of ['selic', 'fed']) {
     const oficial = Array.isArray(juros?.[id]) && juros[id].length >= 10;
-    const c = construirCiclo(id, oficial ? juros[id] : res(id), hoje);
+    // v1456: só usa a decisão oficial se ela já aconteceu (nunca uma data futura).
+    const decRaw = juros?.decisoes?.[id] || null;
+    const dec = decRaw && decRaw.data <= hoje ? decRaw : null;
+    const c = construirCiclo(id, aplicarDecisao(oficial ? juros[id] : res(id), dec), hoje, dec);
+    const fonteDec = dec ? ` + ${dec.fonte.replace(/\)$/, ` de ${dec.data.slice(8, 10)}/${dec.data.slice(5, 7)})`)}` : '';
     const fonteOf = id === 'fed' ? 'Federal Reserve (FRED DFEDTARU)' : juros?.parcial?.selic === 'app' ? `Taxa atual do app (${juros.parcial.selicFonte || 'Juros'}) + histórico oficial do Copom` : juros?.parcial?.selic ? 'Banco Central (SGS 432, últimos dias) + histórico oficial do Copom' : 'Banco Central (SGS 432)';
-    if (c) out[id] = { ...c, fonte: oficial ? fonteOf : 'Reserva interna (fonte oficial indisponível)' };
+    if (c) out[id] = { ...c, fonte: (oficial ? fonteOf : 'Reserva interna (fonte oficial indisponível)') + fonteDec };
   }
   return out;
 }
