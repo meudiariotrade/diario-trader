@@ -667,6 +667,9 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
     const emNt = tabAtual() === 'mercado' && g(() => MKT.tab, '') === 'nt';
     doc.body?.classList.toggle('mtv-nt-active', !!emNt);
     if (emNt) {
+      // v1467: quem pediu o Jornal (Radar da Mesa, menus, aviso) chega na aba Jornal da Central.
+      const pedido = root.__dtNtModo;
+      if (pedido) { root.__dtNtModo = ''; if (pedido === 'jornal') st.ntModo = 'jornal'; }
       const mkCard = app.querySelector('#mknews')?.closest('.card, .v4-card');
       const alvo = mkCard || app.querySelector('.m406-content-host') || app.querySelector('.m406-section-switch');
       if (!alvo) return;

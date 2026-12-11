@@ -1611,6 +1611,27 @@ const MKT = {
   },
   mkDia = (e) =>
     new Date(e).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+/* v1467: a tela antiga do Jornal do Pregão (Mercado › "jr") saiu do app.
+ * Todo caminho que pedia "jr" (menus, Radar da Mesa, aviso de jornal pronto,
+ * última aba salva) abre a Central de Notícias na aba Jornal. */
+(function () {
+  let atual = MKT.tab === "jr" ? "nt" : MKT.tab;
+  if (MKT.tab === "jr") globalThis.__dtNtModo = "jornal";
+  Object.defineProperty(MKT, "tab", {
+    configurable: !0,
+    enumerable: !0,
+    get() {
+      return atual;
+    },
+    set(v) {
+      if (v === "jr") {
+        v = "nt";
+        globalThis.__dtNtModo = "jornal";
+      }
+      atual = v;
+    },
+  });
+})();
 function vMercado() {
   const e = MKT.tab,
     t =

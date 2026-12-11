@@ -31529,7 +31529,7 @@ try {
       } catch {}
       const abrir = '<button type="button" class="dt975-pill-glass" data-v4mkt="jr">Abrir o Jornal do Pregão</button>';
       if (!linhas.length)
-        return `<div class="dt1465-radar" role="region" aria-label="Radar da Mesa"><p class="dt1465-vazio">O Jornal salvo neste aparelho ainda não tem o Radar da Mesa. Abra o Jornal do Pregão para carregar a edição de hoje.</p>${abrir}</div>`;
+        return `<div class="dt1465-radar" role="region" aria-label="Radar da Mesa"><p class="dt1465-vazio">O Jornal salvo neste aparelho ainda não tem o Radar da Mesa (WIN, WDO e DI).</p>${abrir}</div>`;
       return `<div class="dt1465-radar" role="region" aria-label="Radar da Mesa"><div class="dt1465-rh"><b>Radar da Mesa · 30s</b>${quando ? `<span>${esc1465(quando)}</span>` : ""}</div>${linhas.map(([k, t]) => `<div class="dt1465-rc"><i>${esc1465(k)}</i><p>${esc1465(t)}</p></div>`).join("")}${abrir}</div>`;
     };
     window.__dt1465Radar = radar1465;
