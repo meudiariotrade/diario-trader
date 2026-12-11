@@ -10,7 +10,8 @@
     ]
   },
   "vars": {
-    "ALLOWED_ORIGIN": "https://meudiariotrade.github.io"
+    "ALLOWED_ORIGIN": "https://meudiariotrade.github.io",
+    "PULSO_TELEGRAM": "1"
   },
   "kv_namespaces": [
     {
