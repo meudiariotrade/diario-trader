@@ -221,23 +221,37 @@
     return el;
   }
   function mercadosAbertosAgora(context,futUS){
+    /* v1474: estado vem da inteligência central. Índice à vista de NY só conta como aberto no pregão regular;
+       pré/pós/overnight valem para EWZ e ADRs (usEstendido), nunca para S&P, Nasdaq e Dow à vista. */
+    const E=w.DiarioEstadoMercado;
+    if(E){
+      const m=E.mercadosAbertos(),abertos=[];
+      if(m.b3Aberto)abertos.push('B3');
+      if(m.usVistaAberto)abertos.push('NYSE/Nasdaq');
+      else if(m.usEstendido)abertos.push(m.faseEua==='pos'?'EUA (Pós-mercado)':m.faseEua==='overnight'?'EUA (Overnight)':'EUA (Pré-mercado)');
+      if(m.futurosEuaAberto)abertos.push('Futuros EUA');
+      abertos.push('Cripto 24/7');
+      return {b3Aberto:m.b3Aberto,usAberto:m.usVistaAberto,usEstendido:m.usEstendido,faseEua:m.faseEua,futurosAberto:m.futurosEuaAberto,criptoAberto:true,
+        ewzAdrsAbertos:m.ewzAdrsNegociando,apenasCripto:!m.b3Aberto&&!m.ewzAdrsNegociando&&!m.futurosEuaAberto,abertos};
+    }
     const c=context||w.DiarioSessoes?.context?.();
     const fut=futUS||futurosEuaStatus();
     const b3St=String(c?.b3?.state||'');
     const usSt=String(c?.us?.state||'');
     const b3Aberto=b3St==='regular'||b3St==='leilao';
-    const usAberto=usSt==='regular'||usSt==='pre'||usSt==='post';
+    const usAberto=usSt==='regular';
     const futurosAberto=Boolean(fut?.aberto);
     const criptoAberto=true;
     const abertos=[];
     if(b3Aberto)abertos.push('B3');
-    if(usAberto)abertos.push(usSt==='pre'?'EUA (Pré-mercado)':usSt==='post'?'EUA (Pós-mercado)':'NYSE/Nasdaq');
+    if(usAberto)abertos.push('NYSE/Nasdaq');else if(usSt==='pre'||usSt==='post'||usSt==='overnight')abertos.push(usSt==='pre'?'EUA (Pré-mercado)':usSt==='post'?'EUA (Pós-mercado)':'EUA (Overnight)');
     if(futurosAberto)abertos.push('Futuros EUA');
     abertos.push('Cripto 24/7');
     return {
       b3Aberto,usAberto,futurosAberto,criptoAberto,
-      ewzAdrsAbertos:usAberto,
-      apenasCripto:!b3Aberto&&!usAberto&&!futurosAberto,
+      usEstendido:usSt==='pre'||usSt==='post'||usSt==='overnight',
+      ewzAdrsAbertos:usAberto||usSt==='pre'||usSt==='post'||usSt==='overnight',
+      apenasCripto:!b3Aberto&&!usAberto&&!futurosAberto&&!(usSt==='pre'||usSt==='post'||usSt==='overnight'),
       abertos
     };
   }
@@ -940,6 +954,12 @@
   }
   /* v896: Status real dos Futuros EUA (CME Globex) em America/New_York (dom 18h ET -> sex 17h ET, pausa 17h-18h ET). */
   function futurosEuaStatus(){
+    // v1474: mesma grade da inteligência central (CME em Chicago, com calendário de feriados dos EUA).
+    const E=w.DiarioEstadoMercado;
+    if(E){try{const e=E.estado(E.instrumento('ES=F'),Date.now());
+      if(e.aberto===true)return {aberto:true,label:'Aberto (CME Globex)'};
+      if(e.aberto===null)return {aberto:false,verificado:false,label:'Grade especial da CME (feriado nos EUA)'};
+      return {aberto:false,label:/Pausa/.test(e.motivo||'')?'Pausa diária (17h–18h ET)':'Fechado (reabre dom 18h ET)'};}catch(_){}}
     try{
       const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date());
       const wd=parts.find(x=>x.type==='weekday')?.value||'';
@@ -998,13 +1018,29 @@
       itensTxt.length?'ADRs brasileiras: '+itensTxt.slice(0,5).join(', '):''
     ].filter(Boolean).join(' · ');
   }
+  /* Leitura central do pulso, para a narrativa e para a guarda do texto. */
+  function leituraPulso(p){
+    const E=w.DiarioEstadoMercado;if(!E||!p)return null;
+    try{return E.leitura([...(p.br||[]),...(p.us||[]),...(p.futuros||[]),...(p.cripto||[])].filter(x=>x&&x.chave).map(x=>({...x,chave:x.chave})),Date.now(),{registrar:false});}catch(_){return null;}
+  }
   function pulsoDoisMercados(){
     const groups=state.mercado?.mercados?.grupos;
-    const all=Array.isArray(groups)?groups.flatMap(g=>(g.itens||[]).map(x=>({n:String(x.n||''),px:Number(x.px),d1:x.d1==null||x.d1===''?null:Number(x.d1)}))).filter(x=>Number.isFinite(x.d1)):[];
+    const all=Array.isArray(groups)?groups.flatMap(g=>(g.itens||[]).map(x=>({n:String(x.n||''),px:Number(x.px),d1:x.d1==null||x.d1===''?null:Number(x.d1),priceAt:x.priceAt||x.horarioPreco||x.dadoEm||x.em||null,fonte:x.fonte||x.source||null,modoAtualizacao:x.modoAtualizacao||null,simboloFonte:x.simboloFonte||x.s||null,fechamentoAnterior:x.fechamentoAnterior??null}))).filter(x=>Number.isFinite(x.d1)):[];
     const pick=rx=>all.find(x=>rx.test(x.n));
     const pickApp=(label,tks)=>{for(const t of tks){const c=cotacaoApp(t);if(c&&Number.isFinite(c.d1))return {n:label,px:c.px,d1:c.d1};}return null;};
-    const pickLive=(label,tks,rx,app)=>{const central=w.DiarioMarketData;if(central&&tks.some(k=>central.has(k))){const q=tks.map(k=>central.get(k)).find(Boolean);return q&&Number.isFinite(q.d1)&&Math.abs(q.d1)<=35?{n:label,px:q.px,d1:q.d1,fonte:q.fonte,baseVariacao:q.baseVariacao,priceAt:q.priceAt,quoteStatus:q.quoteStatus}:null;}try{const now=Date.now(),td=typeof w.tapeDados==='function'?w.tapeDados()||{}:{};for(const k of tks){const q=(typeof w.tapeVivo==='function'&&w.tapeVivo(k))||td[k],c=q&&q.chg!=null&&q.chg!==''?Number(q.chg):null;const ts=q?.dadoEm?Date.parse(q.dadoEm):null;const fresh=ts==null||(Number.isFinite(ts)&&ts<=now+60000&&now-ts<12*3600000);if(q&&Number(q.px)>0&&Number.isFinite(c)&&Math.abs(c)<=35&&fresh)return {n:label,px:Number(q.px),d1:c};}}catch(_){}const p=rx?pick(rx):null;return p&&Math.abs(p.d1)<=35?{n:label,px:p.px,d1:p.d1}:(app?pickApp(label,app):null);};
-    const fmtP=x=>x?x.n+' '+(x.d1>=0?'+':'')+x.d1.toFixed(2).replace('.',',')+'%':'';
+    const pickLiveRaw=(label,tks,rx,app)=>{const central=w.DiarioMarketData;if(central&&tks.some(k=>central.has(k))){const q=tks.map(k=>central.get(k)).find(Boolean);return q&&Number.isFinite(q.d1)&&Math.abs(q.d1)<=35?{n:label,px:q.px,d1:q.d1,fonte:q.fonte,baseVariacao:q.baseVariacao,priceAt:q.priceAt,quoteStatus:q.quoteStatus,modoAtualizacao:q.modoAtualizacao||null,live:q.live===true,simboloFonte:q.simboloFonte||null,fechamentoAnterior:q.fechamentoAnterior??null}:null;}try{const now=Date.now(),td=typeof w.tapeDados==='function'?w.tapeDados()||{}:{};for(const k of tks){const q=(typeof w.tapeVivo==='function'&&w.tapeVivo(k))||td[k],c=q&&q.chg!=null&&q.chg!==''?Number(q.chg):null;const ts=q?.dadoEm?Date.parse(q.dadoEm):null;const fresh=ts==null||(Number.isFinite(ts)&&ts<=now+60000&&now-ts<12*3600000);if(q&&Number(q.px)>0&&Number.isFinite(c)&&Math.abs(c)<=35&&fresh)return {n:label,px:Number(q.px),d1:c,priceAt:q.dadoEm||null,fonte:q.fonte||null};}}catch(_){}const p=rx?pick(rx):null;return p&&Math.abs(p.d1)<=35?{...p,n:label}:(app?pickApp(label,app):null);};
+    // v1474: cada item sai com sessão, data da sessão e rótulo da inteligência central; sem horário não vira "agora".
+    /* v1474: toda cotação do pulso passa pela inteligência central (sessão, horário, atraso, instrumento). */
+    function classificarPulso(label,chave,q){
+      if(!q)return null;
+      const E=w.DiarioEstadoMercado;if(!E)return q;
+      try{
+        const c=E.classificar(chave,{...q,n:label},Date.now());
+        return {...q,chave:c.instrumento,sessao:c.sessao,sessaoData:c.sessaoData,rotulo:c.rotulo,falado:c.falado,atual:c.atual,tempoReal:c.tempoReal,atrasoMin:c.atrasoMin,usavel:c.usavelNarrativa,alertas:c.alertas.map(a=>a.codigo)};
+      }catch(_){return q;}
+    }
+    const pickLive=(label,tks,rx,app)=>classificarPulso(label,tks[0],pickLiveRaw(label,tks,rx,app));
+    const fmtP=x=>x?x.n+' '+(x.d1>=0?'+':'')+x.d1.toFixed(2).replace('.',',')+'%'+(x.sessao==='LAST_CLOSE'?' (fech.)':x.sessao==='DELAYED'?' (atraso)':x.sessao==='UNAVAILABLE'?' (s/ horário)':''):'';
     const br=[pickLive('IBOV',['^BVSP','IBOV'],/ibov|bvsp/i,['IBOV']),pickLive('USD/BRL',['BRL=X','USDBRL'],/usd\/?brl|d[oó]lar\s*[àa]\s*vista/i,['USDBRL']),pick(/di1|juros|ifix/i)].filter(Boolean);
     const us=[pickLive('S&P 500',['^GSPC'],/s&p\s*500(?!.*fut)|\bspx\b/i),pickLive('Nasdaq Composite',['^IXIC'],/nasdaq(?!.*fut)/i),pickLive('Dow',['^DJI'],/dow(?!.*fut)|\bdji\b/i),pickLive('Brent',['BZ=F'],/brent/i),pickLive('WTI',['CL=F'],/\bwti\b/i),pickLive('Ouro',['GC=F'],/ouro|gold/i),pickLive('DXY',['DX-Y.NYB','DXY'],/\bdxy\b/i,['DXY']),pickLive('EWZ',['EWZ'],/^ewz\b/i,['EWZ']),pickLive('SGX FEF2!',['TIO=F'],/FEF2!/i)].filter(Boolean);
     const futuros=[pickLive('S&P fut.',['ES=F'],/s&p.*fut|\bes1\b/i),pickLive('Nasdaq fut.',['NQ=F'],/nasdaq.*fut|\bnq1\b/i),pickLive('Dow fut.',['YM=F'],/dow.*fut|\bym1\b/i)].filter(Boolean);
@@ -1030,14 +1066,17 @@
       !ab.futurosAberto&&futU.length?'Futuros EUA (últ. fechamento): '+futU.map(fmtP).join(' · '):''
     ].filter(Boolean).join(' | ');
     /* Termômetro Risk-On / Risk-Off (-100 a +100) baseado EXCLUSIVAMENTE nos mercados abertos agora */
-    const spFut=futU.find(x=>/^S&P/.test(x.n))?.d1,nqFut=futU.find(x=>/^Nasdaq/.test(x.n))?.d1;
-    const spCash=usU.find(x=>/^S&P/.test(x.n))?.d1,nqCash=usU.find(x=>/^Nasdaq/.test(x.n))?.d1;
+    // v1474: só entra no termômetro o que é movimento de agora (fechamento anterior e cotação sem horário ficam de fora).
+    const atual=x=>x&&x.atual!==false&&x.usavel!==false;
+    const cur=(arr,f)=>arr.find(x=>f(x)&&atual(x))?.d1;
+    const spFut=cur(futU,x=>/^S&P/.test(x.n)),nqFut=cur(futU,x=>/^Nasdaq/.test(x.n));
+    const spCash=cur(usU,x=>/^S&P/.test(x.n)),nqCash=cur(usU,x=>/^Nasdaq/.test(x.n));
     const sp=ab.usAberto?(spCash??spFut):ab.futurosAberto?spFut:null;
     const nq=ab.usAberto?(nqCash??nqFut):ab.futurosAberto?nqFut:null;
-    const dxy=(ab.usAberto||ab.futurosAberto)?usU.find(x=>x.n==='DXY')?.d1:null;
-    const oil=(ab.usAberto||ab.futurosAberto)?usU.find(x=>/^(Brent|WTI)$/.test(x.n))?.d1:null;
-    const btc=crU.find(x=>x.n==='BTC')?.d1,eth=crU.find(x=>x.n==='ETH')?.d1,sol=crU.find(x=>x.n==='SOL')?.d1;
-    const ibv=ab.b3Aberto?brU.find(x=>x.n==='IBOV')?.d1:null,dol=ab.b3Aberto?brU.find(x=>/^(USD\/BRL|WDO)$/.test(x.n))?.d1:null,di=ab.b3Aberto?pick(/di1|juros/i)?.d1:null;
+    const dxy=(ab.usAberto||ab.futurosAberto)?cur(usU,x=>x.n==='DXY'):null;
+    const oil=(ab.usAberto||ab.futurosAberto)?cur(usU,x=>/^(Brent|WTI)$/.test(x.n)):null;
+    const btc=cur(crU,x=>x.n==='BTC'),eth=cur(crU,x=>x.n==='ETH'),sol=cur(crU,x=>x.n==='SOL');
+    const ibv=ab.b3Aberto?cur(brU,x=>x.n==='IBOV'):null,dol=ab.b3Aberto?cur(brU,x=>/^(USD\/BRL|WDO)$/.test(x.n)):null,di=ab.b3Aberto?pick(/di1|juros/i)?.d1:null;
     let pts=0,pesos=0;
     const add=(v,wgt)=>{if(Number.isFinite(v)){pts+=Math.max(-3,Math.min(3,v))*wgt;pesos+=wgt;}};
     let riskContext='Mercados Abertos';
@@ -1066,10 +1105,10 @@
     const riskTit=pulso.riskContext==='Cripto 24/7'?'Humor (Cripto 24/7)':pulso.riskContext==='Futuros EUA & Cripto'?'Humor (Futuros & Cripto)':'Humor Global (Abertos)';
     const riskBar=pulso.riskScore!=null?'<div class="sm dt987-risk"><span>🧭 '+riskTit+': <b style="color:'+(pulso.riskScore>=25?'#10B981':pulso.riskScore<=-25?'#EF4444':'#C9A66B')+'">'+escape(pulso.riskLabel)+'</b></span><span style="display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums"><span style="display:inline-block;width:72px;height:6px;border-radius:99px;background:rgba(128,128,128,.22);overflow:hidden"><i style="display:block;height:100%;width:'+Math.round((pulso.riskScore+100)/2)+'%;background:'+(pulso.riskScore>=25?'#10B981':pulso.riskScore<=-25?'#EF4444':'#C9A66B')+'"></i></span><b>'+(pulso.riskScore>0?'+':'')+pulso.riskScore+'</b></span></div>':'';
     const divLine=pulso.divergencia?'<p class="sm" style="margin:6px 0;padding:7px 9px;border-radius:8px;border:1px solid rgba(201,166,107,.45);background:rgba(201,166,107,.09)">'+escape(pulso.divergencia)+'</p>':'';
-    const mkGrp=(tit,arr)=>arr.length?'<div class="dt987-grp"><span class="dt987-gtit">'+tit+'</span><div class="dt987-chips">'+arr.map(x=>'<span class="dt987-pill '+(x.d1>0?'pos':x.d1<0?'neg':'')+'"><span>'+escape(x.n)+((x.n==='Brent'&&x.quoteStatus==='referencia_anterior'||x.n==='SGX FEF2!'&&x.quoteStatus==='referencia_mensal')?' (ref.)':'')+'</span><b>'+sinalNum(x.d1)+'</b></span>').join('')+'</div></div>':'';
+    const mkGrp=(tit,arr)=>arr.length?'<div class="dt987-grp"><span class="dt987-gtit">'+tit+'</span><div class="dt987-chips">'+arr.map(x=>'<span class="dt987-pill '+(x.d1>0?'pos':x.d1<0?'neg':'')+'"><span>'+escape(x.n)+((x.n==='Brent'&&x.quoteStatus==='referencia_anterior'||x.n==='SGX FEF2!'&&x.quoteStatus==='referencia_mensal')?' (ref.)':'')+(x.sessao==='LAST_CLOSE'?' · fech.':x.sessao==='DELAYED'?' · atraso':x.sessao==='UNAVAILABLE'?' · s/ horário':'')+'</span><b>'+sinalNum(x.d1)+'</b></span>').join('')+'</div></div>':'';
     const doisMkts=(pulso.br.length||pulso.us.length||pulso.futuros?.length||pulso.cripto.length)?'<div class="dt987-pulso">'+
       mkGrp(ab.b3Aberto?'Brasil · Aberto':'Brasil · Fechado (últ. pregão)',pulso.br)+
-      mkGrp(ab.usAberto?'Exterior · Aberto':'Exterior · Fechado (últ. pregão)',pulso.us)+
+      mkGrp(ab.usAberto?'Exterior · Aberto':ab.usEstendido?'Exterior · '+(ab.faseEua==='pos'?'Pós-mercado':'Pré-mercado')+' (à vista = últ. pregão)':'Exterior · Fechado (últ. pregão)',pulso.us)+
       mkGrp(ab.futurosAberto?'Futuros EUA · Aberto':'Futuros EUA · Fechado',pulso.futuros||[])+
       mkGrp('Cripto 24/7 · Aberto',pulso.cripto)+'</div>':'';
     const ativosAbertosTs=[...(ab.b3Aberto?pulso.br:[]),...(ab.usAberto?pulso.us:[]),...(ab.futurosAberto?(pulso.futuros||[]):[]),...pulso.cripto];
@@ -1449,9 +1488,9 @@
       [/\bUSD\s*\/\s*BRL\b/gi,'dólar'],
       [/\bIBOV\b/gi,'Ibovespa'],
       [/\bS&P\s*500\b/gi,'S&P quinhentos'],
-      [/\bS&P\s*fut\.?\b/gi,'futuro do S&P quinhentos'],
-      [/\bNasdaq\s*fut\.?\b/gi,'futuro da Nasdaq'],
-      [/\bDow\s*fut\.?\b/gi,'futuro do Dow Jones'],
+      [/\bS&P\s*fut(?:\.|\b)/gi,'futuro do S&P quinhentos'],
+      [/\bNasdaq\s*fut(?:\.|\b)/gi,'futuro da Nasdaq'],
+      [/\bDow\s*fut(?:\.|\b)/gi,'futuro do Dow Jones'],
       [/\bNasdaq\s*Composite\b/gi,'Nasdaq'],
       [/\bSGX\s*FEF2!?/gi,'minério de ferro em Singapura'],
       [/\bDXY\b/gi,'índice dólar D X Y'],
@@ -1462,8 +1501,8 @@
       [/\bUS10Y\b/gi,'título do Tesouro americano de dez anos'],
       [/\bUS2Y\b/gi,'título do Tesouro americano de dois anos'],
       [/\bEWZ\b/gi,'E T F brasileiro em Nova York'],
-      [/\bWTI\b/gi,'petróleo W T I'],
-      [/\bBrent\b/gi,'petróleo Brent'],
+      [/(?<!petróleo )\bWTI\b/gi,'petróleo W T I'],[/\bpetróleo WTI\b/gi,'petróleo W T I'],
+      [/(?<!petróleo )\bBrent\b/gi,'petróleo Brent'],
       [/\bBTC\b/gi,'Bitcoin'],
       [/\bETH\b/gi,'Ethereum'],
       [/\bSOL\b/gi,'Solana'],
@@ -1520,10 +1559,21 @@
     const ab=p.abertos||(typeof mercadosAbertosAgora==='function'?mercadosAbertosAgora(c,futUS):{b3Aberto:true,usAberto:true,futurosAberto:true});
     const progNome=(RADIO_PROGRAMAS[progKey]||RADIO_PROGRAMAS.abertura).nome;
 
+    // v1474: cada item é narrado no tempo da sua sessão (fechamento anterior no passado, atraso dito como atraso).
+    const hojeSP=(typeof w!=='undefined'&&w.DiarioSessoes?.local?.(Date.now(),'America/Sao_Paulo')?.date)||'';
+    const ontemSP=hojeSP?new Date(Date.parse(hojeSP+'T12:00:00Z')-86400000).toISOString().slice(0,10):'';
+    const quandoFalado=d=>!d?'no último pregão':d===hojeSP?'hoje':d===ontemSP?'ontem':'no pregão de '+d.slice(8,10)+'/'+d.slice(5,7);
+    // Sem classificação central (dado antigo), índice à vista com a praça fechada é tratado como fechamento anterior.
+    const semSessao=(x,grupo)=>x.sessao?x:((grupo==='us'&&/^(S&P|Nasdaq|Dow)/i.test(x.n)&&!/fut/i.test(x.n)&&!ab.usAberto)||(grupo==='br'&&/^IBOV/i.test(x.n)&&!ab.b3Aberto)||(grupo==='futuros'&&!ab.futurosAberto))?{...x,sessao:'LAST_CLOSE',atual:false}:x;
+    const usar=(arr,grupo)=>(arr||[]).filter(x=>x&&x.usavel!==false).map(x=>semSessao(x,grupo));
     const fmtItem=x=>{
-      const nome=normalizarTextoRadio(x.n);
+      const nome=normalizarTextoRadio(x.falado||x.n);
       const val=Math.abs(Number(x.d1)).toFixed(2).replace('.',',')+'%';
       const dir=x.d1>0.04?'alta de ':x.d1<-0.04?'recuo de ':'estabilidade em ';
+      if(x.sessao==='LAST_CLOSE')return nome+' fechou '+quandoFalado(x.sessaoData)+' em '+dir+val;
+      if(x.sessao==='DELAYED')return nome+' em '+dir+val+', cotação com atraso'+(x.atrasoMin?' de '+x.atrasoMin+' minutos':'');
+      if(x.sessao==='PRE_MARKET')return nome+' em '+dir+val+' no pré-mercado';
+      if(x.sessao==='AFTER_HOURS')return nome+' em '+dir+val+' no pós-mercado';
       return nome+' em '+dir+val;
     };
 
@@ -1621,17 +1671,21 @@
     }
 
     // 2. Panorama internacional e Futuros americanos (com liderança e contexto)
-    if((p.futuros||[]).length){
-      const ord=[...p.futuros].sort((a,b)=>Math.abs(Number(b.d1||0))-Math.abs(Number(a.d1||0)));
-      const lider=ord[0];
-      const todosPos=p.futuros.every(x=>x.d1>0.02),todosNeg=p.futuros.every(x=>x.d1<-0.02);
+    const futOk=usar(p.futuros,'futuros'),futAgora=futOk.filter(x=>x.atual!==false);
+    if(futAgora.length){
+      const ord=[...futAgora].sort((a,b)=>Math.abs(Number(b.d1||0))-Math.abs(Number(a.d1||0)));
+      const lider=ord[0],resto=futAgora.filter(x=>x!==lider);
+      const todosPos=futAgora.every(x=>x.d1>0.02),todosNeg=futAgora.every(x=>x.d1<-0.02);
       const tom=todosPos?'em terreno positivo':todosNeg?'sob pressão vendedora':'sem direção única';
-      partes.push('Nos futuros americanos, os índices operam '+tom+', liderados pelo '+fmtItem(lider)+', enquanto '+p.futuros.filter(x=>x!==lider).map(fmtItem).join(' e ')+', movimento que os investidores acompanham de perto junto aos juros americanos e ao dólar.');
+      partes.push('Nos futuros americanos, que negociam agora, os contratos operam '+tom+', liderados pelo '+fmtItem(lider)+(resto.length?', enquanto '+resto.map(fmtItem).join(' e '):'')+'.');
+    }else if(futOk.length){
+      partes.push('Os futuros americanos estão sem negociação neste horário. No último ajuste, '+futOk.map(fmtItem).join(' e ')+'.');
     }
-    if(p.us.length){
-      const lim=formato==='programa'?p.us.length:4;
-      partes.push((ab.usAberto?'Nas bolsas e commodities lá fora, ':'Na referência externa mais recente, ')+p.us.slice(0,lim).map(fmtItem).join(', ')+'.');
-    }
+    const usOk=usar(p.us,'us'),usAgora=usOk.filter(x=>x.atual!==false),usFech=usOk.filter(x=>x.atual===false);
+    const lim=formato==='programa'?usOk.length:4;
+    if(usAgora.length)partes.push((ab.usAberto?'Nas bolsas e commodities lá fora, ':'Lá fora, neste momento, ')+usAgora.slice(0,lim).map(fmtItem).join(', ')+'.');
+    if(usFech.length)partes.push('Na última referência disponível, '+usFech.slice(0,lim).map(fmtItem).join(', ')+'.');
+    if(futAgora.length&&usFech.some(x=>/^(S&P|Nasdaq|Dow)/i.test(x.n)))partes.push('Vale separar os períodos: os futuros mostram o movimento de agora, e os índices à vista ainda refletem o fechamento anterior.');
     if(p.cripto.length){
       const ordC=[...p.cripto].sort((a,b)=>Math.abs(Number(b.d1||0))-Math.abs(Number(a.d1||0)));
       partes.push('Já no mercado de criptomoedas, que opera vinte e quatro horas, o destaque fica para '+fmtItem(ordC[0])+(ordC.length>1?', seguido por '+ordC.slice(1).map(fmtItem).join(' e '):'')+'.');
@@ -1648,12 +1702,13 @@
     }
 
     // 4. Brasil
-    if(p.br.length){
-      const ibv=p.br.find(x=>x.n==='IBOV'),dol=p.br.find(x=>x.n==='USD/BRL');
+    const brOk=usar(p.br,'br');
+    if(brOk.length){
+      const ibv=brOk.find(x=>x.n==='IBOV'&&x.atual!==false),dol=brOk.find(x=>x.n==='USD/BRL'&&x.atual!==false);
       if(ab.b3Aberto&&ibv&&dol&&ibv.d1>0&&dol.d1<0){
         partes.push('Voltando ao Brasil, com a B3 em negociação, o pregão mostra apetite a risco, com '+fmtItem(ibv)+' e '+fmtItem(dol)+'.');
       }else{
-        partes.push((ab.b3Aberto?'Voltando ao Brasil, com a B3 aberta, ':'Voltando ao Brasil, com a B3 fechada neste horário, o último fechamento registrou ')+p.br.map(fmtItem).join(' e ')+'.');
+        partes.push((ab.b3Aberto?'Voltando ao Brasil, com a B3 aberta, ':'Voltando ao Brasil, com a B3 fechada neste horário, ')+brOk.map(fmtItem).join(' e ')+'.');
       }
     }
 
@@ -1818,10 +1873,14 @@
     if(jwt.length>=40){
       try{
         const fmtPx=x=>{const v=Number(x?.px);if(!(v>0))return '';if(x.n==='USD/BRL')return 'R$ '+v.toFixed(2).replace('.',',');if(/^(IBOV|S&P|Nasdaq|Dow|BTC)/i.test(x.n))return Math.round(v).toLocaleString('pt-BR');return v.toFixed(2).replace('.',',');};
-        const mapArr=arr=>arr.map(x=>({n:x.n,px:fmtPx(x),var:(x.d1>=0?'+':'')+Number(x.d1).toFixed(2).replace('.',',')+'%'}));
+        // v1474: cada cotação leva sessão, data e rótulo; sem horário confirmado não vai para a narrativa.
+        const mapArr=arr=>arr.filter(x=>x&&x.usavel!==false).map(x=>({n:x.n,falado:x.falado||'',px:fmtPx(x),var:(x.d1>=0?'+':'')+Number(x.d1).toFixed(2).replace('.',',')+'%',
+          sessao:x.sessao||'',data:x.sessaoData||'',rotulo:x.rotulo||'',agora:x.atual!==false,atrasoMin:x.atrasoMin||0,tempoReal:x.tempoReal===true}));
+        const ltRadio=leituraPulso(p),narr=w.DiarioEstadoMercado&&ltRadio?w.DiarioEstadoMercado.paraNarrativa(ltRadio):null;
         const payload={
           edicao:ed,programa:progKey,formato,estilo:'bloomberg',horaSP,horaNY,
           sessao:{b3:c?.b3?.state||'—',us:c?.us?.state||'—',futuros:futUS.label},
+          estadoMercado:narr,abertos:{b3:!!p.abertos?.b3Aberto,euaVista:!!p.abertos?.usAberto,euaEstendido:!!p.abertos?.usEstendido,futurosEua:!!p.abertos?.futurosAberto},
           humor:{label:p.riskLabel||'',score:p.riskScore,contexto:p.riskContext||''},
           divergencia:p.divergencia||'',
           br:mapArr(p.br),us:mapArr(p.us),futuros:mapArr(p.futuros||[]),cripto:mapArr(p.cripto),
@@ -1839,8 +1898,12 @@
         });
         const j=await r.json().catch(()=>({}));
         if(r.ok&&j.ok&&j.roteiro){
-          roteiro=normalizarTextoRadio(j.roteiro);
-          if(j.manchete)manchete=j.manchete;
+          // v1474: guarda final no app (vale também para worker antigo): texto que contradiz o estado dos mercados não vira áudio.
+          const guarda=w.DiarioEstadoMercado&&ltRadio?w.DiarioEstadoMercado.validarTexto(j.roteiro,ltRadio):{ok:true};
+          if(guarda.ok){
+            roteiro=normalizarTextoRadio(j.roteiro);
+            if(j.manchete)manchete=j.manchete;
+          }else{try{console.warn('[Rádio] roteiro descartado pela inteligência central',guarda.violacoes);}catch(_){}}
         }
       }catch(_){}
     }
