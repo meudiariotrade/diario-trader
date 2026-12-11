@@ -480,6 +480,7 @@
           <div class="ext1329-acts" style="margin-top:10px">
             <button type="button" class="btn s" data-mt-ev-png="${esc(ev.id)}">⬇ Card PNG</button>
             <button type="button" class="btn s" data-mt-ev-tg="${esc(ev.id)}">✈ Enviar no Telegram</button>
+            ${window.DiarioHistoricoUI ? `<button type="button" class="btn s" data-hist-ev="${esc(ev.id)}">🔎 Investigar: já aconteceu antes?</button>` : ''}
             <button type="button" class="btn" data-mt-modo="cenarios">Comparar com hoje →</button>
           </div>
         </section>`;
@@ -513,6 +514,7 @@
     }).join('');
     return `<section class="v4-card mt1341-tl-wrap">
       <div class="ext1329-fbar" role="group" aria-label="Filtrar eventos">${chips}</div>
+      ${window.DiarioHistoricoUI ? '<div style="margin:8px 0"><button type="button" class="btn s" data-hist-geral="1">🔎 Perguntar à memória histórica</button></div>' : ''}
       <div class="mt1341-tl">${itens}</div>
     </section>`;
   }
