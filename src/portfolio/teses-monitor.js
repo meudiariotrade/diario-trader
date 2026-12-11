@@ -306,7 +306,17 @@
       fundamentos: { base: pick(tese.base), atual: pick(res?.atual), fonte: res?.fonte || tese.base?.fonte || '' },
       mudancas: (res?.itens || []).filter((i) => i.tipo !== 'dados').map((i) => ({ texto: i.texto, nivel: i.nivel, tipo: i.tipo })),
       carteira: ctx.carteira || null, tecnico: ctx.tecnico || null, macro: ctx.macro || null,
+      ...(ctx.central ? { central: ctx.central } : {}),
     };
+  }
+  /* v1446: campos extras do parecer (a favor, contra, riscos, impacto, horizontes, confiança, o que muda a opinião), só se vierem. */
+  function extrasParecer(p, lim) {
+    const o = {};
+    for (const k of ['favoraveis', 'contrarios', 'riscos', 'muda_se']) { const v = lim(p[k], 3, 200); if (v.length) o[k] = v; }
+    if (p.impacto) o.impacto = String(p.impacto).slice(0, 240);
+    if (p.horizontes && typeof p.horizontes === 'object') { const h = {}; for (const k of ['curto', 'medio', 'longo']) if (['positivo', 'neutro', 'negativo', 'sem_dados'].includes(p.horizontes[k])) h[k] = p.horizontes[k]; if (Object.keys(h).length) o.horizontes = h; }
+    if (['alta', 'media', 'baixa'].includes(p.confianca)) o.confianca = p.confianca;
+    return o;
   }
   /* Guarda só o necessário da resposta na própria tese (sincroniza com a carteira). */
   function compactarRevisao(out, agora = Date.now()) {
@@ -316,12 +326,16 @@
     return {
       em: agora, modelo: String(out.modelo || '').slice(0, 60), ia: out.fallback_deterministico !== true, rotulo: String(r.rotulo || '').slice(0, 60),
       sintese: String(r.sintese_aurea || '').slice(0, 1400),
-      pareceres: r.pareceres.filter((p) => LENTES.some(([id]) => id === p.id)).map((p) => ({ id: p.id, situacao: SITUACAO[p.situacao] ? p.situacao : 'sem_dados', leitura: String(p.leitura || '').slice(0, 800), evidencias: lim(p.evidencias, 4, 220), lacunas: lim(p.lacunas, 3, 200) })),
+      pareceres: r.pareceres.filter((p) => LENTES.some(([id]) => id === p.id)).map((p) => ({ id: p.id, situacao: SITUACAO[p.situacao] ? p.situacao : 'sem_dados', leitura: String(p.leitura || '').slice(0, 800), evidencias: lim(p.evidencias, 4, 220), lacunas: lim(p.lacunas, 3, 200), ...extrasParecer(p, lim) })),
       divergencias: (r.divergencias || []).slice(0, 4).map((x) => ({ a: x.a, b: x.b, tema: String(x.tema || '').slice(0, 120), posicao_a: String(x.posicao_a || '').slice(0, 360), posicao_b: String(x.posicao_b || '').slice(0, 360), por_que: String(x.por_que || '').slice(0, 360) })),
       concordancias: lim(r.concordancias, 4, 300),
       munger: { premissa: String(r.contestacao_munger?.premissa_mais_fragil || '').slice(0, 400), pior: String(r.contestacao_munger?.pior_cenario || '').slice(0, 400) },
       acompanhar: lim(r.o_que_acompanhar, 5, 220), perguntas: lim(r.perguntas_para_voce, 4, 200),
     };
+  }
+  /* v1446: mesmo pacote do cérebro central para os 7 especialistas (sem rede; vazio se o cérebro não carregou). */
+  function contextoCentral(tk) {
+    try { return w.DiarioCentralModulos?.pacoteConselho?.(tk) || null; } catch { return null; }
   }
   function token() {
     try { const s = (typeof SESS !== 'undefined' && SESS) || w.SESS; return String(s?.at || s?.access_token || ''); } catch { return ''; }
@@ -339,7 +353,7 @@
       try { atual = await numeros(t.tk); } catch (e) { erro = `Não consegui os balanços de ${t.tk} agora.`; }
       res = avaliar(t, { atual, erro, balanco: w.DiarioAgendaAtivos?.proxBalanco?.(t.tk) || null });
     }
-    const pedido = montarPedidoConselho(t, res, { carteira: contextoCarteira(t.tk), tecnico: contextoTecnico(t.tk), macro: contextoMacro() });
+    const pedido = montarPedidoConselho(t, res, { carteira: contextoCarteira(t.tk), tecnico: contextoTecnico(t.tk), macro: contextoMacro(), central: contextoCentral(t.tk) });
     ctrlConselho?.abort(); ctrlConselho = new AbortController();
     const tempo = setTimeout(() => ctrlConselho?.abort(), 90000);
     let r, out;

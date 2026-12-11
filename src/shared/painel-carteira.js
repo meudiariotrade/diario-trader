@@ -106,7 +106,7 @@ async function testarEstresse(){
 }
 function html(){
  const L=pos(),h=new Date().getHours();
- return '<header><h2>'+(h<10?'Abertura do dia':'Sua carteira hoje')+'</h2><span class="ui-badge">toque num ativo para a ficha</span></header>'+refs()+calor(L)+movers(L)+
+ return '<header><h2>'+(h<10?'Abertura do dia':'Sua carteira hoje')+'</h2><span class="ui-badge">toque num ativo para a ficha</span></header>'+refs()+(w.DiarioCentralUI?.htmlPainel?.()||'')/* v1446: resumo executivo do cérebro central */+calor(L)+movers(L)+
   (L.length?'<h3 class="pc-h3">Risco da carteira</h3>'+concentracao(L)+'<div data-pc-risco-box>'+riscoHtml()+'</div>':'')+(w.DiarioCvmCarteira?.html?.(L)||'')+(w.DiarioTeses?.htmlInicio?.()||'')+(w.DiarioRadarEventos?.htmlInicio?.()||'');/* v1308: comunicados da CVM · v1437: teses que pedem nova avaliação */
 }
 /* v1308: o Início é redesenhado sem evento (laço inicial do layout troca o conteúdo do .v4-panel); vigia só os filhos diretos do painel. */

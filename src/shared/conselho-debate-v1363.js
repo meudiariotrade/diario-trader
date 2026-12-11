@@ -158,6 +158,9 @@
     /* v1437: tese registrada pelo usuário e mudanças vistas pelo Monitor de Teses (sem recomendação automática). */
     let linhasTese = [];
     try { linhasTese = w.DiarioTeses?.paraConselhoTk?.(tk) || []; } catch { linhasTese = []; }
+    /* v1446: o mesmo pacote do cérebro central que a revisão de teses usa (preço justo oficial, eventos com grau de verificação, Áurea, estado da tese). */
+    let linhasCentral = [];
+    try { const t = w.DiarioCentralModulos?.textoConselho?.(tk); linhasCentral = t ? String(t).split('\n').filter(Boolean).slice(0, 20) : []; } catch { linhasCentral = []; }
 
     return [
       `Ative o MODO DEBATE DO CONSELHO (arquitetura TradingAgents) para ${tk}. Use APENAS os dados reais abaixo sem inventar preços ou indicadores.`,
@@ -165,6 +168,7 @@
       '=== DOSSIÊ DO ATIVO ===',
       ...linhasDados,
       ...(linhasRisco.length ? ['', '=== COMITÊ DE RISCO & MEMÓRIA REFLEXIVA DO TRADER ===', ...linhasRisco] : []),
+      ...(linhasCentral.length ? ['', '=== CONTEXTO COMPARTILHADO (CÉREBRO CENTRAL) ===', ...linhasCentral, 'Eventos marcados como NÃO confirmados são alegações, não fatos.'] : []),
       ...(linhasTese.length ? ['', '=== MINHA TESE REGISTRADA ===', ...linhasTese, 'Diga se os dados e as mudanças acima confirmam, enfraquecem ou invalidam a minha tese, ponto a ponto. Uma mudança de indicador sozinha não é motivo para comprar ou vender.'] : []),
       '',
       'Estruture a resposta EXATAMENTE nestas 4 seções curtas e objetivas:',
