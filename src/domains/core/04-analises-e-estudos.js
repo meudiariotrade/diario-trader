@@ -1626,7 +1626,7 @@ function vMercado() {
       ? vAlertas(t)
       : e === "ag"
         ? `<div class="card"><div class="top"><b>Agenda econômica</b></div>${t}<div class="sm mut">País</div>${mkRow(MK_CT.map(([a, o]) => mkBtn("ct", a, o, MKT.ct === a)).join(""))}<div class="sm mut">Importância</div>${mkRow(MK_IM.map(([a, o]) => mkBtn("im", a, o, MKT.im === a)).join(""))}<div id="mkcal" style="min-height:560px"></div><div class="sm mut" style="margin-top:6px">Horários no fuso do seu aparelho. Dados do TradingView.</div></div>`
-        : `<div class="card"><div class="top"><b>Notícias do dia</b><button class="btn s" data-mk="rf" aria-label="Atualizar notícias">↻ Atualizar</button></div>${t}${mkRow(MK_NF.map(([a, o]) => mkBtn("nf", a, o, MKT.nf === a)).join(""))}<div id="mknews"></div><div class="sm mut" style="margin-top:8px">Fontes: Finnhub, X/Twitter, InfoMoney, Money Times e Reuters. Toque na manchete para ler.</div></div>`;
+        : `<div class="card"><div class="top"><b>Notícias do dia</b><button class="btn s" data-mk="rf" aria-label="Atualizar notícias">↻ Atualizar</button></div>${t}${mkRow(MK_NF.map(([a, o]) => mkBtn("nf", a, o, MKT.nf === a)).join(""))}<div id="mknews"></div><div class="sm mut" style="margin-top:8px">Fontes: ${MKT.fontesBorda?.ok?esc(String(MKT.fontesBorda.ok))+" portais e perfis (Brasil, exterior e cripto)":"portais do Brasil, do exterior e de cripto"}, X/Twitter e Finnhub. Toque na manchete para ler.</div></div>`;
 }
 function mkCal() {
   const e = document.getElementById("mkcal");
@@ -1673,7 +1673,7 @@ function mkPaint() {
       }),
     );
   }
-  a = a.slice(0, 50);
+  a = a.slice(0, 120);
   if (!a.length) {
     const falhas = MKT.nf === "x" && MKT.fontesX?.falhas?.length;
     const mensagem = falhas && !MKT.fontesX?.ok?.length
@@ -1758,7 +1758,7 @@ function mkDedup(itens) {
     });
     if (duplicate) continue;
     seenUrls.add(key); tokenSets.push(distinct); accepted.push(n);
-    if (accepted.length === 100) break;
+    if (accepted.length === 240) break;
   }
   return accepted;
 }
@@ -1775,7 +1775,7 @@ function mkTemaPrioritario(t) {
 }
 function mkNoticia(dado) {
   const t = mkLimpaTitulo(dado.t), ms = Date.parse(dado.d || "");
-  if (!mkNoticiaDeMercado(t) || !t || t.length < 12 || !Number.isFinite(ms) || ms > Date.now()+300000 || ms < Date.now()-14*86400000) return null;
+  if (!t || (dado.temaBorda ? MK_PESSOAL.test(mkNorm(t)) : !mkNoticiaDeMercado(t)) || t.length < 12 || !Number.isFinite(ms) || ms > Date.now()+300000 || ms < Date.now()-14*86400000) return null;
   let url;
   try { url = new URL(String(dado.l)); if (!["https:","http:"].includes(url.protocol)) return null; } catch { return null; }
   const assunto = mkNorm(t), cats = new Set((Array.isArray(dado.c) ? dado.c : []).map(x => mkNorm(x)));
@@ -1837,10 +1837,13 @@ async function mkCloudflareNoticias() {
      !Number.isFinite(atualizado)||atualizado>Date.now()+300000||
      Date.now()-atualizado>15*60000||!Array.isArray(obj.fontesOk)||!obj.fontesOk.length)
     throw new Error("Cloudflare: notícias indisponíveis ou desatualizadas");
-  const itens=obj.itens.slice(0,95).map(n=>mkNoticia({
+  /* v1448: a borda junta 60+ fontes (Brasil, exterior e cripto); tema dado pela borda dispensa o filtro de título. */
+  const itens=obj.itens.slice(0,240).map(n=>mkNoticia({
     t:n.t,l:n.l,d:n.d,a:n.fonte||"Fonte não indicada",
-    c:n.tema==="politica_economica"||n.tema==="geopolitica"?["politica"]:[n.tema]
+    c:n.tema==="politica_economica"||n.tema==="geopolitica"?["politica"]:[n.tema],
+    temaBorda:n.tema&&n.tema!=="mercado"
   })).filter(Boolean);
+  if(typeof MKT!=="undefined")MKT.fontesBorda={ok:obj.fontesOk.length,total:Number(obj.fontesTotalV1448?.total)||obj.fontesOk.length+(obj.fontesIndisponiveis||[]).length};
   if(!itens.length)throw new Error("Cloudflare: nenhum título financeiro válido");
   /* v846: perfis do X vêm da borda; o app só usa a função do Supabase se nenhum perfil responder. */
   if(typeof MKT!=="undefined"){const xOk=obj.fontesOk.filter(f=>String(f).startsWith("X · @")),xFalhas=(obj.fontesIndisponiveis||[]).filter(f=>String(f).startsWith("X · @"));
@@ -1935,7 +1938,7 @@ async function mkTraduzLote(itens) {
     if(r.status!=="fulfilled")return;
     grupos[i].forEach((titulo,j)=>{
       MK_TRADUCOES.set(titulo,r.value[j]);
-      if(MK_TRADUCOES.size>300)MK_TRADUCOES.delete(MK_TRADUCOES.keys().next().value);
+      if(MK_TRADUCOES.size>600)MK_TRADUCOES.delete(MK_TRADUCOES.keys().next().value);
     });
   });
   return itens.map(n=>mkTituloIngles(n)&&MK_TRADUCOES.has(n.t)

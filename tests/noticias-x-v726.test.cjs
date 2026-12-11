@@ -27,7 +27,7 @@ test('v726: frontend não tenta RSSHub e Nitter para o X, conserva os filtros', 
   assert.ok(client.includes('["x", "X / Breaking"]'));
   assert.ok(client.includes('mkEdgeNoticias("noticias")'));
   assert.ok(client.includes('MKT.fontesX = obj.fontesX || null;'));
-  assert.ok(client.includes('if (accepted.length === 100) break;'));
+  assert.ok(client.includes('if (accepted.length === 240) break;'));
   assert.doesNotMatch(client,/rsshub\.app\/twitter\/user\//);
   assert.doesNotMatch(client,/nitter\.mie\.foundation/);
 });

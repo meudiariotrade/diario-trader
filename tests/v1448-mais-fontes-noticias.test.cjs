@@ -1,0 +1,142 @@
+'use strict';
+// v1448: mais fontes de notícias (Brasil, exterior e cripto) no mesmo feed da borda.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const mod = () => import('../cloudflare/diario-noticias/noticias-fontes-v1448.mjs');
+const agora = Date.parse('2026-12-11T14:00:00Z');
+const rss = (itens) => '<rss><channel>' + itens.map(([t, l, d]) =>
+  `<item><title><![CDATA[${t}]]></title><link>${l}</link><pubDate>${new Date(d).toUTCString()}</pubDate></item>`).join('') + '</channel></rss>';
+
+test('v1448: lista tem bem mais fontes por grupo, ids únicos e só endereços https gratuitos', async () => {
+  const { FONTES_V1448, contagemFontesV1448 } = await mod();
+  const c = contagemFontesV1448();
+  assert.ok(c.brasil >= 15, 'Brasil: ' + c.brasil);
+  assert.ok(c.exterior >= 25, 'exterior: ' + c.exterior);
+  assert.ok(c.cripto >= 10, 'cripto: ' + c.cripto);
+  assert.equal(c.x, 7);
+  assert.equal(new Set(FONTES_V1448.map((f) => f.id)).size, FONTES_V1448.length);
+  assert.equal(new Set(FONTES_V1448.map((f) => f.nome)).size, FONTES_V1448.length);
+  for (const f of FONTES_V1448) {
+    assert.match(f.url, /^https:\/\//);
+    assert.doesNotMatch(f.url, /(api[_-]?key|token|apikey)=/i, f.nome);
+    assert.ok(['brasil', 'exterior', 'cripto'].includes(f.grupo), f.nome);
+    if (f.formato !== 'gnews') assert.ok(f.host, f.nome + ' precisa de host para validar links');
+  }
+});
+
+test('v1448: rodízio busca no máximo X + lote por coleta e cobre todas as fontes', async () => {
+  const { FONTES_V1448, loteDaRodadaV1448, LOTE_V1448 } = await mod();
+  let r = 0; const vistas = new Set();
+  const { voltas } = loteDaRodadaV1448(0);
+  for (let i = 0; i < voltas; i++) {
+    const l = loteDaRodadaV1448(r);
+    assert.ok(l.fontes.length <= 7 + LOTE_V1448);
+    l.fontes.forEach((f) => vistas.add(f.id));
+    r = l.proxima;
+  }
+  assert.equal(r, 0, 'volta ao começo');
+  assert.equal(vistas.size, FONTES_V1448.length);
+  const primeiro = loteDaRodadaV1448(0).fontes.filter((f) => !f.fixa);
+  for (const g of ['brasil', 'exterior', 'cripto']) assert.ok(primeiro.some((f) => f.grupo === g), 'lote mistura ' + g);
+});
+
+test('v1448: manchete sem palavra-chave não some mais; ruído e link de outro domínio continuam fora', async () => {
+  const { lerRSSV1448, lerGoogleNewsV1448 } = await mod();
+  const f = { id: 'exame', nome: 'Exame', grupo: 'brasil', host: 'exame.com' };
+  const x = rss([
+    ['Magazine Luiza anuncia novo plano de expansão', 'https://exame.com/negocios/magalu/', agora - 60000],
+    ['Resultado da Mega-Sena de hoje', 'https://exame.com/loterias/', agora - 60000],
+    ['Matéria de outro site', 'https://golpe.example/x', agora - 60000],
+    ['Notícia muito antiga sobre a bolsa', 'https://exame.com/velha/', agora - 3 * 86400000],
+  ]);
+  const a = lerRSSV1448(x, f, agora);
+  assert.equal(a.length, 1);
+  assert.equal(a[0].tema, 'mercado');
+  assert.equal(a[0].fid, 'exame');
+  const cripto = lerRSSV1448(rss([['XRP salta 8% após decisão judicial', 'https://cointelegraph.com/news/xrp', agora - 1000]]),
+    { id: 'cointelegraph', nome: 'Cointelegraph', grupo: 'cripto', host: 'cointelegraph.com', temaFixo: 'cripto' }, agora);
+  assert.equal(cripto[0].tema, 'cripto');
+  const g = '<rss><channel><item><title>Ibovespa sobe com bancos - Valor Investe</title><link>https://news.google.com/rss/articles/abc</link><pubDate>' +
+    new Date(agora - 5000).toUTCString() + '</pubDate><source url="https://valorinveste.globo.com">Valor Investe</source></item></channel></rss>';
+  const gi = lerGoogleNewsV1448(g, { id: 'gn-br', nome: 'Google Notícias · mercado BR', grupo: 'brasil', formato: 'gnews', agregador: true }, agora);
+  assert.equal(gi[0].t, 'Ibovespa sobe com bancos');
+  assert.equal(gi[0].fonte, 'Valor Investe (Google Notícias)');
+});
+
+test('v1448: coleta guarda manchetes das fontes que ficaram fora desta rodada e grava estado por fonte', async () => {
+  const { coletarNoticiasV1448, loteDaRodadaV1448, FONTES_V1448 } = await mod();
+  const lote0 = loteDaRodadaV1448(0).fontes;
+  const fora = FONTES_V1448.find((f) => !f.fixa && !lote0.includes(f));
+  const anterior = {
+    atualizadoEm: new Date(agora - 120000).toISOString(), rodadaV1448: 0,
+    itens: [
+      { t: 'Manchete guardada de outra rodada sobre juros', l: 'https://exemplo/guardada', fonte: fora.nome, fid: fora.id, d: new Date(agora - 3600e3).toISOString(), tema: 'politica_economica' },
+      { t: 'Manchete de ontem que já venceu sobre juros', l: 'https://exemplo/velha', fonte: fora.nome, fid: fora.id, d: new Date(agora - 30 * 3600e3).toISOString(), tema: 'politica_economica' },
+      { t: 'Finnhub antiga sobre juros americanos', l: 'https://exemplo/fh', fonte: 'Finnhub general', d: new Date(agora - 600e3).toISOString(), tema: 'politica_economica' },
+    ],
+    eventos: [],
+  };
+  const pedidos = [];
+  const fetcher = async (url) => {
+    pedidos.push(url);
+    const f = FONTES_V1448.find((x) => x.url === url);
+    if (f.id === 'infomoney') return new Response('erro', { status: 503 });
+    const host = Array.isArray(f.host) ? f.host[0] : f.host || 'news.google.com';
+    const link = f.formato === 'x' ? `https://x.com/${f.perfil}/status/1${pedidos.length}` : `https://www.${host}/n/${f.id}`;
+    return new Response(rss([[`${f.nome}: Fed e juros movem o dólar hoje ${f.id}`, link, agora - 60000]]));
+  };
+  let novosAgrupados = null;
+  const s = await coletarNoticiasV1448(fetcher, agora, anterior, (novos) => { novosAgrupados = novos; return [{ id: 'evt' }]; });
+  assert.equal(pedidos.length, lote0.length);
+  assert.equal(s.rodadaV1448, 1);
+  assert.ok(s.itens.some((x) => x.l === 'https://exemplo/guardada'), 'fonte fora do lote continua');
+  assert.ok(!s.itens.some((x) => x.l === 'https://exemplo/velha'), 'mais de 24 h sai');
+  assert.ok(!s.itens.some((x) => x.l === 'https://exemplo/fh'), 'Finnhub volta pela própria coleta');
+  assert.ok(s.fontesIndisponiveis.includes('InfoMoney'));
+  assert.ok(s.fontesOk.includes('X · @FirstSquawk'));
+  assert.equal(s.estadoFontesV1448.infomoney.ok, 0);
+  assert.ok(novosAgrupados.every((x) => x.l !== 'https://exemplo/guardada'), 'agrupador só recebe manchete nova');
+  assert.deepEqual(s.eventos, [{ id: 'evt' }]);
+  assert.ok(s.itens.length <= 240);
+});
+
+test('v1448: Worker de produção usa a nova coleta, uma gravação KV por ciclo, e o app aceita o feed maior', async () => {
+  const w = fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs', 'utf8');
+  assert.match(w, /import \{coletarNoticiasV1448\} from '\.\/noticias-fontes-v1448\.mjs'/);
+  assert.match(w, /await coletarNoticiasV1448\(fetch,e\.scheduledTime,a,Ye\)/);
+  assert.equal((w.match(/NEWS_CACHE\.put\(yt/g) || []).length, 1);
+  const y = fs.readFileSync('.github/workflows/cloudflare-noticias.yml', 'utf8');
+  assert.match(y, /noticias-fontes-v1448\.mjs/);
+  assert.match(y, /v1448-mais-fontes-noticias\.test\.cjs/);
+  const app = fs.readFileSync('src/domains/core/04-analises-e-estudos.js', 'utf8');
+  assert.match(app, /obj\.itens\.slice\(0,240\)/);
+  assert.match(app, /accepted\.length === 240/);
+});
+
+test('v1448: cron de produção grava o feed novo no KV com o rodízio', async () => {
+  const { default: worker } = await import('../cloudflare/diario-noticias/producao-snapshot-v894.mjs');
+  const map = new Map();
+  const cache = { get: async (k, tipo) => { const v = map.get(k); return v == null ? null : tipo === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => map.set(k, v) };
+  const antigo = global.fetch;
+  const quando = Date.parse('2026-12-11T14:04:00Z');
+  global.fetch = async (url) => {
+    const u = String(url);
+    if (/fxtwitter|infomoney|cointelegraph|news\.google/.test(u)) {
+      const link = /fxtwitter\.com\/(\w+)/.exec(u) ? `https://x.com/${/fxtwitter\.com\/(\w+)/.exec(u)[1]}/status/99` : /infomoney/.test(u) ? 'https://www.infomoney.com.br/x/' : /news\.google/.test(u) ? 'https://news.google.com/rss/articles/' + u.length : 'https://cointelegraph.com/news/a';
+      return new Response(rss([['Fed decide juros e bitcoin reage ' + u.length, link, quando - 60000]]));
+    }
+    throw Error('offline no teste');
+  };
+  try {
+    const tarefas = [];
+    await worker.scheduled({ scheduledTime: quando, cron: '*/2 * * * *' }, { NEWS_CACHE: cache, ALLOWED_ORIGIN: 'https://meudiariotrade.github.io' }, { waitUntil: (p) => tarefas.push(p) });
+    await Promise.allSettled(tarefas);
+    const s = JSON.parse(map.get('diario:noticias:v1') || 'null');
+    assert.ok(s, 'snapshot gravado');
+    assert.equal(s.rodadaV1448, 1);
+    assert.ok(s.itens.length >= 2);
+    assert.ok(s.fontesOk.includes('InfoMoney'));
+    assert.ok(Array.isArray(s.eventos) && s.eventos.length >= 1);
+  } finally { global.fetch = antigo; }
+});

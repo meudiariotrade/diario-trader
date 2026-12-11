@@ -42,6 +42,8 @@ on:
       - 'cloudflare/diario-noticias/extremos-v1329.mjs'
       - 'cloudflare/diario-noticias/maquina-tempo-v1341.mjs'
       - 'cloudflare/diario-noticias/historico-v1447.mjs'
+      - 'cloudflare/diario-noticias/noticias-fontes-v1448.mjs'
+      - 'tests/v1448-mais-fontes-noticias.test.cjs'
       - 'tests/v1447-historico.test.cjs'
       - 'cloudflare/diario-noticias/telegram-alertas-v1324.mjs'
       - 'tests/v1329-extremos-historicos.test.cjs'
@@ -109,6 +111,12 @@ jobs:
       - run: node --check cloudflare/diario-noticias/ewz-tv-v1311.mjs && node --test tests/v1311-ewz-tv.test.cjs
       - run: node --check cloudflare/diario-noticias/telegram-worker-v1314.mjs && node --test tests/v1314-telegram-worker.test.cjs tests/v1298-telegram-jornais.test.cjs
       - run: node --check cloudflare/diario-noticias/historico-v1447.mjs && node --test tests/v1447-historico.test.cjs
+      - run: node --check cloudflare/diario-noticias/noticias-fontes-v1448.mjs && node --test tests/v1448-mais-fontes-noticias.test.cjs
+      - name: Conferir fontes de notícias ao vivo (informativo)
+        if: github.event_name != 'push'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node scripts/validar-fontes-noticias-v1448.mjs
       - run: node --check cloudflare/diario-noticias/dado-saiu-v1316.mjs && node --test tests/v1316-dado-saiu.test.cjs tests/v1317-global-surpresa.test.cjs
       - name: Validar bundle Wrangler com o módulo Finnhub
         run: npx --yes wrangler@4.166.0 deploy --dry-run --config cloudflare/diario-noticias/wrangler.jsonc
