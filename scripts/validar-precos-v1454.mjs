@@ -61,6 +61,8 @@ for (const [mk, lista] of [['BR', BR], ['US', US]]) {
   for (const tk of lista) {
     const q = itens[mk + ':' + tk];
     const y = await yahoo(mk === 'BR' ? tk + '.SA' : tk.replace('.', '-'));
+    // v1455: na rota publicada, ativo que o Yahoo tem e a rota não devolveu conta como erro.
+    if (!q && y && publicado) { comp++; div++; console.log(`XX ${mk}:${tk.padEnd(6)} ${origem}: —  Yahoo: ${y.px}`); continue; }
     if (!q || !y) { console.log(`?? ${mk}:${tk.padEnd(6)} ${origem}: ${q ? q.px : '—'}  Yahoo: ${y ? y.px : '—'}`); continue; }
     comp++;
     const d = (q.px / y.px - 1) * 100;

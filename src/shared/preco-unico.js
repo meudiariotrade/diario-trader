@@ -15,7 +15,7 @@
   const quer = Object.create(null); // 'BR:ABEV3' → último pedido
   let ultima = 0, emVoo = null, falhas = 0;
 
-  const BR_RE = /^[A-Z]{4}\d{1,2}[A-Z]?$/;
+  const BR_RE = /^[A-Z][A-Z0-9]{3}\d{1,2}[A-Z]?$/; // v1455: aceita B3SA3
   const limpa = (tk) => String(tk || '').toUpperCase().trim().replace(/^(?:BMFBOVESPA|BOVESPA|B3|NASDAQ|NYSE|AMEX|OTC|ARCA|BATS):/, '').replace(/\.SA$/, '');
   function mercado(tk, mk) {
     const m = String(mk || '').toUpperCase();
@@ -204,5 +204,5 @@
     }
   } catch {}
 
-  root.DiarioPreco = Object.freeze({ get, ciclo, pintar, buscar, attrs, chave, mercado, _memo: memo, _quer: quer, versao: 1454 });
+  root.DiarioPreco = Object.freeze({ get, ciclo, pintar, buscar, attrs, chave, mercado, _memo: memo, _quer: quer, versao: 1455 });
 })(typeof window !== 'undefined' ? window : globalThis);

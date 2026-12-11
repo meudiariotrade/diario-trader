@@ -4,7 +4,7 @@
  * Dado público, cache de borda curto (15 s com bolsa aberta, 120 s fechada). Sem Supabase, sem chave.
  * Cada item leva preço, variação do dia, fechamento anterior, horário do negócio e fonte.
  */
-export const VERSAO_COTACOES_ATIVOS = 1454;
+export const VERSAO_COTACOES_ATIVOS = 1455;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36';
 const COLS = ['close', 'change', 'change_abs', 'update_time', 'update_mode', 'description', 'currency'];
 const BOLSAS_US = ['NASDAQ', 'NYSE', 'AMEX'];
@@ -12,16 +12,21 @@ const MAX = 60;
 
 export const limparBr = (s) => {
   const t = String(s || '').trim().toUpperCase().replace(/^BMFBOVESPA:/, '').replace(/\.SA$/, '');
-  return /^[A-Z]{4}\d{1,2}[A-Z]?$/.test(t) ? t : '';
+  // v1455: a raiz do código B3 pode ter número (B3SA3), então só a 1ª letra é obrigatória.
+  return /^[A-Z][A-Z0-9]{3}\d{1,2}[A-Z]?$/.test(t) ? t : '';
 };
 export const limparUs = (s) => {
   const t = String(s || '').trim().toUpperCase().replace(/^(?:NASDAQ|NYSE|AMEX):/, '');
   return /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t) ? t : '';
 };
 export function listas(params) {
-  const br = [...new Set(String(params.get('br') || '').split(',').map(limparBr).filter(Boolean))].sort().slice(0, MAX);
-  const us = [...new Set(String(params.get('us') || '').split(',').map(limparUs).filter(Boolean))].sort().slice(0, MAX);
-  return { br, us };
+  const brIn = String(params.get('br') || '').split(',').filter((x) => x.trim());
+  const usIn = String(params.get('us') || '').split(',').filter((x) => x.trim());
+  const br = [...new Set(brIn.map(limparBr).filter(Boolean))].sort().slice(0, MAX);
+  const us = [...new Set(usIn.map(limparUs).filter(Boolean))].sort().slice(0, MAX);
+  // v1455: código recusado não some calado; volta em "faltam" para quem pediu saber.
+  const recusados = [...brIn.filter((x) => !limparBr(x)).map((x) => 'BR:' + String(x).trim().toUpperCase().slice(0, 12)), ...usIn.filter((x) => !limparUs(x)).map((x) => 'US:' + String(x).trim().toUpperCase().slice(0, 12))].slice(0, 20);
+  return { br, us, recusados };
 }
 
 const fin = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
@@ -145,6 +150,7 @@ export async function cotacoesAtivosRotaV1454(req, env, E, fetcher = fetch) {
   }
   try {
     const body = await cotarAtivos(pedido, fetcher);
+    if (pedido.recusados?.length) body.faltam = [...body.faltam, ...pedido.recusados];
     if (cache && Object.keys(body.itens).length) await cache.put(chave, new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=' + ttl } })).catch(() => {});
     return E(body, req, env, 200, Object.keys(body.itens).length ? 'public, max-age=' + ttl : 'no-store');
   } catch (e) {
