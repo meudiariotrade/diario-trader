@@ -169,4 +169,6 @@ jobs:
         run: |
           node -e "(async()=>{const r=await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/historico');const j=await r.json().catch(()=>({}));const n=(j.eventos||[]).length;console.log('historico HTTP',r.status,'versao',j.versao,'eventos',n,'criterios',(j.criterios||[]).length);if(!r.ok||!(j.versao>=1450)||n<94||!(j.eventos||[]).every(e=>e.classificacao&&e.classificacao.causa&&((e.fontes||[]).length||e.verificacao==='sem_fonte_externa')))process.exit(1)})().catch(e=>{console.error(e);process.exit(1)})"
       - name: Conferir Telegram do Jornal 2.0 em produção (teste real só em chat privado)
+        # Roda mesmo se uma conferência anterior de fonte externa (ex.: CVM/B3) falhar.
+        if: ${{ !cancelled() }}
         run: node scripts/verificar-telegram-jornal-v1451.mjs
