@@ -272,21 +272,38 @@ export function montarItensV1448(novosPorFonte, anteriores, agora = Date.now(), 
 export const TRADUCAO_LOTES_V1448 = 4;
 export const TRADUCAO_POR_LOTE_V1448 = 15;
 export async function traduzirTitulosV1448(fetcher, titulos) {
-  const q = titulos.map((t) => t.replace(/\s+/g, ' ').trim()).join('\n');
-  const r = await fetcher('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=pt&dt=t&q=' + encodeURIComponent(q),
-    { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
-  if (!r.ok) throw Error('Tradução HTTP ' + r.status);
-  const corpo = await r.json();
-  const texto = Array.isArray(corpo?.[0]) ? corpo[0].map((p) => String(p?.[0] || '')).join('') : '';
-  const linhas = texto.split('\n').map((x) => x.trim());
-  if (linhas.length !== titulos.length || linhas.some((x) => x.length < 3)) throw Error('Tradução incompleta');
-  return linhas;
+  const limpos = titulos.map((t) => t.replace(/\s+/g, ' ').trim());
+  const erros = [];
+  // 1) Tradutor público do Google, várias manchetes por linha.
+  try {
+    const r = await fetcher('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=pt&dt=t&q=' + encodeURIComponent(limpos.join('\n')),
+      { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw Error('gtx HTTP ' + r.status);
+    const corpo = await r.json();
+    const texto = Array.isArray(corpo?.[0]) ? corpo[0].map((p) => String(p?.[0] || '')).join('') : '';
+    const linhas = texto.split('\n').map((x) => x.trim());
+    if (linhas.length !== limpos.length || linhas.some((x) => x.length < 3)) throw Error('gtx incompleta');
+    return linhas;
+  } catch (e) { erros.push(String(e?.message || e)); }
+  // 2) Contingência: tradutor do Chrome, uma manchete por parâmetro.
+  try {
+    const r = await fetcher('https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=pt&' + limpos.map((t) => 'q=' + encodeURIComponent(t)).join('&'),
+      { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw Error('chrome HTTP ' + r.status);
+    const corpo = await r.json();
+    const linhas = (Array.isArray(corpo) ? corpo : []).map((x) => String(Array.isArray(x) ? x[0] : x || '').trim());
+    if (linhas.length !== limpos.length || linhas.some((x) => x.length < 3)) throw Error('chrome incompleta');
+    return linhas;
+  } catch (e) { erros.push(String(e?.message || e)); }
+  throw Error(erros.join('; '));
 }
-export async function traduzirItensV1448(fetcher, itens, anteriores = []) {
+export async function traduzirItensV1448(fetcher, itens, anteriores = [], lista = FONTES_V1448, diag = null) {
+  const porId = new Map(lista.map((f) => [f.id, f]));
   const prev = new Map();
   for (const x of Array.isArray(anteriores) ? anteriores : []) if (x?.tOrig && x.l) prev.set(x.l, x);
   const pendentes = [];
   for (const x of itens) {
+    if (!x.en && x.fid && inglesV1448(porId.get(x.fid))) x.en = 1; // manchetes gravadas antes da marca
     if (!x.en || x.tOrig) continue;
     const p = prev.get(x.l);
     if (p && p.tOrig === x.t) { x.tOrig = x.t; x.t = p.t; continue; }
@@ -295,11 +312,12 @@ export async function traduzirItensV1448(fetcher, itens, anteriores = []) {
   const lotes = [];
   for (let i = 0; i < pendentes.length && lotes.length < TRADUCAO_LOTES_V1448; i += TRADUCAO_POR_LOTE_V1448) lotes.push(pendentes.slice(i, i + TRADUCAO_POR_LOTE_V1448));
   const res = await Promise.allSettled(lotes.map((l) => traduzirTitulosV1448(fetcher, l.map((x) => x.t))));
-  let feitas = 0;
+  let feitas = 0, erro = null;
   res.forEach((r, i) => {
-    if (r.status !== 'fulfilled') return;
+    if (r.status !== 'fulfilled') { erro = String(r.reason?.message || r.reason).slice(0, 160); return; }
     lotes[i].forEach((x, j) => { const pt = r.value[j]; if (pt && pt !== x.t) { x.tOrig = x.t; x.t = pt; feitas++; } });
   });
+  if (diag) Object.assign(diag, { pendentes: pendentes.length, lotes: lotes.length, feitas, erro });
   return feitas;
 }
 
@@ -329,7 +347,9 @@ export async function coletarNoticiasV1448(fetcher = fetch, agora = Date.now(), 
   for (const id of Object.keys(estado)) if (!lista.some((f) => f.id === id)) delete estado[id];
   const itens = montarItensV1448(novos, anterior?.itens, agora, lista);
   let traduzidasV1448 = 0;
-  try { traduzidasV1448 = await traduzirItensV1448(fetcher, itens, anterior?.itens); } catch { /* segue em inglês */ }
+  const traducaoV1448 = { em: new Date(agora).toISOString() };
+  try { traduzidasV1448 = await traduzirItensV1448(fetcher, itens, anterior?.itens, lista, traducaoV1448); }
+  catch (e) { traducaoV1448.erro = String(e?.message || e).slice(0, 160); /* segue em inglês */ }
   const vistos = new Set((Array.isArray(anterior?.itens) ? anterior.itens : []).map((x) => x?.l));
   const novosItens = itens.filter((x) => !vistos.has(x.l)).slice(0, 120);
   const fontesOk = [], fontesIndisponiveis = [];
@@ -342,6 +362,7 @@ export async function coletarNoticiasV1448(fetcher = fetch, agora = Date.now(), 
     fontesTotalV1448: contagemFontesV1448(lista),
     rodadaV1448: proxima,
     traduzidasV1448,
+    traducaoV1448,
     estadoFontesV1448: estado,
   };
 }

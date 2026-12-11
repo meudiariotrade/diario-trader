@@ -185,3 +185,25 @@ test('v1449: manchetes em inglês chegam traduzidas da borda e a tradução é r
   assert.match(app, /trad:!!n\.tOrig,ing:!!n\.en&&!n\.tOrig/);
   assert.match(app, /if \(n\.trad\) return false;\s*if \(n\.ing\) return true;/);
 });
+
+test('v1451: tradução usa o tradutor do Chrome quando o primeiro falha e marca manchetes antigas sem a marca', async () => {
+  const { traduzirItensV1448 } = await mod();
+  const urls = [];
+  const fetcher = async (url) => {
+    urls.push(String(url));
+    if (String(url).startsWith('https://translate.googleapis.com/')) return new Response('', { status: 429 });
+    const qs = new URL(url).searchParams.getAll('q');
+    return new Response(JSON.stringify(qs.map((q) => ['PT ' + q, 'en'])));
+  };
+  const itens = [
+    { t: 'Fed holds rates steady again', l: 'https://cnbc.com/z', fid: 'cnbc' },
+    { t: 'Ibovespa fecha em alta', l: 'https://infomoney.com.br/z', fid: 'infomoney' },
+  ];
+  const diag = {};
+  assert.equal(await traduzirItensV1448(fetcher, itens, [], undefined, diag), 1);
+  assert.equal(itens[0].en, 1);
+  assert.equal(itens[0].t, 'PT Fed holds rates steady again');
+  assert.equal(itens[1].t, 'Ibovespa fecha em alta');
+  assert.ok(urls.some((u) => u.startsWith('https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=pt&q=')));
+  assert.deepEqual({ pendentes: diag.pendentes, feitas: diag.feitas, erro: diag.erro }, { pendentes: 1, feitas: 1, erro: null });
+});
