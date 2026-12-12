@@ -229,7 +229,7 @@
   async function responder(pergunta, { signal, universo } = {}) {
     const d = detectar(pergunta); if (!d) return null;
     const dados = await carregar({ signal });
-    if (!dados) return { titulo: 'Fase do ciclo econômico', resumo: 'Não consegui baixar os dados do ciclo agora (sem conexão).', explicacao: [], contraponto: '', o_que_observar: [], fontes: [] };
+    if (!dados) return { titulo: 'Fase do ciclo econômico', resumo: 'Não consegui baixar os dados do ciclo agora.', explicacao: [], contraponto: '', o_que_observar: [], fontes: [] };
     if (d.tipo === 'economia') return respostaEconomia(dados, d.mercados);
     if (d.tipo === 'setores') return respostaSetores(dados, d.mercados);
     let uni = universo;
