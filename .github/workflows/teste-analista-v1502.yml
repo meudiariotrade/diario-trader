@@ -35,3 +35,10 @@ jobs:
         run: |
           npx --yes wrangler@4.166.0 pages project create diario-trader-teste --production-branch teste || echo "projeto já existe ou não foi criado"
           npx --yes wrangler@4.166.0 pages deploy _site --project-name diario-trader-teste --branch teste --commit-dirty=true
+      - name: Conferir o endereço de teste no ar
+        run: |
+          B=https://diario-trader-teste.pages.dev
+          for i in 1 2 3 4 5 6; do V=$(curl -fsS "$B/deploy.txt?t=$(date +%s)" || true); [ "$V" = "v1502" ] && break; sleep 10; done
+          echo "versão no endereço de teste: $V"; [ "$V" = "v1502" ]
+          curl -fsS "$B/" | grep -q 'TESTE v1502'
+          for f in src/analysis/analista-ia-ui-v1502.js src/analysis/analista-ia-motor-v1502.js lightweight-charts-v5.js sw.js; do curl -fsS -o /dev/null -w "$f %{http_code} %{size_download}\n" "$B/$f"; done
