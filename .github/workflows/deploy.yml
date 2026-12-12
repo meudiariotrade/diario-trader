@@ -75,6 +75,10 @@ jobs:
         run: |
           npx playwright install --with-deps webkit
           node --test --test-concurrency=1 tests/v1502-analista-motor.test.cjs tests/v1502-analista-worker.test.cjs tests/v1502-analista-tela.test.cjs tests/v1502-analista-app.test.cjs
+      - name: Métricas dos EUA v1510 (SEC, Finnhub e TradingView com fonte e data; tela 390/1440 no Chromium e no WebKit)
+        run: |
+          npx playwright install --with-deps webkit
+          node --test --test-concurrency=1 tests/v1510-metricas-eua.test.cjs tests/v1510-metricas-eua-tela.test.cjs
       - name: Pendências v1501 (opções, Meus Estudos, remoções, Fase 4, NTN-B, ficha de todos os ativos, editorial, calendários)
         run: node --test --test-concurrency=1 tests/v1501-*.test.cjs tests/v1500-ficha-unica-rankings.test.cjs tests/v1500-ficha-unica-tela.test.cjs
       - name: Finalização v1503 (worker de notícias, trava da automacao_log, calendários reconferidos)

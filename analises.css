@@ -1218,3 +1218,30 @@ html[data-v427-tema=claro] #an-root .tech-tv-acts .aia-btn.on,html[data-v427-tem
 html[data-v427-tema=claro] .rtq-opt-badge.call{background:#D1FAE5;color:#065F46;border-color:#6EE7B7}
 html[data-v427-tema=claro] .rtq-opt-badge.put{background:#FEE2E2;color:#991B1B;border-color:#FCA5A5}
 html[data-v427-tema=claro] .rtq-pernas li code{color:#3730A3}
+/* v1510: métricas de três fontes na ficha dos EUA (SEC, Finnhub, TradingView). Grupos fechados reservam a altura; abrir não desloca o resto. */
+.me-card{margin-top:14px;overflow-anchor:none}
+.me-card .me-fontes{font-variant-numeric:tabular-nums}
+.me-card .me-fontes a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.me-ajuda{margin:0 0 10px;font-size:12px;line-height:1.45}
+.me-grupo{background:var(--lg-l2);border:1px solid var(--lg-stroke-2);border-radius:12px;margin-top:8px}
+.me-grupo>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 12px;cursor:pointer;list-style:none;font-size:13px;font-weight:600}
+.me-grupo>summary::-webkit-details-marker{display:none}
+.me-grupo>summary::after{content:"";flex:0 0 auto;width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);opacity:.6;margin-left:4px}
+.me-grupo[open]>summary::after{transform:rotate(-135deg)}
+.me-grupo>summary>span{flex:1 1 auto;min-width:0}
+.me-grupo>summary small{font-weight:400;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.me-grupo>summary:focus-visible{outline:2px solid #F59E0B;outline-offset:2px;border-radius:12px}
+.me-lista{list-style:none;margin:0;padding:0 12px 6px}
+.me-li{padding:8px 0;border-top:1px solid var(--lg-stroke-2)}
+.me-l1{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.me-nome{font-size:13px;min-width:0;overflow-wrap:anywhere}
+.me-nome small{font-size:11.5px;opacity:.72;margin-left:4px;white-space:nowrap}
+.me-val{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-size:13.5px}
+.me-l2,.me-l3{font-size:11.5px;line-height:1.4;opacity:.78;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.me-l3{opacity:1}
+.me-ok{opacity:.78}
+.me-div{color:#F59E0B;font-weight:600}
+html[data-v427-tema=claro] .me-div{color:#92400E}
+.me-sem .me-val{opacity:.6}
+.me-crit{list-style:none;margin:6px 0 0;padding:0;font-size:11.5px;line-height:1.5;opacity:.85}
+@media (max-width:640px){.me-grupo>summary{display:grid;grid-template-columns:1fr auto;column-gap:10px;row-gap:2px}.me-grupo>summary>span{grid-column:1;grid-row:1}.me-grupo>summary small{grid-column:1;grid-row:2;text-align:left}.me-grupo>summary::after{grid-column:2;grid-row:1/3;align-self:center}}
