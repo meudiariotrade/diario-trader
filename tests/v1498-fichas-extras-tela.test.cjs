@@ -21,7 +21,7 @@ async function abrirFicha(browser, base, vp) {
   await page.route('**/dados-publicos/consenso-btc.json', r => r.fulfill({ json: BTC }));
   await page.route('**/dados-publicos/cvm-releases.json', r => r.fulfill({ json: { itens: [] } }));
   await page.route('**/v1/analises-plus', r => r.fulfill({ json: {} }));
-  await page.route('**/ficha-test', r => r.fulfill({ contentType: 'text/html', body: '<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>' }));
+  await page.route('**/ficha-test', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: '<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>' }));
   await page.goto(base + '/ficha-test');
   await page.addScriptTag({ url: base + '/analises-plus.js' });
   await page.evaluate(() => {
@@ -29,7 +29,7 @@ async function abrirFicha(browser, base, vp) {
     document.body.innerHTML = DiarioAnalisesPlus.view('rankpro');
     DiarioAnalisesPlus.enter('rankpro');
   });
-  const linha = page.locator('[data-ap-ativo="PETR4"]').first();
+  const linha = page.locator('[data-ap-ativo="PETR4"]:visible').first();
   await expect(linha).toBeVisible({ timeout: 15000 });
   await linha.click();
   await expect(page.locator('.ap-hero h2')).toContainText('PETR4');
