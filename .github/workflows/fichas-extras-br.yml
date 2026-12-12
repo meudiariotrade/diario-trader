@@ -1,0 +1,49 @@
+name: Fichas extras B3 (CVM ITR/FRE/IPE e Bacen IF.data)
+on:
+  push:
+    branches: [main, fichas-findata]
+    paths:
+      - scripts/fichas-extras-br.cjs
+      - .github/workflows/fichas-extras-br.yml
+  schedule:
+    - cron: '40 6 * * 1,4'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: fichas-extras-br
+  cancel-in-progress: false
+jobs:
+  fichas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Coletar dados públicos da CVM e do Bacen, sem Supabase
+        run: node scripts/fichas-extras-br.cjs
+      - name: Guardar o resultado para conferência (fora da main)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fichas-extras-br
+          path: dados-publicos/fichas-extras-br.json
+          retention-days: 3
+      - name: Versionar somente dados públicos
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          git add dados-publicos/fichas-extras-br.json
+          if git diff --cached --quiet; then
+            echo "Sem mudanças"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados(fichas): ITR 12 meses, dívida, free float, acionistas, assembleias e bancos"
+          git pull --rebase origin main
+          git push origin HEAD:main

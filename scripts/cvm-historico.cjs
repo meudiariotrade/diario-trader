@@ -153,4 +153,4 @@ async function main(){
  console.log('cvm-historico:',Object.keys(empresas).length,'empresas,',Object.keys(usados).length,'tickers,',(fs.statSync(OUT).size/1e6).toFixed(2),'MB');
 }
 if(require.main===module)main().catch(e=>{console.error(e);process.exit(1)});
-module.exports={parseLine,linhas,numero,aplicaDRE,aplicaBP,aplicaDFC,aplicaCapital,aplicaTickers,versoes};
+module.exports={parseLine,linhas,numero,aplicaDRE,aplicaBP,aplicaDFC,aplicaCapital,aplicaTickers,versoes,membro};
