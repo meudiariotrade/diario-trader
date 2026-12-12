@@ -3747,9 +3747,24 @@ function scCalcular(s, closes, detail, meta={}) {
   const i=closes.length-1,state=stateAt(i);let days=0;
   if(state!=="neutro")for(let j=i;j>=0&&stateAt(j)===state;j--)days++;
   const result={s,ok:true,state,days,px:closes[i],chg:(closes[i]/closes[i-1]-1)*100,dist20:(closes[i]/m20[i]-1)*100,
-    ma:{20:m20[i],50:m50[i],150:m150[i],200:m200[i]},...meta};
+    ma:{20:m20[i],50:m50[i],150:m150[i],200:m200[i]},tt:scTrendTemplate(closes,m50,m150,m200),...meta};
   if(detail)result.series={c:closes.slice(-120),m20:m20.slice(-120),m50:m50.slice(-120),m150:m150.slice(-120),m200:m200.slice(-120)};
   return result;
+}
+/* v1518 — Trend Template (Minervini) com os fechamentos diários do scanner: 7 critérios de preço e médias +
+ * força relativa (critério 8), que é percentil na lista do usuário e por isso fica para a tela (scTT). */
+function scTrendTemplate(closes,m50,m150,m200){
+  const i=closes.length-1,p=closes[i],s50=m50[i],s150=m150[i],s200=m200[i],s200a=i>=21?m200[i-21]:null;
+  const ano=closes.length>=252?closes.slice(-252):null,hi=ano?Math.max(...ano):null,lo=ano?Math.min(...ano):null;
+  const ok=(c,v)=>v.some(x=>x==null||!Number.isFinite(x))?null:!!c;
+  const r=(n)=>closes.length>n?closes[i]/closes[i-n]-1:null;
+  const r63=r(63),r126=r(126),r189=r(189),r252=r(252);
+  return {
+    c:[ok(p>s150&&p>s200,[s150,s200]),ok(s150>s200,[s150,s200]),ok(s200>s200a,[s200,s200a]),ok(s50>s150&&s50>s200,[s50,s150,s200]),
+      ok(p>s50,[s50]),ok(lo>0&&p>=lo*1.3,[lo]),ok(hi>0&&p>=hi*0.75,[hi])],
+    hi,lo,s200a,
+    rs:[r63,r126,r189,r252].some(x=>x==null)?null:0.4*r63+0.2*r126+0.2*r189+0.2*r252,
+  };
 }
 async function scFetch(e,t) {
   const symbols=[...new Set(e.slice(0,30).map(s=>String(s).trim().toUpperCase()))].filter(s=>/^\^?[A-Z0-9][A-Z0-9.\-=]{0,14}$/.test(s));
@@ -3796,6 +3811,10 @@ async function scRun(e) {
         (SCM = "Buscando… " + a + "/" + t.length),
         scUi());
     }
+    try {
+      const ib = ((await scFetch(["^BVSP"])).data || [])[0];
+      SC.ibov = ib && ib.ok && ib.tt ? { rs: ib.tt.rs, ts: Date.now() } : SC.ibov || null;
+    } catch {}
     ((SC.ts = Date.now()),
       ls.set("diario-scan", SC),
       (SCM = "Atualizado às " + hm() + (o ? " · " + o + " sem dados" : "")));
@@ -3832,11 +3851,34 @@ function maChart(e) {
 }
 function scPanel(e) {
   const t = SCD[e.s];
-  return `<div style="margin-top:10px"><div class="sm mut">MM20 ${f2(e.ma[20])} · MM50 ${f2(e.ma[50])} · MM150 ${f2(e.ma[150])} · MM200 ${f2(e.ma[200])}</div>${t ? (t.err ? `<div class="warn" style="margin-top:8px">Não consegui carregar o gráfico${t.msg ? ": " + esc(t.msg) : ""}.</div>` : maChart(t)) : '<div class="mut sm" style="margin-top:8px">Carregando gráfico…</div>'}<div class="g3" style="margin-top:10px"><a class="btn s" href="${tvLink(e.s)}" target="_blank" rel="noopener noreferrer">TradingView ↗</a><a class="btn s" href="${yhLink(e.s)}" target="_blank" rel="noopener noreferrer">Yahoo ↗</a><button class="btn" data-a="scnew" data-id="${esc(e.s)}">➕ Swing</button></div><div class="mut sm" style="margin-top:6px">O botão ➕ Swing preenche entrada com o preço atual e stop na MM50: ajuste antes de salvar.</div></div>`;
+  return `<div style="margin-top:10px"><div class="sm mut">MM20 ${f2(e.ma[20])} · MM50 ${f2(e.ma[50])} · MM150 ${f2(e.ma[150])} · MM200 ${f2(e.ma[200])}</div>${scTTHtml(e)}${t ? (t.err ? `<div class="warn" style="margin-top:8px">Não consegui carregar o gráfico${t.msg ? ": " + esc(t.msg) : ""}.</div>` : maChart(t)) : '<div class="mut sm" style="margin-top:8px">Carregando gráfico…</div>'}<div class="g3" style="margin-top:10px"><a class="btn s" href="${tvLink(e.s)}" target="_blank" rel="noopener noreferrer">TradingView ↗</a><a class="btn s" href="${yhLink(e.s)}" target="_blank" rel="noopener noreferrer">Yahoo ↗</a><button class="btn" data-a="scnew" data-id="${esc(e.s)}">➕ Swing</button></div><div class="mut sm" style="margin-top:6px">O botão ➕ Swing preenche entrada com o preço atual e stop na MM50: ajuste antes de salvar.</div></div>`;
+}
+/* v1518: Trend Template 8/8. RS = retorno ponderado (40% 3m, 20% 6m, 20% 9m, 20% 12m), percentil entre os ativos da
+ * sua lista com histórico de 1 ano; exige 10+ ativos. Sem dado, o critério fica "indisponível", nunca "falhou". */
+const SC_TT_NOMES = ["Preço acima das MM150 e MM200", "MM150 acima da MM200", "MM200 subindo há 1 mês (21 pregões)", "MM50 acima das MM150 e MM200", "Preço acima da MM50", "Pelo menos 30% acima da mínima de 52 semanas", "No máximo 25% abaixo da máxima de 52 semanas", "Força relativa no percentil 70+ da sua lista"];
+function scTT(e) {
+  const tt = e && e.tt;
+  if (!tt || !Array.isArray(tt.c)) return null;
+  const lista = Object.values(SC.d).filter((x) => x && x.ok && x.tt && x.tt.rs != null).map((x) => x.tt.rs);
+  const pct = tt.rs != null && lista.length >= 10 ? Math.round((lista.filter((v) => v < tt.rs).length / (lista.length - 1 || 1)) * 100) : null;
+  const c = [...tt.c, pct == null ? null : pct >= 70];
+  return { c, pct, n: lista.length, score: c.filter((x) => x === true).length, falta: c.filter((x) => x == null).length, vsIbov: tt.rs != null && SC.ibov && SC.ibov.rs != null ? (tt.rs - SC.ibov.rs) * 100 : null };
+}
+function scTTHtml(e) {
+  const x = scTT(e), tt = e.tt;
+  if (!x) return "";
+  const val = [
+    `${f2(e.px)} × ${f2(e.ma[150])} / ${f2(e.ma[200])}`, `${f2(e.ma[150])} × ${f2(e.ma[200])}`, tt.s200a != null ? `${f2(e.ma[200])} hoje × ${f2(tt.s200a)} há 21 pregões` : "sem 221 pregões",
+    `${f2(e.ma[50])} × ${f2(e.ma[150])} / ${f2(e.ma[200])}`, `${f2(e.px)} × ${f2(e.ma[50])}`,
+    tt.lo ? `mínima ${f2(tt.lo)} · ${e.px >= tt.lo ? "+" : "−"}${f2(Math.abs((e.px / tt.lo - 1) * 100))}%` : "sem 252 pregões",
+    tt.hi ? `máxima ${f2(tt.hi)} · ${e.px >= tt.hi ? "+" : "−"}${f2(Math.abs((e.px / tt.hi - 1) * 100))}%` : "sem 252 pregões",
+    x.pct != null ? `percentil ${x.pct} entre ${x.n} ativos${x.vsIbov != null ? ` · ${x.vsIbov >= 0 ? "+" : "−"}${f2(Math.abs(x.vsIbov))} p.p. vs Ibovespa` : ""}` : `precisa de 10+ ativos com 1 ano de histórico (tem ${x.n})`,
+  ];
+  return `<div style="margin-top:10px"><b class="sm">Trend Template ${x.score}/8</b>${x.falta ? ` <span class="sm mut">(${x.falta} sem dado)</span>` : ""}<div style="display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;margin-top:6px;font-size:13px;font-variant-numeric:tabular-nums">${x.c.map((ok, i) => `<span class="${ok === true ? "g" : ok === false ? "r" : "mut"}" aria-label="${ok === true ? "atende" : ok === false ? "não atende" : "sem dado"}">${ok === true ? "✓" : ok === false ? "✗" : "–"}</span><span>${SC_TT_NOMES[i]}</span><span class="mut" style="text-align:right">${val[i]}</span>`).join("")}</div><div class="sm mut" style="margin-top:6px">Máxima e mínima pelos fechamentos diários (não pelas sombras). Critério 8 é relativo à sua lista, não ao mercado inteiro.</div></div>`;
 }
 function scRow(e) {
-  const t = SCX === e.s;
-  return `<div class="card"><div class="top" data-a="scx" data-id="${esc(e.s)}" style="cursor:pointer"><div><b>${esc(e.s)}</b> ${e.days <= 3 ? '<span class="chip" style="margin:0 0 0 4px">🆕</span>' : ""}<div class="mut sm">alinhado há ${e.days} pregão(ões) · ${f2(e.dist20)}% da MM20</div></div><div style="text-align:right"><b>${f2(e.px)}</b><div class="sm ${cls(e.chg)}">${e.chg > 0 ? "+" : ""}${f2(e.chg)}%</div></div></div>${t ? scPanel(e) : ""}</div>`;
+  const t = SCX === e.s, tt = scTT(e);
+  return `<div class="card"><div class="top" data-a="scx" data-id="${esc(e.s)}" style="cursor:pointer"><div><b>${esc(e.s)}</b> ${tt ? `<span class="chip" style="margin:0 0 0 4px;font-variant-numeric:tabular-nums"${tt.score === 8 ? ' data-tt8="1"' : ""}>TT ${tt.score}/8</span>` : ""}${e.days <= 3 ? '<span class="chip" style="margin:0 0 0 4px">🆕</span>' : ""}<div class="mut sm">alinhado há ${e.days} pregão(ões) · ${f2(e.dist20)}% da MM20</div></div><div style="text-align:right"><b>${f2(e.px)}</b><div class="sm ${cls(e.chg)}">${e.chg > 0 ? "+" : ""}${f2(e.chg)}%</div></div></div>${t ? scPanel(e) : ""}</div>`;
 }
 function vScan() {
   if (!window.CLOUD_OK)
@@ -3846,9 +3888,10 @@ function vScan() {
     a = t.filter((r) => r.state === "alta"),
     o = t.filter((r) => r.state === "queda"),
     s = e.length - t.length,
-    n = (SCF === "alta" ? a : SCF === "queda" ? o : [...a, ...o]).sort(
+    tt8 = t.filter((r) => (scTT(r) || {}).score === 8),
+    n = (SCF === "tt" ? tt8.slice().sort((r, i) => ((scTT(i) || {}).pct || 0) - ((scTT(r) || {}).pct || 0)) : (SCF === "alta" ? a : SCF === "queda" ? o : [...a, ...o]).sort(
       (r, i) => r.days - i.days,
-    );
+    ));
   return `<div class="card"><b>Scanner de tendência</b><p class="mut sm" style="margin:6px 0">🟢 Alta: preço &gt; MM20 &gt; MM50 &gt; MM150 &gt; MM200. 🔴 Queda: o inverso. O candle de hoje usa o último preço disponível (pode ter atraso).</p><div class="g2"><button class="btn" data-a="scrun">${SCB ? "Buscando…" : "🔄 Atualizar"}</button><button class="btn ${SCA ? "" : "s"}" data-a="scauto">${SCA ? "⏸ Auto ligado" : "▶ Auto (90 s)"}</button></div><div class="mut sm" id="scm" style="margin-top:8px">${esc(SCM || (SC.ts ? "Última busca às " + hm(SC.ts) : "Toque em Atualizar para buscar as cotações."))}</div></div><div class="seg">${[
     ["alta", "🟢 Alta (" + a.length + ")"],
     ["queda", "🔴 Queda (" + o.length + ")"],
@@ -3860,7 +3903,7 @@ function vScan() {
     )
     .join(
       "",
-    )}</div>${n.length ? n.map(scRow).join("") : `<p class="mut">${SC.ts ? "Nenhum ativo da lista está assim agora." : "Sem resultados ainda."}</p>`}${s ? `<div class="mut sm">${s} ativo(s) sem dados (símbolo inválido ou limite do Yahoo): atualize de novo.</div>` : ""}<h3>Minha lista (${wl().length})</h3><div class="g2" style="grid-template-columns:1fr auto;align-items:end"><label>Adicionar ativos<input id="wla" placeholder="PETR4, VALE3, AAPL…" autocapitalize="characters"></label><button class="btn" data-a="wladd">Adicionar</button></div><div class="chips2" style="margin-top:8px">${wl()
+    )}</div><div style="margin:8px 0 0"><button type="button" class="btn ${SCF === "tt" ? "" : "s"}" data-a="scf" data-id="tt" aria-pressed="${SCF === "tt"}" style="min-height:40px">Trend Template 8/8 (${tt8.length})</button></div>${n.length ? n.map(scRow).join("") : `<p class="mut">${SC.ts ? "Nenhum ativo da lista está assim agora." : "Sem resultados ainda."}</p>`}${s ? `<div class="mut sm">${s} ativo(s) sem dados (símbolo inválido ou limite do Yahoo): atualize de novo.</div>` : ""}<h3>Minha lista (${wl().length})</h3><div class="g2" style="grid-template-columns:1fr auto;align-items:end"><label>Adicionar ativos<input id="wla" placeholder="PETR4, VALE3, AAPL…" autocapitalize="characters"></label><button class="btn" data-a="wladd">Adicionar</button></div><div class="chips2" style="margin-top:8px">${wl()
     .map(
       (r) => `<button data-a="wldel" data-id="${esc(r)}">${esc(r)} ✕</button>`,
     )

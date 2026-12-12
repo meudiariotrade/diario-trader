@@ -1,0 +1,38 @@
+name: Atualizar grade de opções da B3 (COTAHIST)
+
+# v1518: reserva da ponte do Profit — grade de opções de fechamento por ativo, a partir do COTAHIST da B3.
+# Dados públicos, sem segredo. 23:40 UTC pega o fechamento do dia; 11:10 UTC, nova tentativa (arquivo atrasado).
+on:
+  schedule:
+    - cron: '40 23 * * 1-5'
+    - cron: '10 11 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: opcoes-b3-dados
+  cancel-in-progress: false
+
+jobs:
+  opcoes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Baixar COTAHIST e gerar a grade de opções
+        run: node scripts/atualizar-opcoes-b3.mjs
+      - name: Publicar dados-publicos/opcoes-b3 se mudou
+        run: |
+          if [ -n "$(git status --porcelain dados-publicos/opcoes-b3)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A dados-publicos/opcoes-b3
+            git commit -m "dados: atualiza grade de opções da B3 (COTAHIST)"
+            git pull --rebase --autostash || true
+            git push
+          fi
