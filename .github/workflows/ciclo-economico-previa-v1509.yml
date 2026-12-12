@@ -1,0 +1,52 @@
+name: Prévia da fase do ciclo econômico (v1509)
+
+# Roda a coleta da fase do ciclo num PR que mexe no script e guarda o resultado como artefato.
+# Não grava nada no repositório: a publicação diária fica no fluxo macro-fiscal-dados.yml.
+on:
+  pull_request:
+    paths:
+      - 'scripts/atualizar-ciclo-economico.mjs'
+      - '.github/workflows/ciclo-economico-previa-v1509.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  previa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Testes do ciclo
+        run: node --test tests/v1509-ciclo-economico.test.cjs
+      - name: Coletar fase do ciclo e setores
+        env:
+          CICLO_SAIDA: previa/ciclo-economico.json
+        run: node scripts/atualizar-ciclo-economico.mjs
+      - name: Resumo da prévia no log
+        if: always()
+        run: |
+          node -e '
+          const j = JSON.parse(require("fs").readFileSync("previa/ciclo-economico.json", "utf8"));
+          for (const mk of ["eua", "brasil"]) {
+            const m = j[mk] || {};
+            console.log("== " + mk, JSON.stringify(m.atual), "antecedentes:", JSON.stringify(m.antecedentes));
+            console.log("visao:", JSON.stringify(m.visao));
+            console.log("ultimas fases:", JSON.stringify((m.historico || []).slice(-8)));
+            const n = {}; for (const h of m.historico || []) n[h[1]] = (n[h[1]] || 0) + 1; console.log("meses por fase:", JSON.stringify(n), "desde", m.inicio);
+            const s = m.setores; if (!s) { console.log("sem setores"); continue; }
+            console.log("setores periodo:", JSON.stringify(s.periodo));
+            for (const [f, v] of Object.entries(s.por_fase || {})) console.log(f, JSON.stringify(v.indice), v.setores.map((x) => x.id + " " + x.excesso + " " + x.bate_indice_pct + "% n" + x.meses).join(" | "));
+          }
+          console.log("erros:", JSON.stringify(j.erros));
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ciclo-economico-previa
+          path: previa/ciclo-economico.json
+          retention-days: 7

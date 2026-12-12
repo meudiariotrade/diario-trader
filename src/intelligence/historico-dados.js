@@ -81,6 +81,12 @@
     return c?.v || null;
   }
 
+  async function juntarMacro(macroP, cicloP) {
+    const [m, c] = await Promise.all([macroP, cicloP]);
+    if (!m && !c) return null;
+    return c ? { ...(m || {}), ciclo: c } : m;
+  }
+
   /* ---------- Preços ---------- */
   async function candles(ativo, de, ate, { signal } = {}) {
     const k = 'c:' + ativo + ':' + de + ':' + ate;
@@ -227,6 +233,8 @@
     const reac = {}, cens = {}, ops = {};
     const hojeP = cenarioHoje(cat, { signal }).catch(() => null);
     const macroP = macroHistorica({ signal }).catch(() => null);
+    /* v1509: fase do ciclo econômico entra na comparação macro (sem conexão, vira limitação). */
+    const cicloP = Promise.resolve(root.DiarioCicloEconomico?.carregar?.({ signal })).catch(() => null);
     for (const p of parecidos) {
       if (signal?.aborted) throw new DOMException('abortado', 'AbortError');
       const extra = focos.includes('juros_dolar') ? ['USDBRL'] : [];
@@ -235,7 +243,7 @@
       reac[p.ev.id] = r; cens[p.ev.id] = c; ops[p.ev.id] = o;
     }
     const lv = await livros(parecidos[0]?.ev, pergunta);
-    const resp = M().responder({ pergunta, alvo, parecidos, reacoes: reac, cenarios: cens, hoje: await hojeP, opinioes: ops, livros: lv, contexto, macro: await macroP });
+    const resp = M().responder({ pergunta, alvo, parecidos, reacoes: reac, cenarios: cens, hoje: await hojeP, opinioes: ops, livros: lv, contexto, macro: await juntarMacro(macroP, cicloP) });
     resp.catalogoVersao = cat.versao; resp.em = new Date().toISOString();
     resp.criterios = cat.criterios || null;
     resp.ligacoes = M().ligacoes ? M().ligacoes(resp) : [];
