@@ -17,16 +17,18 @@ test('a ficha desenha num host: folha ou detalhe do Rankings, sem seletor preso 
 });
 
 test('cada seção diz a sub-aba dela e o detalhe não repete o caixa real que já tem aba própria',()=>{
- assert.match(F,/const ABA=\{central:'visao',memhist:'ev',pos:'ops',ops:'ops',ev:'ev',tec:'tec',fund:'fund',agenda:'div',news:'ev',vig:'tec',comp:'raiox',caixareal:'caixa'\};/);
+ /* v1501: + info, justo e conf (seções do futuro) */
+ assert.match(F,/const ABA=\{central:'visao',memhist:'ev',pos:'ops',ops:'ops',ev:'ev',tec:'tec',fund:'fund',agenda:'div',news:'ev',vig:'tec',comp:'raiox',caixareal:'caixa',info:'visao',justo:'visao',conf:'tec'\};/);
  assert.match(F,/data-fa-aba="'\+\(aba\|\|ABA\[id\]\|\|''\)\+'"/);
  assert.match(F,/sec\('pos','Posição pelo risco','<div data-fa-posin><p class="fa-mut">Aguardando os níveis do técnico\.<\/p><\/div>','tec'\)/);
  assert.match(F,/w\.DiarioCaixaReal&&ehBR\(tk\)&&!emb\?sec\('caixareal'/);
  assert.match(F,/if\(ehBR\(tk\)&&!emb\)w\.DiarioCaixaReal\?\.pintarFicha/);
 });
 
-test('abrir leva ações, FIIs e EUA ao Rankings; futuros e o resto seguem na folha',()=>{
+test('abrir leva tudo ao Rankings (v1501: futuros, índices, moedas e cripto também); a folha só de reserva',()=>{
  assert.match(F,/function abrir\(tk,o\)\{/);
- assert.match(F,/if\(!\(o&&o\.folha\)&&!futDe\(t\)&&w\.DiarioAnalisesPlus\?\.abrirFicha\)/);
+ assert.match(F,/if\(!\(o&&o\.folha\)&&w\.DiarioAnalisesPlus\?\.abrirFicha\)/);
+ assert.doesNotMatch(F,/!futDe\(t\)&&w\.DiarioAnalisesPlus/);
  assert.match(F,/r\.then\(ok=>\{if\(!ok\)abrirFolha\(t\)\},\(\)=>abrirFolha\(t\)\)/);
  assert.match(A,/function abrirFicha\(tk\)\{/);
  assert.match(A,/if\(\/\^\[A-Z\]\{4\}\\d\{1,2\}\$\/\.test\(t\)\)return irFicha\(t,st\.fiis\?\.rows\?\.some\(x=>x\.ticker===t\)\?'fii':'ativo'\);/);

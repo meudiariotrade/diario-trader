@@ -1078,6 +1078,15 @@ html[data-v427-tema=claro] #an-root .tech-side-card{background:#FFFFFF;border-co
 html[data-v427-tema=claro] #ap-root .fa-emb .fa-vig input{background:#fff;color:#0F172A;border-color:rgba(15,23,42,.18)}
 html[data-v427-tema=claro] #ap-root .fa-emb .fa-mut,html[data-v427-tema=claro] #ap-root .fa-emb .fa-kv span,html[data-v427-tema=claro] #ap-root .fa-emb .fa-ev small{color:#475569}
 html[data-v427-tema=claro] #ap-root .fa-emb .fa-ev{background:rgba(15,23,42,.03);border-color:rgba(15,23,42,.08)}
+/* v1501: ficha única também para futuros, índices, moedas e cripto (preço justo do WIN/IND, contrato, avisos). */
+#ap-root .fa-emb .fa-justo{grid-template-columns:minmax(0,1fr)}
+#ap-root .fa-emb .fa-justo .fa-kv span{overflow:visible;text-overflow:clip;white-space:normal}
+#ap-root .fa-emb .fa-kv b small{color:#94A3B8;font-weight:400;font-size:11.5px}
+#ap-root .fa-emb .fa-mut.fa-av{color:#F59E0B}
+#ap-root .fa-emb .fa-seg{display:flex!important;flex-wrap:wrap;gap:6px;position:static!important;visibility:visible!important}
+#ap-root .ap-ativo .ap-hero h2:focus{outline:none}#ap-root .ap-ativo .ap-hero h2:focus-visible{outline:2px solid #F59E0B;outline-offset:2px;border-radius:6px}
+html[data-v427-tema=claro] #ap-root .fa-emb .fa-kv b small{color:#475569}
+html[data-v427-tema=claro] #ap-root .fa-emb .fa-mut.fa-av{color:#B45309}
 /* v1500 — Caixa real aberto direto na sub-aba (sem a tela por cima): mesmas linhas, campos e selos, com as cores do Rankings. */
 #ap-root .cxr.cxr-in{width:auto;max-height:none;overflow:visible;background:transparent;border:0;border-radius:0;padding:0;color:inherit;font-size:14px;min-width:0}
 #ap-root .cxr-in h3{color:#94A3B8;margin:16px 0 6px}
