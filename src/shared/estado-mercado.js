@@ -19,8 +19,9 @@
   XETRA:{fechado:['2026-12-24','2026-12-25','2026-12-31','2027-01-01','2027-03-26','2027-03-29','2027-12-24','2027-12-31'],meia:{}},
   // Euronext Paris (CAC 40), pregão 9h–17h30 (Europe/Paris). Fonte: Euronext, "2027 Holiday Calendar for Euronext's Cash and
   // Derivatives markets" (aviso de 06/11/2026) e página Trading hours & holidays (calendário 2026). Conferido em 12/12/2026.
-  // Meio pregão 24/12 e 31/12: a Euronext publica o horário só no anexo de fim de ano; 14h05 é o fechamento usado
-  // nos meios pregões anteriores ("all instruments will close by 14:05 CET"). Conferir no anexo de fim de ano.
+  // Meio pregão 24/12 e 31/12 confirmado nos avisos oficiais de 2026 (IF251107CADE) e de 2027. O horário de cada fase
+  // sai só no anexo de fim de ano, no portal Connect (exige login); 14h05 é o fechamento que a Euronext publica nos
+  // avisos de meio pregão ("instruments closing by 14:05 CET at the latest"). Reconferido em 12/12/2026 (v1503).
   EURONEXT:{fechado:['2026-12-25','2027-01-01','2027-03-26','2027-03-29'],meia:{'2026-12-24':845,'2026-12-31':845,'2027-12-24':845,'2027-12-31':845},
    fonte:'Euronext — 2027 Holiday Calendar (aviso de 06/11/2026) e Trading hours & holidays',conferido:'2026-12-12'},
   // LSE (FTSE 100), pregão 8h–16h30 (Europe/London). Fonte: London Stock Exchange, "What are our business days?"
@@ -38,6 +39,8 @@
   // Libertação 15/08 → 16/08, Chuseok 14–16/09, Gaecheonjeol 03/10 → 04/10, Hangeul 09/10 → 11/10, Natal 25/12 → 27/12.
   // horario: 1º pregão do ano abre às 10h (prática da KRX); dia do vestibular nacional (수능 18/11/2027, Ministério da
   // Educação) abre às 10h e fecha às 16h30. Ambos provisórios até o aviso da KRX.
+  // Reconferido em 12/12/2026 (v1503): a página de feriados da KRX ainda só lista até 2026 (a KRX costuma publicar no
+  // fim de dezembro); as datas acima batem com o 월력요항 2027 e com as compilações independentes.
   KRX:{fechado:['2026-12-25','2026-12-31','2027-01-01','2027-02-08','2027-02-09','2027-03-01','2027-05-03','2027-05-05','2027-05-13','2027-07-19','2027-08-16','2027-09-14','2027-09-15','2027-09-16','2027-10-04','2027-10-11','2027-12-27','2027-12-31'],meia:{},
    horario:{'2027-01-04':[[600,930]],'2027-11-18':[[600,990]]},
    fonte:'KRX — Trading Hours/Market Holidays (regra de feriados); 2027 pelo 월력요항 2027 (KASA/KASI)',conferido:'2026-12-12',provisorio:'2027'},
