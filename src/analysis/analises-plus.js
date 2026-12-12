@@ -1167,6 +1167,8 @@ function histFundHtml(tk,mkt){
    dreCard()+
   '</div></section>';
 }
+/* v1510: métricas de três fontes (SEC, Finnhub, TradingView) com fonte e data em cada número. */
+function metricasEuaHtml(tk){const m=w.DiarioMetricasEua;if(typeof m?.htmlFicha!=='function')return '';return m.htmlFicha(tk,{aoCarregar:()=>{if(String(st.tk||'').toUpperCase()===tk)render()}})}
 function viewUsAtivo(r){
  if(typeof carregarConsensoBtc==='function')void carregarConsensoBtc(false);
  const tk=String(r.ticker||'').toUpperCase();
@@ -1244,7 +1246,7 @@ function viewUsAtivo(r){
     '<section class="ap-card ap-amp-aval"><header class="ap-amp-hd"><h3>Avaliação Geral EUA</h3><small class="ap-mut">5 pilares quantitativos</small></header>'+
     '<div class="ap-amp-aval-grid"><div class="ap-amp-rad">'+radarSvg({eixos:eixosUs})+'</div><div class="ap-ring-wrap"><svg viewBox="0 0 84 84" class="ap-ring-svg"><circle cx="42" cy="42" r="34" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="7"/><circle cx="42" cy="42" r="34" fill="none" stroke="'+(sc100>=65?'#10b981':sc100>=45?'#f59e0b':'#ef4444')+'" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+dash+' '+circ.toFixed(1)+'" transform="rotate(-90 42 42)"/></svg><div class="ap-ring-txt"><b>'+(sc!=null?sc100:'—')+'</b><small>de 100</small></div></div></div></section>'+
    '</div></div>'+
-  histFundHtml(tk,'US')+'</div>';
+  histFundHtml(tk,'US')+metricasEuaHtml(tk)+'</div>';
  /* v1500: a ficha dos EUA ganha as sub-abas da ficha do ativo; a Visão geral é a página de antes. */
  if(!faOk())return full;
  const subs=faSubs([['visao','Visão geral']]);if(!subs.some(x=>x[0]===st.sub))st.sub='visao';
