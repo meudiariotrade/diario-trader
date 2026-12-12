@@ -252,8 +252,16 @@
     for (let i = serie.length - 1; i >= 0; i--) { const [m, v] = serie[i]; if (m <= ym) return m >= lim && fin(v) ? { valor: v, mes: m } : null; }
     return null;
   }
+  /* v1509: fase do ciclo econômico (dados-publicos/ciclo-economico.json) conhecida na data, com 2 meses de atraso. */
+  const CICLO = () => (typeof globalThis !== 'undefined' ? globalThis : {}).DiarioCicloEconomico;
+  function cicloNaData(ciclo, d, mk) {
+    if (!ciclo || !d) return null;
+    const f = CICLO()?.faseNaData?.(ciclo, mk, d);
+    return f ? { valor: f.fase, nome: f.nome, mes: f.mes } : null;
+  }
   function macroNaData(dados, d) {
-    const S = dados?.series; if (!S || !d) return null;
+    if (!d || (!dados?.series && !dados?.ciclo)) return null;
+    const S = dados.series || {};
     const ym = String(d).slice(0, 7), mkt = ymMenos(ym, 1), lento = ymMenos(ym, 2);
     const cred = valorAte(S.credPJ, lento), cred12 = cred ? valorAte(S.credPJ, ymMenos(cred.mes, 12)) : null;
     const pc = valorAte(S.preCurto, mkt), pl = valorAte(S.preLongo, mkt);
@@ -262,6 +270,7 @@
       credPJ: cred, credPJ12m: cred && cred12 && cred12.mes === ymMenos(cred.mes, 12) ? { valor: r2(cred.valor - cred12.valor), mes: cred.mes } : null,
       preCurto: pc, preLongo: pl, inclinacao: pc && pl && pc.mes === pl.mes ? { valor: r2(pl.valor - pc.valor), mes: pc.mes } : null,
       nfci: valorAte(S.nfci, mkt), vix: valorAte(S.vix, mkt), ibovUsd: valorAte(S.ibovUsdMedia5a, mkt),
+      cicloBrasil: cicloNaData(dados.ciclo, d, 'brasil'), cicloEua: cicloNaData(dados.ciclo, d, 'eua'),
     };
   }
   const pctBR = (x, casas = 1) => (fin(x) ? x.toFixed(casas).replace('.', ',') : '—');
@@ -277,6 +286,8 @@
     ['ibovUsd', 'Preço do Ibovespa em dólar contra a média de 5 anos (não é P/L)', (x) => (x < -15 ? 'abaixo da média' : x <= 15 ? 'perto da média' : 'acima da média'), (x) => (x > 0 ? '+' : '') + pctBR(x) + '%', ['abaixo da média', 'perto da média', 'acima da média']],
   ]);
   const NOTA_MACRO = 'Macro: fechamento do mês anterior ao acontecimento; IPCA, dívida e crédito de dois meses antes, porque saem com atraso. Fontes: Banco Central, Tesouro Nacional, FRED e Yahoo Finance.';
+  const CICLO_DIMS = Object.freeze([['cicloBrasil', 'Fase do ciclo econômico no Brasil'], ['cicloEua', 'Fase do ciclo econômico nos EUA']]);
+  const NOTA_CICLO = 'Ciclo econômico: fase de dois meses antes do acontecimento, porque emprego, indústria e varejo saem com atraso. Fontes: FRED e Banco Central.';
   const NOTA_VALUATION = 'Valuation: o P/L histórico do índice não tem fonte pública gratuita; o app compara o preço do Ibovespa em dólar contra a média de 5 anos, que não é P/L.';
   const LIMITACOES_FIXAS = Object.freeze([
     ['Inflação, curva de juros, dívida, liquidez e valuation', 'a série macro histórica do app não carregou agora (sem conexão)'],
@@ -334,6 +345,17 @@
       }
       if (algum) lim.push(NOTA_MACRO);
       lim.push(NOTA_VALUATION);
+      /* v1509: fase do ciclo econômico (Brasil e EUA). Fases vizinhas contam como diferença; opostas, como diferença importante. */
+      for (const [k, nome] of CICLO_DIMS) {
+        const a = macro.hoje?.[k], b = macro.epoca?.[k];
+        if (!a || !b) { dims.push({ nome, status: 'sem_dado' }); lim.push(`${nome}: sem dado ${!b ? 'da época (antes do início da série ou faltou dado)' : 'de hoje'}.`); continue; }
+        const igual = a.valor === b.valor; total += 1; if (igual) pontos += 1;
+        dims.push({ nome, hoje: a.nome, epoca: b.nome, status: igual ? 'igual' : 'diferente', macro: k });
+        if (igual) sem.push(`${nome}: ${a.nome} nos dois casos`);
+        else if ((CICLO()?.distancia?.(a.valor, b.valor) ?? 1) >= 2) imp.push(`${nome}: hoje ${a.nome}, na época ${b.nome}`);
+        else dif.push(`${nome}: hoje ${a.nome}, na época ${b.nome}`);
+      }
+      if (macro.hoje?.cicloBrasil || macro.hoje?.cicloEua) lim.push(NOTA_CICLO);
     } else for (const [nome, porque] of LIMITACOES_FIXAS) { lim.push(`${nome}: ${porque}.`); dims.push({ nome, status: 'sem_dado' }); }
     /* Intensidade e duração do choque da época (medidas). O choque de hoje ainda não tem reação fechada. */
     let intensidade = null;

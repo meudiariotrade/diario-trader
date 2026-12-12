@@ -13,12 +13,12 @@ const minRows={BR:150,US:600};
 const columns={
  BR:['name','description','sector','market_cap_basic','return_on_equity','return_on_invested_capital','price_earnings_ttm',
  'dividends_yield_current','dividend_payout_ratio_ttm','price_book_fq','enterprise_value_ebitda_current',
- 'free_cash_flow_ttm','net_margin_ttm','net_debt_to_ebitda_fq','RSI','EMA200','close','Perf.1Y','Perf.1M','average_volume_30d_calc'],
+ 'free_cash_flow_ttm','net_margin_ttm','gross_margin_ttm','net_debt_to_ebitda_fq','RSI','EMA200','close','Perf.1Y','Perf.1M','average_volume_30d_calc'],
  US:['name','description','sector','market_cap_basic','return_on_equity','return_on_invested_capital',
  'price_earnings_forward_fy','price_earnings_growth_ttm','enterprise_value_to_free_cash_flow_ttm',
  'free_cash_flow_ttm','total_revenue_ttm','price_sales_current','dividends_yield_current',
  'net_debt_to_ebitda_fq','RSI','EMA200','close','Perf.1Y','Perf.1M','average_volume_30d_calc',
- 'earnings_per_share_diluted_yoy_growth_ttm','price_earnings_ttm','price_book_fq','enterprise_value_ebitda_current','net_margin_ttm','dividend_payout_ratio_ttm']
+ 'earnings_per_share_diluted_yoy_growth_ttm','price_earnings_ttm','price_book_fq','enterprise_value_ebitda_current','net_margin_ttm','gross_margin_ttm','dividend_payout_ratio_ttm']
 };
 function readJson(p){try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch{return null}}
 function clean(x){return String(x??'').trim().toUpperCase()}
@@ -80,14 +80,14 @@ function scannerFields(m,ticker,item){
    preco_referencia:price,pl:n('price_earnings_ttm'),pvp:n('price_book_fq'),
    ev_ebitda:n('enterprise_value_ebitda_current'),fcf_yield:cap>0&&fcf!=null?dec(fcf/cap*100):null,
    payout_implicito:payout!=null&&payout!==0?payout:null,
-   div_liq_ebitda:n('net_debt_to_ebitda_fq'),margem_liquida:n('net_margin_ttm'),
+   div_liq_ebitda:n('net_debt_to_ebitda_fq'),margem_liquida:n('net_margin_ttm'),margem_bruta:n('gross_margin_ttm'),
    liquidez_diaria_brl:price>0&&n('average_volume_30d_calc')!=null?dec(price*n('average_volume_30d_calc'),2):null});
  }else{
   const rev=n('total_revenue_ttm'),fcf=n('free_cash_flow_ttm'),cap=n('market_cap_basic');
   Object.assign(common,{company_name:text('description')?.slice(0,180),sector:text('sector'),
    market_cap_usd:cap,forward_pe:n('price_earnings_forward_fy'),
    preco_referencia:price>0?price:null,pl:n('price_earnings_ttm'),pvp:n('price_book_fq'),
-   ev_ebitda:n('enterprise_value_ebitda_current'),margem_liquida:n('net_margin_ttm'),
+   ev_ebitda:n('enterprise_value_ebitda_current'),margem_liquida:n('net_margin_ttm'),margem_bruta:n('gross_margin_ttm'),
    fcf_yield:cap>0&&fcf!=null?dec(fcf/cap*100):null,payout_implicito:n('dividend_payout_ratio_ttm'),
    preco_referencia_em:price>0?new Date().toISOString():null,
    peg_ratio:n('price_earnings_growth_ttm'),ev_fcf:n('enterprise_value_to_free_cash_flow_ttm'),
