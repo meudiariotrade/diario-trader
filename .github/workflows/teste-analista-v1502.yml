@@ -26,8 +26,8 @@ jobs:
       - run: npm run build
       - name: Marcar a página como endereço de teste
         run: |
-          sed -i 's|<body\([^>]*\)>|<body\1><div aria-hidden="true" style="position:fixed;left:6px;bottom:6px;z-index:2147483647;pointer-events:none;font:600 10px/1.4 system-ui,sans-serif;padding:2px 6px;border-radius:6px;background:#b45309;color:#fff;opacity:.85">TESTE v1502</div>|' _site/index.html
-          grep -c 'TESTE v1502' _site/index.html
+          sed -i 's|<body\([^>]*\)>|<body\1><div aria-hidden="true" style="position:fixed;left:6px;bottom:6px;z-index:2147483647;pointer-events:none;font:600 10px/1.4 system-ui,sans-serif;padding:2px 6px;border-radius:6px;background:#b45309;color:#fff;opacity:.85">TESTE v1504</div>|' _site/index.html
+          grep -c 'TESTE v1504' _site/index.html
       - name: Publicar no endereço de teste (Cloudflare Pages, projeto separado)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -38,9 +38,9 @@ jobs:
       - name: Conferir o endereço de teste no ar
         run: |
           B=https://diario-trader-teste.pages.dev
-          for i in 1 2 3 4 5 6; do V=$(curl -fsS "$B/version.js?t=$(date +%s)" || true); echo "$V" | grep -q '"version":1502' && break; sleep 10; done
-          echo "versão no endereço de teste: $V"; echo "$V" | grep -q '"version":1502'
-          curl -fsS "$B/" | grep -q 'TESTE v1502'
+          for i in 1 2 3 4 5 6; do V=$(curl -fsS "$B/version.js?t=$(date +%s)" || true); echo "$V" | grep -q '"version":1504' && break; sleep 10; done
+          echo "versão no endereço de teste: $V"; echo "$V" | grep -q '"version":1504'
+          curl -fsS "$B/" | grep -q 'TESTE v1504'
           for f in src/analysis/analista-ia-ui-v1502.js src/analysis/analista-ia-motor-v1502.js lightweight-charts-v5.js sw.js; do curl -fsS -o /dev/null -w "$f %{http_code} %{size_download}\n" "$B/$f"; done
   comparativo:
     # Mesmo ativo e período para Áurea e Livermore, com candles reais (só leitura). Não bloqueia o endereço de teste.

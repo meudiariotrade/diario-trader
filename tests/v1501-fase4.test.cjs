@@ -109,7 +109,7 @@ test('v1501 (1): orquestrador só age com conta e com algo na área comum', () =
   assert.equal(MEM.registros()[0].migrado.de, 'local');
   const html = ler('src/index.html');
   assert.ok(html.indexOf('aurea-placar.js') < html.indexOf('previsoes-login-v1501.js'));
-  assert.match(ler('index.html'), /src\/intelligence\/previsoes-login-v1501\.js\?v=\d{4,}/);
+  assert.match(ler('index.html'), /src\/intelligence\/previsoes-login-v1501\.js\?v=\d+/);
   for (const f of ['sw.js', 'src/service-worker.js']) assert.match(ler(f), /"src\/intelligence\/previsoes-login-v1501\.js"/);
   delete globalThis.DiarioCentralMemoria; delete globalThis.DiarioRadioHipoteses; entrar(null);
 });
@@ -330,7 +330,7 @@ test('v1501 (5): a ponte informa a versão, o canal guarda e devolve, e o app av
   const cq = ler('profit-cotacoes-v552.js');
   assert.match(cq, /DiarioPonteVersao\?\.registrar\?\.\(CQ\.ponte\)/);
   assert.doesNotMatch(ler('src/shared/ponte-versao-v1501.js'), /\bfetch\s*\(|setInterval|setTimeout/);
-  assert.match(ler('index.html'), /src\/shared\/ponte-versao-v1501\.js\?v=\d{4,}/);
+  assert.match(ler('index.html'), /src\/shared\/ponte-versao-v1501\.js\?v=\d+/);
   for (const f of ['sw.js', 'src/service-worker.js']) assert.match(ler(f), /"src\/shared\/ponte-versao-v1501\.js"/);
 });
 

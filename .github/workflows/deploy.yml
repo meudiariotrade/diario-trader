@@ -77,6 +77,8 @@ jobs:
           node --test --test-concurrency=1 tests/v1502-analista-motor.test.cjs tests/v1502-analista-worker.test.cjs tests/v1502-analista-tela.test.cjs tests/v1502-analista-app.test.cjs
       - name: Pendências v1501 (opções, Meus Estudos, remoções, Fase 4, NTN-B, ficha de todos os ativos, editorial, calendários)
         run: node --test --test-concurrency=1 tests/v1501-*.test.cjs tests/v1500-ficha-unica-rankings.test.cjs tests/v1500-ficha-unica-tela.test.cjs
+      - name: Finalização v1503 (worker de notícias, trava da automacao_log, calendários reconferidos)
+        run: node --test --test-concurrency=1 tests/v1503-*.test.cjs
       - name: Testar clique real da lupa e atalho de busca v950
         run: node --test tests/busca-global-mobile-v950.test.cjs tests/rebalanceamento-mobile-v951.test.cjs tests/research-v952.test.cjs
       - name: Regressões v956 — Áurea, ADRs e Mistral
