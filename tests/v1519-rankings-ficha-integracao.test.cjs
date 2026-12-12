@@ -87,7 +87,7 @@ test('v1519 UI: Rankings (BR/EUA) e Ficha do ativo (BR/EUA) exibem Consolidado, 
 test('v1519 Duelo PDF: avaliarAtivo preserva raw completo e data-an-duelo-pdf usa fallback rowsMap', () => {
  const plusSrc = fs.readFileSync(require('node:path').join(__dirname, '..', 'src/analysis/analises-plus.js'), 'utf8');
  const anSrc = fs.readFileSync(require('node:path').join(__dirname, '..', 'src/analysis/analises.js'), 'utf8');
- assert.match(plusSrc, /const rawPdf=\{[\s\S]*?\.\.\.\(r\.raw\|\|\{\}\)[\s\S]*?return \{[\s\S]*?raw:rawPdf,ticker:r\.ticker/);
+ assert.match(plusSrc, /const rawPdf=\{[\s\S]*?\.\.\.\(r\.raw\|\|\{\}\)[\s\S]*?return \{[\s\S]*?raw:rawPdf,(?:evidencia,)?ticker:r\.ticker/);
  assert.match(plusSrc, /raw:f,ticker:f\.ticker/);
  assert.match(anSrc, /const base=av\.raw\|\|w\.DiarioAnalisesPlus\?\.rowsMap\?\.\(\)\?\.get\?\./);
 });

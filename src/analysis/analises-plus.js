@@ -449,7 +449,7 @@ async function screenerCloudflare(){
  const url=URL_SCREENER_BR+'&v=v946-'+Math.floor(Date.now()/(30*60000));
  const res=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',
   cache:'no-store',signal:AbortSignal.timeout(16000)});
- if(!res.ok)throw Error('Screener público indisponível (HTTP '+res.status+')');
+ if(!res.ok)throw Error('Base de Rankings indisponível (HTTP '+res.status+')');
  const j=await res.json();
  if(j?.ok!==true||j.market!=='BR'||j.universe_complete!==true||
   !Array.isArray(j.universe_rows)||j.universe_rows.length<150||
@@ -469,7 +469,7 @@ async function carregar(force){
    if(!fn)throw edgeError;
    res=await fn('br'); // contingência já existente, sem fallback ao Supabase
   }
-  if(!res?.rows?.length)throw Error('Snapshot do Screener indisponível');
+  if(!res?.rows?.length)throw Error('Snapshot dos Rankings indisponível');
   st.ref=res.reference||res.last_update||null;
   st.snapshotEm=res.last_update||(typeof st.ref==='string'?st.ref:null);
   const [X,CVM]=await Promise.all([extra(),cvmHistorico()]);st.X=X;st.CVM=CVM;st.rows=enrich(res.rows,X,CVM);
@@ -483,10 +483,10 @@ async function carregar(force){
 /* v879: Entenda os dados — "?" em cada métrica abre um cartão explicando o que é, como calcula e como ler. */
 const GLOS={
  nota:['Nota Raio-X','Uma nota de 0 a 4 que resume a empresa em 6 áreas: Valuation (se está barata), Rentabilidade, Margens, Endividamento, Dividendos e Momentum.','Em cada área, a empresa é comparada com todas as ações da bolsa e recebe uma posição (percentil). 4 = entre as melhores do mercado naquela área; 0 = entre as piores. A nota final é a média das áreas que têm dado (mínimo de 4), com pequenos ajustes pela qualidade do caixa, pelo retorno sobre o capital, pelo desconto contra o setor, pela opinião dos analistas, pelo aluguel de ações e pelo tom do último release.','Acima de 3: muito boa no conjunto. Entre 2 e 3: mediana. Abaixo de 2: fraca. É um filtro para começar o estudo, não uma ordem de compra.'],
- setor:['Setor','O ramo de atuação da empresa (bancos, energia, varejo…).','Vem do cadastro do Screener.','Compare sempre a empresa com outras do mesmo setor: um P/L de 6 é barato no varejo, mas normal em bancos.'],
+ setor:['Setor','O ramo de atuação da empresa (bancos, energia, varejo…).','Vem do cadastro dos Rankings.','Compare sempre a empresa com outras do mesmo setor: um P/L de 6 é barato no varejo, mas normal em bancos.'],
  porte:['Porte','Tamanho da empresa pelo valor de mercado.','Large: acima de R$ 20 bi · Mid: R$ 5 a 20 bi · Small: R$ 1 a 5 bi · Micro: abaixo de R$ 1 bi.','Empresas menores costumam oscilar mais e ter menos liquidez (mais difícil comprar/vender sem mexer no preço).'],
  crowded:['Crowded (negociação)','Mostra se a ação é muito ou pouco negociada para o tamanho dela.','Volume financeiro diário ÷ valor de mercado, comparado com a mediana da bolsa. 100% = normal.','Acima de 150%: ação "lotada", muita gente operando (mais volátil). Abaixo de 80%: fora do radar do mercado — pode haver oportunidade ou falta de interesse.'],
- preco:['Preço','Última cotação da ação.','Do snapshot do Screener ou, com a ponte ligada, ao vivo pelo Profit (aparece a variação do dia ao lado).','É a base de comparação com o preço justo.'],
+ preco:['Preço','Última cotação da ação.','Do snapshot dos Rankings ou, com a ponte ligada, ao vivo pelo Profit (aparece a variação do dia ao lado).','É a base de comparação com o preço justo.'],
  graham:['Preço justo de Graham','Quanto a ação valeria pelo método de Benjamin Graham, que junta lucro e patrimônio.','√(22,5 × LPA × VPA). LPA = lucro por ação; VPA = patrimônio por ação.','O % ao lado compara o valor de Graham com o preço atual: +30% = o valor de Graham está 30% acima do preço (espaço para subir); negativo = preço acima do valor. Funciona mal em empresas de tecnologia e com prejuízo.'],
  bazin:['Preço justo de Bazin','Preço máximo para receber o yield mínimo em dividendos (método de Décio Bazin).','Dividendos pagos por ação em 12 meses ÷ yield mínimo: o maior entre 6% e o juro real + 1,5 p.p. (teto de 11%).','Se o preço atual está abaixo, você compra com yield acima do mínimo. Só faz sentido para empresas que pagam dividendos de forma estável.'],
  gordon:['Preço justo de Gordon','Valor da ação pelo fluxo de dividendos futuros que crescem com o tempo.','DPA × (1 + g) ÷ (k − g), com retorno exigido k = Selic + 3,5 p.p. e crescimento g = 4% ao ano.','Bom para pagadoras estáveis (energia, saneamento, bancos). Pequenas mudanças em k e g mudam muito o resultado — ajuste na página do ativo.'],
@@ -513,7 +513,7 @@ const GLOS={
  dpa:['DPA (Dividendo por Ação)','Quanto cada ação recebeu de dividendos em 12 meses.','Preço × DY.','Usado no Bazin e no Gordon.'],
  liquidez:['Liquidez diária','Quanto dinheiro é negociado por dia na ação.','Volume financeiro médio diário.','Abaixo de R$ 1 milhão/dia: difícil entrar e sair sem mexer no preço. Para swing, prefira acima de R$ 5 mi.'],
  cap:['Valor de mercado','Quanto a bolsa diz que a empresa inteira vale.','Preço × total de ações.','Define o porte (Large, Mid, Small, Micro).'],
- balanco:['Balanço','Data do último balanço usado nos números.','Do snapshot do Screener (CVM).','Se estiver antigo, os indicadores podem não refletir a situação atual.'],
+ balanco:['Balanço','Data do último balanço usado nos números.','Do snapshot dos Rankings (CVM).','Se estiver antigo, os indicadores podem não refletir a situação atual.'],
  rot:['Rotação setorial','Mostra para onde o dinheiro está indo: quais setores sobem e quais caem.','Retorno de cada setor ponderado pelo valor de mercado das ações, em 1 dia, 7 dias, 1 mês, 6 meses, 12 meses e no ano. Verde = alta, vermelho = queda; cor mais forte = movimento maior.','Setores verdes em vários prazos estão em tendência de alta. Toque num setor para ver só as ações dele no Radar.'],
  op:['Oportunidades claras','Ações que aparecem em mais de um radar ao mesmo tempo.','Estão em Distorções de valuation e também em Reprecificação, PEG ou Small caps ignoradas, sem risco elevado.','Vários sinais juntos reduzem o alarme falso. É a melhor lista para começar a estudar.'],
  rep:['Reprecificação','Empresas com lucro crescendo e preço ainda baixo.','Crescimento do lucro > 10%, ROIC > 10% e P/L < 20.','O mercado pode ainda não ter percebido a melhora: possível alta de preço à frente.'],
@@ -941,7 +941,7 @@ function raiox(r){const pares=st.rows.porSetor[r.setor]||[],M=[['P/L','pl',0,'x'
   '</tbody></table></div></section>':'';
  return qualHtml+consBtcHtml+insHtml+compsHtml+'<div class="ap-2"><section class="ap-card"><h3>Nota Raio-X'+q('eixos')+' <b class="ap-big">'+(r.nota==null?'—':fmt(r.nota,2))+'</b><small>/ 4</small></h3>'+radarSvg(r,pares)+
   ((pares||[]).length>=3?'<p class="ap-mut"><span style="display:inline-block;width:14px;border-top:1.5px dashed #64748B;vertical-align:middle;margin-right:6px"></span>Mediana do setor '+E(setorPT(r.setor))+'</p>':'')+
-  '<p class="ap-mut">Cada eixo = percentil do ativo no mercado (0–4). Cálculo próprio do app com o snapshot do Screener; não é recomendação.</p></section>'+
+  '<p class="ap-mut">Cada eixo = percentil do ativo no mercado (0–4). Cálculo próprio do app com o snapshot dos Rankings; não é recomendação.</p></section>'+
   '<section class="ap-card"><h3>Comparar com pares · '+E(setorPT(r.setor))+' <small>('+pares.length+')</small></h3><div class="ap-scroll"><table class="ap-t"><thead><tr><th>Métrica</th><th>'+r.ticker+'</th><th>Mediana setor</th><th>Posição'+q('pos')+'</th></tr></thead><tbody>'+
   M.map(([t,k,hb,u])=>'<tr><td>'+t+'</td><td class="ap-n">'+(r[k]==null?'—':fmt(r[k],u==='x'?1:1)+u)+'</td><td class="ap-n">'+(()=>{const m=median(pares.map(p=>k==='pl'&&!(p.pl>0)?null:p[k]));return m==null?'—':fmt(m,1)+u})()+'</td><td class="ap-n">'+pos(k,hb===0?true:hb===1?false:null)+'</td></tr>').join('')+
   '</tbody></table></div></section></div>'}
@@ -1775,7 +1775,27 @@ function viewTeses(){
   '<button type="button" class="btn s" data-ap-aladd="1">+ Criar alerta</button></div>'+
   (als.length?'<div style="display:grid;gap:6px;margin-top:10px">'+als.map(a=>{const r=checkAlerta(a);return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;border:1px solid '+(r.hit?'rgba(16,185,129,.55)':'var(--bd)')+';background:'+(r.hit?'rgba(16,185,129,.10)':'var(--bg)')+';font-size:12.5px"><span><b>'+E(a.tk)+'</b> · '+(a.tipo==='pvp'?'P/VP':'Preço')+' '+E(a.op)+' <b>'+fmt(a.alvo,2)+'</b>'+(r.val!=null?' <small class="ap-mut">(atual: '+fmt(r.val,2)+')</small>':'')+(r.hit?' <b class="ap-g">· DISPARADO!</b>':'')+'</span><button type="button" class="btn s" data-ap-aldel="'+E(a.id)+'">✕</button></div>'}).join('')+'</div>':'<p class="ap-mut" style="margin:8px 0 0;font-size:12px">Ex.: HGLG11 · P/VP ≤ 0,88 ou PETR4 · Preço ≤ 36,00. Conferido automaticamente com Profit e Cloudflare.</p>')+
   '</details>';
- const manualHtml='<div class="ap-teses"><header class="ap-bar ap-teses-head"><div><h3>Minhas teses manuais</h3><p class="ap-mut">'+l.length+' tese(s) · salvas neste aparelho (inclua no backup)</p></div>'+(ed?'':'<button type="button" class="ui-cta" data-noclaro data-ap-novatese="">+ Nova tese</button>')+'</header>'+alertasHtml+form+
+ const arqHtml=(()=>{
+  try{
+   const ests=typeof w.DiarioEstrategiasCatalogo?.listar==='function'?w.DiarioEstrategiasCatalogo.listar():[];
+   const hub=typeof w.DiarioRiskHub?.estadoTotal==='function'?w.DiarioRiskHub.estadoTotal():null;
+   const plAurea=typeof w.DiarioAureaPlacar?.resumo==='function'?w.DiarioAureaPlacar.resumo():null;
+   const tAtivas=l.filter(x=>x.status==='ativa').length,tReal=l.filter(x=>x.status==='realizada').length,tInv=l.filter(x=>x.status==='invalidada').length;
+   const oosCount=ests.filter(x=>x.validacaoOOS).length;
+   const porArea=new Map();
+   ests.forEach(x=>porArea.set(x.area,(porArea.get(x.area)||0)+1));
+   const chipsAreas=[...porArea.entries()].map(([a,n])=>'<span class="ap-chip">'+E(a)+': <b>'+n+'</b></span>').join(' ');
+   const riscoTxt=hub?'Status <b>'+E(hub.status.toUpperCase())+'</b> · Limites '+hub.limites.ativo+'% ativo / '+hub.limites.setor+'% setor / '+hub.limites.top3+'% Top 3'+(hub.alertas?.length?' · ⚠ '+E(hub.alertas[0]):''):'Motor central pronto.';
+   const prevTxt=plAurea&&plAurea.total>0?'Placar Áurea: <b>'+plAurea.acertos+'/'+plAurea.total+'</b> acertos ('+fmt(plAurea.taxa,0)+'%) · Teses: '+tAtivas+' ativas, '+tReal+' realizadas, '+tInv+' invalidadas':'Teses documentadas: <b>'+tAtivas+'</b> ativas · <b>'+tReal+'</b> realizadas · <b>'+tInv+'</b> invalidadas (sem previsões avaliadas no Placar Áurea ainda).';
+   return '<details class="ap-card ap-arq-v1521" style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:700;font-size:13.5px">🧭 Arquitetura Unificada · Estratégias ('+ests.length+') · Previsto × Realizado · Risco</summary>'+
+    '<div style="margin-top:10px;display:grid;gap:8px;font-size:12.5px">'+
+    '<div><b>Catálogo unificado:</b> '+ests.length+' estratégias registradas ('+oosCount+' com validação OOS/histórica).<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+chipsAreas+'</div></div>'+
+    '<div><b>Eficácia (Previsto × Realizado):</b> '+prevTxt+'</div>'+
+    '<div><b>Motor Central de Risco:</b> '+riscoTxt+'</div>'+
+    '</div></details>';
+  }catch(_){return ''}
+ })();
+ const manualHtml='<div class="ap-teses"><header class="ap-bar ap-teses-head"><div><h3>Minhas teses manuais</h3><p class="ap-mut">'+l.length+' tese(s) · salvas neste aparelho (inclua no backup)</p></div>'+(ed?'':'<button type="button" class="ui-cta" data-noclaro data-ap-novatese="">+ Nova tese</button>')+'</header>'+arqHtml+alertasHtml+form+
   (l.length?'<div class="ap-tgrid">'+l.sort((a,b)=>(a.status==='ativa'?0:1)-(b.status==='ativa'?0:1)).map(card).join('')+'</div>':ed?'':'<section class="ap-card ap-vazio"><h4>Nenhuma tese documentada</h4><p class="ap-mut">Faça o valuation na página do ativo, registre aqui o preço-alvo e os critérios e acompanhe a evolução.</p></section>')+'</div>';
  const P=pf();
  const etfsLive=ETFS_B3.map(e=>{const c=P[e.tk]||(typeof CQ==='object'&&CQ?.d?.[e.tk])||null;return {...e,px:N(c?.ult??c?.px),d1:N(c?.var??c?.d1)};});
@@ -2403,8 +2423,26 @@ function avaliarAtivo(tk){
     data_competencia_balanco:r.raw?.data_competencia_balanco||r.balanco||null,
     preco_justo:r.justo??r.raw?.preco_justo??null
    };
+   const campCheck=['pl','pvp','roe','roic','dividend_yield','div_liq_ebitda','fcf_yield','preco_justo'];
+   const campOk=campCheck.filter(k=>rawPdf[k]!=null).length;
+   const limEv=[];
+   if(!rawPdf.data_competencia_balanco)limEv.push('Competência do balanço não informada');
+   if(rawPdf.preco_justo==null)limEv.push('Preço justo indisponível para o perfil do ativo');
+   const evidencia=w.DiarioEvidenciaEnvelope?.criar?w.DiarioEvidenciaEnvelope.criar({
+    fonte:r.raw?.fonte_principal||r.raw?.source||'Rankings / CVM',
+    coletadoEm:r.raw?.updated_at||r.updated_at||null,
+    competencia:rawPdf.data_competencia_balanco,
+    camposPresentes:campOk,
+    camposEsperados:campCheck.length,
+    limitacoes:limEv
+   }):null;
+   if(evidencia){
+    rawPdf.evidencia_cobertura=evidencia.coberturaPct;
+    rawPdf.evidencia_confianca=evidencia.confianca;
+    rawPdf.evidencia_limitacoes=evidencia.limitacoes;
+   }
    return {
-    raw:rawPdf,ticker:r.ticker,empresa:r.empresa,setor:r.setor,setorPerfil:prof,reguaDura:rg,preco:r.preco,nota:r.nota,notaSetor:r.notaSetor,margem:mg,dy:r.dy,
+    raw:rawPdf,evidencia,ticker:r.ticker,empresa:r.empresa,setor:r.setor,setorPerfil:prof,reguaDura:rg,preco:r.preco,nota:r.nota,notaSetor:r.notaSetor,margem:mg,dy:r.dy,
     graham:{veredito:gVer,pts:gPts,fatos:gFatos},
     livermore:{veredito:lVer,pts:lPts,fatos:lFatos},
     munger:{veredito:mVer,riscos:riscos.slice(0,4)},
@@ -2442,7 +2480,7 @@ function avaliarTecnico(tk){
  if(t.momentum!=null){lFatos.push('Momentum 12-1 '+sinal(t.momentum,1));lPts+=t.momentum>2?1:t.momentum<-10?-1:0}
  if(t.rsi!=null){lFatos.push('RSI '+fmt(t.rsi,0));lPts+=t.rsi>=45&&t.rsi<=68?1:t.rsi>=72||t.rsi<=30?-1:0}
  return {ticker:k,empresa:'',setor:'',preco:t.preco,moeda:t.moeda,soTecnico:true,
-  graham:{veredito:'Sem dados',pts:null,fatos:['Fora da base de fundamentos do Screener: sem P/L, ROE e margem para comparar']},
+  graham:{veredito:'Sem dados',pts:null,fatos:['Fora da base de fundamentos dos Rankings: sem P/L, ROE e margem para comparar']},
   livermore:{veredito:lPts>=2?'Favorável':lPts<=-1?'Cautela':'Neutro',pts:lPts,fatos:lFatos},munger:{veredito:'Sem dados',riscos:[]}};
 }
 function tickersBase(){return (st.rows?.rows||[]).map(r=>String(r.ticker||'').toUpperCase()).filter(Boolean).sort()}

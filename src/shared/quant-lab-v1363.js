@@ -382,6 +382,15 @@
             <label style="font-size:11.5px;color:#94A3B8">HV20 (%)<input id="ql-hv" type="number" value="28" style="width:100%;margin-top:4px"/></label>
           </div>
           <div id="ql-bs-out" style="padding:12px;border-radius:12px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);font-size:13px">Preço justo: <b>R$ ${bsDef.preco}</b> · Delta <b>${bsDef.delta}</b> · Theta/dia <b>${bsDef.thetaDia}</b> · Vega <b>${bsDef.vega}</b><div style="margin-top:4px;color:#FDE68A">${bsDef.leituraIv}</div></div>`
+        : aba === 'backtest'
+        ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-bottom:10px">
+            <label style="font-size:11.5px;color:#94A3B8">Ativo (B3/EUA)<input id="ql-bt-tk" type="text" value="PETR4" maxlength="10" style="width:100%;margin-top:4px;text-transform:uppercase"/></label>
+            <label style="font-size:11.5px;color:#94A3B8">Estratégia<select id="ql-bt-est" style="width:100%;margin-top:4px"><option value="cruzamento_mm">Cruzamento MM 9×21</option><option value="rsi_reversao">RSI 14 Reversão (Wilder)</option><option value="rompimento_20">Rompimento 20p</option><option value="pullback_mm20">Pullback MM20</option></select></label>
+            <label style="font-size:11.5px;color:#94A3B8">Capital (R$)<input id="ql-bt-cap" type="number" value="20000" style="width:100%;margin-top:4px"/></label>
+            <div style="display:flex;align-items:flex-end"><button type="button" id="ql-bt-run" class="btn" style="width:100%;min-height:36px">Rodar OOS</button></div>
+          </div>
+          <p style="font-size:11.5px;color:#94A3B8;margin:0 0 10px">Execução sem look-ahead (abertura da barra seguinte) · Custo líquido padrão <b>20 bps</b> (emolumentos + slippage + spread) · Validação Out-Of-Sample nos <b>30% finais</b>.</p>
+          <div id="ql-bt-out" style="padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.10);font-size:12.5px;color:#CBD5E1">Digite um ticker e clique em <b>Rodar OOS</b> para testar a estratégia sobre candles reais.</div>`
         : `<p style="font-size:12.5px;color:#94A3B8;margin-bottom:8px">Operações simuladas em execução seca (com emolumentos + slippage):</p>
            ${papers.length ? papers.map((p) => `<div style="display:flex;justify-content:space-between;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);margin-bottom:6px;font-size:12.5px"><span><b>${p.ticker}</b> · ${p.dir.toUpperCase()} · Ent ${p.entrada} / Stop ${p.stop} / Alvo ${p.alvo}</span><span style="color:#FDE68A">${p.status}</span></div>`).join('') : '<p style="color:#94A3B8">Nenhum paper trade salvo ainda.</p>'}`;
 
@@ -391,7 +400,7 @@
           <button type="button" id="ql-x" class="btn s" style="min-height:32px;padding:4px 10px">✕</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">
-          ${[['tearsheet', '📊 QuantStats & Alfa'], ['stress', '💥 Stress Test Carteira'], ['bs', '⚙️ Black-Scholes Opções'], ['paper', '🧪 Paper Trade']].map(([k, l]) => `<button type="button" data-ql-aba="${k}" class="btn s" style="${aba === k ? 'background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.55);color:#FDE68A' : ''}">${l}</button>`).join('')}
+          ${[['tearsheet', '📊 QuantStats & Alfa'], ['backtest', '🔁 Backtest OOS'], ['stress', '💥 Stress Test Carteira'], ['bs', '⚙️ Black-Scholes Opções'], ['paper', '🧪 Paper Trade']].map(([k, l]) => `<button type="button" data-ql-aba="${k}" class="btn s" style="${aba === k ? 'background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.55);color:#FDE68A' : ''}">${l}</button>`).join('')}
         </div>
         ${bodyHtml}
       </div>`;
@@ -410,6 +419,41 @@
         const ab = e.target.closest?.('[data-ql-aba]');
         if (ab) abrirLab(ab.dataset.qlAba);
       });
+      if (aba === 'backtest') {
+        const btnRun = wrap.querySelector('#ql-bt-run');
+        const outEl = wrap.querySelector('#ql-bt-out');
+        if (btnRun && outEl) {
+          btnRun.addEventListener('click', async () => {
+            const tk = String(wrap.querySelector('#ql-bt-tk')?.value || 'PETR4').trim().toUpperCase();
+            const estrategia = wrap.querySelector('#ql-bt-est')?.value || 'cruzamento_mm';
+            const capital = Number(wrap.querySelector('#ql-bt-cap')?.value) || 20000;
+            btnRun.disabled = true; btnRun.textContent = 'Calculando…';
+            outEl.innerHTML = 'Buscando candles reais de <b>' + esc(tk) + '</b>…';
+            try {
+              const url = 'https://diario-trader.lucianosilva43567.workers.dev/v1/candles?ticker=' + encodeURIComponent(tk) + '&range=2y';
+              const resp = await fetch(url);
+              const json = await resp.json();
+              const raw = Array.isArray(json?.candles) ? json.candles : Array.isArray(json) ? json : [];
+              const res = rodarBacktest(raw, { estrategia, capital });
+              if (!res) {
+                outEl.innerHTML = '<span style="color:#F87171">Série insuficiente para rodar o backtest de ' + esc(tk) + ' (mínimo 30 pregões).</span>';
+              } else {
+                const oosCor = res.oos.retornoLiquidoPct >= 0 ? '#34D399' : '#F87171';
+                outEl.innerHTML =
+                  '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-bottom:10px">' +
+                  [['Retorno Líquido', fmtPct(res.retornoLiquidoPct)], ['Acerto Total', fmtPct(res.winRate, false)], ['Max DD', fmtPct(res.maxDdPct)], ['Trades', res.nTrades], ['Custos (' + res.custoTotalBps + ' bps)', fmtBrl(res.totalCustos)], ['Execução', 'Abertura t+1']].map(([k, v]) => '<div style="padding:8px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)"><div style="font-size:10.5px;color:#94A3B8">' + k + '</div><b style="font-size:14px">' + v + '</b></div>').join('') +
+                  '</div>' +
+                  '<div style="padding:10px;border-radius:10px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.35)"><b>Validação Out-Of-Sample (30% finais' + (res.oos.inicio ? ' · desde ' + esc(res.oos.inicio) : '') + '):</b> ' +
+                  '<span style="color:' + oosCor + ';font-weight:700">' + fmtPct(res.oos.retornoLiquidoPct) + '</span> · ' + res.oos.nTrades + ' trade(s) · Acerto <b>' + fmtPct(res.oos.winRate, false) + '</b></div>';
+              }
+            } catch (_) {
+              outEl.innerHTML = '<span style="color:#F87171">Não foi possível carregar candles de ' + esc(tk) + ' agora.</span>';
+            } finally {
+              btnRun.disabled = false; btnRun.textContent = 'Rodar OOS';
+            }
+          });
+        }
+      }
       if (aba === 'bs') {
         const recalc = () => {
           const out = wrap.querySelector('#ql-bs-out');

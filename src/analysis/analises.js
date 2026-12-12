@@ -629,7 +629,7 @@ function stats(m,s){
  return '<section class="scr-highlights">'+cards.map(([label,r,k,note])=>
   '<div class="scr-highlight"><span>'+E(label)+'</span><b>'+(r?E(r.ticker):'Sem dados suficientes')+'</b>'+
   '<small>'+(r?(k==='score'?'Score '+fmt(r.score,1):pct(r[k])):E(note))+'</small></div>').join('')+
- '</section><p class="scr-hint">Destaques apenas da amostra exibida pelo Screener (até 300 ativos); não é ranking de todo o mercado.</p>';
+ '</section><p class="scr-hint">Destaques apenas da amostra exibida pelos Rankings (até 300 ativos); não é ranking de todo o mercado.</p>';
 }
 function chart(m,s){
  const view=w.DiarioScreenersGrafico?.plot(m,s,ownRow);
@@ -1181,7 +1181,7 @@ function bt1518Html(){return '<details class="scr-panel bt1518-box" data-bt1518'
 function bt1518Carrega(){if(BT18.busy||BT18.j!==undefined)return;BT18.busy=true;const pinta=()=>{const el=document.getElementById('bt1518-corpo');el&&(el.innerHTML=bt1518Corpo())};pinta();
  fetch('dados-publicos/backtest-preco-justo.json',{cache:'no-cache',credentials:'omit'}).then(r=>r.status===404?null:r.ok?r.json():Promise.reject(Error('HTTP '+r.status))).then(j=>{BT18.j=j&&j.metodos?j:null}).catch(()=>{BT18.j=null}).finally(()=>{BT18.busy=false;pinta()})}
 document.addEventListener('toggle',ev=>{const d=ev.target;if(!d||!d.matches||!d.matches('[data-bt1518]'))return;BT18.aberto=d.open;d.open&&bt1518Carrega()},true);
-function view(m){const s=init(m);return '<div data-cl-src="scr-'+m+'"><header class="an-header"><div><p class="an-kicker">SCREENING QUANTITATIVO · '+(m==='br'?'B3':'NYSE / NASDAQ')+'</p><h1 id="an-title" class="cl-head">'+(w.DiarioColorLink?.chip('scr-'+m)||'')+'Screener '+(m==='br'?'Brasil':'EUA')+'</h1><p>Universo dinâmico, indicadores com fontes e datas. Não representa recomendação de compra ou venda.</p></div><span class="an-badge">'+(s.data?.total||0)+' no filtro</span></header>'+
+function view(m){const s=init(m);return '<div data-cl-src="scr-'+m+'"><header class="an-header"><div><p class="an-kicker">SCREENING QUANTITATIVO · '+(m==='br'?'B3':'NYSE / NASDAQ')+'</p><h1 id="an-title" class="cl-head">'+(w.DiarioColorLink?.chip('scr-'+m)||'')+'Rankings '+(m==='br'?'Brasil':'EUA')+'</h1><p>Universo dinâmico, indicadores com fontes e datas. Não representa recomendação de compra ou venda.</p></div><span class="an-badge">'+(s.data?.total||0)+' no filtro</span></header>'+
 opts(m,s)+
 '<div class="scr-top"><span role="status">'+(s.loading?'Consultando snapshot compartilhado…':s.error?E(s.error):(s.data?'Snapshot: '+(s.data.last_update?new Date(s.data.last_update).toLocaleString('pt-BR'):'sem atualização'):'Abra para consultar dados'))+'</span><button class="btn s" data-scr-refresh="1" '+(s.loading?'disabled':'')+'>Atualizar</button></div>'+
 (s.data?coverage(m,s)+kpis(m,s)+topTen(m,s)+detail(m,s)+selections(m,s)+stats(m,s)+chart(m,s)+table(m,s)+(m==='br'?bt1518Html():''):'<section class="scr-panel scr-empty">'+(s.loading?'Carregando indicadores…':E(s.error||'Aguardando dados do catálogo.'))+'</section>')+'</div>';
@@ -1425,7 +1425,7 @@ async function load(m,refresh=false){
  if(!refresh&&previous&&Date.now()-previous.time<5*60000){s.data=previous.data;if(isGlobalTopQuery(s))s.topData=rankedSnapshot(previous.data);
   for(const row of s.data.rows||[])if(s.selected.includes(row.ticker))s.selectedRows[row.ticker]=row;
   s.error='';render();return}
- if(!SESS||!cfg()||w.DIARIO_DEMO){s.error='Entre na sua conta para consultar os Screeners.';render();return}
+ if(!SESS||!cfg()||w.DIARIO_DEMO){s.error='Entre na sua conta para consultar os Rankings.';render();return}
  s.loading=true;s.error='';const req=++reqId;render();
  try{
   const snapshot=await getGlobalSnapshot(m,refresh);
@@ -1456,7 +1456,7 @@ async function loadTopGlobal(m,refresh=false){
  finally{if(uid===owner()){stateNow.topBusy=false;render()}}
 }
 /* v866: color linking — screener abre a ficha do ativo vindo de outro painel do mesmo grupo. */
-for(const m of ['br','us'])w.DiarioColorLink?.registrar('scr-'+m,{nome:'Screener '+(m==='br'?'Brasil':'EUA'),aplicar(tk){const s=init(m),ok=[...(s.data?.rows||[]),...(s.topData?.rows||[]),...(s.data?.universe_rows||[])].some(x=>x.ticker===tk);if(!ok)return;s.detailTicker=tk;if(d.querySelector('[data-an-sub].selected')?.dataset.anSub===m)render()}});
+for(const m of ['br','us'])w.DiarioColorLink?.registrar('scr-'+m,{nome:'Rankings '+(m==='br'?'Brasil':'EUA'),aplicar(tk){const s=init(m),ok=[...(s.data?.rows||[]),...(s.topData?.rows||[]),...(s.data?.universe_rows||[])].some(x=>x.ticker===tk);if(!ok)return;s.detailTicker=tk;if(d.querySelector('[data-an-sub].selected')?.dataset.anSub===m)render()}});
 w.DiarioColorLink?.registrar('pesquisa',{nome:'Pesquisa com IA',aplicar(tk){if(busy)return;input='ANALISE '+tk;context()?.set('analises.comando',input);const el=d.getElementById('an-command');if(el&&!el.matches(':focus'))el.value=input}});
 function field(el){const m=d.querySelector('[data-an-sub].selected')?.dataset.anSub;if(m==='br'||m==='us')return [m,init(m)];return [null,null]}
 function changeFilter(m,s,key,value){if(!(key in s))return;s[key]=value;if(key==='yieldAceitavel'||key==='safetyMethod'){s.data=null;const snapshot=snapshotMemory.get(m.toUpperCase())?.data;if(snapshot?.universe_complete){s.data=localScreener(m,s,snapshot);render();return}}s.page=0;s.panX=0;s.panY=0;s.zoom=1;s.focus='';if(key!=='chart'&&key!=='zoom'){s.data=null;clearTimeout(timer);timer=setTimeout(()=>load(m),110)}render()}
@@ -1606,7 +1606,7 @@ async function metricasPublicas(m,tickers){
   'score_quant_us','fundamentals_at','balance_date','source','fonte'];
  const rows=data.universe_rows.filter(x=>wanted.has(String(x.ticker||'').toUpperCase()))
   .slice(0,30).map(x=>Object.fromEntries(keys.filter(k=>x[k]!==undefined).map(k=>[k,x[k]])));
- return {market,reference:data.last_update||null,source:data.source||'Screener público',rows,
+ return {market,reference:data.last_update||null,source:data.source||'Rankings públicos',rows,
   cacheHistorico:!!data._historical_cache,cacheOffline:!!data._offline_cache};
 }
 /* v847: simulador ao vivo (só no aparelho; não salva nada). */

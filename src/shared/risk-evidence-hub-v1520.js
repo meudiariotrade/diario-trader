@@ -50,9 +50,21 @@
     const alertas = [];
     let fatorMao = 1;
 
-    if (orc && typeof orc.fator === 'number') {
-      fatorMao = Math.min(fatorMao, orc.fator);
-      if (orc.motivo && orc.fator < 1) alertas.push(`Orçamento (D/S/M): ${orc.motivo}`);
+    if (orc) {
+      if (typeof orc.fator === 'number') {
+        fatorMao = Math.min(fatorMao, orc.fator);
+        if (orc.motivo && orc.fator < 1) alertas.push(`Orçamento (D/S/M): ${orc.motivo}`);
+      }
+      if (orc.bloqueado) {
+        fatorMao = 0;
+        if (!alertas.some((a) => a.includes('Orçamento'))) alertas.push('Orçamento (D/S/M): limite de perda atingido — novas entradas bloqueadas.');
+      }
+      const camadas = Array.isArray(orc.camadas) ? orc.camadas : [];
+      for (const cam of camadas) {
+        if (cam?.lim > 0 && cam.usoPct >= 80) {
+          alertas.push(`Orçamento ${cam.nome}: ${Math.round(cam.usoPct)}% do limite utilizado.`);
+        }
+      }
     }
     if (Array.isArray(rc?.alertas)) {
       for (const a of rc.alertas) if (a?.texto) alertas.push(`Carteira: ${a.texto}`);

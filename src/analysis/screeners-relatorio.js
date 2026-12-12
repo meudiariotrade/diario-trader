@@ -548,7 +548,7 @@ function individual(L,m,row,st,i,total,opts={}){
  L.y+=6;L.write('ALERTAS / LACUNAS PARA CONFERIR',L.M,L.y,{font:'bold',size:9,color:L.C.red});L.y+=16;
  for(const v of (st.risks.length?st.risks:['Validar preço, demonstrações, riscos e premissas do setor.']).slice(0,3)){L.y=L.wrap('• '+v,L.M,L.y,L.CW,{size:8.3,leading:12,maxLines:2})+4}
  L.y+=10;L.line(L.M,L.y,L.W-L.M,L.y);L.y+=8;
- L.y=L.wrap('FONTES: '+st.sources.join(', ')+'. Competência do balanço: '+date(st.competence)+'. Coleta: '+date(st.fundamentals_at)+'. Técnico: '+date(st.technical_at)+'. Cobertura: '+num(st.coverage,0)+'%.',L.M,L.y,L.CW,{size:7.7,color:L.C.muted,leading:11,maxLines:3});L.footer();
+ const confEv=row.evidencia_confianca||(st.coverage>=75?'alta':st.coverage>=45?'media':'baixa');const avisoEv=(st.coverage<50||confEv==='baixa')?' — Cobertura parcial: leitura nao conclusiva.':'';L.y=L.wrap('FONTES: '+st.sources.join(', ')+'. Competência do balanço: '+date(st.competence)+'. Coleta: '+date(st.fundamentals_at)+'. Técnico: '+date(st.technical_at)+'. Cobertura: '+num(st.coverage,0)+'% (Confiança: '+String(confEv).toUpperCase()+')'+avisoEv,L.M,L.y,L.CW,{size:7.7,color:L.C.muted,leading:11,maxLines:3});L.footer();
 }
 function individualTecnica(L,row){
  const tec=row?.tecnico||row?.livermore;

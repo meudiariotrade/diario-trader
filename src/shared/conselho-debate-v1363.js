@@ -182,7 +182,8 @@
       }
       const hub = w.DiarioRiskHub?.estadoTotal?.();
       if (hub?.limites) {
-        linhasArquitetura.push(`Limites unificados de risco: ativo ≤ ${hub.limites.ativo}% · setor ≤ ${hub.limites.setor}% · top3 ≤ ${hub.limites.top3}%`);
+        linhasArquitetura.push(`Limites unificados de risco: ativo ≤ ${hub.limites.ativo}% · setor ≤ ${hub.limites.setor}% · top3 ≤ ${hub.limites.top3}% · Status Motor de Risco: ${hub.status.toUpperCase()} (fator mão ${hub.fatorMao})`);
+        if (hub.alertas?.length) linhasArquitetura.push(`Alertas Motor Central de Risco (D/S/M + Carteira): ${hub.alertas.join(' | ')}`);
       }
     } catch (_) {}
 

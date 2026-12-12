@@ -36,7 +36,7 @@ function carregarEmSandbox(rel, extraGlobals = {}) {
 
 test('v1520: registro dos 3 motores centrais em index.html, service-worker e release.config.json', () => {
   const cfg = JSON.parse(read('release.config.json'));
-  assert.equal(cfg.version, 1520);
+  assert.ok(cfg.version >= 1521);
   const html = read('src/index.html');
   const sw = read('src/service-worker.js');
   for (const mod of [
@@ -191,4 +191,37 @@ test('v1520: analises-plus separa upside de margemSeguranca e exibe cardConfluen
   assert.match(src, /const margemSeguranca=r\.justo>0&&r\.preco>0\?\(\(r\.justo-r\.preco\)\/r\.justo\)\*100:null/);
   assert.match(src, /function cardConfluenciaMacroV1520\(r\)/);
   assert.match(src, /painelAmplya\(r\)\+cardRankingsAtivoV1519\(r,'br'\)\+cardConfluenciaMacroV1520\(r\)/);
+});
+
+test('v1521: Quant Lab UI possui aba Backtest OOS com abertura t+1 e 20 bps', () => {
+  const src = read('src/shared/quant-lab-v1363.js');
+  assert.match(src, /\['backtest', '🔁 Backtest OOS'\]/);
+  assert.match(src, /Validação Out-Of-Sample \(30% finais/);
+  assert.match(src, /Abertura t\+1/);
+});
+
+test('v1521: DiarioRiskHub integra orçamento diário/semanal/mensal (bloqueio e camadas >= 80%)', () => {
+  const hub = require('../src/shared/risk-evidence-hub-v1520.js');
+  const stBloq = hub.RiskHub.estadoTotal({
+    orcamento: { fator: 0, bloqueado: true, motivo: 'Limite diário atingido', camadas: [{ nome: 'Dia', lim: 500, usoPct: 100 }] },
+  });
+  assert.equal(stBloq.status, 'bloqueado');
+  assert.equal(stBloq.fatorMao, 0);
+  assert.ok(stBloq.alertas.some((a) => a.includes('Orçamento')));
+});
+
+test('v1521: Envelope de Evidências carimbado em avaliarAtivo, PDF e painel Arquitetura Unificada em Teses & Quant', () => {
+  const plus = read('src/analysis/analises-plus.js');
+  assert.match(plus, /DiarioEvidenciaEnvelope\?\.criar/);
+  assert.match(plus, /ap-arq-v1521/);
+  assert.match(plus, /Catálogo unificado:/);
+  assert.match(plus, /Eficácia \(Previsto × Realizado\):/);
+  assert.doesNotMatch(plus, /Snapshot do Screener indisponível/);
+  assert.doesNotMatch(plus, /Vem do cadastro do Screener/);
+
+  const rel = read('src/analysis/screeners-relatorio.js');
+  assert.match(rel, /Cobertura parcial: leitura nao conclusiva/);
+
+  const an = read('src/analysis/analises.js');
+  assert.doesNotMatch(an, /Entre na sua conta para consultar os Screeners/);
 });
