@@ -691,9 +691,12 @@ function buildParts(m){
   '<optgroup label="Radares Quantitativos">'+radarPresets.map(x=>option(x[0],x[1],s.preset)).join('')+'</optgroup></select>';
  const pend=Math.max(0,s.universe.length-s.next);
  const sigMap=dataSinalMap();
- const activeTk=(s.chartTk&&s.rows.some(r=>r.ticker===s.chartTk)?s.chartTk:'')||rowsT[0]?.ticker||s.rows[0]?.ticker||(m==='br'?'IBOV':'BTCUSDT');
+ /* v1502: com o Analista IA aberto, o ativo fica fixo até o usuário escolher outro (a varredura não troca o gráfico). */
+ if(s.aiaFixo&&s.chartTk&&s.chartTk!==s.aiaFixo.ticker)s.aiaFixo=null;
+ const fixo=s.aiaFixo||null;
+ const activeTk=(s.chartTk&&s.rows.some(r=>r.ticker===s.chartTk)?s.chartTk:'')||fixo?.ticker||rowsT[0]?.ticker||s.rows[0]?.ticker||(m==='br'?'IBOV':'BTCUSDT');
  const activeRow=rowsT.find(r=>r.ticker===activeTk)||s.rows.find(r=>r.ticker===activeTk)||null;
- const activeMkt=activeRow?.market||(m==='br'?'BR':(/USDT$/i.test(activeTk)?'CRYPTO':'US'));
+ const activeMkt=activeRow?.market||(fixo&&fixo.ticker===activeTk?fixo.market:'')||(m==='br'?'BR':(/USDT$/i.test(activeTk)?'CRYPTO':'US'));
  const tvSym=tvSymbolFor(activeTk,activeMkt),theme=tvTheme();
  const tvKey=tvSym+'|'+s.tf+'|'+theme+'|'+(s.chartHidden?'0':'1')+(s.aia?'|aia':'');
  const [actKey,actX]=activeRow?side(activeRow,s):['buy',null];
@@ -774,7 +777,7 @@ function leave(){
  w.DiarioFiboVisual?.leave?.();
  try{w.DiarioAnalistaIA?.sair?.()}catch{}
  w.DiarioBinanceAnalises?.stop();
- if(current){const s=states[current];s.token++;s.autoScan=false;s.abort?.abort();s.abort=null;s.workerReject?.(Error('Análise técnica interrompida ao sair da aba'));s.workerReject=null;s.worker?.terminate();s.worker=null;s.backtestReject?.(Error('Aba fechada'));s.backtestWorker?.terminate();s.backtestWorker=null;s.backtestReject=null;s.loading=false;s.busyPDF=false;}
+ if(current){const s=states[current];if(!s.aia)s.aiaFixo=null;s.token++;s.autoScan=false;s.abort?.abort();s.abort=null;s.workerReject?.(Error('Análise técnica interrompida ao sair da aba'));s.workerReject=null;s.worker?.terminate();s.worker=null;s.backtestReject?.(Error('Aba fechada'));s.backtestWorker?.terminate();s.backtestWorker=null;s.backtestReject=null;s.loading=false;s.busyPDF=false;}
  current='';observer?.disconnect();observer=null;
 }
 function watch(){
@@ -1096,7 +1099,7 @@ function ativoAnalista(){
 }
 function analistaModo(on){
  const m=current;if(!m||!states[m])return false;
- const s=states[m];s.aia=!!on;if(on)s.chartHidden=false;render();return true;
+ const s=states[m];s.aia=!!on;if(on){s.chartHidden=false;if(s.aiaAtivo)s.aiaFixo={ticker:s.aiaAtivo.ticker,market:s.aiaAtivo.market}}render();return true;
 }
 w.DiarioTecnico={view,sidebarView,enter,leave,load,getQuote,serie,historicoEstudio,candles:(asset,tf,signal)=>candles(asset,tf,signal),ativoAnalista,analistaModo,analistaAtivo:()=>!!(current&&states[current]?.aia)};
 })(window,document);

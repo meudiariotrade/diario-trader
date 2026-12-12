@@ -166,6 +166,7 @@ test('v1502 tela: o Técnico liga o modo sem mexer no iframe do TradingView fora
   assert.match(src, /const frameHtml=s\.aia\?'<div class="aia-area" data-aia-mount=/);
   assert.match(src, /:s\.chartHidden\?'':'<iframe class="tech-tv-iframe"/, 'fora do modo, o iframe do TradingView continua igual');
   assert.match(src, /ativoAnalista,analistaModo,analistaAtivo/);
+  assert.match(src, /s\.aiaFixo=\{ticker:s\.aiaAtivo\.ticker/, 'com o Analista aberto o ativo fica fixo até o usuário escolher outro');
   assert.match(src, /w\.DiarioAnalistaIA\?\.sair\?\.\(\)/, 'sair do Técnico encerra o gráfico do analista');
   const idx = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
   assert.match(idx, /src\/analysis\/analista-ia-motor-v1502\.js/);
