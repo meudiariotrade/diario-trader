@@ -1101,3 +1101,68 @@ html[data-v427-tema=claro] #ap-root .cxr-in .cxr-tag-debate{color:#92400E;border
 html[data-v427-tema=claro] #ap-root .cxr-in .cxr-g{color:#15803D}
 html[data-v427-tema=claro] #ap-root .cxr-in .cxr-r{color:#B91C1C}
 html[data-v427-tema=claro] #ap-root .cxr-in .cxr-msg{color:#92400E}
+
+/* v1502 — Analista IA (Áurea e Livermore) no gráfico do Técnico */
+#an-root .aia-area{position:absolute;inset:0}
+#an-root .aia-chart{position:absolute;inset:0}
+#an-root .tech-tv-acts .aia-btn.on{border-color:rgba(251,191,36,.55);color:#FBBF24}
+#an-root .aia-menu{display:grid;gap:6px;padding:10px 14px;border-bottom:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));background:var(--lg-l2,rgba(255,255,255,.035))}
+#an-root .aia-menu[hidden]{display:none}
+#an-root .aia-item{display:grid;gap:2px;text-align:left;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.08));background:transparent;color:inherit;font:inherit;cursor:pointer}
+#an-root .aia-item strong{font-size:14px;color:#FFFFFF}
+#an-root .aia-item span{font-size:12px;color:#94A3B8}
+#an-root .aia-item[aria-checked=true]{border-color:rgba(251,191,36,.55)}
+#an-root .aia-item:focus-visible,#an-root .aia-painel .btn:focus-visible,#an-root .aia-painel summary:focus-visible{outline:2px solid #FBBF24;outline-offset:2px}
+#an-root .aia-painel{display:grid;gap:10px;padding:12px 14px 14px;border-top:1px solid var(--lg-stroke-2,rgba(255,255,255,.07));font-size:13px;line-height:1.45;min-width:0}
+#an-root .aia-cab{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px}
+#an-root .aia-cab strong{font-size:15px;color:#FFFFFF}
+#an-root .aia-papel{font-size:12px;color:#94A3B8}
+#an-root .aia-ativo{font-size:12px;color:#E2E8F0;margin-top:2px;font-variant-numeric:tabular-nums}
+#an-root .aia-fresco{color:#94A3B8}
+#an-root .aia-fresco.atrasado{color:#FBBF24}
+#an-root .aia-acoes,#an-root .aia-ctrl,#an-root .aia-tfs{display:flex;flex-wrap:wrap;gap:6px}
+#an-root .aia-ctrl{align-items:center}
+#an-root .aia-tfs{margin-right:6px}
+#an-root .aia-painel .btn[aria-pressed=true]{border-color:rgba(251,191,36,.55);color:#FBBF24}
+#an-root .aia-painel .btn.aia-pri{background:linear-gradient(180deg,#FBBF24,#F59E0B);color:#1B1204;border-color:transparent;font-weight:700}
+#an-root .aia-painel .btn[disabled]{opacity:.55;cursor:wait}
+#an-root .aia-status{margin:0;min-height:18px;color:#E2E8F0}
+#an-root .aia-vazio,#an-root .aia-nota{margin:0;color:#94A3B8;font-size:12.5px}
+#an-root .aia-res{display:grid;gap:8px;min-width:0}
+#an-root .aia-res-cab{font-size:12.5px;color:#E2E8F0;font-variant-numeric:tabular-nums}
+#an-root .aia-st{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;background:var(--lg-l2,rgba(255,255,255,.06));color:#E2E8F0}
+#an-root .aia-st-invalidada{color:#FCA5A5}
+#an-root .aia-st-antiga,#an-root .aia-st-limpa{color:#94A3B8}
+#an-root .aia-ia{display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.07))}
+#an-root .aia-ia p,#an-root .aia-ia ul,#an-root .aia-mudou ul{margin:0}
+#an-root .aia-ia ul,#an-root .aia-mudou ul{padding-left:18px;display:grid;gap:3px}
+#an-root .aia-selo{justify-self:start;display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 7px;border-radius:999px;background:rgba(167,139,250,.16);color:#C4B5FD}
+#an-root .aia-sub{margin:4px 0 0;font-size:12px;font-weight:700;color:#E2E8F0}
+#an-root .aia-cen{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0}
+#an-root .aia-cen dt{color:#94A3B8;font-size:12px}
+#an-root .aia-cen dd{margin:0}
+#an-root .aia-mudou{display:grid;gap:6px}
+#an-root .aia-marcas summary,#an-root .aia-hist summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600}
+#an-root .aia-marcas ul,#an-root .aia-hist ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#an-root .aia-marcas li{display:grid;grid-template-columns:10px 1fr;gap:8px;align-items:start}
+#an-root .aia-marcas li p{margin:2px 0 0;color:#CBD5E1;font-size:12.5px;font-variant-numeric:tabular-nums}
+#an-root .aia-cor{width:10px;height:10px;border-radius:3px;margin-top:4px}
+#an-root .aia-meta{margin-left:6px;color:#94A3B8;font-size:11.5px}
+#an-root .aia-just-ia{color:#E2E8F0}
+#an-root .aia-hist{display:grid;gap:8px}
+#an-root .aia-hist li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px;font-variant-numeric:tabular-nums}
+#an-root .aia-hist-b{display:flex;gap:6px}
+#an-root .aia-rodape{margin:0;font-size:11.5px;color:#94A3B8}
+#an-root .aia-rodape a{color:#E2E8F0}
+@media (max-width:900px){
+ #an-root .aia-painel .btn,#an-root .aia-item{min-height:40px}
+ #an-root .aia-acoes .btn{flex:1 1 calc(50% - 6px)}
+}
+@media (prefers-reduced-motion:reduce){#an-root .aia-painel *{transition:none!important;animation:none!important}}
+html[data-v427-tema=claro] #an-root .aia-item strong,html[data-v427-tema=claro] #an-root .aia-cab strong{color:#0F172A}
+html[data-v427-tema=claro] #an-root .aia-ativo,html[data-v427-tema=claro] #an-root .aia-status,html[data-v427-tema=claro] #an-root .aia-res-cab,html[data-v427-tema=claro] #an-root .aia-sub,html[data-v427-tema=claro] #an-root .aia-just-ia,html[data-v427-tema=claro] #an-root .aia-rodape a,html[data-v427-tema=claro] #an-root .aia-st{color:#0F172A}
+html[data-v427-tema=claro] #an-root .aia-item span,html[data-v427-tema=claro] #an-root .aia-papel,html[data-v427-tema=claro] #an-root .aia-fresco,html[data-v427-tema=claro] #an-root .aia-vazio,html[data-v427-tema=claro] #an-root .aia-nota,html[data-v427-tema=claro] #an-root .aia-cen dt,html[data-v427-tema=claro] #an-root .aia-meta,html[data-v427-tema=claro] #an-root .aia-rodape{color:#475569}
+html[data-v427-tema=claro] #an-root .aia-marcas li p{color:#334155}
+html[data-v427-tema=claro] #an-root .aia-fresco.atrasado{color:#92400E}
+html[data-v427-tema=claro] #an-root .aia-selo{background:#EDE9FE;color:#5B21B6}
+html[data-v427-tema=claro] #an-root .tech-tv-acts .aia-btn.on,html[data-v427-tema=claro] #an-root .aia-painel .btn[aria-pressed=true]{color:#92400E}
