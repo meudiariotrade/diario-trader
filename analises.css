@@ -920,6 +920,21 @@ html body #an-root .tech-table th button.tech1307-ord.on{color:#FBBF24!important
  #an-root .tech1307-ord{min-height:36px!important}
  #an-root .tech1307-modo{margin-left:0}
 }
+/* v1507 — resposta da Áurea dentro da própria aba do Conselho (Mesa, Duelo, Helmer, Dalio e demais). */
+#an-root .an-aurea-aba .an-report p{margin:6px 0;line-height:1.5}
+#an-root .an-aurea-aba .an-report h4{margin:12px 0 4px}
+#an-root .an-aurea-aba .an-report ul{margin:4px 0 8px;padding-left:18px}
+#an-root .an-aurea-aba .an-aurea-res{font-weight:600}
+#an-root .an-aurea-aba .an-aurea-err{color:var(--down,#F87171)}
+#an-root .an-mesa-reuniao{margin:8px 0}
+#an-root .an-aurea-aba,#an-root .an-aurea-aba *{overflow-wrap:break-word;word-break:normal}
+/* v1507 — Cartões | Tabela vale também no PC: no modo Cartões a grade de cartões substitui a tabela. */
+@media(min-width:860px){
+ #an-root .tech1307-cards .tech-cards-mobile{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:stretch}
+ #an-root .tech1307-cards .tech-desk-table{display:none}
+ #an-root .tech1307-cards .tech-mcard{cursor:pointer}
+}
+@media(max-width:859px){#an-root .tech-cards-mobile .tech-mcard:nth-child(n+41){display:none}}
 /* v1314 — carteira de renda fixa montada pelo código (L2 dentro do card) */
 .rtq-rf-cart{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:8px 0}
 @media (min-width:1024px){.rtq-rf-cart{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -1019,6 +1034,13 @@ html[data-v427-tema=claro] #ap-root .ap-subs button:is(.on,.selected,[aria-selec
 #an-root .tech-side-head h2{margin:2px 0 0;font-size:16px;font-weight:800}
 #an-root .tech-side-card .tech-board{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;margin:0!important}
 #an-root .tech-side-card .tech-board button{padding:7px 8px!important;min-height:0!important}
+/* v1507 — o painel de estágios do Scanner Técnico tem a classe tech-opp-board (a regra acima usa o nome antigo):
+   na coluna lateral do PC ele herdava 6 colunas e o texto quebrava letra a letra. Agora as colunas seguem a largura da coluna. */
+@media(min-width:860px){
+ html body #an-root .tech-side-card .tech-opp-board{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))!important;gap:6px!important;margin:0!important}
+ html body #an-root .tech-side-card .tech-opp-board>button.tech-opp-card{padding:8px 10px!important;min-height:0!important}
+ html body #an-root .tech-side-card .tech-opp-board>button.tech-opp-card span{overflow-wrap:normal;word-break:normal;hyphens:none}
+}
 #an-root .tech-side-card .tech-controls-side{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;padding:0 0 10px!important}
 #an-root .tech-side-card .tech-controls-side label:first-child,
 #an-root .tech-side-card .tech-controls-side label:last-child{grid-column:1 / -1}

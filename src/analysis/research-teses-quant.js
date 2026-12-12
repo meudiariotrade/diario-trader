@@ -68,6 +68,11 @@ function foiCriadaForaDoPregao(iso,mkt='BR'){
  if(!Number.isFinite(ts))return false;
  return !janelaExecucaoAberta(m,ts,true);
 }
+/** v1507: sinal e entrada só nascem com o pregão do mercado aberto (B3 ou EUA); cripto roda 24h. */
+function pregaoFechadoParaSinal(mkt,ts=Date.now()){
+ const m=String(mkt||'BR').toUpperCase();
+ return m!=='CRYPTO'&&!janelaExecucaoAberta(m,ts);
+}
 function diasEmAberto(iso){
  const ts=Date.parse(iso||'');
  if(!Number.isFinite(ts))return 0;
@@ -1028,6 +1033,8 @@ function syncFromTechnicalScan(rows,opts={}){
     continue;
    }
 
+   // v1507: fora do pregão daquele mercado não nasce entrada (cripto segue 24h).
+   if(pregaoFechadoParaSinal(mkt))continue;
    // Deduplicação estrita por ativo + estratégia + direção + setup enquanto ativa
    const dedupKey=r.ticker+'|'+strat+'|'+dir+'|'+tf;
    if(tecs.some(t=>t.dedup===dedupKey&&t.status==='ativa'))continue;
@@ -5067,6 +5074,8 @@ function guardarSinaisTecnico(rows,opts={}){
  for(const r of (Array.isArray(rows)?rows:[])){
   const mkt=String(r?.market||opts.market||'BR').toUpperCase();
   if(!r?.ticker)continue;
+  // v1507: com o pregão fechado (sábado, domingo, noite) a varredura não gera sinal novo de B3 nem de EUA.
+  if(pregaoFechadoParaSinal(mkt))continue;
   for(const [dir,x] of [['buy',r.buy],['sell',r.sell]]){
    if(!x?.valid||!x.plan)continue;
    const st=String(x.stage||'');
@@ -5093,7 +5102,8 @@ function guardarSinaisTecnico(rows,opts={}){
  const mercados=new Set(novos.map(x=>x.market).concat(opts.market?[String(opts.market).toUpperCase()]:[]));
  const mapa=new Map(antArr.filter(x=>x&&x.ticker&&!(mercados.has(x.market)&&Date.now()-Date.parse(x.em||0)>3*86400e3)).map(x=>[chave(x),x]));
  // Ativo reanalisado sem sinal válido sai da lista (o estágio mudou ou o plano foi invalidado).
- for(const r of (Array.isArray(rows)?rows:[]))for(const d of ['buy','sell'])mapa.delete(String(r?.ticker||'').toUpperCase()+'|'+d);
+ // v1507: fora do pregão a lista daquele mercado fica como estava (a varredura do fim de semana não apaga nem cria).
+ for(const r of (Array.isArray(rows)?rows:[])){if(pregaoFechadoParaSinal(String(r?.market||opts.market||'BR').toUpperCase()))continue;for(const d of ['buy','sell'])mapa.delete(String(r?.ticker||'').toUpperCase()+'|'+d);}
  for(const x of novos)mapa.set(chave(x),x);
  const lista=[...mapa.values()].sort((a,b)=>(b.confirmado-a.confirmado)||(b.nota-a.nota)).slice(0,60);
  lsSet(K.SINAIS_TEC,lista);
@@ -5101,7 +5111,9 @@ function guardarSinaisTecnico(rows,opts={}){
 }
 function sinaisTecnico(filtro={}){
  const l=lsGet(K.SINAIS_TEC,[]);
- return (Array.isArray(l)?l:[]).filter(x=>x&&x.ticker&&(!filtro.market||x.market===filtro.market)&&(!filtro.dir||x.dir===filtro.dir));
+ const teste=tgEhTeste();
+ // v1507: sinais de B3/EUA gerados com o pregão fechado (os de sábado das versões antigas) não aparecem.
+ return (Array.isArray(l)?l:[]).filter(x=>x&&x.ticker&&(teste||!foiCriadaForaDoPregao(x.geradoEm||x.em,x.market||'BR'))&&(!filtro.market||x.market===filtro.market)&&(!filtro.dir||x.dir===filtro.dir));
 }
 /** Situação do sinal no Swing: já em operação, armado (setup aguardando gatilho) ou livre. */
 function situacaoSinalSwing(x,tecs=lsGet(K.TEC,[]),manuais=setupsManuais()){
