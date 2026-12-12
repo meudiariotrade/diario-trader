@@ -50,14 +50,14 @@ const cartao = (tk) => '<article class="tech-mcard" data-tk="' + tk + '"><div cl
   + '<div class="tech-mcard-grid"><div><span>Nota</span><b>6,8/10</b></div><div><span>RS</span><b>72</b></div><div><span>Retorno/risco</span><b>1,8x</b></div>'
   + '<div><span>Gatilho</span><b>R$ 10,20</b></div><div><span>Stop</span><b>R$ 9,40</b></div><div><span>Alvo 1</span><b>R$ 11,60</b></div></div></article>';
 const ESTAGIOS = [['Compras confirmadas', 'up'], ['Vendas confirmadas', 'dn'], ['Pré-rompimentos', 'gold'], ['Pullbacks', 'gold'], ['Em formação', 'mut'], ['Exaustão / Inv.', 'dn']];
-const TECNICO = (modo) => '<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/analises.css">'
-  + '<style>body{margin:0;background:#0B1120;color:#E2E8F0;font-family:system-ui}</style></head><body><main id="an-root" class="an830-tech-ws" data-tech-root="1" style="padding:8px">'
-  + '<div class="an830-split" style="display:flex;flex-wrap:wrap;gap:12px"><div class="ui-main">'
+const TECNICO = (modo) => '<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/estilo-v560.css"><link rel="stylesheet" href="/mercado.css"><link rel="stylesheet" href="/analises.css">'
+  + '<style>body{margin:0;background:#0B1120;color:#E2E8F0;font-family:system-ui}</style></head><body><main id="an-root" class="an-page an830 an830-tech-ws" data-tech-root="1" style="padding:8px">'
+  + '<div class="ui-split an830-split"><div class="ui-main">'
   + '<section class="scr-panel tech-panel tech1307-' + modo + '"><div class="scr-head"><h3>Oportunidades · 6 no filtro</h3></div>'
   + '<div class="scr-table-wrap tech-desk-table"><table class="tech-table"><thead><tr><th>Ativo</th><th>Nota</th></tr></thead><tbody>'
   + ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'BBAS3', 'ABEV3'].map((t) => '<tr data-tk="' + t + '"><th>' + t + '</th><td>6,8</td></tr>').join('') + '</tbody></table></div>'
   + '<div class="tech-cards-mobile">' + ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'BBAS3', 'ABEV3'].map(cartao).join('') + '</div></section></div>'
-  + '<aside class="an830-aside-tech"><section class="ui-card tech-side-card"><header class="tech-side-head"><div><p class="an-kicker">SCANNER TÉCNICO</p><h2>Técnico EUA &amp; Cripto</h2></div><span class="an-badge">380</span></header>'
+  + '<aside class="ui-aside an830-aside an830-aside-tech"><section class="ui-card tech-side-card"><header class="tech-side-head"><div><p class="an-kicker">SCANNER TÉCNICO</p><h2>Técnico EUA &amp; Cripto</h2></div><span class="an-badge">380</span></header>'
   + '<div class="tech-opp-board" role="group" aria-label="Painel geral de oportunidades">' + ESTAGIOS.map(([l, t]) => '<button type="button" class="tech-opp-card ' + t + '"><span>' + l + '</span><b>0</b></button>').join('') + '</div>'
   + '</section></aside></div></main></body></html>';
 
