@@ -9,6 +9,7 @@ const { webkit, devices } = require('playwright');
 const { withApp } = require('./helpers/app.cjs');
 
 /* Mesmo servidor do helpers/app.cjs, abrindo o WebKit (motor do Safari no iPhone). */
+function webkitInstalado() { try { return fs.existsSync(webkit.executablePath()); } catch { return false; } }
 async function withAppWebkit(run) {
   const root = path.resolve(__dirname, '..');
   const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
@@ -54,7 +55,10 @@ async function abrirConselho(p, base) {
 }
 
 for (const [nome, opcoes, abrir] of [['pc', { viewport: { width: 1440, height: 1000 } }, withApp], ['celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, withApp], ['iphone-webkit', { ...devices['iPhone 13'] }, withAppWebkit]]) {
-  test('v1507 Conselho no ' + nome + ': Mesa Redonda e Helmer respondem na própria aba', { timeout: 150000 }, () => abrir(async (browser, base) => {
+  test('v1507 Conselho no ' + nome + ': Mesa Redonda e Helmer respondem na própria aba', { timeout: 150000 }, (t) => {
+    /* A suíte completa (npm test) não instala o WebKit; o passo próprio da v1507 instala e roda este cenário. */
+    if (abrir === withAppWebkit && !webkitInstalado()) { t.skip('WebKit não instalado neste passo'); return; }
+    return abrir(async (browser, base) => {
     const p = await (await browser.newContext({ ...opcoes, serviceWorkers: 'block' })).newPage();
     const erros = [];
     p.on('pageerror', e => erros.push(e.message));
@@ -103,5 +107,6 @@ for (const [nome, opcoes, abrir] of [['pc', { viewport: { width: 1440, height: 1
     await p.screenshot({ path: 'test-results/v1507-helmer-' + nome + '.png', fullPage: true });
     /* O teste corta a internet; o WebKit registra cada pedido cortado como erro da página. Esses não contam. */
     assert.deepEqual(erros.filter((m) => !/access control checks|Load failed|Failed to fetch|NetworkError/i.test(m)), []);
-  }));
+  });
+  });
 }
