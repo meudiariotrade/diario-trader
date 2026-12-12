@@ -175,6 +175,19 @@ async function confluenciaDe(tk,sig){
 function futDe(tk){const t=String(tk||'').toUpperCase();
  if(/^WIN/.test(t))return 'WIN';if(/^IND[A-Z]?\d|^INDFUT/.test(t))return 'IND';if(/^WDO/.test(t))return 'WDO';if(/^DOL[A-Z]?\d|^DOLFUT/.test(t))return 'DOL';
  if(/^(USTEC|NAS100|US100|NQ[A-Z]?\d*$)/.test(t))return 'USTEC';if(/^(XAU|GOLD$|OURO$)/.test(t))return 'XAUUSD';return null}
+/* v1501: o que não é ação nem FII (futuros e CFDs, índices, moedas, cripto). A ficha única usa isto para escolher as
+ * sub-abas certas no detalhe do Rankings (sem fundamentos, dividendos nem Caixa real). null = ação/FII/ETF/BDR. */
+const FUT_B3=/^(WIN|IND|WDO|DOL|WSP|ISP|BGI|CCM|ICF|SJC|SFI|ETN|BIT|WBT|ETR|DI1|DAP|DDI|FRC)([FGHJKMNQUVXZ]\d{2}|FUT|\d)$/;
+const FUT_CME=/^(ES|NQ|YM|RTY|CL|GC|SI|HG|NG|ZB|ZN|ZC|ZS|ZW|6E|6J|6B|BTC|ETH|MES|MNQ|MYM|MGC)\d$/;
+const CFD=/^(US500|US30|US100|NAS100|SPX500|USTEC|GER40|DE40|UK100|FRA40|EU50|JP225|HK50|AUS200|XAUUSD|XAGUSD|USOIL|UKOIL|BRENT|WTI|NGAS)$/;
+const INDICE=/^(IBOV|BVSP|IBXX|IBXL|IBRA|IFIX|IFIL|SMLL|IDIV|IMOB|ICON|IFNC|IEEX|INDX|UTIL|IMAT|BDRX|IVBX|ISEE|MLCX|IGCX|ITAG|IGNM|SPX|GSPC|NDX|IXIC|DJI|RUT|VIX|DAX|GDAXI|FTSE|UKX|N225|NI225|HSI|SX5E|CAC40)$/;
+const MOEDA_C='USD|EUR|BRL|GBP|JPY|CHF|CAD|AUD|NZD|CNY|CNH|MXN|ARS|CLP|COP|ZAR|TRY';
+const MOEDA=new RegExp('^(DXY|(?:'+MOEDA_C+')[-.]?(?:'+MOEDA_C+'))$');
+/* Só o código puro das maiores (as mesmas que o Rankings já tratava como não ação); as outras com o par (SOLUSDT, LINK-USD). */
+const CRIPTO=/^((BTC|ETH|SOL|XRP|BNB|ADA|DOGE)|(BTC|ETH|SOL|XRP|BNB|ADA|DOGE|LTC|AVAX|DOT|LINK|MATIC|POL|TRX|SHIB|TON|BCH|XLM|ATOM|UNI|USDT|USDC)[-.]?(USD|USDT|USDC|BRL|EUR))$/;
+function classe(tk){const t=norm(tk);if(!t)return null;
+ if(futDe(t)||/^(IND|DOL)$/.test(t)||FUT_B3.test(t)||FUT_CME.test(t)||CFD.test(t))return 'futuro';
+ if(INDICE.test(t))return 'indice';if(MOEDA.test(t))return 'moeda';if(CRIPTO.test(t))return 'cripto';return null}
 const CFG='dt-ficha-posicao-v1267';
 const cfgLer=()=>{try{return JSON.parse(localStorage.getItem(CFG)||'{}')||{}}catch{return {}}};
 const cfgSalvar=v=>{try{localStorage.setItem(CFG,JSON.stringify(v))}catch{}};
@@ -471,13 +484,15 @@ async function montar(tk){
  proventos(tk,sig).then(pv=>{if(!sig.aborted&&aberto===tk)body.querySelector('[data-fa-sec="agenda"] .fa-in').innerHTML=agendaHtml(f,pv)}).catch(()=>{});
 }
 function montarFut(tk,key,el,sig){
- const F=FUT[key],q=precoFut(tk,key),body=el.querySelector('.fa-body');
+ const F=FUT[key],q=precoFut(tk,key),body=el.querySelector('.fa-body'),emb=el.id!=='fa-sheet';
  const ops=operacoesFut(key),nt=noticias(tk).concat(tk!==key?noticias(key):[]).slice(0,6);
  fx={tk,key,tf:F.profit?'15m':'60m',niveis:null,src:null,base:null};
- const sec=(id,t,h)=>'<section class="fa-sec" data-fa-sec="'+id+'"><h3>'+t+'</h3><div class="fa-in">'+h+'</div></section>';
+ /* v1501: no detalhe do Rankings cada seção diz a sub-aba dela (pos aqui é "Posição pelo risco", vai para Técnico e risco). */
+ const sec=(id,t,h)=>'<section class="fa-sec'+(emb?' ap-card':'')+'" data-fa-sec="'+id+'" data-fa-aba="'+(id==='pos'?'tec':ABA[id]||'')+'"><h3>'+t+'</h3><div class="fa-in">'+h+'</div></section>';
  body.innerHTML=
   '<header class="fa-head"><div class="fa-tit"><div><b>'+E(tk)+'</b><small>'+E(F.nome)+'</small></div></div><div class="fa-px" data-fa-px>'+(q?'<b>'+N(q.px,q.px>=1000?0:2)+'</b><small class="'+((q.d1||0)>=0?'fa-pos':'fa-neg')+'">'+(q.d1!=null?P(q.d1,2):'')+'</small>'+(w.DiarioSelo?.html?.(q,{ativo:tk})||'<small>'+E(q.fonte||'')+'</small>'):'<small>Buscando último preço…</small>')+'</div></header>'+
   '<div class="fa-acts"><button type="button" data-fa-ir="term">Gráfico no Terminal</button><button type="button" data-fa-ir="estudos">Meus estudos</button></div>'+
+  (emb?sec('info','Contrato',infoFut(key)):'')+
   sec('ev','Próximos eventos',eventosHtml(key))+
   (key==='WIN'||key==='IND'?sec('justo','Preço justo (cash and carry)','<div data-fa-justoin><p class="fa-mut">Calculando o Ibovespa à vista e o DI até o vencimento…</p></div>'):'')+
   sec('tec','Técnico','<div class="fa-seg" role="tablist" aria-label="Tempo gráfico">'+TFS.map(([k,l])=>'<button type="button" role="tab" data-fa-tf="'+k+'" aria-selected="'+(k===fx.tf)+'">'+l+'</button>').join('')+'</div><div data-fa-tecin></div>')+
@@ -487,6 +502,12 @@ function montarFut(tk,key,el,sig){
   sec('news','Notícias ligadas',nt.length?'<ul class="fa-news">'+nt.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'<p class="fa-mut">Nenhuma notícia recente ligada a este ativo.</p>')+
   sec('vig','Vigia de preço',vigHtml(tk));
  tecFut(sig);confFut(sig);if(key==='WIN'||key==='IND')justoFut(sig);pintaReacoes(key,body,sig).catch(()=>{});
+}
+/* v1501: resumo do contrato na Visão geral do detalhe (dados da tabela FUT e da sua configuração; nada calculado de novo). */
+function infoFut(key){
+ const F=FUT[key],cc=contratoCfg(key),kv=(k,v)=>'<div class="fa-kv"><span>'+E(k)+'</span><b>'+v+'</b></div>';
+ return '<div class="fa-grid">'+kv('Contrato',E(F.nome))+kv('Código de referência',E(F.ativo))+kv('Valor do ponto por '+(cc.lote<1?'lote':'contrato'),E(F.moeda)+' '+N(cc.ponto))+kv('Lote mínimo',N(cc.lote,cc.lote<1?2:0))+'</div>'+
+  '<p class="fa-mut">'+(F.profit?'Preço do contrato pela ponte do Profit; sem ela, a referência pública ('+E(F.ref)+') aparece marcada como REFERÊNCIA.':'Preço do CFD pela fonte de cotação do app; histórico pelo '+E(F.ref)+'.')+' Valor do ponto e lote vêm da sua configuração em Técnico e risco › Posição pelo risco.</p>';
 }
 function operacoesFut(key){
  let L=[];try{L=(typeof S!=='undefined'&&Array.isArray(S.trades)?S.trades:[]).filter(t=>futDe(norm(t.ativo))===key)}catch{}
@@ -499,12 +520,13 @@ async function pintaComp(tk,f){
  if(aberto!==tk)return;box.innerHTML=compHtml({tk,q:preco(tk),f},lista);
 }
 /* Seção da ficha → sub-aba do detalhe do Rankings. */
-const ABA={central:'visao',memhist:'ev',pos:'ops',ops:'ops',ev:'ev',tec:'tec',fund:'fund',agenda:'div',news:'ev',vig:'tec',comp:'raiox',caixareal:'caixa'};
+const ABA={central:'visao',memhist:'ev',pos:'ops',ops:'ops',ev:'ev',tec:'tec',fund:'fund',agenda:'div',news:'ev',vig:'tec',comp:'raiox',caixareal:'caixa',info:'visao',justo:'visao',conf:'tec'};
 /* v1500: ficha única. Ações, FIIs e ações dos EUA abrem em Research › Rankings › ativo, com cada área numa sub-aba.
- * Futuros (WIN, WDO, USTEC, ouro…) e o que não é ação seguem na folha. o.folha força a folha. */
+ * v1501: futuros (WIN, WDO, USTEC, ouro…), índices, moedas e cripto também (sub-abas sem fundamentos).
+ * A folha (#fa-sheet) fica só de reserva: sem o Rankings carregado, ou com o.folha. */
 function abrir(tk,o){
  const t=norm(tk);if(!t)return;
- if(!(o&&o.folha)&&!futDe(t)&&w.DiarioAnalisesPlus?.abrirFicha){
+ if(!(o&&o.folha)&&w.DiarioAnalisesPlus?.abrirFicha){
   let r=false;try{r=w.DiarioAnalisesPlus.abrirFicha(t)}catch{r=false}
   if(r===true)return;
   if(r&&typeof r.then==='function'){r.then(ok=>{if(!ok)abrirFolha(t)},()=>abrirFolha(t));return}
@@ -583,6 +605,7 @@ d.addEventListener('change',e=>{
  if(k==='risco'){c[ctx.moeda==='US$'?'riscoUsd':'riscoBrl']=v>0?v:0}
  else if(ctx.key){c[ctx.key]={...(c[ctx.key]||{}),[k]:v>0?v:0}}
  cfgSalvar(c);posRender();
+ if(ctx.key){const info=$h('[data-fa-sec="info"] .fa-in');if(info)info.innerHTML=infoFut(ctx.key)}
 });
 d.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.getElementById('fa-sheet'))fechar();if(e.key==='Enter'&&e.target.matches?.('[data-fa-comp-in]')){e.preventDefault();$h('[data-fa-comp-add]')?.click()}});
 
@@ -639,5 +662,5 @@ const css=d.createElement('style');css.textContent=`
 body.fa-on{overflow:hidden}
 html.tema-claro #fa-sheet .fa-painel,body.light #fa-sheet .fa-painel{background:#fff;color:#0F172A}`;
 d.head.appendChild(css);
-w.DiarioFicha=Object.freeze({abrir,fechar,montarEm,soltar,hostAtual:()=>host,abrirFolha:tk=>{const t=norm(tk);if(t)abrirFolha(t)},vigia:vig,conferir,fundamentosLocais:tk=>fund(norm(tk)),futuro:futDe,FUTUROS:FUT,confluenciaDe,sinalDe,ctxRecente,temPar:tk=>{const t=norm(tk);return !!futDe(t)||(!ehBR(t)&&/^[A-Z]{1,5}$/.test(t))||!!w.DiarioEvidenciasEngine?.PARES_ADR?.[t]}});
+w.DiarioFicha=Object.freeze({abrir,fechar,montarEm,soltar,hostAtual:()=>host,abrirFolha:tk=>{const t=norm(tk);if(t)abrirFolha(t)},vigia:vig,conferir,fundamentosLocais:tk=>fund(norm(tk)),futuro:futDe,classe,FUTUROS:FUT,confluenciaDe,sinalDe,ctxRecente,temPar:tk=>{const t=norm(tk);return !!futDe(t)||(!ehBR(t)&&/^[A-Z]{1,5}$/.test(t))||!!w.DiarioEvidenciasEngine?.PARES_ADR?.[t]}});
 })(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);

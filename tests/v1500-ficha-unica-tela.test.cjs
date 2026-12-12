@@ -90,12 +90,13 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     assert.ok(antes);
     await page.locator('#ap-root [data-ap-sub="tec"]').first().click();
     assert.equal(await page.evaluate(() => document.querySelector('#ap-root [data-fa-host]')?.__marca), 1, 'a ficha foi montada de novo ao trocar de sub-aba');
-    /* Índice continua na folha. */
+    /* v1501: índice também abre no detalhe do Rankings (sem folha), com as sub-abas sem fundamentos. */
     await page.evaluate(() => DiarioFicha.abrir('IBOV'));
-    await expect(page.locator('#fa-sheet')).toHaveCount(1, { timeout: 15000 });
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#fa-sheet')).toHaveCount(0);
-    await expect(page.locator('#ap-root [data-fa-host]')).toHaveCount(1);
+    await expect(page.locator('.ap-hero h2')).toContainText('IBOV', { timeout: 15000 });
+    assert.equal(await page.locator('#fa-sheet').count(), 0, 'a folha antiga não deve abrir para IBOV');
+    await expect(page.locator('#ap-root [data-fa-host]')).toHaveCount(1, { timeout: 15000 });
+    const abasIbov = await page.locator('#ap-root [role="tablist"] [role="tab"]').evaluateAll(xs => xs.map(x => x.getAttribute('data-ap-sub')));
+    assert.deepEqual(abasIbov, ['visao', 'tec', 'ev', 'ops']);
     await page.close();
   }));
 }
