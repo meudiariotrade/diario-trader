@@ -267,12 +267,13 @@ export function b3AnoParaMensal(json, ano) {
 /* ---------- coleta ---------- */
 async function pegar(url, tipo = 'json', ms = 30000) {
   let ult;
-  for (let t = 0; t < 2; t++) {
+  /* O Banco Central responde 503 quando recebe pedidos seguidos: tenta 4 vezes, esperando cada vez mais. */
+  for (let t = 0; t < 4; t++) {
     try {
       const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(ms) });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return tipo === 'json' ? await r.json() : await r.text();
-    } catch (e) { ult = e; await new Promise((res) => setTimeout(res, 1500)); }
+    } catch (e) { ult = e; await new Promise((res) => setTimeout(res, 2000 * 2 ** t)); }
   }
   throw ult;
 }
@@ -298,6 +299,7 @@ async function sgs(serie) {
     try {
       const arr = await pegar(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie}/dados?formato=json&dataInicial=01/01/${a}&dataFinal=31/12/${fim}`);
       if (Array.isArray(arr)) out.push(...arr);
+      await new Promise((res) => setTimeout(res, 800));
     } catch (e) { if (a + 10 > hoje && !out.length) throw e; }
   }
   if (!out.length) throw new Error('SGS sem dados');
