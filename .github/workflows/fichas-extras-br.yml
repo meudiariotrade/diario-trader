@@ -26,6 +26,8 @@ jobs:
           node-version: '24'
       - name: Coletar dados públicos da CVM e do Bacen, sem Supabase
         run: node scripts/fichas-extras-br.cjs
+        env:
+          FICHAS_AMOSTRA: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
       - name: Amostra para conferência (fora da main)
         if: github.ref != 'refs/heads/main'
         run: |

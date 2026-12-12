@@ -37,7 +37,8 @@ const raizTk = (t) => String(t).replace(/\d+$/, '');
 const classeTk = (t) => (String(t).match(/\d+$/) || [''])[0];
 function preferencia(alvo, cands) {
   const cl = classeTk(alvo);
-  const ordem = [cl, '11', '3', '4', '5', '6'];
+  const pref = /^[4-8]$/.test(cl);
+  const ordem = pref ? [cl, '4', '5', '6', '7', '8', '11', '3'] : [cl, '11', '3', '4', '5', '6'];
   return cands.slice().sort((a, b) => {
     const ia = ordem.indexOf(classeTk(a)), ib = ordem.indexOf(classeTk(b));
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
@@ -147,6 +148,7 @@ function caixaBalanco(texto, docs, saida) {
   }
 }
 function acoesItr(texto, docs, saida) {
+  if (process.env.FICHAS_AMOSTRA) console.log('ITR composicao_capital colunas:', cabecalho(texto).join(';'));
   for (const r of linhas(texto)) {
     if (!docOk(r, docs)) continue;
     const tot = numero(r.QT_ACAO_TOTAL_CAP_INTEGR), tes = numero(r.QT_ACAO_TOTAL_TESOURO) || 0;
@@ -179,7 +181,7 @@ function freeFloat(texto, v, saida) {
     saida.set(cnpj(r.CNPJ_Companhia), limpa({ pct: pct > 0 && pct <= 100 ? r2(pct) : undefined, acoes: qt > 0 ? r0(qt) : undefined, data: String(r.Data_Referencia || '').slice(0, 10) }));
   }
 }
-const NAO_ACIONISTA = /^(outros|acoes em tesouraria|tesouraria|total)\b/;
+const NAO_ACIONISTA = /tesouraria|^outros\b|^total\b/;
 function acionistas(texto, v, saida) {
   const h = cabecalho(texto);
   const cNome = col(h, /^acionista$/) || col(h, /^nome_acionista$/);
@@ -275,7 +277,7 @@ function indicadoresBanco(capital, dre, resumo) {
   const efic = custos > 0 && receitas > 0 && Number.isFinite(pes) && Number.isFinite(adm) && Number.isFinite(inter) ? (custos / receitas) * 100 : undefined;
   const cred = achar(resumo, /^carteira de credito classificada/) ?? achar(resumo, /carteira de credito/);
   const pct = (x) => (Number.isFinite(x) ? r2(Math.abs(x) <= 1.5 ? x * 100 : x) : undefined);
-  return limpa({ basileia: pct(bas), capital_principal: pct(cp), eficiencia: efic != null && efic < 300 ? r2(efic) : undefined, carteira: r0(Number.isFinite(cred) ? cred * 1000 : undefined) });
+  return limpa({ basileia: pct(bas), capital_principal: pct(cp), eficiencia: efic != null && efic < 300 ? r2(efic) : undefined, carteira: r0(cred) });
 }
 async function bancos(listados, hoje, advert) {
   // listados: Map CNPJ → nome (bancos da base CVM). Devolve Map CNPJ → indicadores.
@@ -297,6 +299,10 @@ async function bancos(listados, hoje, advert) {
       if (raiz && cod && (C.has(cod) || R.has(cod))) raizParaCod.set(raiz, cod);
       const raizInst = cnpj(c.Cnpj || '').slice(0, 8), codInst = String(c.CodInst || '');
       if (raizInst && codInst && (C.has(codInst) || R.has(codInst)) && !raizParaCod.has(raizInst)) raizParaCod.set(raizInst, codInst);
+    }
+    if (process.env.FICHAS_AMOSTRA) {
+      const cod = raizParaCod.get('60872504');
+      for (const [nm, M] of [['resumo', R], ['capital', C], ['dre', D]]) console.log('IF.data colunas', nm, JSON.stringify(M.get(cod) || null));
     }
     for (const [cn] of listados) {
       const cod = raizParaCod.get(cn.slice(0, 8)); if (!cod) continue;
@@ -325,6 +331,16 @@ async function main() {
   for (const tk of Object.keys(tickers)) if (!(comp.nao_encontrados || []).includes(tk) && (comp.rows || []).some((r) => r.ticker === tk)) ativos.add(tk);
   const codigos = mapearCodigos(comp.nao_encontrados || [], ativos, tickers);
 
+  // O formulário de capital do ITR vem em unidades ou em milhares, conforme a companhia: confere com o FRE e a DFP.
+  const refAcoes = (c) => {
+    const ff = null; const a = empresas[c]?.a || {}; const anos = Object.keys(a).sort();
+    for (let i = anos.length - 1; i >= 0; i--) if (a[anos[i]]?.acoes > 0) return a[anos[i]].acoes;
+    return ff;
+  };
+  const escalaAcoes = (n, c) => {
+    const ref = refAcoes(c); if (!(ref > 0)) return n;
+    return Math.abs(Math.log10((n * 1000) / ref)) < Math.abs(Math.log10(n / ref)) ? n * 1000 : n;
+  };
   const extras = {};
   const em = (c) => (extras[c] = extras[c] || {});
 
@@ -349,7 +365,7 @@ async function main() {
       const ltm = e ? dozeMeses(e, dfp) : {};
       const reg = em(c);
       if (Object.keys(ltm).length) reg.ltm = limpa({ ate: d.ref, form: 'ITR', rec: r0(ltm.rec), luc: r0(ltm.luc), ebit: r0(ltm.ebit) });
-      if (acoes.get(c) > 0) reg.acoes = { n: r0(acoes.get(c)), data: d.ref };
+      if (acoes.get(c) > 0) reg.acoes = { n: r0(escalaAcoes(acoes.get(c), c)), data: d.ref };
       const dv = div.get(c);
       if (dv && (dv.curto != null || dv.longo != null)) reg.divida = limpa({ data: d.ref, curto: r0(dv.curto), longo: r0(dv.longo), deb: r0(dv.deb), cx: r0(dv.cx) });
       if (/^https:\/\/www\.rad\.cvm\.gov\.br\//.test(d.link)) reg.doc = { form: 'ITR', ref: d.ref, em: d.receb, link: d.link };
