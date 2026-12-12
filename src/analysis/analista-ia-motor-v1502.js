@@ -474,7 +474,10 @@
    rotulo:'Região de interesse',confianca:0.6,justificativa:'O suporte estratégico de '+br(interesse.lo)+' a '+br(interesse.hi)+' coincide com '+[interesse.mm?'a média de 200 ('+br(m200)+')':'',interesse.fib?interesse.fib.rotulo+' da perna maior ('+br(interesse.fib.preco)+')':''].filter(Boolean).join(' e ')+': região de interesse de médio prazo, não um gatilho.',evidencia:{}});
   /* teses: condições que mudam o cenário */
   const r1=res[0],r2=res[1],s1=sup[0],s2=sup[1];
-  const alvoOt=r2?r2.lo:(hiH>(r1?.hi||px)?r(hiH):null),alvoPe=s2?s2.hi:(loH<(s1?.lo||px)?r(loH):null);
+  let alvoOt=r2?r2.lo:(hiH>(r1?.hi||px)?r(hiH):null),alvoPe=s2?s2.hi:(loH<(s1?.lo||px)?r(loH):null);
+  /* O alvo de cada tese tem de ficar além do próprio gatilho; se não ficar, a tese não promete espaço. */
+  if(r1&&fin(alvoOt)&&alvoOt<=r1.hi*1.002)alvoOt=hiH>r1.hi*1.002?r(hiH):null;
+  if(s1&&fin(alvoPe)&&alvoPe>=s1.lo*0.998)alvoPe=loH<s1.lo*0.998?r(loH):null;
   const tU=bars.at(-1).t;
   if(r1)add({id:'tc-'+Math.round(r1.hi*100),grupo:'plano',tipo:'tese_confirmacao',forma:'linha',preco:r1.hi,t:tU,rotulo:'Tese otimista acima',confianca:null,
    justificativa:'Fechamento acima de '+br(r1.hi)+' (topo da resistência estratégica) confirma a tese otimista'+(fin(alvoOt)?' e abre espaço até '+br(alvoOt):'')+'.',evidencia:{}});
@@ -619,16 +622,18 @@
   const nomeT={alta:'alta',baixa:'baixa',lateral:'lateral',indefinida:'indefinida'}[t.estrutura];
   const piv=(q.marcas||[]).filter(m=>m.grupo==='estrutura'&&m.forma==='ponto').slice(-4).map(m=>m.rotulo+' '+br(m.preco)).join(', ');
   const oport=!pl?'sem_setup':c.ok?'confirmada':'aguardando';
-  const s1=q.suportes[0],r1=q.resistencias[0];
+  const s1=q.suportes[0],r1=q.resistencias[0],pxL=ctx.bars.at(-1).c;
   const secoes=[
    {titulo:'O que o preço está fazendo',linhas:['Estrutura '+nomeT+(t.topos.length===2?': topos '+br(t.topos[0])+' → '+br(t.topos[1])+', fundos '+br(t.fundos[0])+' → '+br(t.fundos[1]):'')+'.',
-    q.quebra?'A estrutura virou: o preço passou '+(q.quebra.dir==='baixa'?'abaixo do último fundo':'acima do último topo')+' de '+br(q.quebra.nivel)+'.':'Sem quebra de estrutura recente.',
+    q.quebra?'A estrutura virou: o preço passou '+(q.quebra.dir==='baixa'?'abaixo do último fundo':'acima do último topo')+' de '+br(q.quebra.nivel)+'.':
+     t.estrutura==='baixa'&&fin(t.fundos[1])&&pxL<t.fundos[1]*0.97?'O preço ('+br(pxL)+') está abaixo do último fundo ('+br(t.fundos[1])+'): a queda segue sem pivô novo.':
+     t.estrutura==='alta'&&fin(t.topos[1])&&pxL>t.topos[1]*1.03?'O preço ('+br(pxL)+') está acima do último topo ('+br(t.topos[1])+'): a alta segue sem pivô novo.':'Sem quebra de estrutura recente.',
     piv?'Últimos pivôs: '+piv+'.':'',fin(ind.sma20)&&fin(ind.sma50)?'Média de 20 em '+br(ind.sma20)+', de 50 em '+br(ind.sma50)+'.':''].filter(Boolean)},
    {titulo:'Níveis',linhas:[s1?'Suporte mais próximo '+br(s1.lo)+'–'+br(s1.hi)+'.':'Sem suporte próximo.',r1?'Resistência mais próxima '+br(r1.lo)+'–'+br(r1.hi)+'.':'Sem resistência próxima.']},
    {titulo:'Plano operacional',linhas:pl?[(c.ok?'Gatilho ':'Só depois de confirmar: ')+(pl.dir==='compra'?'acima de ':'abaixo de ')+br(pl.entrada)+'.','Stop técnico '+br(pl.stop)+' (risco de '+br(pl.risco)+' por ação).',
      [pl.alvo1,pl.alvo2,pl.alvo3].filter(fin).length?'Alvos '+[pl.alvo1,pl.alvo2,pl.alvo3].filter(fin).map(v=>br(v)).join(', ')+(fin(pl.relacao)?'; o primeiro paga '+br(pl.relacao,1)+' vezes o risco':'')+'.':'Sem alvo técnico do lado do plano.',
      c.ok?'Confirmação: '+(c.alinhada?'estrutura a favor':'rompimento com volume')+'.':'Falta: '+c.falta.join('; ')+'.']:['Sem topo e fundo de curto prazo para montar entrada e stop.']},
-   {titulo:'Cenários',linhas:[r1?'Rompimento: fechamento acima de '+br(r1.hi)+' abre caminho para a próxima resistência.':'Rompimento: sem resistência acima no histórico.',pl?'Invalidação: fechamento '+(pl.dir==='compra'?'abaixo':'acima')+' de '+br(pl.stop)+'.':s1?'Invalidação: perda de '+br(s1.lo)+'.':''].filter(Boolean)}
+   {titulo:'Cenários',linhas:[r1?'Rompimento: fechamento acima de '+br(r1.hi)+' abre caminho para a próxima resistência.':'Rompimento: sem resistência acima no histórico.',pl?'Invalidação: fechamento '+(pl.dir==='compra'?'abaixo':'acima')+' de '+br(pl.stop)+(c.ok?'.':' depois que o gatilho for acionado.'):s1?'Invalidação: perda de '+br(s1.lo)+'.':''].filter(Boolean)}
   ];
   const conclusao=oport==='confirmada'?(c.acionado?'Setup '+(pl.dir==='compra'?'comprador':'vendedor')+' confirmado e gatilho de '+br(pl.entrada)+' já passado; stop técnico em '+br(pl.stop)+'.':'Estrutura a favor de '+(pl.dir==='compra'?'compra':'venda')+', mas a entrada só vale '+(pl.dir==='compra'?'acima':'abaixo')+' de '+br(pl.entrada)+'; stop técnico em '+br(pl.stop)+'.'):oport==='aguardando'?'Sem oportunidade confirmada agora. Vale esperar '+c.falta[0]+' antes de qualquer entrada.':'Sem setup técnico neste período.';
   return {agente:'livermore',pergunta:'O que o preço está fazendo agora, qual é a estrutura do movimento e onde existe uma oportunidade técnica?',oportunidade:oport,secoes,conclusao};
