@@ -1,9 +1,9 @@
 {
   "versao": "v1387",
-  "gerado_em": "2026-12-12T09:52:05.919Z",
+  "gerado_em": "2026-12-12T11:56:56.002Z",
   "fonte": "Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE, Yahoo Finance (correlações diárias) e Ministério da Fazenda (07/12/2026)",
   "termometro_fiscal": {
-    "score": 73,
+    "score": 74,
     "faixa": "Em deterioração",
     "cor": "#EA580C",
     "pilares_validos": 5,
@@ -60,17 +60,17 @@
         "nome": "Trajetória da dívida",
         "peso": 20,
         "disponivel": true,
-        "score": 78,
+        "score": 81,
         "faixa_pilar": "Crítico",
-        "dado": "83,7% → 91,5% (2028)",
+        "dado": "83,0% → 91,5% (2028)",
         "indicadores": [
-          "DBGG observada: 83,70% PIB (Out/2026)",
+          "DBGG observada: 82,95% PIB (Set/2026)",
           "DBGG Focus 2028: 91,5% PIB",
-          "Variação projetada: +7,80 p.p."
+          "Variação projetada: +8,55 p.p."
         ],
         "formula": "clamp(0, 100, (DBGG_obs − 60) × 1,6 + max(0, ΔDBGG_2028) × 5,2)",
-        "calculo": "(83,70 − 60) × 1,6 + 7,80 × 5,2 = 78,48 → 78",
-        "data_referencia": "01/10/2026 / Focus 2026-12-04",
+        "calculo": "(82,95 − 60) × 1,6 + 8,55 × 5,2 = 81,18 → 81",
+        "data_referencia": "01/09/2026 / Focus 2026-12-04",
         "fonte": "BCB SGS 13762 + Focus"
       },
       {
@@ -98,12 +98,11 @@
         "disponivel": true,
         "score": 69,
         "faixa_pilar": "Em deterioração",
-        "dado": "Juro real 8,52% · Juros nom. 9,03% PIB",
+        "dado": "Juro real 8,52%",
         "indicadores": [
           "Selic Meta: 13,75% a.a.",
           "IPCA 12m: 4,82%",
-          "Juro Real ex-post (Fisher): 8,52% a.a.",
-          "Juros Nominais 12m (SGS 5727−5793): 9,03% PIB"
+          "Juro Real ex-post (Fisher): 8,52% a.a."
         ],
         "formula": "clamp(0, 100, (juro_real_expost − 3,0) × 12,5)",
         "calculo": "(8,52 − 3,00) × 12,5 = 69,00 → 69",
@@ -151,25 +150,25 @@
     "dolar_data": "11/12/2026",
     "selic_meta": 13.75,
     "juro_real_expost": 8.52,
-    "juros_nominais_12m_pib": 9.03,
+    "juros_nominais_12m_pib": null,
     "juros_nominais_12m_bi": -1131,
-    "resultado_nominal_12m_pib": -9.43,
+    "resultado_nominal_12m_pib": null,
     "resultado_nominal_12m_bi": -1181.6,
-    "dbgg_obs_pib": 83.7,
-    "dbgg_var_12m": 5.41,
-    "dlsp_obs_pib": 69.7,
-    "dlsp_var_12m": 5.01,
+    "dbgg_obs_pib": 82.95,
+    "dbgg_var_12m": null,
+    "dlsp_obs_pib": 70,
+    "dlsp_var_12m": null,
     "decomposicao_fiscal_12m": {
-      "periodo": "Out/2026",
-      "primario_sp_pib": -0.4,
-      "primario_sp_ant_12m": -0.3,
-      "primario_sp_var_12m": -0.1,
-      "juros_nominais_pib": 9.03,
-      "juros_nominais_ant_12m": 7.84,
-      "juros_nominais_var_12m": 1.19,
-      "resultado_nominal_pib": -9.43,
-      "resultado_nominal_ant_12m": -8.14,
-      "resultado_nominal_var_12m": -1.29
+      "periodo": "Set/2026",
+      "primario_sp_pib": null,
+      "primario_sp_ant_12m": null,
+      "primario_sp_var_12m": null,
+      "juros_nominais_pib": null,
+      "juros_nominais_ant_12m": null,
+      "juros_nominais_var_12m": null,
+      "resultado_nominal_pib": null,
+      "resultado_nominal_ant_12m": null,
+      "resultado_nominal_var_12m": null
     },
     "distincao_taxas": [
       {
@@ -190,7 +189,7 @@
       }
     ],
     "explicacao_juros_divida": "Quando a taxa de juros real implícita sobre a dívida (r) supera o crescimento real do PIB (g), a razão DBGG/PIB cresce por inércia financeira mesmo com déficit primário zero — exigindo superávit primário estrutural ou queda sustentada do juro real para estabilizar a trajetória.",
-    "leitura": "Juros nominais de 9,03% do PIB combinados a déficit primário exigem superávit primário estrutural ou queda do juro real (r < g) para estabilizar a DBGG/PIB.",
+    "leitura": "Juros nominais de ~9% do PIB combinados a déficit primário exigem superávit primário estrutural ou queda do juro real (r < g) para estabilizar a DBGG/PIB.",
     "correlacoes": {
       "nota_metodologica": "Correlação estatística ≠ causalidade: correlações móveis de retornos diários alinhados na mesma janela comum de pregões (USDBRL ∩ IBOV ∩ EWZ), capturando sensibilidade conjunta sem implicar relação causal automática.",
       "pares_observados": [
@@ -215,13 +214,13 @@
       ],
       "regimes_fiscais_12m": {
         "criterio": "Meses com alta da DBGG/PIB ≥ +0,30 p.p. (deterioração) vs. demais meses (estabilidade/melhora), últimos 12m BCB SGS 13762.",
-        "aviso_amostra": "Amostra pequena (n = 7 vs. 3 meses): leitura apenas exploratória, sem significância estatística para inferência causal.",
-        "meses_deterioracao": 7,
-        "meses_estabilidade_melhora": 3,
-        "dolar_media_deterioracao_pct": 1.19,
-        "dolar_media_melhora_pct": -3.2,
-        "ibov_media_deterioracao_pct": -1.66,
-        "ibov_media_melhora_pct": 5.84
+        "aviso_amostra": "Amostra pequena (n = 0 vs. 0 meses): leitura apenas exploratória, sem significância estatística para inferência causal.",
+        "meses_deterioracao": 0,
+        "meses_estabilidade_melhora": 0,
+        "dolar_media_deterioracao_pct": null,
+        "dolar_media_melhora_pct": null,
+        "ibov_media_deterioracao_pct": null,
+        "ibov_media_melhora_pct": null
       },
       "canais_transmissao": [
         {
@@ -259,9 +258,9 @@
       "tipo": "SIMULAÇÃO",
       "gatilho": "Aprovação PEC 2027 + consolidação fiscal (simulação própria, Ajuste = 0)",
       "formula": "d_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajuste_t",
-      "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (9,03% / 83,70% = 10,79% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. Coluna Ajuste: 0,00 p.p. no Otimista; resíduo patrimonial/cambial implícito no Base (Focus) para conciliar com a mediana oficial; e choque cambial/patrimonial explícito de +0,50 p.p./ano no Estressado.",
-      "premissas": "PIB +1,5% · i_DBGG 9,0→7,2%",
-      "divida_2028": "86,7% PIB",
+      "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (9,03% / 82,95% = 10,89% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. Coluna Ajuste: 0,00 p.p. no Otimista; resíduo patrimonial/cambial implícito no Base (Focus) para conciliar com a mediana oficial; e choque cambial/patrimonial explícito de +0,50 p.p./ano no Estressado.",
+      "premissas": "PIB +1,5% · i_DBGG 9,1→7,3%",
+      "divida_2028": "86,9% PIB",
       "primario_2027": "+0,30%",
       "ipca_2027": "4,22%",
       "mercado": "Fechamento dos DIs longos, alívio no dólar e alta na B3",
@@ -269,26 +268,26 @@
         {
           "ano": 2027,
           "divida_inicial": 83.65,
-          "juros_nominais_taxa": 9.03,
-          "juros_nominais_pib": 7.14,
+          "juros_nominais_taxa": 9.13,
+          "juros_nominais_pib": 7.22,
           "pib_real": 1.51,
           "inflacao": 4.22,
           "pib_nominal": 5.79,
           "primario_pib": 0.3,
           "ajustes_pib": 0,
-          "divida_final": 85.91
+          "divida_final": 85.99
         },
         {
           "ano": 2028,
-          "divida_inicial": 85.91,
-          "juros_nominais_taxa": 7.23,
-          "juros_nominais_pib": 5.89,
+          "divida_inicial": 85.99,
+          "juros_nominais_taxa": 7.33,
+          "juros_nominais_pib": 5.98,
           "pib_real": 2.3,
           "inflacao": 3.02,
           "pib_nominal": 5.39,
           "primario_pib": 0.7,
           "ajustes_pib": 0,
-          "divida_final": 86.71
+          "divida_final": 86.87
         }
       ]
     },
@@ -297,8 +296,8 @@
       "tipo": "PROJEÇÃO FOCUS",
       "gatilho": "Consenso Boletim Focus BCB (ref. 2026-12-04)",
       "formula": "d_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajuste_t",
-      "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (9,03% / 83,70% = 10,79% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. Coluna Ajuste: 0,00 p.p. no Otimista; resíduo patrimonial/cambial implícito no Base (Focus) para conciliar com a mediana oficial; e choque cambial/patrimonial explícito de +0,50 p.p./ano no Estressado.",
-      "premissas": "PIB +0,7% · i_DBGG 10,2→8,7%",
+      "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (9,03% / 82,95% = 10,89% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. Coluna Ajuste: 0,00 p.p. no Otimista; resíduo patrimonial/cambial implícito no Base (Focus) para conciliar com a mediana oficial; e choque cambial/patrimonial explícito de +0,50 p.p./ano no Estressado.",
+      "premissas": "PIB +0,7% · i_DBGG 10,3→8,8%",
       "divida_2028": "91,5% PIB",
       "primario_2027": "-0,40%",
       "ipca_2027": "5,32%",
@@ -307,25 +306,25 @@
         {
           "ano": 2027,
           "divida_inicial": 83.65,
-          "juros_nominais_taxa": 10.23,
-          "juros_nominais_pib": 8.07,
+          "juros_nominais_taxa": 10.33,
+          "juros_nominais_pib": 8.15,
           "pib_real": 0.71,
           "inflacao": 5.32,
           "pib_nominal": 6.07,
           "primario_pib": -0.4,
-          "ajustes_pib": 0.67,
+          "ajustes_pib": 0.59,
           "divida_final": 88
         },
         {
           "ano": 2028,
           "divida_inicial": 88,
-          "juros_nominais_taxa": 8.73,
-          "juros_nominais_pib": 7.27,
+          "juros_nominais_taxa": 8.83,
+          "juros_nominais_pib": 7.35,
           "pib_real": 1.6,
           "inflacao": 4.02,
           "pib_nominal": 5.68,
           "primario_pib": -0.3,
-          "ajustes_pib": 0.66,
+          "ajustes_pib": 0.58,
           "divida_final": 91.5
         }
       ]
@@ -335,9 +334,9 @@
       "tipo": "SIMULAÇÃO",
       "gatilho": "Sem ajuste / choque cambial +0,50 p.p./ano (simulação própria)",
       "formula": "d_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajuste_t",
-      "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (9,03% / 83,70% = 10,79% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. Coluna Ajuste: 0,00 p.p. no Otimista; resíduo patrimonial/cambial implícito no Base (Focus) para conciliar com a mediana oficial; e choque cambial/patrimonial explícito de +0,50 p.p./ano no Estressado.",
-      "premissas": "PIB +0,4% · i_DBGG 12,0→10,9%",
-      "divida_2028": "94,6% PIB",
+      "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (9,03% / 82,95% = 10,89% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. Coluna Ajuste: 0,00 p.p. no Otimista; resíduo patrimonial/cambial implícito no Base (Focus) para conciliar com a mediana oficial; e choque cambial/patrimonial explícito de +0,50 p.p./ano no Estressado.",
+      "premissas": "PIB +0,4% · i_DBGG 12,1→11,0%",
+      "divida_2028": "94,7% PIB",
       "primario_2027": "-1,00%",
       "ipca_2027": "6,52%",
       "mercado": "Abertura forte dos DIs longos, dólar alto e pressão na B3",
@@ -345,26 +344,26 @@
         {
           "ano": 2027,
           "divida_inicial": 83.65,
-          "juros_nominais_taxa": 12.03,
-          "juros_nominais_pib": 9.41,
+          "juros_nominais_taxa": 12.13,
+          "juros_nominais_pib": 9.49,
           "pib_real": 0.4,
           "inflacao": 6.52,
           "pib_nominal": 6.95,
           "primario_pib": -1,
           "ajustes_pib": 0.5,
-          "divida_final": 89.13
+          "divida_final": 89.2
         },
         {
           "ano": 2028,
-          "divida_inicial": 89.13,
-          "juros_nominais_taxa": 10.93,
-          "juros_nominais_pib": 9.16,
+          "divida_inicial": 89.2,
+          "juros_nominais_taxa": 11.03,
+          "juros_nominais_pib": 9.25,
           "pib_real": 0.8,
           "inflacao": 5.52,
           "pib_nominal": 6.36,
           "primario_pib": -1.1,
           "ajustes_pib": 0.5,
-          "divida_final": 94.56
+          "divida_final": 94.71
         }
       ]
     }
@@ -475,171 +474,25 @@
         "status": "LC 239: R$ 60,8 bi (1ª)"
       }
     ],
-    "referencia_divida_2025_pib": 78.64,
-    "referencia_divida_2025_label": "78,64% do PIB (Dez/2025 · BCB SGS 13762)"
+    "referencia_divida_2025_pib": null,
+    "referencia_divida_2025_label": "Dez/2025 (BCB SGS 13762)"
   },
   "realidade_bcb": {
     "divida_bruta_pib": {
-      "valor": 83.7,
-      "data": "01/10/2026",
-      "iso": "2026-10-01",
-      "anterior_mes": 82.95,
-      "var_mensal": 0.75,
-      "anterior_12m": 78.29,
-      "var_12m": 5.41,
-      "historico": [
-        [
-          "2025-09-01",
-          77.84
-        ],
-        [
-          "2025-10-01",
-          78.29
-        ],
-        [
-          "2025-11-01",
-          78.95
-        ],
-        [
-          "2025-12-01",
-          78.64
-        ],
-        [
-          "2026-01-01",
-          78.69
-        ],
-        [
-          "2026-02-01",
-          79.12
-        ],
-        [
-          "2026-03-01",
-          79.88
-        ],
-        [
-          "2026-04-01",
-          80.1
-        ],
-        [
-          "2026-05-01",
-          81.04
-        ],
-        [
-          "2026-06-01",
-          81.95
-        ],
-        [
-          "2026-07-01",
-          82.55
-        ],
-        [
-          "2026-08-01",
-          82.93
-        ],
-        [
-          "2026-09-01",
-          82.95
-        ],
-        [
-          "2026-10-01",
-          83.7
-        ]
-      ],
-      "periodo": "Out/2026",
+      "valor": 82.95,
+      "data": "01/09/2026",
+      "periodo": "Set/2026",
       "fonte": "BCB · SGS 13762"
     },
     "divida_liquida_pib": {
-      "valor": 69.7,
-      "data": "01/10/2026",
-      "iso": "2026-10-01",
-      "anterior_mes": 70,
-      "var_mensal": -0.3,
-      "anterior_12m": 64.69,
-      "var_12m": 5.01,
-      "historico": [
-        [
-          "2025-09-01",
-          64.57
-        ],
-        [
-          "2025-10-01",
-          64.69
-        ],
-        [
-          "2025-11-01",
-          65.18
-        ],
-        [
-          "2025-12-01",
-          65.24
-        ],
-        [
-          "2026-01-01",
-          64.94
-        ],
-        [
-          "2026-02-01",
-          65.46
-        ],
-        [
-          "2026-03-01",
-          66.67
-        ],
-        [
-          "2026-04-01",
-          67.13
-        ],
-        [
-          "2026-05-01",
-          67.89
-        ],
-        [
-          "2026-06-01",
-          68.49
-        ],
-        [
-          "2026-07-01",
-          69.11
-        ],
-        [
-          "2026-08-01",
-          69.32
-        ],
-        [
-          "2026-09-01",
-          70
-        ],
-        [
-          "2026-10-01",
-          69.7
-        ]
-      ],
-      "periodo": "Out/2026",
+      "valor": 70,
+      "data": "01/09/2026",
+      "periodo": "Set/2026",
       "fonte": "BCB · SGS 4513"
     },
-    "resultado_nominal_12m_pib": {
-      "valor": -9.43,
-      "anterior_12m": -8.14,
-      "var_12m": -1.29,
-      "data": "01/10/2026",
-      "periodo": "Out/2026",
-      "fonte": "BCB · SGS 5727 (NFSP Nominal 12m · % PIB)"
-    },
-    "primario_sp_12m_pib": {
-      "valor": -0.4,
-      "anterior_12m": -0.3,
-      "data": "01/10/2026",
-      "periodo": "Out/2026",
-      "fonte": "BCB · SGS 5793 (NFSP Primário 12m · % PIB)"
-    },
-    "juros_nominais_12m_pib": {
-      "valor": 9.03,
-      "anterior_12m": 7.84,
-      "var_12m": 1.19,
-      "data": "01/10/2026",
-      "periodo": "Out/2026",
-      "fonte": "BCB · SGS 5727 − SGS 5793 (Juros Nominais 12m · % PIB)"
-    },
+    "resultado_nominal_12m_pib": null,
+    "primario_sp_12m_pib": null,
+    "juros_nominais_12m_pib": null,
     "ipca_12m": {
       "valor": 4.82,
       "data": "01/11/2026",
@@ -1074,15 +927,6 @@
       "fonte": "Tesouro Nacional (RTN Out/2026 · IPCA)"
     },
     {
-      "categoria": "REALIZADO · BCB (12M)",
-      "indicador": "Nominal & Juros da Dívida (Out/2026)",
-      "promessa": "Sustentabilidade (r − g)",
-      "realizado": "Nom: −9,43% · Juros: 9,03% PIB",
-      "desvio": "Juros +1,19 p.p. 12m",
-      "status": "DETERIORAÇÃO FISCAL",
-      "fonte": "BCB SGS 5727 / 5793 (01/10/2026)"
-    },
-    {
       "categoria": "EXPECTATIVA · FOCUS (CONSOLIDADO)",
       "indicador": "Primário Consolidado 2026/2027 (% PIB)",
       "promessa": "0,00% (26) · +0,25% (27) LDO",
@@ -1102,12 +946,12 @@
     },
     {
       "categoria": "REALIZADO → EXPECTATIVA",
-      "indicador": "Dívida Bruta & Líquida (Out/2026 → 2028)",
+      "indicador": "Dívida Bruta & Líquida (Set/2026 → 2028)",
       "promessa": "Estabilização DBGG/PIB",
-      "realizado": "83,70% → 91,5% · DLSP 69,7%",
-      "desvio": "+7,80 p.p. proj.",
+      "realizado": "82,95% → 91,5% · DLSP 70,0%",
+      "desvio": "+8,55 p.p. proj.",
       "status": "DETERIORAÇÃO FISCAL",
-      "fonte": "BCB SGS 13762/4513 (01/10/2026) + Focus (2026-12-04)"
+      "fonte": "BCB SGS 13762/4513 (01/09/2026) + Focus (2026-12-04)"
     }
   ],
   "rtn_mudou": false
