@@ -84,6 +84,14 @@ test('v1507: topo da ficha compacto no PC e igual no celular', () => {
   assert.match(plus, /\.ap-acoes-sec\{display:contents\}/);
 });
 
+test('v1507: "Comparação completa com IA" do Duelo (e "Dossiê completo" da Mesa) abre o parecer na própria tela', () => {
+  const src = ler('src/analysis/analises.js');
+  assert.match(src, /if\(b\.dataset\.anBrCmd\)\{const naTela1507=conselhoModo!=='especialistas'&&!!b\.closest\('\.an-briefing'\);if\(naTela1507\)cmdOrigem1507=conselhoModo;else conselhoModo='especialistas';/);
+  assert.match(src, /if\(conselhoModo!=='especialistas'\)return cmdOrigem1507&&cmdOrigem1507===conselhoModo\?current:null;/);
+  assert.match(src, /\$\{briefingCard\(\)\}\$\{message\?[^`]+\$\{activeJob\(\)\?report\(\):''\}`/);
+  assert.match(src, /data-an-br-cmd="COMPARE '\+E\(d\.a\.ticker\)/);
+});
+
 /* ---------- Sinais e entradas só no pregão ---------- */
 const RealDate = Date;
 let fixo = RealDate.now();
