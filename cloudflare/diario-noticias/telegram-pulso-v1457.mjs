@@ -6,6 +6,10 @@
  * Nunca inventa número: sem carteira recente, sem cotação de hoje, com preço velho ou cobertura baixa, não envia.
  * Mesmo bot e mesmo grupo dos jornais (segredos TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID). Sem Supabase.
  * Liga só com a variável PULSO_TELEGRAM = "1". Uma mensagem por horário (trava no KV, inclusive em reenvio).
+ * v1501: envio idempotente de verdade. Antes de mandar, a rodada reserva a chave "dia + horário" numa tabela do D1
+ * (HISTORICO, já ligado a este Worker): INSERT OR IGNORE é atômico, então só uma rodada ganha, mesmo com duas
+ * execuções do cron ao mesmo tempo ou o KV demorando a propagar. Sem D1, reserva no KV com marca única e releitura.
+ * Erro de rede ou 5xx (pode ter entregado) não repete; só o 400/403 do Telegram (não entregou) libera a reserva.
  * Rotas (GET, exigem o cabeçalho x-pulso-chave = SHA-256 de "pulso-telegram-v1457:" + token do bot):
  *   /v1/telegram/pulso/previa     monta o card agora, sem enviar
  *   /v1/telegram/pulso/historico  últimas tentativas do cron (sem token e sem id do chat)
@@ -142,6 +146,50 @@ export async function montarPulso(env, ms = Date.now(), deps = {}) {
   return { pronto: !!(fr.ok && html), motivo: fr.ok ? '' : fr.motivo, checagem: fr, html, resumo: calc ? { nivel: Math.round(calc.nivel), var: +calc.var.toFixed(2), pts: Math.round(calc.pts), cobertura: +calc.cobertura.toFixed(1), acoes: calc.n + '/' + calc.total } : null };
 }
 
+/* ---------- v1501: reserva única do envio ---------- */
+const TABELA_ENVIO = 'tg_envio_unico_v1501';
+const esperaMs = (ms) => new Promise((ok) => setTimeout(ok, ms));
+function marcaUnica() { try { return crypto.randomUUID(); } catch { return Date.now().toString(36) + Math.random().toString(36).slice(2); } }
+/** Reserva a chave do envio. { ok:true } só para uma rodada; as outras recebem { ok:false, estado }. */
+export async function reservarEnvio(env, chave, ms, deps = {}) {
+  const db = env?.HISTORICO;
+  if (db && typeof db.prepare === 'function') {
+    try {
+      await db.prepare(`CREATE TABLE IF NOT EXISTS ${TABELA_ENVIO} (chave TEXT PRIMARY KEY, em INTEGER NOT NULL, estado TEXT NOT NULL, msg_id INTEGER)`).run();
+      const r = await db.prepare(`INSERT OR IGNORE INTO ${TABELA_ENVIO} (chave, em, estado) VALUES (?1, ?2, 'enviando')`).bind(chave, ms).run();
+      if (Number(r?.meta?.changes) === 1) {
+        // limpeza leve: reservas com mais de 40 dias
+        await db.prepare(`DELETE FROM ${TABELA_ENVIO} WHERE em < ?1`).bind(ms - TTL * 1000).run().catch(() => {});
+        return { ok: true, via: 'd1' };
+      }
+      const row = await db.prepare(`SELECT estado FROM ${TABELA_ENVIO} WHERE chave = ?1`).bind(chave).first().catch(() => null);
+      return { ok: false, via: 'd1', estado: row?.estado || 'reservado' };
+    } catch { /* D1 indisponível: cai para o KV */ }
+  }
+  const kv = env?.NEWS_CACHE;
+  if (!kv) return { ok: false, via: 'nenhum', estado: 'sem_armazenamento' };
+  const k = chave + ':reserva';
+  const ja = await kv.get(k).catch(() => null);
+  if (ja) return { ok: false, via: 'kv', estado: 'reservado' };
+  const marca = marcaUnica();
+  await kv.put(k, marca, { expirationTtl: TTL }).catch(() => {});
+  // releitura depois de uma pausa: se outra rodada gravou por cima, ela fica com o envio
+  await (deps.dormir || esperaMs)(1500);
+  const lido = await kv.get(k).catch(() => null);
+  return lido === marca ? { ok: true, via: 'kv', marca } : { ok: false, via: 'kv', estado: 'reservado' };
+}
+/** Depois do envio: 'enviado' fecha a reserva; liberar (Telegram recusou, nada foi entregue) apaga para tentar de novo. */
+export async function fecharReserva(env, reserva, chave, { estado = 'enviado', msgId = null, liberar = false } = {}) {
+  if (!reserva?.ok) return;
+  if (reserva.via === 'd1') {
+    const db = env.HISTORICO;
+    try {
+      if (liberar) await db.prepare(`DELETE FROM ${TABELA_ENVIO} WHERE chave = ?1`).bind(chave).run();
+      else await db.prepare(`UPDATE ${TABELA_ENVIO} SET estado = ?2, msg_id = ?3 WHERE chave = ?1`).bind(chave, estado, msgId).run();
+    } catch { /* a reserva continua valendo: melhor faltar um card do que repetir */ }
+  } else if (reserva.via === 'kv' && liberar) await env.NEWS_CACHE?.delete?.(chave + ':reserva').catch(() => {});
+}
+
 async function lerHist(env) { try { const t = await env.NEWS_CACHE.get(KV + 'historico'); const v = typeof t === 'string' ? JSON.parse(t) : t; return Array.isArray(v) ? v : []; } catch { return []; } }
 async function gravarHist(env, item) {
   if (!env?.NEWS_CACHE) return;
@@ -160,30 +208,30 @@ export async function cronPulsoTelegramV1457(ms, env, deps = {}) {
   if (!token || !chatId || !kv) return { status: 'nao_configurado' };
   const pregao = (deps.ehPregao || globalThis.DiarioSessoes?.tradingDay)?.('B3', h.dia);
   if (pregao === false) return { status: 'sem_pregao' };
+  // Chave por grupo + dia + horário (10:30, 12:00, 15:00 e 17:30).
   const chave = KV + 'env:' + hashChat(chatId) + ':' + h.dia + ':' + h.rotulo;
   if (await kv.get(chave).catch(() => null)) return { status: 'ja_enviado' };
-  const trava = chave + ':trava';
-  if (await kv.get(trava).catch(() => null)) return { status: 'em_andamento' };
-  await kv.put(trava, '1', { expirationTtl: 90 }).catch(() => {});
-  try {
-    const m = await montarPulso(env, ms, { ...deps, horaRotulo: h.rotulo });
-    const registro = { em: new Date(ms).toISOString(), dia: h.dia, horario: h.rotulo };
-    if (!m.pronto) {
-      // Dado ainda não serve: tenta de novo na próxima rodada; registra só na última tentativa da janela.
-      if (h.ultima) await gravarHist(env, { ...registro, ok: false, motivo: m.motivo || 'sem_dados', checagem: m.checagem || null });
-      return { status: 'sem_dados', motivo: m.motivo };
-    }
-    const r = await chamarTelegram(token, 'sendMessage', { chat_id: chatId, text: m.html, parse_mode: 'HTML', disable_web_page_preview: true, disable_notification: false }, { fetchFn: deps.fetchFn || fetch, dormir: deps.dormir });
-    if (!r.ok) {
-      await gravarHist(env, { ...registro, ok: false, motivo: r.erro + (r.descricao ? ': ' + r.descricao : '') });
-      return { status: 'erro', erro: r.erro };
-    }
-    await kv.put(chave, JSON.stringify({ em: registro.em, id: r.result?.message_id || null }), { expirationTtl: TTL }).catch(() => {});
-    await gravarHist(env, { ...registro, ok: true, resumo: m.resumo, checagem: m.checagem });
-    return { status: 'enviado', html: m.html };
-  } finally {
-    await kv.delete(trava).catch(() => {});
+  const m = await montarPulso(env, ms, { ...deps, horaRotulo: h.rotulo });
+  const registro = { em: new Date(ms).toISOString(), dia: h.dia, horario: h.rotulo };
+  if (!m.pronto) {
+    // Dado ainda não serve: tenta de novo na próxima rodada; registra só na última tentativa da janela.
+    if (h.ultima) await gravarHist(env, { ...registro, ok: false, motivo: m.motivo || 'sem_dados', checagem: m.checagem || null });
+    return { status: 'sem_dados', motivo: m.motivo };
   }
+  // v1501: reserva atômica logo antes de mandar; quem não ganhou a reserva não manda.
+  const reserva = await reservarEnvio(env, chave, ms, deps);
+  if (!reserva.ok) return { status: reserva.estado === 'enviado' ? 'ja_enviado' : 'em_andamento', via: reserva.via };
+  const r = await chamarTelegram(token, 'sendMessage', { chat_id: chatId, text: m.html, parse_mode: 'HTML', disable_web_page_preview: true, disable_notification: false }, { fetchFn: deps.fetchFn || fetch, dormir: deps.dormir, soRepeteSeguro: true });
+  if (!r.ok) {
+    // incerto (rede/5xx): pode ter chegado, então a reserva fica e não há segunda tentativa neste horário
+    await fecharReserva(env, reserva, chave, r.incerto ? { estado: 'incerto' } : { liberar: true });
+    await gravarHist(env, { ...registro, ok: false, motivo: r.erro + (r.descricao ? ': ' + r.descricao : '') + (r.incerto ? ' (sem repetir: pode ter sido entregue)' : '') });
+    return { status: r.incerto ? 'incerto' : 'erro', erro: r.erro };
+  }
+  await fecharReserva(env, reserva, chave, { estado: 'enviado', msgId: r.result?.message_id || null });
+  await kv.put(chave, JSON.stringify({ em: registro.em, id: r.result?.message_id || null }), { expirationTtl: TTL }).catch(() => {});
+  await gravarHist(env, { ...registro, ok: true, resumo: m.resumo, checagem: m.checagem });
+  return { status: 'enviado', html: m.html };
 }
 
 async function sha256Hex(texto) {

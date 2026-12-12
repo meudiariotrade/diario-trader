@@ -22,6 +22,8 @@ export function validarLote(body,now=Date.now()){
  }
  return rows.length?{sent_at:body.sent_at,cotacoes:rows}:null;
 }
+// v1501: versão que a ponte instalada no PC informa junto com as cotações (ponte antiga não manda: fica null).
+export function versaoPonte(body){const v=body?.ponte?.versao;return Number.isSafeInteger(v)&&v>0&&v<1e6?v:null}
 export function mesclar(old,rows,now=Date.now()){
  const map=new Map();
  for(const r of [...(old||[]),...rows]){
@@ -41,12 +43,13 @@ async function bounded(request){
 }
 // Um objeto SQLite privado por sub autenticado. A transação de leitura e escrita é síncrona.
 export class ProfitQuotesV947{
- constructor(state){this.sql=state.storage.sql;this.sql.exec('CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY, sent_at INTEGER NOT NULL, received_at INTEGER NOT NULL, rows_json TEXT NOT NULL)')}
+ constructor(state){this.sql=state.storage.sql;this.sql.exec('CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY, sent_at INTEGER NOT NULL, received_at INTEGER NOT NULL, rows_json TEXT NOT NULL)');this.sql.exec('CREATE TABLE IF NOT EXISTS ponte (id INTEGER PRIMARY KEY, versao INTEGER, em INTEGER NOT NULL)')}
  async fetch(req){
   const now=Date.now(),p=this.sql.exec('SELECT sent_at, received_at, rows_json FROM snapshot WHERE id=1').toArray()[0];
   if(req.method==='GET'){
    if(!p||now-p.received_at>TTL)return json({ok:false},404);
-   return json({ok:true,received_at:new Date(p.received_at).toISOString(),cotacoes:JSON.parse(p.rows_json).filter(r=>negocio(r,now)!==null)});
+   const pv=this.sql.exec('SELECT versao, em FROM ponte WHERE id=1').toArray()[0];
+   return json({ok:true,received_at:new Date(p.received_at).toISOString(),ponte:{versao:pv?.versao??null,em:pv?new Date(pv.em).toISOString():null},cotacoes:JSON.parse(p.rows_json).filter(r=>negocio(r,now)!==null)});
   }
   if(req.method!=='POST')return json({ok:false},405);
   let body;try{body=await bounded(req)}catch{return json({ok:false},400)}
@@ -57,6 +60,9 @@ export class ProfitQuotesV947{
   if(prev&&at-prev.received_at<1000)return json({ok:false,error:'frequencia'},429);
   const rows=mesclar(prev?JSON.parse(prev.rows_json):[],batch.cotacoes,at);
   this.sql.exec('INSERT INTO snapshot (id,sent_at,received_at,rows_json) VALUES (1,?,?,?) ON CONFLICT(id) DO UPDATE SET sent_at=excluded.sent_at,received_at=excluded.received_at,rows_json=excluded.rows_json',batch.sent_at,at,JSON.stringify(rows));
+  // v1501: grava a versão só quando muda ou a cada 10 min (poupa escritas do objeto; o envio é a cada 2,5 s).
+  const pv=this.sql.exec('SELECT versao, em FROM ponte WHERE id=1').toArray()[0],vp=versaoPonte(body);
+  if(!pv||(pv.versao??null)!==vp||at-pv.em>600000)this.sql.exec('INSERT INTO ponte (id,versao,em) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET versao=excluded.versao,em=excluded.em',vp,at);
   return json({ok:true,accepted:batch.cotacoes.length});
  }
 }

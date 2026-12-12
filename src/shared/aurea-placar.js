@@ -4,13 +4,13 @@
 (function () {
   "use strict";
   const LIMITE = 120, PRAZO_DIAS = 60;
-  const chave = () => {
-    let dono = "anon";
-    try { dono = (typeof syncOwner === "function" && syncOwner()) || "anon"; } catch {}
+  const chave = (u) => {
+    let dono = u || "anon";
+    if (!u) try { dono = (typeof syncOwner === "function" && syncOwner()) || "anon"; } catch {}
     return "aurea_placar_v1048:" + dono;
   };
-  const ler = () => { try { const v = JSON.parse(localStorage.getItem(chave()) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
-  const salvar = (l) => { try { localStorage.setItem(chave(), JSON.stringify(l.slice(-LIMITE))); } catch {} };
+  const ler = (u) => { try { const v = JSON.parse(localStorage.getItem(chave(u)) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+  const salvar = (l, u) => { try { localStorage.setItem(chave(u), JSON.stringify(l.slice(-LIMITE))); return true; } catch { return false; } };
 
   function registrar(resposta, lente, dossie) {
     const v = resposta && resposta.veredito;
@@ -58,5 +58,22 @@
     return { acertos: ac, erros: er, abertos: l.filter((x) => x.status === "aberto").length, total: l.length };
   }
 
-  window.DiarioPlacarAurea = Object.freeze({ registrar, avaliar, resumo });
+  /* v1501: vereditos registrados antes do login (área comum "anon") vão uma vez para a conta que entrou.
+   * Sem duplicar (mesmo id, ou mesmo ativo + lente + data) e sem perder: a área comum só é apagada depois que a conta
+   * gravou. Com mais de 120 vereditos somados, ficam os 120 mais recentes, como já acontecia numa conta só. */
+  function migrarDeLocal(uid) {
+    if (!uid || uid === "anon" || uid === "local") return { ok: false, motivo: "sem_conta" };
+    const origem = ler("anon");
+    if (!origem.length) return { ok: true, movidos: 0, ignorados: 0 };
+    const destino = ler(uid);
+    const k = (x) => x.ticker + "|" + x.lente + "|" + x.em;
+    const ids = new Set(destino.map((x) => x.id)), chaves = new Set(destino.map(k));
+    const novos = origem.filter((x) => x && !ids.has(x.id) && !chaves.has(k(x))).map((x) => ({ ...x, migrado: "local" }));
+    const junto = [...destino, ...novos].sort((a, b) => String(a.em).localeCompare(String(b.em)));
+    if (!salvar(junto, uid)) return { ok: false, motivo: "sem_espaco" };
+    try { localStorage.removeItem(chave("anon")); } catch {}
+    return { ok: true, movidos: novos.length, ignorados: origem.length - novos.length };
+  }
+
+  window.DiarioPlacarAurea = Object.freeze({ registrar, avaliar, resumo, migrarDeLocal });
 })();
