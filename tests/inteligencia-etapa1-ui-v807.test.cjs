@@ -46,11 +46,11 @@ test('v807: frontend só consulta GET público sem enviar posições ou saldo',a
   dom.window.close();
 });
 test('v807: fonte publica mantém SEC em branch e VAPID existente não é substituído',()=>{
-  const worker=fs.readFileSync('cloudflare/diario-noticias/index.mjs','utf8');
+  const worker=fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs','utf8');
   const backend=fs.readFileSync('supabase/functions/notificar/noticias-urgentes.ts','utf8');
   const prefs=fs.readFileSync('supabase/functions/notificar/index.ts','utf8');
   const html=fs.readFileSync('src/index.html','utf8'),sw=fs.readFileSync('src/service-worker.js','utf8');
-  assert.match(worker,/export function lerSECAtom/);
+  assert.match(worker,/ as lerSECAtom[,}]/);
   assert.match(backend,/sub\.id\+'\|int\|'\+evento\.id/);
   assert.match(prefs,/intelAtivos/);
   assert.match(html,/src\/intelligence\/etapa1\.js/);

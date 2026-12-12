@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const mod = import('../cloudflare/diario-noticias/index.mjs');
+const mod = import('../cloudflare/diario-noticias/producao-snapshot-v894.mjs');
 const agora=Date.parse('2026-11-17T14:00:00Z');
 const xml='<rss><channel><item><title>Brent avanca apos decisao da OPEP</title><link>https://www.infomoney.com.br/mercados/petroleo/</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item><item><title>Noticia externa redirecionada</title><link>https://ataque.example.net/</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item></channel></rss>';
 test('classifica petroleo, minerio, acoes e politica economica',async()=>{
@@ -64,53 +64,52 @@ test('v1022 cache de cotações é 30s no pregão e 5min com bolsa fechada, não
  assert.equal(ttlCotacoesV1022('cri',Date.parse('2026-11-22T15:00:00Z')),30);
 });
 
+/* v1501: os testes da v1406 apontavam para o index.mjs antigo (removido, nunca foi o Worker publicado).
+   A regra da v1406 vive em produção no noticias-fontes-v1448.mjs; os mesmos casos agora testam esse módulo. */
+const fontes1448=import('../cloudflare/diario-noticias/noticias-fontes-v1448.mjs');
 test('v1406: tema cobre releases oficiais (emprego, CPI, PIB)',async()=>{
-  const {tema}=await mod;
+  const {temaV1448:tema}=await fontes1448;
   assert.equal(tema('Taxa de desemprego cai em outubro'),'politica_economica');
   assert.equal(tema('Employment Situation — November 2026'),'politica_economica');
   assert.equal(tema('Consumer Price Index rises 0.2%'),'politica_economica');
   assert.equal(tema('Gross Domestic Product, Third Quarter 2026'),'politica_economica');
   assert.equal(tema('IPCA de outubro fica em 0,25%'),'politica_economica');
 });
+const gnews1406='<rss><channel><item><title>Fed holds rates steady - Reuters</title><link>https://news.google.com/rss/articles/CBMiX</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item><item><title>Noticia fora do Google News</title><link>https://www.reuters.com/markets/x/</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item></channel></rss>';
+const ibge1406=JSON.stringify({items:[
+  {titulo:'IPCA de outubro fica em 0,25%',link:'http://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48900-ipca.html',data_publicacao:'17/11/2026 09:00:00'},
+  {titulo:'IBGE lança nova edição do Atlas Nacional',link:'http://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48951-atlas.html',data_publicacao:'17/11/2026 02:00:00'},
+]});
 test('v1406: Google News tira o sufixo da fonte e usa o redirect do Google',async()=>{
-  const {lerGoogleNews}=await mod;
-  const gnews='<rss><channel><item><title>Fed holds rates steady - Reuters</title><link>https://news.google.com/rss/articles/CBMiX</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item><item><title>Noticia fora do Google News</title><link>https://www.reuters.com/markets/x/</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item></channel></rss>';
-  const a=lerGoogleNews(gnews,{nome:'Reuters',host:'reuters.com'},agora);
+  const {lerGoogleNewsV1448}=await fontes1448;
+  const a=lerGoogleNewsV1448(gnews1406,{id:'reuters',nome:'Reuters',host:'reuters.com'},agora);
   assert.equal(a.length,1);assert.equal(a[0].t,'Fed holds rates steady');assert.equal(a[0].fonte,'Reuters');
+  assert.equal(a[0].l,'https://news.google.com/rss/articles/CBMiX');
 });
 test('v1406: IBGE via API oficial, so entra o que tem tema de mercado',async()=>{
-  const {lerIBGE}=await mod;
-  const j=JSON.stringify({items:[
-    {titulo:'IPCA de outubro fica em 0,25%',link:'http://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48900-ipca.html',data_publicacao:'17/11/2026 09:00:00'},
-    {titulo:'IBGE lança nova edição do Atlas Nacional',link:'http://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48951-atlas.html',data_publicacao:'17/11/2026 02:00:00'},
-  ]});
-  const a=lerIBGE(j,{nome:'IBGE',host:'agenciadenoticias.ibge.gov.br'},agora);
+  const {lerIBGEV1448}=await fontes1448;
+  const a=lerIBGEV1448(ibge1406,{id:'ibge',nome:'IBGE',host:'agenciadenoticias.ibge.gov.br'},agora);
   assert.equal(a.length,1);assert.equal(a[0].t,'IPCA de outubro fica em 0,25%');
   assert.equal(a[0].l,'https://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48900-ipca.html');
   assert.equal(a[0].d,'2026-11-17T12:00:00.000Z');
 });
 test('v1406: mesma materia em dois feeds (mesmo link) aparece uma vez',async()=>{
-  const {coletarNoticias}=await mod;
+  const {lerRSSV1448,montarItensV1448}=await fontes1448;
   const xml2='<rss><channel><item><title>Brent avanca apos decisao da OPEP</title><link>https://www.infomoney.com.br/mercados/petroleo/</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item><item><title>OPEP decide e Brent sobe forte hoje</title><link>https://www.infomoney.com.br/mercados/petroleo/</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item></channel></rss>';
-  const p=await coletarNoticias(async()=>({ok:true,text:async()=>xml2}),agora);
-  assert.equal(p.itens.length,1);
+  const f={id:'infomoney',nome:'InfoMoney',host:'infomoney.com.br',grupo:'brasil'};
+  const lidos=lerRSSV1448(xml2,f,agora);
+  assert.equal(lidos.length,2);
+  assert.equal(montarItensV1448(new Map([[f.id,lidos]]),[],agora,[f]).length,1);
 });
 test('v1406: Google News e IBGE entram na coleta',async()=>{
-  const {coletarNoticias}=await mod;
-  const gnews='<rss><channel><item><title>Fed holds rates steady - Reuters</title><link>https://news.google.com/rss/articles/CBMiX</link><pubDate>Tue, 17 Nov 2026 13:58:00 GMT</pubDate></item></channel></rss>';
-  const ibge=JSON.stringify({items:[{titulo:'IPCA de outubro fica em 0,25%',link:'http://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48900-ipca.html',data_publicacao:'17/11/2026 09:00:00'}]});
-  const p=await coletarNoticias(async url=>{
-    const u=String(url);
-    if(u.includes('news.google.com'))return {ok:true,text:async()=>gnews};
-    if(u.includes('servicodados.ibge.gov.br'))return {ok:true,text:async()=>ibge};
-    return {ok:false};
-  },agora);
-  const reuters=p.itens.find(i=>i.fonte==='Reuters');
-  assert.equal(reuters.t,'Fed holds rates steady');
-  const itemIbge=p.itens.find(i=>i.fonte==='IBGE');
-  assert.equal(itemIbge.t,'IPCA de outubro fica em 0,25%');
-  assert.equal(itemIbge.l,'https://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48900-ipca.html');
-  assert.ok(p.fontesOk.includes('Reuters')&&p.fontesOk.includes('IBGE'));
+  const {FONTES_V1448,lerFonteV1448}=await fontes1448;
+  const reuters=FONTES_V1448.find(f=>f.id==='reuters'),ibge=FONTES_V1448.find(f=>f.id==='ibge');
+  assert.equal(reuters.formato,'gnews');assert.equal(ibge.formato,'ibge');
+  const r=lerFonteV1448(gnews1406,reuters,agora);
+  assert.equal(r[0].t,'Fed holds rates steady');
+  const i=lerFonteV1448(ibge1406,ibge,agora);
+  assert.equal(i[0].t,'IPCA de outubro fica em 0,25%');
+  assert.equal(i[0].l,'https://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48900-ipca.html');
 });
 
 test('v1022 bundle de produção aplica a mesma política de TTL e rejeita categoria inválida',async()=>{

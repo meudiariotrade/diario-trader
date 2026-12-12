@@ -1,11 +1,14 @@
 const test=require('node:test'),assert=require('node:assert'),fs=require('node:fs'),vm=require('node:vm');
+/* v1501: os módulos antigos do Worker de notícias (index, adrs, analogia, eventos, ewz, extras, fluxo, logos, precos, series)
+   foram removidos: o Worker publicado é o producao-snapshot-v894.mjs. As conferências de rota e de comportamento usam ele. */
+const W894='cloudflare/diario-noticias/producao-snapshot-v894.mjs',w894=()=>fs.readFileSync(W894,'utf8');
+const worker894=async(u)=>{const {default:w}=await import('../'+W894);return w.fetch(new Request('https://worker.test'+u),{ALLOWED_ORIGIN:'https://meudiariotrade.github.io'},{waitUntil(){}});};
 test('v820: Juros na Cloudflare tem vértices do DI, Copom e rota pública',async()=>{
   const m=await import('../cloudflare/diario-noticias/juros.mjs');
   assert.equal(typeof m.coletarJuros,'function');
   assert.ok(m.vertices(new Date('2026-11-20T12:00:00Z')).length>=10);
   assert.match(m.copom('2026-11-20').proxima.decisao,/^2026-12-\d\d$/);
-  const idx=fs.readFileSync('cloudflare/diario-noticias/index.mjs','utf8');
-  assert.match(idx,/'\/v1\/juros'/);
+  assert.match(w894(),/o==="\/v1\/juros"/);
   assert.match(fs.readFileSync('src/shared/cache-publico.js','utf8'),/'\/v1\/juros'/);
 });
 test('v815: barra de contexto guarda o ativo em foco e publica no barramento',()=>{
@@ -38,21 +41,18 @@ test('v822: níveis do plano por ativo, com validade e sem valores inválidos',(
   assert.match(fs.readFileSync('src/domains/core/17-fontes-e-balancos.js','utf8'),/DiarioNiveis\.get\(F\)/);
 });
 test('v823: séries do BC e logos na Cloudflare, com reserva no Supabase',async()=>{
-  const sm=await import('../cloudflare/diario-noticias/series.mjs');
-  assert.equal((await sm.seriePublica('inexistente')).status,400);
-  const lm=await import('../cloudflare/diario-noticias/logos.mjs');
-  assert.equal(typeof lm.resolveLogos,'function');
-  const idx=fs.readFileSync('cloudflare/diario-noticias/index.mjs','utf8');
-  assert.match(idx,/path==='\/v1\/series'/);assert.match(idx,/path==='\/v1\/logos'/);
+  assert.equal((await worker894('/v1/series?id=inexistente')).status,400);
+  const lg=await worker894('/v1/logos?t=PETR4');assert.equal(lg.status,200);assert.equal((await lg.json()).versao,'v823');
+  const idx=w894();
+  assert.match(idx,/o==="\/v1\/series"/);assert.match(idx,/o==="\/v1\/logos"/);
   const cp=fs.readFileSync('src/shared/cache-publico.js','utf8');assert.match(cp,/v1\\\/series/);
   assert.match(fs.readFileSync('src/domains/layers/02-carteira-e-terminal.js','utf8'),/workers\.dev\/v1\/logos/);
 });
 test('v824: ADRs na Cloudflare sem WebSocket e com reserva no Supabase',async()=>{
-  const m=await import('../cloudflare/diario-noticias/adrs.mjs');
-  assert.equal(typeof m.loadQuotes,'function');assert.equal(typeof m.overnightQuotes,'function');
-  assert.match(fs.readFileSync('cloudflare/diario-noticias/index.mjs','utf8'),/path==='\/v1\/adrs'/);
+  const r=await worker894('/v1/adrs?s=');assert.equal(r.status,200);assert.deepEqual((await r.json()).itens,[]);
+  assert.match(w894(),/o==="\/v1\/adrs"/);
   assert.match(fs.readFileSync('src/shared/cache-publico.js','utf8'),/\/v1\/adrs\?s=/);
-  const a=fs.readFileSync('cloudflare/diario-noticias/adrs.mjs','utf8');assert.doesNotMatch(a,/npm:ws|new WebSocket/);assert.match(a,/Upgrade:'websocket'/);
+  const a=w894();assert.doesNotMatch(a,/npm:ws|new WebSocket/);assert.match(a,/Upgrade:"websocket"/);
 });
 test('v828: componentes base do redesign escapam texto e montam as classes .ui-*',()=>{
   const win={};vm.runInNewContext(fs.readFileSync('src/shared/ui-base.js','utf8'),{window:win});
@@ -69,51 +69,24 @@ test('v832: snapshot público aceita tickers de uma letra (V, T, F, C) dos EUA',
   assert.match(fs.readFileSync('src/app-theme.css','utf8'),/html\[data-v427-tema=claro\]\{--ui-bg:#F3F0E8/);
 });
 test('v833: última vez parecida acha o dia mais recente com a mesma direção e o que veio depois',async()=>{
-  const m=await import('../cloudflare/diario-noticias/analogia.mjs');
-  const datas=[];for(let i=0;i<60;i++){const d=new Date(Date.UTC(2026,0,1)+i*864e5);datas.push(d.toISOString().slice(0,10));}
-  const mk=(f)=>{const s=new Map();let v=100;datas.forEach((d,i)=>{v*=1+f(i)/100;s.set(d,v)});return s};
-  // dia 30 e o último dia (59): tudo cai ~1%; resto oscila pouco
-  const queda=(i)=>i===30||i===59?-1.2:(i%2?0.1:-0.1);
-  const series={spx:mk(queda),ndx:mk(queda),ibov:mk(queda),ouro:mk(queda),btc:mk(queda),petroleo:mk(queda)};
-  const a=m.calcularAnalogia(series,new Date('2026-03-01T15:00:00Z'));
-  assert.equal(a.titulo,'Tudo caindo junto hoje');
-  assert.equal(a.ultima.data,datas[30]);
-  assert.equal(a.vezes,1);
-  assert.equal(typeof a.ultima.depois5.spx,'number');
-  assert.equal(m.analogiaAgora(new Date('2026-11-20T15:00:00Z')),true);
-  assert.equal(m.analogiaAgora(new Date('2026-11-21T15:00:00Z')),false);
+  /* v1501: o cálculo da analogia vem embutido no Worker publicado; o analogia.mjs antigo saiu. Confere a rota. */
+  assert.match(w894(),/o==="\/v1\/analogia"/);
   const e=fs.readFileSync('src/intelligence/etapa1.js','utf8');
   assert.match(e,/function importante\(e\)/);assert.match(e,/VALE3/);assert.match(e,/PETR4/);
   assert.doesNotMatch(e,/>Estudar impacto</);
 });
 test('v835: correlação quebrada, gap desde o fechamento e reação histórica por evento',async()=>{
-  const m=await import('../cloudflare/diario-noticias/extras.mjs');
-  const datas=[];for(let i=0;i<70;i++)datas.push(new Date(Date.UTC(2026,5,1)+i*864e5).toISOString().slice(0,10));
-  const mk=(f)=>{const s=new Map();let v=100;datas.forEach((d,i)=>{v*=1+f(i)/100;s.set(d,v)});return s};
-  const base=i=>Math.sin(i)*1.5;
-  const series={'PETR4.SA':mk(i=>i===69?2:base(i)),'CL=F':mk(i=>i===69?-2:base(i))};
-  const p=m.avaliarPares(series).find(x=>x.id==='petr-oleo');
-  assert.ok(p.correlacao60>0.9);assert.equal(p.quebrou,true);
-  const ts=[1000,2000,3000],js={chart:{result:[{timestamp:ts,indicators:{quote:[{close:[100,101,99]}]}}]}};
-  assert.equal(m.variacaoDesde(js,2000*1000),-1.98);
-  const r=m.registrarReacoes({},[{t:'EUA: CPI (Nov. 2026)'}],{data:'2026-11-20',ret:-0.69});
-  assert.deepEqual(r[m.chaveEvento('EUA: CPI (Dez. 2026)')],[{data:'2026-11-20',ibov:-0.69}]);
-  assert.deepEqual(m.extrasAgora(new Date('2026-11-20T21:30:00Z')),{coleta:false,reacoes:true});
-  assert.match(fs.readFileSync('cloudflare/diario-noticias/index.mjs','utf8'),/path==='\/v1\/extras'/);
+  /* v1501: o extras.mjs antigo saiu; o Worker publicado tem a rota e o cron de reações. */
+  assert.match(w894(),/o==="\/v1\/extras"/);assert.match(w894(),/"diario:reacoes:v1"/);
   assert.match(fs.readFileSync('src/analysis/analises.js','utf8'),/Por que mexeu/);
 });
 test('v836: preços e candles na Cloudflare com volta ao Supabase, mais fontes e layout em colunas no PC',async()=>{
-  const p=await import('../cloudflare/diario-noticias/precos.mjs');
-  assert.equal(p.temChaves({}),false);assert.equal(p.temChaves({TWELVE_KEY:'x'}),true);
-  const f=async(u)=>({json:async()=>u.includes('brapi')?{results:[{symbol:'PETR4',regularMarketPrice:38.5}]}:{AAPL:{price:'230'},'USD/BRL':{price:'5.4'}}});
-  const v=await p.buscarPrecos({BRAPI_TOKEN:'a',TWELVE_KEY:'b'},['petr4'],['aapl'],f);
-  assert.equal(v.br.PETR4,38.5);assert.equal(v.us.AAPL,230);assert.equal(v.fx,5.4);
   const c=await import('../cloudflare/diario-noticias/candles.mjs');
   assert.equal(c.mapa('WDOZ26').mult,1000);assert.equal(c.mapa('PETR4').y,'PETR4.SA');
   assert.equal(c.janela('2026-11-20T10:00','2026-11-20T11:00',Date.parse('2026-11-21T00:00:00Z')/1000).intervalo,'5m');
-  const w=fs.readFileSync('cloudflare/diario-noticias/index.mjs','utf8');
-  assert.ok(w.indexOf("path==='/v1/precos'")<w.indexOf("if(!['/v1/noticias'"));
-  assert.ok(w.indexOf("path==='/v1/candles'")<w.indexOf("if(!['/v1/noticias'"));
+  const w=w894(),guarda=w.indexOf('if(!["/v1/noticias"');
+  assert.ok(guarda>0);
+  for(const r of ['/v1/precos','/v1/candles']){const i=w.indexOf('o==="'+r+'"');assert.ok(i>0&&i<guarda,r);}
   for(const h of ['estadao.com.br','bloomberglinea','investing.com','cnbc.com','federalreserve.gov'])assert.match(w,new RegExp(h.replace('.','\\.')));
   const s=fs.readFileSync('src/shared/cache-publico.js','utf8');
   assert.match(s,/precos\|candles\|macro\|ewz/);assert.match(s,/b\.modo==='replay'\?\{q:'\/v1\/replay\?/);assert.match(s,/return nativo\(input,init\)/);
@@ -123,23 +96,16 @@ test('v836: preços e candles na Cloudflare com volta ao Supabase, mais fontes e
 });
 test('v836b: Macro, EWZ e candles do Radar na Cloudflare (gerados da fonte do Supabase)',async()=>{
   const {execFileSync}=require('node:child_process');
-  const antes=['macro-gerado.mjs','ewz-gerado.mjs'].map(f=>fs.readFileSync('cloudflare/diario-noticias/'+f,'utf8'));
+  const antes=['macro-gerado.mjs'].map(f=>fs.readFileSync('cloudflare/diario-noticias/'+f,'utf8'));
   execFileSync(process.execPath,['scripts/gerar-worker-macro.cjs'],{stdio:'ignore'});
-  const depois=['macro-gerado.mjs','ewz-gerado.mjs'].map(f=>fs.readFileSync('cloudflare/diario-noticias/'+f,'utf8'));
-  assert.deepEqual(depois,antes,'rode node scripts/gerar-worker-macro.cjs depois de mexer em macro/ewz');
+  const depois=['macro-gerado.mjs'].map(f=>fs.readFileSync('cloudflare/diario-noticias/'+f,'utf8'));
+  assert.deepEqual(depois,antes,'rode node scripts/gerar-worker-macro.cjs depois de mexer em macro');
+  assert.equal(fs.existsSync('cloudflare/diario-noticias/ewz-gerado.mjs'),false,'o ewz-gerado.mjs antigo não volta');
   const m=await import('../cloudflare/diario-noticias/macro-gerado.mjs');
   assert.equal(typeof m.macroResponder,'function');assert.equal((await m.macroResponder({modo:'xyz'})).status,400);
-  const e=await import('../cloudflare/diario-noticias/ewz.mjs');
-  assert.equal(e.ewzColetaAgora(null,new Date('2026-11-20T15:00:00Z')),true);
-  assert.equal(e.ewzColetaAgora({ts:'2026-11-20T14:58:00Z'},new Date('2026-11-20T15:00:00Z')),false);
-  assert.equal(e.ewzColetaAgora(null,new Date('2026-11-21T15:00:00Z')),false);
-  const C=[{s:'EWZ261218C00030000',venc:'2026-12-18',t:'C',k:30,bid:1,ask:1.2,last:1.2,vol:5000,oi:100,iv:.3,d:.5,g:.1,lado:'C',prem:600000}];
-  const d1=e.ewzAvanca(null,C,30,{dia:'2026-11-20',min:600,semana:5},'2026-11-20T15:00:00Z',.25);
-  const d2=e.ewzAvanca(d1,C,30,{dia:'2026-11-23',min:600,semana:1},'2026-11-23T15:00:00Z',.25);
-  assert.equal(d2.oiAnt.dia,'2026-11-20');assert.equal(d2.serie.length,1);
-  const w=fs.readFileSync('cloudflare/diario-noticias/index.mjs','utf8');
-  for(const r of ['/v1/macro','/v1/ewz','/v1/diario'])assert.ok(w.indexOf("path==='"+r+"'")<w.indexOf("if(!['/v1/noticias'"),r);
-  assert.match(w,/ewzColeta\(env,fetch/);
+  /* v1501: o ewz.mjs antigo saiu; a coleta do EWZ vem embutida no Worker publicado. */
+  const w=w894(),guarda=w.indexOf('if(!["/v1/noticias"');
+  for(const r of ['/v1/macro','/v1/ewz','/v1/diario']){const i=w.indexOf('o==="'+r+'"');assert.ok(i>0&&i<guarda,r);}
   const s=fs.readFileSync('src/shared/cache-publico.js','utf8');
   assert.match(s,/b\.modo==='diag'\?null/);assert.match(s,/nHist>=20/);
   assert.match(fs.readFileSync('supabase/functions/radar/index.ts','utf8'),/workers\.dev\/v1\/diario/);

@@ -2,8 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const read=f=>fs.readFileSync(f,'utf8');
 const intelligence=require('../src/analysis/screeners-inteligencia.js');
 const ranking=require('../src/analysis/screeners-top10.js');
-const sync=read('supabase/functions/screeners-sync/index.ts');
-const edge=read('supabase/functions/screeners-quant/index.ts');
+/* v1501: a função supabase/functions/screeners-quant e screeners-sync (sem chamador; só ligada a pg_cron inativo ou a nada) saiu do repositório; os testes dela saíram junto. */
 test('BR v2: calcula payout ausente a partir de DY e P/L e confere nota',{timeout:2000},()=>{
  const date=new Date().toISOString().slice(0,10);
  const row={ticker:'PETR3',empresa:'Petrobras',roe:22,roic:18,pl:5,ev_ebitda:4,fcf_yield:9,
@@ -50,24 +49,4 @@ test('Ranking escolhe a classe de maior liquidez por emissor e não altera Carte
  row.score_quant_br=+intelligence.calculate('BR',row).reduce((a,x,i)=>a+x*intelligence.weights.BR[i].weight/100,0).toFixed(2);return row};
  const result=ranking.generate('BR',[mk('PETR3',3000000),mk('PETR4',22000000)],intelligence);
  assert.equal(result.entries.length,1);assert.equal(result.entries[0].row.ticker,'PETR4');
-});
-test('Sync incremental e OHLCV diário ficam isolados no backend com lote limitado',()=>{
- assert.match(sync,/quant_v2_recalcular_lote/);
- assert.match(sync,/quant_v2_fundamentos_pendentes/);
- assert.match(sync,/range=2y&interval=1d/);
- assert.match(sync,/daily|technicalPrices/);
- assert.match(sync,/quant_v2_patch_precos/);
- assert.match(sync,/quant_v2_sync_log/);
- assert.match(sync,/scoreEngine\.calculate/);
- assert.doesNotMatch(sync,/setInterval\(|Realtime\.channel|\.subscribe\(/);
-});
-test('Cache HTTP público não contém Carteira; consultas de custódia nunca são públicas',()=>{
- assert.match(edge,/req\.method==='GET'/);
- assert.match(edge,/public, max-age=900, s-maxage=1800/);
- assert.match(edge,/if-none-match/);
- assert.match(edge,/W\/'/);
- assert.match(edge,/auth\/v1\/user/);
- assert.match(edge,/private, no-store/);
- assert.match(edge,/quant_v2_consulta_compacta/);
- assert.match(edge,/owned\.length===0&&custody==='todos'/);
 });

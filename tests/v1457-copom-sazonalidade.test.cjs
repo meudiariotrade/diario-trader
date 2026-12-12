@@ -30,8 +30,6 @@ test('a borda usa as decisões oficiais quando o SGS não responde e a Sazonalid
   const ger = fs.readFileSync(path.join(raiz, 'cloudflare/diario-noticias/macro-gerado.mjs'), 'utf8');
   assert.match(ger, /copom: selic\.length \? szCopom\(ativos, ib, selic, hoje\) : szCopom\(ativos, ib, serieSelicDasDecisoes\(\), hoje\)/);
   assert.match(ger, /import \{serieSelicDasDecisoes\} from '\.\/copom-decisoes-v1457\.mjs'/);
-  const idx = fs.readFileSync(path.join(raiz, 'cloudflare/diario-noticias/index.mjs'), 'utf8');
-  assert.match(idx, /c\.modo==='sazonal'\?'1457'/);
   const app = fs.readFileSync(path.join(raiz, 'src/domains/core/08-terminal-e-sazonalidade.js'), 'utf8');
   assert.match(app, /SZ\.v\.copom \|\| Date\.now\(\) - \(SZ\.ts \|\| 0\) < 6e5/);
   const fonte = fs.readFileSync(path.join(raiz, 'supabase/functions/macro/index.ts'), 'utf8');
