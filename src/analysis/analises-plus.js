@@ -1263,8 +1263,8 @@ function carregarConsensoBtc(force){
   .catch(()=>null).finally(()=>{_consBtcLoad=0});
  return _consBtcLoad;
 }
-/* v1497: Fichas extras B3 (CVM ITR/FRE/IPE + Bacen IF.data), JSON público, sem Supabase */
-const K_FICHAS='dt-fichas-extras-cache-v1497';let _fichasLoad=0;
+/* v1498: Fichas extras B3 (CVM ITR/FRE/IPE + Bacen IF.data), JSON público, sem Supabase */
+const K_FICHAS='dt-fichas-extras-cache-v1498';let _fichasLoad=0;
 function carregarFichasExtras(force){
  if(!force&&w.DiarioFichasExtras?.empresas)return Promise.resolve(w.DiarioFichasExtras);
  if(w.DIARIO_DEMO)return Promise.resolve(null);
@@ -1311,7 +1311,8 @@ function perfilExtrasKv(r,fx){
   if(b.carteira!=null)out.push(['Carteira de crédito',cmp(b.carteira)]);
  }
  const cons=w.DiarioConsensoBtc?.consenso?.[r.ticker]||null,pz=prazoCvm(L?.ate||fx.doc?.ref);
- if(cons?.proxBalanco)out.push(['Próximo resultado',dataBR(cons.proxBalanco)]);
+ const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+ if(cons?.proxBalanco&&cons.proxBalanco>=hoje)out.push(['Próximo resultado',dataBR(cons.proxBalanco)]);
  else if(pz)out.push(['Próximo resultado',pz.form+' até '+dataBR(pz.data)+' (prazo CVM)']);
  if(fx.assembleia)out.push(['Próxima assembleia',fx.assembleia.tipo+' em '+dataBR(fx.assembleia.data)]);
  return out;
