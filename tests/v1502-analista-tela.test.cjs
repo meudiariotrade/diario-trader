@@ -153,7 +153,8 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     await painel.locator('[data-aia-encerrar]').first().click();
     await expect(page.locator('.tv-falso')).toBeVisible();
     await expect(page.locator('#aia-painel')).toHaveCount(0);
-    assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-aia-abrir')), true, 'foco volta ao botão do Analista IA');
+    /* O Técnico redesenha a barra ao sair do modo; o foco volta logo depois. */
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.hasAttribute('data-aia-abrir')), { timeout: 3000, message: 'foco volta ao botão do Analista IA' }).toBe(true);
     assert.deepEqual(erros, [], 'erros de JavaScript na página');
     await page.close();
   }));
