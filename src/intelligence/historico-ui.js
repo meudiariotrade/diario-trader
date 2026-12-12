@@ -22,7 +22,7 @@
     const d = w.document; if (cssOk || !d?.head) return; cssOk = true;
     const s = d.createElement('style');
     s.textContent = `
-.hs1447-ov{position:fixed;inset:0;z-index:9000;background:rgba(5,7,12,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center}
+.hs1447-ov{position:fixed;inset:0;z-index:2147482500;background:rgba(5,7,12,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center}
 .hs1447{width:min(760px,100%);max-height:92vh;overflow:auto;background:#0B0E15;border:1px solid #1E232E;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));color:#E2E8F0;font-variant-numeric:tabular-nums;font-size:14px}
 @media(min-width:800px){.hs1447-ov{align-items:center}.hs1447{border-radius:16px}}
 .hs1447 h2{font-size:18px;margin:0}.hs1447 h3{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#94A3B8;margin:18px 0 8px}
@@ -151,7 +151,7 @@
     const taxa = (x) => (x.taxa != null ? `${num(x.taxa)}%` : `<span class="hs-s">${esc(x.aviso || '—')}</span>`);
     const tab = (rows) => `<div class="hs-wrap"><table class="hs-tab"><thead><tr><th>Grupo</th><th>Acertos</th><th>Erros</th><th>Sem conclusão</th><th>Em aberto</th><th>Não avaliável</th><th>Taxa</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${esc(x.chave)}</td><td class="hs-g">${x.acerto}</td><td class="hs-r">${x.erro}</td><td>${x.neutro + x.inconclusivo}</td><td>${x.em_aberto + x.sem_dados}</td><td class="hs-m">${x.nao_avaliavel}</td><td>${taxa(x)}</td></tr>`).join('')}</tbody></table></div>`;
     return `<h3>Qualidade das análises${cam('evidencia_historica')}</h3>
-      <p>${q.previsoes} previsão${q.previsoes === 1 ? '' : 'ões'} no livro de registros: ${t.acerto} acerto${t.acerto === 1 ? '' : 's'}, ${t.erro} erro${t.erro === 1 ? '' : 's'}, ${t.neutro + t.inconclusivo} sem conclusão, ${t.em_aberto} em aberto, ${t.sem_dados} sem dados para conferir e ${t.nao_avaliavel} não avaliáve${t.nao_avaliavel === 1 ? 'l' : 'is'}.</p>
+      <p>${q.previsoes} ${q.previsoes === 1 ? 'previsão' : 'previsões'} no livro de registros: ${t.acerto} acerto${t.acerto === 1 ? '' : 's'}, ${t.erro} erro${t.erro === 1 ? '' : 's'}, ${t.neutro + t.inconclusivo} sem conclusão, ${t.em_aberto} em aberto, ${t.sem_dados} sem dados para conferir e ${t.nao_avaliavel} não avaliáve${t.nao_avaliavel === 1 ? 'l' : 'is'}.</p>
       <p class="hs-s">Taxa geral: ${taxa(t)}${q.invalidadas ? ` · ${q.invalidadas} resultado${q.invalidadas > 1 ? 's' : ''} ignorado${q.invalidadas > 1 ? 's' : ''} por usar dado anterior à previsão` : ''}${q.integridade ? ` · integridade do livro de registros: ${q.integridade.ok ? 'ok' : 'quebrada no registro ' + esc(q.integridade.quebra)}` : ''}</p>
       ${q.previsoes ? DIM_QUAL.map(([k, nome]) => (q.por?.[k]?.length ? `<details class="hs-det"><summary>${nome}</summary><div class="hs-in">${tab(q.por[k])}</div></details>` : '')).join('') : '<p class="hs-m">O Conselho e a Áurea ainda não registraram previsões neste aparelho.</p>'}
       ${htmlAprendizado1492()}
