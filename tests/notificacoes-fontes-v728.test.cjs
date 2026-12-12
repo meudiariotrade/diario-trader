@@ -5,7 +5,6 @@ const sw=fs.readFileSync('src/service-worker.js','utf8');
 const ui=fs.readFileSync('src/domains/core/04-analises-e-estudos.js','utf8');
 const edge=fs.readFileSync('supabase/functions/notificar/index.ts','utf8');
 const fontes=fs.readFileSync('supabase/functions/notificar/noticias-urgentes.ts','utf8');
-const rss=fs.readFileSync('supabase/functions/noticias/index.ts','utf8');
 
 test('v728: Service Worker registra somente horário/tag após showNotification',()=>{
  assert.match(sw,/diario-push-diagnostico-v1/);
@@ -24,7 +23,6 @@ test('v728: diagnóstico mostra registro local e não confunde servidor com iPho
 });
 test('v728: feeds X têm fallback documentado, sequencial e sem RSSHub/Nitter',()=>{
  assert.match(fontes,/https:\/\/fixupx\.com/);
- assert.match(rss,/https:\/\/fixupx\.com/);
  assert.doesNotMatch(fontes,/rsshub\.app|nitter\.mie/);
  assert.match(fontes,/X_FALHA_ATE\.set\(perfil, Date\.now\(\) \+ 5 \* 60_000\)/);
  assert.match(fontes,/Promise\.allSettled/); 

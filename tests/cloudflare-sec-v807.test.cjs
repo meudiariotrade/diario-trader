@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const mod=import('../cloudflare/diario-noticias/index.mjs');
+const mod=import('../cloudflare/diario-noticias/producao-snapshot-v894.mjs');
 const when=Date.parse('2026-11-19T15:00:00Z');
 const atom='<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>8-K - Example Corporation (CIK 123)</title><link href="https://www.sec.gov/Archives/edgar/data/123/filing"/><updated>2026-11-19T14:59:00Z</updated></entry><entry><title>8-K malicious redirect</title><link href="https://attacker.example/path"/><updated>2026-11-19T14:59:00Z</updated></entry></feed>';
 test('SEC Atom: documento datado com URL estritamente oficial',async()=>{

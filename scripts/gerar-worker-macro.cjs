@@ -50,11 +50,4 @@ for (const [antes,depois] of [["const pr = /OpenDownloadDocumentos\\(\\s*'(\\d+)
 const out = "import {scanMercadoV954,cotacaoMetaV954} from './cotacoes-v954.mjs';\nimport {serieSelicDasDecisoes} from './copom-decisoes-v1457.mjs';\n" + '/* GERADO por scripts/gerar-worker-macro.cjs a partir de supabase/functions/macro — não edite aqui. */\n' + saz + '\n' + corpo + desp;
 fs.writeFileSync(path.join(raiz, 'cloudflare/diario-noticias/macro-gerado.mjs'), out);
 console.log('macro-gerado.mjs', out.length, 'bytes');
-// EWZ: só as regras puras (contratos, resumo, volatilidade, OI, incremento, estruturas, horaNY).
-{
-  const e = fs.readFileSync(path.join(raiz, 'supabase/functions/ewz/index.ts'), 'utf8'), k = e.indexOf('// ===== segurança');
-  if (k < 0) throw new Error('marcador de segurança não encontrado em ewz/index.ts');
-  const o = '/* GERADO por scripts/gerar-worker-macro.cjs a partir de supabase/functions/ewz — não edite aqui. */\n' + stripTypeScriptTypes(e.slice(0, k));
-  fs.writeFileSync(path.join(raiz, 'cloudflare/diario-noticias/ewz-gerado.mjs'), o);
-  console.log('ewz-gerado.mjs', o.length, 'bytes');
-}
+// v1501: o ewz-gerado.mjs (usado só pelo ewz.mjs antigo, que o Worker publicado não carrega) deixou de ser gerado.

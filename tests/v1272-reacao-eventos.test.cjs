@@ -27,10 +27,9 @@ test('sem divulgações ou sem candles: inválido com motivo, nunca inventa núm
  const L=serie(60,new Set());
  const r=EV.reacaoEvento({candles:L,ocorrencias:[]});assert.strictEqual(r.valido,false);assert.match(r.motivo,/Nenhuma divulgação/);
 });
-test('Worker guarda o horário da divulgação e oferece 1 ano de candles de 1 h para o estudo',async()=>{
- const m=await import('../cloudflare/diario-noticias/extras.mjs');
- const r=m.registrarReacoes({},[{t:'EUA: Payroll (Nov. 2026)',em:'2026-12-04T13:30:00Z',p:'US'}],{data:'2026-12-04',ret:0.5});
- assert.deepStrictEqual(r[m.chaveEvento('EUA: Payroll')][0],{data:'2026-12-04',ibov:0.5,em:'2026-12-04T13:30:00Z',p:'US'});
+test('Worker oferece 1 ano de candles de 1 h para o estudo',async()=>{
+ /* v1501: o extras.mjs antigo (com o horário da divulgação) foi removido: o Worker publicado não o carregava.
+    Ficou a parte das velas de 1 h, que o Worker publicado usa. */
  const c=await import('../cloudflare/diario-noticias/candles.mjs');
  assert.deepStrictEqual(c.GRAFICO['60m1a'],{intervalo:'60m',range:'1y',max:9000,ttl:3600});
 });
@@ -38,7 +37,12 @@ test('ficha mostra a reação com n e aviso de amostra pequena; chave igual à d
  const f=fs.readFileSync('src/shared/ficha-ativo.js','utf8');
  assert.match(f,/n='\+r\.n\+' divulgações'\+\(r\.amostraPequena\?', amostra pequena: não é probabilidade':''\)/);
  assert.match(f,/pintaReacoes\(tk,body,sig\)/);assert.match(f,/pintaReacoes\(key,body,sig\)/);
- const a=fs.readFileSync('src/shared/agenda-ativos.js','utf8'),m=await import('../cloudflare/diario-noticias/extras.mjs');
+ const a=fs.readFileSync('src/shared/agenda-ativos.js','utf8');
  const fn=new Function('return '+/function chaveEvento\(t\) \{[^\n]+\}/.exec(a)[0])();
- for(const t of ['EUA: Payroll (empregos fora do agro) (Nov. 2026)','Brasil: IPCA mensal','EUA: Núcleo da inflação (CPI) anual'])assert.strictEqual(fn(t),m.chaveEvento(t));
+ /* v1501: compara com a chave do Worker publicado (producao-snapshot-v894), não mais com o extras.mjs removido. */
+ const w=fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs','utf8');
+ const corpo=/function (\w+)\(e\)\{return String\(e\|\|""\)\.toLowerCase\(\)\.replace\(\/\\\(\.\*\?\\\)\/g,""\)[^\n]*?\.slice\(0,80\)\}/.exec(w);
+ assert.ok(corpo,'chave dos eventos no Worker publicado');
+ const chaveWorker=new Function('return '+corpo[0])();
+ for(const [t,k] of [['EUA: Payroll (empregos fora do agro) (Nov. 2026)','eua payroll'],['Brasil: IPCA mensal','brasil ipca mensal'],['EUA: Núcleo da inflação (CPI) anual','eua núcleo da inflação anual'],['EUA: CPI (Dez. 2026)','eua cpi']]){assert.strictEqual(fn(t),k);assert.strictEqual(chaveWorker(t),k);}
 });

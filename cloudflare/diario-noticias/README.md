@@ -25,7 +25,7 @@ Na raiz do repositório: node --test tests/cloudflare-noticias.test.cjs, ou npm 
 
 ## Integração Cloudflare com root directory "/"
 
-No Cloudflare, se o GitHub está conectado com **Root directory /**, **Build command npm run build** e **Deploy command npx wrangler deploy**, a configuração espelho na raiz (wrangler.jsonc) aponta diretamente para cloudflare/diario-noticias/index.mjs. Não implanta o aplicativo todo como Worker: a versão do site permanece no GitHub Pages.
+No Cloudflare, se o GitHub está conectado com **Root directory /**, **Build command npm run build** e **Deploy command npx wrangler deploy**, a configuração espelho na raiz (wrangler.jsonc) aponta diretamente para cloudflare/diario-noticias/producao-snapshot-v894.mjs (o Worker publicado; os módulos antigos index.mjs e vizinhos foram removidos na v1501). Não implanta o aplicativo todo como Worker: a versão do site permanece no GitHub Pages.
 
 O painel Cloudflare conectado mostra o projeto **diario-trader** e a URL **diario-trader.lucianosilva43567.workers.dev**. As configurações Wrangler da raiz e da subpasta usam esse mesmo nome. O nome precisa coincidir com o Workers Builds conectado; manter o site GitHub Pages separado. Após a primeira implantação, confirme o endereço workers.dev e os caminhos /health e /v1/noticias. O cache KV será criado por auto-provisionamento do Wrangler atual, sujeito à configuração e às permissões da conta.
 

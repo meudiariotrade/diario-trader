@@ -66,8 +66,8 @@ test('tela e rota: cache de 5 min, sem timers nem Supabase, cancela ao sair da a
  assert.doesNotMatch(m,/setInterval|setTimeout|requestAnimationFrame|supabase\.co|\.from\(/i);
  assert.match(m,/ctrl\.abort\(\)/);assert.match(m,/role="tablist"/);assert.doesNotMatch(m,/<nav/);
  assert.match(m,/ESTIMATIVA/);
- const idx=fs.readFileSync('cloudflare/diario-noticias/index.mjs','utf8');
- assert.match(idx,/if\(path==='\/v1\/cripto'\)/);assert.match(idx,/import \{criptoMesa\} from '\.\/cripto-v1277\.mjs';/);
+ const idx=fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs','utf8');
+ assert.match(idx,/pathname==='\/v1\/cripto'\)return criptoRotaV1277\(/);assert.match(idx,/import \{criptoRotaV1277\} from '\.\/cripto-v1277\.mjs';/);
  assert.match(fs.readFileSync('src/index.html','utf8'),/src\/shared\/cripto-mesa-v1277\.js/);
  assert.match(fs.readFileSync('src/service-worker.js','utf8'),/"src\/shared\/cripto-mesa-v1277\.js"/);
 });

@@ -13,12 +13,3 @@ test('v776: fila com 12 CIK e cooldown por ativo não sobrecarrega SEC',()=>{
  assert.equal((sql.match(/cron\.schedule\(/g)||[]).length,1);
  assert.doesNotMatch(sql,/\b(DROP|TRUNCATE|DELETE)\b/i);
 });
-test('v776: Cloudflare é fonte dos fatos e erros entram em cooldown em lote',()=>{
- const s=src('supabase/functions/screeners-sync/index.ts');
- assert.match(s,/\/v1\/sec-xbrl\?cik=/);
- assert.match(s,/priority==='xbrl'\)xbrlRetry.push/);
- assert.match(s,/quant_sec_xbrl_retry_batch/);
- assert.match(s,/xbrlRetry\.slice\(0,12\)/);
- assert.match(s,/xbrl_cooldown:emCooldown/);
- assert.doesNotMatch(s,/setInterval\(/);
-});

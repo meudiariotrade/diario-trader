@@ -44,12 +44,10 @@ test('Pesquisa tem ajuste Yahoo adjclose auditável e validador de claims sem n�
  assert.equal(f('1. Resultados: 15%','15%').ok,true,'Numeração do título não é claim');
 });
 test('Backfill continua regulado e documentos carregam URLs específicas sem inventar métricas',()=>{
+ /* v1501: a função supabase/functions/screeners-sync (sem chamador; só ligada a pg_cron inativo ou a nada) saiu do repositório; os testes dela saíram junto. */
  const sql=read('supabase/migrations/20261118175100_analises_proveniencia_cadencia_v768.sql');
- const sync=read('supabase/functions/screeners-sync/index.ts');
  assert.match(sql,/url_referencia/);
  assert.match(sql,/data_competencia_balanco/);
  assert.match(sql,/screeners-sec-documentos-v768-intermediario/);
  assert.match(sql,/screeners-sec-documentos-v768-encerramento/);
- assert.match(sync,/const SEC_UA='DiarioTraderQuant\/1\.0 \(contato@diariotrader\.app\)'/);
- assert.match(sync,/wait\(Math\.max\(0,180-/);
 });
