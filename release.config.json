@@ -1,5 +1,5 @@
 {
-  "version": 1514,
+  "version": 1515,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -13,7 +13,14 @@
     "assets/editorial/capa.jpg",
     "assets/editorial/diario.jpg",
     "assets/editorial/empresas.jpg",
-    "assets/editorial/mundo.jpg"
+    "assets/editorial/mundo.jpg",
+    "assets/setores/petroleo-offshore.jpg",
+    "assets/setores/petroleo-fpso.jpg",
+    "assets/setores/bancos.jpg",
+    "assets/setores/mineracao.jpg",
+    "assets/setores/tecnologia.jpg",
+    "assets/setores/energia.jpg",
+    "assets/setores/varejo.jpg"
   ],
   "lazy": [
     "arte.js",
@@ -86,7 +93,8 @@
     "historico-pdf.js": "src/analysis/historico-pdf.js",
     "pdf-logos.js": "src/shared/pdf-logos.js",
     "aula-animada.js": "src/studies/aula-animada.js",
-    "fibo-visual.js": "src/analysis/fibo-visual.js"
+    "fibo-visual.js": "src/analysis/fibo-visual.js",
+    "carteira-cards-v1515.js": "src/shared/carteira-cards-v1515.js"
   },
   "templates": {
     "index.html": "src/index.html",

@@ -175,7 +175,7 @@ async function build(job){
  if(!w.PDFLib||!w.fontkit)throw Error('Motor PDF indisponível.');
  const P=w.PDFLib,doc=await P.PDFDocument.create();doc.registerFontkit(w.fontkit);
  const font=async f=>{const resp=await fetch(f,{cache:'force-cache'});if(!resp.ok)throw Error('Fonte PDF indisponível');return doc.embedFont(new Uint8Array(await resp.arrayBuffer()),{subset:true})};
- const [normal,bold]=await Promise.all([font('pdf-sans.ttf'),font('pdf-sans-bold.ttf')]);
+ const [normal,bold,serif]=await Promise.all([font('pdf-sans.ttf'),font('pdf-sans-bold.ttf'),font('pdf-serif-bold.ttf').catch(()=>null)]);
  const W=595.28,H=841.89,M=43,dark=P.rgb(.07,.09,.12),gold=P.rgb(.83,.63,.09),ink=P.rgb(.11,.14,.18);
  let page,y,pages=0;
  function add(){page=doc.addPage([W,H]);pages++;page.drawRectangle({x:0,y:H-75,width:W,height:75,color:dark});
@@ -188,6 +188,23 @@ async function build(job){
   for(const word of String(text).split(/\s+/)){const next=wordLine?wordLine+' '+word:word;
    if(face.widthOfTextAtSize(next,size)>W-2*M&&wordLine){draw(wordLine);wordLine=word}else wordLine=next}
   if(wordLine)draw(wordLine);else y-=6;
+ }
+ const tksComp=Array.isArray(job?.comando?.tickers)?job.comando.tickers:[];
+ if(job?.comando?.modo==='COMPARE'&&tksComp.length===2&&w.DiarioScreenersRelatorio?.desenharAberturaComparativaNoDoc){
+  try{
+   const rowsComp=Array.isArray(job.comparativoRows)&&job.comparativoRows.length===2
+    ?job.comparativoRows
+    :tksComp.map(tk=>{
+     const av=w.DiarioAnalisesPlus?.avaliarAtivo?.(tk);
+     if(!av)return null;
+     return {...(av.raw||{}),ticker:av.ticker||tk,empresa:av.empresa||tk,setor:av.setor||'',preco_referencia:av.preco??av.raw?.preco_referencia,
+      pontos_positivos:av.graham?.fatos||[],pontos_negativos:av.munger?.riscos||[],tecnico:av.livermore||null};
+    }).filter(Boolean);
+   if(rowsComp.length===2){
+    const mkComp=rowsComp.every(x=>/^[A-Z]{4}\d{1,2}$/.test(String(x.ticker||'')))?'BR':'US';
+    await w.DiarioScreenersRelatorio.desenharAberturaComparativaNoDoc(doc,P,{sans:normal,bold,serif:serif||bold},mkComp,rowsComp,job.comparativoOpts||{});
+   }
+  }catch{}
  }
  add();
  const charts=Array.isArray(r.graficos_pdf)?r.graficos_pdf.slice(0,5):[];

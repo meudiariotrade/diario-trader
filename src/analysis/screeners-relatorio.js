@@ -1,4 +1,4 @@
-/* Dossiê de 1 a 10 ações. Reutiliza a biblioteca e as fontes PDF já instaladas no app. */
+/* Dossiê de 1 a 10 ações e PDF Comparativo Institucional. Reutiliza a biblioteca e as fontes PDF já instaladas no app. */
 (function(w){
 'use strict'
 async function hashSnapshot(input){
@@ -12,8 +12,15 @@ async function hashSnapshot(input){
 }
 ;
 const intelligence=()=>w.DiarioScreenersInteligencia;
-const colors={ink:'#1f2023',gold:'#ac8439',paper:'#fbfaf7',panel:'#efeeeb',muted:'#626770',rule:'#dcdad5',white:'#ffffff',green:'#24734c',red:'#ad4440'};
-const num=(v,d=1)=>v===null||v===undefined||!Number.isFinite(Number(v))?'N/D':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const colors={
+ ink:'#1f2023',inkDeep:'#14181f',gold:'#ac8439',goldSoft:'#f5efe2',
+ paper:'#fbfaf7',panel:'#efeeeb',muted:'#626770',rule:'#dcdad5',white:'#ffffff',
+ green:'#24734c',greenBg:'#eaf5ef',greenBd:'#b7dec9',
+ red:'#ad4440',redBg:'#fdf0ef',redBd:'#efc7c5',
+ slateBg:'#f3f4f6'
+};
+const num=(v,d=1)=>v===null||v===undefined||v===''||!Number.isFinite(Number(v))?'N/D':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fin=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
 const date=t=>{if(!t)return 'não informada';const value=String(t);if(/^\d{4}-\d{2}-\d{2}$/.test(value))return value.slice(8,10)+'/'+value.slice(5,7)+'/'+value.slice(0,4);const d=new Date(value);return Number.isFinite(d.valueOf())?d.toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):value.slice(0,10)};
 async function libs(){
  const load=file=>w.DiarioChunks?.load?w.DiarioChunks.load(file):new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=file;s.onload=resolve;s.onerror=()=>reject(Error('Biblioteca não disponível: '+file));document.head.appendChild(s)});
@@ -27,11 +34,15 @@ function drawing(doc,P,font){
  const C=Object.fromEntries(Object.entries(colors).map(([k,h])=>{const n=parseInt(h.slice(1),16);return [k,P.rgb((n>>16&255)/255,(n>>8&255)/255,(n&255)/255)]}));
  let pg=null,y=0;
  const text=s=>String(s??'').replace(/\s+/g,' ').trim();
- function rectangle(x,t,width,height,color){pg.drawRectangle({x,y:H-t-height,width,height,color})}
- function line(x,t,x2,t2,color=C.rule){pg.drawLine({start:{x,y:H-t},end:{x:x2,y:H-t2},thickness:.7,color})}
+ function rectangle(x,t,width,height,color,border=null){
+  const opt={x,y:H-t-height,width,height,color};
+  if(border){opt.borderColor=border;opt.borderWidth=.7}
+  pg.drawRectangle(opt);
+ }
+ function line(x,t,x2,t2,color=C.rule,thickness=.7){pg.drawLine({start:{x,y:H-t},end:{x:x2,y:H-t2},thickness,color})}
  function write(s,x,t,opt={}){
   const f=opt.font==='bold'?font.bold:opt.font==='serif'?font.serif:font.sans,sz=opt.size||9,raw=text(s);
-  const width=f.widthOfTextAtSize(raw,sz),left=opt.right?x-width:x;
+  const width=f.widthOfTextAtSize(raw,sz),left=opt.center?x-width/2:opt.right?x-width:x;
   pg.drawText(raw,{x:left,y:H-t-sz,size:sz,font:f,color:opt.color||C.ink});
  }
  function wrap(s,x,t,maxW,opt={}){
@@ -45,13 +56,20 @@ function drawing(doc,P,font){
   }if(acc)lines.push(acc);
   for(const l of lines.slice(0,opt.maxLines||100)){write(l,x,t,opt);t+=lead}return t;
  }
- function page(title,subtitle,cover=false){
+ function page(title,subtitle,cover=false,kicker='ANÁLISES  /  SCREENERS'){
   pg=doc.addPage([W,H]);rectangle(0,0,W,cover?220:65,C.ink);
   write('DIÁRIO DE TRADER',M,19,{font:'bold',size:9,color:C.gold});
-  write('ANÁLISES  /  SCREENERS',W-M,19,{size:8,color:C.white,right:true});
+  write(kicker,W-M,19,{size:8,color:C.white,right:true});
   rectangle(M,cover?191:61,42,3,C.gold);
   if(cover){write('Dossiê de ações',M,78,{font:'serif',size:29,color:C.white});wrap(title,M,122,CW,{font:'bold',size:16,color:C.gold});wrap(subtitle,M,158,CW,{size:10,color:C.white});y=243}
   else{const endTitle=wrap(title,M,82,CW,{font:'serif',size:16,leading:19,maxLines:2});const endSub=wrap(subtitle,M,Math.max(114,endTitle+7),CW,{size:9,color:C.muted,maxLines:2});y=Math.max(154,endSub+19)}
+ }
+ function blankPage(headerH=65,kicker='COMPARATIVO DE ATIVOS  /  DIÁRIO DE TRADER'){
+  pg=doc.addPage([W,H]);rectangle(0,0,W,headerH,C.inkDeep);
+  write('DIÁRIO DE TRADER',M,19,{font:'bold',size:9,color:C.gold});
+  write(kicker,W-M,19,{size:7.6,color:C.white,right:true});
+  rectangle(M,headerH-4,46,2.5,C.gold);
+  y=headerH+18;
  }
  function footer(){
   const n=doc.getPageCount();line(M,793,W-M,793);
@@ -62,9 +80,436 @@ function drawing(doc,P,font){
   write(title,M,y,{size:8.7,color:C.muted});write(value==null?'N/D':num(value,1)+' / '+num(max,0),W-M,y,{font:'bold',size:8.7,right:true});
   rectangle(M,y+17,CW,4,C.rule);if(value!=null)rectangle(M,y+17,CW*Math.max(0,Math.min(1,value/max)),4,C.gold);y+=29;
  }
- const logos={map:null};function logo(tk,x,t,size){return w.DiarioPDFLogos?.desenhar(pg,logos.map,tk,x,t,size,H)||0}
- return {W,H,M,C,CW,page,footer,rectangle,write,wrap,bar,line,logo,logos,get y(){return y},set y(t){y=t}};
+ const logos={map:null};
+ function logo(tk,x,t,size){return w.DiarioPDFLogos?.desenhar(pg,logos.map,tk,x,t,size,H)||0}
+ function logoBadge(tk,x,t,boxSize){
+  rectangle(x,t,boxSize,boxSize,C.white,C.rule);
+  const k=String(tk||'').replace(/USDT$/,'').toUpperCase();
+  const l=logos.map?.get(k);
+  if(l&&l.img){
+   const pad=4,maxW=boxSize-pad*2,maxH=boxSize-pad*2,r=l.r||1;
+   let dw=maxW,dh=dw/r;
+   if(dh>maxH){dh=maxH;dw=dh*r}
+   pg.drawImage(l.img,{x:x+(boxSize-dw)/2,y:H-(t+(boxSize-dh)/2)-dh,width:dw,height:dh});
+   return;
+  }
+  rectangle(x+2,t+2,boxSize-4,boxSize-4,C.inkDeep);
+  write(k.slice(0,4),x+boxSize/2,t+boxSize/2-5,{font:'bold',size:boxSize>=34?9:7.5,color:C.gold,center:true});
+ }
+ function drawImg(img,x,t,width,height){
+  if(!img)return;
+  pg.drawImage(img,{x,y:H-t-height,width,height});
+ }
+ return {W,H,M,C,CW,page,blankPage,footer,rectangle,write,wrap,bar,line,logo,logoBadge,drawImg,logos,get pg(){return pg},get y(){return y},set y(t){y=t}};
 }
+
+/* ==================== v1515: MOTOR VISUAL COMPARATIVO DE ATIVOS ==================== */
+function fotoSetorOperacional(row,idx=0){
+ const tk=String(row?.ticker||'').toUpperCase().replace(/\.SA$/,'');
+ const txt=(String(row?.setor||row?.sector||'')+' '+String(row?.subsetor||row?.segmento||'')+' '+String(row?.empresa||row?.company_name||'')).toLowerCase();
+ if(/^(PRIO|RECV|BRAV|RRRP|ENAT)/.test(tk))return {path:'assets/setores/petroleo-offshore.jpg',legenda:'Plataformas de petróleo e operações offshore'};
+ if(/^(PETR|PBR|XOM|CVX|SHEL|CSAN|UGPA|VBBR)/.test(tk))return {path:'assets/setores/petroleo-fpso.jpg',legenda:'Plataformas, FPSOs e operações integradas de refino'};
+ if(/petr[oó]leo|g[aá]s|oil|offshore|refino|combust/.test(txt)){
+  return idx%2===0
+   ?{path:'assets/setores/petroleo-offshore.jpg',legenda:'Plataformas de petróleo e operações offshore'}
+   :{path:'assets/setores/petroleo-fpso.jpg',legenda:'Plataformas, FPSOs e infraestrutura de refino'};
+ }
+ if(/^(ITUB|BBDC|BBAS|SANB|BPAC|ITSA|B3SA|BBSE|JPM|BAC|WFC|C|GS|MS|NU)/.test(tk)||/banco|financ|segur|cr[eé]dito|holding/.test(txt))
+  return {path:'assets/setores/bancos.jpg',legenda:'Operações bancárias e serviços financeiros'};
+ if(/^(VALE|CSNA|GGBR|GOAU|USIM|CMIN|BHP|RIO|SCCO|FCX)/.test(tk)||/minera|sider|metal|a[cç]o|materiais b[aá]sicos/.test(txt))
+  return {path:'assets/setores/mineracao.jpg',legenda:'Operações de mineração, lavra e logística mineral'};
+ if(/^(AAPL|MSFT|NVDA|GOOG|GOOGL|META|AMZN|AMD|TSM|AVGO|ORCL|CRM|TOTS|LWSA|INTB|WEGE)/.test(tk)||/tecnolog|software|semicond|nuvem|cloud|comunica|internet|equipamentos el[eé]tricos/.test(txt))
+  return {path:'assets/setores/tecnologia.jpg',legenda:'Infraestrutura tecnológica, dados e automação'};
+ if(/^(ELET|AXIA|EQTL|EGIE|CPFE|CPLE|CMIG|TAEE|TRPL|NEOE|AURE|SBSP|SAPR|CSMG|NEE|DUK)/.test(tk)||/energia|el[eé]tric|saneam|utilidade|transmiss/.test(txt))
+  return {path:'assets/setores/energia.jpg',legenda:'Geração, transmissão de energia e infraestrutura'};
+ if(/^(LREN|MGLU|RADL|ASAI|CRFB|NTCO|NATU|ABEV|VIVA|SOMA|ARZZ|WMT|COST|HD|TGT|MELI)/.test(tk)||/varej|consum|com[eé]rcio|aliment|bebid|farm[aá]c/.test(txt))
+  return {path:'assets/setores/varejo.jpg',legenda:'Operações de varejo, logística e distribuição'};
+ return {path:'assets/editorial/empresas.jpg',legenda:'Operações corporativas e infraestrutura setorial'};
+}
+
+async function carregarFotosOperacionais(doc,rows,opts={}){
+ const map=new Map();
+ const custom=opts.fotos||{};
+ await Promise.all((rows||[]).map(async(r,idx)=>{
+  const tk=String(r?.ticker||'').toUpperCase();
+  const meta=fotoSetorOperacional(r,idx);
+  const path=custom[tk]?.path||meta.path;
+  const legenda=custom[tk]?.legenda||meta.legenda;
+  try{
+   let bytes=custom[tk]?.bytes||null;
+   if(!bytes&&typeof fetch==='function'){
+    const resp=await fetch(path,{cache:'force-cache'});
+    if(resp.ok)bytes=new Uint8Array(await resp.arrayBuffer());
+   }
+   if(bytes){
+    const isPng=bytes[0]===0x89&&bytes[1]===0x50;
+    const img=isPng?await doc.embedPng(bytes):await doc.embedJpg(bytes);
+    map.set(tk,{img,legenda,path});
+    return;
+   }
+  }catch{}
+  map.set(tk,{img:null,legenda,path});
+ }));
+ return map;
+}
+
+function extrairIndicadoresComparativo(m,row,study,opts={}){
+ const cur=m==='US'?'US$':'R$';
+ const preco=fin(row?.preco_referencia??row?.preco??row?.cotacao??row?.price);
+ const calcUnico=m==='BR'?intelligence()?.precoJustoAcao:null;
+ let justo=fin(row?.preco_justo??row?.justo??row?.fair_value);
+ if(justo==null&&typeof calcUnico==='function'){
+  try{
+   const base=calcUnico(row,w.DiarioMacroFiscal||{},{yieldAceitavel:Number(opts.yieldAceitavel)||.07});
+   const rk=w.DiarioAnalisesPlus?.precoJustoAtivo?.(row.ticker);
+   justo=fin(rk?.justo??base?.justo??base?.graham??base?.bazin);
+  }catch{}
+ }
+ const margemSeg=fin(row?.margem_seguranca)??(justo!=null&&preco!=null&&justo>0?((justo-preco)/justo)*100:null);
+ const pl=fin(row?.pl??row?.forward_pe??row?.pe);
+ const pvp=fin(row?.pvp??row?.pb);
+ const evEbitda=fin(row?.ev_ebitda);
+ const roe=fin(row?.roe);
+ const roic=fin(row?.roic);
+ const mgEbitda=fin(row?.margem_ebitda??row?.ebitda_margin);
+ const mgLiq=fin(row?.margem_liquida??row?.net_margin);
+ const dy=fin(row?.dividend_yield??row?.dy);
+ const divEbitda=fin(row?.div_liq_ebitda??row?.net_debt_ebitda??row?.divida_liquida_ebitda);
+ const fcf=fin(row?.fcf_yield);
+ const cresc=fin(row?.crescimento_receita_5a??row?.cagr_receita??row?.eps_growth_yoy??row?.crescimento_lucro_5a??row?.crescimento);
+ return {cur,preco,justo,margemSeg,pl,pvp,evEbitda,roe,roic,mgEbitda,mgLiq,dy,divEbitda,fcf,cresc,score:study?.score??null};
+}
+
+function compararMetricas(tkA,tkB,vA,vB,modo){
+ // modo: 'maior' | 'menor_pos' | 'menor'
+ if(vA==null||vB==null)return {vencedor:null,texto:'Sem vantagem conclusiva'};
+ if(modo==='menor_pos'){
+  if(vA<=0||vB<=0)return {vencedor:null,texto:'Sem vantagem conclusiva'};
+  const diff=Math.abs(vA-vB)/Math.max(Math.abs(vA),Math.abs(vB),1e-6);
+  if(diff<0.03)return {vencedor:null,texto:'Sem vantagem conclusiva'};
+  const win=vA<vB?tkA:tkB;return {vencedor:win,texto:win};
+ }
+ if(modo==='menor'){
+  const diff=Math.abs(vA-vB)/Math.max(Math.abs(vA),Math.abs(vB),0.5);
+  if(diff<0.03)return {vencedor:null,texto:'Sem vantagem conclusiva'};
+  const win=vA<vB?tkA:tkB;return {vencedor:win,texto:win};
+ }
+ const diff=Math.abs(vA-vB)/Math.max(Math.abs(vA),Math.abs(vB),0.5);
+ if(diff<0.03)return {vencedor:null,texto:'Sem vantagem conclusiva'};
+ const win=vA>vB?tkA:tkB;return {vencedor:win,texto:win};
+}
+
+function construirTabelaComparativa(m,rows,studies,opts={}){
+ const [rA,rB]=rows,[sA,sB]=studies;
+ const tkA=String(rA.ticker).toUpperCase(),tkB=String(rB.ticker).toUpperCase();
+ const a=extrairIndicadoresComparativo(m,rA,sA,opts);
+ const b=extrairIndicadoresComparativo(m,rB,sB,opts);
+ const fX=v=>v==null?'N/D':num(v,2)+'x';
+ const fP=v=>v==null?'N/D':num(v,1)+'%';
+ const fM=(v,cur)=>v==null?'N/D':cur+' '+num(v,2);
+ const linhas=[
+  {label:'P/L',a:fX(a.pl),b:fX(b.pl),...compararMetricas(tkA,tkB,a.pl,b.pl,'menor_pos')},
+  {label:'P/VP',a:fX(a.pvp),b:fX(b.pvp),...compararMetricas(tkA,tkB,a.pvp,b.pvp,'menor_pos')},
+  {label:'EV/EBITDA',a:fX(a.evEbitda),b:fX(b.evEbitda),...compararMetricas(tkA,tkB,a.evEbitda,b.evEbitda,'menor_pos')},
+  {label:'ROE',a:fP(a.roe),b:fP(b.roe),...compararMetricas(tkA,tkB,a.roe,b.roe,'maior')},
+  {label:'ROIC',a:fP(a.roic),b:fP(b.roic),...compararMetricas(tkA,tkB,a.roic,b.roic,'maior')},
+  {label:'Margem EBITDA',a:fP(a.mgEbitda),b:fP(b.mgEbitda),...compararMetricas(tkA,tkB,a.mgEbitda,b.mgEbitda,'maior')},
+  {label:'Margem líquida',a:fP(a.mgLiq),b:fP(b.mgLiq),...compararMetricas(tkA,tkB,a.mgLiq,b.mgLiq,'maior')},
+  {label:'Dividend yield',a:fP(a.dy),b:fP(b.dy),...compararMetricas(tkA,tkB,a.dy,b.dy,'maior')},
+  {label:'Endividamento (Dív. Líq./EBITDA)',a:fX(a.divEbitda),b:fX(b.divEbitda),...compararMetricas(tkA,tkB,a.divEbitda,b.divEbitda,'menor')},
+  {label:'Geração de caixa (FCF Yield)',a:fP(a.fcf),b:fP(b.fcf),...compararMetricas(tkA,tkB,a.fcf,b.fcf,'maior')},
+  {label:'Crescimento',a:fP(a.cresc),b:fP(b.cresc),...compararMetricas(tkA,tkB,a.cresc,b.cresc,'maior')},
+  {label:'Valuation (Preço justo)',a:fM(a.justo,a.cur),b:fM(b.justo,b.cur),...compararMetricas(tkA,tkB,a.margemSeg,b.margemSeg,'maior')},
+  {label:'Margem de segurança',a:fP(a.margemSeg),b:fP(b.margemSeg),...compararMetricas(tkA,tkB,a.margemSeg,b.margemSeg,'maior')}
+ ];
+ return {tkA,tkB,a,b,linhas};
+}
+
+function derivarProsContras(row,study,ind){
+ const pros=[],cons=[];
+ if(Array.isArray(row?.pontos_positivos)&&row.pontos_positivos.length){
+  for(const p of row.pontos_positivos)if(p)pros.push(String(p));
+ }
+ if(Array.isArray(study?.positives)){
+  for(const p of study.positives)if(p&&!pros.includes(p))pros.push(p);
+ }
+ if(ind.roic!=null&&ind.roic>=14)pros.push('Rentabilidade sobre capital: ROIC de '+num(ind.roic,1)+'% indica alocação eficiente de capital.');
+ if(ind.roe!=null&&ind.roe>=15)pros.push('Retorno ao acionista: ROE de '+num(ind.roe,1)+'% sustenta geração de valor sobre o patrimônio.');
+ if(ind.mgEbitda!=null&&ind.mgEbitda>=35)pros.push('Eficiência operacional: margem EBITDA de '+num(ind.mgEbitda,1)+'% reflete forte controle de custos.');
+ if(ind.fcf!=null&&ind.fcf>=8)pros.push('Geração de caixa: FCF Yield de '+num(ind.fcf,1)+'% amplia flexibilidade para dividendos, recompras ou desalavancagem.');
+ if(ind.cresc!=null&&ind.cresc>=10)pros.push('Crescimento: expansão de '+num(ind.cresc,1)+'% reforça tração operacional.');
+ if(ind.dy!=null&&ind.dy>=6)pros.push('Retorno em proventos: Dividend Yield de '+num(ind.dy,1)+'% contribui para o retorno total.');
+ if(ind.margemSeg!=null&&ind.margemSeg>=12)pros.push('Oportunidade de valuation: margem de segurança estimada em '+num(ind.margemSeg,1)+'% frente ao preço justo calculado.');
+ if(!pros.length)pros.push('Sem pontos positivos adicionais confirmados além dos indicadores já apresentados no snapshot.');
+
+ if(Array.isArray(row?.pontos_negativos)&&row.pontos_negativos.length){
+  for(const c of row.pontos_negativos)if(c)cons.push(String(c));
+ }
+ if(Array.isArray(study?.risks)){
+  for(const c of study.risks)if(c&&!cons.includes(c))cons.push(c);
+ }
+ if(ind.divEbitda!=null&&ind.divEbitda>=2.0)cons.push('Endividamento: Dívida Líquida/EBITDA de '+num(ind.divEbitda,2)+'x exige atenção ao custo de rolagem e ciclos de caixa.');
+ if(ind.mgLiq!=null&&ind.mgLiq<10)cons.push('Pressão sobre margens: margem líquida de '+num(ind.mgLiq,1)+'% deixa menor folga frente a choques operacionais.');
+ if(ind.margemSeg!=null&&ind.margemSeg<0)cons.push('Fragilidade de valuation: cotação atual negocia acima do preço justo estimado ('+num(ind.margemSeg,1)+'%).');
+ if(ind.pl!=null&&ind.pl>18)cons.push('Múltiplo exigente: P/L de '+num(ind.pl,1)+'x embute expectativas elevadas de crescimento futuro.');
+ if(ind.cresc!=null&&ind.cresc<0)cons.push('Desaceleração: taxa de crescimento negativa ('+num(ind.cresc,1)+'%) sinaliza contração recente.');
+ if(!cons.length)cons.push('Validar riscos operacionais, regulatórios, ciclo do setor e demonstrações financeiras completas na fonte original.');
+
+ return {pros:pros.slice(0,5),cons:cons.slice(0,5)};
+}
+
+function construirVereditoComparativo(comp,studies){
+ const {tkA,tkB,a,b}=comp;
+ const [sA,sB]=studies;
+ const scorePair=(vA,vB,modo)=>compararMetricas(tkA,tkB,vA,vB,modo).vencedor;
+ const votar=(checks)=>{
+  let ptsA=0,ptsB=0,valid=0;
+  for(const [va,vb,modo] of checks){
+   const w=scorePair(va,vb,modo);
+   if(w===tkA){ptsA++;valid++}else if(w===tkB){ptsB++;valid++}
+  }
+  if(!valid||ptsA===ptsB)return null;
+  return ptsA>ptsB?tkA:tkB;
+ };
+ const fundWin=votar([[a.score,b.score,'maior'],[a.roe,b.roe,'maior'],[a.roic,b.roic,'maior'],[a.mgEbitda,b.mgEbitda,'maior']]);
+ const valWin=votar([[a.pl,b.pl,'menor_pos'],[a.evEbitda,b.evEbitda,'menor_pos'],[a.pvp,b.pvp,'menor_pos']]);
+ const crescWin=scorePair(a.cresc,b.cresc,'maior');
+ const caixaWin=scorePair(a.fcf,b.fcf,'maior');
+ const rentWin=votar([[a.roic,b.roic,'maior'],[a.roe,b.roe,'maior'],[a.mgLiq,b.mgLiq,'maior']]);
+ const riscoWin=votar([[a.divEbitda,b.divEbitda,'menor'],[sA?.risks?.length??null,sB?.risks?.length??null,'menor'],[sA?.coverage??null,sB?.coverage??null,'maior']]);
+ const msWin=scorePair(a.margemSeg,b.margemSeg,'maior');
+
+ const criterios=[
+  {titulo:'Melhor empresa em fundamentos',vencedor:fundWin,
+   detalhe:fundWin?fundWin+' combina pontuação fundamentalista mais sólida ('+num((fundWin===tkA?a.score:b.score)/10,1)+'/10) e qualidade operacional superior nos dados disponíveis.':'Sem vantagem conclusiva: os fundamentos disponíveis estão equilibrados ou incompletos.'},
+  {titulo:'Melhor valuation',vencedor:valWin,
+   detalhe:valWin?valWin+' negocia a múltiplos mais comprimidos (P/L '+num(valWin===tkA?a.pl:b.pl,1)+'x · EV/EBITDA '+num(valWin===tkA?a.evEbitda:b.evEbitda,1)+'x).':'Sem vantagem conclusiva nos múltiplos de valuation disponíveis.'},
+  {titulo:'Maior potencial de crescimento',vencedor:crescWin,
+   detalhe:crescWin?crescWin+' apresenta ritmo de expansão superior ('+num(crescWin===tkA?a.cresc:b.cresc,1)+'%) na base analisada.':'Sem vantagem conclusiva: dados de crescimento indisponíveis ou equivalentes.'},
+  {titulo:'Melhor geração de caixa',vencedor:caixaWin,
+   detalhe:caixaWin?caixaWin+' lidera em conversão de fluxo de caixa livre (FCF Yield de '+num(caixaWin===tkA?a.fcf:b.fcf,1)+'%).':'Sem vantagem conclusiva em geração de caixa com os dados disponíveis.'},
+  {titulo:'Melhor rentabilidade',vencedor:rentWin,
+   detalhe:rentWin?rentWin+' entrega retorno mais alto sobre capital e patrimônio (ROE '+num(rentWin===tkA?a.roe:b.roe,1)+'% · ROIC '+num(rentWin===tkA?a.roic:b.roic,1)+'%).':'Sem vantagem conclusiva nos indicadores de rentabilidade.'},
+  {titulo:'Menor risco',vencedor:riscoWin,
+   detalhe:riscoWin?riscoWin+' apresenta menor alavancagem relativa (Dív. Líq./EBITDA '+num(riscoWin===tkA?a.divEbitda:b.divEbitda,2)+'x) e menos alertas na auditoria quantitativa.':'Sem vantagem conclusiva: perfis de risco distintos exigem leitura qualitativa individual.'},
+  {titulo:'Melhor margem de segurança',vencedor:msWin,
+   detalhe:msWin?msWin+' oferece maior desconto estimado frente ao preço justo ('+num(msWin===tkA?a.margemSeg:b.margemSeg,1)+'%).':'Sem vantagem conclusiva: preço justo indisponível ou descontos equivalentes.'}
+ ];
+
+ const destaquesA=criterios.filter(c=>c.vencedor===tkA).map(c=>c.titulo.toLowerCase());
+ const destaquesB=criterios.filter(c=>c.vencedor===tkB).map(c=>c.titulo.toLowerCase());
+ const sintese='O duelo '+tkA+' × '+tkB+' evidencia perfis complementares, sem necessidade de forçar uma vencedora absoluta. '+
+  (destaquesA.length?tkA+' se destaca em '+destaquesA.slice(0,3).join(', ')+'. ':tkA+' apresenta indicadores específicos que exigem avaliação contextual. ')+
+  (destaquesB.length?tkB+' ganha tração em '+destaquesB.slice(0,3).join(', ')+'. ':tkB+' traz atributos próprios que complementam a comparação. ')+
+  'A escolha entre os dois ativos depende do objetivo da carteira — equilíbrio entre retorno em caixa/dividendos, crescimento operacional, preço de entrada e tolerância ao risco setorial.';
+ return {criterios,sintese};
+}
+
+function desenharPaginaAberturaComparativa(L,m,rows,studies,comp,fotos){
+ const [rA,rB]=rows,[sA,sB]=studies;
+ const tkA=comp.tkA,tkB=comp.tkB;
+ const refDate=date(rA.updated_at||rB.updated_at||new Date().toISOString().slice(0,10));
+ L.blankPage(144,'DUELO COMPARATIVO DE ATIVOS  •  '+(m==='US'?'NYSE / NASDAQ':'B3 · BRASIL'));
+ L.write(tkA+'  ×  '+tkB,L.M,54,{font:'serif',size:30,color:L.C.white});
+ L.wrap((rA.empresa||rA.company_name||tkA)+'  vs.  '+(rB.empresa||rB.company_name||tkB),L.M,93,L.CW,{font:'bold',size:11.5,color:L.C.gold,maxLines:2});
+ L.write('Relatório Comparativo Institucional  •  Data de referência: '+refDate,L.M,118,{size:8.5,color:L.C.white});
+
+ const gap=15,cardW=(L.CW-gap)/2,topY=160,cardH=430;
+ const pares=[
+  {row:rA,st:sA,ind:comp.a,tk:tkA,foto:fotos.get(tkA),x:L.M},
+  {row:rB,st:sB,ind:comp.b,tk:tkB,foto:fotos.get(tkB),x:L.M+cardW+gap}
+ ];
+ for(const p of pares){
+  L.rectangle(p.x,topY,cardW,cardH,L.C.white,L.C.rule);
+  L.rectangle(p.x,topY,cardW,4,L.C.gold);
+  L.logoBadge(p.tk,p.x+12,topY+16,38);
+  L.write(p.tk,p.x+58,topY+18,{font:'serif',size:18,color:L.C.ink});
+  L.wrap(p.row.empresa||p.row.company_name||p.tk,p.x+58,topY+40,cardW-68,{size:8.4,color:L.C.muted,leading:11,maxLines:2});
+
+  // Faixa de cotação + data de referência
+  L.rectangle(p.x+12,topY+68,cardW-24,42,L.C.paper,L.C.rule);
+  L.write('COTAÇÃO DE REFERÊNCIA',p.x+20,topY+75,{font:'bold',size:6.8,color:L.C.muted});
+  L.write(p.ind.preco!=null?p.ind.cur+' '+num(p.ind.preco,2):'N/D',p.x+20,topY+88,{font:'bold',size:14,color:L.C.ink});
+  L.write('Ref.: '+date(p.row.updated_at||refDate),p.x+cardW-20,topY+91,{size:7.6,color:L.C.muted,right:true});
+
+  // Fotografia real da operação (16:9 sem distorção)
+  const imgX=p.x+12,imgY=topY+120,imgW=cardW-24,imgH=Math.round(imgW*9/16);
+  L.rectangle(imgX,imgY,imgW,imgH,L.C.inkDeep,L.C.rule);
+  if(p.foto?.img){
+   L.drawImg(p.foto.img,imgX,imgY,imgW,imgH);
+  }else{
+   L.write('OPERAÇÃO · '+String(p.row.setor||p.row.sector||p.tk).toUpperCase(),imgX+imgW/2,imgY+imgH/2-5,{font:'bold',size:8,color:L.C.gold,center:true});
+  }
+  L.rectangle(imgX,imgY+imgH,imgW,28,L.C.inkDeep);
+  L.wrap(p.foto?.legenda||'Operações corporativas da companhia',imgX+8,imgY+imgH+6,imgW-16,{size:7.3,color:L.C.white,leading:9.5,maxLines:2});
+
+  // Resumo rápido dentro do card
+  const kTop=imgY+imgH+38;
+  L.write('SETOR',p.x+14,kTop,{font:'bold',size:6.8,color:L.C.muted});
+  L.wrap(p.row.setor||p.row.sector||'Não informado',p.x+14,kTop+11,cardW-28,{font:'bold',size:8.6,color:L.C.ink,maxLines:1});
+  L.line(p.x+14,kTop+29,p.x+cardW-14,kTop+29,L.C.rule);
+
+  const mini=[
+   ['NOTA QUANT',p.ind.score!=null?num(p.ind.score/10,1)+' / 10':'N/D',L.C.ink],
+   ['PREÇO JUSTO',p.ind.justo!=null?p.ind.cur+' '+num(p.ind.justo,2):'N/D',L.C.ink],
+   ['MARGEM SEG.',p.ind.margemSeg!=null?num(p.ind.margemSeg,1)+'%':'N/D',p.ind.margemSeg!=null?(p.ind.margemSeg>=0?L.C.green:L.C.red):L.C.muted],
+   ['DIVIDEND YIELD',p.ind.dy!=null?num(p.ind.dy,1)+'%':'N/D',L.C.green]
+  ];
+  const colW=(cardW-28)/2;
+  mini.forEach(([lbl,val,col],mi)=>{
+   const mx=p.x+14+(mi%2)*colW,my=kTop+38+Math.floor(mi/2)*44;
+   L.rectangle(mx,my,colW-6,36,L.C.paper,L.C.rule);
+   L.write(lbl,mx+8,my+6,{font:'bold',size:6.6,color:L.C.muted});
+   L.write(val,mx+8,my+19,{font:'bold',size:10.2,color:col});
+  });
+ }
+
+ // Guia de leitura do relatório no rodapé da capa
+ const gTop=topY+cardH+18;
+ L.rectangle(L.M,gTop,L.CW,162,L.C.paper,L.C.rule);
+ L.rectangle(L.M,gTop,4,162,L.C.gold);
+ L.write('ESTRUTURA DESTE RELATÓRIO COMPARATIVO',L.M+16,gTop+12,{font:'bold',size:8.8,color:L.C.gold});
+ const passos=[
+  '1. Abertura Visual e Identificação Operacional — logos oficiais, cotações de referência e operações reais de '+tkA+' e '+tkB+'.',
+  '2. Tabela Comparativa Lado a Lado — 13 indicadores-chave com coluna objetiva de vantagem por critério.',
+  '3. Pontos Positivos e Negativos — vantagens competitivas, caixa e rentabilidade versus riscos e fragilidades de cada ativo.',
+  '4. Veredito Comparativo ("Quem leva vantagem neste duelo?") — síntese equilibrada em 7 critérios, sem forçar vencedora absoluta.',
+  '5. Análises Completas Individuais — fundamentos, valuation, preço justo, metodologia e análises técnicas preservados integralmente.'
+ ];
+ let py=gTop+30;
+ for(const st of passos){py=L.wrap(st,L.M+16,py,L.CW-28,{size:8.0,color:L.C.ink,leading:10.8,maxLines:2})+4}
+ L.footer();
+}
+
+function desenharPaginaTabelaComparativa(L,comp){
+ const {tkA,tkB,linhas}=comp;
+ L.blankPage(65,'TABELA COMPARATIVA  •  '+tkA+' × '+tkB);
+ L.write('Tabela comparativa de indicadores',L.M,82,{font:'serif',size:17,color:L.C.ink});
+ L.wrap('Comparação lado a lado dos principais múltiplos, rentabilidade, caixa, dívida e valuation disponíveis na análise.',L.M,105,L.CW,{size:8.6,color:L.C.muted,maxLines:2});
+
+ const tTop=130,rowH=38;
+ const colInd=184,colA=96,colB=96,colV=L.CW-colInd-colA-colB;
+ L.rectangle(L.M,tTop,L.CW,28,L.C.inkDeep);
+ L.write('INDICADOR',L.M+10,tTop+9,{font:'bold',size:7.6,color:L.C.white});
+ L.write(tkA,L.M+colInd+colA-10,tTop+9,{font:'bold',size:8,color:L.C.gold,right:true});
+ L.write(tkB,L.M+colInd+colA+colB-10,tTop+9,{font:'bold',size:8,color:L.C.gold,right:true});
+ L.write('VANTAGEM',L.M+colInd+colA+colB+12,tTop+9,{font:'bold',size:7.6,color:L.C.white});
+
+ let ry=tTop+28;
+ linhas.forEach((row,i)=>{
+  L.rectangle(L.M,ry,L.CW,rowH,i%2?L.C.white:L.C.paper,L.C.rule);
+  L.write(row.label,L.M+10,ry+13,{font:'bold',size:8.4,color:L.C.ink});
+  L.write(row.a,L.M+colInd+colA-10,ry+13,{font:row.vencedor===tkA?'bold':'sans',size:8.8,color:row.vencedor===tkA?L.C.green:L.C.ink,right:true});
+  L.write(row.b,L.M+colInd+colA+colB-10,ry+13,{font:row.vencedor===tkB?'bold':'sans',size:8.8,color:row.vencedor===tkB?L.C.green:L.C.ink,right:true});
+  const vx=L.M+colInd+colA+colB+10;
+  if(row.vencedor){
+   L.rectangle(vx,ry+9,colV-20,20,L.C.greenBg,L.C.greenBd);
+   L.write('Vantagem '+row.vencedor,vx+(colV-20)/2,ry+14,{font:'bold',size:7.8,color:L.C.green,center:true});
+  }else{
+   L.rectangle(vx,ry+9,colV-20,20,L.C.slateBg,L.C.rule);
+   L.write('Sem vantagem conclusiva',vx+(colV-20)/2,ry+14,{size:7.1,color:L.C.muted,center:true});
+  }
+  ry+=rowH;
+ });
+
+ // Placar resumido da tabela
+ const pA=linhas.filter(x=>x.vencedor===tkA).length;
+ const pB=linhas.filter(x=>x.vencedor===tkB).length;
+ const pN=linhas.length-pA-pB;
+ L.rectangle(L.M,ry+14,L.CW,64,L.C.goldSoft,L.C.rule);
+ L.write('LEITURA OBJETIVA DA TABELA',L.M+12,ry+24,{font:'bold',size:8,color:L.C.gold});
+ L.wrap('Critérios com vantagem identificada: '+tkA+' lidera em '+pA+' indicador(es), '+tkB+' lidera em '+pB+' indicador(es) e '+pN+' critério(s) não apresentam vantagem conclusiva (por ausência de dado ou empate técnico abaixo de 3%). Indicadores isolados não substituem a leitura qualitativa e setorial.',L.M+12,ry+38,L.CW-24,{size:8,color:L.C.ink,leading:11,maxLines:3});
+ L.footer();
+}
+
+function desenharPaginaProsContras(L,rows,studies,comp){
+ const [rA,rB]=rows,[sA,sB]=studies;
+ const pcA=derivarProsContras(rA,sA,comp.a);
+ const pcB=derivarProsContras(rB,sB,comp.b);
+ L.blankPage(65,'PONTOS POSITIVOS E NEGATIVOS  •  '+comp.tkA+' × '+comp.tkB);
+ L.write('Pontos positivos e negativos',L.M,82,{font:'serif',size:17,color:L.C.ink});
+ L.wrap('Síntese dos pontos fortes e das fragilidades de cada empresa, utilizando exclusivamente os dados da análise original.',L.M,105,L.CW,{size:8.6,color:L.C.muted,maxLines:2});
+
+ const blocos=[
+  {tk:comp.tkA,nome:rA.empresa||rA.company_name||comp.tkA,setor:rA.setor||rA.sector||'',pc:pcA,top:132},
+  {tk:comp.tkB,nome:rB.empresa||rB.company_name||comp.tkB,setor:rB.setor||rB.sector||'',pc:pcB,top:464}
+ ];
+ const blocoH=314,colGap=12,colW=(L.CW-colGap)/2;
+ for(const b of blocos){
+  // Cabeçalho da empresa
+  L.rectangle(L.M,b.top,L.CW,38,L.C.inkDeep);
+  L.logoBadge(b.tk,L.M+8,b.top+5,28);
+  L.write(b.tk+'  —  '+b.nome,L.M+44,b.top+9,{font:'bold',size:10.2,color:L.C.white});
+  L.write(b.setor||'Setor não informado',L.M+44,b.top+23,{size:7.6,color:L.C.gold});
+
+  const boxTop=b.top+44,boxH=blocoH-44;
+  // Bloco Pontos Positivos (verde)
+  L.rectangle(L.M,boxTop,colW,boxH,L.C.greenBg,L.C.greenBd);
+  L.rectangle(L.M,boxTop,colW,3.5,L.C.green);
+  L.write('PONTOS POSITIVOS',L.M+11,boxTop+12,{font:'bold',size:8.6,color:L.C.green});
+  let py=boxTop+30;
+  for(const item of b.pc.pros){
+   if(py>boxTop+boxH-26)break;
+   py=L.wrap('+  '+item,L.M+11,py,colW-22,{size:8,color:L.C.ink,leading:11.2,maxLines:4})+7;
+  }
+
+  // Bloco Pontos Negativos (vermelho)
+  const rx=L.M+colW+colGap;
+  L.rectangle(rx,boxTop,colW,boxH,L.C.redBg,L.C.redBd);
+  L.rectangle(rx,boxTop,colW,3.5,L.C.red);
+  L.write('PONTOS NEGATIVOS E RISCOS',rx+11,boxTop+12,{font:'bold',size:8.6,color:L.C.red});
+  let ny=boxTop+30;
+  for(const item of b.pc.cons){
+   if(ny>boxTop+boxH-26)break;
+   ny=L.wrap('−  '+item,rx+11,ny,colW-22,{size:8,color:L.C.ink,leading:11.2,maxLines:4})+7;
+  }
+ }
+ L.footer();
+}
+
+function desenharPaginaVeredito(L,comp,studies){
+ const ver=construirVereditoComparativo(comp,studies);
+ L.blankPage(65,'VEREDITO COMPARATIVO  •  '+comp.tkA+' × '+comp.tkB);
+ L.write('Quem leva vantagem neste duelo?',L.M,82,{font:'serif',size:18,color:L.C.ink});
+ L.wrap('Comparação estruturada por critério decisório, destacando onde cada empresa se sobressai sem forçar vencedora absoluta.',L.M,106,L.CW,{size:8.6,color:L.C.muted,maxLines:2});
+
+ let cy=134;
+ const cardH=66;
+ for(const c of ver.criterios){
+  L.rectangle(L.M,cy,L.CW,cardH,L.C.white,L.C.rule);
+  L.rectangle(L.M,cy,4,cardH,c.vencedor?L.C.green:L.C.muted);
+  L.write(c.titulo.toUpperCase(),L.M+14,cy+11,{font:'bold',size:8.3,color:L.C.ink});
+  const badgeW=148,bx=L.M+L.CW-badgeW-12;
+  if(c.vencedor){
+   L.rectangle(bx,cy+8,badgeW,20,L.C.greenBg,L.C.greenBd);
+   L.write('Vantagem: '+c.vencedor,bx+badgeW/2,cy+13,{font:'bold',size:8.2,color:L.C.green,center:true});
+  }else{
+   L.rectangle(bx,cy+8,badgeW,20,L.C.slateBg,L.C.rule);
+   L.write('Sem vantagem conclusiva',bx+badgeW/2,cy+13,{size:7.4,color:L.C.muted,center:true});
+  }
+  L.wrap(c.detalhe,L.M+14,cy+32,L.CW-28,{size:8.2,color:L.C.muted,leading:11.5,maxLines:2});
+  cy+=cardH+8;
+ }
+
+ // Bloco de síntese equilibrada
+ const sTop=cy+8;
+ L.rectangle(L.M,sTop,L.CW,114,L.C.inkDeep);
+ L.rectangle(L.M,sTop,L.CW,3,L.C.gold);
+ L.write('SÍNTESE DO DUELO  •  DIFERENÇAS E DESTAQUES',L.M+16,sTop+14,{font:'bold',size:8.8,color:L.C.gold});
+ L.wrap(ver.sintese,L.M+16,sTop+34,L.CW-32,{size:8.8,color:L.C.white,leading:13,maxLines:5});
+ L.footer();
+}
+
+async function renderizarBlocoComparativo(L,doc,m,rows,studies,opts={}){
+ const fotos=await carregarFotosOperacionais(doc,rows,opts);
+ const comp=construirTabelaComparativa(m,rows,studies,opts);
+ desenharPaginaAberturaComparativa(L,m,rows,studies,comp,fotos);
+ desenharPaginaTabelaComparativa(L,comp);
+ desenharPaginaProsContras(L,rows,studies,comp);
+ desenharPaginaVeredito(L,comp,studies);
+ return {comp,fotos};
+}
+
 function cover(L,market,rows,studies,opts={}){
  const scored=studies.filter(x=>x.score!==null).length,verified=studies.filter(x=>x.validated).length;
  L.page(market==='BR'?'Brasil  |  B3':'Estados Unidos  |  NYSE e NASDAQ', (opts.automatic?'Top '+rows.length+' automático  •  ':'')+rows.length+' empresas  •  '+scored+' com score  •  '+verified+' com cálculo conferido',true);
@@ -104,6 +549,28 @@ function individual(L,m,row,st,i,total,opts={}){
  for(const v of (st.risks.length?st.risks:['Validar preço, demonstrações, riscos e premissas do setor.']).slice(0,3)){L.y=L.wrap('• '+v,L.M,L.y,L.CW,{size:8.3,leading:12,maxLines:2})+4}
  L.y+=10;L.line(L.M,L.y,L.W-L.M,L.y);L.y+=8;
  L.y=L.wrap('FONTES: '+st.sources.join(', ')+'. Competência do balanço: '+date(st.competence)+'. Coleta: '+date(st.fundamentals_at)+'. Técnico: '+date(st.technical_at)+'. Cobertura: '+num(st.coverage,0)+'%.',L.M,L.y,L.CW,{size:7.7,color:L.C.muted,leading:11,maxLines:3});L.footer();
+}
+function individualTecnica(L,row){
+ const tec=row?.tecnico||row?.livermore;
+ if(!tec)return;
+ L.page('Análise Técnica Individual  —  '+String(row.ticker).toUpperCase(),(row.empresa||row.company_name||row.ticker)+'  |  Indicadores gráficos preservados da análise');
+ L.logo(row.ticker,L.W-L.M-34,76,34);
+ if(tec.veredito){
+  L.write('LEITURA TÉCNICA',L.M,L.y,{font:'bold',size:9,color:L.C.gold});
+  L.write(String(tec.veredito).toUpperCase(),L.M,L.y+18,{font:'serif',size:18,color:L.C.ink});
+  L.y+=50;
+ }
+ const fatos=Array.isArray(tec.fatos)?tec.fatos:[];
+ if(fatos.length){
+  L.write('INDICADORES GRÁFICOS E ESTRUTURA',L.M,L.y,{font:'bold',size:9.5,color:L.C.gold});L.y+=20;
+  for(const f of fatos){L.y=L.wrap('•  '+f,L.M,L.y,L.CW,{size:9,leading:13.5})+6}
+ }
+ if(tec.resumo){
+  L.y+=10;
+  L.rectangle(L.M,L.y,L.CW,76,L.C.panel,L.C.rule);
+  L.wrap(tec.resumo,L.M+12,L.y+12,L.CW-24,{size:8.8,leading:13,maxLines:5});
+ }
+ L.footer();
 }
 function methodology(L,m,opts={}){
  L.page('Como o score é calculado','Metodologia, validação, premissas e limitações');
@@ -183,8 +650,9 @@ async function build(m,rows,opts={}){
   if(invalid.length)throw Error('Documento/score não homologado: '+invalid.map(r=>r.ticker).join(', ').slice(0,90));
  }
  const hash=await hashSnapshot({tipo:'fundamental',m,metodo:'quant_v2_score / app v798',rows,automatic:!!opts.automatic,medianas:opts.medians||null,yieldAceitavel:opts.yieldAceitavel||.07});
-  const P=await libs(),doc=await P.PDFDocument.create();
- doc.setTitle((opts.automatic?'Top 10 automático':'Dossiê de ações')+' '+m+' - Diário de Trader');doc.setAuthor('Diário de Trader');
+ const P=await libs(),doc=await P.PDFDocument.create();
+ const ehComparativo=opts.comparativo===true&&!opts.automatic&&rows.length===2;
+ doc.setTitle((ehComparativo?'Comparativo '+rows[0].ticker+' x '+rows[1].ticker:opts.automatic?'Top 10 automático':'Dossiê de ações')+' '+m+' - Diário de Trader');doc.setAuthor('Diário de Trader');
  doc.setSubject('Rastreabilidade do snapshot: SHA-256 '+hash+'; fonte quant_v2_score; metodologia v798');
  doc.setKeywords(['quant_v2_score','sha256:'+hash,'v798','cálculo determinístico']);
  doc.registerFontkit(w.fontkit);
@@ -197,15 +665,23 @@ async function build(m,rows,opts={}){
  // Adicionar rastreabilidade sem alterar a composição editorial de capas e fichas.
  const fontesOficiais=rows.filter(r=>r.documento_balanco_id&&r.documento_balanco_url&&
   /^https:\/\/(?:dados\.cvm\.gov\.br|www\.sec\.gov)\//.test(r.documento_balanco_url));
- 
+
  const studies=rows.map(r=>{
-    const study=intelligence().diagnostics(m,r,Date.now(),opts.medians||null);
-    // O retorno ao acionista no modelo US usa Dividend Yield validado, não exige buyback.
-    if(m==='US'&&r.dividend_yield!=null&&Number.isFinite(Number(r.dividend_yield)))
-      study.risks=study.risks.filter(v=>!v.startsWith('Total Yield sem evidência suficiente'));
-    return study;
-  });
- cover(L,m,rows,studies,opts);rows.forEach((r,i)=>individual(L,m,r,studies[i],i,rows.length,opts));methodology(L,m,opts);if(m==='BR')valuationPage(L,rows,opts);
+   const study=intelligence().diagnostics(m,r,Date.now(),opts.medians||null);
+   // O retorno ao acionista no modelo US usa Dividend Yield validado, não exige buyback.
+   if(m==='US'&&r.dividend_yield!=null&&Number.isFinite(Number(r.dividend_yield)))
+     study.risks=study.risks.filter(v=>!v.startsWith('Total Yield sem evidência suficiente'));
+   return study;
+ });
+ if(ehComparativo){
+  await renderizarBlocoComparativo(L,doc,m,rows,studies,opts);
+  rows.forEach((r,i)=>individual(L,m,r,studies[i],i,rows.length,opts));
+  rows.forEach(r=>individualTecnica(L,r));
+  if(m==='BR')valuationPage(L,rows,opts);
+  methodology(L,m,opts);
+ }else{
+  cover(L,m,rows,studies,opts);rows.forEach((r,i)=>individual(L,m,r,studies[i],i,rows.length,opts));methodology(L,m,opts);if(m==='BR')valuationPage(L,rows,opts);
+ }
  if(fontesOficiais.length){
   L.page('Proveniência documental','URLs declaradas no snapshot; vínculo individual da métrica ainda pode ser parcial');
   for(const row of fontesOficiais){
@@ -215,14 +691,28 @@ async function build(m,rows,opts={}){
   L.footer();
  }
  for(const pg of doc.getPages()){
-  pg.drawText('Diário de Trader · Dossiê Quantitativo',{
+  pg.drawText(ehComparativo?'Diário de Trader · Comparativo de Ativos':'Diário de Trader · Dossiê Quantitativo',{
    x:43,y:20,font:loaded[0],size:6,color:P.rgb(.38,.42,.46)});
  }
- return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:(opts.automatic?'Top10-Quantitativo-':'Dossie-')+m+'-'+new Date().toISOString().slice(0,10)+'-'+rows.length+'-acoes.pdf',pages:doc.getPageCount()};
+ const fname=ehComparativo
+  ?('Comparativo-'+String(rows[0].ticker)+'-x-'+String(rows[1].ticker)+'-'+new Date().toISOString().slice(0,10)+'.pdf')
+  :((opts.automatic?'Top10-Quantitativo-':'Dossie-')+m+'-'+new Date().toISOString().slice(0,10)+'-'+rows.length+'-acoes.pdf');
+ return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:fname,pages:doc.getPageCount()};
 }
+
+/* Reutilização direta por pesquisa-pdf.js (COMPARE A B) sem duplicar gerador. */
+async function desenharAberturaComparativaNoDoc(doc,P,fonts,m,rows,opts={}){
+ if(!Array.isArray(rows)||rows.length!==2||!intelligence())return false;
+ const L=drawing(doc,P,{sans:fonts.sans,bold:fonts.bold,serif:fonts.serif||fonts.bold});
+ L.logos.map=await (w.DiarioPDFLogos?.carregar(doc,rows.map(r=>r.ticker))||new Map());
+ const studies=rows.map(r=>intelligence().diagnostics(m||'BR',r,Date.now(),opts.medians||null));
+ await renderizarBlocoComparativo(L,doc,m||'BR',rows,studies,opts);
+ return true;
+}
+
 async function share(m,rows,opts={},ticket=null){
- try{return await w.DiarioPDFiOS.deliver(await build(m,rows,opts),'Dossiê de ações — Diário de Trader',ticket)}
+ try{return await w.DiarioPDFiOS.deliver(await build(m,rows,opts),opts.comparativo?'Comparativo de ativos — Diário de Trader':'Dossiê de ações — Diário de Trader',ticket)}
  catch(e){ticket?.close?.();throw e}
 }
-w.DiarioScreenersRelatorio={build,share};
+w.DiarioScreenersRelatorio={build,share,desenharAberturaComparativaNoDoc,fotoSetorOperacional,construirTabelaComparativa,construirVereditoComparativo};
 })(window);

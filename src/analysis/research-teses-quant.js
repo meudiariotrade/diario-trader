@@ -2637,6 +2637,23 @@ function marcarEstruturaPernas(o,px,opgRow,nowMs,agora){
   }
  });
 }
+
+/* v1515: Adaptador reutilizável para o componente visual DiarioCarteiraCards (preserva 100% dos dados, cálculos e botões). */
+function ccApi(){return root.DiarioCarteiraCards||null;}
+function ccSeries(item){
+ if(Array.isArray(item?.sparkline)&&item.sparkline.length>=2)return item.sparkline;
+ if(Array.isArray(item?.hist)&&item.hist.length>=2)return item.hist.map(x=>typeof x==='number'?x:N(x?.c??x?.v??x?.p)).filter(v=>v>0);
+ return null;
+}
+function ccFmtSignMoney(v,cur='R$'){
+ if(v==null||!Number.isFinite(Number(v)))return '—';
+ const n=Number(v);return (n>=0?'+':'−')+cur+' '+fmt(Math.abs(n),2);
+}
+function ccFmtSignPct(v,dec=2){
+ if(v==null||!Number.isFinite(Number(v)))return '—';
+ const n=Number(v);return (n>=0?'+':'−')+fmt(Math.abs(n),dec)+'%';
+}
+
 let __diagEstOpc=null;
 /* v1501: badge CALL/PUT padronizada (CLAUDE.md §2): verde-escuro translúcido para CALL, vermelho-escuro para PUT, sem reticências. */
 function badgeOpc(tipo){return tipo==='P'?'<span class="rtq-opt-badge put">PUT</span>':'<span class="rtq-opt-badge call">CALL</span>';}
@@ -2650,19 +2667,42 @@ function cardEstruturaOpc(o,{logoTk,realMap,dimOp,ctxAvOp,isProf}){
   '<li>'+badgeOpc(p.tipo)+'<b>'+(p.lado>0?'Compra':'Venda')+(N(p.qtd)>1?' '+p.qtd+'×':'')+'</b><span>K '+fmt(p.k)+'</span><span>R$ '+fmt(p.premio)+'</span>'+(p.cod?'<code>'+E(p.cod)+'</code>':'')+'</li>').join('')+'</ul>';
  const d=o.status==='ativa'&&dimOp?.porId?.get(o.id);
  const fam=FAMILIAS_OPC[o.familia]||'Estrutura';
- return '<article class="rtq-card rtq-card-opcoes"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(o.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · '+(isProf?'PROFIT':'TEÓRICO')+'</span> '+seloCarteiraReal(o.ticker,realMap,'R$')+' <b>'+E(o.ticker)+'</b> <small>'+E(o.estrutura)+' · Venc. '+E(vencBr)+(o.criadaEm?' · Ent. '+E(fmtDataCurta(o.criadaEm)):'')+'</small></div></div><span class="rtq-pill '+(o.retornoPct>=0?'ativa':'stopada')+'">'+(o.retornoPct>=0?'+':'−')+fmt(Math.abs(o.retornoPct||0),1)+'%</span></div>'+
-  pernas+
-  '<div class="rtq-kv"><div><span>Spot ent. / atual</span><b>R$ '+fmt(o.spotEntrada)+' / '+fmt(o.spotAtual)+'</b></div><div><span>'+(cred?'Crédito recebido':'Débito pago')+'</span><b>R$ '+fmt(cred?o.credito:o.debito)+'</b></div>'+
-  '<div><span>Perda máx.</span><b>R$ '+fmt(o.perdaMax)+'</b></div><div><span>Ganho máx.</span><b>'+ganho+'</b></div>'+
-  '<div><span>Equilíbrio'+((o.equilibrios||[]).length>1?'s':'')+'</span><b>'+(eqs||'—')+'</b></div><div><span>Vencimento'+(o.dataBalanco?' · Balanço':'')+'</span><b>'+E(vencBr)+(o.dataBalanco?' · '+E(String(o.dataBalanco).split('-').reverse().join('/')):'')+'</b></div></div>'+
+ const cc=ccApi();
+ const actsOpc='<button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="opcoes">Avaliar c/ Áurea</button><button type="button" class="btn s" data-rtq-diario-op="'+E(o.id)+'" title="Abrir no seu Diário (Trades) pré-preenchido">✍ Diário</button><button type="button" class="btn s" data-rtq-tg-op="'+E(o.id)+'">✈ Telegram</button>';
+ const extraOpc=pernas+
   '<p class="rtq-meta">'+E(fam)+' · '+E(o.fonte||'')+(o.marcacao&&o.marcacao!==o.fonte?' · marcação: '+E(o.marcacao):'')+' · '+E(o.premioTxt||'')+'</p>'+
   (d?'<p class="rtq-meta rtq-dim">💼 Pelo capital: '+(d.lotes?'<b>'+d.lotes+' lote'+(d.lotes>1?'s':'')+' ('+d.qtd+' opções por perna)</b> · perda máxima total R$ '+fmt(d.alocado,2)+(o.ganhoIlimitado?'':' · ganho máx. R$ '+fmt(d.ganhoMax,2)):E(d.motivo))+'</p>':'')+
   (o.status==='ativa'?avisosMesaHtml(avisosMesaCard(o,'opcoes',ctxAvOp)):'')+
-  '<div class="rtq-why"><b>Entrada:</b> '+E(o.criterioEntrada||'')+'</div>'+
-  '<div class="rtq-why"><b>Invalidação:</b> '+E(o.invalidacao||'')+'</div>'+
-  (o.status!=='ativa'&&o.motivoEncerramento?'<p class="rtq-meta" role="status">Encerrada: '+E(o.motivoEncerramento)+'.</p>':'')+
-  '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(o.explicacao||o.tese||'')+'</div>'+
-  '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="opcoes">Avaliar c/ Áurea</button><button type="button" class="btn s" data-rtq-diario-op="'+E(o.id)+'" title="Abrir no seu Diário (Trades) pré-preenchido">✍ Diário</button><button type="button" class="btn s" data-rtq-tg-op="'+E(o.id)+'">✈ Telegram</button></div></article>';
+  (o.criterioEntrada?'<p class="rtq-meta"><b>Entrada:</b> '+E(o.criterioEntrada)+'</p>':'')+
+  (o.invalidacao?'<p class="rtq-meta"><b>Invalidação:</b> '+E(o.invalidacao)+'</p>':'')+
+  (o.status!=='ativa'&&o.motivoEncerramento?'<p class="rtq-meta" role="status">Encerrada: '+E(o.motivoEncerramento)+'.</p>':'');
+ if(cc){
+  const strikes=(o.pernas||[]).map(p=>fmt(p.k)).join(' / ');
+  return cc.renderCard({
+   modalidade:'opcoes',cardClass:'rtq-card-opcoes',
+   logoHtml:logoTk(o.ticker,36),ticker:o.ticker,company:o.estrutura,
+   subline:'Venc. '+vencBr+(o.criadaEm?' · Ent. '+fmtDataCurta(o.criadaEm):''),
+   categoryHtml:'<span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · '+(isProf?'PROFIT':'TEÓRICO')+'</span>',
+   badgesHtml:seloCarteiraReal(o.ticker,realMap,'R$'),
+   price:'R$ '+fmt(o.spotAtual),pctLabel:ccFmtSignPct(o.retornoPct||0,1),isPos:(o.retornoPct||0)>=0,
+   finRes:(cred?'Crédito ':'Débito ')+'R$ '+fmt(cred?o.credito:o.debito),finResTone:'neu',
+   sparkline:ccSeries(o),
+   kpis:[
+    {label:'Tipo',value:fam},
+    {label:'Strike',value:strikes||'—'},
+    {label:'Vencimento',value:vencBr},
+    {label:'Prêmio',value:'R$ '+fmt(cred?o.credito:o.debito)},
+    {label:'Débito / Crédito',value:cred?'Crédito':'Débito'},
+    {label:'Risco máx.',value:'R$ '+fmt(o.perdaMax),tone:'neg'},
+    {label:'Ganho máx.',html:ganho,tone:'pos'},
+    {label:'Breakeven',html:eqs||'—'},
+    {label:'Payoff',value:o.payoff!=null?fmt(o.payoff,2)+'×':'—'}
+   ],
+   extraHtml:extraOpc,whyText:o.explicacao||o.tese||'',actionsHtml:actsOpc
+  });
+ }
+ return '<article class="rtq-card rtq-card-opcoes"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(o.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · '+(isProf?'PROFIT':'TEÓRICO')+'</span> '+seloCarteiraReal(o.ticker,realMap,'R$')+' <b>'+E(o.ticker)+'</b> <small>'+E(o.estrutura)+' · Venc. '+E(vencBr)+(o.criadaEm?' · Ent. '+E(fmtDataCurta(o.criadaEm)):'')+'</small></div></div><span class="rtq-pill '+(o.retornoPct>=0?'ativa':'stopada')+'">'+(o.retornoPct>=0?'+':'−')+fmt(Math.abs(o.retornoPct||0),1)+'%</span></div>'+
+  extraOpc+'<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(o.explicacao||o.tese||'')+'</div><div class="rtq-acts">'+actsOpc+'</div></article>';
 }
 /** Resumo por estratégia (quantas ativas de cada) e o que ficou de fora na última varredura, com o motivo calculado. */
 function renderResumoEstrategiasOpc(ops){
@@ -5536,9 +5576,43 @@ function renderCentralTeses(manualHtml){
    {k:'opcoes',cls:'opcoes',tag:'OPÇÕES · PROFIT',nome:'Travas de Risco Definido',ret:(retOps>=0?'+':'')+fmt(retOps,1)+'%',ok:retOps>=0,m1:opsAtv.length+' ativas · '+opsProf+' Profit',m2:'100% risco definido',top:opsAtv.slice(0,4).map(x=>x.ticker).join(', ')||'—'}
   ];
 
-  body=renderAvisoRecomeco()+renderPatrimonioGeral()+'<div class="rtq-kpis">'+
+  const ccG=ccApi();
+  let resumoInteiraHtml='';
+  if(ccG){
+   const pt=getPatrimonio(),div=divisaoPatrimonio(pt);
+   const patTot=div.total>0?reais(div.total):'Não informado';
+   const retsValidos=[retM,retUS,retF,retE].filter(v=>Number.isFinite(v));
+   const retAcum=retsValidos.length?R(retsValidos.reduce((a,b)=>a+b,0)/retsValidos.length,2):0;
+   const d1List=todosAtivos.map(p=>N(p.varDiaPct??p.d1)).filter(v=>Number.isFinite(v)&&v!==0);
+   const retDia=d1List.length?R(d1List.reduce((a,b)=>a+b,0)/d1List.length,2):null;
+   const expExt=N(pt.alocacao?.us)+N(pt.alocacao?.etfs)*0.5;
+   const expBr=Math.max(0,100-expExt);
+   const classesDist=[
+    {nome:'Renda Fixa',pct:N(pt.alocacao?.rf),pctTxt:fmt(N(pt.alocacao?.rf),0)+'%'},
+    {nome:'Ações Brasil',pct:N(pt.alocacao?.mensal),pctTxt:fmt(N(pt.alocacao?.mensal),0)+'%'},
+    {nome:'Ações EUA',pct:N(pt.alocacao?.us),pctTxt:fmt(N(pt.alocacao?.us),0)+'%'},
+    {nome:'FIIs',pct:N(pt.alocacao?.fiis),pctTxt:fmt(N(pt.alocacao?.fiis),0)+'%'},
+    {nome:'ETFs All Weather',pct:N(pt.alocacao?.etfs),pctTxt:fmt(N(pt.alocacao?.etfs),0)+'%'},
+    {nome:'Swing & Opções',pct:N(pt.alocacao?.tec)+N(pt.alocacao?.opcoes),pctTxt:fmt(N(pt.alocacao?.tec)+N(pt.alocacao?.opcoes),0)+'%'}
+   ].filter(c=>c.pct>0);
+   const partPos=todosAtivos.slice(0,10).map(p=>({ticker:p.ticker,classe:p.segmento?'FII':p.quad?'ETF':p.market==='US'?'EUA':'BR',pesoTxt:p.pesoPct?fmt(p.pesoPct,1)+'%':fmt(100/Math.max(1,todosAtivos.length),1)+'%'}));
+   resumoInteiraHtml=ccG.renderResumoCarteiraInteira({
+    patrimonio:patTot,resultadoAcum:ccFmtSignPct(retAcum,2),resAcumPos:retAcum>=0,
+    resultadoDia:retDia!=null?ccFmtSignPct(retDia,2):'Aguardando pregão',resDiaPos:(retDia??0)>=0,
+    expBrPct:expBr,expExtPct:expExt,classes:classesDist,posicoes:partPos,
+    badge:todosAtivos.length+' ativos · '+opsAtv.length+' opções'
+   });
+  }
+  body=renderAvisoRecomeco()+renderPatrimonioGeral()+resumoInteiraHtml+'<div class="rtq-kpis">'+
    [['Carteiras ativas','7 mesas'],['Ativos monitorados',todosAtivos.length+opsAtv.length],['Na sua Carteira real',realMap.size?(nNaCarteira+' em comum'):'Sem posições'],['Relatórios','Semanal + Mensal']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
-   '<div class="rtq-grid">'+desks.map(d=>'<article class="rtq-card rtq-card-'+d.cls+'"><div class="rtq-card-top"><div><span class="rtq-desk-tag rtq-tag-'+d.cls+'">'+E(d.tag)+'</span> <b>'+E(d.nome)+'</b></div><span class="rtq-pill '+(d.ok?'ativa':'stopada')+'">'+E(d.ret)+'</span></div>'+
+   '<div class="rtq-grid">'+desks.map(d=>ccG?ccG.renderCard({
+    modalidade:'geral',cardClass:'rtq-card-'+d.cls,
+    ticker:d.nome,company:'Destaques: '+d.top,
+    categoryHtml:'<span class="rtq-desk-tag rtq-tag-'+d.cls+'">'+E(d.tag)+'</span>',
+    pctLabel:d.ret,isPos:d.ok,
+    kpis:[{label:'Cobertura',value:d.m1},{label:'Métrica chave',value:d.m2}],
+    actionsHtml:'<button type="button" class="btn s" data-rtq-sub="'+d.k+'">Abrir mesa</button>'
+   }):'<article class="rtq-card rtq-card-'+d.cls+'"><div class="rtq-card-top"><div><span class="rtq-desk-tag rtq-tag-'+d.cls+'">'+E(d.tag)+'</span> <b>'+E(d.nome)+'</b></div><span class="rtq-pill '+(d.ok?'ativa':'stopada')+'">'+E(d.ret)+'</span></div>'+
     '<div class="rtq-kv"><div><span>Cobertura</span><b>'+E(d.m1)+'</b></div><div><span>Métrica chave</span><b>'+E(d.m2)+'</b></div></div>'+
     '<p class="rtq-meta">Destaques: '+E(d.top)+'</p>'+
     '<div class="rtq-acts"><button type="button" class="btn s" data-rtq-sub="'+d.k+'">Abrir mesa</button></div></article>').join('')+'</div>'+
@@ -5572,10 +5646,41 @@ function renderCentralTeses(manualHtml){
    renderBlocoFatoresStress(pos)+
    (pos.length?'<div class="rtq-grid">'+pos.map((p,idx)=>{
     const ap=sim.porTicker.get(p.ticker),cv=cotVivo(p.ticker,p.precoAtual),pxAt=cv.px??p.precoAtual,retAt=p.precoEntrada>0&&pxAt>0?R(((pxAt/p.precoEntrada)-1)*100,2):(p.retornoPct||0);
+    const cc=ccApi();
+    const actsM='<button type="button" class="btn s" data-fa-abrir="'+E(p.ticker)+'">Ficha</button><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(p.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(p.ticker)+'" data-rtq-tipo="munger">Munger Crítico</button>';
+    if(cc){
+     const qtd=ap?.qtd||0,inv=ap?.alocado||0,vm=qtd>0&&pxAt>0?R(qtd*pxAt,2):inv;
+     const plAb=qtd>0&&p.precoEntrada>0&&pxAt>0?R((pxAt-p.precoEntrada)*qtd,2):null;
+     const d1Pct=N(p.varDiaPct??p.d1),plDia=qtd>0&&pxAt>0&&d1Pct!==0?R(vm*(d1Pct/100),2):null;
+     return cc.renderCard({
+      modalidade:'mensal',cardClass:'rtq-card-mensal',
+      logoHtml:logoTk(p.ticker,36),rank:idx+1,ticker:p.ticker,
+      company:(p.empresa||p.ticker)+(p.setor?' · '+p.setor:''),
+      subline:ap?(ap.qtd+' ações | R$ '+fmt(vm,2)):'Saúde '+fmt(p.saude5,2)+'/5 · F-Score '+p.fscore+'/9',
+      categoryHtml:'<span class="rtq-desk-tag rtq-tag-mensal">CARTEIRA BR</span>',
+      badgesHtml:seloCarteiraReal(p.ticker,realMap,'R$'),
+      priceHtml:'R$ '+fmt(pxAt),priceAttr:pu(p.ticker,'BR','px',{cur:'R$'}),
+      pctLabel:ccFmtSignPct(retAt,2),isPos:retAt>=0,
+      finRes:plAb!=null?ccFmtSignMoney(plAb,'R$'):'',
+      sparkline:ccSeries(p),
+      kpis:[
+       {label:'Qtd ações',value:ap?String(ap.qtd):'—'},
+       {label:'Preço médio',value:'R$ '+fmt(p.precoEntrada)},
+       {label:'Preço atual',labelHtml:tagSrc(cv.src,p.ticker,'BR'),html:'R$ '+fmt(pxAt),valAttr:pu(p.ticker,'BR','px',{cur:'R$'})},
+       {label:'P&L aberto',value:ccFmtSignMoney(plAb,'R$'),tone:plAb!=null?(plAb>=0?'pos':'neg'):'neu'},
+       {label:'P&L dia',value:plDia!=null?ccFmtSignMoney(plDia,'R$'):'—',tone:plDia!=null?(plDia>=0?'pos':'neg'):'neu'},
+       {label:'P&L total',value:ccFmtSignMoney(plAb,'R$'),tone:plAb!=null?(plAb>=0?'pos':'neg'):'neu'},
+       {label:'Valor investido',value:inv>0?'R$ '+fmt(inv,2):'—'},
+       {label:'Valor mercado',value:vm>0?'R$ '+fmt(vm,2):'—'}
+      ],
+      extraHtml:'<p class="rtq-meta">Valor Justo: <b>'+(p.justo?'R$ '+fmt(p.justo):'—')+'</b> · Saúde <b>'+fmt(p.saude5,2)+'/5</b> · F-Score <b>'+p.fscore+'/9</b> · Score <b>'+fmt(p.scoreMensal,1)+'</b></p>',
+      whyText:p.explicacao||p.motivo,actionsHtml:actsM
+     });
+    }
     return '<article class="rtq-card rtq-card-mensal"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(p.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-mensal">CARTEIRA MENSAL</span> '+seloCarteiraReal(p.ticker,realMap,'R$')+' <b>#'+(idx+1)+' '+E(p.ticker)+'</b> <small>'+E(p.empresa)+' · '+E(p.setor)+'</small></div></div><span class="rtq-pill '+(retAt>=0?'ativa':'stopada')+'">'+(retAt>=0?'+':'')+fmt(retAt,2)+'%</span></div>'+
      '<div class="rtq-kv"><div><span>Entrada ('+E((p.entradaEm||'').slice(5,10).split('-').reverse().join('/'))+')</span><b>R$ '+fmt(p.precoEntrada)+'</b></div><div><span>Atual'+tagSrc(cv.src,p.ticker,'BR')+'</span><b'+pu(p.ticker,'BR','px',{cur:'R$'})+'>R$ '+fmt(pxAt)+'</b></div><div><span>Valor Justo</span><b>'+(p.justo?'R$ '+fmt(p.justo):'—')+'</b></div><div><span>Saúde · F-Score</span><b>'+fmt(p.saude5,2)+'/5 · '+p.fscore+'/9</b></div><div><span>Magic · Score</span><b>'+fmt(p.magicScore,0)+' · '+fmt(p.scoreMensal,1)+'</b></div><div><span>Posição</span><b>'+(ap?ap.qtd+' ações · R$ '+fmt(ap.alocado,0):'—')+'</b></div></div>'+
      '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(p.explicacao||p.motivo)+'</div>'+
-     '<div class="rtq-acts"><button type="button" class="btn s" data-fa-abrir="'+E(p.ticker)+'">Ficha</button><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(p.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(p.ticker)+'" data-rtq-tipo="munger">Munger Crítico</button></div></article>';
+     '<div class="rtq-acts">'+actsM+'</div></article>';
    }).join('')+'</div>'
     :'<p class="rtq-empty">Clique em "Atualizar / Rebalancear" acima para montar automaticamente a 1ª Carteira Mensal Quant (Top 12 da B3).</p>')+
    renderHistoricoTrocas(mens?.historico,'Histórico de trocas da Carteira Mensal','R$');
@@ -5593,10 +5698,41 @@ function renderCentralTeses(manualHtml){
    '<p class="rtq-empty" role="status">'+E(msgUS)+'</p>'+renderCapitalCarteira('us',sim,false,fx?'Convertido a US$ '+fmt(fx,2)+' por dólar.':'Sem cotação do dólar agora: a quantidade de ações aparece quando ela chegar.')+
    (pos.length?'<div class="rtq-grid">'+pos.map((p,idx)=>{
     const ap=sim?.porTicker.get(p.ticker),cv=cotVivo(p.ticker,p.precoAtual),pxAt=cv.px??p.precoAtual,retAt=p.precoEntrada>0&&pxAt>0?R(((pxAt/p.precoEntrada)-1)*100,2):(p.retornoPct||0);
-    return '<article class="rtq-card rtq-card-us"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(p.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-us">AÇÕES EUA</span> '+seloCarteiraReal(p.ticker,realMap,'US$')+' <b>#'+(idx+1)+' '+E(p.ticker)+'</b> <small>'+E(p.empresa)+' · '+E(p.setor)+'</small></div></div><span class="rtq-pill '+(retAt>=0?'ativa':'stopada')+'"'+(p.precoEntrada>0?pu(p.ticker,'US','var',{base:p.precoEntrada,dec:2,pill:1}):'')+'>'+(retAt>=0?'+':'')+fmt(retAt,2)+'%</span></div>'+ /* v1475: retorno segue o preço ao vivo */
+    const cc=ccApi();
+    const actsU='<button type="button" class="btn s" data-dt815="foco" data-tk="'+E(p.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(p.ticker)+'" data-rtq-tipo="munger">Munger Crítico</button>';
+    if(cc){
+     const qtd=ap?.qtd||0,inv=ap?.alocado||0,vm=qtd>0&&pxAt>0?R(qtd*pxAt,2):inv;
+     const plAb=qtd>0&&p.precoEntrada>0&&pxAt>0?R((pxAt-p.precoEntrada)*qtd,2):null;
+     const d1Pct=N(p.varDiaPct??p.d1),plDia=qtd>0&&pxAt>0&&d1Pct!==0?R(vm*(d1Pct/100),2):null;
+     return cc.renderCard({
+      modalidade:'us',cardClass:'rtq-card-us',
+      logoHtml:logoTk(p.ticker,36),rank:idx+1,ticker:p.ticker,
+      company:(p.empresa||p.ticker)+(p.setor?' · '+p.setor:''),
+      subline:ap?(ap.qtd+' ações | US$ '+fmt(vm,2)):'Saúde '+fmt(p.saude5,2)+'/5 · F-Score '+p.fscore+'/9',
+      categoryHtml:'<span class="rtq-desk-tag rtq-tag-us">CARTEIRA EUA</span>',
+      badgesHtml:seloCarteiraReal(p.ticker,realMap,'US$'),
+      priceHtml:'US$ '+fmt(pxAt),priceAttr:pu(p.ticker,'US','px',{cur:'US$'}),
+      pctLabel:ccFmtSignPct(retAt,2),pctAttr:(p.precoEntrada>0?pu(p.ticker,'US','var',{base:p.precoEntrada,dec:2,pill:1}):''),isPos:retAt>=0,
+      finRes:plAb!=null?ccFmtSignMoney(plAb,'US$'):'',
+      sparkline:ccSeries(p),
+      kpis:[
+       {label:'Qtd ações',value:ap?String(ap.qtd):'—'},
+       {label:'Preço médio',value:'US$ '+fmt(p.precoEntrada)},
+       {label:'Preço atual',labelHtml:tagSrc(cv.src,p.ticker,'US'),html:'US$ '+fmt(pxAt),valAttr:pu(p.ticker,'US','px',{cur:'US$'})},
+       {label:'P&L aberto',value:ccFmtSignMoney(plAb,'US$'),tone:plAb!=null?(plAb>=0?'pos':'neg'):'neu'},
+       {label:'P&L dia',value:plDia!=null?ccFmtSignMoney(plDia,'US$'):'—',tone:plDia!=null?(plDia>=0?'pos':'neg'):'neu'},
+       {label:'P&L total',value:ccFmtSignMoney(plAb,'US$'),tone:plAb!=null?(plAb>=0?'pos':'neg'):'neu'},
+       {label:'Valor investido',value:inv>0?'US$ '+fmt(inv,2):'—'},
+       {label:'Valor mercado',value:vm>0?'US$ '+fmt(vm,2):'—'}
+      ],
+      extraHtml:'<p class="rtq-meta">Valor Justo: <b>'+(p.justo?'US$ '+fmt(p.justo):'—')+'</b> · Saúde <b>'+fmt(p.saude5,2)+'/5</b> · F-Score <b>'+p.fscore+'/9</b> · Score <b>'+fmt(p.scoreMensal,1)+'</b></p>',
+      whyText:p.explicacao||p.motivo,actionsHtml:actsU
+     });
+    }
+    return '<article class="rtq-card rtq-card-us"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(p.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-us">AÇÕES EUA</span> '+seloCarteiraReal(p.ticker,realMap,'US$')+' <b>#'+(idx+1)+' '+E(p.ticker)+'</b> <small>'+E(p.empresa)+' · '+E(p.setor)+'</small></div></div><span class="rtq-pill '+(retAt>=0?'ativa':'stopada')+'"'+(p.precoEntrada>0?pu(p.ticker,'US','var',{base:p.precoEntrada,dec:2,pill:1}):'')+'>'+(retAt>=0?'+':'')+fmt(retAt,2)+'%</span></div>'+
      '<div class="rtq-kv"><div><span>Entrada</span><b>US$ '+fmt(p.precoEntrada)+'</b></div><div><span>Atual'+tagSrc(cv.src,p.ticker,'US')+'</span><b'+pu(p.ticker,'US','px',{cur:'US$'})+'>US$ '+fmt(pxAt)+'</b></div><div><span>Valor Justo</span><b>'+(p.justo?'US$ '+fmt(p.justo):'—')+'</b></div><div><span>Saúde · F-Score</span><b>'+fmt(p.saude5,2)+'/5 · '+p.fscore+'/9</b></div><div><span>Magic · Score</span><b>'+fmt(p.magicScore,0)+' · '+fmt(p.scoreMensal,1)+'</b></div><div><span>Posição</span><b>'+(ap?ap.qtd+' ações · US$ '+fmt(ap.alocado,0):'—')+'</b></div></div>'+
      '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(p.explicacao||p.motivo)+'</div>'+
-     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(p.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(p.ticker)+'" data-rtq-tipo="munger">Munger Crítico</button></div></article>';
+     '<div class="rtq-acts">'+actsU+'</div></article>';
    }).join('')+'</div>'
     :'');
  }else if(sub==='fiis'){
@@ -5610,10 +5746,42 @@ function renderCentralTeses(manualHtml){
    renderCapitalCarteira('fiis',sim,true)+
    (pos.length?'<div class="rtq-grid">'+pos.map((p,idx)=>{
     const ap=sim.porTicker.get(p.ticker),cv=cotVivo(p.ticker,p.precoAtual),pxAt=cv.px??p.precoAtual;
+    const cc=ccApi();
+    const actsF='<button type="button" class="btn s" data-ap-fiiabrir="'+E(p.ticker)+'">Ficha FII</button><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(p.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(p.ticker)+'" data-rtq-tipo="munger">Munger Crítico</button>';
+    if(cc){
+     const qtd=ap?.qtd||0,inv=ap?.alocado||0,vm=qtd>0&&pxAt>0?R(qtd*pxAt,2):inv;
+     const resFin=qtd>0&&p.precoEntrada>0&&pxAt>0?R((pxAt-p.precoEntrada)*qtd,2):null;
+     const retCota=p.precoEntrada>0&&pxAt>0?R(((pxAt/p.precoEntrada)-1)*100,2):(p.retornoPct||0);
+     const divRec=ap?.rendaMensal>0?R(ap.rendaMensal*12,2):null;
+     return cc.renderCard({
+      modalidade:'fiis',cardClass:'rtq-card-fiis',
+      logoHtml:logoTk(p.ticker,36),rank:idx+1,ticker:p.ticker,
+      company:p.segmento||p.tipo||'Fundo Imobiliário',
+      subline:ap?(ap.qtd+' cotas | R$ '+fmt(vm,2)):'P/VP '+fmt(p.pvp,2)+'x · DY '+fmt(p.dy,1)+'%',
+      categoryHtml:'<span class="rtq-desk-tag rtq-tag-fiis">FII · '+E(p.tipo)+'</span>',
+      badgesHtml:seloCarteiraReal(p.ticker,realMap,'R$'),
+      priceHtml:'R$ '+fmt(pxAt),priceAttr:pu(p.ticker,'BR','px',{cur:'R$'}),
+      pctLabel:'DY '+fmt(p.dy,1)+'%',isPos:true,
+      finRes:ap&&ap.rendaMensal>0?('~R$ '+fmt(ap.rendaMensal,2)+'/mês'):(retCota?ccFmtSignPct(retCota,2):''),
+      sparkline:ccSeries(p),
+      kpis:[
+       {label:'Qtd cotas',value:ap?String(ap.qtd):'—'},
+       {label:'Preço médio',value:'R$ '+fmt(p.precoEntrada)},
+       {label:'Cotação atual',labelHtml:tagSrc(cv.src,p.ticker,'BR'),html:'R$ '+fmt(pxAt),valAttr:pu(p.ticker,'BR','px',{cur:'R$'})},
+       {label:'Valor investido',value:inv>0?'R$ '+fmt(inv,2):'—'},
+       {label:'Resultado fin.',value:ccFmtSignMoney(resFin,'R$'),tone:resFin!=null?(resFin>=0?'pos':'neg'):'neu'},
+       {label:'Dividendos (12m est.)',value:divRec!=null?'R$ '+fmt(divRec,2):'—',tone:'pos'},
+       {label:'Dividend Yield',value:fmt(p.dy,1)+'%',tone:'pos'},
+       {label:'Rend. mensal',value:ap&&ap.rendaMensal>0?'R$ '+fmt(ap.rendaMensal,2):'~'+fmt(p.dyMensal,2)+'%',tone:'pos'}
+      ],
+      extraHtml:'<p class="rtq-meta">P/VP: <b>'+fmt(p.pvp,2)+'x</b> · Spread NTN-B: <b>'+(p.spread!=null?(p.spread>=0?'+':'')+fmt(p.spread,2)+'pp':'—')+'</b> · Vacância: <b>'+(p.vacancia!=null?fmt(p.vacancia,1)+'%':'—')+'</b></p>',
+      whyText:p.explicacao,actionsHtml:actsF
+     });
+    }
     return '<article class="rtq-card rtq-card-fiis"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(p.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-fiis">FII · '+E(p.tipo)+'</span> '+seloCarteiraReal(p.ticker,realMap,'R$')+' <b>#'+(idx+1)+' '+E(p.ticker)+'</b> <small>'+E(p.segmento)+'</small></div></div><span class="rtq-pill ativa">DY '+fmt(p.dy,1)+'%</span></div>'+
      '<div class="rtq-kv"><div><span>Cota ent. / atual'+tagSrc(cv.src,p.ticker,'BR')+'</span><b>R$ '+fmt(p.precoEntrada)+' / <span'+pu(p.ticker,'BR','px')+'>'+fmt(pxAt)+'</span></b></div><div><span>P/VP</span><b>'+fmt(p.pvp,2)+'x</b></div><div><span>Renda/mês est.</span><b>'+(ap&&ap.rendaMensal>0?'R$ '+fmt(ap.rendaMensal,2):'~'+fmt(p.dyMensal,2)+'%')+'</b></div><div><span>Spread NTN-B</span><b>'+(p.spread!=null?(p.spread>=0?'+':'')+fmt(p.spread,2)+'pp':'—')+'</b></div><div><span>Vacância</span><b>'+(p.vacancia!=null?fmt(p.vacancia,1)+'%':'—')+'</b></div><div><span>Posição</span><b>'+(ap?ap.qtd+' cotas · R$ '+fmt(ap.alocado,0):'—')+'</b></div></div>'+
      '<div class="rtq-why"><b>Por que foi escolhido:</b> '+E(p.explicacao)+'</div>'+
-     '<div class="rtq-acts"><button type="button" class="btn s" data-ap-fiiabrir="'+E(p.ticker)+'">Ficha FII</button><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(p.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(p.ticker)+'" data-rtq-tipo="munger">Munger Crítico</button></div></article>';
+     '<div class="rtq-acts">'+actsF+'</div></article>';
    }).join('')+'</div>'
     :'<p class="rtq-empty">Carregando base de Fundos Imobiliários da B3… Clique em "Atualizar / Rebalancear" se precisar.</p>');
  }else if(sub==='etfs'){
@@ -5626,10 +5794,31 @@ function renderCentralTeses(manualHtml){
    renderCapitalCarteira('etfs',sim,false)+
    (pos.length?'<div class="rtq-grid">'+pos.map(p=>{
     const ap=sim.porTicker.get(p.ticker),cv=cotVivo(p.ticker,p.precoAtual),pxAt=cv.px??p.precoAtual;
+    const cc=ccApi();
+    const actsE='<button type="button" class="btn s" data-dt815="foco" data-tk="'+E(p.ticker)+'">Terminal</button><button type="button" class="btn s" data-ap-etf-conselho="'+E(p.ticker)+'">Dalio &amp; Markowitz</button>';
+    if(cc){
+     return cc.renderCard({
+      modalidade:'etfs',cardClass:'rtq-card-etfs',
+      logoHtml:logoTk(p.ticker,36),ticker:p.ticker,company:p.nome+' · '+p.cat,
+      subline:ap?(ap.qtd?ap.qtd+' cotas | R$ '+fmt(ap.alocado,2):'Alvo R$ '+fmt(ap.alvo,2)):'Peso alvo '+p.pesoPct+'%',
+      categoryHtml:'<span class="rtq-desk-tag rtq-tag-etfs">ETF · '+p.pesoPct+'%</span>',
+      badgesHtml:seloCarteiraReal(p.ticker,realMap,'R$'),
+      priceHtml:pxAt?'R$ '+fmt(pxAt):'—',priceAttr:pxAt?pu(p.ticker,'BR','px',{cur:'R$'}):'',
+      pctLabel:ccFmtSignPct(p.retornoPct||0,2),isPos:(p.retornoPct||0)>=0,
+      sparkline:ccSeries(p),
+      kpis:[
+       {label:'Peso alvo',value:p.pesoPct+'%'},
+       {label:'Cotação',labelHtml:tagSrc(cv.src,p.ticker,'BR'),html:pxAt?'R$ '+fmt(pxAt):'—',valAttr:pxAt?pu(p.ticker,'BR','px',{cur:'R$'}):''},
+       {label:'Posição',value:ap?(ap.qtd?ap.qtd+' cotas · R$ '+fmt(ap.alocado,0):'Alvo R$ '+fmt(ap.alvo,0)):'—'},
+       {label:'Taxa · Quadrante',value:p.tx+' · '+p.quad}
+      ],
+      whyText:p.explicacao,actionsHtml:actsE
+     });
+    }
     return '<article class="rtq-card rtq-card-etfs"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(p.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-etfs">ETF · '+p.pesoPct+'%</span> '+seloCarteiraReal(p.ticker,realMap,'R$')+' <b>'+E(p.ticker)+'</b> <small>'+E(p.nome)+' · '+E(p.cat)+'</small></div></div><span class="rtq-pill '+(p.retornoPct>=0?'ativa':'stopada')+'">'+(p.retornoPct>=0?'+':'')+fmt(p.retornoPct,2)+'%</span></div>'+
      '<div class="rtq-kv"><div><span>Peso alvo</span><b>'+p.pesoPct+'%</b></div><div><span>Cotação'+tagSrc(cv.src,p.ticker,'BR')+'</span><b'+(pxAt?pu(p.ticker,'BR','px',{cur:'R$'}):'')+'>'+(pxAt?'R$ '+fmt(pxAt):'—')+'</b></div><div><span>Posição</span><b>'+(ap?(ap.qtd?ap.qtd+' cotas · R$ '+fmt(ap.alocado,0):'Alvo R$ '+fmt(ap.alvo,0)):'—')+'</b></div><div><span>Taxa · Quadrante</span><b>'+E(p.tx)+' · '+E(p.quad)+'</b></div></div>'+
      '<div class="rtq-why"><b>Por que foi escolhido:</b> '+E(p.explicacao)+'</div>'+
-     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(p.ticker)+'">Terminal</button><button type="button" class="btn s" data-ap-etf-conselho="'+E(p.ticker)+'">Dalio &amp; Markowitz</button></div></article>';
+     '<div class="rtq-acts">'+actsE+'</div></article>';
    }).join('')+'</div>'
     :'<p class="rtq-empty">Clique em "Atualizar / Rebalancear" para montar a carteira All Weather de ETFs.</p>');
  }else if(sub==='opcoes'){
@@ -5652,13 +5841,38 @@ function renderCentralTeses(manualHtml){
     const isProf=String(o.fonte||'').startsWith('Profit');
     if(Array.isArray(o.pernas)&&o.pernas.length)return cardEstruturaOpc(o,{logoTk,realMap,dimOp,ctxAvOp,isProf});
     const tpTrava=o.direcao==='baixa'||/put/i.test(String(o.estrutura||''))?'P':'C';
-    return '<article class="rtq-card rtq-card-opcoes"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(o.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · '+(isProf?'PROFIT':'ESTIMATIVA')+'</span> '+badgeOpc(tpTrava)+' '+seloCarteiraReal(o.ticker,realMap,'R$')+' <b>'+E(o.ticker)+'</b> <small>'+E(o.estrutura)+' · Venc. '+E(o.vencimento.split('-').reverse().join('/'))+(o.criadaEm?' · Ent. '+E(fmtDataCurta(o.criadaEm)):'')+'</small></div></div><span class="rtq-pill '+(o.retornoPct>=0?'ativa':'stopada')+'">'+(o.retornoPct>=0?'+':'')+fmt(o.retornoPct,1)+'%</span></div>'+
-     '<div class="rtq-kv"><div><span>Spot ent. / atual</span><b>R$ '+fmt(o.spotEntrada)+' / '+fmt(o.spotAtual)+'</b></div><div><span>Strikes (C / V)</span><b>'+fmt(o.strikeCompra)+' / '+fmt(o.strikeVenda)+'</b></div><div><span>Risco máx. (Débito)</span><b>R$ '+fmt(o.riscoMax)+'</b></div><div><span>Ganho máx.</span><b>R$ '+fmt(o.ganhoMax)+'</b></div><div><span>Breakeven</span><b>R$ '+fmt(o.breakeven)+'</b></div><div><span>Payoff'+(o.ivCompra?' · IV':'')+'</span><b>'+fmt(o.payoff,2)+'×'+(o.ivCompra?' · '+fmt(o.ivCompra,0)+'%':'')+'</b></div></div>'+
-     (o.codCompra&&o.codVenda?'<p class="rtq-meta">Contratos Profit: <b>'+E(o.codCompra)+'</b> (Compra) / <b>'+E(o.codVenda)+'</b> (Venda) · '+E(o.fonte)+'</p>':'<p class="rtq-meta">'+E(o.tese)+' · '+E(o.fonte||'Estimativa')+'</p>')+
+    const cc=ccApi();
+    const vencBr=String(o.vencimento||'').split('-').reverse().join('/');
+    const actsOT='<button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="opcoes">Avaliar c/ Áurea</button><button type="button" class="btn s" data-rtq-diario-op="'+E(o.id)+'" title="Abrir no seu Diário (Trades) pré-preenchido">✍ Diário</button><button type="button" class="btn s" data-rtq-tg-op="'+E(o.id)+'">✈ Telegram</button>';
+    const extraOT=(o.codCompra&&o.codVenda?'<p class="rtq-meta">Contratos Profit: <b>'+E(o.codCompra)+'</b> (Compra) / <b>'+E(o.codVenda)+'</b> (Venda) · '+E(o.fonte)+'</p>':'<p class="rtq-meta">'+E(o.tese)+' · '+E(o.fonte||'Estimativa')+'</p>')+
      (o.status==='ativa'&&dimOp.porId.has(o.id)?(d=>'<p class="rtq-meta rtq-dim">💼 Pelo capital: '+(d.lotes?'<b>'+d.lotes+' lote'+(d.lotes>1?'s':'')+' ('+d.qtd+' opções)</b> · débito total R$ '+fmt(d.alocado,2)+' · ganho máx. R$ '+fmt(d.ganhoMax,2):E(d.motivo))+'</p>')(dimOp.porId.get(o.id)):'')+
-     (o.status==='ativa'?avisosMesaHtml(avisosMesaCard(o,'opcoes',ctxAvOp)):'')+
-     '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(o.explicacao||o.tese)+'</div>'+
-     '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="opcoes">Avaliar c/ Áurea</button><button type="button" class="btn s" data-rtq-diario-op="'+E(o.id)+'" title="Abrir no seu Diário (Trades) pré-preenchido">✍ Diário</button><button type="button" class="btn s" data-rtq-tg-op="'+E(o.id)+'">✈ Telegram</button></div></article>';
+     (o.status==='ativa'?avisosMesaHtml(avisosMesaCard(o,'opcoes',ctxAvOp)):'');
+    if(cc){
+     return cc.renderCard({
+      modalidade:'opcoes',cardClass:'rtq-card-opcoes',
+      logoHtml:logoTk(o.ticker,36),ticker:o.ticker,company:o.estrutura,
+      subline:'Venc. '+vencBr+(o.criadaEm?' · Ent. '+fmtDataCurta(o.criadaEm):''),
+      categoryHtml:'<span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · '+(isProf?'PROFIT':'ESTIMATIVA')+'</span>',
+      badgesHtml:badgeOpc(tpTrava)+' '+seloCarteiraReal(o.ticker,realMap,'R$'),
+      price:'R$ '+fmt(o.spotAtual),pctLabel:ccFmtSignPct(o.retornoPct||0,1),isPos:(o.retornoPct||0)>=0,
+      finRes:'Débito R$ '+fmt(o.riscoMax),finResTone:'neu',
+      sparkline:ccSeries(o),
+      kpis:[
+       {label:'Tipo',value:o.estrutura||'Trava'},
+       {label:'Strike (C / V)',value:fmt(o.strikeCompra)+' / '+fmt(o.strikeVenda)},
+       {label:'Vencimento',value:vencBr},
+       {label:'Prêmio (Débito)',value:'R$ '+fmt(o.riscoMax)},
+       {label:'Débito / Crédito',value:'Débito'},
+       {label:'Risco máx.',value:'R$ '+fmt(o.riscoMax),tone:'neg'},
+       {label:'Ganho máx.',value:'R$ '+fmt(o.ganhoMax),tone:'pos'},
+       {label:'Breakeven',value:'R$ '+fmt(o.breakeven)},
+       {label:'Payoff'+(o.ivCompra?' · IV':''),value:fmt(o.payoff,2)+'×'+(o.ivCompra?' · '+fmt(o.ivCompra,0)+'%':''),tone:'pos'}
+      ],
+      extraHtml:extraOT,whyText:o.explicacao||o.tese,actionsHtml:actsOT
+     });
+    }
+    return '<article class="rtq-card rtq-card-opcoes"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(o.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · '+(isProf?'PROFIT':'ESTIMATIVA')+'</span> '+badgeOpc(tpTrava)+' '+seloCarteiraReal(o.ticker,realMap,'R$')+' <b>'+E(o.ticker)+'</b> <small>'+E(o.estrutura)+' · Venc. '+E(vencBr)+(o.criadaEm?' · Ent. '+E(fmtDataCurta(o.criadaEm)):'')+'</small></div></div><span class="rtq-pill '+(o.retornoPct>=0?'ativa':'stopada')+'">'+(o.retornoPct>=0?'+':'')+fmt(o.retornoPct,1)+'%</span></div>'+
+     extraOT+'<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(o.explicacao||o.tese)+'</div><div class="rtq-acts">'+actsOT+'</div></article>';
    }).join('')+'</div>'
     :'<p class="rtq-empty">Nenhuma estrutura de opções simulada ainda. Clique em "Puxar Grade do Profit" ou "Atualizar / Rebalancear".</p>')+
    renderSinaisOpcoes()+
@@ -5708,13 +5922,42 @@ function renderCentralTeses(manualHtml){
    const foraLegacy=foiCriadaForaDoPregao(t.criadaEm,t.market||'BR');
    const avSw=avisosMesaHtml(avisosMesaCard({...t,saude5:t.saude5,mm200:t.mm200},'swing',ctxAvSw));
    const why=t.explicacao||('Setup '+t.estrategia+' confirmado com confluências: '+((t.confluencias||[]).join(', ')||'estrutura de tendência')+' e retorno de '+fmt(o.rr)+' vezes o risco.');
+   const cc=ccApi();
+   const dCap=dimSw.porId.get(t.id);
+   const actsSw='<button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Áurea</button><button type="button" class="btn s" data-rtq-diario-sw="'+E(t.id)+'" title="Abrir no seu Diário (Trades) pré-preenchido">✍ Diário</button><button type="button" class="btn s" data-rtq-tg-sw="'+E(t.id)+'">✈ Telegram</button><button type="button" class="btn s" data-rtq-fechar-sw="'+E(t.id)+'">✓ Encerrar</button><button type="button" class="btn s" data-rtq-del-sw="'+E(t.id)+'" title="Remover entrada da lista">✕</button>';
+   const extraSw='<p class="rtq-meta" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>🔒 Entrada travada: <b>'+E(fmtDataCurta(t.criadaEm)||'—')+'</b> a <b>'+cur+' '+fmt(o.entrada)+'</b> · '+diasAb+'d em aberto</span>'+(foraLegacy?'<span style="padding:1px 6px;border-radius:999px;font-size:10.5px;background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.35)">⚠ Criada fora do pregão (legada)</span>':'')+'</p>'+avSw+
+    (dCap?'<p class="rtq-meta rtq-dim">💼 Pelo capital: '+(dCap.qtd?'<b>'+dCap.qtd+' ações</b> · R$ '+fmt(dCap.alocado,2)+' · risco R$ '+fmt(dCap.risco,2)+' ('+fmt(dCap.riscoPct,2)+'%)'+(dCap.limitante!=='risco'?' · limitado pelo '+E(dCap.limitante):''):E(dCap.motivo))+'</p>':'');
+   if(cc){
+    const riscoStopPct=o.entrada>0&&o.stop>0?R(Math.abs((o.stop-o.entrada)/o.entrada)*100,1):null;
+    const resFinSw=dCap?.qtd&&o.entrada>0&&pxAt>0?R((pxAt-o.entrada)*dCap.qtd*(t.dir==='sell'?-1:1),2):null;
+    return cc.renderCard({
+     modalidade:'swing',cardClass:'rtq-card-swing',
+     logoHtml:logoTk(String(t.ticker).replace(/USDT$/,''),36),ticker:t.ticker,
+     company:(t.tf||'')+' · '+(t.estrategia||'')+(t.dir==='sell'?' de venda':''),
+     subline:dCap?.qtd?(dCap.qtd+' ações | R$ '+fmt(dCap.alocado,2)):'Em aberto · '+diasAb+'d',
+     categoryHtml:'<span class="rtq-desk-tag rtq-tag-swing">SWING · '+(t.dir==='sell'?'VENDA · ':'')+E(t.market||'BR')+'</span>',
+     badgesHtml:seloCarteiraReal(t.ticker,realMap,cur),
+     priceHtml:cur+' '+fmt(pxAt),priceAttr:pu(t.ticker,t.market,'px',{cur}),
+     pctLabel:varPct!=null?ccFmtSignPct(varPct,1):('Aberto · '+diasAb+'d'),
+     pctAttr:varPct!=null?pu(t.ticker,t.market,'var',{base:o.entrada,sinal:t.dir==='sell'?-1:1}):'',
+     isPos:(varPct??0)>=0,
+     finRes:resFinSw!=null?ccFmtSignMoney(resFinSw,cur):'',
+     sparkline:ccSeries(t),
+     kpis:[
+      {label:'Entrada',value:cur+' '+fmt(o.entrada)},
+      {label:'Atual',labelHtml:tagSrc(cv.src,t.ticker,t.market),html:cur+' '+fmt(pxAt),valAttr:pu(t.ticker,t.market,'px',{cur})},
+      {label:'Gatilho',value:cur+' '+fmt(o.gatilho??o.entrada),tone:'accent'},
+      {label:'Stop',value:cur+' '+fmt(o.stop),tone:'neg'},
+      {label:'Alvo 1 / 2',value:cur+' '+fmt(o.alvos?.[0])+(o.alvos?.[1]?' / '+fmt(o.alvos[1]):''),tone:'pos'},
+      {label:'Retorno/risco',value:fmt(o.rr,2)+'× · Nota '+fmt(o.nota,1)},
+      {label:'Risco p/ stop',value:riscoStopPct!=null?('−'+fmt(riscoStopPct,1)+'%'):'—',tone:'neg'},
+      {label:'Resultado',value:varPct!=null?ccFmtSignPct(varPct,1):'Em aberto',tone:varPct!=null?(varPct>=0?'pos':'neg'):'neu'}
+     ],
+     extraHtml:extraSw,whyText:why,actionsHtml:actsSw
+    });
+   }
    return '<article class="rtq-card rtq-card-swing"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(String(t.ticker).replace(/USDT$/,''),30)+'<div><span class="rtq-desk-tag rtq-tag-swing">SWING · '+(t.dir==='sell'?'VENDA · ':'')+E(t.market||'BR')+'</span> '+seloCarteiraReal(t.ticker,realMap,cur)+' <b>'+E(t.ticker)+'</b> <small>'+E(t.tf)+' · '+E(t.estrategia)+(t.dir==='sell'?' de venda':'')+'</small></div></div><span class="rtq-pill ativa">Em aberto · '+diasAb+'d</span></div>'+
-    '<p class="rtq-meta" style="margin:6px 0 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>🔒 Entrada travada: <b>'+E(fmtDataCurta(t.criadaEm)||'—')+'</b> a <b>'+cur+' '+fmt(o.entrada)+'</b></span>'+(foraLegacy?'<span style="padding:1px 6px;border-radius:999px;font-size:10.5px;background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.35)">⚠ Criada fora do pregão (legada)</span>':'')+'</p>'+
-    '<div class="rtq-kv"><div><span>Entrada travada</span><b>'+cur+' '+fmt(o.entrada)+'</b></div><div><span>Atual'+tagSrc(cv.src,t.ticker,t.market)+'</span><b><span'+pu(t.ticker,t.market,'px',{cur})+'>'+cur+' '+fmt(pxAt)+'</span>'+(varPct!=null?' <small style="font-size:10.5px;color:'+(varPct>=0?'#34d399':'#f87171')+'"'+pu(t.ticker,t.market,'var',{base:o.entrada,sinal:t.dir==='sell'?-1:1})+'>'+(varPct>=0?'+':'')+fmt(varPct,1)+'%</small>':'')+'</b></div><div><span>Stop travado</span><b>'+cur+' '+fmt(o.stop)+'</b></div><div><span>Alvo 1 / 2</span><b>'+cur+' '+fmt(o.alvos?.[0])+(o.alvos?.[1]?' / '+fmt(o.alvos[1]):'')+'</b></div><div><span>Retorno/risco · Nota</span><b>'+fmt(o.rr)+' · '+fmt(o.nota,1)+'</b></div><div><span>Status</span><b>Em aberto</b></div></div>'+
-    avSw+
-    (d=>d?'<p class="rtq-meta rtq-dim">💼 Pelo capital: '+(d.qtd?'<b>'+d.qtd+' ações</b> · R$ '+fmt(d.alocado,2)+' · risco R$ '+fmt(d.risco,2)+' ('+fmt(d.riscoPct,2)+'%)'+(d.limitante!=='risco'?' · limitado pelo '+E(d.limitante):''):E(d.motivo))+'</p>':'')(dimSw.porId.get(t.id))+
-    '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(why)+'</div>'+
-    '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(t.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(t.ticker)+'" data-rtq-tipo="tecnica">Áurea</button><button type="button" class="btn s" data-rtq-diario-sw="'+E(t.id)+'" title="Abrir no seu Diário (Trades) pré-preenchido">✍ Diário</button><button type="button" class="btn s" data-rtq-tg-sw="'+E(t.id)+'">✈ Telegram</button><button type="button" class="btn s" data-rtq-fechar-sw="'+E(t.id)+'">✓ Encerrar</button><button type="button" class="btn s" data-rtq-del-sw="'+E(t.id)+'" title="Remover entrada da lista">✕</button></div></article>';
+    extraSw+'<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(why)+'</div><div class="rtq-acts">'+actsSw+'</div></article>';
   };
   const swBr=tecsAbertas.filter(t=>(t.market||'BR')==='BR');
   const swExt=tecsAbertas.filter(t=>(t.market||'BR')!=='BR');
