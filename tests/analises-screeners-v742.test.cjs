@@ -4,9 +4,8 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const read=(path)=>fs.readFileSync(path,'utf8');
 const app=read('src/analysis/analises.js');
-const sync=read('supabase/functions/screeners-sync/index.ts');
-const query=read('supabase/functions/screeners-quant/index.ts');
 const css=read('analises.css');
+/* v1501: a função supabase/functions/screeners-quant e screeners-sync (sem chamador; só ligada a pg_cron inativo ou a nada) saiu do repositório; os testes dela saíram junto. */
 test('Análises mantém a Pesquisa e acrescenta dois Screeners sem outra aba',()=>{
   new vm.Script(app);
   assert.match(app,/ANALISE PETR4/);
@@ -23,17 +22,8 @@ test('Screeners consultam a Carteira sem lançar trades ou alterar S.cart',()=>{
   assert.match(app,/irPara\('carteiras'\)/);
   assert.doesNotMatch(app,/S\.cart\.lanc\.(?:push|splice)/);
 });
-test('Consulta autenticada e paginação não expõem chave service role',()=>{
-  assert.match(query,/auth\/v1\/user/);
-  assert.match(query,/quant_v2_consulta_compacta/);
-  assert.match(query,/p_page/);
+test('App não expõe chave service role',()=>{
   assert.doesNotMatch(app,/SERVICE_ROLE_KEY|BRAPI_TOKEN/);
-});
-test('Sincronização sem polling e limitada por lotes',()=>{
-  assert.match(sync,/quant_screeners_lote/);
-  assert.match(sync,/200/);
-  assert.match(sync,/diario_agendamento_chave/);
-  assert.doesNotMatch(sync,/setInterval|Realtime\.channel|subscribe\(/);
 });
 test('Estética profissional compacta somente nas sub-abas',()=>{
   assert.match(css,/\.an-subs/);

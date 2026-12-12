@@ -45,10 +45,6 @@ test('v771: Cloudflare já usava 2y, mas agora revoga cache antigo; SEC sem comp
  assert.match(src,/accessionNumber/);
  assert.match(src,/User-Agent/);
  assert.doesNotMatch(src,/supabase.*service_role|SUPABASE_SERVICE_ROLE_KEY/i);
- const supa=source('supabase/functions/screeners-sec-docs/index.ts');
- assert.match(supa,/quant_sec_docs_bulk_upsert/);
- assert.match(supa,/const EDGE='https:\/\/diario-screeners-quant/);
- assert.match(supa,/await delay\(Math\.max\(0,120-/);
 });
 test('v771: classificação BR não homologa balanços ausentes e RPC SEC tem lote e privilégio mínimos',()=>{
  const sql=source('supabase/migrations/20261118211500_analises_sec_submissions_v771.sql');

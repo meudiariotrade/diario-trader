@@ -1078,6 +1078,15 @@ html[data-v427-tema=claro] #an-root .tech-side-card{background:#FFFFFF;border-co
 html[data-v427-tema=claro] #ap-root .fa-emb .fa-vig input{background:#fff;color:#0F172A;border-color:rgba(15,23,42,.18)}
 html[data-v427-tema=claro] #ap-root .fa-emb .fa-mut,html[data-v427-tema=claro] #ap-root .fa-emb .fa-kv span,html[data-v427-tema=claro] #ap-root .fa-emb .fa-ev small{color:#475569}
 html[data-v427-tema=claro] #ap-root .fa-emb .fa-ev{background:rgba(15,23,42,.03);border-color:rgba(15,23,42,.08)}
+/* v1501: ficha única também para futuros, índices, moedas e cripto (preço justo do WIN/IND, contrato, avisos). */
+#ap-root .fa-emb .fa-justo{grid-template-columns:minmax(0,1fr)}
+#ap-root .fa-emb .fa-justo .fa-kv span{overflow:visible;text-overflow:clip;white-space:normal}
+#ap-root .fa-emb .fa-kv b small{color:#94A3B8;font-weight:400;font-size:11.5px}
+#ap-root .fa-emb .fa-mut.fa-av{color:#F59E0B}
+#ap-root .fa-emb .fa-seg{display:flex!important;flex-wrap:wrap;gap:6px;position:static!important;visibility:visible!important}
+#ap-root .ap-ativo .ap-hero h2:focus{outline:none}#ap-root .ap-ativo .ap-hero h2:focus-visible{outline:2px solid #F59E0B;outline-offset:2px;border-radius:6px}
+html[data-v427-tema=claro] #ap-root .fa-emb .fa-kv b small{color:#475569}
+html[data-v427-tema=claro] #ap-root .fa-emb .fa-mut.fa-av{color:#B45309}
 /* v1500 — Caixa real aberto direto na sub-aba (sem a tela por cima): mesmas linhas, campos e selos, com as cores do Rankings. */
 #ap-root .cxr.cxr-in{width:auto;max-height:none;overflow:visible;background:transparent;border:0;border-radius:0;padding:0;color:inherit;font-size:14px;min-width:0}
 #ap-root .cxr-in h3{color:#94A3B8;margin:16px 0 6px}
@@ -1166,3 +1175,19 @@ html[data-v427-tema=claro] #an-root .aia-marcas li p{color:#334155}
 html[data-v427-tema=claro] #an-root .aia-fresco.atrasado{color:#92400E}
 html[data-v427-tema=claro] #an-root .aia-selo{background:#EDE9FE;color:#5B21B6}
 html[data-v427-tema=claro] #an-root .tech-tv-acts .aia-btn.on,html[data-v427-tema=claro] #an-root .aia-painel .btn[aria-pressed=true]{color:#92400E}
+/* v1501 — Opções: badges CALL/PUT (CLAUDE.md §2) e estruturas com pernas (crédito, borboleta, condor, strangle) */
+.rtq-opt-badge{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.04em;line-height:16px;white-space:nowrap;overflow:visible;text-overflow:clip;font-variant-numeric:tabular-nums;vertical-align:middle}
+.rtq-opt-badge.call{background:rgba(6,95,70,.38);color:#6EE7B7;border:1px solid rgba(16,185,129,.42)}
+.rtq-opt-badge.put{background:rgba(127,29,29,.38);color:#FCA5A5;border:1px solid rgba(239,68,68,.42)}
+.rtq-pernas{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}
+.rtq-pernas li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:0}
+.rtq-pernas li b{min-width:64px;white-space:nowrap}
+.rtq-pernas li span,.rtq-pernas li code{white-space:nowrap}
+.rtq-pernas li code{font-size:11.5px;color:#C7D2FE}
+.rtq-card-opcoes .rtq-kv b,.rtq-card-opcoes .rtq-kv small{font-variant-numeric:tabular-nums}
+.rtq-opc-familias{margin-top:12px}
+.rtq-opc-chips{display:flex;flex-wrap:wrap;gap:6px 8px}
+.rtq-opc-chips .rtq-pill{white-space:nowrap;font-variant-numeric:tabular-nums}
+html[data-v427-tema=claro] .rtq-opt-badge.call{background:#D1FAE5;color:#065F46;border-color:#6EE7B7}
+html[data-v427-tema=claro] .rtq-opt-badge.put{background:#FEE2E2;color:#991B1B;border-color:#FCA5A5}
+html[data-v427-tema=claro] .rtq-pernas li code{color:#3730A3}

@@ -32,6 +32,9 @@ try:
 except ImportError:
     raise SystemExit("Pacote 'requests' ausente. Execute INSTALAR_E_INICIAR.bat para instalar automaticamente.")
 
+# v1501: versão desta ponte. Vai junto com as cotações; o app compara com a versão atual e avisa quando estiver antiga.
+PONTE_VERSAO = 1501
+
 BASE_DIR = Path(__file__).resolve().parent
 SESSAO_FILE = BASE_DIR / "sessao_ponte.json"
 ATIVOS_FILE = BASE_DIR / "ativos_ponte.txt"
@@ -1411,14 +1414,14 @@ def enviar_quotes(auth: AuthSession, cotacoes: list[dict[str, Any]], ultimo_sent
     r = requests.post(
         CF_QUOTES_URL,
         headers={"Authorization": f"Bearer {auth.token()}", "Content-Type": "application/json"},
-        json={"sent_at": sent_at, "cotacoes": cotacoes[:MAX_LOTE_QUOTES]},
+        json={"sent_at": sent_at, "cotacoes": cotacoes[:MAX_LOTE_QUOTES], "ponte": {"versao": PONTE_VERSAO}},
         timeout=12,
     )
     if r.status_code == 401 and auth.renovar():
         r = requests.post(
             CF_QUOTES_URL,
             headers={"Authorization": f"Bearer {auth.token()}", "Content-Type": "application/json"},
-            json={"sent_at": sent_at + 1, "cotacoes": cotacoes[:MAX_LOTE_QUOTES]},
+            json={"sent_at": sent_at + 1, "cotacoes": cotacoes[:MAX_LOTE_QUOTES], "ponte": {"versao": PONTE_VERSAO}},
             timeout=12,
         )
     if r.ok:
@@ -1639,7 +1642,7 @@ def _garantir_instancia_unica() -> None:
 
 def main() -> None:
     print("============================================================")
-    print("  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1472)")
+    print(f"  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v{PONTE_VERSAO})")
     print("  Auto-Update + Espera Profit + 250 Ativos + Opções do Research")
     print("============================================================\n")
 

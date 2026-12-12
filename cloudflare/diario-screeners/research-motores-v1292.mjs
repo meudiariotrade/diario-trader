@@ -12,7 +12,8 @@
  *   fundamentalista → Carteira BR, Ações EUA
  *   renda_macro     → FIIs, ETFs (All Weather)
  *   tecnico         → Swing Trade
- *   derivativos     → Opções (Travas Verticais)
+ *   derivativos     → Opções (travas com débito e, desde a v1501, trava com crédito, borboleta,
+ *                     condor de ferro e strangle comprado pré-balanço — todas com risco definido)
  */
 export const VERSAO_MOTORES = '1292';
 
@@ -37,7 +38,8 @@ export const SAUDE_MIN_EXCECAO = 4.2;
  * Técnico: nada de opções. Os nomes cobrem as grafias usadas no app (camelCase e snake_case). */
 export const CAMPOS_PROIBIDOS = Object.freeze({
   derivativos: ['stop', 'stop_loss', 'stopLoss', 'alvo', 'alvo1', 'alvo2', 'alvo_1', 'alvo_2', 'alvos', 'parcial', 'parcial_pct', 'rr'],
-  tecnico: ['strikeCompra', 'strikeVenda', 'strike_comprado', 'strike_vendido', 'codCompra', 'codVenda', 'payoff', 'breakeven', 'debito', 'riscoMax', 'ganhoMax', 'vencimento', 'ivCompra', 'estrutura'],
+  tecnico: ['strikeCompra', 'strikeVenda', 'strike_comprado', 'strike_vendido', 'codCompra', 'codVenda', 'payoff', 'breakeven', 'debito', 'riscoMax', 'ganhoMax', 'vencimento', 'ivCompra', 'estrutura',
+    'pernas', 'equilibrios', 'perda_maxima', 'credito_recebido', 'ganho_ilimitado', 'familia', 'data_balanco', 'criterio_entrada', 'invalidacao'],
   fundamentalista: [],
   renda_macro: []
 });
@@ -117,7 +119,8 @@ export function diasUteisAte(vencimento, hoje = new Date()) {
  * (débito = 38% da largura → payoff fixo 1,63×). */
 export function origemPremio(op = {}) {
   const fonte = String(op.fonte || '');
-  const temCodigos = !!(op.codCompra && op.codVenda);
+  // v1501: estruturas com pernas (condor, borboleta, strangle) têm um código por perna
+  const temCodigos = Array.isArray(op.pernas) && op.pernas.length ? op.pernas.every(p => p && p.cod) : !!(op.codCompra && op.codVenda);
   const largura = num(op.largura) ?? (num(op.strikeCompra) !== null && num(op.strikeVenda) !== null ? Math.abs(num(op.strikeVenda) - num(op.strikeCompra)) : null);
   const debito = num(op.debito ?? op.riscoMax);
   const padraoModelo = largura && debito ? Math.abs(debito / largura - 0.38) < 0.006 && Math.abs((num(op.payoff) ?? 0) - 1.63) < 0.02 : false;
@@ -221,11 +224,16 @@ export const SCHEMAS = Object.freeze({
     regime: REGIME, excecao_regime: EXCECAO, exposicao_cruzada: EXPOSICAO, lacunas: sa
   }, ['motor', 'ticker', 'evento']),
   derivativos: S({
-    motor: s, versao: s, evento: s, ticker: s, estrutura: s, direcao: s, moeda: s,
+    motor: s, versao: s, evento: s, ticker: s, estrutura: s, familia: s, direcao: s, moeda: s,
     spot: n, strike_comprado: n, strike_vendido: n, codigo_comprado: s, codigo_vendido: s,
     breakeven: n, breakeven_dist_pct: n, strike_vendido_dist_pct: n,
     debito_risco_maximo: n, ganho_maximo: n, payoff: n,
     vencimento: s, dte_dias_uteis: n, iv_compra_pct: n,
+    pernas: { type: 'array', items: S({ tipo: s, lado: s, quantidade: n, strike: n, premio: n, codigo: s, strike_dist_pct: n }) },
+    credito_recebido: n, perda_maxima: n, ganho_ilimitado: b, ganho_na_queda_max: n,
+    equilibrios: { type: 'array', items: S({ preco: n, dist_pct: n }) },
+    vol_usada_pct: n, vol_fonte: s, data_balanco: s, dias_ate_balanco: n,
+    criterio_entrada: s, invalidacao: s,
     origem_premio: s, aviso_premio: s,
     resultado_pct: n, motivo_saida: s,
     regime: REGIME, excecao_regime: EXCECAO, exposicao_cruzada: EXPOSICAO, lacunas: sa
@@ -414,11 +422,19 @@ function payloadTecnico(x, ctx) {
   });
 }
 
+const FAMILIAS_DERIV = new Set(['credito', 'borboleta', 'condor', 'strangle']);
 function payloadDerivativos(x, ctx) {
   const evento = ['entrada', 'saida'].includes(ctx?.evento) ? ctx.evento : 'entrada';
   const spot = num(x.spotEntrada ?? x.spot ?? x.spotAtual), kC = num(x.strikeCompra), kV = num(x.strikeVenda);
   const be = num(x.breakeven), debito = num(x.riscoMax ?? x.debito);
-  const direcao = /baixa|put/i.test(String(x.direcao || x.estrutura || '')) ? 'baixa' : 'alta';
+  // v1501: estruturas com pernas (o código do app já calculou perda/ganho máximos e equilíbrios)
+  const pernasIn = Array.isArray(x.pernas) ? x.pernas.slice(0, 4).filter(p => p && (p.tipo === 'C' || p.tipo === 'P') && num(p.k) !== null) : [];
+  const comPernas = pernasIn.length > 0;
+  const dirIn = String(x.direcao || '').toLowerCase();
+  const direcao = ['alta', 'baixa', 'neutra', 'volatilidade'].includes(dirIn) ? dirIn : /baixa|put/i.test(String(x.direcao || x.estrutura || '')) ? 'baixa' : 'alta';
+  const familia = comPernas && FAMILIAS_DERIV.has(String(x.familia || '')) ? String(x.familia) : null;
+  const credito = comPernas ? num(x.credito) : null;
+  const perda = comPernas ? num(x.perdaMax ?? x.riscoMax) : null;
   const origem = origemPremio(x);
   const dte = diasUteisAte(x.vencimento, ctx?.hoje ? new Date(ctx.hoje) : new Date());
   const lacunas = [];
@@ -427,13 +443,28 @@ function payloadDerivativos(x, ctx) {
   const exp = carteiras ? exposicaoCruzada(x.ticker, carteiras, ctx?.carteira_origem || 'opcoes') : null;
   return semNulos({
     motor: 'derivativos', versao: VERSAO_MOTORES, evento, ticker: tk(x.ticker),
-    estrutura: txt(x.estrutura, 40) || (direcao === 'alta' ? 'Trava de Alta (Call)' : 'Trava de Baixa (Put)'), direcao, moeda: 'R$',
+    estrutura: txt(x.estrutura, 40) || (direcao === 'alta' ? 'Trava de Alta (Call)' : 'Trava de Baixa (Put)'), familia, direcao, moeda: 'R$',
     spot: r2(spot), strike_comprado: r2(kC), strike_vendido: r2(kV),
     codigo_comprado: txt(x.codCompra, 16), codigo_vendido: txt(x.codVenda, 16),
     breakeven: r2(be), breakeven_dist_pct: be !== null && spot ? pct(be, spot) : null,
     strike_vendido_dist_pct: kV !== null && spot ? pct(kV, spot) : null,
-    debito_risco_maximo: r2(debito), ganho_maximo: r2(x.ganhoMax), payoff: r2(x.payoff, 2),
+    // débito como risco máximo só onde a estrutura é paga (trava com débito, borboleta, strangle); no crédito, perda_maxima
+    debito_risco_maximo: comPernas ? (credito !== null && credito > 0 ? null : r2(x.debito ?? debito)) : r2(debito),
+    ganho_maximo: r2(x.ganhoMax), payoff: r2(x.payoff, 2),
     vencimento: txt(x.vencimento, 12), dte_dias_uteis: dte, iv_compra_pct: r2(x.ivCompra, 1),
+    pernas: comPernas ? pernasIn.map(p => semNulos({
+      tipo: p.tipo === 'C' ? 'call' : 'put', lado: num(p.lado) > 0 ? 'compra' : 'venda', quantidade: num(p.qtd) || 1,
+      strike: r2(p.k), premio: r2(p.premio), codigo: txt(p.cod, 16), strike_dist_pct: spot ? pct(p.k, spot) : null
+    })) : null,
+    credito_recebido: credito !== null && credito > 0 ? r2(credito) : null,
+    perda_maxima: comPernas ? r2(perda) : null,
+    ganho_ilimitado: comPernas && x.ganhoIlimitado ? true : null,
+    ganho_na_queda_max: comPernas && x.ganhoIlimitado ? r2(x.ganhoNaQuedaMax) : null,
+    equilibrios: comPernas && Array.isArray(x.equilibrios) ? x.equilibrios.slice(0, 2).map(num).filter(v => v !== null).map(v => semNulos({ preco: r2(v), dist_pct: spot ? pct(v, spot) : null })) : null,
+    vol_usada_pct: comPernas && num(x.sigma) ? r2(num(x.sigma) * 100, 1) : null, vol_fonte: comPernas ? txt(x.volFonte, 60) : null,
+    data_balanco: familia === 'strangle' ? txt(x.dataBalanco, 10) : null,
+    dias_ate_balanco: familia === 'strangle' && x.dataBalanco ? diasUteisAte(x.dataBalanco, ctx?.hoje ? new Date(ctx.hoje) : new Date()) : null,
+    criterio_entrada: comPernas ? txt(x.criterioEntrada, 240) : null, invalidacao: comPernas ? txt(x.invalidacao, 240) : null,
     origem_premio: origem,
     aviso_premio: origem === 'teorico_modelo' ? AVISO_PREMIO_TEORICO : origem === 'profit_fechamento' ? AVISO_PREMIO_FECHAMENTO : null,
     resultado_pct: evento === 'saida' ? r2(x.retornoPct, 1) : null, motivo_saida: evento === 'saida' ? txt(x.motivo, 60) : null,
@@ -496,10 +527,13 @@ const PROMPT_MOTOR = {
     '- PROIBIDO mencionar opções, strikes, trava, breakeven, payoff ou débito: este motor é só preço à vista.'
   ].join('\n'),
   derivativos: [
-    'MÓDULO DERIVATIVOS (Opções — Travas Verticais de risco definido):',
-    '- Narre SOMENTE: Spot; Strike Comprado; Breakeven com a distância em % (breakeven_dist_pct); Strike Vendido com a distância em % até o lucro máximo (strike_vendido_dist_pct); Débito como risco máximo; Dias Úteis até o vencimento (dte_dias_uteis). Ganho máximo e payoff podem complementar.',
-    '- PROIBIDO usar as palavras ou conceitos stop, stop loss, alvo, Alvo 1, Alvo 2 ou parcial. Uma trava não tem stop nem alvo: o risco é o débito e o ganho máximo acontece no strike vendido.',
-    '- Na saída, explique o resultado pelo spot frente aos strikes, nunca por stop ou alvo.'
+    'MÓDULO DERIVATIVOS (Opções de risco definido):',
+    '- Trava vertical com débito (sem o campo pernas): narre SOMENTE Spot; Strike Comprado; Breakeven com a distância em % (breakeven_dist_pct); Strike Vendido com a distância em % até o lucro máximo (strike_vendido_dist_pct); Débito como risco máximo; Dias Úteis até o vencimento (dte_dias_uteis). Ganho máximo e payoff podem complementar.',
+    '- Estruturas com o campo pernas (familia credito, borboleta, condor ou strangle): narre Spot; cada perna (compra ou venda, call ou put, strike com strike_dist_pct e prêmio); credito_recebido ou debito_risco_maximo; perda_maxima; ganho_maximo (ou, com ganho_ilimitado=true, "sem teto na alta" e ganho_na_queda_max); cada ponto de equilibrios com dist_pct; dte_dias_uteis. Use criterio_entrada e invalidacao com os mesmos números.',
+    '- Trava com crédito: o ganho máximo é o crédito recebido e acontece se o preço ficar além do strike vendido; a perda máxima é a largura menos o crédito. Condor de ferro: ganho máximo (o crédito) com o preço entre os dois strikes vendidos. Borboleta: ganho máximo no strike central no vencimento. Strangle: precisa de movimento além de um dos equilíbrios; cite data_balanco e dias_ate_balanco e que a saída é por tempo, no pregão seguinte ao balanço.',
+    '- Ganho e perda sempre em R$ ou % ou "vezes o risco"; nunca use a letra R como unidade.',
+    '- PROIBIDO usar as palavras ou conceitos stop, stop loss, alvo, Alvo 1, Alvo 2 ou parcial. Estas estruturas não têm stop nem alvo: o risco é a perda máxima calculada na montagem e o ganho máximo depende da posição do preço frente aos strikes.',
+    '- Na saída, explique o resultado pelo spot frente aos strikes e aos equilíbrios, nunca por stop ou alvo.'
   ].join('\n')
 };
 
@@ -587,6 +621,7 @@ export function tickersPermitidos(payload = {}) {
   const set = new Set();
   const add = v => { const t = tk(v); if (t) set.add(t); };
   add(payload.ticker); add(payload.codigo_comprado); add(payload.codigo_vendido);
+  for (const p of payload.pernas || []) add(p.codigo);
   for (const o of payload.exposicao_cruzada?.ocorrencias || []) add(o.ticker);
   return set;
 }

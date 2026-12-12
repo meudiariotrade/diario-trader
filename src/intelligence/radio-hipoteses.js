@@ -36,7 +36,8 @@
     return APELIDO[u] || (/^[A-Z][A-Z0-9]{3}\d{1,2}$/.test(u) ? u : s);
   }
   function ler(u) { try { const v = JSON.parse(w.localStorage?.getItem(chaveLS(u)) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
-  function gravar(L, u) { try { w.localStorage?.setItem(chaveLS(u), JSON.stringify(L)); return true; } catch { return false; } }
+  let gravou = true;
+  function gravar(L, u) { gravou = false; try { if (!w.localStorage) return false; w.localStorage.setItem(chaveLS(u), JSON.stringify(L)); gravou = true; return true; } catch { return false; } }
   function anexar(rec, u) {
     const L = ler(u), ant = L[L.length - 1];
     const r = { ...rec, seq: (ant?.seq || 0) + 1, prev: ant?.h || '0' };
@@ -162,7 +163,8 @@
   function placar(u) {
     const L = ler(u), st = estadoDe(L), g = new Map();
     const add = (k, s, n = 1) => { const x = g.get(k) || { chave: k, confirmado: 0, parcialmente_confirmado: 0, invalidado: 0, sem_dados: 0, aberto: 0 }; x[s] = (x[s] || 0) + n; g.set(k, x); };
-    if (L[0]?.tipo === 'selo') for (const [k, v] of Object.entries(L[0].contagens || {})) { const [ed, s] = k.split('|'); add(ed, s, v); add('geral', s, v); }
+    // v1501: contagens que vieram do selo da área comum do aparelho (antes do login) também entram.
+    for (const x of L) if ((x.tipo === 'selo' && x === L[0]) || x.tipo === 'contagens_migradas') for (const [k, v] of Object.entries(x.contagens || {})) { const [ed, s] = k.split('|'); add(ed, s, v); add('geral', s, v); }
     for (const h of L.filter((x) => x.tipo === 'hipotese')) { const s = st.get(h.id)?.status || 'aberto'; add(h.edicao, s); add('geral', s); }
     return [...g.values()].map((x) => {
       const n = x.confirmado + x.parcialmente_confirmado + x.invalidado;
@@ -174,6 +176,31 @@
   function memoriaDoDia(dia, u) {
     const d = dia || new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
     return lista({ dia: d }, u).reverse().map((h) => ({ edicao: EDICOES[h.edicao], hora: h.hora, ativo: h.ativo, hipotese: h.hipotese, status: STATUS[h.status], retornoPct: h.conferida?.retornoPct ?? null }));
+  }
+
+  /** v1501: hipóteses registradas antes do login (área comum 'local') vão uma vez para a conta que entrou.
+   * Sem duplicar (hash de origem e id) e sem perder (a área comum só é apagada depois que a conta gravou tudo). */
+  function migrarDeLocal(uid) {
+    if (!uid || uid === 'local') return { ok: false, motivo: 'sem_conta' };
+    const origem = ler('local');
+    if (!origem.length) return { ok: true, movidos: 0, ignorados: 0 };
+    const destino = ler(uid);
+    const jaH = new Set(destino.map((x) => x.migrado?.h).filter(Boolean));
+    const chaveDe = (x) => (x.tipo === 'hipotese' ? 'h:' + x.id : x.tipo === 'conferencia' ? 'c:' + x.ref + ':' + x.em : null);
+    const jaK = new Set(destino.map(chaveDe).filter(Boolean));
+    let movidos = 0, ignorados = 0;
+    for (const x of origem) {
+      const k = chaveDe(x);
+      if (jaH.has(x.h) || (k && jaK.has(k))) { ignorados++; continue; }
+      const { seq, prev, h, ...corpoOrig } = x;
+      // o selo da área comum vira um registro de contagens (o selo da conta é sempre o primeiro da lista)
+      const rec = x.tipo === 'selo' ? { tipo: 'contagens_migradas', contagens: x.contagens || {} } : corpoOrig;
+      anexar({ ...rec, migrado: { de: 'local', seq: seq ?? null, h: h || null, em: Date.now() } }, uid);
+      if (!gravou) return { ok: false, motivo: 'sem_espaco', movidos, ignorados };
+      jaH.add(x.h); if (k) jaK.add(k); movidos++;
+    }
+    try { w.localStorage?.removeItem(chaveLS('local')); } catch {}
+    return { ok: true, movidos, ignorados };
   }
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -188,5 +215,5 @@
     return `<details class="rh1492" style="margin:8px 0 0"><summary style="cursor:pointer;min-height:40px;line-height:40px">Hipóteses da Rádio (${hoje.length} hoje)</summary>${li ? `<ul style="list-style:none;margin:0;padding:0">${li}</ul>` : '<p class="mut sm">Nenhuma hipótese registrada hoje.</p>'}${pv}<p class="mut sm">Conferidas com preço posterior ao registro. Acerto mostra coincidência, não prova que a análise causou o movimento.</p></details>`;
   }
 
-  return Object.freeze({ VERSAO, EDICOES, STATUS, AMOSTRA_MIN, ativo, condicao, registrar, conferir, lista, placar, memoriaDoDia, verificar, html, _limpar: (u) => { try { w.localStorage?.removeItem(chaveLS(u || dono())); } catch {} } });
+  return Object.freeze({ VERSAO, EDICOES, STATUS, AMOSTRA_MIN, ativo, condicao, registrar, conferir, lista, placar, memoriaDoDia, verificar, html, migrarDeLocal, _limpar: (u) => { try { w.localStorage?.removeItem(chaveLS(u || dono())); } catch {} } });
 });

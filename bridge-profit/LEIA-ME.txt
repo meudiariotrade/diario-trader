@@ -1,4 +1,4 @@
-DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1472)
+DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v1501)
 =======================================================
 
 COMO INSTALAR E USAR NO WINDOWS (3 PASSOS):
@@ -27,3 +27,4 @@ RECURSOS COMPLETOS (100% CLOUDFLARE — ZERO SUPABASE):
   ou salve em "prints_profit\" — sobe pro R2 e cola automaticamente no trade!
 - INÍCIO AUTOMÁTICO: rode "ATIVAR_INICIO_AUTOMATICO.bat" (ou DESATIVAR).
 - ATUALIZAR EM 1 CLIQUE: rode "ATUALIZAR_PONTE.bat" sempre que quiser a versão nova!
+  O app avisa em Mercado › Cotações quando a ponte instalada no PC está desatualizada.

@@ -10,10 +10,10 @@
     "pdf-sans-italic.ttf",
     "pdf-serif-bold.ttf",
     "pdf-serif-italic.ttf",
-    "jornal-capa.jpg",
-    "jornal-diario.jpg",
-    "jornal-empresas.jpg",
-    "jornal-mundo.jpg"
+    "assets/editorial/capa.jpg",
+    "assets/editorial/diario.jpg",
+    "assets/editorial/empresas.jpg",
+    "assets/editorial/mundo.jpg"
   ],
   "lazy": [
     "arte.js",

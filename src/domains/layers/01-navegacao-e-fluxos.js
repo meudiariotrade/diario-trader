@@ -8505,6 +8505,14 @@ de Carteira`,
         pills.push(["Plano", "rv-sec-plano"]);
         return `<nav class="rv-nav" aria-label="Navegação rápida da revista">${pills.map(([lab, id]) => `<button type="button" data-rv-go="${r(id)}">${r(lab)}</button>`).join("")}</nav>`;
       }
+      /* v1501: a Revista usa o mesmo contexto editorial do Bom Dia, do Fechamento e da Rádio (memória, hipóteses da semana,
+         pontos do Ibov, estudos da agenda, sentimento e sazonalidade), montado pelo código; sem dado a seção some com aviso. */
+      function rvCtx(n, pronto) {
+        try { return window.DiarioEditorialEstudio?.revista?.(n, pronto) || null; } catch { return null; }
+      }
+      function rvCtxHtml(n) {
+        try { return window.DiarioEditorialEstudio?.html?.(rvCtx(n, () => q())) || ""; } catch { return ""; }
+      }
       function rvTextoFala(n) {
         if (!n) return "";
         const partes = [`Revista da Semana, janela de ${n.window.from} a ${n.window.to}.`];
@@ -8514,6 +8522,8 @@ de Carteira`,
         if (Array.isArray(n.agenda) && n.agenda.length) {
           partes.push(`A agenda de alto impacto da semana traz ${n.agenda.length} eventos entre Brasil e Estados Unidos.`);
         }
+        const ctxFala = window.DiarioEditorialEstudio?.textoPlano?.(rvCtx(n));
+        if (ctxFala) partes.push(ctxFala.replace(/\n/g, " "));
         partes.push("Abra o PDF da revista para ler a análise técnica completa de Dow, Elliott, Price Action e Cenários.");
         return partes.join(" ");
       }
@@ -8549,14 +8559,15 @@ de Carteira`,
         if (!n) return;
         const linhas = (n.studies || []).filter((x) => x.available).map((x) => `${x.ticker}: fechamento ${j(x.close)} · diário ${x.dailyTrend} · semanal ${x.weeklyTrend} · RSI14 ${j(x.rsi)} · semana ${j(x.weeklyReturn)}%`);
         const ag = (n.agenda || []).slice(0, 6).map((x) => `${x.p}: ${x.t}`).join(" | ");
-        const prompt = `@livermore Analise o panorama técnico da Revista da Semana (${n.window.from} a ${n.window.to}) e monte um plano objetivo de atenção para a abertura da semana (principais gatilhos, ativos em tendência limpa e riscos da agenda):\n\n${linhas.join("\n")}${ag ? "\n\nAgenda alto impacto: " + ag : ""}`;
+        const ctxEd = window.DiarioEditorialEstudio?.textoPlano?.(rvCtx(n)) || "";
+        const prompt = `@livermore Analise o panorama técnico da Revista da Semana (${n.window.from} a ${n.window.to}) e monte um plano objetivo de atenção para a abertura da semana (principais gatilhos, ativos em tendência limpa e riscos da agenda):\n\n${linhas.join("\n")}${ag ? "\n\nAgenda alto impacto: " + ag : ""}${ctxEd ? "\n\nContexto editorial calculado pelo app (fatos, amostras e períodos; não invente números nem trate estatística como previsão):\n" + ctxEd : ""}`;
         try { window.TraderChat?.open?.(); } catch {}
         if (typeof ecoPergunta === "function") void ecoPergunta(prompt, { pergunta: "✦ Debater Revista da Semana" });
       }
       function m() {
         const n = B();
         return n
-          ? `<article class="rv-magazine"><header class="rv-cover"><span>JORNAL DO PREGÃO · EDIÇÃO DE ESTUDOS</span><h1>Revista da Semana</h1><p>Cenários técnicos · ${r(n.window.from)} a ${r(n.window.to)}</p><small>Corte: ${r(n.window.cutoff)} · cada ativo informa a última sessão realmente disponível.</small></header>${navHtml(n)}${o ? `<p class="warn">${r(o)} Exibindo a edição anterior com a referência acima.</p>` : ""}<section class="rv-intro"><h2>Mapa da edição</h2><p>Ibovespa, dólar à vista, contratos futuros e ações de referência${comCart ? " + ativos da sua carteira" : ""}. Leitura original para preparar a semana, com condições de confirmação e invalidação. A abertura efetiva depende do calendário de negociação e dos feriados.</p><div class="rv-pdf-cta"><div><b>Leitura completa exclusiva no PDF</b><p>O PDF da Revista reúne gráficos diários e semanais e os 4 blocos técnicos completos (Dow, Elliott, Price Action e Cenários).</p></div><button class="btn" data-revista="pdf">📄 Abrir PDF da revista</button></div></section>${n.studies.slice(0, 2).map(u).join("")}${n.futures.map((x, idx) => P(x, idx)).join("")}${n.studies.slice(2).map(u).join("")}${agHtml(n)}<section class="rv-study" id="rv-sec-plano"><h2>Plano para a próxima sessão</h2><ol><li>Conferir agenda, feriados e vencimento do contrato.</li><li>Atualizar os níveis com dados da abertura.</li><li>Escrever cenário principal, alternativo e invalidação no diário.</li><li>Dimensionar o risco antes da decisão e revisar o checklist.</li></ol><button class="btn s" data-navroute="dia:ed">Levar a preparação ao diário</button></section></article>`
+          ? `<article class="rv-magazine"><header class="rv-cover"><span>JORNAL DO PREGÃO · EDIÇÃO DE ESTUDOS</span><h1>Revista da Semana</h1><p>Cenários técnicos · ${r(n.window.from)} a ${r(n.window.to)}</p><small>Corte: ${r(n.window.cutoff)} · cada ativo informa a última sessão realmente disponível.</small></header>${navHtml(n)}${o ? `<p class="warn">${r(o)} Exibindo a edição anterior com a referência acima.</p>` : ""}<section class="rv-intro"><h2>Mapa da edição</h2><p>Ibovespa, dólar à vista, contratos futuros e ações de referência${comCart ? " + ativos da sua carteira" : ""}. Leitura original para preparar a semana, com condições de confirmação e invalidação. A abertura efetiva depende do calendário de negociação e dos feriados.</p><div class="rv-pdf-cta"><div><b>Leitura completa exclusiva no PDF</b><p>O PDF da Revista reúne gráficos diários e semanais e os 4 blocos técnicos completos (Dow, Elliott, Price Action e Cenários).</p></div><button class="btn" data-revista="pdf">📄 Abrir PDF da revista</button></div></section>${n.studies.slice(0, 2).map(u).join("")}${n.futures.map((x, idx) => P(x, idx)).join("")}${n.studies.slice(2).map(u).join("")}${rvCtxHtml(n)}${agHtml(n)}<section class="rv-study" id="rv-sec-plano"><h2>Plano para a próxima sessão</h2><ol><li>Conferir agenda, feriados e vencimento do contrato.</li><li>Atualizar os níveis com dados da abertura.</li><li>Escrever cenário principal, alternativo e invalidação no diário.</li><li>Dimensionar o risco antes da decisão e revisar o checklist.</li></ol><button class="btn s" data-navroute="dia:ed">Levar a preparação ao diário</button></section></article>`
           : `<div class="rv-empty">${JRN.busy ? "Consultando séries para a revista técnica…" : r(o || "A revista técnica ainda não foi carregada.")}<p><button class="btn" data-revista="refresh">Gerar revista técnica</button></p></div>`;
       }
       function barHtml() {

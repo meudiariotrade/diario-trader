@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const modulePromise=import('../cloudflare/diario-noticias/eventos.mjs');
+const modulePromise=import('../cloudflare/diario-noticias/producao-snapshot-v894.mjs');
 const day=Date.parse('2026-11-19T14:00:00Z');
 const noticia=(titulo,link,fonte='InfoMoney')=>({t:titulo,l:'https://www.infomoney.com.br/'+link,fonte,d:new Date(day).toISOString(),tema:'petroleo'});
 test('mesmo acontecimento em duas fontes vira um evento, preservando fontes verificáveis',async()=>{
@@ -28,10 +28,12 @@ test('histórico de 48h é acumulado sem duplicar e IDs seguem estáveis',async(
   assert.equal(updated[0].fontes.length,1);
 });
 test('vínculo direto e indireto é distinguido e não depende de dados privados',async()=>{
-  const {tickersAfetados}=await modulePromise;
-  const one=tickersAfetados('Petrobras PETR4 comunica fato relevante','acoes');
+  /* v1501: o eventos.mjs antigo foi removido; o Worker publicado (producao-snapshot-v894) faz a mesma ligação dentro de agruparEventos. */
+  const {agruparEventos}=await modulePromise;
+  const rel=(t,tema)=>agruparEventos([{...noticia(t,'r-'+tema),tema}],[],day)[0].relacoes;
+  const one=rel('Petrobras PETR4 comunica fato relevante','acoes');
   assert.ok(one.diretos.includes('PETR4'));
-  const two=tickersAfetados('CPI e inflação nos EUA','politica_economica');
+  const two=rel('CPI e inflação nos EUA','politica_economica');
   assert.ok(two.hipoteses.includes('WDO'));
   assert.equal(two.diretos.length,0);
 });

@@ -32,7 +32,7 @@
       if (CQ.owner !== owner || projeto !== destino) {
         if(edgePending)edgePending.abort();
         amostra=new Map();
-        Object.assign(CQ,{pf:{},saved:{},pfTs:0,cloudTs:0,edgeTs:0,legacyTs:0,edgeOk:false,edgeOwner:null,owner});
+        Object.assign(CQ,{pf:{},saved:{},pfTs:0,cloudTs:0,edgeTs:0,legacyTs:0,edgeOk:false,edgeOwner:null,ponte:null,owner});
         projeto=destino;
       }
       if (!owner) return;
@@ -54,6 +54,8 @@
           if(response.ok){
             const result=await response.json(), age=Date.now()-Date.parse(result.received_at);
             if(result.ok===true&&Array.isArray(result.cotacoes)&&result.cotacoes.length&&age>=-60000&&age<=45000){linhas=result.cotacoes;edge=true}
+            // v1501: versão que a ponte do PC informou (só quando o canal já conhece o campo; sem bloquear nada).
+            if(result.ok===true&&result.ponte&&typeof result.ponte==='object'&&mesmaSessao()){CQ.ponte={versao:Number.isSafeInteger(result.ponte.versao)?result.ponte.versao:null,em:result.ponte.em||null};try{root.DiarioPonteVersao?.registrar?.(CQ.ponte)}catch{}}
           }
           if(mesmaSessao())CQ.edgeOk=edge;
         }catch{if(controller.signal.aborted)return;if(mesmaSessao())CQ.edgeOk=false}

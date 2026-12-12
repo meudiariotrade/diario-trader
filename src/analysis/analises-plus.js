@@ -384,6 +384,12 @@ function cartaoQ(k){const g=GLOS[k];if(!g)return '';return '<div class="ap-qbox"
 /* v1478: a explicação do "?" abre no body, fora do #ap-root. Dentro da tela ela ficava atrás da barra inferior e o fim do texto era cortado. */
 function qPortal(){let p=d.getElementById('ap-qportal');const root=d.getElementById('ap-root');if(!st.q||!GLOS[st.q]||!root){if(p){p.remove();const o=p._de;if(o&&d.contains(o))try{o.focus()}catch{}}return}if(!p){p=d.createElement('div');p.id='ap-qportal';p._de=d.activeElement;d.body.appendChild(p)}const cs=getComputedStyle(root);['--b','--b2','--ln','--am','--mu','--tx'].forEach(v=>{const x=cs.getPropertyValue(v);if(x)p.style.setProperty(v,x.trim())});const h=cartaoQ(st.q);if(p._h!==h){p.innerHTML=h;p._h=h;try{p.querySelector('[data-ap-qx]')?.focus({preventScroll:true})}catch{}}}
 d.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&st.q&&d.getElementById('ap-qportal')){st.q='';render()}});
+/* v1501 (§11): na ficha aberta de outra tela, Esc faz o mesmo que "← Voltar" (só sem nada por cima e fora de campo de texto). */
+/* Captura na janela: confere antes que outra tela por cima (folha, Áurea, gráfico rápido…) se feche com o mesmo Esc. */
+w.addEventListener('keydown',ev=>{if(ev.key!=='Escape'||!st.tk||!st.origem||st.q)return;
+ if(ev.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
+ if([...d.querySelectorAll('#fa-sheet,[role="dialog"],[aria-modal="true"],.cxr-ov,#ap-qportal')].some(x=>x.getClientRects().length))return;
+ const b=d.querySelector('#ap-root [data-ap-origem]');if(b&&b.getClientRects().length){ev.preventDefault();b.click()}},true);
 d.addEventListener('diario:render',()=>{if(!d.getElementById('ap-root'))d.getElementById('ap-qportal')?.remove()});
 function viewGuia(){const grupos=[['Comece por aqui',['nota','justo','pl','dy','roe','div_liq_ebitda']],['Preço justo',['graham','bazin','gordon','proprio']],['Valuation (preço)',['pvp','ev_ebitda','pegC','lpa','vpa','dpa']],
  ['Qualidade e crescimento',['roic','margem_liquida','fcf_yield','payout','g1','cagr3']],['Técnico e mercado',['momentum','mm200','rsi','crowded','liquidez','cap','porte']],['Radar',['rot','op','rep','dist','peg','ign','ris']],['Página do ativo',['eixos','pos','balanco']]];
@@ -1462,19 +1468,42 @@ function viewFichaGeral(tk){
   '<div class="ap-acoes"><button type="button" class="ui-cta" data-noclaro data-dt815="foco" data-tk="'+E(tk)+'">Gráfico no Terminal</button><div class="ap-acoes-sec"><button type="button" class="btn s" data-hf-abrir="'+E(tk)+'" data-hf-market="'+(br?'BR':'US')+'">Histórico 10 anos</button>'+faAcoes(tk)+'</div></div></header>'+
   subsHtml(subs)+body+'</div>';
 }
+/* v1501: futuros, índices, moedas e cripto. A mesma tela do detalhe, com as sub-abas que fazem sentido (sem
+ * fundamentos, dividendos nem Caixa real). Tudo o que aparece é o que a ficha (ficha-ativo.js) já calcula:
+ * cotação pela fonte de sempre (Profit primeiro), técnico, entre mercados, preço justo do WIN/IND, posição pelo risco,
+ * vigia, eventos, notícias e operações. Aqui só escolho a aba e encaixo o elemento da ficha. */
+const FA_CLASSE={futuro:'Futuro',indice:'Índice',moeda:'Moeda',cripto:'Cripto'};
+function viewFichaOutros(tk,cl){
+ const fut=cl==='futuro',F=w.DiarioFicha,fk=fut?F?.futuro?.(tk):null,nome=fk?F?.FUTUROS?.[fk]?.nome:'';
+ const subs=[['visao','Visão geral'],...FA_SUBS];if(!subs.some(x=>x[0]===st.sub))st.sub='visao';
+ /* Visão geral: cabeçalho com a cotação, contrato e preço justo (futuros) ou visão integrada e comparar (os demais). */
+ const abas=st.sub==='visao'?(fut?'cab visao':'cab visao raiox'):st.sub,t=E(tk);
+ const acoes='<button type="button" class="ui-cta" data-noclaro data-fa-ir="term" data-fa-ir-tk="'+t+'">Gráfico no Terminal</button><div class="ap-acoes-sec">'+
+  (fut?'':'<button type="button" class="btn s" data-fa-ir="pesq" data-fa-ir-tk="'+t+'">Pesquisa com IA</button><button type="button" class="btn s" data-fa-ir="tec" data-fa-ir-tk="'+t+'">Técnico completo</button>')+
+  '<button type="button" class="btn s" data-fa-ir="estudos" data-fa-ir-tk="'+t+'">Meus estudos</button></div>';
+ return '<div class="ap-ativo ap-ativo-outros" data-ap-classe="'+E(cl)+'"><div class="ap-bc" aria-label="Caminho">'+bcOrigem()+'<button type="button" class="ap-link" data-ap-voltar>← Rankings</button><span>/</span><b>'+t+'</b></div>'+
+  '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+(fut?'':logo(tk))+t+'</h2><div class="ap-tags"><span class="ap-tag">'+E(FA_CLASSE[cl]||'Ativo')+'</span>'+(fk&&fk!==tk?'<span class="ap-tag">'+E(fk)+'</span>':'')+'</div></div>'+
+  '<p class="ap-mut ap-hero-emp">'+(nome?E(nome)+' · ':'')+'Sem fundamentos: aqui ficam cotação, técnico, eventos e suas operações.</p></div>'+
+  '<div class="ap-acoes">'+acoes+'</div></header>'+
+  subsHtml(subs)+(faOk()?'<div class="fa-emb-slot" data-fa-slot="'+abas+'"></div>':'<p class="ap-mut">Ficha do ativo ainda carregando.</p>')+'</div>';
+}
 /* v1500: entrada única da ficha do ativo (toque longo e botões "Ficha" de Mercado, Carteira, Técnico, Agenda, Terminal…).
- * Ações e FIIs do Brasil e ações dos EUA da base abrem aqui. Devolve false para o resto: a ficha usa a folha. */
-/* Índices, moedas e cripto que têm cara de ticker dos EUA: vão direto para a folha. */
+ * Ações e FIIs do Brasil e ações dos EUA da base abrem no detalhe deles.
+ * v1501: futuros, índices, moedas e cripto abrem no detalhe "geral" (viewFichaOutros), e o resto (ETF, BDR, ticker fora
+ * das bases) na ficha geral do Rankings. A folha antiga só abre se o Rankings não estiver carregado (devolve false). */
+/* Índices, moedas e cripto que têm cara de ticker dos EUA: nunca procuro na base americana. */
 const FA_NAO_ACAO=/^(IBOV|IBXX|IBXL|IBRA|IFIX|IFIL|SMLL|IDIV|IMOB|ICON|IFNC|IEEX|INDX|UTIL|IMAT|BDRX|IVBX|ISEE|MLCX|IGCX|ITAG|IGNM|DXY|VIX|SPX|NDX|DJI|RUT|BTC|ETH|SOL|XRP|BNB|ADA|DOGE)$/;
+const classeFicha=tk=>{try{return w.DiarioFicha?.classe?.(tk)||null}catch{return null}};
 function abrirFicha(tk){
  const t=String(tk||'').toUpperCase();if(!t)return false;
+ if(classeFicha(t))return irFicha(t,'geral');
  if(/^[A-Z]{4}\d{1,2}$/.test(t))return irFicha(t,st.fiis?.rows?.some(x=>x.ticker===t)?'fii':'ativo');
- if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(t)||FA_NAO_ACAO.test(t))return false;
+ if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(t)||FA_NAO_ACAO.test(t))return irFicha(t,'geral');
  const ehUS=()=>!!st.usRows?.some(r=>String(r?.ticker||'').toUpperCase()===t);
  if(ehUS())return irFicha(t,'us');
- if(st.usRows?.length)return false;
- /* Base dos EUA ainda não veio neste aparelho: espera um pouco; sem resposta, a folha abre. */
- return Promise.race([Promise.resolve(carregarUS(false)).then(ehUS,()=>false),new Promise(r=>setTimeout(()=>r(false),1500))]).then(ok=>ok?irFicha(t,'us'):false);
+ if(st.usRows?.length)return irFicha(t,'geral');
+ /* Base dos EUA ainda não veio neste aparelho: espera um pouco; sem resposta, abre a ficha geral. */
+ return Promise.race([Promise.resolve(carregarUS(false)).then(ehUS,()=>false),new Promise(r=>setTimeout(()=>r(false),1500))]).then(ok=>irFicha(t,ok?'us':'geral'));
 }
 function irFicha(t,tipo){
  let origem='';try{origem=w.DiarioRotas?.current?.()||''}catch{}
@@ -1484,7 +1513,9 @@ function irFicha(t,tipo){
  if(!mesma)faSoltar();
  try{w.DiarioBarraContexto?.definirFoco?.(t)}catch{}
  try{if(typeof tab==='undefined'||tab!=='analises'){if(w.DiarioRotas?.navigate)w.DiarioRotas.navigate('analises');else w.irPara?.('analises')}}catch{}
- requestAnimationFrame(()=>d.getElementById('ap-root')?.scrollIntoView({block:'start'}));
+ requestAnimationFrame(()=>{const r=d.getElementById('ap-root');r?.scrollIntoView({block:'start'});
+  /* v1501 (§11): quem veio de outra tela cai com o foco no título do ativo; Esc volta para a origem. */
+  if(st.origem){const h=r?.querySelector('.ap-ativo .ap-hero h2');if(h){h.setAttribute('tabindex','-1');try{h.focus({preventScroll:true})}catch{}}}});
  return true;
 }
 function viewAtivo(){
@@ -1591,6 +1622,7 @@ function viewTeses(){
 
 /* ---------- render ---------- */
 function corpo(){
+ if(st.tk&&st.tab!=='guia'){const cl=classeFicha(st.tk);if(cl)return viewFichaOutros(st.tk,cl)}
  if(st.tk&&st.rankTipo==='fiis'){const fii=st.fiis?.rows?.find(x=>x.ticker===st.tk);if(fii)return viewFiiAtivo(fii);if(st.fiiLoading)return '<p class="ap-mut">Carregando ficha de '+E(st.tk)+'…</p>';}
  if(st.tab==='teses'&&!st.tk)return viewTeses();
  if(st.erro&&!st.rows)return '<section class="ap-card ap-vazio"><p>'+E(st.erro)+'</p><button type="button" class="btn s" data-ap-recarregar>Tentar de novo</button></section>';
@@ -2234,6 +2266,8 @@ function prepararBusca949(tipo,id){
  if(tipo==='tese'){const t=teses().find(x=>String(x.id)===String(id));if(!t)return false;st.tk='';st.teseEdit={...t};st.tab='teses';return true}
  const tk=String(id||'').toUpperCase();
  if(tipo==='us'){if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(tk))return false;abrir(tk);st.tab='rankpro';st.rankTipo='us';st.fiiSel='';return true}
+ /* v1501: futuros, índices, moedas, cripto e tickers fora das bases: ficha geral no detalhe do Rankings. */
+ if(tipo==='geral'){if(!/^[A-Z0-9][A-Z0-9.\-]{0,11}$/.test(tk))return false;abrir(tk);st.tab='rankpro';if(st.rankTipo==='fiis')st.rankTipo='acoes';st.fiiSel='';return true}
  if(!/^[A-Z]{4}\d{1,2}$/.test(tk))return false;
  abrir(tk);st.tab='rankpro';st.rankTipo=tipo==='fii'?'fiis':'acoes';st.fiiSel=tipo==='fii'?tk:'';
  if((tipo==='fii'||tipo==='ativo')&&!st.fiis?.rows?.length)void carregarFiis(false);
