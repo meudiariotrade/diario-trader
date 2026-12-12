@@ -83,3 +83,14 @@ test('estilo do detalhe em analises.css: uma aba por vez, tema claro e toque de 
  assert.match(C,/html\[data-v427-tema=claro\] #ap-root \.fa-emb \.fa-vig input/);
  assert.match(F,/'<section class="fa-sec'\+\(emb\?' ap-card':''\)\+'"/);
 });
+
+test('v1500 caixa real aberto na sub-aba: sem botão nem tela por cima, campos e selos iguais', () => {
+  const fs = require('node:fs');
+  const ap = fs.readFileSync(require('node:path').resolve(__dirname, '../src/analysis/analises-plus.js'), 'utf8');
+  const cx = fs.readFileSync(require('node:path').resolve(__dirname, '../src/shared/caixa-real-v1496.js'), 'utf8');
+  assert.equal((ap.match(/htmlFicha\((tk|r\.ticker),\{aberto:true\}\)/g) || []).length, 2, 'as duas sub-abas Caixa real pedem o modo aberto');
+  assert.match(cx, /if \(o\?\.aberto\) return intro \+ `<div data-cxr-ficha="\$\{esc\(tk\)\}" data-cxr-aberto="1">/);
+  assert.match(cx, /function abertoHtml\(est\)[\s\S]{0,200}corpoHtml\(est\)/, 'mesmo corpo da tela por cima');
+  assert.match(cx, /function folhaHtml\(est\)[\s\S]{0,600}corpoHtml\(est\)/);
+  assert.match(cx, /raizDe = \(el\) => \{ const r = el\?\.closest\?\.\('\.cxr-ov,\[data-cxr-aberto\]'\)/);
+});

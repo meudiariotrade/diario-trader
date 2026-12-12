@@ -14,10 +14,12 @@ async function abrirRankings(browser, base, vp) {
   const vazio = r => r.fulfill({ json: {} });
   await page.route('**/dados-publicos/**', vazio);
   await page.route('**/v1/**', vazio);
+  await page.route('**/v1/cvm-historico**', r => r.fulfill({ json: { ok: true, nome: 'PETROBRAS', anos: { 2024: { fco: 1.9e11, imob: 8.6e11, acoes: 12888732761 }, 2025: { fco: 2.00333e11, da: 8.4388e10, imob: 9.1e11, acoes: 12888732761 } } } }));
   await page.route('**/ficha-test', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: '<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/analises.css"></head><body></body></html>' }));
   await page.goto(base + '/ficha-test');
   await page.addScriptTag({ url: base + '/analises-plus.js' });
   await page.addScriptTag({ url: base + '/src/shared/ficha-ativo.js' });
+  await page.addScriptTag({ url: base + '/src/shared/caixa-real-v1496.js' });
   await page.evaluate(() => {
     window.DiarioScreeners = { universo: async () => ({ rows: [{ ticker: 'PETR4', empresa: 'Petrobras', setor: 'Petróleo e Gás', preco_referencia: 45, valor_mercado: 580e9, pl: 4.1, pvp: 1.1, dividend_yield: 12, roe: 25 }] }) };
     /* Igual ao DiarioAnalises do app: prepara a busca e entra no Rankings. */
@@ -67,6 +69,20 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
       assert.deepEqual(e.out, [], s + ': elementos fora da tela');
       await page.screenshot({ path: path.join(SAIDA, 'v810-ficha-unica-' + s + '-' + vp.width + '.png'), fullPage: false });
     }
+    /* Caixa real: ponte, cenários e debate abertos direto na sub-aba, sem botão e sem tela por cima. */
+    await page.locator('#ap-root [data-ap-sub="caixa"]').first().click();
+    const cx = page.locator('#ap-root [data-cxr-aberto] .cxr.cxr-in');
+    await expect(cx).toBeVisible({ timeout: 15000 });
+    assert.equal(await page.locator('#ap-root [data-cxr-abrir]').count(), 0, 'o botão Abrir ponte não deve aparecer na sub-aba');
+    assert.equal(await page.locator('.cxr-ov').count(), 0, 'sem tela por cima');
+    await expect(cx.locator('.cxr-tag-dado').first()).toBeVisible();
+    const campo = cx.locator('input[data-cxr-l="capexFora"]');
+    await campo.fill('1000'); await campo.press('Tab');
+    await expect(campo.locator('xpath=ancestor::div[contains(@class,"cxr-l")]').locator('.cxr-tag')).toHaveText('você');
+    const ec = await estouro(page);
+    assert.ok(ec.doc <= 2, 'caixa: documento estoura ' + ec.doc + 'px');
+    assert.deepEqual(ec.out, [], 'caixa: elementos fora da tela');
+    await page.screenshot({ path: path.join(SAIDA, 'v810-ficha-unica-caixa-' + vp.width + '.png'), fullPage: false });
     /* O mesmo nó da ficha volta depois de trocar de sub-aba (os dados não são recalculados). */
     const antes = await page.evaluate(() => { const h = document.querySelector('#ap-root [data-fa-host]'); h.__marca = 1; return !!h; });
     assert.ok(antes);
