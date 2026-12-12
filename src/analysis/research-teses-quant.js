@@ -5776,7 +5776,7 @@ function renderEstudioJornal(modo='bomdia'){
  const pubCfg=getPubConfig(),dimLbl=pubCfg.formato==='stories'?'1080×1920':'1080×1350';
  if(modo==='fechamento'){
   const fc=gerarFechamentoPregao(__ultRows,__bdCache);
-  return '<section class="rtq-desk-banner rtq-desk-swing"><div><span class="rtq-desk-tag rtq-tag-swing">FECHAMENTO DO PREGÃO · 18H30</span><strong>Resumo do dia na B3, maiores altas/baixas e gatilhos da Mesa</strong></div><p>Consolida fechamento de IBOV, Dólar, destaques do pregão e status de Swing Trade + Opções.</p></section>'+
+  return '<section class="rtq-desk-banner rtq-desk-swing"><div><span class="rtq-desk-tag rtq-tag-swing">FECHAMENTO DO PREGÃO · 18H30</span><strong>Resumo do dia na B3, maiores altas/baixas e gatilhos da Mesa</strong></div><p>Consolida fechamento de IBOV, Dólar, destaques do pregão e status de Swing Trade + Opções. Revê as hipóteses do Bom Dia de hoje e mostra quem somou e quem tirou pontos do Ibovespa.</p></section>'+
    renderBarraEstudio(pubCfg)+
    '<div class="rtq-hacts" style="margin-bottom:10px">'+
    '<button type="button" class="btn s" data-rtq-bd-refresh="1">Atualizar agora</button>'+
@@ -5784,10 +5784,11 @@ function renderEstudioJornal(modo='bomdia'){
    '<button type="button" class="btn s" data-rtq-thread-rel="fechamento">Copiar Thread X</button>'+
    '<button type="button" class="btn s" data-rtq-png-rel="fechamento">Card PNG ('+dimLbl+')</button></div>'+
    '<div class="rtq-kpis">'+fc.kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+   edAvisos(fc.editorial)+
    '<pre class="rtq-rel-pre">'+E(fc.textoWhatsapp)+'</pre>';
  }
  const bd=gerarBomDiaMercado(__bdCache);
- return '<section class="rtq-desk-banner rtq-desk-mensal"><div><span class="rtq-desk-tag rtq-tag-mensal">BOM DIA MERCADO · ABERTURA</span><strong>Notas estilo Broadcast prontas p/ WhatsApp, X e Instagram</strong></div><p>Dados ao vivo da borda Cloudflare e cotações do app (Ásia completa, Exterior, Dólar, Agenda e Manchetes).</p></section>'+
+ return '<section class="rtq-desk-banner rtq-desk-mensal"><div><span class="rtq-desk-tag rtq-tag-mensal">BOM DIA MERCADO · ABERTURA</span><strong>Notas estilo Broadcast prontas p/ WhatsApp, X e Instagram</strong></div><p>Dados ao vivo da borda Cloudflare e cotações do app (Ásia completa, Exterior, Dólar, Agenda e Manchetes), com o contexto da Rádio: pontos do Ibovespa no pregão anterior, hipóteses do dia e sentimento.</p></section>'+
   renderBarraEstudio(pubCfg)+
   '<div class="rtq-hacts" style="margin-bottom:10px">'+
   '<button type="button" class="btn s" data-rtq-bd-refresh="1">Atualizar agora</button>'+
@@ -5795,6 +5796,7 @@ function renderEstudioJornal(modo='bomdia'){
   '<button type="button" class="btn s" data-rtq-thread-rel="bomdia">Copiar Thread X</button>'+
   '<button type="button" class="btn s" data-rtq-png-rel="bomdia">Card PNG ('+dimLbl+')</button></div>'+
   '<div class="rtq-kpis">'+bd.kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+  edAvisos(bd.editorial)+
   '<pre class="rtq-rel-pre">'+E(bd.textoWhatsapp)+'</pre>';
 }
 
@@ -5828,6 +5830,8 @@ async function carregarDadosBomDia(forcar=false){
  if(typeof fetch!=='function')return __bdCache;
  __bdBusy=true;
  const out={macro:null,noticias:null,em:new Date().toISOString()};
+ // v1501: contexto editorial da Rádio (pontos do Ibov, sentimento, sazonalidade na hora certa) em paralelo com o macro.
+ const edP=root.DiarioEditorialEstudio?.coletar?Promise.resolve(root.DiarioEditorialEstudio.coletar({tipo:'diario'})).catch(()=>null):null;
  try{
   const [rM,rN]=await Promise.allSettled([
    fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/macro',{method:'GET',mode:'cors',credentials:'omit',cache:'default',signal:AbortSignal.timeout(9000)}).then(r=>r.ok?r.json():null),
@@ -5837,6 +5841,7 @@ async function carregarDadosBomDia(forcar=false){
   // v1314: /v1/macro fora do ar (erro 1101) deixava o Bom Dia com números velhos da memória (dólar R$ 5,59 com R$ 5,70 no mercado).
   if(!out.macro){try{const r=await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/mercado',{method:'GET',mode:'cors',credentials:'omit',cache:'default',signal:AbortSignal.timeout(9000)});if(r.ok)out.macro=await r.json();}catch{}}
   if(rN.status==='fulfilled'&&rN.value)out.noticias=rN.value;
+  if(edP){const ed=await edP;if(ed)out.editorial=ed;}
   __bdCache=out;
   __bdAt=Date.now();
  }catch{}
@@ -5915,6 +5920,22 @@ function filtrarManchetesPtBr(newsRaw){
  }
  return out;
 }
+
+/* v1501: Bom Dia e Fechamento do Estúdio com o mesmo contexto editorial da Rádio (src/intelligence/editorial-estudio-v1501.js).
+   O código monta as seções com amostra e período; sem dado a seção some (aviso só na tela). Sem o módulo, a edição sai como antes. */
+function edEstudio(tipo,dados,agora,manchete){
+ const M=root.DiarioEditorialEstudio;
+ if(!M?.montar)return null;
+ try{
+  let agenda=Array.isArray(dados?.macro?.agenda)?dados.macro.agenda:[];
+  try{const ag=(typeof AG!=='undefined'?AG:root.AG);if(!agenda.length&&Array.isArray(ag?.v?.eventos))agenda=ag.v.eventos;}catch{}
+  const m=M.montar(tipo,{editorial:dados?.editorial||null,agenda},{agora:+agora});
+  try{M.registrar(m,{agora:+agora,manchete});}catch{}
+  return m;
+ }catch{return null;}
+}
+const edLinhas=m=>{try{return root.DiarioEditorialEstudio?.texto?.(m)||[];}catch{return [];}};
+const edAvisos=m=>{try{return root.DiarioEditorialEstudio?.avisosHtml?.(m)||'';}catch{return '';}};
 
 function gerarBomDiaMercado(dados,agora=new Date()){
  const d=agora;
@@ -6000,6 +6021,7 @@ function gerarBomDiaMercado(dados,agora=new Date()){
   :'';
 
  const regime=lsGet(K.REGIME,null);
+ const editorial=edEstudio('bomdia',dados,d,tomAsia);
 
  const textoWhatsapp=[
   '*'+tomAsia+'*',
@@ -6009,6 +6031,7 @@ function gerarBomDiaMercado(dados,agora=new Date()){
   fds?'*Semana que vem: Brasil, Agenda e Destaques*':'*Vai rolar hoje: Brasil, Agenda e Destaques*',
   '',
   '['+dataCurta+'] '+agendaTxt+fluxoTxt+newsTxt,
+  ...edLinhas(editorial),
   '',
   '_'+assinaturaPub()+' · '+(fds?'Bom Dia de Fim de Semana':'Bom Dia Mercado')+' (informativo e educativo)_'
  ].join('\n');
@@ -6020,7 +6043,7 @@ function gerarBomDiaMercado(dados,agora=new Date()){
   ['Dólar',idx.dolar&&idx.dolar.p!=null?'R$ '+fmt(idx.dolar.p,2):'N/D'],
   ['Regime B3',regime?.rotulo||'Neutro']
  ];
- return {dataCurta,dataStr,tomAsia,kpis,textoWhatsapp,manchetes,agendaHoje,fds};
+ return {dataCurta,dataStr,tomAsia,kpis,textoWhatsapp,manchetes,agendaHoje,fds,editorial};
 }
 
 /* ---------- v1152: FECHAMENTO DO PREGÃO (18H30), THREAD X/LINKEDIN E CARROSSEL (5 PNGs) ---------- */
@@ -6049,6 +6072,7 @@ function gerarFechamentoPregao(rows,dados){
  const fmtLista=a=>a.length?a.map(x=>x.ticker+' ('+(x.v>=0?'+':'')+fmt(x.v,2)+'%)').join(', '):'aguardando cotações do dia';
 
  const tom=ibov&&ibov.v!=null?(ibov.v>=1?'Ibovespa fecha em forte alta':'Ibovespa fecha no campo '+(ibov.v>=0?'positivo':'negativo')):'Fechamento do Pregão B3';
+ const editorial=edEstudio('fechamento',dados,d,tom);
  const textoWhatsapp=[
   '*'+tom+' · Resumo do Pregão*',
   '',
@@ -6060,6 +6084,7 @@ function gerarFechamentoPregao(rows,dados){
   '',
   '*Mesa Quantitativa no fechamento*',
   'Carteira Mensal BR: '+(retM>=0?'+':'')+fmt(retM,2)+'% ('+posM.length+' ações) · Swing Trade: '+swAtv+' abertas · Opções (risco definido): '+opAtv+' travas ativas.',
+  ...edLinhas(editorial),
   '',
   '_'+assinaturaPub()+' · Fechamento do Pregão (informativo e educativo)_'
  ].join('\n');
@@ -6070,7 +6095,7 @@ function gerarFechamentoPregao(rows,dados){
   ['Carteira BR',(retM>=0?'+':'')+fmt(retM,2)+'%'],
   ['Swing / Opções',swAtv+' / '+opAtv]
  ];
- return {dataCurta,dataStr,tom,kpis,altas,quedas,textoWhatsapp};
+ return {dataCurta,dataStr,tom,kpis,altas,quedas,textoWhatsapp,editorial};
 }
 
 function formatarThreadX(modo='semanal'){
