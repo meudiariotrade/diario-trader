@@ -45,6 +45,9 @@ function candlesSinteticos(ticker, n = 430) {
 async function abrirTecnico(page, base) {
   await page.goto(base + '/?demo=1');
   await page.locator('#splash').waitFor({ state: 'hidden', timeout: 30000 });
+  /* O modo demonstrativo bloqueia toda consulta externa; aqui devolvemos o fetch original para que as
+   * rotas simuladas do teste (candles e IA) respondam como o Worker responderia. */
+  await page.evaluate(() => { if (window.__fetchNativoV1502) window.fetch = window.__fetchNativoV1502; });
   await page.evaluate(() => { tab = 'analises'; render(); window.scrollTo(0, 0); });
   const aba = page.locator('#an-root .an-subs [data-an-sub="tecnico-br"]');
   await aba.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -59,7 +62,9 @@ async function cenario(tipo, nome, opcoes) {
   const { base, fechar } = await servidor();
   const browser = await tipo.launch(tipo === chromium ? { executablePath: process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined), args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] } : {});
   try {
-    const context = await browser.newContext({ ...opcoes, serviceWorkers: 'block' });
+    /* bypassCSP: a CSP do modo demonstrativo só libera o próprio endereço; a rede continua simulada abaixo. */
+    const context = await browser.newContext({ ...opcoes, serviceWorkers: 'block', bypassCSP: true });
+    await context.addInitScript(() => { window.__fetchNativoV1502 = window.fetch; });
     const page = await context.newPage();
     const erros = []; page.on('pageerror', (e) => erros.push(String(e?.stack || e)));
     const pedidosCandles = [], pedidosIA = [];
