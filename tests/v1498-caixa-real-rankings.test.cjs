@@ -39,3 +39,24 @@ test('v1498 resumo legível no tema claro: dentro de .cxr-emb a cor vem da tela,
   assert.match(s, /\.cxr-emb \.fa-kv b\{color:inherit/);
   assert.match(s, /function fechar\(\)[\s\S]{0,400}querySelectorAll\?\.\('\[data-cxr-ficha\]'\)/, 'ao fechar a folha, os resumos abertos se atualizam');
 });
+
+test('v1498 tela de ponte, cenários e debate abre por cima da ficha do ativo (e da Memória histórica e Meus Estudos)', () => {
+  const s = ler('src/shared/caixa-real-v1496.js');
+  const z = (re, txt) => Number((txt.match(re) || [])[1]);
+  const cxr = z(/\.cxr-ov\{[^}]*z-index:(\d+)/, s);
+  const ficha = z(/#fa-sheet\{[^}]*z-index:(\d+)/, ler('src/shared/ficha-ativo.js'));
+  assert.ok(ficha > 0 && cxr > ficha, `cxr ${cxr} > ficha ${ficha}`);
+  assert.ok(cxr > z(/z-index:(\d+)/, ler('src/intelligence/historico-ui.js')));
+  assert.match(s, /'keydown',[^\n]*Escape[^\n]*stopPropagation\(\); fechar\(\);[^\n]*\}, true\)/, 'Esc fecha só a tela de cima');
+});
+
+test('v1498 preço com a bolsa fechada: sem a barra, usa o Preço único e a TIR sai calculada', () => {
+  const antes = globalThis.DiarioPreco;
+  globalThis.DiarioPreco = { get: (tk) => (tk === 'PETR4' ? { px: 37.5, fonte: 'TradingView', src: 'TV' } : null) };
+  try {
+    const est = C.montarEstado('PETR4', null, null, 2026);
+    assert.equal(est.par.preco, 37.5);
+    assert.equal(est.par.precoFonte, 'TradingView');
+  } finally { if (antes === undefined) delete globalThis.DiarioPreco; else globalThis.DiarioPreco = antes; }
+  assert.match(ler('src/shared/caixa-real-v1496.js'), /Promise\.all\(\[hp, ipcaFocus\([^)]*\)\.catch\(\(\) => null\), precoBuscado\(tk, hp\.catch\(\(\) => null\)\)\]\)/);
+});
