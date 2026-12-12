@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const mod=import('../cloudflare/diario-noticias/index.mjs'),dados=import('../cloudflare/diario-noticias/dados-publicos.mjs');
+const mod=import('../cloudflare/diario-noticias/producao-snapshot-v894.mjs'),dados=import('../cloudflare/diario-noticias/dados-publicos.mjs');
 function yahoo(n=420,start=100){const t=[],c=[],h=[],l=[];for(let i=0;i<n;i++){t.push(1700000000+i*86400);const v=start*(1+0.001*i+0.02*Math.sin(i/9));c.push(v);h.push(v*1.01);l.push(v*.99);}
   return {chart:{result:[{timestamp:t,indicators:{quote:[{close:c,high:h,low:l}]}}]}};}
 function fakeFetch(log){return async(url)=>{log.push(String(url));const u=String(url);

@@ -34,7 +34,6 @@ on:
       - 'cloudflare/diario-noticias/finnhub-v940.mjs'
       - 'cloudflare/diario-noticias/cotacoes-v954.mjs'
       - 'tests/cotacoes-v954.test.cjs'
-      - 'cloudflare/diario-noticias/index.mjs'
       - 'cloudflare/diario-noticias/cripto-v1277.mjs'
       - 'cloudflare/diario-noticias/perpetuos-v1306.mjs'
       - 'cloudflare/diario-noticias/cvm-docs-v1308.mjs'

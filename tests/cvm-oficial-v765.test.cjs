@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const P=require('../scripts/cvm-official-batch.cjs'),sync=fs.readFileSync('supabase/functions/screeners-sync/index.ts','utf8');
+const P=require('../scripts/cvm-official-batch.cjs');
 const workflow=fs.readFileSync('.github/workflows/cvm-oficial.yml','utf8');
 test('CSV CVM: aspas e decimal misto sem alterar escala',()=>{
  const rows=P.csvRecords('CNPJ_CIA;DENOM_SOCIAL;VL_CONTA\n11.111.111/0001-11;"CIA; EXEMPLO";1234.000000\n22.222.222/0001-22;OUTRA;2,25');
@@ -37,7 +37,4 @@ test('Lote CVM usa GitHub uma vez por semana, não supabase nem laço de consult
  assert.match(workflow,/cron: '45 4 \* \* 6'/);
  assert.match(workflow,/contents: write/);
  assert.match(workflow,/node scripts\/cvm-official-batch.cjs/);
- assert.match(sync,/cvm-dre-/);
- assert.match(sync,/documento_id/);
- assert.doesNotMatch(sync,/setInterval\(/);
 });

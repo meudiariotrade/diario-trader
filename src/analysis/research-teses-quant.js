@@ -339,7 +339,7 @@ function tgDesenharGraficoPng(payload,candles){
   ctx.fillText(String(payload.ticker||'')+'  ·  '+subTit,padL,36);
   ctx.fillStyle='#94a3b8';
   ctx.font='500 13px system-ui, -apple-system, sans-serif';
-  const metaR=isOp?('Payoff '+fmt(payload.payoff,2)+'x · Venc. '+String(payload.vencimento||'')):('Retorno '+fmt(payload.rr,1)+' vezes o risco · MM20 (azul) · MM200 (cinza)');
+  const metaR=isOp?((Array.isArray(payload.pernas)&&payload.pernas.length?'Perda máx. R$ '+fmt(payload.perdaMax,2):'Payoff '+fmt(payload.payoff,2)+'x')+' · Venc. '+String(payload.vencimento||'')):('Retorno '+fmt(payload.rr,1)+' vezes o risco · MM20 (azul) · MM200 (cinza)');
   ctx.fillText(metaR,W-padR-ctx.measureText(metaR).width+16,35);
 
   ctx.fillStyle='#64748b';
@@ -402,7 +402,9 @@ function avisosMesaCard(item,origem,ctx){
  const out=[],T=String(item?.ticker||'').toUpperCase(),rz=raizPapelMotor(T);
  if(origem==='opcoes'){
   const fonte=String(item.fonte||'');
-  if(!(item.codCompra&&item.codVenda)||/estimativa/i.test(fonte))out.push('Prêmio estimado por modelo; validar spread Bid/Ask na Grade do Profit antes da execução.');
+  // v1501: estruturas com pernas têm código por perna (condor e borboleta não têm "strike comprado/vendido" único)
+  const codigos=Array.isArray(item.pernas)&&item.pernas.length?item.pernas.every(p=>p&&p.cod):!!(item.codCompra&&item.codVenda);
+  if(!codigos||/estimativa|te[oó]rico/i.test(fonte))out.push('Prêmio estimado por modelo; validar spread Bid/Ask na Grade do Profit antes da execução.');
   else if(!/ao vivo/i.test(fonte))out.push('Prêmios da Grade do Profit no último fechamento; conferir Bid/Ask no pregão antes da execução.');
  }
  const compra=origem==='opcoes'?item.direcao==='alta':item.dir!=='sell';
@@ -459,7 +461,9 @@ async function tgEnviarEvento({id,tipo,payload,forcar=false}){
      ?('<b>🎯 Pullback '+(pEnriq.dir==='sell'?'de venda':'de compra')+' armado · '+E(pEnriq.ticker||'')+' ('+E(pEnriq.market||'BR')+')</b>\nAtual '+cur+' '+fmt(pEnriq.precoAtual)+' · Gatilho ('+(pEnriq.dir==='sell'?'mín.':'máx.')+' do candle) '+cur+' '+fmt(pEnriq.gatilho??pEnriq.rompimento)+' · Stop '+cur+' '+fmt(pEnriq.stop))
      :('<b>📊 '+E(pEnriq.ticker||'')+' · '+(pEnriq.categoria==='opcoes'?E(pEnriq.estrutura||'Opções'):'Swing Trade ('+E(pEnriq.market||'BR')+')')+'</b>\n'
       +(pEnriq.categoria==='opcoes'
-        ?('Spot '+cur+' '+fmt(pEnriq.spotEntrada)+' · Débito '+cur+' '+fmt(pEnriq.riscoMax)+' · Payoff '+fmt(pEnriq.payoff,2)+'x')
+        ?(Array.isArray(pEnriq.pernas)&&pEnriq.pernas.length
+          ?('Spot '+cur+' '+fmt(pEnriq.spotEntrada)+' · '+(N(pEnriq.credito)>0?'Crédito '+cur+' '+fmt(pEnriq.credito):'Débito '+cur+' '+fmt(pEnriq.debito))+' · Perda máx. '+cur+' '+fmt(pEnriq.perdaMax)+' · Ganho máx. '+(pEnriq.ganhoIlimitado?'sem teto na alta':cur+' '+fmt(pEnriq.ganhoMax)))
+          :('Spot '+cur+' '+fmt(pEnriq.spotEntrada)+' · Débito '+cur+' '+fmt(pEnriq.riscoMax)+' · Payoff '+fmt(pEnriq.payoff,2)+'x'))
         :('Entrada '+cur+' '+fmt(pEnriq.entrada)+' · Stop '+cur+' '+fmt(pEnriq.stop)+' · Alvo '+cur+' '+fmt(pEnriq.alvo2||pEnriq.alvo1)+' (retorno '+fmt(pEnriq.rr,1)+' vezes o risco)'))))
    :'';
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,tipo,payload:pEnriq,pngBase64,filename:'grafico-'+String(pEnriq.ticker||'ativo').toLowerCase()+'.png',caption,forcar})});
@@ -759,7 +763,9 @@ async function prepararPullbacks(tickers,mkt='BR',aoTerminar){
     const setup=detectarPullbackCompra(cs);
     const setupVenda=detectarPullbackVenda(cs);
     const cache=pbCacheLer();
-    cache[tk+'|'+mkt]={ref,em:new Date().toISOString(),setup,setupVenda};
+    // v1501: guarda também a vol. realizada de 20 pregões (precifica as estruturas de opções sem nova busca)
+    const hv20=volOpcMod()?.hv?.(cs.map(c=>N(c.c)).filter(x=>x>0));
+    cache[tk+'|'+mkt]={ref,em:new Date().toISOString(),setup,setupVenda,hv20:hv20>0?R(hv20,4):null};
     const ks=Object.keys(cache);
     if(ks.length>60)ks.sort((a,b)=>String(cache[a].em).localeCompare(String(cache[b].em))).slice(0,ks.length-60).forEach(k=>delete cache[k]);
     lsSet(PB_CACHE_KEY,cache);
@@ -2179,6 +2185,492 @@ function montarTravaProfit(opgRow,tipo){
  return melhor;
 }
 
+/* ---------- v1501: QUATRO ESTRATÉGIAS DE OPÇÕES COM RISCO DEFINIDO (além das travas com débito) ----------
+   Decisão do dono do app (v1501): além da Trava de Alta (Call) e da Trava de Baixa (Put) com débito, a carteira
+   de Opções do Research monta (1) trava com crédito, (2) borboleta, (3) condor de ferro e (4) strangle comprado
+   antes do balanço. Toda estrutura tem perda máxima conhecida na montagem (nenhuma venda descoberta).
+   Código calcula (prêmio teórico por Black-Scholes, perda e ganho máximos, equilíbrios, distâncias); a IA só
+   interpreta pelo motor "derivativos" (sem stop, alvo ou parcial). */
+const EST_OPC=Object.freeze({
+ CREDITO_PUT:'Trava de Alta com Crédito (Put)',
+ CREDITO_CALL:'Trava de Baixa com Crédito (Call)',
+ BORBOLETA_CALL:'Borboleta com Calls',
+ BORBOLETA_PUT:'Borboleta com Puts',
+ CONDOR:'Condor de Ferro',
+ STRANGLE:'Strangle Comprado (pré-balanço)'
+});
+const FAMILIAS_OPC=Object.freeze({credito:'Trava com crédito',borboleta:'Borboleta',condor:'Condor de ferro',strangle:'Strangle pré-balanço'});
+/* Condor de ferro só em séries com mercado de opções de verdade: primeiro estes, depois a grade do Profit e a lista líquida. */
+const CONDOR_PRIORIDADE=Object.freeze(['BOVA11','PETR4','VALE3','ITUB4','BBAS3','BBDC4','B3SA3','PRIO3','ABEV3','WEGE3']);
+/* Regras numéricas (documentadas no card e no motor): */
+const REGRAS_OPC=Object.freeze({
+ creditoMinPctLargura:20,   // crédito mínimo = 20% da largura (abaixo disso o risco fica 4× o ganho ou pior)
+ borboletaMinGanhoRisco:1.5,// borboleta: ganho máximo ≥ 1,5 vez a perda máxima
+ strangleDiasMin:2,strangleDiasMax:10, // balanço entre 2 e 10 dias corridos
+ strangleIvHvMax:1.5,       // implícita até 1,5× a realizada (acima disso o strangle já está caro)
+ vendaIvHvMin:1.0,          // vender prêmio (crédito, condor) só com a implícita ≥ a realizada, quando as duas existem
+ lateralMm200:5,lateralMom:6,       // borboleta: preço a até 5% da MM200 e momentum entre −6% e +6%
+ condorMm200:8,condorMom:10         // condor: até 8% da MM200 e momentum entre −10% e +10%
+});
+let _bsOpc=null,_volOpc=null;
+/** Black-Scholes do Quant Lab (v1363). No navegador vem de window.DiarioQuantLab; no Node, do próprio arquivo. */
+function bsOpcao(){
+ if(_bsOpc)return _bsOpc;
+ const ql=root.DiarioQuantLab;
+ if(ql&&typeof ql.blackScholes==='function')return (_bsOpc=ql.blackScholes);
+ if(typeof require==='function'){try{const m=require('../shared/quant-lab-v1363.js');if(m&&typeof m.blackScholes==='function')return (_bsOpc=m.blackScholes);}catch(_){}}
+ return null;
+}
+/** Volatilidade realizada da Grade (v1305): hv(fechamentos) = desvio-padrão de 20 retornos × √252. */
+function volOpcMod(){
+ if(_volOpc)return _volOpc;
+ const vo=root.DiarioVolOpc;
+ if(vo&&typeof vo.hv==='function')return (_volOpc=vo);
+ if(typeof require==='function'){try{const m=require('../shared/vol-opcoes-v1305.js');if(m&&typeof m.hv==='function')return (_volOpc=m);}catch(_){}}
+ return null;
+}
+function passoStrikeOpc(px){return passoStrike(px);}
+function arredPasso(v,step){return R(Math.max(step,Math.round(v/step)*step),2);}
+/** Largura (ou asa) da estrutura: pct do spot no passo de strike da B3, com no mínimo 2 passos. */
+function larguraOpc(S,pct,step){const l=arredPasso(S*pct,step);return l<step*2?R(step*2,2):l;}
+/** Terceira sexta-feira do mês (vencimento mensal de opções na B3), em AAAA-MM-DD. */
+function terceiraSextaOpc(ano,mes0){
+ let n=0;
+ for(let d=1;d<=28;d++){const dt=new Date(Date.UTC(ano,mes0,d));if(dt.getUTCDay()===5&&++n===3)return dt.toISOString().slice(0,10);}
+ return new Date(Date.UTC(ano,mes0,19)).toISOString().slice(0,10);
+}
+/** Primeiro vencimento mensal com pelo menos `folgaDias` corridos depois de `isoRef`. */
+function vencimentoAposOpc(isoRef,folgaDias=3){
+ const ref=Date.parse(String(isoRef).slice(0,10)+'T12:00:00Z');
+ if(!Number.isFinite(ref))return proximoVencimentoOpcoes();
+ const d=new Date(ref);
+ for(let i=0;i<4;i++){
+  const v=terceiraSextaOpc(d.getUTCFullYear(),d.getUTCMonth()+i);
+  if(Date.parse(v+'T12:00:00Z')-ref>=folgaDias*86400000)return v;
+ }
+ return proximoVencimentoOpcoes();
+}
+function diasCorridosAte(venc,nowMs=Date.now()){
+ const t=Date.parse(String(venc||'').slice(0,10)+'T20:00:00Z');
+ return Number.isFinite(t)?Math.max(1,(t-nowMs)/86400000):null;
+}
+/** Valor no vencimento por opção (1 ação-objeto), descontado o prêmio de cada perna. */
+function payoffEstrutura(pernas,S){
+ let v=0;
+ for(const p of (pernas||[])){
+  const q=N(p.qtd)||1,k=N(p.k),pr=N(p.premio)||0;
+  const intr=p.tipo==='C'?Math.max(0,S-k):Math.max(0,k-S);
+  v+=(p.lado>0?1:-1)*q*(intr-pr);
+ }
+ return v;
+}
+/** Perda máxima, ganho máximo e pontos de equilíbrio da estrutura no vencimento (função linear por trechos). */
+function analisarPayoff(pernas){
+ const ps=(pernas||[]).filter(p=>p&&(p.tipo==='C'||p.tipo==='P')&&N(p.k)>0);
+ if(!ps.length)return null;
+ const z=v=>Math.abs(v)<1e-9?0:v;
+ const ks=[...new Set(ps.map(p=>N(p.k)))].sort((a,b)=>a-b);
+ const custo=ps.reduce((s,p)=>s+(p.lado>0?1:-1)*(N(p.qtd)||1)*(N(p.premio)||0),0);
+ const pts=[0,...ks],vals=pts.map(x=>z(payoffEstrutura(ps,x)));
+ const incl=ps.reduce((s,p)=>s+(p.tipo==='C'?(p.lado>0?1:-1)*(N(p.qtd)||1):0),0);
+ const kMax=ks[ks.length-1],vk=vals[vals.length-1];
+ const eq=[];
+ for(let i=0;i<pts.length-1;i++){
+  const a=vals[i],b=vals[i+1];
+  if(a===0&&i>0)eq.push(pts[i]);
+  else if((a<0&&b>0)||(a>0&&b<0))eq.push(pts[i]+(-a)*(pts[i+1]-pts[i])/(b-a));
+ }
+ if(vk===0&&!(incl===0&&vals[vals.length-2]===0))eq.push(kMax);
+ else if(incl!==0&&vk!==0&&Math.sign(vk)!==Math.sign(incl))eq.push(kMax-vk/incl);
+ const maxV=Math.max(...vals),minV=Math.min(...vals);
+ const ganhoIlimitado=incl>0,perdaIlimitada=incl<0;
+ const equilibrios=[...new Set(eq.map(x=>R(x,2)))].filter(x=>x>0).sort((a,b)=>a-b);
+ return {
+  custo:R(custo,2),debito:custo>0?R(custo,2):0,credito:custo<0?R(-custo,2):0,
+  perdaMax:perdaIlimitada?null:R(Math.max(0,-minV),2),
+  ganhoMax:ganhoIlimitado?null:R(Math.max(0,maxV),2),
+  ganhoIlimitado,perdaIlimitada,
+  ganhoNaQuedaMax:R(Math.max(0,vals[0]),2),
+  equilibrios
+ };
+}
+/** Vol. realizada (20 pregões) já disponível no aparelho: candles da varredura, cache do Swing ou da Grade (sem rede). */
+function hvDoAtivoOpc(tk,opts={},nowMs=Date.now()){
+ const T=String(tk||'').toUpperCase(),vo=volOpcMod();
+ const ov=opts.volatilidades&&typeof opts.volatilidades==='object'?opts.volatilidades[T]:null;
+ if(ov&&typeof ov==='object'&&N(ov.hv)>0)return {hv:N(ov.hv),fonte:'vol. realizada de 20 pregões'};
+ const cs=opts.candles&&Array.isArray(opts.candles[T])?opts.candles[T]:null;
+ if(cs&&vo){const h=vo.hv(cs.map(c=>N(c?.c)).filter(x=>x>0));if(h>0)return {hv:h,fonte:'vol. realizada de 20 pregões'};}
+ const pb=lsGet(PB_CACHE_KEY,{})?.[T+'|BR'];
+ if(pb&&N(pb.hv20)>0&&Date.parse(pb.em||0)>nowMs-5*86400000)return {hv:N(pb.hv20),fonte:'vol. realizada de 20 pregões'};
+ if(vo){
+  try{
+   const m=vo._mem?.get?.(T);let c=Array.isArray(m?.c)?m.c:null;
+   if(!c){const x=JSON.parse(localStorage.getItem('vo1305:'+T)||'null');if(x&&Array.isArray(x.c)&&Date.parse(String(x.d)+'T12:00:00Z')>nowMs-5*86400000)c=x.c;}
+   const h=c?vo.hv(c):null;
+   if(h>0)return {hv:h,fonte:'vol. realizada de 20 pregões'};
+  }catch(_){}
+ }
+ return null;
+}
+/** Volatilidade da precificação: implícita ATM da grade do Profit; sem ela, a realizada de 20 pregões. */
+function volatilidadeOpcao(tk,opgRow,opts={},nowMs=Date.now()){
+ const T=String(tk||'').toUpperCase();
+ const ov=opts.volatilidades&&typeof opts.volatilidades==='object'?opts.volatilidades[T]:null;
+ let iv=ov&&typeof ov==='object'&&N(ov.iv)>0?N(ov.iv):(typeof ov==='number'&&ov>0?ov:null);
+ if(iv===null&&opgRow&&Array.isArray(opgRow.series)&&N(opgRow.spot)>0){
+  const s=N(opgRow.spot);
+  const v=opgRow.series.filter(x=>x&&N(x.ivp)>0&&N(x.k)>0).sort((a,b)=>Math.abs(N(a.k)-s)-Math.abs(N(b.k)-s)).slice(0,4)
+   .map(x=>N(x.ivp)>3?N(x.ivp)/100:N(x.ivp)).sort((a,b)=>a-b);
+  if(v.length)iv=v[Math.floor((v.length-1)/2)];
+ }
+ const h=hvDoAtivoOpc(T,opts,nowMs),hv=h?h.hv:null;
+ const sigma=iv??hv;
+ return {sigma:sigma>0?R(sigma,4):null,iv:iv>0?R(iv,4):null,hv:hv>0?R(hv,4):null,razao:iv>0&&hv>0?R(iv/hv,2):null,
+  fonte:iv>0?'implícita ATM da grade do Profit':hv>0?h.fonte:null};
+}
+/** Taxa livre de risco (Selic meta do app, contínua) para o Black-Scholes. */
+function taxaOpc(opts={}){const s=cdiDiarioPct(opts).selicAnual;return {r:Math.log(1+s/100),selic:s};}
+function seriesGradeOpc(opgRow,venc){
+ if(!opgRow||!Array.isArray(opgRow.series))return [];
+ return opgRow.series.filter(s=>s&&(s.t==='C'||s.t==='P')&&s.v===venc&&N(s.k)>0&&N(s.b)>0&&N(s.a)>=N(s.b)&&(N(s.a)-N(s.b))/((N(s.a)+N(s.b))/2)<=0.35);
+}
+/** Vencimento da grade mais perto de 32 dias (15 a 65), como as travas; null se a grade não tem séries futuras. */
+function vencGradeOpc(opgRow,nowMs=Date.now(),minIso=null){
+ if(!opgRow||!Array.isArray(opgRow.series))return null;
+ const hoje=new Date(nowMs).toISOString().slice(0,10);
+ const vs=[...new Set(opgRow.series.filter(s=>s&&typeof s.v==='string'&&s.v>hoje&&(!minIso||s.v>minIso)).map(s=>s.v))];
+ if(!vs.length)return null;
+ if(minIso)return vs.sort()[0];
+ const sc=v=>{const d=(Date.parse(v)-nowMs)/86400000;return (d>=15&&d<=65)?Math.abs(d-32):Math.abs(d-32)+100;};
+ return vs.sort((a,b)=>sc(a)-sc(b))[0];
+}
+/** Precifica as pernas: Bid/Ask real da grade do Profit quando todas existem; senão, prêmio teórico de Black-Scholes. */
+function precificarPernasOpc(defs,ctx){
+ const {S,sigma,dias,r,venc,opgRow}=ctx;
+ const grade=seriesGradeOpc(opgRow,venc);
+ if(grade.length){
+  const step=passoStrikeOpc(S),pernas=[];let ok=true;
+  for(const d of defs){
+   const s=grade.filter(x=>x.t===d.tipo).sort((a,b)=>Math.abs(N(a.k)-d.k)-Math.abs(N(b.k)-d.k))[0];
+   if(!s||Math.abs(N(s.k)-d.k)>Math.max(step*1.01,S*0.02)){ok=false;break;}
+   pernas.push({tipo:d.tipo,lado:d.lado,qtd:d.qtd||1,k:R(N(s.k),2),premio:R(d.lado>0?N(s.a):N(s.b),2),cod:String(s.c||'')||null});
+  }
+  // a geometria tem de sobreviver ao "encaixe" nos strikes da grade (nada de duas pernas no mesmo strike)
+  if(ok){const ord=defs.map((d,i)=>[d.k,pernas[i].k]).sort((a,b)=>a[0]-b[0]);for(let i=1;i<ord.length;i++)if(ord[i][0]>ord[i-1][0]&&!(ord[i][1]>ord[i-1][1]))ok=false;}
+  if(ok)return {pernas,real:true};
+ }
+ const bs=bsOpcao();
+ if(!bs||!(sigma>0)||!(S>0))return null;
+ const pernas=defs.map(d=>{
+  const p=bs({tipo:d.tipo==='P'?'put':'call',S,K:d.k,dias,r,sigma});
+  return {tipo:d.tipo,lado:d.lado,qtd:d.qtd||1,k:R(d.k,2),premio:p&&Number.isFinite(p.preco)?Math.max(0.01,R(p.preco,2)):null,cod:null};
+ });
+ if(pernas.some(p=>!(p.premio>0)))return null;
+ return {pernas,real:false};
+}
+function txtPerna(p){return (p.lado>0?'Compra ':'Venda ')+(N(p.qtd)>1?p.qtd+' ':'')+(p.tipo==='C'?'call':'put')+' K '+fmt(p.k)+' a R$ '+fmt(p.premio);}
+/**
+ * Monta uma estrutura v1501 a partir do spot e da volatilidade. familia: credito_put | credito_call | borboleta | condor | strangle.
+ * ctx = {ticker,S,sigma,venc,nowMs,opgRow,r,selic,volFonte,iv,hv,dataBalanco}. Retorna {ok:true,est} ou {ok:false,erro}.
+ */
+function montarEstruturaOpcoes(familia,ctx={}){
+ const S=N(ctx.S),sigma=N(ctx.sigma),nowMs=Number.isFinite(ctx.nowMs)?ctx.nowMs:Date.now();
+ if(!(S>0))return {ok:false,erro:'Sem spot ao vivo.'};
+ const venc=ctx.venc||proximoVencimentoOpcoes();
+ const dias=diasCorridosAte(venc,nowMs)||30;
+ const tx=Number.isFinite(ctx.r)?{r:ctx.r,selic:ctx.selic??null}:taxaOpc(ctx);
+ const step=passoStrikeOpc(S),atm=roundStrike(S);
+ const sd=sigma>0?S*sigma*Math.sqrt(dias/365):S*0.06;
+ const pc={S,sigma,dias,r:tx.r,venc,opgRow:ctx.opgRow||null};
+ let defs,estrutura,direcao,fam;
+ if(familia==='credito_put'){
+  const kV=Math.min(roundStrike(S-0.5*sd),R(atm-step,2)),larg=larguraOpc(S,0.04,step);
+  defs=[{tipo:'P',lado:1,k:R(kV-larg,2)},{tipo:'P',lado:-1,k:kV}];estrutura=EST_OPC.CREDITO_PUT;direcao='alta';fam='credito';
+ }else if(familia==='credito_call'){
+  const kV=Math.max(roundStrike(S+0.5*sd),R(atm+step,2)),larg=larguraOpc(S,0.04,step);
+  defs=[{tipo:'C',lado:-1,k:kV},{tipo:'C',lado:1,k:R(kV+larg,2)}];estrutura=EST_OPC.CREDITO_CALL;direcao='baixa';fam='credito';
+ }else if(familia==='borboleta'){
+  const tp=atm>=S?'C':'P',asa=larguraOpc(S,0.04,step);
+  defs=[{tipo:tp,lado:1,k:R(atm-asa,2)},{tipo:tp,lado:-1,k:atm,qtd:2},{tipo:tp,lado:1,k:R(atm+asa,2)}];
+  estrutura=tp==='C'?EST_OPC.BORBOLETA_CALL:EST_OPC.BORBOLETA_PUT;direcao='neutra';fam='borboleta';
+ }else if(familia==='condor'){
+  const kVp=Math.min(roundStrike(S-0.75*sd),R(atm-step,2)),kVc=Math.max(roundStrike(S+0.75*sd),R(atm+step,2));
+  const larg=larguraOpc(S,0.03,step);
+  defs=[{tipo:'P',lado:1,k:R(kVp-larg,2)},{tipo:'P',lado:-1,k:kVp},{tipo:'C',lado:-1,k:kVc},{tipo:'C',lado:1,k:R(kVc+larg,2)}];
+  estrutura=EST_OPC.CONDOR;direcao='neutra';fam='condor';
+ }else if(familia==='strangle'){
+  const kP=Math.min(roundStrike(S-0.35*sd),R(atm-step,2)),kC=Math.max(roundStrike(S+0.35*sd),R(atm+step,2));
+  defs=[{tipo:'P',lado:1,k:kP},{tipo:'C',lado:1,k:kC}];estrutura=EST_OPC.STRANGLE;direcao='volatilidade';fam='strangle';
+ }else return {ok:false,erro:'Estrutura desconhecida.'};
+ if(defs.some(d=>!(d.k>0)))return {ok:false,erro:'Strike inválido para este preço.'};
+ const pr=precificarPernasOpc(defs,pc);
+ if(!pr)return {ok:false,erro:'Sem volatilidade para o prêmio teórico (nem implícita do Profit nem realizada de 20 pregões).'};
+ const pernas=pr.pernas,an=analisarPayoff(pernas);
+ if(!an)return {ok:false,erro:'Pernas inválidas.'};
+ const ks=pernas.map(p=>p.k),largura=fam==='credito'?R(Math.abs(ks[1]-ks[0]),2):fam==='borboleta'?R(ks[1]-ks[0],2):fam==='condor'?R(Math.max(ks[1]-ks[0],ks[3]-ks[2]),2):null;
+ // filtros de qualidade calculados
+ if(fam==='credito'||fam==='condor'){
+  if(!(an.credito>0.03))return {ok:false,erro:'Crédito líquido nulo ou negativo.'};
+  const pctLarg=largura>0?an.credito/largura*100:0;
+  if(pctLarg<REGRAS_OPC.creditoMinPctLargura)return {ok:false,erro:'Crédito de '+fmt(pctLarg,1)+'% da largura (mínimo '+REGRAS_OPC.creditoMinPctLargura+'%).'};
+ }else{
+  if(!(an.debito>0.02))return {ok:false,erro:'Débito líquido nulo.'};
+ }
+ if(fam==='borboleta'&&an.ganhoMax/an.perdaMax<REGRAS_OPC.borboletaMinGanhoRisco)return {ok:false,erro:'Ganho máximo de '+fmt(an.ganhoMax/an.perdaMax,2)+' vezes o risco (mínimo '+fmt(REGRAS_OPC.borboletaMinGanhoRisco,1)+').'};
+ if(an.perdaMax===null||!(an.perdaMax>0))return {ok:false,erro:'Perda máxima indefinida: estrutura recusada.'};
+ const ageMin=ctx.opgRow?.updated_at?(nowMs-Date.parse(ctx.opgRow.updated_at))/60000:999;
+ const fonte=pr.real?(ageMin<=15?'Profit ao vivo':'Profit · fechamento'):'Prêmio teórico (Black-Scholes)';
+ const eq=an.equilibrios;
+ const distEq=eq.map(x=>R((x/S-1)*100,1));
+ const ganhoRisco=an.ganhoMax!=null&&an.perdaMax>0?R(an.ganhoMax/an.perdaMax,2):null;
+ const vencBr=String(venc).split('-').reverse().join('/');
+ const sgPct=sigma>0?fmt(sigma*100,1)+'%':'N/D';
+ const fx=v=>(v>=0?'+':'−')+fmt(Math.abs(v),1)+'%';
+ let entrada,invalidacao,tese;
+ if(fam==='credito'){
+  const kv=pernas.find(p=>p.lado<0).k,kc=pernas.find(p=>p.lado>0).k,alta=direcao==='alta';
+  tese='Vende '+(alta?'put':'call')+' K '+fmt(kv)+' / Compra '+(alta?'put':'call')+' K '+fmt(kc)+' · crédito R$ '+fmt(an.credito);
+  entrada='Crédito de R$ '+fmt(an.credito)+' = '+fmt(an.credito/largura*100,1)+'% da largura de R$ '+fmt(largura)+' (mínimo '+REGRAS_OPC.creditoMinPctLargura+'%); strike vendido a '+fx((kv/S-1)*100)+' do spot.';
+  invalidacao='A tese perde validade com fechamento '+(alta?'abaixo':'acima')+' de R$ '+fmt(kv)+' (strike vendido); a perda cresce até R$ '+fmt(an.perdaMax)+' por opção em R$ '+fmt(kc)+'.';
+ }else if(fam==='borboleta'){
+  tese=pernas.map(txtPerna).join(' / ');
+  entrada='Preço perto do strike central R$ '+fmt(pernas[1].k)+' ('+fx((pernas[1].k/S-1)*100)+' do spot); ganho máximo de '+fmt(ganhoRisco,2)+' vezes o risco se fechar no centro no vencimento.';
+  invalidacao='A tese perde validade com fechamento fora da faixa de equilíbrio R$ '+fmt(eq[0])+' a R$ '+fmt(eq[eq.length-1])+'.';
+ }else if(fam==='condor'){
+  const kp=pernas[1].k,kc=pernas[2].k;
+  tese='Vende put K '+fmt(kp)+' e call K '+fmt(kc)+' / Compra put K '+fmt(pernas[0].k)+' e call K '+fmt(pernas[3].k)+' · crédito R$ '+fmt(an.credito);
+  entrada='Crédito de R$ '+fmt(an.credito)+' = '+fmt(an.credito/largura*100,1)+'% da asa de R$ '+fmt(largura)+'; ganho máximo com o preço entre R$ '+fmt(kp)+' e R$ '+fmt(kc)+' ('+fx((kp/S-1)*100)+' e '+fx((kc/S-1)*100)+').';
+  invalidacao='A tese perde validade com fechamento fora dos strikes vendidos (R$ '+fmt(kp)+' ou R$ '+fmt(kc)+'); a perda para em R$ '+fmt(an.perdaMax)+' por opção nas asas compradas.';
+ }else{
+  const db=ctx.dataBalanco?String(ctx.dataBalanco).slice(0,10).split('-').reverse().join('/'):'—';
+  tese='Compra put K '+fmt(pernas[0].k)+' e call K '+fmt(pernas[1].k)+' · débito R$ '+fmt(an.debito);
+  entrada='Balanço em '+db+'; precisa de movimento além de '+fx(distEq[0])+' ou '+fx(distEq[distEq.length-1])+' até o vencimento.';
+  invalidacao='Saída por tempo: desmontar no 1º pregão depois do balanço (a implícita costuma cair após a divulgação). Perda máxima = débito de R$ '+fmt(an.debito)+'.';
+ }
+ const est={
+  familia:fam,estrutura,direcao,vencimento:venc,diasAteVenc:R(dias,0),
+  spot:R(S,2),pernas,largura,
+  debito:an.debito,credito:an.credito,custoLiquido:an.custo,
+  riscoMax:an.perdaMax,perdaMax:an.perdaMax,ganhoMax:an.ganhoMax,ganhoIlimitado:an.ganhoIlimitado,ganhoNaQuedaMax:fam==='strangle'?an.ganhoNaQuedaMax:null,
+  equilibrios:eq,equilibriosDistPct:distEq,breakeven:eq[0]??null,payoff:ganhoRisco,
+  // trava com crédito é vertical: strike comprado e vendido têm sentido (gráfico e motor); nas outras, as pernas mandam
+  strikeCompra:fam==='credito'?pernas.find(p=>p.lado>0).k:null,strikeVenda:fam==='credito'?pernas.find(p=>p.lado<0).k:null,
+  codCompra:fam==='credito'?(pernas.find(p=>p.lado>0).cod||null):null,codVenda:fam==='credito'?(pernas.find(p=>p.lado<0).cod||null):null,
+  sigma:sigma>0?R(sigma,4):null,volFonte:ctx.volFonte||null,iv:ctx.iv??null,hv:ctx.hv??null,selic:tx.selic,
+  fonte,precoReal:pr.real,
+  criterioEntrada:entrada,invalidacao,tese,
+  dataBalanco:fam==='strangle'?(ctx.dataBalanco||null):null,
+  premioTxt:pr.real?'Bid/Ask da grade do Profit (compra no Ask, venda no Bid).':'Black-Scholes com vol. '+sgPct+' ('+(ctx.volFonte||'sem fonte')+'), Selic '+fmt(tx.selic,2)+'% e '+fmt(dias,0)+' dias corridos até '+vencBr+'.'
+ };
+ return {ok:true,est};
+}
+/** Lê a agenda de balanços que o app já tem: calendário injetado, Balanços B3 (CVM/TradingView, "diario-bal") e consenso. */
+function agendaBalancosOpc(opts={}){
+ const out={};
+ const add=(tk,d)=>{const t=String(tk||'').toUpperCase().trim(),ds=String(d||'').slice(0,10);if(!t||!/^\d{4}-\d{2}-\d{2}$/.test(ds))return;if(!out[t]||ds<out[t])out[t]=ds;};
+ const cal=opts.calendarioBalancos||root.DiarioCalendarioBalancos||null;
+ if(Array.isArray(cal))cal.forEach(x=>add(x?.ticker||x?.codigo||x?.tk,x?.data||x?.date||x?.divulgacao||x?.d));
+ else if(cal&&typeof cal==='object')Object.entries(cal).forEach(([k,v])=>add(k,v));
+ if(!opts.calendarioBalancos){
+  const bal=lsGet('diario-bal',null);
+  (Array.isArray(bal?.proximos)?bal.proximos:[]).forEach(x=>add(x?.tk,x?.d));
+  try{const cb=root.DiarioConsensoBtc?.dados?.()||root.DiarioConsensoBtc||null;const c=cb?.consenso_br;if(c&&typeof c==='object')for(const [k,v] of Object.entries(c))if(v&&v.proxBalanco)add(k,v.proxBalanco);}catch(_){}
+ }
+ return out;
+}
+function balancoDoAtivoOpc(tk,agenda,nowMs=Date.now()){
+ const T=String(tk||'').toUpperCase(),rz=raizCodigo(T);
+ let d=agenda[T]||null;
+ if(!d)for(const [k,v] of Object.entries(agenda))if(raizCodigo(k)===rz&&(!d||v<d))d=v;
+ if(!d)return null;
+ const t=Date.parse(d+'T12:00:00Z');
+ return Number.isFinite(t)?{data:d,dias:Math.ceil((t-nowMs)/86400000)}:null;
+}
+/**
+ * Gera as ideias v1501 (pura, sem gravar): quem entra em cada estrutura e por quê.
+ * avaliados: saída de avaliarQuantAcao (já sem duplicidade de raiz). ctx: {opgMap, spot(tk), regime, nowMs, opts, elegivel(a)}.
+ * Retorna {ideias:[{a,familia,est,motivo}], semVol:[tickers], recusadas:[{ticker,familia,erro}]}.
+ */
+function ideiasEstrategiasOpcoes(avaliados,ctx={}){
+ const opts=ctx.opts||{},nowMs=Number.isFinite(ctx.nowMs)?ctx.nowMs:Date.now();
+ const opgMap=ctx.opgMap||new Map(),spotDe=typeof ctx.spot==='function'?ctx.spot:(()=>null);
+ const regime=ctx.regime||{codigo:'neutro'},def=regime.codigo==='defensivo';
+ const agenda=agendaBalancosOpc(opts);
+ const tx=taxaOpc(opts);
+ const liquidoOpc=a=>opgMap.has(a.ticker)||OPCOES_LIQUIDAS.has(a.ticker);
+ const elegivel=typeof ctx.elegivel==='function'?ctx.elegivel:(a=>a.preco>=5&&(liquidoOpc(a)||a.liquidez>=15e6)&&a.saude5>=2.4);
+ const ideias=[],semVol=new Set(),recusadas=[];
+ const usados=new Set(ctx.usados||[]);
+ const tenta=(a,familia,motivo,extra={})=>{
+  const chave=a.raiz+'|'+({credito_put:'alta',credito_call:'baixa',borboleta:'neutra',condor:'neutra',strangle:'volatilidade'}[familia]);
+  if(usados.has(chave))return false;
+  const opgRow=opgMap.get(a.ticker)||null;
+  const S=opgRow&&N(opgRow.spot)>0?N(opgRow.spot):spotDe(a.ticker);
+  if(!(S>0))return false;
+  const vol=volatilidadeOpcao(a.ticker,opgRow,opts,nowMs);
+  if(extra.checaVol&&!extra.checaVol(vol))return false;
+  const venc=extra.venc||vencGradeOpc(opgRow,nowMs)||proximoVencimentoOpcoes();
+  const r=montarEstruturaOpcoes(familia,{S,sigma:vol.sigma,venc,nowMs,opgRow,r:tx.r,selic:tx.selic,volFonte:vol.fonte,iv:vol.iv,hv:vol.hv,dataBalanco:extra.dataBalanco});
+  if(!r.ok){if(!(vol.sigma>0)&&!(opgRow&&seriesGradeOpc(opgRow,venc).length))semVol.add(a.ticker);else recusadas.push({ticker:a.ticker,familia,erro:r.erro});return false;}
+  usados.add(chave);
+  ideias.push({a,familia,est:r.est,vol,motivo:motivo(vol,r.est)});
+  return true;
+ };
+ const fmtV=v=>v.razao!=null?' Implícita ÷ realizada: '+fmt(v.razao,2)+'×.':v.fonte?' Volatilidade: '+v.fonte+' '+fmt(v.sigma*100,1)+'%.':'';
+ const vendeOk=v=>v.razao===null||v.razao>=REGRAS_OPC.vendaIvHvMin;
+ const pc=(v,d=1)=>v===null?'N/D':(v>=0?'+':'−')+fmt(Math.abs(v),d)+'%';
+ const ord=(a,b)=>((opgMap.has(b.ticker)?15:0)+(N(b.scoreMensal)||0))-((opgMap.has(a.ticker)?15:0)+(N(a.scoreMensal)||0));
+ const base=(Array.isArray(avaliados)?avaliados:[]).filter(a=>a&&a.ticker);
+ const semBal=base.filter(a=>elegivel(a)&&!proximoBalancoDias(a.ticker,{...opts,calendarioBalancos:opts.calendarioBalancos||Object.entries(agenda).map(([ticker,data])=>({ticker,data})),nowMs}).bloqueado);
+ // 1) Trava com crédito: put vendida na tendência de alta; call vendida na de baixa (vende prêmio só com implícita ≥ realizada)
+ const nPut=def?1:2,nCall=def?2:1;
+ let c=0;
+ for(const a of semBal.filter(a=>a.saude5>=3.1&&a.mm200!==null&&a.mm200>0&&a.mom!==null&&a.mom>=0).sort(ord)){
+  if(c>=nPut)break;
+  if(tenta(a,'credito_put',(v)=>'Tendência de alta: preço '+pc(a.mm200)+' da MM200, momentum '+pc(a.mom)+' e Saúde '+fmt(a.saude5,1)+'/5.'+fmtV(v),{checaVol:vendeOk}))c++;
+ }
+ c=0;
+ for(const a of semBal.filter(a=>a.mm200!==null&&a.mm200<-6&&a.mom!==null&&a.mom<-8).sort((x,y)=>(N(x.scoreMensal)||0)-(N(y.scoreMensal)||0))){
+  if(c>=nCall)break;
+  if(tenta(a,'credito_call',(v)=>'Tendência de baixa: preço '+pc(a.mm200)+' da MM200 e momentum '+pc(a.mom)+'.'+fmtV(v),{checaVol:vendeOk}))c++;
+ }
+ // 2) Condor de ferro: lateral e em ativos com mercado de opções líquido (BOVA11, PETR4, VALE3… primeiro)
+ const prio=t=>{const i=CONDOR_PRIORIDADE.indexOf(t);return i<0?99:i;};
+ c=0;
+ for(const a of semBal.filter(a=>liquidoOpc(a)&&a.mm200!==null&&Math.abs(a.mm200)<=REGRAS_OPC.condorMm200&&a.mom!==null&&Math.abs(a.mom)<=REGRAS_OPC.condorMom)
+  .sort((x,y)=>prio(x.ticker)-prio(y.ticker)||(opgMap.has(y.ticker)?1:0)-(opgMap.has(x.ticker)?1:0)||(N(y.liquidez)||0)-(N(x.liquidez)||0))){
+  if(c>=2)break;
+  if(tenta(a,'condor',(v)=>'Lateral: preço '+pc(a.mm200)+' da MM200 e momentum '+pc(a.mom)+' (limites ±'+REGRAS_OPC.condorMm200+'% e ±'+REGRAS_OPC.condorMom+'%); opções líquidas'+(opgMap.has(a.ticker)?' na grade do Profit':'')+'.'+fmtV(v),{checaVol:vendeOk}))c++;
+ }
+ // 3) Borboleta: lateral mais estreita (aposta no preço parado perto do strike central)
+ c=0;
+ for(const a of semBal.filter(a=>a.mm200!==null&&Math.abs(a.mm200)<=REGRAS_OPC.lateralMm200&&a.mom!==null&&Math.abs(a.mom)<=REGRAS_OPC.lateralMom).sort(ord)){
+  if(c>=2)break;
+  if(tenta(a,'borboleta',(v)=>'Lateral estreita: preço '+pc(a.mm200)+' da MM200 e momentum '+pc(a.mom)+' (limites ±'+REGRAS_OPC.lateralMm200+'% e ±'+REGRAS_OPC.lateralMom+'%).'+fmtV(v)))c++;
+ }
+ // 4) Strangle comprado antes do balanço (agenda Balanços B3 / CVM): balanço em 2 a 10 dias e vencimento depois dele
+ c=0;
+ const comBal=base.filter(a=>a.preco>=5&&liquidoOpc(a)).map(a=>({a,b:balancoDoAtivoOpc(a.ticker,agenda,nowMs)}))
+  .filter(x=>x.b&&x.b.dias>=REGRAS_OPC.strangleDiasMin&&x.b.dias<=REGRAS_OPC.strangleDiasMax)
+  .sort((x,y)=>x.b.dias-y.b.dias||(N(y.a.liquidez)||0)-(N(x.a.liquidez)||0));
+ for(const {a,b} of comBal){
+  if(c>=2)break;
+  const opgRow=opgMap.get(a.ticker)||null;
+  const minIso=new Date(Date.parse(b.data+'T12:00:00Z')+2*86400000).toISOString().slice(0,10);
+  const venc=vencGradeOpc(opgRow,nowMs,minIso)||vencimentoAposOpc(b.data,3);
+  if(tenta(a,'strangle',(v)=>'Balanço em '+b.data.split('-').reverse().join('/')+' ('+b.dias+' dias corridos).'+fmtV(v)+(v.razao===null?' Sem implícita da grade: o prêmio teórico com a realizada tende a sair abaixo do preço de tela antes do balanço.':''),
+   {venc,dataBalanco:b.data,checaVol:v=>v.razao===null||v.razao<=REGRAS_OPC.strangleIvHvMax}))c++;
+ }
+ return {ideias,semVol:[...semVol],recusadas};
+}
+/** Valor de desmontagem por opção agora: Bid/Ask da grade quando todas as pernas têm código; senão Black-Scholes. */
+function valorAtualEstrutura(o,S,opgRow,nowMs=Date.now()){
+ const ps=Array.isArray(o.pernas)?o.pernas:[];
+ if(opgRow&&Array.isArray(opgRow.series)&&ps.length&&ps.every(p=>p.cod)){
+  let v=0,ok=true;
+  for(const p of ps){
+   const s=opgRow.series.find(x=>x&&x.c===p.cod);
+   const px=s?(p.lado>0?N(s.b):N(s.a)):null;
+   if(!(px>=0)||(p.lado<0&&!(px>0))){ok=false;break;}
+   v+=(p.lado>0?1:-1)*(N(p.qtd)||1)*px;
+  }
+  if(ok)return {valor:v,fonte:'Profit ao vivo'};
+ }
+ const bs=bsOpcao(),dias=diasCorridosAte(o.vencimento,nowMs);
+ if(bs&&N(o.sigma)>0&&dias){
+  const r=taxaOpc({}).r;let v=0;
+  for(const p of ps){const q=bs({tipo:p.tipo==='P'?'put':'call',S,K:p.k,dias,r,sigma:N(o.sigma)});v+=(p.lado>0?1:-1)*(N(p.qtd)||1)*(q?.preco||0);}
+  return {valor:v,fonte:'Prêmio teórico (Black-Scholes)'};
+ }
+ // sem modelo: valor intrínseco (equivale ao vencimento hoje)
+ return {valor:payoffEstrutura(ps,S)+ps.reduce((s,p)=>s+(p.lado>0?1:-1)*(N(p.qtd)||1)*(N(p.premio)||0),0),fonte:'valor intrínseco'};
+}
+/** Retorno sobre a perda máxima (o risco da estrutura), em %. */
+function retornoEstruturaPct(o,valorAtual){
+ const custo=N(o.custoLiquido)??((o.pernas||[]).reduce((s,p)=>s+(p.lado>0?1:-1)*(N(p.qtd)||1)*(N(p.premio)||0),0));
+ const risco=N(o.perdaMax??o.riscoMax);
+ return risco>0?R(((valorAtual-custo)/risco)*100,1):0;
+}
+
+/** Campos extras das estruturas v1501 para o Telegram e para o motor derivativos (nada de stop, alvo ou parcial). */
+function camposEstruturaTg(op){
+ if(!op||!Array.isArray(op.pernas)||!op.pernas.length)return {};
+ return {familia:op.familia,pernas:op.pernas.map(p=>({tipo:p.tipo,lado:p.lado,qtd:p.qtd||1,k:p.k,premio:p.premio,cod:p.cod||null})),
+  perdaMax:op.perdaMax,credito:op.credito,custoLiquido:op.custoLiquido,ganhoIlimitado:!!op.ganhoIlimitado,ganhoNaQuedaMax:op.ganhoNaQuedaMax,
+  equilibrios:op.equilibrios,criterioEntrada:op.criterioEntrada,invalidacao:op.invalidacao,dataBalanco:op.dataBalanco||null,sigma:op.sigma,volFonte:op.volFonte};
+}
+/** Marcação diária das estruturas com pernas: valor de desmontagem (grade ou Black-Scholes), vencimento e saída do strangle após o balanço. */
+function marcarEstruturaPernas(o,px,opgRow,nowMs,agora){
+ const v=valorAtualEstrutura(o,px,opgRow,nowMs);
+ o.retornoPct=retornoEstruturaPct(o,v.valor);
+ o.marcacao=v.fonte;
+ if(v.fonte==='Profit ao vivo')o.fonte='Profit ao vivo';
+ const venceu=Date.parse(o.vencimento)<=nowMs;
+ // strangle pré-balanço: saída por tempo no 1º pregão depois da divulgação (fim do dia seguinte ao balanço, 17h de Brasília)
+ const posBalanco=o.familia==='strangle'&&o.dataBalanco&&nowMs>=Date.parse(String(o.dataBalanco).slice(0,10)+'T20:00:00Z')+86400000;
+ if(!venceu&&!posBalanco)return;
+ let valorFinal=v.valor,motivo='saída por tempo após o balanço';
+ if(venceu){
+  valorFinal=payoffEstrutura(o.pernas,px)+(N(o.custoLiquido)||0);
+  o.retornoPct=retornoEstruturaPct(o,valorFinal);
+  motivo='vencimento';
+ }
+ o.status='encerrada';o.encerradaEm=agora;o.motivoEncerramento=motivo;o.valorFinal=R(valorFinal,2);
+ tgEnviarEvento({
+  id:'opc-out-'+o.id,tipo:'saida',
+  payload:{
+   categoria:'opcoes',ticker:o.ticker,market:'BR',estrutura:o.estrutura,vencimento:o.vencimento,
+   criadaEm:o.criadaEm,encerradaEm:agora,
+   duracaoDias:R(Math.max(1,(nowMs-Date.parse(o.criadaEm||agora))/86400000),1),
+   spotEntrada:o.spotEntrada,spotSaida:px,debito:o.debito,valorIntrinseco:R(valorFinal,2),
+   retornoPct:o.retornoPct,motivo,explicacaoOriginal:o.explicacao||'',
+   ...camposEstruturaTg(o),
+   pulso:root.__pulsoSnap||null
+  }
+ });
+}
+let __diagEstOpc=null;
+/* v1501: badge CALL/PUT padronizada (CLAUDE.md §2): verde-escuro translúcido para CALL, vermelho-escuro para PUT, sem reticências. */
+function badgeOpc(tipo){return tipo==='P'?'<span class="rtq-opt-badge put">PUT</span>':'<span class="rtq-opt-badge call">CALL</span>';}
+/** Card das estruturas com pernas (trava com crédito, borboleta, condor de ferro, strangle pré-balanço). */
+function cardEstruturaOpc(o,{logoTk,realMap,dimOp,ctxAvOp,isProf}){
+ const vencBr=String(o.vencimento||'').split('-').reverse().join('/');
+ const eqs=(o.equilibrios||[]).map((x,i)=>'R$ '+fmt(x)+(o.equilibriosDistPct?.[i]!=null?' <small>('+(o.equilibriosDistPct[i]>=0?'+':'−')+fmt(Math.abs(o.equilibriosDistPct[i]),1)+'%)</small>':'')).join(' · ');
+ const cred=N(o.credito)>0;
+ const ganho=o.ganhoIlimitado?'Sem teto na alta'+(N(o.ganhoNaQuedaMax)>0?' · até R$ '+fmt(o.ganhoNaQuedaMax)+' na queda':''):'R$ '+fmt(o.ganhoMax)+(o.payoff!=null?' <small>('+fmt(o.payoff,2)+' vezes o risco)</small>':'');
+ const pernas='<ul class="rtq-pernas" aria-label="Pernas da estrutura">'+o.pernas.map(p=>
+  '<li>'+badgeOpc(p.tipo)+'<b>'+(p.lado>0?'Compra':'Venda')+(N(p.qtd)>1?' '+p.qtd+'×':'')+'</b><span>K '+fmt(p.k)+'</span><span>R$ '+fmt(p.premio)+'</span>'+(p.cod?'<code>'+E(p.cod)+'</code>':'')+'</li>').join('')+'</ul>';
+ const d=o.status==='ativa'&&dimOp?.porId?.get(o.id);
+ const fam=FAMILIAS_OPC[o.familia]||'Estrutura';
+ return '<article class="rtq-card rtq-card-opcoes"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(o.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · '+(isProf?'PROFIT':'TEÓRICO')+'</span> '+seloCarteiraReal(o.ticker,realMap,'R$')+' <b>'+E(o.ticker)+'</b> <small>'+E(o.estrutura)+' · Venc. '+E(vencBr)+(o.criadaEm?' · Ent. '+E(fmtDataCurta(o.criadaEm)):'')+'</small></div></div><span class="rtq-pill '+(o.retornoPct>=0?'ativa':'stopada')+'">'+(o.retornoPct>=0?'+':'−')+fmt(Math.abs(o.retornoPct||0),1)+'%</span></div>'+
+  pernas+
+  '<div class="rtq-kv"><div><span>Spot ent. / atual</span><b>R$ '+fmt(o.spotEntrada)+' / '+fmt(o.spotAtual)+'</b></div><div><span>'+(cred?'Crédito recebido':'Débito pago')+'</span><b>R$ '+fmt(cred?o.credito:o.debito)+'</b></div>'+
+  '<div><span>Perda máx.</span><b>R$ '+fmt(o.perdaMax)+'</b></div><div><span>Ganho máx.</span><b>'+ganho+'</b></div>'+
+  '<div><span>Equilíbrio'+((o.equilibrios||[]).length>1?'s':'')+'</span><b>'+(eqs||'—')+'</b></div><div><span>Vencimento'+(o.dataBalanco?' · Balanço':'')+'</span><b>'+E(vencBr)+(o.dataBalanco?' · '+E(String(o.dataBalanco).split('-').reverse().join('/')):'')+'</b></div></div>'+
+  '<p class="rtq-meta">'+E(fam)+' · '+E(o.fonte||'')+(o.marcacao&&o.marcacao!==o.fonte?' · marcação: '+E(o.marcacao):'')+' · '+E(o.premioTxt||'')+'</p>'+
+  (d?'<p class="rtq-meta rtq-dim">💼 Pelo capital: '+(d.lotes?'<b>'+d.lotes+' lote'+(d.lotes>1?'s':'')+' ('+d.qtd+' opções por perna)</b> · perda máxima total R$ '+fmt(d.alocado,2)+(o.ganhoIlimitado?'':' · ganho máx. R$ '+fmt(d.ganhoMax,2)):E(d.motivo))+'</p>':'')+
+  (o.status==='ativa'?avisosMesaHtml(avisosMesaCard(o,'opcoes',ctxAvOp)):'')+
+  '<div class="rtq-why"><b>Entrada:</b> '+E(o.criterioEntrada||'')+'</div>'+
+  '<div class="rtq-why"><b>Invalidação:</b> '+E(o.invalidacao||'')+'</div>'+
+  (o.status!=='ativa'&&o.motivoEncerramento?'<p class="rtq-meta" role="status">Encerrada: '+E(o.motivoEncerramento)+'.</p>':'')+
+  '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(o.explicacao||o.tese||'')+'</div>'+
+  '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-aurea="'+E(o.ticker)+'" data-rtq-tipo="opcoes">Avaliar c/ Áurea</button><button type="button" class="btn s" data-rtq-diario-op="'+E(o.id)+'" title="Abrir no seu Diário (Trades) pré-preenchido">✍ Diário</button><button type="button" class="btn s" data-rtq-tg-op="'+E(o.id)+'">✈ Telegram</button></div></article>';
+}
+/** Resumo por estratégia (quantas ativas de cada) e o que ficou de fora na última varredura, com o motivo calculado. */
+function renderResumoEstrategiasOpc(ops){
+ const atv=(ops||[]).filter(o=>o&&o.status==='ativa');
+ const cnt=k=>atv.filter(o=>k==='trava'?!(Array.isArray(o.pernas)&&o.pernas.length):o.familia===k).length;
+ const itens=[['trava','Trava com débito'],['credito',FAMILIAS_OPC.credito],['borboleta',FAMILIAS_OPC.borboleta],['condor',FAMILIAS_OPC.condor],['strangle',FAMILIAS_OPC.strangle]];
+ const dg=__diagEstOpc;
+ const fora=dg?[
+  dg.semVol?.length?'Sem volatilidade no aparelho (nem implícita do Profit nem realizada de 20 pregões): '+dg.semVol.slice(0,8).join(', ')+(dg.semVol.length>8?' e mais '+(dg.semVol.length-8):'')+'. A vol. realizada é buscada uma vez por dia e a varredura refeita.':'',
+  dg.recusadas?.length?'Recusadas pelos filtros: '+dg.recusadas.slice(0,5).map(x=>x.ticker+' ('+(FAMILIAS_OPC[{credito_put:'credito',credito_call:'credito'}[x.familia]||x.familia]||x.familia)+': '+x.erro.replace(/\.$/,'')+')').join('; ')+'.':''
+ ].filter(Boolean):[];
+ return '<section class="rtq-desk-banner rtq-opc-familias" aria-label="Estratégias de opções"><div class="rtq-opc-chips">'+itens.map(([k,l])=>'<span class="rtq-pill">'+E(l)+' · <b>'+cnt(k)+'</b></span>').join('')+'</div>'+
+  '<p class="rtq-meta">Entrada: trava com crédito na tendência (put vendida na alta, call vendida na baixa) com crédito ≥ '+REGRAS_OPC.creditoMinPctLargura+'% da largura; condor de ferro no preço lateral (até ±'+REGRAS_OPC.condorMm200+'% da MM200) em ativos com opções líquidas, começando por '+CONDOR_PRIORIDADE.slice(0,3).join(', ')+'; borboleta na lateral estreita (±'+REGRAS_OPC.lateralMm200+'%) com ganho máximo ≥ '+fmt(REGRAS_OPC.borboletaMinGanhoRisco,1)+' vez o risco; strangle comprado com balanço em '+REGRAS_OPC.strangleDiasMin+' a '+REGRAS_OPC.strangleDiasMax+' dias (agenda Balanços B3) e implícita até '+fmt(REGRAS_OPC.strangleIvHvMax,1)+'× a realizada. Venda de prêmio só com implícita ≥ realizada, quando as duas existem. Sem entrada na semana de balanço, exceto o strangle.</p>'+
+  (fora.length?fora.map(x=>'<p class="rtq-meta">'+E(x)+'</p>').join(''):'')+'</section>';
+}
 function syncRadarOpcoes(rows,opts={}){
  if(!Array.isArray(rows)||!rows.length)return lsGet(K.OPCOES,[]);
  const agora=new Date().toISOString(),vencFallback=proximoVencimentoOpcoes();
@@ -2197,6 +2689,8 @@ function syncRadarOpcoes(rows,opts={}){
   if(!(px>0))continue;
   o.spotAtual=R(px,2);
   if(o.status!=='ativa')continue;
+  // v1501: estruturas com pernas (crédito, borboleta, condor, strangle) marcam pelo valor de desmontagem de todas as pernas
+  if(Array.isArray(o.pernas)&&o.pernas.length){marcarEstruturaPernas(o,px,opgRow,nowMsOp,agora);continue;}
   let marcouProfit=false;
   if(opgRow&&Array.isArray(opgRow.series)&&o.codCompra&&o.codVenda&&o.debito>0){
    const sC=opgRow.series.find(s=>s.c===o.codCompra);
@@ -2257,6 +2751,7 @@ function syncRadarOpcoes(rows,opts={}){
     spotEntrada:op.spotEntrada,riscoMax:op.riscoMax,ganhoMax:op.ganhoMax,breakeven:op.breakeven,
     payoff:op.payoff,ivCompra:op.ivCompra,tese:op.tese,explicacao:op.explicacao,
     direcao:op.direcao,largura:op.largura,debito:op.debito,saude5:op.saude5,mm200:op.mm200,
+    ...camposEstruturaTg(op),
     regime:regime?.rotulo||'',pulso:root.__pulsoSnap||null
    }
   });
@@ -2330,6 +2825,33 @@ function syncRadarOpcoes(rows,opts={}){
  if(janelaExecucaoAberta('BR')){
   altas.forEach(a=>criarEstrutura(a,'alta'));
   baixas.forEach(a=>criarEstrutura(a,'baixa'));
+  // v1501: trava com crédito, condor de ferro, borboleta e strangle pré-balanço (mesma janela, mesma dedup por raiz)
+  const avaliados=dedupPorRaiz(rows.map(r=>avaliarQuantAcao(r,opts)));
+  const res=ideiasEstrategiasOpcoes(avaliados,{
+   opts,nowMs:nowMsOp,opgMap,regime,usados:[...raizesOpsAtivas],
+   spot:tk=>pxMap.get(tk),
+   elegivel:a=>a.preco>=5&&(opgMap.has(a.ticker)||OPCOES_LIQUIDAS.has(a.ticker)||a.liquidez>=15e6)&&a.saude5>=2.4
+  });
+  for(const {a,est,motivo} of res.ideias){
+   const dedup=a.ticker+'|'+est.familia+'|'+est.direcao+'|'+est.vencimento;
+   if(ops.some(x=>x.dedup===dedup)||raizesOpsAtivas.has(a.raiz+'|'+est.direcao))continue;
+   raizesOpsAtivas.add(a.raiz+'|'+est.direcao);
+   const op={
+    id:'opc-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,5),dedup,
+    ticker:a.ticker,raiz:a.raiz,empresa:a.empresa,status:'ativa',simulada:true,saude5:a.saude5,mm200:a.mm200,
+    ...est,ivCompra:est.iv?R(est.iv*100,1):null,
+    criadaEm:agora,spotEntrada:est.spot,spotAtual:est.spot,retornoPct:0,
+    explicacao:motivo+' '+est.criterioEntrada+' Perda máxima R$ '+fmt(est.perdaMax)+' por opção; ganho máximo '+(est.ganhoIlimitado?'sem teto na alta':'R$ '+fmt(est.ganhoMax))+'. Prêmio: '+est.premioTxt
+   };
+   delete op.spot;
+   ops.unshift(op);
+   notificarNovaOp(op);
+  }
+  __diagEstOpc={em:agora,semVol:res.semVol,recusadas:res.recusadas.slice(0,12),criadas:res.ideias.length};
+  // sem volatilidade no aparelho: busca os candles diários (Cloudflare, 1×/dia por ativo) e refaz a varredura
+  if(res.semVol.length&&!opts.__semBuscaVol&&!opts.candles&&!tgEhTeste()){
+   prepararPullbacks(res.semVol.slice(0,8),'BR',()=>{try{syncRadarOpcoes(rows,{...opts,__semBuscaVol:true});}catch{}});
+  }
  }
 
  lsSet(K.OPCOES,ops.slice(0,80));
@@ -3374,8 +3896,33 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
 
  /* ---------- SEÇÃO 6: OPÇÕES (TRAVAS DE RISCO DEFINIDO) ---------- */
  if(escopo==='todas'&&ops.length){
-  drawSectionHeader('6. OPCOES - TRAVAS VERTICAIS DE RISCO DEFINIDO',ops.length+' estruturas ativas | Zero venda descoberta',MESAS_COR.op);
+  drawSectionHeader('6. OPCOES - ESTRUTURAS DE RISCO DEFINIDO',ops.length+' estruturas ativas | Zero venda descoberta',MESAS_COR.op);
   for(const o of ops){
+   const comPernas=Array.isArray(o.pernas)&&o.pernas.length;
+   if(comPernas){
+    const eqs=(o.equilibrios||[]).map(x=>fmt(x,2)).join(' e ');
+    drawAssetCard({
+     ticker:o.ticker,empresa:o.estrutura+' | Venc. '+String(o.vencimento||'').split('-').reverse().join('/'),
+     tag:'Ent. '+fmtDataCurta(o.criadaEm),cor:MESAS_COR.op,
+     precoStr:'Spot R$ '+fmt(o.spotAtual??o.spotEntrada,2),
+     varStr:(o.retornoPct>=0?'+':'')+fmt(o.retornoPct,1)+'%',varPos:o.retornoPct>=0,
+     metricas:[
+      ['PERNAS',o.pernas.map(p=>(p.lado>0?'C ':'V ')+(N(p.qtd)>1?p.qtd+'x ':'')+(p.tipo==='C'?'CALL ':'PUT ')+fmt(p.k,2)).join(' | ')],
+      [N(o.credito)>0?'CREDITO':'DEBITO','R$ '+fmt(N(o.credito)>0?o.credito:o.debito,2)],
+      ['PERDA / GANHO MAX.','R$ '+fmt(o.perdaMax,2)+' / '+(o.ganhoIlimitado?'sem teto':'R$ '+fmt(o.ganhoMax,2))],
+      ['EQUILIBRIO',eqs||'N/D']
+     ],
+     tese:o.explicacao||o.tese||'',
+     risco:'Perda maxima de R$ '+fmt(o.perdaMax,2)+' por opcao, conhecida na montagem. '+(o.invalidacao||''),
+     candles:candlesMap.get(String(o.ticker||'').toUpperCase()+'|BR'),
+     chartTit:o.ticker+' | OPCOES 1D',
+     niveis:[
+      ...(o.equilibrios||[]).slice(0,2).map(x=>({px:x,lbl:'EQ.',cor:cChartMm,dash:true})),
+      o.spotEntrada>0?{px:o.spotEntrada,lbl:'SPOT',cor:cAmber}:null
+     ]
+    });
+    continue;
+   }
    drawAssetCard({
     ticker:o.ticker,empresa:o.estrutura+' | Venc. '+String(o.vencimento||'').split('-').reverse().join('/'),
     tag:'Ent. '+fmtDataCurta(o.criadaEm),cor:MESAS_COR.op,
@@ -3836,7 +4383,8 @@ function dimensionarSwing(abertas,cfg=getCapitalOp().swing,capitalAtual=null){
  }
  return {porId:out,capital:R(cap,2),alocado:R(alocadoTotal,2),caixa:R(Math.max(0,caixa),2),riscoAberto:R(riscoTotal,2),riscoAbertoPct:cap>0?R(riscoTotal/cap*100,2):0};
 }
-/** Opções: cada trava recebe risco% do capital; o débito é a perda máxima. Lote padrão B3 = 100 opções. */
+/** Opções: cada estrutura recebe risco% do capital; a perda máxima (débito nas travas e no strangle, largura − crédito
+ * nas travas com crédito e no condor) é o que cada lote arrisca. Lote padrão B3 = 100 opções. */
 function dimensionarOpcoes(abertas,cfg=getCapitalOp().opcoes,capitalAtual=null){
  const cap=capitalAtual!=null&&temNum(capitalAtual)?N(capitalAtual):N(cfg.capital)||0;
  const out=new Map();
@@ -3844,14 +4392,14 @@ function dimensionarOpcoes(abertas,cfg=getCapitalOp().opcoes,capitalAtual=null){
  const lista=(Array.isArray(abertas)?abertas:[]).filter(o=>o&&o.status==='ativa')
   .slice().sort((a,b)=>Date.parse(a.criadaEm||0)-Date.parse(b.criadaEm||0));
  for(const o of lista){
-  const deb=N(o.debito);
-  if(!(deb>0)){out.set(o.id,{lotes:0,motivo:'Sem débito calculado.'});continue;}
+  const deb=Array.isArray(o.pernas)&&o.pernas.length?N(o.perdaMax??o.riscoMax):N(o.debito);
+  if(!(deb>0)){out.set(o.id,{lotes:0,motivo:'Sem perda máxima calculada.'});continue;}
   const porLote=deb*100;
   const verba=Math.min(cap*cfg.riscoPct/100,Math.max(0,caixa));
   const lotes=Math.floor(verba/porLote);
   const alocado=R(lotes*porLote,2);
   caixa-=alocado;alocadoTotal+=alocado;
-  out.set(o.id,{lotes,qtd:lotes*100,alocado,porLote:R(porLote,2),ganhoMax:R(lotes*100*(N(o.ganhoMax)||0),2),motivo:lotes?'':'1 lote custa R$ '+fmt(porLote,2)+'; acima da verba por trava.'});
+  out.set(o.id,{lotes,qtd:lotes*100,alocado,porLote:R(porLote,2),ganhoMax:R(lotes*100*(N(o.ganhoMax)||0),2),motivo:lotes?'':'1 lote '+(Array.isArray(o.pernas)&&o.pernas.length?'arrisca':'custa')+' R$ '+fmt(porLote,2)+'; acima da verba por estrutura.'});
  }
  return {porId:out,capital:R(cap,2),alocado:R(alocadoTotal,2),caixa:R(Math.max(0,caixa),2),riscoAberto:R(alocadoTotal,2),riscoAbertoPct:cap>0?R(alocadoTotal/cap*100,2):0};
 }
@@ -3871,7 +4419,7 @@ function swingEncerradas(tecs=lsGet(K.TEC,[]),fwds=lsGet(K.FWD,[])){
 }
 function opcoesEncerradas(ops=lsGet(K.OPCOES,[])){
  return (Array.isArray(ops)?ops:[]).filter(o=>o&&o.status==='encerrada'&&temNum(o.retornoPct))
-  .map(o=>({ticker:o.ticker,estrutura:o.estrutura||'',debito:N(o.debito),retornoPct:N(o.retornoPct),motivo:'Vencimento '+(o.vencimento||''),abertaEm:o.criadaEm||null,encerradaEm:o.encerradaEm||o.vencimento||null}))
+  .map(o=>({ticker:o.ticker,estrutura:o.estrutura||'',debito:N(o.debito),retornoPct:N(o.retornoPct),motivo:o.motivoEncerramento&&o.motivoEncerramento!=='vencimento'?'Saída por tempo após o balanço':'Vencimento '+(o.vencimento||''),abertaEm:o.criadaEm||null,encerradaEm:o.encerradaEm||o.vencimento||null}))
   .sort((a,b)=>(Date.parse(a.encerradaEm||0)||0)-(Date.parse(b.encerradaEm||0)||0));
 }
 /**
@@ -5083,13 +5631,16 @@ function renderCentralTeses(manualHtml){
   const dimOp=dimensionarOpcoes(atv,capCfg.opcoes,curvaOp.capitalFinal);
   const opgCob=(typeof root.OPG!=='undefined'&&Array.isArray(root.OPG.rows)?root.OPG.rows:[]).filter(r=>r&&Array.isArray(r.series)&&r.series.some(x=>N(x.n)>0));
   const cobHtml='<p class="rtq-meta">Grade de opções do Profit: '+(opgCob.length?'<b>'+opgCob.length+' empresas</b> com séries negociadas hoje. A ponte cobre as 24 mais líquidas e as demais do Research que tiverem negócios.':'aguardando a ponte do Profit enviar a grade; enquanto isso as travas usam prêmio estimado por modelo.')+'</p>';
-  body='<section class="rtq-desk-banner rtq-desk-opcoes"><div><span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · RISCO DEFINIDO</span><strong>Radar &amp; Carteira de Travas Verticais (Grade do seu Profit)</strong></div><p>Puxa strikes, códigos e prêmios reais (Bid/Ask) da ponte do Profit quando conectada; 100% travas de risco definido e zero venda descoberta.</p><div class="rtq-hacts" style="margin-top:8px"><button type="button" class="btn s" data-rtq-profit-opc="1">Puxar Grade do Profit</button><button type="button" class="btn s" data-an-sub="opcoes">Abrir Grade ao Vivo</button></div></section>'+
+  body='<section class="rtq-desk-banner rtq-desk-opcoes"><div><span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · RISCO DEFINIDO</span><strong>Radar &amp; Carteira de Opções de Risco Definido (Grade do seu Profit)</strong></div><p>Travas com débito, travas com crédito, borboletas, condores de ferro e strangle comprado antes do balanço. Puxa strikes, códigos e prêmios reais (Bid/Ask) da ponte do Profit quando conectada; sem ela, o prêmio é teórico (Black-Scholes). Toda venda tem uma compra que limita a perda: zero venda descoberta.</p><div class="rtq-hacts" style="margin-top:8px"><button type="button" class="btn s" data-rtq-profit-opc="1">Puxar Grade do Profit</button><button type="button" class="btn s" data-an-sub="opcoes">Abrir Grade ao Vivo</button></div></section>'+
    '<div class="rtq-kpis">'+
    [['Estruturas ativas',atv.length],['Com grade Profit',nProf+' / '+ops.length],['Retorno médio',(retM>=0?'+':'')+fmt(retM,1)+'%'],['Regra de risco','100% risco definido']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
    renderPainelCapital('opcoes',capCfg,dimOp,curvaOp,cobHtml)+
+   renderResumoEstrategiasOpc(ops)+
    (ops.length?'<div class="rtq-grid">'+ops.slice(0,24).map(o=>{
     const isProf=String(o.fonte||'').startsWith('Profit');
-    return '<article class="rtq-card rtq-card-opcoes"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(o.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · '+(isProf?'PROFIT':'ESTIMATIVA')+'</span> '+seloCarteiraReal(o.ticker,realMap,'R$')+' <b>'+E(o.ticker)+'</b> <small>'+E(o.estrutura)+' · Venc. '+E(o.vencimento.split('-').reverse().join('/'))+(o.criadaEm?' · Ent. '+E(fmtDataCurta(o.criadaEm)):'')+'</small></div></div><span class="rtq-pill '+(o.retornoPct>=0?'ativa':'stopada')+'">'+(o.retornoPct>=0?'+':'')+fmt(o.retornoPct,1)+'%</span></div>'+
+    if(Array.isArray(o.pernas)&&o.pernas.length)return cardEstruturaOpc(o,{logoTk,realMap,dimOp,ctxAvOp,isProf});
+    const tpTrava=o.direcao==='baixa'||/put/i.test(String(o.estrutura||''))?'P':'C';
+    return '<article class="rtq-card rtq-card-opcoes"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(o.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-opcoes">OPÇÕES · '+(isProf?'PROFIT':'ESTIMATIVA')+'</span> '+badgeOpc(tpTrava)+' '+seloCarteiraReal(o.ticker,realMap,'R$')+' <b>'+E(o.ticker)+'</b> <small>'+E(o.estrutura)+' · Venc. '+E(o.vencimento.split('-').reverse().join('/'))+(o.criadaEm?' · Ent. '+E(fmtDataCurta(o.criadaEm)):'')+'</small></div></div><span class="rtq-pill '+(o.retornoPct>=0?'ativa':'stopada')+'">'+(o.retornoPct>=0?'+':'')+fmt(o.retornoPct,1)+'%</span></div>'+
      '<div class="rtq-kv"><div><span>Spot ent. / atual</span><b>R$ '+fmt(o.spotEntrada)+' / '+fmt(o.spotAtual)+'</b></div><div><span>Strikes (C / V)</span><b>'+fmt(o.strikeCompra)+' / '+fmt(o.strikeVenda)+'</b></div><div><span>Risco máx. (Débito)</span><b>R$ '+fmt(o.riscoMax)+'</b></div><div><span>Ganho máx.</span><b>R$ '+fmt(o.ganhoMax)+'</b></div><div><span>Breakeven</span><b>R$ '+fmt(o.breakeven)+'</b></div><div><span>Payoff'+(o.ivCompra?' · IV':'')+'</span><b>'+fmt(o.payoff,2)+'×'+(o.ivCompra?' · '+fmt(o.ivCompra,0)+'%':'')+'</b></div></div>'+
      (o.codCompra&&o.codVenda?'<p class="rtq-meta">Contratos Profit: <b>'+E(o.codCompra)+'</b> (Compra) / <b>'+E(o.codVenda)+'</b> (Venda) · '+E(o.fonte)+'</p>':'<p class="rtq-meta">'+E(o.tese)+' · '+E(o.fonte||'Estimativa')+'</p>')+
      (o.status==='ativa'&&dimOp.porId.has(o.id)?(d=>'<p class="rtq-meta rtq-dim">💼 Pelo capital: '+(d.lotes?'<b>'+d.lotes+' lote'+(d.lotes>1?'s':'')+' ('+d.qtd+' opções)</b> · débito total R$ '+fmt(d.alocado,2)+' · ganho máx. R$ '+fmt(d.ganhoMax,2):E(d.motivo))+'</p>')(dimOp.porId.get(o.id)):'')+
@@ -5099,7 +5650,7 @@ function renderCentralTeses(manualHtml){
    }).join('')+'</div>'
     :'<p class="rtq-empty">Nenhuma estrutura de opções simulada ainda. Clique em "Puxar Grade do Profit" ou "Atualizar / Rebalancear".</p>')+
    renderSinaisOpcoes()+
-   renderHistoricoTrocas(enc.map(o=>({ticker:o.ticker,precoEntrada:o.debito,precoSaida:o.spotAtual,retornoPct:o.retornoPct,motivoSaida:'Vencimento '+o.vencimento})),'Histórico de opções encerradas','R$');
+   renderHistoricoTrocas(enc.map(o=>({ticker:o.ticker,precoEntrada:N(o.debito)>0?o.debito:(N(o.credito)||o.debito),precoSaida:o.spotAtual,retornoPct:o.retornoPct,motivoSaida:o.motivoEncerramento&&o.motivoEncerramento!=='vencimento'?'Saída após o balanço':'Vencimento '+o.vencimento})),'Histórico de opções encerradas','R$');
  }else if(sub==='tec'){
   const logoTk=(tk,sz=28)=>root.DiarioLogos?.html?.(tk,sz)||'';
   const tecsAbertas=tecs.filter(t=>t&&t.status==='ativa');
@@ -5225,7 +5776,7 @@ function renderEstudioJornal(modo='bomdia'){
  const pubCfg=getPubConfig(),dimLbl=pubCfg.formato==='stories'?'1080×1920':'1080×1350';
  if(modo==='fechamento'){
   const fc=gerarFechamentoPregao(__ultRows,__bdCache);
-  return '<section class="rtq-desk-banner rtq-desk-swing"><div><span class="rtq-desk-tag rtq-tag-swing">FECHAMENTO DO PREGÃO · 18H30</span><strong>Resumo do dia na B3, maiores altas/baixas e gatilhos da Mesa</strong></div><p>Consolida fechamento de IBOV, Dólar, destaques do pregão e status de Swing Trade + Opções.</p></section>'+
+  return '<section class="rtq-desk-banner rtq-desk-swing"><div><span class="rtq-desk-tag rtq-tag-swing">FECHAMENTO DO PREGÃO · 18H30</span><strong>Resumo do dia na B3, maiores altas/baixas e gatilhos da Mesa</strong></div><p>Consolida fechamento de IBOV, Dólar, destaques do pregão e status de Swing Trade + Opções. Revê as hipóteses do Bom Dia de hoje e mostra quem somou e quem tirou pontos do Ibovespa.</p></section>'+
    renderBarraEstudio(pubCfg)+
    '<div class="rtq-hacts" style="margin-bottom:10px">'+
    '<button type="button" class="btn s" data-rtq-bd-refresh="1">Atualizar agora</button>'+
@@ -5233,10 +5784,11 @@ function renderEstudioJornal(modo='bomdia'){
    '<button type="button" class="btn s" data-rtq-thread-rel="fechamento">Copiar Thread X</button>'+
    '<button type="button" class="btn s" data-rtq-png-rel="fechamento">Card PNG ('+dimLbl+')</button></div>'+
    '<div class="rtq-kpis">'+fc.kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+   edAvisos(fc.editorial)+
    '<pre class="rtq-rel-pre">'+E(fc.textoWhatsapp)+'</pre>';
  }
  const bd=gerarBomDiaMercado(__bdCache);
- return '<section class="rtq-desk-banner rtq-desk-mensal"><div><span class="rtq-desk-tag rtq-tag-mensal">BOM DIA MERCADO · ABERTURA</span><strong>Notas estilo Broadcast prontas p/ WhatsApp, X e Instagram</strong></div><p>Dados ao vivo da borda Cloudflare e cotações do app (Ásia completa, Exterior, Dólar, Agenda e Manchetes).</p></section>'+
+ return '<section class="rtq-desk-banner rtq-desk-mensal"><div><span class="rtq-desk-tag rtq-tag-mensal">BOM DIA MERCADO · ABERTURA</span><strong>Notas estilo Broadcast prontas p/ WhatsApp, X e Instagram</strong></div><p>Dados ao vivo da borda Cloudflare e cotações do app (Ásia completa, Exterior, Dólar, Agenda e Manchetes), com o contexto da Rádio: pontos do Ibovespa no pregão anterior, hipóteses do dia e sentimento.</p></section>'+
   renderBarraEstudio(pubCfg)+
   '<div class="rtq-hacts" style="margin-bottom:10px">'+
   '<button type="button" class="btn s" data-rtq-bd-refresh="1">Atualizar agora</button>'+
@@ -5244,6 +5796,7 @@ function renderEstudioJornal(modo='bomdia'){
   '<button type="button" class="btn s" data-rtq-thread-rel="bomdia">Copiar Thread X</button>'+
   '<button type="button" class="btn s" data-rtq-png-rel="bomdia">Card PNG ('+dimLbl+')</button></div>'+
   '<div class="rtq-kpis">'+bd.kpis.map(([l,v])=>'<div class="rtq-kpi"><span>'+E(l)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+  edAvisos(bd.editorial)+
   '<pre class="rtq-rel-pre">'+E(bd.textoWhatsapp)+'</pre>';
 }
 
@@ -5277,6 +5830,8 @@ async function carregarDadosBomDia(forcar=false){
  if(typeof fetch!=='function')return __bdCache;
  __bdBusy=true;
  const out={macro:null,noticias:null,em:new Date().toISOString()};
+ // v1501: contexto editorial da Rádio (pontos do Ibov, sentimento, sazonalidade na hora certa) em paralelo com o macro.
+ const edP=root.DiarioEditorialEstudio?.coletar?Promise.resolve(root.DiarioEditorialEstudio.coletar({tipo:'diario'})).catch(()=>null):null;
  try{
   const [rM,rN]=await Promise.allSettled([
    fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/macro',{method:'GET',mode:'cors',credentials:'omit',cache:'default',signal:AbortSignal.timeout(9000)}).then(r=>r.ok?r.json():null),
@@ -5286,6 +5841,7 @@ async function carregarDadosBomDia(forcar=false){
   // v1314: /v1/macro fora do ar (erro 1101) deixava o Bom Dia com números velhos da memória (dólar R$ 5,59 com R$ 5,70 no mercado).
   if(!out.macro){try{const r=await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/mercado',{method:'GET',mode:'cors',credentials:'omit',cache:'default',signal:AbortSignal.timeout(9000)});if(r.ok)out.macro=await r.json();}catch{}}
   if(rN.status==='fulfilled'&&rN.value)out.noticias=rN.value;
+  if(edP){const ed=await edP;if(ed)out.editorial=ed;}
   __bdCache=out;
   __bdAt=Date.now();
  }catch{}
@@ -5364,6 +5920,22 @@ function filtrarManchetesPtBr(newsRaw){
  }
  return out;
 }
+
+/* v1501: Bom Dia e Fechamento do Estúdio com o mesmo contexto editorial da Rádio (src/intelligence/editorial-estudio-v1501.js).
+   O código monta as seções com amostra e período; sem dado a seção some (aviso só na tela). Sem o módulo, a edição sai como antes. */
+function edEstudio(tipo,dados,agora,manchete){
+ const M=root.DiarioEditorialEstudio;
+ if(!M?.montar)return null;
+ try{
+  let agenda=Array.isArray(dados?.macro?.agenda)?dados.macro.agenda:[];
+  try{const ag=(typeof AG!=='undefined'?AG:root.AG);if(!agenda.length&&Array.isArray(ag?.v?.eventos))agenda=ag.v.eventos;}catch{}
+  const m=M.montar(tipo,{editorial:dados?.editorial||null,agenda},{agora:+agora});
+  try{M.registrar(m,{agora:+agora,manchete});}catch{}
+  return m;
+ }catch{return null;}
+}
+const edLinhas=m=>{try{return root.DiarioEditorialEstudio?.texto?.(m)||[];}catch{return [];}};
+const edAvisos=m=>{try{return root.DiarioEditorialEstudio?.avisosHtml?.(m)||'';}catch{return '';}};
 
 function gerarBomDiaMercado(dados,agora=new Date()){
  const d=agora;
@@ -5449,6 +6021,7 @@ function gerarBomDiaMercado(dados,agora=new Date()){
   :'';
 
  const regime=lsGet(K.REGIME,null);
+ const editorial=edEstudio('bomdia',dados,d,tomAsia);
 
  const textoWhatsapp=[
   '*'+tomAsia+'*',
@@ -5458,6 +6031,7 @@ function gerarBomDiaMercado(dados,agora=new Date()){
   fds?'*Semana que vem: Brasil, Agenda e Destaques*':'*Vai rolar hoje: Brasil, Agenda e Destaques*',
   '',
   '['+dataCurta+'] '+agendaTxt+fluxoTxt+newsTxt,
+  ...edLinhas(editorial),
   '',
   '_'+assinaturaPub()+' · '+(fds?'Bom Dia de Fim de Semana':'Bom Dia Mercado')+' (informativo e educativo)_'
  ].join('\n');
@@ -5469,7 +6043,7 @@ function gerarBomDiaMercado(dados,agora=new Date()){
   ['Dólar',idx.dolar&&idx.dolar.p!=null?'R$ '+fmt(idx.dolar.p,2):'N/D'],
   ['Regime B3',regime?.rotulo||'Neutro']
  ];
- return {dataCurta,dataStr,tomAsia,kpis,textoWhatsapp,manchetes,agendaHoje,fds};
+ return {dataCurta,dataStr,tomAsia,kpis,textoWhatsapp,manchetes,agendaHoje,fds,editorial};
 }
 
 /* ---------- v1152: FECHAMENTO DO PREGÃO (18H30), THREAD X/LINKEDIN E CARROSSEL (5 PNGs) ---------- */
@@ -5498,6 +6072,7 @@ function gerarFechamentoPregao(rows,dados){
  const fmtLista=a=>a.length?a.map(x=>x.ticker+' ('+(x.v>=0?'+':'')+fmt(x.v,2)+'%)').join(', '):'aguardando cotações do dia';
 
  const tom=ibov&&ibov.v!=null?(ibov.v>=1?'Ibovespa fecha em forte alta':'Ibovespa fecha no campo '+(ibov.v>=0?'positivo':'negativo')):'Fechamento do Pregão B3';
+ const editorial=edEstudio('fechamento',dados,d,tom);
  const textoWhatsapp=[
   '*'+tom+' · Resumo do Pregão*',
   '',
@@ -5509,6 +6084,7 @@ function gerarFechamentoPregao(rows,dados){
   '',
   '*Mesa Quantitativa no fechamento*',
   'Carteira Mensal BR: '+(retM>=0?'+':'')+fmt(retM,2)+'% ('+posM.length+' ações) · Swing Trade: '+swAtv+' abertas · Opções (risco definido): '+opAtv+' travas ativas.',
+  ...edLinhas(editorial),
   '',
   '_'+assinaturaPub()+' · Fechamento do Pregão (informativo e educativo)_'
  ].join('\n');
@@ -5519,7 +6095,7 @@ function gerarFechamentoPregao(rows,dados){
   ['Carteira BR',(retM>=0?'+':'')+fmt(retM,2)+'%'],
   ['Swing / Opções',swAtv+' / '+opAtv]
  ];
- return {dataCurta,dataStr,tom,kpis,altas,quedas,textoWhatsapp};
+ return {dataCurta,dataStr,tom,kpis,altas,quedas,textoWhatsapp,editorial};
 }
 
 function formatarThreadX(modo='semanal'){
@@ -5851,13 +6427,16 @@ if(typeof document!=='undefined'){
    try{
     if(typeof root.showSheet==='function'){
      const dtNow=typeof root.loc==='function'?root.loc().slice(0,16):new Date().toISOString().slice(0,16);
-     const tp=op.direcao==='baixa'?'P':'C';
-     const legs=[
+     const tp=Array.isArray(op.pernas)&&op.pernas.length?op.pernas[0].tipo:op.direcao==='baixa'?'P':'C';
+     // v1501: estruturas com pernas levam cada perna com o próprio prêmio (borboleta: a perna central vale 2 lotes)
+     const legs=Array.isArray(op.pernas)&&op.pernas.length
+      ?op.pernas.map((p,i)=>({id:'l'+Date.now().toString(36)+i,tp:p.tipo,lado:p.lado>0?'C':'V',k:p.k,venc:op.vencimento,pr:p.premio,q:100*(p.qtd||1)}))
+      :[
       {id:'l'+Date.now().toString(36)+'0',tp,lado:'C',k:op.strikeCompra,venc:op.vencimento,pr:op.debito,q:100},
       {id:'l'+Date.now().toString(36)+'1',tp,lado:'V',k:op.strikeVenda,venc:op.vencimento,pr:0,q:100}
      ];
      root.AUTO=0;root.isNew=1;root.QM=0;
-     root.T={id:Date.now().toString(36),tipo:'O',dt:dtNow,ativo:op.codCompra||op.ticker,sub:op.ticker,side:'C',ot:tp,strike:String(op.strikeCompra||''),venc:op.vencimento||'',spot:String(op.spotAtual||op.spotEntrada||''),entry:String(op.debito||''),stop:'',target:String(op.ganhoMax||''),exit:'',qty:'100',pv:'1',rules:'',err:'Nenhum',estr:op.estrutura||'Trava Mesa Quant',legs};
+     root.T={id:Date.now().toString(36),tipo:'O',dt:dtNow,ativo:op.codCompra||op.ticker,sub:op.ticker,side:N(op.credito)>0?'V':'C',ot:tp,strike:String(op.strikeCompra||legs[0].k||''),venc:op.vencimento||'',spot:String(op.spotAtual||op.spotEntrada||''),entry:String((N(op.credito)>0?op.credito:op.debito)||''),stop:'',target:String(op.ganhoMax??''),exit:'',qty:'100',pv:'1',rules:'',err:'Nenhum',estr:op.estrutura||'Trava Mesa Quant',legs};
      root.orig={};
      root.showSheet();
     }else if(typeof root.toast==='function')root.toast('Abra a aba Trades para lançar a trava de '+op.ticker+'.');
@@ -5973,6 +6552,7 @@ if(typeof document!=='undefined'){
      codCompra:op.codCompra,codVenda:op.codVenda,strikeCompra:op.strikeCompra,strikeVenda:op.strikeVenda,
      spotEntrada:op.spotEntrada,riscoMax:op.riscoMax,ganhoMax:op.ganhoMax,breakeven:op.breakeven,
      payoff:op.payoff,ivCompra:op.ivCompra,tese:op.tese,explicacao:op.explicacao,
+     direcao:op.direcao,debito:op.debito,...camposEstruturaTg(op),
      regime:reg?.rotulo||'',pulso:root.__pulsoSnap||null
     }
    }).then(r=>{
@@ -6233,7 +6813,8 @@ const api=Object.freeze({
  mapearFatorMacro,analisarExposicaoFatores,atribuicaoPerformance,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,
  gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getPatrimonio,setPatrimonio,divisaoPatrimonio,aliquotaIrRf,acumularCdi,acumularIpca,backtestRendaFixa,taxaLiquidaRf,projetarPatrimonio,renderRendaFixa,renderPatrimonioGeral,exposicaoPatrimonio,guardarSinaisTecnico,sinaisTecnico,historicoSinaisTecnico,situacaoSinalSwing,armarSinalNoSwing,travaDoSinal,adicionarTravaDoSinal,renderSinaisSwing,renderSinaisOpcoes,sugerirRebalanceamento,dinheiroParado,getCapitalOp,setCapitalOp,cotVivo,recomecoMesa,recomecoEstado,hidratarNuvemMesa,recomecoSegurandoTelegram,recomecoMarcarRodada,ancorarEntradasVivas,capitalCarteira,renderCapitalCarteira,RECOMECO_ID,RECOMECO_KEY,RECOMECO_BKP_KEY,tgEnviarEvento,montarCarteiraRf,percentilJuroReal,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
  carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
- getPubConfig,assinaturaPub
+ getPubConfig,assinaturaPub,
+ EST_OPC,REGRAS_OPC,CONDOR_PRIORIDADE,payoffEstrutura,analisarPayoff,montarEstruturaOpcoes,ideiasEstrategiasOpcoes,volatilidadeOpcao,agendaBalancosOpc,vencimentoAposOpc,valorAtualEstrutura,retornoEstruturaPct
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else{

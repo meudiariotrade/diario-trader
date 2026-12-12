@@ -45,11 +45,11 @@ test('Hong Kong, Xangai e Tóquio seguem o calendário oficial de 2027', () => {
   assert.equal(est('^N225', '2027-01-11T01:00:00Z').motivo, 'Feriado em Tóquio');
 });
 
-test('Coreia e Taiwan continuam sem calendário verificado (não inventa feriado)', () => {
+test('Coreia e Taiwan: calendário verificado desde a v1501 (KRX e TWSE)', () => {
   for (const tk of ['^KS11', '^TWII']) {
     const s = est(tk, '2026-12-14T02:00:00Z');
-    assert.equal(s.feriadoVerificado, false, tk);
-    assert.equal(s.verificado, false, tk);
+    assert.equal(s.feriadoVerificado, true, tk);
+    assert.equal(s.verificado, true, tk);
   }
 });
 

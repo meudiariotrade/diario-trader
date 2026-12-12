@@ -13,13 +13,39 @@
  // v1489: calendários de feriados das praças estrangeiras (fonte: circulares/calendários oficiais das bolsas).
  // Cobertura: dez/2026 a dez/2027. Fora disso (ou praça sem calendário) o feriado segue "não verificado".
  // meia: fechamento antecipado (minutos no horário local). Conferir e atualizar todo ano.
+ // v1501: horario (opcional): grade do dia que substitui as janelas (abertura atrasada / pregão deslocado).
+ // fonte/conferido: de onde saiu cada calendário e quando foi conferido; provisorio: datas ainda sem circular da bolsa.
  const CAL_EXT={
   XETRA:{fechado:['2026-12-24','2026-12-25','2026-12-31','2027-01-01','2027-03-26','2027-03-29','2027-12-24','2027-12-31'],meia:{}},
-  EURONEXT:{fechado:['2026-12-25','2027-01-01','2027-03-26','2027-03-29'],meia:{'2026-12-24':845,'2026-12-31':845,'2027-12-24':845,'2027-12-31':845}},
-  LSE:{fechado:['2026-12-25','2026-12-28','2027-01-01','2027-03-26','2027-03-29','2027-05-03','2027-05-31','2027-08-30','2027-12-27','2027-12-28'],meia:{'2026-12-24':750,'2026-12-31':750,'2027-12-24':750,'2027-12-31':750}},
+  // Euronext Paris (CAC 40), pregão 9h–17h30 (Europe/Paris). Fonte: Euronext, "2027 Holiday Calendar for Euronext's Cash and
+  // Derivatives markets" (aviso de 06/11/2026) e página Trading hours & holidays (calendário 2026). Conferido em 12/12/2026.
+  // Meio pregão 24/12 e 31/12: a Euronext publica o horário só no anexo de fim de ano; 14h05 é o fechamento usado
+  // nos meios pregões anteriores ("all instruments will close by 14:05 CET"). Conferir no anexo de fim de ano.
+  EURONEXT:{fechado:['2026-12-25','2027-01-01','2027-03-26','2027-03-29'],meia:{'2026-12-24':845,'2026-12-31':845,'2027-12-24':845,'2027-12-31':845},
+   fonte:'Euronext — 2027 Holiday Calendar (aviso de 06/11/2026) e Trading hours & holidays',conferido:'2026-12-12'},
+  // LSE (FTSE 100), pregão 8h–16h30 (Europe/London). Fonte: London Stock Exchange, "What are our business days?"
+  // (2026 e 2027). Meio pregão 24/12 e 31/12: "Markets closing process commences from 12:30 London time". Conferido em 12/12/2026.
+  LSE:{fechado:['2026-12-25','2026-12-28','2027-01-01','2027-03-26','2027-03-29','2027-05-03','2027-05-31','2027-08-30','2027-12-27','2027-12-28'],meia:{'2026-12-24':750,'2026-12-31':750,'2027-12-24':750,'2027-12-31':750},
+   fonte:'London Stock Exchange — What are our business days? (2026 e 2027)',conferido:'2026-12-12'},
   HKEX:{fechado:['2026-12-25','2027-01-01','2027-02-08','2027-02-09','2027-03-26','2027-03-29','2027-04-05','2027-05-13','2027-06-09','2027-07-01','2027-09-16','2027-10-01','2027-10-08','2027-12-27'],meia:{'2026-12-24':720,'2026-12-31':720,'2027-02-05':720,'2027-12-24':720,'2027-12-31':720}},
   CHINA:{fechado:['2027-01-01','2027-02-05','2027-02-08','2027-02-09','2027-02-10','2027-02-11','2027-02-12','2027-04-05','2027-05-03','2027-05-04','2027-05-05','2027-06-09','2027-09-15','2027-10-01','2027-10-04','2027-10-05','2027-10-06','2027-10-07'],meia:{}},
-  TSE:{fechado:['2026-12-31','2027-01-01','2027-01-11','2027-02-11','2027-02-23','2027-03-22','2027-04-29','2027-05-03','2027-05-04','2027-05-05','2027-07-19','2027-08-11','2027-09-20','2027-09-23','2027-10-11','2027-11-03','2027-11-23','2027-12-31'],meia:{}}
+  TSE:{fechado:['2026-12-31','2027-01-01','2027-01-11','2027-02-11','2027-02-23','2027-03-22','2027-04-29','2027-05-03','2027-05-04','2027-05-05','2027-07-19','2027-08-11','2027-09-20','2027-09-23','2027-10-11','2027-11-03','2027-11-23','2027-12-31'],meia:{}},
+  // KRX (Kospi), pregão 9h–15h30 (Asia/Seoul). Regra da KRX: fecha nos feriados oficiais (Regulamento de Feriados dos
+  // Órgãos Públicos, inclusive os substitutos), no Dia do Trabalho (1º/5) e no último dia útil do ano.
+  // Dez/2026: 25/12 Natal, 31/12 último dia útil. 2027: PROVISÓRIO ATÉ A CIRCULAR DE 2027 DA KRX (conferido em 12/12/2026),
+  // montado pelo 월력요항 2027 da Agência Aeroespacial da Coreia (KASA/KASI): Seollal 06–08/02 + substituto 09/02,
+  // Dia do Trabalho 01/05 (sábado) com substituto 03/05, Constituição 17/07 (sábado) com substituto 19/07,
+  // Libertação 15/08 → 16/08, Chuseok 14–16/09, Gaecheonjeol 03/10 → 04/10, Hangeul 09/10 → 11/10, Natal 25/12 → 27/12.
+  // horario: 1º pregão do ano abre às 10h (prática da KRX); dia do vestibular nacional (수능 18/11/2027, Ministério da
+  // Educação) abre às 10h e fecha às 16h30. Ambos provisórios até o aviso da KRX.
+  KRX:{fechado:['2026-12-25','2026-12-31','2027-01-01','2027-02-08','2027-02-09','2027-03-01','2027-05-03','2027-05-05','2027-05-13','2027-07-19','2027-08-16','2027-09-14','2027-09-15','2027-09-16','2027-10-04','2027-10-11','2027-12-27','2027-12-31'],meia:{},
+   horario:{'2027-01-04':[[600,930]],'2027-11-18':[[600,990]]},
+   fonte:'KRX — Trading Hours/Market Holidays (regra de feriados); 2027 pelo 월력요항 2027 (KASA/KASI)',conferido:'2026-12-12',provisorio:'2027'},
+  // TWSE (Taiex), pregão 9h–13h30 (Asia/Taipei). Fonte: TWSE, "Holiday Schedule" / 市場開休市日期 (民國115 e 116).
+  // Conferido em 12/12/2026. 02 e 03/02/2027: sem pregão (só liquidação). 31/12/2027: substituto do 1º/1/2028 (sábado).
+  // 31/12/2026 tem pregão normal (último pregão do ano); a TWSE não tem meio pregão.
+  TWSE:{fechado:['2026-12-25','2027-01-01','2027-02-02','2027-02-03','2027-02-04','2027-02-05','2027-02-08','2027-02-09','2027-02-10','2027-03-01','2027-04-05','2027-04-06','2027-04-30','2027-06-09','2027-09-15','2027-09-28','2027-10-11','2027-10-25','2027-12-24','2027-12-31'],meia:{},
+   fonte:'TWSE — Holiday Schedule (民國115 e 116)',conferido:'2026-12-12'}
  };
  for(const c of Object.values(CAL_EXT))c.set=new Set(c.fechado);
  const CAL_COBRE=d=>d>='2026-12-01'&&d<='2027-12-31';
@@ -53,8 +79,8 @@
   'SOL-USD':{nome:'Solana',falado:'solana',tipo:'cripto',grade:'CRIPTO',mercado:'Cripto'},
   'XRP-USD':{nome:'XRP',falado:'XRP',tipo:'cripto',grade:'CRIPTO',mercado:'Cripto'},
   '^N225':{nome:'Nikkei 225',falado:'Nikkei',tipo:'indice_vista',...L('Asia/Tokyo',[[540,690],[750,930]],'Tóquio','TSE')},
-  '^KS11':{nome:'Kospi',falado:'Kospi',tipo:'indice_vista',...L('Asia/Seoul',[[540,930]],'Seul')},
-  '^TWII':{nome:'Taiex',falado:'Taiex',tipo:'indice_vista',...L('Asia/Taipei',[[540,810]],'Taipé')},
+  '^KS11':{nome:'Kospi',falado:'Kospi',tipo:'indice_vista',...L('Asia/Seoul',[[540,930]],'Seul','KRX')},
+  '^TWII':{nome:'Taiex',falado:'Taiex',tipo:'indice_vista',...L('Asia/Taipei',[[540,810]],'Taipé','TWSE')},
   '000001.SS':{nome:'Xangai Composto',falado:'bolsa de Xangai',tipo:'indice_vista',...L('Asia/Shanghai',[[570,690],[780,900]],'Xangai','CHINA')},
   '399001.SZ':{nome:'Shenzhen Component',falado:'bolsa de Shenzhen',tipo:'indice_vista',...L('Asia/Shanghai',[[570,690],[780,900]],'Shenzhen','CHINA')},
   '^HSI':{nome:'Hang Seng',falado:'Hang Seng',tipo:'indice_vista',...L('Asia/Hong_Kong',[[570,720],[780,960]],'Hong Kong','HKEX')},
@@ -113,11 +139,14 @@
    const n=local(t,meta.tz),cal=meta.cal&&CAL_EXT[meta.cal],cobre=!!cal&&CAL_COBRE(n.date);
    const feriado=cobre&&cal.set.has(n.date);
    const corte=cobre&&cal.meia[n.date]!=null?cal.meia[n.date]:null;
-   const janelas=corte==null?meta.janelas:meta.janelas.map(([a,b])=>[a,Math.min(b,corte)]).filter(([a,b])=>b>a);
+   // v1501: grade especial do dia (abertura atrasada / pregão deslocado), quando a bolsa publica.
+   const especial=cobre&&cal.horario&&cal.horario[n.date]?cal.horario[n.date]:null;
+   const base=especial||meta.janelas;
+   const janelas=corte==null?base:base.map(([a,b])=>[a,Math.min(b,corte)]).filter(([a,b])=>b>a);
    const dentro=!n.weekend&&!feriado&&janelas.some(([a,b])=>n.minute>=a&&n.minute<b);
-   const primeira=meta.janelas[0][0],ultima=(janelas.length?janelas:meta.janelas)[(janelas.length?janelas:meta.janelas).length-1][1];
+   const grade=janelas.length?janelas:base,primeira=base[0][0],ultima=grade[grade.length-1][1];
    return {aberto:dentro,fase:dentro?'regular':(n.weekend||feriado)?'fechado':n.minute<primeira?'pre':n.minute>=ultima?'pos':'intervalo',data:n.date,verificado:cobre,
-    abertura:primeira,fechamento:ultima,meiaSessao:corte!=null,motivo:dentro?null:n.weekend?'Fim de semana':feriado?'Feriado em '+meta.mercado:corte!=null&&n.minute>=ultima?'Sessão reduzida (véspera de feriado) encerrada':'Fora do horário local','feriadoVerificado':cobre};
+    abertura:primeira,fechamento:ultima,meiaSessao:corte!=null,horarioEspecial:!!especial,provisorio:!!(cobre&&cal.provisorio&&n.date.slice(0,4)===cal.provisorio),motivo:dentro?null:n.weekend?'Fim de semana':feriado?'Feriado em '+meta.mercado:corte!=null&&n.minute>=ultima?'Sessão reduzida (véspera de feriado) encerrada':'Fora do horário local','feriadoVerificado':cobre};
   }
   if(!ds)return {aberto:null,fase:'desconhecido',data:null,motivo:'Calendário indisponível'};
   if(meta.grade==='CME'){

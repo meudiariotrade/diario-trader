@@ -240,7 +240,11 @@ test('v1494: ligado no Laboratório, na ficha do ativo, no ciclo da barra e no c
   assert.equal((fa.match(/data-fa-ir="estudos"/g) || []).length, 2);
   assert.match(fa, /to==='estudos'\)w\.DiarioMeusEstudos\?\.abrir\?\.\(tk\)/);
   assert.match(ler('src/market/tape-live.js'), /DiarioMeusEstudos\?\.vigiar\?\.\(\)/);
-  assert.doesNotMatch(SRC, /\/functions\/v1|fetch\(|\.rpc\(|\.from\('/, 'nada novo no Supabase nem rede própria');
+  assert.doesNotMatch(SRC, /\/functions\/v1|\.rpc\(|\.from\('/, 'nada novo no Supabase');
+  // v1501: a única rede própria é o diario-sync (alertas com o app fechado); os prints usam DiarioArquivos.
+  assert.deepEqual(SRC.match(/fetch\(/g), ['fetch('], 'um só ponto de rede');
+  assert.match(SRC, /w\.fetch\(SYNC \+ caminho, op\)/);
+  assert.match(SRC, /const SYNC = 'https:\/\/diario-sync\.lucianosilva43567\.workers\.dev';/);
   assert.doesNotMatch(SRC, /setInterval/, 'sem timer próprio de cotação');
   assert.doesNotMatch(SRC, /\+\s*'R'\)/);
 });

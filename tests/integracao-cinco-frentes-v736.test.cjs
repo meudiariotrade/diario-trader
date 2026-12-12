@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const worker=import('../cloudflare/diario-noticias/index.mjs');
+const worker=import('../cloudflare/diario-noticias/producao-snapshot-v894.mjs');
 test('Worker publica snapshot só com cotações verificadas, sem Supabase',async()=>{
   const {coletarMercado}=await worker;
   const agora=Date.parse('2026-11-24T09:44:00Z'), ts=agora/1000;
@@ -18,11 +18,13 @@ test('Worker publica snapshot só com cotações verificadas, sem Supabase',asyn
   assert.equal(r.mercados.grupos.find(x=>x.g==='Commodities').itens[0].priceAt,new Date(agora).toISOString());
   assert.equal(r.fonte,'TradingView (atrasado)');
 });
-test('Mercado roda só em janelas abertas e não coleta todo minuto',async()=>{
+test('Mercado coleta a cada 10 minutos e não todo minuto',async()=>{
  const {coletarMercadoAgora}=await worker;
  assert.equal(coletarMercadoAgora(new Date('2026-11-17T09:50:00Z')),true);
  assert.equal(coletarMercadoAgora(new Date('2026-11-17T09:51:00Z')),false);
- assert.equal(coletarMercadoAgora(new Date('2026-11-15T14:00:00Z')),false);
+ /* v1501: o teste agora usa o Worker publicado (v894), que coleta a cada 10 min também no fim de semana
+    (cripto e mercados de fora); a regra antiga de pular sábado/domingo era só do index.mjs removido. */
+ assert.equal(coletarMercadoAgora(new Date('2026-11-15T14:05:00Z')),false);
 });
 test('Sem dados reais, não grava inventados',async()=>{
  const {coletarMercado}=await worker;

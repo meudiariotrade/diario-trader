@@ -1,10 +1,10 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 test('v852: X sem tema de mercado fica de fora; geopolítica vira tema próprio com WIN/WDO como hipótese',async()=>{
- const m=await import('../cloudflare/diario-noticias/index.mjs'),ev=await import('../cloudflare/diario-noticias/eventos.mjs');
+ const m=await import('../cloudflare/diario-noticias/producao-snapshot-v894.mjs');
  const ag=Date.now(),pd=new Date(ag-6e5).toUTCString(),x=t=>'<item><title>'+t+'</title><link>https://x.com/FirstSquawk/status/1</link><pubDate>'+pd+'</pubDate></item>';
  const r=m.lerX('<rss>'+x('Ceuta Sexual Assaults Soar 650% After Migrant Invasion')+x('US F-16 Forced to Make Emergency Landing After Alleged Iranian Missile Strike')+x('Celebrity wedding photos go viral today')+'</rss>',{nome:'X · @FirstSquawk',perfil:'FirstSquawk'},ag);
  assert.deepEqual(r.map(i=>i.tema),['geopolitica']);assert.ok(!m.X_PERFIS.includes('zerohedge'));
- const rel=ev.tickersAfetados('Iranian missile strike over the Gulf','geopolitica');assert.deepEqual(rel.diretos,[]);assert.ok(rel.hipoteses.includes('WIN'));
+ const rel=m.agruparEventos([{t:'Iranian missile strike over the Gulf',l:'https://x.com/FirstSquawk/status/2',fonte:'X · @FirstSquawk',d:new Date(ag-6e5).toISOString(),tema:'geopolitica'}],[],ag)[0].relacoes;assert.deepEqual(rel.diretos,[]);assert.ok(rel.hipoteses.includes('WIN'));
 });
 test('v852: Início não diz "cita diretamente" para hipótese, traduz manchete e expõe notícias por ativo',()=>{
  const e=fs.readFileSync('src/intelligence/etapa1.js','utf8');

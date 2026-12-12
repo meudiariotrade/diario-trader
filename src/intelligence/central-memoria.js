@@ -20,16 +20,17 @@
   const req = (g, f) => w[g] || (typeof require === 'function' ? require(f) : null);
   const A = () => req('DiarioCentralAtivos', './central-ativos.js');
   function dono() { try { return (typeof syncOwner === 'function' && syncOwner()) || (typeof SESS !== 'undefined' && SESS?.uid) || 'local'; } catch { return 'local'; } }
-  const LS = () => 'central-memoria-v1446:' + dono();
+  const LS = (u) => 'central-memoria-v1446:' + (u || dono());
   const ls = () => { try { return w.localStorage || null; } catch { return null; } };
   const fin = (x) => typeof x === 'number' && Number.isFinite(x);
   function hash(s) { let h = 0x811c9dc5; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); }
   const corpo = (r) => JSON.stringify(Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'h').sort(([a], [b]) => a.localeCompare(b))));
 
-  function ler() { try { const v = JSON.parse(ls()?.getItem(LS()) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
+  function ler(u) { try { const v = JSON.parse(ls()?.getItem(LS(u)) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
   /* Acrescenta e encadeia. Ao passar do teto, os mais antigos vão para um "selo" que guarda as contagens (nada some das métricas). */
-  function anexar(rec) {
-    const L = ler();
+  let gravou = true;
+  function anexar(rec, u) {
+    const L = ler(u);
     const ant = L[L.length - 1];
     const r = { ...rec, seq: (ant?.seq || 0) + 1, prev: ant?.h || '0' };
     r.h = hash(corpo(r));
@@ -44,7 +45,9 @@
       s.h = hash(corpo(s));
       L.unshift(s);
     }
-    try { ls()?.setItem(LS(), JSON.stringify(L)); } catch {}
+    // v1501: guarda se o aparelho conseguiu gravar (a migração não apaga a origem quando falha).
+    gravou = false;
+    try { const a = ls(); if (a) { a.setItem(LS(u), JSON.stringify(L)); gravou = true; } } catch {}
     return r;
   }
   /* Confere a corrente: qualquer edição manual de uma previsão ou resultado quebra os hashes seguintes. */
@@ -191,5 +194,30 @@
   }
   const registros = () => ler().slice();
 
-  return Object.freeze({ VERSAO, CATEGORIAS, LIM, HORIZONTES, registrarPrevisao, registrarCenario, cenarios, avaliar, metricas, aprendizado, verificar, registros });
+  /* v1501: previsões feitas antes do login ficam na área comum do aparelho ('local'). Ao entrar na conta, vão uma vez
+   * para a área do dono: cada registro é acrescentado de novo na corrente da conta (com o hash e a ordem de origem em
+   * "migrado"), sem duplicar (confere o hash de origem e o id) e sem perder (a área comum só é apagada depois que a
+   * conta gravou tudo). O selo da área comum entra como registro "selo" encadeado, e as métricas já somam selos. */
+  function migrarDeLocal(uid) {
+    if (!uid || uid === 'local') return { ok: false, motivo: 'sem_conta' };
+    const origem = ler('local');
+    if (!origem.length) return { ok: true, movidos: 0, ignorados: 0 };
+    const destino = ler(uid);
+    const jaH = new Set(destino.map((x) => x.migrado?.h).filter(Boolean));
+    const chaveDe = (x) => (x.tipo === 'previsao' ? 'p:' + x.id : x.tipo === 'resultado' ? 'r:' + x.ref + ':' + x.em + ':' + (x.horizonte || '') : null);
+    const jaK = new Set(destino.map(chaveDe).filter(Boolean));
+    let movidos = 0, ignorados = 0;
+    for (const x of origem) {
+      const k = chaveDe(x);
+      if (jaH.has(x.h) || (k && jaK.has(k))) { ignorados++; continue; }
+      const { seq, prev, h, ...corpoOrig } = x;
+      const r = anexar({ ...corpoOrig, migrado: { de: 'local', seq: seq ?? null, h: h || null, em: Date.now() } }, uid);
+      if (!gravou) return { ok: false, motivo: 'sem_espaco', movidos, ignorados };
+      jaH.add(x.h); if (k) jaK.add(k); movidos++;
+    }
+    try { ls()?.removeItem(LS('local')); } catch {}
+    return { ok: true, movidos, ignorados };
+  }
+
+  return Object.freeze({ VERSAO, CATEGORIAS, LIM, HORIZONTES, registrarPrevisao, registrarCenario, cenarios, avaliar, metricas, aprendizado, verificar, registros, migrarDeLocal });
 });

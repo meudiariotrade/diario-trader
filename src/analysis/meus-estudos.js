@@ -5,6 +5,10 @@
  * - Cotação dos alertas: a camada única que já existe (DiarioPreco: Profit primeiro; DiarioMarketData para índices
  *   e futuros), validada pela Central de Qualidade (DiarioQualidadeDados). Sem cotação válida e com horário, não dispara.
  * - Vigia: roda no ciclo de 2 s que a barra de cotações já tem (tape-live), sem timer próprio nem rede nova.
+ * - v1501: com a conta conectada, a lista de alertas ativos (ativo, nível, tipo, id do estudo e a inscrição de push
+ *   do aparelho) vai para o KV privado do diario-sync; o cron do diario-radar confere a cada 5 min no pregão e avisa
+ *   por push com o app fechado. Cada print ganha cópia no armazenamento privado (DiarioArquivos, bucket "fotos") e
+ *   volta de lá se sumir do aparelho. Ainda nada vai ao Supabase.
  * - Separado do Research: não lê nem altera cálculos fundamentalistas, quant, recomendações ou teses automáticas.
  */
 ;(function (root, factory) {
@@ -266,6 +270,71 @@
     return { lado, armado, dispara };
   }
 
+  /* ---------------- v1501: chaves e regras da nuvem (puras; testadas em node) ---------------- */
+  /** Hash de todos os caracteres (FNV-1a). O hash() acima pula caracteres e serve só para achar prints repetidos. */
+  function hashTudo(s) { let h = 2166136261; const t = String(s ?? ''); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + t.length.toString(36); }
+  /** Identifica o alerta entre estudos e avaliações (os ids dos níveis do Fibonacci se repetem entre estudos). */
+  const chaveAlerta = (e, av, a) => String(e?.id || '') + '.' + String(av?.id || '') + '.' + String(a?.id || '');
+  /** O que vai para a nuvem: só ativo, nível, tipo, identificação curta e o id do estudo. Nada de leitura, prints ou notas. */
+  function listaAlertasNuvem(estudos) {
+    const out = [];
+    for (const e of estudos || []) {
+      if (e?.status !== 'ativo') continue;
+      const av = ultima(e), tk = norm(e.tk);
+      if (!av || !tk) continue;
+      for (const a of ativos(av)) out.push({ chave: chaveAlerta(e, av, a), tk, nivel: a.preco, modo: a.ref.alerta?.modo || 'atingir', rotulo: corta(a.rotulo, 40), estudo: String(e.id).slice(0, 40) });
+    }
+    return out.slice(0, 120);
+  }
+  /** Avisos que o servidor deu com o app fechado e que este aparelho ainda não registrou. */
+  function disparosDaNuvem(estudos, estado) {
+    const out = [], ea = estado?.alertas || {};
+    for (const e of estudos || []) {
+      if (e?.status !== 'ativo') continue;
+      const av = ultima(e); if (!av) continue;
+      for (const a of ativos(av)) {
+        const u = ea[chaveAlerta(e, av, a)]?.ultimo;
+        if (!u || u.origem !== 'nuvem' || !(Number(u.em) > 0) || !(Number(u.px) > 0)) continue;
+        if (Number(a.ref.alerta?.ultimo?.em || 0) >= Number(u.em)) continue;
+        out.push({ e, av, a, u });
+      }
+    }
+    return out;
+  }
+  const limpaId = (s) => String(s ?? '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || '0';
+  /** Caminho da cópia do print no armazenamento privado (bucket "fotos" do diario-sync), por conta. */
+  const chavePrintNuvem = (estudoId, meta) => 'meus-estudos/' + limpaId(estudoId) + '/' + limpaId(meta?.id) + '-' + limpaId(meta?.h) + '.jpg';
+  /** A cópia só vale para a versão atual do print (trocar o print pede uma cópia nova). */
+  const temCopiaNuvem = (meta) => !!(meta?.nuvem?.key && meta.nuvem.h === meta.h);
+  function dataUrlParaBlob(u) {
+    const m = /^data:([^;,]+);base64,(.*)$/.exec(String(u || ''));
+    if (!m) throw new Error('Print em formato inesperado.');
+    const bin = (w.atob || globalThis.atob)(m[2]); const b = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    return new (w.Blob || globalThis.Blob)([b], { type: m[1] });
+  }
+  async function blobParaDataUrl(blob, tipo = 'image/jpeg') {
+    const b = new Uint8Array(await blob.arrayBuffer()); let s = '';
+    for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    return 'data:' + tipo + ';base64,' + (w.btoa || globalThis.btoa)(s);
+  }
+  /** Envia a cópia. dep = { put(bucket, key, blob, token), token, agora }. Devolve a marca guardada no print. */
+  async function copiarPrintNuvem(rec, meta, estudoId, dep) {
+    if (!rec?.imagem || !meta?.h) throw new Error('Print sem imagem.');
+    const key = chavePrintNuvem(estudoId, meta);
+    await dep.put('fotos', key, dataUrlParaBlob(rec.imagem), dep.token);
+    return { h: meta.h, key, em: new Date(dep.agora || Date.now()).toISOString() };
+  }
+  /** Traz o print de volta da nuvem e confere que é o mesmo. dep = { get(bucket, key, token), token, mini(imagem), owner }. */
+  async function restaurarPrintNuvem(estudoId, av, meta, dep) {
+    const key = meta?.nuvem?.key || chavePrintNuvem(estudoId, meta);
+    const blob = await dep.get('fotos', key, dep.token);
+    const imagem = await blobParaDataUrl(blob);
+    if (hash(imagem) !== meta.h) throw new Error('A cópia da nuvem não confere com este print.');
+    const mini = (await dep.mini?.(imagem)) || imagem;
+    return { id: meta.id, estudo: estudoId, av: av?.id || '', owner: dep.owner, em: meta.trocadoEm || meta.em, imagem, mini, legenda: meta.legenda || '', restauradoEm: new Date(dep.agora || Date.now()).toISOString() };
+  }
+
   /* ---------------- estado da tela ---------------- */
   const st = {
     owner: null, carregado: false, carregando: null, estudos: [], tela: 'lista', estudoId: null, avId: null,
@@ -311,6 +380,7 @@
     const i = st.estudos.findIndex((x) => x.id === e.id);
     if (i >= 0) st.estudos[i] = e; else st.estudos.unshift(e);
     st.estudos.sort((a, b) => String(b.atualizadoEm).localeCompare(String(a.atualizadoEm)));
+    nv.checadoEm = 0; // a lista de alertas pode ter mudado: o próximo ciclo da vigia manda para a nuvem
   }
   async function lerDisparos(id) { try { return (await tx('disparos', 'readonly', (s) => s.disparos.index('estudo').getAll(id)) || []).sort((a, b) => b.em - a.em); } catch { return []; } }
   async function lerPrint(id) { try { return await tx('prints', 'readonly', (s) => s.prints.get(id)); } catch { return null; } }
@@ -320,7 +390,7 @@
     clearTimeout(pedeMini.t);
     pedeMini.t = setTimeout(async () => {
       const ids = [...st.minisPedidos].filter((x) => !st.minis.has(x));
-      for (const x of ids) { const r = await lerPrint(x); st.minis.set(x, r?.mini || ''); }
+      for (const x of ids) { const r = await lerPrintOuNuvem(x); st.minis.set(x, r?.mini || ''); }
       st.minisPedidos.clear();
       if (ids.length) pinta();
     }, 30);
@@ -336,9 +406,10 @@
     try { w.toast?.('Alerta do estudo: ' + txt, 9000); } catch {}
     try {
       if (w.Notification?.permission === 'granted' && w.navigator?.serviceWorker?.ready) {
-        w.navigator.serviceWorker.ready.then((r) => r.showNotification('Meus Estudos · ' + e.tk, { body: a.rotulo + ' ' + (MODOS[d.modo] || '').toLowerCase() + ' em ' + fmtPx(a.preco) + '. Preço ' + fmtPx(q.px) + '.', tag: 'me-' + a.id, renotify: true })).catch(() => {});
+        w.navigator.serviceWorker.ready.then((r) => r.showNotification('Meus Estudos · ' + e.tk, { body: a.rotulo + ' ' + (MODOS[d.modo] || '').toLowerCase() + ' em ' + fmtPx(a.preco) + '. Preço ' + fmtPx(q.px) + '.', tag: 'me-' + chaveAlerta(e, av, a), renotify: true })).catch(() => {});
       }
     } catch {}
+    avisarDisparoNuvem(chaveAlerta(e, av, a), agora, q);
     return d;
   }
   /** Chamado pelo ciclo da barra de cotações. Nunca lança erro para quem chama. */
@@ -353,6 +424,9 @@
     if (!carregouVigia || st.owner !== dono()) { carregouVigia = true; await carregar(); }
     if (agora - st.ultVigia < VIGIA_MS) return 0;
     st.ultVigia = agora;
+    // v1501: antes de conferir, aplica o que o servidor avisou com o app fechado (evita avisar duas vezes).
+    if (agora - (nv.checadoEm || 0) >= 30e3) { nv.checadoEm = agora; await sincronizarAlertas(agora); }
+    if (agora - nv.printsEm >= 10 * 60e3) enviarPrintsNuvem(agora).catch(() => 0);
     const porTk = new Map();
     for (const e of st.estudos) {
       if (e.status !== 'ativo') continue;
@@ -376,6 +450,161 @@
     }
     for (const e of sujos) { try { await tx('estudos', 'readwrite', (s) => s.estudos.put(e)); } catch {} }
     if (n && w.document?.getElementById('me1494-in')) pinta();
+    return n;
+  }
+
+  /* ---------------- v1501: alertas com o app fechado e cópia dos prints na nuvem privada ---------------- */
+  const SYNC = 'https://diario-sync.lucianosilva43567.workers.dev';
+  const LS_NUVEM = 'me1501:alertas:';
+  const nv = { enviadoH: '', enviadoEm: 0, puxadoEm: 0, erroEm: 0, ocupado: false, motivo: '', inscrito: null, vencida: null, n: 0, printsEm: 0, enviandoPrints: false, semCopia: new Set(), restaurando: new Map() };
+  async function tokenNuvem() {
+    if (!st.owner || st.owner === 'local') return '';
+    try { if (typeof tok === 'function') await tok(); } catch {}
+    try { const t = typeof SESS !== 'undefined' && SESS ? SESS.at : ''; return t && t.length >= 30 && dono() === st.owner ? t : ''; } catch { return ''; }
+  }
+  async function apiNuvem(metodo, caminho, corpo, token) {
+    const op = { method: metodo, credentials: 'omit', cache: 'no-store', mode: 'cors', headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } };
+    if (corpo !== undefined) { op.headers['Content-Type'] = 'application/json'; op.body = JSON.stringify(corpo); }
+    try { op.signal = AbortSignal.timeout(15000); } catch {}
+    const r = await w.fetch(SYNC + caminho, op);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || 'HTTP ' + r.status); e.status = r.status; throw e; }
+    return j;
+  }
+  /** Inscrição de push já existente deste aparelho (a que Mercado → Alertas cria). Não pede permissão aqui. */
+  async function inscricaoPush() {
+    try {
+      if (w.Notification?.permission !== 'granted' || !w.navigator?.serviceWorker) return null;
+      const reg = await Promise.race([w.navigator.serviceWorker.ready, new Promise((ok) => setTimeout(() => ok(null), 3000))]);
+      const s = await reg?.pushManager?.getSubscription?.();
+      return s ? s.toJSON() : null;
+    } catch { return null; }
+  }
+  /** Manda a lista quando ela muda (e a cada 12 h); lê o estado na abertura e quando o app volta à frente. Sem polling. */
+  async function sincronizarAlertas(agora = Date.now(), forcar = false) {
+    if (nv.ocupado || !st.owner) return false;
+    if (st.owner === 'local') { nv.motivo = 'conta'; return false; }
+    if (!forcar && nv.erroEm && agora - nv.erroEm < 2 * 60e3) return false;
+    const lista = listaAlertasNuvem(st.estudos);
+    nv.ocupado = true;
+    try {
+      const sub = await inscricaoPush();
+      nv.inscrito = !!sub;
+      const h = lista.length ? hashTudo(JSON.stringify([lista, sub?.endpoint || '', sub?.keys?.p256dh || ''])) : 'vazio';
+      const lsK = LS_NUVEM + st.owner;
+      if (!nv.enviadoH) { try { const v = JSON.parse(w.localStorage?.getItem(lsK) || 'null'); if (v?.h) { nv.enviadoH = v.h; nv.enviadoEm = Number(v.em) || 0; } } catch {} }
+      const vazio = !lista.length; // sem alertas ligados: a nuvem não guarda nem a inscrição
+      if (vazio && !nv.enviadoH) { nv.motivo = ''; return false; } // nunca mandou nada: não gasta escrita para apagar
+      const precisaPut = forcar || h !== nv.enviadoH || (!vazio && agora - nv.enviadoEm > 12 * 3600e3);
+      const precisaGet = !precisaPut && !vazio && !nv.puxadoEm;
+      if (!precisaPut && !precisaGet) return false;
+      const token = await tokenNuvem();
+      if (!token) { nv.motivo = 'conta'; return false; }
+      const j = precisaPut ? await apiNuvem('PUT', '/v1/estudos/alertas', { alertas: lista, inscricao: vazio ? null : sub }, token) : await apiNuvem('GET', '/v1/estudos/alertas', undefined, token);
+      if (precisaPut) { nv.enviadoH = h; nv.enviadoEm = agora; try { w.localStorage?.setItem(lsK, JSON.stringify({ h, em: agora })); } catch {} }
+      nv.puxadoEm = agora; nv.erroEm = 0; nv.motivo = ''; nv.n = Number(j.alertas) || 0;
+      await aplicarEstadoNuvem(j.estado);
+      return true;
+    } catch (e) { nv.erroEm = agora; nv.motivo = e?.status === 401 ? 'conta' : 'falha'; return false; }
+    finally { nv.ocupado = false; }
+  }
+  /** Com o app aberto, o aviso dado aqui consome a ocorrência na nuvem: o servidor não repete o mesmo aviso. */
+  async function avisarDisparoNuvem(chave, em, q) {
+    try { const token = await tokenNuvem(); if (token) await apiNuvem('POST', '/v1/estudos/alertas/disparo', { chave, em, px: q.px, fonte: String(q.fonte || '').slice(0, 20) }, token); } catch {}
+  }
+  async function aplicarDisparoNuvem(e, av, a, u) {
+    const al = a.ref.alerta;
+    al.lado = u.px >= a.preco ? 'acima' : 'abaixo'; al.armado = false; al.ladoEm = u.em;
+    al.disparos = (al.disparos || 0) + 1; al.ultimo = { em: u.em, px: u.px, fonte: u.fonte || '', origem: 'nuvem' };
+    const d = { id: 'dn' + hashTudo(u.ocorrencia || chaveAlerta(e, av, a) + '@' + u.em), estudo: e.id, owner: e.owner, av: av.id, avN: av.n, alerta: a.id, tk: e.tk, rotulo: a.rotulo, nivel: a.preco, modo: al.modo || 'atingir', px: u.px, fonte: u.fonte || '', cotacaoEm: u.cotacaoEm || u.at || '', em: u.em, origem: 'nuvem' };
+    try { await tx('disparos', 'readwrite', (s) => s.disparos.put(d)); } catch {}
+    if (st.estudoId === e.id && !st.disparos.some((x) => x.id === d.id)) st.disparos.unshift(d);
+    return d;
+  }
+  async function aplicarEstadoNuvem(estado) {
+    if (!estado) return 0;
+    nv.vencida = estado.inscricaoVencida || null;
+    const lista = disparosDaNuvem(st.estudos, estado), sujos = new Set();
+    for (const { e, av, a, u } of lista) { await aplicarDisparoNuvem(e, av, a, u); sujos.add(e); }
+    for (const e of sujos) { try { await tx('estudos', 'readwrite', (s) => s.estudos.put(e)); } catch {} }
+    if (lista.length || w.document?.getElementById?.('me1494-in')) pinta();
+    return lista.length;
+  }
+  /** Push que chegou com o app aberto (o service worker repassa data.me): registra sem avisar de novo. */
+  async function receberPushNuvem(me) {
+    if (!me || typeof me.chave !== 'string') return false;
+    await carregar();
+    const u = { origem: 'nuvem', em: Number(me.em), px: Number(me.px), fonte: String(me.fonte || ''), cotacaoEm: String(me.cotacaoEm || ''), ocorrencia: String(me.ocorrencia || '') };
+    return (await aplicarEstadoNuvem({ alertas: { [me.chave]: { ultimo: u } } })) > 0;
+  }
+  async function abrirDoAviso(id) {
+    await carregar();
+    if (!st.estudos.some((e) => e.id === id)) return false;
+    abrirEstudoId(id); irParaLab(); pinta();
+    return true;
+  }
+  function statusNuvem() {
+    if (!st.owner || st.owner === 'local') return 'Com o app fechado: entre na conta para os alertas continuarem valendo.';
+    if (nv.inscrito === false) return 'Com o app fechado: ative as notificações deste aparelho em Mercado → Alertas.';
+    if (nv.vencida) return 'Com o app fechado: a inscrição de notificações deste aparelho venceu. Reative em Mercado → Alertas.';
+    if (nv.motivo === 'conta') return 'Com o app fechado: entre de novo na conta para ligar os alertas na nuvem.';
+    if (nv.motivo === 'falha') return 'Com o app fechado: não consegui falar com a nuvem agora. Tento de novo em alguns minutos.';
+    if (!nv.enviadoEm && !nv.puxadoEm) return 'Com o app fechado: ligando os alertas na nuvem…';
+    return 'Com o app fechado: o servidor confere a cada 5 minutos, no horário de pregão de cada ativo (ações da B3 e dos EUA, mini-índice e mini-dólar), com Profit, TradingView ou Yahoo, e avisa por notificação.';
+  }
+  function acharMetaPrint(id) {
+    for (const e of st.estudos) for (const av of e.avaliacoes || []) { const meta = (av.prints || []).find((p) => p.id === id); if (meta) return { e, av, meta }; }
+    return null;
+  }
+  async function miniDe(imagem) {
+    const img = await decodifica(dataUrlParaBlob(imagem));
+    try { return desenha(img, 360, 0.7); } finally { img.close?.(); }
+  }
+  /** Lê o print do aparelho; se sumiu daqui e há conta, traz a cópia da nuvem e guarda de novo no aparelho. */
+  async function lerPrintOuNuvem(id) {
+    const r = await lerPrint(id);
+    if (r?.imagem || nv.semCopia.has(id)) return r;
+    if (nv.restaurando.has(id)) return nv.restaurando.get(id);
+    const p = (async () => {
+      const achado = acharMetaPrint(id), A = w.DiarioArquivos;
+      if (!achado || !A?.get) return r;
+      const token = await tokenNuvem(); if (!token) return r;
+      try {
+        const rec = await restaurarPrintNuvem(achado.e.id, achado.av, achado.meta, { get: A.get, token, owner: st.owner, mini: (x) => miniDe(x).catch(() => x) });
+        await tx('prints', 'readwrite', (s) => s.prints.put(rec));
+        if (!temCopiaNuvem(achado.meta)) { achado.meta.nuvem = { h: achado.meta.h, key: chavePrintNuvem(achado.e.id, achado.meta), em: rec.restauradoEm }; try { await tx('estudos', 'readwrite', (s) => s.estudos.put(achado.e)); } catch {} }
+        st.msg = 'Um print que não estava mais neste aparelho voltou da cópia na nuvem.';
+        return rec;
+      } catch { nv.semCopia.add(id); return r; }
+    })();
+    nv.restaurando.set(id, p);
+    try { return await p; } finally { nv.restaurando.delete(id); }
+  }
+  /** Copia para a nuvem privada os prints que ainda estão só no aparelho (poucos por vez). */
+  async function enviarPrintsNuvem(agora = Date.now(), limite = 6) {
+    const A = w.DiarioArquivos;
+    if (nv.enviandoPrints || !A?.put || !st.owner || st.owner === 'local') return 0;
+    const faltam = [];
+    for (const e of st.estudos) for (const av of e.avaliacoes || []) for (const meta of av.prints || []) if (meta?.h && !temCopiaNuvem(meta)) faltam.push({ e, av, meta });
+    if (!faltam.length) return 0;
+    nv.enviandoPrints = true; nv.printsEm = agora;
+    let n = 0;
+    try {
+      const token = await tokenNuvem(); if (!token) return 0;
+      for (const { e, av, meta } of faltam.slice(0, limite)) {
+        const rec = await lerPrint(meta.id); if (!rec?.imagem || hash(rec.imagem) !== meta.h) continue;
+        try {
+          const marca = await copiarPrintNuvem(rec, meta, e.id, { put: A.put, token });
+          // Grava a marca na versão mais nova do estudo (a tela pode ter salvo outra coisa enquanto enviava).
+          const atual = st.estudos.find((x) => x.id === e.id) || e;
+          const m2 = (atual.avaliacoes.find((x) => x.id === av.id)?.prints || []).find((x) => x.id === meta.id);
+          if (!m2 || m2.h !== marca.h) continue;
+          m2.nuvem = marca; n++;
+          await tx('estudos', 'readwrite', (s) => s.estudos.put(atual));
+        } catch (err) { if (err?.status === 413 || err?.status === 401 || err?.status === 403) break; }
+      }
+    } finally { nv.enviandoPrints = false; }
+    if (n) pinta();
     return n;
   }
 
@@ -466,9 +695,10 @@
         persistir();
         const i = st.estudos.findIndex((x) => x.id === e.id); st.estudos[i] = novo; st.estudos.sort((a, b) => String(b.atualizadoEm).localeCompare(String(a.atualizadoEm)));
         for (const r of registros) st.minis.set(r.id, r.mini);
+        enviarPrintsNuvem().catch(() => 0);
       }
       st.pend = [];
-      st.msg = (registros.length ? (registros.length > 1 ? registros.length + ' prints salvos' : 'Print salvo') + ' neste aparelho às ' + fmtHora(agora) + '.' : '') + (repetidos.length ? ' Já estava salvo nesta avaliação: ' + repetidos.join(', ') + '.' : '');
+      st.msg = (registros.length ? (registros.length > 1 ? registros.length + ' prints salvos' : 'Print salvo') + ' neste aparelho às ' + fmtHora(agora) + '.' + (st.owner && st.owner !== 'local' && w.DiarioArquivos?.put ? ' Enviando a cópia para a nuvem.' : '') : '') + (repetidos.length ? ' Já estava salvo nesta avaliação: ' + repetidos.join(', ') + '.' : '');
     } catch (err) { st.erro = 'Os prints não foram salvos: ' + String(err?.message || err) + ' A prévia continua aqui para tentar de novo.'; }
     finally { st.salvando = false; pinta(); }
   }
@@ -739,13 +969,14 @@
     const ps = av.prints || [];
     const galeria = ps.length ? '<div class="me-prints">' + ps.map((p, i) => '<figure class="me-print" style="margin:0"><button type="button" data-me-acao="ver-print" data-print="' + esc(p.id) + '" aria-label="Ampliar print ' + (i + 1) + '" style="padding:0;border:0;background:none">' + miniImg(p.id, 'me-print-img', 'Print ' + (i + 1) + ' de ' + e.tk) + '</button>' +
       '<small>' + esc(p.legenda || 'Print ' + (i + 1)) + ' · ' + fmtData(p.trocadoEm || p.em) + '</small>' +
+      (temCopiaNuvem(p) ? '<span class="me-pill me-on" title="Cópia guardada no seu armazenamento privado">Cópia na nuvem</span>' : '<span class="me-pill" title="' + (st.owner && st.owner !== 'local' ? 'A cópia para a nuvem vai assim que houver conexão' : 'Entre na conta para guardar uma cópia na nuvem') + '">Só no aparelho</span>') +
       (ro ? '' : '<span class="me-barra"><button type="button" class="btn s" data-me-acao="trocar-print" data-print="' + esc(p.id) + '">Trocar</button><button type="button" class="btn s" data-me-acao="rm-print" data-print="' + esc(p.id) + '">Tirar</button></span>') + '</figure>').join('') + '</div>' : '<p class="me-nota">Nenhum print nesta avaliação.</p>';
     const pend = !ro && st.pend.length ? '<div id="me1494-pend" class="me-sec" aria-label="Prévia dos prints"><h4>Prévia (ainda não salva)</h4><div class="me-prints">' + st.pend.map((p) => '<figure class="me-print" style="margin:0"><img src="' + esc(p.mini) + '" alt="Prévia ' + esc(p.nome) + '">' +
       '<small>' + (p.trocar ? 'Vai trocar um print' : esc(p.nome)) + '</small><input type="text" data-me-pl="' + esc(p.id) + '" value="' + esc(p.legenda) + '" maxlength="200" aria-label="Legenda do print" placeholder="Legenda (opcional)">' +
       '<button type="button" class="btn s" data-me-acao="rm-pend" data-pend="' + esc(p.id) + '">Descartar</button></figure>').join('') + '</div>' +
       '<div class="me-barra"><button type="button" class="btn" data-me-acao="salvar-prints"' + (st.salvando ? ' disabled' : '') + '>Salvar prints</button><button type="button" class="btn s" data-me-acao="descartar-prints">Descartar todos</button></div></div>' : '';
     return '<section class="me-sec" aria-labelledby="me1494-pr"><h4 id="me1494-pr">Prints (' + ps.length + ')</h4>' + galeria + pend +
-      (ro ? '' : '<div class="me-barra"><button type="button" class="btn s" data-me-acao="add-print">Adicionar prints</button><span class="me-nota">Galeria, câmera ou Ctrl+V. Guardados neste aparelho.</span></div>') + '</section>';
+      (ro ? '' : '<div class="me-barra"><button type="button" class="btn s" data-me-acao="add-print">Adicionar prints</button><span class="me-nota">Galeria, câmera ou Ctrl+V. Guardados neste aparelho e, com a conta conectada, copiados para a sua nuvem privada.</span></div>') + '</section>';
   }
 
   function blocoFibo(e, av, ro) {
@@ -775,7 +1006,8 @@
       '<div class="me-fibo">' + niveis + '</div>' +
       '<h4 style="margin:6px 0 0;font-size:13px">Outros preços de alerta</h4><div class="me-fibo">' + (extras || '<p class="me-nota">Nenhum.</p>') + '</div>' +
       (ro ? '' : '<div class="me-barra"><button type="button" class="btn s" data-me-acao="add-preco">Adicionar preço de alerta</button></div>') +
-      '<p class="me-nota">Atingir: avisa quando o preço chega ao nível. Cruzar para cima ou para baixo: avisa na virada. Depois de avisar, só volta a valer quando o preço se afasta 0,5% do nível. Os alertas vigiam com o app aberto.</p></section>';
+      '<p class="me-nota">Atingir: avisa quando o preço chega ao nível. Cruzar para cima ou para baixo: avisa na virada. Depois de avisar, só volta a valer quando o preço se afasta 0,5% do nível. Com o app aberto, a conferência é a cada 10 segundos.</p>' +
+      '<p class="me-nota" id="me1501-nuvem">' + esc(statusNuvem()) + '</p></section>';
   }
 
   function telaEstudo() {
@@ -899,7 +1131,7 @@
   }
   async function verPrint(id) {
     const doc = w.document; if (!doc) return;
-    const r = await lerPrint(id); if (!r?.imagem) { st.erro = 'Não encontrei esse print neste aparelho.'; pinta(); return; }
+    const r = await lerPrintOuNuvem(id); if (!r?.imagem) { st.erro = 'Não encontrei esse print neste aparelho' + (st.owner && st.owner !== 'local' ? ' nem na cópia da nuvem.' : '. Entre na conta para guardar cópia dos prints na nuvem.'); pinta(); return; }
     doc.getElementById('me1494-img')?.remove();
     const ov = doc.createElement('div'); ov.id = 'me1494-img'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Print ampliado');
     ov.innerHTML = '<figure><img src="' + esc(r.imagem) + '" alt="' + esc(r.legenda || 'Print do estudo') + '"><figcaption>' + esc(r.legenda || '') + ' ' + fmtData(r.em) + '</figcaption><button type="button" class="btn" data-me-acao="fechar-img">Fechar</button></figure>';
@@ -937,7 +1169,7 @@
       else if (a === 'trocar-print') escolher({ trocar: b.dataset.print });
       else if (a === 'rm-print') {
         if (!editavel(e, av)) return;
-        if (w.confirm?.('Tirar este print da avaliação? Ele é apagado deste aparelho.') === false) return;
+        if (w.confirm?.('Tirar este print da avaliação? Ele é apagado deste aparelho e deixa de aparecer no estudo.') === false) return;
         const pid = b.dataset.print;
         estruturaAv((x) => { x.prints = (x.prints || []).filter((p) => p.id !== pid); }, 'print retirado').then(() => tx('prints', 'readwrite', (s) => s.prints.delete(pid)).catch(() => {}));
       }
@@ -987,6 +1219,19 @@
       ev.preventDefault(); receberArquivos(files, {});
     });
     w.addEventListener?.('diario:render', () => manterNo());
+    // v1501: o aviso que chegou por push com o app aberto entra no histórico sem repetir; o toque abre o estudo.
+    try {
+      w.navigator?.serviceWorker?.addEventListener?.('message', (ev) => {
+        const m = ev?.data; if (!m || typeof m !== 'object') return;
+        if (m.meDisparo) receberPushNuvem(m.meDisparo).catch(() => false);
+        if (typeof m.meAbrir === 'string') abrirDoAviso(m.meAbrir).catch(() => false);
+      });
+    } catch {}
+    d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'visible' && Date.now() - nv.puxadoEm > 5 * 60e3) { nv.puxadoEm = 0; nv.checadoEm = 0; } });
+    try {
+      const me = new URLSearchParams(w.location?.search || '').get('me');
+      if (me && /^[A-Za-z0-9_-]{1,60}$/.test(me)) setTimeout(() => abrirDoAviso(me).catch(() => false), 1500);
+    } catch {}
     // Alertas valem mesmo sem abrir a tela: carrega os estudos alguns segundos depois de o app abrir.
     if (w.indexedDB && typeof setTimeout === 'function') setTimeout(() => { if (!carregouVigia) { carregouVigia = true; carregar(); } }, 4000);
   }
@@ -994,6 +1239,8 @@
   return Object.freeze({
     VERSAO, NIVEIS, MODOS, html, laboratorio, abrir, receberPrint, vigiar, carregar,
     calcularFibo, avaliarAlerta, validar, cotacao, aplicaRascunho, proximaAvaliacao, avaliacaoVazia, medirEntre, alertasDe, num, deLocal,
+    chaveAlerta, listaAlertasNuvem, disparosDaNuvem, chavePrintNuvem, temCopiaNuvem, copiarPrintNuvem, restaurarPrintNuvem, dataUrlParaBlob, blobParaDataUrl, hashImagem: hash,
+    sincronizarAlertas, enviarPrintsNuvem, receberPushNuvem, statusNuvem, _nv: nv,
     _st: st, _pinta: pinta,
   });
 });
