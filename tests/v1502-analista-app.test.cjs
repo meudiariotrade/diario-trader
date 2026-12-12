@@ -1,0 +1,168 @@
+'use strict';
+/* v1502 — Analista IA dentro do app de verdade (Research → Técnico), no desktop (Chromium 1440×900)
+ * e no iPhone (WebKit, o motor do Safari, com o perfil do iPhone 13). Confere os pontos pedidos:
+ * TradingView intacto e de volta com o mesmo ativo e período, mesma fonte de candles do Técnico,
+ * marcações da Áurea e do Livermore separadas, salvas e recuperáveis depois de recarregar,
+ * e atualização da última vela em tempo real. A rede externa é simulada; nada é publicado. */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium, webkit, devices } = require('playwright');
+const { expect } = require('playwright/test');
+
+const ROOT = path.resolve(__dirname, '..');
+const SAIDA = path.join(ROOT, 'test-results');
+const TIPOS = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.ttf': 'font/ttf', '.json': 'application/json' };
+
+async function servidor() {
+  const srv = http.createServer((req, res) => {
+    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const f = path.resolve(ROOT, '.' + (p === '/' ? '/index.html' : p));
+    if (!f.startsWith(ROOT + path.sep) || !fs.statSync(f, { throwIfNoEntry: false })?.isFile()) { res.writeHead(404); res.end(); return; }
+    res.setHeader('Content-Type', TIPOS[path.extname(f)] || 'application/octet-stream');
+    fs.createReadStream(f).pipe(res);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  return { base: 'http://127.0.0.1:' + srv.address().port, fechar: async () => { srv.closeAllConnections(); await new Promise((r) => srv.close(r)); } };
+}
+
+/* Candles diários reprodutíveis até hoje, no formato do /v1/tecnico-candles ([s,o,h,l,c,v]). */
+function candlesSinteticos(ticker, n = 430) {
+  let s = [...ticker].reduce((a, c) => a + c.charCodeAt(0), 7);
+  const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+  const hoje = new Date(); hoje.setUTCHours(3, 0, 0, 0);
+  const out = []; let p = 100, t = hoje.getTime() - (n - 1) * 864e5;
+  for (let i = 0; i < n; i++, t += 864e5) {
+    const ret = 0.0006 + Math.sin(i / 17) * 0.007 + (rnd() - 0.5) * 0.028; const o = p, c = Math.max(1, p * (1 + ret));
+    out.push([Math.floor(t / 1000), +o.toFixed(2), +(Math.max(o, c) * (1 + rnd() * 0.01)).toFixed(2), +(Math.min(o, c) * (1 - rnd() * 0.01)).toFixed(2), +c.toFixed(2), Math.round(5e6 * (0.5 + rnd()))]);
+    p = c;
+  }
+  return out;
+}
+
+async function abrirTecnico(page, base) {
+  await page.goto(base + '/?demo=1');
+  await page.locator('#splash').waitFor({ state: 'hidden', timeout: 30000 });
+  await page.evaluate(() => { tab = 'analises'; render(); window.scrollTo(0, 0); });
+  const aba = page.locator('#an-root .an-subs [data-an-sub="tecnico-br"]');
+  await aba.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await aba.click();
+  await expect(page.locator('#an-title')).toHaveText('Técnico Brasil');
+  await expect(page.locator('#tech-tv-mount iframe.tech-tv-iframe')).toHaveCount(1, { timeout: 20000 });
+  /* Sessão de teste (SESS é a variável global do app): token falso, só para a rota simulada da IA. */
+  await page.evaluate(() => { SESS = { uid: 'u-v1502', at: 'token-de-teste-com-mais-de-vinte-caracteres' }; });
+}
+
+async function cenario(tipo, nome, opcoes) {
+  const { base, fechar } = await servidor();
+  const browser = await tipo.launch(tipo === chromium ? { executablePath: process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined), args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] } : {});
+  try {
+    const context = await browser.newContext({ ...opcoes, serviceWorkers: 'block' });
+    const page = await context.newPage();
+    const erros = []; page.on('pageerror', (e) => erros.push(String(e?.stack || e)));
+    const pedidosCandles = [], pedidosIA = [];
+    /* Nada sai para a internet: o que não é simulado abaixo é cortado (Supabase incluído). */
+    await context.route((u) => !/^http:\/\/127\.0\.0\.1:/.test(String(u)), (r) => r.abort());
+    /* TradingView: só confirmamos qual endereço o app pede; não depende da internet. */
+    await context.route(/tradingview\.com/, (r) => r.fulfill({ contentType: 'text/html', body: '<html><body>TradingView</body></html>' }));
+    await context.route(/\/v1\/tecnico-candles/, (r) => {
+      const u = new URL(r.request().url()); pedidosCandles.push(u.searchParams.get('ticker') + '|' + u.searchParams.get('tf'));
+      r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, json: { ok: true, candles: candlesSinteticos(u.searchParams.get('ticker') || 'X'), source: 'Teste', fetchedAt: new Date().toISOString() } });
+    });
+    await context.route(/\/v1\/analista-grafico/, async (r) => {
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'POST, OPTIONS' };
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+      const corpo = r.request().postDataJSON(); pedidosIA.push(corpo);
+      const ids = corpo.candidatas.slice(0, corpo.agente === 'aurea' ? 4 : 6).map((c) => c.id);
+      return r.fulfill({ headers: cors, json: { ok: true, modelo: 'mock', restantes: 29, resultado: { agente: corpo.agente, resumo: 'Leitura feita só com os candles e as marcações do motor técnico deste ativo, para conferir o desenho.', leitura: [], ids, justificativas: {}, cenario: {}, enquadrar: 'estrutura', foco: ids[0], sugerirPeriodo: null, contexto: [], faltam: [], rotulo: 'INTERPRETAÇÃO DA IA' } } });
+    });
+
+    await abrirTecnico(page, base);
+    const iframe = page.locator('#tech-tv-mount iframe.tech-tv-iframe');
+    const srcAntes = await iframe.getAttribute('src');
+    assert.match(srcAntes, /tradingview\.com\/widgetembed\/\?symbol=/, 'o Técnico abre com o TradingView de sempre');
+    const botao = page.locator('#tech-tv-bar [data-aia-abrir]');
+    await expect(botao).toBeVisible();
+
+    /* Livermore assume o gráfico; o iframe do TradingView sai só enquanto o modo estiver ligado. */
+    await botao.click();
+    await page.locator('#aia-menu [data-aia-agente="livermore"]').click();
+    await expect(page.locator('#tech-tv-mount canvas').first()).toBeAttached({ timeout: 20000 });
+    await expect(iframe).toHaveCount(0);
+    const painel = page.locator('#aia-painel');
+    await expect(painel.locator('.aia-status')).not.toContainText('Carregando', { timeout: 20000 });
+
+    /* Mesma fonte do Técnico: as velas do analista são as do DiarioTecnico.candles, para o mesmo ativo e período. */
+    const paridade = await page.evaluate(async () => {
+      const st = window.DiarioAnalistaIA._st, a = window.DiarioTecnico.ativoAnalista();
+      const fonte = await window.DiarioTecnico.candles({ ticker: a.ticker, market: a.market }, a.tf);
+      const ult = fonte.candles.at(-1), bar = st.ctx.bars.at(-1);
+      return { tk: a.ticker, tf: a.tf, tfAia: st.tf, n: st.ctx.bars.length, nFonte: new Set(fonte.candles.map((c) => c[0])).size, c: bar.c, cFonte: Number(ult[4]), v: bar.v, vFonte: Number(ult[5]), o: bar.o, oFonte: Number(ult[1]) };
+    });
+    assert.equal(paridade.tfAia, paridade.tf, 'o analista abre no período do Técnico');
+    assert.equal(paridade.n, paridade.nFonte, 'mesma quantidade de velas');
+    assert.equal(paridade.c, paridade.cFonte, 'mesmo fechamento'); assert.equal(paridade.o, paridade.oFonte, 'mesma abertura'); assert.equal(paridade.v, paridade.vFonte, 'mesmo volume');
+    assert.ok(pedidosCandles.some((k) => k === paridade.tk + '|' + paridade.tf), 'candles pedidos à mesma rota do Técnico: ' + pedidosCandles.join(','));
+
+    /* Livermore desenha; Áurea desenha outra análise; cada um mantém a sua. */
+    await painel.locator('[data-aia-acao="completa"]').click();
+    await expect(painel.locator('.aia-status')).toContainText('Livermore desenhou', { timeout: 20000 });
+    const idsLiv = await page.evaluate(() => window.DiarioAnalistaIA._st.analise.marcas.map((m) => m.id).join(','));
+    await painel.locator('[data-aia-agente="aurea"]').first().click();
+    await expect(painel.locator('.aia-cab strong').first()).toHaveText('Áurea');
+    await painel.locator('[data-aia-acao="sr"]').click();
+    await expect(painel.locator('.aia-status')).toContainText('Áurea desenhou', { timeout: 20000 });
+    const idsAur = await page.evaluate(() => window.DiarioAnalistaIA._st.analise.marcas.map((m) => m.id).join(','));
+    assert.notEqual(idsAur, idsLiv, 'análises diferentes por agente');
+    assert.equal(pedidosIA.at(-1).agente, 'aurea'); assert.ok(pedidosIA.at(-1).contexto, 'Áurea leva o contexto');
+    await painel.locator('[data-aia-agente="livermore"]').first().click();
+    await expect.poll(() => page.evaluate(() => window.DiarioAnalistaIA._st.analise?.agente + ':' + window.DiarioAnalistaIA._st.analise?.marcas.map((m) => m.id).join(',')), { timeout: 8000 }).toBe('livermore:' + idsLiv);
+
+    /* Tempo real no modo do analista: uma vela nova do Técnico entra no gráfico sem recarregar a página. */
+    const tempoReal = await page.evaluate(async () => {
+      const st = window.DiarioAnalistaIA._st, antes = st.ctx.bars.at(-1);
+      const px = +(antes.c * 1.004).toFixed(2);
+      window.DiarioTecnico.ativoAnalista = ((orig) => () => ({ ...orig(), precoVivo: px, fontePreco: 'Profit' }))(window.DiarioTecnico.ativoAnalista);
+      document.dispatchEvent(new Event('diario:profit-cotacoes'));
+      await new Promise((r) => setTimeout(r, 2200));
+      const vela = st.velas.data().at(-1);
+      return { px, ultimo: st.ultimoPx, c: vela.close, h: vela.high };
+    });
+    assert.equal(tempoReal.ultimo, tempoReal.px, 'o preço ao vivo chegou ao analista');
+    assert.equal(tempoReal.c, tempoReal.px, 'a última vela do gráfico acompanha o preço ao vivo');
+    assert.ok(tempoReal.h >= tempoReal.px, 'a máxima da vela cobre o preço ao vivo');
+
+    fs.mkdirSync(SAIDA, { recursive: true });
+    await page.screenshot({ path: path.join(SAIDA, 'v1502-analista-app-' + nome + '.png') });
+    const estouro = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(estouro <= 2, 'rolagem lateral de ' + estouro + 'px');
+
+    /* Encerrar: volta o mesmo TradingView, com o mesmo ativo e período. */
+    await painel.locator('[data-aia-encerrar]').first().click();
+    await expect(iframe).toHaveCount(1, { timeout: 10000 });
+    assert.equal(await iframe.getAttribute('src'), srcAntes, 'TradingView volta igual, com o mesmo ativo e período');
+    await expect(page.locator('#aia-painel')).toHaveCount(0);
+
+    /* Recarregar o app: as duas análises continuam salvas no aparelho e voltam por agente. */
+    await abrirTecnico(page, base);
+    await page.locator('#tech-tv-bar [data-aia-abrir]').click();
+    await page.locator('#aia-menu [data-aia-agente="aurea"]').click();
+    await expect.poll(() => page.evaluate(() => window.DiarioAnalistaIA._st.analise?.agente + ':' + window.DiarioAnalistaIA._st.analise?.marcas.map((m) => m.id).join(',')), { timeout: 20000 }).toBe('aurea:' + idsAur);
+    const hist = await page.evaluate(() => window.DiarioAnalistaIA._st.historico.map((r) => r.agente).sort().join(','));
+    assert.equal(hist, 'aurea,livermore', 'histórico guarda uma análise de cada agente');
+    await page.locator('#aia-painel [data-aia-encerrar]').first().click();
+    await expect(iframe).toHaveCount(1, { timeout: 10000 });
+
+    const nossos = erros.filter((e) => /analista|aia|lightweight/i.test(e));
+    assert.deepEqual(nossos, [], 'erros do Analista IA na página');
+    await context.close();
+  } finally {
+    await browser.close();
+    await fechar();
+  }
+}
+
+test('Analista IA no app, desktop 1440×900 (Chromium)', { timeout: 180000 }, () => cenario(chromium, 'desktop-1440', { viewport: { width: 1440, height: 900 } }));
+test('Analista IA no app, iPhone 13 (WebKit, motor do Safari)', { timeout: 180000 }, () => cenario(webkit, 'iphone-webkit', { ...devices['iPhone 13'] }));
