@@ -1,0 +1,148 @@
+// v1502 · Analista IA no gráfico do Técnico: motor determinístico das marcações (Áurea e Livermore).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const R = path.join(__dirname, '..');
+const ler = (p) => fs.readFileSync(path.join(R, p), 'utf8');
+const M = require('../src/analysis/analista-ia-motor-v1502.js');
+
+/* Série sintética reprodutível (sem rede): candles diários com ciclos e ruído. */
+function serie(seed, n = 420, base = 20, drift = 0.0008, t0 = Date.UTC(2025, 0, 2), passo = 864e5) {
+  let s = seed; const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+  const out = []; let p = base, t = t0;
+  for (let i = 0; i < n; i++) {
+    const ciclo = Math.sin(i / 18) * 0.012; const ret = drift + ciclo * 0.5 + (rnd() - 0.5) * 0.03;
+    const o = p; const c = Math.max(1, p * (1 + ret));
+    const h = Math.max(o, c) * (1 + rnd() * 0.012), l = Math.min(o, c) * (1 - rnd() * 0.012);
+    out.push([t / 1000, o, h, l, c, Math.round(1e6 * (0.5 + rnd()))]); p = c; t += passo;
+  }
+  return out;
+}
+const AGORA = Date.UTC(2026, 1, 26);
+const prep = (seed, extra = {}) => M.preparar({ candles: serie(seed), ticker: 'CSMG3', mercado: 'BR', tf: '1d', fonte: 'teste', agora: AGORA, ...extra });
+
+test('v1502 motor: toda marcação nasce dos candles reais, com id, preço, data e justificativa', () => {
+  for (const seed of [3, 7, 11, 19, 23]) {
+    const ctx = prep(seed);
+    assert.equal(ctx.ok, true);
+    const lo = Math.min(...ctx.bars.map((b) => b.l)), hi = Math.max(...ctx.bars.map((b) => b.h));
+    const ids = new Set();
+    for (const m of ctx.marcas) {
+      assert.match(m.id, /^[a-z]{2,4}-[A-Za-z0-9_.-]{1,60}$/, 'id aceito pela rota do Worker: ' + m.id);
+      assert.ok(!ids.has(m.id), 'id repetido: ' + m.id); ids.add(m.id);
+      assert.ok(m.justificativa && m.justificativa.length > 15, 'justificativa em ' + m.id);
+      assert.ok(m.t >= ctx.bars[0].t && m.t <= ctx.bars.at(-1).t, 'tempo dentro do histórico em ' + m.id);
+      for (const k of ['preco', 'precoMin', 'precoMax']) if (m[k] != null) {
+        assert.ok(m[k] > 0 && m[k] >= lo - (hi - lo) * 0.6 && m[k] <= hi + (hi - lo) * 0.6, k + ' plausível em ' + m.id);
+      }
+      if (m.confianca != null) assert.ok(m.confianca >= 0 && m.confianca <= 1);
+      assert.ok(M.validarMarca(m, ctx.bars), 'a própria marcação passa na validação: ' + m.id);
+    }
+    const grupos = new Set(ctx.marcas.map((m) => m.grupo));
+    for (const g of ['estrutura', 'sr', 'tendencia', 'medias', 'plano']) assert.ok(grupos.has(g), 'grupo ' + g + ' presente (semente ' + seed + ')');
+  }
+});
+
+test('v1502 motor: mesmos candles dão as mesmas marcações (ids estáveis entre análises)', () => {
+  const a = prep(7), b = prep(7);
+  assert.deepEqual(a.marcas.map((m) => m.id), b.marcas.map((m) => m.id));
+  assert.equal(a.dados.assinatura, b.dados.assinatura);
+});
+
+test('v1502 motor: valida preços e tempos; bloqueia marcação inventada', () => {
+  const ctx = prep(7);
+  const ok = ctx.marcas.find((m) => m.forma === 'zona');
+  assert.equal(M.validarMarca({ ...ok, precoMin: -1 }, ctx.bars), false, 'preço negativo');
+  assert.equal(M.validarMarca({ ...ok, precoMax: 1e6 }, ctx.bars), false, 'preço fora da faixa do ativo');
+  assert.equal(M.validarMarca({ ...ok, t: Date.UTC(2030, 0, 1) }, ctx.bars), false, 'data no futuro');
+  assert.equal(M.validarMarca({ ...ok, precoMin: ok.precoMax + 1 }, ctx.bars), false, 'faixa invertida');
+});
+
+test('v1502 motor: plano com entrada, stop técnico, alvos e relação em vezes o risco', () => {
+  const ctx = prep(7);
+  const p = ctx.plano;
+  assert.ok(p && p.entrada > 0 && p.stop > 0);
+  if (p.dir === 'compra') { assert.ok(p.stop < p.entrada); if (p.alvo1) assert.ok(p.alvo1 > p.entrada); }
+  else { assert.ok(p.stop > p.entrada); if (p.alvo1) assert.ok(p.alvo1 < p.entrada); }
+  const tipos = ctx.marcas.filter((m) => m.grupo === 'plano').map((m) => m.tipo);
+  for (const t of ['gatilho', 'stop', 'invalidacao']) assert.ok(tipos.includes(t), t);
+  for (const m of ctx.marcas) assert.doesNotMatch(m.justificativa, /\b\d+([.,]\d+)?\s?R\b/, 'sem notação R: ' + m.id);
+  // Plano do scanner (quando existe) é respeitado.
+  const comPlano = prep(7, { plano: { entry: 30, stop: 28, target1: 33, target2: 36 } });
+  assert.equal(comPlano.plano.entrada, 30); assert.equal(comPlano.plano.stop, 28); assert.equal(comPlano.plano.alvo1, 33);
+  assert.equal(comPlano.plano.fonte, 'plano do motor técnico');
+});
+
+test('v1502 motor: resposta da IA só escolhe ids existentes; período só como sugestão', () => {
+  const ctx = prep(7);
+  const cand = M.candidatasDaAcao(ctx, 'sr');
+  assert.ok(cand.length > 0 && cand.every((m) => m.grupo === 'sr' || m.grupo === 'liquidez'));
+  const v = M.validarAcoes({ ids: ['inventado-1', cand[0].id, cand[0].id], justificativas: { [cand[0].id]: 'ok, zona com três toques', 'inventado-1': 'x' }, enquadrar: 'zoom-maximo', sugerirPeriodo: '1d', foco: 'inventado-1' }, ctx, 'sr');
+  assert.deepEqual(v.ids, [cand[0].id]);
+  assert.deepEqual(Object.keys(v.justificativas), [cand[0].id]);
+  assert.equal(v.enquadrar, 'estrutura', 'enquadramento desconhecido cai no padrão');
+  assert.equal(v.sugerirPeriodo, null, 'o mesmo período não é sugestão');
+  assert.equal(v.foco, null);
+  assert.equal(M.validarAcoes({ sugerirPeriodo: '1h' }, ctx, 'sr').sugerirPeriodo, '1h');
+  assert.equal(M.validarAcoes({ sugerirPeriodo: '5m' }, ctx, 'sr').sugerirPeriodo, null);
+  const vazio = M.validarAcoes(null, ctx, 'sr');
+  assert.equal(vazio.idsDaIA, false);
+  assert.deepEqual(vazio.ids, cand.map((m) => m.id), 'sem IA, todas as candidatas do motor');
+});
+
+test('v1502 motor: o resumo para a IA leva números reais e contexto só para a Áurea', () => {
+  const ctx = prep(7);
+  const liv = M.resumoParaIA(ctx, 'completa', 'livermore', { macro: [{ nome: 'Selic', valor: 15 }] });
+  assert.equal(liv.contexto, undefined, 'Livermore não recebe contexto macro');
+  assert.equal(liv.candles_ultimos.length, 60);
+  assert.equal(liv.ativo.ticker, 'CSMG3');
+  const au = M.resumoParaIA(ctx, 'completa', 'aurea', { macro: [{ nome: 'Selic', valor: 15 }] });
+  assert.equal(au.contexto.macro[0].valor, 15);
+  assert.ok(JSON.stringify(au).length < 60000, 'cabe no limite do Worker');
+  assert.ok(M.lastroNumeros(ctx).includes(ctx.indicadores.preco));
+});
+
+test('v1502 motor: tempo real detecta stop, alvo e rompimento sem chamar a IA', () => {
+  const ctx = prep(7);
+  const marcas = ctx.marcas.map((m) => ({ ...m }));
+  const dir = ctx.plano.dir;
+  const stop = marcas.find((m) => m.tipo === 'stop');
+  const pxStop = dir === 'compra' ? stop.preco * 0.99 : stop.preco * 1.01;
+  const ev = M.monitorar(marcas, pxStop, dir, AGORA, ctx.indicadores.atr14);
+  assert.ok(ev.some((e) => e.id === stop.id && e.para === 'invalidada'), 'stop invalida o plano');
+  assert.ok(ev.every((e) => e.texto && e.em === AGORA));
+  // Uma marcação já invalidada não dispara de novo.
+  for (const e of ev) { const m = marcas.find((x) => x.id === e.id); m.status = e.para; }
+  assert.equal(M.monitorar(marcas, pxStop, dir, AGORA, ctx.indicadores.atr14).filter((e) => e.id === stop.id).length, 0);
+  assert.deepEqual(M.monitorar(marcas, null, dir, AGORA), [], 'sem preço, nada muda');
+});
+
+test('v1502 motor: histórico mostra o que mudou entre análises e compara Áurea × Livermore', () => {
+  const a = prep(7).marcas, b = prep(7).marcas;
+  const igual = M.diferenca(a, b, 0.5);
+  assert.equal(igual.novas.length + igual.saiu.length + igual.movidas.length, 0);
+  const outra = M.preparar({ candles: serie(7).slice(0, 380), ticker: 'CSMG3', tf: '1d', agora: AGORA });
+  const d = M.diferenca(outra.marcas, a, outra.indicadores.atr14);
+  assert.ok(d.texto.length > 0, 'candles novos mudam alguma marcação');
+  const c = M.comparar(a.slice(0, 5), a.slice(3), 0.5);
+  assert.ok(c.comum.length >= 2 && c.soAurea.length >= 1);
+});
+
+test('v1502 motor: intraday, dados atrasados e poucos candles', () => {
+  const intr = M.preparar({ candles: serie(5, 300, 50, 0.0002, Date.UTC(2026, 1, 20, 13), 15 * 60e3), ticker: 'VALE3', tf: '15m', agora: Date.UTC(2026, 1, 23, 18) });
+  assert.equal(intr.ok, true);
+  assert.equal(intr.tf, '15m');
+  assert.equal(intr.frescor.estado, 'atrasado', 'último candle de dias atrás é dado atrasado');
+  const pouco = M.preparar({ candles: serie(5, 20), ticker: 'PETR4', tf: '1d' });
+  assert.equal(pouco.ok, false);
+  assert.match(pouco.erro, /Poucos candles/);
+  const f = M.faixaEnquadrar(intr, intr.marcas, 'recente');
+  assert.ok(f.de < f.ate && f.ate > intr.bars.at(-1).t);
+});
+
+test('v1502 motor: não usa rede, DOM nem Supabase', () => {
+  const src = ler('src/analysis/analista-ia-motor-v1502.js').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|document\.|supabase/i);
+});
