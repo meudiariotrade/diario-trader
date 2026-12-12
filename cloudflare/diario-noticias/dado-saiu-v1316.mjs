@@ -248,6 +248,53 @@ export function somarPlacar(placar, conselheiro, orig, acerto) {
   e.n++; if (acerto) e.acertos++;
   return P;
 }
+/* ---------- v1501: placar medido do preço da previsão até o horizonte ---------- */
+/** Horizonte da direção: o fechamento (19h de Brasília = 22h UTC) do mesmo dia útil, ou do dia útil seguinte quando a
+ * leitura sai depois disso ou no fim de semana. */
+export function horizontePlacar(emMs) {
+  if (!Number.isFinite(emMs)) return null;
+  const d = new Date(emMs);
+  let fim = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 22, 0, 0);
+  if (fim <= emMs) fim += 864e5;
+  for (let i = 0; i < 4 && [0, 6].includes(new Date(fim).getUTCDay()); i++) fim += 864e5;
+  return fim;
+}
+/** Preço de referência do ativo da direção no momento da leitura (cotação com horário até o momento, de no máximo 30 min). */
+export function referenciaDirecao(direcao, itens, emMs, reacao = []) {
+  const a = direcao && ATIVOS.find((x) => x.k === direcao.ativo);
+  if (!a || !Number.isFinite(emMs)) return null;
+  const x = lista(itens).find((i) => a.re.test(String(i?.s || '')));
+  const px = num(x?.px), t = Date.parse(x?.horarioPreco || x?.priceAt || '');
+  const fim = horizontePlacar(emMs);
+  if (px > 0 && Number.isFinite(t) && t <= emMs + 60e3 && emMs - t <= 30 * 60e3) return { ativo: a.k, px, em: new Date(t).toISOString(), ate: new Date(fim).toISOString(), fonte: String(x?.fonte || 'TradingView').slice(0, 40), versao: 1501 };
+  // sem cotação boa agora: a cotação pós-divulgação da reação (mesma rodada) serve como referência
+  const r = lista(reacao).find((y) => y?.k === a.k && num(y.cotacao_posterior) > 0 && Number.isFinite(Date.parse(y.horario_pos || '')));
+  if (r && Date.parse(r.horario_pos) <= emMs + 60e3) return { ativo: a.k, px: num(r.cotacao_posterior), em: new Date(Date.parse(r.horario_pos)).toISOString(), ate: new Date(fim).toISOString(), fonte: String(r.fonte || 'TradingView').slice(0, 40), versao: 1501 };
+  return null;
+}
+/** Variação do preço da previsão até agora, só com cotação POSTERIOR à referência e já no horizonte. */
+export function variacaoDesdePrevisao(ref, itens, agoraMs) {
+  const a = ref && ATIVOS.find((x) => x.k === ref.ativo);
+  if (!a || !(ref.px > 0)) return null;
+  const x = lista(itens).find((i) => a.re.test(String(i?.s || '')));
+  const px = num(x?.px), t = Date.parse(x?.horarioPreco || x?.priceAt || '');
+  const t0 = Date.parse(ref.em), fim = Date.parse(ref.ate);
+  if (!(px > 0) || !Number.isFinite(t) || !(t > t0) || t > agoraMs + 60e3) return null;
+  // cotação de antes do horizonte (ex.: ativo parado desde cedo) não serve: precisa ser de perto do fechamento
+  if (Number.isFinite(fim) && (t < fim - 4 * 3600e3 || t > fim + 6 * 3600e3)) return null;
+  return { v: (px / ref.px - 1) * 100, px, em: new Date(t).toISOString() };
+}
+/** Uma vez: o placar que media o dia inteiro fica guardado à parte ("schwartz_dia_inteiro") e o novo começa do zero. */
+export function separarPlacarAntigo(placar, hojeIso) {
+  const P = placar && typeof placar === 'object' ? { ...placar } : {};
+  if (P.schwartz && P.schwartz.medida !== 'desde_previsao') {
+    if (!P.schwartz_dia_inteiro) P.schwartz_dia_inteiro = { ...P.schwartz, medida: 'dia_inteiro', ate: hojeIso };
+    P.schwartz = { n: 0, acertos: 0, desde: hojeIso, porEvento: {}, medida: 'desde_previsao' };
+  }
+  if (!P.schwartz) P.schwartz = { n: 0, acertos: 0, desde: hojeIso, porEvento: {}, medida: 'desde_previsao' };
+  return P;
+}
+
 /** Memória curta: as últimas 3 leituras do mesmo indicador, com o que aconteceu. */
 export function memoria(listaRegs, orig) {
   return lista(listaRegs).filter((r) => r.orig === orig && r.leitura?.direcao).slice(0, 3)
@@ -296,7 +343,8 @@ export function resumoSemana(regs, surp, placar, agora) {
   const sem = lista(regs).filter((r) => agora - Date.parse(r.em) <= 7 * 86400e3 && agora >= Date.parse(r.em));
   const dados = sem.map((r) => ({ pais: NOME_PAIS[r.p] || r.p, p: r.p, titulo: r.t, veio: r.atual, esperado: r.proj, desvios: r.est?.z ?? null, grande: !!r.grande }));
   const paises = Object.entries(surp || {}).map(([p, o]) => ({ p, pais: NOME_PAIS[p] || p, ...o })).sort((a, b) => (b.v ?? -9) - (a.v ?? -9));
-  const conf = sem.filter((r) => r.resultado && r.resultado.acerto != null);
+  // v1501: a semana só conta as direções medidas do preço da previsão (as antigas, do dia inteiro, ficam fora)
+  const conf = sem.filter((r) => r.resultado && r.resultado.acerto != null && r.resultado.medida !== 'dia_inteiro');
   return { dados, paises, semana: { n: conf.length, acertos: conf.filter((r) => r.resultado.acerto).length }, total: placar?.schwartz || null };
 }
 /** Linhas do bloco "Semana global" (HTML do Telegram). */
@@ -715,6 +763,8 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     const regs = lista(await env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null));
     reg.leitura = await leituraConselho(env, reg, memoria(regs, reg.orig));
     reg.schwartz20 = montarAnaliseSchwartz20(reg, 'pendente');
+    // v1501: preço do ativo da direção no momento da leitura; o placar mede daqui até o horizonte (fechamento).
+    if (reg.leitura?.direcao) { const rf = referenciaDirecao(reg.leitura.direcao, itensMercado(await merc()), ms, reacao); if (rf) reg.referenciaDirecao = rf; }
     const token = String(env.TELEGRAM_BOT_TOKEN || '').trim(), chatId = String(env.TELEGRAM_CHAT_ID || '').trim();
     let enviado = false;
     if (token && chatId) {
@@ -731,29 +781,61 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
   return feitos;
 }
 
-/** Depois do fechamento (cron, 19h–19h10 de Brasília, dias úteis): confere as direções do dia e soma o placar. */
+/** Depois do fechamento (cron, 19h–19h10 de Brasília, dias úteis): confere as direções e soma o placar.
+ * v1501: mede do preço no momento da leitura (referenciaDirecao) até o horizonte (fechamento do dia, ou do dia útil
+ * seguinte para leitura feita depois das 19h). Leitura antiga, sem preço de referência, ainda é conferida pela variação
+ * do dia inteiro, marcada como "medida pelo dia inteiro" e somada só no placar à parte (schwartz_dia_inteiro). */
 export async function cronPlacar(ms, env, buscarLocal) {
   if (!env?.NEWS_CACHE || typeof buscarLocal !== 'function') return null;
   const regs = lista(await env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null));
   const hoje = diaSp(ms);
-  const abertos = regs.filter((r) => !r.resultado && r.leitura?.direcao && diaSp(Date.parse(r.em)) === hoje);
-  if (!abertos.length) return { conferidos: 0 };
+  const devido = (r) => {
+    if (r.resultado || !r.leitura?.direcao) return false;
+    const em = Date.parse(r.em);
+    if (r.referenciaDirecao) { const fim = Date.parse(r.referenciaDirecao.ate); return Number.isFinite(fim) && fim <= ms + 15 * 60e3 && ms - fim <= 4 * 864e5; }
+    return diaSp(em) === hoje;
+  };
+  // v1501: leituras antigas já conferidas pelo dia inteiro ganham a marca (a semana deixa de misturar as duas medidas)
+  let marcou = false;
+  for (const r of regs) if (r.resultado && !r.resultado.medida) { r.resultado.medida = 'dia_inteiro'; marcou = true; }
+  const abertos = regs.filter(devido);
+  const placarAntes = await env.NEWS_CACHE.get(KV_PLACAR, 'json').catch(() => null) || {};
+  let placar = separarPlacarAntigo(placarAntes, hoje);
+  const mudouPlacar = JSON.stringify(placar) !== JSON.stringify(placarAntes);
+  if (!abertos.length) {
+    if (marcou) await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify(regs)).catch(() => {});
+    if (mudouPlacar) await env.NEWS_CACHE.put(KV_PLACAR, JSON.stringify(placar)).catch(() => {});
+    return { conferidos: 0 };
+  }
   const itens = itensMercado(await buscarLocal('/v1/mercado').then((r) => r.json()).catch(() => null));
-  let placar = await env.NEWS_CACHE.get(KV_PLACAR, 'json').catch(() => null) || {};
-  let n = 0;
+  let n = 0, antigos = 0;
   for (const r of abertos) {
+    if (r.referenciaDirecao) {
+      const m = variacaoDesdePrevisao(r.referenciaDirecao, itens, ms);
+      const res = m && conferirDirecao(r.leitura.direcao, m.v);
+      if (!res) {
+        // passou um dia do horizonte sem cotação perto dele: fecha sem contar (nem acerto nem erro)
+        if (ms - Date.parse(r.referenciaDirecao.ate) > 864e5) r.resultado = { d1: null, acerto: null, nota: 'sem cotação perto do horizonte: não conta', medida: 'desde_previsao', em: new Date(ms).toISOString() };
+        continue;
+      }
+      r.resultado = { ...res, medida: 'desde_previsao', de: { px: r.referenciaDirecao.px, em: r.referenciaDirecao.em }, ate: { px: m.px, em: m.em }, em: new Date(ms).toISOString() };
+      placar = somarPlacar(placar, 'schwartz', r.orig, res.acerto);
+      n++;
+      continue;
+    }
     const a = ATIVOS.find((x) => x.k === r.leitura.direcao.ativo);
     const x = a && itens.find((i) => a.re.test(String(i?.s || '')));
-    const d1 = num(x?.d1);
-    const res = conferirDirecao(r.leitura.direcao, d1);
+    const res = conferirDirecao(r.leitura.direcao, num(x?.d1));
     if (!res) continue;
-    r.resultado = { ...res, em: new Date(ms).toISOString() };
-    placar = somarPlacar(placar, 'schwartz', r.orig, res.acerto);
-    n++;
+    r.resultado = { ...res, medida: 'dia_inteiro', em: new Date(ms).toISOString() };
+    placar = somarPlacar(placar, 'schwartz_dia_inteiro', r.orig, res.acerto);
+    antigos++;
   }
+  if (placar.schwartz) placar.schwartz.medida = 'desde_previsao';
+  if (placar.schwartz_dia_inteiro) placar.schwartz_dia_inteiro.medida = 'dia_inteiro';
   await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify(regs)).catch(() => {});
   await env.NEWS_CACHE.put(KV_PLACAR, JSON.stringify(placar)).catch(() => {});
-  return { conferidos: n };
+  return { conferidos: n, diaInteiro: antigos };
 }
 export const placarDevido = (ms) => { const d = new Date(ms); const w = d.getUTCDay(); const m = d.getUTCHours() * 60 + d.getUTCMinutes(); return w >= 1 && w <= 5 && m >= 1320 && m <= 1330; };
 

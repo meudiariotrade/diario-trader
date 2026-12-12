@@ -57,7 +57,9 @@ export function formatarResumoJornal(r, ed, { comPdf = false, pendencias = 0 } =
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Chamada ao Telegram com até 3 tentativas. Não repete erro definitivo (400/401/403). */
-export async function chamarTelegram(token, metodo, corpo, { fetchFn = fetch, tentativas = 3, dormir = espera } = {}) {
+/* v1501: soRepeteSeguro = repete só o 429 (o Telegram recusou e diz quando voltar). Erro de rede, tempo esgotado ou 5xx
+ * podem ter entregado a mensagem: aí não repete e devolve incerto=true, para quem não pode mandar em dobro (Pulso). */
+export async function chamarTelegram(token, metodo, corpo, { fetchFn = fetch, tentativas = 3, dormir = espera, soRepeteSeguro = false } = {}) {
   let ultimo = null;
   for (let t = 1; t <= tentativas; t++) {
     try {
@@ -67,10 +69,11 @@ export async function chamarTelegram(token, metodo, corpo, { fetchFn = fetch, te
       if (res.ok && j.ok) return { ok: true, tentativas: t, result: j.result };
       ultimo = { status: res.status, descricao: String(j.description || '').slice(0, 160) };
       if (res.status === 429) { await dormir(Math.min(10, +j.parameters?.retry_after || 2) * 1000); continue; }
-      if (res.status >= 500) { await dormir(800 * t); continue; }
+      if (res.status >= 500) { if (soRepeteSeguro) return { ok: false, tentativas: t, erro: `telegram_${res.status}`, descricao: ultimo.descricao, incerto: true }; await dormir(800 * t); continue; }
       return { ok: false, tentativas: t, erro: `telegram_${res.status}`, descricao: ultimo.descricao };
     } catch (e) {
       ultimo = { status: 0, descricao: String(e?.message || e).replace(/bot\d+:[\w-]+/g, 'bot***').slice(0, 160) };
+      if (soRepeteSeguro) return { ok: false, tentativas: t, erro: 'telegram_incerto', descricao: ultimo.descricao, incerto: true };
       if (t < tentativas) await dormir(800 * t);
     }
   }

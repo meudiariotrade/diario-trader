@@ -70,13 +70,19 @@ let estado = { dados: null, em: 0, carregando: false, erro: '', votados: {} };
 try { estado.votados = JSON.parse(w.localStorage?.getItem('diario-dados-saiu-votos') || '{}') || {}; } catch (e) { /* sem armazenamento */ }
 
 /** Placar do conselheiro: acertos/total com amostra e início. */
+// v1501: o placar mede do preço no momento da leitura até o fechamento; o antigo (variação do dia inteiro) aparece à parte.
+function placarAntigoHtml(p) {
+  const a = p?.schwartz_dia_inteiro;
+  if (!a || !a.n) return '';
+  return `<br><span class="mut">Placar antigo, medido pela variação do dia inteiro (não soma no atual): <span class="ds-num">${a.acertos} de ${a.n}</span>.</span>`;
+}
 function placarHtml(p) {
   const s = p?.schwartz;
-  if (!s || !s.n) return '<p class="ds-placar"><b>Placar do Schwartz:</b> ainda sem leituras conferidas. Cada leitura traz uma direção para o fechamento do dia, conferida pelo código às 19h.</p>';
+  if (!s || !s.n) return `<p class="ds-placar"><b>Placar do Schwartz:</b> ainda sem leituras conferidas. Cada leitura traz uma direção, medida pelo código do preço no momento da leitura até o fechamento das 19h.${placarAntigoHtml(p)}</p>`;
   const pct = Math.round((s.acertos / s.n) * 100);
   const por = Object.entries(s.porEvento || {}).sort((a, b) => b[1].n - a[1].n).slice(0, 4)
     .map(([k, v]) => `${esc(k)} <span class="ds-num">${v.acertos}/${v.n}</span>`).join(' · ');
-  return `<p class="ds-placar"><b>Placar do Schwartz:</b> acertou <span class="ds-num">${s.acertos} de ${s.n}</span> direções (<span class="ds-num">${pct}%</span>) desde ${esc(String(s.desde || '').split('-').reverse().join('/'))}${s.n < 20 ? ' · <i>amostra pequena</i>' : ''}${por ? `<br><span class="mut">Por dado: ${por}</span>` : ''}</p>`;
+  return `<p class="ds-placar"><b>Placar do Schwartz:</b> acertou <span class="ds-num">${s.acertos} de ${s.n}</span> direções (<span class="ds-num">${pct}%</span>) desde ${esc(String(s.desde || '').split('-').reverse().join('/'))}${s.n < 20 ? ' · <i>amostra pequena</i>' : ''}${por ? `<br><span class="mut">Por dado: ${por}</span>` : ''}${s.medida === 'desde_previsao' ? '<br><span class="mut">Medido do preço no momento da leitura até o fechamento.</span>' : ''}${placarAntigoHtml(p)}</p>`;
 }
 
 
@@ -220,7 +226,7 @@ function itemHtml(r) {
   const hist = (r.hist?.ativos || []).slice(0, 3).map((a) => `${esc(a.n)}: subiu ${a.sobe}/${a.amostra}, mediana <span class="ds-num">${a.pb ? sinal(a.mediana, 1) + ' pb' : sinal(a.mediana) + '%'}</span>`).join(' · ');
   const le = r.leitura;
   const e4 = s20?.estrutura_4;
-  const res = r.resultado ? (r.resultado.acerto == null ? 'neutro (variação desprezível)' : r.resultado.acerto ? '↑ acertou' : '↓ errou') + ` · ${esc(NOME[le?.direcao?.ativo] || '')} <span class="ds-num">${sinal(r.resultado.d1)}%</span> no dia` : le?.direcao ? 'confere às 19h' : '';
+  const res = r.resultado && r.resultado.d1 == null ? esc(r.resultado.nota || 'não conferida') : r.resultado ? (r.resultado.acerto == null ? 'neutro (variação desprezível)' : r.resultado.acerto ? '↑ acertou' : '↓ errou') + ` · ${esc(NOME[le?.direcao?.ativo] || '')} <span class="ds-num">${sinal(r.resultado.d1)}%</span> ${r.resultado.medida === 'desde_previsao' ? 'desde a leitura' : 'no dia (medida pelo dia inteiro)'}` : le?.direcao ? 'confere às 19h' : '';
   const votado = estado.votados[r.id];
   return `<article class="ds-item" aria-label="${esc(r.t)}">
   <header class="ds-hd"><span class="ds-pais" aria-hidden="true">${BAND[r.p] || '🌐'}</span><b>${esc(r.t)}</b>${r.per ? ` <span class="mut">· ${esc(r.per)}</span>` : ''}<time class="mut ds-num">${esc(hora(r.em))}</time></header>
