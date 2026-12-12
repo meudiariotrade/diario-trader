@@ -324,6 +324,8 @@
   if(!agentesVisiveis().includes(a.agente))st.camada=camadaEf()==='nenhum'?a.agente:'ambos';
   st.destaque=id;desenharAnalise();st.prim?.req?.();
   enquadrar('foco',true,{marca:m});
+  /* O painel muda de altura ao renderizar; reaplica o foco no quadro seguinte para o gráfico não voltar à faixa anterior. */
+  requestAnimationFrame(()=>{if(st.destaque===id)enquadrar('foco',true,{marca:m})});
   st.status=M().AGENTES[a.agente].nome+': '+m.rotulo+' no centro do gráfico.';
   pinta();
  }
