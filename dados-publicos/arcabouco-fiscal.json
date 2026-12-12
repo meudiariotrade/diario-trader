@@ -1,9 +1,9 @@
 {
   "versao": "v1387",
-  "gerado_em": "2026-12-11T11:43:31.316Z",
+  "gerado_em": "2026-12-12T09:52:05.919Z",
   "fonte": "Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE, Yahoo Finance (correlações diárias) e Ministério da Fazenda (07/12/2026)",
   "termometro_fiscal": {
-    "score": 74,
+    "score": 73,
     "faixa": "Em deterioração",
     "cor": "#EA580C",
     "pilares_validos": 5,
@@ -96,18 +96,18 @@
         "nome": "Juros reais e custo da dívida",
         "peso": 20,
         "disponivel": true,
-        "score": 72,
+        "score": 69,
         "faixa_pilar": "Em deterioração",
-        "dado": "Juro real 8,72% · Juros nom. 9,03% PIB",
+        "dado": "Juro real 8,52% · Juros nom. 9,03% PIB",
         "indicadores": [
           "Selic Meta: 13,75% a.a.",
-          "IPCA 12m: 4,63%",
-          "Juro Real ex-post (Fisher): 8,72% a.a.",
+          "IPCA 12m: 4,82%",
+          "Juro Real ex-post (Fisher): 8,52% a.a.",
           "Juros Nominais 12m (SGS 5727−5793): 9,03% PIB"
         ],
         "formula": "clamp(0, 100, (juro_real_expost − 3,0) × 12,5)",
-        "calculo": "(8,72 − 3,00) × 12,5 = 71,50 → 72",
-        "data_referencia": "27/01/2027 / IPCA 01/10/2026",
+        "calculo": "(8,52 − 3,00) × 12,5 = 69,00 → 69",
+        "data_referencia": "27/01/2027 / IPCA 01/11/2026",
         "fonte": "BCB SGS + Fisher"
       },
       {
@@ -147,10 +147,10 @@
     "nota": "Execução parcial (10/12m) acima da taxa anual de +2,5%; exercício em curso não configura descumprimento anual."
   },
   "impacto_mercado": {
-    "dolar_ptax": 5.73,
-    "dolar_data": "10/12/2026",
+    "dolar_ptax": 5.74,
+    "dolar_data": "11/12/2026",
     "selic_meta": 13.75,
-    "juro_real_expost": 8.72,
+    "juro_real_expost": 8.52,
     "juros_nominais_12m_pib": 9.03,
     "juros_nominais_12m_bi": -1131,
     "resultado_nominal_12m_pib": -9.43,
@@ -196,20 +196,20 @@
       "pares_observados": [
         {
           "par": "Dólar (USDBRL) × Ibovespa (^BVSP)",
-          "d30": -0.33,
+          "d30": -0.47,
           "d60": -0.27,
-          "d90": -0.29,
+          "d90": -0.28,
           "observacoes": 215,
-          "data_fim": "2026-12-10",
+          "data_fim": "2026-12-11",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         },
         {
           "par": "Dólar (USDBRL) × ETF Brasil (EWZ)",
-          "d30": -0.26,
-          "d60": -0.28,
+          "d30": -0.48,
+          "d60": -0.27,
           "d90": -0.31,
           "observacoes": 215,
-          "data_fim": "2026-12-10",
+          "data_fim": "2026-12-11",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         }
       ],
@@ -641,9 +641,9 @@
       "fonte": "BCB · SGS 5727 − SGS 5793 (Juros Nominais 12m · % PIB)"
     },
     "ipca_12m": {
-      "valor": 4.63,
-      "data": "01/10/2026",
-      "periodo": "Out/2026",
+      "valor": 4.82,
+      "data": "01/11/2026",
+      "periodo": "Nov/2026",
       "fonte": "IBGE / BCB · SGS 13522"
     },
     "selic_meta": {
@@ -652,12 +652,12 @@
       "fonte": "BCB · SGS 432"
     },
     "dolar_ptax": {
-      "valor": 5.73,
-      "data": "10/12/2026",
+      "valor": 5.74,
+      "data": "11/12/2026",
       "fonte": "BCB · PTAX"
     },
     "juro_real_expost": {
-      "valor": 8.72,
+      "valor": 8.52,
       "fonte": "Fisher (Selic Meta / IPCA 12m · distinto de juros nominais)"
     }
   },
@@ -1093,12 +1093,12 @@
     },
     {
       "categoria": "REALIZADO + EXPECTATIVA",
-      "indicador": "IPCA 12m (Out/2026) & Focus 2026",
+      "indicador": "IPCA 12m (Nov/2026) & Focus 2026",
       "promessa": "3,00% (teto 4,50% · CMN)",
-      "realizado": "4,63% real · 5,18% Focus",
-      "desvio": "+0,13 p.p. teto",
+      "realizado": "4,82% real · 5,18% Focus",
+      "desvio": "+0,32 p.p. teto",
       "status": "ACIMA DA META",
-      "fonte": "IBGE/BCB (01/10/2026) + Focus (2026-12-04)"
+      "fonte": "IBGE/BCB (01/11/2026) + Focus (2026-12-04)"
     },
     {
       "categoria": "REALIZADO → EXPECTATIVA",

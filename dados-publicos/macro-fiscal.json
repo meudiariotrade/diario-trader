@@ -1,6 +1,6 @@
 {
   "versao": 2,
-  "gerado_em": "2026-12-11T11:43:07.820Z",
+  "gerado_em": "2026-12-12T09:51:42.952Z",
   "fonte": "Banco Central do Brasil (SGS/Olinda oficial) · FRED / Federal Reserve · Tesouro Direto · Yahoo Finance",
   "brasil": {
     "selic_meta": {
@@ -9,9 +9,9 @@
       "data": "27/01/2027"
     },
     "ipca_12m": {
-      "valor": 4.63,
-      "anterior": 4.58,
-      "data": "01/10/2026"
+      "valor": 4.82,
+      "anterior": 4.63,
+      "data": "01/11/2026"
     },
     "ipca_mes": {
       "valor": 0.14,
@@ -24,9 +24,9 @@
       "data": "01/10/2026"
     },
     "ibc_br_12m": {
-      "valor": -0.01,
-      "anterior": 0.94,
-      "data": "01/09/2026"
+      "valor": -0.7,
+      "anterior": 0.04,
+      "data": "01/10/2026"
     },
     "igpm_12m": {
       "valor": 6.26,
@@ -34,12 +34,12 @@
       "data": "01/11/2026"
     },
     "dolar_ptax": {
-      "valor": 5.7344,
-      "anterior": 5.6853,
-      "data": "10/12/2026"
+      "valor": 5.7407,
+      "anterior": 5.7344,
+      "data": "11/12/2026"
     },
     "ntnb_real": null,
-    "juro_real_expost": 8.72,
+    "juro_real_expost": 8.52,
     "divida_bruta_pib": {
       "valor": 82.95,
       "anterior": 83.7,
@@ -389,18 +389,18 @@
       ],
       [
         "2026-12",
-        0.36
+        0.41
       ]
     ]
   },
   "mundo": {
     "us_10y": {
-      "valor": 4.93,
-      "var_pct": -1.85
+      "valor": 4.88,
+      "var_pct": -2.42
     },
     "dxy": {
-      "valor": 105.13,
-      "var_pct": 0.47
+      "valor": 105.49,
+      "var_pct": 0.82
     },
     "divida_pib_ref": [
       {
@@ -426,22 +426,22 @@
     ]
   },
   "liquidez_sistemica": {
-    "atualizado_em": "2026-12-11T11:43:07.820Z",
+    "atualizado_em": "2026-12-12T09:51:42.952Z",
     "nivel_geral": "estresse",
     "alertas": [
       {
         "id": "fed_rrp",
         "nivel": "estresse",
-        "titulo": "Reverse Repo do Fed secou para US$ 2.6 bi",
-        "data": "2026-12-10",
+        "titulo": "Reverse Repo do Fed secou para US$ 0.4 bi",
+        "data": "2026-12-11",
         "detalhe": "Colchão de liquidez ociosa nos EUA está baixo; qualquer emissão grande do Tesouro (TGA) ou aperto bancário bate direto nos ativos de risco."
       }
     ],
     "itens": {
       "fed_repo": {
-        "valor": 0.002,
-        "anterior": 0.005,
-        "data": "2026-12-10",
+        "valor": 0.001,
+        "anterior": 0.002,
+        "data": "2026-12-11",
         "hist": [
           [
             "2025-12-08",
@@ -780,15 +780,15 @@
             0.104
           ],
           [
-            "2026-12-10",
-            0.002
+            "2026-12-11",
+            0.001
           ]
         ]
       },
       "fed_rrp": {
-        "valor": 2.645,
-        "anterior": 0.281,
-        "data": "2026-12-10",
+        "valor": 0.376,
+        "anterior": 2.645,
+        "data": "2026-12-11",
         "hist": [
           [
             "2025-12-08",
@@ -1127,21 +1127,21 @@
             0.481
           ],
           [
-            "2026-12-10",
-            2.645
+            "2026-12-11",
+            0.376
           ]
         ]
       },
       "sofr_iorb": {
-        "valor": -24,
+        "valor": 0,
         "anterior": -24,
-        "data": "2026-12-09",
-        "sofr": 3.91,
+        "data": "2026-12-10",
+        "sofr": 4.15,
         "iorb": 4.15,
         "hist": [
           [
             "2026-06-15",
-            -46
+            4
           ],
           [
             "2026-06-17",
@@ -1273,7 +1273,7 @@
           ],
           [
             "2026-09-18",
-            -5
+            20
           ],
           [
             "2026-09-22",
@@ -1384,15 +1384,15 @@
             1
           ],
           [
-            "2026-12-09",
-            1
+            "2026-12-10",
+            25
           ]
         ]
       },
       "hy_oas": {
-        "valor": 3.65,
-        "anterior": 3.6,
-        "data": "2026-12-09",
+        "valor": 3.76,
+        "anterior": 3.65,
+        "data": "2026-12-10",
         "hist": [
           [
             "2025-12-08",
@@ -1747,15 +1747,15 @@
             3.63
           ],
           [
-            "2026-12-09",
-            3.65
+            "2026-12-10",
+            3.76
           ]
         ]
       },
       "us_10y2y": {
-        "valor": 0.15,
-        "anterior": 0.14,
-        "data": "2026-12-10",
+        "valor": 0.14,
+        "anterior": 0.15,
+        "data": "2026-12-11",
         "hist": [
           [
             "2025-12-08",
@@ -2096,6 +2096,10 @@
           [
             "2026-12-10",
             0.15
+          ],
+          [
+            "2026-12-11",
+            0.14
           ]
         ]
       },
