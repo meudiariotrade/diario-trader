@@ -3,7 +3,33 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { expect } = require('playwright/test');
+const http = require('node:http');
+const path = require('node:path');
+const { webkit, devices } = require('playwright');
 const { withApp } = require('./helpers/app.cjs');
+
+/* Mesmo servidor do helpers/app.cjs, abrindo o WebKit (motor do Safari no iPhone). */
+async function withAppWebkit(run) {
+  const root = path.resolve(__dirname, '..');
+  const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
+  const server = http.createServer((req, res) => {
+    const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    const file = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
+    if (!file.startsWith(root + path.sep) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) { res.writeHead(404); res.end(); return; }
+    res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream');
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  let browser;
+  try {
+    browser = await webkit.launch({ headless: true });
+    await run(browser, 'http://127.0.0.1:' + server.address().port);
+  } finally {
+    if (browser) await browser.close();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
 
 async function abrirConselho(p, base) {
   await p.route('https://**', r => r.abort());
@@ -27,9 +53,9 @@ async function abrirConselho(p, base) {
   });
 }
 
-for (const [nome, viewport] of [['pc', { width: 1440, height: 1000 }], ['celular', { width: 390, height: 844 }]]) {
-  test('v1507 Conselho no ' + nome + ': Mesa Redonda e Helmer respondem na própria aba', { timeout: 120000 }, () => withApp(async (browser, base) => {
-    const p = await browser.newPage({ viewport, isMobile: nome === 'celular', hasTouch: nome === 'celular' });
+for (const [nome, opcoes, abrir] of [['pc', { viewport: { width: 1440, height: 1000 } }, withApp], ['celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, withApp], ['iphone-webkit', { ...devices['iPhone 13'] }, withAppWebkit]]) {
+  test('v1507 Conselho no ' + nome + ': Mesa Redonda e Helmer respondem na própria aba', { timeout: 150000 }, () => abrir(async (browser, base) => {
+    const p = await (await browser.newContext({ ...opcoes, serviceWorkers: 'block' })).newPage();
     const erros = [];
     p.on('pageerror', e => erros.push(e.message));
     await abrirConselho(p, base);
