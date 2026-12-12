@@ -174,11 +174,12 @@ function freeFloat(texto, v, saida) {
   const h = cabecalho(texto);
   const cPct = col(h, /^percentual_total_acoes_circulacao$/) || col(h, /percentual.*total.*circulacao/);
   const cQt = col(h, /^quantidade_total_acoes_circulacao$/) || col(h, /quantidade.*total.*circulacao/);
+  const cOn = col(h, /^quantidade_acoes_ordinarias_circulacao$/), cPn = col(h, /^quantidade_acoes_preferenciais_circulacao$/);
   for (const r of linhas(texto)) {
     if (!freOk(r, v)) continue;
-    const pct = numero(r[cPct]), qt = numero(r[cQt]);
+    const pct = numero(r[cPct]), qt = numero(r[cQt]), on = numero(r[cOn]), pn = numero(r[cPn]);
     if (!(pct > 0) && !(qt > 0)) continue;
-    saida.set(cnpj(r.CNPJ_Companhia), limpa({ pct: pct > 0 && pct <= 100 ? r2(pct) : undefined, acoes: qt > 0 ? r0(qt) : undefined, data: String(r.Data_Referencia || '').slice(0, 10) }));
+    saida.set(cnpj(r.CNPJ_Companhia), limpa({ pct: pct > 0 && pct <= 100 ? r2(pct) : undefined, acoes: qt > 0 ? r0(qt) : undefined, on: on > 0 ? r0(on) : undefined, pn: pn > 0 ? r0(pn) : undefined, data: String(r.Data_Referencia || '').slice(0, 10) }));
   }
 }
 const NAO_ACIONISTA = /tesouraria|^outros\b|^total\b/;
@@ -268,13 +269,14 @@ const achar = (o, re) => { for (const [k, v] of Object.entries(o || {})) if (re.
 function indicadoresBanco(capital, dre, resumo) {
   const bas = achar(capital, /^indice de basileia/);
   const cp = achar(capital, /^indice de capital principal/);
-  const pes = achar(dre, /despesas? de pessoal/), adm = achar(dre, /despesas? administrativas/);
-  const inter = achar(dre, /resultado de intermediacao financeira/) ?? achar(dre, /resultado bruto de intermediacao/);
-  const serv = achar(dre, /rendas de (prestacao de )?servicos|receitas? de prestacao de servicos/);
-  const tarifas = achar(dre, /rendas de tarifas bancarias/);
-  const custos = [pes, adm].filter(Number.isFinite).reduce((s, x) => s + Math.abs(x), 0);
-  const receitas = [inter, serv, tarifas].filter(Number.isFinite).reduce((s, x) => s + x, 0);
-  const efic = custos > 0 && receitas > 0 && Number.isFinite(pes) && Number.isFinite(adm) && Number.isFinite(inter) ? (custos / receitas) * 100 : undefined;
+  // Eficiência = (pessoal + administrativas) ÷ (intermediação antes da perda esperada + tarifas + serviços + pagamentos).
+  const pes = achar(dre, /^despesas de pessoal/), adm = achar(dre, /^despesas administrativas/);
+  const inter = achar(dre, /^resultado de intermediacao financeira/), pdd = achar(dre, /^resultado com perda esperada\s*\(f\)$/);
+  const tarifas = achar(dre, /^rendas de tarifas bancarias/), serv = achar(dre, /^outras rendas de prestacao de servicos/);
+  const pag = achar(dre, /^resultado com transacoes de pagamento\s*\(l\)$/);
+  const custos = Math.abs(pes) + Math.abs(adm);
+  const receitas = inter - (Number.isFinite(pdd) ? pdd : 0) + [tarifas, serv, pag].filter(Number.isFinite).reduce((s, x) => s + x, 0);
+  const efic = [pes, adm, inter].every(Number.isFinite) && custos > 0 && receitas > 0 ? (custos / receitas) * 100 : undefined;
   const cred = achar(resumo, /^carteira de credito classificada/) ?? achar(resumo, /carteira de credito/);
   const pct = (x) => (Number.isFinite(x) ? r2(Math.abs(x) <= 1.5 ? x * 100 : x) : undefined);
   return limpa({ basileia: pct(bas), capital_principal: pct(cp), eficiencia: efic != null && efic < 300 ? r2(efic) : undefined, carteira: r0(cred) });
