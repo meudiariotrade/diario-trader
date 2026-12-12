@@ -1934,12 +1934,6 @@ try {
           "radar global fluxo juros workspaces gráficos",
         ],
         [
-          "stats",
-          "Diário",
-          "book",
-          "revisão resultado desempenho performance histórico",
-        ],
-        [
           "carteiras",
           "Carteira",
           "briefcase",
@@ -1947,7 +1941,6 @@ try {
         ],
         ["analises", "Research", "chart", "research análises técnica fundamentalista balanço valuation pesquisa CNPI conselho"],
         ["estudos", "Estudos", "graduation", "livros inglês cnpi vídeos aulas"],
-        ["regras", "Checklist", "check", "regras disciplina risco"],
         [
           "mais",
           "Configurações",

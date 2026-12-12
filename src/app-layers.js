@@ -24084,12 +24084,6 @@ try {
           "radar global fluxo juros workspaces gráficos",
         ],
         [
-          "stats",
-          "Diário",
-          "book",
-          "revisão resultado desempenho performance histórico",
-        ],
-        [
           "carteiras",
           "Carteira",
           "briefcase",
@@ -24097,7 +24091,6 @@ try {
         ],
         ["analises", "Research", "chart", "research análises técnica fundamentalista balanço valuation pesquisa CNPI conselho"],
         ["estudos", "Estudos", "graduation", "livros inglês cnpi vídeos aulas"],
-        ["regras", "Checklist", "check", "regras disciplina risco"],
         [
           "mais",
           "Configurações",
@@ -51353,12 +51346,16 @@ function yieldMetrics(snapshot){
   coverage:snapshot.v>0?coveredMarket/snapshot.v*100:0,
   sampleValue:coveredMarket,missing:items.filter(p=>p.dy===null).length};
 }
+function limitesRisco(){
+ const L=W.DiarioRiskHub?.LIMITES||W.DiarioRiscoCarteira?.LIMITES||{};
+ return {ativo:Number(L.ativo)>0?Number(L.ativo):20,setor:Number(L.setor)>0?Number(L.setor):35};
+}
 function concentration(snapshot){
- const pos=holdings(snapshot),total=+snapshot.v||0;
+ const lim=limitesRisco(),pos=holdings(snapshot),total=+snapshot.v||0;
  const sectors=new Map();
  pos.forEach(p=>sectors.set(p.setor,(sectors.get(p.setor)||0)+p.v));
- const topAssets=pos.filter(p=>total&&p.v/total>.20).sort((a,b)=>b.v-a.v);
- const topSectors=[...sectors.entries()].filter(([s,v])=>!/^(?:sem setor|etfs?|fundos imobiliários|renda fixa|cripto|outros)$/i.test(s)&&total&&v/total>.35).sort((a,b)=>b[1]-a[1]);
+ const topAssets=pos.filter(p=>total&&p.v/total>(lim.ativo/100)).sort((a,b)=>b.v-a.v);
+ const topSectors=[...sectors.entries()].filter(([s,v])=>!/^(?:sem setor|etfs?|fundos imobiliários|renda fixa|cripto|outros)$/i.test(s)&&total&&v/total>(lim.setor/100)).sort((a,b)=>b[1]-a[1]);
  const foreign=pos.filter(p=>p.group==='ext').reduce((s,p)=>s+p.v,0);
  const usd=pos.filter(p=>p.mk==='US').reduce((s,p)=>s+p.v,0);
  const crypto=pos.filter(p=>p.cl==='cripto').reduce((s,p)=>s+p.v,0);
@@ -51450,10 +51447,10 @@ function sectionTwo(p){
  '<p class="rb694-note">Cobertura: '+percent(y.coverage)+' do patrimônio, '+y.n+' ativos com DY disponível; '+y.missing+' sem taxa válida. Previsão anual = valor de mercado × DY divulgado, mensal = anual ÷ 12. É uma média ilustrativa, não calendário de pagamento; FIIs e ações podem mudar distribuições e datas.</p></section>';
 }
 function sectionThree(p){
- const r=concentration(p);
+ const lim=limitesRisco(),r=concentration(p);
  const alert=r.topAssets.length||r.topSectors.length;
- const lines=[...r.topAssets.map(x=>'<tr><th>Ativo · '+esc(x.tk)+'</th><td>'+percent(p.v>0?x.v/p.v*100:null)+'</td><td>Limite 20%</td></tr>'),
- ...r.topSectors.map(([sector,v])=>'<tr><th>Setor · '+esc(sector)+'</th><td>'+percent(p.v>0?v/p.v*100:null)+'</td><td>Limite 35%</td></tr>')];
+ const lines=[...r.topAssets.map(x=>'<tr><th>Ativo · '+esc(x.tk)+'</th><td>'+percent(p.v>0?x.v/p.v*100:null)+'</td><td>Limite '+lim.ativo+'%</td></tr>'),
+ ...r.topSectors.map(([sector,v])=>'<tr><th>Setor · '+esc(sector)+'</th><td>'+percent(p.v>0?v/p.v*100:null)+'</td><td>Limite '+lim.setor+'%</td></tr>')];
  return '<section class="rb694-section"><h3>03 · Concentração e risco setorial</h3>'+
  '<div class="rb694-stats">'+metric('Exposição Exterior / ETFs',percent(r.foreignPct),'classificação por ativo')+
  metric('Posições em moeda USD',percent(r.usdPct),'sem look-through de ETFs')+
@@ -51487,8 +51484,9 @@ function sectionFive(p){
  const valSetor=pos.filter(x=>String(x.setor||'').toLowerCase()===String(setor).toLowerCase()).reduce((s,x)=>s+Math.max(0,+x.v||0),0)+(ja?0:val)+(ja?val:0);
  const pesoSetor=novoTotal>0?valSetor/novoTotal*100:0;
  const alertas=[];
- if(pesoAtivo>20)alertas.push('Markowitz: '+tk+' passaria a '+percent(pesoAtivo)+' da carteira (acima do limite saudável de 20%).');
- if(setor!=='Não classificado'&&pesoSetor>35)alertas.push('Markowitz: setor '+setor+' chegaria a '+percent(pesoSetor)+' (acima do limite de 35%).');
+ const lim=limitesRisco();
+ if(pesoAtivo>lim.ativo)alertas.push('Markowitz: '+tk+' passaria a '+percent(pesoAtivo)+' da carteira (acima do limite saudável de '+lim.ativo+'%).');
+ if(setor!=='Não classificado'&&pesoSetor>lim.setor)alertas.push('Markowitz: setor '+setor+' chegaria a '+percent(pesoSetor)+' (acima do limite de '+lim.setor+'%).');
  const mungerHtml=Array.isArray(av?.munger?.riscos)?
   '<div class="rb694-note" style="margin-top:8px"><b>M · Munger — Riscos antes de comprar '+esc(tk)+':</b><ul style="margin:4px 0 0;padding-left:16px">'+av.munger.riscos.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':
   '<p class="rb694-note">Dica: abra a aba <b>Análises</b> uma vez para carregar os alertas automáticos de Munger para '+esc(tk||'este ativo')+', ou clique abaixo para consultar a Áurea.</p>';

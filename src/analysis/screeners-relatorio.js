@@ -56,7 +56,7 @@ function drawing(doc,P,font){
   }if(acc)lines.push(acc);
   for(const l of lines.slice(0,opt.maxLines||100)){write(l,x,t,opt);t+=lead}return t;
  }
- function page(title,subtitle,cover=false,kicker='ANÁLISES  /  SCREENERS'){
+ function page(title,subtitle,cover=false,kicker='ANÁLISES  /  RANKINGS'){
   pg=doc.addPage([W,H]);rectangle(0,0,W,cover?220:65,C.ink);
   write('DIÁRIO DE TRADER',M,19,{font:'bold',size:9,color:C.gold});
   write(kicker,W-M,19,{size:8,color:C.white,right:true});

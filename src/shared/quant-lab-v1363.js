@@ -70,43 +70,78 @@
     };
   }
 
-  /* ==================== 2) BACKTEST TRADE-A-TRADE COM TAXAS & SLIPPAGE ==================== */
-  function sma(arr, idx, p) {
-    if (idx + 1 < p) return null;
-    let s = 0; for (let i = idx - p + 1; i <= idx; i++) s += arr[i];
-    return s / p;
-  }
-  function rsi14(closes, idx) {
-    if (idx < 14) return null;
-    let g = 0, l = 0;
-    for (let i = idx - 13; i <= idx; i++) {
-      const d0 = closes[i] - closes[i - 1];
-      if (d0 > 0) g += d0; else l -= d0;
+  /* ==================== 2) BACKTEST TRADE-A-TRADE COM TAXAS, SLIPPAGE, SPREAD & OOS (v1520) ==================== */
+  function smaSerie(arr, p) {
+    if (typeof w.DiarioTecnicoEngine?.sma === 'function') {
+      try { const res = w.DiarioTecnicoEngine.sma(arr, p); if (Array.isArray(res)) return res; } catch (_) {}
     }
-    if (l === 0) return 100;
-    return 100 - 100 / (1 + (g / 14) / (l / 14));
+    const out = new Array(arr.length).fill(null);
+    let sum = 0;
+    for (let i = 0; i < arr.length; i++) {
+      sum += arr[i];
+      if (i >= p) sum -= arr[i - p];
+      if (i + 1 >= p) out[i] = sum / p;
+    }
+    return out;
+  }
+  function rsiSerieWilder(closes, p = 14) {
+    if (typeof w.DiarioTecnicoEngine?.rsi === 'function') {
+      try { const res = w.DiarioTecnicoEngine.rsi(closes, p); if (Array.isArray(res)) return res; } catch (_) {}
+    }
+    const out = new Array(closes.length).fill(null);
+    if (closes.length <= p) return out;
+    let avgG = 0, avgL = 0;
+    for (let i = 1; i <= p; i++) {
+      const d0 = closes[i] - closes[i - 1];
+      if (d0 > 0) avgG += d0; else avgL -= d0;
+    }
+    avgG /= p; avgL /= p;
+    out[p] = avgL === 0 ? 100 : 100 - 100 / (1 + avgG / avgL);
+    for (let i = p + 1; i < closes.length; i++) {
+      const d0 = closes[i] - closes[i - 1];
+      const g = d0 > 0 ? d0 : 0, l = d0 < 0 ? -d0 : 0;
+      avgG = (avgG * (p - 1) + g) / p;
+      avgL = (avgL * (p - 1) + l) / p;
+      out[i] = avgL === 0 ? 100 : 100 - 100 / (1 + avgG / avgL);
+    }
+    return out;
   }
 
-  function rodarBacktest(candles, { estrategia = 'cruzamento_mm', capital = 20000, taxaBps = 5, slippageBps = 5, stopPct = 3, alvoPct = 6 } = {}) {
+  function rodarBacktest(candles, { estrategia = 'cruzamento_mm', capital = 20000, taxaBps = 5, slippageBps = 5, spreadBps = 10, stopPct = 3, alvoPct = 6 } = {}) {
     const cs = (Array.isArray(candles) ? candles : [])
       .map((c) => ({ d: String(c.d || c.t || ''), o: Number(c.o ?? c.c), h: Number(c.h ?? c.c), l: Number(c.l ?? c.c), c: Number(c.c) }))
-      .filter((c) => Number.isFinite(c.c) && c.c > 0);
+      .filter((c) => Number.isFinite(c.c) && c.c > 0 && Number.isFinite(c.o) && c.o > 0);
     if (cs.length < 30) return null;
     const closes = cs.map((x) => x.c);
-    const custoFator = (Number(taxaBps) + Number(slippageBps)) / 10000;
-    let eq = Number(capital) || 20000, pico = eq, maxDd = 0, pos = null;
+    const mm9 = smaSerie(closes, 9);
+    const mm20 = smaSerie(closes, 20);
+    const mm21 = smaSerie(closes, 21);
+    const mm50 = smaSerie(closes, 50);
+    const rsi14s = rsiSerieWilder(closes, 14);
+    const capInicial = Number(capital) || 20000;
+    const custoFator = (Number(taxaBps) + Number(slippageBps) + Number(spreadBps)) / 10000;
+    let eq = capInicial, pico = eq, maxDd = 0, pos = null, pendingEntry = false;
     const trades = [], curva = [];
+    const oosIdx = Math.max(22, Math.floor(cs.length * 0.7));
 
     for (let i = 21; i < cs.length; i++) {
       const bar = cs[i];
+      // v1520: execução sem look-ahead — sinal no fechamento de i-1 entra na abertura da barra i
+      if (!pos && pendingEntry) {
+        const entryPx = bar.o > 0 ? bar.o : bar.c;
+        const qtd = Math.max(1, Math.floor(eq / entryPx));
+        pos = { d: bar.d, idx: i, inPx: entryPx, qtd };
+        pendingEntry = false;
+      }
+
       if (pos) {
         const stopPx = pos.inPx * (1 - stopPct / 100);
         const alvoPx = pos.inPx * (1 + alvoPct / 100);
         let outPx = null, motivo = '';
         if (bar.l <= stopPx) { outPx = stopPx; motivo = 'Stop'; }
         else if (bar.h >= alvoPx) { outPx = alvoPx; motivo = 'Alvo'; }
-        else if (estrategia === 'cruzamento_mm' && sma(closes, i, 9) < sma(closes, i, 21)) { outPx = bar.c; motivo = 'Cruzamento MM'; }
-        else if (estrategia === 'rsi_reversao' && (rsi14(closes, i) ?? 50) >= 65) { outPx = bar.c; motivo = 'RSI Alvo'; }
+        else if (i > pos.idx && estrategia === 'cruzamento_mm' && mm9[i] != null && mm21[i] != null && mm9[i] < mm21[i]) { outPx = bar.c; motivo = 'Cruzamento MM'; }
+        else if (i > pos.idx && estrategia === 'rsi_reversao' && (rsi14s[i] ?? 50) >= 65) { outPx = bar.c; motivo = 'RSI Alvo'; }
         else if (i === cs.length - 1) { outPx = bar.c; motivo = 'Fim série'; }
 
         if (outPx != null) {
@@ -117,27 +152,22 @@
           if (eq > pico) pico = eq;
           const dd = ((eq / pico) - 1) * 100;
           if (dd < maxDd) maxDd = dd;
-          trades.push({ entrada: pos.d, saida: bar.d, precoIn: r2(pos.inPx), precoOut: r2(outPx), qtd: pos.qtd, bruto: r2(bruto), custos: r2(custos), liquido: r2(liquido), retPct: r2((liquido / (pos.inPx * pos.qtd)) * 100), motivo });
+          trades.push({ entrada: pos.d, saida: bar.d, idxEntrada: pos.idx, oos: pos.idx >= oosIdx, precoIn: r2(pos.inPx), precoOut: r2(outPx), qtd: pos.qtd, bruto: r2(bruto), custos: r2(custos), liquido: r2(liquido), retPct: r2((liquido / (pos.inPx * pos.qtd)) * 100), motivo });
           pos = null;
         }
-      } else {
+      } else if (i < cs.length - 1) {
         let sinal = false;
         if (estrategia === 'cruzamento_mm') {
-          const m9 = sma(closes, i, 9), m21 = sma(closes, i, 21), m9a = sma(closes, i - 1, 9), m21a = sma(closes, i - 1, 21);
-          sinal = m9 != null && m21 != null && m9a != null && m21a != null && m9a <= m21a && m9 > m21;
+          sinal = mm9[i] != null && mm21[i] != null && mm9[i - 1] != null && mm21[i - 1] != null && mm9[i - 1] <= mm21[i - 1] && mm9[i] > mm21[i];
         } else if (estrategia === 'rsi_reversao') {
-          const r = rsi14(closes, i); sinal = r != null && r < 32;
+          sinal = rsi14s[i] != null && rsi14s[i] < 32;
         } else if (estrategia === 'rompimento_20') {
           const max20 = Math.max(...cs.slice(i - 20, i).map((x) => x.h));
           sinal = bar.c > max20;
         } else if (estrategia === 'pullback_mm20') {
-          const m20 = sma(closes, i, 20), m50 = sma(closes, i, 50);
-          sinal = m20 != null && m50 != null && m20 > m50 && bar.l <= m20 * 1.005 && bar.c > m20;
+          sinal = mm20[i] != null && mm50[i] != null && mm20[i] > mm50[i] && bar.l <= mm20[i] * 1.005 && bar.c > mm20[i];
         }
-        if (sinal && i < cs.length - 1) {
-          const qtd = Math.max(1, Math.floor(eq / bar.c));
-          pos = { d: bar.d, inPx: bar.c, qtd };
-        }
+        if (sinal) pendingEntry = true;
       }
       curva.push({ d: bar.d, eq: r2(eq) });
     }
@@ -145,11 +175,28 @@
     const wins = trades.filter((t) => t.liquido > 0).length;
     const totalCustos = trades.reduce((a, t) => a + t.custos, 0);
     const totalLiquido = trades.reduce((a, t) => a + t.liquido, 0);
+    // v1520: estatística Out-Of-Sample (30% finais da série)
+    const oosTrades = trades.filter((t) => t.oos);
+    const oosWins = oosTrades.filter((t) => t.liquido > 0).length;
+    const oosLiq = oosTrades.reduce((a, t) => a + t.liquido, 0);
+    const eqInicioOos = curva[Math.max(0, oosIdx - 21)]?.eq || capInicial;
+    const oosRetPct = eqInicioOos > 0 ? r2((oosLiq / eqInicioOos) * 100) : 0;
+
     return {
       estrategia, nTrades: trades.length, wins, winRate: trades.length ? r2((wins / trades.length) * 100) : 0,
-      capitalInicial: Number(capital) || 20000, capitalFinal: r2(eq),
-      retornoLiquidoPct: r2(((eq / (Number(capital) || 20000)) - 1) * 100),
+      capitalInicial: capInicial, capitalFinal: r2(eq),
+      retornoLiquidoPct: r2(((eq / capInicial) - 1) * 100),
       totalLiquido: r2(totalLiquido), totalCustos: r2(totalCustos), maxDdPct: r2(maxDd),
+      execucao: 'abertura_barra_seguinte',
+      custoTotalBps: Number(taxaBps) + Number(slippageBps) + Number(spreadBps),
+      oos: {
+        inicio: cs[oosIdx]?.d || null,
+        proporcaoPct: 30,
+        nTrades: oosTrades.length,
+        wins: oosWins,
+        winRate: oosTrades.length ? r2((oosWins / oosTrades.length) * 100) : 0,
+        retornoLiquidoPct: oosRetPct,
+      },
       trades: trades.slice(-40), curva,
     };
   }

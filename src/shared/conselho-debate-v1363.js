@@ -162,20 +162,47 @@
     let linhasCentral = [];
     try { const t = w.DiarioCentralModulos?.textoConselho?.(tk); linhasCentral = t ? String(t).split('\n').filter(Boolean).slice(0, 20) : []; } catch { linhasCentral = []; }
 
+    /* v1520: Motor Macro, Confluência Transversal e Cobertura de Evidências */
+    const linhasArquitetura = [];
+    let coberturaBaixa = false;
+    try {
+      const macro = w.DiarioMacroContext?.snapshot?.();
+      if (macro) {
+        linhasArquitetura.push(`Regime Macro: ${macro.regime} (estresse ${macro.estressePts}/100 · cobertura ${macro.coberturaPct}% · confiança ${macro.confianca})`);
+        if (macro.alertas?.length) linhasArquitetura.push(`Alertas Macro: ${macro.alertas.join(' | ')}`);
+      }
+      const conf = w.DiarioConfluenciaMaster?.avaliar?.(tk, { av, macro });
+      if (conf) {
+        const resumoPilares = (conf.pilares || []).map((p) => `${p.nome}: ${p.score}/100 (${p.sinal})`).join(' · ');
+        linhasArquitetura.push(`Confluência Transversal: ${conf.scoreTotal != null ? conf.scoreTotal + '/100' : 'N/D'} — ${conf.leitura} (cobertura ${conf.coberturaPct}% · confiança ${conf.confianca})`);
+        if (resumoPilares) linhasArquitetura.push(`Pilares auditados: ${resumoPilares}`);
+        if (conf.divergencias?.length) linhasArquitetura.push(`Divergências detectadas: ${conf.divergencias.join(' | ')}`);
+        if (conf.limitacoes?.length) linhasArquitetura.push(`Lacunas de dados: ${conf.limitacoes.join(' | ')}`);
+        if (conf.coberturaPct < 50) coberturaBaixa = true;
+      }
+      const hub = w.DiarioRiskHub?.estadoTotal?.();
+      if (hub?.limites) {
+        linhasArquitetura.push(`Limites unificados de risco: ativo ≤ ${hub.limites.ativo}% · setor ≤ ${hub.limites.setor}% · top3 ≤ ${hub.limites.top3}%`);
+      }
+    } catch (_) {}
+
     return [
-      `Ative o MODO DEBATE DO CONSELHO (arquitetura TradingAgents) para ${tk}. Use APENAS os dados reais abaixo sem inventar preços ou indicadores.`,
+      `Ative o MODO DEBATE DO CONSELHO (arquitetura TradingAgents v1520) para ${tk}. Use APENAS os dados reais abaixo sem inventar preços, múltiplos ou indicadores.`,
+      'REGRAS ANTI-ANCORAGEM: cada especialista analisa sob sua própria metodologia a partir do pacote de evidências abaixo, sem copiar a conclusão de outro agente. Preserve divergências reais entre fundamento, técnica e macro.',
+      ...(coberturaBaixa ? ['TRAVA DE EVIDÊNCIA: a cobertura de dados está abaixo de 50%. Declare explicitamente as lacunas e NÃO aprove "Mão Cheia" sem evidência suficiente.'] : []),
       '',
       '=== DOSSIÊ DO ATIVO ===',
       ...linhasDados,
+      ...(linhasArquitetura.length ? ['', '=== REGIME MACRO, CONFLUÊNCIA & COBERTURA DE EVIDÊNCIAS ===', ...linhasArquitetura] : []),
       ...(linhasRisco.length ? ['', '=== COMITÊ DE RISCO & MEMÓRIA REFLEXIVA DO TRADER ===', ...linhasRisco] : []),
       ...(linhasCentral.length ? ['', '=== CONTEXTO COMPARTILHADO (CÉREBRO CENTRAL) ===', ...linhasCentral, 'Eventos marcados como NÃO confirmados são alegações, não fatos.'] : []),
       ...(linhasTese.length ? ['', '=== MINHA TESE REGISTRADA ===', ...linhasTese, 'Diga se os dados e as mudanças acima confirmam, enfraquecem ou invalidam a minha tese, ponto a ponto. Uma mudança de indicador sozinha não é motivo para comprar ou vender.'] : []),
       '',
       'Estruture a resposta EXATAMENTE nestas 4 seções curtas e objetivas:',
-      '1) 🐂 TOURO (Graham + Livermore): melhor argumento pró-operação com base em fundamentos, tendência e assimetria.',
-      '2) 🐻 URSO (Charlie Munger): refute ponto a ponto o Touro, aponte o ponto mais frágil da tese, riscos ocultos e vieses.',
-      '3) 🛡️ COMITÊ DE RISCO (Poder de Veto): avalie concentração na carteira, histórico/anti-tilt do trader, sentimento e eventos próximos — defina se permite mão cheia, reduz para meia mão ou veta.',
-      '4) 📋 VEREDITO FINAL (Áurea · Gestora): entregue exatamente o cartão:',
+      '1) 🐂 TOURO (Graham + Livermore): melhor argumento pró-operação com base em fundamentos, tendência e assimetria (citando apenas números presentes no pacote).',
+      '2) 🐻 URSO (Charlie Munger): refute ponto a ponto o Touro de forma independente, aponte o ponto mais frágil da tese, riscos ocultos, lacunas de cobertura e vieses.',
+      '3) 🛡️ COMITÊ DE RISCO (Poder de Veto): avalie limites unificados da carteira (ativo ≤ 20%, setor ≤ 35%), histórico/anti-tilt do trader, regime macro e eventos próximos — defina se permite mão cheia, reduz para meia mão ou veta.',
+      '4) 📋 VEREDITO FINAL (Áurea · Gestora — Juíza baseada em evidências): conteste qualquer agente que tenha extrapolado os dados e entregue exatamente o cartão:',
       '   • Tese (1 linha): ...',
       '   • Maior Risco: ...',
       '   • Gatilho de Entrada: ...',

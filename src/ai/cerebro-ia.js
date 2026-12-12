@@ -39,7 +39,7 @@
   return encontrados.slice(0,Math.min(15,Math.max(1,maximo)));
  }
  // v1010: recuperação local por especialidade, somente após autorização da consulta.
- const lentesConselho=Object.freeze({
+ const lentesConselho=Object.freeze(Object.assign({
   livermore:'tendência pivôs topos fundos rompimento volume Fibonacci Dow Elliott stop',
   graham:'valuation margem segurança lucro caixa dívida ROIC balanço',
   helmer:'vantagem competitiva barreira benefício escala rede marca custos troca',
@@ -52,7 +52,7 @@
   etfs:'índice fundos diversificação correlação custos',
   antitilt:'psicologia disciplina risco impulsividade perdas plano',
   conselho:'tendência pivôs topos fundos rompimento volume suporte resistência'
- });
+ },w.DiarioConselhoCatalogo?.FOCOS||{}));
  async function contextoConselho(id,pergunta,autorizado,signal){
   if(autorizado!==true||signal?.aborted||!Object.hasOwn(lentesConselho,id))return [];
   const titular=owner(),q=String(pergunta||'').slice(0,240),opcoes=['livermore','conselho','markowitz','munger','dow'].includes(id)&&/\b(trava de (?:alta|baixa)|opcoes (?:sobre|de (?:acoes|compra|venda)|financeiras)|mercado de opcoes|call|put|straddle|strangle|condor|borboleta|spread vertical|gregas|strike|premio|volatilidade implicita|lancamento coberto|put protetora)\b/.test(normal(q)+' '+(/\bopcoes\b/.test(normal(q))&&/\b(ativo|acao|acoes|estrategia|vencimento|[a-z]{4}\d{1,2})\b/.test(normal(q))?'mercado de opcoes':''));

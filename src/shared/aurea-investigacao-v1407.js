@@ -32,7 +32,7 @@
     IA: 'INTERPRETAÇÃO DA IA',
   });
 
-  const ESPECIALISTAS_CONSELHO = Object.freeze({
+  const ESPECIALISTAS_CONSELHO = w.DiarioConselhoCatalogo?.MAPA || Object.freeze({
     graham: { id: 'graham', nome: 'Graham', papel: 'Fundamentalista', mono: 'G' },
     munger: { id: 'munger', nome: 'Munger', papel: 'Crítico de teses', mono: 'M' },
     helmer: { id: 'helmer', nome: 'Helmer', papel: 'Estratégia · 7 Powers', mono: 'H' },
@@ -614,10 +614,57 @@
       else if (/p\/l|pre[cç]o|barat|valuation/i.test(low)) remover.push('pl_max');
       if (/ordem|ordena/i.test(low)) remover.push('ordem');
       if (/setor|tecnolog|banco|energia|sa[uú]de|ind[uú]str|varej/i.test(low)) remover.push('setor');
+      if (/ticker|ativo|empresa|lista/i.test(low)) remover.push('tickers');
       if (remover.length) return { acao: 'remover_filtro', filtros: [], remover, texto: q };
     }
 
     const filtros = [];
+
+    // 0) v1520: Seleção direta de tickers (ex.: "PETR4, VALE3, ITUB4", "analisar WEGE3 e AAPL", "MSFT NVDA")
+    const TICKER_STOP = new Set([
+      'ROE', 'ROIC', 'DY', 'PL', 'PVP', 'FCF', 'EPS', 'EUA', 'USA', 'CVM', 'SEC', 'B3', 'TOP',
+      'USD', 'BRL', 'ETF', 'ETFS', 'FII', 'FIIS', 'PDF', 'IA', 'MM', 'RSI', 'OBV', 'MACD', 'DDM',
+      'VCP', 'COM', 'SEM', 'POR', 'QUE', 'MAS', 'DOS', 'DAS', 'NOS', 'NAS', 'PARA', 'MAIS', 'MENOS',
+      'ACIMA', 'ABAIXO', 'MAIOR', 'MENOR', 'ALTO', 'BAIXO', 'BOM', 'BOAS', 'FORTES', 'BARATA',
+      'BARATAS', 'LUCRO', 'CAIXA', 'DIVIDA', 'MARGEM', 'SETOR', 'BANCO', 'BANCOS', 'BRASIL', 'PRECO',
+      'JUSTO', 'VALOR', 'MELHOR', 'APENAS', 'SOMENTE', 'DUELO', 'ENTRE', 'SOBRE', 'QUAIS', 'TODAS',
+      'NYSE', 'NASDAQ', 'IBOV', 'EBITDA', 'EV', 'CAGR', 'YOY', 'LTM', 'ALL', 'AND', 'THE', 'FOR',
+    ]);
+    const tksDetectados = [];
+    const seenTk = new Set();
+    // 0a) Tickers B3 inequívocos (4 letras + dígito 3/4/5/6/11/34/35/39) em qualquer caixa
+    const reB3 = /\b([A-Za-z]{4}(?:3|4|5|6|11|34|35|39))\b/g;
+    let mb3;
+    while ((mb3 = reB3.exec(q)) !== null) {
+      const tk = mb3[1].toUpperCase();
+      if (!seenTk.has(tk)) { seenTk.add(tk); tksDetectados.push(tk); }
+    }
+    // 0b) Tickers EUA ou lista curta explícita em MAIÚSCULAS (ou quando o texto é essencialmente uma lista de símbolos)
+    const listaCurta = /^[A-Za-z0-9.,;\s/\-&]+$/.test(q) && q.split(/[\s,;\/&]+/).filter(Boolean).length <= 12;
+    const pedeTickers = /\b(ticker|tickers|compar|duelo|analis|investig|avali|apenas|somente|so\b|só\b)/i.test(low);
+    if (listaCurta || pedeTickers || tksDetectados.length > 0) {
+      const tokens = q.split(/[\s,;|&/]+/).map((x) => x.replace(/[^A-Za-z0-9.-]/g, '')).filter(Boolean);
+      for (const raw of tokens) {
+        const up = raw.toUpperCase();
+        if (seenTk.has(up) || TICKER_STOP.has(up)) continue;
+        // Só aceita ticker EUA (2-5 letras) se veio em MAIÚSCULAS ou se a frase inteira é uma lista pura de tickers
+        const ehMaiusculo = raw === up;
+        if (/^[A-Z]{2,5}(?:[.-][A-Z])?$/.test(up) && (ehMaiusculo || (listaCurta && !/[áéíóúâêôãõç]/i.test(q) && tokens.every((t) => /^[A-Za-z]{2,5}(?:\d{1,2}|[.-][A-Za-z])?$/.test(t) || /^(e|vs|x)$/i.test(t))))) {
+          if (!/^(E|VS|OU|DE|DA|DO|EM|NO|NA|OS|AS|UM|UMA)$/.test(up)) {
+            seenTk.add(up);
+            tksDetectados.push(up);
+          }
+        }
+      }
+    }
+    if (tksDetectados.length) {
+      filtros.push({
+        id: 'tickers',
+        campo: 'ticker',
+        valor: tksDetectados.slice(0, 20),
+        label: `Ativos selecionados: ${tksDetectados.slice(0, 8).join(', ')}${tksDetectados.length > 8 ? ` (+${tksDetectados.length - 8})` : ''}`,
+      });
+    }
 
     // 1) Mercado
     const querBR = /\b(brasil|brasileir\w*|b3|ibov)\b/i.test(low);
@@ -799,6 +846,13 @@
   function avaliarFiltroEmpresa(emp, filtro) {
     const id = filtro.id;
     const val = filtro.valor;
+
+    if (id === 'tickers') {
+      const lista = (Array.isArray(val) ? val : [val]).map((x) => String(x || '').trim().toUpperCase());
+      const tk = String(emp.ticker || '').trim().toUpperCase();
+      if (lista.includes(tk)) return { passou: true };
+      return { passou: false, motivo: `Ativo ${tk} fora da lista solicitada (${lista.slice(0, 6).join(', ')})`, dadoAusente: false };
+    }
 
     if (id === 'mercado') {
       const lista = Array.isArray(val) ? val : [val];

@@ -22,7 +22,9 @@
   const VERSAO = 'v1434';
   const BASE = 'https://diario-trader.lucianosilva43567.workers.dev/v1/candles';
   const LIMITES = Object.freeze({
-    ativo: 25, top3: 60, setor: 40, // % do valor (mesmos limites do painel do Início desde a v868)
+    ativo: w.DiarioRiskHub?.LIMITES?.ativo ?? 20,
+    top3: w.DiarioRiskHub?.LIMITES?.top3 ?? 60,
+    setor: w.DiarioRiskHub?.LIMITES?.setor ?? 35, // v1520: limites unificados com o Motor Central de Risco
     corrAlta: 0.7, // correlação a partir da qual dois ativos "andam juntos"
     minRetornos: 120, // amostra mínima de retornos diários alinhados
     janela: 252, // até 1 ano de pregões

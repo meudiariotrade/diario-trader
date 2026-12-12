@@ -10,7 +10,7 @@ test('v1195: subnav usa div[role="navigation"], consolida abas (sem EUA duplicad
   const src = read('src/analysis/analises.js');
   assert.match(src, /<div class="an-subs an830-bar" role="navigation"/);
   assert.doesNotMatch(src, /<nav class="an-subs/);
-  assert.match(src, /bt\('teses','Carteiras'/);
+  assert.match(src, /bt\('teses','Teses & Quant'/);
   assert.doesNotMatch(src, /bt\('us','EUA'/);
   assert.match(src, /prevScreenTab/);
   assert.match(src, /voltar_guia/);
