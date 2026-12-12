@@ -242,7 +242,14 @@ function assembleias(texto, saida, hoje) {
 async function ifdata(rota, params) {
   const q = Object.entries(params).map(([k, v]) => '@' + k + '=' + encodeURIComponent(v)).join('&');
   const url = IFDATA + '/' + rota + '?' + q + '&$format=json';
-  const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(120_000) });
+  // O Olinda do Bacen às vezes devolve 5xx por alguns minutos: tenta de novo antes de desistir.
+  let r;
+  for (let t = 1; ; t++) {
+    try { r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(120_000) }); } catch (e) { if (t >= 4) throw e; r = null; }
+    if (r && (r.ok || r.status < 500)) break;
+    if (t >= 4) break;
+    await new Promise((ok) => setTimeout(ok, 15_000 * t));
+  }
   if (!r.ok) throw Error('IF.data HTTP ' + r.status + ' ' + rota);
   const j = await r.json();
   return Array.isArray(j?.value) ? j.value : [];
@@ -418,6 +425,15 @@ async function main() {
     const bc = await bancos(listadosBanco, hoje, advert);
     for (const [c, x] of bc) em(c).banco = x;
   } catch (e) { advert.push('IF.data: ' + e.message); }
+  // Se o Bacen não respondeu nesta rodada, mantém os indicadores de bancos da rodada anterior.
+  if (![...listadosBanco.keys()].some((c) => extras[c]?.banco)) {
+    try {
+      const ant = JSON.parse(fs.readFileSync(SAIDA, 'utf8'));
+      let n0 = 0;
+      for (const c of listadosBanco.keys()) { const x = ant?.empresas?.[c]?.banco; if (x) { em(c).banco = x; n0++; } }
+      if (n0) advert.push('IF.data sem resposta: indicadores de ' + n0 + ' bancos mantidos da rodada anterior');
+    } catch { /* sem arquivo anterior */ }
+  }
 
   const usados = new Set(Object.keys(extras));
   const tk = Object.fromEntries(Object.entries(tickers).filter(([, c]) => usados.has(c)));
