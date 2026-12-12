@@ -1,0 +1,34 @@
+name: Prévia da fase do ciclo econômico (v1509)
+
+# Roda a coleta da fase do ciclo num PR que mexe no script e guarda o resultado como artefato.
+# Não grava nada no repositório: a publicação diária fica no fluxo macro-fiscal-dados.yml.
+on:
+  pull_request:
+    paths:
+      - 'scripts/atualizar-ciclo-economico.mjs'
+      - '.github/workflows/ciclo-economico-previa-v1509.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  previa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Testes do ciclo
+        run: node --test tests/v1509-ciclo-economico.test.cjs
+      - name: Coletar fase do ciclo e setores
+        env:
+          CICLO_SAIDA: previa/ciclo-economico.json
+        run: node scripts/atualizar-ciclo-economico.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ciclo-economico-previa
+          path: previa/ciclo-economico.json
+          retention-days: 7
