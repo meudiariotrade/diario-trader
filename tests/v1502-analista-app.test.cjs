@@ -32,8 +32,8 @@ async function servidor() {
 function candlesSinteticos(ticker, n = 430) {
   let s = [...ticker].reduce((a, c) => a + c.charCodeAt(0), 7);
   const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
-  const hoje = new Date(); hoje.setUTCHours(3, 0, 0, 0);
-  const out = []; let p = 100, t = hoje.getTime() - (n - 1) * 864e5;
+  const h = new Date(); let fim = Date.UTC(h.getUTCFullYear(), h.getUTCMonth(), h.getUTCDate()); if (fim > Date.now() - 60000) fim -= 864e5;
+  const out = []; let p = 100, t = fim - (n - 1) * 864e5;
   for (let i = 0; i < n; i++, t += 864e5) {
     const ret = 0.0006 + Math.sin(i / 17) * 0.007 + (rnd() - 0.5) * 0.028; const o = p, c = Math.max(1, p * (1 + ret));
     out.push([Math.floor(t / 1000), +o.toFixed(2), +(Math.max(o, c) * (1 + rnd() * 0.01)).toFixed(2), +(Math.min(o, c) * (1 - rnd() * 0.01)).toFixed(2), +c.toFixed(2), Math.round(5e6 * (0.5 + rnd()))]);
@@ -49,10 +49,11 @@ async function abrirTecnico(page, base) {
    * rotas simuladas do teste (candles e IA) respondam como o Worker responderia. */
   await page.evaluate(() => { if (window.__fetchNativoV1502) window.fetch = window.__fetchNativoV1502; });
   await page.evaluate(() => { tab = 'analises'; render(); window.scrollTo(0, 0); });
-  const aba = page.locator('#an-root .an-subs [data-an-sub="tecnico-br"]');
+  /* Técnico Mundo: antes da varredura o ativo do gráfico é BTCUSDT, que tem histórico homologado. */
+  const aba = page.locator('#an-root .an-subs [data-an-sub="tecnico-world"]');
   await aba.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await aba.click();
-  await expect(page.locator('#an-title')).toHaveText('Técnico Brasil');
+  await expect(page.locator('#an-title')).toContainText('Técnico');
   await expect(page.locator('#tech-tv-mount iframe.tech-tv-iframe')).toHaveCount(1, { timeout: 20000 });
   /* Sessão de teste (SESS é a variável global do app): token falso, só para a rota simulada da IA. */
   await page.evaluate(() => { SESS = { uid: 'u-v1502', at: 'token-de-teste-com-mais-de-vinte-caracteres' }; });
@@ -73,8 +74,11 @@ async function cenario(tipo, nome, opcoes) {
     /* TradingView: só confirmamos qual endereço o app pede; não depende da internet. */
     await context.route(/tradingview\.com/, (r) => r.fulfill({ contentType: 'text/html', body: '<html><body>TradingView</body></html>' }));
     await context.route(/\/v1\/tecnico-candles/, (r) => {
-      const u = new URL(r.request().url()); pedidosCandles.push(u.searchParams.get('ticker') + '|' + u.searchParams.get('tf'));
-      r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, json: { ok: true, candles: candlesSinteticos(u.searchParams.get('ticker') || 'X'), source: 'Teste', fetchedAt: new Date().toISOString() } });
+      const u = new URL(r.request().url()), tk = u.searchParams.get('ticker') || 'X', tf = u.searchParams.get('tf') || '1d';
+      pedidosCandles.push(tk + '|' + tf);
+      const cs = candlesSinteticos(tk);
+      /* Mesmo contrato do Worker /v1/tecnico-candles, que o Técnico audita antes de usar. */
+      r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, json: { ok: true, ticker: tk, market: u.searchParams.get('market'), tf, candles: cs, source: 'Teste', as_of: new Date(cs.at(-1)[0] * 1000).toISOString(), fetchedAt: new Date().toISOString() } });
     });
     await context.route(/\/v1\/analista-grafico/, async (r) => {
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'POST, OPTIONS' };

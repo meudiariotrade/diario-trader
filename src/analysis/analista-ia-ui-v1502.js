@@ -305,7 +305,9 @@
    if(!antes||antes.ticker!==ctx.ticker){desenharAnalise();enquadrar(st.analise?.ia?.enquadrar||'recente')}
   }catch(e){
    if(ac.signal.aborted)return;
-   st.erro='Não consegui carregar os candles de '+a.ticker+' agora: '+String(e?.message||e).slice(0,140);
+   const msg=String(e?.message||e);
+   /* Índices (IBOV, SPX) não têm histórico homologado no Técnico: o TradingView continua mostrando, mas o analista precisa de um ativo da lista. */
+   st.erro=/homologado/i.test(msg)&&!/\d/.test(a.ticker)&&a.market!=='CRYPTO'?'O Técnico não tem candles homologados de '+a.ticker+'. Escolha um ativo da lista para o Analista IA; o gráfico do TradingView continua igual.':'Não consegui carregar os candles de '+a.ticker+' agora: '+msg.slice(0,140);
   }finally{if(st.abort===ac){st.carregando=false;pinta()}}
  }
 
