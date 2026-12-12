@@ -75,7 +75,7 @@ jobs:
         run: |
           npx playwright install --with-deps webkit
           node --test --test-concurrency=1 tests/v1502-analista-motor.test.cjs tests/v1502-analista-worker.test.cjs tests/v1502-analista-tela.test.cjs tests/v1502-analista-app.test.cjs
-      - name: Ajustes v1507 (rótulos do gráfico de fundos, topo da ficha, Cartões no PC, painel do Scanner, sinais só no pregão, botões do Conselho na própria aba; telas 1440, 390 e iPhone com WebKit)
+      - name: Ajustes v1508 (rótulos do gráfico de fundos, topo da ficha, Cartões no PC, painel do Scanner, sinais só no pregão, botões do Conselho na própria aba; telas 1440, 390 e iPhone com WebKit)
         run: |
           npx playwright install --with-deps webkit
           node --test --test-concurrency=1 tests/v1507-*.test.cjs
