@@ -72,9 +72,14 @@ async function diag(page, erros, rotulo) {
 }
 async function comDiag(page, erros, rotulo, fn) { try { return await fn(); } catch (e) { await diag(page, erros(), rotulo); throw e; } }
 
-async function cenario(tipo, nome, opcoes) {
+function webkitInstalado() { try { return fs.existsSync(webkit.executablePath()); } catch { return false; } }
+async function cenario(tipo, nome, opcoes, t) {
+  /* A suíte completa (npm test) não instala o WebKit; o passo próprio do Analista IA instala e roda este cenário. */
+  if (tipo === webkit && !webkitInstalado()) { t?.skip('WebKit não instalado neste passo'); return; }
   const { base, fechar } = await servidor();
-  const browser = await tipo.launch(tipo === chromium ? { executablePath: process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined), args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] } : {});
+  let browser;
+  try { browser = await tipo.launch(tipo === chromium ? { executablePath: process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined), args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] } : {}); }
+  catch (e) { await fechar(); throw e; }
   try {
     /* bypassCSP: a CSP do modo demonstrativo só libera o próprio endereço; a rede continua simulada abaixo. */
     const context = await browser.newContext({ ...opcoes, serviceWorkers: 'block', bypassCSP: true });
@@ -215,4 +220,4 @@ async function cenario(tipo, nome, opcoes) {
 }
 
 test('Analista IA no app, desktop 1440×900 (Chromium)', { timeout: 180000 }, () => cenario(chromium, 'desktop-1440', { viewport: { width: 1440, height: 900 } }));
-test('Analista IA no app, iPhone 13 (WebKit, motor do Safari)', { timeout: 180000 }, () => cenario(webkit, 'iphone-webkit', { ...devices['iPhone 13'] }));
+test('Analista IA no app, iPhone 13 (WebKit, motor do Safari)', { timeout: 180000 }, (t) => cenario(webkit, 'iphone-webkit', { ...devices['iPhone 13'] }, t));
