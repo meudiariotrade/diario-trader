@@ -438,6 +438,7 @@ async function montar(tk){
   '<div class="fa-acts"><button type="button" data-fa-ir="hist">Avaliação 10 anos</button><button type="button" data-fa-ir="tec">Técnico</button><button type="button" data-fa-ir="pesq">Pesquisa com IA</button><button type="button" data-fa-ir="term">Gráfico no Terminal</button><button type="button" data-fa-ir="estudos">Meus estudos</button></div>'+
   (w.DiarioCentralUI?sec('central','Visão integrada','<p class="fa-mut">Juntando o que cada módulo sabe desta empresa…</p>'):'')+
   (w.DiarioHistoricoUI?sec('memhist','Já aconteceu antes?',w.DiarioHistoricoUI.htmlFicha(tk)):'')+
+  (w.DiarioCaixaReal&&ehBR(tk)?sec('caixareal','Caixa real, TIR e debate da tese',w.DiarioCaixaReal.htmlFicha(tk)):'')+
   (pos?sec('pos','Sua posição','<div class="fa-grid"><div class="fa-kv"><span>Quantidade</span><b>'+N(pos.q,0)+'</b></div><div class="fa-kv"><span>Valor</span><b>'+N(pos.v)+'</b></div><div class="fa-kv"><span>Peso na carteira</span><b>'+P(pos.peso)+'</b></div></div>'):'')+
   sec('ops','Suas operações',opsHtml(ops))+
   sec('ev','Próximos eventos',eventosHtml(tk))+
@@ -449,6 +450,7 @@ async function montar(tk){
   sec('vig','Vigia de preço',vigHtml(tk))+
   sec('comp','Comparar','<div class="fa-vig"><label>Ticker<input type="text" data-fa-comp-in placeholder="'+(ehBR(tk)?'VALE3':'MSFT')+'" autocapitalize="characters" autocomplete="off"></label><button type="button" data-fa-comp-add="1">Adicionar</button>'+(comparar.length?'<button type="button" data-fa-comp-limpar="1">Limpar</button>':'')+'</div><div data-fa-comp></div>');
  pintaReacoes(tk,body,sig).catch(()=>{});
+ if(ehBR(tk))w.DiarioCaixaReal?.pintarFicha?.(tk,body,sig)?.catch?.(()=>{});
  if(!w.DiarioConsensoBtc&&!w.DIARIO_DEMO)Promise.resolve(w.DiarioAnalisesPlus?.carregarConsensoBtc?.(false)).then(()=>{const ev=body.querySelector('[data-fa-sec="ev"] .fa-in');if(!sig.aborted&&aberto===tk&&ev&&w.DiarioConsensoBtc)ev.innerHTML=eventosHtml(tk)}).catch(()=>{});
  tecnico(tk,sig).then(x=>{if(sig.aborted||aberto!==tk)return;
   body.querySelector('[data-fa-sec="tec"] .fa-in').innerHTML=tecHtml(tk,x);
