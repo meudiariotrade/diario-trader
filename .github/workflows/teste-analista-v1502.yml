@@ -38,7 +38,7 @@ jobs:
       - name: Conferir o endereço de teste no ar
         run: |
           B=https://diario-trader-teste.pages.dev
-          for i in 1 2 3 4 5 6; do V=$(curl -fsS "$B/deploy.txt?t=$(date +%s)" || true); [ "$V" = "v1502" ] && break; sleep 10; done
-          echo "versão no endereço de teste: $V"; [ "$V" = "v1502" ]
+          for i in 1 2 3 4 5 6; do V=$(curl -fsS "$B/version.js?t=$(date +%s)" || true); echo "$V" | grep -q '"version":1502' && break; sleep 10; done
+          echo "versão no endereço de teste: $V"; echo "$V" | grep -q '"version":1502'
           curl -fsS "$B/" | grep -q 'TESTE v1502'
           for f in src/analysis/analista-ia-ui-v1502.js src/analysis/analista-ia-motor-v1502.js lightweight-charts-v5.js sw.js; do curl -fsS -o /dev/null -w "$f %{http_code} %{size_download}\n" "$B/$f"; done
