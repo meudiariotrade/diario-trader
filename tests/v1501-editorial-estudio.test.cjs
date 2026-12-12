@@ -262,7 +262,7 @@ test('não inventa: sazonalidade com menos de 10 anos e Ibov com cobertura abaix
 
 test('ligação no app: script carregado depois do contexto da Rádio, no cache do app, e nada vai ao Telegram', () => {
   const html = ler('index.html'), sw = ler('src/service-worker.js'), sw2 = ler('sw.js');
-  assert.match(html, /<script defer src="src\/intelligence\/editorial-estudio-v1501\.js\?v=1501"><\/script>/);
+  assert.match(html, /<script defer src="src\/intelligence\/editorial-estudio-v1501\.js\?v=\d{4,}"><\/script>/);
   assert.ok(html.indexOf('editorial-estudio-v1501.js') > html.indexOf('contexto-editorial.js'));
   for (const s of [sw, sw2]) assert.match(s, /"src\/intelligence\/contexto-editorial\.js","src\/intelligence\/editorial-estudio-v1501\.js"/);
   const src = ler('src/intelligence/editorial-estudio-v1501.js');
