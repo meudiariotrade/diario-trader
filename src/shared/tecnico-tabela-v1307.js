@@ -44,7 +44,8 @@ function proxima(ord, k) {
 }
 
 const ls = (f) => { try { return f(w.localStorage); } catch (e) { return null; } };
-function lerModo() { const v = ls((s) => s.getItem(LS_MODO)); return v === 'tabela' ? 'tabela' : 'cards'; }
+/** Modo escolhido no aparelho. v1507: sem escolha gravada vale o padrão da tela (PC tabela, celular cartões). */
+function lerModo(padrao) { const v = ls((s) => s.getItem(LS_MODO)); if (v === 'tabela' || v === 'cards') return v; return padrao === 'tabela' ? 'tabela' : 'cards'; }
 function gravarModo(m) { ls((s) => s.setItem(LS_MODO, m === 'tabela' ? 'tabela' : 'cards')); }
 function lerOrd() { const v = ls((s) => JSON.parse(s.getItem(LS_ORD) || 'null')); return v && COLS.some((c) => c[0] === v.k) && (v.dir === 1 || v.dir === -1) ? v : { ...PADRAO }; }
 function gravarOrd(o) { ls((s) => s.setItem(LS_ORD, JSON.stringify(o))); }

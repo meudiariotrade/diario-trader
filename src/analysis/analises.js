@@ -789,6 +789,24 @@ function blocoAcaoVsCdi(row,m){
   '<div data-scr1388-svg="1" style="min-height:190px;display:grid;place-items:center;font-size:12px;opacity:.75">Carregando histórico de '+E(tk)+' vs. CDI…</div>'+
  '</div>';
 }
+/* v1507: rótulos do fim das linhas sem sobrepor. Rótulos com o mesmo texto na mesma altura viram um só
+ * (com uma bolinha de cada cor); os demais são afastados no mínimo "gap" px, sem sair da área do gráfico. */
+function separarRotulos1507(itens,gap,minY,maxY){
+ const grupos=[];
+ for(const it of itens.slice().sort((a,b)=>a.y-b.y)){
+  const g=grupos.find(x=>x.txt===it.txt&&Math.abs(x.y0-it.y)<gap);
+  if(g)g.cores.push(it.cor);else grupos.push({txt:it.txt,y0:it.y,y:it.y,cores:[it.cor]});
+ }
+ grupos.sort((a,b)=>a.y-b.y);
+ for(let i=1;i<grupos.length;i++)if(grupos[i].y-grupos[i-1].y<gap)grupos[i].y=grupos[i-1].y+gap;
+ const n=grupos.length;
+ if(n&&grupos[n-1].y>maxY){grupos[n-1].y=maxY;for(let i=n-2;i>=0;i--)if(grupos[i+1].y-grupos[i].y<gap)grupos[i].y=grupos[i+1].y-gap}
+ if(n&&grupos[0].y<minY){grupos[0].y=minY;for(let i=1;i<n;i++)if(grupos[i].y-grupos[i-1].y<gap)grupos[i].y=grupos[i-1].y+gap}
+ return grupos;
+}
+/* v1507: o contêiner centraliza só o aviso "Carregando…"; com o gráfico pronto ele volta a ser bloco normal,
+ * sem opacidade (antes a legenda encolhia numa coluna estreita no meio e as cores ficavam apagadas). */
+function soltarConteiner1507(el){if(el){el.style.display='block';el.style.placeItems='';el.style.opacity='1';el.style.minHeight=''}}
 function desenharSvgAcaoCdi(tk,candles,cdiMensal,janela){
  const anos=janela==='1A'?1:janela==='3A'?3:5;
  const corte=Date.now()-anos*365.25*86400000;
@@ -830,8 +848,7 @@ function desenharSvgAcaoCdi(tk,candles,cdiMensal,janela){
   '<line x1="'+PL+'" y1="'+toY(0).toFixed(1)+'" x2="'+(W-PR)+'" y2="'+toY(0).toFixed(1)+'" stroke="currentColor" stroke-opacity=".28" stroke-dasharray="3 3"/>'+
   '<path d="'+pathC+'" fill="none" stroke="#F59E0B" stroke-width="2" stroke-dasharray="5 4"/>'+
   '<path d="'+pathA+'" fill="none" stroke="'+corA+'" stroke-width="2.4"/>'+
-  '<rect x="'+(W-PR+4)+'" y="'+(toY(ult.acao)-9).toFixed(1)+'" width="58" height="18" rx="4" fill="'+corA+'"/><text x="'+(W-PR+33)+'" y="'+(toY(ult.acao)+3.5).toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="800" fill="#FFFFFF">'+(ult.acao>=0?'+':'')+ult.acao.toFixed(0)+'%</text>'+
-  '<rect x="'+(W-PR+4)+'" y="'+(toY(ult.cdi)-9).toFixed(1)+'" width="58" height="18" rx="4" fill="#D97706"/><text x="'+(W-PR+33)+'" y="'+(toY(ult.cdi)+3.5).toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="800" fill="#FFFFFF">'+(ult.cdi>=0?'+':'')+ult.cdi.toFixed(0)+'%</text>'+
+  separarRotulos1507([{y:toY(ult.acao),txt:'A',cor:corA},{y:toY(ult.cdi),txt:'C',cor:'#D97706'}],20,PT,H-PB).map(g=>{const v=g.txt==='A'?ult.acao:ult.cdi;return '<rect x="'+(W-PR+4)+'" y="'+(g.y-9).toFixed(1)+'" width="58" height="18" rx="4" fill="'+g.cores[0]+'"/><text x="'+(W-PR+33)+'" y="'+(g.y+3.5).toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="800" fill="#FFFFFF">'+(v>=0?'+':'')+v.toFixed(0)+'%</text>'}).join('')+
  '</svg>'+
  '<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;font-size:11.5px;margin-top:6px;padding-top:6px;border-top:1px solid var(--bd,rgba(148,163,184,.2))">'+
   '<span><b style="color:'+corA+'">● '+E(tk)+': '+(ult.acao>=0?'+':'')+fmt(ult.acao,1)+'%</b> · <b style="color:#D97706">-- CDI: +' +fmt(ult.cdi,1)+'%</b> · Spread: <b style="color:'+(spread>=0?'#16A34A':'#DC2626')+'">'+(spread>=0?'+':'')+fmt(spread,1)+' p.p.</b></span>'+
@@ -857,6 +874,7 @@ async function carregarGraficoCdi(box,janela='5A'){
  if(!candles.length){alvo.innerHTML='<p class="scr-hint">Histórico de cotações indisponível para '+E(tk)+' agora.</p>';return}
  const ref=macroRef1388();
  alvo.innerHTML=desenharSvgAcaoCdi(tk,candles,ref.cdiMensal,janela);
+ soltarConteiner1507(alvo);
 }
 /* v1390: Gráfico 2 — Fluxo dos Grandes Fundos BR na Ação (CVM CDA oficial · zero Supabase) */
 let fundosCvmCache=null,fundosCvmProm=null;
@@ -900,8 +918,13 @@ function desenharSvgFundosCvm(tk,info,meses){
   const dPath=pts.map((v,i)=>(i===0?'M':'L')+toX(i).toFixed(1)+','+toY(v).toFixed(1)).join(' ');
   const dots=pts.map((v,i)=>'<circle cx="'+toX(i).toFixed(1)+'" cy="'+toY(v).toFixed(1)+'" r="3.5" fill="'+cor+'"/>').join('');
   const ult=pts[pts.length-1]??0;
-  return '<path d="'+dPath+'" fill="none" stroke="'+cor+'" stroke-width="2.4"/>'+dots+
-   '<text x="'+(W-PR+6)+'" y="'+(toY(ult)+3.5).toFixed(1)+'" font-size="10" font-weight="800" fill="'+cor+'">'+ult.toFixed(1).replace('.',',')+'%</text>';
+  return '<path d="'+dPath+'" fill="none" stroke="'+cor+'" stroke-width="2.4"/>'+dots;
+ }).join('');
+ const rotulos=separarRotulos1507(fundos.map((f,idx)=>{const pts=(f.p||[]).slice(0,nM),ult=pts[pts.length-1]??0;return {y:toY(ult),txt:ult.toFixed(1).replace('.',',')+'%',cor:cores[idx%cores.length]}}),12,PT,H-PB).map(g=>{
+  /* Mesmo valor em mais de uma linha: um rótulo só, com uma bolinha de cada cor antes do número. */
+  const bol=g.cores.length>1?g.cores.map((c,i)=>'<circle cx="'+(W-PR+9+i*7)+'" cy="'+g.y.toFixed(1)+'" r="3" fill="'+c+'"/>').join(''):'';
+  const x=W-PR+6+(g.cores.length>1?g.cores.length*7+2:0);
+  return bol+'<text x="'+x+'" y="'+(g.y+3.5).toFixed(1)+'" font-size="10" font-weight="800" fill="'+(g.cores.length>1?'currentColor':g.cores[0])+'">'+g.txt+'</text>';
  }).join('');
  const leg=fundos.map((f,idx)=>{
   const cor=cores[idx%cores.length],ult=(f.p||[])[(f.p||[]).length-1]??0,dPp=Number(f.d)||0;
@@ -910,7 +933,7 @@ function desenharSvgFundosCvm(tk,info,meses){
    '<span style="font-family:ui-monospace,monospace;white-space:nowrap"><b>'+ult.toFixed(1).replace('.',',')+'%</b> <span style="color:'+(dPp>0?'#16A34A':dPp<0?'#DC2626':'inherit')+'">('+(dPp>0?'+':'')+dPp.toFixed(1).replace('.',',')+' p.p.)</span></span>'+
   '</div>';
  }).join('');
- return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;overflow:visible">'+grid+ticksX+lines+'</svg>'+
+ return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;overflow:visible">'+grid+ticksX+lines+rotulos+'</svg>'+
   '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;margin-top:8px">'+leg+'</div>'+
   '<p class="scr-hint" style="margin-top:6px">Peso (% do PL) nos 5 fundos ativos de maior alta/convicção (PL ≥ R$ 50 mi, exclui mono-ação/FGTS). Fonte: CVM Dados Abertos (CDA · defasagem legal de 3 meses · '+E(meses[0])+'→'+E(meses[meses.length-1])+').</p>';
 }
@@ -929,6 +952,7 @@ async function carregarBlocoFundosCvm(box){
  }
  if(meta)meta.innerHTML='<b>'+info.nf+' fundos</b> · R$ '+fmt(info.vm,1)+' mi em '+E((base.meses||[]).slice(-1)[0]||'');
  alvo.innerHTML=desenharSvgFundosCvm(tk,info,base.meses||[]);
+ soltarConteiner1507(alvo);
 }
 function hidratarFicha1388(rootEl){
  const root=rootEl||d.getElementById('scr-detail');if(!root)return;
@@ -951,7 +975,10 @@ w.DiarioFichaExtras1390={
   };
   return cardPremioCdiIpca(norm,m,valuation)+blocoAcaoVsCdi(norm,m)+blocoFundosCvm(norm,m);
  },
- hidratar(rootEl){hidratarFicha1388(rootEl)}
+ hidratar(rootEl){hidratarFicha1388(rootEl)},
+ /* v1507: para os testes de tela (rótulos do fim das linhas). */
+ separarRotulos:separarRotulos1507,
+ svgFundos:desenharSvgFundosCvm
 };
 function detail(m,s){
  const tk=s.detailTicker;if(!tk)return '';

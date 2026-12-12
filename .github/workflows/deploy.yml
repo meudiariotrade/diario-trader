@@ -75,6 +75,10 @@ jobs:
         run: |
           npx playwright install --with-deps webkit
           node --test --test-concurrency=1 tests/v1502-analista-motor.test.cjs tests/v1502-analista-worker.test.cjs tests/v1502-analista-tela.test.cjs tests/v1502-analista-app.test.cjs
+      - name: Ajustes v1507 (rótulos do gráfico de fundos, topo da ficha, Cartões no PC, painel do Scanner, sinais só no pregão; telas 1440, 390 e iPhone com WebKit)
+        run: |
+          npx playwright install --with-deps webkit
+          node --test --test-concurrency=1 tests/v1507-*.test.cjs
       - name: Pendências v1501 (opções, Meus Estudos, remoções, Fase 4, NTN-B, ficha de todos os ativos, editorial, calendários)
         run: node --test --test-concurrency=1 tests/v1501-*.test.cjs tests/v1500-ficha-unica-rankings.test.cjs tests/v1500-ficha-unica-tela.test.cjs
       - name: Finalização v1503 (worker de notícias, trava da automacao_log, calendários reconferidos)
@@ -100,6 +104,7 @@ jobs:
             test-results/analises-v581-*.png
             test-results/v810-*.png
             test-results/v1502-*.png
+            test-results/v1507-*.png
           if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
