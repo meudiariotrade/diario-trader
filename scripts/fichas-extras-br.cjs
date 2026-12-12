@@ -309,10 +309,13 @@ async function bancos(listados, hoje, advert) {
     for (const [cn] of listados) {
       const cod = raizParaCod.get(cn.slice(0, 8)); if (!cod) continue;
       const ind = indicadoresBanco(C.get(cod), D.get(cod), R.get(cod));
-      if (Object.keys(ind).length) out.set(cn, { ...ind, data: am.slice(0, 4) + '-' + am.slice(4) });
+      // Fica o trimestre mais completo (o Bacen publica capital antes da DRE); empate fica o mais novo.
+      const at = out.get(cn);
+      if (Object.keys(ind).length && (!at || Object.keys(ind).length > Object.keys(at).length - 1)) out.set(cn, { ...ind, data: am.slice(0, 4) + '-' + am.slice(4) });
     }
-    console.log('IF.data', am, 'bancos com dado:', out.size, 'de', listados.size);
-    if (out.size) break;
+    const completos = [...out.values()].filter((x) => x.eficiencia != null && x.carteira != null && x.basileia != null).length;
+    console.log('IF.data', am, 'bancos com dado:', out.size, 'completos:', completos, 'de', listados.size);
+    if (out.size && completos === out.size) break;
   }
   return out;
 }
