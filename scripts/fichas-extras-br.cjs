@@ -1,5 +1,5 @@
 'use strict';
-// v1498 — Dados extras da ficha das ações B3, só de fontes públicas oficiais (sem Supabase).
+// v1499 — Dados extras da ficha das ações B3, só de fontes públicas oficiais (sem Supabase).
 // Roda no GitHub Actions (a CVM recusa a rede da Cloudflare) e grava dados-publicos/fichas-extras-br.json.
 //  · Códigos: código antigo → código atual. Mesmo CNPJ = troca de código ou classe parada (o histórico segue);
 //    fusão = o código novo é de outra empresa (lista curta conferida à mão, o histórico antigo não é herdado).

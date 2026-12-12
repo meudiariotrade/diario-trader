@@ -1,5 +1,5 @@
 'use strict';
-/* v1498 — Fichas extras B3: códigos antigos → atuais, ITR 12 meses, dívida, free float, acionistas,
+/* v1499 — Fichas extras B3: códigos antigos → atuais, ITR 12 meses, dívida, free float, acionistas,
    remuneração, assembleias e bancos (Bacen IF.data). Fontes públicas, JSON no GitHub, sem Supabase. */
 const test=require('node:test');const assert=require('node:assert');const fs=require('fs');const vm=require('vm');
 const R=f=>fs.readFileSync(f,'utf8');
@@ -67,7 +67,7 @@ test('Bacen IF.data: Basileia em %, eficiência antes da perda esperada, carteir
 
 function carregarFicha(dados,cons){
  const src=R('src/analysis/analises-plus.js');
- const ini=src.indexOf('/* v1498: Fichas extras B3'),fim=src.indexOf('function getGestao(tk){');
+ const ini=src.indexOf('/* v1499: Fichas extras B3'),fim=src.indexOf('function getGestao(tk){');
  assert.ok(ini>0&&fim>ini);
  const fmt=(n,dg=2)=>n==null||!Number.isFinite(Number(n))?'—':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:dg,maximumFractionDigits:dg});
  const ctx={w:{DiarioFichasExtras:dados,DiarioConsensoBtc:{consenso:cons||{}}},d:{getElementById:()=>null},localStorage:{getItem:()=>null,setItem(){}},fetch:()=>Promise.reject(),render(){},
@@ -107,7 +107,7 @@ test('ficha: consenso futuro vale como próximo resultado; data passada é ignor
 });
 
 test('front e coletor: JSON público do GitHub, sem Supabase e sem timers; link só da CVM',()=>{
- const src=R('src/analysis/analises-plus.js');const ini=src.indexOf('/* v1498: Fichas extras B3'),bloco=src.slice(ini,src.indexOf('function getGestao(tk){'));
+ const src=R('src/analysis/analises-plus.js');const ini=src.indexOf('/* v1499: Fichas extras B3'),bloco=src.slice(ini,src.indexOf('function getGestao(tk){'));
  assert.match(bloco,/raw\.githubusercontent\.com\/meudiariotrade\/diario-trader\/main\/dados-publicos\/fichas-extras-br\.json/);
  assert.doesNotMatch(bloco,/supabase\.co|\.from\(|edge|setInterval|setTimeout/i);
  assert.match(src,/rad\\\.cvm\\\.gov\\\.br/);

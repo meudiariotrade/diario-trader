@@ -1,5 +1,5 @@
 'use strict';
-/* v1498 — Ficha do ativo com os dados extras (CVM/Bacen): sem estouro em 390 e 1440 px, mesmo layout. */
+/* v1499 — Ficha do ativo com os dados extras (CVM/Bacen): sem estouro em 390 e 1440 px, mesmo layout. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { expect } = require('playwright/test');

@@ -1263,8 +1263,8 @@ function carregarConsensoBtc(force){
   .catch(()=>null).finally(()=>{_consBtcLoad=0});
  return _consBtcLoad;
 }
-/* v1498: Fichas extras B3 (CVM ITR/FRE/IPE + Bacen IF.data), JSON público, sem Supabase */
-const K_FICHAS='dt-fichas-extras-cache-v1498';let _fichasLoad=0;
+/* v1499: Fichas extras B3 (CVM ITR/FRE/IPE + Bacen IF.data), JSON público, sem Supabase */
+const K_FICHAS='dt-fichas-extras-cache-v1499';let _fichasLoad=0;
 function carregarFichasExtras(force){
  if(!force&&w.DiarioFichasExtras?.empresas)return Promise.resolve(w.DiarioFichasExtras);
  if(w.DIARIO_DEMO)return Promise.resolve(null);
