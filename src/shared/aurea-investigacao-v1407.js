@@ -1584,6 +1584,41 @@
     return atualizado;
   }
 
+  function coletarContextoMacroLocal() {
+    const out = {};
+    try {
+      const mf = typeof w.DiarioMacroFiscal === 'function' ? w.DiarioMacroFiscal() : null;
+      if (mf && typeof mf === 'object') {
+        if (mf.brasil) out.brasil = mf.brasil;
+        if (mf.mundo) out.mundo = mf.mundo;
+      }
+    } catch {}
+    try {
+      const mkt = w.MKT || {};
+      const mercados = {};
+      const pegar = (chave, objVal) => {
+        if (!objVal || typeof objVal !== 'object') return;
+        const px = objVal.preco ?? objVal.p ?? objVal.valor ?? objVal.c ?? null;
+        const varPct = objVal.variacao_pct ?? objVal.chg ?? objVal.var ?? null;
+        if (px != null || varPct != null) {
+          mercados[chave] = { ...(px != null ? { preco: px } : {}), ...(varPct != null ? { variacao_pct: varPct } : {}), fonte: objVal.fonte || 'Painel Mercado', data: objVal.data || new Date().toISOString().slice(0, 10) };
+        }
+      };
+      const mapa = mkt.cotacoes || mkt.indices || mkt.dados || {};
+      for (const k of ['IBOV', 'WIN', 'WDO', 'DI', 'DI1F27', 'NASDAQ', 'IXIC', 'SPX', 'DXY', 'US10Y']) {
+        if (mapa[k]) pegar(k, mapa[k]);
+      }
+      if (Object.keys(mercados).length) out.mercados = mercados;
+    } catch {}
+    try {
+      const webTxt = typeof w.DiarioInteligenciaGlobal?.obterResumoFrescoParaAgente === 'function'
+        ? w.DiarioInteligenciaGlobal.obterResumoFrescoParaAgente('aurea', null, 4)
+        : '';
+      if (webTxt && typeof webTxt === 'string' && webTxt.trim()) out.resumo_ao_vivo = webTxt.trim().slice(0, 1100);
+    } catch {}
+    return Object.keys(out).length ? out : null;
+  }
+
   async function solicitarDebateConselho(dossie, perguntaExtra = '', opts = {}) {
     const token = getToken();
     const finalistasPayload = (dossie.encontradas || []).slice(0, 8).map((e) => ({
@@ -1667,6 +1702,7 @@
           finalistas: finalistasPayload,
           ...(Array.isArray(opts.ativos) && opts.ativos.length ? { ativos: opts.ativos } : {}),
           ...(lerResumoCarteira() ? { carteira: lerResumoCarteira() } : {}),
+          ...(opts.contexto_macro || coletarContextoMacroLocal() ? { contexto_macro: opts.contexto_macro || coletarContextoMacroLocal() } : {}),
           ...(opts.revisao && dossie.tese_original
             ? {
                 tese_anterior: {
@@ -2630,16 +2666,50 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
       ...(Array.isArray(r.riscos_nao_resolvidos) ? r.riscos_nao_resolvidos.map((x) => `Risco em aberto: ${t(x)}`) : []),
       ...(Array.isArray(cm.riscos_ocultos) ? cm.riscos_ocultos.map((x) => `Risco oculto: ${t(x)}`) : []),
     ].filter((x) => x.length > 12);
+    const inv = r.investigacao_estruturada || null;
+    const blocosInv = [];
+    if (inv) {
+      if (inv.pergunta_central) blocosInv.push(`1. Pergunta central: ${inv.pergunta_central}`);
+      if (inv.o_que_aconteceu) blocosInv.push(`2. O que aconteceu: ${inv.o_que_aconteceu}`);
+      if (Array.isArray(inv.evidencias_numeros) && inv.evidencias_numeros.length) {
+        blocosInv.push('3. Evidências e números: ' + inv.evidencias_numeros.slice(0, 6).map((e) => `${e.dado}: ${e.valor} [${e.classificacao} · ${e.fonte}, ${e.data_referencia}]`).join(' | '));
+      }
+      if (inv.expectativa_mercado) blocosInv.push(`4. O que o mercado esperava: ${inv.expectativa_mercado}`);
+      if (inv.surpresa) blocosInv.push(`5. Onde está a surpresa: ${inv.surpresa}`);
+      if (inv.transmissao_mercados?.mecanismo) {
+        const tr = inv.transmissao_mercados;
+        const ativosTxt = Array.isArray(tr.ativos_verificados) && tr.ativos_verificados.length
+          ? ' (' + tr.ativos_verificados.map((a) => `${a.ativo}: ${a.comportamento}`).join('; ') + ')'
+          : '';
+        blocosInv.push(`6. Transmissão entre mercados: ${tr.mecanismo}${ativosTxt}. ${tr.correlacao_vs_causalidade || ''}`.trim());
+      }
+      if (inv.precificacao?.ja_precificado) {
+        blocosInv.push(`7. O que já está precificado: ${inv.precificacao.ja_precificado} ${inv.precificacao.espaco_surpresa || ''}`.trim());
+      }
+      if (inv.evidencias_contrarias?.argumentos_contrarios?.length) {
+        blocosInv.push(`8. Evidências contrárias e alternativas: ${inv.evidencias_contrarias.argumentos_contrarios.slice(0, 3).join(' | ')}`);
+      }
+      if (inv.conclusao_fundamentada) blocosInv.push(`9. Conclusão fundamentada: ${inv.conclusao_fundamentada}`);
+      if (inv.avaliacao_qualidade) {
+        const aq = inv.avaliacao_qualidade;
+        blocosInv.push(`10. Avaliação da investigação — Grau de confiança: ${aq.grau_confianca} | Qualidade das evidências: ${aq.qualidade_evidencias} | Principal evidência favorável: ${aq.principal_evidencia_favoravel} | Principal risco da tese: ${aq.principal_risco_tese} | O que ainda falta descobrir: ${(aq.o_que_falta_descobrir || []).join('; ')}`);
+      }
+    }
     return {
-      titulo: `Conselho · lista curta (${analisadas.length})`,
-      resumo: t(r.sintese_aurea) || 'O Conselho analisou a lista curta.',
+      titulo: inv?.pergunta_central ? `Áurea · Investigação (${analisadas.length ? analisadas.join(', ') : 'Macro & Fundamentos'})` : `Conselho · lista curta (${analisadas.length})`,
+      resumo: inv?.conclusao_fundamentada || t(r.sintese_aurea) || 'O Conselho analisou a lista curta.',
       explicacao: [
-        `Empresas analisadas: ${analisadas.join(', ')}${(dossie.encontradas || []).length > 8 ? ` (as 8 primeiras de ${(dossie.encontradas || []).length})` : ''}.`,
+        ...(analisadas.length ? [`Empresas analisadas: ${analisadas.join(', ')}${(dossie.encontradas || []).length > 8 ? ` (as 8 primeiras de ${(dossie.encontradas || []).length})` : ''}.`] : []),
+        ...blocosInv,
         ...pareceres,
         ...(out?.fallback_deterministico || r.fallback_deterministico ? ['Análise local sem IA: o servidor do Conselho não respondeu agora ou a sessão expirou.'] : []),
       ],
-      contraponto: munger,
-      o_que_observar: observar.slice(0, 8),
+      contraponto: munger || (inv?.evidencias_contrarias?.condicao_invalidacao ? `Invalidação da tese: ${inv.evidencias_contrarias.condicao_invalidacao}` : ''),
+      o_que_observar: [
+        ...(inv?.avaliacao_qualidade?.o_que_falta_descobrir || []).map((x) => `Falta descobrir: ${x}`),
+        ...observar,
+      ].slice(0, 8),
+      ...(inv ? { investigacao_estruturada: inv } : {}),
     };
   }
 

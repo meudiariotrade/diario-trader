@@ -31,6 +31,220 @@ export const VEREDITOS_EVIDENCIA_V1513=Object.freeze({
 });
 
 const NATUREZAS_VALIDAS=new Set(['fato_confirmado','estimativa','hipotese','lacuna']);
+const CLASSIFICACOES_EVIDENCIA_V1517=new Set(['fato_confirmado','expectativa_mercado','interpretacao_aurea','hipotese']);
+
+export const PROTOCOLO_INVESTIGACAO_V1517=
+ 'PROTOCOLO DE INVESTIGAÇÃO ÁUREA (EVIDÊNCIA → TRANSMISSÃO → PRECIFICAÇÃO): '
+ +'1) Investigue antes de concluir. Toda afirmação relevante deve responder a: '
+ +'EVIDÊNCIA (qual dado, indicador, balanço, documento ou fato com fonte e data comprova), '
+ +'TRANSMISSÃO (por qual mecanismo econômico/financeiro afeta empresa, ativo ou mercado) e '
+ +'PRECIFICAÇÃO (o mercado já incorporou aos preços ou ainda há espaço para surpresa). '
+ +'2) Classifique explicitamente cada ponto como: fato_confirmado, expectativa_mercado, interpretacao_aurea ou hipotese. Nunca invente números nem trate hipóteses como fatos. Se faltar dado, declare a lacuna. '
+ +'3) Análise de surpresa: compare resultado divulgado vs consenso, indicador vs expectativa, guidance atual vs anterior e reação do mercado vs tamanho/direção da surpresa (pergunta central: "O que aconteceu que o mercado ainda não esperava?"). Sem consenso confiável nos dados, informe explicitamente que não foi possível medir a surpresa. '
+ +'4) Transmissão entre mercados: NUNCA presuma propagação automática (ex.: queda de Big Tech EUA não implica automaticamente queda de Ibovespa/WIN ou alta de WDO/DI). Verifique comportamento de Nasdaq/S&P500, DXY, juros americanos (US10Y/Fed), fluxo para emergentes, Ibovespa, WIN, WDO e DI, correlação histórica vs causalidade e fatores locais. Quando não houver evidência suficiente de transmissão, declare isso explicitamente. '
+ +'5) Contestação da própria tese: antes de concluir, procure evidências confirmatórias, evidências contrárias, explicações alternativas, dados invalidadores e o que precisaria acontecer para a tese cair. Se houver contradição relevante nas evidências, apresente os dois lados e reduza o grau de confiança. '
+ +'6) Avaliação da qualidade da investigação (derivada das evidências reais, nunca arbitrária): informe grau_confianca (alto|medio|baixo), qualidade_evidencias (forte|moderada|limitada), principal_evidencia_favoravel, principal_risco_tese e o_que_falta_descobrir. '
+ +'7) Estrutura adaptável de 10 tópicos em investigacao_estruturada (omita/simplifique tópicos que não se apliquem a perguntas simples): '
+ +'(1) Pergunta central da investigação; (2) O que aconteceu; (3) Evidências e números encontrados; (4) O que o mercado esperava; (5) Onde está a surpresa; (6) Mecanismo de transmissão para outros ativos ou mercados; (7) O que já está precificado; (8) Evidências contrárias e explicações alternativas; (9) Conclusão fundamentada; (10) Grau de confiança e informações que ainda faltam.';
+
+export function normalizarContextoMacroV1517(raw){
+ if(!obj(raw))return null;
+ const out={};
+ const pushObj=(k,src)=>{
+  if(!obj(src))return;
+  const sub={};
+  for(const [sk,sv] of Object.entries(src).slice(0,20)){
+   if(typeof sv==='number'&&Number.isFinite(sv))sub[sk]=sv;
+   else if(typeof sv==='string'&&sv.trim())sub[sk]=txt(sv,180);
+   else if(obj(sv)&&(sv.valor!=null||sv.preco!=null||sv.variacao_pct!=null)){
+    sub[sk]={
+     ...(sv.valor!=null?{valor:sv.valor}:{}),
+     ...(sv.preco!=null?{preco:sv.preco}:{}),
+     ...(sv.variacao_pct!=null?{variacao_pct:sv.variacao_pct}:{}),
+     ...(sv.data?{data:txt(String(sv.data),32)}:{}),
+     ...(sv.fonte?{fonte:txt(String(sv.fonte),80)}:{})
+    };
+   }
+  }
+  if(Object.keys(sub).length)out[k]=sub;
+ };
+ pushObj('brasil',raw.brasil);
+ pushObj('mundo',raw.mundo);
+ pushObj('mercados',raw.mercados);
+ pushObj('consenso',raw.consenso);
+ if(Array.isArray(raw.noticias_web)){
+  out.noticias_web=raw.noticias_web.slice(0,6).flatMap(n=>{
+   if(!obj(n)||!txt(n.titulo,180))return [];
+   return [{titulo:txt(n.titulo,180),fonte:txt(n.fonte,80)||'Web',data:txt(n.data,32)||'n/d',resumo:txt(n.resumo||n.trecho,240)}];
+  });
+ }
+ if(typeof raw.resumo_ao_vivo==='string'&&raw.resumo_ao_vivo.trim())out.resumo_ao_vivo=txt(raw.resumo_ao_vivo,1200);
+ return Object.keys(out).length?out:null;
+}
+
+export function avaliarQualidadeInvestigacaoV1517({evidencias=[],lacunas=[],consensoDisponivel=false,evidenciaTransmissaoSuficiente=null,contradicoes=[],modoDeterministico=false,rawQualidade=null}={}){
+ const confirmadas=evidencias.filter(e=>e?.classificacao==='fato_confirmado').length;
+ const nLacunas=lacunas.length;
+ const nContradicoes=contradicoes.length;
+ let qualidade='limitada';
+ if(!modoDeterministico&&confirmadas>=4&&nLacunas<=2)qualidade='forte';
+ else if(confirmadas>=2)qualidade='moderada';
+
+ let confianca='baixo';
+ if(!modoDeterministico&&qualidade==='forte'&&consensoDisponivel&&nContradicoes<=1&&evidenciaTransmissaoSuficiente!==false){
+  confianca='alto';
+ }else if(!modoDeterministico&&qualidade!=='limitada'&&confirmadas>=2){
+  confianca='medio';
+ }
+ if(nContradicoes>=2&&confianca==='alto')confianca='medio';
+ if(evidenciaTransmissaoSuficiente===false&&confianca==='alto')confianca='medio';
+ if(!consensoDisponivel&&confianca==='alto')confianca='medio';
+
+ const qRaw=obj(rawQualidade)?rawQualidade:{};
+ const ordemConf={baixo:0,medio:1,alto:2};
+ const ordemQual={limitada:0,moderada:1,forte:2};
+ const rawConf=['alto','medio','baixo'].includes(String(qRaw.grau_confianca||'').toLowerCase())?String(qRaw.grau_confianca).toLowerCase():null;
+ const rawQual=['forte','moderada','limitada'].includes(String(qRaw.qualidade_evidencias||'').toLowerCase())?String(qRaw.qualidade_evidencias).toLowerCase():null;
+ const grauFinal=rawConf&&ordemConf[rawConf]<=ordemConf[confianca]?rawConf:confianca;
+ const qualFinal=rawQual&&ordemQual[rawQual]<=ordemQual[qualidade]?rawQual:qualidade;
+
+ const faltantesBase=[
+  ...(!consensoDisponivel?['Consenso de mercado / estimativas anteriores confiáveis para medir a magnitude exata da surpresa.']:[]),
+  ...(evidenciaTransmissaoSuficiente===false?['Evidência quantitativa de transmissão direta entre o evento analisado e os ativos brasileiros (WIN, WDO, DI).']:[]),
+  ...lacunas.slice(0,4)
+ ];
+ const faltantesIA=(Array.isArray(qRaw.o_que_falta_descobrir)?qRaw.o_que_falta_descobrir:[]).slice(0,5).map(x=>clean(x,240)).filter(Boolean);
+ const oQueFalta=[...new Set([...faltantesIA,...faltantesBase])].slice(0,6);
+ const primEv=evidencias.find(e=>e.classificacao==='fato_confirmado');
+
+ return {
+  grau_confianca:grauFinal,
+  qualidade_evidencias:qualFinal,
+  principal_evidencia_favoravel:clean(qRaw.principal_evidencia_favoravel,320)||(primEv?`${primEv.dado}: ${primEv.valor} (${primEv.fonte})`:'Sem evidência quantitativa primária confirmada nesta rodada.'),
+  principal_risco_tese:clean(qRaw.principal_risco_tese,320)||contradicoes[0]||'Ausência de dados completos ou mudança de premissas operacionais/macroeconômicas.',
+  o_que_falta_descobrir:oQueFalta.length?oQueFalta:['Divulgação de novos resultados oficiais e revisões de consenso.'],
+  justificativa_classificacao:`Confiança ${grauFinal} e evidências ${qualFinal==='forte'?'fortes':qualFinal==='moderada'?'moderadas':'limitadas'} com base em ${confirmadas} fato(s) confirmado(s), ${nLacunas} lacuna(s) auditada(s)${consensoDisponivel?', consenso disponível':', sem consenso completo'}${evidenciaTransmissaoSuficiente===false?', sem comprovação de transmissão direta para ativos locais':''}.`
+ };
+}
+
+export function normalizarInvestigacaoEstruturadaV1517(rawInv,ctx={}){
+ const r=obj(rawInv)?rawInv:{};
+ const perfis=Array.isArray(ctx.perfisGraham)?ctx.perfisGraham:[];
+ const macro=ctx.contextoMacro||null;
+ const munger=ctx.contestacaoMunger||null;
+
+ const evidenciasIA=(Array.isArray(r.evidencias_numeros)?r.evidencias_numeros:[]).slice(0,14).flatMap(ev=>{
+  if(!obj(ev)||!txt(ev.dado,180))return [];
+  const cls=CLASSIFICACOES_EVIDENCIA_V1517.has(ev.classificacao)?ev.classificacao:'interpretacao_aurea';
+  return [{
+   dado:clean(ev.dado,180),
+   valor:clean(String(ev.valor??''),140)||'n/d',
+   fonte:clean(ev.fonte,120)||'Dados da investigação',
+   data_referencia:clean(ev.data_referencia,40)||'Não informada',
+   classificacao:cls
+  }];
+ });
+
+ const evidenciasBase=[];
+ for(const p of perfis.slice(0,2)){
+  const m=p.metricas||{};
+  const dt=p.referencia_indicadores||String(p.data||'').slice(0,10)||'Não informada';
+  const fnt=`${p.ticker} · ${p.fonte||'SEC/CVM'}`;
+  const pushM=(label,val,suf='')=>{
+   if(val!=null&&val!==''&&Number.isFinite(Number(val))){
+    evidenciasBase.push({dado:`${p.ticker} · ${label}`,valor:`${val}${suf}`,fonte:fnt,data_referencia:dt,classificacao:'fato_confirmado'});
+   }
+  };
+  pushM('P/L',m.pl??m.pe,'x');
+  pushM('EV/EBITDA',m.ev_ebitda,'x');
+  pushM('ROE',m.roe,'%');
+  pushM('ROIC',m.roic,'%');
+  pushM('Margem Líquida',m.margem_liquida,'%');
+  pushM('FCF Yield',m.fcf_yield,'%');
+  pushM('CAPEX',m.capex,'');
+  pushM('Fluxo de Caixa Livre',m.fcf,'');
+ }
+ if(macro?.mundo?.us_10y?.valor!=null)evidenciasBase.push({dado:'US Treasury 10Y',valor:`${macro.mundo.us_10y.valor}%`,fonte:macro.mundo.us_10y.fonte||'Macro Global',data_referencia:macro.mundo.us_10y.data||'Atual',classificacao:'fato_confirmado'});
+ if(macro?.brasil?.selic_meta?.valor!=null)evidenciasBase.push({dado:'Selic Meta',valor:`${macro.brasil.selic_meta.valor}%`,fonte:macro.brasil.selic_meta.fonte||'BCB',data_referencia:macro.brasil.selic_meta.data||'Atual',classificacao:'fato_confirmado'});
+ if(macro?.mercados){
+  for(const [k,v] of Object.entries(macro.mercados).slice(0,6)){
+   const val=obj(v)?(v.variacao_pct!=null?`${v.preco!=null?v.preco+' · ':''}${v.variacao_pct>0?'+':''}${v.variacao_pct}%`:String(v.preco??v.valor??'')):String(v);
+   if(val)evidenciasBase.push({dado:`Mercado · ${k.toUpperCase()}`,valor:val,fonte:(obj(v)&&v.fonte)||'Painel de Mercado',data_referencia:(obj(v)&&v.data)||'Sessão atual',classificacao:'fato_confirmado'});
+  }
+ }
+
+ const seenEv=new Set();
+ const evidencias=[...evidenciasIA,...evidenciasBase].filter(ev=>{
+  const k=`${ev.dado.toLowerCase()}|${ev.valor}`;
+  if(seenEv.has(k))return false;seenEv.add(k);return true;
+ }).slice(0,14);
+
+ const consensoDisponivel=Boolean(macro?.consenso&&Object.keys(macro.consenso).length)||(typeof r.expectativa_mercado==='string'&&r.expectativa_mercado.length>=25&&!/n[aã]o foi poss[ií]vel|aus[eê]ncia de consenso|sem consenso/i.test(r.expectativa_mercado));
+ const expectativaMercado=clean(r.expectativa_mercado,600)||(consensoDisponivel?'Expectativas registradas no contexto de consenso fornecido.':'Não há consenso confiável ou estimativa anterior disponível nos dados carregados para medir expectativa com precisão.');
+ const surpresa=clean(r.surpresa,600)||(consensoDisponivel?'Comparar direção e magnitude do dado realizado frente ao consenso fornecido.':'Não foi possível medir a surpresa por ausência de consenso ou guidance anterior confiável nos dados disponíveis.');
+
+ const trRaw=obj(r.transmissao_mercados)?r.transmissao_mercados:{};
+ const ativosVerificados=(Array.isArray(trRaw.ativos_verificados)?trRaw.ativos_verificados:[]).slice(0,8).flatMap(a=>{
+  if(!obj(a)||!txt(a.ativo,40))return [];
+  return [{
+   ativo:clean(a.ativo,40),
+   comportamento:clean(a.comportamento,160)||'Sem cotação verificada',
+   evidencia_transmissao:clean(a.evidencia_transmissao,240)||'Não confirmada'
+  }];
+ });
+ const evidenciaSuficiente=typeof trRaw.evidencia_suficiente==='boolean'?trRaw.evidencia_suficiente:(ativosVerificados.length>=2&&!/n[aã]o h[aá] evid[eê]ncia|insuficiente|sem evid[eê]ncia/i.test(String(trRaw.correlacao_vs_causalidade||'')));
+ const transmissaoMercados={
+  mecanismo:clean(trRaw.mecanismo,600)||'Transmissão entre mercados depende de canal verificável (juros americanos, dólar global, fluxo para emergentes e fatores locais) — não presumir propagação automática.',
+  ativos_verificados:ativosVerificados,
+  correlacao_vs_causalidade:clean(trRaw.correlacao_vs_causalidade,400)||'Correlação eventual não comprova causalidade; fatores domésticos (fiscal, Selic/DI, fluxo local) podem dominar WIN, WDO e DI.',
+  evidencia_suficiente:evidenciaSuficiente,
+  fatores_locais:clean(trRaw.fatores_locais,350)||'Verificar agenda local (Copom/Selic, fiscal, fluxo estrangeiro B3) antes de atribuir movimento local a evento externo.'
+ };
+
+ const prRaw=obj(r.precificacao)?r.precificacao:{};
+ const precificacao={
+  ja_precificado:clean(prRaw.ja_precificado,500)||'Avaliar múltiplos atuais frente ao histórico e reação recente dos preços para distinguir o que já está no preço.',
+  espaco_surpresa:clean(prRaw.espaco_surpresa,450)||'Espaço para surpresa depende de revisão futura de FCF, margens ou trajetória de juros frente ao embutido nos múltiplos.',
+  base:clean(prRaw.base,260)||'Múltiplos e preços disponíveis no dossiê.'
+ };
+
+ const ecRaw=obj(r.evidencias_contrarias)?r.evidencias_contrarias:{};
+ const argumentosContrarios=(Array.isArray(ecRaw.argumentos_contrarios)?ecRaw.argumentos_contrarios:(munger?.argumentos_contrarios||[])).slice(0,6).map(x=>clean(x,320)).filter(Boolean);
+ const explicacoesAlternativas=(Array.isArray(ecRaw.explicacoes_alternativas)?ecRaw.explicacoes_alternativas:[]).slice(0,5).map(x=>clean(x,320)).filter(Boolean);
+ const evidenciasContrarias={
+  argumentos_contrarios:argumentosContrarios.length?argumentosContrarios:['Ausência de evidência conclusiva impede descartar leitura oposta sobre retorno do capital ou reação de mercado.'],
+  explicacoes_alternativas:explicacoesAlternativas.length?explicacoesAlternativas:['Movimentos observados podem refletir rotação setorial, juros globais ou fatores domésticos independentes da tese principal.'],
+  condicao_invalidacao:clean(ecRaw.condicao_invalidacao,400)||munger?.condicao_invalidacao||'Deterioração sustentada de FCF/margens ou ausência de retorno mensurável sobre o capital investido.'
+ };
+
+ const lacunasAll=[
+  ...(Array.isArray(ctx.lacunas)?ctx.lacunas:[]),
+  ...perfis.flatMap(p=>Array.isArray(p.lacunas)?p.lacunas:[])
+ ].filter(Boolean);
+
+ const avaliacaoQualidade=avaliarQualidadeInvestigacaoV1517({
+  evidencias,
+  lacunas:lacunasAll,
+  consensoDisponivel,
+  evidenciaTransmissaoSuficiente:evidenciaSuficiente,
+  contradicoes:evidenciasContrarias.argumentos_contrarios,
+  modoDeterministico:ctx.modoDeterministico===true,
+  rawQualidade:r.avaliacao_qualidade
+ });
+
+ return {
+  pergunta_central:clean(r.pergunta_central,280)||clean(ctx.pergunta,240)||'Investigação macroeconômica e fundamentalista',
+  o_que_aconteceu:clean(r.o_que_aconteceu,700)||clean(ctx.sintese,600)||'Síntese factual baseada nos dados disponíveis.',
+  evidencias_numeros:evidencias,
+  expectativa_mercado:expectativaMercado,
+  surpresa,
+  transmissao_mercados:transmissaoMercados,
+  precificacao,
+  evidencias_contrarias:evidenciasContrarias,
+  conclusao_fundamentada:clean(r.conclusao_fundamentada,800)||clean(ctx.sintese,700)||'Conclusão condicionada às evidências confirmadas e lacunas declaradas.',
+  avaliacao_qualidade:avaliacaoQualidade
+ };
+}
 
 const ALIAS_EMPRESAS_V1513=Object.freeze([
  [/\bmeta(?:\s+platforms)?\b/i,{ticker:'META',mercado:'US'}],
@@ -390,13 +604,22 @@ export function normalizarInvestigacaoV1407(raw,especialistasSelecionados=[],ctx
   conclusao_evidencia:relatorioGestora.veredito_evidencia,
   conclusao_evidencia_label:relatorioGestora.veredito_label,
   fontes_rastreaveis:fontesRastreaveis,
+  investigacao_estruturada:normalizarInvestigacaoEstruturadaV1517(raw.investigacao_estruturada,{
+   pergunta:ctx.pergunta,
+   sintese,
+   perfisGraham:ctx.perfisGraham,
+   contextoMacro:ctx.contextoMacro,
+   contestacaoMunger,
+   lacunas:[...(etapaAGraham.lacunas||[]),...(riscosNaoResolvidos||[])],
+   modoDeterministico:false
+  }),
   ...(revisaoComparativa?{revisao_comparativa:revisaoComparativa}:{}),
   rotulo_interpretacao:'INTERPRETAÇÃO DA IA'
  };
 }
 
 /** Fallback determinístico quando provedores de IA estão fora do ar — 100% baseado nos dados reais. */
-export function gerarFallbackDeterministicoV1407({pergunta='',filtros=[],finalistas=[],especialistas=[],cobertura={},perfisGraham=[],carteira=null}={}){
+export function gerarFallbackDeterministicoV1407({pergunta='',filtros=[],finalistas=[],especialistas=[],cobertura={},perfisGraham=[],carteira=null,contextoMacro=null}={}){
  const n=finalistas.length;
  const nomes=finalistas.slice(0,5).map(f=>`${f.ticker} (${f.mercado})`).join(', ');
  const filtrosTxt=filtros.length?filtros.map(f=>f.label||f.campo).join(' · '):'nenhum filtro restritivo aplicado';
@@ -528,6 +751,15 @@ export function gerarFallbackDeterministicoV1407({pergunta='',filtros=[],finalis
   conclusao_evidencia:'inconclusiva',
   conclusao_evidencia_label:VEREDITOS_EVIDENCIA_V1513.inconclusiva,
   fontes_rastreaveis:fontesRastreaveis,
+  investigacao_estruturada:normalizarInvestigacaoEstruturadaV1517(null,{
+   pergunta,
+   sintese,
+   perfisGraham,
+   contextoMacro,
+   contestacaoMunger,
+   lacunas:p0?.lacunas||['Motor de IA indisponível nesta rodada.'],
+   modoDeterministico:true
+  }),
   rotulo_interpretacao:'MODO DETERMINÍSTICO (IA INDISPONÍVEL)',
   fallback_deterministico:true
  };
@@ -560,7 +792,7 @@ const SYS_INVESTIGACAO='Você é Áurea, estrategista-chefe do Conselho do Diár
  +'8) RELATÓRIO GESTORA (16 seções): redação editorial profunda, objetiva e rastreável. Em veredito_evidencia use EXATAMENTE uma das 4 chaves: "sustentada", "parcialmente_sustentada", "inconclusiva" ou "enfraquecida". '
  +'9) NUNCA recomende compra, venda, aumento ou redução de posição nem prometa retorno. '
  +'10) Nas perguntas_sugeridas, sugira 3 a 4 próximos passos coerentes com os filtros JÁ aplicados — NUNCA repita filtros ativos. '
- +PROTOCOLO_GRAHAM_V1014+' '+PROTOCOLO_EDITORIAL_V1057;
+ +PROTOCOLO_INVESTIGACAO_V1517+' '+PROTOCOLO_GRAHAM_V1014+' '+PROTOCOLO_EDITORIAL_V1057;
 
 export async function investigacaoAureaV1407(request,env,deps={}){
  if(request.headers.get('Origin')!==ORIGIN)return json({erro:'Origem não autorizada'},403);
@@ -585,6 +817,7 @@ export async function investigacaoAureaV1407(request,env,deps={}){
  const estagio=['triagem','refinamento','debate','final','equity_research'].includes(body?.estagio)?body.estagio:'triagem';
  const cobertura=obj(body?.cobertura)?body.cobertura:{descricao:'Brasil (CVM/B3) e EUA (SEC EDGAR/NYSE/Nasdaq)'};
  const carteira=normalizarCarteiraV1513(body?.carteira);
+ const contextoMacro=normalizarContextoMacroV1517(body?.contexto_macro);
  const teseAnterior=obj(body?.tese_anterior)?{
   data:txt(body.tese_anterior.data,40),
   veredito:txt(body.tese_anterior.veredito,40),
@@ -639,6 +872,7 @@ export async function investigacaoAureaV1407(request,env,deps={}){
   perfis_graham_v1014:perfisResumo,
   finalistas:finalistas.slice(0,8),
   ...(carteira?{carteira}:{}),
+  ...(contextoMacro?{contexto_macro:contextoMacro}:{}),
   ...(teseAnterior?{tese_anterior:teseAnterior}:{})
  };
 
@@ -656,10 +890,11 @@ export async function investigacaoAureaV1407(request,env,deps={}){
   +'"relatorio_gestora":{"titulo":"descoberta principal","resumo_executivo":"...","tese_em_uma_frase":"...","o_que_esta_acontecendo":"...","o_que_os_numeros_revelam":"...","o_que_o_mercado_pode_ignorar":"...","por_que_gera_valor":"...","analise_graham":"...","contestacao_munger":"...","vantagem_helmer":"...","debate_mesa_redonda":"...","valuation_e_premissas":"...","catalisadores":["..."],"riscos_e_invalidacao":["..."],"indicadores_acompanhar":["..."],"conclusao":"...","veredito_evidencia":"sustentada|parcialmente_sustentada|inconclusiva|enfraquecida"},'
   +'"fontes_rastreaveis":[{"fonte":"SEC EDGAR / CVM / RI","periodo":"exercício/trimestre","data_referencia":"YYYY-MM-DD","natureza":"fato_confirmado|estimativa|hipotese|lacuna"}],'
   +(teseAnterior?'"revisao_comparativa":{"o_que_confirmou":["..."],"o_que_falhou":["..."],"segue_inconclusivo":["..."]},':'')
+  +'"investigacao_estruturada":{"pergunta_central":"...","o_que_aconteceu":"...","evidencias_numeros":[{"dado":"...","valor":"...","fonte":"...","data_referencia":"YYYY-MM-DD","classificacao":"fato_confirmado|expectativa_mercado|interpretacao_aurea|hipotese"}],"expectativa_mercado":"consenso/guidance ou declaração de ausência","surpresa":"o que o mercado ainda não esperava ou declaração de impossibilidade de medir","transmissao_mercados":{"mecanismo":"...","ativos_verificados":[{"ativo":"Nasdaq|US10Y|DXY|IBOV|WIN|WDO|DI","comportamento":"...","evidencia_transmissao":"..."}],"correlacao_vs_causalidade":"...","evidencia_suficiente":true,"fatores_locais":"..."},"precificacao":{"ja_precificado":"...","espaco_surpresa":"...","base":"..."},"evidencias_contrarias":{"argumentos_contrarios":["..."],"explicacoes_alternativas":["..."],"condicao_invalidacao":"..."},"conclusao_fundamentada":"...","avaliacao_qualidade":{"grau_confianca":"alto|medio|baixo","qualidade_evidencias":"forte|moderada|limitada","principal_evidencia_favoravel":"...","principal_risco_tese":"...","o_que_falta_descobrir":["..."]}},'
   +'"perguntas_sugeridas":["próxima pergunta contextual que NÃO repete filtros já ativos"]'
   +'}.';
 
- const ctxNorm={pergunta,perfisGraham,finalistas};
+ const ctxNorm={pergunta,perfisGraham,finalistas,contextoMacro};
  const validar=raw=>normalizarInvestigacaoV1407(raw,especialistas,ctxNorm);
  let gen=null;
  try{
@@ -673,7 +908,7 @@ export async function investigacaoAureaV1407(request,env,deps={}){
  }catch{gen=null;}
 
  if(!gen||gen.error||!gen.text){
-  const fb=gerarFallbackDeterministicoV1407({pergunta,filtros,finalistas,especialistas,cobertura,perfisGraham,carteira});
+  const fb=gerarFallbackDeterministicoV1407({pergunta,filtros,finalistas,especialistas,cobertura,perfisGraham,carteira,contextoMacro});
   return json({ok:true,resultado:fb,perfis_graham:perfisResumo,modelo:'deterministico-local',fallback_deterministico:true});
  }
 
@@ -681,7 +916,7 @@ export async function investigacaoAureaV1407(request,env,deps={}){
  try{rawObj=JSON.parse(gen.text)?.resultado}catch{}
  const resultado=validar(rawObj);
  if(!resultado){
-  const fb=gerarFallbackDeterministicoV1407({pergunta,filtros,finalistas,especialistas,cobertura,perfisGraham,carteira});
+  const fb=gerarFallbackDeterministicoV1407({pergunta,filtros,finalistas,especialistas,cobertura,perfisGraham,carteira,contextoMacro});
   return json({ok:true,resultado:fb,perfis_graham:perfisResumo,modelo:'deterministico-local',fallback_deterministico:true});
  }
 
