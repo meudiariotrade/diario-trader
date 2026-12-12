@@ -439,7 +439,7 @@
  function htmlMenu(){
   const it=(id,nome,papel)=>'<button type="button" role="menuitemradio" aria-checked="'+(st.agente===id&&st.ligado)+'" class="aia-item" data-aia-agente="'+id+'"><strong>'+nome+'</strong><span>'+papel+'</span></button>';
   return it('aurea','Áurea','Análise inteligente: contexto, tendência e cenário')+it('livermore','Livermore','Análise técnica: price action, estrutura e gatilhos')+
-   (st.ligado?'<button type="button" role="menuitem" class="aia-item aia-item-sair" data-aia-encerrar="1"><strong>Encerrar controle do gráfico</strong><span>Volta ao gráfico do TradingView</span></button>':'');
+   (st.ligado?'<button type="button" role="menuitem" class="aia-item aia-item-sair" data-aia-encerrar="1" data-no-hold="1"><strong>Encerrar controle do gráfico</strong><span>Volta ao gráfico do TradingView</span></button>':'');
  }
  function abrirMenu(btn){
   const painel=btn.closest('.tech-tv-panel');if(!painel)return;
@@ -531,7 +531,7 @@
    '<button type="button" class="btn s" data-aia-limpar="1">Limpar marcações da IA</button>'+
    '<button type="button" class="btn s" data-aia-ocultar="1" aria-pressed="'+st.ocultas+'">'+(st.ocultas?'Exibir marcações':'Ocultar marcações')+'</button>'+
    (st.usuarioMexeu&&st.analise?'<button type="button" class="btn s" data-aia-enquadrar="1">Enquadrar a análise</button>':'')+
-   '<button type="button" class="btn s" data-aia-encerrar="1">Encerrar controle do gráfico</button></div>'+
+   '<button type="button" class="btn s" data-aia-encerrar="1" data-no-hold="1">Encerrar controle do gráfico</button></div>'+
    '<p class="aia-status" role="status" aria-live="polite">'+E(st.carregando?'Carregando candles de '+(st.ativo?.ticker||'')+'…':st.erro||st.status)+'</p>'+
    '<div class="aia-res">'+htmlResultado()+'</div>'+htmlHistorico()+
    '<p class="aia-rodape">Hipóteses para estudo, não recomendação; nenhuma ordem é enviada. Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a>.</p>';

@@ -58,7 +58,11 @@ async function abrirTecnico(page, base) {
   await aba.click();
   await expect(page.locator('#an-title')).toContainText('Técnico');
   await expect(page.locator('#tech-tv-mount iframe.tech-tv-iframe')).toHaveCount(1, { timeout: 20000 });
-  /* Sessão de teste (SESS é a variável global do app): token falso, só para a rota simulada da IA. */
+  await sessao(page);
+}
+/* Sessão de teste (SESS é a variável global do app): token falso, só para a rota simulada da IA. No
+ * WebKit a inicialização do login termina depois e limpa a sessão, por isso ela é posta de novo antes de cada pedido. */
+async function sessao(page) {
   await page.evaluate(() => { SESS = { uid: 'u-v1502', at: 'token-de-teste-com-mais-de-vinte-caracteres' }; });
 }
 
@@ -125,11 +129,13 @@ async function cenario(tipo, nome, opcoes) {
     assert.ok(pedidosCandles.some((k) => k === paridade.tk + '|' + paridade.tf), 'candles pedidos à mesma rota do Técnico: ' + pedidosCandles.join(','));
 
     /* Livermore desenha; Áurea desenha outra análise; cada um mantém a sua. */
+    await sessao(page);
     await painel.locator('[data-aia-acao="completa"]').click();
     await comDiag(page, () => [...erros, ...consoleErros.slice(-5)], 'livermore', () => expect(painel.locator('.aia-status')).toContainText('Livermore desenhou', { timeout: 20000 }));
     const idsLiv = await page.evaluate(() => window.DiarioAnalistaIA._st.analise.marcas.map((m) => m.id).join(','));
     await painel.locator('[data-aia-agente="aurea"]').first().click();
     await expect(painel.locator('.aia-cab strong').first()).toHaveText('Áurea');
+    await sessao(page);
     await painel.locator('[data-aia-acao="sr"]').click();
     await expect(painel.locator('.aia-status')).toContainText('Áurea desenhou', { timeout: 20000 });
     const idsAur = await page.evaluate(() => window.DiarioAnalistaIA._st.analise.marcas.map((m) => m.id).join(','));
