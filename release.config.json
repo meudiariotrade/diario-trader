@@ -1,5 +1,5 @@
 {
-  "version": 1504,
+  "version": 1506,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -17,6 +17,7 @@
   ],
   "lazy": [
     "arte.js",
+    "lightweight-charts-v5.js",
     "cnpi.js",
     "estudos.js",
     "ingles.js"

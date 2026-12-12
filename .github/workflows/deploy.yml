@@ -71,6 +71,10 @@ jobs:
       - run: npm run check
       - name: Fichas extras v1499 e ficha única no Rankings v1500 (dados e tela 390/1440)
         run: node --test --test-concurrency=1 tests/v1499-fichas-extras.test.cjs tests/v1499-fichas-extras-tela.test.cjs tests/analises-mobile-v1227.test.cjs tests/rankings-fiis-mobile.test.cjs tests/v1500-ficha-unica-tela.test.cjs
+      - name: Analista IA no gráfico do Técnico v1502 (motor, rota da IA, tela 390/1440, app no desktop e no iPhone com WebKit)
+        run: |
+          npx playwright install --with-deps webkit
+          node --test --test-concurrency=1 tests/v1502-analista-motor.test.cjs tests/v1502-analista-worker.test.cjs tests/v1502-analista-tela.test.cjs tests/v1502-analista-app.test.cjs
       - name: Pendências v1501 (opções, Meus Estudos, remoções, Fase 4, NTN-B, ficha de todos os ativos, editorial, calendários)
         run: node --test --test-concurrency=1 tests/v1501-*.test.cjs tests/v1500-ficha-unica-rankings.test.cjs tests/v1500-ficha-unica-tela.test.cjs
       - name: Finalização v1503 (worker de notícias, trava da automacao_log, calendários reconferidos)
@@ -95,6 +99,7 @@ jobs:
           path: |
             test-results/analises-v581-*.png
             test-results/v810-*.png
+            test-results/v1502-*.png
           if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
