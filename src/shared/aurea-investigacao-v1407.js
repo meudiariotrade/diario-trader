@@ -1171,6 +1171,9 @@
       total_universo: 0,
       eliminadas_por_dado_ausente: 0,
       debate_conselho: null,
+      tese_original: null,
+      revisoes_tese: [],
+      perfis_graham: [],
       relatorio_comparativo: [],
       perguntas_abertas: [],
       mensagens: [],
@@ -1425,7 +1428,163 @@
     }
   }
 
-  async function solicitarDebateConselho(dossie, perguntaExtra = '') {
+  const ALIAS_ALVOS_V1513 = [
+    [/\bmeta(?:\s+platforms)?\b/i, 'META', 'US'],
+    [/\bnvidia\b/i, 'NVDA', 'US'],
+    [/\bmicrosoft\b/i, 'MSFT', 'US'],
+    [/\bapple\b/i, 'AAPL', 'US'],
+    [/\b(?:alphabet|google)\b/i, 'GOOGL', 'US'],
+    [/\bamazon\b/i, 'AMZN', 'US'],
+    [/\bamd\b|\badvanced\s+micro\b/i, 'AMD', 'US'],
+    [/\bbroadcom\b/i, 'AVGO', 'US'],
+    [/\btsmc\b|\btaiwan\s+semiconductor\b/i, 'TSM', 'US'],
+    [/\bqualcomm\b/i, 'QCOM', 'US'],
+    [/\bintel\b/i, 'INTC', 'US'],
+    [/\brealty\s+income\b/i, 'O', 'US'],
+    [/\bprologis\b/i, 'PLD', 'US'],
+    [/\bamerican\s+tower\b/i, 'AMT', 'US'],
+    [/\bita[uú](?:\s+unibanco)?\b/i, 'ITUB4', 'BR'],
+    [/\bbradesco\b/i, 'BBDC4', 'BR'],
+    [/\bbanco\s+do\s+brasil\b/i, 'BBAS3', 'BR'],
+    [/\bbtg(?:\s+pactual)?\b/i, 'BPAC11', 'BR'],
+    [/\bpetrobras\b/i, 'PETR4', 'BR'],
+    [/\bvale\b/i, 'VALE3', 'BR'],
+    [/\bweg\b/i, 'WEGE3', 'BR'],
+    [/\bambev\b/i, 'ABEV3', 'BR'],
+    [/\bsabesp\b/i, 'SBSP3', 'BR'],
+    [/\beletrobras\b/i, 'ELET3', 'BR'],
+  ];
+
+  /** Identifica empresas/tickers citados em perguntas de tese profunda e localiza no universo real (CVM/SEC). */
+  function extrairAlvosTexto(texto, universoObj) {
+    const q = String(texto || '').trim();
+    if (!q) return [];
+    const encontrados = [];
+    const seen = new Set();
+    const empresas = Array.isArray(universoObj?.empresas) ? universoObj.empresas : [];
+    const addTk = (tk, mkt) => {
+      const t = String(tk || '').toUpperCase().trim();
+      if (!t || seen.has(t)) return;
+      seen.add(t);
+      const match = empresas.find((e) => e.ticker === t && (!mkt || e.mercado === mkt)) || empresas.find((e) => e.ticker === t);
+      if (match) encontrados.push(match);
+      else encontrados.push({ ticker: t, mercado: mkt || (/^[A-Z]{4}(?:3|4|5|6|7|8|11B?)$/.test(t) ? 'BR' : 'US'), nome: t, chave: `${mkt || 'US'}:${t}` });
+    };
+    for (const m of q.match(/\b[A-Z]{4}(?:3|4|5|6|7|8|11B?)\b/g) || []) addTk(m, 'BR');
+    for (const m of q.matchAll(/(?:^|\s)\$([A-Z]{1,5}(?:\.[A-Z])?)\b|\b(?:ticker|NASDAQ|NYSE|AMEX)\s*:\s*([A-Za-z]{1,5}(?:\.[A-Za-z])?)\b/gi)) {
+      addTk(m[1] || m[2], 'US');
+    }
+    for (const [rx, tk, mkt] of ALIAS_ALVOS_V1513) {
+      if (rx.test(q)) addTk(tk, mkt);
+    }
+    return encontrados.slice(0, 5);
+  }
+
+  /** Lê resumo mínimo e somente leitura da carteira (ticker + peso + setor) para o Markowitz, sem PII. */
+  function lerResumoCarteira() {
+    try {
+      const lista = Array.isArray(w.CARTEIRA) ? w.CARTEIRA : (Array.isArray(w.__DIARIO_CARTEIRA__) ? w.__DIARIO_CARTEIRA__ : null);
+      if (!lista || !lista.length) return null;
+      const itens = lista
+        .map((p) => ({
+          ticker: String(p?.ticker || p?.ativo || '').toUpperCase().trim(),
+          valor: Number(p?.valorAtual || p?.valor || (Number(p?.qtd || 0) * Number(p?.precoAtual || p?.pm || 0)) || 0),
+          setor: String(p?.setor || ''),
+          mercado: String(p?.mercado || (/^[A-Z]{4}\d{1,2}$/.test(String(p?.ticker || '')) ? 'BR' : 'US')),
+        }))
+        .filter((x) => x.ticker && Number.isFinite(x.valor) && x.valor > 0);
+      const total = itens.reduce((acc, x) => acc + x.valor, 0);
+      if (!(total > 0)) return null;
+      const posicoes = itens
+        .sort((a, b) => b.valor - a.valor)
+        .slice(0, 12)
+        .map((x) => ({ ticker: x.ticker, peso_pct: Math.round((x.valor / total) * 1000) / 10, setor: x.setor, mercado: x.mercado }));
+      const usdVal = itens.filter((x) => x.mercado === 'US').reduce((acc, x) => acc + x.valor, 0);
+      return { total_posicoes: itens.length, usd_pct: Math.round((usdVal / total) * 1000) / 10, posicoes };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Compara novos dados/resultados contra a tese original preservada sem sobrescrevê-la. */
+  function compararRevisaoTese(teseOriginal, novoResultado, dadosAtuais = []) {
+    const revIA = novoResultado?.revisao_comparativa;
+    const oQueConfirmou = Array.isArray(revIA?.o_que_confirmou) ? [...revIA.o_que_confirmou] : [];
+    const oQueFalhou = Array.isArray(revIA?.o_que_falhou) ? [...revIA.o_que_falhou] : [];
+    const segueInconclusivo = Array.isArray(revIA?.segue_inconclusivo) ? [...revIA.segue_inconclusivo] : [];
+
+    const origDados = Array.isArray(teseOriginal?.dados_financeiros) ? teseOriginal.dados_financeiros : [];
+    for (const atual of Array.isArray(dadosAtuais) ? dadosAtuais.slice(0, 3) : []) {
+      const prev = origDados.find((x) => x.ticker === atual.ticker);
+      if (!prev) continue;
+      if (Number.isFinite(atual.margem_liquida) && Number.isFinite(prev.margem_liquida) && Math.abs(atual.margem_liquida - prev.margem_liquida) >= 1) {
+        const d = (atual.margem_liquida - prev.margem_liquida).toFixed(1);
+        if (atual.margem_liquida > prev.margem_liquida) oQueConfirmou.push(`${atual.ticker}: margem líquida avançou ${d} p.p. (${prev.margem_liquida}% → ${atual.margem_liquida}%).`);
+        else oQueFalhou.push(`${atual.ticker}: margem líquida recuou ${d} p.p. (${prev.margem_liquida}% → ${atual.margem_liquida}%).`);
+      }
+      if (Number.isFinite(atual.roe) && Number.isFinite(prev.roe) && Math.abs(atual.roe - prev.roe) >= 1.5) {
+        const d = (atual.roe - prev.roe).toFixed(1);
+        if (atual.roe > prev.roe) oQueConfirmou.push(`${atual.ticker}: ROE subiu ${d} p.p. (${prev.roe}% → ${atual.roe}%).`);
+        else oQueFalhou.push(`${atual.ticker}: ROE caiu ${d} p.p. (${prev.roe}% → ${atual.roe}%).`);
+      }
+    }
+    if (!oQueConfirmou.length && !oQueFalhou.length) {
+      segueInconclusivo.push('Ainda não houve divulgação financeira divergente suficiente para alterar as premissas originais.');
+    }
+    return {
+      data: new Date().toISOString(),
+      veredito_evidencia: novoResultado?.conclusao_evidencia || novoResultado?.relatorio_gestora?.veredito_evidencia || 'inconclusiva',
+      veredito_label: novoResultado?.conclusao_evidencia_label || novoResultado?.relatorio_gestora?.veredito_label || 'Tese inconclusiva',
+      o_que_confirmou: oQueConfirmou.slice(0, 5),
+      o_que_falhou: oQueFalhou.slice(0, 5),
+      segue_inconclusivo: segueInconclusivo.slice(0, 5),
+      dados_financeiros: (Array.isArray(dadosAtuais) ? dadosAtuais : []).slice(0, 5),
+    };
+  }
+
+  /** Preserva a tese original de forma imutável e registra revisões subsequentes em dossie.revisoes_tese. */
+  function registrarTeseNoDossie(dossie, resultado, { perfisGraham = [], revisao = false } = {}) {
+    if (!dossie || !resultado) return dossie;
+    const dadosSnapshot = (dossie.encontradas || []).slice(0, 5).map((e) => ({
+      ticker: e.ticker,
+      mercado: e.mercado,
+      periodo: e.periodo || null,
+      roe: e.roe ?? null,
+      roic: e.roic ?? null,
+      margem_liquida: e.margem_liquida ?? null,
+      crescimento_receita: e.crescimento_receita ?? null,
+      divida_liq_pl: e.divida_liq_pl ?? null,
+      pl: e.pl ?? null,
+      pvp: e.pvp ?? null,
+    }));
+    const atualizado = {
+      ...dossie,
+      atualizado_em: new Date().toISOString(),
+      debate_conselho: resultado,
+      perfis_graham: Array.isArray(perfisGraham) && perfisGraham.length ? perfisGraham : (dossie.perfis_graham || []),
+      revisoes_tese: Array.isArray(dossie.revisoes_tese) ? [...dossie.revisoes_tese] : [],
+    };
+    if (!atualizado.tese_original) {
+      atualizado.tese_original = {
+        data: new Date().toISOString(),
+        pergunta_original: dossie.pergunta_original || dossie.titulo || '',
+        evidencias: resultado.fontes_rastreaveis || [],
+        dados_financeiros: dadosSnapshot,
+        parecer_graham: resultado.etapa_a_graham || (resultado.pareceres || []).find((p) => p.id === 'graham') || null,
+        contestacao_munger: resultado.contestacao_munger || null,
+        debate_mesa: resultado.etapa_d_mesa || { concordancias: resultado.concordancias || [], divergencias: resultado.divergencias || [] },
+        conclusao_original: resultado.relatorio_gestora?.conclusao || resultado.sintese_aurea || '',
+        veredito_evidencia: resultado.conclusao_evidencia || resultado.relatorio_gestora?.veredito_evidencia || 'inconclusiva',
+        veredito_label: resultado.conclusao_evidencia_label || resultado.relatorio_gestora?.veredito_label || 'Tese inconclusiva',
+        tese_em_uma_frase: resultado.relatorio_gestora?.tese_em_uma_frase || '',
+      };
+    } else if (revisao) {
+      atualizado.revisoes_tese.push(compararRevisaoTese(atualizado.tese_original, resultado, dadosSnapshot));
+    }
+    return atualizado;
+  }
+
+  async function solicitarDebateConselho(dossie, perguntaExtra = '', opts = {}) {
     const token = getToken();
     const finalistasPayload = (dossie.encontradas || []).slice(0, 8).map((e) => ({
       ticker: e.ticker,
@@ -1500,12 +1659,24 @@
         ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(90000) } : {}),
         body: JSON.stringify({
           pergunta: perguntaExtra || dossie.pergunta_original || 'Analisar finalistas da investigação',
-          estagio: finalistasPayload.length <= 6 ? 'final' : 'debate',
+          estagio: opts.estagio || (finalistasPayload.length <= 6 ? 'equity_research' : 'debate'),
           filtros: dossie.filtros_ativos,
           cobertura: dossie.cobertura,
           total_encontradas: dossie.encontradas.length,
           total_eliminadas: dossie.eliminadas.length,
           finalistas: finalistasPayload,
+          ...(Array.isArray(opts.ativos) && opts.ativos.length ? { ativos: opts.ativos } : {}),
+          ...(lerResumoCarteira() ? { carteira: lerResumoCarteira() } : {}),
+          ...(opts.revisao && dossie.tese_original
+            ? {
+                tese_anterior: {
+                  data: dossie.tese_original.data,
+                  veredito: dossie.tese_original.veredito_evidencia,
+                  tese_em_uma_frase: dossie.tese_original.tese_em_uma_frase,
+                  premissas: (dossie.tese_original.debate_mesa?.premissas_nao_comprovadas || []).slice(0, 5),
+                },
+              }
+            : {}),
         }),
       });
       const out = await r.json().catch(() => null);
@@ -1577,6 +1748,150 @@
     return `<span style="display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid ${cor}66;color:${cor};background:${cor}18">${esc(st)}</span>`;
   }
 
+  function badgeNaturezaHtml(nat) {
+    const map = {
+      fato_confirmado: ['FATO CONFIRMADO', '#10b981'],
+      estimativa: ['ESTIMATIVA', '#38bdf8'],
+      hipotese: ['HIPÓTESE', '#f59e0b'],
+      lacuna: ['LACUNA', '#94a3b8'],
+    };
+    const [lbl, cor] = map[nat] || map.hipotese;
+    return `<span style="display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid ${cor}66;color:${cor};background:${cor}18">${lbl}</span>`;
+  }
+
+  function badgeVereditoHtml(veredito, label) {
+    const cores = {
+      sustentada: '#10b981',
+      parcialmente_sustentada: '#38bdf8',
+      inconclusiva: '#f59e0b',
+      enfraquecida: '#ef4444',
+    };
+    const cor = cores[veredito] || '#f59e0b';
+    return `<span style="display:inline-block;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid ${cor}66;color:${cor};background:${cor}18">${esc(label || 'Tese inconclusiva')}</span>`;
+  }
+
+  function renderRelatorioGestoraHtml(dossie) {
+    const deb = dossie?.debate_conselho;
+    const rel = deb?.relatorio_gestora;
+    if (!deb || !rel) {
+      return `<div style="padding:14px;border-radius:12px;background:var(--bg2,rgba(128,128,128,.06));border:1px solid var(--bd,rgba(128,128,128,.22));display:grid;gap:10px">
+        <div style="font-size:13px;line-height:1.5"><b>Relatório Editorial — Padrão de Gestora (16 seções)</b><br>Execute a investigação em 4 etapas (<b>Graham</b> · <b>Descobertas Estruturais</b> · <b>Contestação de Munger</b> · <b>Mesa Redonda</b>) sobre as finalistas ou sobre uma empresa específica (ex.: <i>Meta, NVDA, WEGE3, ITUB4, O</i>).</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn s" data-inv-rodar-conselho ${uiState.carregandoIA ? 'disabled' : ''} style="background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:var(--ac,#9a6b16)">
+            ${uiState.carregandoIA ? '⏳ Investigando (4 etapas)…' : '🧠 Rodar Investigação Completa (4 Etapas)'}
+          </button>
+        </div>
+      </div>`;
+    }
+    const listaHtml = (arr, vazio = 'Nenhum ponto registrado nesta rodada.') =>
+      Array.isArray(arr) && arr.length
+        ? `<ul style="margin:4px 0 0;padding-left:18px;font-size:12.5px;line-height:1.5">${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`
+        : `<p style="margin:4px 0 0;font-size:12px;opacity:.72">${esc(vazio)}</p>`;
+    const bloco = (num, titulo, corpo, id = '') =>
+      `<article ${id ? `id="${id}"` : ''} class="inv-sec" style="padding:12px 14px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.05));border:1px solid var(--bd,rgba(128,128,128,.18))">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.7;margin-bottom:4px">${num}. ${esc(titulo)}</div>
+        <div style="font-size:13px;line-height:1.55">${corpo}</div>
+      </article>`;
+
+    const descCards = Array.isArray(deb.etapa_b_descobertas) && deb.etapa_b_descobertas.length
+      ? `<div style="display:grid;gap:8px;margin-top:8px">${deb.etapa_b_descobertas
+          .map(
+            (d) => `<div style="padding:10px;border-radius:8px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.25);font-size:12px;line-height:1.45">
+              <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px"><b>${esc(d.o_que_identificado)}</b>${badgeNaturezaHtml(d.natureza)}</div>
+              <div><b>Evidência:</b> ${esc(d.evidencia)}</div>
+              ${d.por_que_gera_valor ? `<div><b>Por que gera valor:</b> ${esc(d.por_que_gera_valor)}</div>` : ''}
+              ${d.impacto_financeiro ? `<div><b>Impacto financeiro:</b> ${esc(d.impacto_financeiro)}</div>` : ''}
+              ${d.prazo_condicao ? `<div><b>Prazo / condição:</b> ${esc(d.prazo_condicao)}</div>` : ''}
+              ${d.como_invalidar ? `<div style="color:#f59e0b"><b>Como invalidar:</b> ${esc(d.como_invalidar)}</div>` : ''}
+            </div>`
+          )
+          .join('')}</div>`
+      : '';
+
+    const grahamDetalhes = deb.etapa_a_graham
+      ? `<div style="margin-top:8px;font-size:12px;opacity:.9"><b>Modelo setorial:</b> ${esc(deb.etapa_a_graham.modelo_setorial || 'geral')}</div>
+         ${deb.etapa_a_graham.pontos_fortes?.length ? `<div style="margin-top:6px;font-size:12px"><b>Pontos fortes:</b>${listaHtml(deb.etapa_a_graham.pontos_fortes)}</div>` : ''}
+         ${deb.etapa_a_graham.lacunas?.length ? `<div style="margin-top:6px;font-size:12px;color:#f59e0b"><b>Lacunas auditadas:</b>${listaHtml(deb.etapa_a_graham.lacunas)}</div>` : ''}`
+      : '';
+
+    const mungerDetalhes = deb.contestacao_munger
+      ? `${deb.contestacao_munger.argumentos_contrarios?.length ? `<div style="margin-top:6px;font-size:12px"><b>Argumentos contrários:</b>${listaHtml(deb.contestacao_munger.argumentos_contrarios)}</div>` : ''}
+         ${deb.contestacao_munger.premissas_frageis?.length ? `<div style="margin-top:6px;font-size:12px"><b>Premissas frágeis:</b>${listaHtml(deb.contestacao_munger.premissas_frageis)}</div>` : ''}
+         ${deb.contestacao_munger.condicao_invalidacao ? `<div style="margin-top:6px;font-size:12px"><b>Invalidação objetiva:</b> ${esc(deb.contestacao_munger.condicao_invalidacao)}</div>` : ''}`
+      : '';
+
+    const mesaDetalhes = deb.etapa_d_mesa
+      ? `${deb.etapa_d_mesa.concordancias?.length ? `<div style="margin-top:6px;font-size:12px"><b>Concordâncias:</b>${listaHtml(deb.etapa_d_mesa.concordancias)}</div>` : ''}
+         ${deb.divergencias?.length ? `<div style="margin-top:6px;font-size:12px"><b>Divergências reais:</b><ul style="margin:4px 0 0;padding-left:18px">${deb.divergencias.map((dv) => `<li><b>${esc(dv.tema)}:</b> ${dv.lado_a ? `${esc(dv.lado_a)} vs. ${esc(dv.lado_b)} — ` : ''}${esc(dv.resumo)}</li>`).join('')}</ul></div>` : ''}
+         ${deb.etapa_d_mesa.premissas_nao_comprovadas?.length ? `<div style="margin-top:6px;font-size:12px"><b>Premissas não comprovadas:</b>${listaHtml(deb.etapa_d_mesa.premissas_nao_comprovadas)}</div>` : ''}`
+      : '';
+
+    const fontesHtml = Array.isArray(deb.fontes_rastreaveis) && deb.fontes_rastreaveis.length
+      ? `<div id="inv-sec-fontes" style="padding:12px 14px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.05));border:1px solid var(--bd,rgba(128,128,128,.18))">
+          <div style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.75;margin-bottom:8px">Fontes e Rastreabilidade</div>
+          <div style="overflow-x:auto"><table class="inv-tab" style="width:100%;border-collapse:collapse;font-size:12px">
+            <thead><tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.2));text-align:left;opacity:.8"><th style="padding:5px">Fonte</th><th>Período</th><th>Data ref.</th><th>Natureza</th></tr></thead>
+            <tbody>${deb.fontes_rastreaveis.map((f) => `<tr style="border-bottom:1px solid var(--bg2,rgba(128,128,128,.08))"><td class="inv-l1" style="padding:5px">${esc(f.fonte)}</td><td data-l="Período">${esc(f.periodo)}</td><td data-l="Data ref.">${esc(f.data_referencia)}</td><td data-l="Natureza">${badgeNaturezaHtml(f.natureza)}</td></tr>`).join('')}</tbody>
+          </table></div>
+        </div>`
+      : '';
+
+    const histHtml = dossie.tese_original
+      ? `<div id="inv-sec-historico" style="padding:12px 14px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.05));border:1px solid var(--bd,rgba(128,128,128,.18))">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <div style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.75">Histórico da Tese (Original Preservada)</div>
+            <button type="button" class="btn s" data-inv-revisar-tese ${uiState.carregandoIA ? 'disabled' : ''} style="font-size:11.5px;padding:4px 10px">${uiState.carregandoIA ? '⏳ Atualizando…' : '🔄 Revisitar e atualizar tese'}</button>
+          </div>
+          <div style="font-size:12px;line-height:1.45;margin-bottom:6px"><b>Tese original (${esc(String(dossie.tese_original.data || '').slice(0, 10))}):</b> ${badgeVereditoHtml(dossie.tese_original.veredito_evidencia, dossie.tese_original.veredito_label)}<div style="margin-top:4px;opacity:.88">${esc(dossie.tese_original.conclusao_original || dossie.tese_original.tese_em_uma_frase)}</div></div>
+          ${(dossie.revisoes_tese || []).length
+            ? `<div style="display:grid;gap:6px;margin-top:8px">${dossie.revisoes_tese
+                .map(
+                  (rv, idx) => `<div style="padding:8px 10px;border-radius:8px;background:rgba(245,197,66,.06);border:1px solid rgba(245,197,66,.22);font-size:12px">
+                    <b>Revisão #${idx + 1} (${esc(String(rv.data || '').slice(0, 10))}):</b> ${badgeVereditoHtml(rv.veredito_evidencia, rv.veredito_label)}
+                    ${rv.o_que_confirmou?.length ? `<div style="color:#10b981;margin-top:3px"><b>Confirmou:</b> ${rv.o_que_confirmou.map(esc).join(' · ')}</div>` : ''}
+                    ${rv.o_que_falhou?.length ? `<div style="color:#ef4444;margin-top:3px"><b>Falhou:</b> ${rv.o_que_falhou.map(esc).join(' · ')}</div>` : ''}
+                    ${rv.segue_inconclusivo?.length ? `<div style="opacity:.82;margin-top:3px"><b>Inconclusivo:</b> ${rv.segue_inconclusivo.map(esc).join(' · ')}</div>` : ''}
+                  </div>`
+                )
+                .join('')}</div>`
+            : '<div style="font-size:11.5px;opacity:.72">Nenhuma revisão posterior registrada ainda. Ao revisitar, a tese original continua preservada para comparação.</div>'}
+        </div>`
+      : '';
+
+    return `<div class="inv-relatorio-gestora" style="display:grid;gap:10px">
+      <div style="padding:14px;border-radius:12px;background:rgba(192,132,252,.07);border:1px solid rgba(192,132,252,.28)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+          <span style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ac,#9a6b16)">1. RELATÓRIO DE EQUITY RESEARCH · PADRÃO DE GESTORA</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${badgeVereditoHtml(rel.veredito_evidencia, rel.veredito_label)}${badgeStatusHtml(deb.rotulo_interpretacao || STATUS_EVIDENCIA.IA)}</div>
+        </div>
+        <h3 style="margin:2px 0 8px;font-size:16px;line-height:1.35">${esc(rel.titulo)}</h3>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn s" data-inv-rodar-conselho ${uiState.carregandoIA ? 'disabled' : ''} style="font-size:11.5px;padding:4px 10px">${uiState.carregandoIA ? '⏳ Investigando…' : '🧠 Reexecutar 4 Etapas'}</button>
+          <button type="button" class="btn s" data-inv-revisar-tese ${uiState.carregandoIA ? 'disabled' : ''} style="font-size:11.5px;padding:4px 10px">🔄 Revisitar Tese</button>
+          <button type="button" class="btn s" data-inv-aba="conselho" style="font-size:11.5px;padding:4px 10px">Debate Completo</button>
+          <button type="button" class="btn s" data-inv-aba="evidencias" style="font-size:11.5px;padding:4px 10px">Matriz de Evidências</button>
+        </div>
+      </div>
+      ${bloco(2, 'Resumo executivo', esc(rel.resumo_executivo))}
+      ${bloco(3, 'A tese em uma frase', `<b>${esc(rel.tese_em_uma_frase)}</b>`)}
+      ${bloco(4, 'O que está acontecendo com a empresa', esc(rel.o_que_esta_acontecendo))}
+      ${bloco(5, 'O que os números revelam', esc(rel.o_que_os_numeros_revelam))}
+      ${bloco(6, 'O que o mercado pode estar ignorando', `${esc(rel.o_que_o_mercado_pode_ignorar)}${descCards}`, 'inv-sec-descobertas')}
+      ${bloco(7, 'Por que essa descoberta pode gerar valor', esc(rel.por_que_gera_valor))}
+      ${bloco(8, 'Análise fundamentalista de Graham', `${esc(rel.analise_graham)}${grahamDetalhes}`, 'inv-sec-graham')}
+      ${bloco(9, 'Contestação de Munger', `${esc(rel.contestacao_munger)}${mungerDetalhes}`, 'inv-sec-munger')}
+      ${bloco(10, 'Vantagem competitiva de Helmer', esc(rel.vantagem_helmer))}
+      ${bloco(11, 'Debate da Mesa Redonda', `${esc(rel.debate_mesa_redonda)}${mesaDetalhes}`, 'inv-sec-mesa')}
+      ${bloco(12, 'Valuation e premissas', esc(rel.valuation_e_premissas))}
+      ${bloco(13, 'Catalisadores', listaHtml(rel.catalisadores))}
+      ${bloco(14, 'Riscos e invalidação', listaHtml(rel.riscos_e_invalidacao))}
+      ${bloco(15, 'Indicadores que devem ser acompanhados', listaHtml(rel.indicadores_acompanhar))}
+      ${bloco(16, 'Conclusão da investigação', `<div style="margin-bottom:6px">${badgeVereditoHtml(rel.veredito_evidencia, rel.veredito_label)}</div><div>${esc(rel.conclusao)}</div>`)}
+      ${fontesHtml}
+      ${histHtml}
+    </div>`;
+  }
+
   function renderEstudioHtml(dossie, todosDossies) {
     const cob = dossie.cobertura;
     const cobTxt = cob
@@ -1588,6 +1903,7 @@
 
     const tabs = [
       ['finalistas', `Finalistas (${dossie.encontradas?.length || 0})`],
+      ['relatorio', 'Relatório Gestora'],
       ['comparativo', 'Comparativo'],
       ['evidencias', 'Matriz de Evidências'],
       ['conselho', 'Debate do Conselho'],
@@ -1622,6 +1938,8 @@
             .join('')}
           </tbody></table></div>`;
       }
+    } else if (uiState.aba === 'relatorio') {
+      corpoAba = renderRelatorioGestoraHtml(dossie);
     } else if (uiState.aba === 'comparativo') {
       const comp = dossie.relatorio_comparativo || gerarRelatorioComparativo(dossie.encontradas);
       corpoAba = comp.length
@@ -1992,16 +2310,40 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
       } else if (cmd.acao === 'ver_eliminadas') {
         uiState.aba = 'eliminadas';
       } else if (cmd.acao === 'debater') {
-        uiState.aba = 'conselho';
+        uiState.aba = 'relatorio';
         uiState.carregandoIA = true;
         montarNaTela();
-        const resp = await solicitarDebateConselho(atual, q);
-        atual.debate_conselho = resp.resultado;
-        atualizarDossieNaLista(atual);
+        const resp = await solicitarDebateConselho(atual, q, { estagio: 'equity_research' });
+        const comTese = registrarTeseNoDossie(atual, resp.resultado, { perfisGraham: resp.perfis_graham || [] });
+        atualizarDossieNaLista(comTese);
         uiState.carregandoIA = false;
       } else {
-        const { dossie } = executarEtapaInvestigacao(atual, q, uni);
-        atualizarDossieNaLista(dossie);
+        const alvos = extrairAlvosTexto(q, uni);
+        if (alvos.length && !cmd.filtros.length) {
+          const foco = {
+            ...atual,
+            pergunta_original: atual.pergunta_original || q,
+            titulo: q.slice(0, 72),
+            cobertura: uni.cobertura,
+            encontradas: alvos.map((e) => ({ ...e, score_quant: scoreQuantitativo(e) })),
+            relatorio_comparativo: gerarRelatorioComparativo(alvos),
+            mensagens: [...(atual.mensagens || []), { papel: 'usuario', texto: q, em: new Date().toISOString() }],
+          };
+          uiState.aba = 'relatorio';
+          uiState.carregandoIA = true;
+          atualizarDossieNaLista(foco);
+          montarNaTela();
+          const resp = await solicitarDebateConselho(foco, q, {
+            estagio: 'equity_research',
+            ativos: alvos.map((a) => ({ ticker: a.ticker, mercado: a.mercado })),
+          });
+          const comTese = registrarTeseNoDossie(foco, resp.resultado, { perfisGraham: resp.perfis_graham || [] });
+          atualizarDossieNaLista(comTese);
+          uiState.carregandoIA = false;
+        } else {
+          const { dossie } = executarEtapaInvestigacao(atual, q, uni);
+          atualizarDossieNaLista(dossie);
+        }
       }
     } catch (e) {
       uiState.erro = 'Erro ao processar investigação: ' + String(e?.message || e);
@@ -2081,9 +2423,21 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
         const { atual } = garantirDossieAtivo(uni);
         uiState.carregandoIA = true;
         montarNaTela();
-        const resp = await solicitarDebateConselho(atual);
-        atual.debate_conselho = resp.resultado;
-        atualizarDossieNaLista(atual);
+        const resp = await solicitarDebateConselho(atual, '', { estagio: 'equity_research' });
+        const comTese = registrarTeseNoDossie(atual, resp.resultado, { perfisGraham: resp.perfis_graham || [] });
+        atualizarDossieNaLista(comTese);
+        uiState.carregandoIA = false;
+        montarNaTela();
+        return;
+      }
+      if (t?.closest?.('[data-inv-revisar-tese]')) {
+        const uni = await carregarUniversoReal(true);
+        const { atual } = garantirDossieAtivo(uni);
+        uiState.carregandoIA = true;
+        montarNaTela();
+        const resp = await solicitarDebateConselho(atual, atual.pergunta_original || '', { estagio: 'equity_research', revisao: true });
+        const comRev = registrarTeseNoDossie(atual, resp.resultado, { perfisGraham: resp.perfis_graham || [], revisao: true });
+        atualizarDossieNaLista(comRev);
         uiState.carregandoIA = false;
         montarNaTela();
       }
@@ -2405,6 +2759,10 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     ehPedidoDebateChat,
     dossieRecenteChat,
     precoJustoEmpresa,
+    extrairAlvosTexto,
+    registrarTeseNoDossie,
+    compararRevisaoTese,
+    renderRelatorioGestoraHtml,
     conectarBridgeChatAurea,
   });
 });

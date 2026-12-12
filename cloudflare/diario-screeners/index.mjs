@@ -128,7 +128,7 @@ const screenersWorker={
   if(url.pathname==='/v1/aurea-radio')return radioAureaV1406(request,env);
   if(url.pathname==='/v1/aurea-imagem')return aureaImagem(request,env,ctx,{fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
   if(url.pathname==='/v1/aurea-debate')return debateV1013(request,env,{ctx,fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
-  if(url.pathname==='/v1/aurea-investigacao')return investigacaoAureaV1407(request,env);
+  if(url.pathname==='/v1/aurea-investigacao')return investigacaoAureaV1407(request,env,{ctx,fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
   if(url.pathname==='/v1/aurea-tese')return revisarTeseV1439(request,env);/* v1439: Conselho revisa uma tese registrada */
   if(url.pathname==='/v1/caixa-debate')return debaterCaixaV1496(request,env);/* v1496: debate da tese sobre o caixa real (ficha) */
   if(url.pathname==='/v1/analista-grafico')return analisarGraficoV1502(request,env);/* v1502: Áurea e Livermore no gráfico do Técnico */
