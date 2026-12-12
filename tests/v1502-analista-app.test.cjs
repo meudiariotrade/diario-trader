@@ -61,9 +61,12 @@ async function abrirTecnico(page, base) {
   await sessao(page);
 }
 /* Sessão de teste (SESS é a variável global do app): token falso, só para a rota simulada da IA. No
- * WebKit a inicialização do login termina depois e limpa a sessão, por isso ela é posta de novo antes de cada pedido. */
+ * WebKit a inicialização do login termina depois e limpa a sessão, por isso ela é posta de novo antes de cada pedido.
+ * v1507: a sessão leva o projeto atual e uma validade longa. Sem isso, qualquer sincronização em segundo plano
+ * (tok()) a apagava no meio do teste; o dono das análises mudava para "local" e a análise do Livermore ficava
+ * gravada com outra chave, sumindo ao trocar de agente ou ao recarregar (falha intermitente no iPhone/WebKit). */
 async function sessao(page) {
-  await page.evaluate(() => { SESS = { uid: 'u-v1502', at: 'token-de-teste-com-mais-de-vinte-caracteres' }; });
+  await page.evaluate(() => { SESS = { uid: 'u-v1502', at: 'token-de-teste-com-mais-de-vinte-caracteres', projectUrl: String(window.SUPA_URL || '').replace(/\/$/, ''), exp: Date.now() + 36e5 }; });
 }
 
 async function diag(page, erros, rotulo) {
