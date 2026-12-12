@@ -196,6 +196,8 @@ self.addEventListener('push',e=>{
   });
   // showNotification resolvido não garante banner visível; registra só o evento processado.
   await pushDiagSalvar('ultimo',d.tag||'');
+  // v1501: aviso de Meus Estudos dado pelo servidor; com o app aberto, ele registra sem avisar de novo.
+  if(d.data&&d.data.me&&typeof d.data.me==='object'){try{for(const c of await self.clients.matchAll({type:'window',includeUncontrolled:true}))c.postMessage({meDisparo:d.data.me})}catch(_){}}
  })());
 });
-self.addEventListener('notificationclick',e=>{e.waitUntil(pushDiagSalvar('clique',e.notification.tag||''));e.notification.close();const g=e.notification.data||{},u=new URL('./?go='+encodeURIComponent(g.go||'mercado')+(g.r?'&r='+encodeURIComponent(g.r):''),self.registration.scope).href;e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>{const c=l.find(x=>x.url.startsWith(self.registration.scope));if(c){c.postMessage({go:g.go||'mercado',r:g.r||''});return c.focus()}return self.clients.openWindow(u)}))});
+self.addEventListener('notificationclick',e=>{e.waitUntil(pushDiagSalvar('clique',e.notification.tag||''));e.notification.close();const g=e.notification.data||{},me=g.me&&/^[A-Za-z0-9_-]{1,60}$/.test(String(g.me.estudo||''))?String(g.me.estudo):'',u=new URL(me?'./?me='+encodeURIComponent(me):'./?go='+encodeURIComponent(g.go||'mercado')+(g.r?'&r='+encodeURIComponent(g.r):''),self.registration.scope).href;e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>{const c=l.find(x=>x.url.startsWith(self.registration.scope));if(c){c.postMessage(me?{meAbrir:me}:{go:g.go||'mercado',r:g.r||''});return c.focus()}return self.clients.openWindow(u)}))});
