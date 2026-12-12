@@ -135,6 +135,16 @@ async function cenario(tipo, nome, opcoes) {
     await painel.locator('[data-aia-acao="completa"]').click();
     await comDiag(page, () => [...erros, ...consoleErros.slice(-5)], 'livermore', () => expect(painel.locator('.aia-status')).toContainText('Livermore desenhou', { timeout: 20000 }));
     const idsLiv = await page.evaluate(() => window.DiarioAnalistaIA._st.analise.marcas.map((m) => m.id).join(','));
+    /* Gráfico limpo: no modo essencial poucas marcações no gráfico; "Mostrar tudo" traz todas e volta. */
+    const limpo = await page.evaluate(() => { const st = window.DiarioAnalistaIA._st; return { det: st.detalhe, vis: window.DiarioAnalistaIA._visiveis(st.analise).length, tot: st.analise.marcas.filter((m) => m.forma !== 'info').length, linhas: st.linhas.length, medias: st.medias.length }; });
+    assert.equal(limpo.det, 'essencial');
+    assert.ok(limpo.vis >= 1 && limpo.vis <= 5 && limpo.vis <= limpo.tot, 'essencial: ' + JSON.stringify(limpo));
+    assert.ok(limpo.linhas <= 3 && limpo.medias === 0, 'essencial sem excesso de linhas e sem médias: ' + JSON.stringify(limpo));
+    await painel.locator('[data-aia-detalhe]').click();
+    await expect(painel.locator('[data-aia-detalhe]')).toHaveAttribute('aria-pressed', 'true');
+    assert.equal(await page.evaluate(() => window.DiarioAnalistaIA._visiveis(window.DiarioAnalistaIA._st.analise).length), limpo.tot, 'mostrar tudo traz todas as marcações');
+    await painel.locator('[data-aia-detalhe]').click();
+    await expect(painel.locator('[data-aia-detalhe]')).toHaveAttribute('aria-pressed', 'false');
     await painel.locator('[data-aia-agente="aurea"]').first().click();
     await expect(painel.locator('.aia-cab strong').first()).toHaveText('Áurea');
     await sessao(page);

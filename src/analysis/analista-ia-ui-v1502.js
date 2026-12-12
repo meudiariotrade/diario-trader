@@ -29,7 +29,7 @@
   agente:null,ligado:false,chave:'',tf:'',ativo:null,
   chart:null,velas:null,vol:null,prim:null,linhas:[],medias:[],marcadores:null,chartEl:null,
   ctx:null,tMs:[],carregando:false,abort:null,abortIa:null,erro:'',
-  analise:null,comparar:null,ocultas:false,usuarioMexeu:false,programatico:0,
+  analise:null,comparar:null,ocultas:false,detalhe:lerDetalhe(),usuarioMexeu:false,programatico:0,
   historico:[],status:'',avisos:[],eventosNovos:[],ultimoMon:0,ultimoPx:null,timer:null,ultimaBusca:0,
   menuAberto:false
  };
@@ -190,11 +190,41 @@
  }
 
  /* ---------------- marcações → gráfico ---------------- */
+ /* v1502: gráfico limpo. No modo essencial só entram as marcações que decidem a operação; o resto fica na
+  * lista abaixo do gráfico e volta com "Mostrar tudo". Linhas não repetem o preço, que já está no eixo. */
+ const PLANO_CURTO={gatilho:'Entrada',stop:'Stop',alvo1:'Alvo 1',alvo2:'Alvo 2',alvo3:'Alvo 3'};
+ function lerDetalhe(){try{return localStorage.getItem('diario.aia.detalhe')==='completo'?'completo':'essencial'}catch{return 'essencial'}}
  function curto(m){
-  const r=String(m.rotulo||'');
-  if(m.tipo==='suporte')return 'S '+br(m.precoMin)+'–'+br(m.precoMax);
-  if(m.tipo==='resistencia')return 'R '+br(m.precoMin)+'–'+br(m.precoMax);
-  return r.length>34?r.slice(0,33)+'…':r;
+  const enxuto=st.detalhe!=='completo';
+  if(m.grupo==='plano'&&PLANO_CURTO[m.tipo])return PLANO_CURTO[m.tipo];
+  if(m.tipo==='suporte')return enxuto?'S':'S '+br(m.precoMin)+'–'+br(m.precoMax);
+  if(m.tipo==='resistencia')return enxuto?'R':'R '+br(m.precoMin)+'–'+br(m.precoMax);
+  let r=String(m.rotulo||'');
+  if(m.forma==='linha')r=r.replace(/\s*[\d.,]+(\s*[–-]\s*[\d.,]+)?\s*$/,'');
+  const max=enxuto?18:34;
+  return r.length>max?r.slice(0,max-1)+'…':r;
+ }
+ function visiveis(a){
+  const ms=(a?.marcas||[]).filter(m=>m.forma!=='info');
+  if(st.detalhe==='completo')return ms;
+  const ref=fin(st.ultimoPx)?st.ultimoPx:(st.ctx?.indicadores?.preco??a?.preco);
+  const ok=new Set(),add=m=>{if(m)ok.add(m.id)},de=t=>ms.filter(m=>m.tipo===t);
+  const perto=k=>{if(!fin(ref))return;
+   ms.filter(m=>m.tipo==='suporte'&&m.preco<=ref).sort((x,y)=>y.preco-x.preco).slice(0,k).forEach(add);
+   ms.filter(m=>m.tipo==='resistencia'&&m.preco>=ref).sort((x,y)=>x.preco-y.preco).slice(0,k).forEach(add)};
+  if(a?.acao==='sr')perto(2);
+  else if(a?.acao==='tendencia'){ms.filter(m=>m.tipo==='media_movel'&&m.evidencia?.n!==200).forEach(add);add(de('linha_tendencia')[0])}
+  else if(a?.acao==='padroes')ms.filter(m=>m.grupo==='padroes'&&m.forma!=='ponto'&&m.tipo!=='pullback').slice(0,2).forEach(add);
+  else{['gatilho','stop','alvo1'].forEach(t=>add(de(t).find(m=>m.grupo==='plano')));perto(1)}
+  if(!ok.size)ms.filter(m=>m.forma!=='serie').slice(0,4).forEach(add);
+  return ms.filter(m=>ok.has(m.id));
+ }
+ function alternarDetalhe(){
+  st.detalhe=st.detalhe==='completo'?'essencial':'completo';
+  try{localStorage.setItem('diario.aia.detalhe',st.detalhe)}catch{}
+  desenharAnalise();st.prim?.req?.();
+  st.status=st.detalhe==='completo'?'Todas as marcações à mostra.':'Só as marcações essenciais no gráfico. As outras continuam na lista.';
+  pinta();
  }
  function limparDesenho(){
   try{for(const l of st.linhas)st.velas?.removePriceLine(l)}catch{}st.linhas=[];
@@ -212,7 +242,7 @@
   const formas=[],marc=[];
   for(const {a,outro} of grupos){
    const corAg=cores()[a.agente];
-   for(const m of a.marcas||[]){
+   for(const m of visiveis(a)){
     const cor=outro?corAg:corDe(m);
     if(m.forma==='linha'){
      try{st.linhas.push(st.velas.createPriceLine({price:m.preco,color:cor,lineWidth:m.tipo==='gatilho'||m.tipo==='stop'?2:1,lineStyle:outro?2:(m.tipo==='liquidez'||m.tipo==='poc'?3:m.tipo==='pullback'?1:0),axisLabelVisible:!outro,title:(outro?(a.agente==='aurea'?'Á ':'L '):'')+curto(m)}))}catch{}
@@ -229,7 +259,7 @@
    if(!outro){
     const pl=(a.marcas||[]).filter(m=>m.grupo==='plano');
     const g=pl.find(m=>m.tipo==='gatilho'),s=pl.find(m=>m.tipo==='stop'),a1=pl.find(m=>m.tipo==='alvo1');
-    if(g&&s)formas.unshift({m:{forma:'regiao',tipo:'regiao',t:g.t,entrada:g.preco,stop:s.preco,alvo:a1?.preco},cor:cores().gatilho});
+    if(g&&s&&st.detalhe==='completo')formas.unshift({m:{forma:'regiao',tipo:'regiao',t:g.t,entrada:g.preco,stop:s.preco,alvo:a1?.preco},cor:cores().gatilho});
    }
   }
   try{marc.sort((x,y)=>x._t-y._t);const lista=marc.map(({_t,...x})=>x);
@@ -241,7 +271,7 @@
  function enquadrar(modo,forcar){
   if(!st.chart||!st.ctx||!M())return;
   if(st.usuarioMexeu&&!forcar)return;
-  const marcas=(st.analise?.marcas||[]).filter(m=>m.forma!=='serie');
+  const marcas=visiveis(st.analise).filter(m=>m.forma!=='serie');
   const f=M().faixaEnquadrar(st.ctx,marcas,modo||'estrutura');
   const de=idxDe(f.de),ate=idxDe(f.ate);if(de==null||ate==null)return;
   st.programatico++;
@@ -530,6 +560,7 @@
    '<div class="aia-ctrl"><div class="aia-tfs" role="group" aria-label="Período do gráfico do analista">'+tfs+'</div>'+
    '<button type="button" class="btn s" data-aia-limpar="1">Limpar marcações da IA</button>'+
    '<button type="button" class="btn s" data-aia-ocultar="1" aria-pressed="'+st.ocultas+'">'+(st.ocultas?'Exibir marcações':'Ocultar marcações')+'</button>'+
+   (st.analise?'<button type="button" class="btn s" data-aia-detalhe="1" aria-pressed="'+(st.detalhe==='completo')+'">'+(st.detalhe==='completo'?'Só o essencial':'Mostrar tudo ('+(st.analise.marcas||[]).filter(m=>m.forma!=='info').length+')')+'</button>':'')+
    (st.usuarioMexeu&&st.analise?'<button type="button" class="btn s" data-aia-enquadrar="1">Enquadrar a análise</button>':'')+
    '<button type="button" class="btn s" data-aia-encerrar="1" data-no-hold="1">Encerrar controle do gráfico</button></div>'+
    '<p class="aia-status" role="status" aria-live="polite">'+E(st.carregando?'Carregando candles de '+(st.ativo?.ticker||'')+'…':st.erro||st.status)+'</p>'+
@@ -541,7 +572,7 @@
   for(const det of p.querySelectorAll('details[data-aia-det]'))st[det.dataset.aiaDet==='marcas'?'abertoMarcas':'abertoHist']=det.open;
   const html=htmlPainel();if(p._h===html)return;
   const foco=d.activeElement&&p.contains(d.activeElement)?d.activeElement:null;
-  const sel=foco?['data-aia-acao','data-aia-tf','data-aia-limpar','data-aia-ocultar','data-aia-encerrar','data-aia-agente','data-aia-ver','data-aia-remover','data-aia-comparar','data-aia-enquadrar'].find(k=>foco.hasAttribute(k)):null;
+  const sel=foco?['data-aia-acao','data-aia-tf','data-aia-limpar','data-aia-ocultar','data-aia-detalhe','data-aia-encerrar','data-aia-agente','data-aia-ver','data-aia-remover','data-aia-comparar','data-aia-enquadrar'].find(k=>foco.hasAttribute(k)):null;
   const val=sel?foco.getAttribute(sel):'';
   p.innerHTML=html;p._h=html;
   if(sel){const n=p.querySelector('['+sel+'="'+(w.CSS?.escape?CSS.escape(val):val)+'"]');n?.focus?.({preventScroll:true})}
@@ -601,7 +632,7 @@
 
  /* ---------------- eventos ---------------- */
  d.addEventListener('click',e=>{
-  const t=e.target.closest?.('[data-aia-abrir],[data-aia-agente],[data-aia-encerrar],[data-aia-acao],[data-aia-tf],[data-aia-limpar],[data-aia-ocultar],[data-aia-ver],[data-aia-remover],[data-aia-comparar],[data-aia-enquadrar]');
+  const t=e.target.closest?.('[data-aia-abrir],[data-aia-agente],[data-aia-encerrar],[data-aia-acao],[data-aia-tf],[data-aia-limpar],[data-aia-ocultar],[data-aia-detalhe],[data-aia-ver],[data-aia-remover],[data-aia-comparar],[data-aia-enquadrar]');
   if(!t){if(st.menuAberto&&!e.target.closest?.('#aia-menu'))fecharMenu(false);return}
   e.preventDefault();
   if(t.hasAttribute('data-aia-abrir')){st.menuAberto?fecharMenu(true):abrirMenu(t);return}
@@ -611,6 +642,7 @@
   if(t.hasAttribute('data-aia-tf'))return trocarTf(t.getAttribute('data-aia-tf'));
   if(t.hasAttribute('data-aia-limpar'))return void limpar();
   if(t.hasAttribute('data-aia-ocultar'))return alternarOcultas();
+  if(t.hasAttribute('data-aia-detalhe'))return alternarDetalhe();
   if(t.hasAttribute('data-aia-ver'))return void abrirRegistro(t.getAttribute('data-aia-ver'),false);
   if(t.hasAttribute('data-aia-remover'))return void remover(t.getAttribute('data-aia-remover'));
   if(t.hasAttribute('data-aia-comparar'))return compararAgentes();
@@ -629,5 +661,5 @@
  d.addEventListener('diario:profit-cotacoes',aoVivo);
  d.addEventListener('visibilitychange',()=>{if(!d.hidden&&st.ligado)aoVivo()});
 
- w.DiarioAnalistaIA=Object.freeze({VERSAO:1502,sincronizar,sair,_st:st,_desenhar:desenharAnalise});
+ w.DiarioAnalistaIA=Object.freeze({VERSAO:1502,sincronizar,sair,_st:st,_desenhar:desenharAnalise,_visiveis:visiveis});
 })(window,document);
