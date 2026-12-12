@@ -1049,3 +1049,32 @@ html[data-v427-tema=claro] #an-root .tech-side-card{background:#FFFFFF;border-co
  #an-root .an-report .an-table :is(td,th){padding:7px 6px!important;font-size:12px!important;max-width:170px}
  #an-root .an-report .an-table td:last-child{max-width:185px;overflow-wrap:anywhere}
 }
+/* v1500 — Ficha do ativo única: as áreas da ficha dentro do detalhe do ativo em Research › Rankings.
+   Cada seção diz a sub-aba dela (data-fa-aba); o elemento mostra só as da aba aberta. */
+#ap-root .fa-emb{display:block;min-width:0;margin-top:12px;font-variant-numeric:tabular-nums}
+#ap-root .fa-emb .fa-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+#ap-root .fa-emb .fa-acts,#ap-root .fa-emb .fa-sec{display:none}
+#ap-root .fa-emb .fa-head{display:none;justify-content:space-between;gap:10px;align-items:center;padding:0}
+#ap-root .fa-emb[data-fa-aba~="cab"] .fa-head{display:flex}
+#ap-root .fa-emb[data-fa-aba~="visao"] .fa-sec[data-fa-aba="visao"],
+#ap-root .fa-emb[data-fa-aba~="raiox"] .fa-sec[data-fa-aba="raiox"],
+#ap-root .fa-emb[data-fa-aba~="div"] .fa-sec[data-fa-aba="div"],
+#ap-root .fa-emb[data-fa-aba~="fund"] .fa-sec[data-fa-aba="fund"],
+#ap-root .fa-emb[data-fa-aba~="tec"] .fa-sec[data-fa-aba="tec"],
+#ap-root .fa-emb[data-fa-aba~="ev"] .fa-sec[data-fa-aba="ev"],
+#ap-root .fa-emb[data-fa-aba~="ops"] .fa-sec[data-fa-aba="ops"]{display:block}
+#ap-root .fa-emb .fa-sec{min-width:0;overflow:hidden}
+#ap-root .fa-emb .fa-sec h3{margin:0 0 8px;font-size:14px}
+#ap-root .fa-emb .fa-tit b,#ap-root .fa-emb .fa-px b,#ap-root .fa-emb .fa-kv b,#ap-root .fa-emb .fa-ev b,#ap-root .fa-emb .fa-ev span,#ap-root .fa-emb .fa-news li,#ap-root .fa-emb .fa-comp td{color:inherit}
+#ap-root .fa-emb .fa-mut,#ap-root .fa-emb .fa-kv span,#ap-root .fa-emb .fa-ev small{color:#94A3B8}
+#ap-root .fa-emb .fa-list li,#ap-root .fa-emb .fa-news li,#ap-root .fa-emb .fa-comp th,#ap-root .fa-emb .fa-comp td{border-bottom-color:var(--ln,#1E232E)}
+#ap-root .fa-emb button{min-height:40px;padding:8px 12px;border-radius:10px;border:1px solid var(--ln,#1E232E);background:var(--lg-l2,rgba(255,255,255,.04));color:inherit;font-size:14px;cursor:pointer}
+#ap-root .fa-emb .fa-seg button{border-radius:999px;padding:6px 14px;font-size:13px}
+#ap-root .fa-emb .fa-seg button[aria-selected=true]{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.45);color:#FBBF24}
+#ap-root .fa-emb .fa-vig input{font-size:16px;min-height:40px;border-color:var(--ln,#1E232E)}
+#ap-root .fa-emb .ev-box{margin-top:10px}
+#ap-root .fa-emb .ev-cross-tab td,#ap-root .fa-emb .ev-cross-tab th{white-space:nowrap}
+@media(max-width:520px){#ap-root .fa-emb .fa-grid{grid-template-columns:minmax(0,1fr)}#ap-root .fa-emb .fa-kv span{overflow:visible;text-overflow:clip;white-space:normal}}
+html[data-v427-tema=claro] #ap-root .fa-emb .fa-vig input{background:#fff;color:#0F172A;border-color:rgba(15,23,42,.18)}
+html[data-v427-tema=claro] #ap-root .fa-emb .fa-mut,html[data-v427-tema=claro] #ap-root .fa-emb .fa-kv span,html[data-v427-tema=claro] #ap-root .fa-emb .fa-ev small{color:#475569}
+html[data-v427-tema=claro] #ap-root .fa-emb .fa-ev{background:rgba(15,23,42,.03);border-color:rgba(15,23,42,.08)}

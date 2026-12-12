@@ -173,7 +173,7 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
         return;
       }
       const ir = e.target?.closest?.('[data-ct-ir]');
-      if (ir) { e.preventDefault(); const sec = w.document.querySelector(`#fa-sheet [data-fa-sec="${ir.dataset.ctIr}"]`); try { sec?.scrollIntoView?.({ behavior: w.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth', block: 'start' }); } catch {} }
+      if (ir) { e.preventDefault(); /* v1500: dentro do detalhe do Rankings, a seção fica na sub-aba dela. */ if (!ir.closest('#fa-sheet') && ir.closest('[data-fa-host]')) { const aba = w.document.querySelector(`[data-fa-host] [data-fa-sec="${ir.dataset.ctIr}"]`)?.dataset.faAba; if (aba) w.document.querySelector(`#ap-root [data-ap-sub="${aba}"]`)?.click(); return; } const sec = w.document.querySelector(`#fa-sheet [data-fa-sec="${ir.dataset.ctIr}"]`); try { sec?.scrollIntoView?.({ behavior: w.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth', block: 'start' }); } catch {} }
       const p = e.target?.closest?.('[data-fa-ir="pesq"]');
       if (p && p.closest('.ct1446')) { const box = p.closest('[data-ct-empresa-box]'); const id = box && w.DiarioCentralAtivos?.idDe?.(box.dataset.ctEmpresaBox); for (const x of EV().pedidos({ empresa: id, modulo: 'aurea' })) EV().concluirPedido(x.id); }
     });
