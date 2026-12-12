@@ -40,7 +40,7 @@ jobs:
           B=https://diario-trader-teste.pages.dev
           for i in 1 2 3 4 5 6; do V=$(curl -fsS "$B/version.js?t=$(date +%s)" || true); echo "$V" | grep -q '"version":1504' && break; sleep 10; done
           echo "versão no endereço de teste: $V"; echo "$V" | grep -q '"version":1504'
-          curl -fsS "$B/" | grep -q 'TESTE v1504'
+          for i in 1 2 3 4 5 6; do curl -fsS "$B/?t=$(date +%s)" | grep -q 'TESTE v1504' && break; sleep 10; done; curl -fsS "$B/?t=$(date +%s)" | grep -q 'TESTE v1504'
           for f in src/analysis/analista-ia-ui-v1502.js src/analysis/analista-ia-motor-v1502.js lightweight-charts-v5.js sw.js; do curl -fsS -o /dev/null -w "$f %{http_code} %{size_download}\n" "$B/$f"; done
   comparativo:
     # Mesmo ativo e período para Áurea e Livermore, com candles reais (só leitura). Não bloqueia o endereço de teste.

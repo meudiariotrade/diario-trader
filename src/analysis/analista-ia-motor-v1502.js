@@ -593,7 +593,9 @@
    const m=opc.marca,ts=[m.t,m.p1?.t,m.p2?.t,m.ancora?.t].filter(fin);
    const t0=ts.length?Math.min(...ts):fim,t1=ts.length?Math.max(...ts):fim;
    let i0=bars.findIndex(b=>b.t>=t0);if(i0<0)i0=n-1;let i1=bars.findIndex(b=>b.t>=t1);if(i1<0)i1=n-1;
-   const larg=Math.max(jan||40,i1-i0+20),meio=Math.round((i0+i1)/2);
+   /* Marcação longa (zona ou linha que vem até hoje): vai até onde ela nasceu, sem abrir o gráfico inteiro. */
+   if(i1-i0+20>120)i1=Math.min(n-1,i0+40);
+   const larg=Math.max(jan||60,i1-i0+20),meio=Math.round((i0+i1)/2);
    const de=bars[Math.max(0,meio-Math.ceil(larg/2))].t,ate=meio+Math.ceil(larg/2)>=n?fim+passo*5:bars[meio+Math.ceil(larg/2)].t;
    return {de,ate};
   }

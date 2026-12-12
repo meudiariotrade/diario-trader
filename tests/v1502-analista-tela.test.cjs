@@ -158,6 +158,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     await expect.poll(() => page.evaluate(() => window.DiarioAnalistaIA._st.destaque), { timeout: 4000 }).toBeTruthy();
     const depoisF = await page.evaluate(() => window.DiarioAnalistaIA._faixa());
     assert.ok(depoisF && (Math.abs(depoisF.from - antesF.from) > 0.5 || Math.abs(depoisF.to - antesF.to) > 0.5), 'o gráfico foi até a marcação: ' + JSON.stringify([antesF, depoisF]));
+    assert.ok(depoisF.to - depoisF.from <= 140, 'o foco aproxima o gráfico: ' + JSON.stringify(depoisF));
     /* Comparação dos dois métodos no mesmo ativo e período. */
     await painel.locator('[data-aia-comparar]').click();
     await expect(painel.locator('.aia-comp')).toContainText('Onde concordam');
