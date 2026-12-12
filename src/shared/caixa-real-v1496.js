@@ -312,7 +312,9 @@
 .cxr-fala b{display:block;font-size:13px;margin-bottom:2px}.cxr-fala ul{margin:4px 0 0 16px;padding:0}
 .cxr-aj{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #1E232E}
 .cxr-det{border-top:1px solid #1E232E}.cxr-det>summary{min-height:40px;display:flex;align-items:center;cursor:pointer;list-style:none;gap:8px}.cxr-det>summary::-webkit-details-marker{display:none}
-.cxr-msg{color:#FDE68A;font-size:13px;min-height:18px}`;
+.cxr-msg{color:#FDE68A;font-size:13px;min-height:18px}
+.cxr-emb .fa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 12px}.cxr-emb .fa-kv{display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:13px}
+.cxr-emb .fa-kv b{color:inherit;text-align:right;white-space:nowrap}.cxr-emb .fa-kv span,.cxr-emb .fa-mut{color:inherit;opacity:.72}`;
     d.head.appendChild(s);
   }
   const tag = (f) => `<span class="cxr-tag cxr-tag-${esc(f)}">${esc({ dado: 'dado', calculado: 'calculado', voce: 'você', debate: 'debate' }[f] || f)}</span>`;
@@ -335,6 +337,19 @@
   }
   async function pintarFicha(tk, body, sig) {
     const box = body?.querySelector?.('[data-fa-sec="caixareal"] [data-cxr-ficha]'); if (!box) return;
+    return pintarCaixa(box, tk, sig);
+  }
+  /* v1497: a mesma seção no detalhe do ativo em Research › Rankings. data-cxr-init faz a tela
+     de Rankings manter o resumo já pintado quando só a cotação muda. */
+  function hidratar(root) {
+    const boxes = root?.querySelectorAll?.('[data-fa-sec="caixareal"] [data-cxr-ficha]:not([data-cxr-init])') || [];
+    for (const box of boxes) {
+      const tk = box.getAttribute('data-cxr-ficha'); if (!tk) continue;
+      box.setAttribute('data-cxr-init', '1');
+      pintarCaixa(box, tk).catch(() => {});
+    }
+  }
+  async function pintarCaixa(box, tk, sig) {
     try {
       const est = await carregar(tk, sig);
       if (sig?.aborted) return;
@@ -428,7 +443,11 @@
     </div>`;
   }
 
-  function fechar() { ctrl?.abort(); ctrl = null; atual = null; w.document?.querySelector('.cxr-ov')?.remove(); }
+  function fechar() {
+    const tinha = !!atual; ctrl?.abort(); ctrl = null; atual = null; w.document?.querySelector('.cxr-ov')?.remove();
+    /* o resumo da ficha e dos Rankings passa a mostrar o que foi editado ou aplicado do debate */
+    if (tinha) w.document?.querySelectorAll?.('[data-cxr-ficha]').forEach((b) => pintarCaixa(b, b.getAttribute('data-cxr-ficha')).catch(() => {}));
+  }
   async function abrir(tk) {
     css(); fechar();
     const d = w.document; ctrl = new AbortController(); const sig = ctrl.signal;
@@ -516,5 +535,5 @@
     w.document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && w.document.querySelector('.cxr-ov')) fechar(); });
   }
 
-  return Object.freeze({ VERSAO, LINHAS, KEYS, numBR, sinalizar, autoPonte, combinar, calcularPonte, lerChoques, textoChoques, fluxo, tir, ponderado, precoJusto, resultado, montarEstado, pedidoDebate, aplicarAjuste, aplicarCenarios, ler, gravar, htmlFicha, pintarFicha, folhaHtml, resumoHtml, abrir, fechar, carregar });
+  return Object.freeze({ VERSAO, LINHAS, KEYS, numBR, sinalizar, autoPonte, combinar, calcularPonte, lerChoques, textoChoques, fluxo, tir, ponderado, precoJusto, resultado, montarEstado, pedidoDebate, aplicarAjuste, aplicarCenarios, ler, gravar, htmlFicha, pintarFicha, hidratar, folhaHtml, resumoHtml, abrir, fechar, carregar });
 });
