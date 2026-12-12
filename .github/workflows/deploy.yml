@@ -75,6 +75,12 @@ jobs:
         run: |
           npx playwright install --with-deps webkit
           node --test --test-concurrency=1 tests/v1502-analista-motor.test.cjs tests/v1502-analista-worker.test.cjs tests/v1502-analista-tela.test.cjs tests/v1502-analista-app.test.cjs
+      - name: Ajustes v1508 (rótulos do gráfico de fundos, topo da ficha, Cartões no PC, painel do Scanner, sinais só no pregão, botões do Conselho na própria aba; telas 1440, 390 e iPhone com WebKit)
+        run: |
+          npx playwright install --with-deps webkit
+          node --test --test-concurrency=1 tests/v1507-*.test.cjs
+      - name: Ciclo econômico v1509 (fase do Brasil e dos EUA, setores por fase, Áurea, Máquina do Tempo e margem bruta)
+        run: node --test --test-concurrency=1 tests/v1509-*.test.cjs
       - name: Métricas dos EUA v1510 (SEC, Finnhub e TradingView com fonte e data; tela 390/1440 no Chromium e no WebKit)
         run: |
           npx playwright install --with-deps webkit
@@ -104,6 +110,7 @@ jobs:
             test-results/analises-v581-*.png
             test-results/v810-*.png
             test-results/v1502-*.png
+            test-results/v1507-*.png
           if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'

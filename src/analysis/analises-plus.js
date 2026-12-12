@@ -1991,6 +1991,16 @@ html[data-v427-tema=claro] .ap-pill.hot{border-color:rgba(185,28,28,.35);backgro
 .ap-tag{font-size:10.5px;text-transform:uppercase;letter-spacing:.03em;border:1px solid var(--ln);background:var(--b2);border-radius:4px;padding:2px 7px;color:var(--mu);font-weight:600}.ap-tag.st-ativa{color:var(--g);border-color:rgba(52,211,153,.35)}.ap-tag.st-invalidada{color:var(--r);border-color:rgba(248,113,113,.35)}
 .ap-hk{display:flex;gap:28px;flex-wrap:wrap}.ap-hk span,.ap-kv span,.ap-stats span{display:block;color:var(--mu);font-size:11px}.ap-hk b{font-size:22px;color:var(--tx)}.ap-hk small{font-size:12.5px;font-weight:600}
 .ap-acoes{display:flex;flex-direction:column;gap:8px}.ap-acoes .ui-cta{width:100%}.ap-acoes-sec{display:flex;flex-direction:column;gap:6px}.ap-acoes-sec .btn{width:100%;justify-content:center}
+/* v1507: no PC os botões da ficha ficam lado a lado à direita do título, quebrando linha, em vez de uma coluna alta
+ * que deixava um vazio grande ao lado do nome do ativo. O celular (até 900px) continua igual. */
+@media(min-width:901px){
+ .ap-hero{grid-template-columns:minmax(280px,1fr) minmax(0,1.5fr);align-items:start;gap:10px 20px;padding:14px 18px}
+ .ap-hero-emp{margin:2px 0 8px}
+ .ap-acoes{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-content:flex-start;gap:6px}
+ .ap-acoes .ui-cta{width:auto}
+ .ap-acoes-sec{display:contents}
+ .ap-acoes-sec .btn{width:auto;white-space:nowrap}
+}
 .ap-subs{display:flex;gap:6px;border-bottom:1px solid var(--ln);overflow-x:auto;scrollbar-width:none}.ap-subs::-webkit-scrollbar{display:none}
 .ap-subs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--mu);padding:10px 12px;cursor:pointer;font:inherit;font-size:13px;white-space:nowrap;min-height:40px}.ap-subs button.on{color:var(--tx);border-bottom-color:var(--am);font-weight:600}
 .ap-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.ap-2w{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}

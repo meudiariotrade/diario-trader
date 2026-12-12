@@ -232,6 +232,7 @@
         roic,
         margem_liquida: margemLiq != null ? margemLiq : num(scr?.margemLiquida ?? scr?.margem_liquida),
         margem_operacional: margemOp,
+        margem_bruta: num(scr?.margem_bruta ?? scr?.grossMargin), // v1509: TradingView gross_margin_ttm
         tendencia_margem: tendenciaMargem,
         fcf_margin: num(scr?.fcfMargin ?? scr?.fcf_margin),
         fcf_positivo: fcfPositivo,
@@ -320,6 +321,7 @@
         roic,
         margem_liquida: margemLiq,
         margem_operacional: margemOp,
+        margem_bruta: num(scr?.margem_bruta ?? scr?.grossMargin), // v1509: TradingView gross_margin_ttm
         tendencia_margem: null, // SEC compacto não traz série histórica de margem líquida
         fcf_margin: fcfMargin != null ? round(fcfMargin, 1) : null,
         fcf_positivo: fcfMargin != null ? fcfMargin > 0 : null,
