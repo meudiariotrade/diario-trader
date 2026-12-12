@@ -84,6 +84,8 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     assert.deepEqual(ec.out, [], 'caixa: elementos fora da tela');
     await page.screenshot({ path: path.join(SAIDA, 'v810-ficha-unica-caixa-' + vp.width + '.png'), fullPage: false });
     /* O mesmo nó da ficha volta depois de trocar de sub-aba (os dados não são recalculados). */
+    await page.locator('#ap-root [data-ap-sub="ev"]').first().click();
+    await expect(page.locator('#ap-root [data-fa-host]')).toHaveCount(1, { timeout: 15000 });
     const antes = await page.evaluate(() => { const h = document.querySelector('#ap-root [data-fa-host]'); h.__marca = 1; return !!h; });
     assert.ok(antes);
     await page.locator('#ap-root [data-ap-sub="tec"]').first().click();
