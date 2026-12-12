@@ -219,7 +219,7 @@ test('v1496 ajuste da juíza só entra com o seu toque, marcado como "debate" e 
 
 test('v1496 ficha: seção para ações brasileiras, arquivo carregado e no cache, sem Supabase', () => {
   const f = ler('src/shared/ficha-ativo.js');
-  assert.match(f, /w\.DiarioCaixaReal&&ehBR\(tk\)\?sec\('caixareal'/);
+  assert.match(f, /w\.DiarioCaixaReal&&ehBR\(tk\)(&&!emb)?\?sec\('caixareal'/);
   assert.match(f, /DiarioCaixaReal\?\.pintarFicha\?\.\(tk,body,sig\)/);
   assert.match(ler('src/index.html'), /src\/shared\/caixa-real-v1496\.js\?v=__APP_VERSION__/);
   assert.match(ler('src/service-worker.js'), /"src\/shared\/caixa-real-v1496\.js"/);

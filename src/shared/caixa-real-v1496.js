@@ -299,7 +299,7 @@
   }
 
   /* ---------------- tela ---------------- */
-  let cssOk = false, ctrl = null, atual = null;
+  let cssOk = false, ctrl = null;
   function css() {
     const d = w.document; if (cssOk || !d?.head || !d.createElement) return; cssOk = true;
     const s = d.createElement('style');
@@ -333,10 +333,11 @@
   const tag = (f) => `<span class="cxr-tag cxr-tag-${esc(f)}">${esc({ dado: 'dado', calculado: 'calculado', voce: 'você', debate: 'debate' }[f] || f)}</span>`;
   const inp = (attr, v, lbl, ph = '') => `<input type="text" inputmode="decimal" ${attr} value="${fin(v) ? esc(fmt(v, Math.abs(v) < 100 && v % 1 ? 2 : 0)) : ''}" aria-label="${esc(lbl)}" placeholder="${esc(ph)}" autocomplete="off">`;
 
-  function htmlFicha(tk) {
+  function htmlFicha(tk, o) {
     css();
-    return `<p class="fa-mut" style="margin:0 0 8px">Do FCO reportado ao caixa real sem crescimento, cenários com TIR real e o debate do Conselho (Graham defende, Munger questiona, Áurea julga).</p>
-      <div data-cxr-ficha="${esc(tk)}"><p class="fa-mut">Lendo o balanço anual…</p></div>
+    const intro = `<p class="fa-mut" style="margin:0 0 8px">Do FCO reportado ao caixa real sem crescimento, cenários com TIR real e o debate do Conselho (Graham defende, Munger questiona, Áurea julga).</p>`;
+    if (o?.aberto) return intro + `<div data-cxr-ficha="${esc(tk)}" data-cxr-aberto="1"><p class="fa-mut">Lendo o balanço anual…</p></div>`;
+    return intro + `<div data-cxr-ficha="${esc(tk)}"><p class="fa-mut">Lendo o balanço anual…</p></div>
       <button type="button" class="cxr-btn cxr-pri" data-cxr-abrir="${esc(tk)}" style="min-height:40px;padding:6px 12px;border-radius:10px">Abrir ponte, cenários e debate</button>`;
   }
   function resumoHtml(est) {
@@ -359,7 +360,7 @@
     for (const box of boxes) {
       const tk = box.getAttribute('data-cxr-ficha'); if (!tk) continue;
       box.setAttribute('data-cxr-init', '1');
-      pintarCaixa(box, tk).catch(() => {});
+      if (box.getAttribute('data-cxr-aberto')) montarAberto(box, tk); else pintarCaixa(box, tk).catch(() => {});
     }
   }
   async function pintarCaixa(box, tk, sig) {
@@ -444,22 +445,46 @@
       <p class="cxr-msg" data-cxr-aviso role="status"></p>
       ${lista || '<p class="cxr-s">Nenhum debate ainda. Graham defende a tese com a ponte, Munger procura o que conta duas vezes e a Áurea decide o que muda.</p>'}`;
   }
-  function folhaHtml(est) {
-    return `<div class="cxr" role="dialog" aria-modal="true" aria-labelledby="cxr-tit">
-      <div class="cxr-top"><div><h2 id="cxr-tit">${esc(est.tk)} · caixa real e TIR</h2><div class="cxr-s">${esc(est.nome)}${est.exercicio ? ' · balanço anual ' + est.exercicio + ' (CVM), em R$ milhões' : ''}</div></div><button type="button" class="cxr-btn" data-cxr-fechar="1" aria-label="Fechar">Fechar</button></div>
-      <h3>Ponte até o caixa real sem crescimento</h3><div data-cxr-ponte>${ponteHtml(est)}</div>
+  function corpoHtml(est) {
+    return `<h3>Ponte até o caixa real sem crescimento</h3><div data-cxr-ponte>${ponteHtml(est)}</div>
       <h3>Premissas</h3><div data-cxr-par>${parHtml(est)}</div>
       <h3>Cenários</h3><div data-cxr-cens-box>${cenHtml(est)}</div>
       <h3>TIR real e preço justo</h3><div data-cxr-res>${resHtml(est)}</div>
       <h3>Debate da tese</h3><div data-cxr-deb>${debHtml(est)}</div>
-      <p class="cxr-s">Fonte: DFP anual da CVM (FCO, D&A, imobilizado, giro e dívida), Focus do BCB (IPCA) e o que você digitou. Linhas marcadas "você" e "debate" são premissas, não dados oficiais.</p>
+      <p class="cxr-s">Fonte: DFP anual da CVM (FCO, D&A, imobilizado, giro e dívida), Focus do BCB (IPCA) e o que você digitou. Linhas marcadas "você" e "debate" são premissas, não dados oficiais.</p>`;
+  }
+  function folhaHtml(est) {
+    return `<div class="cxr" role="dialog" aria-modal="true" aria-labelledby="cxr-tit">
+      <div class="cxr-top"><div><h2 id="cxr-tit">${esc(est.tk)} · caixa real e TIR</h2><div class="cxr-s">${esc(est.nome)}${est.exercicio ? ' · balanço anual ' + est.exercicio + ' (CVM), em R$ milhões' : ''}</div></div><button type="button" class="cxr-btn" data-cxr-fechar="1" aria-label="Fechar">Fechar</button></div>
+      ${corpoHtml(est)}
     </div>`;
   }
+  /* v1500: a ponte, os cenários e o debate abertos direto na sub-aba Caixa real, sem a tela por cima. */
+  function abertoHtml(est) {
+    return `<div class="cxr cxr-in"><div class="cxr-s">${esc(est.nome)}${est.exercicio ? ' · balanço anual ' + est.exercicio + ' (CVM), em R$ milhões' : ''}</div>${corpoHtml(est)}</div>`;
+  }
+  async function montarAberto(box, tk) {
+    box._cxrCtrl?.abort();
+    const c = new AbortController(); box._cxrCtrl = c;
+    try {
+      const est = await carregar(tk, c.signal);
+      if (c.signal.aborted) return;
+      if (!est.exercicio) { box._cxr = null; box.innerHTML = '<p class="fa-mut">Sem FCO no balanço anual da CVM para montar a ponte.</p>'; return; }
+      box._cxr = est; box.innerHTML = abertoHtml(est);
+    } catch (e) {
+      if (c.signal.aborted) return;
+      box._cxr = null;
+      box.innerHTML = `<p class="fa-mut">${/Sem hist/.test(String(e?.message)) ? 'Sem balanço da CVM para ' + esc(tk) + ': a ponte vale para companhias abertas brasileiras.' : 'Balanço anual indisponível agora.'}</p>`;
+    }
+  }
+  /* A tela em que o campo está: a folha por cima (.cxr-ov) ou a sub-aba aberta ([data-cxr-aberto]). */
+  const raizDe = (el) => { const r = el?.closest?.('.cxr-ov,[data-cxr-aberto]'); return r && r._cxr ? r : null; };
+  const sinalDe = (r) => (r?.classList?.contains('cxr-ov') ? ctrl?.signal : r?._cxrCtrl?.signal);
 
   function fechar() {
-    const tinha = !!atual; ctrl?.abort(); ctrl = null; atual = null; w.document?.querySelector('.cxr-ov')?.remove();
+    const ov = w.document?.querySelector?.('.cxr-ov'), tinha = !!ov?._cxr; ctrl?.abort(); ctrl = null; ov?.remove();
     /* o resumo da ficha e dos Rankings passa a mostrar o que foi editado ou aplicado do debate */
-    if (tinha) w.document?.querySelectorAll?.('[data-cxr-ficha]').forEach((b) => pintarCaixa(b, b.getAttribute('data-cxr-ficha')).catch(() => {}));
+    if (tinha) w.document?.querySelectorAll?.('[data-cxr-ficha]').forEach((b) => { const tk = b.getAttribute('data-cxr-ficha'); if (b.getAttribute('data-cxr-aberto')) montarAberto(b, tk); else pintarCaixa(b, tk).catch(() => {}); });
   }
   async function abrir(tk) {
     css(); fechar();
@@ -469,9 +494,9 @@
     ov.addEventListener('click', (e) => { if (e.target === ov) fechar(); });
     d.body.appendChild(ov);
     try {
-      atual = await carregar(tk, sig);
+      ov._cxr = await carregar(tk, sig);
       if (sig.aborted) return;
-      ov.innerHTML = folhaHtml(atual);
+      ov.innerHTML = folhaHtml(ov._cxr);
       ov.querySelector('[data-cxr-fechar]')?.focus?.();
     } catch (e) {
       if (sig.aborted) return;
@@ -479,54 +504,55 @@
     }
   }
   /* Recalcula; sem "cheio" só troca os totais e resultados, e o foco fica no campo em que você está. */
-  function refazer(cheio) {
-    if (!atual) return;
-    const ov = w.document.querySelector('.cxr-ov'); if (!ov) return;
-    const h = memo.get('h:' + atual.tk), ip = memo.get('ipca:' + (atual.anoBase + 1)) || null;
-    atual = montarEstado(atual.tk, h, ip, atual.anoBase);
+  function refazer(r, cheio) {
+    const est0 = r?._cxr; if (!est0) return;
+    const h = memo.get('h:' + est0.tk), ip = memo.get('ipca:' + (est0.anoBase + 1)) || null;
+    const est = r._cxr = montarEstado(est0.tk, h, ip, est0.anoBase);
     if (cheio) {
-      const box = ov.querySelector('.cxr'), top = box?.scrollTop || 0;
-      ov.innerHTML = folhaHtml(atual);
-      const nb = ov.querySelector('.cxr'); if (nb) nb.scrollTop = top;
+      if (r.classList.contains('cxr-ov')) {
+        const box = r.querySelector('.cxr'), top = box?.scrollTop || 0;
+        r.innerHTML = folhaHtml(est);
+        const nb = r.querySelector('.cxr'); if (nb) nb.scrollTop = top;
+      } else r.innerHTML = abertoHtml(est);
       return;
     }
-    for (const k of ['semCrescimento', 'real', 'normalizado']) { const el = ov.querySelector(`[data-cxr-tot="${k}"]`); if (el) el.textContent = sn(atual.ponte[k]); }
-    atual.res.cenarios.forEach((c, i) => { const el = ov.querySelector(`[data-cxr-cen-tir="${i}"]`); if (el) el.textContent = pct(c.tir); });
-    const vm = ov.querySelector('[data-cxr-vm]'); if (vm) vm.textContent = 'R$ ' + fmt(atual.res.valorMercado) + ' mi';
-    const res = ov.querySelector('[data-cxr-res]'); if (res) res.innerHTML = resHtml(atual);
+    for (const k of ['semCrescimento', 'real', 'normalizado']) { const el = r.querySelector(`[data-cxr-tot="${k}"]`); if (el) el.textContent = sn(est.ponte[k]); }
+    est.res.cenarios.forEach((c, i) => { const el = r.querySelector(`[data-cxr-cen-tir="${i}"]`); if (el) el.textContent = pct(c.tir); });
+    const vm = r.querySelector('[data-cxr-vm]'); if (vm) vm.textContent = 'R$ ' + fmt(est.res.valorMercado) + ' mi';
+    const res = r.querySelector('[data-cxr-res]'); if (res) res.innerHTML = resHtml(est);
   }
-  function aviso(t) { const el = w.document.querySelector('[data-cxr-aviso]'); if (el) el.textContent = t; }
+  function aviso(r, t) { const el = r?.querySelector?.('[data-cxr-aviso]'); if (el) el.textContent = t; }
 
   function aoMudar(el) {
-    if (!atual) return;
-    const tk = atual.tk, d = ler(tk);
+    const r = raizDe(el); if (!r) return;
+    const est = r._cxr, tk = est.tk, d = ler(tk);
     if (el.dataset.cxrL) {
       const k = el.dataset.cxrL, v = String(el.value).trim() === '' ? null : numBR(el.value);
-      if (String(el.value).trim() !== '' && v == null) { aviso('Número inválido em ' + (linhaDe(k)?.rotulo || k) + '.'); return; }
+      if (String(el.value).trim() !== '' && v == null) { aviso(r, 'Número inválido em ' + (linhaDe(k)?.rotulo || k) + '.'); return; }
       d.ed = d.ed || {}; d.ed[k] = { valor: v == null ? null : sinalizar(k, v), fonte: 'voce' };
-      gravar(tk, d); refazer(false);
+      gravar(tk, d); refazer(r, false);
       const tg = el.closest('.cxr-l')?.querySelector('.cxr-tag'); if (tg) { tg.className = 'cxr-tag cxr-tag-voce'; tg.textContent = 'você'; }
       if (v != null) el.value = fmt(sinalizar(k, v), Math.abs(v) < 100 && v % 1 ? 2 : 0);
     } else if (el.dataset.cxrP) {
       const k = el.dataset.cxrP, v = String(el.value).trim() === '' ? null : numBR(el.value);
       d.par = d.par || {}; if (v == null) delete d.par[k]; else d.par[k] = v;
-      gravar(tk, d); refazer(k === 'ipca');
+      gravar(tk, d); refazer(r, k === 'ipca');
     } else if (el.dataset.cxrC != null) {
       const i = Number(el.dataset.cxrC), k = el.dataset.cxrK;
-      const cens = (Array.isArray(d.cen) && d.cen.length ? d.cen : atual.cenarios.map((c) => ({ ...c }))).map((c) => ({ ...c, auto: false }));
+      const cens = (Array.isArray(d.cen) && d.cen.length ? d.cen : est.cenarios.map((c) => ({ ...c }))).map((c) => ({ ...c, auto: false }));
       if (!cens[i]) return;
       if (k === 'nome' || k === 'nota') cens[i][k] = String(el.value).slice(0, k === 'nome' ? 40 : 200);
       else if (k === 'choques') cens[i].choques = lerChoques(el.value);
-      else { const v = numBR(el.value); if (v == null) { aviso('Número inválido no cenário.'); return; } cens[i][k] = v; }
-      d.cen = cens; gravar(tk, d); refazer(false);
+      else { const v = numBR(el.value); if (v == null) { aviso(r, 'Número inválido no cenário.'); return; } cens[i][k] = v; }
+      d.cen = cens; gravar(tk, d); refazer(r, false);
     }
   }
   async function rodarDebate(btn) {
-    if (!atual) return;
-    const msg = w.document.querySelector('[data-cxr-msgin]')?.value || '';
-    btn.disabled = true; aviso('O Conselho está debatendo a ponte…');
-    try { await debater(atual, msg, ctrl?.signal); refazer(true); const el = w.document.querySelector('[data-cxr-debater]'); el?.focus?.(); }
-    catch (e) { if (!ctrl?.signal?.aborted) { aviso(String(e?.message || e)); btn.disabled = false; } }
+    const r = raizDe(btn); if (!r) return;
+    const msg = r.querySelector('[data-cxr-msgin]')?.value || '', sig = sinalDe(r);
+    btn.disabled = true; aviso(r, 'O Conselho está debatendo a ponte…');
+    try { await debater(r._cxr, msg, sig); if (!r.isConnected) return; refazer(r, true); r.querySelector('[data-cxr-debater]')?.focus?.(); }
+    catch (e) { if (!sig?.aborted) { aviso(r, String(e?.message || e)); btn.disabled = false; } }
   }
 
   if (w.document?.addEventListener) {
@@ -535,18 +561,18 @@
       if (!el) return;
       if (el.dataset.cxrAbrir) { e.preventDefault(); abrir(el.dataset.cxrAbrir); return; }
       if (el.dataset.cxrFechar) { fechar(); return; }
-      if (!atual) return;
-      const tk = atual.tk, d = ler(tk);
-      if (el.dataset.cxrVolta) { if (d.ed) delete d.ed[el.dataset.cxrVolta]; gravar(tk, d); refazer(true); }
-      else if (el.dataset.cxrCenAdd) { const c = (Array.isArray(d.cen) && d.cen.length ? d.cen : atual.cenarios.map((x) => ({ ...x, auto: false }))); c.push({ nome: 'Cenário ' + (c.length + 1), geracao: atual.ponte.normalizado, prob: 0, choques: [], nota: '' }); d.cen = c.slice(0, 8); gravar(tk, d); refazer(true); }
-      else if (el.dataset.cxrCenDel != null) { const c = (Array.isArray(d.cen) && d.cen.length ? d.cen : atual.cenarios.map((x) => ({ ...x, auto: false }))); c.splice(Number(el.dataset.cxrCenDel), 1); d.cen = c.length ? c : null; gravar(tk, d); refazer(true); }
+      const r = raizDe(el); if (!r) return;
+      const est = r._cxr, tk = est.tk, d = ler(tk);
+      if (el.dataset.cxrVolta) { if (d.ed) delete d.ed[el.dataset.cxrVolta]; gravar(tk, d); refazer(r, true); }
+      else if (el.dataset.cxrCenAdd) { const c = (Array.isArray(d.cen) && d.cen.length ? d.cen : est.cenarios.map((x) => ({ ...x, auto: false }))); c.push({ nome: 'Cenário ' + (c.length + 1), geracao: est.ponte.normalizado, prob: 0, choques: [], nota: '' }); d.cen = c.slice(0, 8); gravar(tk, d); refazer(r, true); }
+      else if (el.dataset.cxrCenDel != null) { const c = (Array.isArray(d.cen) && d.cen.length ? d.cen : est.cenarios.map((x) => ({ ...x, auto: false }))); c.splice(Number(el.dataset.cxrCenDel), 1); d.cen = c.length ? c : null; gravar(tk, d); refazer(r, true); }
       else if (el.dataset.cxrDebater) rodarDebate(el);
-      else if (el.dataset.cxrAj) { const [i, j] = el.dataset.cxrAj.split(':').map(Number); if (aplicarAjuste(tk, i, j)) refazer(true); }
-      else if (el.dataset.cxrCens != null) { if (aplicarCenarios(tk, Number(el.dataset.cxrCens))) refazer(true); }
+      else if (el.dataset.cxrAj) { const [i, j] = el.dataset.cxrAj.split(':').map(Number); if (aplicarAjuste(tk, i, j)) refazer(r, true); }
+      else if (el.dataset.cxrCens != null) { if (aplicarCenarios(tk, Number(el.dataset.cxrCens))) refazer(r, true); }
     });
     w.document.addEventListener('change', (e) => { const el = e.target?.closest?.('.cxr [data-cxr-l],.cxr [data-cxr-p],.cxr [data-cxr-c]'); if (el) aoMudar(el); });
     w.document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && w.document.querySelector('.cxr-ov')) { e.stopPropagation(); fechar(); } }, true); // v1498: Esc fecha só esta tela, não a ficha por baixo
   }
 
-  return Object.freeze({ VERSAO, LINHAS, KEYS, numBR, sinalizar, autoPonte, combinar, calcularPonte, lerChoques, textoChoques, fluxo, tir, ponderado, precoJusto, resultado, montarEstado, pedidoDebate, aplicarAjuste, aplicarCenarios, ler, gravar, htmlFicha, pintarFicha, hidratar, folhaHtml, resumoHtml, abrir, fechar, carregar });
+  return Object.freeze({ VERSAO, LINHAS, KEYS, numBR, sinalizar, autoPonte, combinar, calcularPonte, lerChoques, textoChoques, fluxo, tir, ponderado, precoJusto, resultado, montarEstado, pedidoDebate, aplicarAjuste, aplicarCenarios, ler, gravar, htmlFicha, pintarFicha, hidratar, folhaHtml, abertoHtml, resumoHtml, abrir, fechar, carregar });
 });

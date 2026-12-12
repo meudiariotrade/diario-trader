@@ -69,8 +69,8 @@ jobs:
         run: node --test --test-concurrency=1 tests/automacao-v815-v820.test.cjs tests/radar-categorias.test.cjs
       # Build e validação estrutural continuam obrigatórios para publicar.
       - run: npm run check
-      - name: Fichas extras da CVM e do Bacen v1499 (dados e tela 390/1440)
-        run: node --test --test-concurrency=1 tests/v1499-fichas-extras.test.cjs tests/v1499-fichas-extras-tela.test.cjs tests/analises-mobile-v1227.test.cjs tests/rankings-fiis-mobile.test.cjs
+      - name: Fichas extras v1499 e ficha única no Rankings v1500 (dados e tela 390/1440)
+        run: node --test --test-concurrency=1 tests/v1499-fichas-extras.test.cjs tests/v1499-fichas-extras-tela.test.cjs tests/analises-mobile-v1227.test.cjs tests/rankings-fiis-mobile.test.cjs tests/v1500-ficha-unica-tela.test.cjs
       - name: Testar clique real da lupa e atalho de busca v950
         run: node --test tests/busca-global-mobile-v950.test.cjs tests/rebalanceamento-mobile-v951.test.cjs tests/research-v952.test.cjs
       - name: Regressões v956 — Áurea, ADRs e Mistral
