@@ -1359,13 +1359,15 @@ function viewAtivo(){
  carregarConsensoBtc();
  const u=r.justo&&r.preco?(r.justo/r.preco-1)*100:null,tese=teses().find(t=>t.tk===r.ticker&&t.status==='ativa');
  const subs=[['visao','Visão geral'],['raiox','Raio-X'],['div','Dividendos e preço justo'],['empresa','Empresa & Calls']];
+ /* v1497: caixa real, cenários com TIR real e debate da tese, a mesma seção da ficha do ativo */
+ if(w.DiarioCaixaReal?.htmlFicha)subs.splice(3,0,['caixa','Caixa real']);
  let body='';
  if(st.sub==='visao')body=leituraHumana(r)+painelAmplya(r)+(w.DiarioFichaExtras1390?.html?.({ticker:r.ticker,preco_referencia:r.preco,pl:r.pl,dividend_yield:r.dy},'br',{methods:{proprio:r.proprio,graham:r.graham}})||'')+'<div class="ap-2 ap-2w"><section class="ap-card"><h3>Cotação</h3>'+(r.profitFechado?'<small class="ap-mut">Profit · FECHADO · '+E(new Date(r.precoEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</small>':r.profit?'<small class="ap-mut">Profit ao vivo</small>':'<small class="ap-mut">Screener · referência</small>')+grafico(r)+'</section><section class="ap-card"><h3>Resumo</h3><div class="ap-kv">'+
   [['Nota Raio-X',r.nota==null?'—':fmt(r.nota,2)+' / 4'],['P/L',r.pl==null?'—':fmt(r.pl,1)+'x'],['P/VP',r.pvp==null?'—':fmt(r.pvp,2)+'x'],['DY',pct(r.dy)],['ROE',pct(r.roe)],['ROIC',pct(r.roic)],
    ['DL/EBITDA',r.div_liq_ebitda==null?'—':fmt(r.div_liq_ebitda,1)+'x'],['Momentum 12m',sinal(r.momentum)],['RSI 14',fmt(r.rsi,0)],['Crowded',r.crowded==null?'—':fmt(r.crowded,0)+'%']].map(([k,v])=>'<div><span>'+k+(KQ[k]?q(KQ[k]):'')+'</span><b>'+v+'</b></div>').join('')+'</div>'+
   '<h4>Preço justo'+q('justo')+'</h4><div class="ap-kv">'+[['Graham',r.graham],['Bazin',r.bazin],['Gordon',r.gordon],['Teto próprio',r.proprio]].map(([k,v])=>'<div><span>'+k+'</span><b>'+(v==null?'—':'~'+fmt(v)+' <small class="'+cor(r.preco?(v/r.preco-1):null)+'">'+sinal(r.preco?(v/r.preco-1)*100:null,0)+'</small>')+'</b></div>').join('')+'</div>'+
   '<h4>Minha tese</h4>'+(tese?'<p>Alvo <b>'+brl(tese.alvo)+'</b> · '+E(tese.texto).slice(0,160)+'</p>':'<p class="ap-mut">Sem tese para '+r.ticker+'.</p>')+'<button type="button" class="btn s" data-ap-novatese="'+r.ticker+'">'+(tese?'Editar tese':'Nova tese')+'</button></section></div>'+histFundHtml(r.ticker,'BR');
- else if(st.sub==='raiox')body=raiox(r);else if(st.sub==='div')body=calcs(r);
+ else if(st.sub==='raiox')body=raiox(r);else if(st.sub==='div')body=calcs(r);else if(st.sub==='caixa'&&w.DiarioCaixaReal?.htmlFicha)body='<section class="ap-card cxr-emb" data-fa-sec="caixareal"><h3>Caixa real, TIR e debate da tese</h3>'+w.DiarioCaixaReal.htmlFicha(r.ticker)+'</section>';
  else body='<section class="ap-card"><h3>'+E(r.empresa||r.ticker)+' · Auditoria &amp; Perfil CVM</h3><div class="ap-kv">'+[['Setor',r.setor],['Segmento',r.segmento||'—'],['Porte',r.porte||'—'],['Valor de mercado',cmp(r.cap)],['Liquidez diária',cmp(r.liquidez)],
   ['Ações (estimado)',r.cap&&r.preco?fmt(r.cap/r.preco,0):'—'],['Lucro 12m (estimado)',r.cap&&r.pl>0?cmp(r.cap/r.pl):'—'],['DL / EBITDA',r.div_liq_ebitda!=null?fmt(r.div_liq_ebitda,1)+'x':'—'],['FCF Yield',r.fcf_yield!=null?pct(r.fcf_yield):'—'],['Margem líquida',r.margem_liquida!=null?pct(r.margem_liquida):'—'],['Payout',r.payout!=null?pct(r.payout):'—'],['Balanço de referência',String(r.balanco).slice(0,10)||'—'],['Fonte',r.raw.fonte_principal||r.raw.source||'Screener público']].map(([k,v])=>'<div><span>'+k+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
   '<div class="ap-bar" style="margin-top:12px;gap:8px;flex-wrap:wrap">'+(r.raw.documento_balanco_url?'<a class="btn s" href="'+E(r.raw.documento_balanco_url)+'" target="_blank" rel="noopener">Documento CVM ↗</a>':'')+'<a class="btn s" href="https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx" target="_blank" rel="noopener">Portal CVM (ITR/DFP) ↗</a><a class="btn s" href="https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/empresas-listadas.htm" target="_blank" rel="noopener">B3 Empresas Listadas ↗</a></div></section>'+gestaoHtml(r);
@@ -1464,14 +1466,14 @@ function apMorph(a,b){const ac=[...a.childNodes],bc=[...b.childNodes];
   for(const at of [...y.attributes])if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);
   if([...x.attributes].some(at=>/^data-.*-init$/.test(at.name)))continue;
   apMorph(x,y)}}
-function render(suave){const el=d.getElementById('ap-root');if(!el){qPortal();return}aplicaProfit();qPortal();const html=corpo();const anterior=el._apHtml!==undefined?el._apHtml:el.hasAttribute('data-ap-v')?st._viewHtml:undefined;if(anterior===html&&el.childElementCount>0){el._apHtml=html;w.DiarioFichaExtras1390?.hidratar?.(el);w.DiarioPreco?.pintar?.(el);return;}
+function render(suave){const el=d.getElementById('ap-root');if(!el){qPortal();return}aplicaProfit();qPortal();const html=corpo();const anterior=el._apHtml!==undefined?el._apHtml:el.hasAttribute('data-ap-v')?st._viewHtml:undefined;if(anterior===html&&el.childElementCount>0){el._apHtml=html;w.DiarioFichaExtras1390?.hidratar?.(el);w.DiarioCaixaReal?.hidratar?.(el);w.DiarioPreco?.pintar?.(el);return;}
  const abertos=[...el.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
  if(suave==='cotacao'&&el.childElementCount>0){const t=d.createElement('template');t.innerHTML=html;apMorph(el,t.content);el._apHtml=html;}else{
  w.DiarioScrollAbas?.capture(el);const sc=el.querySelector('.ap-scroll')?.scrollLeft;el.innerHTML=html;el._apHtml=html;
  if(abertos.length){const set=new Set(abertos);el.querySelectorAll('details').forEach(dt=>{const k=dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50);if(k&&set.has(k))dt.open=true;});}
  if(sc)el.querySelector('.ap-scroll')&&(el.querySelector('.ap-scroll').scrollLeft=sc);w.DiarioScrollAbas?.restore(el);}
  calcRun(el.querySelector('.ap-calcs'));if(st.tk&&st.sub==='visao'){carregaSerie(st.tk);if(st.ibov)carregaSerie('BOVA11')}
- w.DiarioFichaExtras1390?.hidratar?.(el);
+ w.DiarioFichaExtras1390?.hidratar?.(el);w.DiarioCaixaReal?.hidratar?.(el);
  if(st.tab==='radar'&&st.rows&&!st.rotLoading&&!st.tk&&!st.rot?.arquivo&&(!st.rot||Date.now()-st.rot.at>12*3600000)&&!st._rotTentou){st._rotTentou=1;rotacao()}}
 function enter(tab){
  if(tab)st.tab=tab;

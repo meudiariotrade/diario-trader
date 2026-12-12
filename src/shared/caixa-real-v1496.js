@@ -217,12 +217,25 @@
     const v = Number(mf?.brasil?.ntnb_real?.valor);
     return Number.isFinite(v) && v > 0 ? v : null;
   }
-  function precoAgora(tk) { try { const q = w.TRM?.melhorPx?.(tk); if (q && q.px > 0) return { px: q.px, fonte: q.fonte || '' }; } catch {} return null; }
+  /* v1498: o preço segue a mesma ordem do app (Profit primeiro). Com a bolsa fechada a barra pode não ter o
+   * ativo; aí vale o Preço único (rota de cotações do Cloudflare, que dá o último fechamento). */
+  function precoAgora(tk) {
+    try { const q = w.TRM?.melhorPx?.(tk); if (q && q.px > 0) return { px: q.px, fonte: q.fonte || '' }; } catch {}
+    try { const q = w.DiarioPreco?.get?.(tk); if (q && q.px > 0) return { px: q.px, fonte: q.fonte || q.src || '' }; } catch {}
+    return null;
+  }
+  /* Sem preço na hora, pede uma leitura ao Preço único; espera no máximo o balanço chegar (sem timer). */
+  async function precoBuscado(tk, ate) {
+    const ja = precoAgora(tk); if (ja || !w.DiarioPreco?.buscar) return ja;
+    try { await Promise.race([w.DiarioPreco.buscar(Date.now(), true), ate]); } catch {}
+    return precoAgora(tk);
+  }
 
   /* Monta o estado completo de um ativo: dados, suas edições e os resultados. */
   async function carregar(tk, signal) {
     const anoBase = new Date().getFullYear();
-    const [h, ip] = await Promise.all([historico(tk, signal), ipcaFocus(anoBase + 1, signal).catch(() => null)]);
+    const hp = historico(tk, signal);
+    const [h, ip] = await Promise.all([hp, ipcaFocus(anoBase + 1, signal).catch(() => null), precoBuscado(tk, hp.catch(() => null))]);
     return montarEstado(tk, h, ip, anoBase);
   }
   function montarEstado(tk, h, ip, anoBase) {
@@ -291,7 +304,7 @@
     const d = w.document; if (cssOk || !d?.head || !d.createElement) return; cssOk = true;
     const s = d.createElement('style');
     s.textContent = `
-.cxr-ov{position:fixed;inset:0;z-index:9000;background:rgba(5,7,12,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center}
+.cxr-ov{position:fixed;inset:0;z-index:2147483100;background:rgba(5,7,12,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center}
 .cxr{width:min(820px,100%);max-height:92vh;overflow:auto;overflow-x:clip;background:#0B0E15;border:1px solid #1E232E;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));color:#E2E8F0;font-variant-numeric:tabular-nums;font-size:14px}
 @media(min-width:860px){.cxr-ov{align-items:center}.cxr{border-radius:16px}}
 .cxr h2{font-size:18px;margin:0}.cxr h3{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#94A3B8;margin:18px 0 8px}
@@ -312,7 +325,9 @@
 .cxr-fala b{display:block;font-size:13px;margin-bottom:2px}.cxr-fala ul{margin:4px 0 0 16px;padding:0}
 .cxr-aj{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #1E232E}
 .cxr-det{border-top:1px solid #1E232E}.cxr-det>summary{min-height:40px;display:flex;align-items:center;cursor:pointer;list-style:none;gap:8px}.cxr-det>summary::-webkit-details-marker{display:none}
-.cxr-msg{color:#FDE68A;font-size:13px;min-height:18px}`;
+.cxr-msg{color:#FDE68A;font-size:13px;min-height:18px}
+.cxr-emb .fa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 12px}.cxr-emb .fa-kv{display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:13px}
+.cxr-emb .fa-kv b{color:inherit;text-align:right;white-space:nowrap}.cxr-emb .fa-kv span,.cxr-emb .fa-mut{color:inherit;opacity:.72}`;
     d.head.appendChild(s);
   }
   const tag = (f) => `<span class="cxr-tag cxr-tag-${esc(f)}">${esc({ dado: 'dado', calculado: 'calculado', voce: 'você', debate: 'debate' }[f] || f)}</span>`;
@@ -335,6 +350,19 @@
   }
   async function pintarFicha(tk, body, sig) {
     const box = body?.querySelector?.('[data-fa-sec="caixareal"] [data-cxr-ficha]'); if (!box) return;
+    return pintarCaixa(box, tk, sig);
+  }
+  /* v1497: a mesma seção no detalhe do ativo em Research › Rankings. data-cxr-init faz a tela
+     de Rankings manter o resumo já pintado quando só a cotação muda. */
+  function hidratar(root) {
+    const boxes = root?.querySelectorAll?.('[data-fa-sec="caixareal"] [data-cxr-ficha]:not([data-cxr-init])') || [];
+    for (const box of boxes) {
+      const tk = box.getAttribute('data-cxr-ficha'); if (!tk) continue;
+      box.setAttribute('data-cxr-init', '1');
+      pintarCaixa(box, tk).catch(() => {});
+    }
+  }
+  async function pintarCaixa(box, tk, sig) {
     try {
       const est = await carregar(tk, sig);
       if (sig?.aborted) return;
@@ -428,7 +456,11 @@
     </div>`;
   }
 
-  function fechar() { ctrl?.abort(); ctrl = null; atual = null; w.document?.querySelector('.cxr-ov')?.remove(); }
+  function fechar() {
+    const tinha = !!atual; ctrl?.abort(); ctrl = null; atual = null; w.document?.querySelector('.cxr-ov')?.remove();
+    /* o resumo da ficha e dos Rankings passa a mostrar o que foi editado ou aplicado do debate */
+    if (tinha) w.document?.querySelectorAll?.('[data-cxr-ficha]').forEach((b) => pintarCaixa(b, b.getAttribute('data-cxr-ficha')).catch(() => {}));
+  }
   async function abrir(tk) {
     css(); fechar();
     const d = w.document; ctrl = new AbortController(); const sig = ctrl.signal;
@@ -513,8 +545,8 @@
       else if (el.dataset.cxrCens != null) { if (aplicarCenarios(tk, Number(el.dataset.cxrCens))) refazer(true); }
     });
     w.document.addEventListener('change', (e) => { const el = e.target?.closest?.('.cxr [data-cxr-l],.cxr [data-cxr-p],.cxr [data-cxr-c]'); if (el) aoMudar(el); });
-    w.document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && w.document.querySelector('.cxr-ov')) fechar(); });
+    w.document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && w.document.querySelector('.cxr-ov')) { e.stopPropagation(); fechar(); } }, true); // v1498: Esc fecha só esta tela, não a ficha por baixo
   }
 
-  return Object.freeze({ VERSAO, LINHAS, KEYS, numBR, sinalizar, autoPonte, combinar, calcularPonte, lerChoques, textoChoques, fluxo, tir, ponderado, precoJusto, resultado, montarEstado, pedidoDebate, aplicarAjuste, aplicarCenarios, ler, gravar, htmlFicha, pintarFicha, folhaHtml, resumoHtml, abrir, fechar, carregar });
+  return Object.freeze({ VERSAO, LINHAS, KEYS, numBR, sinalizar, autoPonte, combinar, calcularPonte, lerChoques, textoChoques, fluxo, tir, ponderado, precoJusto, resultado, montarEstado, pedidoDebate, aplicarAjuste, aplicarCenarios, ler, gravar, htmlFicha, pintarFicha, hidratar, folhaHtml, resumoHtml, abrir, fechar, carregar });
 });
