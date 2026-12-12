@@ -210,10 +210,10 @@
     const pontos = g.nos.map((n) => {
       const [px, py] = pos.get(n.id) || [cx, cy];
       const r = n.nivel === 0 ? 7 : 5, lab = esc(n.rotulo.length > 14 ? n.rotulo.slice(0, 13) + '…' : n.rotulo);
-      return `<g><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${r}" fill="var(--txt, #222)"/><text x="${px.toFixed(1)}" y="${(py - r - 3).toFixed(1)}" font-size="10" text-anchor="middle" fill="var(--txt, #222)">${lab}</text></g>`;
+      return `<g><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${r}" fill="currentColor"/><text x="${px.toFixed(1)}" y="${(py - r - 3).toFixed(1)}" font-size="10" text-anchor="middle" fill="currentColor">${lab}</text></g>`;
     }).join('');
     const leg = [...new Set(g.arestas.map((e) => e.natureza))].map((k) => `<span style="color:${COR[k]}">━</span> ${esc(NATUREZAS[k])}`).join(' · ');
-    return `<figure class="rel-grafo" style="margin:0;max-width:100%"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Ligações de ${esc(rotulo(g.centro))}">${linhas}${pontos}</svg><figcaption style="font-size:11px;opacity:.8">${leg}</figcaption></figure>`;
+    return `<figure class="rel-grafo" style="margin:0;max-width:100%"><svg viewBox="0 0 ${W} ${H}" width="100%" style="color:inherit" role="img" aria-label="Ligações de ${esc(rotulo(g.centro))}">${linhas}${pontos}</svg><figcaption style="font-size:11px;opacity:.8">${leg}</figcaption></figure>`;
   }
 
   return Object.freeze({
