@@ -49,6 +49,9 @@ async function abrirTecnico(page, base) {
    * rotas simuladas do teste (candles e IA) respondam como o Worker responderia. */
   await page.evaluate(() => { if (window.__fetchNativoV1502) window.fetch = window.__fetchNativoV1502; });
   await page.evaluate(() => { tab = 'analises'; render(); window.scrollTo(0, 0); });
+  const br = page.locator('#an-root .an-subs [data-an-sub="tecnico-br"]');
+  await br.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await br.click();
   /* Técnico Mundo: antes da varredura o ativo do gráfico é BTCUSDT, que tem histórico homologado. */
   const aba = page.locator('#an-root .an-subs [data-an-sub="tecnico-world"]');
   await aba.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
