@@ -151,8 +151,8 @@
   const dir=tam.width;
   const fonte='600 11px system-ui,-apple-system,Segoe UI,sans-serif';
   const rotulo=(txt,x,y,cor,alinha='right')=>{
-   if(!txt||!fin(x)||!fin(y))return;g.font=fonte;const w0=g.measureText(txt).width+10;let x0=alinha==='right'?x-w0-4:x+4;x0=Math.max(2,Math.min(dir-w0-2,x0));
-   g.fillStyle=tema()==='claro'?'rgba(255,255,255,.88)':'rgba(11,18,32,.82)';g.fillRect(x0,y-8,w0,16);g.fillStyle=cor;g.textBaseline='middle';g.fillText(txt,x0+5,y)};
+   if(!txt||!fin(x)||!fin(y))return;const peq=txt.length<=3;g.font=peq?'600 9px system-ui,-apple-system,Segoe UI,sans-serif':fonte;const w0=g.measureText(txt).width+(peq?6:10);let x0=alinha==='right'?x-w0-4:x+4;x0=Math.max(2,Math.min(dir-w0-2,x0));
+   g.fillStyle=tema()==='claro'?'rgba(255,255,255,.88)':'rgba(11,18,32,.82)';g.fillRect(x0,y-(peq?6:8),w0,peq?12:16);g.fillStyle=cor;g.textBaseline='middle';g.fillText(txt,x0+(peq?3:5),y)};
   const seg=(a,b,cor,larg=1.5,tr=[])=>{const x1=X(a.t),y1=Y(a.p),x2=X(b.t),y2=Y(b.p);if([x1,y1,x2,y2].some(v=>v==null))return null;g.strokeStyle=cor;g.lineWidth=larg;g.setLineDash(tr);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([]);return {x2,y2}};
   for(const f of cam.formas){
    const m=f.m,cor=f.cor,tr=f.outro?[5,4]:[];
@@ -162,7 +162,7 @@
     const x0=m.tipo==='invalidacao'?Math.max(0,X(m.t)??0):Math.max(0,X(m.t)??0);
     g.fillStyle=alpha(cor,m.tipo==='invalidacao'?0.16:0.12);g.fillRect(x0,Math.min(y1,y2),dir-x0,Math.max(2,Math.abs(y2-y1)));
     g.strokeStyle=alpha(cor,0.7);g.lineWidth=1;g.setLineDash(tr);g.strokeRect(x0,Math.min(y1,y2),dir-x0,Math.max(2,Math.abs(y2-y1)));g.setLineDash([]);
-    rotulo(f.curto,dir-62,Math.min(y1,y2)+8,cor);
+    rotulo(f.curto,dir-(f.curto.length<=3?40:62),Math.min(y1,y2)+(f.curto.length<=3?7:8),cor);
    }else if(m.forma==='retangulo'){
     const x1=X(m.p1.t),x2=X(m.p2.t),y1=Y(m.precoMax),y2=Y(m.precoMin);if([x1,x2,y1,y2].some(v=>v==null))continue;
     g.fillStyle=alpha(cor,0.1);g.fillRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1)||4,Math.abs(y2-y1)||2);
@@ -179,7 +179,7 @@
     const x0=X(m.p1.t);if(x0==null)continue;
     seg(m.p1,m.p2,alpha(cor,0.6),1,[3,3]);
     for(const n of m.niveis||[]){const y=Y(n.preco);if(y==null)continue;g.strokeStyle=alpha(cor,0.65);g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(Math.max(0,x0),y);g.lineTo(dir,y);g.stroke();g.setLineDash([]);
-     rotulo(n.rotulo+' '+br(n.preco),dir-62,y,cor)}
+     if(st.detalhe==='completo')rotulo(n.rotulo+' '+br(n.preco),dir-62,y,cor)}
    }else if(m.forma==='padrao'){
     for(const q of [m.p1,m.p2]){const x=X(q.t),y=Y(q.p);if(x==null||y==null)continue;g.strokeStyle=cor;g.lineWidth=2;g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.stroke()}
     const x1=X(m.p1.t),y=Y(m.linhaPreco);if(x1!=null&&y!=null){g.strokeStyle=cor;g.lineWidth=1.5;g.setLineDash([6,3]);g.beginPath();g.moveTo(x1,y);g.lineTo(dir,y);g.stroke();g.setLineDash([]);rotulo(f.curto,dir-62,y-12,cor)}
@@ -234,6 +234,12 @@
    else if(a?.acao==='padroes')ms.filter(m=>m.grupo==='padroes'&&m.forma!=='ponto'&&m.tipo!=='pullback').slice(0,2).forEach(add);
    else{const g=de('gatilho').find(m=>m.grupo==='plano');add(g);if(g?.status!=='aguardando')['stop','alvo1'].forEach(t=>add(de(t).find(m=>m.grupo==='plano')));add(de('quebra_estrutura')[0]);perto(1)}
   }
+  /* Pedido do Luciano: no essencial ficam também os topos e fundos recentes (só T e F), os suportes e
+   * resistências mais próximos (só S e R) e o Fibonacci (sem o texto dos níveis). */
+  if(a?.acao!=='tendencia'){
+   ms.filter(m=>m.forma==='ponto'&&(m.tipo==='topo'||m.tipo==='fundo')).sort((x,y)=>y.t-x.t).slice(0,6).forEach(add);
+   perto(2);add(de('fibonacci')[0]);
+  }
   if(st.destaque)add(ms.find(m=>m.id===st.destaque));
   if(!ok.size)ms.filter(m=>m.forma!=='serie').slice(0,4).forEach(add);
   return ms.filter(m=>ok.has(m.id));
@@ -279,7 +285,7 @@
      try{st.linhas.push(st.velas.createPriceLine({price:m.preco,color:cor,lineWidth:m.tipo==='gatilho'||m.tipo==='stop'?2:1,lineStyle:tracejado||m.status==='aguardando'?2:(m.tipo==='liquidez'||m.tipo==='poc'?3:m.tipo==='pullback'?1:0),axisLabelVisible:true,title:pre+curto(m)}))}catch{}
     }else if(m.forma==='ponto'){
      const alta=m.tipo==='fundo'||(m.tipo==='rompimento'&&/cima/.test(m.rotulo));
-     marc.push({time:tempo(m.t),position:m.tipo==='topo'||(m.tipo==='rompimento'&&!alta)?'aboveBar':'belowBar',shape:m.tipo==='topo'?'arrowDown':m.tipo==='fundo'?'arrowUp':'circle',color:dois?cores()[a.agente]:cor,text:pre+(m.tipo==='topo'||m.tipo==='fundo'?(m.evidencia?.seq||m.rotulo.split(' ')[0]):'Romp.'),_t:m.t});
+     marc.push({time:tempo(m.t),position:m.tipo==='topo'||(m.tipo==='rompimento'&&!alta)?'aboveBar':'belowBar',shape:m.tipo==='topo'?'arrowDown':m.tipo==='fundo'?'arrowUp':'circle',color:dois?cores()[a.agente]:cor,text:pre+(m.tipo==='topo'||m.tipo==='fundo'?(st.detalhe!=='completo'?(m.tipo==='topo'?'T':'F'):(m.evidencia?.seq||m.rotulo.split(' ')[0])):'Romp.'),_t:m.t});
     }else if(m.forma==='serie'){
      try{const s=st.chart.addSeries(L.LineSeries,{color:cores().mm[m.evidencia?.n]||cor,lineWidth:1.5,lineStyle:tracejado?2:0,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:dois?pre.trim():''});
       const vistos=new Set();s.setData(m.pontos.map(q=>({time:tempo(q.t),value:q.p})).filter(q=>{const k=String(q.time);if(vistos.has(k))return false;vistos.add(k);return true}));st.medias.push(s)}catch{}
@@ -303,7 +309,13 @@
   if(!st.chart||!st.ctx||!M())return;
   if(st.usuarioMexeu&&!forcar)return;
   const marcas=visiveis(opc.analise||st.analise).filter(m=>m.forma!=='serie');
-  const f=M().faixaEnquadrar(st.ctx,marcas,modo||'estrutura',opc);
+  let f=M().faixaEnquadrar(st.ctx,marcas,modo||'estrutura',opc);
+  if(st.detalhe!=='completo'&&(modo==='recente'||modo==='estrutura'||!modo)&&!Number.isInteger(opc.zoom)){
+   /* Essencial: janela que cabe os topos e fundos à mostra, de 60 a 150 candles, com folga à direita. */
+   const bs=st.ctx.bars,n=bs.length,passo=n>1?bs[n-1].t-bs[n-2].t:1,lim=bs[Math.max(0,n-150)].t,minI=bs[Math.max(0,n-60)].t;
+   const tp=marcas.filter(m=>m.forma==='ponto'&&fin(m.t)&&m.t>=lim).map(m=>m.t);
+   f={de:Math.max(lim,Math.min(minI,...tp)-passo*3),ate:bs[n-1].t+passo*6};
+  }
   const de=idxDe(f.de),ate=idxDe(f.ate);if(de==null||ate==null)return;
   st.programatico++;
   try{st.chart.timeScale().setVisibleLogicalRange({from:Math.max(-2,de-3),to:ate})}catch{}

@@ -139,9 +139,12 @@ async function cenario(tipo, nome, opcoes) {
     await comDiag(page, () => [...erros, ...consoleErros.slice(-5)], 'livermore', () => expect(painel.locator('.aia-status')).toContainText('Livermore desenhou', { timeout: 20000 }));
     const idsLiv = await page.evaluate(() => window.DiarioAnalistaIA._st.analise.marcas.map((m) => m.id).join(','));
     /* Gráfico limpo: no modo essencial poucas marcações no gráfico; "Mostrar tudo" traz todas e volta. */
-    const limpo = await page.evaluate(() => { const st = window.DiarioAnalistaIA._st; return { det: st.detalhe, vis: window.DiarioAnalistaIA._visiveis(st.analise).length, tot: st.analise.marcas.filter((m) => m.forma !== 'info').length, linhas: st.linhas.length, medias: st.medias.length }; });
+    const limpo = await page.evaluate(() => { const st = window.DiarioAnalistaIA._st; const fx = st.chart.timeScale().getVisibleLogicalRange(); let txt = []; try { txt = (st.marcadores?.markers?.() || []).map((m) => m.text); } catch {} return { det: st.detalhe, vis: window.DiarioAnalistaIA._visiveis(st.analise).length, tot: st.analise.marcas.filter((m) => m.forma !== 'info').length, linhas: st.linhas.length, medias: st.medias.length, txt, larg: fx ? fx.to - fx.from : null }; });
     assert.equal(limpo.det, 'essencial');
-    assert.ok(limpo.vis >= 1 && limpo.vis <= 6 && limpo.vis <= limpo.tot, 'essencial: ' + JSON.stringify(limpo));
+    assert.ok(limpo.vis >= 1 && limpo.vis <= 16 && limpo.vis <= limpo.tot, 'essencial: ' + JSON.stringify(limpo));
+    /* Essencial: topos e fundos só com T e F, e uma janela de no máximo uns 150 candles. */
+    assert.ok(limpo.txt.every((t) => /^(T|F|Romp\.)$/.test(t)), 'pivôs com T e F: ' + JSON.stringify(limpo.txt));
+    assert.ok(limpo.larg != null && limpo.larg <= 170, 'zoom organizado: ' + JSON.stringify(limpo));
     assert.ok(limpo.linhas <= 4 && limpo.medias === 0, 'essencial sem excesso de linhas e sem médias: ' + JSON.stringify(limpo));
     await painel.locator('[data-aia-detalhe]').click();
     await expect(painel.locator('[data-aia-detalhe]')).toHaveAttribute('aria-pressed', 'true');
