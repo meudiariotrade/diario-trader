@@ -97,6 +97,7 @@ jobs:
           path: |
             test-results/analises-v581-*.png
             test-results/v810-*.png
+            test-results/v1502-*.png
           if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
