@@ -165,7 +165,11 @@ async function cenario(tipo, nome, opcoes) {
     const hist = await page.evaluate(() => window.DiarioAnalistaIA._st.historico.map((r) => r.agente).sort().join(','));
     assert.equal(hist, 'aurea,livermore', 'histórico guarda uma análise de cada agente');
     await page.locator('#aia-painel [data-aia-encerrar]').first().click();
-    await expect(iframe).toHaveCount(1, { timeout: 10000 });
+    try { await expect(iframe).toHaveCount(1, { timeout: 10000 }); } catch (e) {
+      const diag = await page.evaluate(() => ({ ativo: window.DiarioTecnico.analistaAtivo(), ligado: window.DiarioAnalistaIA._st.ligado, titulo: document.querySelector('#an-title')?.textContent, mount: document.querySelector('#tech-tv-mount')?.innerHTML.slice(0, 300), botoes: [...document.querySelectorAll('[data-aia-encerrar]')].map((b) => b.closest('[id]')?.id) }));
+      console.log('v1502 diag encerrar', JSON.stringify(diag), JSON.stringify(erros.slice(0, 5)));
+      throw e;
+    }
 
     const nossos = erros.filter((e) => /analista|aia|lightweight/i.test(e));
     assert.deepEqual(nossos, [], 'erros do Analista IA na página');
