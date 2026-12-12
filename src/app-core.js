@@ -23635,9 +23635,24 @@ function scCalcular(s, closes, detail, meta={}) {
   const i=closes.length-1,state=stateAt(i);let days=0;
   if(state!=="neutro")for(let j=i;j>=0&&stateAt(j)===state;j--)days++;
   const result={s,ok:true,state,days,px:closes[i],chg:(closes[i]/closes[i-1]-1)*100,dist20:(closes[i]/m20[i]-1)*100,
-    ma:{20:m20[i],50:m50[i],150:m150[i],200:m200[i]},...meta};
+    ma:{20:m20[i],50:m50[i],150:m150[i],200:m200[i]},tt:scTrendTemplate(closes,m50,m150,m200),...meta};
   if(detail)result.series={c:closes.slice(-120),m20:m20.slice(-120),m50:m50.slice(-120),m150:m150.slice(-120),m200:m200.slice(-120)};
   return result;
+}
+/* v1518 — Trend Template (Minervini) com os fechamentos diários do scanner: 7 critérios de preço e médias +
+ * força relativa (critério 8), que é percentil na lista do usuário e por isso fica para a tela (scTT). */
+function scTrendTemplate(closes,m50,m150,m200){
+  const i=closes.length-1,p=closes[i],s50=m50[i],s150=m150[i],s200=m200[i],s200a=i>=21?m200[i-21]:null;
+  const ano=closes.length>=252?closes.slice(-252):null,hi=ano?Math.max(...ano):null,lo=ano?Math.min(...ano):null;
+  const ok=(c,v)=>v.some(x=>x==null||!Number.isFinite(x))?null:!!c;
+  const r=(n)=>closes.length>n?closes[i]/closes[i-n]-1:null;
+  const r63=r(63),r126=r(126),r189=r(189),r252=r(252);
+  return {
+    c:[ok(p>s150&&p>s200,[s150,s200]),ok(s150>s200,[s150,s200]),ok(s200>s200a,[s200,s200a]),ok(s50>s150&&s50>s200,[s50,s150,s200]),
+      ok(p>s50,[s50]),ok(lo>0&&p>=lo*1.3,[lo]),ok(hi>0&&p>=hi*0.75,[hi])],
+    hi,lo,s200a,
+    rs:[r63,r126,r189,r252].some(x=>x==null)?null:0.4*r63+0.2*r126+0.2*r189+0.2*r252,
+  };
 }
 async function scFetch(e,t) {
   const symbols=[...new Set(e.slice(0,30).map(s=>String(s).trim().toUpperCase()))].filter(s=>/^\^?[A-Z0-9][A-Z0-9.\-=]{0,14}$/.test(s));
@@ -23684,6 +23699,10 @@ async function scRun(e) {
         (SCM = "Buscando… " + a + "/" + t.length),
         scUi());
     }
+    try {
+      const ib = ((await scFetch(["^BVSP"])).data || [])[0];
+      SC.ibov = ib && ib.ok && ib.tt ? { rs: ib.tt.rs, ts: Date.now() } : SC.ibov || null;
+    } catch {}
     ((SC.ts = Date.now()),
       ls.set("diario-scan", SC),
       (SCM = "Atualizado às " + hm() + (o ? " · " + o + " sem dados" : "")));
@@ -23720,11 +23739,34 @@ function maChart(e) {
 }
 function scPanel(e) {
   const t = SCD[e.s];
-  return `<div style="margin-top:10px"><div class="sm mut">MM20 ${f2(e.ma[20])} · MM50 ${f2(e.ma[50])} · MM150 ${f2(e.ma[150])} · MM200 ${f2(e.ma[200])}</div>${t ? (t.err ? `<div class="warn" style="margin-top:8px">Não consegui carregar o gráfico${t.msg ? ": " + esc(t.msg) : ""}.</div>` : maChart(t)) : '<div class="mut sm" style="margin-top:8px">Carregando gráfico…</div>'}<div class="g3" style="margin-top:10px"><a class="btn s" href="${tvLink(e.s)}" target="_blank" rel="noopener noreferrer">TradingView ↗</a><a class="btn s" href="${yhLink(e.s)}" target="_blank" rel="noopener noreferrer">Yahoo ↗</a><button class="btn" data-a="scnew" data-id="${esc(e.s)}">➕ Swing</button></div><div class="mut sm" style="margin-top:6px">O botão ➕ Swing preenche entrada com o preço atual e stop na MM50: ajuste antes de salvar.</div></div>`;
+  return `<div style="margin-top:10px"><div class="sm mut">MM20 ${f2(e.ma[20])} · MM50 ${f2(e.ma[50])} · MM150 ${f2(e.ma[150])} · MM200 ${f2(e.ma[200])}</div>${scTTHtml(e)}${t ? (t.err ? `<div class="warn" style="margin-top:8px">Não consegui carregar o gráfico${t.msg ? ": " + esc(t.msg) : ""}.</div>` : maChart(t)) : '<div class="mut sm" style="margin-top:8px">Carregando gráfico…</div>'}<div class="g3" style="margin-top:10px"><a class="btn s" href="${tvLink(e.s)}" target="_blank" rel="noopener noreferrer">TradingView ↗</a><a class="btn s" href="${yhLink(e.s)}" target="_blank" rel="noopener noreferrer">Yahoo ↗</a><button class="btn" data-a="scnew" data-id="${esc(e.s)}">➕ Swing</button></div><div class="mut sm" style="margin-top:6px">O botão ➕ Swing preenche entrada com o preço atual e stop na MM50: ajuste antes de salvar.</div></div>`;
+}
+/* v1518: Trend Template 8/8. RS = retorno ponderado (40% 3m, 20% 6m, 20% 9m, 20% 12m), percentil entre os ativos da
+ * sua lista com histórico de 1 ano; exige 10+ ativos. Sem dado, o critério fica "indisponível", nunca "falhou". */
+const SC_TT_NOMES = ["Preço acima das MM150 e MM200", "MM150 acima da MM200", "MM200 subindo há 1 mês (21 pregões)", "MM50 acima das MM150 e MM200", "Preço acima da MM50", "Pelo menos 30% acima da mínima de 52 semanas", "No máximo 25% abaixo da máxima de 52 semanas", "Força relativa no percentil 70+ da sua lista"];
+function scTT(e) {
+  const tt = e && e.tt;
+  if (!tt || !Array.isArray(tt.c)) return null;
+  const lista = Object.values(SC.d).filter((x) => x && x.ok && x.tt && x.tt.rs != null).map((x) => x.tt.rs);
+  const pct = tt.rs != null && lista.length >= 10 ? Math.round((lista.filter((v) => v < tt.rs).length / (lista.length - 1 || 1)) * 100) : null;
+  const c = [...tt.c, pct == null ? null : pct >= 70];
+  return { c, pct, n: lista.length, score: c.filter((x) => x === true).length, falta: c.filter((x) => x == null).length, vsIbov: tt.rs != null && SC.ibov && SC.ibov.rs != null ? (tt.rs - SC.ibov.rs) * 100 : null };
+}
+function scTTHtml(e) {
+  const x = scTT(e), tt = e.tt;
+  if (!x) return "";
+  const val = [
+    `${f2(e.px)} × ${f2(e.ma[150])} / ${f2(e.ma[200])}`, `${f2(e.ma[150])} × ${f2(e.ma[200])}`, tt.s200a != null ? `${f2(e.ma[200])} hoje × ${f2(tt.s200a)} há 21 pregões` : "sem 221 pregões",
+    `${f2(e.ma[50])} × ${f2(e.ma[150])} / ${f2(e.ma[200])}`, `${f2(e.px)} × ${f2(e.ma[50])}`,
+    tt.lo ? `mínima ${f2(tt.lo)} · ${e.px >= tt.lo ? "+" : "−"}${f2(Math.abs((e.px / tt.lo - 1) * 100))}%` : "sem 252 pregões",
+    tt.hi ? `máxima ${f2(tt.hi)} · ${e.px >= tt.hi ? "+" : "−"}${f2(Math.abs((e.px / tt.hi - 1) * 100))}%` : "sem 252 pregões",
+    x.pct != null ? `percentil ${x.pct} entre ${x.n} ativos${x.vsIbov != null ? ` · ${x.vsIbov >= 0 ? "+" : "−"}${f2(Math.abs(x.vsIbov))} p.p. vs Ibovespa` : ""}` : `precisa de 10+ ativos com 1 ano de histórico (tem ${x.n})`,
+  ];
+  return `<div style="margin-top:10px"><b class="sm">Trend Template ${x.score}/8</b>${x.falta ? ` <span class="sm mut">(${x.falta} sem dado)</span>` : ""}<div style="display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;margin-top:6px;font-size:13px;font-variant-numeric:tabular-nums">${x.c.map((ok, i) => `<span class="${ok === true ? "g" : ok === false ? "r" : "mut"}" aria-label="${ok === true ? "atende" : ok === false ? "não atende" : "sem dado"}">${ok === true ? "✓" : ok === false ? "✗" : "–"}</span><span>${SC_TT_NOMES[i]}</span><span class="mut" style="text-align:right">${val[i]}</span>`).join("")}</div><div class="sm mut" style="margin-top:6px">Máxima e mínima pelos fechamentos diários (não pelas sombras). Critério 8 é relativo à sua lista, não ao mercado inteiro.</div></div>`;
 }
 function scRow(e) {
-  const t = SCX === e.s;
-  return `<div class="card"><div class="top" data-a="scx" data-id="${esc(e.s)}" style="cursor:pointer"><div><b>${esc(e.s)}</b> ${e.days <= 3 ? '<span class="chip" style="margin:0 0 0 4px">🆕</span>' : ""}<div class="mut sm">alinhado há ${e.days} pregão(ões) · ${f2(e.dist20)}% da MM20</div></div><div style="text-align:right"><b>${f2(e.px)}</b><div class="sm ${cls(e.chg)}">${e.chg > 0 ? "+" : ""}${f2(e.chg)}%</div></div></div>${t ? scPanel(e) : ""}</div>`;
+  const t = SCX === e.s, tt = scTT(e);
+  return `<div class="card"><div class="top" data-a="scx" data-id="${esc(e.s)}" style="cursor:pointer"><div><b>${esc(e.s)}</b> ${tt ? `<span class="chip" style="margin:0 0 0 4px;font-variant-numeric:tabular-nums"${tt.score === 8 ? ' data-tt8="1"' : ""}>TT ${tt.score}/8</span>` : ""}${e.days <= 3 ? '<span class="chip" style="margin:0 0 0 4px">🆕</span>' : ""}<div class="mut sm">alinhado há ${e.days} pregão(ões) · ${f2(e.dist20)}% da MM20</div></div><div style="text-align:right"><b>${f2(e.px)}</b><div class="sm ${cls(e.chg)}">${e.chg > 0 ? "+" : ""}${f2(e.chg)}%</div></div></div>${t ? scPanel(e) : ""}</div>`;
 }
 function vScan() {
   if (!window.CLOUD_OK)
@@ -23734,9 +23776,10 @@ function vScan() {
     a = t.filter((r) => r.state === "alta"),
     o = t.filter((r) => r.state === "queda"),
     s = e.length - t.length,
-    n = (SCF === "alta" ? a : SCF === "queda" ? o : [...a, ...o]).sort(
+    tt8 = t.filter((r) => (scTT(r) || {}).score === 8),
+    n = (SCF === "tt" ? tt8.slice().sort((r, i) => ((scTT(i) || {}).pct || 0) - ((scTT(r) || {}).pct || 0)) : (SCF === "alta" ? a : SCF === "queda" ? o : [...a, ...o]).sort(
       (r, i) => r.days - i.days,
-    );
+    ));
   return `<div class="card"><b>Scanner de tendência</b><p class="mut sm" style="margin:6px 0">🟢 Alta: preço &gt; MM20 &gt; MM50 &gt; MM150 &gt; MM200. 🔴 Queda: o inverso. O candle de hoje usa o último preço disponível (pode ter atraso).</p><div class="g2"><button class="btn" data-a="scrun">${SCB ? "Buscando…" : "🔄 Atualizar"}</button><button class="btn ${SCA ? "" : "s"}" data-a="scauto">${SCA ? "⏸ Auto ligado" : "▶ Auto (90 s)"}</button></div><div class="mut sm" id="scm" style="margin-top:8px">${esc(SCM || (SC.ts ? "Última busca às " + hm(SC.ts) : "Toque em Atualizar para buscar as cotações."))}</div></div><div class="seg">${[
     ["alta", "🟢 Alta (" + a.length + ")"],
     ["queda", "🔴 Queda (" + o.length + ")"],
@@ -23748,7 +23791,7 @@ function vScan() {
     )
     .join(
       "",
-    )}</div>${n.length ? n.map(scRow).join("") : `<p class="mut">${SC.ts ? "Nenhum ativo da lista está assim agora." : "Sem resultados ainda."}</p>`}${s ? `<div class="mut sm">${s} ativo(s) sem dados (símbolo inválido ou limite do Yahoo): atualize de novo.</div>` : ""}<h3>Minha lista (${wl().length})</h3><div class="g2" style="grid-template-columns:1fr auto;align-items:end"><label>Adicionar ativos<input id="wla" placeholder="PETR4, VALE3, AAPL…" autocapitalize="characters"></label><button class="btn" data-a="wladd">Adicionar</button></div><div class="chips2" style="margin-top:8px">${wl()
+    )}</div><div style="margin:8px 0 0"><button type="button" class="btn ${SCF === "tt" ? "" : "s"}" data-a="scf" data-id="tt" aria-pressed="${SCF === "tt"}" style="min-height:40px">Trend Template 8/8 (${tt8.length})</button></div>${n.length ? n.map(scRow).join("") : `<p class="mut">${SC.ts ? "Nenhum ativo da lista está assim agora." : "Sem resultados ainda."}</p>`}${s ? `<div class="mut sm">${s} ativo(s) sem dados (símbolo inválido ou limite do Yahoo): atualize de novo.</div>` : ""}<h3>Minha lista (${wl().length})</h3><div class="g2" style="grid-template-columns:1fr auto;align-items:end"><label>Adicionar ativos<input id="wla" placeholder="PETR4, VALE3, AAPL…" autocapitalize="characters"></label><button class="btn" data-a="wladd">Adicionar</button></div><div class="chips2" style="margin-top:8px">${wl()
     .map(
       (r) => `<button data-a="wldel" data-id="${esc(r)}">${esc(r)} ✕</button>`,
     )
@@ -51305,6 +51348,387 @@ function opAvisos(e) {
     } catch {}
   };
 }
+/* v1518 — Mesa de opções na tela: resultado pelo prêmio real (ponte do Profit ou fechamento B3/COTAHIST),
+ * gregas e avisos no card das abertas, IV × realizada e calculadora de rolagem no detalhe.
+ * Contas em src/operations/opcoes-mesa-v1518.js (DiarioOpcoesMesa). Sem Supabase novo: a grade da ponte só é
+ * usada se já estiver carregada; a reserva B3 vem de dados-publicos/opcoes-b3 (GitHub Pages), 1 pedido por ativo por dia. */
+const OP18 = { b3: {}, hv: {}, ctl: null, rol: {}, pinta: 0 };
+const op18Hoje = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+const op18M = () => (typeof window !== "undefined" && window.DiarioOpcoesMesa) || null;
+const op18Ativo = (a) => String(a || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+function op18Abort() {
+  return OP18.ctl || (OP18.ctl = new AbortController());
+}
+function op18Repinta() {
+  if (OP18.pinta) return;
+  OP18.pinta = 1;
+  Promise.resolve().then(() => {
+    OP18.pinta = 0;
+    try {
+      if (document.getElementById("opgbox") && !(typeof FX !== "undefined" && FX)) return void opgPinta();
+      if (typeof FX !== "undefined" && FX) {
+        const ativo = document.activeElement;
+        if (ativo && ativo.closest && ativo.closest("[data-rolid]")) return;
+        const b = document.querySelector("#fx .fx-body"), y = b ? b.scrollTop : 0;
+        fxDesenha();
+        const b2 = document.querySelector("#fx .fx-body");
+        b2 && (b2.scrollTop = y);
+      } else if (typeof tab !== "undefined" && (tab === "opc" || tab === "home")) render();
+    } catch {}
+  });
+}
+function op18CarregaB3(a) {
+  a = op18Ativo(a);
+  if (!a) return;
+  const x = OP18.b3[a];
+  if (x && (x.busy || x.dia === op18Hoje())) return;
+  OP18.b3[a] = { busy: 1 };
+  fetch("./dados-publicos/opcoes-b3/" + a + ".json", { cache: "no-cache", credentials: "omit", signal: op18Abort().signal })
+    .then((r) => (r.ok ? r.json() : Promise.reject(Error("HTTP " + r.status))))
+    .then((j) => {
+      OP18.b3[a] = { dia: op18Hoje(), g: j && Array.isArray(j.series) && +j.spot > 0 ? { ...j, origem: "b3" } : null };
+      OP18.b3[a].g && op18Repinta();
+    })
+    .catch((e) => {
+      if (e && e.name === "AbortError") delete OP18.b3[a];
+      else OP18.b3[a] = { dia: op18Hoje(), g: null };
+    });
+}
+/** Grade do ativo-objeto: a da ponte (se já carregada) e, sem ela, o fechamento da B3. */
+function op18Grade(sub) {
+  const a = op18Ativo(sub);
+  if (!a) return null;
+  try {
+    const p = (typeof OPG !== "undefined" && Array.isArray(OPG.rows) ? OPG.rows : []).find((r) => r && r.ativo === a);
+    if (p && Array.isArray(p.series) && p.series.length && +p.spot > 0) return { ...p, origem: "profit" };
+  } catch {}
+  const b = OP18.b3[a];
+  if (b && b.g) return b.g;
+  op18CarregaB3(a);
+  return null;
+}
+function op18Fonte(g) {
+  if (!g) return "";
+  if (g.origem === "profit") {
+    const t = g.updated_at ? new Date(g.updated_at) : null;
+    return "Profit (ponte)" + (t && !isNaN(t) ? " · " + t.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
+  }
+  return "B3 · fechamento de " + fmtD(g.data);
+}
+/** Volatilidade realizada (mesma chave e formato da Grade v1305: 1 pedido por ativo por dia). */
+function op18Hv(sub) {
+  const a = op18Ativo(sub), V = typeof window !== "undefined" && window.DiarioVolOpc;
+  if (!a || !V) return null;
+  try {
+    const x = JSON.parse(localStorage.getItem("vo1305:" + a) || "null");
+    if (x && x.d === op18Hoje() && Array.isArray(x.c)) return V.leitura(x.c);
+  } catch {}
+  const m = OP18.hv[a];
+  if (m && (m.busy || m.dia === op18Hoje())) return null;
+  OP18.hv[a] = { busy: 1 };
+  fetch("https://diario-trader.lucianosilva43567.workers.dev/v1/diario?t=" + encodeURIComponent(a + ".SA") + "&range=1y", { credentials: "omit", signal: op18Abort().signal })
+    .then((r) => (r.ok ? r.json() : Promise.reject(Error("HTTP " + r.status))))
+    .then((j) => {
+      const c = V.fechamentos(j);
+      OP18.hv[a] = { dia: op18Hoje() };
+      if (c.length < 21) return;
+      try { localStorage.setItem("vo1305:" + a, JSON.stringify({ d: op18Hoje(), c: c.map((x) => +x.toFixed(4)) })); } catch {}
+      op18Repinta();
+    })
+    .catch((e) => {
+      if (e && e.name === "AbortError") delete OP18.hv[a];
+      else OP18.hv[a] = { dia: op18Hoje() };
+    });
+  return null;
+}
+/* Sair das telas que usam a mesa cancela os pedidos pendentes (CLAUDE.md §8.3). */
+try {
+  window.addEventListener("diario:render", () => {
+    if (typeof tab !== "undefined" && tab !== "opc" && tab !== "home" && !(typeof FX !== "undefined" && FX) && !document.getElementById("opgbox") && OP18.ctl) {
+      OP18.ctl.abort();
+      OP18.ctl = null;
+    }
+  });
+} catch {}
+function op18Marca(e) {
+  const M = op18M();
+  if (!M) return null;
+  const L = opPernas(e);
+  if (!L.length) return null;
+  const g = op18Grade(opSub(e) || e.sub);
+  if (!g) return null;
+  const m = M.marcar(L, g);
+  return m.opcoes ? { ...m, g } : null;
+}
+/** IV atual (pelo prêmio de mercado) de cada perna × realizada de 20 pregões. */
+function op18AvisosIV(e) {
+  const M = op18M();
+  if (!M || !isOpen(e)) return [];
+  const mk = op18Marca(e);
+  if (!mk) return [];
+  const l = op18Hv(mk.g.ativo || opSub(e));
+  if (!l) return [];
+  const S = +mk.g.spot, r = opR(), hoje = loc().slice(0, 10), out = [];
+  mk.pernas.forEach((p) => {
+    if (p.tp === "A" || !(p.atual > 0)) return;
+    const T = Math.max(1, opDias(hoje, p.venc)) / 365, v = M.iv(p.atual, S, p.k, T, r, p.tp), x = M.leituraIV(v, l, p);
+    x && x.txt && out.push((x.nivel === "cara" ? "▲ " : "▼ ") + x.txt);
+  });
+  return out;
+}
+{
+  const e = opAvisos;
+  opAvisos = function (t) {
+    const a = e.apply(this, arguments);
+    try {
+      return a.concat(op18AvisosIV(t));
+    } catch {
+      return a;
+    }
+  };
+}
+/* Card das abertas (v940): resultado pela grade quando não há cotação viva da opção, gregas e avisos. */
+{
+  const e = opcCard940;
+  opcCard940 = function (t) {
+    const a = e.apply(this, arguments);
+    try {
+      if ((t.tipo || "D") !== "O" || !isOpen(t)) return a;
+      const marca = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--bd)">';
+      if (!a.includes(marca)) return a;
+      const o = opResumo(t), mk = op18Marca(t), s = opAvisos(t), linhas = [];
+      const semVivo = a.includes("Custo de entrada (sem cotação)") || opPernas(t).length > 1;
+      if (mk && mk.completo && semVivo)
+        linhas.push(`<span class="mut">Res. aberto</span><span class="${cls(mk.pl)}" style="text-align:right"><b class="mono">${mk.pl >= 0 ? "+" : "−"}${money(Math.abs(mk.pl))}</b> <small class="mut">${esc(op18Fonte(mk.g))}</small></span>`);
+      if (o)
+        linhas.push(`<span class="mut">Gregas</span><span class="mono" style="text-align:right">θ <b class="${Math.abs(o.gr.th) < 0.005 ? "" : cls(o.gr.th)}">${Math.abs(o.gr.th) < 0.005 ? "" : o.gr.th > 0 ? "+" : "−"}${money(Math.abs(o.gr.th))}</b>/dia · Δ ${opN(o.gr.d, 0)}</span>`);
+      if (!linhas.length && !s.length) return a;
+      const bloco =
+        (linhas.length ? `<div style="display:grid;grid-template-columns:1fr auto;row-gap:6px;font-size:13px;padding-top:8px;margin-top:8px;border-top:1px solid var(--bd);font-variant-numeric:tabular-nums">${linhas.join("")}</div>` : "") +
+        (s.length ? `<div class="sm r opav" style="margin-top:8px">${s.map(esc).join("<br>")}</div>` : "");
+      return a.replace(marca, bloco + marca);
+    } catch {
+      return a;
+    }
+  };
+}
+/* ---------- Detalhe: marcação a mercado e calculadora de rolagem ---------- */
+function op18Num(v) {
+  const n = typeof numN === "function" ? numN(v) : Number(String(v).replace(",", "."));
+  return n == null || !isFinite(n) ? null : n;
+}
+function op18Estado(e, L, mk) {
+  const id = e.id, st = OP18.rol[id] || (OP18.rol[id] = { i: 0, auto: { pz: 1, pn: 1 } });
+  const ops = L.map((l, i) => ({ l, i })).filter((x) => x.l.tp !== "A");
+  if (!ops.some((x) => x.i === st.i)) st.i = ops.length ? ops[0].i : 0;
+  const l = L[st.i] || {};
+  if (st.tp == null) st.tp = l.tp || "C";
+  if (st.q == null) st.q = String(l.q || "");
+  if (st.k == null) st.k = l.k != null ? String(l.k) : "";
+  if (st.venc == null) {
+    const prox = ((typeof VENC !== "undefined" && VENC.acoes) || []).find((v) => v > String(l.venc || ""));
+    st.venc = prox || "";
+  }
+  const atual = mk && mk.pernas[st.i] && mk.pernas[st.i].atual;
+  if (st.auto.pz && atual > 0) st.pz = String(+atual.toFixed(2));
+  if (st.pz == null) st.pz = "";
+  if (st.auto.pn) {
+    const g = mk && mk.g, s = g && op18M() && op18M().acharSerie(g, { tp: st.tp, k: op18Num(st.k), venc: st.venc }), p = s && op18M().premioSerie(s);
+    st.pn = p ? String(+p.p.toFixed(2)) : st.pn && !st.auto.pnGrade ? st.pn : "";
+    st.auto.pnGrade = !!p;
+  }
+  if (st.pn == null) st.pn = "";
+  return { st, ops };
+}
+function op18RolCalc(e) {
+  const M = op18M();
+  if (!M) return null;
+  const L = opPernas(e), mk = op18Marca(e), { st } = op18Estado(e, L, mk), l = L[st.i];
+  if (!l || l.tp === "A") return null;
+  const S = (mk && +mk.g.spot) || (opSpot(e) || {}).v || null;
+  return M.simularRolagem({
+    atual: { ...l, agora: op18Num(st.pz) },
+    nova: { tp: st.tp, k: op18Num(st.k), venc: st.venc, pr: op18Num(st.pn), q: op18Num(st.q) },
+    spot: S, r: opR(), hoje: loc().slice(0, 10),
+  });
+}
+function op18RolRes(e) {
+  const r = op18RolCalc(e);
+  if (!r) return "";
+  if (r.erro) return `<p class="sm mut">${esc(r.erro)}</p>`;
+  const sg = (v) => (v == null ? "–" : (v >= 0 ? "+" : "−") + money(Math.abs(v)));
+  const kv = (t, v, c = "", o = "") => `<div class="card" style="margin:0;padding:10px"><span class="sm mut">${t}</span><div><b class="mono ${c}" style="font-size:16px">${v}</b></div>${o ? `<span class="sm mut">${o}</span>` : ""}</div>`;
+  const ga = r.gregasAntes, gd = r.gregasDepois;
+  const lg = (n, k, f) => `<tr><th scope="row" style="text-align:left;font-weight:500">${n}</th><td style="text-align:right">${ga ? f(ga[k]) : "–"}</td><td style="text-align:right">${gd ? f(gd[k]) : "–"}</td></tr>`;
+  return (
+    `<div class="kv" style="margin-top:10px">${kv("Caixa líquido da rolagem", sg(r.caixaLiquido), cls(r.caixaLiquido), "zerar " + sg(r.caixaZerar) + " · abrir " + sg(r.caixaAbrir))}${kv("Resultado realizado na atual", sg(r.realizado), cls(r.realizado))}${kv("Break-even da nova", opN(r.breakeven), "", "só o prêmio novo")}${kv("Break-even somando a atual", opN(r.breakevenAcumulado), "", (r.precoEfetivoExercicio != null ? "crédito somado " : "custo somado ") + (r.premioAcumulado >= 0 ? "" : "−") + opN(Math.abs(r.premioAcumulado)) + " por opção")}${r.precoEfetivoExercicio != null ? kv("Preço efetivo se exercido", opN(r.precoEfetivoExercicio)) : ""}${kv("Ganho máximo da nova", r.ganhoIlimitado ? "ilimitado" : sg(r.ganhoMax), "g")}${kv("Perda máxima da nova", r.perdaIlimitada ? "ilimitada" : sg(-r.perdaMax), "r")}${r.diasNova != null ? kv("Dias até o novo vencimento", String(r.diasNova)) : ""}</div>` +
+    (ga || gd
+      ? `<table class="op18-gr" style="width:100%;margin-top:10px;font-size:13px;font-variant-numeric:tabular-nums;border-collapse:collapse"><caption class="sm mut" style="text-align:left;caption-side:top;padding-bottom:4px">Gregas da perna (IV dos prêmios informados${ga ? " · antes " + Math.round(ga.vol * 100) + "%" : ""}${gd ? " · depois " + Math.round(gd.vol * 100) + "%" : ""})</caption><thead><tr><th scope="col" style="text-align:left">Grega</th><th scope="col" style="text-align:right">Antes</th><th scope="col" style="text-align:right">Depois</th></tr></thead><tbody>${lg("Delta (ações equiv.)", "d", (v) => opN(v, 0))}${lg("Theta por dia", "th", sg)}${lg("Vega por +1 pp", "ve", sg)}</tbody></table>`
+      : `<p class="sm mut" style="margin-top:8px">Gregas indisponíveis: falta o preço do ativo ou os prêmios não geram volatilidade implícita válida.</p>`) +
+    (r.avisos.length ? `<div class="warn sm" style="margin-top:10px">${r.avisos.map(esc).join("<br>")}</div>` : "") +
+    `<p class="sm mut" style="margin-top:8px">Sem corretagem, emolumentos e IR. O resultado realizado considera o preço para zerar que você informou.</p>`
+  );
+}
+function op18RolHtml(e) {
+  const L = opPernas(e);
+  if (!L.some((l) => l.tp !== "A")) return "";
+  const mk = op18Marca(e), { st, ops } = op18Estado(e, L, mk), id = esc(e.id);
+  const inp = (n, t, v, extra = "") => `<label style="min-width:0">${t}<input data-rol="${n}" value="${esc(v)}" inputmode="decimal" autocomplete="off" style="font-size:16px;min-height:40px"${extra}></label>`;
+  const pernas = ops.length > 1
+    ? `<label>Perna a rolar<select data-rol="i" style="font-size:16px;min-height:40px">${ops.map(({ l, i }) => `<option value="${i}"${i === st.i ? " selected" : ""}>${l.lado === "V" ? "Vendida" : "Comprada"} ${l.tp === "C" ? "call" : "put"} ${opN(l.k)} · ${fmtD(l.venc)}</option>`).join("")}</select></label>`
+    : "";
+  return `<h2>Calculadora de rolagem</h2><div class="card op18-rol" data-rolid="${id}">${pernas}<div class="g2" style="gap:8px">${inp("pz", "Preço para zerar a atual", st.pz)}${inp("q", "Quantidade da nova", st.q, ' inputmode="numeric"')}<label style="min-width:0">Tipo da nova<select data-rol="tp" style="font-size:16px;min-height:40px"><option value="C"${st.tp === "C" ? " selected" : ""}>Call</option><option value="P"${st.tp === "P" ? " selected" : ""}>Put</option></select></label>${inp("k", "Strike da nova", st.k)}<label style="min-width:0">Vencimento da nova<input type="date" data-rol="venc" value="${esc(st.venc)}" style="font-size:16px;min-height:40px"></label>${inp("pn", "Prêmio da nova", st.pn)}</div><p class="sm mut" style="margin-top:6px">${mk ? "Preços sugeridos pela grade: " + esc(op18Fonte(mk.g)) + ". Você pode trocar qualquer valor." : "Sem grade de opções deste ativo agora: digite os prêmios."}</p><div data-rolres aria-live="polite">${op18RolRes(e)}</div><button class="btn" type="button" data-rolnova="${id}" style="margin-top:10px;min-height:40px">Abrir a nova operação como rolagem</button></div>`;
+}
+function op18MarcaHtml(e) {
+  const mk = op18Marca(e);
+  if (!mk) return "";
+  const lin = mk.pernas
+    .filter((p) => p.tp !== "A")
+    .map((p) => `<tr><th scope="row" style="text-align:left;font-weight:500">${esc(p.codigo || (p.tp === "C" ? "Call " : "Put ") + opN(p.k))}<div class="sm mut">${p.lado === "V" ? "vendida" : "comprada"} · ${opN(p.q, 0)}</div></th><td style="text-align:right">${opN(p.pr)}</td><td style="text-align:right">${p.atual != null ? opN(p.atual) + `<div class="sm mut">${esc(p.base)}</div>` : '<span class="mut">sem preço</span>'}</td><td style="text-align:right" class="${p.atual != null ? cls((p.lado === "V" ? -1 : 1) * (p.atual - p.pr)) : ""}">${p.atual != null ? ((p.lado === "V" ? -1 : 1) * (p.atual - p.pr) * p.q >= 0 ? "+" : "−") + money(Math.abs((p.lado === "V" ? -1 : 1) * (p.atual - p.pr) * p.q)) : "–"}</td></tr>`)
+    .join("");
+  return `<h2>Marcação a mercado</h2><div class="card"><table style="width:100%;font-size:13px;font-variant-numeric:tabular-nums;border-collapse:collapse"><caption class="sm mut" style="text-align:left;caption-side:top;padding-bottom:4px">${esc(op18Fonte(mk.g))} · ativo ${opN(+mk.g.spot)}</caption><thead><tr><th scope="col" style="text-align:left">Série</th><th scope="col" style="text-align:right">Entrada</th><th scope="col" style="text-align:right">Agora</th><th scope="col" style="text-align:right">Resultado</th></tr></thead><tbody>${lin}</tbody></table><div class="ln" style="margin-top:8px"><span>Total em aberto</span><b class="v mono ${mk.pl != null ? cls(mk.pl) : ""}">${mk.pl != null ? (mk.pl >= 0 ? "+" : "−") + money(Math.abs(mk.pl)) : "incompleto (" + mk.achadas + " de " + mk.opcoes + " séries com preço)"}</b></div><p class="sm mut" style="margin-top:6px">Prêmio de mercado: meio do book quando há compra e venda; senão o último negócio. Sem custos.</p></div>`;
+}
+{
+  const e = fxHtml;
+  fxHtml = function () {
+    const t = e.apply(this, arguments);
+    try {
+      const a = S.trades.find((i) => FX && i.id === FX.id);
+      if (!a || (a.tipo || "D") !== "O" || !isOpen(a)) return t;
+      const r = op18MarcaHtml(a) + op18RolHtml(a);
+      return r && t.includes("<h2>Plano × execução</h2>") ? t.replace("<h2>Plano × execução</h2>", r + "<h2>Plano × execução</h2>") : t;
+    } catch (a) {
+      return (console.error(a), t);
+    }
+  };
+}
+function op18RolAtualiza(box) {
+  const id = box && box.dataset.rolid, e = id && S.trades.find((t) => t.id === id);
+  if (!e) return;
+  const res = box.querySelector("[data-rolres]");
+  res && (res.innerHTML = op18RolRes(e));
+}
+document.addEventListener("input", (ev) => {
+  const el = ev.target && ev.target.closest && ev.target.closest("[data-rol]");
+  if (!el) return;
+  const box = el.closest("[data-rolid]"), st = box && OP18.rol[box.dataset.rolid];
+  if (!st) return;
+  const k = el.dataset.rol;
+  if (k === "i") return;
+  st[k] = el.value;
+  if (k === "pz" || k === "pn") st.auto[k] = 0;
+  if ((k === "tp" || k === "k" || k === "venc") && st.auto.pn !== 0) {
+    st.auto.pn = 1;
+    const e = S.trades.find((t) => t.id === box.dataset.rolid), L = e ? opPernas(e) : [];
+    op18Estado(e, L, e ? op18Marca(e) : null);
+    const pn = box.querySelector('[data-rol="pn"]');
+    pn && document.activeElement !== pn && (pn.value = st.pn);
+  }
+  op18RolAtualiza(box);
+});
+document.addEventListener("change", (ev) => {
+  const el = ev.target && ev.target.closest && ev.target.closest('[data-rol="i"],[data-rol="tp"],[data-rol="venc"]');
+  if (!el) return;
+  const box = el.closest("[data-rolid]"), st = box && OP18.rol[box.dataset.rolid];
+  if (!st) return;
+  if (el.dataset.rol === "i") {
+    OP18.rol[box.dataset.rolid] = { i: +el.value, auto: { pz: 1, pn: 1 } };
+    const b = document.querySelector("#fx .fx-body"), y = b ? b.scrollTop : 0;
+    fxDesenha();
+    const b2 = document.querySelector("#fx .fx-body");
+    b2 && (b2.scrollTop = y);
+    return;
+  }
+  st[el.dataset.rol] = el.value;
+  op18RolAtualiza(box);
+});
+document.addEventListener("click", (ev) => {
+  const b = ev.target && ev.target.closest && ev.target.closest("[data-rolnova]");
+  if (!b) return;
+  const e = S.trades.find((t) => t.id === b.dataset.rolnova), st = e && OP18.rol[e.id];
+  if (!e || !st) return;
+  const L = opPernas(e), l = L[st.i], k = op18Num(st.k), pn = op18Num(st.pn), q = op18Num(st.q);
+  if (!l || !(k > 0) || !st.venc) return;
+  const mk = op18Marca(e), s = mk && op18M().acharSerie(mk.g, { tp: st.tp, k, venc: st.venc });
+  const sub = opSub(e) || "";
+  ((AUTO = 0), (isNew = 1), (QM = 0));
+  T = {
+    id: Date.now().toString(36),
+    tipo: "O",
+    dt: loc().slice(0, 16),
+    ativo: (s && s.c) || (sub + " " + (st.tp === "C" ? "CALL " : "PUT ") + opN(k)).trim(),
+    sub,
+    side: l.lado === "V" ? "V" : "C",
+    ot: st.tp,
+    strike: String(k),
+    venc: st.venc,
+    spot: mk ? String(mk.g.spot) : String(e.spot || ""),
+    entry: pn != null ? String(pn) : "",
+    stop: "",
+    target: "",
+    exit: "",
+    qty: q != null ? String(q) : String(l.q || ""),
+    pv: "1",
+    rules: "",
+    err: "Nenhum",
+    rolDe: e.id,
+    legs: [{ id: "l0", tp: st.tp, lado: l.lado === "V" ? "V" : "C", k, venc: st.venc, pr: pn != null ? pn : "", q: q != null ? q : l.q }],
+  };
+  orig = {};
+  try { fxFecha(); } catch {}
+  showSheet();
+});
+/* v1518 — Grade sem a ponte: mostra o fechamento da B3 (COTAHIST) dos ativos com opções abertas e dos mais líquidos.
+ * Não grava em OPG.rows (o histórico de IV e a sincronização continuam só com a ponte). */
+const OP18_PADRAO = ["BOVA11", "PETR4", "VALE3", "ITUB4", "BBAS3", "BBDC4", "B3SA3", "ABEV3", "PRIO3", "WEGE3"];
+function op18Indice() {
+  const x = OP18.idx;
+  if (x && (x.busy || x.dia === op18Hoje())) return x.j || null;
+  OP18.idx = { busy: 1 };
+  fetch("./dados-publicos/opcoes-b3/indice.json", { cache: "no-cache", credentials: "omit", signal: op18Abort().signal })
+    .then((r) => (r.ok ? r.json() : Promise.reject(Error("HTTP " + r.status))))
+    .then((j) => { OP18.idx = { dia: op18Hoje(), j: j && j.ativos ? j : null }; op18Repinta(); })
+    .catch((e) => { OP18.idx = e && e.name === "AbortError" ? null : { dia: op18Hoje(), j: null }; });
+  return null;
+}
+function op18RowsB3() {
+  const idx = op18Indice();
+  if (!idx) return { rows: [], idx: null };
+  const abertas = S.trades.filter((t) => (t.tipo || "D") === "O" && isOpen(t)).map((t) => op18Ativo(opSub(t) || t.sub));
+  const lista = [...new Set([...abertas, ...OP18_PADRAO])].filter((a) => a && idx.ativos[a]);
+  const sel = lista.includes(OPG.a) ? OPG.a : lista[0];
+  sel && op18Grade(sel);
+  const rows = lista.map((a) => (OP18.b3[a] && OP18.b3[a].g) || { ativo: a, spot: idx.ativos[a].spot, series: [], _vazio: 1 });
+  return { rows, idx, sel };
+}
+{
+  const e = opgHtml;
+  opgHtml = function () {
+    if ((OPG.rows || []).length) return e.apply(this, arguments);
+    let b;
+    try { b = op18RowsB3(); } catch { b = { rows: [] }; }
+    if (!b.rows.length) return e.apply(this, arguments);
+    const sel = b.rows.find((r) => r.ativo === b.sel);
+    if (sel && sel._vazio) {
+      return `<div class="card" id="opgbox"><b>Opções de ${esc(sel.ativo)}</b><p class="sm mut" style="margin-top:6px">Carregando o fechamento da B3 de ${esc(fmtD(b.idx.data))}…</p></div>`;
+    }
+    const antes = OPG.rows;
+    OPG.rows = b.rows.filter((r) => !r._vazio || r.ativo !== b.sel).map((r) => (r._vazio ? { ...r, series: [] } : r));
+    let h;
+    try { h = e.apply(this, arguments); } finally { OPG.rows = antes; }
+    const aviso = `<div class="sm" role="status" style="margin:6px 0 8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px"><b>FECHADO</b> · Ponte do Profit sem grade agora. Mostrando o fechamento da B3 (COTAHIST) de ${esc(fmtD(b.idx.data))}: prêmios e ofertas do fim do pregão, sem book ao vivo. ${OPG.err ? '<span class="mut">' + esc(OPG.err) + "</span>" : ""}</div>`;
+    return h.replace('<div class="hub2"', aviso + '<div class="hub2"');
+  };
+}
+/* Clique numa série da grade B3 ("montar") usa as linhas B3 só durante o clique. */
+document.addEventListener("click", (ev) => {
+  if ((OPG.rows || []).length || !(ev.target && ev.target.closest && ev.target.closest("[data-opnovo]"))) return;
+  const b = op18RowsB3();
+  if (!b.rows.length) return;
+  const antes = OPG.rows;
+  OPG.rows = b.rows.filter((r) => !r._vazio);
+  setTimeout(() => { if (OPG.rows !== antes && !(OPG.rows || []).some((r) => r.origem !== "b3")) OPG.rows = antes; }, 0);
+}, true);
 function opPush() {
   return S.trades
     .filter((e) => (e.tipo || "D") === "O" && isOpen(e))
