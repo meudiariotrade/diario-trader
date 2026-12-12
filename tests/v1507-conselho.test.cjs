@@ -63,6 +63,9 @@ for (const [nome, opcoes, abrir] of [['pc', { viewport: { width: 1440, height: 1
     // Mesa Redonda: "Reunir O Conselho" mostra uma confirmação visível.
     await p.locator('[data-an-cmodo="mesa"]').click();
     await p.locator('#an-mesa-tk').fill('VALE3');
+    // v1511: a tela redesenha quando os dados chegam; o ativo digitado não pode voltar para PETR4.
+    await p.locator('[data-an-cmodo="mesa"]').click();
+    await expect(p.locator('#an-mesa-tk')).toHaveValue('VALE3');
     await p.locator('[data-an-mesa-run]').click();
     await expect(p.locator('.an-mesa-reuniao')).toBeVisible();
     await expect(p.locator('.an-mesa-reuniao')).toContainText('VALE3');
