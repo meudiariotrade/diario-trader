@@ -1,5 +1,6 @@
 import {COLECOES} from './colecoes-v902.mjs';
 import {autenticarUsuario} from './auth-jwks-v931.mjs';
+import {rotaEstudosAlertasV1501,chaveListaV1501,chaveEstadoV1501} from './estudos-alertas-v1501.mjs';
 /* v900: snapshots privados. Sem dados de mercado, service-role ou cookies. */
 const LIMIT=1950000;
 function out(data,status,origin,env){
@@ -325,6 +326,8 @@ async function excluirContaV1061(req,env,uid,origin){
  if(confJ?.user?.id!==uid)return out({error:'senha_incorreta'},403,origin,env);
  const apagado={kv:0};
  if(env.FILES_KV){
+  // v1501: lista e estado dos alertas de Meus Estudos ficam fora do prefixo "uid:" (o cron lista todas as contas).
+  try{await env.FILES_KV.delete(chaveListaV1501(uid));await env.FILES_KV.delete(chaveEstadoV1501(uid))}catch{}
   // v1080: links públicos da Central de Aprendizado deste usuário (chave sem o prefixo do uid).
   try{const pubs=await env.FILES_KV.list({prefix:uid+':aprender-pub:',limit:1000});
    for(const k of pubs.keys||[]){const id=k.name.slice((uid+':aprender-pub:').length);if(/^[a-f0-9]{32}$/.test(id))await env.FILES_KV.delete('pub-aprender:'+id);}}catch{}
@@ -726,12 +729,15 @@ export async function saudePonteCacheV1485(db,agora=Date.now(),ler=saudePonteV12
   const isRecords=url.pathname.startsWith('/v1/records/');
   const isConta=url.pathname==='/v1/conta/excluir';
   const isAprender=url.pathname==='/v1/aprender/compartilhar'||url.pathname.startsWith('/v1/aprender/compartilhar/');
-  if(!isDiary&&!isDiaryChunk&&!isFiles&&!isMigration&&!isBackup&&!isProfit&&!isRecords&&!isConta&&!isAprender)return out({error:'nao_encontrado'},404,origin,env);
+  // v1501: alertas de Meus Estudos conferidos com o app fechado (lista no KV privado, por conta).
+  const isEstudosAlertas=url.pathname==='/v1/estudos/alertas'||url.pathname==='/v1/estudos/alertas/disparo';
+  if(!isDiary&&!isDiaryChunk&&!isFiles&&!isMigration&&!isBackup&&!isProfit&&!isRecords&&!isConta&&!isAprender&&!isEstudosAlertas)return out({error:'nao_encontrado'},404,origin,env);
   if(!env.DB)return out({error:'db_indisponivel'},503,origin,env);
   const uid=await owner(req,env);
   if(!uid)return out({error:'login_invalido'},401,origin,env);
   if(isDiaryChunk)return diarioLotes(req,env,uid,url,origin);
   if(isConta)return excluirContaV1061(req,env,uid,origin);
+  if(isEstudosAlertas)return rotaEstudosAlertasV1501(req,env,uid,url,origin,out);
   if(isAprender)return compartilharAprenderV1080(req,env,uid,url,origin);
   if(isFiles)return arquivos(req,env,uid,url,origin);
   if(isBackup)return backups(req,env,uid,url,origin);
