@@ -17,6 +17,10 @@
   const BASE = 'https://diario-screeners-quant.lucianosilva43567.workers.dev';
   const FOCUS_URLS = ['https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/focus-ipca.json', './dados-publicos/focus-ipca.json'];
   const K = 'diario-caixa-real-v1496';
+  /* v1501: taxas reais da NTN-B por vencimento, geradas em dias úteis pelo GitHub Actions (Tesouro Transparente). */
+  const NTNB_URLS = ['https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/ntnb-tesouro.json', './dados-publicos/ntnb-tesouro.json'];
+  const K_TESES = 'diario-teses-v873';
+  const NTNB_ANOS_PADRAO = 10, NTNB_VELHO_DU = 5;
   const fin = (v) => typeof v === 'number' && Number.isFinite(v);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]));
   const fmt = (v, c = 0) => (fin(v) ? v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) : '—');
@@ -217,6 +221,79 @@
     const v = Number(mf?.brasil?.ntnb_real?.valor);
     return Number.isFinite(v) && v > 0 ? v : null;
   }
+
+  /* ---------------- NTN-B do Tesouro (v1501) ---------------- */
+  async function ntnbTesouro(signal) {
+    if (memo.has('ntnb')) return memo.get('ntnb');
+    for (const u of NTNB_URLS) {
+      try {
+        const r = await fetch(u, { signal, credentials: 'omit' }); if (!r.ok) continue;
+        const j = await r.json();
+        if (j && /^\d{4}-\d{2}-\d{2}$/.test(String(j.dataBase)) && Array.isArray(j.titulos) && j.titulos.length) { memo.set('ntnb', j); return j; }
+      } catch (e) { if (signal?.aborted) throw e; }
+    }
+    return null;
+  }
+  /* Horizonte escrito na tese ("12 meses", "3 anos", "até 2030", "5a") em anos; null se não der para ler. */
+  function horizonteAnos(txt, hoje) {
+    const t = String(txt ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (!t.trim()) return null;
+    const ano0 = (hoje instanceof Date ? hoje : new Date()).getFullYear();
+    let m = t.match(/\b(20\d{2})\b/); if (m && +m[1] > ano0) return +m[1] - ano0;
+    m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:anos?|a)\b/); if (m) { const v = Number(m[1].replace(',', '.')); if (v > 0) return v; }
+    m = t.match(/(\d+)\s*(?:mes(?:es)?|m)\b/); if (m && +m[1] > 0) return +m[1] / 12;
+    return null;
+  }
+  /* Tese do ativo guardada no aparelho (Research › Teses): a ativa mais recente. */
+  function teseDe(tk) {
+    try {
+      const l = JSON.parse(w.localStorage?.getItem(K_TESES) || '[]');
+      const minhas = (Array.isArray(l) ? l : []).filter((x) => String(x?.tk || '').toUpperCase() === String(tk).toUpperCase());
+      const ativas = minhas.filter((x) => !x.status || x.status === 'ativa');
+      return (ativas.length ? ativas : []).sort((a, b) => String(b.atualizada || '').localeCompare(String(a.atualizada || '')))[0] || null;
+    } catch { return null; }
+  }
+  const somaAnos = (iso, anos) => { const d = new Date(iso + 'T12:00:00Z'); return new Date(d.getTime() + anos * 365.25 * 864e5); };
+  /* Vencimento mais perto do horizonte (a partir da data do dado). Empate: a NTN-B com juros semestrais. */
+  function escolherNtnb(dado, anos) {
+    const base = String(dado?.dataBase || '');
+    const lista = (dado?.titulos || []).filter((t) => t && /^\d{4}-\d{2}-\d{2}$/.test(String(t.vencimento)) && t.vencimento > base && (fin(t.taxaCompra) || fin(t.taxaVenda)));
+    if (!base || !lista.length) return null;
+    const pedido = fin(anos) && anos > 0, h = pedido ? anos : NTNB_ANOS_PADRAO, alvo = somaAnos(base, h).getTime();
+    const dist = (t) => Math.abs(new Date(t.vencimento + 'T12:00:00Z').getTime() - alvo);
+    const melhor = lista.slice().sort((a, b) => dist(a) - dist(b) || (a.codigo === 'NTN-B' ? -1 : 0) - (b.codigo === 'NTN-B' ? -1 : 0))[0];
+    const compra = fin(melhor.taxaCompra);
+    return {
+      taxa: compra ? melhor.taxaCompra : melhor.taxaVenda, tipoTaxa: compra ? 'compra' : 'venda',
+      titulo: melhor.titulo || 'Tesouro IPCA+', codigo: melhor.codigo || 'NTN-B', vencimento: melhor.vencimento,
+      dataBase: base, anosAlvo: h, peloHorizonte: pedido, fonte: dado.fonte || 'Tesouro Transparente',
+    };
+  }
+  const isoDia = (d) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  function hojeSP(agora) {
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(agora); } catch { return isoDia(agora); }
+  }
+  /* Dias úteis da B3 depois da data do dado até hoje (calendário do app quando houver; senão, seg. a sex.). */
+  function diasUteisDesde(iso, agora, ehUtil) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return null;
+    const fim = hojeSP(agora instanceof Date ? agora : new Date(agora ?? Date.now()));
+    const util = ehUtil || ((dia) => {
+      try { const v = w.DiarioSessoes?.tradingDay?.('B3', dia); if (v === true || v === false) return v; } catch {}
+      const g = new Date(dia + 'T12:00:00Z').getUTCDay(); return g !== 0 && g !== 6;
+    });
+    let n = 0, d = new Date(iso + 'T12:00:00Z');
+    for (let i = 0; i < 400; i++) { d = new Date(d.getTime() + 864e5); const s = isoDia(d); if (s > fim) break; if (util(s)) n++; }
+    return n;
+  }
+  /* Taxa usada: a que você digitou vence; senão a do Tesouro; senão a que o app já tinha (Termômetro fiscal). */
+  function ntnbParametro(digitada, dado, anos, agora) {
+    const auto = escolherNtnb(dado, anos);
+    if (auto) { auto.diasUteis = diasUteisDesde(auto.dataBase, agora); auto.velho = fin(auto.diasUteis) && auto.diasUteis > NTNB_VELHO_DU; }
+    if (fin(digitada)) return { valor: digitada, fonte: 'digitado', auto };
+    if (auto && fin(auto.taxa)) return { valor: auto.taxa, fonte: 'tesouro', auto };
+    const app = ntnbApp();
+    return fin(app) ? { valor: app, fonte: 'app', auto: null } : { valor: null, fonte: '', auto: null };
+  }
   /* v1498: o preço segue a mesma ordem do app (Profit primeiro). Com a bolsa fechada a barra pode não ter o
    * ativo; aí vale o Preço único (rota de cotações do Cloudflare, que dá o último fechamento). */
   function precoAgora(tk) {
@@ -235,19 +312,22 @@
   async function carregar(tk, signal) {
     const anoBase = new Date().getFullYear();
     const hp = historico(tk, signal);
+    const ntp = ntnbTesouro(signal).catch(() => null); // v1501: em paralelo com o balanço
     const [h, ip] = await Promise.all([hp, ipcaFocus(anoBase + 1, signal).catch(() => null), precoBuscado(tk, hp.catch(() => null))]);
-    return montarEstado(tk, h, ip, anoBase);
+    return montarEstado(tk, h, ip, anoBase, await ntp);
   }
-  function montarEstado(tk, h, ip, anoBase) {
+  function montarEstado(tk, h, ip, anoBase, nt) {
     const d = ler(tk), par0 = d.par || {};
     const ipca = fin(par0.ipca) ? par0.ipca : ip?.valor ?? null;
     const auto = autoPonte(h?.anos, ipca);
     const V = combinar(auto, d.ed);
     const ponte = calcularPonte(V);
     const q = precoAgora(tk);
+    const tese = teseDe(tk), hz = horizonteAnos(tese?.horizonte);
+    const nb = ntnbParametro(fin(par0.ntnb) ? par0.ntnb : null, nt === undefined ? memo.get('ntnb') || null : nt, hz);
     const par = {
       ipca, ipcaFonte: fin(par0.ipca) ? 'você' : ip?.fonte || '',
-      ntnb: fin(par0.ntnb) ? par0.ntnb : ntnbApp(), tirExigida: fin(par0.tirExigida) ? par0.tirExigida : null, margem: fin(par0.margem) ? par0.margem : 2,
+      ntnb: nb.valor, ntnbFonte: nb.fonte, ntnbAuto: nb.auto, ntnbHorizonte: tese?.horizonte && fin(hz) ? String(tese.horizonte).slice(0, 40) : '', tirExigida: fin(par0.tirExigida) ? par0.tirExigida : null, margem: fin(par0.margem) ? par0.margem : 2,
       preco: fin(par0.preco) ? par0.preco : q?.px ?? null, precoFonte: fin(par0.preco) ? 'você' : q?.fonte || '',
       acoes: fin(par0.acoes) ? par0.acoes : auto.ref.acoes, valorMercado: fin(par0.valorMercado) ? par0.valorMercado : null,
     };
@@ -325,12 +405,27 @@
 .cxr-fala b{display:block;font-size:13px;margin-bottom:2px}.cxr-fala ul{margin:4px 0 0 16px;padding:0}
 .cxr-aj{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #1E232E}
 .cxr-det{border-top:1px solid #1E232E}.cxr-det>summary{min-height:40px;display:flex;align-items:center;cursor:pointer;list-style:none;gap:8px}.cxr-det>summary::-webkit-details-marker{display:none}
-.cxr-msg{color:#FDE68A;font-size:13px;min-height:18px}
+.cxr-msg{color:#FDE68A;font-size:13px;min-height:18px}.cxr-velho{display:block;color:#FDE68A;font-size:12px;line-height:1.4;margin-top:2px}
 .cxr-emb .fa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 12px}.cxr-emb .fa-kv{display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:13px}
 .cxr-emb .fa-kv b{color:inherit;text-align:right;white-space:nowrap}.cxr-emb .fa-kv span,.cxr-emb .fa-mut{color:inherit;opacity:.72}`;
     d.head.appendChild(s);
   }
-  const tag = (f) => `<span class="cxr-tag cxr-tag-${esc(f)}">${esc({ dado: 'dado', calculado: 'calculado', voce: 'você', debate: 'debate' }[f] || f)}</span>`;
+  const tag = (f) => `<span class="cxr-tag cxr-tag-${esc(f)}">${esc({ dado: 'dado', calculado: 'calculado', voce: 'você', debate: 'debate', digitado: 'digitado' }[f] || f)}</span>`;
+  const dataBR = (iso) => String(iso || '').slice(0, 10).split('-').reverse().join('/');
+  const anoDe = (iso) => String(iso || '').slice(0, 4);
+  /* v1501: de onde veio a NTN-B usada (Tesouro, digitada ou a do app), com o aviso de dado velho. */
+  function ntnbAviso(a) {
+    return a?.velho ? `<span class="cxr-velho" role="note">Dado velho: ${esc(dataBR(a.dataBase))}, há ${a.diasUteis} dias úteis. Confira a taxa de hoje no Tesouro.</span>` : '';
+  }
+  function ntnbNotaHtml(p) {
+    const a = p.ntnbAuto;
+    const desc = a ? `${esc(a.titulo)} ${esc(anoDe(a.vencimento))} (venc. ${esc(dataBR(a.vencimento))}), taxa de ${a.tipoTaxa}, dado de ${esc(dataBR(a.dataBase))} · Tesouro Transparente. ${a.peloHorizonte ? `Vencimento mais perto do horizonte da tese (${esc(p.ntnbHorizonte)}).` : 'Vencimento de cerca de 10 anos (sem horizonte na tese).'}` : '';
+    if (p.ntnbFonte === 'digitado') return `${tag('digitado')} Vale a taxa que você digitou.${a && fin(a.taxa) ? ` No Tesouro: ${pct(a.taxa, 2)} (${esc(a.codigo)} ${esc(anoDe(a.vencimento))}, ${esc(dataBR(a.dataBase))}). <button type="button" class="cxr-btn" data-cxr-ntnb-auto="1" style="min-height:28px;padding:0 8px;font-size:12px">usar a do Tesouro</button>` : ''}`;
+    if (p.ntnbFonte === 'tesouro') return `${tag('dado')} ${desc} ${ntnbAviso(a)}`;
+    if (p.ntnbFonte === 'app') return `${tag('dado')} Taxa do Termômetro fiscal do app; o arquivo do Tesouro não chegou agora.`;
+    return 'Digite a taxa real da NTN-B longa: o arquivo do Tesouro não chegou agora.';
+  }
+  const ntnbCurto = (p) => (p.ntnbFonte === 'tesouro' && p.ntnbAuto ? ` (venc. ${esc(anoDe(p.ntnbAuto.vencimento))})` : p.ntnbFonte === 'digitado' ? ' (digitado)' : '');
   const inp = (attr, v, lbl, ph = '') => `<input type="text" inputmode="decimal" ${attr} value="${fin(v) ? esc(fmt(v, Math.abs(v) < 100 && v % 1 ? 2 : 0)) : ''}" aria-label="${esc(lbl)}" placeholder="${esc(ph)}" autocomplete="off">`;
 
   function htmlFicha(tk, o) {
@@ -345,9 +440,10 @@
     return `<div class="fa-grid">
       <div class="fa-kv"><span>Caixa real normalizado</span><b>R$ ${fmt(est.ponte.normalizado)} mi/ano</b></div>
       <div class="fa-kv"><span>TIR real esperada</span><b>${pct(r.tirEsperada)}</b></div>
-      <div class="fa-kv"><span>NTN-B real</span><b>${pct(est.par.ntnb, 2)}</b></div>
+      <div class="fa-kv"><span>NTN-B real${ntnbCurto(est.par)}</span><b>${pct(est.par.ntnb, 2)}</b></div>
+      ${fin(r.premioNtnb) ? `<div class="fa-kv"><span>Prêmio sobre a NTN-B</span><b>${sn(r.premioNtnb, 1)} p.p.</b></div>` : ''}
       ${r.justo?.preco ? `<div class="fa-kv"><span>Preço justo (${pct(est.par.tirExigida)})</span><b>${fmt(r.justo.preco, 2)}</b></div>` : ''}
-    </div>${est.ponte.vazias.length ? `<p class="fa-mut" style="margin:6px 0">${est.ponte.vazias.length} linha${est.ponte.vazias.length > 1 ? 's' : ''} da ponte para você preencher.</p>` : ''}${ult ? `<p class="fa-mut" style="margin:6px 0">Último debate (${esc(String(ult.em).slice(0, 10).split('-').reverse().join('/'))}): ${esc(String(ult.resultado?.juiza?.conclusao || '').slice(0, 180))}</p>` : ''}`;
+    </div>${est.par.ntnbAuto?.velho && est.par.ntnbFonte === 'tesouro' ? `<p class="fa-mut" style="margin:6px 0">${ntnbAviso(est.par.ntnbAuto)}</p>` : ''}${est.ponte.vazias.length ? `<p class="fa-mut" style="margin:6px 0">${est.ponte.vazias.length} linha${est.ponte.vazias.length > 1 ? 's' : ''} da ponte para você preencher.</p>` : ''}${ult ? `<p class="fa-mut" style="margin:6px 0">Último debate (${esc(String(ult.em).slice(0, 10).split('-').reverse().join('/'))}): ${esc(String(ult.resultado?.juiza?.conclusao || '').slice(0, 180))}</p>` : ''}`;
   }
   async function pintarFicha(tk, body, sig) {
     const box = body?.querySelector?.('[data-fa-sec="caixareal"] [data-cxr-ficha]'); if (!box) return;
@@ -389,7 +485,7 @@
     const campo = (k, v, lbl, nota) => `<div><label class="cxr-s" for="cxr-p-${k}">${esc(lbl)}</label>${inp(`id="cxr-p-${k}" data-cxr-p="${k}"`, v, lbl)}<small class="cxr-s">${esc(nota || '')}</small></div>`;
     return `<div class="cxr-grid">
       ${campo('ipca', p.ipca, 'IPCA (% a.a.)', p.ipcaFonte)}
-      ${campo('ntnb', p.ntnb, 'NTN-B real (% a.a.)', fin(p.ntnb) ? '' : 'Digite a taxa real da NTN-B longa.')}
+      <div><label class="cxr-s" for="cxr-p-ntnb">NTN-B real (% a.a.)</label>${inp('id="cxr-p-ntnb" data-cxr-p="ntnb"', p.ntnb, 'NTN-B real (% a.a.)', 'digite a taxa')}<small class="cxr-s" data-cxr-ntnb-info>${ntnbNotaHtml(p)}</small></div>
       ${campo('tirExigida', p.tirExigida, 'TIR real exigida (% a.a.)', 'Para o preço justo.')}
       ${campo('margem', p.margem, 'Margem de segurança (p.p.)', '')}
       ${campo('preco', p.preco, 'Preço da ação (R$)', p.precoFonte)}
@@ -415,7 +511,7 @@
     return `${aviso}<div class="cxr-grid">
       <div class="cxr-kv"><span>Geração média ponderada</span><b>R$ ${fmt(r.geracaoMedia)} mi</b></div>
       <div class="cxr-kv"><span>TIR real esperada</span><b>${pct(r.tirEsperada)}</b></div>
-      <div class="cxr-kv"><span>NTN-B real</span><b>${pct(p.ntnb, 2)}</b></div>
+      <div class="cxr-kv"><span>NTN-B real${ntnbCurto(p)}</span><b>${pct(p.ntnb, 2)}</b>${p.ntnbFonte === 'tesouro' && p.ntnbAuto?.velho ? '<span class="cxr-velho">dado velho</span>' : ''}</div>
       <div class="cxr-kv"><span>Prêmio sobre a NTN-B</span><b class="${fin(r.premioNtnb) ? (r.premioNtnb >= 0 ? 'cxr-g' : 'cxr-r') : ''}">${fin(r.premioNtnb) ? sn(r.premioNtnb, 1) + ' p.p.' : '—'}</b></div>
       <div class="cxr-kv"><span>Preço justo na TIR exigida</span><b>${r.justo?.preco ? 'R$ ' + fmt(r.justo.preco, 2) : '—'}</b></div>
       <div class="cxr-kv"><span>Com ${fmt(r.margem, 1)} p.p. de margem</span><b>${r.justoMargem?.preco ? 'R$ ' + fmt(r.justoMargem.preco, 2) : '—'}</b></div>
@@ -451,7 +547,7 @@
       <h3>Cenários</h3><div data-cxr-cens-box>${cenHtml(est)}</div>
       <h3>TIR real e preço justo</h3><div data-cxr-res>${resHtml(est)}</div>
       <h3>Debate da tese</h3><div data-cxr-deb>${debHtml(est)}</div>
-      <p class="cxr-s">Fonte: DFP anual da CVM (FCO, D&A, imobilizado, giro e dívida), Focus do BCB (IPCA) e o que você digitou. Linhas marcadas "você" e "debate" são premissas, não dados oficiais.</p>`;
+      <p class="cxr-s">Fonte: DFP anual da CVM (FCO, D&A, imobilizado, giro e dívida), Focus do BCB (IPCA), Tesouro Transparente (taxa da NTN-B) e o que você digitou. Linhas marcadas "você" e "debate" são premissas, não dados oficiais.</p>`;
   }
   function folhaHtml(est) {
     return `<div class="cxr" role="dialog" aria-modal="true" aria-labelledby="cxr-tit">
@@ -519,6 +615,8 @@
     for (const k of ['semCrescimento', 'real', 'normalizado']) { const el = r.querySelector(`[data-cxr-tot="${k}"]`); if (el) el.textContent = sn(est.ponte[k]); }
     est.res.cenarios.forEach((c, i) => { const el = r.querySelector(`[data-cxr-cen-tir="${i}"]`); if (el) el.textContent = pct(c.tir); });
     const vm = r.querySelector('[data-cxr-vm]'); if (vm) vm.textContent = 'R$ ' + fmt(est.res.valorMercado) + ' mi';
+    const ni = r.querySelector('[data-cxr-ntnb-info]'); if (ni) ni.innerHTML = ntnbNotaHtml(est.par);
+    const nv = r.querySelector('[data-cxr-p="ntnb"]'); if (nv && (w.document?.activeElement !== nv || est.par.ntnbFonte !== 'digitado')) nv.value = fin(est.par.ntnb) ? fmt(est.par.ntnb, 2) : '';
     const res = r.querySelector('[data-cxr-res]'); if (res) res.innerHTML = resHtml(est);
   }
   function aviso(r, t) { const el = r?.querySelector?.('[data-cxr-aviso]'); if (el) el.textContent = t; }
@@ -557,13 +655,14 @@
 
   if (w.document?.addEventListener) {
     w.document.addEventListener('click', (e) => {
-      const el = e.target?.closest?.('[data-cxr-abrir],[data-cxr-fechar],[data-cxr-volta],[data-cxr-cen-add],[data-cxr-cen-del],[data-cxr-debater],[data-cxr-aj],[data-cxr-cens]');
+      const el = e.target?.closest?.('[data-cxr-abrir],[data-cxr-fechar],[data-cxr-volta],[data-cxr-ntnb-auto],[data-cxr-cen-add],[data-cxr-cen-del],[data-cxr-debater],[data-cxr-aj],[data-cxr-cens]');
       if (!el) return;
       if (el.dataset.cxrAbrir) { e.preventDefault(); abrir(el.dataset.cxrAbrir); return; }
       if (el.dataset.cxrFechar) { fechar(); return; }
       const r = raizDe(el); if (!r) return;
       const est = r._cxr, tk = est.tk, d = ler(tk);
       if (el.dataset.cxrVolta) { if (d.ed) delete d.ed[el.dataset.cxrVolta]; gravar(tk, d); refazer(r, true); }
+      else if (el.dataset.cxrNtnbAuto) { if (d.par) delete d.par.ntnb; gravar(tk, d); refazer(r, true); }
       else if (el.dataset.cxrCenAdd) { const c = (Array.isArray(d.cen) && d.cen.length ? d.cen : est.cenarios.map((x) => ({ ...x, auto: false }))); c.push({ nome: 'Cenário ' + (c.length + 1), geracao: est.ponte.normalizado, prob: 0, choques: [], nota: '' }); d.cen = c.slice(0, 8); gravar(tk, d); refazer(r, true); }
       else if (el.dataset.cxrCenDel != null) { const c = (Array.isArray(d.cen) && d.cen.length ? d.cen : est.cenarios.map((x) => ({ ...x, auto: false }))); c.splice(Number(el.dataset.cxrCenDel), 1); d.cen = c.length ? c : null; gravar(tk, d); refazer(r, true); }
       else if (el.dataset.cxrDebater) rodarDebate(el);
@@ -574,5 +673,5 @@
     w.document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && w.document.querySelector('.cxr-ov')) { e.stopPropagation(); fechar(); } }, true); // v1498: Esc fecha só esta tela, não a ficha por baixo
   }
 
-  return Object.freeze({ VERSAO, LINHAS, KEYS, numBR, sinalizar, autoPonte, combinar, calcularPonte, lerChoques, textoChoques, fluxo, tir, ponderado, precoJusto, resultado, montarEstado, pedidoDebate, aplicarAjuste, aplicarCenarios, ler, gravar, htmlFicha, pintarFicha, hidratar, folhaHtml, abertoHtml, resumoHtml, abrir, fechar, carregar });
+  return Object.freeze({ VERSAO, LINHAS, KEYS, numBR, horizonteAnos, escolherNtnb, diasUteisDesde, ntnbParametro, ntnbNotaHtml, teseDe, sinalizar, autoPonte, combinar, calcularPonte, lerChoques, textoChoques, fluxo, tir, ponderado, precoJusto, resultado, montarEstado, pedidoDebate, aplicarAjuste, aplicarCenarios, ler, gravar, htmlFicha, pintarFicha, hidratar, folhaHtml, abertoHtml, resumoHtml, abrir, fechar, carregar });
 });

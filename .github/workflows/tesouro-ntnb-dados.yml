@@ -1,0 +1,38 @@
+name: Atualizar taxas da NTN-B (Tesouro Transparente / Tesouro Direto)
+
+# v1501: taxas reais do Tesouro IPCA+ por vencimento para a Caixa real (prêmio sobre a NTN-B).
+# Dados públicos, sem segredo. 12:20 UTC pega o fechamento do dia útil anterior; 21:40 UTC, o do dia.
+on:
+  schedule:
+    - cron: '20 12 * * 1-5'
+    - cron: '40 21 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tesouro-ntnb-dados
+  cancel-in-progress: false
+
+jobs:
+  ntnb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Coletar taxas da NTN-B por vencimento
+        run: node scripts/atualizar-ntnb-tesouro.mjs
+      - name: Publicar dados-publicos/ntnb-tesouro.json se mudou
+        run: |
+          if [ -n "$(git status --porcelain dados-publicos/ntnb-tesouro.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add dados-publicos/ntnb-tesouro.json
+            git commit -m "dados: atualiza taxas da NTN-B (Tesouro)"
+            git pull --rebase --autostash || true
+            git push
+          fi
