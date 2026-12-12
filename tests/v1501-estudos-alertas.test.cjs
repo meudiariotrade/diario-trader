@@ -318,5 +318,5 @@ test('v1501: o service worker repassa o aviso ao app aberto e o toque abre o est
     assert.match(sw, /\.\/\?me=/, f);
   }
   assert.match(ler('src/service-worker.js'), /await pushDiagSalvar\('ultimo',d\.tag\|\|''\)/);
-  assert.match(ler('sw.js'), /const C="diario-v1500-confiabilidade"/, 'versão não mudou');
+  assert.match(ler('sw.js'), /const C="diario-v1501-confiabilidade"/, "versão da v1501");
 });
