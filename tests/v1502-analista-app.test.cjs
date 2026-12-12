@@ -111,6 +111,8 @@ async function cenario(tipo, nome, opcoes) {
     /* Livermore assume o gráfico; o iframe do TradingView sai só enquanto o modo estiver ligado. */
     await botao.click();
     await page.locator('#aia-menu [data-aia-agente="livermore"]').click();
+    /* A varredura do Técnico pode terminar antes deste clique e trocar o ativo padrão; vale o ativo aberto no Analista. */
+    const tkAberto = await page.evaluate(() => window.DiarioTecnico.ativoAnalista().ticker);
     await expect(page.locator('#tech-tv-mount canvas').first()).toBeAttached({ timeout: 20000 });
     await expect(iframe).toHaveCount(0);
     const painel = page.locator('#aia-painel');
@@ -166,7 +168,10 @@ async function cenario(tipo, nome, opcoes) {
     /* Encerrar: volta o mesmo TradingView, com o mesmo ativo e período. */
     await painel.locator('[data-aia-encerrar]').first().click();
     await comDiag(page, () => [...erros, ...consoleErros.slice(-5)], 'encerrar-1', () => expect(iframe).toHaveCount(1, { timeout: 10000 }));
-    assert.equal(await iframe.getAttribute('src'), srcAntes, 'TradingView volta igual, com o mesmo ativo e período');
+    const semAtivo = (u) => { const x = new URL(u); const sym = x.searchParams.get('symbol'); x.searchParams.delete('symbol'); return { sym, resto: x.toString() }; };
+    const depois = semAtivo(await iframe.getAttribute('src')), antes = semAtivo(srcAntes);
+    assert.equal(depois.resto, antes.resto, 'TradingView volta igual, com o mesmo período e opções');
+    assert.equal(depois.sym.split(':').pop(), tkAberto, 'TradingView volta no ativo que estava no Analista');
     await expect(page.locator('#aia-painel')).toHaveCount(0);
 
     /* Recarregar o app: as duas análises continuam salvas no aparelho e voltam por agente. */
