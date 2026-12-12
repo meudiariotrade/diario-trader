@@ -61,10 +61,16 @@ const TECNICO = (modo) => '<html><head><meta charset="utf-8"><meta name="viewpor
   + '<div class="tech-opp-board" role="group" aria-label="Painel geral de oportunidades">' + ESTAGIOS.map(([l, t]) => '<button type="button" class="tech-opp-card ' + t + '"><span>' + l + '</span><b>0</b></button>').join('') + '</div>'
   + '</section></aside></div></main></body></html>';
 
+/* A suíte completa (npm test) não instala o WebKit; o passo próprio da v1507 instala e roda estes cenários. */
+function webkitInstalado() { try { return fs.existsSync(webkit.executablePath()); } catch { return false; } }
+function pularSemWebkit(c, t) { if (c.tipo === 'webkit' && !webkitInstalado()) { t.skip('WebKit não instalado neste passo'); return true; } return false; }
+
 for (const c of CENARIOS) {
-  test('v1507 Técnico em ' + c.nome + ': Cartões troca a tabela pela grade e o painel de estágios não quebra letra a letra', { timeout: 120000 }, async () => {
-    const { base, fechar } = await servidor();
+  test('v1507 Técnico em ' + c.nome + ': Cartões troca a tabela pela grade e o painel de estágios não quebra letra a letra', { timeout: 120000 }, async (t) => {
+    if (pularSemWebkit(c, t)) return;
+    /* O navegador abre antes do servidor: se ele não abrir, nenhum servidor fica aberto prendendo a suíte. */
     const br = await navegador(c.tipo);
+    const { base, fechar } = await servidor();
     try {
       const page = await br.newPage({ ...c.ctx, serviceWorkers: 'block' });
       fs.mkdirSync(SAIDA, { recursive: true });
@@ -108,9 +114,11 @@ for (const c of CENARIOS) {
     } finally { await br.close(); await fechar(); }
   });
 
-  test('v1507 ficha em ' + c.nome + ': topo compacto no PC, sem estouro no celular', { timeout: 120000 }, async () => {
-    const { base, fechar } = await servidor();
+  test('v1507 ficha em ' + c.nome + ': topo compacto no PC, sem estouro no celular', { timeout: 120000 }, async (t) => {
+    if (pularSemWebkit(c, t)) return;
+    /* O navegador abre antes do servidor: se ele não abrir, nenhum servidor fica aberto prendendo a suíte. */
     const br = await navegador(c.tipo);
+    const { base, fechar } = await servidor();
     try {
       const page = await br.newPage({ ...c.ctx, serviceWorkers: 'block' });
       const vazio = (r) => r.fulfill({ json: {} });

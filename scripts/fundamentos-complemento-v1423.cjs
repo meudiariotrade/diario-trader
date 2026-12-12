@@ -17,7 +17,7 @@ const TICKER_OK = /^[A-Z]{4}\d{1,2}$/;
 // Mesma ordem de colunas do Screener BR v897: scannerFields lê por posição.
 const COLUNAS_BR = ['name', 'description', 'sector', 'market_cap_basic', 'return_on_equity', 'return_on_invested_capital', 'price_earnings_ttm',
   'dividends_yield_current', 'dividend_payout_ratio_ttm', 'price_book_fq', 'enterprise_value_ebitda_current',
-  'free_cash_flow_ttm', 'net_margin_ttm', 'net_debt_to_ebitda_fq', 'RSI', 'EMA200', 'close', 'Perf.1Y', 'Perf.1M', 'average_volume_30d_calc'];
+  'free_cash_flow_ttm', 'net_margin_ttm', 'gross_margin_ttm', 'net_debt_to_ebitda_fq', 'RSI', 'EMA200', 'close', 'Perf.1Y', 'Perf.1M', 'average_volume_30d_calc'];
 // v1424: EBITDA 12 meses e dívida líquida, pedidos à parte para que um campo novo nunca derrube a coleta principal.
 const COLUNAS_EXTRA = ['ebitda', 'net_debt'];
 // v1424: margem operacional e receita 12 meses (EBIT = margem × receita), também em consulta própria.
