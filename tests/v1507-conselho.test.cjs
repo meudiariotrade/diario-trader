@@ -98,6 +98,7 @@ for (const [nome, opcoes, abrir] of [['pc', { viewport: { width: 1440, height: 1
     assert.match(await p.evaluate(() => window.__perguntas1507.at(-1)), /^@helmer /);
     await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), { message: 'sem rolagem lateral' }).toBe(true);
     await p.screenshot({ path: 'test-results/v1507-helmer-' + nome + '.png', fullPage: true });
-    assert.deepEqual(erros, []);
+    /* O teste corta a internet; o WebKit registra cada pedido cortado como erro da página. Esses não contam. */
+    assert.deepEqual(erros.filter((m) => !/access control checks|Load failed|Failed to fetch|NetworkError/i.test(m)), []);
   }));
 }
