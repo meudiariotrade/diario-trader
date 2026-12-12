@@ -370,7 +370,7 @@
    ia:soMotor?null:{resumo:ia.resumo,leitura:ia.leitura||[],cenario:ia.cenario||{},contexto:ia.contexto||[],faltam:ia.faltam||[],enquadrar:v.enquadrar,foco:v.foco,sugerirPeriodo:v.sugerirPeriodo},
    mudou:dif&&(dif.novas.length||dif.movidas.length||dif.saiu.length)?dif.texto:[]};
   st.analise=rec;st.comparar=null;st.ocupado=null;
-  st.status=(soMotor?'Marcações do motor técnico desenhadas em ':nomeAg+' desenhou a análise em ')+a.ticker+': '+marcas.length+' marcação'+(marcas.length===1?'':'ões')+'.';
+  st.status=(soMotor?'Marcações do motor técnico desenhadas em ':nomeAg+' desenhou a análise em ')+a.ticker+': '+marcas.length+(marcas.length===1?' marcação.':' marcações.');
   desenharAnalise();
   if(!st.usuarioMexeu)enquadrar(rec.ia?.enquadrar||'estrutura');
   checarAoVivo(true);

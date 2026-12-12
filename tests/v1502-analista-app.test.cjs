@@ -62,6 +62,12 @@ async function abrirTecnico(page, base) {
   await page.evaluate(() => { SESS = { uid: 'u-v1502', at: 'token-de-teste-com-mais-de-vinte-caracteres' }; });
 }
 
+async function diag(page, erros, rotulo) {
+  const d = await page.evaluate(() => ({ ativo: window.DiarioTecnico?.analistaAtivo?.(), ligado: window.DiarioAnalistaIA?._st?.ligado, aviso: window.DiarioAnalistaIA?._st?.analise?.aviso, status: window.DiarioAnalistaIA?._st?.status, titulo: document.querySelector('#an-title')?.textContent, mount: document.querySelector('#tech-tv-mount')?.outerHTML.slice(0, 400), painel: !!document.querySelector('#aia-painel'), foco: document.activeElement?.outerHTML?.slice(0, 160) })).catch((e) => ({ falhou: String(e) }));
+  console.log('v1502 diag ' + rotulo, JSON.stringify(d), JSON.stringify(erros.slice(0, 10)));
+}
+async function comDiag(page, erros, rotulo, fn) { try { return await fn(); } catch (e) { await diag(page, erros(), rotulo); throw e; } }
+
 async function cenario(tipo, nome, opcoes) {
   const { base, fechar } = await servidor();
   const browser = await tipo.launch(tipo === chromium ? { executablePath: process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined), args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] } : {});
@@ -70,7 +76,7 @@ async function cenario(tipo, nome, opcoes) {
     const context = await browser.newContext({ ...opcoes, serviceWorkers: 'block', bypassCSP: true });
     await context.addInitScript(() => { window.__fetchNativoV1502 = window.fetch; });
     const page = await context.newPage();
-    const erros = []; page.on('pageerror', (e) => erros.push(String(e?.stack || e)));
+    const erros = []; page.on('pageerror', (e) => erros.push(String(e?.stack || e))); const consoleErros = []; page.on('console', (m) => { if (m.type() === 'error') consoleErros.push(m.text().slice(0, 200)); });
     const pedidosCandles = [], pedidosIA = [];
     /* Nada sai para a internet: o que não é simulado abaixo é cortado (Supabase incluído). */
     await context.route((u) => !/^http:\/\/127\.0\.0\.1:/.test(String(u)), (r) => r.abort());
@@ -120,7 +126,7 @@ async function cenario(tipo, nome, opcoes) {
 
     /* Livermore desenha; Áurea desenha outra análise; cada um mantém a sua. */
     await painel.locator('[data-aia-acao="completa"]').click();
-    await expect(painel.locator('.aia-status')).toContainText('Livermore desenhou', { timeout: 20000 });
+    await comDiag(page, () => [...erros, ...consoleErros.slice(-5)], 'livermore', () => expect(painel.locator('.aia-status')).toContainText('Livermore desenhou', { timeout: 20000 }));
     const idsLiv = await page.evaluate(() => window.DiarioAnalistaIA._st.analise.marcas.map((m) => m.id).join(','));
     await painel.locator('[data-aia-agente="aurea"]').first().click();
     await expect(painel.locator('.aia-cab strong').first()).toHaveText('Áurea');
@@ -153,7 +159,7 @@ async function cenario(tipo, nome, opcoes) {
 
     /* Encerrar: volta o mesmo TradingView, com o mesmo ativo e período. */
     await painel.locator('[data-aia-encerrar]').first().click();
-    await expect(iframe).toHaveCount(1, { timeout: 10000 });
+    await comDiag(page, () => [...erros, ...consoleErros.slice(-5)], 'encerrar-1', () => expect(iframe).toHaveCount(1, { timeout: 10000 }));
     assert.equal(await iframe.getAttribute('src'), srcAntes, 'TradingView volta igual, com o mesmo ativo e período');
     await expect(page.locator('#aia-painel')).toHaveCount(0);
 
@@ -165,11 +171,7 @@ async function cenario(tipo, nome, opcoes) {
     const hist = await page.evaluate(() => window.DiarioAnalistaIA._st.historico.map((r) => r.agente).sort().join(','));
     assert.equal(hist, 'aurea,livermore', 'histórico guarda uma análise de cada agente');
     await page.locator('#aia-painel [data-aia-encerrar]').first().click();
-    try { await expect(iframe).toHaveCount(1, { timeout: 10000 }); } catch (e) {
-      const diag = await page.evaluate(() => ({ ativo: window.DiarioTecnico.analistaAtivo(), ligado: window.DiarioAnalistaIA._st.ligado, titulo: document.querySelector('#an-title')?.textContent, mount: document.querySelector('#tech-tv-mount')?.innerHTML.slice(0, 300), botoes: [...document.querySelectorAll('[data-aia-encerrar]')].map((b) => b.closest('[id]')?.id) }));
-      console.log('v1502 diag encerrar', JSON.stringify(diag), JSON.stringify(erros.slice(0, 5)));
-      throw e;
-    }
+    await comDiag(page, () => [...erros, ...consoleErros.slice(-5)], 'encerrar-2', () => expect(iframe).toHaveCount(1, { timeout: 10000 }));
 
     const nossos = erros.filter((e) => /analista|aia|lightweight/i.test(e));
     assert.deepEqual(nossos, [], 'erros do Analista IA na página');
