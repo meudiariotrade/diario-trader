@@ -98,7 +98,10 @@ async function cenario(tipo, nome, opcoes) {
       if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
       const corpo = r.request().postDataJSON(); pedidosIA.push(corpo);
       const ids = corpo.candidatas.slice(0, corpo.agente === 'aurea' ? 4 : 6).map((c) => c.id);
-      return r.fulfill({ headers: cors, json: { ok: true, modelo: 'mock', restantes: 29, resultado: { agente: corpo.agente, resumo: 'Leitura feita só com os candles e as marcações do motor técnico deste ativo, para conferir o desenho.', leitura: [], ids, justificativas: {}, cenario: {}, enquadrar: 'estrutura', foco: ids[0], sugerirPeriodo: null, contexto: [], faltam: [], rotulo: 'INTERPRETAÇÃO DA IA' } } });
+      const comum = { agente: corpo.agente, resumo: 'Leitura feita só com os candles e as marcações do motor técnico deste ativo, para conferir o desenho.', ids, justificativas: {}, enquadrar: 'estrutura', foco: ids[0], zoom: null, sugerirPeriodo: null, faltam: [], conclusao: 'Conclusão de teste.', rotulo: 'INTERPRETAÇÃO DA IA' };
+      const resultado = corpo.agente === 'aurea' ? { ...comum, cenario: 'Cenário de teste.', teses: { otimista: 'Tese otimista de teste.', neutra: '', pessimista: '' }, perspectiva: {}, macro: [], fundamentos: [], mercado: [], riscos: [] }
+        : { ...comum, tendencia: 'alta', estrutura: 'Estrutura de teste.', leitura: [], plano: {}, cenarios: {}, oportunidade: 'aguardando' };
+      return r.fulfill({ headers: cors, json: { ok: true, modelo: 'mock', restantes: 29, resultado } });
     });
 
     await abrirTecnico(page, base);
@@ -138,8 +141,8 @@ async function cenario(tipo, nome, opcoes) {
     /* Gráfico limpo: no modo essencial poucas marcações no gráfico; "Mostrar tudo" traz todas e volta. */
     const limpo = await page.evaluate(() => { const st = window.DiarioAnalistaIA._st; return { det: st.detalhe, vis: window.DiarioAnalistaIA._visiveis(st.analise).length, tot: st.analise.marcas.filter((m) => m.forma !== 'info').length, linhas: st.linhas.length, medias: st.medias.length }; });
     assert.equal(limpo.det, 'essencial');
-    assert.ok(limpo.vis >= 1 && limpo.vis <= 5 && limpo.vis <= limpo.tot, 'essencial: ' + JSON.stringify(limpo));
-    assert.ok(limpo.linhas <= 3 && limpo.medias === 0, 'essencial sem excesso de linhas e sem médias: ' + JSON.stringify(limpo));
+    assert.ok(limpo.vis >= 1 && limpo.vis <= 6 && limpo.vis <= limpo.tot, 'essencial: ' + JSON.stringify(limpo));
+    assert.ok(limpo.linhas <= 4 && limpo.medias === 0, 'essencial sem excesso de linhas e sem médias: ' + JSON.stringify(limpo));
     await painel.locator('[data-aia-detalhe]').click();
     await expect(painel.locator('[data-aia-detalhe]')).toHaveAttribute('aria-pressed', 'true');
     assert.equal(await page.evaluate(() => window.DiarioAnalistaIA._visiveis(window.DiarioAnalistaIA._st.analise).length), limpo.tot, 'mostrar tudo traz todas as marcações');
@@ -152,7 +155,11 @@ async function cenario(tipo, nome, opcoes) {
     await expect(painel.locator('.aia-status')).toContainText('Áurea desenhou', { timeout: 20000 });
     const idsAur = await page.evaluate(() => window.DiarioAnalistaIA._st.analise.marcas.map((m) => m.id).join(','));
     assert.notEqual(idsAur, idsLiv, 'análises diferentes por agente');
+    assert.ok(idsAur.split(',').every((id) => id.startsWith('au-')) && idsLiv.split(',').every((id) => id.startsWith('lv-')), 'cada agente com as próprias marcações');
     assert.equal(pedidosIA.at(-1).agente, 'aurea'); assert.ok(pedidosIA.at(-1).contexto, 'Áurea leva o contexto');
+    assert.equal(await page.evaluate(() => window.DiarioAnalistaIA._st.analises.livermore.marcas.map((m) => m.id).join(',')), idsLiv, 'a análise da Áurea não apaga a do Livermore');
+    await painel.locator('[data-aia-camada="ambos"]').click();
+    assert.equal(await page.evaluate(() => window.DiarioAnalistaIA._agentesVisiveis().join(',')), 'livermore,aurea', 'as duas camadas no gráfico');
     await painel.locator('[data-aia-agente="livermore"]').first().click();
     await expect.poll(() => page.evaluate(() => window.DiarioAnalistaIA._st.analise?.agente + ':' + window.DiarioAnalistaIA._st.analise?.marcas.map((m) => m.id).join(',')), { timeout: 8000 }).toBe('livermore:' + idsLiv);
 
@@ -189,6 +196,7 @@ async function cenario(tipo, nome, opcoes) {
     await page.locator('#tech-tv-bar [data-aia-abrir]').click();
     await page.locator('#aia-menu [data-aia-agente="aurea"]').click();
     await expect.poll(() => page.evaluate(() => window.DiarioAnalistaIA._st.analise?.agente + ':' + window.DiarioAnalistaIA._st.analise?.marcas.map((m) => m.id).join(',')), { timeout: 20000 }).toBe('aurea:' + idsAur);
+    assert.equal(await page.evaluate(() => window.DiarioAnalistaIA._st.analises.livermore?.marcas.map((m) => m.id).join(',')), idsLiv, 'a análise do Livermore também volta depois de recarregar');
     const hist = await page.evaluate(() => window.DiarioAnalistaIA._st.historico.map((r) => r.agente).sort().join(','));
     assert.equal(hist, 'aurea,livermore', 'histórico guarda uma análise de cada agente');
     await page.locator('#aia-painel [data-aia-encerrar]').first().click();

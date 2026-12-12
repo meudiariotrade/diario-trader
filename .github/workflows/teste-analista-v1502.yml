@@ -42,3 +42,15 @@ jobs:
           echo "versão no endereço de teste: $V"; echo "$V" | grep -q '"version":1502'
           curl -fsS "$B/" | grep -q 'TESTE v1502'
           for f in src/analysis/analista-ia-ui-v1502.js src/analysis/analista-ia-motor-v1502.js lightweight-charts-v5.js sw.js; do curl -fsS -o /dev/null -w "$f %{http_code} %{size_download}\n" "$B/$f"; done
+  comparativo:
+    # Mesmo ativo e período para Áurea e Livermore, com candles reais (só leitura). Não bloqueia o endereço de teste.
+    if: github.ref == 'refs/heads/analista-ia-v1502'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/helpers/v1502-comparativo.cjs PETR4:1d VALE3:1d PETR4:1h

@@ -53,10 +53,18 @@ async function abrir(browser, base, vp, ia) {
     ia.pedidos.push(corpo);
     if (ia.falhar) return r.fulfill({ status: 503, headers: cors, json: { ok: false, motivo: 'ia_indisponivel', erro: 'A IA não respondeu agora (cota gratuita ou limite dos provedores). O gráfico e as marcações do motor técnico continuam, sem interpretação.' } });
     const ids = corpo.candidatas.slice(0, 8).map((c) => c.id);
-    return r.fulfill({ headers: cors, json: { ok: true, modelo: 'mock', restantes: 29, resultado: {
-      agente: corpo.agente, resumo: 'Estrutura de topos e fundos lida a partir dos candles reais do ativo, com a média de 200 como referência.', leitura: ['Suporte mais próximo segura o recuo.'],
-      ids: ids.concat(['inventado-1']), justificativas: { [ids[0]]: 'Primeira referência de defesa do movimento.' }, cenario: { base: 'Continuação enquanto o fundo se mantiver.', confirmacao: 'Fechamento acima da resistência.', invalidacao: 'Fechamento abaixo do stop técnico.' },
-      enquadrar: 'estrutura', foco: ids[0], sugerirPeriodo: '1h', contexto: corpo.agente === 'aurea' ? ['Juros altos pesam no setor.'] : [], faltam: [], rotulo: 'INTERPRETAÇÃO DA IA' } } });
+    /* Mesmo formato que o Worker devolve depois de normalizar, um contrato por agente. */
+    const comum = { agente: corpo.agente, ids: ids.concat(['inventado-1']), justificativas: { [ids[0]]: 'Primeira referência de defesa do movimento.' }, foco: ids[0], faltam: [], rotulo: 'INTERPRETAÇÃO DA IA' };
+    const resultado = corpo.agente === 'aurea'
+      ? { ...comum, resumo: 'Cenário lido pela tendência principal, pelas regiões estratégicas e pelo contexto que o app já tem.', cenario: 'Tendência principal preservada enquanto a região de interesse segurar.',
+        teses: { otimista: 'Acima da resistência estratégica o cenário melhora.', neutra: 'Entre as regiões, o ativo segue em equilíbrio.', pessimista: 'Abaixo do suporte estratégico a tese muda.' },
+        perspectiva: { medio: 'Médio prazo construtivo.', longo: 'Longo prazo acompanha a média de 200.' }, macro: ['Juros altos pesam no setor.'], fundamentos: [], mercado: [], riscos: ['Agenda de resultado no mês.'],
+        enquadrar: 'estrutura', zoom: null, sugerirPeriodo: null, conclusao: 'Cenário construtivo, sem pressa.' }
+      : { ...comum, resumo: 'Estrutura de topos e fundos lida a partir dos candles reais do ativo, com gatilho só depois da confirmação.', tendencia: 'alta', estrutura: 'Topos e fundos ascendentes.', leitura: ['Suporte mais próximo segura o recuo.'],
+        plano: { gatilho: 'Rompimento do último topo.', stop: 'Abaixo do último fundo.', alvos: 'Próxima resistência.', relacao: 'O primeiro alvo paga duas vezes o risco.' },
+        cenarios: { rompimento: 'Fechamento acima da resistência.', invalidacao: 'Fechamento abaixo do stop técnico.' }, oportunidade: corpo.quadro?.confirmacao?.ok ? 'confirmada' : 'aguardando',
+        enquadrar: 'foco', zoom: 80, sugerirPeriodo: '1h', conclusao: 'Esperar o gatilho.' };
+    return r.fulfill({ headers: cors, json: { ok: true, modelo: 'mock', restantes: 29, resultado } });
   });
   await page.addInitScript(ponte);
   await page.goto(base + '/analista-test');
@@ -97,10 +105,13 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     await expect(painel.locator('.aia-status')).toContainText('desenhou', { timeout: 15000 });
     await expect(painel.locator('.aia-selo').first()).toBeVisible();
     const marcas = await page.evaluate(() => window.DiarioAnalistaIA._st.analise.marcas.map((m) => m.id));
-    assert.ok(marcas.length >= 1 && marcas.length <= 8 && !marcas.includes('inventado-1'), 'marcações: ' + marcas.join(','));
+    assert.ok(marcas.length >= 1 && marcas.length <= 8 && !marcas.includes('inventado-1') && marcas.every((id) => id.startsWith('lv-')), 'marcações: ' + marcas.join(','));
+    /* A IA pediu foco numa marcação com zoom de 80 velas: o gráfico mostra essa janela, pelo tempo e preço reais. */
+    const faixaLv = await page.evaluate(() => window.DiarioAnalistaIA._faixa());
+    assert.ok(faixaLv && faixaLv.to - faixaLv.from >= 50 && faixaLv.to - faixaLv.from <= 170, 'zoom pedido pela IA: ' + JSON.stringify(faixaLv));
     assert.equal(ia.pedidos[0].agente, 'livermore');
     assert.equal(ia.pedidos[0].contexto, undefined, 'Livermore não leva contexto macro');
-    assert.ok(ia.pedidos[0].candidatas.every((c) => typeof c.id === 'string'));
+    assert.ok(ia.pedidos[0].candidatas.every((c) => /^lv-/.test(c.id)), 'Livermore só recebe as próprias candidatas');
     assert.equal(await painel.locator('[data-aia-tf="1h"]').count() >= 1, true, 'a sugestão de período vira botão; não muda sozinha');
     assert.equal(await page.evaluate(() => window.DiarioAnalistaIA._st.tf), '1d');
     /* A pessoa mexe no gráfico: o enquadramento automático para e aparece o botão para enquadrar. */
@@ -112,7 +123,51 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     await painel.locator('[data-aia-ocultar]').click();
     await expect(painel.locator('[data-aia-ocultar]')).toHaveAttribute('aria-pressed', 'false');
     /* Tempo real: o preço ao vivo cruza o stop e a análise mostra a mudança, sem chamar a IA. */
-    const stop = await page.evaluate(() => window.DiarioAnalistaIA._st.analise.marcas.find((m) => m.id === 'pl-stop')?.preco);
+    /* Áurea analisa o mesmo ativo e período, com o próprio método; a análise do Livermore continua. */
+    await painel.locator('[data-aia-agente="aurea"]').first().click();
+    await expect(painel.locator('.aia-cab strong').first()).toHaveText('Áurea');
+    await painel.locator('[data-aia-acao="completa"]').click();
+    await expect(painel.locator('.aia-status')).toContainText('Áurea desenhou', { timeout: 15000 });
+    const dois = await page.evaluate(() => { const s = window.DiarioAnalistaIA._st; return { au: s.analises.aurea?.marcas.map((m) => m.id) || [], lv: s.analises.livermore?.marcas.map((m) => m.id) || [] }; });
+    assert.deepEqual(dois.lv, marcas, 'a análise da Áurea não apaga a do Livermore');
+    assert.ok(dois.au.length && dois.au.every((id) => id.startsWith('au-')), 'marcações da Áurea: ' + dois.au.join(','));
+    const pa = ia.pedidos.at(-1), pl = ia.pedidos[0];
+    assert.equal(pa.agente, 'aurea');
+    assert.deepEqual(pa.mercado.candles_ultimos, pl.mercado.candles_ultimos, 'os dois recebem os mesmos candles');
+    assert.deepEqual(pa.mercado.indicadores, pl.mercado.indicadores, 'os dois recebem os mesmos indicadores');
+    assert.notDeepEqual(pa.quadro, pl.quadro, 'cada um recebe o quadro do próprio método');
+    assert.ok(pa.candidatas.every((c) => /^au-/.test(c.id)), 'Áurea só recebe as próprias candidatas');
+    assert.ok(pa.contexto && typeof pa.contexto === 'object', 'Áurea leva o contexto');
+    await expect(painel.locator('.aia-ia-aurea')).toContainText('Tese otimista');
+    /* Camadas: só Áurea, só Livermore, as duas ou nenhuma. */
+    const vis = () => page.evaluate(() => window.DiarioAnalistaIA._agentesVisiveis().join(','));
+    assert.equal(await vis(), 'aurea');
+    await painel.locator('[data-aia-camada="ambos"]').click();
+    assert.equal(await vis(), 'livermore,aurea');
+    await expect(painel.locator('[data-aia-camada="ambos"]')).toHaveAttribute('aria-pressed', 'true');
+    await painel.locator('[data-aia-camada="livermore"]').click();
+    assert.equal(await vis(), 'livermore');
+    await painel.locator('[data-aia-camada="nenhum"]').click();
+    assert.equal(await vis(), '');
+    assert.equal(await page.evaluate(() => window.DiarioAnalistaIA._st.linhas.length + window.DiarioAnalistaIA._st.medias.length), 0, 'nenhuma camada, nada desenhado');
+    await painel.locator('[data-aia-camada="ambos"]').click();
+    /* Ver no gráfico: centraliza uma marcação pela data e preço dela. */
+    await painel.locator('.aia-marcas summary').click();
+    const antesF = await page.evaluate(() => window.DiarioAnalistaIA._faixa());
+    await painel.locator('[data-aia-focar]').first().click();
+    await expect.poll(() => page.evaluate(() => window.DiarioAnalistaIA._st.destaque), { timeout: 4000 }).toBeTruthy();
+    const depoisF = await page.evaluate(() => window.DiarioAnalistaIA._faixa());
+    assert.ok(depoisF && (Math.abs(depoisF.from - antesF.from) > 0.5 || Math.abs(depoisF.to - antesF.to) > 0.5), 'o gráfico foi até a marcação: ' + JSON.stringify([antesF, depoisF]));
+    /* Comparação dos dois métodos no mesmo ativo e período. */
+    await painel.locator('[data-aia-comparar]').click();
+    await expect(painel.locator('.aia-comp')).toContainText('Onde concordam');
+    await expect(painel.locator('.aia-comp')).toContainText('Onde divergem');
+    await painel.locator('[data-aia-comparar]').click();
+    await expect(painel.locator('.aia-comp')).toHaveCount(0);
+    /* De volta ao Livermore: a análise dele está lá. */
+    await painel.locator('[data-aia-agente="livermore"]').first().click();
+    assert.deepEqual(await page.evaluate(() => window.DiarioAnalistaIA._st.analise.marcas.map((m) => m.id)), marcas);
+    const stop = await page.evaluate(() => window.DiarioAnalistaIA._st.analise.marcas.find((m) => m.id === 'lv-pl-stop')?.preco);
     if (stop > 0) {
       const antes = ia.pedidos.length;
       await page.evaluate((p) => { window.__ponte.px = p * 0.97; document.dispatchEvent(new Event('diario:profit-cotacoes')); }, stop);
@@ -130,13 +185,14 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     /* Trocar de ativo: nada de marcação da CSMG3 na VALE3. */
     await page.evaluate(() => window.__trocar('VALE3'));
     await expect.poll(() => page.evaluate(() => window.DiarioAnalistaIA._st.ctx?.ticker), { timeout: 15000 }).toBe('VALE3');
-    assert.equal(await page.evaluate(() => window.DiarioAnalistaIA._st.analise), null, 'VALE3 começa sem as marcações da CSMG3');
-    /* Áurea com a IA fora do ar: o motor técnico desenha e o aviso aparece. */
+    assert.deepEqual(await page.evaluate(() => [window.DiarioAnalistaIA._st.analises.aurea, window.DiarioAnalistaIA._st.analises.livermore]), [null, null], 'VALE3 começa sem as marcações da CSMG3');
+    /* Áurea com a IA fora do ar: o motor desenha pelo método dela e mostra a leitura do método. */
     ia.falhar = true;
     await painel.locator('[data-aia-agente="aurea"]').first().click();
     await expect(painel.locator('.aia-cab strong').first()).toHaveText('Áurea');
     await painel.locator('[data-aia-acao="sr"]').click();
     await expect(painel.locator('.aia-nota').first()).toContainText('motor técnico', { timeout: 15000 });
+    await expect(painel.locator('.aia-leitura')).toContainText('Tese');
     assert.equal(ia.pedidos.at(-1).agente, 'aurea');
     assert.ok(ia.pedidos.at(-1).contexto && typeof ia.pedidos.at(-1).contexto === 'object', 'Áurea leva o contexto');
     assert.ok(await page.evaluate(() => window.DiarioAnalistaIA._st.analise.soMotor), 'sem IA, só o motor');

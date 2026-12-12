@@ -1,6 +1,7 @@
 /* v1502 — Analista IA no gráfico do Técnico (Research › Técnico).
- * Áurea (análise inteligente: contexto, tendência e cenário) e Livermore (análise técnica: price action e gatilhos)
- * desenham e explicam no gráfico do ativo selecionado.
+ * Áurea (estrategista: cenário, macro, fundamentos e tendência principal) e Livermore (técnico: price action,
+ * estrutura e plano operacional) analisam o mesmo ativo com os mesmos candles, cada um com o próprio método,
+ * as próprias marcações e a própria camada no gráfico. A análise de um nunca apaga a do outro.
  * - O gráfico do modo Analista IA é o TradingView Lightweight Charts™ (Apache-2.0, arquivo local
  *   lightweight-charts-v5.js), carregado só quando o modo é ligado. O widget do TradingView continua sendo o
  *   gráfico normal do Técnico; o widget público não tem API de desenho, por isso o modo usa este gráfico próprio.
@@ -17,7 +18,12 @@
  const T=()=>w.DiarioTecnico;
  const DB='diario-analista-ia-v1502',STORE='analises',MAX_POR_CHAVE=30;
  const TF_NOME={'15m':'15 min','1h':'60 min','1d':'Diário'};
- const ACOES_UI=[['analisar','Analisar gráfico'],['sr','Marcar suportes e resistências'],['tendencia','Identificar tendência'],['padroes','Identificar padrões gráficos'],['plano','Marcar entrada, stop e alvos'],['completa','Fazer análise completa']];
+ const ACOES_UI={
+  livermore:[['analisar','Analisar gráfico'],['sr','Marcar suportes e resistências'],['tendencia','Identificar tendência'],['padroes','Identificar padrões gráficos'],['plano','Marcar entrada, stop e alvos'],['completa','Fazer análise completa']],
+  aurea:[['analisar','Ler o cenário'],['sr','Marcar regiões estratégicas'],['tendencia','Tendência principal'],['padroes','Acumulação e distribuição'],['plano','Teses e invalidação'],['completa','Análise estratégica completa']]
+ };
+ const AGS=['livermore','aurea'];
+ const REUSO_MS=15*60e3;
  const STATUS_NOME={atual:'Atualizada',antiga:'Antiga',invalidada:'Invalidada',limpa:'Removida do gráfico'};
  const fin=v=>typeof v==='number'&&Number.isFinite(v);
  const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -29,10 +35,12 @@
   agente:null,ligado:false,chave:'',tf:'',ativo:null,
   chart:null,velas:null,vol:null,prim:null,linhas:[],medias:[],marcadores:null,chartEl:null,
   ctx:null,tMs:[],carregando:false,abort:null,abortIa:null,erro:'',
-  analise:null,comparar:null,ocultas:false,detalhe:lerDetalhe(),usuarioMexeu:false,programatico:0,
+  analises:{aurea:null,livermore:null},camada:null,destaque:null,comparacao:null,ctxAurea:null,ocultas:false,detalhe:lerDetalhe(),usuarioMexeu:false,programatico:0,
   historico:[],status:'',avisos:[],eventosNovos:[],ultimoMon:0,ultimoPx:null,timer:null,ultimaBusca:0,
   menuAberto:false
  };
+ /* st.analise é sempre a análise do agente no controle; cada agente tem a sua vaga. */
+ Object.defineProperty(st,'analise',{enumerable:true,get(){return st.agente?st.analises[st.agente]:null},set(v){if(st.agente)st.analises[st.agente]=v}});
 
  /* ---------------- sessão e dono ---------------- */
  function sess(){try{/* eslint-disable-next-line no-undef */return (typeof SESS!=='undefined'&&SESS)||w.SESS||null}catch{return w.SESS||null}}
@@ -190,20 +198,23 @@
  }
 
  /* ---------------- marcações → gráfico ---------------- */
- /* v1502: gráfico limpo. No modo essencial só entram as marcações que decidem a operação; o resto fica na
-  * lista abaixo do gráfico e volta com "Mostrar tudo". Linhas não repetem o preço, que já está no eixo. */
- const PLANO_CURTO={gatilho:'Entrada',stop:'Stop',alvo1:'Alvo 1',alvo2:'Alvo 2',alvo3:'Alvo 3'};
+ /* v1502: gráfico limpo. No modo essencial só entram as marcações que decidem a leitura de cada método; o resto
+  * fica na lista abaixo do gráfico e volta com "Mostrar tudo". Linhas não repetem o preço, que já está no eixo. */
+ const PLANO_CURTO={gatilho:'Entrada',stop:'Stop',alvo1:'Alvo 1',alvo2:'Alvo 2',alvo3:'Alvo 3',tese_confirmacao:'Tese otimista',tese_invalidacao:'Tese pessimista'};
  function lerDetalhe(){try{return localStorage.getItem('diario.aia.detalhe')==='completo'?'completo':'essencial'}catch{return 'essencial'}}
  function curto(m){
   const enxuto=st.detalhe!=='completo';
+  if(m.tipo==='gatilho'&&m.status==='aguardando')return 'Confirmação';
   if(m.grupo==='plano'&&PLANO_CURTO[m.tipo])return PLANO_CURTO[m.tipo];
   if(m.tipo==='suporte')return enxuto?'S':'S '+br(m.precoMin)+'–'+br(m.precoMax);
   if(m.tipo==='resistencia')return enxuto?'R':'R '+br(m.precoMin)+'–'+br(m.precoMax);
   let r=String(m.rotulo||'');
-  if(m.forma==='linha')r=r.replace(/\s*[\d.,]+(\s*[–-]\s*[\d.,]+)?\s*$/,'');
+  if(m.forma==='linha'||m.forma==='zona')r=r.replace(/\s*[\d.,]+(\s*[–-]\s*[\d.,]+)?\s*$/,'');
   const max=enxuto?18:34;
   return r.length>max?r.slice(0,max-1)+'…':r;
  }
+ /* Modo essencial: o que decide a leitura de cada método. Áurea: teses, região de interesse e regiões
+  * estratégicas; Livermore: entrada (ou a linha de confirmação), stop, alvo e o nível mais próximo. */
  function visiveis(a){
   const ms=(a?.marcas||[]).filter(m=>m.forma!=='info');
   if(st.detalhe==='completo')return ms;
@@ -212,10 +223,18 @@
   const perto=k=>{if(!fin(ref))return;
    ms.filter(m=>m.tipo==='suporte'&&m.preco<=ref).sort((x,y)=>y.preco-x.preco).slice(0,k).forEach(add);
    ms.filter(m=>m.tipo==='resistencia'&&m.preco>=ref).sort((x,y)=>x.preco-y.preco).slice(0,k).forEach(add)};
-  if(a?.acao==='sr')perto(2);
-  else if(a?.acao==='tendencia'){ms.filter(m=>m.tipo==='media_movel'&&m.evidencia?.n!==200).forEach(add);add(de('linha_tendencia')[0])}
-  else if(a?.acao==='padroes')ms.filter(m=>m.grupo==='padroes'&&m.forma!=='ponto'&&m.tipo!=='pullback').slice(0,2).forEach(add);
-  else{['gatilho','stop','alvo1'].forEach(t=>add(de(t).find(m=>m.grupo==='plano')));perto(1)}
+  if(a?.agente==='aurea'){
+   if(a.acao==='sr')perto(2);
+   else if(a.acao==='tendencia'){ms.filter(m=>m.tipo==='media_movel').forEach(add);add(de('linha_tendencia')[0])}
+   else if(a.acao==='padroes'){add(de('zona_valor')[0]);add(de('regiao_interesse')[0])}
+   else{add(de('tese_confirmacao')[0]);add(de('tese_invalidacao')[0]);add(de('regiao_interesse')[0]);if(a.acao==='analisar')add(de('linha_tendencia')[0])}
+  }else{
+   if(a?.acao==='sr')perto(2);
+   else if(a?.acao==='tendencia'){ms.filter(m=>m.tipo==='media_movel'&&m.evidencia?.n!==200).forEach(add);add(de('linha_tendencia')[0])}
+   else if(a?.acao==='padroes')ms.filter(m=>m.grupo==='padroes'&&m.forma!=='ponto'&&m.tipo!=='pullback').slice(0,2).forEach(add);
+   else{const g=de('gatilho').find(m=>m.grupo==='plano');add(g);if(g?.status!=='aguardando')['stop','alvo1'].forEach(t=>add(de(t).find(m=>m.grupo==='plano')));add(de('quebra_estrutura')[0]);perto(1)}
+  }
+  if(st.destaque)add(ms.find(m=>m.id===st.destaque));
   if(!ok.size)ms.filter(m=>m.forma!=='serie').slice(0,4).forEach(add);
   return ms.filter(m=>ok.has(m.id));
  }
@@ -232,34 +251,46 @@
   try{st.marcadores?.setMarkers([])}catch{}
   st.prim?.atualizar([]);
  }
+ /* Camadas: cada agente desenha na própria camada. Sem escolha da pessoa, a camada segue o agente no controle. */
+ const CAMADAS=[['aurea','Só Áurea'],['livermore','Só Livermore'],['ambos','Os dois'],['nenhum','Nenhum']];
+ const camadaEf=()=>st.camada||st.agente||'nenhum';
+ const agentesVisiveis=()=>{const c=camadaEf();return c==='ambos'?['livermore','aurea']:c==='nenhum'?[]:[c]};
+ function escolherCamada(c){
+  if(!CAMADAS.some(([id])=>id===c))return;
+  st.camada=c;desenharAnalise();st.prim?.req?.();
+  const n={aurea:'Só as marcações da Áurea no gráfico.',livermore:'Só as marcações do Livermore no gráfico.',ambos:'Marcações dos dois no gráfico: Á para Áurea (tracejado) e L para Livermore.',nenhum:'Nenhuma marcação no gráfico. As análises continuam guardadas.'}[c];
+  const faltam=agentesVisiveis().filter(g=>!st.analises[g]||st.analises[g].status==='limpa').map(g=>M().AGENTES[g].nome);
+  st.status=n+(faltam.length?' Ainda não há análise de '+faltam.join(' nem de ')+' neste ativo e período.':'');
+  pinta();
+ }
  function desenharAnalise(){
   limparDesenho();
   if(!st.chart||!st.velas||st.ocultas)return;
   const L=w.LightweightCharts;
-  const grupos=[];
-  if(st.analise&&st.analise.status!=='limpa')grupos.push({a:st.analise,outro:false});
-  if(st.comparar)grupos.push({a:st.comparar,outro:true});
+  const vis=agentesVisiveis(),dois=vis.length===2;
+  const grupos=vis.map(g=>st.analises[g]).filter(a=>a&&a.status!=='limpa');
   const formas=[],marc=[];
-  for(const {a,outro} of grupos){
-   const corAg=cores()[a.agente];
+  for(const a of grupos){
+   const pre=dois?(a.agente==='aurea'?'Á ':'L '):'';
+   const tracejado=dois&&a.agente==='aurea';
    for(const m of visiveis(a)){
-    const cor=outro?corAg:corDe(m);
+    const cor=corDe(m);
     if(m.forma==='linha'){
-     try{st.linhas.push(st.velas.createPriceLine({price:m.preco,color:cor,lineWidth:m.tipo==='gatilho'||m.tipo==='stop'?2:1,lineStyle:outro?2:(m.tipo==='liquidez'||m.tipo==='poc'?3:m.tipo==='pullback'?1:0),axisLabelVisible:!outro,title:(outro?(a.agente==='aurea'?'Á ':'L '):'')+curto(m)}))}catch{}
+     try{st.linhas.push(st.velas.createPriceLine({price:m.preco,color:cor,lineWidth:m.tipo==='gatilho'||m.tipo==='stop'?2:1,lineStyle:tracejado||m.status==='aguardando'?2:(m.tipo==='liquidez'||m.tipo==='poc'?3:m.tipo==='pullback'?1:0),axisLabelVisible:true,title:pre+curto(m)}))}catch{}
     }else if(m.forma==='ponto'){
      const alta=m.tipo==='fundo'||(m.tipo==='rompimento'&&/cima/.test(m.rotulo));
-     marc.push({time:tempo(m.t),position:m.tipo==='topo'||(m.tipo==='rompimento'&&!alta)?'aboveBar':'belowBar',shape:m.tipo==='topo'?'arrowDown':m.tipo==='fundo'?'arrowUp':'circle',color:cor,text:(outro?(a.agente==='aurea'?'Á ':'L '):'')+(m.tipo==='topo'||m.tipo==='fundo'?(m.evidencia?.seq||m.rotulo.split(' ')[0]):'Romp.'),_t:m.t});
+     marc.push({time:tempo(m.t),position:m.tipo==='topo'||(m.tipo==='rompimento'&&!alta)?'aboveBar':'belowBar',shape:m.tipo==='topo'?'arrowDown':m.tipo==='fundo'?'arrowUp':'circle',color:dois?cores()[a.agente]:cor,text:pre+(m.tipo==='topo'||m.tipo==='fundo'?(m.evidencia?.seq||m.rotulo.split(' ')[0]):'Romp.'),_t:m.t});
     }else if(m.forma==='serie'){
-     try{const s=st.chart.addSeries(L.LineSeries,{color:cores().mm[m.evidencia?.n]||cor,lineWidth:outro?1:1.5,lineStyle:outro?2:0,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+     try{const s=st.chart.addSeries(L.LineSeries,{color:cores().mm[m.evidencia?.n]||cor,lineWidth:1.5,lineStyle:tracejado?2:0,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:dois?pre.trim():''});
       const vistos=new Set();s.setData(m.pontos.map(q=>({time:tempo(q.t),value:q.p})).filter(q=>{const k=String(q.time);if(vistos.has(k))return false;vistos.add(k);return true}));st.medias.push(s)}catch{}
     }else if(m.forma!=='info'){
-     formas.push({m,cor,outro,curto:(outro?(a.agente==='aurea'?'Á ':'L '):'')+curto(m)});
+     formas.push({m,cor,outro:tracejado,curto:pre+curto(m),destaque:m.id===st.destaque});
     }
    }
-   if(!outro){
+   if(a.agente==='livermore'&&st.detalhe==='completo'){
     const pl=(a.marcas||[]).filter(m=>m.grupo==='plano');
     const g=pl.find(m=>m.tipo==='gatilho'),s=pl.find(m=>m.tipo==='stop'),a1=pl.find(m=>m.tipo==='alvo1');
-    if(g&&s&&st.detalhe==='completo')formas.unshift({m:{forma:'regiao',tipo:'regiao',t:g.t,entrada:g.preco,stop:s.preco,alvo:a1?.preco},cor:cores().gatilho});
+    if(g&&s)formas.unshift({m:{forma:'regiao',tipo:'regiao',t:g.t,entrada:g.preco,stop:s.preco,alvo:a1?.preco},cor:cores().gatilho});
    }
   }
   try{marc.sort((x,y)=>x._t-y._t);const lista=marc.map(({_t,...x})=>x);
@@ -268,16 +299,33 @@
  }
 
  /* ---------------- enquadramento sem brigar com a pessoa ---------------- */
- function enquadrar(modo,forcar){
+ function enquadrar(modo,forcar,opc={}){
   if(!st.chart||!st.ctx||!M())return;
   if(st.usuarioMexeu&&!forcar)return;
-  const marcas=visiveis(st.analise).filter(m=>m.forma!=='serie');
-  const f=M().faixaEnquadrar(st.ctx,marcas,modo||'estrutura');
+  const marcas=visiveis(opc.analise||st.analise).filter(m=>m.forma!=='serie');
+  const f=M().faixaEnquadrar(st.ctx,marcas,modo||'estrutura',opc);
   const de=idxDe(f.de),ate=idxDe(f.ate);if(de==null||ate==null)return;
   st.programatico++;
   try{st.chart.timeScale().setVisibleLogicalRange({from:Math.max(-2,de-3),to:ate})}catch{}
   requestAnimationFrame(()=>requestAnimationFrame(()=>{st.programatico=Math.max(0,st.programatico-1)}));
   if(forcar)st.usuarioMexeu=false;
+ }
+ const padraoEnq=ag=>ag==='aurea'?'estrutura':'recente';
+ function enquadrarAnalise(a,forcar){
+  if(!a)return;
+  const foco=a.ia?.foco?(a.marcas||[]).find(m=>m.id===a.ia.foco):null;
+  const modo=a.ia?.enquadrar||padraoEnq(a.agente);
+  enquadrar(modo==='foco'&&!foco?padraoEnq(a.agente):modo,forcar,{marca:foco,zoom:a.ia?.zoom??undefined,analise:a});
+ }
+ /* "Ver no gráfico": centraliza uma marcação pelo preço e pelo tempo e a destaca. */
+ function focar(id){
+  const a=['livermore','aurea'].map(g=>st.analises[g]).find(x=>x?.marcas?.some(m=>m.id===id));if(!a)return;
+  const m=a.marcas.find(x=>x.id===id);
+  if(!agentesVisiveis().includes(a.agente))st.camada=camadaEf()==='nenhum'?a.agente:'ambos';
+  st.destaque=id;desenharAnalise();st.prim?.req?.();
+  enquadrar('foco',true,{marca:m});
+  st.status=M().AGENTES[a.agente].nome+': '+m.rotulo+' no centro do gráfico.';
+  pinta();
  }
 
  /* ---------------- dados e gráfico ---------------- */
@@ -332,7 +380,7 @@
    if(!ctx.ok){st.ctx=null;st.erro=ctx.erro||'Sem dados para analisar.';return}
    const antes=st.ctx;st.ctx=ctx;
    if(!antes||antes.dados?.ate!==ctx.dados?.ate||antes.ticker!==ctx.ticker)aplicarDados();
-   if(!antes||antes.ticker!==ctx.ticker){desenharAnalise();enquadrar(st.analise?.ia?.enquadrar||'recente')}
+   if(!antes||antes.ticker!==ctx.ticker){desenharAnalise();if(st.analise)enquadrarAnalise(st.analise);else enquadrar(padraoEnq(st.agente))}
   }catch(e){
    if(ac.signal.aborted)return;
    const msg=String(e?.message||e);
@@ -362,85 +410,134 @@
  }
 
  /* ---------------- ações ---------------- */
+ const camposIA=(ia,v,agente)=>{
+  const base={resumo:ia.resumo,conclusao:ia.conclusao||'',faltam:ia.faltam||[],enquadrar:v.enquadrar,foco:v.foco,zoom:v.zoom,sugerirPeriodo:v.sugerirPeriodo};
+  if(agente==='aurea')return {...base,cenario:ia.cenario||'',teses:ia.teses||{},perspectiva:ia.perspectiva||{},macro:ia.macro||[],fundamentos:ia.fundamentos||[],mercado:ia.mercado||[],riscos:ia.riscos||[]};
+  return {...base,tendencia:ia.tendencia||null,estrutura:ia.estrutura||'',leitura:ia.leitura||[],plano:ia.plano||{},cenarios:ia.cenarios||{},oportunidade:ia.oportunidade||null};
+ };
+ function resumoAgente(ctx,agente){
+  const q=ctx.porAgente?.[agente];if(!q)return null;
+  return agente==='aurea'?{regime:q.regime,vies:q.vies}:{estrutura:q.tendencia?.estrutura,oportunidade:!q.plano?'sem_setup':q.confirmacao?.ok?'confirmada':'aguardando'};
+ }
  async function executar(acao){
   if(!st.ctx||!M()||!st.agente){st.status=st.erro||'Aguarde os candles carregarem.';pinta();return}
   const ctx=st.ctx,agente=st.agente,a=st.ativo,nomeAg=M().AGENTES[agente].nome;
+  const rotuloAcao=M().ACOES_AGENTE[agente][acao]?.rotulo||acao;
   try{st.abortIa?.abort()}catch{}
   const ac=new AbortController();st.abortIa=ac;
-  st.usuarioMexeu=false;st.status=nomeAg+' está analisando '+a.ticker+'…';st.ocupado=acao;pinta();
-  const cand=M().candidatasDaAcao(ctx,acao);
-  if(!cand.length){st.ocupado=null;st.status='O motor técnico não encontrou marcações deste tipo em '+a.ticker+' ('+TF_NOME[st.tf]+'). Nada foi desenhado.';pinta();return}
-  let ia=null,soMotor=false,aviso='',restantes=null,modelo='';
+  st.usuarioMexeu=false;st.destaque=null;st.status=nomeAg+' está analisando '+a.ticker+'…';st.ocupado=acao;pinta();
+  const cand=M().candidatasDaAcao(ctx,acao,agente);
+  if(!cand.length){st.ocupado=null;st.status=nomeAg+' não encontrou, pelo próprio método, marcações deste tipo em '+a.ticker+' ('+TF_NOME[st.tf]+'). Nada foi desenhado.';pinta();return}
+  /* Custo: a mesma pergunta ao mesmo agente, com os mesmos candles, nos últimos 15 minutos volta do aparelho. */
   const tk=token();
-  if(!tk){soMotor=true;aviso='Entre na sua conta para receber a interpretação da IA. As marcações abaixo são só do motor técnico.'}
+  const reuso=tk?st.historico.find(r=>r.agente===agente&&r.acao===acao&&r.ia&&r.dados?.ate===ctx.dados?.ate&&Date.now()-r.em<REUSO_MS):null;
+  if(reuso){
+   if(reuso.status==='limpa'){reuso.status='atual';await gravar(reuso)}
+   st.analises[agente]=reuso;st.ocupado=null;ajustarCamada(agente);
+   st.status=nomeAg+' já analisou '+a.ticker+' com estes mesmos candles há '+Math.max(1,Math.round((Date.now()-reuso.em)/60e3))+' min. Mostrei essa análise sem chamar a IA de novo.';
+   desenharAnalise();enquadrarAnalise(reuso,true);pinta();return;
+  }
+  let ia=null,soMotor=false,aviso='',restantes=null,modelo='';
+  /* O contexto da Áurea (macro, agenda, fundamentos, estudos) já está no app; o Livermore não recebe contexto. */
+  const contexto=agente==='aurea'?await contextoAurea(a.ticker):undefined;
+  if(ac.signal.aborted)return;
+  if(agente==='aurea')st.ctxAurea=contexto;
+  if(!tk){soMotor=true;aviso='Entre na sua conta para receber a interpretação da IA. A leitura abaixo é só do método de '+nomeAg+' no motor técnico.'}
   else{
    try{
-    const contexto=agente==='aurea'?await contextoAurea(a.ticker):undefined;
-    if(ac.signal.aborted)return;
     const corpo=M().resumoParaIA(ctx,acao,agente,contexto);
     const rs=await fetch(edgeBase()+'/v1/analista-grafico',{method:'POST',credentials:'omit',signal:ac.signal,headers:{'content-type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify(corpo)});
     const j=await rs.json().catch(()=>({}));
     restantes=fin(j?.restantes)?j.restantes:null;
     if(rs.ok&&j?.ok&&j.resultado){ia=j.resultado;modelo=String(j.modelo||'')}
-    else{soMotor=true;aviso=rs.status===401?'Sua sessão expirou. Entre de novo para receber a interpretação da IA; o motor técnico desenhou as marcações.':String(j?.erro||'A IA não respondeu agora. O gráfico e as marcações do motor técnico continuam, sem interpretação.')}
+    else{soMotor=true;aviso=rs.status===401?'Sua sessão expirou. Entre de novo para receber a interpretação da IA; o motor técnico fez a leitura do método de '+nomeAg+'.':String(j?.erro||'A IA não respondeu agora. A leitura abaixo é do método de '+nomeAg+' no motor técnico, sem interpretação.')}
    }catch(e){
     if(ac.signal.aborted)return;
-    soMotor=true;aviso='Sem conexão com a IA agora. O motor técnico desenhou as marcações, sem interpretação.';
+    soMotor=true;aviso='Sem conexão com a IA agora. A leitura abaixo é do método de '+nomeAg+' no motor técnico, sem interpretação.';
    }
   }
   if(st.ctx!==ctx||st.agente!==agente||st.ativo?.ticker!==a.ticker){st.ocupado=null;return}
-  const v=M().validarAcoes(ia||{},ctx,acao);
+  const v=M().validarAcoes(ia||{},ctx,acao,agente);
   const ids=new Set(soMotor?cand.map(m=>m.id):v.ids);
   const marcas=cand.filter(m=>ids.has(m.id)).map(m=>({...m,justificativaIA:soMotor?'':(v.justificativas[m.id]||''),status:m.status||'ativa'}));
   const anterior=st.historico.find(r=>r.agente===agente&&r.status!=='limpa'&&r.acao===acao)||null;
   const dif=anterior?M().diferenca(anterior.marcas,marcas,ctx.indicadores.atr14):null;
-  const rec={id:'aia-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),chave:chaveDe(a),owner:dono(),ticker:a.ticker,mercado:a.market,tf:st.tf,agente,acao,em:Date.now(),
-   dados:ctx.dados,frescor:ctx.frescor,preco:ctx.indicadores.preco,indicadores:ctx.indicadores,tendencia:{estrutura:ctx.tendencia.estrutura,medias:ctx.tendencia.medias},
+  const rec={id:'aia-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),chave:chaveDe(a),owner:dono(),ticker:a.ticker,mercado:a.market,tf:st.tf,agente,acao,rotuloAcao,em:Date.now(),
+   dados:ctx.dados,frescor:ctx.frescor,preco:ctx.indicadores.preco,indicadores:ctx.indicadores,metodo:resumoAgente(ctx,agente),
+   leitura:M().leitura(ctx,agente,contexto),
    marcas,soMotor,aviso,modelo,restantes,status:'atual',eventos:[],
-   ia:soMotor?null:{resumo:ia.resumo,leitura:ia.leitura||[],cenario:ia.cenario||{},contexto:ia.contexto||[],faltam:ia.faltam||[],enquadrar:v.enquadrar,foco:v.foco,sugerirPeriodo:v.sugerirPeriodo},
+   ia:soMotor?null:camposIA(ia,v,agente),
    mudou:dif&&(dif.novas.length||dif.movidas.length||dif.saiu.length)?dif.texto:[]};
-  st.analise=rec;st.comparar=null;st.ocupado=null;
-  st.status=(soMotor?'Marcações do motor técnico desenhadas em ':nomeAg+' desenhou a análise em ')+a.ticker+': '+marcas.length+(marcas.length===1?' marcação.':' marcações.');
+  st.analises[agente]=rec;st.ocupado=null;ajustarCamada(agente);
+  if(st.comparacao)st.comparacao=M().compararAgentes(ctx,st.ctxAurea);
+  st.status=nomeAg+' desenhou '+(soMotor?'pelo próprio método (sem IA) ':'')+rotuloAcao.toLowerCase()+' em '+a.ticker+': '+marcas.length+(marcas.length===1?' marcação.':' marcações.');
   desenharAnalise();
-  if(!st.usuarioMexeu)enquadrar(rec.ia?.enquadrar||'estrutura');
+  if(!st.usuarioMexeu)enquadrarAnalise(rec);
   checarAoVivo(true);
   await guardar(rec);
   pinta();
  }
+ /* A camada segue a pessoa: se ela escolheu ver só o outro agente, a análise nova entra ao lado, sem esconder a do outro. */
+ function ajustarCamada(agente){
+  const c=st.camada;if(!c)return;
+  if(c==='nenhum')st.camada=agente;
+  else if(c!=='ambos'&&c!==agente)st.camada='ambos';
+ }
  async function limpar(){
-  if(!st.analise){st.status='Não há marcações da IA neste gráfico.';pinta();return}
-  st.analise.status='limpa';await gravar(st.analise);st.historico=await listar(st.analise.chave);
-  st.analise=null;st.comparar=null;desenharAnalise();st.status='Marcações removidas do gráfico. A análise continua em Análises anteriores.';pinta();
+  const a=st.analise,nome=M().AGENTES[st.agente]?.nome||'';
+  if(!a){st.status='Não há marcações de '+nome+' neste gráfico.';pinta();return}
+  a.status='limpa';await gravar(a);st.historico=await listar(a.chave);
+  st.analises[a.agente]=null;st.destaque=null;desenharAnalise();
+  const outro=a.agente==='aurea'?'livermore':'aurea';
+  st.status='Marcações de '+nome+' removidas do gráfico'+(st.analises[outro]?'; as de '+M().AGENTES[outro].nome+' continuam':'')+'. A análise fica em Análises anteriores.';pinta();
  }
  function alternarOcultas(){st.ocultas=!st.ocultas;desenharAnalise();if(!st.ocultas)st.prim?.req?.();st.status=st.ocultas?'Marcações ocultas.':'Marcações à mostra.';pinta()}
- async function abrirRegistro(id,comparar){
+ async function abrirRegistro(id){
   const r=st.historico.find(x=>x.id===id);if(!r)return;
-  if(comparar){st.comparar=r;st.status='Comparando com a análise de '+M().AGENTES[r.agente].nome+' de '+quando(r.em)+' (tracejada).'}
-  else{if(r.status==='limpa'){r.status='antiga';await gravar(r)}st.analise=r;st.comparar=null;st.agente=r.agente;st.status='Análise de '+quando(r.em)+' de volta ao gráfico.'}
-  desenharAnalise();enquadrar(r.ia?.enquadrar||'estrutura',true);pinta();
+  if(r.status==='limpa'){r.status='antiga';await gravar(r)}
+  st.analises[r.agente]=r;
+  if(r.agente!==st.agente){const c=camadaEf();st.camada=c==='nenhum'?r.agente:c==='ambos'||c===r.agente?c:'ambos'}
+  st.status='Análise de '+M().AGENTES[r.agente].nome+' de '+quando(r.em)+' de volta ao gráfico.';
+  desenharAnalise();enquadrarAnalise(r,true);pinta();
  }
- async function remover(id){await apagar(id);if(st.analise?.id===id){st.analise=null;desenharAnalise()}if(st.comparar?.id===id){st.comparar=null;desenharAnalise()}st.historico=await listar(chaveDe(st.ativo));st.status='Análise removida deste aparelho.';pinta()}
- function compararAgentes(){
-  const atual=st.analise;if(!atual)return;
-  const outro=st.historico.find(r=>r.agente!==atual.agente&&r.status!=='limpa');
-  if(!outro){st.status='Ainda não há análise de '+(atual.agente==='aurea'?'Livermore':'Áurea')+' para '+st.ativo.ticker+' neste período.';pinta();return}
-  abrirRegistro(outro.id,true);
+ async function remover(id){
+  await apagar(id);
+  for(const g of AGS)if(st.analises[g]?.id===id)st.analises[g]=null;
+  desenharAnalise();st.historico=await listar(chaveDe(st.ativo));st.status='Análise removida deste aparelho.';pinta();
+ }
+ /* Comparação: os dois métodos sobre os mesmos candles deste ativo e período, cada um com a própria justificativa. */
+ async function compararAgentes(){
+  if(st.comparacao){st.comparacao=null;st.status='Comparação fechada.';pinta();return}
+  if(!st.ctx||!M()){st.status='Aguarde os candles carregarem.';pinta();return}
+  const ctx=st.ctx;
+  if(!st.ctxAurea)st.ctxAurea=await contextoAurea(st.ativo.ticker);
+  if(st.ctx!==ctx)return;
+  st.comparacao=M().compararAgentes(ctx,st.ctxAurea);
+  st.camada='ambos';desenharAnalise();
+  const c=st.comparacao;
+  st.status='Áurea × Livermore em '+st.ativo.ticker+' ('+TF_NOME[st.tf]+'), mesmos candles: '+c.concordancias.length+(c.concordancias.length===1?' ponto em comum, ':' pontos em comum, ')+c.discordancias.length+(c.discordancias.length===1?' divergência.':' divergências.');
+  pinta();
  }
 
  /* ---------------- tempo real (determinístico) ---------------- */
  function checarAoVivo(semAviso){
-  const a=st.analise;if(!a||!st.ctx||!M())return;
-  const viv=T()?.ativoAnalista?.();if(!viv||viv.ticker!==a.ticker)return;
+  if(!st.ctx||!M())return;
+  const viv=T()?.ativoAnalista?.();if(!viv||viv.ticker!==st.ctx.ticker)return;
   const px=Number(viv.precoVivo);if(!(px>0))return;
   st.ultimoPx=px;
-  const dir=st.ctx.plano?.dir||'compra';
-  const ev=M().monitorar(a.marcas,px,dir,Date.now(),st.ctx.indicadores.atr14);
-  if(!ev.length)return;
-  for(const e of ev){const m=a.marcas.find(x=>x.id===e.id);if(m)m.status=e.para;a.eventos.push(e)}
-  if(ev.some(e=>e.para==='invalidada'))a.status='invalidada';
-  a.eventos=a.eventos.slice(-30);
-  void gravar(a);
-  if(!semAviso){st.eventosNovos=ev;st.status='O cenário mudou: '+ev.map(e=>e.texto).join(' ');}
+  const todos=[];
+  for(const g of AGS){
+   const a=st.analises[g];if(!a||a.ticker!==viv.ticker||a.status==='limpa')continue;
+   const dir=g==='livermore'?(st.ctx.porAgente?.livermore?.plano?.dir||st.ctx.plano?.dir||'compra'):'compra';
+   const ev=M().monitorar(a.marcas,px,dir,Date.now(),st.ctx.indicadores.atr14);
+   if(!ev.length)continue;
+   for(const e of ev){const m=a.marcas.find(x=>x.id===e.id);if(m)m.status=e.para;a.eventos.push(e);todos.push(M().AGENTES[g].nome+': '+e.texto)}
+   if(ev.some(e=>e.para==='invalidada'))a.status='invalidada';
+   a.eventos=a.eventos.slice(-30);
+   void gravar(a);
+  }
+  if(!todos.length)return;
+  if(!semAviso){st.eventosNovos=todos;st.status='O cenário mudou. '+todos.join(' ')}
   desenharAnalise();pinta();
  }
  function atualizarVela(){
@@ -467,8 +564,8 @@
  /* ---------------- interface ---------------- */
  function painelEl(){return d.getElementById('aia-painel')}
  function htmlMenu(){
-  const it=(id,nome,papel)=>'<button type="button" role="menuitemradio" aria-checked="'+(st.agente===id&&st.ligado)+'" class="aia-item" data-aia-agente="'+id+'"><strong>'+nome+'</strong><span>'+papel+'</span></button>';
-  return it('aurea','Áurea','Análise inteligente: contexto, tendência e cenário')+it('livermore','Livermore','Análise técnica: price action, estrutura e gatilhos')+
+  const it=id=>'<button type="button" role="menuitemradio" aria-checked="'+(st.agente===id&&st.ligado)+'" class="aia-item" data-aia-agente="'+id+'"><strong>'+E(M()?.AGENTES[id]?.nome||id)+'</strong><span>'+E(M()?.AGENTES[id]?.papel||'')+'</span></button>';
+  return it('aurea')+it('livermore')+
    (st.ligado?'<button type="button" role="menuitem" class="aia-item aia-item-sair" data-aia-encerrar="1" data-no-hold="1"><strong>Encerrar controle do gráfico</strong><span>Volta ao gráfico do TradingView</span></button>':'');
  }
  function abrirMenu(btn){
@@ -488,7 +585,13 @@
   fecharMenu(false);
   const mudou=st.agente!==id;st.agente=id;
   if(!st.ligado){st.ligado=true;T()?.analistaModo?.(true);relogio()}
-  if(mudou){st.comparar=null;const ult=st.historico.find(r=>r.agente===id&&r.status!=='limpa');st.analise=ult||null;desenharAnalise()}
+  if(mudou){
+   st.destaque=null;
+   /* A camada de um agente só, escolhida pela pessoa, passa a seguir o agente no controle; "os dois" e "nenhum" ficam. */
+   if(st.camada==='aurea'||st.camada==='livermore')st.camada=null;
+   if(!st.analises[id])st.analises[id]=st.historico.find(r=>r.agente===id&&r.status!=='limpa')||null;
+   desenharAnalise();
+  }
   st.status=M()?.AGENTES[id]?(M().AGENTES[id].nome+' está no controle do gráfico. Escolha uma ação.'):'';
   sincronizar();
   setTimeout(()=>painelEl()?.querySelector('[data-aia-acao="completa"]')?.focus(),60);
@@ -498,7 +601,7 @@
   st.ligado=false;clearInterval(st.timer);st.timer=null;
   try{st.abortIa?.abort()}catch{}
   destruirGrafico();painelEl()?.remove();
-  st.ctx=null;st.analise=null;st.comparar=null;st.chave='';st.status='';
+  st.ctx=null;st.analises={aurea:null,livermore:null};st.comparacao=null;st.camada=null;st.destaque=null;st.chave='';st.status='';
   T()?.analistaModo?.(false);
   setTimeout(()=>d.querySelector('[data-aia-abrir]')?.focus(),60);
  }
@@ -508,71 +611,111 @@
   const txt=f.estado==='atrasado'?'Dados atrasados · último candle '+quando(ate):'Último candle '+quando(ate);
   return '<span class="aia-fresco'+(f.estado==='atrasado'?' atrasado':'')+'">'+E(txt)+(c.dados?.fonte?' · '+E(c.dados.fonte):'')+'</span>';
  }
+ const lis=arr=>(arr||[]).filter(Boolean).map(x=>'<li>'+E(x)+'</li>').join('');
+ const OPORT={confirmada:'Oportunidade técnica confirmada',aguardando:'Aguardando confirmação técnica',sem_setup:'Sem setup técnico agora'};
+ function htmlLeitura(l,aberto){
+  if(!l?.secoes?.length)return '';
+  return '<details class="aia-leitura" data-aia-det="leitura"'+(aberto?' open':'')+'><summary>Leitura do método de '+E(M().AGENTES[l.agente].nome)+(aberto?' (motor técnico, sem IA)':'')+'</summary>'+
+   '<p class="aia-sub">'+E(l.pergunta)+'</p>'+l.secoes.map(s=>'<p class="aia-sub">'+E(s.titulo)+'</p><ul>'+lis(s.linhas)+'</ul>').join('')+
+   '<p><strong>Conclusão:</strong> '+E(l.conclusao)+'</p></details>';
+ }
+ function htmlIA(a){
+  const ia=a.ia;if(!ia)return '';
+  let h='<div class="aia-ia aia-ia-'+E(a.agente)+'"><span class="aia-selo">Interpretação da IA · '+E(M().AGENTES[a.agente].nome)+'</span><p>'+E(ia.resumo)+'</p>';
+  if(a.agente==='aurea'){
+   if(ia.cenario)h+='<p class="aia-sub">Cenário</p><p>'+E(ia.cenario)+'</p>';
+   const t=ia.teses||{};
+   if(t.otimista||t.neutra||t.pessimista)h+='<dl class="aia-cen">'+(t.otimista?'<dt>Tese otimista</dt><dd>'+E(t.otimista)+'</dd>':'')+(t.neutra?'<dt>Tese neutra</dt><dd>'+E(t.neutra)+'</dd>':'')+(t.pessimista?'<dt>Tese pessimista</dt><dd>'+E(t.pessimista)+'</dd>':'')+'</dl>';
+   const p=ia.perspectiva||{};
+   if(p.medio||p.longo)h+='<dl class="aia-cen">'+(p.medio?'<dt>Médio prazo</dt><dd>'+E(p.medio)+'</dd>':'')+(p.longo?'<dt>Longo prazo</dt><dd>'+E(p.longo)+'</dd>':'')+'</dl>';
+   for(const [k,n] of [['macro','Macro'],['fundamentos','Fundamentos'],['mercado','Mercado'],['riscos','O que pode mudar a perspectiva']])if(ia[k]?.length)h+='<p class="aia-sub">'+n+'</p><ul>'+lis(ia[k])+'</ul>';
+  }else{
+   if(ia.oportunidade)h+='<p class="aia-op aia-op-'+E(ia.oportunidade)+'"><strong>'+E(OPORT[ia.oportunidade]||'')+'</strong></p>';
+   if(ia.estrutura)h+='<p class="aia-sub">Estrutura</p><p>'+E(ia.estrutura)+'</p>';
+   if(ia.leitura?.length)h+='<ul>'+lis(ia.leitura)+'</ul>';
+   const pl=ia.plano||{};
+   if(pl.gatilho||pl.stop||pl.alvos)h+='<dl class="aia-cen">'+(pl.gatilho?'<dt>Gatilho</dt><dd>'+E(pl.gatilho)+'</dd>':'')+(pl.stop?'<dt>Stop</dt><dd>'+E(pl.stop)+'</dd>':'')+(pl.alvos?'<dt>Alvos</dt><dd>'+E(pl.alvos)+'</dd>':'')+(pl.relacao?'<dt>Retorno sobre o risco</dt><dd>'+E(pl.relacao)+'</dd>':'')+'</dl>';
+   const c=ia.cenarios||{};
+   if(c.rompimento||c.invalidacao)h+='<dl class="aia-cen">'+(c.rompimento?'<dt>Rompimento</dt><dd>'+E(c.rompimento)+'</dd>':'')+(c.invalidacao?'<dt>Invalidação</dt><dd>'+E(c.invalidacao)+'</dd>':'')+'</dl>';
+  }
+  if(ia.conclusao)h+='<p><strong>Conclusão:</strong> '+E(ia.conclusao)+'</p>';
+  if(ia.faltam?.length)h+='<p class="aia-nota">Faltam dados: '+E(ia.faltam.join('; '))+'</p>';
+  if(ia.sugerirPeriodo&&ia.sugerirPeriodo!==st.tf)h+='<button type="button" class="btn s" data-aia-tf="'+E(ia.sugerirPeriodo)+'">'+E(M().AGENTES[a.agente].nome)+' sugere ver em '+E(TF_NOME[ia.sugerirPeriodo])+'</button>';
+  return h+'</div>';
+ }
  function htmlResultado(){
-  const a=st.analise;if(!a)return '<p class="aia-vazio">Escolha uma ação. As marcações saem dos candles reais de '+E(st.ativo?.ticker||'')+'; a IA escolhe e explica.</p>';
+  const a=st.analise,nomeAtual=M().AGENTES[st.agente]?.nome||'';
+  if(!a)return '<p class="aia-vazio">Escolha uma ação. '+E(nomeAtual)+' lê os candles reais de '+E(st.ativo?.ticker||'')+' pelo próprio método; a IA escolhe e explica.</p>';
   const nome=M().AGENTES[a.agente].nome;
-  let h='<div class="aia-res-cab"><strong>'+E(nome)+'</strong> · '+E(M().ACOES[a.acao]?.rotulo||'')+' · '+E(TF_NOME[a.tf]||a.tf)+' · '+E(quando(a.em))+' <span class="aia-st aia-st-'+E(a.status)+'">'+E(STATUS_NOME[a.status]||a.status)+'</span></div>';
+  let h='<div class="aia-res-cab"><span class="aia-cor aia-cor-ag" style="background:'+E(cores()[a.agente])+'" aria-hidden="true"></span><strong>'+E(nome)+'</strong> · '+E(a.rotuloAcao||M().ACOES_AGENTE[a.agente]?.[a.acao]?.rotulo||'')+' · '+E(TF_NOME[a.tf]||a.tf)+' · '+E(quando(a.em))+' <span class="aia-st aia-st-'+E(a.status)+'">'+E(STATUS_NOME[a.status]||a.status)+'</span></div>';
   if(a.dados&&st.ctx&&a.dados.ate!==st.ctx.dados?.ate)h+='<p class="aia-nota">Feita com candles até '+E(quando(a.dados.ate))+'. As marcações ficam nos preços e datas originais; toque na ação de novo para atualizar.</p>';
   if(a.soMotor)h+='<p class="aia-nota">'+E(a.aviso||'Só motor técnico, sem interpretação da IA.')+'</p>';
-  if(a.ia){
-   h+='<div class="aia-ia"><span class="aia-selo">Interpretação da IA</span><p>'+E(a.ia.resumo)+'</p>';
-   if(a.ia.leitura?.length)h+='<ul>'+a.ia.leitura.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>';
-   if(a.agente==='aurea'&&a.ia.contexto?.length)h+='<p class="aia-sub">Como o cenário influencia a leitura técnica</p><ul>'+a.ia.contexto.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>';
-   const c=a.ia.cenario||{};
-   if(c.base||c.confirmacao||c.invalidacao)h+='<dl class="aia-cen">'+(c.base?'<dt>Cenário base</dt><dd>'+E(c.base)+'</dd>':'')+(c.confirmacao?'<dt>O que confirma</dt><dd>'+E(c.confirmacao)+'</dd>':'')+(c.invalidacao?'<dt>O que invalida</dt><dd>'+E(c.invalidacao)+'</dd>':'')+'</dl>';
-   if(a.ia.faltam?.length)h+='<p class="aia-nota">Faltam dados: '+E(a.ia.faltam.join('; '))+'</p>';
-   if(a.ia.sugerirPeriodo&&a.ia.sugerirPeriodo!==st.tf)h+='<button type="button" class="btn s" data-aia-tf="'+E(a.ia.sugerirPeriodo)+'">A IA sugere ver em '+E(TF_NOME[a.ia.sugerirPeriodo])+'</button>';
-   h+='</div>';
-  }
-  if(a.mudou?.length)h+='<div class="aia-mudou"><p class="aia-sub">O que mudou desde a análise anterior</p><ul>'+a.mudou.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul></div>';
+  h+=htmlIA(a);
+  h+=htmlLeitura(a.leitura,!a.ia);
+  if(a.mudou?.length)h+='<div class="aia-mudou"><p class="aia-sub">O que mudou desde a análise anterior de '+E(nome)+'</p><ul>'+lis(a.mudou)+'</ul></div>';
   if(a.eventos?.length)h+='<div class="aia-mudou"><p class="aia-sub">Desde a análise, pelo preço ao vivo</p><ul>'+a.eventos.slice(-5).reverse().map(e=>'<li>'+E(quando(e.em))+' · '+E(e.texto)+'</li>').join('')+'</ul>'+
    '<button type="button" class="btn s" data-aia-acao="'+E(a.acao)+'">Reanalisar com '+E(nome)+'</button></div>';
   const vis=(a.marcas||[]);
-  h+='<details class="aia-marcas"'+(st.abertoMarcas?' open':'')+' data-aia-det="marcas"><summary>Marcações ('+vis.length+')</summary><ul>'+vis.map(m=>{
+  h+='<details class="aia-marcas"'+(st.abertoMarcas?' open':'')+' data-aia-det="marcas"><summary>Marcações de '+E(nome)+' ('+vis.length+')</summary><ul>'+vis.map(m=>{
    const conf=fin(m.confianca)?' · confiança '+Math.round(m.confianca*100)+'%':'';
    const stt=m.status&&m.status!=='ativa'?' · '+m.status:'';
-   return '<li><span class="aia-cor" style="background:'+E(corDe(m))+'" aria-hidden="true"></span><div><strong>'+E(m.rotulo)+'</strong><span class="aia-meta">'+E(conf+stt)+'</span><p>'+E(m.justificativa)+'</p>'+(m.justificativaIA?'<p class="aia-just-ia"><span class="aia-selo">IA</span> '+E(m.justificativaIA)+'</p>':'')+'</div></li>'}).join('')+'</ul></details>';
+   const focavel=m.forma!=='info'&&m.forma!=='serie';
+   return '<li><span class="aia-cor" style="background:'+E(corDe(m))+'" aria-hidden="true"></span><div><strong>'+E(m.rotulo)+'</strong><span class="aia-meta">'+E(conf+stt)+'</span><p>'+E(m.justificativa)+'</p>'+(m.justificativaIA?'<p class="aia-just-ia"><span class="aia-selo">IA</span> '+E(m.justificativaIA)+'</p>':'')+
+    (focavel?'<button type="button" class="btn s" data-aia-focar="'+E(m.id)+'" aria-label="Ver no gráfico: '+E(m.rotulo)+'">Ver no gráfico</button>':'')+'</div></li>'}).join('')+'</ul></details>';
   return h;
+ }
+ function htmlComparacao(){
+  const c=st.comparacao;if(!c)return '';
+  const item=x=>'<li><strong>'+E(x.tema)+'</strong><p><span class="aia-tag aia-tag-aurea">Áurea</span> '+E(x.aurea)+'</p><p><span class="aia-tag aia-tag-livermore">Livermore</span> '+E(x.livermore)+'</p></li>';
+  const so=(arr,nome)=>arr.length?'<p class="aia-sub">Só '+nome+' marcou</p><ul>'+arr.slice(0,6).map(m=>'<li>'+E(m.rotulo)+'</li>').join('')+'</ul>':'';
+  return '<div class="aia-comp" role="region" aria-label="Comparação Áurea e Livermore"><p class="aia-sub">Áurea × Livermore · mesmos candles até '+E(quando(c.mesmosDados?.ate))+(c.mesmosDados?.fonte?' · '+E(c.mesmosDados.fonte):'')+'</p>'+
+   '<p class="aia-sub">Onde concordam ('+c.concordancias.length+')</p>'+(c.concordancias.length?'<ul>'+c.concordancias.map(item).join('')+'</ul>':'<p>Nenhum ponto em comum.</p>')+
+   '<p class="aia-sub">Onde divergem ('+c.discordancias.length+')</p>'+(c.discordancias.length?'<ul>'+c.discordancias.map(item).join('')+'</ul>':'<p>Nenhuma divergência.</p>')+
+   so(c.soAurea,'Áurea')+so(c.soLivermore,'Livermore')+
+   '<p><span class="aia-tag aia-tag-aurea">Áurea</span> '+E(c.conclusoes.aurea)+'</p><p><span class="aia-tag aia-tag-livermore">Livermore</span> '+E(c.conclusoes.livermore)+'</p>'+
+   '<p class="aia-nota">Comparação do motor técnico, pelo método de cada um. Toque em uma ação para receber a interpretação da IA de cada agente.</p></div>';
  }
  function htmlHistorico(){
   const lista=st.historico;if(!lista.length)return '';
-  const temOutro=st.analise&&lista.some(r=>r.agente!==st.analise.agente&&r.status!=='limpa');
   return '<details class="aia-hist"'+(st.abertoHist?' open':'')+' data-aia-det="hist"><summary>Análises anteriores ('+lista.length+')</summary>'+
-   (temOutro?'<button type="button" class="btn s" data-aia-comparar="1">Comparar Áurea × Livermore</button>':'')+
-   (st.comparar?'<p class="aia-nota">'+E(comparacaoTexto())+'</p>':'')+
-   '<ul>'+lista.slice(0,12).map(r=>'<li><span>'+E(quando(r.em))+' · '+E(M().AGENTES[r.agente].nome)+' · '+E(M().ACOES[r.acao]?.rotulo||r.acao)+' · <span class="aia-st aia-st-'+E(r.status)+'">'+E(STATUS_NOME[r.status]||r.status)+'</span></span>'+
-    '<span class="aia-hist-b"><button type="button" class="btn s" data-aia-ver="'+E(r.id)+'" aria-label="Mostrar no gráfico a análise de '+E(quando(r.em))+'">Ver</button><button type="button" class="btn s" data-aia-remover="'+E(r.id)+'" aria-label="Remover deste aparelho a análise de '+E(quando(r.em))+'">Remover</button></span></li>').join('')+'</ul></details>';
+   '<ul>'+lista.slice(0,12).map(r=>{const na=st.analises[r.agente]?.id===r.id;return '<li><span>'+E(quando(r.em))+' · '+E(M().AGENTES[r.agente].nome)+' · '+E(r.rotuloAcao||M().ACOES_AGENTE[r.agente]?.[r.acao]?.rotulo||r.acao)+' · <span class="aia-st aia-st-'+E(r.status)+'">'+E(STATUS_NOME[r.status]||r.status)+'</span>'+(na?' · no gráfico':'')+'</span>'+
+    '<span class="aia-hist-b"><button type="button" class="btn s" data-aia-ver="'+E(r.id)+'" aria-label="Mostrar no gráfico a análise de '+E(M().AGENTES[r.agente].nome)+' de '+E(quando(r.em))+'">Ver</button><button type="button" class="btn s" data-aia-remover="'+E(r.id)+'" aria-label="Remover deste aparelho a análise de '+E(quando(r.em))+'">Remover</button></span></li>'}).join('')+'</ul></details>';
  }
- function comparacaoTexto(){
-  if(!st.analise||!st.comparar)return '';
-  const au=st.analise.agente==='aurea'?st.analise:st.comparar,li=st.analise.agente==='aurea'?st.comparar:st.analise;
-  const c=M().comparar(au.marcas,li.marcas,st.ctx?.indicadores?.atr14);
-  return 'Em comum: '+c.comum.length+'. Só Livermore: '+c.soLivermore.length+(c.soLivermore.length?' ('+c.soLivermore.slice(0,3).map(m=>m.rotulo).join(', ')+')':'')+'. Só Áurea: '+c.soAurea.length+(c.soAurea.length?' ('+c.soAurea.slice(0,3).map(m=>m.rotulo).join(', ')+')':'')+'.';
+ function htmlCamadas(){
+  const c=camadaEf();
+  return '<div class="aia-camadas" role="group" aria-label="Marcações no gráfico">'+CAMADAS.map(([id,r])=>{
+   const n=id==='ambos'?AGS.filter(g=>st.analises[g]&&st.analises[g].status!=='limpa').length:id==='nenhum'?null:(st.analises[id]&&st.analises[id].status!=='limpa'?1:0);
+   return '<button type="button" class="btn s aia-cam aia-cam-'+id+'" data-aia-camada="'+id+'" aria-pressed="'+(c===id)+'">'+E(r)+(n===0?' (sem análise)':'')+'</button>'}).join('')+'</div>';
  }
  function htmlPainel(){
   const ag=M()?.AGENTES[st.agente];if(!ag)return '';
   const outro=st.agente==='aurea'?'livermore':'aurea';
-  const acoes=ACOES_UI.map(([id,r])=>'<button type="button" class="btn s'+(id==='completa'?' aia-pri':'')+'" data-aia-acao="'+id+'"'+(st.ocupado?' disabled':'')+(st.ocupado===id?' aria-busy="true"':'')+'>'+r+'</button>').join('');
+  const acoes=ACOES_UI[st.agente].map(([id,r])=>'<button type="button" class="btn s'+(id==='completa'?' aia-pri':'')+'" data-aia-acao="'+id+'"'+(st.ocupado?' disabled':'')+(st.ocupado===id?' aria-busy="true"':'')+'>'+r+'</button>').join('');
   const tfs=['15m','1h','1d'].map(t=>'<button type="button" class="btn s" data-aia-tf="'+t+'" aria-pressed="'+(st.tf===t)+'">'+E(TF_NOME[t])+'</button>').join('');
-  return '<div class="aia-cab"><div><strong>'+E(ag.nome)+'</strong> <span class="aia-papel">'+E(ag.papel)+'</span><div class="aia-ativo">'+E(st.ativo?.ticker||'')+' · '+E(TF_NOME[st.tf]||st.tf)+(st.ativo?.precoVivo>0?' · '+E(br(st.ativo.precoVivo))+(st.ativo.fontePreco&&st.ativo.fontePreco!=='Candle'?' ('+E(st.ativo.fontePreco)+')':''):'')+' '+htmlFrescor()+'</div></div>'+
+  const vis=agentesVisiveis().map(g=>st.analises[g]).filter(a=>a&&a.status!=='limpa');
+  const total=vis.reduce((s,a)=>s+(a.marcas||[]).filter(m=>m.forma!=='info').length,0);
+  return '<div class="aia-cab aia-ag-'+E(st.agente)+'"><div><span class="aia-cor aia-cor-ag" style="background:'+E(cores()[st.agente])+'" aria-hidden="true"></span><strong>'+E(ag.nome)+'</strong> <span class="aia-papel">'+E(ag.papel)+'</span><div class="aia-ativo">'+E(st.ativo?.ticker||'')+' · '+E(TF_NOME[st.tf]||st.tf)+(st.ativo?.precoVivo>0?' · '+E(br(st.ativo.precoVivo))+(st.ativo.fontePreco&&st.ativo.fontePreco!=='Candle'?' ('+E(st.ativo.fontePreco)+')':''):'')+' '+htmlFrescor()+'</div></div>'+
    '<button type="button" class="btn s" data-aia-agente="'+outro+'">Trocar para '+E(M().AGENTES[outro].nome)+'</button></div>'+
-   '<div class="aia-acoes" role="group" aria-label="Ações do analista">'+acoes+'</div>'+
+   '<div class="aia-acoes" role="group" aria-label="Ações de '+E(ag.nome)+'">'+acoes+'</div>'+
+   htmlCamadas()+
    '<div class="aia-ctrl"><div class="aia-tfs" role="group" aria-label="Período do gráfico do analista">'+tfs+'</div>'+
-   '<button type="button" class="btn s" data-aia-limpar="1">Limpar marcações da IA</button>'+
+   '<button type="button" class="btn s" data-aia-limpar="1">Limpar marcações de '+E(ag.nome)+'</button>'+
    '<button type="button" class="btn s" data-aia-ocultar="1" aria-pressed="'+st.ocultas+'">'+(st.ocultas?'Exibir marcações':'Ocultar marcações')+'</button>'+
-   (st.analise?'<button type="button" class="btn s" data-aia-detalhe="1" aria-pressed="'+(st.detalhe==='completo')+'">'+(st.detalhe==='completo'?'Só o essencial':'Mostrar tudo ('+(st.analise.marcas||[]).filter(m=>m.forma!=='info').length+')')+'</button>':'')+
+   (vis.length?'<button type="button" class="btn s" data-aia-detalhe="1" aria-pressed="'+(st.detalhe==='completo')+'">'+(st.detalhe==='completo'?'Só o essencial':'Mostrar tudo ('+total+')')+'</button>':'')+
+   (st.ctx?'<button type="button" class="btn s" data-aia-comparar="1" aria-pressed="'+(!!st.comparacao)+'">'+(st.comparacao?'Fechar comparação':'Comparar Áurea × Livermore')+'</button>':'')+
    (st.usuarioMexeu&&st.analise?'<button type="button" class="btn s" data-aia-enquadrar="1">Enquadrar a análise</button>':'')+
    '<button type="button" class="btn s" data-aia-encerrar="1" data-no-hold="1">Encerrar controle do gráfico</button></div>'+
    '<p class="aia-status" role="status" aria-live="polite">'+E(st.carregando?'Carregando candles de '+(st.ativo?.ticker||'')+'…':st.erro||st.status)+'</p>'+
+   htmlComparacao()+
    '<div class="aia-res">'+htmlResultado()+'</div>'+htmlHistorico()+
    '<p class="aia-rodape">Hipóteses para estudo, não recomendação; nenhuma ordem é enviada. Gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a>.</p>';
  }
  function pinta(){
   const p=painelEl();if(!p||!st.ligado)return;
-  for(const det of p.querySelectorAll('details[data-aia-det]'))st[det.dataset.aiaDet==='marcas'?'abertoMarcas':'abertoHist']=det.open;
+  for(const det of p.querySelectorAll('details[data-aia-det]')){const k={marcas:'abertoMarcas',hist:'abertoHist'}[det.dataset.aiaDet];if(k)st[k]=det.open}
   const html=htmlPainel();if(p._h===html)return;
   const foco=d.activeElement&&p.contains(d.activeElement)?d.activeElement:null;
-  const sel=foco?['data-aia-acao','data-aia-tf','data-aia-limpar','data-aia-ocultar','data-aia-detalhe','data-aia-encerrar','data-aia-agente','data-aia-ver','data-aia-remover','data-aia-comparar','data-aia-enquadrar'].find(k=>foco.hasAttribute(k)):null;
+  const sel=foco?['data-aia-acao','data-aia-tf','data-aia-limpar','data-aia-ocultar','data-aia-detalhe','data-aia-encerrar','data-aia-agente','data-aia-ver','data-aia-remover','data-aia-comparar','data-aia-enquadrar','data-aia-camada','data-aia-focar'].find(k=>foco.hasAttribute(k)):null;
   const val=sel?foco.getAttribute(sel):'';
   p.innerHTML=html;p._h=html;
   if(sel){const n=p.querySelector('['+sel+'="'+(w.CSS?.escape?CSS.escape(val):val)+'"]');n?.focus?.({preventScroll:true})}
@@ -602,10 +745,11 @@
    const trocouAtivo=chave!==st.chave;
    st.ativo=a;
    if(trocouAtivo){
-    st.chave=chave;st.ctx=null;st.analise=null;st.comparar=null;st.eventosNovos=[];st.erro='';st.ultimoPx=null;
+    st.chave=chave;st.ctx=null;st.analises={aurea:null,livermore:null};st.comparacao=null;st.ctxAurea=null;st.destaque=null;st.eventosNovos=[];st.erro='';st.ultimoPx=null;
     limparDesenho();
     st.historico=await listar(chave);
-    st.analise=st.historico.find(r=>r.agente===st.agente&&r.status!=='limpa')||null;
+    /* Cada agente volta com a própria análise mais recente deste ativo e período. */
+    for(const g of AGS)st.analises[g]=st.historico.find(r=>r.agente===g&&r.status!=='limpa')||null;
    }
    garantirPainel();
    if(st.chartEl!==el||!st.chart){
@@ -627,12 +771,12 @@
   clearInterval(st.timer);st.timer=null;clearTimeout(tmAoVivo);tmAoVivo=null;
   try{st.abortIa?.abort()}catch{}
   fecharMenu(false);destruirGrafico();painelEl()?.remove();
-  st.ligado=false;st.ctx=null;st.chave='';st.analise=null;st.comparar=null;
+  st.ligado=false;st.ctx=null;st.chave='';st.analises={aurea:null,livermore:null};st.comparacao=null;st.camada=null;st.destaque=null;
  }
 
  /* ---------------- eventos ---------------- */
  d.addEventListener('click',e=>{
-  const t=e.target.closest?.('[data-aia-abrir],[data-aia-agente],[data-aia-encerrar],[data-aia-acao],[data-aia-tf],[data-aia-limpar],[data-aia-ocultar],[data-aia-detalhe],[data-aia-ver],[data-aia-remover],[data-aia-comparar],[data-aia-enquadrar]');
+  const t=e.target.closest?.('[data-aia-abrir],[data-aia-agente],[data-aia-encerrar],[data-aia-acao],[data-aia-tf],[data-aia-limpar],[data-aia-ocultar],[data-aia-detalhe],[data-aia-ver],[data-aia-remover],[data-aia-comparar],[data-aia-enquadrar],[data-aia-camada],[data-aia-focar]');
   if(!t){if(st.menuAberto&&!e.target.closest?.('#aia-menu'))fecharMenu(false);return}
   e.preventDefault();
   if(t.hasAttribute('data-aia-abrir')){st.menuAberto?fecharMenu(true):abrirMenu(t);return}
@@ -643,10 +787,12 @@
   if(t.hasAttribute('data-aia-limpar'))return void limpar();
   if(t.hasAttribute('data-aia-ocultar'))return alternarOcultas();
   if(t.hasAttribute('data-aia-detalhe'))return alternarDetalhe();
-  if(t.hasAttribute('data-aia-ver'))return void abrirRegistro(t.getAttribute('data-aia-ver'),false);
+  if(t.hasAttribute('data-aia-ver'))return void abrirRegistro(t.getAttribute('data-aia-ver'));
+  if(t.hasAttribute('data-aia-camada'))return escolherCamada(t.getAttribute('data-aia-camada'));
+  if(t.hasAttribute('data-aia-focar'))return focar(t.getAttribute('data-aia-focar'));
   if(t.hasAttribute('data-aia-remover'))return void remover(t.getAttribute('data-aia-remover'));
-  if(t.hasAttribute('data-aia-comparar'))return compararAgentes();
-  if(t.hasAttribute('data-aia-enquadrar')){enquadrar(st.analise?.ia?.enquadrar||'estrutura',true);pinta()}
+  if(t.hasAttribute('data-aia-comparar'))return void compararAgentes();
+  if(t.hasAttribute('data-aia-enquadrar')){st.destaque=null;desenharAnalise();enquadrarAnalise(st.analise,true);pinta()}
  },true);
  d.addEventListener('keydown',e=>{
   if(!st.menuAberto)return;
@@ -661,5 +807,5 @@
  d.addEventListener('diario:profit-cotacoes',aoVivo);
  d.addEventListener('visibilitychange',()=>{if(!d.hidden&&st.ligado)aoVivo()});
 
- w.DiarioAnalistaIA=Object.freeze({VERSAO:1502,sincronizar,sair,_st:st,_desenhar:desenharAnalise,_visiveis:visiveis});
+ w.DiarioAnalistaIA=Object.freeze({VERSAO:1502,sincronizar,sair,_st:st,_desenhar:desenharAnalise,_visiveis:visiveis,_agentesVisiveis:agentesVisiveis,_camada:escolherCamada,_focar:focar,_faixa:()=>{try{return st.chart?.timeScale().getVisibleLogicalRange()}catch{return null}}});
 })(window,document);
