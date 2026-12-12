@@ -1243,7 +1243,12 @@
       credentials:'omit',referrerPolicy:'no-referrer',
       signal
     });
-    if(!rv.ok||!/^audio\//i.test(rv.headers.get('content-type')||''))throw Error('TTS indisponível');
+    if(!rv.ok||!/^audio\//i.test(rv.headers.get('content-type')||'')){
+      // v1504: devolve o motivo do servidor (login, limite, voz fora do ar) em vez de um erro mudo.
+      let msg='Voz neural indisponível';try{const j=await rv.json();const m=j?.error||j?.erro;if(m)msg=String(m)+(j?.detalhe?' ('+String(j.detalhe).slice(0,90)+')':'');}catch(_){}
+      if(rv.status===429)msg='Muitos pedidos de voz em sequência. Aguarde um minuto.';
+      throw Error(msg);
+    }
     const blob=await rv.blob();
     try{await cache?.put(urlVoz,new Response(blob,{headers:{'Content-Type':blob.type||'audio/wav'}}));}catch(_){}
     return blob;
@@ -1259,6 +1264,7 @@
     state.pausado=false;
     state.radioBusy=false;
     state.radioCur=0;
+    state.radioEsperaToque=false;
   }
   const COPOM_DECISOES=['2026-01-28','2026-03-18','2026-04-29','2026-06-17','2026-08-05','2026-09-16','2026-11-04','2026-12-09','2027-01-27','2027-03-17','2027-04-28','2027-06-16','2027-08-04','2027-09-22','2027-10-27','2027-12-08'];
   function traduzirTituloAgenda(t,p){
@@ -1424,7 +1430,7 @@
         if(jwt.length<40)throw new Error('Faça login no app para gerar o áudio da Rádio e enviar ao Telegram.');
         const voz=radioVozAtual();
         const parts=pedacosRadio(roteiro);
-        const blobs=await Promise.all(parts.map(part=>buscarTrechoVozRadio(part,voz,jwt,AbortSignal.timeout(45000))));
+        const blobs=await Promise.all(parts.map(part=>buscarTrechoVozRadio(part,voz,jwt,AbortSignal.timeout(100000))));
         if(!blobs.length)throw new Error('Voz neural indisponível no momento.');
         state.radioAudioBlob=blobs.length>1?await juntarWavRadio(blobs):blobs[0];
       }
@@ -1754,34 +1760,57 @@
     try{if(typeof tok==='function')await tok();jwt=typeof SESS!=='undefined'?String(SESS?.at||''):'';}catch(_){}
     if(myTok!==state.radioToken)return;
     if(jwt.length>=40){
+      let a=null;
       try{
         const partes=pedacosRadio(roteiro);
-        const blobs=await Promise.all(partes.map(part=>buscarTrechoVozRadio(part,voz,jwt,AbortSignal.any([ctrl.signal,AbortSignal.timeout(45000)]))));
+        const blobs=await Promise.all(partes.map(part=>buscarTrechoVozRadio(part,voz,jwt,AbortSignal.any([ctrl.signal,AbortSignal.timeout(100000)]))));
         if(myTok!==state.radioToken)return;
         const finalBlob=blobs.length>1?await juntarWavRadio(blobs):blobs[0];
         if(myTok!==state.radioToken)return;
         const u=URL.createObjectURL(finalBlob);
-        const a=audioEl||new Audio();
+        a=audioEl||new Audio();
         a.muted=false;
+        a.preload='auto';
         a.src=u;
         a.playbackRate=state.falaVel||1;
         a.onloadedmetadata=()=>{if(state.radioToken===myTok){state.radioDur=Number.isFinite(a.duration)?a.duration:0;atualizarBarraRadio();}};
         a.ontimeupdate=()=>{if(state.radioToken===myTok){state.radioCur=a.currentTime||0;if(Number.isFinite(a.duration))state.radioDur=a.duration;atualizarBarraRadio();}};
-        a.onended=a.onerror=()=>{if(state.radioToken===myTok){pararRadio();repaint();}};
+        a.onended=()=>{if(state.radioToken===myTok){pararRadio();repaint();}};
+        a.onerror=()=>{if(state.radioToken===myTok){pararRadio();state.radioErro='O aparelho não conseguiu tocar o áudio gerado. Toque em Ouvir novamente.';repaint();}};
+        try{a.load();}catch(_){}
         state.radioAudio=a;
         state.radioAudioUrl=u;
         state.radioAudioBlob=finalBlob;
         state.radioTgStatus='';
         state.radioFonte='neural';
+        state.radioErro='';
         radioHistoricoAtualizarStatus('ok');
+      }catch(e){
+        if(myTok!==state.radioToken)return;
+        a=null;
+        state.radioErro=String(e?.name==='TimeoutError'?'A voz neural demorou demais para responder.':e?.message||'Voz neural indisponível');
+      }
+      if(a){
         state.radioBusy=false;
         state.falando=true;
         state.pausado=false;
         state.radioCur=0;
         repaint();
-        await a.play();
+        try{
+          await a.play();
+          if(myTok===state.radioToken&&state.radioEsperaToque){state.radioEsperaToque=false;repaint();}
+        }catch(_){
+          // v1504: o iPhone pode barrar o play automático depois da espera. O áudio já está pronto:
+          // fica parado no zero e toca com um toque, em vez de cair na voz do aparelho (que fica muda no iOS).
+          if(myTok!==state.radioToken)return;
+          state.pausado=true;
+          state.radioEsperaToque=true;
+          repaint();
+        }
         return;
-      }catch(_){}
+      }
+    }else{
+      state.radioErro='Entre na sua conta para ouvir a voz neural da Rádio.';
     }
     if(myTok!==state.radioToken)return;
     state.radioBusy=false;
@@ -1795,6 +1824,7 @@
         u.lang='pt-BR';u.rate=state.falaVel||1;
         u.onend=u.onerror=()=>{if(state.radioToken===myTok){state.falando=false;state.pausado=false;repaint();}};
         state.radioFonte='local';
+        if(state.radioErro)state.radioErro+=' Tocando com a voz do aparelho.';
         radioHistoricoAtualizarStatus('local');
         state.falando=true;
         state.pausado=false;
@@ -1822,6 +1852,7 @@
     state.radioBusy=true;
     state.radioAudioBlob=null;
     state.radioTgStatus='';
+    state.radioErro='';
     state.radioRoteiro=item.roteiro;
     state.radioManchete=item.manchete||'';
     let audioEl=null;
@@ -1844,6 +1875,7 @@
     state.radioTgStatus='';
     state.radioManchete='';
     state.radioRoteiro='';
+    state.radioErro='';
     state.radioCur=0;state.radioDur=0;
     let audioEl=null;
     try{
@@ -2070,7 +2102,7 @@
           '</div>'+
           '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
             '<button type="button" class="btn s" data-aurea-ouvir="'+ed+'" style="font-weight:700;'+(aoVivo?'border-color:#EF4444;color:#EF4444':'border-color:#C9A66B')+'">'+(state.radioBusy?'⏳ Sintonizando…':state.falando?'⏹ Encerrar':'🎙️ Iniciar Transmissão')+'</button>'+
-            (state.falando?'<button type="button" class="btn s" data-aurea-pausar="1">'+(state.pausado?'▶ Retomar':'⏸ Pausar')+'</button>':'')+
+            (state.falando?'<button type="button" class="btn s" data-aurea-pausar="1"'+(state.radioEsperaToque?' style="font-weight:700;border-color:#10B981;color:#10B981"':'')+'>'+(state.radioEsperaToque?'▶ Tocar':state.pausado?'▶ Retomar':'⏸ Pausar')+'</button>':'')+
             (state.radioRoteiro&&!state.radioBusy?'<button type="button" class="btn s" data-aurea-replay="atual" title="Ouvir novamente sem gerar novo roteiro">🔁 Ouvir novamente</button>':'')+
             '<button type="button" class="btn s" data-aurea-formato="1" title="Alternar entre Boletim curto e Programa completo">📻 '+fmtNome+'</button>'+
             '<button type="button" class="btn s" data-aurea-vel="1" title="Velocidade da Rádio">'+vel+'x</button>'+
@@ -2079,6 +2111,8 @@
             '<button type="button" class="btn s" data-aurea-tg="'+ed+'"'+(state.radioTgStatus==='enviando'?' disabled':'')+' title="'+escape(state.radioTgErro||'Enviar o áudio desta edição para o Telegram')+'" style="'+(state.radioTgStatus==='ok'?'border-color:#10B981;color:#10B981':state.radioTgStatus==='erro'?'border-color:#EF4444;color:#EF4444':'')+'">'+(state.radioTgStatus==='enviando'?'⏳ Enviando…':state.radioTgStatus==='ok'?'✓ No Telegram':state.radioTgStatus==='erro'?'⚠️ Tentar Telegram':'✈️ Telegram')+'</button>'+
             '<button type="button" class="btn s" data-aurea-hist="1">🕒 Histórico'+(hist.length?' ('+hist.length+')':'')+'</button>'+
           '</div>'+
+          (state.radioErro?'<p class="mut sm" data-radio-erro="1" style="margin:6px 0 0;color:#F59E0B">'+escape(state.radioErro)+'</p>':'')+
+          (state.radioEsperaToque?'<p class="mut sm" style="margin:6px 0 0;color:#10B981">Áudio pronto. Toque em ▶ Tocar.</p>':'')+
           (state.radioTgStatus==='erro'&&state.radioTgErro?'<p class="mut sm" style="margin:6px 0 0;color:#EF4444">'+escape(state.radioTgErro)+'</p>':'')+
           (state.radioVerRoteiro&&state.radioRoteiro?'<p class="mut sm" style="margin:8px 0 0;padding-top:8px;border-top:1px solid rgba(201,166,107,.2);line-height:1.58">'+escape(state.radioRoteiro)+'</p>':'')+
           histHtml+
@@ -2277,7 +2311,7 @@
     if(pausarBtn&&state.falando){
       if(state.radioAudio){
         try{
-          if(state.pausado){await state.radioAudio.play();state.pausado=false;}
+          if(state.pausado){await state.radioAudio.play();state.pausado=false;state.radioEsperaToque=false;}
           else{state.radioAudio.pause();state.pausado=true;}
         }catch(_){}
       }else if('speechSynthesis' in w){
