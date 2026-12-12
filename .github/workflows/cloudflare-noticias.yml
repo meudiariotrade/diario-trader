@@ -56,6 +56,9 @@ on:
       - 'cloudflare/diario-noticias/copom-decisoes-v1457.mjs'
       - 'tests/v1457-copom-sazonalidade.test.cjs'
       - 'cloudflare/diario-noticias/cotacoes-ativos-v1454.mjs'
+      - 'cloudflare/diario-noticias/metricas-eua-v1510.mjs'
+      - 'tests/v1510-metricas-eua.test.cjs'
+      - 'scripts/validar-metricas-eua-v1510.mjs'
       - 'tests/v1454-preco-unico.test.cjs'
       - 'tests/v1455-preco-unico-b3sa3.test.cjs'
       - 'scripts/validar-precos-v1454.mjs'
@@ -145,12 +148,20 @@ jobs:
       - run: node --check cloudflare/diario-noticias/noticias-fontes-v1448.mjs && node --test tests/v1448-mais-fontes-noticias.test.cjs
       - run: node --check cloudflare/diario-noticias/copom-decisoes-v1457.mjs && node --test tests/v1457-copom-sazonalidade.test.cjs
       - run: node --check cloudflare/diario-noticias/cotacoes-ativos-v1454.mjs && node --test tests/v1454-preco-unico.test.cjs tests/v1455-preco-unico-b3sa3.test.cjs
+      - run: node --check cloudflare/diario-noticias/metricas-eua-v1510.mjs && node --test tests/v1510-metricas-eua.test.cjs
       - run: node --check cloudflare/diario-noticias/sazonalidade-v1473.mjs && node --check cloudflare/diario-noticias/biblioteca-eventos-v1473.mjs && node --test tests/v1473-sazonalidade-worker.test.cjs tests/v1473-biblioteca-eventos.test.cjs
       - name: Conferir preços ao vivo contra o Yahoo (informativo)
         if: github.event_name != 'push'
         continue-on-error: true
         timeout-minutes: 2
         run: node scripts/validar-precos-v1454.mjs
+      - name: Conferir métricas dos EUA ao vivo na SEC, Finnhub e TradingView (informativo)
+        if: github.event_name != 'push'
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          FINNHUB_TOKEN: ${{ secrets.FINNHUB_TOKEN }}
+        run: node scripts/validar-metricas-eua-v1510.mjs
       - name: Conferir fontes de notícias ao vivo (informativo)
         if: github.event_name != 'push'
         continue-on-error: true
@@ -220,6 +231,10 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 3
         run: node scripts/validar-precos-v1454.mjs --publicado --estrito
+      - name: Conferir métricas dos EUA em produção (rota nova, fonte e data em cada número)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: node scripts/validar-metricas-eua-v1510.mjs --publicado --estrito
       - name: Conferir Telegram do Jornal 2.0 em produção (teste real só em chat privado)
         # Roda mesmo se uma conferência anterior de fonte externa (ex.: CVM/B3) falhar.
         if: ${{ !cancelled() }}
