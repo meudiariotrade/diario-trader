@@ -1829,10 +1829,10 @@
     const fontesHtml = Array.isArray(deb.fontes_rastreaveis) && deb.fontes_rastreaveis.length
       ? `<div id="inv-sec-fontes" style="padding:12px 14px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.05));border:1px solid var(--bd,rgba(128,128,128,.18))">
           <div style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.75;margin-bottom:8px">Fontes e Rastreabilidade</div>
-          <div style="overflow-x:auto"><table class="inv-tab" style="width:100%;border-collapse:collapse;font-size:12px">
-            <thead><tr style="border-bottom:1px solid var(--bd,rgba(128,128,128,.2));text-align:left;opacity:.8"><th style="padding:5px">Fonte</th><th>Período</th><th>Data ref.</th><th>Natureza</th></tr></thead>
-            <tbody>${deb.fontes_rastreaveis.map((f) => `<tr style="border-bottom:1px solid var(--bg2,rgba(128,128,128,.08))"><td class="inv-l1" style="padding:5px">${esc(f.fonte)}</td><td data-l="Período">${esc(f.periodo)}</td><td data-l="Data ref.">${esc(f.data_referencia)}</td><td data-l="Natureza">${badgeNaturezaHtml(f.natureza)}</td></tr>`).join('')}</tbody>
-          </table></div>
+          <div style="display:grid;gap:6px">${deb.fontes_rastreaveis.map((f) => `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;padding:7px 9px;border-radius:8px;background:rgba(128,128,128,.05);font-size:12px">
+            <div style="min-width:0;flex:1 1 200px"><b>${esc(f.fonte)}</b><div style="font-size:11px;opacity:.76">Período: ${esc(f.periodo)} · Ref.: ${esc(f.data_referencia)}</div></div>
+            <div>${badgeNaturezaHtml(f.natureza)}</div>
+          </div>`).join('')}</div>
         </div>`
       : '';
 
