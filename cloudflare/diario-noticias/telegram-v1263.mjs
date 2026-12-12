@@ -207,6 +207,31 @@ function textoFallback(tipo, p) {
     ].filter(Boolean).join('\n');
   }
 
+  // v1501: estruturas com pernas (trava com crédito, borboleta, condor de ferro, strangle pré-balanço).
+  // Todos os números vêm calculados do app; aqui só se formata (sem stop, alvo ou parcial).
+  if (tipo === 'entrada' && p.categoria === 'opcoes' && Array.isArray(p.pernas) && p.pernas.length) {
+    const credito = Number(p.credito) > 0;
+    const eqs = Array.isArray(p.equilibrios) ? p.equilibrios.filter(v => v != null) : [];
+    const f2 = v => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : escHtml(v ?? '—'));
+    const perna = x => `${Number(x.lado) > 0 ? 'Compra' : 'Venda'}${Number(x.qtd) > 1 ? ` ${escHtml(x.qtd)}×` : ''} ${x.tipo === 'C' ? 'CALL' : 'PUT'}${x.cod ? ` <code>${escHtml(x.cod)}</code>` : ''} K ${cur} ${f2(x.k)} a ${cur} ${f2(x.premio)}`;
+    return [
+      `<b>📌 Nova Operação Simulada · Opções · ${escHtml(p.ticker)}</b>`,
+      `<i>Entrada registrada em ${escHtml(dtEnt)} (horário de Brasília)</i>`,
+      '',
+      `<b>Estrutura:</b> ${escHtml(p.estrutura || 'Risco Definido')} · Venc. <b>${escHtml(p.vencimento || '—')}</b>`,
+      ...p.pernas.slice(0, 4).map(x => `• ${perna(x)}`),
+      `• <b>${credito ? 'Crédito recebido' : 'Débito pago'}:</b> ${cur} ${(credito ? f2(p.credito) : f2(p.debito ?? p.riscoMax))} · <b>Perda máx.:</b> ${cur} ${f2(p.perdaMax ?? p.riscoMax)} · <b>Ganho máx.:</b> ${p.ganhoIlimitado ? `sem teto na alta${p.ganhoNaQuedaMax != null ? ` (até ${cur} ${f2(p.ganhoNaQuedaMax)} na queda)` : ''}` : `${cur} ${f2(p.ganhoMax)}`}`,
+      eqs.length ? `• <b>${eqs.length > 1 ? 'Equilíbrios' : 'Equilíbrio'}:</b> ${eqs.map(v => `${cur} ${f2(v)}`).join(' e ')}${p.dataBalanco ? ` · <b>Balanço:</b> ${escHtml(String(p.dataBalanco).split('-').reverse().join('/'))}` : ''}` : '',
+      p.criterioEntrada ? `• <b>Entrada:</b> ${escHtml(p.criterioEntrada)}` : '',
+      p.invalidacao ? `• <b>Invalidação:</b> ${escHtml(p.invalidacao)}` : '',
+      '',
+      `<b>Leitura &amp; Tese:</b> ${escHtml(p.explicacao || p.tese || 'Estrutura com perda máxima travada na montagem.')}`,
+      p.regime ? `<i>Regime de mercado: ${escHtml(p.regime)}</i>` : '',
+      '',
+      '<i>Ambiente simulado · Acompanhamento Quant · Diário de Trader</i>'
+    ].filter(Boolean).join('\n');
+  }
+
   if (tipo === 'entrada' && p.categoria === 'opcoes') {
     return [
       `<b>📌 Nova Operação Simulada · Opções · ${escHtml(p.ticker)}</b>`,
@@ -260,8 +285,12 @@ function textoFallback(tipo, p) {
     '',
     p.categoria === 'opcoes'
       ? (ok
-        ? '<b>Leitura do encerramento:</b> O spot terminou do lado favorável do breakeven; o resultado ficou limitado pela largura entre os strikes, como a estrutura previa.'
-        : '<b>Autópsia — o que pode ter dado errado:</b> O spot não superou o breakeven até o vencimento. A perda ficou limitada ao débito pago na montagem, que era o risco máximo da trava.')
+        ? (Array.isArray(p.pernas) && p.pernas.length
+          ? '<b>Leitura do encerramento:</b> O spot terminou do lado favorável dos pontos de equilíbrio; o resultado seguiu o desenho de risco definido da estrutura.'
+          : '<b>Leitura do encerramento:</b> O spot terminou do lado favorável do breakeven; o resultado ficou limitado pela largura entre os strikes, como a estrutura previa.')
+        : Array.isArray(p.pernas) && p.pernas.length
+          ? '<b>Autópsia — o que pode ter dado errado:</b> O spot terminou do lado desfavorável dos pontos de equilíbrio. A perda ficou limitada à perda máxima calculada na montagem da estrutura.'
+          : '<b>Autópsia — o que pode ter dado errado:</b> O spot não superou o breakeven até o vencimento. A perda ficou limitada ao débito pago na montagem, que era o risco máximo da trava.')
       : ok
       ? '<b>Leitura do encerramento:</b> O ativo respeitou a estrutura de tendência e entregou a assimetria planejada.'
       : '<b>Autópsia — o que pode ter dado errado:</b> O ativo perdeu tração compradora ou sofreu pressão do fluxo/regime contra a tese, perdendo o nível técnico de proteção. O stop cumpriu o papel de travar o prejuízo e proteger o capital.',
