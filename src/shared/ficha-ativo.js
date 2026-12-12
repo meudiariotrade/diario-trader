@@ -435,7 +435,7 @@ async function montar(tk){
  const sec=(id,t,h)=>'<section class="fa-sec" data-fa-sec="'+id+'"><h3>'+t+'</h3><div class="fa-in">'+h+'</div></section>';
  body.innerHTML=
   '<header class="fa-head"><div class="fa-tit">'+(w.DiarioLogos?.html?.(tk,28)||'')+'<div><b>'+E(tk)+'</b><small data-fa-nome></small></div></div><div class="fa-px" data-fa-px>'+(q?'<b>'+N(q.px)+'</b><small class="'+((q.d1||0)>=0?'fa-pos':'fa-neg')+'">'+(q.d1!=null?P(q.d1,2):'')+'</small>'+(w.DiarioSelo?.html?.(q,{ativo:tk})||'<small>'+E(q.fonte||'')+'</small>'):'<small>Buscando último fechamento…</small>')+'</div></header>'+
-  '<div class="fa-acts"><button type="button" data-fa-ir="hist">Avaliação 10 anos</button><button type="button" data-fa-ir="tec">Técnico</button><button type="button" data-fa-ir="pesq">Pesquisa com IA</button><button type="button" data-fa-ir="term">Gráfico no Terminal</button></div>'+
+  '<div class="fa-acts"><button type="button" data-fa-ir="hist">Avaliação 10 anos</button><button type="button" data-fa-ir="tec">Técnico</button><button type="button" data-fa-ir="pesq">Pesquisa com IA</button><button type="button" data-fa-ir="term">Gráfico no Terminal</button><button type="button" data-fa-ir="estudos">Meus estudos</button></div>'+
   (w.DiarioCentralUI?sec('central','Visão integrada','<p class="fa-mut">Juntando o que cada módulo sabe desta empresa…</p>'):'')+
   (w.DiarioHistoricoUI?sec('memhist','Já aconteceu antes?',w.DiarioHistoricoUI.htmlFicha(tk)):'')+
   (pos?sec('pos','Sua posição','<div class="fa-grid"><div class="fa-kv"><span>Quantidade</span><b>'+N(pos.q,0)+'</b></div><div class="fa-kv"><span>Valor</span><b>'+N(pos.v)+'</b></div><div class="fa-kv"><span>Peso na carteira</span><b>'+P(pos.peso)+'</b></div></div>'):'')+
@@ -472,7 +472,7 @@ function montarFut(tk,key,el,sig){
  const sec=(id,t,h)=>'<section class="fa-sec" data-fa-sec="'+id+'"><h3>'+t+'</h3><div class="fa-in">'+h+'</div></section>';
  body.innerHTML=
   '<header class="fa-head"><div class="fa-tit"><div><b>'+E(tk)+'</b><small>'+E(F.nome)+'</small></div></div><div class="fa-px" data-fa-px>'+(q?'<b>'+N(q.px,q.px>=1000?0:2)+'</b><small class="'+((q.d1||0)>=0?'fa-pos':'fa-neg')+'">'+(q.d1!=null?P(q.d1,2):'')+'</small>'+(w.DiarioSelo?.html?.(q,{ativo:tk})||'<small>'+E(q.fonte||'')+'</small>'):'<small>Buscando último preço…</small>')+'</div></header>'+
-  '<div class="fa-acts"><button type="button" data-fa-ir="term">Gráfico no Terminal</button></div>'+
+  '<div class="fa-acts"><button type="button" data-fa-ir="term">Gráfico no Terminal</button><button type="button" data-fa-ir="estudos">Meus estudos</button></div>'+
   sec('ev','Próximos eventos',eventosHtml(key))+
   (key==='WIN'||key==='IND'?sec('justo','Preço justo (cash and carry)','<div data-fa-justoin><p class="fa-mut">Calculando o Ibovespa à vista e o DI até o vencimento…</p></div>'):'')+
   sec('tec','Técnico','<div class="fa-seg" role="tablist" aria-label="Tempo gráfico">'+TFS.map(([k,l])=>'<button type="button" role="tab" data-fa-tf="'+k+'" aria-selected="'+(k===fx.tf)+'">'+l+'</button>').join('')+'</div><div data-fa-tecin></div>')+
@@ -519,6 +519,7 @@ d.addEventListener('click',e=>{
  const ir=e.target.closest('[data-fa-ir]');
  if(ir){const tk=aberto,to=ir.dataset.faIr;fechar();
   if(to==='hist')w.DiarioHistoricoFundamentos?.abrir(tk,posicao(tk),ehBR(tk)?'BR':'US');
+  else if(to==='estudos')w.DiarioMeusEstudos?.abrir?.(tk);
   else if(to==='term'){try{w.irPara?.('term');setTimeout(()=>w.trRoda?.(tk+' G'),300)}catch{}}
   else{w.DiarioColorLink?.publicar('ficha',tk);try{w.irPara?.('analises');setTimeout(()=>{const sub=to==='pesq'?'pesquisa':(ehBR(tk)?'tecnico-br':'tecnico-world');d.querySelector('[data-an-sub="'+sub+'"]')?.click()},250)}catch{}}
   return}

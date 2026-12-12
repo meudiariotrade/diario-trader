@@ -31,27 +31,39 @@ function calculate(raw){
  const zone=ratio===null?'Preço atual não identificado':ratio>=100?'Projeção / expansão':ratio>=50&&ratio<=76.4?'Zona de mitigação':ratio<0?'Perna invalidada ou início anterior':'Entre níveis da perna';
  return {levels,plan:{entry,stop,targets,rr,invalidation:stop},zone,ratio,medido:cur!==null,side};
 }
+function previewView(scope,s){const p=s.preview;
+ /* v1494: prévia antes de qualquer leitura ou gravação. */
+ return '<section data-fibo-panel="'+scope+'" style="background:var(--dt-s1);border:1px solid var(--dt-line);border-radius:4px;margin:8px 0;padding:10px;color:var(--dt-tx);display:grid;gap:8px">'+
+  '<b style="color:var(--dt-gold)">Prévia do print</b>'+
+  '<img src="'+esc(p.data)+'" alt="Prévia do print escolhido" style="max-width:100%;max-height:220px;object-fit:contain;border-radius:4px;background:rgba(255,255,255,.04)">'+
+  '<small style="color:var(--dt-mut)">'+esc(p.nome||'Imagem')+' · comprimida no aparelho. Nada foi enviado nem salvo ainda.</small>'+
+  '<p role="status" aria-live="polite" style="margin:0;color:#D4A017">'+esc(s.status||'')+'</p>'+
+  '<div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn" data-fibo-ler="1" style="min-height:40px">Ler Fibonacci com IA</button>'+
+  (w.DiarioMeusEstudos?'<button type="button" class="btn s" data-fibo-estudo="1" style="min-height:40px">Guardar em Meus Estudos</button>':'')+
+  '<button type="button" class="btn s" data-fibo-open="1" style="min-height:40px">Trocar imagem</button>'+
+  '<button type="button" class="btn s" data-fibo-cancelar="1" style="min-height:40px">Cancelar</button></div></section>';
+}
 function view(scope){const s=state[scope]||state.pesquisa,verified=s.record?.analysis;
+ if(s.preview)return previewView(scope,s);
  /* v817: sem leitura em andamento nem resultado, o painel vira uma linha compacta. */
  if(!verified&&!s.status)return '<section data-fibo-panel="'+scope+'" class="fibo817-min" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--dt-s1);border:1px solid var(--dt-line);border-radius:4px;margin:8px 0;padding:6px 6px 6px 12px;color:var(--dt-tx)">'+
   '<span style="font-size:13px"><b style="color:var(--dt-gold)">Fibonaccing por print (IA)</b> <small style="color:var(--dt-mut)">Profit, TradingView ou MetaTrader · ou Ctrl+V</small></span>'+
-  '<button type="button" class="btn s" data-fibo-open="1" style="min-height:40px">Anexar print</button>'+
-  '<input data-fibo-file="1" type="file" accept="image/png,image/jpeg,image/webp" style="display:none"></section>';
+  '<button type="button" class="btn s" data-fibo-open="1" style="min-height:40px">Anexar print</button></section>';
  return '<section data-fibo-panel="'+scope+'" style="background:var(--dt-s1);border:1px solid var(--dt-line);border-radius:4px;margin:12px 0;padding:12px;color:var(--dt-tx);font-variant-numeric:tabular-nums">'+
  '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b style="color:#D4A017">Importar Print de Fibonaccing (IA)</b><p style="margin:4px 0;font-size:12px">Profit, TradingView ou MetaTrader · imagem comprimida no aparelho (até 1280px)</p></div><button type="button" class="btn s" data-fibo-open="1" style="min-height:44px">Anexar / Galeria</button></div>'+
- '<input data-fibo-file="1" type="file" accept="image/png,image/jpeg,image/webp" style="display:none">'+
  '<small>Também aceita Ctrl+V ou colar print no computador. A leitura requer âncoras legíveis; números são validados por cálculo local.</small>'+
- '<p role="status" style="color:#D4A017">'+esc(s.status||'')+'</p>'+
+ '<p role="status" aria-live="polite" style="color:#D4A017">'+esc(s.status||'')+'</p>'+
  (verified?'<div style="border-top:1px solid var(--dt-line);padding-top:12px"><b>'+esc(s.record.ticker)+' · '+esc(s.record.tf||'Timeframe N/D')+' · '+esc(verified.side)+'</b><p>Zona: '+esc(verified.zone)+'</p><div style="max-height:185px;overflow:auto"><table style="width:100%"><thead><tr><th style="text-align:left">Nível</th><th style="text-align:right">Preço calculado</th></tr></thead><tbody>'+verified.levels.map(l=>'<tr><td>'+fmt(l.percentual)+'%</td><td style="text-align:right">'+fmt(l.preco)+'</td></tr>').join('')+'</tbody></table></div>'+
  '<p>Gatilho condicional <b>'+fmt(verified.plan.entry)+'</b> · Stop '+fmt(verified.plan.stop)+' · Alvos '+verified.plan.targets.map(fmt).join(' | ')+'</p>'+
  '<p>Retorno teórico '+verified.plan.rr.map(x=>fmt(x)+' vezes o risco').join(' / ')+' · Invalidação: cruzamento do stop em sentido contrário à hipótese.</p>'+
- (s.record.ticker?'<p><button type="button" class="btn s" data-niv822="'+esc(s.record.ticker)+'" data-e="'+verified.plan.entry+'" data-s="'+verified.plan.stop+'" data-a="'+verified.plan.targets.slice(0,3).join('|')+'" data-o="fibonaccing" style="min-height:40px">Levar para o plano</button></p>':'')+
+ (s.record.ticker?'<p><button type="button" class="btn s" data-niv822="'+esc(s.record.ticker)+'" data-e="'+verified.plan.entry+'" data-s="'+verified.plan.stop+'" data-a="'+verified.plan.targets.slice(0,3).join('|')+'" data-o="fibonaccing" style="min-height:40px">Levar para o plano</button>'+(w.DiarioMeusEstudos?' <button type="button" class="btn s" data-fibo-estudo="1" style="min-height:40px">Salvar em Meus Estudos</button>':'')+'</p>':'')+
  '<small>Não são ordens, nem preços de book. Custos, spread, volume, fechamento e contexto técnico precisam ser validados.</small></div>':'')+'</section>';
 }
 function rerender(scope){const el=d.querySelector('[data-fibo-panel="'+scope+'"]');if(el)el.outerHTML=view(scope)}
 async function compress(file){
+ if(!file||!String(file.type||'').startsWith('image/'))throw Error('Esse arquivo não é uma imagem. Escolha um print em PNG, JPG ou WEBP.');
  if(file.size>20*1024*1024)throw Error('Imagem acima de 20 MB');
- const image=await createImageBitmap(file);
+ let image;try{image=await createImageBitmap(file)}catch{throw Error('Não consegui abrir essa imagem. Escolha um print em PNG, JPG ou WEBP.')}
  try{const factor=Math.min(1,1280/Math.max(image.width,image.height));const canvas=d.createElement('canvas');
  canvas.width=Math.max(1,Math.round(image.width*factor));canvas.height=Math.max(1,Math.round(image.height*factor));
  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
@@ -66,34 +78,60 @@ async function visionApi(image,signal){
  const r=await fetch(c.url+'/functions/v1/conhecimento-ia',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+SESS.at},body:JSON.stringify({acao:'visao',imagem:image}),signal});
  const v=await r.json();if(!r.ok)throw Error(v.erro||'Visão indisponível');return v.resultado;
 }
-async function load(file,scope){
- if(!file?.type.startsWith('image/'))throw Error('Selecione uma imagem');
+async function load(data,scope){
  if(fetcher)fetcher.abort();fetcher=new AbortController();const signal=fetcher.signal,account=uid();
  visionObserver?.disconnect();visionObserver=null;
  if(typeof MutationObserver!=='undefined'&&d.querySelector('#an-root')){
   visionObserver=new MutationObserver(()=>{if(!d.querySelector('#an-root')){fetcher?.abort();visionObserver?.disconnect();visionObserver=null}});
   visionObserver.observe(d.body,{childList:true,subtree:true});
  }
- const s=state[scope],data=await compress(file);
+ const s=state[scope],pv=s.preview;s.preview=null;
  s.status='Analisando imagem técnica…';rerender(scope);
  try{const extracted=await visionApi(data,signal);if(signal.aborted||uid()!==account)return;
  const calculated=calculate(extracted);const ticker=safeTicker(extracted.ticker);
  if(!ticker)throw Error('Ticker ilegível. Faça novo print com o cabeçalho do ativo visível.');
  const row={ticker,tf:String(extracted.timeframe||''),origem:'visao_ia',criado_em:new Date().toISOString(),imagem:data,raw:extracted,analysis:calculated};
  await save(row);s.record=row;s.status='Print salvo somente neste aparelho; cálculo matemático local validado.';rerender(scope);
- }catch(e){if(!signal.aborted){s.status='Análise bloqueada: '+String(e.message||e).slice(0,200);rerender(scope)}}finally{if(fetcher?.signal===signal){fetcher=null;visionObserver?.disconnect();visionObserver=null}}
+ }catch(e){if(!signal.aborted){s.preview=pv;s.status='Análise bloqueada: '+String(e.message||e).slice(0,200)+(w.DiarioMeusEstudos?' Você ainda pode guardar o print em Meus Estudos e digitar os níveis.':'');rerender(scope)}}finally{if(fetcher?.signal===signal){fetcher=null;visionObserver?.disconnect();visionObserver=null}}
 }
-d.addEventListener('click',e=>{const btn=e.target.closest('[data-fibo-open]');if(!btn)return;
+/* v1494: o Técnico redesenha a barra lateral (status, cotações) enquanto a galeria do iPhone está aberta.
+ * O seletor ficava dentro do painel redesenhado e saía da página: a foto escolhida nunca chegava.
+ * Agora há um seletor único, fora da área redesenhada, que guarda a tela de origem no toque. */
+let picker=null,pickScope=null;
+function abrirGaleria(scope){
+ if(!picker||!picker.isConnected){
+  picker=d.createElement('input');picker.type='file';picker.accept='image/png,image/jpeg,image/webp,image/heic,image/heif';
+  picker.id='fibo1494-arq';picker.tabIndex=-1;picker.setAttribute('aria-hidden','true');
+  picker.style.cssText='position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+  picker.addEventListener('change',()=>{const f=picker.files?.[0],sc=pickScope;picker.value='';if(f&&sc&&state[sc])void preparar(f,sc)});
+  d.body.appendChild(picker);
+ }
+ pickScope=scope;picker.click();
+}
+async function preparar(file,scope){const s=state[scope];
+ s.status='Preparando a prévia…';rerender(scope);
+ try{const data=await compress(file);s.preview={data,nome:String(file.name||'Print').slice(0,60)};s.status='';}
+ catch(e){s.preview=null;s.status='Não deu para usar esse arquivo: '+String(e?.message||e).slice(0,200);}
+ rerender(scope);
+}
+function paraEstudos(scope){const s=state[scope],r=s.record;
+ const imagem=s.preview?.data||r?.imagem;if(!imagem||!w.DiarioMeusEstudos?.receberPrint)return;
+ w.DiarioMeusEstudos.receberPrint({tk:r?.ticker||'',tf:r?.tf||'',imagem,fibo:r?.raw?{a0:r.raw.ancora_0,a100:r.raw.ancora_100}:null,origem:'Print do Técnico'});
+ s.preview=null;s.status='';rerender(scope);
+}
+d.addEventListener('click',e=>{const btn=e.target.closest?.('[data-fibo-open],[data-fibo-ler],[data-fibo-estudo],[data-fibo-cancelar]');if(!btn)return;
  const panel=btn.closest('[data-fibo-panel]');if(!panel||typeof tab!=='undefined'&&tab!=='analises')return;
- e.preventDefault();panel.querySelector('[data-fibo-file]')?.click()});
-d.addEventListener('change',e=>{if(!e.target.matches?.('[data-fibo-file]'))return;
- const scope=e.target.closest('[data-fibo-panel]')?.dataset.fiboPanel;
- if(scope&&state[scope])void load(e.target.files?.[0],scope)});
+ const scope=panel.dataset.fiboPanel;if(!state[scope])return;
+ e.preventDefault();const s=state[scope];
+ if(btn.dataset.fiboOpen)abrirGaleria(scope);
+ else if(btn.dataset.fiboLer){if(s.preview?.data)void load(s.preview.data,scope)}
+ else if(btn.dataset.fiboEstudo)paraEstudos(scope);
+ else{s.preview=null;s.status='';rerender(scope)}});
 d.addEventListener('paste',e=>{if(!d.querySelector('#an-root')||typeof tab!=='undefined'&&tab!=='analises')return;
  if(e.target.matches?.('input,textarea,[contenteditable="true"]'))return;
  const file=[...(e.clipboardData?.items||[])].find(x=>x.type.startsWith('image/'))?.getAsFile();
  if(!file)return;const scope=d.querySelector('[data-fibo-panel]')?.dataset.fiboPanel;if(!scope)return;
- e.preventDefault();void load(file,scope)});
+ e.preventDefault();void preparar(file,scope)});
 async function loadSaved(tickers){
  const output=[];for(const ticker of [...new Set((tickers||[]).map(safeTicker))].slice(0,15)){
   const found=await get(ticker).catch(()=>null);

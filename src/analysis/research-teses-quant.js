@@ -5193,7 +5193,9 @@ function renderCentralTeses(manualHtml){
    (evs.length?'<section class="rtq-events"><h4>Acompanhamento Inteligente da Áurea ('+evs.length+' eventos)</h4>'+evs.slice(0,6).map(ev=>'<div class="rtq-ev"><b>'+E(ev.titulo)+'</b><span>'+E(ev.detalhe)+'</span></div>').join('')+'</section>':'');
  }else if(sub==='lab'){
   /* v1445: Laboratório de estratégias (src/analysis/laboratorio-estrategias.js) — compara os backtests que o app já tem com a mesma régua. */
-  body=root.DiarioLaboratorio?.html?.()||'<p class="rtq-empty">O Laboratório de estratégias não carregou. Recarregue o app.</p>';
+  const labHtml=root.DiarioLaboratorio?.html?.()||'<p class="rtq-empty">O Laboratório de estratégias não carregou. Recarregue o app.</p>';
+  /* v1494: Meus Estudos (src/analysis/meus-estudos.js) vira uma segunda aba do Laboratório; as estratégias continuam iguais. */
+  body=root.DiarioMeusEstudos?.laboratorio?.(labHtml)||labHtml;
  }else if(sub==='rel'){
   const modoRel=relP==='mensal'?'mensal':'semanal';
   const pubCfg=getPubConfig(),dimLbl=pubCfg.formato==='stories'?'1080×1920':'1080×1350';
