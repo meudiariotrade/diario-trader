@@ -158,3 +158,40 @@ test('v1507: sinais de B3/EUA que versões antigas gravaram no sábado não apar
   relogio(SABADO);
   assert.deepEqual(T.sinaisTecnico().map((x) => x.ticker).sort(), ['ETHUSDT', 'MDIA3']);
 });
+
+test('v1507: botões do Conselho não abrem mais o chat da Áurea; a resposta fica na aba', () => {
+  const an = ler('src/analysis/analises.js');
+  assert.equal((an.match(/TraderChat/g) || []).length, 0, 'nenhum botão do Conselho abre o chat');
+  assert.match(an, /if\(b\.dataset\.anAureaPrompt\)\{const p=b\.dataset\.anAureaPrompt;void perguntarNaAba1507\(/);
+  assert.match(an, /'@dalio '\+q;void perguntarNaAba1507\(/);
+  assert.match(an, /'@helmer '\+q;void perguntarNaAba1507\(/);
+  assert.match(an, /function briefingCard\(\)\{return briefingCardBase1507\(\)\+aureaPainel1507\(\)\}/);
+  assert.match(an, /mesaReuniao1507=\{tk:mesaTk,em:Date\.now\(\)\}/, '"Reunir O Conselho" marca a reunião');
+  assert.match(an, /an-mesa-reuniao/);
+  assert.match(an, /dispatchEvent\(new CustomEvent\('diario:analises-render'\)\)/);
+});
+
+test('v1507: Debate Touro × Urso + Risco da Mesa responde na Mesa, não no chat', async () => {
+  const chamadas = [];
+  let chatAberto = 0;
+  globalThis.TraderChat = { open: () => { chatAberto++; } };
+  globalThis.DiarioConselhoAba1507 = { perguntar: async (p, o) => { chamadas.push([p, o]); return true; } };
+  const arq = require.resolve('../src/shared/conselho-debate-v1363.js');
+  delete require.cache[arq];
+  try {
+    const deb = require(arq);
+    deb.debateNaMesa('vale3');
+    assert.equal(chatAberto, 0);
+    assert.equal(chamadas.length, 1);
+    assert.match(chamadas[0][0], /VALE3/);
+    assert.equal(chamadas[0][1].aba, 'mesa');
+    assert.equal(chamadas[0][1].mesaTk, 'VALE3');
+    const src = ler('src/shared/conselho-debate-v1363.js');
+    assert.match(src, /debateNaMesa\(tk\);/, 'o botão da Mesa usa o debate na própria tela');
+    assert.match(src, /addEventListener\('diario:analises-render'/);
+  } finally {
+    delete globalThis.TraderChat;
+    delete globalThis.DiarioConselhoAba1507;
+    delete require.cache[arq];
+  }
+});
