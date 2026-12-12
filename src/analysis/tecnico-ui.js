@@ -373,7 +373,8 @@ function renderHistoricoSinaisTec(m){
 function mobileCards(rows,s,sigMap){
  if(!rows.length)return '';
  const sm=sigMap||dataSinalMap();
- return '<div class="tech-cards-mobile">'+rows.slice(0,40).map(r=>{
+ /* v1507: os cartões também aparecem no PC (modo Cartões), com o mesmo limite da tabela (80); o celular segue mostrando 40. */
+ return '<div class="tech-cards-mobile">'+rows.slice(0,80).map(r=>{
   const [key,x]=side(r,s),pl=x.plan||{},st=stageOf(x),mkt=r.market||'BR';
   const dtS=fmtDataSinal(sm.get(String(r.ticker).toUpperCase()+'|'+key));
   return '<article class="tech-mcard" data-tk="'+E(r.ticker)+'">'+
@@ -683,7 +684,7 @@ function tvEmbedUrl(sym,tf,theme){
 function buildParts(m){
  const s=states[m],title=m==='br'?'Técnico Brasil':'Técnico EUA & Cripto',rows=selectedRows(s),top=autoTop(s);
  /* v1307: modo Cartões | Tabela e ordenação por coluna (guardados no aparelho). */
- const TT=w.DiarioTecTabela,modoT=TT?TT.lerModo():'cards',ordT=TT?TT.lerOrd():null,rowsT=TT?TT.ordenar(rows,ordT,r=>side(r,s),stageOf):rows;
+ const TT=w.DiarioTecTabela,pcT=!!w.matchMedia?.('(min-width:860px)')?.matches,modoT=TT?TT.lerModo(pcT?'tabela':'cards'):(pcT?'tabela':'cards'),ordT=TT?TT.lerOrd():null,rowsT=TT?TT.ordenar(rows,ordT,r=>side(r,s),stageOf):rows;
  const option=(v,label,sel)=>'<option value="'+v+'"'+(sel===v?' selected':'')+'>'+E(label)+'</option>';
  const choice=(name,opts,val)=>'<select data-tech-change="'+name+'">'+opts.map(x=>option(x[0],x[1],val)).join('')+'</select>';
  const presetSelect='<select data-tech-change="preset">'+
@@ -735,7 +736,7 @@ function buildParts(m){
     (modoT==='tabela'?'':mobileCards(crRows,s))+renderTabela(crRows))
   :((modoT==='tabela'?'':mobileCards(rowsT,s))+renderTabela(rowsT));
  const bodyHtml=
-  '<section class="scr-panel tech-panel'+(modoT==='tabela'?' tech1307-tabela':'')+'"><div class="scr-head"><h3>Oportunidades · '+rows.length+' no filtro</h3><span class="scr-hint">Clique numa ação para ver no gráfico acima · candles fechados</span>'+(TT?TT.alternador(modoT):'')+'</div>'+
+  '<section class="scr-panel tech-panel'+(modoT==='tabela'?' tech1307-tabela':' tech1307-cards')+'"><div class="scr-head"><h3>Oportunidades · '+rows.length+' no filtro</h3><span class="scr-hint">Clique numa ação para ver no gráfico acima · candles fechados</span>'+(TT?TT.alternador(modoT):'')+'</div>'+
   worldPills+
   corpoOport+
   (rows.length?'':'<p class="scr-empty">Nenhum setup com candles fechados e critérios confirmados para este filtro.</p>')+'</section>'+

@@ -208,12 +208,23 @@
     return avaliarComiteRisco({ ticker, setor: av?.setor || '', carteiraPos, trades, sentimento, agendaEvs });
   }
 
+  function promptDoAtivo(tk) {
+    const av = w.DiarioAnalisesPlus?.avaliarAtivo?.(tk) || null;
+    return montarPromptDebate(tk, av, coletarContextoLocal(tk, av));
+  }
+
+  // v1507: na Mesa Redonda o debate responde na própria tela da Mesa, não no chat da Áurea.
+  function debateNaMesa(ticker) {
+    const tk = String(ticker || '').trim().toUpperCase() || 'PETR4';
+    const naAba = w.DiarioConselhoAba1507?.perguntar;
+    if (typeof naAba !== 'function') return dispararDebate(tk);
+    void naAba(promptDoAtivo(tk), { titulo: 'Debate Touro × Urso + Risco · ' + tk, aba: 'mesa', mesaTk: tk });
+  }
+
   function dispararDebate(ticker) {
     const tk = String(ticker || '').trim().toUpperCase();
     if (!tk) return;
-    const av = w.DiarioAnalisesPlus?.avaliarAtivo?.(tk) || null;
-    const risco = coletarContextoLocal(tk, av);
-    const prompt = montarPromptDebate(tk, av, risco);
+    const prompt = promptDoAtivo(tk);
     w.TraderChat?.open?.();
     if (typeof w.ecoPergunta === 'function') void w.ecoPergunta(prompt, { pergunta: prompt });
     else if (typeof ecoPergunta === 'function') void ecoPergunta(prompt, { pergunta: prompt });
@@ -258,14 +269,16 @@
         e.preventDefault();
         e.stopPropagation();
         const tk = d.getElementById('an-mesa-tk')?.value?.trim().toUpperCase() || 'PETR4';
-        dispararDebate(tk);
+        debateNaMesa(tk);
       }
     });
     d.addEventListener('diario:render', () => w.requestAnimationFrame(injetarBotoes));
+    // v1507: a tela do Conselho também se redesenha sozinha (dados chegando, resposta da Áurea); o botão do debate volta junto.
+    d.addEventListener('diario:analises-render', () => w.requestAnimationFrame(injetarBotoes));
     d.addEventListener('click', (e) => {
       if (e.target?.closest?.('#ap-root, #an-root')) w.requestAnimationFrame(injetarBotoes);
     });
   }
 
-  return Object.freeze({ versao: 1363, memoriaReflexiva, avaliarComiteRisco, montarPromptDebate, dispararDebate });
+  return Object.freeze({ versao: 1363, memoriaReflexiva, avaliarComiteRisco, montarPromptDebate, dispararDebate, debateNaMesa });
 });
