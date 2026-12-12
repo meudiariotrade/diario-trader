@@ -2,6 +2,7 @@ import {criarMotorWebResearch} from './schwartz-web-research-v1421.mjs';
 import {criarGlobalIntelligenceLayer} from './global-intelligence-layer-v1421.mjs';
 import {materialEstudoV1140} from './material-estudo-v1140.mjs';
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
+import {sintetizarGeminiV1504,pcmDeWavV1504} from './tts-gemini-v1504.mjs';
 import {servePublicSnapshot,refreshBoth,SCREENER_CRON} from './snapshot-cache-v896.mjs';
 import {resumoAurea} from './aurea-resumao-v904.mjs';
 import {radioAureaV1406} from './aurea-radio-v1406.mjs';
@@ -90,20 +91,15 @@ async function geminiTTS(env,texto,voz,estilo='aula'){
  const instr=estilo==='radio'
   ?'Você é comentarista titular da Rádio do Pregão, analista de economia e mercado financeiro em português brasileiro. Narre exatamente este texto em fluxo contínuo, natural, claro e seguro, como uma conversa profissional ao vivo: use apenas respirações curtas na pontuação, SEM pausas longas ou silêncios prolongados entre frases ou assuntos, e com pronúncia brasileira impecável. Não invente nem acrescente palavras. Texto: '+texto
   :'Narre exatamente este texto em português brasileiro natural, como um professor experiente e acolhedor de análise técnica. Tom claro, conversacional, pausas naturais. Não invente nem acrescente palavras. Texto: '+texto;
- const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',{method:'POST',
-  headers:{'Content-Type':'application/json','x-goog-api-key':env.GEMINI_API_KEY},signal:AbortSignal.timeout(110000),
-  body:JSON.stringify({contents:[{parts:[{text:instr}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voz}}}}})});
- const out=await r.json().catch(()=>({}));if(!r.ok)throw Error('IA de voz respondeu '+r.status);
- const d=(out?.candidates?.[0]?.content?.parts||[]).find(x=>x.inlineData?.data)?.inlineData;if(!d?.data)throw Error('IA não devolveu áudio');
- const bin=atob(d.data),raw=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)raw[i]=bin.charCodeAt(i);
- if(raw.length>20e6)throw Error('Áudio grande demais');
- const rate=Number(/rate=(\d+)/.exec(String(d.mimeType||''))?.[1]||24000);
- if(String(d.mimeType||'').includes('wav')){
-  if(estilo==='radio'&&raw.length>44){const limpo=compactarSilenciosPcm16(raw.slice(44),rate);return wav(limpo,rate);}
-  return raw;
+ // v1504: modelo antigo desligado pelo Google; tenta os modelos de voz atuais (ver tts-gemini-v1504.mjs).
+ const res=await sintetizarGeminiV1504(env,instr,voz);
+ if(res.wav){
+  const w=pcmDeWavV1504(res.bytes);
+  if(w&&w.bits===16&&w.canais===1){const pcm=estilo==='radio'?compactarSilenciosPcm16(w.pcm,w.rate):w.pcm;return wav(pcm,w.rate);}
+  return res.bytes;
  }
- const pcmFinal=estilo==='radio'?compactarSilenciosPcm16(raw,rate):raw;
- return wav(pcmFinal,rate);
+ const pcmFinal=estilo==='radio'?compactarSilenciosPcm16(res.bytes,res.rate):res.bytes;
+ return wav(pcmFinal,res.rate);
 }
 async function logado(env,req){
  try{return Boolean(await autenticarUsuario(env,req))}catch{return false}
@@ -166,9 +162,11 @@ const screenersWorker={
    if(!sess)return json({error:'Entre na conta do app para gerar a voz'},401);
    if(sess instanceof Response)return sess;
    try{
-    const audio=await geminiTTS(env,texto,voz,estilo);
-    const out=new Response(audio,{headers:{...CORS,'Content-Type':'audio/wav','Cache-Control':'public, max-age=2592000, s-maxage=2592000','X-Snapshot-Source':'gemini-tts-borda'}});
-    ctx.waitUntil(cache.put(key,out.clone()));return out;
+    // v1504: a gravação no cache segue mesmo se o app desistir de esperar; o próximo pedido já toca na hora.
+    const hdr={...CORS,'Content-Type':'audio/wav','Cache-Control':'public, max-age=2592000, s-maxage=2592000','X-Snapshot-Source':'gemini-tts-borda'};
+    const job=geminiTTS(env,texto,voz,estilo);
+    ctx.waitUntil(job.then(a=>cache.put(key,new Response(a,{headers:hdr}))).catch(()=>{}));
+    return new Response(await job,{headers:hdr});
    }catch(e){return json({error:'Voz indisponível agora',detalhe:String(e?.message||e).slice(0,120)},503)}
   }
    // v805 — Texto público via Cloudflare com allowlist e sem redirecionamentos.
