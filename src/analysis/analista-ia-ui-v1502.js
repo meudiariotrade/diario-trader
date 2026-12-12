@@ -756,8 +756,15 @@
    if(!st.tf)st.tf=['15m','1h','1d'].includes(a.tf)?a.tf:'1d';
    const el=d.querySelector('[data-aia-mount] [data-aia-chart]');if(!el)return;
    const chave=chaveDe(a);
-   const trocouAtivo=chave!==st.chave;
+   /* Só troca de ativo ou período limpa o gráfico. A sessão que termina de carregar (ou renova) muda o dono
+    * da chave, mas não deve apagar a análise que está na tela: aí só relê o histórico desse dono. */
+   const semDono=k=>k.slice(k.indexOf('|')+1);
+   const trocouAtivo=!st.chave||semDono(chave)!==semDono(st.chave);
    st.ativo=a;
+   if(!trocouAtivo&&chave!==st.chave){
+    st.chave=chave;st.historico=await listar(chave);
+    for(const g of AGS)if(!st.analises[g])st.analises[g]=st.historico.find(r=>r.agente===g&&r.status!=='limpa')||null;
+   }
    if(trocouAtivo){
     st.chave=chave;st.ctx=null;st.analises={aurea:null,livermore:null};st.comparacao=null;st.ctxAurea=null;st.destaque=null;st.eventosNovos=[];st.erro='';st.ultimoPx=null;
     limparDesenho();
