@@ -1,7 +1,7 @@
 name: Fichas extras B3 (CVM ITR/FRE/IPE e Bacen IF.data)
 on:
   push:
-    branches: [main, fichas-findata]
+    branches: [main]
     paths:
       - scripts/fichas-extras-br.cjs
       - .github/workflows/fichas-extras-br.yml
