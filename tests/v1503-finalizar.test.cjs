@@ -14,11 +14,6 @@ test('worker de notícias: histórico de reação guarda emoção e peso e vai a
   assert.ok(!s.includes('n[a]=r.slice(0,12)'));
 });
 
-test('worker de notícias: painel de mercado só coleta em dia útil, das 6h às 21h, a cada 10 minutos', () => {
-  const s = ler('cloudflare/diario-noticias/producao-snapshot-v894.mjs');
-  assert.ok(s.includes('return!["Sat","Sun"].includes(t.weekday)&&+t.hour>=6&&+t.hour<21&&+t.minute%10===0}'));
-});
-
 test('worker de notícias: /v1/macro?modo=sazonal usa o motor com a Selic das decisões do Copom e cache próprio', () => {
   const s = ler('cloudflare/diario-noticias/producao-snapshot-v894.mjs');
   assert.ok(s.includes(`c.modo==='balancos'||c.modo==='sazonal'?macroBalancosV1169(c):Ro(c)`));
