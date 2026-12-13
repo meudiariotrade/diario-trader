@@ -25,6 +25,32 @@ export function bloquearCalculoIncompletoV1545(texto){
  }
  return s;
 }
+/* v1549: corrige contradições matemáticas do tipo "preço 439,91 acima da MM200 (448,63)". */
+export function corrigirRelacaoPrecoMediaV1549(texto,fonte){
+ const s=typeof texto==='string'?texto:'';
+ if(!s||typeof fonte!=='string'||!fonte)return s;
+ const mClose=fonte.match(/Fechamento\s+(?:US\$|R\$)\s*(\d{1,3}(?:\.\d{3})*(?:,\d+)?|\d+(?:[.,]\d+)?)/i);
+ if(!mClose)return s;
+ const close=lerNumero(mClose[1]);
+ if(!Number.isFinite(close)||close<=0)return s;
+ const medias={};
+ for(const m of fonte.matchAll(/\bMM(10s?|20|40s?|50|200)\s+(?:US\$|R\$)?\s*(\d{1,3}(?:\.\d{3})*(?:,\d+)?|\d+(?:[.,]\d+)?)/gi)){
+  const k='MM'+m[1].toUpperCase();
+  const v=lerNumero(m[2]);
+  if(Number.isFinite(v)&&v>0&&!(k in medias))medias[k]=v;
+ }
+ if(!Object.keys(medias).length)return s;
+ return s.replace(/\b(acima|abaixo)(\s+da\s+MM(?:10s?|20|40s?|50|200))\b/gi,(full,rel,resto)=>{
+  const kMatch=resto.match(/MM(?:10s?|20|40s?|50|200)/i);
+  if(!kMatch)return full;
+  const mv=medias[kMatch[0].toUpperCase()];
+  if(!Number.isFinite(mv))return full;
+  const tol=mv*0.001;
+  if(close<mv-tol&&rel.toLowerCase()==='acima')return 'abaixo'+resto;
+  if(close>mv+tol&&rel.toLowerCase()==='abaixo')return 'acima'+resto;
+  return full;
+ });
+}
 export function conferirNumerosV1048(texto,fonte){
  const s=typeof texto==='string'?texto.trim():'';
  if(!s)return s;
@@ -42,7 +68,7 @@ export function conferirNumerosV1048(texto,fonte){
   const ok=base.some(b=>{const d=Math.abs(Math.abs(b)-a);return d<=Math.max(inteiro?.5:.051,Math.abs(b)*.01);});
   return ok?m:'(nº não conferido)';
  });
- return bloquearCalculoIncompletoV1545(out);
+ return corrigirRelacaoPrecoMediaV1549(bloquearCalculoIncompletoV1545(out),typeof fonte==='string'?fonte:'');
 }
 
 export const REGRA_UNIVERSAL_EVIDENCIAS_V1084=' REGRA UNIVERSAL DE EVIDÊNCIAS: Nenhum adjetivo relevante sem evidência. Nenhum número sem contexto. Nenhuma conclusão sem fundamentação. Nenhum cenário sem critérios de confirmação e invalidação. Nenhuma estatística sem amostra e período de referência. PROIBIDO usar expressões genéricas como "volume alto", "suporte importante", "resistência forte", "ativo esticado", "empresa barata", "dívida elevada", "fundamento forte" ou "risco elevado" sem quantificação (quanto, comparado com o quê, em qual período, percentil/amostra e evidências contrárias). Diferencie fato observado, cálculo matemático, evidência histórica/estatística, ensinamento metodológico e cenário condicional. Quando a amostra for pequena ou insuficiente, informe explicitamente e nunca trate frequência histórica como probabilidade garantida.';

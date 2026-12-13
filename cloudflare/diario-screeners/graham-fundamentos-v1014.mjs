@@ -130,7 +130,65 @@ export function perfilGrahamV1014(t,snapshot,{stale=false,now=Date.now()}={}){
  if(modelo.tipo==='imobiliario'&&!Object.hasOwn(metricas,'affo'))lacunas.push('AFFO e cobertura de distribuição não comprovados');
  if(['software','tecnologia','semicondutores'].includes(modelo.tipo)&&!Object.hasOwn(metricas,'stock_based_compensation'))lacunas.push('Remuneração em ações e diluição líquida não comprovadas');
  const valuationInput={};for(const k of ['preco_referencia','lpa','vpa','dpa_12m','pl','pvp','dividend_yield'])if(Object.hasOwn(metricas,k))valuationInput[k]=metricas[k];
- return {...t,empresa,setor,modelo,data:new Date(ts).toISOString(),fonte:'Research público · Cloudflare/GitHub',metricas,dados,pares,amostra,documento,...(Array.isArray(row.serie_receita_sec)?{serie_receita_sec:row.serie_receita_sec,cagr_receita_3a_sec:row.cagr_receita_3a_sec??null}:{}),defasado:stale||!ref||Date.parse(ref+'T00:00:00Z')>now||now-Date.parse(ref+'T00:00:00Z')>7*86400000,lacunas,valuationInput,referencia_indicadores:ref||null};
+ const perfilOut={...t,empresa,setor,modelo,data:new Date(ts).toISOString(),fonte:'Research público · Cloudflare/GitHub',metricas,dados,pares,amostra,documento,...(Array.isArray(row.serie_receita_sec)?{serie_receita_sec:row.serie_receita_sec,cagr_receita_3a_sec:row.cagr_receita_3a_sec??null}:{}),defasado:stale||!ref||Date.parse(ref+'T00:00:00Z')>now||now-Date.parse(ref+'T00:00:00Z')>7*86400000,lacunas,valuationInput,referencia_indicadores:ref||null};
+ const valCen=calcularValuationCenariosV1549(perfilOut);
+ if(valCen)perfilOut.valuation_cenarios=valCen;
+ return perfilOut;
+}
+/* v1549: motor determinístico de valuation por cenários (DCF 5a + perpetuidade sobre FCF/ação implícito + múltiplos comparáveis) para BR e EUA. */
+export function calcularValuationCenariosV1549(perfil){
+ const m=perfil?.metricas||{},tipo=perfil?.modelo?.tipo||'geral';
+ if(['banco','seguradora','imobiliario','fii'].includes(tipo))return null;
+ const preco=Number(m.preco_referencia);
+ if(!Number.isFinite(preco)||preco<=0)return null;
+ const r2=v=>Math.round(v*100)/100;
+ const med=arr=>{const s=arr.filter(x=>Number.isFinite(x)&&x>0).sort((a,b)=>a-b);if(!s.length)return null;const k=Math.floor(s.length/2);return s.length%2?s[k]:(s[k-1]+s[k])/2;};
+ const lpa=Number.isFinite(m.lpa)&&m.lpa>0?m.lpa:(Number.isFinite(m.pl)&&m.pl>0?preco/m.pl:null);
+ const lpaFwd=Number.isFinite(m.forward_pe)&&m.forward_pe>0?preco/m.forward_pe:null;
+ const fcfAcao=Number.isFinite(m.fcf_yield)&&m.fcf_yield>0&&m.fcf_yield<50?preco*(m.fcf_yield/100):null;
+ const pares=Array.isArray(perfil?.pares)?perfil.pares:[];
+ const medPl=med(pares.map(p=>Number(p?.metricas?.pl)));
+ const medFwd=med(pares.map(p=>Number(p?.metricas?.forward_pe)));
+ const multiplos_pares=(medPl&&lpa)||(medFwd&&lpaFwd)?{
+  amostra_pares:pares.length,
+  ...(medPl&&lpa?{mediana_pl_pares:r2(medPl),preco_por_pl_pares:r2(lpa*medPl)}:{}),
+  ...(medFwd&&lpaFwd?{mediana_fwd_pe_pares:r2(medFwd),preco_por_fwd_pe_pares:r2(lpaFwd*medFwd)}:{}),
+ }:null;
+ let dcf_cenarios=null;
+ if(fcfAcao&&fcfAcao>0){
+  const isUS=perfil?.market==='US'||perfil?.modelo?.moeda==='USD';
+  const waccBase=isUS?9.3:14.5;
+  const gRev=Number.isFinite(m.revenue_growth_yoy)&&m.revenue_growth_yoy>0?m.revenue_growth_yoy:null;
+  const gEps=Number.isFinite(m.eps_growth_yoy)&&m.eps_growth_yoy>0?m.eps_growth_yoy:null;
+  const gAncora=Math.max(4,Math.min(18,gRev!=null&&gEps!=null?(gRev*0.6+gEps*0.4):(gRev??gEps??8)));
+  const rodar=(nome,g5,wacc,gTerm)=>{
+   const r=wacc/100,g=g5/100,gt=gTerm/100;
+   if(r<=gt+0.015)return null;
+   let pv=0,cf=fcfAcao;
+   for(let t=1;t<=5;t++){cf*=(1+g);pv+=cf/Math.pow(1+r,t);}
+   const tv=(cf*(1+gt))/(r-gt);
+   const justo=pv+tv/Math.pow(1+r,5);
+   if(!Number.isFinite(justo)||justo<=0)return null;
+   const ms=((justo-preco)/justo)*100;
+   const up=((justo-preco)/preco)*100;
+   return {cenario:nome,crescimento_5a_pct:r2(g5),taxa_desconto_pct:r2(wacc),crescimento_terminal_pct:r2(gTerm),preco_justo:r2(justo),margem_seguranca_pct:r2(ms),upside_pct:r2(up)};
+  };
+  const pes=rodar('pessimista',Math.max(3,gAncora*0.55),waccBase+1.0,2.5);
+  const base=rodar('base',gAncora*0.8,waccBase,3.0);
+  const oti=rodar('otimista',Math.min(20,gAncora*1.05),Math.max(6.0,waccBase-0.5),3.5);
+  if(pes&&base&&oti)dcf_cenarios={fcf_por_acao_base:r2(fcfAcao),moeda:isUS?'USD':'BRL',pessimista:pes,base,otimista:oti};
+ }
+ if(!multiplos_pares&&!dcf_cenarios)return null;
+ return {
+  preco_atual:r2(preco),
+  ...(lpa?{lpa_implicito:r2(lpa)}:{}),
+  ...(fcfAcao?{fcf_por_acao_implicito:r2(fcfAcao)}:{}),
+  ...(multiplos_pares?{multiplos_pares}:{}),
+  ...(dcf_cenarios?{dcf_cenarios}:{}),
+  formula_margem_seguranca:'(Preço Justo − Preço Atual) ÷ Preço Justo',
+  formula_upside:'(Preço Justo − Preço Atual) ÷ Preço Atual',
+  nota_independencia:'Referência quantitativa calculada pelo motor sobre FCF/ação implícito e múltiplos dos pares; avalie e critique as premissas de forma independente.',
+ };
 }
 // FII é uma categoria de ativo distinta de ações/REITs. Nunca inferir pelo sufixo 11.
 const FII_FIELDS={cotacao:'preco_referencia',p_vp:'pvp',dy:'dividend_yield',ffo_yield:'ffo_yield',valor_mercado:'valor_mercado_brl',liquidez:'liquidez',qtd_imoveis:'qtd_imoveis',preco_m2:'preco_m2',aluguel_m2:'aluguel_m2',cap_rate:'cap_rate',vacancia:'vacancia'};
