@@ -4662,11 +4662,73 @@ async function aureaWebV1435(rota,q,tk,signal){
   try{if(typeof G.contextoWebParaAgente==="function"){const r=await G.contextoWebParaAgente(rota?.id||"aurea",q,{ativo:tk||null,timeoutMs:9000,signal});if(r)return r;}}catch{}
   try{const t=typeof G.obterResumoFrescoParaAgente==="function"?G.obterResumoFrescoParaAgente(rota?.id||"aurea",tk||null,4):"";return {...vazio,texto:t||""};}catch{return vazio;}
 }
+/* v1530 — Conselho com vários especialistas: UMA chamada independente por especialista pedido, em paralelo,
+ * cada uma pelo mesmo caminho e com a mesma lente que ela teria sozinha (Graham pelo protocolo de fundamentos,
+ * os demais pela análise do economista com aureaTexto(rota do especialista)). Espera todas (tempo limite próprio),
+ * guarda todas — falhas também — e só depois a Áurea consolida (2ª rodada do debate, só com os pareceres recebidos).
+ * Sem histórico do chat nas chamadas individuais, para que um especialista não leia a resposta de outro. */
+async function aureaConselhoMultiV1530(e,opt,ids){
+  const MV=window.DiarioConselhoMultiV1530;
+  const q=opt.pergunta||e,t=e.match(/https?:\/\/\S+/),a=t?t[0]:"",
+    rotaBase=aureaRota(q),geracao=ECO.geracao,titular=syncOwner(),controller=new AbortController(),
+    ativo=()=>ECO.geracao===geracao&&syncOwner()===titular&&!controller.signal.aborted;
+  ECO.controller=controller;
+  ECO.busy=1;ECO.err="";ECO.rascunho="";ECO.rota={id:"conselho",tickers:rotaBase.tickers,motivo:"pedido a "+ids.length+" especialistas"};ecoPaint();
+  const timer=setTimeout(()=>controller.abort(),240000);
+  try{
+    const tk1048=(rotaBase.tickers||[]).find(x=>/^[A-Z]{4}\d{1,2}$/.test(x));
+    const dossie=tk1048?await aureaDossieV1048(tk1048,controller.signal):null;
+    const dossieTxt=aureaDossieTextoV1048(dossie);
+    if(!ativo())return;
+    const web1435=!a&&aureaPrecisaWebV1435(q,rotaBase)?await aureaWebV1435(rotaBase,q,tk1048||rotaBase.tickers?.[0],controller.signal):{texto:"",total:0,fontes:[]};
+    if(!ativo())return;
+    const ctxPub=((e===q?"":e.slice(q.length))+(dossieTxt?"\n"+dossieTxt:"")+(web1435.texto||"")).trim();
+    const rodarUm=async(id)=>{
+      const rota={id,tickers:rotaBase.tickers,motivo:"pedido junto com outros especialistas"};
+      const sinal=AbortSignal.any([controller.signal,AbortSignal.timeout(95000)]);
+      if(id==="graham"&&!a){
+        const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:[]},sinal,titular);
+        return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014):[]};
+      }
+      const e1048=dossieTxt?e.slice(0,Math.max(600,4300-dossieTxt.length))+"\n"+dossieTxt:e;
+      const o=await anxCall({modo:"economista",texto:aureaTexto(e1048+(web1435.texto||""),rota),link:a,hist:[]},{signal:sinal});
+      if(!o?.resposta)throw new Error(o?.erro||"Sem resposta.");
+      return o.resposta;
+    };
+    const {pareceres,registro}=await MV.executar(ids,rodarUm,{timeoutMs:100000});
+    if(!ativo())return;
+    const recebidos=pareceres.filter(p=>p.status==="ok");
+    let consolidacao;
+    if(recebidos.length>=2){
+      try{
+        const j=await aureaDebateCallV1013({fase:"debate",pergunta:q,contexto_publico:ctxPub.slice(0,5000),biblioteca:[],rodada:MV.rodada(pareceres)},AbortSignal.any([controller.signal,AbortSignal.timeout(60000)]),titular);
+        consolidacao={status:"ok",...j.resultado,modelo:j.modelo||""};
+      }catch(x){consolidacao={status:"falhou",motivo:"A consolidação da Áurea não foi concluída ("+String(x?.message||x).slice(0,160)+"). Os pareceres individuais estão preservados acima."};}
+    }else consolidacao={status:"falhou",motivo:recebidos.length?"Só um especialista respondeu; não há o que consolidar.":"Nenhum especialista respondeu."};
+    if(!ativo())return;
+    const nomes=ids.map(id=>MV.NOMES[id]).join(", ");
+    const resposta={titulo:"Conselho · "+nomes,confianca:recebidos.length===ids.length?"média":"baixa",
+      resumo:consolidacao.status==="ok"?consolidacao.sintese:(recebidos.length+" de "+ids.length+" pareceres recebidos. "+consolidacao.motivo),
+      visoes:recebidos.map(p=>({escola:p.nome+" · "+p.papel,argumento:String(p.resposta?.resumo||p.resposta?.veredito||"").slice(0,600)})),
+      multi_v1530:{pareceres,registro:{...registro,armazenadas:pareceres.map(p=>p.id)},consolidacao}};
+    if(dossie)resposta.dossie_v1048=dossie;
+    ECO.l.push({id:Date.now().toString(36),q,em:new Date().toISOString(),r:resposta,por:"conselho",
+      modo:window.DiarioAureaUI?.modoConselho?.()||"objetivo",motivo:"pedido a "+ids.length+" especialistas",tickers:rotaBase.tickers,privado:false,livros:false});
+    ECO.l=ECO.l.slice(-20);
+  }catch(o){
+    if(ECO.geracao===geracao&&syncOwner()===titular){ECO.err=controller.signal.aborted?"A análise demorou demais. Tente novamente.":String(o.message||o);ECO.rascunho=q;}
+  }finally{
+    clearTimeout(timer);
+    if(ECO.geracao===geracao&&syncOwner()===titular){ECO.busy=0;ECO.rota=null;ECO.controller=null;ecoPaint();}
+  }
+}
 async function ecoPergunta(e, opt) {
   e=String(e||"").trim();opt=opt||{};
   if(ECO.owner!==syncOwner())ecoLimpa();
   if(e.length<3||ECO.busy)return;
   const debate=opt.debate===true&&!opt.dadosPrivados;
+  /* v1530: dois ou mais especialistas pedidos → uma chamada por especialista. Um ou nenhum: caminho de sempre. */
+  if(!opt.imagem&&!debate&&!opt.rota&&!opt.dadosPrivados){const ids1530=window.DiarioConselhoMultiV1530?.detectar?.(opt.pergunta||e)||[];if(ids1530.length>=2)return aureaConselhoMultiV1530(e,opt,ids1530);}
   const rota=opt.imagem||debate?{id:"conselho",tickers:aureaRota(opt.pergunta||e).tickers,motivo:debate?"debate solicitado":"análise visual anexada"}:(opt.rota||aureaRota(opt.pergunta||e)),
     q=opt.pergunta||e,t=e.match(/https?:\/\/\S+/),a=t?t[0]:"",
     geracao=ECO.geracao,titular=syncOwner(),controller=new AbortController(),
@@ -4814,6 +4876,7 @@ const ECO_DIR = {
   incerto: ["?", "am", "incerto"],
 };
 function ecoResp(e) {
+  if (e.r && e.r.multi_v1530 && window.DiarioConselhoMultiV1530) return `<div class="card eco-it" data-eco-id="${esc(e.id)}"><div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div><div class="top" style="margin-top:8px"><b style="font-size:18px">${esc(e.r.titulo || "Conselho")}</b></div>${window.DiarioConselhoMultiV1530.html(e.r, esc)}</div>`;
   const t = e.r || {},
     a = (o) =>
       o && o.length
