@@ -243,3 +243,12 @@ test('Garantias v1534: zero Supabase novo e 14 estratégias intactas', () => {
   const catSrc = fs.readFileSync(path.join(ROOT, 'src/shared/conselho-catalogo-v1520.js'), 'utf8');
   assert.ok(!/supabase/i.test(catSrc));
 });
+
+test('v1536: gráfico CDI/S&P 500 concluído ou com falha não volta para "Carregando…" no re-render', () => {
+  const an = fs.readFileSync(path.join(ROOT, 'src/analysis/analises.js'), 'utf8');
+  const ap = fs.readFileSync(path.join(ROOT, 'src/analysis/analises-plus.js'), 'utf8');
+  assert.match(an, /box\.dataset\.scr1388Done='1'\};/);
+  assert.match(an, /soltarConteiner1507\(alvo\);\s*box\.dataset\.scr1388Done='1';/);
+  assert.match(ap, /\[data-scr1388-cdi-box\]\[data-scr1388-done="1"\]/);
+  assert.match(ap, /if\(s\)bx\.replaceWith\(s\)/);
+});

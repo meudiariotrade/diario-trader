@@ -965,8 +965,9 @@ async function carregarGraficoCdi(box,janela='5A'){
  box.dataset.janela1527=janela;
  box.querySelectorAll('[data-scr1388-jan]').forEach(b=>{b.style.outline=b.dataset.scr1388Jan===janela?'2px solid #F59E0B':'none';b.setAttribute('aria-pressed',b.dataset.scr1388Jan===janela?'true':'false')});
  const us=m==='us';
- const falha=msg=>{if(!box.isConnected)return;alvo.innerHTML='<p class="scr-hint">'+msg+'</p><button type="button" class="btn s" data-scr1388-retry="1" style="min-height:40px">Tentar de novo</button>';soltarConteiner1507(alvo)};
+ const falha=msg=>{if(!box.isConnected)return;alvo.innerHTML='<p class="scr-hint">'+msg+'</p><button type="button" class="btn s" data-scr1388-retry="1" style="min-height:40px">Tentar de novo</button>';soltarConteiner1507(alvo);box.dataset.scr1388Done='1'};
  try{
+  delete box.dataset.scr1388Done;
   if(!cdiHistCache.has(tk)||(us&&!cdiHistCache.has('SPX')))alvo.innerHTML='<span style="opacity:.75">Carregando histórico de '+E(tk)+(us?' vs. S&amp;P 500':' vs. CDI')+'…</span>';
   const [candles,ref]=await Promise.all([velas1527(tk),us?velas1527('SPX'):Promise.resolve(null)]);
   if(!box.isConnected)return;
@@ -974,6 +975,7 @@ async function carregarGraficoCdi(box,janela='5A'){
   if(us&&!ref?.length)return falha('Histórico do S&amp;P 500 indisponível agora.');
   alvo.innerHTML=desenharSvgAcaoCdi(tk,candles,us?[]:macroRef1388().cdiMensal,janela,us?ref:null);
   soltarConteiner1507(alvo);
+  box.dataset.scr1388Done='1';
  }catch(e){falha('Não foi possível montar o gráfico de '+E(tk)+'.')}
 }
 /* v1390: Gráfico 2 — Fluxo dos Grandes Fundos BR na Ação (CVM CDA oficial · zero Supabase) */
@@ -1048,11 +1050,13 @@ async function carregarBlocoFundosCvm(box){
  if(!info){
   if(meta)meta.textContent='Sem posição relevante (CVM)';
   alvo.innerHTML='<p class="scr-hint">Menos de 3 fundos institucionais (PL ≥ R$ 50 mi) com posição aberta em '+E(tk)+' na última janela pública da CVM.</p>';
+  box.dataset.scr1390Done='1';
   return;
  }
  if(meta)meta.innerHTML='<b>'+info.nf+' fundos</b> · R$ '+fmt(info.vm,1)+' mi em '+E((base.meses||[]).slice(-1)[0]||'');
  alvo.innerHTML=desenharSvgFundosCvm(tk,info,base.meses||[]);
  soltarConteiner1507(alvo);
+ box.dataset.scr1390Done='1';
 }
 function hidratarFicha1388(rootEl){
  const root=rootEl||d.getElementById('scr-detail');if(!root)return;
