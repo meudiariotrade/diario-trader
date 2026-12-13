@@ -3752,8 +3752,7 @@ function aureaMontarTextoSeguroV1534(pergunta, dossieTxt = "", extraTxt = "", li
   const texto = qUsada + (dossieUsado ? "\n" + dossieUsado : "") + (extraUsado ? extraUsado : "");
   return { texto, truncada, aviso };
 }
-function aureaTexto(e, rota) {
-  const m = rota && AUREA.membros[rota.id];
+function aureaBlocoMacroV1548(e, rota) {
   let extra = "";
   try {
     if ((rota && ["dalio","schwartz","graham","munger","conselho"].includes(rota.id)) || /\b(juros|selic|fed|treasury|us10y|dxy|valuation|capex|transmiss|win|wdo|di\b|ibov|nasdaq|d[oó]lar|meta)\b/i.test(String(e || ""))) {
@@ -3772,6 +3771,11 @@ function aureaTexto(e, rota) {
       }
     }
   } catch {}
+  return extra;
+}
+function aureaTexto(e, rota) {
+  const m = rota && AUREA.membros[rota.id];
+  const extra = aureaBlocoMacroV1548(e, rota);
   if (!m) return extra ? extra.slice(1) + "\n\n" + e : e;
   const identidade1534 = (typeof window !== "undefined" && window.DiarioConselhoCatalogo?.getIdentidade?.(rota.id)) || "";
   const metodo1534 = (typeof window !== "undefined" && window.DiarioConselhoCatalogo?.getMetodo?.(rota.id)) || AUREA_METODO_V1007[rota.id] || "";
@@ -4904,8 +4908,8 @@ async function aureaConselhoMultiV1530(e,opt,ids){
       const seg1534=aureaMontarTextoSeguroV1534(q+(refTxt||""),"","",4500);
       const ctx1539=aureaMontarContextoV1539(dossieTxt,web1435.texto||"",12000);
       const nomeEsp1545=MV.NOMES[rota.id]||rota.id;
-      const macroEsp1545=(rota.id==="schwartz"||rota.id==="dalio")&&(typeof window!=="undefined"&&window.DiarioMacroFiscal?.contextoIA?String(window.DiarioMacroFiscal.contextoIA()||"").slice(0,900):"");
-      const textoEsp1545="A Áurea encaminhou esta pergunta ao especialista "+nomeEsp1545+" no Debate do Conselho. Responda EXCLUSIVAMENTE dentro da sua especialidade metodológica, sem invadir outros papéis nem inventar números."+(macroEsp1545?"\n\n"+macroEsp1545:"")+"\n\n"+seg1534.texto;
+      const macroEsp1545=aureaBlocoMacroV1548(q,rota);
+      const textoEsp1545="A Áurea encaminhou esta pergunta ao especialista "+nomeEsp1545+" no Debate do Conselho. Responda EXCLUSIVAMENTE dentro da sua especialidade metodológica, sem invadir outros papéis nem inventar números."+macroEsp1545+"\n\n"+seg1534.texto;
       const o=await anxCall({modo:"economista",especialista:rota.id,texto:textoEsp1545,contexto:ctx1539,link:a,hist:[]},{signal:sinal});
       if(seg1534.truncada&&o?.resposta)o.resposta.aviso_truncamento=seg1534.aviso;
       if(!o?.resposta)throw new Error(o?.erro||"Sem resposta.");
