@@ -404,12 +404,11 @@ function aplicaProfit(){
   }
  }
  st.nProfit=vivos;st.nProfitFechado=fechados;
- if(st.X){const ra=rotacaoArquivo(st.rows,st.X);if(ra)st.rot=ra}
+ if(st.X&&(st.tab==='radar'||!st.rot)){const ra=rotacaoArquivo(st.rows,st.X);if(ra)st.rot=ra}
  return vivos;
 }
-// v1475: o 1D da rotação é do dia. Vale a variação do Profit (ao vivo ou fechamento de hoje), senão a do mercado de hoje; durante o
-// pregão a variação do arquivo (fechamento anterior) não entra, para a tabela não misturar ontem com hoje.
-function diaSP(t){const x=Date.parse(t||'');return Number.isFinite(x)?new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(x):''}
+// v1475/v1541: o 1D da rotação é do dia. Cache de Intl.DateTimeFormat evita recriar centenas de formatadores por render.
+function diaSP(t){const x=Date.parse(t||'');if(!Number.isFinite(x))return '';const f=diaSP._f||(diaSP._f=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}));return f.format(x)}
 function rotacaoArquivo(D,X){const R=X?.retornos;if(!R||!Object.keys(R).length)return null;const s={};let data='';const aberto=pregaoB3(Date.now());
  for(const[setor,l]of Object.entries(D.porSetor)){const v=l.filter(r=>r.cap&&R[r.ticker]);if(!v.length)continue;const o={n:l.length};
   const val=(r,k)=>{if(k!=='1D')return R[r.ticker]?.[k];if(r.d1!=null&&(r.profit||((r.profitFechado||r.precoFonte==='Mercado / TV')&&diaSP(r.precoEm)>(R[r.ticker]?.data||''))))return r.d1;return aberto?null:R[r.ticker]?.[k]};for(const[k]of PER){const q=v.filter(r=>val(r,k)!=null),tw=q.reduce((a,r)=>a+r.cap,0);o[k]=tw?q.reduce((a,r)=>a+r.cap*val(r,k),0)/tw:null}
@@ -1860,13 +1859,13 @@ function apMorph(a,b){const ac=[...a.childNodes],bc=[...b.childNodes],foco=apFoc
   if(x.nodeType===1&&y.nodeType===1&&x.hasAttribute('data-fa-host')&&y.hasAttribute('data-fa-slot'))continue;
   if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName){a.replaceChild(y,x);continue}
   if(x.nodeType!==1){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;continue}
-  if(x.isEqualNode(y))continue;
+  if(x.childElementCount<=6&&y.childElementCount<=6&&x.isEqualNode(y))continue;
   if(/^(INPUT|SELECT|TEXTAREA)$/.test(x.nodeName)){a.replaceChild(y,x);continue}
   for(const at of [...x.attributes])if(!y.hasAttribute(at.name)&&!apMantem(at.name))x.removeAttribute(at.name);
   for(const at of [...y.attributes])if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);
   if([...x.attributes].some(at=>/^data-.*-init$/.test(at.name)))continue;
   apMorph(x,y)}}
-function render(suave){const el=d.getElementById('ap-root');if(!el){qPortal();return}aplicaProfit();qPortal();const html=corpo();const anterior=el._apHtml!==undefined?el._apHtml:el.hasAttribute('data-ap-v')?st._viewHtml:undefined;if(anterior===html&&el.childElementCount>0){el._apHtml=html;faEncaixa(el);w.DiarioFichaExtras1390?.hidratar?.(el);w.DiarioCaixaReal?.hidratar?.(el);w.DiarioPreco?.pintar?.(el);return;}
+function render(suave){const el=d.getElementById('ap-root');if(!el){qPortal();return}if(suave!=='filtro')aplicaProfit();qPortal();const html=corpo();const anterior=el._apHtml!==undefined?el._apHtml:el.hasAttribute('data-ap-v')?st._viewHtml:undefined;if(anterior===html&&el.childElementCount>0){el._apHtml=html;faEncaixa(el);w.DiarioFichaExtras1390?.hidratar?.(el);w.DiarioCaixaReal?.hidratar?.(el);w.DiarioPreco?.pintar?.(el);return;}
  const abertos=[...el.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
  if((suave==='cotacao'||(apFocado()&&el.contains(apFocado())))&&el.childElementCount>0){const t=d.createElement('template');t.innerHTML=html;apMorph(el,t.content);el._apHtml=html;}else{
  const cdiProntos=new Map();el.querySelectorAll('[data-scr1388-cdi-box][data-scr1388-done="1"]').forEach(bx=>cdiProntos.set((bx.dataset.scr1388CdiBox||'')+'|'+(bx.dataset.scr1388Mkt||''),bx));
@@ -2113,9 +2112,9 @@ d.addEventListener('click',ev=>{const b=ev.target.closest?.('[data-ap-abrir]');i
 d.addEventListener('input',ev=>{const t=ev.target;if(!t.closest?.('#ap-root'))return;
  if(t.dataset.apCalc!=null){calcRun(t.closest('.ap-calcs'));return}
  if(t.dataset.apTf){st.teseEdit[t.dataset.apTf]=t.value;return}
- if(t.dataset.apUsq!=null){st.usF=st.usF||{q:'',preset:'',page:0};st.usF.q=t.value;st.usF.page=0;clearTimeout(st._uq);st._uq=setTimeout(()=>{const p=t.selectionStart;render();const i=d.querySelector('#ap-root [data-ap-usq]');if(i){i.focus();i.setSelectionRange(p,p)}},220);return}
- if(t.dataset.apFiif==='q'){st.fiiF.q=t.value;clearTimeout(st._fq);st._fq=setTimeout(()=>{const p=t.selectionStart;render();const i=d.querySelector('#ap-root [data-ap-fiif="q"]');if(i){i.focus();i.setSelectionRange(p,p)}},220);return}
- if(t.dataset.apF==='q'){st.f.q=t.value;st.f.page=0;clearTimeout(st._q);st._q=setTimeout(()=>{const p=t.selectionStart;render();const i=d.querySelector('#ap-root [data-ap-f="q"]');if(i){i.focus();i.setSelectionRange(p,p)}},250)}
+ if(t.dataset.apUsq!=null){st.usF=st.usF||{q:'',preset:'',page:0};st.usF.q=t.value;st.usF.page=0;clearTimeout(st._uq);st._uq=setTimeout(()=>{const p=t.selectionStart;render('filtro');const i=d.querySelector('#ap-root [data-ap-usq]');if(i&&d.activeElement!==i){i.focus();i.setSelectionRange(p,p)}},260);return}
+ if(t.dataset.apFiif==='q'){st.fiiF.q=t.value;clearTimeout(st._fq);st._fq=setTimeout(()=>{const p=t.selectionStart;render('filtro');const i=d.querySelector('#ap-root [data-ap-fiif="q"]');if(i&&d.activeElement!==i){i.focus();i.setSelectionRange(p,p)}},260);return}
+ if(t.dataset.apF==='q'){st.f.q=t.value;st.f.page=0;clearTimeout(st._q);st._q=setTimeout(()=>{const p=t.selectionStart;render('filtro');const i=d.querySelector('#ap-root [data-ap-f="q"]');if(i&&d.activeElement!==i){i.focus();i.setSelectionRange(p,p)}},280)}
  else if(t.dataset.apF==='nota'){st.f.nota=Number(t.value);t.previousElementSibling&&(t.previousElementSibling.textContent=fmt(st.f.nota,1))}});
 d.addEventListener('change',ev=>{const t=ev.target;if(!t.closest?.('#ap-root'))return;
  if('scrChart' in t.dataset){st.radChartOpen=true;st.radChart=t.value;st.radFocus='';render();return}

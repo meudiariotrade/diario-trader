@@ -2349,18 +2349,17 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     if (main) {
       const existente = main.querySelector('#aurea-inv-v1407');
       if (uiState.ativo) {
-        const { lista, atual } = garantirDossieAtivo(_cacheUniverso);
-        const html = renderEstudioHtml(atual, lista);
-        /* v1533: este montador roda a cada render do app (cotações). Recriar o estúdio a cada vez tirava o foco
-         * da caixa "Investigar" assim que ela era tocada — o teclado fechava e não dava para digitar.
-         * Sem mudança, nada é refeito; com o campo em uso, a atualização espera o campo perder o foco. */
+        /* v1533/v1541: se o usuário já está digitando dentro do estúdio, não regera o HTML pesado nem recria o DOM. */
         const focado = existente && d.activeElement && existente.contains(d.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(d.activeElement.nodeName) ? d.activeElement : null;
-        if (existente && existente.__invHtml === html) { /* igual: não recria */ }
-        else if (focado) {
+        if (focado) {
           if (!focado.__invAdiado) { focado.__invAdiado = 1; focado.addEventListener('blur', () => { focado.__invAdiado = 0; w.requestAnimationFrame(montarNaTela); }, { once: true }); }
+        } else {
+          const { lista, atual } = garantirDossieAtivo(_cacheUniverso);
+          const html = renderEstudioHtml(atual, lista);
+          if (existente && existente.__invHtml === html) { /* igual: não recria */ }
+          else if (existente) { existente.outerHTML = html; const novo = main.querySelector('#aurea-inv-v1407'); if (novo) novo.__invHtml = html; }
+          else { main.insertAdjacentHTML('afterbegin', html); const novo = main.querySelector('#aurea-inv-v1407'); if (novo) novo.__invHtml = html; }
         }
-        else if (existente) { existente.outerHTML = html; const novo = main.querySelector('#aurea-inv-v1407'); if (novo) novo.__invHtml = html; }
-        else { main.insertAdjacentHTML('afterbegin', html); const novo = main.querySelector('#aurea-inv-v1407'); if (novo) novo.__invHtml = html; }
       } else if (existente) {
         existente.remove();
       }
@@ -2584,6 +2583,7 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
 
     doc.addEventListener('diario:render', () => w.requestAnimationFrame(montarNaTela));
     doc.addEventListener('click', (e) => {
+      if (e.target?.matches?.('input,textarea,select,option')) return;
       if (e.target?.closest?.('#an-root')) w.requestAnimationFrame(montarNaTela);
     });
   }
