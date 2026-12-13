@@ -32,6 +32,8 @@
     const arrobas = [...n.matchAll(/@(graham|helmer|livermore|munger|markowitz|schwartz|dalio|dow)\b/gi)].map((m) => m[1].toLowerCase());
     if (/^\s*@/.test(n) && new Set(arrobas).size <= 1) return arrobas.slice(0, 1);
     if (/\b(todos os|os oito|os 8|todo o)\s+(especialistas|conselheiros|conselheiras|conselho)\b/i.test(n) || /\bconselho completo\b/i.test(n)) return ORDEM.slice();
+    /* v1534: "opinião dos especialistas", "mesa redonda", "debate dos especialistas" acionam o Conselho com vários especialistas. */
+    const pedeMesaOuOpiniao = /\b(mesa\s+redonda|opiniao\s+dos?\s+especialistas?|visao\s+dos?\s+especialistas?|o\s+que\s+os\s+especialistas\s+(acham|dizem|pensam)|ouvir\s+os\s+especialistas|reuniao\s+do\s+conselho|debate\s+(dos|entre|com)\s+(os\s+)?especialistas)\b/i.test(n);
     const achados = [];
     for (const id of ORDEM) {
       let rx;
@@ -40,7 +42,12 @@
       const m = rx.exec(n);
       if (m) achados.push([m.index, id]);
     }
-    return achados.sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    const ids = achados.sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    if (pedeMesaOuOpiniao && ids.length < 2) {
+      const painelPadrao = ['graham', 'helmer', 'livermore', 'munger', 'schwartz'];
+      for (const id of painelPadrao) if (!ids.includes(id)) ids.push(id);
+    }
+    return ids;
   }
 
   /* Uma chamada por especialista, em paralelo; espera todas; tempo limite individual. */

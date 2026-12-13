@@ -124,9 +124,21 @@ function applyDre(documents,kind,part,rows,year=ANO){
 // v785: BPA/BPP/DFC-MI com proveniência CVM, sem aproximar CAPEX a fluxo de investimento.
 const cvmAccounts={
  BPA:{'1':'ativo_total_bpa','1.01':'ativo_circulante_bpa','1.02':'ativo_nao_circulante_bpa'},
- BPP:{'2':'passivo_patrimonio_total_bpp','2.01':'passivo_circulante_bpp','2.02':'passivo_nao_circulante_bpp','2.03':'patrimonio_liquido_bpp'},
+ BPP:{'2':'passivo_patrimonio_total_bpp','2.01':'passivo_circulante_bpp','2.02':'passivo_nao_circulante_bpp'},
  DFC_MI:{'6.01':'fluxo_caixa_operacional_dfc','6.02':'fluxo_investimento_total_dfc'}
 };
+// v1534: Bancos/seguradoras no ITR/DFP da CVM usam plano COSIF (PL fica em 2.07 ou 2.xx com descrição "Patrimônio Líquido",
+// enquanto 2.03 em bancos é passivo/provisões). Só mapeia patrimonio_liquido_bpp quando a descrição confirma PL (ou 2.03 sem DS_CONTA legado).
+function resolveStatementKey(statement,cdRaw,dsRaw){
+ const cd=String(cdRaw||'').trim();
+ const ds=String(dsRaw||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ if(statement==='BPP'){
+  if(/^2\.\d{2}$/.test(cd)&&/^patrimonio\s+liquido/.test(ds))return 'patrimonio_liquido_bpp';
+  if(cd==='2.03'&&!ds)return 'patrimonio_liquido_bpp';
+  if(cd==='2.03')return null;
+ }
+ return cvmAccounts[statement][cd]||null;
+}
 function applyStatement(documents,kind,part,rows,year=ANO){
  const match=/^(BPA|BPP|DFC_MI)_(con|ind)$/.exec(part);if(!match)return 0;
  const statement=match[1],group=match[2]==='con'?'consolidado':'individual';
@@ -138,13 +150,14 @@ function applyStatement(documents,kind,part,rows,year=ANO){
    row.DT_FIM_EXERC!==d.competencia)continue;
   const ordem=String(row.ORDEM_EXERC||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
   if(ordem!=='ULTIMO'||!['REAL','BRL'].includes(String(row.MOEDA||'').toUpperCase()))continue;
-  const key=cvmAccounts[statement][String(row.CD_CONTA||'').trim()];
+  const key=resolveStatementKey(statement,row.CD_CONTA,row.DS_CONTA);
   if(!key||d.linhagem[key])continue;
   const n=cvmNumber(row.VL_CONTA);if(n===null)continue;
   d.linhagem[key]={tipo:'conta_contabil_oficial',fonte:'CVM',documento_id:d.documento_id,
    competencia:d.competencia,publicado_em:d.publicado_em,
    arquivo:kind+'_cia_aberta_'+part+'_'+year+'.csv',demonstracao:statement+' '+group,
-   codigo_conta:String(row.CD_CONTA),valor_reportado:n,valor_original_csv:String(row.VL_CONTA),
+   codigo_conta:String(row.CD_CONTA),descricao_conta:row.DS_CONTA?String(row.DS_CONTA).trim():null,
+   valor_reportado:n,valor_original_csv:String(row.VL_CONTA),
    escala_moeda:row.ESCALA_MOEDA||null,periodo_inicio:row.DT_INI_EXERC||null,
    periodo_fim:row.DT_FIM_EXERC,valida_indicador_ttm:false,
    observacao:statement==='DFC_MI'&&row.CD_CONTA==='6.02'?'Fluxo de investimento total não é CAPEX isolado':null};
@@ -216,4 +229,4 @@ async function run(){
  return result;
 }
 if(require.main===module)run().catch(err=>{console.error(err);process.exitCode=1});
-module.exports={parseLine,csvRecords,cvmNumber,candidate,better,applyDre,applyStatement};
+module.exports={parseLine,csvRecords,cvmNumber,candidate,better,applyDre,applyStatement,resolveStatementKey};

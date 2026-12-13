@@ -17,10 +17,16 @@
  };
  // Subtipos bancários/seguradores confirmados por classificação explícita ou razão social.
  // 'Finance' isolado inclui REITs/corretoras; não aplicar regra setorial sem evidência.
+ const BANK_INSURER_TICKER_RX=/^(?:ITUB|BBAS|BBDC|SANB|BPAC|ITSA|BBSE|CXSE|PSSA|IRBR|WIZC|ABCB|BRSR|BMGB|BPAN|PINE|BNBR|BEES|BGIP|BSLI|SULA)\d{1,2}$|^(?:JPM|BAC|WFC|C|GS|MS|USB|PNC|TFC|COF|BK|STT|CB|PGR|ALL|TRV|MET|PRU|AIG|AFL|HIG|CINF|ACGL|BRO|AJG|MMC|AON|NU)$/i;
  function financialSubtype(row){
-  if(!/^(finance|financeiro|financials|financial services)$/i.test(String(row?.setor||row?.sector||'').trim()))return false;
-  const detail=String(row?.segmento||row?.industry||'')+' '+String(row?.empresa||row?.company_name||'');
-  return /(?:\bbanc(?:o|os|orp)?\b|\bunibanco\b|\bbank(?:ing|s)?\b|\bsegur(?:o|os|adora|adoras|idade)?\b|\bresseguros?\b|\binsur(?:ance|er|ers)?\b|\bfinancial\s+holdings?\b|\bholdings?\s+financeiras?\b|\bbco\b|\bjpmorgan\b|\bmorgan\s+stanley\b|\bgoldman\s+sachs\b|\bwells\s+fargo\b|\bcitigroup\b|\bcapital\s+one\b|\bpnc\s+financial\b|\bchubb\b|\bprogressive\s+corporation\b|\ballstate\s+corporation\b|\btravelers\s+companies\b)/i.test(detail);
+  if(!row)return false;
+  const tk=String(row.ticker||row.tk||row.symbol||'').trim().toUpperCase();
+  if(tk&&BANK_INSURER_TICKER_RX.test(tk))return true;
+  const setor=String(row.setor||row.sector||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+  const detail=(String(row.segmento||row.industry||'')+' '+String(row.empresa||row.company_name||row.nome||'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  if(/^(?:bancos?|seguros?|seguradoras?|previdencia\s+e\s+seguros|intermediarios\s+financeiros|bancos\s*&\s*seguros)$/i.test(setor))return true;
+  if(!/^(?:finance|financeiro|financials|financial\s+services|servicos\s+financeiros|intermediarios\s+financeiros|previdencia\s+e\s+seguros)$/i.test(setor))return false;
+  return /(?:\bbanc(?:o|os|orp)?\b|\bunibanco\b|\bitau\b|\bbradesco\b|\bsantander\b|\bbtg\s+pactual\b|\bbanrisul\b|\bporto\s+seguro\b|\bcaixa\s+seguridade\b|\bbb\s+seguridade\b|\birb\b|\bsulamerica\b|\bbank(?:ing|s)?\b|\bsegur(?:o|os|adora|adoras|idade)?\b|\bresseguros?\b|\binsur(?:ance|er|ers)?\b|\bfinancial\s+holdings?\b|\bholdings?\s+financeiras?\b|\bbco\b|\bjpmorgan\b|\bmorgan\s+stanley\b|\bgoldman\s+sachs\b|\bwells\s+fargo\b|\bcitigroup\b|\bcapital\s+one\b|\bpnc\s+financial\b|\bchubb\b|\bprogressive\s+corporation\b|\ballstate\s+corporation\b|\btravelers\s+companies\b)/i.test(detail);
  }
  const financeWeights={
   BR:[{id:'qualidade',name:'Qualidade financeira',weight:30,fields:['roe']},
@@ -704,27 +710,149 @@
   * mostrar o mesmo número em todo o app. Graham √(22,5 × LPA × VPA); Bazin = DPA 12m ÷ yield mínimo (maior entre 6% e
   * juro real + 1,5 p.p., teto 11%); Gordon com Ke = Selic + 3,5 p.p.; bancos por P/VP justificado; cíclicas com
   * EV/EBITDA de meio de ciclo (5,0x) pesando 65%. Preço justo = média dos métodos do perfil do setor. */
+ // v1534: Definição única de Margem de Segurança (Graham: (Justo − Preço) ÷ Justo × 100) separada de Upside ((Justo − Preço) ÷ Preço × 100).
+ function calcMargemSeguranca(justo,preco){
+  const j=finitePositive(justo),p=finitePositive(preco);
+  if(j===null||p===null)return null;
+  return ((j-p)/j)*100;
+ }
+ function calcUpside(justo,preco){
+  const j=finitePositive(justo),p=finitePositive(preco);
+  if(j===null||p===null)return null;
+  return ((j-p)/p)*100;
+ }
+
+ // v1534: Cada número informa seu período de referência explícito (TTM, DFP/ITR, Balanço, Spot, SEC 10-K).
+ function periodoIndicador(row={},campo=''){
+  const k=String(campo||'').toLowerCase();
+  const isUs=String(row?.mercado||row?.market||'').toUpperCase()==='US'||(row?.ticker&&!/^[A-Z]{4}\d{1,2}$/.test(String(row.ticker)));
+  const anoCvm=row?.cvmAno||row?.cvm_ano||(row?.cvm_competencia?String(row.cvm_competencia).slice(0,4):null);
+  const comp=row?.cvm_competencia||row?.referencia_indicadores||row?.competencia||null;
+  const dtPx=String(row?.preco_referencia_em||row?.updated_at||'').slice(0,10);
+  if(k==='preco'||k==='preco_referencia')return dtPx?'Spot ('+dtPx+')':'Spot';
+  if(k==='momentum_12_1')return '12M−1M';
+  if(k==='dist_mm200_pct')return '200 pregões';
+  if(k==='forward_pe')return 'Próx. 12M (est.)';
+  if(k==='pvp'||k==='vpa'||k==='div_liq_ebitda'||k==='divida_liquida_ebitda'||k==='net_debt_ebitda'){
+   if(comp)return 'Balanço '+String(comp).slice(0,10);
+   return isUs?'Últ. balanço (SEC)':'Últ. balanço (ITR/DFP)';
+  }
+  if(k==='margem_ebitda'&&row?.margem_ebitda_fonte&&/DFP\s+\d{4}/i.test(String(row.margem_ebitda_fonte))){
+   const m=String(row.margem_ebitda_fonte).match(/DFP\s+\d{4}/i);
+   return 'CVM '+m[0];
+  }
+  if(k==='dividend_yield'||k==='dy'||k==='dpa_12m'||k==='total_shareholder_yield')return isUs?'12M (SEC/TTM)':'12M (TTM)';
+  if(['pl','lpa','roe','roic','ev_ebitda','ev_fcf','fcf_yield','fcf_margin','margem_liquida','margem_liq','margem_bruta','margem_ebitda','payout_implicito','justo','preco_justo'].includes(k)){
+   if(anoCvm&&row?.recuperadoCvm)return 'CVM DFP '+anoCvm;
+   return isUs?'12M (TTM · SEC)':'12M (TTM)';
+  }
+  return comp?String(comp).slice(0,10):'12M (TTM)';
+ }
+
+ // v1534: Valores absurdos ou inaplicáveis ao setor viram N/D com motivo explícito.
+ const IND_LIMITS_V1534={
+  pl:{min:0.1,max:200,negMotivo:'Prejuízo no período (P/L não positivo)',maxMotivo:'P/L acima de 200x — lucro residual distorcido'},
+  forward_pe:{min:0.1,max:200,negMotivo:'Lucro projetado não positivo',maxMotivo:'Forward P/E acima de 200x — estimativa distorcida'},
+  pvp:{min:0.05,max:50,negMotivo:'Patrimônio líquido negativo ou zerado',maxMotivo:'P/VP acima de 50x — patrimônio residual distorcido'},
+  ev_ebitda:{min:0.1,max:100,negMotivo:'EBITDA negativo ou EV inválido',maxMotivo:'EV/EBITDA acima de 100x — EBITDA residual',naoBanco:true},
+  ev_fcf:{min:0.1,max:150,negMotivo:'Fluxo de caixa livre negativo',maxMotivo:'EV/FCF acima de 150x — FCF residual',naoBanco:true},
+  div_liq_ebitda:{min:-20,max:30,minMotivo:'Caixa líquido/EBITDA fora da faixa realista (< -20x)',maxMotivo:'Alavancagem extrema (> 30x EBITDA) ou EBITDA residual',naoBanco:true},
+  divida_liquida_ebitda:{min:-20,max:30,minMotivo:'Caixa líquido/EBITDA fora da faixa realista (< -20x)',maxMotivo:'Alavancagem extrema (> 30x EBITDA) ou EBITDA residual',naoBanco:true},
+  roe:{min:-150,max:150,minMotivo:'ROE abaixo de -150% — patrimônio comprometido',maxMotivo:'ROE acima de 150% — patrimônio residual ou efeito de recompras'},
+  roic:{min:-100,max:150,minMotivo:'ROIC abaixo de -100% — capital investido distorcido',maxMotivo:'ROIC acima de 150% — base de capital distorcida',naoBanco:true},
+  dividend_yield:{min:0,max:35,minMotivo:'Dividend Yield negativo inválido',maxMotivo:'DY acima de 35% — provável evento não recorrente ou erro de escala'},
+  dy:{min:0,max:35,minMotivo:'Dividend Yield negativo inválido',maxMotivo:'DY acima de 35% — provável evento não recorrente ou erro de escala'},
+  margem_liquida:{min:-200,max:100,minMotivo:'Margem líquida abaixo de -200% — efeito não operacional',maxMotivo:'Margem líquida acima de 100% — ganho não operacional'},
+  margem_ebitda:{min:-200,max:100,minMotivo:'Margem EBITDA abaixo de -200% — distorção operacional',maxMotivo:'Margem EBITDA acima de 100% — fora da faixa contábil'},
+  upside:{min:-95,max:300,minMotivo:'Upside abaixo de -95% — verificar premissas',maxMotivo:'Upside acima de 300% — múltiplo ou lucro provavelmente distorcido'},
+  margemSeguranca:{min:-300,max:90,minMotivo:'Margem de segurança abaixo de -300% — preço muito acima do justo',maxMotivo:'Margem de segurança acima de 90% — verificar distorção no preço justo'}
+ };
+ function sanitizarIndicador(campo,valor,row={}){
+  const k=String(campo||'');
+  const periodo=periodoIndicador(row,k);
+  const lim=IND_LIMITS_V1534[k];
+  const isBanco=Boolean(row?.isBanco||financialSubtype(row)||sectorProfile(row)?.id==='bancos_seguros');
+  if(lim?.naoBanco&&isBanco){
+   return {ok:false,valor:null,exibicao:'N/D',motivo:'Não aplicável a bancos e seguradoras',absurdo:false,inaplicavel:true,bruto:valor??null,periodo};
+  }
+  if(valor===null||valor===undefined||valor===''||!Number.isFinite(Number(valor))){
+   return {ok:false,valor:null,exibicao:'N/D',motivo:'Dado ausente na fonte',absurdo:false,inaplicavel:false,bruto:valor??null,periodo};
+  }
+  const n=Number(valor);
+  if(lim){
+   if(lim.negMotivo&&n<=0)return {ok:false,valor:null,exibicao:'N/D',motivo:lim.negMotivo,absurdo:true,inaplicavel:false,bruto:n,periodo};
+   if(lim.min!=null&&n<lim.min)return {ok:false,valor:null,exibicao:'N/D',motivo:lim.minMotivo||('Valor abaixo do limite realista ('+lim.min+')'),absurdo:true,inaplicavel:false,bruto:n,periodo};
+   if(lim.max!=null&&n>lim.max){
+    // Nos EUA, ROE > 150% com ROIC normal (ex.: Apple/McDonald's por recompras) mantém alerta mas sem inventar
+    const isUs=String(row?.mercado||row?.market||'').toUpperCase()==='US';
+    const roicOk=isUs&&k==='roe'&&Number.isFinite(Number(row?.roic))&&Number(row.roic)>0&&Number(row.roic)<=100&&n<=300;
+    if(!roicOk)return {ok:false,valor:null,exibicao:'N/D',motivo:lim.maxMotivo||('Valor acima do limite realista ('+lim.max+')'),absurdo:true,inaplicavel:false,bruto:n,periodo};
+   }
+  }
+  return {ok:true,valor:n,exibicao:null,motivo:null,absurdo:false,inaplicavel:false,bruto:n,periodo};
+ }
+
  function precoJustoAcao(row={},macro={},opts={}){
   const fin=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null};
   const dv=dynamicValuationBR(row,macro,opts.sectorStats||{});
   const prof=sectorProfile(row);
   const preco=finitePositive(row.preco_referencia??row.preco),cap=finitePositive(row.valor_mercado_brl);
-  const pvp=finitePositive(row.pvp),roe=fin(row.roe);
-  const vpa=preco&&pvp?preco/pvp:finitePositive(row.vpa);
-  const isBanco=typeof opts.isBanco==='boolean'?opts.isBanco:/^bancos/.test(String(prof?.id||''));
-  let justo=dv.justo,precoJustoPB=dv.precoJustoPB,justifiedPB=dv.justifiedPB,metodo=dv.metodoLabel,cicloEvEbitda=null;
-  if(isBanco&&justo==null&&vpa>0&&roe!=null&&roe>4.5){
-   const ke=dv.keNominalPct||14.5,gB=4.5,pbvJ=(roe-gB)/(ke-gB);
-   if(pbvJ>0&&pbvJ<8){justifiedPB=+pbvJ.toFixed(2);precoJustoPB=+(pbvJ*vpa).toFixed(2);justo=precoJustoPB;metodo='P/VP justificado (Ke '+ke.toFixed(1)+'%)'}
-  }
+  const pl=fin(row.pl),pvp=fin(row.pvp),roe=fin(row.roe),roic=fin(row.roic);
+  const ml=fin(row.margem_liquida??row.margem_liq),mEb=fin(row.margem_ebitda);
+  const vpa=preco&&pvp>0?preco/pvp:finitePositive(row.vpa);
+  const isBanco=typeof opts.isBanco==='boolean'?opts.isBanco:(financialSubtype(row)||/^bancos/.test(String(prof?.id||'')));
   const evEb=fin(row.ev_ebitda),dlEb=fin(row.div_liq_ebitda??row.divida_liquida_ebitda);
-  if(prof?.id==='commodities_ciclicas'&&cap>0&&preco>0&&evEb>0){
-   const ac=cap/preco;
-   const dlEst=(dlEb!=null&&evEb!==dlEb)?(cap*dlEb)/(evEb-dlEb):0;
-   const dlOk=Number.isFinite(dlEst)&&Math.abs(dlEst)<cap*3?dlEst:0;
-   const eqCyc=(cap+dlOk)/evEb*5.0-dlOk;
-   const cyc=eqCyc>0&&ac>0?eqCyc/ac:null;
-   if(cyc>0){cicloEvEbitda=cyc;justo=justo>0?(justo*0.35+cyc*0.65):cyc;metodo+=' + EV/EBITDA de ciclo 5,0x (65%)'}
+  let justo=dv.justo,precoJustoPB=dv.precoJustoPB,justifiedPB=dv.justifiedPB,metodo=dv.metodoLabel,cicloEvEbitda=null,motivoIndisponivel=null;
+  if(isBanco){
+   // Bancos/seguradoras nunca usam Graham industrial nem EV/EBITDA; só P/VP justificado + dividendos.
+   if(justo==null&&vpa>0&&roe!=null&&roe>4.5){
+    const ke=dv.keNominalPct||14.5,gB=4.5,pbvJ=(roe-gB)/(ke-gB);
+    if(pbvJ>0&&pbvJ<8){justifiedPB=+pbvJ.toFixed(2);precoJustoPB=+(pbvJ*vpa).toFixed(2);justo=precoJustoPB;metodo='P/VP justificado (Ke '+ke.toFixed(1)+'%)'}
+   }
+  }else if(prof?.id==='construcao_aereas_educacao'||prof?.id==='varejo_consumo_ciclico'){
+   // v1534: Cíclicas estressadas/alavancadas (ex.: AZUL3, AZUL4, CVCB3) com prejuízo, PL negativo ou DL/EBITDA > 4,5x
+   // não podem receber preço justo artificial por múltiplos históricos ou lucro contábil pontual.
+   const estressada=(pl!=null&&pl<=0)||(pvp!=null&&pvp<=0)||(roe!=null&&roe<0)||(ml!=null&&ml<0)||(dlEb!=null&&dlEb>4.5);
+   if(estressada){
+    justo=null;
+    motivoIndisponivel='Cíclica com prejuízo, patrimônio negativo ou alavancagem elevada (DL/EBITDA > 4,5x) — preço justo por múltiplos históricos não aplicável';
+    metodo='N/D · Cíclica em estresse operacional/financeiro';
+   }else if(justo!=null&&preco!=null&&justo>preco*2.5){
+    // Cap conservador para cíclicas não-commodities cujo lucro de pico distorce Graham
+    justo=null;
+    motivoIndisponivel='Preço justo por múltiplos históricos excede 2,5x a cotação em setor cíclico — exige normalização de lucro';
+    metodo='N/D · Múltiplo cíclico distorcido';
+   }
+  }else if(prof?.id==='commodities_ciclicas'){
+   // v1534: Cíclicas de commodities (ex.: PRIO3): EV/EBITDA de meio de ciclo com checagem de consistência de dívida
+   // (nunca zerar dívida silenciosamente quando EV/EBITDA <= DL/EBITDA por descasamento de período).
+   const multCiclo=(mEb!=null&&mEb>=55&&roic!=null&&roic>=15&&(dlEb==null||dlEb<=2.5))?5.5:5.0;
+   const ebitdaDir=finitePositive(row.ebitda_brl),dlDir=fin(row.divida_liquida_brl);
+   if(cap>0&&preco>0&&ebitdaDir>0&&dlDir!=null){
+    const ac=cap/preco,eqCyc=ebitdaDir*multCiclo-dlDir,cyc=eqCyc>0&&ac>0?eqCyc/ac:null;
+    if(cyc>0&&cyc>=preco*0.2&&cyc<=preco*3.0){cicloEvEbitda=cyc;}
+   }else if(cap>0&&preco>0&&evEb>0&&evEb<=25){
+    const ac=cap/preco;
+    const dlConsistente=dlEb==null||(evEb>dlEb+0.5);
+    if(dlConsistente){
+     const dlEst=dlEb!=null?(cap*dlEb)/(evEb-dlEb):0;
+     const dlOk=Number.isFinite(dlEst)&&Math.abs(dlEst)<cap*3?dlEst:null;
+     if(dlOk!==null){
+      const eqCyc=(cap+dlOk)/evEb*multCiclo-dlOk;
+      const cyc=eqCyc>0&&ac>0?eqCyc/ac:null;
+      if(cyc>0&&cyc>=preco*0.2&&cyc<=preco*3.0)cicloEvEbitda=cyc;
+     }
+    }
+   }
+   const baseOk=justo>0&&preco>0&&justo<=preco*3.0?justo:null;
+   if(cicloEvEbitda>0){
+    justo=baseOk?(baseOk*0.35+cicloEvEbitda*0.65):cicloEvEbitda;
+    metodo=(baseOk?metodo+' + ':'')+'EV/EBITDA de ciclo '+multCiclo.toFixed(1).replace('.',',')+'x'+(baseOk?' (65%)':'');
+   }else if(!baseOk&&justo>0){
+    justo=null;
+    motivoIndisponivel='Múltiplos de commodity fora da faixa realista ou períodos inconsistentes (EV/EBITDA vs DL/EBITDA)';
+    metodo='N/D · Dados de ciclo inconsistentes';
+   }
   }
   let proprio=null,bazinHistorico=null,lucroBase=null;
   try{
@@ -735,12 +863,22 @@
   }catch{}
   const ok=x=>x!=null&&Number.isFinite(x)&&x>0?x:null;
   justo=ok(justo);
-  return {graham:ok(dv.graham),bazin:ok(dv.bazinDin),gordon:ok(dv.gordonDin),bazinHistorico:ok(bazinHistorico),proprio:ok(proprio),
+  if(justo!=null&&preco!=null){
+   const uCheck=sanitizarIndicador('upside',calcUpside(justo,preco),row);
+   if(!uCheck.ok&&uCheck.absurdo){
+    motivoIndisponivel=uCheck.motivo;
+    justo=null;
+   }
+  }
+  const margemSeguranca=calcMargemSeguranca(justo,preco);
+  const upside=calcUpside(justo,preco);
+  return {graham:isBanco?null:ok(dv.graham),bazin:ok(dv.bazinDin),gordon:ok(dv.gordonDin),bazinHistorico:ok(bazinHistorico),proprio:ok(proprio),
    precoJustoPB:ok(precoJustoPB),justifiedPB,cicloEvEbitda:ok(cicloEvEbitda),justo,
-   margem:justo&&preco?(justo/preco-1)*100:null,metodo,keNominalPct:dv.keNominalPct,yieldBazinPct:dv.yieldBazinPct,
+   margemSeguranca,upside,margem:margemSeguranca,motivoIndisponivel,
+   periodo:periodoIndicador(row,'justo'),metodo,keNominalPct:dv.keNominalPct,yieldBazinPct:dv.yieldBazinPct,
    lucroBase,isBanco,perfil:prof?.id||null};
  }
 
  function methodology(m){return (weights[m==='US'?'US':'BR']).map(g=>g.name+' '+g.weight+'%').join(' • ')}
- return Object.freeze({diagnostics,qualityFlags,methodology,weights,financeWeights,financialSubtype,groupsFor,definitions:defs,calculate:item,valuationBR,dynamicValuationBR,precoJustoAcao,grahamValor,grahamPorMultiplos,precoTeto:(lucro,payout,acoes,y)=>{const l=finitePositive(lucro),p=pctRatio(payout),a=finitePositive(acoes),r=finitePositive(y);return l!==null&&p!==null&&p>0&&a!==null&&r!==null?l*p/a/r:null},dividendYears,auditLineage,blendValuationBR,auditValuationEvidenceBR,reconcileValuationBR,SECTOR_PROFILES,sectorProfile,sectorRiskAssessment,version:'v2.4-valdin'});
+ return Object.freeze({diagnostics,qualityFlags,methodology,weights,financeWeights,financialSubtype,groupsFor,definitions:defs,calculate:item,valuationBR,dynamicValuationBR,precoJustoAcao,calcMargemSeguranca,calcUpside,periodoIndicador,sanitizarIndicador,grahamValor,grahamPorMultiplos,precoTeto:(lucro,payout,acoes,y)=>{const l=finitePositive(lucro),p=pctRatio(payout),a=finitePositive(acoes),r=finitePositive(y);return l!==null&&p!==null&&p>0&&a!==null&&r!==null?l*p/a/r:null},dividendYears,auditLineage,blendValuationBR,auditValuationEvidenceBR,reconcileValuationBR,SECTOR_PROFILES,sectorProfile,sectorRiskAssessment,version:'v2.5-cert1534'});
 });

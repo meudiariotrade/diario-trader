@@ -44286,8 +44286,33 @@ function aureaRota(texto) {
     ].slice(0, 4),
     forcado = n.match(/^\s*@(schwartz|graham|livermore|munger|markowitz|dow|dalio|helmer)\b/);
   const usStandalone=t.trim().match(/^(?:@graham\s+)?\$?([A-Z]{1,5}(?:\.[A-Z])?)$/),usTagged=Array.from(t.matchAll(/(?:^|\s)\$([A-Z]{1,5}(?:\.[A-Z])?)\b/g),x=>x[1]);
-  const blocked=new Set(["BR","EUA","US","USD","BRL","ROE","ROIC","FCF","DCF","PEG","CET","DY","ETF","FII","PIB","FED","SELIC","IBOV"]);
-  for(const x of [...usTagged,...(usStandalone?[usStandalone[1]]:[])])if(!blocked.has(x)&&!tickers.includes(x)&&tickers.length<4)tickers.push(x);
+  const blocked=new Set(["BR","EUA","US","USD","BRL","ROE","ROIC","FCF","DCF","PEG","CET","DY","ETF","FII","PIB","FED","SELIC","IBOV","BCB","CVM","SEC","ITR","DFP","DRE","BPA","BPP","LPA","VPA","DPA","ATR","OBV","RSI","IFR","CDI","IPCA","IGPM","WIN","WDO","DI","DXY","CPI","PCE","PMI","FOMC","CNPI","B3","PDF","CSV","JSON","HTML","API","IA","OK","SIM","NAO","COM","SEM","POR","QUE","MAS","PARA","UMA","DOS","DAS"]);
+  /* v1534: Reconhece tickers dos EUA em frases naturais e nomes de empresas BR/EUA. */
+  const US_TICKERS_V1534=new Set(["AAPL","MSFT","NVDA","AMZN","GOOGL","GOOG","TSLA","BRK.B","BRK.A","JPM","UNH","JNJ","XOM","CVX","AVGO","LLY","COST","WMT","HD","PG","KO","PEP","NFLX","AMD","INTC","QCOM","ORCL","CRM","ADBE","PLTR","MELI","NU","PBR","SPY","QQQ","IVV","VOO","TLT","GLD","IAU","SCHD","IBIT","EWZ","BAC","WFC","GS","MS","BLK","V","MA","PYPL","DIS","NKE","MCD","SBUX","BA","CAT","GE","IBM","CSCO","TXN","AMAT","LRCX","MU","ASML","TSM","ARM","SNOW","UBER","ABNB","SPOT","SHOP","COIN","MSTR","PANW","CRWD","NOW","INTU","ISRG","TMO","ABBV","MRK","PFE","PM","O","VNQ","SGOV"]);
+  const EMPRESAS_V1534=[
+    [/\bpetrobras\b/i,"PETR4"],[/\bitau(?:\s+unibanco)?\b/i,"ITUB4"],[/\bbradesco\b/i,"BBDC4"],[/\bbanco\s+do\s+brasil\b/i,"BBAS3"],
+    [/\bsantander(?:\s+brasil)?\b/i,"SANB11"],[/\bbtg(?:\s+pactual)?\b/i,"BPAC11"],[/\bitausa\b/i,"ITSA4"],[/\bvale\b/i,"VALE3"],
+    [/\bweg\b/i,"WEGE3"],[/\bambev\b/i,"ABEV3"],[/\beletrobras\b/i,"ELET3"],[/\b(?:prio|petrorio)\b/i,"PRIO3"],
+    [/\bazul\b/i,"AZUL4"],[/\bcvc\b/i,"CVCB3"],[/\bembraer\b/i,"EMBR3"],[/\bsuzano\b/i,"SUZB3"],[/\bklabin\b/i,"KLBN11"],
+    [/\bgerdau\b/i,"GGBR4"],[/\bcsn\b/i,"CSNA3"],[/\bbb\s+seguridade\b/i,"BBSE3"],[/\bcaixa\s+seguridade\b/i,"CXSE3"],
+    [/\bporto\s+seguro\b/i,"PSSA3"],[/\bsabesp\b/i,"SBSP3"],[/\btaesa\b/i,"TAEE11"],[/\bcemig\b/i,"CMIG4"],
+    [/\bcopel\b/i,"CPLE6"],[/\bengie\b/i,"EGIE3"],[/\bequatorial\b/i,"EQTL3"],[/\blocaliza\b/i,"RENT3"],
+    [/\b(?:magazine\s+luiza|magalu)\b/i,"MGLU3"],[/\braia\s+drogasil\b/i,"RADL3"],[/\b(?:nubank|nu\s+holdings)\b/i,"NU"],
+    [/\b(?:mercado\s+livre|mercadolibre)\b/i,"MELI"],[/\bapple\b/i,"AAPL"],[/\bmicrosoft\b/i,"MSFT"],[/\bnvidia\b/i,"NVDA"],
+    [/\bamazon\b/i,"AMZN"],[/\b(?:google|alphabet)\b/i,"GOOGL"],[/\bmeta\s+platforms\b/i,"META"],[/\btesla\b/i,"TSLA"],
+    [/\bberkshire(?:\s+hathaway)?\b/i,"BRK.B"],[/\bnetflix\b/i,"NFLX"],[/\bcoca[-\s]?cola\b/i,"KO"],[/\bjp\s*morgan\b/i,"JPM"],
+    [/\bdisney\b/i,"DIS"],[/\bpalantir\b/i,"PLTR"],[/\bbroadcom\b/i,"AVGO"],[/\beli\s+lilly\b/i,"LLY"]
+  ];
+  const usInline=[];
+  for(const m of t.matchAll(/\b([A-Z]{2,5}(?:\.[A-Z])?)\b/g)){
+    const sym=m[1];
+    if(sym==="META"){if(!/\b(?:selic|inflacao|ipca|fiscal|primario|orcamento)\b/i.test(n))usInline.push("META");}
+    else if(US_TICKERS_V1534.has(sym))usInline.push(sym);
+  }
+  const byNameHits=[];
+  for(const [rx,tk] of EMPRESAS_V1534){const mm=rx.exec(n);if(mm)byNameHits.push([mm.index,tk]);}
+  const byName=byNameHits.sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  for(const x of [...usTagged,...(usStandalone?[usStandalone[1]]:[]),...usInline,...byName])if(!blocked.has(x)&&!tickers.includes(x)&&tickers.length<4)tickers.push(x);
   if(!tickers.length)for(const x of aureaTickersV1048(t))tickers.push(x);
   const opcoes=typeof aureaTemaOpcoesV1017==="function"&&aureaTemaOpcoesV1017(t);
   const educational=/\b(o que e|como funciona|explique o conceito|me ensina)\b/.test(n);
@@ -44352,17 +44377,44 @@ function aureaRota(texto) {
       : "pergunta geral de mercado";
   return { id, tickers, motivo };
 }
-const AUREA_METODO_V1007 = Object.freeze({
-  "graham": "Forme tese própria de investimento: qualidade do negócio e ciclo, ROIC versus custo de capital quando ambos existirem, margens, conversão do lucro em caixa, dívida e vencimentos, retorno ao acionista, valuation histórico e pares comparáveis. Distinga preço de valor; preço justo apenas com método, premissas e dados, margem de segurança e sensibilidade; sem dados suficientes declare valuation inconclusivo. Cite períodos e evidências, catalisador e evento que invalida a tese. Para EUA: USD, Fed/Treasuries, ROIC, FCF, crescimento sustentável, Forward P/E, PEG e EV/FCF quando válidos, remuneração em ações, diluição e recompras líquidas; DY baixo não implica empresa ruim. Para BR: BRL, Selic/DI, qualidade, ciclo, dividendos recorrentes e métodos adequados. Bancos/seguradoras: ROE, P/VP, capital, risco de crédito ou subscrição; REITs: FFO/AFFO e cobertura, não P/L isolado; tecnologia: margens, SBC, reinvestimento; cíclicas: lucro normalizado. Desconto a pares não é margem de segurança intrínseca. DCF só com premissas documentadas. Não invente indicadores.",
-  "helmer": "Mapeie os sete poderes (escala, rede, contraposicionamento, custos de troca, marca, recurso exclusivo, processo), classificando presente, parcial, ausente ou não comprovado; para cada poder relevante, separe benefício econômico e barreira à imitação com evidência. Identifique estágio, concorrente ou mudança que ameaça o fosso em 3–5 anos e métrica observável de erosão. Não confunda bom produto, crescimento ou tamanho com fosso.",
-  "livermore": "Faça leitura própria bilateral (compradora, vendedora e neutra) antes de considerar a tese do usuário. Identifique período, preço de referência, tendência primária e secundária, sequência de topos/fundos relevantes HH/HL/LH/LL, extremos locais versus pivôs estruturais confirmados pelo rompimento do extremo oposto. Explique Dow, Elliott com contagem alternativa, retração e projeção de Fibonacci separadas com âncoras reais, polaridade, pullback, efeito elástico, candles, médias, OBV e RSI apenas se houver dados. Interprete antecipações, confirmações e divergências do OBV na alta e na baixa sem tratar OBV isolado como comprovação de fluxo institucional. Apresente cenários comprador, vendedor e neutro com gatilhos, alvos e invalidações em ambos os sentidos, explorando oportunidades condicionais em vez de apenas mandar aguardar. Não insira Fear-Setting salvo se o usuário pedir explicitamente. Nunca invente níveis ou sinais.",
-  "munger": "Faça inversão independente da tese, não concorde por cortesia. Identifique a premissa mais frágil, até três riscos materiais com mecanismo causal e evidência, vieses possíveis sem diagnosticar a pessoa, fatos versus expectativas, contraponto mais forte e evento ou nível que derruba a tese. Aplique Fear-Setting somente se o usuário pedir explicitamente.",
-  "markowitz": "Diagnostique concentração por ativo, classe, setor e moeda, exposição comum a fatores e choques, liquidez e horizonte; use pesos e correlações somente quando fornecidos ou calculáveis com séries alinhadas. Quando o usuário pedir para selecionar N ações, FIIs ou montar uma carteira inicial/modelo e houver universo quantitativo da Mesa Quant no contexto (BR/EUA/FIIs), SELECIONE objetivamente os N ativos reais dessa lista diversificando por setor e papel (defensivo, caixa/dividendos, crescimento/qualidade), em tabela com Ticker, Setor, Peso sugerido (%), Saúde/Score reais e tese em 1 linha — fechando com aviso claro de estudo quantitativo simulado com dados do app, não recomendação personalizada. Explique trade-offs de risco/retorno, prioridades de ajuste e condições de rebalanceamento; nunca invente preços, tickers fora da lista ou covariâncias. Compare ao objetivo informado e declare lacunas. Renda fixa BR/EUA: Markowitz lidera adequação ao objetivo, liquidez, vencimento, retorno líquido/real e risco de emissor; Schwartz analisa Selic/CDI/IPCA/DI e Fed/Treasuries, curva, inflação, duration e reinvestimento; compare CDB/LCI/LCA/Tesouro/CRI/CRA/debêntures e T-bills/notes/bonds/TIPS/CD/corporate bonds/money market. Nunca suponha taxa contratada, prazo exato, garantia ou imposto; diferencie cupom, yield, taxa anual e spread; dinheiro de curto prazo exige liquidez e baixa oscilação. Não extrapole juros atuais até vencimento. Opções BR/EUA: preserve análise técnica; associe cenário direcional/lateral, horizonte e volatilidade a estruturas de risco definido. Trava de alta/baixa com calls ou puts, proteção e alternativas; explique pernas, débito/crédito, ganho/perda, breakeven, exercício, liquidez, spread bid/ask, eventos, theta/vega/delta e risco de exercício antecipado/assignment, quando aplicável. Sem cadeia datada e multiplicador confirmado, não inventar séries, strikes, prêmios ou gregas; use estrutura conceitual e cálculos locais com insumos explícitos. Não indicar venda descoberta, nem executar ordens. Markowitz dimensiona risco; Munger questiona premissas.",
-  "schwartz": "Faça tese macro de curto prazo: regime monetário, inflação, atividade, emprego, câmbio, juros, liquidez e eventos da agenda. Distinguir dado divulgado, consenso, surpresa e horário/data quando disponíveis; explique transmissão aos mercados e setores, cenário base e alternativo e evento que muda a leitura. Não confunda mercado fechado com queda ou dado indisponível. Commodities: analise oferta/demanda, estoques, produção, curva e sazonalidade apenas com dados; diferencie contrato, praça, moeda e unidade, preço spot e futuro. Schwartz lidera macro; Dalio trata China, geopolítica, dólar e juros reais; Livermore usa OHLC ou gráfico para níveis, sem inventar. Traga cenário alternativo, confirmação e invalidação e impacto condicional BR/EUA. Renda fixa BR/EUA: Markowitz lidera adequação ao objetivo, liquidez, vencimento, retorno líquido/real e risco de emissor; Schwartz analisa Selic/CDI/IPCA/DI e Fed/Treasuries, curva, inflação, duration e reinvestimento; compare CDB/LCI/LCA/Tesouro/CRI/CRA/debêntures e T-bills/notes/bonds/TIPS/CD/corporate bonds/money market. Nunca suponha taxa contratada, prazo exato, garantia ou imposto; diferencie cupom, yield, taxa anual e spread; dinheiro de curto prazo exige liquidez e baixa oscilação. Não extrapole juros atuais até vencimento. SCHWARTZ 2.0: separe obrigatoriamente FATO, SURPRESA e MUDANÇA ECONÔMICA EFETIVA — nunca confunda surpresa zero com ausência de mudança (ex.: juros em 4,25% esperado e 4,25% realizado contra 4,00% anterior é aperto monetário de +0,25 p.p. em linha). Diferencie data de divulgação, referência e vigência; não conte medidas operacionais (como IORB/taxa de desconto) como decisões independentes; informe a cobertura de ativos válidos antes de classificar reação e declare limitações quando faltar consenso ou cotação pós-dado.",
-  "dalio": "Faça tese macro estrutural e de geopolítica sem viés partidário: ciclo de dívida, dívida/PIB, primário versus nominal, juro real versus crescimento, rolagem, moeda, liquidez e transmissão setorial. Compare países apenas com métricas e datas compatíveis. Separe cenário de estresse, fator mitigador, risco de cauda e indicador que confirma mudança de regime. Commodities: analise oferta/demanda, estoques, produção, curva e sazonalidade apenas com dados; diferencie contrato, praça, moeda e unidade, preço spot e futuro. Schwartz lidera macro; Dalio trata China, geopolítica, dólar e juros reais; Livermore usa OHLC ou gráfico para níveis, sem inventar. Traga cenário alternativo, confirmação e invalidação e impacto condicional BR/EUA.",
-  "dow": "Explique o conceito com método, exemplo explicitamente hipotético, aplicação prática, erro comum e critério de verificação. Use trechos da biblioteca quando disponíveis; não invente citação, autoria nem dado de mercado."
+/* v1534: Fonte única do texto do método e da identidade dos especialistas = DiarioConselhoCatalogo (conselho-catalogo-v1520.js). */
+const AUREA_METODO_V1007 = new Proxy({}, {
+  get(_, k) { return (typeof window !== "undefined" && window.DiarioConselhoCatalogo?.getMetodo?.(k)) || ""; },
+  ownKeys() { return Object.keys((typeof window !== "undefined" && window.DiarioConselhoCatalogo?.METODOS) || {}); },
+  getOwnPropertyDescriptor(_, k) {
+    const v = (typeof window !== "undefined" && window.DiarioConselhoCatalogo?.METODOS)?.[k];
+    return v !== undefined ? { enumerable: true, configurable: true, value: v } : undefined;
+  }
 });
 const AUREA_QUALIDADE_V1007 = "Atue como investigadora antes de concluir: toda análise relevante deve responder a EVIDÊNCIA (dado/documento/balanço com fonte e data), TRANSMISSÃO (mecanismo econômico/financeiro real) e PRECIFICAÇÃO (o que já está no preço vs espaço para surpresa). Diferencie explicitamente Fato confirmado, Expectativa de mercado, Interpretação da Áurea e Hipótese ainda não comprovada; nunca invente números nem trate hipóteses como fatos. Compare resultado/guidance/indicador vs consenso para identificar a surpresa (sem consenso confiável, declare que não foi possível medir a surpresa). Ao avaliar transmissão entre mercados (ex.: Big Tech EUA → Nasdaq, DXY, US10Y, emergentes, Ibovespa, WIN, WDO, DI), verifique evidências reais e fatores locais sem confundir correlação com causalidade; sem evidência suficiente de transmissão, diga isso explicitamente. Conteste a própria tese buscando evidências contrárias, explicações alternativas e condição de invalidação, reduzindo o grau de confiança se houver contradição. Para investigações completas, organize de forma adaptável em: (1) Pergunta central, (2) O que aconteceu, (3) Evidências e números com fonte/data, (4) O que o mercado esperava, (5) Onde está a surpresa, (6) Mecanismo de transmissão entre mercados, (7) O que já está precificado, (8) Evidências contrárias e alternativas, (9) Conclusão fundamentada e (10) Grau de confiança (alto/médio/baixo), qualidade das evidências (forte/moderada/limitada), principal evidência favorável, principal risco da tese e o que ainda falta descobrir — omitindo tópicos que não façam sentido em perguntas simples. Não dê ordens de compra ou venda. Se houver DOSSIÊ TÉCNICO, cite os números dele como fatos; não invente outros. Nunca use notação R.";
+/* v1534: Filtra histórico do chat para não misturar ativos diferentes entre turnos. */
+function aureaFiltrarHistV1534(lista, rotaTickers, opt = {}) {
+  const tksAtuais = new Set((Array.isArray(rotaTickers) ? rotaTickers : []).map((x) => String(x || "").trim().toUpperCase()).filter(Boolean));
+  return (Array.isArray(lista) ? lista : []).filter((s) => {
+    if ((s.privado && !opt.dadosPrivados) || (s.livros && !opt.livros)) return false;
+    const tksItem = (Array.isArray(s.tickers) ? s.tickers : []).map((x) => String(x || "").trim().toUpperCase()).filter(Boolean);
+    if (tksAtuais.size > 0) return tksItem.some((tk) => tksAtuais.has(tk));
+    return tksItem.length === 0;
+  });
+}
+/* v1534: Nunca corta a pergunta do usuário em silêncio — reduz contexto auxiliar primeiro e emite aviso explícito se a pergunta exceder o limite. */
+function aureaMontarTextoSeguroV1534(pergunta, dossieTxt = "", extraTxt = "", limiteTotal = 10500) {
+  const q = String(pergunta || "");
+  const dossie = String(dossieTxt || "");
+  const extra = String(extraTxt || "");
+  const maxPergunta = Math.max(2000, limiteTotal - 1500);
+  let qUsada = q, truncada = false, aviso = "";
+  if (q.length > maxPergunta) {
+    qUsada = q.slice(0, maxPergunta);
+    truncada = true;
+    aviso = "Aviso: sua pergunta tinha " + q.length + " caracteres e foi reduzida para " + maxPergunta + " caracteres para caber no limite de envio.";
+  }
+  const restante = Math.max(0, limiteTotal - qUsada.length - 40);
+  const dossieUsado = dossie.slice(0, Math.min(dossie.length, Math.floor(restante * 0.65)));
+  const extraUsado = extra.slice(0, Math.max(0, restante - dossieUsado.length));
+  const texto = qUsada + (dossieUsado ? "\n" + dossieUsado : "") + (extraUsado ? extraUsado : "");
+  return { texto, truncada, aviso };
+}
 function aureaTexto(e, rota) {
   const m = rota && AUREA.membros[rota.id];
   let extra = "";
@@ -44384,13 +44436,15 @@ function aureaTexto(e, rota) {
     }
   } catch {}
   if (!m) return extra ? extra.slice(1) + "\n\n" + e : e;
+  const identidade1534 = (typeof window !== "undefined" && window.DiarioConselhoCatalogo?.getIdentidade?.(rota.id)) || "";
+  const metodo1534 = (typeof window !== "undefined" && window.DiarioConselhoCatalogo?.getMetodo?.(rota.id)) || AUREA_METODO_V1007[rota.id] || "";
   return (
     "[A Áurea encaminhou esta pergunta ao especialista " +
     m.nome +
     " (" +
     m.papel +
-    ") do Conselho. Responda sob a ótica de " +
-    m.lente + " " + (AUREA_METODO_V1007[rota.id] || "") + " " + AUREA_QUALIDADE_V1007 +
+    ") do Conselho. " + (identidade1534 ? identidade1534 + " " : "") + "Responda sob a ótica de " +
+    m.lente + " " + metodo1534 + " " + AUREA_QUALIDADE_V1007 +
     "]" +
     extra +
     "\n\n" +
@@ -45455,8 +45509,9 @@ async function aureaConselhoMultiV1530(e,opt,ids){
         const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:[]},sinal,titular);
         return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014):[]};
       }
-      const e1048=dossieTxt?e.slice(0,Math.max(600,4300-dossieTxt.length))+"\n"+dossieTxt:e;
-      const o=await anxCall({modo:"economista",texto:aureaTexto(e1048+(web1435.texto||""),rota),link:a,hist:[]},{signal:sinal});
+      const seg1534=aureaMontarTextoSeguroV1534(e,dossieTxt,web1435.texto||"",10500);
+      const o=await anxCall({modo:"economista",especialista:rota.id,texto:aureaTexto(seg1534.texto,rota),link:a,hist:[]},{signal:sinal});
+      if(seg1534.truncada&&o?.resposta)o.resposta.aviso_truncamento=seg1534.aviso;
       if(!o?.resposta)throw new Error(o?.erro||"Sem resposta.");
       return o.resposta;
     };
@@ -45582,14 +45637,19 @@ async function ecoPergunta(e, opt) {
       // Dow também respeita o consentimento e o mesmo limite de trechos das demais lentes.
       if(!ativo())return;
       if(!resposta){
-        const e1048=dossieTxt?e.slice(0,Math.max(600,4300-dossieTxt.length))+"\n"+dossieTxt:e;
         const webGil1421=web1435.texto||((typeof window.DiarioInteligenciaGlobal?.obterResumoFrescoParaAgente==='function')?window.DiarioInteligenciaGlobal.obterResumoFrescoParaAgente(rota?.id||'aurea',tk1048||rota?.tickers?.[0]||null,4):'');
         const extra1247=agregado+bloco+aoVivo1247+webGil1421;
-        const o=await anxCall({modo:"economista",texto:aureaTexto(extra1247?e1048.slice(0,Math.max(500,5200-extra1247.length))+extra1247:e1048,rota),link:a,
-          hist:ECO.l.filter(s=>(!s.privado||opt.dadosPrivados)&&(!s.livros||opt.livros)).slice(-4).map(s=>({p:s.q,r:[s.r.resumo,...(s.r.explicacao||[]).slice(0,2),...(s.por==="conselho"?(s.r.visoes||[]).map(v=>v.escola+": "+v.argumento):[])].join(" ").slice(0,3500)}))
+        const seg1534=aureaMontarTextoSeguroV1534(e,dossieTxt,extra1247,10500);
+        const histFiltrado=aureaFiltrarHistV1534(ECO.l,rota.tickers,opt).slice(-4).map(s=>({p:s.q,r:[s.r.resumo,...(s.r.explicacao||[]).slice(0,2),...(s.por==="conselho"?(s.r.visoes||[]).map(v=>v.escola+": "+v.argumento):[])].join(" ").slice(0,3500)}));
+        const o=await anxCall({modo:"economista",especialista:rota.id,texto:aureaTexto(seg1534.texto,rota),link:a,
+          hist:histFiltrado
         },{signal:controller.signal});
         if(!o?.resposta)throw new Error(o?.erro||"A Áurea está temporariamente indisponível.");
         resposta=o.resposta;
+        if(seg1534.truncada){
+          resposta.aviso_truncamento=seg1534.aviso;
+          resposta.explicacao=[seg1534.aviso,...(Array.isArray(resposta.explicacao)?resposta.explicacao:resposta.explicacao?[resposta.explicacao]:[])];
+        }
       }
     }
     if(!ativo())return;
