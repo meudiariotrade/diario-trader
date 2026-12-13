@@ -207,11 +207,11 @@ function cardConfluenciaMacroV1520(r){
   if(!conf)return '';
   const scoreTxt=conf.scoreTotal!=null?conf.scoreTotal+'/100':'N/D';
   const cls=conf.scoreTotal>=70?'pos':conf.scoreTotal!=null&&conf.scoreTotal<45?'neg':'';
-  const pilares=(conf.pilares||[]).map(p=>'<span class="ap-chip">'+E(p.nome)+': <b>'+E(p.score)+'/100</b> ('+E(p.sinal)+')</span>').join(' ');
+  const pilares=(conf.pilares||[]).map(p=>'<span class="ap-chip" style="white-space:normal;max-width:100%">'+E(p.nome)+': <b>'+E(p.score)+'/100</b> ('+E(p.sinal)+')</span>').join(' ');
   const macroLine=macro?'Regime macro: <b>'+E(macro.regime)+'</b> (estresse '+E(macro.estressePts)+'/100 · cobertura '+E(macro.coberturaPct)+'%)':'Regime macro sem dados nesta sessão.';
   const divHtml=conf.divergencias?.length?'<p class="ap-mut" style="margin:6px 0 0;color:var(--warn,#d4a017)">⚠ '+E(conf.divergencias.join(' · '))+'</p>':'';
   const limHtml=conf.limitacoes?.length?'<p class="ap-mut" style="margin:4px 0 0">Lacunas: '+E(conf.limitacoes.slice(0,2).join(' · '))+'</p>':'';
-  return '<section class="ap-card ap-conf-v1520"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3>Confluência &amp; Regime Macro</h3><span class="ap-chip '+cls+'">'+E(scoreTxt)+' · '+E(conf.leitura)+' · Cobertura '+E(conf.coberturaPct)+'%</span></div><p class="ap-mut" style="margin:4px 0 6px">'+macroLine+'</p>'+(pilares?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+pilares+'</div>':'')+divHtml+limHtml+'</section>';
+  return '<section class="ap-card ap-conf-v1520" style="overflow-wrap:anywhere"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0"><h3>Confluência &amp; Regime Macro</h3><span class="ap-chip '+cls+'" style="white-space:normal;max-width:100%;word-break:break-word;line-height:1.3">'+E(scoreTxt)+' · '+E(conf.leitura)+' · Cobertura '+E(conf.coberturaPct)+'%</span></div><p class="ap-mut" style="margin:4px 0 6px">'+macroLine+'</p>'+(pilares?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+pilares+'</div>':'')+divHtml+limHtml+'</section>';
  }catch(_){return ''}
 }
 function cardRankingsAtivoV1519(r,tipo){
@@ -1784,7 +1784,7 @@ function viewTeses(){
    const oosCount=ests.filter(x=>x.validacaoOOS).length;
    const porArea=new Map();
    ests.forEach(x=>porArea.set(x.area,(porArea.get(x.area)||0)+1));
-   const chipsAreas=[...porArea.entries()].map(([a,n])=>'<span class="ap-chip">'+E(a)+': <b>'+n+'</b></span>').join(' ');
+   const chipsAreas=[...porArea.entries()].map(([a,n])=>'<span class="ap-chip" style="white-space:normal;max-width:100%">'+E(a)+': <b>'+n+'</b></span>').join(' ');
    const riscoTxt=hub?'Status <b>'+E(hub.status.toUpperCase())+'</b> · Limites '+hub.limites.ativo+'% ativo / '+hub.limites.setor+'% setor / '+hub.limites.top3+'% Top 3'+(hub.alertas?.length?' · ⚠ '+E(hub.alertas[0]):''):'Motor central pronto.';
    const prevTxt=plAurea&&plAurea.total>0?'Placar Áurea: <b>'+plAurea.acertos+'/'+plAurea.total+'</b> acertos ('+fmt(plAurea.taxa,0)+'%) · Teses: '+tAtivas+' ativas, '+tReal+' realizadas, '+tInv+' invalidadas':'Teses documentadas: <b>'+tAtivas+'</b> ativas · <b>'+tReal+'</b> realizadas · <b>'+tInv+'</b> invalidadas (sem previsões avaliadas no Placar Áurea ainda).';
    return '<details class="ap-card ap-arq-v1521" style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:700;font-size:13.5px">🧭 Arquitetura Unificada · Estratégias ('+ests.length+') · Previsto × Realizado · Risco</summary>'+
@@ -2159,6 +2159,8 @@ html[data-v427-tema=claro] .ap-pill.hot{border-color:rgba(185,28,28,.35);backgro
 .ap-rk-tile b{font-size:16px;color:var(--tx);line-height:1.2}
 .ap-rk-tile small{font-size:11px;line-height:1.25}
 .ap-bt19 summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;font-weight:600;font-size:13.5px;list-style:none}
+.ap-conf-v1520,.ap-arq-v1521{max-width:100%;overflow-wrap:anywhere}
+.ap-conf-v1520 .ap-chip,.ap-arq-v1521 .ap-chip{white-space:normal;max-width:100%;word-break:break-word;line-height:1.3;height:auto}
 .ap-bt19 summary::-webkit-details-marker{display:none}
 .ap-bt19-body{margin-top:10px}
 .ap-bt19-ficha{margin-top:12px}

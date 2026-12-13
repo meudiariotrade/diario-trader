@@ -244,3 +244,9 @@ test('v1522: DiarioEvidenciaEnvelope calcula coberturaPct e confianca corretamen
   assert.equal(env0.coberturaPct, 0);
   assert.equal(env0.confianca, 'baixa');
 });
+
+test('v1523: card Confluência & Macro e Arquitetura Unificada permitem quebra de linha em chips no mobile 390px', () => {
+  const plus = fs.readFileSync(path.join(ROOT, 'src/analysis/analises-plus.js'), 'utf8');
+  assert.match(plus, /\.ap-conf-v1520\s+\.ap-chip[^{]*\{[^}]*white-space:normal/);
+  assert.match(plus, /style="white-space:normal;max-width:100%;word-break:break-word/);
+});
