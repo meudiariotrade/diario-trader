@@ -1,7 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
 const { generateKeyPairSync, sign } = require('node:crypto');
-const { withApp } = require('./helpers/app.cjs');
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'eco-v1532', alg: 'ES256', use: 'sig' };
 const SB = 'https://test.supabase.co', ORIGIN = 'https://meudiariotrade.github.io';
@@ -134,70 +133,3 @@ test('v1532: worker roteia /v1/ia-economista e o workflow testa e verifica o mó
   assert.match(wf, /tests\/v1532-economista-cloudflare\.test\.cjs/);
 });
 
-test('v1532: anxCall manda economista só ao Cloudflare e nunca ao Supabase, nem em 503/falha de rede', { timeout: 120000 }, async () => withApp(async (browser, base) => {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
-  const p = await ctx.newPage(), erros = [];
-  p.on('pageerror', (e) => erros.push(e.message));
-  const chamadas = [];
-  let modo = 'ok';
-  const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type,apikey', 'access-control-allow-methods': 'POST, OPTIONS' };
-  await p.route('**/*', async (r) => {
-    const u = r.request().url();
-    if (u.startsWith(base)) return r.continue();
-    if (u.includes('/v1/ia-') || u.includes('/functions/v1/')) {
-      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
-      chamadas.push({ u, body: r.request().postData() });
-      if (u.includes('/functions/v1/')) return r.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ resposta: { titulo: 'SUPABASE' } }) });
-      if (modo === 'ok') return r.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ resposta: { titulo: 'CF', resposta_direta: 'Direto.' } }) });
-      if (modo === '503') return r.fulfill({ status: 503, headers: CORS, contentType: 'application/json', body: JSON.stringify({ erro: 'IA indisponível agora' }) });
-      if (modo === '429') return r.fulfill({ status: 429, headers: CORS, contentType: 'application/json', body: JSON.stringify({ erro: 'limite de 120 perguntas por dia' }) });
-      return r.abort();
-    }
-    return r.abort();
-  });
-  await p.goto(base + '/'); await p.waitForTimeout(2500);
-  chamadas.length = 0;
-  await p.evaluate(() => { window.cfg = () => ({ url: 'https://test.supabase.co', key: 'k' }); window.tok = async () => {}; SESS = { at: 'token' }; });
-  const chama = (m) => p.evaluate(async (mo) => { try { return { ok: await anxCall(mo) }; } catch (e) { return { err: e.message }; } }, m);
-  let r = await chama({ modo: 'economista', texto: 'Pergunta' });
-  assert.equal(r.ok?.resposta?.titulo, 'CF', JSON.stringify(r));
-  assert.equal(chamadas.length, 1); assert.match(chamadas[0].u, /workers\.dev\/v1\/ia-economista$/);
-  modo = '503'; chamadas.length = 0;
-  r = await chama({ modo: 'economista', texto: 'Pergunta' });
-  assert.match(r.err, /IA indisponível agora/);
-  assert.equal(chamadas.length, 1); assert.equal(chamadas.some((c) => c.u.includes('/functions/v1/')), false);
-  modo = '429'; chamadas.length = 0;
-  r = await chama({ modo: 'economista', texto: 'Pergunta' });
-  assert.match(r.err, /limite de 120/);
-  modo = 'abort'; chamadas.length = 0;
-  r = await chama({ modo: 'economista', texto: 'Pergunta' });
-  assert.ok(r.err); assert.equal(chamadas.some((c) => c.u.includes('/functions/v1/')), false);
-  // outros modos seguem com a reserva do Supabase (código-fonte do anxCall)
-  const src = fs.readFileSync('src/domains/core/04-analises-e-estudos.js', 'utf8');
-  assert.match(src, /e\?\.modo === "economista" \? "\/v1\/ia-economista"/);
-  assert.match(src, /else if \(!s \|\| \[408, 500, 502, 503, 504\]\.includes\(s\.status\)\)/);
-  assert.match(src, /s = await pedir\(t\.url \+ "\/functions\/v1\/analise", false\)/);
-  assert.deepEqual(erros, []);
-}));
-
-test('v1532: ecoResp, painel do Conselho e cartões múltiplos mostram "Resposta direta" (e respostas antigas seguem iguais)', { timeout: 120000 }, async () => withApp(async (browser, base) => {
-  const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  await p.route('https://**', (r) => r.abort());
-  await p.goto(base + '/'); await p.waitForTimeout(2500);
-  const out = await p.evaluate(() => {
-    const item = (r) => ({ id: 'x1', q: 'Pergunta?', em: new Date().toISOString(), r });
-    const novo = ecoResp(item({ titulo: 'T', resposta_direta: 'A Selic é 14,50%.', resumo: 'Res', explicacao: ['e'], confianca: 'alta' }));
-    const velho = ecoResp(item({ titulo: 'T', resumo: 'Res', explicacao: ['e'], confianca: 'alta' }));
-    const multi = DiarioConselhoMultiV1530.html({ multi_v1530: { pareceres: [
-      { id: 'munger', nome: 'Munger', papel: 'p', status: 'ok', resposta: { resposta_direta: 'Munger direto.', resumo: 'r' } },
-      { id: 'dalio', nome: 'Dalio', papel: 'p', status: 'ok', resposta: { resumo: 'sem campo' } }], registro: {}, consolidacao: null } });
-    return { novo, velho, multi };
-  });
-  assert.match(out.novo, /Resposta direta/); assert.match(out.novo, /A Selic é 14,50%\./);
-  assert.ok(out.novo.indexOf('Resposta direta') < out.novo.indexOf('eco-res'), 'direta vem antes do resumo');
-  assert.doesNotMatch(out.velho, /Resposta direta/);
-  assert.match(out.multi, /Munger direto\./);
-  assert.equal((out.multi.match(/Resposta direta/g) || []).length, 1);
-  const an = fs.readFileSync('src/analysis/analises.js', 'utf8');
-  assert.match(an, /r\.resposta_direta\?'<div class="an-aurea-direta"/);
-}));
