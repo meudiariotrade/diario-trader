@@ -4695,13 +4695,13 @@ function aureaLivermoreBaseV1531(ticker,dossie){
   if(!L||!IC||!AM||!pk||!Array.isArray(rows)||rows.length<30)return {erro:"Sem candles diários de "+ticker+" no aparelho (ou módulo técnico indisponível)."};
   const fonte=dossie.fonte||"histórico diário do app";
   const fechadas=L.candlesFechados(rows,{ativo:ticker,fonte,IC,mercadoAberto:dossie.candle_parcial===true});
-  const ctx=AM.preparar({candles:fechadas,ticker,mercado:"BR",bolsa:"B3",tf:"1d",fonte,agora:Date.now()});
+  const ctx=AM.preparar({candles:fechadas,ticker,mercado:"BR",bolsa:"B3",tf:"1d",fonte,agora:Date.now(),tendenciaCentral:{diaria:pk.tendencias?.diaria?.tendencia||null,criterio:pk.tendencias?.diaria?.regra||null}});
   if(!ctx?.ok)return {erro:ctx?.erro||"Poucos candles para analisar."};
   let snapshot=null;try{snapshot=window.DiarioAnalisesPlus?.rowsMap?.()?.get?.(ticker)?.raw||null;}catch{}
   return {L,IC,AM,ENG,pk,fechadas,ctx,snapshot,fonte,indMotor:{...ctx.indicadores},dataMotor:new Date(ctx.dados.ate).toISOString().slice(0,10)};
 }
 function aureaConferirV1531(ticker,B,usuario){
-  return B.L.conferir({ticker,pacote:B.pk,rows:B.fechadas,IC:B.IC,ENG:B.ENG,AM:B.AM,indicadoresMotor:B.indMotor,dataMotor:B.dataMotor,tendenciaMotor:B.ctx.tendencia?.estrutura,snapshot:B.snapshot,usuario:usuario||[]});
+  return B.L.conferir({ticker,pacote:B.pk,rows:B.fechadas,IC:B.IC,ENG:B.ENG,AM:B.AM,indicadoresMotor:B.indMotor,dataMotor:B.dataMotor,tendenciaMotor:B.ctx.tendencia?.estrutura,ctxMotor:B.ctx,verificarFonte:true,snapshot:B.snapshot,usuario:usuario||[]});
 }
 function aureaSemDadosV1531(ticker,motivo){
   return {titulo:"Livermore · leitura técnica",confianca:"baixa",resumo:"Livermore só lê o gráfico e não encontrou dados para "+ticker+": "+motivo+" Nada foi inventado e a análise não foi enviada ao prompt do economista.",explicacao:[],fatos:[],o_que_observar:[],lacunas:[motivo],

@@ -50,6 +50,13 @@
   for(let i=bars.length-n;i<bars.length;i++){const b=bars[i],p=bars[i-1].c;s+=Math.max(b.h-b.l,Math.abs(b.h-p),Math.abs(b.l-p))}
   return s/n;
  }
+ /* v1533 — ATR14 exibido/auditado = Wilder (definição central). O atr() acima é a REGRA do motor (stops, zonas, tolerâncias) e continua igual;
+  * vai para ind.atr14Regra com nome próprio. */
+ function atrWilder(bars,n=14){
+  if(ENG&&ENG.atrWilder){const v=ENG.atrWilder(bars,n);if(fin(v))return v}
+  if(bars.length<n+1)return null;const tr=[];for(let i=1;i<bars.length;i++)tr.push(Math.max(bars[i].h-bars[i].l,Math.abs(bars[i].h-bars[i-1].c),Math.abs(bars[i].l-bars[i-1].c)));
+  let v=tr.slice(0,n).reduce((x,y)=>x+y,0)/n;for(let i=n;i<tr.length;i++)v=(v*(n-1)+tr[i])/n;return v;
+ }
  function rsi(bars,n=14){if(ENG&&ENG.rsi){const v=ENG.rsi(bars,n);return fin(v)?v:null}return null}
  function pivos(bars,escala){
   if(ENG&&ENG.zigzagAdaptativo){const z=ENG.zigzagAdaptativo(bars,{escala});return (z.pivots||[]).filter(p=>p.i>0)}
@@ -270,9 +277,11 @@
   const est=pivosEstruturais(bars);
   const pivI=rotuloSeq(est.pivos),pivM=rotuloSeq(pivos(bars,'macro')),pivO=pivos(bars,'operacional');
   const vol20=bars.slice(-21,-1).reduce((s,b)=>s+b.v,0)/20;
-  const ind={preco:r(px),atr14:r(a),rsi14:r(rsi(bars,14),1),sma20:r(s20.at(-1)),sma50:r(s50.at(-1)),sma200:r(s200.at(-1)),volRel:vol20>0?r(bars.at(-1).v/vol20,2):null,
+  const aW=atrWilder(bars,14);
+  const ind={preco:r(px),atr14:r(fin(aW)?aW:a),atr14Metodo:fin(aW)?'Wilder':'média simples (regra do motor)',atr14Regra:r(a),rsi14:r(rsi(bars,14),1),sma20:r(s20.at(-1)),sma50:r(s50.at(-1)),sma200:r(s200.at(-1)),volRel:vol20>0?r(bars.at(-1).v/vol20,2):null,
    max52:r(Math.max(...bars.slice(tf==='1d'?-252:-200).map(b=>b.h))),min52:r(Math.min(...bars.slice(tf==='1d'?-252:-200).map(b=>b.l)))};
-  return {ok:true,tf,bars,ticker,px,a,s20,s50,s200,est,pivI,pivM,pivO,ind,dt:t=>fmtData(t,tf),entrada};
+  const central=entrada&&entrada.tendenciaCentral&&typeof entrada.tendenciaCentral==='object'?entrada.tendenciaCentral:null;
+  return {ok:true,tf,bars,ticker,px,a,s20,s50,s200,est,pivI,pivM,pivO,ind,central,dt:t=>fmtData(t,tf),entrada};
  }
  /* Cada agente tem o seu coletor: ids com o prefixo do agente (lv- ou au-) e o nome do agente na marcação. */
  function coletor(B,prefixo,agente){
@@ -290,6 +299,8 @@
   const {bars,px,a,s20,s50,s200,pivI,pivM,pivO,tf,dt,entrada}=B;
   const {marcas,add}=coletor(B,'lv','livermore');
   const tend=tendenciaDe(pivI,s50.at(-1),s200.at(-1),px);
+  /* v1533: a leitura do Livermore é a "estrutura de Livermore" (pivôs do ZigZag adaptativo); a tendência diária do app é a central (fractal de 2 barras). Nomes separados, nunca comparados como o mesmo dado. */
+  tend.escala=B.est.escala;tend.metodo='estrutura de Livermore (ZigZag adaptativo, escala '+B.est.escala+')';tend.diaria_central=B.central?B.central.diaria||null:null;
   const zonas=zonasSR(bars,[...pivI,...pivO],a,px);
   for(const p of pivI.slice(-6)){
    add({id:'pv-'+p.type+'-'+p.t,grupo:'estrutura',tipo:p.type==='H'?'topo':'fundo',forma:'ponto',preco:r(p.p),t:p.t,
@@ -316,7 +327,8 @@
   const nomeT={alta:'Tendência de alta',baixa:'Tendência de baixa',lateral:'Lateral',indefinida:'Estrutura indefinida'}[tend.estrutura];
   add({id:'td-'+tend.estrutura,grupo:'tendencia',tipo:'tendencia',forma:'info',t:bars.at(-1).t,rotulo:nomeT,
    justificativa:(tend.topos.length===2?'Topos '+br(tend.topos[0])+' → '+br(tend.topos[1])+' e fundos '+br(tend.fundos[0])+' → '+br(tend.fundos[1])+'. ':'Faltam dois topos e dois fundos confirmados. ')+
-    (fin(B.ind.sma20)&&fin(B.ind.sma50)?'Média de 20 '+(B.ind.sma20>B.ind.sma50?'acima':'abaixo')+' da de 50 ('+br(B.ind.sma20)+' × '+br(B.ind.sma50)+').':''),
+    (fin(B.ind.sma20)&&fin(B.ind.sma50)?'Média de 20 '+(B.ind.sma20>B.ind.sma50?'acima':'abaixo')+' da de 50 ('+br(B.ind.sma20)+' × '+br(B.ind.sma50)+'). ':'')+
+    'Leitura = '+tend.metodo+(tend.diaria_central?'; a tendência diária central do app (topos e fundos fractais de 2 barras, candles fechados) é '+tend.diaria_central+' — outra metodologia, não comparável como o mesmo dado.':'.'),
    confianca:tend.estrutura==='alta'||tend.estrutura==='baixa'?0.65:0.4,evidencia:tend});
   const lt=linhaTendencia(bars,pivI,tend.estrutura,a);
   if(lt){
@@ -724,7 +736,7 @@
  /* Comparação das duas leituras completas no mesmo ativo e período. */
  function compararAgentes(ctx,contexto){
   if(!ctx?.porAgente)return null;
-  const au=ctx.porAgente.aurea,lv=ctx.porAgente.livermore,a=ctx.indicadores.atr14;
+  const au=ctx.porAgente.aurea,lv=ctx.porAgente.livermore,a=ctx.indicadores.atr14Regra??ctx.indicadores.atr14;
   const c=comparar(au.marcas,lv.marcas,a);
   const concordancias=[],discordancias=[];
   for(const x of c.comum){
