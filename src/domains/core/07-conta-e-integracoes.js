@@ -4904,7 +4904,7 @@ async function aureaConselhoMultiV1530(e,opt,ids){
       const seg1534=aureaMontarTextoSeguroV1534(q+(refTxt||""),"","",4800);
       const ctx1539=aureaMontarContextoV1539(dossieTxt,web1435.texto||"",12000);
       const nomeEsp1545=MV.NOMES[rota.id]||rota.id;
-      const textoEsp1545="[Debate do Conselho · Especialista: "+nomeEsp1545+" — responda EXCLUSIVAMENTE dentro da sua especialidade metodológica, sem invadir outros papéis nem inventar números]\n\n"+seg1534.texto;
+      const textoEsp1545="A Áurea encaminhou esta pergunta ao especialista "+nomeEsp1545+" no Debate do Conselho. Responda EXCLUSIVAMENTE dentro da sua especialidade metodológica, sem invadir outros papéis nem inventar números.\n\n"+seg1534.texto;
       const o=await anxCall({modo:"economista",especialista:rota.id,texto:textoEsp1545,contexto:ctx1539,link:a,hist:[]},{signal:sinal});
       if(seg1534.truncada&&o?.resposta)o.resposta.aviso_truncamento=seg1534.aviso;
       if(!o?.resposta)throw new Error(o?.erro||"Sem resposta.");

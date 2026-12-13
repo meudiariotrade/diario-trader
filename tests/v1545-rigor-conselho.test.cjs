@@ -78,6 +78,6 @@ test('v1545: Livermore separa repique técnico de reversão estrutural e Conselh
   assert.match(liv, /reversão estrutural da tendência de baixa só com fechamento acima do pivô em /);
 
   const core = fs.readFileSync('src/domains/core/07-conta-e-integracoes.js', 'utf8');
-  assert.match(core, /textoEsp1545="\[Debate do Conselho · Especialista: "/);
+  assert.match(core, /textoEsp1545="A Áurea encaminhou esta pergunta ao especialista "/);
   assert.match(core, /corteLimpo1545\(partes\.join\("\\n\\n"\),4500\)/);
 });
