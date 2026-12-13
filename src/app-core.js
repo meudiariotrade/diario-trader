@@ -45566,9 +45566,11 @@ async function aureaConselhoMultiV1530(e,opt,ids){
         const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{})},sinal,titular);
         return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014):[]};
       }
-      const seg1534=aureaMontarTextoSeguroV1534(e+(refTxt||""),"","",4200);
+      const seg1534=aureaMontarTextoSeguroV1534(q+(refTxt||""),"","",4800);
       const ctx1539=aureaMontarContextoV1539(dossieTxt,web1435.texto||"",12000);
-      const o=await anxCall({modo:"economista",especialista:rota.id,texto:aureaTexto(seg1534.texto,rota),contexto:ctx1539,link:a,hist:[]},{signal:sinal});
+      const nomeEsp1545=MV.NOMES[rota.id]||rota.id;
+      const textoEsp1545="[Debate do Conselho · Especialista: "+nomeEsp1545+" — responda EXCLUSIVAMENTE dentro da sua especialidade metodológica, sem invadir outros papéis nem inventar números]\n\n"+seg1534.texto;
+      const o=await anxCall({modo:"economista",especialista:rota.id,texto:textoEsp1545,contexto:ctx1539,link:a,hist:[]},{signal:sinal});
       if(seg1534.truncada&&o?.resposta)o.resposta.aviso_truncamento=seg1534.aviso;
       if(!o?.resposta)throw new Error(o?.erro||"Sem resposta.");
       return o.resposta;
@@ -45602,17 +45604,22 @@ async function aureaConselhoMultiV1530(e,opt,ids){
     let val1531=pareceres.find(p=>p.id==="livermore"&&p.status==="ok")?.resposta?.validacao_v1531||null;
     if(!val1531&&dossie&&tk1048){try{const B=aureaLivermoreBaseV1531(tk1048,dossie);if(!B.erro)val1531=B.L.validacaoCompacta(aureaConferirV1531(tk1048,B,[]));}catch{}}
     const aviso1531=val1531?window.DiarioLivermoreTecnico1531?.avisoCritico?.(val1531)||"":"";
+    const corteLimpo1545=(txt,lim)=>{
+      if(txt.length<=lim)return txt;
+      const c=txt.slice(0,lim),k=c.lastIndexOf(" ");
+      return (k>lim*0.7?c.slice(0,k):c).replace(/[,;:.\s-]+$/,"")+"…";
+    };
     const fmtParecer1544=(r)=>{
       const partes=[];
       const res=String(r?.resumo||r?.veredito?.resumo||r?.veredito||"").trim();
       if(res)partes.push(res);
-      const exp=(Array.isArray(r?.explicacao)?r.explicacao:[]).map(x=>String(x||"").trim()).filter(Boolean).slice(0,6);
+      const exp=(Array.isArray(r?.explicacao)?r.explicacao:[]).map(x=>String(x||"").trim()).filter(Boolean).slice(0,8);
       if(exp.length)partes.push(exp.map(x=>"• "+x).join("\n"));
-      const obs=(Array.isArray(r?.o_que_observar)?r.o_que_observar:[]).map(x=>String(x||"").trim()).filter(Boolean).slice(0,4);
+      const obs=(Array.isArray(r?.o_que_observar)?r.o_que_observar:[]).map(x=>String(x||"").trim()).filter(Boolean).slice(0,5);
       if(obs.length)partes.push("Observar: "+obs.join(" | "));
-      const lac=(Array.isArray(r?.lacunas)?r.lacunas:[]).map(x=>String(x||"").trim()).filter(Boolean).slice(0,3);
+      const lac=(Array.isArray(r?.lacunas)?r.lacunas:[]).map(x=>String(x||"").trim()).filter(Boolean).slice(0,4);
       if(lac.length)partes.push("Lacunas: "+lac.join(" | "));
-      return partes.join("\n\n").slice(0,2200);
+      return corteLimpo1545(partes.join("\n\n"),4500);
     };
     const expCons1544=[];
     const obsCons1544=[];

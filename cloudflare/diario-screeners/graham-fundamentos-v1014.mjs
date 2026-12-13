@@ -27,7 +27,8 @@ export function resumoFactualParaEspecialistaV1542(perfis){
   const linhas=['[FUNDAMENTOS OFICIAIS E MERCADO · '+p.ticker+' ('+(p.empresa||p.ticker)+') · '+p.market+' · moeda '+mo+' · setor '+(p.setor||'N/D')+' · atualizado '+(p.snapshot_atualizado_em||'N/D')+(p.defasado?' · ALERTA: SNAPSHOT DEFASADO':'')+']'];
   const dadosStr=(p.dados||[]).filter(d=>d.aplicavel!==false&&Number.isFinite(d.valor)).slice(0,22).map(d=>{
    const val=/market_cap|valor_mercado/.test(d.id)?bi(d.valor,mo):/preco_referencia|lpa|vpa|dpa/.test(d.id)?sym+f(d.valor,2):f(d.valor,2);
-   return d.id+'='+val+' ['+(d.periodo||'N/D')+', '+(d.data||'s/data')+', '+(d.fonte||'N/D')+']';
+   const rot=d.id==='fcf_margin'?'fcf_margin (FCF÷Receita)':d.id==='fcf_yield'?'fcf_yield (FCF÷Valor de Mercado/EV)':d.id;
+   return rot+'='+val+' ['+(d.periodo||'N/D')+', '+(d.data||'s/data')+', '+(d.fonte||'N/D')+']';
   }).join(' ; ');
   if(dadosStr)linhas.push('Indicadores: '+dadosStr);
   if(p.historico_sec){

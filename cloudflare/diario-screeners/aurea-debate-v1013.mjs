@@ -22,20 +22,20 @@ export function normalizarRodadaV1013(raw){
  const seen=new Set(),map=new Map();
  for(const p of raw.pareceres.slice(0,16)){
   if(!IDS.includes(p?.id)||seen.has(p.id))return null;seen.add(p.id);
-  const argumento=txt(p.argumento,900),base=txt(p.base,400);
+  const argumento=txt(p.argumento,1500),base=txt(p.base,400);
   if(!['parecer','lacuna'].includes(p.status)||argumento.length<15||base.length<8)continue;
   map.set(p.id,{id:p.id,escola:LENTES[p.id],status:p.status,argumento,base});
  }
  if(!map.size)return null;
- return {resumo:txt(raw.resumo,1500),pareceres:IDS.map(id=>map.get(id)||{id,escola:LENTES[id],status:'lacuna',argumento:LACUNA,base:'Não fornecido'})};
+ return {resumo:txt(raw.resumo,1800),pareceres:IDS.map(id=>map.get(id)||{id,escola:LENTES[id],status:'lacuna',argumento:LACUNA,base:'Não fornecido'})};
 }
 export function normalizarDebateV1013(raw,rodada){
- if(!obj(raw)||!['sintese','alternativo','confirmacao','invalidacao'].every(k=>txt(raw[k],1800).length>=12))return null;
+ if(!obj(raw)||!['sintese','alternativo','confirmacao','invalidacao'].every(k=>txt(raw[k],2400).length>=12))return null;
  const allowed=new Set(rodada.pareceres.filter(p=>p.status==='parecer').map(p=>p.id));
  const idsValid=ids=>Array.isArray(ids)&&ids.length>=2&&ids.length<=8&&new Set(ids).size===ids.length&&ids.every(x=>allowed.has(x));
- const convergencias=(Array.isArray(raw.convergencias)?raw.convergencias:[]).slice(0,6).flatMap(x=>idsValid(x?.ids)&&txt(x.texto,600).length>=20?[{ids:x.ids,texto:txt(x.texto,600)}]:[]);
- const divergencias=(Array.isArray(raw.divergencias)?raw.divergencias:[]).slice(0,6).flatMap(x=>idsValid([x?.a,x?.b])&&['tese_a','tese_b','replica'].every(k=>txt(x[k],600).length>=15)?[{a:x.a,b:x.b,tese_a:txt(x.tese_a,600),tese_b:txt(x.tese_b,600),replica:txt(x.replica,600)}]:[]);
- return {sintese:txt(raw.sintese,1800),convergencias,divergencias,alternativo:txt(raw.alternativo,800),confirmacao:txt(raw.confirmacao,800),invalidacao:txt(raw.invalidacao,800),lacunas:(Array.isArray(raw.lacunas)?raw.lacunas:[]).slice(0,8).map(x=>txt(x,350)).filter(Boolean)};
+ const convergencias=(Array.isArray(raw.convergencias)?raw.convergencias:[]).slice(0,6).flatMap(x=>idsValid(x?.ids)&&txt(x.texto,700).length>=20?[{ids:x.ids,texto:txt(x.texto,700)}]:[]);
+ const divergencias=(Array.isArray(raw.divergencias)?raw.divergencias:[]).slice(0,6).flatMap(x=>idsValid([x?.a,x?.b])&&['tese_a','tese_b','replica'].every(k=>txt(x[k],700).length>=15)?[{a:x.a,b:x.b,tese_a:txt(x.tese_a,700),tese_b:txt(x.tese_b,700),replica:txt(x.replica,700)}]:[]);
+ return {sintese:txt(raw.sintese,2400),convergencias,divergencias,alternativo:txt(raw.alternativo,1000),confirmacao:txt(raw.confirmacao,1000),invalidacao:txt(raw.invalidacao,1000),lacunas:(Array.isArray(raw.lacunas)?raw.lacunas:[]).slice(0,8).map(x=>txt(x,400)).filter(Boolean)};
 }
 export function normalizarGrahamV1014(raw,perfis,fonte=''){
  if(!obj(raw)||txt(raw.resumo,1500).length<15)return null;

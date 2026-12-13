@@ -321,9 +321,9 @@
   const pend=(proj,dir)=>proj&&proj.operationalActive!==false?proj.levels.filter(l=>!l.hit&&pos(l.price)&&dir*(l.price-close)>0).sort((p,q)=>dir*(p.price-q.price)).map(l=>l.price):[];
   const pa=pend(projAlta,1),pb=pend(projBaixa,-1);
   const lvOf=(proj,r)=>(proj===projAlta?pa:pb).includes(proj?.levels?.find(l=>l.ratio===r)?.price)?proj.levels.find(l=>l.ratio===r).price:null;
-  const buyTarget=pa[0]??(pos(buySide?.plan?.target2a)&&buySide.plan.target2a>close?buySide.plan.target2a:null);
+  const buyTarget=pa[0]??(projAlta&&projAlta.operationalActive===false?null:(pos(buySide?.plan?.target2a)&&buySide.plan.target2a>close?buySide.plan.target2a:null));
   const buyTarget2=pa[1]??null;
-  const sellTarget=pb[0]??(pos(sellSide?.plan?.target2a)&&sellSide.plan.target2a<close?sellSide.plan.target2a:null);
+  const sellTarget=pb[0]??(projBaixa&&projBaixa.operationalActive===false?null:(pos(sellSide?.plan?.target2a)&&sellSide.plan.target2a<close?sellSide.plan.target2a:null));
   const sellTarget2=pb[1]??null;
   const buyProjTag=projAlta&&projAlta.operationalActive===false?'Estrutura anterior concluída':projAlta?(projAlta.confirmed?'Projeção confirmada (pivô rompido)':'Projeção potencial (pivô em formação)'):'Projeção condicional';
   const sellProjTag=projBaixa&&projBaixa.operationalActive===false?'Estrutura anterior concluída':projBaixa?(projBaixa.confirmed?'Projeção confirmada (pivô rompido)':'Projeção potencial (pivô em formação)'):'Projeção condicional';
@@ -341,12 +341,17 @@
   const rvol=pos(met.rvol)?met.rvol:calcRvol(candles);
   const rvolTxt=pos(rvol)?(rvol>=1.3?`volume relativo forte (${fmt(rvol,2)}x a média, valida rompimentos)`:rvol<0.85?`volume relativo fraco (${fmt(rvol,2)}x a média, eleva risco de falso rompimento)`:`volume relativo na média (${fmt(rvol,2)}x)`):'';
   const splitAlert=detectUnadjustedJump(candles);
+  const revPiv=pos(dow.reversalPivot?.price)?dow.reversalPivot.price:null;
+  const compraSoRepique=dow.primaryTrend==='baixa'&&revPiv&&revPiv>resTrigger*1.005;
+  const vendaSoCorrecao=dow.primaryTrend==='alta'&&revPiv&&revPiv<supTrigger*0.995;
 
   const cenarios={
    comprador:{
     titulo:'Cenário Comprador',
-    gatilho:'Fechamento acima de '+fmt(resTrigger)+' com volume acima da média (RVOL ≥ 1,3x), ou defesa em pullback sobre suporte/polaridade com retomada',
-    alvo:buyTarget?buyProjTag+' em '+fmt(buyTarget)+(buyTarget2?' e '+fmt(buyTarget2):''):'Próxima resistência estrutural relevante',
+    gatilho:compraSoRepique
+     ?'Repique técnico de curto prazo com fechamento acima de '+fmt(resTrigger)+' (polaridade) e RVOL ≥ 1,3x; reversão estrutural da tendência de baixa só com fechamento acima do pivô em '+fmt(revPiv)
+     :'Fechamento acima de '+fmt(resTrigger)+' com volume acima da média (RVOL ≥ 1,3x), ou defesa em pullback sobre suporte/polaridade com retomada',
+    alvo:buyTarget?buyProjTag+' em '+fmt(buyTarget)+(buyTarget2?' e '+fmt(buyTarget2):''):(compraSoRepique?'Teste da resistência estrutural / pivô em '+fmt(revPiv)+' (sem projeção altista ativa)':'Próxima resistência estrutural relevante'),
     invalidacao:buyInvalid?'Perda por fechamento abaixo de '+fmt(buyInvalid):'Perda do último fundo confirmado'
    },
    neutro:{
@@ -357,8 +362,10 @@
    },
    vendedor:{
     titulo:'Cenário Vendedor',
-    gatilho:'Fechamento abaixo de '+fmt(supTrigger)+' com expansão de volume (RVOL ≥ 1,3x), ou rejeição em pullback na resistência/polaridade rompida',
-    alvo:sellTarget?sellProjTag+' em '+fmt(sellTarget)+(sellTarget2?' e '+fmt(sellTarget2):''):'Próximo suporte estrutural relevante',
+    gatilho:vendaSoCorrecao
+     ?'Correção de curto prazo com fechamento abaixo de '+fmt(supTrigger)+' e RVOL ≥ 1,3x; reversão estrutural da tendência de alta só com fechamento abaixo do pivô em '+fmt(revPiv)
+     :'Fechamento abaixo de '+fmt(supTrigger)+' com expansão de volume (RVOL ≥ 1,3x), ou rejeição em pullback na resistência/polaridade rompida',
+    alvo:sellTarget?sellProjTag+' em '+fmt(sellTarget)+(sellTarget2?' e '+fmt(sellTarget2):''):(vendaSoCorrecao?'Teste do suporte estrutural / pivô em '+fmt(revPiv)+' (sem projeção baixista ativa)':'Próximo suporte estrutural relevante'),
     invalidacao:sellInvalid?'Recuperação por fechamento acima de '+fmt(sellInvalid):'Superação do último topo confirmado'
    }
   };
@@ -372,8 +379,12 @@
    `Nas médias (MM20 em ${fmt(met.sma20)}, MM50 em ${fmt(met.sma50)}, MM200 em ${fmt(met.sma200)}), ${obvResumo.toLowerCase()}, com IFR14 em ${fmt(met.rsi14,1)}${rvolTxt?' e '+rvolTxt:''}. `+
    (topConf?`A confluência mais próxima concentra ${topConf.fatores.join(', ')} na faixa de ${fmt(topConf.faixa[0])} a ${fmt(topConf.faixa[1])}. `:'')+
    (pol?`${pol.kind} em ${fmt(pol.price)}. `:'')+
-   `Pelo lado comprador, fechamento acima de ${fmt(resTrigger)} libera projeção para ${buyTarget?fmt(buyTarget):'o topo seguinte'} (invalidação abaixo de ${fmt(buyInvalid||supTrigger)}). `+
-   `Pelo lado vendedor, perda fechada de ${fmt(supTrigger)} abre cenário baixista rumo a ${sellTarget?fmt(sellTarget):'o suporte seguinte'} (invalidação acima de ${fmt(sellInvalid||resTrigger)}).`;
+   (compraSoRepique
+    ?`Pelo lado comprador, fechamento acima de ${fmt(resTrigger)} caracteriza apenas repique técnico rumo à resistência/pivô em ${fmt(revPiv)} (reversão estrutural exige fechamento acima de ${fmt(revPiv)}; invalidação abaixo de ${fmt(buyInvalid||supTrigger)}). `
+    :`Pelo lado comprador, fechamento acima de ${fmt(resTrigger)} libera projeção para ${buyTarget?fmt(buyTarget):'o topo seguinte'} (invalidação abaixo de ${fmt(buyInvalid||supTrigger)}). `)+
+   (vendaSoCorrecao
+    ?`Pelo lado vendedor, perda fechada de ${fmt(supTrigger)} caracteriza correção tática rumo ao pivô em ${fmt(revPiv)} (reversão estrutural exige perda de ${fmt(revPiv)}; invalidação acima de ${fmt(sellInvalid||resTrigger)}).`
+    :`Pelo lado vendedor, perda fechada de ${fmt(supTrigger)} abre cenário baixista rumo a ${sellTarget?fmt(sellTarget):'o suporte seguinte'} (invalidação acima de ${fmt(sellInvalid||resTrigger)}).`);
 
   return {ticker:ticker||'',tf,price:close,confluencias,cenarios,fechamento,polaridade:pol,fractality:frac,projAlta,projBaixa,obvResumo,rvol,splitAlert};
  }

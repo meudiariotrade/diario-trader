@@ -3,7 +3,7 @@
 // que a própria Áurea recebeu (dossiê técnico, fundamentos, simulações). Só o número sem
 // lastro é substituído; o raciocínio é preservado.
 
-const NUM_RX=/(?<![\w.,])-?\d{1,3}(?:\.\d{3})+(?:,\d+)?(?![\w])|(?<![\w.,])-?\d+(?:[.,]\d+)?(?![\w])/g;
+const NUM_RX=/(?<![\w.,])-?\d{1,3}(?:\.\d{3})+(?:,\d+)?(?![\d])|(?<![\w.,])-?\d+(?:[.,]\d+)?(?![\d])/g;
 const lerNumero=s=>{
  const t=String(s);
  const n=/^-?\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(t)?t.replace(/\./g,'').replace(',','.'):t.replace(',','.');
@@ -15,11 +15,21 @@ export function numerosDaFonteV1048(fonte){
  return out;
 }
 const PERIODOS=new Set([5,9,10,14,20,21,50,100,200,252]);
+const CALC_VAL_RX=/\b(?:margem de seguran[çc]a|pre[çc]o[- ]justo|valor justo|valor presente|upside|subvalorizad\w*|sobrevalorizad\w*|dcf|fluxo de caixa descontado)\b/i;
+/* v1545: bloqueia cálculos de valuation/margem de segurança que contenham premissas não conferidas na base. */
+export function bloquearCalculoIncompletoV1545(texto){
+ const s=typeof texto==='string'?texto.trim():'';
+ if(!s||!s.includes('(nº não conferido)'))return s;
+ if(CALC_VAL_RX.test(s)){
+  return 'Cálculo de valuation / margem de segurança bloqueado por ausência de premissas verificáveis na base (FCF absoluto, número de ações ou preço justo auditado).';
+ }
+ return s;
+}
 export function conferirNumerosV1048(texto,fonte){
  const s=typeof texto==='string'?texto.trim():'';
  if(!s)return s;
  const base=Array.isArray(fonte)?fonte:numerosDaFonteV1048(fonte);
- return s.replace(NUM_RX,(m,off,full)=>{
+ const out=s.replace(NUM_RX,(m,off,full)=>{
   const n=lerNumero(m);if(!Number.isFinite(n))return m;
   const antes=full.slice(Math.max(0,off-4),off);
   if(/(?:MM|IFR|RSI|ATR|EMA|SMA)\s?$/i.test(antes))return m; // MM200, IFR14
@@ -32,6 +42,7 @@ export function conferirNumerosV1048(texto,fonte){
   const ok=base.some(b=>{const d=Math.abs(Math.abs(b)-a);return d<=Math.max(inteiro?.5:.051,Math.abs(b)*.01);});
   return ok?m:'(nº não conferido)';
  });
+ return bloquearCalculoIncompletoV1545(out);
 }
 
 export const REGRA_UNIVERSAL_EVIDENCIAS_V1084=' REGRA UNIVERSAL DE EVIDÊNCIAS: Nenhum adjetivo relevante sem evidência. Nenhum número sem contexto. Nenhuma conclusão sem fundamentação. Nenhum cenário sem critérios de confirmação e invalidação. Nenhuma estatística sem amostra e período de referência. PROIBIDO usar expressões genéricas como "volume alto", "suporte importante", "resistência forte", "ativo esticado", "empresa barata", "dívida elevada", "fundamento forte" ou "risco elevado" sem quantificação (quanto, comparado com o quê, em qual período, percentil/amostra e evidências contrárias). Diferencie fato observado, cálculo matemático, evidência histórica/estatística, ensinamento metodológico e cenário condicional. Quando a amostra for pequena ou insuficiente, informe explicitamente e nunca trate frequência histórica como probabilidade garantida.';
