@@ -178,10 +178,16 @@ async function build(job){
  const [normal,bold,serif]=await Promise.all([font('pdf-sans.ttf'),font('pdf-sans-bold.ttf'),font('pdf-serif-bold.ttf').catch(()=>null)]);
  const W=595.28,H=841.89,M=43,dark=P.rgb(.07,.09,.12),gold=P.rgb(.83,.63,.09),ink=P.rgb(.11,.14,.18);
  let page,y,pages=0;
- function add(){page=doc.addPage([W,H]);pages++;page.drawRectangle({x:0,y:H-75,width:W,height:75,color:dark});
+ /* v1528: com o kit visual, o estudo sai no mesmo desenho do PDF comparativo (cabeçalho, seções, tabelas reais e rodapé numerado). */
+ const K=w.DiarioPDFKit?.criar?.(doc,P,{sans:normal,bold,serif:serif||bold},{kicker:'PESQUISA  /  RELATÓRIO DE ESTUDO'})||null;
+ const tksTit=(Array.isArray(job?.comando?.tickers)?job.comando.tickers:[]).map(String).filter(Boolean);
+ let primeira=true;
+ function add(){if(K){if(primeira){primeira=false;K.pagina('Relatório de estudo'+(tksTit.length?' — '+tksTit.join(' × '):''),'Pesquisa B3 & EUA · '+new Date().toLocaleDateString('pt-BR')+' · Estudo educacional, não recomendação de investimento')}else K.pagina();pages++;return}
+  page=doc.addPage([W,H]);pages++;page.drawRectangle({x:0,y:H-75,width:W,height:75,color:dark});
   page.drawText('DIÁRIO DE TRADER / PESQUISA',{x:M,y:H-39,font:bold,size:12,color:gold});
   page.drawText('RELATÓRIO DE ESTUDO · ANÁLISES B3 & EUA',{x:M,y:H-55,font:normal,size:8,color:P.rgb(.86,.87,.9)});y=H-100;}
  function line(text,heading=false){
+  if(K){if(heading)K.secao(String(text),3);else K.paragrafo(String(text));return}
   const face=heading?bold:normal,size=heading?11:9,step=heading?18:13;
   const draw=s=>{if(y<65)add();page.drawText(s.slice(0,250),{x:M,y,size,font:face,color:heading?gold:ink});y-=step};
   let wordLine='';
@@ -206,6 +212,7 @@ async function build(job){
    }
   }catch{}
  }
+ const inicioKit=doc.getPageCount();
  add();
  const charts=Array.isArray(r.graficos_pdf)?r.graficos_pdf.slice(0,5):[];
  const fitEditorial=job.comando?.modo==='TECNICO'&&charts.some(chart=>chart.mapa);
@@ -215,6 +222,7 @@ async function build(job){
   .replace(/^.*(?:_IA:|Referências do Cérebro usadas:|Leitura automática do código|A leitura da IA não foi validada)[^\n]*$/gim,'');
  const partes=content.split(/(?=^# Dados e cálculos$)/m);
  function writeReport(markdown){
+  if(K){K.markdown(markdown);return}
   for(const text of markdown.split('\n').slice(0,3500)){
    const heading=/^#{1,4}\s/.test(text),plain=text.replace(/^#{1,4}\s*/,'').replace(/^[>*-]\s*/,'').replace(/\*\*|[_`]/g,'').replace(/\|/g,'   ');
    if(plain.trim())line(plain,heading);else y-=5;
@@ -232,13 +240,13 @@ async function build(job){
    for(const ch of ordered){
     if(!ch.png)continue;
     const picture=await doc.embedPng(ch.png);
-    if(!fitEditorial||chartCount||y<630)add();
+    if(!fitEditorial||chartCount||(K?K.y>212:y<630))add();
     chartCount++;
     line(String(chart.ticker||'')+' · '+ch.title,true);
     if(bundle.central?.ultimoCandle)line('Livermore · Diário · Última barra da série: '+bundle.central.ultimoCandle);
     const width=W-2*M,height=width*ch.height/ch.width;
-    page.drawImage(picture,{x:M,y:y-height-6,width,height});
-    y-=height+26;
+    if(K)K.imagem(picture,width,height,'');
+    else{page.drawImage(picture,{x:M,y:y-height-6,width,height});y-=height+26;}
     line(chart.mapa?.leituras?.[ch.kind]||ch.reading);
    }
   }else if(!chart.mapa){
@@ -248,8 +256,8 @@ async function build(job){
     add();chartCount++;
     line(String(chart.ticker||'')+' · '+visual.title,true);
     const width=W-2*M,height=width*720/1320;
-    page.drawImage(picture,{x:M,y:y-height-6,width,height});
-    y-=height+26;
+    if(K)K.imagem(picture,width,height,'');
+    else{page.drawImage(picture,{x:M,y:y-height-6,width,height});y-=height+26;}
     line('LEITURA TÉCNICA',true);
     line(visual.explanation);
     if(chart.as_of)line('Última barra: '+String(chart.as_of));
@@ -267,7 +275,8 @@ async function build(job){
   line('Este estudo ainda não possui histórico diário suficiente para desenhar os gráficos técnicos.');
  }
  if(w.DiarioFiboVisual?.appendPDF)await w.DiarioFiboVisual.appendPDF({doc,P,tickers:job?.comando?.tickers||[]});
- for(const pg of doc.getPages()){
+ if(K)K.rodapes(inicioKit);
+ else for(const pg of doc.getPages()){
   pg.drawText('Diário de Trader',{x:M,y:24,font:normal,size:6.5,color:P.rgb(.38,.42,.46)});
  }
   doc.setTitle('Pesquisa B3 e EUA — Diário de Trader');doc.setAuthor('Diário de Trader');
@@ -349,7 +358,6 @@ async function buildGraham(ativo,opts={}){
   if(line){if(y<68)newPage('Graham · '+tk,'');page.drawText(line,{x:M,y,font:f,size:sz,color:isHead?gold:ink});y-=step}
   y-=isHead?2:8;
  }
- newPage('Relatório Fundamentalista · Margem de Segurança','Gerado em '+new Date().toLocaleDateString('pt-BR'),true);
  const secs=Array.isArray(ativo?.secoes)&&ativo.secoes.length?ativo.secoes:[
   ['TESE E VEREDITO CONDICIONAL',ativo?.resumo||'Tese fundamentalista condicional baseada nos demonstrativos e indicadores disponíveis.'],
   ['QUALIDADE, MARGENS E ROIC',ativo?.qualidade||'Avaliação de retorno sobre capital, margens operacionais e consistência de geração de caixa.'],
@@ -357,6 +365,20 @@ async function buildGraham(ativo,opts={}){
   ['VALUATION E MARGEM DE SEGURANÇA',ativo?.valuation||'Comparação entre preço de mercado, múltiplos históricos e métodos intrínsecos quando os insumos são válidos.'],
   ['RISCOS E CONDIÇÃO DE INVALIDAÇÃO',ativo?.invalidacao||'Fatores que derrubam a tese e gatilhos objetivos para reavaliação.']
  ];
+ /* v1528: mesmo desenho do PDF comparativo (cabeçalho, seções, tabelas reais, rodapé numerado). */
+ const K=w.DiarioPDFKit?.criar?.(doc,P,{sans:normal,bold,serif:serif||bold},{kicker:'GRAHAM  /  FUNDAMENTALISTA',rodape:'Diário de Trader  •  Graham  •  '+tk})||null;
+ if(K){
+  K.pagina(tk+' — Relatório Fundamentalista · Margem de Segurança','Gerado em '+new Date().toLocaleDateString('pt-BR')+' · Estudo educacional, não recomendação de investimento');
+  for(const [h,body] of secs){
+   K.secao(String(h),2);
+   const t=String(body||'Sem dado confirmado para esta seção.');
+   if(/\n|\|/.test(t))K.markdown(t,{nivelBase:2});else K.paragrafo(t);
+  }
+  K.rodapes(0);
+  doc.setTitle('Graham Fundamentalista '+tk+' · Diário de Trader');doc.setAuthor('Diário de Trader');
+  return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Graham-Fundamentalista-'+tk+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount()};
+ }
+ newPage('Relatório Fundamentalista · Margem de Segurança','Gerado em '+new Date().toLocaleDateString('pt-BR'),true);
  for(const [h,body] of secs){para(h,true);para(body,false)}
  for(let i=0;i<doc.getPageCount();i++){
   const pg=doc.getPages()[i];
@@ -403,6 +425,46 @@ async function buildDossie18(ativo,opts={}){
   }
   if(line){if(y<65)newPage('Dossiê Completo · '+tk,'');page.drawText(line,{x:M,y,font:f,size:sz,color:isHead?gold:ink});y-=step}
   y-=isHead?2:7;
+ }
+ /* v1528: mesmo desenho do PDF comparativo (cabeçalho, seções, tabelas reais, rodapé numerado). */
+ const K=w.DiarioPDFKit?.criar?.(doc,P,{sans:normal,bold,serif:serif||bold},{kicker:'DOSSIÊ COMPLETO  /  18 CAPÍTULOS',rodape:'Diário de Trader  •  Dossiê Completo  •  '+tk})||null;
+ if(K){
+  const textos=ativo?.capitulos||{};
+  if(!ativo?.tecnico?.valid&&Array.isArray(ativo?.candles)&&ativo.candles.length>=20)await garantirMotorTecnico();
+  const livBundle=w.DiarioLivermoreGraficos?.renderAll&&Array.isArray(ativo?.candles)&&ativo.candles.length>=20
+   ?w.DiarioLivermoreGraficos.renderAll({ticker:tk,analysis:ativo.tecnico,candles:ativo.candles,tf:opts.tf||'1d',theme:'light'}):null;
+  const texto=t=>{const v=String(t||'');if(/\n|\|/.test(v))K.markdown(v,{nivelBase:2});else K.paragrafo(v)};
+  K.pagina(tk+' — Dossiê Completo Integrado · Áurea, Livermore e Conselho','Classe: '+tipo.toUpperCase()+' · Gerado em '+new Date().toLocaleDateString('pt-BR')+' · Estudo educacional, não recomendação de investimento');
+  K.secao('Sumário dos 18 capítulos',2);
+  K.tabela(['Cap.','Capítulo'],capitulos.map(c=>{const m=/^(\d+)\s*·\s*(.*)$/.exec(c);return m?[m[1],m[2]]:['',c]}),{larg:[1,12]});
+  K.pagina('Fundamentos, Macro e Crítica · '+tk,'Capítulos 01 a 10');
+  for(let i=0;i<10;i++){
+   K.secao(capitulos[i],2);
+   texto(textos[i+1]||textos[String(i+1)]||'Leitura estruturada conforme evidências disponíveis para '+tk+' nesta revisão.');
+  }
+  for(let g=0;g<4;g++){
+   const ch=livBundle?.charts?.[g]||null;
+   K.pagina(capitulos[10+g],ch?.subtitle||'Análise gráfica condicional');
+   if(ch?.png){
+    const pic=await doc.embedPng(ch.png);
+    const wChart=K.CW,hChart=wChart*ch.height/ch.width;
+    K.imagem(pic,wChart,hChart,'');
+   }
+   K.secao('Leitura técnica',2);
+   texto(ch?.reading||textos[11+g]||'Histórico insuficiente para plotagem completa deste gráfico.');
+  }
+  K.pagina('Síntese Operacional, Conselho e Risco · '+tk,'Capítulos 15 a 18');
+  K.secao(capitulos[14],2);
+  texto(livBundle?.synthesis?.fechamento||textos[15]||'Confluências e cenários condicionais Comprador, Neutro e Vendedor.');
+  K.secao(capitulos[15],2);
+  texto(textos[16]||ativo?.debate||'Convergências e divergências materiais entre as lentes do Conselho, com réplica específica.');
+  K.secao(capitulos[16],2);
+  texto(textos[17]||'Adequação de peso, correlação e proteção de capital conforme perfil de risco.');
+  K.secao(capitulos[17],2);
+  texto(textos[18]||'Condições objetivas de confirmação por fechamento, invalidação estrutural e agenda de acompanhamento.');
+  K.rodapes(0);
+  doc.setTitle('Dossiê Completo '+tk+' · Diário de Trader');doc.setAuthor('Diário de Trader');
+  return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Dossie-Completo-18Cap-'+tk+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount(),capitulos};
  }
  newPage('Dossiê Completo Integrado · Áurea, Livermore e Conselho','Classe: '+tipo.toUpperCase()+' · Gerado em '+new Date().toLocaleDateString('pt-BR'),true);
  para('SUMÁRIO DOS 18 CAPÍTULOS',true);

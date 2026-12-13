@@ -3409,6 +3409,9 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
  const doc=await PL.PDFDocument.create();
  const font=await doc.embedFont(PL.StandardFonts.Helvetica);
  const bold=await doc.embedFont(PL.StandardFonts.HelveticaBold);
+ /* v1528: o dossiê usa o kit visual padrão (cabeçalho escuro, seções douradas, tabelas reais, rodapé numerado); sem o kit, o desenho antigo continua. */
+ const serifDossie=await doc.embedFont(PL.StandardFonts.TimesRomanBold);
+ const KP=root.DiarioPDFKit?.criar?.(doc,PL,{sans:font,bold,serif:serifDossie},{kicker:'RESEARCH QUANTITATIVO  /  MESA QUANT & EQUITY RESEARCH',rodape:'Diário de Trader  •  Research Quantitativo  •  Ambiente simulado educacional, não constitui recomendação individualizada'})||null;
 
  // Coleta lista única de ativos para logos + mini-gráficos
  const itensGraf=[];
@@ -3458,18 +3461,18 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
  }
 
  prog('Diagramando relatório institucional…');
- const W=595.28,H=841.89,M=34,maxW=W-M*2,FOOT_H=26;
- const cNavy=PL.rgb(0.043,0.075,0.141);
- const cGold=PL.rgb(0.831,0.686,0.216);
- const cDark=PL.rgb(0.06,0.09,0.16);
- const cSub=PL.rgb(0.24,0.30,0.39);
- const cMut=PL.rgb(0.42,0.48,0.56);
- const cBgCard=PL.rgb(0.976,0.984,0.994);
- const cBgAlt=PL.rgb(0.945,0.962,0.982);
- const cBorder=PL.rgb(0.84,0.88,0.93);
+ const W=595.28,H=841.89,M=KP?KP.M:34,maxW=KP?KP.CW:W-M*2,FOOT_H=26;
+ const cNavy=KP?KP.C.ink:PL.rgb(0.043,0.075,0.141);
+ const cGold=KP?KP.C.gold:PL.rgb(0.831,0.686,0.216);
+ const cDark=KP?KP.C.ink:PL.rgb(0.06,0.09,0.16);
+ const cSub=KP?KP.C.text:PL.rgb(0.24,0.30,0.39);
+ const cMut=KP?KP.C.muted:PL.rgb(0.42,0.48,0.56);
+ const cBgCard=KP?KP.C.paper:PL.rgb(0.976,0.984,0.994);
+ const cBgAlt=KP?KP.C.panel:PL.rgb(0.945,0.962,0.982);
+ const cBorder=KP?KP.C.rule:PL.rgb(0.84,0.88,0.93);
  const cWhite=PL.rgb(1,1,1);
- const cGreen=PL.rgb(0.05,0.58,0.38);
- const cRed=PL.rgb(0.82,0.18,0.22);
+ const cGreen=KP?KP.C.green:PL.rgb(0.05,0.58,0.38);
+ const cRed=KP?KP.C.red:PL.rgb(0.82,0.18,0.22);
  const cChartBg=PL.rgb(0.067,0.094,0.153);
  const cChartGrid=PL.rgb(0.14,0.19,0.28);
  const cChartMm=PL.rgb(0.22,0.74,0.97);
@@ -3487,8 +3490,11 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
   op:PL.rgb(0.05,0.45,0.56)
  };
 
- let page=doc.addPage([W,H]),y=H-M;
+ let page=KP?null:doc.addPage([W,H]),y=H-M;
+ /* Ponte com o kit: o kit conta o Y a partir do topo; este código, a partir da base. */
+ const viaKit=fn=>{KP.y=H-y;fn();page=KP.pg;y=H-KP.y;};
  const novaPagina=()=>{
+  if(KP){KP.pagina();page=KP.pg;y=H-KP.y;return;}
   page=doc.addPage([W,H]);
   // Faixa superior discreta nas páginas internas
   page.drawRectangle({x:0,y:H-24,width:W,height:24,color:cNavy});
@@ -3498,7 +3504,7 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
   page.drawText(rTxt,{x:W-M-font.widthOfTextAtSize(rTxt,7.5),y:H-16,size:7.5,font,color:PL.rgb(0.78,0.83,0.90)});
   y=H-42;
  };
- const checkY=(need=24)=>{if(y-need<M+FOOT_H)novaPagina();};
+ const checkY=(need=24)=>{if(KP?(y-need<H-778):(y-need<M+FOOT_H))novaPagina();};
 
  const wrapW=(txt,f,sz,w)=>{
   const words=safe(txt).split(' '),lines=[];let cur='';
@@ -3590,6 +3596,11 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
 
  /* ---------- PÁGINA 1: CAPA & SUMÁRIO EXECUTIVO ---------- */
  const CAPA_H=118;
+ if(KP){
+  KP.pagina(titulos[escopo]||titulos.todas,'Competencia '+mesRef+'  |  Gerado em '+dataStr+'  |  Logos & Mini-graficos 1D  |  '+MODELO_VER);
+  page=KP.pg;y=H-KP.y;
+  if(reg)viaKit(()=>KP.destaque('Regime de mercado',safe(reg.rotulo||'Neutro').slice(0,40)+'  |  '+safe(fmt(reg.pctAcimaMM200,0)+'% acima da MM200')));
+ }else{
  page.drawRectangle({x:0,y:H-CAPA_H,width:W,height:CAPA_H,color:cNavy});
  page.drawRectangle({x:0,y:H-CAPA_H-3,width:W,height:3,color:cGold});
  page.drawText(safe('DIARIO DE TRADER | MESA QUANTITATIVA & EQUITY RESEARCH ('+MODELO_VER+')'),{x:M,y:H-28,size:8,font:bold,color:cGold});
@@ -3605,6 +3616,7 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
   page.drawText(safe(fmt(reg.pctAcimaMM200,0)+'% acima da MM200'),{x:rx+8,y:ry+10,size:7.5,font,color:PL.rgb(0.75,0.82,0.90)});
  }
  y=H-CAPA_H-20;
+ }
 
  // Painel Executivo de 6 KPIs
  const retAvg=arr=>{
@@ -3620,13 +3632,14 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
   {tit:'OPCOES (TRAVAS)',val:ops.length+' ativas',sub:'100% risco definido',cor:MESAS_COR.op}
  ];
  const kw=(maxW-16)/3,kh=46;
+ if(KP)checkY(kh*2+30);
  for(let i=0;i<kpiData.length;i++){
   const colIdx=i%3,rowIdx=Math.floor(i/3);
   const kx=M+colIdx*(kw+8),ky=y-rowIdx*(kh+8)-kh;
   const kd=kpiData[i];
   page.drawRectangle({x:kx,y:ky,width:kw,height:kh,color:cBgCard,borderColor:cBorder,borderWidth:0.8});
-  page.drawRectangle({x:kx,y:ky+kh-3,width:kw,height:3,color:kd.cor});
-  page.drawText(safe(kd.tit),{x:kx+8,y:ky+kh-14,size:6.8,font:bold,color:kd.cor});
+  page.drawRectangle({x:kx,y:ky+kh-3,width:kw,height:3,color:KP?cGold:kd.cor});
+  page.drawText(safe(kd.tit),{x:kx+8,y:ky+kh-14,size:6.8,font:bold,color:KP?cGold:kd.cor});
   page.drawText(safe(kd.val),{x:kx+8,y:ky+18,size:12,font:bold,color:cDark});
   page.drawText(safe(kd.sub).slice(0,28),{x:kx+8,y:ky+6,size:7.2,font,color:cMut});
  }
@@ -3634,6 +3647,8 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
 
  // Nota Editorial do Comitê Quantitativo
  const notaTxt='Metodologia Institucional: este dossie consolida as carteiras quantitativas (Acoes BR com limite setorial e histerese Top 25, Acoes EUA em dolar, FIIs com spread real sobre NTN-B e ETFs All Weather ajustados ao regime), alem de operacoes taticas de Swing Trade (preco e data de entrada travados durante o pregao) e travas verticais de Opcoes com risco 100% definido. Cada card inclui logo oficial, mini-grafico de 60 pregoes com MM20 e niveis-chave, tese de entrada e criterio objetivo de saida.';
+ if(KP)viaKit(()=>KP.destaque('Nota do Comitê Quantitativo & Metodologia',notaTxt));
+ else{
  const notaLines=wrapW(notaTxt,font,8,maxW-18);
  const notaH=notaLines.length*11+22;
  page.drawRectangle({x:M,y:y-notaH,width:maxW,height:notaH,color:cBgAlt,borderColor:cBorder,borderWidth:0.8});
@@ -3642,9 +3657,11 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
  let ny=y-25;
  for(const ln of notaLines){page.drawText(ln,{x:M+10,y:ny,size:8,font,color:cSub});ny-=11;}
  y-=notaH+14;
+ }
 
  // Helper: Faixa de Seção + Tabela Resumo Executiva
  const drawSectionHeader=(titulo,sub,cor)=>{
+  if(KP){checkY(96);viaKit(()=>{KP.secao(titulo,2);if(sub)KP.paragrafo(sub,{size:8,color:KP.C.muted,depois:4});});return;}
   checkY(64);
   const sh=26;
   page.drawRectangle({x:M,y:y-sh,width:maxW,height:sh,color:cor});
@@ -3656,8 +3673,38 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
   y-=sh+8;
  };
 
+ /* Tabela no desenho do kit (cabeçalho escuro, linhas alternadas, números à direita); só as colunas de texto longo encolhem, para "R$ 17.500,00" não quebrar. */
+ const tabelaKP=(cab,rows)=>viaKit(()=>{
+  const n=cab.length,sz=8.2,pad=7,CWk=KP.CW,Mk=KP.M,sf=v=>safe(v);
+  const num=v=>/^[\s(+\-]*(R\$|US\$|\$)?\s*[+\-]?\d[\d.,]*\s*(%|x|pp|p\.p\.)?[\s)]*$/i.test(v)||/^(N\/D|-|—)$/i.test(v.trim());
+  const nat=Array.from({length:n},(_,j)=>Math.max(bold.widthOfTextAtSize(sf(cab[j]).toUpperCase(),sz-0.6),...rows.map(r=>font.widthOfTextAtSize(sf(r[j]),sz)))+pad*2+3);
+  const soma=nat.reduce((a,b)=>a+b,0),larga=w=>w>120,fixo=nat.filter(w=>!larga(w)).reduce((a,b)=>a+b,0),elast=nat.filter(larga).reduce((a,b)=>a+b,0);
+  let cols;
+  if(soma<=CWk)cols=nat.map((w,j)=>j===0?w+(CWk-soma):w);
+  else if(elast>0&&CWk-fixo>elast*0.3)cols=nat.map(w=>larga(w)?w*((CWk-fixo)/elast):w);
+  else cols=nat.map(w=>w/soma*CWk);
+  const dir=Array.from({length:n},(_,j)=>j>0&&rows.length>0&&rows.every(r=>!r[j]||num(sf(r[j]))));
+  const cabeca=()=>{
+   KP.garantir(42);
+   KP.rect(Mk,KP.y,CWk,22,KP.C.ink);let x=Mk;
+   for(let j=0;j<n;j++){KP.escrever(sf(cab[j]).toUpperCase(),dir[j]?x+cols[j]-pad:x+pad,KP.y+7,{font:'bold',size:sz-0.6,color:j?KP.C.gold:KP.C.white,right:dir[j]});x+=cols[j];}
+   KP.y=KP.y+22;
+  };
+  cabeca();
+  rows.forEach((r,i)=>{
+   const partes=r.map((c,j)=>KP.quebrar(sf(c),cols[j]-pad*2,{size:sz}).slice(0,4));
+   const h=Math.max(1,...partes.map(q=>q.length))*(sz+3.6)+9;
+   if(KP.y+h>780){KP.pagina();cabeca();}
+   KP.rect(Mk,KP.y,CWk,h,i%2?KP.C.paper:KP.C.panel);let x=Mk;
+   for(let j=0;j<n;j++){(partes[j]||[]).forEach((l,q)=>KP.escrever(l,dir[j]?x+cols[j]-pad:x+pad,KP.y+5+q*(sz+3.6),{size:sz,font:j===0?'bold':undefined,right:dir[j],color:j===0?KP.C.ink:KP.C.text}));x+=cols[j];}
+   KP.regua(Mk,KP.y+h,Mk+CWk,KP.C.rule,0.4);KP.y=KP.y+h;
+  });
+  KP.y=KP.y+12;
+ });
+
  const drawSummaryTable=(headers,rowsData,colWidths)=>{
   if(!rowsData.length)return;
+  if(KP){tabelaKP(headers.map(h=>String(h)),rowsData.map(row=>row.map(cell=>String(typeof cell==='object'&&cell?cell.t:(cell??'')))));return;}
   const rowH=15,headH=17;
   checkY(headH+Math.min(rowsData.length,4)*rowH+8);
   const drawHead=()=>{
@@ -3699,11 +3746,11 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
 
   const cardTop=y,cardBot=y-cardH;
   page.drawRectangle({x:M,y:cardBot,width:maxW,height:cardH,color:cWhite,borderColor:cBorder,borderWidth:0.85});
-  page.drawRectangle({x:M,y:cardBot,width:3.5,height:cardH,color:cfg.cor||cNavy});
+  page.drawRectangle({x:M,y:cardBot,width:3.5,height:cardH,color:KP?cGold:(cfg.cor||cNavy)});
 
   // Cabeçalho do card (Logo + Ticker + Empresa + Preço/Var)
   const hx=M+10,hy=cardTop-8;
-  const logoAdv=drawLogo(cfg.ticker,hx,hy,20,cfg.cor);
+  const logoAdv=drawLogo(cfg.ticker,hx,hy,20,KP?cNavy:cfg.cor);
   page.drawText(safe(cfg.ticker),{x:hx+logoAdv,y:hy-9,size:10.5,font:bold,color:cDark});
   const subHead=safe((cfg.empresa||'')+(cfg.tag?' | '+cfg.tag:'')).slice(0,44);
   page.drawText(subHead,{x:hx+logoAdv,y:hy-19,size:7.2,font,color:cMut});
@@ -4011,10 +4058,10 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
   const histSw=fwds.slice(0,12);
   drawSectionHeader('HISTORICO DE SWING TRADE ENCERRADAS',histSw.length+' operacoes fechadas',cNavy);
   drawSummaryTable(
-   ['ATIVO','ENTRADA','SAIDA','RESULT. (R)','MOTIVO'],
+   ['ATIVO','ENTRADA','SAIDA','RESULT. (× RISCO)','MOTIVO'],
    histSw.map(h=>{
     const r=N(h.resultadoR);
-    return [h.ticker,fmt(h.entrada,2),fmt(h.saida,2),{t:r!=null?((r>=0?'+':'')+fmt(r,2)+'R'):'-',c:r!=null?(r>=0?cGreen:cRed):cMut,b:true},h.motivo||'-'];
+    return [h.ticker,fmt(h.entrada,2),fmt(h.saida,2),{t:r!=null?((r>=0?'+':'')+fmt(r,2)+'×'):'-',c:r!=null?(r>=0?cGreen:cRed):cMut,b:true},h.motivo||'-'];
    }),
    [66,80,80,76,224]
   );
@@ -4056,9 +4103,12 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
   for(const b of blocosBt){
    const c=b.curva;
    checkY(190);
+   if(KP)viaKit(()=>{KP.secao(b.nome,3);KP.paragrafo(b.regra,{size:8,color:KP.C.muted,depois:4});});
+   else{
    page.drawText(safe(b.nome),{x:M,y:y-10,size:9.5,font:bold,color:b.cor});
    page.drawText(safe(b.regra),{x:M,y:y-21,size:7,font,color:cMut});
    y-=30;
+   }
    const sinal=v=>(v>=0?'+':'-')+fmt(Math.abs(v),2);
    const kp=[
     ['CAPITAL INICIAL','R$ '+fmt(c.capitalInicial,0)],
@@ -4071,6 +4121,10 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
     ['PERDAS SEGUIDAS',String(c.maxPerdasSeguidas)]
    ];
    const kw2=(maxW-21)/4,kh2=30;
+   if(KP){
+    viaKit(()=>{KP.tabela(kp.slice(0,4).map(x=>x[0]),[kp.slice(0,4).map(x=>x[1])]);KP.tabela(kp.slice(4).map(x=>x[0]),[kp.slice(4).map(x=>x[1])]);});
+    checkY(112);
+   }else{
    for(let i=0;i<kp.length;i++){
     const kx=M+(i%4)*(kw2+7),ky=y-Math.floor(i/4)*(kh2+6)-kh2;
     page.drawRectangle({x:kx,y:ky,width:kw2,height:kh2,color:cBgCard,borderColor:cBorder,borderWidth:0.7});
@@ -4079,18 +4133,22 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
     page.drawText(safe(kp[i][1]).slice(0,30),{x:kx+6,y:ky+7,size:8.6,font:bold,color:isRes?(c.resultado>=0?cGreen:cRed):cDark});
    }
    y-=kh2*2+14;
+   }
    drawCurvaPdf(c,M,y-92,maxW,92,c.resultado>=0?cChartUp:cChartDn);
    y-=102;
    const avisos=[];
    if(c.amostraPequena)avisos.push('Amostra pequena ('+c.n+' operacoes; menos de 30): frequencia historica nao e probabilidade garantida.');
    if(c.excluidasUsd)avisos.push(c.excluidasUsd+' operacoes em US$ ficaram fora da curva em reais (sem cambio explicito).');
    if(c.melhor&&c.n)avisos.push('Melhor: '+c.melhor.ticker+' '+(c.melhor.pnl>=0?'+':'-')+'R$ '+fmt(Math.abs(c.melhor.pnl),0)+' | Pior: '+c.pior.ticker+' '+(c.pior.pnl>=0?'+':'-')+'R$ '+fmt(Math.abs(c.pior.pnl),0)+'.');
+   if(KP){if(avisos.length)viaKit(()=>KP.destaque('Leitura da amostra',avisos.join(' ')));}
+   else{
    for(const av of avisos){for(const ln of wrapW(av,font,7.4,maxW)){checkY(12);page.drawText(ln,{x:M,y:y-8,size:7.4,font,color:cSub});y-=10;}}
    y-=4;
+   }
    if(b.lista.length){
     const ultimas=c.pontos.slice(1).slice(-14).reverse();
     drawSummaryTable(
-     ['DATA','ATIVO',b.cor===MESAS_COR.op?'RETORNO':'RESULT. (R)','P&L (R$)','CAPITAL APOS'],
+     ['DATA','ATIVO',b.cor===MESAS_COR.op?'RETORNO':'RESULT. (× RISCO)','P&L (R$)','CAPITAL APOS'],
      ultimas.map(p=>[
       p.t?fmtDataCurta(p.t)||'-':'-',p.ticker,
       {t:p.ret!=null?((p.ret>=0?'+':'')+fmt(p.ret,2)+(b.cor===MESAS_COR.op?'%':'R')):'-',c:p.ret!=null?(p.ret>=0?cGreen:cRed):cMut,b:true},
@@ -4105,7 +4163,8 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
 
  // Rodapé editorial em TODAS as páginas com paginação X de Y
  const pages=doc.getPages(),totalPgs=pages.length;
- for(let i=0;i<totalPgs;i++){
+ if(KP)KP.rodapes(0);
+ else for(let i=0;i<totalPgs;i++){
   const pg=pages[i];
   pg.drawLine({start:{x:M,y:M+14},end:{x:W-M,y:M+14},thickness:0.6,color:cBorder});
   pg.drawText(safe('Diario de Trader | Research Quantitativo | Ambiente simulado educacional - nao constitui recomendacao individualizada.'),{x:M,y:M+4,size:6.8,font,color:cMut});
