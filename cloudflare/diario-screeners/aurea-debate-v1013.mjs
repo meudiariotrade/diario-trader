@@ -83,7 +83,7 @@ export async function debateV1013(request,env,deps={}){
  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(user+':debate:v1013'));
  const id=[...new Uint8Array(h)].slice(0,12).map(v=>v.toString(16).padStart(2,'0')).join('');
  const key='aurea-debate:v1013:'+id+':'+new Date().toISOString().slice(0,10);
- try{const n=Number(await env.SCREENER_CACHE.get(key)||0);if(n>=12)return json({erro:'Limite diário de rodadas do debate atingido'},429);await env.SCREENER_CACHE.put(key,String(n+1),{expirationTtl:86400})}catch{return json({erro:'Controle de uso indisponível'},503)}
+ try{const n=Number(await env.SCREENER_CACHE.get(key)||0);if(n>=60)return json({erro:'Limite diário de rodadas do debate atingido'},429);await env.SCREENER_CACHE.put(key,String(n+1),{expirationTtl:86400})}catch{return json({erro:'Controle de uso indisponível'},503)}
  const biblioteca=(Array.isArray(b.biblioteca)?b.biblioteca:[]).slice(0,2).map(x=>({obra:txt(x?.obra,90),trecho:txt(x?.trecho,320)})).filter(x=>x.obra&&x.trecho);
  const [perfis,commodities,rf]=await Promise.all([carregarGrahamV1014(env,deps.ctx,pergunta,deps.snapshot,deps.fiis),carregarCommoditiesV1015(pergunta,deps.commoditiesFetch||fetch),carregarRendaFixaV1016(pergunta,deps.jurosFetch||fetch)]);
  const lente=['schwartz','dalio','livermore','markowitz','munger'].includes(b.lente)?b.lente:fase==='opcoes'?'livermore':fase==='renda_fixa'?'markowitz':'schwartz';

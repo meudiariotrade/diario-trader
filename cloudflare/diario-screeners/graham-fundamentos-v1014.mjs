@@ -5,13 +5,44 @@ const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinit
 const FIELDS=['roe','roic','pl','pvp','p_l','p_vp','ev_ebitda','fcf_yield','margem_liquida','div_liq_ebitda','net_debt_ebitda','dividend_yield','payout_implicito','fcf_margin','revenue_growth_yoy','eps_growth_yoy','forward_pe','peg_ratio','ev_fcf','price_sales','total_shareholder_yield','buyback_yield','preco_referencia','lpa','vpa','dpa_12m','market_cap_usd','valor_mercado_brl','payout','margem_ebitda','net_margin','gross_margin','operating_margin','interest_coverage','current_ratio','debt_equity','ffo','affo','price_ffo','price_affo','cet1','net_interest_margin','combined_ratio','stock_based_compensation','diluted_shares','free_cash_flow','free_cash_flow_ttm'];
 const PEERS=['roe','roic','pl','pvp','ev_ebitda','fcf_yield','fcf_margin','forward_pe','ev_fcf','div_liq_ebitda','net_debt_ebitda','peg_ratio','price_sales','price_ffo','price_affo','total_shareholder_yield'];
 const metrics=row=>Object.fromEntries(FIELDS.flatMap(k=>num(row?.[k])===null?[]:[[k,row[k]]]));
+const US_CONHECIDOS_V1542=new Set(['AAPL','MSFT','NVDA','AMZN','GOOGL','GOOG','TSLA','AVGO','NFLX','ORCL','CRM','ADBE','AMD','INTC','QCOM','TSM','ASML','TXN','MU','AMAT','LRCX','KLAC','NOW','PANW','CRWD','SNOW','PLTR','UBER','ABNB','SHOP','SQ','PYPL','JPM','BAC','WFC','GS','MS','C','BLK','SCHW','V','MA','AXP','UNH','JNJ','LLY','ABBV','MRK','PFE','TMO','DHR','XOM','CVX','COP','SLB','WMT','COST','HD','LOW','TGT','KO','PEP','PG','MCD','SBUX','NKE','DIS','CMCSA','T','VZ','CAT','DE','BA','GE','HON','UNP','RTX','LMT','NEE','DUK','SO','AMT','PLD','SPG','BRK.B','MELI','NU','STNE','PAGS','PBR','VALE','ITUB','BBD','ABEV']);
 export function tickersGrahamV1014(q){
  const s=String(q||''),br=[...new Set((s.match(/\b[A-Za-z]{4}(?:3|4|5|6|7|8|11B?)\b/g)||[]).map(x=>x.toUpperCase()))],us=[...new Set([...s.matchAll(/\b(?:ticker|NASDAQ|NYSE|AMEX)\s*:\s*([A-Za-z]{1,5}(?:\.[A-Za-z])?)\b/gi)].map(x=>x[1].toUpperCase()))];
  const standalone=s.trim().match(/^(?:@graham\s+)?\$?([A-Z]{1,5}(?:\.[A-Z])?)$/),tagged=[...s.matchAll(/(?:^|\s)\$([A-Z]{1,5}(?:\.[A-Z])?)\b/g)].map(x=>x[1]);
- const excluded=new Set(['BR','EUA','US','USD','BRL','ROE','ROIC','FCF','DCF','PEG','CET','DY','ETF','FII','PIB','FED','SELIC','IBOV']);
- for(const x of [...tagged,...(standalone?[standalone[1]]:[])])if(!excluded.has(x)&&!us.includes(x))us.push(x);
+ const paren=[...s.matchAll(/\(([A-Z]{2,5}(?:\.[A-Z])?)\)/g)].map(x=>x[1]);
+ const excluded=new Set(['BR','EUA','US','USD','BRL','ROE','ROIC','FCF','DCF','PEG','CET','DY','ETF','FII','PIB','FED','SELIC','IBOV','TTM','EPS','EBIT','EBITDA','CAPEX','LPA','VPA','DPA','IA','AI','SEC','CVM','ITR','DFP','DRE','B3','WIN','WDO','DI','DXY','CPI','PCE','PMI','RSI','IFR','ATR','OBV','MM','EM','NO','NA','OS','AS','DE','DA','DO','OU','SE','UM','RE','ST','TE','PT','EN']);
+ for(const x of [...tagged,...paren,...(standalone?[standalone[1]]:[])])if(!excluded.has(x)&&!us.includes(x)&&!br.includes(x))us.push(x);
+ for(const m of s.matchAll(/\b([A-Z]{2,5}(?:\.[A-Z])?)\b/g)){const x=m[1];if(US_CONHECIDOS_V1542.has(x)&&!us.includes(x)&&!br.includes(x))us.push(x);}
+ if(/\bMETA\b/.test(s)&&!/\bmeta\s+(?:fiscal|de\s+infla|selic|prim[aá]ri|orcament)/i.test(s)&&!us.includes('META'))us.push('META');
  const all=[...br.map(ticker=>({ticker,market:'BR'})),...us.map(ticker=>({ticker,market:'US'}))];
- return all.length<=3?all:[];
+ return all.length<=3?all:all.slice(0,3);
+}
+/* v1542: resumo textual compacto e 100% factual dos perfis carregados (KV + CVM/SEC + pares) para todos os especialistas do Conselho. */
+export function resumoFactualParaEspecialistaV1542(perfis){
+ if(!Array.isArray(perfis)||!perfis.length)return '';
+ const f=(v,d=2)=>Number.isFinite(v)?String(Number(v.toFixed(d))).replace('.',','):'N/D';
+ const bi=(v,moeda)=>Number.isFinite(v)?(moeda==='USD'?'US$ ':'R$ ')+f(v/1e9,2)+' bi':'N/D';
+ return perfis.slice(0,2).map(p=>{
+  const m=p.metricas||{},mo=p.modelo?.moeda||(p.market==='US'?'USD':'BRL'),sym=mo==='USD'?'US$ ':'R$ ';
+  const linhas=['[FUNDAMENTOS OFICIAIS E MERCADO · '+p.ticker+' ('+(p.empresa||p.ticker)+') · '+p.market+' · moeda '+mo+' · setor '+(p.setor||'N/D')+' · atualizado '+(p.snapshot_atualizado_em||'N/D')+(p.defasado?' · ALERTA: SNAPSHOT DEFASADO':'')+']'];
+  const dadosStr=(p.dados||[]).filter(d=>d.aplicavel!==false&&Number.isFinite(d.valor)).slice(0,22).map(d=>{
+   const val=/market_cap|valor_mercado/.test(d.id)?bi(d.valor,mo):/preco_referencia|lpa|vpa|dpa/.test(d.id)?sym+f(d.valor,2):f(d.valor,2);
+   return d.id+'='+val+' ['+(d.periodo||'N/D')+', '+(d.data||'s/data')+', '+(d.fonte||'N/D')+']';
+  }).join(' ; ');
+  if(dadosStr)linhas.push('Indicadores: '+dadosStr);
+  if(p.historico_sec){
+   const hs=p.historico_sec;
+   if(hs.serie_receita?.length)linhas.push('SEC 10-K Série Receita ('+hs.fonte+'): '+hs.serie_receita.slice(0,5).map(x=>x.fim+': '+bi(x.valor,mo)).join(' | ')+(hs.cagr_receita_3a!=null?' · CAGR 3a '+f(hs.cagr_receita_3a,2)+'%':''));
+   if(hs.balanco){const b=hs.balanco;linhas.push('SEC Balanço ('+(b.formulario||'10-K')+' '+b.exercicio+', moeda '+b.moeda+'): Lucro '+bi(b.lucro_liquido,b.moeda)+', EBIT '+bi(b.ebit,b.moeda)+', D&A '+bi(b.depreciacao_amortizacao,b.moeda)+', PL '+bi(b.patrimonio_liquido,b.moeda)+', Caixa '+bi(b.caixa,b.moeda)+', Dívida Bruta '+bi(b.divida_bruta,b.moeda));}
+  }
+  if(p.historico_cvm){
+   const hc=p.historico_cvm;
+   linhas.push('CVM DFP ('+hc.ano+'): ROE CVM '+f(hc.roe_cvm,2)+'%, Dív.Líq '+bi(hc.divida_liquida,'BRL')+', Payout 5a '+f(hc.payout_medio_5a,1)+'%, CAGR Rec 3a '+f(hc.cagr_receita_3a,1)+'%, CAGR Lucro 3a '+f(hc.cagr_lucro_3a,1)+'%');
+  }
+  if(p.pares?.length)linhas.push('Pares setoriais ('+p.pares.length+'): '+p.pares.slice(0,4).map(x=>x.ticker+'(PL='+f(x.metricas?.pl,1)+',FwdPE='+f(x.metricas?.forward_pe,1)+',ROE='+f(x.metricas?.roe,1)+'%)').join(' · '));
+  if(p.lacunas?.length)linhas.push('Lacunas oficiais: '+p.lacunas.slice(0,4).join(' | '));
+  return linhas.join('\n');
+ }).join('\n\n');
 }
 // Modelos separados por mercado e atividade. Ausência de classificação não é prova de atividade.
 export function modeloGrahamV1014(row,market){
