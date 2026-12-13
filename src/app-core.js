@@ -44377,7 +44377,7 @@ function aureaRota(texto) {
       : "pergunta geral de mercado";
   return { id, tickers, motivo };
 }
-/* v1534: Fonte única do texto do método e da identidade dos especialistas = DiarioConselhoCatalogo (conselho-catalogo-v1520.js). */
+/* v1534: Fonte única do texto do método (inclui protocolo EUA de recompras líquidas e identidade dos 8 especialistas) = DiarioConselhoCatalogo (conselho-catalogo-v1520.js). */
 const AUREA_METODO_V1007 = new Proxy({}, {
   get(_, k) { return (typeof window !== "undefined" && window.DiarioConselhoCatalogo?.getMetodo?.(k)) || ""; },
   ownKeys() { return Object.keys((typeof window !== "undefined" && window.DiarioConselhoCatalogo?.METODOS) || {}); },

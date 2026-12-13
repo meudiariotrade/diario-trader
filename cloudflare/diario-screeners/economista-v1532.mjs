@@ -180,7 +180,7 @@ export async function economistaV1532(request,env,deps={}){
  catch{return json({erro:'JSON inválido'},400)}
  if(b?.modo!=='economista')return json({erro:'Modo não suportado'},400);
  const textoBruto=String(b.texto||'').trim();
- const MAX_TEXTO_V1534=12000;
+ const MAX_TEXTO_V1534=6000;
  const truncadoV1534=textoBruto.length>MAX_TEXTO_V1534;
  const texto=truncadoV1534?textoBruto.slice(0,MAX_TEXTO_V1534):textoBruto;
  const avisoTruncamento=truncadoV1534?'Aviso: o texto enviado tinha '+textoBruto.length+' caracteres e foi limitado a '+MAX_TEXTO_V1534+' caracteres no servidor.':null;
@@ -207,5 +207,5 @@ export async function economistaV1532(request,env,deps={}){
  if(!respostaValidaV1532(raw))return json({erro:'A IA respondeu em formato incompatível. Tente de novo.'},502);
  const respNorm=normalizaEcoV1532(raw);
  if(avisoTruncamento){respNorm.aviso_truncamento=avisoTruncamento;respNorm.explicacao=[avisoTruncamento,...(respNorm.explicacao||[])].slice(0,10);}
- return json({ia:'Cloudflare',modelo:out.model,gerado:new Date().toISOString(),resposta:respNorm,...(avisoTruncamento?{aviso_truncamento:avisoTruncamento}:{})});
+ return json({ia:'Cloudflare',modelo:out.model,gerado:new Date().toISOString(),resposta:respNorm});
 }
