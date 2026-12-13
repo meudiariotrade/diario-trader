@@ -104,6 +104,41 @@ const EXTRA_BR=['PRIO3','B3SA3','RECV3','RRRP3','CSAN3','UGPA3','VBBR3','PETR3',
  'MULT3','CYRE3','EZTC3','MRVE3','JBSS3','BRFS3','MRFG3','BEEF3','SMTO3','SLCE3','ASAI3','CRFB3','PCAR3','NTCO3','AZZA3','ALOS3','COGN3',
  'YDUQ3','HYPE3','TOTS3','LWSA3','CXSE3','BBSE3','IRBR3','PSSA3','CIEL3','SULA11','BRKM5','UNIP6','DXCO3','POMO4','TUPY3','GMAT3','VAMO3',
  'PETZ3','SOMA3','AZUL4','GOLL4','STBP3','PORT3','ENEV3','ALUP11','TRPL4','SAPR11','CSMG3','ODPV3','QUAL3','FESA4','KEPL3','INTB3'];
+// v1527: o TradingView não devolve Perf.1Y/Perf.1M para parte das ações (ex.: PRIO3). Sem momentum o grupo
+// Momentum fica vazio, a nota BR não é calculada e o valor antigo ficava parado. Essas linhas são medidas
+// com os fechamentos diários do Yahoo Finance (mesma definição 12-1: 12 meses sem o último mês).
+const semMomentumTV=new Set();
+function momentumDeFechamentos(ts,closes){
+ const pts=[];for(let i=0;i<ts.length;i++){const c=finite(closes[i]);if(c>0&&Number.isFinite(ts[i]))pts.push([ts[i]*1000,c])}
+ if(pts.length<200)return null;
+ const fim=pts[pts.length-1][0],dia=86400000;
+ const ate=(alvo)=>{let r=null;for(const p of pts){if(p[0]<=alvo)r=p;else break}return r};
+ const t1=ate(fim-30*dia),t12=ate(fim-365*dia);
+ if(!t1||!t12||t12[0]<pts[0][0]||fim-t12[0]>380*dia)return null;
+ return dec((t1[1]/t12[1]-1)*100,3);
+}
+async function momentumYahoo(m,rows,limite=700){
+ const alvo=rows.filter(r=>semMomentumTV.has(m+':'+r.ticker)||finite(r.momentum_12_1)===null).slice(0,limite);
+ const hoje=new Date().toISOString().slice(0,10);let updates=0,falhas=0,i=0;
+ const um=async(row)=>{
+  const sym=m==='BR'?row.ticker+'.SA':String(row.ticker).replace('.','-');
+  for(const host of ['query1.finance.yahoo.com','query2.finance.yahoo.com']){
+   try{
+    const r=await request('https://'+host+'/v8/finance/chart/'+encodeURIComponent(sym)+'?range=14mo&interval=1d&includePrePost=false',
+     {headers:{'User-Agent':'Mozilla/5.0',Accept:'application/json'}},12000);
+    const j=await r.json(),res=j?.chart?.result?.[0];
+    const mom=momentumDeFechamentos(res?.timestamp||[],res?.indicators?.quote?.[0]?.close||[]);
+    if(mom===null){falhas++;return}
+    if(update(row,{momentum_12_1:mom,momentum_fonte:'Yahoo Finance · fechamentos diários (12-1)',momentum_em:hoje},m,'Yahoo Finance · momentum (GitHub)',null))updates++;
+    return;
+   }catch{}
+  }
+  falhas++;
+ };
+ const workers=Array.from({length:6},async()=>{while(i<alvo.length){const row=alvo[i++];await um(row)}});
+ await Promise.all(workers);
+ return {alvo:alvo.length,updates,falhas};
+}
 async function scanner(m,rows){
  const chunkSize=40,now=new Date().toISOString().slice(0,10);
  const errors=[];let updates=0,blocked=false;
@@ -122,6 +157,7 @@ async function scanner(m,rows){
     const ticker=clean(String(item.s||'').split(':').pop()),row=mapped.get(ticker);
     if(!row)continue;
     const patch=scannerFields(m,ticker,item);
+    if(patch.momentum_12_1==null)semMomentumTV.add(m+':'+ticker);
     if(Object.keys(patch).length<3)continue; // v1409: não descartar bancos/seguradoras/Units com menos campos industriais
     if(update(row,patch,m,'TradingView · screener (GitHub)',now))updates++;
    }
@@ -162,6 +198,21 @@ function enrichBRFromCvm(rows){
   const patch={};
   if(finite(row.roe)===null&&finite(ult.luc)!==null&&finite(ult.pl)>0)patch.roe=dec((ult.luc/ult.pl)*100,2);
   if(finite(row.margem_liquida)===null&&finite(ult.luc)!==null&&finite(ult.rec)>0)patch.margem_liquida=dec((ult.luc/ult.rec)*100,2);
+  // v1527: margem EBITDA do último exercício (EBIT 3.05 + D&A do DFC) ÷ receita 3.01, tudo do mesmo ano.
+  const anoUlt=anos[anos.length-1];
+  if((finite(row.margem_ebitda)===null||/^CVM/.test(String(row.margem_ebitda_fonte||'')))&&finite(ult.ebit)!==null&&finite(ult.da)!==null&&finite(ult.rec)>0){
+   const mg=(ult.ebit+Math.abs(ult.da))/ult.rec*100;
+   if(mg>-100&&mg<100){patch.margem_ebitda=dec(mg,2);patch.margem_ebitda_fonte='CVM DFP '+anoUlt+' · (EBIT + D&A) ÷ receita'}
+  }
+  // v1527: proventos pagos por ano (DFC 6.03) ÷ ações atuais, para a média de Bazin de 3 a 5 anos.
+  if(!Array.isArray(row.dividendos_anuais)||/^CVM/.test(String(row.dividendos_anuais_fonte||''))){
+   const acoesAtual=[...anos].reverse().map(a=>finite(emp.a[String(a)]?.acoes)).find(x=>x>0);
+   if(acoesAtual){
+    const lista=[];
+    for(const a of [...anos].reverse()){const v=emp.a[String(a)]?.dvd;if(v===undefined||v===null||!Number.isFinite(Number(v)))break;lista.push({ano:a,dpa:dec(Math.abs(Number(v))/acoesAtual,4)});if(lista.length===5)break}
+    if(lista.length>=3){patch.dividendos_anuais=lista.reverse();patch.dividendos_anuais_fonte='CVM DFP · DFC 6.03 (pagos no ano) ÷ ações de '+anoUlt}
+   }
+  }
   if(!row.setor&&emp.s)patch.setor=emp.s;
   if(!row.empresa&&emp.n)patch.empresa=emp.n;
   if(Object.keys(patch).length&&update(row,patch,'BR','CVM DFP · recuperação automática (v1409)',null))updates++;
@@ -355,6 +406,8 @@ async function main(){
   if(novos.length){const vazio=new Set(novos.filter(r=>!(finite(r.preco_referencia)>0&&r.empresa)).map(r=>r.ticker));
    br.universe_rows=b.filter(r=>!vazio.has(r.ticker));metrics.universo_novos_BR=novos.length-vazio.size;changedBR+=novos.length-vazio.size}
   metrics.scanner={BR:rb,US:ru};changedBR+=rb.updates;changedUS+=ru.updates;
+  const [mb,mu]=await Promise.all([momentumYahoo('BR',br.universe_rows),momentumYahoo('US',us.universe_rows)]);
+  metrics.momentum_yahoo={BR:mb,US:mu};changedBR+=mb.updates;changedUS+=mu.updates;
  }
  if(['rotina','cvm','documentos','fundamentos'].includes(mode)){
   const x=enrichBR(br.universe_rows);metrics.cvm=x;changedBR+=x.updates;const h=enrichBRFromCvm(br.universe_rows);metrics.cvm_recuperacao=h;changedBR+=h.updates;

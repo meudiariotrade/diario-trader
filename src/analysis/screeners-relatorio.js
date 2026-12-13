@@ -621,9 +621,11 @@ function methodology(L,m,opts={}){
    L.write(/TTM|12 meses/.test(v.lucroBase||'')?'Lucro TTM':(v.lucroBase||'').includes('projetado')?'Lucro proj.':'Lucro N/D',L.M+7,L.y+25,{size:6.8,color:L.C.muted});
    for(let j=0;j<cols.length;j++){
     const key=cols[j][1],fair=valor(key),margin=margemDe(fair),x=L.M+124+j*CWID;
-    L.write(fair==null?'N/D':'R$ '+num(fair,2),x,L.y+6,{size:7.4});
-    L.write(margin===null?'Margem N/D':num(margin,1)+'%',x,L.y+23,{size:7.3,
-     color:margin!==null&&margin>=0?L.C.green:L.C.red});
+    /* v1527: método de proventos sem valor porque a empresa não pagou proventos nos últimos 12 meses. */
+    const semProv=fair==null&&Number(r.dividend_yield)===0&&['proprio','bazin','bazinHistorico'].includes(key);
+    L.write(semProv?'Sem proventos':fair==null?'N/D':'R$ '+num(fair,2),x,L.y+6,{size:7.4});
+    L.write(semProv?'DY 12m = 0%':margin===null?'Margem N/D':num(margin,1)+'%',x,L.y+23,{size:7.3,
+     color:semProv?L.C.muted:margin!==null&&margin>=0?L.C.green:L.C.red});
    }
    L.y+=43;
   }

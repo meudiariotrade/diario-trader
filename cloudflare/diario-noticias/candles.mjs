@@ -45,7 +45,9 @@ export function leYahoo(j, mult = 1, max = 400) {
 }
 export const GRAFICO = { '5m': { intervalo: '5m', range: '5d' }, '15m': { intervalo: '15m', range: '1mo' }, '60m': { intervalo: '60m', range: '3mo' }, '1d': { intervalo: '1d', range: '2y' },
   /* v1272: 1 ano de candles de 1 h só para o estudo de reação a eventos (calculado no aparelho); cache de 1 h na borda. */
-  '60m1a': { intervalo: '60m', range: '1y', max: 9000, ttl: 3600 } };
+  '60m1a': { intervalo: '60m', range: '1y', max: 9000, ttl: 3600 },
+  /* v1527: 5 anos de candles diários para o gráfico ação × CDI / S&P 500 da ficha (antes '1d' trazia só 2 anos). */
+  '1d5a': { intervalo: '1d', range: '5y', max: 1400, ttl: 3600 } };
 async function yahoo(caminho, fetcher) {
   let ultima = null;
   for (const host of ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']) {

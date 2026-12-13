@@ -833,10 +833,10 @@ function blocoAcaoVsCdi(row,m){
  const tk=String(row.ticker||'').toUpperCase();
  return '<div class="scr1388-cdi" data-scr1388-cdi-box="'+E(tk)+'" data-scr1388-mkt="'+E(m)+'" style="margin:12px 0;padding:12px 14px;border-radius:14px;border:1px solid var(--bd,rgba(148,163,184,.25));background:var(--bg2,rgba(15,23,42,.04))">'+
   '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
-   '<b style="font-size:13.5px">📈 '+E(tk)+' vs. CDI Acumulado (BCB SGS 4391)</b>'+
+   '<b style="font-size:13.5px">📈 '+E(tk)+(m==='us'?' vs. S&amp;P 500 (USD)':' vs. CDI Acumulado (BCB SGS 4391)')+'</b>'+
    '<div style="display:flex;gap:4px">'+['1A','3A','5A'].map(j=>'<button type="button" class="btn s" data-scr1388-jan="'+j+'" style="min-height:28px;padding:3px 9px;font-size:11.5px;font-weight:800'+(j==='5A'?';outline:2px solid #F59E0B':'')+'">'+j+'</button>').join('')+'</div>'+
   '</div>'+
-  '<div data-scr1388-svg="1" style="min-height:190px;display:grid;place-items:center;font-size:12px;opacity:.75">Carregando histórico de '+E(tk)+' vs. CDI…</div>'+
+  '<div data-scr1388-svg="1" style="min-height:190px;display:grid;place-items:center;font-size:12px;opacity:.75">Carregando histórico de '+E(tk)+(m==='us'?' vs. S&amp;P 500':' vs. CDI')+'…</div>'+
  '</div>';
 }
 /* v1507: rótulos do fim das linhas sem sobrepor. Rótulos com o mesmo texto na mesma altura viram um só
@@ -857,7 +857,9 @@ function separarRotulos1507(itens,gap,minY,maxY){
 /* v1507: o contêiner centraliza só o aviso "Carregando…"; com o gráfico pronto ele volta a ser bloco normal,
  * sem opacidade (antes a legenda encolhia numa coluna estreita no meio e as cores ficavam apagadas). */
 function soltarConteiner1507(el){if(el){el.style.display='block';el.style.placeItems='';el.style.opacity='1';el.style.minHeight=''}}
-function desenharSvgAcaoCdi(tk,candles,cdiMensal,janela){
+function desenharSvgAcaoCdi(tk,candles,cdiMensal,janela,ref=null){
+ /* v1527: nos EUA a linha de comparação é o S&P 500 (ref = candles do ^GSPC); no Brasil continua o CDI. */
+ const nomeRef=ref?'S&P 500':'CDI',letraRef=ref?'S':'C';
  const anos=janela==='1A'?1:janela==='3A'?3:5;
  const corte=Date.now()-anos*365.25*86400000;
  const pts=candles.filter(c=>c[0]*1000>=corte&&Number(c[4])>0);
@@ -869,8 +871,17 @@ function desenharSvgAcaoCdi(tk,candles,cdiMensal,janela){
  const basePx=Number(pts[0][4]);
  let cdiFator=1;
  const serie=[];
+ const refPts=ref?ref.filter(c=>Number(c[4])>0).sort((x,y)=>x[0]-y[0]):[];let rj=0,refBase=null;
+ if(ref&&refPts.length<10)return '<p class="scr-hint">Histórico do S&amp;P 500 indisponível agora.</p>';
  for(let i=0;i<pts.length;i++){
   const ts=pts[i][0]*1000,iso=new Date(ts).toISOString().slice(0,10),ym=iso.slice(0,7);
+  if(ref){
+   while(rj<refPts.length-1&&refPts[rj+1][0]<=pts[i][0])rj++;
+   const rp=refPts[rj]&&refPts[rj][0]<=pts[i][0]+86400?Number(refPts[rj][4]):null;
+   if(rp>0&&refBase==null)refBase=rp;
+   serie.push({iso,acao:((Number(pts[i][4])/basePx)-1)*100,cdi:rp>0&&refBase>0?((rp/refBase)-1)*100:(serie.length?serie[serie.length-1].cdi:0)});
+   continue;
+  }
   if(i>0){
    const txMes=cdiMap.get(ym)??0.85;
    const nDias=Math.max(1,byMes.get(ym)||21);
@@ -898,33 +909,45 @@ function desenharSvgAcaoCdi(tk,candles,cdiMensal,janela){
   '<line x1="'+PL+'" y1="'+toY(0).toFixed(1)+'" x2="'+(W-PR)+'" y2="'+toY(0).toFixed(1)+'" stroke="currentColor" stroke-opacity=".28" stroke-dasharray="3 3"/>'+
   '<path d="'+pathC+'" fill="none" stroke="#F59E0B" stroke-width="2" stroke-dasharray="5 4"/>'+
   '<path d="'+pathA+'" fill="none" stroke="'+corA+'" stroke-width="2.4"/>'+
-  separarRotulos1507([{y:toY(ult.acao),txt:'A',cor:corA},{y:toY(ult.cdi),txt:'C',cor:'#D97706'}],20,PT,H-PB).map(g=>{const v=g.txt==='A'?ult.acao:ult.cdi;return '<rect x="'+(W-PR+4)+'" y="'+(g.y-9).toFixed(1)+'" width="58" height="18" rx="4" fill="'+g.cores[0]+'"/><text x="'+(W-PR+33)+'" y="'+(g.y+3.5).toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="800" fill="#FFFFFF">'+(v>=0?'+':'')+v.toFixed(0)+'%</text>'}).join('')+
+  separarRotulos1507([{y:toY(ult.acao),txt:'A',cor:corA},{y:toY(ult.cdi),txt:letraRef,cor:'#D97706'}],20,PT,H-PB).map(g=>{const v=g.txt==='A'?ult.acao:ult.cdi;return '<rect x="'+(W-PR+4)+'" y="'+(g.y-9).toFixed(1)+'" width="58" height="18" rx="4" fill="'+g.cores[0]+'"/><text x="'+(W-PR+33)+'" y="'+(g.y+3.5).toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="800" fill="#FFFFFF">'+(v>=0?'+':'')+v.toFixed(0)+'%</text>'}).join('')+
  '</svg>'+
  '<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;font-size:11.5px;margin-top:6px;padding-top:6px;border-top:1px solid var(--bd,rgba(148,163,184,.2))">'+
-  '<span><b style="color:'+corA+'">● '+E(tk)+': '+(ult.acao>=0?'+':'')+fmt(ult.acao,1)+'%</b> · <b style="color:#D97706">-- CDI: +' +fmt(ult.cdi,1)+'%</b> · Spread: <b style="color:'+(spread>=0?'#16A34A':'#DC2626')+'">'+(spread>=0?'+':'')+fmt(spread,1)+' p.p.</b></span>'+
-  '<span style="opacity:.68;font-size:10.5px">Preço nominal (Yahoo/Cloudflare) vs. CDI (BCB SGS 4391) · '+E(janela)+'</span>'+
+  '<span><b style="color:'+corA+'">● '+E(tk)+': '+(ult.acao>=0?'+':'')+fmt(ult.acao,1)+'%</b> · <b style="color:#D97706">-- '+nomeRef+': '+(ult.cdi>=0?'+':'')+fmt(ult.cdi,1)+'%</b> · Spread: <b style="color:'+(spread>=0?'#16A34A':'#DC2626')+'">'+(spread>=0?'+':'')+fmt(spread,1)+' p.p.</b></span>'+
+  '<span style="opacity:.68;font-size:10.5px">'+(ref?'Preço nominal em US$ (Yahoo/Cloudflare) vs. S&amp;P 500 (^GSPC, sem dividendos)':'Preço nominal (Yahoo/Cloudflare) vs. CDI (BCB SGS 4391)')+' · '+E(janela)+(pts[0][0]*1000>corte+60*86400000?' · dados desde '+E(serie[0].iso.slice(0,7)):'')+'</span>'+
  '</div>';
+}
+/* v1527: 5 anos diários ('1d5a'); se a borda ainda não tiver essa rota, cai para '1d' (2 anos).
+ * Qualquer falha (rede, resposta ou desenho) troca o "Carregando…" por um aviso com "Tentar de novo". */
+async function velas1527(tk){
+ if(cdiHistCache.has(tk))return cdiHistCache.get(tk);
+ const base='https://diario-trader.lucianosilva43567.workers.dev/v1/candles?ativo='+encodeURIComponent(tk)+'&intervalo=';
+ for(const iv of ['1d5a','1d']){
+  try{
+   const r=await fetch(base+iv,{signal:AbortSignal.timeout(12000),credentials:'omit'});
+   const j=r.ok?await r.json():null;
+   const c=Array.isArray(j?.candles)?j.candles.filter(x=>Array.isArray(x)&&Number(x[4])>0):[];
+   if(c.length>=10){cdiHistCache.set(tk,c);return c}
+  }catch{}
+ }
+ return [];
 }
 async function carregarGraficoCdi(box,janela='5A'){
  if(!box||!box.isConnected)return;
  const tk=box.dataset.scr1388CdiBox,m=box.dataset.scr1388Mkt||'br';
  const alvo=box.querySelector('[data-scr1388-svg]');if(!alvo||!tk)return;
- box.querySelectorAll('[data-scr1388-jan]').forEach(b=>{b.style.outline=b.dataset.scr1388Jan===janela?'2px solid #F59E0B':'none'});
- let candles=cdiHistCache.get(tk);
- if(!candles){
-  alvo.innerHTML='<span style="opacity:.75">Carregando histórico de '+E(tk)+' vs. CDI…</span>';
-  try{
-   const r=await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/candles?ativo='+encodeURIComponent(tk)+'&intervalo=1d&de=2020-01-01',{signal:AbortSignal.timeout(12000)});
-   const j=r.ok?await r.json():null;
-   candles=Array.isArray(j?.candles)?j.candles:[];
-   if(candles.length)cdiHistCache.set(tk,candles);
-  }catch{candles=[]}
- }
- if(!box.isConnected)return;
- if(!candles.length){alvo.innerHTML='<p class="scr-hint">Histórico de cotações indisponível para '+E(tk)+' agora.</p>';return}
- const ref=macroRef1388();
- alvo.innerHTML=desenharSvgAcaoCdi(tk,candles,ref.cdiMensal,janela);
- soltarConteiner1507(alvo);
+ box.dataset.janela1527=janela;
+ box.querySelectorAll('[data-scr1388-jan]').forEach(b=>{b.style.outline=b.dataset.scr1388Jan===janela?'2px solid #F59E0B':'none';b.setAttribute('aria-pressed',b.dataset.scr1388Jan===janela?'true':'false')});
+ const us=m==='us';
+ const falha=msg=>{if(!box.isConnected)return;alvo.innerHTML='<p class="scr-hint">'+msg+'</p><button type="button" class="btn s" data-scr1388-retry="1" style="min-height:40px">Tentar de novo</button>';soltarConteiner1507(alvo)};
+ try{
+  if(!cdiHistCache.has(tk)||(us&&!cdiHistCache.has('SPX')))alvo.innerHTML='<span style="opacity:.75">Carregando histórico de '+E(tk)+(us?' vs. S&amp;P 500':' vs. CDI')+'…</span>';
+  const [candles,ref]=await Promise.all([velas1527(tk),us?velas1527('SPX'):Promise.resolve(null)]);
+  if(!box.isConnected)return;
+  if(!candles.length)return falha('Histórico de cotações indisponível para '+E(tk)+' agora.');
+  if(us&&!ref?.length)return falha('Histórico do S&amp;P 500 indisponível agora.');
+  alvo.innerHTML=desenharSvgAcaoCdi(tk,candles,us?[]:macroRef1388().cdiMensal,janela,us?ref:null);
+  soltarConteiner1507(alvo);
+ }catch(e){falha('Não foi possível montar o gráfico de '+E(tk)+'.')}
 }
 /* v1390: Gráfico 2 — Fluxo dos Grandes Fundos BR na Ação (CVM CDA oficial · zero Supabase) */
 let fundosCvmCache=null,fundosCvmProm=null;
@@ -1483,6 +1506,8 @@ d.addEventListener('input',ev=>{
 d.addEventListener('click',async ev=>{
  const janBt=ev.target.closest('[data-scr1388-jan]');
  if(janBt&&janBt.closest('#an-root, #ap-root')){ev.preventDefault();ev.stopPropagation();void carregarGraficoCdi(janBt.closest('[data-scr1388-cdi-box]'),janBt.dataset.scr1388Jan);return}
+ const rtBt=ev.target.closest('[data-scr1388-retry]');
+ if(rtBt){const bx=rtBt.closest('[data-scr1388-cdi-box]');if(bx){ev.preventDefault();ev.stopPropagation();void carregarGraficoCdi(bx,bx.dataset.janela1527||'5A')}return}
  const b=ev.target.closest('[data-scr-pdf-ficha],[data-scr-ia],[data-scr-conselho],[data-scr-sort],[data-scr-obs],[data-scr-teto-save],[data-scr-teto-clear],[data-scr-top-refresh],[data-scr-top-pdf],[data-scr-top-detail],[data-scr-analyze],[data-scr-add],[data-scr-page],[data-scr-refresh],[data-scr-bulk],[data-scr-compare],[data-scr-point],[data-scr-detail],[data-scr-detail-close],[data-scr-remove],[data-scr-pdf],[data-scr-zoom],[data-scr-pan],[data-scr-reset]');
  if(!b||!b.closest('#an-root'))return;
  ev.preventDefault();const [m,s]=field(b);if(!m)return;

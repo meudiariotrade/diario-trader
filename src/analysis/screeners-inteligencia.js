@@ -257,7 +257,8 @@
   const oldTech=age(row?.tecnicos_em,now);
   const concerns=[],supports=[];
   if(official===null)concerns.push('Score indisponível: falta pelo menos um grupo de indicadores.');
-  if(expected!==version)concerns.push('Modelo antigo ('+expected+'); aguardando recálculo '+version+'.');
+  /* v1527: sem score salvo não há modelo antigo; o motivo real (grupo sem dado) já está na linha acima. */
+  if(official!==null&&expected!==version)concerns.push('Modelo antigo ('+expected+'); aguardando recálculo '+version+'.');
   if(diff!==null&&diff>0.1)concerns.push('Score salvo diverge da fórmula '+version+' em '+diff.toFixed(2)+' ponto(s); recálculo necessário.');
   if(coverage<70)concerns.push('Cobertura dos critérios do score: '+coverage+'%; leitura ainda incompleta.');
   if(oldFund===null)concerns.push('Data de coleta dos fundamentos não identificada.');

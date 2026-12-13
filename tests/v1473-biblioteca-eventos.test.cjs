@@ -118,5 +118,10 @@ test('velas de 1 h por 1 ano: a rota responde em vez do 400 do código antigo da
   const ruim = await velasHoraRotaV1473(new Request('https://x.dev/v1/candles?ativo=&intervalo=60m1a'), {}, E, fetcher);
   assert.equal(ruim.status, 400);
   const fonte = require('node:fs').readFileSync(require('node:path').join(__dirname, '../cloudflare/diario-noticias/producao-snapshot-v894.mjs'), 'utf8');
-  assert.match(fonte, /searchParams\.get\('intervalo'\)==='60m1a'\)return velasHoraRotaV1473/);
+  // v1527: a mesma rota atende '1d5a' (5 anos diários do gráfico ação × CDI / S&P 500).
+  assert.match(fonte, /\['60m1a','1d5a'\]\.includes\(new URL\(r\.url\)\.searchParams\.get\('intervalo'\)\)\)return velasHoraRotaV1473/);
+  const d5 = await velasHoraRotaV1473(new Request('https://x.dev/v1/candles?ativo=MPC&intervalo=1d5a'), {}, E, fetcher, Date.parse('2026-12-11T15:00:00Z'));
+  assert.equal(d5.status, 200);
+  assert.equal((await d5.json()).simbolo, 'MPC');
+  assert.match(pedidos.at(-1), /range=5y&interval=1d/);
 });
