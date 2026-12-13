@@ -160,9 +160,11 @@ export async function bibliotecaEventosRotaV1473(req, env, E, fetcher = fetch, a
    Usa o mesmo leitor de candles.mjs, com cache de borda de 1 h. */
 export async function velasHoraRotaV1473(req, env, E, fetcher = fetch, agora = Date.now()) {
   const u = new URL(req.url);
-  const p = { ativo: String(u.searchParams.get('ativo') || '').slice(0, 20), sub: String(u.searchParams.get('sub') || '').slice(0, 12), intervalo: '60m1a' };
+  /* v1527: a mesma rota atende '1d5a' (5 anos diários); qualquer outro valor continua '60m1a'. */
+  const iv = u.searchParams.get('intervalo') === '1d5a' ? '1d5a' : '60m1a';
+  const p = { ativo: String(u.searchParams.get('ativo') || '').slice(0, 20), sub: String(u.searchParams.get('sub') || '').slice(0, 12), intervalo: iv };
   const cache = globalThis.caches?.default;
-  const ck = new Request(`${u.origin}/v1/candles?ativo=${encodeURIComponent(p.ativo.toUpperCase())}&sub=${encodeURIComponent(p.sub.toUpperCase())}&intervalo=60m1a&h=${Math.floor(agora / 3600e3)}`);
+  const ck = new Request(`${u.origin}/v1/candles?ativo=${encodeURIComponent(p.ativo.toUpperCase())}&sub=${encodeURIComponent(p.sub.toUpperCase())}&intervalo=${iv}&h=${Math.floor(agora / 3600e3)}`);
   if (cache) {
     const hit = await cache.match(ck).catch(() => null);
     if (hit) return E(await hit.json(), req, env, 200, 'public, max-age=1800');
