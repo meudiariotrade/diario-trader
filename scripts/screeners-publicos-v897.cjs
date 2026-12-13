@@ -177,7 +177,10 @@ function secEvidence(row,doc){
   patch[key]=doc[field];
  }
  if(!Object.keys(patch).length)return false;
- if(doc.linhagem_indicadores)patch.linhagem_indicadores=doc.linhagem_indicadores;
+ // v1529: o snapshot leva só a prova dos indicadores que ele carrega. A linhagem de 'balanco' e de
+ // 'stock_based_compensation' (≈1,5 MB) continua em dados-publicos/sec-fundamentos.json; com ela o US passava
+ // de 3 MB e a coleta parava desde 11/12 ("Snapshot maior que a borda: US").
+ if(doc.linhagem_indicadores){const l={};for(const k of Object.keys(map))if(Array.isArray(doc.linhagem_indicadores[k]))l[k]=doc.linhagem_indicadores[k];patch.linhagem_indicadores=l}
  if(/^\d{4}-\d{2}-\d{2}$/.test(String(doc.retorno_exercicio||'')))
   patch.sec_facts_at=doc.retorno_exercicio;
  if(!row.cik)patch.cik=doc.cik;
