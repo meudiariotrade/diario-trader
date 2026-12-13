@@ -2432,6 +2432,8 @@ function avaliarAtivo(tk){
     fonte:r.raw?.fonte_principal||r.raw?.source||'Rankings / CVM',
     coletadoEm:r.raw?.updated_at||r.updated_at||null,
     competencia:rawPdf.data_competencia_balanco,
+    valor:campOk>0?campOk:null,
+    coberturaPct:Math.round((campOk/campCheck.length)*100),
     camposPresentes:campOk,
     camposEsperados:campCheck.length,
     limitacoes:limEv

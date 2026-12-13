@@ -14,11 +14,13 @@
 
   /* ==================== 1. ENVELOPE PADRÃO DE EVIDÊNCIA ==================== */
   const EvidenciaEnvelope = Object.freeze({
-    criar({ valor = null, fonte = 'Não informada', coletadoEm = null, competencia = null, tipo = 'real', coberturaPct = null, limitacoes = [] } = {}) {
-      const temValor = valor !== null && valor !== undefined && valor !== '';
+    criar({ valor = null, fonte = 'Não informada', coletadoEm = null, competencia = null, tipo = 'real', coberturaPct = null, camposPresentes = null, camposEsperados = null, limitacoes = [] } = {}) {
+      const cp = fin(camposPresentes), ce = fin(camposEsperados);
+      const cobCalc = (ce != null && ce > 0 && cp != null) ? Math.max(0, Math.min(100, Math.round((cp / ce) * 100))) : null;
+      const cob = fin(coberturaPct) != null ? fin(coberturaPct) : cobCalc;
+      const temValor = (valor !== null && valor !== undefined && valor !== '') || (cp != null && cp > 0);
       const tipoFinal = temValor ? tipo : 'indisponivel';
-      const cob = fin(coberturaPct);
-      const confianca = !temValor || (cob != null && cob < 40) ? 'baixa' : (cob != null && cob < 70) || tipoFinal !== 'real' ? 'media' : 'alta';
+      const confianca = !temValor || (cob != null && cob < 50) ? 'baixa' : (cob != null && cob < 75) || tipoFinal !== 'real' ? 'media' : 'alta';
       return {
         valor: temValor ? valor : null,
         fonte: String(fonte || 'Não informada'),

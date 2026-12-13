@@ -225,3 +225,22 @@ test('v1521: Envelope de Evidências carimbado em avaliarAtivo, PDF e painel Arq
   const an = read('src/analysis/analises.js');
   assert.doesNotMatch(an, /Entre na sua conta para consultar os Screeners/);
 });
+
+test('v1522: DiarioEvidenciaEnvelope calcula coberturaPct e confianca corretamente a partir de camposPresentes/camposEsperados', () => {
+  const vm = require('node:vm');
+  const win = { localStorage: { getItem: () => null, setItem: () => {} } };
+  win.window = win; win.self = win; win.globalThis = win;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/shared/risk-evidence-hub-v1520.js'), 'utf8'), win);
+  const env8 = win.DiarioEvidenciaEnvelope.criar({ fonte: 'Rankings / CVM', camposPresentes: 8, camposEsperados: 8 });
+  const env5 = win.DiarioEvidenciaEnvelope.criar({ fonte: 'Rankings / CVM', camposPresentes: 5, camposEsperados: 8 });
+  const env2 = win.DiarioEvidenciaEnvelope.criar({ fonte: 'Rankings / CVM', camposPresentes: 2, camposEsperados: 8 });
+  const env0 = win.DiarioEvidenciaEnvelope.criar({ fonte: 'Rankings / CVM', camposPresentes: 0, camposEsperados: 8 });
+  assert.equal(env8.coberturaPct, 100);
+  assert.equal(env8.confianca, 'alta');
+  assert.equal(env5.coberturaPct, 63);
+  assert.equal(env5.confianca, 'media');
+  assert.equal(env2.coberturaPct, 25);
+  assert.equal(env2.confianca, 'baixa');
+  assert.equal(env0.coberturaPct, 0);
+  assert.equal(env0.confianca, 'baixa');
+});
