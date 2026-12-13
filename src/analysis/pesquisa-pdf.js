@@ -178,10 +178,16 @@ async function build(job){
  const [normal,bold,serif]=await Promise.all([font('pdf-sans.ttf'),font('pdf-sans-bold.ttf'),font('pdf-serif-bold.ttf').catch(()=>null)]);
  const W=595.28,H=841.89,M=43,dark=P.rgb(.07,.09,.12),gold=P.rgb(.83,.63,.09),ink=P.rgb(.11,.14,.18);
  let page,y,pages=0;
- function add(){page=doc.addPage([W,H]);pages++;page.drawRectangle({x:0,y:H-75,width:W,height:75,color:dark});
+ /* v1528: com o kit visual, o estudo sai no mesmo desenho do PDF comparativo (cabeçalho, seções, tabelas reais e rodapé numerado). */
+ const K=w.DiarioPDFKit?.criar?.(doc,P,{sans:normal,bold,serif:serif||bold},{kicker:'PESQUISA  /  RELATÓRIO DE ESTUDO'})||null;
+ const tksTit=(Array.isArray(job?.comando?.tickers)?job.comando.tickers:[]).map(String).filter(Boolean);
+ let primeira=true;
+ function add(){if(K){if(primeira){primeira=false;K.pagina('Relatório de estudo'+(tksTit.length?' — '+tksTit.join(' × '):''),'Pesquisa B3 & EUA · '+new Date().toLocaleDateString('pt-BR')+' · Estudo educacional, não recomendação de investimento')}else K.pagina();pages++;return}
+  page=doc.addPage([W,H]);pages++;page.drawRectangle({x:0,y:H-75,width:W,height:75,color:dark});
   page.drawText('DIÁRIO DE TRADER / PESQUISA',{x:M,y:H-39,font:bold,size:12,color:gold});
   page.drawText('RELATÓRIO DE ESTUDO · ANÁLISES B3 & EUA',{x:M,y:H-55,font:normal,size:8,color:P.rgb(.86,.87,.9)});y=H-100;}
  function line(text,heading=false){
+  if(K){if(heading)K.secao(String(text),3);else K.paragrafo(String(text));return}
   const face=heading?bold:normal,size=heading?11:9,step=heading?18:13;
   const draw=s=>{if(y<65)add();page.drawText(s.slice(0,250),{x:M,y,size,font:face,color:heading?gold:ink});y-=step};
   let wordLine='';
@@ -206,6 +212,7 @@ async function build(job){
    }
   }catch{}
  }
+ const inicioKit=doc.getPageCount();
  add();
  const charts=Array.isArray(r.graficos_pdf)?r.graficos_pdf.slice(0,5):[];
  const fitEditorial=job.comando?.modo==='TECNICO'&&charts.some(chart=>chart.mapa);
@@ -215,6 +222,7 @@ async function build(job){
   .replace(/^.*(?:_IA:|Referências do Cérebro usadas:|Leitura automática do código|A leitura da IA não foi validada)[^\n]*$/gim,'');
  const partes=content.split(/(?=^# Dados e cálculos$)/m);
  function writeReport(markdown){
+  if(K){K.markdown(markdown);return}
   for(const text of markdown.split('\n').slice(0,3500)){
    const heading=/^#{1,4}\s/.test(text),plain=text.replace(/^#{1,4}\s*/,'').replace(/^[>*-]\s*/,'').replace(/\*\*|[_`]/g,'').replace(/\|/g,'   ');
    if(plain.trim())line(plain,heading);else y-=5;
@@ -232,13 +240,13 @@ async function build(job){
    for(const ch of ordered){
     if(!ch.png)continue;
     const picture=await doc.embedPng(ch.png);
-    if(!fitEditorial||chartCount||y<630)add();
+    if(!fitEditorial||chartCount||(K?K.y>212:y<630))add();
     chartCount++;
     line(String(chart.ticker||'')+' · '+ch.title,true);
     if(bundle.central?.ultimoCandle)line('Livermore · Diário · Última barra da série: '+bundle.central.ultimoCandle);
     const width=W-2*M,height=width*ch.height/ch.width;
-    page.drawImage(picture,{x:M,y:y-height-6,width,height});
-    y-=height+26;
+    if(K)K.imagem(picture,width,height,'');
+    else{page.drawImage(picture,{x:M,y:y-height-6,width,height});y-=height+26;}
     line(chart.mapa?.leituras?.[ch.kind]||ch.reading);
    }
   }else if(!chart.mapa){
@@ -248,8 +256,8 @@ async function build(job){
     add();chartCount++;
     line(String(chart.ticker||'')+' · '+visual.title,true);
     const width=W-2*M,height=width*720/1320;
-    page.drawImage(picture,{x:M,y:y-height-6,width,height});
-    y-=height+26;
+    if(K)K.imagem(picture,width,height,'');
+    else{page.drawImage(picture,{x:M,y:y-height-6,width,height});y-=height+26;}
     line('LEITURA TÉCNICA',true);
     line(visual.explanation);
     if(chart.as_of)line('Última barra: '+String(chart.as_of));
@@ -267,7 +275,8 @@ async function build(job){
   line('Este estudo ainda não possui histórico diário suficiente para desenhar os gráficos técnicos.');
  }
  if(w.DiarioFiboVisual?.appendPDF)await w.DiarioFiboVisual.appendPDF({doc,P,tickers:job?.comando?.tickers||[]});
- for(const pg of doc.getPages()){
+ if(K)K.rodapes(inicioKit);
+ else for(const pg of doc.getPages()){
   pg.drawText('Diário de Trader',{x:M,y:24,font:normal,size:6.5,color:P.rgb(.38,.42,.46)});
  }
   doc.setTitle('Pesquisa B3 e EUA — Diário de Trader');doc.setAuthor('Diário de Trader');
