@@ -358,7 +358,6 @@ async function buildGraham(ativo,opts={}){
   if(line){if(y<68)newPage('Graham · '+tk,'');page.drawText(line,{x:M,y,font:f,size:sz,color:isHead?gold:ink});y-=step}
   y-=isHead?2:8;
  }
- newPage('Relatório Fundamentalista · Margem de Segurança','Gerado em '+new Date().toLocaleDateString('pt-BR'),true);
  const secs=Array.isArray(ativo?.secoes)&&ativo.secoes.length?ativo.secoes:[
   ['TESE E VEREDITO CONDICIONAL',ativo?.resumo||'Tese fundamentalista condicional baseada nos demonstrativos e indicadores disponíveis.'],
   ['QUALIDADE, MARGENS E ROIC',ativo?.qualidade||'Avaliação de retorno sobre capital, margens operacionais e consistência de geração de caixa.'],
@@ -366,6 +365,20 @@ async function buildGraham(ativo,opts={}){
   ['VALUATION E MARGEM DE SEGURANÇA',ativo?.valuation||'Comparação entre preço de mercado, múltiplos históricos e métodos intrínsecos quando os insumos são válidos.'],
   ['RISCOS E CONDIÇÃO DE INVALIDAÇÃO',ativo?.invalidacao||'Fatores que derrubam a tese e gatilhos objetivos para reavaliação.']
  ];
+ /* v1528: mesmo desenho do PDF comparativo (cabeçalho, seções, tabelas reais, rodapé numerado). */
+ const K=w.DiarioPDFKit?.criar?.(doc,P,{sans:normal,bold,serif:serif||bold},{kicker:'GRAHAM  /  FUNDAMENTALISTA',rodape:'Diário de Trader  •  Graham  •  '+tk})||null;
+ if(K){
+  K.pagina(tk+' — Relatório Fundamentalista · Margem de Segurança','Gerado em '+new Date().toLocaleDateString('pt-BR')+' · Estudo educacional, não recomendação de investimento');
+  for(const [h,body] of secs){
+   K.secao(String(h),2);
+   const t=String(body||'Sem dado confirmado para esta seção.');
+   if(/\n|\|/.test(t))K.markdown(t,{nivelBase:2});else K.paragrafo(t);
+  }
+  K.rodapes(0);
+  doc.setTitle('Graham Fundamentalista '+tk+' · Diário de Trader');doc.setAuthor('Diário de Trader');
+  return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Graham-Fundamentalista-'+tk+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount()};
+ }
+ newPage('Relatório Fundamentalista · Margem de Segurança','Gerado em '+new Date().toLocaleDateString('pt-BR'),true);
  for(const [h,body] of secs){para(h,true);para(body,false)}
  for(let i=0;i<doc.getPageCount();i++){
   const pg=doc.getPages()[i];
@@ -412,6 +425,46 @@ async function buildDossie18(ativo,opts={}){
   }
   if(line){if(y<65)newPage('Dossiê Completo · '+tk,'');page.drawText(line,{x:M,y,font:f,size:sz,color:isHead?gold:ink});y-=step}
   y-=isHead?2:7;
+ }
+ /* v1528: mesmo desenho do PDF comparativo (cabeçalho, seções, tabelas reais, rodapé numerado). */
+ const K=w.DiarioPDFKit?.criar?.(doc,P,{sans:normal,bold,serif:serif||bold},{kicker:'DOSSIÊ COMPLETO  /  18 CAPÍTULOS',rodape:'Diário de Trader  •  Dossiê Completo  •  '+tk})||null;
+ if(K){
+  const textos=ativo?.capitulos||{};
+  if(!ativo?.tecnico?.valid&&Array.isArray(ativo?.candles)&&ativo.candles.length>=20)await garantirMotorTecnico();
+  const livBundle=w.DiarioLivermoreGraficos?.renderAll&&Array.isArray(ativo?.candles)&&ativo.candles.length>=20
+   ?w.DiarioLivermoreGraficos.renderAll({ticker:tk,analysis:ativo.tecnico,candles:ativo.candles,tf:opts.tf||'1d',theme:'light'}):null;
+  const texto=t=>{const v=String(t||'');if(/\n|\|/.test(v))K.markdown(v,{nivelBase:2});else K.paragrafo(v)};
+  K.pagina(tk+' — Dossiê Completo Integrado · Áurea, Livermore e Conselho','Classe: '+tipo.toUpperCase()+' · Gerado em '+new Date().toLocaleDateString('pt-BR')+' · Estudo educacional, não recomendação de investimento');
+  K.secao('Sumário dos 18 capítulos',2);
+  K.tabela(['Cap.','Capítulo'],capitulos.map(c=>{const m=/^(\d+)\s*·\s*(.*)$/.exec(c);return m?[m[1],m[2]]:['',c]}),{larg:[1,12]});
+  K.pagina('Fundamentos, Macro e Crítica · '+tk,'Capítulos 01 a 10');
+  for(let i=0;i<10;i++){
+   K.secao(capitulos[i],2);
+   texto(textos[i+1]||textos[String(i+1)]||'Leitura estruturada conforme evidências disponíveis para '+tk+' nesta revisão.');
+  }
+  for(let g=0;g<4;g++){
+   const ch=livBundle?.charts?.[g]||null;
+   K.pagina(capitulos[10+g],ch?.subtitle||'Análise gráfica condicional');
+   if(ch?.png){
+    const pic=await doc.embedPng(ch.png);
+    const wChart=K.CW,hChart=wChart*ch.height/ch.width;
+    K.imagem(pic,wChart,hChart,'');
+   }
+   K.secao('Leitura técnica',2);
+   texto(ch?.reading||textos[11+g]||'Histórico insuficiente para plotagem completa deste gráfico.');
+  }
+  K.pagina('Síntese Operacional, Conselho e Risco · '+tk,'Capítulos 15 a 18');
+  K.secao(capitulos[14],2);
+  texto(livBundle?.synthesis?.fechamento||textos[15]||'Confluências e cenários condicionais Comprador, Neutro e Vendedor.');
+  K.secao(capitulos[15],2);
+  texto(textos[16]||ativo?.debate||'Convergências e divergências materiais entre as lentes do Conselho, com réplica específica.');
+  K.secao(capitulos[16],2);
+  texto(textos[17]||'Adequação de peso, correlação e proteção de capital conforme perfil de risco.');
+  K.secao(capitulos[17],2);
+  texto(textos[18]||'Condições objetivas de confirmação por fechamento, invalidação estrutural e agenda de acompanhamento.');
+  K.rodapes(0);
+  doc.setTitle('Dossiê Completo '+tk+' · Diário de Trader');doc.setAuthor('Diário de Trader');
+  return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Dossie-Completo-18Cap-'+tk+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount(),capitulos};
  }
  newPage('Dossiê Completo Integrado · Áurea, Livermore e Conselho','Classe: '+tipo.toUpperCase()+' · Gerado em '+new Date().toLocaleDateString('pt-BR'),true);
  para('SUMÁRIO DOS 18 CAPÍTULOS',true);

@@ -492,8 +492,31 @@ ${f.obv?`<p class="an-swf-sub">OBV agora: ${(venda?f.obv.venda:f.obv.compra)?'�
   if(!w.fontkit)await load('fontkit.umd.min.js');
   const P=w.PDFLib;if(!P||!w.fontkit)throw Error('Bibliotecas PDF indisponíveis.');
   const pdf=await P.PDFDocument.create();pdf.registerFontkit(w.fontkit);
-  const [normal,bold]=await Promise.all(['pdf-sans.ttf','pdf-sans-bold.ttf'].map(async file=>{const r=await fetch(file,{cache:'force-cache'});if(!r.ok)throw Error('Fonte PDF indisponível: '+file);return pdf.embedFont(new Uint8Array(await r.arrayBuffer()),{subset:true})}));
+  const [normal,bold,serif]=await Promise.all(['pdf-sans.ttf','pdf-sans-bold.ttf','pdf-serif-bold.ttf'].map(async file=>{const r=await fetch(file,{cache:'force-cache'});if(!r.ok){if(file==='pdf-serif-bold.ttf')return null;throw Error('Fonte PDF indisponível: '+file)}return pdf.embedFont(new Uint8Array(await r.arrayBuffer()),{subset:true})}));
   pdf.setTitle('Mesa Redonda — '+String(av.ticker||'')+' — Diário de Trader');pdf.setAuthor('Diário de Trader');
+  /* v1528: Mesa Redonda no desenho padrão dos PDFs (kit visual); o código antigo segue como alternativa se o kit faltar. */
+  const K=w.DiarioPDFKit?.criar?.(pdf,P,{sans:normal,bold,serif:serif||bold},{kicker:'MESA REDONDA  /  O CONSELHO',rodape:'Diário de Trader  •  Mesa Redonda  •  '+new Date().toLocaleDateString('pt-BR')+'  •  Estudo educacional, não recomendação de investimento'})||null;
+  if(K){
+   const fs=av.fearSetting||{},aurea=av.aurea||{},graham=av.graham||{},livermore=av.livermore||{},munger=av.munger||{};
+   const preco=Number(av.preco),valor=Number.isFinite(preco)&&preco>0?'R$ '+preco.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'sem preço confirmado';
+   K.pagina('Mesa Redonda · '+String(av.ticker||'').slice(0,20),[av.empresa||av.ticker,av.setor||'Setor não informado',valor,'Gerado em '+new Date().toLocaleString('pt-BR')].join('  ·  '));
+   K.secao('Placar Áurea');
+   K.tabela(['Favorável','Neutro','Cautela'],[[String(aurea.fav||0),String(aurea.neu||0),String(aurea.cau||0)]]);
+   K.paragrafo(aurea.resumo||'Placar sem conclusão disponível.');
+   if(av.reguaDura){
+    const rg=av.reguaDura;
+    K.secao('Enquadramento setorial e régua dura');
+    K.kv([['Perfil',[rg.profile?.nome||av.setor,rg.profile?.riscoRotulo||''].filter(Boolean).join(' · ')],['Veredito',String(rg.vereditoReguaDura||'').toUpperCase()],['Vento macro',String(rg.ventoMacro??'')],['Risco Value Trap',rg.valueTrap?.risco+' ('+rg.valueTrap?.score+'/100)']]);
+    if(rg.profile?.resumo)K.paragrafo(rg.profile.resumo,{color:K.C.muted});
+   }
+   const fatos=(arr)=>{const it=Array.isArray(arr)?arr.slice(0,12).map(String):[];if(it.length)K.lista(it);else K.destaque('Atenção','Informações insuficientes para emitir parecer.')};
+   K.secao('Graham · '+String(graham.veredito||'Indeterminado'));fatos(graham.fatos);
+   K.secao('Livermore · '+String(livermore.veredito||'Indeterminado'));fatos(livermore.fatos);
+   K.secao('Munger · '+String(munger.veredito||'Indeterminado'));fatos(munger.riscos);
+   K.secao('Fear-setting · Livermore e Munger');
+   K.tabela(['Etapa','Resposta'],[['1. Pior cenário',fs.definir],['2. Prevenir',fs.prevenir],['3. Reparar',fs.reparar],['4. Custo da inação',fs.inacao]].map(([a,b])=>[a,String(b||'Não informado')]));
+   K.rodapes(0);
+  }else{
   const W=595.28,H=841.89,M=42,maxW=W-M*2,ink=P.rgb(.13,.15,.19),muted=P.rgb(.39,.42,.48),gold=P.rgb(.70,.50,.23),paper=P.rgb(.97,.96,.93);
   let page,y;
   const next=()=>{page=pdf.addPage([W,H]);page.drawRectangle({x:0,y:H-57,width:W,height:57,color:ink});page.drawText('DIÁRIO DE TRADER  /  O CONSELHO',{x:M,y:H-37,font:bold,size:10,color:P.rgb(1,.95,.84)});y=H-88};
@@ -538,6 +561,7 @@ ${f.obv?`<p class="an-swf-sub">OBV agora: ${(venda?f.obv.venda:f.obv.compra)?'�
   section('FEAR-SETTING  ·  LIVERMORE E MUNGER');
   for(const [label,value] of [['1. Pior cenário',fs.definir],['2. Prevenir',fs.prevenir],['3. Reparar',fs.reparar],['4. Custo da inação',fs.inacao]]){line(label,8.9,true);wrap(value||'Não informado',8.7)}
   for(const p of pdf.getPages()){p.drawRectangle({x:M,y:35,width:maxW,height:1,color:paper});p.drawText('Diário de Trader  ·  Mesa Redonda  ·  '+new Date().toLocaleDateString('pt-BR'),{x:M,y:22,size:7,font:normal,color:muted})}
+  }
   const file={blob:new Blob([await pdf.save()],{type:'application/pdf'}),name:'Mesa-Redonda-'+String(av.ticker||'ativo').replace(/[^A-Z0-9-]/gi,'').slice(0,20)+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:pdf.getPageCount()};
   return w.DiarioPDFiOS.deliver(file,'Mesa Redonda '+String(av.ticker||'')+' — Diário de Trader',ticket);
  }

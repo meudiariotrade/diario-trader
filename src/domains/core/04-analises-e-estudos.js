@@ -487,6 +487,39 @@ function anxPdf() {
     (i.scrollTop = 0),
     pdfBar());
 }
+/* v1528: moldura dos relatórios em PDF no desenho padrão do kit (faixa escura com "DIÁRIO DE TRADER" dourado, filete dourado,
+ * rodapé numerado "01 / 07"). O corpo continua sendo a imagem das seções; sem o kit visual, vale a moldura antiga da marca. */
+function pdfMoldura1528(doc, e) {
+  if (!window.DiarioPDFKit) return window.TraderExportBrand?.jsPdf(doc, e);
+  const total = doc.internal.getNumberOfPages(),
+    w = doc.internal.pageSize.getWidth(),
+    h = doc.internal.pageSize.getHeight(),
+    m = 14,
+    dois = (n) => String(n).padStart(2, "0");
+  for (let i = 1; i <= total; i++) {
+    doc.setPage(i);
+    doc.setFillColor(255, 255, 255);
+    doc.rect(0, h - 12, w, 12, "F");
+    doc.setFillColor(17, 21, 28);
+    doc.rect(0, 0, w, 11, "F");
+    doc.setFillColor(176, 141, 60);
+    doc.rect(m, 9.6, 16, 0.7, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(176, 141, 60);
+    doc.text("DIÁRIO DE TRADER", m, 6.2);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.6);
+    doc.setTextColor(255, 255, 255);
+    doc.text(String((e && e.tt) || "Relatório").toUpperCase().slice(0, 70), w - m, 6.2, { align: "right" });
+    doc.setDrawColor(217, 217, 210);
+    doc.line(m, h - 12, w - m, h - 12);
+    doc.setFontSize(7);
+    doc.setTextColor(95, 102, 115);
+    doc.text(window.DIARIO_DEMO ? "DEMONSTRAÇÃO / DADOS FICTÍCIOS" : "Diário de Trader  •  Estudo educacional, não recomendação de investimento", m, h - 6);
+    doc.text(dois(i) + " / " + dois(total), w - m, h - 6, { align: "right" });
+  }
+}
 async function pdfGen() {
   const e = PDFB;
   if (!(!e || e.busy)) {
@@ -555,7 +588,7 @@ async function pdfGen() {
           }
         }
       }
-      (window.TraderExportBrand?.jsPdf(o, e),
+      (pdfMoldura1528(o, e),
         (e.blob = o.output("blob")),
         (e.msg =
           'PDF pronto. Toque em "Salvar / compartilhar" e escolha "Salvar em Arquivos".'));

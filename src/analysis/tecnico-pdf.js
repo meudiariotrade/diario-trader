@@ -21,6 +21,14 @@ async function libs(){
  if(!w.PDFLib||!w.fontkit)throw Error('Motor editorial PDF indisponível');
  return w.PDFLib;
 }
+const METODOLOGIA_TECNICO=[
+  ['DADOS / HISTÓRICO','Cálculos exclusivamente sobre candles fechados normalizados, descartando barras inconsistentes. Mínimo 210 candles e 100 candles com volume positivo. Timeframes intradiários são conferidos contra um período superior quando disponível.'],
+  ['FIBONACCING · ESTRUTURA','Retração 23,6/38,2/50/61,8/76,4/78,6% e projeção simétrica separada 100/127,2/141,4/161,8% a partir do pivô C nos pavios reais. Ancoragem em ZigZag dominante de até 250 candles fechados, com dois candles posteriores de confirmação.'],
+  ['PIVÔS · CONFLUÊNCIA','Pivôs clássicos do período anterior fechado: PP=(Máx+Mín+Fech)/3, R1=2PP−Mín, S1=2PP−Máx, R2/S2=PP±(Máx−Mín), R3/S3 nos extremos. Zona de confluência exige ao menos dois tipos de nível (pivô, Fibonacci, médias, VWAP/POC) próximos; stop meio ATR além da zona e alvo na próxima zona oposta. A taxa de acerto refaz a zona em cada pregão passado só com dados até aquele dia (pivôs, médias e VWAP), ordem válida por 10 pregões e saída em até 20; stop conta primeiro quando stop e alvo caem no mesmo candle.'],
+  ['MÉDIAS · FLUXO · ELLIOTT','MM20/50/150/200 diárias, MM10/40 semanais, OBV, volume relativo, volatilidade semanal, VCP e fractalidade Mensal/Semanal/Diário. Elliott é hipótese de contagem com cenário alternativo ou indefinição explícita.'],
+  ['CONFERÊNCIA / ANTIARMADILHA','Selo atesta soma ponderada dos quatro pilares, 100% de pesos e histórico mínimo de candles fechados. O ranking bloqueia sinais esticados, falta de volume ou OBV não confirmado.'],
+  ['ESCOPO DO ESTUDO','Leitura técnica condicional gerada localmente sobre candles fechados. Liquidez, custos, ajustes corporativos e gestão de risco devem ser conferidos antes de qualquer decisão.']
+];
 async function build(m,rows,tf='1d'){
  if(!['br','world'].includes(m)||!Array.isArray(rows)||rows.length!==10)
   throw Error('Dossiê PDF Top 10 exige exatamente 10 ativos concretos e validados');
@@ -83,6 +91,50 @@ async function build(m,rows,tf='1d'){
   return weights===100&&Math.abs(calc-x.score)<=.11&&x.barCount>=210;
  }
  const region=m==='br'?'BRASIL / B3':'EUA & CRIPTO';
+ /* v1528: mesmo desenho do PDF comparativo (cabeçalho, seções, tabelas reais, rodapé numerado). */
+ const K=w.DiarioPDFKit?.criar?.(doc,P,{sans:reg,bold,serif},{kicker:'ANÁLISES  /  TÉCNICO',rodape:'Diário de Trader  •  Estudo técnico  •  Estudo educacional, não recomendação de investimento'})||null;
+ if(K){
+  const logoK=(tk,top,sz)=>{const lg=LOGOS.get(String(tk||'').replace(/USDT$/,'').toUpperCase());if(lg&&w.DiarioPDFLogos?.desenhar)w.DiarioPDFLogos.desenhar(K.pg,LOGOS,tk,W-M-sz*(lg.r||1),top,sz,H)};
+  K.pagina('Dossiê Técnico — '+region,region+' · '+rows.length+' ativos · '+tf);
+  K.secao('Ranking técnico  |  0 a 10',2);
+  K.paragrafo('Os ativos são ordenados pelos quatro pilares calculados sobre candles reais. Um número elevado não substitui a confirmação do preço, volume e risco. O Top automático exclui sinais esticados e sem confirmação de OBV.');
+  K.tabela(['Pos.','Ativo','Lado','Nota','Conferência'],rows.map((r,i)=>{const s0=comp(r),x=s0.x;return [String(i+1).padStart(2,'0'),String(r.ticker),s0.side,n(x.score,1)+'/10',verified(x)?'CONFERIDO':'REVISAR']}),{larg:[1,2,3,2,3]});
+  K.paragrafo('Atualizado em '+new Date().toLocaleString('pt-BR')+' · Período: '+tf+'.',{color:K.C.muted,size:8});
+  for(let i=0;i<rows.length;i++){
+   const r=rows[i],{x,side}=comp(r),ok=verified(x),pl=x.plan||{};
+   K.pagina(String(i+1).padStart(2,'0')+' / '+String(rows.length).padStart(2,'0')+'   '+r.ticker+'   '+side,'Período '+tf+' · '+(r.updatedAt||'data indisponível'));
+   logoK(r.ticker,80,30);
+   K.secao('Nota técnica',2);
+   K.destaque((ok?'CONFERIDO':'EXIGE CONFERÊNCIA')+'  ·  NOTA '+n(x.score,1)+' / 10','Tendência '+(x.metrics?.mtf===true?'MTF alinhada':x.metrics?.mtf===null?'MTF não verificável':'MTF divergente')+'. OBV '+(x.metrics?.obvSignal||'não confirmado')+'. Volume relativo '+n(x.metrics?.rvol,2)+'x. HV semanal '+n(x.metrics?.hvWeek)+'%.',ok?'green':'red');
+   K.secao('Composição da nota',2);
+   K.tabela(['Pilar','Pontos','Máximo'],x.pillars.map(p=>[String(p.name),n(p.score*p.weight/10,2),n(p.weight/10,1)]));
+   K.secao('Plano condicional · referências Fibonaccing',2);
+   K.tabela(['Referência','Valor'],[['Gatilho',pl.entry],['Stop técnico',pl.stop],['Alvo 1 · 111%',pl.target1],['Alvo 2 · 127,2%',pl.target2a],['Alvo 3 · 141,4%',pl.target2],['Alvo final · 161,8%',pl.targetFinal],['Retorno bruto / líquido (est.)',n(pl.rr,1)+' / '+n(pl.rrNet,1)+' vezes o risco']].map(([a,b])=>[a,typeof b==='string'?b:n(b,2)]));
+   K.secao('Sinais e invalidações',2);
+   const flags=(x.flags||[]).join('; ')||'Nenhuma trava antiarmadilha disparada';
+   K.paragrafo('Alertas: '+flags+'. Fibo Cluster: '+(x.fib?.cluster?'sim':'não')+'. RMC 4-Barras: '+(x.turn?.confirmed?'confirmada':'não confirmada')+'. CISD: '+(x.turn?.cisd?'confirmado':'pendente')+'.');
+   K.paragrafo('Elliott: '+(x.elliott?.label||'indeterminado')+'. '+(x.elliott?.reason||'Contagem não conclusiva')+'.',{size:8.4,color:K.C.muted});
+   const bt=r.backtest?.setups||{},names={pisani:'Pisani',minervini:'Minervini',fibonaccing:'Fibo',elliott:'Elliott'};
+   K.secao('Histórico exploratório · custos estimados de '+n(pl.costEstimateBps,0)+' bps',3);
+   K.tabela(['Setup','Taxa de acerto','Expectativa (× o risco)'],Object.entries(names).map(([k,label])=>{const v=bt[k];return v?.winRate==null?[label,'amostra insuficiente','—']:[label,n(v.winRate,1)+'%',n(v.expectancyR,2)+'×']}));
+   for(const [kind,label] of [['trend','Tendência · Médias · OBV'],['fibo','Fibonaccing · Plano de Trade'],['elliott','Elliott · ZigZag e Pivôs']]){
+    const graph=desenharGrafico(r,x,kind,tf,samples[i]);
+    K.pagina(String(i+1).padStart(2,'0')+' / 10   '+r.ticker+'   '+label,'Período '+tf+' · Último candle: '+new Date(samples[i].at(-1).t).toLocaleString('pt-BR'));
+    const png=await doc.embedPng(graph.png);
+    K.imagem(png,K.CW,K.CW*graph.height/graph.width,'');
+    K.secao('Leitura objetiva / limites',2);
+    K.paragrafo(descricaoGrafico(kind,r,x,samples[i],graph),{size:9.5,leading:14.5});
+   }
+  }
+  K.pagina('Metodologia e conferência','Regras, fórmulas, evidências e limites do modelo local');
+  K.secao('Pesos da nota',2);
+  K.tabela(['Pilar','Peso'],[['Tendência & Estrutura','30%'],['Momentum / OBV / Força Relativa','30%'],['Volume & Fluxo','20%'],['Fibonaccing / Volatilidade / Risco','20%']]);
+  for(const [head,paragraph] of METODOLOGIA_TECNICO){K.secao(head.charAt(0)+head.slice(1).toLowerCase(),3);K.paragrafo(paragraph)}
+  K.rodapes(0);
+  if(w.DiarioFiboVisual?.appendPDF)await w.DiarioFiboVisual.appendPDF({doc,P,tickers:rows.map(r=>r.ticker)});
+  doc.setTitle('Dossiê Técnico '+region+' · Diário de Trader');doc.setAuthor('Diário de Trader');
+  return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Dossie-Tecnico-'+(m==='br'?'Brasil':'EUA-Cripto')+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount()};
+ }
  newPage(region,region+' · '+rows.length+' ativos · '+tf,true);
  write('RANKING TÉCNICO  |  0 A 10',M,y,10,bold,col.gold);y+=31;
  y=wrap('Os ativos são ordenados pelos quatro pilares calculados sobre candles reais. Um número elevado não substitui a confirmação do preço, volume e risco. O Top automático exclui sinais esticados e sem confirmação de OBV.',M,y,W-2*M,10,15)+24;
@@ -118,7 +170,7 @@ async function build(m,rows,tf='1d'){
   y=wrap('Elliott: '+(x.elliott?.label||'indeterminado')+'. '+(x.elliott?.reason||'Contagem não conclusiva')+'.',M,y,W-2*M,8,12,reg,col.muted,2);
   const bt=r.backtest?.setups||{},names={pisani:'Pisani',minervini:'Minervini',fibonaccing:'Fibo',elliott:'Elliott'};
   const hist=Object.entries(names).map(([k,label])=>{
-   const v=bt[k];return label+': '+(v?.winRate==null?'amostra insuficiente':n(v.winRate,1)+'% acerto; E='+n(v.expectancyR,2)+'R');
+   const v=bt[k];return label+': '+(v?.winRate==null?'amostra insuficiente':n(v.winRate,1)+'% acerto; expectativa '+n(v.expectancyR,2)+'× o risco');
   }).join(' · ');
   y=wrap('Histórico exploratório (custos estimados '+n(pl.costEstimateBps,0)+' bps): '+hist+'.',M,y+8,W-2*M,8,12,reg,col.muted,3);
   footer();
@@ -141,14 +193,7 @@ async function build(m,rows,tf='1d'){
   write(p,M,y,9);write(z+'%',W-M,y,9,bold,col.ink,true);y+=26;
  }
  y+=22;
- for(const [head,paragraph] of [
-  ['DADOS / HISTÓRICO','Cálculos exclusivamente sobre candles fechados normalizados, descartando barras inconsistentes. Mínimo 210 candles e 100 candles com volume positivo. Timeframes intradiários são conferidos contra um período superior quando disponível.'],
-  ['FIBONACCING · ESTRUTURA','Retração 23,6/38,2/50/61,8/76,4/78,6% e projeção simétrica separada 100/127,2/141,4/161,8% a partir do pivô C nos pavios reais. Ancoragem em ZigZag dominante de até 250 candles fechados, com dois candles posteriores de confirmação.'],
-  ['PIVÔS · CONFLUÊNCIA','Pivôs clássicos do período anterior fechado: PP=(Máx+Mín+Fech)/3, R1=2PP−Mín, S1=2PP−Máx, R2/S2=PP±(Máx−Mín), R3/S3 nos extremos. Zona de confluência exige ao menos dois tipos de nível (pivô, Fibonacci, médias, VWAP/POC) próximos; stop meio ATR além da zona e alvo na próxima zona oposta. A taxa de acerto refaz a zona em cada pregão passado só com dados até aquele dia (pivôs, médias e VWAP), ordem válida por 10 pregões e saída em até 20; stop conta primeiro quando stop e alvo caem no mesmo candle.'],
-  ['MÉDIAS · FLUXO · ELLIOTT','MM20/50/150/200 diárias, MM10/40 semanais, OBV, volume relativo, volatilidade semanal, VCP e fractalidade Mensal/Semanal/Diário. Elliott é hipótese de contagem com cenário alternativo ou indefinição explícita.'],
-  ['CONFERÊNCIA / ANTIARMADILHA','Selo atesta soma ponderada dos quatro pilares, 100% de pesos e histórico mínimo de candles fechados. O ranking bloqueia sinais esticados, falta de volume ou OBV não confirmado.'],
-  ['ESCOPO DO ESTUDO','Leitura técnica condicional gerada localmente sobre candles fechados. Liquidez, custos, ajustes corporativos e gestão de risco devem ser conferidos antes de qualquer decisão.']
- ]){
+ for(const [head,paragraph] of METODOLOGIA_TECNICO){
   write(head,M,y,8.5,bold,col.gold);y+=16;y=wrap(paragraph,M,y,W-2*M,8.5,12,reg,col.ink,7)+12;
  }
  footer();
@@ -442,6 +487,31 @@ async function buildLivermore(ticker,analysis,rawCandles,opts={}){
   else{write(title,M,84,16,serif,col.ink);y=110;y=wrap(subtitle,M,y,W-2*M,9,13,reg,col.muted,2)+16}
  }
  const x=bundle.analysis||{},met=x.metrics||{},dow=x.structure?.dow||{},frac=x.structure?.fractality||{};
+ /* v1528: mesmo desenho do PDF comparativo (cabeçalho, seções, tabelas reais, rodapé numerado). */
+ const K=w.DiarioPDFKit?.criar?.(doc,P,{sans:reg,bold,serif},{kicker:'LIVERMORE  /  TÉCNICO',rodape:'Diário de Trader  •  Livermore  •  '+tk+'  •  Cenários condicionais, não recomendação'})||null;
+ if(K){
+  K.pagina(tk+' — Análise técnica · último fechamento '+n(x.price,2),'Período '+tf.toUpperCase()+' · Gerado em '+new Date().toLocaleDateString('pt-BR'));
+  {const lg=LOGOS.get(tk.replace(/USDT$/,''));if(lg&&w.DiarioPDFLogos?.desenhar)w.DiarioPDFLogos.desenhar(K.pg,LOGOS,tk,W-M-30*(lg.r||1),80,30,H)}
+  K.secao('Síntese da análise',2);
+  K.paragrafo(bundle.synthesis.fechamento,{size:10,leading:15});
+  if(bundle.central?.orquestrador?.texto){K.secao('Confluência dos motores',2);K.paragrafo(bundle.central.orquestrador.texto,{size:9.5,leading:14})}
+  for(const chart of bundle.charts){
+   K.pagina(chart.title,chart.subtitle);
+   if(chart.png){const png=await doc.embedPng(chart.png);K.imagem(png,K.CW,K.CW*chart.height/chart.width,'')}
+   K.secao('Leitura técnica',2);
+   K.paragrafo(chart.reading,{size:9.5,leading:14.5});
+  }
+  K.pagina('Conclusão técnica · '+tk,'Cenários comprador e vendedor com gatilho, objetivos e invalidação');
+  for(const key of ['comprador','vendedor']){
+   const sc=bundle.synthesis.cenarios[key];
+   K.destaque(sc.titulo,'Confirmação e gatilho: '+sc.gatilho,key==='comprador'?'green':'red');
+   K.lista(['Objetivos: '+sc.alvo,'Evidência de fluxo: '+bundle.synthesis.obvResumo,'Invalidação: '+sc.invalidacao]);
+  }
+  K.destaque('','Cenários condicionais calculados dos candles fechados; não são recomendação de investimento.');
+  K.rodapes(0);
+  doc.setTitle('Livermore Técnico '+tk+' · Diário de Trader');doc.setAuthor('Diário de Trader');
+  return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Livermore-Tecnico-'+tk+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount()};
+ }
  newPage('Análise técnica · último fechamento '+n(x.price,2),'Período '+tf.toUpperCase()+' · Gerado em '+new Date().toLocaleDateString('pt-BR'),true);
  write('SÍNTESE DA ANÁLISE',M,y,10,bold,col.gold);y+=22;
  y=wrap(bundle.synthesis.fechamento,M,y,W-2*M,10,15,reg,col.ink,10)+18;

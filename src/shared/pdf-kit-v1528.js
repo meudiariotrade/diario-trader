@@ -153,7 +153,12 @@
       const soma = larg.reduce((a, b) => a + b, 0);
       let cols = larg.map((w) => (w / soma) * CW);
       if (soma < CW) cols = larg.map((w, j) => (j === 0 ? w + (CW - soma) : w));
-      const minimo = 52; cols = cols.map((w) => Math.max(minimo, w)); const k = CW / cols.reduce((a, b) => a + b, 0); cols = cols.map((w) => w * k);
+      const minimo = 52; cols = cols.map((w) => Math.max(minimo, w));
+      /* O excesso criado pelo mínimo das colunas numéricas sai primeiro da coluna de rótulos (evita "107,0 / bi" quebrado). */
+      { const ex = cols.reduce((a, b) => a + b, 0) - CW; if (ex > 0 && cols[0] > minimo) cols[0] -= Math.min(ex, cols[0] - minimo); }
+      const k = CW / cols.reduce((a, b) => a + b, 0); cols = cols.map((w) => w * k);
+      /* o.larg = pesos relativos das colunas (opcional), para tabelas com rótulo curto na primeira coluna. */
+      if (Array.isArray(o.larg) && o.larg.length >= n) { const t = o.larg.slice(0, n).reduce((a, b) => a + b, 0); cols = o.larg.slice(0, n).map((v) => (v / t) * CW); }
       const dir = Array.from({ length: n }, (_, j) => j > 0 && rows.length && rows.every((r) => !r[j] || numerico(r[j])));
       const desenhaCab = () => {
         rect(M, y, CW, 22, C.ink); let x = M;
