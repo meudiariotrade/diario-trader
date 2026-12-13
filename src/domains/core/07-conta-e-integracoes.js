@@ -4998,6 +4998,7 @@ function ecoResp(e) {
   return `<div class="card eco-it" data-eco-id="${esc(e.id)}">
   <div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div>
   <div class="top" style="margin-top:8px"><b style="font-size:18px">${esc(t.titulo || "Resposta")}</b><span class="eco-cf ${t.confianca === "alta" ? "g" : t.confianca === "média" ? "am" : "r"}">confiança ${esc(t.confianca || "–")}</span></div>
+  ${t.resposta_direta ? `<div class="eco-direta" role="note" style="margin:8px 0;padding:10px 12px;border-radius:12px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35)"><b class="sm" style="letter-spacing:.04em;text-transform:uppercase">Resposta direta</b><div style="margin-top:4px">${esc(t.resposta_direta)}</div></div>` : ""}
   ${t.resumo ? `<div class="eco-res">${esc(t.resumo)}</div>` : ""}
   ${(t.explicacao || []).map((o) => `<p class="eco-p">${esc(o)}</p>`).join("")}
   ${t.fatos && t.fatos.length ? `<h3>Fatos confirmados</h3>${a(t.fatos)}` : ""}

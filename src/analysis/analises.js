@@ -287,6 +287,7 @@ ${f.obv?`<p class="an-swf-sub">OBV agora: ${(venda?f.obv.venda:f.obv.compra)?'�
    (!a.err&&r.multi_v1530&&w.DiarioConselhoMultiV1530)?w.DiarioConselhoMultiV1530.html(r,E):
    a.err?'<p class="an-aurea-err" role="alert">'+E(a.err)+'</p>':
    (r.titulo?'<p><b>'+E(r.titulo)+'</b>'+(r.confianca?' <small class="mut">· confiança '+E(r.confianca)+'</small>':'')+'</p>':'')+
+   (r.resposta_direta?'<div class="an-aurea-direta" role="note" style="margin:8px 0;padding:10px 12px;border-radius:12px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35)"><b class="sm" style="letter-spacing:.04em;text-transform:uppercase">Resposta direta</b><p style="margin:4px 0 0">'+E(txt(r.resposta_direta))+'</p></div>':'')+
    (r.resumo?'<p class="an-aurea-res">'+E(txt(r.resumo))+'</p>':'')+
    expl.map(x=>'<p>'+E(txt(x))+'</p>').join('')+
    (r.veredito?'<p><b>Veredito:</b> '+E(txt(r.veredito))+'</p>':'')+

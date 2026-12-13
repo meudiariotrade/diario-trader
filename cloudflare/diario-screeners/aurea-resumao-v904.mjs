@@ -35,7 +35,7 @@ export function metodoConselhoV1007(edition,prompt){
  return (metodoV1007.get(id)||'')+' '+qualidadeV1007;
 }
 /* v1485: edições com dados do próprio usuário (diário e carteira) não vão para modelos gratuitos. */
-export const EDICOES_PRIVADAS_V1485=new Set(['diario','carteira']);
+export const EDICOES_PRIVADAS_V1485=new Set(['diario','carteira','economista'])/* v1532: o chat da Áurea pode levar trechos da biblioteca e da carteira */;
 export async function generate(env,prompt,edition,validarResultado=null,opcoes={}){
  const base='https://generativelanguage.googleapis.com/v1beta/models/';
  const material=edition==='material-estudio';
