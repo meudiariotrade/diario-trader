@@ -1260,7 +1260,7 @@ function classificarDuplaConfluencia(fundRows,tecRows){
   const f=fMap.get(tk),t=tMap.get(tk);
   const fNota=normNota100(f);
   const fJusto=N(f?.justo),fPx=N(f?.preco);
-  const fQual=Boolean(f&&fNota>=62&&N(f.roe)>=10&&(fJusto&&fPx?fJusto>fPx*1.1:true));
+  const DC=root.DiarioDuplaConfluencia,fQual=Boolean(f&&(DC?DC.fundamentoOk({nota:fNota,roe:f.roe,justo:fJusto,preco:fPx}):(fNota>=62&&N(f.roe)>=10&&(fJusto&&fPx?fJusto>fPx*1.1:true)))); // v1526: regra única (dupla-confluencia-v1526.js)
   const tBuy=t?.buy?.valid&&t.buy.eligible;
   const tSell=t?.sell?.valid&&t.sell.eligible;
   const tConf=Boolean(tBuy||tSell);
