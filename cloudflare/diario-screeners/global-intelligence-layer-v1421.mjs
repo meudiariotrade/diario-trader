@@ -13,6 +13,7 @@ import {
   criarHashCurto,
   planejarConsultaPesquisa,
   detectarContradicoes,
+  mensagemSemNoticiaRelevante,
 } from './schwartz-web-research-v1421.mjs';
 
 export const VERSAO_GIL = VERSAO_SCHWARTZ_2;
@@ -224,9 +225,19 @@ export function criarGlobalIntelligenceLayer(config = {}) {
     if (auditoria.length > 200) auditoria.length = 200;
   }
 
-  function buscarNoBarramento(chave, agenteConsumidor) {
+  /**
+   * v1531: o barramento é isolado por ativo. Além da chave (ativo|mercado|pergunta), o registro precisa ter sido
+   * produzido para o MESMO ativo (ou ambos sem ativo = pesquisa macro), e nenhuma evidência pode ser de outro ativo.
+   */
+  function buscarNoBarramento(chave, agenteConsumidor, plano = null) {
     const item = barramento.get(chave);
     if (!item) return null;
+    if (plano) {
+      const ativoPedido = plano.ativo ? String(plano.ativo).toUpperCase() : null;
+      const ativoRegistro = item.ativo ? String(item.ativo).toUpperCase() : null;
+      const evidenciaDeOutro = (item.evidencias || []).some((e) => e.ativo_associado && ativoPedido && String(e.ativo_associado).toUpperCase() !== ativoPedido);
+      if (ativoPedido !== ativoRegistro || (!ativoPedido && (item.evidencias || []).some((e) => e.ativo_associado)) || evidenciaDeOutro) return null;
+    }
     if (nowFn() > item.expira_em_ms) {
       // Nunca reutiliza dado vencido!
       barramento.delete(chave);
@@ -258,7 +269,7 @@ export function criarGlobalIntelligenceLayer(config = {}) {
 
     // Reaproveita pesquisa fresca de outra IA somente se não vencida e não forçada nova busca
     if (!opts.forcarNovaPesquisa) {
-      const compartilhado = buscarNoBarramento(chaveBase, perfil.id);
+      const compartilhado = buscarNoBarramento(chaveBase, perfil.id, plano);
       if (compartilhado) {
         registrarAuditoria({
           solicitado_por: perfil.id,
@@ -334,6 +345,7 @@ export function criarGlobalIntelligenceLayer(config = {}) {
     const expiraMs = nowFn() + ttlMs;
     const registroBus = {
       chave: chaveBase,
+      ativo: plano.ativo || null,
       solicitado_por: perfil.id,
       consultado_em: new Date(nowFn()).toISOString(),
       expira_em_ms: expiraMs,
@@ -362,7 +374,10 @@ export function criarGlobalIntelligenceLayer(config = {}) {
     const nOf = evidencias.filter((e) => e.tipo_informacao === 'oficial').length;
     const nJorn = evidencias.filter((e) => e.tipo_informacao === 'jornalistico').length;
     if (!evidencias.length) {
-      return `[${perfil.nome} · ${perfil.papel}] Sem evidências externas suficientes para ${plano.ativo || 'o tema'}; conclusão mantida como inconclusiva.`;
+      const aviso = plano.ativo
+        ? mensagemSemNoticiaRelevante(plano.ativo, { periodo: 'janela dos feeds consultados', fontes: [] }).replace(/ \(período:.*\)\.$/, '.')
+        : 'Sem evidências externas suficientes para o tema.';
+      return `[${perfil.nome} · ${perfil.papel}] ${aviso} Conclusão mantida como inconclusiva.`;
     }
     return `[${perfil.nome} · ${perfil.papel}] Analisou ${evidencias.length} evidência(s) (${nOf} oficial(is), ${nJorn} jornalística(s)) sobre ${plano.ativo || 'o cenário'} preservando sua metodologia própria.`;
   }

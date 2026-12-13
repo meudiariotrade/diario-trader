@@ -1,10 +1,14 @@
 // v621: motor técnico da Revista da Semana, compartilhado com a aba Análises (mesmo código do app).
 // Teoria de Dow (pivôs), Ondas de Elliott (ciclo e extensões), Fibonacci, elástico MM20/MM10s, RSI 14 e price action.
 // deno-lint-ignore-file
+// v1531: IFR, RVOL, OBV, ATR e Fibonacci vêm do motor central (src/shared/indicadores-centrais-v1531.js); sem ele, cálculo local.
+import '../../../src/shared/indicadores-centrais-v1531.js';
+const IC = (): any => (globalThis as any).DiarioIndicadoresCentrais || null;
 const r = (u: any) => typeof u == "number" && Number.isFinite(u);
 const j = (u: number) => new Date(u * 1e3).toISOString().slice(0, 10);
 export function B(u: any[]) {
   if (u.length < 15) return null;
+  try { const s = IC()?.rsiSerie(u.map((x: any) => x[4]), 14); const v = s?.[s.length - 1]; if (typeof v === "number" && Number.isFinite(v)) return v; } catch { /* fallback local abaixo (mesmo método de Wilder) */ }
   let P = 0, m = 0;
   for (let c = 1; c < u.length; c++) {
     const q = u[c][4] - u[c - 1][4];
@@ -22,14 +26,21 @@ const tend = (u: number, P: any, m: any) => (P == null || m == null ? "não aval
           L = m.slice(-J);
         let iH = 0, iL = 0;
         L.forEach((b, k) => { b[2] >= L[iH][2] && (iH = k); b[3] <= L[iL][3] && (iL = k); });
-        const H = L[iH][2], Lo = L[iL][3], amp = H - Lo,
-          alta = iH > iL,
-          niv = [0.382, 0.5, 0.618].map((f) => ({ f, v: alta ? H - amp * f : Lo + amp * f })),
-          perna = {
+        // v1531: âncora ÚNICA do motor central (perna macro A→B nos pavios, janela de 250 barras) quando disponível;
+        // sem perna confirmada, cai na referência aritmética da janela de 40 pregões, rotulada como tal.
+        const FC = x.fibC && x.fibC.disponivel ? x.fibC : null;
+        const H = FC ? Math.max(FC.ancoras.A.preco, FC.ancoras.B.preco) : L[iH][2], Lo = FC ? Math.min(FC.ancoras.A.preco, FC.ancoras.B.preco) : L[iL][3], amp = H - Lo,
+          alta = FC ? FC.direcao === "alta" : iH > iL,
+          niv = [0.382, 0.5, 0.618].map((f) => ({ f, v: FC ? FC.retracoes.find((q: any) => Math.abs(q.razao - f) < 1e-9).preco : alta ? H - amp * f : Lo + amp * f })),
+          perna = FC ? {
+            direcao: FC.direcao, de: FC.ancoras.A.preco, ate: FC.ancoras.B.preco,
+            inicio: FC.ancoras.A.data, fim: FC.ancoras.B.data,
+            sessoes: FC.ancoras.B.i - FC.ancoras.A.i, janela: 250, origem: "motor central (pavios, A/B confirmados por 2 barras fechadas)",
+          } : {
             direcao: alta ? "alta" : "baixa",
             de: alta ? Lo : H, ate: alta ? H : Lo,
             inicio: j(L[alta ? iL : iH][0]), fim: j(L[alta ? iH : iL][0]),
-            sessoes: Math.abs(iH - iL), janela: J,
+            sessoes: Math.abs(iH - iL), janela: J, origem: "janela aritmética de 40 pregões (sem perna macro confirmada)",
           },
           ret = amp > 0 ? (alta ? (H - px) / amp : (px - Lo) / amp) * 100 : null;
         // price action dos últimos 5 candles
@@ -101,7 +112,7 @@ const tend = (u: number, P: any, m: any) => (P == null || m == null ? "não aval
           };
         // v619: Ondas de Elliott — impulso x correção pela profundidade da retração; extensões 100% e 161,8%
         const posFim = alta ? iH : iL, depois = L.slice(posFim + 1),
-          C0 = depois.length ? (alta ? Math.min(...depois.map((b) => b[3])) : Math.max(...depois.map((b) => b[2]))) : px,
+          C0 = FC ? (FC.ancoras.C ? FC.ancoras.C.preco : px) : depois.length ? (alta ? Math.min(...depois.map((b) => b[3])) : Math.max(...depois.map((b) => b[2]))) : px,
           prof = amp > 0 ? (alta ? (H - C0) / amp : (C0 - Lo) / amp) * 100 : null,
           fase = prof == null ? "não avaliada"
             : prof < 23.6 ? "perna impulsiva em andamento (sem correção relevante)"
@@ -113,8 +124,8 @@ const tend = (u: number, P: any, m: any) => (P == null || m == null ? "não aval
             tipo: prof != null && prof < 23.6 ? "impulso" : prof != null && prof < 100 ? "correção" : "reversão",
             fase, profundidade: prof, baseC: C0,
             gatilho: alta ? H : Lo,
-            ext100: amp > 0 && (alta ? C0 + amp : C0 - amp)>0 ? (alta ? C0 + amp : C0 - amp) : null,
-            ext1618: amp > 0 && (alta ? C0 + 1.618 * amp : C0 - 1.618 * amp)>0 ? (alta ? C0 + 1.618 * amp : C0 - 1.618 * amp) : null,
+            ext100: !(FC && !FC.ancoras.C) && amp > 0 && (alta ? C0 + amp : C0 - amp)>0 ? (alta ? C0 + amp : C0 - amp) : null,
+            ext1618: !(FC && !FC.ancoras.C) && amp > 0 && (alta ? C0 + 1.618 * amp : C0 - 1.618 * amp)>0 ? (alta ? C0 + 1.618 * amp : C0 - 1.618 * amp) : null,
             invalida: alta ? Lo : H,
           };
         // referências acionáveis mais próximas do preço (quadro final)
@@ -126,7 +137,7 @@ const tend = (u: number, P: any, m: any) => (P == null || m == null ? "não aval
         const estic = esticamentoMedias(m);
         return {
           dow, elliott, refAlta, refBaixa, invalidacao,
-          perna, fibo: niv, retracao: ret,
+          perna, fibo: niv, fiboCentral: FC, retracao: ret,
           elastico20: pct(px, x.ma20), elastico10s: pct(px, x.w10), dist50: pct(px, x.ma50), dist200: pct(px, x.ma200),
           esticamento: estic,
           zonaValor: (() => {
@@ -177,16 +188,27 @@ export function esticamentoMedias(m: any[], janela = 250) {
 }
 
 /** Estudo completo de um ativo a partir dos candles diários e semanais [t,o,h,l,c,v]. */
-export function estudo(diario: any[], semanal: any[]) {
+export function estudo(diario: any[], semanal: any[], ctx: any = {}) {
   const m = diario, c = semanal;
   if (!m || m.length < 60) return null;
   const q = m[m.length - 1], H = m.slice(-21, -1);
-  const ma20 = media(m, 20), ma50 = media(m, 50), ma200 = media(m, 200), w10 = media(c, 10), w40 = media(c, 40), rsi = B(m);
+  // v1531: motor central. A barra do dia ainda aberto não entra em IFR/RVOL/OBV/ATR/Fibonacci (ver `central.parcial`).
+  let central: any = null, fibC: any = null;
+  try {
+    const ic = IC();
+    if (ic) {
+      const v = ic.velas(m, { ativo: ctx.ativo, timeframe: "1d", fonte: ctx.fonte, agora: ctx.agora });
+      central = ic.pacote(v, { ativo: ctx.ativo, timeframe: "1d", fonte: ctx.fonte });
+      fibC = central.fibonacci;
+    }
+  } catch { central = null; fibC = null; }
+  const ma20 = media(m, 20), ma50 = media(m, 50), ma200 = media(m, 200), w10 = media(c, 10), w40 = media(c, 40),
+    rsi = central?.ifr && typeof central.ifr.valor === "number" ? central.ifr.valor : B(central?.parcial ? m.slice(0, -1) : m);
   const base = { ultimo: j(q[0]), close: q[4], ma20, ma50, ma200, w10, w40, rsi, support: Math.min(...H.map((I: any) => I[3])), resistance: Math.max(...H.map((I: any) => I[2])),
     dailyTrend: tend(q[4], ma20, ma50), weeklyTrend: tend(q[4], w10, w40) };
   let tech = null;
-  try { tech = tec(m, c, { ma20, ma50, ma200, w10, w40, rsi }); } catch { tech = null; }
-  return { ...base, tech, opcoes: opcoes(base, tech) };
+  try { tech = tec(m, c, { ma20, ma50, ma200, w10, w40, rsi, fibC }); } catch { tech = null; }
+  return { ...base, central, tech, opcoes: opcoes(base, tech) };
 }
 /** Contexto prático para estruturas com opções (educacional): níveis para venda coberta, travas e compra a seco. */
 export function opcoes(h: any, t: any) {

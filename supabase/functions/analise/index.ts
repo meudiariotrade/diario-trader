@@ -1374,7 +1374,9 @@ export function fasePrimaria(mensal: Candle[] | null | undefined) {
   for (let k = s.length - 1; k >= 2; k--) { const p = s[k], q = s[k - 2]; if (alta ? p.v > q.v : p.v < q.v) ini = k - 2; else break; }
   const base = s.slice(Math.max(0, ini)).find((x) => x.tipo === (alta ? 'F' : 'T')) || s[Math.max(0, ini)], desde = (c[n - 1] / base.v - 1) * 100, meses = n - 1 - base.i;
   const roc18 = n > 18 ? (c[n - 1] / c[n - 19] - 1) * 100 : null;
-  let g = 0, p = 0; for (let i = n - 14; i < n; i++) { const d = c[i] - c[i - 1]; if (d > 0) g += d; else p -= d; } const rsiM = p === 0 ? 100 : 100 - 100 / (1 + g / p);
+  // v1531: IFR mensal de Wilder (função rsi deste arquivo; mesma definição de src/shared/indicadores-centrais-v1531.js). Antes era a média simples dos 14 últimos deltas.
+  // ATENÇÃO: supabase/functions/analise NÃO tem deploy automático (sem CI); esta mudança só vale após deploy manual da função.
+  const rsiM = rsi(c, 14) ?? 50;
   const ev: string[] = [`${alta ? 'alta' : 'queda'} de ${rd2(Math.abs(desde))}% em ${meses} meses desde ${alta ? 'o fundo' : 'o topo'} de ${rd4(base.v)} (${base.d.slice(0, 7)})`];
   if (roc18 != null) ev.push(`variação em 18 meses: ${rd2(roc18)}%`); ev.push(`RSI14 mensal: ${rd2(rsiM)}`);
   let fase: string;

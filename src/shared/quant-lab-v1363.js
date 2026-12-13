@@ -85,8 +85,9 @@
     return out;
   }
   function rsiSerieWilder(closes, p = 14) {
-    if (typeof w.DiarioTecnicoEngine?.rsi === 'function') {
-      try { const res = w.DiarioTecnicoEngine.rsi(closes, p); if (Array.isArray(res)) return res; } catch (_) {}
+    // v1531: IFR de Wilder do motor central. Antes chamava DiarioTecnicoEngine.rsi(números), que espera candles e devolve escalar.
+    if (typeof w.DiarioIndicadoresCentrais?.rsiSerie === 'function') {
+      try { const res = w.DiarioIndicadoresCentrais.rsiSerie(closes, p); if (Array.isArray(res)) return res; } catch (_) {}
     }
     const out = new Array(closes.length).fill(null);
     if (closes.length <= p) return out;
