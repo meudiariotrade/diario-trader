@@ -1,6 +1,9 @@
 /* Análises Técnicas v762: duas sub-abas independentes, sem polling ou banco Supabase. */
 (function(w,d){
 'use strict';
+/* v1526: Dupla Confluência usa a mesma regra fundamentalista do Teses & Quant (src/shared/dupla-confluencia-v1526.js). */
+function duplaFund1526(r){const DC=w.DiarioDuplaConfluencia;if(!DC)return false;let pj=null;try{pj=r.market==='BR'?w.DiarioAnalisesPlus?.precoJustoAtivo?.(r.ticker):null}catch{}
+ return DC.fundamentoOk({nota:r.fund,roe:r.fundamentals?.roe,justo:pj?.justo,preco:pj?.preco})}
 const E=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[ch]));
 const fmt=(v,n=1)=>v==null||!Number.isFinite(Number(v))?'N/D':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:n,maximumFractionDigits:n});
 // v1433: retorno sobre o risco no mesmo padrão em todo o Research ("vezes o risco", sem notação R/R).
@@ -225,7 +228,7 @@ function qualifies(r,s){
   case 'fibo':return x.fib.zone&&(x.fib.cluster||x.turn.armed);
   case 'pisani':return x.pisani.breakout&&x.metrics.obvConfirmed;
   case 'minervini':return x.minervini.score===8&&x.vcp;
-  case 'dupla':return r.fund>=65&&(r.buy.eligible||r.sell.eligible);
+  case 'dupla':return duplaFund1526(r)&&(r.buy.eligible||r.sell.eligible);
   case 'afastamento':return x.pisani.away;
   case 'squeeze':return x.bollinger.squeeze||x.bollinger.breakout;
   case 'protecao':return r.holding&&(x.fib.exhausted||x.elliott.valid);

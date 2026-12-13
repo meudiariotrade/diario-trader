@@ -40,7 +40,7 @@ const CATALOGO=[
   id:'dupla',nome:'Dupla Confluência · Fundamentalista + Técnico',autor:'Integração Quantitativa (Qualidade/Valuation + Timing)',
   mercado:'Ações BR e EUA',horizonte:'Posicional / Médio Prazo',diagrama:'pullback',
   resumo:'Une empresas aprovadas em qualidade empresarial, geração de caixa e margem de segurança fundamentalista com sinal técnico confirmado por estrutura e fluxo.',
-  identificacao:['Score fundamentalista elevado (≥ 65) com dados confiáveis e margem de segurança positiva.','Ausência de alertas críticos de deterioração de lucro ou alavancagem excessiva.','Setup técnico elegível em tendência favorável ou saída de acumulação.'],
+  identificacao:['Nota fundamentalista ≥ 62 (de 100), ROE ≥ 10% e preço justo pelo menos 10% acima do preço (mesma regra em Técnico e Teses & Quant).','Ausência de alertas críticos de deterioração de lucro ou alavancagem excessiva.','Setup técnico elegível em tendência favorável ou saída de acumulação.'],
   entrada:['Confirmação do gatilho técnico em candle fechado (rompimento ou retomada estrutural).','Revisão prévia dos riscos materiais e contrapontos (Munger Crítico).'],
   gestao:['Stop técnico respeitando a estrutura do gráfico (ou stop fundamentalista por tese).','Alvos combinando projeção técnica e convergência ao valor justo estimado.','Invalidação por perda estrutural no gráfico ou deterioração trimestral dos fundamentos.'],
   erros:['Comprar empresa barata em tendência forte de baixa sem gatilho técnico (value trap).','Ignorar qualidade do lucro (FCO/Lucro) confiando apenas em múltiplos baixos.'],
