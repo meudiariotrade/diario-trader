@@ -3219,7 +3219,7 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
         const por = M.por || "",
           tk = Array.isArray(M.tickers) && M.tickers.length ? M.tickers[0] : "",
           m = typeof AUREA < "u" && AUREA.membros[por];
-        if (por === "conselho") return `<div class="wf-aurea-route"><b>Áurea · O Conselho</b> · análise da imagem</div>`;
+        if (por === "conselho") return `<div class="wf-aurea-route"><b>Áurea · O Conselho</b> · ${M.imagem ? "análise da imagem" : s(M.motivo || "debate do Conselho")}</div>`;
         if (!m) return "";
         const chip = `<div class="wf-aurea-route" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0 8px;padding:6px 10px;border-radius:10px;border:1px solid rgba(201,166,107,.28);background:rgba(201,166,107,.07);font-size:12px"><span>✦ <b>Áurea → ${s(m.nome)}</b> · ${s(m.papel)}</span>`;
         let btn = "";

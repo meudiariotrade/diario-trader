@@ -55,7 +55,8 @@ test('ligações: rota da Áurea e aba do Conselho usam o fluxo novo; caminho de
   const core = fs.readFileSync(path.join(ROOT, 'src/domains/core/07-conta-e-integracoes.js'), 'utf8');
   assert.match(core, /if\(ids1530\.length>=2\)return aureaConselhoMultiV1530\(e,opt,ids1530\)/);
   assert.match(core, /hist:\[\]\},\{signal:sinal\}\)/, 'chamada individual sem histórico de outros especialistas');
-  assert.match(core, /fase:"debate",pergunta:q,contexto_publico:ctxPub\.slice\(0,5000\),biblioteca:\[\],rodada:MV\.rodada\(pareceres,ref1531\)/);
+  assert.match(core, /const rodada1544=MV\.rodada\(pareceres,ref1531\)/);
+  assert.match(core, /fase:"debate",modo:modoCons1544,pergunta:q\.slice\(0,3000\),contexto_publico:ctxPub\.slice\(0,limCtx\),biblioteca:\[\],rodada:rodada1544/);
   const an = fs.readFileSync(path.join(ROOT, 'src/analysis/analises.js'), 'utf8');
   assert.match(an, /const ids=w\.DiarioConselhoMultiV1530\?\.detectar\?\.\(input\)\|\|\[\];if\(ids\.length>=2\)/);
   const idx = fs.readFileSync(path.join(ROOT, 'src/index.html'), 'utf8');

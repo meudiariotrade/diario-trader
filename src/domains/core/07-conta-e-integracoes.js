@@ -4911,12 +4911,25 @@ async function aureaConselhoMultiV1530(e,opt,ids){
     const {pareceres,registro}=await MV.executar(ids,rodarUm,{timeoutMs:100000});
     if(!ativo())return;
     const recebidos=pareceres.filter(p=>p.status==="ok");
+    const modoCons1544=(q.length>300||/an[aá]lise completa|investiga[cç][aã]o completa/i.test(q))?"completo":(window.DiarioAureaUI?.modoConselho?.()||"objetivo");
     let consolidacao;
     if(recebidos.length>=2){
+      const rodada1544=MV.rodada(pareceres,ref1531);
+      const chamarConsolidacao=async(limCtx,ms)=>{
+        const j=await aureaDebateCallV1013({fase:"debate",modo:modoCons1544,pergunta:q.slice(0,3000),contexto_publico:ctxPub.slice(0,limCtx),biblioteca:[],rodada:rodada1544},AbortSignal.any([controller.signal,AbortSignal.timeout(ms)]),titular);
+        return {status:"ok",...j.resultado,modelo:j.modelo||""};
+      };
       try{
-        const j=await aureaDebateCallV1013({fase:"debate",pergunta:q,contexto_publico:ctxPub.slice(0,5000),biblioteca:[],rodada:MV.rodada(pareceres,ref1531)},AbortSignal.any([controller.signal,AbortSignal.timeout(60000)]),titular);
-        consolidacao={status:"ok",...j.resultado,modelo:j.modelo||""};
-      }catch(x){consolidacao={status:"falhou",motivo:"A consolidação da Áurea não foi concluída ("+String(x?.message||x).slice(0,160)+"). Os pareceres individuais estão preservados acima."};}
+        consolidacao=await chamarConsolidacao(3000,80000);
+      }catch(x1){
+        const msg1=String(x1?.message||x1);
+        if(!controller.signal.aborted&&/load failed|failed to fetch|network|timeout|abort|502|503|504/i.test(msg1)){
+          try{consolidacao=await chamarConsolidacao(1500,80000);}
+          catch(x2){consolidacao={status:"falhou",motivo:"A consolidação da Áurea não foi concluída ("+String(x2?.message||x2).slice(0,160)+"). Os pareceres individuais completos estão preservados abaixo."};}
+        }else{
+          consolidacao={status:"falhou",motivo:"A consolidação da Áurea não foi concluída ("+msg1.slice(0,160)+"). Os pareceres individuais completos estão preservados abaixo."};
+        }
+      }
     }else consolidacao={status:"falhou",motivo:recebidos.length?"Só um especialista respondeu; não há o que consolidar.":"Nenhum especialista respondeu."};
     if(!ativo())return;
     const nomes=ids.map(id=>MV.NOMES[id]).join(", ");
@@ -4924,14 +4937,40 @@ async function aureaConselhoMultiV1530(e,opt,ids){
     let val1531=pareceres.find(p=>p.id==="livermore"&&p.status==="ok")?.resposta?.validacao_v1531||null;
     if(!val1531&&dossie&&tk1048){try{const B=aureaLivermoreBaseV1531(tk1048,dossie);if(!B.erro)val1531=B.L.validacaoCompacta(aureaConferirV1531(tk1048,B,[]));}catch{}}
     const aviso1531=val1531?window.DiarioLivermoreTecnico1531?.avisoCritico?.(val1531)||"":"";
+    const fmtParecer1544=(r)=>{
+      const partes=[];
+      const res=String(r?.resumo||r?.veredito?.resumo||r?.veredito||"").trim();
+      if(res)partes.push(res);
+      const exp=(Array.isArray(r?.explicacao)?r.explicacao:[]).map(x=>String(x||"").trim()).filter(Boolean).slice(0,6);
+      if(exp.length)partes.push(exp.map(x=>"• "+x).join("\n"));
+      const obs=(Array.isArray(r?.o_que_observar)?r.o_que_observar:[]).map(x=>String(x||"").trim()).filter(Boolean).slice(0,4);
+      if(obs.length)partes.push("Observar: "+obs.join(" | "));
+      const lac=(Array.isArray(r?.lacunas)?r.lacunas:[]).map(x=>String(x||"").trim()).filter(Boolean).slice(0,3);
+      if(lac.length)partes.push("Lacunas: "+lac.join(" | "));
+      return partes.join("\n\n").slice(0,2200);
+    };
+    const expCons1544=[];
+    const obsCons1544=[];
+    const lacCons1544=[];
+    if(consolidacao.status==="ok"){
+      for(const cv of (consolidacao.convergencias||[]))if(cv?.texto)expCons1544.push("Convergência ("+(cv.ids||[]).join(", ")+"): "+cv.texto);
+      for(const dv of (consolidacao.divergencias||[]))if(dv?.replica)expCons1544.push("Divergência ("+dv.a+" × "+dv.b+"): "+dv.tese_a+" vs. "+dv.tese_b+" — Réplica: "+dv.replica);
+      if(consolidacao.alternativo)expCons1544.push("Contraponto / Cenário alternativo: "+consolidacao.alternativo);
+      if(consolidacao.confirmacao)obsCons1544.push("Confirmação: "+consolidacao.confirmacao);
+      if(consolidacao.invalidacao)obsCons1544.push("Invalidação: "+consolidacao.invalidacao);
+      for(const lc of (consolidacao.lacunas||[]))if(lc)lacCons1544.push(lc);
+    }
     const resposta={titulo:"Conselho · "+nomes,confianca:recebidos.length===ids.length&&!aviso1531?"média":"baixa",
       resumo:(aviso1531?aviso1531+" ":"")+(consolidacao.status==="ok"?consolidacao.sintese:(recebidos.length+" de "+ids.length+" pareceres recebidos. "+consolidacao.motivo)),
-      visoes:recebidos.map(p=>({escola:p.nome+" · "+p.papel,argumento:String(p.resposta?.resumo||p.resposta?.veredito||"").slice(0,600)})),
+      ...(expCons1544.length?{explicacao:expCons1544}:{}),
+      ...(obsCons1544.length?{o_que_observar:obsCons1544}:{}),
+      ...(lacCons1544.length?{lacunas:lacCons1544}:{}),
+      visoes:recebidos.map(p=>({escola:p.nome+" · "+p.papel,argumento:fmtParecer1544(p.resposta)})),
       multi_v1530:{pareceres,registro:{...registro,armazenadas:pareceres.map(p=>p.id)},consolidacao,referencia:ref1531}};
     if(val1531)resposta.validacao_v1531=val1531;
     if(dossie)resposta.dossie_v1048=dossie;
     ECO.l.push({id:Date.now().toString(36),q,em:new Date().toISOString(),r:resposta,por:"conselho",
-      modo:window.DiarioAureaUI?.modoConselho?.()||"objetivo",motivo:"pedido a "+ids.length+" especialistas",tickers:rotaBase.tickers,privado:false,livros:false});
+      modo:modoCons1544,motivo:"debate com "+ids.length+" especialistas",tickers:rotaBase.tickers,privado:false,livros:false});
     ECO.l=ECO.l.slice(-20);
   }catch(o){
     if(ECO.geracao===geracao&&syncOwner()===titular){ECO.err=controller.signal.aborted?"A análise demorou demais. Tente novamente.":String(o.message||o);ECO.rascunho=q;}

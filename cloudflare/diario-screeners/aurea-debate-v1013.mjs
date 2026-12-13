@@ -5,7 +5,7 @@ import {carregarRendaFixaV1016,PROTOCOLO_RF_V1016} from './aurea-renda-fixa-v101
 import {carregarCommoditiesV1015,PROTOCOLO_COMMODITIES_V1015} from './aurea-commodities-v1015.mjs';
 import {carregarGrahamV1014,PROTOCOLO_GRAHAM_V1014} from './graham-fundamentos-v1014.mjs';
 import {conferirNumerosV1048,normalizarVereditoV1048,PROTOCOLO_EDITORIAL_V1057,PROTOCOLO_VEREDITO_V1048} from './aurea-qualidade-v1048.mjs';
-const ORIGIN='https://meudiariotrade.github.io',MAX=28000;
+const ORIGIN='https://meudiariotrade.github.io',MAX=48000;
 const CORS={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization,content-type','Vary':'Origin'};
 const json=(x,status=200)=>Response.json(x,{status,headers:{...CORS,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 const txt=(x,n)=>typeof x==='string'?x.trim().slice(0,n):'';
@@ -85,14 +85,17 @@ export async function debateV1013(request,env,deps={}){
  const key='aurea-debate:v1013:'+id+':'+new Date().toISOString().slice(0,10);
  try{const n=Number(await env.SCREENER_CACHE.get(key)||0);if(n>=60)return json({erro:'Limite diário de rodadas do debate atingido'},429);await env.SCREENER_CACHE.put(key,String(n+1),{expirationTtl:86400})}catch{return json({erro:'Controle de uso indisponível'},503)}
  const biblioteca=(Array.isArray(b.biblioteca)?b.biblioteca:[]).slice(0,2).map(x=>({obra:txt(x?.obra,90),trecho:txt(x?.trecho,320)})).filter(x=>x.obra&&x.trecho);
- const [perfis,commodities,rf]=await Promise.all([carregarGrahamV1014(env,deps.ctx,pergunta,deps.snapshot,deps.fiis),carregarCommoditiesV1015(pergunta,deps.commoditiesFetch||fetch),carregarRendaFixaV1016(pergunta,deps.jurosFetch||fetch)]);
+ const ehConsolidacao1544=fase==='debate'&&Boolean(rodada);
+ const [perfis,commodities,rf]=ehConsolidacao1544
+  ? [[],[],null]
+  : await Promise.all([carregarGrahamV1014(env,deps.ctx,pergunta,deps.snapshot,deps.fiis),carregarCommoditiesV1015(pergunta,deps.commoditiesFetch||fetch),carregarRendaFixaV1016(pergunta,deps.jurosFetch||fetch)]);
  const lente=['schwartz','dalio','livermore','markowitz','munger'].includes(b.lente)?b.lente:fase==='opcoes'?'livermore':fase==='renda_fixa'?'markowitz':'schwartz';
  const modo=b?.modo==='completo'?'completo':'objetivo';
  const diretrizModo=modo==='completo'
   ?' MODO COMPLETO: aprofunde a leitura bilateral (cenário comprador, vendedor e neutro) cobrindo os 4 eixos gráficos (médias/OBV, retração de Fibonacci, projeção de Fibonacci A–B–C na alta e na baixa, Dow/Elliott/polaridade), confluências, múltiplos tempos gráficos (Mensal, Semanal, Diário) e debate real entre Livermore, Graham, Munger, Schwartz/Dalio, Markowitz e Helmer com divergências materiais e réplica específica; nunca force consenso artificial nem inclua Fear-Setting sem pedido.'
   :' MODO OBJETIVO: seja direto e enxuto — apresente tendência, gatilhos compradores e vendedores, alvos condicionais e invalidações em ambos os sentidos, explorando oportunidades condicionais em vez de apenas mandar aguardar. Sem Fear-Setting salvo se pedido.';
  const refPJ=Array.isArray(b.referencia_preco_justo)?b.referencia_preco_justo.slice(0,3).map(x=>x&&typeof x==='object'?{ticker:txt(x.ticker,16),preco_referencia:Number.isFinite(+x.preco_referencia)?+x.preco_referencia:null,preco_justo_motor:Number.isFinite(+x.preco_justo_motor)?+x.preco_justo_motor:null,margem_seguranca_pct:Number.isFinite(+x.margem_seguranca_pct)?+x.margem_seguranca_pct:null,upside_pct:Number.isFinite(+x.upside_pct)?+x.upside_pct:null,metodos:x.metodos&&typeof x.metodos==='object'?x.metodos:null,perfil_setorial:txt(x.perfil_setorial,60),origem:txt(x.origem,120),data_referencia:txt(x.data_referencia,32),premissas_macro:x.premissas_macro&&typeof x.premissas_macro==='object'?x.premissas_macro:null,nota_independencia:'Referência calculada pelo motor do app. Avalie de forma independente; não é obrigatório reproduzir nem concordar com este valor.'}:null).filter(Boolean):[];
- const contexto={pergunta,modo,perfis,...(refPJ.length?{referencia_preco_justo:refPJ}:{}),commodities,lente,simulacao_opcoes:fase==='opcoes'?txt(JSON.stringify(b.simulacao_opcoes||{}),5000):'',grade_opcoes:['opcoes','pareceres','debate'].includes(fase)&&b.grade_opcoes?txt(JSON.stringify(b.grade_opcoes),6500):'',renda_fixa:rf,simulacao_rf:rf?txt(JSON.stringify(b.simulacao_rf||{}),5000):'',contexto_publico:txt(b.contexto_publico,5000),biblioteca,...(rodada?{rodada,relatorio_visual:txt(b.relatorio_visual,7000)}:{})};
+ const contexto={pergunta,modo,perfis,...(refPJ.length?{referencia_preco_justo:refPJ}:{}),commodities,lente,simulacao_opcoes:fase==='opcoes'?txt(JSON.stringify(b.simulacao_opcoes||{}),5000):'',grade_opcoes:['opcoes','pareceres','debate'].includes(fase)&&b.grade_opcoes?txt(JSON.stringify(b.grade_opcoes),6500):'',renda_fixa:rf,simulacao_rf:rf?txt(JSON.stringify(b.simulacao_rf||{}),5000):'',contexto_publico:txt(b.contexto_publico,ehConsolidacao1544?3000:5000),biblioteca,...(rodada?{rodada,relatorio_visual:txt(b.relatorio_visual,7000)}:{})};
  if(request.signal.aborted)return json({erro:'Consulta cancelada'},499);
  const fonte1048=JSON.stringify(contexto);
  const validar=raw=>fase==='grafico'?(r=>r&&{...r,titulo:'Livermore · Técnico com histórico real'})(normalizarOpcoesParecerV1017(raw,'livermore',fonte1048)):fase==='opcoes'?normalizarOpcoesParecerV1017(raw,lente,fonte1048):fase==='renda_fixa'?normalizarRendaFixaParecerV1016(raw,fonte1048):fase==='commodities'?normalizarCommoditiesParecerV1015(raw,commodities,fonte1048):fase==='graham'?normalizarGrahamV1014(raw,perfis,fonte1048):fase==='pareceres'?normalizarRodadaV1013(raw):normalizarDebateV1013(raw,rodada);
