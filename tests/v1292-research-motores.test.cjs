@@ -111,7 +111,7 @@ test('v1292: exposição cruzada sinaliza o mesmo papel em outra carteira', asyn
 test('v1292: fundamentalista destaca ROIC < Ke; renda/macro explica o papel no regime', async () => {
   const M = await carregar();
   const f = M.montarPayloadMotor('fundamentalista', { ticker: 'ABCD3', preco: 10, justo: 12, roic: 9, ke: 13, roe: 15, fcf: 5, saude5: 3.1 }, ctxDefensivo);
-  assert.equal(f.desconto_valor_justo_pct, 20);
+  assert.equal(f.desconto_valor_justo_pct, 16.7);
   assert.equal(f.spread_roic_ke_pp, -4);
   assert.match(f.alertas_qualidade[0], /ROIC de 9,0% abaixo do custo de capital \(Ke 13,0%\)/);
   const banco = M.montarPayloadMotor('fundamentalista', { ticker: 'BBAS3', preco: 25, roe: 11, roic: 2, ke: 13, banco: true }, ctxDefensivo);

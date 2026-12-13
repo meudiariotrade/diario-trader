@@ -6,7 +6,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const OUT = path.resolve('dados-publicos/fiis.json');
-const NTNB_REF = 6.8; // referência conservadora NTN-B longa (% a.a. real)
+function lerNtnbRef() {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.resolve('dados-publicos/ntnb-tesouro.json'), 'utf8'));
+    const v = Number(j?.ntnb_longa_pct ?? j?.taxa_real_pct ?? j?.referencia ?? j?.atual?.taxa);
+    if (Number.isFinite(v) && v > 2 && v < 15) return Number(v.toFixed(2));
+  } catch {}
+  return 6.8;
+}
+const NTNB_REF = lerNtnbRef(); // referência dinâmica de dados-publicos/ntnb-tesouro.json (fallback 6.8%)
 
 function parseBrNum(raw) {
   const s = String(raw || '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/%/g, '').trim();

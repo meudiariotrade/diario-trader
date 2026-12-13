@@ -361,7 +361,8 @@ async function finnhub(rows){
    const d=(await r.json()).metric||{},patch={
     forward_pe:finite(d.forwardPE),peg_ratio:finite(d.forwardPEG)??finite(d.pegTTM),
     ev_fcf:finite(d['currentEv/freeCashFlowTTM']),
-    revenue_growth_yoy:finite(d.revenueGrowthTTMYoy),eps_growth_yoy:finite(d.epsGrowthTTMYoy)};
+    ...(row.revenue_growth_yoy==null?{revenue_growth_yoy:finite(d.revenueGrowthTTMYoy)}:{}),
+    ...(row.eps_growth_yoy==null?{eps_growth_yoy:finite(d.epsGrowthTTMYoy)}:{})};
    attempted++;if(update(row,patch,'US','Finnhub · métricas oficiais da API',null))updates++;
   }catch(e){if(/403|429|bloquead|limitad/i.test(String(e))){blocked=true;break}}
  }

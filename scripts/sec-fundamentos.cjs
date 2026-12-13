@@ -19,15 +19,15 @@ const r4=n=>Number.isFinite(n)?Math.round(n*10000)/10000:null;
 const CAPEX=['PaymentsToAcquirePropertyPlantAndEquipment','PaymentsToAcquireProductiveAssets','PaymentsForCapitalImprovements','PaymentsToAcquireOilAndGasPropertyAndEquipment','PaymentsToAcquireOilAndGasProperty'];
 const REV=['RevenueFromContractWithCustomerExcludingAssessedTax','RevenueFromContractWithCustomerIncludingAssessedTax','Revenues','SalesRevenueNet'];
 
-// Fluxos anuais (≈1 ano) de um conceito, por fim de exercício; para cada fim, o 10-K mais antigo que o reportou
-// (documento original do exercício), ignorando reapresentações em arquivos posteriores.
+// v1539 (Onda 2): Fluxos anuais (≈1 ano) de um conceito, por fim de exercício; para cada fim, o filing
+// mais recente (incluindo emendas 10-K/A, 20-F/A, 40-F/A e reapresentações comparativas).
 function anuais(facts,tag,unit='USD'){
  const rows=facts?.['us-gaap']?.[tag]?.units?.[unit]||[],por=new Map();
  for(const x of rows){
   if(!ANUAL.has(String(x.form))||!x.start||!x.end||!x.filed||typeof x.val!=='number'||!Number.isFinite(x.val))continue;
   if(!/^\d{10}-\d{2}-\d{6}$/.test(String(x.accn||'')))continue;
   const d=dias(x.start,x.end);if(d<330||d>390)continue;
-  const old=por.get(x.end);if(!old||x.filed<old.filed)por.set(x.end,x);
+  const old=por.get(x.end);if(!old||String(x.filed)>String(old.filed))por.set(x.end,x);
  }
  return [...por.values()].sort((a,b)=>b.end.localeCompare(a.end));
 }
@@ -99,7 +99,7 @@ function fluxoNs(facts,ns,tags,unit){
     if(!ANUAL.has(String(x.form))||!x.start||!x.end||!x.filed||typeof x.val!=='number'||!Number.isFinite(x.val))continue;
     if(!/^\d{10}-\d{2}-\d{6}$/.test(String(x.accn||'')))continue;
     const d=dias(x.start,x.end);if(d<330||d>390)continue;
-    const old=por.get(x.end);if(!old||x.filed<old.filed)por.set(x.end,x);
+    const old=por.get(x.end);if(!old||String(x.filed)>String(old.filed))por.set(x.end,x);
    }
    if(por.size){const rows=[...por.values()].sort((a,b)=>b.end.localeCompare(a.end));
     if(!best||rows[0].end>best.rows[0].end)best={ns,tag:t,unit:u,rows};}
@@ -119,14 +119,21 @@ function semDividaInformada(facts,ns,unit,fim){
 function instanteNs(facts,ns,tags,unit,fim){
  for(const t of tags){const xs=facts?.[ns]?.[t]?.units?.[unit]||[];let best=null;
   for(const x of xs){if(x.start||x.end!==fim||!ANUAL.has(String(x.form))||typeof x.val!=='number'||!Number.isFinite(x.val))continue;
-   if(!best||x.filed<best.filed)best=x}
+   if(!best||String(x.filed)>String(best.filed))best=x}
   if(best)return {ns,tag:t,unit,x:best};
  }
  return null;
 }
 const provaNs=(o)=>o&&({documento_id:o.x.accn,competencia:o.x.end,publicado_em:o.x.filed,periodo_inicio:o.x.start||null,
  namespace:o.ns,codigo_xbrl:o.tag,unidade:o.unit,valor_reportado:o.x.val});
-function balanco(facts){
+// v1539 (Onda 2): rejeita/marca balanço anual com mais de 24 meses de defasagem (ex.: ALC 2010, AEM 2013).
+function exercicioRecenteV1539(fim,agora=Date.now()){
+ if(!fim)return false;
+ const t=Date.parse(fim);
+ return Number.isFinite(t)&&(agora-t)<=760*86400000;
+}
+function balanco(facts,agora=Date.now()){
+ let melhor=null;
  for(const ns of NS){
   const luc=fluxoNs(facts,ns,T.lucro[ns]);if(!luc)continue;
   const base=luc.rows[0],fim=base.end,moeda=luc.unit;
@@ -146,9 +153,11 @@ function balanco(facts){
    ...(semDivida?{sem_divida_informada:true}:{}),
    prova:[L.lucro,L.ebit,L.da,L.ir,L.lair,L.patrimonio,L.caixa,divida,...partes].filter(Boolean).map(provaNs)};
   if(anterior)out.prova.push(provaNs({ns,tag:luc.tag,unit:moeda,x:anterior}));
-  return out;
+  if(!melhor||String(out.exercicio)>String(melhor.exercicio))melhor=out;
  }
- return null;
+ if(!melhor)return null;
+ if(!exercicioRecenteV1539(melhor.exercicio,agora))return null;
+ return melhor;
 }
 // Receita e LPA anuais quando o emissor não usa us-gaap em USD (20-F em IFRS ou outra moeda).
 function serieAlternativa(facts,chave,unitSufixo=''){
@@ -187,7 +196,7 @@ async function cadastro(cik,estado){
  return {sic:/^\d{3,4}$/.test(String(b.sic||''))?String(b.sic):null,sic_descricao:String(b.sicDescription||'').slice(0,80)||null,
   tem_anual:iAnual>=0,ultimo_formulario:forms[0]?String(forms[0]):null,ultimo_registro:datas[0]?String(datas[0]):null};
 }
-if(require.main!==module){module.exports={balanco,serieAlternativa,crescimentoNs,fluxoNs,instanteNs,primeiro,semDividaInformada};return;}
+if(require.main!==module){module.exports={anuais,balanco,exercicioRecenteV1539,serieAlternativa,crescimentoNs,fluxoNs,instanteNs,primeiro,semDividaInformada};return;}
 (async()=>{
  const snap=await fetch(SNAP,{signal:AbortSignal.timeout(30000)}).then(r=>r.json());
  // v1053: usa o CIK da própria linha (100% preenchido) quando a URL da SEC não veio no snapshot.

@@ -267,14 +267,15 @@ function enrich(raw,X,CVM){const CR=X?.crescimento||{};
    justifiedPB,precoJustoPB,keNominalPct:vd?.keNominalPct??null,valDin:vd,motivoIndisponivel:pj?.motivoIndisponivel||null,margemSeguranca:pj?.margemSeguranca??null,upside:pj?.upside??null,
    ev_ebitda:evEb,payout:payVal,
    roe:roeVal,roic:N(r.roic),margem_liquida:mlVal,fcf_yield:N(r.fcf_yield),div_liq_ebitda:dlEb,
+   periodoNota:recCvm&&recCvm.ano?'DFP anual '+recCvm.ano+' (sem TTM disponível)':'TTM (12m)',
    momentum:N(r.momentum_12_1),mm200:N(r.dist_mm200_pct),rsi:N(r.rsi_14),peg:N(r.peg_ratio),balanco:r.data_competencia_balanco||r.fundamentais_em||(recCvm?.ano?recCvm.ano+'-12-31':''),porte:porte(cap),
    giro:cap>0&&liq!=null?liq/cap:null,...(()=>{const c=CR[tkU];const g1=c?.g1??recCvm?.g1??null;const cagr3=c?.cagr3??recCvm?.cagr3??null;
    const pegC=pl>0&&cagr3>0&&(!c||(!c.prejuizo4&&c.atualizado))?pl/cagr3:null;return {g1,cagr3,pegC}})()};
  });
  const mg=median(rows.map(r=>r.giro));rows.forEach(r=>r.crowded=r.giro!=null&&mg?r.giro/mg*100:null);
- const P=(k,desc,valido)=>rankPct(rows,k,desc,valido),pos=x=>x>0;
- const pl=P('pl',false,pos),pvp=P('pvp',false,pos),ev=P('ev_ebitda',false,pos),roe=P('roe',true),roic=P('roic',true),ml=P('margem_liquida',true),fcf=P('fcf_yield',true),
-  dl=P('div_liq_ebitda',false,(x,r)=>x>=0||r.ev_ebitda>0||r.margem_liquida>0),dy=P('dy',true),mo=P('momentum',true),m2=P('mm200',true);
+ const P=(k,desc,valido)=>rankPct(rows,k,desc,valido),pos=x=>x>0,naoBanco=(x,r)=>!r.isBanco,naoBancoPos=(x,r)=>!r.isBanco&&x>0;
+ const pl=P('pl',false,pos),pvp=P('pvp',false,pos),ev=P('ev_ebitda',false,naoBancoPos),roe=P('roe',true),roic=P('roic',true,naoBanco),ml=P('margem_liquida',true),fcf=P('fcf_yield',true,(x,r)=>!r.isBanco&&Math.abs(x)<=50),
+  dl=P('div_liq_ebitda',false,(x,r)=>!r.isBanco&&(x>=0||r.ev_ebitda>0||r.margem_liquida>0)),dy=P('dy',true),mo=P('momentum',true),m2=P('mm200',true);
  const av=(...ms)=>t=>{const v=ms.map(m=>m.get(t)).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length*4:null};
  const eixos={Valuation:av(pl,pvp,ev),Rentabilidade:av(roe,roic),Margens:av(ml,fcf),Endividamento:av(dl),Dividendos:av(dy),Momentum:av(mo,m2)};
  rows.forEach(r=>{if(!(r.pl>0))pl.delete(r.ticker);r.eixos={};for(const[k,f]of Object.entries(eixos))r.eixos[k]=f(r.ticker);
@@ -285,19 +286,19 @@ function enrich(raw,X,CVM){const CR=X?.crescimento||{};
  const medPL={},medEV={};
  for(const[s,l]of Object.entries(porSetor)){
   medPL[s]=median(l.map(r=>r.pl>0?r.pl:null));
-  medEV[s]=median(l.map(r=>r.ev_ebitda>0?r.ev_ebitda:null));
+  medEV[s]=median(l.map(r=>!r.isBanco&&r.ev_ebitda>0?r.ev_ebitda:null));
   l.forEach(r=>{
    r.descontoPLSetorPct=r.pl>0&&medPL[s]>0?+(((r.pl/medPL[s])-1)*100).toFixed(1):null;
-   r.descontoEVSetorPct=r.ev_ebitda>0&&medEV[s]>0?+(((r.ev_ebitda/medEV[s])-1)*100).toFixed(1):null;
-   /* v1232: Ajuste institucional na Nota Raio-X (Qualidade FCF/Lucro, Spread ROIC-WACC e Desconto relativo vs pares) */
+   r.descontoEVSetorPct=!r.isBanco&&r.ev_ebitda>0&&medEV[s]>0?+(((r.ev_ebitda/medEV[s])-1)*100).toFixed(1):null;
+   /* v1232/v1539: Ajuste institucional na Nota Raio-X (respeita bancos/seguradoras e outliers de FCF) */
    if(r.nota!=null){
     let adj=0;
-    const isB=ehBancoPerfilV1425(r.setorPerfil,String(r.setor||''));
+    const isB=r.isBanco||ehBancoPerfilV1425(r.setorPerfil,String(r.setor||''));
     const ey=r.pl>0?100/r.pl:null;
-    const conv=r.fcf_yield!=null&&ey>0?(r.fcf_yield/ey)*100:null;
+    const conv=!isB&&r.fcf_yield!=null&&Math.abs(r.fcf_yield)<=50&&ey>0?(r.fcf_yield/ey)*100:null;
     if(conv!=null){if(conv>=75)adj+=0.10;else if(conv<40)adj-=0.28;}
     if(!isB&&r.roic!=null){const wRef=r.porte==='Large'?13:r.porte==='Mid'?14:15;if(r.roic>=wRef+3)adj+=0.18;else if(r.roic<wRef-2)adj-=0.25;}
-    const dRel=r.descontoEVSetorPct??r.descontoPLSetorPct;
+    const dRel=(!isB?r.descontoEVSetorPct:null)??r.descontoPLSetorPct;
     if(dRel!=null){if(dRel<=-15)adj+=0.15;else if(dRel>=35&&!(r.roe>=18))adj-=0.12;}
     r._notaBase=Math.max(0,Math.min(4,+(r.nota+adj).toFixed(2)));
     r.nota=r._notaBase;
@@ -564,8 +565,10 @@ function cel(r,k){
   case 'setor':return '<td class="ap-up">'+E(setorPT(r.setor))+'</td>';case 'porte':return '<td>'+E(r.porte||'—')+'</td>';
   case 'crowded':return '<td class="ap-n"><span class="ap-pill'+(r.crowded>150?' hot':'')+'">'+(r.crowded==null?'—':fmt(r.crowded,0)+'%')+'</span></td>';
   case 'preco':return '<td class="ap-n">'+brl(r.preco)+(r.profit&&r.d1!=null?'<small class="'+cor(r.d1)+'"> '+sinal(r.d1,2)+'</small>':r.profitFechado?' <small class="ap-mut">Profit · FECHADO</small>':'')+'</td>';case 'graham':case 'bazin':case 'gordon':case 'justo':case 'proprio':return justoCel(r[k],r.preco);
-  case 'pl':case 'pvp':case 'ev_ebitda':case 'div_liq_ebitda':return '<td class="ap-n">'+(r[k]==null?'—':fmt(r[k],1)+'x')+'</td>';
-  case 'g1':case 'cagr3':return '<td class="ap-n '+cor(r[k])+'">'+sinal(r[k])+'</td>';case 'pegC':return '<td class="ap-n">'+fmt(r.pegC,2)+'</td>';case 'dy':case 'payout':case 'roe':case 'roic':case 'margem_liquida':case 'fcf_yield':return '<td class="ap-n">'+pct(r[k])+'</td>';
+  case 'pl':return '<td class="ap-n">'+(r.pl>0?fmt(r.pl,1)+'x':'—')+'</td>';
+  case 'pvp':return '<td class="ap-n">'+(r.pvp>0?fmt(r.pvp,1)+'x':'—')+'</td>';
+  case 'ev_ebitda':case 'div_liq_ebitda':return '<td class="ap-n">'+(r.isBanco||r[k]==null?'—':fmt(r[k],1)+'x')+'</td>';
+  case 'g1':case 'cagr3':return '<td class="ap-n '+cor(r[k])+'">'+sinal(r[k])+'</td>';case 'pegC':return '<td class="ap-n">'+fmt(r.pegC,2)+'</td>';case 'dy':case 'payout':case 'roe':case 'margem_liquida':return '<td class="ap-n">'+pct(r[k])+'</td>';case 'roic':case 'fcf_yield':return '<td class="ap-n">'+(r.isBanco?'—':pct(r[k]))+'</td>';
   case 'momentum':case 'mm200':return '<td class="ap-n '+cor(r[k])+'">'+sinal(r[k])+'</td>';case 'rsi':return '<td class="ap-n">'+fmt(r.rsi,0)+'</td>';
   case 'lpa':case 'vpa':case 'dpa':return '<td class="ap-n">'+fmt(r[k])+'</td>';case 'liquidez':return '<td class="ap-n">'+cmp(r.liquidez)+'</td>';
   case 'cap':return '<td class="ap-n">'+cmp(r.cap)+'</td>';case 'balanco':return '<td>'+E(String(r.balanco).slice(0,10)||'—')+'</td>'}return '<td>—</td>'}
@@ -576,7 +579,7 @@ function cardMob(r){
   '<div class="ap-mc-top"><span class="ap-nota" style="--p:'+p+'">'+(r.nota==null?'—':fmt(r.nota,1))+'</span>'+
   '<div class="ap-mc-id"><b>'+logo(r.ticker)+r.ticker+(rkPill?' '+rkPill:'')+'</b><small>'+E(r.empresa||setorPT(r.setor))+'</small></div>'+
   '<div class="ap-mc-px"><b>'+brl(r.preco)+'</b>'+(r.profit&&r.d1!=null?'<small class="'+cor(r.d1)+'">'+sinal(r.d1,2)+'</small>':r.profitFechado?'<small class="ap-mut">Profit · FECHADO</small>':u!=null?'<small class="'+cor(u)+'">Justo '+sinal(u,0)+'</small>':'')+'</div></div>'+
-  '<div class="ap-mc-met"><span>P/L <b>'+(r.pl==null?'—':fmt(r.pl,1)+'x')+'</b></span><span>DY <b>'+pct(r.dy)+'</b></span><span>ROE <b>'+pct(r.roe)+'</b></span><span>DL/EB <b>'+(r.div_liq_ebitda==null?'—':fmt(r.div_liq_ebitda,1)+'x')+'</b></span></div></article>';
+  '<div class="ap-mc-met"><span>P/L <b>'+(r.pl>0?fmt(r.pl,1)+'x':'—')+'</b></span><span>DY <b>'+pct(r.dy)+'</b></span><span>ROE <b>'+pct(r.roe)+'</b></span><span>'+(r.isBanco?'P/VP <b>'+(r.pvp>0?fmt(r.pvp,2)+'x':'—'):'DL/EB <b>'+(r.div_liq_ebitda==null?'—':fmt(r.div_liq_ebitda,1)+'x'))+'</b></span></div></article>';
 }
 const ETFS_B3=[
  {tk:'IVVB11',mkt:'BR',sym:'IVVB11.SA',nome:'iShares S&P 500 BRL',cat:'EUA · Dólar (B3)',tx:'0,23%',quad:'Crescimento ↑ · Dólar',desc:'Replica o S&P 500 com exposição cambial ao dólar na B3.'},
@@ -1062,7 +1065,7 @@ function calcRun(root){if(!root)return;const p=Number(root.dataset.preco);root.q
   case 'fii_spread':v=g('dpa')>0&&(g('ntnb')+g('sp'))>0?g('dpa')/((g('ntnb')+g('sp'))/100):null;break;
   case 'fii_renda':{const cotas=g('cotas'),divM=g('divm');if(cotas>0&&divM>0&&p>0){const renda=cotas*divM,cap=cotas*p,novas=renda/p;custom='Renda mensal isenta: <b class="ap-g">'+brl(renda)+'</b> · Capital: <b>'+brl(cap)+'</b> · Compra <b>'+fmt(novas,2)+'</b> cota(s)/mês'}else custom='<span class="ap-mut">Informe cotas e dividendo mensal</span>';break}}
  if(custom!=null){s.querySelector('.ap-res').innerHTML=custom;return}
- const u=v&&p?(v/p-1)*100:null;s.querySelector('.ap-res').innerHTML=v==null?'<span class="ap-mut">Dados insuficientes</span>':'Preço teto <b>'+brl(v)+'</b> <span class="'+cor(u)+'">'+(u==null?'':(u>=0?'margem ':'acima em ')+fmt(Math.abs(u),1)+'%')+'</span>'})}
+ const u=v>0&&p>0?((v-p)/v)*100:null;s.querySelector('.ap-res').innerHTML=v==null?'<span class="ap-mut">Dados insuficientes</span>':'Preço teto <b>'+brl(v)+'</b> <span class="'+cor(u)+'">'+(u==null?'':(u>=0?'margem ':'acima em ')+fmt(Math.abs(u),1)+'%')+'</span>'})}
 const KQ={'Nota Raio-X':'nota','P/L':'pl','P/VP':'pvp','DY':'dy','ROE':'roe','ROIC':'roic','DL/EBITDA':'div_liq_ebitda','Momentum 12m':'momentum','RSI 14':'rsi','Crowded':'crowded'};
 /* v1318: a ficha do FII ganha os mesmos blocos da ação (Leitura do Analista, Painel de Indicadores, Estimativas de
  * Preço e Avaliação Geral), com métricas de FII e comparação com os pares do mesmo segmento. Tudo calculado aqui. */

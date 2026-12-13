@@ -62,7 +62,19 @@
 
   function getUid() {
     try {
-      return String(w.SESS?.uid || w.SESS?.user?.id || 'local');
+      // v1539 (Onda 1): SESS é declarada com let no núcleo (não existe em window.SESS).
+      const s = (typeof SESS !== 'undefined' && SESS) || w.SESS;
+      if (s?.uid || s?.user?.id) return String(s.uid || s.user.id);
+      if (typeof syncOwner === 'function') {
+        const own = syncOwner();
+        if (own) return String(own);
+      }
+      const tok = getToken();
+      if (tok && tok.split('.').length === 3) {
+        const p = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        if (p?.sub) return String(p.sub);
+      }
+      return 'local';
     } catch {
       return 'local';
     }
@@ -228,9 +240,12 @@
         pl: plMult,
         pvp,
         dy: dy != null ? round(dy, 2) : null,
-        roe: roe != null ? roe : num(scr?.roe),
+        // v1539 (Ondas 3/4): TTM como padrão quando disponível; fallback DFP anual explicitamente rotulado.
+        roe: num(scr?.roe) ?? roe,
+        periodo_roe: num(scr?.roe) != null ? 'TTM (12m)' : (roe != null ? `DFP anual ${ultAno} (sem TTM disponível)` : null),
         roic,
-        margem_liquida: margemLiq != null ? margemLiq : num(scr?.margemLiquida ?? scr?.margem_liquida),
+        margem_liquida: num(scr?.margemLiquida ?? scr?.margem_liquida) ?? margemLiq,
+        periodo_margem_liquida: num(scr?.margemLiquida ?? scr?.margem_liquida) != null ? 'TTM (12m)' : (margemLiq != null ? `DFP anual ${ultAno} (sem TTM disponível)` : null),
         margem_operacional: margemOp,
         margem_bruta: num(scr?.margem_bruta ?? scr?.grossMargin), // v1509: TradingView gross_margin_ttm
         tendencia_margem: tendenciaMargem,
@@ -832,10 +847,12 @@
     }
     emp._pj_calculado = true;
     if (!res) return null;
-    res.margem = round((res.justo / res.preco - 1) * 100, 1);
-    res.desconto = round((1 - res.preco / res.justo) * 100, 1);
+    res.margem = round(((res.justo - res.preco) / res.justo) * 100, 1);
+    res.upside = round((res.justo / res.preco - 1) * 100, 1);
+    res.desconto = res.margem;
     emp.preco_justo = round(res.justo, 2);
     emp.margem_justo = res.margem;
+    emp.upside_justo = res.upside;
     emp.desconto_justo = res.desconto;
     emp.metodo_justo = res.metodo;
     if (emp.preco == null) emp.preco = round(res.preco, 2);

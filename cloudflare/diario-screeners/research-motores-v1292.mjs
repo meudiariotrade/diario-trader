@@ -271,12 +271,12 @@ function payloadFundamentalista(x, ctx) {
   const preco = num(x.preco ?? x.precoAtual ?? x.precoEntrada), justo = num(x.justo ?? x.valor_justo);
   const roe = num(x.roe), roic = num(x.roic), ke = num(x.ke ?? x.waccRef ?? x.ke_pct), fcf = num(x.fcf ?? x.fcf_yield);
   const banco = !!x.banco;
-  const desconto = justo && preco ? r2((justo / preco - 1) * 100, 1) : null;
+  const desconto = justo > 0 && preco > 0 ? r2(((justo - preco) / justo) * 100, 1) : null;
   const spread = ke !== null ? (banco ? (roe !== null ? r2(roe - ke, 1) : null) : (roic !== null ? r2(roic - ke, 1) : null)) : null;
   const alertas = [];
   if (!banco && roic !== null && ke !== null && roic < ke) alertas.push('Ponto de atenção: ROIC de ' + fmtBr(roic, 1) + '% abaixo do custo de capital (Ke ' + fmtBr(ke, 1) + '%): o negócio não cobre o custo do capital (spread ' + sinal(roic - ke) + ' p.p.).');
   if (banco && roe !== null && ke !== null && roe < ke) alertas.push('Ponto de atenção: ROE de ' + fmtBr(roe, 1) + '% abaixo do custo de capital (Ke ' + fmtBr(ke, 1) + '%) — em banco o ROE substitui o ROIC.');
-  if (fcf !== null && fcf < 0) alertas.push('Ponto de atenção: FCF yield negativo (' + sinal(fcf) + '%): o lucro não está virando caixa.');
+  if (!banco && fcf !== null && fcf < 0) alertas.push('Ponto de atenção: FCF yield negativo (' + sinal(fcf) + '%): o lucro não está virando caixa.');
   if (desconto !== null && desconto < 0) alertas.push('Preço ' + fmtBr(Math.abs(desconto), 1) + '% acima do valor justo calculado: sem margem de segurança.');
   const lacunas = [];
   if (justo === null) lacunas.push('valor justo');

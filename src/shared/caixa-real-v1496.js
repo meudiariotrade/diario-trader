@@ -158,8 +158,9 @@
   }
   /* Valor do patrimônio (R$ mi) e preço por ação que entregam a TIR exigida k (% a.a. real). */
   function precoJusto(fl, k, acoes) {
-    if (!fl || !fin(k) || k <= 0 || !fin(fl.terminal)) return null;
+    if (!fl || !fin(k) || k <= 0 || !fin(fl.terminal) || fl.terminal <= 0) return null;
     const v = vp(fl, k / 100);
+    if (!fin(v) || v <= 0) return null;
     return { valor: r2(v), preco: fin(acoes) && acoes > 0 ? r2((v * 1e6) / acoes) : null };
   }
   function resultado(est) {

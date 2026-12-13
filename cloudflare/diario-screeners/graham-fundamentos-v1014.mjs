@@ -181,16 +181,24 @@ export function cvmPerfilV1053(ticker,h){
 }
 export function enriquecerCvmV1053(p,c){
  if(!p||!c||p.market!=='BR'||p.classe==='FII')return p;
- const novos=[['lpa',c.lpa],['vpa',c.vpa],['dpa_12m',c.dpa],['payout_medio_5a',c.payout_medio_5a],['cagr_receita_3a',c.cagr_receita_3a],['cagr_lucro_3a',c.cagr_lucro_3a],['divida_liquida_pl',c.divida_liquida_pl]].filter(([,v])=>v!==null&&Number.isFinite(v));
- const dados=p.dados.filter(d=>!novos.some(([k])=>k===d.id)).concat(novos.map(([id,valor])=>({id,valor,data:c.competencia,fonte:c.fonte,periodo:'exercício '+c.ano+' (anual)',aplicavel:true,utilizavel:true,documento:{tipo:'DFP',competencia:c.competencia}})));
+ // v1539 (Ondas 3/4): TTM como padrão; CVM DFP entra apenas como fallback ou histórico anual, sempre rotulado.
+ const faltandoTtm=k=>!Number.isFinite(p.metricas?.[k]);
+ const novos=[
+  ...(faltandoTtm('lpa')?[['lpa',c.lpa]]:[]),
+  ...(faltandoTtm('vpa')?[['vpa',c.vpa]]:[]),
+  ...(faltandoTtm('dpa_12m')?[['dpa_12m',c.dpa]]:[]),
+  ['payout_medio_5a',c.payout_medio_5a],['cagr_receita_3a',c.cagr_receita_3a],['cagr_lucro_3a',c.cagr_lucro_3a],['divida_liquida_pl',c.divida_liquida_pl]
+ ].filter(([,v])=>v!==null&&Number.isFinite(v));
+ const rotAnual=id=>['lpa','vpa','dpa_12m'].includes(id)?'DFP anual '+c.ano+' (sem TTM disponível)':'exercício '+c.ano+' (anual)';
+ const dados=p.dados.filter(d=>!novos.some(([k])=>k===d.id)).concat(novos.map(([id,valor])=>({id,valor,data:c.competencia,fonte:c.fonte,periodo:rotAnual(id),aplicavel:true,utilizavel:true,documento:{tipo:'DFP',competencia:c.competencia}})));
  const metricas={...p.metricas,...Object.fromEntries(novos)};
  const valuationInput={...p.valuationInput};
- for(const [k,v] of [['lpa',c.lpa],['vpa',c.vpa],['dpa_12m',c.dpa]])if(v!==null&&Number.isFinite(v))valuationInput[k]=v;
+ for(const [k,v] of [['lpa',c.lpa],['vpa',c.vpa],['dpa_12m',c.dpa]])if(!Number.isFinite(valuationInput[k])&&v!==null&&Number.isFinite(v))valuationInput[k]=v;
  const preco=p.metricas?.preco_referencia,extra=[];
  if(!Number.isFinite(p.metricas?.roe)&&Number.isFinite(c.roe_cvm))extra.push(['roe',c.roe_cvm]);
  if(!Number.isFinite(p.metricas?.pl)&&preco>0&&c.lpa>0)extra.push(['pl',Math.round(preco/c.lpa*100)/100]);
  if(!Number.isFinite(p.metricas?.pvp)&&preco>0&&c.vpa>0)extra.push(['pvp',Math.round(preco/c.vpa*100)/100]);
- for(const [id,valor] of extra){metricas[id]=valor;dados.push({id,valor,data:c.competencia,fonte:c.fonte+(id==='roe'?' (lucro ÷ patrimônio)':' com preço de referência atual'),periodo:'exercício '+c.ano+' (anual)',aplicavel:true,utilizavel:true});}
+ for(const [id,valor] of extra){metricas[id]=valor;dados.push({id,valor,data:c.competencia,fonte:c.fonte+(id==='roe'?' (lucro ÷ patrimônio)':' com preço de referência atual'),periodo:'DFP anual '+c.ano+' (sem TTM disponível)',aplicavel:true,utilizavel:true});}
  const tem=k=>Object.hasOwn(metricas,k);
  const lacunas=p.lacunas.filter(l=>!/^Crescimento sem indicador|^Série histórica não incluída/.test(l)&&!(/^Endividamento sem indicador/.test(l)&&tem('divida_liquida_pl'))&&!(/^Rentabilidade sem indicador/.test(l)&&tem('roe'))&&!(/^Valuation sem indicador/.test(l)&&(tem('pl')||tem('pvp'))));
  if(c.ano<String(new Date().getUTCFullYear()-1))lacunas.push('Último exercício CVM disponível é '+c.ano+'; LPA/VPA/DPA anuais podem estar defasados');

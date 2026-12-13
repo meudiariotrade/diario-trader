@@ -44443,13 +44443,66 @@ function aureaTexto(e, rota) {
     m.nome +
     " (" +
     m.papel +
-    ") do Conselho. " + (identidade1534 ? identidade1534 + " " : "") + "Responda sob a ótica de " +
-    m.lente + " " + metodo1534 + " " + AUREA_QUALIDADE_V1007 +
+    ") do Conselho. " + (identidade1534 ? identidade1534 + " " : "Responda sob a ótica de " + m.lente + " ") + metodo1534 + " " + AUREA_QUALIDADE_V1007 +
     "]" +
     extra +
     "\n\n" +
     e
   );
+}
+/* v1539 (Onda 1): monta contexto auxiliar separado (até 12k chars) para não truncar dossiê/web no limite de 6k de `texto`. */
+function aureaMontarContextoV1539(dossieTxt = "", extraTxt = "", limite = 12000) {
+  const d = String(dossieTxt || "").trim();
+  const x = String(extraTxt || "").trim();
+  if (!d && !x) return "";
+  const dUsado = d.slice(0, Math.min(d.length, Math.floor(limite * 0.6)));
+  const xUsado = x.slice(0, Math.max(0, limite - dUsado.length - 2));
+  return [dUsado, xUsado].filter(Boolean).join("\n").slice(0, limite);
+}
+/* v1539 (Onda 1): coleta referência de preço justo pré-calculada pelo motor (com origem, data e premissas), sem obrigar Graham a reproduzi-la. */
+function aureaRefPrecoJustoV1539(tickers) {
+  const out = [];
+  const tks = Array.isArray(tickers) ? tickers.slice(0, 3) : [];
+  const mf = typeof window !== "undefined" && typeof window.DiarioMacroFiscal === "function" ? window.DiarioMacroFiscal() : null;
+  const prem = {
+    selic_pct: mf?.brasil?.selic_meta?.valor ?? null,
+    ipca_pct: mf?.brasil?.ipca_12m?.valor ?? null,
+  };
+  for (const rawTk of tks) {
+    const tk = String(rawTk || "").trim().toUpperCase();
+    if (!/^[A-Z]{4}\d{1,2}$/.test(tk)) continue;
+    try {
+      const av = window.DiarioAnalisesPlus?.avaliarAtivo?.(tk) || null;
+      const pj = av?.pj || window.DiarioAnalisesPlus?.precoJustoAtivo?.(tk) || null;
+      const px = Number(av?.preco ?? pj?.preco ?? NaN);
+      const justo = Number(pj?.justo ?? av?.justo ?? NaN);
+      if (!Number.isFinite(justo) && !Number.isFinite(pj?.graham) && !Number.isFinite(pj?.bazin)) continue;
+      const SI = window.DiarioScreenersInteligencia;
+      const ms = Number.isFinite(justo) && Number.isFinite(px) && px > 0 && SI?.calcMargemSeguranca ? SI.calcMargemSeguranca(justo, px) : (Number.isFinite(pj?.margem) ? pj.margem : null);
+      const up = Number.isFinite(justo) && Number.isFinite(px) && px > 0 && SI?.calcUpside ? SI.calcUpside(justo, px) : (Number.isFinite(pj?.upside) ? pj.upside : null);
+      out.push({
+        ticker: tk,
+        preco_referencia: Number.isFinite(px) ? +px.toFixed(2) : null,
+        preco_justo_motor: Number.isFinite(justo) ? +justo.toFixed(2) : null,
+        margem_seguranca_pct: Number.isFinite(ms) ? +ms.toFixed(2) : null,
+        upside_pct: Number.isFinite(up) ? +up.toFixed(2) : null,
+        metodos: {
+          graham: Number.isFinite(pj?.graham) ? +pj.graham.toFixed(2) : null,
+          bazin: Number.isFinite(pj?.bazin) ? +pj.bazin.toFixed(2) : null,
+          gordon: Number.isFinite(pj?.gordon) ? +pj.gordon.toFixed(2) : null,
+          proprio: Number.isFinite(pj?.proprio) ? +pj.proprio.toFixed(2) : null,
+          pvp_justo: Number.isFinite(pj?.pvpJusto) ? +pj.pvpJusto.toFixed(2) : null,
+          ciclo_ev_ebitda: Number.isFinite(pj?.cicloEvEbitda) ? +pj.cicloEvEbitda.toFixed(2) : null,
+        },
+        perfil_setorial: String(pj?.perfil || av?.perfil || ""),
+        origem: "Motor DiarioScreenersInteligencia.precoJustoAcao (referência calculada pelo app)",
+        data_referencia: String(av?.balanco || av?.precoEm || new Date().toISOString().slice(0, 10)),
+        premissas_macro: prem,
+        nota_independencia: "Referência calculada pelo motor do app. Avalie de forma independente; não é obrigatório reproduzir nem concordar com este valor.",
+      });
+    } catch {}
+  }
+  return out;
 }
 async function aureaCerebro(e, signal) {
   const api = window.DiarioCerebroIA && window.DiarioCerebroIA.api;
@@ -45506,11 +45559,13 @@ async function aureaConselhoMultiV1530(e,opt,ids){
       const sinal=AbortSignal.any([controller.signal,AbortSignal.timeout(95000)]);
       if(id==="livermore"&&tk1048&&!rotaBase.tema&&!a)return aureaLivermoreV1531(tk1048,dossie,q,sinal,titular);
       if(id==="graham"&&!a){
-        const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:[]},sinal,titular);
+        const refPJ=aureaRefPrecoJustoV1539(rota.tickers);
+        const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{})},sinal,titular);
         return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014):[]};
       }
-      const seg1534=aureaMontarTextoSeguroV1534(e,dossieTxt,web1435.texto||"",10500);
-      const o=await anxCall({modo:"economista",especialista:rota.id,texto:aureaTexto(seg1534.texto,rota),link:a,hist:[]},{signal:sinal});
+      const seg1534=aureaMontarTextoSeguroV1534(e,"","",4200);
+      const ctx1539=aureaMontarContextoV1539(dossieTxt,web1435.texto||"",12000);
+      const o=await anxCall({modo:"economista",especialista:rota.id,texto:aureaTexto(seg1534.texto,rota),contexto:ctx1539,link:a,hist:[]},{signal:sinal});
       if(seg1534.truncada&&o?.resposta)o.resposta.aviso_truncamento=seg1534.aviso;
       if(!o?.resposta)throw new Error(o?.erro||"Sem resposta.");
       return o.resposta;
@@ -45617,7 +45672,8 @@ async function ecoPergunta(e, opt) {
       resposta={...j.resultado,modelo:j.modelo||"",commodities_v1015:j.commodities_v1015||[]};
     }
     else if(rota.id==="graham"&&!opt.dadosPrivados&&!a){
-      const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:livros},AbortSignal.any([controller.signal,AbortSignal.timeout(38000)]),titular);
+      const refPJ=aureaRefPrecoJustoV1539(rota.tickers);
+      const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:livros,...(refPJ.length?{referencia_preco_justo:refPJ}:{})},AbortSignal.any([controller.signal,AbortSignal.timeout(38000)]),titular);
       resposta={...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014||[]};
     }
     else if(livTec1531){
@@ -45639,9 +45695,10 @@ async function ecoPergunta(e, opt) {
       if(!resposta){
         const webGil1421=web1435.texto||((typeof window.DiarioInteligenciaGlobal?.obterResumoFrescoParaAgente==='function')?window.DiarioInteligenciaGlobal.obterResumoFrescoParaAgente(rota?.id||'aurea',tk1048||rota?.tickers?.[0]||null,4):'');
         const extra1247=agregado+bloco+aoVivo1247+webGil1421;
-        const seg1534=aureaMontarTextoSeguroV1534(e,dossieTxt,extra1247,10500);
+        const seg1534=aureaMontarTextoSeguroV1534(e,"","",4200);
+        const ctx1539=aureaMontarContextoV1539(dossieTxt,extra1247,12000);
         const histFiltrado=aureaFiltrarHistV1534(ECO.l,rota.tickers,opt).slice(-4).map(s=>({p:s.q,r:[s.r.resumo,...(s.r.explicacao||[]).slice(0,2),...(s.por==="conselho"?(s.r.visoes||[]).map(v=>v.escola+": "+v.argumento):[])].join(" ").slice(0,3500)}));
-        const o=await anxCall({modo:"economista",especialista:rota.id,texto:aureaTexto(seg1534.texto,rota),link:a,
+        const o=await anxCall({modo:"economista",especialista:rota.id,texto:aureaTexto(seg1534.texto,rota),contexto:ctx1539,link:a,
           hist:histFiltrado
         },{signal:controller.signal});
         if(!o?.resposta)throw new Error(o?.erro||"A Áurea está temporariamente indisponível.");

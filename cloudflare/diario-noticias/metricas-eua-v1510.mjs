@@ -153,8 +153,10 @@ export function piotroski(a0, a1) {
   return { nota: faltam.length ? null : c.reduce((n, x) => n + x.ponto, 0), criterios: c, faltam };
 }
 
-/** Altman Z original (indústria e serviços). Não se aplica a bancos e seguradoras. */
-export function altmanZ(a0, valorMercado) {
+/** Altman Z original (indústria e serviços). Não se aplica a bancos/seguradoras nem a 20-F em moeda diferente do valor de mercado (USD). */
+export function altmanZ(a0, valorMercado, moeda = 'USD') {
+  const m = String(moeda || 'USD').toUpperCase();
+  if (m && m !== 'USD') return { z: null, falta: ['moeda compatível (balanço em ' + m + ', valor de mercado em USD)'] };
   const ta = val(a0, 'ativo'), ac = val(a0, 'ativoCirc'), pc = val(a0, 'passivoCirc'), re = val(a0, 'lucrosRetidos');
   const ebit = val(a0, 'operacional'), tl = passivoTotal(a0), rec = val(a0, 'receita');
   const falta = [];
@@ -222,7 +224,7 @@ export function metricasSec(facts, { cik, vm = null, vmFonte = null, financeiro 
   else out.push({ id: 'piotroski', valor: null, unidade: 'pontos', fonte: 'sec', data: e0, periodo: 'ano_fiscal', nota: 'não calculado: faltam ' + p.faltam.length + ' de 9 critérios no balanço', criterios: p.criterios });
   if (financeiro) out.push({ id: 'altman_z', valor: null, unidade: 'pontos', fonte: 'sec', data: e0, periodo: 'ano_fiscal', nota: 'não se aplica a bancos e seguradoras' });
   else {
-    const z = altmanZ(a0, vm);
+    const z = altmanZ(a0, vm, fonte.moeda);
     if (z.z != null) add('altman_z', z.z, 'pontos', { zona: z.zona, nota: 'valor de mercado de ' + (vmFonte || 'fonte de mercado') + ' na data da consulta' });
     else out.push({ id: 'altman_z', valor: null, unidade: 'pontos', fonte: 'sec', data: e0, periodo: 'ano_fiscal', nota: 'não calculado: falta ' + z.falta.join(', ') });
   }
