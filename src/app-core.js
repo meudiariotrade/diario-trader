@@ -45563,7 +45563,7 @@ async function aureaConselhoMultiV1530(e,opt,ids){
         const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{})},sinal,titular);
         return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014):[]};
       }
-      const seg1534=aureaMontarTextoSeguroV1534(e,"","",4200);
+      const seg1534=aureaMontarTextoSeguroV1534(e+(refTxt||""),"","",4200);
       const ctx1539=aureaMontarContextoV1539(dossieTxt,web1435.texto||"",12000);
       const o=await anxCall({modo:"economista",especialista:rota.id,texto:aureaTexto(seg1534.texto,rota),contexto:ctx1539,link:a,hist:[]},{signal:sinal});
       if(seg1534.truncada&&o?.resposta)o.resposta.aviso_truncamento=seg1534.aviso;
