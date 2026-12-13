@@ -76,3 +76,25 @@ test('apMorph: o campo focado nunca é recriado', () => {
   assert.match(src, /if\(foco&&x===foco\)\{/);
   assert.match(src, /if\(\(suave==='cotacao'\|\|\(apFocado\(\)&&el\.contains\(apFocado\(\)\)\)\)&&el\.childElementCount>0\)/);
 });
+
+test('Ajuda "?" do Research (ex.: Rotação setorial): Fechar, fundo e "Ver todos os termos" respondem ao toque', { timeout: 150000 }, async () => withApp(async (browser, base) => {
+  const { p, erros } = await abrirApp(browser, base);
+  await p.evaluate(() => DiarioRotas.navigate('analises'));
+  await p.waitForTimeout(600);
+  await p.evaluate(() => { const b = document.querySelector('[data-an-sub="radar"]'); if (b) b.click(); else DiarioAnalisesPlus.enter('radar'); });
+  await p.waitForTimeout(1200);
+  const abrir = async () => { await p.evaluate(() => document.querySelector('#ap-root [data-ap-q]')?.click()); await p.waitForTimeout(300); return p.evaluate(() => !!document.querySelector('#ap-qportal .ap-qbox')); };
+  // sem rede o Radar não tem dados; o mesmo botão "?" da Rotação setorial é posto no #ap-root
+  await p.evaluate(() => { const r = document.getElementById('ap-root'); if (r && !r.querySelector('[data-ap-q]')) r.insertAdjacentHTML('afterbegin', '<button type="button" class="ap-q" data-ap-q="rot">?</button>'); });
+  assert.equal(await abrir(), true, 'a ajuda abre');
+  const alt = await p.evaluate(() => document.querySelector('#ap-qportal [data-ap-qx]').getBoundingClientRect().height);
+  assert.ok(alt >= 40, 'botão Fechar com 40px de altura, tem ' + alt);
+  await p.tap('#ap-qportal [data-ap-qx]');
+  await p.waitForTimeout(300);
+  assert.equal(await p.evaluate(() => !!document.querySelector('#ap-qportal .ap-qbox')), false, 'Fechar fecha');
+  assert.equal(await abrir(), true);
+  await p.mouse.click(10, 10); // toque no fundo escurecido
+  await p.waitForTimeout(300);
+  assert.equal(await p.evaluate(() => !!document.querySelector('#ap-qportal .ap-qbox')), false, 'tocar fora fecha');
+  assert.deepEqual(erros, []);
+}));

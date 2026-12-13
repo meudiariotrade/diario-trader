@@ -1899,7 +1899,8 @@ function abrir(tk){st.tk=String(tk||'').toUpperCase();st.sub='visao';st._abrindo
 const salvaF=()=>ls.set(K_FILT,{...st.f,q:'',page:0});
 
 d.addEventListener('click',async ev=>{const t=ev.target.closest?.('[data-ap-q],[data-ap-qx],[data-ap-guia],.ap-qbox,[data-ap-voltar],[data-ap-origem],[data-ap-ativo],[data-ap-sort],[data-ap-rksort],[data-ap-ussort],[data-ap-bt19-sum],[data-ap-bt19-load],[data-ap-preset],[data-ap-limpar],[data-ap-page],[data-ap-uspage],[data-ap-csv],[data-ap-rot],[data-ap-rporte],[data-ap-setor],[data-ap-sub],[data-ap-per],[data-ap-ibov],[data-ap-justo],[data-ap-colmode],[data-ap-novatese],[data-ap-dcf-tese],[data-ap-cobpdf],[data-ap-rel-save],[data-ap-rel-ia],[data-ap-rel-tom],[data-ap-rel-del],[data-ap-gui-add],[data-ap-gui-st],[data-ap-gui-del],[data-ap-tsalvar],[data-ap-tcancel],[data-ap-tedit],[data-ap-tdel],[data-ap-ia],[data-ap-cetico],[data-ap-recarregar],[data-ap-profit-refresh],[data-ap-faltam],[data-ap-serie],[data-ap-ranktipo],[data-ap-fiirf],[data-ap-fiipreset],[data-ap-fiitipo],[data-ap-fiisel],[data-ap-fiiabrir],[data-ap-fii-conselho],[data-ap-fiitese],[data-ap-etf-conselho],[data-ap-etfmkt],[data-ap-etfrf],[data-ap-aladd],[data-ap-aldel],[data-ap-usrf],[data-ap-uspreset],[data-ap-usabrir],[data-ap-us-conselho],[data-scr-zoom],[data-scr-pan],[data-scr-reset],[data-scr-point],[data-scr-analyze],.ap-scatter-wrap > summary');
- if(!t||!t.closest('#ap-root'))return;const ds=t.dataset;
+ /* v1533: a ajuda ("?") abre fora do #ap-root, em #ap-qportal no body; sem isto Fechar, o fundo e "Ver todos os termos" não respondiam ao toque. */
+ if(!t||!(t.closest('#ap-root')||t.closest('#ap-qportal')))return;const ds=t.dataset;
  if('apRelSave' in ds){
   const tk=ds.apRelSave,tri=(d.getElementById('ap-rel-tri')?.value||'').trim().toUpperCase()||new Date().toISOString().slice(0,7);
   const txt=(d.getElementById('ap-rel-txt')?.value||'').trim();
@@ -2246,6 +2247,7 @@ html[data-v427-tema=claro] .ap-pill.hot{border-color:rgba(185,28,28,.35);backgro
 html[data-v427-tema=claro] .ap-del{color:#B91C1C!important;border-color:rgba(185,28,28,.3)!important}
 .ap-q{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:5px;border-radius:50%;border:1px solid var(--mu);background:transparent;color:var(--mu);font-size:10px;font-weight:700;line-height:1;cursor:pointer;padding:0;vertical-align:middle;text-transform:none}
 .ap-q:hover{border-color:var(--am);color:var(--am)}.ap-t th .ap-q{position:relative}
+.ap-qcard [data-ap-qx],.ap-qcard [data-ap-guia]{min-height:40px;padding:8px 10px;display:inline-flex;align-items:center}
 .ap-qbox{position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px}
 .ap-qcard{background:var(--b);color:var(--tx);border:1px solid var(--ln);border-radius:8px;max-width:440px;width:100%;padding:18px;max-height:80vh;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 32px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.ap-qcard header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.ap-qcard h4{margin:0;font-size:15px}
 .ap-qcard p,.ap-glos p{margin:8px 0;font-size:13px;line-height:1.55}.ap-qcard p b,.ap-glos p b{display:block;color:var(--am);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
