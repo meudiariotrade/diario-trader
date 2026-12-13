@@ -1837,7 +1837,7 @@ function view(tab){if(tab)st.tab=tab;css();const html=corpo();st._viewHtml=html;
 function apMantem(n){return n==='open'||/^data-.*-init$/.test(n)}
 /* v1533: campo com foco (busca, Meus Estudos, teses) nunca é recriado por um render — recriar tira o foco e
  * fecha o teclado do iPhone a cada cotação ou carga de dados. O nó focado fica; só os vizinhos mudam. */
-const apFocado=()=>{const f=d.activeElement;return f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.nodeName)&&!/^(checkbox|radio|button|submit|range|file)$/i.test(f.type||'')?f:null};
+const apFocado=()=>{const f=(typeof d!=='undefined'?d:document).activeElement;return f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.nodeName)&&!/^(checkbox|radio|button|submit|range|file)$/i.test(f.type||'')?f:null};
 function apMorph(a,b){const ac=[...a.childNodes],bc=[...b.childNodes],foco=apFocado();
  if(ac.length!==bc.length){if(!foco||!a.contains(foco)){a.replaceChildren(...bc);return}
   /* Quantidade de filhos mudou: o ramo que contém o campo focado fica no lugar (sem sair do DOM) e é

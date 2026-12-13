@@ -45,7 +45,7 @@ test('v1475: mantém seções abertas e blocos já carregados; botão desabilita
 });
 test('v1475: cotação do Profit usa o ajuste no lugar; navegação continua montando a tela',()=>{
  assert.match(plus,/profitRenderPendente=false;render\('cotacao'\)/);
- assert.match(plus,/if\(suave==='cotacao'&&el\.childElementCount>0\)\{[^}]*apMorph\(el,t\.content\)/);
+ assert.match(plus,/if\(\(?suave==='cotacao'(?:\|\|\(apFocado\(\)&&el\.contains\(apFocado\(\)\)\)\))?&&el\.childElementCount>0\)\{[^}]*apMorph\(el,t\.content\)/);
  assert.match(plus,/carregar\(\)\.then\(render\)/);
 });
 const rIni=plus.indexOf('function pregaoB3('),rFim=plus.indexOf('\n}\n',rIni)+3;
