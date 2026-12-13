@@ -89,7 +89,7 @@ export function montarGrades(registros) {
   const vistos = new Set();
   for (const r of cot) {
     if (r.tpmerc !== '070' && r.tpmerc !== '080') continue;
-    if (!r.datven || !r.data || r.datven < r.data) continue;
+    if (!r.datven || !r.data || r.datven <= r.data) continue; // vence no próprio dia = morta no pregão seguinte
     if (!(r.preexe > 0)) continue;
     if (!(r.totneg > 0 || r.preofc > 0 || r.preofv > 0)) continue;
     const obj = objeto(r.codneg.slice(0, 4), r);
