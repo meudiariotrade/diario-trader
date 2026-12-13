@@ -4901,10 +4901,11 @@ async function aureaConselhoMultiV1530(e,opt,ids){
         const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{})},sinal,titular);
         return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014):[]};
       }
-      const seg1534=aureaMontarTextoSeguroV1534(q+(refTxt||""),"","",4800);
+      const seg1534=aureaMontarTextoSeguroV1534(q+(refTxt||""),"","",4500);
       const ctx1539=aureaMontarContextoV1539(dossieTxt,web1435.texto||"",12000);
       const nomeEsp1545=MV.NOMES[rota.id]||rota.id;
-      const textoEsp1545="A Áurea encaminhou esta pergunta ao especialista "+nomeEsp1545+" no Debate do Conselho. Responda EXCLUSIVAMENTE dentro da sua especialidade metodológica, sem invadir outros papéis nem inventar números.\n\n"+seg1534.texto;
+      const macroEsp1545=(rota.id==="schwartz"||rota.id==="dalio")&&(typeof window!=="undefined"&&window.DiarioMacroFiscal?.contextoIA?String(window.DiarioMacroFiscal.contextoIA()||"").slice(0,900):"");
+      const textoEsp1545="A Áurea encaminhou esta pergunta ao especialista "+nomeEsp1545+" no Debate do Conselho. Responda EXCLUSIVAMENTE dentro da sua especialidade metodológica, sem invadir outros papéis nem inventar números."+(macroEsp1545?"\n\n"+macroEsp1545:"")+"\n\n"+seg1534.texto;
       const o=await anxCall({modo:"economista",especialista:rota.id,texto:textoEsp1545,contexto:ctx1539,link:a,hist:[]},{signal:sinal});
       if(seg1534.truncada&&o?.resposta)o.resposta.aviso_truncamento=seg1534.aviso;
       if(!o?.resposta)throw new Error(o?.erro||"Sem resposta.");
