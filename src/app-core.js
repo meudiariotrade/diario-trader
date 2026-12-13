@@ -44210,21 +44210,35 @@ function aureaTickersV1048(texto){
 }
 // v1048 — dossiê técnico calculado no aparelho a partir do histórico diário (sem cálculo no servidor).
 function aureaDossieCalcV1048(ticker,rows,fonte=""){
- const bars=(Array.isArray(rows)?rows:[]).filter(r=>Array.isArray(r)&&[r[0],r[2],r[3],r[4]].every(Number.isFinite)&&r[4]>0).map(r=>({t:r[0]*1000,date:new Date(r[0]*1000).toISOString().slice(0,10),o:r[1],h:r[2],l:r[3],c:r[4],v:Number.isFinite(r[5])?r[5]:0}));
+ // v1531: indicadores vêm do motor central (DiarioIndicadoresCentrais); sem ele, mantém o cálculo local (IFR de Wilder).
+ const IC=(typeof globalThis!=="undefined"&&globalThis.DiarioIndicadoresCentrais)||(typeof window!=="undefined"&&window.DiarioIndicadoresCentrais)||null;
+ const todas=(Array.isArray(rows)?rows:[]).filter(r=>Array.isArray(r)&&[r[0],r[2],r[3],r[4]].every(Number.isFinite)&&r[4]>0).map(r=>({t:r[0]*1000,date:new Date(r[0]*1000).toISOString().slice(0,10),o:r[1],h:r[2],l:r[3],c:r[4],v:Number.isFinite(r[5])?r[5]:0}));
+ let pk=null,vel=null;
+ try{if(IC&&todas.length){vel=IC.velas(rows,{ativo:ticker,timeframe:"1d",fonte:fonte||"histórico diário do app"});pk=IC.pacote(vel,{ativo:ticker,timeframe:"1d",fonte:fonte||"histórico diário do app"});}}catch(_){pk=null;vel=null;}
+ // Candle do dia ainda aberto não entra em IFR, médias, ATR, RVOL nem OBV: tudo é "até o último candle FECHADO".
+ const parcial=!!(pk&&pk.parcial&&todas.length>1),bars=parcial?todas.slice(0,-1):todas;
  if(bars.length<30)return null;
  const n=bars.length,last=bars[n-1],c=bars.map(b=>b.c),r2=x=>Math.round(x*100)/100;
  const sma=(k,i=n-1)=>i+1<k?null:c.slice(i-k+1,i+1).reduce((a,b)=>a+b,0)/k;
  const medias=[20,50,200].map(k=>{const a=sma(k),b=sma(k,n-6);return a===null?null:{n:k,valor:r2(a),inclinacao:b===null?"indefinida":a>b*1.002?"subindo":a<b*.998?"caindo":"lateral",preco_acima:last.c>a};}).filter(Boolean);
- let g=0,l=0;for(let i=n-14;i<n;i++){const d=c[i]-c[i-1];if(d>0)g+=d;else l-=d;}
- const ifr=l===0?100:r2(100-100/(1+g/l));
- let tr=0;for(let i=n-14;i<n;i++)tr+=Math.max(bars[i].h-bars[i].l,Math.abs(bars[i].h-c[i-1]),Math.abs(bars[i].l-c[i-1]));
- const atr=tr/14;
+ // IFR de Wilder (média inicial simples dos 14 primeiros ganhos/perdas e suavização depois). Antes era a média simples
+ // só dos 14 últimos deltas (Cutler), que diverge do IFR de plataformas/gráficos (ex.: 33,1 contra 41,68).
+ let ifrV=pk&&pk.ifr&&Number.isFinite(pk.ifr.valor)?pk.ifr.valor:null;
+ if(ifrV===null){let ag=0,al=0;for(let i=1;i<=14;i++){const d=c[i]-c[i-1];ag+=Math.max(d,0);al+=Math.max(-d,0);}ag/=14;al/=14;for(let i=15;i<n;i++){const d=c[i]-c[i-1];ag=(ag*13+Math.max(d,0))/14;al=(al*13+Math.max(-d,0))/14;}ifrV=ag===0&&al===0?50:al===0?100:100-100/(1+ag/al);}
+ const ifr=r2(ifrV);
+ let atr,atrMetodo="Wilder";
+ if(pk&&pk.atr&&Number.isFinite(pk.atr.valor))atr=pk.atr.valor;
+ else{let tr=0;for(let i=n-14;i<n;i++)tr+=Math.max(bars[i].h-bars[i].l,Math.abs(bars[i].h-c[i-1]),Math.abs(bars[i].l-c[i-1]));atr=tr/14;atrMetodo="média simples dos 14 últimos TR";}
+ // RVOL e OBV: mesma série fechada. RVOL = volume da última barra fechada ÷ média das 20 barras anteriores.
+ let rvolO=null,obvO=null,obvSerie=null;
+ if(IC&&pk){try{const r=IC.rvol(bars.map(b=>({...b})),{});if(r&&Number.isFinite(r.valor))rvolO={valor:r2(r.valor),numerador:r.numerador,denominador:r2(r.denominador),janela:r.janela,data:r.data_referencia};const o=IC.obv(bars.map(b=>({...b})));if(o&&Array.isArray(o.serie)&&o.serie.length===n){obvSerie=o.serie;obvO={ultimo:o.ultimo,inicio:o.inicio};}}catch(_){}}
+ if(!rvolO&&n>=21){const den=bars.slice(-21,-1).reduce((a,b)=>a+b.v,0)/20;if(den>0)rvolO={valor:r2(last.v/den),numerador:last.v,denominador:r2(den),janela:{de:bars[n-21].date,ate:bars[n-2].date,n:20},data:last.date};}
  const ret=[];for(let i=n-20;i<n;i++)ret.push(Math.log(c[i]/c[i-1]));
  const mr=ret.reduce((a,b)=>a+b,0)/ret.length,vol=Math.sqrt(ret.reduce((a,b)=>a+(b-mr)**2,0)/(ret.length-1))*Math.sqrt(252)*100;
  const ano=bars.slice(-252),max52=Math.max(...ano.map(b=>b.h)),min52=Math.min(...ano.map(b=>b.l));
  const varp=k=>n>k?r2((last.c/c[n-1-k]-1)*100):null;
  // v1051: pivôs da estrutura (zigue-zague) nos últimos ~160 pregões, com leitura do OBV.
- const zz=aureaZigZagV1051(bars.slice(-160));
+ const zz=aureaZigZagV1051(bars.slice(-160),obvSerie?obvSerie.slice(-160):null);
  const swing=zz.map(p=>({tipo:p.tipo,preco:Number(p.preco),data:p.data,formacao:p.estado==="potencial",obv:p.obv_txt}));
  const topos=swing.filter(p=>p.tipo==="topo"),fundos=swing.filter(p=>p.tipo==="fundo");
  const seq=(a)=>a.length<2?"indefinida":a[a.length-1].preco>a[a.length-2].preco?"ascendente":"descendente";
@@ -44236,7 +44250,9 @@ function aureaDossieCalcV1048(ticker,rows,fonte=""){
  const m200=medias.find(m=>m.n===200),m50=medias.find(m=>m.n===50),m20=medias.find(m=>m.n===20);
  const primaria=m200?(last.c>m200.valor&&m200.inclinacao!=="caindo"?"alta":last.c<m200.valor&&m200.inclinacao!=="subindo"?"baixa":"indefinida"):"indefinida";
  const secundaria=m20&&m50?(last.c>m20.valor&&m20.valor>m50.valor?"alta":last.c<m20.valor&&m20.valor<m50.valor?"baixa":"lateral"):"indefinida";
- return {ticker,fonte,data:new Date(last.t).toISOString().slice(0,10),fechamento:r2(last.c),var_dia:varp(1),var_1m:varp(21),var_3m:varp(63),var_12m:varp(252),medias,ifr14:ifr,atr14:r2(atr),atr_pct:r2(atr/last.c*100),vol_hist_20d_aa:r2(vol),max_52s:r2(max52),min_52s:r2(min52),dist_max_52s_pct:r2((last.c/max52-1)*100),tendencia_primaria:primaria,tendencia_secundaria:secundaria,seq_topos:seq(topos),seq_fundos:seq(fundos),ultimos_pivos:swing.slice(-6).map(p=>({...p,preco:r2(p.preco)})),resistencias:res,suportes:sup,obv_leitura:(()=>{const t=[...zz].reverse().find(p=>p.tipo==="topo"&&!p.obv_rompimento&&Number(p.preco)>last.c),f=[...zz].reverse().find(p=>p.tipo==="fundo"&&Number(p.preco)<last.c);const out=[];if(t)out.push("Topo "+String(t.preco).replace(".",",")+" ("+t.data+"): "+t.obv_txt);if(f)out.push("Fundo "+String(f.preco).replace(".",",")+" ("+f.data+"): "+f.obv_txt);return out;})()};
+ const ultimoPreco=parcial?todas[todas.length-1]:null;
+ const fibo=pk&&pk.fibonacci?pk.fibonacci:null;
+ return {ticker,fonte,timeframe:"1d",consultado_em:pk?pk.atualizado_em:new Date().toISOString(),candle_parcial:parcial,ultimo_preco_parcial:ultimoPreco?{data:ultimoPreco.date,preco:r2(ultimoPreco.c)}:null,metodo_ifr:"Wilder 14",metodo_atr:atrMetodo,rvol:rvolO,obv:obvO,fibonacci:fibo,pacote_v1531:pk,data:new Date(last.t).toISOString().slice(0,10),fechamento:r2(last.c),var_dia:varp(1),var_1m:varp(21),var_3m:varp(63),var_12m:varp(252),medias,ifr14:ifr,atr14:r2(atr),atr_pct:r2(atr/last.c*100),vol_hist_20d_aa:r2(vol),max_52s:r2(max52),min_52s:r2(min52),dist_max_52s_pct:r2((last.c/max52-1)*100),tendencia_primaria:primaria,tendencia_secundaria:secundaria,seq_topos:seq(topos),seq_fundos:seq(fundos),ultimos_pivos:swing.slice(-6).map(p=>({...p,preco:r2(p.preco)})),resistencias:res,suportes:sup,obv_leitura:(()=>{const t=[...zz].reverse().find(p=>p.tipo==="topo"&&!p.obv_rompimento&&Number(p.preco)>last.c),f=[...zz].reverse().find(p=>p.tipo==="fundo"&&Number(p.preco)<last.c);const out=[];if(t)out.push("Topo "+String(t.preco).replace(".",",")+" ("+t.data+"): "+t.obv_txt);if(f)out.push("Fundo "+String(f.preco).replace(".",",")+" ("+f.data+"): "+f.obv_txt);return out;})()};
 }
 async function aureaDossieV1048(ticker,signal){
  const T=window.TRM;if(!T?.trCandles||!/^[A-Z]{4}\d{1,2}$/.test(ticker||""))return null;
@@ -44251,7 +44267,7 @@ async function aureaDossieV1048(ticker,signal){
 function aureaDossieTextoV1048(d){
  if(!d)return "";
  const f=x=>x==null?"N/D":String(x).replace(".",",");
- return "[DOSSIÊ TÉCNICO · "+d.ticker+" · diário · fechamento de "+d.data+"] Fechamento R$ "+f(d.fechamento)+" ("+f(d.var_dia)+"% no dia; 1 mês "+f(d.var_1m)+"%; 3 meses "+f(d.var_3m)+"%; 12 meses "+f(d.var_12m)+"%). Médias simples: "+d.medias.map(m=>"MM"+m.n+" "+f(m.valor)+" ("+m.inclinacao+", preço "+(m.preco_acima?"acima":"abaixo")+")").join("; ")+". IFR14 "+f(d.ifr14)+". ATR14 R$ "+f(d.atr14)+" ("+f(d.atr_pct)+"% do preço). Volatilidade histórica 20d anualizada "+f(d.vol_hist_20d_aa)+"%. Máx/mín 52 semanas "+f(d.max_52s)+" / "+f(d.min_52s)+" (preço "+f(d.dist_max_52s_pct)+"% do topo). Tendência primária "+d.tendencia_primaria+", secundária "+d.tendencia_secundaria+"; topos "+d.seq_topos+", fundos "+d.seq_fundos+". Pivôs da estrutura (reversões de pelo menos 2 ATR ou 5%): "+d.ultimos_pivos.map(p=>p.tipo+" "+f(p.preco)+" em "+p.data+(p.formacao?" (em formação)":"")).join("; ")+(d.obv_leitura?.length?". OBV × pivôs: "+d.obv_leitura.join(" | "):"")+". Resistências acima: "+(d.resistencias.map(f).join(", ")||"nenhuma")+". Suportes abaixo: "+(d.suportes.map(f).join(", ")||"nenhum")+". Use estes números como fatos; não invente outros.";
+ return "[DOSSIÊ TÉCNICO · "+d.ticker+" · diário · fechamento de "+d.data+"] Fechamento R$ "+f(d.fechamento)+" ("+f(d.var_dia)+"% no dia; 1 mês "+f(d.var_1m)+"%; 3 meses "+f(d.var_3m)+"%; 12 meses "+f(d.var_12m)+"%). Médias simples: "+d.medias.map(m=>"MM"+m.n+" "+f(m.valor)+" ("+m.inclinacao+", preço "+(m.preco_acima?"acima":"abaixo")+")").join("; ")+". IFR14 "+f(d.ifr14)+" (IFR de Wilder, 14 períodos, diário, até o candle fechado de "+d.data+"). ATR14 R$ "+f(d.atr14)+" ("+f(d.atr_pct)+"% do preço; "+(d.metodo_atr||"Wilder")+"). "+(d.rvol?"RVOL "+f(d.rvol.valor)+" (volume de "+d.rvol.data+" = "+Math.round(d.rvol.numerador)+" ÷ média das "+d.rvol.janela.n+" barras anteriores de "+d.rvol.janela.de+" a "+d.rvol.janela.ate+" = "+Math.round(d.rvol.denominador)+"). ":"")+(d.obv?"OBV "+Math.round(d.obv.ultimo)+" (acumulado desde "+d.obv.inicio+", mesma série dos pivôs; valor relativo, não comparável com o do Profit). ":"")+"Volatilidade histórica 20d anualizada "+f(d.vol_hist_20d_aa)+"%. Máx/mín 52 semanas "+f(d.max_52s)+" / "+f(d.min_52s)+" (preço "+f(d.dist_max_52s_pct)+"% do topo). Tendência primária "+d.tendencia_primaria+", secundária "+d.tendencia_secundaria+"; topos "+d.seq_topos+", fundos "+d.seq_fundos+". Pivôs da estrutura (reversões de pelo menos 2 ATR ou 5%): "+d.ultimos_pivos.map(p=>p.tipo+" "+f(p.preco)+" em "+p.data+(p.formacao?" (em formação)":"")).join("; ")+(d.obv_leitura?.length?". OBV × pivôs: "+d.obv_leitura.join(" | "):"")+". Resistências acima: "+(d.resistencias.map(f).join(", ")||"nenhuma")+". Suportes abaixo: "+(d.suportes.map(f).join(", ")||"nenhum")+". "+(()=>{const IC=(typeof globalThis!=="undefined"&&globalThis.DiarioIndicadoresCentrais)||(typeof window!=="undefined"&&window.DiarioIndicadoresCentrais)||null;return d.fibonacci&&IC&&IC.fibonacciTexto?IC.fibonacciTexto(d.fibonacci)+" ":"";})()+"Fonte dos candles: "+(d.fonte||"histórico diário do app")+", timeframe "+(d.timeframe||"diário")+", consultado em "+(d.consultado_em||"N/D")+(d.candle_parcial&&d.ultimo_preco_parcial?". CANDLE DO DIA PARCIAL: o pregão de "+d.ultimo_preco_parcial.data+" ainda não fechou (último preço R$ "+f(d.ultimo_preco_parcial.preco)+"); IFR, médias, ATR, RVOL e OBV usam só candles fechados, e RVOL de candle parcial não é comparável":"")+". Assinatura da série "+(d.pacote_v1531&&d.pacote_v1531.assinatura||"N/D")+". Use estes números como fatos; não invente outros.";
 }
 function aureaRota(texto) {
   const t = String(texto || ""),
@@ -44693,8 +44709,12 @@ function aureaIndicadoresHistoricosV1021(g,series){
 // v1051 — pivôs da ESTRUTURA (zigue-zague), não extremos locais: um topo/fundo só vale quando o preço
 // anda pelo menos max(2×ATR, 5%) contra ele. O último extremo entra como "em formação".
 // Cada pivô leva o OBV do dia; o rompimento posterior diz se o OBV também rompeu (força) ou não.
-function aureaObvV1051(bars){let o=0;return bars.map((b,i)=>{if(i){const v=Number(b.v)||0;if(b.c>bars[i-1].c)o+=v;else if(b.c<bars[i-1].c)o-=v;}return o;});}
-function aureaZigZagV1051(bars){
+function aureaObvV1051(bars){
+ // v1531: mesma definição do motor central (OBV desde a primeira barra recebida); a conta local é o fallback.
+ const IC=(typeof globalThis!=="undefined"&&globalThis.DiarioIndicadoresCentrais)||(typeof window!=="undefined"&&window.DiarioIndicadoresCentrais)||null;
+ if(IC&&Array.isArray(bars)&&bars.length){try{const r=IC.obv(bars.map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c,v:Number(b.v)||0,data:b.date||b.data||"",parcial:false})));if(r&&Array.isArray(r.serie)&&r.serie.length===bars.length)return r.serie;}catch(_){}}
+ let o=0;return bars.map((b,i)=>{if(i){const v=Number(b.v)||0;if(b.c>bars[i-1].c)o+=v;else if(b.c<bars[i-1].c)o-=v;}return o;});}
+function aureaZigZagV1051(bars,obvPre){
  const n=bars.length;if(n<10)return [];
  const tr=bars.map((b,i)=>Math.max(b.h-b.l,i?Math.abs(b.h-bars[i-1].c):0,i?Math.abs(b.l-bars[i-1].c):0));
  const atr=i=>{const a=tr.slice(Math.max(0,i-13),i+1);return a.reduce((x,y)=>x+y,0)/a.length;};
@@ -44715,7 +44735,7 @@ function aureaZigZagV1051(bars){
  }
  const ultimo=out[out.length-1];
  if(ext&&ultimo&&ext.i>ultimo.i&&Math.abs(ext.v-ultimo.v)>=th(ext.i)*.5)out.push({i:ext.i,tipo:dir===1?"topo":"fundo",v:ext.v,formacao:true});
- const obv=aureaObvV1051(bars);
+ const obv=Array.isArray(obvPre)&&obvPre.length===n?obvPre:aureaObvV1051(bars);
  return out.map((p,k)=>{
   const ant=out[k-1],dep=out[k+1],a=atr(p.i);
   const amplitude=Math.max(ant?Math.abs(p.v-ant.v):0,dep?Math.abs(p.v-dep.v):0);
@@ -45311,6 +45331,7 @@ function aureaCalcularGrahamV1014(perfis){
 
 // v1435: os conselheiros pesquisam na internet (fontes gratuitas) quando a pergunta depende de fato recente.
 function aureaPrecisaWebV1435(q,rota){
+  if(rota?.semWeb===true)return false;
   if((rota?.tickers||[]).length)return true;
   return /\b(not[ií]cias?|news|hoje|agora|ontem|nesta\s+semana|recente\w*|[uú]ltim[ao]s?\s+(dias|semanas|not[ií]cias)|caiu|cai|subiu|sobe|disparou|despencou|balan[cç]o|resultado|trimestr\w*|guidance|consenso|surpresa|capex|valuation|fluxo\s+de\s+caixa|fcf|infraestrutura|transmiss\w*|investig\w*|fato\s+relevante|aquisi[cç][aã]o|fus[aã]o|dividendos?|jcp|recompra|copom|selic|fed|fomc|payroll|ipca|cpi|infla\w*|juros|treasury|d[oó]lar|dxy|petr[oó]leo|guerra|elei[cç]\w*|governo|tarifa\w*|china|ibovespa|ibov|nasdaq|win|wdo|di\b|meta)\b/i.test(String(q||""));
 }
@@ -45319,6 +45340,81 @@ async function aureaWebV1435(rota,q,tk,signal){
   if(!G)return vazio;
   try{if(typeof G.contextoWebParaAgente==="function"){const r=await G.contextoWebParaAgente(rota?.id||"aurea",q,{ativo:tk||null,timeoutMs:9000,signal});if(r)return r;}}catch{}
   try{const t=typeof G.obterResumoFrescoParaAgente==="function"?G.obterResumoFrescoParaAgente(rota?.id||"aurea",tk||null,4):"";return {...vazio,texto:t||""};}catch{return vazio;}
+}
+/* v1531 — Livermore como especialista técnico INDEPENDENTE e auditoria técnica exclusiva.
+ * Livermore (com ticker): candles do dossiê (uma busca, compartilhada) → motor DiarioAnalistaMotor (candidatas por método) →
+ * POST /v1/analista-grafico (prompt técnico, sem macro, sem notícias, sem histórico do chat, números conferidos no worker).
+ * Sem sessão, sem IA ou limite diário: leitura determinística do motor, rotulada "sem IA". Nunca cai no prompt do economista. */
+function aureaTickerBrV1531(rota,q){return (rota?.tickers||aureaRota(q).tickers||[]).find(x=>/^[A-Z]{4}\d{1,2}$/.test(x))||null;}
+function aureaEdgeBaseV1531(){try{const o=String(localStorage.getItem("diario.edge.base")||"").trim();if(/^https:\/\/[a-z0-9.-]+\.workers\.dev$/i.test(o))return o;}catch{}return "https://diario-screeners-quant.lucianosilva43567.workers.dev";}
+function aureaLivermoreBaseV1531(ticker,dossie){
+  const L=window.DiarioLivermoreTecnico1531,IC=window.DiarioIndicadoresCentrais,AM=window.DiarioAnalistaMotor,ENG=window.DiarioTecnicoEngine;
+  const pk=dossie?.pacote_v1531,rows=dossie?._candles;
+  if(!L||!IC||!AM||!pk||!Array.isArray(rows)||rows.length<30)return {erro:"Sem candles diários de "+ticker+" no aparelho (ou módulo técnico indisponível)."};
+  const fonte=dossie.fonte||"histórico diário do app";
+  const fechadas=L.candlesFechados(rows,{ativo:ticker,fonte,IC,mercadoAberto:dossie.candle_parcial===true});
+  const ctx=AM.preparar({candles:fechadas,ticker,mercado:"BR",bolsa:"B3",tf:"1d",fonte,agora:Date.now()});
+  if(!ctx?.ok)return {erro:ctx?.erro||"Poucos candles para analisar."};
+  let snapshot=null;try{snapshot=window.DiarioAnalisesPlus?.rowsMap?.()?.get?.(ticker)?.raw||null;}catch{}
+  return {L,IC,AM,ENG,pk,fechadas,ctx,snapshot,fonte,indMotor:{...ctx.indicadores},dataMotor:new Date(ctx.dados.ate).toISOString().slice(0,10)};
+}
+function aureaConferirV1531(ticker,B,usuario){
+  return B.L.conferir({ticker,pacote:B.pk,rows:B.fechadas,IC:B.IC,ENG:B.ENG,AM:B.AM,indicadoresMotor:B.indMotor,dataMotor:B.dataMotor,tendenciaMotor:B.ctx.tendencia?.estrutura,snapshot:B.snapshot,usuario:usuario||[]});
+}
+function aureaSemDadosV1531(ticker,motivo){
+  return {titulo:"Livermore · leitura técnica",confianca:"baixa",resumo:"Livermore só lê o gráfico e não encontrou dados para "+ticker+": "+motivo+" Nada foi inventado e a análise não foi enviada ao prompt do economista.",explicacao:[],fatos:[],o_que_observar:[],lacunas:[motivo],
+    livermore_v1531:{fonte:"analista-grafico",assinatura:null,soMotor:true,ia_usada:false,sem_dados:true,candidatas:{total:0,usadas:[]},sem_historico:true,sem_noticias:true}};
+}
+async function aureaLivermoreV1531(ticker,dossie,q,signal,titular){
+  const B=aureaLivermoreBaseV1531(ticker,dossie);
+  if(B.erro)return aureaSemDadosV1531(ticker,B.erro);
+  const {L,AM,pk,ctx}=B,r=(v,n)=>Number.isFinite(v)?Math.round(v*10**n)/10**n:null;
+  const conf=aureaConferirV1531(ticker,B,[]);
+  /* A IA recebe os números da definição central (os mesmos do dossiê); divergências do motor ficam na conferência. */
+  const ind=ctx.indicadores,central={preco:pk.preco?.valor,rsi14:r(pk.ifr?.valor,1),atr14:pk.atr?.valor,sma20:pk.mm20?.valor,sma50:pk.mm50?.valor,sma200:pk.mm200?.valor,volRel:pk.rvol?.valor};
+  const trocados=[];for(const [k,v] of Object.entries(central)){const x=r(v,k==="rsi14"?1:2);if(Number.isFinite(x)&&x!==ind[k]){ind[k]=x;trocados.push(k);}}
+  const cand=AM.candidatasDaAcao(ctx,"completa","livermore");
+  const leit=AM.leitura(ctx,"livermore");
+  let ia=null,aviso="",restantes=null,modelo="",ids=cand.map(m=>m.id);
+  if(!cand.length)aviso="o motor técnico não encontrou marcações pelo método de Livermore neste período";
+  else{
+    let tk="";try{if(SESS){await tok();tk=String(SESS.at||"");}}catch{}
+    if(signal?.aborted||syncOwner()!==titular)throw Error("Consulta cancelada.");
+    if(tk.length<20)aviso="entre na sua conta para receber a interpretação da IA";
+    else try{
+      const corpo=AM.resumoParaIA(ctx,"completa","livermore");
+      const rs=await fetch(aureaEdgeBaseV1531()+"/v1/analista-grafico",{method:"POST",credentials:"omit",redirect:"error",cache:"no-store",signal:AbortSignal.any([signal,AbortSignal.timeout(45000)]),headers:{"Content-Type":"application/json",Authorization:"Bearer "+tk},body:JSON.stringify(corpo)});
+      const j=await rs.json().catch(()=>({}));
+      restantes=Number.isFinite(j?.restantes)?j.restantes:null;
+      if(rs.ok&&j?.ok&&j.resultado){ia=j.resultado;modelo=String(j.modelo||"");const v=AM.validarAcoes(ia,ctx,"completa","livermore");ids=v.ids;}
+      else aviso=rs.status===401?"sua sessão expirou":String(j?.erro||"a IA não respondeu agora").slice(0,200);
+    }catch(x){if(signal?.aborted||syncOwner()!==titular)throw x;aviso="sem conexão com a IA agora";}
+  }
+  const resp=L.respostaLivermore({pacote:pk,ia,leitura:leit,validacao:L.validacaoCompacta(conf),conferencia:conf,aviso,restantes,modelo,totalCandidatas:cand.length,idsUsados:ia?ids:cand.map(m=>m.id),
+    lacunas:[...(trocados.length?["Indicadores enviados à IA vieram da definição central ("+trocados.join(", ")+"); o motor do Livermore calculou valores ligeiramente diferentes."]:[]),...(pk.parcial?["Candle do dia aberto: a leitura usa só candles fechados até "+pk.candle_referencia.data+"."]:[])]});
+  resp.livermore_v1531.indicadores_substituidos=trocados;
+  return resp;
+}
+/* Auditoria exclusiva: só números, sem relatório técnico, sem IA. */
+async function aureaAuditoriaV1531(e,opt){
+  const q=opt.pergunta||e,rota=aureaRota(q),ticker=aureaTickerBrV1531(rota,q),
+    geracao=ECO.geracao,titular=syncOwner(),controller=new AbortController(),ativo=()=>ECO.geracao===geracao&&syncOwner()===titular&&!controller.signal.aborted;
+  ECO.controller=controller;ECO.busy=1;ECO.err="";ECO.rascunho="";ECO.rota={id:"livermore",tickers:[ticker],motivo:"auditoria dos números (sem análise)"};ecoPaint();
+  try{
+    const dossie=await aureaDossieV1048(ticker,controller.signal);
+    if(!ativo())return;
+    const B=aureaLivermoreBaseV1531(ticker,dossie);
+    let resposta;
+    if(B.erro)resposta={titulo:"Auditoria técnica · "+ticker,confianca:"baixa",resumo:"Modo auditoria exclusivo: "+B.erro+" Nada pôde ser conferido e nenhuma análise foi feita.",explicacao:[],fatos:[],o_que_observar:[],lacunas:[B.erro],auditoria_v1531:{versao:"livermore-tecnico-1531",ticker,referencia:{},modulos:[],resumo:{"CONFIRMADO":0,"DIVERGENTE":0,"NÃO VERIFICÁVEL":1,"DADO PARCIAL":0,"DADO DESATUALIZADO":0},itens:[],usuario:[],naoVerificaveis:[B.erro],limitacoes:["Sem candles, nenhum dado pôde ser recalculado."],nenhumRelatorio:true,nenhumaIA:true}};
+    else{
+      const conf=aureaConferirV1531(ticker,B,B.L.extrairValores(q));
+      resposta=B.L.respostaAuditoria(B.L.auditar({conferencia:conf,pacote:B.pk}));
+    }
+    if(!ativo())return;
+    ECO.l.push({id:Date.now().toString(36),q,em:new Date().toISOString(),r:resposta,por:"auditoria",modo:"objetivo",motivo:"auditoria dos números",tickers:[ticker],privado:false,livros:false});
+    ECO.l=ECO.l.slice(-20);
+  }catch(o){if(ECO.geracao===geracao&&syncOwner()===titular){ECO.err=String(o?.message||o);ECO.rascunho=q;}}
+  finally{if(ECO.geracao===geracao&&syncOwner()===titular){ECO.busy=0;ECO.rota=null;ECO.controller=null;ecoPaint();}}
 }
 /* v1530 — Conselho com vários especialistas: UMA chamada independente por especialista pedido, em paralelo,
  * cada uma pelo mesmo caminho e com a mesma lente que ela teria sozinha (Graham pelo protocolo de fundamentos,
@@ -45336,7 +45432,10 @@ async function aureaConselhoMultiV1530(e,opt,ids){
   try{
     const tk1048=(rotaBase.tickers||[]).find(x=>/^[A-Z]{4}\d{1,2}$/.test(x));
     const dossie=tk1048?await aureaDossieV1048(tk1048,controller.signal):null;
-    const dossieTxt=aureaDossieTextoV1048(dossie);
+    const pk1531=dossie?.pacote_v1531||null,ref1531=pk1531?{assinatura:pk1531.assinatura,data_referencia:pk1531.candle_referencia?.data||null,fonte:pk1531.fonte||null,timeframe:pk1531.timeframe||"1d"}:null;
+    /* v1531: UMA referência de dados para todos os especialistas (mesmo pacote central, mesma assinatura, mesma data). */
+    const refTxt=ref1531?"\n[REFERÊNCIA DE DADOS COMUM A TODOS OS ESPECIALISTAS · série "+ref1531.assinatura+" · último candle fechado "+ref1531.data_referencia+" · fonte "+(ref1531.fonte||"N/D")+"]":"";
+    const dossieTxt=aureaDossieTextoV1048(dossie)+refTxt;
     if(!ativo())return;
     const web1435=!a&&aureaPrecisaWebV1435(q,rotaBase)?await aureaWebV1435(rotaBase,q,tk1048||rotaBase.tickers?.[0],controller.signal):{texto:"",total:0,fontes:[]};
     if(!ativo())return;
@@ -45344,6 +45443,7 @@ async function aureaConselhoMultiV1530(e,opt,ids){
     const rodarUm=async(id)=>{
       const rota={id,tickers:rotaBase.tickers,motivo:"pedido junto com outros especialistas"};
       const sinal=AbortSignal.any([controller.signal,AbortSignal.timeout(95000)]);
+      if(id==="livermore"&&tk1048&&!rotaBase.tema&&!a)return aureaLivermoreV1531(tk1048,dossie,q,sinal,titular);
       if(id==="graham"&&!a){
         const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:[]},sinal,titular);
         return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014):[]};
@@ -45359,16 +45459,21 @@ async function aureaConselhoMultiV1530(e,opt,ids){
     let consolidacao;
     if(recebidos.length>=2){
       try{
-        const j=await aureaDebateCallV1013({fase:"debate",pergunta:q,contexto_publico:ctxPub.slice(0,5000),biblioteca:[],rodada:MV.rodada(pareceres)},AbortSignal.any([controller.signal,AbortSignal.timeout(60000)]),titular);
+        const j=await aureaDebateCallV1013({fase:"debate",pergunta:q,contexto_publico:ctxPub.slice(0,5000),biblioteca:[],rodada:MV.rodada(pareceres,ref1531)},AbortSignal.any([controller.signal,AbortSignal.timeout(60000)]),titular);
         consolidacao={status:"ok",...j.resultado,modelo:j.modelo||""};
       }catch(x){consolidacao={status:"falhou",motivo:"A consolidação da Áurea não foi concluída ("+String(x?.message||x).slice(0,160)+"). Os pareceres individuais estão preservados acima."};}
     }else consolidacao={status:"falhou",motivo:recebidos.length?"Só um especialista respondeu; não há o que consolidar.":"Nenhum especialista respondeu."};
     if(!ativo())return;
     const nomes=ids.map(id=>MV.NOMES[id]).join(", ");
-    const resposta={titulo:"Conselho · "+nomes,confianca:recebidos.length===ids.length?"média":"baixa",
-      resumo:consolidacao.status==="ok"?consolidacao.sintese:(recebidos.length+" de "+ids.length+" pareceres recebidos. "+consolidacao.motivo),
+    /* v1531: conferência dos dados antes de publicar — a do Livermore (motor + central + tecnico-engine + screener) ou, sem ela, a do pacote central. */
+    let val1531=pareceres.find(p=>p.id==="livermore"&&p.status==="ok")?.resposta?.validacao_v1531||null;
+    if(!val1531&&dossie&&tk1048){try{const B=aureaLivermoreBaseV1531(tk1048,dossie);if(!B.erro)val1531=B.L.validacaoCompacta(aureaConferirV1531(tk1048,B,[]));}catch{}}
+    const aviso1531=val1531?window.DiarioLivermoreTecnico1531?.avisoCritico?.(val1531)||"":"";
+    const resposta={titulo:"Conselho · "+nomes,confianca:recebidos.length===ids.length&&!aviso1531?"média":"baixa",
+      resumo:(aviso1531?aviso1531+" ":"")+(consolidacao.status==="ok"?consolidacao.sintese:(recebidos.length+" de "+ids.length+" pareceres recebidos. "+consolidacao.motivo)),
       visoes:recebidos.map(p=>({escola:p.nome+" · "+p.papel,argumento:String(p.resposta?.resumo||p.resposta?.veredito||"").slice(0,600)})),
-      multi_v1530:{pareceres,registro:{...registro,armazenadas:pareceres.map(p=>p.id)},consolidacao}};
+      multi_v1530:{pareceres,registro:{...registro,armazenadas:pareceres.map(p=>p.id)},consolidacao,referencia:ref1531}};
+    if(val1531)resposta.validacao_v1531=val1531;
     if(dossie)resposta.dossie_v1048=dossie;
     ECO.l.push({id:Date.now().toString(36),q,em:new Date().toISOString(),r:resposta,por:"conselho",
       modo:window.DiarioAureaUI?.modoConselho?.()||"objetivo",motivo:"pedido a "+ids.length+" especialistas",tickers:rotaBase.tickers,privado:false,livros:false});
@@ -45385,6 +45490,8 @@ async function ecoPergunta(e, opt) {
   if(ECO.owner!==syncOwner())ecoLimpa();
   if(e.length<3||ECO.busy)return;
   const debate=opt.debate===true&&!opt.dadosPrivados;
+  /* v1531: pedido de AUDITORIA dos números (com ativo da B3) é exclusivo: nada de relatório técnico, economista ou especialistas. */
+  if(!opt.imagem&&!debate&&!opt.dadosPrivados&&window.DiarioLivermoreTecnico1531?.detectarAuditoria?.(opt.pergunta||e)&&aureaTickerBrV1531(opt.rota||null,opt.pergunta||e))return aureaAuditoriaV1531(e,opt);
   /* v1530: dois ou mais especialistas pedidos → uma chamada por especialista. Um ou nenhum: caminho de sempre. */
   if(!opt.imagem&&!debate&&!opt.rota&&!opt.dadosPrivados){const ids1530=window.DiarioConselhoMultiV1530?.detectar?.(opt.pergunta||e)||[];if(ids1530.length>=2)return aureaConselhoMultiV1530(e,opt,ids1530);}
   const rota=opt.imagem||debate?{id:"conselho",tickers:aureaRota(opt.pergunta||e).tickers,motivo:debate?"debate solicitado":"análise visual anexada"}:(opt.rota||aureaRota(opt.pergunta||e)),
@@ -45422,6 +45529,8 @@ async function ecoPergunta(e, opt) {
     const ctxPub0=((e===q?"":e.slice(q.length))+(dossieTxt?"\n"+dossieTxt:"")+quantCtx1332).trim();
     if(!ativo())return;
     // v1435: pesquisa na hora (no máximo 9 s); sem dado privado, sem imagem e sem link colado.
+    const livTec1531=rota.id==="livermore"&&!!tk1048&&!rota.tema&&!opt.dadosPrivados&&!a&&!opt.imagem&&!debate;
+    if(livTec1531)rota.semWeb=true;/* v1531: Livermore técnico não recebe notícias */
     const web1435=!opt.imagem&&!opt.dadosPrivados&&!a&&aureaPrecisaWebV1435(q,rota)?await aureaWebV1435(rota,q,tk1048||rota.tickers?.[0],controller.signal):{texto:"",total:0,fontes:[]};
     if(!ativo())return;
     const ctxPub=(ctxPub0+(web1435.texto||"")).trim();
@@ -45448,6 +45557,10 @@ async function ecoPergunta(e, opt) {
     else if(rota.id==="graham"&&!opt.dadosPrivados&&!a){
       const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:livros},AbortSignal.any([controller.signal,AbortSignal.timeout(38000)]),titular);
       resposta={...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014||[]};
+    }
+    else if(livTec1531){
+      /* v1531: Livermore técnico independente (sem histórico do chat, sem notícias, sem prompt do economista). */
+      resposta=await aureaLivermoreV1531(tk1048,dossie,q,controller.signal,titular);
     }
     else {
       const agregado=opt.dadosPrivados?window.DiarioContextoConselhoV1008?.(rota.id)||"":"";
@@ -45560,6 +45673,8 @@ function ecoResp(e) {
   ${t.o_que_observar && t.o_que_observar.length ? `<h3>O que observar</h3>${a(t.o_que_observar)}` : ""}
   ${t.visoes && t.visoes.length ? `<h3>Como as escolas leem</h3>${t.visoes.map((o) => `<div class="sm" style="margin:4px 0"><b>${esc(o.escola)}:</b> ${esc(o.argumento)}</div>`).join("")}` : ""}
   ${t.contraponto ? `<div class="eco-ctr"><b>Contraponto</b><div class="sm">${esc(t.contraponto)}</div></div>` : ""}
+  ${t.lacunas && t.lacunas.length && (t.livermore_v1531 || t.auditoria_v1531) ? `<h3>Lacunas</h3>${a(t.lacunas)}` : ""}
+  ${window.DiarioLivermoreTecnico1531 ? window.DiarioLivermoreTecnico1531.blocoHtml(t, esc) : ""}
   ${t.glossario && t.glossario.length ? `<details class="eco-gl"><summary>Glossário (${t.glossario.length})</summary>${t.glossario.map((o) => `<div class="sm"><b>${esc(o.termo)}:</b> ${esc(o.significado)}</div>`).join("")}</details>` : ""}
   <div class="eco-ac"><span class="sm mut">${esc(new Date(e.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}</span><span><button class="btn s" data-eco="pdf" data-v="${esc(e.id)}">📄 PDF</button> <button class="btn s" data-eco="del" data-v="${esc(e.id)}" aria-label="Apagar">🗑</button></span></div></div>`;
 }

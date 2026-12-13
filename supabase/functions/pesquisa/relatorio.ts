@@ -1,6 +1,9 @@
 // v621: valuation (Graham, Bazin, DCF), adaptação para ETFs e relatório em Markdown montado pelo código.
 // Todos os números do relatório vêm daqui; a IA só escreve a leitura analítica por cima destes dados.
 // deno-lint-ignore-file
+// v1531: IFR/RVOL/OBV/ATR e Fibonacci rotulados vêm do motor central (src/shared/indicadores-centrais-v1531.js).
+import '../../../src/shared/indicadores-centrais-v1531.js';
+const IC = (): any => (globalThis as any).DiarioIndicadoresCentrais || null;
 const ok = (v: any) => typeof v === 'number' && Number.isFinite(v);
 export const fmt = (v: any, d = 2) => (ok(v) ? v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }) : 'n/d');
 export const pct = (v: any, d = 1) => (ok(v) ? fmt(v * 100, d) + '%' : 'n/d');
@@ -134,7 +137,71 @@ export function aberturaLivermore(ticker: string, mapa: any, moeda: string) {
     '. Invalidação operacional por fechamento ' + invalidacao + '.';
 }
 
-function livermoreMd(mapa: any, moeda: string) {
+
+const fmtV = (v: any, d = 2) => fmt(v, d);
+/** Tabela de Fibonacci do motor central: cada nível com tipo, timeframe, âncoras A/B/C (data, preço e base) e fórmula numérica. */
+function fibCentralMd(f: any, moeda: string) {
+  if (!f || f.disponivel === false) return `Fibonacci (motor central): não calculado${f?.motivo ? ' — ' + f.motivo : ''}.`;
+  const an = f.ancoras, ap = (x: any) => (x ? `${din(x.preco, moeda)} em ${dm(x.data)} (${x.base})` : 'ainda não definido');
+  const lin = (n: any) => [n.tipo, n.nivel, din(n.preco, moeda), n.formula, f.timeframe, `A ${dm(an.A.data)} · B ${dm(an.B.data)}${n.tipo === 'projeção' ? ' · C ' + dm(an.C?.data) : ''}`];
+  return [
+    `**Âncoras (motor central, ${f.timeframe}, perna de ${f.direcao}, candle ${f.candle}, ΔAB = |B−A| = ${fmt(f.amplitude)}):** A ${ap(an.A)}; B ${ap(an.B)}; C ${ap(an.C)}. Critério: ${f.criterio}.`,
+    tabela(['Tipo', 'Nível', 'Preço', 'Fórmula', 'Timeframe', 'Âncoras'], [...f.retracoes, ...f.extensoes, ...f.projecoes].map(lin)),
+    `Confirmação: ${f.confirmacao}. Invalidação: ${f.invalidacao}. ` + (f.projecao_confirmada ? `Projeção confirmada: fechamento de ${din(f.projecao_confirmada.fechamento, moeda)} em ${dm(f.projecao_confirmada.data)} além de B.` : 'Projeção ainda NÃO confirmada: nenhum fechamento além de B.'),
+  ].join('\n\n');
+}
+/** Níveis do motor Livermore (os do texto do relatório) rotulados com as âncoras que os geraram. */
+function fibLivermoreMd(mapa: any, moeda: string) {
+  const fib = mapa?.analysis?.fib, ret = fib?.structuralRetracement || fib?.retracement, proj = fib?.projection, tf = '1d';
+  if (!ret?.anchors?.A || !ret?.anchors?.B) return '';
+  const d = (a: any) => (a && ok(a.time) ? dm(new Date(a.time < 1e11 ? a.time * 1000 : a.time).toISOString().slice(0, 10)) : 'data n/d');
+  const rot = (a: any) => (a ? `${din(a.price, moeda)} em ${d(a)} (pavio ${a.wick === 'high' ? 'máxima' : 'mínima'})` : 'n/d');
+  const A = ret.anchors.A, B = ret.anchors.B, C = proj?.anchors?.C || ret.anchors.C, L = Math.abs(B.price - A.price), alta = ret.direction !== 'baixa';
+  const rows: any[][] = [];
+  for (const n of ret.levels || []) if (ok(n.price) && n.ratio > 0 && n.ratio < 1) rows.push(['retração', n.label, din(n.price, moeda), `B ${alta ? '−' : '+'} ΔAB × ${fmt(n.ratio, 3)} = ${fmt(B.price)} ${alta ? '−' : '+'} ${fmt(L)} × ${fmt(n.ratio, 3)}`, tf, `A ${d(A)} · B ${d(B)}`]);
+  for (const n of proj?.levels || []) if (ok(n.price) && C) rows.push(['projeção', n.label, din(n.price, moeda), `C ${alta ? '+' : '−'} ΔAB × ${fmt(n.ratio, 3)} = ${fmt(C.price)} ${alta ? '+' : '−'} ${fmt(L)} × ${fmt(n.ratio, 3)}`, tf, `A ${d(A)} · B ${d(B)} · C ${d(C)}`]);
+  if (!rows.length) return '';
+  return `**Níveis de Fibonacci citados na leitura do Livermore, com âncoras (ΔAB = |B−A| = ${fmt(L)}):** A ${rot(A)}; B ${rot(B)}; C ${C ? rot(C) : 'não definido'}; timeframe ${tf}.\n\n` + tabela(['Tipo', 'Nível', 'Preço', 'Fórmula', 'Timeframe', 'Âncoras'], rows);
+}
+function indicadoresCentraisMd(e: any) {
+  const c = e?.central;
+  if (!c || !c.candle_referencia) return '';
+  const q = (x: any, d = 2) => (x && ok(x.valor) ? fmt(x.valor, d) : 'n/d');
+  const aviso = c.parcial ? `**Candle do dia parcial** (${dm(c.ultimo_preco?.data)}, último preço ${fmt(c.ultimo_preco?.valor)}): o pregão ainda não fechou; os indicadores abaixo usam só barras fechadas até ${dm(c.candle_referencia.data)}.` : `Último candle fechado: ${dm(c.candle_referencia.data)}.`;
+  return [
+    aviso,
+    tabela(['Indicador', 'Valor', 'Método', 'Período', 'Timeframe', 'Candle', 'Fonte'], [
+      ['IFR', q(c.ifr), 'Wilder (semente SMA dos 14 primeiros; suavização RMA)', '14', c.timeframe, c.ifr.candle, c.fonte || 'n/d'],
+      ['ATR', q(c.atr), 'Wilder (semente = média dos 14 primeiros TR)', '14', c.timeframe, c.atr.candle, c.fonte || 'n/d'],
+      ['RVOL', q(c.rvol), c.rvol?.numerador != null ? `volume de ${dm(c.rvol.data_referencia)} (${fmt(c.rvol.numerador, 0)}) ÷ média das ${c.rvol.janela?.n} barras anteriores (${dm(c.rvol.janela?.de)} a ${dm(c.rvol.janela?.ate)}) = ${fmt(c.rvol.denominador, 0)}` : 'n/d', '20', c.timeframe, c.rvol.candle, c.fonte || 'n/d'],
+      ['OBV', q(c.obv, 0), `acumulado desde ${dm(c.obv?.inicio)} (primeira barra da série); relativo, sem equivalência com o Profit`, 'série', c.timeframe, c.obv.candle, c.fonte || 'n/d'],
+      ['Volume financeiro', c.volume?.financeiro_estimado != null ? fmt(c.volume.financeiro_estimado, 0) : 'n/d', 'ESTIMADO = volume × fechamento', '1 barra', c.timeframe, c.volume.candle, c.fonte || 'n/d'],
+    ]),
+    `_Assinatura da série: ${c.assinatura} · atualizado em ${c.atualizado_em}._`,
+  ].join('\n\n');
+}
+/** Conferência entre módulos (validador do motor central): nunca escolhe vencedor entre valores conflitantes. */
+function conferenciaMd(e: any, mapa: any) {
+  const ic = IC(), c = e?.central;
+  if (!ic || !c || !mapa?.analysis) return '';
+  const m = mapa.analysis.metrics || {}, ref = c.candle_referencia?.data, parcial = c.parcial ? 'parcial' : 'fechado', tf = c.timeframe;
+  const L: any[] = [];
+  const add = (modulo: string, indicador: string, valor: any, candle: string, data: any) => { if (valor !== null && valor !== undefined) L.push({ modulo, indicador, valor, timeframe: tf, data_referencia: data, candle, fonte: c.fonte }); };
+  add('motor central', 'IFR14', c.ifr?.valor != null ? Math.round(c.ifr.valor * 10) / 10 : null, c.ifr?.candle, ref);
+  add('motor Livermore', 'IFR14', ok(m.rsi14) ? m.rsi14 : null, parcial, c.ultimo_preco?.data || ref);
+  add('motor central', 'RVOL', c.rvol?.valor != null ? Math.round(c.rvol.valor * 100) / 100 : null, c.rvol?.candle, ref);
+  add('motor Livermore', 'RVOL', ok(m.rvol) ? m.rvol : null, parcial, c.ultimo_preco?.data || ref);
+  const fa = c.fibonacci, ret = mapa.analysis.fib?.structuralRetracement || mapa.analysis.fib?.retracement;
+  if (fa?.disponivel && ret?.anchors?.A && ret?.anchors?.B) {
+    add('motor central', 'Fibonacci A/B', { A: fa.ancoras.A.preco, B: fa.ancoras.B.preco }, 'fechado', ref);
+    add('motor Livermore', 'Fibonacci A/B', { A: ret.anchors.A.price, B: ret.anchors.B.price }, 'fechado', ref);
+  }
+  const v = ic.validar(L, { tolerancias: { 'IFR14': 0.1, 'RVOL': 0.01, 'Fibonacci A/B': 0.01 } });
+  const linhas = Object.entries(v.indicadores).map(([k, x]: any) => [k, x.status, x.explicacao]);
+  return linhas.length ? tabela(['Indicador', 'Status', 'Explicação'], linhas) : '';
+}
+
+function livermoreMd(mapa: any, moeda: string, estudo: any = null) {
   const p=mapa.analysis?.fib?.projection;
   const alvo=p?.levels?.find((nivel: any)=>nivel.ratio===1)?.price;
   const op=p?.ready&&p.operationalActive!==false&&p.anchors?.B&&p.anchors?.C&&ok(alvo)
@@ -148,6 +215,10 @@ function livermoreMd(mapa: any, moeda: string) {
   return [
     'Última barra da série diária: '+mapa.ultimoCandle,
     ...Object.values(mapa.leituras),
+    ...(indicadoresCentraisMd(estudo) ? ['### Indicadores (motor central)', indicadoresCentraisMd(estudo)] : []),
+    ...(fibLivermoreMd(mapa, moeda) ? ['### Fibonacci rotulado', fibLivermoreMd(mapa, moeda)] : []),
+    ...(estudo?.central?.fibonacci ? ['### Fibonacci do motor central (âncoras A/B/C)', fibCentralMd(estudo.central.fibonacci, moeda)] : []),
+    ...(conferenciaMd(estudo, mapa) ? ['### Conferência entre módulos', conferenciaMd(estudo, mapa)] : []),
     '### Contexto para estruturação com opções',
     op
   ].join('\n\n');
@@ -158,16 +229,16 @@ function tecnicoMd(tk: string, e: any, moeda: string) {
   const t = e.tech || {}, D = t.dow || {}, E = t.elliott || {}, o = e.opcoes || {};
   const L = [
     ['Último candle', dm(e.ultimo)], ['Fechamento', fmt(e.close)], ['MM20 · MM50 · MM200 (diário)', `${fmt(e.ma20)} · ${fmt(e.ma50)} · ${fmt(e.ma200)}`],
-    ['MM10s · MM40s (semanal)', `${fmt(e.w10)} · ${fmt(e.w40)}`], ['Estrutura diária / semanal', `${e.dailyTrend} / ${e.weeklyTrend}`], ['RSI 14', `${fmt(e.rsi, 1)} · ${t.mom || ''}`],
+    ['MM10s · MM40s (semanal)', `${fmt(e.w10)} · ${fmt(e.w40)}`], ['Estrutura diária / semanal', `${e.dailyTrend} / ${e.weeklyTrend}`], [`IFR 14 (Wilder${e.central?.parcial ? ', só candles fechados' : ''})`, `${fmt(e.rsi, 1)} · ${t.mom || ''}`],
     ['Dow · primária / secundária', `${D.primaria || 'n/d'} / ${D.secundaria || 'n/d'}`], ['Pivô de reversão (Dow)', D.pivo ? `${fmt(D.pivo.v)} · ${D.pivo.tipo} (${dm(D.pivo.dia)})` : 'n/d'],
     ['Perna dominante', t.perna ? `${t.perna.direcao}: ${fmt(t.perna.de)} → ${fmt(t.perna.ate)}` : 'n/d'],
-    ['Fibonacci 38,2% · 50% · 61,8%', t.fibo ? t.fibo.map((q: any) => fmt(q.v)).join(' · ') : 'n/d'],
+    [`Fibonacci 38,2% · 50% · 61,8% (retração = B − ΔAB × r, ΔAB = |B−A|; timeframe diário; ${t.perna ? 'A ' + fmt(t.perna.de) + ' em ' + dm(t.perna.inicio) + ' → B ' + fmt(t.perna.ate) + ' em ' + dm(t.perna.fim) + '; ' + (t.perna.origem || 'janela de 40 pregões') : 'âncoras n/d'})`, t.fibo ? t.fibo.map((q: any) => fmt(q.v)).join(' · ') : 'n/d'],
     ['Fibonaccing macro · grade completa (-61,8% a 161,8%)',
       Array.isArray(t.fiboMacroGrade) && t.fiboMacroGrade.length === 15 &&
       t.fiboMacroGrade.every((q: any) => ok(q.r) && ok(q.price))
        ? t.fiboMacroGrade.map((q: any) => fmt(q.r * 100, 1) + '%: ' + din(q.price, moeda)).join(' · ')
        : 'n/d — ancoragem ZigZag macro não certificada no motor de Pesquisa'],
-    ['Elliott · ciclo', E.fase || 'n/d'], ['Base da projeção (C)', fmt(E.baseC)], ['Extensões 100% · 161,8%', `${fmt(E.ext100)} · ${fmt(E.ext1618)} (se romper ${fmt(E.gatilho)})`],
+    ['Elliott · ciclo', E.fase || 'n/d'], ['Base da projeção (C)', fmt(E.baseC)], ['Projeções 100% · 161,8% (projeção = C + ΔAB × r, a partir de C)', `${fmt(E.ext100)} · ${fmt(E.ext1618)} (se fechar além de B = ${fmt(E.gatilho)})`],
     ['Elástico MM20 · MM10s', `${pp(t.elastico20)} · ${pp(t.elastico10s)} (${t.zonaValor || 'n/d'})`],
     ['Afastamento das médias (esticamento)', t.esticamento?.texto || 'n/d'],
     ['Últimos 5 candles', (t.pa || []).length ? t.pa.map((q: any) => q.tipo + ' ' + dm(q.dia).slice(0, 5)).join(' · ') : 'sem inside bar ou pavio de rejeição'],
@@ -183,7 +254,8 @@ function tecnicoMd(tk: string, e: any, moeda: string) {
     [`Compra a seco de ${o.direcao === 'baixa' ? 'puts' : 'calls'} (perna de ${o.direcao || 'n/d'}): gatilho / alvo de extensão`, `${dinPreco(o.compra_seco_gatilho, moeda)} / ${dinPreco(o.alvo_extensao, moeda)}`],
     ['Invalidação técnica', dinPreco(o.invalidacao, moeda)],
   ];
-  return `${tabela(['Mapa técnico', 'Valor'], L)}\n\n### Contexto para estruturação com opções\n${tabela(['Estrutura', 'Níveis de referência'], op)}\n\nRSI ${fmt(e.rsi, 1)} e elástico de ${pp(t.elastico20)} até a MM20: ${ok(e.rsi) && e.rsi >= 70 ? 'prêmios de calls tendem a estar mais caros — contexto que favorece estudar venda coberta/travas de alta com strike na resistência.' : ok(e.rsi) && e.rsi <= 30 ? 'contexto de sobrevenda — estudar travas de alta com risco limitado no suporte em vez de compra a seco alavancada.' : 'momento neutro — a escolha da estrutura depende do rompimento da referência acima ou da perda da referência abaixo.'} Níveis educacionais; confira liquidez, vencimento e volatilidade implícita na plataforma.`;
+  const central = indicadoresCentraisMd(e), fibC = e.central?.fibonacci ? fibCentralMd(e.central.fibonacci, moeda) : '';
+  return `${tabela(['Mapa técnico', 'Valor'], L)}${central ? '\n\n### Indicadores (motor central)\n' + central : ''}${fibC ? '\n\n### Fibonacci do motor central (âncoras A/B/C)\n' + fibC : ''}\n\n### Contexto para estruturação com opções\n${tabela(['Estrutura', 'Níveis de referência'], op)}\n\nRSI ${fmt(e.rsi, 1)} e elástico de ${pp(t.elastico20)} até a MM20: ${ok(e.rsi) && e.rsi >= 70 ? 'prêmios de calls tendem a estar mais caros — contexto que favorece estudar venda coberta/travas de alta com strike na resistência.' : ok(e.rsi) && e.rsi <= 30 ? 'contexto de sobrevenda — estudar travas de alta com risco limitado no suporte em vez de compra a seco alavancada.' : 'momento neutro — a escolha da estrutura depende do rompimento da referência acima ou da perda da referência abaixo.'} Níveis educacionais; confira liquidez, vencimento e volatilidade implícita na plataforma.`;
 }
 
 function fundamentosMd(f: any, v: any) {
@@ -239,7 +311,7 @@ export function ativoMd(modo: string, f: any, calc: any) {
   const v = calc?.valuation, e = calc?.estudo, cab = `## ${f.ticker} · ${f.nome}\n${f.mercado === 'B3' ? 'B3' : 'Exterior (EUA)'} · ${f.etf ? 'ETF' : 'Ação'} · moeda ${f.moeda} · cotação ${din(f.preco, f.moeda)}${ok(f.variacao_dia) ? ` (${pp(f.variacao_dia)} no dia)` : ''}`;
   const partes = [cab];
   if (modo !== 'TECNICO') partes.push('### Fundamentos e valuation\n' + (f.etf ? etfMd(f, calc) : fundamentosMd(f, v)));
-  if (modo === 'TECNICO' || modo === 'CARTEIRA') partes.push('### Análise técnica (Dow, Elliott, Fibonacci, price action)\n' + (calc?.serie_pdf?.mapa ? livermoreMd(calc.serie_pdf.mapa, f.moeda) : tecnicoMd(f.ticker, e, f.moeda)));
+  if (modo === 'TECNICO' || modo === 'CARTEIRA') partes.push('### Análise técnica (Dow, Elliott, Fibonacci, price action)\n' + (calc?.serie_pdf?.mapa ? livermoreMd(calc.serie_pdf.mapa, f.moeda, e) : tecnicoMd(f.ticker, e, f.moeda)));
   if(calc?.serie_pdf?.base_preco==='sem_proventos')partes.push('Série diária sem ajuste por proventos. Desdobramentos seguem os preços históricos do provedor.');
   if(modo==='TECNICO'&&calc?.historico?.metodologia)partes.push('_Histórico: '+calc.historico.metodologia+' · '+String(calc.historico.fonte||'')+'_');
   if (f.mercado === 'EUA' && !f.etf && modo !== 'TECNICO') partes.push('**Nota tributária:** ' + NOTA_FISCAL.EUA);

@@ -73,16 +73,19 @@
   const txt = (x) => x == null ? '' : typeof x === 'string' || typeof x === 'number' ? String(x) : String(x.texto || x.descricao || x.resumo || x.argumento || x.rotulo || x.nome || '');
 
   /* Entrada da 2ª rodada (consolidação): só pareceres realmente recebidos; quem falhou entra como lacuna. */
-  function rodada(pareceres) {
+  function rodada(pareceres, ref) {
     const ok = pareceres.filter((p) => p.status === 'ok');
+    /* v1531: todos os pareceres usaram a mesma referência de dados (assinatura + data do último candle fechado). */
+    const refTxt = ref && ref.assinatura ? ' Referência de dados comum: série ' + ref.assinatura + ', último candle fechado ' + (ref.data_referencia || 'N/D') + '.' : '';
     const lista = pareceres.map((p) => {
       if (p.status !== 'ok') return { id: p.id, status: 'lacuna', argumento: 'Parecer não recebido: ' + (p.erro || 'falha'), base: 'Chamada própria sem resposta' };
       const r = p.resposta || {};
       const arg = [txt(r.veredito), txt(r.resumo), ...(Array.isArray(r.explicacao) ? r.explicacao.slice(0, 2).map(txt) : [])].filter(Boolean).join(' ').slice(0, 880);
       const base = [...(Array.isArray(r.fatos) ? r.fatos.slice(0, 3).map(txt) : []), ...(Array.isArray(r.o_que_observar) ? r.o_que_observar.slice(0, 1).map(txt) : [])].filter(Boolean).join(' · ').slice(0, 380) || 'Parecer independente de ' + NOMES[p.id] + ' (chamada própria)';
-      return { id: p.id, status: arg.length >= 15 ? 'parecer' : 'lacuna', argumento: arg.length >= 15 ? arg : 'Parecer recebido sem texto suficiente.', base };
+      const baseRef = ((refTxt ? 'série ' + ref.assinatura + ' · ' : '') + base).slice(0, 400);
+      return { id: p.id, status: arg.length >= 15 ? 'parecer' : 'lacuna', argumento: arg.length >= 15 ? arg : 'Parecer recebido sem texto suficiente.', base: baseRef };
     });
-    return { resumo: 'Pareceres independentes recebidos de ' + (ok.map((p) => NOMES[p.id]).join(', ') || 'nenhum especialista') + '.', pareceres: lista };
+    return { resumo: 'Pareceres independentes recebidos de ' + (ok.map((p) => NOMES[p.id]).join(', ') || 'nenhum especialista') + '.' + refTxt, pareceres: lista };
   }
 
   /* Não verificado = lacunas da consolidação + quem não respondeu + lacunas declaradas em cada parecer. */
@@ -123,7 +126,10 @@
           (c.invalidacao ? '<p class="sm"><b>Invalida se:</b> ' + E(c.invalidacao) + '</p>' : '') +
           '</section>'
         : '<section class="cm1530-cons"><h3>Áurea · consolidação</h3><p class="sm" role="status">' + E(c.motivo || 'Consolidação indisponível. Os pareceres individuais acima foram preservados.') + '</p></section>';
-    return '<div class="cm1530" data-cm1530-n="' + ps.length + '">' +
+    const G = typeof globalThis !== 'undefined' ? globalThis.DiarioLivermoreTecnico1531 : null, rf = m.referencia;
+    const refHtml = rf && rf.assinatura ? '<p class="sm mut cm1530-ref lv1531-num">Referência de dados comum a todos os pareceres: série ' + E(rf.assinatura) + ' · último candle fechado ' + E(rf.data_referencia || 'N/D') + ' · fonte ' + E(rf.fonte || 'N/D') + ' · timeframe ' + E(rf.timeframe || '1d') + '</p>' : '';
+    const confHtml = G && item.validacao_v1531 ? G.conferenciaHtml(item.validacao_v1531, E) : '';
+    return '<div class="cm1530" data-cm1530-n="' + ps.length + '">' + refHtml + confHtml +
       '<p class="sm mut cm1530-audit">Especialistas pedidos: ' + (reg.solicitados || []).length + ' · chamadas iniciadas: ' + (reg.iniciadas || []).length + ' · respostas recebidas: ' + (reg.recebidas || []).length + ' · sem resposta: ' + (reg.falhas || []).length + '</p>' +
       ps.map(cartao).join('') + cons +
       '<h4>Não verificado</h4>' + (nv.length ? ul(nv) : '<p class="sm mut">Nada pendente informado.</p>') +

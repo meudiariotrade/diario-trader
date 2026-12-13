@@ -1,9 +1,9 @@
 /* Motor quant técnico — validação por candles fechados, sem rede, sem credenciais e sem timers. */
 (function(root,factory){
- const api=factory();
+ const api=factory(root);
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.DiarioTecnicoEngine=api;
-})(typeof self!=='undefined'?self:globalThis,function(){
+})(typeof self!=='undefined'?self:globalThis,function(root){
  'use strict';
  const VERSION='tecnico-787.1';
  const ENGINE_EDITION='v1057';
@@ -681,9 +681,26 @@
    intervalo95:suficiente?{min:round(Math.max(0,cen-err)*100,1),max:round(Math.min(1,cen+err)*100,1)}:null,
    suficiente,motivo:suficiente?null:'Amostra pequena: menos de '+minAmostra+' operações'};
  }
+ // v1531: só afirma "candle fechado" quando a última barra foi verificada como fechada: descartada a barra em formação
+ // (dropLastForming), declarada fechada pelo chamador (ultimaBarraFechada:true) ou datada antes da sessão corrente.
+ // Diário: a barra do dia corrente só vale como fechada depois do fechamento (B3 18:00 BRT, EUA 16:00 ET) quando o motor
+ // central está carregado; sem ele, a barra do dia corrente (UTC) é tratada como não verificada.
+ function ultimaBarraFechada(last,c,opts){
+  if(opts.dropLastForming===true||opts.ultimaBarraFechada===true)return true;
+  if(opts.ultimaBarraFechada===false||!last)return false;
+  const IC=root.DiarioIndicadoresCentrais;
+  try{
+   if(IC&&IC.velas){const v=IC.velas(c.map(x=>[x.t,x.o,x.h,x.l,x.c,x.v]),{ativo:opts.ativo||opts.ticker,mercado:opts.market,timeframe:opts.tf||'1d',agora:opts.agora});return !v.parcial}
+  }catch(_){}
+  const tf=opts.tf||'1d';
+  if(tf!=='1d'&&tf!=='1wk'&&tf!=='1mo')return false;
+  const agora=opts.agora!==undefined?Number(opts.agora):Date.now();
+  return new Date(last.t).toISOString().slice(0,10)<new Date(agora).toISOString().slice(0,10);
+ }
  function one(c0,dir=1,opts={}){
   const c=normalize(c0,{closedOnly:opts.closedOnly!==false,dropLastForming:opts.dropLastForming===true}),last=c.at(-1);
   if(!last||c.length<210||c.filter(x=>x.v>0).length<100)return {valid:false,score:null,reason:'Histórico de candles fechados insuficiente (mín. 210 barras, 100 com volume)'};
+  const fechadoVerificado=ultimaBarraFechada(last,c,opts);
   const p=last.c,s20=sma(c,20),s50=sma(c,50),s150=sma(c,150),s200=sma(c,200),v20=sma(c,20,c.length-2,'v'),rvol=v20?last.v/v20:null,atr14=atr(c),rsi14=rsi(c),m=macd(c),vol=hvWeek(c,opts.tf||'1d'),o=obv(c);
   const prior=o.slice(-26,-1),macroOBV=dir===1?o.at(-1)>Math.max(...prior):o.at(-1)<Math.min(...prior);
   const sw=swings(c);
@@ -783,8 +800,8 @@
   const pivos=pivosClassicos(dailyBase);
   const confl=confluencia(p,dir,atr14,{pivos,fib,s20,s50,s200,vwap20:vwap?.vwap20,poc:vp?.poc});
   return {valid:true,dir,price:round(p),score,scoreDetail,stage,radars,sparkline,pillars,divergencia,vp,vwap,quant,pivos,confluencia:confl,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
-   timestamp:last.t,barCount:c.length,closedValidated:true,candleMode:opts.dropLastForming?'fechado_estrito':'fechado_referencia',
-   metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),rs,mtf,poc:vp?.poc??null,vah:vp?.vah??null,val:vp?.val??null,zscore20:quant?.zscore20??null,volRatio:quant?.volRatio??null},
+   timestamp:last.t,barCount:c.length,closedValidated:fechadoVerificado,candleMode:opts.dropLastForming?'fechado_estrito':fechadoVerificado?'fechado_referencia':'ultimo_candle_nao_verificado',
+   metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),rvolCandle:fechadoVerificado?'fechado':'ultimo_candle_nao_verificado',hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),rs,mtf,poc:vp?.poc??null,vah:vp?.vah??null,val:vp?.val??null,zscore20:quant?.zscore20??null,volRatio:quant?.volRatio??null},
    fib,turn,structure:{dow,impulseCorrection,resumption:impulseCorrection.resumption,fractality:fractal},
    pisani:{breakout:active,power:active&&rvol>=1.5&&turn.cisd,away:away>=2.5,pullback},minervini:template,vcp:vcpPass,elliott:elliott(sw,dir),bollinger:{...bollinger,breakout:bollinger.breakout&&rvol>1.5},
    flags:trap?[trap]:[],eligible:active&&!trap&&mtf!==false,

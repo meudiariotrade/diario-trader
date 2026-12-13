@@ -55,7 +55,7 @@ export async function calcular(cmd:any,fetcher=fetch,pesquisa:any={}){
  for(const t of cmd.tickers||[]){
   const f=pesquisa?.dados?.[t];if(!f){tecnico.push({ticker:t,erro:'sem dados coletados'});continue}
   const semProventos=cmd.modo==='TECNICO'&&f.mercado==='B3';
-  const c=['TECNICO','ANALISE','COMPARE','CARTEIRA'].includes(cmd.modo)&&f.mercado==='EUA'?await candlesLivermoreEUA(t,fetcher):await candles(t,fetcher,semProventos),e=estudo(c.diario||[],c.semanal||[]),v=valuation(f,cmd.premissas);
+  const c=['TECNICO','ANALISE','COMPARE','CARTEIRA'].includes(cmd.modo)&&f.mercado==='EUA'?await candlesLivermoreEUA(t,fetcher):await candles(t,fetcher,semProventos),e=estudo(c.diario||[],c.semanal||[],{ativo:t,fonte:c?._meta?.diario?.fonte||null}),v=valuation(f,cmd.premissas);
   let corrDolar=null;if(f.etf||f.mercado==='EUA'||['COMPARE','CARTEIRA'].includes(cmd.modo)){try{corrDolar=correlacao(c.diario||[],await dolar(fetcher))}catch{corrDolar=null}}
   // A MM200 requer pelo menos 200 barras anteriores; o PDF exibe apenas as 90 finais.
   // Nunca preencher uma barra faltante nem afirmar ajuste corporativo quando não houver adjclose.

@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 cd9bb3da03856737e7abcb16c5a26a089a202e8b35fbaa137f8506afb5e9678e */
+/* Gerado de src/app-theme.css · SHA256 ba4760eb46399054970ce17b6a6aa2ea74a12d9c146e3cb71d838d8e6bbf2054 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -10538,3 +10538,22 @@ html:root[data-v427-tema="claro"] .cc-kpi-val.cc-val-acc{color:#0369a1}
 .cm1530-falha{color:#F87171;margin:0}
 .cm1530-cons{border-top:1px solid var(--lg-stroke-2,rgba(255,255,255,.08));padding-top:8px}
 .cm1530 h4{margin:10px 0 4px;font-size:13px}
+
+/* v1531 — Auditoria técnica e conferência dos dados (L2 sem vidro; números tabulares; estado sempre com texto + símbolo) */
+.lv1531-num{font-variant-numeric:tabular-nums}
+.lv1531-aud,.lv1531-conf{min-width:0;overflow-wrap:anywhere}
+.lv1531-aud h3,.lv1531-conf h4{margin:10px 0 4px}
+.lv1531-lista{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:1024px){.lv1531-lista{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lv1531-item{background:var(--lg-l2,rgba(255,255,255,.035));border:1px solid var(--lg-stroke-2,rgba(255,255,255,.08));border-radius:12px;padding:8px 10px;min-width:0}
+.lv1531-item[data-st="DIVERGENTE"]{border-color:rgba(239,68,68,.4)}
+.lv1531-dl{margin:0;display:grid;gap:4px}
+.lv1531-dl>div{display:grid;grid-template-columns:minmax(0,9.5rem) minmax(0,1fr);gap:8px;align-items:start}
+@media (max-width:520px){.lv1531-dl>div{grid-template-columns:minmax(0,1fr)}}
+.lv1531-dl dt{color:#7A8494;font-size:11.5px;margin:0}
+.lv1531-dl dd{margin:0;min-width:0}
+.lv1531-st{display:inline-block;font-weight:700;font-size:11.5px;padding:1px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.lv1531-st[data-st="CONFIRMADO"]{color:#10B981}
+.lv1531-st[data-st="DIVERGENTE"]{color:#F87171}
+.lv1531-st[data-st="NÃO VERIFICÁVEL"]{color:#94A3B8}
+.lv1531-st[data-st="DADO PARCIAL"],.lv1531-st[data-st="DADO DESATUALIZADO"]{color:#FBBF24}

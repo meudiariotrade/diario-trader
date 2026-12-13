@@ -270,6 +270,18 @@
 
  function calcRvol(candles){
   if(!Array.isArray(candles)||candles.length<21)return null;
+  // v1531: em barras diárias, o RVOL usa a última barra FECHADA (a do dia em curso é parcial e não é comparável).
+  // Sem o motor central, ou em barras intradiárias, mantém a conta anterior.
+  const IC=root.DiarioIndicadoresCentrais;
+  if(IC&&candles.length>=22){
+   try{
+    const u=candles.at(-1),p=candles.at(-2),dt=(u.t<1e11?u.t*1000:u.t)-(p.t<1e11?p.t*1000:p.t);
+    if(dt>=20*3600e3){
+     const v=IC.velas(candles.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v]),{timeframe:'1d'});
+     if(v.parcial){const r=IC.rvol(v,{});if(r&&ok(r.valor))return Number(r.valor.toFixed(2));}
+    }
+   }catch(_){}
+  }
   const lastV=candles.at(-1)?.v;
   const prev20=candles.slice(-21,-1).map(b=>b.v).filter(v=>ok(v)&&v>0);
   if(!ok(lastV)||!prev20.length)return null;

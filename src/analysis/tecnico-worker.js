@@ -1,6 +1,7 @@
 /* v762: Web Worker efêmero. Nunca acessa Supabase nem cria polling. */
 'use strict';
-importScripts('tecnico-engine.js','institutional-v781.js','xbrl-periodos.js','corporate-candles-v792.js','economatica-fatos-v795.js','feed-contract-v787.js','backtest-gates-v801.js');
+/* v1531: o motor central de indicadores vem antes, para o tecnico-engine saber se o candle do dia já fechou (horário de cada mercado). */
+importScripts('src/shared/indicadores-centrais-v1531.js','tecnico-engine.js','institutional-v781.js','xbrl-periodos.js','corporate-candles-v792.js','economatica-fatos-v795.js','feed-contract-v787.js','backtest-gates-v801.js');
 const BacktestGates=self.DiarioBacktestGates||null;
 const Econ=self.DiarioFatosLicenciados||null;
 const Adjust=self.DiarioCorporateCandles||null;

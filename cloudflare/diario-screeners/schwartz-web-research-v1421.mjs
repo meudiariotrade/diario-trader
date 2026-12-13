@@ -10,7 +10,26 @@
  * - Dados externos NUNCA sobrescrevem indicadores financeiros históricos/oficiais do Research.
  */
 
+import {
+  resolverEntidade,
+  extrairEntidadeDoTexto,
+  detectarTopicos,
+  filtrarNoticiasPorEntidade,
+  filtrarNoticiasMacro,
+  montarConsultasParaEntidade,
+  mensagemSemNoticiaRelevante,
+  periodoDosItens,
+} from './entidades-ativos-v1531.mjs';
+
 export const VERSAO_SCHWARTZ_2 = 1421;
+export {
+  resolverEntidade,
+  extrairEntidadeDoTexto,
+  avaliarRelevanciaNoticia,
+  filtrarNoticiasPorEntidade,
+  filtrarNoticiasMacro,
+  mensagemSemNoticiaRelevante,
+} from './entidades-ativos-v1531.mjs';
 
 /* ============================================================================
  * 1. SEGURANÇA: VALIDAÇÃO DE URL (ANTI-SSRF) E SANITIZAÇÃO ANTI-PROMPT-INJECTION
@@ -207,40 +226,32 @@ const MAPA_EVENTOS = [
 export function planejarConsultaPesquisa(pergunta, opts = {}) {
   const q = String(pergunta || '').trim();
   const norm = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const tickerBR = (q.match(/\b[A-Z]{4}(?:3|4|5|6|11)\b/) || [])[0] || null;
-  const tickerUSExplicit = (q.match(/\b(?:ticker|NASDAQ|NYSE)\s*:\s*([A-Z]{1,5}(?:\.[A-Z])?)\b/i) || [])[1] || null;
-  const nomesConhecidos = [
-    { rx: /\bpetrobras\b/i, ativo: 'PETR4', mercado: 'BR', en: 'Petrobras PBR oil Brazil' },
-    { rx: /\bvale\b/i, ativo: 'VALE3', mercado: 'BR', en: 'Vale VALE iron ore Brazil' },
-    { rx: /\bita[uú]\b/i, ativo: 'ITUB4', mercado: 'BR', en: 'Itau Unibanco ITUB Brazil' },
-    { rx: /\bweg\b/i, ativo: 'WEGE3', mercado: 'BR', en: 'WEG Brazil industrial' },
-    { rx: /\bapple\b|\baapl\b/i, ativo: 'AAPL', mercado: 'US', en: 'Apple AAPL SEC earnings' },
-    { rx: /\bnvidia\b|\bnvda\b/i, ativo: 'NVDA', mercado: 'US', en: 'Nvidia NVDA SEC earnings' },
-    { rx: /\bmicrosoft\b|\bmsft\b/i, ativo: 'MSFT', mercado: 'US', en: 'Microsoft MSFT SEC earnings' },
-    { rx: /\bamazon\b|\bamzn\b/i, ativo: 'AMZN', mercado: 'US', en: 'Amazon AMZN SEC earnings' },
-    { rx: /\bgoogle\b|\balphabet\b|\bgoogl?\b/i, ativo: 'GOOGL', mercado: 'US', en: 'Alphabet GOOGL SEC earnings' },
-    { rx: /\btesla\b|\btsla\b/i, ativo: 'TSLA', mercado: 'US', en: 'Tesla TSLA SEC earnings' },
-    { rx: /\bmeta\b/i, ativo: 'META', mercado: 'US', en: 'Meta Platforms META SEC' },
-  ];
-  const matchNome = nomesConhecidos.find((x) => x.rx.test(q));
-  const ativo = (opts.ativo || tickerBR || (tickerUSExplicit ? tickerUSExplicit.toUpperCase() : null) || matchNome?.ativo || null);
+  // v1531: o ativo vem do mapa de entidades (ticker, nome, apelido) — não de uma lista fixa de 11 empresas.
+  const entidade = (opts.ativo ? resolverEntidade(opts.ativo) : null) || extrairEntidadeDoTexto(q);
+  const ativo = entidade?.ticker || (opts.ativo ? String(opts.ativo).toUpperCase() : null);
+  const topicos = detectarTopicos(q);
   const ehMacro = /\b(fed|federal reserve|fomc|copom|selic|juros|inflacao|ipca|cpi|pce|payroll|pib|gdp|dolar|cambio|petroleo|brent|minerio|geopolitic|tarifa|china|eua)\b/.test(norm);
-  const mercado = opts.mercado || (tickerBR ? 'BR' : tickerUSExplicit ? 'US' : matchNome?.mercado || (ehMacro ? 'GLOBAL' : 'BR'));
-  const ampliarInternacional =
-    mercado === 'US' ||
-    mercado === 'GLOBAL' ||
-    ehMacro ||
-    Boolean(matchNome?.en) ||
-    /\b(eua|estados unidos|global|internacional|fed|sec|petroleo|brent|minerio|dolar|nasdaq|nyse|wall street)\b/.test(norm);
+  const mercado = opts.mercado || entidade?.mercado || (ehMacro ? 'GLOBAL' : 'BR');
+  const pedeInternacional = /\b(eua|estados unidos|global|internacional|fed|sec|petroleo|brent|minerio|dolar|nasdaq|nyse|wall street)\b/.test(norm);
+  const ampliarInternacional = entidade
+    ? Boolean(entidade.mercado === 'US' || entidade.en || (pedeInternacional && topicos.length))
+    : Boolean(mercado === 'US' || mercado === 'GLOBAL' || ehMacro || pedeInternacional);
 
-  const consultas = [{ idioma: 'pt', query: ativo ? `${ativo} ${q}`.slice(0, 140) : q.slice(0, 140) }];
-  if (ampliarInternacional) {
-    const qEn = matchNome?.en
-      ? `${matchNome.en} recent news filings`
-      : ehMacro
+  let consultas;
+  let modo;
+  if (entidade) {
+    // Pergunta sobre um ativo: a consulta é o ATIVO (+ tópico), não a pergunta inteira nem o Federal Reserve.
+    modo = 'ativo';
+    consultas = montarConsultasParaEntidade(entidade, q, { ampliar: ampliarInternacional });
+  } else {
+    modo = ehMacro ? 'macro' : 'geral';
+    consultas = [{ idioma: 'pt', query: q.slice(0, 140) }];
+    if (ampliarInternacional) {
+      const qEn = ehMacro
         ? `Federal Reserve interest rates inflation Brazil emerging markets ${q.replace(/[^\w\s]/g, ' ').slice(0, 60)}`
         : `${ativo || q.slice(0, 80)} earnings SEC filings news`;
-    consultas.push({ idioma: 'en', query: qEn.trim().slice(0, 140) });
+      consultas.push({ idioma: 'en', query: qEn.trim().slice(0, 140), ...(ehMacro ? { bloco: 'macro' } : {}) });
+    }
   }
 
   return {
@@ -249,8 +260,19 @@ export function planejarConsultaPesquisa(pergunta, opts = {}) {
     mercado,
     ehMacro,
     ampliarInternacional,
+    modo,
+    entidade,
+    topicos: topicos.map((t) => t.id),
     consultas,
   };
+}
+
+/** v1531: aplica o filtro de relevância do plano (ativo → regras da entidade; macro → termos do tópico). */
+export function aplicarFiltroRelevancia(itens, plano) {
+  const lista = Array.isArray(itens) ? itens : [];
+  if (plano?.entidade) return filtrarNoticiasPorEntidade(lista, plano.entidade);
+  if (plano?.modo === 'macro') return filtrarNoticiasMacro(lista, detectarTopicos(plano.pergunta));
+  return { mantidos: lista, descartados: [] };
 }
 
 export function classificarEventoERelevancia(evidencia, ctx = {}) {
@@ -325,25 +347,17 @@ export function criarAdaptadoresPadrao(opts = {}) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const j = await r.json();
         const lista = Array.isArray(j?.itens) ? j.itens : [];
-        const termos = [
-          plano.ativo,
-          ...plano.pergunta.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\W+/).filter((w) => w.length >= 4),
-        ].filter(Boolean);
-        return lista
-          .filter((it) => {
-            const hay = `${it.t || it.titulo || ''} ${it.r || it.resumo || ''} ${it.f || it.fonte || ''}`
-              .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-            return !termos.length || termos.some((t) => hay.includes(String(t).toLowerCase()));
-          })
-          .slice(0, 12)
-          .map((it) => ({
-            titulo: it.t || it.titulo || '',
-            resumo: it.r || it.resumo || '',
-            url: it.u || it.url || it.link || '',
-            fonte: it.f || it.fonte || 'Diário Notícias',
-            data_publicacao: it.d || it.data || it.pub || null,
-            provedor: 'cloudflare_noticias',
-          }));
+        // v1531: palavras genéricas da pergunta ("técnica", "volume", "análise") NÃO liberam notícia; só entidade/macro.
+        const mapeados = lista.map((it) => ({
+          titulo: it.t || it.titulo || '',
+          resumo: it.r || it.resumo || '',
+          url: it.u || it.url || it.link || '',
+          fonte: it.f || it.fonte || 'Diário Notícias',
+          data_publicacao: it.d || it.data || it.pub || null,
+          provedor: 'cloudflare_noticias',
+        }));
+        if (plano.modo === 'geral') return [];
+        return aplicarFiltroRelevancia(mapeados, plano).mantidos.slice(0, 12);
       },
     },
     {
@@ -578,11 +592,17 @@ export function criarMotorWebResearch(config = {}) {
 
     // Etapa 2: Busca externa multi-provedor (PT + EN automático)
     const busca1 = await executarBuscaAdaptadores(plano, opts);
-    let todasEvidencias = [...busca1.evidencias];
+    // v1531: só entra no dossiê o que tem relação comprovada com o ativo (ou tópico macro, sem ativo).
+    const analisadasBrutas = [...busca1.evidencias];
+    const filtro1 = aplicarFiltroRelevancia(analisadasBrutas, plano);
+    let todasEvidencias = [...filtro1.mantidos];
+    let totalDescartadas = filtro1.descartados.length;
     etapas.push({
       etapa: 2,
       nome: 'Pesquisa externa multi-provedor (PT/EN)',
       encontradas: busca1.evidencias.length,
+      relevantes: filtro1.mantidos.length,
+      descartadas_sem_relacao: filtro1.descartados.length,
       cache_hit: busca1.cacheHit,
       erros_provedores: busca1.erros,
     });
@@ -596,8 +616,11 @@ export function criarMotorWebResearch(config = {}) {
         consultas: [{ idioma: plano.ampliarInternacional ? 'en' : 'pt', query: `${plano.ativo || plano.pergunta} official filing CVM SEC RI`.slice(0, 140) }],
       };
       const busca2 = await executarBuscaAdaptadores(planoExtra, { ...opts, ignorarCache: false });
-      todasEvidencias = deduplicarEvidencias([...todasEvidencias, ...busca2.evidencias]);
-      etapas.push({ etapa: 3, nome: 'Aprofundamento oficial (CVM/SEC/RI)', encontradas: busca2.evidencias.length });
+      analisadasBrutas.push(...busca2.evidencias);
+      const filtro2 = aplicarFiltroRelevancia(busca2.evidencias, plano);
+      totalDescartadas += filtro2.descartados.length;
+      todasEvidencias = deduplicarEvidencias([...todasEvidencias, ...filtro2.mantidos]);
+      etapas.push({ etapa: 3, nome: 'Aprofundamento oficial (CVM/SEC/RI)', encontradas: busca2.evidencias.length, relevantes: filtro2.mantidos.length });
     }
 
     // Classifica relevância e categorias de cada evidência
@@ -625,6 +648,17 @@ export function criarMotorWebResearch(config = {}) {
       ampliou_internacional: plano.ampliarInternacional,
       etapas,
       evidencias: evidenciasClassificadas,
+      associacao: plano.entidade
+        ? { ativo: plano.entidade.ticker, nome: plano.entidade.nome, setor: plano.entidade.perfil?.rotulo || null, perfil: plano.entidade.perfilId, concorrentes: plano.entidade.concorrentes }
+        : null,
+      noticias_descartadas_sem_relacao: totalDescartadas,
+      aviso_sem_noticia: plano.entidade && !evidenciasClassificadas.length
+        ? mensagemSemNoticiaRelevante(plano.ativo, {
+          periodo: periodoDosItens(analisadasBrutas),
+          fontes: [...new Set([...analisadasBrutas.map((e) => e.fonte), ...Object.values(statusProvedores).filter((p) => p.consultas > 0 && p.estado === 'ok').map((p) => p.nome)])],
+          analisados: totalDescartadas,
+        })
+        : null,
       fontes_oficiais: evidenciasClassificadas.filter((e) => e.nivel_confiabilidade === 1),
       contradicoes: contradicoesFinais,
       cruzamento_research: cruzamento,

@@ -40,6 +40,7 @@ jobs:
       - run: node --test tests/v904-aurea-panorama.test.cjs tests/mistral-panorama-v956.test.cjs
       - run: node --test tests/profit-edge-v947.test.cjs
       - run: node --test tests/v1292-research-motores.test.cjs
+      - run: node --check cloudflare/diario-screeners/entidades-ativos-v1531.mjs && node --check cloudflare/diario-screeners/schwartz-web-research-v1421.mjs && node --check cloudflare/diario-screeners/global-intelligence-layer-v1421.mjs && node --test tests/v1531-noticias-relevancia.test.cjs tests/schwartz-2-v1421.test.cjs tests/global-intelligence-v1421.test.cjs
       - run: node --test tests/v1485-seguranca.test.cjs
       - run: node --check cloudflare/diario-screeners/conselho-macro-v1316.mjs && node --test tests/v1316-dado-saiu.test.cjs tests/v1317-global-surpresa.test.cjs
       - run: node --check cloudflare/diario-screeners/estatisticas-v932.mjs

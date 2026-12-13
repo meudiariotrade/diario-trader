@@ -2466,7 +2466,7 @@ function avaliarAtivo(tk){
 /* v1111: Duelo aceita qualquer ticker. Fora da base de fundamentos do Screener, o lado técnico vem do
  * histórico diário real (mesmo endpoint do Research, na Cloudflare) e o lado Graham aparece como sem dados. */
 const tecCache=new Map();
-function rsi14(c){if(!Array.isArray(c)||c.length<15)return null;if(typeof w.DiarioTecnicoEngine?.rsi==='function'){try{const s=w.DiarioTecnicoEngine.rsi(c,14);const v=s?.[s.length-1];if(Number.isFinite(v))return v}catch(_){}}let avgG=0,avgL=0;for(let i=1;i<=14;i++){const d=c[i]-c[i-1];if(d>0)avgG+=d;else avgL-=d}avgG/=14;avgL/=14;for(let i=15;i<c.length;i++){const d=c[i]-c[i-1];const g=d>0?d:0,l=d<0?-d:0;avgG=(avgG*13+g)/14;avgL=(avgL*13+l)/14}return avgL===0?100:100-100/(1+avgG/avgL)}
+function rsi14(c){if(!Array.isArray(c)||c.length<15)return null;/* v1531: motor central (IFR de Wilder sobre a série de fechamentos). Antes chamava DiarioTecnicoEngine.rsi(números), que espera candles e devolve um escalar, e sempre caía no fallback. */if(typeof w.DiarioIndicadoresCentrais?.rsiSerie==='function'){try{const s=w.DiarioIndicadoresCentrais.rsiSerie(c,14);const v=s?.[s.length-1];if(Number.isFinite(v))return v}catch(_){}}let avgG=0,avgL=0;for(let i=1;i<=14;i++){const d=c[i]-c[i-1];if(d>0)avgG+=d;else avgL-=d}avgG/=14;avgL/=14;for(let i=15;i<c.length;i++){const d=c[i]-c[i-1];const g=d>0?d:0,l=d<0?-d:0;avgG=(avgG*13+g)/14;avgL=(avgL*13+l)/14}return avgL===0?100:100-100/(1+avgG/avgL)}
 function pedirTecnico(tk){
  const k=String(tk||'').trim().toUpperCase();if(!/^[A-Z0-9.]{3,12}$/.test(k))return {estado:'invalido'};
  const h=tecCache.get(k);if(h&&(h.estado!=='erro'||Date.now()-h.em<5*60000))return h;
