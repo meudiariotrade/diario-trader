@@ -1868,10 +1868,9 @@ function render(suave){const el=d.getElementById('ap-root');if(!el){qPortal();re
  if((suave==='cotacao'||(apFocado()&&el.contains(apFocado())))&&el.childElementCount>0){const t=d.createElement('template');t.innerHTML=html;apMorph(el,t.content);el._apHtml=html;}else{
  const cdiProntos=new Map();el.querySelectorAll('[data-scr1388-cdi-box][data-scr1388-done="1"]').forEach(bx=>cdiProntos.set((bx.dataset.scr1388CdiBox||'')+'|'+(bx.dataset.scr1388Mkt||''),bx));
  const cvmProntos=new Map();el.querySelectorAll('[data-scr1390-cvm-box][data-scr1390-done="1"]').forEach(bx=>cvmProntos.set(bx.dataset.scr1390CvmBox||'',bx));
- w.DiarioScrollAbas?.capture(el);const sc=el.querySelector('.ap-scroll')?.scrollLeft;el.innerHTML=html;el._apHtml=html;
+ w.DiarioScrollAbas?.capture(el);const sc=el.querySelector('.ap-scroll')?.scrollLeft;el.innerHTML=html;el._apHtml=html;faEncaixa(el);
  if(cdiProntos.size)el.querySelectorAll('[data-scr1388-cdi-box]').forEach(bx=>{const s=cdiProntos.get((bx.dataset.scr1388CdiBox||'')+'|'+(bx.dataset.scr1388Mkt||''));if(s)bx.replaceWith(s)});
  if(cvmProntos.size)el.querySelectorAll('[data-scr1390-cvm-box]').forEach(bx=>{const s=cvmProntos.get(bx.dataset.scr1390CvmBox||'');if(s)bx.replaceWith(s)});
- faEncaixa(el);
  if(abertos.length){const set=new Set(abertos);el.querySelectorAll('details').forEach(dt=>{const k=dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50);if(k&&set.has(k))dt.open=true;});}
  if(sc)el.querySelector('.ap-scroll')&&(el.querySelector('.ap-scroll').scrollLeft=sc);w.DiarioScrollAbas?.restore(el);}
  faEncaixa(el);calcRun(el.querySelector('.ap-calcs'));if(st.tk&&st.sub==='visao'){carregaSerie(st.tk);if(st.ibov)carregaSerie('BOVA11')}
