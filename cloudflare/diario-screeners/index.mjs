@@ -18,6 +18,7 @@ import {estudosV932} from './estudos-v932.mjs';
 import {diarioIaV933} from './diario-ia-v933.mjs';
 import {extrasV936} from './extras-v936.mjs';
 import {centralV939} from './central-v939.mjs';
+import {economistaV1532} from './economista-v1532.mjs';
 import {profitQuotes,ProfitQuotesV947} from './profit-quotes-v947.mjs';
 export {ProfitQuotesV947};
 // Snapshot público e imutável por janela de cache. Nenhum JWT, carteira ou segredo sai do Worker.
@@ -139,6 +140,7 @@ const screenersWorker={
   if(url.pathname==='/v1/ia-diario')return diarioIaV933(request,env);
   if(url.pathname==='/v1/ia-extras')return extrasV936(request,env);
   if(url.pathname==='/v1/ia-central')return centralV939(request,env);
+  if(url.pathname==='/v1/ia-economista')return economistaV1532(request,env);/* v1532: Economista e especialistas do Conselho sem Supabase */
   // v1426 (auditoria 360): as pesquisas web (Schwartz 2.0 e Inteligência Global) são POST com JSON. O OPTIONS
   // geral só libera GET e não libera content-type, então o navegador barrava a chamada e o app caía sempre na
   // reserva. Agora o pré-voo libera POST e as rotas exigem sessão (usam cota de provedores de busca).

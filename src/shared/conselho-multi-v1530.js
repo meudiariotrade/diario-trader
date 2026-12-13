@@ -105,7 +105,8 @@
     const cartao = (p) => {
       const r = p.resposta || {};
       const corpo = p.status === 'ok'
-        ? (r.veredito ? '<p class="cm1530-ver"><b>Veredito:</b> ' + E(txt(r.veredito)) + '</p>' : '') +
+        ? (r.resposta_direta ? '<div class="cm1530-direta" role="note" style="margin:6px 0;padding:8px 10px;border-radius:10px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35)"><b class="sm">Resposta direta</b><p style="margin:3px 0 0">' + E(txt(r.resposta_direta)) + '</p></div>' : '') +
+          (r.veredito ? '<p class="cm1530-ver"><b>Veredito:</b> ' + E(txt(r.veredito)) + '</p>' : '') +
           (r.resumo ? '<p>' + E(txt(r.resumo)) + '</p>' : '') +
           (Array.isArray(r.explicacao) ? r.explicacao.slice(0, 4).map((x) => '<p class="sm">' + E(txt(x)) + '</p>').join('') : '') +
           (Array.isArray(r.fatos) && r.fatos.length ? '<p class="sm"><b>Fatos usados</b></p>' + ul(r.fatos.slice(0, 5).map(txt)) : '') +

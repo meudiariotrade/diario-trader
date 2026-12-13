@@ -34,6 +34,10 @@
  function sma(c,n,i=c.length-1,k='c'){if(i+1<n)return null;let sum=0;for(let j=i-n+1;j<=i;j++)sum+=c[j][k];return sum/n}
  function ema(values,n){let value=null,k=2/(n+1);return values.map((x,i)=>{if(!valid(x))return null;if(i===n-1)value=mean(values.slice(0,n));else if(i>=n&&value!==null)value=x*k+value*(1-k);return value})}
  function atr(c,n=14){if(c.length<n+1)return null;const a=c.slice(1).map((v,i)=>Math.max(v.h-v.l,Math.abs(v.h-c[i].c),Math.abs(v.l-c[i].c)));return mean(a.slice(-n))}
+ /* v1533 — ATR14 de DISPLAY/AUDITORIA = ATR de Wilder (mesma definição de DiarioIndicadoresCentrais.atrWilder: semente = média dos n primeiros TR,
+    depois (anterior*(n-1)+TR)/n). O atr() acima (média simples dos n últimos TR) é a REGRA do Técnico (stops, limiares de perna, confluência) e
+    segue intocado; expõe-se em metrics.atr14Regra com este nome para nunca ser comparado como "ATR14". */
+ function atrWilder(c,n=14){if(!c||c.length<n+1)return null;const tr=[];for(let i=1;i<c.length;i++)tr.push(Math.max(c[i].h-c[i].l,Math.abs(c[i].h-c[i-1].c),Math.abs(c[i].l-c[i-1].c)));let v=mean(tr.slice(0,n));for(let i=n;i<tr.length;i++)v=(v*(n-1)+tr[i])/n;return v}
  function rsi(c,n=14){if(c.length<n+1)return null;const d=c.slice(1).map((v,i)=>v.c-c[i].c),g=mean(d.slice(0,n).map(v=>Math.max(0,v))),l=mean(d.slice(0,n).map(v=>Math.max(0,-v)));let ag=g,al=l;for(let i=n;i<d.length;i++){ag=(ag*(n-1)+Math.max(0,d[i]))/n;al=(al*(n-1)+Math.max(0,-d[i]))/n}return ag===0&&al===0?50:al===0?100:100-100/(1+ag/al)}
  function macd(c){if(c.length<35)return null;const v=c.map(x=>x.c),a=ema(v,12),b=ema(v,26),diff=v.map((_,i)=>a[i]===null||b[i]===null?null:a[i]-b[i]);const signal=ema(diff.filter(valid),9);const sig=signal.at(-1);return sig===null?null:{value:diff.at(-1),signal:sig,hist:diff.at(-1)-sig}}
  function obv(c){let n=0;const out=[0];for(let i=1;i<c.length;i++){if(c[i].c>c[i-1].c)n+=c[i].v;else if(c[i].c<c[i-1].c)n-=c[i].v;out.push(n)}return out}
@@ -222,7 +226,8 @@
    expansion:round(expansion,3),exhausted:expansion>=1.414&&expansion<=1.618,
    defense:[min,max],defenseRetracement:[.618,.764],negativeBase:negatives,stopTolerance:negatives.find(z=>z.r===-.118)?.price,
    files:defense.map(z=>round(z)),retracement,structuralRetracement,projection,
-   structures:{macro:resumo(macro),intermediaria:resumo(intermediaria),operacional:resumo(operacional)}};
+   structures:{macro:resumo(macro),intermediaria:resumo(intermediaria),operacional:resumo(operacional)},
+   metodos:{macro:'perna_macro',operacional:'perna_recente',segments0:'perna_macro',retracement:'perna_recente',structuralRetracement:'perna_macro',projection:'perna_recente',convencaoExtensao:'A + dir·|B−A|·r (equivale a B + dir·|B−A|·(r−1))'}};
  }
 
  function turn4(c,dir,zone){
@@ -422,7 +427,8 @@
    available:true,bars:bars.length,close:round(close),trend,
    aboveFast:valid(fast)?close>fast:null,
    aboveSlow:valid(slow)?close>slow:null,
-   medias,dow:{primaryTrend:dow.primaryTrend,secondaryTrend:dow.secondaryTrend,reversalPivot:dow.reversalPivot}
+   medias,dow:{primaryTrend:dow.primaryTrend,secondaryTrend:dow.secondaryTrend,reversalPivot:dow.reversalPivot},
+   trendDow:dow.primaryTrend,trendMetodo:(dow.primaryTrend==='alta'||dow.primaryTrend==='baixa')?'dow':'dow+médias (fallback do Técnico: Dow lateral/indefinido decide por preço×médias)'
   };
  }
  function fractality(dailyInput,opts={}){
@@ -444,7 +450,7 @@
   const alignedCount=Math.max(up,down);
   const summary=alignment==='alinhado_alta'?'Mensal, semanal e diário alinhados em alta':
    alignment==='alinhado_baixa'?'Mensal, semanal e diário alinhados em baixa':
-   alignment==='misto'?`Fractalidade mista (Mensal: ${mensal.trend}, Semanal: ${semanal.trend}, Diário: ${diario.trend})`:
+   alignment==='misto'?`Fractalidade mista (Mensal: ${mensal.trend}, Semanal: ${semanal.trend}, Diário (Dow + médias do Técnico): ${diario.trend})`:
    'Histórico insuficiente para fractalidade completa';
   return {mensal,semanal,diario,alignment,alignedCount,totalAvailable:frames.length,summary};
  }
@@ -801,7 +807,7 @@
   const confl=confluencia(p,dir,atr14,{pivos,fib,s20,s50,s200,vwap20:vwap?.vwap20,poc:vp?.poc});
   return {valid:true,dir,price:round(p),score,scoreDetail,stage,radars,sparkline,pillars,divergencia,vp,vwap,quant,pivos,confluencia:confl,coverage:round((rs!==null?1:0)+(mtf!==null?1:0)+(template.score!==null?1:0),0),
    timestamp:last.t,barCount:c.length,closedValidated:fechadoVerificado,candleMode:opts.dropLastForming?'fechado_estrito':fechadoVerificado?'fechado_referencia':'ultimo_candle_nao_verificado',
-   metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),rvolCandle:fechadoVerificado?'fechado':'ultimo_candle_nao_verificado',hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),rs,mtf,poc:vp?.poc??null,vah:vp?.vah??null,val:vp?.val??null,zscore20:quant?.zscore20??null,volRatio:quant?.volRatio??null},
+   metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),rvolCandle:fechadoVerificado?'fechado':'ultimo_candle_nao_verificado',hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),atr14Regra:round(atr14),atr14Wilder:round(atrWilder(c,14)),atr14Metodos:{atr14:'média simples dos 14 últimos TR (regra do Técnico; mesmo valor de atr14Regra)',atr14Regra:'ATR14 (média simples · regra do Técnico)',atr14Wilder:'ATR14 de Wilder (definição central)'},rs,mtf,poc:vp?.poc??null,vah:vp?.vah??null,val:vp?.val??null,zscore20:quant?.zscore20??null,volRatio:quant?.volRatio??null},
    fib,turn,structure:{dow,impulseCorrection,resumption:impulseCorrection.resumption,fractality:fractal},
    pisani:{breakout:active,power:active&&rvol>=1.5&&turn.cisd,away:away>=2.5,pullback},minervini:template,vcp:vcpPass,elliott:elliott(sw,dir),bollinger:{...bollinger,breakout:bollinger.breakout&&rvol>1.5},
    flags:trap?[trap]:[],eligible:active&&!trap&&mtf!==false,
@@ -966,5 +972,5 @@
   try{const bars=normalize(c);out.integridade=integridade(c,opts);out.zigzag=Object.fromEntries(Object.keys(ESCALAS).map(k=>[k,zigzagAdaptativo(bars,{escala:k})]))}catch(_){}
   return out;
  }
- return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore,pivosClassicos,confluencia,aggregateDaily,acertoConfluencia});
+ return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,atrWilder,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore,pivosClassicos,confluencia,aggregateDaily,acertoConfluencia});
 });

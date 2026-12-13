@@ -1,0 +1,414 @@
+{
+ "engine": {
+  "BR-diaria-PRIO3like": {
+   "sha": "7df5b0db639e1da637acb39d",
+   "resumo": {
+    "buy": {
+     "score": 1.8,
+     "stage": "invalidado",
+     "eligible": false,
+     "plan": {
+      "entry": 35.43,
+      "stop": 34.5938,
+      "target1": 56.1947,
+      "target2a": 59.8834,
+      "target2": 63.1168,
+      "targetFinal": 67.7619,
+      "rr": 29.24,
+      "rrAlvo3": 33.11,
+      "rrNet": null,
+      "costEstimateBps": null,
+      "costsVerified": false
+     },
+     "pillars": [
+      [
+       "tendencia",
+       0
+      ],
+      [
+       "momentum",
+       0.25
+      ],
+      [
+       "volume",
+       0.5
+      ],
+      [
+       "fibo",
+       0
+      ]
+     ]
+    },
+    "sell": {
+     "score": 1,
+     "stage": "invalidado",
+     "eligible": false,
+     "plan": {
+      "entry": 33.38,
+      "stop": 35.53,
+      "target1": 28.9728,
+      "target2a": 25.3246,
+      "target2": 22.1267,
+      "targetFinal": 17.5326,
+      "rr": 3.75,
+      "rrAlvo3": 5.23,
+      "rrNet": null,
+      "costEstimateBps": null,
+      "costsVerified": false
+     },
+     "pillars": [
+      [
+       "tendencia",
+       0
+      ],
+      [
+       "momentum",
+       0
+      ],
+      [
+       "volume",
+       0.5
+      ],
+      [
+       "fibo",
+       0
+      ]
+     ]
+    }
+   },
+   "n": 420
+  },
+  "BR-diaria-queda": {
+   "sha": "b10e0e89bc65f3cfea60ed27",
+   "resumo": {
+    "buy": {
+     "score": 2.3,
+     "stage": "exaustao",
+     "eligible": false,
+     "plan": {
+      "entry": 52.17,
+      "stop": 48.875,
+      "target1": 81.3789,
+      "target2a": 86.3993,
+      "target2": 90.7999,
+      "targetFinal": 97.1218,
+      "rr": 10.39,
+      "rrAlvo3": 11.72,
+      "rrNet": null,
+      "costEstimateBps": null,
+      "costsVerified": false
+     },
+     "pillars": [
+      [
+       "tendencia",
+       0
+      ],
+      [
+       "momentum",
+       0.75
+      ],
+      [
+       "volume",
+       0
+      ],
+      [
+       "fibo",
+       0
+      ]
+     ]
+    },
+    "sell": {
+     "score": 0,
+     "stage": "exaustao",
+     "eligible": false,
+     "plan": {
+      "entry": 48.52,
+      "stop": 51.815,
+      "target1": 39.4192,
+      "target2a": 33.3798,
+      "target2": 28.0861,
+      "targetFinal": 20.481,
+      "rr": 4.59,
+      "rrAlvo3": 6.2,
+      "rrNet": null,
+      "costEstimateBps": null,
+      "costsVerified": false
+     },
+     "pillars": [
+      [
+       "tendencia",
+       0
+      ],
+      [
+       "momentum",
+       0
+      ],
+      [
+       "volume",
+       0
+      ],
+      [
+       "fibo",
+       0
+      ]
+     ]
+    }
+   },
+   "n": 450
+  },
+  "EUA-diaria-AAPLlike": {
+   "sha": "3be19c218f2781db3d655738",
+   "resumo": {
+    "buy": {
+     "score": 0.8,
+     "stage": "em_formacao",
+     "eligible": false,
+     "plan": {
+      "entry": 201.27,
+      "stop": 186.5075,
+      "target1": 356.6334,
+      "target2a": 383.5157,
+      "target2": 407.0792,
+      "targetFinal": 440.9309,
+      "rr": 12.35,
+      "rrAlvo3": 13.94,
+      "rrNet": null,
+      "costEstimateBps": null,
+      "costsVerified": false
+     },
+     "pillars": [
+      [
+       "tendencia",
+       0
+      ],
+      [
+       "momentum",
+       0.25
+      ],
+      [
+       "volume",
+       0
+      ],
+      [
+       "fibo",
+       0
+      ]
+     ]
+    },
+    "sell": {
+     "score": 0.8,
+     "stage": "exaustao",
+     "eligible": false,
+     "plan": {
+      "entry": 185.03,
+      "stop": 199.7925,
+      "target1": 184.7451,
+      "target2a": 168.2875,
+      "target2": 153.8617,
+      "targetFinal": 133.1374,
+      "rr": 1.13,
+      "rrAlvo3": 2.11,
+      "rrNet": null,
+      "costEstimateBps": null,
+      "costsVerified": false
+     },
+     "pillars": [
+      [
+       "tendencia",
+       0.25
+      ],
+      [
+       "momentum",
+       0
+      ],
+      [
+       "volume",
+       0
+      ],
+      [
+       "fibo",
+       0
+      ]
+     ]
+    }
+   },
+   "n": 480
+  },
+  "semanal": {
+   "sha": "f937a29e06ac8dbfd88a8755",
+   "resumo": {
+    "buy": {
+     "score": 1.3,
+     "stage": "em_formacao",
+     "eligible": false,
+     "plan": {
+      "entry": 101.02,
+      "stop": 94.9701,
+      "target1": 123.4858,
+      "target2a": 131.0642,
+      "target2": 137.7069,
+      "targetFinal": 147.25,
+      "rr": 4.97,
+      "rrAlvo3": 6.06,
+      "rrNet": null,
+      "costEstimateBps": null,
+      "costsVerified": false
+     },
+     "pillars": [
+      [
+       "tendencia",
+       0.25
+      ],
+      [
+       "momentum",
+       0
+      ],
+      [
+       "volume",
+       0
+      ],
+      [
+       "fibo",
+       0.25
+      ]
+     ]
+    },
+    "sell": {
+     "score": 2,
+     "stage": "invalidado",
+     "eligible": false,
+     "plan": {
+      "entry": 82.89,
+      "stop": 95.3235,
+      "target1": 78.3536,
+      "target2a": 71.6727,
+      "target2": 65.8166,
+      "targetFinal": 57.4037,
+      "rr": 0.9,
+      "rrAlvo3": 1.37,
+      "rrNet": null,
+      "costEstimateBps": null,
+      "costsVerified": false
+     },
+     "pillars": [
+      [
+       "tendencia",
+       0.25
+      ],
+      [
+       "momentum",
+       0.25
+      ],
+      [
+       "volume",
+       0
+      ],
+      [
+       "fibo",
+       0.25
+      ]
+     ]
+    }
+   },
+   "n": 240
+  },
+  "hora-60m": {
+   "sha": "d7020fd20ed6f9d4176ca727",
+   "resumo": {
+    "buy": {
+     "score": 0.8,
+     "stage": "exaustao",
+     "eligible": false,
+     "plan": {
+      "entry": 150.42,
+      "stop": 147.18,
+      "target1": 152.905,
+      "target2a": 159.142,
+      "target2": 164.609,
+      "targetFinal": 172.463,
+      "rr": 2.69,
+      "rrAlvo3": 4.38,
+      "rrNet": null,
+      "costEstimateBps": null,
+      "costsVerified": false
+     },
+     "pillars": [
+      [
+       "tendencia",
+       0.25
+      ],
+      [
+       "momentum",
+       0
+      ],
+      [
+       "volume",
+       0
+      ],
+      [
+       "fibo",
+       0
+      ]
+     ]
+    },
+    "sell": {
+     "score": 3,
+     "stage": "exaustao",
+     "eligible": false,
+     "plan": {
+      "entry": 146.04,
+      "stop": 149.28,
+      "target1": 114.2702,
+      "target2a": 110.029,
+      "target2": 106.3115,
+      "targetFinal": 100.9708,
+      "rr": 11.11,
+      "rrAlvo3": 12.26,
+      "rrNet": null,
+      "costEstimateBps": null,
+      "costsVerified": false
+     },
+     "pillars": [
+      [
+       "tendencia",
+       0.25
+      ],
+      [
+       "momentum",
+       0.75
+      ],
+      [
+       "volume",
+       0
+      ],
+      [
+       "fibo",
+       0
+      ]
+     ]
+    }
+   },
+   "n": 900
+  }
+ },
+ "motor": {
+  "BR-diaria-PRIO3like": {
+   "sha": "179135d3f2bf90abbc63ad5c"
+  },
+  "BR-diaria-queda": {
+   "sha": "2c218c4de5fc283f87cf2e54"
+  },
+  "EUA-diaria-AAPLlike": {
+   "sha": "b340dbd9cbd5a3a1d614c1c8"
+  },
+  "semanal": {
+   "sha": "a874bc3c4d2368b755317130"
+  }
+ },
+ "research": {
+  "pull20": "be8fdc6060f947e815c4d004",
+  "pull34": "60753f0fdcaeae4cfafcf0f2",
+  "pull48": "88ef3c43092b86d7de116b36",
+  "pull90": "63c92cea57957483cf8f85a7"
+ }
+}

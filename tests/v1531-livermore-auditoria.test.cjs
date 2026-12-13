@@ -73,12 +73,14 @@ test('conferir/auditar: os cinco estados do validador, valores do usuário e div
   const por = Object.fromEntries(a.itens.map((i) => [i.indicador, i]));
   assert.equal(por['MM20'].status, 'CONFIRMADO');
   assert.equal(por['preço'].status, 'DADO DESATUALIZADO', 'snapshot de 2020 não é tratado como divergência nem como igual');
-  assert.equal(por['Volume financeiro estimado'].status, 'NÃO VERIFICÁVEL');
-  assert.equal(por['ATR14'].status, 'DIVERGENTE', 'Wilder (central) × tecnico-engine: método diferente, listado, nenhum escolhido');
-  assert.ok(por['ATR14'].divergencias.length >= 2 && por['ATR14'].divergencias.some((d) => /tecnico-engine/.test(d)));
+  assert.equal(por['Volume financeiro estimado'].status, 'CONFIRMADO', 'v1533: a conta volume × fechamento é conferida nos candles brutos e no tecnico-engine (continua estimativa, não o financeiro oficial)');
+  // v1533: a causa raiz era comparar Wilder (central) com a média simples da regra do Técnico sob o mesmo nome "ATR14"; agora cada metodologia tem nome próprio.
+  assert.equal(por['ATR14'].status, 'CONFIRMADO', 'Wilder × Wilder (tecnico-engine metrics.atr14Wilder, motor do Livermore)');
+  assert.equal(por['ATR14 (média simples · regra do Técnico)'].status, 'CONFIRMADO');
   for (const k of ['dado', 'valor', 'fonte', 'metodologia', 'status', 'explicacao', 'divergencias']) assert.ok(k in por['IFR14'], k);
   assert.ok(a.itens.every((i) => STATUS5.includes(i.status)));
-  assert.ok(a.itens.some((i) => i.indicador.startsWith('Fib âncora A')) && por['Fib âncora A'].valor.includes('em 20'), 'âncoras com data');
+  const fibA = a.itens.filter((i) => /^Fib fa-\S+ âncora A$/.test(i.indicador)); // v1533: um item por conjunto (ancoras_id)
+  assert.ok(fibA.length >= 1 && fibA.every((i) => i.valor.includes('em 20') && /candle \d+@\d+/.test(i.valor)), 'âncoras com data e id do candle');
   // valores citados: 33,1 bate com o central? (série sintética: IFR alto) -> pelo menos um valor DIVERGENTE do central e 41,68 bate com o screener
   assert.equal(a.usuario.length, 2);
   const u2 = a.usuario[1];
@@ -267,7 +269,8 @@ test('G: auditoria exclusiva no chat e no formulário do Conselho (sem economist
   assert.equal(a.usuario.length, 2);
   assert.ok(a.usuario.every((u) => u.diverge_de.includes('motor central (indicadores-centrais v1531)')), 'IFR citado × central: divergência listada');
   assert.ok(a.usuario[1].bate_com.includes('snapshot do screener'));
-  assert.ok(a.itens.some((i) => i.status === 'DIVERGENTE') && a.itens.some((i) => i.status === 'CONFIRMADO') && a.itens.some((i) => i.status === 'NÃO VERIFICÁVEL') && a.itens.some((i) => i.status === 'DADO DESATUALIZADO'));
+  assert.ok(a.itens.every((i) => i.status !== 'DIVERGENTE'), 'v1533: sem divergência espúria (ATR, tendência e Fibonacci comparados like-with-like)');
+  assert.ok(a.itens.some((i) => i.status === 'CONFIRMADO') && a.itens.some((i) => i.status === 'NÃO VERIFICÁVEL') && a.itens.some((i) => i.status === 'DADO DESATUALIZADO'));
   const t = await html(p, '.eco-it');
   for (const s of STATUS5) assert.match(t, new RegExp(s));
   for (const s of ['Dado analisado', 'Valor encontrado', 'Fonte', 'Metodologia', 'Resultado da conferência', 'Divergências', 'Dados não verificáveis', 'Limitações', 'valor citado pelo usuário']) assert.match(t, new RegExp(s));

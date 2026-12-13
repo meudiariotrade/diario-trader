@@ -4695,13 +4695,13 @@ function aureaLivermoreBaseV1531(ticker,dossie){
   if(!L||!IC||!AM||!pk||!Array.isArray(rows)||rows.length<30)return {erro:"Sem candles diários de "+ticker+" no aparelho (ou módulo técnico indisponível)."};
   const fonte=dossie.fonte||"histórico diário do app";
   const fechadas=L.candlesFechados(rows,{ativo:ticker,fonte,IC,mercadoAberto:dossie.candle_parcial===true});
-  const ctx=AM.preparar({candles:fechadas,ticker,mercado:"BR",bolsa:"B3",tf:"1d",fonte,agora:Date.now()});
+  const ctx=AM.preparar({candles:fechadas,ticker,mercado:"BR",bolsa:"B3",tf:"1d",fonte,agora:Date.now(),tendenciaCentral:{diaria:pk.tendencias?.diaria?.tendencia||null,criterio:pk.tendencias?.diaria?.regra||null}});
   if(!ctx?.ok)return {erro:ctx?.erro||"Poucos candles para analisar."};
   let snapshot=null;try{snapshot=window.DiarioAnalisesPlus?.rowsMap?.()?.get?.(ticker)?.raw||null;}catch{}
   return {L,IC,AM,ENG,pk,fechadas,ctx,snapshot,fonte,indMotor:{...ctx.indicadores},dataMotor:new Date(ctx.dados.ate).toISOString().slice(0,10)};
 }
 function aureaConferirV1531(ticker,B,usuario){
-  return B.L.conferir({ticker,pacote:B.pk,rows:B.fechadas,IC:B.IC,ENG:B.ENG,AM:B.AM,indicadoresMotor:B.indMotor,dataMotor:B.dataMotor,tendenciaMotor:B.ctx.tendencia?.estrutura,snapshot:B.snapshot,usuario:usuario||[]});
+  return B.L.conferir({ticker,pacote:B.pk,rows:B.fechadas,IC:B.IC,ENG:B.ENG,AM:B.AM,indicadoresMotor:B.indMotor,dataMotor:B.dataMotor,tendenciaMotor:B.ctx.tendencia?.estrutura,ctxMotor:B.ctx,verificarFonte:true,snapshot:B.snapshot,usuario:usuario||[]});
 }
 function aureaSemDadosV1531(ticker,motivo){
   return {titulo:"Livermore · leitura técnica",confianca:"baixa",resumo:"Livermore só lê o gráfico e não encontrou dados para "+ticker+": "+motivo+" Nada foi inventado e a análise não foi enviada ao prompt do economista.",explicacao:[],fatos:[],o_que_observar:[],lacunas:[motivo],
@@ -4998,6 +4998,7 @@ function ecoResp(e) {
   return `<div class="card eco-it" data-eco-id="${esc(e.id)}">
   <div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div>
   <div class="top" style="margin-top:8px"><b style="font-size:18px">${esc(t.titulo || "Resposta")}</b><span class="eco-cf ${t.confianca === "alta" ? "g" : t.confianca === "média" ? "am" : "r"}">confiança ${esc(t.confianca || "–")}</span></div>
+  ${t.resposta_direta ? `<div class="eco-direta" role="note" style="margin:8px 0;padding:10px 12px;border-radius:12px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35)"><b class="sm" style="letter-spacing:.04em;text-transform:uppercase">Resposta direta</b><div style="margin-top:4px">${esc(t.resposta_direta)}</div></div>` : ""}
   ${t.resumo ? `<div class="eco-res">${esc(t.resumo)}</div>` : ""}
   ${(t.explicacao || []).map((o) => `<p class="eco-p">${esc(o)}</p>`).join("")}
   ${t.fatos && t.fatos.length ? `<h3>Fatos confirmados</h3>${a(t.fatos)}` : ""}

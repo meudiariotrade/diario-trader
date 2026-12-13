@@ -475,7 +475,7 @@
   const ids=new Set(soMotor?cand.map(m=>m.id):v.ids);
   const marcas=cand.filter(m=>ids.has(m.id)).map(m=>({...m,justificativaIA:soMotor?'':(v.justificativas[m.id]||''),status:m.status||'ativa'}));
   const anterior=st.historico.find(r=>r.agente===agente&&r.status!=='limpa'&&r.acao===acao)||null;
-  const dif=anterior?M().diferenca(anterior.marcas,marcas,ctx.indicadores.atr14):null;
+  const dif=anterior?M().diferenca(anterior.marcas,marcas,(ctx.indicadores.atr14Regra??ctx.indicadores.atr14)):null;
   const rec={id:'aia-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),chave:chaveDe(a),owner:dono(),ticker:a.ticker,mercado:a.market,tf:st.tf,agente,acao,rotuloAcao,em:Date.now(),
    dados:ctx.dados,frescor:ctx.frescor,preco:ctx.indicadores.preco,indicadores:ctx.indicadores,metodo:resumoAgente(ctx,agente),
    leitura:M().leitura(ctx,agente,contexto),
@@ -543,7 +543,7 @@
   for(const g of AGS){
    const a=st.analises[g];if(!a||a.ticker!==viv.ticker||a.status==='limpa')continue;
    const dir=g==='livermore'?(st.ctx.porAgente?.livermore?.plano?.dir||st.ctx.plano?.dir||'compra'):'compra';
-   const ev=M().monitorar(a.marcas,px,dir,Date.now(),st.ctx.indicadores.atr14);
+   const ev=M().monitorar(a.marcas,px,dir,Date.now(),(st.ctx.indicadores.atr14Regra??st.ctx.indicadores.atr14));
    if(!ev.length)continue;
    for(const e of ev){const m=a.marcas.find(x=>x.id===e.id);if(m)m.status=e.para;a.eventos.push(e);todos.push(M().AGENTES[g].nome+': '+e.texto)}
    if(ev.some(e=>e.para==='invalidada'))a.status='invalidada';

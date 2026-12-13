@@ -1826,9 +1826,24 @@ function view(tab){if(tab)st.tab=tab;css();const html=corpo();st._viewHtml=html;
 // v1475: na atualização de cotação a tela é ajustada no lugar (só o texto e os atributos que mudaram),
 // sem recriar logos, cartões e linhas. Antes o innerHTML inteiro era trocado a cada tique e o Research piscava.
 function apMantem(n){return n==='open'||/^data-.*-init$/.test(n)}
-function apMorph(a,b){const ac=[...a.childNodes],bc=[...b.childNodes];
- if(ac.length!==bc.length){a.replaceChildren(...bc);return}
+/* v1533: campo com foco (busca, Meus Estudos, teses) nunca é recriado por um render — recriar tira o foco e
+ * fecha o teclado do iPhone a cada cotação ou carga de dados. O nó focado fica; só os vizinhos mudam. */
+const apFocado=()=>{const f=d.activeElement;return f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.nodeName)&&!/^(checkbox|radio|button|submit|range|file)$/i.test(f.type||'')?f:null};
+function apMorph(a,b){const ac=[...a.childNodes],bc=[...b.childNodes],foco=apFocado();
+ if(ac.length!==bc.length){if(!foco||!a.contains(foco)){a.replaceChildren(...bc);return}
+  /* Quantidade de filhos mudou: o ramo que contém o campo focado fica no lugar (sem sair do DOM) e é
+   * atualizado pelo equivalente novo (mesmo id, ou mesma tag e classe); os demais filhos são trocados. */
+  const fx=ac.find(n=>n===foco||n.contains?.(foco)),chave=n=>n.nodeType===1?(n.id?'#'+n.id:n.nodeName+'.'+n.className):'';
+  let j=bc.findIndex(n=>n.nodeType===1&&fx.id&&n.id===fx.id);if(j<0)j=bc.findIndex(n=>chave(n)===chave(fx));
+  if(j<0){a.replaceChildren(...bc);return}
+  for(const n of ac)if(n!==fx)n.remove();
+  for(let k=0;k<j;k++)a.insertBefore(bc[k],fx);
+  for(let k=bc.length-1;k>j;k--)fx.after(bc[k]);
+  if(fx!==foco&&fx.nodeType===1&&bc[j].nodeType===1){for(const at of [...fx.attributes])if(!bc[j].hasAttribute(at.name)&&!apMantem(at.name))fx.removeAttribute(at.name);for(const at of [...bc[j].attributes])if(fx.getAttribute(at.name)!==at.value)fx.setAttribute(at.name,at.value);apMorph(fx,bc[j])}
+  return}
  for(let i=0;i<ac.length;i++){const x=ac[i],y=bc[i];
+  if(foco&&x===foco){for(const at of [...y.attributes])if(at.name!=='value'&&x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);continue}
+  if(foco&&x.nodeType===1&&x.contains(foco)&&(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName)){continue}
   /* v1500: a ficha do ativo encaixada não é recriada pela atualização de cotação. */
   if(x.nodeType===1&&y.nodeType===1&&x.hasAttribute('data-fa-host')&&y.hasAttribute('data-fa-slot'))continue;
   if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName){a.replaceChild(y,x);continue}
@@ -1841,7 +1856,7 @@ function apMorph(a,b){const ac=[...a.childNodes],bc=[...b.childNodes];
   apMorph(x,y)}}
 function render(suave){const el=d.getElementById('ap-root');if(!el){qPortal();return}aplicaProfit();qPortal();const html=corpo();const anterior=el._apHtml!==undefined?el._apHtml:el.hasAttribute('data-ap-v')?st._viewHtml:undefined;if(anterior===html&&el.childElementCount>0){el._apHtml=html;faEncaixa(el);w.DiarioFichaExtras1390?.hidratar?.(el);w.DiarioCaixaReal?.hidratar?.(el);w.DiarioPreco?.pintar?.(el);return;}
  const abertos=[...el.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
- if(suave==='cotacao'&&el.childElementCount>0){const t=d.createElement('template');t.innerHTML=html;apMorph(el,t.content);el._apHtml=html;}else{
+ if((suave==='cotacao'||(apFocado()&&el.contains(apFocado())))&&el.childElementCount>0){const t=d.createElement('template');t.innerHTML=html;apMorph(el,t.content);el._apHtml=html;}else{
  w.DiarioScrollAbas?.capture(el);const sc=el.querySelector('.ap-scroll')?.scrollLeft;el.innerHTML=html;el._apHtml=html;faEncaixa(el);
  if(abertos.length){const set=new Set(abertos);el.querySelectorAll('details').forEach(dt=>{const k=dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50);if(k&&set.has(k))dt.open=true;});}
  if(sc)el.querySelector('.ap-scroll')&&(el.querySelector('.ap-scroll').scrollLeft=sc);w.DiarioScrollAbas?.restore(el);}
@@ -1884,7 +1899,8 @@ function abrir(tk){st.tk=String(tk||'').toUpperCase();st.sub='visao';st._abrindo
 const salvaF=()=>ls.set(K_FILT,{...st.f,q:'',page:0});
 
 d.addEventListener('click',async ev=>{const t=ev.target.closest?.('[data-ap-q],[data-ap-qx],[data-ap-guia],.ap-qbox,[data-ap-voltar],[data-ap-origem],[data-ap-ativo],[data-ap-sort],[data-ap-rksort],[data-ap-ussort],[data-ap-bt19-sum],[data-ap-bt19-load],[data-ap-preset],[data-ap-limpar],[data-ap-page],[data-ap-uspage],[data-ap-csv],[data-ap-rot],[data-ap-rporte],[data-ap-setor],[data-ap-sub],[data-ap-per],[data-ap-ibov],[data-ap-justo],[data-ap-colmode],[data-ap-novatese],[data-ap-dcf-tese],[data-ap-cobpdf],[data-ap-rel-save],[data-ap-rel-ia],[data-ap-rel-tom],[data-ap-rel-del],[data-ap-gui-add],[data-ap-gui-st],[data-ap-gui-del],[data-ap-tsalvar],[data-ap-tcancel],[data-ap-tedit],[data-ap-tdel],[data-ap-ia],[data-ap-cetico],[data-ap-recarregar],[data-ap-profit-refresh],[data-ap-faltam],[data-ap-serie],[data-ap-ranktipo],[data-ap-fiirf],[data-ap-fiipreset],[data-ap-fiitipo],[data-ap-fiisel],[data-ap-fiiabrir],[data-ap-fii-conselho],[data-ap-fiitese],[data-ap-etf-conselho],[data-ap-etfmkt],[data-ap-etfrf],[data-ap-aladd],[data-ap-aldel],[data-ap-usrf],[data-ap-uspreset],[data-ap-usabrir],[data-ap-us-conselho],[data-scr-zoom],[data-scr-pan],[data-scr-reset],[data-scr-point],[data-scr-analyze],.ap-scatter-wrap > summary');
- if(!t||!t.closest('#ap-root'))return;const ds=t.dataset;
+ /* v1533: a ajuda ("?") abre fora do #ap-root, em #ap-qportal no body; sem isto Fechar, o fundo e "Ver todos os termos" não respondiam ao toque. */
+ if(!t||!(t.closest('#ap-root')||t.closest('#ap-qportal')))return;const ds=t.dataset;
  if('apRelSave' in ds){
   const tk=ds.apRelSave,tri=(d.getElementById('ap-rel-tri')?.value||'').trim().toUpperCase()||new Date().toISOString().slice(0,7);
   const txt=(d.getElementById('ap-rel-txt')?.value||'').trim();
@@ -2231,6 +2247,7 @@ html[data-v427-tema=claro] .ap-pill.hot{border-color:rgba(185,28,28,.35);backgro
 html[data-v427-tema=claro] .ap-del{color:#B91C1C!important;border-color:rgba(185,28,28,.3)!important}
 .ap-q{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:5px;border-radius:50%;border:1px solid var(--mu);background:transparent;color:var(--mu);font-size:10px;font-weight:700;line-height:1;cursor:pointer;padding:0;vertical-align:middle;text-transform:none}
 .ap-q:hover{border-color:var(--am);color:var(--am)}.ap-t th .ap-q{position:relative}
+.ap-qcard [data-ap-qx],.ap-qcard [data-ap-guia]{min-height:40px;padding:8px 10px;display:inline-flex;align-items:center}
 .ap-qbox{position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px}
 .ap-qcard{background:var(--b);color:var(--tx);border:1px solid var(--ln);border-radius:8px;max-width:440px;width:100%;padding:18px;max-height:80vh;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 32px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.ap-qcard header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.ap-qcard h4{margin:0;font-size:15px}
 .ap-qcard p,.ap-glos p{margin:8px 0;font-size:13px;line-height:1.55}.ap-qcard p b,.ap-glos p b{display:block;color:var(--am);font-size:11px;text-transform:uppercase;letter-spacing:.04em}

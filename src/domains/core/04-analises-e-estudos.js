@@ -79,7 +79,10 @@ async function anxCall(e, opt = {}) {
       (["coach", "cnpi", "jornal_voce", "jornal_quiz"].includes(e?.modo) &&
        (e?.modo !== "coach" || JSON.stringify(e?.dados || {}).length <= 110000))
         ? "/v1/ia-extras" :
-      e?.modo === "central" ? "/v1/ia-central" : "";
+      e?.modo === "central" ? "/v1/ia-central" :
+      e?.modo === "economista" ? "/v1/ia-economista" : "";
+    // v1532: o Economista (chat da Áurea/Conselho) roda só na Cloudflare; nunca cai para o Supabase.
+    const soCloudflare = e?.modo === "economista";
     const endpointCloudflare = caminhoCloudflare
       ? "https://diario-screeners-quant.lucianosilva43567.workers.dev" + caminhoCloudflare : "";
     const pedir = (destino, cloudflare) => fetch(destino, {
@@ -97,8 +100,12 @@ async function anxCall(e, opt = {}) {
     let s;
     if (endpointCloudflare) {
       try { s = await pedir(endpointCloudflare, true); }
-      catch (erro) { if (erro?.name === "AbortError") throw erro; }
-      if (!s || [408, 500, 502, 503, 504].includes(s.status)) {
+      catch (erro) {
+        if (erro?.name === "AbortError") throw erro;
+        if (soCloudflare) throw new Error("Não consegui falar com a IA agora. Verifique a internet e tente de novo.");
+      }
+      if (soCloudflare) { /* sem reserva no Supabase */ }
+      else if (!s || [408, 500, 502, 503, 504].includes(s.status)) {
         try { await s?.body?.cancel(); } catch {}
         s = await pedir(t.url + "/functions/v1/analise", false);
       }

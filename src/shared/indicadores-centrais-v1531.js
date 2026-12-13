@@ -4,6 +4,7 @@
  * recorte. Aqui existe UMA definição de cada indicador; os módulos consomem esta e provam (assinatura) que usaram a mesma série.
  * Global: DiarioIndicadoresCentrais (também module.exports). Entrada: [t,o,h,l,c,v] ou {t,o,h,l,c,v}; t em s ou ms.
  *
+ * v1533 (causa raiz da auditoria PRIO3): ver bloco "METODOLOGIA v1533" no fim deste cabeçalho.
  * API
  *  velas(candles,{ativo,timeframe,fonte,agora,mercadoAberto,fechamentoMercado,mercado})
  *      -> {barras,ultimaFechada,parcial,ativo,timeframe,fonte,atualizado_em,mercado}
@@ -40,6 +41,24 @@
  *      + assinatura (hash de ativo+timeframe+data/fechamento da última barra fechada).
  *  validar(leituras,{tolerancias}) -> {indicadores:{nome:{status,explicacao,leituras}},resumo,tudo_confirmado}
  *      status: 'CONFIRMADO' | 'DIVERGENTE' | 'NÃO VERIFICÁVEL' | 'DADO PARCIAL' | 'DADO DESATUALIZADO'. Nunca escolhe vencedor.
+
+ * METODOLOGIA v1533 — definições únicas (o que o app chama de "ATR14", "tendência diária" e "Fibonacci"):
+ *  ATR14 = atrWilder (período 14, SÓ barras fechadas, semente = média dos 14 primeiros TR, depois (anterior×13+TR)/14; valor sem arredondar,
+ *      exibição com 2 casas). Qualquer outro ATR tem NOME PRÓPRIO: atrSimples = "ATR14 (média simples · regra do Técnico)" (média dos 14 últimos TR),
+ *      usado por stops/limiares de perna do tecnico-engine, do motor do Livermore e do research-teses-quant; nunca é comparado como "ATR14".
+ *  Tendência diária = tendencias().diaria (regra REGRA_TENDENCIA): pivôs fractais k=2 em candles diários fechados, último topo × anterior (HH/LH)
+ *      e último fundo × anterior (HL/LL); alta = HH+HL, baixa = LH+LL, resto = lateral, <2 topos ou <2 fundos = indefinida. Devolve os pivôs usados.
+ *      Leituras de outras metodologias (estrutura do Livermore em ZigZag adaptativo, tendência por médias do Técnico, primária/secundária de Dow)
+ *      são métricas separadas e nunca são comparadas com ela.
+ *  Fibonacci = conjunto rastreável: {id (hash de ativo+timeframe+A+B+método), ancoras_id (sem o método), metodo, ancoras A/B/C com índice, instante, preço,
+ *      id do candle e base (pavio), direção, critério, fórmulas}. Métodos: 'recente' (perna válida com B mais recente; é a perna operacional do
+ *      tecnico-engine) e 'macro' (maior perna válida da janela de 250 barras, desempate pelo B mais recente; é segments[0]/structuralRetracement do
+ *      tecnico-engine). Convenção de EXTENSÃO (a mesma do tecnico-engine: nível = A + dir·|B−A|·r): extensão r = A + dir·ΔAB·r = B + dir·ΔAB·(r−1);
+ *      retração r = B − dir·ΔAB·r; projeção r = C + dir·ΔAB·r. O limiar de qualificação da perna (máx(2×ATR, 2,5%)) usa a média simples dos 14 últimos TR
+ *      para ser idêntico à regra do Técnico (não é exibição). Conjuntos com âncoras diferentes são metodologias diferentes e só se comparam por ancoras_id.
+ *  Frescor = calendário de pregões (DiarioSessoes: B3/NYSE 2026-2027; fora disso só fins de semana, com aviso): ultima_sessao_fechada(agora),
+ *      sessaoDe(data|instante) e pregoesEntre(a,b). Sexta fechada vista no domingo = última sessão disponível = atual. Snapshot de quarta vista na segunda =
+ *      atrasado 2 pregões. Estados: atual | atrasado (N pregões) | parcial (candle em formação) | fonte_desatualizada (nada mais novo que a última sessão fechada).
  *  texto(pacote) / fibonacciTexto(fib): linhas em português (método, período, timeframe, fonte, horário, candle parcial). */
 (function (root, factory) {
   const api = factory();
@@ -92,6 +111,48 @@
   const eDiario = (tf) => !periodoMs(tf);
   const eSemanal = (tf) => /^(1wk|1w|semanal|weekly)$/i.test(String(tf || ''));
   const eMensal = (tf) => /^(1mo|1mth|mensal|monthly)$/i.test(String(tf || ''));
+
+  /* ---------- calendário de pregões (v1533) ---------- */
+  function sessoesGlobais() { try { return (typeof globalThis !== 'undefined' && globalThis.DiarioSessoes) || (typeof self !== 'undefined' && self.DiarioSessoes) || null; } catch (_) { return null; } }
+  const somaDias = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  function calendario(mercado, opt) {
+    opt = opt || {};
+    const mk = mercadoDe(opt.ativo, Object.assign({}, opt, { mercado })), S = opt.sessoes === null ? null : (opt.sessoes || sessoesGlobais());
+    let semCobertura = false;
+    const eUtil = (d) => {
+      if (mk.id === 'CRYPTO') return true;
+      const w = new Date(d + 'T12:00:00Z').getUTCDay();
+      if (w === 0 || w === 6) return false;
+      if (S && typeof S.tradingDay === 'function') { const v = S.tradingDay(mk.id === 'B3' ? 'B3' : 'US', d); if (v === null || v === undefined) { semCobertura = true; return true; } return !!v; }
+      semCobertura = true;
+      return true;
+    };
+    const anterior = (d) => { let x = somaDias(d, -1); for (let i = 0; i < 20 && !eUtil(x); i++) x = somaDias(x, -1); return x; };
+    const ultimaSessaoFechada = (agora) => {
+      const ms = agoraMs(agora), loc = partesLocal(ms, mk.tz);
+      return eUtil(loc.data) && loc.min >= mk.fecha ? loc.data : anterior(loc.data);
+    };
+    /* Data (AAAA-MM-DD) ou instante (ISO com hora / ms): a sessão que a leitura representa = última sessão FECHADA naquele momento; só data: o próprio dia se for pregão, senão o pregão anterior. */
+    const sessaoDe = (ref) => {
+      if (ref === null || ref === undefined || ref === '') return null;
+      if (typeof ref === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ref)) return eUtil(ref) ? ref : anterior(ref);
+      const ms = agoraMs(ref);
+      return ultimaSessaoFechada(ms);
+    };
+    const pregoesEntre = (a, b) => { if (!a || !b || a >= b) return 0; let n = 0; for (let d = somaDias(a, 1), i = 0; d <= b && i < 4000; d = somaDias(d, 1), i++) if (eUtil(d)) n++; return n; };
+    return { mercado: mk.id, tz: mk.tz, eUtil, anterior, ultimaSessaoFechada, sessaoDe, pregoesEntre, get cobertura() { return semCobertura ? 'feriados não verificados (fora de 2026-2027 ou sem DiarioSessoes): só fins de semana excluídos' : 'calendário de feriados verificado (DiarioSessoes)'; } };
+  }
+  /* Estado de frescor de uma leitura: atual | atrasado | parcial | fonte_desatualizada. */
+  function frescor(o) {
+    o = o || {};
+    const cal = calendario(o.mercado || mercadoDe(o.ativo, o).id, o), ultima = cal.ultimaSessaoFechada(o.agora), ref = cal.sessaoDe(o.dataReferencia);
+    const base = { ultima_sessao_fechada: ultima, sessao_referencia: ref, mercado: cal.mercado, calendario: cal.cobertura };
+    if (!ref) return Object.assign(base, { estado: 'indisponivel', sessoes_atraso: null, explicacao: 'Sem data de referência.' });
+    if (o.parcial) return Object.assign(base, { estado: 'parcial', sessoes_atraso: 0, explicacao: 'Candle em formação (sessão ainda aberta): DADO PARCIAL, não é dado atrasado.' });
+    const n = ref >= ultima ? 0 : cal.pregoesEntre(ref, ultima);
+    if (!n) return Object.assign(base, { estado: 'atual', sessoes_atraso: 0, explicacao: 'Dado da última sessão fechada (' + ultima + '): atual' + (o.agora && cal.eUtil(partesLocal(agoraMs(o.agora), cal.tz).data) === false ? ' (hoje não há pregão; vale o último disponível)' : '') + '.' });
+    return Object.assign(base, { estado: o.origem === 'serie' ? 'fonte_desatualizada' : 'atrasado', sessoes_atraso: n, explicacao: (o.origem === 'serie' ? 'Falha de atualização da fonte: a série termina em ' + ref + ' e a última sessão fechada é ' + ultima : 'Dado de ' + ref + ' atrasado frente à última sessão fechada ' + ultima) + ' — atrasado ' + n + (n === 1 ? ' pregão' : ' pregões') + '.' });
+  }
 
   /* ---------- barras ---------- */
   function bruto(c) {
@@ -196,6 +257,15 @@
     for (let i = n; i < tr.length; i++) v = (v * (n - 1) + tr[i]) / n;
     return { valor: v, metodo: 'ATR de Wilder (semente = média dos ' + n + ' primeiros TR; depois (anterior×' + (n - 1) + '+TR)/' + n + ')', periodo: n, candle: a.candle, data_referencia: b[b.length - 1].data };
   }
+  /* v1533: ATR por média simples dos n últimos TR = a REGRA do Técnico/Livermore/Research (stops, limiares). Nome próprio; não é o "ATR14". */
+  function atrSimples(entrada, n, opt) {
+    n = n || 14; opt = opt || {};
+    const a = alvo(entrada, opt.usarParcial), b = a.usadas;
+    if (b.length < n + 1) return vazio('Histórico insuficiente para o ATR simples (' + b.length + ' barras; mínimo ' + (n + 1) + ').', { periodo: n });
+    const tr = [];
+    for (let i = 1; i < b.length; i++) tr.push(Math.max(b[i].h - b[i].l, Math.abs(b[i].h - b[i - 1].c), Math.abs(b[i].l - b[i - 1].c)));
+    return { valor: mean(tr.slice(-n)), metodo: 'ATR14 (média simples · regra do Técnico): média dos ' + n + ' últimos TR', periodo: n, candle: a.candle, data_referencia: b[b.length - 1].data };
+  }
   function volume(entrada, opt) {
     const a = alvo(entrada, opt && opt.usarParcial), b = a.usadas, u = b[b.length - 1];
     if (!u) return vazio('Sem barras.');
@@ -281,6 +351,7 @@
     }
     return out;
   }
+  const REGRA_TENDENCIA = 'Regra central da tendência (candles do timeframe FECHADOS, barra parcial excluída): pivôs fractais de k=2 (extremo em pavio maior/menor que as 2 barras anteriores e as 2 posteriores, confirmado após 2 barras fechadas), alternando topo e fundo; compara o último topo com o topo anterior (HH ou LH) e o último fundo com o fundo anterior (HL ou LL). alta = HH + HL; baixa = LH + LL; qualquer outra combinação = lateral; menos de 2 topos ou de 2 fundos confirmados = indefinida. Médias móveis, ZigZag adaptativo e primária/secundária de Dow são métricas separadas e não entram.';
   function tendencias(entrada, opt) {
     opt = opt || {};
     const dia0 = alvo(entrada, true).todas;
@@ -291,7 +362,7 @@
       const ps = pivos(fechadas, { k: 2, base: 'pavio' }), es = estrutura(ps);
       const mr = fechadas.length >= rap ? mean(fechadas.slice(-rap).map((x) => x.c)) : null, ml = fechadas.length >= len ? mean(fechadas.slice(-len).map((x) => x.c)) : null;
       const u = fechadas[fechadas.length - 1] || null;
-      out[nome] = { tendencia: es.tendencia, rotulos: es.rotulos.slice(-4), barras_fechadas: fechadas.length, barra_parcial_excluida: excl > 0, ultima_barra_fechada: u ? u.data : null, fechamento: u ? u.c : null, media_rapida: { n: rap, valor: mr, preco_acima: ok(mr) && u ? u.c > mr : null }, media_lenta: { n: len, valor: ml, preco_acima: ok(ml) && u ? u.c > ml : null }, criterio: es.criterio };
+      out[nome] = { tendencia: es.tendencia, rotulos: es.rotulos.slice(-4), barras_fechadas: fechadas.length, barra_parcial_excluida: excl > 0, ultima_barra_fechada: u ? u.data : null, fechamento: u ? u.c : null, media_rapida: { n: rap, valor: mr, preco_acima: ok(mr) && u ? u.c > mr : null }, media_lenta: { n: len, valor: ml, preco_acima: ok(ml) && u ? u.c > ml : null }, criterio: es.criterio, regra: REGRA_TENDENCIA, pivos_usados: ps.filter((p) => p.confirmado !== false).slice(-4).map((p) => ({ tipo: p.tipo, preco: p.preco, data: p.data, i: p.i })), metodo: 'Dow fractal k=2 (central v1533)' };
     }
     const hierarquia = ['mensal', 'semanal', 'diaria'];
     const dominante = hierarquia.find((k) => out[k].tendencia === 'alta' || out[k].tendencia === 'baixa') || null;
@@ -304,6 +375,13 @@
 
   /* ---------- Fibonacci ---------- */
   const RET = [0.236, 0.382, 0.5, 0.618, 0.764, 0.786], EXT = [1.272, 1.414, 1.618], PROJ = [0.618, 1, 1.272, 1.414, 1.618];
+  const METODOS_FIB = { recente: 'perna_recente: perna A→B válida (amplitude > máx(2×ATR simples14, 2,5%), pivôs fractais k=2 confirmados, origem A não perdida) com o B mais recente da janela de 250 barras', macro: 'perna_macro: a MAIOR perna A→B válida da janela de 250 barras (mesmos critérios), desempate pelo B mais recente' };
+  const CONVENCAO_EXT = 'extensão r = A + dir·|B−A|·r (= B + dir·|B−A|·(r−1)); retração r = B − dir·|B−A|·r; projeção r = C + dir·|B−A|·r — mesma convenção do tecnico-engine (grade A=0, B=1)';
+  /* identidade da perna = ativo + timeframe + direção + A(instante, preço) + B(instante, preço); NÃO inclui o método (o mesmo par A/B por métodos diferentes é o mesmo conjunto numérico). */
+  function fibAncorasId(ativo, tf, dir, A, B) {
+    const pr = (x) => Number(Number(x).toPrecision(7));
+    return 'fa-' + hash([ativo || '', tf || '', dir, A.t, pr(A.preco), B.t, pr(B.preco)].join('|'));
+  }
   const pct = (r) => (r * 100).toFixed(1).replace('.', ',').replace(',0', '') + '%';
   function fibonacci(entrada, lista, opt) {
     opt = opt || {};
@@ -332,19 +410,26 @@
       cands.push({ dir, A, B, cIdx, cP, quebra });
     }
     if (!cands.length) return motivo('Sem perna A→B confirmada nos pavios (amplitude mínima ' + fmt(limiar) + ' = máx(2×ATR14, 2,5%), pivôs confirmados por 2 barras fechadas, janela de ' + janela + ' barras) ou a perna foi invalidada por perda da origem A.');
-    cands.sort((x, y) => y.B.i - x.B.i);
+    const metodo = opt.metodo === 'macro' ? 'macro' : 'recente';
+    if (metodo === 'macro') cands.sort((x, y) => (Math.abs(y.B.preco - y.A.preco) - Math.abs(x.B.preco - x.A.preco)) || (y.B.i - x.B.i));
+    else cands.sort((x, y) => y.B.i - x.B.i);
     const k = cands[0], dir = k.dir, L = Math.abs(k.B.preco - k.A.preco);
-    const rot = (p, idx, base) => ({ data: c[idx].data, preco: p, base, i: idx });
+    const rot = (p, idx, base) => ({ data: c[idx].data, preco: p, base, i: idx, t: c[idx].t, candle_id: idx + '@' + c[idx].t });
     const ancoras = { A: rot(k.A.preco, k.A.i, dir === 1 ? 'pavio (mínima)' : 'pavio (máxima)'), B: rot(k.B.preco, k.B.i, dir === 1 ? 'pavio (máxima)' : 'pavio (mínima)'), C: k.cIdx >= 0 ? rot(k.cP, k.cIdx, dir === 1 ? 'pavio (mínima da correção)' : 'pavio (máxima da correção)') : null };
     const F = (x) => fmt(x, 2);
     const sinal = dir === 1 ? '−' : '+';
-    const nivelRet = (r) => { const p = k.B.preco - dir * L * r; return { nivel: pct(r), razao: r, preco: p, formula: 'B ' + sinal + ' ΔAB × ' + fmt(r, 3) + ' = ' + F(k.B.preco) + ' ' + sinal + ' ' + F(L) + ' × ' + fmt(r, 3) + ' = ' + F(p), tipo: 'retração' }; };
-    const nivelExt = (r) => { const p = k.B.preco + dir * L * (r - 1); return { nivel: pct(r), razao: r, preco: p, formula: 'B ' + (dir === 1 ? '+' : '−') + ' ΔAB × (' + fmt(r, 3) + '−1) = ' + F(k.B.preco) + ' ' + (dir === 1 ? '+' : '−') + ' ' + F(L) + ' × ' + fmt(r - 1, 3) + ' = ' + F(p), tipo: 'extensão' }; };
-    const nivelProj = (r) => { const p = k.cP + dir * L * r; return { nivel: pct(r), razao: r, preco: p, formula: 'C ' + (dir === 1 ? '+' : '−') + ' ΔAB × ' + fmt(r, 3) + ' = ' + F(k.cP) + ' ' + (dir === 1 ? '+' : '−') + ' ' + F(L) + ' × ' + fmt(r, 3) + ' = ' + F(p), tipo: 'projeção' }; };
+    /* Piso de 0,01 nos níveis (preço não pode ser ≤ 0): mesma regra do tecnico-engine (floor = 0,01); piso_aplicado marca o nível truncado. */
+    const PISO = 0.01, pisa = (p) => Math.max(PISO, p), notaPiso = (p) => (p < PISO ? ' → piso 0,01 (nível teórico ' + F(p) + ' ≤ 0)' : '');
+    const nivelRet = (r) => { const p = k.B.preco - dir * L * r; return { nivel: pct(r), razao: r, preco: pisa(p), piso_aplicado: p < PISO, formula: 'B ' + sinal + ' ΔAB × ' + fmt(r, 3) + ' = ' + F(k.B.preco) + ' ' + sinal + ' ' + F(L) + ' × ' + fmt(r, 3) + ' = ' + F(p) + notaPiso(p), tipo: 'retração' }; };
+    const nivelExt = (r) => { const p = k.B.preco + dir * L * (r - 1); return { nivel: pct(r), razao: r, preco: pisa(p), piso_aplicado: p < PISO, formula: 'B ' + (dir === 1 ? '+' : '−') + ' ΔAB × (' + fmt(r, 3) + '−1) = ' + F(k.B.preco) + ' ' + (dir === 1 ? '+' : '−') + ' ' + F(L) + ' × ' + fmt(r - 1, 3) + ' = ' + F(p) + notaPiso(p), tipo: 'extensão' }; };
+    const nivelProj = (r) => { const p = k.cP + dir * L * r; return { nivel: pct(r), razao: r, preco: pisa(p), piso_aplicado: p < PISO, formula: 'C ' + (dir === 1 ? '+' : '−') + ' ΔAB × ' + fmt(r, 3) + ' = ' + F(k.cP) + ' ' + (dir === 1 ? '+' : '−') + ' ' + F(L) + ' × ' + fmt(r, 3) + ' = ' + F(p) + notaPiso(p), tipo: 'projeção' }; };
     const lado = dir === 1 ? 'acima' : 'abaixo';
     const confirmada = k.quebra >= 0 ? { data: c[k.quebra].data, fechamento: c[k.quebra].c, criterio: 'primeiro fechamento ' + lado + ' de B (' + F(k.B.preco) + ') após a correção em C' } : null;
+    const ativoId = (entrada && entrada.ativo) || opt.ativo || '';
+    const ancoras_id = fibAncorasId(ativoId, timeframe, dir, ancoras.A, ancoras.B);
     return {
-      disponivel: true, direcao: dir === 1 ? 'alta' : 'baixa', timeframe, candle: a.candle, amplitude: L, ancoras,
+      disponivel: true, id: 'fib1533-' + hash([ancoras_id, metodo].join('|')), ancoras_id, metodo, metodo_descricao: METODOS_FIB[metodo], ativo: ativoId || null,
+      direcao: dir === 1 ? 'alta' : 'baixa', timeframe, candle: a.candle, amplitude: L, ancoras, convencao_extensao: CONVENCAO_EXT,
       retracoes: RET.map(nivelRet), extensoes: EXT.map(nivelExt), projecoes: k.cIdx >= 0 ? PROJ.map(nivelProj) : [],
       criterio: 'perna macro A→B nos pavios: pivôs com 2 barras fechadas de confirmação de cada lado, amplitude > máx(2×ATR14, 2,5% do preço), janela de ' + janela + ' barras; C = ' + (dir === 1 ? 'menor mínima' : 'maior máxima') + ' da correção após B até o primeiro fechamento ' + lado + ' de B',
       estado: k.cIdx < 0 ? 'aguardando_c' : k.quebra >= 0 ? 'projecao_confirmada' : 'potencial',
@@ -352,6 +437,14 @@
       invalidacao: k.cIdx >= 0 ? 'fechamento ' + (dir === 1 ? 'abaixo' : 'acima') + ' de C (' + F(k.cP) + ') anula a projeção; perder A (' + F(k.A.preco) + ') anula a estrutura' : 'perder A (' + F(k.A.preco) + ') anula a estrutura',
       projecao_confirmada: confirmada
     };
+  }
+  /* Os dois métodos lado a lado; mesma direção (a do conjunto 'recente', ou a da estrutura de Dow). */
+  function fibonacciConjuntos(entrada, lista, opt) {
+    opt = opt || {};
+    const rec = fibonacci(entrada, lista, Object.assign({}, opt, { metodo: 'recente' }));
+    const dirNome = opt.dir || (rec && rec.disponivel ? rec.direcao : null);
+    const mac = fibonacci(entrada, lista, Object.assign({}, opt, { metodo: 'macro', dir: dirNome || opt.dir }));
+    return { recente: rec, macro: mac, mesmas_ancoras: !!(rec && rec.disponivel && mac && mac.disponivel && rec.ancoras_id === mac.ancoras_id) };
   }
   function fibonacciTexto(f) {
     if (!f || f.disponivel === false) return 'Fibonacci: não calculado' + (f && f.motivo ? ' — ' + f.motivo : '') + '.';
@@ -369,7 +462,7 @@
   function pacote(candles, opt) {
     opt = opt || {};
     const v = candles && candles.barras ? candles : velas(candles, opt);
-    const a = alvo(v, !!opt.usarParcial), b = a.usadas, ult = b[b.length - 1] || null;
+    const a = alvo(v, !!opt.usarParcial), b = a.usadas, ult = b[b.length - 1] || null, ultVal = !!ult;
     const ctx = { timeframe: v.timeframe, fonte: v.fonte, atualizado_em: v.atualizado_em, ativo: v.ativo };
     const ind = (r, extra) => Object.assign({ valor: r.valor, metodo: r.metodo || null, periodo: r.periodo || null }, ctx, { candle: r.candle || a.candle, data_referencia: r.data_referencia || (ult && ult.data) || null }, r.motivo ? { motivo: r.motivo } : {}, extra || {});
     const o = opt.usarParcial ? { usarParcial: true } : {};
@@ -385,13 +478,15 @@
       ifr: ind(rsiWilder(v, 14, o)),
       mm20: ind(sma(v, 20, o)), mm50: ind(sma(v, 50, o)), mm200: ind(sma(v, 200, o)),
       ema9: ind(ema(v, 9, o)), ema21: ind(ema(v, 21, o)),
-      atr: ind(atrWilder(v, 14, o)),
+      atr: ind(atrWilder(v, 14, o)), atr_simples: ind(atrSimples(v, 14, o)),
       volume: ind(volume(v, o), { negociado: volume(v, o).negociado, financeiro_estimado: volume(v, o).financeiro_estimado }),
       rvol: ind(rv, { numerador: rv.numerador, denominador: rv.denominador, janela: rv.janela, aviso: rv.aviso }),
       obv: ind(obvR, { ultimo: obvR.ultimo, inicio: obvR.inicio, barras: obvR.barras }),
       estrutura: Object.assign(estrutura(pv), { timeframe: v.timeframe, candle: a.candle }),
       tendencias: b.length >= 60 && eDiario(v.timeframe) ? tendencias(v, { agora: v.atualizado_em, ativo: v.ativo }) : null,
-      fibonacci: fibonacci(v, pv, { timeframe: v.timeframe, dir: opt.dir })
+      fibonacci: fibonacci(v, pv, { timeframe: v.timeframe, dir: opt.dir }),
+      fibonacci_conjuntos: fibonacciConjuntos(v, pv, { timeframe: v.timeframe, dir: opt.dir }),
+      frescor: ultVal ? frescor({ dataReferencia: ult.data, agora: v.atualizado_em, mercado: v.mercado, parcial: false, origem: 'serie', ativo: v.ativo }) : null
     };
   }
   function texto(p) {
@@ -430,6 +525,12 @@
   const num = (x) => ok(x) || (x && typeof x === 'object');
   function validar(leituras, opt) {
     const tol = Object.assign({}, TOL, (opt && opt.tolerancias) || {});
+    /* v1533: com { mercado, agora } a data de cada leitura vira SESSÃO (calendário de pregões) e o atraso é contado em pregões; sem isso vale a comparação textual de datas (v1531). */
+    const cal = opt && opt.mercado ? calendario(opt.mercado, opt) : null, agoraV = opt && opt.agora !== undefined ? opt.agora : null;
+    const sess = (l) => (cal ? cal.sessaoDe(l.referencia_instante || l.data_referencia) : String(l.data_referencia));
+    const ultimaFechada = cal && agoraV !== null && opt.verificarFonte ? cal.ultimaSessaoFechada(agoraV) : null;
+    const pl = (n) => n + (n === 1 ? ' pregão' : ' pregões');
+    const atrasoTxt = (l, mx) => nome(l) + ' (' + l.data_referencia + (l.referencia_instante && l.referencia_instante !== l.data_referencia ? ', instante ' + l.referencia_instante : '') + (cal ? ', sessão ' + sess(l) + ': atrasado ' + pl(cal.pregoesEntre(sess(l), mx)) : '') + ')';
     const grupos = new Map();
     for (const l of Array.isArray(leituras) ? leituras : []) {
       if (!l || !l.indicador) continue;
@@ -450,16 +551,20 @@
         status = vs.size === 1 ? 'CONFIRMADO' : 'DIVERGENTE';
         explicacao = vs.size === 1 ? 'Todos os módulos usam o timeframe ' + [...vs][0] + '.' : 'Timeframes diferentes entre módulos: ' + lista(ls) + '.';
       } else if (cl === 'data_referencia') {
-        const ds = ls.map((l) => String(l.valor)), mx = ds.slice().sort().pop(), velhos = ls.filter((l) => String(l.valor) < mx);
-        status = velhos.length ? 'DADO DESATUALIZADO' : 'CONFIRMADO';
-        explicacao = velhos.length ? 'Data mais recente ' + mx + '; defasados: ' + lista(velhos) + '.' : 'Todos os módulos referenciam ' + mx + '.';
+        const ss = ls.map((l) => (cal ? cal.sessaoDe(l.referencia_instante || l.valor) : String(l.valor))), mx = ss.slice().sort().pop(), velhos = ls.filter((l, i) => ss[i] < mx);
+        const ate = ultimaFechada && mx < ultimaFechada ? ultimaFechada : null;
+        status = velhos.length || ate ? 'DADO DESATUALIZADO' : 'CONFIRMADO';
+        explicacao = velhos.length ? 'Sessão mais recente ' + mx + '; atrasados: ' + velhos.map((l) => atrasoTxt(Object.assign({}, l, { data_referencia: l.valor }), mx)).join('; ') + '.' + (ate ? ' Nenhuma fonte chegou à última sessão fechada (' + ate + '): falha de atualização da fonte.' : '')
+          : ate ? 'Falha de atualização da fonte: todas referenciam ' + mx + ' e a última sessão fechada é ' + ate + ' (' + pl(cal.pregoesEntre(mx, ate)) + ' de atraso).'
+          : 'Todos os módulos referenciam a sessão ' + mx + (cal && agoraV !== null && cal.eUtil(partesLocal(agoraMs(agoraV), cal.tz).data) === false ? ' (hoje não há pregão: última sessão disponível, dado atual)' : '') + '.';
       } else {
         const parc = ls.filter((l) => l.candle === 'parcial' || l.parcial === true), tfs = new Set(ls.map((l) => String(l.timeframe || '')));
-        const datas = ls.map((l) => l.data_referencia).filter(Boolean), mx = datas.slice().sort().pop(), velhos = mx ? ls.filter((l) => l.data_referencia && l.data_referencia < mx) : [];
+        const datas = ls.filter((l) => l.data_referencia).map(sess), mx = datas.slice().sort().pop(), velhos = mx ? ls.filter((l) => l.data_referencia && sess(l) < mx) : [];
+        const ate = ultimaFechada && mx && mx < ultimaFechada && !ls.some((l) => l.agregado) ? ultimaFechada : null; // barra semanal/mensal fechada é legitimamente mais antiga que a última sessão
         const valid = ls.filter((l) => num(l.valor));
         if (parc.length) { status = 'DADO PARCIAL'; explicacao = 'Leitura com candle parcial (' + lista(parc) + '): não comparável com leituras de candle fechado' + (parc.length < ls.length ? ' (' + lista(ls.filter((l) => !parc.includes(l))) + ')' : '') + '. Nenhum valor foi tomado como correto.'; }
         else if (tfs.size > 1) { status = 'NÃO VERIFICÁVEL'; explicacao = 'Timeframes diferentes (' + [...tfs].join(', ') + '): valores não são comparáveis. ' + lista(ls) + '.'; }
-        else if (velhos.length) { status = 'DADO DESATUALIZADO'; explicacao = 'Data de referência mais recente é ' + mx + '; defasados: ' + velhos.map((l) => nome(l) + ' (' + l.data_referencia + ')').join(', ') + '. A diferença de valores, se houver, vem da data e não foi tratada como divergência.'; }
+        else if (velhos.length || ate) { status = 'DADO DESATUALIZADO'; explicacao = velhos.length ? 'Sessão de referência mais recente é ' + mx + '; atrasados: ' + velhos.map((l) => atrasoTxt(l, mx)).join(', ') + '. A diferença de valores, se houver, vem da data e não foi tratada como divergência.' + (ate ? ' Nenhuma fonte chegou à última sessão fechada (' + ate + '): falha de atualização da fonte.' : '') : 'Falha de atualização da fonte: a sessão mais recente é ' + mx + ' e a última sessão fechada é ' + ate + ' (' + pl(cal.pregoesEntre(mx, ate)) + ' de atraso).'; }
         else if (valid.length < 2) { status = 'NÃO VERIFICÁVEL'; explicacao = 'Menos de duas leituras com valor numérico: ' + lista(ls) + '.'; }
         else if (valid.every((l) => dentro(l.valor, valid[0].valor, t))) { status = 'CONFIRMADO'; explicacao = valid.length + ' módulos concordam dentro da tolerância de ' + t + ': ' + lista(valid) + '.'; }
         else { status = 'DIVERGENTE'; explicacao = 'Valores diferentes além da tolerância de ' + t + ' (mesmo timeframe e data): ' + lista(valid) + '. Nenhum foi escolhido; é preciso conferir método e série de cada módulo.'; }
@@ -470,5 +575,5 @@
     return { indicadores, resumo, tudo_confirmado: Object.keys(indicadores).length > 0 && resumo['CONFIRMADO'] === Object.keys(indicadores).length };
   }
 
-  return Object.freeze({ VERSAO, velas, rsiWilder, sma, ema, atrWilder, volume, rvol, obv, pivos, estrutura, agregar, tendencias, fibonacci, fibonacciTexto, pacote, texto, validar, rsiSerie, _alvo: alvo });
+  return Object.freeze({ VERSAO, velas, rsiWilder, sma, ema, atrWilder, volume, rvol, obv, pivos, estrutura, agregar, tendencias, REGRA_TENDENCIA, fibonacci, fibonacciConjuntos, fibAncorasId, fibonacciTexto, atrSimples, calendario, frescor, hash, pacote, texto, validar, rsiSerie, _alvo: alvo });
 });
