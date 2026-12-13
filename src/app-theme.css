@@ -10556,3 +10556,7 @@ html:root[data-v427-tema="claro"] .cc-kpi-val.cc-val-acc{color:#0369a1}
 .lv1531-st[data-st="DIVERGENTE"]{color:#F87171}
 .lv1531-st[data-st="NÃO VERIFICÁVEL"]{color:#94A3B8}
 .lv1531-st[data-st="DADO PARCIAL"],.lv1531-st[data-st="DADO DESATUALIZADO"]{color:#FBBF24}
+
+/* v1533 — cartões do Boletim que abrem a carteira: mesmo visual do KPI, agora como botão */
+button.rtq-kpi-link{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;min-height:40px;-webkit-appearance:none;appearance:none}
+button.rtq-kpi-link:focus-visible{outline:2px solid #F59E0B;outline-offset:2px}

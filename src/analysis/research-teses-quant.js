@@ -6079,7 +6079,7 @@ function renderCentralTeses(manualHtml){
    '<button type="button" class="btn s" data-rtq-carrossel-rel="'+E(modoRel)+'">Carrossel (5 PNGs)</button>'+
    '<button type="button" class="btn s" data-rtq-pdf-rel="'+E(modoRel)+'">Exportar PDF</button></div>'+
    '<div class="rtq-kpis">'+
-   [['Carteira BR',(rel.retMensal>=0?'+':'')+fmt(rel.retMensal,2)+'%'],['Ações EUA',(rel.retUS>=0?'+':'')+fmt(rel.retUS,2)+'%'],['FIIs (cota)',(rel.retFii>=0?'+':'')+fmt(rel.retFii,2)+'%'],['ETFs',(rel.retEtf>=0?'+':'')+fmt(rel.retEtf,2)+'%'],['Swing Trade',rel.metSwing.total+' ('+rel.metSwing.abertas+' ab.)'],['Opções ('+rel.opsProfit+' Profit)',(rel.retOps>=0?'+':'')+fmt(rel.retOps,1)+'%']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+   [['Carteira BR',(rel.retMensal>=0?'+':'')+fmt(rel.retMensal,2)+'%'],['Ações EUA',(rel.retUS>=0?'+':'')+fmt(rel.retUS,2)+'%'],['FIIs (cota)',(rel.retFii>=0?'+':'')+fmt(rel.retFii,2)+'%'],['ETFs',(rel.retEtf>=0?'+':'')+fmt(rel.retEtf,2)+'%'],['Swing Trade',rel.metSwing.total+' ('+rel.metSwing.abertas+' ab.)'],['Opções ('+rel.opsProfit+' Profit)',(rel.retOps>=0?'+':'')+fmt(rel.retOps,1)+'%']].map(([l,v],i)=>{/* v1533: cada cartão do boletim abre a carteira dele (antes era só texto e o toque não fazia nada). */const k=['mensal','us','fiis','etfs','tec','opcoes'][i];return '<button type="button" class="rtq-kpi rtq-kpi-link" data-rtq-sub="'+k+'" aria-label="Abrir '+E(l)+'"><span>'+l+'</span><b>'+E(v)+'</b></button>'}).join('')+'</div>'+
    '<pre class="rtq-rel-pre">'+E(rel.texto)+'</pre>';
  }
  return head+'<div class="rtq-body">'+body+'</div></div>';

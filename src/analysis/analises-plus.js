@@ -1826,9 +1826,24 @@ function view(tab){if(tab)st.tab=tab;css();const html=corpo();st._viewHtml=html;
 // v1475: na atualização de cotação a tela é ajustada no lugar (só o texto e os atributos que mudaram),
 // sem recriar logos, cartões e linhas. Antes o innerHTML inteiro era trocado a cada tique e o Research piscava.
 function apMantem(n){return n==='open'||/^data-.*-init$/.test(n)}
-function apMorph(a,b){const ac=[...a.childNodes],bc=[...b.childNodes];
- if(ac.length!==bc.length){a.replaceChildren(...bc);return}
+/* v1533: campo com foco (busca, Meus Estudos, teses) nunca é recriado por um render — recriar tira o foco e
+ * fecha o teclado do iPhone a cada cotação ou carga de dados. O nó focado fica; só os vizinhos mudam. */
+const apFocado=()=>{const f=d.activeElement;return f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.nodeName)&&!/^(checkbox|radio|button|submit|range|file)$/i.test(f.type||'')?f:null};
+function apMorph(a,b){const ac=[...a.childNodes],bc=[...b.childNodes],foco=apFocado();
+ if(ac.length!==bc.length){if(!foco||!a.contains(foco)){a.replaceChildren(...bc);return}
+  /* Quantidade de filhos mudou: o ramo que contém o campo focado fica no lugar (sem sair do DOM) e é
+   * atualizado pelo equivalente novo (mesmo id, ou mesma tag e classe); os demais filhos são trocados. */
+  const fx=ac.find(n=>n===foco||n.contains?.(foco)),chave=n=>n.nodeType===1?(n.id?'#'+n.id:n.nodeName+'.'+n.className):'';
+  let j=bc.findIndex(n=>n.nodeType===1&&fx.id&&n.id===fx.id);if(j<0)j=bc.findIndex(n=>chave(n)===chave(fx));
+  if(j<0){a.replaceChildren(...bc);return}
+  for(const n of ac)if(n!==fx)n.remove();
+  for(let k=0;k<j;k++)a.insertBefore(bc[k],fx);
+  for(let k=bc.length-1;k>j;k--)fx.after(bc[k]);
+  if(fx!==foco&&fx.nodeType===1&&bc[j].nodeType===1){for(const at of [...fx.attributes])if(!bc[j].hasAttribute(at.name)&&!apMantem(at.name))fx.removeAttribute(at.name);for(const at of [...bc[j].attributes])if(fx.getAttribute(at.name)!==at.value)fx.setAttribute(at.name,at.value);apMorph(fx,bc[j])}
+  return}
  for(let i=0;i<ac.length;i++){const x=ac[i],y=bc[i];
+  if(foco&&x===foco){for(const at of [...y.attributes])if(at.name!=='value'&&x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);continue}
+  if(foco&&x.nodeType===1&&x.contains(foco)&&(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName)){continue}
   /* v1500: a ficha do ativo encaixada não é recriada pela atualização de cotação. */
   if(x.nodeType===1&&y.nodeType===1&&x.hasAttribute('data-fa-host')&&y.hasAttribute('data-fa-slot'))continue;
   if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName){a.replaceChild(y,x);continue}
@@ -1841,7 +1856,7 @@ function apMorph(a,b){const ac=[...a.childNodes],bc=[...b.childNodes];
   apMorph(x,y)}}
 function render(suave){const el=d.getElementById('ap-root');if(!el){qPortal();return}aplicaProfit();qPortal();const html=corpo();const anterior=el._apHtml!==undefined?el._apHtml:el.hasAttribute('data-ap-v')?st._viewHtml:undefined;if(anterior===html&&el.childElementCount>0){el._apHtml=html;faEncaixa(el);w.DiarioFichaExtras1390?.hidratar?.(el);w.DiarioCaixaReal?.hidratar?.(el);w.DiarioPreco?.pintar?.(el);return;}
  const abertos=[...el.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
- if(suave==='cotacao'&&el.childElementCount>0){const t=d.createElement('template');t.innerHTML=html;apMorph(el,t.content);el._apHtml=html;}else{
+ if((suave==='cotacao'||(apFocado()&&el.contains(apFocado())))&&el.childElementCount>0){const t=d.createElement('template');t.innerHTML=html;apMorph(el,t.content);el._apHtml=html;}else{
  w.DiarioScrollAbas?.capture(el);const sc=el.querySelector('.ap-scroll')?.scrollLeft;el.innerHTML=html;el._apHtml=html;faEncaixa(el);
  if(abertos.length){const set=new Set(abertos);el.querySelectorAll('details').forEach(dt=>{const k=dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50);if(k&&set.has(k))dt.open=true;});}
  if(sc)el.querySelector('.ap-scroll')&&(el.querySelector('.ap-scroll').scrollLeft=sc);w.DiarioScrollAbas?.restore(el);}

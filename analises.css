@@ -1275,3 +1275,7 @@ html[data-v427-tema=claro] .me-div{color:#92400E}
 #an-root .cm1530-parecer[data-cm1530-status="falhou"],#an-root .cm1530-parecer[data-cm1530-status="tempo"]{border-color:rgba(239,68,68,.35)}
 #an-root .cm1530-falha{color:#F87171;margin:0}
 #an-root .cm1530-audit{font-variant-numeric:tabular-nums}
+
+/* v1533 — cartões do Boletim que abrem a carteira (botão com o visual do KPI) */
+button.rtq-kpi.rtq-kpi-link{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;min-height:40px;-webkit-appearance:none;appearance:none}
+button.rtq-kpi.rtq-kpi-link:focus-visible{outline:2px solid #F59E0B;outline-offset:2px}
