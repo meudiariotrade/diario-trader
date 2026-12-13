@@ -229,13 +229,15 @@ async function build(job){
   }
  }
  if(fitEditorial)writeReport(partes[0]);
- else writeReport(content);
+ else writeReport(job.comando?.modo==='TECNICO'?sanitizarDetalhesTecnicosV1543(content):content);
  if(charts.length&&w.DiarioLivermoreGraficos?.renderAll)await garantirMotorTecnico();
  let chartCount=0;
+ const bundlesV1543=[];
  for(const chart of charts){
   if(!candlesConferidos(chart))continue;
   if(w.DiarioLivermoreGraficos?.renderAll){
    const bundle=w.DiarioLivermoreGraficos.renderAll({ticker:chart.ticker||'ATIVO',candles:chart.candles,analysis:chart.mapa?.analysis,tf:'1d',theme:'light'});
+   bundlesV1543.push({chart,bundle});
    const ordered=fitEditorial?[...bundle.charts].sort((a,b)=>Number(b.kind==='projection')-Number(a.kind==='projection')):bundle.charts;
    for(const ch of ordered){
     if(!ch.png)continue;
@@ -265,10 +267,14 @@ async function build(job){
   }
  }
  if(fitEditorial){
-  const detalhes=(partes[1]||'').replace(/^### Contexto para estruturação com opções\n[\s\S]*?(?=^#{1,4} |^Data dos dados:|$(?![\s\S]))/gm,section=>{
+  const detalhesRaw=(partes[1]||'').replace(/^### Contexto para estruturação com opções\n[\s\S]*?(?=^#{1,4} |^Data dos dados:|$(?![\s\S]))/gm,section=>{
    options.push(section.trim());return '';
   });
-  if(detalhes.trim())writeReport(detalhes.split('\n').filter(text=>!readings.has(text.trim())).join('\n'));
+  const resumoLimpo=resumoTecnicoLivermoreV1543(bundlesV1543);
+  if(resumoLimpo)writeReport(resumoLimpo);
+  const detalhesLimpos=sanitizarDetalhesTecnicosV1543(detalhesRaw);
+  const linhasRestantes=detalhesLimpos.split('\n').filter(text=>!readings.has(text.trim())).join('\n').trim();
+  if(linhasRestantes&&!/^# Dados e cálculos\s*$/i.test(linhasRestantes))writeReport(linhasRestantes);
   if(options.length)writeReport(options.join('\n\n'));
  }
  if(!chartCount){add();line('GRÁFICOS NÃO DISPONÍVEIS PARA ESTE ESTUDO',true);
@@ -526,5 +532,82 @@ async function shareDossie18(ativo,opts={},ticket=null){
  try{return await w.DiarioPDFiOS.deliver(await buildDossie18(ativo,opts),'Dossiê Completo 18 Capítulos — Diário de Trader',ticket)}
  catch(e){ticket?.close?.();throw e}
 }
-w.DiarioPesquisaPDF={build,share,DOSSIE_18_CAPITULOS,buildGraham,shareGraham,buildDossie18,shareDossie18};
+function sanitizarDetalhesTecnicosV1543(markdown){
+ return String(markdown||'')
+  .replace(/^#{2,4}\s*(?:Indicadores\s*\(motor central\)|Fibonacci rotulado|Fibonacci do motor central[^\n]*|Confer[eê]ncia entre m[oó]dulos)\s*\n[\s\S]*?(?=^#{1,4}\s|^Data dos dados:|$(?![\s\S]))/gim,'')
+  .replace(/^.*(?:_Assinatura da s[eé]rie:|https?:\/\/query[12]\.finance\.yahoo\.com\/\S+|\{"A"\s*:\s*[\d.-]+\s*,\s*"B"\s*:\s*[\d.-]+\}).*$/gim,'')
+  .replace(/\n{3,}/g,'\n\n')
+  .trim();
+}
+function resumoTecnicoLivermoreV1543(bundles){
+ if(!Array.isArray(bundles)||!bundles.length)return '';
+ const num=(v,d=2)=>Number.isFinite(Number(v))?Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}):null;
+ const dt=(t)=>{if(!t)return '';const ms=Number(t)<1e11?Number(t)*1000:Number(t);if(!Number.isFinite(ms))return String(t);const d=new Date(ms);return Number.isFinite(d.getTime())?d.toLocaleDateString('pt-BR'):'';};
+ const out=[];
+ for(const item of bundles){
+  const tk=String(item?.chart?.ticker||item?.bundle?.ticker||'ATIVO').toUpperCase();
+  const isUS=/^[A-Z]{1,5}(?:\.[A-Z])?$/.test(tk)&&!/\d/.test(tk);
+  const moeda=isUS?'US$ ':'R$ ';
+  const px=(v)=>Number.isFinite(Number(v))&&Number(v)>0?moeda+num(v,2):'n/d';
+  const an=item?.bundle?.analysis||item?.chart?.mapa?.analysis||{};
+  const met=an.metrics||{},dow=an.structure?.dow||{},ic=an.structure?.impulseCorrection||{},syn=item?.bundle?.synthesis||{};
+  const close=Number(an.price)||Number(syn.price)||Number(item?.bundle?.central?.preco)||null;
+  const ult=item?.bundle?.central?.ultimoCandle||item?.chart?.mapa?.ultimoCandle||item?.chart?.as_of||'';
+  const rows=[];
+  if(Number.isFinite(close)&&close>0)rows.push(['Fechamento (diário)',px(close)+(ult?' · '+ult:'')]);
+  const mm=[];
+  if(Number.isFinite(met.sma20)&&met.sma20>0)mm.push('MM20 '+px(met.sma20));
+  if(Number.isFinite(met.sma50)&&met.sma50>0)mm.push('MM50 '+px(met.sma50));
+  if(Number.isFinite(met.sma200)&&met.sma200>0)mm.push('MM200 '+px(met.sma200));
+  if(mm.length){
+   const pos20=Number.isFinite(close)&&Number.isFinite(met.sma20)?(close>=met.sma20?'preço acima da MM20':'preço abaixo da MM20'):'';
+   rows.push(['Médias diárias',mm.join(' · ')+(pos20?' ('+pos20+')':'')]);
+  }
+  const mmw=[];
+  if(Number.isFinite(met.sma10w)&&met.sma10w>0)mmw.push('MM10s '+px(met.sma10w));
+  if(Number.isFinite(met.sma40w)&&met.sma40w>0)mmw.push('MM40s '+px(met.sma40w));
+  if(mmw.length)rows.push(['Médias semanais',mmw.join(' · ')]);
+  const fase=ic.phase==='retomada'?'retomada confirmada':ic.phase==='impulso'?'impulso':ic.phase==='correcao'?'correção':'em definição';
+  if(dow.primaryTrend)rows.push(['Tendência (Dow)',String(dow.primaryTrend)+' · estrutura em '+fase]);
+  if(Number.isFinite(met.rsi14)){
+   const r=Number(met.rsi14);
+   const rLbl=r>=70?'sobrecomprado':r<=30?'sobrevendido':r>=55?'força compradora':r<=45?'pressão vendedora':'neutro';
+   rows.push(['IFR 14 (Wilder)',num(r,1)+' · '+rLbl]);
+  }
+  if(Number.isFinite(met.atr14)&&met.atr14>0){
+   const pctAtr=Number.isFinite(close)&&close>0?' ('+num(met.atr14/close*100,2)+'% do preço)':'';
+   rows.push(['Volatilidade (ATR 14)',px(met.atr14)+pctAtr]);
+  }
+  const rvol=Number.isFinite(syn.rvol)?syn.rvol:Number.isFinite(met.rvol)?met.rvol:null;
+  if(Number.isFinite(rvol)&&rvol>0){
+   const rvLbl=rvol>=1.3?'volume forte (acima da média)':rvol<0.85?'volume fraco (abaixo da média)':'volume na média';
+   rows.push(['Volume relativo (RVOL 20p)',num(rvol,2)+'x · '+rvLbl]);
+  }
+  if(syn.obvResumo)rows.push(['Fluxo / OBV',syn.obvResumo]);
+  if(syn.polaridade&&Number.isFinite(syn.polaridade.price))rows.push(['Polaridade',String(syn.polaridade.kind||'Nível de polaridade')+' em '+px(syn.polaridade.price)]);
+  if(syn.cenarios?.comprador)rows.push(['Cenário comprador','Gatilho: '+syn.cenarios.comprador.gatilho+' | Alvo: '+syn.cenarios.comprador.alvo+' | Invalidação: '+syn.cenarios.comprador.invalidacao]);
+  if(syn.cenarios?.vendedor)rows.push(['Cenário vendedor','Gatilho: '+syn.cenarios.vendedor.gatilho+' | Alvo: '+syn.cenarios.vendedor.alvo+' | Invalidação: '+syn.cenarios.vendedor.invalidacao]);
+  if(rows.length){
+   out.push('### Painel Técnico Objetivo — '+tk+'\n\n| Indicador | Leitura técnica |\n|---|---|\n'+rows.map(([k,v])=>'| '+k+' | '+String(v).replace(/\|/g,'/')+' |').join('\n'));
+  }
+  const fib=an.fib||{},ret=fib.structuralRetracement||fib.retracement,proj=fib.projection;
+  const fibRows=[];
+  if(ret?.levels?.length){
+   for(const n of ret.levels)if(Number.isFinite(n?.price)&&n.ratio>0&&n.ratio<1)fibRows.push(['Retração',n.label||num(n.ratio*100,1)+'%',px(n.price)]);
+  }
+  if(proj?.ready&&proj?.levels?.length){
+   for(const n of proj.levels)if(Number.isFinite(n?.price))fibRows.push(['Projeção',n.label||num(n.ratio*100,1)+'%',px(n.price)]);
+  }
+  if(fibRows.length){
+   const anc=[];
+   if(ret?.anchors?.A)anc.push('A '+px(ret.anchors.A.price)+(dt(ret.anchors.A.time)?' ('+dt(ret.anchors.A.time)+')':''));
+   if(ret?.anchors?.B)anc.push('B '+px(ret.anchors.B.price)+(dt(ret.anchors.B.time)?' ('+dt(ret.anchors.B.time)+')':''));
+   const cAnc=proj?.anchors?.C||ret?.anchors?.C;
+   if(cAnc)anc.push('C '+px(cAnc.price)+(dt(cAnc.time)?' ('+dt(cAnc.time)+')':''));
+   out.push('### Níveis de Fibonacci (Leitura dos Gráficos — '+tk+')\n\n'+(anc.length?'Âncoras do gráfico diário: '+anc.join(' · ')+'.\n\n':'')+'| Tipo | Nível | Preço |\n|---|---|---|\n'+fibRows.map(r=>'| '+r.join(' | ')+' |').join('\n'));
+  }
+ }
+ return out.join('\n\n');
+}
+w.DiarioPesquisaPDF={build,share,DOSSIE_18_CAPITULOS,buildGraham,shareGraham,buildDossie18,shareDossie18,sanitizarDetalhesTecnicosV1543,resumoTecnicoLivermoreV1543};
 })(window);

@@ -44286,7 +44286,7 @@ function aureaRota(texto) {
         [...(t.match(/\b[a-zA-Z]{4}(?:3|4|5|6|7|8|11B?)\b/g) || []),...Array.from(t.matchAll(/\b(?:ticker|NASDAQ|NYSE|AMEX)\s*:\s*([A-Za-z]{1,5}(?:\.[A-Za-z])?)\b/gi),x=>x[1])].map((x) => x.toUpperCase()),
       ),
     ].slice(0, 4),
-    forcado = n.match(/^\s*@(schwartz|graham|livermore|munger|markowitz|dow|dalio|helmer)\b/);
+    forcado = n.match(/^\s*@(schwartz|graham|livermore|munger|markowitz|dow|dalio|helmer)\b/) || n.match(/^\s*(schwartz|graham|livermore|munger|markowitz|dalio|helmer)\b(?:\s*[:,–-]|\s+)/);
   const usStandalone=t.trim().match(/^(?:@graham\s+)?\$?([A-Z]{1,5}(?:\.[A-Z])?)$/),usTagged=Array.from(t.matchAll(/(?:^|\s)\$([A-Z]{1,5}(?:\.[A-Z])?)\b/g),x=>x[1]);
   const blocked=new Set(["BR","EUA","US","USD","BRL","ROE","ROIC","FCF","DCF","PEG","CET","DY","ETF","FII","PIB","FED","SELIC","IBOV","BCB","CVM","SEC","ITR","DFP","DRE","BPA","BPP","LPA","VPA","DPA","ATR","OBV","RSI","IFR","CDI","IPCA","IGPM","WIN","WDO","DI","DXY","CPI","PCE","PMI","FOMC","CNPI","B3","PDF","CSV","JSON","HTML","API","IA","OK","SIM","NAO","COM","SEM","POR","QUE","MAS","PARA","UMA","DOS","DAS"]);
   /* v1534: Reconhece tickers dos EUA em frases naturais e nomes de empresas BR/EUA. */

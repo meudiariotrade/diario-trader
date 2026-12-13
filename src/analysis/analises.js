@@ -51,6 +51,11 @@ ${f.obv?`<p class="an-swf-sub">OBV agora: ${(venda?f.obv.venda:f.obv.compra)?'�
    if(isFund){
     out=out.replace(/(?:^|\n)#{2,4}\s*(?:\d+\.\s*)?(?:Teoria de Dow|Ondas de Elliott|Price action|An[aá]lise t[eé]cnica|Contexto para op[cç][oõ]es)[^\n]*[\s\S]*?(?=\n#{1,4}\s|\n---|\nData dos dados:|$)/gi,'\n');
    }
+   if(modo==='TECNICO'||conselhoId==='livermore'){
+    out=out
+     .replace(/(?:^|\n)#{2,4}\s*(?:Indicadores\s*\(motor central\)|Fibonacci rotulado|Fibonacci do motor central[^\n]*|Confer[eê]ncia entre m[oó]dulos)\s*\n[\s\S]*?(?=\n#{1,4}\s|\nData dos dados:|$)/gi,'\n')
+     .replace(/^.*(?:_Assinatura da s[eé]rie:|https?:\/\/query[12]\.finance\.yahoo\.com\/\S+|\{"A"\s*:\s*[\d.-]+\s*,\s*"B"\s*:\s*[\d.-]+\}).*$/gim,'');
+   }
    return out.replace(/\n{3,}/g,'\n\n').trim();
   };
   const reportMd=result?.texto?cleanReport(result.texto):'';

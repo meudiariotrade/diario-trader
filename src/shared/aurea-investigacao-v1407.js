@@ -2600,10 +2600,11 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     if (q.length < 4) return false;
     const low = q.toLowerCase();
 
-    // Não intercepta se o usuário citou um ticker B3 explícito (ex.: PETR4, VALE3) ou "ticker: AAPL"
-    if (/\b[A-Z]{4}\d{1,2}\b/.test(q) || /\bticker\s*:/i.test(q)) return false;
-    // Não intercepta comandos explícitos de outros especialistas (@dalio, @helmer, etc.)
-    if (/^@(dalio|helmer|livermore|schwartz|markowitz|dow|graham|munger)\b/i.test(low)) return false;
+    // v1543: Não intercepta ticker B3 explícito em qualquer caixa (ex.: PETR4, bbas3) ou "ticker: AAPL"
+    if (/\b[a-z]{4}(?:3|4|5|6|7|8|11b?)\b/i.test(q) || /\bticker\s*:/i.test(q)) return false;
+    // v1543: Não intercepta comandos explícitos de especialistas (com ou sem @) nem pedidos de análise técnica
+    if (/^@?(dalio|helmer|livermore|schwartz|markowitz|graham|munger)\b/i.test(low) || /^@dow\b/i.test(low)) return false;
+    if (/\b(an[aá]lise\s+t[eé]cnica|gr[aá]fico|suporte|resist[eê]ncia|fibonacci|piv[oô]|price\s+action)\b/i.test(low)) return false;
 
     const cmd = interpretarComandoInvestigacao(q);
     // Comandos de investigação explícitos ou busca por ações/empresas com critérios quantitativos
