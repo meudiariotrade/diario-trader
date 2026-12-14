@@ -4891,7 +4891,22 @@ async function aureaConselhoMultiV1530(e,opt,ids){
     const pk1531=dossie?.pacote_v1531||null,ref1531=pk1531?{assinatura:pk1531.assinatura,data_referencia:pk1531.candle_referencia?.data||null,fonte:pk1531.fonte||null,timeframe:pk1531.timeframe||"1d"}:null;
     /* v1531: UMA referência de dados para todos os especialistas (mesmo pacote central, mesma assinatura, mesma data). */
     const refTxt=ref1531?"\n[REFERÊNCIA DE DADOS COMUM A TODOS OS ESPECIALISTAS · série "+ref1531.assinatura+" · último candle fechado "+ref1531.data_referencia+" · fonte "+(ref1531.fonte||"N/D")+"]":"";
-    const dossieTxt=aureaDossieTextoV1048(dossie)+refTxt;
+    /* v1550: hierarquia única dos 3 graus de reversão para Livermore, Dow e Consolidação (nunca critérios concorrentes). */
+    const hierarquiaTxt1550=(()=>{
+      if(!dossie)return "";
+      const f2=v=>Number.isFinite(Number(v))?Number(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}):null;
+      const baixa=String(dossie.tendencia_primaria||"").toLowerCase().includes("baixa");
+      const n1=baixa?f2(dossie.resistencias?.[0]):f2(dossie.suportes?.[0]);
+      const fibC=dossie.fibonacci?.ancoras?.C?.preco;
+      const pivoRev=Number.isFinite(Number(fibC))?f2(fibC):f2(dossie.ultimos_pivos?.find(p=>baixa?p.tipo==="topo":p.tipo==="fundo")?.preco);
+      const macro=baixa?f2(dossie.max_52s):f2(dossie.min_52s);
+      const pts=[];
+      if(n1)pts.push("Nível 1 (polaridade/repique de curto prazo): "+n1);
+      if(pivoRev)pts.push("Nível 2 (pivô de reversão da estrutura diária): "+pivoRev);
+      if(macro)pts.push("Nível 3 ("+(baixa?"topo":"fundo")+" macro de 52 semanas): "+macro);
+      return pts.length?"\n[HIERARQUIA TÉCNICA DE REVERSÃO · "+dossie.ticker+": "+pts.join(" | ")+". Preserve esta classificação em todas as etapas.]":"";
+    })();
+    const dossieTxt=aureaDossieTextoV1048(dossie)+hierarquiaTxt1550+refTxt;
     if(!ativo())return;
     const web1435=!a&&aureaPrecisaWebV1435(q,rotaBase)?await aureaWebV1435(rotaBase,q,tk1048||rotaBase.tickers?.[0],controller.signal):{texto:"",total:0,fontes:[]};
     if(!ativo())return;
@@ -4902,8 +4917,15 @@ async function aureaConselhoMultiV1530(e,opt,ids){
       if(id==="livermore"&&tk1048&&!rotaBase.tema&&!a)return aureaLivermoreV1531(tk1048,dossie,q,sinal,titular);
       if(id==="graham"&&!a){
         const refPJ=aureaRefPrecoJustoV1539(rota.tickers);
-        const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{})},sinal,titular);
-        return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014):[]};
+        const chamarGraham=async()=>{
+          const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub.slice(0,4000),biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{})},sinal,titular);
+          return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014):[]};
+        };
+        try{return await chamarGraham();}
+        catch(eg){
+          if(!controller.signal.aborted&&/load failed|failed to fetch|network|timeout|502|503|504|incompat/i.test(String(eg?.message||eg)))return chamarGraham();
+          throw eg;
+        }
       }
       const seg1534=aureaMontarTextoSeguroV1534(q+(refTxt||""),"","",4500);
       const ctx1539=aureaMontarContextoV1539(dossieTxt,web1435.texto||"",12000);
@@ -4972,12 +4994,15 @@ async function aureaConselhoMultiV1530(e,opt,ids){
       if(consolidacao.invalidacao)obsCons1544.push("Invalidação: "+consolidacao.invalidacao);
       for(const lc of (consolidacao.lacunas||[]))if(lc)lacCons1544.push(lc);
     }
+    const avisoParcial1550=recebidos.length<ids.length?"("+recebidos.length+" de "+ids.length+" pareceres recebidos; especialistas sem resposta exibidos como indisponíveis abaixo.) ":"";
     const resposta={titulo:"Conselho · "+nomes,confianca:recebidos.length===ids.length&&!aviso1531?"média":"baixa",
-      resumo:(aviso1531?aviso1531+" ":"")+(consolidacao.status==="ok"?consolidacao.sintese:(recebidos.length+" de "+ids.length+" pareceres recebidos. "+consolidacao.motivo)),
+      resumo:(aviso1531?aviso1531+" ":"")+avisoParcial1550+(consolidacao.status==="ok"?consolidacao.sintese:(recebidos.length+" de "+ids.length+" pareceres recebidos. "+consolidacao.motivo)),
       ...(expCons1544.length?{explicacao:expCons1544}:{}),
       ...(obsCons1544.length?{o_que_observar:obsCons1544}:{}),
       ...(lacCons1544.length?{lacunas:lacCons1544}:{}),
-      visoes:recebidos.map(p=>({escola:p.nome+" · "+p.papel,argumento:fmtParecer1544(p.resposta)})),
+      visoes:pareceres.map(p=>p.status==="ok"
+        ?{escola:p.nome+" · "+p.papel,argumento:fmtParecer1544(p.resposta)}
+        :{escola:p.nome+" · "+p.papel+" (indisponível)",argumento:"Parecer indisponível nesta rodada ("+String(p.motivo||"falha na consulta").slice(0,140)+"). Não contabilizado como parecer recebido."}),
       multi_v1530:{pareceres,registro:{...registro,armazenadas:pareceres.map(p=>p.id)},consolidacao,referencia:ref1531}};
     if(val1531)resposta.validacao_v1531=val1531;
     if(dossie)resposta.dossie_v1048=dossie;

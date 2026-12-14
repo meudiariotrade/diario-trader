@@ -421,9 +421,13 @@
    if(!r)return `Ainda não há perna macro confirmada nos pavios fechados de ${ticker} para ancorar retração de Fibonacci sem distorção. Sem amplitude dominante validada, evita-se forçar níveis artificiais; o próximo passo é aguardar pivôs A e B confirmados para mapear defesa e polaridade nos dois sentidos.${jumpWarn}`;
    const def=r.defenseZone||[];
    const lv=r.levels.map(l=>l.label+' ('+fmt(l.price)+')').join(', ');
-   return `A perna dominante de ${r.direction} foi ancorada nos pavios reais de A (${fmt(r.anchors.A.price)}) a B (${fmt(r.anchors.B.price)}), demarcando retrações em ${lv}`+(r.anchors.C?` e ponto C em ${fmt(r.anchors.C.price)} (${fmt(r.depthPct,1)}% de correção).`:'.')+
-    ` A zona de defesa entre 61,8% e 78,6% concentra-se de ${fmt(def[0])} a ${fmt(def[1])}`+(r.inDefenseZone?', região onde o preço testa equilíbrio agora.':', funcionando como último filtro antes da reversão estrutural.')+
-    ` Se houver defesa nessa faixa, abre-se oportunidade condicional a favor da perna original; se perder a zona de defesa por fechamento, o fluxo tende a migrar para a ponta oposta até a origem A (${fmt(r.anchors.A.price)}).${jumpWarn}`;
+   const baixa=r.direction==='baixa';
+   const faixaDef=baixa
+    ?` A zona de retração entre 61,8% e 78,6% concentra-se de ${fmt(def[0])} a ${fmt(def[1])}`+(r.inDefenseZone?', região de resistência onde o preço testa rejeição agora.':', atuando como região de resistência e potencial rejeição vendedora (último filtro antes da reversão estrutural).')+
+     ` Rejeição vendedora nessa faixa favorece a continuidade da tendência de baixa; superação dessa zona por fechamento acima de ${fmt(def[1])} invalida a defesa vendedora e abre migração compradora até a origem A (${fmt(r.anchors.A.price)}).`
+    :` A zona de defesa entre 61,8% e 78,6% concentra-se de ${fmt(def[0])} a ${fmt(def[1])}`+(r.inDefenseZone?', região de suporte onde o preço testa equilíbrio agora.':', funcionando como último filtro de suporte antes da reversão estrutural.')+
+     ` Se houver defesa compradora nessa faixa, abre-se oportunidade condicional a favor da perna de alta; perda dessa zona por fechamento abaixo de ${fmt(def[0])} abre migração vendedora até a origem A (${fmt(r.anchors.A.price)}).`;
+   return `A perna dominante de ${r.direction} foi ancorada nos pavios reais de A (${fmt(r.anchors.A.price)}) a B (${fmt(r.anchors.B.price)}), demarcando retrações em ${lv}`+(r.anchors.C?` e ponto C em ${fmt(r.anchors.C.price)} (${fmt(r.depthPct,1)}% de correção).`:'.')+faixaDef+jumpWarn;
   }
   if(kind==='projection'){
    const p=fib.projection;

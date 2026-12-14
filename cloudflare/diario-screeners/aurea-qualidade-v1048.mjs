@@ -63,6 +63,8 @@ export function conferirNumerosV1048(texto,fonte){
   // v1425: contagem curta só fica isenta quando não é variação ("2%", "+2 p.p.", "3 bps" precisam de lastro).
  if(Number.isInteger(n)&&Math.abs(n)<=12&&!/^\s?(?:%|p\.\s?p\.?|pp\b|bps?\b|pontos?[- ]base)/i.test(full.slice(off+m.length,off+m.length+12)))return m; // contagens curtas
   if(PERIODOS.has(Math.abs(n))&&/\b(dias?|barras?|per[ií]odos?|semanas?|sess[õo]es|preg[õo]es)/i.test(full.slice(off,off+14)))return m;
+  /* v1550: períodos de média móvel ("média móvel de 200 (448,63)", "médias de 20 (482,09), 50 (511,04) e 200 (448,63)") não são valores financeiros sem lastro. */
+  if(PERIODOS.has(Math.abs(n))&&/m[eé]dias?(?:\s+m[oó]ve(?:l|is))?(?:\s+simples|\s+exponencia(?:l|is))?[^.;:\n]{0,55}$/i.test(full.slice(Math.max(0,off-65),off)))return m;
   const a=Math.abs(n);
   const inteiro=!/[.,]\d{1,2}$/.test(m)||/^\d{1,3}(?:\.\d{3})+$/.test(m);
   const ok=base.some(b=>{const d=Math.abs(Math.abs(b)-a);return d<=Math.max(inteiro?.5:.051,Math.abs(b)*.01);});

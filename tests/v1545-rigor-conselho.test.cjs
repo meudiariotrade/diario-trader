@@ -40,7 +40,7 @@ test('v1545: resumoFactualParaEspecialistaV1542 diferencia explicitamente FCF Ma
     },
   ]);
   assert.match(txt, /fcf_margin \(FCF÷Receita\)=20,19/);
-  assert.match(txt, /fcf_yield \(FCF÷Valor de Mercado\/EV\)=1,84/);
+  assert.match(txt, /fcf_yield \(FCF÷Valor de Mercado\)=1,84/);
 });
 
 test('v1545: independência metodológica — Dalio proibido de DCF, Livermore/Dow não recebem múltiplos fundamentalistas', async () => {

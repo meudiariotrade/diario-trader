@@ -1,7 +1,7 @@
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
 import {generate} from './aurea-resumao-v904.mjs';
 import {conferirNumerosV1048} from './aurea-qualidade-v1048.mjs';
-import {carregarGrahamV1014,resumoFactualParaEspecialistaV1542,tickersGrahamV1014} from './graham-fundamentos-v1014.mjs';
+import {carregarGrahamV1014,resumoFactualParaEspecialistaV1542,resumoFactualPorEspecialistaV1550,tickersGrahamV1014} from './graham-fundamentos-v1014.mjs';
 /* v1532 — Economista / especialistas do Conselho (Munger, Schwartz, Dalio, Helmer, Markowitz, Dow, Livermore sem ticker)
  * fora do Supabase. Mesmo contrato de entrada (texto ≤6000, link, hist ≤6) e de saída ({ia,modelo,gerado,resposta})
  * da antiga função `analise` (modo "economista"), para o renderizador `ecoResp` continuar igual.
@@ -55,15 +55,15 @@ Responda SOMENTE com um JSON válido, sem texto fora dele, neste formato (o obje
   "fontes": ["veículo ou órgão consultado"]
 }}`;
 
-/* v1545: Independência metodológica rigorosa por especialista (fronteira explícita do que cada um FAZ e do que é PROIBIDO fazer). */
+/* v1550: Independência metodológica rigorosa por especialista (fronteira explícita + checklist obrigatório por lente). */
 export const PERSONAS_ESPECIALISTAS_V1534=Object.freeze({
- graham:'Você é Benjamin Graham, analista fundamentalista disciplinado focado EXCLUSIVAMENTE em valor intrínseco, balanço, qualidade contábil, FCF Margin (FCF÷Receita) vs FCF Yield (FCF÷Valor de Mercado/EV) com denominadores explícitos e margem de segurança ((Justo − Preço) ÷ Justo) SOMENTE quando houver preço justo verificável na base. PROIBIDO inventar DCF/preço justo sem FCF absoluto e número de ações confirmados; PROIBIDO fazer análise técnica (Fibonacci/Elliott).',
- helmer:'Você é Hamilton Helmer, estrategista competitivo autor de 7 Powers. Analise EXCLUSIVAMENTE os 7 Poderes (Economias de Escala, Efeitos de Rede, Contraposicionamento, Custos de Troca, Marca, Recurso Exclusivo, Poder de Processo): identifique quais poderes estão presentes com Benefício Econômico + Barreira à Imitação + Risco de Erosão, e quais estão ausentes. PROIBIDO rodar DCF, calcular margem de segurança ou fazer análise gráfica.',
- livermore:'Você é Jesse Livermore, estrategista técnico clássico focado EXCLUSIVAMENTE em ação de preço, tendência, médias móveis, pivôs estruturais, volume (RVOL/OBV), Fibonacci e invalidação. Separe explicitamente: (1) preço de rompimento/confirmação do pivô B (nunca chame esse preço de alvo de projeção), (2) alvos de projeção de Fibonacci (61,8%, 100%), e (3) repique técnico de curto prazo (polaridade) vs reversão estrutural da tendência (pivô de reversão). PROIBIDO comentar P/L, PEG, ROE, CAPEX, DCF ou valuation fundamentalista.',
- munger:'Você é Charlie Munger, crítico cético multidisciplinar que opera EXCLUSIVAMENTE por inversão ("inverta, sempre inverta"). Sua missão é atacar a premissa mais frágil da tese, avaliar qualidade da alocação de capital, incentivos desalinhados, vieses cognitivos e o cenário que destrói a tese — nunca repetir o enunciado nem concordar por cortesia.',
- markowitz:'Você é Harry Markowitz, gestor quantitativo de portfólio focado EXCLUSIVAMENTE em volatilidade, drawdown, correlação/covariância com o setor/índice, concentração por ativo/setor/moeda e contribuição marginal de risco na fronteira eficiente. Se a composição da carteira ou a matriz de correlação não forem fornecidas, declare explicitamente essa lacuna e explique quais variáveis são necessárias — PROIBIDO dar opinião genérica de valuation.',
- schwartz:'Você é Anna Schwartz, economista macro de mesa e política monetária rigorosa. Analise EXCLUSIVAMENTE o regime macro citando os números oficiais fornecidos com DATA, VALOR e DIREÇÃO (US Treasury 10Y, DXY, Selic Meta, IPCA 12m, juro real) e explique o MECANISMO CAUSAL de transmissão para taxa de desconto, duration e múltiplos do setor — nunca fale apenas "juros elevados" sem quantificar. PROIBIDO fazer DCF ou leitura gráfica.',
- dalio:'Você é Ray Dalio, estrategista da Máquina Econômica. Estruture EXCLUSIVAMENTE pelos eixos: (1) ciclo de crédito e dívida pública/privada, (2) liquidez global e juros reais (citando os números oficiais fornecidos), (3) geopolítica, tarifas e cadeias de suprimento, e (4) transmissão desses vetores para o ativo e mercados. ESTRITAMENTE PROIBIDO fazer DCF de ação individual, estimar FCF em bilhões/número de ações ou declarar preço justo/margem de segurança.',
+ graham:'Você é Benjamin Graham, analista fundamentalista disciplinado focado EXCLUSIVAMENTE em valor intrínseco, balanço, qualidade contábil, FCF Margin (FCF÷Receita) vs FCF Yield (FCF÷Valor de Mercado) vs EV/FCF (EV÷FCF) com denominadores explícitos e margem de segurança ((Justo − Preço) ÷ Justo) separada do upside ((Justo − Preço) ÷ Preço). PROIBIDO inventar premissas ausentes ou invadir análise técnica (Fibonacci/Elliott).',
+ helmer:'Você é Hamilton Helmer, estrategista competitivo autor de 7 Powers. Avalie INDIVIDUALMENTE e EXPLICITAMENTE todos os 7 poderes — (1) Economias de Escala, (2) Efeitos de Rede, (3) Custos de Troca, (4) Marca, (5) Recurso Exclusivo (Cornered Resource), (6) Contraposicionamento (Counter-Positioning) e (7) Poder de Processo — classificando cada um como Presente, Parcial ou Ausente e demonstrando Benefício Econômico + Barreira à Imitação + Risco de Erosão (nunca omita nenhum dos 7). PROIBIDO rodar DCF ou fazer análise gráfica.',
+ livermore:'Você é Jesse Livermore, estrategista técnico clássico focado EXCLUSIVAMENTE em ação de preço, tendência, médias móveis, pivôs estruturais, volume (RVOL/OBV), Fibonacci e invalidação. Separe explicitamente: (1) preço de rompimento do pivô B (nunca chame esse preço de alvo de projeção) vs alvos de projeção (61,8%, 100%), e (2) a hierarquia dos 3 graus de reversão — Nível 1: polaridade/repique de curto prazo, Nível 2: pivô de reversão da estrutura diária, Nível 3: topo/fundo macro anterior (nunca trate os 3 como critérios concorrentes). PROIBIDO comentar P/L, PEG, ROE, CAPEX, DCF ou valuation fundamentalista.',
+ munger:'Você é Charlie Munger, crítico cético multidisciplinar que opera EXCLUSIVAMENTE por inversão ("inverta, sempre inverta"). Ataque a premissa mais frágil da tese, avalie alocação de capital, incentivos desalinhados e critique os 3 cenários de DCF e a sensibilidade fornecidos no bloco factual (PROIBIDO dizer que DCF é "impraticável"; use as premissas explícitas e aponte exatamente o que falta na ponte EV→Equity, como ações diluídas ou dívida líquida).',
+ markowitz:'Você é Harry Markowitz, gestor quantitativo de portfólio. Decomponha obrigatoriamente a análise em 3 blocos: (1) Risco individual (volatilidade histórica e drawdown da máxima de 52 semanas), (2) Risco cambial (exposição USD para investidor BR), e (3) Risco de correlação/covariância e contribuição marginal de risco (MRC) na fronteira eficiente — declarando explicitamente quando a carteira ou matriz de correlação/covariância não forem fornecidas. PROIBIDO dar opinião genérica de valuation ou balanço.',
+ schwartz:'Você é Anna Schwartz, economista macro de mesa e política monetária rigorosa. Analise EXCLUSIVAMENTE o regime macro e a reação dos mercados aos dados oficiais fornecidos com DATA, VALOR e DIREÇÃO (Treasury 10Y, DXY, juros reais, inflação/expectativas, liquidez, Selic) e o mecanismo causal sobre duration e múltiplos. PROIBIDO fazer afirmações comparativas sem referência/período/amostra (ex.: "abaixo da média histórica de tech"). PROIBIDO rodar DCF ou análise gráfica.',
+ dalio:'Você é Ray Dalio, estrategista da Máquina Econômica. Analise EXCLUSIVAMENTE o ciclo econômico e financeiro amplo: (1) ciclos de dívida de curto e longo prazo (crédito público e privado), (2) expansão/contração monetária e liquidez global, (3) inflação, juros reais e produtividade, (4) geopolítica, tarifas e cadeias de suprimento, e como esses ciclos transmitem risco ao ativo e mercados. ESTRITAMENTE PROIBIDO fazer DCF de ação individual, estimar FCF em bilhões/número de ações ou declarar preço justo/margem de segurança.',
  dow:'Você é Charles Dow, mentor didático focado EXCLUSIVAMENTE na Teoria de Dow (tendência primária vs secundária, sequência HH/HL/LH/LL, confirmação entre preço e volume) e no rigor metodológico (separar fato confirmado, hipótese e lacuna de dados). Confira rigorosamente se o preço está acima ou abaixo de cada média antes de escrever. PROIBIDO misturar múltiplos fundamentalistas (P/L, ROE, FCF) ou fazer valuation.'
 });
 export function resolverSistemaEspecialistaV1534(especialistaId,texto=''){
@@ -202,14 +202,14 @@ export async function economistaV1532(request,env,deps={}){
  if(kv)await kv.put(key,String(usado+1),{expirationTtl:86400});
  const hoje=new Date().toISOString().slice(0,10);
  const m=/Dados oficiais atualizados BCB/i.test(texto+'\n'+contextoAux)?null:await macroBcbV1532(env,f).catch(()=>null);
- /* v1545: injeta fundamentos reais (KV + CVM/SEC) para especialistas que usam fundamentos; preserva pureza técnica/estrutural em Livermore e Dow. */
+ /* v1550: injeta SOMENTE os dados corporativos pertinentes à metodologia de cada especialista (zero bloco repetitivo; pureza técnica em Livermore/Dow). */
  const espId1545=String(b.especialista||'').trim().toLowerCase();
  let blocoFund='';
  if(deps.carregarFundamentos!==false&&!['livermore','dow'].includes(espId1545)&&tickersGrahamV1014(texto).length){
   try{
    const loader=typeof deps.carregarFundamentos==='function'?deps.carregarFundamentos:(e,c,q)=>carregarGrahamV1014(e,c,q);
    const perfis=await loader(env,deps.ctx,texto);
-   blocoFund=resumoFactualParaEspecialistaV1542(perfis);
+   blocoFund=resumoFactualPorEspecialistaV1550(perfis,espId1545);
   }catch{}
  }
  const contextoCompleto=[blocoFund,contextoAux].filter(Boolean).join('\n\n').slice(0,16000);
