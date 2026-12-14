@@ -551,7 +551,7 @@ export async function telegramRotaV1263(req, env, E) {
       return E({ ok: true, msgId, id }, req, env, 200, 'no-store');
     }
 
-    const tipo = ['entrada', 'saida', 'rebalanceamento', 'observacao', 'boletim_carteira', 'proximidade', 'fechamento_daytrade', 'extremo_historico', 'capa_jornal', 'maquina_tempo', 'pulso_card'].includes(body?.tipo) ? body.tipo : 'entrada';
+    const tipo = ['entrada', 'saida', 'rebalanceamento', 'observacao', 'boletim_carteira', 'proximidade', 'fechamento_daytrade', 'extremo_historico', 'capa_jornal', 'maquina_tempo', 'pulso_card', 'commodities_intel', 'marcos_historicos', 'comparativo_setorial'].includes(body?.tipo) ? body.tipo : 'entrada';
     const payload = body?.payload && typeof body.payload === 'object' ? body.payload : {};
 
     let photoMsgId = null;

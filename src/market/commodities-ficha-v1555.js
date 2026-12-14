@@ -12,7 +12,7 @@
   if (!d) return;
 
   const RAW_URL = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/commodities-intel.json';
-  const API_TG = 'https://diario-noticias-ia.lucianosilva43567.workers.dev';
+  const API_TG = 'https://diario-trader.lucianosilva43567.workers.dev';
 
   const ALIAS_MAP = Object.freeze({
     // Energia
@@ -444,6 +444,7 @@
       <div class="cmd-acts">
         <button type="button" class="cmd-btn" data-cmd-png="1">📥 Baixar Card PNG</button>
         <button type="button" class="cmd-btn pri" data-cmd-tg="1">✈ Enviar no Telegram</button>
+        <button type="button" class="cmd-btn" data-cmd-aurea="1">🤖 Perguntar à Áurea</button>
       </div>
 
       <div class="cmd-tabs" role="tablist">
@@ -452,6 +453,59 @@
 
       <div class="cmd-content">${conteudo}</div>
     `;
+  }
+
+  async function baixarOuCompartilharPngV1556(dataUrl, filename, titulo) {
+    const blob = await (await fetch(dataUrl)).blob();
+    const file = typeof File === 'function' ? new File([blob], filename, { type: 'image/png' }) : null;
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: titulo || 'Inteligência de Commodities' });
+        w.toast?.('Card PNG pronto!');
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    const isIOS = /iPad|iPhone|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (isIOS) {
+      let ov = d.getElementById('cmd1556-png-ov');
+      if (ov) ov.remove();
+      ov = d.createElement('div');
+      ov.id = 'cmd1556-png-ov';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483500;background:rgba(4,7,13,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px';
+      ov.innerHTML = `<div style="color:#E2E8F0;font:600 13px system-ui,sans-serif;text-align:center">Segure a imagem abaixo e toque em <b>Salvar em Fotos</b></div>
+        <img src="${dataUrl}" alt="${esc(titulo || 'Inteligência de Commodities')}" style="max-width:100%;max-height:72vh;border-radius:12px;border:1px solid rgba(245,158,11,.4)"/>
+        <button type="button" class="cmd-btn" style="min-width:140px">Fechar</button>`;
+      ov.querySelector('button').onclick = () => ov.remove();
+      ov.onclick = (e2) => { if (e2.target === ov) ov.remove(); };
+      d.body.appendChild(ov);
+      return;
+    }
+    const burl = URL.createObjectURL(blob);
+    const a = d.createElement('a');
+    a.href = burl; a.download = filename; a.style.display = 'none';
+    d.body.appendChild(a);
+    a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(burl); }, 1500);
+    w.toast?.('Card PNG baixado!');
+  }
+
+  function capturarCotacaoLinha(row) {
+    if (!row) return null;
+    try {
+      const txtPx = row.querySelector('.cqp b')?.textContent?.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
+      const txtVar = row.querySelector('.cqv')?.textContent?.replace(/[^\d,.-]/g, '').replace(',', '.');
+      if (txtPx && Number.isFinite(Number(txtPx)) && Number(txtPx) > 0) {
+        return {
+          preco: Number(txtPx),
+          var_pct: txtVar && Number.isFinite(Number(txtVar)) ? Number(txtVar) : null,
+          data: new Date().toISOString().slice(0, 10),
+          fonte: 'Cotações ao vivo (Mercado)',
+        };
+      }
+    } catch {}
+    return null;
   }
 
   function abrir(simboloOuId, cotacaoViva = null) {
@@ -485,29 +539,49 @@
   }
 
   d.addEventListener('click', async (ev) => {
-    const btn = ev.target?.closest?.('[data-cmd-ficha],[data-cmd-fechar],[data-cmd-aba],[data-cmd-trocar],[data-cmd-retry],[data-cmd-png],[data-cmd-tg]');
-    if (!btn) return;
+    const btn = ev.target?.closest?.('[data-cmd-ficha],[data-cmd-fechar],[data-cmd-aba],[data-cmd-trocar],[data-cmd-retry],[data-cmd-png],[data-cmd-tg],[data-cmd-aurea]');
+    if (!btn) {
+      // v1556: clicar diretamente na linha da commodity em Mercado > Cotações abre sua ficha própria
+      const row = ev.target?.closest?.('#cotbox .cqr[data-market-symbol]');
+      if (row && !ev.target.closest('button, a, input, select, summary, details')) {
+        const sym = row.getAttribute('data-market-symbol') || '';
+        if (ehCommodity(sym)) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          abrir(sym, capturarCotacaoLinha(row));
+        }
+      }
+      return;
+    }
     ev.preventDefault();
     ev.stopPropagation();
     if (btn.dataset.cmdFicha) {
-      // Tenta capturar preço ao vivo da linha em Mercado > Cotações se disponível
-      const sym = btn.dataset.cmdFicha;
-      let vivo = null;
-      try {
-        const row = btn.closest('.cqr');
-        const txtPx = row?.querySelector('.cqp b')?.textContent?.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
-        const txtVar = row?.querySelector('.cqv')?.textContent?.replace(/[^\d,.-]/g, '').replace(',', '.');
-        if (txtPx && Number.isFinite(Number(txtPx)) && Number(txtPx) > 0) {
-          vivo = { preco: Number(txtPx), var_pct: txtVar && Number.isFinite(Number(txtVar)) ? Number(txtVar) : null, data: new Date().toISOString().slice(0, 10), fonte: 'Cotações ao vivo (Mercado)' };
-        }
-      } catch {}
-      abrir(sym, vivo);
+      abrir(btn.dataset.cmdFicha, capturarCotacaoLinha(btn.closest('.cqr')));
       return;
     }
     if (btn.dataset.cmdFechar) { fechar(); return; }
     if (btn.dataset.cmdAba) { ST.aba = btn.dataset.cmdAba; repinta(); return; }
     if (btn.dataset.cmdTrocar) { ST.abertoId = btn.dataset.cmdTrocar; ST.vivoOverride = null; ST.aba = 'geral'; repinta(); return; }
     if (btn.dataset.cmdRetry) { carregarDados(true); return; }
+    if (btn.dataset.cmdAurea) {
+      const item = (ST.dados?.commodities || []).find((x) => x.id === ST.abertoId);
+      if (!item) return;
+      const cot = cotacaoEfetiva(item);
+      const M = ST.dados?.painel_macro || {};
+      const prompt = [
+        `Análise completa da commodity ${item.nome} (classe: ${item.classe_rotulo}).`,
+        `Contrato: ${item.simbolo} · Bolsa: ${item.bolsa} · Tipo: ${item.tipo_rotulo} · Vencimento: ${item.vencimento_ref} · Unidade: ${item.unidade} (${item.moeda}).`,
+        cot ? `Cotação: ${nBr(cot.preco, item.casas)} ${item.unidade} (variação ${cot.var_pct != null ? sinal(cot.var_pct, 2) : 'n/d'} · fonte ${cot.fonte} · data ${fmtDataBr(cot.data)}).` : 'Cotação ao vivo indisponível.',
+        item.referencia_fisica_spot ? `Referência física/spot separada: ${item.referencia_fisica_spot.nome} = ${nBr(item.referencia_fisica_spot.valor, 2)} ${item.referencia_fisica_spot.unidade} (${item.referencia_fisica_spot.fonte} · ${fmtDataBr(item.referencia_fisica_spot.data)}).` : 'Sem série física oficial integrada (não confundir futuro com físico).',
+        item.cftc ? `CFTC Disaggregated COT (${fmtDataBr(item.cftc.data)}): Managed Money Net ${item.cftc.mm_net > 0 ? '+' : ''}${intBr(item.cftc.mm_net)} (Δ sem ${item.cftc.mm_net_var_sem != null ? intBr(item.cftc.mm_net_var_sem) : 'n/d'} · percentil 52s P${item.cftc.mm_net_pct_52s} · Open Interest ${intBr(item.cftc.open_interest)}).` : (item.cftc_nota || 'Sem relatório CFTC.'),
+        `Painel macro: DXY ${M.dxy ? nBr(M.dxy.valor, 2) : 'n/d'} · USD/BRL ${M.usd_brl ? nBr(M.usd_brl.valor, 4) : 'n/d'} · US10Y ${M.us10y ? nBr(M.us10y.valor, 2) + '%' : 'n/d'} · Juro Real EUA ${M.juro_real_eua ? sinal(M.juro_real_eua.valor, 2) : 'n/d'}.`,
+        'Regras: diferencie futuro de físico, nunca misture bolsas (Chicago, NY, Londres, SGX, Dalian, B3), respeite os critérios da classe (' + item.classe_rotulo + ') e não invente dados de safra/estoque sem fonte.',
+      ].join('\n');
+      fechar();
+      if (typeof w.DiarioConselhoIA === 'function') w.DiarioConselhoIA('schwartz', `Commodities · ${item.nome}`, prompt);
+      else w.toast?.('Abra a aba Áurea / Conselho para enviar a consulta.');
+      return;
+    }
     if (btn.dataset.cmdPng || btn.dataset.cmdTg) {
       const item = (ST.dados?.commodities || []).find((x) => x.id === ST.abertoId);
       if (!item) return;
@@ -518,13 +592,11 @@
         const dataUrl = gerarCardPng(item);
         const fname = `commodity-${item.id}-${new Date().toISOString().slice(0, 10)}.png`;
         if (btn.dataset.cmdPng) {
-          const a = d.createElement('a');
-          a.href = dataUrl; a.download = fname;
-          d.body.appendChild(a); a.click(); a.remove();
+          await baixarOuCompartilharPngV1556(dataUrl, fname, `Inteligência de Commodities · ${item.nome}`);
         } else {
           const cot = cotacaoEfetiva(item);
           const cap = `🌾 <b>${esc(item.nome)}</b> (${esc(item.tipo_rotulo)} · ${esc(item.bolsa_sigla)})\nPreço: <code>${cot ? nBr(cot.preco, item.casas) : '—'} ${esc(item.unidade)}</code> (${esc(item.moeda)})\nVencimento: ${esc(item.vencimento_ref)}${item.cftc ? `\nCFTC Fundos Net: <b>${item.cftc.mm_net > 0 ? '+' : ''}${intBr(item.cftc.mm_net)}</b> (P${item.cftc.mm_net_pct_52s} em 52s · ${fmtDataBr(item.cftc.data)})` : ''}`;
-          const r = await fetch(API_TG + '/v1/telegram/foto', {
+          const resp = await fetch(API_TG + '/v1/telegram/foto', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -536,8 +608,9 @@
               filename: fname,
               caption: cap.slice(0, 980),
             }),
-          }).then((res) => res.json());
-          w.toast?.(r?.ok ? 'Card da commodity enviado no Telegram!' : 'Falha ao enviar ao Telegram.');
+          });
+          const r = await resp.json().catch(() => null);
+          w.toast?.(r?.ok ? 'Card da commodity enviado no Telegram!' : `Falha ao enviar ao Telegram${r?.erro ? ` (${r.erro})` : ''}.`);
         }
       } catch {
         w.toast?.('Erro ao gerar card da commodity.');

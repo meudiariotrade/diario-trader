@@ -8,9 +8,11 @@
 const URL_DOSSIE_10 = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/dossie-macro-10.json';
 const URL_MACRO_GLOBAL = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/macro-global.json';
 const URL_MARCOS_20A = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/marcos-historicos.json';
+const URL_COMMODITIES_INTEL = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/commodities-intel.json';
 const URL_PULSO_CONSELHO = 'https://diario-trader.lucianosilva43567.workers.dev/v1/pulso-conselho';
 
 const RE_TEMA_MACRO = /\b(fed|fomc|cpi|pce|payroll|ism|pib|gdp|treasury|us10y|tankan|boj|jap[ãa]o|bce|ecb|europa|eurozona|hicp|selic|copom|ipca|juros|infla[çc][ãa]o|d[óo]lar|dxy|c[âa]mbio|macro|recess[ãa]o|ciclo|d[ií]vida\s+p[úu]blica|min[ée]rio|petr[óo]leo|brent|ewz|eem|extremo|estresse|sentimento)\b/i;
+export const RE_TEMA_COMMODITIES_V1556 = /\b(commodit(?:y|ies)|petr[óo]leo|brent|wti|g[áa]s\s+natural|henry\s+hub|min[ée]rio|iron\s+ore|dalian|sgx|fef2?|ouro|gold|prata|silver|cobre|copper|milho|corn|ccm1?|trigo|wheat|soja|soybeans?|caf[ée]|coffee|icf1?|a[çc][úu]car|sugar|algod[ãa]o|cotton|boi(?:\s+(?:gordo|vivo))?|bgi1?|cftc|wasde|conab)\b/i;
 
 export async function carregarCentralMacroV1551(f = fetch) {
   const getJson = async (u) => {
@@ -19,13 +21,14 @@ export async function carregarCentralMacroV1551(f = fetch) {
       return r.ok ? await r.json() : null;
     } catch { return null; }
   };
-  const [dossie10, macroGlobal, marcos, pulso] = await Promise.all([
+  const [dossie10, macroGlobal, marcos, pulso, commoditiesIntel] = await Promise.all([
     getJson(URL_DOSSIE_10),
     getJson(URL_MACRO_GLOBAL),
     getJson(URL_MARCOS_20A),
     getJson(URL_PULSO_CONSELHO),
+    getJson(URL_COMMODITIES_INTEL),
   ]);
-  return { dossie10, macroGlobal, marcos, pulso };
+  return { dossie10, macroGlobal, marcos, pulso, commoditiesIntel };
 }
 
 function fmtInd(ind) {
@@ -72,9 +75,87 @@ function selecionarChavesIndicadores(pergunta, inds) {
  * - Livermore: recebe APENAS EWZ opções (pressão NY) + Marcos Históricos de preço (zero fundamentos!)
  * - Schwartz / Dalio / Markowitz / Munger: recebem apenas os sinais da sua metodologia.
  */
-export function montarFatiaMacroEspecialistaV1551(especialistaId, dossie10, macroGlobal, pergunta = '', pulso = null, marcos = null) {
+export function montarFatiaCommoditiesEspecialistaV1556(especialistaId, commoditiesIntel, pergunta = '') {
+  const q = String(pergunta || '');
+  if (!commoditiesIntel?.commodities?.length || !RE_TEMA_COMMODITIES_V1556.test(q)) return '';
   const id = String(especialistaId || '').trim().toLowerCase();
-  if (id === 'dow') return '';
+  const nq = q.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  const filtros = [
+    ['brent', /\bbrent|petroleo|crude/],
+    ['wti', /\bwti|petroleo|crude/],
+    ['gas_natural', /\bgas\s+natural|henry\s+hub/],
+    ['minerio_sgx', /\bminerio|iron\s+ore|sgx|fef2?/],
+    ['minerio_dalian', /\bminerio|dalian|dce/],
+    ['ouro', /\bouro|gold|xau/],
+    ['prata', /\bprata|silver|xag/],
+    ['cobre', /\bcobre|copper/],
+    ['milho_cbot', /\bmilho|corn|zc1/],
+    ['milho_b3', /\bmilho|ccm1?/],
+    ['trigo_cbot', /\btrigo|wheat|zw1/],
+    ['soja_cbot', /\bsoja|soybean|zs1/],
+    ['cafe_ny', /\bcafe|coffee|kc1/],
+    ['cafe_b3', /\bcafe|icf1?/],
+    ['acucar_ny', /\bacucar|sugar|sb1/],
+    ['algodao_ny', /\balgodao|cotton|ct1/],
+    ['boi_cme', /\bboi|cattle|le1/],
+    ['boi_b3', /\bboi|bgi1?/],
+  ];
+  const idsAlvo = filtros.filter(([, rx]) => rx.test(nq)).map(([cid]) => cid);
+  const selecionadas = (idsAlvo.length
+    ? commoditiesIntel.commodities.filter((c) => idsAlvo.includes(c.id))
+    : commoditiesIntel.commodities.filter((c) => ['brent', 'wti', 'minerio_sgx', 'ouro', 'milho_cbot', 'soja_cbot'].includes(c.id))
+  ).slice(0, 4);
+  if (!selecionadas.length) return '';
+
+  const M = commoditiesIntel.painel_macro || {};
+  const spRel = (commoditiesIntel.spreads || []).filter((s) => selecionadas.some((c) => (s.ids || []).includes(c.id)));
+  const L = [`[INTELIGÊNCIA DE COMMODITIES · FATIA ${id.toUpperCase() || 'CONSELHO'}]`];
+  L.push('• Regras obrigatórias: (1) nunca confundir futuro com físico; (2) nunca misturar bolsas (Chicago/NY/Londres/SGX/Dalian/B3); (3) sempre citar data, fonte, unidade, moeda e vencimento; (4) diferenciar critérios por classe (Energia × Metais/Minério × Agrícolas).');
+
+  for (const c of selecionadas) {
+    const px = c.cotacao ? `${c.cotacao.preco} ${c.unidade} (${c.moeda}, ${c.cotacao.var_pct != null ? (c.cotacao.var_pct > 0 ? '+' : '') + c.cotacao.var_pct + '%' : 'var n/d'}, fonte ${c.cotacao.fonte}, data ${c.cotacao.data})` : 'sem cotação ao vivo';
+    L.push(`• ${c.nome} [${c.classe_rotulo} · ${c.tipo_rotulo} · ${c.bolsa} · ${c.simbolo} · venc: ${c.vencimento_ref}]: ${px}.`);
+    if (['schwartz', 'dalio', 'munger', 'dow'].includes(id) && c.referencia_fisica_spot) {
+      const sp = c.referencia_fisica_spot;
+      L.push(`  ↳ Referência física/spot separada: ${sp.nome} = ${sp.valor} ${sp.unidade} (${sp.moeda} · ${sp.freq} · ${sp.fonte} · ${sp.data}).`);
+    }
+    if (['schwartz', 'livermore', 'munger', 'markowitz'].includes(id) && c.cftc) {
+      L.push(`  ↳ CFTC COT (${c.cftc.data}): Fundos Net ${c.cftc.mm_net > 0 ? '+' : ''}${c.cftc.mm_net} (Δ sem ${c.cftc.mm_net_var_sem ?? 'n/d'} · P${c.cftc.mm_net_pct_52s} em 52s · OI ${c.cftc.open_interest} · ${c.cftc.leitura}).`);
+    }
+    if (['livermore', 'dalio'].includes(id) && c.marco_20a) {
+      L.push(`  ↳ Marco 20a (${c.marco_20a.data_ref || 'ref'}): P${c.marco_20a.percentil_20a} (mín ${c.marco_20a.min_20a} / máx ${c.marco_20a.max_20a} ${c.moeda}).`);
+    }
+  }
+
+  if (['schwartz', 'markowitz'].includes(id) && spRel.length) {
+    for (const s of spRel) L.push(`• ${s.titulo}: ${s.valor} ${s.unidade} (${s.formula} · ${s.fonte} · ${s.data}).`);
+  }
+  if (['dalio', 'schwartz', 'markowitz'].includes(id)) {
+    const mp = [
+      M.dxy ? `DXY ${M.dxy.valor} (${M.dxy.data})` : '',
+      M.usd_brl ? `USD/BRL R$ ${M.usd_brl.valor}` : '',
+      M.juro_real_eua ? `Juro Real EUA Fisher ${M.juro_real_eua.valor}%` : '',
+      M.china ? `China juros ${M.china.juros}% · infl ${M.china.inflacao}% · PIB ${M.china.pib}%` : '',
+    ].filter(Boolean);
+    if (mp.length) L.push(`• Painel macro de suporte: ${mp.join(' · ')}.`);
+  }
+  if (id === 'graham' || id === 'helmer') {
+    L.push('• Escopo fundamentalista/estratégico: avalie apenas impacto sobre empresas produtoras/consumidoras (custos marginais, margens, fluxo de caixa); não aplique P/L ou ROE diretamente à commodity.');
+  }
+  if (id === 'munger') {
+    L.push('• Inversão: verifique se posicionamento CFTC extremo (P≥80 ou P≤20) já precifica a tese e sinalize lacunas de safra/clima/estoques sem fonte oficial.');
+  }
+  if (id === 'dow') {
+    L.push('• Escopo educacional: explique com clareza a diferença entre preço futuro contínuo, referência física/spot e contratos de bolsas distintas (Chicago × B3 × SGX × Dalian).');
+  }
+  return L.join('\n');
+}
+
+export function montarFatiaMacroEspecialistaV1551(especialistaId, dossie10, macroGlobal, pergunta = '', pulso = null, marcos = null, commoditiesIntel = null) {
+  const blocoCmd = montarFatiaCommoditiesEspecialistaV1556(especialistaId, commoditiesIntel, pergunta);
+  const id = String(especialistaId || '').trim().toLowerCase();
+  if (id === 'dow') return blocoCmd;
   if (id === 'livermore') {
     const L = [];
     const ewz = pulso?.ewz_opcoes;
@@ -85,13 +166,14 @@ export function montarFatiaMacroEspecialistaV1551(especialistaId, dossie10, macr
     for (const m of dest) {
       L.push(`• Marco de preço (${m.n}): ${m.cur || ''}${m.preco} — ${m.rotulo} (P${m.percentil}).`);
     }
-    return L.length ? `[INTEGRAÇÃO MERCADO · FATIA TÉCNICA/FLUXO LIVERMORE]\n${L.join('\n')}` : '';
+    const base = L.length ? `[INTEGRAÇÃO MERCADO · FATIA TÉCNICA/FLUXO LIVERMORE]\n${L.join('\n')}` : '';
+    return [base, blocoCmd].filter(Boolean).join('\n\n');
   }
 
-  if (!dossie10?.indicadores && !macroGlobal?.paises && !pulso && !marcos) return '';
+  if (!dossie10?.indicadores && !macroGlobal?.paises && !pulso && !marcos) return blocoCmd;
   const ehMacro = RE_TEMA_MACRO.test(String(pergunta || ''));
   const especialistasMacro = ['schwartz', 'dalio', 'markowitz', 'munger'];
-  if (!ehMacro && !especialistasMacro.includes(id)) return '';
+  if (!ehMacro && !especialistasMacro.includes(id)) return blocoCmd;
 
   const inds = dossie10?.indicadores || {};
   const paises = macroGlobal?.paises || {};
@@ -116,7 +198,7 @@ export function montarFatiaMacroEspecialistaV1551(especialistaId, dossie10, macr
     for (const t of (pulso?.termometros || []).slice(0, 3)) {
       L.push(`• Termômetro ${t.categoria || t.titulo}: ${t.valor} (P${t.percentil} · ${t.status}).`);
     }
-    return L.filter(Boolean).join('\n');
+    return [L.filter(Boolean).join('\n'), blocoCmd].filter(Boolean).join('\n\n');
   }
 
   if (id === 'dalio') {
@@ -147,7 +229,7 @@ export function montarFatiaMacroEspecialistaV1551(especialistaId, dossie10, macr
       L.push(`• Valuation relativo 20a — ${v.titulo}: P${v.percentil} (${v.vs_media_pct}% vs. média 20a).`);
     }
     if (inds.us_treasury_10y) L.push(fmtInd(inds.us_treasury_10y));
-    return L.filter(Boolean).join('\n');
+    return [L.filter(Boolean).join('\n'), blocoCmd].filter(Boolean).join('\n\n');
   }
 
   if (id === 'markowitz') {
@@ -167,7 +249,7 @@ export function montarFatiaMacroEspecialistaV1551(especialistaId, dossie10, macr
     for (const a of (pulso?.anomalias_extremas || []).slice(0, 4)) {
       L.push(`• Anomalia Z-Score (${a.nome}): ${a.z > 0 ? '+' : ''}${a.z}σ · P${a.percentil} · DD52s ${a.dd52}%.`);
     }
-    return L.filter(Boolean).join('\n');
+    return [L.filter(Boolean).join('\n'), blocoCmd].filter(Boolean).join('\n\n');
   }
 
   if (id === 'munger') {
@@ -186,7 +268,7 @@ export function montarFatiaMacroEspecialistaV1551(especialistaId, dossie10, macr
       L.push(`• ${ind.nome}: ${ind.n_obs} obs (${ind.desde} a ${ind.ate})${avisoAmostra}${avisoSurp} · fonte: ${ind.fonte}.`);
     }
     L.push('• Regra de inversão: separar correlação observada de causalidade comprovada; sinalizar defasagens de publicação.');
-    return L.filter(Boolean).join('\n');
+    return [L.filter(Boolean).join('\n'), blocoCmd].filter(Boolean).join('\n\n');
   }
 
   // Graham / Helmer (apenas referência macro curta para custo de capital quando a pergunta envolve macro)
@@ -195,8 +277,8 @@ export function montarFatiaMacroEspecialistaV1551(especialistaId, dossie10, macr
     if (inds.us_treasury_10y) L.push(`• US10Y: ${inds.us_treasury_10y.ultimo}% (${inds.us_treasury_10y.data_ultimo}, percentil 10a: ${inds.us_treasury_10y.percentil_atual}%).`);
     if (inds.us_fed_rate) L.push(`• Fed Funds: ${inds.us_fed_rate.ultimo}% (${inds.us_fed_rate.data_ultimo}).`);
     if (paises['076']?.juros?.v != null) L.push(`• Brasil: Selic ${paises['076'].juros.v}% · IPCA 12m ${paises['076'].infl?.v ?? 'n/d'}%.`);
-    return L.join('\n');
+    return [L.join('\n'), blocoCmd].filter(Boolean).join('\n\n');
   }
 
-  return '';
+  return blocoCmd;
 }

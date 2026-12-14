@@ -1365,7 +1365,7 @@
       if (ov) ov.remove();
       ov = d.createElement('div');
       ov.id = 'ext1338-png-ov';
-      ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(4,7,13,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483500;background:rgba(4,7,13,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px';
       ov.innerHTML = `<div style="color:#E2E8F0;font:600 13px system-ui,sans-serif;text-align:center">Segure a imagem abaixo e toque em <b>Salvar em Fotos</b></div>
         <img src="${dataUrl}" alt="${esc(titulo || 'Máquina do Tempo')}" style="max-width:100%;max-height:72vh;border-radius:12px;border:1px solid rgba(34,211,238,.35)"/>
         <button type="button" class="btn s" style="min-width:140px">Fechar</button>`;
@@ -1538,8 +1538,8 @@
         if (el.dataset.mhPng) {
           await baixarOuCompartilharPng(dataUrl, nomeArq, 'Marcos Históricos & Valuation');
         } else {
-          const top = (ST.marcosDados.ativos || []).filter((a) => a.marco?.ativo).slice(0, 5);
-          const resumo = top.map((a) => `• <b>${esc(a.nome)}</b>: ${esc(a.marco.texto)}`).join('\n');
+          const top = (ST.marcosDados.itens || []).filter((a) => a.destaque).slice(0, 5);
+          const resumo = top.map((a) => `• <b>${esc(a.n)}</b>: ${esc(a.rotulo)}`).join('\n');
           const r = await fetch(API + '/v1/telegram/foto', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

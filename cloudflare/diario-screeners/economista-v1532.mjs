@@ -215,16 +215,17 @@ export async function economistaV1532(request,env,deps={}){
   }catch{}
  }
  let blocoMacroCentral='';
- if(deps.carregarMacroCentral!==false&&!jaTemMacroBcb&&espId1545!=='dow'&&(['schwartz','dalio','markowitz','munger','livermore'].includes(espId1545)||/\b(fed|fomc|cpi|pce|payroll|ism|pib|gdp|treasury|us10y|tankan|boj|bce|ecb|hicp|selic|copom|ipca|juros|infla[çc][ãa]o|d[óo]lar|dxy|macro|min[ée]rio|petr[óo]leo|ewz|eem)\b/i.test(texto))){
+ const ehTemaCmd1556=/\b(commodit(?:y|ies)|petr[óo]leo|brent|wti|g[áa]s\s+natural|min[ée]rio|dalian|sgx|fef2?|ouro|prata|cobre|milho|trigo|soja|caf[ée]|a[çc][úu]car|algod[ãa]o|boi|cftc|wasde|conab)\b/i.test(texto);
+ if(deps.carregarMacroCentral!==false&&!jaTemMacroBcb&&(ehTemaCmd1556||(espId1545!=='dow'&&(['schwartz','dalio','markowitz','munger','livermore'].includes(espId1545)||/\b(fed|fomc|cpi|pce|payroll|ism|pib|gdp|treasury|us10y|tankan|boj|bce|ecb|hicp|selic|copom|ipca|juros|infla[çc][ãa]o|d[óo]lar|dxy|macro|min[ée]rio|petr[óo]leo|ewz|eem)\b/i.test(texto))))){
   try{
    let cm=null;
    if(typeof deps.carregarMacroCentral==='function'){cm=await deps.carregarMacroCentral();}
    else{
-    const kCm='eco-central-macro:v1553';
+    const kCm='eco-central-macro:v1556';
     if(kv){try{const c=await kv.get(kCm);if(c)cm=JSON.parse(c);}catch{}}
-    if(!cm){cm=await carregarCentralMacroV1551(f);if(kv&&(cm?.dossie10||cm?.macroGlobal||cm?.pulso||cm?.marcos))await kv.put(kCm,JSON.stringify(cm),{expirationTtl:1800}).catch(()=>{});}
+    if(!cm){cm=await carregarCentralMacroV1551(f);if(kv&&(cm?.dossie10||cm?.macroGlobal||cm?.pulso||cm?.marcos||cm?.commoditiesIntel))await kv.put(kCm,JSON.stringify(cm),{expirationTtl:1800}).catch(()=>{});}
    }
-   blocoMacroCentral=montarFatiaMacroEspecialistaV1551(espId1545,cm?.dossie10,cm?.macroGlobal,texto,cm?.pulso,cm?.marcos);
+   blocoMacroCentral=montarFatiaMacroEspecialistaV1551(espId1545,cm?.dossie10,cm?.macroGlobal,texto,cm?.pulso,cm?.marcos,cm?.commoditiesIntel);
   }catch{}
  }
  const contextoCompleto=[blocoFund,blocoMacroCentral,contextoAux].filter(Boolean).join('\n\n').slice(0,18000);
