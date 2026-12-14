@@ -116,7 +116,7 @@ const T = require('../src/analysis/research-teses-quant.js');
 
 const linha = (ticker, market, over = {}) => ({
   ticker, market,
-  buy: { valid: true, eligible: true, closedValidated: true, barCount: 400, stage: 'confirmado', score: 7.5, price: 40, flags: [], metrics: { mtf: true, obvConfirmed: true }, structure: { dow: { trend: 'alta' } }, plan: { entry: 40, stop: 38, target1: 44, target2a: 46, rr: 2 }, ...over },
+  buy: { valid: true, eligible: true, closedValidated: true, barCount: 400, stage: 'confirmado', score: 7.5, price: 40, flags: [], pisani: { breakout: true, pullback: true }, metrics: { mtf: true, obvConfirmed: true }, structure: { dow: { trend: 'alta' } }, plan: { entry: 40, stop: 38, target1: 44, target2a: 46, rr: 2 }, ...over },
   sell: { valid: false },
 });
 const SABADO = '2026-12-12T13:28:00Z'; /* sábado, 10:28 em Brasília */
