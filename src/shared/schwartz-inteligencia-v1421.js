@@ -7,6 +7,8 @@
  * - Memória de pesquisa isolada em IndexedDB próprio (diario-schwartz-memoria-v1421),
  *   NUNCA sobrescrevendo indicadores financeiros oficiais do Research nem registros do Diário/Carteira.
  * - Sanitização anti-prompt-injection e validação anti-SSRF em toda evidência externa.
+ * - Onda E (E2): a API de dados/pesquisa (`DiarioInteligenciaGlobal`) é consumida ativamente pela Áurea e pelo Conselho;
+ *   o montador de painel avulso `montarPainelEm` (`[data-sw2-host]`) permanece em modo dormente (sem chamadores ativos na UI).
  */
 (function (w) {
   'use strict';

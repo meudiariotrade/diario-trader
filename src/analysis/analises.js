@@ -1,4 +1,7 @@
-/* Aba principal: pesquisa, histórico recuperável e estudo. Credenciais ficam na sessão existente. */
+/* Aba principal: pesquisa, histórico recuperável e estudo. Credenciais ficam na sessão existente.
+ * Onda E (E1): as sub-abas legadas de UI `screenTab` ('br'/'us') não possuem mais botão no menu ativo
+ * (substituídas por Research › Rankings em analises-plus.js); manter apenas a camada de dados `DiarioScreeners`
+ * (top10, enriquecerSEC, universo, observados, abaixoDoTeto) consumida pelos módulos ativos. */
 (function(w,d){'use strict';
  const M=w.DiarioAnalisesModelo,E=M.escape,owner=()=>typeof SESS!=='undefined'&&SESS?SESS.uid:'local';
  let valuationRows=null,valuationLoading=false;
