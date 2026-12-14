@@ -43,7 +43,7 @@ test('A1: tecnico-worker.js propaga fundamentals e tecnico-ui.js valida ROE (vá
 test('A2: preset oneil exige base gráfica armada (não libera só por canSlim.partial) e canSlim separa fundApproved/techApproved/failed/unavailable', () => {
   const uiSrc = fs.readFileSync(path.join(ROOT, 'src/analysis/tecnico-ui.js'), 'utf8');
   assert.ok(!uiSrc.includes("case 'oneil':return key==='buy'&&!!(x.institutional?.cupHandle?.armed||x.institutional?.flatBase?.armed||x.institutional?.canSlim?.partial)"), 'oneil não pode liberar apenas por canSlim.partial');
-  assert.ok(uiSrc.includes("case 'oneil':return key==='buy'&&!!(x.institutional?.cupHandle?.armed||x.institutional?.flatBase?.armed||x.institutional?.doubleBottom?.armed)"), 'oneil deve exigir base gráfica armada');
+  assert.ok(/case 'oneil':return [^;]*(cupHandle\?\.armed\|\|x\.institutional\?\.flatBase\?\.armed\|\|x\.institutional\?\.doubleBottom\?\.armed)/.test(uiSrc), 'oneil deve exigir base gráfica armada');
 
   const inst = require(path.join(ROOT, 'src/analysis/institutional-v781.js'));
   const candles = Array.from({ length: 260 }, (_, i) => ({

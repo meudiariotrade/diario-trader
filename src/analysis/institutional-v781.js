@@ -159,7 +159,7 @@
    e9[i]<e21[i]&&e9[i-1]>=e21[i-1];
   const slope9=signed(e9[i]-e9[i-1],d)>0,slope21=signed(e21[i]-e21[i-1],d)>0;
   const lemosEMA=signal(crossed&&slope9&&slope21&&signed(last.c-e9[i],d)>0&&signed(last.c-e21[i],d)>0,
-   true,up?last.h+buffer:last.l-buffer,up?last.l-buffer:last.h+buffer);
+   true,up?last.h+buffer:last.l-buffer,up?last.l-buffer:last.h+buffer,{variante:'lemos_ema9x21_inclinacao'});
   // 1-2-3 estrutural: pivô 1, ponto 2 e correção 3 de amplitude menor; só barras passadas.
   const pivots=[];
   for(let j=3;j<i-2;j++){

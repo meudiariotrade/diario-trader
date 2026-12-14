@@ -542,7 +542,7 @@ const normNota100=r=>{
  if(n===null)return null;
  return n<=5?n*25:n;
 };
-const ehBanco=r=>/financ|banc|segur|bank|insur/i.test(String(r?.setor||r?.sector||'')+' '+String(r?.segmento||''));
+const ehBanco=r=>{if(root.DiarioScreenersInteligencia?.financialSubtype)return root.DiarioScreenersInteligencia.financialSubtype(r)===true;return /financ|banc|segur|bank|insur/i.test(String(r?.setor||r?.sector||'')+' '+String(r?.segmento||''));};
 const raizCodigo=tk=>{
  const s=String(tk||'').toUpperCase().trim();
  const m=s.match(/^([A-Z]{4})\d{1,2}[A-Z]?$/);
@@ -681,7 +681,7 @@ function pbDetectarNucleo(cs,{tick=0.01,dir='buy'}={}){
  if(mm200!==null)confluencias.push((venda?'Abaixo':'Acima')+' da MM200 ('+(venda?'−':'+')+fmt(Math.abs((C[last]/mm200-1)*100),1)+'%)');
  const refReal=venda?{t:N(ref.t),o:real(ref.o),h:real(ref.l),l:real(ref.h),c:real(ref.c)}:{t:N(ref.t),o:R(ref.o,2),h:R(ref.h,2),l:R(ref.l,2),c:R(ref.c,2)};
  return {
-  ok:true,tipoSetup:'pullback',dir,
+  ok:true,tipoSetup:'pullback',variante:'swing_estruturado_mm20',dir,
   gatilho,stop,alvo1:real(alvo1E),alvo2:real(alvo2E),rr:R(rr,2),riscoPct:R(riscoPct,1),
   // Em venda: "topo" = fundo anterior (extremo do impulso de queda) e "fundoCorrecao" = topo do repique
   topo:real(topo),fundoImpulso:real(fundoImpulso),fundoCorrecao:real(fundoCorrecao),
@@ -959,11 +959,19 @@ function ancorarEntradasVivas(chave,mk,agora=Date.now()){
 }
 
 function strategyIdOf(r,x,dir){
- if(x.minervini?.score===8&&x.vcp)return 'minervini';
- if(x.fib?.zone&&(x.fib?.cluster||x.turn?.armed))return 'fibo';
- if(x.pisani?.breakout&&x.metrics?.obvConfirmed)return 'pisani';
+ const ev=root.DiarioTecnicoEngine?.evaluateStrategySignal;
+ const ok=(id)=>ev?ev(id,x,{dir}).matched:false;
+ if(ev){
+  for(const id of ['minervini','fibo','pisani','pocket','oneil','stormer-trap','stormer','lemos','pring','tchacabum','squeeze','pisani_rompimento']){
+   if(ok(id))return id==='pisani_rompimento'?'pisani':id;
+  }
+  return 'pisani';
+ }
+ if(x.minervini?.score===8&&x.vcp===true)return 'minervini';
+ if(x.fib?.zone&&x.turn?.confirmed&&x.turn?.cisd)return 'fibo';
+ if(x.pisani?.breakout&&x.metrics?.obvConfirmed&&x.pisani?.pullback)return 'pisani';
  if(dir==='buy'&&x.institutional?.pocket?.armed)return 'pocket';
- if(dir==='buy'&&(x.institutional?.cupHandle?.armed||x.institutional?.flatBase?.armed))return 'oneil';
+ if(dir==='buy'&&(x.institutional?.cupHandle?.armed||x.institutional?.flatBase?.armed||x.institutional?.doubleBottom?.armed))return 'oneil';
  if(x.institutional?.stormer?.trap?.armed)return 'stormer-trap';
  if(x.institutional?.stormer?.setup91?.armed||x.institutional?.stormer?.setup92?.armed||x.institutional?.stormer?.setup93?.armed||x.institutional?.stormer?.pfr?.armed)return 'stormer';
  if(x.institutional?.lemos?.ema921?.armed||x.institutional?.lemos?.reversal123?.armed)return 'lemos';

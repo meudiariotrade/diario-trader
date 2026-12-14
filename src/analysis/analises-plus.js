@@ -50,7 +50,7 @@ const PRESETS={
  deep:{n:'Deep Value Raiz',d:'P/L < 10, P/VP < 1,5 e DL/EBITDA < 2,5',f:r=>r.pl>0&&r.pl<10&&r.pvp>0&&r.pvp<1.5&&(r.div_liq_ebitda==null||r.div_liq_ebitda<2.5)},
  div:{n:'Dividendos Saudáveis',d:'DY > 6%, payout < 90%, ROE > 12% e DL/EBITDA < 3',f:r=>r.dy>6&&(r.payout==null||r.payout<90)&&r.roe>12&&(r.div_liq_ebitda==null||r.div_liq_ebitda<3)},
  quality:{n:'Quality Compounders',d:'ROE > 15%, ROIC > 12%, margem > 10% e DL/EBITDA < 2',f:r=>r.roe>15&&r.roic>12&&r.margem_liquida>10&&(r.div_liq_ebitda==null||r.div_liq_ebitda<2)},
- bancos:{n:'Bancos & Seguros',d:'Setor financeiro com ROE > 0 e P/VP informado',f:r=>r.roe>0&&r.pvp!=null&&/banc|financ|segur|bank|insur/i.test(String(r.setor||''))},
+ bancos:{n:'Bancos & Seguros',d:'Setor financeiro com ROE > 0 e P/VP informado',f:r=>r.roe>0&&r.pvp!=null&&ehBancoPerfilV1425(r.setorPerfil,String(r.setor||''),r)},
  small:{n:'Small Caps Ocultas',d:'Small/Micro, nota ≥ 2,5, crowded < 100% e liquidez > R$ 1 mi',f:r=>(r.porte==='Small'||r.porte==='Micro')&&r.nota>=2.5&&r.crowded!=null&&r.crowded<100&&r.liquidez>1e6}};
 
 /* ---------- dados ---------- */
@@ -437,6 +437,7 @@ async function carregarUS(forcar=false){
    }catch(e){erro=e.message||'Falha de consulta';j=null}
   }
   if(!j)throw Error(erro||'Base americana indisponível');
+  if(typeof w.DiarioScreeners?.enriquecerSEC==='function'){try{j=await w.DiarioScreeners.enriquecerSEC(j);}catch{}}
   const motor=w.DiarioResearchTeses?.rebalancearCarteiraUS;if(typeof motor!=='function')throw Error('Motor de seleção indisponível');
   const carteira=motor(j.universe_rows,{forcar,reference:j.last_update});
   st.usRows=j.universe_rows;st.usReference=j.last_update;st.usLoadedAt=Date.now();st.usEligible=carteira?.posicoes?.length||0;if(carteira?.ultimaFalha)st.usErr=carteira.ultimaFalha;

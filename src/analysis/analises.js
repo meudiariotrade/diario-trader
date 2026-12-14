@@ -1693,5 +1693,5 @@ async function alertaInicio(){
  }catch{}
 }
 d.addEventListener('diario:render',()=>{setTimeout(()=>void alertaInicio(),300)});
-w.DiarioScreeners={top10:async(m,refresh)=>rankedSnapshot(await getGlobalSnapshot(String(m||'br').toLowerCase(),!!refresh)),alternaObs,universo:async m=>{const x=await getGlobalSnapshot(m);return {reference:x?.last_update||null,rows:Array.isArray(x?.universe_rows)?x.universe_rows:Array.isArray(x?.rows)?x.rows:[]}},view,load,holdings,metricasPublicas,observados,abaixoDoTeto,alertaInicio};
+w.DiarioScreeners={top10:async(m,refresh)=>rankedSnapshot(await getGlobalSnapshot(String(m||'br').toLowerCase(),!!refresh)),enriquecerSEC,alternaObs,universo:async m=>{const x=await getGlobalSnapshot(m);return {reference:x?.last_update||null,rows:Array.isArray(x?.universe_rows)?x.universe_rows:Array.isArray(x?.rows)?x.rows:[]}},view,load,holdings,metricasPublicas,observados,abaixoDoTeto,alertaInicio};
 })(window,document);
