@@ -19,10 +19,16 @@ const r4=n=>Number.isFinite(n)?Math.round(n*10000)/10000:null;
 const CAPEX=['PaymentsToAcquirePropertyPlantAndEquipment','PaymentsToAcquireProductiveAssets','PaymentsForCapitalImprovements','PaymentsToAcquireOilAndGasPropertyAndEquipment','PaymentsToAcquireOilAndGasProperty'];
 const REV=['RevenueFromContractWithCustomerExcludingAssessedTax','RevenueFromContractWithCustomerIncludingAssessedTax','Revenues','SalesRevenueNet'];
 
-// v1539 (Onda 2): Fluxos anuais (≈1 ano) de um conceito, por fim de exercício; para cada fim, o filing
-// mais recente (incluindo emendas 10-K/A, 20-F/A, 40-F/A e reapresentações comparativas).
-function anuais(facts,tag,unit='USD'){
- const rows=facts?.['us-gaap']?.[tag]?.units?.[unit]||[],por=new Map();
+// v1539 (Onda 2) + Onda F (C8): Fluxos anuais (≈1 ano) de um conceito, por fim de exercício;
+// respeita point-in-time (opts.asOf) quando informado, impedindo look-ahead de protocolos/retificações futuras.
+function filtrarPointInTime(rows,asOf){
+ if(!Array.isArray(rows))return [];
+ if(!asOf)return rows;
+ const lim=String(asOf).slice(0,10);
+ return rows.filter(x=>x&&x.filed&&String(x.filed).slice(0,10)<=lim);
+}
+function anuais(facts,tag,unit='USD',opts={}){
+ const rows=filtrarPointInTime(facts?.['us-gaap']?.[tag]?.units?.[unit]||[],opts.asOf),por=new Map();
  for(const x of rows){
   if(!ANUAL.has(String(x.form))||!x.start||!x.end||!x.filed||typeof x.val!=='number'||!Number.isFinite(x.val))continue;
   if(!/^\d{10}-\d{2}-\d{6}$/.test(String(x.accn||'')))continue;
@@ -34,22 +40,33 @@ function anuais(facts,tag,unit='USD'){
 const prova=(x,tag,unit)=>({documento_id:x.accn,competencia:x.end,publicado_em:x.filed,periodo_inicio:x.start,
  namespace:'us-gaap',codigo_xbrl:tag,unidade:unit,valor_reportado:x.val});
 // v1428: entre as tags candidatas, a série com o exercício mais recente (empate: ordem da lista).
-function primeiro(facts,tags,unit='USD'){let best=null;for(const t of tags){const a=anuais(facts,t,unit);if(a.length&&(!best||a[0].end>best.rows[0].end))best={tag:t,rows:a}}return best}
+function primeiro(facts,tags,unit='USD',opts={}){let best=null;for(const t of tags){const a=anuais(facts,t,unit,opts);if(a.length&&(!best||a[0].end>best.rows[0].end))best={tag:t,rows:a}}return best}
+// Helper de variação percentual segura (trata turnaround e base próxima de zero sem fabricar % absurdo).
+function variacaoSegura(curVal,prevVal,limiarBase=0.05){
+ if(typeof curVal!=='number'||!Number.isFinite(curVal)||typeof prevVal!=='number'||!Number.isFinite(prevVal))
+  return {valor:null,status:'indisponivel'};
+ if(prevVal<=0&&curVal>0)return {valor:null,status:'turnaround'};
+ if(prevVal<=0)return {valor:null,status:'base_negativa'};
+ if(Math.abs(prevVal)<limiarBase)return {valor:null,status:'base_proxima_zero'};
+ return {valor:r4((curVal/prevVal-1)*100),status:'valido'};
+}
 // Mesmo conceito, exercícios consecutivos (320–410 dias entre os fins).
-function crescimento(serie,unit,agora=Date.now()){
- if(!serie||serie.rows.length<2)return null;
- const [cur,prev]=serie.rows,gap=dias(prev.end,cur.end);
+function crescimento(serie,unit,agora=Date.now(),opts={}){
+ if(!serie||!Array.isArray(serie.rows))return null;
+ const rows=opts.asOf?filtrarPointInTime(serie.rows,opts.asOf):serie.rows;
+ if(rows.length<2)return null;
+ const [cur,prev]=rows,gap=dias(prev.end,cur.end);
  if(gap<320||gap>410||!(prev.val>0)||!exercicioRecenteV1539(cur.end,agora))return null;
  return {valor:r4((cur.val/prev.val-1)*100),prova:[prova(cur,serie.tag,unit),prova(prev,serie.tag,unit)]};
 }
 // Caixa operacional, capex e receita do MESMO documento e período.
-function margemFcf(facts,agora=Date.now()){
- const cfo=anuais(facts,'NetCashProvidedByUsedInOperatingActivities')[0];if(!cfo||!exercicioRecenteV1539(cfo.end,agora))return null;
+function margemFcf(facts,agora=Date.now(),opts={}){
+ const cfo=anuais(facts,'NetCashProvidedByUsedInOperatingActivities','USD',opts)[0];if(!cfo||!exercicioRecenteV1539(cfo.end,agora))return null;
  let capex=null,capexTag='';
- for(const t of CAPEX){const x=anuais(facts,t).find(r=>r.end===cfo.end&&r.accn===cfo.accn);if(x){capex=x;capexTag=t;break}}
+ for(const t of CAPEX){const x=anuais(facts,t,'USD',opts).find(r=>r.end===cfo.end&&r.accn===cfo.accn);if(x){capex=x;capexTag=t;break}}
  if(!capex)return null;
  for(const t of REV){
-  const rev=anuais(facts,t).find(x=>x.end===cfo.end);
+  const rev=anuais(facts,t,'USD',opts).find(x=>x.end===cfo.end);
   if(!rev||!(rev.val>0))continue;
   // As três linhas precisam citar o mesmo 10-K: usa o arquivo do fluxo de caixa quando coincide.
   const mesmo=[cfo,capex,rev].every(x=>x.accn===cfo.accn&&x.start===cfo.start);
@@ -59,10 +76,10 @@ function margemFcf(facts,agora=Date.now()){
  }
  return null;
 }
-function retorno(facts,cap,agora=Date.now()){
- const base=anuais(facts,'NetCashProvidedByUsedInOperatingActivities')[0]||primeiro(facts,REV)?.rows[0];
+function retorno(facts,cap,agora=Date.now(),opts={}){
+ const base=anuais(facts,'NetCashProvidedByUsedInOperatingActivities','USD',opts)[0]||primeiro(facts,REV,'USD',opts)?.rows[0];
  if(!base||!(cap>0)||!exercicioRecenteV1539(base.end,agora))return null;
- const no=(tags)=>{for(const t of tags){const x=anuais(facts,t).find(r=>r.end===base.end);if(x)return {tag:t,x}}return null};
+ const no=(tags)=>{for(const t of tags){const x=anuais(facts,t,'USD',opts).find(r=>r.end===base.end);if(x)return {tag:t,x}}return null};
  const rec=no(['PaymentsForRepurchaseOfCommonStock']),emi=no(['ProceedsFromIssuanceOfCommonStock']),
   div=no(['PaymentsOfDividendsCommonStock','PaymentsOfDividends']);
  if(!rec&&!div)return null;
@@ -91,11 +108,11 @@ const T={
 const DIVIDA={'us-gaap':{total:['LongTermDebt','DebtLongtermAndShorttermCombinedAmount','LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities','SeniorLongTermNotes','SeniorNotes'],
   partes:[['LongTermDebtNoncurrent','LongTermDebtAndCapitalLeaseObligations'],['LongTermDebtCurrent','DebtCurrent','LongTermDebtAndCapitalLeaseObligationsCurrent'],['ShortTermBorrowings','CommercialPaper']]},
  'ifrs-full':{total:['Borrowings'],partes:[['NoncurrentPortionOfNoncurrentBorrowings','LongtermBorrowings','NoncurrentBorrowings'],['CurrentPortionOfNoncurrentBorrowings','CurrentBorrowings','ShorttermBorrowings']]}};
-function fluxoNs(facts,ns,tags,unit){
+function fluxoNs(facts,ns,tags,unit,opts={}){
  let best=null;
  for(const t of tags){const us=facts?.[ns]?.[t]?.units;if(!us)continue;
   for(const u of unit?[unit]:Object.keys(us)){const por=new Map();
-   for(const x of us[u]||[]){
+   for(const x of filtrarPointInTime(us[u]||[],opts.asOf)){
     if(!ANUAL.has(String(x.form))||!x.start||!x.end||!x.filed||typeof x.val!=='number'||!Number.isFinite(x.val))continue;
     if(!/^\d{10}-\d{2}-\d{6}$/.test(String(x.accn||'')))continue;
     const d=dias(x.start,x.end);if(d<330||d>390)continue;
@@ -109,15 +126,15 @@ function fluxoNs(facts,ns,tags,unit){
 // v1428: nenhum conceito de dívida financeira informado no balanço do exercício (empresa sem dívida).
 const RE_DIVIDA=/(Debt|Borrowings|NotesPayable|SeniorNotes|ConvertibleNotes|CommercialPaper|LineOfCredit)/,
  RE_NAO_DIVIDA=/(Securit|Investment|Receivable|Repayment|Proceeds|Payment|Maturit|FairValue|Discount|Premium|Issuance|Extinguish|Interest|Covenant|Capacity|Held|AvailableForSale|Increase|Decrease|Weighted|Percent|Rate|Number|Conversion|Accrued|Fee|Cost)/;
-function semDividaInformada(facts,ns,unit,fim){
+function semDividaInformada(facts,ns,unit,fim,opts={}){
  for(const [k,v] of Object.entries(facts?.[ns]||{})){
   if(!RE_DIVIDA.test(k)||RE_NAO_DIVIDA.test(k))continue;
-  if((v?.units?.[unit]||[]).some(x=>!x.start&&x.end===fim&&ANUAL.has(String(x.form))))return false;
+  if(filtrarPointInTime(v?.units?.[unit]||[],opts.asOf).some(x=>!x.start&&x.end===fim&&ANUAL.has(String(x.form))))return false;
  }
  return true;
 }
-function instanteNs(facts,ns,tags,unit,fim){
- for(const t of tags){const xs=facts?.[ns]?.[t]?.units?.[unit]||[];let best=null;
+function instanteNs(facts,ns,tags,unit,fim,opts={}){
+ for(const t of tags){const xs=filtrarPointInTime(facts?.[ns]?.[t]?.units?.[unit]||[],opts.asOf);let best=null;
   for(const x of xs){if(x.start||x.end!==fim||!ANUAL.has(String(x.form))||typeof x.val!=='number'||!Number.isFinite(x.val))continue;
    if(!best||String(x.filed)>String(best.filed))best=x}
   if(best)return {ns,tag:t,unit,x:best};
@@ -132,20 +149,20 @@ function exercicioRecenteV1539(fim,agora=Date.now()){
  const t=Date.parse(fim);
  return Number.isFinite(t)&&(agora-t)<=760*86400000;
 }
-function balanco(facts,agora=Date.now()){
+function balanco(facts,agora=Date.now(),opts={}){
  let melhor=null;
  for(const ns of NS){
-  const luc=fluxoNs(facts,ns,T.lucro[ns]);if(!luc)continue;
+  const luc=fluxoNs(facts,ns,T.lucro[ns],null,opts);if(!luc)continue;
   const base=luc.rows[0],fim=base.end,moeda=luc.unit;
-  const no=(k)=>{const s=fluxoNs(facts,ns,T[k][ns],moeda);const x=s&&s.rows.find(r=>r.end===fim);return x?{ns,tag:s.tag,unit:moeda,x}:null};
-  const inst=(k)=>instanteNs(facts,ns,T[k][ns],moeda,fim);
-  let divida=instanteNs(facts,ns,DIVIDA[ns].total,moeda,fim),partes=[];
-  if(!divida){for(const grupo of DIVIDA[ns].partes){const p=instanteNs(facts,ns,grupo,moeda,fim);if(p)partes.push(p)}}
+  const no=(k)=>{const s=fluxoNs(facts,ns,T[k][ns],moeda,opts);const x=s&&s.rows.find(r=>r.end===fim);return x?{ns,tag:s.tag,unit:moeda,x}:null};
+  const inst=(k)=>instanteNs(facts,ns,T[k][ns],moeda,fim,opts);
+  let divida=instanteNs(facts,ns,DIVIDA[ns].total,moeda,fim,opts),partes=[];
+  if(!divida){for(const grupo of DIVIDA[ns].partes){const p=instanteNs(facts,ns,grupo,moeda,fim,opts);if(p)partes.push(p)}}
   const L={lucro:{ns,tag:luc.tag,unit:moeda,x:base},ebit:no('ebit'),da:no('da'),ir:no('ir'),lair:no('lair'),patrimonio:inst('patrimonio'),caixa:inst('caixa')};
   const v=(o)=>o?o.x.val:null;
   const ant=luc.rows[1],gapAnt=ant?dias(ant.end,fim):0,anterior=ant&&gapAnt>=320&&gapAnt<=410?ant:null;
-  const semDivida=!divida&&!partes.length&&semDividaInformada(facts,ns,moeda,fim);
-  const out={exercicio:fim,moeda,namespace:ns,formulario:String(base.form),documento_id:base.accn,
+  const semDivida=!divida&&!partes.length&&semDividaInformada(facts,ns,moeda,fim,opts);
+  const out={exercicio:fim,moeda,namespace:ns,formulario:String(base.form),documento_id:base.accn,publicado_em:base.filed,
    lucro_liquido:v(L.lucro),ebit:v(L.ebit),depreciacao_amortizacao:v(L.da),imposto_renda:v(L.ir),lucro_antes_ir:v(L.lair),
    patrimonio_liquido:v(L.patrimonio),caixa:v(L.caixa),
    divida_bruta:divida?divida.x.val:partes.length?partes.reduce((a,p)=>a+p.x.val,0):null,
@@ -160,16 +177,18 @@ function balanco(facts,agora=Date.now()){
  return melhor;
 }
 // Receita e LPA anuais quando o emissor não usa us-gaap em USD (20-F em IFRS ou outra moeda).
-function serieAlternativa(facts,chave,unitSufixo=''){
+function serieAlternativa(facts,chave,unitSufixo='',opts={}){
  for(const ns of NS){const t=T[chave][ns];
   for(const tag of t){const us=facts?.[ns]?.[tag]?.units;if(!us)continue;
    for(const u of Object.keys(us)){if(unitSufixo&&!u.endsWith(unitSufixo))continue;if(!unitSufixo&&u.includes('/'))continue;
-    const s=fluxoNs(facts,ns,[tag],u);if(s)return s}}}
+    const s=fluxoNs(facts,ns,[tag],u,opts);if(s)return s}}}
  return null;
 }
-function crescimentoNs(s,agora=Date.now()){
- if(!s||s.rows.length<2)return null;
- const [cur,prev]=s.rows,gap=dias(prev.end,cur.end);
+function crescimentoNs(s,agora=Date.now(),opts={}){
+ if(!s||!Array.isArray(s.rows))return null;
+ const rows=opts.asOf?filtrarPointInTime(s.rows,opts.asOf):s.rows;
+ if(rows.length<2)return null;
+ const [cur,prev]=rows,gap=dias(prev.end,cur.end);
  if(gap<320||gap>410||!(prev.val>0)||!exercicioRecenteV1539(cur.end,agora))return null;
  const pv=(x)=>provaNs({ns:s.ns,tag:s.tag,unit:s.unit,x});
  return {valor:r4((cur.val/prev.val-1)*100),prova:[pv(cur),pv(prev)]};
@@ -196,14 +215,8 @@ async function cadastro(cik,estado){
  return {sic:/^\d{3,4}$/.test(String(b.sic||''))?String(b.sic):null,sic_descricao:String(b.sicDescription||'').slice(0,80)||null,
   tem_anual:iAnual>=0,ultimo_formulario:forms[0]?String(forms[0]):null,ultimo_registro:datas[0]?String(datas[0]):null};
 }
-// Onda C: extração trimestral (10-Q/10-K discretos ~90d), CAGR 3 anos, ações diluídas e filtro point-in-time (sem look-ahead).
+// Onda C + Onda F (C8): extração trimestral (10-Q/10-K discretos ~90d), CAGR 3 anos, ações diluídas e variação segura.
 const TRIMESTRAL=new Set(['10-Q','10-Q/A','10-K','10-K/A']);
-function filtrarPointInTime(rows,asOf){
- if(!Array.isArray(rows))return [];
- if(!asOf)return rows;
- const lim=String(asOf).slice(0,10);
- return rows.filter(x=>x&&x.filed&&String(x.filed).slice(0,10)<=lim);
-}
 function trimestrais(facts,tag,unit='USD',opts={}){
  const raw=filtrarPointInTime(facts?.['us-gaap']?.[tag]?.units?.[unit]||[],opts.asOf);
  const por=new Map();
@@ -223,25 +236,28 @@ function crescimentoTrimestral(facts,tags,unit='USD/shares',agora=Date.now(),opt
  if(!exercicioRecenteV1539(cur.end,agora))return null;
  const prevQ=rows.find((r,idx)=>idx>0&&dias(r.end,cur.end)>=70&&dias(r.end,cur.end)<=115)||null;
  const prevY=rows.find((r,idx)=>idx>0&&dias(r.end,cur.end)>=340&&dias(r.end,cur.end)<=390)||null;
- const qoq=prevQ&&prevQ.val>0?r4((cur.val/prevQ.val-1)*100):null;
- const yoy=prevY&&prevY.val>0?r4((cur.val/prevY.val-1)*100):null;
+ const limBase=unit==='USD/shares'?0.05:1e5;
+ const qoqRes=prevQ?variacaoSegura(cur.val,prevQ.val,limBase):{valor:null,status:'indisponivel'};
+ const yoyRes=prevY?variacaoSegura(cur.val,prevY.val,limBase):{valor:null,status:'indisponivel'};
  let prevYoy=null;
  if(prevQ){
   const prevQPrevY=rows.find(r=>dias(r.end,prevQ.end)>=340&&dias(r.end,prevQ.end)<=390)||null;
-  if(prevQPrevY&&prevQPrevY.val>0)prevYoy=r4((prevQ.val/prevQPrevY.val-1)*100);
+  if(prevQPrevY){const rPrev=variacaoSegura(prevQ.val,prevQPrevY.val,limBase);prevYoy=rPrev.valor;}
  }
- const acceleration=yoy!==null&&prevYoy!==null?r4(yoy-prevYoy):null;
+ const acceleration=yoyRes.valor!==null&&prevYoy!==null?r4(yoyRes.valor-prevYoy):null;
  const pv=[prova(cur,best.tag,unit),prevQ&&prova(prevQ,best.tag,unit),prevY&&prova(prevY,best.tag,unit)].filter(Boolean);
- return {qoq,yoy,prevYoy,acceleration,periodo:cur.end,publicado_em:cur.filed,prova:pv};
+ return {qoq:qoqRes.valor,qoqStatus:qoqRes.status,yoy:yoyRes.valor,yoyStatus:yoyRes.status,prevYoy,acceleration,periodo:cur.end,publicado_em:cur.filed,prova:pv};
 }
-function crescimentoAnual3Anos(serie,unit,agora=Date.now()){
- if(!serie||serie.rows.length<4)return null;
- const cur=serie.rows[0],base=serie.rows[3];
+function crescimentoAnual3Anos(serie,unit,agora=Date.now(),opts={}){
+ if(!serie||!Array.isArray(serie.rows))return null;
+ const rows=opts.asOf?filtrarPointInTime(serie.rows,opts.asOf):serie.rows;
+ if(rows.length<4)return null;
+ const cur=rows[0],base=rows[3];
  const gap=dias(base.end,cur.end);
  if(gap<1000||gap>1200||!(base.val>0)||!(cur.val>0)||!exercicioRecenteV1539(cur.end,agora))return null;
  const cagr=r4((Math.pow(cur.val/base.val,1/3)-1)*100);
  let anosPositivos=0;
- for(let i=0;i<3;i++)if(serie.rows[i].val>serie.rows[i+1].val)anosPositivos++;
+ for(let i=0;i<3;i++)if(rows[i].val>rows[i+1].val)anosPositivos++;
  return {valor:cagr,anosPositivos,prova:[prova(cur,serie.tag,unit),prova(base,serie.tag,unit)]};
 }
 function acoesDiluidas(facts,agora=Date.now(),opts={}){
@@ -256,7 +272,7 @@ function acoesDiluidas(facts,agora=Date.now(),opts={}){
  }
  return null;
 }
-if(require.main!==module){module.exports={anuais,trimestrais,filtrarPointInTime,crescimentoTrimestral,crescimentoAnual3Anos,acoesDiluidas,balanco,exercicioRecenteV1539,serieAlternativa,crescimento,crescimentoNs,margemFcf,retorno,fluxoNs,instanteNs,primeiro,semDividaInformada};return;}
+if(require.main!==module){module.exports={anuais,trimestrais,filtrarPointInTime,variacaoSegura,crescimentoTrimestral,crescimentoAnual3Anos,acoesDiluidas,balanco,exercicioRecenteV1539,serieAlternativa,crescimento,crescimentoNs,margemFcf,retorno,fluxoNs,instanteNs,primeiro,semDividaInformada};return;}
 (async()=>{
  const snap=await fetch(SNAP,{signal:AbortSignal.timeout(30000)}).then(r=>r.json());
  // v1053: usa o CIK da própria linha (100% preenchido) quando a URL da SEC não veio no snapshot.
@@ -312,6 +328,9 @@ if(require.main!==module){module.exports={anuais,trimestrais,filtrarPointInTime,
    o.linhagem_indicadores={};
    if(rec)o.linhagem_indicadores.revenue_growth_yoy=rec.prova;
    if(eps)o.linhagem_indicadores.eps_growth_yoy=eps.prova;
+   if(eps3a)o.linhagem_indicadores.eps_growth_annual_3y=eps3a.prova;
+   if(epsQ)o.linhagem_indicadores.eps_growth_qoq=epsQ.prova;
+   if(revQ)o.linhagem_indicadores.revenue_growth_qoq=revQ.prova;
    if(recAlt)o.linhagem_indicadores.revenue_growth_yoy=recAlt.prova;
    if(epsAlt)o.linhagem_indicadores.eps_growth_yoy=epsAlt.prova;
    if(bal)o.linhagem_indicadores.balanco=bal.prova;

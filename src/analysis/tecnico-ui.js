@@ -65,10 +65,11 @@ async function fundamental(m,signal){
   const base=await new Promise(resolve=>{const r=indexedDB.open('diario-screeners-publicos-v1',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve(null);r.onupgradeneeded=()=>resolve(null)});
   if(base&&base.objectStoreNames.contains('snapshots'))snap=await new Promise(resolve=>{const tx=base.transaction('snapshots'),r=tx.objectStore('snapshots').get(m);r.onsuccess=()=>resolve(r.result?.data||null);r.onerror=()=>resolve(null);tx.oncomplete=()=>base.close()});else base?.close();
  }catch{}
- if(snap?.universe_complete&&Array.isArray(snap.universe_rows))return snap;
+ const enr=async d=>(m==='US'&&d&&typeof w.DiarioScreeners?.enriquecerSEC==='function')?(await w.DiarioScreeners.enriquecerSEC(d).catch(()=>d)):d;
+ if(snap?.universe_complete&&Array.isArray(snap.universe_rows))return await enr(snap);
  const base=edgeBase();
- try{const response=await fetch(base+'/v1/screeners?market='+m+'&snapshot=1&universe=1',{signal,cache:'force-cache'});if(response.ok){const data=await response.json();if(data?.universe_complete&&Array.isArray(data.universe_rows))return data}}catch(e){if(signal.aborted)throw e}
- return snap;
+ try{const response=await fetch(base+'/v1/screeners?market='+m+'&snapshot=1&universe=1',{signal,cache:'force-cache'});if(response.ok){const data=await response.json();if(data?.universe_complete&&Array.isArray(data.universe_rows))return await enr(data)}}catch(e){if(signal.aborted)throw e}
+ return await enr(snap);
 }
 function edgeBase(){
  // O host fica fechado ao Worker já autorizado na CSP; nunca aceita URL arbitrária.
@@ -85,7 +86,7 @@ function candidates(s,m,snapshot){
   const ticker=String(row.ticker||'').toUpperCase(),market=region;
   const liq=Number(region==='BR'?row.liquidez_diaria_brl:row.avg_daily_volume_usd);
   return {ticker,market,name:row.empresa||row.company_name||ticker,bdr:row.bdr_ticker||'',liquidity:Number.isFinite(liq)?liq:0,fund:Number(row[region==='BR'?'score_quant_br':'score_quant_us'])||null,
-   fundamentals:Object.fromEntries(['eps_growth_yoy','eps_growth_qoq','eps_growth_yoy_q','eps_acceleration','eps_growth_annual_3y','revenue_growth_yoy','revenue_growth_qoq','revenue_growth_yoy_q','roe','roic','margem_liquida','buyback_yield','shares_outstanding','earnings_surprise_pct','analyst_revisions','sector_rs','institutional_sponsorship_verified'].map(k=>[k,typeof row[k]==='number'&&Number.isFinite(row[k])?row[k]:row[k]===true?true:row[k]===false?false:null]))};
+   fundamentals:Object.fromEntries(['eps_growth_yoy','eps_growth_qoq','eps_growth_yoy_q','eps_acceleration','eps_growth_annual_3y','eps_anos_positivos_3a','revenue_growth_yoy','revenue_growth_qoq','revenue_growth_yoy_q','roe','roic','margem_liquida','margin_expansion','buyback_yield','shares_outstanding','earnings_surprise_pct','analyst_revisions','sector_rs','catalysts','institutional_sponsorship_verified'].map(k=>[k,Array.isArray(row[k])?row[k]:typeof row[k]==='number'&&Number.isFinite(row[k])?row[k]:row[k]===true?true:row[k]===false?false:null]))};
  });
  const from=mapped.filter(x=>validTicker(x.ticker,x.market)&&x.liquidity>=minLiq);
  const pool=data.length?from:((region==='BR'?basicBR:basicUS).map(ticker=>({ticker,market:region,name:ticker,bdr:'',liquidity:0,fund:null})));

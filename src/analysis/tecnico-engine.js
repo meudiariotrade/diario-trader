@@ -394,12 +394,12 @@
   };
  }
  function vcpDetail(c){
-  if(!Array.isArray(c)||c.length<60)return {confirmed:false,contractions:[],tightFinal:false,volumeDryUp:false,pivot:null,stop:null,riskPct:null,squat:false,reason:'Histórico insuficiente (<60 barras)'};
-  // 1) Bloco clássico (3 janelas progressivas de 20 barras) + contração final apertada (10 barras)
-  const blocks=[c.slice(-60,-40),c.slice(-40,-20),c.slice(-20)];
+  if(!Array.isArray(c)||c.length<61)return {confirmed:false,classic:false,progressive:false,tightFinal:false,volumeDryUp:false,contractions:[],pivot:null,stop:null,riskPct:null,squat:false,reason:'Histórico insuficiente (<61 barras)'};
+  // 1) Bloco clássico (3 janelas fechadas de 20 barras anteriores ao candle atual)
+  const blocks=[c.slice(-61,-41),c.slice(-41,-21),c.slice(-21,-1)];
   const widths=blocks.map(x=>(Math.max(...x.map(v=>v.h))-Math.min(...x.map(v=>v.l)))/Math.max(.01,mean(x.map(v=>v.c))));
   const vols=blocks.map(x=>mean(x.map(v=>v.v)));
-  const classic=widths[0]>widths[1]&&widths[1]>widths[2]&&vols[0]>vols[1]&&vols[1]>vols[2];
+  const classic=widths[0]>widths[1]&&widths[1]>widths[2]&&widths[2]<=0.15&&vols[0]>vols[1]&&vols[1]>vols[2];
   // 2) Contrações estruturais T1 -> T2 -> T3 (base 55 barras antes do candle atual)
   const base=c.slice(-56,-1);
   const segs=[base.slice(0,22),base.slice(22,40),base.slice(40)];
@@ -416,7 +416,8 @@
   const riskPct=pivot>0&&stop>0&&pivot>stop?round((pivot-stop)/pivot*100,2):null;
   const last=c.at(-1),rangeLast=last.h-last.l;
   const squat=Boolean(pivot&&last.h>pivot&&rangeLast>0&&((last.c-last.l)/rangeLast)<0.45);
-  const confirmed=Boolean(classic||(progressive&&tightFinal&&volumeDryUp&&!squat));
+  // C2: Squat (falso rompimento) SEMPRE bloqueia a confirmação, seja classic ou progressive.
+  const confirmed=Boolean(!squat&&(classic||(progressive&&tightFinal&&volumeDryUp)));
   return {
    confirmed,classic,progressive,tightFinal,volumeDryUp,
    contractions,pivot,stop,riskPct,squat,
@@ -1062,9 +1063,13 @@
    if(!zone)motivoInvalidacao='Preço fora da zona de retração 61,8%–78,6%';
    else if(!conf)motivoInvalidacao='Virada CISD ainda não confirmada no fechamento';
   }else if(id==='minervini'){
-   const sc=x.minervini?.score,vcpOk=x.vcp===true||(typeof x.vcp==='object'&&x.vcp?.confirmed===true);
+   const sc=x.minervini?.score;
+   const squat=x.vcpDetail?.squat===true;
+   const vcpOk=!squat&&(x.vcp===true||(typeof x.vcp==='object'&&x.vcp?.confirmed===true));
    if(sc===null||sc===undefined){
     status='indisponivel';motivoIndisponibilidade='Histórico ou RS insuficiente para Trend Template 8/8';
+   }else if(squat){
+    matched=false;status='invalidado';motivoInvalidacao='Squat / falso rompimento no fechamento';
    }else{
     matched=sc===8&&vcpOk;
     if(sc>=7)ev.push('Trend Template '+sc+'/8');
@@ -1076,13 +1081,44 @@
   }else if(id==='oneil'){
    const inst=x.institutional||{};
    const hasBase=!!(inst.cupHandle?.armed||inst.flatBase?.armed||inst.doubleBottom?.armed);
-   matched=dirKey==='buy'&&hasBase;
+   const cs=inst.canSlim||null;
+   const ch=cs?.allChecks||cs?.checks||null;
    if(inst.cupHandle?.armed)ev.push('Base Cup & Handle');
    if(inst.flatBase?.armed)ev.push('Base Flat Base');
    if(inst.doubleBottom?.armed)ev.push('Base Double Bottom (W)');
-   status=matched?'confirmado':'em_formacao';
-   if(dirKey!=='buy')motivoInvalidacao='CAN SLIM / O\'Neil opera exclusivamente na ponta compradora';
-   else if(!hasBase)motivoInvalidacao='Nenhuma base gráfica válida (Cup & Handle, Flat Base ou Double Bottom)';
+   if(dirKey!=='buy'){
+    matched=false;status='invalidado';motivoInvalidacao='CAN SLIM / O\'Neil opera exclusivamente na ponta compradora';
+   }else if(!hasBase){
+    matched=false;status='em_formacao';motivoInvalidacao='Nenhuma base gráfica válida (Cup & Handle, Flat Base ou Double Bottom)';
+   }else if(!ch){
+    matched=false;status='indisponivel';motivoIndisponibilidade='Avaliação CAN SLIM indisponível (sem pilares avaliados)';
+   }else{
+    const core=['C','A','L','M'];
+    const reprovCore=core.filter(k=>ch[k]===false);
+    const indispCore=core.filter(k=>ch[k]===null||ch[k]===undefined);
+    const reprovExtra=['N','S','I'].filter(k=>ch[k]===false);
+    const iOk=ch.I===true;
+    const allOk=['C','A','N','S','L','M'].every(k=>ch[k]===true)&&iOk;
+    if(reprovCore.length){
+     matched=false;status='invalidado';
+     motivoInvalidacao='Pilar(es) obrigatório(s) CAN SLIM reprovado(s): '+reprovCore.join(', ');
+    }else if(indispCore.length){
+     matched=false;status='indisponivel';
+     motivoIndisponibilidade='Pilar(es) obrigatório(s) CAN SLIM indisponível(is): '+indispCore.join(', ');
+    }else if(reprovExtra.length){
+     matched=false;status='invalidado';
+     motivoInvalidacao='Pilar(es) CAN SLIM reprovado(s): '+reprovExtra.join(', ');
+    }else if(allOk){
+     matched=true;status='confirmado';
+     ev.push('CAN SLIM integralmente confirmado (C, A, N, S, L, I, M)');
+    }else{
+     // Base armada + C, A, L, M aprovados, mas I (ou N/S) indisponível: parcialmente avaliado, nunca confirmado integralmente
+     matched=false;status='armado';
+     const faltam=['N','S','I'].filter(k=>ch[k]!==true);
+     motivoIndisponibilidade='CAN SLIM parcialmente avaliado — pilar(es) indisponível(is): '+faltam.join(', ');
+     ev.push('CAN SLIM parcialmente avaliado (C, A, L, M aprovados)');
+    }
+   }
   }else if(id==='pocket'){
    matched=dirKey==='buy'&&!!x.institutional?.pocket?.armed;
    if(matched)ev.push('Pocket Pivot confirmado');

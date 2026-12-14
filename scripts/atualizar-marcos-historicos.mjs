@@ -95,8 +95,20 @@ export function calcularMarcoHistoricoV1552(serie, meta = {}) {
   const hoje = atual.d;
   const inicio = pts[0].d;
 
-  // Ignora as últimas 4 semanas para não contar ruído imediato da mesma perna
-  const hist = pts.slice(0, -4);
+  // C9: detecta periodicidade real (mensal vs semanal) para não descartar 4 meses em séries mensais
+  let periodicidade = meta.periodicidade || null;
+  if (!periodicidade) {
+    const gaps = [];
+    for (let i = Math.max(1, pts.length - 12); i < pts.length; i++) {
+      const g = (Date.parse(pts[i].d) - Date.parse(pts[i - 1].d)) / 86400e3;
+      if (Number.isFinite(g) && g > 0) gaps.push(g);
+    }
+    gaps.sort((a, b) => a - b);
+    const medGap = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 7;
+    periodicidade = medGap >= 20 ? 'mensal' : 'semanal';
+  }
+  const skipRecent = periodicidade === 'mensal' ? 2 : 4;
+  const hist = pts.slice(0, -skipRecent);
   if (hist.length < 12) return null;
 
   let ultAbaixo = null;
@@ -109,6 +121,11 @@ export function calcularMarcoHistoricoV1552(serie, meta = {}) {
     if (ultAbaixo && ultAcima) break;
   }
 
+  // Checa se houve toque significativamente acima/abaixo (>=2%) na janela recente excluída (evita "Máxima da série" quando ativo já recuou -8%)
+  const recent = pts.slice(-skipRecent, -1);
+  const recentAcima = recent.findLast((p) => (Number.isFinite(p.h) && p.h > 0 ? Math.max(p.h, p.c) : p.c) > px * 1.02) || null;
+  const recentAbaixo = recent.findLast((p) => (Number.isFinite(p.l) && p.l > 0 ? Math.min(p.l, p.c) : p.c) < px * 0.98) || null;
+
   const todos = pts.map((p) => p.c);
   const lowsAll = pts.map((p) => (Number.isFinite(p.l) && p.l > 0 ? Math.min(p.l, p.c) : p.c));
   const highsAll = pts.map((p) => (Number.isFinite(p.h) && p.h > 0 ? Math.max(p.h, p.c) : p.c));
@@ -119,24 +136,26 @@ export function calcularMarcoHistoricoV1552(serie, meta = {}) {
   const distTopoPct = maxAll > 0 ? r2(((px / maxAll) - 1) * 100) : null;
   const distFundoPct = minAll > 0 ? r2(((px / minAll) - 1) * 100) : null;
 
-  const mesesMenor = ultAbaixo ? mesesEntre(ultAbaixo.d, hoje) : mesesEntre(inicio, hoje);
-  const mesesMaior = ultAcima ? mesesEntre(ultAcima.d, hoje) : mesesEntre(inicio, hoje);
-  const minimaSerie = !ultAbaixo;
-  const maximaSerie = !ultAcima;
+  const minimaSerie = !ultAbaixo && !recentAbaixo && px <= minAll * 1.001;
+  const maximaSerie = !ultAcima && !recentAcima && px >= maxAll * 0.999;
+  const refAbaixo = ultAbaixo || recentAbaixo;
+  const refAcima = ultAcima || recentAcima;
+  const mesesMenor = refAbaixo ? mesesEntre(refAbaixo.d, hoje) : mesesEntre(inicio, hoje);
+  const mesesMaior = refAcima ? mesesEntre(refAcima.d, hoje) : mesesEntre(inicio, hoje);
 
   let tipoMarco = 'neutro';
   let mesesSemVer = 0;
   let desde = null;
   let rotulo = 'Dentro da faixa recente';
 
-  if (minimaSerie || mesesMenor >= 18) {
+  if (minimaSerie || (!recentAbaixo && mesesMenor >= 18)) {
     tipoMarco = 'minima';
     mesesSemVer = mesesMenor;
     desde = ultAbaixo ? ultAbaixo.d : inicio;
     rotulo = minimaSerie
       ? `Mínima da série (desde ${fmtMesAno(inicio)})`
       : `Menor nível desde ${fmtMesAno(desde)} (${mesesMenor >= 24 ? (mesesMenor / 12).toFixed(1).replace('.', ',') + ' anos' : mesesMenor + ' meses'})`;
-  } else if (maximaSerie || mesesMaior >= 18) {
+  } else if (maximaSerie || (!recentAcima && mesesMaior >= 18)) {
     tipoMarco = 'maxima';
     mesesSemVer = mesesMaior;
     desde = ultAcima ? ultAcima.d : inicio;
@@ -152,6 +171,7 @@ export function calcularMarcoHistoricoV1552(serie, meta = {}) {
     grp: meta.grp || 'Outros',
     cur: meta.cur || '',
     casas: meta.casas ?? 2,
+    periodicidade,
     ...(meta.b3 ? { b3: meta.b3 } : {}),
     preco: r2(px),
     data: hoje,
@@ -166,9 +186,9 @@ export function calcularMarcoHistoricoV1552(serie, meta = {}) {
     meses_sem_ver: mesesSemVer,
     marco_desde: desde,
     rotulo,
-    menor_desde: ultAbaixo ? ultAbaixo.d : inicio,
+    menor_desde: refAbaixo ? refAbaixo.d : inicio,
     meses_menor: mesesMenor,
-    maior_desde: ultAcima ? ultAcima.d : inicio,
+    maior_desde: refAcima ? refAcima.d : inicio,
     meses_maior: mesesMaior,
   };
 }
@@ -192,7 +212,7 @@ export function calcularRazaoContextoV1552(serieA, serieB, meta = {}) {
   const atual = vals[vals.length - 1];
   const min = Math.min(...vals), max = Math.max(...vals);
   const percentil = Math.round((vals.filter((v) => v <= atual).length / vals.length) * 100);
-  const marco = calcularMarcoHistoricoV1552(pts.map(([ym, c]) => ({ d: ym + '-01', c })), meta);
+  const marco = calcularMarcoHistoricoV1552(pts.map(([ym, c]) => ({ d: ym + '-01', c })), { ...meta, periodicidade: 'mensal' });
   return {
     ...meta,
     atual: Math.round(atual * 10000) / 10000,

@@ -70,19 +70,22 @@
   let distDays=null,followThroughDay=null;
   if(bench.length>=30){
    const b26=bench.slice(-26);
-   let dd=0;
-   for(let j=1;j<b26.length;j++){
-    if(b26[j].c<=b26[j-1].c*0.998&&b26[j].v>b26[j-1].v)dd++;
+   const hasBenchVol=b26.some(b=>good(b.v)&&b.v>0);
+   if(hasBenchVol){
+    let dd=0;
+    for(let j=1;j<b26.length;j++){
+     if(b26[j].c<=b26[j-1].c*0.998&&b26[j].v>b26[j-1].v)dd++;
+    }
+    distDays=dd;
+    // FTD: nos últimos 10 pregões, após mínima recente (dia 4–10 de tentativa de rally), alta >= 1,25% com volume > pregão anterior
+    const b15=bench.slice(-15);
+    const minIdx=b15.reduce((bi,b,idx)=>b.l<b15[bi].l?idx:bi,0);
+    let ftd=false;
+    for(let j=minIdx+4;j<b15.length;j++){
+     if(b15[j].c>=b15[j-1].c*1.0125&&b15[j].v>b15[j-1].v){ftd=true;break;}
+    }
+    followThroughDay=ftd;
    }
-   distDays=dd;
-   // FTD: nos últimos 10 pregões, após mínima recente (dia 4–10 de tentativa de rally), alta >= 1,25% com volume > pregão anterior
-   const b15=bench.slice(-15);
-   const minIdx=b15.reduce((bi,b,idx)=>b.l<b15[bi].l?idx:bi,0);
-   let ftd=false;
-   for(let j=minIdx+4;j<b15.length;j++){
-    if(b15[j].c>=b15[j-1].c*1.0125&&b15[j].v>b15[j-1].v){ftd=true;break;}
-   }
-   followThroughDay=ftd;
   }
   const marketHealth={trendOk:benchmarkTrend,distributionDays:distDays,followThroughDay,
    underPressure:distDays!==null&&distDays>=5};
@@ -103,7 +106,7 @@
   const revYoy=numeric('revenue_growth_yoy_q')??numeric('revenue_growth_yoy');
   const eps3y=numeric('eps_growth_annual_3y');
   const roeVal=numeric('roe');
-  const mOk=benchmarkTrend===null?null:(benchmarkTrend&&!(distDays!==null&&distDays>=6));
+  const mOk=benchmarkTrend===null?null:(benchmarkTrend&&!(distDays!==null&&distDays>=5));
   const on={
    C:epsYoy===null||epsQoq===null?null:(epsYoy>0&&epsQoq>0&&(revYoy===null||revYoy>0)),
    A:eps3y===null||roeVal===null?null:(eps3y>0&&roeVal>=15),
@@ -131,17 +134,24 @@
    M:{status:on.M===true?'aprovado':on.M===false?'reprovado':'indisponivel',marketHealth,
     reason:on.M===null?'Benchmark (<200 barras) indisponível':on.M?'Mercado em tendência de alta saudável':'Mercado abaixo das médias ou sob pressão de distribuição'}
   };
-  const fundKeys=['C','A','I'],techKeys=['N','S','L','M'];
+  const fundKeys=['C','A','I'],techKeys=['N','S','L','M'],coreKeys=['C','A','L','M'];
   const fundApproved=fundKeys.filter(k=>allChecks[k]===true);
   const techApproved=techKeys.filter(k=>allChecks[k]===true);
   const canSlimFailed=Object.keys(allChecks).filter(k=>allChecks[k]===false);
   const unavailable=Object.keys(allChecks).filter(k=>allChecks[k]===null);
+  const rejectedCore=coreKeys.filter(k=>allChecks[k]===false);
+  const unavailableCore=coreKeys.filter(k=>allChecks[k]===null);
+  const fundPass=allChecks.C===true&&allChecks.A===true;
+  const fullConfirmed=up&&Object.values(on).every(v=>v===true)&&iStatus===true;
+  const partialEvaluated=up&&rejectedCore.length===0&&unavailableCore.length===0&&iStatus===null;
   const canSlim={checks:on,allChecks,pillars,marketHealth,missing:unavailable,
    fundApproved,techApproved,failed:canSlimFailed,unavailable,
-   confirmed:up&&Object.values(on).every(Boolean)&&iStatus===true,
+   rejectedCore,unavailableCore,fundPass,fullConfirmed,partialEvaluated,
+   confirmed:fullConfirmed,
    partial:up&&Object.values(on).some(x=>x===true),
    proxyRS:Number.isInteger(opts.rs)?opts.rs:null,
-   status:!up?'não aplicável à venda':unavailable.length?'não calculável integralmente':'filtro técnico/fundamental avaliado'};
+   notaMetodologica:'Adaptação operacional Diário de Trader: C/A exige crescimento positivo e ROE>=15% (IBD original usa >=25% e ROE>=17%); RS é percentil proxy do universo fixo; I exige fonte institucional verificada.',
+   status:!up?'não aplicável à venda':rejectedCore.length?'reprovado em pilares obrigatórios ('+rejectedCore.join(', ')+')':fullConfirmed?'CAN SLIM integralmente confirmado':partialEvaluated?'CAN SLIM parcialmente avaliado (I indisponível)':'não calculável integralmente'};
   // Pocket Pivot: maior volume de queda entre as dez barras anteriores, não média.
   const downVolumes=x.slice(-11,-1).filter((bar,j,a)=>{
    const index=i-10+j;return index>0&&bar.c<x[index-1].c;
@@ -253,20 +263,45 @@
    up?Math.min(last.l,x[i-1].l)-buffer:Math.max(last.h,x[i-1].h)+buffer,
    {sma21:round(sma21Cur,4),barrasTendencia:ladoOposto,estagio:tchEstagio,cruzamento:tchCruz,ordem:tchOrdem,inclinacao:tchIncl,
     reason:'Alerta antecipado na MMA21; acompanhar Cruzamento → Ordem → Inclinação'});
-  // Double Bottom (Base W — O'Neil): ~35–75 pregões, dois fundos distintos separados por pico intermediário;
-  // 2º fundo subcorta ou iguala o 1º (<= +1,5%), profundidade 12%–40%, pivô no topo central.
+  // Double Bottom (Base W — O'Neil · C1): ordem cronológica estrita idx(low1) < idx(midPeak) < idx(low2),
+  // repique intermediário real (>= +5%), segundo fundo separado (>= 10 barras) sem queda livre (low2 em [0,88..1,02]*low1),
+  // recuperação posterior após low2 e profundidade total entre 12% e 40%.
   const wWin=x.slice(-61,-1);
   let doubleBottom=signal(false,false,null,null,{reason:'Base W não formada'});
   if(up&&wWin.length>=40){
-   const nW=wWin.length,s1=wWin.slice(0,Math.floor(nW*0.4)),sMid=wWin.slice(Math.floor(nW*0.3),Math.floor(nW*0.7)),s2=wWin.slice(Math.floor(nW*0.6));
-   const topW=high(wWin),low1=low(s1),midPeak=high(sMid),low2=low(s2);
-   const wDepth=good(topW)&&topW>0?1-Math.min(low1,low2)/topW:null;
-   const undercut=good(low1)&&good(low2)&&low2<=low1*1.015;
-   const midInUpper=good(midPeak)&&good(topW)&&good(low1)&&midPeak>=Math.min(low1,low2)+(topW-Math.min(low1,low2))*0.45&&midPeak<topW*0.99;
-   const wOk=wDepth!==null&&wDepth>=0.12&&wDepth<=0.40&&undercut&&midInUpper;
-   doubleBottom=signal(wOk,above(last,midPeak+buffer,1)&&rvol>=1.4,midPeak+buffer,low2-buffer,
-    {depth:round(wDepth),low1:round(low1),midPeak:round(midPeak),low2:round(low2),undercut,relativeVolume:round(rvol,2),
-     reason:wOk?'Base Double Bottom (W) armada com pivô no topo central':'Base W não formada'});
+   const nW=wWin.length;
+   // 1) Primeiro fundo na primeira metade da base (barras 4..Math.floor(nW*0.45))
+   let idx1=4,low1=wWin[4].l;
+   const lim1=Math.floor(nW*0.45);
+   for(let j=5;j<=lim1;j++)if(wWin[j].l<low1){low1=wWin[j].l;idx1=j;}
+   const topLeft=high(wWin.slice(0,idx1+1));
+   // 2) Pico intermediário estritamente APÓS idx1+3 e ANTES de nW-10
+   let idxMid=-1,midPeak=-Infinity;
+   const limMid=nW-10;
+   for(let j=idx1+3;j<=limMid;j++)if(wWin[j].h>midPeak){midPeak=wWin[j].h;idxMid=j;}
+   // 3) Segundo fundo estritamente APÓS idxMid+3 e ANTES de nW-2
+   let idx2=-1,low2=Infinity;
+   for(let j=idxMid+3;j<nW-2;j++)if(wWin[j].l<low2){low2=wWin[j].l;idx2=j;}
+   const topW=high(wWin);
+   const minLow=Math.min(low1,low2);
+   const orderOk=idx1>=4&&idxMid>=idx1+3&&idx2>=idxMid+3&&(idx2-idx1)>=10;
+   const drop1Ok=good(topLeft)&&topLeft>0&&(1-low1/topLeft)>=0.08;
+   const bounceOk=good(midPeak)&&low1>0&&(midPeak/low1-1)>=0.05;
+   const drop2Ok=good(low2)&&midPeak>0&&(1-low2/midPeak)>=0.05;
+   const wDepth=good(topW)&&topW>0&&good(minLow)?1-minLow/topW:null;
+   const depthOk=wDepth!==null&&wDepth>=0.12&&wDepth<=0.40;
+   // Segundo fundo próximo ou leve undercut do primeiro (rejeita queda livre muito abaixo de low1)
+   const pairOk=good(low1)&&good(low2)&&low2<=low1*1.02&&low2>=low1*0.88;
+   const midInUpper=good(midPeak)&&good(topW)&&good(minLow)&&midPeak>=minLow+(topW-minLow)*0.45&&midPeak<topW*0.99;
+   // Recuperação efetiva após low2 antes do rompimento
+   const endClose=wWin[nW-1].c;
+   const recoveryOk=good(endClose)&&good(low2)&&good(midPeak)&&endClose>=low2*1.03&&endClose>=low2+(midPeak-low2)*0.35;
+   const wOk=orderOk&&drop1Ok&&bounceOk&&drop2Ok&&depthOk&&pairOk&&midInUpper&&recoveryOk;
+   const stopW=good(minLow)?minLow-buffer:null;
+   doubleBottom=signal(wOk,wOk&&above(last,midPeak+buffer,1)&&rvol>=1.4,wOk?midPeak+buffer:null,wOk?stopW:null,
+    {depth:round(wDepth),low1:round(low1),midPeak:good(midPeak)?round(midPeak):null,low2:good(low2)?round(low2):null,
+     idx1,idxMid,idx2,undercut:good(low1)&&good(low2)&&low2<low1,recoveryOk,relativeVolume:round(rvol,2),
+     reason:wOk?'Base Double Bottom (W) armada com pivô no topo central':'Base W não formada (exige ordem low1 < midPeak < low2, repique e recuperação)'});
   }
   // Minervini / SEPA (metodologia híbrida independente do CAN SLIM):
   // Trend Template + Fundamentos (crescimento/aceleração EPS, receita, margens, surpresas, revisões, qualidade, liderança setorial, catalisadores) + VCP.

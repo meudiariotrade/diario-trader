@@ -1298,7 +1298,7 @@ async function secFundamentos(){
 function mesclarSEC(row,sec,I){
  const f=sec.tickers?.[row?.ticker];if(!f)return row;
  const o={...row};
- for(const k of ['revenue_growth_yoy','eps_growth_yoy','eps_growth_qoq','eps_growth_yoy_q','eps_acceleration','eps_growth_annual_3y','revenue_growth_qoq','revenue_growth_yoy_q','shares_outstanding','fcf_margin','buyback_yield','total_shareholder_yield'])if(f[k]!=null)o[k]=f[k];
+ for(const k of ['revenue_growth_yoy','eps_growth_yoy','eps_growth_qoq','eps_growth_yoy_q','eps_acceleration','eps_growth_annual_3y','eps_anos_positivos_3a','revenue_growth_qoq','revenue_growth_yoy_q','shares_outstanding','margin_expansion','catalysts','fcf_margin','buyback_yield','total_shareholder_yield'])if(f[k]!=null)o[k]=f[k];
  o.linhagem_indicadores=f.linhagem_indicadores||{};
  // Sem prova no 10-K, o indicador de fonte secundária sai da nota em vez de entrar sem conferência.
  for(const k of ['revenue_growth_yoy','eps_growth_yoy','fcf_margin'])if(!o.linhagem_indicadores[k])o[k]=null;o.sec_fundamentos_em=String(sec.gerado_em||'').slice(0,10);
