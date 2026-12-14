@@ -11,7 +11,7 @@
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
   const LS_KEY = 'diario-extremos-cache-v1456';
   const CACHE_MS = 15 * 60e3;
-  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '', profit: {}, marcosDados: null, marcosLoad: false, marcosGrp: 'destaques', valSel: 'eem_spy', cvmDados: null, cvmLoad: false, setPreset: 'educacao', setTickers: 'CSED3, VTRU3, YDUQ3, COGN3', setMetricaBarra: 'rec', setMetricaLinha: 'margem_ebit' };
+  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '', profit: {}, marcosDados: null, marcosLoad: false, marcosGrp: 'destaques', marcosAjuste: 'descontado', valSel: 'eem_spy', cvmDados: null, cvmLoad: false, setPreset: 'educacao', setTickers: 'CSED3, VTRU3, YDUQ3, COGN3', setMetricaBarra: 'rec', setMetricaLinha: 'margem_ebit' };
 
   if (d.head && !d.getElementById('ext1557-fix-css')) {
     const st = d.createElement('style');
@@ -888,7 +888,16 @@
     </svg>`;
   }
 
+  function marcosListaAtiva(M) {
+    if (!M) return [];
+    if (ST.marcosAjuste === 'nominal' && Array.isArray(M.itens_nominal) && M.itens_nominal.length) return M.itens_nominal;
+    return Array.isArray(M.itens) ? M.itens : [];
+  }
+
   function gerarCardMarcosPng(M) {
+    const lista = marcosListaAtiva(M);
+    const destAll = lista.filter((x) => x.destaque);
+    const modoLbl = ST.marcosAjuste === 'nominal' ? 'Gráfico não descontado (nominal)' : 'Gráfico descontado (proventos)';
     const W = 1600, H = 900;
     const cv = d.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
@@ -900,9 +909,9 @@
     c.fillStyle = '#F8FAFC'; c.font = '800 44px system-ui,sans-serif';
     c.fillText('Ativos em nível não visto há anos', 64, 130);
     c.fillStyle = '#94A3B8'; c.font = '500 22px system-ui,sans-serif';
-    c.fillText(`${M.total_ativos} ativos monitorados · ${M.total_destaques} em mínima ou máxima de ≥ 18 meses`, 64, 168);
+    c.fillText(`${lista.length} ativos monitorados · ${destAll.length} em mínima ou máxima de ≥ 18 meses · ${modoLbl}`, 64, 168);
 
-    const dest = (M.itens || []).filter((x) => x.destaque).slice(0, 6);
+    const dest = destAll.slice(0, 6);
     let y = 212;
     for (const x of dest) {
       c.fillStyle = '#111827'; c.fillRect(64, y, W - 128, 76);
@@ -1064,9 +1073,12 @@
       return `<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">${ST.marcosLoad ? 'Carregando 46 ativos globais e ações BR/EUA (20 anos)…' : esc(ST.marcosErro || 'Dados de Marcos Históricos indisponíveis no momento.')}</p>${ST.marcosErro ? '<button type="button" class="btn s" data-mh-retry="1">Tentar novamente</button>' : ''}</div>`;
     }
     const M = ST.marcosDados;
+    const temNominal = Array.isArray(M.itens_nominal) && M.itens_nominal.length > 0;
+    const listaAtiva = marcosListaAtiva(M);
+    const totalDest = listaAtiva.filter((x) => x.destaque).length;
     const grupos = [
-      ['destaques', `Destaques ≥18m (${M.total_destaques || 0})`],
-      ['todos', `Todos (${M.total_ativos || 0})`],
+      ['destaques', `Destaques ≥18m (${totalDest})`],
+      ['todos', `Todos (${listaAtiva.length})`],
       ['Commodities', 'Commodities'],
       ['Cripto', 'Cripto'],
       ['Índices', 'Índices'],
@@ -1075,7 +1087,13 @@
       ['Ações EUA', 'Ações EUA'],
     ];
     const chips = grupos.map(([k, rot]) => `<button type="button" class="btn s ${ST.marcosGrp === k ? 'on' : ''}" data-mh-grp="${esc(k)}">${esc(rot)}</button>`).join('');
-    const filtrados = (M.itens || []).filter((x) => {
+    const ajusteBtns = temNominal
+      ? `<div class="ext1329-fbar" role="group" aria-label="Tipo de ajuste do gráfico" style="margin-bottom:8px">
+          <button type="button" class="btn s ${ST.marcosAjuste !== 'nominal' ? 'on' : ''}" data-mh-aj="descontado">Gráfico descontado (proventos)</button>
+          <button type="button" class="btn s ${ST.marcosAjuste === 'nominal' ? 'on' : ''}" data-mh-aj="nominal">Não descontado (nominal)</button>
+        </div>`
+      : '';
+    const filtrados = listaAtiva.filter((x) => {
       if (ST.marcosGrp === 'destaques') return x.destaque;
       if (ST.marcosGrp === 'todos') return true;
       return x.grp === ST.marcosGrp;
@@ -1118,7 +1136,8 @@
             <button type="button" class="btn s on" data-mh-tg="1">${ICO.enviar}Enviar no Telegram</button>
           </div>
         </div>
-        <p class="sm mut" style="margin:0 0 10px">Monitoramento automático de <b>${M.total_ativos} ativos</b> (Minério FEF2!, Petróleo Brent/WTI, Cobre, Ouro, BTC, ETH, Índices, Moedas e Ações líderes BR/EUA). Envio automático no Telegram quando surge marco ≥ 18 meses.</p>
+        <p class="sm mut" style="margin:0 0 10px">Monitoramento automático de <b>${listaAtiva.length} ativos</b> (Minério FEF2!, Petróleo Brent/WTI, Cobre, Ouro, BTC, ETH, Índices, Moedas e Ações líderes BR/EUA) considerando mínimas e máximas reais negociadas. Envio automático no Telegram quando surge marco ≥ 18 meses.</p>
+        ${ajusteBtns}
         <div class="ext1329-fbar" role="group" aria-label="Filtrar marcos históricos">${chips}</div>
         <div class="v4-tablewrap" style="overflow-x:auto">
           <table class="v4-table ext1329-tbl">
@@ -1595,11 +1614,12 @@
   }
 
   d.addEventListener('click', async (ev) => {
-    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea],[data-mt-ev-png],[data-mt-ev-tg],[data-mt-an-png],[data-mt-an-tg],[data-mh-grp],[data-mh-val],[data-mh-png],[data-mh-tg],[data-mh-retry],[data-set-preset],[data-set-mbar],[data-set-mlin],[data-set-go],[data-set-png],[data-set-tg],[data-set-retry]');
+    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea],[data-mt-ev-png],[data-mt-ev-tg],[data-mt-an-png],[data-mt-an-tg],[data-mh-grp],[data-mh-aj],[data-mh-val],[data-mh-png],[data-mh-tg],[data-mh-retry],[data-set-preset],[data-set-mbar],[data-set-mlin],[data-set-go],[data-set-png],[data-set-tg],[data-set-retry]');
     if (!el) return;
     ev.preventDefault();
     if (el.dataset.mtModo) { ST.modo = el.dataset.mtModo; ST.evSel = ''; repinta(); return; }
     if (el.dataset.mhGrp) { ST.marcosGrp = el.dataset.mhGrp; repinta(); return; }
+    if (el.dataset.mhAj) { ST.marcosAjuste = el.dataset.mhAj === 'nominal' ? 'nominal' : 'descontado'; repinta(); return; }
     if (el.dataset.mhVal) { ST.valSel = el.dataset.mhVal; repinta(); return; }
     if (el.dataset.mhRetry) { carregarMarcosV1552(true); return; }
     if (el.dataset.setRetry) { carregarCvmSetorialV1552(true); return; }
@@ -1608,11 +1628,12 @@
       const txt0 = el.textContent; el.disabled = true; el.textContent = el.dataset.mhTg ? 'Enviando…' : 'Gerando…';
       try {
         const dataUrl = gerarCardMarcosPng(ST.marcosDados);
-        const nomeArq = `marcos-historicos-${new Date().toISOString().slice(0, 10)}.png`;
+        const nomeArq = `marcos-historicos-${ST.marcosAjuste}-${new Date().toISOString().slice(0, 10)}.png`;
         if (el.dataset.mhPng) {
           await baixarOuCompartilharPng(dataUrl, nomeArq, 'Marcos Históricos & Valuation');
         } else {
-          const top = (ST.marcosDados.itens || []).filter((a) => a.destaque).slice(0, 5);
+          const top = marcosListaAtiva(ST.marcosDados).filter((a) => a.destaque).slice(0, 5);
+          const modoTg = ST.marcosAjuste === 'nominal' ? 'Não descontado (nominal)' : 'Descontado (proventos)';
           const resumo = top.map((a) => `• <b>${esc(a.n)}</b>: ${esc(a.rotulo)}`).join('\n');
           const r = await fetch(API + '/v1/telegram/foto', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1620,7 +1641,7 @@
               id: `mh-card-${Date.now()}`, tipo: 'marcos_historicos', somenteFoto: true, forcar: true,
               pngBase64: dataUrl.replace(/^data:image\/png;base64,/, ''),
               filename: nomeArq,
-              caption: `🎯 <b>Marcos Históricos & Valuation</b>${resumo ? `\n${resumo}` : ''}`.slice(0, 980),
+              caption: `🎯 <b>Marcos Históricos & Valuation</b> · ${modoTg}${resumo ? `\n${resumo}` : ''}`.slice(0, 980),
             }),
           }).then((res) => res.json());
           w.toast?.(r?.ok ? 'Card de Marcos enviado no Telegram!' : 'Falha ao enviar ao Telegram.');

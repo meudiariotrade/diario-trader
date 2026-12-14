@@ -184,7 +184,7 @@
   /* ==================== 4. REGISTRO CANÔNICO DE ESTRATÉGIAS ==================== */
   function listarEstrategias() {
     const bib = (typeof w.DiarioEstrategiasBiblioteca?.list === 'function' ? w.DiarioEstrategiasBiblioteca.list() : []) || [];
-    const lab = w.DiarioLaboratorioEstrategias?.ESTRATEGIAS || [];
+    const lab = (w.DiarioLaboratorio?.ESTRATEGIAS || w.DiarioLaboratorioEstrategias?.ESTRATEGIAS || []);
     const out = [];
     for (const s of bib) {
       out.push({ id: `bib:${s.id}`, nome: s.nome, autor: s.autor || 'Diário de Trader', area: 'Research → Técnico (Biblioteca)', validacaoOOS: ['pisani', 'minervini', 'fibo'].includes(s.id) });

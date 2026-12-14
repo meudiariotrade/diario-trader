@@ -66,23 +66,92 @@
   const bench=Array.isArray(opts.benchmark)?opts.benchmark:[];
   const bp=close(bench),benchmarkTrend=bench.length>=200?
    (bp.at(-1)>avg(bp,50)&&bp.at(-1)>avg(bp,200)):null;
+  // M (Market Direction): dias de distribuição (25 pregões: queda >= 0,2% com volume maior) e Follow-Through Day
+  let distDays=null,followThroughDay=null;
+  if(bench.length>=30){
+   const b26=bench.slice(-26);
+   const hasBenchVol=b26.some(b=>good(b.v)&&b.v>0);
+   if(hasBenchVol){
+    let dd=0;
+    for(let j=1;j<b26.length;j++){
+     if(b26[j].c<=b26[j-1].c*0.998&&b26[j].v>b26[j-1].v)dd++;
+    }
+    distDays=dd;
+    // FTD: nos últimos 10 pregões, após mínima recente (dia 4–10 de tentativa de rally), alta >= 1,25% com volume > pregão anterior
+    const b15=bench.slice(-15);
+    const minIdx=b15.reduce((bi,b,idx)=>b.l<b15[bi].l?idx:bi,0);
+    let ftd=false;
+    for(let j=minIdx+4;j<b15.length;j++){
+     if(b15[j].c>=b15[j-1].c*1.0125&&b15[j].v>b15[j-1].v){ftd=true;break;}
+    }
+    followThroughDay=ftd;
+   }
+  }
+  const marketHealth={trendOk:benchmarkTrend,distributionDays:distDays,followThroughDay,
+   underPressure:distDays!==null&&distDays>=5};
   const fundamental=opts.fundamentals||{};
   const numeric=k=>good(fundamental[k])?fundamental[k]:null;
   const week52=x.slice(-252),max52=week52.length===252?high(week52):null;
-  const on= {
-   C: numeric('eps_growth_yoy')===null||numeric('eps_growth_qoq')===null?null:numeric('eps_growth_yoy')>0&&numeric('eps_growth_qoq')>0,
-   A: numeric('eps_growth_annual_3y')===null||numeric('roe')===null?null:numeric('eps_growth_annual_3y')>0&&numeric('roe')>=15,
-   N: max52===null?null:last.c>=max52*.85,
-   S: vol50>0?rvol>=1.4:null,
-   L: Number.isInteger(opts.rs)?opts.rs>=80:null,
-   M:benchmarkTrend
+  // Up/Down Volume Ratio (50 pregões) para letra S (Oferta e Demanda)
+  const last50=x.slice(-50);
+  let upVol50=0,downVol50=0;
+  for(let j=1;j<last50.length;j++){
+   if(last50[j].c>last50[j-1].c)upVol50+=last50[j].v;
+   else if(last50[j].c<last50[j-1].c)downVol50+=last50[j].v;
+  }
+  const upDownVolRatio=downVol50>0?round(upVol50/downVol50,2):null;
+  const epsYoy=numeric('eps_growth_yoy_q')??numeric('eps_growth_yoy');
+  const epsQoq=numeric('eps_growth_qoq');
+  const epsAccel=numeric('eps_acceleration');
+  const revYoy=numeric('revenue_growth_yoy_q')??numeric('revenue_growth_yoy');
+  const eps3y=numeric('eps_growth_annual_3y');
+  const roeVal=numeric('roe');
+  const mOk=benchmarkTrend===null?null:(benchmarkTrend&&!(distDays!==null&&distDays>=5));
+  const on={
+   C:epsYoy===null||epsQoq===null?null:(epsYoy>0&&epsQoq>0&&(revYoy===null||revYoy>0)),
+   A:eps3y===null||roeVal===null?null:(eps3y>0&&roeVal>=15),
+   N:max52===null?null:last.c>=max52*.85,
+   S:vol50>0?(rvol>=1.4||(upDownVolRatio!==null&&upDownVolRatio>=1.25&&rvol>=1.1)):null,
+   L:Number.isInteger(opts.rs)?opts.rs>=80:null,
+   M:mOk
   };
   // A letra I institucional não é inferida sem dados de fundos/posições verificadas.
-  const canSlim={checks:on,missing:Object.keys(on).filter(k=>on[k]===null).concat('I'),
-   confirmed:up&&Object.values(on).every(Boolean)&&fundamental.institutional_sponsorship_verified===true,
+  const iStatus=fundamental.institutional_sponsorship_verified===true?true:fundamental.institutional_sponsorship_verified===false?false:null;
+  const allChecks={...on,I:iStatus};
+  const pillars={
+   C:{status:on.C===true?'aprovado':on.C===false?'reprovado':'indisponivel',epsYoy,epsQoq,epsAccel,revYoy,
+    reason:on.C===null?'Falta EPS trimestral (YoY/QoQ) na base':on.C?'Crescimento trimestral positivo':'Crescimento trimestral insuficiente'},
+   A:{status:on.A===true?'aprovado':on.A===false?'reprovado':'indisponivel',eps3y,roe:roeVal,
+    reason:on.A===null?'Falta CAGR 3a de lucro ou ROE':on.A?'Crescimento anual 3a + ROE >= 15%':'Abaixo do padrão anual/ROE'},
+   N:{status:on.N===true?'aprovado':on.N===false?'reprovado':'indisponivel',dist52wPct:max52?round((last.c/max52-1)*100,2):null,catalysts:Array.isArray(fundamental.catalysts)?fundamental.catalysts:null,
+    reason:on.N===null?'Histórico < 252 barras':on.N?'Próximo da máxima de 52 semanas (<=15%)':'Distante da máxima de 52 semanas'},
+   S:{status:on.S===true?'aprovado':on.S===false?'reprovado':'indisponivel',rvol:round(rvol,2),upDownVolRatio,buybackYield:numeric('buyback_yield'),sharesOutstanding:numeric('shares_outstanding'),
+    reason:on.S===null?'Volume médio 50d indisponível':on.S?'Demanda com expansão de volume / Up-Down >= 1,25x':'Sem expansão de demanda em volume'},
+   L:{status:on.L===true?'aprovado':on.L===false?'reprovado':'indisponivel',proxyRS:Number.isInteger(opts.rs)?opts.rs:null,sectorRS:numeric('sector_rs'),
+    reason:on.L===null?'RS Rating cross-sectional não validado':on.L?'Liderança de força relativa (RS >= 80 proxy)':'Força relativa abaixo de 80'},
+   I:{status:iStatus===true?'aprovado':iStatus===false?'reprovado':'indisponivel',verified:iStatus,
+    reason:iStatus===null?'Patrocínio institucional (13F/CVM) indisponível na base pública':iStatus?'Patrocínio institucional verificado':'Patrocínio institucional reprovado'},
+   M:{status:on.M===true?'aprovado':on.M===false?'reprovado':'indisponivel',marketHealth,
+    reason:on.M===null?'Benchmark (<200 barras) indisponível':on.M?'Mercado em tendência de alta saudável':'Mercado abaixo das médias ou sob pressão de distribuição'}
+  };
+  const fundKeys=['C','A','I'],techKeys=['N','S','L','M'],coreKeys=['C','A','L','M'];
+  const fundApproved=fundKeys.filter(k=>allChecks[k]===true);
+  const techApproved=techKeys.filter(k=>allChecks[k]===true);
+  const canSlimFailed=Object.keys(allChecks).filter(k=>allChecks[k]===false);
+  const unavailable=Object.keys(allChecks).filter(k=>allChecks[k]===null);
+  const rejectedCore=coreKeys.filter(k=>allChecks[k]===false);
+  const unavailableCore=coreKeys.filter(k=>allChecks[k]===null);
+  const fundPass=allChecks.C===true&&allChecks.A===true;
+  const fullConfirmed=up&&Object.values(on).every(v=>v===true)&&iStatus===true;
+  const partialEvaluated=up&&rejectedCore.length===0&&unavailableCore.length===0&&iStatus===null;
+  const canSlim={checks:on,allChecks,pillars,marketHealth,missing:unavailable,
+   fundApproved,techApproved,failed:canSlimFailed,unavailable,
+   rejectedCore,unavailableCore,fundPass,fullConfirmed,partialEvaluated,
+   confirmed:fullConfirmed,
    partial:up&&Object.values(on).some(x=>x===true),
    proxyRS:Number.isInteger(opts.rs)?opts.rs:null,
-   status:!up?'não aplicável à venda':Object.values(on).some(x=>x===null)?'não calculável integralmente':'filtro técnico/fundamental; I não verificada'};
+   notaMetodologica:'Adaptação operacional Diário de Trader: C/A exige crescimento positivo e ROE>=15% (IBD original usa >=25% e ROE>=17%); RS é percentil proxy do universo fixo; I exige fonte institucional verificada.',
+   status:!up?'não aplicável à venda':rejectedCore.length?'reprovado em pilares obrigatórios ('+rejectedCore.join(', ')+')':fullConfirmed?'CAN SLIM integralmente confirmado':partialEvaluated?'CAN SLIM parcialmente avaliado (I indisponível)':'não calculável integralmente'};
   // Pocket Pivot: maior volume de queda entre as dez barras anteriores, não média.
   const downVolumes=x.slice(-11,-1).filter((bar,j,a)=>{
    const index=i-10+j;return index>0&&bar.c<x[index-1].c;
@@ -151,7 +220,7 @@
    e9[i]<e21[i]&&e9[i-1]>=e21[i-1];
   const slope9=signed(e9[i]-e9[i-1],d)>0,slope21=signed(e21[i]-e21[i-1],d)>0;
   const lemosEMA=signal(crossed&&slope9&&slope21&&signed(last.c-e9[i],d)>0&&signed(last.c-e21[i],d)>0,
-   true,up?last.h+buffer:last.l-buffer,up?last.l-buffer:last.h+buffer);
+   true,up?last.h+buffer:last.l-buffer,up?last.l-buffer:last.h+buffer,{variante:'lemos_ema9x21_inclinacao'});
   // 1-2-3 estrutural: pivô 1, ponto 2 e correção 3 de amplitude menor; só barras passadas.
   const pivots=[];
   for(let j=3;j<i-2;j++){
@@ -194,10 +263,97 @@
    up?Math.min(last.l,x[i-1].l)-buffer:Math.max(last.h,x[i-1].h)+buffer,
    {sma21:round(sma21Cur,4),barrasTendencia:ladoOposto,estagio:tchEstagio,cruzamento:tchCruz,ordem:tchOrdem,inclinacao:tchIncl,
     reason:'Alerta antecipado na MMA21; acompanhar Cruzamento → Ordem → Inclinação'});
-  return {valid:true,direction:d,barCount:x.length,obv,canSlim,pocket,cupHandle,flatBase,
+  // Double Bottom (Base W — O'Neil · C1): ordem cronológica estrita idx(low1) < idx(midPeak) < idx(low2),
+  // repique intermediário real (>= +5%), segundo fundo separado (>= 10 barras) sem queda livre (low2 em [0,88..1,02]*low1),
+  // recuperação posterior após low2 e profundidade total entre 12% e 40%.
+  const wWin=x.slice(-61,-1);
+  let doubleBottom=signal(false,false,null,null,{reason:'Base W não formada'});
+  if(up&&wWin.length>=40){
+   const nW=wWin.length;
+   // 1) Primeiro fundo na primeira metade da base (barras 4..Math.floor(nW*0.45))
+   let idx1=4,low1=wWin[4].l;
+   const lim1=Math.floor(nW*0.45);
+   for(let j=5;j<=lim1;j++)if(wWin[j].l<low1){low1=wWin[j].l;idx1=j;}
+   const topLeft=high(wWin.slice(0,idx1+1));
+   // 2) Pico intermediário estritamente APÓS idx1+3 e ANTES de nW-10
+   let idxMid=-1,midPeak=-Infinity;
+   const limMid=nW-10;
+   for(let j=idx1+3;j<=limMid;j++)if(wWin[j].h>midPeak){midPeak=wWin[j].h;idxMid=j;}
+   // 3) Segundo fundo estritamente APÓS idxMid+3 e ANTES de nW-2
+   let idx2=-1,low2=Infinity;
+   for(let j=idxMid+3;j<nW-2;j++)if(wWin[j].l<low2){low2=wWin[j].l;idx2=j;}
+   const topW=high(wWin);
+   const minLow=Math.min(low1,low2);
+   const orderOk=idx1>=4&&idxMid>=idx1+3&&idx2>=idxMid+3&&(idx2-idx1)>=10;
+   const drop1Ok=good(topLeft)&&topLeft>0&&(1-low1/topLeft)>=0.08;
+   const bounceOk=good(midPeak)&&low1>0&&(midPeak/low1-1)>=0.05;
+   const drop2Ok=good(low2)&&midPeak>0&&(1-low2/midPeak)>=0.05;
+   const wDepth=good(topW)&&topW>0&&good(minLow)?1-minLow/topW:null;
+   const depthOk=wDepth!==null&&wDepth>=0.12&&wDepth<=0.40;
+   // Segundo fundo próximo ou leve undercut do primeiro (rejeita queda livre muito abaixo de low1)
+   const pairOk=good(low1)&&good(low2)&&low2<=low1*1.02&&low2>=low1*0.88;
+   const midInUpper=good(midPeak)&&good(topW)&&good(minLow)&&midPeak>=minLow+(topW-minLow)*0.45&&midPeak<topW*0.99;
+   // Recuperação efetiva após low2 antes do rompimento
+   const endClose=wWin[nW-1].c;
+   const recoveryOk=good(endClose)&&good(low2)&&good(midPeak)&&endClose>=low2*1.03&&endClose>=low2+(midPeak-low2)*0.35;
+   const wOk=orderOk&&drop1Ok&&bounceOk&&drop2Ok&&depthOk&&pairOk&&midInUpper&&recoveryOk;
+   const stopW=good(minLow)?minLow-buffer:null;
+   doubleBottom=signal(wOk,wOk&&above(last,midPeak+buffer,1)&&rvol>=1.4,wOk?midPeak+buffer:null,wOk?stopW:null,
+    {depth:round(wDepth),low1:round(low1),midPeak:good(midPeak)?round(midPeak):null,low2:good(low2)?round(low2):null,
+     idx1,idxMid,idx2,undercut:good(low1)&&good(low2)&&low2<low1,recoveryOk,relativeVolume:round(rvol,2),
+     reason:wOk?'Base Double Bottom (W) armada com pivô no topo central':'Base W não formada (exige ordem low1 < midPeak < low2, repique e recuperação)'});
+  }
+  // Minervini / SEPA (metodologia híbrida independente do CAN SLIM):
+  // Trend Template + Fundamentos (crescimento/aceleração EPS, receita, margens, surpresas, revisões, qualidade, liderança setorial, catalisadores) + VCP.
+  const ttScore=good(opts.minervini?.score)?opts.minervini.score:null;
+  const vcpD=opts.vcpDetail||null;
+  const vcpOk=vcpD?vcpD.confirmed===true:null;
+  const revG=numeric('revenue_growth_yoy_q')??numeric('revenue_growth_yoy');
+  const mLiq=numeric('margem_liquida');
+  const mExp=fundamental.margin_expansion===true?true:fundamental.margin_expansion===false?false:null;
+  const surp=numeric('earnings_surprise_pct');
+  const revEst=numeric('analyst_revisions');
+  const roicVal=numeric('roic');
+  const secRs=numeric('sector_rs');
+  const catList=Array.isArray(fundamental.catalysts)?fundamental.catalysts:null;
+  const sepaChecks={
+   trendTemplate:ttScore===null?null:ttScore===8,
+   epsGrowth:epsYoy===null?null:epsYoy>=20,
+   epsAcceleration:epsAccel===null?null:epsAccel>0,
+   revenueGrowth:revG===null?null:revG>=15,
+   margins:mExp!==null?mExp:(mLiq===null?null:mLiq>=10),
+   earningsSurprises:surp===null?null:surp>0,
+   guidanceRevisions:revEst===null?null:revEst>0,
+   businessQuality:(roeVal===null&&roicVal===null)?null:((roeVal!==null&&roeVal>=15)||(roicVal!==null&&roicVal>=12)),
+   sectorLeadership:secRs===null?null:secRs>=70,
+   catalysts:catList===null?null:catList.length>0,
+   vcp:vcpOk,
+   riskControl:vcpD?.riskPct!=null?vcpD.riskPct<=8:null
+  };
+  const sepaApproved=Object.keys(sepaChecks).filter(k=>sepaChecks[k]===true);
+  const sepaFailed=Object.keys(sepaChecks).filter(k=>sepaChecks[k]===false);
+  const sepaUnavailable=Object.keys(sepaChecks).filter(k=>sepaChecks[k]===null);
+  const sepaReady=up&&sepaChecks.trendTemplate===true&&sepaChecks.vcp===true&&!vcpD?.squat&&(sepaChecks.epsGrowth!==false);
+  const sepa={
+   metodologia:'Minervini / SEPA (independente do CAN SLIM)',
+   checks:sepaChecks,
+   approved:sepaApproved,
+   failed:sepaFailed,
+   unavailable:sepaUnavailable,
+   trendTemplateScore:ttScore,
+   vcp:vcpD,
+   pivot:vcpD?.pivot??null,
+   stop:vcpD?.stop??null,
+   riskPct:vcpD?.riskPct??null,
+   squatInvalidation:!!vcpD?.squat,
+   confirmed:up&&sepaChecks.trendTemplate===true&&sepaChecks.vcp===true&&sepaChecks.epsGrowth===true&&sepaChecks.revenueGrowth===true&&!vcpD?.squat,
+   armed:sepaReady,
+   status:!up?'não aplicável à venda':sepaUnavailable.length?'parcial — dados fundamentalistas/revisões indisponíveis listados explicitamente':'SEPA avaliado integralmente'
+  };
+  return {valid:true,direction:d,barCount:x.length,obv,canSlim,sepa,pocket,cupHandle,flatBase,doubleBottom,
    stormer:{setup91:stormer91,setup92:stormer92,setup93:stormer93,pfr:stormerPFR,trap},
    lemos:{ema921:lemosEMA,reversal123:lemos123},pring,tchacabum,
    disclaimer:'Sinais condicionais; EMA, bases e padrões não certificam retorno. Sem look-ahead.'};
  }
- return Object.freeze({version:'v781.1',analyze,kst,obvEvidence,ema,avg});
+ return Object.freeze({version:'v781.2',analyze,kst,obvEvidence,ema,avg});
 });

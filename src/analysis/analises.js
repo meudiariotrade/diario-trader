@@ -1,4 +1,7 @@
-/* Aba principal: pesquisa, histórico recuperável e estudo. Credenciais ficam na sessão existente. */
+/* Aba principal: pesquisa, histórico recuperável e estudo. Credenciais ficam na sessão existente.
+ * Onda E (E1): as sub-abas legadas de UI `screenTab` ('br'/'us') não possuem mais botão no menu ativo
+ * (substituídas por Research › Rankings em analises-plus.js); manter apenas a camada de dados `DiarioScreeners`
+ * (top10, enriquecerSEC, universo, observados, abaixoDoTeto) consumida pelos módulos ativos. */
 (function(w,d){'use strict';
  const M=w.DiarioAnalisesModelo,E=M.escape,owner=()=>typeof SESS!=='undefined'&&SESS?SESS.uid:'local';
  let valuationRows=null,valuationLoading=false;
@@ -1295,7 +1298,7 @@ async function secFundamentos(){
 function mesclarSEC(row,sec,I){
  const f=sec.tickers?.[row?.ticker];if(!f)return row;
  const o={...row};
- for(const k of ['revenue_growth_yoy','eps_growth_yoy','fcf_margin','buyback_yield','total_shareholder_yield'])if(f[k]!=null)o[k]=f[k];
+ for(const k of ['revenue_growth_yoy','eps_growth_yoy','eps_growth_qoq','eps_growth_yoy_q','eps_acceleration','eps_growth_annual_3y','eps_anos_positivos_3a','revenue_growth_qoq','revenue_growth_yoy_q','shares_outstanding','margin_expansion','catalysts','fcf_margin','buyback_yield','total_shareholder_yield'])if(f[k]!=null)o[k]=f[k];
  o.linhagem_indicadores=f.linhagem_indicadores||{};
  // Sem prova no 10-K, o indicador de fonte secundária sai da nota em vez de entrar sem conferência.
  for(const k of ['revenue_growth_yoy','eps_growth_yoy','fcf_margin'])if(!o.linhagem_indicadores[k])o[k]=null;o.sec_fundamentos_em=String(sec.gerado_em||'').slice(0,10);
@@ -1693,5 +1696,5 @@ async function alertaInicio(){
  }catch{}
 }
 d.addEventListener('diario:render',()=>{setTimeout(()=>void alertaInicio(),300)});
-w.DiarioScreeners={top10:async(m,refresh)=>rankedSnapshot(await getGlobalSnapshot(String(m||'br').toLowerCase(),!!refresh)),alternaObs,universo:async m=>{const x=await getGlobalSnapshot(m);return {reference:x?.last_update||null,rows:Array.isArray(x?.universe_rows)?x.universe_rows:Array.isArray(x?.rows)?x.rows:[]}},view,load,holdings,metricasPublicas,observados,abaixoDoTeto,alertaInicio};
+w.DiarioScreeners={top10:async(m,refresh)=>rankedSnapshot(await getGlobalSnapshot(String(m||'br').toLowerCase(),!!refresh)),enriquecerSEC,alternaObs,universo:async m=>{const x=await getGlobalSnapshot(m);return {reference:x?.last_update||null,rows:Array.isArray(x?.universe_rows)?x.universe_rows:Array.isArray(x?.rows)?x.rows:[]}},view,load,holdings,metricasPublicas,observados,abaixoDoTeto,alertaInicio};
 })(window,document);

@@ -20,8 +20,8 @@
 
   const ESTRATEGIAS = Object.freeze([
     { id: 'bh', nome: 'Comprar e segurar', familia: 'referencia', desc: 'Referência: comprado o período todo.' },
-    { id: 'mm920', nome: 'Médias 9 × 20', familia: 'tendencia', curta: 9, longa: 20, desc: 'Comprado quando a média de 9 dias fica acima da de 20 (motor do BT do Terminal).' },
-    { id: 'mm50200', nome: 'Médias 50 × 200', familia: 'tendencia', curta: 50, longa: 200, desc: 'Comprado quando a média de 50 dias fica acima da de 200 (motor do BT do Terminal).' },
+    { id: 'mm920', nome: 'Médias 9 × 20', familia: 'tendencia', variante: 'bt_sma9x20', curta: 9, longa: 20, desc: 'Comprado quando a média simples de 9 dias fica acima da de 20 (motor do BT do Terminal).' },
+    { id: 'mm50200', nome: 'Médias 50 × 200', familia: 'tendencia', variante: 'bt_sma50x200', curta: 50, longa: 200, desc: 'Comprado quando a média simples de 50 dias fica acima da de 200 (motor do BT do Terminal).' },
     { id: 'pisani', nome: 'Rompimento com OBV (Pisani)', familia: 'setup', bib: 'pisani', desc: 'Rompimento confirmado pelo OBV e pullback, compra e venda, stop e alvo do plano, saída em até 10 pregões.' },
     { id: 'minervini', nome: 'Tendência Minervini (VCP)', familia: 'setup', bib: 'minervini', desc: 'Template de tendência 8/8 com VCP; exige força relativa histórica.' },
     { id: 'fibonaccing', nome: 'Virada com Fibonacci', familia: 'setup', bib: 'fibo', desc: 'Virada confirmada em zona de Fibonacci, compra e venda, stop e alvo do plano.' },

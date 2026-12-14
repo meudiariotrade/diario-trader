@@ -214,11 +214,32 @@ async function varrCarrega(e) {
   ) {
     ((JRN.varrBusy = 1), (JRN.varrTs = Date.now()), (JRN.varrErr = ""));
     try {
+      // Onda E (E4): prioriza o snapshot canônico do Research Rankings (zero Supabase); fallback legado só se indisponível.
+      if (typeof window !== "undefined" && typeof window.DiarioScreeners?.top10 === "function") {
+        const snap = await window.DiarioScreeners.top10("br", !!e);
+        const rows = Array.isArray(snap?.rows) ? snap.rows : [];
+        if (rows.length) {
+          JRN.varr = {
+            dia: t,
+            parcial: false,
+            fonte: "Research Rankings (snapshot canônico)",
+            ranking: rows.slice(0, 10).map((r) => ({
+              ticker: r.ticker,
+              nome: r.empresa || r.ticker,
+              preco: Number(r.preco_referencia) || null,
+              nota: Number(r.score_quant_br) || null,
+              setor: r.setor || "",
+            })),
+          };
+          ((JRN.varrBusy = 0), jrPinta());
+          return;
+        }
+      }
       const o = await anxCall({ modo: "varredura", force: !!e });
       o && o.erro ? (JRN.varrErr = o.erro) : o && o.ranking && (JRN.varr = o);
     } catch (o) {
       JRN.varrErr = /modo|desconhecid|404/i.test(String(o.message || o))
-        ? 'Para ver a varredura, publique a função "analise" nova no Supabase.'
+        ? "Varredura fundamentalista disponível em Research › Rankings."
         : String(o.message || o);
     }
     ((JRN.varrBusy = 0), jrPinta());

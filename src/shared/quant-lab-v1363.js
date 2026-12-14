@@ -307,8 +307,9 @@
   }
   function normPdf(x) { return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI); }
 
-  function blackScholes({ tipo = 'call', S, K, dias = 21, r = 0.1375, sigma = 0.35, hv = null }) {
-    const s = Number(S), k = Number(K), T = Math.max(1 / 365, Number(dias) / 365), v = Math.max(0.01, Number(sigma));
+  function blackScholes({ tipo = 'call', S, K, dias = 21, base = 'corridos', r = 0.1375, sigma = 0.35, hv = null }) {
+    const baseDias = base === 'uteis' ? 252 : 365;
+    const s = Number(S), k = Number(K), T = Math.max(1 / baseDias, Number(dias) / baseDias), v = Math.max(0.01, Number(sigma));
     if (!(s > 0) || !(k > 0)) return null;
     const sqrtT = Math.sqrt(T);
     const d1 = (Math.log(s / k) + (r + 0.5 * v * v) * T) / (v * sqrtT);
@@ -321,11 +322,14 @@
     const thetaAnual = ehPut
       ? -(s * normPdf(d1) * v) / (2 * sqrtT) + r * k * Math.exp(-r * T) * normCdf(-d2)
       : -(s * normPdf(d1) * v) / (2 * sqrtT) - r * k * Math.exp(-r * T) * normCdf(d2);
-    const thetaDia = thetaAnual / 365;
+    const thetaDia = thetaAnual / baseDias;
     const leituraIv = hv != null && Number(hv) > 0
       ? (v > Number(hv) * 1.15 ? 'IV cara vs HV (favorece venda/trava)' : v < Number(hv) * 0.85 ? 'IV barata vs HV (favorece compra)' : 'IV justa vs HV')
       : 'Compare IV com a volatilidade histórica (HV20).';
-    return { tipo: ehPut ? 'put' : 'call', preco: r4(preco), delta: r4(delta), gamma: r4(gamma), thetaDia: r4(thetaDia), vega: r4(vega), leituraIv };
+    return {
+      tipo: ehPut ? 'put' : 'call', preco: r4(preco), delta: r4(delta), gamma: r4(gamma), thetaDia: r4(thetaDia), vega: r4(vega),
+      leituraIv, baseDias, convencaoTempo: baseDias === 252 ? 'dias_uteis_252' : 'dias_corridos_365'
+    };
   }
 
   /* ==================== UI MODAL INTEGRADO (MESA QUANT LAB) ==================== */
@@ -378,7 +382,7 @@
             <label style="font-size:11.5px;color:#94A3B8">Tipo<select id="ql-tp" style="width:100%;margin-top:4px"><option value="call">Call</option><option value="put">Put</option></select></label>
             <label style="font-size:11.5px;color:#94A3B8">Ativo (R$)<input id="ql-s" type="number" step="0.1" value="38" style="width:100%;margin-top:4px"/></label>
             <label style="font-size:11.5px;color:#94A3B8">Strike (R$)<input id="ql-k" type="number" step="0.1" value="40" style="width:100%;margin-top:4px"/></label>
-            <label style="font-size:11.5px;color:#94A3B8">Dias úteis<input id="ql-d" type="number" value="21" style="width:100%;margin-top:4px"/></label>
+            <label style="font-size:11.5px;color:#94A3B8">Dias corridos (DTE)<input id="ql-d" type="number" value="21" style="width:100%;margin-top:4px"/></label>
             <label style="font-size:11.5px;color:#94A3B8">IV (%)<input id="ql-iv" type="number" value="35" style="width:100%;margin-top:4px"/></label>
             <label style="font-size:11.5px;color:#94A3B8">HV20 (%)<input id="ql-hv" type="number" value="28" style="width:100%;margin-top:4px"/></label>
           </div>

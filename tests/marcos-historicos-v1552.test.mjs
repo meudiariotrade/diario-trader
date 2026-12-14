@@ -94,4 +94,27 @@ test('v1552: extremos-ui-v1329 expõe abas Marcos & Valuation e Comparativo Seto
   assert.match(src, /CSED3, VTRU3, YDUQ3, COGN3/);
   assert.match(src, /marcos-historicos\.json/);
   assert.match(src, /VALUATION RELATIVO EM CONTEXTO/);
+  assert.match(src, /data-mh-aj="descontado"/);
+  assert.match(src, /data-mh-aj="nominal"/);
+});
+
+test('Marcos Históricos: considera mínimas/máximas reais (pavios) e gera séries descontada (adjclose) e nominal', () => {
+  const serie = [];
+  for (let y = 2006; y <= 2026; y++) {
+    for (let mo = 1; mo <= 12; mo++) {
+      const d = `${y}-${String(mo).padStart(2, '0')}-01`;
+      let c = 12, l = 11, h = 13;
+      if (y === 2015 && mo === 10) { c = 4.00; l = 2.75; h = 5.00; }
+      if (y === 2026 && mo >= 11) { c = 2.83; l = 2.80; h = 3.00; }
+      serie.push({ d, c, l, h });
+    }
+  }
+  const r = calcularMarcoHistoricoV1552(serie, { k: 'csna3', n: 'CSN (CSNA3)' });
+  assert.equal(r.marco_desde, '2015-10-01', 'Deve reconhecer pavio de R$ 2,75 em Out/2015 em vez de marcar mínima desde 2006');
+  assert.equal(r.min_serie, 2.75);
+  assert.match(r.rotulo, /Out\/2015/);
+
+  const scriptSrc = fs.readFileSync(path.resolve('scripts/atualizar-marcos-historicos.mjs'), 'utf8');
+  assert.match(scriptSrc, /adjclose/);
+  assert.match(scriptSrc, /itens_nominal/);
 });

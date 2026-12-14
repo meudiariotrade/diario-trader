@@ -393,7 +393,38 @@
    regras,invalidacao:round(p[0]),ondas
   };
  }
- function vcp(c){if(c.length<60)return false;const blocks=[c.slice(-60,-40),c.slice(-40,-20),c.slice(-20)];const widths=blocks.map(x=>(Math.max(...x.map(v=>v.h))-Math.min(...x.map(v=>v.l)))/Math.max(.01,mean(x.map(v=>v.c))));const vols=blocks.map(x=>mean(x.map(v=>v.v)));return widths[0]>widths[1]&&widths[1]>widths[2]&&vols[0]>vols[1]&&vols[1]>vols[2]}
+ function vcpDetail(c){
+  if(!Array.isArray(c)||c.length<61)return {confirmed:false,classic:false,progressive:false,tightFinal:false,volumeDryUp:false,contractions:[],pivot:null,stop:null,riskPct:null,squat:false,reason:'Histórico insuficiente (<61 barras)'};
+  // 1) Bloco clássico (3 janelas fechadas de 20 barras anteriores ao candle atual)
+  const blocks=[c.slice(-61,-41),c.slice(-41,-21),c.slice(-21,-1)];
+  const widths=blocks.map(x=>(Math.max(...x.map(v=>v.h))-Math.min(...x.map(v=>v.l)))/Math.max(.01,mean(x.map(v=>v.c))));
+  const vols=blocks.map(x=>mean(x.map(v=>v.v)));
+  const classic=widths[0]>widths[1]&&widths[1]>widths[2]&&widths[2]<=0.15&&vols[0]>vols[1]&&vols[1]>vols[2];
+  // 2) Contrações estruturais T1 -> T2 -> T3 (base 55 barras antes do candle atual)
+  const base=c.slice(-56,-1);
+  const segs=[base.slice(0,22),base.slice(22,40),base.slice(40)];
+  const contractions=segs.map((seg,idx)=>{
+   const hi=Math.max(...seg.map(v=>v.h)),lo=Math.min(...seg.map(v=>v.l));
+   const depthPct=hi>0?round((1-lo/hi)*100,2):null;
+   const volAvg=round(mean(seg.map(v=>v.v)),0);
+   return {stage:'T'+(idx+1),high:round(hi),low:round(lo),depthPct,volAvg,bars:seg.length};
+  });
+  const progressive=contractions.every(x=>x.depthPct!==null)&&contractions[0].depthPct>contractions[1].depthPct&&contractions[1].depthPct>contractions[2].depthPct;
+  const tightFinal=contractions[2].depthPct!==null&&contractions[2].depthPct<=12;
+  const volumeDryUp=contractions[0].volAvg>0&&contractions[2].volAvg<contractions[0].volAvg*0.85&&contractions[2].volAvg<=contractions[1].volAvg;
+  const pivot=contractions[2].high,stop=contractions[2].low;
+  const riskPct=pivot>0&&stop>0&&pivot>stop?round((pivot-stop)/pivot*100,2):null;
+  const last=c.at(-1),rangeLast=last.h-last.l;
+  const squat=Boolean(pivot&&last.h>pivot&&rangeLast>0&&((last.c-last.l)/rangeLast)<0.45);
+  // C2: Squat (falso rompimento) SEMPRE bloqueia a confirmação, seja classic ou progressive.
+  const confirmed=Boolean(!squat&&(classic||(progressive&&tightFinal&&volumeDryUp)));
+  return {
+   confirmed,classic,progressive,tightFinal,volumeDryUp,
+   contractions,pivot,stop,riskPct,squat,
+   reason:squat?'Squat / falso rompimento no fechamento':confirmed?'VCP confirmado com contração progressiva e secagem de volume':'Sem contração progressiva de volatilidade e volume'
+  };
+ }
+ function vcp(c){return vcpDetail(c).confirmed;}
  function boll(c){if(c.length<60)return {squeeze:false,breakout:false};const band=n=>{const closes=c.slice(-n).map(x=>x.c);return std(closes)/mean(closes)};const recent=band(20),prev=std(c.slice(-60,-40).map(x=>x.c))/mean(c.slice(-60,-40).map(x=>x.c));return {squeeze:recent<prev*.65,breakout:recent<prev*.65&&Math.abs(c.at(-1).c-sma(c,20))>std(c.slice(-20).map(x=>x.c))*2}}
  function aggregateWeekly(daily){
   const buckets=new Map();
@@ -454,13 +485,26 @@
    'Histórico insuficiente para fractalidade completa';
   return {mensal,semanal,diario,alignment,alignedCount,totalAvailable:frames.length,summary};
  }
- function passTemplate(c,dir,rs,vcpPass){
-  if(c.length<252)return {score:null,checks:[],missing:['Histórico de 252 barras diárias']};
+ function trendTemplate(input,dir=1,rs=null,vcpPass=false,opts={}){
+  const isNumArr=Array.isArray(input)&&input.length>0&&typeof input[0]==='number';
+  const c=isNumArr?input.map((v,idx)=>({t:idx,o:v,h:v,l:v,c:v,v:0})):(Array.isArray(input)?input:[]);
+  const priceMode=isNumArr?'closes_apenas':(opts.intradayLastBar?'ohlcv_intraday_ultimo':'ohlcv_fechado');
+  const rsScope=opts.rsScope||'universo_fixo_proxy';
+  if(c.length<252)return {score:null,checks:[],checks7:[],hi:null,lo:null,s200a:null,missing:['Histórico de 252 barras diárias'],
+   vcpConfirmado:vcpPass===true,priceMode,rsScope,nota:'Histórico insuficiente (<252 barras) para Trend Template 8/8'};
   const p=c.at(-1).c,s50=sma(c,50),s150=sma(c,150),s200=sma(c,200),old=sma(c,200,c.length-21),hi=Math.max(...c.slice(-252).map(x=>x.h)),lo=Math.min(...c.slice(-252).map(x=>x.l));
-  const checks=dir===1?[p>s50,s50>s150,s150>s200,p>s200,s200>old,p>=lo*1.3,p>=hi*.75,rs!==null&&rs>=70]:
-    [p<s50,s50<s150,s150<s200,p<s200,s200<old,p<=hi/1.3,p<=lo*1.25,rs!==null&&rs<=30];
-  return {score:checks.filter(Boolean).length,checks,missing:rs===null?['RS Rating cross-sectional não validado']:[],
-   vcpConfirmado:vcpPass===true,nota:'Trend Template 8/8 independente do VCP; RS é percentil proxy do universo fixo'};
+  const rsValid=rs!==null&&Number.isFinite(Number(rs));
+  const rsVal=rsValid?Number(rs):null;
+  const checks=dir===1?[p>s50,s50>s150,s150>s200,p>s200,s200>old,p>=lo*1.3,p>=hi*.75,rsVal!==null&&rsVal>=70]:
+    [p<s50,s50<s150,s150<s200,p<s200,s200<old,p<=hi/1.3,p<=lo*1.25,rsVal!==null&&rsVal<=30];
+  // Ordem padrão Minervini 7 critérios de preço/médias (para consumidores como Swing/Scanner)
+  const checks7=dir===1?[p>s150&&p>s200,s150>s200,s200>old,s50>s150&&s50>s200,p>s50,lo>0&&p>=lo*1.3,hi>0&&p>=hi*.75]:
+    [p<s150&&p<s200,s150<s200,s200<old,s50<s150&&s50<s200,p<s50,hi>0&&p<=hi/1.3,lo>0&&p<=lo*1.25];
+  return {score:checks.filter(Boolean).length,checks,checks7,hi,lo,s200a:old,missing:rsVal===null?['RS Rating cross-sectional não validado']:[],
+   vcpConfirmado:vcpPass===true,priceMode,rsScope,nota:'Trend Template 8/8 independente do VCP; RS é percentil proxy ('+rsScope+')'};
+ }
+ function passTemplate(c,dir,rs,vcpPass){
+  return trendTemplate(c,dir,rs,vcpPass,{rsScope:'universo_fixo_proxy'});
  }
  // Cenário de custos exclusivamente ilustrativo. Sem book, NÃO é spread executável.
  // Valores por ida+volta em bps; não simula impostos nem impacto real.
@@ -506,10 +550,10 @@
    for(const [dir,x] of [[1,both.buy],[-1,both.sell]]){
     if(!x.valid||!x.plan)continue;
     const signals={
-     pisani:!!(x.pisani?.breakout&&x.metrics?.obvConfirmed&&x.pisani?.pullback),
-     minervini:historicRs!==null&&x.minervini?.score===8&&x.vcp===true,
-     fibonaccing:!!(x.turn?.confirmed&&x.turn?.cisd&&x.fib?.zone),
-     elliott:!!(x.elliott?.valid&&x.metrics?.obvConfirmed)
+     pisani:evaluateStrategySignal('pisani',x,{dir}).matched,
+     minervini:historicRs!==null&&evaluateStrategySignal('minervini',x,{dir}).matched,
+     fibonaccing:evaluateStrategySignal('fibonaccing',x,{dir}).matched,
+     elliott:evaluateStrategySignal('elliott',x,{dir}).matched
     };
     for(const key of setups){
      if(!signals[key]||i<=lastExit[key])continue;
@@ -723,7 +767,7 @@
    (dir===1?o.at(-1)>Math.max(...priorLocal):o.at(-1)<Math.min(...priorLocal));
   const obvConfirmed=macroOBV||localOBV,obvSignal=macroOBV?'OBV ROMPIDO (MACRO)':
    localOBV?'OBV CONFIRMADO (PIVÔ LOCAL)':'OBV NÃO CONFIRMADO',
-   fib=fibo(c,dir,sw),turn=turn4(c,dir,fib.zone),vcpPass=vcp(c);
+   fib=fibo(c,dir,sw),turn=turn4(c,dir,fib.zone),vcpInfo=vcpDetail(c),vcpPass=vcpInfo.confirmed;
   const dailyBase=opts.daily?normalize(opts.daily,{closedOnly:opts.closedOnly!==false}):c;
   const high=opts.higher?normalize(opts.higher,{closedOnly:opts.closedOnly!==false}):null;
   const weeklySeries=high&&(opts.tf||'1d')==='1d'?high:aggregateWeekly(dailyBase);
@@ -809,7 +853,7 @@
    timestamp:last.t,barCount:c.length,closedValidated:fechadoVerificado,candleMode:opts.dropLastForming?'fechado_estrito':fechadoVerificado?'fechado_referencia':'ultimo_candle_nao_verificado',
    metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),rvolCandle:fechadoVerificado?'fechado':'ultimo_candle_nao_verificado',hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),atr14Regra:round(atr14),atr14Wilder:round(atrWilder(c,14)),atr14Metodos:{atr14:'média simples dos 14 últimos TR (regra do Técnico; mesmo valor de atr14Regra)',atr14Regra:'ATR14 (média simples · regra do Técnico)',atr14Wilder:'ATR14 de Wilder (definição central)'},rs,mtf,poc:vp?.poc??null,vah:vp?.vah??null,val:vp?.val??null,zscore20:quant?.zscore20??null,volRatio:quant?.volRatio??null},
    fib,turn,structure:{dow,impulseCorrection,resumption:impulseCorrection.resumption,fractality:fractal},
-   pisani:{breakout:active,power:active&&rvol>=1.5&&turn.cisd,away:away>=2.5,pullback},minervini:template,vcp:vcpPass,elliott:elliott(sw,dir),bollinger:{...bollinger,breakout:bollinger.breakout&&rvol>1.5},
+   pisani:{breakout:active,power:active&&rvol>=1.5&&turn.cisd,away:away>=2.5,pullback,pullbackVariante:'pisani_toque_mm20_8barras'},minervini:template,vcp:vcpPass,vcpDetail:vcpInfo,elliott:elliott(sw,dir),bollinger:{...bollinger,breakout:bollinger.breakout&&rvol>1.5},
    flags:trap?[trap]:[],eligible:active&&!trap&&mtf!==false,
    plan:{entry:round(entry),stop:round(stop),target1:round(t1),target2a:round(t2a),target2:round(t2),targetFinal:round(t3),
     rr:round(rr,2),rrAlvo3:round(rrAlvo3,2),rrNet:net?.rrNet??null,
@@ -967,10 +1011,217 @@
   const graves=alertas.filter(a=>a.tipo==='possivel_evento_societario'||a.tipo==='historico_insuficiente');
   return {ok:!graves.length,candles:c.length,alertas:alertas.slice(-20),resumo:graves.length?'Histórico exige conferência antes de validar estruturas: '+graves.map(a=>a.detalhe).join('; '):alertas.length?'Histórico utilizável, com observações.':'Histórico íntegro.'};
  }
+ /* Onda B: Definição canônica única de sinais (Técnico, Walk-Forward, Swing e Opções consomem a mesma regra). */
+ const STRATEGY_CATALOG=Object.freeze({
+  pisani:{nome:'Pisani · Rompimento + OBV + Pullback',versao:'canonical-v1'},
+  pisani_rompimento:{nome:'Pisani · Rompimento + OBV (sem pullback obrigatório)',versao:'canonical-v1'},
+  fibo:{nome:'Fibonaccing · Zona 61,8–78,6% + Virada CISD',versao:'canonical-v1'},
+  fibonaccing:{nome:'Fibonaccing · Zona 61,8–78,6% + Virada CISD',versao:'canonical-v1'},
+  minervini:{nome:'Minervini / SEPA · Trend Template 8/8 + VCP',versao:'canonical-v1'},
+  oneil:{nome:"O'Neil / CAN SLIM · Base armada",versao:'canonical-v1'},
+  pocket:{nome:'Gil Morales · Pocket Pivot',versao:'canonical-v1'},
+  stormer:{nome:'Stormer · 9.1 / 9.2 / 9.3 / PFR',versao:'canonical-v1'},
+  'stormer-trap':{nome:'Stormer · Trap de Rompimento',versao:'canonical-v1'},
+  lemos:{nome:'Alexandre Lemos · EMA 9×21 / 1-2-3',versao:'canonical-v1'},
+  pring:{nome:'Martin Pring · KST',versao:'canonical-v1'},
+  tchacabum:{nome:'Setup do Tchacabum · MMA21',versao:'canonical-v1'},
+  squeeze:{nome:'Bollinger Squeeze · Compressão/Rompimento',versao:'canonical-v1'},
+  elliott:{nome:'Ondas de Elliott + OBV',versao:'canonical-v1'},
+  afastamento:{nome:'Pisani · Afastamento da MM20',versao:'canonical-v1'},
+  protecao:{nome:'Proteção de Carteira · Exaustão/Elliott',versao:'canonical-v1'}
+ });
+ function evaluateStrategySignal(strategyId,x,opts={}){
+  const id=String(strategyId||'').toLowerCase().trim();
+  const dirNum=opts.dir===1||opts.dir==='buy'?1:opts.dir===-1||opts.dir==='sell'?-1:(x?.dir===1?1:x?.dir===-1?-1:1);
+  const dirKey=dirNum===1?'buy':'sell';
+  if(!x||!x.valid)return {id,matched:false,status:'indisponivel',motivoIndisponibilidade:'Análise técnica indisponível ou histórico insuficiente',motivoInvalidacao:null,evidencias:[]};
+  const ev=[];
+  let matched=false,status='em_formacao',motivoInvalidacao=null,motivoIndisponibilidade=null;
+  if(id==='pisani'){
+   const brk=!!x.pisani?.breakout,obvOk=!!x.metrics?.obvConfirmed,pb=!!x.pisani?.pullback;
+   matched=brk&&obvOk&&pb;
+   if(brk)ev.push('Rompimento confirmado');
+   if(obvOk)ev.push(x.metrics?.obvSignal||'OBV confirmado');
+   if(pb)ev.push('Pullback MM20 (8 barras)');
+   status=matched?'confirmado':(brk&&obvOk?'armado':'em_formacao');
+   if(!obvOk)motivoInvalidacao='OBV não confirmou o rompimento';
+   else if(brk&&!pb)motivoInvalidacao='Sem pullback estrutural prévio na MM20';
+  }else if(id==='pisani_rompimento'){
+   const brk=!!x.pisani?.breakout,obvOk=!!x.metrics?.obvConfirmed;
+   matched=brk&&obvOk;
+   if(brk)ev.push('Rompimento confirmado');
+   if(obvOk)ev.push(x.metrics?.obvSignal||'OBV confirmado');
+   status=matched?'confirmado':'em_formacao';
+   if(!obvOk)motivoInvalidacao='OBV não confirmou o rompimento';
+  }else if(id==='fibo'||id==='fibonaccing'){
+   const zone=!!x.fib?.zone,conf=!!(x.turn?.confirmed&&x.turn?.cisd),armed=!!(x.turn?.armed||x.fib?.cluster);
+   matched=zone&&conf;
+   if(zone)ev.push('Zona de defesa Fibonacci 61,8%–78,6%');
+   if(conf)ev.push('Virada 4 barras + CISD confirmados');
+   else if(armed)ev.push('Virada armada (aguardando fechamento CISD)');
+   status=matched?'confirmado':(zone&&armed?'armado':'em_formacao');
+   if(!zone)motivoInvalidacao='Preço fora da zona de retração 61,8%–78,6%';
+   else if(!conf)motivoInvalidacao='Virada CISD ainda não confirmada no fechamento';
+  }else if(id==='minervini'){
+   const sc=x.minervini?.score;
+   const squat=x.vcpDetail?.squat===true;
+   const vcpOk=!squat&&(x.vcp===true||(typeof x.vcp==='object'&&x.vcp?.confirmed===true));
+   if(sc===null||sc===undefined){
+    status='indisponivel';motivoIndisponibilidade='Histórico ou RS insuficiente para Trend Template 8/8';
+   }else if(squat){
+    matched=false;status='invalidado';motivoInvalidacao='Squat / falso rompimento no fechamento';
+   }else{
+    matched=sc===8&&vcpOk;
+    if(sc>=7)ev.push('Trend Template '+sc+'/8');
+    if(vcpOk)ev.push('VCP confirmado');
+    status=matched?'confirmado':(sc===8?'armado':'em_formacao');
+    if(sc<8)motivoInvalidacao='Trend Template incompleto ('+sc+'/8)';
+    else if(!vcpOk)motivoInvalidacao='Sem contração de volatilidade (VCP)';
+   }
+  }else if(id==='oneil'){
+   const inst=x.institutional||{};
+   const hasBase=!!(inst.cupHandle?.armed||inst.flatBase?.armed||inst.doubleBottom?.armed);
+   const cs=inst.canSlim||null;
+   const ch=cs?.allChecks||cs?.checks||null;
+   if(inst.cupHandle?.armed)ev.push('Base Cup & Handle');
+   if(inst.flatBase?.armed)ev.push('Base Flat Base');
+   if(inst.doubleBottom?.armed)ev.push('Base Double Bottom (W)');
+   if(dirKey!=='buy'){
+    matched=false;status='invalidado';motivoInvalidacao='CAN SLIM / O\'Neil opera exclusivamente na ponta compradora';
+   }else if(!hasBase){
+    matched=false;status='em_formacao';motivoInvalidacao='Nenhuma base gráfica válida (Cup & Handle, Flat Base ou Double Bottom)';
+   }else if(!ch){
+    matched=false;status='indisponivel';motivoIndisponibilidade='Avaliação CAN SLIM indisponível (sem pilares avaliados)';
+   }else{
+    const core=['C','A','L','M'];
+    const reprovCore=core.filter(k=>ch[k]===false);
+    const indispCore=core.filter(k=>ch[k]===null||ch[k]===undefined);
+    const reprovExtra=['N','S','I'].filter(k=>ch[k]===false);
+    const iOk=ch.I===true;
+    const allOk=['C','A','N','S','L','M'].every(k=>ch[k]===true)&&iOk;
+    if(reprovCore.length){
+     matched=false;status='invalidado';
+     motivoInvalidacao='Pilar(es) obrigatório(s) CAN SLIM reprovado(s): '+reprovCore.join(', ');
+    }else if(indispCore.length){
+     matched=false;status='indisponivel';
+     motivoIndisponibilidade='Pilar(es) obrigatório(s) CAN SLIM indisponível(is): '+indispCore.join(', ');
+    }else if(reprovExtra.length){
+     matched=false;status='invalidado';
+     motivoInvalidacao='Pilar(es) CAN SLIM reprovado(s): '+reprovExtra.join(', ');
+    }else if(allOk){
+     matched=true;status='confirmado';
+     ev.push('CAN SLIM integralmente confirmado (C, A, N, S, L, I, M)');
+    }else{
+     // Base armada + C, A, L, M aprovados, mas I (ou N/S) indisponível: parcialmente avaliado, nunca confirmado integralmente
+     matched=false;status='armado';
+     const faltam=['N','S','I'].filter(k=>ch[k]!==true);
+     motivoIndisponibilidade='CAN SLIM parcialmente avaliado — pilar(es) indisponível(is): '+faltam.join(', ');
+     ev.push('CAN SLIM parcialmente avaliado (C, A, L, M aprovados)');
+    }
+   }
+  }else if(id==='pocket'){
+   matched=dirKey==='buy'&&!!x.institutional?.pocket?.armed;
+   if(matched)ev.push('Pocket Pivot confirmado');
+   status=matched?'confirmado':'em_formacao';
+  }else if(id==='stormer'){
+   const st=x.institutional?.stormer||{};
+   matched=!!(st.setup91?.armed||st.setup92?.armed||st.setup93?.armed||st.pfr?.armed);
+   if(st.setup91?.armed)ev.push('Stormer 9.1');
+   if(st.setup92?.armed)ev.push('Stormer 9.2');
+   if(st.setup93?.armed)ev.push('Stormer 9.3');
+   if(st.pfr?.armed)ev.push('Stormer PFR');
+   status=matched?'confirmado':'em_formacao';
+  }else if(id==='stormer-trap'){
+   matched=!!x.institutional?.stormer?.trap?.armed;
+   if(matched)ev.push('Stormer Trap confirmado');
+   status=matched?'confirmado':'em_formacao';
+  }else if(id==='lemos'){
+   const lm=x.institutional?.lemos||{};
+   matched=!!(lm.ema921?.armed||lm.reversal123?.armed);
+   if(lm.ema921?.armed)ev.push('Lemos EMA 9×21');
+   if(lm.reversal123?.armed)ev.push('Lemos Reversão 1-2-3');
+   status=matched?'confirmado':'em_formacao';
+  }else if(id==='pring'){
+   matched=!!x.institutional?.pring?.armed;
+   if(matched)ev.push('Pring KST armado');
+   status=matched?'confirmado':'em_formacao';
+  }else if(id==='tchacabum'){
+   matched=!!x.institutional?.tchacabum?.armed;
+   if(matched)ev.push('Setup do Tchacabum (MMA21)');
+   status=matched?'confirmado':'em_formacao';
+  }else if(id==='squeeze'){
+   matched=!!(x.bollinger?.squeeze||x.bollinger?.breakout);
+   if(x.bollinger?.squeeze)ev.push('Bollinger Squeeze');
+   if(x.bollinger?.breakout)ev.push('Rompimento de Bollinger com volume');
+   status=matched?'confirmado':'em_formacao';
+  }else if(id==='elliott'){
+   matched=!!(x.elliott?.valid&&x.metrics?.obvConfirmed);
+   if(x.elliott?.valid)ev.push('Contagem de Elliott válida');
+   if(x.metrics?.obvConfirmed)ev.push('OBV confirmado');
+   status=matched?'confirmado':'em_formacao';
+  }else if(id==='afastamento'){
+   matched=!!x.pisani?.away;
+   if(matched)ev.push('Afastamento >= 2,5 ATR da MM20');
+   status=matched?'confirmado':'em_formacao';
+  }else if(id==='protecao'){
+   const hold=opts.holding===true;
+   matched=hold&&!!(x.fib?.exhausted||x.elliott?.valid);
+   if(x.fib?.exhausted)ev.push('Exaustão Fibonacci');
+   if(x.elliott?.valid)ev.push('Alvo de Elliott');
+   status=matched?'confirmado':(hold?'em_formacao':'indisponivel');
+   if(!hold)motivoIndisponibilidade='Ativo não está em carteira (proteção requer posição aberta)';
+  }else{
+   status='indisponivel';motivoIndisponibilidade='Estratégia desconhecida: '+id;
+  }
+  return {id,matched,status,motivoInvalidacao,motivoIndisponibilidade,evidencias:ev};
+ }
+ function buildCanonicalSignal(strategyId,report,opts={}){
+  const id=String(strategyId||'pisani').toLowerCase().trim();
+  const meta=STRATEGY_CATALOG[id]||{nome:id,versao:'canonical-v1'};
+  const dirKey=opts.dir==='sell'||opts.dir===-1?'sell':opts.dir==='buy'||opts.dir===1?'buy':((report?.buy?.score??-1)>=(report?.sell?.score??-1)?'buy':'sell');
+  const sideObj=report?.[dirKey]||report?.side||report;
+  const ev=evaluateStrategySignal(id,sideObj,{dir:dirKey,holding:opts.holding??report?.holding});
+  const plan=sideObj?.plan||{};
+  const alvos=[plan.target1,plan.target2a,plan.target2,plan.targetFinal].filter(v=>Number.isFinite(Number(v))&&Number(v)>0);
+  return {
+   id,
+   nome:meta.nome,
+   versao:meta.versao,
+   ativo:String(opts.ticker||report?.ticker||'').toUpperCase()||null,
+   mercado:String(opts.market||report?.market||'').toUpperCase()||null,
+   timeframe:String(opts.tf||report?.tf||'1d'),
+   direcao:dirKey==='buy'?'compra':'venda',
+   contexto:{
+    stage:sideObj?.stage||null,
+    score:sideObj?.score??null,
+    mtf:sideObj?.metrics?.mtf??null,
+    candleMode:sideObj?.candleMode||null,
+    tendenciaPrimaria:sideObj?.structure?.dow?.primaryTrend||null
+   },
+   setup:ev.matched?meta.nome:null,
+   gatilho:plan.entry??null,
+   entrada:plan.entry??null,
+   stop:plan.stop??null,
+   alvos,
+   rr:plan.rr??null,
+   evidencias:ev.evidencias,
+   dadosUsados:{
+    barCount:sideObj?.barCount??null,
+    timestamp:sideObj?.timestamp??null,
+    closedValidated:sideObj?.closedValidated??null,
+    rs:sideObj?.metrics?.rs??null,
+    rvol:sideObj?.metrics?.rvol??null
+   },
+   calculadoEm:opts.calculadoEm||new Date().toISOString(),
+   status:ev.status,
+   motivoInvalidacao:ev.motivoInvalidacao,
+   motivoIndisponibilidade:ev.motivoIndisponibilidade
+  };
+ }
  function examine(c,opts={}){
   const out={buy:one(c,1,opts),sell:one(c,-1,opts)};
   try{const bars=normalize(c);out.integridade=integridade(c,opts);out.zigzag=Object.fromEntries(Object.keys(ESCALAS).map(k=>[k,zigzagAdaptativo(bars,{escala:k})]))}catch(_){}
   return out;
  }
- return Object.freeze({VERSION,ENGINE_EDITION,normalize,closedOnly,sma,ema,atr,atrWilder,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,passTemplate,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore,pivosClassicos,confluencia,aggregateDaily,acertoConfluencia});
+ return Object.freeze({VERSION,ENGINE_EDITION,STRATEGY_CATALOG,normalize,closedOnly,sma,ema,atr,atrWilder,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,vcpDetail,boll,aggregateWeekly,aggregateMonthly,fractality,trendTemplate,passTemplate,evaluateStrategySignal,buildCanonicalSignal,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore,pivosClassicos,confluencia,aggregateDaily,acertoConfluencia});
 });

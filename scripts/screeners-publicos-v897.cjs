@@ -170,12 +170,15 @@ function secEvidence(row,doc){
  if(!doc||!/^0*\d{1,10}$/.test(String(doc.cik||'')))return false;
  const map={revenue_growth_yoy:'revenue_growth_yoy',eps_growth_yoy:'eps_growth_yoy',
   fcf_margin:'fcf_margin',buyback_yield:'buyback_yield',total_shareholder_yield:'total_shareholder_yield'};
+ const extraCampos=['eps_growth_qoq','eps_growth_yoy_q','eps_acceleration','eps_growth_annual_3y','eps_anos_positivos_3a','revenue_growth_qoq','revenue_growth_yoy_q','shares_outstanding'];
  const patch={};for(const [key,field] of Object.entries(map)){
   if(finite(doc[field])===null)continue;
   const proof=doc.linhagem_indicadores?.[field];
   if(!Array.isArray(proof)||!proof.length)continue;
   patch[key]=doc[field];
  }
+ // Onda F (C3): propaga campos trimestrais e CAGR 3a para CAN SLIM/SEPA (compacto, sem duplicar provas pesadas no snapshot de borda)
+ for(const k of extraCampos){if(finite(doc[k])!==null)patch[k]=doc[k];}
  if(!Object.keys(patch).length)return false;
  // v1529: o snapshot leva só a prova dos indicadores que ele carrega. A linhagem de 'balanco' e de
  // 'stock_based_compensation' (≈1,5 MB) continua em dados-publicos/sec-fundamentos.json; com ela o US passava

@@ -107,12 +107,16 @@ self.onmessage=function(event){
     asOf:data.asOf||new Date().toISOString().slice(0,10)}):null;
    const daily=M.normalize(asset.daily||asset.candles);
    const instOpts={market:group,rs,benchmark:M.normalize(benchmark[group]),fundamentals:asset.fundamentals||{}};
-   if(I&&daily.length>=210){result.buy.institutional=I.analyze(daily,1,instOpts);result.sell.institutional=I.analyze(daily,-1,instOpts);}
+   if(I&&daily.length>=210){
+    result.buy.institutional=I.analyze(daily,1,{...instOpts,minervini:result.buy.minervini,vcpDetail:result.buy.vcpDetail});
+    result.sell.institutional=I.analyze(daily,-1,{...instOpts,minervini:result.sell.minervini,vcpDetail:result.sell.vcpDetail});
+   }
    return {ticker:safeText(asset.ticker),name:String(asset.name||'').slice(0,90),
     market:group,bdr:String(asset.bdr||'').slice(0,16),holding:!!asset.holding,source:String(asset.source||'cache').slice(0,60),
     updatedAt:String(asset.updatedAt||'').slice(0,40),
      rsMeta:{asOf:rs===null?null:rsAsOf,benchmark:rs===null?null:group==='BR'?'IBOV':group==='US'?'SPX':'BTCUSDT',denominator:rs===null?null:fixed.size,completo:rs!==null},
      rsHistory:rsHistories.get(asset.ticker)||null,
+     fundamentals:asset.fundamentals||null,
      fundamentalTTM,
      licensedEvidence:licensed?{accepted:licensed.accepted,scoreEligible:false,source:'economatica',reason:licensed.reason||null}:null,
      corporateStatus:corporate?{verified:corporate.verified,actions:corporate.actions||0,reason:corporate.reason||null}:null,

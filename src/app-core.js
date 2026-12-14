@@ -23639,19 +23639,26 @@ function scCalcular(s, closes, detail, meta={}) {
   if(detail)result.series={c:closes.slice(-120),m20:m20.slice(-120),m50:m50.slice(-120),m150:m150.slice(-120),m200:m200.slice(-120)};
   return result;
 }
-/* v1518 — Trend Template (Minervini) com os fechamentos diários do scanner: 7 critérios de preço e médias +
- * força relativa (critério 8), que é percentil na lista do usuário e por isso fica para a tela (scTT). */
+/* v1518 / Onda B — Trend Template (Minervini) delega ao motor canônico (DiarioTecnicoEngine.trendTemplate) quando disponível,
+ * mantendo os 7 critérios de preço/médias + RS (percentil na lista do usuário em scTT) com metadados de fonte/escopo. */
 function scTrendTemplate(closes,m50,m150,m200){
   const i=closes.length-1,p=closes[i],s50=m50[i],s150=m150[i],s200=m200[i],s200a=i>=21?m200[i-21]:null;
-  const ano=closes.length>=252?closes.slice(-252):null,hi=ano?Math.max(...ano):null,lo=ano?Math.min(...ano):null;
-  const ok=(c,v)=>v.some(x=>x==null||!Number.isFinite(x))?null:!!c;
   const r=(n)=>closes.length>n?closes[i]/closes[i-n]-1:null;
   const r63=r(63),r126=r(126),r189=r(189),r252=r(252);
+  const rs=[r63,r126,r189,r252].some(x=>x==null)?null:0.4*r63+0.2*r126+0.2*r189+0.2*r252;
+  const eng=typeof window!=="undefined"?window.DiarioTecnicoEngine:null;
+  if(eng&&typeof eng.trendTemplate==="function"&&closes.length>=252){
+    const can=eng.trendTemplate(closes,1,null,false,{rsScope:"watchlist_usuario_ibd_40_20_20_20"});
+    if(Array.isArray(can.checks7)&&can.checks7.length===7){
+      return {c:can.checks7,hi:can.hi,lo:can.lo,s200a:can.s200a,rs,source:"DiarioTecnicoEngine.trendTemplate",priceMode:can.priceMode,rsScope:can.rsScope};
+    }
+  }
+  const ano=closes.length>=252?closes.slice(-252):null,hi=ano?Math.max(...ano):null,lo=ano?Math.min(...ano):null;
+  const ok=(c,v)=>v.some(x=>x==null||!Number.isFinite(x))?null:!!c;
   return {
     c:[ok(p>s150&&p>s200,[s150,s200]),ok(s150>s200,[s150,s200]),ok(s200>s200a,[s200,s200a]),ok(s50>s150&&s50>s200,[s50,s150,s200]),
       ok(p>s50,[s50]),ok(lo>0&&p>=lo*1.3,[lo]),ok(hi>0&&p>=hi*0.75,[hi])],
-    hi,lo,s200a,
-    rs:[r63,r126,r189,r252].some(x=>x==null)?null:0.4*r63+0.2*r126+0.2*r189+0.2*r252,
+    hi,lo,s200a,rs,source:"scTrendTemplate_fallback",priceMode:"closes_apenas",rsScope:"watchlist_usuario_ibd_40_20_20_20"
   };
 }
 async function scFetch(e,t) {
@@ -23666,8 +23673,9 @@ async function scFetch(e,t) {
       const j=await r.json(),q=j?.chart?.result?.[0],m=q?.meta||{};
       if(String(m.symbol||"").toUpperCase()!==symbol.toUpperCase())throw Error("Símbolo divergente");
       const c=(q?.indicators?.quote?.[0]?.close||[]).filter(v=>typeof v==="number"&&Number.isFinite(v)&&v>0);
-      if(c.length&&Number.isFinite(m.regularMarketPrice)&&m.regularMarketPrice>0)c[c.length-1]=m.regularMarketPrice;
-      return scCalcular(s,c,!!t,{fonte:"Yahoo Finance · Cloudflare",...(Number.isFinite(m.regularMarketTime)&&m.regularMarketTime>0?{dadoEm:m.regularMarketTime*1000}:{})});
+      let intradayLastBar=false;
+      if(c.length&&Number.isFinite(m.regularMarketPrice)&&m.regularMarketPrice>0){c[c.length-1]=m.regularMarketPrice;intradayLastBar=true;}
+      return scCalcular(s,c,!!t,{fonte:"Yahoo Finance · Cloudflare",intradayLastBar,...(Number.isFinite(m.regularMarketTime)&&m.regularMarketTime>0?{dadoEm:m.regularMarketTime*1000}:{})});
     }catch{return {s,ok:false}}
   };
   // Lotes limitados para não abrir 25 pedidos simultâneos nem enviar tokens.
@@ -85381,11 +85389,32 @@ async function varrCarrega(e) {
   ) {
     ((JRN.varrBusy = 1), (JRN.varrTs = Date.now()), (JRN.varrErr = ""));
     try {
+      // Onda E (E4): prioriza o snapshot canônico do Research Rankings (zero Supabase); fallback legado só se indisponível.
+      if (typeof window !== "undefined" && typeof window.DiarioScreeners?.top10 === "function") {
+        const snap = await window.DiarioScreeners.top10("br", !!e);
+        const rows = Array.isArray(snap?.rows) ? snap.rows : [];
+        if (rows.length) {
+          JRN.varr = {
+            dia: t,
+            parcial: false,
+            fonte: "Research Rankings (snapshot canônico)",
+            ranking: rows.slice(0, 10).map((r) => ({
+              ticker: r.ticker,
+              nome: r.empresa || r.ticker,
+              preco: Number(r.preco_referencia) || null,
+              nota: Number(r.score_quant_br) || null,
+              setor: r.setor || "",
+            })),
+          };
+          ((JRN.varrBusy = 0), jrPinta());
+          return;
+        }
+      }
       const o = await anxCall({ modo: "varredura", force: !!e });
       o && o.erro ? (JRN.varrErr = o.erro) : o && o.ranking && (JRN.varr = o);
     } catch (o) {
       JRN.varrErr = /modo|desconhecid|404/i.test(String(o.message || o))
-        ? 'Para ver a varredura, publique a função "analise" nova no Supabase.'
+        ? "Varredura fundamentalista disponível em Research › Rankings."
         : String(o.message || o);
     }
     ((JRN.varrBusy = 0), jrPinta());
