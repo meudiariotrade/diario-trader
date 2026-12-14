@@ -525,6 +525,7 @@ const ABA={central:'visao',memhist:'ev',pos:'ops',ops:'ops',ev:'ev',tec:'tec',fu
  * v1501: futuros (WIN, WDO, USTEC, ouro…), índices, moedas e cripto também (sub-abas sem fundamentos).
  * A folha (#fa-sheet) fica só de reserva: sem o Rankings carregado, ou com o.folha. */
 function abrir(tk,o){
+ if(!(o&&o.forcarAcao)&&w.DiarioCommoditiesFicha?.ehCommodity?.(tk)){w.DiarioCommoditiesFicha.abrir(tk);return;}
  const t=norm(tk);if(!t)return;
  if(!(o&&o.folha)&&w.DiarioAnalisesPlus?.abrirFicha){
   let r=false;try{r=w.DiarioAnalisesPlus.abrirFicha(t)}catch{r=false}

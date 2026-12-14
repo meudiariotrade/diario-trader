@@ -1,0 +1,1299 @@
+{
+  "versao": "v1555",
+  "atualizado_em": "2026-12-14T07:03:29.992Z",
+  "regras_integridade": [
+    "Preço futuro e preço físico/spot são exibidos em blocos separados com tipo_mercado explícito.",
+    "Contratos de Chicago (CBOT/CME/NYMEX/COMEX), NY (ICEUS), Londres (ICEEUR), Singapura (SGX), Dalian (DCE) e B3 nunca são misturados como equivalentes.",
+    "Toda cotação exibe bolsa, símbolo, unidade, moeda, vencimento de referência, fonte e data."
+  ],
+  "total_commodities": 18,
+  "total_com_cotacao": 16,
+  "total_com_cftc": 12,
+  "painel_macro": {
+    "dxy": {
+      "valor": 105.49,
+      "var_pct": 0,
+      "data": "2026-12-14",
+      "fonte": "TradingView (TVC:DXY)"
+    },
+    "usd_brl": {
+      "valor": 5.7448,
+      "var_pct": 0.01,
+      "data": "2026-12-14",
+      "fonte": "TradingView (FX_IDC:USDBRL)"
+    },
+    "us10y": {
+      "valor": 4.895,
+      "var_pct": -0.04,
+      "data": "2026-12-14",
+      "fonte": "TradingView (TVC:US10Y)"
+    },
+    "juro_real_eua": {
+      "valor": 1.16,
+      "formula": "Equação de Fisher: ((1 + US10Y) / (1 + CPI 12m)) − 1",
+      "us10y": 4.93,
+      "cpi_12m": 3.73,
+      "data": "2026-11",
+      "fonte": "FRED (DGS10 + CPIAUCSL)"
+    },
+    "china": {
+      "juros": 3,
+      "juros_per": "2026-11",
+      "juros_fonte": "BIS",
+      "inflacao": 0.7,
+      "inflacao_per": "2026-10",
+      "inflacao_fonte": "BIS",
+      "pib": 5,
+      "pib_per": "2025",
+      "pib_fonte": "FMI (anual)",
+      "data": "2026-12-12",
+      "fonte": "Macro Global (BIS/FMI · dados-publicos/macro-global.json)"
+    }
+  },
+  "spreads": [
+    {
+      "id": "brent_wti",
+      "titulo": "Spread Brent − WTI",
+      "formula": "ICEEUR:BRN1! − NYMEX:CL1!",
+      "valor": 7.77,
+      "unidade": "US$/barril",
+      "moeda": "USD",
+      "data": "2026-12-14",
+      "fonte": "TradingView (ICEEUR vs NYMEX)",
+      "nota": "Diferença entre petróleo marítimo global (Londres) e referência interior dos EUA (Cushing).",
+      "ids": [
+        "brent",
+        "wti"
+      ]
+    },
+    {
+      "id": "ouro_prata",
+      "titulo": "Razão Ouro / Prata",
+      "formula": "TVC:GOLD ÷ TVC:SILVER",
+      "valor": 85.69,
+      "unidade": "oz Prata / oz Ouro",
+      "moeda": "Adimensional (ambos US$/oz)",
+      "data": "2026-12-14",
+      "fonte": "TradingView (Spot Global)",
+      "nota": "Quantas onças de prata compram 1 onça de ouro. Acima de 80 historicamente indica prata barata frente ao ouro.",
+      "ids": [
+        "ouro",
+        "prata"
+      ]
+    },
+    {
+      "id": "soja_milho",
+      "titulo": "Razão Soja / Milho (Chicago)",
+      "formula": "CBOT:ZS1! ÷ CBOT:ZC1!",
+      "valor": 2.85,
+      "unidade": "razão ¢/bu ÷ ¢/bu",
+      "moeda": "Adimensional (ambos CBOT USD)",
+      "data": "2026-12-14",
+      "fonte": "TradingView (CBOT)",
+      "nota": "Referência clássica de competição por área plantada nos EUA (acima de ~2,5 tende a favorecer soja; abaixo de ~2,2 favorece milho).",
+      "ids": [
+        "soja_cbot",
+        "milho_cbot"
+      ]
+    },
+    {
+      "id": "trigo_milho",
+      "titulo": "Razão Trigo / Milho (Chicago)",
+      "formula": "CBOT:ZW1! ÷ CBOT:ZC1!",
+      "valor": 1.26,
+      "unidade": "razão ¢/bu ÷ ¢/bu",
+      "moeda": "Adimensional (ambos CBOT USD)",
+      "data": "2026-12-14",
+      "fonte": "TradingView (CBOT)",
+      "nota": "Mede a competitividade do trigo frente ao milho na ração animal (mesma bolsa CBOT e mesma unidade ¢/bu).",
+      "ids": [
+        "trigo_cbot",
+        "milho_cbot"
+      ]
+    }
+  ],
+  "commodities": [
+    {
+      "id": "brent",
+      "nome": "Petróleo Brent",
+      "classe": "energia",
+      "classe_rotulo": "Energia",
+      "simbolo": "ICEEUR:BRN1!",
+      "bolsa": "ICE Futures Europe (Londres)",
+      "bolsa_sigla": "ICEEUR",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo",
+      "vencimento_ref": "1º vencimento contínuo (BRN1!)",
+      "unidade": "US$/barril",
+      "moeda": "USD",
+      "casas": 2,
+      "cotacao": {
+        "preco": 85.83,
+        "var_pct": 1.25,
+        "var_abs": 1.06,
+        "max_dia": 85.9,
+        "min_dia": 84.44,
+        "volume": 17403,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": {
+        "id": "DCOILBRENTEU",
+        "nome": "Brent Spot Europa (EIA)",
+        "unidade": "US$/barril",
+        "moeda": "USD",
+        "freq": "Diária",
+        "fonte": "EIA via FRED",
+        "valor": 101.36,
+        "data": "2026-12-08",
+        "var_anterior": 6.17,
+        "var_anterior_pct": 6.48
+      },
+      "cftc": null,
+      "cftc_nota": "Brent é negociado na ICE Europe (Londres); o relatório CFTC dos EUA cobre o WTI (NYMEX).",
+      "eia_indicadores": [],
+      "irmas": [
+        "wti"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Estoques semanais EUA (EIA)",
+        "Produção OPEP+ e capacidade ociosa",
+        "Utilização das refinarias",
+        "Spread Brent − WTI",
+        "Risco geopolítico e DXY"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "EIA Weekly Petroleum Status Report",
+          "cadencia": "Semanal (quarta-feira)",
+          "url": "https://www.eia.gov/petroleum/supply/weekly/"
+        },
+        {
+          "nome": "OPEP Monthly Oil Market Report (MOMR)",
+          "cadencia": "Mensal",
+          "url": "https://www.opec.org/opec_web/en/publications/338.htm"
+        }
+      ]
+    },
+    {
+      "id": "wti",
+      "nome": "Petróleo WTI",
+      "classe": "energia",
+      "classe_rotulo": "Energia",
+      "simbolo": "NYMEX:CL1!",
+      "bolsa": "NYMEX / CME Group (Nova York)",
+      "bolsa_sigla": "NYMEX",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo",
+      "vencimento_ref": "1º vencimento contínuo (CL1!)",
+      "unidade": "US$/barril",
+      "moeda": "USD",
+      "casas": 2,
+      "cotacao": {
+        "preco": 78.06,
+        "var_pct": 1.11,
+        "var_abs": 0.86,
+        "max_dia": 78.14,
+        "min_dia": 76.78,
+        "volume": 16616,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": {
+        "id": "DCOILWTICO",
+        "nome": "WTI Cushing Spot (EIA)",
+        "unidade": "US$/barril",
+        "moeda": "USD",
+        "freq": "Diária",
+        "fonte": "EIA via FRED",
+        "valor": 84.21,
+        "data": "2026-12-08",
+        "var_anterior": 0.63,
+        "var_anterior_pct": 0.75
+      },
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-08",
+        "contrato_cftc": "WTI-PHYSICAL - NEW YORK MERCANTILE EXCHANGE",
+        "open_interest": 1859819,
+        "oi_var_sem": 9707,
+        "mm_long": 140388,
+        "mm_short": 146308,
+        "mm_net": -5920,
+        "mm_net_var_sem": -17882,
+        "prod_net": 385449,
+        "swap_net": -444028,
+        "mm_net_pct_52s": 2,
+        "mm_net_min_52s": -5920,
+        "mm_net_max_52s": 111731,
+        "amostra_semanas": 52,
+        "leitura": "Fundos muito vendidos / leves (extremo inferior 52 sem)"
+      },
+      "cftc_nota": null,
+      "eia_indicadores": [],
+      "irmas": [
+        "brent"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Estoques em Cushing e EUA (EIA)",
+        "Produção shale EUA",
+        "Utilização das refinarias",
+        "Posição Managed Money (CFTC)",
+        "Spread Brent − WTI"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "EIA Weekly Petroleum Status Report",
+          "cadencia": "Semanal (quarta-feira)",
+          "url": "https://www.eia.gov/petroleum/supply/weekly/"
+        },
+        {
+          "nome": "CFTC Disaggregated COT (WTI)",
+          "cadencia": "Semanal (sexta-feira, base terça)",
+          "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"
+        }
+      ]
+    },
+    {
+      "id": "gas_natural",
+      "nome": "Gás Natural (Henry Hub)",
+      "classe": "energia",
+      "classe_rotulo": "Energia",
+      "simbolo": "NYMEX:NG1!",
+      "bolsa": "NYMEX / CME Group (Nova York)",
+      "bolsa_sigla": "NYMEX",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo",
+      "vencimento_ref": "1º vencimento contínuo (NG1!)",
+      "unidade": "US$/MMBtu",
+      "moeda": "USD",
+      "casas": 3,
+      "cotacao": {
+        "preco": 3.912,
+        "var_pct": -1.49,
+        "var_abs": -0.059,
+        "max_dia": 3.974,
+        "min_dia": 3.864,
+        "volume": 14840,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": {
+        "id": "DHHNGSP",
+        "nome": "Henry Hub Natural Gas Spot (EIA)",
+        "unidade": "US$/MMBtu",
+        "moeda": "USD",
+        "freq": "Diária",
+        "fonte": "EIA via FRED",
+        "valor": 3.09,
+        "data": "2026-12-08",
+        "var_anterior": 0.55,
+        "var_anterior_pct": 21.65
+      },
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-08",
+        "contrato_cftc": "NAT GAS NYME - NEW YORK MERCANTILE EXCHANGE",
+        "open_interest": 1563022,
+        "oi_var_sem": -33704,
+        "mm_long": 161697,
+        "mm_short": 419175,
+        "mm_net": -257478,
+        "mm_net_var_sem": -6829,
+        "prod_net": 30241,
+        "swap_net": 219597,
+        "mm_net_pct_52s": 2,
+        "mm_net_min_52s": -257478,
+        "mm_net_max_52s": -47,
+        "amostra_semanas": 52,
+        "leitura": "Fundos muito vendidos / leves (extremo inferior 52 sem)"
+      },
+      "cftc_nota": null,
+      "eia_indicadores": [],
+      "irmas": [],
+      "marco_20a": null,
+      "drivers": [
+        "Estoques subterrâneos de gás EUA (EIA)",
+        "Clima e sazonalidade (inverno/verão EUA)",
+        "Exportações de GNL (LNG)",
+        "Posição Managed Money (CFTC)"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "EIA Weekly Natural Gas Storage Report",
+          "cadencia": "Semanal (quinta-feira)",
+          "url": "https://www.eia.gov/naturalgas/storage/"
+        },
+        {
+          "nome": "CFTC Disaggregated COT (Natural Gas)",
+          "cadencia": "Semanal",
+          "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"
+        }
+      ]
+    },
+    {
+      "id": "minerio_sgx",
+      "nome": "Minério de Ferro (SGX 62% Fe)",
+      "classe": "metais",
+      "classe_rotulo": "Metais & Minério",
+      "simbolo": "SGX:FEF2!",
+      "bolsa": "Singapore Exchange (SGX)",
+      "bolsa_sigla": "SGX",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo",
+      "vencimento_ref": "2º vencimento contínuo (FEF2! · mais líquido)",
+      "unidade": "US$/tonelada métrica seca",
+      "moeda": "USD",
+      "casas": 2,
+      "cotacao": null,
+      "referencia_fisica_spot": {
+        "id": "PIORECRUSDM",
+        "nome": "Minério 62% Fe CFR China (média mensal IMF)",
+        "unidade": "US$/tonelada métrica seca",
+        "moeda": "USD",
+        "freq": "Mensal",
+        "fonte": "IMF via FRED",
+        "valor": 94.31,
+        "data": "2026-10-01",
+        "var_anterior": -6.13,
+        "var_anterior_pct": -6.1
+      },
+      "cftc": null,
+      "cftc_nota": "Minério de ferro SGX é negociado em Singapura; não integra o relatório semanal CFTC dos EUA.",
+      "eia_indicadores": [],
+      "irmas": [
+        "minerio_dalian"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Produção de aço e altos-fornos na China",
+        "Estoques nos portos chineses",
+        "Demanda imobiliária e estímulos na China",
+        "Embarques Brasil (Vale) e Austrália",
+        "Dólar (DXY) e frete marítimo"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "SGX Iron Ore 62% Fe Futures",
+          "cadencia": "Diária",
+          "url": "https://www.sgx.com/derivatives/products/iron-ore"
+        },
+        {
+          "nome": "IMF Primary Commodity Prices (via FRED)",
+          "cadencia": "Mensal",
+          "url": "https://fred.stlouisfed.org/series/PIORECRUSDM"
+        }
+      ]
+    },
+    {
+      "id": "minerio_dalian",
+      "nome": "Minério de Ferro (Dalian DCE)",
+      "classe": "metais",
+      "classe_rotulo": "Metais & Minério",
+      "simbolo": "DCE:I1!",
+      "bolsa": "Dalian Commodity Exchange (China)",
+      "bolsa_sigla": "DCE",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo",
+      "vencimento_ref": "1º vencimento contínuo (DCE:I1!)",
+      "unidade": "CNY/tonelada (yuan)",
+      "moeda": "CNY",
+      "casas": 1,
+      "cotacao": null,
+      "referencia_fisica_spot": {
+        "id": "PIORECRUSDM",
+        "nome": "Referência internacional 62% Fe CFR China (IMF · em USD)",
+        "unidade": "US$/tonelada métrica seca",
+        "moeda": "USD",
+        "freq": "Mensal",
+        "fonte": "IMF via FRED",
+        "valor": 94.31,
+        "data": "2026-10-01",
+        "var_anterior": -6.13,
+        "var_anterior_pct": -6.1
+      },
+      "cftc": null,
+      "cftc_nota": "Contrato doméstico chinês em yuans (DCE); não integra o relatório CFTC dos EUA e não equivale diretamente ao SGX em USD.",
+      "eia_indicadores": [],
+      "irmas": [
+        "minerio_sgx"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Margens das siderúrgicas chinesas",
+        "Estoques portuários na China",
+        "Política fiscal e crédito imobiliário chinês",
+        "Taxa de câmbio USD/CNY"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "Dalian Commodity Exchange (DCE)",
+          "cadencia": "Diária",
+          "url": "http://www.dce.com.cn/DCE/Products/Industrial/Iron%20Ore/index.html"
+        }
+      ]
+    },
+    {
+      "id": "ouro",
+      "nome": "Ouro",
+      "classe": "metais",
+      "classe_rotulo": "Metais & Minério",
+      "simbolo": "TVC:GOLD",
+      "bolsa": "Referência Spot Global (XAU/USD)",
+      "bolsa_sigla": "SPOT",
+      "tipo_mercado": "spot_referencia",
+      "tipo_rotulo": "Spot / À vista",
+      "vencimento_ref": "À vista (sem vencimento)",
+      "unidade": "US$/onça troy",
+      "moeda": "USD",
+      "casas": 2,
+      "cotacao": {
+        "preco": 3715.42,
+        "var_pct": -0.39,
+        "var_abs": -14.64,
+        "max_dia": 3747.68,
+        "min_dia": 3700.12,
+        "volume": 0,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": null,
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-08",
+        "contrato_cftc": "GOLD - COMMODITY EXCHANGE INC.",
+        "open_interest": 352525,
+        "oi_var_sem": 2792,
+        "mm_long": 124338,
+        "mm_short": 25487,
+        "mm_net": 98851,
+        "mm_net_var_sem": 6557,
+        "prod_net": 521,
+        "swap_net": -181784,
+        "mm_net_pct_52s": 35,
+        "mm_net_min_52s": 89752,
+        "mm_net_max_52s": 144747,
+        "amostra_semanas": 52,
+        "leitura": "Fundos comprados (zona neutra)"
+      },
+      "cftc_nota": "Posicionamento CFTC refere-se ao contrato futuro de Ouro na COMEX (Nova York).",
+      "eia_indicadores": [],
+      "irmas": [
+        "prata"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Juros reais americanos (US 10Y − CPI)",
+        "Índice do dólar (DXY) e Fed Watch",
+        "Compras líquidas de bancos centrais",
+        "Fluxos de ETFs de ouro",
+        "Posição especulativa COMEX (CFTC) e razão Ouro/Prata"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "World Gold Council — Gold Demand Trends",
+          "cadencia": "Trimestral",
+          "url": "https://www.gold.org/goldhub/research/gold-demand-trends"
+        },
+        {
+          "nome": "CFTC Disaggregated COT (COMEX Gold)",
+          "cadencia": "Semanal",
+          "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"
+        }
+      ]
+    },
+    {
+      "id": "prata",
+      "nome": "Prata",
+      "classe": "metais",
+      "classe_rotulo": "Metais & Minério",
+      "simbolo": "TVC:SILVER",
+      "bolsa": "Referência Spot Global (XAG/USD)",
+      "bolsa_sigla": "SPOT",
+      "tipo_mercado": "spot_referencia",
+      "tipo_rotulo": "Spot / À vista",
+      "vencimento_ref": "À vista (sem vencimento)",
+      "unidade": "US$/onça troy",
+      "moeda": "USD",
+      "casas": 3,
+      "cotacao": {
+        "preco": 43.358,
+        "var_pct": -1.03,
+        "var_abs": -0.45,
+        "max_dia": 44.252,
+        "min_dia": 43.1317,
+        "volume": 0,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": null,
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-08",
+        "contrato_cftc": "SILVER - COMMODITY EXCHANGE INC.",
+        "open_interest": 114547,
+        "oi_var_sem": 6753,
+        "mm_long": 15667,
+        "mm_short": 19067,
+        "mm_net": -3400,
+        "mm_net_var_sem": -2263,
+        "prod_net": -10722,
+        "swap_net": -14545,
+        "mm_net_pct_52s": 2,
+        "mm_net_min_52s": -3400,
+        "mm_net_max_52s": 21887,
+        "amostra_semanas": 52,
+        "leitura": "Fundos muito vendidos / leves (extremo inferior 52 sem)"
+      },
+      "cftc_nota": "Posicionamento CFTC refere-se ao contrato futuro de Prata na COMEX (Nova York).",
+      "eia_indicadores": [],
+      "irmas": [
+        "ouro"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Razão Ouro/Prata",
+        "Juros reais EUA e DXY",
+        "Demanda industrial (energia solar e eletrônica)",
+        "Posição especulativa COMEX (CFTC)"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "CFTC Disaggregated COT (COMEX Silver)",
+          "cadencia": "Semanal",
+          "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"
+        }
+      ]
+    },
+    {
+      "id": "cobre",
+      "nome": "Cobre (COMEX)",
+      "classe": "metais",
+      "classe_rotulo": "Metais & Minério",
+      "simbolo": "COMEX:HG1!",
+      "bolsa": "COMEX / CME Group (Nova York)",
+      "bolsa_sigla": "COMEX",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo",
+      "vencimento_ref": "1º vencimento contínuo (HG1!)",
+      "unidade": "US$/libra",
+      "moeda": "USD",
+      "casas": 4,
+      "cotacao": {
+        "preco": 5.4125,
+        "var_pct": -0.94,
+        "var_abs": -0.0515,
+        "max_dia": 5.5165,
+        "min_dia": 5.3785,
+        "volume": 7589,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": {
+        "id": "PCOPPUSDM",
+        "nome": "Cobre Global (média mensal IMF · em US$/t)",
+        "unidade": "US$/tonelada métrica",
+        "moeda": "USD",
+        "freq": "Mensal",
+        "fonte": "IMF via FRED",
+        "valor": 14507.97,
+        "data": "2026-10-01",
+        "var_anterior": 34.92,
+        "var_anterior_pct": 0.24
+      },
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-08",
+        "contrato_cftc": "COPPER- #1 - COMMODITY EXCHANGE INC.",
+        "open_interest": 288583,
+        "oi_var_sem": 1096,
+        "mm_long": 45895,
+        "mm_short": 22469,
+        "mm_net": 23426,
+        "mm_net_var_sem": 5085,
+        "prod_net": -21653,
+        "swap_net": 10692,
+        "mm_net_pct_52s": 4,
+        "mm_net_min_52s": 18341,
+        "mm_net_max_52s": 82522,
+        "amostra_semanas": 52,
+        "leitura": "Fundos muito vendidos / leves (extremo inferior 52 sem)"
+      },
+      "cftc_nota": null,
+      "eia_indicadores": [],
+      "irmas": [],
+      "marco_20a": null,
+      "drivers": [
+        "Atividade industrial na China (PMI)",
+        "Eletrificação, redes e data centers",
+        "Oferta de minas (Chile e Peru)",
+        "Estoques LME/COMEX e posição CFTC"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "CFTC Disaggregated COT (COMEX Copper)",
+          "cadencia": "Semanal",
+          "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"
+        },
+        {
+          "nome": "IMF Primary Commodity Prices (via FRED)",
+          "cadencia": "Mensal",
+          "url": "https://fred.stlouisfed.org/series/PCOPPUSDM"
+        }
+      ]
+    },
+    {
+      "id": "milho_cbot",
+      "nome": "Milho (Chicago CBOT)",
+      "classe": "agricolas",
+      "classe_rotulo": "Agrícolas",
+      "simbolo": "CBOT:ZC1!",
+      "bolsa": "CBOT / CME Group (Chicago)",
+      "bolsa_sigla": "CBOT",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo",
+      "vencimento_ref": "1º vencimento contínuo (ZC1!)",
+      "unidade": "centavos de US$/bushel (¢/bu)",
+      "moeda": "USD",
+      "casas": 2,
+      "cotacao": {
+        "preco": 443.5,
+        "var_pct": -0.11,
+        "var_abs": -0.5,
+        "max_dia": 445.75,
+        "min_dia": 443.25,
+        "volume": 10929,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": {
+        "id": "PMAIZMTUSDM",
+        "nome": "Milho Global (média mensal IMF · em US$/t)",
+        "unidade": "US$/tonelada métrica",
+        "moeda": "USD",
+        "freq": "Mensal",
+        "fonte": "IMF via FRED",
+        "valor": 216.92,
+        "data": "2026-10-01",
+        "var_anterior": -19.99,
+        "var_anterior_pct": -8.44
+      },
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-08",
+        "contrato_cftc": "CORN - CHICAGO BOARD OF TRADE",
+        "open_interest": 1804157,
+        "oi_var_sem": 65,
+        "mm_long": 207471,
+        "mm_short": 321209,
+        "mm_net": -113738,
+        "mm_net_var_sem": -28313,
+        "prod_net": -311822,
+        "swap_net": 293562,
+        "mm_net_pct_52s": 2,
+        "mm_net_min_52s": -113738,
+        "mm_net_max_52s": 414460,
+        "amostra_semanas": 52,
+        "leitura": "Fundos muito vendidos / leves (extremo inferior 52 sem)"
+      },
+      "cftc_nota": null,
+      "eia_indicadores": [],
+      "irmas": [
+        "milho_b3",
+        "soja_cbot",
+        "trigo_cbot"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Estoques mundiais e EUA (USDA WASDE)",
+        "Safra EUA, Brasil (safrinha) e Argentina",
+        "Clima no Meio-Oeste EUA e Centro-Oeste BR",
+        "Demanda para ração e etanol",
+        "Relação Soja/Milho e Trigo/Milho",
+        "Posição Managed Money (CFTC)"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "USDA WASDE (Oferta e Demanda Mundial)",
+          "cadencia": "Mensal",
+          "url": "https://www.usda.gov/oce/commodity/wasde"
+        },
+        {
+          "nome": "CONAB — Acompanhamento da Safra Brasileira",
+          "cadencia": "Mensal",
+          "url": "https://www.conab.gov.br/info-agro/safras/graos"
+        },
+        {
+          "nome": "CFTC Disaggregated COT (CBOT Corn)",
+          "cadencia": "Semanal",
+          "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"
+        }
+      ]
+    },
+    {
+      "id": "milho_b3",
+      "nome": "Milho (B3 Brasil)",
+      "classe": "agricolas",
+      "classe_rotulo": "Agrícolas",
+      "simbolo": "BMFBOVESPA:CCM1!",
+      "bolsa": "B3 (São Paulo)",
+      "bolsa_sigla": "B3",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo B3",
+      "vencimento_ref": "1º vencimento contínuo (CCM1!)",
+      "unidade": "R$/saca de 60 kg",
+      "moeda": "BRL",
+      "casas": 2,
+      "cotacao": {
+        "preco": 68,
+        "var_pct": -0.07,
+        "var_abs": -0.05,
+        "max_dia": 68.11,
+        "min_dia": 68,
+        "volume": 44,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": null,
+      "cftc": null,
+      "cftc_nota": "Contrato brasileiro negociado na B3 em R$/saca (liquidação financeira pelo indicador ESALQ/BM&FBOVESPA); não equivale diretamente ao contrato de Chicago em ¢/bu.",
+      "eia_indicadores": [],
+      "irmas": [
+        "milho_cbot"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Safra e safrinha brasileira (CONAB)",
+        "Câmbio USD/BRL e paridade de exportação",
+        "Prêmio físico nos portos (Paranaguá/Santos)",
+        "Referência externa em Chicago (CBOT:ZC1!)"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "CONAB — Safra Brasileira de Grãos",
+          "cadencia": "Mensal",
+          "url": "https://www.conab.gov.br/info-agro/safras/graos"
+        },
+        {
+          "nome": "CEPEA/ESALQ — Indicador do Milho",
+          "cadencia": "Diária",
+          "url": "https://www.cepea.esalq.usp.br/br/indicador/milho.aspx"
+        }
+      ]
+    },
+    {
+      "id": "trigo_cbot",
+      "nome": "Trigo (Chicago CBOT)",
+      "classe": "agricolas",
+      "classe_rotulo": "Agrícolas",
+      "simbolo": "CBOT:ZW1!",
+      "bolsa": "CBOT / CME Group (Chicago)",
+      "bolsa_sigla": "CBOT",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo",
+      "vencimento_ref": "1º vencimento contínuo (ZW1!)",
+      "unidade": "centavos de US$/bushel (¢/bu)",
+      "moeda": "USD",
+      "casas": 2,
+      "cotacao": {
+        "preco": 558.25,
+        "var_pct": -0.36,
+        "var_abs": -2,
+        "max_dia": 562,
+        "min_dia": 557.25,
+        "volume": 3599,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": {
+        "id": "PWHEAMTUSDM",
+        "nome": "Trigo Global (média mensal IMF · em US$/t)",
+        "unidade": "US$/tonelada métrica",
+        "moeda": "USD",
+        "freq": "Mensal",
+        "fonte": "IMF via FRED",
+        "valor": 217.49,
+        "data": "2026-10-01",
+        "var_anterior": -29.36,
+        "var_anterior_pct": -11.89
+      },
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-08",
+        "contrato_cftc": "WHEAT-SRW - CHICAGO BOARD OF TRADE",
+        "open_interest": 512442,
+        "oi_var_sem": 29083,
+        "mm_long": 97946,
+        "mm_short": 174575,
+        "mm_net": -76629,
+        "mm_net_var_sem": 7290,
+        "prod_net": -1656,
+        "swap_net": 59456,
+        "mm_net_pct_52s": 29,
+        "mm_net_min_52s": -113560,
+        "mm_net_max_52s": 14904,
+        "amostra_semanas": 52,
+        "leitura": "Fundos vendidos (zona neutra)"
+      },
+      "cftc_nota": null,
+      "eia_indicadores": [],
+      "irmas": [
+        "milho_cbot"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Estoques mundiais (USDA WASDE)",
+        "Safras Rússia, EUA, Europa e Argentina",
+        "Exportações e geopolítica do Mar Negro",
+        "Clima nas planícies americanas",
+        "Relação Trigo/Milho e posição CFTC"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "USDA WASDE (Trigo Global)",
+          "cadencia": "Mensal",
+          "url": "https://www.usda.gov/oce/commodity/wasde"
+        },
+        {
+          "nome": "CFTC Disaggregated COT (CBOT Wheat SRW)",
+          "cadencia": "Semanal",
+          "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"
+        }
+      ]
+    },
+    {
+      "id": "soja_cbot",
+      "nome": "Soja (Chicago CBOT)",
+      "classe": "agricolas",
+      "classe_rotulo": "Agrícolas",
+      "simbolo": "CBOT:ZS1!",
+      "bolsa": "CBOT / CME Group (Chicago)",
+      "bolsa_sigla": "CBOT",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo",
+      "vencimento_ref": "1º vencimento contínuo (ZS1!)",
+      "unidade": "centavos de US$/bushel (¢/bu)",
+      "moeda": "USD",
+      "casas": 2,
+      "cotacao": {
+        "preco": 1262,
+        "var_pct": -0.18,
+        "var_abs": -2.25,
+        "max_dia": 1268.75,
+        "min_dia": 1260,
+        "volume": 12132,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": {
+        "id": "PSOYBUSDM",
+        "nome": "Soja Global (média mensal IMF · em US$/t)",
+        "unidade": "US$/tonelada métrica",
+        "moeda": "USD",
+        "freq": "Mensal",
+        "fonte": "IMF via FRED",
+        "valor": 458.83,
+        "data": "2026-10-01",
+        "var_anterior": -22.89,
+        "var_anterior_pct": -4.75
+      },
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-08",
+        "contrato_cftc": "SOYBEANS - CHICAGO BOARD OF TRADE",
+        "open_interest": 998929,
+        "oi_var_sem": -6472,
+        "mm_long": 170638,
+        "mm_short": 36734,
+        "mm_net": 133904,
+        "mm_net_var_sem": -12443,
+        "prod_net": -229355,
+        "swap_net": 88636,
+        "mm_net_pct_52s": 40,
+        "mm_net_min_52s": 14624,
+        "mm_net_max_52s": 265159,
+        "amostra_semanas": 52,
+        "leitura": "Fundos comprados (zona neutra)"
+      },
+      "cftc_nota": null,
+      "eia_indicadores": [],
+      "irmas": [
+        "milho_cbot"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Importações chinesas de soja",
+        "Safra Brasil (CONAB), EUA (USDA) e Argentina",
+        "Margem de esmagamento (farelo e óleo)",
+        "Relação Soja/Milho e posição CFTC"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "USDA WASDE (Soja Global)",
+          "cadencia": "Mensal",
+          "url": "https://www.usda.gov/oce/commodity/wasde"
+        },
+        {
+          "nome": "CONAB — Safra Brasileira de Grãos",
+          "cadencia": "Mensal",
+          "url": "https://www.conab.gov.br/info-agro/safras/graos"
+        },
+        {
+          "nome": "CFTC Disaggregated COT (CBOT Soybeans)",
+          "cadencia": "Semanal",
+          "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"
+        }
+      ]
+    },
+    {
+      "id": "cafe_ny",
+      "nome": "Café Arábica (ICE NY)",
+      "classe": "agricolas",
+      "classe_rotulo": "Agrícolas",
+      "simbolo": "ICEUS:KC1!",
+      "bolsa": "ICE Futures U.S. (Nova York)",
+      "bolsa_sigla": "ICEUS",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo",
+      "vencimento_ref": "1º vencimento contínuo (KC1!)",
+      "unidade": "centavos de US$/libra (¢/lb)",
+      "moeda": "USD",
+      "casas": 2,
+      "cotacao": {
+        "preco": 273.1,
+        "var_pct": -0.89,
+        "var_abs": -2.45,
+        "max_dia": 280.2,
+        "min_dia": 268.25,
+        "volume": 20743,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": null,
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-08",
+        "contrato_cftc": "COFFEE C - ICE FUTURES U.S.",
+        "open_interest": 136555,
+        "oi_var_sem": -3039,
+        "mm_long": 26624,
+        "mm_short": 23385,
+        "mm_net": 3239,
+        "mm_net_var_sem": -1119,
+        "prod_net": -15438,
+        "swap_net": 10539,
+        "mm_net_pct_52s": 2,
+        "mm_net_min_52s": 3239,
+        "mm_net_max_52s": 35947,
+        "amostra_semanas": 52,
+        "leitura": "Fundos muito vendidos / leves (extremo inferior 52 sem)"
+      },
+      "cftc_nota": null,
+      "eia_indicadores": [],
+      "irmas": [
+        "cafe_b3"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Clima e bienalidade da safra brasileira (Minas Gerais/SP)",
+        "Estoques certificados ICE",
+        "Câmbio USD/BRL",
+        "Posição Managed Money (CFTC)"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "CONAB — Safra Brasileira de Café",
+          "cadencia": "Trimestral",
+          "url": "https://www.conab.gov.br/info-agro/safras/cafe"
+        },
+        {
+          "nome": "CFTC Disaggregated COT (Coffee C)",
+          "cadencia": "Semanal",
+          "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"
+        }
+      ]
+    },
+    {
+      "id": "cafe_b3",
+      "nome": "Café Arábica (B3 Brasil)",
+      "classe": "agricolas",
+      "classe_rotulo": "Agrícolas",
+      "simbolo": "BMFBOVESPA:ICF1!",
+      "bolsa": "B3 (São Paulo)",
+      "bolsa_sigla": "B3",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo B3",
+      "vencimento_ref": "1º vencimento contínuo (ICF1!)",
+      "unidade": "US$/saca de 60 kg",
+      "moeda": "USD",
+      "casas": 2,
+      "cotacao": {
+        "preco": 338.9,
+        "var_pct": -1.31,
+        "var_abs": -4.5,
+        "max_dia": 344,
+        "min_dia": 334.5,
+        "volume": 661,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": null,
+      "cftc": null,
+      "cftc_nota": "Contrato negociado na B3 em US$/saca 60 kg; não equivale diretamente ao contrato ICE NY em ¢/lb.",
+      "eia_indicadores": [],
+      "irmas": [
+        "cafe_ny"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Safra brasileira (CONAB)",
+        "Referência ICE NY (KC1!)",
+        "Câmbio USD/BRL e diferenciais físicos"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "CONAB — Safra Brasileira de Café",
+          "cadencia": "Trimestral",
+          "url": "https://www.conab.gov.br/info-agro/safras/cafe"
+        }
+      ]
+    },
+    {
+      "id": "acucar_ny",
+      "nome": "Açúcar #11 (ICE NY)",
+      "classe": "agricolas",
+      "classe_rotulo": "Agrícolas",
+      "simbolo": "ICEUS:SB1!",
+      "bolsa": "ICE Futures U.S. (Nova York)",
+      "bolsa_sigla": "ICEUS",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo",
+      "vencimento_ref": "1º vencimento contínuo (SB1!)",
+      "unidade": "centavos de US$/libra (¢/lb)",
+      "moeda": "USD",
+      "casas": 2,
+      "cotacao": {
+        "preco": 17.57,
+        "var_pct": 0.69,
+        "var_abs": 0.12,
+        "max_dia": 17.87,
+        "min_dia": 17.23,
+        "volume": 57691,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": null,
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-08",
+        "contrato_cftc": "SUGAR NO. 11 - ICE FUTURES U.S.",
+        "open_interest": 1125882,
+        "oi_var_sem": -1018,
+        "mm_long": 228700,
+        "mm_short": 89269,
+        "mm_net": 139431,
+        "mm_net_var_sem": -22620,
+        "prod_net": -256295,
+        "swap_net": 101563,
+        "mm_net_pct_52s": 71,
+        "mm_net_min_52s": -238217,
+        "mm_net_max_52s": 264530,
+        "amostra_semanas": 52,
+        "leitura": "Fundos comprados (zona neutra)"
+      },
+      "cftc_nota": null,
+      "eia_indicadores": [],
+      "irmas": [],
+      "marco_20a": null,
+      "drivers": [
+        "Mix açúcar vs etanol no Centro-Sul do Brasil (UNICA)",
+        "Safra da Índia e Tailândia",
+        "Petróleo e gasolina (paridade etanol)",
+        "Posição Managed Money (CFTC)"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "CFTC Disaggregated COT (Sugar #11)",
+          "cadencia": "Semanal",
+          "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"
+        }
+      ]
+    },
+    {
+      "id": "algodao_ny",
+      "nome": "Algodão #2 (ICE NY)",
+      "classe": "agricolas",
+      "classe_rotulo": "Agrícolas",
+      "simbolo": "ICEUS:CT1!",
+      "bolsa": "ICE Futures U.S. (Nova York)",
+      "bolsa_sigla": "ICEUS",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo",
+      "vencimento_ref": "1º vencimento contínuo (CT1!)",
+      "unidade": "centavos de US$/libra (¢/lb)",
+      "moeda": "USD",
+      "casas": 2,
+      "cotacao": {
+        "preco": 92.07,
+        "var_pct": -0.35,
+        "var_abs": -0.32,
+        "max_dia": 92.35,
+        "min_dia": 91.29,
+        "volume": 2371,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": null,
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-08",
+        "contrato_cftc": "COTTON NO. 2 - ICE FUTURES U.S.",
+        "open_interest": 350996,
+        "oi_var_sem": 14880,
+        "mm_long": 82066,
+        "mm_short": 12220,
+        "mm_net": 69846,
+        "mm_net_var_sem": 12532,
+        "prod_net": -141502,
+        "swap_net": 49722,
+        "mm_net_pct_52s": 88,
+        "mm_net_min_52s": -80705,
+        "mm_net_max_52s": 100963,
+        "amostra_semanas": 52,
+        "leitura": "Fundos muito comprados (extremo superior 52 sem)"
+      },
+      "cftc_nota": null,
+      "eia_indicadores": [],
+      "irmas": [],
+      "marco_20a": null,
+      "drivers": [
+        "Estoques e exportações EUA (USDA)",
+        "Safra brasileira (Mato Grosso / Bahia)",
+        "Demanda têxtil global (China/Índia)",
+        "Posição Managed Money (CFTC)"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "USDA WASDE (Algodão)",
+          "cadencia": "Mensal",
+          "url": "https://www.usda.gov/oce/commodity/wasde"
+        },
+        {
+          "nome": "CFTC Disaggregated COT (Cotton #2)",
+          "cadencia": "Semanal",
+          "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"
+        }
+      ]
+    },
+    {
+      "id": "boi_cme",
+      "nome": "Boi Vivo (Chicago CME)",
+      "classe": "agricolas",
+      "classe_rotulo": "Agrícolas",
+      "simbolo": "CME:LE1!",
+      "bolsa": "CME Group (Chicago)",
+      "bolsa_sigla": "CME",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo",
+      "vencimento_ref": "1º vencimento contínuo (LE1!)",
+      "unidade": "centavos de US$/libra (¢/lb)",
+      "moeda": "USD",
+      "casas": 3,
+      "cotacao": {
+        "preco": 219.375,
+        "var_pct": -0.8,
+        "var_abs": -1.775,
+        "max_dia": 222.3,
+        "min_dia": 218.125,
+        "volume": 25769,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": null,
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-08",
+        "contrato_cftc": "LIVE CATTLE - CHICAGO MERCANTILE EXCHANGE",
+        "open_interest": 291054,
+        "oi_var_sem": -4807,
+        "mm_long": 64319,
+        "mm_short": 30685,
+        "mm_net": 33634,
+        "mm_net_var_sem": -11648,
+        "prod_net": -74383,
+        "swap_net": 64568,
+        "mm_net_pct_52s": 4,
+        "mm_net_min_52s": 33196,
+        "mm_net_max_52s": 138018,
+        "amostra_semanas": 52,
+        "leitura": "Fundos muito vendidos / leves (extremo inferior 52 sem)"
+      },
+      "cftc_nota": null,
+      "eia_indicadores": [],
+      "irmas": [
+        "boi_b3"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Ciclo pecuário e rebanho nos EUA (USDA Cattle on Feed)",
+        "Custo de ração (Milho CBOT)",
+        "Exportações de carne bovina",
+        "Posição Managed Money (CFTC)"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "CFTC Disaggregated COT (Live Cattle)",
+          "cadencia": "Semanal",
+          "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"
+        }
+      ]
+    },
+    {
+      "id": "boi_b3",
+      "nome": "Boi Gordo (B3 Brasil)",
+      "classe": "agricolas",
+      "classe_rotulo": "Agrícolas",
+      "simbolo": "BMFBOVESPA:BGI1!",
+      "bolsa": "B3 (São Paulo)",
+      "bolsa_sigla": "B3",
+      "tipo_mercado": "futuro_continuo",
+      "tipo_rotulo": "Futuro contínuo B3",
+      "vencimento_ref": "1º vencimento contínuo (BGI1!)",
+      "unidade": "R$/arroba (15 kg)",
+      "moeda": "BRL",
+      "casas": 2,
+      "cotacao": {
+        "preco": 392,
+        "var_pct": 0.06,
+        "var_abs": 0.25,
+        "max_dia": 392,
+        "min_dia": 391.95,
+        "volume": 3,
+        "data": "2026-12-14",
+        "fonte": "TradingView Scanner"
+      },
+      "referencia_fisica_spot": null,
+      "cftc": null,
+      "cftc_nota": "Contrato brasileiro na B3 em R$/arroba (liquidação pelo indicador CEPEA/B3); não equivale diretamente ao Live Cattle da CME em ¢/lb.",
+      "eia_indicadores": [],
+      "irmas": [
+        "boi_cme"
+      ],
+      "marco_20a": null,
+      "drivers": [
+        "Ciclo pecuário brasileiro e oferta de pasto/confinamento",
+        "Exportações brasileiras (China) e USD/BRL",
+        "Indicador físico CEPEA/B3"
+      ],
+      "fontes_oficiais": [
+        {
+          "nome": "CEPEA/ESALQ — Indicador do Boi Gordo",
+          "cadencia": "Diária",
+          "url": "https://www.cepea.esalq.usp.br/br/indicador/boi-gordo.aspx"
+        }
+      ]
+    }
+  ]
+}
