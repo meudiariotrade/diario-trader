@@ -19886,6 +19886,69 @@ try {
       return [...e.values()].map((r) => ({ ms: r.ms, n: r.n || 0, orig: r.orig }));
     }));
 })();
+
+/* v1562: auto-wrapper seguro para tabelas soltas sem container de scroll (celular e PC). */
+(function () {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  const WRAP_SEL =
+    ".dt1562-tbl-wrap,.ev-cross-tab,.scr-table-wrap,.pro-table-scroll,.ui-table-scroll,.anxt,.j10-tab,.ewz11-tab,.mg-tab,.rtq-patr-tab,.dt393-tablewrap,.v4-tablewrap,.m409-table-scroll,.tf413-table-scroll,.gp-tablewrap,.tablewrap,.tbl,.tw,.pftw";
+  const SKIP_CLS = ["wf-table", "gxm", "trt", "v512-tab", "us-v357-table"];
+  function wrapTables(root) {
+    const scope = root && typeof root.querySelectorAll === "function" ? root : document;
+    const roots =
+      scope === document
+        ? [document.getElementById("app"), document.getElementById("fa-sheet"), document.getElementById("sh")].filter(Boolean)
+        : [scope];
+    let count = 0;
+    for (const r of roots) {
+      const tables = r.querySelectorAll("table");
+      for (const tbl of tables) {
+        if (!tbl || !tbl.parentElement) continue;
+        if (tbl.getAttribute("data-no-wrap") === "1") continue;
+        if (SKIP_CLS.some((c) => tbl.classList && tbl.classList.contains(c))) continue;
+        if (tbl.closest && tbl.closest(WRAP_SEL)) continue;
+        const p = tbl.parentElement;
+        const st = p.getAttribute && p.getAttribute("style") || "";
+        if (/overflow-x\s*:\s*(auto|scroll)/i.test(st)) continue;
+        const wrap = document.createElement("div");
+        wrap.className = "dt1562-tbl-wrap";
+        p.insertBefore(wrap, tbl);
+        wrap.appendChild(tbl);
+        count++;
+      }
+    }
+    return count;
+  }
+  window.__dt1562WrapTables = wrapTables;
+  if (window.__dt1562ObsInstalled) return;
+  window.__dt1562ObsInstalled = true;
+  let rafId = 0;
+  function schedule() {
+    if (rafId) return;
+    const sched = typeof window.requestAnimationFrame === "function" ? window.requestAnimationFrame : (fn) => setTimeout(fn, 16);
+    rafId = sched(() => {
+      rafId = 0;
+      try { wrapTables(document); } catch {}
+    });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", schedule, { once: true });
+  } else {
+    schedule();
+  }
+  try {
+    if (typeof MutationObserver === "function" && document.body) {
+      new MutationObserver((muts) => {
+        for (const m of muts) {
+          if (m.addedNodes && m.addedNodes.length) {
+            schedule();
+            break;
+          }
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+  } catch {}
+})();
 const MK = [
     "Alta calma",
     "Alta volátil",
