@@ -113,6 +113,7 @@ self.onmessage=function(event){
     updatedAt:String(asset.updatedAt||'').slice(0,40),
      rsMeta:{asOf:rs===null?null:rsAsOf,benchmark:rs===null?null:group==='BR'?'IBOV':group==='US'?'SPX':'BTCUSDT',denominator:rs===null?null:fixed.size,completo:rs!==null},
      rsHistory:rsHistories.get(asset.ticker)||null,
+     fundamentals:asset.fundamentals||null,
      fundamentalTTM,
      licensedEvidence:licensed?{accepted:licensed.accepted,scoreEligible:false,source:'economatica',reason:licensed.reason||null}:null,
      corporateStatus:corporate?{verified:corporate.verified,actions:corporate.actions||0,reason:corporate.reason||null}:null,

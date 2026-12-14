@@ -78,11 +78,19 @@
    M:benchmarkTrend
   };
   // A letra I institucional não é inferida sem dados de fundos/posições verificadas.
-  const canSlim={checks:on,missing:Object.keys(on).filter(k=>on[k]===null).concat('I'),
-   confirmed:up&&Object.values(on).every(Boolean)&&fundamental.institutional_sponsorship_verified===true,
+  const iStatus=fundamental.institutional_sponsorship_verified===true?true:fundamental.institutional_sponsorship_verified===false?false:null;
+  const allChecks={...on,I:iStatus};
+  const fundKeys=['C','A','I'],techKeys=['N','S','L','M'];
+  const fundApproved=fundKeys.filter(k=>allChecks[k]===true);
+  const techApproved=techKeys.filter(k=>allChecks[k]===true);
+  const canSlimFailed=Object.keys(allChecks).filter(k=>allChecks[k]===false);
+  const unavailable=Object.keys(allChecks).filter(k=>allChecks[k]===null);
+  const canSlim={checks:on,allChecks,missing:unavailable,
+   fundApproved,techApproved,failed:canSlimFailed,unavailable,
+   confirmed:up&&Object.values(on).every(Boolean)&&iStatus===true,
    partial:up&&Object.values(on).some(x=>x===true),
    proxyRS:Number.isInteger(opts.rs)?opts.rs:null,
-   status:!up?'não aplicável à venda':Object.values(on).some(x=>x===null)?'não calculável integralmente':'filtro técnico/fundamental; I não verificada'};
+   status:!up?'não aplicável à venda':unavailable.length?'não calculável integralmente':'filtro técnico/fundamental avaliado'};
   // Pocket Pivot: maior volume de queda entre as dez barras anteriores, não média.
   const downVolumes=x.slice(-11,-1).filter((bar,j,a)=>{
    const index=i-10+j;return index>0&&bar.c<x[index-1].c;

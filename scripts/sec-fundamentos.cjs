@@ -36,15 +36,15 @@ const prova=(x,tag,unit)=>({documento_id:x.accn,competencia:x.end,publicado_em:x
 // v1428: entre as tags candidatas, a série com o exercício mais recente (empate: ordem da lista).
 function primeiro(facts,tags,unit='USD'){let best=null;for(const t of tags){const a=anuais(facts,t,unit);if(a.length&&(!best||a[0].end>best.rows[0].end))best={tag:t,rows:a}}return best}
 // Mesmo conceito, exercícios consecutivos (320–410 dias entre os fins).
-function crescimento(serie,unit){
+function crescimento(serie,unit,agora=Date.now()){
  if(!serie||serie.rows.length<2)return null;
  const [cur,prev]=serie.rows,gap=dias(prev.end,cur.end);
- if(gap<320||gap>410||!(prev.val>0))return null;
+ if(gap<320||gap>410||!(prev.val>0)||!exercicioRecenteV1539(cur.end,agora))return null;
  return {valor:r4((cur.val/prev.val-1)*100),prova:[prova(cur,serie.tag,unit),prova(prev,serie.tag,unit)]};
 }
 // Caixa operacional, capex e receita do MESMO documento e período.
-function margemFcf(facts){
- const cfo=anuais(facts,'NetCashProvidedByUsedInOperatingActivities')[0];if(!cfo)return null;
+function margemFcf(facts,agora=Date.now()){
+ const cfo=anuais(facts,'NetCashProvidedByUsedInOperatingActivities')[0];if(!cfo||!exercicioRecenteV1539(cfo.end,agora))return null;
  let capex=null,capexTag='';
  for(const t of CAPEX){const x=anuais(facts,t).find(r=>r.end===cfo.end&&r.accn===cfo.accn);if(x){capex=x;capexTag=t;break}}
  if(!capex)return null;
@@ -59,9 +59,9 @@ function margemFcf(facts){
  }
  return null;
 }
-function retorno(facts,cap){
+function retorno(facts,cap,agora=Date.now()){
  const base=anuais(facts,'NetCashProvidedByUsedInOperatingActivities')[0]||primeiro(facts,REV)?.rows[0];
- if(!base||!(cap>0))return null;
+ if(!base||!(cap>0)||!exercicioRecenteV1539(base.end,agora))return null;
  const no=(tags)=>{for(const t of tags){const x=anuais(facts,t).find(r=>r.end===base.end);if(x)return {tag:t,x}}return null};
  const rec=no(['PaymentsForRepurchaseOfCommonStock']),emi=no(['ProceedsFromIssuanceOfCommonStock']),
   div=no(['PaymentsOfDividendsCommonStock','PaymentsOfDividends']);
@@ -167,10 +167,10 @@ function serieAlternativa(facts,chave,unitSufixo=''){
     const s=fluxoNs(facts,ns,[tag],u);if(s)return s}}}
  return null;
 }
-function crescimentoNs(s){
+function crescimentoNs(s,agora=Date.now()){
  if(!s||s.rows.length<2)return null;
  const [cur,prev]=s.rows,gap=dias(prev.end,cur.end);
- if(gap<320||gap>410||!(prev.val>0))return null;
+ if(gap<320||gap>410||!(prev.val>0)||!exercicioRecenteV1539(cur.end,agora))return null;
  const pv=(x)=>provaNs({ns:s.ns,tag:s.tag,unit:s.unit,x});
  return {valor:r4((cur.val/prev.val-1)*100),prova:[pv(cur),pv(prev)]};
 }
@@ -196,7 +196,7 @@ async function cadastro(cik,estado){
  return {sic:/^\d{3,4}$/.test(String(b.sic||''))?String(b.sic):null,sic_descricao:String(b.sicDescription||'').slice(0,80)||null,
   tem_anual:iAnual>=0,ultimo_formulario:forms[0]?String(forms[0]):null,ultimo_registro:datas[0]?String(datas[0]):null};
 }
-if(require.main!==module){module.exports={anuais,balanco,exercicioRecenteV1539,serieAlternativa,crescimentoNs,fluxoNs,instanteNs,primeiro,semDividaInformada};return;}
+if(require.main!==module){module.exports={anuais,balanco,exercicioRecenteV1539,serieAlternativa,crescimento,crescimentoNs,margemFcf,retorno,fluxoNs,instanteNs,primeiro,semDividaInformada};return;}
 (async()=>{
  const snap=await fetch(SNAP,{signal:AbortSignal.timeout(30000)}).then(r=>r.json());
  // v1053: usa o CIK da própria linha (100% preenchido) quando a URL da SEC não veio no snapshot.

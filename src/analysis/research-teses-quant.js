@@ -1206,10 +1206,13 @@ function syncFromFundamentalRows(rows,opts={}){
   if(!tk||!(px>0))continue;
 
   const existente=list.find(t=>t.ticker===tk&&t.status==='ativa');
-  const margem=justo>0?((justo/px)-1)*100:null;
+  const calcMS=(j,p)=>{const fn=root.DiarioScreenersInteligencia?.calcMargemSeguranca;if(typeof fn==='function')return fn(j,p);return j>0&&p>0?((j-p)/j)*100:null;};
+  const margem=calcMS(justo,px);
+  const upside=justo>0&&px>0?((justo/px)-1)*100:null;
   if(existente){
    existente.cotacaoAtual=R(px,2);
    existente.margemAtual=margem!==null?R(margem,1):existente.margemAtual;
+   existente.upsideAtual=upside!==null?R(upside,1):existente.upsideAtual;
    // Monitorar deterioração de fundamentos ou perda de margem
    const deteriorou=(roe!==null&&roe<6)||(!ehBanco(r)&&dlEb!==null&&dlEb>4.5)||(pl!==null&&pl<0);
    if(deteriorou&&!existente.alertaDeterioracao){
@@ -1235,7 +1238,7 @@ function syncFromFundamentalRows(rows,opts={}){
    ticker:tk,empresa:String(r.empresa||r.name||tk),setor:String(r.setor||'—'),market:mkt,
    criadaEm:agora,horizonte:'12 a 36 meses',
    precoInicial:R(px,2),cotacaoAtual:R(px,2),valorJusto:R(justo,2),
-   margemSeguranca:R(margem,1),margemAtual:R(margem,1),nota:R(nota,1),
+   margemSeguranca:R(margem,1),margemAtual:R(margem,1),upside:upside!==null?R(upside,1):null,upsideAtual:upside!==null?R(upside,1):null,nota:R(nota,1),
    fundamentos:{roe:R(roe,1),pl:R(pl,1),pvp:R(pvp,2),dy:R(dy,1),dl_ebitda:R(dlEb,2)},
    premissas:'Qualidade (ROE ≥ 12%, alavancagem controlada) + margem de segurança ≥ 15% sobre valor justo estimado.',
    motivos:['Nota quantitativa '+fmt(nota,1),'Margem de segurança '+fmt(margem,1)+'%','ROE '+fmt(roe,1)+'%'],
@@ -1406,7 +1409,8 @@ function avaliarQuantAcao(rRaw,opts={}){
  const mom=N(r?.momentum??r?.momentum_12_1??r?.mom),mm200=N(r?.mm200??r?.dist_mm200_pct),rsi=N(r?.rsi??r?.rsi_14);
  const g1=N(r?.g1),cagr3=N(r?.cagr3),peg=N(r?.pegC??r?.peg);
  const justo=N(r?.justo??r?.graham??r?.bazin);
- const margem=justo>0&&px>0?((justo/px)-1)*100:null;
+ const margem=(()=>{const fn=root.DiarioScreenersInteligencia?.calcMargemSeguranca;if(typeof fn==='function')return fn(justo,px);return justo>0&&px>0?((justo-px)/justo)*100:null;})();
+ const upside=justo>0&&px>0?((justo/px)-1)*100:null;
  const banco=ehBanco(r);
 
  // v1186: Qualidade de caixa (Accruals: FCF Yield vs Earnings Yield), idade do balanço e Força Relativa (RS)

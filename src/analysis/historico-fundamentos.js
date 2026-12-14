@@ -45,10 +45,14 @@
    totalReturn:a1?.a&&an?.a?cagr(a1.a,an.a,anosPreco):null,
    totalReturnAcum:a1?.a&&an?.a?an.a/a1.a-1:null};
   const desconto=atual.preco&&atual.intrinseco?atual.preco/atual.intrinseco-1:null;
+  const margemSeguranca=atual.preco>0&&atual.intrinseco>0?(atual.intrinseco-atual.preco)/atual.intrinseco:null;
+  const upside=atual.preco>0&&atual.intrinseco>0?atual.intrinseco/atual.preco-1:null;
   /* v1432: Graham com lucro médio dos últimos 5 exercícios (suaviza ano fora da curva) sobre o PL do último balanço. */
   const ult5=serie.slice(-5),lucMedio=media(ult5.map(x=>x.luc)),anosLuc=ult5.filter(x=>Number.isFinite(x.luc)).length;
   const grahamMedio=anosLuc>=3&&lucMedio>0&&u.pl>0&&acoesHoje?grahamU(lucMedio/acoesHoje,u.pl/acoesHoje):null;
   const descontoMedio=atual.preco&&grahamMedio?atual.preco/grahamMedio-1:null;
+  const margemSegurancaMedia=atual.preco>0&&grahamMedio>0?(grahamMedio-atual.preco)/grahamMedio:null;
+  const upsideMedio=atual.preco>0&&grahamMedio>0?grahamMedio/atual.preco-1:null;
   /* v1432: qualidade do lucro — quanto do lucro virou caixa (FCO ÷ lucro, soma de 5 exercícios) e trajetória da dívida. */
   const par=ult5.filter(x=>Number.isFinite(x.fco)&&Number.isFinite(x.luc)),somaF=par.reduce((a,x)=>a+x.fco,0),somaL=par.reduce((a,x)=>a+x.luc,0);
   const conversao=par.length>=3&&somaL>0?somaF/somaL:null;
@@ -59,7 +63,7 @@
    divida:dls.length>=2?{anoIni:dlIni.ano,anoFim:dlFim.ano,dlIni:dlIni.dl,dlFim:dlFim.dl,alavIni:alav(dlIni),alavFim:alav(dlFim),
     dlplIni:dlIni.dlpl,dlplFim:dlFim.dlpl,
     tendencia:dlFim.dl<=0&&dlIni.dl<=0?'caixa líquido':Math.abs(dlFim.dl-dlIni.dl)<=Math.abs(dlIni.dl||1)*.1?'estável':dlFim.dl>dlIni.dl?'subindo':'caindo'}:null};
-  return {serie,atual,historico,crescimento,desconto,grahamMedio,lucroMedio:lucMedio,anosLucroMedio:anosLuc,descontoMedio,qualidade,meses,anos};
+  return {serie,atual,historico,crescimento,desconto,margemSeguranca,upside,grahamMedio,lucroMedio:lucMedio,anosLucroMedio:anosLuc,descontoMedio,margemSegurancaMedia,upsideMedio,qualidade,meses,anos};
  }
 
  /* ---------- desenho (SVG) ---------- */

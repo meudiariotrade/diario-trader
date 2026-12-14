@@ -1,9 +1,13 @@
 /* Análises Técnicas v762: duas sub-abas independentes, sem polling ou banco Supabase. */
 (function(w,d){
 'use strict';
-/* v1526: Dupla Confluência usa a mesma regra fundamentalista do Teses & Quant (src/shared/dupla-confluencia-v1526.js). */
-function duplaFund1526(r){const DC=w.DiarioDuplaConfluencia;if(!DC)return false;let pj=null;try{pj=r.market==='BR'?w.DiarioAnalisesPlus?.precoJustoAtivo?.(r.ticker):null}catch{}
- return DC.fundamentoOk({nota:r.fund,roe:r.fundamentals?.roe,justo:pj?.justo,preco:pj?.preco})}
+/* v1526/Onda A: Dupla Confluência usa a mesma regra fundamentalista do Teses & Quant (src/shared/dupla-confluencia-v1526.js). */
+function duplaFund1526(r){
+ const DC=w.DiarioDuplaConfluencia;if(!DC||!r)return false;
+ if(typeof r.fundamentals?.roe!=='number'||!Number.isFinite(r.fundamentals.roe))return false;
+ let pj=null;try{pj=r.market==='BR'?w.DiarioAnalisesPlus?.precoJustoAtivo?.(r.ticker):null}catch{}
+ return DC.fundamentoOk({nota:r.fund,roe:r.fundamentals?.roe,justo:pj?.justo,preco:pj?.preco});
+}
 const E=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[ch]));
 const fmt=(v,n=1)=>v==null||!Number.isFinite(Number(v))?'N/D':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:n,maximumFractionDigits:n});
 // v1433: retorno sobre o risco no mesmo padrão em todo o Research ("vezes o risco", sem notação R/R).
@@ -232,7 +236,7 @@ function qualifies(r,s){
   case 'afastamento':return x.pisani.away;
   case 'squeeze':return x.bollinger.squeeze||x.bollinger.breakout;
   case 'protecao':return r.holding&&(x.fib.exhausted||x.elliott.valid);
-  case 'oneil':return key==='buy'&&!!(x.institutional?.cupHandle?.armed||x.institutional?.flatBase?.armed||x.institutional?.canSlim?.partial);
+  case 'oneil':return key==='buy'&&!!(x.institutional?.cupHandle?.armed||x.institutional?.flatBase?.armed||x.institutional?.doubleBottom?.armed);
   case 'pocket':return key==='buy'&&!!x.institutional?.pocket?.armed;
   case 'stormer':return !!(x.institutional?.stormer?.setup91?.armed||x.institutional?.stormer?.setup92?.armed||x.institutional?.stormer?.setup93?.armed||x.institutional?.stormer?.pfr?.armed);
   case 'stormer-trap':return !!x.institutional?.stormer?.trap?.armed;
@@ -887,7 +891,10 @@ async function load(m,more=false){
    }).finally(()=>{s.worker?.terminate();s.worker=null;s.workerReject=null});
    if(ac.signal.aborted||token!==s.token)return;
    const fund=s.fundData||{};
-   const merged=result.map(x=>({...x,fund:fund[x.ticker]??s.universe.find(y=>y.ticker===x.ticker)?.fund??null}));
+   const merged=result.map(x=>{
+    const u=s.universe.find(y=>y.ticker===x.ticker);
+    return {...x,fund:fund[x.ticker]??u?.fund??null,fundamentals:x.fundamentals||u?.fundamentals||null};
+   });
    const replaced=new Set(merged.map(x=>x.ticker));s.rows=markHoldings(s.rows.filter(x=>!replaced.has(x.ticker)).concat(merged));
    try{
     w.DiarioResearchTeses?.syncFromTechnicalScan?.(merged,{market:m==='br'?'BR':'US',tf:s.tf});
