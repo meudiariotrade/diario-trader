@@ -22,8 +22,15 @@
  const tick=(market)=>market==='US'?0.10:market==='CRYPTO'?null:0.01; // IBD EUA US$0,10; BR R$0,01
  const above=(bar,level,dir)=>dir===1?bar.h>=level:bar.l<=level;
  const signal=(armed,triggered,entry,stop,extra={})=>({armed:!!armed,triggered:!!(armed&&triggered),entry:round(entry),stop:round(stop),...extra});
- function kst(c){
-  const p=close(c),legs=[[10,10,1],[15,10,2],[20,10,3],[30,15,4]];
+ const KST_PRESETS=Object.freeze({
+  diario:{legs:[[10,10,1],[15,10,2],[20,10,3],[30,15,4]],signal:9},
+  semanal:{legs:[[10,10,1],[13,13,2],[15,15,3],[20,20,4]],signal:9},
+  mensal:{legs:[[9,6,1],[12,6,2],[18,6,3],[24,9,4]],signal:9}
+ });
+ function kst(c,opts={}){
+  const horizonte=KST_PRESETS[opts.horizonte]?opts.horizonte:'diario';
+  const preset=KST_PRESETS[horizonte];
+  const p=close(c),legs=preset.legs;
   const r=p.map((_,i)=>{
    const values=legs.map(([roc,smooth,weight])=>{
     if(i<roc+smooth-1)return null;
@@ -33,8 +40,8 @@
    });
    return values.every(good)?values.reduce((a,b)=>a+b,0):null;
   });
-  const last=r.length-1,sig=avg(r,9,last),prevSig=avg(r,9,last-1);
-  return {value:round(r[last]),signal:round(sig),previous:round(r[last-1]),previousSignal:round(prevSig),
+  const last=r.length-1,sig=avg(r,preset.signal,last),prevSig=avg(r,preset.signal,last-1);
+  return {horizonte,parametros:preset,value:round(r[last]),signal:round(sig),previous:round(r[last-1]),previousSignal:round(prevSig),
    bullish:good(sig)&&good(prevSig)&&r[last]>sig&&r[last-1]<=prevSig,
    bearish:good(sig)&&good(prevSig)&&r[last]<sig&&r[last-1]>=prevSig};
  }
@@ -244,8 +251,11 @@
   const pring=signal((up?k.bullish:k.bearish)&&good(hist)&&good(prevHist)&&
    signed(hist-prevHist,d)>0,true,up?last.h+buffer:last.l-buffer,
    up?last.l-buffer:last.h+buffer,{kst:k,histogram:round(hist,5)});
-  // Setup do Tchacabum (MMA21): após longo período em tendência definida (≥ 8 das últimas 10 barras do lado oposto),
-  // candle fecha rompendo a MMA21 como 1º alerta de mudança antes do Cruzamento → Ordem → Inclinação.
+  // Setup do Tchacabum (MMA21 · Manual v1.6 §29):
+  // Etapa 1: Antecipação (MME9 perde inclinação anterior / inflete na direção da reversão antes do cruzamento);
+  // Etapa 2: Fechamento-chave cruzando a MMA21 após permanência (≥ 8 das últimas 10 barras do lado oposto);
+  // Etapas 3–5: Cruzamento → Ordem → Inclinação (sem exigir tudo no mesmo candle);
+  // Invalidação: retorno e fechamento de volta ao lado anterior da MMA21 após fechamento-chave recente.
   const sma21Cur=avg(p,21),sma21Prev=avg(p.slice(0,-1),21);
   let ladoOposto=0;
   for(let j=Math.max(21,i-10);j<i;j++){
@@ -254,15 +264,24 @@
   }
   const fechamentoChave=good(sma21Cur)&&good(sma21Prev)&&ladoOposto>=8&&
    (up?x[i-1].c<=sma21Prev&&last.c>sma21Cur&&last.c>last.o:x[i-1].c>=sma21Prev&&last.c<sma21Cur&&last.c<last.o);
+  const antecipacaoMME9=good(sma21Cur)&&good(e9[i])&&good(e9[i-1])&&good(e9[i-2])&&!fechamentoChave&&ladoOposto>=8&&
+   (up?last.c<=sma21Cur&&e9[i]>e9[i-1]&&e9[i-1]<=e9[i-2]:last.c>=sma21Cur&&e9[i]<e9[i-1]&&e9[i-1]>=e9[i-2]);
+  // Invalidação: nos últimos 1..3 candles houve fechamento do lado novo da MMA21, mas hoje fechou de volta ao lado anterior
+  let fechouLadoNovoRecente=false;
+  for(let j=Math.max(21,i-3);j<i;j++){
+   const m21j=avg(p.slice(0,j+1),21);
+   if(good(m21j)&&(up?x[j].c>m21j:x[j].c<m21j))fechouLadoNovoRecente=true;
+  }
+  const tchInvalidado=good(sma21Cur)&&!fechamentoChave&&fechouLadoNovoRecente&&(up?last.c<sma21Cur:last.c>sma21Cur);
   const tchCruz=good(e9[i])&&good(e9[i-1])&&good(sma21Cur)&&good(sma21Prev)&&
    (up?e9[i]>sma21Cur&&e9[i-1]<=sma21Prev:e9[i]<sma21Cur&&e9[i-1]>=sma21Prev);
   const tchOrdem=good(e9[i])&&good(sma21Cur)&&(up?e9[i]>sma21Cur:e9[i]<sma21Cur);
   const tchIncl=good(sma21Cur)&&good(sma21Prev)&&signed(sma21Cur-sma21Prev,d)>0;
-  const tchEstagio=tchOrdem&&tchIncl?'Reversão confirmada (Ordem + Inclinação)':tchCruz?'Cruzamento de Médias':'Tchacabum · Alerta de Mudança (MMA21)';
+  const tchEstagio=tchInvalidado?'Invalidado (retorno à MMA21)':tchOrdem&&tchIncl?'Reversão confirmada (Ordem + Inclinação)':tchCruz?'Cruzamento de Médias':fechamentoChave?'Tchacabum · Alerta de Mudança (MMA21)':antecipacaoMME9?'Antecipação (MME9)':'Tchacabum · Alerta de Mudança (MMA21)';
   const tchacabum=signal(fechamentoChave,false,up?last.h+buffer:last.l-buffer,
    up?Math.min(last.l,x[i-1].l)-buffer:Math.max(last.h,x[i-1].h)+buffer,
-   {sma21:round(sma21Cur,4),barrasTendencia:ladoOposto,estagio:tchEstagio,cruzamento:tchCruz,ordem:tchOrdem,inclinacao:tchIncl,
-    reason:'Alerta antecipado na MMA21; acompanhar Cruzamento → Ordem → Inclinação'});
+   {sma21:round(sma21Cur,4),barrasTendencia:ladoOposto,antecipacaoMME9,invalidado:tchInvalidado,estagio:tchEstagio,cruzamento:tchCruz,ordem:tchOrdem,inclinacao:tchIncl,
+    reason:tchInvalidado?'Retorno para o lado anterior da MMA21 invalidou o alerta':antecipacaoMME9?'Etapa 1: MME9 inclinando antes do fechamento-chave na MMA21':'Alerta antecipado na MMA21; acompanhar Cruzamento → Ordem → Inclinação'});
   // Double Bottom (Base W — O'Neil · C1): ordem cronológica estrita idx(low1) < idx(midPeak) < idx(low2),
   // repique intermediário real (>= +5%), segundo fundo separado (>= 10 barras) sem queda livre (low2 em [0,88..1,02]*low1),
   // recuperação posterior após low2 e profundidade total entre 12% e 40%.

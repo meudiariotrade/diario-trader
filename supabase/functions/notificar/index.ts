@@ -886,6 +886,8 @@ export function avaliaRegra(r: Regra, C: Vela[]) {
   const n = rs.length;
   return { n, ac: n ? rs.filter((x) => x > 0).length / n : null, exp: n ? rs.reduce((a, b) => a + b, 0) / n : null, hoje };
 }
+export const GOR_VERSAO = 'gor-canonical-v1';
+export const GOR_VARIANTES: Record<string, string> = { cruz: 'gor_cruz_ema9_sma21', pull: 'gor_pullback_mm20', romp: 'gor_rompimento_20', ifr: 'gor_ifr14_30_70' };
 export const NOME_SET: Record<string, string> = { cruz: 'cruzamento de médias', pull: 'pullback na MM 20', romp: 'rompimento de 20 dias', ifr: 'IFR saindo do extremo' };
 
 // Lembrete dos planos de estudo: o app manda, para os próximos 14 dias, quantas tarefas há em cada dia e de quais matérias.

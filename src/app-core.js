@@ -56096,6 +56096,8 @@ function btCfg() {
   );
 }
 function btInd(e) {
+  if (typeof globalThis !== "undefined" && globalThis.DiarioTecnicoEngine?.gor?.indicadores)
+    return globalThis.DiarioTecnicoEngine.gor.indicadores(e);
   const t = e.length,
     a = e.map((c) => c[4]),
     o = (c) => {
@@ -56145,6 +56147,8 @@ function btInd(e) {
   return { e9: o(9), m21: s(21), m20: s(20), atr: n, ifr: i };
 }
 function btSinal(e, t, a, o) {
+  if (typeof globalThis !== "undefined" && globalThis.DiarioTecnicoEngine?.gor?.sinal)
+    return globalThis.DiarioTecnicoEngine.gor.sinal(e, t, a, o);
   const s = t[o],
     n = t[o - 1],
     r = e.set;

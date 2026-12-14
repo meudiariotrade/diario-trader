@@ -1146,9 +1146,17 @@
    if(matched)ev.push('Pring KST armado');
    status=matched?'confirmado':'em_formacao';
   }else if(id==='tchacabum'){
-   matched=!!x.institutional?.tchacabum?.armed;
-   if(matched)ev.push('Setup do Tchacabum (MMA21)');
-   status=matched?'confirmado':'em_formacao';
+   const tch=x.institutional?.tchacabum||{};
+   if(tch.invalidado){
+    matched=false;status='invalidado';motivoInvalidacao='Tchacabum invalidado (retorno sustentado para o lado anterior da MMA21)';
+   }else if(tch.armed){
+    matched=true;status='confirmado';ev.push('Setup do Tchacabum (MMA21)');
+    if(tch.estagio)ev.push(tch.estagio);
+   }else if(tch.antecipacaoMME9){
+    matched=false;status='armado';ev.push('Etapa 1 · Antecipação (inflexão MME9 antes da MMA21)');
+   }else{
+    matched=false;status='em_formacao';
+   }
   }else if(id==='squeeze'){
    matched=!!(x.bollinger?.squeeze||x.bollinger?.breakout);
    if(x.bollinger?.squeeze)ev.push('Bollinger Squeeze');
@@ -1170,14 +1178,112 @@
    if(x.elliott?.valid)ev.push('Alvo de Elliott');
    status=matched?'confirmado':(hold?'em_formacao':'indisponivel');
    if(!hold)motivoIndisponibilidade='Ativo não está em carteira (proteção requer posição aberta)';
+  }else if(CUSTOM_STRATEGIES.has(id)){
+   const spec=CUSTOM_STRATEGIES.get(id);
+   const res=spec.evaluator(x,{...opts,dir:dirKey,dirNum})||{};
+   matched=Boolean(res.matched);
+   status=res.status||(matched?'confirmado':'em_formacao');
+   motivoInvalidacao=res.motivoInvalidacao||null;
+   motivoIndisponibilidade=res.motivoIndisponibilidade||null;
+   if(Array.isArray(res.evidencias))ev.push(...res.evidencias);
   }else{
    status='indisponivel';motivoIndisponibilidade='Estratégia desconhecida: '+id;
   }
   return {id,matched,status,motivoInvalidacao,motivoIndisponibilidade,evidencias:ev};
  }
+ // Onda H: Registro Canônico Extensível de Estratégias (prepara o terreno para novas metodologias do manual sem misturar regras).
+ const CUSTOM_STRATEGIES=new Map();
+ function registerStrategy(spec){
+  if(!spec||typeof spec!=='object')throw new Error('Especificação de estratégia inválida');
+  const id=String(spec.id||'').toLowerCase().trim();
+  if(!id||!/^[a-z0-9_-]{2,48}$/.test(id))throw new Error('ID de estratégia inválido: '+id);
+  if(STRATEGY_CATALOG[id]&&spec.override!==true)throw new Error('Estratégia nativa já existe (use outro id ou override:true): '+id);
+  if(typeof spec.evaluator!=='function')throw new Error('Estratégia exige função evaluator(x, opts): '+id);
+  const entry=Object.freeze({
+   id,
+   nome:String(spec.nome||id),
+   autor:String(spec.autor||'Não informado'),
+   versao:String(spec.versao||'custom-v1'),
+   categoria:String(spec.categoria||'tecnica'),
+   variante:String(spec.variante||id),
+   adaptacoesApp:spec.adaptacoesApp||null,
+   nativa:false,
+   evaluator:spec.evaluator
+  });
+  CUSTOM_STRATEGIES.set(id,entry);
+  return entry;
+ }
+ function unregisterStrategy(id){return CUSTOM_STRATEGIES.delete(String(id||'').toLowerCase().trim());}
+ function getStrategySpec(id){
+  const k=String(id||'').toLowerCase().trim();
+  if(CUSTOM_STRATEGIES.has(k))return CUSTOM_STRATEGIES.get(k);
+  if(STRATEGY_CATALOG[k])return {id:k,...STRATEGY_CATALOG[k],nativa:true};
+  return null;
+ }
+ function listStrategies(filter={}){
+  const all=[
+   ...Object.entries(STRATEGY_CATALOG).map(([id,m])=>({id,...m,categoria:id==='oneil'||id==='minervini'?'hibrida':'tecnica',nativa:true})),
+   ...[...CUSTOM_STRATEGIES.values()].map(({evaluator:_ev,...rest})=>rest)
+  ];
+  return all.filter(s=>(!filter.categoria||s.categoria===filter.categoria)&&(filter.nativa===undefined||s.nativa===filter.nativa));
+ }
+ // Onda G (M-017 / M-218): Motor GOR canônico compartilhado (mesma regra exata do scanner GOR e do push de fechamento).
+ const GOR_VERSAO='gor-canonical-v1';
+ const GOR_VARIANTES=Object.freeze({
+  cruz:'gor_cruz_ema9_sma21',
+  pull:'gor_pullback_mm20',
+  romp:'gor_rompimento_20',
+  ifr:'gor_ifr14_30_70'
+ });
+ function gorIndicadores(C){
+  const n=C.length,cl=C.map(c=>c[4]);
+  const eFn=(p)=>{const o=[];let e=null;for(let i=0;i<n;i++){e=e==null?cl[i]:e+(cl[i]-e)*2/(p+1);o.push(i>=p-1?e:null);}return o;};
+  const sFn=(p)=>{const o=[];let s=0;for(let i=0;i<n;i++){s+=cl[i];if(i>=p)s-=cl[i-p];o.push(i>=p-1?s/p:null);}return o;};
+  const at=[];let a=null;
+  for(let i=0;i<n;i++){
+   const tr=i?Math.max(C[i][2]-C[i][3],Math.abs(C[i][2]-cl[i-1]),Math.abs(C[i][3]-cl[i-1])):C[i][2]-C[i][3];
+   a=a==null?tr:(a*13+tr)/14;at.push(i>=13?a:null);
+  }
+  const ir=[];let g=0,l=0;
+  for(let i=0;i<n;i++){
+   if(!i){ir.push(null);continue;}
+   const d=cl[i]-cl[i-1];
+   if(i<=14){g+=Math.max(d,0)/14;l+=Math.max(-d,0)/14;}else{g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14;}
+   ir.push(i>=14?(l===0?100:100-100/(1+g/l)):null);
+  }
+  return {e9:eFn(9),m21:sFn(21),m20:sFn(20),atr:at,ifr:ir};
+ }
+ function gorSinal(r,C,I,i){
+  const c=C[i],p=C[i-1];if(!p)return 0;
+  let L=false,S=false;
+  if(r.set==='cruz'){const a=I.e9[i-1],b=I.m21[i-1],x=I.e9[i],y=I.m21[i];if(a!=null&&b!=null&&x!=null&&y!=null){L=a<=b&&x>y;S=a>=b&&x<y;}}
+  else if(r.set==='pull'){const m=I.m20[i],m5=I.m20[i-5];if(m!=null&&m5!=null){L=m>m5&&c[3]<=m*1.003&&c[4]>m&&c[4]>c[1];S=m<m5&&c[2]>=m*0.997&&c[4]<m&&c[4]<c[1];}}
+  else if(r.set==='romp'){if(i>=21){let hi=-Infinity,lo=Infinity;for(let k=i-20;k<i;k++){hi=Math.max(hi,C[k][2]);lo=Math.min(lo,C[k][3]);}L=c[4]>hi;S=c[4]<lo;}}
+  else if(r.set==='ifr'){const a=I.ifr[i-1],b=I.ifr[i];if(a!=null&&b!=null){L=a<30&&b>=30;S=a>70&&b<=70;}}
+  return L?1:(r.lado==='cv'&&S?-1:0);
+ }
+ function gorAvaliarRegra(r,C){
+  const I=gorIndicadores(C),rs=[];let i=1;
+  while(i<C.length-1){
+   const sg=gorSinal(r,C,I,i),at=I.atr[i];if(!sg||at==null){i++;continue;}
+   const e=C[i][4];let st;
+   if(r.stop==='fundo'){let x=sg>0?Infinity:-Infinity;for(let k=Math.max(0,i-4);k<=i;k++)x=sg>0?Math.min(x,C[k][3]):Math.max(x,C[k][2]);st=x;}else st=e-sg*r.k*at;
+   const risco=Math.abs(e-st);if(!(risco>0)){i++;continue;}
+   const al=e+sg*r.alvo*risco;let sai=null,j=i+1;
+   for(;j<C.length;j++){const c=C[j];if(sg>0?c[3]<=st:c[2]>=st){sai=st;break;}if(sg>0?c[2]>=al:c[3]<=al){sai=al;break;}if(j-i>=r.max){sai=c[4];break;}}
+   if(sai==null){j=C.length-1;sai=C[j][4];}
+   rs.push(sg*(sai-e)/risco);i=Math.max(j,i+1);
+  }
+  const u=C.length-1,sg=gorSinal(r,C,I,u),at=I.atr[u];
+  let hoje=null;
+  if(sg&&at!=null){const e=C[u][4];let st=e-sg*r.k*at;if(r.stop==='fundo'){let x=sg>0?Infinity:-Infinity;for(let k=Math.max(0,u-4);k<=u;k++)x=sg>0?Math.min(x,C[k][3]):Math.max(x,C[k][2]);st=x;}hoje={lado:sg,e,st,al:e+sg*r.alvo*Math.abs(e-st)};}
+  const n=rs.length;
+  return {versao:GOR_VERSAO,variante:GOR_VARIANTES[r.set]||r.set,n,ac:n?rs.filter(x=>x>0).length/n:null,exp:n?rs.reduce((a,b)=>a+b,0)/n:null,hoje};
+ }
+ const gor=Object.freeze({VERSAO:GOR_VERSAO,VARIANTES:GOR_VARIANTES,indicadores:gorIndicadores,sinal:gorSinal,avaliarRegra:gorAvaliarRegra});
  function buildCanonicalSignal(strategyId,report,opts={}){
   const id=String(strategyId||'pisani').toLowerCase().trim();
-  const meta=STRATEGY_CATALOG[id]||{nome:id,versao:'canonical-v1'};
+  const meta=getStrategySpec(id)||{nome:id,versao:'canonical-v1'};
   const dirKey=opts.dir==='sell'||opts.dir===-1?'sell':opts.dir==='buy'||opts.dir===1?'buy':((report?.buy?.score??-1)>=(report?.sell?.score??-1)?'buy':'sell');
   const sideObj=report?.[dirKey]||report?.side||report;
   const ev=evaluateStrategySignal(id,sideObj,{dir:dirKey,holding:opts.holding??report?.holding});
@@ -1223,5 +1329,5 @@
   try{const bars=normalize(c);out.integridade=integridade(c,opts);out.zigzag=Object.fromEntries(Object.keys(ESCALAS).map(k=>[k,zigzagAdaptativo(bars,{escala:k})]))}catch(_){}
   return out;
  }
- return Object.freeze({VERSION,ENGINE_EDITION,STRATEGY_CATALOG,normalize,closedOnly,sma,ema,atr,atrWilder,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,vcpDetail,boll,aggregateWeekly,aggregateMonthly,fractality,trendTemplate,passTemplate,evaluateStrategySignal,buildCanonicalSignal,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore,pivosClassicos,confluencia,aggregateDaily,acertoConfluencia});
+ return Object.freeze({VERSION,ENGINE_EDITION,STRATEGY_CATALOG,registerStrategy,unregisterStrategy,getStrategySpec,listStrategies,gor,normalize,closedOnly,sma,ema,atr,atrWilder,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,vcpDetail,boll,aggregateWeekly,aggregateMonthly,fractality,trendTemplate,passTemplate,evaluateStrategySignal,buildCanonicalSignal,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore,pivosClassicos,confluencia,aggregateDaily,acertoConfluencia});
 });
