@@ -392,5 +392,150 @@ export async function cronAlertasTelegramV1324(ms, env, buscar = fetch, buscarLo
     }
   }
 
+  // 6) v1554: Fed Watch automático no Telegram próximo às datas do FOMC (<= 7 dias antes, 1x/dia útil às 08h40–09h00 BRT)
+  if (dow >= 1 && dow <= 5 && m >= 520 && m <= 540 && m % 10 === 0) {
+    const kFw = `${KV_PREF}fedwatch:${dia}`;
+    if (!await env.NEWS_CACHE.get(kFw)) {
+      const proxFomc = proximaReuniaoFomcV1554(dia);
+      if (proxFomc && proxFomc.dias <= 7) {
+        const fw = await buscarFedWatchAoVivoV1554(new Date(ms), buscar).catch(() => null);
+        const corpo = fw ? formatarAlertaFedWatchV1554(fw, proxFomc.dias) : null;
+        if (corpo) {
+          const r = await tgSend(env, corpo, buscar);
+          if (r.ok) {
+            await env.NEWS_CACHE.put(kFw, '1', { expirationTtl: 3 * 86400 });
+            enviados.push('fedwatch:' + dia);
+          }
+        }
+      }
+    }
+  }
+
+  // 7) v1554: Marcos Históricos (>= 18 meses sem visitar o nível) automático no Telegram (dias úteis 08h50 BRT, deduplicado por mês)
+  if (dow >= 1 && dow <= 5 && m >= 530 && m <= 550 && m % 10 === 0) {
+    const kMhDia = `${KV_PREF}marcos-dia:${dia}`;
+    if (!await env.NEWS_CACHE.get(kMhDia)) {
+      try {
+        const rm = await buscar('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/marcos-historicos.json', { signal: AbortSignal.timeout(7000) });
+        if (rm.ok) {
+          const mj = await rm.json();
+          const mesRef = dia.slice(0, 7);
+          const novos = [];
+          for (const it of (mj?.itens || []).filter((x) => x?.destaque)) {
+            const kAt = `${KV_PREF}marco:${it.k}:${it.tipo_marco}:${mesRef}`;
+            if (!await env.NEWS_CACHE.get(kAt)) novos.push({ it, kAt });
+          }
+          if (novos.length) {
+            const corpo = formatarAlertaMarcosV1554(novos.slice(0, 6).map((x) => x.it), mj?.valuation_contexto || []);
+            if (corpo) {
+              const r = await tgSend(env, corpo, buscar);
+              if (r.ok) {
+                await env.NEWS_CACHE.put(kMhDia, '1', { expirationTtl: 2 * 86400 });
+                for (const x of novos.slice(0, 6)) await env.NEWS_CACHE.put(x.kAt, '1', { expirationTtl: 35 * 86400 });
+                enviados.push('marcos:' + dia);
+              }
+            }
+          }
+        }
+      } catch { /* opcional */ }
+    }
+  }
+
   return { ok: true, enviados };
+}
+
+/* ---------- v1554: Fed Watch (método CME FedWatch · CBOT ZQ) e Marcos Históricos no Telegram ---------- */
+const FOMC_DATAS_V1554 = [
+  '2026-01-28', '2026-03-18', '2026-04-29', '2026-06-17', '2026-07-29', '2026-09-16', '2026-10-28', '2026-12-09',
+  '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-10-27', '2027-12-08',
+];
+const MES_ZQ = 'FGHJKMNQUVXZ';
+const zqSym = (ano, mes0) => `CBOT:ZQ${MES_ZQ[mes0]}${ano}`;
+const diasMesUtc = (ano, mes0) => new Date(Date.UTC(ano, mes0 + 1, 0)).getUTCDate();
+
+export function proximaReuniaoFomcV1554(diaIso) {
+  const prox = FOMC_DATAS_V1554.find((d) => d >= diaIso);
+  if (!prox) return null;
+  const dias = Math.max(0, Math.round((Date.parse(prox + 'T18:00:00Z') - Date.parse(diaIso + 'T12:00:00Z')) / 86400e3));
+  return { data: prox, dias };
+}
+
+export function calcularFedWatchV1554(precos, hoje = new Date()) {
+  const hj = hoje.toISOString().slice(0, 10);
+  const prox = FOMC_DATAS_V1554.find((d) => d >= hj);
+  if (!prox) return null;
+  const [a, m] = prox.split('-').map(Number), mes0 = m - 1, dia = +prox.slice(8, 10);
+  const temReun = (ano, mm0) => FOMC_DATAS_V1554.some((d) => d.startsWith(`${ano}-${String(mm0 + 1).padStart(2, '0')}`));
+  const pa = mes0 === 0 ? [a - 1, 11] : [a, mes0 - 1], pd = mes0 === 11 ? [a + 1, 0] : [a, mes0 + 1];
+  const imp = (ano, mm0) => { const p = Number(precos?.[zqSym(ano, mm0)]); return Number.isFinite(p) && p > 0 ? 100 - p : null; };
+  const rM = imp(a, mes0); if (rM == null) return null;
+  const N = diasMesUtc(a, mes0), antes = dia / N;
+  let r0 = null, r1 = null;
+  const rAnt = imp(pa[0], pa[1]), rDep = imp(pd[0], pd[1]);
+  if (rAnt != null && !temReun(pa[0], pa[1])) { r0 = rAnt; r1 = (rM - r0 * antes) / (1 - antes); }
+  else if (rDep != null && !temReun(pd[0], pd[1])) { r1 = rDep; r0 = (rM - r1 * (1 - antes)) / antes; }
+  else if (rAnt != null) { r0 = rAnt; r1 = (rM - r0 * antes) / (1 - antes); }
+  if (r0 == null || r1 == null || !Number.isFinite(r0) || !Number.isFinite(r1)) return null;
+  const piso = Math.floor((r0 + 0.02) / 0.25) * 0.25;
+  const passos = (r1 - r0) / 0.25, base = Math.trunc(passos), frac = Math.abs(passos - base), lado = passos >= 0 ? 1 : -1;
+  const cenarios = [];
+  const add = (mov, p) => { if (p > 0.004) cenarios.push({ mov, p: Math.round(p * 1000) / 10 }); };
+  add(base * 25, 1 - frac); add((base + lado) * 25, frac);
+  cenarios.sort((x, y) => y.p - x.p);
+  return { reuniao: prox, faixa: [piso, piso + 0.25], efetiva: +r0.toFixed(4), implicita: +r1.toFixed(4), cenarios };
+}
+
+async function buscarFedWatchAoVivoV1554(hoje, buscar) {
+  const hj = hoje.toISOString().slice(0, 10);
+  const prox = FOMC_DATAS_V1554.find((d) => d >= hj);
+  if (!prox) return null;
+  const [a, m] = prox.split('-').map(Number), mes0 = m - 1;
+  const pa = mes0 === 0 ? [a - 1, 11] : [a, mes0 - 1], pd = mes0 === 11 ? [a + 1, 0] : [a, mes0 + 1];
+  const tickers = [zqSym(a, mes0), zqSym(pa[0], pa[1]), zqSym(pd[0], pd[1])];
+  const r = await buscar('https://scanner.tradingview.com/america/scan', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' },
+    body: JSON.stringify({ symbols: { tickers }, columns: ['close'] }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!r.ok) return null;
+  const j = await r.json();
+  const precos = {};
+  for (const row of j?.data || []) { if (row?.s && Number(row?.d?.[0]) > 0) precos[row.s] = Number(row.d[0]); }
+  return calcularFedWatchV1554(precos, hoje);
+}
+
+export function formatarAlertaFedWatchV1554(fw, dias = null) {
+  if (!fw || !Array.isArray(fw.cenarios) || !fw.cenarios.length) return null;
+  const [p0, p1] = fw.faixa;
+  const diaBr = fw.reuniao.split('-').reverse().slice(0, 2).join('/');
+  const falta = dias === 0 ? 'HOJE' : dias === 1 ? 'amanhã' : dias != null ? `em ${dias} dias` : '';
+  const L = [
+    `🏦 <b>Fed Watch · FOMC ${esc(diaBr)}</b>${falta ? ` <i>(${esc(falta)})</i>` : ''}`,
+    `Taxa efetiva implícita: <code>${nBr(fw.efetiva, 2)}%</code>`,
+    '',
+  ];
+  for (const c of fw.cenarios) {
+    const a = p0 + c.mov / 100, b = p1 + c.mov / 100;
+    const rot = c.mov === 0 ? `Manter ${nBr(a, 2)}–${nBr(b, 2)}%` : `${c.mov < 0 ? 'Cortar −' : 'Subir +'}${Math.abs(c.mov)} bps (${nBr(a, 2)}–${nBr(b, 2)}%)`;
+    L.push(`• ${esc(rot)}: <b>${nBr(c.p, 1)}%</b>`);
+  }
+  L.push('', '<i>Futuros de Fed Funds (CBOT ZQ) via TradingView · método CME FedWatch. Informativo.</i>');
+  return L.join('\n');
+}
+
+export function formatarAlertaMarcosV1554(itens, vals = []) {
+  if (!Array.isArray(itens) || !itens.length) return null;
+  const L = ['🚨 <b>Radar de Marcos Históricos · Nível Não Visto Há Anos</b>', ''];
+  for (const m of itens.slice(0, 6)) {
+    const seta = m.tipo_marco === 'minima' ? '⬇' : '⬆';
+    const b3 = Array.isArray(m.b3) && m.b3.length ? ` <i>(B3: ${esc(m.b3.slice(0, 3).join(', '))})</i>` : '';
+    L.push(`• ${seta} <b>${esc(m.n)}</b> (<code>${esc(m.cur ? m.cur + ' ' : '')}${nBr(m.preco, m.casas ?? 2)}</code>): ${esc(m.rotulo)} · P${nBr(m.percentil, 0)}${b3}`);
+  }
+  const vExt = (vals || []).filter((v) => v?.percentil <= 15 || v?.percentil >= 85).slice(0, 2);
+  if (vExt.length) {
+    L.push('', '<b>Valuation Relativo (20 anos)</b>');
+    for (const v of vExt) L.push(`• ${esc(v.titulo)}: <b>P${nBr(v.percentil, 0)}</b> (${v.vs_media_pct > 0 ? '+' : ''}${nBr(v.vs_media_pct, 1)}% vs. média 20a)`);
+  }
+  L.push('', '<i>Radar de Extremos & Marcos 20a · Diário de Trader. Passado não garante retorno futuro.</i>');
+  return L.join('\n');
 }

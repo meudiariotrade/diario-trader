@@ -807,23 +807,40 @@
   });
   const CORES_SET = ['#22C55E', '#38BDF8', '#F97316', '#A78BFA', '#F43F5E', '#EAB308'];
 
-  async function carregarMarcosV1552() {
-    if (ST.marcosDados || ST.marcosLoad) return;
+  const RAW_BASE_V1554 = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/';
+  async function fetchPublicJsonV1554(relPath, timeoutMs = 14000) {
+    for (const url of [RAW_BASE_V1554 + relPath, relPath]) {
+      try {
+        const r = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(timeoutMs) });
+        if (r.ok) return await r.json();
+      } catch {}
+    }
+    return null;
+  }
+
+  async function carregarMarcosV1552(forcar = false) {
+    if ((ST.marcosDados && !forcar) || ST.marcosLoad) return;
     ST.marcosLoad = true;
+    ST.marcosErro = '';
+    if (forcar) repinta();
     try {
-      const r = await fetch('dados-publicos/marcos-historicos.json', { signal: AbortSignal.timeout(12000) });
-      if (r.ok) ST.marcosDados = await r.json();
-    } catch {}
+      const j = await fetchPublicJsonV1554('dados-publicos/marcos-historicos.json', 14000);
+      if (j && Array.isArray(j.itens)) ST.marcosDados = j;
+      else ST.marcosErro = 'Não foi possível carregar os Marcos Históricos agora.';
+    } catch { ST.marcosErro = 'Erro de rede ao carregar Marcos Históricos.'; }
     finally { ST.marcosLoad = false; if (ST.modo === 'marcos') repinta(); }
   }
 
-  async function carregarCvmSetorialV1552() {
-    if (ST.cvmDados || ST.cvmLoad) return;
+  async function carregarCvmSetorialV1552(forcar = false) {
+    if ((ST.cvmDados && !forcar) || ST.cvmLoad) return;
     ST.cvmLoad = true;
+    ST.cvmErro = '';
+    if (forcar) repinta();
     try {
-      const r = await fetch('dados-publicos/cvm-historico.json', { signal: AbortSignal.timeout(15000) });
-      if (r.ok) ST.cvmDados = await r.json();
-    } catch {}
+      const j = await fetchPublicJsonV1554('dados-publicos/cvm-historico.json', 18000);
+      if (j && j.empresas) ST.cvmDados = j;
+      else ST.cvmErro = 'Não foi possível carregar a base CVM agora.';
+    } catch { ST.cvmErro = 'Erro de rede ao carregar a base CVM.'; }
     finally { ST.cvmLoad = false; if (ST.modo === 'setorial') repinta(); }
   }
 
@@ -857,10 +874,120 @@
     </svg>`;
   }
 
+  function gerarCardMarcosPng(M) {
+    const W = 1600, H = 900;
+    const cv = d.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
+    const bg = c.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#090D16'); bg.addColorStop(1, '#111827');
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#38BDF8'; c.font = '700 22px ui-monospace,monospace';
+    c.fillText('DIÁRIO DE TRADER · RADAR DE MARCOS HISTÓRICOS (20 ANOS)', 64, 72);
+    c.fillStyle = '#F8FAFC'; c.font = '800 44px system-ui,sans-serif';
+    c.fillText('Ativos em nível não visto há anos', 64, 130);
+    c.fillStyle = '#94A3B8'; c.font = '500 22px system-ui,sans-serif';
+    c.fillText(`${M.total_ativos} ativos monitorados · ${M.total_destaques} em mínima ou máxima de ≥ 18 meses`, 64, 168);
+
+    const dest = (M.itens || []).filter((x) => x.destaque).slice(0, 6);
+    let y = 212;
+    for (const x of dest) {
+      c.fillStyle = '#111827'; c.fillRect(64, y, W - 128, 76);
+      c.strokeStyle = x.tipo_marco === 'minima' ? 'rgba(248,113,113,0.45)' : 'rgba(52,211,153,0.45)';
+      c.lineWidth = 2; c.strokeRect(64, y, W - 128, 76);
+      c.fillStyle = '#F8FAFC'; c.font = '800 24px system-ui,sans-serif';
+      c.fillText(x.n, 88, y + 34);
+      c.fillStyle = '#94A3B8'; c.font = '500 18px system-ui,sans-serif';
+      const sub = x.b3?.length ? `${x.grp} · Impacto B3: ${x.b3.slice(0, 4).join(', ')}` : x.grp;
+      c.fillText(sub, 88, y + 60);
+      c.fillStyle = x.tipo_marco === 'minima' ? '#F87171' : '#34D399'; c.font = '700 22px system-ui,sans-serif';
+      c.fillText(`${x.tipo_marco === 'minima' ? '⬇' : '⬆'} ${x.rotulo}`, 640, y + 46);
+      c.textAlign = 'right'; c.fillStyle = '#F8FAFC'; c.font = '800 26px ui-monospace,monospace';
+      c.fillText(`${x.cur ? x.cur + ' ' : ''}${nBr(x.preco, x.casas)} · P${x.percentil}`, W - 88, y + 46);
+      c.textAlign = 'left';
+      y += 90;
+    }
+    const vals = (M.valuation_contexto || []).slice(0, 3);
+    if (vals.length) {
+      const bw = (W - 128 - 32) / vals.length;
+      vals.forEach((v, i) => {
+        const bx = 64 + i * (bw + 16);
+        c.fillStyle = '#0B1220'; c.fillRect(bx, 764, bw, 84);
+        c.strokeStyle = 'rgba(56,189,248,0.35)'; c.strokeRect(bx, 764, bw, 84);
+        c.fillStyle = '#94A3B8'; c.font = '600 17px system-ui,sans-serif';
+        c.fillText(v.titulo.slice(0, 34), bx + 16, 794);
+        c.fillStyle = v.percentil <= 15 ? '#F472B6' : '#38BDF8'; c.font = '800 26px ui-monospace,monospace';
+        c.fillText(`Percentil P${v.percentil} (${sinal(v.vs_media_pct, 1)} vs média 20a)`, bx + 16, 832);
+      });
+    }
+    c.fillStyle = '#64748B'; c.font = '500 18px ui-monospace,monospace';
+    c.fillText('diariodetrader · Yahoo Finance / TradingView / CVM · passado não garante retorno futuro', 64, H - 20);
+    return cv.toDataURL('image/png');
+  }
+
+  function gerarCardSetorialPng(empresas, anos, metricaLinha) {
+    const W = 1600, H = 900;
+    const cv = d.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
+    const bg = c.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#090D16'); bg.addColorStop(1, '#111827');
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    const rotLin = metricaLinha === 'margem_ebit' ? 'Margem EBIT (%)' : metricaLinha === 'margem_liq' ? 'Margem Líquida (%)' : 'ROE (%)';
+    c.fillStyle = '#38BDF8'; c.font = '700 22px ui-monospace,monospace';
+    c.fillText('DIÁRIO DE TRADER · COMPARATIVO SETORIAL OFICIAL CVM (2021–2025)', 64, 72);
+    c.fillStyle = '#F8FAFC'; c.font = '800 42px system-ui,sans-serif';
+    c.fillText(`${empresas.map((e) => e.tk).join(' × ')} · ${rotLin}`, 64, 130);
+
+    const pL = 110, pR = 220, pT = 200, pB = 120;
+    const vals = [];
+    for (const a of anos) for (const e of empresas) { const v = e.dados[a]?.[metricaLinha]; if (Number.isFinite(v)) vals.push(v); }
+    const minV = vals.length ? Math.min(...vals) - 4 : 0, maxV = vals.length ? Math.max(...vals) + 4 : 50;
+    const span = Math.max(1e-6, maxV - minV);
+    const xOf = (i) => pL + (i / Math.max(1, anos.length - 1)) * (W - pL - pR);
+    const yOf = (v) => pT + (1 - (v - minV) / span) * (H - pT - pB);
+
+    c.strokeStyle = 'rgba(148,163,184,0.2)'; c.lineWidth = 1;
+    for (let g = 0; g <= 4; g++) {
+      const v = minV + (g / 4) * span, y = yOf(v);
+      c.beginPath(); c.moveTo(pL, y); c.lineTo(W - pR, y); c.stroke();
+      c.fillStyle = '#94A3B8'; c.font = '600 18px ui-monospace,monospace'; c.textAlign = 'right';
+      c.fillText(nBr(v, 0) + '%', pL - 14, y + 6);
+    }
+    c.textAlign = 'center';
+    anos.forEach((a, i) => { c.fillStyle = '#CBD5E1'; c.font = '700 22px ui-monospace,monospace'; c.fillText(a, xOf(i), H - 72); });
+    c.textAlign = 'left';
+
+    empresas.forEach((emp, ei) => {
+      const cor = CORES_SET[ei % CORES_SET.length];
+      c.strokeStyle = cor; c.fillStyle = cor; c.lineWidth = 4;
+      c.beginPath();
+      let started = false, ult = null;
+      anos.forEach((a, i) => {
+        const v = emp.dados[a]?.[metricaLinha];
+        if (!Number.isFinite(v)) return;
+        const x = xOf(i), y = yOf(v);
+        if (!started) { c.moveTo(x, y); started = true; } else c.lineTo(x, y);
+        ult = { x, y, v };
+      });
+      c.stroke();
+      anos.forEach((a, i) => {
+        const v = emp.dados[a]?.[metricaLinha];
+        if (!Number.isFinite(v)) return;
+        c.beginPath(); c.arc(xOf(i), yOf(v), 7, 0, Math.PI * 2); c.fill();
+      });
+      if (ult) {
+        c.font = '800 24px ui-monospace,monospace';
+        c.fillText(`${emp.tk} ${nBr(ult.v, 1)}%`, ult.x + 16, ult.y + 8);
+      }
+    });
+    c.fillStyle = '#64748B'; c.font = '500 18px ui-monospace,monospace';
+    c.fillText('diariodetrader · Demonstrações Financeiras Padronizadas (CVM DFP 2021–2025) · informativo', 64, H - 24);
+    return cv.toDataURL('image/png');
+  }
+
   function renderMarcosValuation() {
     if (!ST.marcosDados) {
-      void carregarMarcosV1552();
-      return `<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">${ST.marcosLoad ? 'Carregando 46 ativos globais e ações BR/EUA (20 anos)…' : 'Dados de Marcos Históricos indisponíveis no momento.'}</p></div>`;
+      if (!ST.marcosErro) void carregarMarcosV1552(false);
+      return `<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">${ST.marcosLoad ? 'Carregando 46 ativos globais e ações BR/EUA (20 anos)…' : esc(ST.marcosErro || 'Dados de Marcos Históricos indisponíveis no momento.')}</p>${ST.marcosErro ? '<button type="button" class="btn s" data-mh-retry="1">Tentar novamente</button>' : ''}</div>`;
     }
     const M = ST.marcosDados;
     const grupos = [
@@ -907,9 +1034,17 @@
 
     return `
       <section class="v4-card">
-        <small class="ext1329-kick">RADAR DE MARCOS HISTÓRICOS · 20 ANOS</small>
-        <h3 style="margin:2px 0 4px">Ativos em nível não visto há anos</h3>
-        <p class="sm mut" style="margin:0 0 10px">Monitoramento automático de <b>${M.total_ativos} ativos</b> (Minério FEF2!, Petróleo Brent/WTI, Cobre, Ouro, BTC, ETH, Índices, Moedas e Ações líderes BR/EUA). Destaque automático quando o preço rompe mínima ou máxima de ≥ 18 meses.</p>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <div>
+            <small class="ext1329-kick">RADAR DE MARCOS HISTÓRICOS · 20 ANOS</small>
+            <h3 style="margin:2px 0 4px">Ativos em nível não visto há anos</h3>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn s" data-mh-png="1">${ICO.baixar}Baixar Card PNG</button>
+            <button type="button" class="btn s on" data-mh-tg="1">${ICO.enviar}Enviar no Telegram</button>
+          </div>
+        </div>
+        <p class="sm mut" style="margin:0 0 10px">Monitoramento automático de <b>${M.total_ativos} ativos</b> (Minério FEF2!, Petróleo Brent/WTI, Cobre, Ouro, BTC, ETH, Índices, Moedas e Ações líderes BR/EUA). Envio automático no Telegram quando surge marco ≥ 18 meses.</p>
         <div class="ext1329-fbar" role="group" aria-label="Filtrar marcos históricos">${chips}</div>
         <div class="v4-tablewrap" style="overflow-x:auto">
           <table class="v4-table ext1329-tbl">
@@ -1010,14 +1145,11 @@
     </svg>`;
   }
 
-  function renderComparativoSetorial() {
-    if (!ST.cvmDados) {
-      void carregarCvmSetorialV1552();
-      return `<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">${ST.cvmLoad ? 'Carregando base oficial CVM (2016–2025)…' : 'Base CVM indisponível no momento.'}</p></div>`;
-    }
+  function resolverEmpresasSetoriaisV1554() {
     const H = ST.cvmDados;
-    const tks = String(ST.setTickers || '').toUpperCase().split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
     const anos = ['2021', '2022', '2023', '2024', '2025'];
+    if (!H) return { anos, empresas: [] };
+    const tks = String(ST.setTickers || '').toUpperCase().split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
     const empresas = tks.map((tk) => {
       const cnpj = H.tickers?.[tk] || H.tickers?.[tk.replace(/\d+$/, '3')] || H.tickers?.[tk.replace(/\d+$/, '4')];
       const emp = cnpj ? H.empresas?.[cnpj] : null;
@@ -1027,7 +1159,7 @@
         const d = emp.a[a];
         if (!d) continue;
         dados[a] = {
-          rec: d.rec != null ? d.rec / 1e6 : null, // R$ bi
+          rec: d.rec != null ? d.rec / 1e6 : null,
           luc: d.luc != null ? d.luc / 1e6 : null,
           fco: d.fco != null ? d.fco / 1e6 : null,
           margem_ebit: d.rec > 0 && d.ebit != null ? (d.ebit / d.rec) * 100 : null,
@@ -1037,6 +1169,15 @@
       }
       return { tk, nome: emp.n, dados };
     }).filter(Boolean);
+    return { anos, empresas };
+  }
+
+  function renderComparativoSetorial() {
+    if (!ST.cvmDados) {
+      if (!ST.cvmErro) void carregarCvmSetorialV1552(false);
+      return `<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">${ST.cvmLoad ? 'Carregando base oficial CVM (2016–2025)…' : esc(ST.cvmErro || 'Base CVM indisponível no momento.')}</p>${ST.cvmErro ? '<button type="button" class="btn s" data-set-retry="1">Tentar novamente</button>' : ''}</div>`;
+    }
+    const { anos, empresas } = resolverEmpresasSetoriaisV1554();
 
     const presetsHtml = Object.entries(PRESETS_SETORIAIS).map(([k, p]) =>
       `<button type="button" class="btn s ${ST.setPreset === k ? 'on' : ''}" data-set-preset="${esc(k)}">${esc(p.n)}</button>`
@@ -1051,8 +1192,16 @@
 
     return `
       <section class="v4-card">
-        <small class="ext1329-kick">COMPARATIVO SETORIAL · DADOS OFICIAIS CVM (2021–2025)</small>
-        <h3 style="margin:2px 0 6px">Evolução comparada por empresa</h3>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+          <div>
+            <small class="ext1329-kick">COMPARATIVO SETORIAL · DADOS OFICIAIS CVM (2021–2025)</small>
+            <h3 style="margin:2px 0 0">Evolução comparada por empresa</h3>
+          </div>
+          ${empresas.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn s" data-set-png="1">${ICO.baixar}Baixar Card PNG</button>
+            <button type="button" class="btn s on" data-set-tg="1">${ICO.enviar}Enviar no Telegram</button>
+          </div>` : ''}
+        </div>
         <div class="ext1329-fbar" role="group" aria-label="Setores prontos">${presetsHtml}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px">
           <input id="set1552-inp" type="text" value="${esc(ST.setTickers)}" placeholder="Ex.: CSED3, VTRU3, YDUQ3, COGN3" style="flex:1;min-width:200px;padding:7px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg2);color:var(--tx)"/>
@@ -1372,12 +1521,67 @@
   }
 
   d.addEventListener('click', async (ev) => {
-    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea],[data-mt-ev-png],[data-mt-ev-tg],[data-mt-an-png],[data-mt-an-tg],[data-mh-grp],[data-mh-val],[data-set-preset],[data-set-mbar],[data-set-mlin],[data-set-go]');
+    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea],[data-mt-ev-png],[data-mt-ev-tg],[data-mt-an-png],[data-mt-an-tg],[data-mh-grp],[data-mh-val],[data-mh-png],[data-mh-tg],[data-mh-retry],[data-set-preset],[data-set-mbar],[data-set-mlin],[data-set-go],[data-set-png],[data-set-tg],[data-set-retry]');
     if (!el) return;
     ev.preventDefault();
     if (el.dataset.mtModo) { ST.modo = el.dataset.mtModo; ST.evSel = ''; repinta(); return; }
     if (el.dataset.mhGrp) { ST.marcosGrp = el.dataset.mhGrp; repinta(); return; }
     if (el.dataset.mhVal) { ST.valSel = el.dataset.mhVal; repinta(); return; }
+    if (el.dataset.mhRetry) { carregarMarcosV1552(true); return; }
+    if (el.dataset.setRetry) { carregarCvmSetorialV1552(true); return; }
+    if (el.dataset.mhPng || el.dataset.mhTg) {
+      if (!ST.marcosDados) return;
+      const txt0 = el.textContent; el.disabled = true; el.textContent = el.dataset.mhTg ? 'Enviando…' : 'Gerando…';
+      try {
+        const dataUrl = gerarCardMarcosPng(ST.marcosDados);
+        const nomeArq = `marcos-historicos-${new Date().toISOString().slice(0, 10)}.png`;
+        if (el.dataset.mhPng) {
+          await baixarOuCompartilharPng(dataUrl, nomeArq, 'Marcos Históricos & Valuation');
+        } else {
+          const top = (ST.marcosDados.ativos || []).filter((a) => a.marco?.ativo).slice(0, 5);
+          const resumo = top.map((a) => `• <b>${esc(a.nome)}</b>: ${esc(a.marco.texto)}`).join('\n');
+          const r = await fetch(API + '/v1/telegram/foto', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: `mh-card-${Date.now()}`, tipo: 'marcos_historicos', somenteFoto: true, forcar: true,
+              pngBase64: dataUrl.replace(/^data:image\/png;base64,/, ''),
+              filename: nomeArq,
+              caption: `🎯 <b>Marcos Históricos & Valuation</b>${resumo ? `\n${resumo}` : ''}`.slice(0, 980),
+            }),
+          }).then((res) => res.json());
+          w.toast?.(r?.ok ? 'Card de Marcos enviado no Telegram!' : 'Falha ao enviar ao Telegram.');
+        }
+      } catch { w.toast?.('Erro ao gerar card de Marcos.'); }
+      finally { el.disabled = false; el.textContent = txt0; }
+      return;
+    }
+    if (el.dataset.setPng || el.dataset.setTg) {
+      const { anos, empresas } = resolverEmpresasSetoriaisV1554();
+      if (!empresas.length) { w.toast?.('Nenhuma empresa encontrada para gerar card.'); return; }
+      const txt0 = el.textContent; el.disabled = true; el.textContent = el.dataset.setTg ? 'Enviando…' : 'Gerando…';
+      try {
+        const dataUrl = gerarCardSetorialPng(empresas, anos, ST.setMetricaLinha);
+        const slug = empresas.map((e) => e.tk).join('-').toLowerCase().slice(0, 40);
+        const nomeArq = `comparativo-setorial-${slug || 'cvm'}.png`;
+        if (el.dataset.setPng) {
+          await baixarOuCompartilharPng(dataUrl, nomeArq, 'Comparativo Setorial CVM');
+        } else {
+          const listaTks = empresas.map((e) => e.tk).join(', ');
+          const r = await fetch(API + '/v1/telegram/foto', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: `set-card-${Date.now()}`, tipo: 'comparativo_setorial', somenteFoto: true, forcar: true,
+              pngBase64: dataUrl.replace(/^data:image\/png;base64,/, ''),
+              filename: nomeArq,
+              caption: `📊 <b>Comparativo Setorial CVM (${esc(listaTks)})</b>\nBalanços oficiais CVM DFP (2021–2025).`.slice(0, 980),
+            }),
+          }).then((res) => res.json());
+          w.toast?.(r?.ok ? 'Comparativo enviado no Telegram!' : 'Falha ao enviar ao Telegram.');
+        }
+      } catch { w.toast?.('Erro ao gerar card setorial.'); }
+      finally { el.disabled = false; el.textContent = txt0; }
+      return;
+    }
     if (el.dataset.setPreset) { const p = PRESETS_SETORIAIS[el.dataset.setPreset]; if (p) { ST.setPreset = el.dataset.setPreset; ST.setTickers = p.tks; repinta(); } return; }
     if (el.dataset.setMbar) { ST.setMetricaBarra = el.dataset.setMbar; repinta(); return; }
     if (el.dataset.setMlin) { ST.setMetricaLinha = el.dataset.setMlin; repinta(); return; }
