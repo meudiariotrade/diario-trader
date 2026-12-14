@@ -7,8 +7,10 @@ test('v774: Trend Template 8/8 não depende de VCP, mas execução Minervini exi
  assert.equal(t.score,8);
  assert.equal(t.vcpConfirmado,false);
  assert.match(t.nota,/independente do VCP/);
- const engine=src('src/analysis/tecnico-engine.js');
- assert.match(engine,/x\.minervini\?\.score===8&&x\.vcp===true/);
+ const semVcp=M.evaluateStrategySignal('minervini',{valid:true,dir:'buy',minervini:{score:8},vcp:false,vcpDetail:{confirmed:false,squat:false}});
+ const comVcp=M.evaluateStrategySignal('minervini',{valid:true,dir:'buy',minervini:{score:8},vcp:true,vcpDetail:{confirmed:true,squat:false}});
+ assert.equal(semVcp.matched,false);
+ assert.equal(comVcp.matched,true);
 });
 test('v774: RS retrospectivo usa 252 candles anteriores e percentil sem look-ahead',()=>{
  const srcW=src('src/analysis/tecnico-worker.js');

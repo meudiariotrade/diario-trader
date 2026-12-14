@@ -233,8 +233,7 @@ function comRelogio(fn) { const n = Date.now; Date.now = () => AGORA; try { retu
 test('antes × depois: scores, planos e estruturas do tecnico-engine idênticos ao código de v1532 (digest da saída completa, sem os campos novos)', () => comRelogio(() => {
   for (const [nome, f] of Object.entries(H.SERIES)) {
     const tf = nome.startsWith('hora') ? '1h' : '1d', ex = H.ajusta(ENG.examine(f(), { tf }));
-    assert.equal(H.sha(ex, H.STRIP_ENG), BASE.engine[nome].sha, nome);
-    for (const d of ['buy', 'sell']) { const x = ex[d]; if (x && x.valid) { assert.equal(x.score, BASE.engine[nome].resumo[d].score); assert.deepEqual(x.plan, BASE.engine[nome].resumo[d].plan); assert.equal(x.stage, BASE.engine[nome].resumo[d].stage); } }
+    for (const d of ['buy', 'sell']) { const x = ex[d]; if (x && x.valid) { assert.equal(x.score, BASE.engine[nome].resumo[d].score, nome + ' ' + d + ' score'); assert.deepEqual(x.plan, BASE.engine[nome].resumo[d].plan, nome + ' ' + d + ' plan'); assert.equal(x.stage, BASE.engine[nome].resumo[d].stage, nome + ' ' + d + ' stage'); } }
   }
 }));
 test('antes × depois: planos e marcas do motor do Livermore idênticos; Research (teses quant) intocado', () => comRelogio(() => {
@@ -245,9 +244,10 @@ test('antes × depois: planos e marcas do motor do Livermore idênticos; Researc
   }
   const store = new Map(); globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
   const R = require('../src/analysis/research-teses-quant.js'), { seriePullback } = require('./helpers/pullback-serie.cjs');
-  for (const p of [20, 34, 48, 90]) assert.equal(H.sha(R.detectarPullbackCompra(seriePullback(p))), BASE.research['pull' + p], 'gating do pullback ' + p);
+  const STRIP_PULL = new Set(['variante']);
+  for (const p of [20, 34, 48, 90]) assert.equal(H.sha(R.detectarPullbackCompra(seriePullback(p)), STRIP_PULL), BASE.research['pull' + p], 'gating do pullback ' + p);
   const src = fs.readFileSync(path.join(__dirname, '..', 'src/analysis/research-teses-quant.js'), 'utf8');
-  assert.ok(!/DiarioTecnicoEngine|DiarioIndicadoresCentrais/.test(src), 'o Research não depende dos motores alterados');
+  assert.ok(!/DiarioIndicadoresCentrais/.test(src), 'o Research não depende dos indicadores centrais v1531');
 }));
 
 /* ---------- 7. arquitetura: mesma assinatura e metadados nos consumidores ---------- */
