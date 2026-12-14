@@ -1015,7 +1015,7 @@ export async function cronPlacar(ms, env, buscarLocal) {
   if (placar.schwartz_dia_inteiro) placar.schwartz_dia_inteiro.medida = 'dia_inteiro';
   await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify(regs)).catch(() => {});
   await env.NEWS_CACHE.put(KV_PLACAR, JSON.stringify(placar)).catch(() => {});
-  return { conferidos: n, diaInteiro: antigos, d1: nD1, d5: nD5 };
+  return { conferidos: n, diaInteiro: antigos, ...(nD1 ? { d1: nD1 } : {}), ...(nD5 ? { d5: nD5 } : {}) };
 }
 export const placarDevido = (ms) => { const d = new Date(ms); const w = d.getUTCDay(); const m = d.getUTCHours() * 60 + d.getUTCMinutes(); return w >= 1 && w <= 5 && m >= 1320 && m <= 1330; };
 
