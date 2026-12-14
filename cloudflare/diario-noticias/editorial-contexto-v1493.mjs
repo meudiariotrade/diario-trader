@@ -191,17 +191,12 @@ export async function coletarContextoEditorial(env, ms, tipo, dia, deps = {}) {
       } catch { /* sem série, sem linha */ }
     }));
   }
-  // v1553: reaproveita KVs existentes (Extremos + Marcos 20a) no Bom Dia, Fechamento e Revista, sem recálculo
+  // v1553: reaproveita exclusivamente KVs já existentes (zero chamada externa de rede durante o cron do Telegram)
   if (env?.NEWS_CACHE) {
     try { out.extremos = await env.NEWS_CACHE.get('diario:extremos:v1350', 'json'); } catch { out.extremos = null; }
+    try { out.marcos = await env.NEWS_CACHE.get('diario:marcos-20a:v1', 'json'); } catch { out.marcos = null; }
   }
-  if (deps.fetchFn || typeof fetch === 'function') {
-    try {
-      const f = deps.fetchFn || fetch;
-      const rm = await f(URL_MARCOS_V1553, { signal: AbortSignal.timeout(4000), cf: { cacheTtl: 3600 } });
-      if (rm && rm.ok) out.marcos = await rm.json();
-    } catch { out.marcos = null; }
-  }
+  if (deps.marcos) out.marcos = deps.marcos;
   return out;
 }
 
