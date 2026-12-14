@@ -13,6 +13,20 @@
   const CACHE_MS = 15 * 60e3;
   const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '', profit: {}, marcosDados: null, marcosLoad: false, marcosGrp: 'destaques', valSel: 'eem_spy', cvmDados: null, cvmLoad: false, setPreset: 'educacao', setTickers: 'CSED3, VTRU3, YDUQ3, COGN3', setMetricaBarra: 'rec', setMetricaLinha: 'margem_ebit' };
 
+  if (d.head && !d.getElementById('ext1557-fix-css')) {
+    const st = d.createElement('style');
+    st.id = 'ext1557-fix-css';
+    st.textContent = `
+      .ext1329-fbar{display:flex!important;flex-wrap:wrap!important;gap:6px!important;max-width:100%}
+      .v4-tablewrap:has(.ext1329-tbl){overflow-x:auto!important;-webkit-overflow-scrolling:touch;max-width:100%;border-radius:10px}
+      .ext1329-tbl{width:100%;min-width:560px;border-collapse:collapse;table-layout:auto}
+      .ext1329-tbl th,.ext1329-tbl td{position:static!important;white-space:nowrap;padding:8px 10px;vertical-align:middle}
+      .ext1329-tbl th:first-child,.ext1329-tbl td:first-child{position:static!important;white-space:normal;min-width:165px;max-width:220px}
+      .ext1329-tbl td.num,.ext1329-tbl th.num{text-align:right;font-variant-numeric:tabular-nums}
+    `;
+    d.head.appendChild(st);
+  }
+
   // v1347: ícones em traço (sem emoji), herdam a cor do botão.
   const ico = (d) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:6px">${d}</svg>`;
   const ICO = {
@@ -895,14 +909,14 @@
       c.strokeStyle = x.tipo_marco === 'minima' ? 'rgba(248,113,113,0.45)' : 'rgba(52,211,153,0.45)';
       c.lineWidth = 2; c.strokeRect(64, y, W - 128, 76);
       c.fillStyle = '#F8FAFC'; c.font = '800 24px system-ui,sans-serif';
-      c.fillText(x.n, 88, y + 34);
-      c.fillStyle = '#94A3B8'; c.font = '500 18px system-ui,sans-serif';
+      c.fillText(x.n, 88, y + 34, 490);
+      c.fillStyle = '#94A3B8'; c.font = '500 17px system-ui,sans-serif';
       const sub = x.b3?.length ? `${x.grp} · Impacto B3: ${x.b3.slice(0, 4).join(', ')}` : x.grp;
-      c.fillText(sub, 88, y + 60);
-      c.fillStyle = x.tipo_marco === 'minima' ? '#F87171' : '#34D399'; c.font = '700 22px system-ui,sans-serif';
-      c.fillText(`${x.tipo_marco === 'minima' ? '⬇' : '⬆'} ${x.rotulo}`, 640, y + 46);
-      c.textAlign = 'right'; c.fillStyle = '#F8FAFC'; c.font = '800 26px ui-monospace,monospace';
-      c.fillText(`${x.cur ? x.cur + ' ' : ''}${nBr(x.preco, x.casas)} · P${x.percentil}`, W - 88, y + 46);
+      c.fillText(sub, 88, y + 60, 490);
+      c.fillStyle = x.tipo_marco === 'minima' ? '#F87171' : '#34D399'; c.font = '700 21px system-ui,sans-serif';
+      c.fillText(`${x.tipo_marco === 'minima' ? '⬇' : '⬆'} ${x.rotulo}`, 600, y + 46, 560);
+      c.textAlign = 'right'; c.fillStyle = '#F8FAFC'; c.font = '800 24px ui-monospace,monospace';
+      c.fillText(`${x.cur ? x.cur + ' ' : ''}${nBr(x.preco, x.casas)} · P${x.percentil}`, W - 88, y + 46, 330);
       c.textAlign = 'left';
       y += 90;
     }
@@ -911,12 +925,12 @@
       const bw = (W - 128 - 32) / vals.length;
       vals.forEach((v, i) => {
         const bx = 64 + i * (bw + 16);
-        c.fillStyle = '#0B1220'; c.fillRect(bx, 764, bw, 84);
-        c.strokeStyle = 'rgba(56,189,248,0.35)'; c.strokeRect(bx, 764, bw, 84);
-        c.fillStyle = '#94A3B8'; c.font = '600 17px system-ui,sans-serif';
-        c.fillText(v.titulo.slice(0, 34), bx + 16, 794);
-        c.fillStyle = v.percentil <= 15 ? '#F472B6' : '#38BDF8'; c.font = '800 26px ui-monospace,monospace';
-        c.fillText(`Percentil P${v.percentil} (${sinal(v.vs_media_pct, 1)} vs média 20a)`, bx + 16, 832);
+        c.fillStyle = '#0B1220'; c.fillRect(bx, 764, bw, 86);
+        c.strokeStyle = 'rgba(56,189,248,0.35)'; c.strokeRect(bx, 764, bw, 86);
+        c.fillStyle = '#94A3B8'; c.font = '600 16px system-ui,sans-serif';
+        c.fillText(v.titulo, bx + 16, 794, bw - 32);
+        c.fillStyle = v.percentil <= 15 ? '#F472B6' : '#38BDF8'; c.font = '800 20px ui-monospace,monospace';
+        c.fillText(`P${v.percentil} · ${sinal(v.vs_media_pct, 1)} vs média 20a`, bx + 16, 832, bw - 32);
       });
     }
     c.fillStyle = '#64748B'; c.font = '500 18px ui-monospace,monospace';
@@ -924,36 +938,95 @@
     return cv.toDataURL('image/png');
   }
 
-  function gerarCardSetorialPng(empresas, anos, metricaLinha) {
-    const W = 1600, H = 900;
+  function gerarCardSetorialPng(empresas, anos, metricaBarra, metricaLinha) {
+    // Retrocompatibilidade: se chamado com 3 args (empresas, anos, metricaLinha)
+    if (!metricaLinha && metricaBarra) { metricaLinha = metricaBarra; metricaBarra = ST.setMetricaBarra || 'rec'; }
+    metricaBarra = metricaBarra || 'rec';
+    metricaLinha = metricaLinha || 'margem_ebit';
+    const W = 1600, H = 1080;
     const cv = d.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
     const bg = c.createLinearGradient(0, 0, W, H);
     bg.addColorStop(0, '#090D16'); bg.addColorStop(1, '#111827');
     c.fillStyle = bg; c.fillRect(0, 0, W, H);
-    const rotLin = metricaLinha === 'margem_ebit' ? 'Margem EBIT (%)' : metricaLinha === 'margem_liq' ? 'Margem Líquida (%)' : 'ROE (%)';
-    c.fillStyle = '#38BDF8'; c.font = '700 22px ui-monospace,monospace';
-    c.fillText('DIÁRIO DE TRADER · COMPARATIVO SETORIAL OFICIAL CVM (2021–2025)', 64, 72);
-    c.fillStyle = '#F8FAFC'; c.font = '800 42px system-ui,sans-serif';
-    c.fillText(`${empresas.map((e) => e.tk).join(' × ')} · ${rotLin}`, 64, 130);
 
-    const pL = 110, pR = 220, pT = 200, pB = 120;
+    const rotBar = metricaBarra === 'rec' ? 'Receita (R$ bi)' : metricaBarra === 'luc' ? 'Lucro Líquido (R$ bi)' : 'Caixa Op. FCO (R$ bi)';
+    const rotLin = metricaLinha === 'margem_ebit' ? 'Margem EBIT (%)' : metricaLinha === 'margem_liq' ? 'Margem Líquida (%)' : 'ROE (%)';
+
+    c.fillStyle = '#38BDF8'; c.font = '700 22px ui-monospace,monospace';
+    c.fillText('DIÁRIO DE TRADER · COMPARATIVO SETORIAL OFICIAL CVM (2021–2025)', 64, 66);
+    c.fillStyle = '#F8FAFC'; c.font = '800 40px system-ui,sans-serif';
+    c.fillText(`${empresas.map((e) => e.tk).join(' × ')}`, 64, 120, W - 128);
+
+    // Legenda colorida
+    let lx = 64;
+    empresas.forEach((emp, ei) => {
+      const cor = CORES_SET[ei % CORES_SET.length];
+      c.fillStyle = cor; c.fillRect(lx, 140, 18, 18);
+      c.fillStyle = '#E2E8F0'; c.font = '700 20px ui-monospace,monospace';
+      c.fillText(emp.tk, lx + 26, 156);
+      lx += 135;
+    });
+
+    // ── PAINEL 1: BARRAS AGRUPADAS (Escala financeira R$ bi) ──────────────────
+    const bT = 225, bH = 320, bL = 110, bR = 80;
+    c.fillStyle = '#0B1220'; c.fillRect(64, 180, W - 128, 395);
+    c.strokeStyle = 'rgba(148,163,184,0.22)'; c.lineWidth = 1.5; c.strokeRect(64, 180, W - 128, 395);
+    c.fillStyle = '#FBBF24'; c.font = '700 20px system-ui,sans-serif';
+    c.fillText(`1 · Escala financeira por exercício — ${rotBar}`, 88, 212);
+
+    const bVals = [];
+    for (const a of anos) for (const e of empresas) { const v = e.dados[a]?.[metricaBarra]; if (Number.isFinite(v)) bVals.push(v); }
+    const bMin = Math.min(0, ...(bVals.length ? bVals : [0])), bMax = Math.max(0.5, ...(bVals.length ? bVals : [1])) * 1.15;
+    const bSpan = Math.max(1e-6, bMax - bMin);
+    const byOf = (v) => bT + (1 - (v - bMin) / bSpan) * bH;
+    const by0 = byOf(0);
+
+    c.strokeStyle = 'rgba(148,163,184,0.25)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(bL, by0); c.lineTo(W - bR, by0); c.stroke();
+    const grpW = (W - bL - bR) / Math.max(1, anos.length);
+    const barW = Math.min(46, (grpW - 30) / Math.max(1, empresas.length));
+    anos.forEach((ano, ai) => {
+      const gx = bL + ai * grpW + (grpW - barW * empresas.length) / 2;
+      empresas.forEach((emp, ei) => {
+        const v = emp.dados[ano]?.[metricaBarra];
+        if (!Number.isFinite(v)) return;
+        const bx = gx + ei * barW;
+        const yv = byOf(v);
+        const top = Math.min(by0, yv), h = Math.max(3, Math.abs(yv - by0));
+        c.fillStyle = CORES_SET[ei % CORES_SET.length];
+        c.fillRect(bx, top, barW - 4, h);
+        c.fillStyle = '#E2E8F0'; c.font = '700 15px ui-monospace,monospace'; c.textAlign = 'center';
+        c.fillText(nBr(v, 1), bx + (barW - 4) / 2, top - 6, barW + 10);
+      });
+      c.fillStyle = '#CBD5E1'; c.font = '700 18px ui-monospace,monospace'; c.textAlign = 'center';
+      c.fillText(ano, bL + ai * grpW + grpW / 2, bT + bH + 24);
+    });
+    c.textAlign = 'left';
+
+    // ── PAINEL 2: LINHAS (Margens / ROE %) ────────────────────────────────────
+    const pT = 645, pH = 315, pL = 120, pR = 240;
+    c.fillStyle = '#0B1220'; c.fillRect(64, 598, W - 128, 415);
+    c.strokeStyle = 'rgba(148,163,184,0.22)'; c.lineWidth = 1.5; c.strokeRect(64, 598, W - 128, 415);
+    c.fillStyle = '#22D3EE'; c.font = '700 20px system-ui,sans-serif';
+    c.fillText(`2 · Evolução de margens e rentabilidade — ${rotLin}`, 88, 630);
+
     const vals = [];
     for (const a of anos) for (const e of empresas) { const v = e.dados[a]?.[metricaLinha]; if (Number.isFinite(v)) vals.push(v); }
     const minV = vals.length ? Math.min(...vals) - 4 : 0, maxV = vals.length ? Math.max(...vals) + 4 : 50;
     const span = Math.max(1e-6, maxV - minV);
     const xOf = (i) => pL + (i / Math.max(1, anos.length - 1)) * (W - pL - pR);
-    const yOf = (v) => pT + (1 - (v - minV) / span) * (H - pT - pB);
+    const yOf = (v) => pT + (1 - (v - minV) / span) * pH;
 
-    c.strokeStyle = 'rgba(148,163,184,0.2)'; c.lineWidth = 1;
+    c.strokeStyle = 'rgba(148,163,184,0.18)'; c.lineWidth = 1;
     for (let g = 0; g <= 4; g++) {
       const v = minV + (g / 4) * span, y = yOf(v);
       c.beginPath(); c.moveTo(pL, y); c.lineTo(W - pR, y); c.stroke();
-      c.fillStyle = '#94A3B8'; c.font = '600 18px ui-monospace,monospace'; c.textAlign = 'right';
+      c.fillStyle = '#94A3B8'; c.font = '600 17px ui-monospace,monospace'; c.textAlign = 'right';
       c.fillText(nBr(v, 0) + '%', pL - 14, y + 6);
     }
     c.textAlign = 'center';
-    anos.forEach((a, i) => { c.fillStyle = '#CBD5E1'; c.font = '700 22px ui-monospace,monospace'; c.fillText(a, xOf(i), H - 72); });
+    anos.forEach((a, i) => { c.fillStyle = '#CBD5E1'; c.font = '700 18px ui-monospace,monospace'; c.fillText(a, xOf(i), pT + pH + 34); });
     c.textAlign = 'left';
 
     empresas.forEach((emp, ei) => {
@@ -972,13 +1045,14 @@
       anos.forEach((a, i) => {
         const v = emp.dados[a]?.[metricaLinha];
         if (!Number.isFinite(v)) return;
-        c.beginPath(); c.arc(xOf(i), yOf(v), 7, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(xOf(i), yOf(v), 6, 0, Math.PI * 2); c.fill();
       });
       if (ult) {
-        c.font = '800 24px ui-monospace,monospace';
-        c.fillText(`${emp.tk} ${nBr(ult.v, 1)}%`, ult.x + 16, ult.y + 8);
+        c.font = '800 20px ui-monospace,monospace';
+        c.fillText(`${emp.tk} ${nBr(ult.v, 1)}%`, ult.x + 14, ult.y + 7, pR - 30);
       }
     });
+
     c.fillStyle = '#64748B'; c.font = '500 18px ui-monospace,monospace';
     c.fillText('diariodetrader · Demonstrações Financeiras Padronizadas (CVM DFP 2021–2025) · informativo', 64, H - 24);
     return cv.toDataURL('image/png');
@@ -1159,9 +1233,9 @@
         const d = emp.a[a];
         if (!d) continue;
         dados[a] = {
-          rec: d.rec != null ? d.rec / 1e6 : null,
-          luc: d.luc != null ? d.luc / 1e6 : null,
-          fco: d.fco != null ? d.fco / 1e6 : null,
+          rec: d.rec != null ? d.rec / 1e9 : null,
+          luc: d.luc != null ? d.luc / 1e9 : null,
+          fco: d.fco != null ? d.fco / 1e9 : null,
           margem_ebit: d.rec > 0 && d.ebit != null ? (d.ebit / d.rec) * 100 : null,
           margem_liq: d.rec > 0 && d.luc != null ? (d.luc / d.rec) * 100 : null,
           roe: d.pl > 0 && d.luc != null ? (d.luc / d.pl) * 100 : null,
@@ -1560,7 +1634,7 @@
       if (!empresas.length) { w.toast?.('Nenhuma empresa encontrada para gerar card.'); return; }
       const txt0 = el.textContent; el.disabled = true; el.textContent = el.dataset.setTg ? 'Enviando…' : 'Gerando…';
       try {
-        const dataUrl = gerarCardSetorialPng(empresas, anos, ST.setMetricaLinha);
+        const dataUrl = gerarCardSetorialPng(empresas, anos, ST.setMetricaBarra, ST.setMetricaLinha);
         const slug = empresas.map((e) => e.tk).join('-').toLowerCase().slice(0, 40);
         const nomeArq = `comparativo-setorial-${slug || 'cvm'}.png`;
         if (el.dataset.setPng) {
@@ -1661,7 +1735,20 @@
     }
     if (el.dataset.extSel) { ST.selId = el.dataset.extSel; repinta(); return; }
     if (el.dataset.extGrp) { ST.grp = el.dataset.extGrp; repinta(); return; }
-    if (el.dataset.extRefresh) { carregar(true); return; }
+    if (el.dataset.extRefresh) {
+      el.disabled = true;
+      el.textContent = 'Atualizando…';
+      try {
+        await Promise.all([carregar(true), carregarMarcosV1552(true), carregarCvmSetorialV1552(true)]);
+        w.toast?.('Dados atualizados!');
+      } catch {
+        w.toast?.('Falha ao atualizar alguns dados.');
+      } finally {
+        el.disabled = false;
+        repinta();
+      }
+      return;
+    }
     const idx = (ST.dados?.indices || []).find((x) => x.id === (el.dataset.extPng || el.dataset.extTg || el.dataset.extCopy));
     if (!idx) return;
     if (el.dataset.extCopy) {
