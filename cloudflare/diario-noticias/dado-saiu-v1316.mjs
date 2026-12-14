@@ -1072,3 +1072,69 @@ export async function semanaGlobal(env, ms, f = fetch) {
   }
   return linhasSemanaGlobal(rs, dalio && dalio.texto ? dalio : null, ciclo);
 }
+
+/** v1553 — Agregador leve somente-leitura para os 8 especialistas da Áurea e o Editorial.
+ * Não recalcula nada: apenas compacta os KVs que já existem (Extremos/Máquina do Tempo,
+ * Medo & Ganância, EWZ IV30/Skew, Índice de Surpresa 90d e últimos eventos de Saiu o Dado). */
+export function montarPulsoConselhoV1553({ ext = null, sent = null, ewz = null, regs = null, placar = null, sp = null } = {}, agora = Date.now()) {
+  const termometros = lista(ext?.indices).map((x) => ({
+    id: x.id, titulo: x.titulo, categoria: x.categoria, valor: x.valor, percentil: x.percentil,
+    status: x.status?.rot || '',
+  }));
+  const anomalias_extremas = lista(ext?.anomalias)
+    .filter((a) => a && (a.extremo || Math.abs(a.z || 0) >= 1.8 || (a.percentil != null && (a.percentil >= 88 || a.percentil <= 12))))
+    .slice(0, 6)
+    .map((a) => ({ nome: a.nome, grupo: a.grupo, px: a.px, cur: a.cur, z: a.z, percentil: a.percentil, dd52: a.dd52 }));
+  const hoje_vs_passado = lista(ext?.maquina?.hojeVsPassado).slice(0, 3).map((c) => ({
+    semana: c.d, sim_pct: c.sim,
+    depois_1m: Object.fromEntries(Object.entries(c.depois || {}).slice(0, 5).map(([k, v]) => [k, { n: v.n, s4: v.s4 }])),
+  }));
+  const ciclos = {};
+  for (const k of ['selic', 'fed']) {
+    const c = ext?.maquina?.ciclos?.[k];
+    if (c) ciclos[k] = { nome: c.nome, taxa: c.taxaAtual, status: c.statusAtual };
+  }
+  const sentimento = sent && !sent.erro ? {
+    b3: sent.b3 ? { valor: sent.b3.valor, rotulo: sent.b3.rotulo, data: sent.b3.data } : null,
+    eua: sent.eua ? { valor: sent.eua.valor, rotulo: sent.eua.rotulo, data: sent.eua.data } : null,
+    cripto: sent.cripto ? { valor: sent.cripto.valor, rotulo: sent.cripto.rotulo, data: sent.cripto.data } : null,
+  } : null;
+  const ewzArr = Array.isArray(ewz) ? ewz : (Array.isArray(ewz?.hist) ? ewz.hist : []);
+  const ewzUlt = ewzArr.length ? ewzArr[ewzArr.length - 1] : (ewz && typeof ewz === 'object' && !Array.isArray(ewz) ? ewz : null);
+  const surpresa_90d = indiceSurpresa(sp?.pontos, agora);
+  const ultimos_dados = lista(regs).slice(0, 6).map((r) => ({
+    pais: r.p, titulo: r.t || r.orig, em: r.em, veio: r.atual, esperado: r.proj, anterior: r.ant,
+    z: r.est?.z ?? null, classificacao: r.schwartz20?.classificacao?.codigo || '',
+  }));
+  return {
+    versao: 'v1553',
+    gerado_em: new Date(agora).toISOString(),
+    termometros,
+    anomalias_extremas,
+    hoje_vs_passado,
+    ciclos,
+    sentimento,
+    ewz_opcoes: ewzUlt || null,
+    surpresa_90d,
+    ultimos_dados,
+    placar_schwartz: placar?.schwartz ? { n: placar.schwartz.n, acertos: placar.schwartz.acertos, porHorizonte: placar.schwartz.porHorizonte || null } : null,
+  };
+}
+
+/** GET /v1/pulso-conselho — lê exclusivamente KVs existentes em paralelo (< 30ms, zero recálculo). */
+export async function rotaPulsoConselhoV1553(request, env, cors) {
+  const h = { 'Content-Type': 'application/json', ...cors };
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...h, 'Access-Control-Allow-Methods': 'GET, OPTIONS' } });
+  const kv = env?.NEWS_CACHE;
+  const ler = (k) => (kv ? kv.get(k, 'json').catch(() => null) : Promise.resolve(null));
+  const [ext, sent, ewz, regs, placar, sp] = await Promise.all([
+    ler('diario:extremos:v1350'),
+    ler('diario:sentimento:v1'),
+    ler('diario:ewz:iv30:v1311'),
+    ler(KV_LISTA),
+    ler(KV_PLACAR),
+    ler(KV_SURP),
+  ]);
+  const out = montarPulsoConselhoV1553({ ext, sent, ewz, regs, placar, sp }, Date.now());
+  return new Response(JSON.stringify(out), { headers: { ...h, 'Cache-Control': 'public, max-age=120' } });
+}

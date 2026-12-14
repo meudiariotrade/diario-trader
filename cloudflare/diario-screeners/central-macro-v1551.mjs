@@ -7,18 +7,25 @@
 
 const URL_DOSSIE_10 = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/dossie-macro-10.json';
 const URL_MACRO_GLOBAL = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/macro-global.json';
+const URL_MARCOS_20A = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/marcos-historicos.json';
+const URL_PULSO_CONSELHO = 'https://diario-trader.lucianosilva43567.workers.dev/v1/pulso-conselho';
 
-const RE_TEMA_MACRO = /\b(fed|fomc|cpi|pce|payroll|ism|pib|gdp|treasury|us10y|tankan|boj|jap[ãa]o|bce|ecb|europa|eurozona|hicp|selic|copom|ipca|juros|infla[çc][ãa]o|d[óo]lar|dxy|c[âa]mbio|macro|recess[ãa]o|ciclo|d[ií]vida\s+p[úu]blica)\b/i;
+const RE_TEMA_MACRO = /\b(fed|fomc|cpi|pce|payroll|ism|pib|gdp|treasury|us10y|tankan|boj|jap[ãa]o|bce|ecb|europa|eurozona|hicp|selic|copom|ipca|juros|infla[çc][ãa]o|d[óo]lar|dxy|c[âa]mbio|macro|recess[ãa]o|ciclo|d[ií]vida\s+p[úu]blica|min[ée]rio|petr[óo]leo|brent|ewz|eem|extremo|estresse|sentimento)\b/i;
 
 export async function carregarCentralMacroV1551(f = fetch) {
   const getJson = async (u) => {
     try {
-      const r = await f(u, { signal: AbortSignal.timeout(5000), cf: { cacheTtl: 3600 } });
+      const r = await f(u, { signal: AbortSignal.timeout(5000), cf: { cacheTtl: 1800 } });
       return r.ok ? await r.json() : null;
     } catch { return null; }
   };
-  const [dossie10, macroGlobal] = await Promise.all([getJson(URL_DOSSIE_10), getJson(URL_MACRO_GLOBAL)]);
-  return { dossie10, macroGlobal };
+  const [dossie10, macroGlobal, marcos, pulso] = await Promise.all([
+    getJson(URL_DOSSIE_10),
+    getJson(URL_MACRO_GLOBAL),
+    getJson(URL_MARCOS_20A),
+    getJson(URL_PULSO_CONSELHO),
+  ]);
+  return { dossie10, macroGlobal, marcos, pulso };
 }
 
 function fmtInd(ind) {
@@ -60,13 +67,28 @@ function selecionarChavesIndicadores(pergunta, inds) {
 }
 
 /**
- * Monta a fatia macroeconômica específica para cada especialista do Conselho da Áurea.
- * Retorna string vazia para Livermore/Dow (pureza técnica) ou quando não há dados/relevância.
+ * Monta a fatia de inteligência de mercado específica para cada especialista do Conselho da Áurea.
+ * - Dow: retorna '' (pureza metodológica/educacional)
+ * - Livermore: recebe APENAS EWZ opções (pressão NY) + Marcos Históricos de preço (zero fundamentos!)
+ * - Schwartz / Dalio / Markowitz / Munger: recebem apenas os sinais da sua metodologia.
  */
-export function montarFatiaMacroEspecialistaV1551(especialistaId, dossie10, macroGlobal, pergunta = '') {
+export function montarFatiaMacroEspecialistaV1551(especialistaId, dossie10, macroGlobal, pergunta = '', pulso = null, marcos = null) {
   const id = String(especialistaId || '').trim().toLowerCase();
-  if (['livermore', 'dow'].includes(id)) return '';
-  if (!dossie10?.indicadores && !macroGlobal?.paises) return '';
+  if (id === 'dow') return '';
+  if (id === 'livermore') {
+    const L = [];
+    const ewz = pulso?.ewz_opcoes;
+    const dest = (Array.isArray(marcos?.itens) ? marcos.itens : []).filter((x) => x?.destaque).slice(0, 4);
+    if (ewz && (ewz.iv30 != null || ewz.skew != null || ewz.rv != null)) {
+      L.push(`• EWZ Opções (NY): IV30 ${ewz.iv30 ?? 'n/d'}% · RV ${ewz.rv ?? 'n/d'}% · Skew ${ewz.skew ?? 'n/d'}.`);
+    }
+    for (const m of dest) {
+      L.push(`• Marco de preço (${m.n}): ${m.cur || ''}${m.preco} — ${m.rotulo} (P${m.percentil}).`);
+    }
+    return L.length ? `[INTEGRAÇÃO MERCADO · FATIA TÉCNICA/FLUXO LIVERMORE]\n${L.join('\n')}` : '';
+  }
+
+  if (!dossie10?.indicadores && !macroGlobal?.paises && !pulso && !marcos) return '';
   const ehMacro = RE_TEMA_MACRO.test(String(pergunta || ''));
   const especialistasMacro = ['schwartz', 'dalio', 'markowitz', 'munger'];
   if (!ehMacro && !especialistasMacro.includes(id)) return '';
@@ -77,17 +99,28 @@ export function montarFatiaMacroEspecialistaV1551(especialistaId, dossie10, macr
   const L = [];
 
   if (id === 'schwartz') {
-    L.push('[CENTRAL DE INTELIGÊNCIA ECONÔMICA · FATIA SCHWARTZ (10 ANOS + POLÍTICA MONETÁRIA)]');
+    L.push('[CENTRAL DE INTELIGÊNCIA ECONÔMICA · FATIA SCHWARTZ (10 ANOS + SURPRESA 90D + TERMÔMETROS)]');
     for (const k of chaves) L.push(fmtInd(inds[k]));
     for (const cod of ['840', '076', 'XM', '392']) {
       const ln = resumoPais(paises[cod]);
       if (ln) L.push(ln);
     }
+    const sp = pulso?.surpresa_90d;
+    if (sp && typeof sp === 'object') {
+      const ps = Object.entries(sp).filter(([, o]) => o?.v != null).slice(0, 5);
+      if (ps.length) L.push(`• Índice de Surpresa 90d: ${ps.map(([p, o]) => `${p} ${o.v > 0 ? '+' : ''}${o.v}σ (${o.n})`).join(' · ')}.`);
+    }
+    for (const d of (pulso?.ultimos_dados || []).slice(0, 3)) {
+      L.push(`• Divulgação recente (${d.pais}): ${d.titulo} veio ${d.veio} vs. esperado ${d.esperado ?? 'n/d'}${d.z != null ? ` (${d.z}σ)` : ''}.`);
+    }
+    for (const t of (pulso?.termometros || []).slice(0, 3)) {
+      L.push(`• Termômetro ${t.categoria || t.titulo}: ${t.valor} (P${t.percentil} · ${t.status}).`);
+    }
     return L.filter(Boolean).join('\n');
   }
 
   if (id === 'dalio') {
-    L.push('[CENTRAL DE INTELIGÊNCIA ECONÔMICA · FATIA DALIO (CICLOS, DÍVIDA E JURO REAL GLOBAL)]');
+    L.push('[CENTRAL DE INTELIGÊNCIA ECONÔMICA · FATIA DALIO (MÁQUINA DO TEMPO + CICLOS + VALUATION 20A)]');
     const c = { cortando: 0, subindo: 0, parado: 0 };
     let bce = false;
     for (const x of Object.values(paises)) {
@@ -99,16 +132,26 @@ export function montarFatiaMacroEspecialistaV1551(especialistaId, dossie10, macr
     if (c.cortando + c.subindo + c.parado > 0) {
       L.push(`• Ciclo global de bancos centrais (6m): ${c.cortando} cortando · ${c.subindo} subindo · ${c.parado} parados.`);
     }
+    for (const k of ['selic', 'fed']) {
+      if (pulso?.ciclos?.[k]) L.push(`• ${pulso.ciclos[k].nome}: ${pulso.ciclos[k].taxa} (${pulso.ciclos[k].status}).`);
+    }
     for (const cod of ['840', '076', 'XM', '392', '156']) {
       const ln = resumoPais(paises[cod]);
       if (ln) L.push(ln);
+    }
+    for (const h of (pulso?.hoje_vs_passado || []).slice(0, 2)) {
+      const dep = Object.values(h.depois_1m || {}).slice(0, 3).map((x) => `${x.n} ${x.s4 > 0 ? '+' : ''}${x.s4}%`).join(', ');
+      L.push(`• Máquina do Tempo — semana parecida ${h.semana} (${h.sim_pct}% similar): 1 mês depois ${dep || 'n/d'}.`);
+    }
+    for (const v of (marcos?.valuation_contexto || []).slice(0, 2)) {
+      L.push(`• Valuation relativo 20a — ${v.titulo}: P${v.percentil} (${v.vs_media_pct}% vs. média 20a).`);
     }
     if (inds.us_treasury_10y) L.push(fmtInd(inds.us_treasury_10y));
     return L.filter(Boolean).join('\n');
   }
 
   if (id === 'markowitz') {
-    L.push('[CENTRAL DE INTELIGÊNCIA ECONÔMICA · FATIA MARKOWITZ (JUROS LIVRES DE RISCO & REGIME CAMBIAL)]');
+    L.push('[CENTRAL DE INTELIGÊNCIA ECONÔMICA · FATIA MARKOWITZ (VOLATILIDADE, EWZ, Z-SCORE & RISCO CAMBIAL)]');
     if (inds.us_fed_rate) L.push(fmtInd(inds.us_fed_rate));
     if (inds.us_treasury_10y) L.push(fmtInd(inds.us_treasury_10y));
     for (const cod of ['840', '076', 'XM', '392']) {
@@ -117,11 +160,24 @@ export function montarFatiaMacroEspecialistaV1551(especialistaId, dossie10, macr
         L.push(`• ${g.n}: taxa livre de risco ${g.juros.v}% · juro real ${g.juroReal?.v ?? 'n/d'}% · ciclo ${g.ciclo?.fase || 'n/d'}.`);
       }
     }
+    const ewz = pulso?.ewz_opcoes;
+    if (ewz && (ewz.iv30 != null || ewz.rv != null)) {
+      L.push(`• Volatilidade EWZ (NY): IV30 ${ewz.iv30 ?? 'n/d'}% · RV ${ewz.rv ?? 'n/d'}% · Skew ${ewz.skew ?? 'n/d'}.`);
+    }
+    for (const a of (pulso?.anomalias_extremas || []).slice(0, 4)) {
+      L.push(`• Anomalia Z-Score (${a.nome}): ${a.z > 0 ? '+' : ''}${a.z}σ · P${a.percentil} · DD52s ${a.dd52}%.`);
+    }
     return L.filter(Boolean).join('\n');
   }
 
   if (id === 'munger') {
-    L.push('[CENTRAL DE INTELIGÊNCIA ECONÔMICA · FATIA MUNGER (LIMITES DE AMOSTRA & CAUSALIDADE)]');
+    L.push('[CENTRAL DE INTELIGÊNCIA ECONÔMICA · FATIA MUNGER (SENTIMENTO EXTREMO, AMOSTRA & INVERSÃO)]');
+    const s = pulso?.sentimento;
+    if (s) {
+      const ps = [['b3', 'B3'], ['eua', 'EUA'], ['cripto', 'Cripto']].filter(([k]) => s[k]?.valor != null)
+        .map(([k, n]) => `${n} ${s[k].valor} (${s[k].rotulo || ''})`);
+      if (ps.length) L.push(`• Medo & Ganância: ${ps.join(' · ')} (extremos são alerta de viés comportamental, não gatilho automático).`);
+    }
     for (const k of chaves.slice(0, 4)) {
       const ind = inds[k];
       if (!ind) continue;

@@ -143,6 +143,40 @@ export function horaDaSazonalidade(tipo, dia) {
   return uteis >= 1 && uteis <= 3;
 }
 
+/* ---------------- v1553: Extremos, Marcos Históricos (20a) e Índice de Surpresa 90d no Editorial ---------------- */
+const URL_MARCOS_V1553 = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/marcos-historicos.json';
+
+export function linhasExtremosEMarcosV1553(extremos, marcos, surp = null) {
+  const L = [];
+  const termosExt = (Array.isArray(extremos?.indices) ? extremos.indices : [])
+    .filter((x) => fin(x?.percentil) && (x.percentil >= 85 || x.percentil <= 15))
+    .slice(0, 3);
+  for (const t of termosExt) {
+    L.push(`• Termômetro ${esc(t.titulo || t.categoria)}: <b>${nBr(t.valor, 1)}</b> (percentil <b>P${nBr(t.percentil, 0)}</b> · ${esc(t.status?.rot || '')}).`);
+  }
+  const dest = (Array.isArray(marcos?.itens) ? marcos.itens : []).filter((x) => x?.destaque).slice(0, 4);
+  for (const m of dest) {
+    const seta = m.tipo_marco === 'minima' ? '⬇' : '⬆';
+    const b3 = Array.isArray(m.b3) && m.b3.length ? ` <i>(B3: ${esc(m.b3.slice(0, 3).join(', '))})</i>` : '';
+    L.push(`• ${seta} <b>${esc(m.n)}</b> (${esc(m.cur ? m.cur + ' ' : '')}${nBr(m.preco, m.casas ?? 2)}): ${esc(m.rotulo)} · P${nBr(m.percentil, 0)}${b3}.`);
+  }
+  const valsExt = (Array.isArray(marcos?.valuation_contexto) ? marcos.valuation_contexto : [])
+    .filter((v) => fin(v?.percentil) && (v.percentil <= 15 || v.percentil >= 85))
+    .slice(0, 2);
+  for (const v of valsExt) {
+    L.push(`• Valuation relativo 20a — ${esc(v.titulo)}: <b>P${nBr(v.percentil, 0)}</b> (${sinal(v.vs_media_pct, 1)}% vs. média de 20 anos).`);
+  }
+  if (surp && typeof surp === 'object') {
+    const ps = Object.entries(surp).filter(([, o]) => fin(o?.v) && Math.abs(o.v) >= 0.4).slice(0, 3);
+    if (ps.length) {
+      L.push(`• Surpresa macro 90d: ${ps.map(([p, o]) => `${esc(p)} <b>${sinal(o.v, 2)}σ</b> (${o.n})`).join(' · ')}.`);
+    }
+  }
+  if (!L.length) return [];
+  L.push('<i>Contexto histórico calculado pelo Radar de Extremos e Marcos 20a (Yahoo/CVM/KV). Passado não garante retorno futuro.</i>');
+  return L;
+}
+
 /** Junta tudo para uma edição. Falha de uma parte não derruba as outras nem a edição. */
 export async function coletarContextoEditorial(env, ms, tipo, dia, deps = {}) {
   const out = { versao: VERSAO_CONTEXTO_EDITORIAL };
@@ -156,6 +190,17 @@ export async function coletarContextoEditorial(env, ms, tipo, dia, deps = {}) {
         else out.sazonalidade[a.tk] = await obterSazonalidade(a, env, deps.fetchFn || fetch, ms);
       } catch { /* sem série, sem linha */ }
     }));
+  }
+  // v1553: reaproveita KVs existentes (Extremos + Marcos 20a) no Bom Dia, Fechamento e Revista, sem recálculo
+  if (env?.NEWS_CACHE) {
+    try { out.extremos = await env.NEWS_CACHE.get('diario:extremos:v1350', 'json'); } catch { out.extremos = null; }
+  }
+  if (deps.fetchFn || typeof fetch === 'function') {
+    try {
+      const f = deps.fetchFn || fetch;
+      const rm = await f(URL_MARCOS_V1553, { signal: AbortSignal.timeout(4000), cf: { cacheTtl: 3600 } });
+      if (rm && rm.ok) out.marcos = await rm.json();
+    } catch { out.marcos = null; }
   }
   return out;
 }
@@ -178,6 +223,8 @@ export function blocosContexto(tipo, ctx, dia) {
     const s = linhasSentimento(ctx.sentimento);
     if (s.length) B.push(['🌡️ Medo e Ganância', s]);
   }
+  const em = linhasExtremosEMarcosV1553(ctx.extremos, ctx.marcos, ctx.surpresa_90d);
+  if (em.length) B.push(['🔥 Extremos & Marcos Históricos', em]);
   if (ctx.sazonalidade) {
     const mm = tipo === 'fds' && +dia.slice(8, 10) >= 24 ? (+dia.slice(5, 7) % 12) + 1 : +dia.slice(5, 7);
     const z = linhasSazonalidade(ctx.sazonalidade, mm);

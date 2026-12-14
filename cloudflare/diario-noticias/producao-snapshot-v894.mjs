@@ -19,7 +19,7 @@ import {metricasEuaRotaV1510} from './metricas-eua-v1510.mjs';
 import {sazonalidadeRotaV1473} from './sazonalidade-v1473.mjs';
 import {bibliotecaEventosRotaV1473,velasHoraRotaV1473} from './biblioteca-eventos-v1473.mjs';
 import {coletarNoticiasV1448} from './noticias-fontes-v1448.mjs';
-import {cronDadoSaiu,cronPlacar,placarDevido,rotaDadosSaiu} from './dado-saiu-v1316.mjs';
+import {cronDadoSaiu,cronPlacar,placarDevido,rotaDadosSaiu,rotaPulsoConselhoV1553} from './dado-saiu-v1316.mjs';
 import {cronSentimento} from './sentimento-v964.mjs';
 import {scanMercadoV954,cotacaoMetaV954,agendarDiagnosticoFinnhubV954} from './cotacoes-v954.mjs';
 import {buscarFinnhubV940,mesclarFinnhubV940} from './finnhub-v940.mjs';
@@ -117,4 +117,4 @@ var Qs={async scheduled(e,t,o){if(cronSentimento(e,t,o))return;/* v1456: Máquin
 /* v1472: sazonalidade com histórico longo (Yahoo, período máximo), meses fechados e mês parcial separados. */
 const FetchOriginalV1473=Qs.fetch;Qs.fetch=async function(r,e,c){if(r.method==='GET'&&new URL(r.url).pathname==='/v1/sazonalidade')return sazonalidadeRotaV1473(r,e,E);if(r.method==='GET'&&new URL(r.url).pathname==='/v1/biblioteca-eventos')return bibliotecaEventosRotaV1473(r,e,E);if(r.method==='GET'&&new URL(r.url).pathname==='/v1/candles'&&['60m1a','1d5a'].includes(new URL(r.url).searchParams.get('intervalo')))return velasHoraRotaV1473(r,e,E);return FetchOriginalV1473.call(this,r,e,c)};
 /* v1510: métricas fundamentais de ações dos EUA (SEC, Finnhub e TradingView, com fonte e data). */
-const FetchOriginalV1510=Qs.fetch;Qs.fetch=async function(r,e,c){if(r.method==='GET'&&new URL(r.url).pathname==='/v1/metricas-eua')return metricasEuaRotaV1510(r,e,E);return FetchOriginalV1510.call(this,r,e,c)};export{ttlCotacoesV1022,us as X_PERFIS,Ye as agruparEventos,ws as coletarMercado,bs as coletarMercadoAgora,Ss as coletarNoticias,Qs as default,hs as deveColetar,ls as jurosAgora,ms as lerRSS,fs as lerSECAtom,gs as lerX,Mt as tema};
+const FetchOriginalV1510=Qs.fetch;Qs.fetch=async function(r,e,c){const p=new URL(r.url).pathname;if(r.method==='GET'&&p==='/v1/metricas-eua')return metricasEuaRotaV1510(r,e,E);if((r.method==='GET'||r.method==='OPTIONS')&&p==='/v1/pulso-conselho')return rotaPulsoConselhoV1553(r,e,E);return FetchOriginalV1510.call(this,r,e,c)};export{ttlCotacoesV1022,us as X_PERFIS,Ye as agruparEventos,ws as coletarMercado,bs as coletarMercadoAgora,Ss as coletarNoticias,Qs as default,hs as deveColetar,ls as jurosAgora,ms as lerRSS,fs as lerSECAtom,gs as lerX,Mt as tema};
