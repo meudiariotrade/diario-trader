@@ -85168,14 +85168,22 @@ function setupsAplica() {
   }
   const a = e.querySelector('input[name="setup"]');
   if (a && !e.querySelector("[data-setup-pick]")) {
+    const wrap = document.createElement("div");
+    wrap.style.marginTop = "6px";
+    const lbl = document.createElement("div");
+    ((lbl.className = "mut sm"),
+      (lbl.dataset.setupLabel = "1"),
+      (lbl.style.marginBottom = "4px"),
+      (lbl.textContent = "Etiquetas de Diário (sem sinal automático)"));
     const o = document.createElement("div");
     ((o.className = "chips2"),
-      (o.style.marginTop = "6px"),
       (o.innerHTML = SETUPS_PADRAO.map(
         (s) =>
           `<button type="button" class="${T.setup === s ? "on" : ""}" data-setup-pick="${esc(s)}">${esc(s)}</button>`,
       ).join("")),
-      (a.closest("label") || a).insertAdjacentElement("afterend", o));
+      wrap.appendChild(lbl),
+      wrap.appendChild(o),
+      (a.closest("label") || a).insertAdjacentElement("afterend", wrap));
   }
 }
 document.addEventListener("click", (e) => {
