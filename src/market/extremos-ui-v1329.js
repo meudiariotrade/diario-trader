@@ -11,7 +11,7 @@
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
   const LS_KEY = 'diario-extremos-cache-v1456';
   const CACHE_MS = 15 * 60e3;
-  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '', profit: {} };
+  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '', profit: {}, marcosDados: null, marcosLoad: false, marcosGrp: 'destaques', valSel: 'eem_spy', cvmDados: null, cvmLoad: false, setPreset: 'educacao', setTickers: 'CSED3, VTRU3, YDUQ3, COGN3', setMetricaBarra: 'rec', setMetricaLinha: 'margem_ebit' };
 
   // v1347: ícones em traço (sem emoji), herdam a cor do botão.
   const ico = (d) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:6px">${d}</svg>`;
@@ -796,6 +796,285 @@
     }
   }, true);
 
+  /* ---------- v1552: Marcos Históricos ("Nível Não Visto Desde..."), Valuation em Contexto 20a e Comparativo Setorial CVM ---------- */
+  const PRESETS_SETORIAIS = Object.freeze({
+    educacao: { n: 'Educação', tks: 'CSED3, VTRU3, YDUQ3, COGN3' },
+    mineracao: { n: 'Mineração & Siderurgia', tks: 'VALE3, CSNA3, GGBR4, USIM5' },
+    petroleo: { n: 'Petróleo & Gás', tks: 'PETR4, PRIO3, RECV3, BRAV3' },
+    bancos: { n: 'Bancos', tks: 'ITUB4, BBAS3, BBDC4, SANB11' },
+    varejo: { n: 'Varejo & Consumo', tks: 'LREN3, RADL3, ABEV3, MGLU3' },
+    eletricas: { n: 'Elétricas', tks: 'ELET3, EGIE3, EQTL3, TAEE11' },
+  });
+  const CORES_SET = ['#22C55E', '#38BDF8', '#F97316', '#A78BFA', '#F43F5E', '#EAB308'];
+
+  async function carregarMarcosV1552() {
+    if (ST.marcosDados || ST.marcosLoad) return;
+    ST.marcosLoad = true;
+    try {
+      const r = await fetch('dados-publicos/marcos-historicos.json', { signal: AbortSignal.timeout(12000) });
+      if (r.ok) ST.marcosDados = await r.json();
+    } catch {}
+    finally { ST.marcosLoad = false; if (ST.modo === 'marcos') repinta(); }
+  }
+
+  async function carregarCvmSetorialV1552() {
+    if (ST.cvmDados || ST.cvmLoad) return;
+    ST.cvmLoad = true;
+    try {
+      const r = await fetch('dados-publicos/cvm-historico.json', { signal: AbortSignal.timeout(15000) });
+      if (r.ok) ST.cvmDados = await r.json();
+    } catch {}
+    finally { ST.cvmLoad = false; if (ST.modo === 'setorial') repinta(); }
+  }
+
+  function graficoRazao20aSvg(obj) {
+    const S = Array.isArray(obj?.serie) ? obj.serie : [];
+    if (S.length < 6) return '';
+    const W = 760, H = 250, pL = 54, pR = 24, pT = 20, pB = 34;
+    const vals = S.map((x) => x[1]);
+    const minV = Math.min(...vals, obj.media || vals[0]) * 0.94;
+    const maxV = Math.max(...vals, obj.media || vals[0]) * 1.04;
+    const span = Math.max(1e-6, maxV - minV);
+    const xOf = (i) => pL + (i / Math.max(1, S.length - 1)) * (W - pL - pR);
+    const yOf = (v) => pT + (1 - (v - minV) / span) * (H - pT - pB);
+    const pts = S.map((x, i) => `${xOf(i).toFixed(1)},${yOf(x[1]).toFixed(1)}`).join(' ');
+    const yMed = yOf(obj.media);
+    const yAtu = yOf(obj.atual);
+    const anos = [];
+    for (let i = 0; i < S.length; i += Math.max(1, Math.floor(S.length / 6))) {
+      anos.push(`<text x="${xOf(i).toFixed(1)}" y="${H - 10}" fill="#94A3B8" font-size="11" text-anchor="middle">${esc(String(S[i][0]).slice(0, 4))}</text>`);
+    }
+    const fmtR = (v) => (v < 0.1 ? Number(v).toFixed(4) : v < 10 ? Number(v).toFixed(2) : Math.round(v).toLocaleString('pt-BR'));
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:#0B1220;border-radius:10px">
+      <line x1="${pL}" y1="${yMed.toFixed(1)}" x2="${W - pR}" y2="${yMed.toFixed(1)}" stroke="#94A3B8" stroke-dasharray="5 5" stroke-width="1.3"/>
+      <text x="${W - pR - 4}" y="${(yMed - 5).toFixed(1)}" fill="#94A3B8" font-size="11" text-anchor="end">Média 20a: ${fmtR(obj.media)}</text>
+      <line x1="${pL}" y1="${yAtu.toFixed(1)}" x2="${W - pR}" y2="${yAtu.toFixed(1)}" stroke="#F472B6" stroke-width="1.4" opacity="0.85"/>
+      <polyline fill="none" stroke="#38BDF8" stroke-width="2" points="${pts}"/>
+      <circle cx="${xOf(S.length - 1).toFixed(1)}" cy="${yAtu.toFixed(1)}" r="4.2" fill="#F472B6"/>
+      <text x="${pL - 6}" y="${pT + 6}" fill="#94A3B8" font-size="10" text-anchor="end">${fmtR(maxV)}</text>
+      <text x="${pL - 6}" y="${H - pB}" fill="#94A3B8" font-size="10" text-anchor="end">${fmtR(minV)}</text>
+      ${anos.join('')}
+    </svg>`;
+  }
+
+  function renderMarcosValuation() {
+    if (!ST.marcosDados) {
+      void carregarMarcosV1552();
+      return `<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">${ST.marcosLoad ? 'Carregando 46 ativos globais e ações BR/EUA (20 anos)…' : 'Dados de Marcos Históricos indisponíveis no momento.'}</p></div>`;
+    }
+    const M = ST.marcosDados;
+    const grupos = [
+      ['destaques', `Destaques ≥18m (${M.total_destaques || 0})`],
+      ['todos', `Todos (${M.total_ativos || 0})`],
+      ['Commodities', 'Commodities'],
+      ['Cripto', 'Cripto'],
+      ['Índices', 'Índices'],
+      ['Moedas & Juros', 'Moedas & Juros'],
+      ['Ações BR', 'Ações BR'],
+      ['Ações EUA', 'Ações EUA'],
+    ];
+    const chips = grupos.map(([k, rot]) => `<button type="button" class="btn s ${ST.marcosGrp === k ? 'on' : ''}" data-mh-grp="${esc(k)}">${esc(rot)}</button>`).join('');
+    const filtrados = (M.itens || []).filter((x) => {
+      if (ST.marcosGrp === 'destaques') return x.destaque;
+      if (ST.marcosGrp === 'todos') return true;
+      return x.grp === ST.marcosGrp;
+    });
+    const linhas = filtrados.map((x) => {
+      const corBadge = x.tipo_marco === 'minima' ? '#F87171' : x.tipo_marco === 'maxima' ? '#34D399' : '#94A3B8';
+      const icone = x.tipo_marco === 'minima' ? '⬇' : x.tipo_marco === 'maxima' ? '⬆' : '•';
+      const b3Html = Array.isArray(x.b3) && x.b3.length ? `<small class="mut" style="display:block;font-size:11px">Impacto B3: ${esc(x.b3.join(' · '))}</small>` : '';
+      return `<tr class="${x.destaque ? 'ext1329-row-ext' : ''}">
+        <td><b>${esc(x.n)}</b><small class="mut" style="display:block;font-size:11px">${esc(x.grp)} · desde ${esc(String(x.desde_serie || '').slice(0, 4))}</small>${b3Html}</td>
+        <td class="num"><b>${esc(x.cur ? x.cur + ' ' : '')}${nBr(x.preco, x.casas)}</b></td>
+        <td><span style="color:${corBadge};font-weight:700">${icone} ${esc(x.rotulo)}</span></td>
+        <td class="num"><b>P${nBr(x.percentil, 0)}</b></td>
+        <td class="num ${x.dist_topo_pct <= -25 ? 'r' : ''}">${sinal(x.dist_topo_pct, 1)}</td>
+      </tr>`;
+    }).join('');
+
+    const vals = M.valuation_contexto || [];
+    const valObj = vals.find((v) => v.id === ST.valSel) || vals[0];
+    const valBtns = vals.map((v) => `<button type="button" class="btn s ${valObj && v.id === valObj.id ? 'on' : ''}" data-mh-val="${esc(v.id)}">${esc(v.titulo.split(' (')[0])}</button>`).join('');
+
+    const topCx = (M.top_caixa_cvm || []).slice(0, 12).map((c) => `<tr>
+      <td><b>${esc(c.ticker)}</b><small class="mut" style="display:block;font-size:11px">${esc(String(c.nome || '').slice(0, 34))}</small></td>
+      <td class="num">R$ ${nBr(c.receita_mi / 1000, 1)} bi</td>
+      <td class="num g">R$ ${nBr(c.fco_mi / 1000, 2)} bi</td>
+      <td class="num"><b>${nBr(c.fco_sobre_pl_pct, 1)}%</b></td>
+      <td class="num">${nBr(c.margem_fco_pct, 1)}%</td>
+      <td><small class="${/Checar/.test(c.alerta) ? 'r' : 'g'}">${esc(c.alerta)}</small></td>
+    </tr>`).join('');
+
+    return `
+      <section class="v4-card">
+        <small class="ext1329-kick">RADAR DE MARCOS HISTÓRICOS · 20 ANOS</small>
+        <h3 style="margin:2px 0 4px">Ativos em nível não visto há anos</h3>
+        <p class="sm mut" style="margin:0 0 10px">Monitoramento automático de <b>${M.total_ativos} ativos</b> (Minério FEF2!, Petróleo Brent/WTI, Cobre, Ouro, BTC, ETH, Índices, Moedas e Ações líderes BR/EUA). Destaque automático quando o preço rompe mínima ou máxima de ≥ 18 meses.</p>
+        <div class="ext1329-fbar" role="group" aria-label="Filtrar marcos históricos">${chips}</div>
+        <div class="v4-tablewrap" style="overflow-x:auto">
+          <table class="v4-table ext1329-tbl">
+            <thead><tr><th>Ativo</th><th class="num">Preço</th><th>Marco Histórico</th><th class="num">Percentil</th><th class="num">Vs. Topo</th></tr></thead>
+            <tbody>${linhas || '<tr><td colspan="5" class="mut">Nenhum ativo neste filtro.</td></tr>'}</tbody>
+          </table>
+        </div>
+      </section>
+      ${valObj ? `<section class="v4-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <div>
+            <small class="ext1329-kick">VALUATION RELATIVO EM CONTEXTO · 20 ANOS</small>
+            <h3 style="margin:2px 0 0">${esc(valObj.titulo)}</h3>
+            <small class="mut">${esc(valObj.sub)} · Atual: <b>P${valObj.percentil}</b> (${sinal(valObj.vs_media_pct, 1)} vs. média 20a)</small>
+          </div>
+          <div class="ext1329-fbar" style="margin:0">${valBtns}</div>
+        </div>
+        ${graficoRazao20aSvg(valObj)}
+      </section>` : ''}
+      ${topCx ? `<section class="v4-card">
+        <small class="ext1329-kick">GERAÇÃO DE CAIXA NO SPOT · CVM B3</small>
+        <h3 style="margin:2px 0 4px">Top geradoras de caixa operacional (FCO / PL · CVM)</h3>
+        <p class="sm mut" style="margin:0 0 8px">Empresas da B3 com receita ≥ R$ 500M e maior caixa operacional sobre patrimônio líquido no último exercício auditado CVM.</p>
+        <div class="v4-tablewrap" style="overflow-x:auto">
+          <table class="v4-table ext1329-tbl">
+            <thead><tr><th>Empresa</th><th class="num">Receita</th><th class="num">FCO</th><th class="num">FCO/PL</th><th class="num">Margem FCO</th><th>Qualidade</th></tr></thead>
+            <tbody>${topCx}</tbody>
+          </table>
+        </div>
+      </section>` : ''}`;
+  }
+
+  function graficoSetorialBarrasSvg(anos, empresas, metrica) {
+    const W = 760, H = 230, pL = 56, pR = 16, pT = 22, pB = 34;
+    const vals = [];
+    for (const a of anos) for (const e of empresas) { const v = e.dados[a]?.[metrica]; if (Number.isFinite(v)) vals.push(v); }
+    if (!vals.length) return '<p class="sm mut">Sem dados numéricos suficientes para barras.</p>';
+    const minV = Math.min(0, ...vals), maxV = Math.max(0.1, ...vals) * 1.12;
+    const span = Math.max(1e-6, maxV - minV);
+    const yOf = (v) => pT + (1 - (v - minV) / span) * (H - pT - pB);
+    const y0 = yOf(0);
+    const grpW = (W - pL - pR) / Math.max(1, anos.length);
+    const barW = Math.min(26, (grpW - 14) / Math.max(1, empresas.length));
+    const bars = [];
+    anos.forEach((ano, ai) => {
+      const gx = pL + ai * grpW + (grpW - barW * empresas.length) / 2;
+      empresas.forEach((emp, ei) => {
+        const v = emp.dados[ano]?.[metrica];
+        if (!Number.isFinite(v)) return;
+        const bx = gx + ei * barW;
+        const yv = yOf(v);
+        const top = Math.min(y0, yv), h = Math.max(2, Math.abs(yv - y0));
+        bars.push(`<rect x="${bx.toFixed(1)}" y="${top.toFixed(1)}" width="${(barW - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${CORES_SET[ei % CORES_SET.length]}"/>`);
+        bars.push(`<text x="${(bx + barW / 2 - 1).toFixed(1)}" y="${(top - 4).toFixed(1)}" fill="#CBD5E1" font-size="9" text-anchor="middle">${nBr(v, 1)}</text>`);
+      });
+      bars.push(`<text x="${(pL + ai * grpW + grpW / 2).toFixed(1)}" y="${H - 10}" fill="#94A3B8" font-size="11" text-anchor="middle">${esc(ano)}</text>`);
+    });
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:#0B1220;border-radius:10px">
+      <line x1="${pL}" y1="${y0.toFixed(1)}" x2="${W - pR}" y2="${y0.toFixed(1)}" stroke="#334155" stroke-width="1"/>
+      ${bars.join('')}
+    </svg>`;
+  }
+
+  function graficoSetorialLinhasSvg(anos, empresas, metrica) {
+    const W = 760, H = 230, pL = 52, pR = 64, pT = 22, pB = 34;
+    const vals = [];
+    for (const a of anos) for (const e of empresas) { const v = e.dados[a]?.[metrica]; if (Number.isFinite(v)) vals.push(v); }
+    if (!vals.length) return '<p class="sm mut">Sem dados numéricos suficientes para linhas.</p>';
+    const minV = Math.min(...vals) - 3, maxV = Math.max(...vals) + 3;
+    const span = Math.max(1e-6, maxV - minV);
+    const xOf = (i) => pL + (i / Math.max(1, anos.length - 1)) * (W - pL - pR);
+    const yOf = (v) => pT + (1 - (v - minV) / span) * (H - pT - pB);
+    const linhas = [];
+    empresas.forEach((emp, ei) => {
+      const cor = CORES_SET[ei % CORES_SET.length];
+      const pts = [];
+      let ult = null;
+      anos.forEach((ano, ai) => {
+        const v = emp.dados[ano]?.[metrica];
+        if (!Number.isFinite(v)) return;
+        const px = xOf(ai), py = yOf(v);
+        pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+        ult = { px, py, v };
+      });
+      if (pts.length >= 2) linhas.push(`<polyline fill="none" stroke="${cor}" stroke-width="2.2" points="${pts.join(' ')}"/>`);
+      anos.forEach((ano, ai) => {
+        const v = emp.dados[ano]?.[metrica];
+        if (Number.isFinite(v)) linhas.push(`<circle cx="${xOf(ai).toFixed(1)}" cy="${yOf(v).toFixed(1)}" r="3.4" fill="${cor}"/>`);
+      });
+      if (ult) linhas.push(`<text x="${(ult.px + 6).toFixed(1)}" y="${(ult.py + 3).toFixed(1)}" fill="${cor}" font-size="10.5" font-weight="700">${esc(emp.tk)} ${nBr(ult.v, 1)}%</text>`);
+    });
+    const xLbls = anos.map((ano, ai) => `<text x="${xOf(ai).toFixed(1)}" y="${H - 10}" fill="#94A3B8" font-size="11" text-anchor="middle">${esc(ano)}</text>`).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:#0B1220;border-radius:10px">
+      <text x="${pL - 6}" y="${pT + 6}" fill="#94A3B8" font-size="10" text-anchor="end">${nBr(maxV, 0)}%</text>
+      <text x="${pL - 6}" y="${H - pB}" fill="#94A3B8" font-size="10" text-anchor="end">${nBr(minV, 0)}%</text>
+      ${linhas.join('')}
+      ${xLbls}
+    </svg>`;
+  }
+
+  function renderComparativoSetorial() {
+    if (!ST.cvmDados) {
+      void carregarCvmSetorialV1552();
+      return `<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">${ST.cvmLoad ? 'Carregando base oficial CVM (2016–2025)…' : 'Base CVM indisponível no momento.'}</p></div>`;
+    }
+    const H = ST.cvmDados;
+    const tks = String(ST.setTickers || '').toUpperCase().split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
+    const anos = ['2021', '2022', '2023', '2024', '2025'];
+    const empresas = tks.map((tk) => {
+      const cnpj = H.tickers?.[tk] || H.tickers?.[tk.replace(/\d+$/, '3')] || H.tickers?.[tk.replace(/\d+$/, '4')];
+      const emp = cnpj ? H.empresas?.[cnpj] : null;
+      if (!emp?.a) return null;
+      const dados = {};
+      for (const a of anos) {
+        const d = emp.a[a];
+        if (!d) continue;
+        dados[a] = {
+          rec: d.rec != null ? d.rec / 1e6 : null, // R$ bi
+          luc: d.luc != null ? d.luc / 1e6 : null,
+          fco: d.fco != null ? d.fco / 1e6 : null,
+          margem_ebit: d.rec > 0 && d.ebit != null ? (d.ebit / d.rec) * 100 : null,
+          margem_liq: d.rec > 0 && d.luc != null ? (d.luc / d.rec) * 100 : null,
+          roe: d.pl > 0 && d.luc != null ? (d.luc / d.pl) * 100 : null,
+        };
+      }
+      return { tk, nome: emp.n, dados };
+    }).filter(Boolean);
+
+    const presetsHtml = Object.entries(PRESETS_SETORIAIS).map(([k, p]) =>
+      `<button type="button" class="btn s ${ST.setPreset === k ? 'on' : ''}" data-set-preset="${esc(k)}">${esc(p.n)}</button>`
+    ).join('');
+    const legenda = empresas.map((e, i) => `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:12px;font-size:12px"><i style="width:10px;height:10px;border-radius:2px;background:${CORES_SET[i % CORES_SET.length]};display:inline-block"></i><b>${esc(e.tk)}</b></span>`).join('');
+    const mbarBtns = [['rec', 'Receita (R$ bi)'], ['luc', 'Lucro Líq. (R$ bi)'], ['fco', 'Caixa Op. FCO (R$ bi)']].map(([k, rot]) =>
+      `<button type="button" class="btn s ${ST.setMetricaBarra === k ? 'on' : ''}" data-set-mbar="${k}">${rot}</button>`
+    ).join('');
+    const mlinBtns = [['margem_ebit', 'Margem EBIT (%)'], ['margem_liq', 'Margem Líquida (%)'], ['roe', 'ROE (%)']].map(([k, rot]) =>
+      `<button type="button" class="btn s ${ST.setMetricaLinha === k ? 'on' : ''}" data-set-mlin="${k}">${rot}</button>`
+    ).join('');
+
+    return `
+      <section class="v4-card">
+        <small class="ext1329-kick">COMPARATIVO SETORIAL · DADOS OFICIAIS CVM (2021–2025)</small>
+        <h3 style="margin:2px 0 6px">Evolução comparada por empresa</h3>
+        <div class="ext1329-fbar" role="group" aria-label="Setores prontos">${presetsHtml}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px">
+          <input id="set1552-inp" type="text" value="${esc(ST.setTickers)}" placeholder="Ex.: CSED3, VTRU3, YDUQ3, COGN3" style="flex:1;min-width:200px;padding:7px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg2);color:var(--tx)"/>
+          <button type="button" class="btn s on" data-set-go="1">Comparar</button>
+        </div>
+        <div style="margin-bottom:10px">${legenda || '<span class="sm mut">Digite 2 a 6 tickers da B3 presentes na CVM.</span>'}</div>
+        ${empresas.length ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin:10px 0 6px">
+            <b class="sm">1 · Escala financeira por exercício (R$ bi)</b>
+            <div class="ext1329-fbar" style="margin:0">${mbarBtns}</div>
+          </div>
+          ${graficoSetorialBarrasSvg(anos, empresas, ST.setMetricaBarra)}
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin:16px 0 6px">
+            <b class="sm">2 · Evolução de margens e rentabilidade (%)</b>
+            <div class="ext1329-fbar" style="margin:0">${mlinBtns}</div>
+          </div>
+          ${graficoSetorialLinhasSvg(anos, empresas, ST.setMetricaLinha)}
+          <p class="sm mut" style="margin:10px 0 0">Fonte: Demonstrações Financeiras Padronizadas oficiais (CVM DFP 2021–2025).</p>
+        ` : '<p class="sm mut">Nenhuma das empresas digitadas foi encontrada na base CVM.</p>'}
+      </section>`;
+  }
+
   function conteudoHtml() {
     if (ST.loading && !ST.dados) {
       return '<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">Calculando Máquina do Tempo (2007–hoje): termômetros, eventos e ciclos de juros…</p></div>';
@@ -806,13 +1085,15 @@
     const D = ST.dados || { indices: [], anomalias: [] };
     const indices = D.indices || [];
     const sel = indices.find((x) => x.id === ST.selId) || indices[0];
-    if (!sel) return '<div class="v4-card" style="padding:18px"><p class="mut">Nenhum indicador disponível.</p></div>';
+    if (!sel && ST.modo !== 'marcos' && ST.modo !== 'setorial') return '<div class="v4-card" style="padding:18px"><p class="mut">Nenhum indicador disponível.</p></div>';
 
     const modoTabs = `
       <div class="mt1341-subtabs" role="tablist" aria-label="Visões da Máquina do Tempo">
         <button type="button" class="btn s ${ST.modo === 'termometros' ? 'on' : ''}" data-mt-modo="termometros">Termômetros</button>
         <button type="button" class="btn s ${ST.modo === 'timeline' ? 'on' : ''}" data-mt-modo="timeline">Linha do Tempo</button>
         <button type="button" class="btn s ${ST.modo === 'cenarios' ? 'on' : ''}" data-mt-modo="cenarios">Juros &amp; Cenários</button>
+        <button type="button" class="btn s ${ST.modo === 'marcos' ? 'on' : ''}" data-mt-modo="marcos">Marcos &amp; Valuation</button>
+        <button type="button" class="btn s ${ST.modo === 'setorial' ? 'on' : ''}" data-mt-modo="setorial">Comparativo Setorial</button>
       </div>`;
 
     const cabecalho = `
@@ -829,6 +1110,8 @@
 
     if (ST.modo === 'timeline') return cabecalho + renderLinhaTempo(D);
     if (ST.modo === 'cenarios') return cabecalho + renderJurosCenarios(D);
+    if (ST.modo === 'marcos') return cabecalho + renderMarcosValuation();
+    if (ST.modo === 'setorial') return cabecalho + renderComparativoSetorial();
 
     const tabs = indices.map((x) =>
       `<button type="button" class="ext1329-tab ${x.id === sel.id ? 'on' : ''}" data-ext-sel="${esc(x.id)}">
@@ -1089,10 +1372,16 @@
   }
 
   d.addEventListener('click', async (ev) => {
-    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea],[data-mt-ev-png],[data-mt-ev-tg],[data-mt-an-png],[data-mt-an-tg]');
+    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea],[data-mt-ev-png],[data-mt-ev-tg],[data-mt-an-png],[data-mt-an-tg],[data-mh-grp],[data-mh-val],[data-set-preset],[data-set-mbar],[data-set-mlin],[data-set-go]');
     if (!el) return;
     ev.preventDefault();
     if (el.dataset.mtModo) { ST.modo = el.dataset.mtModo; ST.evSel = ''; repinta(); return; }
+    if (el.dataset.mhGrp) { ST.marcosGrp = el.dataset.mhGrp; repinta(); return; }
+    if (el.dataset.mhVal) { ST.valSel = el.dataset.mhVal; repinta(); return; }
+    if (el.dataset.setPreset) { const p = PRESETS_SETORIAIS[el.dataset.setPreset]; if (p) { ST.setPreset = el.dataset.setPreset; ST.setTickers = p.tks; repinta(); } return; }
+    if (el.dataset.setMbar) { ST.setMetricaBarra = el.dataset.setMbar; repinta(); return; }
+    if (el.dataset.setMlin) { ST.setMetricaLinha = el.dataset.setMlin; repinta(); return; }
+    if (el.dataset.setGo) { const inp = d.getElementById('set1552-inp'); if (inp) { ST.setTickers = inp.value; ST.setPreset = ''; repinta(); } return; }
     if (el.dataset.mtCat) { ST.evCat = el.dataset.mtCat; ST.evSel = ''; repinta(); return; }
     if (el.dataset.mtEv) { ST.evSel = el.dataset.mtEv; repinta(); return; }
     if (el.dataset.mtBack) { ST.evSel = ''; repinta(); return; }

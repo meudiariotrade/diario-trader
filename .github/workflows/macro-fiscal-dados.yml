@@ -52,13 +52,16 @@ jobs:
       - name: Central de Inteligência Econômica — dossiê 10 anos dos 10 indicadores (FRED, BCE, BOJ/TV · v1551)
         continue-on-error: true
         run: node scripts/atualizar-dossie-macro.mjs
+      - name: Radar de Marcos Históricos 20a (46 ativos, Minério FEF2!, EEM/SPY e caixa CVM · v1552)
+        continue-on-error: true
+        run: node scripts/atualizar-marcos-historicos.mjs
       - name: Publicar dados públicos macro/fiscais se mudaram
         run: |
-          if [ -n "$(git status --porcelain dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json dados-publicos/focus-ipca.json dados-publicos/arcabouco-fiscal.json dados-publicos/fred-eua.json dados-publicos/us10y-historia.json dados-publicos/macro-historica.json dados-publicos/ciclo-economico.json dados-publicos/dossie-macro-10.json)" ]; then
+          if [ -n "$(git status --porcelain dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json dados-publicos/focus-ipca.json dados-publicos/arcabouco-fiscal.json dados-publicos/fred-eua.json dados-publicos/us10y-historia.json dados-publicos/macro-historica.json dados-publicos/ciclo-economico.json dados-publicos/dossie-macro-10.json dados-publicos/marcos-historicos.json)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            for f in dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json dados-publicos/focus-ipca.json dados-publicos/arcabouco-fiscal.json dados-publicos/fred-eua.json dados-publicos/us10y-historia.json dados-publicos/macro-historica.json dados-publicos/ciclo-economico.json dados-publicos/dossie-macro-10.json; do [ -f "$f" ] && git add "$f"; done
-            git commit -m "dados: atualiza termômetro fiscal, macro global, Focus, Arcabouço, FRED EUA e dossiê macro"
+            for f in dados-publicos/macro-fiscal.json dados-publicos/rf-series.json dados-publicos/macro-global.json dados-publicos/focus-ipca.json dados-publicos/arcabouco-fiscal.json dados-publicos/fred-eua.json dados-publicos/us10y-historia.json dados-publicos/macro-historica.json dados-publicos/ciclo-economico.json dados-publicos/dossie-macro-10.json dados-publicos/marcos-historicos.json; do [ -f "$f" ] && git add "$f"; done
+            git commit -m "dados: atualiza termômetro fiscal, macro global, Focus, Arcabouço, FRED EUA, dossiê macro e marcos históricos"
             git push
           fi
 

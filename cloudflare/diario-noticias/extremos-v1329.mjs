@@ -39,12 +39,16 @@ export const ATIVOS_EXTREMOS = Object.freeze([
   { k: 'ief', s: 'IEF', n: 'Treasuries 7–10Y', grp: 'Crédito', cur: 'US$', casas: 2, range: '20y' },
   { k: 'ibov', s: '^BVSP', n: 'Ibovespa', grp: 'Ações BR', cur: '', casas: 0, range: '20y' },
   { k: 'ewz', s: 'EWZ', n: 'EWZ (Brasil NY)', grp: 'Ações BR', cur: 'US$', casas: 2, range: '20y' },
+  { k: 'eem', s: 'EEM', n: 'Emergentes (EEM)', grp: 'Ações Globais', cur: 'US$', casas: 2, range: '20y' },
   { k: 'brl', s: 'BRL=X', n: 'Dólar (USD/BRL)', grp: 'Moedas', cur: 'R$', casas: 2, range: '20y' },
   { k: 'dxy', s: 'DX-Y.NYB', n: 'DXY (Índice Dólar)', grp: 'Moedas', cur: '', casas: 2, range: '20y' },
   { k: 'eur', s: 'EURUSD=X', n: 'Euro (EUR/USD)', grp: 'Moedas', cur: '', casas: 4, range: '20y' },
   { k: 'jpy', s: 'JPY=X', n: 'Iene (USD/JPY)', grp: 'Moedas', cur: '', casas: 2, range: '20y' },
   { k: 'ouro', s: 'GC=F', n: 'Ouro', grp: 'Commodities', cur: 'US$', casas: 0, range: '20y' },
   { k: 'wti', s: 'CL=F', n: 'Petróleo WTI', grp: 'Commodities', cur: 'US$', casas: 2, range: '20y' },
+  { k: 'brent', s: 'BZ=F', n: 'Petróleo Brent', grp: 'Commodities', cur: 'US$', casas: 2, range: '20y' },
+  { k: 'minerio', s: 'TIO=F', n: 'Minério de Ferro (FEF2!)', grp: 'Commodities', cur: 'US$', casas: 2, range: '20y' },
+  { k: 'cobre', s: 'HG=F', n: 'Cobre', grp: 'Commodities', cur: 'US$', casas: 2, range: '20y' },
   { k: 'us10y', s: '^TNX', n: 'Treasury 10Y', grp: 'Juros', cur: '', casas: 2, range: '20y' },
 ]);
 
@@ -65,10 +69,10 @@ export function parseYahooWeekly(json) {
     if (out.length && out[out.length - 1].d === d) out[out.length - 1].c = c;
     else out.push({ d, c });
   }
-  // v1347: a barra semanal da semana corrente pode vir defasada; usa o último preço de mercado
-  // (meta.regularMarketPrice) quando ele é posterior ao início da última barra.
+  // v1347 + v1552: usa regularMarketPrice apenas se posterior à última barra e dentro de ±35% (evita metadado corrompido em futuros como TIO=F).
   const px = Number(res?.meta?.regularMarketPrice), tMeta = Number(res?.meta?.regularMarketTime);
-  if (out.length && Number.isFinite(px) && px > 0 && Number.isFinite(tMeta) && tMeta * 1000 >= Date.parse(out[out.length - 1].d)) {
+  const ult = out[out.length - 1]?.c;
+  if (out.length && Number.isFinite(px) && px > 0 && ult > 0 && Math.abs(px / ult - 1) <= 0.35 && Number.isFinite(tMeta) && tMeta * 1000 >= Date.parse(out[out.length - 1].d)) {
     out[out.length - 1].c = px;
   }
   return out;
