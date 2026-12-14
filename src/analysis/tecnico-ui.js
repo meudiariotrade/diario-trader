@@ -85,7 +85,7 @@ function candidates(s,m,snapshot){
   const ticker=String(row.ticker||'').toUpperCase(),market=region;
   const liq=Number(region==='BR'?row.liquidez_diaria_brl:row.avg_daily_volume_usd);
   return {ticker,market,name:row.empresa||row.company_name||ticker,bdr:row.bdr_ticker||'',liquidity:Number.isFinite(liq)?liq:0,fund:Number(row[region==='BR'?'score_quant_br':'score_quant_us'])||null,
-   fundamentals:Object.fromEntries(['eps_growth_yoy','eps_growth_qoq','eps_growth_annual_3y','roe','institutional_sponsorship_verified'].map(k=>[k,typeof row[k]==='number'&&Number.isFinite(row[k])?row[k]:row[k]===true?true:null]))};
+   fundamentals:Object.fromEntries(['eps_growth_yoy','eps_growth_qoq','eps_growth_yoy_q','eps_acceleration','eps_growth_annual_3y','revenue_growth_yoy','revenue_growth_qoq','revenue_growth_yoy_q','roe','roic','margem_liquida','buyback_yield','shares_outstanding','earnings_surprise_pct','analyst_revisions','sector_rs','institutional_sponsorship_verified'].map(k=>[k,typeof row[k]==='number'&&Number.isFinite(row[k])?row[k]:row[k]===true?true:row[k]===false?false:null]))};
  });
  const from=mapped.filter(x=>validTicker(x.ticker,x.market)&&x.liquidity>=minLiq);
  const pool=data.length?from:((region==='BR'?basicBR:basicUS).map(ticker=>({ticker,market:region,name:ticker,bdr:'',liquidity:0,fund:null})));
@@ -648,6 +648,28 @@ function detail(s,rows){
  const pivHtml=x.pivos?'<div class="tech-pivos"><h4>Pivôs clássicos</h4><div class="tech-metrics">'+[['diario','Diário'],['semanal','Semanal'],['mensal','Mensal']].filter(([k])=>x.pivos[k]).map(([k,lab])=>{const v=x.pivos[k];return '<div><span>'+lab+' · base até '+E(v.base.ate.split('-').reverse().join('/'))+'</span><b>PP '+money(v.pp)+'</b><small>R1 '+money(v.r1)+' · R2 '+money(v.r2)+' · R3 '+money(v.r3)+'<br>S1 '+money(v.s1)+' · S2 '+money(v.s2)+' · S3 '+money(v.s3)+'</small></div>'}).join('')+'</div></div>':'';
  const cf=x.confluencia,cp=cf?.plano;
  const conflHtml=cf?'<div class="tech-trade-plan tech-confluencia"><h4>Zona de confluência'+(cf.entrada?' · '+E(cf.entrada.forca==='forte'?'forte':'moderada'):'')+'</h4><div>'+E(cf.resumo)+'</div>'+(cp?'<div style="margin-top:4px">Entrada <b>'+money(cp.entrada)+'</b> · Stop <b>'+money(cp.stop)+'</b>'+(cp.stopPct!=null?' ('+fmt(cp.stopPct,2)+'%)':'')+' · Alvo <b>'+(cp.alvo!=null?money(cp.alvo):'N/D')+'</b>'+(cp.alvoPct!=null?' (+'+fmt(cp.alvoPct,2)+'%)':'')+(cp.retornoPorRisco!=null?' · Retorno/risco <b>'+fmt(cp.retornoPorRisco,2)+'x</b>':'')+'</div>':'')+acertoConfHtml(r.acertoConf,direction)+'<small style="display:block;margin-top:6px">Zona = ao menos dois tipos de nível (pivô, Fibonacci, médias, VWAP/POC) a até '+money(cf.tolerancia*2)+' entre si. Stop meio ATR além da zona; alvo na próxima zona oposta.</small></div>':'';
+ const hybridSheetsHtml=(inst,vcpD,moneyFn)=>{
+  if(!inst||!inst.valid)return '';
+  const cs=inst.canSlim,sp=inst.sepa;
+  const tagSt=st=>st==='aprovado'?'✓':st==='reprovado'?'✗':'N/D';
+  let h='';
+  if(cs&&cs.pillars){
+   const bases=[inst.cupHandle?.armed?'Cup & Handle':'',inst.flatBase?.armed?'Flat Base':'',inst.doubleBottom?.armed?'Double Bottom (W)':''].filter(Boolean);
+   const mh=cs.marketHealth;
+   h+='<div class="tech-trade-plan" data-sheet="canslim"><h4>CAN SLIM (O\'Neil · Ficha Operacional)</h4>'+
+    '<div>'+['C','A','N','S','L','I','M'].map(k=>'<b>'+k+'</b>: '+tagSt(cs.pillars[k]?.status)).join(' · ')+'</div>'+
+    '<small style="display:block;margin-top:4px">Fundamentos aprovados: '+(cs.fundApproved?.join(', ')||'nenhum')+' · Técnicos aprovados: '+(cs.techApproved?.join(', ')||'nenhum')+' · Indisponíveis: '+(cs.unavailable?.join(', ')||'nenhum')+(bases.length?' · Base armada: '+E(bases.join(', ')):' · Sem base gráfica armada')+(mh&&mh.distributionDays!=null?' · Dias de distribuição (25d): '+mh.distributionDays+(mh.followThroughDay?' · FTD ativo':''):'')+'</small></div>';
+  }
+  if(sp&&sp.checks){
+   const vInfo=vcpD||sp.vcp;
+   const contrTxt=Array.isArray(vInfo?.contractions)&&vInfo.contractions.length?vInfo.contractions.map(c=>c.stage+': '+(c.depthPct!=null?fmt(c.depthPct,1)+'%':'N/D')).join(' → '):'N/D';
+   h+='<div class="tech-trade-plan" data-sheet="sepa"><h4>Minervini / SEPA (Ficha Operacional Híbrida)</h4>'+
+    '<div>Trend Template: <b>'+(sp.trendTemplateScore!=null?sp.trendTemplateScore+'/8':'N/D')+'</b> · VCP: <b>'+(vInfo?.confirmed?'Confirmado':'Não confirmado')+'</b> ('+E(contrTxt)+')'+(vInfo?.pivot?' · Pivô VCP <b>'+moneyFn(vInfo.pivot)+'</b> · Stop VCP <b>'+moneyFn(vInfo.stop)+'</b>'+(vInfo.riskPct!=null?' ('+fmt(vInfo.riskPct,1)+'%)':''):'')+(vInfo?.squat?' · <b>Squat / falso rompimento</b>':'')+'</div>'+
+    '<small style="display:block;margin-top:4px">Aprovados: '+(sp.approved?.length||0)+' · Reprovados: '+(sp.failed?.length||0)+' · Indisponíveis ('+(sp.unavailable?.length||0)+'): '+E((sp.unavailable||[]).join(', ')||'nenhum')+'</small></div>';
+  }
+  return h;
+ };
+ const hybHtml=hybridSheetsHtml(x.institutional,x.vcpDetail,money);
  return '<section class="scr-panel tech-detail" id="tech-detail"><div class="scr-head"><h3>'+(w.DiarioLogos?.html?.(String(r.ticker).replace(/USDT$/,''),22)||'')+E(r.ticker)+' · '+(direction==='buy'?'Compra':'Venda/Short')+' · '+E(marketMeta(mkt).label)+(vivo.px?' · <small style="font-weight:600;opacity:.85">'+money(vivo.px)+' ('+E(vivo.src)+')</small>':'')+'</h3><button type="button" data-fa-abrir="'+E(r.ticker)+'">Ficha completa</button><button type="button" data-tech-close="1" aria-label="Fechar detalhes">Fechar</button></div>'+
  '<div class="tech-tags">'+badges(r,x)+conf.pills.join('')+(stVivo?'<span class="tech-st-pill">'+E(stVivo.txt)+'</span>':'')+'</div>'+
  leituraHumanaTec(r,x,direction,conf,stVivo,money)+
@@ -655,6 +677,7 @@ function detail(s,rows){
  '<div class="tech-metrics">'+[['SMA 20',money(x.metrics.sma20)],['SMA 50',money(x.metrics.sma50)],['SMA 150',money(x.metrics.sma150)],['SMA 200',money(x.metrics.sma200)],['POC (Vol)',money(x.vp?.poc??x.metrics.poc)],['Z-Score 20d',x.quant?.zscore20!=null?(x.quant.zscore20>=0?'+':'')+fmt(x.quant.zscore20,2)+'σ':'N/D'],['ATR 14 (Wilder)',money(x.metrics.atr14Wilder??x.metrics.atr14)],['ATR 14 (média simples · regra do Técnico)',money(x.metrics.atr14Regra??x.metrics.atr14)],['RS Rating',x.metrics.rs],['IFR 14',x.metrics.rsi14],['Volume relativo',x.metrics.rvol],['HV Semanal %',x.metrics.hvWeek],['Minervini',x.minervini.score==null?'N/D':x.minervini.score+'/8']].map(a=>'<div><span>'+a[0]+'</span><b>'+E(String(a[1]??'N/D'))+'</b></div>').join('')+'</div>'+
  '<h4>Contribuição dos quatro pilares (0 a 10)</h4>'+x.pillars.map(p=>'<div class="tech-pillar"><span>'+E(p.name)+' ('+p.weight+'%)</span><b>'+fmt(p.score*p.weight/10,2)+'</b><i><em style="width:'+Math.round(p.score*100)+'%"></em></i></div>').join('')+penHtml+
  '<div class="tech-trade-plan"><h4>Plano técnico condicional'+(stVivo?' · '+E(stVivo.txt):'')+'</h4><div>Gatilho <b>'+money(plan.entry)+'</b> · Stop <b>'+money(plan.stop)+'</b> · Alvo 1 (111%) <b>'+money(plan.target1)+'</b> · Alvo 2 (127,2%) <b>'+money(plan.target2a)+'</b> · Alvo 3 (141,4%) <b>'+money(plan.target2)+'</b> · Final (161,8%) <b>'+money(plan.targetFinal)+'</b> · Retorno <b>'+vezesRisco(plan.rr)+'</b> · líquido estimado <b>'+vezesRisco(plan.rrNet)+'</b></div>'+calcMaoHtml(plan,direction,mkt)+'<small style="display:block;margin-top:6px">Custos estimados de ida+volta: '+number(plan.costEstimateBps)+' bps. '+resultadoBacktest(r)+'</small></div>'+
+ hybHtml+
  '<p>Fibonaccing: '+(x.fib.zone?'zona de mitigação':'fora da zona')+' · '+(x.fib.cluster?'cluster presente':'sem cluster')+' · '+(x.fib.fibogap?'Fibogap na defesa '+(x.fib.gapZone||[]).map(v=>fmt(v,2)).join('–'):'sem Fibogap aberto')+' · RMC: '+(x.turn.confirmed?'confirmado':'aguardando')+' · CISD: '+(x.turn.cisd?'confirmado':'não confirmado')+'</p>'+
  '<p>Elliott: '+E(x.elliott.label)+' — '+E(x.elliott.reason)+'</p>'+divHtml+vpHtml+vwapHtml+quantHtml+conflHtml+pivHtml+
  (w.DiarioEvidenciasEngine?.renderEvidenceHtml?.(r.evidencias)||'')+

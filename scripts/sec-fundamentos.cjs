@@ -196,7 +196,67 @@ async function cadastro(cik,estado){
  return {sic:/^\d{3,4}$/.test(String(b.sic||''))?String(b.sic):null,sic_descricao:String(b.sicDescription||'').slice(0,80)||null,
   tem_anual:iAnual>=0,ultimo_formulario:forms[0]?String(forms[0]):null,ultimo_registro:datas[0]?String(datas[0]):null};
 }
-if(require.main!==module){module.exports={anuais,balanco,exercicioRecenteV1539,serieAlternativa,crescimento,crescimentoNs,margemFcf,retorno,fluxoNs,instanteNs,primeiro,semDividaInformada};return;}
+// Onda C: extração trimestral (10-Q/10-K discretos ~90d), CAGR 3 anos, ações diluídas e filtro point-in-time (sem look-ahead).
+const TRIMESTRAL=new Set(['10-Q','10-Q/A','10-K','10-K/A']);
+function filtrarPointInTime(rows,asOf){
+ if(!Array.isArray(rows))return [];
+ if(!asOf)return rows;
+ const lim=String(asOf).slice(0,10);
+ return rows.filter(x=>x&&x.filed&&String(x.filed).slice(0,10)<=lim);
+}
+function trimestrais(facts,tag,unit='USD',opts={}){
+ const raw=filtrarPointInTime(facts?.['us-gaap']?.[tag]?.units?.[unit]||[],opts.asOf);
+ const por=new Map();
+ for(const x of raw){
+  if(!TRIMESTRAL.has(String(x.form))||!x.start||!x.end||!x.filed||typeof x.val!=='number'||!Number.isFinite(x.val))continue;
+  if(!/^\d{10}-\d{2}-\d{6}$/.test(String(x.accn||'')))continue;
+  const d=dias(x.start,x.end);if(d<70||d>110)continue;
+  const old=por.get(x.end);if(!old||String(x.filed)>String(old.filed))por.set(x.end,x);
+ }
+ return [...por.values()].sort((a,b)=>b.end.localeCompare(a.end));
+}
+function crescimentoTrimestral(facts,tags,unit='USD/shares',agora=Date.now(),opts={}){
+ let best=null;
+ for(const t of tags){const q=trimestrais(facts,t,unit,opts);if(q.length&&(!best||q[0].end>best.rows[0].end))best={tag:t,rows:q}}
+ if(!best||best.rows.length<2)return null;
+ const rows=best.rows,cur=rows[0];
+ if(!exercicioRecenteV1539(cur.end,agora))return null;
+ const prevQ=rows.find((r,idx)=>idx>0&&dias(r.end,cur.end)>=70&&dias(r.end,cur.end)<=115)||null;
+ const prevY=rows.find((r,idx)=>idx>0&&dias(r.end,cur.end)>=340&&dias(r.end,cur.end)<=390)||null;
+ const qoq=prevQ&&prevQ.val>0?r4((cur.val/prevQ.val-1)*100):null;
+ const yoy=prevY&&prevY.val>0?r4((cur.val/prevY.val-1)*100):null;
+ let prevYoy=null;
+ if(prevQ){
+  const prevQPrevY=rows.find(r=>dias(r.end,prevQ.end)>=340&&dias(r.end,prevQ.end)<=390)||null;
+  if(prevQPrevY&&prevQPrevY.val>0)prevYoy=r4((prevQ.val/prevQPrevY.val-1)*100);
+ }
+ const acceleration=yoy!==null&&prevYoy!==null?r4(yoy-prevYoy):null;
+ const pv=[prova(cur,best.tag,unit),prevQ&&prova(prevQ,best.tag,unit),prevY&&prova(prevY,best.tag,unit)].filter(Boolean);
+ return {qoq,yoy,prevYoy,acceleration,periodo:cur.end,publicado_em:cur.filed,prova:pv};
+}
+function crescimentoAnual3Anos(serie,unit,agora=Date.now()){
+ if(!serie||serie.rows.length<4)return null;
+ const cur=serie.rows[0],base=serie.rows[3];
+ const gap=dias(base.end,cur.end);
+ if(gap<1000||gap>1200||!(base.val>0)||!(cur.val>0)||!exercicioRecenteV1539(cur.end,agora))return null;
+ const cagr=r4((Math.pow(cur.val/base.val,1/3)-1)*100);
+ let anosPositivos=0;
+ for(let i=0;i<3;i++)if(serie.rows[i].val>serie.rows[i+1].val)anosPositivos++;
+ return {valor:cagr,anosPositivos,prova:[prova(cur,serie.tag,unit),prova(base,serie.tag,unit)]};
+}
+function acoesDiluidas(facts,agora=Date.now(),opts={}){
+ for(const tag of ['WeightedAverageNumberOfDilutedSharesOutstanding','CommonStockSharesOutstanding']){
+  const raw=filtrarPointInTime(facts?.['us-gaap']?.[tag]?.units?.['shares']||[],opts.asOf);
+  let best=null;
+  for(const x of raw){
+   if(!TRIMESTRAL.has(String(x.form))||!x.end||!x.filed||typeof x.val!=='number'||!(x.val>0))continue;
+   if(!best||x.end>best.end||(x.end===best.end&&String(x.filed)>String(best.filed)))best=x;
+  }
+  if(best&&exercicioRecenteV1539(best.end,agora))return {valor:best.val,competencia:best.end,publicado_em:best.filed,tag};
+ }
+ return null;
+}
+if(require.main!==module){module.exports={anuais,trimestrais,filtrarPointInTime,crescimentoTrimestral,crescimentoAnual3Anos,acoesDiluidas,balanco,exercicioRecenteV1539,serieAlternativa,crescimento,crescimentoNs,margemFcf,retorno,fluxoNs,instanteNs,primeiro,semDividaInformada};return;}
 (async()=>{
  const snap=await fetch(SNAP,{signal:AbortSignal.timeout(30000)}).then(r=>r.json());
  // v1053: usa o CIK da própria linha (100% preenchido) quando a URL da SEC não veio no snapshot.
@@ -215,7 +275,12 @@ if(require.main!==module){module.exports={anuais,balanco,exercicioRecenteV1539,s
     if(cad&&!cad.tem_anual)semAnual[row.ticker]={cik,sic:cad.sic,ultimo_formulario:cad.ultimo_formulario,ultimo_registro:cad.ultimo_registro};
     falhas++;continue}
    const cap=Number(row.market_cap_usd);
-   const rec=crescimento(primeiro(f,REV),'USD'),eps=crescimento(primeiro(f,['EarningsPerShareDiluted','EarningsPerShareBasicAndDiluted','EarningsPerShareBasic'],'USD/shares'),'USD/shares'),
+   const epsSerie=primeiro(f,['EarningsPerShareDiluted','EarningsPerShareBasicAndDiluted','EarningsPerShareBasic'],'USD/shares');
+   const rec=crescimento(primeiro(f,REV),'USD'),eps=crescimento(epsSerie,'USD/shares'),
+    eps3a=crescimentoAnual3Anos(epsSerie,'USD/shares'),
+    epsQ=crescimentoTrimestral(f,['EarningsPerShareDiluted','EarningsPerShareBasicAndDiluted','EarningsPerShareBasic'],'USD/shares'),
+    revQ=crescimentoTrimestral(f,REV,'USD'),
+    sharesDil=acoesDiluidas(f),
     fcf=margemFcf(f),ret=retorno(f,cap);
    // v1053: remuneração em ações (% da receita, mesmo exercício) e série anual de receita (até 6 anos).
    let revS=primeiro(f,REV);const sbcX=anuais(f,'ShareBasedCompensation')[0],revSbc=sbcX&&revS?.rows.find(x=>x.end===sbcX.end&&x.val>0);
@@ -234,6 +299,10 @@ if(require.main!==module){module.exports={anuais,balanco,exercicioRecenteV1539,s
    if(cad?.sic){o.sic=cad.sic;if(cad.sic_descricao)o.sic_descricao=cad.sic_descricao}
    if(sbc)o.stock_based_compensation=sbc.valor;if(serieRec.length>=3)o.serie_receita=serieRec;if(c3!==null)o.cagr_receita_3a=c3;
    if(rec)o.revenue_growth_yoy=rec.valor;if(eps)o.eps_growth_yoy=eps.valor;
+   if(eps3a){o.eps_growth_annual_3y=eps3a.valor;o.eps_anos_positivos_3a=eps3a.anosPositivos}
+   if(epsQ){if(epsQ.qoq!==null)o.eps_growth_qoq=epsQ.qoq;if(epsQ.yoy!==null)o.eps_growth_yoy_q=epsQ.yoy;if(epsQ.acceleration!==null)o.eps_acceleration=epsQ.acceleration}
+   if(revQ){if(revQ.qoq!==null)o.revenue_growth_qoq=revQ.qoq;if(revQ.yoy!==null)o.revenue_growth_yoy_q=revQ.yoy}
+   if(sharesDil)o.shares_outstanding=sharesDil.valor;
    if(recAlt)o.revenue_growth_yoy=recAlt.valor;if(epsAlt)o.eps_growth_yoy=epsAlt.valor;
    if(revAlt)o.moeda_documento=revAlt.unit;
    if(bal){const {prova:pb,...resto}=bal;o.balanco=resto;}if(fcf)o.fcf_margin=fcf.valor;

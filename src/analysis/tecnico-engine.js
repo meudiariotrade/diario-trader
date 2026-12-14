@@ -393,7 +393,37 @@
    regras,invalidacao:round(p[0]),ondas
   };
  }
- function vcp(c){if(c.length<60)return false;const blocks=[c.slice(-60,-40),c.slice(-40,-20),c.slice(-20)];const widths=blocks.map(x=>(Math.max(...x.map(v=>v.h))-Math.min(...x.map(v=>v.l)))/Math.max(.01,mean(x.map(v=>v.c))));const vols=blocks.map(x=>mean(x.map(v=>v.v)));return widths[0]>widths[1]&&widths[1]>widths[2]&&vols[0]>vols[1]&&vols[1]>vols[2]}
+ function vcpDetail(c){
+  if(!Array.isArray(c)||c.length<60)return {confirmed:false,contractions:[],tightFinal:false,volumeDryUp:false,pivot:null,stop:null,riskPct:null,squat:false,reason:'Histórico insuficiente (<60 barras)'};
+  // 1) Bloco clássico (3 janelas progressivas de 20 barras) + contração final apertada (10 barras)
+  const blocks=[c.slice(-60,-40),c.slice(-40,-20),c.slice(-20)];
+  const widths=blocks.map(x=>(Math.max(...x.map(v=>v.h))-Math.min(...x.map(v=>v.l)))/Math.max(.01,mean(x.map(v=>v.c))));
+  const vols=blocks.map(x=>mean(x.map(v=>v.v)));
+  const classic=widths[0]>widths[1]&&widths[1]>widths[2]&&vols[0]>vols[1]&&vols[1]>vols[2];
+  // 2) Contrações estruturais T1 -> T2 -> T3 (base 55 barras antes do candle atual)
+  const base=c.slice(-56,-1);
+  const segs=[base.slice(0,22),base.slice(22,40),base.slice(40)];
+  const contractions=segs.map((seg,idx)=>{
+   const hi=Math.max(...seg.map(v=>v.h)),lo=Math.min(...seg.map(v=>v.l));
+   const depthPct=hi>0?round((1-lo/hi)*100,2):null;
+   const volAvg=round(mean(seg.map(v=>v.v)),0);
+   return {stage:'T'+(idx+1),high:round(hi),low:round(lo),depthPct,volAvg,bars:seg.length};
+  });
+  const progressive=contractions.every(x=>x.depthPct!==null)&&contractions[0].depthPct>contractions[1].depthPct&&contractions[1].depthPct>contractions[2].depthPct;
+  const tightFinal=contractions[2].depthPct!==null&&contractions[2].depthPct<=12;
+  const volumeDryUp=contractions[0].volAvg>0&&contractions[2].volAvg<contractions[0].volAvg*0.85&&contractions[2].volAvg<=contractions[1].volAvg;
+  const pivot=contractions[2].high,stop=contractions[2].low;
+  const riskPct=pivot>0&&stop>0&&pivot>stop?round((pivot-stop)/pivot*100,2):null;
+  const last=c.at(-1),rangeLast=last.h-last.l;
+  const squat=Boolean(pivot&&last.h>pivot&&rangeLast>0&&((last.c-last.l)/rangeLast)<0.45);
+  const confirmed=Boolean(classic||(progressive&&tightFinal&&volumeDryUp&&!squat));
+  return {
+   confirmed,classic,progressive,tightFinal,volumeDryUp,
+   contractions,pivot,stop,riskPct,squat,
+   reason:squat?'Squat / falso rompimento no fechamento':confirmed?'VCP confirmado com contração progressiva e secagem de volume':'Sem contração progressiva de volatilidade e volume'
+  };
+ }
+ function vcp(c){return vcpDetail(c).confirmed;}
  function boll(c){if(c.length<60)return {squeeze:false,breakout:false};const band=n=>{const closes=c.slice(-n).map(x=>x.c);return std(closes)/mean(closes)};const recent=band(20),prev=std(c.slice(-60,-40).map(x=>x.c))/mean(c.slice(-60,-40).map(x=>x.c));return {squeeze:recent<prev*.65,breakout:recent<prev*.65&&Math.abs(c.at(-1).c-sma(c,20))>std(c.slice(-20).map(x=>x.c))*2}}
  function aggregateWeekly(daily){
   const buckets=new Map();
@@ -736,7 +766,7 @@
    (dir===1?o.at(-1)>Math.max(...priorLocal):o.at(-1)<Math.min(...priorLocal));
   const obvConfirmed=macroOBV||localOBV,obvSignal=macroOBV?'OBV ROMPIDO (MACRO)':
    localOBV?'OBV CONFIRMADO (PIVÔ LOCAL)':'OBV NÃO CONFIRMADO',
-   fib=fibo(c,dir,sw),turn=turn4(c,dir,fib.zone),vcpPass=vcp(c);
+   fib=fibo(c,dir,sw),turn=turn4(c,dir,fib.zone),vcpInfo=vcpDetail(c),vcpPass=vcpInfo.confirmed;
   const dailyBase=opts.daily?normalize(opts.daily,{closedOnly:opts.closedOnly!==false}):c;
   const high=opts.higher?normalize(opts.higher,{closedOnly:opts.closedOnly!==false}):null;
   const weeklySeries=high&&(opts.tf||'1d')==='1d'?high:aggregateWeekly(dailyBase);
@@ -822,7 +852,7 @@
    timestamp:last.t,barCount:c.length,closedValidated:fechadoVerificado,candleMode:opts.dropLastForming?'fechado_estrito':fechadoVerificado?'fechado_referencia':'ultimo_candle_nao_verificado',
    metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),rvolCandle:fechadoVerificado?'fechado':'ultimo_candle_nao_verificado',hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),atr14Regra:round(atr14),atr14Wilder:round(atrWilder(c,14)),atr14Metodos:{atr14:'média simples dos 14 últimos TR (regra do Técnico; mesmo valor de atr14Regra)',atr14Regra:'ATR14 (média simples · regra do Técnico)',atr14Wilder:'ATR14 de Wilder (definição central)'},rs,mtf,poc:vp?.poc??null,vah:vp?.vah??null,val:vp?.val??null,zscore20:quant?.zscore20??null,volRatio:quant?.volRatio??null},
    fib,turn,structure:{dow,impulseCorrection,resumption:impulseCorrection.resumption,fractality:fractal},
-   pisani:{breakout:active,power:active&&rvol>=1.5&&turn.cisd,away:away>=2.5,pullback,pullbackVariante:'pisani_toque_mm20_8barras'},minervini:template,vcp:vcpPass,elliott:elliott(sw,dir),bollinger:{...bollinger,breakout:bollinger.breakout&&rvol>1.5},
+   pisani:{breakout:active,power:active&&rvol>=1.5&&turn.cisd,away:away>=2.5,pullback,pullbackVariante:'pisani_toque_mm20_8barras'},minervini:template,vcp:vcpPass,vcpDetail:vcpInfo,elliott:elliott(sw,dir),bollinger:{...bollinger,breakout:bollinger.breakout&&rvol>1.5},
    flags:trap?[trap]:[],eligible:active&&!trap&&mtf!==false,
    plan:{entry:round(entry),stop:round(stop),target1:round(t1),target2a:round(t2a),target2:round(t2),targetFinal:round(t3),
     rr:round(rr,2),rrAlvo3:round(rrAlvo3,2),rrNet:net?.rrNet??null,
@@ -1157,5 +1187,5 @@
   try{const bars=normalize(c);out.integridade=integridade(c,opts);out.zigzag=Object.fromEntries(Object.keys(ESCALAS).map(k=>[k,zigzagAdaptativo(bars,{escala:k})]))}catch(_){}
   return out;
  }
- return Object.freeze({VERSION,ENGINE_EDITION,STRATEGY_CATALOG,normalize,closedOnly,sma,ema,atr,atrWilder,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,boll,aggregateWeekly,aggregateMonthly,fractality,trendTemplate,passTemplate,evaluateStrategySignal,buildCanonicalSignal,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore,pivosClassicos,confluencia,aggregateDaily,acertoConfluencia});
+ return Object.freeze({VERSION,ENGINE_EDITION,STRATEGY_CATALOG,normalize,closedOnly,sma,ema,atr,atrWilder,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,vcpDetail,boll,aggregateWeekly,aggregateMonthly,fractality,trendTemplate,passTemplate,evaluateStrategySignal,buildCanonicalSignal,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore,pivosClassicos,confluencia,aggregateDaily,acertoConfluencia});
 });
