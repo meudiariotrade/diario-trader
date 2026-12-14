@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 b0aab48f51014106c5d4ef6bb9eca7b7d28029a9e02ff573ecf103033b13e5e2 */
+/* Gerado de src/app-theme.css · SHA256 2cfa3ab92728116648d507645f02d30eaf8639c9e550436c7eb8947884374c01 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -10565,8 +10565,8 @@ button.rtq-kpi-link:focus-visible{outline:2px solid #F59E0B;outline-offset:2px}
 /* v1561: Central de Notícias unificada no desktop (>=1024px) no padrão 3 colunas de Cotações; celular inalterado */
 .mtv-desk-grid,.mtv-drawer-bg,.mtv-drawer{display:none}
 @media (min-width:1024px){
-  #mtv-hub .mtv-modos,#mtv-hub .mtv-mob-body{display:none!important}
-  #mtv-hub{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important}
+  html:root body #app #mtv-hub .mtv-modos,html:root[data-v427-tema] body #app #mtv-hub .mtv-modos,html:root body #app #mtv-hub .mtv-mob-body{display:none!important}
+  #mtv-hub{background:transparent!important;border:0!important;padding:0!important;margin-top:0!important;box-shadow:none!important}
   #mtv-hub .mtv-hd1{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 14px;margin-bottom:8px}
   #mtv-hub .mtv-pulso,#mtv-hub .mtv-strip,#mtv-hub .mtv-fbar{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;margin:0 0 8px}
   .mtv-desk-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
@@ -10597,4 +10597,26 @@ button.rtq-kpi-link:focus-visible{outline:2px solid #F59E0B;outline-offset:2px}
   .mtv-drawer-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--bd);font-size:15px}
   .mtv-drawer-acts{display:flex;align-items:center;gap:6px}
   .mtv-drawer-bd{flex:1;overflow-y:auto;padding:16px 18px}
+}
+
+/* v1562: Blindagem global de tabelas e gráficos (celular e PC) */
+:is(#app,#fa-sheet,#sh) :is(.card,section,article,details,.v4-card,.tech-card,.rtq-card,.ev-box,.ev-body,.cr-section,.rv-study){min-width:0;max-width:100%;box-sizing:border-box}
+:is(#app,#fa-sheet,#sh) svg[viewBox]:not([width="0"]):not([height="0"]){max-width:100%}
+:is(#app,#fa-sheet,#sh) canvas{max-width:100%;box-sizing:border-box}
+:is(#app,#fa-sheet,#sh) .dt393-perf-svg{width:calc(100% - 24px);max-width:calc(100% - 24px);box-sizing:border-box}
+:is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap,.scr-table-wrap,.pro-table-scroll,.anxt,.ui-table-scroll,.rtq-patr-tab,.dt393-tablewrap,.v4-tablewrap){display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:thin;box-sizing:border-box}
+:is(#app,#fa-sheet,#sh) .ev-cross-tab{margin:10px 0 12px;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
+:is(#app,#fa-sheet,#sh) .dt1562-tbl-wrap{margin:8px 0 12px}
+:is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap)>table{width:100%;min-width:max-content;border-collapse:collapse;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;margin:0}
+:is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap) :is(th,td){padding:8px 10px;border-bottom:1px solid var(--bd);line-height:1.35;vertical-align:middle;white-space:nowrap}
+:is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap) thead th{font-size:11.5px;font-weight:650;color:var(--mut);letter-spacing:.03em;background:var(--bg)}
+:is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap) :is(th,td):first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1;padding-left:10px;padding-right:12px;box-shadow:1px 0 0 var(--bd)}
+:is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap) thead th:first-child{background:var(--bg);z-index:2}
+:is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap) :is(th.num,td.num){text-align:right;font-variant-numeric:tabular-nums}
+:is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap) tbody tr:last-child :is(td,th){border-bottom:0}
+:is(#app,#fa-sheet,#sh) .ev-ok{color:var(--g,#16a34a);font-weight:600}
+:is(#app,#fa-sheet,#sh) .ev-bad{color:var(--r,#dc2626);font-weight:600}
+@media (max-width:768px){
+  :is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap,.scr-table-wrap,.pro-table-scroll) :is(th,td){padding:7px 9px;font-size:12.5px}
+  :is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap,.scr-table-wrap,.pro-table-scroll) thead th{font-size:11px}
 }
