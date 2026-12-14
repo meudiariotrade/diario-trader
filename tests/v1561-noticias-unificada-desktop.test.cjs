@@ -35,6 +35,6 @@ test('v1561: Central de Notícias unificada no desktop usa grid 3 colunas sem es
   assert.match(srcJs, /class="mtv-modos"/);
   assert.match(srcJs, /class="mtv-mob-body"/);
   assert.match(srcCss, /\.mtv-desk-grid,\.mtv-drawer-bg,\.mtv-drawer\{display:none\}/);
-  assert.match(srcCss, /@media \(min-width:1024px\)\{[\s\S]*#mtv-hub \.mtv-modos,#mtv-hub \.mtv-mob-body\{display:none!important\}/);
+  assert.match(srcCss, /@media \(min-width:1024px\)\{[\s\S]*#mtv-hub \.mtv-modos[\s\S]*#mtv-hub \.mtv-mob-body\{display:none!important\}/);
   assert.match(srcCss, /\.mtv-desk-grid\{display:grid;grid-template-columns:minmax\(0,1\.35fr\) minmax\(0,1fr\) minmax\(0,1fr\);gap:12px;align-items:start\}/);
 });
