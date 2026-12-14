@@ -61,6 +61,7 @@
     salvos: [], overrides: {}, editando: false, linkErr: '', lidas: [],
     // Central Editorial (Mercado > Notícias) e Agenda (Econômica | Balanços da B3)
     ntModo: 'mesa', // mesa | jornal | bomdia | fechamento | carteira | cvm | wire
+    ntDrawer: null, // v1561: painel lateral desktop ('bomdia'|'fechamento'|'jornal'|'revista'|'item:<id>')
     ntDriver: '',   // '' | macro | fiscal | vivo | comm | emp | forte
     ntFiltro: '',   // '' | crit | forte | vivo
     ntTicker: '',   // filtro por ticker quente
@@ -449,6 +450,144 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
     };
   }
 
+  function resumoBulletsEditorial(todos, tipo) {
+    const lista = [];
+    if (tipo === 'bomdia') {
+      const top = todos.filter(it => (it.nota | 0) >= 70).slice(0, 4);
+      top.forEach(it => lista.push(fmtTit(it.ia?.titulo_pt || it.titulo)));
+      if (!lista.length) lista.push('Resumo de abertura, juros, ADRs e o que vigiar no pregão.');
+    } else if (tipo === 'fechamento') {
+      const top = todos.filter(it => /ibov|d[oó]lar|fech|juro|di |b3/i.test((it.titulo || '') + ' ' + (it.ativos || []).join(' '))).slice(0, 3);
+      top.forEach(it => lista.push(fmtTit(it.ia?.titulo_pt || it.titulo)));
+      if (!lista.length) lista.push('Balanço do último pregão, volume financeiro e maiores altas/baixas.');
+    } else {
+      const top = todos.slice(0, 4);
+      top.forEach(it => lista.push((it.fonte ? esc(it.fonte) + ': ' : '') + esc(fmtTit(it.ia?.titulo_pt || it.titulo))));
+      if (!lista.length) lista.push('Destaques da imprensa nacional, internacional e estudos técnicos.');
+      return lista.map(t => `<li>${t}</li>`).join('');
+    }
+    return lista.map(t => `<li>${esc(t)}</li>`).join('');
+  }
+
+  function blocoDrawerDesktop(todos, cart, fds) {
+    if (!st.ntDrawer) return '';
+    let titulo = 'Leitura Completa';
+    let corpo = '';
+    if (st.ntDrawer === 'bomdia' || st.ntDrawer === 'fechamento') {
+      titulo = st.ntDrawer === 'bomdia' ? 'Bom Dia Mercado' : 'Fechamento do Pregão';
+      root.DiarioResearchTeses?.carregarDadosBomDia?.(false);
+      corpo = typeof jrRenderEstudio === 'function'
+        ? `<div class="mtv-jr-inline" id="mtv-estudio-inline">${jrRenderEstudio(st.ntDrawer)}</div>`
+        : '<p class="sm mut">Carregando estúdio editorial…</p>';
+    } else if (st.ntDrawer === 'jornal') {
+      titulo = 'Jornal do Pregão';
+      const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+      const edVivo = gerarEdicaoJornal();
+      if (edVivo && typeof JRN !== 'undefined' && (!JRN.v || JRN.v.dia < hoje)) JRN.v = edVivo;
+      corpo = typeof jrCorpo === 'function'
+        ? `<div class="mtv-jr-inline">${jrCorpo()}</div>`
+        : '<p class="sm mut">Carregando edição de hoje do Jornal do Pregão…</p>';
+    } else if (st.ntDrawer === 'revista') {
+      titulo = fds ? '✦ Revista de Fim de Semana' : 'Revista Técnica';
+      corpo = typeof root.RevistaTecnica?.shell === 'function'
+        ? `<div class="mtv-jr-inline mtv-rv-inline">${root.RevistaTecnica.shell()}</div>`
+        : '<p class="sm mut">Carregando Revista Técnica…</p>';
+    } else if (String(st.ntDrawer).startsWith('item:')) {
+      const id = String(st.ntDrawer).slice(5);
+      const it = todos.find(x => String(x.id) === id);
+      if (it) {
+        titulo = fmtTit(it.ia?.titulo_pt || it.titulo);
+        corpo = card(it, true, cart, true);
+      }
+    }
+    return `<div class="mtv-drawer-bg" data-mtv-drawer-x="1"></div>
+<aside class="mtv-drawer" role="dialog" aria-label="${esc(titulo)}">
+  <div class="mtv-drawer-hd">
+    <b>${esc(titulo)}</b>
+    <div class="mtv-drawer-acts">
+      <button type="button" class="mtv-ic${st.falando ? ' on' : ''}" data-mtv-audio="1">${st.falando ? SVG_STOP : SVG_SOM}<span>${st.falando ? 'Parar' : 'Ouvir'}</span></button>
+      <button type="button" class="mtv-ic" data-mtv-drawer-x="1" aria-label="Fechar leitura">✕</button>
+    </div>
+  </div>
+  <div class="mtv-drawer-bd">${corpo}</div>
+</aside>`;
+  }
+
+  function blocoCentralNoticiasDesktop(ctx) {
+    const { todos, filtrados, cart, dados, prox, nCart, nCvm, fds } = ctx;
+    const empDrv = DRIVERS.find(x => x.id === 'emp');
+    const cvmItens = empDrv ? todos.filter(it => casaDriver(it, empDrv)).slice(0, 6) : [];
+    const cartItens = todos.filter(it => (it.ativos || []).some(a => cart.has(a))).slice(0, 6);
+    const destaque = filtrados.find(it => it.id === st.aberto) || filtrados[0] || todos[0] || null;
+
+    const colFeed = `<div class="mtv-dcard mtv-dcard-feed">
+  <div class="mtv-dcard-hd">
+    <b><span class="mtv-dot-vivo"></span> Ao Vivo · Mesa &amp; Wire (${filtrados.length})</b>
+    <span class="sm mut">${st.mesa ? esc(hora(st.mesa.atualizadoEm)) : ''}</span>
+  </div>
+  ${(dados.length || prox.length) ? `<div class="mtv-dados mtv-dados-desk">${dados.map(e => { const s = surpresa(e); return `<div class="mtv-dado"><span class="mtv-pais">${esc(e.p)}</span> <b>${esc(e.t)}</b> <span class="num">${esc(e.atual)}</span>${s ? ` <span class="chip ${s.dif > 0 ? 'g' : s.dif < 0 ? 'r' : ''}">${esc(s.txt)}</span>` : ''}</div>`; }).join('')}${prox.map(e => `<div class="mtv-dado is-prox"><span class="mtv-pais">⏰ ${esc(hora(e.em))}</span> <b>${esc(e.p)} · ${esc(e.t)}</b></div>`).join('')}</div>` : ''}
+  <div class="mtv-dfeed-list">
+    ${!st.mesa ? '<p class="sm mut">Carregando a redação de notícias…</p>' : filtrados.length ? filtrados.slice(0, 32).map(it => card(it, st.aberto === it.id, cart, true)).join('') : '<p class="sm mut">Nenhuma notícia encontrada para este filtro.</p>'}
+  </div>
+</div>`;
+
+    const colEditorial = `<div class="mtv-dcol">
+  <div class="mtv-dcard">
+    <div class="mtv-dcard-hd"><b>Bom Dia Mercado</b><span class="sm mut">Abertura</span></div>
+    <ul class="mtv-dbullets">${resumoBulletsEditorial(todos, 'bomdia')}</ul>
+    <button type="button" class="mtv-dlink" data-mtv-drawer="bomdia">Ler completo ›</button>
+  </div>
+  <div class="mtv-dcard">
+    <div class="mtv-dcard-hd"><b>Jornal &amp; Revista</b><span class="sm mut">${fds ? '✦ Edição FDS' : 'Imprensa &amp; Estudos'}</span></div>
+    <ul class="mtv-dbullets">${resumoBulletsEditorial(todos, 'jornal')}</ul>
+    <div class="mtv-dlinks-row">
+      <button type="button" class="mtv-dlink" data-mtv-drawer="jornal">Ler Jornal ›</button>
+      <button type="button" class="mtv-dlink" data-mtv-drawer="revista">${fds ? '✦ Abrir Revista FDS ›' : 'Abrir Revista ›'}</button>
+    </div>
+  </div>
+  <div class="mtv-dcard">
+    <div class="mtv-dcard-hd"><b>Fechamento do Pregão</b><span class="sm mut">Resumo B3</span></div>
+    <ul class="mtv-dbullets">${resumoBulletsEditorial(todos, 'fechamento')}</ul>
+    <button type="button" class="mtv-dlink" data-mtv-drawer="fechamento">Ler completo ›</button>
+  </div>
+</div>`;
+
+    const impactoHtml = destaque
+      ? `<div class="mtv-dimp-tit">${esc(fmtTit(destaque.ia?.titulo_pt || destaque.titulo))}</div>
+         <p class="mtv-dimp-txt">${esc(destaque.ia?.resumo || destaque.resumo || 'Toque em qualquer manchete ao lado ou em + IA para detalhar o impacto nos ativos.')}</p>
+         ${(destaque.ativos || []).length ? `<div class="mtv-dtks">${(destaque.ativos || []).slice(0, 6).map(a => `<button type="button" class="mtv-chip" data-mtv-tk="${esc(a)}">${esc(a)}</button>`).join('')}</div>` : ''}
+         <div class="mtv-dlinks-row" style="margin-top:8px">
+           <button type="button" class="mtv-dlink" data-mtv-drawer-item="${esc(destaque.id)}">Abrir detalhe ›</button>
+           <button type="button" class="mtv-dlink" data-mtv-aurea="${esc(destaque.id)}">+ Analisar na IA ›</button>
+         </div>`
+      : '<p class="sm mut">Aguardando manchetes para cruzar impacto por ativo.</p>';
+
+    const cvmHtml = cvmItens.length
+      ? `<div class="mtv-dlist">${cvmItens.map(it => `<button type="button" class="mtv-drow" data-mtv-drawer-item="${esc(it.id)}"><span class="mtv-dtag">${esc((it.ativos && it.ativos[0]) || 'CVM')}</span><span class="mtv-drow-t"><b>${esc(fmtTit(it.ia?.titulo_pt || it.titulo))}</b><small>${esc(tempoRel(it.em || it.ts))} · ${esc(it.fonte || 'CVM')}</small></span></button>`).join('')}</div>`
+      : '<p class="sm mut">Nenhum fato relevante recente no radar.</p>';
+
+    const cartHtml = cartItens.length
+      ? `<div class="mtv-dlist">${cartItens.map(it => `<button type="button" class="mtv-drow" data-mtv-drawer-item="${esc(it.id)}"><span class="mtv-dtag">${esc((it.ativos && it.ativos.find(a => cart.has(a))) || 'CAR')}</span><span class="mtv-drow-t"><b>${esc(fmtTit(it.ia?.titulo_pt || it.titulo))}</b><small>${esc(tempoRel(it.em || it.ts))}</small></span></button>`).join('')}</div>`
+      : '<div class="mtv-dempty"><p class="sm mut">Nenhuma notícia recente citou ativos da sua Carteira Real.</p><button type="button" class="mtv-dlink" data-mtv-ir-tab="carteira">+ Ver ou adicionar ativos ›</button></div>';
+
+    const colDireita = `<div class="mtv-dcol">
+  <div class="mtv-dcard">
+    <div class="mtv-dcard-hd"><b>Impacto por Acontecimento e Ativo</b><span class="sm mut">Por que importa</span></div>
+    ${impactoHtml}
+  </div>
+  <div class="mtv-dcard">
+    <div class="mtv-dcard-hd"><b>CVM · Fatos Relevantes (${nCvm})</b></div>
+    ${cvmHtml}
+  </div>
+  <div class="mtv-dcard">
+    <div class="mtv-dcard-hd"><b>Sua Carteira (${nCart})</b></div>
+    ${cartHtml}
+  </div>
+</div>`;
+
+    return `<div class="mtv-desk-grid" aria-label="Central de Notícias Unificada">${colFeed}${colEditorial}${colDireita}</div>${blocoDrawerDesktop(todos, cart, fds)}`;
+  }
+
   function blocoCentralNoticias() {
     const todos = st.mesa?.itens || [];
     const cart = meusAtivos();
@@ -553,9 +692,12 @@ ${ehFeed ? `<div class="mtv-strip">
   ${driversChips}
 </div>` : ''}
 ${ehFeed && (st.ntBuscaOn || st.ntBusca) ? `<div class="mtv-fbar"><input type="search" class="mtv-busca" data-mtv-busca="1" value="${esc(st.ntBusca)}" placeholder="Buscar ticker, Copom, Payroll, Trabuco…" autocomplete="off">${st.ntBusca ? '<button type="button" data-mtv-busca-clr="1">✕</button>' : ''}</div>` : ''}
+<div class="mtv-mob-body">
 ${ehFeed && (dados.length || prox.length) ? `<div class="mtv-dados">${dados.map(e => { const s = surpresa(e); return `<div class="mtv-dado"><span class="mtv-pais">${esc(e.p)}</span> <b>${esc(e.t)}</b> <span class="num">${esc(e.atual)}</span>${e.proj ? ` <span class="sm mut">proj. ${esc(e.proj)}</span>` : ''}${e.ant ? ` <span class="sm mut">ant. ${esc(e.ant)}</span>` : ''}${s ? ` <span class="chip ${s.dif > 0 ? 'g' : s.dif < 0 ? 'r' : ''}">${esc(s.txt)}</span>` : ''} <span class="sm mut">${esc(hora(e.em))}</span></div>`; }).join('')}${prox.map(e => `<div class="mtv-dado is-prox"><span class="mtv-pais">⏰ ${esc(hora(e.em))}</span> <b>${esc(e.p)} · ${esc(e.t)}</b>${e.proj ? ` <span class="sm mut">proj. ${esc(e.proj)}</span>` : ''}</div>`).join('')}</div>` : ''}
 ${corpoHtml}
 ${ehFeed ? linhaDoTempo() : ''}
+</div>
+${blocoCentralNoticiasDesktop({ todos, filtrados, cart, dados, prox, nCart, nCvm, fds })}
 </section>`;
   }
 
@@ -1140,6 +1282,20 @@ ${alertasHtml}
     if (e.target.closest?.('[data-mtv-dock-min]')) { e.preventDefault(); st.dockMin = !st.dockMin; pintaDock(); return; }
 
     // Central de Notícias & Agenda
+    const drwX = e.target.closest?.('[data-mtv-drawer-x]');
+    if (drwX) { e.preventDefault(); st.ntDrawer = null; pinta(); return; }
+    const drw = e.target.closest?.('[data-mtv-drawer]');
+    if (drw) {
+      e.preventDefault();
+      st.ntDrawer = drw.dataset.mtvDrawer;
+      if (st.ntDrawer === 'revista') {
+        root.RevistaTecnica?.garantirDados?.();
+        root.RevistaTecnica?.ativar?.();
+      }
+      pinta(); return;
+    }
+    const drwItem = e.target.closest?.('[data-mtv-drawer-item]');
+    if (drwItem) { e.preventDefault(); st.ntDrawer = 'item:' + drwItem.dataset.mtvDrawerItem; pinta(); return; }
     const modo = e.target.closest?.('[data-mtv-modo]');
     if (modo) {
       e.preventDefault();
@@ -1258,6 +1414,7 @@ ${alertasHtml}
     }
   });
 
+  doc.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.ntDrawer) { st.ntDrawer = null; pinta(); } });
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden && (tabAtual() === 'home' || tabAtual() === 'mercado')) carrega(false); });
   // §10.4: decora a tela de forma síncrona nos ganchos de render do app (sem atrasos nem quadros adiados).
   const aoRender = () => { if (tabAtual() !== 'home' && !st.dock) st.tocando = false; pinta(); };

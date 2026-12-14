@@ -10560,3 +10560,40 @@ html:root[data-v427-tema="claro"] .cc-kpi-val.cc-val-acc{color:#0369a1}
 /* v1533 — cartões do Boletim que abrem a carteira: mesmo visual do KPI, agora como botão */
 button.rtq-kpi-link{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;min-height:40px;-webkit-appearance:none;appearance:none}
 button.rtq-kpi-link:focus-visible{outline:2px solid #F59E0B;outline-offset:2px}
+
+/* v1561: Central de Notícias unificada no desktop (>=1024px) no padrão 3 colunas de Cotações; celular inalterado */
+.mtv-desk-grid,.mtv-drawer-bg,.mtv-drawer{display:none}
+@media (min-width:1024px){
+  #mtv-hub .mtv-modos,#mtv-hub .mtv-mob-body{display:none!important}
+  #mtv-hub{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important}
+  #mtv-hub .mtv-hd1{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 14px;margin-bottom:8px}
+  #mtv-hub .mtv-pulso,#mtv-hub .mtv-strip,#mtv-hub .mtv-fbar{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;margin:0 0 8px}
+  .mtv-desk-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+  .mtv-dcol{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .mtv-dcard{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px 14px;min-width:0;color:var(--tx)}
+  .mtv-dcard-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--bd);font-size:13.5px}
+  .mtv-dot-vivo{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--g,#16a34a);margin-right:4px;vertical-align:middle}
+  .mtv-dcard-feed{display:flex;flex-direction:column}
+  .mtv-dfeed-list{max-height:calc(100vh - 255px);overflow-y:auto;padding-right:4px;display:flex;flex-direction:column;gap:6px}
+  .mtv-dados-desk{margin:0 0 8px!important;display:flex;flex-wrap:wrap;gap:6px}
+  .mtv-dbullets{margin:0 0 8px;padding-left:16px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;line-height:1.4;color:var(--tx)}
+  .mtv-dlinks-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .mtv-dlink{background:none;border:0;padding:2px 0;color:var(--ac,#b45309);font:600 12.5px system-ui;cursor:pointer;text-align:left}
+  .mtv-dlink:hover{text-decoration:underline}
+  .mtv-dimp-tit{font:700 13px/1.35 system-ui;margin-bottom:6px;color:var(--tx)}
+  .mtv-dimp-txt{font-size:12.5px;line-height:1.45;color:var(--mut);margin:0 0 8px}
+  .mtv-dtks{display:flex;flex-wrap:wrap;gap:5px}
+  .mtv-dlist{display:flex;flex-direction:column;gap:6px}
+  .mtv-drow{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;width:100%;text-align:left;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:7px 9px;color:var(--tx);cursor:pointer;font:inherit}
+  .mtv-drow:hover{border-color:var(--ac,#b45309)}
+  .mtv-dtag{font:700 11px ui-monospace,Consolas,monospace;padding:2px 6px;border-radius:6px;background:var(--card);border:1px solid var(--bd);color:var(--tx);white-space:nowrap}
+  .mtv-drow-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .mtv-drow-t b{font-size:12.5px;line-height:1.3;font-weight:600}
+  .mtv-drow-t small{font-size:11px;color:var(--mut)}
+  .mtv-dempty{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+  .mtv-drawer-bg{display:block;position:fixed;inset:0;background:rgba(15,23,42,.32);z-index:94;backdrop-filter:blur(2px)}
+  .mtv-drawer{display:flex;flex-direction:column;position:fixed;top:0;right:0;bottom:0;width:min(580px,46vw);background:var(--card);border-left:1px solid var(--bd);box-shadow:-12px 0 36px rgba(15,23,42,.18);z-index:95;color:var(--tx)}
+  .mtv-drawer-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--bd);font-size:15px}
+  .mtv-drawer-acts{display:flex;align-items:center;gap:6px}
+  .mtv-drawer-bd{flex:1;overflow-y:auto;padding:16px 18px}
+}
