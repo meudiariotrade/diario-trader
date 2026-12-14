@@ -34,6 +34,10 @@ import {
   classificarDirecaoVisual,
   montarEstrutura4Blocos,
 } from './schwartz-motor-v1411.mjs';
+import {
+  construirDossieEconomicoV1551,
+  numerosDossieV1551,
+} from './dossie-economico-v1551.mjs';
 
 export {
   analisarMudancaEconomica,
@@ -52,6 +56,8 @@ export {
   classificarTipoMetrica,
   classificarDirecaoVisual,
   montarEstrutura4Blocos,
+  construirDossieEconomicoV1551,
+  numerosDossieV1551,
 };
 
 const KV_LISTA = 'diario:dados-saiu:v1';
@@ -78,6 +84,13 @@ export const ATIVOS = Object.freeze([
   { k: 'nasdaq', n: 'Nasdaq 100', re: /^(?:NASDAQ:NDX|NASDAQ:IXIC)$/, y: '^IXIC' },
   { k: 'ibov', n: 'Ibovespa', re: /^BMFBOVESPA:WIN1!$/, y: '^BVSP' },
   { k: 'btc', n: 'Bitcoin', re: /^(?:BINANCE:BTCUSDT|BITSTAMP:BTCUSD)$/, y: 'BTC-USD', tr: true },
+  /* v1551: ativos regionais já cotados em /v1/mercado (Japão, Europa, Reino Unido, China) */
+  { k: 'usdjpy', n: 'USD/JPY', re: /^(?:FX:USDJPY|FX_IDC:USDJPY)$/, y: 'JPY=X', tr: true },
+  { k: 'nikkei', n: 'Nikkei 225', re: /^TVC:NI225$/, y: '^N225' },
+  { k: 'eurusd', n: 'EUR/USD', re: /^(?:FX:EURUSD|FX_IDC:EURUSD)$/, y: 'EURUSD=X', tr: true },
+  { k: 'stoxx', n: 'Euro Stoxx 50', re: /^TVC:SX5E$/, y: '^STOXX50E' },
+  { k: 'gbpusd', n: 'GBP/USD', re: /^(?:FX:GBPUSD|FX_IDC:GBPUSD)$/, y: 'GBPUSD=X', tr: true },
+  { k: 'usdcny', n: 'USD/CNY', re: /^(?:FX_IDC:USDCNY|FX:USDCNH)$/, y: 'CNY=X', tr: true },
 ]);
 const NOME_ATIVO = Object.fromEntries(ATIVOS.map((a) => [a.k, a.n]));
 
@@ -207,28 +220,66 @@ export function snapshot(itens) {
 
 /** Variação no dia de um evento numa série diária [[t(s), fechamento]]. Evento depois das 21h UTC conta no dia seguinte. */
 export function variacaoDia(serie, emMs, pb = false) {
+  return variacaoHorizonte(serie, emMs, 0, pb);
+}
+
+/** v1551: Variação entre o fechamento anterior ao evento (D-1) e o fechamento em D+offset (0=D0, 1=D+1, 5=D+5 pregões). */
+export function variacaoHorizonte(serie, emMs, offset = 0, pb = false) {
   if (!Array.isArray(serie) || serie.length < 2) return null;
   const d = new Date(emMs);
   const alvo = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + (d.getUTCHours() >= 21 ? 1 : 0))) / 1000;
   const i = serie.findIndex((x) => x[0] >= alvo);
-  if (i < 1 || serie[i][0] - alvo > 4 * 86400) return null;
-  const a = serie[i - 1][1], b = serie[i][1];
+  const j = i + (offset | 0);
+  if (i < 1 || j < 1 || j >= serie.length || serie[i][0] - alvo > 4 * 86400) return null;
+  const a = serie[i - 1][1], b = serie[j][1];
   if (!(a > 0) || !(b > 0)) return null;
   return pb ? (b - a) * 100 : (b / a - 1) * 100;
 }
 
-/** Nas divulgações anteriores com surpresa no mesmo sentido (|z| ≥ 0,5), como fechou cada ativo no dia. */
-export function historicoCondicional(hist, est, series) {
-  if (est?.z == null || Math.abs(est.z) < 0.5) return null;
+function resumoAmostra(vs) {
+  if (!vs.length) return null;
+  const ord = [...vs].sort((x, y) => x - y), m = ord.length >> 1;
+  const mediana = ord.length % 2 ? ord[m] : (ord[m - 1] + ord[m]) / 2;
+  return { amostra: vs.length, sobe: vs.filter((v) => v > 0).length, mediana: Math.round(mediana * 100) / 100 };
+}
+
+/** Nas divulgações anteriores com surpresa no mesmo sentido, como fechou cada ativo em D0, D+1 e D+5 (continuidade vs reversão). */
+export function historicoCondicional(hist, est, series, ativosFiltro = null) {
+  if (est?.z == null || Math.abs(est.z) < 0.15) return null;
+  const absZ = Math.abs(est.z);
+  const corte = absZ >= 0.5 ? 0.5 : 0.15;
+  const magnitude = absZ >= 0.5 ? 'expressiva' : 'moderada';
   const dp = Math.abs(est.surpresa / est.z);
-  const mesmos = lista(hist).filter((h) => h.atual != null && h.proj != null && Math.sign(h.atual - h.proj) === Math.sign(est.surpresa) && Math.abs(h.atual - h.proj) >= 0.5 * dp);
-  const out = { n: mesmos.length, ativos: [] };
-  for (const a of ATIVOS) {
-    const vs = mesmos.map((h) => variacaoDia(series?.[a.k], Date.parse(h.em), a.pb)).filter((v) => v != null && Number.isFinite(v));
-    if (vs.length < 3) continue;
-    const ord = [...vs].sort((x, y) => x - y), m = ord.length >> 1;
-    const mediana = ord.length % 2 ? ord[m] : (ord[m - 1] + ord[m]) / 2;
-    out.ativos.push({ k: a.k, n: a.n, amostra: vs.length, sobe: vs.filter((v) => v > 0).length, mediana: Math.round(mediana * 100) / 100, pb: !!a.pb });
+  const mesmos = lista(hist).filter((h) => h.atual != null && h.proj != null && Math.sign(h.atual - h.proj) === Math.sign(est.surpresa) && Math.abs(h.atual - h.proj) >= corte * dp);
+  const listaAtivos = Array.isArray(ativosFiltro) && ativosFiltro.length
+    ? ATIVOS.filter((a) => ativosFiltro.includes(a.k))
+    : ATIVOS;
+  const out = { n: mesmos.length, magnitude, corte_z: corte, ativos: [] };
+  for (const a of listaAtivos) {
+    const s = series?.[a.k];
+    if (!Array.isArray(s) || s.length < 2) continue;
+    const pares = mesmos.map((h) => {
+      const t = Date.parse(h.em);
+      const d0 = variacaoHorizonte(s, t, 0, a.pb);
+      const d1 = variacaoHorizonte(s, t, 1, a.pb);
+      const d5 = variacaoHorizonte(s, t, 5, a.pb);
+      return { d0, d1, d5 };
+    }).filter((x) => x.d0 != null && Number.isFinite(x.d0));
+    if (pares.length < 3) continue;
+    const r0 = resumoAmostra(pares.map((x) => x.d0));
+    const r1 = resumoAmostra(pares.map((x) => x.d1).filter((v) => v != null && Number.isFinite(v)));
+    const r5 = resumoAmostra(pares.map((x) => x.d5).filter((v) => v != null && Number.isFinite(v)));
+    const pD1 = pares.filter((x) => x.d1 != null && Math.abs(x.d0) > 1e-6);
+    const pD5 = pares.filter((x) => x.d5 != null && Math.abs(x.d0) > 1e-6);
+    const contD1 = pD1.length >= 3 ? Math.round((pD1.filter((x) => Math.sign(x.d1) === Math.sign(x.d0)).length / pD1.length) * 100) : null;
+    const contD5 = pD5.length >= 3 ? Math.round((pD5.filter((x) => Math.sign(x.d5) === Math.sign(x.d0)).length / pD5.length) * 100) : null;
+    out.ativos.push({
+      k: a.k, n: a.n, amostra: r0.amostra, sobe: r0.sobe, mediana: r0.mediana, pb: !!a.pb,
+      ...(r1 ? { d1: r1 } : {}),
+      ...(r5 ? { d5: r5 } : {}),
+      ...(contD1 != null ? { continuidade_d1_pct: contD1 } : {}),
+      ...(contD5 != null ? { continuidade_d5_pct: contD5 } : {}),
+    });
   }
   return out.ativos.length ? out : null;
 }
@@ -239,13 +290,31 @@ export function conferirDirecao(direcao, d1) {
   if (Math.abs(d1) < 0.05) return { d1, acerto: null, nota: 'variação menor que 0,05%: não conta' };
   return { d1: Math.round(d1 * 100) / 100, acerto: direcao.sentido === 'sobe' ? d1 > 0 : d1 < 0 };
 }
-export function somarPlacar(placar, conselheiro, orig, acerto) {
+export function somarPlacar(placar, conselheiro, orig, acerto, meta = null) {
   const P = placar && typeof placar === 'object' ? placar : {};
   const c = (P[conselheiro] ||= { n: 0, acertos: 0, desde: new Date().toISOString().slice(0, 10), porEvento: {} });
   if (acerto == null) return P;
-  c.n++; if (acerto) c.acertos++;
-  const e = (c.porEvento[orig] ||= { n: 0, acertos: 0 });
-  e.n++; if (acerto) e.acertos++;
+  const hor = meta?.horizonte || 'd0';
+  if (hor === 'd0') {
+    c.n++; if (acerto) c.acertos++;
+    const e = (c.porEvento[orig] ||= { n: 0, acertos: 0 });
+    e.n++; if (acerto) e.acertos++;
+    if (meta?.pais) {
+      c.porPais ||= {};
+      const pp = (c.porPais[meta.pais] ||= { n: 0, acertos: 0 });
+      pp.n++; if (acerto) pp.acertos++;
+    }
+    if (meta?.ativo) {
+      c.porAtivo ||= {};
+      const pa = (c.porAtivo[meta.ativo] ||= { n: 0, acertos: 0 });
+      pa.n++; if (acerto) pa.acertos++;
+    }
+  }
+  if (meta) {
+    c.porHorizonte ||= {};
+    const ph = (c.porHorizonte[hor] ||= { n: 0, acertos: 0 });
+    ph.n++; if (acerto) ph.acertos++;
+  }
   return P;
 }
 /* ---------- v1501: placar medido do preço da previsão até o horizonte ---------- */
@@ -385,7 +454,13 @@ export function numerosPermitidos(reg) {
   const add = (v) => { if (Number.isFinite(v)) { S.add(Math.round(Math.abs(v) * 100) / 100); S.add(Math.round(Math.abs(v) * 10) / 10); S.add(Math.round(Math.abs(v))); } };
   [reg.atual, reg.proj, reg.ant, reg.est?.surpresa, reg.est?.z, reg.est?.n].forEach(add);
   lista(reg.reacao).forEach((x) => add(x.v));
-  lista(reg.hist?.ativos).forEach((x) => { add(x.mediana); add(x.amostra); add(x.sobe); });
+  lista(reg.hist?.ativos).forEach((x) => {
+    add(x.mediana); add(x.amostra); add(x.sobe);
+    if (x.d1) { add(x.d1.mediana); add(x.d1.amostra); add(x.d1.sobe); }
+    if (x.d5) { add(x.d5.mediana); add(x.d5.amostra); add(x.d5.sobe); }
+    add(x.continuidade_d1_pct); add(x.continuidade_d5_pct);
+  });
+  if (reg.dossie_economico) numerosDossieV1551(reg.dossie_economico).forEach((n) => S.add(n));
   return [...S];
 }
 
@@ -677,6 +752,53 @@ const ATIVOS_REF_PAIS = Object.freeze({
   JP: ['USD/JPY', 'JGB 10Y', 'DXY'],
 });
 
+const URL_DOSSIE_10 = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/dossie-macro-10.json';
+const URL_MACRO_GLOBAL = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/macro-global.json';
+
+async function carregarContextoCentralV1551(f) {
+  const getJson = async (u) => {
+    try {
+      const r = await f(u, { signal: AbortSignal.timeout(6000), cf: { cacheTtl: 3600 } });
+      return r.ok ? await r.json() : null;
+    } catch { return null; }
+  };
+  const [dossie10, macroGlobal] = await Promise.all([getJson(URL_DOSSIE_10), getJson(URL_MACRO_GLOBAL)]);
+  return { dossie10, macroGlobal };
+}
+
+/** v1551: Captura janelas fixas de reação pós-divulgação (15m e 60m) nos registros recentes. */
+export function capturarJanelasReacaoV1551(regs, itens, ms) {
+  let mudou = false;
+  for (const r of lista(regs)) {
+    const t = Date.parse(r?.em || '');
+    const snap = r?.pre_evento?.snap;
+    if (!Number.isFinite(t) || !snap || typeof snap !== 'object') continue;
+    const min = (ms - t) / 60e3;
+    if (min < 12 || min > 85) continue;
+    r.reacao_janelas ||= {};
+    if (min >= 12 && min <= 25 && !r.reacao_janelas.m15) {
+      const rx = reacaoAgora(snap, itens, t);
+      if (rx.length) { r.reacao_janelas.m15 = { capturado_em: new Date(ms).toISOString(), min: Math.round(min), ativos: rx }; mudou = true; }
+    }
+    if (min >= 55 && min <= 80 && !r.reacao_janelas.m60) {
+      const rx = reacaoAgora(snap, itens, t);
+      if (rx.length) { r.reacao_janelas.m60 = { capturado_em: new Date(ms).toISOString(), min: Math.round(min), ativos: rx }; mudou = true; }
+    }
+  }
+  return mudou;
+}
+
+/** Soma N dias úteis a um timestamp UTC (para horizontes D+1 e D+5 do placar). */
+export function somarDiasUteisUtc(ms, diasUteis) {
+  let cur = ms, rest = Math.max(0, diasUteis | 0);
+  while (rest > 0) {
+    cur += 864e5;
+    const w = new Date(cur).getUTCDay();
+    if (w >= 1 && w <= 5) rest--;
+  }
+  return cur;
+}
+
 /** Leitura do Schwartz (e, em evento grande, a linha do Munger) pelo Worker do Conselho. Falha → null. */
 async function leituraConselho(env, reg, memo) {
   const c = env.CONSELHO;
@@ -695,6 +817,7 @@ async function leituraConselho(env, reg, memo) {
     eventos_relacionados: reg.relacao || null,
     eventos_concorrentes: lista(reg.eventos_concorrentes),
     reacao_agora: reg.reacao, historico_mesmo_sentido: reg.hist, memoria_do_conselheiro: memo,
+    dossie_economico: reg.dossie_economico || null,
     ativos_referencia_pais: ATIVOS_REF_PAIS[reg.p] || ATIVOS_REF_PAIS.US,
     ativos_validos_para_direcao: ATIVOS.map((a) => a.k), evento_grande: reg.grande,
   };
@@ -711,14 +834,34 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
   const agenda = await env.NEWS_CACHE.get('diario:agenda:v1:0', 'json').catch(() => null);
   const { pre, pos } = candidatos(agenda, ms);
   const feitos = [];
-  if (!pre.length && !pos.length) return feitos;
   let mercado = null;
   const merc = async () => (mercado ||= await buscarLocal('/v1/mercado').then((r) => r.json()).catch(() => null));
+
+  // v1551: captura janelas fixas 15m e 60m de eventos divulgados recentemente (mesmo sem novo evento na fila)
+  const regsExistentes = lista(await env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null));
+  const temJanelaPendente = regsExistentes.some((r) => {
+    const t = Date.parse(r?.em || '');
+    const min = (ms - t) / 60e3;
+    return Number.isFinite(t) && r?.pre_evento?.snap && min >= 12 && min <= 80 && (!r.reacao_janelas?.m15 || !r.reacao_janelas?.m60);
+  });
+  if (temJanelaPendente) {
+    const itensJ = itensMercado(await merc());
+    if (capturarJanelasReacaoV1551(regsExistentes, itensJ, ms)) {
+      await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify(regsExistentes)).catch(() => {});
+    }
+  }
+
+  if (!pre.length && !pos.length) return feitos;
   for (const e of pre) {
     const k = KV_PRE + e.id;
     if (await env.NEWS_CACHE.get(k).catch(() => null)) continue;
     const snap = snapshot(itensMercado(await merc()));
-    if (Object.keys(snap).length) await env.NEWS_CACHE.put(k, JSON.stringify({ em: ms, snap }), { expirationTtl: 86400 }).catch(() => {});
+    if (Object.keys(snap).length) {
+      await env.NEWS_CACHE.put(k, JSON.stringify({
+        em: ms, snap,
+        pre_evento: { consenso: e.proj ?? null, anterior: e.ant ?? null, titulo: e.t || e.orig || '', pais: e.p || '', horario_previsto: e.em || null },
+      }), { expirationTtl: 86400 }).catch(() => {});
+    }
     feitos.push({ id: e.id, status: 'snapshot' });
   }
   const gruposPos = agruparEventosRelacionados(pos);
@@ -743,24 +886,38 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     await env.NEWS_CACHE.put(lock, JSON.stringify({ em: ms, fase: 'montando', atual: ev.atual }), { expirationTtl: 30 * 86400 }).catch(() => {});
     const hist = await historicoEvento(env, f, ev).catch(() => []);
     const est = estatSurpresa(hist, ev.atual, ev.proj);
+    let surpPaisAtual = null;
     try {
       const atual = est.z != null ? [{ p: ev.p, orig: ev.orig, em: ev.em, z: corta3(est.z) }] : [];
       const guard = await env.NEWS_CACHE.get(KV_SURP, 'json').catch(() => null);
-      await env.NEWS_CACHE.put(KV_SURP, JSON.stringify({ em: ms, pontos: juntarPontos(guard?.pontos, [...pontosSurpresa(ev.p, ev.orig, hist, ms), ...atual], ms) })).catch(() => {});
+      const novosPontos = juntarPontos(guard?.pontos, [...pontosSurpresa(ev.p, ev.orig, hist, ms), ...atual], ms);
+      await env.NEWS_CACHE.put(KV_SURP, JSON.stringify({ em: ms, pontos: novosPontos })).catch(() => {});
+      surpPaisAtual = indiceSurpresa(novosPontos, ms);
     } catch { /* índice é extra */ }
-    const preSnap = (await env.NEWS_CACHE.get(KV_PRE + e.id, 'json').catch(() => null))?.snap;
+    const preReg = await env.NEWS_CACHE.get(KV_PRE + e.id, 'json').catch(() => null);
+    const preSnap = preReg?.snap;
     const reacao = preSnap ? reacaoAgora(preSnap, itensMercado(await merc()), t) : [];
+    const ativosEv = [...new Set([...selecionarAtivosContextuais({ ...ev, t: e.t || ev.orig }), 'dxy', 'us10y', 'spx'])].slice(0, 8);
     let histC = null;
-    if (est.z != null && Math.abs(est.z) >= 0.5) {
+    if (est.z != null && Math.abs(est.z) >= 0.15) {
       const series = {};
-      await Promise.all(ATIVOS.map(async (a) => { series[a.k] = await serieDiaria(env, f, a.y).catch(() => null); }));
-      histC = historicoCondicional(hist, est, series);
+      const alvos = ATIVOS.filter((a) => ativosEv.includes(a.k));
+      await Promise.all(alvos.map(async (a) => { series[a.k] = await serieDiaria(env, f, a.y).catch(() => null); }));
+      histC = historicoCondicional(hist, est, series, ativosEv);
     }
+    const { dossie10, macroGlobal } = await carregarContextoCentralV1551(f).catch(() => ({ dossie10: null, macroGlobal: null }));
     const validacao = validarDadoMacro({ ...ev, t: e.t || ev.orig }, hist, reacao);
     const mudanca = analisarMudancaEconomica({ ...ev, t: e.t || ev.orig }, hist, est);
     const relacao = { consolidado: grupo.consolidado, evitou_dupla_contagem: grupo.evitou_dupla_contagem, associados: grupo.associados.map((a) => ({ id: a.id, t: a.t || a.orig, orig: a.orig, em: a.em })), resumo_relacao: grupo.resumo_relacao };
-    const reg = { id: String(e.id), p: ev.p, t: e.t || ev.orig, orig: ev.orig, em: ev.em || e.em, per: ev.per, fonte: ev.fonte, atual: ev.atual, proj: ev.proj, ant: ev.ant, un: ev.un, escala: ev.escala, est, mudanca, relacao, eventos_concorrentes: concorrentes, reacao, hist: histC, validacao, grande: GRANDE.test(ev.orig), modo: 'pos_divulgacao', votos: { up: 0, down: 0 } };
-    const regs = lista(await env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null));
+    const reg = {
+      id: String(e.id), p: ev.p, t: e.t || ev.orig, orig: ev.orig, em: ev.em || e.em, per: ev.per, fonte: ev.fonte,
+      atual: ev.atual, proj: ev.proj, ant: ev.ant, un: ev.un, escala: ev.escala,
+      est, mudanca, relacao, eventos_concorrentes: concorrentes, reacao, hist: histC, validacao,
+      ...(preReg ? { pre_evento: { ...(preReg.pre_evento || {}), snap: preSnap || null } } : {}),
+      grande: GRANDE.test(ev.orig), modo: 'pos_divulgacao', votos: { up: 0, down: 0 },
+    };
+    reg.dossie_economico = construirDossieEconomicoV1551(reg, { dossie10, macroGlobal, surpPais: surpPaisAtual });
+    const regs = regsExistentes.length ? regsExistentes : lista(await env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null));
     reg.leitura = await leituraConselho(env, reg, memoria(regs, reg.orig));
     reg.schwartz20 = montarAnaliseSchwartz20(reg, 'pendente');
     // v1501: preço do ativo da direção no momento da leitura; o placar mede daqui até o horizonte (fechamento).
@@ -781,10 +938,9 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
   return feitos;
 }
 
-/** Depois do fechamento (cron, 19h–19h10 de Brasília, dias úteis): confere as direções e soma o placar.
+/** Depois do fechamento (cron, 19h–19h10 de Brasília, dias úteis): confere as direções em D0, D+1 e D+5 e soma o placar.
  * v1501: mede do preço no momento da leitura (referenciaDirecao) até o horizonte (fechamento do dia, ou do dia útil
- * seguinte para leitura feita depois das 19h). Leitura antiga, sem preço de referência, ainda é conferida pela variação
- * do dia inteiro, marcada como "medida pelo dia inteiro" e somada só no placar à parte (schwartz_dia_inteiro). */
+ * seguinte para leitura feita depois das 19h). v1551: também mede continuidade/reversão em D+1 e D+5 pregões. */
 export async function cronPlacar(ms, env, buscarLocal) {
   if (!env?.NEWS_CACHE || typeof buscarLocal !== 'function') return null;
   const regs = lista(await env.NEWS_CACHE.get(KV_LISTA, 'json').catch(() => null));
@@ -795,20 +951,29 @@ export async function cronPlacar(ms, env, buscarLocal) {
     if (r.referenciaDirecao) { const fim = Date.parse(r.referenciaDirecao.ate); return Number.isFinite(fim) && fim <= ms + 15 * 60e3 && ms - fim <= 4 * 864e5; }
     return diaSp(em) === hoje;
   };
+  const devidoPosterior = (r, diasUteis, campo) => {
+    if (!r?.referenciaDirecao || !r?.leitura?.direcao || r[campo]) return false;
+    const baseFim = Date.parse(r.referenciaDirecao.ate);
+    if (!Number.isFinite(baseFim)) return false;
+    const alvo = somarDiasUteisUtc(baseFim, diasUteis);
+    return alvo <= ms + 15 * 60e3 && ms - alvo <= 4 * 864e5;
+  };
   // v1501: leituras antigas já conferidas pelo dia inteiro ganham a marca (a semana deixa de misturar as duas medidas)
   let marcou = false;
   for (const r of regs) if (r.resultado && !r.resultado.medida) { r.resultado.medida = 'dia_inteiro'; marcou = true; }
   const abertos = regs.filter(devido);
+  const abertosD1 = regs.filter((r) => devidoPosterior(r, 1, 'horizonte_d1'));
+  const abertosD5 = regs.filter((r) => devidoPosterior(r, 5, 'horizonte_d5'));
   const placarAntes = await env.NEWS_CACHE.get(KV_PLACAR, 'json').catch(() => null) || {};
   let placar = separarPlacarAntigo(placarAntes, hoje);
   const mudouPlacar = JSON.stringify(placar) !== JSON.stringify(placarAntes);
-  if (!abertos.length) {
+  if (!abertos.length && !abertosD1.length && !abertosD5.length) {
     if (marcou) await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify(regs)).catch(() => {});
     if (mudouPlacar) await env.NEWS_CACHE.put(KV_PLACAR, JSON.stringify(placar)).catch(() => {});
     return { conferidos: 0 };
   }
   const itens = itensMercado(await buscarLocal('/v1/mercado').then((r) => r.json()).catch(() => null));
-  let n = 0, antigos = 0;
+  let n = 0, antigos = 0, nD1 = 0, nD5 = 0;
   for (const r of abertos) {
     if (r.referenciaDirecao) {
       const m = variacaoDesdePrevisao(r.referenciaDirecao, itens, ms);
@@ -819,7 +984,7 @@ export async function cronPlacar(ms, env, buscarLocal) {
         continue;
       }
       r.resultado = { ...res, medida: 'desde_previsao', de: { px: r.referenciaDirecao.px, em: r.referenciaDirecao.em }, ate: { px: m.px, em: m.em }, em: new Date(ms).toISOString() };
-      placar = somarPlacar(placar, 'schwartz', r.orig, res.acerto);
+      placar = somarPlacar(placar, 'schwartz', r.orig, res.acerto, { pais: r.p, ativo: r.leitura.direcao.ativo, horizonte: 'd0' });
       n++;
       continue;
     }
@@ -831,11 +996,26 @@ export async function cronPlacar(ms, env, buscarLocal) {
     placar = somarPlacar(placar, 'schwartz_dia_inteiro', r.orig, res.acerto);
     antigos++;
   }
+  // v1551: horizontes D+1 e D+5 pregões para medir continuidade vs reversão da tese do Schwartz
+  for (const [listaH, diasUteis, campo, horKey] of [[abertosD1, 1, 'horizonte_d1', 'd1'], [abertosD5, 5, 'horizonte_d5', 'd5']]) {
+    for (const r of listaH) {
+      const alvo = somarDiasUteisUtc(Date.parse(r.referenciaDirecao.ate), diasUteis);
+      const refAlvo = { ...r.referenciaDirecao, ate: new Date(alvo).toISOString() };
+      const m = variacaoDesdePrevisao(refAlvo, itens, ms);
+      const res = m && conferirDirecao(r.leitura.direcao, m.v);
+      if (!res) continue;
+      const d0Val = r.resultado?.d1;
+      const continuidade = Number.isFinite(d0Val) && Math.abs(d0Val) >= 0.05 ? Math.sign(res.d1) === Math.sign(d0Val) : null;
+      r[campo] = { ...res, continuidade, de: { px: r.referenciaDirecao.px, em: r.referenciaDirecao.em }, ate: { px: m.px, em: m.em }, em: new Date(ms).toISOString() };
+      placar = somarPlacar(placar, 'schwartz', r.orig, res.acerto, { pais: r.p, ativo: r.leitura.direcao.ativo, horizonte: horKey });
+      if (horKey === 'd1') nD1++; else nD5++;
+    }
+  }
   if (placar.schwartz) placar.schwartz.medida = 'desde_previsao';
   if (placar.schwartz_dia_inteiro) placar.schwartz_dia_inteiro.medida = 'dia_inteiro';
   await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify(regs)).catch(() => {});
   await env.NEWS_CACHE.put(KV_PLACAR, JSON.stringify(placar)).catch(() => {});
-  return { conferidos: n, diaInteiro: antigos };
+  return { conferidos: n, diaInteiro: antigos, d1: nD1, d5: nD5 };
 }
 export const placarDevido = (ms) => { const d = new Date(ms); const w = d.getUTCDay(); const m = d.getUTCHours() * 60 + d.getUTCMinutes(); return w >= 1 && w <= 5 && m >= 1320 && m <= 1330; };
 

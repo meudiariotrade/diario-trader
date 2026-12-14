@@ -11,10 +11,14 @@ const SERIES = [
   'EFFR',            // Effective Federal Funds Rate
   'CPIAUCSL',        // Inflação CPI
   'CPILFESL',        // Núcleo do CPI
+  'PCEPI',           // Inflação PCE cheio (v1551)
   'PCEPILFE',        // Núcleo do PCE
   'A191RL1Q225SBEA', // PIB (tri, anualizado)
   'UNRATE',          // Desemprego
   'PAYEMS',          // Payroll
+  'CES0500000003',   // Salário médio por hora (v1551)
+  'INDPRO',          // Produção industrial — proxy ISM Indústria (v1551)
+  'RSAFS',           // Vendas no varejo — proxy atividade serviços/consumo (v1551)
   'DGS10',           // Treasury 10 anos
   'ICSA',            // Pedidos de seguro-desemprego
   'UMCSENT',         // Confiança do consumidor (Michigan)
@@ -31,7 +35,7 @@ async function baixarSerie(id, cosd) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const r = await fetch(url, {
-        headers: { 'User-Agent': 'DiarioTrader/1381', Accept: 'text/csv,text/plain,*/*' },
+        headers: { 'User-Agent': 'DiarioTrader/1551', Accept: 'text/csv,text/plain,*/*' },
         signal: AbortSignal.timeout(20000),
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -56,7 +60,7 @@ async function baixarSerie(id, cosd) {
 
 async function main() {
   const prev = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : { series: {} };
-  const cosd = anosAtras(4);
+  const cosd = anosAtras(10);
   const series = { ...(prev?.series || {}) };
   let ok = 0;
 

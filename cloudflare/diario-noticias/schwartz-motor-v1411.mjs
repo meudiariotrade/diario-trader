@@ -561,6 +561,18 @@ export function selecionarAtivosContextuais(ev) {
   const p = String(ev?.p || '').toUpperCase();
   const nat = detectarNaturezaIndicador(ev);
 
+  if (p === 'JP') {
+    return ['usdjpy', 'nikkei', 'dxy', 'us10y', 'spx', 'ouro'];
+  }
+  if (p === 'EU' || p === 'DE') {
+    return ['eurusd', 'stoxx', 'dxy', 'us10y', 'spx', 'ouro'];
+  }
+  if (p === 'GB') {
+    return ['gbpusd', 'dxy', 'us10y', 'spx', 'ouro'];
+  }
+  if (p === 'CN') {
+    return ['usdcny', 'dxy', 'dolar', 'ouro', 'spx', 'ibov'];
+  }
   if (p === 'BR' && (nat === 'juros_decisao' || nat === 'juros_operacional' || nat === 'inflacao' || nat === 'fiscal')) {
     return ['ibov', 'dolar', 'us10y', 'dxy'];
   }
