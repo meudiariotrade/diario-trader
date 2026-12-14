@@ -102,14 +102,18 @@ export function calcularMarcoHistoricoV1552(serie, meta = {}) {
   let ultAbaixo = null;
   let ultAcima = null;
   for (let i = hist.length - 1; i >= 0; i--) {
-    if (!ultAbaixo && hist[i].c <= px) ultAbaixo = hist[i];
-    if (!ultAcima && hist[i].c >= px) ultAcima = hist[i];
+    const lo = Number.isFinite(hist[i].l) && hist[i].l > 0 ? Math.min(hist[i].l, hist[i].c) : hist[i].c;
+    const hi = Number.isFinite(hist[i].h) && hist[i].h > 0 ? Math.max(hist[i].h, hist[i].c) : hist[i].c;
+    if (!ultAbaixo && lo <= px) ultAbaixo = hist[i];
+    if (!ultAcima && hi >= px) ultAcima = hist[i];
     if (ultAbaixo && ultAcima) break;
   }
 
   const todos = pts.map((p) => p.c);
-  const minAll = Math.min(...todos);
-  const maxAll = Math.max(...todos);
+  const lowsAll = pts.map((p) => (Number.isFinite(p.l) && p.l > 0 ? Math.min(p.l, p.c) : p.c));
+  const highsAll = pts.map((p) => (Number.isFinite(p.h) && p.h > 0 ? Math.max(p.h, p.c) : p.c));
+  const minAll = Math.min(...lowsAll);
+  const maxAll = Math.max(...highsAll);
   const abaixoOuIgual = todos.filter((v) => v <= px).length;
   const percentil = Math.round((abaixoOuIgual / todos.length) * 100);
   const distTopoPct = maxAll > 0 ? r2(((px / maxAll) - 1) * 100) : null;
@@ -215,22 +219,46 @@ async function baixarYahooSemanal(sym, range = '20y') {
       const j = await r.json();
       const res = j?.chart?.result?.[0];
       const ts = res?.timestamp || [];
-      const cl = res?.indicators?.quote?.[0]?.close || [];
-      const out = [];
+      const q0 = res?.indicators?.quote?.[0] || {};
+      const cl = q0.close || [];
+      const lo = q0.low || [];
+      const hi = q0.high || [];
+      const adj = res?.indicators?.adjclose?.[0]?.adjclose || [];
+      const nominal = [];
+      const descontado = [];
       for (let i = 0; i < ts.length; i++) {
         const c = Number(cl[i]);
         if (!Number.isFinite(c) || c <= 0) continue;
+        const lRaw = Number(lo[i]), hRaw = Number(hi[i]);
+        const l = Number.isFinite(lRaw) && lRaw > 0 ? Math.min(lRaw, c) : c;
+        const h = Number.isFinite(hRaw) && hRaw > 0 ? Math.max(hRaw, c) : c;
+        const aRaw = Number(adj[i]);
+        const cAdj = Number.isFinite(aRaw) && aRaw > 0 ? aRaw : c;
+        const fator = c > 0 ? cAdj / c : 1;
+        const lAdj = l * fator;
+        const hAdj = h * fator;
         const d = new Date(ts[i] * 1000).toISOString().slice(0, 10);
-        if (out.length && out[out.length - 1].d === d) out[out.length - 1].c = c;
-        else out.push({ d, c });
+        if (nominal.length && nominal[nominal.length - 1].d === d) {
+          nominal[nominal.length - 1] = { d, c, l, h };
+          descontado[descontado.length - 1] = { d, c: cAdj, l: lAdj, h: hAdj };
+        } else {
+          nominal.push({ d, c, l, h });
+          descontado.push({ d, c: cAdj, l: lAdj, h: hAdj });
+        }
       }
       // Trava de sanidade: só aplica regularMarketPrice se estiver dentro de ±35% do último fechamento semanal
       const px = Number(res?.meta?.regularMarketPrice);
-      const ult = out[out.length - 1]?.c;
-      if (out.length && Number.isFinite(px) && px > 0 && ult > 0 && Math.abs(px / ult - 1) <= 0.35) {
-        out[out.length - 1].c = px;
-      }
-      if (out.length >= 20) return out;
+      const aplicarPx = (arr) => {
+        const ult = arr[arr.length - 1];
+        if (ult && Number.isFinite(px) && px > 0 && ult.c > 0 && Math.abs(px / ult.c - 1) <= 0.35) {
+          ult.c = px;
+          if (px < ult.l) ult.l = px;
+          if (px > ult.h) ult.h = px;
+        }
+      };
+      aplicarPx(nominal);
+      aplicarPx(descontado);
+      if (nominal.length >= 20) return { descontado, nominal };
     } catch { /* tenta o outro host */ }
   }
   return null;
@@ -284,7 +312,8 @@ function extrairTopGeradorasCaixaCvm() {
 }
 
 async function main() {
-  const series = {};
+  const seriesAdj = {};
+  const seriesNom = {};
   const fila = [...ATIVOS_MARCOS];
   const workers = Array.from({ length: 6 }, async () => {
     while (fila.length) {
@@ -293,26 +322,38 @@ async function main() {
       if (s) {
         if (a.tv) {
           const pxTv = await precoTV(a.tv);
-          const ult = s[s.length - 1]?.c;
-          if (pxTv && ult && Math.abs(pxTv / ult - 1) <= 0.35) s[s.length - 1].c = pxTv;
+          for (const arr of [s.descontado, s.nominal]) {
+            const ult = arr[arr.length - 1];
+            if (pxTv && ult && ult.c > 0 && Math.abs(pxTv / ult.c - 1) <= 0.35) {
+              ult.c = pxTv;
+              if (pxTv < ult.l) ult.l = pxTv;
+              if (pxTv > ult.h) ult.h = pxTv;
+            }
+          }
         }
-        series[a.k] = s;
+        seriesAdj[a.k] = s.descontado;
+        seriesNom[a.k] = s.nominal;
       }
     }
   });
   await Promise.all(workers);
 
+  const ordenar = (arr) => arr.sort((a, b) => (b.destaque - a.destaque) || (b.meses_sem_ver - a.meses_sem_ver) || a.n.localeCompare(b.n));
   const itens = [];
+  const itens_nominal = [];
   for (const a of ATIVOS_MARCOS) {
-    const m = calcularMarcoHistoricoV1552(series[a.k], a);
-    if (m) itens.push(m);
+    const mAdj = calcularMarcoHistoricoV1552(seriesAdj[a.k], a);
+    if (mAdj) itens.push(mAdj);
+    const mNom = calcularMarcoHistoricoV1552(seriesNom[a.k], a);
+    if (mNom) itens_nominal.push(mNom);
   }
-  itens.sort((a, b) => (b.destaque - a.destaque) || (b.meses_sem_ver - a.meses_sem_ver) || a.n.localeCompare(b.n));
+  ordenar(itens);
+  ordenar(itens_nominal);
 
   const valuation_contexto = [
-    calcularRazaoContextoV1552(series.eem, series.spx, { id: 'eem_spy', titulo: 'Emergentes (EEM) ÷ S&P 500', sub: 'Força relativa de mercados emergentes vs. EUA em 20 anos (Yahoo Finance)' }),
-    calcularRazaoContextoV1552(series.ewz, series.spx, { id: 'ewz_spy', titulo: 'Brasil (EWZ) ÷ S&P 500', sub: 'Força relativa da bolsa brasileira em dólar vs. EUA em 20 anos (Yahoo Finance)' }),
-    calcularRazaoContextoV1552(series.ibov, series.brl, { id: 'ibov_usd', titulo: 'Ibovespa em Dólar (IBOV ÷ USD/BRL)', sub: 'Ibovespa dolarizado em 20 anos vs. média histórica' }),
+    calcularRazaoContextoV1552(seriesAdj.eem, seriesAdj.spx, { id: 'eem_spy', titulo: 'Emergentes (EEM) ÷ S&P 500', sub: 'Força relativa de mercados emergentes vs. EUA em 20 anos (Yahoo Finance · ajustado)' }),
+    calcularRazaoContextoV1552(seriesAdj.ewz, seriesAdj.spx, { id: 'ewz_spy', titulo: 'Brasil (EWZ) ÷ S&P 500', sub: 'Força relativa da bolsa brasileira em dólar vs. EUA em 20 anos (Yahoo Finance · ajustado)' }),
+    calcularRazaoContextoV1552(seriesAdj.ibov, seriesAdj.brl, { id: 'ibov_usd', titulo: 'Ibovespa em Dólar (IBOV ÷ USD/BRL)', sub: 'Ibovespa dolarizado em 20 anos vs. média histórica' }),
   ].filter(Boolean);
 
   const top_caixa_cvm = extrairTopGeradorasCaixaCvm();
@@ -320,17 +361,20 @@ async function main() {
   const payload = {
     versao: VERSAO,
     gerado_em: new Date().toISOString(),
+    ajuste_padrao: 'descontado',
     total_ativos: itens.length,
     total_destaques: itens.filter((x) => x.destaque).length,
-    fontes: ['Yahoo Finance (séries semanais 10–20 anos)', 'TradingView Scanner (SGX:FEF2!)', 'CVM DFP (cvm-historico.json)'],
+    total_destaques_nominal: itens_nominal.filter((x) => x.destaque).length,
+    fontes: ['Yahoo Finance (séries semanais 10–20 anos · Adj Close descontado e Close nominal + mín/máx)', 'TradingView Scanner (SGX:FEF2!)', 'CVM DFP (cvm-historico.json)'],
     itens,
+    itens_nominal,
     valuation_contexto,
     top_caixa_cvm,
   };
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(payload) + '\n', 'utf8');
-  console.log(`[marcos-historicos] OK · ${itens.length}/${ATIVOS_MARCOS.length} ativos · ${payload.total_destaques} destaques (≥18m) · ${valuation_contexto.length} razões 20a · ${top_caixa_cvm.length} caixa CVM`);
+  console.log(`[marcos-historicos] OK · ${itens.length}/${ATIVOS_MARCOS.length} ativos · ${payload.total_destaques} destaques descontado / ${payload.total_destaques_nominal} nominal (≥18m) · ${valuation_contexto.length} razões 20a · ${top_caixa_cvm.length} caixa CVM`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
