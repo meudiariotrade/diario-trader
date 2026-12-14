@@ -191,7 +191,11 @@ async function main() {
   console.log('FIIs atualizados:', rows.length, 'em', OUT);
 }
 
-main().catch((err) => {
-  console.error('Erro ao atualizar FIIs:', err?.message || err);
-  process.exit(1);
-});
+export { calcularScoreFII };
+
+if (process.argv[1] && path.resolve(process.argv[1]) === decodeURIComponent(new URL(import.meta.url).pathname)) {
+  main().catch((err) => {
+    console.error('Erro ao atualizar FIIs:', err?.message || err);
+    process.exit(1);
+  });
+}

@@ -85145,6 +85145,7 @@ document.addEventListener("click", (e) => {
     !T ||
     ((ERRO_ABERTO = ERRO_ABERTO === T.id ? null : T.id), showSheet());
 });
+// M-015: Etiquetas manuais de autocompletar para o Diário de Day Trade (não são regras de sinal automático).
 const SETUPS_PADRAO = [
   "Halt na média",
   "Abertura do à vista (seguindo as principais ações)",
