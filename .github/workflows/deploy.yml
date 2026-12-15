@@ -20,6 +20,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      - name: Remover repositório Microsoft do apt (403 quebra o playwright install --with-deps)
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli.list
       - uses: actions/setup-node@v4
         timeout-minutes: 5
         with:
