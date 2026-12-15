@@ -18,9 +18,9 @@ test('navegação simples: seis caminhos preservam ações, gráfico salvo e ace
  await p.locator('[data-dt393-action="menu"]').first().click().then(()=>p.locator('#dt394-drawer [data-dt393-route="term"]').first().click());
  await expect(p.locator('body')).toHaveClass(/dt1563-term-clean/);
  await expect(app.locator('#dt1563-launcher')).toBeVisible();
- await expect(app.locator('#dt1563-launcher [data-dt1563-open="GIP"]').first()).toBeVisible();
- await expect(app.locator('#dt1563-launcher [data-dt1563-open="LAUNCHPAD"]')).toBeVisible();
- await expect(app.locator('#dt1563-launcher [data-dt1563-open="MAPA"]')).toBeVisible();
+ // v1569: atalhos rápidos do Terminal removidos do mobile; fica só o terminal embutido.
+ await expect(app.locator('#dt1563-launcher [data-dt1563-open]')).toHaveCount(0);
+ await expect(app.locator('#dt1563-embed-frame')).toBeVisible();
  await expect(app.locator('#v421-gp')).toBeHidden();
  // Mercado começa nas cotações; Agenda continua sendo uma ação direta.
  await p.locator('[data-dt393-action="menu"]').first().click().then(()=>p.locator('#dt394-drawer [data-dt393-route="mercado"]').first().click());
