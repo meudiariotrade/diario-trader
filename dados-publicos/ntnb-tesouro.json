@@ -3,17 +3,17 @@
  "fonte": "Tesouro Transparente (Tesouro Nacional) — taxas dos títulos ofertados pelo Tesouro Direto",
  "fonteUrl": "https://www.tesourotransparente.gov.br/ckan/dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto",
  "taxa": "real ao ano (% a.a.), taxa de compra do Tesouro Direto; venda quando a compra está fechada",
- "atualizadoEm": "2026-12-15T10:07:35.469Z",
- "dataBase": "2026-12-11",
+ "atualizadoEm": "2026-12-15T15:40:54.183Z",
+ "dataBase": "2026-12-14",
  "titulos": [
   {
    "titulo": "Tesouro IPCA+",
    "codigo": "NTN-B Principal",
    "vencimento": "2029-05-15",
-   "taxaCompra": 7.15,
-   "taxaVenda": 7.27,
-   "puCompra": 4060.06,
-   "puVenda": 4046.62
+   "taxaCompra": 7.14,
+   "taxaVenda": 7.26,
+   "puCompra": 4062.57,
+   "puVenda": 4050.11
   },
   {
    "titulo": "Tesouro IPCA+ com Juros Semestrais",
@@ -21,53 +21,53 @@
    "vencimento": "2030-08-15",
    "taxaCompra": 7.33,
    "taxaVenda": 7.45,
-   "puCompra": 4695.69,
-   "puVenda": 4675.64
+   "puCompra": 4697.57,
+   "puVenda": 4678.65
   },
   {
    "titulo": "Tesouro IPCA+ com Juros Semestrais",
    "codigo": "NTN-B",
    "vencimento": "2032-08-15",
-   "taxaCompra": 7.48,
-   "taxaVenda": 7.6,
-   "puCompra": 4577.88,
-   "puVenda": 4550.76
+   "taxaCompra": 7.49,
+   "taxaVenda": 7.61,
+   "puCompra": 4577.72,
+   "puVenda": 4551.71
   },
   {
    "titulo": "Tesouro IPCA+",
    "codigo": "NTN-B Principal",
    "vencimento": "2032-08-15",
-   "taxaCompra": 7.53,
-   "taxaVenda": 7.65,
-   "puCompra": 3180.59,
-   "puVenda": 3158.59
+   "taxaCompra": 7.54,
+   "taxaVenda": 7.66,
+   "puCompra": 3180.22,
+   "puVenda": 3158.99
   },
   {
    "titulo": "Tesouro IPCA+ com Juros Semestrais",
    "codigo": "NTN-B",
-   "vencimento": "2035-05-15",
-   "taxaCompra": 7.44,
-   "taxaVenda": 7.56,
-   "puCompra": 4412.06,
-   "puVenda": 4376.93
-  },
-  {
-   "titulo": "Tesouro IPCA+",
-   "codigo": "NTN-B Principal",
    "vencimento": "2035-05-15",
    "taxaCompra": 7.46,
    "taxaVenda": 7.58,
-   "puCompra": 2624.47,
-   "puVenda": 2598.4
+   "puCompra": 4408.45,
+   "puVenda": 4374.42
+  },
+  {
+   "titulo": "Tesouro IPCA+",
+   "codigo": "NTN-B Principal",
+   "vencimento": "2035-05-15",
+   "taxaCompra": 7.49,
+   "taxaVenda": 7.61,
+   "puCompra": 2619.41,
+   "puVenda": 2594.04
   },
   {
    "titulo": "Tesouro IPCA+ com Juros Semestrais",
    "codigo": "NTN-B",
    "vencimento": "2037-05-15",
-   "taxaCompra": 7.34,
-   "taxaVenda": 7.46,
-   "puCompra": 4378.22,
-   "puVenda": 4337.99
+   "taxaCompra": 7.35,
+   "taxaVenda": 7.47,
+   "puCompra": 4376.85,
+   "puVenda": 4337.69
   },
   {
    "titulo": "Tesouro IPCA+ com Juros Semestrais",
@@ -75,8 +75,8 @@
    "vencimento": "2040-08-15",
    "taxaCompra": 7.22,
    "taxaVenda": 7.34,
-   "puCompra": 4408.17,
-   "puVenda": 4360.96
+   "puCompra": 4409.92,
+   "puVenda": 4363.76
   },
   {
    "titulo": "Tesouro IPCA+",
@@ -84,62 +84,62 @@
    "vencimento": "2040-08-15",
    "taxaCompra": 7.16,
    "taxaVenda": 7.28,
-   "puCompra": 1870.67,
-   "puVenda": 1841.25
+   "puCompra": 1871.41,
+   "puVenda": 1842.42
   },
   {
    "titulo": "Tesouro IPCA+ com Juros Semestrais",
    "codigo": "NTN-B",
    "vencimento": "2045-05-15",
-   "taxaCompra": 7.18,
-   "taxaVenda": 7.3,
-   "puCompra": 4272.59,
-   "puVenda": 4218.33
-  },
-  {
-   "titulo": "Tesouro IPCA+",
-   "codigo": "NTN-B Principal",
-   "vencimento": "2045-05-15",
-   "taxaCompra": 7.11,
-   "taxaVenda": 7.23,
-   "puCompra": 1362.21,
-   "puVenda": 1333.72
-  },
-  {
-   "titulo": "Tesouro IPCA+ com Juros Semestrais",
-   "codigo": "NTN-B",
-   "vencimento": "2050-08-15",
    "taxaCompra": 7.19,
    "taxaVenda": 7.31,
-   "puCompra": 4273.57,
-   "puVenda": 4214.33
+   "puCompra": 4269.94,
+   "puVenda": 4216.77
+  },
+  {
+   "titulo": "Tesouro IPCA+",
+   "codigo": "NTN-B Principal",
+   "vencimento": "2045-05-15",
+   "taxaCompra": 7.12,
+   "taxaVenda": 7.24,
+   "puCompra": 1360.41,
+   "puVenda": 1332.29
+  },
+  {
+   "titulo": "Tesouro IPCA+ com Juros Semestrais",
+   "codigo": "NTN-B",
+   "vencimento": "2050-08-15",
+   "taxaCompra": 7.2,
+   "taxaVenda": 7.32,
+   "puCompra": 4270.49,
+   "puVenda": 4212.37
   },
   {
    "titulo": "Tesouro IPCA+",
    "codigo": "NTN-B Principal",
    "vencimento": "2050-08-15",
-   "taxaCompra": 7.14,
-   "taxaVenda": 7.26,
-   "puCompra": 945.63,
-   "puVenda": 920.47
+   "taxaCompra": 7.15,
+   "taxaVenda": 7.27,
+   "puCompra": 943.93,
+   "puVenda": 919.04
   },
   {
    "titulo": "Tesouro IPCA+ com Juros Semestrais",
    "codigo": "NTN-B",
    "vencimento": "2055-05-15",
-   "taxaCompra": 7.17,
-   "taxaVenda": 7.29,
-   "puCompra": 4172.65,
-   "puVenda": 4110.28
+   "taxaCompra": 7.18,
+   "taxaVenda": 7.3,
+   "puCompra": 4169.27,
+   "puVenda": 4107.99
   },
   {
    "titulo": "Tesouro IPCA+ com Juros Semestrais",
    "codigo": "NTN-B",
    "vencimento": "2060-08-15",
-   "taxaCompra": 7.19,
-   "taxaVenda": 7.31,
-   "puCompra": 4199.69,
-   "puVenda": 4135.38
+   "taxaCompra": 7.2,
+   "taxaVenda": 7.32,
+   "puCompra": 4196.15,
+   "puVenda": 4132.96
   }
  ]
 }
