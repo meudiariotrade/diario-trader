@@ -9,10 +9,10 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('v1563: terminal.html standalone publicado sem Supabase e sem menus do Diário', () => {
   const html = read('terminal.html');
-  assert.match(html, /terminal-pro-v1563\.css\?v=1563/);
-  assert.match(html, /terminal-pro-v1563\.js\?v=1563/);
-  assert.match(html, /estrategias-biblioteca\.js\?v=1563/);
-  assert.match(html, /macro-global-v1315\.js\?v=1563/);
+  assert.match(html, /terminal-pro-v1563\.css\?v=1564/);
+  assert.match(html, /terminal-pro-v1563\.js\?v=1564/);
+  assert.match(html, /estrategias-biblioteca\.js\?v=1564/);
+  assert.match(html, /macro-global-v1315\.js\?v=1564/);
   assert.doesNotMatch(html, /supabase\.co/i);
   for (const fn of ['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ']) {
     assert.ok(html.includes(`data-fn="${fn}"`), `Tecla ${fn} ausente em terminal.html`);
@@ -20,7 +20,7 @@ test('v1563: terminal.html standalone publicado sem Supabase e sem menus do Diá
   const pub = JSON.parse(read('publication.manifest.json'));
   assert.ok(pub.entries.includes('terminal.html'), 'terminal.html precisa constar em publication.manifest.json');
   const rc = JSON.parse(read('release.config.json'));
-  assert.equal(rc.version, 1563);
+  assert.equal(rc.version, 1564);
   assert.equal(rc.templates['terminal.html'], 'src/terminal.html');
 });
 
@@ -44,7 +44,7 @@ test('v1563: launcher substitui 100% do modo antigo e roteia Ficha, Pulso, Bibli
   assert.match(launcher, /terminal\.html/);
 
   const idx = read('index.html');
-  assert.match(idx, /terminal-launcher-v1563\.js\?v=1563/);
+  assert.match(idx, /terminal-launcher-v1563\.js\?v=1564/);
 
   const ficha = read('src/shared/ficha-ativo.js');
   assert.match(ficha, /DiarioTerminalPro\?\.abrir/);
