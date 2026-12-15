@@ -176,10 +176,11 @@
       var tk = focoAtual();
       /* v1266: Foco abre a ficha única do ativo (preço, posição, técnico, entre mercados, notícias);
        * o Terminal continua a um toque dentro dela ("Gráfico no Terminal"). */
+      var ehBtnTerm = /terminal/i.test(String(b.textContent || b.getAttribute('title') || ''));
+      if (go === 'term' && ehBtnTerm && root.DiarioTerminalPro && typeof root.DiarioTerminalPro.abrir === 'function') { root.DiarioTerminalPro.abrir({ fn: 'GIP', tk: tk || 'IBOV' }); return; }
       if (go === 'term' && tk && root.DiarioFicha && typeof root.DiarioFicha.abrir === 'function') { root.DiarioFicha.abrir(tk); return; }
+      if (go === 'term' && root.DiarioTerminalPro && typeof root.DiarioTerminalPro.abrir === 'function') { root.DiarioTerminalPro.abrir({ fn: 'GIP', tk: tk || 'IBOV' }); return; }
       if (typeof root.irPara === 'function') root.irPara(go);
-      /* Foco → Terminal já abre o gráfico do ativo (comando "TICKER G"). */
-      if (go === 'term' && tk) setTimeout(function () { try { if (typeof root.trRoda === 'function') root.trRoda(tk + ' G'); } catch (x) { /* segue */ } }, 300);
       return;
     }
     /* Qualquer linha ou botão com ticker (data-tk / data-ticker) vira o ativo em foco do app. */

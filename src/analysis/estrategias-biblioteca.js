@@ -283,7 +283,7 @@ function renderModal(){
   '<footer class="eb-foot">'+
    '<button type="button" class="btn s" data-eb-ai="1" '+(modalState.aiBusy?'disabled':'')+'>'+(modalState.aiBusy?'Consultando Cérebro IA…':'Aprofundar com Cérebro IA')+'</button>'+
    '<button type="button" class="btn s" data-eb-export="md">Exportar Markdown</button>'+
-   '<button type="button" class="btn s" data-eb-export="print">Imprimir / PDF</button>'+
+   '<button type="button" class="btn s" data-eb-term="1">Terminal Bloomberg ↗</button>'+ '<button type="button" class="btn s" data-eb-export="print">Imprimir / PDF</button>'+
   '</footer></div>';
 }
 
@@ -301,13 +301,14 @@ if(typeof document!=='undefined'){
  document.addEventListener('click',async e=>{
   const trigger=e.target?.closest?.('[data-eb-open]');
   if(trigger){e.preventDefault();open(trigger.dataset.ebOpen);return}
-  const el=e.target?.closest?.('[data-eb-close],[data-eb-tab],[data-eb-slide],[data-eb-ai],[data-eb-export]');
+  const el=e.target?.closest?.('[data-eb-close],[data-eb-tab],[data-eb-slide],[data-eb-ai],[data-eb-export],[data-eb-term]');
   if(!el){
    if(e.target?.id==='eb-modal-v1083')close();
    return;
   }
   e.preventDefault();
   if(el.dataset.ebClose){close();return}
+  if(el.dataset.ebTerm){const st=get(modalState.id);if(root.DiarioTerminalPro?.abrir)root.DiarioTerminalPro.abrir({fn:'BIBLIOTECA',est:st.id});else window.open('terminal.html?fn=BIBLIOTECA&est='+encodeURIComponent(st.id),'diario_terminal_bloomberg');return}
   if(el.dataset.ebTab){modalState.tab=el.dataset.ebTab;renderModal();return}
   if(el.dataset.ebSlide){
    const st=get(modalState.id),max=slidesOf(st).length-1;

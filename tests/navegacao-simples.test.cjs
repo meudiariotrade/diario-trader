@@ -14,28 +14,14 @@ test('navegação simples: seis caminhos preservam ações, gráfico salvo e ace
  await expect(app.locator('.v810-home .v810-more')).toHaveCount(0);
  await expect(app.locator('.v810-home .v4-tiles')).toHaveCount(0);
  await expect(p.locator('[data-dt393-route="estudos"]').first()).toBeAttached();
- // Novo começo do Terminal preserva as preferências reais do GP.
- await p.evaluate(()=>{const state={a:'EWZ',b:'SPX',per:'6M',freq:'D',mode:'dual',ma:[],ev:true,table:false};localStorage.setItem('diario-v421-gp',JSON.stringify(state));localStorage.setItem('diario-v428-ctx',JSON.stringify({'T:GP':state}));});
- await p.reload();await p.locator('#splash').waitFor({state:'hidden'});
+ // v1563: aba Terminal substitui o modo antigo pelo Launcher limpo do Terminal Bloomberg independente.
  await p.locator('[data-dt393-action="menu"]').first().click().then(()=>p.locator('#dt394-drawer [data-dt393-route="term"]').first().click());
- await expect(p.locator('body')).toHaveClass(/tf413-advanced/);
- await app.locator('.tf415-nav [data-tf415-nav="HOME"]').click();
- await expect(p.locator('body')).toHaveClass(/tf413-home/);
- await expect(app.locator('#terminal-inicio')).toBeVisible();
- await expect(app.locator('.simple-terminal-intro')).toHaveCount(0);
- await app.getByRole('button',{name:'Gráficos',exact:true}).click();
- await expect(app.locator('#v421-gp')).toBeVisible();
- assert.equal(await p.evaluate(()=>window.DIARIO_GP421.state().a),'EWZ');
- assert.equal(await p.evaluate(()=>window.DIARIO_GP421.state().per),'6M');
- await app.locator('.tf415-nav [data-tf415-nav="HOME"]').click();
- await expect(app.locator('#terminal-inicio')).toBeVisible();
- await app.getByRole('button',{name:'Gráficos',exact:true}).click();
- assert.equal(await p.evaluate(()=>window.DIARIO_GP421.state().a),'EWZ');
- assert.equal(await p.evaluate(()=>window.DIARIO_GP421.state().per),'6M');
- await app.locator('.tf415-nav [data-tf415-nav="HOME"]').click();
- await expect(app.locator('.simple-terminal-more')).toHaveCount(0);
- await p.evaluate(()=>document.querySelector('#app:not(.v503-fantasma) [data-tf415-nav="NEWSBR"]').click());
- await expect(app.locator('#tf413')).toHaveClass(/t428-p-NEWSBR/);
+ await expect(p.locator('body')).toHaveClass(/dt1563-term-clean/);
+ await expect(app.locator('#dt1563-launcher')).toBeVisible();
+ await expect(app.locator('#dt1563-launcher [data-dt1563-open="GIP"]').first()).toBeVisible();
+ await expect(app.locator('#dt1563-launcher [data-dt1563-open="LAUNCHPAD"]')).toBeVisible();
+ await expect(app.locator('#dt1563-launcher [data-dt1563-open="MAPA"]')).toBeVisible();
+ await expect(app.locator('#v421-gp')).toBeHidden();
  // Mercado começa nas cotações; Agenda continua sendo uma ação direta.
  await p.locator('[data-dt393-action="menu"]').first().click().then(()=>p.locator('#dt394-drawer [data-dt393-route="mercado"]').first().click());
  await expect(app.locator('.dt395-native-mercado')).toHaveAttribute('data-m403-sub','cq');

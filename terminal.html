@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: http://127.0.0.1:8766 https://workers.dev https://*.workers.dev https://raw.githubusercontent.com/meudiariotrade/diario-trader/ https://data-api.binance.vision wss://stream.binance.com:9443; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" type="image/png" href="icon-192.png?v=1563">
+  <title>Terminal Bloomberg · Diário de Trader</title>
+  <link rel="stylesheet" href="terminal-pro-v1563.css?v=1563">
+</head>
+<body>
+  <div id="bbg-root" role="application" aria-label="Terminal Bloomberg do Diário de Trader">
+    <header class="bbg-top">
+      <div class="bbg-keys-row" id="bbg-fn-bar">
+        <span class="bbg-brand"><span class="bbg-dot" id="bbg-net-dot"></span>TERMINAL PRO</span>
+        <button type="button" class="bk k-blue" data-fn="GIP" title="Gráfico em destaque + Mapa + Monitor">GIP</button>
+        <button type="button" class="bk k-blue" data-fn="HS" title="Análise de Spread + Notícias + Agenda">HS</button>
+        <button type="button" class="bk k-amber" data-fn="LAUNCHPAD" title="4 Quadrantes redimensionáveis (WEI, CMDS, WCRS, WB)">LAUNCHPAD</button>
+        <span class="bbg-keys-sep"></span>
+        <button type="button" class="bk k-amber" data-fn="WEI" title="Índices de Ações Mundiais">WEI</button>
+        <button type="button" class="bk k-amber" data-fn="CMDS" title="Commodities Globais">CMDS</button>
+        <button type="button" class="bk k-amber" data-fn="WCRS" title="Moedas Globais">WCRS</button>
+        <button type="button" class="bk k-amber" data-fn="WB" title="Títulos Mundiais 10A">WB</button>
+        <span class="bbg-keys-sep"></span>
+        <button type="button" class="bk k-blue" data-fn="MAPA" title="Mapa Mundial Macro Interativo">MAPA</button>
+        <button type="button" class="bk k-blue" data-fn="COPOM" title="Curva DI, Focus e Juros Implícitos (WIRP)">COPOM</button>
+        <button type="button" class="bk k-red" data-fn="NEWS" title="Notícias Mesa &amp; Wire">TOP</button>
+        <button type="button" class="bk k-red" data-fn="ECO" title="Agenda Econômica">ECO</button>
+        <span class="bbg-keys-sep"></span>
+        <button type="button" class="bk k-red" data-fn="PULSO" title="Pulso de Mercado (B3, EUA, Cripto e Fiscal)">PULSO</button>
+        <button type="button" class="bk k-green" data-fn="FICHA" title="Ficha Completa do Ativo">FICHA</button>
+        <button type="button" class="bk k-green" data-fn="BIBLIOTECA" title="Biblioteca das 14 Estratégias">BIBLIOTECA</button>
+        <span class="bbg-keys-sep"></span>
+        <button type="button" class="bk k-slate" data-fn="REL" title="Relações entre Mercados e Correlações">REL</button>
+        <button type="button" class="bk k-slate" data-fn="HIST" title="Biblioteca Histórica e Marcos">HIST</button>
+        <button type="button" class="bk k-slate" data-fn="CEN" title="Cenários Condicionais">CEN</button>
+        <button type="button" class="bk k-slate" data-fn="PESQ" title="Pesquisa Comparativa de Ativos">PESQ</button>
+        <div class="bbg-keys-right">
+          <span class="bbg-clock" id="bbg-clock">--:--:-- BRT</span>
+          <button type="button" class="bbg-util-btn" id="bbg-refresh" title="Atualizar dados agora">↻ Atualizar</button>
+          <button type="button" class="bbg-util-btn" id="bbg-reset-split" title="Restaurar tamanho padrão das janelas">↺ Janelas</button>
+          <button type="button" class="bbg-util-btn" id="bbg-back-diario" title="Voltar para a aba do Diário">← Diário</button>
+        </div>
+      </div>
+      <div class="bbg-cmd-row">
+        <div class="bbg-cmd-wrap">
+          <span class="bbg-cmd-prompt">&gt;</span>
+          <input id="bbg-cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="Digite ticker ou comando (ex: PETR4, DXY, US10Y - US02Y HS, MAPA, PULSO, FICHA, BIBLIOTECA)">
+          <button type="button" class="bbg-go-btn" id="bbg-cmd-go">GO ↵</button>
+          <div class="bbg-cmd-suggest" id="bbg-cmd-suggest"></div>
+        </div>
+        <div class="bbg-quick-tickers" id="bbg-quick-tickers">
+          <button type="button" class="bbg-qt" data-tk="IBOV">IBOV</button>
+          <button type="button" class="bbg-qt" data-tk="PETR4">PETR4</button>
+          <button type="button" class="bbg-qt" data-tk="VALE3">VALE3</button>
+          <button type="button" class="bbg-qt" data-tk="USDBRL">USDBRL</button>
+          <button type="button" class="bbg-qt" data-tk="DXY">DXY</button>
+          <button type="button" class="bbg-qt" data-tk="SPX">SPX</button>
+          <button type="button" class="bbg-qt" data-tk="US10Y">US10Y</button>
+          <button type="button" class="bbg-qt" data-tk="BTCUSD">BTC</button>
+        </div>
+        <div class="bbg-status-pill" id="bbg-status-pill">Cloudflare · Pronto</div>
+      </div>
+    </header>
+    <main id="bbg-workspace"></main>
+  </div>
+
+  <script defer src="version.js?v=1563"></script>
+  <script defer src="estrategias-biblioteca.js?v=1563"></script>
+  <script defer src="src/shared/macro-global-v1315.js?v=1563"></script>
+  <script defer src="terminal-pro-v1563.js?v=1563"></script>
+</body>
+</html>
