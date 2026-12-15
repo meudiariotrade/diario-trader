@@ -441,7 +441,12 @@ body.bbg-resizing-v,body.bbg-resizing-v *{cursor:row-resize!important;user-selec
   .split-pane{flex:none!important;width:100%!important;height:auto!important;min-height:280px}
   .gutter{display:none}
   .hs-grid{grid-template-columns:1fr}
-  .gip-canvas-wrap{min-height:300px}
+  .bbg-keys-row{padding:4px 6px}
+  .bbg-cmd-row{padding:4px 6px}
+  .pane{border-left:0;border-right:0}
+  .gip-ohlc{padding:6px 8px}
+  .gip-canvas-wrap{min-height:320px}
+  .gip-stats-box{top:6px;left:6px;padding:4px 7px;min-width:148px;font-size:10px}
   .bbg-tbl{font-size:11px}
   .bbg-tbl thead th,.bbg-tbl td{padding:4px 5px}
   .bbg-tbl td.nm{max-width:130px}

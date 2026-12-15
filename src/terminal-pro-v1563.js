@@ -593,7 +593,8 @@
 
     const rows = state.chartData.rows;
     const dec = state.chartData.sym.dec ?? 2;
-    const padL = 10, padR = 64, padT = 18, padB = 26;
+    const isNarrow = W <= 480;
+    const padL = isNarrow ? 4 : 10, padR = isNarrow ? 52 : 64, padT = 18, padB = 26;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
     const volH = Math.round(plotH * 0.16);

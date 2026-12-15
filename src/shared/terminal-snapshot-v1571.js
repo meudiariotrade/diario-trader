@@ -162,11 +162,32 @@
     const selicMf = avaliarSinal(mfBr.selic_meta?.valor, {
       agoraMs: now, ttlMs: TTL.OFICIAL, fonte: 'macro-fiscal.json', ts: mfBr.selic_meta?.data || r.macroFiscal?.gerado_em
     });
+    if (mfBr.selic_meta?.vigente_ate) selicMf.vigenteAte = mfBr.selic_meta.vigente_ate;
     const selic = reconciliarFontes(selicJuros, selicMf, { tolerancia: 0.01 });
 
-    const ipca12 = avaliarSinal(mfBr.ipca_12m?.valor, {
-      agoraMs: now, ttlMs: TTL.OFICIAL, fonte: 'macro-fiscal.json', ts: mfBr.ipca_12m?.data || r.macroFiscal?.gerado_em
+    const ipcaBcb = avaliarSinal(mfBr.ipca_12m?.valor, {
+      agoraMs: now, ttlMs: TTL.OFICIAL, fonte: 'macro-fiscal.json (BCB)', ts: mfBr.ipca_12m?.data || r.macroFiscal?.gerado_em
     });
+    const brMg = r.macroGlobal?.paises?.['076'] || null;
+    const ipcaBis = brMg?.infl ? avaliarSinal(brMg.infl.v, {
+      agoraMs: now, ttlMs: TTL.OFICIAL, fonte: 'macro-global.json (BIS)', ts: brMg.infl.per
+    }) : avaliarSinal(null, { agoraMs: now, fonte: 'macro-global.json (BIS)' });
+    const ipca12 = reconciliarFontes(ipcaBcb, ipcaBis, { tolerancia: 0.01 });
+
+    const jrExPostBcb = avaliarSinal(mfBr.juro_real_expost, {
+      agoraMs: now, ttlMs: TTL.OFICIAL, fonte: 'Fisher (BCB Selic/IPCA)', ts: mfBr.ipca_12m?.data || r.macroFiscal?.gerado_em
+    });
+    const jrExPostBis = brMg?.juroReal ? avaliarSinal(brMg.juroReal.v, {
+      agoraMs: now, ttlMs: TTL.OFICIAL, fonte: brMg.juroReal.fonte || 'macro-global.json (BIS)', ts: brMg.juroReal.per
+    }) : avaliarSinal(null, { agoraMs: now, fonte: 'macro-global.json (BIS)' });
+    const juroRealExPost = reconciliarFontes(jrExPostBcb, jrExPostBis, { tolerancia: 0.01 });
+
+    const exAnteRaw = mfBr.juro_real_exante;
+    const juroRealExAnte = (exAnteRaw && exAnteRaw.disponivel && exAnteRaw.valor != null)
+      ? avaliarSinal(exAnteRaw.valor, {
+          agoraMs: now, ttlMs: TTL.OFICIAL, fonte: exAnteRaw.fonte || 'Focus 12m (Fisher)', ts: exAnteRaw.data_expectativa || r.macroFiscal?.gerado_em
+        })
+      : avaliarSinal(null, { agoraMs: now, fonte: 'Focus 12m (Fisher)' });
     const ntnb = avaliarSinal(mfBr.ntnb_real?.valor, {
       agoraMs: now, ttlMs: TTL.OFICIAL, fonte: 'macro-fiscal.json', ts: mfBr.ntnb_real?.data || r.macroFiscal?.gerado_em
     });
@@ -267,6 +288,8 @@
       macroGlobal: { dxy, us10y: us10yLive, sp500, vix, ibov, usdbrl },
       brasil: {
         selic, ipca12, ntnb,
+        juroRealExPost,
+        juroRealExAnte,
         diCurto: Object.assign({}, diCurto, { vertice: curva[0]?.rotulo || curva[0]?.contrato || null }),
         diLongo: Object.assign({}, diLongo, { vertice: curva[curva.length - 1]?.rotulo || curva[curva.length - 1]?.contrato || null }),
         inclinacaoPb,

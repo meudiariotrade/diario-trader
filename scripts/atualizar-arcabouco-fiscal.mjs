@@ -833,6 +833,7 @@ function calcularTermometroFiscal(rtn, bcb, focus) {
         ...(jurosPib != null ? [`Juros Nominais 12m (SGS 5727−5793): ${fmt(jurosPib)}% PIB`] : []),
       ],
       formula: 'clamp(0, 100, (juro_real_expost − 3,0) × 12,5)',
+      nota_metodologica: 'Mede exclusivamente o juro real ex-post da política monetária (Fisher); juros nominais (% PIB) são referência informativa.',
       calculo: `(${fmt(juroReal)} − 3,00) × 12,5 = ${fmt(bruto)} → ${sc}`,
       data_referencia: `${bcb?.selic_meta?.data || ''} / IPCA ${bcb?.ipca_12m?.data || ''}`,
       fonte: 'BCB SGS + Fisher',

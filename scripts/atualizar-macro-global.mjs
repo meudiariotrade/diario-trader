@@ -130,16 +130,40 @@ export function recente(per, agora = new Date(), meses = 4) {
   return dif <= meses;
 }
 
-/** Ciclo de juros a partir da série mensal da taxa básica: último movimento e saldo de 6 e 12 meses. */
+export function juroRealFisher(nominalPct, inflacaoPct) {
+  if (nominalPct == null || inflacaoPct == null) return null;
+  const i = Number(nominalPct), pi = Number(inflacaoPct);
+  if (!Number.isFinite(i) || !Number.isFinite(pi) || (1 + pi / 100) <= 0) return null;
+  return +((((1 + i / 100) / (1 + pi / 100)) - 1) * 100).toFixed(2);
+}
+
+export function idadeMesesPer(per, agora = new Date()) {
+  const m = /^(\d{4})(?:-(?:(\d{2})|Q(\d)))?$/.exec(String(per || ''));
+  if (!m) return null;
+  const mes = m[2] ? +m[2] : m[3] ? +m[3] * 3 : 12;
+  return (agora.getUTCFullYear() - +m[1]) * 12 + (agora.getUTCMonth() + 1 - mes);
+}
+
+/** Ciclo de juros com duas leituras independentes: movimento_atual (pausa vs alta/corte) e tendencia_6m. */
 export function cicloJuros(pts) {
   if (!Array.isArray(pts) || pts.length < 2) return null;
   const movs = [];
-  for (let i = 1; i < pts.length; i++) { const d = Math.round((pts[i][1] - pts[i - 1][1]) * 100); if (d) movs.push({ per: pts[i][0], pb: d }); }
+  for (let i = 1; i < pts.length; i++) { const d = Math.round((pts[i][1] - pts[i - 1][1]) * 100); if (d) movs.push({ per: pts[i][0], pb: d, idx: i }); }
   const ult = movs[movs.length - 1] || null, perFim = pts[pts.length - 1][0];
+  const mesesSemAlt = ult ? (pts.length - 1 - ult.idx) : (pts.length - 1);
   const janela = (m) => { const corte = pts[Math.max(0, pts.length - 1 - m)][0]; const em = movs.filter((x) => x.per > corte); return { cortes: em.filter((x) => x.pb < 0).length, altas: em.filter((x) => x.pb > 0).length, pb: em.reduce((s, x) => s + x.pb, 0) }; };
   const m6 = janela(6), m12 = janela(12);
-  const fase = m6.pb < 0 ? 'cortando' : m6.pb > 0 ? 'subindo' : 'parado';
-  return { fase, ultimo: ult ? { per: ult.per, pb: ult.pb } : null, m6, m12, ate: perFim };
+  const movimento_atual = (!ult || mesesSemAlt >= 2) ? 'parado' : (ult.pb > 0 ? 'subindo' : 'cortando');
+  const tendencia_6m = m6.pb < 0 ? 'expansionista' : m6.pb > 0 ? 'restritiva' : 'neutra';
+  return {
+    fase: movimento_atual,
+    movimento_atual,
+    tendencia_6m,
+    meses_sem_alteracao: mesesSemAlt,
+    ultima_decisao: ult ? { direcao: ult.pb > 0 ? 'alta' : 'corte', pb: ult.pb, per: ult.per } : null,
+    ultimo: ult ? { per: ult.per, pb: ult.pb } : null,
+    m6, m12, ate: perFim
+  };
 }
 
 /** Junta tudo por país, escolhendo a primeira fonte que tiver dado. Função pura (entrada = séries já lidas). */
@@ -163,7 +187,45 @@ export function montarMacroGlobal(src, agora = new Date()) {
     o.pib = indicador(src.oecdPib?.[p.iso3], 'OCDE (tri contra tri do ano anterior)')
       || indicador(p.iso2 === 'XM' ? zona(src.eurostatPib) : src.eurostatPib?.[p.iso2 === 'GB' ? 'UK' : p.iso2], 'Eurostat (tri contra tri do ano anterior)') || indicador(src.imfPib?.[p.iso3 === 'EA20' ? 'EURO' : p.iso3], 'FMI (anual)');
     o.divida = indicador(src.imfDiv?.[p.iso3 === 'EA20' ? 'EURO' : p.iso3], 'FMI (anual)');
-    if (o.juros && !o.juros.antigo && o.infl) o.juroReal = { v: r2(o.juros.v - o.infl.v), per: o.infl.per, fonte: 'cálculo: juros básicos − inflação 12 meses' };
+    if (o.juros) {
+      const idJ = idadeMesesPer(o.juros.per, agora);
+      o.juros.idade_meses = idJ;
+      o.juros.status = o.juros.antigo ? 'vencido' : (idJ != null && idJ > 1 ? 'defasado' : 'atualizado');
+    }
+    if (o.infl) {
+      const idI = idadeMesesPer(o.infl.per, agora);
+      o.infl.idade_meses = idI;
+      o.infl.status = (idI != null && idI > 4) ? 'vencido' : (idI != null && idI > 2 ? 'defasado' : 'atualizado');
+    }
+    if (o.juros && !o.juros.antigo && o.infl) {
+      o.juroReal = {
+        v: juroRealFisher(o.juros.v, o.infl.v),
+        per: o.infl.per,
+        tipo: 'ex_post',
+        metodologia: 'fisher_expost_v2',
+        versao_calculo: 2,
+        fonte: 'cálculo Fisher: juros básicos vs inflação 12 meses'
+      };
+    }
+    const exp12 = src.expInfl12m?.[p.iso2] || null;
+    if (o.juros && !o.juros.antigo && exp12 && Number.isFinite(Number(exp12.valor))) {
+      o.juroRealExAnte = {
+        disponivel: true,
+        v: juroRealFisher(o.juros.v, exp12.valor),
+        expectativa_12m: r2(exp12.valor),
+        per: exp12.data || o.juros.per,
+        horizonte: exp12.horizonte || '12m',
+        metodologia: 'fisher_exante_v2',
+        fonte: exp12.fonte || 'Expectativa 12m'
+      };
+    } else {
+      o.juroRealExAnte = {
+        disponivel: false,
+        v: null,
+        motivo: (o.juros && o.juros.antigo) ? 'taxa_basica_vencida' : 'expectativa_12m_indisponivel',
+        metodologia: 'fisher_exante_v2'
+      };
+    }
     for (const k of Object.keys(o)) if (o[k] == null) delete o[k];
     paises[p.num] = o;
   }

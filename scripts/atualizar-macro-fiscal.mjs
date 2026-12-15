@@ -9,24 +9,64 @@ import path from 'node:path';
 
 const OUT = path.resolve('dados-publicos/macro-fiscal.json');
 
-async function bcbUlt(serie, n = 2) {
-  const url = `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie}/dados/ultimos/${n}?formato=json`;
+export function parseBrDateIso(d) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(d || '').trim());
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '').trim()) ? String(d).trim() : null);
+}
+
+export function calcularJuroRealFisher(nominalPct, inflacaoPct) {
+  if (nominalPct === null || nominalPct === undefined || nominalPct === '' || inflacaoPct === null || inflacaoPct === undefined || inflacaoPct === '') return null;
+  const i = Number(nominalPct), pi = Number(inflacaoPct);
+  if (!Number.isFinite(i) || !Number.isFinite(pi) || (1 + pi / 100) <= 0) return null;
+  return +((((1 + i / 100) / (1 + pi / 100)) - 1) * 100).toFixed(2);
+}
+
+export function normalizarSerieBcb(arr, opts = {}) {
+  if (!Array.isArray(arr) || !arr.length) return null;
+  const hojeIso = opts.hojeIso || new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const parsed = arr
+    .map((x) => {
+      const iso = parseBrDateIso(x?.data);
+      const valor = Number(String(x?.valor ?? '').replace(',', '.'));
+      return (iso && Number.isFinite(valor)) ? { valor, data: String(x.data || iso), iso } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.iso.localeCompare(b.iso));
+  if (!parsed.length) return null;
+
+  let vigentes = parsed;
+  let vigenteAte = null;
+  if (opts.filtrarFuturo) {
+    const futuras = parsed.filter((x) => x.iso > hojeIso);
+    if (futuras.length) vigenteAte = futuras[futuras.length - 1].data;
+    const correntes = parsed.filter((x) => x.iso <= hojeIso);
+    if (correntes.length) vigentes = correntes;
+  }
+
+  if (opts.lista) {
+    return vigentes.map(({ valor, data }) => ({ valor, data }));
+  }
+  const ult = vigentes[vigentes.length - 1];
+  const ant = vigentes.length > 1 ? vigentes[vigentes.length - 2] : null;
+  const out = { valor: ult.valor, anterior: ant ? ant.valor : null, data: ult.data };
+  if (vigenteAte) out.vigente_ate = vigenteAte;
+  return out;
+}
+
+async function bcbUlt(serie, n = 2, opts = {}) {
+  const fetchN = (serie === 432 && n <= 2) ? 30 : n;
+  const url = `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie}/dados/ultimos/${fetchN}?formato=json`;
   const r = await fetch(url, {
     headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1.0' },
     signal: AbortSignal.timeout(15000),
   });
   if (!r.ok) throw new Error(`BCB ${serie} HTTP ${r.status}`);
   const arr = await r.json();
-  if (!Array.isArray(arr) || !arr.length) return null;
-  if (n === 2) {
-    const ult = arr[arr.length - 1];
-    const ant = arr.length > 1 ? arr[arr.length - 2] : null;
-    const v = Number(String(ult.valor || '').replace(',', '.'));
-    const vAnt = ant ? Number(String(ant.valor || '').replace(',', '.')) : null;
-    if (!Number.isFinite(v)) return null;
-    return { valor: v, anterior: Number.isFinite(vAnt) ? vAnt : null, data: String(ult.data || '') };
-  }
-  return arr.map((x) => ({ valor: Number(String(x.valor || '').replace(',', '.')), data: String(x.data || '') })).filter((x) => Number.isFinite(x.valor));
+  return normalizarSerieBcb(arr, {
+    lista: n > 2,
+    filtrarFuturo: serie === 432 || Boolean(opts.filtrarFuturo),
+    hojeIso: opts.hojeIso
+  });
 }
 
 async function bcbComp12m(serie) {
@@ -148,6 +188,20 @@ async function bcbFocus() {
     const [ipca, selic] = await Promise.all([q('IPCA'), q('Selic')]);
     if (!ipca && !selic) return null;
     return { ipca, selic };
+  } catch {
+    return null;
+  }
+}
+
+export async function coletarFocusIpca12m() {
+  try {
+    const url = "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoInflacao12Meses?$filter=Indicador%20eq%20'IPCA'%20and%20Suavizada%20eq%20'S'%20and%20baseCalculo%20eq%200&$orderby=Data%20desc&$top=3&$format=json";
+    const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1.0' }, signal: AbortSignal.timeout(12000) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const row = Array.isArray(j?.value) ? j.value[0] : null;
+    if (!row || !Number.isFinite(Number(row.Mediana))) return null;
+    return { valor: +Number(row.Mediana).toFixed(2), data: String(row.Data || '').slice(0, 10), horizonte: '12m_suavizada', fonte: 'BCB Olinda (ExpectativasMercadoInflacao12Meses)' };
   } catch {
     return null;
   }
@@ -296,7 +350,7 @@ async function main() {
 
   const [
     selic, ipca12, ipcaMes, pnad, ibcBr, igpm12, ptax, divBruta, divLiq, reservas, ntnbReal, tnx, dxy,
-    rpontsyd, rrpontsyd, sofr, iorb, hyOas, t10y2y, tga, fluxoBr, focusBr,
+    rpontsyd, rrpontsyd, sofr, iorb, hyOas, t10y2y, tga, fluxoBr, focusBr, focusIpca12m,
   ] = await Promise.all([
     bcbUlt(432).catch(() => null),
     bcbUlt(13522).catch(() => null),
@@ -320,6 +374,7 @@ async function main() {
     fredSerie('WTREGEN', 370),
     bcbFluxoCambial(),
     bcbFocus(),
+    coletarFocusIpca12m(),
   ]);
 
   const hojeBr = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -340,10 +395,11 @@ async function main() {
 
   const selicF = selic || pb.selic_meta || null;
   const ipca12F = ipca12 || pb.ipca_12m || null;
-  const juroReal =
-    selicF?.valor != null && ipca12F?.valor != null
-      ? +(((1 + selicF.valor / 100) / (1 + ipca12F.valor / 100) - 1) * 100).toFixed(2)
-      : pb.juro_real_expost ?? null;
+  const juroReal = calcularJuroRealFisher(selicF?.valor, ipca12F?.valor) ?? pb.juro_real_expost ?? null;
+  const juroRealExAnteVal = calcularJuroRealFisher(selicF?.valor, focusIpca12m?.valor);
+  const juroRealExAnte = juroRealExAnteVal != null
+    ? { disponivel: true, valor: juroRealExAnteVal, expectativa_ipca_12m: focusIpca12m.valor, data_expectativa: focusIpca12m.data, horizonte: '12m_suavizada', metodologia: 'fisher_exante_v2', fonte: focusIpca12m.fonte }
+    : { disponivel: false, valor: null, motivo: 'expectativa_12m_indisponivel', metodologia: 'fisher_exante_v2' };
 
   const liquidez_sistemica = montarLiquidez(
     { rpontsyd, rrpontsyd, sofr, iorb, hyOas, t10y2y, tga, fluxoBr, focusBr },
@@ -364,6 +420,9 @@ async function main() {
       dolar_ptax: ptax || pb.dolar_ptax || null,
       ntnb_real: ntnbReal || pb.ntnb_real || null,
       juro_real_expost: juroReal,
+      juro_real_metodologia: 'fisher_expost_v2',
+      juro_real_exante: juroRealExAnte,
+      focus_ipca_12m: focusIpca12m || null,
       divida_bruta_pib: divBruta || pb.divida_bruta_pib || null,
       divida_liquida_pib: divLiq || pb.divida_liquida_pib || null,
       reservas_usd_bi: reservas ? { valor: +(reservas.valor / 1000).toFixed(1), data: reservas.data } : (pb.reservas_usd_bi || null),
@@ -399,7 +458,9 @@ async function main() {
   }));
 }
 
-main().catch((err) => {
-  console.error('Erro ao atualizar macro-fiscal:', err?.message || err);
-  process.exit(1);
-});
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((err) => {
+    console.error('Erro ao atualizar macro-fiscal:', err?.message || err);
+    process.exit(1);
+  });
+}
