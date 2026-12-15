@@ -128,7 +128,7 @@
  root.addEventListener('click',e=>{const summary=e.target.closest?.('.simple-details>summary');if(summary){const d=summary.parentElement;expanded.set(d.dataset.simpleKey,!d.open)}},true);
  root.addEventListener('click',e=>{
   if(e.target.closest?.('[data-m408-refresh]'))active()?.querySelector('.simple-category-references [data-m405-action="refresh"]')?.click();
-  const rates=e.target.closest?.('.simple-category-references [data-m405-action="rates"]');if(rates){e.preventDefault();e.stopImmediatePropagation();try{tab='term';render();requestAnimationFrame(()=>requestAnimationFrame(()=>active()?.querySelector('[data-tf415-nav="DIFUT"]')?.click()))}catch{}}
+  const rates=e.target.closest?.('.simple-category-references [data-m405-action="rates"]');if(rates){e.preventDefault();e.stopImmediatePropagation();try{if(window.DiarioTerminalPro?.abrir){window.DiarioTerminalPro.abrir({fn:'COPOM'});}else{window.open('terminal.html?fn=COPOM','diario_terminal_bloomberg');}}catch{}}
  },true);
  root.DiarioNavegacaoSimples={mount};queue();
 })(window,document);

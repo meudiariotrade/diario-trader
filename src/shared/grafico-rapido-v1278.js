@@ -216,7 +216,7 @@ d.addEventListener('click', (e) => {
     if (a === 'min') minimizar();
     else if (a === 'tentar') carregar();
     else if (a === 'ficha' && atual) { const nome = atual.nome; minimizar(); try { w.DiarioFicha?.abrir?.(nome); } catch (er) { /* segue */ } }
-    else if (a === 'term' && atual) { const nome = atual.nome; fechar(); d.getElementById('dt966-tv-dock')?.remove(); try { w.irPara?.('term'); w.trRoda?.(nome + ' G'); } catch (er) { /* segue */ } }
+    else if (a === 'term' && atual) { const nome = atual.nome; fechar(); d.getElementById('dt966-tv-dock')?.remove(); try { if (w.DiarioTerminalPro?.abrir) { w.DiarioTerminalPro.abrir({ fn: 'GIP', tk: nome }); } else { w.irPara?.('term'); w.trRoda?.(nome + ' G'); } } catch (er) { /* segue */ } }
     return;
   }
   /* Barrinha de baixo: fechar (×) fecha o gráfico; tocar fora dos botões reabre o gráfico. */

@@ -1,5 +1,5 @@
 {
-  "version": 1562,
+  "version": 1563,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -95,11 +95,15 @@
     "pdf-logos.js": "src/shared/pdf-logos.js",
     "aula-animada.js": "src/studies/aula-animada.js",
     "fibo-visual.js": "src/analysis/fibo-visual.js",
-    "carteira-cards-v1515.js": "src/shared/carteira-cards-v1515.js"
+    "carteira-cards-v1515.js": "src/shared/carteira-cards-v1515.js",
+    "terminal-pro-v1563.js": "src/terminal-pro-v1563.js",
+    "terminal-pro-v1563.css": "src/terminal-pro-v1563.css",
+    "terminal-launcher-v1563.js": "src/navigation/terminal-launcher-v1563.js"
   },
   "templates": {
     "index.html": "src/index.html",
-    "manifest.webmanifest": "src/manifest.webmanifest"
+    "manifest.webmanifest": "src/manifest.webmanifest",
+    "terminal.html": "src/terminal.html"
   },
   "sources": {
     "src/app-core.js": [
