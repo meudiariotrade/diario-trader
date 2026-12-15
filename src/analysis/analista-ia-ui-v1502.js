@@ -408,8 +408,8 @@
   const ctx={macro:[],eventos:[],fundamentos:{},research:[],sessao:''};
   try{const mf=typeof w.DiarioMacroFiscal==='function'?w.DiarioMacroFiscal():w.DiarioMacroFiscal;const b=mf?.brasil||{};
    for(const [k,n] of [['selic_meta','Selic meta'],['ipca_12m','IPCA 12 meses'],['ntnb_real','NTN-B juro real']]){const v=Number(b[k]?.valor);if(fin(v))ctx.macro.push({nome:n,valor:v,data:String(b[k]?.data||'').slice(0,20)})}}catch{}
-  try{if(w.DiarioTerminalSnapshot?.carregar){const snap=await Promise.race([w.DiarioTerminalSnapshot.carregar(),new Promise(r=>setTimeout(()=>r(null),2500))]);
-   if(snap){const add=(nome,s)=>{if(s&&s.disponivel&&fin(s.valor))ctx.macro.push({nome:nome+(s.vencido?' (vencido)':''),valor:s.valor,data:String(s.ts||'').slice(0,20),fonte:s.fonte||''})};
+  try{if(w.DiarioTerminalSnapshot?.carregar){const snap=await Promise.race([w.DiarioTerminalSnapshot.carregar({force:true}),new Promise(r=>setTimeout(()=>r(null),2500))]);
+   if(snap){const seenM=new Set(ctx.macro.map(m=>String(m.nome||'').toLowerCase()));const add=(nome,s)=>{const k=String(nome||'').toLowerCase();if(s&&s.disponivel&&fin(s.valor)&&!seenM.has(k)){seenM.add(k);ctx.macro.push({nome:nome+(s.vencido?' (vencido)':''),valor:s.valor,data:String(s.ts||'').slice(0,20),fonte:s.fonte||''})}};
     add('DXY',snap.macroGlobal?.dxy);add('Treasury 10A (US10Y)',snap.macroGlobal?.us10y);add('S&P 500',snap.macroGlobal?.sp500);add('VIX',snap.macroGlobal?.vix);
     add('DI Curto ('+(snap.brasil?.diCurto?.vertice||'DI')+')',snap.brasil?.diCurto);add('DI Longo ('+(snap.brasil?.diLongo?.vertice||'DI')+')',snap.brasil?.diLongo);
     add('Brent',snap.commodities?.brent);add('Minério de Ferro',snap.commodities?.minerio);

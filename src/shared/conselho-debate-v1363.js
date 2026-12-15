@@ -194,7 +194,7 @@
       '',
       '=== DOSSIÊ DO ATIVO ===',
       ...linhasDados,
-      ...(linhasArquitetura.length ? ['', '=== REGIME MACRO, CONFLUÊNCIA & COBERTURA DE EVIDÊNCIAS ===', ...linhasArquitetura] : []),
+      ...(linhasArquitetura.length ? ['', '=== REGIME MACRO, CONFLUÊNCIA & COBERTURA DE EVIDÊNCIAS ===', ...Array.from(new Set(linhasArquitetura))] : []),
       ...(linhasRisco.length ? ['', '=== COMITÊ DE RISCO & MEMÓRIA REFLEXIVA DO TRADER ===', ...linhasRisco] : []),
       ...(linhasCentral.length ? ['', '=== CONTEXTO COMPARTILHADO (CÉREBRO CENTRAL) ===', ...linhasCentral, 'Eventos marcados como NÃO confirmados são alegações, não fatos.'] : []),
       ...(linhasTese.length ? ['', '=== MINHA TESE REGISTRADA ===', ...linhasTese, 'Diga se os dados e as mudanças acima confirmam, enfraquecem ou invalidam a minha tese, ponto a ponto. Uma mudança de indicador sozinha não é motivo para comprar ou vender.'] : []),
@@ -232,7 +232,14 @@
     let agendaEvs = [];
     try {
       const ag = snap?.bruto?.agenda || w.DiarioPublico?.peek?.('/v1/agenda?semana=0');
-      agendaEvs = Array.isArray(ag?.eventos) ? ag.eventos : [];
+      const rawEvs = Array.isArray(ag?.eventos) ? ag.eventos : [];
+      const seenEv = new Set();
+      agendaEvs = rawEvs.filter((ev) => {
+        const k = [ev?.at || ev?.data || ev?.h || '', ev?.titulo || ev?.evento || ev?.nome || ''].join('|').toLowerCase().trim();
+        if (!k || seenEv.has(k)) return false;
+        seenEv.add(k);
+        return true;
+      });
     } catch (_) {}
     return avaliarComiteRisco({ ticker, setor: av?.setor || '', carteiraPos, trades, sentimento, agendaEvs });
   }

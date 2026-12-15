@@ -70,3 +70,26 @@ test('v1571: normalizarSnapshot preserva metadados, indisponibilidade e resumo s
   assert.ok(res.linhas.join('\n').includes('Brent: INDISPONÍVEL'));
   assert.ok(res.linhas.join('\n').includes('NOVIDADE RTN'));
 });
+
+test('v1572: falha parcial de um Worker nao invalida os demais indicadores', () => {
+  const now = Date.parse('2026-12-15T15:00:00Z');
+  const snap = Snap.normalizarSnapshot({
+    cotFx: { consultadoEm: '2026-12-15T14:58:00Z', itens: [{ s: 'DXY', p: 105.92, v: 0.1 }] },
+    cotIdx: { consultadoEm: '2026-12-15T14:58:00Z', itens: [{ s: 'SPX', p: 6955.35, v: -0.42 }] },
+    cotCmd: null,
+    fluxo: null,
+    ewz: null,
+    sentimento: { consultadoEm: '2026-12-15T14:58:00Z', b3: { score: 22, label: 'Medo extremo' } },
+    juros: { consultadoEm: '2026-12-15T14:55:00Z', selic: { v: 13.75, data: '2026-12-15' }, curva: [{ rotulo: 'jan/27', taxa: 13.65 }] }
+  }, now);
+
+  assert.equal(snap.macroGlobal.dxy.valido, true);
+  assert.equal(snap.macroGlobal.sp500.valido, true);
+  assert.equal(snap.brasil.selic.valido, true);
+  assert.equal(snap.sentimento.b3.valido, true);
+  assert.equal(snap.commodities.brent.disponivel, false);
+  assert.equal(snap.commodities.brent.valor, null);
+  assert.equal(snap.fluxo.estrangeiroUltimo.disponivel, false);
+  assert.equal(snap.fluxo.ewzSpot.disponivel, false);
+  assert.equal(snap.qualidade.sinaisVencidos, 0);
+});
