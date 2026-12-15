@@ -98,7 +98,8 @@
   function avaliar(ticker, deps = {}) {
     const tk = String(ticker || '').trim().toUpperCase();
     const av = deps.av || (typeof w.DiarioAnalisesPlus?.avaliarAtivo === 'function' ? w.DiarioAnalisesPlus.avaliarAtivo(tk) : null);
-    const macro = deps.macro || (typeof w.DiarioMacroContext?.snapshot === 'function' ? w.DiarioMacroContext.snapshot() : null);
+    const termSnap = typeof w.DiarioTerminalSnapshot?.peek === 'function' ? w.DiarioTerminalSnapshot.peek() : null;
+    const macro = deps.macro || (typeof w.DiarioMacroContext?.snapshot === 'function' ? w.DiarioMacroContext.snapshot() : null) || (termSnap ? { regime: termSnap.sentimento?.b3?.valor <= 25 ? 'defensivo' : 'neutro', estressePts: termSnap.fiscal?.score?.valor, coberturaPct: termSnap.qualidade?.coberturaPct, confianca: termSnap.qualidade?.confianca, snapshot: termSnap.resumoCompacto?.() } : null);
     const risco = deps.risco || estadoTotal(deps.riscoDeps || {});
 
     const pilares = [];

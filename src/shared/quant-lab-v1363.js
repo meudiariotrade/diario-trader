@@ -479,7 +479,8 @@
     function montarBotaoLab() {
       const app = d.querySelector('#app:not(.v503-fantasma)');
       if (!app || app.querySelector('[data-open-ql1363]')) return;
-      const alvo = app.querySelector('.pf .pftabs, #ap-root .rtq-tabs, .v4-tabs');
+      const alvo = app.querySelector('.pf .pftabs, #ap-root .rtq-tabs')
+        || [...app.querySelectorAll('.v4-tabs')].find((el) => !el.closest('#v4-subnav'));
       if (!alvo) return;
       const bt = d.createElement('button');
       bt.type = 'button';

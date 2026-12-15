@@ -408,6 +408,14 @@
   const ctx={macro:[],eventos:[],fundamentos:{},research:[],sessao:''};
   try{const mf=typeof w.DiarioMacroFiscal==='function'?w.DiarioMacroFiscal():w.DiarioMacroFiscal;const b=mf?.brasil||{};
    for(const [k,n] of [['selic_meta','Selic meta'],['ipca_12m','IPCA 12 meses'],['ntnb_real','NTN-B juro real']]){const v=Number(b[k]?.valor);if(fin(v))ctx.macro.push({nome:n,valor:v,data:String(b[k]?.data||'').slice(0,20)})}}catch{}
+  try{if(w.DiarioTerminalSnapshot?.carregar){const snap=await Promise.race([w.DiarioTerminalSnapshot.carregar(),new Promise(r=>setTimeout(()=>r(null),2500))]);
+   if(snap){const add=(nome,s)=>{if(s&&s.disponivel&&fin(s.valor))ctx.macro.push({nome:nome+(s.vencido?' (vencido)':''),valor:s.valor,data:String(s.ts||'').slice(0,20),fonte:s.fonte||''})};
+    add('DXY',snap.macroGlobal?.dxy);add('Treasury 10A (US10Y)',snap.macroGlobal?.us10y);add('S&P 500',snap.macroGlobal?.sp500);add('VIX',snap.macroGlobal?.vix);
+    add('DI Curto ('+(snap.brasil?.diCurto?.vertice||'DI')+')',snap.brasil?.diCurto);add('DI Longo ('+(snap.brasil?.diLongo?.vertice||'DI')+')',snap.brasil?.diLongo);
+    add('Brent',snap.commodities?.brent);add('Minério de Ferro',snap.commodities?.minerio);
+    add('Termômetro Fiscal (score)',snap.fiscal?.score);add('Sentimento B3',snap.sentimento?.b3);add('Sentimento EUA',snap.sentimento?.eua);
+    add('Fluxo Estrangeiro B3 (último mi)',snap.fluxo?.estrangeiroUltimo);add('EWZ (NY)',snap.fluxo?.ewzSpot);
+    if(snap.resumoCompacto)ctx.terminalSnapshot=snap.resumoCompacto();}}}catch{}
   try{const ev=w.DiarioAgendaAtivos?.proximos?.(tk,{dias:30,max:5})||[];
    for(const e of ev)ctx.eventos.push({quando:String(e.at||'').slice(0,30),titulo:String((Array.isArray(e.titulos)?e.titulos.join(' · '):e.titulos)||e.tema||'').slice(0,120),tema:String(e.tema||'').slice(0,40)})}catch{}
   try{const f=await Promise.race([Promise.resolve(w.DiarioFicha?.fundamentosLocais?.(tk)),new Promise(r=>setTimeout(()=>r(null),2500))]);

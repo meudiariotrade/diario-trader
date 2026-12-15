@@ -224,13 +224,14 @@
       const st = w.S || (typeof S !== 'undefined' ? S : null);
       trades = Array.isArray(st?.trades) ? st.trades : (Array.isArray(st?.ops) ? st.ops : []);
     } catch (_) {}
+    const snap = w.DiarioTerminalSnapshot?.peek?.() || null;
     let sentimento = null;
     try {
-      sentimento = w.DiarioPublico?.peek?.('/v1/sentimento') || JSON.parse(w.localStorage?.getItem('diario-snt') || 'null');
+      sentimento = snap?.bruto?.sentimento || w.DiarioPublico?.peek?.('/v1/sentimento') || JSON.parse(w.localStorage?.getItem('diario-snt') || 'null');
     } catch (_) {}
     let agendaEvs = [];
     try {
-      const ag = w.DiarioPublico?.peek?.('/v1/agenda?semana=0');
+      const ag = snap?.bruto?.agenda || w.DiarioPublico?.peek?.('/v1/agenda?semana=0');
       agendaEvs = Array.isArray(ag?.eventos) ? ag.eventos : [];
     } catch (_) {}
     return avaliarComiteRisco({ ticker, setor: av?.setor || '', carteiraPos, trades, sentimento, agendaEvs });

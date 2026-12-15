@@ -312,5 +312,19 @@
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', () => { wrapTrRoda(); renderLauncher(); }, { once: true });
   else { wrapTrRoda(); renderLauncher(); }
 
-  root.DiarioTerminalPro = Object.freeze({ VERSION: 'v1565', url: buildUrl, abrir });
+  function handleAureaIntent(data) {
+    if (!data || data.type !== 'dt1571:aurea' || !data.ticker) return;
+    const tk = String(data.ticker).toUpperCase();
+    try {
+      if (root.DiarioBarraContexto?.selecionar) root.DiarioBarraContexto.selecionar(tk);
+      if (typeof root.abrirAnalistaIA === 'function') { root.abrirAnalistaIA(tk); return; }
+      if (root.DiarioAnalistaIA?.abrir) { root.DiarioAnalistaIA.abrir(tk); return; }
+      const btn = doc.querySelector('[data-tab="analise"], [data-dt393-route="analise"], [data-rota="analise"]');
+      if (btn) btn.click();
+    } catch {}
+  }
+  try { root.addEventListener('message', (e) => { if (e.origin === root.location.origin) handleAureaIntent(e.data); }); } catch {}
+  try { const ch = getChannel(); if (ch) ch.addEventListener('message', (e) => handleAureaIntent(e.data)); } catch {}
+
+  root.DiarioTerminalPro = Object.freeze({ VERSION: 'v1571', url: buildUrl, abrir });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
