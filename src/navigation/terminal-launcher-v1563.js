@@ -252,7 +252,10 @@
       app.prepend(box);
       const frame = doc.getElementById('dt1563-embed-frame');
       if (frame) {
-        frame.addEventListener('load', () => { frame.dataset.loaded = '1'; });
+        frame.addEventListener('load', () => {
+          frame.dataset.loaded = '1';
+          pushAccountSync();
+        });
       }
       markActiveCard(initOpts.fn || 'GIP');
     } else {
@@ -324,8 +327,46 @@
       if (btn) btn.click();
     } catch {}
   }
-  try { root.addEventListener('message', (e) => { if (e.origin === root.location.origin) handleAureaIntent(e.data); }); } catch {}
-  try { const ch = getChannel(); if (ch) ch.addEventListener('message', (e) => handleAureaIntent(e.data)); } catch {}
+  function buildAccountPayload() {
+    let user = null, edgeAt = null, edgeExp = 0;
+    try {
+      if (root.SESS && root.SESS.uid) {
+        user = { uid: root.SESS.uid, email: root.SESS.email || '' };
+        if (root.SESS.at) { edgeAt = root.SESS.at; edgeExp = Number(root.SESS.exp || 0); }
+      }
+    } catch {}
+    let profit = {}, profitSaved = {};
+    try {
+      if (root.CQ?.pf && typeof root.CQ.pf === 'object') profit = root.CQ.pf;
+      if (root.CQ?.saved && typeof root.CQ.saved === 'object') profitSaved = root.CQ.saved;
+    } catch {}
+    return { type: 'dt1575:account-sync', user, edgeAt, edgeExp, profit, profitSaved, ts: Date.now() };
+  }
 
-  root.DiarioTerminalPro = Object.freeze({ VERSION: 'v1571', url: buildUrl, abrir });
+  function pushAccountSync() {
+    const payload = buildAccountPayload();
+    try {
+      const frame = doc.getElementById('dt1563-embed-frame');
+      if (frame && frame.contentWindow) frame.contentWindow.postMessage(payload, root.location.origin);
+    } catch {}
+    try {
+      if (termWin && !termWin.closed) termWin.postMessage(payload, root.location.origin);
+    } catch {}
+    try {
+      if (bc) bc.postMessage(payload);
+    } catch {}
+  }
+
+  function onBridgeMessage(data) {
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'dt1571:aurea') { handleAureaIntent(data); return; }
+    if (data.type === 'dt1575:request-sync') { pushAccountSync(); }
+  }
+
+  doc.addEventListener('diario:profit-cotacoes', pushAccountSync);
+  doc.addEventListener('diario:render', pushAccountSync);
+  try { root.addEventListener('message', (e) => { if (e.origin === root.location.origin) onBridgeMessage(e.data); }); } catch {}
+  try { if (bc) bc.addEventListener('message', (e) => onBridgeMessage(e.data)); } catch {}
+
+  root.DiarioTerminalPro = Object.freeze({ VERSION: 'v1576', url: buildUrl, abrir, pushAccountSync });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);

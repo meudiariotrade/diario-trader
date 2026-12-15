@@ -212,7 +212,13 @@
       mundoCmd: null,
       mundoFx: null,
       marcosHist: null,
-      macroHist: null
+      macroHist: null,
+      cripto: {},
+      liveCripto: {},
+      liveSources: { cloudflare: true, binance: false, profit: false },
+      account: { uid: null, email: null, edgeAt: null, edgeExp: 0 },
+      liveProfit: {},
+      liveProfitSaved: {}
     },
     chartData: null,
     hsData: null
@@ -485,7 +491,7 @@
     if (state.cache.cripto[ativo] && !force) return state.cache.cripto[ativo];
     try {
       const d = await fetchJson(CF_V1 + 'cripto?ativo=' + encodeURIComponent(ativo), {}, 12000);
-      if (d && Array.isArray(d.fontes)) { state.cache.cripto[ativo] = d; return d; }
+      if (d && (d.ativo || d.oiAtual || Array.isArray(d.funding))) { state.cache.cripto[ativo] = d; return d; }
     } catch {}
     return state.cache.cripto[ativo] || null;
   }
@@ -531,17 +537,82 @@
 
   let binanceWs = null;
   let liveRenderTimer = 0;
+  const PROFIT_EDGE = 'https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/profit-quotes';
+
+  function applyAccountSync(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.user && typeof msg.user === 'object') {
+      state.cache.account.uid = msg.user.uid || state.cache.account.uid;
+      state.cache.account.email = msg.user.email || state.cache.account.email;
+    }
+    if (msg.edgeAt) {
+      state.cache.account.edgeAt = msg.edgeAt;
+      state.cache.account.edgeExp = Number(msg.edgeExp || 0);
+    }
+    if (msg.profit && typeof msg.profit === 'object') {
+      state.cache.liveProfit = Object.assign({}, state.cache.liveProfit || {}, msg.profit);
+    }
+    if (msg.profitSaved && typeof msg.profitSaved === 'object') {
+      state.cache.liveProfitSaved = Object.assign({}, state.cache.liveProfitSaved || {}, msg.profitSaved);
+    }
+    const hasFresh = Object.keys(state.cache.liveProfit || {}).some((k) => {
+      const q = state.cache.liveProfit[k];
+      const ts = Date.parse(q?.em || '');
+      return q && num(q.px) > 0 && (!Number.isFinite(ts) || (Date.now() - ts) < 180000);
+    });
+    if (hasFresh) state.cache.liveSources.profit = true;
+    scheduleLiveRefresh();
+  }
+
+  async function pollProfitEdge() {
+    const acc = state.cache.account;
+    if (!acc || !acc.edgeAt) return false;
+    if (acc.edgeExp && Date.now() >= acc.edgeExp - 30000) return false;
+    try {
+      const res = await fetchJson(PROFIT_EDGE, {
+        headers: { Authorization: 'Bearer ' + acc.edgeAt },
+        cache: 'no-store'
+      }, 4000);
+      if (res && res.ok === true && Array.isArray(res.cotacoes) && res.cotacoes.length) {
+        const age = Date.now() - Date.parse(res.received_at || '');
+        if (!Number.isFinite(age) || (age >= -60000 && age <= 45000)) {
+          const fresh = {};
+          const saved = {};
+          for (const o of res.cotacoes) {
+            const s = String(o?.ticker || '').toUpperCase();
+            const px = num(o?.ult);
+            if (!s || !(px > 0)) continue;
+            const d1 = num(o?.var);
+            const em = o?.updated_at || res.received_at;
+            const entry = { px, d1, tk: s, em };
+            saved[s] = entry;
+            const ts = Date.parse(em || '');
+            if (!Number.isFinite(ts) || (Date.now() - ts) <= 180000) fresh[s] = entry;
+          }
+          if (Object.keys(saved).length) state.cache.liveProfitSaved = Object.assign({}, state.cache.liveProfitSaved || {}, saved);
+          if (Object.keys(fresh).length) {
+            state.cache.liveProfit = Object.assign({}, state.cache.liveProfit || {}, fresh);
+            state.cache.liveSources.profit = true;
+            return true;
+          }
+        }
+      }
+    } catch {}
+    return false;
+  }
+
   function scheduleLiveRefresh() {
     if (liveRenderTimer) return;
     liveRenderTimer = setTimeout(() => {
       liveRenderTimer = 0;
-      if (state.fn === 'CRIPTO' || state.fn === 'WEI' || state.fn === 'WCRS' || state.fn === 'LAUNCHPAD') {
+      if (state.fn === 'CRIPTO' || state.fn === 'WEI' || state.fn === 'WCRS' || state.fn === 'LAUNCHPAD' || state.fn === 'CMDS' || state.fn === 'WB' || state.fn === 'GIP' || state.fn === 'FICHA') {
         renderWorkspace();
       }
       const srcs = ['Cloudflare (Finnhub/TV)'];
       if (state.cache.liveSources.binance) srcs.unshift('Binance WS');
       if (state.cache.liveSources.profit) srcs.unshift('Profit');
-      setStatus('● Ao Vivo · ' + srcs.join(' + '), 'ok');
+      const accLabel = state.cache.account?.email ? (String(state.cache.account.email).split('@')[0] + ' · ') : (state.cache.account?.uid ? 'Conta · ' : '');
+      setStatus('● Ao Vivo · ' + accLabel + srcs.join(' + '), 'ok');
     }, 1000);
   }
 
@@ -596,11 +667,14 @@
   async function pollLiveFeeds() {
     if (typeof doc !== 'undefined' && doc?.hidden) return;
     try {
-      const [cot] = await Promise.all([
+      const [cot, edgeOk, localOk] = await Promise.all([
         ensureCotacoes(true),
-        fetch('http://127.0.0.1:8766/health', { signal: AbortSignal.timeout(800) }).then((r) => { state.cache.liveSources.profit = r.ok; }).catch(() => { state.cache.liveSources.profit = false; })
+        pollProfitEdge(),
+        fetch('http://127.0.0.1:8766/health', { signal: AbortSignal.timeout(800) }).then((r) => r.ok).catch(() => false)
       ]);
       if (cot) state.cache.liveSources.cloudflare = true;
+      const hasProfitCache = Object.keys(state.cache.liveProfit || {}).length > 0;
+      state.cache.liveSources.profit = !!(edgeOk || localOk || hasProfitCache);
       scheduleLiveRefresh();
     } catch {}
   }
@@ -1349,6 +1423,27 @@
         if (k && !bySym.has(k)) bySym.set(k, it);
       }
     }
+    const pf = state.cache.liveProfit || {};
+    const pfKeys = Object.keys(pf);
+    for (const k of pfKeys) {
+      const q = pf[k];
+      const px = num(q?.px);
+      if (px === null || px <= 0) continue;
+      const base = bySym.get(k) || {};
+      const merged = Object.assign({}, base, {
+        c: base.c || k,
+        tk: k,
+        px,
+        preco: px,
+        d1: q.d1 !== null && q.d1 !== undefined ? num(q.d1) : base.d1,
+        fonte: 'Profit'
+      });
+      bySym.set(k, merged);
+      if (k === '@WIN') bySym.set('WINFUT', merged);
+      if (k === '@WDO') bySym.set('WDOFUT', merged);
+      if (k === 'WINFUT' && !bySym.has('WIN')) bySym.set('WIN', merged);
+      if (k === 'WDOFUT' && !bySym.has('WDO')) bySym.set('WDO', merged);
+    }
     return bySym;
   }
 
@@ -1693,6 +1788,318 @@
     </section>`;
   }
 
+
+  /* ---------- Telas Desktop Completas (v1575/v1576 · Onda 1) ---------- */
+  function renderWeiDesktop() {
+    const itens = extractMarketRows('idx').concat(extractMarketRows('fx'));
+    const bySym = buildQuoteIndex(itens);
+    const idxs = ['IBOV', 'SPX', 'NDX', 'DJI', 'DAX', 'FTSE', 'N225', 'VIX'];
+    let up = 0, dn = 0, sum = 0, cnt = 0;
+    for (const k of idxs) {
+      const q = bySym.get(k);
+      const d1 = num(q?.d1 ?? q?.var ?? q?.variacao);
+      if (d1 !== null) {
+        if (d1 > 0) up++; else if (d1 < 0) dn++;
+        sum += d1; cnt++;
+      }
+    }
+    const avg = cnt ? (sum / cnt) : null;
+
+    // IBOV: Quem move os pontos (peso * var%)
+    const ibovItens = Array.isArray(state.cache.indicesB3?.indices?.IBOV?.itens) ? state.cache.indicesB3.indices.IBOV.itens : [];
+    const movers = ibovItens.map((row) => {
+      const tk = Array.isArray(row) ? String(row[0] || '').toUpperCase() : String(row?.tk || row?.codigo || '').toUpperCase();
+      const peso = Array.isArray(row) ? num(row[2]) : num(row?.peso ?? row?.participacao);
+      const q = bySym.get(tk) || state.cache.liveProfit?.[tk];
+      const px = num(q?.px ?? q?.preco ?? q?.ult);
+      const d1 = num(q?.d1 ?? q?.var);
+      const score = (peso !== null && d1 !== null) ? (peso * d1) : null;
+      return { tk, peso, px, d1, score };
+    }).filter((x) => x.tk && x.peso !== null);
+    movers.sort((a, b) => Math.abs(b.score ?? b.peso ?? 0) - Math.abs(a.score ?? a.peso ?? 0));
+    const moversRows = movers.slice(0, 12).map((m) => `<tr>
+      <td class="tk"><button type="button" class="link-tk" data-open-tk="${E(m.tk)}">${E(m.tk)}</button></td>
+      <td class="num">${fmtN(m.peso, 2)}%</td>
+      <td class="num">${m.px != null ? fmtN(m.px, 2) : '—'}</td>
+      <td class="num ${clsChg(m.d1)}">${m.d1 != null ? fmtPct(m.d1, 2) : '—'}</td>
+      <td class="num ${clsChg(m.score)}">${m.score != null ? (m.score > 0 ? '+' : '') + fmtN(m.score, 2) : '—'}</td>
+    </tr>`).join('');
+
+    // Extremos / MOST
+    const ext = state.cache.extremos || {};
+    const anom = Array.isArray(ext.anomalias) ? ext.anomalias.slice(0, 8) : [];
+    const anomRows = anom.map((a) => `<tr>
+      <td class="tk"><button type="button" class="link-tk" data-open-tk="${E(String(a.tk || a.ativo || '').replace(/\.SA$/, ''))}">${E(a.nome || a.tk || a.ativo || '—')}</button></td>
+      <td>${E(a.tipo || a.sinal || a.regime || '—')}</td>
+      <td class="num ${clsChg(a.z ?? a.desvio ?? a.d1)}">${a.z != null ? fmtN(a.z, 2) + 'σ' : (a.d1 != null ? fmtPct(a.d1, 2) : '—')}</td>
+    </tr>`).join('');
+
+    return `<div class="dt-desk-grid" style="grid-template-columns:54% 1fr">
+      <div class="dt-desk-col">
+        <section class="pane dt-pane-grow">
+          <div class="pane-hd">
+            <div class="pane-title">WEI · Índices de Ações Mundiais</div>
+            <span class="pane-badge">${up}↑ / ${dn}↓ · Média ${avg != null ? fmtPct(avg, 2) : '—'}</span>
+          </div>
+          <div class="pane-body">${renderWeiTable(false)}</div>
+        </section>
+      </div>
+      <div class="dt-desk-col dt-pc-only">
+        <section class="pane" style="flex:1;min-height:0">
+          <div class="pane-hd"><div class="pane-title">IBOV · Quem Move os Pontos</div><span class="pane-badge">${E(state.cache.indicesB3?.indices?.IBOV?.data || 'B3')}</span></div>
+          <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Ativo</th><th class="num">Peso</th><th class="num">Último</th><th class="num">Var%</th><th class="num">Impacto</th></tr></thead><tbody>${moversRows || '<tr><td colspan="5" class="empty-msg">Sem composição IBOV carregada.</td></tr>'}</tbody></table></div>
+        </section>
+        <section class="pane" style="flex:1;min-height:0">
+          <div class="pane-hd"><div class="pane-title">MOST · Extremos &amp; Anomalias Globais</div><span class="pane-badge">${anom.length} sinais</span></div>
+          <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Ativo / Índice</th><th>Sinal</th><th class="num">Desvio</th></tr></thead><tbody>${anomRows || '<tr><td colspan="3" class="empty-msg">Sem anomalias no momento.</td></tr>'}</tbody></table></div>
+        </section>
+      </div>
+    </div>`;
+  }
+
+  function renderCmdsDesktop() {
+    const intel = state.cache.commodities || {};
+    const list = Array.isArray(intel.commodities) ? intel.commodities : (Array.isArray(intel.itens) ? intel.itens : []);
+    const sel = list.find((c) => c && (c.ticker === state.cmdSel || c.simbolo === state.cmdSel)) || list[0] || null;
+    const drivers = Array.isArray(sel?.drivers) ? sel.drivers : [];
+    const spreads = Array.isArray(intel.spreads) ? intel.spreads.slice(0, 8) : [];
+    const spreadRows = spreads.map((s) => `<tr>
+      <td class="tk">${E(s.nome || s.par || '—')}</td>
+      <td class="num amb">${s.valor != null ? fmtN(s.valor, 2) : '—'}</td>
+      <td>${E(s.leitura || s.status || '—')}</td>
+    </tr>`).join('');
+
+    return `<div class="dt-desk-grid" style="grid-template-columns:52% 1fr">
+      <div class="dt-desk-col">
+        <section class="pane dt-pane-grow">
+          <div class="pane-hd"><div class="pane-title">CMDS · Commodities Globais</div><span class="pane-badge">${E(intel.atualizado_em ? fmtDt(intel.atualizado_em, true) : 'Ao Vivo')}</span></div>
+          <div class="pane-body">${renderCmdsTable()}</div>
+        </section>
+      </div>
+      <div class="dt-desk-col dt-pc-only">
+        <section class="pane" style="flex:1;min-height:0">
+          <div class="pane-hd"><div class="pane-title">Ficha CFTC &amp; Drivers · ${E(sel?.nome || sel?.ticker || 'Commodity')}</div><span class="pane-badge">${E(sel?.bolsa_sigla || sel?.classe_rotulo || 'Global')}</span></div>
+          <div class="pane-body">
+            ${sel ? `<div class="card-grid">
+              <div class="kpi-card"><div class="kpi-lbl">Vencimento / Unidade</div><div class="kpi-val">${E(sel.vencimento_ref || '—')}</div><div class="kpi-sub">${E(sel.unidade || '')}</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Posicionamento CFTC</div><div class="kpi-val amb">${E(sel.cftc?.saldo_liq ?? sel.cftc?.net ?? '—')}</div><div class="kpi-sub">${E(sel.cftc_nota || 'COT Semanal')}</div></div>
+            </div>
+            <div style="margin-top:8px">${drivers.length ? drivers.map((d) => `<div class="eco-row"><b>•</b><span>${E(typeof d === 'string' ? d : (d.titulo || d.texto || JSON.stringify(d)))}</span></div>`).join('') : '<div class="empty-msg">Selecione uma commodity na tabela ao lado.</div>'}</div>`
+            : '<div class="empty-msg">Carregando inteligência de commodities…</div>'}
+          </div>
+        </section>
+        <section class="pane" style="flex:1;min-height:0">
+          <div class="pane-hd"><div class="pane-title">CCRV · Spreads &amp; Relações</div></div>
+          <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Spread</th><th class="num">Valor</th><th>Leitura</th></tr></thead><tbody>${spreadRows || '<tr><td colspan="3" class="empty-msg">Sem spreads disponíveis.</td></tr>'}</tbody></table></div>
+        </section>
+      </div>
+    </div>`;
+  }
+
+  function renderWcrsDesktop() {
+    const bySym = buildQuoteIndex(extractMarketRows('fx'));
+    const getPx = (k) => num(bySym.get(k)?.px ?? bySym.get(k)?.preco);
+    const usdBrl = getPx('USDBRL') || 5.8;
+    const eurUsd = getPx('EURUSD') || 1.08;
+    const gbpUsd = getPx('GBPUSD') || 1.27;
+    const usdJpy = getPx('USDJPY') || 152.0;
+
+    const rates = { USD: 1, BRL: usdBrl, EUR: 1 / eurUsd, GBP: 1 / gbpUsd, JPY: usdJpy };
+    const curs = ['USD', 'BRL', 'EUR', 'GBP', 'JPY'];
+    const mtxHead = curs.map((c) => `<th class="num">${c}</th>`).join('');
+    const mtxBody = curs.map((r) => {
+      const cells = curs.map((c) => {
+        if (r === c) return '<td class="num mut">1,0000</td>';
+        const val = rates[c] / rates[r];
+        return `<td class="num">${fmtN(val, c === 'JPY' ? 2 : 4)}</td>`;
+      }).join('');
+      return `<tr><td class="tk">${r}</td>${cells}</tr>`;
+    }).join('');
+
+    const btc = state.cache.liveCripto?.BTCUSDT;
+    const eth = state.cache.liveCripto?.ETHUSDT;
+
+    return `<div class="dt-desk-grid" style="grid-template-columns:54% 1fr">
+      <div class="dt-desk-col">
+        <section class="pane dt-pane-grow">
+          <div class="pane-hd"><div class="pane-title">WCRS · Moedas Globais (Tempo Real)</div><span class="pane-badge">${state.cache.liveSources.profit ? 'Profit + TV' : 'TradingView'}</span></div>
+          <div class="pane-body">${renderWcrsTable()}</div>
+        </section>
+      </div>
+      <div class="dt-desk-col dt-pc-only">
+        <section class="pane" style="flex:1;min-height:0">
+          <div class="pane-hd"><div class="pane-title">FXC · Matriz de Taxas Cruzadas (Ao Vivo)</div></div>
+          <div class="pane-body">
+            <table class="bbg-tbl dt-mtx"><thead><tr><th>Base</th>${mtxHead}</tr></thead><tbody>${mtxBody}</tbody></table>
+          </div>
+        </section>
+        <section class="pane" style="flex:1;min-height:0">
+          <div class="pane-hd"><div class="pane-title">Mesa Cripto &amp; Liquidez Câmbio</div><button type="button" class="pbtn" data-fn="CRIPTO">Abrir CRIPTO →</button></div>
+          <div class="pane-body">
+            <div class="card-grid">
+              <div class="kpi-card"><div class="kpi-lbl">BTC / USDT (Binance)</div><div class="kpi-val amb">${btc?.px != null ? 'US$ ' + fmtN(btc.px, 2) : '—'}</div><div class="kpi-sub ${clsChg(btc?.d1)}">${btc?.d1 != null ? fmtPct(btc.d1, 2) : 'Conectando…'}</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">ETH / USDT (Binance)</div><div class="kpi-val">${eth?.px != null ? 'US$ ' + fmtN(eth.px, 2) : '—'}</div><div class="kpi-sub ${clsChg(eth?.d1)}">${eth?.d1 != null ? fmtPct(eth.d1, 2) : 'Conectando…'}</div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>`;
+  }
+
+  function renderWbDesktop() {
+    const mf = state.cache.macroFiscal || {};
+    const liq = mf.liquidez_sistemica || {};
+    const liqItens = Array.isArray(liq.itens) ? liq.itens.slice(0, 8) : [];
+    const liqRows = liqItens.map((it) => `<tr>
+      <td class="tk">${E(it.nome || it.titulo || it.id || '—')}</td>
+      <td class="num">${E(it.valor_txt || (it.valor != null ? fmtN(it.valor, 2) : '—'))}</td>
+      <td><span class="tag-pill ${it.status === 'estresse' ? 'err' : (it.status === 'atencao' ? 'amb' : 'ok')}">${E(String(it.status || 'normal').toUpperCase())}</span></td>
+    </tr>`).join('');
+
+    const u10 = fredFallbackQuote('US10Y');
+    const u02 = fredFallbackQuote('US02Y');
+    const spreadEua = (u10?.px != null && u02?.px != null) ? (u10.px - u02.px) : null;
+
+    return `<div class="dt-desk-grid" style="grid-template-columns:54% 1fr">
+      <div class="dt-desk-col">
+        <section class="pane dt-pane-grow">
+          <div class="pane-hd"><div class="pane-title">WB · Títulos Mundiais &amp; Juros Soberanos</div><button type="button" class="pbtn" data-fn="COPOM">Abrir COPOM →</button></div>
+          <div class="pane-body">${renderWbTable()}</div>
+        </section>
+      </div>
+      <div class="dt-desk-col dt-pc-only">
+        <section class="pane" style="flex:1;min-height:0">
+          <div class="pane-hd"><div class="pane-title">Liquidez &amp; Risco Sistêmico (FRED / BCB)</div><span class="pane-badge">${E(String(liq.nivel_geral || 'Monitorado').toUpperCase())}</span></div>
+          <div class="pane-body">
+            <div class="card-grid" style="margin-bottom:8px">
+              <div class="kpi-card"><div class="kpi-lbl">US10Y − US02Y</div><div class="kpi-val ${clsChg(spreadEua)}">${spreadEua != null ? (spreadEua > 0 ? '+' : '') + fmtN(spreadEua, 2) + ' p.p.' : '—'}</div><div class="kpi-sub">Inclinação Curva EUA</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Selic Meta · IPCA 12m</div><div class="kpi-val amb">${mf.brasil?.selic_meta?.valor != null ? fmtN(mf.brasil.selic_meta.valor, 2) + '%' : '—'}</div><div class="kpi-sub">IPCA: ${mf.brasil?.ipca_12m?.valor != null ? fmtN(mf.brasil.ipca_12m.valor, 2) + '%' : '—'}</div></div>
+            </div>
+            <table class="bbg-tbl"><thead><tr><th>Indicador de Liquidez</th><th class="num">Leitura</th><th>Estado</th></tr></thead><tbody>${liqRows || '<tr><td colspan="3" class="empty-msg">Carregando liquidez sistêmica…</td></tr>'}</tbody></table>
+          </div>
+        </section>
+      </div>
+    </div>`;
+  }
+
+  function renderEcoDesktop() {
+    const ds = state.cache.dadosSaiu || {};
+    const dsItens = Array.isArray(ds.itens) ? ds.itens.slice(0, 10) : [];
+    const dsRows = dsItens.map((it) => `<tr>
+      <td class="tk">${E(it.p || '')} · ${E(it.t || it.orig || '—')}</td>
+      <td class="num amb">${E(it.atual ?? it.v ?? '—')}</td>
+      <td class="num mut">${E(it.prev ?? it.previsao ?? '—')}</td>
+      <td class="num mut">${E(it.ant ?? it.anterior ?? '—')}</td>
+    </tr>`).join('');
+
+    const cvmObj = state.cache.cvmReleases?.itens || {};
+    const cvmList = Object.keys(cvmObj).slice(0, 8).map((tk) => {
+      const rel = Array.isArray(cvmObj[tk]?.releases) ? cvmObj[tk].releases[0] : cvmObj[tk];
+      return `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(tk)}">${E(tk)}</button></td><td>${E(rel?.titulo || rel?.ref || 'Release CVM')}</td><td class="num">${E(rel?.data || '—')}</td></tr>`;
+    }).join('');
+
+    const secObj = state.cache.secFund?.tickers || {};
+    const secList = Object.keys(secObj).slice(0, 6).map((tk) => {
+      const it = secObj[tk] || {};
+      const ult = Array.isArray(it.serie_receita) && it.serie_receita.length ? it.serie_receita[it.serie_receita.length - 1] : null;
+      return `<tr><td class="tk">${E(tk)}</td><td>${E(it.sic_descricao || 'SEC')}</td><td class="num">${ult?.fim ? E(ult.fim) : '—'}</td></tr>`;
+    }).join('');
+
+    return `<div class="dt-desk-grid" style="grid-template-columns:50% 1fr">
+      <div class="dt-desk-col">
+        <section class="pane dt-pane-grow">
+          <div class="pane-hd"><div class="pane-title">ECO · Agenda Econômica Global</div></div>
+          <div class="pane-body">${renderEcoHtml()}</div>
+        </section>
+      </div>
+      <div class="dt-desk-col dt-pc-only">
+        <section class="pane" style="flex:1;min-height:0">
+          <div class="pane-hd"><div class="pane-title">Saiu o Dado · Leituras &amp; Surpresas</div><span class="pane-badge">${dsItens.length} recentes</span></div>
+          <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Indicador</th><th class="num">Atual</th><th class="num">Prev.</th><th class="num">Ant.</th></tr></thead><tbody>${dsRows || '<tr><td colspan="4" class="empty-msg">Carregando leituras…</td></tr>'}</tbody></table></div>
+        </section>
+        <section class="pane" style="flex:1;min-height:0">
+          <div class="pane-hd"><div class="pane-title">Balanços B3 (CVM) &amp; EUA (SEC)</div></div>
+          <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Release / Setor</th><th class="num">Data</th></tr></thead><tbody>${cvmList}${secList}</tbody></table></div>
+        </section>
+      </div>
+    </div>`;
+  }
+
+  function renderCriptoDesktop() {
+    const cotRows = extractMarketRows('cri');
+    const bySym = buildQuoteIndex(cotRows);
+    const rowsHtml = CRIPTO_LIST.map((c) => {
+      const live = state.cache.liveCripto?.[c.sym] || {};
+      const q = bySym.get(c.tk) || bySym.get(c.sym) || {};
+      const px = num(live.px ?? q.px ?? q.preco);
+      const d1 = num(live.d1 ?? q.d1 ?? q.var);
+      const hi = num(live.hi);
+      const lo = num(live.lo);
+      const src = live.fonte || q.fonte || 'Binance';
+      return `<tr class="row-click" data-open-tk="${E(c.tk)}">
+        <td class="tk">${E(c.tk)}</td>
+        <td>${E(c.nm)}</td>
+        <td class="num amb">${px != null ? 'US$ ' + fmtN(px, c.dec) : '—'}</td>
+        <td class="num ${clsChg(d1)}">${d1 != null ? fmtPct(d1, 2) : '—'}</td>
+        <td class="num mut">${hi != null && lo != null ? fmtN(lo, c.dec) + ' / ' + fmtN(hi, c.dec) : '—'}</td>
+        <td class="num mut">${E(src)}</td>
+      </tr>`;
+    }).join('');
+
+    const ativo = state.criptoAtivo || 'BTC';
+    const mesa = state.cache.cripto?.[ativo] || {};
+    const oiEntries = mesa.oiAtual && typeof mesa.oiAtual === 'object' ? Object.entries(mesa.oiAtual) : [];
+    const fundArr = Array.isArray(mesa.funding) ? mesa.funding : [];
+    const cons = state.cache.consensoBtc || {};
+
+    return `<div class="dt-desk-grid" style="grid-template-columns:54% 1fr">
+      <div class="dt-desk-col">
+        <section class="pane dt-pane-grow">
+          <div class="pane-hd">
+            <div class="pane-title">CRIPTO · Tempo Real (16 Pares · Binance WS)</div>
+            <span class="pane-badge">${state.cache.liveSources.binance ? '● Binance WS Ativo' : 'Binance REST'}</span>
+          </div>
+          <div class="pane-body">
+            <table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Ativo</th><th class="num">Preço (USD)</th><th class="num">24h%</th><th class="num">Mín / Máx 24h</th><th class="num">Fonte</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+          </div>
+        </section>
+      </div>
+      <div class="dt-desk-col">
+        <section class="pane" style="flex:1;min-height:0">
+          <div class="pane-hd">
+            <div class="pane-title">Mesa Cripto · ${E(ativo)} (OI &amp; Funding 8h)</div>
+            <div class="pane-tools">
+              <button type="button" class="pbtn${ativo === 'BTC' ? ' on' : ''}" data-cripto-ativo="BTC">BTC</button>
+              <button type="button" class="pbtn${ativo === 'ETH' ? ' on' : ''}" data-cripto-ativo="ETH">ETH</button>
+            </div>
+          </div>
+          <div class="pane-body">
+            <div class="card-grid" style="margin-bottom:8px">
+              ${oiEntries.map(([ex, val]) => `<div class="kpi-card"><div class="kpi-lbl">Open Interest · ${E(ex)}</div><div class="kpi-val amb">US$ ${fmtN(Number(val) / 1e9, 2)} bi</div></div>`).join('') || '<div class="kpi-card"><div class="kpi-lbl">Open Interest</div><div class="kpi-val">—</div></div>'}
+            </div>
+            <table class="bbg-tbl"><thead><tr><th>Exchange</th><th class="num">Funding 8h</th><th class="num">Anualizado</th></tr></thead><tbody>
+              ${fundArr.map((f) => {
+                const rate = num(f.atual);
+                const pct8 = rate != null ? rate * 100 : null;
+                const ann = pct8 != null ? pct8 * 3 * 365 : null;
+                return `<tr><td class="tk">${E(f.ex || '—')}</td><td class="num ${clsChg(pct8)}">${pct8 != null ? fmtPct(pct8, 4) : '—'}</td><td class="num ${clsChg(ann)}">${ann != null ? fmtPct(ann, 1) : '—'}</td></tr>`;
+              }).join('') || '<tr><td colspan="3" class="empty-msg">Carregando derivativos cripto…</td></tr>'}
+            </tbody></table>
+          </div>
+        </section>
+        <section class="pane dt-pc-only" style="flex:1;min-height:0">
+          <div class="pane-hd"><div class="pane-title">Consenso &amp; Regime Cripto</div><span class="pane-badge">${E(cons.btc_data || 'Referência')}</span></div>
+          <div class="pane-body">
+            <div class="card-grid">
+              <div class="kpi-card"><div class="kpi-lbl">Cobertura Cripto</div><div class="kpi-val">${E(cons.cripto_cobertos ?? '—')}</div><div class="kpi-sub">Opções: ${E(cons.opcoes_cripto_cobertos ?? '—')}</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Atualizado em</div><div class="kpi-val" style="font-size:12px">${E(cons.atualizado_em ? fmtDt(cons.atualizado_em, true) : '—')}</div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>`;
+  }
+
   function renderWorkspace() {
     const ws = doc.getElementById('bbg-workspace');
     if (!ws) return;
@@ -1948,7 +2355,7 @@
             <div class="pane-hd"><div class="pane-title">FLUXO · Investidor Estrangeiro na B3 (R$ mi)</div><span class="pane-badge">${E(fl.sentido || 'B3')} · ${E(fl.dias_seguidos ?? '—')}d seguidos</span></div>
             <div class="pane-body">
               <div class="card-grid">
-                <div class="kpi-card"><div class="kpi-lbl">Estrangeiro (Último · ${E(flUlt.data || '—')})</div><div class="kpi-val ${clsChg(flUlt.est)}">${flUlt.est != null ? (flUlt.est > 0 ? '+' : '') + fmtN(flUlt.est, 1) + ' mi' : '—'}</div><div class="kpi-sub">B3 à vista</div></div>
+                <div class="kpi-card"><div class="kpi-lbl">Estrangeiro (Último · ${E(flUlt.d || flUlt.data || '—')})</div><div class="kpi-val ${clsChg(flUlt.est)}">${flUlt.est != null ? (flUlt.est > 0 ? '+' : '') + fmtN(flUlt.est, 1) + ' mi' : '—'}</div><div class="kpi-sub">B3 à vista</div></div>
                 <div class="kpi-card"><div class="kpi-lbl">Saldo no Mês</div><div class="kpi-val ${clsChg(fl.mes)}">${fl.mes != null ? (fl.mes > 0 ? '+' : '') + fmtN(fl.mes, 1) + ' mi' : '—'}</div><div class="kpi-sub">${E(fl.sequencia_dias || fl.dias_seguidos || '—')} pregões</div></div>
                 <div class="kpi-card"><div class="kpi-lbl">Institucional (Último)</div><div class="kpi-val ${clsChg(flUlt.inst)}">${flUlt.inst != null ? (flUlt.inst > 0 ? '+' : '') + fmtN(flUlt.inst, 1) + ' mi' : '—'}</div><div class="kpi-sub">Pessoa Física: ${flUlt.pf != null ? fmtN(flUlt.pf, 1) + ' mi' : '—'}</div></div>
               </div>
@@ -2634,13 +3041,13 @@
       renderWorkspace();
       setStatus('Cloudflare · ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), 'ok');
     } catch (err) {
-      renderWorkspace();
+      try { renderWorkspace(); } catch {}
       setStatus('Parcial · ' + String(err?.message || 'erro'), 'err');
     }
   }
 
   /* ---------- Parser de Comandos Bloomberg ---------- */
-  const FN_SET = new Set(['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ']);
+  const FN_SET = new Set(['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FLUXO', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ']);
   const FN_ALIASES = { TOP: 'NEWS', CRYPTO: 'CRIPTO', CRIPTOS: 'CRIPTO', WMAP: 'MAPA', MAP: 'MAPA', WIRP: 'COPOM', DIFUT: 'COPOM', GC: 'COPOM', GLCO: 'CMDS', FX: 'WCRS', G: 'GIP', GP: 'GIP', BIB: 'BIBLIOTECA', ESTRATEGIAS: 'BIBLIOTECA', RELACOES: 'REL', CENARIOS: 'CEN', PESQUISA: 'PESQ', HISTORICO: 'HIST' };
 
   function execCommand(raw) {
@@ -2731,7 +3138,7 @@
       const sym = resolveSymbol(state.tk);
       const payload = { type: 'dt1571:aurea', ticker: sym.disp, per: state.per };
       try { if (root.parent && root.parent !== root) root.parent.postMessage(payload, root.location.origin); } catch {}
-      try { const ch = new BroadcastChannel('diario-terminal-pro-v1563'); ch.postMessage(payload); ch.close(); } catch {}
+      try { const ch = new BroadcastChannel('diario-terminal-v1563'); ch.postMessage(payload); ch.close(); } catch {}
       if (root.parent === root && !root.opener) {
         try { root.location.href = 'index.html?aurea=' + encodeURIComponent(sym.disp); } catch {}
       }
@@ -3008,30 +3415,51 @@
   }
   tickClock();
   setInterval(tickClock, 1000);
-  if (typeof root.window !== 'undefined') { startBinanceStream(); setInterval(pollLiveFeeds, 15000); }
+  if (typeof root.window !== 'undefined') { startBinanceStream(); setInterval(pollLiveFeeds, 5000); }
 
-  // Canal de sincronização com o Diário principal (sem recarregar a janela!)
+  // Canal de sincronização unificada com a conta e Profit do Diário principal
+  let bridgeBc = null;
   try {
-    const bc = new BroadcastChannel('diario-terminal-v1563');
-    bc.onmessage = (ev) => {
+    bridgeBc = new BroadcastChannel('diario-terminal-v1563');
+    bridgeBc.onmessage = (ev) => {
       const msg = ev.data;
-      if (msg && msg.type === 'navigate') {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'navigate') {
         applyParams(msg);
         try { root.focus(); } catch {}
+      } else if (msg.type === 'dt1575:account-sync') {
+        applyAccountSync(msg);
       }
     };
   } catch {}
 
-  // Sincronização direta via postMessage quando embutido em iframe no celular/PWA
   root.addEventListener('message', (ev) => {
     try {
       if (ev.origin !== root.location.origin) return;
       const msg = ev.data;
-      if (msg && msg.type === 'dt1563:navigate') {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'dt1563:navigate') {
         applyParams(msg);
+      } else if (msg.type === 'dt1575:account-sync') {
+        applyAccountSync(msg);
       }
     } catch {}
   });
+
+  // Pede sincronização imediata da conta e Profit ao app principal (iframe ou janela PC)
+  try {
+    if (root.opener && !root.opener.closed && root.opener.SESS) {
+      applyAccountSync({
+        user: { uid: root.opener.SESS.uid || null, email: root.opener.SESS.email || '' },
+        edgeAt: root.opener.SESS.at || null,
+        edgeExp: Number(root.opener.SESS.exp || 0),
+        profit: root.opener.CQ?.pf || {},
+        profitSaved: root.opener.CQ?.saved || {}
+      });
+    }
+  } catch {}
+  try { if (root.parent && root.parent !== root) root.parent.postMessage({ type: 'dt1575:request-sync' }, root.location.origin); } catch {}
+  try { if (bridgeBc) bridgeBc.postMessage({ type: 'dt1575:request-sync' }); } catch {}
 
   // Boot inicial via query string
   const qs = new URLSearchParams(root.location.search);
