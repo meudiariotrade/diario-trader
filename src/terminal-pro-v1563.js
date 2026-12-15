@@ -218,7 +218,8 @@
       liveSources: { cloudflare: true, binance: false, profit: false },
       account: { uid: null, email: null, edgeAt: null, edgeExp: 0 },
       liveProfit: {},
-      liveProfitSaved: {}
+      liveProfitSaved: {},
+      snapshot: null
     },
     chartData: null,
     hsData: null
@@ -514,6 +515,30 @@
   async function ensureConsensoBtc() {
     if (!state.cache.consensoBtc) state.cache.consensoBtc = await fetchPublicJson('consenso-btc.json');
     return state.cache.consensoBtc;
+  }
+  function getUnifiedSnapshot() {
+    const api = root.DiarioTerminalSnapshot;
+    if (!api || typeof api.normalizarSnapshot !== 'function') return null;
+    try {
+      const snap = api.normalizarSnapshot({
+        cotIdx: state.cache.cotacoes?.idx,
+        cotFx: state.cache.cotacoes?.fx,
+        cotCmd: state.cache.cotacoes?.cmd,
+        cotJur: state.cache.cotacoes?.jur,
+        cotCri: state.cache.cotacoes?.cri,
+        juros: state.cache.juros,
+        macroFiscal: state.cache.macroFiscal,
+        focusIpca: state.cache.focusIpca,
+        sentimento: state.cache.sentimento,
+        fluxo: state.cache.fluxo,
+        macroGlobal: state.cache.macroGlobal,
+        commodities: state.cache.commodities
+      });
+      state.cache.snapshot = snap;
+      return snap;
+    } catch {
+      return state.cache.snapshot || null;
+    }
   }
 
   const CRIPTO_LIST = [
@@ -1008,9 +1033,9 @@
     const last = vals[n - 1];
     const mean = vals.reduce((a, b) => a + b, 0) / n;
     const med = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
-    const variance = vals.reduce((a, b) => a + (b - mean) ** 2, 0) / n;
-    const std = Math.sqrt(variance) || 1e-6;
-    const z = (last - mean) / std;
+    const variance = n > 1 ? vals.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1) : 0;
+    const std = Math.sqrt(variance);
+    const z = (n >= 5 && std > 0) ? (last - mean) / std : null;
     const below = sorted.filter((v) => v <= last).length;
     const pct = (below / n) * 100;
     let hi = arr[0], lo = arr[0];
@@ -1018,7 +1043,7 @@
       if (x.sp > hi.sp) hi = x;
       if (x.sp < lo.sp) lo = x;
     }
-    return { last, mean, diff: last - mean, med, std, z, pct, hi, lo };
+    return { last, mean, diff: last - mean, med, std, z, n, pct, hi, lo };
   }
 
   function paintHsCanvases() {
@@ -1164,7 +1189,7 @@
       ctx.beginPath();
       for (let py = padT; py <= H - padB; py += 2) {
         const v = maxS - ((py - padT) / (H - padT - padB)) * (maxS - minS);
-        const g = Math.exp(-0.5 * ((v - stats.mean) / stats.std) ** 2);
+        const g = stats.std > 0 ? Math.exp(-0.5 * ((v - stats.mean) / stats.std) ** 2) : 0;
         const px = padL + g * bw * 0.92;
         if (py === padT) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
@@ -1947,6 +1972,7 @@
   }
 
   function renderWbDesktop() {
+    const snap = getUnifiedSnapshot();
     const mf = state.cache.macroFiscal || {};
     const liq = mf.liquidez_sistemica || {};
     const liqItens = Array.isArray(liq.itens) ? liq.itens.slice(0, 8) : [];
@@ -1973,7 +1999,7 @@
           <div class="pane-body">
             <div class="card-grid" style="margin-bottom:8px">
               <div class="kpi-card"><div class="kpi-lbl">US10Y − US02Y</div><div class="kpi-val ${clsChg(spreadEua)}">${spreadEua != null ? (spreadEua > 0 ? '+' : '') + fmtN(spreadEua, 2) + ' p.p.' : '—'}</div><div class="kpi-sub">Inclinação Curva EUA</div></div>
-              <div class="kpi-card"><div class="kpi-lbl">Selic Meta · IPCA 12m</div><div class="kpi-val amb">${mf.brasil?.selic_meta?.valor != null ? fmtN(mf.brasil.selic_meta.valor, 2) + '%' : '—'}</div><div class="kpi-sub">IPCA: ${mf.brasil?.ipca_12m?.valor != null ? fmtN(mf.brasil.ipca_12m.valor, 2) + '%' : '—'}</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Selic Meta · IPCA 12m${snap ? ' · Snapshot ' + E(snap.versao) : ''}</div><div class="kpi-val amb">${(snap?.brasil?.selic?.valor ?? mf.brasil?.selic_meta?.valor) != null ? fmtN(snap?.brasil?.selic?.valor ?? mf.brasil.selic_meta.valor, 2) + '%' : '—'}</div><div class="kpi-sub">IPCA: ${(snap?.brasil?.ipca12m?.valor ?? mf.brasil?.ipca_12m?.valor) != null ? fmtN(snap?.brasil?.ipca12m?.valor ?? mf.brasil.ipca_12m.valor, 2) + '%' : '—'}</div></div>
             </div>
             <table class="bbg-tbl"><thead><tr><th>Indicador de Liquidez</th><th class="num">Leitura</th><th>Estado</th></tr></thead><tbody>${liqRows || '<tr><td colspan="3" class="empty-msg">Carregando liquidez sistêmica…</td></tr>'}</tbody></table>
           </div>
@@ -2157,7 +2183,7 @@
         <div class="hs-stat-r"><span>Fora média</span><b class="${clsChg(st.diff)}">${fmtN(st.diff, 4)}</b></div>
         <div class="hs-stat-r"><span>Mediana</span><b>${fmtN(st.med, 4)}</b></div>
         <div class="hs-stat-r"><span>DesvPdr</span><b>${fmtN(st.std, 4)}</b></div>
-        <div class="hs-stat-r"><span>DsvPd de média</span><b class="${clsChg(st.z)}">${fmtN(st.z, 2)}σ</b></div>
+        <div class="hs-stat-r"><span>DsvPd de média</span><b class="${clsChg(st.z)}">${st.z != null ? fmtN(st.z, 2) + 'σ' : '— (amostra)'}</b></div>
         <div class="hs-stat-r"><span>Percentil</span><b>${fmtN(st.pct, 1)}%</b></div>
         <div class="hs-stat-r"><span>Alta</span><b class="up">${fmtN(st.hi.sp, 4)}</b></div>
         <div class="hs-stat-r"><span>Baixa</span><b class="dn">${fmtN(st.lo.sp, 4)}</b></div>` : '<div class="empty-msg">Calculando spread…</div>';
@@ -2287,7 +2313,8 @@
       const focus = state.cache.focusIpca || {};
       const fiscal = state.cache.macroFiscal || {};
       const arcabouco = state.cache.arcaboucoFiscal || {};
-      const selicVal = num(juros.selic?.v ?? juros.selic?.valor ?? juros.selic ?? fiscal?.brasil?.selic_meta?.valor);
+      const snap = getUnifiedSnapshot();
+      const selicVal = num(snap?.brasil?.selic?.valor ?? juros.selic?.v ?? juros.selic?.valor ?? juros.selic ?? fiscal?.brasil?.selic_meta?.valor);
       const curva = Array.isArray(juros.curva) ? juros.curva : [];
       const curvaRows = curva.map((c) => {
         const lbl = c.rotulo ? `${c.rotulo}${c.cod ? ' · ' + c.cod : ''}` : (c.nome || c.venc || c.contrato || '');
@@ -3038,6 +3065,7 @@
       } else if (state.fn === 'PESQ') {
         await Promise.all([ensureFichasBr(), ensureFundBr(), ensureFiis(), ensureNoticias(force)]);
       }
+      getUnifiedSnapshot();
       renderWorkspace();
       setStatus('Cloudflare · ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), 'ok');
     } catch (err) {
