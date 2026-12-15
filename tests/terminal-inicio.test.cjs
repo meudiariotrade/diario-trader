@@ -14,7 +14,7 @@ test('Aba Terminal v1563 exibe launcher independente, oculta modo antigo e monta
  for(const fn of ['GIP','LAUNCHPAD','HS','MAPA','PULSO','FICHA','BIBLIOTECA','COPOM','REL','HIST','CEN','PESQ']){
   await expect(p.locator(`#dt1563-launcher [data-dt1563-open="${fn}"]`).first()).toBeVisible();
  }
- const url=await p.evaluate(()=>window.DiarioTerminalV1563.buildUrl({fn:'GIP',tk:'PETR4'}));
+ const url=await p.evaluate(()=>window.DiarioTerminalPro.url({fn:'GIP',tk:'PETR4'}));
  assert.match(url,/terminal\.html\?.*fn=GIP.*tk=PETR4/);
  assert.deepEqual(errors,[]);
 }));
