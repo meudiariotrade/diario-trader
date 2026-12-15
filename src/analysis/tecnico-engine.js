@@ -275,11 +275,27 @@
   const close=c.at(-1)?.c??null;
   const reversalPivot=primaryTrend==='alta'?lastL:primaryTrend==='baixa'?lastH:null;
   const brokenByClose=!!(reversalPivot&&valid(close)&&(primaryTrend==='alta'?close<reversalPivot.p:close>reversalPivot.p));
+  // Manual v1.6 §9 (Dow Theory): volume deve expandir na direção dominante e contrair nas reações
+  let volumeConfirmaTendencia=null;
+  if((primaryTrend==='alta'||primaryTrend==='baixa')&&c.length>=20){
+   const recentBars=c.slice(-40);
+   const favor=[],contra=[];
+   for(let k=1;k<recentBars.length;k++){
+    const v=recentBars[k].v;
+    if(!(valid(v)&&v>0))continue;
+    const upBar=recentBars[k].c>recentBars[k-1].c,dnBar=recentBars[k].c<recentBars[k-1].c;
+    if(primaryTrend==='alta'){if(upBar)favor.push(v);else if(dnBar)contra.push(v);}
+    else{if(dnBar)favor.push(v);else if(upBar)contra.push(v);}
+   }
+   if(favor.length>=3&&contra.length>=3)volumeConfirmaTendencia=mean(favor)>mean(contra);
+  }
   return {
    primaryTrend,secondaryTrend,
    lastHigh:lastH,lastLow:lastL,
    reversalPivot:reversalPivot?{price:reversalPivot.p,index:reversalPivot.i,time:reversalPivot.t,tag:reversalPivot.tag}:null,
    brokenByClose,
+   volumeConfirmaTendencia,
+   notaIntermercados:'Confirmação clássica de Dow exige índices representativos comparáveis (ação × ADR não substitui confirmação entre índices)',
    sequence:annotated.slice(-6)
   };
  }
@@ -363,6 +379,7 @@
    label:'Indeterminada',valid:false,indefinido:true,reason:'Pivôs insuficientes',
    hipotesePrincipal:'Indefinida — sequência insuficiente de pivôs confirmados',
    hipoteseAlternativa:'Aguardar formação de novos pivôs fechados',
+   grau:null,diretrizes:null,
    invalidacao:null,ondas:[]
   };
   const a=s.slice(-6);
@@ -370,18 +387,30 @@
    label:'Indeterminada',valid:false,indefinido:true,reason:'Alternância ausente',
    hipotesePrincipal:'Indefinida — sem alternância clara de topos e fundos',
    hipoteseAlternativa:'Estrutura lateral complexa',
+   grau:null,diretrizes:null,
    invalidacao:null,ondas:[]
   };
-  const p=a.map(x=>x.p),sign=dir,one=Math.abs(p[1]-p[0]),three=Math.abs(p[3]-p[2]),five=Math.abs(p[5]-p[4]);
+  const p=a.map(x=>x.p),sign=dir,one=Math.abs(p[1]-p[0]),two=Math.abs(p[2]-p[1]),three=Math.abs(p[3]-p[2]),five=Math.abs(p[5]-p[4]);
   const rule2=(p[2]-p[0])*sign>0,rule3=three>=Math.min(one,five),rule4=(p[4]-p[1])*sign>0;
   const ondas=a.map((x,idx)=>({onda:['0','1','2','3','4','5'][idx],i:x.i,p:round(x.p),d:x.d}));
   const regras={onda2Valida:rule2,onda3NaoMenor:rule3,onda4SemSobreposicao:rule4};
+  // Manual v1.6 §10: grau da onda (extensão temporal) e diretrizes de Fibonacci (retração Onda 2 e extensão Onda 3)
+  const spanBarras=Math.max(0,(a[5].i||0)-(a[0].i||0));
+  const grau=spanBarras>=120?'primario':spanBarras>=40?'intermediario':'curto';
+  const retracaoOnda2Pct=one>0?round((two/one)*100,1):null;
+  const extensaoOnda3=one>0?round(three/one,2):null;
+  const diretrizes={
+   retracaoOnda2Pct,
+   extensaoOnda3,
+   nota:'Diretrizes de Fibonacci (ex.: Onda 2 ~50%-61,8% da Onda 1; Onda 3 ~1,618x Onda 1) são referenciais, não regras rígidas.'
+  };
   if(rule2&&rule3&&rule4){
    return {
     label:'Possível impulso 1-2-3-4-5',valid:true,indefinido:false,
     reason:'Regras clássicas mínimas verificadas; contagem alternativa possível',
     hipotesePrincipal:'Ciclo impulsivo 1-2-3-4-5 na direção dominante',
     hipoteseAlternativa:'Movimento corretivo estendido (A-B-C) caso a onda 5 falhe em sustentar rompimento',
+    grau,diretrizes,
     regras,invalidacao:round(p[4]),ondas
    };
   }
@@ -390,11 +419,12 @@
    reason:'Onda 2, onda 3 ou sobreposição da onda 4',
    hipotesePrincipal:'Indefinida — regras de impulso invalidadas (sobreposição ou proporção)',
    hipoteseAlternativa:'Estrutura corretiva complexa ou diagonal; aguardar definição de pivô',
+   grau,diretrizes,
    regras,invalidacao:round(p[0]),ondas
   };
  }
  function vcpDetail(c){
-  if(!Array.isArray(c)||c.length<61)return {confirmed:false,classic:false,progressive:false,tightFinal:false,volumeDryUp:false,contractions:[],pivot:null,stop:null,riskPct:null,squat:false,reason:'Histórico insuficiente (<61 barras)'};
+  if(!Array.isArray(c)||c.length<61)return {confirmed:false,classic:false,progressive:false,tightFinal:false,volumeDryUp:false,contractions:[],pivot:null,stop:null,riskPct:null,distPivoPct:null,estendidoAcimaPivo:false,squat:false,reason:'Histórico insuficiente (<61 barras)'};
   // 1) Bloco clássico (3 janelas fechadas de 20 barras anteriores ao candle atual)
   const blocks=[c.slice(-61,-41),c.slice(-41,-21),c.slice(-21,-1)];
   const widths=blocks.map(x=>(Math.max(...x.map(v=>v.h))-Math.min(...x.map(v=>v.l)))/Math.max(.01,mean(x.map(v=>v.c))));
@@ -415,17 +445,64 @@
   const pivot=contractions[2].high,stop=contractions[2].low;
   const riskPct=pivot>0&&stop>0&&pivot>stop?round((pivot-stop)/pivot*100,2):null;
   const last=c.at(-1),rangeLast=last.h-last.l;
+  // Manual v1.6 §31.3: distância percentual ao pivô e trava de ativo estendido (>5% acima do pivô)
+  const distPivoPct=pivot>0?round((last.c-pivot)/pivot*100,2):null;
+  const estendidoAcimaPivo=Boolean(pivot>0&&last.c>pivot*1.05);
   const squat=Boolean(pivot&&last.h>pivot&&rangeLast>0&&((last.c-last.l)/rangeLast)<0.45);
   // C2: Squat (falso rompimento) SEMPRE bloqueia a confirmação, seja classic ou progressive.
   const confirmed=Boolean(!squat&&(classic||(progressive&&tightFinal&&volumeDryUp)));
   return {
    confirmed,classic,progressive,tightFinal,volumeDryUp,
-   contractions,pivot,stop,riskPct,squat,
+   contractions,pivot,stop,riskPct,distPivoPct,estendidoAcimaPivo,squat,
    reason:squat?'Squat / falso rompimento no fechamento':confirmed?'VCP confirmado com contração progressiva e secagem de volume':'Sem contração progressiva de volatilidade e volume'
   };
  }
  function vcp(c){return vcpDetail(c).confirmed;}
- function boll(c){if(c.length<60)return {squeeze:false,breakout:false};const band=n=>{const closes=c.slice(-n).map(x=>x.c);return std(closes)/mean(closes)};const recent=band(20),prev=std(c.slice(-60,-40).map(x=>x.c))/mean(c.slice(-60,-40).map(x=>x.c));return {squeeze:recent<prev*.65,breakout:recent<prev*.65&&Math.abs(c.at(-1).c-sma(c,20))>std(c.slice(-20).map(x=>x.c))*2}}
+ function boll(c){
+  if(!Array.isArray(c)||c.length<60)return {squeeze:false,breakout:false,middle:null,upper:null,lower:null,percentB:null,bandWidth:null,bandWidthPct:null,squeezeClassic:false,breakoutDir:null,walkingTheBands:null};
+  const closes20=c.slice(-20).map(x=>x.c);
+  const mid=mean(closes20),sd=std(closes20);
+  const upper=mid+2*sd,lower=mid-2*sd;
+  const lastC=c.at(-1).c;
+  const bandRange=upper-lower;
+  const percentB=bandRange>0?round((lastC-lower)/bandRange,4):0.5;
+  const bandWidth=mid>0?round(bandRange/mid,4):0;
+  // BandWidth histórico (até 126 barras ≈ 6 meses) para percentil clássico de Bollinger (Manual v1.6 §11)
+  const lookback=Math.min(126,c.length-20);
+  const bwHist=[];
+  for(let k=c.length-lookback;k<=c.length;k++){
+   const win=c.slice(k-20,k).map(x=>x.c);
+   const m=mean(win),s=std(win);
+   if(m>0)bwHist.push((4*s)/m);
+  }
+  const belowCount=bwHist.filter(v=>v<=bandWidth).length;
+  const bandWidthPct=bwHist.length?round((belowCount/bwHist.length)*100,1):null;
+  const squeezeClassic=bandWidthPct!==null&&bandWidthPct<=15;
+  // Compatibilidade preservada com squeeze/breakout originais
+  const recent=mid>0?sd/mid:0;
+  const prevWin=c.slice(-60,-40).map(x=>x.c);
+  const prev=mean(prevWin)>0?std(prevWin)/mean(prevWin):0;
+  const squeeze=recent<prev*.65;
+  const breakout=squeeze&&Math.abs(lastC-mid)>sd*2;
+  const breakoutDir=lastC>upper?'alta':lastC<lower?'baixa':null;
+  // Walking the Bands: pelo menos 3 dos últimos 4 fechamentos no quintil extremo (>=0.80 alta ou <=0.20 baixa)
+  let upWalk=0,dnWalk=0;
+  for(let idx=Math.max(20,c.length-4);idx<c.length;idx++){
+   const w=c.slice(idx-19,idx+1).map(x=>x.c);
+   const m=mean(w),s=std(w),rg=4*s;
+   if(rg>0){
+    const pb=(c[idx].c-(m-2*s))/rg;
+    if(pb>=0.8)upWalk++;
+    if(pb<=0.2)dnWalk++;
+   }
+  }
+  const walkingTheBands=upWalk>=3?'alta':dnWalk>=3?'baixa':null;
+  return {
+   squeeze,breakout,
+   middle:round(mid),upper:round(upper),lower:round(lower),
+   percentB,bandWidth,bandWidthPct,squeezeClassic,breakoutDir,walkingTheBands
+  };
+ }
  function aggregateWeekly(daily){
   const buckets=new Map();
   for(const x of normalize(daily)){const dt=new Date(x.t),day=dt.getUTCDay(),date=new Date(x.t-(day+6)%7*86400000).toISOString().slice(0,10);const prev=buckets.get(date);if(!prev)buckets.set(date,{...x});else{prev.h=Math.max(prev.h,x.h);prev.l=Math.min(prev.l,x.l);prev.c=x.c;prev.t=x.t;prev.v+=x.v}}
@@ -853,7 +930,7 @@
    timestamp:last.t,barCount:c.length,closedValidated:fechadoVerificado,candleMode:opts.dropLastForming?'fechado_estrito':fechadoVerificado?'fechado_referencia':'ultimo_candle_nao_verificado',
    metrics:{sma20:round(s20),sma50:round(s50),sma150:round(s150),sma200:round(s200),sma10w:round(sma10w),sma40w:round(sma40w),obv:round(o.at(-1),0),obvConfirmed,obvSignal,obvPivotLocal:priorLocal.length>=10?round(dir===1?Math.max(...priorLocal):Math.min(...priorLocal),0):null,obvEma9:round(fastOBV.at(-1),0),obvEma21:round(slowOBV.at(-1),0),rvol:round(rvol,2),rvolCandle:fechadoVerificado?'fechado':'ultimo_candle_nao_verificado',hvWeek:round(vol,2),rsi14:round(rsi14,1),macd:round(m.value),atr14:round(atr14),atr14Regra:round(atr14),atr14Wilder:round(atrWilder(c,14)),atr14Metodos:{atr14:'média simples dos 14 últimos TR (regra do Técnico; mesmo valor de atr14Regra)',atr14Regra:'ATR14 (média simples · regra do Técnico)',atr14Wilder:'ATR14 de Wilder (definição central)'},rs,mtf,poc:vp?.poc??null,vah:vp?.vah??null,val:vp?.val??null,zscore20:quant?.zscore20??null,volRatio:quant?.volRatio??null},
    fib,turn,structure:{dow,impulseCorrection,resumption:impulseCorrection.resumption,fractality:fractal},
-   pisani:{breakout:active,power:active&&rvol>=1.5&&turn.cisd,away:away>=2.5,pullback,pullbackVariante:'pisani_toque_mm20_8barras'},minervini:template,vcp:vcpPass,vcpDetail:vcpInfo,elliott:elliott(sw,dir),bollinger:{...bollinger,breakout:bollinger.breakout&&rvol>1.5},
+   pisani:{breakout:active,power:active&&rvol>=1.5&&turn.cisd,away:away>=2.5,estendido:away>=2.5,contextoMM20x200:valid(s20)&&valid(s200)?(dir===1?s20>s200:s20<s200):null,qualidadeRompimento:!(valid(s20)&&valid(s200)?(dir===1?s20>s200:s20<s200):true)?'sem_contexto':away>=2.5?'estendido':'saudavel',pullback,pullbackVariante:'pisani_toque_mm20_8barras'},minervini:template,vcp:vcpPass,vcpDetail:vcpInfo,elliott:elliott(sw,dir),bollinger:{...bollinger,breakout:bollinger.breakout&&rvol>1.5},
    flags:trap?[trap]:[],eligible:active&&!trap&&mtf!==false,
    plan:{entry:round(entry),stop:round(stop),target1:round(t1),target2a:round(t2a),target2:round(t2),targetFinal:round(t3),
     rr:round(rr,2),rrAlvo3:round(rrAlvo3,2),rrNet:net?.rrNet??null,

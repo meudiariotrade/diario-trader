@@ -42,6 +42,8 @@
   });
   const last=r.length-1,sig=avg(r,preset.signal,last),prevSig=avg(r,preset.signal,last-1);
   return {horizonte,parametros:preset,value:round(r[last]),signal:round(sig),previous:round(r[last-1]),previousSignal:round(prevSig),
+   acimaZero:good(r[last])?r[last]>0:null,
+   inclinacao:good(r[last])&&good(r[last-1])?round(r[last]-r[last-1]):null,
    bullish:good(sig)&&good(prevSig)&&r[last]>sig&&r[last-1]<=prevSig,
    bearish:good(sig)&&good(prevSig)&&r[last]<sig&&r[last-1]>=prevSig};
  }
@@ -159,16 +161,36 @@
    proxyRS:Number.isInteger(opts.rs)?opts.rs:null,
    notaMetodologica:'Adaptação operacional Diário de Trader: C/A exige crescimento positivo e ROE>=15% (IBD original usa >=25% e ROE>=17%); RS é percentil proxy do universo fixo; I exige fonte institucional verificada.',
    status:!up?'não aplicável à venda':rejectedCore.length?'reprovado em pilares obrigatórios ('+rejectedCore.join(', ')+')':fullConfirmed?'CAN SLIM integralmente confirmado':partialEvaluated?'CAN SLIM parcialmente avaliado (I indisponível)':'não calculável integralmente'};
-  // Pocket Pivot: maior volume de queda entre as dez barras anteriores, não média.
+  // Pocket Pivot (Morales & Kacher · Manual v1.6 Anexo §2):
+  // Volume supera maior volume de queda nos 10 pregões anteriores + fechamento forte + próximo às médias + não estendido (separado de OBV).
   const downVolumes=x.slice(-11,-1).filter((bar,j,a)=>{
    const index=i-10+j;return index>0&&bar.c<x[index-1].c;
   }).map(z=>z.v);
   const maxDown=downVolumes.length?Math.max(...downVolumes):null;
-  const nearMA=[e10[i],e21[i],avg(p,50)].some(m=>good(m)&&last.l<=m*1.03&&last.c>=m*.97);
-  const pocket=signal(up&&maxDown!==null&&last.c>last.o&&last.c>x[i-1].c&&
-   last.v>maxDown&&nearMA&&last.c>avg(p,50),true,last.h+buffer,last.l-buffer,
-   {volumeThreshold:maxDown,relativeVolume:round(rvol,2),candidateLabel:'Pocket Pivot (Morales/Kacher)'});
-  // Bases usam somente histórico até ontem; candle atual é potencial rompimento.
+  const sma50Cur=avg(p,50);
+  const nearMA=[e10[i],e21[i],sma50Cur].some(m=>good(m)&&last.l<=m*1.03&&last.c>=m*.97);
+  const rangeBar=last.h-last.l;
+  const fechamentoForte=rangeBar>0?((last.c-last.l)/rangeBar)>=0.5:last.c>last.o;
+  const naoEstendido=(good(e10[i])&&last.c<=e10[i]*1.05)||(good(e21[i])&&last.c<=e21[i]*1.05);
+  const pocketChecks={
+   contextoTendencia:Boolean(up&&good(sma50Cur)&&last.c>sma50Cur),
+   localizacaoMedia:nearMA,
+   precoDemanda:Boolean(last.c>last.o&&last.c>x[i-1].c),
+   fechamentoForte,
+   volumeSupera10d:Boolean(maxDown!==null&&last.v>maxDown),
+   naoEstendido
+  };
+  const pocketArmed=pocketChecks.contextoTendencia&&pocketChecks.localizacaoMedia&&pocketChecks.precoDemanda&&pocketChecks.fechamentoForte&&pocketChecks.volumeSupera10d&&pocketChecks.naoEstendido;
+  const pocket=signal(pocketArmed,true,last.h+buffer,last.l-buffer,
+   {volumeThreshold:maxDown,janelaComparacao:10,relativeVolume:round(rvol,2),checks:pocketChecks,
+    candidateLabel:'Pocket Pivot (Morales/Kacher)',
+    notaMetodologica:'Regra Morales/Kacher (contexto + localização + demanda + volume > max queda 10d + não estendido); independente de OBV.'});
+  // Bases O'Neil (Manual v1.6 §32.1): zona de compra até +5% acima do pivô; acima de +5% marca estendido.
+  const buyZone=(piv)=>({
+   distPivoPct:good(piv)&&piv>0?round((last.c/piv-1)*100,2):null,
+   dentroZonaCompra5Pct:Boolean(good(piv)&&piv>0&&last.c>=piv&&last.c<=piv*1.05),
+   estendidoAcimaPivo:Boolean(good(piv)&&piv>0&&last.c>piv*1.05)
+  });
   const flat=x.slice(-26,-1),baseHigh=high(flat),baseLow=low(flat),
    previous=x.length>=100?x[i-85]?.c:null,preHigh=high(x.slice(-40,-25));
   const gain=good(previous)&&previous>0&&good(preHigh)?preHigh/previous-1:null;
@@ -176,8 +198,9 @@
   const dryFlat=flat.length===25&&mean(flat.slice(-5).map(y=>y.v))<
    mean(flat.slice(0,20).map(y=>y.v))*.85;
   const flatOK=up&&flat.length===25&&gain!==null&&gain>=.20&&baseDepth<=.15&&dryFlat;
+  const flatPiv=good(baseHigh)?baseHigh+buffer:null;
   const flatBase=signal(flatOK,above(last,baseHigh+buffer,1)&&rvol>=1.4,
-   baseHigh+buffer,baseLow-buffer,{depth:round(baseDepth),volumeDry:dryFlat,relativeVolume:round(rvol,2)});
+   flatPiv,baseLow-buffer,{depth:round(baseDepth),volumeDry:dryFlat,relativeVolume:round(rvol,2),...buyZone(flatPiv)});
   // Xícara: cerca de 8-15 semanas observadas, mínimo 35 pregões, alça de 5-15.
   const handle=x.slice(-11,-1),cup=x.slice(-76,-11),left=cup.slice(0,20),right=cup.slice(-20);
   const rim=high(left),bottom=low(cup),rightRim=high(right),handleHigh=high(handle),handleLow=low(handle);
@@ -189,9 +212,10 @@
   const handleOK=handle.length===10&&depth>=.12&&depth<=.33&&rounded&&
    rightRim>=rim*.9&&handleLow>=bottom+(rim-bottom)*.5&&handleDepth<=.12&&
    mean(handle.slice(-5).map(y=>y.v))<mean(cup.slice(-20).map(y=>y.v));
+  const cupPiv=good(handleHigh)?handleHigh+buffer:null;
   const cupHandle=signal(up&&handleOK,above(last,handleHigh+buffer,1)&&rvol>=1.4,
-   handleHigh+buffer,handleLow-buffer,{cupDepth:round(depth),handleDepth:round(handleDepth),
-    rounded,relativeVolume:round(rvol,2)});
+   cupPiv,handleLow-buffer,{cupDepth:round(depth),handleDepth:round(handleDepth),
+    rounded,relativeVolume:round(rvol,2),...buyZone(cupPiv)});
   const last9=e9[i],prior9=e9[i-1],priorPrior9=e9[i-2];
   const turned=signed(prior9-priorPrior9,d)>0&&signed(priorPrior9-e9[i-3],d)<=0;
   const ref91=x[i-1];
@@ -249,9 +273,11 @@
   const diff=p.map((_,j)=>good(mFast[j])&&good(mSlow[j])?mFast[j]-mSlow[j]:null);
   const macSignal=ema(diff.filter(good),9),hist=diff.at(-1)-macSignal.at(-1);
   const prevHist=diff.at(-2)-macSignal.at(-2);
-  const pring=signal((up?k.bullish:k.bearish)&&good(hist)&&good(prevHist)&&
-   signed(hist-prevHist,d)>0,true,up?last.h+buffer:last.l-buffer,
-   up?last.l-buffer:last.h+buffer,{kst:k,histogram:round(hist,5)});
+  const kstPuroArmed=Boolean(up?k.bullish:k.bearish);
+  const macdConfirmado=Boolean(good(hist)&&good(prevHist)&&signed(hist-prevHist,d)>0);
+  const pring=signal(kstPuroArmed&&macdConfirmado,true,up?last.h+buffer:last.l-buffer,
+   up?last.l-buffer:last.h+buffer,{kst:k,kstPuroArmed,macdConfirmado,histogram:round(hist,5),
+    notaMetodologica:'KST original de Martin Pring separado do filtro opcional MACD(12,26,9) do app (Manual Anexo §1).'});
   // Setup do Tchacabum (MMA21 · Manual v1.6 §29):
   // Etapa 1: Antecipação (MME9 perde inclinação anterior / inflete na direção da reversão antes do cruzamento);
   // Etapa 2: Fechamento-chave cruzando a MMA21 após permanência (≥ 8 das últimas 10 barras do lado oposto);
@@ -318,9 +344,10 @@
    const recoveryOk=good(endClose)&&good(low2)&&good(midPeak)&&endClose>=low2*1.03&&endClose>=low2+(midPeak-low2)*0.35;
    const wOk=orderOk&&drop1Ok&&bounceOk&&drop2Ok&&depthOk&&pairOk&&midInUpper&&recoveryOk;
    const stopW=good(minLow)?minLow-buffer:null;
-   doubleBottom=signal(wOk,wOk&&above(last,midPeak+buffer,1)&&rvol>=1.4,wOk?midPeak+buffer:null,wOk?stopW:null,
+   const pivW=wOk&&good(midPeak)?midPeak+buffer:null;
+   doubleBottom=signal(wOk,wOk&&above(last,midPeak+buffer,1)&&rvol>=1.4,pivW,wOk?stopW:null,
     {depth:round(wDepth),low1:round(low1),midPeak:good(midPeak)?round(midPeak):null,low2:good(low2)?round(low2):null,
-     idx1,idxMid,idx2,undercut:good(low1)&&good(low2)&&low2<low1,recoveryOk,relativeVolume:round(rvol,2),
+     idx1,idxMid,idx2,undercut:good(low1)&&good(low2)&&low2<low1,recoveryOk,relativeVolume:round(rvol,2),...buyZone(pivW),
      reason:wOk?'Base Double Bottom (W) armada com pivô no topo central':'Base W não formada (exige ordem low1 < midPeak < low2, repique e recuperação)'});
   }
   // Minervini / SEPA (metodologia híbrida independente do CAN SLIM):
@@ -348,14 +375,16 @@
    sectorLeadership:secRs===null?null:secRs>=70,
    catalysts:catList===null?null:catList.length>0,
    vcp:vcpOk,
+   naoEstendido:vcpD?.pivot?vcpD.estendidoAcimaPivo!==true:null,
    riskControl:vcpD?.riskPct!=null?vcpD.riskPct<=8:null
   };
   const sepaApproved=Object.keys(sepaChecks).filter(k=>sepaChecks[k]===true);
   const sepaFailed=Object.keys(sepaChecks).filter(k=>sepaChecks[k]===false);
   const sepaUnavailable=Object.keys(sepaChecks).filter(k=>sepaChecks[k]===null);
-  const sepaReady=up&&sepaChecks.trendTemplate===true&&sepaChecks.vcp===true&&!vcpD?.squat&&(sepaChecks.epsGrowth!==false);
+  const sepaReady=up&&sepaChecks.trendTemplate===true&&sepaChecks.vcp===true&&!vcpD?.squat&&sepaChecks.naoEstendido!==false&&(sepaChecks.epsGrowth!==false);
   const sepa={
    metodologia:'Minervini / SEPA (independente do CAN SLIM)',
+   adaptacoesApp:'Parâmetros do app: VCP em 3 blocos de 20 barras, RS proxy do universo fixo (≥70) e risco de referência ≤8% (não confundir com regras universais de Minervini).',
    checks:sepaChecks,
    approved:sepaApproved,
    failed:sepaFailed,
@@ -365,8 +394,9 @@
    pivot:vcpD?.pivot??null,
    stop:vcpD?.stop??null,
    riskPct:vcpD?.riskPct??null,
+   estendidoAcimaPivo:Boolean(vcpD?.estendidoAcimaPivo),
    squatInvalidation:!!vcpD?.squat,
-   confirmed:up&&sepaChecks.trendTemplate===true&&sepaChecks.vcp===true&&sepaChecks.epsGrowth===true&&sepaChecks.revenueGrowth===true&&!vcpD?.squat,
+   confirmed:up&&sepaChecks.trendTemplate===true&&sepaChecks.vcp===true&&sepaChecks.epsGrowth===true&&sepaChecks.revenueGrowth===true&&!vcpD?.squat&&sepaChecks.naoEstendido!==false,
    armed:sepaReady,
    status:!up?'não aplicável à venda':sepaUnavailable.length?'parcial — dados fundamentalistas/revisões indisponíveis listados explicitamente':'SEPA avaliado integralmente'
   };
