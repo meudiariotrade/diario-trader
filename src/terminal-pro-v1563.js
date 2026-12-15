@@ -42,13 +42,29 @@
     if (n === null || n === 0) return 'flat';
     return n > 0 ? 'up' : 'dn';
   };
+  const parseTs = (ts) => {
+    if (ts === null || ts === undefined || ts === '') return null;
+    if (typeof ts === 'string' && Number.isNaN(Number(ts))) {
+      const d = new Date(ts);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+    const n = Number(ts);
+    if (!Number.isFinite(n)) return null;
+    const d = new Date(n > 1e12 ? n : n * 1000);
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
   const fmtDt = (ts, intraday) => {
     if (!ts) return '';
-    const d = new Date(ts > 1e12 ? ts : ts * 1000);
-    if (Number.isNaN(d.getTime())) return String(ts);
+    const d = parseTs(ts);
+    if (!d) return String(ts);
     return intraday
       ? d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })
       : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'America/Sao_Paulo' });
+  };
+  const fmtTime = (ts) => {
+    const d = parseTs(ts);
+    if (!d) return '';
+    return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
   };
 
   const SYMBOL_ALIASES = {
@@ -387,6 +403,10 @@
     if (!state.cache.macroFiscal) state.cache.macroFiscal = await fetchPublicJson('macro-fiscal.json');
     return state.cache.macroFiscal;
   }
+  async function ensureArcabouco() {
+    if (!state.cache.arcaboucoFiscal) state.cache.arcaboucoFiscal = await fetchPublicJson('arcabouco-fiscal.json');
+    return state.cache.arcaboucoFiscal;
+  }
   async function ensureCiclo() {
     if (!state.cache.ciclo) state.cache.ciclo = await fetchPublicJson('ciclo-economico.json');
     return state.cache.ciclo;
@@ -404,20 +424,33 @@
     return state.cache.macroHist;
   }
   function lookupFicha(data, tk) {
-    if (!data) return null;
+    if (!data || !tk) return null;
+    const key = String(tk).toUpperCase().replace(/\.SA$/, '');
     if (Array.isArray(data)) {
-      return data.find((x) => x && String(x.ticker || x.tk || '').toUpperCase() === tk) || null;
+      return data.find((x) => x && String(x.ticker || x.tk || '').toUpperCase() === key) || null;
+    }
+    if (Array.isArray(data.rows)) {
+      const hit = data.rows.find((x) => x && String(x.ticker || x.tk || '').toUpperCase() === key);
+      if (hit) return hit;
+    }
+    if (data.tickers && data.empresas && data.tickers[key]) {
+      const cnpj = String(data.tickers[key]);
+      if (data.empresas[cnpj]) return data.empresas[cnpj];
     }
     if (data.itens && typeof data.itens === 'object') {
       return Array.isArray(data.itens)
-        ? (data.itens.find((x) => x && String(x.ticker || x.tk || '').toUpperCase() === tk) || null)
-        : (data.itens[tk] || null);
+        ? (data.itens.find((x) => x && String(x.ticker || x.tk || '').toUpperCase() === key) || null)
+        : (data.itens[key] || null);
     }
-    return data[tk] || null;
+    return data[key] || null;
   }
   async function ensureFundBr() {
     if (!state.cache.fundBr) state.cache.fundBr = await fetchPublicJson('fundamentos-complemento-br.json');
     return state.cache.fundBr;
+  }
+  async function ensureFiis() {
+    if (!state.cache.fiisBr) state.cache.fiisBr = await fetchPublicJson('fiis.json');
+    return state.cache.fiisBr;
   }
 
   async function ensureCotacoes(force = false) {
@@ -553,13 +586,21 @@
       ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
       ctx.fillText(fmtN(p, dec), W - padR + 6, y + 3);
     }
-    const xSteps = Math.min(7, rows.length - 1);
+    const isSingleDay = state.per === '1D' && state.chartData.iv === '5m';
+    const minLblGap = isSingleDay ? 56 : (state.chartData.iv === '5m' ? 84 : 74);
+    const maxXSteps = Math.max(2, Math.min(7, Math.floor(plotW / minLblGap)));
+    const xSteps = Math.min(maxXSteps, rows.length - 1);
     ctx.textAlign = 'center';
+    let lastLblX = -999;
     for (let k = 0; k <= xSteps; k++) {
       const idx = Math.round((k / Math.max(1, xSteps)) * (rows.length - 1));
       const x = xAt(idx);
       ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
-      ctx.fillText(fmtDt(rows[idx].t, state.chartData.iv === '5m'), x, H - 8);
+      if (x - lastLblX >= minLblGap - 6 && x >= padL + 18 && x <= W - padR - 18) {
+        const lbl = isSingleDay ? fmtTime(rows[idx].t) : fmtDt(rows[idx].t, state.chartData.iv === '5m');
+        ctx.fillText(lbl, x, H - 8);
+        lastLblX = x;
+      }
     }
     ctx.setLineDash([]);
 
@@ -912,18 +953,22 @@
 
     // Barras laranja estilo WIRP + Linha azul
     const slot = plotW / curva.length;
-    const bw = Math.max(12, Math.min(44, slot * 0.62));
+    const bw = Math.max(10, Math.min(40, slot * 0.62));
+    const lblStep = Math.max(1, Math.ceil(46 / Math.max(1, slot)));
     curva.forEach((c, i) => {
       const v = Number(c.taxa ?? c.v ?? c.valor ?? 0);
       const x = padL + i * slot + slot / 2;
       const y = yAt(v);
       ctx.fillStyle = 'rgba(255, 160, 0, 0.82)';
       ctx.fillRect(x - bw / 2, y, bw, H - padB - y);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.textAlign = 'center';
-      ctx.fillText(String(c.nome || c.venc || c.contrato || i + 1).slice(0, 7), x, H - 10);
-      ctx.fillStyle = '#fff';
-      ctx.fillText(fmtN(v, 2), x, y - 5);
+      const showLbl = (i % lblStep === 0) || (i === curva.length - 1 && (curva.length - 1) % lblStep >= Math.ceil(lblStep / 2));
+      if (showLbl) {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(c.rotulo || c.nome || c.cod || c.venc || i + 1).slice(0, 7), x, H - 10);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(fmtN(v, 2), x, Math.max(padT - 6, y - 5));
+      }
     });
 
     ctx.beginPath();
@@ -1162,14 +1207,73 @@
     return `<table class="bbg-tbl"><thead><tr><th>País</th><th class="num">Juro Bás.</th><th class="num">Inflação</th><th class="num">Juro Real</th><th>Ciclo</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
-  function renderNewsHtml(filterTk) {
+  const NEWS_ALIASES = {
+    VALE: ['VALE', 'MINERIO DE FERRO'],
+    PETR: ['PETROBRAS', 'PETR4', 'PETR3'],
+    ITUB: ['ITAU', 'ITAÚ'],
+    BBDC: ['BRADESCO'],
+    BBAS: ['BANCO DO BRASIL'],
+    ABEV: ['AMBEV'],
+    WEGE: ['WEG'],
+    SUZB: ['SUZANO'],
+    ELET: ['ELETROBRAS', 'AXIA'],
+    EMBR: ['EMBRAER'],
+    PRIO: ['PRIO', 'PETRORIO'],
+    RENT: ['LOCALIZA'],
+    B3SA: ['B3'],
+    MGLU: ['MAGALU', 'MAGAZINE LUIZA'],
+    IBOV: ['IBOVESPA', 'IBOV', 'B3'],
+    AAPL: ['APPLE'],
+    NVDA: ['NVIDIA'],
+    MSFT: ['MICROSOFT'],
+    TSLA: ['TESLA'],
+    AMZN: ['AMAZON'],
+    META: ['META'],
+    GOOG: ['GOOGLE', 'ALPHABET'],
+    BTC: ['BITCOIN', 'BTC']
+  };
+
+  function stripAccents(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  }
+
+  function buildNewsTerms(filterTk, empresaNome) {
+    const tk = stripAccents(filterTk).replace(/\.SA$/, '');
+    const terms = new Set();
+    if (tk) terms.add(tk);
+    const root4 = tk.replace(/[0-9]+$/, '');
+    if (root4.length >= 4) terms.add(root4);
+    if (NEWS_ALIASES[tk]) NEWS_ALIASES[tk].forEach((a) => terms.add(stripAccents(a)));
+    if (NEWS_ALIASES[root4]) NEWS_ALIASES[root4].forEach((a) => terms.add(stripAccents(a)));
+    if (empresaNome) {
+      const cleanEmp = stripAccents(empresaNome)
+        .replace(/\b(S\.?A\.?|SA|LTDA|ON|PN|PFD|HOLDING|PARTICIPACOES|BRASIL|COMPANHIA|CIA|CORP|INC|PLC)\b/g, ' ')
+        .replace(/[^A-Z0-9 ]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const firstWord = cleanEmp.split(' ')[0];
+      if (firstWord && firstWord.length >= 4) terms.add(firstWord);
+      if (cleanEmp.length >= 4 && cleanEmp.length <= 24) terms.add(cleanEmp);
+    }
+    return [...terms].filter((t) => t.length >= 3);
+  }
+
+  function renderNewsHtml(filterTk, empresaNome) {
     const itens = state.cache.noticias || [];
-    const list = filterTk
-      ? itens.filter((n) => (String(n.t || n.titulo || '') + ' ' + String(n.r || '')).toUpperCase().includes(filterTk.toUpperCase()))
-      : itens;
-    const show = (list.length ? list : itens).slice(0, 40);
-    if (!show.length) return '<div class="empty-msg">Carregando feed de notícias Mesa &amp; Wire…</div>';
-    return `<div class="news-list">${show.map((n) => {
+    if (!itens.length) return '<div class="empty-msg">Carregando feed de notícias Mesa &amp; Wire…</div>';
+    let show = itens;
+    if (filterTk) {
+      const terms = buildNewsTerms(filterTk, empresaNome);
+      const regexes = terms.map((t) => new RegExp('(^|[^A-Z0-9])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Z0-9]|$)'));
+      show = itens.filter((n) => {
+        const hay = stripAccents((n.t || n.titulo || '') + ' ' + (n.r || '') + ' ' + (Array.isArray(n.ativos) ? n.ativos.join(' ') : ''));
+        return regexes.some((re) => re.test(hay));
+      });
+      if (!show.length) {
+        return `<div class="empty-msg">Nenhuma notícia específica sobre <b>${E(filterTk)}</b> no wire atual.<div style="margin-top:8px"><button type="button" class="pbtn" data-fn="NEWS">Ver todas as notícias (TOP)</button></div></div>`;
+      }
+    }
+    return `<div class="news-list">${show.slice(0, 40).map((n) => {
       const url = n.u || n.url || n.link || '#';
       const hr = n.h || n.hora || (n.ts ? fmtDt(n.ts, true) : '');
       const src = n.f || n.fonte || 'Wire';
@@ -1426,17 +1530,25 @@
       const juros = state.cache.juros || {};
       const focus = state.cache.focusIpca || {};
       const fiscal = state.cache.macroFiscal || {};
+      const arcabouco = state.cache.arcaboucoFiscal || {};
+      const selicVal = num(juros.selic?.v ?? juros.selic?.valor ?? juros.selic ?? fiscal?.brasil?.selic_meta?.valor);
       const curva = Array.isArray(juros.curva) ? juros.curva : [];
-      const curvaRows = curva.map((c) => `<tr><td class="tk">${E(c.nome || c.venc || c.contrato || '')}</td><td class="num amb">${fmtN(c.taxa ?? c.v ?? c.valor, 2)}%</td><td class="num ${clsChg(c.var ?? c.d1)}">${c.var != null ? fmtN(c.var, 2) : '—'}</td></tr>`).join('');
-      const term = fiscal?.termometro_fiscal;
+      const curvaRows = curva.map((c) => {
+        const lbl = c.rotulo ? `${c.rotulo}${c.cod ? ' · ' + c.cod : ''}` : (c.nome || c.venc || c.contrato || '');
+        const vp = num(c.var_pb ?? c.var ?? c.d1);
+        const vpTxt = vp != null ? `${vp > 0 ? '+' : ''}${fmtN(vp, 1)} pb` : '—';
+        return `<tr><td class="tk">${E(lbl)}</td><td class="num amb">${fmtN(c.taxa ?? c.v ?? c.valor, 2)}%</td><td class="num ${clsChg(vp)}">${E(vpTxt)}</td></tr>`;
+      }).join('');
+      const term = arcabouco?.termometro_fiscal || fiscal?.termometro_fiscal;
+      const focusDt = focus.gerado || focus.atualizadoEm || '';
       ws.innerHTML = `<div class="split-h">
         <div class="split-pane" style="flex:0 0 60%">
           <section class="pane">
-            <div class="pane-hd"><div class="pane-title">COPOM / WIRP · Curva DI Futuro &amp; Selic</div><span class="pane-badge">Selic: ${juros.selic != null ? fmtN(juros.selic, 2) + '%' : '—'}</span></div>
+            <div class="pane-hd"><div class="pane-title">COPOM / WIRP · Curva DI Futuro &amp; Selic</div><span class="pane-badge">Selic: ${selicVal != null ? fmtN(selicVal, 2) + '%' : '—'}</span></div>
             <div class="pane-body no-scroll">
               <div style="flex:1;min-height:220px;position:relative"><canvas id="copom-canvas" style="width:100%;height:100%;display:block"></canvas></div>
               <div style="max-height:220px;overflow:auto;border-top:1px solid var(--line-hi)">
-                <table class="bbg-tbl"><thead><tr><th>Vencimento DI</th><th class="num">Taxa Implícita</th><th class="num">Var (pb/%)</th></tr></thead><tbody>${curvaRows || '<tr><td colspan="3" class="empty-msg">Carregando curva DI…</td></tr>'}</tbody></table>
+                <table class="bbg-tbl"><thead><tr><th>Vencimento DI</th><th class="num">Taxa Implícita</th><th class="num">Var (pb)</th></tr></thead><tbody>${curvaRows || '<tr><td colspan="3" class="empty-msg">Carregando curva DI…</td></tr>'}</tbody></table>
               </div>
             </div>
           </section>
@@ -1447,9 +1559,9 @@
             <div class="pane-hd"><div class="pane-title">Boletim Focus &amp; Termômetro Fiscal</div></div>
             <div class="pane-body">
               <div class="card-grid">
-                <div class="kpi-card"><div class="kpi-lbl">Selic Meta</div><div class="kpi-val amb">${juros.selic != null ? fmtN(juros.selic, 2) + '%' : '—'}</div><div class="kpi-sub">Banco Central</div></div>
+                <div class="kpi-card"><div class="kpi-lbl">Selic Meta</div><div class="kpi-val amb">${selicVal != null ? fmtN(selicVal, 2) + '%' : '—'}</div><div class="kpi-sub">Banco Central</div></div>
                 <div class="kpi-card"><div class="kpi-lbl">Termômetro Fiscal</div><div class="kpi-val ${term?.score >= 60 ? 'dn' : 'amb'}">${term?.score != null ? term.score + '/100' : '—'}</div><div class="kpi-sub">${E(term?.faixa || 'Dívida & Primário')}</div></div>
-                <div class="kpi-card"><div class="kpi-lbl">Focus Atualizado</div><div class="kpi-val" style="font-size:13px">${E(focus.atualizadoEm ? String(focus.atualizadoEm).slice(0, 10) : '—')}</div><div class="kpi-sub">BCB Olinda</div></div>
+                <div class="kpi-card"><div class="kpi-lbl">Focus Atualizado</div><div class="kpi-val" style="font-size:13px">${E(focusDt ? String(focusDt).slice(0, 10) : '—')}</div><div class="kpi-sub">BCB Olinda</div></div>
               </div>
               ${renderWbTable()}
             </div>
@@ -1463,14 +1575,17 @@
     if (state.fn === 'PULSO') {
       const s = state.cache.sentimento || {};
       const fiscal = state.cache.macroFiscal || {};
-      const term = fiscal?.termometro_fiscal;
-      const b3 = num(s.b3?.score ?? s.b3?.v ?? s.b3);
-      const eua = num(s.eua?.score ?? s.eua?.v ?? s.us);
-      const cri = num(s.cripto?.score ?? s.cripto?.v ?? s.cri);
-      const gauge = (lbl, val, sub) => {
+      const arcabouco = state.cache.arcaboucoFiscal || {};
+      const term = arcabouco?.termometro_fiscal || fiscal?.termometro_fiscal;
+      const b3 = num(s.b3?.valor ?? s.b3?.score ?? s.b3?.v ?? s.b3);
+      const eua = num(s.eua?.valor ?? s.eua?.score ?? s.eua?.v ?? s.us);
+      const cri = num(s.cripto?.valor ?? s.cripto?.score ?? s.cripto?.v ?? s.cri);
+      const gauge = (lbl, val, sub, customFaixa, invertColor) => {
         const pct = val != null ? Math.max(2, Math.min(98, val)) : 50;
-        const cls = val == null ? 'flat' : val <= 25 ? 'dn' : val >= 75 ? 'up' : 'amb';
-        const faixa = val == null ? 'Indisponível' : val <= 25 ? 'Medo Extremo' : val <= 45 ? 'Medo' : val <= 55 ? 'Neutro' : val <= 75 ? 'Ganância' : 'Euforia';
+        const cls = val == null ? 'flat'
+          : invertColor ? (val >= 76 ? 'dn' : val >= 51 ? 'amb' : 'up')
+          : (val <= 25 ? 'dn' : val >= 75 ? 'up' : 'amb');
+        const faixa = customFaixa || (val == null ? 'Indisponível' : val <= 25 ? 'Medo Extremo' : val <= 45 ? 'Medo' : val <= 55 ? 'Neutro' : val <= 75 ? 'Ganância' : 'Euforia');
         return `<div class="kpi-card">
           <div class="kpi-lbl">${E(lbl)}</div>
           <div class="kpi-val ${cls}">${val != null ? Math.round(val) + '/100' : '—'}</div>
@@ -1492,14 +1607,14 @@
             </div>
             <div class="pane-body">
               <div class="card-grid">
-                ${gauge('Sentimento B3 (Brasil)', b3, 'Ações & Fluxo')}
-                ${gauge('Medo & Ganância EUA', eua, 'S&P 500 / VIX')}
-                ${gauge('Sentimento Cripto', cri, 'Bitcoin / Altcoins')}
-                ${gauge('Termômetro Fiscal BR', num(term?.score), term?.faixa || '5 Pilares')}
+                ${gauge('Sentimento B3 (Brasil)', b3, 'Ações & Fluxo', s.b3?.rotulo)}
+                ${gauge('Medo & Ganância EUA', eua, 'S&P 500 / VIX', s.eua?.rotulo)}
+                ${gauge('Sentimento Cripto', cri, 'Bitcoin / Altcoins', s.cripto?.rotulo)}
+                ${gauge('Termômetro Fiscal BR', num(term?.score), `${term?.pilares_validos ?? 5}/${term?.total_pilares ?? 5} Pilares`, term?.faixa, true)}
               </div>
               <div style="padding:0 10px 10px">
                 <div class="hs-stats-title" style="margin:8px 0 6px">Pilares do Termômetro Fiscal (Zero IA · BCB / Tesouro)</div>
-                <table class="bbg-tbl"><thead><tr><th>Pilar</th><th class="num">Valor</th><th class="num">Nota</th><th>Leitura</th></tr></thead><tbody>${pilares.length ? pilares.map((c) => `<tr><td class="tk">${E(c.nome || c.id)}</td><td class="num">${E(c.valorFmt ?? c.valor ?? '—')}</td><td class="num amb">${E(c.nota ?? c.score ?? '—')}</td><td class="flat">${E(c.leitura || c.status || '')}</td></tr>`).join('') : '<tr><td colspan="4" class="empty-msg">Sem pilares fiscais carregados.</td></tr>'}</tbody></table>
+                <table class="bbg-tbl"><thead><tr><th>Pilar</th><th class="num">Valor</th><th class="num">Nota</th><th>Leitura</th></tr></thead><tbody>${pilares.length ? pilares.map((c) => `<tr><td class="tk">${E(c.nome || c.id)}</td><td class="num">${E(c.dado ?? c.valorFmt ?? c.valor ?? '—')}</td><td class="num amb">${E(c.score ?? c.nota ?? '—')}</td><td class="flat">${E(c.faixa_pilar || c.leitura || c.status || '')}</td></tr>`).join('') : '<tr><td colspan="4" class="empty-msg">Sem pilares fiscais carregados.</td></tr>'}</tbody></table>
               </div>
             </div>
           </section>
@@ -1519,18 +1634,44 @@
       const tk = normTicker(state.tk);
       const extras = lookupFicha(state.cache.fichasBr, tk);
       const fund = lookupFicha(state.cache.fundBr, tk);
-      const f = Object.assign({}, fund || {}, extras || {});
+      const fii = lookupFicha(state.cache.fiisBr, tk);
+      const f = Object.assign({}, fii || {}, fund || {}, extras || {});
+      const fmtBi = (v) => {
+        const n = num(v);
+        if (n === null) return null;
+        if (Math.abs(n) >= 1e9) return 'R$ ' + fmtN(n / 1e9, 2) + ' bi';
+        if (Math.abs(n) >= 1e6) return 'R$ ' + fmtN(n / 1e6, 1) + ' mi';
+        return 'R$ ' + fmtN(n, 0);
+      };
+      const fmtValPct = (v) => { const n = num(v); return n === null ? null : fmtN(n, 2) + '%'; };
+      const dyVal = f.dividend_yield ?? f.dy ?? f.DY;
+      const pvpVal = f.pvp ?? f.p_vp ?? f.PVP;
+      const evVal = f.ev_ebitda ?? f.evEbitda ?? f.evebitda;
+      const mLiqVal = f.margem_liquida ?? f.margemLiq;
+      const mBrutaVal = f.margem_bruta;
+      const dlVal = f.div_liq_ebitda ?? f.divLiqEbitda ?? f.dlEbitda;
       const metricas = [
-        ['P/L', f.pl ?? f.PL],
-        ['P/VP', f.pvp ?? f.PVP],
-        ['Dividend Yield', f.dy != null ? fmtPct(f.dy) : (f.DY != null ? fmtPct(f.DY) : null)],
-        ['ROE', f.roe != null ? fmtPct(f.roe) : (f.ROE != null ? fmtPct(f.ROE) : null)],
-        ['EV/EBITDA', f.evEbitda ?? f.evebitda],
-        ['Margem Líq.', f.margemLiq != null ? fmtPct(f.margemLiq) : null],
-        ['Dív.Líq/EBITDA', f.divLiqEbitda ?? f.dlEbitda],
-        ['Setor', f.setor || f.segmento || null]
+        ['Empresa', f.empresa || null],
+        ['Setor / Seg.', f.setor || f.segmento || null],
+        ['Valor de Mercado', fmtBi(f.valor_mercado_brl ?? f.valor_mercado)],
+        ['P/L', num(f.pl ?? f.PL)],
+        ['P/VP', num(pvpVal)],
+        ['Dividend Yield', fmtValPct(dyVal)],
+        ['ROE', fmtValPct(f.roe ?? f.ROE)],
+        ['ROIC', fmtValPct(f.roic)],
+        ['EV/EBITDA', num(evVal)],
+        ['FCF Yield', fmtValPct(f.fcf_yield)],
+        ['Margem Bruta', fmtValPct(mBrutaVal)],
+        ['Margem Líq.', fmtValPct(mLiqVal)],
+        ['Dív.Líq/EBITDA', num(dlVal)],
+        ['Receita LTM (CVM)', fmtBi(f.ltm?.rec)],
+        ['Free Float', fmtValPct(f.ff?.pct)],
+        ['FFO Yield (FII)', fmtValPct(f.ffo_yield)],
+        ['Cap Rate (FII)', fmtValPct(f.cap_rate)],
+        ['Vacância (FII)', fmtValPct(f.vacancia)]
       ].filter(([, v]) => v !== null && v !== undefined && v !== '');
 
+      const acionistas = Array.isArray(f.acionistas) ? f.acionistas.slice(0, 5) : [];
       ws.innerHTML = `<div class="split-h">
         <div class="split-pane" id="sp-fc-l">${renderGipPanelHtml()}</div>
         <div class="gutter gutter-h" id="gt-fc-h"></div>
@@ -1546,11 +1687,12 @@
             <div class="pane-body">
               <div class="card-grid">
                 ${metricas.length
-                  ? metricas.map(([k, v]) => `<div class="kpi-card"><div class="kpi-lbl">${E(k)}</div><div class="kpi-val" style="font-size:15px">${typeof v === 'number' ? fmtN(v, 2) : E(v)}</div></div>`).join('')
-                  : `<div class="kpi-card" style="grid-column:1/-1"><div class="kpi-lbl">Ativo ${E(tk)}</div><div class="kpi-sub">Múltiplos fundamentalistas detalhados disponíveis para ações B3 em dados-publicos/fichas-extras-br.json. Use o gráfico GIP ao lado para análise técnica completa.</div></div>`}
+                  ? metricas.map(([k, v]) => `<div class="kpi-card"><div class="kpi-lbl">${E(k)}</div><div class="kpi-val" style="font-size:14px">${typeof v === 'number' ? fmtN(v, 2) : E(v)}</div></div>`).join('')
+                  : `<div class="kpi-card" style="grid-column:1/-1"><div class="kpi-lbl">Ativo ${E(tk)}</div><div class="kpi-sub">Sem múltiplos cadastrados para ${E(tk)} na base fundamentalista local (386 ações B3 e 220 FIIs). Use o gráfico GIP ao lado para análise técnica.</div></div>`}
               </div>
+              ${acionistas.length ? `<div style="padding:0 10px 10px"><div class="hs-stats-title" style="margin:6px 0">Principais Acionistas (CVM FRE)</div><table class="bbg-tbl"><thead><tr><th>Acionista</th><th class="num">Part.%</th></tr></thead><tbody>${acionistas.map((a) => `<tr><td class="nm">${E(a.nome)}</td><td class="num amb">${fmtN(a.pct, 2)}%</td></tr>`).join('')}</tbody></table></div>` : ''}
               <div class="pane-hd" style="border-top:1px solid var(--line-hi)"><div class="pane-title">Notícias Relacionadas · ${E(tk)}</div></div>
-              ${renderNewsHtml(tk)}
+              ${renderNewsHtml(tk, f.empresa)}
             </div>
           </section>
         </div>
@@ -1799,15 +1941,15 @@
     if (state.fn === 'PESQ') {
       const tks = state.pesqTks.length ? state.pesqTks : ['PETR4', 'PRIO3', 'VALE3'];
       const rows = tks.map((tk) => {
-        const f = Object.assign({}, lookupFicha(state.cache.fundBr, tk) || {}, lookupFicha(state.cache.fichasBr, tk) || {});
+        const f = Object.assign({}, lookupFicha(state.cache.fiisBr, tk) || {}, lookupFicha(state.cache.fundBr, tk) || {}, lookupFicha(state.cache.fichasBr, tk) || {});
         return {
           tk,
           pl: f.pl ?? f.PL ?? null,
-          pvp: f.pvp ?? f.PVP ?? null,
-          dy: f.dy ?? f.DY ?? null,
+          pvp: f.pvp ?? f.p_vp ?? f.PVP ?? null,
+          dy: f.dividend_yield ?? f.dy ?? f.DY ?? null,
           roe: f.roe ?? f.ROE ?? null,
-          ev: f.evEbitda ?? f.evebitda ?? null,
-          dl: f.divLiqEbitda ?? f.dlEbitda ?? null,
+          ev: f.ev_ebitda ?? f.evEbitda ?? f.evebitda ?? null,
+          dl: f.div_liq_ebitda ?? f.divLiqEbitda ?? f.dlEbitda ?? null,
           setor: f.setor || f.segmento || '—'
         };
       });
@@ -1891,6 +2033,9 @@
           ensureCommodities(),
           state.fn === 'FICHA' ? ensureFichasBr() : null,
           state.fn === 'FICHA' ? ensureFundBr() : null,
+          state.fn === 'FICHA' ? ensureFiis() : null,
+          state.fn === 'FICHA' ? ensureNoticias(force) : null,
+          state.fn === 'FICHA' ? ensureFundBr() : null,
           state.fn === 'FICHA' ? ensureNoticias(force) : null
         ]);
         const rows = slicePeriod(cd.all, state.per);
@@ -1922,9 +2067,9 @@
       } else if (state.fn === 'MAPA') {
         await Promise.all([ensureMapaSvg(), ensureMacroGlobal()]);
       } else if (state.fn === 'COPOM') {
-        await Promise.all([ensureJuros(force), ensureFocus(), ensureFiscal(), ensureMacroGlobal()]);
+        await Promise.all([ensureJuros(force), ensureFocus(), ensureFiscal(), ensureArcabouco(), ensureMacroGlobal()]);
       } else if (state.fn === 'PULSO') {
-        await Promise.all([ensureSentimento(force), ensureFiscal(), ensureCiclo(), ensureNoticias(force)]);
+        await Promise.all([ensureSentimento(force), ensureFiscal(), ensureArcabouco(), ensureCiclo(), ensureNoticias(force)]);
       } else if (state.fn === 'NEWS') {
         await ensureNoticias(force);
       } else if (state.fn === 'ECO') {
