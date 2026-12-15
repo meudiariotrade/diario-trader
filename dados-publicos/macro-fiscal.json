@@ -1,6 +1,6 @@
 {
   "versao": 2,
-  "gerado_em": "2026-12-15T14:17:45.550Z",
+  "gerado_em": "2026-12-15T19:03:08.473Z",
   "fonte": "Banco Central do Brasil (SGS/Olinda oficial) · FRED / Federal Reserve · Tesouro Direto · Yahoo Finance",
   "brasil": {
     "selic_meta": {
@@ -34,21 +34,37 @@
       "data": "01/11/2026"
     },
     "dolar_ptax": {
-      "valor": 5.7686,
-      "anterior": 5.7407,
-      "data": "14/12/2026"
+      "valor": 5.7868,
+      "anterior": 5.7686,
+      "data": "15/12/2026"
     },
     "ntnb_real": null,
     "juro_real_expost": 8.52,
+    "juro_real_metodologia": "fisher_expost_v2",
+    "juro_real_exante": {
+      "disponivel": true,
+      "valor": 7.81,
+      "expectativa_ipca_12m": 5.51,
+      "data_expectativa": "2026-12-11",
+      "horizonte": "12m_suavizada",
+      "metodologia": "fisher_exante_v2",
+      "fonte": "BCB Olinda (ExpectativasMercadoInflacao12Meses)"
+    },
+    "focus_ipca_12m": {
+      "valor": 5.51,
+      "data": "2026-12-11",
+      "horizonte": "12m_suavizada",
+      "fonte": "BCB Olinda (ExpectativasMercadoInflacao12Meses)"
+    },
     "divida_bruta_pib": {
-      "valor": 82.46,
-      "anterior": 83.28,
-      "data": "01/09/2026"
+      "valor": 83.28,
+      "anterior": 82.46,
+      "data": "01/10/2026"
     },
     "divida_liquida_pib": {
-      "valor": 69.59,
-      "anterior": 69.34,
-      "data": "01/09/2026"
+      "valor": 69.34,
+      "anterior": 69.59,
+      "data": "01/10/2026"
     },
     "reservas_usd_bi": {
       "valor": 359.8,
@@ -395,12 +411,12 @@
   },
   "mundo": {
     "us_10y": {
-      "valor": 4.87,
-      "var_pct": -1.42
+      "valor": 4.83,
+      "var_pct": -2.23
     },
     "dxy": {
-      "valor": 106.01,
-      "var_pct": 0.32
+      "valor": 105.75,
+      "var_pct": 0.07
     },
     "divida_pib_ref": [
       {
@@ -426,7 +442,7 @@
     ]
   },
   "liquidez_sistemica": {
-    "atualizado_em": "2026-12-15T14:17:45.550Z",
+    "atualizado_em": "2026-12-15T19:03:08.473Z",
     "nivel_geral": "estresse",
     "alertas": [
       {
@@ -1390,9 +1406,9 @@
         ]
       },
       "hy_oas": {
-        "valor": 3.8,
-        "anterior": 3.76,
-        "data": "2026-12-11",
+        "valor": 3.85,
+        "anterior": 3.8,
+        "data": "2026-12-14",
         "hist": [
           [
             "2025-12-10",
@@ -1747,8 +1763,8 @@
             3.65
           ],
           [
-            "2026-12-11",
-            3.8
+            "2026-12-14",
+            3.85
           ]
         ]
       },

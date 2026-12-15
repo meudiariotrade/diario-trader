@@ -1,6 +1,6 @@
 {
   "versao": "v1387",
-  "gerado_em": "2026-12-15T14:18:08.783Z",
+  "gerado_em": "2026-12-15T19:03:37.463Z",
   "fonte": "Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE, Yahoo Finance (correlações diárias) e Ministério da Fazenda (07/12/2026)",
   "termometro_fiscal": {
     "score": 73,
@@ -106,6 +106,7 @@
           "Juros Nominais 12m (SGS 5727−5793): 8,98% PIB"
         ],
         "formula": "clamp(0, 100, (juro_real_expost − 3,0) × 12,5)",
+        "nota_metodologica": "Mede exclusivamente o juro real ex-post da política monetária (Fisher); juros nominais (% PIB) são referência informativa.",
         "calculo": "(8,52 − 3,00) × 12,5 = 69,00 → 69",
         "data_referencia": "27/01/2027 / IPCA 01/11/2026",
         "fonte": "BCB SGS + Fisher"
@@ -147,8 +148,8 @@
     "nota": "Execução parcial (10/12m) acima da taxa anual de +2,5%; exercício em curso não configura descumprimento anual."
   },
   "impacto_mercado": {
-    "dolar_ptax": 5.77,
-    "dolar_data": "14/12/2026",
+    "dolar_ptax": 5.79,
+    "dolar_data": "15/12/2026",
     "selic_meta": 13.75,
     "juro_real_expost": 8.52,
     "juros_nominais_12m_pib": 8.98,
@@ -196,20 +197,20 @@
       "pares_observados": [
         {
           "par": "Dólar (USDBRL) × Ibovespa (^BVSP)",
-          "d30": -0.51,
+          "d30": -0.52,
           "d60": -0.25,
           "d90": -0.28,
-          "observacoes": 215,
-          "data_fim": "2026-12-14",
+          "observacoes": 216,
+          "data_fim": "2026-12-15",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         },
         {
           "par": "Dólar (USDBRL) × ETF Brasil (EWZ)",
-          "d30": -0.48,
+          "d30": -0.49,
           "d60": -0.26,
           "d90": -0.3,
-          "observacoes": 215,
-          "data_fim": "2026-12-14",
+          "observacoes": 216,
+          "data_fim": "2026-12-15",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         }
       ],
@@ -652,8 +653,8 @@
       "fonte": "BCB · SGS 432"
     },
     "dolar_ptax": {
-      "valor": 5.77,
-      "data": "14/12/2026",
+      "valor": 5.79,
+      "data": "15/12/2026",
       "fonte": "BCB · PTAX"
     },
     "juro_real_expost": {
