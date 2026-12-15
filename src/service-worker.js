@@ -141,13 +141,17 @@ self.addEventListener('fetch',event=>{
  const bundled=CORE.includes(path)||optional;
  if(event.request.mode==='navigate'){
   event.respondWith((async()=>{
-   const cache=await caches.open(C),offline=await cache.match('index.html');
+   const isTerminal=path==='terminal.html';
+   const cache=await caches.open(C),offline=await cache.match(isTerminal?'terminal.html':'index.html');
    try{
     const response=await fetch(new Request(event.request,{cache:'no-cache'}));
     if(response.ok && /text\/html/i.test(response.headers.get('content-type')||'')){
      // Só entrega HTML online compatível com os bundles da versão instalada.
      const html=await response.clone().text();
-     if(html.includes('config.js?v='+APP_VERSION)&&html.includes('nucleo-v560.js?v='+APP_VERSION))return response;
+     const ok=isTerminal
+      ? html.includes('terminal-pro-v1563.js?v='+APP_VERSION)
+      : (html.includes('config.js?v='+APP_VERSION)&&html.includes('nucleo-v560.js?v='+APP_VERSION));
+     if(ok)return response;
     }
    }catch{}
    return offline||fetch(event.request);

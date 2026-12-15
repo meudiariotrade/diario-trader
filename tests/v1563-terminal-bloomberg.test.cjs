@@ -8,20 +8,21 @@ const ROOT = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('v1563: terminal.html standalone publicado sem Supabase e sem menus do Diário', () => {
+  const rc = JSON.parse(read('release.config.json'));
+  assert.ok(Number.isInteger(rc.version) && rc.version >= 1563, `release.config.json version inválida: ${rc.version}`);
+  assert.equal(rc.templates['terminal.html'], 'src/terminal.html');
+
   const html = read('terminal.html');
-  assert.match(html, /terminal-pro-v1563\.css\?v=1564/);
-  assert.match(html, /terminal-pro-v1563\.js\?v=1564/);
-  assert.match(html, /estrategias-biblioteca\.js\?v=1564/);
-  assert.match(html, /macro-global-v1315\.js\?v=1564/);
+  assert.match(html, new RegExp(`terminal-pro-v1563\\.css\\?v=${rc.version}`));
+  assert.match(html, new RegExp(`terminal-pro-v1563\\.js\\?v=${rc.version}`));
+  assert.match(html, new RegExp(`estrategias-biblioteca\\.js\\?v=${rc.version}`));
+  assert.match(html, new RegExp(`macro-global-v1315\\.js\\?v=${rc.version}`));
   assert.doesNotMatch(html, /supabase\.co/i);
   for (const fn of ['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ']) {
     assert.ok(html.includes(`data-fn="${fn}"`), `Tecla ${fn} ausente em terminal.html`);
   }
   const pub = JSON.parse(read('publication.manifest.json'));
   assert.ok(pub.entries.includes('terminal.html'), 'terminal.html precisa constar em publication.manifest.json');
-  const rc = JSON.parse(read('release.config.json'));
-  assert.equal(rc.version, 1564);
-  assert.equal(rc.templates['terminal.html'], 'src/terminal.html');
 });
 
 test('v1563: motor terminal-pro-v1563.js tem divisórias arrastáveis, Mapa Mundial, HS e zero Supabase', () => {
@@ -37,14 +38,21 @@ test('v1563: motor terminal-pro-v1563.js tem divisórias arrastáveis, Mapa Mund
   assert.match(js, /DiarioEstrategiasBiblioteca/);
 });
 
-test('v1563: launcher substitui 100% do modo antigo e roteia Ficha, Pulso, Biblioteca e Screeners', () => {
+test('v1563: launcher substitui 100% do modo antigo, embute no mobile e SW serve terminal.html', () => {
+  const rc = JSON.parse(read('release.config.json'));
   const launcher = read('src/navigation/terminal-launcher-v1563.js');
   assert.match(launcher, /dt1563-term-clean/);
   assert.match(launcher, /dt1563-launcher/);
+  assert.match(launcher, /dt1563-embed-frame/);
   assert.match(launcher, /terminal\.html/);
 
   const idx = read('index.html');
-  assert.match(idx, /terminal-launcher-v1563\.js\?v=1564/);
+  assert.match(idx, new RegExp(`terminal-launcher-v1563\\.js\\?v=${rc.version}`));
+  assert.match(idx, /frame-src 'self'/);
+
+  const sw = read('sw.js');
+  assert.match(sw, /path===["']terminal\.html["']/);
+  assert.match(sw, /terminal-pro-v1563\.js\?v=/);
 
   const ficha = read('src/shared/ficha-ativo.js');
   assert.match(ficha, /DiarioTerminalPro\?\.abrir/);

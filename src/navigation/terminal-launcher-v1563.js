@@ -1,8 +1,8 @@
-/* Diário de Trader v1564 — Lançador e Roteador Único do Terminal Bloomberg Independente
+/* Diário de Trader v1565 — Lançador e Roteador Único do Terminal Bloomberg
  * Substitui 100% do modo antigo do Terminal (PC e celular/PWA):
  * - Oculta integralmente qualquer resquício do modo antigo (#v421-gp, #trm, #trgrid, #tf413, tm9-*).
- * - No celular e iOS PWA standalone, abre terminal.html diretamente na tela cheia via location.assign
- *   (evitando bloqueio silencioso de window.open no iOS Home Screen PWA).
+ * - No celular e iOS PWA standalone, embute terminal.html diretamente dentro da aba Terminal
+ *   via iframe integrado (#dt1563-embed-frame), sem sair do Diário nem perder a conta logada.
  * - No PC, abre em aba/janela dedicada para uso lado a lado com o Diário, com fallback seguro.
  */
 (function (root, doc) {
@@ -13,6 +13,7 @@
   const CHANNEL_NAME = 'diario-terminal-v1563';
   let termWin = null;
   let bc = null;
+  let pendingEmbedOpts = null;
   try { bc = new BroadcastChannel(CHANNEL_NAME); } catch {}
 
   function isMobileOrPwa() {
@@ -37,8 +38,40 @@
     if (opts.cen) p.set('cen', String(opts.cen).trim());
     if (opts.tks) p.set('tks', String(opts.tks).trim().toUpperCase());
     if (opts.cmd) p.set('cmd', String(opts.cmd).trim());
+    if (opts.embed) p.set('embed', String(opts.embed));
     const qs = p.toString();
     return 'terminal.html' + (qs ? '?' + qs : '?fn=GIP');
+  }
+
+  function markActiveCard(fnKey) {
+    const key = String(fnKey || 'GIP').toUpperCase();
+    doc.querySelectorAll('#dt1563-launcher .l-card[data-dt1563-open]').forEach((el) => {
+      el.classList.toggle('is-active', el.getAttribute('data-dt1563-open') === key);
+    });
+  }
+
+  function syncEmbedFrame(opts = {}, scrollIntoView = true) {
+    const frame = doc.getElementById('dt1563-embed-frame');
+    if (!frame) return false;
+    const normalized = Object.assign({ fn: 'GIP' }, opts);
+    markActiveCard(normalized.fn);
+    const fsBtn = doc.querySelector('#dt1563-launcher [data-dt1563-fullscreen]');
+    if (fsBtn) fsBtn.setAttribute('href', buildUrl(Object.assign({}, normalized, { embed: '' })));
+    if (frame.dataset.loaded === '1' && frame.contentWindow) {
+      try {
+        frame.contentWindow.postMessage(Object.assign({ type: 'dt1563:navigate' }, normalized), root.location.origin);
+      } catch {
+        frame.src = buildUrl(Object.assign({}, normalized, { embed: '1' }));
+      }
+    } else {
+      frame.src = buildUrl(Object.assign({}, normalized, { embed: '1' }));
+    }
+    if (scrollIntoView) {
+      try {
+        (doc.getElementById('dt1563-embed-wrap') || frame).scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch {}
+    }
+    return true;
   }
 
   function showPopupFallback(url) {
@@ -59,10 +92,29 @@
 
   function abrir(opts = {}) {
     const url = buildUrl(opts);
-    const allowSameTab = opts.allowSameTab !== false;
 
-    // No celular ou iOS PWA standalone, window.open falha silenciosamente: navegar direto para terminal.html
-    if (opts.sameTab === true || (allowSameTab && isMobileOrPwa())) {
+    // No celular/PWA: manter sempre dentro da aba Terminal do Diário (sem perder a conta)
+    if (isMobileOrPwa() && opts.fullscreen !== true) {
+      if (syncEmbedFrame(opts, true)) return true;
+      pendingEmbedOpts = Object.assign({ fn: 'GIP' }, opts);
+      try {
+        if (typeof root.irPara === 'function') {
+          root.irPara('term');
+        } else {
+          root.tab = 'term';
+          renderLauncher();
+        }
+        setTimeout(() => {
+          if (pendingEmbedOpts && syncEmbedFrame(pendingEmbedOpts, true)) {
+            pendingEmbedOpts = null;
+          }
+        }, 60);
+        return true;
+      } catch {}
+    }
+
+    // Pedido explícito de tela cheia (botão "Tela cheia ↗")
+    if (opts.fullscreen === true || opts.sameTab === true) {
       try {
         root.location.assign(url);
         return true;
@@ -72,7 +124,7 @@
       }
     }
 
-    // Se já houver uma janela aberta no desktop, envia comando em tempo real via BroadcastChannel
+    // Desktop: se já houver uma janela aberta, envia comando em tempo real via BroadcastChannel
     try {
       if (bc) bc.postMessage(Object.assign({ type: 'navigate' }, opts));
     } catch {}
@@ -94,7 +146,7 @@
     return false;
   }
 
-  /* ---------- Substitui 100% da aba `term` antiga por Launcher Bloomberg limpo ---------- */
+  /* ---------- Substitui 100% da aba `term` antiga por Launcher/Embed Bloomberg limpo ---------- */
   const style = doc.createElement('style');
   style.id = 'dt1563-launcher-style';
   style.textContent = [
@@ -113,19 +165,24 @@
     'html:root:root:root body.dt1563-term-clean.dt1563-term-clean .tm9-dock,',
     'html:root:root:root body.dt1563-term-clean.dt1563-term-clean .gp-mobile-dock{display:none!important;visibility:hidden!important}',
 
-    'html:root:root:root body.dt1563-term-clean.dt1563-term-clean #app#app{padding:14px 12px calc(96px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box!important}',
+    'html:root:root:root body.dt1563-term-clean.dt1563-term-clean #app#app{padding:10px 10px calc(96px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box!important}',
 
-    'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:980px!important;margin:6px auto 18px!important;padding:18px 16px!important;background:#07090d!important;border:1px solid #262e3d!important;border-radius:12px!important;color:#e8edf5!important;font-family:system-ui,-apple-system,sans-serif!important;overflow:visible!important}',
+    'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:980px!important;margin:4px auto 16px!important;padding:14px 12px!important;background:#07090d!important;border:1px solid #262e3d!important;border-radius:12px!important;color:#e8edf5!important;font-family:system-ui,-apple-system,sans-serif!important;overflow-x:hidden!important}',
     'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher *{box-sizing:border-box!important}',
     'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-kicker{display:block!important;font:800 11px/1.2 monospace!important;letter-spacing:.08em!important;color:#ffb000!important;text-transform:uppercase!important;margin:0 0 8px!important}',
     'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher h2{display:block!important;margin:0 0 8px!important;font:800 20px/1.25 system-ui,-apple-system,sans-serif!important;color:#fff!important;letter-spacing:-.01em!important;text-transform:none!important}',
+    'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher h3{display:block!important;margin:14px 0 10px!important;font:700 13px/1.25 monospace!important;letter-spacing:.05em!important;color:#94a3b8!important;text-transform:uppercase!important}',
     'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher p{display:block!important;margin:0 0 16px!important;color:#94a3b8!important;font:400 13.5px/1.45 system-ui,-apple-system,sans-serif!important}',
+    'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-embed-wrap{display:block!important;width:100%!important;margin:0 0 12px!important}',
+    'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-embed-bar{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin:0 0 8px!important}',
+    'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-fs-btn{display:inline-flex!important;align-items:center!important;gap:4px!important;padding:6px 10px!important;border-radius:6px!important;background:#141a24!important;border:1px solid #334155!important;color:#e8edf5!important;font:700 11px/1.1 system-ui,-apple-system,sans-serif!important;text-decoration:none!important;white-space:nowrap!important}',
+    'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-embed-frame{display:block!important;width:100%!important;height:min(72dvh,660px)!important;min-height:460px!important;border:1px solid #262e3d!important;border-radius:10px!important;background:#000!important}',
     'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-cta-wrap{display:flex!important;flex-wrap:wrap!important;gap:10px!important;margin:0 0 16px!important}',
     'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-cta{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;padding:12px 18px!important;min-height:44px!important;border-radius:8px!important;background:#ffb000!important;color:#000!important;font:800 13.5px/1.1 system-ui,-apple-system,sans-serif!important;border:0!important;cursor:pointer!important;text-decoration:none!important;white-space:normal!important;text-align:center!important}',
     'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-cta:hover{filter:brightness(1.08)}',
     'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))!important;gap:10px!important;margin:0!important;padding:0!important;overflow:visible!important;flex-wrap:wrap!important}',
-    'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-card{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:4px!important;width:100%!important;min-width:0!important;height:auto!important;min-height:68px!important;margin:0!important;padding:12px 14px!important;background:#0e1218!important;border:1px solid #262e3d!important;border-radius:8px!important;color:#e8edf5!important;text-align:left!important;white-space:normal!important;overflow:visible!important;cursor:pointer!important;transition:border-color .15s,background .15s!important;text-decoration:none!important}',
-    'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-card:hover{border-color:#ffb000!important;background:#141a24!important}',
+    'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-card{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:4px!important;width:100%!important;min-width:0!important;height:auto!important;min-height:64px!important;margin:0!important;padding:11px 12px!important;background:#0e1218!important;border:1px solid #262e3d!important;border-radius:8px!important;color:#e8edf5!important;text-align:left!important;white-space:normal!important;overflow:visible!important;cursor:pointer!important;transition:border-color .15s,background .15s!important;text-decoration:none!important}',
+    'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-card:hover,html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-card.is-active{border-color:#ffb000!important;background:#141a24!important}',
     'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-card b{display:block!important;font:800 12px/1.25 monospace!important;color:#ffb000!important;letter-spacing:.03em!important;white-space:normal!important}',
     'html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-card span{display:block!important;font:400 12px/1.35 system-ui,-apple-system,sans-serif!important;color:#cbd5e1!important;white-space:normal!important}',
     '@media(max-width:640px){html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-cta{width:100%!important}html:root:root:root body.dt1563-term-clean #app#app #dt1563-launcher .l-grid{grid-template-columns:1fr!important}}'
@@ -146,19 +203,23 @@
       existing?.remove();
       return;
     }
-    if (!app || existing) return;
+    if (!app) return;
+    if (existing) {
+      if (pendingEmbedOpts && isMobileOrPwa()) {
+        syncEmbedFrame(pendingEmbedOpts, false);
+        pendingEmbedOpts = null;
+      }
+      return;
+    }
+
     const mobile = isMobileOrPwa();
     const targetAttr = mobile ? '' : ' target="' + WIN_NAME + '" rel="noopener"';
-    const box = doc.createElement('section');
-    box.id = 'dt1563-launcher';
-    box.setAttribute('aria-label', 'Terminal Bloomberg Independente');
-    box.innerHTML =
-      '<div class="l-kicker">TERMINAL BLOOMBERG PRO · TELA DEDICADA</div>' +
-      '<h2>Terminal em tela dedicada (sem menus do Diário)</h2>' +
-      '<p>O modo antigo foi removido. Toque abaixo para abrir o novo Terminal Bloomberg em tela cheia com gráficos, Mapa Mundial, Spreads, Pulso, Fichas e a Biblioteca das 14 Estratégias.</p>' +
-      '<div class="l-cta-wrap">' +
-        '<a class="l-cta" href="terminal.html?fn=GIP&tk=IBOV"' + targetAttr + ' data-dt1563-open="GIP">Abrir Terminal Bloomberg (GIP) ↗</a>' +
-      '</div>' +
+    const initOpts = pendingEmbedOpts || { fn: 'GIP', tk: root.DiarioBarraContexto?.focoAtual?.() || 'IBOV' };
+    pendingEmbedOpts = null;
+    const initEmbedUrl = buildUrl(Object.assign({}, initOpts, { embed: '1' }));
+    const initFsUrl = buildUrl(Object.assign({}, initOpts, { embed: '' }));
+
+    const cardsHtml =
       '<div class="l-grid">' +
         '<a class="l-card" href="terminal.html?fn=GIP&tk=IBOV"' + targetAttr + ' data-dt1563-open="GIP"><b>GIP · GRÁFICO DESTAQUE</b><span>Gráfico Bloomberg + Mapa Mundial + Monitor</span></a>' +
         '<a class="l-card" href="terminal.html?fn=LAUNCHPAD"' + targetAttr + ' data-dt1563-open="LAUNCHPAD"><b>LAUNCHPAD · 4 QUADRANTES</b><span>WEI, CMDS, WCRS e WB redimensionáveis</span></a>' +
@@ -173,36 +234,75 @@
         '<a class="l-card" href="terminal.html?fn=CEN"' + targetAttr + ' data-dt1563-open="CEN"><b>CEN · CENÁRIOS CONDICIONAIS</b><span>Impacto histórico por choque de mercado</span></a>' +
         '<a class="l-card" href="terminal.html?fn=PESQ"' + targetAttr + ' data-dt1563-open="PESQ"><b>PESQ · PESQUISA COMPARATIVA</b><span>Comparação de múltiplos e performance</span></a>' +
       '</div>';
-    app.prepend(box);
+
+    const box = doc.createElement('section');
+    box.id = 'dt1563-launcher';
+    box.setAttribute('aria-label', 'Terminal Bloomberg');
+
+    if (mobile) {
+      box.innerHTML =
+        '<div id="dt1563-embed-wrap" class="l-embed-wrap">' +
+          '<div class="l-embed-bar">' +
+            '<span class="l-kicker" style="margin:0!important">TERMINAL BLOOMBERG PRO · INTEGRADO</span>' +
+            '<a class="l-fs-btn" href="' + initFsUrl + '" data-dt1563-fullscreen="1">Tela cheia ↗</a>' +
+          '</div>' +
+          '<iframe id="dt1563-embed-frame" class="l-embed-frame" title="Terminal Bloomberg" src="' + initEmbedUrl + '" loading="eager"></iframe>' +
+        '</div>' +
+        '<h3>Atalhos rápidos do Terminal</h3>' +
+        cardsHtml;
+      app.prepend(box);
+      const frame = doc.getElementById('dt1563-embed-frame');
+      if (frame) {
+        frame.addEventListener('load', () => { frame.dataset.loaded = '1'; });
+      }
+      markActiveCard(initOpts.fn || 'GIP');
+    } else {
+      box.innerHTML =
+        '<div class="l-kicker">TERMINAL BLOOMBERG PRO · TELA DEDICADA</div>' +
+        '<h2>Terminal em tela dedicada (sem menus do Diário)</h2>' +
+        '<p>O modo antigo foi removido. Clique abaixo para abrir o novo Terminal Bloomberg em janela dedicada com gráficos, Mapa Mundial, Spreads, Pulso, Fichas e a Biblioteca das 14 Estratégias.</p>' +
+        '<div class="l-cta-wrap">' +
+          '<a class="l-cta" href="terminal.html?fn=GIP&tk=IBOV"' + targetAttr + ' data-dt1563-open="GIP">Abrir Terminal Bloomberg (GIP) ↗</a>' +
+        '</div>' +
+        cardsHtml;
+      app.prepend(box);
+    }
   }
 
   doc.addEventListener('click', (e) => {
+    const fsBtn = e.target?.closest?.('[data-dt1563-fullscreen]');
+    if (fsBtn) {
+      e.preventDefault();
+      const href = fsBtn.getAttribute('href') || 'terminal.html?fn=GIP&tk=IBOV';
+      try { root.location.assign(href); } catch { root.location.href = href; }
+      return;
+    }
     const btn = e.target?.closest?.('[data-dt1563-open]');
     if (btn) {
       e.preventDefault();
       const fn = btn.getAttribute('data-dt1563-open') || 'GIP';
       const tk = root.DiarioBarraContexto?.focoAtual?.() || 'IBOV';
-      abrir({ fn, tk, allowSameTab: true });
+      abrir({ fn, tk });
       return;
     }
     // No desktop, clicar no item de menu "Terminal" também abre a janela dedicada lado a lado;
-    // no celular/PWA, exibe o launcher limpo da aba Terminal sem bloquear a navegação.
+    // no celular/PWA, abre direto na aba Terminal com o iframe integrado.
     const navTerm = e.target?.closest?.('[data-tab="term"], [data-dt393-route="term"], [data-rota="term"]');
     if (navTerm && !isMobileOrPwa()) {
       const tk = root.DiarioBarraContexto?.focoAtual?.() || 'IBOV';
-      abrir({ fn: 'GIP', tk, allowSameTab: false });
+      abrir({ fn: 'GIP', tk });
     }
   }, true);
 
-  // Envolve trRoda legado para redirecionar comandos no desktop sem sair da página em testes/mobile
+  // Envolve trRoda legado para redirecionar comandos
   function wrapTrRoda() {
     if (typeof root.trRoda === 'function' && !root.trRoda.__dt1563) {
       const fn = function (cmd) {
         if (cmd && String(cmd).trim()) {
-          abrir({ cmd: String(cmd).trim(), allowSameTab: false });
+          abrir({ cmd: String(cmd).trim() });
           return true;
         }
-        return abrir({ fn: 'GIP', allowSameTab: false });
+        return abrir({ fn: 'GIP' });
       };
       fn.__dt1563 = true;
       root.trRoda = fn;
@@ -214,5 +314,5 @@
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', () => { wrapTrRoda(); renderLauncher(); }, { once: true });
   else { wrapTrRoda(); renderLauncher(); }
 
-  root.DiarioTerminalPro = Object.freeze({ VERSION: 'v1564', url: buildUrl, abrir });
+  root.DiarioTerminalPro = Object.freeze({ VERSION: 'v1565', url: buildUrl, abrir });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);

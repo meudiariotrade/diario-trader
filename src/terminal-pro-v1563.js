@@ -2194,8 +2194,25 @@
     };
   } catch {}
 
+  // Sincronização direta via postMessage quando embutido em iframe no celular/PWA
+  root.addEventListener('message', (ev) => {
+    try {
+      if (ev.origin !== root.location.origin) return;
+      const msg = ev.data;
+      if (msg && msg.type === 'dt1563:navigate') {
+        applyParams(msg);
+      }
+    } catch {}
+  });
+
   // Boot inicial via query string
   const qs = new URLSearchParams(root.location.search);
+  const isEmbedded = qs.get('embed') === '1' || (() => { try { return root.self !== root.top; } catch { return true; } })();
+  if (isEmbedded) {
+    doc.body?.classList?.add('bbg-embedded');
+    const backBtn = doc.getElementById('bbg-back-diario');
+    if (backBtn) backBtn.style.display = 'none';
+  }
   applyParams({
     fn: qs.get('fn') || 'GIP',
     tk: qs.get('tk') || 'IBOV',
