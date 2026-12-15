@@ -20,6 +20,7 @@ const SERIES = [
   'INDPRO',          // Produção industrial — proxy ISM Indústria (v1551)
   'RSAFS',           // Vendas no varejo — proxy atividade serviços/consumo (v1551)
   'DGS10',           // Treasury 10 anos
+  'DGS2',            // Treasury 2 anos (curva US10Y x US02Y)
   'ICSA',            // Pedidos de seguro-desemprego
   'UMCSENT',         // Confiança do consumidor (Michigan)
 ];

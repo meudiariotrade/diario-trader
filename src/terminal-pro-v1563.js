@@ -175,6 +175,11 @@
     mapModo: 'juros',
     mapReg: 'mundo',
     mapSel: '076',
+    cmdSel: 'COBRE',
+    criptoAtivo: 'BTC',
+    fxcaVal: 1000,
+    fxcaDe: 'USD',
+    fxcaPara: 'BRL',
     hsA: 'US10Y',
     hsB: 'US02Y',
     hsOp: '-', // '-' | '/'
@@ -291,14 +296,15 @@
     if (!rows.length && (sym.disp === 'US10Y' || sym.disp === 'US02Y' || sym.disp === 'USGG10YR' || sym.disp === 'USGG2YR')) {
       const fred = await ensureFred();
       const sKey = sym.disp.includes('2') ? 'DGS2' : 'DGS10';
-      const arr = fred?.series?.[sKey]?.dados || fred?.[sKey] || [];
+      const rawSeries = fred?.series?.[sKey];
+      const arr = Array.isArray(rawSeries) ? rawSeries : (rawSeries?.dados || fred?.[sKey] || []);
       if (Array.isArray(arr) && arr.length) {
         rows = arr.map((it) => {
           const dt = Array.isArray(it) ? it[0] : (it.d || it.date);
           const val = Number(Array.isArray(it) ? it[1] : (it.v ?? it.value));
           const ts = Math.floor(Date.parse(dt + 'T16:00:00Z') / 1000);
           return { t: ts, o: val, h: val, l: val, c: val, v: 0 };
-        }).filter((x) => x.t > 0 && Number.isFinite(x.c));
+        }).filter((x) => x.t > 0 && Number.isFinite(x.c)).sort((a, b) => a.t - b.t);
       }
     }
 
@@ -466,6 +472,137 @@
   async function ensureMacroHist() {
     if (!state.cache.macroHist) state.cache.macroHist = await fetchPublicJson('macro-historica.json');
     return state.cache.macroHist;
+  }
+  async function ensureDadosSaiu(force = false) {
+    if (state.cache.dadosSaiu && !force) return state.cache.dadosSaiu;
+    try {
+      const d = await fetchJson(CF_V1 + 'dados-saiu', {}, 12000);
+      if (d && (Array.isArray(d.itens) || Array.isArray(d.dados) || d.surpresa)) { state.cache.dadosSaiu = d; return d; }
+    } catch {}
+    return state.cache.dadosSaiu || null;
+  }
+  async function ensureCriptoMesa(ativo = state.criptoAtivo || 'BTC', force = false) {
+    if (state.cache.cripto[ativo] && !force) return state.cache.cripto[ativo];
+    try {
+      const d = await fetchJson(CF_V1 + 'cripto?ativo=' + encodeURIComponent(ativo), {}, 12000);
+      if (d && Array.isArray(d.fontes)) { state.cache.cripto[ativo] = d; return d; }
+    } catch {}
+    return state.cache.cripto[ativo] || null;
+  }
+  async function ensureIndicesB3(force = false) {
+    if (state.cache.indicesB3 && !force) return state.cache.indicesB3;
+    try {
+      const d = await fetchJson(CF_V1 + 'indices-b3', {}, 12000);
+      if (d && (d.indices || d.IBOV || d.itens)) { state.cache.indicesB3 = d; return d; }
+    } catch {}
+    return state.cache.indicesB3 || null;
+  }
+  async function ensureCvmReleases() {
+    if (!state.cache.cvmReleases) state.cache.cvmReleases = await fetchPublicJson('cvm-releases.json');
+    return state.cache.cvmReleases;
+  }
+  async function ensureSecFund() {
+    if (!state.cache.secFund) state.cache.secFund = await fetchPublicJson('sec-fundamentos.json');
+    return state.cache.secFund;
+  }
+  async function ensureConsensoBtc() {
+    if (!state.cache.consensoBtc) state.cache.consensoBtc = await fetchPublicJson('consenso-btc.json');
+    return state.cache.consensoBtc;
+  }
+
+  const CRIPTO_LIST = [
+    { tk: 'BTC', sym: 'BTCUSDT', nm: 'Bitcoin', dec: 2 },
+    { tk: 'ETH', sym: 'ETHUSDT', nm: 'Ethereum', dec: 2 },
+    { tk: 'SOL', sym: 'SOLUSDT', nm: 'Solana', dec: 2 },
+    { tk: 'XRP', sym: 'XRPUSDT', nm: 'Ripple XRP', dec: 4 },
+    { tk: 'BNB', sym: 'BNBUSDT', nm: 'BNB Chain', dec: 2 },
+    { tk: 'ADA', sym: 'ADAUSDT', nm: 'Cardano', dec: 4 },
+    { tk: 'AVAX', sym: 'AVAXUSDT', nm: 'Avalanche', dec: 2 },
+    { tk: 'LINK', sym: 'LINKUSDT', nm: 'Chainlink', dec: 3 },
+    { tk: 'DOGE', sym: 'DOGEUSDT', nm: 'Dogecoin', dec: 5 },
+    { tk: 'DOT', sym: 'DOTUSDT', nm: 'Polkadot', dec: 3 },
+    { tk: 'TON', sym: 'TONUSDT', nm: 'Toncoin', dec: 3 },
+    { tk: 'SUI', sym: 'SUIUSDT', nm: 'Sui Network', dec: 4 },
+    { tk: 'NEAR', sym: 'NEARUSDT', nm: 'NEAR Protocol', dec: 3 },
+    { tk: 'LTC', sym: 'LTCUSDT', nm: 'Litecoin', dec: 2 },
+    { tk: 'ARB', sym: 'ARBUSDT', nm: 'Arbitrum', dec: 4 },
+    { tk: 'OP', sym: 'OPUSDT', nm: 'Optimism', dec: 4 }
+  ];
+
+  let binanceWs = null;
+  let liveRenderTimer = 0;
+  function scheduleLiveRefresh() {
+    if (liveRenderTimer) return;
+    liveRenderTimer = setTimeout(() => {
+      liveRenderTimer = 0;
+      if (state.fn === 'CRIPTO' || state.fn === 'WEI' || state.fn === 'WCRS' || state.fn === 'LAUNCHPAD') {
+        renderWorkspace();
+      }
+      const srcs = ['Cloudflare (Finnhub/TV)'];
+      if (state.cache.liveSources.binance) srcs.unshift('Binance WS');
+      if (state.cache.liveSources.profit) srcs.unshift('Profit');
+      setStatus('● Ao Vivo · ' + srcs.join(' + '), 'ok');
+    }, 1000);
+  }
+
+  async function fetchBinanceRest() {
+    try {
+      const syms = encodeURIComponent(JSON.stringify(CRIPTO_LIST.map((c) => c.sym)));
+      const arr = await fetchJson('https://data-api.binance.vision/api/v3/ticker/24hr?symbols=' + syms, {}, 8000);
+      if (Array.isArray(arr)) {
+        for (const it of arr) {
+          state.cache.liveCripto[it.symbol] = {
+            px: num(it.lastPrice),
+            d1: num(it.priceChangePercent),
+            hi: num(it.highPrice),
+            lo: num(it.lowPrice),
+            vol: num(it.quoteVolume),
+            fonte: 'Binance'
+          };
+        }
+        state.cache.liveSources.binance = true;
+      }
+    } catch {}
+  }
+
+  function startBinanceStream() {
+    if (typeof WebSocket === 'undefined' || binanceWs) return;
+    try {
+      const streams = CRIPTO_LIST.map((c) => c.sym.toLowerCase() + '@ticker').join('/');
+      binanceWs = new WebSocket('wss://stream.binance.com:9443/stream?streams=' + streams);
+      binanceWs.onopen = () => { state.cache.liveSources.binance = true; scheduleLiveRefresh(); };
+      binanceWs.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          const d = msg?.data;
+          if (!d || !d.s) return;
+          state.cache.liveCripto[d.s] = {
+            px: num(d.c),
+            d1: num(d.P),
+            hi: num(d.h),
+            lo: num(d.l),
+            vol: num(d.q),
+            fonte: 'Binance WS'
+          };
+          state.cache.liveSources.binance = true;
+          scheduleLiveRefresh();
+        } catch {}
+      };
+      binanceWs.onerror = () => {};
+      binanceWs.onclose = () => { binanceWs = null; };
+    } catch {}
+  }
+
+  async function pollLiveFeeds() {
+    if (typeof doc !== 'undefined' && doc?.hidden) return;
+    try {
+      const [cot] = await Promise.all([
+        ensureCotacoes(true),
+        fetch('http://127.0.0.1:8766/health', { signal: AbortSignal.timeout(800) }).then((r) => { state.cache.liveSources.profit = r.ok; }).catch(() => { state.cache.liveSources.profit = false; })
+      ]);
+      if (cot) state.cache.liveSources.cloudflare = true;
+      scheduleLiveRefresh();
+    } catch {}
   }
   function lookupFicha(data, tk) {
     if (!data || !tk) return null;
@@ -1215,6 +1352,31 @@
     return bySym;
   }
 
+  function fredFallbackQuote(tk) {
+    const u = String(tk || '').trim().toUpperCase();
+    const is10 = u === 'US10Y' || u === 'US10A' || u === 'TVC:US10Y' || u === 'USGG10YR';
+    const is2 = u === 'US02Y' || u === 'US2A' || u === 'TVC:US02Y' || u === 'USGG2YR';
+    if (!is10 && !is2) return null;
+    const sKey = is2 ? 'DGS2' : 'DGS10';
+    const rawSeries = state.cache.fredEua?.series?.[sKey];
+    const arr = Array.isArray(rawSeries) ? rawSeries : (rawSeries?.dados || state.cache.fredEua?.[sKey] || []);
+    if (Array.isArray(arr) && arr.length) {
+      const last = arr[arr.length - 1];
+      const prev = arr.length >= 2 ? arr[arr.length - 2] : null;
+      const px = num(Array.isArray(last) ? last[1] : (last?.v ?? last?.value));
+      const pv = prev ? num(Array.isArray(prev) ? prev[1] : (prev?.v ?? prev?.value)) : null;
+      if (px !== null) {
+        const chg = (pv !== null && pv !== 0) ? ((px / pv) - 1) * 100 : null;
+        return { px, d1: chg, dp: 2, fonte: 'FRED ' + sKey };
+      }
+    }
+    if (is10) {
+      const u10 = num(state.cache.us10yHist?.atual?.us10y ?? state.cache.commodities?.painel_macro?.us10y);
+      if (u10 !== null) return { px: u10, d1: null, dp: 2, fonte: 'FRED DGS10' };
+    }
+    return null;
+  }
+
   function renderWeiTable(compact) {
     const defaults = [
       { grp: 'Américas', tk: 'IBOV', nm: 'Ibovespa B3', keys: ['IBOV', 'BMFBOVESPA:IBOV'] },
@@ -1235,6 +1397,7 @@
     const rows = defaults.map((d) => {
       let hit = null;
       for (const k of d.keys) { if (bySym.has(k)) { hit = bySym.get(k); break; } }
+      if (!hit) hit = fredFallbackQuote(d.tk);
       const px = hit ? num(hit.px ?? hit.preco ?? hit.ultimo ?? hit.v) : null;
       const chg = hit ? num(hit.d1 ?? hit.var ?? hit.variacao ?? hit.chgPct) : null;
       const dec = hit && Number.isFinite(hit.dp) ? hit.dp : resolveSymbol(d.tk).dec;
@@ -1293,49 +1456,97 @@
     return `<table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Commodity</th><th class="num">Preço</th><th class="num">Var%</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
-  function renderWcrsTable() {
+  function getFxCatalog() {
     const liveFx = extractMarketRows('fx');
-    const defaults = [
-      { tk: 'USDBRL', nm: 'Dólar / Real (BRL)', keys: ['USDBRL', 'USD/BRL', 'FX_IDC:USDBRL'], dec: 4 },
-      { tk: 'EURBRL', nm: 'Euro / Real (BRL)', keys: ['EURBRL', 'EUR/BRL', 'FX_IDC:EURBRL'], dec: 4 },
-      { tk: 'DXY', nm: 'Dollar Index (DXY)', keys: ['DXY', 'TVC:DXY'], dec: 2 },
-      { tk: 'EURUSD', nm: 'Euro / Dólar', keys: ['EURUSD', 'EUR/USD', 'FX:EURUSD'], dec: 4 },
-      { tk: 'GBPUSD', nm: 'Libra / Dólar', keys: ['GBPUSD', 'GBP/USD', 'FX:GBPUSD'], dec: 4 },
-      { tk: 'USDJPY', nm: 'Dólar / Iene', keys: ['USDJPY', 'USD/JPY', 'FX:USDJPY'], dec: 2 },
-      { tk: 'USDMXN', nm: 'Dólar / Peso MXN', keys: ['USDMXN', 'USD/MXN', 'FX_IDC:USDMXN'], dec: 4 },
-      { tk: 'USDCLP', nm: 'Dólar / Peso CLP', keys: ['USDCLP', 'USD/CLP', 'FX_IDC:USDCLP'], dec: 2 }
-    ];
     const bySym = buildQuoteIndex(liveFx);
-    const rows = defaults.map((p) => {
+    const allLive = buildQuoteIndex(extractMarketRows());
+    const defaults = [
+      { grp: 'Brasil & LatAm', tk: 'USDBRL', nm: 'Dólar / Real (BRL)', iso: '076', keys: ['USDBRL', 'USD/BRL', 'FX_IDC:USDBRL'], dec: 4 },
+      { grp: 'Brasil & LatAm', tk: 'EURBRL', nm: 'Euro / Real (BRL)', iso: 'XM', keys: ['EURBRL', 'EUR/BRL', 'FX_IDC:EURBRL'], dec: 4 },
+      { grp: 'Brasil & LatAm', tk: 'USDMXN', nm: 'Dólar / Peso MXN', iso: '484', keys: ['USDMXN', 'USD/MXN', 'FX_IDC:USDMXN'], dec: 4 },
+      { grp: 'Brasil & LatAm', tk: 'USDCLP', nm: 'Dólar / Peso CLP', iso: '152', keys: ['USDCLP', 'USD/CLP', 'FX_IDC:USDCLP'], dec: 2 },
+      { grp: 'G10 Principais', tk: 'DXY', nm: 'Dollar Index (DXY)', iso: '840', keys: ['DXY', 'TVC:DXY'], dec: 2 },
+      { grp: 'G10 Principais', tk: 'EURUSD', nm: 'Euro / Dólar', iso: 'XM', keys: ['EURUSD', 'EUR/USD', 'FX:EURUSD'], dec: 4 },
+      { grp: 'G10 Principais', tk: 'GBPUSD', nm: 'Libra / Dólar', iso: '826', keys: ['GBPUSD', 'GBP/USD', 'FX:GBPUSD'], dec: 4 },
+      { grp: 'G10 Principais', tk: 'USDJPY', nm: 'Dólar / Iene (JPY)', iso: '392', keys: ['USDJPY', 'USD/JPY', 'FX:USDJPY'], dec: 2 },
+      { grp: 'G10 Principais', tk: 'USDCHF', nm: 'Dólar / Franco Suíço', iso: '756', keys: ['USDCHF', 'USD/CHF', 'FX:USDCHF'], dec: 4 },
+      { grp: 'G10 Principais', tk: 'USDCAD', nm: 'Dólar / Dólar Canadense', iso: '124', keys: ['USDCAD', 'USD/CAD', 'FX:USDCAD'], dec: 4 },
+      { grp: 'G10 Principais', tk: 'AUDUSD', nm: 'Dólar Australiano / USD', iso: '036', keys: ['AUDUSD', 'AUD/USD', 'FX:AUDUSD'], dec: 4 },
+      { grp: 'G10 Principais', tk: 'NZDUSD', nm: 'Dólar Neozelandês / USD', iso: '', keys: ['NZDUSD', 'NZD/USD', 'FX:NZDUSD'], dec: 4 },
+      { grp: 'Ásia & Emergentes', tk: 'USDCNY', nm: 'Dólar / Yuan Chinês', iso: '156', keys: ['USDCNY', 'USDCNH', 'USD/CNY', 'FX_IDC:USDCNY'], dec: 4 },
+      { grp: 'Ásia & Emergentes', tk: 'USDZAR', nm: 'Dólar / Rand Sul-Africano', iso: '710', keys: ['USDZAR', 'USD/ZAR', 'FX_IDC:USDZAR'], dec: 4 }
+    ];
+    const seen = new Set(defaults.map((d) => d.tk));
+    const extras = [];
+    for (const it of liveFx) {
+      const tk = String(it.c || it.simbolo || it.s || '').replace(/^.*:/, '').replace(/\//g, '').toUpperCase();
+      if (!tk || seen.has(tk)) continue;
+      seen.add(tk);
+      extras.push({ grp: 'Outros Pares', tk, nm: it.n || tk, iso: '', keys: [tk, it.s, it.c].filter(Boolean), dec: Number.isFinite(it.dp) ? Math.min(it.dp, 4) : 4 });
+    }
+    const mgd = state.cache.macroGlobal?.paises || {};
+    const fedRate = num(mgd['840']?.juros?.v);
+    return defaults.concat(extras).map((p) => {
       let hit = null;
-      for (const k of p.keys) { if (bySym.has(k)) { hit = bySym.get(k); break; } }
+      for (const k of p.keys) { if (bySym.has(k)) { hit = bySym.get(k); break; } if (allLive.has(k)) { hit = allLive.get(k); break; } }
       const px = hit ? num(hit.px) : null;
       const chg = hit ? num(hit.d1) : null;
       const dec = hit && Number.isFinite(hit.dp) ? Math.min(hit.dp, 4) : p.dec;
+      const jLocal = p.iso && mgd[p.iso]?.juros?.v != null ? num(mgd[p.iso].juros.v) : null;
+      const carry = (jLocal !== null && fedRate !== null && p.iso !== '840') ? (jLocal - fedRate) : null;
+      return { ...p, px, chg, dec, jLocal, carry };
+    });
+  }
+
+  function renderWcrsTable(showCarry = false) {
+    const items = getFxCatalog();
+    let lastGrp = '';
+    const rows = items.map((p) => {
+      let grpHtml = '';
+      if (showCarry && p.grp !== lastGrp) {
+        lastGrp = p.grp;
+        grpHtml = `<tr class="grp-row"><td colspan="7">${E(p.grp)}</td></tr>`;
+      }
       let fill = '';
-      if (chg !== null && chg !== 0) {
-        const w = Math.min(48, Math.max(4, Math.abs(chg) * 20));
-        const left = chg > 0 ? 50 : (50 - w);
-        const col = chg > 0 ? 'var(--green)' : 'var(--red)';
+      if (p.chg !== null && p.chg !== 0) {
+        const w = Math.min(48, Math.max(4, Math.abs(p.chg) * 20));
+        const left = p.chg > 0 ? 50 : (50 - w);
+        const col = p.chg > 0 ? 'var(--green)' : 'var(--red)';
         fill = `<span class="wcrs-bar-fill" style="left:${left}%;width:${w}%;background:${col}"></span>`;
       }
       const bar = `<span class="wcrs-bar-wrap"><span class="wcrs-bar-mid"></span>${fill}</span>`;
-      return `<tr class="clickable" data-open-tk="${E(p.tk)}"><td class="tk">${E(p.tk)}</td><td class="nm">${E(p.nm)}</td><td class="num">${px !== null ? fmtN(px, dec) : '—'}</td><td class="num ${clsChg(chg)}">${fmtPct(chg)}</td><td>${bar}</td></tr>`;
+      const extraCols = showCarry
+        ? `<td class="num">${p.jLocal !== null ? fmtN(p.jLocal, 2) + '%' : '—'}</td><td class="num ${clsChg(p.carry)}">${p.carry !== null ? (p.carry > 0 ? '+' : '') + fmtN(p.carry, 2) + ' pp' : '—'}</td>`
+        : '';
+      return grpHtml + `<tr class="clickable" data-open-tk="${E(p.tk)}"><td class="tk">${E(p.tk)}</td><td class="nm">${E(p.nm)}</td><td class="num">${p.px !== null ? fmtN(p.px, p.dec) : '—'}</td><td class="num ${clsChg(p.chg)}">${fmtPct(p.chg)}</td>${extraCols}<td>${bar}</td></tr>`;
     }).join('');
-    return `<table class="bbg-tbl"><thead><tr><th>Par</th><th>Moeda</th><th class="num">Preço</th><th class="num">Var%</th><th>Força</th></tr></thead><tbody>${rows}</tbody></table>`;
+    const head = showCarry
+      ? '<tr><th>Par</th><th>Moeda</th><th class="num">Preço</th><th class="num">Var%</th><th class="num">Juro</th><th class="num">Carry vs Fed</th><th>Força</th></tr>'
+      : '<tr><th>Par</th><th>Moeda</th><th class="num">Preço</th><th class="num">Var%</th><th>Força</th></tr>';
+    return `<table class="bbg-tbl"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
   }
 
-  function renderWbTable() {
+  function renderWbTable(extended = false) {
     const mgd = state.cache.macroGlobal;
     const paises = mgd?.paises ? Object.values(mgd.paises) : [];
     if (!paises.length) return '<div class="empty-msg">Carregando taxas soberanas globais (BIS / FMI)…</div>';
+    const fedRate = num(mgd?.paises?.['840']?.juros?.v);
     const sorted = paises.filter((p) => p.juros?.v != null).sort((a, b) => (b.juros.v - a.juros.v));
-    const rows = sorted.slice(0, 18).map((p) => {
-      const fase = p.ciclo?.fase || '—';
+    const rows = sorted.slice(0, extended ? 24 : 18).map((p) => {
+      const fase = p.ciclo?.movimento_atual || p.ciclo?.fase || '—';
+      const tend = p.ciclo?.tendencia_6m ? ' · ' + p.ciclo.tendencia_6m : '';
       const fCls = fase === 'cortando' ? 'up' : fase === 'subindo' ? 'dn' : 'flat';
-      return `<tr class="clickable" data-map-jump="${E(p.iso3 || p.n)}"><td class="tk">${E(p.n)}</td><td class="num amb">${fmtN(p.juros?.v, 2)}%</td><td class="num">${fmtN(p.infl?.v, 2)}%</td><td class="num ${clsChg(p.juroReal?.v)}">${fmtN(p.juroReal?.v, 2)}%</td><td class="${fCls}">${E(fase)}</td></tr>`;
+      const spreadUs = (fedRate !== null && p.juros?.v != null && p.iso2 !== 'US') ? (p.juros.v - fedRate) : null;
+      const exAnte = p.juroRealExAnte?.disponivel && p.juroRealExAnte?.v != null ? fmtN(p.juroRealExAnte.v, 2) + '%' : '—';
+      const extra = extended
+        ? `<td class="num">${exAnte}</td><td class="num ${clsChg(spreadUs)}">${spreadUs !== null ? (spreadUs > 0 ? '+' : '') + fmtN(spreadUs, 2) + ' pp' : '—'}</td>`
+        : '';
+      return `<tr class="clickable" data-map-jump="${E(p.iso3 || p.n)}"><td class="tk">${E(p.n)}</td><td class="num amb">${fmtN(p.juros?.v, 2)}%</td><td class="num">${p.infl?.v != null ? fmtN(p.infl.v, 2) + '%' : '—'}</td><td class="num ${clsChg(p.juroReal?.v)}">${p.juroReal?.v != null ? fmtN(p.juroReal.v, 2) + '%' : '—'}</td>${extra}<td class="${fCls}">${E(fase + (extended ? tend : ''))}</td></tr>`;
     }).join('');
-    return `<table class="bbg-tbl"><thead><tr><th>País</th><th class="num">Juro Bás.</th><th class="num">Inflação</th><th class="num">Juro Real</th><th>Ciclo</th></tr></thead><tbody>${rows}</tbody></table>`;
+    const head = extended
+      ? '<tr><th>País</th><th class="num">Juro Bás.</th><th class="num">Inflação</th><th class="num">Ex-Post</th><th class="num">Ex-Ante</th><th class="num">Spread EUA</th><th>Ciclo (Atual · 6m)</th></tr>'
+      : '<tr><th>País</th><th class="num">Juro Bás.</th><th class="num">Inflação</th><th class="num">Juro Real</th><th>Ciclo</th></tr>';
+    return `<table class="bbg-tbl"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
   }
 
   const NEWS_ALIASES = {
@@ -1756,7 +1967,30 @@
                 <div class="kpi-card"><div class="kpi-lbl">HV20 vs IV30</div><div class="kpi-val">${ewzVol.hv20 != null ? fmtN(ewzVol.hv20 * 100, 1) + '%' : '—'} / ${ewzVol.iv30 != null ? fmtN(ewzVol.iv30 * 100, 1) + '%' : '—'}</div><div class="kpi-sub">Volatilidade realizada × implícita</div></div>
                 <div class="kpi-card"><div class="kpi-lbl">Opções OPRA</div><div class="kpi-val amb">${ewz.opcoes_tv?.total ?? ewzOps.length ?? '—'}</div><div class="kpi-sub">Contratos monitorados</div></div>
               </div>
-              ${ewzOps.length ? `<table class="bbg-tbl"><thead><tr><th>Vencimento</th><th>Tipo</th><th class="num">Strike</th><th class="num">Último</th><th class="num">IV</th></tr></thead><tbody>${ewzOps.map((o) => `<tr><td class="tk">${E(o.venc || o.exp || '')}</td><td>${E(o.tipo || o.side || '')}</td><td class="num">${fmtN(o.strike, 2)}</td><td class="num amb">${fmtN(o.last ?? o.preco, 2)}</td><td class="num">${o.iv != null ? fmtN(o.iv * 100, 1) + '%' : '—'}</td></tr>`).join('')}</tbody></table>` : '<div class="empty-msg">Cadeia de opções EWZ sem contratos ativos no momento.</div>'}
+              ${ewzOps.length ? `<table class="bbg-tbl"><thead><tr><th>Vencimento</th><th>Tipo</th><th class="num">Strike</th><th class="num">Último</th><th class="num">IV</th></tr></thead><tbody>${ewzOps.map((o) => `<tr><td class="tk">${E(o.venc || o.exp || '')}</td><td>${E(o.tipo || o.side || '')}</td><td class="num">${fmtN(o.strike, 2)}</td><td class="num amb">${fmtN(o.last ?? o.preco, 2)}</td><td class="num">${o.iv != null ? fmtN(o.iv * 100, 1) + '%' : '—'}</td></tr>`).join('')}</tbody></table>` : '<div class="empty-msg" style="padding:10px">Cadeia de opções EWZ sem contratos ativos no momento.</div>'}
+              ${(() => {
+                const serie = Array.isArray(fl.linhas) ? fl.linhas.slice(-15) : [];
+                if (serie.length < 2) return '';
+                let aEst = 0, aInst = 0, aPf = 0;
+                const ptsEst = [], ptsInst = [], ptsPf = [];
+                for (const l of serie) {
+                  aEst += num(l.est) || 0; aInst += num(l.inst) || 0; aPf += num(l.pf) || 0;
+                  ptsEst.push(aEst); ptsInst.push(aInst); ptsPf.push(aPf);
+                }
+                const allV = [...ptsEst, ...ptsInst, ...ptsPf, 0];
+                const mn = Math.min(...allV), mx = Math.max(...allV), sp = Math.max(1, mx - mn);
+                const toPts = (arr) => arr.map((v, i) => `${(20 + (i / (arr.length - 1)) * 460).toFixed(1)},${(165 - ((v - mn) / sp) * 135).toFixed(1)}`).join(' ');
+                const y0 = (165 - ((0 - mn) / sp) * 135).toFixed(1);
+                return `<div class="dt-pc-only" style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">
+                  <div class="kpi-lbl" style="margin-bottom:6px">Fluxo Acumulado (${serie.length} pregões · R$ mi): <span class="dn">● Est ${fmtN(aEst, 0)}</span> · <span class="up">● Inst ${fmtN(aInst, 0)}</span> · <span style="color:#60a5fa">● PF ${fmtN(aPf, 0)}</span></div>
+                  <svg viewBox="0 0 500 185" style="width:100%;height:190px;background:#070a0f;border:1px solid var(--line);border-radius:3px">
+                    <line x1="20" y1="${y0}" x2="480" y2="${y0}" stroke="#334155" stroke-dasharray="4 4"/>
+                    <polyline fill="none" stroke="#ff453a" stroke-width="2.2" points="${toPts(ptsEst)}"/>
+                    <polyline fill="none" stroke="#00e676" stroke-width="2" points="${toPts(ptsInst)}"/>
+                    <polyline fill="none" stroke="#60a5fa" stroke-width="1.8" points="${toPts(ptsPf)}"/>
+                  </svg>
+                </div>`;
+              })()}
             </div>
           </section>
         </div>
@@ -2025,7 +2259,7 @@
               <table class="bbg-tbl">
                 <thead><tr><th>Relação</th><th>Agora (Var%)</th><th>Mecanismo</th><th>Leitura Operacional</th><th>Ação</th></tr></thead>
                 <tbody>${pares.map((x) => {
-                  const qa = qOf(x.ka), qb = qOf(x.kb);
+                  const qa = qOf(x.ka) || fredFallbackQuote(x.a), qb = qOf(x.kb) || fredFallbackQuote(x.b);
                   const da = qa ? num(qa.d1 ?? qa.var) : null;
                   const db = qb ? num(qb.d1 ?? qb.var) : null;
                   const liveHtml = `<span class="${clsChg(da)}">${E(x.a)} ${fmtPct(da)}</span><br><span class="${clsChg(db)}">${E(x.b)} ${fmtPct(db)}</span>`;
@@ -2293,26 +2527,17 @@
       return;
     }
 
-    // Telas focadas (WEI, CMDS, WCRS, WB, ECO, NEWS)
-    const titles = { WEI: 'WEI · Índices de Ações Mundiais', CMDS: 'CMDS · Commodities Globais', WCRS: 'WCRS · Moedas Globais', WB: 'WB · Juros Soberanos Mundiais', ECO: 'ECO · Agenda Econômica', NEWS: 'TOP · Notícias Mesa & Wire' };
-    const body = state.fn === 'WEI' ? renderWeiTable(false)
-      : state.fn === 'CMDS' ? renderCmdsTable()
-      : state.fn === 'WCRS' ? renderWcrsTable()
-      : state.fn === 'WB' ? (() => {
-            const u = state.cache.us10yHist?.atual || {};
-            const marco = state.cache.us10yHist?.marcos_automaticos?.[0];
-            const card = u.us10y != null ? `<div class="card-grid" style="margin-bottom:10px">
-              <div class="kpi-card"><div class="kpi-lbl">US10Y · Série desde 1965</div><div class="kpi-val amb">${fmtN(u.us10y, 2)}%</div><div class="kpi-sub">Percentil ${Math.round(u.percentil_us10y || 0)}% · Média ${fmtN(u.media_historica_us10y, 2)}%</div></div>
-              <div class="kpi-card"><div class="kpi-lbl">Juro Real EUA (US10Y − CPI)</div><div class="kpi-val ${clsChg(u.juro_real)}">${u.juro_real != null ? fmtN(u.juro_real, 2) + '%' : '—'}</div><div class="kpi-sub">CPI YoY ${fmtN(u.cpi_yoy, 2)}%</div></div>
-              ${marco ? `<div class="kpi-card"><div class="kpi-lbl">Marco de Ciclo</div><div class="kpi-val" style="font-size:12.5px">${E(marco.titulo)}</div><div class="kpi-sub">${E(marco.detalhe || '')}</div></div>` : ''}
-            </div>` : '';
-            return card + renderWbTable();
-          })()
-      : state.fn === 'ECO' ? renderEcoHtml()
-      : renderNewsHtml();
+    // Telas focadas desktop (WEI, CMDS, WCRS, WB, ECO) com 2 colunas + fallback mobile enxuto
+    if (state.fn === 'WEI') { ws.innerHTML = renderWeiDesktop(); return; }
+    if (state.fn === 'CMDS') { ws.innerHTML = renderCmdsDesktop(); return; }
+    if (state.fn === 'WCRS') { ws.innerHTML = renderWcrsDesktop(); return; }
+    if (state.fn === 'WB') { ws.innerHTML = renderWbDesktop(); return; }
+    if (state.fn === 'ECO') { ws.innerHTML = renderEcoDesktop(); return; }
+    if (state.fn === 'CRIPTO') { ws.innerHTML = renderCriptoDesktop(); return; }
 
+    const body = renderNewsHtml();
     ws.innerHTML = `<section class="pane" style="width:100%;height:100%">
-      <div class="pane-hd"><div class="pane-title">${E(titles[state.fn] || state.fn)}</div><button type="button" class="pbtn" data-fn="GIP">Voltar ao GIP</button></div>
+      <div class="pane-hd"><div class="pane-title">TOP · Notícias Mesa &amp; Wire</div><button type="button" class="pbtn" data-fn="GIP">Voltar ao GIP</button></div>
       <div class="pane-body">${body}</div>
     </section>`;
   }
@@ -2372,7 +2597,18 @@
         }
         state.hsData = { aligned, stats: calcSpreadStats(aligned) };
       } else if (state.fn === 'LAUNCHPAD' || state.fn === 'WEI' || state.fn === 'CMDS' || state.fn === 'WCRS' || state.fn === 'WB') {
-        await Promise.all([ensureCotacoes(force), ensureCommodities(), ensureMacroGlobal(), state.fn === 'WB' ? ensureUs10yHist() : null]);
+        await Promise.all([
+          ensureCotacoes(force),
+          ensureCommodities(),
+          ensureMacroGlobal(),
+          ensureFred(),
+          state.fn === 'WEI' ? ensureExtremos(force) : null,
+          state.fn === 'WEI' ? ensureIndicesB3(force) : null,
+          state.fn === 'WCRS' ? ensureCriptoMesa(state.criptoAtivo, force) : null,
+          state.fn === 'WB' ? ensureUs10yHist() : null,
+          state.fn === 'WB' ? ensureFiscal() : null,
+          state.fn === 'WB' ? ensureArcabouco() : null
+        ]);
       } else if (state.fn === 'FLUXO') {
         await Promise.all([ensureFluxo(force), ensureEwz(force)]);
       } else if (state.fn === 'MAPA') {
@@ -2384,9 +2620,12 @@
       } else if (state.fn === 'NEWS') {
         await ensureNoticias(force);
       } else if (state.fn === 'ECO') {
-        await ensureAgenda(force);
+        await Promise.all([ensureAgenda(force), ensureDadosSaiu(force), ensureCvmReleases(), ensureSecFund()]);
+      } else if (state.fn === 'CRIPTO') {
+        startBinanceStream();
+        await Promise.all([ensureCotacoes(force), fetchBinanceRest(), ensureCriptoMesa(state.criptoAtivo, force), ensureConsensoBtc(), ensureSentimento(force)]);
       } else if (state.fn === 'REL') {
-        await Promise.all([ensureSentimento(force), ensureCotacoes(force)]);
+        await Promise.all([ensureSentimento(force), ensureCotacoes(force), ensureFred()]);
       } else if (state.fn === 'HIST') {
         await Promise.all([ensureMarcosHist(), ensureMacroHist(), ensureCiclo()]);
       } else if (state.fn === 'PESQ') {
@@ -2401,8 +2640,8 @@
   }
 
   /* ---------- Parser de Comandos Bloomberg ---------- */
-  const FN_SET = new Set(['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ']);
-  const FN_ALIASES = { TOP: 'NEWS', WMAP: 'MAPA', MAP: 'MAPA', WIRP: 'COPOM', DIFUT: 'COPOM', GC: 'COPOM', GLCO: 'CMDS', FX: 'WCRS', G: 'GIP', GP: 'GIP', BIB: 'BIBLIOTECA', ESTRATEGIAS: 'BIBLIOTECA', RELACOES: 'REL', CENARIOS: 'CEN', PESQUISA: 'PESQ', HISTORICO: 'HIST' };
+  const FN_SET = new Set(['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ']);
+  const FN_ALIASES = { TOP: 'NEWS', CRYPTO: 'CRIPTO', CRIPTOS: 'CRIPTO', WMAP: 'MAPA', MAP: 'MAPA', WIRP: 'COPOM', DIFUT: 'COPOM', GC: 'COPOM', GLCO: 'CMDS', FX: 'WCRS', G: 'GIP', GP: 'GIP', BIB: 'BIBLIOTECA', ESTRATEGIAS: 'BIBLIOTECA', RELACOES: 'REL', CENARIOS: 'CEN', PESQUISA: 'PESQ', HISTORICO: 'HIST' };
 
   function execCommand(raw) {
     const txt = String(raw || '').trim().toUpperCase();
@@ -2619,7 +2858,48 @@
     }
   });
 
+  doc.addEventListener('click', (e) => {
+    const t = e.target;
+    if (!t?.closest) return;
+    const cmdSel = t.closest('[data-cmd-sel]');
+    if (cmdSel) {
+      state.cmdSel = cmdSel.dataset.cmdSel;
+      renderWorkspace();
+      return;
+    }
+    const crBtn = t.closest('[data-cripto-ativo]');
+    if (crBtn) {
+      state.criptoAtivo = crBtn.dataset.criptoAtivo;
+      ensureCriptoMesa(state.criptoAtivo).then(() => renderWorkspace());
+      renderWorkspace();
+      return;
+    }
+  });
+
+  doc.addEventListener('change', (e) => {
+    if (e.target?.id === 'fxca-de') { state.fxcaDe = e.target.value; renderWorkspace(); }
+    if (e.target?.id === 'fxca-para') { state.fxcaPara = e.target.value; renderWorkspace(); }
+  });
+
   doc.addEventListener('input', (e) => {
+    if (e.target?.id === 'fxca-val') {
+      state.fxcaVal = e.target.value;
+      const out = doc.querySelector('.dt-fxca-out');
+      if (out) {
+        const items = getFxCatalog();
+        const r = { USD: 1 };
+        const gp = (tk) => items.find((x) => x.tk === tk)?.px ?? null;
+        if (gp('USDBRL')) r.BRL = gp('USDBRL');
+        if (gp('EURUSD')) r.EUR = 1 / gp('EURUSD');
+        if (gp('GBPUSD')) r.GBP = 1 / gp('GBPUSD');
+        if (gp('USDJPY')) r.JPY = gp('USDJPY');
+        if (gp('USDCHF')) r.CHF = gp('USDCHF');
+        if (gp('USDCAD')) r.CAD = gp('USDCAD');
+        const v = (r[state.fxcaDe] && r[state.fxcaPara]) ? (Number(state.fxcaVal || 0) * (r[state.fxcaPara] / r[state.fxcaDe])) : null;
+        out.textContent = v !== null ? fmtN(v, state.fxcaPara === 'JPY' ? 0 : 2) + ' ' + state.fxcaPara : '—';
+      }
+      return;
+    }
     if (e.target?.id === 'bib-search') {
       state.bibFilter = e.target.value;
       renderWorkspace();
@@ -2728,6 +3008,7 @@
   }
   tickClock();
   setInterval(tickClock, 1000);
+  if (typeof root.window !== 'undefined') { startBinanceStream(); setInterval(pollLiveFeeds, 15000); }
 
   // Canal de sincronização com o Diário principal (sem recarregar a janela!)
   try {
