@@ -1,6 +1,6 @@
 {
   "versao": 2,
-  "gerado_em": "2026-12-15T19:03:08.473Z",
+  "gerado_em": "2026-12-15T21:25:47.983Z",
   "fonte": "Banco Central do Brasil (SGS/Olinda oficial) · FRED / Federal Reserve · Tesouro Direto · Yahoo Finance",
   "brasil": {
     "selic_meta": {
@@ -411,8 +411,8 @@
   },
   "mundo": {
     "us_10y": {
-      "valor": 4.83,
-      "var_pct": -2.23
+      "valor": 4.84,
+      "var_pct": -1.99
     },
     "dxy": {
       "valor": 105.75,
@@ -442,22 +442,22 @@
     ]
   },
   "liquidez_sistemica": {
-    "atualizado_em": "2026-12-15T19:03:08.473Z",
+    "atualizado_em": "2026-12-15T21:25:47.983Z",
     "nivel_geral": "estresse",
     "alertas": [
       {
         "id": "fed_rrp",
         "nivel": "estresse",
         "titulo": "Reverse Repo do Fed secou para US$ 0.3 bi",
-        "data": "2026-12-14",
+        "data": "2026-12-15",
         "detalhe": "Colchão de liquidez ociosa nos EUA está baixo; qualquer emissão grande do Tesouro (TGA) ou aperto bancário bate direto nos ativos de risco."
       }
     ],
     "itens": {
       "fed_repo": {
-        "valor": 0.002,
-        "anterior": 0.001,
-        "data": "2026-12-14",
+        "valor": 0,
+        "anterior": 0.002,
+        "data": "2026-12-15",
         "hist": [
           [
             "2025-12-10",
@@ -796,15 +796,15 @@
             0.002
           ],
           [
-            "2026-12-14",
-            0.002
+            "2026-12-15",
+            0
           ]
         ]
       },
       "fed_rrp": {
-        "valor": 0.329,
-        "anterior": 0.376,
-        "data": "2026-12-14",
+        "valor": 0.332,
+        "anterior": 0.329,
+        "data": "2026-12-15",
         "hist": [
           [
             "2025-12-10",
@@ -1143,8 +1143,8 @@
             2.645
           ],
           [
-            "2026-12-14",
-            0.329
+            "2026-12-15",
+            0.332
           ]
         ]
       },
