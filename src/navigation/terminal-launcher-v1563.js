@@ -247,9 +247,7 @@
             '<a class="l-fs-btn" href="' + initFsUrl + '" data-dt1563-fullscreen="1">Tela cheia ↗</a>' +
           '</div>' +
           '<iframe id="dt1563-embed-frame" class="l-embed-frame" title="Terminal Bloomberg" src="' + initEmbedUrl + '" loading="eager"></iframe>' +
-        '</div>' +
-        '<h3>Atalhos rápidos do Terminal</h3>' +
-        cardsHtml;
+        '</div>';
       app.prepend(box);
       const frame = doc.getElementById('dt1563-embed-frame');
       if (frame) {

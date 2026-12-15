@@ -177,9 +177,10 @@
     bibId: 'fibo',
     bibFilter: '',
     fichaTab: 'resumo',
-    cenKey: 'dolar_alta',
+    cenKey: 'us10y_alta',
     pesqTks: ['PETR4', 'PRIO3', 'VALE3'],
     histIdx: 0,
+    extId: 'btc_cap',
     splits: loadSplits(),
     cache: {
       candles: new Map(),
@@ -387,6 +388,33 @@
     return state.cache.sentimento || null;
   }
 
+  async function ensureExtremos(force = false) {
+    if (state.cache.extremos && !force) return state.cache.extremos;
+    try {
+      const d = await fetchJson(CF_V1 + 'extremos', {}, 16000);
+      if (d && Array.isArray(d.indices)) { state.cache.extremos = d; return d; }
+    } catch {}
+    return state.cache.extremos || null;
+  }
+
+  async function ensureFluxo(force = false) {
+    if (state.cache.fluxo && !force) return state.cache.fluxo;
+    try {
+      const d = await fetchJson(CF_V1 + 'fluxo', {}, 12000);
+      if (d && (Array.isArray(d.linhas) || d.ultimo)) { state.cache.fluxo = d; return d; }
+    } catch {}
+    return state.cache.fluxo || null;
+  }
+
+  async function ensureEwz(force = false) {
+    if (state.cache.ewz && !force) return state.cache.ewz;
+    try {
+      const d = await fetchJson(CF_V1 + 'ewz', {}, 12000);
+      if (d && (d.spot != null || d.vol || d.opcoes_tv)) { state.cache.ewz = d; return d; }
+    } catch {}
+    return state.cache.ewz || null;
+  }
+
   async function ensureFred() {
     if (!state.cache.fredEua) state.cache.fredEua = await fetchPublicJson('fred-eua.json');
     return state.cache.fredEua;
@@ -528,6 +556,7 @@
       if (state.fn === 'GIP' || state.fn === 'FICHA') paintGipCanvas();
       if (state.fn === 'HS') paintHsCanvases();
       if (state.fn === 'COPOM') paintCopomCanvas();
+      if (state.fn === 'PULSO') paintExtremosCanvas();
     });
   }
   root.addEventListener('resize', scheduleRedraw);
@@ -981,6 +1010,91 @@
     ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 2.2; ctx.stroke();
   }
 
+  function paintExtremosCanvas() {
+    const canvas = doc.getElementById('extremos-canvas');
+    const ext = state.cache.extremos;
+    const list = Array.isArray(ext?.indices) ? ext.indices : [];
+    const sel = list.find((x) => x.id === state.extId) || list[0];
+    const serie = Array.isArray(sel?.serie) ? sel.serie : [];
+    if (!canvas || serie.length < 2) return;
+    const W = Math.max(260, canvas.parentElement.clientWidth);
+    const H = Math.max(170, canvas.parentElement.clientHeight);
+    const dpr = Math.min(2, root.devicePixelRatio || 1);
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#020408'; ctx.fillRect(0, 0, W, H);
+
+    const padL = 12, padR = 46, padT = 22, padB = 24;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const vals = serie.map((p) => Number(p.v)).filter(Number.isFinite);
+    if (!vals.length) return;
+    const minY = Math.max(0, Math.min(...vals) * 0.85);
+    const maxY = Math.max(...vals) * 1.12;
+    const xAt = (i) => padL + (i / Math.max(1, serie.length - 1)) * plotW;
+    const yAt = (v) => padT + (1 - (v - minY) / Math.max(1, maxY - minY)) * plotH;
+
+    // Grade horizontal + eixo Y à direita
+    ctx.strokeStyle = '#161d29'; ctx.lineWidth = 1;
+    ctx.font = '10px "JetBrains Mono", monospace'; ctx.fillStyle = '#8b9ab0'; ctx.textAlign = 'left';
+    for (let k = 0; k <= 4; k++) {
+      const v = minY + (k / 4) * (maxY - minY), y = yAt(v);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+      ctx.fillText(fmtN(v, 0), W - padR + 6, y + 3);
+    }
+
+    // Eixo X (anos)
+    const maxXLbl = Math.max(3, Math.floor(plotW / 54));
+    const step = Math.max(1, Math.floor((serie.length - 1) / maxXLbl));
+    ctx.textAlign = 'center';
+    for (let i = 0; i < serie.length; i += step) {
+      const x = xAt(i);
+      const yr = String(serie[i].d || '').slice(0, 4);
+      if (yr) ctx.fillText(yr, x, H - 7);
+    }
+
+    // Área + linha ciano/cor do termômetro
+    const lineCol = sel.cor || '#22d3ee';
+    const grad = ctx.createLinearGradient(0, padT, 0, H - padB);
+    grad.addColorStop(0, 'rgba(34, 211, 238, 0.28)');
+    grad.addColorStop(1, 'rgba(34, 211, 238, 0.01)');
+    ctx.beginPath();
+    serie.forEach((p, i) => { const x = xAt(i), y = yAt(Number(p.v)); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    ctx.lineTo(xAt(serie.length - 1), H - padB);
+    ctx.lineTo(xAt(0), H - padB);
+    ctx.closePath();
+    ctx.fillStyle = grad; ctx.fill();
+
+    ctx.beginPath();
+    serie.forEach((p, i) => { const x = xAt(i), y = yAt(Number(p.v)); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    ctx.strokeStyle = lineCol; ctx.lineWidth = 1.8; ctx.stroke();
+
+    // Marcos de crises históricas
+    const crises = Array.isArray(sel.crises) ? sel.crises : [];
+    crises.forEach((cr) => {
+      const idx = serie.findIndex((p) => String(p.d || '').slice(0, 7) === String(cr.d || '').slice(0, 7));
+      if (idx < 0) return;
+      const x = xAt(idx), y = yAt(Number(cr.v ?? serie[idx].v));
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '9.5px "JetBrains Mono", monospace';
+      ctx.textAlign = x > W * 0.72 ? 'right' : (x < W * 0.22 ? 'left' : 'center');
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(String(cr.label || '').slice(0, 16), x, Math.max(11, y - 6));
+    });
+
+    // Pill do valor atual
+    const lastV = Number(sel.valor ?? serie[serie.length - 1].v);
+    const yL = yAt(lastV);
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(245,158,11,0.55)';
+    ctx.beginPath(); ctx.moveTo(padL, yL); ctx.lineTo(W - padR, yL); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = sel.status?.cor || '#f59e0b';
+    ctx.fillRect(W - padR + 2, yL - 8, padR - 4, 16);
+    ctx.fillStyle = '#000'; ctx.font = 'bold 10px "JetBrains Mono", monospace'; ctx.textAlign = 'left';
+    ctx.fillText(fmtN(lastV, 1), W - padR + 5, yL + 3);
+  }
+
   /* ---------- Renderizadores de Componentes ---------- */
   function renderMapHtml(fullMode) {
     const MG = root.DiarioMacroGlobal;
@@ -1263,14 +1377,20 @@
     if (!itens.length) return '<div class="empty-msg">Carregando feed de notícias Mesa &amp; Wire…</div>';
     let show = itens;
     if (filterTk) {
-      const terms = buildNewsTerms(filterTk, empresaNome);
-      const regexes = terms.map((t) => new RegExp('(^|[^A-Z0-9])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Z0-9]|$)'));
+      const tkList = Array.isArray(filterTk) ? filterTk.filter(Boolean) : [filterTk];
+      const allTerms = new Set();
+      tkList.forEach((tk, idx) => {
+        const emp = Array.isArray(empresaNome) ? empresaNome[idx] : (idx === 0 ? empresaNome : '');
+        buildNewsTerms(tk, emp).forEach((t) => allTerms.add(t));
+      });
+      const regexes = [...allTerms].map((t) => new RegExp('(^|[^A-Z0-9])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Z0-9]|$)'));
       show = itens.filter((n) => {
         const hay = stripAccents((n.t || n.titulo || '') + ' ' + (n.r || '') + ' ' + (Array.isArray(n.ativos) ? n.ativos.join(' ') : ''));
         return regexes.some((re) => re.test(hay));
       });
       if (!show.length) {
-        return `<div class="empty-msg">Nenhuma notícia específica sobre <b>${E(filterTk)}</b> no wire atual.<div style="margin-top:8px"><button type="button" class="pbtn" data-fn="NEWS">Ver todas as notícias (TOP)</button></div></div>`;
+        const lbl = tkList.join(', ');
+        return `<div class="empty-msg">Nenhuma notícia específica sobre <b>${E(lbl)}</b> no wire atual.<div style="margin-top:8px"><button type="button" class="pbtn" data-fn="NEWS">Ver todas as notícias (TOP)</button></div></div>`;
       }
     }
     return `<div class="news-list">${show.slice(0, 40).map((n) => {
@@ -1576,29 +1696,47 @@
       const s = state.cache.sentimento || {};
       const fiscal = state.cache.macroFiscal || {};
       const arcabouco = state.cache.arcaboucoFiscal || {};
+      const ext = state.cache.extremos || {};
+      const fluxo = state.cache.fluxo || {};
+      const ewz = state.cache.ewz || {};
       const term = arcabouco?.termometro_fiscal || fiscal?.termometro_fiscal;
       const b3 = num(s.b3?.valor ?? s.b3?.score ?? s.b3?.v ?? s.b3);
       const eua = num(s.eua?.valor ?? s.eua?.score ?? s.eua?.v ?? s.us);
       const cri = num(s.cripto?.valor ?? s.cripto?.score ?? s.cripto?.v ?? s.cri);
-      const gauge = (lbl, val, sub, customFaixa, invertColor) => {
+      const sparkSvg = (hist, stroke) => {
+        const arr = Array.isArray(hist) ? hist.map((p) => Number(p.v ?? p.valor)).filter(Number.isFinite) : [];
+        if (arr.length < 3) return '';
+        const mn = Math.min(...arr), mx = Math.max(...arr), span = Math.max(1, mx - mn);
+        const pts = arr.map((v, i) => `${((i / (arr.length - 1)) * 120).toFixed(1)},${(26 - ((v - mn) / span) * 22).toFixed(1)}`).join(' ');
+        return `<svg viewBox="0 0 120 28" style="width:100%;height:26px;margin-top:4px;display:block"><polyline fill="none" stroke="${stroke}" stroke-width="1.6" points="${pts}"/></svg>`;
+      };
+      const gauge = (lbl, val, sub, customFaixa, invertColor, hist) => {
         const pct = val != null ? Math.max(2, Math.min(98, val)) : 50;
         const cls = val == null ? 'flat'
           : invertColor ? (val >= 76 ? 'dn' : val >= 51 ? 'amb' : 'up')
           : (val <= 25 ? 'dn' : val >= 75 ? 'up' : 'amb');
+        const stroke = cls === 'dn' ? '#ff3b30' : cls === 'up' ? '#00e676' : '#f59e0b';
         const faixa = customFaixa || (val == null ? 'Indisponível' : val <= 25 ? 'Medo Extremo' : val <= 45 ? 'Medo' : val <= 55 ? 'Neutro' : val <= 75 ? 'Ganância' : 'Euforia');
         return `<div class="kpi-card">
           <div class="kpi-lbl">${E(lbl)}</div>
           <div class="kpi-val ${cls}">${val != null ? Math.round(val) + '/100' : '—'}</div>
           <div class="gauge-bar"><div class="gauge-pin" style="left:${pct}%"></div></div>
+          ${sparkSvg(hist, stroke)}
           <div class="kpi-sub">${E(faixa)} ${sub ? '· ' + E(sub) : ''}</div>
         </div>`;
       };
       const pilares = Array.isArray(term?.componentes) ? term.componentes : [];
+      const extList = Array.isArray(ext.indices) ? ext.indices : [];
+      const extSel = extList.find((x) => x.id === state.extId) || extList[0] || null;
+      const flLinhas = Array.isArray(fluxo.linhas) ? fluxo.linhas.slice(0, 8) : [];
+      const flUlt = fluxo.ultimo || flLinhas[0] || null;
+      const fmtMi = (v) => { const n = num(v); if (n === null) return '—'; return (n > 0 ? '+' : '') + 'R$ ' + fmtN(n, 0) + ' mi'; };
+
       ws.innerHTML = `<div class="split-h">
-        <div class="split-pane" style="flex:0 0 60%">
+        <div class="split-pane" style="flex:0 0 62%">
           <section class="pane">
             <div class="pane-hd">
-              <div class="pane-title">PULSO · Sentimento Global &amp; Regime de Risco</div>
+              <div class="pane-title">PULSO · Sentimento Global, Estresse &amp; Fluxo</div>
               <div class="pane-tools">
                 <button type="button" class="pbtn" data-fn="MAPA">Mapa Mundial</button>
                 <button type="button" class="pbtn" data-fn="COPOM">Curva DI</button>
@@ -1607,12 +1745,34 @@
             </div>
             <div class="pane-body">
               <div class="card-grid">
-                ${gauge('Sentimento B3 (Brasil)', b3, 'Ações & Fluxo', s.b3?.rotulo)}
-                ${gauge('Medo & Ganância EUA', eua, 'S&P 500 / VIX', s.eua?.rotulo)}
-                ${gauge('Sentimento Cripto', cri, 'Bitcoin / Altcoins', s.cripto?.rotulo)}
+                ${gauge('Sentimento B3 (Brasil)', b3, '30d · Ibov/USD', s.b3?.rotulo, false, s.b3?.hist)}
+                ${gauge('Medo & Ganância EUA', eua, '30d · CNN F&G', s.eua?.rotulo, false, s.eua?.hist)}
+                ${gauge('Sentimento Cripto', cri, '30d · BTC/Alt', s.cripto?.rotulo, false, s.cripto?.hist)}
                 ${gauge('Termômetro Fiscal BR', num(term?.score), `${term?.pilares_validos ?? 5}/${term?.total_pilares ?? 5} Pilares`, term?.faixa, true)}
               </div>
-              <div style="padding:0 10px 10px">
+              ${extSel ? `<div style="padding:0 10px 10px;border-top:1px solid var(--line-hi)">
+                <div class="hs-stats-title" style="margin:8px 0 6px">Termômetros Históricos de Estresse &amp; Capitulação (2017–hoje)</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+                  ${extList.map((x) => `<button type="button" class="pbtn${x.id === extSel.id ? ' on' : ''}" data-ext-id="${E(x.id)}">${E(x.categoria)} · ${fmtN(x.valor, 1)} (P${Math.round(x.percentil || 0)})</button>`).join('')}
+                </div>
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+                  <b style="font-size:12px;color:var(--txt)">${E(extSel.titulo)}</b>
+                  <span class="tag-pill amb">${fmtN(extSel.valor, 1)}${E(extSel.unidade || '')} · P${Math.round(extSel.percentil || 0)} · ${E(extSel.status?.rot || '')}</span>
+                </div>
+                <div style="height:190px;position:relative;border:1px solid var(--line-hi);border-radius:4px;overflow:hidden"><canvas id="extremos-canvas" style="width:100%;height:100%;display:block"></canvas></div>
+                ${Array.isArray(extSel.texto) && extSel.texto[0] ? `<p style="font-size:11.5px;color:var(--txt-dim);margin:6px 0 0;line-height:1.45">${E(extSel.texto[0])}</p>` : ''}
+              </div>` : ''}
+              <div style="padding:0 10px 10px;border-top:1px solid var(--line-hi)">
+                <div class="hs-stats-title" style="margin:8px 0 6px">Fluxo Estrangeiro B3 &amp; EWZ (Brasil em NY)</div>
+                <div class="card-grid" style="padding:0;margin-bottom:8px">
+                  <div class="kpi-card"><div class="kpi-lbl">Estrangeiro (Último)</div><div class="kpi-val ${clsChg(flUlt?.est)}" style="font-size:14px">${fmtMi(flUlt?.est)}</div><div class="kpi-sub">${E(flUlt?.d || 'B3')}</div></div>
+                  <div class="kpi-card"><div class="kpi-lbl">Acumulado no Mês</div><div class="kpi-val ${clsChg(fluxo.mes)}" style="font-size:14px">${fmtMi(fluxo.mes)}</div><div class="kpi-sub">${fluxo.dias_seguidos ? E(fluxo.dias_seguidos + 'd seguidos de ' + (fluxo.sentido || '')) : 'Amostra B3'}</div></div>
+                  <div class="kpi-card"><div class="kpi-lbl">EWZ Spot (NY)</div><div class="kpi-val amb" style="font-size:14px">${ewz.spot != null ? 'US$ ' + fmtN(ewz.spot, 2) : '—'}</div><div class="kpi-sub">${ewz.vol?.iv30 != null ? 'IV30 ' + fmtN(ewz.vol.iv30 * 100, 1) + '% · HV20 ' + fmtN((ewz.vol.hv20 || 0) * 100, 1) + '%' : 'ETF Brasil NY'}</div></div>
+                  <div class="kpi-card"><div class="kpi-lbl">Opções EWZ (OPRA)</div><div class="kpi-val" style="font-size:14px">${ewz.opcoes_tv?.contratos != null ? E(String(ewz.opcoes_tv.contratos)) : '—'}</div><div class="kpi-sub"><button type="button" class="pbtn" data-open-tk="EWZ" style="margin-top:2px">GIP EWZ</button></div></div>
+                </div>
+                ${flLinhas.length ? `<table class="bbg-tbl"><thead><tr><th>Pregão</th><th class="num">Estrangeiro</th><th class="num">Institucional</th><th class="num">Pessoa Física</th></tr></thead><tbody>${flLinhas.map((r) => `<tr><td class="tk">${E(r.d)}</td><td class="num ${clsChg(r.est)}">${fmtMi(r.est)}</td><td class="num ${clsChg(r.inst)}">${fmtMi(r.inst)}</td><td class="num ${clsChg(r.pf)}">${fmtMi(r.pf)}</td></tr>`).join('')}</tbody></table>` : ''}
+              </div>
+              <div style="padding:0 10px 10px;border-top:1px solid var(--line-hi)">
                 <div class="hs-stats-title" style="margin:8px 0 6px">Pilares do Termômetro Fiscal (Zero IA · BCB / Tesouro)</div>
                 <table class="bbg-tbl"><thead><tr><th>Pilar</th><th class="num">Valor</th><th class="num">Nota</th><th>Leitura</th></tr></thead><tbody>${pilares.length ? pilares.map((c) => `<tr><td class="tk">${E(c.nome || c.id)}</td><td class="num">${E(c.dado ?? c.valorFmt ?? c.valor ?? '—')}</td><td class="num amb">${E(c.score ?? c.nota ?? '—')}</td><td class="flat">${E(c.faixa_pilar || c.leitura || c.status || '')}</td></tr>`).join('') : '<tr><td colspan="4" class="empty-msg">Sem pilares fiscais carregados.</td></tr>'}</tbody></table>
               </div>
@@ -1627,6 +1787,7 @@
           </section>
         </div>
       </div>`;
+      paintExtremosCanvas();
       return;
     }
 
@@ -1763,22 +1924,20 @@
 
     if (state.fn === 'REL') {
       const s = state.cache.sentimento || {};
-      const itens = extractMarketRows();
-      const bySym = new Map();
-      for (const it of itens) {
-        const k = String(it.s || it.simbolo || it.tk || '').toUpperCase();
-        if (k) bySym.set(k, it);
-      }
+      const bySym = buildQuoteIndex(extractMarketRows());
+      const qOf = (keys) => { for (const k of keys) { if (bySym.has(k)) return bySym.get(k); } return null; };
       const pares = [
-        { par: 'IBOV × USDBRL', a: 'IBOV', b: 'USDBRL', op: '/', rel: 'Inversa clássica', leitura: 'Dólar em alta tende a pressionar Ibovespa e juros longos (DI).' },
-        { par: 'US10Y × US02Y', a: 'US10Y', b: 'US02Y', op: '-', rel: 'Inclinação da Curva EUA', leitura: 'Desinversão ou abertura de 10A sinaliza prêmio fiscal/inflação ou ciclo de cortes.' },
-        { par: 'SPX × DXY', a: 'SPX', b: 'DXY', op: '/', rel: 'Liquidez Global', leitura: 'DXY forte drena liquidez de emergentes e commodities; DXY fraco favorece risco.' },
-        { par: 'EWZ × SPX', a: 'EWZ', b: 'SPX', op: '/', rel: 'Força Relativa Brasil', leitura: 'Mede rotação de fluxo estrangeiro para Brasil frente aos EUA.' },
-        { par: 'PETR4 × WTI', a: 'PETR4', b: 'WTI', op: '/', rel: 'Beta Petróleo', leitura: 'Aderência da Petrobras ao petróleo bruto e prêmio de risco local.' },
-        { par: 'VALE3 × COBRE', a: 'VALE3', b: 'COBRE', op: '/', rel: 'Ciclo China / Metais', leitura: 'Proxy de atividade industrial chinesa e demanda por metálicas.' }
+        { par: 'IBOV × USDBRL', a: 'IBOV', b: 'USDBRL', ka: ['IBOV', 'BMFBOVESPA:IBOV'], kb: ['USDBRL', 'USD/BRL', 'FX_IDC:USDBRL'], op: '/', rel: 'Inversa clássica', leitura: 'Dólar em alta tende a pressionar Ibovespa e juros longos (DI).' },
+        { par: 'US10Y × US02Y', a: 'US10Y', b: 'US02Y', ka: ['US10A', 'US10Y', 'TVC:US10Y'], kb: ['US2A', 'US02Y', 'TVC:US02Y'], op: '-', rel: 'Inclinação da Curva EUA', leitura: 'Desinversão ou abertura de 10A sinaliza prêmio fiscal/inflação ou ciclo de cortes.' },
+        { par: 'SPX × DXY', a: 'SPX', b: 'DXY', ka: ['SPX', 'SP:SPX'], kb: ['DXY', 'TVC:DXY'], op: '/', rel: 'Liquidez Global', leitura: 'DXY forte drena liquidez de emergentes e commodities; DXY fraco favorece risco.' },
+        { par: 'SPX × VIX', a: 'SPX', b: 'VIX', ka: ['SPX', 'SP:SPX'], kb: ['VIX', 'TVC:VIX'], op: '/', rel: 'Regime de Volatilidade', leitura: 'VIX acima de 20 com SPX em queda confirma regime defensivo (risk-off).' },
+        { par: 'BRENT × USDBRL', a: 'BRENT', b: 'USDBRL', ka: ['BRENT', 'ICEEUR:BRN1!'], kb: ['USDBRL', 'USD/BRL', 'FX_IDC:USDBRL'], op: '/', rel: 'Termos de Troca BR', leitura: 'Petróleo forte ajuda balança comercial e Petrobras, mas pressiona inflação global.' },
+        { par: 'OURO × DXY', a: 'OURO', b: 'DXY', ka: ['OURO', 'GOLD', 'TVC:GOLD'], kb: ['DXY', 'TVC:DXY'], op: '/', rel: 'Proteção Real', leitura: 'Ouro forte mesmo com DXY firme indica busca por proteção fiscal/geopolítica.' },
+        { par: 'PETR4 × WTI', a: 'PETR4', b: 'WTI', ka: ['PETR4'], kb: ['WTI', 'NYMEX:CL1!'], op: '/', rel: 'Beta Petróleo', leitura: 'Aderência da Petrobras ao petróleo bruto e prêmio de risco local.' },
+        { par: 'BTC × NDX', a: 'BTC', b: 'NDX', ka: ['BTC', 'BITSTAMP:BTCUSD'], kb: ['NDX', 'NASDAQ:NDX'], op: '/', rel: 'Apetite a Risco / Liquidez', leitura: 'Cripto costuma antecipar expansão ou contração de liquidez em tech (Nasdaq).' }
       ];
-      const b3 = num(s.b3?.score ?? s.b3?.v ?? s.b3);
-      const rg = b3 == null ? 'Neutro' : b3 <= 30 ? 'Risk-Off (Defensivo)' : b3 >= 65 ? 'Risk-On (Construtivo)' : 'Transição / Seletivo';
+      const b3 = num(s.b3?.valor ?? s.b3?.score ?? s.b3?.v ?? s.b3);
+      const rg = b3 == null ? 'Neutro' : b3 <= 30 ? `Risk-Off (Defensivo · B3 ${Math.round(b3)}/100)` : b3 >= 65 ? `Risk-On (Construtivo · B3 ${Math.round(b3)}/100)` : `Transição (B3 ${Math.round(b3)}/100)`;
       ws.innerHTML = `<div class="split-h">
         <div class="split-pane" id="sp-rel-l" style="flex:0 0 62%">
           <section class="pane">
@@ -1792,16 +1951,23 @@
             </div>
             <div class="pane-body">
               <table class="bbg-tbl">
-                <thead><tr><th>Relação</th><th>Mecanismo</th><th>Leitura Operacional</th><th>Ação</th></tr></thead>
-                <tbody>${pares.map((x) => `<tr>
-                  <td class="tk amb">${E(x.par)}</td>
-                  <td><span class="tag-pill">${E(x.rel)}</span></td>
-                  <td style="color:var(--txt-dim)">${E(x.leitura)}</td>
-                  <td style="white-space:nowrap">
-                    <button type="button" class="pbtn" data-hs-preset="${E(x.a)}|${E(x.b)}|${E(x.op)}">Spread HS</button>
-                    <button type="button" class="pbtn" data-open-tk="${E(x.a)}">GIP</button>
-                  </td>
-                </tr>`).join('')}</tbody>
+                <thead><tr><th>Relação</th><th>Agora (Var%)</th><th>Mecanismo</th><th>Leitura Operacional</th><th>Ação</th></tr></thead>
+                <tbody>${pares.map((x) => {
+                  const qa = qOf(x.ka), qb = qOf(x.kb);
+                  const da = qa ? num(qa.d1 ?? qa.var) : null;
+                  const db = qb ? num(qb.d1 ?? qb.var) : null;
+                  const liveHtml = `<span class="${clsChg(da)}">${E(x.a)} ${fmtPct(da)}</span><br><span class="${clsChg(db)}">${E(x.b)} ${fmtPct(db)}</span>`;
+                  return `<tr>
+                    <td class="tk amb">${E(x.par)}</td>
+                    <td class="num" style="white-space:nowrap;font-size:11px">${liveHtml}</td>
+                    <td><span class="tag-pill">${E(x.rel)}</span></td>
+                    <td style="color:var(--txt-dim)">${E(x.leitura)}</td>
+                    <td style="white-space:nowrap">
+                      <button type="button" class="pbtn" data-hs-preset="${E(x.a)}|${E(x.b)}|${E(x.op)}">Spread HS</button>
+                      <button type="button" class="pbtn" data-open-tk="${E(x.a)}">GIP</button>
+                    </td>
+                  </tr>`;
+                }).join('')}</tbody>
               </table>
             </div>
           </section>
@@ -1820,27 +1986,48 @@
 
     if (state.fn === 'HIST') {
       const mh = state.cache.marcosHist || {};
+      const mHist = state.cache.macroHist || {};
       const itens = Array.isArray(mh.itens) ? mh.itens : (Array.isArray(mh.marcos) ? mh.marcos : []);
       const sel = itens[state.histIdx] || itens[0] || null;
       const listHtml = itens.length
-        ? itens.map((m, idx) => `<div class="bib-item${idx === state.histIdx ? ' on' : ''}" data-hist-idx="${idx}"><b>${E(m.titulo || m.nome || m.id || 'Marco ' + (idx + 1))}</b><small>${E(m.periodo || m.data || m.ano || '')}</small></div>`).join('')
+        ? itens.map((m, idx) => {
+            const titulo = m.n || m.titulo || m.nome || m.k || ('Marco ' + (idx + 1));
+            const sub = [m.grp, m.rotulo || m.data].filter(Boolean).join(' · ');
+            return `<div class="bib-item${idx === state.histIdx ? ' on' : ''}" data-hist-idx="${idx}"><b>${E(titulo)}</b><small>${E(sub)}</small></div>`;
+          }).join('')
         : '<div class="empty-msg">Carregando Marcos Históricos (dados-publicos/marcos-historicos.json)…</div>';
 
+      const cur = sel?.cur ? sel.cur + ' ' : '';
+      const dec = Number.isFinite(sel?.casas) ? sel.casas : 2;
+      const openTk = sel ? String(sel.s || sel.k || 'IBOV').replace(/\.SA$/i, '').toUpperCase() : 'IBOV';
+      const macroSeries = mHist.series && typeof mHist.series === 'object' ? Object.entries(mHist.series).map(([k, arr]) => {
+        const list = Array.isArray(arr) ? arr : [];
+        const last = list[list.length - 1];
+        const prev = list.length > 1 ? list[list.length - 2] : null;
+        return last ? { k, d: last.d || last.data || '', v: last.v ?? last.valor, prev: prev?.v ?? prev?.valor } : null;
+      }).filter(Boolean) : [];
+      const MACRO_LABELS = { ipca12: 'IPCA 12m (BR)', divBruta: 'Dívida Bruta / PIB', credPJ: 'Crédito PJ', preCurto: 'Juro Pré Curto', preLongo: 'Juro Pré Longo', nfci: 'Cond. Financeiras EUA (NFCI)', vix: 'VIX (Volatilidade)', cpiEua: 'CPI EUA 12m', ibovUsdMedia5a: 'Ibovespa em USD (vs 5A)' };
+
       const detHtml = sel ? `<div class="bib-detail">
-        <h2>${E(sel.titulo || sel.nome || 'Marco Histórico')}</h2>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <h2>${E(sel.n || sel.titulo || sel.nome || 'Marco Histórico')}</h2>
+          <button type="button" class="pbtn on" data-open-tk="${E(openTk)}">Abrir GIP ${E(openTk)}</button>
+        </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px">
-          ${sel.periodo || sel.data ? `<span class="tag-pill amb">${E(sel.periodo || sel.data)}</span>` : ''}
-          ${sel.categoria ? `<span class="tag-pill">${E(sel.categoria)}</span>` : ''}
+          ${sel.grp ? `<span class="tag-pill amb">${E(sel.grp)}</span>` : ''}
+          ${sel.tipo_marco ? `<span class="tag-pill">${sel.tipo_marco === 'minima' ? 'Marco de Mínima' : sel.tipo_marco === 'maxima' ? 'Marco de Máxima' : E(sel.tipo_marco)}</span>` : ''}
+          ${sel.data ? `<span class="tag-pill">Ref: ${E(sel.data)}</span>` : ''}
+          ${sel.desde_serie ? `<span class="tag-pill">Série desde ${E(sel.desde_serie)}</span>` : ''}
         </div>
-        ${sel.resumo || sel.descricao ? `<p class="lead">${E(sel.resumo || sel.descricao)}</p>` : ''}
+        ${sel.rotulo || sel.resumo || sel.descricao ? `<p class="lead">${E(sel.rotulo || sel.resumo || sel.descricao)}</p>` : ''}
         <div class="card-grid" style="padding:0;margin:10px 0">
-          ${sel.ibov != null ? `<div class="kpi-card"><div class="kpi-lbl">Ibovespa</div><div class="kpi-val ${clsChg(sel.ibov)}">${fmtPct(sel.ibov)}</div></div>` : ''}
-          ${sel.dolar != null ? `<div class="kpi-card"><div class="kpi-lbl">Dólar (USDBRL)</div><div class="kpi-val ${clsChg(sel.dolar)}">${fmtPct(sel.dolar)}</div></div>` : ''}
-          ${sel.spx != null ? `<div class="kpi-card"><div class="kpi-lbl">S&amp;P 500</div><div class="kpi-val ${clsChg(sel.spx)}">${fmtPct(sel.spx)}</div></div>` : ''}
-          ${sel.quedaPct != null ? `<div class="kpi-card"><div class="kpi-lbl">Drawdown / Movimento</div><div class="kpi-val dn">${fmtPct(sel.quedaPct)}</div></div>` : ''}
+          ${sel.preco != null ? `<div class="kpi-card"><div class="kpi-lbl">Preço Atual</div><div class="kpi-val amb">${E(cur)}${fmtN(sel.preco, dec)}</div><div class="kpi-sub">${E(sel.periodicidade || 'semanal')}</div></div>` : ''}
+          ${sel.percentil != null ? `<div class="kpi-card"><div class="kpi-lbl">Percentil Histórico</div><div class="kpi-val ${sel.percentil <= 20 ? 'dn' : sel.percentil >= 80 ? 'up' : 'amb'}">${Math.round(sel.percentil)}%</div><div class="kpi-sub">na série desde ${E(String(sel.desde_serie || '').slice(0, 4))}</div></div>` : ''}
+          ${sel.dist_topo_pct != null ? `<div class="kpi-card"><div class="kpi-lbl">Distância do Topo</div><div class="kpi-val ${clsChg(sel.dist_topo_pct)}">${fmtPct(sel.dist_topo_pct)}</div><div class="kpi-sub">Máx: ${E(cur)}${fmtN(sel.max_serie, dec)}</div></div>` : ''}
+          ${sel.dist_fundo_pct != null ? `<div class="kpi-card"><div class="kpi-lbl">Distância do Fundo</div><div class="kpi-val ${clsChg(sel.dist_fundo_pct)}">${fmtPct(sel.dist_fundo_pct)}</div><div class="kpi-sub">Mín: ${E(cur)}${fmtN(sel.min_serie, dec)}</div></div>` : ''}
         </div>
-        ${Array.isArray(sel.ativos) && sel.ativos.length ? `<table class="bbg-tbl" style="margin-top:10px"><thead><tr><th>Ativo</th><th class="num">Início</th><th class="num">Fundo/Pico</th><th class="num">Var%</th><th>Ação</th></tr></thead><tbody>${sel.ativos.map((a) => `<tr><td class="tk">${E(a.tk || a.nome || a.simbolo)}</td><td class="num">${fmtN(a.ini ?? a.antes, 2)}</td><td class="num">${fmtN(a.fim ?? a.fundo ?? a.depois, 2)}</td><td class="num ${clsChg(a.varPct ?? a.var)}">${fmtPct(a.varPct ?? a.var)}</td><td><button type="button" class="pbtn" data-open-tk="${E(a.tk || 'IBOV')}">GIP</button></td></tr>`).join('')}</tbody></table>` : ''}
-        ${sel.licao || sel.contexto ? `<div class="bib-box" style="margin-top:12px"><h4>Contexto &amp; Lição Histórica</h4><p style="font-size:12px;line-height:1.5">${E(sel.licao || sel.contexto)}</p></div>` : ''}
+        ${Array.isArray(sel.b3) && sel.b3.length ? `<div class="bib-box" style="margin-top:10px"><h4>Ativos B3 Relacionados</h4><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${sel.b3.map((b) => `<button type="button" class="pbtn" data-open-tk="${E(b)}">${E(b)}</button>`).join('')}</div></div>` : ''}
+        ${macroSeries.length ? `<div style="margin-top:14px"><div class="hs-stats-title" style="margin-bottom:6px">Séries Macro Históricas (desde ${E(mHist.inicio || '2000')})</div><table class="bbg-tbl"><thead><tr><th>Indicador</th><th class="num">Último</th><th class="num">Anterior</th><th class="num">Data</th></tr></thead><tbody>${macroSeries.map((r) => `<tr><td class="tk">${E(MACRO_LABELS[r.k] || r.k)}</td><td class="num amb">${fmtN(r.v, 2)}</td><td class="num flat">${fmtN(r.prev, 2)}</td><td class="num flat">${E(r.d)}</td></tr>`).join('')}</tbody></table></div>` : ''}
       </div>` : '<div class="empty-msg">Selecione um marco histórico à esquerda.</div>';
 
       ws.innerHTML = `<div class="split-h">
@@ -1870,29 +2057,55 @@
 
     if (state.fn === 'CEN') {
       const CENARIOS = [
-        { id: 'dolar_alta', nome: 'Dólar sobe forte (+1,5% ou mais)', driver: 'USDBRL / DXY', impacto: [
-          ['Ibovespa (IBOV)', 'Pressão de venda', 'dn', 'IBOV'],
-          ['Curva DI (DI1F29/31)', 'Abertura de taxas', 'dn', 'COPOM'],
-          ['Exportadoras (VALE3, SUZB3, WEGE3)', 'Defesa / Receita em USD', 'up', 'WEGE3'],
-          ['Domésticas / Varejo', 'Maior sensibilidade negativa', 'dn', 'IBOV']
-        ], nota: 'Cenário condicional baseado em dinâmica histórica de prêmio de risco e fluxo cambial; não é previsão.' },
-        { id: 'us10y_alta', nome: 'Treasury 10A EUA abre forte (+10 pb)', driver: 'US10Y / Fed', impacto: [
+        { id: 'us10y_alta', nome: 'Juros americanos sobem (US10Y ↑)', driver: 'US10Y / Fed', impacto: [
           ['Nasdaq / Growth (NDX)', 'Compressão de múltiplos', 'dn', 'NDX'],
           ['Dólar Global (DXY)', 'Fortalecimento', 'up', 'DXY'],
-          ['Emergentes / EWZ', 'Saída de fluxo estrangeiro', 'dn', 'EWZ'],
-          ['Ouro (OURO)', 'Pressão por juro real maior', 'dn', 'OURO']
-        ], nota: 'Abertura abrupta do juro longo americano aperta condições financeiras globais.' },
-        { id: 'petroleo_alta', nome: 'Petróleo Brent/WTI dispara (+3%+)', driver: 'BRENT / WTI', impacto: [
+          ['Curva DI Brasil', 'Abertura na ponta longa', 'dn', 'COPOM'],
+          ['Emergentes / IBOV', 'Saída de fluxo estrangeiro', 'dn', 'IBOV']
+        ], nota: 'Gatilhos típicos: leilões fracos do Tesouro EUA, CPI/PCE acima do esperado ou discurso duro do Fed.' },
+        { id: 'us10y_queda', nome: 'Juros americanos caem (US10Y ↓)', driver: 'US10Y / Fed', impacto: [
+          ['Nasdaq / S&P 500', 'Alívio na taxa de desconto', 'up', 'SPX'],
+          ['Ouro (GOLD)', 'Menor custo de oportunidade', 'up', 'OURO'],
+          ['Dólar (USDBRL)', 'Alívio cambial em emergentes', 'dn', 'USDBRL'],
+          ['Ibovespa / Small Caps', 'Rotação pró-risco', 'up', 'IBOV']
+        ], nota: 'Atenção à causa: queda de US10Y por desinflação favorece bolsas; por recessão pode pesar em lucros.' },
+        { id: 'dolar_alta', nome: 'Dólar sobe forte (USDBRL ↑)', driver: 'USDBRL / DXY', impacto: [
+          ['Ibovespa (IBOV)', 'Pressão de venda', 'dn', 'IBOV'],
+          ['Curva DI (DI1F29/31)', 'Abertura de taxas', 'dn', 'COPOM'],
+          ['Exportadoras (VALE3, SUZB3, WEGE3)', 'Defesa / Receita em USD', 'up', 'VALE3'],
+          ['Domésticas / Varejo', 'Maior sensibilidade negativa', 'dn', 'LREN3']
+        ], nota: 'Cenário condicional baseado em dinâmica histórica de prêmio de risco e fluxo cambial; não é previsão.' },
+        { id: 'dolar_queda', nome: 'Dólar cai forte (USDBRL ↓)', driver: 'USDBRL / Fluxo', impacto: [
+          ['Ibovespa / Domésticas', 'Alívio inflacionário e entrada de fluxo', 'up', 'IBOV'],
+          ['Curva DI', 'Fechamento de taxas futuras', 'up', 'COPOM'],
+          ['Exportadoras (SUZB3, VALE3)', 'Pressão de curto prazo na conversão', 'dn', 'SUZB3']
+        ], nota: 'Comum em dias de fluxo gringo na B3, diferencial de juros atrativo ou DXY em queda.' },
+        { id: 'petroleo_alta', nome: 'Petróleo Brent/WTI sobe (BRENT ↑)', driver: 'BRENT / WTI', impacto: [
           ['PETR4 / PRIO3', 'Fluxo comprador direto', 'up', 'PETR4'],
           ['Inflação Implícita / DI', 'Pressão altista em combustíveis', 'dn', 'COPOM'],
           ['Aéreas / Transporte', 'Compressão de margem', 'dn', 'IBOV']
         ], nota: 'Choques de oferta de energia elevam receita de petroleiras mas pressionam inflação.' },
-        { id: 'spx_queda', nome: 'S&P 500 cai forte (-1,5%+) com VIX em alta', driver: 'SPX / VIX', impacto: [
+        { id: 'petroleo_queda', nome: 'Petróleo cai forte (BRENT ↓)', driver: 'BRENT / WTI', impacto: [
+          ['PETR4 / PRIO3', 'Compressão de margens esperadas', 'dn', 'PETR4'],
+          ['Inflação / Curva DI', 'Alívio em combustíveis e juros', 'up', 'COPOM'],
+          ['Consumo / Transportes', 'Redução de custo logístico', 'up', 'RENT3']
+        ], nota: 'Quedas bruscas de petróleo frequentemente sinalizam desaceleração de demanda chinesa ou global.' },
+        { id: 'spx_queda', nome: 'Bolsa americana cai forte (SPX ↓)', driver: 'SPX / VIX', impacto: [
           ['VIX', 'Expansão rápida de vol', 'up', 'VIX'],
-          ['EWZ / Ibovespa', 'Aversão a risco global', 'dn', 'EWZ'],
-          ['Bitcoin (BTCUSD)', 'Correlação com liquidez', 'dn', 'BTCUSD'],
+          ['EWZ / Ibovespa', 'Aversão a risco global', 'dn', 'IBOV'],
+          ['Bitcoin (BTC)', 'Correlação com liquidez', 'dn', 'BTC'],
           ['USDBRL', 'Busca por proteção em dólar', 'up', 'USDBRL']
         ], nota: 'Em dias de risk-off agudo, correlações entre ativos de risco convergem para 1.' },
+        { id: 'vix_alta', nome: 'Medo sobe · VIX dispara (VIX ↑)', driver: 'VIX', impacto: [
+          ['S&P 500 / Nasdaq 100', 'Desalavancagem rápida', 'dn', 'SPX'],
+          ['Ouro (GOLD)', 'Busca por proteção', 'up', 'OURO'],
+          ['USDBRL', 'Busca por proteção em dólar', 'up', 'USDBRL']
+        ], nota: 'VIX acima de 20–25 indica estresse elevado; reduzir tamanho de posição e alavancagem.' },
+        { id: 'ouro_alta', nome: 'Ouro sobe forte (OURO ↑)', driver: 'OURO / DXY', impacto: [
+          ['Mineradoras / Metais', 'Fluxo para ativos reais', 'up', 'VALE3'],
+          ['DXY / Juros Reais', 'Recuo ou estresse fiscal', 'dn', 'DXY'],
+          ['Ibovespa / Hedge', 'Demanda por reserva de valor', 'amb', 'IBOV']
+        ], nota: 'Alta sustentada do ouro sinaliza hedge contra dívida soberana, geopolítica ou corte de juros reais.' },
         { id: 'selic_corte', nome: 'Curva DI fecha (-15 pb) / Ciclo de cortes', driver: 'COPOM / DI', impacto: [
           ['Small Caps / Imobiliário', 'Alívio financeiro e valuation', 'up', 'IBOV'],
           ['Utilities / Elétricas', 'Prêmio de dividendos atrativo', 'up', 'ELET3'],
@@ -1997,7 +2210,7 @@
         <div class="split-pane" id="sp-pq-r" style="flex:1">
           <section class="pane">
             <div class="pane-hd"><div class="pane-title">Notícias dos Ativos Comparados</div></div>
-            <div class="pane-body">${renderNewsHtml(tks[0])}</div>
+            <div class="pane-body">${renderNewsHtml(tks, rows.map((r) => lookupFicha(state.cache.fundBr, r.tk)?.empresa || ''))}</div>
           </section>
         </div>
       </div>`;
@@ -2069,7 +2282,7 @@
       } else if (state.fn === 'COPOM') {
         await Promise.all([ensureJuros(force), ensureFocus(), ensureFiscal(), ensureArcabouco(), ensureMacroGlobal()]);
       } else if (state.fn === 'PULSO') {
-        await Promise.all([ensureSentimento(force), ensureFiscal(), ensureArcabouco(), ensureCiclo(), ensureNoticias(force)]);
+        await Promise.all([ensureSentimento(force), ensureFiscal(), ensureArcabouco(), ensureExtremos(force), ensureFluxo(force), ensureEwz(force), ensureCiclo(), ensureNoticias(force)]);
       } else if (state.fn === 'NEWS') {
         await ensureNoticias(force);
       } else if (state.fn === 'ECO') {
@@ -2077,9 +2290,9 @@
       } else if (state.fn === 'REL') {
         await Promise.all([ensureSentimento(force), ensureCotacoes(force)]);
       } else if (state.fn === 'HIST') {
-        await Promise.all([ensureMarcosHist(), ensureMacroHist()]);
+        await Promise.all([ensureMarcosHist(), ensureMacroHist(), ensureCiclo()]);
       } else if (state.fn === 'PESQ') {
-        await Promise.all([ensureFichasBr(), ensureFundBr(), ensureNoticias(force)]);
+        await Promise.all([ensureFichasBr(), ensureFundBr(), ensureFiis(), ensureNoticias(force)]);
       }
       renderWorkspace();
       setStatus('Cloudflare · ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), 'ok');
@@ -2251,6 +2464,12 @@
     const cenIt = t.closest('[data-cen-id]');
     if (cenIt) {
       state.cenKey = cenIt.dataset.cenId;
+      renderWorkspace();
+      return;
+    }
+    const extBtn = t.closest('[data-ext-id]');
+    if (extBtn) {
+      state.extId = extBtn.dataset.extId;
       renderWorkspace();
       return;
     }
