@@ -70,7 +70,7 @@ function cor(d, num, modo, esc0) {
   if (!MODOS[modo]) return null;
   const v = valor(d, num, modo);
   if (v == null) return { c: '#262626', v: null, txt: 'sem dado', curto: '—' };
-  if (modo === 'ciclo') return { c: COR_CICLO[v.fase] || COR_CICLO.parado, v: null, txt: NOME_FASE[v.fase] + (v.m6 ? ` (${sinal(v.m6.pb, 0)} pb em 6 meses)` : ''), curto: v.m6 ? sinal(v.m6.pb, 0) : '0' };
+  if (modo === 'ciclo') { const f = v.movimento_atual || v.fase; return { c: COR_CICLO[f] || COR_CICLO.parado, v: null, txt: (NOME_FASE[f] || f) + (v.m6 ? ` (${sinal(v.m6.pb, 0)} pb em 6 meses)` : ''), curto: v.m6 ? sinal(v.m6.pb, 0) : '0' }; }
   if (modo === 'surp') {
     const lado = v.v >= 0.25 ? 'acima' : v.v <= -0.25 ? 'abaixo' : null;
     const c = lado ? `rgba(${COR_SURP[lado]},${(0.3 + 0.6 * Math.min(1, Math.abs(v.v) / 1.5)).toFixed(2)})` : COR_SURP.neutro;
@@ -91,7 +91,8 @@ function placarCiclo(d) {
     if (vistos.has(chave)) continue;
     vistos.add(chave);
     const nome = EURO.has(k) || k === 'XM' ? 'Zona do Euro' : p.n;
-    (out[p.ciclo.fase] || out.parado).push({ num: chave, n: nome, pb: p.ciclo.m6?.pb ?? 0 });
+    const fCiclo = p.ciclo.movimento_atual || p.ciclo.fase;
+    (out[fCiclo] || out.parado).push({ num: chave, n: nome, pb: p.ciclo.m6?.pb ?? 0 });
     out.total++;
     if (p.ciclo.ate > out.ate) out.ate = p.ciclo.ate;
   }
@@ -112,9 +113,18 @@ function linhasPais(d, num) {
   const L = [];
   const add = (nome, x, extra = '') => { if (x && Number.isFinite(x.v)) L.push([nome, nf(x.v) + '%' + extra, x.ant != null ? nf(x.ant) : '—', periodo(x.per), x.fonte || '']); };
   add(EURO.has(num) ? 'Juros do BCE' : 'Juros básicos', p.juros, p.juros?.antigo ? ' (série parada)' : '');
-  if (p.ciclo) L.push(['Ciclo: ' + NOME_FASE[p.ciclo.fase], p.ciclo.m6 ? sinal(p.ciclo.m6.pb, 0) + ' pb (6m)' : '—', p.ciclo.m12 ? sinal(p.ciclo.m12.pb, 0) + ' pb (12m)' : '—', periodo(p.ciclo.ate), 'saldo dos movimentos, série do BIS']);
+  if (p.ciclo) {
+    const fCiclo = p.ciclo.movimento_atual || p.ciclo.fase;
+    const fonteCiclo = p.ciclo.tendencia_6m ? ('6m: ' + p.ciclo.tendencia_6m + ' · BIS') : 'saldo dos movimentos, série do BIS';
+    L.push(['Ciclo: ' + (NOME_FASE[fCiclo] || fCiclo), p.ciclo.m6 ? sinal(p.ciclo.m6.pb, 0) + ' pb (6m)' : '—', p.ciclo.m12 ? sinal(p.ciclo.m12.pb, 0) + ' pb (12m)' : '—', periodo(p.ciclo.ate), fonteCiclo]);
+  }
   add('Inflação (12 meses)', p.infl);
-  if (p.juroReal) L.push(['Juro real', sinal(p.juroReal.v) + '%', '—', periodo(p.juroReal.per), 'juros − inflação 12 meses']);
+  if (p.juroReal && Number.isFinite(p.juroReal.v)) {
+    L.push(['Juro real', sinal(p.juroReal.v) + '%', p.juroReal.ant != null ? sinal(p.juroReal.ant) : '—', periodo(p.juroReal.per), p.juroReal.fonte || 'juros − inflação 12 meses']);
+  }
+  if (p.juroRealExAnte?.disponivel && Number.isFinite(p.juroRealExAnte.v)) {
+    L.push(['Juro real Ex-Ante (12m)', sinal(p.juroRealExAnte.v) + '%', '—', periodo(p.juroRealExAnte.per), p.juroRealExAnte.fonte || 'Expectativa 12m']);
+  }
   add('Desemprego', p.des);
   add('PIB (crescimento)', p.pib);
   add('Dívida bruta / PIB', p.divida);
@@ -176,7 +186,7 @@ function resumoJuros(d, sel) {
   ${pl.subindo.length ? `<p class="mg-lin"><b>Subindo:</b> ${lista(pl.subindo)}</p>` : ''}
   ${rk.length ? `<div class="trsec">Juro real comparado</div>
   <div class="mg-tab"><table class="mg-t"><thead><tr><th>#</th><th>País</th><th class="num">Juro real</th><th class="num">Juros</th><th class="num">Inflação</th></tr></thead><tbody>${linhas}</tbody></table></div>
-  <p class="mg-nota mut">Juro real = juros básicos − inflação dos últimos 12 meses (inflação passada, não a esperada). ${rk.length} economias${posBr >= 0 ? `; o Brasil está em ${posBr + 1}º` : ''}. Países do euro aparecem uma vez, como Zona do Euro.</p>` : ''}
+  <p class="mg-nota mut">Juro real Ex-Post (Fisher) entre juros básicos e inflação observada em 12 meses (inflação passada, não a esperada). ${rk.length} economias${posBr >= 0 ? `; o Brasil está em ${posBr + 1}º` : ''}. Países do euro aparecem uma vez, como Zona do Euro.</p>` : ''}
 </div>`;
 }
 

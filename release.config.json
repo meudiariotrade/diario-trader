@@ -1,5 +1,9 @@
 {
+<<<<<<< ours
   "version": 1574,
+=======
+  "version": 1573,
+>>>>>>> theirs
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",

@@ -291,14 +291,15 @@
     if (!rows.length && (sym.disp === 'US10Y' || sym.disp === 'US02Y' || sym.disp === 'USGG10YR' || sym.disp === 'USGG2YR')) {
       const fred = await ensureFred();
       const sKey = sym.disp.includes('2') ? 'DGS2' : 'DGS10';
-      const arr = fred?.series?.[sKey]?.dados || fred?.[sKey] || [];
+      const rawSeries = fred?.series?.[sKey];
+      const arr = Array.isArray(rawSeries) ? rawSeries : (rawSeries?.dados || fred?.[sKey] || []);
       if (Array.isArray(arr) && arr.length) {
         rows = arr.map((it) => {
           const dt = Array.isArray(it) ? it[0] : (it.d || it.date);
           const val = Number(Array.isArray(it) ? it[1] : (it.v ?? it.value));
           const ts = Math.floor(Date.parse(dt + 'T16:00:00Z') / 1000);
           return { t: ts, o: val, h: val, l: val, c: val, v: 0 };
-        }).filter((x) => x.t > 0 && Number.isFinite(x.c));
+        }).filter((x) => x.t > 0 && Number.isFinite(x.c)).sort((a, b) => a.t - b.t);
       }
     }
 
@@ -1215,6 +1216,31 @@
     return bySym;
   }
 
+  function fredFallbackQuote(tk) {
+    const u = String(tk || '').trim().toUpperCase();
+    const is10 = u === 'US10Y' || u === 'US10A' || u === 'TVC:US10Y' || u === 'USGG10YR';
+    const is2 = u === 'US02Y' || u === 'US2A' || u === 'TVC:US02Y' || u === 'USGG2YR';
+    if (!is10 && !is2) return null;
+    const sKey = is2 ? 'DGS2' : 'DGS10';
+    const rawSeries = state.cache.fredEua?.series?.[sKey];
+    const arr = Array.isArray(rawSeries) ? rawSeries : (rawSeries?.dados || state.cache.fredEua?.[sKey] || []);
+    if (Array.isArray(arr) && arr.length) {
+      const last = arr[arr.length - 1];
+      const prev = arr.length >= 2 ? arr[arr.length - 2] : null;
+      const px = num(Array.isArray(last) ? last[1] : (last?.v ?? last?.value));
+      const pv = prev ? num(Array.isArray(prev) ? prev[1] : (prev?.v ?? prev?.value)) : null;
+      if (px !== null) {
+        const chg = (pv !== null && pv !== 0) ? ((px / pv) - 1) * 100 : null;
+        return { px, d1: chg, dp: 2, fonte: 'FRED ' + sKey };
+      }
+    }
+    if (is10) {
+      const u10 = num(state.cache.us10yHist?.atual?.us10y ?? state.cache.commodities?.painel_macro?.us10y);
+      if (u10 !== null) return { px: u10, d1: null, dp: 2, fonte: 'FRED DGS10' };
+    }
+    return null;
+  }
+
   function renderWeiTable(compact) {
     const defaults = [
       { grp: 'Américas', tk: 'IBOV', nm: 'Ibovespa B3', keys: ['IBOV', 'BMFBOVESPA:IBOV'] },
@@ -1235,6 +1261,7 @@
     const rows = defaults.map((d) => {
       let hit = null;
       for (const k of d.keys) { if (bySym.has(k)) { hit = bySym.get(k); break; } }
+      if (!hit) hit = fredFallbackQuote(d.tk);
       const px = hit ? num(hit.px ?? hit.preco ?? hit.ultimo ?? hit.v) : null;
       const chg = hit ? num(hit.d1 ?? hit.var ?? hit.variacao ?? hit.chgPct) : null;
       const dec = hit && Number.isFinite(hit.dp) ? hit.dp : resolveSymbol(d.tk).dec;
@@ -2025,7 +2052,7 @@
               <table class="bbg-tbl">
                 <thead><tr><th>Relação</th><th>Agora (Var%)</th><th>Mecanismo</th><th>Leitura Operacional</th><th>Ação</th></tr></thead>
                 <tbody>${pares.map((x) => {
-                  const qa = qOf(x.ka), qb = qOf(x.kb);
+                  const qa = qOf(x.ka) || fredFallbackQuote(x.a), qb = qOf(x.kb) || fredFallbackQuote(x.b);
                   const da = qa ? num(qa.d1 ?? qa.var) : null;
                   const db = qb ? num(qb.d1 ?? qb.var) : null;
                   const liveHtml = `<span class="${clsChg(da)}">${E(x.a)} ${fmtPct(da)}</span><br><span class="${clsChg(db)}">${E(x.b)} ${fmtPct(db)}</span>`;
@@ -2372,7 +2399,7 @@
         }
         state.hsData = { aligned, stats: calcSpreadStats(aligned) };
       } else if (state.fn === 'LAUNCHPAD' || state.fn === 'WEI' || state.fn === 'CMDS' || state.fn === 'WCRS' || state.fn === 'WB') {
-        await Promise.all([ensureCotacoes(force), ensureCommodities(), ensureMacroGlobal(), state.fn === 'WB' ? ensureUs10yHist() : null]);
+        await Promise.all([ensureCotacoes(force), ensureCommodities(), ensureMacroGlobal(), ensureFred(), state.fn === 'WB' ? ensureUs10yHist() : null]);
       } else if (state.fn === 'FLUXO') {
         await Promise.all([ensureFluxo(force), ensureEwz(force)]);
       } else if (state.fn === 'MAPA') {
@@ -2386,7 +2413,7 @@
       } else if (state.fn === 'ECO') {
         await ensureAgenda(force);
       } else if (state.fn === 'REL') {
-        await Promise.all([ensureSentimento(force), ensureCotacoes(force)]);
+        await Promise.all([ensureSentimento(force), ensureCotacoes(force), ensureFred()]);
       } else if (state.fn === 'HIST') {
         await Promise.all([ensureMarcosHist(), ensureMacroHist(), ensureCiclo()]);
       } else if (state.fn === 'PESQ') {

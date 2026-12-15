@@ -9,19 +9,31 @@
   "lang": "pt-BR",
   "icons": [
     {
+<<<<<<< ours
       "src": "icon-192.png?v=1574",
+=======
+      "src": "icon-192.png?v=1573",
+>>>>>>> theirs
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
+<<<<<<< ours
       "src": "icon-512.png?v=1574",
+=======
+      "src": "icon-512.png?v=1573",
+>>>>>>> theirs
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
+<<<<<<< ours
       "src": "icon-512.png?v=1574",
+=======
+      "src": "icon-512.png?v=1573",
+>>>>>>> theirs
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

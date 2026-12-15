@@ -192,3 +192,36 @@ test('12. Regressao: Aurea, Conselho e Research consomem o mesmo DiarioTerminalS
   assert.ok(cd.includes('DiarioTerminalSnapshot'));
   assert.ok(rh.includes('DiarioTerminalSnapshot'));
 });
+<<<<<<< ours
+=======
+
+test('13. Terminal WEI/REL/GIP fallback FRED (DGS10/DGS2) e WMAP exibem Fisher, Ex-Ante e ciclo duplo', async () => {
+  const fredScript = fs.readFileSync('scripts/atualizar-fred-eua.mjs', 'utf8');
+  assert.match(fredScript, /'DGS2'/);
+  const termJs = fs.readFileSync('src/terminal-pro-v1563.js', 'utf8');
+  assert.match(termJs, /Array\.isArray\(rawSeries\)/);
+  assert.match(termJs, /function fredFallbackQuote\(tk\)/);
+  const MG = require('../src/shared/macro-global-v1315.js');
+  const mock = {
+    paises: {
+      '076': {
+        n: 'Brasil',
+        juros: { v: 13.75, ant: 13.75, per: '2026-11', fonte: 'BIS' },
+        infl: { v: 4.63, ant: 4.58, per: '2026-10', fonte: 'BIS' },
+        juroReal: { v: 8.52, per: '2026-10', fonte: 'cálculo Fisher: juros básicos vs inflação 12 meses' },
+        juroRealExAnte: { disponivel: true, v: 9.01, per: '2026-12-11', fonte: 'Focus BCB (12m)' },
+        ciclo: { fase: 'parado', movimento_atual: 'parado', tendencia_6m: 'expansionista', m6: { pb: -75 }, m12: { pb: -125 }, ate: '2026-11' }
+      }
+    }
+  };
+  const linhas = MG.linhasPais(mock, '076');
+  const jr = linhas.find((x) => x[0] === 'Juro real');
+  const jrEa = linhas.find((x) => x[0] === 'Juro real Ex-Ante (12m)');
+  const cic = linhas.find((x) => x[0].startsWith('Ciclo:'));
+  assert.equal(jr[1], '+8,52%');
+  assert.match(jr[4], /Fisher/);
+  assert.equal(jrEa[1], '+9,01%');
+  assert.equal(cic[0], 'Ciclo: parado');
+  assert.match(cic[4], /expansionista/);
+});
+>>>>>>> theirs

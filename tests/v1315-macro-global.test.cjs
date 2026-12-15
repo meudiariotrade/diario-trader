@@ -89,7 +89,11 @@ test('v1315: coletor lê BIS, Eurostat e FMI e calcula o ciclo de juros', async 
   assert.equal(out.paises['380'].juros.fonte, 'BIS (BCE)');
   assert.equal(out.paises['380'].des.v, 6.5);
   assert.equal(out.paises.XM.des.v, 6.6);
+<<<<<<< ours
   assert.equal(out.paises['380'].juroReal.v, -2.89); // v1573: Fisher (1,025/1,0555-1), não mais subtração simples
+=======
+  assert.equal(out.paises['380'].juroReal.v, -2.89);
+>>>>>>> theirs
 });
 
 test('v1315: mapa do Terminal usa os modos novos, o raio-X e a hidratação; módulo carregado no app', () => {
