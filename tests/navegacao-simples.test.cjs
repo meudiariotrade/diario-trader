@@ -23,7 +23,7 @@ test('navegação simples: seis caminhos preservam ações, gráfico salvo e ace
  await expect(app.locator('#dt1563-embed-frame')).toBeVisible();
  await expect(app.locator('#v421-gp')).toBeHidden();
  // Mercado começa nas cotações; Agenda continua sendo uma ação direta.
- await p.locator('[data-dt393-action="menu"]').first().click().then(()=>p.locator('#dt394-drawer [data-dt393-route="mercado"]').first().click());
+ await p.locator('#v4-bnav [data-dt393-action="menu"]').first().click().then(()=>p.locator('#dt394-drawer [data-dt393-route="mercado"]').first().click()); // v1573: head global oculto no Terminal mobile; menu pela barra inferior (Mais)
  await expect(app.locator('.dt395-native-mercado')).toHaveAttribute('data-m403-sub','cq');
  await expect(app.locator('.market-sources')).toHaveCount(1);
  await expect(app.locator('.m408-workspace')).toHaveCount(0);

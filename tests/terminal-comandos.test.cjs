@@ -20,7 +20,7 @@ test('Terminal não oferece nem executa atalhos para telas externas, inclusive F
  await p.evaluate(()=>{TerminalResearch.open('fluxo');trTela('FLUXO');trAtivo?.('EWZ')});
  assert.equal(await p.locator('dialog[open]').count(),0);
  assert.equal(await p.evaluate(()=>tab),'term');
- await p.locator('[data-dt393-action="menu"]').first().click().then(()=>p.locator('#dt394-drawer [data-dt393-route="mercado"]').first().click());
+ await p.locator('#v4-bnav [data-dt393-action="menu"]').first().click().then(()=>p.locator('#dt394-drawer [data-dt393-route="mercado"]').first().click()); // v1573: head global oculto no Terminal mobile; menu pela barra inferior (Mais)
  await p.evaluate(()=>TerminalResearch.open('fluxo'));
  await expect(p.locator('dialog[open]')).toHaveCount(1);
  assert.deepEqual(errors,[]);
