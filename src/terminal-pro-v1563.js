@@ -2168,7 +2168,7 @@
     if (root.opener && !root.opener.closed) {
       try { root.opener.focus(); return; } catch {}
     }
-    root.open('./index.html', 'diario_trader_app');
+    root.location.assign('./index.html');
   });
 
   // Relógio BRT ao vivo
