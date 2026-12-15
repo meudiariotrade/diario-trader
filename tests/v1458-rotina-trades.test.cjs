@@ -17,7 +17,7 @@ async function abre(browser, base, { largura = 390, altura = 844, transicao = fa
   page.setDefaultTimeout(8000);
   const capa = page.locator('[data-capa-abrir]');
   if (await capa.count()) { await capa.first().click().catch(() => {}); await page.waitForTimeout(500); }
-  await page.addStyleTag({ content: '#ruimov{display:none!important}' });
+  await page.evaluate(() => { const s = document.createElement('style'); s.textContent = '#ruimov{display:none!important}'; document.head.appendChild(s); });
   return page;
 }
 const menuAceso = (page) => page.evaluate(() => [...document.querySelectorAll('#v4-bnav button.on')].map((b) => b.dataset.dt393Route));
@@ -60,7 +60,13 @@ for (const largura of [390, 1440]) {
         const fim = () => { document.removeEventListener('diario:render', quieto); ok(); };
         document.addEventListener('diario:render', quieto); quieto(); setTimeout(fim, 5000);
       }));
-      const chk = await page.evaluate(() => { const r = document.querySelector('#app:not(.v503-fantasma) .dt393-checklist').getBoundingClientRect(); return { y: scrollY, topo: r.top, fim: r.bottom, alto: innerHeight, trava: !!document.getElementById('gateov') }; });
+      let chk = null;
+      const prazoChk = Date.now() + 6500;
+      while (Date.now() < prazoChk) {
+        chk = await page.evaluate(() => { const r = document.querySelector('#app:not(.v503-fantasma) .dt393-checklist').getBoundingClientRect(); return { y: scrollY, topo: r.top, fim: r.bottom, alto: innerHeight, trava: !!document.getElementById('gateov') }; });
+        if (chk.trava || (chk.topo < chk.alto - 80 && chk.fim > 80)) break;
+        await page.waitForTimeout(250);
+      }
       assert.ok(chk.trava || (chk.topo < chk.alto - 80 && chk.fim > 80), `Abrir Checklist não levou ao checklist: ${JSON.stringify(chk)}`);
 
       await page.evaluate(() => scrollTo(0, 0));

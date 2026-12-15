@@ -15791,15 +15791,22 @@ Validação do app: atenção a ` +
         if (!re) return;
         (Q.preventDefault(),
           Q.stopPropagation(),
-          re.dataset.cen && (t.cn.k = re.dataset.cen),
-          irPara("term"));
+          re.dataset.cen && (t.cn.k = re.dataset.cen));
         let ie = re.dataset.sw;
+        let tksPesq = "";
         if (ie === "PESQ") {
           const R = ke(Le().a, 3).map((me) => me[0]),
             z = (a().mon || []).filter((me) => /^[A-Z]{4}\d{1,2}$/.test(me)),
             oe = [...new Set(R.concat(z))].slice(0, 3);
-          ie = "PESQ " + (oe.length >= 2 ? oe.join(" ") : "PETR4 PRIO3 VALE3");
+          tksPesq = (oe.length >= 2 ? oe : ["PETR4", "PRIO3", "VALE3"]).join(",");
+          ie = "PESQ " + tksPesq.replace(/,/g, " ");
         }
+        if (window.DiarioTerminalPro && typeof window.DiarioTerminalPro.abrir === "function") {
+          const fnKey = String(re.dataset.sw || "REL").toUpperCase();
+          window.DiarioTerminalPro.abrir({ fn: fnKey, cen: re.dataset.cen || "", tks: tksPesq });
+          return;
+        }
+        irPara("term");
         /* v1457: no celular o Terminal abre no gráfico e o painel pedido ficava escondido atrás dele.
            Lá o comando vai direto para o painel de leitura do Terminal (Relações, Biblioteca, Cenários, Pesquisa). */
         const abre = (n) => {

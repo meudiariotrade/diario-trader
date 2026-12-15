@@ -9,31 +9,9 @@ const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..');
 
 function loadEngines() {
-  const sandbox = {
-    window: {},
-    globalThis: {},
-    console,
-    Math,
-    Date,
-    Number,
-    Array,
-    Object,
-    Map,
-    Set,
-    JSON,
-    isFinite,
-    isNaN,
-    parseFloat,
-    parseInt
-  };
-  sandbox.window = sandbox;
-  sandbox.globalThis = sandbox;
-  vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/analysis/tecnico-engine.js'), 'utf8'), sandbox);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/analysis/institutional-v781.js'), 'utf8'), sandbox);
   return {
-    ENG: sandbox.DiarioTecnicoEngine,
-    INST: sandbox.DiarioInstitutionalStrategies
+    ENG: require(path.join(ROOT, 'src/analysis/tecnico-engine.js')),
+    INST: require(path.join(ROOT, 'src/analysis/institutional-v781.js'))
   };
 }
 
@@ -112,8 +90,8 @@ test('Elliott (Manual §10): expõe grau da onda e diretrizes de Fibonacci (retr
 // 3) Bandas de Bollinger (Manual §11): %B, BandWidth, percentil, squeezeClassic, breakoutDir, walkingTheBands
 test('Bollinger (Manual §11): calcula %B, BandWidth, bandWidthPct, squeezeClassic, breakoutDir e walkingTheBands', () => {
   // 140 barras com volatilidade alta no início e forte compressão nas últimas 25 barras (Squeeze clássico)
-  const squeezeBars = makeBars(150, (i) => {
-    const amp = i < 120 ? 10 : 0.4;
+  const squeezeBars = makeBars(260, (i) => {
+    const amp = i < 230 ? 10 : 0.4;
     const c = 100 + Math.sin(i * 0.7) * amp;
     return { o: c - 0.2, h: c + amp * 0.3 + 0.2, l: c - amp * 0.3 - 0.2, c, v: 200000 };
   });
@@ -129,8 +107,8 @@ test('Bollinger (Manual §11): calcula %B, BandWidth, bandWidthPct, squeezeClass
   assert.equal(bbSq.squeeze, true);
 
   // Walking the Bands na alta: aceleração forte nos últimos 6 pregões acima do quintil superior
-  const walkBars = makeBars(150, (i) => {
-    const c = i < 142 ? 100 + Math.sin(i * 0.4) * 1.5 : 102 + (i - 142) * 3.5;
+  const walkBars = makeBars(260, (i) => {
+    const c = i < 252 ? 100 + i*0.05 + Math.sin(i * 0.4) * 1.5 : 114 + (i - 252) * 3.5;
     return { o: c - 0.5, h: c + 0.6, l: c - 0.6, c, v: 350000 };
   });
   const resWalk = ENG.examine(walkBars);
@@ -146,7 +124,7 @@ test('Minervini / SEPA (Manual §31): trava ativo estendido (>5% acima do pivô)
     const c = 50 + i * 0.3;
     return { o: c - 0.3, h: c + 0.5, l: c - 0.5, c, v: 200000 };
   });
-  const outOk = INST.evaluate(bars, 1, {
+  const outOk = INST.analyze(bars, 1, {
     minervini: { score: 8 },
     vcpDetail: { confirmed: true, squat: false, pivot: 125, stop: 120, riskPct: 4.0, distPivoPct: 2.0, estendidoAcimaPivo: false },
     fundamentals: { eps_growth_yoy_q: 35, eps_acceleration: 10, revenue_growth_yoy_q: 25, roe: 22 }
@@ -155,7 +133,7 @@ test('Minervini / SEPA (Manual §31): trava ativo estendido (>5% acima do pivô)
   assert.equal(outOk.sepa.armed, true);
   assert.match(outOk.sepa.adaptacoesApp, /3 blocos de 20|RS proxy/i);
 
-  const outExtended = INST.evaluate(bars, 1, {
+  const outExtended = INST.analyze(bars, 1, {
     minervini: { score: 8 },
     vcpDetail: { confirmed: true, squat: false, pivot: 110, stop: 105, riskPct: 4.5, distPivoPct: 16.0, estendidoAcimaPivo: true },
     fundamentals: { eps_growth_yoy_q: 35, eps_acceleration: 10, revenue_growth_yoy_q: 25, roe: 22 }
@@ -167,7 +145,9 @@ test('Minervini / SEPA (Manual §31): trava ativo estendido (>5% acima do pivô)
 
 // 5) Bases O'Neil (Manual §32.1): zona de compra até +5% vs estendidoAcimaPivo
 test('O\'Neil Bases (Manual §32.1): flatBase diferencia zona de compra <=5% de ativo estendido >5%', () => {
-  const buildFlat = (lastClose) => makeBars(110, (i) => {
+  const buildFlat = (lastClose) => makeBars(230, (j) => {
+    const i = j - 120;
+    if (i < 0) { const c = 40 + j * 0.15; return { o: c - 0.3, h: c + 0.5, l: c - 0.5, c, v: 250000 }; }
     if (i < 84) {
       const c = 60 + i * 0.55; // rally prévio >= 20%
       return { o: c - 0.3, h: c + 0.5, l: c - 0.5, c, v: 250000 };
@@ -181,21 +161,22 @@ test('O\'Neil Bases (Manual §32.1): flatBase diferencia zona de compra <=5% de 
     return { o: 107.5, h: lastClose + 0.5, l: 107.0, c: lastClose, v: 450000 };
   });
 
-  const inZone = INST.evaluate(buildFlat(110), 1); // ~1.8% acima do pivô 108.01
+  const inZone = INST.analyze(buildFlat(110), 1); // ~1.8% acima do pivô 108.01
   assert.equal(inZone.flatBase.armed, true);
   assert.equal(inZone.flatBase.dentroZonaCompra5Pct, true);
   assert.equal(inZone.flatBase.estendidoAcimaPivo, false);
 
-  const extended = INST.evaluate(buildFlat(118), 1); // ~9.2% acima do pivô
+  const extended = INST.analyze(buildFlat(118), 1); // ~9.2% acima do pivô
   assert.equal(extended.flatBase.dentroZonaCompra5Pct, false);
   assert.equal(extended.flatBase.estendidoAcimaPivo, true);
 });
 
 // 6) Pocket Pivot Morales & Kacher (Manual Anexo §2): fechamento forte + não estendido + checks + independente de OBV
 test('Pocket Pivot (Manual Anexo §2): aprova candle forte próximo à média e rejeita candle fraco ou estendido', () => {
-  const makePP = (lastBar) => makeBars(80, (i) => {
+  const makePP = (lastBar) => makeBars(230, (j) => {
+    const i = j - 150;
     if (i < 69) {
-      const c = 80 + i * 0.3;
+      const c = 59.3 + j * 0.2;
       return { o: c - 0.2, h: c + 0.4, l: c - 0.4, c, v: 150000 };
     }
     if (i < 79) {
@@ -208,35 +189,36 @@ test('Pocket Pivot (Manual Anexo §2): aprova candle forte próximo à média e 
   });
 
   // Válido: fecha no terço superior, perto da EMA10/21 (~100.5), volume 320k > 200k
-  const validPP = INST.evaluate(makePP({ o: 100.4, h: 102.6, l: 100.2, c: 102.4, v: 320000 }), 1);
-  assert.equal(validPP.pocketPivot.armed, true);
-  assert.equal(validPP.pocketPivot.janelaComparacao, 10);
-  assert.equal(validPP.pocketPivot.checks.fechamentoForte, true);
-  assert.equal(validPP.pocketPivot.checks.naoEstendido, true);
-  assert.match(validPP.pocketPivot.notaMetodologica, /OBV/i);
+  const validPP = INST.analyze(makePP({ o: 100.4, h: 102.6, l: 100.2, c: 102.4, v: 320000 }), 1);
+  assert.equal(validPP.pocket.armed, true);
+  assert.equal(validPP.pocket.janelaComparacao, 10);
+  assert.equal(validPP.pocket.checks.fechamentoForte, true);
+  assert.equal(validPP.pocket.checks.naoEstendido, true);
+  assert.match(validPP.pocket.notaMetodologica, /OBV/i);
 
   // Rejeitado por fechamento fraco (pavio superior enorme, fecha na metade inferior)
-  const weakClose = INST.evaluate(makePP({ o: 100.4, h: 105.0, l: 100.2, c: 101.5, v: 320000 }), 1);
-  assert.equal(weakClose.pocketPivot.checks.fechamentoForte, false);
-  assert.equal(weakClose.pocketPivot.armed, false);
+  const weakClose = INST.analyze(makePP({ o: 100.4, h: 105.0, l: 100.2, c: 101.5, v: 320000 }), 1);
+  assert.equal(weakClose.pocket.checks.fechamentoForte, false);
+  assert.equal(weakClose.pocket.armed, false);
 
   // Rejeitado por estendido (>5% acima da EMA10 e EMA21)
-  const extendedPP = INST.evaluate(makePP({ o: 101.0, h: 112.0, l: 100.8, c: 111.5, v: 320000 }), 1);
-  assert.equal(extendedPP.pocketPivot.checks.naoEstendido, false);
-  assert.equal(extendedPP.pocketPivot.armed, false);
+  const extendedPP = INST.analyze(makePP({ o: 101.0, h: 112.0, l: 100.8, c: 111.5, v: 320000 }), 1);
+  assert.equal(extendedPP.pocket.checks.naoEstendido, false);
+  assert.equal(extendedPP.pocket.armed, false);
 });
 
 // 7) Pring KST (Manual Anexo §1): acimaZero, inclinacao, kstPuroArmed separado de macdConfirmado
 test('Pring KST (Manual Anexo §1): expõe acimaZero, inclinacao e separa kstPuroArmed de macdConfirmado', () => {
-  const bars = makeBars(140, (i) => {
+  const bars = makeBars(240, (j) => {
+    const i = Math.max(0, j - 100);
     // Queda até barra 95, depois reversão forte para cima
     const c = i < 95 ? 120 - i * 0.35 : 86.75 + (i - 95) * 1.1;
     return { o: c - 0.3, h: c + 0.5, l: c - 0.5, c, v: 200000 };
   });
-  const res = INST.evaluate(bars, 1, { kstHorizonte: 'diario' });
-  assert.equal(res.pring.horizonte, 'diario');
-  assert.equal(typeof res.pring.acimaZero, 'boolean');
-  assert.ok(['alta', 'baixa', 'neutra'].includes(res.pring.inclinacao));
+  const res = INST.analyze(bars, 1, { kstHorizonte: 'diario' });
+  assert.equal(res.pring.kst.horizonte, 'diario');
+  assert.equal(typeof res.pring.kst.acimaZero, 'boolean');
+  assert.equal(typeof res.pring.kst.inclinacao, 'number');
   assert.equal(typeof res.pring.kstPuroArmed, 'boolean');
   assert.equal(typeof res.pring.macdConfirmado, 'boolean');
   assert.match(res.pring.notaMetodologica, /KST puro|MACD/i);

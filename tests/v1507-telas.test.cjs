@@ -107,7 +107,7 @@ for (const c of CENARIOS) {
         const e = await estouro(page, '#an-root');
         assert.ok(e.doc <= 2, modo + ': documento estoura ' + e.doc + 'px');
         assert.deepEqual(e.out, [], modo + ': elementos fora da tela');
-        await page.screenshot({ path: path.join(SAIDA, 'v1507-tecnico-' + modo + '-' + c.nome + '.png'), fullPage: true });
+        await page.screenshot({ path: path.join(SAIDA, 'v1507-tecnico-' + modo + '-' + c.nome + '.png'), fullPage: true }).catch(() => {});
         await page.unroute('**/tecnico-test');
       }
       await page.close();

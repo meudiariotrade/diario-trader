@@ -19886,6 +19886,69 @@ try {
       return [...e.values()].map((r) => ({ ms: r.ms, n: r.n || 0, orig: r.orig }));
     }));
 })();
+
+/* v1562: auto-wrapper seguro para tabelas soltas sem container de scroll (celular e PC). */
+(function () {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  const WRAP_SEL =
+    ".dt1562-tbl-wrap,.ev-cross-tab,.scr-table-wrap,.pro-table-scroll,.ui-table-scroll,.anxt,.j10-tab,.ewz11-tab,.mg-tab,.rtq-patr-tab,.dt393-tablewrap,.v4-tablewrap,.m409-table-scroll,.tf413-table-scroll,.gp-tablewrap,.tablewrap,.tbl,.tw,.pftw";
+  const SKIP_CLS = ["wf-table", "gxm", "trt", "v512-tab", "us-v357-table"];
+  function wrapTables(root) {
+    const scope = root && typeof root.querySelectorAll === "function" ? root : document;
+    const roots =
+      scope === document
+        ? [document.getElementById("app"), document.getElementById("fa-sheet"), document.getElementById("sh")].filter(Boolean)
+        : [scope];
+    let count = 0;
+    for (const r of roots) {
+      const tables = r.querySelectorAll("table");
+      for (const tbl of tables) {
+        if (!tbl || !tbl.parentElement) continue;
+        if (tbl.getAttribute("data-no-wrap") === "1") continue;
+        if (SKIP_CLS.some((c) => tbl.classList && tbl.classList.contains(c))) continue;
+        if (tbl.closest && tbl.closest(WRAP_SEL)) continue;
+        const p = tbl.parentElement;
+        const st = p.getAttribute && p.getAttribute("style") || "";
+        if (/overflow-x\s*:\s*(auto|scroll)/i.test(st)) continue;
+        const wrap = document.createElement("div");
+        wrap.className = "dt1562-tbl-wrap";
+        p.insertBefore(wrap, tbl);
+        wrap.appendChild(tbl);
+        count++;
+      }
+    }
+    return count;
+  }
+  window.__dt1562WrapTables = wrapTables;
+  if (window.__dt1562ObsInstalled) return;
+  window.__dt1562ObsInstalled = true;
+  let rafId = 0;
+  function schedule() {
+    if (rafId) return;
+    const sched = typeof window.requestAnimationFrame === "function" ? window.requestAnimationFrame : (fn) => setTimeout(fn, 16);
+    rafId = sched(() => {
+      rafId = 0;
+      try { wrapTables(document); } catch {}
+    });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", schedule, { once: true });
+  } else {
+    schedule();
+  }
+  try {
+    if (typeof MutationObserver === "function" && document.body) {
+      new MutationObserver((muts) => {
+        for (const m of muts) {
+          if (m.addedNodes && m.addedNodes.length) {
+            schedule();
+            break;
+          }
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+  } catch {}
+})();
 const MK = [
     "Alta calma",
     "Alta volátil",
@@ -85168,14 +85231,22 @@ function setupsAplica() {
   }
   const a = e.querySelector('input[name="setup"]');
   if (a && !e.querySelector("[data-setup-pick]")) {
+    const wrap = document.createElement("div");
+    wrap.style.marginTop = "6px";
+    const lbl = document.createElement("div");
+    ((lbl.className = "mut sm"),
+      (lbl.dataset.setupLabel = "1"),
+      (lbl.style.marginBottom = "4px"),
+      (lbl.textContent = "Etiquetas de Diário (sem sinal automático)"));
     const o = document.createElement("div");
     ((o.className = "chips2"),
-      (o.style.marginTop = "6px"),
       (o.innerHTML = SETUPS_PADRAO.map(
         (s) =>
           `<button type="button" class="${T.setup === s ? "on" : ""}" data-setup-pick="${esc(s)}">${esc(s)}</button>`,
       ).join("")),
-      (a.closest("label") || a).insertAdjacentElement("afterend", o));
+      wrap.appendChild(lbl),
+      wrap.appendChild(o),
+      (a.closest("label") || a).insertAdjacentElement("afterend", wrap));
   }
 }
 document.addEventListener("click", (e) => {
@@ -105631,15 +105702,22 @@ Validação do app: atenção a ` +
         if (!re) return;
         (Q.preventDefault(),
           Q.stopPropagation(),
-          re.dataset.cen && (t.cn.k = re.dataset.cen),
-          irPara("term"));
+          re.dataset.cen && (t.cn.k = re.dataset.cen));
         let ie = re.dataset.sw;
+        let tksPesq = "";
         if (ie === "PESQ") {
           const R = ke(Le().a, 3).map((me) => me[0]),
             z = (a().mon || []).filter((me) => /^[A-Z]{4}\d{1,2}$/.test(me)),
             oe = [...new Set(R.concat(z))].slice(0, 3);
-          ie = "PESQ " + (oe.length >= 2 ? oe.join(" ") : "PETR4 PRIO3 VALE3");
+          tksPesq = (oe.length >= 2 ? oe : ["PETR4", "PRIO3", "VALE3"]).join(",");
+          ie = "PESQ " + tksPesq.replace(/,/g, " ");
         }
+        if (window.DiarioTerminalPro && typeof window.DiarioTerminalPro.abrir === "function") {
+          const fnKey = String(re.dataset.sw || "REL").toUpperCase();
+          window.DiarioTerminalPro.abrir({ fn: fnKey, cen: re.dataset.cen || "", tks: tksPesq });
+          return;
+        }
+        irPara("term");
         /* v1457: no celular o Terminal abre no gráfico e o painel pedido ficava escondido atrás dele.
            Lá o comando vai direto para o painel de leitura do Terminal (Relações, Biblioteca, Cenários, Pesquisa). */
         const abre = (n) => {

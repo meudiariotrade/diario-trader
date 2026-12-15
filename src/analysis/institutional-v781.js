@@ -267,7 +267,8 @@
   const lemos123=signal(valid123,valid123&&above(last,up?p2.p+buffer:p2.p-buffer,d),
    p2?(up?p2.p+buffer:p2.p-buffer):null,
    p3?(up?p3.p-buffer:p3.p+buffer):null);
-  const k= kst(x,opts.kstHorizonte?{horizonte:opts.kstHorizonte}:{});
+  const kstHorizonte=opts?.kstHorizonte||opts?.horizonte||(opts?.tf==='1w'||opts?.tf==='1wk'?'semanal':opts?.tf==='1mo'||opts?.tf==='1M'?'mensal':'diario');
+  const k=kst(x,{horizonte:kstHorizonte});
   const mFast=ema(p,12),mSlow=ema(p,26);
   const diff=p.map((_,j)=>good(mFast[j])&&good(mSlow[j])?mFast[j]-mSlow[j]:null);
   const macSignal=ema(diff.filter(good),9),hist=diff.at(-1)-macSignal.at(-1);

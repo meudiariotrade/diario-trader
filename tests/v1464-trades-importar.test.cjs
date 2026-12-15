@@ -16,7 +16,7 @@ for (const [largura, altura] of [[390, 844], [1440, 900]]) {
       page.setDefaultTimeout(8000);
       const capa = page.locator('[data-capa-abrir]');
       if (await capa.count()) { await capa.first().click().catch(() => {}); await page.waitForTimeout(500); }
-      await page.addStyleTag({ content: '#ruimov{display:none!important}' });
+      await page.evaluate(() => { const s = document.createElement('style'); s.textContent = '#ruimov{display:none!important}'; document.head.appendChild(s); });
       const estado = () => page.evaluate(() => ({
         tela: document.querySelector('#app:not(.v503-fantasma)')?.dataset.tela,
         menu: [...document.querySelectorAll('#v4-bnav button.on')].map((b) => b.dataset.dt393Route),
