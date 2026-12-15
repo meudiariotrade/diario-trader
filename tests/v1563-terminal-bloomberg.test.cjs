@@ -31,6 +31,10 @@ test('v1563: motor terminal-pro-v1563.js tem divisórias arrastáveis, Mapa Mund
   assert.match(js, /attachSplitter/);
   assert.match(js, /diario:bbg:splits:v1563/);
   assert.match(js, /BroadcastChannel\('diario-terminal-v1563'\)/);
+  // v1566: num(null) não vira 0; /v1/candles recebe ticker nativo sem .SA/^; ensureCotacoes carrega idx/cmd/fx/jur/cri
+  assert.match(js, /if \(v === null \|\| v === undefined \|\| v === ''\) return null/);
+  assert.match(js, /IBOV: \{ cf: 'IBOV'/);
+  assert.match(js, /macro\?modo=cotacoes&aba=/);
   assert.match(js, /renderMapHtml/);
   assert.match(js, /paintGipCanvas/);
   assert.match(js, /paintHsCanvases/);

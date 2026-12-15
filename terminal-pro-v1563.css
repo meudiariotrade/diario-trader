@@ -1,4 +1,4 @@
-/* Gerado de src/terminal-pro-v1563.css · SHA256 f9d890c35fda16eb5219a2af3ab2cad1c597b559f1c279bf12092c3b60a0041f */
+/* Gerado de src/terminal-pro-v1563.css · SHA256 42e0ff0649d655fc4e4c7a7a4c5f866e5f1781558a5f3024b1c5a07dbc82752d */
 /* Diário de Trader v1563 — Terminal Bloomberg Independente
  * Layout 100vw x 100vh, fundo pitch-black, divisórias arrastáveis, zero menus do Diário.
  */
@@ -434,9 +434,17 @@ body.bbg-resizing-v,body.bbg-resizing-v *{cursor:row-resize!important;user-selec
   html,body{overflow:auto;height:auto}
   #bbg-root{height:auto;min-height:100vh;overflow:visible}
   #bbg-workspace{overflow:visible;height:auto;display:block}
+  .bbg-cmd-row{flex-wrap:wrap;gap:5px}
+  .bbg-cmd-wrap{flex:1 1 100%;max-width:none}
+  .bbg-quick-tickers{flex:1 1 auto;min-width:0}
+  .bbg-status-pill{margin-left:0;font-size:10px}
   .split-h,.split-v{flex-direction:column;height:auto}
   .split-pane{flex:none!important;width:100%!important;height:auto!important;min-height:280px}
   .gutter{display:none}
   .hs-grid{grid-template-columns:1fr}
   .gip-canvas-wrap{min-height:300px}
+  .bbg-tbl{font-size:11px}
+  .bbg-tbl thead th,.bbg-tbl td{padding:4px 5px}
+  .bbg-tbl td.nm{max-width:130px}
+  .wcrs-bar-wrap{width:54px}
 }

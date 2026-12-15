@@ -26,7 +26,7 @@
 
   /* ---------- Utilitários ---------- */
   const E = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+  const num = (v) => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
   const fmtN = (v, d = 2) => {
     const n = num(v);
     if (n === null) return '—';
@@ -52,50 +52,63 @@
   };
 
   const SYMBOL_ALIASES = {
-    IBOV: { cf: '^BVSP', nome: 'Ibovespa B3', dec: 0 },
-    BVSP: { cf: '^BVSP', nome: 'Ibovespa B3', dec: 0 },
-    WIN: { cf: '^BVSP', nome: 'Mini Índice (Ref. IBOV)', dec: 0 },
-    SPX: { cf: '^GSPC', nome: 'S&P 500 Index', dec: 2 },
-    SP500: { cf: '^GSPC', nome: 'S&P 500 Index', dec: 2 },
-    NDX: { cf: '^NDX', nome: 'Nasdaq 100', dec: 2 },
-    DJI: { cf: '^DJI', nome: 'Dow Jones Industrial', dec: 2 },
-    VIX: { cf: '^VIX', nome: 'CBOE Volatility Index', dec: 2 },
-    DXY: { cf: 'DX-Y.NYB', nome: 'US Dollar Index Spot', dec: 3 },
-    USDBRL: { cf: 'USDBRL=X', nome: 'Dólar / Real (Spot)', dec: 4 },
-    WDO: { cf: 'USDBRL=X', nome: 'Dólar Futuro (Ref. Spot)', dec: 4 },
-    EURUSD: { cf: 'EURUSD=X', nome: 'Euro / Dólar', dec: 4 },
-    USDJPY: { cf: 'JPY=X', nome: 'Dólar / Iene', dec: 2 },
-    US10Y: { cf: '^TNX', nome: 'US Treasury 10Y Yield', dec: 3 },
-    USGG10YR: { cf: '^TNX', nome: 'US Treasury 10Y Yield', dec: 3 },
-    US02Y: { cf: '^IRX', nome: 'US Treasury Curto (Ref.)', dec: 3 },
-    USGG2YR: { cf: '^IRX', nome: 'US Treasury Curto (Ref.)', dec: 3 },
-    WTI: { cf: 'CL=F', nome: 'Petróleo WTI NYMEX', dec: 2 },
-    BRENT: { cf: 'BZ=F', nome: 'Petróleo Brent ICE', dec: 2 },
-    OURO: { cf: 'GC=F', nome: 'Ouro Futuro COMEX', dec: 2 },
-    GOLD: { cf: 'GC=F', nome: 'Ouro Futuro COMEX', dec: 2 },
-    PRATA: { cf: 'SI=F', nome: 'Prata Futuro COMEX', dec: 2 },
-    COBRE: { cf: 'HG=F', nome: 'Cobre Futuro COMEX', dec: 3 },
-    SOJA: { cf: 'ZS=F', nome: 'Soja CBOT', dec: 2 },
-    MILHO: { cf: 'ZC=F', nome: 'Milho CBOT', dec: 2 },
-    CAFE: { cf: 'KC=F', nome: 'Café Arábica ICE', dec: 2 },
-    BTC: { cf: 'BTC-USD', nome: 'Bitcoin / USD', dec: 0 },
-    BTCUSD: { cf: 'BTC-USD', nome: 'Bitcoin / USD', dec: 0 },
-    ETH: { cf: 'ETH-USD', nome: 'Ethereum / USD', dec: 2 },
-    ETHUSD: { cf: 'ETH-USD', nome: 'Ethereum / USD', dec: 2 },
+    IBOV: { cf: 'IBOV', nome: 'Ibovespa B3', dec: 0 },
+    BVSP: { cf: 'IBOV', nome: 'Ibovespa B3', dec: 0 },
+    WIN: { cf: 'WIN', nome: 'Mini Índice (Ref. IBOV)', dec: 0 },
+    SPX: { cf: 'SPX', nome: 'S&P 500 Index', dec: 2 },
+    SP500: { cf: 'SPX', nome: 'S&P 500 Index', dec: 2 },
+    NDX: { cf: 'NDX', nome: 'Nasdaq 100', dec: 2 },
+    DJI: { cf: 'DJI', nome: 'Dow Jones Industrial', dec: 2 },
+    DAX: { cf: 'GER40', nome: 'DAX 40 Alemanha', dec: 2 },
+    VIX: { cf: 'VIX', nome: 'CBOE Volatility Index', dec: 2 },
+    DXY: { cf: 'DXY', nome: 'US Dollar Index Spot', dec: 3 },
+    USDBRL: { cf: 'USDBRL', nome: 'Dólar / Real (Spot)', dec: 4 },
+    'USD/BRL': { cf: 'USDBRL', nome: 'Dólar / Real (Spot)', dec: 4 },
+    WDO: { cf: 'WDO', nome: 'Dólar Futuro (Ref. Spot)', dec: 2 },
+    EURUSD: { cf: 'EURUSD', nome: 'Euro / Dólar', dec: 4 },
+    'EUR/USD': { cf: 'EURUSD', nome: 'Euro / Dólar', dec: 4 },
+    GBPUSD: { cf: 'GBPUSD', nome: 'Libra / Dólar', dec: 4 },
+    'GBP/USD': { cf: 'GBPUSD', nome: 'Libra / Dólar', dec: 4 },
+    USDJPY: { cf: 'USDJPY', nome: 'Dólar / Iene', dec: 2 },
+    'USD/JPY': { cf: 'USDJPY', nome: 'Dólar / Iene', dec: 2 },
+    US10Y: { cf: 'US10Y', nome: 'US Treasury 10Y Yield', dec: 3 },
+    US10A: { cf: 'US10Y', nome: 'US Treasury 10Y Yield', dec: 3 },
+    USGG10YR: { cf: 'US10Y', nome: 'US Treasury 10Y Yield', dec: 3 },
+    US02Y: { cf: 'US02Y', nome: 'US Treasury 2Y Yield', dec: 3 },
+    US2A: { cf: 'US02Y', nome: 'US Treasury 2Y Yield', dec: 3 },
+    USGG2YR: { cf: 'US02Y', nome: 'US Treasury 2Y Yield', dec: 3 },
+    WTI: { cf: 'WTI', nome: 'Petróleo WTI NYMEX', dec: 2 },
+    'CL1!': { cf: 'WTI', nome: 'Petróleo WTI NYMEX', dec: 2 },
+    BRENT: { cf: 'BRENT', nome: 'Petróleo Brent ICE', dec: 2 },
+    'BRN1!': { cf: 'BRENT', nome: 'Petróleo Brent ICE', dec: 2 },
+    NG: { cf: 'NG', nome: 'Gás Natural (Henry Hub)', dec: 3 },
+    'NG1!': { cf: 'NG', nome: 'Gás Natural (Henry Hub)', dec: 3 },
+    OURO: { cf: 'OURO', nome: 'Ouro Futuro COMEX', dec: 2 },
+    GOLD: { cf: 'OURO', nome: 'Ouro Futuro COMEX', dec: 2 },
+    PRATA: { cf: 'PRATA', nome: 'Prata Futuro COMEX', dec: 2 },
+    SILVER: { cf: 'PRATA', nome: 'Prata Futuro COMEX', dec: 2 },
+    COBRE: { cf: 'COBRE', nome: 'Cobre Futuro COMEX', dec: 3 },
+    'HG1!': { cf: 'COBRE', nome: 'Cobre Futuro COMEX', dec: 3 },
+    BTC: { cf: 'BTC', nome: 'Bitcoin / USD', dec: 0 },
+    BTCUSD: { cf: 'BTC', nome: 'Bitcoin / USD', dec: 0 },
+    ETH: { cf: 'ETH', nome: 'Ethereum / USD', dec: 2 },
+    ETHUSD: { cf: 'ETH', nome: 'Ethereum / USD', dec: 2 },
+    SOL: { cf: 'SOL', nome: 'Solana / USD', dec: 2 },
+    XRP: { cf: 'XRP', nome: 'XRP / USD', dec: 4 },
     EWZ: { cf: 'EWZ', nome: 'iShares MSCI Brazil ETF', dec: 2 }
   };
 
   function normTicker(raw) {
-    const t = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9.^=_:-]/g, '');
-    return t || 'IBOV';
+    const cleaned = String(raw || '').trim().toUpperCase().replace(/^.*:/, '').replace(/\//g, '').replace(/[^A-Z0-9.^=_!-]/g, '');
+    return cleaned || 'IBOV';
   }
   function isBRTicker(tk) {
-    return /^[A-Z]{4}\d{1,2}$/.test(tk);
+    return /^[A-Z][A-Z0-9]{2}[A-Z]\d{1,2}F?$/.test(tk);
   }
   function resolveSymbol(tk) {
     const u = normTicker(tk);
     if (SYMBOL_ALIASES[u]) return { disp: u, ...SYMBOL_ALIASES[u] };
-    if (isBRTicker(u)) return { disp: u, cf: u + '.SA', nome: u + ' · B3', dec: 2 };
+    if (isBRTicker(u)) return { disp: u, cf: u.replace(/F$/, ''), nome: u + ' · B3', dec: 2 };
     return { disp: u, cf: u, nome: u, dec: 2 };
   }
 
@@ -237,7 +250,7 @@
 
   async function loadCandles(tk, per) {
     const sym = resolveSymbol(tk);
-    const iv = (per === '1D' || per === '3D') ? '5m' : '1d';
+    const iv = (per === '1D' || per === '3D') ? '5m' : (per === '5A' ? '1d5a' : '1d');
     const key = sym.cf + '|' + iv;
     if (state.cache.candles.has(key)) return state.cache.candles.get(key);
 
@@ -409,15 +422,21 @@
 
   async function ensureCotacoes(force = false) {
     if (state.cache.cotacoes && !force) return state.cache.cotacoes;
-    try {
-      const d = await fetchJson(CF_V1 + 'macro?modo=cotacoes', {}, 12000);
-      if (d && Array.isArray(d.itens)) { state.cache.cotacoes = d.itens; return d.itens; }
-    } catch {}
-    try {
-      const d2 = await fetchJson(CF_V1 + 'macro', {}, 12000);
-      if (d2) { state.cache.cotacoes = d2; return d2; }
-    } catch {}
-    return state.cache.cotacoes || [];
+    const abas = ['idx', 'cmd', 'fx', 'jur', 'cri'];
+    const res = await Promise.allSettled(
+      abas.map((aba) => fetchJson(CF_V1 + 'macro?modo=cotacoes&aba=' + aba, {}, 12000))
+    );
+    const out = { idx: [], cmd: [], fx: [], jur: [], cri: [], all: [] };
+    res.forEach((r, i) => {
+      if (r.status === 'fulfilled' && Array.isArray(r.value?.itens)) {
+        out[abas[i]] = r.value.itens;
+        out.all.push(...r.value.itens);
+      }
+    });
+    if (out.all.length || !state.cache.cotacoes) {
+      state.cache.cotacoes = out;
+    }
+    return state.cache.cotacoes;
   }
 
   /* ---------- Splitters Arrastáveis ---------- */
@@ -990,90 +1009,144 @@
     return bar + visual + countryCard;
   }
 
-  function extractMarketRows() {
+  function extractMarketRows(aba) {
     const raw = state.cache.cotacoes;
-    const itens = Array.isArray(raw) ? raw : (Array.isArray(raw?.itens) ? raw.itens : []);
-    return itens;
+    if (!raw) return [];
+    if (aba && Array.isArray(raw[aba])) return raw[aba];
+    if (Array.isArray(raw.all)) return raw.all;
+    if (Array.isArray(raw)) return raw;
+    if (Array.isArray(raw.itens)) return raw.itens;
+    return [];
+  }
+
+  function buildQuoteIndex(itens) {
+    const bySym = new Map();
+    for (const it of itens || []) {
+      if (!it) continue;
+      const keys = [
+        it.c,
+        it.s,
+        it.simbolo,
+        it.tk,
+        String(it.s || '').replace(/^.*:/, ''),
+        String(it.c || '').replace(/\//g, '')
+      ];
+      for (const rawK of keys) {
+        const k = String(rawK || '').trim().toUpperCase();
+        if (k && !bySym.has(k)) bySym.set(k, it);
+      }
+    }
+    return bySym;
   }
 
   function renderWeiTable(compact) {
     const defaults = [
-      { grp: 'Américas', tk: 'IBOV', nm: 'Ibovespa B3' },
-      { grp: 'Américas', tk: 'SPX', nm: 'S&P 500' },
-      { grp: 'Américas', tk: 'NDX', nm: 'Nasdaq 100' },
-      { grp: 'Américas', tk: 'DJI', nm: 'Dow Jones' },
-      { grp: 'Américas', tk: 'EWZ', nm: 'EWZ Brasil ETF' },
-      { grp: 'Américas', tk: 'VIX', nm: 'VIX Volatilidade' },
-      { grp: 'Global & Macro', tk: 'DXY', nm: 'Dollar Index DXY' },
-      { grp: 'Global & Macro', tk: 'US10Y', nm: 'US Treasury 10Y' },
-      { grp: 'Global & Macro', tk: 'USDBRL', nm: 'Dólar / Real' },
-      { grp: 'Global & Macro', tk: 'BTCUSD', nm: 'Bitcoin / USD' }
+      { grp: 'Américas', tk: 'IBOV', nm: 'Ibovespa B3', keys: ['IBOV', 'BMFBOVESPA:IBOV'] },
+      { grp: 'Américas', tk: 'SPX', nm: 'S&P 500', keys: ['SPX', 'SP:SPX'] },
+      { grp: 'Américas', tk: 'NDX', nm: 'Nasdaq 100', keys: ['NDX', 'NASDAQ:NDX'] },
+      { grp: 'Américas', tk: 'DJI', nm: 'Dow Jones', keys: ['DJI', 'DJ:DJI'] },
+      { grp: 'Américas', tk: 'VIX', nm: 'VIX Volatilidade', keys: ['VIX', 'TVC:VIX'] },
+      { grp: 'Europa & Ásia', tk: 'DAX', nm: 'DAX 40 Alemanha', keys: ['DAX', 'XETR:DAX'] },
+      { grp: 'Europa & Ásia', tk: 'UKX', nm: 'FTSE 100 Londres', keys: ['UKX', 'TVC:UKX'] },
+      { grp: 'Europa & Ásia', tk: 'N225', nm: 'Nikkei 225 Japão', keys: ['N225', 'TVC:NI225'] },
+      { grp: 'Global & Macro', tk: 'DXY', nm: 'Dollar Index DXY', keys: ['DXY', 'TVC:DXY'] },
+      { grp: 'Global & Macro', tk: 'US10Y', nm: 'US Treasury 10Y', keys: ['US10A', 'TVC:US10Y', 'US10Y'] },
+      { grp: 'Global & Macro', tk: 'USDBRL', nm: 'Dólar / Real', keys: ['USDBRL', 'USD/BRL', 'FX_IDC:USDBRL'] },
+      { grp: 'Global & Macro', tk: 'BTC', nm: 'Bitcoin / USD', keys: ['BTC', 'BTCUSD', 'BITSTAMP:BTCUSD'] }
     ];
-    const itens = extractMarketRows();
-    const bySym = new Map();
-    for (const it of itens) {
-      const k = String(it.s || it.simbolo || it.tk || it.nome || '').toUpperCase();
-      if (k) bySym.set(k, it);
-    }
+    const bySym = buildQuoteIndex(extractMarketRows());
     let lastGrp = '';
     const rows = defaults.map((d) => {
-      const hit = bySym.get(d.tk) || bySym.get(resolveSymbol(d.tk).cf) || null;
-      const px = hit ? (hit.px ?? hit.preco ?? hit.ultimo ?? hit.v) : null;
-      const chg = hit ? (hit.d1 ?? hit.var ?? hit.variacao ?? hit.chgPct) : null;
+      let hit = null;
+      for (const k of d.keys) { if (bySym.has(k)) { hit = bySym.get(k); break; } }
+      const px = hit ? num(hit.px ?? hit.preco ?? hit.ultimo ?? hit.v) : null;
+      const chg = hit ? num(hit.d1 ?? hit.var ?? hit.variacao ?? hit.chgPct) : null;
+      const dec = hit && Number.isFinite(hit.dp) ? hit.dp : resolveSymbol(d.tk).dec;
       let grpHtml = '';
       if (!compact && d.grp !== lastGrp) {
         lastGrp = d.grp;
         grpHtml = `<tr class="grp-row"><td colspan="4">${E(d.grp)}</td></tr>`;
       }
-      return grpHtml + `<tr class="clickable" data-open-tk="${E(d.tk)}"><td class="tk">${E(d.tk)}</td><td class="nm">${E(d.nm)}</td><td class="num">${px != null ? fmtN(px, resolveSymbol(d.tk).dec) : '—'}</td><td class="num ${clsChg(chg)}">${fmtPct(chg)}</td></tr>`;
+      return grpHtml + `<tr class="clickable" data-open-tk="${E(d.tk)}"><td class="tk">${E(d.tk)}</td><td class="nm">${E(d.nm)}</td><td class="num">${px !== null ? fmtN(px, dec) : '—'}</td><td class="num ${clsChg(chg)}">${fmtPct(chg)}</td></tr>`;
     }).join('');
     return `<table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Índice / Ativo</th><th class="num">Último</th><th class="num">Var%</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   function renderCmdsTable() {
+    const liveCmd = extractMarketRows('cmd');
     const cData = state.cache.commodities;
-    const list = Array.isArray(cData?.itens) ? cData.itens : (Array.isArray(cData?.commodities) ? cData.commodities : []);
-    const fallback = [
-      { tk: 'WTI', nome: 'Petróleo WTI NYMEX', grupo: 'Energia' },
-      { tk: 'BRENT', nome: 'Petróleo Brent ICE', grupo: 'Energia' },
-      { tk: 'OURO', nome: 'Ouro COMEX', grupo: 'Metais' },
-      { tk: 'PRATA', nome: 'Prata COMEX', grupo: 'Metais' },
-      { tk: 'COBRE', nome: 'Cobre COMEX', grupo: 'Metais' },
-      { tk: 'SOJA', nome: 'Soja CBOT', grupo: 'Agricultura' },
-      { tk: 'MILHO', nome: 'Milho CBOT', grupo: 'Agricultura' },
-      { tk: 'CAFE', nome: 'Café Arábica ICE', grupo: 'Agricultura' }
-    ];
-    const src = list.length ? list : fallback;
+    const intelList = Array.isArray(cData?.itens) ? cData.itens : (Array.isArray(cData?.commodities) ? cData.commodities : []);
+    const liveIdx = buildQuoteIndex(liveCmd);
+
+    let src = [];
+    if (liveCmd.length) {
+      src = liveCmd.map((it) => ({
+        tk: it.c || String(it.s || '').replace(/^.*:/, '') || 'WTI',
+        s: it.s || '',
+        nome: it.n || it.c || 'Commodity',
+        px: num(it.px),
+        d1: num(it.d1),
+        dp: Number.isFinite(it.dp) ? it.dp : 2
+      }));
+    } else if (intelList.length) {
+      src = intelList.map((it) => {
+        const rawSym = String(it.simbolo || it.tk || it.ticker || '').toUpperCase();
+        const hit = liveIdx.get(rawSym) || liveIdx.get(rawSym.replace(/^.*:/, '')) || null;
+        return {
+          tk: it.c || rawSym.replace(/^.*:/, '') || 'WTI',
+          s: rawSym,
+          nome: it.nome || it.titulo || rawSym,
+          px: num(hit?.px ?? it.preco ?? it.px ?? it.ultimo),
+          d1: num(hit?.d1 ?? it.d1 ?? it.var1d ?? it.variacao),
+          dp: 2
+        };
+      });
+    } else {
+      src = [
+        { tk: 'WTI', nome: 'Petróleo WTI NYMEX', px: null, d1: null, dp: 2 },
+        { tk: 'BRENT', nome: 'Petróleo Brent ICE', px: null, d1: null, dp: 2 },
+        { tk: 'OURO', nome: 'Ouro COMEX', px: null, d1: null, dp: 2 },
+        { tk: 'PRATA', nome: 'Prata COMEX', px: null, d1: null, dp: 2 },
+        { tk: 'COBRE', nome: 'Cobre COMEX', px: null, d1: null, dp: 3 }
+      ];
+    }
+
     const rows = src.map((it) => {
-      const tk = it.tk || it.ticker || it.simbolo || it.id || 'WTI';
-      const nm = it.nome || it.titulo || tk;
-      const px = it.preco ?? it.px ?? it.ultimo ?? it.valor ?? null;
-      const d1 = it.d1 ?? it.var1d ?? it.variacao ?? it.chgPct ?? null;
-      const ytd = it.ytd ?? it.varYtd ?? null;
-      return `<tr class="clickable" data-open-tk="${E(tk)}"><td class="tk">${E(tk)}</td><td class="nm">${E(nm)}</td><td class="num">${px != null ? fmtN(px, 2) : '—'}</td><td class="num ${clsChg(d1)}">${fmtPct(d1)}</td><td class="num ${clsChg(ytd)}">${fmtPct(ytd)}</td></tr>`;
+      return `<tr class="clickable" data-open-tk="${E(it.tk)}"><td class="tk">${E(it.tk)}</td><td class="nm">${E(it.nome)}</td><td class="num">${it.px !== null ? fmtN(it.px, it.dp) : '—'}</td><td class="num ${clsChg(it.d1)}">${fmtPct(it.d1)}</td></tr>`;
     }).join('');
-    return `<table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Commodity</th><th class="num">Preço</th><th class="num">Var%</th><th class="num">YTD%</th></tr></thead><tbody>${rows}</tbody></table>`;
+    return `<table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Commodity</th><th class="num">Preço</th><th class="num">Var%</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   function renderWcrsTable() {
-    const pairs = [
-      { tk: 'USDBRL', nm: 'Real Brasileiro (BRL)', grp: 'LATAM' },
-      { tk: 'USDMXN', nm: 'Peso Mexicano (MXN)', grp: 'LATAM' },
-      { tk: 'USDCLP', nm: 'Peso Chileno (CLP)', grp: 'LATAM' },
-      { tk: 'USDCOP', nm: 'Peso Colombiano (COP)', grp: 'LATAM' },
-      { tk: 'EURUSD', nm: 'Euro (EUR/USD)', grp: 'G10 / EMEA' },
-      { tk: 'GBPUSD', nm: 'Libra Esterlina (GBP)', grp: 'G10 / EMEA' },
-      { tk: 'USDJPY', nm: 'Iene Japonês (JPY)', grp: 'G10 / EMEA' },
-      { tk: 'DXY', nm: 'Dollar Index (DXY)', grp: 'G10 / EMEA' }
+    const liveFx = extractMarketRows('fx');
+    const defaults = [
+      { tk: 'USDBRL', nm: 'Dólar / Real (BRL)', keys: ['USDBRL', 'USD/BRL', 'FX_IDC:USDBRL'], dec: 4 },
+      { tk: 'EURBRL', nm: 'Euro / Real (BRL)', keys: ['EURBRL', 'EUR/BRL', 'FX_IDC:EURBRL'], dec: 4 },
+      { tk: 'DXY', nm: 'Dollar Index (DXY)', keys: ['DXY', 'TVC:DXY'], dec: 2 },
+      { tk: 'EURUSD', nm: 'Euro / Dólar', keys: ['EURUSD', 'EUR/USD', 'FX:EURUSD'], dec: 4 },
+      { tk: 'GBPUSD', nm: 'Libra / Dólar', keys: ['GBPUSD', 'GBP/USD', 'FX:GBPUSD'], dec: 4 },
+      { tk: 'USDJPY', nm: 'Dólar / Iene', keys: ['USDJPY', 'USD/JPY', 'FX:USDJPY'], dec: 2 },
+      { tk: 'USDMXN', nm: 'Dólar / Peso MXN', keys: ['USDMXN', 'USD/MXN', 'FX_IDC:USDMXN'], dec: 4 },
+      { tk: 'USDCLP', nm: 'Dólar / Peso CLP', keys: ['USDCLP', 'USD/CLP', 'FX_IDC:USDCLP'], dec: 2 }
     ];
-    const mgd = state.cache.macroGlobal;
-    const rows = pairs.map((p) => {
-      const chg = null;
-      const bar = `<span class="wcrs-bar-wrap"><span class="wcrs-bar-mid"></span></span>`;
-      return `<tr class="clickable" data-open-tk="${E(p.tk)}"><td class="tk">${E(p.tk)}</td><td class="nm">${E(p.nm)}</td><td>${bar}</td><td class="num ${clsChg(chg)}">${fmtPct(chg)}</td></tr>`;
+    const bySym = buildQuoteIndex(liveFx);
+    const rows = defaults.map((p) => {
+      let hit = null;
+      for (const k of p.keys) { if (bySym.has(k)) { hit = bySym.get(k); break; } }
+      const px = hit ? num(hit.px) : null;
+      const chg = hit ? num(hit.d1) : null;
+      const dec = hit && Number.isFinite(hit.dp) ? Math.min(hit.dp, 4) : p.dec;
+      let fill = '';
+      if (chg !== null && chg !== 0) {
+        const w = Math.min(48, Math.max(4, Math.abs(chg) * 20));
+        const left = chg > 0 ? 50 : (50 - w);
+        const col = chg > 0 ? 'var(--green)' : 'var(--red)';
+        fill = `<span class="wcrs-bar-fill" style="left:${left}%;width:${w}%;background:${col}"></span>`;
+      }
+      const bar = `<span class="wcrs-bar-wrap"><span class="wcrs-bar-mid"></span>${fill}</span>`;
+      return `<tr class="clickable" data-open-tk="${E(p.tk)}"><td class="tk">${E(p.tk)}</td><td class="nm">${E(p.nm)}</td><td class="num">${px !== null ? fmtN(px, dec) : '—'}</td><td class="num ${clsChg(chg)}">${fmtPct(chg)}</td><td>${bar}</td></tr>`;
     }).join('');
-    return `<table class="bbg-tbl"><thead><tr><th>Par</th><th>Moeda</th><th>Força</th><th class="num">Var%</th></tr></thead><tbody>${rows}</tbody></table>` +
-      (mgd ? `<div class="empty-msg" style="padding:8px">Clique em qualquer par para abrir o gráfico intraday GIP.</div>` : '');
+    return `<table class="bbg-tbl"><thead><tr><th>Par</th><th>Moeda</th><th class="num">Preço</th><th class="num">Var%</th><th>Força</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   function renderWbTable() {
