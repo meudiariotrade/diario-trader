@@ -1,0 +1,43 @@
+name: Históricos Evolutivos e Marcos B3
+
+on:
+  schedule:
+    # 19h15 Brasília (22h15 UTC) de segunda a sexta — após fechamento B3 e workflows macro/CVM
+    - cron: '15 22 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar-historicos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositório
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Atualizar Estudo Vivo de Valuation & Crises B3
+        run: node scripts/atualizar-valuation-crises.mjs
+
+      - name: Atualizar Marcos Históricos (não bloqueante)
+        run: node scripts/atualizar-marcos-historicos.mjs || true
+
+      - name: Atualizar Macro Histórica (não bloqueante)
+        run: node scripts/atualizar-macro-historica.mjs || true
+
+      - name: Versionar históricos públicos atualizados
+        run: |
+          if [ -n "$(git status --porcelain dados-publicos/valuation-crises-b3.json dados-publicos/marcos-historicos.json dados-publicos/macro-historica.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add dados-publicos/valuation-crises-b3.json dados-publicos/marcos-historicos.json dados-publicos/macro-historica.json
+            git commit -m "dados: atualiza historicos evolutivos e marcos B3"
+            git push
+          else
+            echo "Sem alteracoes nos historicos."
+          fi
