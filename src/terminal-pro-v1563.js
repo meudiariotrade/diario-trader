@@ -885,6 +885,25 @@
 
   /* ---------- Canvas GIP Bloomberg ---------- */
   let gipHoverIdx = -1;
+  const gipView = { key: '', start: 0, end: null, yScale: 1 };
+  function syncGipViewKey() {
+    if (!state.chartData || !state.chartData.rows.length) return;
+    const k = (state.chartData.sym?.cf || '') + '|' + state.per + '|' + state.chartData.rows.length;
+    if (gipView.key !== k) {
+      gipView.key = k;
+      gipView.start = 0;
+      gipView.end = state.chartData.rows.length;
+      gipView.yScale = 1;
+    }
+  }
+  function getGipVisibleRows() {
+    const all = state.chartData?.rows || [];
+    if (!all.length) return [];
+    syncGipViewKey();
+    const s = Math.max(0, Math.min(all.length - 1, Math.floor(gipView.start || 0)));
+    const e = Math.max(s + 1, Math.min(all.length, Math.ceil(gipView.end ?? all.length)));
+    return all.slice(s, e);
+  }
   function paintGipCanvas() {
     const canvas = doc.getElementById('gip-canvas');
     if (!canvas || !state.chartData || !state.chartData.rows.length) return;
@@ -897,7 +916,8 @@
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const rows = state.chartData.rows;
+    const rows = getGipVisibleRows();
+    if (!rows.length) return;
     const dec = state.chartData.sym.dec ?? 2;
     const isNarrow = W <= 480;
     const padL = isNarrow ? 4 : 10, padR = isNarrow ? 52 : 64, padT = 18, padB = 26;
@@ -915,11 +935,15 @@
       if (r.v > maxV) maxV = r.v;
     }
     const prevClose = state.chartData.prevClose || rows[0].o || rows[0].c;
-    minP = Math.min(minP, prevClose);
-    maxP = Math.max(maxP, prevClose);
+    if (gipView.start === 0 && (gipView.end ?? state.chartData.rows.length) >= state.chartData.rows.length) {
+      minP = Math.min(minP, prevClose);
+      maxP = Math.max(maxP, prevClose);
+    }
     const rng = Math.max(1e-6, maxP - minP);
-    minP -= rng * 0.06;
-    maxP += rng * 0.06;
+    const midP = (maxP + minP) / 2;
+    const halfSpan = (rng * 0.56) / Math.max(0.35, Math.min(3.0, gipView.yScale || 1));
+    minP = midP - halfSpan;
+    maxP = midP + halfSpan;
 
     const xAt = (i) => padL + (rows.length > 1 ? (i / (rows.length - 1)) * plotW : plotW / 2);
     const yAt = (p) => padT + (1 - (p - minP) / (maxP - minP)) * (plotH - volH * 0.5);
@@ -956,6 +980,10 @@
     }
     ctx.setLineDash([]);
 
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(padL, padT, plotW, plotH);
+    ctx.clip();
     // Volume discreto na base
     if (maxV > 0) {
       const bw = Math.max(1, Math.min(6, plotW / rows.length * 0.65));
@@ -1038,6 +1066,7 @@
       drawMA(50, 'rgba(0,212,255,0.75)');
     }
 
+    ctx.restore();
     // Rótulo do último preço no eixo Y direito
     const last = rows[rows.length - 1];
     const yLast = yAt(last.c);
@@ -1069,17 +1098,60 @@
     const canvas = doc.getElementById('gip-canvas');
     const tip = doc.getElementById('gip-tooltip');
     if (!canvas) return;
-    canvas.addEventListener('mousemove', (e) => {
+    let dragMode = null, dragX = 0, dragY = 0, dragStart = 0, dragEnd = 0, dragYScale = 1;
+
+    canvas.addEventListener('mousedown', (e) => {
       if (!state.chartData || !state.chartData.rows.length) return;
+      syncGipViewKey();
       const rect = canvas.getBoundingClientRect();
-      const padL = 10, padR = 64;
+      const padR = rect.width <= 480 ? 52 : 64;
+      dragX = e.clientX;
+      dragY = e.clientY;
+      dragStart = gipView.start;
+      dragEnd = gipView.end ?? state.chartData.rows.length;
+      dragYScale = gipView.yScale || 1;
+      dragMode = (e.clientX - rect.left >= rect.width - padR) ? 'yscale' : 'pan';
+      canvas.style.cursor = dragMode === 'yscale' ? 'ns-resize' : 'grabbing';
+    });
+
+    const stopDrag = () => {
+      if (dragMode) { dragMode = null; canvas.style.cursor = 'crosshair'; }
+    };
+    window.addEventListener('mouseup', stopDrag);
+
+    canvas.addEventListener('mousemove', (e) => {
+      const all = state.chartData?.rows || [];
+      if (!all.length) return;
+      syncGipViewKey();
+      const rect = canvas.getBoundingClientRect();
+      const isNarrow = rect.width <= 480;
+      const padL = isNarrow ? 4 : 10, padR = isNarrow ? 52 : 64;
       const plotW = Math.max(1, rect.width - padL - padR);
+
+      if (dragMode === 'pan') {
+        const span = dragEnd - dragStart;
+        const deltaBars = Math.round(((dragX - e.clientX) / plotW) * span);
+        const ns = Math.max(0, Math.min(all.length - span, dragStart + deltaBars));
+        gipView.start = ns;
+        gipView.end = ns + span;
+        paintGipCanvas();
+        return;
+      }
+      if (dragMode === 'yscale') {
+        const dy = dragY - e.clientY;
+        gipView.yScale = Math.max(0.35, Math.min(3.0, dragYScale * Math.exp(dy / 160)));
+        paintGipCanvas();
+        return;
+      }
+
+      const vis = getGipVisibleRows();
+      if (!vis.length) return;
       const rel = Math.max(0, Math.min(1, (e.clientX - rect.left - padL) / plotW));
-      const idx = Math.round(rel * (state.chartData.rows.length - 1));
+      const idx = Math.round(rel * (vis.length - 1));
       gipHoverIdx = idx;
       paintGipCanvas();
       if (tip) {
-        const r = state.chartData.rows[idx];
+        const r = vis[idx];
         const dec = state.chartData.sym.dec ?? 2;
         tip.classList.add('on');
         tip.innerHTML = `<div class="amb">${E(fmtDt(r.t, state.chartData.iv === '5m'))}</div>` +
@@ -1087,6 +1159,44 @@
           `<div>Mn <b>${fmtN(r.l, dec)}</b> · Fec <b>${fmtN(r.c, dec)}</b></div>`;
       }
     });
+
+    canvas.addEventListener('wheel', (e) => {
+      const all = state.chartData?.rows || [];
+      if (all.length < 12) return;
+      e.preventDefault();
+      syncGipViewKey();
+      const rect = canvas.getBoundingClientRect();
+      const isNarrow = rect.width <= 480;
+      const padL = isNarrow ? 4 : 10, padR = isNarrow ? 52 : 64;
+      const plotW = Math.max(1, rect.width - padL - padR);
+      if (e.shiftKey || (e.clientX - rect.left >= rect.width - padR)) {
+        const factor = e.deltaY < 0 ? 1.12 : 0.89;
+        gipView.yScale = Math.max(0.35, Math.min(3.0, (gipView.yScale || 1) * factor));
+        paintGipCanvas();
+        return;
+      }
+      const curSpan = (gipView.end ?? all.length) - gipView.start;
+      const factor = e.deltaY > 0 ? 1.18 : 0.84;
+      const newSpan = Math.max(12, Math.min(all.length, Math.round(curSpan * factor)));
+      const anchor = Math.max(0, Math.min(1, (e.clientX - rect.left - padL) / plotW));
+      const center = gipView.start + anchor * curSpan;
+      let ns = Math.round(center - anchor * newSpan);
+      ns = Math.max(0, Math.min(all.length - newSpan, ns));
+      gipView.start = ns;
+      gipView.end = ns + newSpan;
+      gipHoverIdx = -1;
+      paintGipCanvas();
+    }, { passive: false });
+
+    canvas.addEventListener('dblclick', () => {
+      if (!state.chartData?.rows?.length) return;
+      gipView.start = 0;
+      gipView.end = state.chartData.rows.length;
+      gipView.yScale = 1;
+      gipHoverIdx = -1;
+      paintGipCanvas();
+    });
+
     canvas.addEventListener('mouseleave', () => {
       gipHoverIdx = -1;
       paintGipCanvas();
@@ -1965,14 +2075,19 @@
     const dec = sym.dec ?? 2;
 
     const pers = ['1D', '3D', '1M', '6M', 'YTD', '1A', '5A'];
+    const ivTxt = state.chartData?.iv === '5m' ? '5m' : '1d';
+    const rangeInfo = rows.length
+      ? `${ivTxt} · ${rows.length} barras (${fmtDt(rows[0].t, ivTxt === '5m')} → ${fmtDt(rows[rows.length - 1].t, ivTxt === '5m')})`
+      : '';
     return `<section class="pane">
       <div class="pane-hd">
-        <div class="pane-title">GIP · ${E(sym.disp)} <span class="pane-badge">${E(state.per)}</span></div>
+        <div class="pane-title">GIP · ${E(sym.disp)} <span class="pane-badge">${E(state.per)}</span>${rangeInfo ? `<span class="mut" style="font-size:10px;font-weight:500;margin-left:6px">${E(rangeInfo)}</span>` : ''}</div>
         <div class="pane-tools">
           ${pers.map((p) => `<button type="button" class="pbtn${state.per === p ? ' on' : ''}" data-per="${p}">${p}</button>`).join('')}
           <button type="button" class="pbtn${state.chartMode === 'area' ? ' on' : ''}" data-cmode="area">Área</button>
           <button type="button" class="pbtn${state.chartMode === 'candle' ? ' on' : ''}" data-cmode="candle">Candles</button>
           <button type="button" class="pbtn${state.showMA ? ' on' : ''}" data-toggle-ma="1">MM</button>
+          <button type="button" class="pbtn" data-gip-reset="1" title="Resetar zoom e escala (ou duplo clique no gráfico)">Reset</button>
           <button type="button" class="pbtn" data-fn="FICHA">Ficha ↗</button>
           <button type="button" class="pbtn" data-send-aurea="1" title="Enviar ativo + contexto macro para Áurea">Áurea ✦</button>
         </div>
@@ -2162,17 +2277,57 @@
   function renderWbDesktop() {
     const snap = getUnifiedSnapshot();
     const mf = state.cache.macroFiscal || {};
+    const arc = state.cache.arcaboucoFiscal || {};
+    const termFisc = arc?.termometro_fiscal || mf?.termometro_fiscal || {};
     const liq = mf.liquidez_sistemica || {};
-    const liqItens = Array.isArray(liq.itens) ? liq.itens.slice(0, 8) : [];
+    const cotRows = extractMarketRows('br', 'us', 'fx', 'cri');
+    const qIdx = buildQuoteIndex(cotRows);
+
+    const u10 = fredFallbackQuote('US10Y') || qIdx.get('US10Y') || qIdx.get('TVC:US10Y');
+    const u02 = fredFallbackQuote('US02Y') || qIdx.get('US02Y') || qIdx.get('TVC:US02Y');
+    const dxy = qIdx.get('DXY') || qIdx.get('TVC:DXY');
+    const brl = qIdx.get('USDBRL') || qIdx.get('FX_IDC:USDBRL');
+    const vix = qIdx.get('VIX') || qIdx.get('TVC:VIX');
+    const u10Px = num(u10?.px ?? u10?.preco);
+    const u02Px = num(u02?.px ?? u02?.preco);
+    const spreadEua = (u10Px != null && u02Px != null) ? (u10Px - u02Px) : null;
+
+    const selicVal = num(snap?.brasil?.selic?.valor ?? mf.brasil?.selic_meta?.valor);
+    const ipcaVal = num(snap?.brasil?.ipca12m?.valor ?? mf.brasil?.ipca_12m?.valor);
+    const juroRealBr = (selicVal != null && ipcaVal != null) ? (((1 + selicVal / 100) / (1 + ipcaVal / 100) - 1) * 100) : null;
+    const carryBrUs = (selicVal != null && u10Px != null) ? (selicVal - u10Px) : null;
+
+    let liqItens = Array.isArray(liq.itens) && liq.itens.length ? liq.itens.slice(0, 10) : [];
+    if (!liqItens.length) {
+      const auto = [];
+      if (u10Px != null) auto.push({ nome: 'Treasury 10 Anos (US10Y)', valor_txt: fmtN(u10Px, 2) + '%', status: u10Px >= 4.5 ? 'atencao' : 'normal' });
+      if (u02Px != null) auto.push({ nome: 'Treasury 2 Anos (US02Y)', valor_txt: fmtN(u02Px, 2) + '%', status: u02Px >= 4.5 ? 'atencao' : 'normal' });
+      if (spreadEua != null) auto.push({ nome: 'Inclinação Curva EUA (10Y − 2Y)', valor_txt: (spreadEua > 0 ? '+' : '') + fmtN(spreadEua, 2) + ' p.p.', status: spreadEua < 0 ? 'estresse' : 'normal' });
+      if (num(dxy?.px ?? dxy?.preco) != null) {
+        const dv = num(dxy?.px ?? dxy?.preco);
+        auto.push({ nome: 'Índice Dólar Global (DXY)', valor_txt: fmtN(dv, 2), status: dv >= 106 ? 'estresse' : (dv >= 103 ? 'atencao' : 'normal') });
+      }
+      if (num(brl?.px ?? brl?.preco) != null) {
+        const bv = num(brl?.px ?? brl?.preco);
+        auto.push({ nome: 'Câmbio USD/BRL', valor_txt: 'R$ ' + fmtN(bv, 3), status: bv >= 6.0 ? 'estresse' : (bv >= 5.6 ? 'atencao' : 'normal') });
+      }
+      if (num(vix?.px ?? vix?.preco) != null) {
+        const vv = num(vix?.px ?? vix?.preco);
+        auto.push({ nome: 'Volatilidade Implícita (VIX)', valor_txt: fmtN(vv, 2), status: vv >= 25 ? 'estresse' : (vv >= 18 ? 'atencao' : 'normal') });
+      }
+      if (selicVal != null) auto.push({ nome: 'Selic Meta (BCB)', valor_txt: fmtN(selicVal, 2) + '% a.a.', status: selicVal >= 13 ? 'atencao' : 'normal' });
+      if (juroRealBr != null) auto.push({ nome: 'Juro Real Ex-Post Brasil', valor_txt: fmtN(juroRealBr, 2) + '% a.a.', status: juroRealBr >= 8 ? 'atencao' : 'normal' });
+      if (num(termFisc?.score) != null) {
+        const fs = num(termFisc.score);
+        auto.push({ nome: 'Termômetro Fiscal BR', valor_txt: Math.round(fs) + '/100', status: fs >= 70 ? 'estresse' : (fs >= 50 ? 'atencao' : 'normal') });
+      }
+      liqItens = auto;
+    }
     const liqRows = liqItens.map((it) => `<tr>
       <td class="tk">${E(it.nome || it.titulo || it.id || '—')}</td>
       <td class="num">${E(it.valor_txt || (it.valor != null ? fmtN(it.valor, 2) : '—'))}</td>
       <td><span class="tag-pill ${it.status === 'estresse' ? 'err' : (it.status === 'atencao' ? 'amb' : 'ok')}">${E(String(it.status || 'normal').toUpperCase())}</span></td>
     </tr>`).join('');
-
-    const u10 = fredFallbackQuote('US10Y');
-    const u02 = fredFallbackQuote('US02Y');
-    const spreadEua = (u10?.px != null && u02?.px != null) ? (u10.px - u02.px) : null;
 
     return `<div class="dt-desk-grid" style="grid-template-columns:54% 1fr">
       <div class="dt-desk-col">
@@ -2183,13 +2338,13 @@
       </div>
       <div class="dt-desk-col dt-pc-only">
         <section class="pane" style="flex:1;min-height:0">
-          <div class="pane-hd"><div class="pane-title">Liquidez &amp; Risco Sistêmico (FRED / BCB)</div><span class="pane-badge">${E(String(liq.nivel_geral || 'Monitorado').toUpperCase())}</span></div>
+          <div class="pane-hd"><div class="pane-title">Liquidez &amp; Risco Sistêmico (FRED / BCB)</div><span class="pane-badge">${E(String(liq.nivel_geral || (spreadEua != null && spreadEua < 0 ? 'Atenção' : 'Monitorado')).toUpperCase())}</span></div>
           <div class="pane-body">
             <div class="card-grid" style="margin-bottom:8px">
-              <div class="kpi-card"><div class="kpi-lbl">US10Y − US02Y</div><div class="kpi-val ${clsChg(spreadEua)}">${spreadEua != null ? (spreadEua > 0 ? '+' : '') + fmtN(spreadEua, 2) + ' p.p.' : '—'}</div><div class="kpi-sub">Inclinação Curva EUA</div></div>
-              <div class="kpi-card"><div class="kpi-lbl">Selic Meta · IPCA 12m${snap ? ' · Snapshot ' + E(snap.versao) : ''}</div><div class="kpi-val amb">${(snap?.brasil?.selic?.valor ?? mf.brasil?.selic_meta?.valor) != null ? fmtN(snap?.brasil?.selic?.valor ?? mf.brasil.selic_meta.valor, 2) + '%' : '—'}</div><div class="kpi-sub">IPCA: ${(snap?.brasil?.ipca12m?.valor ?? mf.brasil?.ipca_12m?.valor) != null ? fmtN(snap?.brasil?.ipca12m?.valor ?? mf.brasil.ipca_12m.valor, 2) + '%' : '—'}</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">US10Y − US02Y</div><div class="kpi-val ${clsChg(spreadEua)}">${spreadEua != null ? (spreadEua > 0 ? '+' : '') + fmtN(spreadEua, 2) + ' p.p.' : (u10Px != null ? fmtN(u10Px, 2) + '% (10Y)' : '—')}</div><div class="kpi-sub">Inclinação Curva EUA</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Selic · Carry BR−EUA</div><div class="kpi-val amb">${selicVal != null ? fmtN(selicVal, 2) + '%' : '—'}</div><div class="kpi-sub">${carryBrUs != null ? 'Carry +' + fmtN(carryBrUs, 2) + ' p.p.' : 'IPCA: ' + (ipcaVal != null ? fmtN(ipcaVal, 2) + '%' : '—')}</div></div>
             </div>
-            <table class="bbg-tbl"><thead><tr><th>Indicador de Liquidez</th><th class="num">Leitura</th><th>Estado</th></tr></thead><tbody>${liqRows || '<tr><td colspan="3" class="empty-msg">Carregando liquidez sistêmica…</td></tr>'}</tbody></table>
+            <table class="bbg-tbl"><thead><tr><th>Indicador de Liquidez</th><th class="num">Leitura</th><th>Estado</th></tr></thead><tbody>${liqRows || '<tr><td colspan="3" class="empty-msg">Sem indicadores disponíveis.</td></tr>'}</tbody></table>
           </div>
         </section>
       </div>
@@ -2242,6 +2397,7 @@
   function renderCriptoDesktop() {
     const cotRows = extractMarketRows('cri');
     const bySym = buildQuoteIndex(cotRows);
+    const liveStats = [];
     const rowsHtml = CRIPTO_LIST.map((c) => {
       const live = state.cache.liveCripto?.[c.sym] || {};
       const q = bySym.get(c.tk) || bySym.get(c.sym) || {};
@@ -2250,6 +2406,9 @@
       const hi = num(live.hi);
       const lo = num(live.lo);
       const src = live.fonte || q.fonte || 'Binance';
+      const ampPct = (hi != null && lo != null && lo > 0) ? ((hi - lo) / lo) * 100 : null;
+      const posRange = (px != null && hi != null && lo != null && hi > lo) ? ((px - lo) / (hi - lo)) * 100 : null;
+      liveStats.push({ tk: c.tk, nm: c.nm, px, d1, ampPct, posRange });
       return `<tr class="row-click" data-open-tk="${E(c.tk)}">
         <td class="tk">${E(c.tk)}</td>
         <td>${E(c.nm)}</td>
@@ -2263,10 +2422,34 @@
     const ativo = state.criptoAtivo || 'BTC';
     const mesa = state.cache.cripto?.[ativo] || {};
     const oiEntries = mesa.oiAtual && typeof mesa.oiAtual === 'object' ? Object.entries(mesa.oiAtual) : [];
+    const oiTotal = oiEntries.reduce((acc, [, v]) => acc + (Number(v) || 0), 0);
     const fundArr = Array.isArray(mesa.funding) ? mesa.funding : [];
+    const fundRates = fundArr.map((f) => num(f.atual)).filter((v) => v != null);
+    const fundAvg8h = fundRates.length ? (fundRates.reduce((a, b) => a + b, 0) / fundRates.length) * 100 : null;
+    const fundAnn = fundAvg8h != null ? fundAvg8h * 3 * 365 : null;
     const cons = state.cache.consensoBtc || {};
+    const sent = state.cache.sentimento?.cripto || {};
+    const sentVal = num(sent.valor ?? sent.score ?? sent.v);
 
-    return `<div class="dt-desk-grid" style="grid-template-columns:54% 1fr">
+    const btcStat = liveStats.find((s) => s.tk === 'BTC');
+    const ethStat = liveStats.find((s) => s.tk === 'ETH');
+    const ethBtc = (btcStat?.px && ethStat?.px) ? (ethStat.px / btcStat.px) : null;
+    const comVar = liveStats.filter((s) => s.d1 != null);
+    const emAlta = comVar.filter((s) => s.d1 > 0).length;
+    const lider = comVar.slice().sort((a, b) => b.d1 - a.d1)[0];
+    const lanterna = comVar.slice().sort((a, b) => a.d1 - b.d1)[0];
+    const ampMedia = liveStats.filter((s) => s.ampPct != null);
+    const ampMedVal = ampMedia.length ? ampMedia.reduce((a, b) => a + b.ampPct, 0) / ampMedia.length : null;
+    const regimeTxt = fundAvg8h != null
+      ? (fundAvg8h > 0.015 ? 'Alavancagem Long Alta' : (fundAvg8h < -0.005 ? 'Risco de Short Squeeze' : 'Derivativos Equilibrados'))
+      : 'Monitorando';
+
+    const topMovers = liveStats
+      .filter((s) => s.d1 != null)
+      .sort((a, b) => Math.abs(b.d1) - Math.abs(a.d1))
+      .slice(0, 6);
+
+    return `<div class="dt-desk-grid" style="grid-template-columns:52% 1fr">
       <div class="dt-desk-col">
         <section class="pane dt-pane-grow">
           <div class="pane-hd">
@@ -2281,7 +2464,7 @@
       <div class="dt-desk-col">
         <section class="pane" style="flex:1;min-height:0">
           <div class="pane-hd">
-            <div class="pane-title">Mesa Cripto · ${E(ativo)} (OI &amp; Funding 8h)</div>
+            <div class="pane-title">Mesa Cripto · ${E(ativo)} (OI, Funding &amp; Alavancagem)</div>
             <div class="pane-tools">
               <button type="button" class="pbtn${ativo === 'BTC' ? ' on' : ''}" data-cripto-ativo="BTC">BTC</button>
               <button type="button" class="pbtn${ativo === 'ETH' ? ' on' : ''}" data-cripto-ativo="ETH">ETH</button>
@@ -2289,25 +2472,32 @@
           </div>
           <div class="pane-body">
             <div class="card-grid" style="margin-bottom:8px">
-              ${oiEntries.map(([ex, val]) => `<div class="kpi-card"><div class="kpi-lbl">Open Interest · ${E(ex)}</div><div class="kpi-val amb">US$ ${fmtN(Number(val) / 1e9, 2)} bi</div></div>`).join('') || '<div class="kpi-card"><div class="kpi-lbl">Open Interest</div><div class="kpi-val">—</div></div>'}
+              <div class="kpi-card"><div class="kpi-lbl">OI Total (${oiEntries.length} bolsas)</div><div class="kpi-val amb">${oiTotal > 0 ? 'US$ ' + fmtN(oiTotal / 1e9, 2) + ' bi' : '—'}</div><div class="kpi-sub">${E(regimeTxt)}</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Funding Médio 8h</div><div class="kpi-val ${clsChg(fundAvg8h)}">${fundAvg8h != null ? fmtPct(fundAvg8h, 4) : '—'}</div><div class="kpi-sub">Anual: ${fundAnn != null ? fmtPct(fundAnn, 1) : '—'}</div></div>
+              ${oiEntries.map(([ex, val]) => `<div class="kpi-card"><div class="kpi-lbl">OI · ${E(ex)}</div><div class="kpi-val">US$ ${fmtN(Number(val) / 1e9, 2)} bi</div><div class="kpi-sub">${oiTotal > 0 ? fmtN((Number(val) / oiTotal) * 100, 1) + '% share' : ''}</div></div>`).join('')}
             </div>
-            <table class="bbg-tbl"><thead><tr><th>Exchange</th><th class="num">Funding 8h</th><th class="num">Anualizado</th></tr></thead><tbody>
+            <table class="bbg-tbl"><thead><tr><th>Exchange</th><th class="num">Funding 8h</th><th class="num">Anualizado</th><th>Leitura</th></tr></thead><tbody>
               ${fundArr.map((f) => {
                 const rate = num(f.atual);
                 const pct8 = rate != null ? rate * 100 : null;
                 const ann = pct8 != null ? pct8 * 3 * 365 : null;
-                return `<tr><td class="tk">${E(f.ex || '—')}</td><td class="num ${clsChg(pct8)}">${pct8 != null ? fmtPct(pct8, 4) : '—'}</td><td class="num ${clsChg(ann)}">${ann != null ? fmtPct(ann, 1) : '—'}</td></tr>`;
-              }).join('') || '<tr><td colspan="3" class="empty-msg">Carregando derivativos cripto…</td></tr>'}
+                const pos = pct8 == null ? '—' : (pct8 > 0.01 ? 'Longs pagam' : (pct8 < 0 ? 'Shorts pagam' : 'Neutro'));
+                return `<tr><td class="tk">${E(f.ex || '—')}</td><td class="num ${clsChg(pct8)}">${pct8 != null ? fmtPct(pct8, 4) : '—'}</td><td class="num ${clsChg(ann)}">${ann != null ? fmtPct(ann, 1) : '—'}</td><td class="mut">${E(pos)}</td></tr>`;
+              }).join('') || '<tr><td colspan="4" class="empty-msg">Carregando derivativos cripto…</td></tr>'}
             </tbody></table>
           </div>
         </section>
         <section class="pane dt-pc-only" style="flex:1;min-height:0">
-          <div class="pane-hd"><div class="pane-title">Consenso &amp; Regime Cripto</div><span class="pane-badge">${E(cons.btc_data || 'Referência')}</span></div>
+          <div class="pane-hd"><div class="pane-title">Amplitude, Força Relativa &amp; Regime (16 Pares)</div><span class="pane-badge">${emAlta}/${comVar.length} em alta</span></div>
           <div class="pane-body">
-            <div class="card-grid">
-              <div class="kpi-card"><div class="kpi-lbl">Cobertura Cripto</div><div class="kpi-val">${E(cons.cripto_cobertos ?? '—')}</div><div class="kpi-sub">Opções: ${E(cons.opcoes_cripto_cobertos ?? '—')}</div></div>
-              <div class="kpi-card"><div class="kpi-lbl">Atualizado em</div><div class="kpi-val" style="font-size:12px">${E(cons.atualizado_em ? fmtDt(cons.atualizado_em, true) : '—')}</div></div>
+            <div class="card-grid" style="margin-bottom:8px">
+              <div class="kpi-card"><div class="kpi-lbl">Sentimento Cripto</div><div class="kpi-val ${sentVal != null ? (sentVal <= 25 ? 'dn' : sentVal >= 70 ? 'up' : 'amb') : 'flat'}">${sentVal != null ? Math.round(sentVal) + '/100' : '—'}</div><div class="kpi-sub">${E(sent.rotulo || (sentVal != null ? (sentVal <= 25 ? 'Medo Extremo' : sentVal <= 45 ? 'Medo' : sentVal <= 55 ? 'Neutro' : 'Ganância') : 'Cobertura ' + (cons.cripto_cobertos ?? '—')))}</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Ratio ETH / BTC</div><div class="kpi-val">${ethBtc != null ? fmtN(ethBtc, 5) : '—'}</div><div class="kpi-sub">Amp. média 24h: ${ampMedVal != null ? fmtN(ampMedVal, 1) + '%' : '—'}</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Líder 24h</div><div class="kpi-val up">${lider ? E(lider.tk) + ' ' + fmtPct(lider.d1, 2) : '—'}</div><div class="kpi-sub">Pior: ${lanterna ? E(lanterna.tk) + ' ' + fmtPct(lanterna.d1, 2) : '—'}</div></div>
             </div>
+            <table class="bbg-tbl"><thead><tr><th>Maior Mov.</th><th class="num">24h%</th><th class="num">Range 24h</th><th class="num">Pos. no Range</th></tr></thead><tbody>
+              ${topMovers.map((m) => `<tr class="row-click" data-open-tk="${E(m.tk)}"><td class="tk">${E(m.tk)}</td><td class="num ${clsChg(m.d1)}">${fmtPct(m.d1, 2)}</td><td class="num mut">${m.ampPct != null ? fmtN(m.ampPct, 1) + '%' : '—'}</td><td class="num ${m.posRange != null ? (m.posRange >= 70 ? 'up' : m.posRange <= 30 ? 'dn' : 'amb') : 'mut'}">${m.posRange != null ? Math.round(m.posRange) + '%' : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="empty-msg">Aguardando pares Binance…</td></tr>'}
+            </tbody></table>
           </div>
         </section>
       </div>
@@ -2602,15 +2792,32 @@
                 }
                 const allV = [...ptsEst, ...ptsInst, ...ptsPf, 0];
                 const mn = Math.min(...allV), mx = Math.max(...allV), sp = Math.max(1, mx - mn);
-                const toPts = (arr) => arr.map((v, i) => `${(20 + (i / (arr.length - 1)) * 460).toFixed(1)},${(165 - ((v - mn) / sp) * 135).toFixed(1)}`).join(' ');
-                const y0 = (165 - ((0 - mn) / sp) * 135).toFixed(1);
+                const x0 = 56, x1 = 445, yTop = 18, yBot = 158, h = yBot - yTop;
+                const mapY = (v) => (yBot - ((v - mn) / sp) * h);
+                const toPts = (arr) => arr.map((v, i) => `${(x0 + (i / (arr.length - 1)) * (x1 - x0)).toFixed(1)},${mapY(v).toFixed(1)}`).join(' ');
+                const yZero = mapY(0).toFixed(1);
+                const fmtK = (v) => (Math.abs(v) >= 1000 ? (v > 0 ? '+' : '') + fmtN(v / 1000, 1) + 'bi' : (v > 0 ? '+' : '') + fmtN(v, 0) + 'm');
+                const dt0 = String(serie[0]?.data || serie[0]?.d || '').slice(5);
+                const dtMid = String(serie[Math.floor(serie.length / 2)]?.data || serie[Math.floor(serie.length / 2)]?.d || '').slice(5);
+                const dt1 = String(serie[serie.length - 1]?.data || serie[serie.length - 1]?.d || '').slice(5);
                 return `<div class="dt-pc-only" style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">
-                  <div class="kpi-lbl" style="margin-bottom:6px">Fluxo Acumulado (${serie.length} pregões · R$ mi): <span class="dn">● Est ${fmtN(aEst, 0)}</span> · <span class="up">● Inst ${fmtN(aInst, 0)}</span> · <span style="color:#60a5fa">● PF ${fmtN(aPf, 0)}</span></div>
-                  <svg viewBox="0 0 500 185" style="width:100%;height:190px;background:#070a0f;border:1px solid var(--line);border-radius:3px">
-                    <line x1="20" y1="${y0}" x2="480" y2="${y0}" stroke="#334155" stroke-dasharray="4 4"/>
-                    <polyline fill="none" stroke="#ff453a" stroke-width="2.2" points="${toPts(ptsEst)}"/>
-                    <polyline fill="none" stroke="#00e676" stroke-width="2" points="${toPts(ptsInst)}"/>
-                    <polyline fill="none" stroke="#60a5fa" stroke-width="1.8" points="${toPts(ptsPf)}"/>
+                  <div class="kpi-lbl" style="margin-bottom:6px">Fluxo Acumulado (${serie.length} pregões · R$): <span class="dn">● Estrangeiro ${fmtK(aEst)}</span> · <span class="up">● Institucional ${fmtK(aInst)}</span> · <span style="color:#60a5fa">● PF ${fmtK(aPf)}</span></div>
+                  <svg viewBox="0 0 510 185" style="width:100%;height:195px;background:#070a0f;border:1px solid var(--line);border-radius:3px">
+                    <line x1="${x0}" y1="${yTop}" x2="${x1}" y2="${yTop}" stroke="#1e293b" stroke-dasharray="2 3"/>
+                    <line x1="${x0}" y1="${yBot}" x2="${x1}" y2="${yBot}" stroke="#1e293b" stroke-dasharray="2 3"/>
+                    <line x1="${x0}" y1="${yZero}" x2="${x1}" y2="${yZero}" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"/>
+                    <text x="${x0 - 6}" y="${yTop + 4}" text-anchor="end" fill="#94a3b8" font-size="9.5" font-family="monospace">${fmtK(mx)}</text>
+                    <text x="${x0 - 6}" y="${Number(yZero) + 3}" text-anchor="end" fill="#cbd5e1" font-size="9.5" font-weight="700" font-family="monospace">0</text>
+                    <text x="${x0 - 6}" y="${yBot + 3}" text-anchor="end" fill="#94a3b8" font-size="9.5" font-family="monospace">${fmtK(mn)}</text>
+                    <polyline fill="none" stroke="#ff453a" stroke-width="2.3" points="${toPts(ptsEst)}"/>
+                    <polyline fill="none" stroke="#00e676" stroke-width="2.1" points="${toPts(ptsInst)}"/>
+                    <polyline fill="none" stroke="#60a5fa" stroke-width="1.9" points="${toPts(ptsPf)}"/>
+                    <text x="${x1 + 5}" y="${mapY(aEst).toFixed(1)}" fill="#ff6961" font-size="9.5" font-weight="700" font-family="monospace" dominant-baseline="middle">EST ${fmtK(aEst)}</text>
+                    <text x="${x1 + 5}" y="${mapY(aInst).toFixed(1)}" fill="#4ade80" font-size="9.5" font-weight="700" font-family="monospace" dominant-baseline="middle">INST ${fmtK(aInst)}</text>
+                    <text x="${x1 + 5}" y="${mapY(aPf).toFixed(1)}" fill="#93c5fd" font-size="9.5" font-weight="700" font-family="monospace" dominant-baseline="middle">PF ${fmtK(aPf)}</text>
+                    <text x="${x0}" y="176" text-anchor="start" fill="#94a3b8" font-size="9.5" font-family="monospace">${E(dt0)}</text>
+                    <text x="${((x0 + x1) / 2).toFixed(0)}" y="176" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">${E(dtMid)}</text>
+                    <text x="${x1}" y="176" text-anchor="end" fill="#94a3b8" font-size="9.5" font-family="monospace">${E(dt1)}</text>
                   </svg>
                 </div>`;
               })()}
@@ -2691,15 +2898,9 @@
                 <div style="height:190px;position:relative;border:1px solid var(--line-hi);border-radius:4px;overflow:hidden"><canvas id="extremos-canvas" style="width:100%;height:100%;display:block"></canvas></div>
                 ${Array.isArray(extSel.texto) && extSel.texto[0] ? `<p style="font-size:11.5px;color:var(--txt-dim);margin:6px 0 0;line-height:1.45">${E(extSel.texto[0])}</p>` : ''}
               </div>` : ''}
-              <div style="padding:0 10px 10px;border-top:1px solid var(--line-hi)">
-                <div class="hs-stats-title" style="margin:8px 0 6px">Fluxo Estrangeiro B3 &amp; EWZ (Brasil em NY)</div>
-                <div class="card-grid" style="padding:0;margin-bottom:8px">
-                  <div class="kpi-card"><div class="kpi-lbl">Estrangeiro (Último)</div><div class="kpi-val ${clsChg(flUlt?.est)}" style="font-size:14px">${fmtMi(flUlt?.est)}</div><div class="kpi-sub">${E(flUlt?.d || 'B3')}</div></div>
-                  <div class="kpi-card"><div class="kpi-lbl">Acumulado no Mês</div><div class="kpi-val ${clsChg(fluxo.mes)}" style="font-size:14px">${fmtMi(fluxo.mes)}</div><div class="kpi-sub">${fluxo.dias_seguidos ? E(fluxo.dias_seguidos + 'd seguidos de ' + (fluxo.sentido || '')) : 'Amostra B3'}</div></div>
-                  <div class="kpi-card"><div class="kpi-lbl">EWZ Spot (NY)</div><div class="kpi-val amb" style="font-size:14px">${ewz.spot != null ? 'US$ ' + fmtN(ewz.spot, 2) : '—'}</div><div class="kpi-sub">${ewz.vol?.iv30 != null ? 'IV30 ' + fmtN(ewz.vol.iv30 * 100, 1) + '% · HV20 ' + fmtN((ewz.vol.hv20 || 0) * 100, 1) + '%' : 'ETF Brasil NY'}</div></div>
-                  <div class="kpi-card"><div class="kpi-lbl">Opções EWZ (OPRA)</div><div class="kpi-val" style="font-size:14px">${ewz.opcoes_tv?.contratos != null ? E(String(ewz.opcoes_tv.contratos)) : '—'}</div><div class="kpi-sub"><button type="button" class="pbtn" data-open-tk="EWZ" style="margin-top:2px">GIP EWZ</button></div></div>
-                </div>
-                ${flLinhas.length ? `<table class="bbg-tbl"><thead><tr><th>Pregão</th><th class="num">Estrangeiro</th><th class="num">Institucional</th><th class="num">Pessoa Física</th></tr></thead><tbody>${flLinhas.map((r) => `<tr><td class="tk">${E(r.d)}</td><td class="num ${clsChg(r.est)}">${fmtMi(r.est)}</td><td class="num ${clsChg(r.inst)}">${fmtMi(r.inst)}</td><td class="num ${clsChg(r.pf)}">${fmtMi(r.pf)}</td></tr>`).join('')}</tbody></table>` : ''}
+              <div style="padding:8px 10px;border-top:1px solid var(--line-hi);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <span class="mut" style="font-size:11.5px">Fluxo Estrangeiro B3 (${E(flUlt?.d || 'Último')}: <b class="${clsChg(flUlt?.est)}">${fmtMi(flUlt?.est)}</b> · Mês: <b class="${clsChg(fluxo.mes)}">${fmtMi(fluxo.mes)}</b>) &amp; EWZ (${ewz.spot != null ? 'US$ ' + fmtN(ewz.spot, 2) : '—'})</span>
+                <button type="button" class="pbtn" data-fn="FLUXO">Abrir Painel FLUXO →</button>
               </div>
               <div style="padding:0 10px 10px;border-top:1px solid var(--line-hi)">
                 <div class="hs-stats-title" style="margin:8px 0 6px">Pilares do Termômetro Fiscal (Zero IA · BCB / Tesouro)</div>
@@ -3414,6 +3615,13 @@
       renderWorkspace();
       return;
     }
+    if (t.closest('[data-gip-reset]')) {
+      if (state.chartData?.rows?.length) {
+        gipView.start = 0; gipView.end = state.chartData.rows.length; gipView.yScale = 1; gipHoverIdx = -1;
+        paintGipCanvas();
+      }
+      return;
+    }
     if (t.closest('[data-toggle-ma]')) {
       state.showMA = !state.showMA;
       renderWorkspace();
@@ -3742,5 +3950,5 @@
     cmd: qs.get('cmd') || ''
   });
 
-  root.DiarioTerminalProApp = Object.freeze({ VERSION: 'v1581', execCommand, applyParams, state });
+  root.DiarioTerminalProApp = Object.freeze({ VERSION: 'v1582', execCommand, applyParams, state });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
