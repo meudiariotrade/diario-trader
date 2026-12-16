@@ -650,8 +650,51 @@
     return cv.toDataURL('image/png');
   }
 
+  // v1593: Paridade em Reais (BRL) + Ponte direta para ações B3/EUA ligadas à commodity
+  const CMD_ACOES_1593 = {
+    brent: ['PETR4', 'PRIO3', 'BRAV3', 'RECV3', 'XOM', 'CVX', 'COP'],
+    wti: ['PETR4', 'PRIO3', 'XOM', 'CVX', 'COP'],
+    gas_natural: ['PETR4', 'ENEV3', 'UGPA3', 'XOM'],
+    minerio_sgx: ['VALE3', 'CMIN3', 'CSNA3', 'GGBR4', 'USIM5', 'VALE'],
+    minerio_dalian: ['VALE3', 'CMIN3', 'CSNA3', 'GGBR4', 'VALE'],
+    ouro: ['AURA33', 'NEM', 'FCX'],
+    prata: ['AURA33', 'NEM', 'FCX'],
+    cobre: ['VALE3', 'FCX', 'GGBR4'],
+    soja: ['SLCE3', 'AGRO3', 'SOJA3', 'DE'],
+    milho: ['SLCE3', 'AGRO3', 'JBSS3', 'BRFS3', 'DE'],
+    trigo: ['MDIA3', 'SLCE3', 'DE'],
+    boi_gordo: ['JBSS3', 'BEEF3', 'MRFG3', 'BRFS3'],
+    cafe_ny: ['SBUX', 'NESTLE', 'SMTO3'].filter((x) => x !== 'NESTLE'),
+    acucar_ny: ['SMTO3', 'RAIZ4', 'JALL3'],
+    algodao_ny: ['SLCE3', 'AGRO3'],
+  };
+  function renderParidadeEAcoesV1593(item, cot) {
+    const M = ST.dados?.painel_macro || {};
+    const fx = Number(w.TRM?.melhorPx?.('USDBRL')?.px || w.CQ?.d?.['USD/BRL']?.ult || w.CQ?.d?.USDBRL?.ult || M.usd_brl?.valor || 0);
+    let parHtml = '';
+    if (cot?.preco > 0 && fx > 0 && String(item.moeda || '').toUpperCase() !== 'BRL') {
+      const id = item.id;
+      let valBrl = null, unBrl = '';
+      if (id === 'brent' || id === 'wti') { valBrl = cot.preco * fx; unBrl = 'R$ / barril'; }
+      else if (id === 'ouro') { valBrl = (cot.preco * fx) / 31.1035; unBrl = 'R$ / grama (ouro fino)'; }
+      else if (id === 'prata') { valBrl = (cot.preco * fx) / 31.1035; unBrl = 'R$ / grama'; }
+      else if (id === 'soja') { valBrl = (cot.preco / 100) * 2.20462 * fx; unBrl = 'R$ / saca 60 kg (CBOT equiv.)'; }
+      else if (id === 'milho') { valBrl = (cot.preco / 100) * 2.36209 * fx; unBrl = 'R$ / saca 60 kg (CBOT equiv.)'; }
+      else if (id === 'trigo') { valBrl = (cot.preco / 100) * 2.20462 * fx; unBrl = 'R$ / saca 60 kg (CBOT equiv.)'; }
+      else if (id === 'cafe_ny') { valBrl = (cot.preco / 100) * 132.277 * fx; unBrl = 'R$ / saca 60 kg (NY equiv.)'; }
+      else if (id === 'acucar_ny') { valBrl = (cot.preco / 100) * 110.231 * fx; unBrl = 'R$ / saca 50 kg (NY equiv.)'; }
+      else if (id === 'minerio_sgx') { valBrl = cot.preco * fx; unBrl = 'R$ / tonelada'; }
+      else if (id === 'cobre') { valBrl = cot.preco * 2.20462 * fx; unBrl = 'R$ / kg'; }
+      if (valBrl != null && Number.isFinite(valBrl)) {
+        parHtml = `<div class="cmd-card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><small style="color:#94a3b8;display:block">Paridade Estimada em Reais (USD/BRL ${nBr(fx, 4)})</small><b style="font-size:18px;color:#fbbf24">R$ ${nBr(valBrl, 2)}</b> <small style="color:#94a3b8">${esc(unBrl)}</small></div><small style="color:#64748b">Conversão matemática de referência (sem prêmio porto/frete)</small></div></div>`;
+      }
+    }
+    const acoes = CMD_ACOES_1593[item.id] || [];
+    const acHtml = acoes.length ? `<div class="cmd-card" style="margin-bottom:10px"><small style="color:#94a3b8;display:block;margin-bottom:6px">🔗 Ações ligadas a ${esc(item.nome)} (toque para abrir a ficha)</small><div style="display:flex;flex-wrap:wrap;gap:6px">${acoes.map((tk) => `<button type="button" class="cmd-btn" data-cmd-ir-acao="${esc(tk)}">${esc(tk)} ↗</button>`).join('')}</div></div>` : '';
+    return parHtml + acHtml;
+  }
   function repinta() {
-    const el = d.getElementById('cmd-sheet');
+    const el = (ST.hostEl && ST.hostEl.isConnected) ? ST.hostEl : d.getElementById('cmd-sheet');
     if (!el) return;
     const body = el.querySelector('.cmd-body');
     if (!body) return;
@@ -708,6 +751,7 @@
       </div>
 
       <div class="cmd-acts">
+        <button type="button" class="cmd-btn pri" data-cmd-term="${esc(item.simbolo || item.id)}">📈 Gráfico no Terminal</button>
         <button type="button" class="cmd-btn" data-cmd-png="1">📥 Baixar Card PNG</button>
         <button type="button" class="cmd-btn pri" data-cmd-tg="1">✈ Enviar no Telegram</button>
         <button type="button" class="cmd-btn" data-cmd-aurea="1">🤖 Perguntar à Áurea</button>
@@ -717,7 +761,7 @@
         ${abas.map(([k, rot]) => `<button type="button" role="tab" aria-selected="${ST.aba === k}" data-cmd-aba="${k}">${rot}</button>`).join('')}
       </div>
 
-      <div class="cmd-content">${conteudo}</div>
+      <div class="cmd-content">${ST.aba === "geral" ? renderParidadeEAcoesV1593(item, cot) : ""}${conteudo}</div>
     `;
   }
 
@@ -774,12 +818,64 @@
     return null;
   }
 
-  function abrir(simboloOuId, cotacaoViva = null) {
+  function montarEm(el, simboloOuId, cotacaoViva = null) {
+    const id = resolverCommodity(simboloOuId);
+    if (!el || !id) return false;
+    const mesmo = ST.abertoId === id && ST.hostEl === el;
+    ST.hostEl = el;
+    ST.abertoId = id;
+    if (!mesmo) ST.aba = 'geral';
+    if (cotacaoViva) ST.vivoOverride = { ...cotacaoViva, id };
+    else if (ST.vivoOverride && ST.vivoOverride.id !== id) ST.vivoOverride = null;
+    if (!el.querySelector('.cmd-body')) el.innerHTML = '<div class="cmd-body"></div>';
+    repinta();
+    if (!ST.dados) carregarDados();
+    return true;
+  }
+
+  function soltar(el) {
+    if (!el || ST.hostEl === el) ST.hostEl = null;
+  }
+
+  function listarCatalogo() {
+    if (Array.isArray(ST.dados?.commodities) && ST.dados.commodities.length) {
+      return ST.dados.commodities.map((c) => ({
+        id: c.id, simbolo: c.simbolo || c.id.toUpperCase(), nome: c.nome || c.id, classe: c.classe_rotulo || 'Commodity',
+      }));
+    }
+    return [
+      { id: 'brent', simbolo: 'BRENT', nome: 'Petróleo Brent (ICE)', classe: 'Energia' },
+      { id: 'wti', simbolo: 'WTI', nome: 'Petróleo WTI (NYMEX)', classe: 'Energia' },
+      { id: 'gas_natural', simbolo: 'NG', nome: 'Gás Natural (Henry Hub)', classe: 'Energia' },
+      { id: 'minerio_sgx', simbolo: 'FEF', nome: 'Minério de Ferro (SGX)', classe: 'Metais' },
+      { id: 'minerio_dalian', simbolo: 'DCE', nome: 'Minério de Ferro (Dalian)', classe: 'Metais' },
+      { id: 'ouro', simbolo: 'OURO', nome: 'Ouro (COMEX GC)', classe: 'Metais' },
+      { id: 'prata', simbolo: 'PRATA', nome: 'Prata (COMEX SI)', classe: 'Metais' },
+      { id: 'cobre', simbolo: 'COBRE', nome: 'Cobre (COMEX HG)', classe: 'Metais' },
+      { id: 'soja', simbolo: 'SOJA', nome: 'Soja (CBOT ZS)', classe: 'Grãos' },
+      { id: 'milho', simbolo: 'MILHO', nome: 'Milho (CBOT ZC / B3 CCM)', classe: 'Grãos' },
+      { id: 'trigo', simbolo: 'TRIGO', nome: 'Trigo (CBOT ZW)', classe: 'Grãos' },
+      { id: 'cafe_ny', simbolo: 'CAFÉ', nome: 'Café Arábica (NY / B3 ICF)', classe: 'Softs' },
+      { id: 'acucar_ny', simbolo: 'AÇÚCAR', nome: 'Açúcar #11 (ICE NY)', classe: 'Softs' },
+      { id: 'algodao_ny', simbolo: 'ALGODÃO', nome: 'Algodão #2 (ICE NY)', classe: 'Softs' },
+      { id: 'boi_gordo', simbolo: 'BOI', nome: 'Boi Gordo (B3 BGI)', classe: 'Pecuária' },
+    ];
+  }
+
+  function abrir(simboloOuId, cotacaoViva = null, opts = null) {
     const id = resolverCommodity(simboloOuId);
     if (!id) return false;
+    ST.vivoOverride = cotacaoViva ? { ...cotacaoViva, id } : null;
+    // v1593: por padrão abre na Tela Principal de Ativo unificada (tela cheia), sem modal flutuante.
+    if (!(opts && opts.modal) && w.DiarioAnalisesPlus?.abrirFicha) {
+      try {
+        const ok = w.DiarioAnalisesPlus.abrirFicha(id);
+        if (ok === true) return true;
+      } catch {}
+    }
+    ST.hostEl = null;
     ST.abertoId = id;
     ST.aba = 'geral';
-    ST.vivoOverride = cotacaoViva ? { ...cotacaoViva, id } : null;
 
     let el = d.getElementById('cmd-sheet');
     if (!el) {
@@ -801,11 +897,12 @@
     const el = d.getElementById('cmd-sheet');
     if (el) el.remove();
     d.body.classList.remove('cmd-on');
+    ST.hostEl = null;
     ST.abertoId = '';
   }
 
   d.addEventListener('click', async (ev) => {
-    const btn = ev.target?.closest?.('[data-cmd-ficha],[data-cmd-fechar],[data-cmd-aba],[data-cmd-trocar],[data-cmd-retry],[data-cmd-png],[data-cmd-tg],[data-cmd-aurea]');
+    const btn = ev.target?.closest?.('[data-cmd-ficha],[data-cmd-fechar],[data-cmd-aba],[data-cmd-trocar],[data-cmd-retry],[data-cmd-png],[data-cmd-tg],[data-cmd-aurea],[data-cmd-term],[data-cmd-ir-acao]');
     if (!btn) {
       // v1556: clicar diretamente na linha da commodity em Mercado > Cotações abre sua ficha própria
       const row = ev.target?.closest?.('#cotbox .cqr[data-market-symbol]');
@@ -829,6 +926,8 @@
     if (btn.dataset.cmdAba) { ST.aba = btn.dataset.cmdAba; repinta(); return; }
     if (btn.dataset.cmdTrocar) { ST.abertoId = btn.dataset.cmdTrocar; ST.vivoOverride = null; ST.aba = 'geral'; repinta(); return; }
     if (btn.dataset.cmdRetry) { carregarDados(true); return; }
+    if (btn.dataset.cmdIrAcao) { const tk = btn.dataset.cmdIrAcao; fechar(); if (w.DiarioFicha?.abrir) w.DiarioFicha.abrir(tk); return; }
+    if (btn.dataset.cmdTerm) { const sym = btn.dataset.cmdTerm; fechar(); try { if (w.DiarioTerminalPro?.abrir) w.DiarioTerminalPro.abrir({ fn: 'GIP', tk: sym }); else w.irPara?.('term'); } catch {} return; }
     if (btn.dataset.cmdAurea) {
       const item = (ST.dados?.commodities || []).find((x) => x.id === ST.abertoId);
       if (!item) return;
@@ -949,6 +1048,9 @@ html.tema-claro #cmd-sheet .cmd-head h2,html.tema-claro #cmd-sheet .cmd-px b,htm
   w.DiarioCommoditiesFicha = Object.freeze({
     abrir,
     fechar,
+    montarEm,
+    soltar,
+    listarCatalogo,
     ehCommodity,
     resolverCommodity,
     ALIAS_MAP,

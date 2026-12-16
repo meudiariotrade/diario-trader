@@ -18,7 +18,7 @@ let host=null;
 const $h=sel=>host?host.querySelector(sel):null;
 
 /* ---------- dados ---------- */
-function preco(tk){try{const q=w.TRM?.melhorPx?.(tk);if(q&&q.px>0)return q}catch{}return null}
+function preco(tk){try{const q=w.TRM?.melhorPx?.(tk);if(q&&q.px>0)return q}catch{}try{const d0=w.CQ?.d;if(d0){const k1=norm(tk),k2=k1.length===6&&MOEDA.test(k1)?k1.slice(0,3)+'/'+k1.slice(3):'';const hit=d0[tk]||d0[k1]||(k2&&d0[k2]);if(hit&&Number(hit.ult??hit.px)>0)return {px:Number(hit.ult??hit.px),d1:hit.var!=null?Number(hit.var):null,fonte:hit.fonte||'Cotações ao vivo'}}}catch{}return null}
 async function snapshot(m){
  try{const db=await new Promise((ok,no)=>{const r=indexedDB.open('diario-screeners-publicos-v1',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('snapshots'))r.result.createObjectStore('snapshots',{keyPath:'market'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
   const rec=await new Promise(ok=>{const q=db.transaction('snapshots','readonly').objectStore('snapshots').get(m);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)});db.close();
@@ -37,7 +37,7 @@ async function tecnico(tk,sig){
  const T=w.DiarioTecnico,EV=w.DiarioEvidenciasEngine;
  if(!T?.candles||!EV?.resumoSuporte)return {erro:'Módulo técnico ainda carregando; feche e abra a ficha de novo.'};
  const br=ehBR(tk);let loc;
- try{loc=(await T.candles({ticker:tk,market:br?'BR':'US'},'1d',sig))?.candles}catch(e){return {erro:'Histórico diário indisponível agora ('+String(e?.message||e).slice(0,90)+').'}}
+ const clTk=classe(tk);if(clTk==='moeda'||clTk==='cripto'||clTk==='indice'){try{loc=(await pubCandles(tk,'1d',sig))?.candles}catch{loc=null}}if(!Array.isArray(loc)||!loc.length){try{loc=(await T.candles({ticker:tk,market:br?'BR':'US'},'1d',sig))?.candles}catch(e){try{loc=(await pubCandles(tk,'1d',sig))?.candles}catch{return {erro:'Histórico diário indisponível agora ('+String(e?.message||e).slice(0,90)+').'}}}}
  if(!Array.isArray(loc)||!loc.length)return {erro:'Histórico diário indisponível agora.'};
  const ult=loc.at(-1),ant=loc.at(-2),cl=x=>Array.isArray(x)?+x[4]:+x?.c,tt=x=>Array.isArray(x)?+x[0]:+x?.t;
  const fech={px:cl(ult),d1:ant&&cl(ant)>0?(cl(ult)/cl(ant)-1)*100:null,t:tt(ult)};
@@ -181,7 +181,7 @@ const FUT_B3=/^(WIN|IND|WDO|DOL|WSP|ISP|BGI|CCM|ICF|SJC|SFI|ETN|BIT|WBT|ETR|DI1|
 const FUT_CME=/^(ES|NQ|YM|RTY|CL|GC|SI|HG|NG|ZB|ZN|ZC|ZS|ZW|6E|6J|6B|BTC|ETH|MES|MNQ|MYM|MGC)\d$/;
 const CFD=/^(US500|US30|US100|NAS100|SPX500|USTEC|GER40|DE40|UK100|FRA40|EU50|JP225|HK50|AUS200|XAUUSD|XAGUSD|USOIL|UKOIL|BRENT|WTI|NGAS)$/;
 const INDICE=/^(IBOV|BVSP|IBXX|IBXL|IBRA|IFIX|IFIL|SMLL|IDIV|IMOB|ICON|IFNC|IEEX|INDX|UTIL|IMAT|BDRX|IVBX|ISEE|MLCX|IGCX|ITAG|IGNM|SPX|GSPC|NDX|IXIC|DJI|RUT|VIX|DAX|GDAXI|FTSE|UKX|N225|NI225|HSI|SX5E|CAC40)$/;
-const MOEDA_C='USD|EUR|BRL|GBP|JPY|CHF|CAD|AUD|NZD|CNY|CNH|MXN|ARS|CLP|COP|ZAR|TRY';
+const MOEDA_C='USD|EUR|BRL|GBP|JPY|CHF|CAD|AUD|NZD|CNY|CNH|MXN|ARS|CLP|COP|ZAR|TRY|NOK|SEK|SGD|XAU|HKD|INR|KRW';
 const MOEDA=new RegExp('^(DXY|(?:'+MOEDA_C+')[-.]?(?:'+MOEDA_C+'))$');
 /* Só o código puro das maiores (as mesmas que o Rankings já tratava como não ação); as outras com o par (SOLUSDT, LINK-USD). */
 const CRIPTO=/^((BTC|ETH|SOL|XRP|BNB|ADA|DOGE)|(BTC|ETH|SOL|XRP|BNB|ADA|DOGE|LTC|AVAX|DOT|LINK|MATIC|POL|TRX|SHIB|TON|BCH|XLM|ATOM|UNI|USDT|USDC)[-.]?(USD|USDT|USDC|BRL|EUR))$/;
@@ -525,7 +525,7 @@ const ABA={central:'visao',memhist:'ev',pos:'ops',ops:'ops',ev:'ev',tec:'tec',fu
  * v1501: futuros (WIN, WDO, USTEC, ouro…), índices, moedas e cripto também (sub-abas sem fundamentos).
  * A folha (#fa-sheet) fica só de reserva: sem o Rankings carregado, ou com o.folha. */
 function abrir(tk,o){
- if(!(o&&o.forcarAcao)&&w.DiarioCommoditiesFicha?.ehCommodity?.(tk)){w.DiarioCommoditiesFicha.abrir(tk);return;}
+ if(!(o&&o.forcarAcao)&&w.DiarioCommoditiesFicha?.ehCommodity?.(tk)){if(!(o&&o.folha)&&w.DiarioAnalisesPlus?.abrirFicha){try{const r=w.DiarioAnalisesPlus.abrirFicha(tk);if(r===true)return;if(r&&typeof r.then==='function'){r.then(ok=>{if(!ok)w.DiarioCommoditiesFicha.abrir(tk,null,{modal:true})},()=>w.DiarioCommoditiesFicha.abrir(tk,null,{modal:true}));return}}catch{}}w.DiarioCommoditiesFicha.abrir(tk,null,{modal:true});return;}
  const t=norm(tk);if(!t)return;
  if(!(o&&o.folha)&&w.DiarioAnalisesPlus?.abrirFicha){
   let r=false;try{r=w.DiarioAnalisesPlus.abrirFicha(t)}catch{r=false}

@@ -1264,10 +1264,7 @@ try {
       const dia = trocado ? base : Tt() ? (base.us ?? (base.us = {})) : base;
       const p = dia.pl2 ?? (dia.pl2 = {});
       const anterior = JSON.stringify({metaDia:dia.metaDia,maxP:dia.maxP,estado:dia.estado,pl2:p,cl:dia.cl});
-      /* Se um redesenho trocou o editor no meio da digitação e o campo voltou vazio,
-         o rascunho guardado no input ainda tem o que foi digitado (limpar de propósito
-         grava "" no rascunho, então não ressuscita valor apagado). */
-      const value = (key) => { const v = root.querySelector('[data-v789-field="' + key + '"]')?.value ?? ""; return v !== "" ? v : (rascunho789[data]?.[key] ?? ""); };
+      const value = (key) => root.querySelector('[data-v789-field="' + key + '"]')?.value ?? "";
       for (const key of ["metaDia","maxP"]) {
         const n = Number(value(key));
         dia[key] = value(key).trim() && n > 0 && Number.isFinite(n) ? n : "";
@@ -9109,7 +9106,7 @@ try {
         dlg = d.createElement("dialog");
         dlg.id = "dt949-busca";
         dlg.setAttribute("aria-label", "Busca global");
-        dlg.innerHTML = `<div class="b-top"><span aria-hidden="true">⌕</span><input type="search" id="dt949-q" placeholder="Buscar ação, FII, trade, tese ou tela…" autocomplete="off"><button type="button" class="btn s" data-b949-x style="min-height:40px;padding:2px 8px">✕</button></div><div class="b-res" id="dt949-res"></div>`;
+        dlg.innerHTML = `<div class="b-top"><span aria-hidden="true">⌕</span><input type="search" id="dt949-q" placeholder="Buscar ação BR/EUA, ADR, FII, commodity, moeda, cripto…" autocomplete="off"><button type="button" class="btn s" data-b949-x style="min-height:40px;padding:2px 8px">✕</button></div><div class="b-res" id="dt949-res"></div>`;
         d.body.appendChild(dlg);
         dlg.addEventListener("click", (ev) => {
           if (ev.target === dlg || ev.target.closest("[data-b949-x]")) { dlg.close(); return; }
@@ -9120,7 +9117,12 @@ try {
           if (tipo === "rota") { irRota(val); return; }
           // v1300: ferramentas das Mesas abrem a tela original (rota + sub-aba).
           if (tipo === "mesa") { w.DiarioMesas?.abrir?.(val); return; }
-          if (tipo === "acao" || tipo === "fii" || tipo === "tese" || tipo === "ativo") {
+          if (tipo === "tese") {
+            if(w.DiarioAnalises?.abrirBusca949?.(tipo,val)&&typeof tab!=="undefined"&&tab!=="analises")irRota("analises");
+            return;
+          }
+          if (["acao","us","adr","fii","commodity","moeda","cripto","indice","ativo"].includes(tipo)) {
+            if(w.DiarioFicha?.abrir){w.DiarioFicha.abrir(val);return;}
             if(w.DiarioAnalises?.abrirBusca949?.(tipo,val)&&typeof tab!=="undefined"&&tab!=="analises")irRota("analises");
             return;
           }
@@ -9142,7 +9144,7 @@ try {
           }
         });
         dlg.querySelector("#dt949-q").addEventListener("input", (ev) => desenhaBusca(ev.target.value));
-        dlg.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.id==="dt949-q"){ev.preventDefault();(Array.from(dlg.querySelectorAll("[data-b949-go]")).find(b=>["acao","fii","ativo"].includes(b.dataset.b949Tipo)&&b.dataset.b949Go===ev.target.value.trim().toUpperCase())||dlg.querySelector("[data-b949-go]"))?.click()}});
+        dlg.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.id==="dt949-q"){ev.preventDefault();(Array.from(dlg.querySelectorAll("[data-b949-go]")).find(b=>["acao","us","adr","fii","commodity","moeda","cripto","indice","ativo"].includes(b.dataset.b949Tipo)&&b.dataset.b949Go===ev.target.value.trim().toUpperCase())||dlg.querySelector("[data-b949-go]"))?.click()}});
         dlg.addEventListener("close",()=>d.querySelector('.dt393-topbar [data-dt393-action="search"]')?.focus());
       }
       const inp = dlg.querySelector("#dt949-q");
@@ -9151,6 +9153,7 @@ try {
         try { Promise.resolve(w.DiarioAnalisesPlus?.garantirDados?.()).then(recarregarBusca); } catch {}
       }
       try { Promise.resolve(w.DiarioAnalisesPlus?.garantirFiis?.()).then(recarregarBusca); } catch {}
+      try { Promise.resolve(w.DiarioAnalisesPlus?.carregarUS?.(false)).then(recarregarBusca); } catch {}
       if (dlg.open) { inp.focus(); return true; }
       inp.value = "";
       desenhaBusca("");
@@ -9173,13 +9176,20 @@ try {
       const telas = TELAS_949.filter(([n, desc, r]) => !q || norm(n).includes(q) || norm(desc).includes(q) || r.includes(q)).slice(0, q ? 5 : 8);
       if (q.length >= 2) {
         const hits=w.DiarioAnalisesPlus?.buscarLocal949?.(q)||[];
-        for (const [tipo,titulo] of [["acao","Ações"],["fii","FIIs"],["tese","Teses deste aparelho"]]) {
-          const encontrados=hits.filter(t=>t.tipo===tipo).slice(0,5);
+        for (const [tipo,titulo] of [["acao","Ações Brasil"],["us","Ações EUA"],["adr","ADRs Brasil (NY)"],["fii","FIIs"],["commodity","Commodities"],["moeda","Moedas (FX)"],["cripto","Cripto"],["indice","Índices & Futuros"],["tese","Teses deste aparelho"]]) {
+          const encontrados=hits.filter(t=>t.tipo===tipo).slice(0,6);
           if(encontrados.length)out.push('<div class="b-grp">'+titulo+'</div>'+encontrados.map(t=>'<button type="button" class="b-it" data-b949-tipo="'+tipo+'" data-b949-go="'+esc(t.id)+'"><b>'+esc(t.tk)+'</b><small>'+esc(t.desc)+'</small></button>').join(""));
         }
-        if (/^[a-z]{4}\d{1,2}$/i.test(q) && !hits.some(t=>t.tipo!=="tese"&&t.tk===q.toUpperCase())) {
-          const tk=q.toUpperCase();
-          out.push('<div class="b-grp">Research</div><button type="button" class="b-it" data-b949-tipo="ativo" data-b949-go="'+tk+'"><b>'+tk+'</b><small>Consultar no universo B3 ›</small></button>');
+        const qUp=q.toUpperCase().replace(/\//g,"");
+        if (!hits.some(t=>t.tipo!=="tese"&&(String(t.id||"").toUpperCase()===qUp||String(t.tk||"").toUpperCase()===q.toUpperCase()))) {
+          if (/^[a-z]{4}\d{1,2}$/i.test(q)) {
+            out.push('<div class="b-grp">Ficha do Ativo</div><button type="button" class="b-it" data-b949-tipo="ativo" data-b949-go="'+qUp+'"><b>'+qUp+'</b><small>Abrir ficha B3 ›</small></button>');
+          } else if (/^[a-z]{3}\/?[a-z]{3}$/i.test(q)) {
+            const par=qUp.slice(0,3)+"/"+qUp.slice(3);
+            out.push('<div class="b-grp">Moedas (FX)</div><button type="button" class="b-it" data-b949-tipo="moeda" data-b949-go="'+qUp+'"><b>'+par+'</b><small>Abrir ficha de moeda ›</small></button>');
+          } else if (/^[a-z]{1,5}(\.[a-z])?$/i.test(q) && q.length>=2) {
+            out.push('<div class="b-grp">Ações EUA / Global</div><button type="button" class="b-it" data-b949-tipo="us" data-b949-go="'+qUp+'"><b>'+qUp+'</b><small>Abrir ficha do ativo ›</small></button>');
+          }
         }
         if (!w.DiarioAnalisesPlus?.temDadosBusca?.() && !hits.some(t=>t.tipo==="acao")) {
           out.push('<p class="mut sm" style="padding:8px 10px;margin:0">Carregando base de ações e FIIs…</p>');
