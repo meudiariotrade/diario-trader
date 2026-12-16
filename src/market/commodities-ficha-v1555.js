@@ -372,6 +372,77 @@
     return null;
   }
 
+
+  const SAZONAL_MAP = Object.freeze({
+    milho_b3:   ['+','+','=','-','-','-','-','=','+','+','+','+'],
+    milho_cbot: ['+','+','+','+','=','-','-','-','-','=','+','+'],
+    boi_b3:     ['-','-','-','-','=','+','+','+','+','+','+','='],
+    boi_cme:    ['+','+','+','=','-','-','=','+','+','+','=','+'],
+    soja_cbot:  ['+','+','=','-','-','+','+','-','-','=','+','+'],
+    cafe_ny:    ['=','=','=','=','-','+','+','=','+','+','+','='],
+    cafe_b3:    ['=','=','=','=','-','+','+','=','+','+','+','='],
+    brent:      ['+','+','+','+','=','+','+','=','-','-','-','='],
+    wti:        ['+','+','+','+','=','+','+','=','-','-','-','='],
+    ouro:       ['+','=','=','=','=','=','+','+','=','=','+','+']
+  });
+  const MESES_CURTOS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+
+  const SETOR_NEWS_CFG = (item) => {
+    const id = item.id || '';
+    if (id === 'brent' || id === 'wti' || id === 'gas_natural') {
+      return { setor: 'Energia & Petróleo', fontesPref: 'OilPrice · Bloomberg Línea · CNBC', re: /petroleo|brent|wti|crude|oil|opep|opec|eia|diesel|gasolina|petrobras|refino|ormuz|gas natural/i };
+    }
+    if (id === 'milho_b3' || id === 'milho_cbot') {
+      return { setor: 'Agro · Milho & Grãos', fontesPref: 'Notícias Agrícolas · G1 Agro · Canal Rural', re: /milho|corn|safrinha|safra|conab|usda|wasde|cepea|etanol|graos|agro|el nino|la nina|santos/i };
+    }
+    if (id === 'boi_b3' || id === 'boi_cme') {
+      return { setor: 'Pecuária · Boi Gordo', fontesPref: 'Notícias Agrícolas · Canal Rural · G1 Agro', re: /boi|gado|arroba|cattle|frigorifico|carne|abate|cepea|pecuaria|bezerro|agro/i };
+    }
+    if (id === 'soja_cbot' || id === 'cafe_ny' || id === 'cafe_b3' || id === 'acucar_ny' || id === 'algodao_ny' || id === 'trigo_cbot') {
+      return { setor: 'Agro · Softs & Grãos', fontesPref: 'Notícias Agrícolas · G1 Agro · Canal Rural', re: /soja|soy|cafe|coffee|acucar|sugar|algodao|trigo|safra|conab|usda|wasde|biodiesel|agro|clima/i };
+    }
+    return { setor: 'Metais & Mineração', fontesPref: 'Bloomberg Línea · InfoMoney · Investing', re: /minerio|iron|vale|ouro|gold|prata|silver|cobre|copper|china|siderurgia|aco|metal/i };
+  };
+
+  function renderSazonalidadeCard(item) {
+    const arr = SAZONAL_MAP[item.id];
+    if (!arr) return '';
+    return `<div class="cmd-card">
+      <h4>🗓️ Mapa Sazonal Histórico (Jan–Dez)</h4>
+      <p class="cmd-nota">Tendência sazonal típica de oferta/demanda por mês (<b class="pos">+</b> suporte/entressafra · <b>=</b> neutro · <b class="neg">−</b> pressão de colheita/oferta).</p>
+      <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px">
+        ${arr.map((s, i) => {
+          const bg = s === '+' ? 'rgba(16,185,129,.18);border-color:rgba(16,185,129,.45);color:#34d399'
+            : s === '-' ? 'rgba(239,68,68,.18);border-color:rgba(239,68,68,.45);color:#f87171'
+            : 'rgba(148,163,184,.12);border-color:rgba(148,163,184,.3);color:#cbd5e1';
+          return `<div style="border:1px solid;border-radius:6px;padding:6px 4px;text-align:center;font-size:12px;background:${bg}"><div>${MESES_CURTOS[i]}</div><b>${s === '+' ? 'Alta' : s === '-' ? 'Pressão' : 'Neutro'}</b></div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  }
+
+  function renderNoticiasSetorCard(item) {
+    const cfg = SETOR_NEWS_CFG(item);
+    const todas = Array.isArray(ST.noticiasCache) ? ST.noticiasCache : [];
+    const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const filtradas = todas.filter((n) => cfg.re.test(norm((n.t || n.titulo || '') + ' ' + (n.fonte || '')))).slice(0, 6);
+    if (!ST.noticiasCarregadas && !ST.noticiasBuscando) {
+      ST.noticiasBuscando = true;
+      fetch(API_TG + '/v1/noticias').then((r) => r.ok ? r.json() : null).then((j) => {
+        ST.noticiasCache = Array.isArray(j?.itens) ? j.itens : [];
+        ST.noticiasCarregadas = true;
+        ST.noticiasBuscando = false;
+        if (ST.abertoId && ST.aba === 'inteligencia') repinta();
+      }).catch(() => { ST.noticiasCarregadas = true; ST.noticiasBuscando = false; });
+    }
+    return `<div class="cmd-card">
+      <h4>📰 Notícias Preferenciais · ${esc(cfg.setor)}</h4>
+      <p class="cmd-nota">Fontes prioritárias do setor: <b>${esc(cfg.fontesPref)}</b></p>
+      ${filtradas.length ? `<ul class="cmd-links">${filtradas.map((n) => `<li><a href="${esc(n.l || n.url || '#')}" target="_blank" rel="noopener noreferrer"><b>${esc(n.t || n.titulo)}</b><span>${esc(n.fonte || '')} ↗</span></a></li>`).join('')}</ul>`
+        : `<p class="cmd-nota">${ST.noticiasBuscando ? 'Carregando manchetes do setor…' : 'Nenhuma manchete específica deste setor nas últimas 24h no feed atual.'}</p>`}
+    </div>`;
+  }
+
   function renderInteligenciaAvancada(item, cot) {
     const list = ST.dados?.commodities || [];
     const byId = (id) => list.find((x) => x.id === id) || null;
@@ -416,6 +487,8 @@
             <li><b>OPEP+ &amp; Bacia do Permiano (EUA):</b> balanço entre cortes voluntários OPEP+ e produção recorde de shale nos EUA.</li>
           </ul>
         </div>
+        ${renderSazonalidadeCard(item)}
+        ${renderNoticiasSetorCard(item)}
       `;
     }
 
@@ -435,6 +508,8 @@
           </div>
           <p class="cmd-nota"><b>Leitura institucional:</b> Cobre/Ouro subindo historicamente acompanha expansão industrial e pressão altista em yields (US10Y); Ouro/Prata acima de 80x costuma refletir aversão a risco ou prata descontada.</p>
         </div>
+        ${renderSazonalidadeCard(item)}
+        ${renderNoticiasSetorCard(item)}
       `;
     }
 
@@ -471,6 +546,8 @@
         </div>
         <p class="cmd-nota">Use a aba <b>Oferta &amp; Fontes</b> para abrir os relatórios oficiais primários e a aba <b>CFTC COT</b> para checar o posicionamento líquido dos fundos (percentil 52s).</p>
       </div>
+      ${renderSazonalidadeCard(item)}
+      ${renderNoticiasSetorCard(item)}
     `;
   }
 

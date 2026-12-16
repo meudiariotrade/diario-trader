@@ -2303,6 +2303,72 @@
     </div>`;
   }
 
+  function renderCmdsScoreBar(titulo, score, fatores, leitura) {
+    const sc = Math.max(-10, Math.min(10, Number(score || 0)));
+    const pct = ((sc + 10) / 20) * 100;
+    const cor = sc >= 2 ? '#10b981' : sc <= -2 ? '#ef4444' : '#f5b800';
+    const veredito = sc >= 3 ? 'VIÉS COMPRADOR' : sc <= -3 ? 'VIÉS VENDEDOR' : 'NEUTRO / AGUARDAR';
+    return `<div style="margin-top:10px;padding:10px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(10,14,20,.65)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <b>${E(titulo)} · Score Composto (${sc >= 0 ? '+' : ''}${sc.toFixed(1)} / ±10)</b>
+        <span style="padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;background:${cor}22;color:${cor};border:1px solid ${cor}66">${veredito}</span>
+      </div>
+      <div style="height:8px;border-radius:4px;background:rgba(255,255,255,.08);margin:8px 0;position:relative;overflow:hidden">
+        <div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.35)"></div>
+        <div style="position:absolute;top:0;bottom:0;left:${Math.min(50, pct)}%;width:${Math.abs(pct - 50)}%;background:${cor}"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;font-size:11px">
+        ${fatores.map(([k, v]) => `<div style="padding:4px 6px;border-radius:4px;background:rgba(255,255,255,.03)"><span>${E(k)}: </span><b style="color:${v >= 0 ? '#34d399' : '#f87171'}">${v >= 0 ? '+' : ''}${v.toFixed(1)}</b></div>`).join('')}
+      </div>
+      <div style="margin-top:8px;font-size:12px;color:#cbd5e1;line-height:1.45"><b>Leitura automática:</b> ${E(leitura)}</div>
+    </div>`;
+  }
+
+  function renderCmdsDualSvg(lblA, valA, lblB, valB, un) {
+    const a = Number(valA), b = Number(valB);
+    if (!(a > 0) || !(b > 0)) return '<div class="empty-msg" style="margin-top:8px">Aguardando cotações para plotar comparativo B3 × Internacional.</div>';
+    const maxV = Math.max(a, b) * 1.08;
+    const wA = Math.max(8, Math.min(100, (a / maxV) * 100));
+    const wB = Math.max(8, Math.min(100, (b / maxV) * 100));
+    return `<div style="margin-top:10px;padding:10px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(10,14,20,.65)">
+      <div style="font-size:11px;color:#94a3b8;margin-bottom:6px">COMPARATIVO DIRETO NA MESMA BASE (${E(un)})</div>
+      <svg viewBox="0 0 420 68" style="width:100%;max-height:76px;display:block">
+        <text x="2" y="16" fill="#f5b800" font-size="11" font-family="monospace">${E(lblA)}</text>
+        <rect x="135" y="6" width="${(wA * 2.1).toFixed(1)}" height="14" rx="3" fill="#f5b800"/>
+        <text x="${(142 + wA * 2.1).toFixed(1)}" y="17" fill="#fff" font-size="11" font-family="monospace">${fmtN(a, 2)}</text>
+        <text x="2" y="48" fill="#10b981" font-size="11" font-family="monospace">${E(lblB)}</text>
+        <rect x="135" y="38" width="${(wB * 2.1).toFixed(1)}" height="14" rx="3" fill="#10b981"/>
+        <text x="${(142 + wB * 2.1).toFixed(1)}" y="49" fill="#fff" font-size="11" font-family="monospace">${fmtN(b, 2)}</text>
+      </svg>
+    </div>`;
+  }
+
+  function renderCmdsNewsSetor(setorKey, titulo, fontesPref) {
+    const all = Array.isArray(state.cache.noticias?.itens) ? state.cache.noticias.itens : [];
+    const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const reMap = {
+      milho: /milho|corn|safrinha|safra|conab|usda|wasde|cepea|etanol|graos|agro|el nino|la nina/,
+      boi: /boi|gado|arroba|cattle|frigorifico|carne|abate|pecuaria|bezerro|agro/,
+      petroleo: /petroleo|brent|wti|crude|oil|opep|opec|eia|diesel|gasolina|petrobras|refino|ormuz|oilprice/,
+      biofuels: /etanol|biodiesel|acucar|cana|diesel|gasolina|petrobras|combustivel|milho|soja/,
+      agro: /milho|soja|boi|cafe|acucar|safra|conab|usda|wasde|cepea|agro|pecuaria|clima|el nino|la nina/,
+      minerio: /minerio|iron|vale|ouro|gold|prata|silver|cobre|copper|china|siderurgia/
+    };
+    const re = reMap[setorKey] || reMap.agro;
+    const itens = all.filter((n) => re.test(norm((n.t || n.titulo || '') + ' ' + (n.fonte || '') + ' ' + (n.tema || '')))).slice(0, 6);
+    if (!state.cache.noticias && typeof ensureNoticias === 'function') {
+      ensureNoticias().then(() => { if (state.fn === 'CMDS') renderWorkspace(); });
+    }
+    return `<div style="margin-top:10px;padding:10px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(10,14,20,.55)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+        <b>📰 Notícias Preferenciais · ${E(titulo)}</b>
+        <span style="font-size:11px;color:#94a3b8">${E(fontesPref)}</span>
+      </div>
+      ${itens.length ? itens.map((n) => `<div class="eco-row" style="justify-content:space-between;gap:8px"><a href="${E(n.l || n.url || '#')}" target="_blank" rel="noopener noreferrer" style="color:#e2e8f0;text-decoration:none">${E(n.t || n.titulo)}</a><span style="font-size:11px;color:#f5b800;white-space:nowrap">${E(n.fonte || '')}</span></div>`).join('')
+        : '<div class="empty-msg">Nenhuma manchete específica deste setor nas últimas 24h no feed atual.</div>'}
+    </div>`;
+  }
+
   function renderCmdsDesktop() {
     const intel = state.cache.commodities || {};
     const list = Array.isArray(intel.commodities) ? intel.commodities : (Array.isArray(intel.itens) ? intel.itens : []);
@@ -2312,15 +2378,19 @@
       const p = num(it?.cotacao?.preco ?? it?.preco ?? it?.ultimo);
       return p != null && p > 0 ? p : null;
     };
+    const varItem = (it) => num(it?.cotacao?.var_pct ?? it?.var_pct ?? it?.d1) || 0;
     const fxRows = buildQuoteIndex(extractMarketRows('fx'));
     const usdBrl = num(fxRows.get('USDBRL')?.px ?? fxRows.get('USDBRL')?.preco ?? intel?.painel_macro?.usd_brl?.valor);
 
-    const navBar = `<div style="display:flex;gap:6px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(15,20,27,.85)">
+    const navBar = `<div style="display:flex;gap:5px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(15,20,27,.9)">
       ${[
         ['GERAL', '📊 Visão Geral'],
         ['MILHO', '🌽 Cockpit Milho'],
         ['BOI', '🐂 Cockpit Boi'],
         ['PETROLEO', '🛢️ Petróleo & EIA'],
+        ['BIOFUELS', '⛽ Biofuels & Defasagem'],
+        ['SAZONAL', '🌡️ Sazonal & Termômetro'],
+        ['AGENDA', '📅 Calendário & Notícias'],
         ['BASIS_CLIMA', '🌦️ Basis, Clima & Rotas']
       ].map(([k, lbl]) => `<button type="button" class="pbtn${sub === k ? ' on' : ''}" data-cmds-sub="${k}">${lbl}</button>`).join('')}
       <button type="button" class="pbtn" data-fn="MAPA" style="margin-left:auto">🌍 Mapa Global</button>
@@ -2334,18 +2404,24 @@
       const spreadInt = (pCcm != null && zcBrl != null) ? pCcm - zcBrl : null;
       const spot = num(ccm?.referencia_fisica_spot?.valor);
       const basis = (spot != null && pCcm != null) ? spot - pCcm : null;
+      const fMom = Math.max(-3, Math.min(3, varItem(ccm) * 1.2));
+      const fZc = Math.max(-2.5, Math.min(2.5, varItem(zc) * 1.0));
+      const fCftc = zc?.cftc?.mm_net_pct_52s != null ? ((zc.cftc.mm_net_pct_52s - 50) / 25) : 0;
+      const fBasis = basis != null ? Math.max(-2, Math.min(2, basis / 3)) : 0;
+      const score = fMom + fZc + fCftc + fBasis;
+      const leitura = `CCM1! negocia a ${pCcm != null ? 'R$ ' + fmtN(pCcm, 2) + '/sc' : '—'} contra paridade Chicago de ${zcBrl != null ? 'R$ ' + fmtN(zcBrl, 2) + '/sc' : '—'} (USD/BRL ${usdBrl ? fmtN(usdBrl, 4) : '—'}). ${spreadInt != null ? (spreadInt >= 0 ? 'Mercado doméstico com prêmio sobre Chicago.' : 'Mercado doméstico com desconto frente à paridade internacional.') : ''} CFTC percentil 52s em ${zc?.cftc?.mm_net_pct_52s ?? '—'}.`;
       return `<section class="pane dt-pane-grow">${navBar}
         <div class="pane-hd"><div class="pane-title">🌽 COCKPIT MILHO · B3 (CCM1!) × CHICAGO (ZC1!)</div><button type="button" class="pbtn on" data-cmd-open-ficha="milho_b3">Abrir Ficha Completa</button></div>
         <div class="pane-body">
           <div class="card-grid">
             <div class="kpi-card"><div class="kpi-lbl">CCM1! B3 (R$/sc 60kg)</div><div class="kpi-val amb">${pCcm != null ? 'R$ ' + fmtN(pCcm, 2) : '—'}</div><div class="kpi-sub">Lote: 450 sacas · ${E(ccm?.vencimento_ref || '1º Venc.')}</div></div>
             <div class="kpi-card"><div class="kpi-lbl">ZC1! Chicago (CBOT)</div><div class="kpi-val">${pZc != null ? fmtN(pZc, 2) : '—'}</div><div class="kpi-sub">${E(zc?.unidade || '¢/bushel')} · Equiv. ${zcBrl != null ? 'R$ ' + fmtN(zcBrl, 2) + '/sc' : '—'}</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">Spread B3 − Chicago (R$/sc)</div><div class="kpi-val ${spreadInt != null ? (spreadInt >= 0 ? 'up' : 'dn') : ''}">${spreadInt != null ? (spreadInt >= 0 ? '+' : '') + 'R$ ' + fmtN(spreadInt, 2) : '—'}</div><div class="kpi-sub">USD/BRL ${usdBrl ? 'R$ ' + fmtN(usdBrl, 4) : '—'}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Spread B3 − Chicago</div><div class="kpi-val ${spreadInt != null ? (spreadInt >= 0 ? 'up' : 'dn') : ''}">${spreadInt != null ? (spreadInt >= 0 ? '+' : '') + 'R$ ' + fmtN(spreadInt, 2) : '—'}</div><div class="kpi-sub">USD/BRL ${usdBrl ? 'R$ ' + fmtN(usdBrl, 4) : '—'}</div></div>
             <div class="kpi-card"><div class="kpi-lbl">Basis Físico − B3</div><div class="kpi-val">${basis != null ? (basis >= 0 ? '+' : '') + 'R$ ' + fmtN(basis, 2) : 'Aguardando CEPEA'}</div><div class="kpi-sub">CFTC Fundos: ${E(zc?.cftc?.mm_net != null ? zc.cftc.mm_net + ' ctv' : '—')}</div></div>
           </div>
-          <div class="eco-row" style="margin-top:10px"><b>Sazonalidade:</b><span>1ª Safra (colheita fev–abr) · Safrinha/2ª Safra (colheita jun–ago = pressão de basis) · Entressafra (out–jan = basis firme).</span></div>
-          <div class="eco-row"><b>Curva B3 (CCM):</b><span>Vencimentos F (Jan), H (Mar), K (Mai), N (Jul), U (Set), X (Nov). Contango = carrego/armazenagem; Backwardation = aperto físico.</span></div>
-          <div class="eco-row"><b>Fundamentos Oficiais:</b><span>Cruzar USDA WASDE (estoques EUA/globais), CONAB (Safrinha MT/PR/GO), NOAA ENSO (El Niño/La Niña) e embarques FOB Santos/Paranaguá.</span></div>
+          ${renderCmdsDualSvg('B3 CCM1! (R$/sc)', pCcm, 'Chicago ZC equiv.', zcBrl, 'R$/saca 60 kg')}
+          ${renderCmdsScoreBar('Milho CCM1!', score, [['Momentum B3', fMom], ['Chicago ZC', fZc], ['Fluxo CFTC', fCftc], ['Basis Físico', fBasis]], leitura)}
+          ${renderCmdsNewsSetor('milho', 'Milho & Grãos', 'Notícias Agrícolas · G1 Agro · Canal Rural')}
         </div></section>`;
     }
 
@@ -2357,17 +2433,24 @@
       const spreadInt = (pBgi != null && leBrl != null) ? pBgi - leBrl : null;
       const spot = num(bgi?.referencia_fisica_spot?.valor);
       const basis = (spot != null && pBgi != null) ? spot - pBgi : null;
+      const fMom = Math.max(-3, Math.min(3, varItem(bgi) * 1.2));
+      const fLe = Math.max(-2.5, Math.min(2.5, varItem(le) * 1.0));
+      const fCftc = le?.cftc?.mm_net_pct_52s != null ? ((le.cftc.mm_net_pct_52s - 50) / 25) : 0;
+      const fBasis = basis != null ? Math.max(-2, Math.min(2, basis / 6)) : 0;
+      const score = fMom + fLe + fCftc + fBasis;
+      const leitura = `BGI1! negocia a ${pBgi != null ? 'R$ ' + fmtN(pBgi, 2) + '/@' : '—'} contra Live Cattle convertido em ${leBrl != null ? 'R$ ' + fmtN(leBrl, 2) + '/@' : '—'}. Acompanhar escala de abate dos frigoríficos, embarques à China e relação de troca Boi × Milho.`;
       return `<section class="pane dt-pane-grow">${navBar}
         <div class="pane-hd"><div class="pane-title">🐂 COCKPIT BOI GORDO · B3 (BGI1!) × CHICAGO (LE1!)</div><button type="button" class="pbtn on" data-cmd-open-ficha="boi_b3">Abrir Ficha Completa</button></div>
         <div class="pane-body">
           <div class="card-grid">
             <div class="kpi-card"><div class="kpi-lbl">BGI1! B3 (R$/@ 15kg)</div><div class="kpi-val amb">${pBgi != null ? 'R$ ' + fmtN(pBgi, 2) : '—'}</div><div class="kpi-sub">Lote: 330 arrobas · ${E(bgi?.vencimento_ref || '1º Venc.')}</div></div>
             <div class="kpi-card"><div class="kpi-lbl">LE1! Live Cattle (CME)</div><div class="kpi-val">${pLe != null ? fmtN(pLe, 2) : '—'}</div><div class="kpi-sub">Equiv. ${leBrl != null ? 'R$ ' + fmtN(leBrl, 2) + '/@' : '—'}</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">Spread B3 − CME (R$/@)</div><div class="kpi-val ${spreadInt != null ? (spreadInt >= 0 ? 'up' : 'dn') : ''}">${spreadInt != null ? (spreadInt >= 0 ? '+' : '') + 'R$ ' + fmtN(spreadInt, 2) : '—'}</div><div class="kpi-sub">USD/BRL ${usdBrl ? 'R$ ' + fmtN(usdBrl, 4) : '—'}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Spread B3 − CME</div><div class="kpi-val ${spreadInt != null ? (spreadInt >= 0 ? 'up' : 'dn') : ''}">${spreadInt != null ? (spreadInt >= 0 ? '+' : '') + 'R$ ' + fmtN(spreadInt, 2) : '—'}</div><div class="kpi-sub">USD/BRL ${usdBrl ? 'R$ ' + fmtN(usdBrl, 4) : '—'}</div></div>
             <div class="kpi-card"><div class="kpi-lbl">Basis Físico CEPEA − B3</div><div class="kpi-val">${basis != null ? (basis >= 0 ? '+' : '') + 'R$ ' + fmtN(basis, 2) : 'Aguardando CEPEA'}</div><div class="kpi-sub">CFTC Fundos: ${E(le?.cftc?.mm_net != null ? le.cftc.mm_net + ' ctv' : '—')}</div></div>
           </div>
-          <div class="eco-row" style="margin-top:10px"><b>Ciclo Pecuário:</b><span>Safra de capim (jan–mai = oferta maior) vs Seca/Confinamento (jun–out = escala curta e prêmio de entressafra).</span></div>
-          <div class="eco-row"><b>Drivers-Chave:</b><span>Escala de abate dos frigoríficos (dias úteis), embarques para a China, preço do bezerro (reposição) e relação de troca Boi × Milho.</span></div>
+          ${renderCmdsDualSvg('B3 BGI1! (R$/@)', pBgi, 'CME LE1! equiv.', leBrl, 'R$/arroba 15 kg')}
+          ${renderCmdsScoreBar('Boi Gordo BGI1!', score, [['Momentum B3', fMom], ['CME Live Cattle', fLe], ['Fluxo CFTC', fCftc], ['Basis CEPEA', fBasis]], leitura)}
+          ${renderCmdsNewsSetor('boi', 'Pecuária & Boi Gordo', 'Notícias Agrícolas · Canal Rural · G1 Agro')}
         </div></section>`;
     }
 
@@ -2384,9 +2467,72 @@
             <div class="kpi-card"><div class="kpi-lbl">Spread Brent − WTI</div><div class="kpi-val up">${spBW != null ? 'US$ ' + fmtN(spBW, 2) + '/bbl' : '—'}</div><div class="kpi-sub">Prêmio marítimo / Ormuz</div></div>
             <div class="kpi-card"><div class="kpi-lbl">Gás Natural (NYMEX)</div><div class="kpi-val">${pNg != null ? 'US$ ' + fmtN(pNg, 3) : '—'}</div><div class="kpi-sub">Custo fertilizantes / energia</div></div>
           </div>
-          <div class="eco-row" style="margin-top:10px"><b>Estoques Semanais EIA:</b><span>Divulgado toda quarta-feira (Cru Comercial, Destilados/Diesel e Gasolina) — principal gatilho semanal de volatilidade.</span></div>
-          <div class="eco-row"><b>Crack Spread 3:2:1:</b><span>Fórmula (2×Gasolina RB + 1×Diesel HO − 3×WTI) / 3. Faixa histórica normal: US$ 10–30/bbl (acima = refino aquecido).</span></div>
-          <div class="eco-row"><b>Estrutura a Termo (M1−M2):</b><span>Backwardation (&gt;0) = físico apertado com prêmio no disponível; Contango (&lt;0) = físico frouxo com carrego.</span></div>
+          ${renderCmdsDualSvg('Brent (US$/bbl)', pBr, 'WTI (US$/bbl)', pWti, 'US$/barril')}
+          <div class="eco-row" style="margin-top:8px"><b>Estoques Semanais EIA:</b><span>Quarta-feira (Cru Comercial, Destilados/Diesel e Gasolina).</span></div>
+          <div class="eco-row"><b>Crack Spread 3:2:1:</b><span>(2×Gasolina RB + 1×Diesel HO − 3×WTI) / 3 · Faixa normal: US$ 10–30/bbl.</span></div>
+          <div class="eco-row"><b>Estrutura a Termo (M1−M2):</b><span>Backwardation (&gt;0) = físico apertado · Contango (&lt;0) = físico frouxo.</span></div>
+          ${renderCmdsNewsSetor('petroleo', 'Petróleo & Energia', 'OilPrice · Bloomberg Línea · CNBC')}
+        </div></section>`;
+    }
+
+    if (sub === 'BIOFUELS') {
+      const pBr = pxItem(byId('brent')), pAc = pxItem(byId('acucar_ny')), pCcm = pxItem(byId('milho_b3')), pSoja = pxItem(byId('soja_cbot'));
+      return `<section class="pane dt-pane-grow">${navBar}
+        <div class="pane-hd"><div class="pane-title">⛽ BIOFUELS (ETANOL / BIODIESEL) &amp; DEFASAGEM DE COMBUSTÍVEIS</div><span class="pane-badge">Energia × Agro</span></div>
+        <div class="pane-body">
+          <div class="card-grid">
+            <div class="kpi-card"><div class="kpi-lbl">Brent (Base PPI)</div><div class="kpi-val amb">${pBr != null ? 'US$ ' + fmtN(pBr, 2) : '—'}</div><div class="kpi-sub">USD/BRL ${usdBrl ? fmtN(usdBrl, 4) : '—'}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Açúcar NY (SB1!)</div><div class="kpi-val">${pAc != null ? fmtN(pAc, 2) + ' ¢/lb' : '—'}</div><div class="kpi-sub">Mix usinas: Açúcar × Etanol</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Milho B3 (Etanol Milho)</div><div class="kpi-val">${pCcm != null ? 'R$ ' + fmtN(pCcm, 2) : '—'}</div><div class="kpi-sub">Demanda estrutural MT/GO</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Soja CBOT (Biodiesel)</div><div class="kpi-val">${pSoja != null ? fmtN(pSoja, 2) : '—'}</div><div class="kpi-sub">Mandato mistura biodiesel BR</div></div>
+          </div>
+          <div class="eco-row" style="margin-top:10px"><b>Defasagem Diesel / Gasolina (PPI):</b><span>Brent em R$ (${pBr != null && usdBrl ? 'R$ ' + fmtN(pBr * usdBrl, 2) + '/bbl' : '—'}) define a pressão sobre o diesel rodoviário (frete MT→Santos) e paridade de etanol hidratado na bomba (regra dos 70%).</span></div>
+          <div class="eco-row"><b>Efeito no Agro:</b><span>Etanol competitivo sustenta preço piso do milho (usinas de etanol de milho no Centro-Oeste) e reduz oferta de açúcar no Centro-Sul.</span></div>
+          ${renderCmdsNewsSetor('biofuels', 'Biofuels & Combustíveis', 'OilPrice · Notícias Agrícolas · G1 Agro')}
+        </div></section>`;
+    }
+
+    if (sub === 'SAZONAL') {
+      const meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+      const mapa = [
+        ['Milho B3 (CCM)',  ['+','+','=','-','-','-','-','=','+','+','+','+']],
+        ['Boi Gordo (BGI)', ['-','-','-','-','=','+','+','+','+','+','+','=']],
+        ['Soja CBOT (ZS)',  ['+','+','=','-','-','+','+','-','-','=','+','+']],
+        ['Café NY (KC)',    ['=','=','=','=','-','+','+','=','+','+','+','=']],
+        ['Petróleo Brent',  ['+','+','+','+','=','+','+','=','-','-','-','=']]
+      ];
+      const cftcExt = list.filter((c) => c.cftc && c.cftc.mm_net_pct_52s != null).slice(0, 8);
+      return `<section class="pane dt-pane-grow">${navBar}
+        <div class="pane-hd"><div class="pane-title">🌡️ MAPA SAZONAL (JAN–DEZ) &amp; TERMÔMETRO DE EXTREMOS CFTC</div><span class="pane-badge">Régua Histórica</span></div>
+        <div class="pane-body">
+          <table class="bbg-tbl"><thead><tr><th>Ativo</th>${meses.map((m) => `<th style="text-align:center">${m}</th>`).join('')}</tr></thead><tbody>
+            ${mapa.map(([nm, arr]) => `<tr><td class="tk">${E(nm)}</td>${arr.map((s) => `<td style="text-align:center;font-weight:700;color:${s === '+' ? '#34d399' : s === '-' ? '#f87171' : '#94a3b8'}">${s === '+' ? '▲' : s === '-' ? '▼' : '•'}</td>`).join('')}</tr>`).join('')}
+          </tbody></table>
+          <div style="margin-top:12px;font-size:12px;font-weight:700;color:#f5b800">TERMÔMETRO DE POSICIONAMENTO CFTC (PERCENTIL 52 SEMANAS)</div>
+          <div class="card-grid" style="margin-top:6px">
+            ${cftcExt.length ? cftcExt.map((c) => `<div class="kpi-card"><div class="kpi-lbl">${E(c.nome)}</div><div class="kpi-val ${c.cftc.mm_net_pct_52s >= 80 ? 'up' : c.cftc.mm_net_pct_52s <= 20 ? 'dn' : 'amb'}">P${c.cftc.mm_net_pct_52s}</div><div class="kpi-sub">Net: ${c.cftc.mm_net > 0 ? '+' : ''}${c.cftc.mm_net} ctv</div></div>`).join('') : '<div class="empty-msg">Carregando dados CFTC…</div>'}
+          </div>
+        </div></section>`;
+    }
+
+    if (sub === 'AGENDA') {
+      const eventos = [
+        ['Quarta-feira · 11h30/12h30 BRT', 'EIA Weekly Petroleum Status', 'Petróleo / Diesel / Gasolina', 'Alto'],
+        ['Sexta-feira · 16h30/17h30 BRT', 'CFTC Disaggregated COT', 'Posicionamento Fundos (Todos)', 'Alto'],
+        ['Segunda-feira · 17h00 BRT (abr–nov)', 'USDA Crop Progress', 'Milho & Soja EUA (Plantio/Colheita)', 'Alto'],
+        ['Quinta-feira · 09h30 BRT', 'USDA Export Sales', 'Embarques Semanais EUA', 'Médio'],
+        ['Mensal (dia 9–12 · 13h00 BRT)', 'USDA WASDE', 'Estoques Globais & Safra Mundial', 'Crítico'],
+        ['Mensal (1ª quinzena · 09h00 BRT)', 'CONAB Levantamento de Safra', 'Milho 1ª/2ª Safra & Soja Brasil', 'Alto']
+      ];
+      return `<section class="pane dt-pane-grow">${navBar}
+        <div class="pane-hd"><div class="pane-title">📅 CALENDÁRIO OFICIAL DE COMMODITIES &amp; NOTÍCIAS POR SETOR</div><span class="pane-badge">Horário de Brasília</span></div>
+        <div class="pane-body">
+          <table class="bbg-tbl"><thead><tr><th>Cadência</th><th>Relatório Oficial</th><th>Mercado Afetado</th><th>Impacto</th></tr></thead><tbody>
+            ${eventos.map(([cad, nom, mkt, imp]) => `<tr><td>${E(cad)}</td><td class="tk">${E(nom)}</td><td>${E(mkt)}</td><td class="${imp === 'Crítico' || imp === 'Alto' ? 'amb' : ''}">${E(imp)}</td></tr>`).join('')}
+          </tbody></table>
+          ${renderCmdsNewsSetor('agro', 'Agro & Grãos (Milho, Soja, Boi, Café)', 'Notícias Agrícolas · G1 Agro · Canal Rural')}
+          ${renderCmdsNewsSetor('petroleo', 'Energia & Petróleo', 'OilPrice · Bloomberg Línea · CNBC')}
+          ${renderCmdsNewsSetor('minerio', 'Metais & Minério', 'Bloomberg Línea · InfoMoney · Investing')}
         </div></section>`;
     }
 
@@ -2398,7 +2544,7 @@
         ['Café (ICF × KC)', pxItem(byId('cafe_b3')), pxItem(byId('cafe_ny')) != null ? ((pxItem(byId('cafe_ny')) > 20 ? pxItem(byId('cafe_ny')) / 100 : pxItem(byId('cafe_ny'))) * 132.277) : null, 'US$/sc']
       ];
       return `<section class="pane dt-pane-grow">${navBar}
-        <div class="pane-hd"><div class="pane-title">🌦️ BASIS, PARIDADE, CLIMA (ENSO) &amp; ROTAS DO AGRO</div><span class="pane-badge">USD/BRL ${usdBrl ? fmtN(usdBrl, 4) : '—'}</span></div>
+        <div class="pane-hd"><div class="pane-title">🌦️ BASIS, PARIDADE, CLIMA (NOAA ENSO) &amp; ROTAS DO AGRO (NASA EONET)</div><button type="button" class="pbtn on" data-fn="MAPA">Abrir no Mapa Global</button></div>
         <div class="pane-body">
           <table class="bbg-tbl"><thead><tr><th>Commodity</th><th class="num">B3</th><th class="num">Intl. Equiv.</th><th class="num">Spread</th><th>Unid.</th></tr></thead><tbody>
             ${itensPar.map(([nm, b3, eq, un]) => {
@@ -2406,8 +2552,9 @@
               return `<tr><td class="tk">${E(nm)}</td><td class="num">${b3 != null ? fmtN(b3, 2) : '—'}</td><td class="num amb">${eq != null ? fmtN(eq, 2) : '—'}</td><td class="num ${sp != null ? (sp >= 0 ? 'up' : 'dn') : ''}">${sp != null ? (sp >= 0 ? '+' : '') + fmtN(sp, 2) : '—'}</td><td>${E(un)}</td></tr>`;
             }).join('')}
           </tbody></table>
-          <div class="eco-row" style="margin-top:10px"><b>Clima &amp; Safra:</b><span>Monitorar NOAA ONI (El Niño / La Niña), USDA WASDE (mensal), Crop Progress (semanal EUA) e CONAB (safra BR).</span></div>
-          <div class="eco-row"><b>Portos &amp; Rotas Críticas:</b><span>Brasil: Santos (SP), Paranaguá (PR), Barcarena (PA) e Itaqui (MA). Globais: Estreito de Ormuz, Canal de Suez e Canal do Panamá.</span></div>
+          <div class="eco-row" style="margin-top:10px"><b>Clima &amp; Satélite:</b><span>NOAA ONI (El Niño / La Niña) · NASA EONET (eventos climáticos ativos) · NASA FIRMS (focos de calor em regiões produtoras).</span></div>
+          <div class="eco-row"><b>Portos Brasileiros Monitorados:</b><span>Santos (SP), Paranaguá (PR), Barcarena (PA), Itaqui (MA) e Rio Grande (RS).</span></div>
+          <div class="eco-row"><b>Zonas de Tensão Marítima:</b><span>Estreito de Ormuz (petróleo), Canal de Suez / Mar Vermelho e Canal do Panamá (restrição hídrica de graneleiros).</span></div>
         </div></section>`;
     }
 

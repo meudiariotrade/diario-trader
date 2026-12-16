@@ -1,8 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const A=require('../src/studies/academia-mercado.js'),P=require('../src/studies/professor-aurea-v1176.js');
 const scope={};vm.runInNewContext(fs.readFileSync('src/studies/central-conteudo-economia.js','utf8'),scope);const E=scope.CentralEcoConteudo;
-test('v1176: as 45 aulas da Academia mantêm o conteúdo, ID, exercício e ações',()=>{
- assert.equal(A.aulas.length,45);assert.equal(A.trilhas.length,9);
+test('v1176: as 57 aulas da Academia mantêm o conteúdo, ID, exercício e ações',()=>{
+ assert.equal(A.aulas.length,57);assert.equal(A.trilhas.length,10);
  for(const a of A.aulas){const m=P.materialAcademia(a);assert.equal(m.titulo,a.titulo);assert.equal(m.resumo,a.conceito);assert.equal(m.conceitos[0][1],a.exemplo);assert.equal(m.observar[0],a.erro);assert.deepEqual(m.flash,[[a.pergunta,a.resposta]]);
   const html=A.painel('teste',{aula:a.id,trilha:a.trilha});assert.match(html,/pa-capa/);assert.match(html,/data-ac-professor="avaliar"/);assert.ok(html.includes('data-ac-concluir="'+a.id+'"'));assert.match(html,/data-ac-colecao/);
   for(const modo of Object.keys(P.MODOS)){const q=P.pergunta(m,modo);assert.ok(q.includes(a.conceito));assert.ok(q.includes(a.exemplo));assert.ok(q.includes('Não atribua afirmações a livros sem trechos disponíveis'))}

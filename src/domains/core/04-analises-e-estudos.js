@@ -1615,6 +1615,8 @@ const MKT = {
     ["juros", "Juros"],
     ["x", "X / Breaking"],
     ["prioritaria", "Alto impacto"],
+    ["agro", "Agro / Grãos"],
+    ["commodities", "Commodities"],
     ["petroleo", "Petróleo"],
     ["minerio", "Minério"],
     ["acoes", "Ações"],
@@ -1687,7 +1689,7 @@ function vMercado() {
       ? vAlertas(t)
       : e === "ag"
         ? `<div class="card"><div class="top"><b>Agenda econômica</b></div>${t}<div class="sm mut">País</div>${mkRow(MK_CT.map(([a, o]) => mkBtn("ct", a, o, MKT.ct === a)).join(""))}<div class="sm mut">Importância</div>${mkRow(MK_IM.map(([a, o]) => mkBtn("im", a, o, MKT.im === a)).join(""))}<div id="mkcal" style="min-height:560px"></div><div class="sm mut" style="margin-top:6px">Horários no fuso do seu aparelho. Dados do TradingView.</div></div>`
-        : `<div class="card"><div class="top"><b>Notícias do dia</b><button class="btn s" data-mk="rf" aria-label="Atualizar notícias">↻ Atualizar</button></div>${t}${mkRow(MK_NF.map(([a, o]) => mkBtn("nf", a, o, MKT.nf === a)).join(""))}<div id="mknews"></div><div class="sm mut" style="margin-top:8px">Fontes: ${MKT.fontesBorda?.ok?esc(String(MKT.fontesBorda.ok))+" portais e perfis (Brasil, exterior e cripto)":"portais do Brasil, do exterior e de cripto"}, X/Twitter e Finnhub. Toque na manchete para ler.</div></div>`;
+        : `<div class="card"><div class="top"><b>Notícias do dia</b><button class="btn s" data-mk="rf" aria-label="Atualizar notícias">↻ Atualizar</button></div>${t}${mkRow(MK_NF.map(([a, o]) => mkBtn("nf", a, o, MKT.nf === a)).join(""))}<div id="mknews"></div><div class="sm mut" style="margin-top:8px">Fontes: ${MKT.fontesBorda?.ok?esc(String(MKT.fontesBorda.ok))+" portais e perfis (Brasil, Agro, Energia, exterior e cripto)":"portais do Brasil, OilPrice, Notícias Agrícolas, G1 Agro, Canal Rural, exterior e cripto"}, X/Twitter e Finnhub. Toque na manchete para ler.</div></div>`;
 }
 function mkCal() {
   const e = document.getElementById("mkcal");
