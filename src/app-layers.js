@@ -32783,7 +32783,10 @@ try {
       const dia = trocado ? base : Tt() ? (base.us ?? (base.us = {})) : base;
       const p = dia.pl2 ?? (dia.pl2 = {});
       const anterior = JSON.stringify({metaDia:dia.metaDia,maxP:dia.maxP,estado:dia.estado,pl2:p,cl:dia.cl});
-      const value = (key) => root.querySelector('[data-v789-field="' + key + '"]')?.value ?? "";
+      /* Se um redesenho trocou o editor no meio da digitação e o campo voltou vazio,
+         o rascunho guardado no input ainda tem o que foi digitado (limpar de propósito
+         grava "" no rascunho, então não ressuscita valor apagado). */
+      const value = (key) => { const v = root.querySelector('[data-v789-field="' + key + '"]')?.value ?? ""; return v !== "" ? v : (rascunho789[data]?.[key] ?? ""); };
       for (const key of ["metaDia","maxP"]) {
         const n = Number(value(key));
         dia[key] = value(key).trim() && n > 0 && Number.isFinite(n) ? n : "";
