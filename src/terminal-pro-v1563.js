@@ -168,7 +168,7 @@
   const state = {
     fn: 'GIP',
     tk: 'IBOV',
-    per: '1A',
+    per: '1D',
     chartMode: 'area', // 'area' | 'candle'
     showMA: true,
     monTab: 'WEI', // 'WEI' | 'CMDS' | 'WCRS'
@@ -285,33 +285,48 @@
     return null;
   }
 
+  function resolveIntervalForPer(per) {
+    if (per === '5M') return '5m';
+    if (per === '15M' || per === '3D') return '15m';
+    if (per === '1H') return '60m';
+    if (per === '20A') return '1d20a';
+    if (per === '10A') return '1d10a';
+    if (per === '5A') return '1d5a';
+    return '1d';
+  }
+
   async function loadCandles(tk, per, force = false) {
     const sym = resolveSymbol(tk);
-    const iv = (per === '1D' || per === '3D') ? '5m' : (per === '5A' ? '1d5a' : '1d');
+    const iv = resolveIntervalForPer(per);
     const key = sym.cf + '|' + iv;
-    const ttlMs = iv === '5m' ? 30000 : 120000;
+    const ttlMs = (iv === '5m' || iv === '15m' || iv === '60m') ? 30000 : 120000;
     const cached = state.cache.candles.get(key);
     if (!force && cached && Array.isArray(cached.all) && cached.all.length && (Date.now() - (cached.ts || 0)) < ttlMs) {
       return cached;
     }
 
     // Fallback especial para US10Y / US02Y usando dados-publicos/fred-eua.json quando o worker não retornar
+    const parseRawCandles = (raw) => (Array.isArray(raw) ? raw : []).map((c) => {
+      if (Array.isArray(c)) return { t: Number(c[0]), o: Number(c[1]), h: Number(c[2]), l: Number(c[3]), c: Number(c[4]), v: Number(c[5] || 0) };
+      return { t: Number(c.t || c.time || 0), o: Number(c.o ?? c.open ?? c.c), h: Number(c.h ?? c.high ?? c.c), l: Number(c.l ?? c.low ?? c.c), c: Number(c.c ?? c.close ?? 0), v: Number(c.v ?? c.volume ?? 0) };
+    }).filter((x) => x.t > 0 && Number.isFinite(x.c) && x.c > 0).map((x) => {
+      const c = x.c;
+      const o = (Number.isFinite(x.o) && x.o > 0) ? x.o : c;
+      const hRaw = (Number.isFinite(x.h) && x.h > 0) ? x.h : Math.max(o, c);
+      const lRaw = (Number.isFinite(x.l) && x.l > 0) ? x.l : Math.min(o, c);
+      return { t: x.t, o, h: Math.max(hRaw, o, c), l: Math.min(lRaw, o, c), c, v: Number.isFinite(x.v) && x.v > 0 ? x.v : 0 };
+    });
     let rows = [];
-    try {
-      const p = new URLSearchParams({ ativo: sym.cf, intervalo: iv });
-      const res = await fetchJson(CF_V1 + 'candles?' + p.toString(), { cache: 'no-store' }, 12000);
-      const raw = Array.isArray(res?.candles) ? res.candles : [];
-      rows = raw.map((c) => {
-        if (Array.isArray(c)) return { t: Number(c[0]), o: Number(c[1]), h: Number(c[2]), l: Number(c[3]), c: Number(c[4]), v: Number(c[5] || 0) };
-        return { t: Number(c.t || c.time || 0), o: Number(c.o ?? c.open ?? c.c), h: Number(c.h ?? c.high ?? c.c), l: Number(c.l ?? c.low ?? c.c), c: Number(c.c ?? c.close ?? 0), v: Number(c.v ?? c.volume ?? 0) };
-      }).filter((x) => x.t > 0 && Number.isFinite(x.c) && x.c > 0).map((x) => {
-        const c = x.c;
-        const o = (Number.isFinite(x.o) && x.o > 0) ? x.o : c;
-        const hRaw = (Number.isFinite(x.h) && x.h > 0) ? x.h : Math.max(o, c);
-        const lRaw = (Number.isFinite(x.l) && x.l > 0) ? x.l : Math.min(o, c);
-        return { t: x.t, o, h: Math.max(hRaw, o, c), l: Math.min(lRaw, o, c), c, v: Number.isFinite(x.v) && x.v > 0 ? x.v : 0 };
-      });
-    } catch {}
+    let effectiveIv = iv;
+    const tryIntervals = iv === '1d20a' ? ['1d20a', '1w20a', '1d5a'] : iv === '1d10a' ? ['1d10a', '1d5a'] : iv === '1w20a' ? ['1w20a', '1d5a'] : [iv];
+    for (const candIv of tryIntervals) {
+      try {
+        const p = new URLSearchParams({ ativo: sym.cf, intervalo: candIv });
+        const res = await fetchJson(CF_V1 + 'candles?' + p.toString(), { cache: 'no-store' }, 12000);
+        rows = parseRawCandles(res?.candles);
+        if (rows.length) { effectiveIv = candIv; break; }
+      } catch {}
+    }
 
     if (!rows.length && (sym.disp === 'US10Y' || sym.disp === 'US02Y' || sym.disp === 'USGG10YR' || sym.disp === 'USGG2YR')) {
       const fred = await ensureFred();
@@ -329,7 +344,7 @@
     }
 
     // Filtra pelo período selecionado
-    const result = { sym, iv, all: rows, ts: Date.now() };
+    const result = { sym, iv: effectiveIv, all: rows, ts: Date.now() };
     if (rows.length) state.cache.candles.set(key, result);
     else if (cached && Array.isArray(cached.all) && cached.all.length) return cached;
     return result;
@@ -338,7 +353,7 @@
   function slicePeriod(rows, per) {
     if (!Array.isArray(rows) || !rows.length) return [];
     const lastT = rows[rows.length - 1].t;
-    if (per === '1D') {
+    if (per === '5M') {
       const lastDay = brtDateKey(lastT);
       if (lastDay) {
         const sameDay = rows.filter((r) => brtDateKey(r.t) === lastDay);
@@ -346,7 +361,19 @@
       }
     }
     const day = 86400;
-    const map = { '1D': 1.0 * day, '3D': 4 * day, '1M': 32 * day, '6M': 185 * day, '1A': 370 * day, '5A': 1830 * day };
+    const map = {
+      '5M': 1.0 * day,
+      '15M': 5 * day,
+      '3D': 4 * day,
+      '1H': 21 * day,
+      '1M': 32 * day,
+      '6M': 185 * day,
+      '1D': 370 * day,
+      '1A': 370 * day,
+      '5A': 1830 * day,
+      '10A': 3660 * day,
+      '20A': 7320 * day
+    };
     if (per === 'YTD') {
       const yr = new Date(lastT * 1000).getUTCFullYear();
       const start = Math.floor(Date.UTC(yr, 0, 1) / 1000);
@@ -1031,8 +1058,9 @@
       ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
       ctx.fillText(fmtN(p, dec), W - padR + 6, y + 3);
     }
-    const isSingleDay = state.per === '1D' && state.chartData.iv === '5m';
-    const minLblGap = isSingleDay ? 56 : (state.chartData.iv === '5m' ? 84 : 74);
+    const isIntraday = state.chartData.iv === '5m' || state.chartData.iv === '15m' || state.chartData.iv === '60m';
+    const isSingleDay = state.per === '5M' && state.chartData.iv === '5m';
+    const minLblGap = isSingleDay ? 56 : (isIntraday ? 84 : 74);
     const maxXSteps = Math.max(2, Math.min(7, Math.floor(plotW / minLblGap)));
     const xSteps = Math.min(maxXSteps, rows.length - 1);
     ctx.textAlign = 'center';
@@ -1042,7 +1070,8 @@
       const x = xAt(idx);
       ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
       if (x - lastLblX >= minLblGap - 6 && x >= padL + 18 && x <= W - padR - 18) {
-        const lbl = isSingleDay ? fmtTime(rows[idx].t) : fmtDt(rows[idx].t, state.chartData.iv === '5m');
+        const isLong20 = state.per === '20A' || state.per === '10A' || state.chartData.iv === '1d20a' || state.chartData.iv === '1d10a' || state.chartData.iv === '1w20a';
+        const lbl = isSingleDay ? fmtTime(rows[idx].t) : (isLong20 ? (parseTs(rows[idx].t)?.toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' }) || fmtDt(rows[idx].t, false)) : fmtDt(rows[idx].t, isIntraday));
         ctx.fillText(lbl, x, H - 8);
         lastLblX = x;
       }
@@ -1073,7 +1102,7 @@
 
     // Série principal: Área Bloomberg ou Candles
     if (state.chartMode === 'candle') {
-      const cw = Math.max(2, Math.min(9, (plotW / rows.length) * 0.7));
+      const cw = Math.max(1, Math.min(9, (plotW / rows.length) * 0.7));
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
         const x = xAt(i);
@@ -2262,10 +2291,12 @@
     const avg = rows.length ? rows.reduce((a, r) => a + r.c, 0) / rows.length : null;
     const dec = sym.dec ?? 2;
 
-    const pers = ['1D', '3D', '1M', '6M', 'YTD', '1A', '5A'];
-    const ivTxt = state.chartData?.iv === '5m' ? '5m' : '1d';
+    const pers = ['5M', '15M', '1H', '1D', '6M', '1A', '5A', '10A', '20A'];
+    const rawIv = state.chartData?.iv || resolveIntervalForPer(state.per);
+    const ivIsIntraday = rawIv === '5m' || rawIv === '15m' || rawIv === '60m';
+    const ivTxt = rawIv === '5m' ? '5m' : rawIv === '15m' ? '15m' : rawIv === '60m' ? '1h' : rawIv === '1w20a' ? 'Semanal' : 'Diário';
     const rangeInfo = rows.length
-      ? `${ivTxt} · ${rows.length} barras (${fmtDt(rows[0].t, ivTxt === '5m')} → ${fmtDt(rows[rows.length - 1].t, ivTxt === '5m')})`
+      ? `${ivTxt} · ${rows.length} barras (${fmtDt(rows[0].t, ivIsIntraday)} → ${fmtDt(rows[rows.length - 1].t, ivIsIntraday)})`
       : '';
     return `<section class="pane">
       <div class="pane-hd">
@@ -3040,7 +3071,7 @@
               <select class="hs-select" id="hs-sel-op"><option value="-"${state.hsOp === '-' ? ' selected' : ''}>- (Diferença)</option><option value="/"${state.hsOp === '/' ? ' selected' : ''}>/ (Razão)</option></select>
               <span>Vnd</span><input class="hs-inp" id="hs-inp-b" value="${E(state.hsB)}">
               <button type="button" class="pbtn on" id="hs-run-btn">Calcular</button>
-              ${['6M', '1A', '5A'].map((p) => `<button type="button" class="pbtn${state.hsPer === p ? ' on' : ''}" data-hs-per="${p}">${p}</button>`).join('')}
+              ${['6M', '1A', '5A', '10A', '20A'].map((p) => `<button type="button" class="pbtn${state.hsPer === p ? ' on' : ''}" data-hs-per="${p}">${p}</button>`).join('')}
             </div>
             <div class="hs-grid">
               <div class="hs-charts">
@@ -3872,15 +3903,17 @@
         ]);
         const cd = (cdRes && cdRes.status === 'fulfilled' && cdRes.value)
           ? cdRes.value
-          : { sym: resolveSymbol(state.tk), iv: (state.per === '1D' || state.per === '3D') ? '5m' : '1d', all: [] };
+          : { sym: resolveSymbol(state.tk), iv: resolveIntervalForPer(state.per), all: [] };
         const rows = slicePeriod(cd.all, state.per);
         let prevClose = null;
         if (rows.length && cd.all.length) {
-          if (state.per === '1D') {
+          if (state.per === '5M') {
             const curDay = brtDateKey(rows[0].t);
             for (let i = cd.all.length - 1; i >= 0; i--) {
               if (brtDateKey(cd.all[i].t) < curDay) { prevClose = cd.all[i].c; break; }
             }
+          } else if (state.per === '1D') {
+            prevClose = rows.length >= 2 ? rows[rows.length - 2].c : (rows[0]?.o || null);
           } else {
             const idx0 = cd.all.indexOf(rows[0]);
             if (idx0 > 0) prevClose = cd.all[idx0 - 1].c;

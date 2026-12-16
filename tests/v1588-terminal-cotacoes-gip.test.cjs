@@ -19,7 +19,7 @@ test('v1588: GIP e HS desembrulham Promise.allSettled corretamente (.status === 
 test('v1588: ensureCotacoes e loadCandles usam cache no-store e TTL para evitar cotações congeladas', () => {
   assert.match(TERM_SRC, /macro\?modo=cotacoes&aba=' \+ aba, \{ cache: 'no-store' \}/);
   assert.match(TERM_SRC, /candles\?' \+ p\.toString\(\), \{ cache: 'no-store' \}/);
-  assert.match(TERM_SRC, /const ttlMs = iv === '5m' \? 30000 : 120000;/);
+  assert.match(TERM_SRC, /const ttlMs = .*5m.*30000 : 120000;/);
   assert.match(TERM_SRC, /state\.cache\.cotacoesUpdatedAt = Date\.now\(\);/);
 });
 

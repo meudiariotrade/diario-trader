@@ -161,7 +161,8 @@ export async function bibliotecaEventosRotaV1473(req, env, E, fetcher = fetch, a
 export async function velasHoraRotaV1473(req, env, E, fetcher = fetch, agora = Date.now()) {
   const u = new URL(req.url);
   /* v1527: a mesma rota atende '1d5a' (5 anos diários); qualquer outro valor continua '60m1a'. */
-  const iv = u.searchParams.get('intervalo') === '1d5a' ? '1d5a' : '60m1a';
+  const reqIv = u.searchParams.get('intervalo');
+  const iv = ['1d20a', '1d10a', '1w20a', '1d5a'].includes(reqIv) ? reqIv : '60m1a';
   const p = { ativo: String(u.searchParams.get('ativo') || '').slice(0, 20), sub: String(u.searchParams.get('sub') || '').slice(0, 12), intervalo: iv };
   const cache = globalThis.caches?.default;
   const ck = new Request(`${u.origin}/v1/candles?ativo=${encodeURIComponent(p.ativo.toUpperCase())}&sub=${encodeURIComponent(p.sub.toUpperCase())}&intervalo=${iv}&h=${Math.floor(agora / 3600e3)}`);
