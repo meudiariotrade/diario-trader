@@ -1,6 +1,6 @@
 {
   "versao": "v1579",
-  "atualizado_em": "2026-12-16T00:30:25.139Z",
+  "atualizado_em": "2026-12-16T22:55:36.008Z",
   "fonte": "Estudo Histórico P/L Ibovespa (1994–2026) + Atualização Diária Automática",
   "topo_historico": {
     "data": "2026-10-09",
@@ -186,6 +186,16 @@
     },
     {
       "d": "12/15/2026",
+      "ibov": 162859,
+      "pl_cheio": 7.73,
+      "pl_ex": 8.5,
+      "ey": 12.94,
+      "selic": 13.75,
+      "ntnb": 7.45,
+      "erp": 5.49
+    },
+    {
+      "d": "2026-12-16",
       "ibov": 162859,
       "pl_cheio": 7.73,
       "pl_ex": 8.5,
