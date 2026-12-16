@@ -1,0 +1,224 @@
+{
+  "versao": "v1579",
+  "atualizado_em": "2026-12-16T00:30:25.139Z",
+  "fonte": "Estudo Histórico P/L Ibovespa (1994–2026) + Atualização Diária Automática",
+  "topo_historico": {
+    "data": "2026-10-09",
+    "ibov": 209067
+  },
+  "base_atual": {
+    "data": "2026-12-15",
+    "ibov": 162859,
+    "bova11": 160.5,
+    "drawdown_pct": -22.1,
+    "selic": 13.75,
+    "ntnb_real": 7.45,
+    "pl_cheio_1y": 7.73,
+    "pl_cheio_2y": 7.57,
+    "pl_ex_comm_min": 8.2,
+    "pl_ex_comm_max": 8.8,
+    "pl_ex_comm_mid": 8.5,
+    "earnings_yield_1y": 12.94,
+    "earnings_yield_2y": 13.21,
+    "erp_pp": 5.49,
+    "erp_media_hist_pp": 5.19
+  },
+  "crises": [
+    {
+      "id": "1998",
+      "label": "Set/98 Rússia",
+      "nome": "1. Crise da Rússia / LTCM (Set/1998)",
+      "era": "pre2003",
+      "selic": 20.7,
+      "pl_cheio": 5.2,
+      "pl_ex": 5.2,
+      "ey_mid": 19.4,
+      "pos_12m": "+151% em 1999",
+      "sell_side": "Frustrou em 1999 (maxidesvalorização), explodiu em 2000"
+    },
+    {
+      "id": "2002",
+      "label": "Out/02 Eleição",
+      "nome": "2. Crise Eleitoral / Argentina (Out/2002)",
+      "era": "pre2003",
+      "selic": 18.5,
+      "pl_cheio": 5.8,
+      "pl_ex": 5.8,
+      "ey_mid": 17.7,
+      "pos_12m": "+115% em 12m",
+      "sell_side": "Misto (frustrou doméstico, exportadoras compensaram)"
+    },
+    {
+      "id": "1995",
+      "label": "Mar/95 México",
+      "nome": "3. Crise do México / Tequila (Mar/1995)",
+      "era": "pre2003",
+      "selic": 52,
+      "pl_cheio": 6.2,
+      "pl_ex": 6.2,
+      "ey_mid": 16.2,
+      "pos_12m": "Recuperou em 14m",
+      "sell_side": "Juros a 50%–65% no início do Plano Real"
+    },
+    {
+      "id": "2008",
+      "label": "Out/08 Subprime",
+      "nome": "4. Crise Global / Subprime (Out/2008)",
+      "era": "pos2003",
+      "selic": 11.75,
+      "pl_cheio": 6.2,
+      "pl_ex": 7.2,
+      "ey_mid": 16.4,
+      "pos_12m": "+110% a +120%",
+      "sell_side": "Frustrou (-25% a -35% em 2009); preço já havia descontado"
+    },
+    {
+      "id": "2004",
+      "label": "Mai/04 Fed",
+      "nome": "5. Aperto do Fed / Treasuries (Mai/2004)",
+      "era": "pos2003",
+      "selic": 16.5,
+      "pl_cheio": 7.5,
+      "pl_ex": 7.7,
+      "ey_mid": 13.4,
+      "pos_12m": "+45% a +60%",
+      "sell_side": "Confirmou / Superou consenso em 12–24m"
+    },
+    {
+      "id": "2005",
+      "label": "Mai/05 Mensalão",
+      "nome": "6. Crise Política / Mensalão (Mai/2005)",
+      "era": "pos2003",
+      "selic": 19.25,
+      "pl_cheio": 7.7,
+      "pl_ex": 8,
+      "ey_mid": 13,
+      "pos_12m": "+45% a +60%",
+      "sell_side": "Confirmou consenso sem colapso de lucros"
+    },
+    {
+      "id": "2016",
+      "label": "Jan/16 Recessão",
+      "nome": "7. Recessão + Grau Invest. (Jan/2016)",
+      "era": "pos2003",
+      "selic": 10.75,
+      "pl_cheio": 12.5,
+      "pl_ex": 8.2,
+      "ey_mid": 12.3,
+      "pos_12m": "+70% a +75%",
+      "sell_side": "Frustrou 1S16; corte da Selic destravou lucro em 2017"
+    },
+    {
+      "id": "2022",
+      "label": "Jul/22 Fed+PEC",
+      "nome": "8. Aperto Fed + PEC Eleitoral (Jul/2022)",
+      "era": "pos2003",
+      "selic": 11.75,
+      "pl_cheio": 6.6,
+      "pl_ex": 8.6,
+      "ey_mid": 15.2,
+      "pos_12m": "+20% a +25%",
+      "sell_side": "Seguros/bancos/elétricas compensaram varejo"
+    },
+    {
+      "id": "2023",
+      "label": "Mar/23 Transição",
+      "nome": "9. PEC Transição + Americanas (Mar/2023)",
+      "era": "pos2003",
+      "selic": 13.75,
+      "pl_cheio": 6.7,
+      "pl_ex": 8.4,
+      "ey_mid": 15,
+      "pos_12m": "+20% a +25%",
+      "sell_side": "Confirmou no agregado apesar de estresse de crédito"
+    },
+    {
+      "id": "2025",
+      "label": "Jan/25 Fiscal",
+      "nome": "10. Estresse Fiscal Fim 2024 (Jan/2025)",
+      "era": "pos2003",
+      "selic": 10.5,
+      "pl_cheio": 7.3,
+      "pl_ex": 8.4,
+      "ey_mid": 13.7,
+      "pos_12m": "Ciclo 2025–26",
+      "sell_side": "Empatado no ex-commodities; precedeu topo de 209k"
+    },
+    {
+      "id": "2020",
+      "label": "Mar/20 Pandemia",
+      "nome": "11. Pior Dia da Pandemia (23/03/2020)",
+      "era": "pos2003",
+      "selic": 3.75,
+      "pl_cheio": 10.2,
+      "pl_ex": 9.8,
+      "ey_mid": 10.1,
+      "pos_12m": "+80% em 12m",
+      "sell_side": "Frustrou 2T/3T20, bateu recorde de lucro em 2021"
+    }
+  ],
+  "marcos_evolutivos": [
+    {
+      "data": "2026-12-15",
+      "tipo": "MARCO_BASE",
+      "titulo": "Abertura do Estudo · Estresse Juros 13,75% (Dez/2026)",
+      "ibov": 162859,
+      "drawdown_pct": -22.1,
+      "pl_cheio": 7.73,
+      "pl_ex": 8.5,
+      "ey": 12.94,
+      "selic": 13.75,
+      "ntnb": 7.45,
+      "erp": 5.49,
+      "var_desde_base_pct": 0
+    }
+  ],
+  "serie_historica_pontos": [
+    {
+      "d": "2026-12-15",
+      "ibov": 162859,
+      "pl_cheio": 7.73,
+      "pl_ex": 8.5,
+      "ey": 12.94,
+      "selic": 13.75,
+      "ntnb": 7.45,
+      "erp": 5.49
+    },
+    {
+      "d": "12/15/2026",
+      "ibov": 162859,
+      "pl_cheio": 7.73,
+      "pl_ex": 8.5,
+      "ey": 12.94,
+      "selic": 13.75,
+      "ntnb": 7.45,
+      "erp": 5.49
+    }
+  ],
+  "correlacoes_historicas": [
+    {
+      "id": "2023",
+      "label": "Mar/23 Transição",
+      "afinidade_pct": 97,
+      "motivo": "P/L ex-comm ~8,4x · Selic 13,75%"
+    },
+    {
+      "id": "2022",
+      "label": "Jul/22 Fed+PEC",
+      "afinidade_pct": 88,
+      "motivo": "P/L ex-comm ~8,6x · Selic 11,75%"
+    },
+    {
+      "id": "2016",
+      "label": "Jan/16 Recessão",
+      "afinidade_pct": 81,
+      "motivo": "P/L ex-comm ~8,2x · Selic 10,75%"
+    },
+    {
+      "id": "2025",
+      "label": "Jan/25 Fiscal",
+      "afinidade_pct": 81,
+      "motivo": "P/L ex-comm ~8,4x · Selic 10,5%"
+    }
+  ]
+}

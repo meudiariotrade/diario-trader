@@ -11,7 +11,7 @@
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
   const LS_KEY = 'diario-extremos-cache-v1456';
   const CACHE_MS = 15 * 60e3;
-  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '', profit: {}, marcosDados: null, marcosLoad: false, marcosGrp: 'destaques', marcosAjuste: 'descontado', valSel: 'eem_spy', cvmDados: null, cvmLoad: false, setPreset: 'educacao', setTickers: 'CSED3, VTRU3, YDUQ3, COGN3', setMetricaBarra: 'rec', setMetricaLinha: 'margem_ebit' };
+  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '', profit: {}, marcosDados: null, marcosLoad: false, marcosGrp: 'destaques', marcosAjuste: 'descontado', valSel: 'eem_spy', cvmDados: null, cvmLoad: false, setPreset: 'educacao', setTickers: 'CSED3, VTRU3, YDUQ3, COGN3', setMetricaBarra: 'rec', setMetricaLinha: 'margem_ebit', vcDados: null, vcLoad: false, vcErro: '' };
 
   if (d.head && !d.getElementById('ext1557-fix-css')) {
     const st = d.createElement('style');
@@ -845,6 +845,191 @@
     finally { ST.marcosLoad = false; if (ST.modo === 'marcos') repinta(); }
   }
 
+  async function carregarValuationCrisesV1579(forcar = false) {
+    if ((ST.vcDados && !forcar) || ST.vcLoad) return;
+    ST.vcLoad = true;
+    ST.vcErro = '';
+    if (forcar) repinta();
+    try {
+      const j = await fetchPublicJsonV1554('dados-publicos/valuation-crises-b3.json', 14000);
+      if (j && j.base_atual) ST.vcDados = j;
+      else ST.vcErro = 'Não foi possível carregar o Estudo Vivo P/L agora.';
+    } catch { ST.vcErro = 'Erro de rede ao carregar o Estudo Vivo P/L.'; }
+    finally { ST.vcLoad = false; if (ST.modo === 'valuation_crises') repinta(); }
+  }
+
+  function calcValuationLiveV1579(vc) {
+    if (!vc || !vc.base_atual) return null;
+    const b = vc.base_atual;
+    const pfIbov = Number(ST.profit?.IBOV?.px || ST.profit?.['IBOV.SA']?.px || 0);
+    const ibov = pfIbov > 50000 ? pfIbov : b.ibov;
+    const factor = ibov / b.ibov;
+    const plCheio = b.pl_cheio_1y * factor;
+    const plEx = b.pl_ex_comm_mid * factor;
+    const ey = 100 / Math.max(0.1, plCheio);
+    const ntnb = b.ntnb_real;
+    const erp = ey - ntnb;
+    const topo = Math.max(vc.topo_historico?.ibov || 209067, ibov);
+    const dd = ((ibov - topo) / topo) * 100;
+    return { ibov, selic: b.selic, ntnb, plCheio, plEx, ey, erp, dd };
+  }
+
+  function renderValuationCrisesV1579() {
+    if (!ST.vcDados) {
+      if (!ST.vcErro) void carregarValuationCrisesV1579(false);
+      return `<div class="v4-card" style="padding:18px;margin-top:12px">
+        <p class="mut">${ST.vcLoad ? 'Carregando Estudo Vivo de Valuation & Crises B3…' : esc(ST.vcErro || 'Preparando Estudo Vivo P/L…')}</p>
+        ${ST.vcErro ? '<button type="button" class="btn s" data-vc-retry="1">Tentar novamente</button>' : ''}
+      </div>`;
+    }
+    const vc = ST.vcDados;
+    const lv = calcValuationLiveV1579(vc);
+    const pontos = vc.serie_historica_pontos || [];
+    const marcos = vc.marcos_evolutivos || [];
+    const corr = vc.correlacoes_historicas || [];
+    const crises = vc.crises || [];
+    return `
+      <div class="v4-card" style="padding:16px;margin-top:12px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
+          <div>
+            <small class="ext1329-kick">ESTUDO VIVO · VALUATION & CRISES B3 (1994–2026+)</small>
+            <h3 style="margin:2px 0">P/L Cheio vs. Ex-Commodities ao Longo das Crises</h3>
+            <small class="mut">${pontos.length} ponto(s) diário(s) gravado(s) · ${marcos.length} marco(s) evolutivo(s) · Atualiza todo dia às 19h15 BRT</small>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn s" data-vc-png="1">🖼 Gerar Card PNG</button>
+            <button type="button" class="btn s on" data-vc-tg="1">✈ Enviar Telegram</button>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:12px">
+          <div class="v4-card" style="padding:10px;background:rgba(255,255,255,0.02)">
+            <small class="mut">IBOV AO VIVO</small>
+            <div style="font-size:18px;font-weight:700;color:#F59E0B">${nBr(lv.ibov, 0)}</div>
+            <small class="r">${nBr(lv.dd, 1)}% do topo</small>
+          </div>
+          <div class="v4-card" style="padding:10px;background:rgba(255,255,255,0.02)">
+            <small class="mut">P/L CHEIO (1Y)</small>
+            <div style="font-size:18px;font-weight:700;color:#38BDF8">${nBr(lv.plCheio, 2)}x</div>
+            <small class="mut">Selic ${nBr(lv.selic, 2)}%</small>
+          </div>
+          <div class="v4-card" style="padding:10px;background:rgba(255,255,255,0.02)">
+            <small class="mut">P/L EX-COMMODITIES</small>
+            <div style="font-size:18px;font-weight:700;color:#22C55E">${nBr(lv.plEx, 2)}x</div>
+            <small class="mut">Piso década: 8,2x–8,8x</small>
+          </div>
+          <div class="v4-card" style="padding:10px;background:rgba(255,255,255,0.02)">
+            <small class="mut">EARNINGS YIELD · ERP</small>
+            <div style="font-size:18px;font-weight:700;color:#22C55E">${nBr(lv.ey, 2)}%</div>
+            <small class="g">+${nBr(lv.erp, 2)} p.p. s/ NTN-B ${nBr(lv.ntnb, 2)}%</small>
+          </div>
+        </div>
+
+        ${corr.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
+          ${corr.map((c) => `<span class="btn s" style="pointer-events:none;font-size:11px">Correlação <b>${esc(c.label)}</b>: ${esc(c.afinidade_pct)}% (${esc(c.motivo)})</span>`).join('')}
+        </div>` : ''}
+
+        <div class="v4-tablewrap">
+          <table class="ext1329-tbl">
+            <thead>
+              <tr>
+                <th>Episódio / Fundo</th>
+                <th class="num">Selic</th>
+                <th class="num">P/L Cheio</th>
+                <th class="num">Ex-Comm</th>
+                <th>Pós-12m</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="background:rgba(245,158,11,0.12)">
+                <td><b style="color:#F59E0B">HOJE (Ao Vivo)</b><small class="mut" style="display:block;font-size:11px">Base evolutiva 15/12/2026</small></td>
+                <td class="num">${nBr(lv.selic, 2)}%</td>
+                <td class="num"><b>${nBr(lv.plCheio, 2)}x</b></td>
+                <td class="num"><b style="color:#22C55E">${nBr(lv.plEx, 2)}x</b></td>
+                <td class="mut">Em acompanhamento</td>
+              </tr>
+              ${crises.slice().reverse().map((c) => `<tr>
+                <td><b>${esc(c.label)}</b><small class="mut" style="display:block;font-size:11px">${esc(c.sell_side || '')}</small></td>
+                <td class="num">${nBr(c.selic, 2)}%</td>
+                <td class="num">${nBr(c.pl_cheio, 1)}x</td>
+                <td class="num">${nBr(c.pl_ex, 1)}x</td>
+                <td class="g"><b>${esc(c.pos_12m)}</b></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  }
+
+  function gerarCardValuationCrisesPng(vc, lv) {
+    const cv = d.createElement('canvas');
+    cv.width = 1080; cv.height = 1080;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#070A10'; ctx.fillRect(0, 0, 1080, 1080);
+
+    // Header
+    ctx.fillStyle = '#F59E0B'; ctx.font = 'bold 24px Inter, sans-serif';
+    ctx.fillText('DIÁRIO DE TRADER · ESTUDO VIVO DE VALUATION B3', 56, 72);
+    ctx.fillStyle = '#F8FAFC'; ctx.font = 'bold 40px Inter, sans-serif';
+    ctx.fillText('P/L Ibovespa: Hoje × Piores Crises (1994–2026)', 56, 124);
+    ctx.fillStyle = '#94A3B8'; ctx.font = '22px Inter, sans-serif';
+    ctx.fillText(`Atualizado em ${new Date().toLocaleDateString('pt-BR')} · ${(vc.serie_historica_pontos || []).length} pontos gravados · ${(vc.marcos_evolutivos || []).length} marcos`, 56, 162);
+
+    // 4 KPIs
+    const kpis = [
+      ['IBOV AO VIVO', nBr(lv.ibov, 0), `${nBr(lv.dd, 1)}% do topo`, '#F59E0B'],
+      ['P/L CHEIO (1Y)', `${nBr(lv.plCheio, 2)}x`, `Selic ${nBr(lv.selic, 2)}%`, '#38BDF8'],
+      ['P/L EX-COMM.', `${nBr(lv.plEx, 2)}x`, 'Piso década: 8,2x–8,8x', '#22C55E'],
+      ['EARNINGS YIELD', `${nBr(lv.ey, 2)}%`, `ERP +${nBr(lv.erp, 2)} p.p. s/ NTN-B`, '#22C55E']
+    ];
+    kpis.forEach(([t, v, s, cor], i) => {
+      const x = 56 + i * 244;
+      ctx.fillStyle = '#0F1520'; ctx.fillRect(x, 196, 228, 134);
+      ctx.strokeStyle = '#1E293B'; ctx.strokeRect(x, 196, 228, 134);
+      ctx.fillStyle = '#94A3B8'; ctx.font = 'bold 17px Inter, sans-serif'; ctx.fillText(t, x + 16, 228);
+      ctx.fillStyle = cor; ctx.font = 'bold 36px Inter, sans-serif'; ctx.fillText(v, x + 16, 276);
+      ctx.fillStyle = '#CBD5E1'; ctx.font = '16px Inter, sans-serif'; ctx.fillText(s, x + 16, 308);
+    });
+
+    // Gráfico de barras P/L Cheio vs Ex-Comm
+    const itens = [...(vc.crises || []).filter((c) => c.era === 'pos2003'), { label: 'HOJE', pl_cheio: lv.plCheio, pl_ex: lv.plEx, hoje: true }];
+    const gx = 56, gy = 376, gw = 968, gh = 430;
+    ctx.fillStyle = '#0B1019'; ctx.fillRect(gx, gy, gw, gh);
+    ctx.strokeStyle = '#1E293B'; ctx.strokeRect(gx, gy, gw, gh);
+    ctx.fillStyle = '#E2E8F0'; ctx.font = 'bold 20px Inter, sans-serif';
+    ctx.fillText('Múltiplo P/L Projetado (Pós-2003 Comparáveis): Cheio (Azul) × Ex-Commodities (Verde/Âmbar)', gx + 20, gy + 36);
+
+    const step = (gw - 60) / itens.length;
+    const baseLine = gy + gh - 64;
+    const scaleY = (v) => Math.min(14, Math.max(0, v)) * 21;
+    itens.forEach((it, idx) => {
+      const cx = gx + 38 + idx * step;
+      const h1 = scaleY(it.pl_cheio);
+      const h2 = scaleY(it.pl_ex);
+      ctx.fillStyle = it.hoje ? '#EF4444' : '#2563EB';
+      ctx.fillRect(cx, baseLine - h1, 24, h1);
+      ctx.fillStyle = it.hoje ? '#F59E0B' : '#10B981';
+      ctx.fillRect(cx + 28, baseLine - h2, 24, h2);
+      ctx.fillStyle = it.hoje ? '#F59E0B' : '#CBD5E1';
+      ctx.font = 'bold 14px Inter, sans-serif';
+      ctx.fillText(nBr(it.pl_ex, 1) + 'x', cx + 10, baseLine - Math.max(h1, h2) - 8);
+      ctx.fillStyle = it.hoje ? '#F8FAFC' : '#94A3B8';
+      ctx.font = '13px Inter, sans-serif';
+      ctx.fillText(String(it.label || '').slice(0, 10), cx - 2, baseLine + 22);
+    });
+
+    // Rodapé de correlação
+    ctx.fillStyle = '#0F1520'; ctx.fillRect(56, 836, 968, 176);
+    ctx.strokeStyle = '#1E293B'; ctx.strokeRect(56, 836, 968, 176);
+    ctx.fillStyle = '#38BDF8'; ctx.font = 'bold 22px Inter, sans-serif';
+    ctx.fillText('CORRELAÇÕES HISTÓRICAS MAIS PRÓXIMAS', 78, 876);
+    (vc.correlacoes_historicas || []).slice(0, 3).forEach((c, i) => {
+      ctx.fillStyle = '#E2E8F0'; ctx.font = '20px Inter, sans-serif';
+      ctx.fillText(`• ${c.label}: ${c.afinidade_pct}% de afinidade (${c.motivo})`, 78, 916 + i * 32);
+    });
+    return cv.toDataURL('image/png');
+  }
+
   async function carregarCvmSetorialV1552(forcar = false) {
     if ((ST.cvmDados && !forcar) || ST.cvmLoad) return;
     ST.cvmLoad = true;
@@ -1327,7 +1512,7 @@
     const D = ST.dados || { indices: [], anomalias: [] };
     const indices = D.indices || [];
     const sel = indices.find((x) => x.id === ST.selId) || indices[0];
-    if (!sel && ST.modo !== 'marcos' && ST.modo !== 'setorial') return '<div class="v4-card" style="padding:18px"><p class="mut">Nenhum indicador disponível.</p></div>';
+    if (!sel && ST.modo !== 'marcos' && ST.modo !== 'setorial' && ST.modo !== 'valuation_crises') return '<div class="v4-card" style="padding:18px"><p class="mut">Nenhum indicador disponível.</p></div>';
 
     const modoTabs = `
       <div class="mt1341-subtabs" role="tablist" aria-label="Visões da Máquina do Tempo">
@@ -1336,6 +1521,7 @@
         <button type="button" class="btn s ${ST.modo === 'cenarios' ? 'on' : ''}" data-mt-modo="cenarios">Juros &amp; Cenários</button>
         <button type="button" class="btn s ${ST.modo === 'marcos' ? 'on' : ''}" data-mt-modo="marcos">Marcos &amp; Valuation</button>
         <button type="button" class="btn s ${ST.modo === 'setorial' ? 'on' : ''}" data-mt-modo="setorial">Comparativo Setorial</button>
+        <button type="button" class="btn s ${ST.modo === 'valuation_crises' ? 'on' : ''}" data-mt-modo="valuation_crises">Estudo Vivo P/L</button>
       </div>`;
 
     const cabecalho = `
@@ -1354,6 +1540,7 @@
     if (ST.modo === 'cenarios') return cabecalho + renderJurosCenarios(D);
     if (ST.modo === 'marcos') return cabecalho + renderMarcosValuation();
     if (ST.modo === 'setorial') return cabecalho + renderComparativoSetorial();
+    if (ST.modo === 'valuation_crises') return cabecalho + renderValuationCrisesV1579();
 
     const tabs = indices.map((x) =>
       `<button type="button" class="ext1329-tab ${x.id === sel.id ? 'on' : ''}" data-ext-sel="${esc(x.id)}">
@@ -1622,6 +1809,33 @@
     if (el.dataset.mhAj) { ST.marcosAjuste = el.dataset.mhAj === 'nominal' ? 'nominal' : 'descontado'; repinta(); return; }
     if (el.dataset.mhVal) { ST.valSel = el.dataset.mhVal; repinta(); return; }
     if (el.dataset.mhRetry) { carregarMarcosV1552(true); return; }
+    if (el.dataset.vcRetry) { carregarValuationCrisesV1579(true); return; }
+    if (el.dataset.vcPng || el.dataset.vcTg) {
+      const vc = ST.vcDados;
+      const lv = calcValuationLiveV1579(vc);
+      if (!vc || !lv) { w.toast?.('Estudo Vivo ainda carregando.'); return; }
+      const txt0 = el.textContent; el.disabled = true; el.textContent = el.dataset.vcTg ? 'Enviando…' : 'Gerando…';
+      try {
+        const dataUrl = gerarCardValuationCrisesPng(vc, lv);
+        const nomeArq = `estudo-vivo-pl-b3-${new Date().toISOString().slice(0, 10)}.png`;
+        if (el.dataset.vcPng) {
+          await baixarOuCompartilharPng(dataUrl, nomeArq, 'Estudo Vivo Valuation B3');
+        } else {
+          const r = await fetch(API + '/v1/telegram/foto', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: `vc-card-${Date.now()}`, tipo: 'valuation_crises_b3', somenteFoto: true, forcar: true,
+              pngBase64: dataUrl.replace(/^data:image\/png;base64,/, ''),
+              filename: nomeArq,
+              caption: `📊 <b>Estudo Vivo P/L & Crises B3</b>\nIBOV ${nBr(lv.ibov, 0)} (${nBr(lv.dd, 1)}%) · P/L Cheio ${nBr(lv.plCheio, 2)}x · Ex-Comm ${nBr(lv.plEx, 2)}x · ERP +${nBr(lv.erp, 2)} p.p.`.slice(0, 980),
+            }),
+          }).then((res) => res.json());
+          w.toast?.(r?.ok ? 'Card do Estudo Vivo enviado no Telegram!' : 'Falha ao enviar ao Telegram.');
+        }
+      } catch { w.toast?.('Erro ao gerar card do Estudo Vivo.'); }
+      finally { el.disabled = false; el.textContent = txt0; }
+      return;
+    }
     if (el.dataset.setRetry) { carregarCvmSetorialV1552(true); return; }
     if (el.dataset.mhPng || el.dataset.mhTg) {
       if (!ST.marcosDados) return;
@@ -1760,7 +1974,7 @@
       el.disabled = true;
       el.textContent = 'Atualizando…';
       try {
-        await Promise.all([carregar(true), carregarMarcosV1552(true), carregarCvmSetorialV1552(true)]);
+        await Promise.all([carregar(true), carregarMarcosV1552(true), carregarCvmSetorialV1552(true), carregarValuationCrisesV1579(true)]);
         w.toast?.('Dados atualizados!');
       } catch {
         w.toast?.('Falha ao atualizar alguns dados.');

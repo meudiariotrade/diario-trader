@@ -480,6 +480,29 @@
     if (!state.cache.macroHist) state.cache.macroHist = await fetchPublicJson('macro-historica.json');
     return state.cache.macroHist;
   }
+  async function ensureValuationCrises() {
+    if (!state.cache.valuationCrises) state.cache.valuationCrises = await fetchPublicJson('valuation-crises-b3.json');
+    return state.cache.valuationCrises;
+  }
+  function computeValuationLive(vc) {
+    if (!vc || !vc.base_atual) return null;
+    const b = vc.base_atual;
+    const snap = getUnifiedSnapshot();
+    const cotAll = state.cache.cotacoes?.all || [];
+    const hitIbov = cotAll.find((x) => /^(IBOV|\^BVSP|BVSP)$/i.test(String(x?.tk || x?.s || x?.simbolo || '')));
+    const liveIbov = num(hitIbov?.px ?? hitIbov?.preco ?? hitIbov?.ultimo);
+    const ibov = liveIbov && liveIbov > 50000 ? liveIbov : b.ibov;
+    const selic = num(snap?.brasil?.selic?.valor) || b.selic;
+    const ntnb = b.ntnb_real;
+    const factor = ibov / b.ibov;
+    const plCheio = b.pl_cheio_1y * factor;
+    const plEx = b.pl_ex_comm_mid * factor;
+    const ey = 100 / Math.max(0.1, plCheio);
+    const erp = ey - ntnb;
+    const topo = Math.max(vc.topo_historico?.ibov || 209067, ibov);
+    const dd = ((ibov - topo) / topo) * 100;
+    return { ibov, selic, ntnb, plCheio, plEx, ey, erp, dd, crises: vc.crises || [], marcos: vc.marcos_evolutivos || [], pontos: vc.serie_historica_pontos || [], corr: vc.correlacoes_historicas || [] };
+  }
   async function ensureDadosSaiu(force = false) {
     if (state.cache.dadosSaiu && !force) return state.cache.dadosSaiu;
     try {
@@ -2819,6 +2842,26 @@
         </div>
         ${Array.isArray(sel.b3) && sel.b3.length ? `<div class="bib-box" style="margin-top:10px"><h4>Ativos B3 Relacionados</h4><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${sel.b3.map((b) => `<button type="button" class="pbtn" data-open-tk="${E(b)}">${E(b)}</button>`).join('')}</div></div>` : ''}
         ${macroSeries.length ? `<div style="margin-top:14px"><div class="hs-stats-title" style="margin-bottom:6px">Séries Macro Históricas (desde ${E(mHist.inicio || '2000')})</div><table class="bbg-tbl"><thead><tr><th>Indicador</th><th class="num">Último</th><th class="num">Anterior</th><th class="num">Data</th></tr></thead><tbody>${macroSeries.map((r) => `<tr><td class="tk">${E(MACRO_LABELS[r.k] || r.k)}</td><td class="num amb">${fmtN(r.v, 2)}</td><td class="num flat">${fmtN(r.prev, 2)}</td><td class="num flat">${E(r.d)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        ${(() => {
+          const vl = computeValuationLive(state.cache.valuationCrises);
+          if (!vl) return '';
+          return `<div class="bib-box" style="margin-top:14px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <h4 style="margin:0">Estudo Vivo · Valuation & Crises B3 (1994–2026+)</h4>
+              <span class="tag-pill amb">${vl.pontos.length} pontos gravados · ${vl.marcos.length} marcos</span>
+            </div>
+            <div class="card-grid" style="padding:0;margin:6px 0 10px">
+              <div class="kpi-card"><div class="kpi-lbl">IBOV Ao Vivo</div><div class="kpi-val amb">${fmtN(vl.ibov, 0)}</div><div class="kpi-sub">${fmtPct(vl.dd)} do topo</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">P/L Cheio · Ex-Comm</div><div class="kpi-val">${fmtN(vl.plCheio, 2)}x · <span class="amb">${fmtN(vl.plEx, 2)}x</span></div><div class="kpi-sub">Piso década: 8,2x–8,8x</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">EY · ERP s/ NTN-B</div><div class="kpi-val up">${fmtN(vl.ey, 2)}%</div><div class="kpi-sub">+${fmtN(vl.erp, 2)} p.p. (NTN-B ${fmtN(vl.ntnb, 2)}%)</div></div>
+            </div>
+            ${vl.corr.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${vl.corr.map((c) => `<span class="tag-pill">Correlação ${E(c.label)}: <b>${E(c.afinidade_pct)}%</b></span>`).join('')}</div>` : ''}
+            <table class="bbg-tbl"><thead><tr><th>Episódio</th><th class="num">Selic</th><th class="num">P/L Cheio</th><th class="num">Ex-Comm</th><th>Pós-12m</th></tr></thead><tbody>
+              <tr style="background:rgba(245,158,11,0.12)"><td class="tk amb">HOJE (Ao Vivo)</td><td class="num">${fmtN(vl.selic, 2)}%</td><td class="num amb">${fmtN(vl.plCheio, 2)}x</td><td class="num amb">${fmtN(vl.plEx, 2)}x</td><td class="flat">Em acompanhamento</td></tr>
+              ${vl.crises.slice().reverse().slice(0, 6).map((c) => `<tr><td class="tk">${E(c.label)}</td><td class="num">${fmtN(c.selic, 2)}%</td><td class="num">${fmtN(c.pl_cheio, 1)}x</td><td class="num">${fmtN(c.pl_ex, 1)}x</td><td class="up">${E(c.pos_12m)}</td></tr>`).join('')}
+            </tbody></table>
+          </div>`;
+        })()}
       </div>` : '<div class="empty-msg">Selecione um marco histórico à esquerda.</div>';
 
       ws.innerHTML = `<div class="split-h">
@@ -2925,6 +2968,15 @@
               <div class="bib-detail">
                 <h2>${E(sel.nome)}</h2>
                 <p class="lead">${E(sel.nota)}</p>
+                ${(() => {
+                  const vl = computeValuationLive(state.cache.valuationCrises);
+                  if (!vl) return '';
+                  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px">
+                    <span class="tag-pill ${vl.plEx <= 8.8 ? 'up' : 'amb'}">P/L Ex-Comm: ${fmtN(vl.plEx, 2)}x (${vl.plEx <= 8.8 ? 'Piso OK' : 'Acima piso'})</span>
+                    <span class="tag-pill ${vl.erp >= 5.2 ? 'up' : 'amb'}">ERP s/ NTN-B: +${fmtN(vl.erp, 2)} p.p.</span>
+                    <span class="tag-pill ${vl.ntnb <= 6.8 ? 'up' : 'amb'}">NTN-B: ${fmtN(vl.ntnb, 2)}% (${vl.ntnb <= 6.8 ? 'Alívio' : 'Aguarda ≤6,8%'})</span>
+                  </div>`;
+                })()}
                 <table class="bbg-tbl">
                   <thead><tr><th>Classe / Ativo</th><th>Reação Típica</th><th>Abrir no Terminal</th></tr></thead>
                   <tbody>${sel.impacto.map(([nm, rx, cls, tk]) => `<tr>
@@ -3107,7 +3159,9 @@
       } else if (state.fn === 'REL') {
         await Promise.all([ensureSentimento(force), ensureCotacoes(force), ensureFred()]);
       } else if (state.fn === 'HIST') {
-        await Promise.all([ensureMarcosHist(), ensureMacroHist(), ensureCiclo()]);
+        await Promise.all([ensureMarcosHist(), ensureMacroHist(), ensureCiclo(), ensureValuationCrises(), ensureCotacoes(force)]);
+      } else if (state.fn === 'CEN') {
+        await Promise.all([ensureValuationCrises(), ensureCotacoes(force)]);
       } else if (state.fn === 'PESQ') {
         await Promise.all([ensureFichasBr(), ensureFundBr(), ensureFiis(), ensureNoticias(force)]);
       }
@@ -3564,5 +3618,5 @@
     cmd: qs.get('cmd') || ''
   });
 
-  root.DiarioTerminalProApp = Object.freeze({ VERSION: 'v1578', execCommand, applyParams, state });
+  root.DiarioTerminalProApp = Object.freeze({ VERSION: 'v1580', execCommand, applyParams, state });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
