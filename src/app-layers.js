@@ -30387,6 +30387,8 @@ try {
         return val === "juros" ? l.includes("juros") || l.includes("selic")
           : val === "x" ? l === "x" || l.includes("breaking")
           : val === "cripto" ? l.includes("cripto")
+          : val === "agro" ? (l.includes("agro") || /\b(milho|soja|boi|cafe|safra|conab|usda|cepea|etanol|agro)\b/.test(norm(item.t)))
+          : val === "commodities" ? (l.includes("agro") || l.includes("petroleo") || l.includes("minerio") || /\b(milho|soja|boi|cafe|petroleo|brent|wti|minerio|ouro|cobre|safra|opep)\b/.test(norm(item.t)))
           : l.includes(val);
       });
     };
@@ -30416,7 +30418,8 @@ try {
 
     const detectTopic = (txt) => {
       const n = norm(txt);
-      if (/\b(?:petroleo|brent|wti|opep|opec|petr[34]|petrobras)\b/.test(n)) return ["PETRÓLEO", "pet"];
+      if (/\b(?:petroleo|brent|wti|opep|opec|petr[34]|petrobras|diesel|oilprice|eia)\b/.test(n)) return ["PETRÓLEO", "pet"];
+      if (/\b(?:milho|soja|boi|gado|arroba|cafe|acucar|safra|safrinha|conab|usda|wasde|cepea|etanol|biodiesel|agro|agronegocio|pecuaria)\b/.test(n)) return ["AGRO", "min"];
       if (/\b(?:minerio|iron|vale3|siderurg|cmin3)\b/.test(n)) return ["MINÉRIO", "min"];
       if (/\b(?:juros|selic|copom|fed|fomc|treasury|di1|ipca|inflac)\b/.test(n)) return ["JUROS", "jur"];
       if (/\b(?:dolar|usd|brl|cambio|dxy|forex)\b/.test(n)) return ["DÓLAR", "fx"];
