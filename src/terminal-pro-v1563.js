@@ -282,17 +282,21 @@
     return null;
   }
 
-  async function loadCandles(tk, per) {
+  async function loadCandles(tk, per, force = false) {
     const sym = resolveSymbol(tk);
     const iv = (per === '1D' || per === '3D') ? '5m' : (per === '5A' ? '1d5a' : '1d');
     const key = sym.cf + '|' + iv;
-    if (state.cache.candles.has(key)) return state.cache.candles.get(key);
+    const ttlMs = iv === '5m' ? 30000 : 120000;
+    const cached = state.cache.candles.get(key);
+    if (!force && cached && Array.isArray(cached.all) && cached.all.length && (Date.now() - (cached.ts || 0)) < ttlMs) {
+      return cached;
+    }
 
     // Fallback especial para US10Y / US02Y usando dados-publicos/fred-eua.json quando o worker não retornar
     let rows = [];
     try {
       const p = new URLSearchParams({ ativo: sym.cf, intervalo: iv });
-      const res = await fetchJson(CF_V1 + 'candles?' + p.toString(), {}, 12000);
+      const res = await fetchJson(CF_V1 + 'candles?' + p.toString(), { cache: 'no-store' }, 12000);
       const raw = Array.isArray(res?.candles) ? res.candles : [];
       rows = raw.map((c) => {
         if (Array.isArray(c)) return { t: Number(c[0]), o: Number(c[1]), h: Number(c[2]), l: Number(c[3]), c: Number(c[4]), v: Number(c[5] || 0) };
@@ -322,8 +326,9 @@
     }
 
     // Filtra pelo período selecionado
-    const result = { sym, iv, all: rows };
-    state.cache.candles.set(key, result);
+    const result = { sym, iv, all: rows, ts: Date.now() };
+    if (rows.length) state.cache.candles.set(key, result);
+    else if (cached && Array.isArray(cached.all) && cached.all.length) return cached;
     return result;
   }
 
@@ -666,7 +671,9 @@
       if (state.cache.liveSources.binance) srcs.unshift('Binance WS');
       if (state.cache.liveSources.profit) srcs.unshift('Profit');
       const accLabel = state.cache.account?.email ? (String(state.cache.account.email).split('@')[0] + ' · ') : (state.cache.account?.uid ? 'Conta · ' : '');
-      setStatus('● Ao Vivo · ' + accLabel + srcs.join(' + '), 'ok');
+      let horaLive = '';
+      try { horaLive = new Date(state.cache.cotacoesUpdatedAt || Date.now()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'America/Sao_Paulo' }) + ' · '; } catch {}
+      setStatus('● Ao Vivo · ' + horaLive + accLabel + srcs.join(' + '), 'ok');
     }, 1000);
   }
 
@@ -794,7 +801,7 @@
       try {
         const abas = ['idx', 'cmd', 'fx', 'jur', 'cri'];
         const res = await Promise.allSettled(
-          abas.map((aba) => fetchJson(CF_V1 + 'macro?modo=cotacoes&aba=' + aba, {}, 12000))
+          abas.map((aba) => fetchJson(CF_V1 + 'macro?modo=cotacoes&aba=' + aba, { cache: 'no-store' }, 12000))
         );
         const out = { idx: [], cmd: [], fx: [], jur: [], cri: [], all: [] };
         let okCount = 0;
@@ -810,6 +817,7 @@
         });
         if (okCount > 0 || !state.cache.cotacoes) {
           state.cache.cotacoes = out;
+          if (okCount > 0) state.cache.cotacoesUpdatedAt = Date.now();
         }
         return state.cache.cotacoes;
       } finally {
@@ -2570,7 +2578,16 @@
     return `<div style="display:flex;flex-direction:column;height:100%;min-height:0">${navBar}<div class="dt-desk-grid" style="grid-template-columns:52% 1fr;flex:1;min-height:0">
       <div class="dt-desk-col">
         <section class="pane dt-pane-grow">
-          <div class="pane-hd"><div class="pane-title">CMDS · Commodities Globais</div><span class="pane-badge">${E(intel.atualizado_em ? fmtDt(intel.atualizado_em, true) : 'Ao Vivo')}</span></div>
+          <div class="pane-hd"><div class="pane-title">CMDS · Commodities Globais</div><span class="pane-badge">${E((() => {
+            const cmdLive = state.cache.cotacoes?.cmd || [];
+            let maxTs = 0;
+            for (const x of cmdLive) {
+              const t = Date.parse(x?.horarioPreco || x?.priceAt || '');
+              if (Number.isFinite(t) && t > maxTs) maxTs = t;
+            }
+            if (!maxTs && state.cache.cotacoesUpdatedAt) maxTs = state.cache.cotacoesUpdatedAt;
+            return maxTs ? ('Ao Vivo · ' + fmtDt(Math.floor(maxTs / 1000), true)) : (intel.atualizado_em ? fmtDt(intel.atualizado_em, true) : 'Ao Vivo');
+          })())}</span></div>
           <div class="pane-body">${renderCmdsTable()}</div>
         </section>
       </div>
@@ -3773,8 +3790,8 @@
     try { renderWorkspace(); } catch {}
     try {
       if (state.fn === 'GIP' || state.fn === 'FICHA') {
-        const [cd] = await Promise.allSettled([
-          loadCandles(state.tk, state.per),
+        const [cdRes] = await Promise.allSettled([
+          loadCandles(state.tk, state.per, force),
           ensureMacroGlobal(),
           ensureMapaSvg(),
           ensureCotacoes(force),
@@ -3784,6 +3801,9 @@
           state.fn === 'FICHA' ? ensureFiis() : null,
           state.fn === 'FICHA' ? ensureNoticias(force) : null
         ]);
+        const cd = (cdRes && cdRes.status === 'fulfilled' && cdRes.value)
+          ? cdRes.value
+          : { sym: resolveSymbol(state.tk), iv: (state.per === '1D' || state.per === '3D') ? '5m' : '1d', all: [] };
         const rows = slicePeriod(cd.all, state.per);
         let prevClose = null;
         if (rows.length && cd.all.length) {
@@ -3800,12 +3820,14 @@
         if (prevClose == null) prevClose = rows[0]?.o || null;
         state.chartData = { sym: cd.sym, iv: cd.iv, rows, prevClose };
       } else if (state.fn === 'HS') {
-        const [cA, cB] = await Promise.allSettled([
-          loadCandles(state.hsA, state.hsPer),
-          loadCandles(state.hsB, state.hsPer),
+        const [cARes, cBRes] = await Promise.allSettled([
+          loadCandles(state.hsA, state.hsPer, force),
+          loadCandles(state.hsB, state.hsPer, force),
           ensureNoticias(force),
           ensureAgenda(force)
         ]);
+        const cA = (cARes && cARes.status === 'fulfilled' && cARes.value) ? cARes.value : { all: [] };
+        const cB = (cBRes && cBRes.status === 'fulfilled' && cBRes.value) ? cBRes.value : { all: [] };
         const rA = slicePeriod(cA.all, state.hsPer);
         const rB = slicePeriod(cB.all, state.hsPer);
         const mapB = new Map();
