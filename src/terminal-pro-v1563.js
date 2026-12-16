@@ -219,6 +219,9 @@
       account: { uid: null, email: null, edgeAt: null, edgeExp: 0 },
       liveProfit: {},
       liveProfitSaved: {},
+      prevPx: {},
+      tickFlash: {},
+      renderSeq: 0,
       snapshot: null
     },
     chartData: null,
@@ -623,6 +626,43 @@
     scheduleLiveRefresh();
   }
 
+  function trackTick(key, px) {
+    const k = String(key || '').toUpperCase().replace(/^.*:/, '').trim();
+    const v = num(px);
+    if (!k || v === null) return '';
+    const prev = state.cache.prevPx[k];
+    if (prev != null && Math.abs(v - prev) > 1e-9) {
+      const dir = v > prev ? 'up' : 'dn';
+      state.cache.tickFlash[k] = { dir, until: Date.now() + 2400, renderId: 0 };
+    }
+    state.cache.prevPx[k] = v;
+    return state.cache.tickFlash[k]?.dir || '';
+  }
+
+  function getTickFlash(key, px) {
+    const k = String(key || '').toUpperCase().replace(/^.*:/, '').trim();
+    if (!k) return '';
+    if (px !== undefined && px !== null) trackTick(k, px);
+    const f = state.cache.tickFlash[k];
+    if (!f || f.until <= Date.now()) return '';
+    const seq = state.cache.renderSeq || 0;
+    if (f.renderId === 0 || f.renderId === seq) {
+      f.renderId = seq;
+      return f.dir;
+    }
+    return '';
+  }
+
+  function tickCellCls(key, px) {
+    const d = getTickFlash(key, px);
+    return d === 'up' ? 'bbg-tick-up' : d === 'dn' ? 'bbg-tick-dn' : '';
+  }
+
+  function tickRowCls(key, px) {
+    const d = getTickFlash(key, px);
+    return d === 'up' ? 'bbg-row-up' : d === 'dn' ? 'bbg-row-dn' : '';
+  }
+
   async function pollProfitEdge() {
     const acc = state.cache.account;
     if (!acc || !acc.edgeAt) return false;
@@ -643,6 +683,7 @@
             if (!s || !(px > 0)) continue;
             const d1 = num(o?.var);
             const em = o?.updated_at || res.received_at;
+            trackTick(s, px);
             const entry = { px, d1, tk: s, em };
             saved[s] = entry;
             const ts = Date.parse(em || '');
@@ -718,6 +759,8 @@
           const msg = JSON.parse(ev.data);
           const d = msg?.data;
           if (!d || !d.s) return;
+          trackTick(d.s, d.c);
+          trackTick(String(d.s).replace(/USDT$/, ''), d.c);
           state.cache.liveCripto[d.s] = {
             px: num(d.c),
             d1: num(d.P),
@@ -807,6 +850,13 @@
         let okCount = 0;
         res.forEach((r, i) => {
           if (r.status === 'fulfilled' && Array.isArray(r.value?.itens)) {
+            for (const it of r.value.itens) {
+              const p = num(it?.px ?? it?.preco ?? it?.ultimo ?? it?.v);
+              if (p !== null) {
+                if (it?.c) trackTick(it.c, p);
+                if (it?.s) trackTick(it.s, p);
+              }
+            }
             out[abas[i]] = r.value.itens;
             out.all.push(...r.value.itens);
             okCount++;
@@ -1830,7 +1880,9 @@
         lastGrp = d.grp;
         grpHtml = `<tr class="grp-row"><td colspan="4">${E(d.grp)}</td></tr>`;
       }
-      return grpHtml + `<tr class="clickable" data-open-tk="${E(d.tk)}"><td class="tk">${E(d.tk)}</td><td class="nm">${E(d.nm)}</td><td class="num">${px !== null ? fmtN(px, dec) : '—'}</td><td class="num ${clsChg(chg)}">${fmtPct(chg)}</td></tr>`;
+      const fRow = tickRowCls(d.tk, px);
+      const fCell = tickCellCls(d.tk, px);
+      return grpHtml + `<tr class="clickable ${fRow}" data-open-tk="${E(d.tk)}"><td class="tk">${E(d.tk)}</td><td class="nm">${E(d.nm)}</td><td class="num ${fCell}">${px !== null ? fmtN(px, dec) : '—'}</td><td class="num ${clsChg(chg)} ${fCell}">${fmtPct(chg)}</td></tr>`;
     }).join('');
     return `<table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Índice / Ativo</th><th class="num">Último</th><th class="num">Var%</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
@@ -1875,7 +1927,9 @@
     }
 
     const rows = src.map((it) => {
-      return `<tr class="clickable" data-open-tk="${E(it.tk)}"><td class="tk">${E(it.tk)}</td><td class="nm">${E(it.nome)}</td><td class="num">${it.px !== null ? fmtN(it.px, it.dp) : '—'}</td><td class="num ${clsChg(it.d1)}">${fmtPct(it.d1)}</td></tr>`;
+      const fRow = tickRowCls(it.tk, it.px);
+      const fCell = tickCellCls(it.tk, it.px);
+      return `<tr class="clickable ${fRow}" data-open-tk="${E(it.tk)}"><td class="tk">${E(it.tk)}</td><td class="nm">${E(it.nome)}</td><td class="num ${fCell}">${it.px !== null ? fmtN(it.px, it.dp) : '—'}</td><td class="num ${clsChg(it.d1)} ${fCell}">${fmtPct(it.d1)}</td></tr>`;
     }).join('');
     return `<table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Commodity</th><th class="num">Preço</th><th class="num">Var%</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
@@ -1942,7 +1996,9 @@
       const extraCols = showCarry
         ? `<td class="num">${p.jLocal !== null ? fmtN(p.jLocal, 2) + '%' : '—'}</td><td class="num ${clsChg(p.carry)}">${p.carry !== null ? (p.carry > 0 ? '+' : '') + fmtN(p.carry, 2) + ' pp' : '—'}</td>`
         : '';
-      return grpHtml + `<tr class="clickable" data-open-tk="${E(p.tk)}"><td class="tk">${E(p.tk)}</td><td class="nm">${E(p.nm)}</td><td class="num">${p.px !== null ? fmtN(p.px, p.dec) : '—'}</td><td class="num ${clsChg(p.chg)}">${fmtPct(p.chg)}</td>${extraCols}<td>${bar}</td></tr>`;
+      const fRow = tickRowCls(p.tk, p.px);
+      const fCell = tickCellCls(p.tk, p.px);
+      return grpHtml + `<tr class="clickable ${fRow}" data-open-tk="${E(p.tk)}"><td class="tk">${E(p.tk)}</td><td class="nm">${E(p.nm)}</td><td class="num ${fCell}">${p.px !== null ? fmtN(p.px, p.dec) : '—'}</td><td class="num ${clsChg(p.chg)} ${fCell}">${fmtPct(p.chg)}</td>${extraCols}<td>${bar}</td></tr>`;
     }).join('');
     const head = showCarry
       ? '<tr><th>Par</th><th>Moeda</th><th class="num">Preço</th><th class="num">Var%</th><th class="num">Juro</th><th class="num">Carry vs Fed</th><th>Força</th></tr>'
@@ -2192,9 +2248,15 @@
     const cd = state.chartData;
     const rows = cd?.rows || [];
     const last = rows[rows.length - 1];
+    const liveIdx = buildQuoteIndex(extractMarketRows());
+    const liveHit = liveIdx.get(sym.disp) || state.cache.liveCripto?.[sym.disp + 'USDT'] || state.cache.liveProfit?.[sym.disp] || null;
+    const livePxRaw = num(liveHit?.px ?? liveHit?.preco ?? liveHit?.ult);
+    const useLivePx = livePxRaw != null && livePxRaw > 0 && (!last || (last.c > 0 && Math.abs(livePxRaw - last.c) / last.c < 0.15));
+    const gipPx = useLivePx ? livePxRaw : (last ? last.c : null);
+    const gipFlash = tickCellCls(sym.disp, gipPx);
     const prev = cd?.prevClose || (rows.length > 1 ? rows[0].o : null);
-    const chg = (last && prev) ? (last.c - prev) : null;
-    const chgPct = (last && prev && prev !== 0) ? ((last.c - prev) / prev) * 100 : null;
+    const chg = (gipPx != null && prev) ? (gipPx - prev) : null;
+    const chgPct = (gipPx != null && prev && prev !== 0) ? ((gipPx - prev) / prev) * 100 : null;
     const hi = rows.length ? Math.max(...rows.map((r) => r.h)) : null;
     const lo = rows.length ? Math.min(...rows.map((r) => (r.l > 0 ? r.l : r.c))) : null;
     const avg = rows.length ? rows.reduce((a, r) => a + r.c, 0) / rows.length : null;
@@ -2221,8 +2283,8 @@
       <div class="gip-ohlc">
         <span class="gip-sym">${E(sym.disp)}</span>
         <span class="gip-name">${E(sym.nome)}</span>
-        <span class="gip-px">${last ? fmtN(last.c, dec) : '…'}</span>
-        <span class="gip-chg ${clsChg(chg)}">${chg != null ? (chg > 0 ? '+' : '') + fmtN(chg, dec) : ''} (${fmtPct(chgPct)})</span>
+        <span class="gip-px ${gipFlash}">${gipPx != null ? fmtN(gipPx, dec) : '…'}</span>
+        <span class="gip-chg ${clsChg(chg)} ${gipFlash}">${chg != null ? (chg > 0 ? '+' : '') + fmtN(chg, dec) : ''} (${fmtPct(chgPct)})</span>
         <span class="gip-kv">Ab <b>${rows[0] ? fmtN(rows[0].o, dec) : '—'}</b></span>
         <span class="gip-kv">Mx <b>${hi != null ? fmtN(hi, dec) : '—'}</b></span>
         <span class="gip-kv">Mn <b>${lo != null ? fmtN(lo, dec) : '—'}</b></span>
@@ -2231,7 +2293,7 @@
       <div class="gip-canvas-wrap">
         <canvas id="gip-canvas"></canvas>
         <div class="gip-stats-box">
-          <div class="gip-stats-row"><span>Último</span><b>${last ? fmtN(last.c, dec) : '—'}</b></div>
+          <div class="gip-stats-row"><span>Último</span><b class="${gipFlash}">${gipPx != null ? fmtN(gipPx, dec) : '—'}</b></div>
           <div class="gip-stats-row"><span>Fechamento Ant.</span><b class="amb">${prev != null ? fmtN(prev, dec) : '—'}</b></div>
           <div class="gip-stats-row"><span>Alta (${E(state.per)})</span><b class="up">${hi != null ? fmtN(hi, dec) : '—'}</b></div>
           <div class="gip-stats-row"><span>Média</span><b>${avg != null ? fmtN(avg, dec) : '—'}</b></div>
@@ -2271,13 +2333,17 @@
       return { tk, peso, px, d1, score };
     }).filter((x) => x.tk && x.peso !== null);
     movers.sort((a, b) => Math.abs(b.score ?? b.peso ?? 0) - Math.abs(a.score ?? a.peso ?? 0));
-    const moversRows = movers.slice(0, 12).map((m) => `<tr>
+    const moversRows = movers.slice(0, 12).map((m) => {
+      const fRow = tickRowCls(m.tk, m.px);
+      const fCell = tickCellCls(m.tk, m.px);
+      return `<tr class="${fRow}">
       <td class="tk"><button type="button" class="link-tk" data-open-tk="${E(m.tk)}">${E(m.tk)}</button></td>
       <td class="num">${fmtN(m.peso, 2)}%</td>
-      <td class="num">${m.px != null ? fmtN(m.px, 2) : '—'}</td>
-      <td class="num ${clsChg(m.d1)}">${m.d1 != null ? fmtPct(m.d1, 2) : '—'}</td>
+      <td class="num ${fCell}">${m.px != null ? fmtN(m.px, 2) : '—'}</td>
+      <td class="num ${clsChg(m.d1)} ${fCell}">${m.d1 != null ? fmtPct(m.d1, 2) : '—'}</td>
       <td class="num ${clsChg(m.score)}">${m.score != null ? (m.score > 0 ? '+' : '') + fmtN(m.score, 2) : '—'}</td>
-    </tr>`).join('');
+    </tr>`;
+    }).join('');
 
     // Extremos / MOST
     const ext = state.cache.extremos || {};
@@ -2422,8 +2488,8 @@
         <div class="pane-hd"><div class="pane-title">🌽 COCKPIT MILHO · B3 (CCM1!) × CHICAGO (ZC1!)</div><button type="button" class="pbtn on" data-cmd-open-ficha="milho_b3">Abrir Ficha Completa</button></div>
         <div class="pane-body">
           <div class="card-grid">
-            <div class="kpi-card"><div class="kpi-lbl">CCM1! B3 (R$/sc 60kg)</div><div class="kpi-val amb">${pCcm != null ? 'R$ ' + fmtN(pCcm, 2) : '—'}</div><div class="kpi-sub">Lote: 450 sacas · ${E(ccm?.vencimento_ref || '1º Venc.')}</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">ZC1! Chicago (CBOT)</div><div class="kpi-val">${pZc != null ? fmtN(pZc, 2) : '—'}</div><div class="kpi-sub">${E(zc?.unidade || '¢/bushel')} · Equiv. ${zcBrl != null ? 'R$ ' + fmtN(zcBrl, 2) + '/sc' : '—'}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">CCM1! B3 (R$/sc 60kg)</div><div class="kpi-val amb ${tickCellCls('CCM1!', pCcm)}">${pCcm != null ? 'R$ ' + fmtN(pCcm, 2) : '—'}</div><div class="kpi-sub">Lote: 450 sacas · ${E(ccm?.vencimento_ref || '1º Venc.')}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">ZC1! Chicago (CBOT)</div><div class="kpi-val ${tickCellCls('MILHO', pZc)}">${pZc != null ? fmtN(pZc, 2) : '—'}</div><div class="kpi-sub">${E(zc?.unidade || '¢/bushel')} · Equiv. ${zcBrl != null ? 'R$ ' + fmtN(zcBrl, 2) + '/sc' : '—'}</div></div>
             <div class="kpi-card"><div class="kpi-lbl">Spread B3 − Chicago</div><div class="kpi-val ${spreadInt != null ? (spreadInt >= 0 ? 'up' : 'dn') : ''}">${spreadInt != null ? (spreadInt >= 0 ? '+' : '') + 'R$ ' + fmtN(spreadInt, 2) : '—'}</div><div class="kpi-sub">USD/BRL ${usdBrl ? 'R$ ' + fmtN(usdBrl, 4) : '—'}</div></div>
             <div class="kpi-card"><div class="kpi-lbl">Basis Físico − B3</div><div class="kpi-val">${basis != null ? (basis >= 0 ? '+' : '') + 'R$ ' + fmtN(basis, 2) : 'Aguardando CEPEA'}</div><div class="kpi-sub">CFTC Fundos: ${E(zc?.cftc?.mm_net != null ? zc.cftc.mm_net + ' ctv' : '—')}</div></div>
           </div>
@@ -2451,8 +2517,8 @@
         <div class="pane-hd"><div class="pane-title">🐂 COCKPIT BOI GORDO · B3 (BGI1!) × CHICAGO (LE1!)</div><button type="button" class="pbtn on" data-cmd-open-ficha="boi_b3">Abrir Ficha Completa</button></div>
         <div class="pane-body">
           <div class="card-grid">
-            <div class="kpi-card"><div class="kpi-lbl">BGI1! B3 (R$/@ 15kg)</div><div class="kpi-val amb">${pBgi != null ? 'R$ ' + fmtN(pBgi, 2) : '—'}</div><div class="kpi-sub">Lote: 330 arrobas · ${E(bgi?.vencimento_ref || '1º Venc.')}</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">LE1! Live Cattle (CME)</div><div class="kpi-val">${pLe != null ? fmtN(pLe, 2) : '—'}</div><div class="kpi-sub">Equiv. ${leBrl != null ? 'R$ ' + fmtN(leBrl, 2) + '/@' : '—'}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">BGI1! B3 (R$/@ 15kg)</div><div class="kpi-val amb ${tickCellCls('BGI1!', pBgi)}">${pBgi != null ? 'R$ ' + fmtN(pBgi, 2) : '—'}</div><div class="kpi-sub">Lote: 330 arrobas · ${E(bgi?.vencimento_ref || '1º Venc.')}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">LE1! Live Cattle (CME)</div><div class="kpi-val ${tickCellCls('LE1!', pLe)}">${pLe != null ? fmtN(pLe, 2) : '—'}</div><div class="kpi-sub">Equiv. ${leBrl != null ? 'R$ ' + fmtN(leBrl, 2) + '/@' : '—'}</div></div>
             <div class="kpi-card"><div class="kpi-lbl">Spread B3 − CME</div><div class="kpi-val ${spreadInt != null ? (spreadInt >= 0 ? 'up' : 'dn') : ''}">${spreadInt != null ? (spreadInt >= 0 ? '+' : '') + 'R$ ' + fmtN(spreadInt, 2) : '—'}</div><div class="kpi-sub">USD/BRL ${usdBrl ? 'R$ ' + fmtN(usdBrl, 4) : '—'}</div></div>
             <div class="kpi-card"><div class="kpi-lbl">Basis Físico CEPEA − B3</div><div class="kpi-val">${basis != null ? (basis >= 0 ? '+' : '') + 'R$ ' + fmtN(basis, 2) : 'Aguardando CEPEA'}</div><div class="kpi-sub">CFTC Fundos: ${E(le?.cftc?.mm_net != null ? le.cftc.mm_net + ' ctv' : '—')}</div></div>
           </div>
@@ -2470,10 +2536,10 @@
         <div class="pane-hd"><div class="pane-title">🛢️ PETRÓLEO, ENERGIA &amp; MARGEM DE REFINO (EIA · CRACK 3:2:1)</div><button type="button" class="pbtn on" data-cmd-open-ficha="brent">Abrir Ficha Brent</button></div>
         <div class="pane-body">
           <div class="card-grid">
-            <div class="kpi-card"><div class="kpi-lbl">Brent (ICEEUR)</div><div class="kpi-val amb">${pBr != null ? 'US$ ' + fmtN(pBr, 2) : '—'}</div><div class="kpi-sub">Referência global / Petrobras</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">WTI (NYMEX)</div><div class="kpi-val">${pWti != null ? 'US$ ' + fmtN(pWti, 2) : '—'}</div><div class="kpi-sub">Referência EUA (Cushing)</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Brent (ICEEUR)</div><div class="kpi-val amb ${tickCellCls('BRENT', pBr)}">${pBr != null ? 'US$ ' + fmtN(pBr, 2) : '—'}</div><div class="kpi-sub">Referência global / Petrobras</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">WTI (NYMEX)</div><div class="kpi-val ${tickCellCls('WTI', pWti)}">${pWti != null ? 'US$ ' + fmtN(pWti, 2) : '—'}</div><div class="kpi-sub">Referência EUA (Cushing)</div></div>
             <div class="kpi-card"><div class="kpi-lbl">Spread Brent − WTI</div><div class="kpi-val up">${spBW != null ? 'US$ ' + fmtN(spBW, 2) + '/bbl' : '—'}</div><div class="kpi-sub">Prêmio marítimo / Ormuz</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">Gás Natural (NYMEX)</div><div class="kpi-val">${pNg != null ? 'US$ ' + fmtN(pNg, 3) : '—'}</div><div class="kpi-sub">Custo fertilizantes / energia</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Gás Natural (NYMEX)</div><div class="kpi-val ${tickCellCls('NG', pNg)}">${pNg != null ? 'US$ ' + fmtN(pNg, 3) : '—'}</div><div class="kpi-sub">Custo fertilizantes / energia</div></div>
           </div>
           ${renderCmdsDualSvg('Brent (US$/bbl)', pBr, 'WTI (US$/bbl)', pWti, 'US$/barril')}
           <div class="eco-row" style="margin-top:8px"><b>Estoques Semanais EIA:</b><span>Quarta-feira (Cru Comercial, Destilados/Diesel e Gasolina).</span></div>
@@ -2796,11 +2862,13 @@
       const ampPct = (hi != null && lo != null && lo > 0) ? ((hi - lo) / lo) * 100 : null;
       const posRange = (px != null && hi != null && lo != null && hi > lo) ? ((px - lo) / (hi - lo)) * 100 : null;
       liveStats.push({ tk: c.tk, nm: c.nm, px, d1, ampPct, posRange });
-      return `<tr class="row-click" data-open-tk="${E(c.tk)}">
+      const fRow = tickRowCls(c.tk, px);
+      const fCell = tickCellCls(c.tk, px);
+      return `<tr class="row-click ${fRow}" data-open-tk="${E(c.tk)}">
         <td class="tk">${E(c.tk)}</td>
         <td>${E(c.nm)}</td>
-        <td class="num amb">${px != null ? 'US$ ' + fmtN(px, c.dec) : '—'}</td>
-        <td class="num ${clsChg(d1)}">${d1 != null ? fmtPct(d1, 2) : '—'}</td>
+        <td class="num amb ${fCell}">${px != null ? 'US$ ' + fmtN(px, c.dec) : '—'}</td>
+        <td class="num ${clsChg(d1)} ${fCell}">${d1 != null ? fmtPct(d1, 2) : '—'}</td>
         <td class="num mut">${hi != null && lo != null ? fmtN(lo, c.dec) + ' / ' + fmtN(hi, c.dec) : '—'}</td>
         <td class="num mut">${E(src)}</td>
       </tr>`;
@@ -2895,6 +2963,7 @@
     if (activeSplitterCleanup) activeSplitterCleanup();
     const ws = doc.getElementById('bbg-workspace');
     if (!ws) return;
+    state.cache.renderSeq = (state.cache.renderSeq || 0) + 1;
 
     // Marca tecla ativa
     doc.querySelectorAll('#bbg-fn-bar .bk').forEach((b) => {

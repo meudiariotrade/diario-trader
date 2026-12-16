@@ -1,4 +1,4 @@
-/* Gerado de src/terminal-pro-v1563.css · SHA256 5b9b6bf829582a7b4cc6a2f9e64c1a961b81985da2f604bd56f1324884e33852 */
+/* Gerado de src/terminal-pro-v1563.css · SHA256 d8c42706bd0a610160de469d897013ad05b7ff6f974482bbfc44cf8ab55e4a65 */
 /* Diário de Trader v1563 — Terminal Bloomberg Independente
  * Layout 100vw x 100vh, fundo pitch-black, divisórias arrastáveis, zero menus do Diário.
  */
@@ -476,4 +476,37 @@ tr.dt-row-sel td{background:rgba(255,176,0,0.14)}
   .wcrs-bar-wrap{width:54px}
   .dt-pc-only{display:none!important}
   .dt-desk-grid,.dt-desk-col,.dt-rel-wrap,.dt-rel-bot{display:block;height:auto}
+}
+
+/* v1589 — Flash Bloomberg de mudança de cotação (verde alta / vermelho baixa) */
+@keyframes bbgTickUp{
+  0%{background:rgba(0,230,118,.48);color:#eafff3;text-shadow:0 0 8px rgba(0,230,118,.75)}
+  35%{background:rgba(0,230,118,.28);color:#00e676;text-shadow:0 0 5px rgba(0,230,118,.45)}
+  100%{background:transparent;text-shadow:none}
+}
+@keyframes bbgTickDn{
+  0%{background:rgba(255,59,48,.48);color:#ffeceb;text-shadow:0 0 8px rgba(255,59,48,.75)}
+  35%{background:rgba(255,59,48,.28);color:#ff3b30;text-shadow:0 0 5px rgba(255,59,48,.45)}
+  100%{background:transparent;text-shadow:none}
+}
+@keyframes bbgRowUp{
+  0%{background:rgba(0,230,118,.20)}
+  100%{background:transparent}
+}
+@keyframes bbgRowDn{
+  0%{background:rgba(255,59,48,.20)}
+  100%{background:transparent}
+}
+@keyframes bbgLivePulse{
+  0%,100%{opacity:1}
+  50%{opacity:.45}
+}
+.bbg-tick-up{animation:bbgTickUp 1.35s ease-out 1;border-radius:3px}
+.bbg-tick-dn{animation:bbgTickDn 1.35s ease-out 1;border-radius:3px}
+tr.bbg-row-up > td{animation:bbgRowUp 1.25s ease-out 1}
+tr.bbg-row-dn > td{animation:bbgRowDn 1.25s ease-out 1}
+.bbg-status-pill.ok::before{content:"";display:none}
+.bbg-status-pill.ok{animation:bbgLivePulse 2.4s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){
+  .bbg-tick-up,.bbg-tick-dn,tr.bbg-row-up > td,tr.bbg-row-dn > td,.bbg-status-pill.ok{animation:none!important}
 }
