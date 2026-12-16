@@ -1,6 +1,6 @@
 {
-  "coberturaTesesUS": 558,
-  "processedAt": "2026-12-15T19:41:24.126Z",
+  "coberturaTesesUS": 559,
+  "processedAt": "2026-12-16T11:49:46.223Z",
   "mode": "rotina",
   "records": {
     "BR": 174,
@@ -8,7 +8,7 @@
   },
   "changed": {
     "BR": 341,
-    "US": 856
+    "US": 1203
   },
   "metrics": {
     "universo_novos_BR": 0,
@@ -19,7 +19,7 @@
         "blocked": false
       },
       "US": {
-        "updates": 294,
+        "updates": 328,
         "errors": [],
         "blocked": false
       }
@@ -31,8 +31,8 @@
         "falhas": 6
       },
       "US": {
-        "alvo": 296,
-        "updates": 284,
+        "alvo": 340,
+        "updates": 328,
         "falhas": 12
       }
     },
@@ -54,9 +54,9 @@
       "source": "SEC company_tickers"
     },
     "sec": {
-      "updates": 266,
+      "updates": 535,
       "companies": 612,
-      "asOf": "2026-12-14T13:24:59.624Z"
+      "asOf": "2026-12-16T02:41:52.611Z"
     },
     "documentos": {
       "updates": 0,
