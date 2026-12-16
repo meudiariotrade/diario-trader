@@ -1401,10 +1401,25 @@
    motivoIndisponibilidade:ev.motivoIndisponibilidade
   };
  }
+ function avaliarManualV16(c,opts={}){
+  let mod=root.DiarioEstrategiasCanonicas||null;
+  if(!mod&&typeof require==='function'){try{mod=require('./estrategias-canonicas-v1585.js');}catch(_){}}
+  if(!mod||typeof mod.avaliarPainelCanonico!=='function')return null;
+  const painel=mod.avaliarPainelCanonico(c,opts);
+  return {
+   versaoManual:mod.VERSAO_MANUAL,
+   versaoMotor:mod.VERSAO_MOTOR,
+   painel,
+   tecnico:painel.map(s=>mod.consumirParaTecnico(s)),
+   acionados:painel.filter(s=>s.estado===mod.ESTADOS.ACIONADO),
+   aguardando:painel.filter(s=>s.estado===mod.ESTADOS.AGUARDANDO_GATILHO)
+  };
+ }
  function examine(c,opts={}){
   const out={buy:one(c,1,opts),sell:one(c,-1,opts)};
   try{const bars=normalize(c);out.integridade=integridade(c,opts);out.zigzag=Object.fromEntries(Object.keys(ESCALAS).map(k=>[k,zigzagAdaptativo(bars,{escala:k})]))}catch(_){}
+  try{const m16=avaliarManualV16(c,opts);if(m16)out.manualV16=m16;}catch(_){}
   return out;
  }
- return Object.freeze({VERSION,ENGINE_EDITION,STRATEGY_CATALOG,registerStrategy,unregisterStrategy,getStrategySpec,listStrategies,gor,normalize,closedOnly,sma,ema,atr,atrWilder,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,vcpDetail,boll,aggregateWeekly,aggregateMonthly,fractality,trendTemplate,passTemplate,evaluateStrategySignal,buildCanonicalSignal,one,examine,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore,pivosClassicos,confluencia,aggregateDaily,acertoConfluencia});
+ return Object.freeze({VERSION,ENGINE_EDITION,STRATEGY_CATALOG,registerStrategy,unregisterStrategy,getStrategySpec,listStrategies,gor,normalize,closedOnly,sma,ema,atr,atrWilder,rsi,macd,obv,vwapInfo,hvWeek,swings,zigzag,fibo,turn4,analyzeDow,classifyLeg,analyzeImpulseCorrection,elliott,vcp,vcpDetail,boll,aggregateWeekly,aggregateMonthly,fractality,trendTemplate,passTemplate,evaluateStrategySignal,buildCanonicalSignal,one,examine,avaliarManualV16,lifecycle,zigzagAdaptativo,integridade,costScenario,riskNet,walkForward,divergenciaRsiObv,volumeProfile,regimeVolZscore,pivosClassicos,confluencia,aggregateDaily,acertoConfluencia});
 });

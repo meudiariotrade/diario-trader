@@ -469,5 +469,10 @@
     });
   }
 
-  return Object.freeze({ VERSAO, JANELA, ESTRATEGIAS, mercadoDe, limpar, serieSetup, serieTerminal, metricas, situacao, comparar, resumo, htmlResultado, html, rodar, historico, _gravarSalvo: gravarSalvo, _lerSalvo: lerSalvo });
+  function catalogoManualV16() {
+    let mod = w.DiarioEstrategiasCanonicas || null;
+    if (!mod && typeof require === 'function') { try { mod = require('./estrategias-canonicas-v1585.js'); } catch (_) {} }
+    return mod ? { versaoManual: mod.VERSAO_MANUAL, versaoMotor: mod.VERSAO_MOTOR, metodologias: mod.listarMetodologias(), estruturasOpcoes: Object.keys(mod.ESTRUTURAS_OPCOES_MANUAL || {}) } : null;
+  }
+  return Object.freeze({ VERSAO, JANELA, ESTRATEGIAS, mercadoDe, limpar, serieSetup, serieTerminal, metricas, situacao, comparar, resumo, htmlResultado, html, rodar, historico, catalogoManualV16, _gravarSalvo: gravarSalvo, _lerSalvo: lerSalvo });
 });

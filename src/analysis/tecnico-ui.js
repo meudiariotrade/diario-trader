@@ -631,6 +631,29 @@ function acertoConfHtml(a,direction){
  if(!a.operacoes)return '<div style="margin-top:4px">No histórico deste ativo: '+E(a.motivo||'sem amostra')+'.</div>';
  return '<div style="margin-top:4px">No histórico deste ativo: <b>'+a.acertos+' de '+a.operacoes+'</b> vezes a zona levou ao alvo antes do stop (<b>'+fmt(a.taxaAcerto,1)+'%</b>'+(a.intervalo95?', faixa provável '+fmt(a.intervalo95.min,0)+'–'+fmt(a.intervalo95.max,0)+'%':'')+') · ganho médio '+fmt(a.ganhoMedioPct,2)+'% · perda média '+fmt(a.perdaMediaPct,2)+'% · resultado médio por operação '+(a.resultadoMedioPct>=0?'+':'')+fmt(a.resultadoMedioPct,2)+'% ('+fmt(a.vezesORisco,2)+' vezes o risco)'+(a.suficiente?'':' · <i>'+E(a.motivo)+'</i>')+'</div>';
 }
+function manualV16Html(s, rows){
+ const r=rows.find(x=>x.ticker===s.selected)||rows[0];
+ const m=r?.analysis?.manualV16;
+ if(!m||!Array.isArray(m.painel))return '';
+ const acion=m.painel.filter(x=>x.estado==='acionado');
+ const ag=m.painel.filter(x=>x.estado==='aguardando_gatilho');
+ const form=m.painel.filter(x=>x.estado==='setup_em_formacao');
+ const lista=[...acion,...ag,...form].slice(0,6);
+ if(!lista.length)return '';
+ const chip=(st)=>st==='acionado'?'up':st==='aguardando_gatilho'?'gold':'mut';
+ return '<section class="ui-card" style="margin-top:10px;padding:12px" aria-label="Manual Oficial v1.6">'+
+  '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
+   '<b>📘 Manual Oficial v1.6 · '+E(r.ticker)+' <small style="opacity:.7">('+acion.length+' acionado(s) · '+ag.length+' aguardando · '+m.painel.length+' metodologias)</small></b>'+
+   '<span class="an-badge">'+E(m.versaoMotor||'v1585')+'</span>'+
+  '</div>'+
+  '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px">'+
+   lista.map(it=>'<div style="border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:8px;font-size:12px">'+
+    '<div style="display:flex;justify-content:space-between;gap:6px"><b>'+E(it.nome)+'</b><span class="tech-opp-card '+chip(it.estado)+'" style="padding:1px 6px;font-size:11px">'+E(it.estado)+'</span></div>'+
+    '<div style="opacity:.8;margin-top:4px">'+E(it.setup||it.contexto||'—')+'</div>'+
+    (it.bloqueios&&it.bloqueios.length?'<div style="color:#f59e0b;margin-top:4px">⚠ '+E(it.bloqueios[0])+'</div>':'')+
+   '</div>').join('')+
+  '</div></section>';
+}
 function detail(s,rows){
  const r=rows.find(x=>x.ticker===s.detail)||markHoldings(s.rows).find(x=>x.ticker===s.detail);if(!r)return '';
  const [direction,x]=side(r,s);if(!x?.valid)return '';
@@ -774,7 +797,8 @@ function buildParts(m){
   (rows.length?'':'<p class="scr-empty">Nenhum setup com candles fechados e critérios confirmados para este filtro.</p>')+'</section>'+
   kpis(s)+graph(rows,s)+
   renderHistoricoSinaisTec(m)+
-  detail(s,rows);
+  detail(s,rows)+
+  manualV16Html(s,rows);
  const sideInner=
   '<header class="tech-side-head"><div><p class="an-kicker">SCANNER TÉCNICO</p><h2 id="an-title" class="cl-head">'+(w.DiarioColorLink?.chip('tec-'+m)||'')+title+'</h2></div><span class="an-badge">'+s.rows.length+'</span></header>'+
   (w.DiarioFiboVisual?.view(m)||'')+

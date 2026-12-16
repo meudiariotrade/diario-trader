@@ -2047,7 +2047,8 @@ function syncSwingOportunidades(rows,opts={}){
    saude5:o.saude5??null,mm200:o.mm200??null,
    confluencias:[...(o.confluencias||[]),(vendaO?'Gatilho: mínima do candle de referência ':'Gatilho: máxima do candle de referência ')+fmt(o.gatilho)],
    estrutura:vendaO?'Pullback de venda · gatilho na mínima do candle anterior':'Pullback · gatilho na máxima do candle anterior',explicacao,
-   sparkline:[],ajustes:[],mfeR:0,maeR:0,resultadoR:null,motivoEncerramento:null,encerradaEm:null
+   sparkline:[],ajustes:[],mfeR:0,maeR:0,resultadoR:null,motivoEncerramento:null,encerradaEm:null,
+   manualV16:(()=>{try{const c=canonicasOpc();if(!c)return null;const sig=Array.isArray(o.candles)&&o.candles.length>=25?c.avaliarSinalCanonico('pisani',o.candles,{timeframe:'1d'}):null;return sig?c.consumirParaSwing(sig,getCapitalOp().capital,getCapitalOp().riscoPct/100):{versaoManual:c.VERSAO_MANUAL,estrategiaOficial:'pisani',estado:c.ESTADOS.ACIONADO};}catch(_){return null;}})()
   };
   tecs2.unshift(tese);
   fwds2.unshift({
@@ -2355,6 +2356,18 @@ function analisarPayoff(pernas){
   equilibrios
  };
 }
+function canonicasOpc(){
+ if(root.DiarioEstrategiasCanonicas)return root.DiarioEstrategiasCanonicas;
+ if(typeof require==='function'){try{const m=require('./estrategias-canonicas-v1585.js');if(m&&typeof m.avaliarSinalCanonico==='function')return m;}catch(_){}}
+ return null;
+}
+const MAPA_FAMILIA_MANUAL_OPC={
+ credito_put:'bull_put_spread',
+ credito_call:'bear_call_spread',
+ borboleta:'iron_butterfly_short',
+ condor:'iron_condor',
+ strangle:'long_strangle'
+};
 /** Vol. realizada (20 pregões) já disponível no aparelho: candles da varredura, cache do Swing ou da Grade (sem rede). */
 function hvDoAtivoOpc(tk,opts={},nowMs=Date.now()){
  const T=String(tk||'').toUpperCase(),vo=volOpcMod();
@@ -2524,6 +2537,19 @@ function montarEstruturaOpcoes(familia,ctx={}){
   dataBalanco:fam==='strangle'?(ctx.dataBalanco||null):null,
   premioTxt:pr.real?'Bid/Ask da grade do Profit (compra no Ask, venda no Bid).':'Black-Scholes com vol. '+sgPct+' ('+(ctx.volFonte||'sem fonte')+'), Selic '+fmt(tx.selic,2)+'% e '+fmt(dias,0)+' dias corridos até '+vencBr+'.'
  };
+ try{
+  const canon=canonicasOpc();
+  const estId=MAPA_FAMILIA_MANUAL_OPC[familia];
+  if(canon&&estId&&typeof canon.avaliarEstruturaOpcoesManual==='function'){
+   est.manualCanonica=canon.avaliarEstruturaOpcoesManual(estId,{
+    S,sigma:sigma>0?sigma:0.30,r:tx.r,dias:Math.max(1,R(dias,0)),
+    cadeiaDisponivel:Boolean(ctx.opgRow),
+    bidAskValido:Boolean(pr.real),
+    multiplicador:100,
+    pernas:pernas.map(p=>({tipo:p.tipo,lado:p.lado,k:p.k,dias:Math.max(1,R(dias,0)),qtd:p.qtd||1,premio:p.premio}))
+   });
+  }
+ }catch(_){}
  return {ok:true,est};
 }
 /** Lê a agenda de balanços que o app já tem: calendário injetado, Balanços B3 (CVM/TradingView, "diario-bal") e consenso. */
@@ -2575,7 +2601,19 @@ function ideiasEstrategiasOpcoes(avaliados,ctx={}){
   const r=montarEstruturaOpcoes(familia,{S,sigma:vol.sigma,venc,nowMs,opgRow,r:tx.r,selic:tx.selic,volFonte:vol.fonte,iv:vol.iv,hv:vol.hv,dataBalanco:extra.dataBalanco});
   if(!r.ok){if(!(vol.sigma>0)&&!(opgRow&&seriesGradeOpc(opgRow,venc).length))semVol.add(a.ticker);else recusadas.push({ticker:a.ticker,familia,erro:r.erro});return false;}
   usados.add(chave);
-  ideias.push({a,familia,est:r.est,vol,motivo:motivo(vol,r.est)});
+  let manualV16=null;
+  try{
+   const canon=canonicasOpc();
+   if(canon&&Array.isArray(a.candles)&&a.candles.length>=25){
+    const sCan=canon.avaliarSinalCanonico('pisani',a.candles,{timeframe:'1d'});
+    manualV16=canon.consumirParaOpcoes(sCan,{
+     S,sigma:vol.sigma||0.30,iv:vol.iv,hv:vol.hv,
+     cadeiaDisponivel:Boolean(opgRow),bidAskValido:Boolean(r.est?.precoReal),
+     multiplicador:100,estruturaPreferida:MAPA_FAMILIA_MANUAL_OPC[familia]
+    });
+   }
+  }catch(_){}
+  ideias.push({a,familia,est:r.est,vol,motivo:motivo(vol,r.est),manualV16});
   return true;
  };
  const fmtV=v=>v.razao!=null?' Implícita ÷ realizada: '+fmt(v.razao,2)+'×.':v.fonte?' Volatilidade: '+v.fonte+' '+fmt(v.sigma*100,1)+'%.':'';

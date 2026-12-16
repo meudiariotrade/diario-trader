@@ -1,5 +1,5 @@
 {
-  "version": 1584,
+  "version": 1585,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -52,6 +52,7 @@
     "evidencias-engine.js": "src/analysis/evidencias-engine.js",
     "tecnico-worker.js": "src/analysis/tecnico-worker.js",
     "tecnico-ui.js": "src/analysis/tecnico-ui.js",
+    "estrategias-canonicas-v1585.js": "src/analysis/estrategias-canonicas-v1585.js",
     "estrategias-biblioteca.js": "src/analysis/estrategias-biblioteca.js",
     "research-teses-quant.js": "src/analysis/research-teses-quant.js",
     "livermore-graficos.js": "src/analysis/livermore-graficos.js",
