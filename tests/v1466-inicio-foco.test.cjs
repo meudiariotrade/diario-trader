@@ -18,11 +18,24 @@ async function abre(browser, base, { largura = 390, altura = 844 } = {}) {
   await page.addStyleTag({ content: '#ruimov{display:none!important}' });
   return page;
 }
+// O app avisa 'diario:render' na window (03-render-e-operacoes.js); ouvir no document
+// nunca recebia o aviso e o "quieto" virava só uma espera fixa de 900ms — um redesenho
+// atrasado do CI caía no meio dos fills e apagava um campo (flaky de 15/12, runs #2691/#2700).
 const quieto = (page, ms = 900, teto = 5000) => page.evaluate(([ms, teto]) => new Promise((ok) => {
   let t = 0; const q = () => { clearTimeout(t); t = setTimeout(fim, ms); };
-  const fim = () => { document.removeEventListener('diario:render', q); ok(); };
-  document.addEventListener('diario:render', q); q(); setTimeout(fim, teto);
+  const fim = () => { window.removeEventListener('diario:render', q); ok(); };
+  window.addEventListener('diario:render', q); q(); setTimeout(fim, teto);
 }), [ms, teto]);
+// Preenche e confere no editor real; se um redesenho trocar o campo no meio, preenche de novo.
+const preenche = async (page, campo, valor) => {
+  for (let i = 0; i < 3; i++) {
+    await page.locator(`#app #v789-plano [data-v789-field="${campo}"]:visible`).first().fill(valor);
+    const atual = await page.evaluate((c) => document.querySelector(`#app:not(.v503-fantasma) #v789-plano [data-v789-field="${c}"]`)?.value, campo);
+    if (atual === valor) return;
+    await quieto(page);
+  }
+  throw new Error(`campo ${campo} não segurou o valor ${valor}`);
+};
 const focoTela = (page) => page.evaluate(() => [...document.querySelectorAll('#app:not(.v503-fantasma) #v789-plano [data-v789-mode]')].filter((b) => b.classList.contains('on')).map((b) => b.dataset.v789Mode).sort());
 const focoSalvo = (page) => page.evaluate(() => {
   const raiz = document.querySelector('#app:not(.v503-fantasma) #v789-plano'); const d = S.days[raiz?.dataset.v789Day] || {};
@@ -71,8 +84,8 @@ for (const largura of [390, 1440]) {
       assert.deepEqual(await focoTela(page), ['dt']);
 
       // v1471: "Salvar plano" no modo EUA grava meta, perda máxima e viés no dia certo.
-      await page.locator('#app #v789-plano [data-v789-field="metaDia"]:visible').first().fill('300');
-      await page.locator('#app #v789-plano [data-v789-field="maxP"]:visible').first().fill('150');
+      await preenche(page, 'metaDia', '300');
+      await preenche(page, 'maxP', '150');
       await page.locator('#app #v789-plano select[data-v789-field="vies"]:visible').first().selectOption('compra');
       await page.locator('#app #v789-plano [data-v789-action="save"]:visible').first().click();
       await quieto(page);

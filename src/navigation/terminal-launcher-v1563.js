@@ -323,10 +323,43 @@
       if (root.DiarioBarraContexto?.selecionar) root.DiarioBarraContexto.selecionar(tk);
       if (typeof root.abrirAnalistaIA === 'function') { root.abrirAnalistaIA(tk); return; }
       if (root.DiarioAnalistaIA?.abrir) { root.DiarioAnalistaIA.abrir(tk); return; }
-      const btn = doc.querySelector('[data-tab="analise"], [data-dt393-route="analise"], [data-rota="analise"]');
+      const abre = doc.querySelector('[data-ia-topo]') || doc.querySelector('#economista-flutuante .wf-chat-launcher') || doc.querySelector('.wf-chat-launcher');
+      const painel = doc.getElementById('wf-chat-panel');
+      if (painel || abre) {
+        if (painel && painel.hidden && abre) abre.click();
+        else if (!painel && abre) abre.click();
+        if (painel && painel.hidden) {
+          painel.hidden = false;
+          doc.body.classList.add('dt414-chat-open');
+        }
+        const perTxt = data.per ? ' (' + data.per + ')' : '';
+        const pxTxt = data.px ? ' a ' + data.px : '';
+        const promptTxt = 'Analise ' + tk + perTxt + pxTxt + ' considerando tendência de preço, valuation e cenário macro atual.';
+        let tries = 0;
+        const fillTa = () => {
+          const ta = doc.querySelector('#wf-chat-panel textarea');
+          if (ta) {
+            ta.value = promptTxt;
+            ta.dispatchEvent(new Event('input', { bubbles: true }));
+            ta.focus();
+            return;
+          }
+          if (++tries < 15 && root.requestAnimationFrame) root.requestAnimationFrame(fillTa);
+        };
+        fillTa();
+        return;
+      }
+      if (typeof root.irPara === 'function') { root.irPara('analises'); return; }
+      const btn = doc.querySelector('[data-tab="analises"], [data-dt393-route="analises"], [data-rota="analises"]');
       if (btn) btn.click();
     } catch {}
   }
+  try {
+    const qAurea = new URLSearchParams(root.location.search).get('aurea');
+    if (qAurea) {
+      setTimeout(() => handleAureaIntent({ type: 'dt1571:aurea', ticker: qAurea }), 450);
+    }
+  } catch {}
   function buildAccountPayload() {
     let user = null, edgeAt = null, edgeExp = 0;
     try {

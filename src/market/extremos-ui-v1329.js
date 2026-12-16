@@ -1801,7 +1801,7 @@
   }
 
   d.addEventListener('click', async (ev) => {
-    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea],[data-mt-ev-png],[data-mt-ev-tg],[data-mt-an-png],[data-mt-an-tg],[data-mh-grp],[data-mh-aj],[data-mh-val],[data-mh-png],[data-mh-tg],[data-mh-retry],[data-set-preset],[data-set-mbar],[data-set-mlin],[data-set-go],[data-set-png],[data-set-tg],[data-set-retry]');
+    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea],[data-mt-ev-png],[data-mt-ev-tg],[data-mt-an-png],[data-mt-an-tg],[data-mh-grp],[data-mh-aj],[data-mh-val],[data-mh-png],[data-mh-tg],[data-mh-retry],[data-set-preset],[data-set-mbar],[data-set-mlin],[data-set-go],[data-set-png],[data-set-tg],[data-set-retry],[data-vc-png],[data-vc-tg],[data-vc-retry]');
     if (!el) return;
     ev.preventDefault();
     if (el.dataset.mtModo) { ST.modo = el.dataset.mtModo; ST.evSel = ''; repinta(); return; }

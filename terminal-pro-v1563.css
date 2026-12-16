@@ -1,4 +1,4 @@
-/* Gerado de src/terminal-pro-v1563.css · SHA256 426f3287b7b98c928bf020940257578035b55cd0a6d5228c1ee5c6bad48491bd */
+/* Gerado de src/terminal-pro-v1563.css · SHA256 5b9b6bf829582a7b4cc6a2f9e64c1a961b81985da2f604bd56f1324884e33852 */
 /* Diário de Trader v1563 — Terminal Bloomberg Independente
  * Layout 100vw x 100vh, fundo pitch-black, divisórias arrastáveis, zero menus do Diário.
  */
@@ -263,7 +263,7 @@ body.bbg-resizing-v,body.bbg-resizing-v *{cursor:row-resize!important;user-selec
 .gip-canvas-wrap{
   flex:1 1 auto;min-height:180px;position:relative;background:#020408;overflow:hidden;
 }
-.gip-canvas-wrap canvas{display:block;width:100%;height:100%}
+.gip-canvas-wrap canvas{display:block;width:100%;height:100%;touch-action:none}
 .gip-stats-box{
   position:absolute;top:10px;left:12px;z-index:5;
   background:rgba(5,8,13,.86);border:1px solid var(--line-hi);

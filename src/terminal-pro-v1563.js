@@ -297,7 +297,13 @@
       rows = raw.map((c) => {
         if (Array.isArray(c)) return { t: Number(c[0]), o: Number(c[1]), h: Number(c[2]), l: Number(c[3]), c: Number(c[4]), v: Number(c[5] || 0) };
         return { t: Number(c.t || c.time || 0), o: Number(c.o ?? c.open ?? c.c), h: Number(c.h ?? c.high ?? c.c), l: Number(c.l ?? c.low ?? c.c), c: Number(c.c ?? c.close ?? 0), v: Number(c.v ?? c.volume ?? 0) };
-      }).filter((x) => x.t > 0 && Number.isFinite(x.c) && x.c > 0);
+      }).filter((x) => x.t > 0 && Number.isFinite(x.c) && x.c > 0).map((x) => {
+        const c = x.c;
+        const o = (Number.isFinite(x.o) && x.o > 0) ? x.o : c;
+        const hRaw = (Number.isFinite(x.h) && x.h > 0) ? x.h : Math.max(o, c);
+        const lRaw = (Number.isFinite(x.l) && x.l > 0) ? x.l : Math.min(o, c);
+        return { t: x.t, o, h: Math.max(hRaw, o, c), l: Math.min(lRaw, o, c), c, v: Number.isFinite(x.v) && x.v > 0 ? x.v : 0 };
+      });
     } catch {}
 
     if (!rows.length && (sym.disp === 'US10Y' || sym.disp === 'US02Y' || sym.disp === 'USGG10YR' || sym.disp === 'USGG2YR')) {
@@ -920,7 +926,7 @@
     if (!rows.length) return;
     const dec = state.chartData.sym.dec ?? 2;
     const isNarrow = W <= 480;
-    const padL = isNarrow ? 4 : 10, padR = isNarrow ? 52 : 64, padT = 18, padB = 26;
+    const padL = isNarrow ? 8 : 14, padR = isNarrow ? 54 : 66, padT = 18, padB = 26;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
     const volH = Math.round(plotH * 0.16);
@@ -930,22 +936,27 @@
 
     let minP = Infinity, maxP = -Infinity, maxV = 0;
     for (const r of rows) {
-      if (r.l < minP) minP = r.l;
-      if (r.h > maxP) maxP = r.h;
+      const loBar = r.l > 0 ? r.l : r.c;
+      const hiBar = r.h > 0 ? r.h : r.c;
+      if (loBar < minP) minP = loBar;
+      if (hiBar > maxP) maxP = hiBar;
       if (r.v > maxV) maxV = r.v;
     }
+    const rawMinPositive = minP > 0;
     const prevClose = state.chartData.prevClose || rows[0].o || rows[0].c;
-    if (gipView.start === 0 && (gipView.end ?? state.chartData.rows.length) >= state.chartData.rows.length) {
+    if (prevClose > 0 && gipView.start === 0 && (gipView.end ?? state.chartData.rows.length) >= state.chartData.rows.length) {
       minP = Math.min(minP, prevClose);
       maxP = Math.max(maxP, prevClose);
     }
     const rng = Math.max(1e-6, maxP - minP);
     const midP = (maxP + minP) / 2;
     const halfSpan = (rng * 0.56) / Math.max(0.35, Math.min(3.0, gipView.yScale || 1));
-    minP = midP - halfSpan;
+    minP = rawMinPositive ? Math.max(1e-6, midP - halfSpan) : (midP - halfSpan);
     maxP = midP + halfSpan;
 
-    const xAt = (i) => padL + (rows.length > 1 ? (i / (rows.length - 1)) * plotW : plotW / 2);
+    const edgePad = Math.max(8, Math.min(22, Math.round(plotW * 0.025)));
+    const innerW = Math.max(20, plotW - edgePad * 2);
+    const xAt = (i) => padL + edgePad + (rows.length > 1 ? (i / (rows.length - 1)) * innerW : innerW / 2);
     const yAt = (p) => padT + (1 - (p - minP) / (maxP - minP)) * (plotH - volH * 0.5);
 
     // Grade tracejada
@@ -1202,6 +1213,111 @@
       paintGipCanvas();
       if (tip) tip.classList.remove('on');
     });
+
+    // Touch (celular/tablet): pinça = zoom horizontal, 1 dedo = pan/crosshair, 1 dedo no eixo Y = escala vertical, toque duplo = reset
+    let tMode = null, tStartX = 0, tStartY = 0, tStartBar = 0, tEndBar = 0, tYScale = 1, tPinchDist = 0, lastTapAt = 0;
+    const pinchDist = (ts) => Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY);
+    canvas.addEventListener('touchstart', (e) => {
+      const all = state.chartData?.rows || [];
+      if (!all.length) return;
+      syncGipViewKey();
+      const rect = canvas.getBoundingClientRect();
+      const isNarrow = rect.width <= 480;
+      const padR = isNarrow ? 52 : 64;
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        tMode = 'pinch';
+        tPinchDist = Math.max(10, pinchDist(e.touches));
+        tStartBar = gipView.start;
+        tEndBar = gipView.end ?? all.length;
+        return;
+      }
+      if (e.touches.length === 1) {
+        const now = Date.now();
+        if (now - lastTapAt < 300) {
+          e.preventDefault();
+          gipView.start = 0; gipView.end = all.length; gipView.yScale = 1; gipHoverIdx = -1;
+          paintGipCanvas();
+          if (tip) tip.classList.remove('on');
+          lastTapAt = 0;
+          tMode = null;
+          return;
+        }
+        lastTapAt = now;
+        const tc = e.touches[0];
+        tStartX = tc.clientX;
+        tStartY = tc.clientY;
+        tStartBar = gipView.start;
+        tEndBar = gipView.end ?? all.length;
+        tYScale = gipView.yScale || 1;
+        tMode = (tc.clientX - rect.left >= rect.width - padR) ? 'yscale' : 'pan';
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      const all = state.chartData?.rows || [];
+      if (!all.length || !tMode) return;
+      e.preventDefault();
+      syncGipViewKey();
+      const rect = canvas.getBoundingClientRect();
+      const isNarrow = rect.width <= 480;
+      const padL = isNarrow ? 4 : 10, padR = isNarrow ? 52 : 64;
+      const plotW = Math.max(1, rect.width - padL - padR);
+
+      if (tMode === 'pinch' && e.touches.length === 2 && all.length >= 12) {
+        const d = Math.max(10, pinchDist(e.touches));
+        const curSpan = tEndBar - tStartBar;
+        const newSpan = Math.max(12, Math.min(all.length, Math.round(curSpan * (tPinchDist / d))));
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const anchor = Math.max(0, Math.min(1, (midX - rect.left - padL) / plotW));
+        const center = tStartBar + anchor * curSpan;
+        let ns = Math.round(center - anchor * newSpan);
+        ns = Math.max(0, Math.min(all.length - newSpan, ns));
+        gipView.start = ns;
+        gipView.end = ns + newSpan;
+        gipHoverIdx = -1;
+        paintGipCanvas();
+        return;
+      }
+
+      if (e.touches.length !== 1) return;
+      const tc = e.touches[0];
+      if (tMode === 'yscale') {
+        const dy = tStartY - tc.clientY;
+        gipView.yScale = Math.max(0.35, Math.min(3.0, tYScale * Math.exp(dy / 140)));
+        paintGipCanvas();
+        return;
+      }
+      if (tMode === 'pan') {
+        const span = tEndBar - tStartBar;
+        if (span < all.length) {
+          const deltaBars = Math.round(((tStartX - tc.clientX) / plotW) * span);
+          const ns = Math.max(0, Math.min(all.length - span, tStartBar + deltaBars));
+          gipView.start = ns;
+          gipView.end = ns + span;
+          paintGipCanvas();
+        } else {
+          const vis = getGipVisibleRows();
+          if (!vis.length) return;
+          const rel = Math.max(0, Math.min(1, (tc.clientX - rect.left - padL) / plotW));
+          const idx = Math.round(rel * (vis.length - 1));
+          gipHoverIdx = idx;
+          paintGipCanvas();
+          if (tip) {
+            const r = vis[idx];
+            const dec = state.chartData.sym.dec ?? 2;
+            tip.classList.add('on');
+            tip.innerHTML = `<div class="amb">${E(fmtDt(r.t, state.chartData.iv === '5m'))}</div>` +
+              `<div>Ab <b>${fmtN(r.o, dec)}</b> · Mx <b>${fmtN(r.h, dec)}</b></div>` +
+              `<div>Mn <b>${fmtN(r.l, dec)}</b> · Fec <b>${fmtN(r.c, dec)}</b></div>`;
+          }
+        }
+      }
+    }, { passive: false });
+
+    const endTouch = () => { tMode = null; };
+    canvas.addEventListener('touchend', endTouch);
+    canvas.addEventListener('touchcancel', endTouch);
   }
 
   /* ---------- Canvas HS (Análise de Spread) ---------- */
@@ -1963,7 +2079,8 @@
     return [...set].slice(0, 3);
   }
   function getUnifiedNewsList() {
-    const base = (state.cache.noticias || []).map((n) => ({
+    const rawNot = Array.isArray(state.cache.noticias) ? state.cache.noticias.filter(Boolean) : [];
+    const base = rawNot.map((n) => ({
       t: n.t || n.titulo || '',
       u: n.u || n.url || n.link || '#',
       h: n.h || n.hora || (n.ts ? fmtDt(n.ts, true) : ''),
@@ -1972,7 +2089,8 @@
       tipo: /provento|dividend|jcp/i.test(n.t || n.titulo || '') ? 'provento' : 'noticia',
       ativos: detectNewsTickers(n)
     }));
-    const cvmRaw = state.cache.cvmReleases?.itens || state.cache.cvmReleases?.releases || (Array.isArray(state.cache.cvmReleases) ? state.cache.cvmReleases : []);
+    const cvmCand = state.cache.cvmReleases?.itens || state.cache.cvmReleases?.releases || state.cache.cvmReleases;
+    const cvmRaw = Array.isArray(cvmCand) ? cvmCand.filter(Boolean) : [];
     const cvm = cvmRaw.slice(0, 60).map((c) => {
       const ttl = c.titulo || c.assunto || c.descricao || '';
       const isProv = /provento|dividend|jcp/i.test(ttl + ' ' + (c.categoria || ''));
@@ -2070,7 +2188,7 @@
     const chg = (last && prev) ? (last.c - prev) : null;
     const chgPct = (last && prev && prev !== 0) ? ((last.c - prev) / prev) * 100 : null;
     const hi = rows.length ? Math.max(...rows.map((r) => r.h)) : null;
-    const lo = rows.length ? Math.min(...rows.map((r) => r.l)) : null;
+    const lo = rows.length ? Math.min(...rows.map((r) => (r.l > 0 ? r.l : r.c))) : null;
     const avg = rows.length ? rows.reduce((a, r) => a + r.c, 0) / rows.length : null;
     const dec = sym.dec ?? 2;
 
@@ -2087,7 +2205,7 @@
           <button type="button" class="pbtn${state.chartMode === 'area' ? ' on' : ''}" data-cmode="area">Área</button>
           <button type="button" class="pbtn${state.chartMode === 'candle' ? ' on' : ''}" data-cmode="candle">Candles</button>
           <button type="button" class="pbtn${state.showMA ? ' on' : ''}" data-toggle-ma="1">MM</button>
-          <button type="button" class="pbtn" data-gip-reset="1" title="Resetar zoom e escala (ou duplo clique no gráfico)">Reset</button>
+          <button type="button" class="pbtn" data-gip-zin="1" title="Aproximar zoom">+</button><button type="button" class="pbtn" data-gip-zout="1" title="Afastar zoom">−</button><button type="button" class="pbtn" data-gip-reset="1" title="Resetar zoom e escala (ou duplo clique no gráfico)">Reset</button>
           <button type="button" class="pbtn" data-fn="FICHA">Ficha ↗</button>
           <button type="button" class="pbtn" data-send-aurea="1" title="Enviar ativo + contexto macro para Áurea">Áurea ✦</button>
         </div>
@@ -3396,11 +3514,14 @@
   }
 
   /* ---------- Orquestração de Dados ---------- */
+  let loadSeq = 0;
   async function loadCurrentView(force = false) {
+    const seq = ++loadSeq;
     setStatus('Atualizando ' + state.fn + '…', 'warn');
+    try { renderWorkspace(); } catch {}
     try {
       if (state.fn === 'GIP' || state.fn === 'FICHA') {
-        const [cd] = await Promise.all([
+        const [cd] = await Promise.allSettled([
           loadCandles(state.tk, state.per),
           ensureMacroGlobal(),
           ensureMapaSvg(),
@@ -3427,7 +3548,7 @@
         if (prevClose == null) prevClose = rows[0]?.o || null;
         state.chartData = { sym: cd.sym, iv: cd.iv, rows, prevClose };
       } else if (state.fn === 'HS') {
-        const [cA, cB] = await Promise.all([
+        const [cA, cB] = await Promise.allSettled([
           loadCandles(state.hsA, state.hsPer),
           loadCandles(state.hsB, state.hsPer),
           ensureNoticias(force),
@@ -3448,7 +3569,7 @@
         }
         state.hsData = { aligned, stats: calcSpreadStats(aligned) };
       } else if (state.fn === 'LAUNCHPAD' || state.fn === 'WEI' || state.fn === 'CMDS' || state.fn === 'WCRS' || state.fn === 'WB') {
-        await Promise.all([
+        await Promise.allSettled([
           ensureCotacoes(force),
           ensureCommodities(),
           ensureMacroGlobal(),
@@ -3461,33 +3582,35 @@
           state.fn === 'WB' ? ensureArcabouco() : null
         ]);
       } else if (state.fn === 'FLUXO') {
-        await Promise.all([ensureFluxo(force), ensureEwz(force)]);
+        await Promise.allSettled([ensureFluxo(force), ensureEwz(force)]);
       } else if (state.fn === 'MAPA') {
-        await Promise.all([ensureMapaSvg(), ensureMacroGlobal()]);
+        await Promise.allSettled([ensureMapaSvg(), ensureMacroGlobal()]);
       } else if (state.fn === 'COPOM') {
-        await Promise.all([ensureJuros(force), ensureFocus(), ensureFiscal(), ensureArcabouco(), ensureMacroGlobal()]);
+        await Promise.allSettled([ensureJuros(force), ensureFocus(), ensureFiscal(), ensureArcabouco(), ensureMacroGlobal()]);
       } else if (state.fn === 'PULSO') {
-        await Promise.all([ensureSentimento(force), ensureFiscal(), ensureArcabouco(), ensureExtremos(force), ensureFluxo(force), ensureEwz(force), ensureCiclo(), ensureNoticias(force)]);
+        await Promise.allSettled([ensureSentimento(force), ensureFiscal(), ensureArcabouco(), ensureExtremos(force), ensureFluxo(force), ensureEwz(force), ensureCiclo(), ensureNoticias(force)]);
       } else if (state.fn === 'NEWS') {
-        await Promise.all([ensureNoticias(force), ensureCvmReleases()]);
+        await Promise.allSettled([ensureNoticias(force), ensureCvmReleases()]);
       } else if (state.fn === 'ECO') {
-        await Promise.all([ensureAgenda(force), ensureDadosSaiu(force), ensureCvmReleases(), ensureSecFund()]);
+        await Promise.allSettled([ensureAgenda(force), ensureDadosSaiu(force), ensureCvmReleases(), ensureSecFund()]);
       } else if (state.fn === 'CRIPTO') {
         startBinanceStream();
-        await Promise.all([ensureCotacoes(force), fetchBinanceRest(), ensureCriptoMesa(state.criptoAtivo, force), ensureConsensoBtc(), ensureSentimento(force)]);
+        await Promise.allSettled([ensureCotacoes(force), fetchBinanceRest(), ensureCriptoMesa(state.criptoAtivo, force), ensureConsensoBtc(), ensureSentimento(force)]);
       } else if (state.fn === 'REL') {
-        await Promise.all([ensureSentimento(force), ensureCotacoes(force), ensureFred()]);
+        await Promise.allSettled([ensureSentimento(force), ensureCotacoes(force), ensureFred()]);
       } else if (state.fn === 'HIST') {
-        await Promise.all([ensureMarcosHist(), ensureMacroHist(), ensureCiclo(), ensureValuationCrises(), ensureCotacoes(force)]);
+        await Promise.allSettled([ensureMarcosHist(), ensureMacroHist(), ensureCiclo(), ensureValuationCrises(), ensureCotacoes(force)]);
       } else if (state.fn === 'CEN') {
-        await Promise.all([ensureValuationCrises(), ensureCotacoes(force)]);
+        await Promise.allSettled([ensureValuationCrises(), ensureCotacoes(force)]);
       } else if (state.fn === 'PESQ') {
-        await Promise.all([ensureFichasBr(), ensureFundBr(), ensureFiis(), ensureNoticias(force)]);
+        await Promise.allSettled([ensureFichasBr(), ensureFundBr(), ensureFiis(), ensureNoticias(force)]);
       }
+      if (seq !== loadSeq) return;
       getUnifiedSnapshot();
       renderWorkspace();
       setStatus('Cloudflare · ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), 'ok');
     } catch (err) {
+      if (seq !== loadSeq) return;
       try { renderWorkspace(); } catch {}
       setStatus('Parcial · ' + String(err?.message || 'erro'), 'err');
     }
@@ -3570,9 +3693,13 @@
 
     const fnBtn = t.closest('[data-fn]');
     if (fnBtn) {
-      state.fn = fnBtn.dataset.fn;
-      syncUrl();
-      loadCurrentView();
+      const rawFn = String(fnBtn.dataset.fn || '').trim().toUpperCase();
+      const mappedFn = FN_ALIASES[rawFn] || rawFn;
+      if (FN_SET.has(mappedFn)) {
+        state.fn = mappedFn;
+        syncUrl();
+        loadCurrentView();
+      }
       return;
     }
     const qt = t.closest('[data-tk]');
@@ -3586,10 +3713,14 @@
     const sendAurea = t.closest('[data-send-aurea]');
     if (sendAurea) {
       const sym = resolveSymbol(state.tk);
-      const payload = { type: 'dt1571:aurea', ticker: sym.disp, per: state.per };
+      const rows = state.chartData?.rows || [];
+      const last = rows[rows.length - 1];
+      const px = last ? fmtN(last.c, sym.dec ?? 2) : '';
+      const payload = { type: 'dt1571:aurea', ticker: sym.disp, per: state.per, px };
       try { if (root.parent && root.parent !== root) root.parent.postMessage(payload, root.location.origin); } catch {}
+      try { if (root.opener && !root.opener.closed) { root.opener.postMessage(payload, root.location.origin); root.opener.focus(); } } catch {}
       try { const ch = new BroadcastChannel('diario-terminal-v1563'); ch.postMessage(payload); ch.close(); } catch {}
-      if (root.parent === root && !root.opener) {
+      if (root.parent === root && (!root.opener || root.opener.closed)) {
         try { root.location.href = 'index.html?aurea=' + encodeURIComponent(sym.disp); } catch {}
       }
       setStatus('Enviado ' + sym.disp + ' para Áurea', 'ok');
@@ -3613,6 +3744,21 @@
     if (cmBtn) {
       state.chartMode = cmBtn.dataset.cmode;
       renderWorkspace();
+      return;
+    }
+    if (t.closest('[data-gip-zin]') || t.closest('[data-gip-zout]')) {
+      const all = state.chartData?.rows || [];
+      if (all.length >= 12) {
+        syncGipViewKey();
+        const isIn = !!t.closest('[data-gip-zin]');
+        const curSpan = (gipView.end ?? all.length) - gipView.start;
+        const newSpan = Math.max(12, Math.min(all.length, Math.round(curSpan * (isIn ? 0.72 : 1.38))));
+        const rightEdge = gipView.end ?? all.length;
+        let ns = Math.max(0, rightEdge - newSpan);
+        if (ns + newSpan > all.length) ns = all.length - newSpan;
+        gipView.start = ns; gipView.end = ns + newSpan; gipHoverIdx = -1;
+        paintGipCanvas();
+      }
       return;
     }
     if (t.closest('[data-gip-reset]')) {
@@ -3950,5 +4096,5 @@
     cmd: qs.get('cmd') || ''
   });
 
-  root.DiarioTerminalProApp = Object.freeze({ VERSION: 'v1582', execCommand, applyParams, state });
+  root.DiarioTerminalProApp = Object.freeze({ VERSION: 'v1584', execCommand, applyParams, state });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
