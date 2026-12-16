@@ -287,6 +287,193 @@
     `;
   }
 
+
+  function calcParidadeAgro(item) {
+    const list = ST.dados?.commodities || [];
+    const byId = (id) => list.find((x) => x.id === id) || null;
+    const pxDe = (id) => { const it = byId(id); const q = it ? cotacaoEfetiva(it) : null; return q && Number.isFinite(+q.preco) ? +q.preco : null; };
+    const fx = Number(ST.dados?.painel_macro?.usd_brl?.valor);
+    const fxOk = Number.isFinite(fx) && fx > 0;
+    const id = item.id;
+
+    if (id === 'milho_b3' || id === 'milho_cbot') {
+      const ccm = pxDe('milho_b3');
+      const zc = pxDe('milho_cbot');
+      const zcUsdBu = zc != null ? (zc > 25 ? zc / 100 : zc) : null;
+      const zcBrlSc = (zcUsdBu != null && fxOk) ? zcUsdBu * 2.3621 * fx : null;
+      const spotBrl = Number(byId('milho_b3')?.referencia_fisica_spot?.valor ?? item.referencia_fisica_spot?.valor);
+      const basisB3 = (Number.isFinite(spotBrl) && ccm != null) ? spotBrl - ccm : null;
+      const spreadInt = (ccm != null && zcBrlSc != null) ? ccm - zcBrlSc : null;
+      return {
+        titulo: 'Basis Físico × B3 (CCM) × Paridade Chicago (ZC)',
+        unidade: 'R$/sc (60 kg)',
+        localB3: ccm, localLbl: 'Futuro B3 (CCM1!)',
+        fisico: Number.isFinite(spotBrl) ? spotBrl : null, fisicoLbl: 'Físico CEPEA / Ref.',
+        intlEquiv: zcBrlSc, intlLbl: `Chicago ZC equiv. (2,3621 bu/sc × USD ${fxOk ? nBr(fx, 4) : '—'})`,
+        basisB3, spreadInt,
+        sazonalidade: '1ª Safra (colheita fev–abr) · Safrinha/2ª Safra (plantio jan–mar, colheita jun–ago = pico de oferta e pressão de basis) · Entressafra (out–jan = firmeza de basis).',
+        vencimentos: 'B3 CCM: F (Jan), H (Mar), K (Mai), N (Jul), U (Set), X (Nov) · Lote: 450 sacas (60 kg).',
+        portos: 'Santos (SP), Paranaguá (PR), Barcarena (PA), Itaqui (MA) · Paridade FOB Santos vs CBOT + Frete Diesel interior.'
+      };
+    }
+    if (id === 'boi_b3' || id === 'boi_cme') {
+      const bgi = pxDe('boi_b3');
+      const le = pxDe('boi_cme');
+      const leUsdLb = le != null ? (le > 10 ? le / 100 : le) : null;
+      const leBrlArr = (leUsdLb != null && fxOk) ? leUsdLb * 33.0693 * fx : null;
+      const spotBrl = Number(byId('boi_b3')?.referencia_fisica_spot?.valor ?? item.referencia_fisica_spot?.valor);
+      const basisB3 = (Number.isFinite(spotBrl) && bgi != null) ? spotBrl - bgi : null;
+      const spreadInt = (bgi != null && leBrlArr != null) ? bgi - leBrlArr : null;
+      return {
+        titulo: 'Basis Físico × B3 (BGI) × Paridade Chicago (LE)',
+        unidade: 'R$/@ (15 kg)',
+        localB3: bgi, localLbl: 'Futuro B3 (BGI1!)',
+        fisico: Number.isFinite(spotBrl) ? spotBrl : null, fisicoLbl: 'Físico CEPEA Boi',
+        intlEquiv: leBrlArr, intlLbl: `CME Live Cattle equiv. (33,069 lb/@ × USD ${fxOk ? nBr(fx, 4) : '—'})`,
+        basisB3, spreadInt,
+        sazonalidade: 'Safra de capim (jan–mai = maior oferta de pasto) · Seca/Entressafra (jun–out = entrada de confinamento e escala de abate mais curta) · Pico demanda fim de ano (nov–dez).',
+        vencimentos: 'B3 BGI: vencimentos mensais (F, G, H, J, K, M, N, Q, U, V, X, Z) · Lote: 330 arrobas líquidas.',
+        portos: 'Exportação de carne bovina (China/EUA/Oriente Médio) + Escala de abate frigoríficos + Preço da reposição (bezerro).'
+      };
+    }
+    if (id === 'soja_cbot') {
+      const zs = pxDe('soja_cbot');
+      const zsUsdBu = zs != null ? (zs > 40 ? zs / 100 : zs) : null;
+      const zsBrlSc = (zsUsdBu != null && fxOk) ? zsUsdBu * 2.2046 * fx : null;
+      const spotBrl = Number(item.referencia_fisica_spot?.valor);
+      return {
+        titulo: 'Paridade Soja Chicago (ZS) × FOB Santos & Físico',
+        unidade: 'R$/sc (60 kg)',
+        localB3: null, localLbl: 'B3 SJC (ref. USD)',
+        fisico: Number.isFinite(spotBrl) ? spotBrl : null, fisicoLbl: 'Físico Paranaguá / Ref.',
+        intlEquiv: zsBrlSc, intlLbl: `Chicago ZS equiv. (2,2046 bu/sc × USD ${fxOk ? nBr(fx, 4) : '—'})`,
+        basisB3: (Number.isFinite(spotBrl) && zsBrlSc != null) ? spotBrl - zsBrlSc : null, spreadInt: null,
+        sazonalidade: 'Plantio BR (set–dez) · Colheita BR (jan–abr = pico embarque Santos/Paranaguá) · Safra EUA (plantio abr–jun, clima jul–ago, colheita set–nov).',
+        vencimentos: 'CBOT ZS: F (Jan), H (Mar), K (Mai), N (Jul), Q (Ago), U (Set), X (Nov) · 5.000 bushels/contrato.',
+        portos: 'FOB Santos e Paranaguá (prêmio de porto em ¢/bu sobre Chicago) + Margem de esmagamento (Crush Spread).'
+      };
+    }
+    if (id === 'cafe_ny' || id === 'cafe_b3') {
+      const icf = pxDe('cafe_b3');
+      const kc = pxDe('cafe_ny');
+      const kcUsdSc = kc != null ? (kc > 20 ? kc / 100 : kc) * 132.277 : null;
+      return {
+        titulo: 'Arbitragem Café B3 (ICF) × Nova York (KC)',
+        unidade: 'US$/sc (60 kg)',
+        localB3: icf, localLbl: 'Futuro B3 (ICF1!)',
+        fisico: null, fisicoLbl: 'Físico Arábica CEPEA',
+        intlEquiv: kcUsdSc, intlLbl: 'ICE NY KC equiv. (132,28 lb/sc)',
+        basisB3: null, spreadInt: (icf != null && kcUsdSc != null) ? icf - kcUsdSc : null,
+        sazonalidade: 'Colheita BR (mai–set) · Risco de geada (jun–ago) · Florada crítica Sul de MG/Cerrado (set–nov) · Ciclo bienal.',
+        vencimentos: 'B3 ICF: H (Mar), K (Mai), N (Jul), U (Set), Z (Dez) · Lote: 100 sacas (60 kg) em USD.',
+        portos: 'Porto de Santos (principal escoadouro mundial de arábica) + Estoques certificados ICE NY.'
+      };
+    }
+    return null;
+  }
+
+  function renderInteligenciaAvancada(item, cot) {
+    const list = ST.dados?.commodities || [];
+    const byId = (id) => list.find((x) => x.id === id) || null;
+    const pxDe = (id) => { const it = byId(id); const q = it ? cotacaoEfetiva(it) : null; return q && Number.isFinite(+q.preco) ? +q.preco : null; };
+    const id = item.id;
+    const isEnergia = id === 'brent' || id === 'wti' || id === 'gas_natural';
+    const isMetal = id === 'ouro' || id === 'prata' || id === 'cobre' || id === 'minerio_sgx' || id === 'minerio_dalian';
+
+    if (isEnergia) {
+      const brentPx = pxDe('brent');
+      const wtiPx = pxDe('wti');
+      const spreadBW = (brentPx != null && wtiPx != null) ? brentPx - wtiPx : null;
+      const eia = item.eia || ST.dados?.eia || null;
+      const crack = item.crack_spread || ST.dados?.crack_spread || null;
+      const termo = item.estrutura_termo || null;
+      return `
+        <div class="cmd-card">
+          <h4>🛢️ Petróleo EUA — Estoques Semanais (EIA) &amp; Margem de Refino</h4>
+          <p class="cmd-nota">Relatório semanal oficial da EIA (divulgado toda quarta-feira às 11h30/12h30 BRT) — um dos principais motores de curto prazo de Brent e WTI.</p>
+          <div class="cmd-kv-grid">
+            <div class="cmd-kv"><span>Petróleo Cru (Comercial)</span><b>${eia?.cru != null ? esc(eia.cru) : 'Aguardando feed EIA'}</b></div>
+            <div class="cmd-kv"><span>Destilados (Diesel)</span><b>${eia?.destilados != null ? esc(eia.destilados) : 'Aguardando feed EIA'}</b></div>
+            <div class="cmd-kv"><span>Gasolina Total</span><b>${eia?.gasolina != null ? esc(eia.gasolina) : 'Aguardando feed EIA'}</b></div>
+            <div class="cmd-kv"><span>Spread Brent − WTI (Ao Vivo)</span><b class="${spreadBW != null && spreadBW > 0 ? 'pos' : ''}">${spreadBW != null ? `US$ ${nBr(spreadBW, 2)}/bbl` : '—'}</b></div>
+          </div>
+        </div>
+        <div class="cmd-card">
+          <h4>🔥 Crack Spread 3:2:1 (Margem de Refino) &amp; Estrutura a Termo</h4>
+          <div class="cmd-kv-grid">
+            <div class="cmd-kv"><span>Crack Spread 3:2:1</span><b>${crack?.valor != null ? `US$ ${nBr(crack.valor, 2)}/bbl` : 'Fórmula: (2×RBOB + 1×HO − 3×WTI) / 3'}</b></div>
+            <div class="cmd-kv"><span>Faixa Histórica Normal</span><b>US$ 10 – 30 / barril</b></div>
+            <div class="cmd-kv"><span>Estrutura a Termo (M1−M2)</span><b>${termo ? `${esc(termo.regime)} (${nBr(termo.spread, 2)})` : 'Backwardation (>0) = físico apertado · Contango (<0) = frouxo'}</b></div>
+            <div class="cmd-kv"><span>Brasil / PPI &amp; Diesel</span><b>Impacto direto no frete do Agro e margens de refino (PETR4)</b></div>
+          </div>
+          <p class="cmd-nota">Acima de US$ 30/bbl no Crack Spread indica refino muito aquecido e demanda forte por derivados. Em Backwardation (M1 &gt; M2), há prêmio no disponível — sinal que costuma anteceder força no preço cheio.</p>
+        </div>
+        <div class="cmd-card">
+          <h4>🌍 Zonas Críticas &amp; Rotas Marítimas de Energia</h4>
+          <ul class="cmd-lista">
+            <li><b>Estreito de Ormuz:</b> ~20% do fluxo global de petróleo marítimo; prêmio geopolítico incide primeiro no Brent (marítimo).</li>
+            <li><b>Canal de Suez / Mar Vermelho:</b> desvio pelo Cabo da Boa Esperança eleva frete e alonga prazo de entrega de diesel e cru.</li>
+            <li><b>OPEP+ &amp; Bacia do Permiano (EUA):</b> balanço entre cortes voluntários OPEP+ e produção recorde de shale nos EUA.</li>
+          </ul>
+        </div>
+      `;
+    }
+
+    if (isMetal) {
+      const ouro = pxDe('ouro'), prata = pxDe('prata'), cobre = pxDe('cobre');
+      const ratioAuAg = (ouro != null && prata != null && prata > 0) ? ouro / prata : null;
+      const ratioCuAu = (cobre != null && ouro != null && ouro > 0) ? (cobre / ouro) * 1000 : null;
+      const juroReal = ST.dados?.painel_macro?.juro_real_eua?.valor;
+      return `
+        <div class="cmd-card">
+          <h4>⚒️ Termômetros Intermercado de Metais &amp; Ciclo Global</h4>
+          <div class="cmd-kv-grid">
+            <div class="cmd-kv"><span>Razão Ouro / Prata (Au/Ag)</span><b>${ratioAuAg != null ? `${nBr(ratioAuAg, 1)}x` : '—'}</b></div>
+            <div class="cmd-kv"><span>Razão Cobre / Ouro (×1000)</span><b>${ratioCuAu != null ? nBr(ratioCuAu, 2) : '—'}</b></div>
+            <div class="cmd-kv"><span>Juro Real EUA (Fisher)</span><b>${juroReal != null ? sinal(juroReal, 2) : '—'}</b></div>
+            <div class="cmd-kv"><span>Minério SGX vs Dalian</span><b>SGX (USD/t · 62% Fe) ≠ Dalian (CNY/t · mercado doméstico China)</b></div>
+          </div>
+          <p class="cmd-nota"><b>Leitura institucional:</b> Cobre/Ouro subindo historicamente acompanha expansão industrial e pressão altista em yields (US10Y); Ouro/Prata acima de 80x costuma refletir aversão a risco ou prata descontada.</p>
+        </div>
+      `;
+    }
+
+    const par = calcParidadeAgro(item);
+    return `
+      ${par ? `
+        <div class="cmd-card">
+          <h4>🌽 ${esc(par.titulo)}</h4>
+          <p class="cmd-nota">Conversão matemática explícita com câmbio USD/BRL oficial do painel macro — nunca mistura contratos sem ajustar unidade e moeda.</p>
+          <div class="cmd-kv-grid">
+            <div class="cmd-kv"><span>${esc(par.localLbl)}</span><b>${par.localB3 != null ? `${nBr(par.localB3, 2)} ${esc(par.unidade)}` : '—'}</b></div>
+            <div class="cmd-kv"><span>${esc(par.fisicoLbl)}</span><b>${par.fisico != null ? `${nBr(par.fisico, 2)} ${esc(par.unidade)}` : 'Aguardando série CEPEA'}</b></div>
+            <div class="cmd-kv"><span>${esc(par.intlLbl)}</span><b>${par.intlEquiv != null ? `${nBr(par.intlEquiv, 2)} ${esc(par.unidade)}` : '—'}</b></div>
+            <div class="cmd-kv"><span>Basis Físico − Futuro B3</span><b class="${par.basisB3 != null ? (par.basisB3 >= 0 ? 'pos' : 'neg') : ''}">${par.basisB3 != null ? `${par.basisB3 >= 0 ? '+' : ''}${nBr(par.basisB3, 2)} ${esc(par.unidade)}` : '—'}</b></div>
+            <div class="cmd-kv"><span>Spread B3 − Internacional equiv.</span><b class="${par.spreadInt != null ? (par.spreadInt >= 0 ? 'pos' : 'neg') : ''}">${par.spreadInt != null ? `${par.spreadInt >= 0 ? '+' : ''}${nBr(par.spreadInt, 2)} ${esc(par.unidade)}` : '—'}</b></div>
+          </div>
+        </div>
+        <div class="cmd-card">
+          <h4>📅 Sazonalidade, Curva de Vencimentos &amp; Portos</h4>
+          <ul class="cmd-lista">
+            <li><b>Régua Sazonal:</b> ${esc(par.sazonalidade)}</li>
+            <li><b>Curva &amp; Carrego:</b> ${esc(par.vencimentos)}</li>
+            <li><b>Paridade &amp; Escoamento:</b> ${esc(par.portos)}</li>
+          </ul>
+        </div>
+      ` : ''}
+      <div class="cmd-card">
+        <h4>🌦️ Clima &amp; Safra Oficiais (NOAA ENSO · USDA WASDE · CONAB)</h4>
+        <div class="cmd-kv-grid">
+          <div class="cmd-kv"><span>Clima / Ciclo ENSO</span><b>NOAA ONI (El Niño / La Niña)</b></div>
+          <div class="cmd-kv"><span>Balanço Global</span><b>USDA WASDE (mensal) &amp; Crop Progress</b></div>
+          <div class="cmd-kv"><span>Safra Brasil</span><b>CONAB (progresso plantio/colheita)</b></div>
+          <div class="cmd-kv"><span>Comércio Exterior</span><b>MDIC / COMEX (embarques mensais)</b></div>
+        </div>
+        <p class="cmd-nota">Use a aba <b>Oferta &amp; Fontes</b> para abrir os relatórios oficiais primários e a aba <b>CFTC COT</b> para checar o posicionamento líquido dos fundos (percentil 52s).</p>
+      </div>
+    `;
+  }
+
   function renderMarcos(item) {
     const m = item.marco_20a;
     if (!m) {
@@ -408,6 +595,7 @@
     const cot = cotacaoEfetiva(item);
     const abas = [
       ['geral', 'Visão Geral'],
+      ['inteligencia', '⚡ Inteligência'],
       ['cftc', 'CFTC COT'],
       ['oferta', 'Oferta & Fontes'],
       ['spreads', 'Spreads'],
@@ -417,6 +605,7 @@
 
     let conteudo = '';
     if (ST.aba === 'geral') conteudo = renderVisaoGeral(item, cot);
+    else if (ST.aba === 'inteligencia') conteudo = renderInteligenciaAvancada(item, cot);
     else if (ST.aba === 'cftc') conteudo = renderCftc(item);
     else if (ST.aba === 'oferta') conteudo = renderOfertaFontes(item);
     else if (ST.aba === 'spreads') conteudo = renderSpreads(item);

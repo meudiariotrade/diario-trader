@@ -2306,16 +2306,121 @@
   function renderCmdsDesktop() {
     const intel = state.cache.commodities || {};
     const list = Array.isArray(intel.commodities) ? intel.commodities : (Array.isArray(intel.itens) ? intel.itens : []);
-    const sel = list.find((c) => c && (c.ticker === state.cmdSel || c.simbolo === state.cmdSel)) || list[0] || null;
+    const sub = state.cmdsSub || 'GERAL';
+    const byId = (id) => list.find((c) => c && (c.id === id || c.ticker === id || c.simbolo === id)) || null;
+    const pxItem = (it) => {
+      const p = num(it?.cotacao?.preco ?? it?.preco ?? it?.ultimo);
+      return p != null && p > 0 ? p : null;
+    };
+    const fxRows = buildQuoteIndex(extractMarketRows('fx'));
+    const usdBrl = num(fxRows.get('USDBRL')?.px ?? fxRows.get('USDBRL')?.preco ?? intel?.painel_macro?.usd_brl?.valor);
+
+    const navBar = `<div style="display:flex;gap:6px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(15,20,27,.85)">
+      ${[
+        ['GERAL', '📊 Visão Geral'],
+        ['MILHO', '🌽 Cockpit Milho'],
+        ['BOI', '🐂 Cockpit Boi'],
+        ['PETROLEO', '🛢️ Petróleo & EIA'],
+        ['BASIS_CLIMA', '🌦️ Basis, Clima & Rotas']
+      ].map(([k, lbl]) => `<button type="button" class="pbtn${sub === k ? ' on' : ''}" data-cmds-sub="${k}">${lbl}</button>`).join('')}
+      <button type="button" class="pbtn" data-fn="MAPA" style="margin-left:auto">🌍 Mapa Global</button>
+    </div>`;
+
+    if (sub === 'MILHO') {
+      const ccm = byId('milho_b3'), zc = byId('milho_cbot');
+      const pCcm = pxItem(ccm), pZc = pxItem(zc);
+      const zcUsd = pZc != null ? (pZc > 25 ? pZc / 100 : pZc) : null;
+      const zcBrl = (zcUsd != null && usdBrl) ? zcUsd * 2.3621 * usdBrl : null;
+      const spreadInt = (pCcm != null && zcBrl != null) ? pCcm - zcBrl : null;
+      const spot = num(ccm?.referencia_fisica_spot?.valor);
+      const basis = (spot != null && pCcm != null) ? spot - pCcm : null;
+      return `<section class="pane dt-pane-grow">${navBar}
+        <div class="pane-hd"><div class="pane-title">🌽 COCKPIT MILHO · B3 (CCM1!) × CHICAGO (ZC1!)</div><button type="button" class="pbtn on" data-cmd-open-ficha="milho_b3">Abrir Ficha Completa</button></div>
+        <div class="pane-body">
+          <div class="card-grid">
+            <div class="kpi-card"><div class="kpi-lbl">CCM1! B3 (R$/sc 60kg)</div><div class="kpi-val amb">${pCcm != null ? 'R$ ' + fmtN(pCcm, 2) : '—'}</div><div class="kpi-sub">Lote: 450 sacas · ${E(ccm?.vencimento_ref || '1º Venc.')}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">ZC1! Chicago (CBOT)</div><div class="kpi-val">${pZc != null ? fmtN(pZc, 2) : '—'}</div><div class="kpi-sub">${E(zc?.unidade || '¢/bushel')} · Equiv. ${zcBrl != null ? 'R$ ' + fmtN(zcBrl, 2) + '/sc' : '—'}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Spread B3 − Chicago (R$/sc)</div><div class="kpi-val ${spreadInt != null ? (spreadInt >= 0 ? 'up' : 'dn') : ''}">${spreadInt != null ? (spreadInt >= 0 ? '+' : '') + 'R$ ' + fmtN(spreadInt, 2) : '—'}</div><div class="kpi-sub">USD/BRL ${usdBrl ? 'R$ ' + fmtN(usdBrl, 4) : '—'}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Basis Físico − B3</div><div class="kpi-val">${basis != null ? (basis >= 0 ? '+' : '') + 'R$ ' + fmtN(basis, 2) : 'Aguardando CEPEA'}</div><div class="kpi-sub">CFTC Fundos: ${E(zc?.cftc?.mm_net != null ? zc.cftc.mm_net + ' ctv' : '—')}</div></div>
+          </div>
+          <div class="eco-row" style="margin-top:10px"><b>Sazonalidade:</b><span>1ª Safra (colheita fev–abr) · Safrinha/2ª Safra (colheita jun–ago = pressão de basis) · Entressafra (out–jan = basis firme).</span></div>
+          <div class="eco-row"><b>Curva B3 (CCM):</b><span>Vencimentos F (Jan), H (Mar), K (Mai), N (Jul), U (Set), X (Nov). Contango = carrego/armazenagem; Backwardation = aperto físico.</span></div>
+          <div class="eco-row"><b>Fundamentos Oficiais:</b><span>Cruzar USDA WASDE (estoques EUA/globais), CONAB (Safrinha MT/PR/GO), NOAA ENSO (El Niño/La Niña) e embarques FOB Santos/Paranaguá.</span></div>
+        </div></section>`;
+    }
+
+    if (sub === 'BOI') {
+      const bgi = byId('boi_b3'), le = byId('boi_cme');
+      const pBgi = pxItem(bgi), pLe = pxItem(le);
+      const leUsd = pLe != null ? (pLe > 10 ? pLe / 100 : pLe) : null;
+      const leBrl = (leUsd != null && usdBrl) ? leUsd * 33.0693 * usdBrl : null;
+      const spreadInt = (pBgi != null && leBrl != null) ? pBgi - leBrl : null;
+      const spot = num(bgi?.referencia_fisica_spot?.valor);
+      const basis = (spot != null && pBgi != null) ? spot - pBgi : null;
+      return `<section class="pane dt-pane-grow">${navBar}
+        <div class="pane-hd"><div class="pane-title">🐂 COCKPIT BOI GORDO · B3 (BGI1!) × CHICAGO (LE1!)</div><button type="button" class="pbtn on" data-cmd-open-ficha="boi_b3">Abrir Ficha Completa</button></div>
+        <div class="pane-body">
+          <div class="card-grid">
+            <div class="kpi-card"><div class="kpi-lbl">BGI1! B3 (R$/@ 15kg)</div><div class="kpi-val amb">${pBgi != null ? 'R$ ' + fmtN(pBgi, 2) : '—'}</div><div class="kpi-sub">Lote: 330 arrobas · ${E(bgi?.vencimento_ref || '1º Venc.')}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">LE1! Live Cattle (CME)</div><div class="kpi-val">${pLe != null ? fmtN(pLe, 2) : '—'}</div><div class="kpi-sub">Equiv. ${leBrl != null ? 'R$ ' + fmtN(leBrl, 2) + '/@' : '—'}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Spread B3 − CME (R$/@)</div><div class="kpi-val ${spreadInt != null ? (spreadInt >= 0 ? 'up' : 'dn') : ''}">${spreadInt != null ? (spreadInt >= 0 ? '+' : '') + 'R$ ' + fmtN(spreadInt, 2) : '—'}</div><div class="kpi-sub">USD/BRL ${usdBrl ? 'R$ ' + fmtN(usdBrl, 4) : '—'}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Basis Físico CEPEA − B3</div><div class="kpi-val">${basis != null ? (basis >= 0 ? '+' : '') + 'R$ ' + fmtN(basis, 2) : 'Aguardando CEPEA'}</div><div class="kpi-sub">CFTC Fundos: ${E(le?.cftc?.mm_net != null ? le.cftc.mm_net + ' ctv' : '—')}</div></div>
+          </div>
+          <div class="eco-row" style="margin-top:10px"><b>Ciclo Pecuário:</b><span>Safra de capim (jan–mai = oferta maior) vs Seca/Confinamento (jun–out = escala curta e prêmio de entressafra).</span></div>
+          <div class="eco-row"><b>Drivers-Chave:</b><span>Escala de abate dos frigoríficos (dias úteis), embarques para a China, preço do bezerro (reposição) e relação de troca Boi × Milho.</span></div>
+        </div></section>`;
+    }
+
+    if (sub === 'PETROLEO') {
+      const brent = byId('brent'), wti = byId('wti'), ng = byId('gas_natural');
+      const pBr = pxItem(brent), pWti = pxItem(wti), pNg = pxItem(ng);
+      const spBW = (pBr != null && pWti != null) ? pBr - pWti : null;
+      return `<section class="pane dt-pane-grow">${navBar}
+        <div class="pane-hd"><div class="pane-title">🛢️ PETRÓLEO, ENERGIA &amp; MARGEM DE REFINO (EIA · CRACK 3:2:1)</div><button type="button" class="pbtn on" data-cmd-open-ficha="brent">Abrir Ficha Brent</button></div>
+        <div class="pane-body">
+          <div class="card-grid">
+            <div class="kpi-card"><div class="kpi-lbl">Brent (ICEEUR)</div><div class="kpi-val amb">${pBr != null ? 'US$ ' + fmtN(pBr, 2) : '—'}</div><div class="kpi-sub">Referência global / Petrobras</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">WTI (NYMEX)</div><div class="kpi-val">${pWti != null ? 'US$ ' + fmtN(pWti, 2) : '—'}</div><div class="kpi-sub">Referência EUA (Cushing)</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Spread Brent − WTI</div><div class="kpi-val up">${spBW != null ? 'US$ ' + fmtN(spBW, 2) + '/bbl' : '—'}</div><div class="kpi-sub">Prêmio marítimo / Ormuz</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Gás Natural (NYMEX)</div><div class="kpi-val">${pNg != null ? 'US$ ' + fmtN(pNg, 3) : '—'}</div><div class="kpi-sub">Custo fertilizantes / energia</div></div>
+          </div>
+          <div class="eco-row" style="margin-top:10px"><b>Estoques Semanais EIA:</b><span>Divulgado toda quarta-feira (Cru Comercial, Destilados/Diesel e Gasolina) — principal gatilho semanal de volatilidade.</span></div>
+          <div class="eco-row"><b>Crack Spread 3:2:1:</b><span>Fórmula (2×Gasolina RB + 1×Diesel HO − 3×WTI) / 3. Faixa histórica normal: US$ 10–30/bbl (acima = refino aquecido).</span></div>
+          <div class="eco-row"><b>Estrutura a Termo (M1−M2):</b><span>Backwardation (&gt;0) = físico apertado com prêmio no disponível; Contango (&lt;0) = físico frouxo com carrego.</span></div>
+        </div></section>`;
+    }
+
+    if (sub === 'BASIS_CLIMA') {
+      const itensPar = [
+        ['Milho (CCM × ZC)', pxItem(byId('milho_b3')), pxItem(byId('milho_cbot')) != null && usdBrl ? ((pxItem(byId('milho_cbot')) > 25 ? pxItem(byId('milho_cbot')) / 100 : pxItem(byId('milho_cbot'))) * 2.3621 * usdBrl) : null, 'R$/sc'],
+        ['Boi (BGI × LE)', pxItem(byId('boi_b3')), pxItem(byId('boi_cme')) != null && usdBrl ? ((pxItem(byId('boi_cme')) > 10 ? pxItem(byId('boi_cme')) / 100 : pxItem(byId('boi_cme'))) * 33.0693 * usdBrl) : null, 'R$/@'],
+        ['Soja (ZS equiv.)', null, pxItem(byId('soja_cbot')) != null && usdBrl ? ((pxItem(byId('soja_cbot')) > 40 ? pxItem(byId('soja_cbot')) / 100 : pxItem(byId('soja_cbot'))) * 2.2046 * usdBrl) : null, 'R$/sc'],
+        ['Café (ICF × KC)', pxItem(byId('cafe_b3')), pxItem(byId('cafe_ny')) != null ? ((pxItem(byId('cafe_ny')) > 20 ? pxItem(byId('cafe_ny')) / 100 : pxItem(byId('cafe_ny'))) * 132.277) : null, 'US$/sc']
+      ];
+      return `<section class="pane dt-pane-grow">${navBar}
+        <div class="pane-hd"><div class="pane-title">🌦️ BASIS, PARIDADE, CLIMA (ENSO) &amp; ROTAS DO AGRO</div><span class="pane-badge">USD/BRL ${usdBrl ? fmtN(usdBrl, 4) : '—'}</span></div>
+        <div class="pane-body">
+          <table class="bbg-tbl"><thead><tr><th>Commodity</th><th class="num">B3</th><th class="num">Intl. Equiv.</th><th class="num">Spread</th><th>Unid.</th></tr></thead><tbody>
+            ${itensPar.map(([nm, b3, eq, un]) => {
+              const sp = (b3 != null && eq != null) ? b3 - eq : null;
+              return `<tr><td class="tk">${E(nm)}</td><td class="num">${b3 != null ? fmtN(b3, 2) : '—'}</td><td class="num amb">${eq != null ? fmtN(eq, 2) : '—'}</td><td class="num ${sp != null ? (sp >= 0 ? 'up' : 'dn') : ''}">${sp != null ? (sp >= 0 ? '+' : '') + fmtN(sp, 2) : '—'}</td><td>${E(un)}</td></tr>`;
+            }).join('')}
+          </tbody></table>
+          <div class="eco-row" style="margin-top:10px"><b>Clima &amp; Safra:</b><span>Monitorar NOAA ONI (El Niño / La Niña), USDA WASDE (mensal), Crop Progress (semanal EUA) e CONAB (safra BR).</span></div>
+          <div class="eco-row"><b>Portos &amp; Rotas Críticas:</b><span>Brasil: Santos (SP), Paranaguá (PR), Barcarena (PA) e Itaqui (MA). Globais: Estreito de Ormuz, Canal de Suez e Canal do Panamá.</span></div>
+        </div></section>`;
+    }
+
+    const sel = list.find((c) => c && (c.id === state.cmdSel || c.ticker === state.cmdSel || c.simbolo === state.cmdSel)) || list[0] || null;
     const drivers = Array.isArray(sel?.drivers) ? sel.drivers : [];
     const spreads = Array.isArray(intel.spreads) ? intel.spreads.slice(0, 8) : [];
     const spreadRows = spreads.map((s) => `<tr>
-      <td class="tk">${E(s.nome || s.par || '—')}</td>
+      <td class="tk">${E(s.titulo || s.nome || s.par || '—')}</td>
       <td class="num amb">${s.valor != null ? fmtN(s.valor, 2) : '—'}</td>
-      <td>${E(s.leitura || s.status || '—')}</td>
+      <td>${E(s.leitura || s.nota || s.status || '—')}</td>
     </tr>`).join('');
 
-    return `<div class="dt-desk-grid" style="grid-template-columns:52% 1fr">
+    return `<div style="display:flex;flex-direction:column;height:100%;min-height:0">${navBar}<div class="dt-desk-grid" style="grid-template-columns:52% 1fr;flex:1;min-height:0">
       <div class="dt-desk-col">
         <section class="pane dt-pane-grow">
           <div class="pane-hd"><div class="pane-title">CMDS · Commodities Globais</div><span class="pane-badge">${E(intel.atualizado_em ? fmtDt(intel.atualizado_em, true) : 'Ao Vivo')}</span></div>
@@ -2324,11 +2429,11 @@
       </div>
       <div class="dt-desk-col dt-pc-only">
         <section class="pane" style="flex:1;min-height:0">
-          <div class="pane-hd"><div class="pane-title">Ficha CFTC &amp; Drivers · ${E(sel?.nome || sel?.ticker || 'Commodity')}</div><span class="pane-badge">${E(sel?.bolsa_sigla || sel?.classe_rotulo || 'Global')}</span></div>
+          <div class="pane-hd"><div class="pane-title">Ficha CFTC &amp; Drivers · ${E(sel?.nome || sel?.ticker || 'Commodity')}</div>${sel ? `<button type="button" class="pbtn on" data-cmd-open-ficha="${E(sel.id || sel.simbolo)}">Ficha Completa</button>` : '<span class="pane-badge">Global</span>'}</div>
           <div class="pane-body">
             ${sel ? `<div class="card-grid">
               <div class="kpi-card"><div class="kpi-lbl">Vencimento / Unidade</div><div class="kpi-val">${E(sel.vencimento_ref || '—')}</div><div class="kpi-sub">${E(sel.unidade || '')}</div></div>
-              <div class="kpi-card"><div class="kpi-lbl">Posicionamento CFTC</div><div class="kpi-val amb">${E(sel.cftc?.saldo_liq ?? sel.cftc?.net ?? '—')}</div><div class="kpi-sub">${E(sel.cftc_nota || 'COT Semanal')}</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Posicionamento CFTC</div><div class="kpi-val amb">${E(sel.cftc?.mm_net ?? sel.cftc?.saldo_liq ?? sel.cftc?.net ?? '—')}</div><div class="kpi-sub">${E(sel.cftc_nota || 'COT Semanal')}</div></div>
             </div>
             <div style="margin-top:8px">${drivers.length ? drivers.map((d) => `<div class="eco-row"><b>•</b><span>${E(typeof d === 'string' ? d : (d.titulo || d.texto || JSON.stringify(d)))}</span></div>`).join('') : '<div class="empty-msg">Selecione uma commodity na tabela ao lado.</div>'}</div>`
             : '<div class="empty-msg">Carregando inteligência de commodities…</div>'}
@@ -2339,7 +2444,7 @@
           <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Spread</th><th class="num">Valor</th><th>Leitura</th></tr></thead><tbody>${spreadRows || '<tr><td colspan="3" class="empty-msg">Sem spreads disponíveis.</td></tr>'}</tbody></table></div>
         </section>
       </div>
-    </div>`;
+    </div></div>`;
   }
 
   function renderWcrsDesktop() {
@@ -3778,6 +3883,17 @@
       state.monTab = monBtn.dataset.montab;
       if (state.monTab === 'NEWS') ensureNoticias().then(() => renderWorkspace());
       else renderWorkspace();
+      return;
+    }
+    const cmdsSubBtn = t.closest('[data-cmds-sub]');
+    if (cmdsSubBtn) {
+      state.cmdsSub = cmdsSubBtn.dataset.cmdsSub;
+      renderWorkspace();
+      return;
+    }
+    const cmdFichaBtn = t.closest('[data-cmd-open-ficha]');
+    if (cmdFichaBtn) {
+      w.DiarioCommoditiesFicha?.abrir?.(cmdFichaBtn.dataset.cmdOpenFicha);
       return;
     }
     const mapModo = t.closest('[data-map-modo]');
