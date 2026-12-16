@@ -889,11 +889,11 @@
     const corr = vc.correlacoes_historicas || [];
     const crises = vc.crises || [];
     return `
-      <div class="v4-card" style="padding:16px;margin-top:12px">
+      <div class="v4-card" style="padding:12px 10px;margin-top:10px;min-width:0;overflow:hidden">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
-          <div>
+          <div style="min-width:0">
             <small class="ext1329-kick">ESTUDO VIVO · VALUATION & CRISES B3 (1994–2026+)</small>
-            <h3 style="margin:2px 0">P/L Cheio vs. Ex-Commodities ao Longo das Crises</h3>
+            <h3 style="margin:2px 0;font-size:16px">P/L Cheio vs. Ex-Commodities ao Longo das Crises</h3>
             <small class="mut">${pontos.length} ponto(s) diário(s) gravado(s) · ${marcos.length} marco(s) evolutivo(s) · Atualiza todo dia às 19h15 BRT</small>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -902,35 +902,35 @@
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:12px">
-          <div class="v4-card" style="padding:10px;background:rgba(255,255,255,0.02)">
-            <small class="mut">IBOV AO VIVO</small>
-            <div style="font-size:18px;font-weight:700;color:#F59E0B">${nBr(lv.ibov, 0)}</div>
-            <small class="r">${nBr(lv.dd, 1)}% do topo</small>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px">
+          <div class="v4-card" style="padding:10px;margin:0;min-width:0;background:rgba(255,255,255,0.03)">
+            <small class="mut" style="display:block;font-size:10px;letter-spacing:.3px">IBOV AO VIVO</small>
+            <div style="font-size:17px;font-weight:700;color:#F59E0B;margin:2px 0">${nBr(lv.ibov, 0)}</div>
+            <small class="r" style="font-size:11px">${nBr(lv.dd, 1)}% do topo</small>
           </div>
-          <div class="v4-card" style="padding:10px;background:rgba(255,255,255,0.02)">
-            <small class="mut">P/L CHEIO (1Y)</small>
-            <div style="font-size:18px;font-weight:700;color:#38BDF8">${nBr(lv.plCheio, 2)}x</div>
-            <small class="mut">Selic ${nBr(lv.selic, 2)}%</small>
+          <div class="v4-card" style="padding:10px;margin:0;min-width:0;background:rgba(255,255,255,0.03)">
+            <small class="mut" style="display:block;font-size:10px;letter-spacing:.3px">P/L CHEIO (1Y)</small>
+            <div style="font-size:17px;font-weight:700;color:#38BDF8;margin:2px 0">${nBr(lv.plCheio, 2)}x</div>
+            <small class="mut" style="font-size:11px">Selic ${nBr(lv.selic, 2)}%</small>
           </div>
-          <div class="v4-card" style="padding:10px;background:rgba(255,255,255,0.02)">
-            <small class="mut">P/L EX-COMMODITIES</small>
-            <div style="font-size:18px;font-weight:700;color:#22C55E">${nBr(lv.plEx, 2)}x</div>
-            <small class="mut">Piso década: 8,2x–8,8x</small>
+          <div class="v4-card" style="padding:10px;margin:0;min-width:0;background:rgba(255,255,255,0.03)">
+            <small class="mut" style="display:block;font-size:10px;letter-spacing:.3px">P/L EX-COMM</small>
+            <div style="font-size:17px;font-weight:700;color:#22C55E;margin:2px 0">${nBr(lv.plEx, 2)}x</div>
+            <small class="mut" style="font-size:11px">Piso: 8,2x–8,8x</small>
           </div>
-          <div class="v4-card" style="padding:10px;background:rgba(255,255,255,0.02)">
-            <small class="mut">EARNINGS YIELD · ERP</small>
-            <div style="font-size:18px;font-weight:700;color:#22C55E">${nBr(lv.ey, 2)}%</div>
-            <small class="g">+${nBr(lv.erp, 2)} p.p. s/ NTN-B ${nBr(lv.ntnb, 2)}%</small>
+          <div class="v4-card" style="padding:10px;margin:0;min-width:0;background:rgba(255,255,255,0.03)">
+            <small class="mut" style="display:block;font-size:10px;letter-spacing:.3px">EY · ERP</small>
+            <div style="font-size:17px;font-weight:700;color:#22C55E;margin:2px 0">${nBr(lv.ey, 2)}%</div>
+            <small class="g" style="font-size:11px">+${nBr(lv.erp, 2)} p.p. NTN-B</small>
           </div>
         </div>
 
-        ${corr.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
-          ${corr.map((c) => `<span class="btn s" style="pointer-events:none;font-size:11px">Correlação <b>${esc(c.label)}</b>: ${esc(c.afinidade_pct)}% (${esc(c.motivo)})</span>`).join('')}
+        ${corr.length ? `<div style="display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:12px">
+          ${corr.map((c) => `<div style="display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.025)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px"><b>${esc(c.label)}</b><span style="color:#F59E0B;font-weight:700;white-space:nowrap">${esc(c.afinidade_pct)}% correlação</span></div><small class="mut" style="font-size:11px;line-height:1.3">${esc(c.motivo)}</small></div>`).join('')}
         </div>` : ''}
 
-        <div class="v4-tablewrap">
-          <table class="ext1329-tbl">
+        <div class="v4-tablewrap" style="overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%">
+          <table class="ext1329-tbl" style="min-width:430px;width:100%">
             <thead>
               <tr>
                 <th>Episódio / Fundo</th>

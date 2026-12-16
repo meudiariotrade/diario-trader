@@ -29506,6 +29506,66 @@ function mkCal() {
     })),
     e.firstChild.appendChild(t));
 }
+const MK_NEWS_LOGOS = [
+  [/valor/i, "VE", "#15803d", "#ffffff", "serif"],
+  [/brazil journal/i, "BJ", "#18181b", "#f59e0b", "serif"],
+  [/infomoney/i, "IM", "#ea580c", "#ffffff", "sans"],
+  [/money times/i, "MT", "#1d4ed8", "#ffffff", "sans"],
+  [/investing/i, "IN", "#d97706", "#ffffff", "sans"],
+  [/estad[aã]o/i, "E", "#1e40af", "#ffffff", "serif"],
+  [/folha/i, "F", "#1e293b", "#f8fafc", "serif"],
+  [/\bg1\b/i, "g1", "#dc2626", "#ffffff", "sans"],
+  [/exame/i, "EX", "#b91c1c", "#ffffff", "sans"],
+  [/seu dinheiro/i, "SD", "#047857", "#ffffff", "sans"],
+  [/neofeed/i, "NF", "#6d28d9", "#ffffff", "sans"],
+  [/bloomberg/i, "BB", "#09090b", "#fbbf24", "sans"],
+  [/reuters/i, "RT", "#ea580c", "#ffffff", "ring"],
+  [/cnbc/i, "CN", "#0369a1", "#ffffff", "arc"],
+  [/wsj/i, "WSJ", "#27272a", "#f4f4f5", "serif"],
+  [/financial times|\bft\b/i, "FT", "#9d174d", "#fce7f3", "serif"],
+  [/cvm/i, "CVM", "#0f766e", "#fef08a", "shield"],
+  [/\bb3\b/i, "[B]³", "#0284c7", "#ffffff", "b3"],
+  [/coindesk|cointelegraph|decrypt|block|bitcoin/i, "₿", "#b45309", "#fef3c7", "sans"],
+  [/x\s*·|@|squawk/i, "𝕏", "#09090b", "#f8fafc", "sans"]
+];
+function mkNewsLogoBadge(srcName) {
+  const s = String(srcName || "Wire");
+  const hit = MK_NEWS_LOGOS.find(([re]) => re.test(s));
+  const sigla = hit ? hit[1] : (s.replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "NW");
+  const bg = hit ? hit[2] : "#334155";
+  const fg = hit ? hit[3] : "#f8fafc";
+  const kind = hit ? hit[4] : "sans";
+  let inner = "";
+  if (kind === "shield") {
+    inner = `<path d="M10 2 L17 5.5 V10.5 C17 14.5 13.8 17 10 18 C6.2 17 3 14.5 3 10.5 V5.5 Z" fill="#10b981" stroke="#fef08a" stroke-width="1"/><path d="M6.8 10 L10 7.2 L13.2 10 L10 13.8 Z" fill="#fef08a"/>`;
+  } else if (kind === "b3") {
+    inner = `<text x="10" y="13.8" text-anchor="middle" fill="${fg}" font-family="system-ui,sans-serif" font-size="9" font-weight="800">[B]³</text>`;
+  } else if (kind === "ring") {
+    inner = `<circle cx="10" cy="10" r="6.8" fill="none" stroke="${fg}" stroke-width="1.6" stroke-dasharray="1.8 1.6"/><text x="10" y="12.6" text-anchor="middle" fill="${fg}" font-family="system-ui,sans-serif" font-size="7.5" font-weight="800">R</text>`;
+  } else if (kind === "arc") {
+    inner = `<path d="M5 11.5 A5 5 0 0 1 15 11.5" fill="none" stroke="#fbbf24" stroke-width="1.7"/><text x="10" y="16" text-anchor="middle" fill="${fg}" font-family="system-ui,sans-serif" font-size="6" font-weight="800">CNBC</text>`;
+  } else {
+    const ff = kind === "serif" ? "Georgia,serif" : "system-ui,sans-serif";
+    const fs = sigla.length >= 3 ? "7.2" : (sigla.length === 2 ? "9.2" : "11");
+    inner = `<text x="10" y="13.5" text-anchor="middle" fill="${fg}" font-family="${ff}" font-size="${fs}" font-weight="800">${esc(sigla)}</text>`;
+  }
+  return `<svg width="20" height="20" viewBox="0 0 20 20" style="display:inline-block;vertical-align:middle;border-radius:4px;flex-shrink:0;border:1px solid rgba(255,255,255,.16)" aria-hidden="true"><rect width="20" height="20" rx="4" fill="${bg}"/>${inner}</svg>`;
+}
+const MK_NEWS_TICKER_ALIASES = [
+  [/\bpetrobras\b/i, "PETR4"], [/\bvale\b/i, "VALE3"], [/\bita[uú]\b/i, "ITUB4"],
+  [/\bbradesco\b/i, "BBDC4"], [/\bbanco do brasil\b/i, "BBAS3"], [/\bb3\b/i, "B3SA3"],
+  [/\bweg\b/i, "WEGE3"], [/\bambev\b/i, "ABEV3"], [/\beletrobras\b/i, "ELET3"],
+  [/\bsuzano\b/i, "SUZB3"], [/\blocaliza\b/i, "RENT3"], [/\bprio\b/i, "PRIO3"],
+  [/\bbitcoin\b|\bbtc\b/i, "BTC"]
+];
+function mkDetectNewsTickers(titulo) {
+  const txt = String(titulo || "");
+  const set = new Set();
+  const m = txt.match(/\b[A-Z]{4}(?:3|4|5|6|11)\b/g);
+  if (m) m.forEach((t) => set.add(t));
+  for (const [re, tk] of MK_NEWS_TICKER_ALIASES) { if (re.test(txt)) set.add(tk); }
+  return [...set].slice(0, 3);
+}
 function mkPaint() {
   const e = document.getElementById("mknews");
   if (!e) return;
@@ -29550,7 +29610,16 @@ function mkPaint() {
     a
       .map((n) => {
         const r = (n.c || []).some((i) => mkNorm(i) === "urgente");
-        return `<a class="card" href="${esc(urlSegura(n.l))}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:var(--tx);margin:6px 0"><div style="font-weight:600;line-height:1.35">${r ? '<span style="color:var(--r);font-size:12px;margin-right:6px">URGENTE</span>' : ""}${esc(n.t)}</div><div class="sm mut" style="margin-top:4px">${esc(mkAgo(n.d))}${n.a ? " · " + esc(n.a) : ""}</div></a>`;
+        const tks = mkDetectNewsTickers(n.t);
+        const isProv = /provento|dividend|jcp/i.test(String(n.t || ""));
+        const isFato = !isProv && /fato relevante|\bcvm\b|comunicado ao mercado/i.test(String(n.t || ""));
+        const catPill = isProv
+          ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(16,185,129,.16);color:#34d399">Provento</span>'
+          : (isFato ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(14,165,233,.16);color:#38bdf8">Fato relevante</span>' : "");
+        const tkPills = tks.map((tk) => `<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(245,158,11,.15);color:#fbbf24">${esc(tk)}</span>`).join("");
+        const srcLabel = n.a ? `<span style="font-size:11px;font-weight:600;color:var(--mut)">${esc(n.a)}</span>` : "";
+        const topRow = `<header style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">${mkNewsLogoBadge(n.a)}${srcLabel}${catPill}${tkPills}</header>`;
+        return `<a class="card" href="${esc(urlSegura(n.l))}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:var(--tx);margin:6px 0">${topRow}<div style="font-weight:600;line-height:1.35">${r ? '<span style="color:var(--r);font-size:12px;margin-right:6px">URGENTE</span>' : ""}${esc(n.t)}</div><div class="sm mut" style="margin-top:5px">${esc(mkAgo(n.d))}</div></a>`;
       })
       .join("") +
     (MKT.nf === "x" && MKT.fontesTs

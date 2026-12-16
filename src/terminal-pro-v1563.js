@@ -176,7 +176,7 @@
     mapReg: 'mundo',
     mapSel: '076',
     cmdSel: 'COBRE',
-    criptoAtivo: 'BTC',
+    criptoAtivo: 'BTC', newsQ: '', newsTipo: 'all', newsFonte: 'all',
     fxcaVal: 1000,
     fxcaDe: 'USD',
     fxcaPara: 'BRL',
@@ -1790,8 +1790,97 @@
     return [...terms].filter((t) => t.length >= 3);
   }
 
-  function renderNewsHtml(filterTk, empresaNome) {
-    const itens = state.cache.noticias || [];
+  const NEWS_LOGOS = [
+    [/valor/i, 'VE', '#15803d', '#ffffff', 'serif'],
+    [/brazil journal/i, 'BJ', '#18181b', '#f59e0b', 'serif'],
+    [/infomoney/i, 'IM', '#ea580c', '#ffffff', 'sans'],
+    [/money times/i, 'MT', '#1d4ed8', '#ffffff', 'sans'],
+    [/investing/i, 'IN', '#d97706', '#ffffff', 'sans'],
+    [/estad[aã]o/i, 'E', '#1e40af', '#ffffff', 'serif'],
+    [/folha/i, 'F', '#1e293b', '#f8fafc', 'serif'],
+    [/\bg1\b/i, 'g1', '#dc2626', '#ffffff', 'sans'],
+    [/exame/i, 'EX', '#b91c1c', '#ffffff', 'sans'],
+    [/seu dinheiro/i, 'SD', '#047857', '#ffffff', 'sans'],
+    [/neofeed/i, 'NF', '#6d28d9', '#ffffff', 'sans'],
+    [/bloomberg/i, 'BB', '#09090b', '#fbbf24', 'sans'],
+    [/reuters/i, 'RT', '#ea580c', '#ffffff', 'ring'],
+    [/cnbc/i, 'CN', '#0369a1', '#ffffff', 'arc'],
+    [/wsj/i, 'WSJ', '#27272a', '#f4f4f5', 'serif'],
+    [/financial times|\bft\b/i, 'FT', '#9d174d', '#fce7f3', 'serif'],
+    [/cvm/i, 'CVM', '#0f766e', '#fef08a', 'shield'],
+    [/\bb3\b/i, '[B]³', '#0284c7', '#ffffff', 'b3'],
+    [/coindesk|cointelegraph|decrypt|block|bitcoin/i, '₿', '#b45309', '#fef3c7', 'sans'],
+    [/x\s*·|@|squawk/i, '𝕏', '#09090b', '#f8fafc', 'sans']
+  ];
+  function newsLogoBadge(srcName) {
+    const s = String(srcName || 'Wire');
+    const hit = NEWS_LOGOS.find(([re]) => re.test(s));
+    const sigla = hit ? hit[1] : (s.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'NW');
+    const bg = hit ? hit[2] : '#334155';
+    const fg = hit ? hit[3] : '#f8fafc';
+    const kind = hit ? hit[4] : 'sans';
+    let inner = '';
+    if (kind === 'shield') {
+      inner = `<path d="M9 2 L15 5 V9.5 C15 13 12.2 15.3 9 16 C5.8 15.3 3 13 3 9.5 V5 Z" fill="#10b981" stroke="#fef08a" stroke-width="1"/><path d="M6 9 L9 6.5 L12 9 L9 12.5 Z" fill="#fef08a"/>`;
+    } else if (kind === 'b3') {
+      inner = `<text x="9" y="12.5" text-anchor="middle" fill="${fg}" font-family="system-ui,sans-serif" font-size="8.2" font-weight="800">[B]³</text>`;
+    } else if (kind === 'ring') {
+      inner = `<circle cx="9" cy="9" r="6.2" fill="none" stroke="${fg}" stroke-width="1.5" stroke-dasharray="1.6 1.5"/><text x="9" y="11.5" text-anchor="middle" fill="${fg}" font-family="system-ui,sans-serif" font-size="6.8" font-weight="800">R</text>`;
+    } else if (kind === 'arc') {
+      inner = `<path d="M4.5 10.5 A4.5 4.5 0 0 1 13.5 10.5" fill="none" stroke="#fbbf24" stroke-width="1.6"/><text x="9" y="14.5" text-anchor="middle" fill="${fg}" font-family="system-ui,sans-serif" font-size="5.5" font-weight="800">CNBC</text>`;
+    } else {
+      const ff = kind === 'serif' ? 'Georgia,serif' : 'system-ui,sans-serif';
+      const fs = sigla.length >= 3 ? '6.6' : (sigla.length === 2 ? '8.4' : '10');
+      inner = `<text x="9" y="12.2" text-anchor="middle" fill="${fg}" font-family="${ff}" font-size="${fs}" font-weight="800">${E(sigla)}</text>`;
+    }
+    return `<svg width="18" height="18" viewBox="0 0 18 18" style="display:inline-block;vertical-align:middle;border-radius:4px;flex-shrink:0;margin-right:5px;border:1px solid rgba(255,255,255,.16)" aria-hidden="true"><rect width="18" height="18" rx="4" fill="${bg}"/>${inner}</svg>`;
+  }
+  const NEWS_TICKER_ALIASES = [
+    [/\bpetrobras\b/i, 'PETR4'], [/\bvale\b/i, 'VALE3'], [/\bita[uú]\b/i, 'ITUB4'],
+    [/\bbradesco\b/i, 'BBDC4'], [/\bbanco do brasil\b/i, 'BBAS3'], [/\bb3\b/i, 'B3SA3'],
+    [/\bweg\b/i, 'WEGE3'], [/\bambev\b/i, 'ABEV3'], [/\beletrobras\b/i, 'ELET3'],
+    [/\bsuzano\b/i, 'SUZB3'], [/\blocaliza\b/i, 'RENT3'], [/\bprio\b/i, 'PRIO3'],
+    [/\bbitcoin\b|\bbtc\b/i, 'BTCUSD']
+  ];
+  function detectNewsTickers(n) {
+    const set = new Set();
+    if (Array.isArray(n?.ativos)) n.ativos.forEach((a) => { if (a) set.add(String(a).toUpperCase().replace(/\.SA$/, '')); });
+    if (n?.tk) set.add(String(n.tk).toUpperCase().replace(/\.SA$/, ''));
+    const txt = String(n?.t || n?.titulo || '');
+    const m = txt.match(/\b[A-Z]{4}(?:3|4|5|6|11)\b/g);
+    if (m) m.forEach((t) => set.add(t));
+    for (const [re, tk] of NEWS_TICKER_ALIASES) { if (re.test(txt)) set.add(tk); }
+    return [...set].slice(0, 3);
+  }
+  function getUnifiedNewsList() {
+    const base = (state.cache.noticias || []).map((n) => ({
+      t: n.t || n.titulo || '',
+      u: n.u || n.url || n.link || '#',
+      h: n.h || n.hora || (n.ts ? fmtDt(n.ts, true) : ''),
+      ts: Number(n.ts || 0),
+      f: n.f || n.fonte || 'Wire',
+      tipo: /provento|dividend|jcp/i.test(n.t || n.titulo || '') ? 'provento' : 'noticia',
+      ativos: detectNewsTickers(n)
+    }));
+    const cvmRaw = state.cache.cvmReleases?.itens || state.cache.cvmReleases?.releases || (Array.isArray(state.cache.cvmReleases) ? state.cache.cvmReleases : []);
+    const cvm = cvmRaw.slice(0, 60).map((c) => {
+      const ttl = c.titulo || c.assunto || c.descricao || '';
+      const isProv = /provento|dividend|jcp/i.test(ttl + ' ' + (c.categoria || ''));
+      return {
+        t: (c.empresa || c.cia || c.tk ? `[${c.tk || c.empresa || c.cia}] ` : '') + ttl,
+        u: c.url || c.link || '#',
+        h: c.data || c.dt || '',
+        ts: c.ts ? Number(c.ts) : (Date.parse(c.data || c.dt || '') || 0),
+        f: isProv ? 'B3' : 'CVM',
+        tipo: isProv ? 'provento' : 'cvm',
+        ativos: detectNewsTickers({ t: ttl, tk: c.tk })
+      };
+    });
+    return [...base, ...cvm].sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  }
+
+  function renderNewsHtml(filterTk, empresaNome, withControls = false) {
+    const itens = getUnifiedNewsList();
     if (!itens.length) return '<div class="empty-msg">Carregando feed de notícias Mesa &amp; Wire…</div>';
     let show = itens;
     if (filterTk) {
@@ -1803,20 +1892,49 @@
       });
       const regexes = [...allTerms].map((t) => new RegExp('(^|[^A-Z0-9])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Z0-9]|$)'));
       show = itens.filter((n) => {
-        const hay = stripAccents((n.t || n.titulo || '') + ' ' + (n.r || '') + ' ' + (Array.isArray(n.ativos) ? n.ativos.join(' ') : ''));
+        const hay = stripAccents((n.t || '') + ' ' + (n.ativos || []).join(' '));
         return regexes.some((re) => re.test(hay));
       });
       if (!show.length) {
         const lbl = tkList.join(', ');
         return `<div class="empty-msg">Nenhuma notícia específica sobre <b>${E(lbl)}</b> no wire atual.<div style="margin-top:8px"><button type="button" class="pbtn" data-fn="NEWS">Ver todas as notícias (TOP)</button></div></div>`;
       }
+    } else if (withControls) {
+      if (state.newsTipo && state.newsTipo !== 'all') show = show.filter((n) => n.tipo === state.newsTipo);
+      if (state.newsFonte && state.newsFonte !== 'all') show = show.filter((n) => n.f === state.newsFonte);
+      if (state.newsQ) {
+        const q = stripAccents(state.newsQ.trim());
+        show = show.filter((n) => stripAccents(n.t + ' ' + n.f + ' ' + (n.ativos || []).join(' ')).includes(q));
+      }
     }
-    return `<div class="news-list">${show.slice(0, 40).map((n) => {
-      const url = n.u || n.url || n.link || '#';
-      const hr = n.h || n.hora || (n.ts ? fmtDt(n.ts, true) : '');
-      const src = n.f || n.fonte || 'Wire';
-      const ttl = n.t || n.titulo || '';
-      return `<a class="news-it" href="${E(url)}" target="_blank" rel="noopener noreferrer"><div class="news-meta"><span>${E(hr)}</span><span class="news-src">${E(src)}</span></div><div class="news-ttl">${E(ttl)}</div></a>`;
+    const fontesUnicas = [...new Set(itens.map((n) => n.f).filter(Boolean))].sort();
+    const totalCvmProv = itens.filter((n) => n.tipo === 'cvm' || n.tipo === 'provento').length;
+    const totalComTk = itens.filter((n) => n.ativos && n.ativos.length).length;
+    const headerHtml = withControls ? `
+      <div class="card-grid" style="padding:0;margin:0 0 10px">
+        <div class="kpi-card"><div class="kpi-lbl">Feed Unificado</div><div class="kpi-val amb">${itens.length}</div><div class="kpi-sub">Wire + CVM + B3</div></div>
+        <div class="kpi-card"><div class="kpi-lbl">Fontes Ativas</div><div class="kpi-val up">${fontesUnicas.length}</div><div class="kpi-sub">BR, Exterior, Cripto &amp; X</div></div>
+        <div class="kpi-card"><div class="kpi-lbl">CVM &amp; Proventos</div><div class="kpi-val">${totalCvmProv}</div><div class="kpi-sub">na mesma linha do tempo</div></div>
+        <div class="kpi-card"><div class="kpi-lbl">Com Ticker</div><div class="kpi-val amb">${totalComTk}</div><div class="kpi-sub">clique no ticker p/ GIP</div></div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+        <input id="bbg-news-q" type="text" value="${E(state.newsQ || '')}" placeholder="Buscar ticker, empresa ou assunto…" style="flex:1;min-width:170px;background:#0b0f17;border:1px solid #1e293b;color:#e2e8f0;padding:5px 8px;border-radius:4px;font-size:11px" />
+        <button type="button" class="pbtn ${state.newsTipo === 'all' ? 'on' : ''}" data-news-tipo="all">Tudo</button>
+        <button type="button" class="pbtn ${state.newsTipo === 'noticia' ? 'on' : ''}" data-news-tipo="noticia">Notícias</button>
+        <button type="button" class="pbtn ${state.newsTipo === 'cvm' ? 'on' : ''}" data-news-tipo="cvm">CVM</button>
+        <button type="button" class="pbtn ${state.newsTipo === 'provento' ? 'on' : ''}" data-news-tipo="provento">Proventos</button>
+        <select id="bbg-news-fonte" style="background:#0b0f17;border:1px solid #1e293b;color:#cbd5e1;padding:4px 6px;border-radius:4px;font-size:11px">
+          <option value="all">Fontes: Todas (${fontesUnicas.length})</option>
+          ${fontesUnicas.map((f) => `<option value="${E(f)}" ${state.newsFonte === f ? 'selected' : ''}>${E(f)}</option>`).join('')}
+        </select>
+      </div>` : '';
+
+    return `${headerHtml}<div class="news-list">${show.slice(0, 60).map((n) => {
+      const catBadge = n.tipo === 'cvm' ? '<span class="tag-pill" style="font-size:9px;padding:1px 5px">Fato relevante</span>'
+        : n.tipo === 'provento' ? '<span class="tag-pill up" style="font-size:9px;padding:1px 5px">Provento</span>'
+        : '<span class="tag-pill amb" style="font-size:9px;padding:1px 5px">Notícia</span>';
+      const tkBtns = (n.ativos || []).map((tk) => `<button type="button" class="pbtn" style="padding:1px 5px;font-size:10px" data-open-tk="${E(tk)}">${E(tk)}</button>`).join('');
+      return `<div class="news-it" style="display:block"><div class="news-meta" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><span>${E(n.h)} · ${newsLogoBadge(n.f)}<span class="news-src">${E(n.f)}</span> ${catBadge}</span><span style="display:inline-flex;gap:4px">${tkBtns}</span></div><a class="news-ttl" href="${E(n.u)}" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:4px;color:inherit;text-decoration:none">${E(n.t)}</a></div>`;
     }).join('')}</div>`;
   }
 
@@ -3069,7 +3187,7 @@
     if (state.fn === 'ECO') { ws.innerHTML = renderEcoDesktop(); return; }
     if (state.fn === 'CRIPTO') { ws.innerHTML = renderCriptoDesktop(); return; }
 
-    const body = renderNewsHtml();
+    const body = renderNewsHtml(null, null, true);
     ws.innerHTML = `<section class="pane" style="width:100%;height:100%">
       <div class="pane-hd"><div class="pane-title">TOP · Notícias Mesa &amp; Wire</div><button type="button" class="pbtn" data-fn="GIP">Voltar ao GIP</button></div>
       <div class="pane-body">${body}</div>
@@ -3150,7 +3268,7 @@
       } else if (state.fn === 'PULSO') {
         await Promise.all([ensureSentimento(force), ensureFiscal(), ensureArcabouco(), ensureExtremos(force), ensureFluxo(force), ensureEwz(force), ensureCiclo(), ensureNoticias(force)]);
       } else if (state.fn === 'NEWS') {
-        await ensureNoticias(force);
+        await Promise.all([ensureNoticias(force), ensureCvmReleases()]);
       } else if (state.fn === 'ECO') {
         await Promise.all([ensureAgenda(force), ensureDadosSaiu(force), ensureCvmReleases(), ensureSecFund()]);
       } else if (state.fn === 'CRIPTO') {
@@ -3342,6 +3460,8 @@
       loadCurrentView();
       return;
     }
+    const ntTipo = t.closest('[data-news-tipo]');
+    if (ntTipo) { state.newsTipo = ntTipo.dataset.newsTipo; renderWorkspace(); return; }
     const histIt = t.closest('[data-hist-idx]');
     if (histIt) {
       state.histIdx = Number(histIt.dataset.histIdx) || 0;
@@ -3414,7 +3534,11 @@
     }
   });
 
+  doc.addEventListener('input', (e) => {
+    if (e.target?.id === 'bbg-news-q') { state.newsQ = e.target.value; renderWorkspace(); const el = doc.getElementById('bbg-news-q'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+  });
   doc.addEventListener('change', (e) => {
+    if (e.target?.id === 'bbg-news-fonte') { state.newsFonte = e.target.value; renderWorkspace(); return; }
     if (e.target?.id === 'fxca-de') { state.fxcaDe = e.target.value; renderWorkspace(); }
     if (e.target?.id === 'fxca-para') { state.fxcaPara = e.target.value; renderWorkspace(); }
   });
@@ -3618,5 +3742,5 @@
     cmd: qs.get('cmd') || ''
   });
 
-  root.DiarioTerminalProApp = Object.freeze({ VERSION: 'v1580', execCommand, applyParams, state });
+  root.DiarioTerminalProApp = Object.freeze({ VERSION: 'v1581', execCommand, applyParams, state });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
