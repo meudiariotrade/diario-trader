@@ -661,12 +661,22 @@
     } catch {}
   }
 
+  let binanceRetryCount = 0;
+  let binanceReconnectTimer = null;
+  let livePollInFlight = false;
+  let cotacoesInFlight = null;
+
   function startBinanceStream() {
     if (typeof WebSocket === 'undefined' || binanceWs) return;
+    if (binanceReconnectTimer) { clearTimeout(binanceReconnectTimer); binanceReconnectTimer = null; }
     try {
       const streams = CRIPTO_LIST.map((c) => c.sym.toLowerCase() + '@ticker').join('/');
       binanceWs = new WebSocket('wss://stream.binance.com:9443/stream?streams=' + streams);
-      binanceWs.onopen = () => { state.cache.liveSources.binance = true; scheduleLiveRefresh(); };
+      binanceWs.onopen = () => {
+        binanceRetryCount = 0;
+        state.cache.liveSources.binance = true;
+        scheduleLiveRefresh();
+      };
       binanceWs.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
@@ -684,13 +694,27 @@
           scheduleLiveRefresh();
         } catch {}
       };
-      binanceWs.onerror = () => {};
-      binanceWs.onclose = () => { binanceWs = null; };
+      binanceWs.onerror = () => {
+        try { binanceWs?.close(); } catch {}
+      };
+      binanceWs.onclose = () => {
+        binanceWs = null;
+        state.cache.liveSources.binance = false;
+        if (!binanceReconnectTimer && typeof setTimeout === 'function') {
+          const delay = Math.min(30000, 1000 * Math.pow(2, binanceRetryCount++));
+          binanceReconnectTimer = setTimeout(() => {
+            binanceReconnectTimer = null;
+            if (!doc?.hidden) startBinanceStream();
+          }, delay);
+        }
+      };
     } catch {}
   }
 
   async function pollLiveFeeds() {
     if (typeof doc !== 'undefined' && doc?.hidden) return;
+    if (livePollInFlight) return;
+    livePollInFlight = true;
     try {
       const [cot, edgeOk, localOk] = await Promise.all([
         ensureCotacoes(true),
@@ -702,6 +726,7 @@
       state.cache.liveSources.profit = !!(edgeOk || localOk || hasProfitCache);
       scheduleLiveRefresh();
     } catch {}
+    finally { livePollInFlight = false; }
   }
   function lookupFicha(data, tk) {
     if (!data || !tk) return null;
@@ -735,24 +760,38 @@
 
   async function ensureCotacoes(force = false) {
     if (state.cache.cotacoes && !force) return state.cache.cotacoes;
-    const abas = ['idx', 'cmd', 'fx', 'jur', 'cri'];
-    const res = await Promise.allSettled(
-      abas.map((aba) => fetchJson(CF_V1 + 'macro?modo=cotacoes&aba=' + aba, {}, 12000))
-    );
-    const out = { idx: [], cmd: [], fx: [], jur: [], cri: [], all: [] };
-    res.forEach((r, i) => {
-      if (r.status === 'fulfilled' && Array.isArray(r.value?.itens)) {
-        out[abas[i]] = r.value.itens;
-        out.all.push(...r.value.itens);
+    if (cotacoesInFlight) return cotacoesInFlight;
+    cotacoesInFlight = (async () => {
+      try {
+        const abas = ['idx', 'cmd', 'fx', 'jur', 'cri'];
+        const res = await Promise.allSettled(
+          abas.map((aba) => fetchJson(CF_V1 + 'macro?modo=cotacoes&aba=' + aba, {}, 12000))
+        );
+        const out = { idx: [], cmd: [], fx: [], jur: [], cri: [], all: [] };
+        let okCount = 0;
+        res.forEach((r, i) => {
+          if (r.status === 'fulfilled' && Array.isArray(r.value?.itens)) {
+            out[abas[i]] = r.value.itens;
+            out.all.push(...r.value.itens);
+            okCount++;
+          } else if (state.cache.cotacoes?.[abas[i]]?.length) {
+            out[abas[i]] = state.cache.cotacoes[abas[i]];
+            out.all.push(...state.cache.cotacoes[abas[i]]);
+          }
+        });
+        if (okCount > 0 || !state.cache.cotacoes) {
+          state.cache.cotacoes = out;
+        }
+        return state.cache.cotacoes;
+      } finally {
+        cotacoesInFlight = null;
       }
-    });
-    if (out.all.length || !state.cache.cotacoes) {
-      state.cache.cotacoes = out;
-    }
-    return state.cache.cotacoes;
+    })();
+    return cotacoesInFlight;
   }
 
   /* ---------- Splitters Arrastáveis ---------- */
+  let activeSplitterCleanup = null;
   function attachSplitter(gutterEl, paneA, paneB, splitKey, axis, minPct = 18, maxPct = 82) {
     if (!gutterEl || !paneA || !paneB) return;
     const apply = (pct) => {
@@ -762,6 +801,8 @@
       paneB.style.flex = `1 1 ${100 - p}%`;
     };
     apply(state.splits[splitKey] ?? DEFAULT_SPLITS[splitKey] ?? 50);
+    if (gutterEl.dataset?.bbgSplitterBound === '1') return;
+    if (gutterEl.dataset) gutterEl.dataset.bbgSplitterBound = '1';
 
     gutterEl.addEventListener('dblclick', () => {
       apply(DEFAULT_SPLITS[splitKey] ?? 50);
@@ -771,6 +812,7 @@
 
     gutterEl.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
+      if (activeSplitterCleanup) activeSplitterCleanup();
       const parent = gutterEl.parentElement;
       if (!parent) return;
       const rect = parent.getBoundingClientRect();
@@ -785,15 +827,20 @@
         apply(pct);
         scheduleRedraw();
       };
-      const onUp = () => {
+      const cleanup = () => {
         gutterEl.classList.remove('dragging');
         doc.body.classList.remove('bbg-resizing-h', 'bbg-resizing-v');
-        saveSplits();
-        scheduleRedraw();
         root.removeEventListener('pointermove', onMove);
         root.removeEventListener('pointerup', onUp);
         root.removeEventListener('pointercancel', onUp);
+        if (activeSplitterCleanup === cleanup) activeSplitterCleanup = null;
       };
+      const onUp = () => {
+        cleanup();
+        saveSplits();
+        scheduleRedraw();
+      };
+      activeSplitterCleanup = cleanup;
       root.addEventListener('pointermove', onMove);
       root.addEventListener('pointerup', onUp);
       root.addEventListener('pointercancel', onUp);
@@ -2127,6 +2174,7 @@
   }
 
   function renderWorkspace() {
+    if (activeSplitterCleanup) activeSplitterCleanup();
     const ws = doc.getElementById('bbg-workspace');
     if (!ws) return;
 
@@ -2990,8 +3038,6 @@
           state.fn === 'FICHA' ? ensureFichasBr() : null,
           state.fn === 'FICHA' ? ensureFundBr() : null,
           state.fn === 'FICHA' ? ensureFiis() : null,
-          state.fn === 'FICHA' ? ensureNoticias(force) : null,
-          state.fn === 'FICHA' ? ensureFundBr() : null,
           state.fn === 'FICHA' ? ensureNoticias(force) : null
         ]);
         const rows = slicePeriod(cd.all, state.per);
@@ -3108,6 +3154,9 @@
     // Padrão "TICKER COMANDO" (ex: "PETR4 G", "VALE3 FICHA")
     state.tk = normTicker(parts[0]);
     const sec = parts[1] ? (FN_ALIASES[parts[1]] || parts[1]) : 'GIP';
+    if (parts[1] && !FN_SET.has(sec)) {
+      setStatus('Comando desconhecido: ' + parts[1] + ' (abrindo GIP de ' + state.tk + ')', 'warn');
+    }
     state.fn = FN_SET.has(sec) ? sec : 'GIP';
     syncUrl();
     loadCurrentView();
@@ -3443,7 +3492,13 @@
   }
   tickClock();
   setInterval(tickClock, 1000);
-  if (typeof root.window !== 'undefined') { startBinanceStream(); setInterval(pollLiveFeeds, 5000); }
+  if (typeof root.window !== 'undefined') {
+    startBinanceStream();
+    setInterval(pollLiveFeeds, 5000);
+    doc?.addEventListener?.('visibilitychange', () => {
+      if (!doc.hidden) { startBinanceStream(); pollLiveFeeds(); }
+    });
+  }
 
   // Canal de sincronização unificada com a conta e Profit do Diário principal
   let bridgeBc = null;
@@ -3509,5 +3564,5 @@
     cmd: qs.get('cmd') || ''
   });
 
-  root.DiarioTerminalProApp = Object.freeze({ VERSION: 'v1563', execCommand, applyParams, state });
+  root.DiarioTerminalProApp = Object.freeze({ VERSION: 'v1578', execCommand, applyParams, state });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
