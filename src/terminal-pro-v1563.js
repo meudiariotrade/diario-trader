@@ -732,6 +732,9 @@
     if (liveRenderTimer) return;
     liveRenderTimer = setTimeout(() => {
       liveRenderTimer = 0;
+      if ((state.fn === 'GIP' || state.fn === 'FICHA') && state.chartData) {
+        syncLiveCandle(state.chartData);
+      }
       if (state.fn === 'CRIPTO' || state.fn === 'WEI' || state.fn === 'WCRS' || state.fn === 'LAUNCHPAD' || state.fn === 'CMDS' || state.fn === 'WB' || state.fn === 'GIP' || state.fn === 'FICHA') {
         renderWorkspace();
       }
@@ -995,7 +998,54 @@
     const e = Math.max(s + 1, Math.min(all.length, Math.ceil(gipView.end ?? all.length)));
     return all.slice(s, e);
   }
+  function getLivePriceForSym(sym) {
+    if (!sym) return null;
+    const disp = String(sym.disp || '').toUpperCase().trim();
+    const cf = String(sym.cf || disp).toUpperCase().trim();
+    const baseCrypto = disp.replace(/USDT?$/i, '');
+    const pf = state.cache.liveProfit || {};
+    const pfSaved = state.cache.liveProfitSaved || {};
+    const cr = state.cache.liveCripto || {};
+    const liveIdx = buildQuoteIndex(extractMarketRows());
+    const candidates = [
+      pf[disp], pf[cf], pf[disp.replace(/\.SA$/, '')],
+      cr[disp], cr[disp + 'USDT'], cr[baseCrypto + 'USDT'],
+      liveIdx.get(disp), liveIdx.get(cf), liveIdx.get(disp.replace(/\//g, '')),
+      pfSaved[disp], pfSaved[cf]
+    ];
+    for (const hit of candidates) {
+      const p = num(hit?.px ?? hit?.preco ?? hit?.ult ?? hit?.c);
+      if (p != null && p > 0) return p;
+    }
+    try {
+      const it = root.DiarioItickVivo?.state?.itens || [];
+      const ach = it.find((x) => {
+        const k = String(x?.simbolo || x?.id || '').toUpperCase().replace(/\.SA$/, '');
+        return k === disp || k === cf;
+      });
+      const p = num(ach?.preco);
+      if (p != null && p > 0) return p;
+    } catch {}
+    return null;
+  }
+
+  function syncLiveCandle(cd) {
+    if (!cd || !Array.isArray(cd.rows) || !cd.rows.length) return null;
+    const livePx = getLivePriceForSym(cd.sym);
+    if (livePx == null || !(livePx > 0)) return cd.rows[cd.rows.length - 1]?.c ?? null;
+    const last = cd.rows[cd.rows.length - 1];
+    if (last && last.c > 0 && Math.abs(livePx - last.c) / last.c < 0.25) {
+      last.c = livePx;
+      if (livePx > last.h) last.h = livePx;
+      if (livePx < last.l || !(last.l > 0)) last.l = livePx;
+      cd.livePx = livePx;
+      return livePx;
+    }
+    return last?.c ?? livePx;
+  }
+
   function paintGipCanvas() {
+    if (state.chartData) syncLiveCandle(state.chartData);
     const canvas = doc.getElementById('gip-canvas');
     if (!canvas || !state.chartData || !state.chartData.rows.length) return;
     const wrap = canvas.parentElement;
@@ -2276,11 +2326,10 @@
     const sym = resolveSymbol(state.tk);
     const cd = state.chartData;
     const rows = cd?.rows || [];
+    if (cd && rows.length) syncLiveCandle(cd);
     const last = rows[rows.length - 1];
-    const liveIdx = buildQuoteIndex(extractMarketRows());
-    const liveHit = liveIdx.get(sym.disp) || state.cache.liveCripto?.[sym.disp + 'USDT'] || state.cache.liveProfit?.[sym.disp] || null;
-    const livePxRaw = num(liveHit?.px ?? liveHit?.preco ?? liveHit?.ult);
-    const useLivePx = livePxRaw != null && livePxRaw > 0 && (!last || (last.c > 0 && Math.abs(livePxRaw - last.c) / last.c < 0.15));
+    const livePxRaw = getLivePriceForSym(sym);
+    const useLivePx = livePxRaw != null && livePxRaw > 0 && (!last || (last.c > 0 && Math.abs(livePxRaw - last.c) / last.c < 0.25));
     const gipPx = useLivePx ? livePxRaw : (last ? last.c : null);
     const gipFlash = tickCellCls(sym.disp, gipPx);
     const prev = cd?.prevClose || (rows.length > 1 ? rows[0].o : null);
@@ -3156,18 +3205,18 @@
 
     if (state.fn === 'MAPA') {
       const mModo = state.mapaModo || 'macro';
-      const swHtml = `<div style="display:flex;gap:6px;flex-wrap:wrap;padding:6px 8px;background:#0c121b;border-bottom:1px solid #223045">
-        <button type="button" class="pbtn ${mModo === 'macro' ? 'on' : ''}" data-mapa-switch="macro">🌍 Mapa Macro (WMAP)</button>
-        <button type="button" class="pbtn ${mModo === 'rotas' ? 'on' : ''}" data-mapa-switch="rotas">🚢 Rotas, Portos &amp; Clima</button>
+      const swHtml = `<div style="flex:0 0 auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 8px;background:#0c121b;border-bottom:1px solid #223045;width:100%;box-sizing:border-box">
+        <button type="button" class="pbtn ${mModo === 'macro' ? 'on' : ''}" data-mapa-switch="macro" style="height:24px;padding:0 10px;line-height:22px;flex:0 0 auto">🌍 Mapa Macro (WMAP)</button>
+        <button type="button" class="pbtn ${mModo === 'rotas' ? 'on' : ''}" data-mapa-switch="rotas" style="height:24px;padding:0 10px;line-height:22px;flex:0 0 auto">🚢 Rotas, Portos &amp; Clima</button>
       </div>`;
       if (mModo === 'rotas') {
-        ws.innerHTML = `<section class="pane" style="height:100%;display:flex;flex-direction:column">${swHtml}<div id="rc1602-mount" class="pane-body" style="flex:1;overflow:auto"></div></section>`;
+        ws.innerHTML = `<div style="display:flex;flex-direction:column;width:100%;height:100%;min-height:0;min-width:0">${swHtml}<section class="pane" style="flex:1;min-height:0;display:flex;flex-direction:column"><div id="rc1602-mount" class="pane-body" style="flex:1;overflow:auto"></div></section></div>`;
         const el = doc.getElementById('rc1602-mount');
         if (el && root.DiarioRotasClima) root.DiarioRotasClima.mount(el);
         else if (el) el.innerHTML = '<div style="padding:18px;color:#94a3b8">Módulo de Rotas, Portos & Clima carregando…</div>';
         return;
       }
-      ws.innerHTML = `${swHtml}<div class="split-h">
+      ws.innerHTML = `<div style="display:flex;flex-direction:column;width:100%;height:100%;min-height:0;min-width:0">${swHtml}<div class="split-h" style="flex:1;min-height:0;width:100%">
         <div class="split-pane" id="sp-mp-l">
           <section class="pane">
             <div class="pane-hd"><div class="pane-title">WMAP · Mapa Mundial Macro Interativo</div><span class="pane-badge">BIS · FMI · Eurostat</span></div>
@@ -3181,7 +3230,7 @@
             <div class="pane-body">${renderWbTable()}</div>
           </section>
         </div>
-      </div>`;
+      </div></div>`;
       attachSplitter(doc.getElementById('gt-mp-h'), doc.getElementById('sp-mp-l'), doc.getElementById('sp-mp-r'), 'mapa_h', 'h', 40, 82);
       return;
     }
@@ -3933,6 +3982,7 @@
         }
         if (prevClose == null) prevClose = rows[0]?.o || null;
         state.chartData = { sym: cd.sym, iv: cd.iv, rows, prevClose };
+        syncLiveCandle(state.chartData);
       } else if (state.fn === 'HS') {
         const [cARes, cBRes] = await Promise.allSettled([
           loadCandles(state.hsA, state.hsPer, force),
@@ -4190,7 +4240,16 @@
     }
     const cmdFichaBtn = t.closest('[data-cmd-open-ficha]');
     if (cmdFichaBtn) {
-      w.DiarioCommoditiesFicha?.abrir?.(cmdFichaBtn.dataset.cmdOpenFicha);
+      const cmdId = String(cmdFichaBtn.dataset.cmdOpenFicha || '').trim();
+      if (root.DiarioCommoditiesFicha?.abrir) {
+        root.DiarioCommoditiesFicha.abrir(cmdId);
+      } else if (cmdId) {
+        const mapTk = { brent: 'BRENT', wti: 'WTI', ouro: 'OURO', prata: 'PRATA', cobre: 'COBRE', gas: 'NG', milho_b3: 'CCM1!', boi_b3: 'BGI1!' };
+        state.tk = normTicker(mapTk[cmdId.toLowerCase()] || cmdId);
+        state.fn = 'FICHA';
+        syncUrl();
+        loadCurrentView();
+      }
       return;
     }
     const mapModo = t.closest('[data-map-modo]');

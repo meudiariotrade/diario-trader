@@ -199,27 +199,60 @@
     }
   }
 
-  /* ---------- Lazy-load Leaflet (zero peso no bundle principal) ---------- */
+  /* ---------- Lazy-load Leaflet (zero peso no bundle principal, com fallback CDN) ---------- */
   let _leafletP = null;
+  const LEAFLET_CDNS = [
+    {
+      css: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+      js: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
+    },
+    {
+      css: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css',
+      js: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'
+    }
+  ];
+
+  function loadLeafletFrom(cdn) {
+    return new Promise((resolve) => {
+      if (typeof document === 'undefined') return resolve(null);
+      if (w.L && typeof w.L.map === 'function') return resolve(w.L);
+      let lk = document.getElementById('rc1602-leaflet-css');
+      if (!lk) {
+        lk = document.createElement('link');
+        lk.id = 'rc1602-leaflet-css';
+        lk.rel = 'stylesheet';
+        document.head.appendChild(lk);
+      }
+      lk.href = cdn.css;
+
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val);
+      };
+      const timer = setTimeout(() => done(null), 7000);
+      const sc = document.createElement('script');
+      sc.src = cdn.js;
+      sc.async = true;
+      sc.onload = () => done(w.L && typeof w.L.map === 'function' ? w.L : null);
+      sc.onerror = () => done(null);
+      document.head.appendChild(sc);
+    });
+  }
+
   function ensureLeaflet() {
     if (w.L && typeof w.L.map === 'function') return Promise.resolve(w.L);
     if (_leafletP) return _leafletP;
-    _leafletP = new Promise((resolve) => {
-      if (typeof document === 'undefined') return resolve(null);
-      if (!document.getElementById('rc1602-leaflet-css')) {
-        const lk = document.createElement('link');
-        lk.id = 'rc1602-leaflet-css';
-        lk.rel = 'stylesheet';
-        lk.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-        document.head.appendChild(lk);
+    _leafletP = (async () => {
+      for (const cdn of LEAFLET_CDNS) {
+        const L = await loadLeafletFrom(cdn);
+        if (L) return L;
       }
-      const sc = document.createElement('script');
-      sc.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-      sc.async = true;
-      sc.onload = () => resolve(w.L || null);
-      sc.onerror = () => resolve(null);
-      document.head.appendChild(sc);
-    });
+      _leafletP = null;
+      return null;
+    })();
     return _leafletP;
   }
 
@@ -254,6 +287,10 @@
 @media(min-width:768px){.rc16-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rc16-card{background:#121b28;border:1px solid #223045;border-radius:12px;padding:11px}
 .rc16-card h4{margin:0 0 6px;font-size:13px;color:#fbbf24}
+.rc16 .leaflet-container{background:#070d16;font-family:inherit}
+.rc16 .leaflet-popup-content-wrapper,.rc16 .leaflet-popup-tip{background:#121b28;color:#e8edf5;border:1px solid #223045}
+.rc16 .leaflet-control-attribution{background:rgba(7,13,22,.78)!important;color:#94a3b8!important;font-size:9px!important}
+.rc16 .leaflet-control-attribution a{color:#cbd5e1!important}
 `;
     document.head.appendChild(st);
   }
@@ -261,25 +298,51 @@
   function renderFallbackSvg() {
     const px = lon => ((lon + 180) / 360) * 1000;
     const py = lat => ((90 - lat) / 180) * 460;
+    const grid = [
+      ...[-60, -30, 0, 30, 60].map(lat => `<line x1="0" y1="${py(lat).toFixed(1)}" x2="1000" y2="${py(lat).toFixed(1)}" stroke="#162234" stroke-width="${lat === 0 ? '1' : '0.6'}" stroke-dasharray="${lat === 0 ? '4 4' : ''}"/>`),
+      ...[-120, -60, 0, 60, 120].map(lon => `<line x1="${px(lon).toFixed(1)}" y1="0" x2="${px(lon).toFixed(1)}" y2="460" stroke="#162234" stroke-width="0.6"/>`)
+    ].join('');
+    // Silhuetas simplificadas de continentes para o fallback escuro nunca ficar "no vazio"
+    const land = [
+      'M65,58 L195,55 L268,95 L258,158 L205,192 L170,185 L142,148 L92,126 Z', // América do Norte
+      'M268,205 L335,212 L386,265 L358,342 L316,402 L292,385 L286,305 L255,252 Z', // América do Sul
+      'M452,72 L572,62 L615,112 L582,145 L515,152 L458,136 Z', // Europa
+      'M455,165 L555,162 L612,218 L585,318 L535,365 L498,325 L478,248 L442,215 Z', // África
+      'M582,68 L835,72 L875,135 L830,210 L752,228 L695,218 L645,192 L588,162 Z', // Ásia
+      'M788,286 L888,288 L905,342 L855,365 L792,345 Z' // Oceania
+    ].map(d => `<path d="${d}" fill="#111c2c" stroke="#1e2f47" stroke-width="1"/>`).join('');
+
+    const LABEL_POS = {
+      suez: { dx: -12, dy: 4, anchor: 'end', label: 'Suez / Mar Vermelho' },
+      ormuz: { dx: 12, dy: 14, anchor: 'start', label: 'Estreito de Ormuz' },
+      mar_negro: { dx: 12, dy: -4, anchor: 'start', label: 'Mar Negro' },
+      panama: { dx: 12, dy: 4, anchor: 'start', label: 'Canal do Panamá' },
+      malaca: { dx: 12, dy: 4, anchor: 'start', label: 'Estreito de Malaca' }
+    };
     const lines = ST.camadas.rotas ? ROTAS_MARITIMAS.map(r =>
       `<polyline fill="none" stroke="${r.cor}" stroke-width="2" stroke-dasharray="6 5" stroke-opacity="0.85" points="${r.pts.map(p => `${px(p[1]).toFixed(1)},${py(p[0]).toFixed(1)}`).join(' ')}"/>`
     ).join('') : '';
-    const tensao = ST.camadas.tensao ? ZONAS_TENSAO.map(z =>
-      `<circle cx="${px(z.lon).toFixed(1)}" cy="${py(z.lat).toFixed(1)}" r="10" fill="rgba(239,68,68,0.28)" stroke="#ef4444" stroke-width="2"/><text x="${(px(z.lon) + 12).toFixed(1)}" y="${(py(z.lat) + 4).toFixed(1)}" fill="#fca5a5" font-size="11" font-weight="700">${E(z.nome)}</text>`
-    ).join('') : '';
+    const tensao = ST.camadas.tensao ? ZONAS_TENSAO.map(z => {
+      const lp = LABEL_POS[z.id] || { dx: 12, dy: 4, anchor: 'start', label: z.nome };
+      const cx = px(z.lon), cy = py(z.lat);
+      return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="9" fill="rgba(239,68,68,0.28)" stroke="#ef4444" stroke-width="2"/><text x="${(cx + lp.dx).toFixed(1)}" y="${(cy + lp.dy).toFixed(1)}" text-anchor="${lp.anchor}" fill="#fca5a5" font-size="10.5" font-weight="700" stroke="#070d16" stroke-width="3" paint-order="stroke">${E(lp.label)}</text>`;
+    }).join('') : '';
     const br = ST.camadas.portosBr ? PORTOS_BR.map(p =>
-      `<circle cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="5" fill="#22c55e" stroke="#0c121b" stroke-width="1.5"/>`
+      `<circle cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="4.5" fill="#22c55e" stroke="#0c121b" stroke-width="1.5"/>`
     ).join('') : '';
     const gl = ST.camadas.portosGl ? PORTOS_GLOBAIS.map(p =>
-      `<circle cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="4.5" fill="#f59e0b" stroke="#0c121b" stroke-width="1.5"/>`
+      `<circle cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="4" fill="#f59e0b" stroke="#0c121b" stroke-width="1.5"/>`
     ).join('') : '';
     const eo = ST.camadas.eonet ? ST.eonet.slice(0, 30).map(e =>
-      `<circle cx="${px(e.lon).toFixed(1)}" cy="${py(e.lat).toFixed(1)}" r="4" fill="#38bdf8" stroke="#0c121b" stroke-width="1"/>`
+      `<circle cx="${px(e.lon).toFixed(1)}" cy="${py(e.lat).toFixed(1)}" r="3.8" fill="#38bdf8" stroke="#0c121b" stroke-width="1"/>`
+    ).join('') : '';
+    const us = ST.camadas.usgs ? ST.usgs.slice(0, 30).map(q =>
+      `<circle cx="${px(q.lon).toFixed(1)}" cy="${py(q.lat).toFixed(1)}" r="3.5" fill="#a855f7" stroke="#0c121b" stroke-width="1"/>`
     ).join('') : '';
     return `<svg viewBox="0 0 1000 460" style="width:100%;height:100%;background:#070d16">
       <rect width="1000" height="460" fill="#070d16"/>
-      ${lines}${gl}${br}${eo}${tensao}
-      <text x="14" y="24" fill="#94a3b8" font-size="11">Modo offline (fallback SVG) · Carregando mapa Leaflet…</text>
+      ${grid}${land}${lines}${gl}${br}${eo}${us}${tensao}
+      <text x="14" y="22" fill="#94a3b8" font-size="11">Carregando mapa interativo Leaflet…</text>
     </svg>`;
   }
 
@@ -295,8 +358,8 @@
     const kpis = `<div class="rc16-kpis">
       <div class="rc16-kpi dn"><span>Tensão</span><b>${ZONAS_TENSAO.length}</b></div>
       <div class="rc16-kpi ok"><span>Portos BR</span><b>${PORTOS_BR.length}</b></div>
-      <div class="rc16-kpi warn"><span>Eventos EONET</span><b>${ST.eonet.length || '—'}</b></div>
-      <div class="rc16-kpi"><span>Sismos M2.5+</span><b>${ST.usgs.length || '—'}</b></div>
+      <div class="rc16-kpi warn"><span>Eventos EONET</span><b data-rc-kpi="eonet">${ST.eonet.length || '—'}</b></div>
+      <div class="rc16-kpi"><span>Sismos M2.5+</span><b data-rc-kpi="usgs">${ST.usgs.length || '—'}</b></div>
     </div>`;
 
     if (ST.sub === 'clima') {
@@ -385,7 +448,7 @@
           <label><input type="checkbox" data-rc-layer="usgs"${ST.camadas.usgs ? ' checked' : ''}> ⚡ Terremotos M2.5+</label>
           <label style="border-top:1px solid #223045;margin-top:6px;padding-top:6px"><input type="checkbox" data-rc-layer="satelite"${ST.camadas.satelite ? ' checked' : ''}> 🛰️ Satélite NASA (beta)</label>
           <button type="button" data-rc-center="1" style="margin-top:8px;width:100%;padding:6px;border-radius:8px;border:1px solid #223045;background:#0e1622;color:#fbbf24;font-weight:700;font-size:11px;cursor:pointer">⌖ Centralizar</button>
-          <p style="margin:8px 0 0;font-size:10px;color:#94a3b8">Atualizado: ${E(ST.atualizadoEm || 'agora')}. AIS/voos pagos fora do escopo (custo zero).</p>
+          <p style="margin:8px 0 0;font-size:10px;color:#94a3b8">Atualizado: <span data-rc-updated="1">${E(ST.atualizadoEm || 'carregando…')}</span>. AIS/voos pagos fora do escopo (custo zero).</p>
         </aside>
       </div>
     </section>`;
@@ -460,6 +523,17 @@
     ST._layerGroup = L.layerGroup().addTo(map);
     paintLeafletLayers();
     setTimeout(() => { try { map.invalidateSize(); } catch (_) {} }, 150);
+    setTimeout(() => { try { map.invalidateSize(); } catch (_) {} }, 600);
+  }
+
+  function syncKpisDom(container) {
+    if (!container) return;
+    const eo = container.querySelector('[data-rc-kpi="eonet"]');
+    if (eo) eo.textContent = ST.eonet.length ? String(ST.eonet.length) : '—';
+    const us = container.querySelector('[data-rc-kpi="usgs"]');
+    if (us) us.textContent = ST.usgs.length ? String(ST.usgs.length) : '—';
+    const up = container.querySelector('[data-rc-updated="1"]');
+    if (up && ST.atualizadoEm) up.textContent = ST.atualizadoEm;
   }
 
   function mount(container) {
@@ -472,8 +546,12 @@
     if (!ST.atualizadoEm) {
       void carregarDadosVivos(false).then(() => {
         if (document.body.contains(container)) {
-          if (ST.sub === 'mapa' && ST._map) paintLeafletLayers();
-          else render();
+          if (ST.sub === 'mapa' && ST._map) {
+            paintLeafletLayers();
+            syncKpisDom(container);
+          } else {
+            render();
+          }
         }
       });
     }

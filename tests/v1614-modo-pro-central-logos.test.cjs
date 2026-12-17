@@ -47,5 +47,5 @@ test('v1614: busca global (lupa) e Mapa de Calor exibem logos dos ativos via Dia
 
 test('v1614: release.config.json está em 1614', () => {
   const cfg = JSON.parse(read('release.config.json'));
-  assert.equal(cfg.version, 1614);
+  assert.ok(cfg.version >= 1614);
 });

@@ -164,6 +164,7 @@ function render(){
  queueMicrotask(()=>{sincAia();sincPro();});
  const root=d.getElementById('an-root');if(!root)return;
  const m=current,s=states[m];
+ const tvPanel=root.querySelector('.tech-tv-panel');
  const mount=root.querySelector('#tech-tv-mount');
  const bar=root.querySelector('#tech-tv-bar');
  const body=root.querySelector('#tech-main-body');
@@ -178,6 +179,7 @@ function render(){
    const livEl=body.querySelector('[data-liv-panel]');
    const livTk=livEl?.innerHTML?livEl.dataset.livPanel:'',livHtml=livTk?livEl.innerHTML:'';
    if(mvTopEl&&mvTopEl._h!==parts.mvTopHtml){mvTopEl.innerHTML=parts.mvTopHtml;mvTopEl._h=parts.mvTopHtml;}
+   if(tvPanel)tvPanel.hidden=!!parts.hideTvPanel;
    if(bar._h!==parts.barHtml){bar.innerHTML=parts.barHtml;bar._h=parts.barHtml;}
    mount.hidden=!!parts.chartHidden;
    if(body._h!==parts.bodyHtml){
@@ -194,6 +196,7 @@ function render(){
    return;
   }
   // Apenas o ativo/tf/tema/visibilidade do gráfico mudou: atualiza o iframe e o conteúdo sem recarregar a página inteira
+  if(tvPanel)tvPanel.hidden=!!parts.hideTvPanel;
   mount.dataset.tvKey=parts.tvKey;
   mount.innerHTML=parts.frameHtml;
   mount.hidden=!!parts.chartHidden;
@@ -819,21 +822,22 @@ function buildParts(m){
   '<div class="scr-top tech-side-actions"><span role="status" aria-live="polite">'+(s.loading?(s.autoScan?'Varredura em lotes: ':'Coletando candles: ')+s.progress+' ativo(s)…':s.error?E(s.error):E(s.info||'Snapshot local'))+'</span><div class="tech-action-grid"><button class="btn s" type="button" data-tech-reload="1" '+(s.loading&&!s.autoScan?'disabled':'')+'>Atualizar</button> <button class="btn s" type="button" data-tech-more="1" '+(s.loading||pend<=0?'disabled':'')+'>+ Lote</button> <button class="btn s" type="button" data-tech-scan-all="1" '+(pend<=0&&!s.autoScan?'disabled':'')+'>'+(s.autoScan?'Pausar':'Varrer ('+pend+')')+'</button> <button class="btn s" type="button" data-eb-open="'+E(s.preset==='todos'?'fibo':s.preset.replace(/^radar-.*/,'fibo'))+'">Biblioteca</button> <button class="btn s" type="button" data-tech-pdf="1" '+(s.busyPDF||top.length<10?'disabled':'')+' title="'+(top.length<10?'Rode a varredura: o dossiê precisa de 10 ativos validados ('+top.length+' agora).':'Gerar o Dossiê PDF com os 10 melhores')+'">'+(top.length<10?'PDF ('+top.length+'/10)':'PDF Top 10')+'</button></div></div>'+
   coverageBar(s,m);
  const _mv=w.DiarioMotorVivo;
- const _mvModo=_mv?.getModo?.()||'classico';
- const mvTopHtml=_mv?'<div style="margin:0 0 10px">'+_mv.renderSwitcher(_mvModo)+'</div>':'';
- let _finalBody=bodyHtml,_finalHideChart=!!s.chartHidden;
+ const _mvModo=_mv?.getModo?.()||'oportunidades';
+ const mvTopHtml=_mv?_mv.renderSwitcher(_mvModo):'';
+ let _finalBody=bodyHtml,_finalHideChart=!!s.chartHidden,_hideTvPanel=false;
  if(_mv&&(_mvModo==='oportunidades'||_mvModo==='central')){
-  _finalBody=_mv.renderPanel(s.rows,{tf:s.tf,market:m==='br'?'BR':'US'});
-  _finalHideChart=true;
+  _finalBody=_mv.renderPanel(s.rows,{tf:s.tf,market:m==='br'?'BR':'US',hideSwitcher:true});
+  _hideTvPanel=_mvModo==='central';
+  _finalHideChart=_hideTvPanel||!!s.chartHidden;
  }
- return {tvKey,mvTopHtml,barHtml,frameHtml,bodyHtml:_finalBody,sideInner,chartHidden:_finalHideChart};
+ return {tvKey,mvTopHtml,barHtml,frameHtml,bodyHtml:_finalBody,sideInner,chartHidden:_finalHideChart,hideTvPanel:_hideTvPanel};
 }
 function view(m){
  const p=buildParts(m);
  queueMicrotask(()=>{sincAia();sincPro();});
  return '<div data-tech-root="'+m+'" data-cl-src="tec-'+m+'">'+
   '<div id="tech-mv-top">'+p.mvTopHtml+'</div>'+
-  '<section class="scr-panel tech-tv-panel" aria-label="Gráfico TradingView do ativo selecionado">'+
+  '<section class="scr-panel tech-tv-panel" aria-label="Gráfico TradingView do ativo selecionado"'+(p.hideTvPanel?' hidden':'')+'>'+
    '<div class="tech-tv-bar" id="tech-tv-bar">'+p.barHtml+'</div>'+
    '<div class="tech-tv-frame-wrap" id="tech-tv-mount" data-tv-key="'+E(p.tvKey)+'"'+(p.chartHidden?' hidden':'')+'>'+p.frameHtml+'</div>'+
   '</section>'+
@@ -841,9 +845,7 @@ function view(m){
 }
 function sidebarView(m){
  const p=buildParts(m);
- const _mvTop=w.DiarioMotorVivo;
- const _swTop=_mvTop?'<div style="margin:-4px -4px 10px">'+_mvTop.renderSwitcher(_mvTop.getModo?.()||'oportunidades')+'</div>':'';
- return '<section class="ui-card tech-side-card" data-tech-side="'+m+'" aria-label="Controles do Scanner Técnico">'+_swTop+p.sideInner+'</section>';
+ return '<section class="ui-card tech-side-card" data-tech-side="'+m+'" aria-label="Controles do Scanner Técnico">'+p.sideInner+'</section>';
 }
 /* v821: nota técnica com barra na célula. */
 function techScore(v){const n=Number(v);if(!isFinite(n))return fmt(v);const c=n>=7?'ok':n>=5?'at':'';return '<span class="scr821-score '+c+'"><i style="width:'+Math.max(0,Math.min(100,n*10)).toFixed(0)+'%"></i></span>'+fmt(n)}
@@ -1161,7 +1163,14 @@ d.addEventListener('click',ev=>{
   abrirGrafico:tk=>{
    const s=states[current];if(!s)return;
    const row=s.rows.find(x=>String(x.ticker).toUpperCase()===String(tk).toUpperCase());
-   if(row){s.detail=row.ticker;s.chartHidden=false;w.DiarioMotorVivo.setModo('classico');render();}
+   if(row){
+    s.chartTk=row.ticker;
+    s.chartHidden=false;
+    s.aia=false;
+    if(w.DiarioMotorVivo?.getModo?.()==='central')w.DiarioMotorVivo.setModo('oportunidades');
+    render();
+    try{d.querySelector('.tech-tv-panel')?.scrollIntoView?.({behavior:'smooth',block:'start'});}catch{}
+   }
   }
  });
 });

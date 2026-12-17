@@ -405,10 +405,11 @@
     st.id = 'mv1600-css';
     st.textContent = `
 .mv16{--mv-bg:#0c121b;--mv-card:#121b28;--mv-bd:#223045;--mv-tx:#e8edf5;--mv-mut:#94a3b8;--mv-gold:#f59e0b;--mv-up:#22c55e;--mv-dn:#ef4444;color:var(--mv-tx);font-family:inherit;width:100%}
-.mv16-sw{position:relative;z-index:2;background:rgba(12,18,27,.96);display:flex;gap:6px;padding:8px 0 9px;margin-bottom:8px;border-bottom:1px solid var(--mv-bd);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.mv16-sw{position:relative;inset:auto!important;bottom:auto!important;z-index:2!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important;width:100%!important;box-sizing:border-box!important;padding:8px 10px!important;margin:0 0 10px!important;background:var(--card,#121b28)!important;border:1px solid var(--bd,#223045)!important;border-radius:10px!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch;scrollbar-width:none;visibility:visible!important;opacity:1!important}
 .mv16-sw::-webkit-scrollbar{display:none}
-.mv16-sw button{flex:0 0 auto;border:1px solid var(--mv-bd);background:var(--mv-card);color:var(--mv-mut);padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
-.mv16-sw button.on{background:rgba(245,158,11,.14);border-color:var(--mv-gold);color:#fbbf24}
+.mv16-sw button{position:static!important;flex:0 0 auto!important;min-height:36px!important;border:1px solid var(--bd,#2e3d54)!important;background:var(--bg,#0f1722)!important;color:var(--tx,#e8edf5)!important;padding:7px 14px!important;border-radius:999px!important;font-size:12.5px!important;font-weight:700!important;line-height:1.2!important;cursor:pointer!important;white-space:nowrap!important;transition:border-color .15s,background .15s,color .15s!important}
+.mv16-sw button:hover{border-color:#d97706!important}
+.mv16-sw button.on{background:#f59e0b!important;border-color:#f59e0b!important;color:#0b1119!important}
 .mv16-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:8px}
 .mv16-kpi{background:var(--mv-card);border:1px solid var(--mv-bd);border-radius:10px;padding:7px 6px;text-align:center}
 .mv16-kpi span{display:block;font-size:9px;color:var(--mv-mut);text-transform:uppercase;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:clip}
@@ -536,8 +537,8 @@
   /* ---------- 8. View Principal (injetada em Research > Técnico) ---------- */
   function mvLogo(tk, sz = 22) {
     try {
-      if (root.DiarioLogos && typeof root.DiarioLogos.html === 'function') {
-        const h = root.DiarioLogos.html(String(tk || '').replace(/USDT$/i, ''), sz);
+      if (w.DiarioLogos && typeof w.DiarioLogos.html === 'function') {
+        const h = w.DiarioLogos.html(String(tk || '').replace(/USDT$/i, ''), sz);
         if (h) return `<span class="mv16-logo" style="display:inline-flex;align-items:center;justify-content:center;width:${sz}px;height:${sz}px;flex:0 0 ${sz}px;border-radius:50%;overflow:hidden;vertical-align:middle">${h}</span>`;
       }
     } catch (_) {}
@@ -546,12 +547,13 @@
   }
 
   function renderSwitcher(modo) {
+    ensureCss();
     const m = modo || ST.modo;
-    return `<nav class="mv16-sw" role="tablist" aria-label="Visões do Técnico">
+    return `<div class="mv16-sw" role="tablist" aria-label="Visões do Técnico">
       <button type="button" role="tab" aria-selected="${m === 'oportunidades'}" class="${m === 'oportunidades' ? 'on' : ''}" data-mv-modo="oportunidades">⚡ Oportunidades</button>
       <button type="button" role="tab" aria-selected="${m === 'central'}" class="${m === 'central' ? 'on' : ''}" data-mv-modo="central">🧠 Central do Motor</button>
       <button type="button" role="tab" aria-selected="${m === 'classico'}" class="${m === 'classico' ? 'on' : ''}" data-mv-modo="classico">📊 Scanner Clássico</button>
-    </nav>`;
+    </div>`;
   }
 
   function renderPanel(rows, opts = {}) {
@@ -610,7 +612,7 @@
         ? `<div class="mv16-log" aria-label="Fluxo de execução do motor">${ST._log.slice(0, 8).map(l => `<div class="${E(l.tipo)}">[${E(l.hora)}] ${E(l.msg)}</div>`).join('')}</div>`
         : '';
 
-      return `<section class="mv16" data-mv-root="1">${renderSwitcher('oportunidades')}${kpis}
+      return `<section class="mv16" data-mv-root="1">${opts.hideSwitcher ? '' : renderSwitcher('oportunidades')}${kpis}
         <div class="mv16-bar">
           <div class="mv16-chips">
             <button type="button" class="mv16-chip ${ST.dirFiltro === 'todos' ? 'on' : ''}" data-mv-dir="todos">Todos</button>
@@ -648,7 +650,7 @@
       <div><span>Nota / Fonte</span><b>${E(foco.letra)} (${foco.pontos}) · ${E(foco.fontePreco)}</b></div>
     </div>` : '';
 
-    return `<section class="mv16${ST.pausado ? ' mv16-paused' : ''}" data-mv-root="1">${renderSwitcher('central')}${kpis}
+    return `<section class="mv16${ST.pausado ? ' mv16-paused' : ''}" data-mv-root="1">${opts.hideSwitcher ? '' : renderSwitcher('central')}${kpis}
       <div class="mv16-central">
         <div class="mv16-hub-wrap">
           <div class="mv16-hub-top">
