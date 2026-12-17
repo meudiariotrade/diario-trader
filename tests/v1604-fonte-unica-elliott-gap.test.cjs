@@ -1,0 +1,61 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const TE = require(path.join(ROOT, 'src/analysis/tecnico-engine.js'));
+
+test('v1604: release.config.json integer version 1604 and SW CORE remains 100% complete', () => {
+  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'release.config.json'), 'utf8'));
+  assert.equal(cfg.version, 1604);
+  assert.equal(Number.isInteger(cfg.version), true);
+
+  const html = fs.readFileSync(path.join(ROOT, 'src/index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(ROOT, 'src/service-worker.js'), 'utf8');
+  const m = sw.match(/const CORE=(\[[^\]]+\]);/);
+  assert.ok(m);
+  const coreArr = JSON.parse(m[1]);
+  assert.equal(new Set(coreArr).size, coreArr.length);
+  const srcs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(x => x[1].split('?')[0]).filter(s => !/^https?:\/\//.test(s));
+  assert.deepEqual(srcs.filter(s => !coreArr.includes(s)), []);
+});
+
+test('v1604: zigzagAdaptativo enables gap-resistant flags and detects corporate event / abnormal gaps', () => {
+  const bars = [];
+  const t0 = Date.UTC(2025, 0, 1);
+  let px = 100;
+  for (let i = 0; i < 40; i++) {
+    px = 100 + Math.sin(i / 2.5) * 6;
+    bars.push([t0 + i * 86400000, px, px + 1.5, px - 1.5, px + 0.5, 1000]);
+  }
+  // Inject a 2:1 unadjusted split gap (corporate event)
+  for (let i = 40; i < 55; i++) {
+    const p = 50 + Math.sin(i / 2.5) * 2;
+    bars.push([t0 + i * 86400000, p, p + 1, p - 1, p, 1200]);
+  }
+  const zz = TE.zigzagAdaptativo(bars, { escala: 'intermediaria', tf: '1d' });
+  assert.equal(zz.gapResistente, true);
+  assert.ok(zz.eventosSocietarios >= 1 || zz.gapsDetectados >= 1, 'Should detect the unadjusted jump');
+});
+
+test('v1604: Conselho and Revista/Jornal updated with unified Motor Vivo source & methodology', () => {
+  const an = fs.readFileSync(path.join(ROOT, 'src/analysis/analises.js'), 'utf8');
+  assert.ok(an.includes('vereditoMotorConselho1604'));
+  assert.ok(an.includes('Fonte única · Motor Vivo:'));
+
+  const rtq = fs.readFileSync(path.join(ROOT, 'src/analysis/research-teses-quant.js'), 'utf8');
+  assert.ok(rtq.includes('Metodologia Institucional (v1604):'));
+  assert.ok(rtq.includes('resumoMotorJornal1604'));
+  assert.ok(rtq.includes('Elliott/ZigZag resistentes a gaps'));
+});
+
+test('v1604: Teses & Quant includes Day Trade sub-tab with evolution report KPIs', () => {
+  const rtq = fs.readFileSync(path.join(ROOT, 'src/analysis/research-teses-quant.js'), 'utf8');
+  assert.ok(rtq.includes("['dt','Day Trade ('"));
+  assert.ok(rtq.includes('function renderDayTrade1604()'));
+  assert.ok(rtq.includes('Curva de Evolução · Day Trade'));
+  assert.ok(rtq.includes('Taxa de Acerto'));
+  assert.ok(rtq.includes('Max Drawdown'));
+});

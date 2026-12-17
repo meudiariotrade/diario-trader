@@ -39,7 +39,17 @@ ${f.obv?`<p class="an-swf-sub">OBV agora: ${(venda?f.obv.venda:f.obv.compra)?'�
 <div class="an-swf-acts"><button type="button" class="btn s" data-an-swf-sugerir ${f.busy?'disabled':''}>${f.busy==='sugerir'?'Lendo gráfico…':'Sugerir níveis pelo gráfico'}</button><button type="button" class="btn an-conselho-cta" data-noclaro data-an-swf-enviar ${f.busy?'disabled':''}>Enviar para o Swing</button>${f.enviado?'<button type="button" class="btn s" data-an-swf-abrir>Abrir Swing Trade</button>':''}</div>
 <p class="an-swf-status" role="status" aria-live="polite">${E(f.msg||'')}</p></section>`;
  }
- function report(){
+ function vereditoMotorConselho1604(tk){
+ try{
+  const t=String(tk||'').toUpperCase().trim();if(!t)return '';
+  const sin=w.DiarioResearchTeses?.sinaisTecnico?.()||[];
+  const m=sin.find(x=>x&&String(x.ticker||'').toUpperCase()===t);
+  if(!m)return '';
+  const cor=m.dir==='buy'?'#4ade80':'#f87171',lbl=m.dir==='buy'?'▲ COMPRA':'▼ VENDA';
+  return '<div class="an-notice" style="border-left:3px solid '+cor+';margin:8px 0"><b>Fonte única · Motor Vivo:</b> <span style="color:'+cor+';font-weight:700">'+lbl+'</span> '+E(t)+' · Nota '+E(m.nota??'—')+' · Gatilho '+E(m.gatilho??'—')+' · Stop '+E(m.stop??'—')+' · Alvo 1 '+E(m.alvo1??'—')+'</div>';
+ }catch(_){return '';}
+}
+function report(){
   const job=activeJob();
   if(!job){
    const m=membroAtivo();

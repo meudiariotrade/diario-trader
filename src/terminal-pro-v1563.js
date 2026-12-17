@@ -4060,7 +4060,7 @@
     if (!params) return;
     const fnRaw = String(params.fn || '').toUpperCase();
     const fn = FN_ALIASES[fnRaw] || fnRaw;
-    if (FN_SET.has(fn)) state.fn = fn; if (ev?.target?.closest?.('[data-mapa-modo]')) state.mapaModo = ev.target.closest('[data-mapa-modo]').dataset.mapaModo;
+    if (FN_SET.has(fn)) state.fn = fn;
     if (params.tk) state.tk = normTicker(params.tk);
     if (params.est) state.bibId = String(params.est).toLowerCase();
     if (params.cen) state.cenKey = String(params.cen).toLowerCase();
@@ -4082,6 +4082,7 @@
     if (fnBtn) {
       const rawFn = String(fnBtn.dataset.fn || '').trim().toUpperCase();
       const mappedFn = FN_ALIASES[rawFn] || rawFn;
+      if (fnBtn.dataset.mapaModo) state.mapaModo = fnBtn.dataset.mapaModo;
       if (FN_SET.has(mappedFn)) {
         state.fn = mappedFn;
         syncUrl();

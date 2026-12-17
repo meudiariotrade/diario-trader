@@ -369,7 +369,8 @@
    if(abc)return {
     label:'Possível correção A-B-C',valid:false,correction:true,indefinido:false,
     reason:'Três movimentos corretivos alternados; rompimento ainda exige confirmação',
-    hipotesePrincipal:'Estrutura corretiva A-B-C em desenvolvimento ou conclusão',
+    gapNoTrecho:q.some(x=>x&&x.gap),
+    hipotesePrincipal:'Estrutura corretiva A-B-C em desenvolvimento ou conclusão'+(q.some(x=>x&&x.gap)?' (⚠ gap real no trecho)':''),
     hipoteseAlternativa:'Início de nova perna contra a direção anterior se perder a zona de defesa',
     invalidacao:round(p[0]),
     ondas:q.map((x,idx)=>({onda:['0','A','B','C'][idx],i:x.i,p:round(x.p),d:x.d}))
@@ -1053,16 +1054,20 @@
   const at=atrSerie(c),hist=at.slice(-100).filter(valid).sort((a,b)=>a-b),med=hist[Math.floor(hist.length/2)]||at.at(-1);
   const regime=clamp((at.at(-1)||med)/(med||1),.7,1.5);
   const thr=i=>Math.max((at[i]??med)*cfg.mult*regime,c[i].c*cfg.minPct);
+  const _integ=(()=>{try{return integridade(c,{tf:opts.tf||'1d'})?.alertas||[]}catch(_){return []}})();
+  const _corpIdx=new Set(_integ.filter(a=>a.tipo==='possivel_evento_societario'&&Number.isInteger(a.indice)).map(a=>a.indice));
+  const _gapIdx=new Set(_integ.filter(a=>a.tipo==='gap_anormal'&&Number.isInteger(a.indice)).map(a=>a.indice));
+  const _minGapConf=idx=>_gapIdx.has(idx)?2:1;
   const piv=[];let dir=0,ext=0,extI=0;
   for(let i=1;i<c.length;i++){
    const b=c[i];
    if(dir===0){if(b.h-c[0].l>=thr(i)){dir=1;piv.push({i:0,p:c[0].l,d:-1});ext=b.h;extI=i}else if(c[0].h-b.l>=thr(i)){dir=-1;piv.push({i:0,p:c[0].h,d:1});ext=b.l;extI=i}continue}
-   if(dir===1){if(b.h>=ext){ext=b.h;extI=i}else if(ext-b.l>=thr(extI)&&i-extI>=1&&extI-(piv.at(-1)?.i??0)>=cfg.minBars){piv.push({i:extI,p:ext,d:1});dir=-1;ext=b.l;extI=i}}
-   else{if(b.l<=ext){ext=b.l;extI=i}else if(b.h-ext>=thr(extI)&&i-extI>=1&&extI-(piv.at(-1)?.i??0)>=cfg.minBars){piv.push({i:extI,p:ext,d:-1});dir=1;ext=b.h;extI=i}}
+   if(dir===1){if(b.h>=ext){ext=b.h;extI=i}else if(!_corpIdx.has(i)&&!_corpIdx.has(extI)&&ext-b.l>=thr(extI)&&i-extI>=_minGapConf(i)&&extI-(piv.at(-1)?.i??0)>=cfg.minBars){piv.push({i:extI,p:ext,d:1,gap:_gapIdx.has(extI)});dir=-1;ext=b.l;extI=i}}
+   else{if(b.l<=ext){ext=b.l;extI=i}else if(!_corpIdx.has(i)&&!_corpIdx.has(extI)&&b.h-ext>=thr(extI)&&i-extI>=_minGapConf(i)&&extI-(piv.at(-1)?.i??0)>=cfg.minBars){piv.push({i:extI,p:ext,d:-1,gap:_gapIdx.has(extI)});dir=1;ext=b.h;extI=i}}
   }
   const pivots=piv.map(p=>({...p,t:c[p.i].t,p:round(p.p),type:p.d===1?'H':'L',confirmado:true}));
   if(dir!==0)pivots.push({i:extI,t:c[extI].t,p:round(ext),d:dir,type:dir===1?'H':'L',confirmado:false});
-  return {escala:opts.escala||'intermediaria',pivots,threshold:round(thr(c.length-1)),regime:round(regime,2),atr:round(at.at(-1))};
+  return {escala:opts.escala||'intermediaria',pivots,threshold:round(thr(c.length-1)),regime:round(regime,2),atr:round(at.at(-1)),gapsDetectados:_gapIdx.size,eventosSocietarios:_corpIdx.size,gapResistente:true};
  }
  /* v1111 — integridade do histórico: só aponta, nunca cria candles. */
  function integridade(input,opts={}){

@@ -7,7 +7,7 @@ const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const N=v=>{const x=Number(v);return Number.isFinite(x)?x:null};
 const R=(v,d=2)=>Number.isFinite(Number(v))?Number(Number(v).toFixed(d)):null;
 const fmt=(v,d=2)=>v==null||!Number.isFinite(Number(v))?'N/D':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
-const K={
+const K={DT:'rtq_daytrade_v1',
  TEC:'diario-teses-auto-tec-v1083',
  FUND:'diario-teses-auto-fund-v1083',
  DUPLA:'diario-teses-dupla-v1083',
@@ -3774,7 +3774,7 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
  y-=(kh*2+22);
 
  // Nota Editorial do Comitê Quantitativo
- const notaTxt='Metodologia Institucional: este dossie consolida as carteiras quantitativas (Acoes BR com limite setorial e histerese Top 25, Acoes EUA em dolar, FIIs com spread real sobre NTN-B e ETFs All Weather ajustados ao regime), alem de operacoes taticas de Swing Trade (preco e data de entrada travados durante o pregao) e travas verticais de Opcoes com risco 100% definido. Cada card inclui logo oficial, mini-grafico de 60 pregoes com MM20 e niveis-chave, tese de entrada e criterio objetivo de saida.';
+ const notaTxt='Metodologia Institucional (v1604): este dossie consolida as carteiras quantitativas (Acoes BR com limite setorial e histerese Top 25, Acoes EUA em dolar, FIIs com spread real sobre NTN-B e ETFs All Weather ajustados ao regime), alem do Motor Vivo unificado (8 estrategias canonicas, Price Action Pin Bar/Engolfo/Armadilha/Bipolaridade, filtro Anti-FOMO 2 sigma, hierarquia 1D de 3 alvos vs. 1 alvo de repique, checklist do piloto de 6 itens, Elliott/ZigZag resistentes a gaps), operacoes taticas de Swing Trade e travas verticais de Opcoes (Call/Put) com risco 100% definido.';
  if(KP)viaKit(()=>KP.destaque('Nota do Comitê Quantitativo & Metodologia',notaTxt));
  else{
  const notaLines=wrapW(notaTxt,font,8,maxW-18);
@@ -5682,6 +5682,54 @@ function renderHistoricoTrocas(lista,titulo,cur='R$'){
 }
 
 /* ---------- ETAPA 11: UI DA CENTRAL INTELIGENTE DE TESES ---------- */
+function sinaisDayTrade1604(){
+ return sinaisTecnico().filter(x=>x&&['5m','15m','30m','1h','2h','4h'].includes(String(x.tf||'1d').toLowerCase()));
+}
+function renderDayTrade1604(){
+ const dtOps=lsGet(K.DT,[]);
+ const opsArr=Array.isArray(dtOps)?dtOps:[];
+ const encerr=opsArr.filter(o=>o&&o.status==='encerrada');
+ const ativas=opsArr.filter(o=>o&&o.status==='ativa');
+ const sinais=sinaisDayTrade1604();
+ const br=sinais.filter(x=>x.market==='BR');
+ const us=sinais.filter(x=>x.market==='US');
+ const cr=sinais.filter(x=>x.market==='CRYPTO');
+ const wins=encerr.filter(o=>N(o.resultadoR)>0);
+ const loss=encerr.filter(o=>N(o.resultadoR)<0);
+ const somaPos=wins.reduce((s,o)=>s+(N(o.resultadoR)||0),0);
+ const somaNeg=Math.abs(loss.reduce((s,o)=>s+(N(o.resultadoR)||0),0));
+ const acerto=encerr.length?(wins.length/encerr.length*100):null;
+ const rMed=encerr.length?(encerr.reduce((s,o)=>s+(N(o.resultadoR)||0),0)/encerr.length):null;
+ const pf=somaNeg>0?(somaPos/somaNeg):(somaPos>0?9.99:null);
+ let eq=10000,pico=10000,maxDd=0;
+ const pts=[{d:'Início',v:eq}];
+ const riscoBase=eq*0.005; // Risco padrão Day Trade: 0,5%
+ for(const o of encerr){
+  eq+=((N(o.resultadoR)||0)*riscoBase);
+  if(eq>pico)pico=eq;
+  const dd=pico>0?((pico-eq)/pico*100):0;
+  if(dd>maxDd)maxDd=dd;
+  pts.push({d:String(o.encerradaEm||o.criadaEm||'').slice(5,10)||'T',v:R(eq,2)});
+ }
+ const plRs=eq-10000;
+ const banner='<section class="rtq-desk-banner"><div class="rtq-sinais-top"><span class="rtq-desk-tag">⚡ MESA DAY TRADE (15m / 1h)</span><strong>Intraday isolado do Swing · Risco 0,5% · Zeragem no fim do pregão (B3/EUA)</strong></div>'+
+  '<p>Recebe automaticamente sinais confirmados (<b>A+ / A</b>, Compra e Venda, sem conflito e sem Anti-FOMO 2σ) vindos do Motor Vivo em tempos gráficos intraday (<b>15m / 1h</b>). Capital virtual isolado: <b>R$ 10.000,00</b>.</p></section>';
+ const kpis='<div class="rtq-grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:10px 0">'+
+  '<div class="rtq-kpi"><span>Capital Virtual</span><b>R$ '+fmt(eq,2)+'</b><small>'+(plRs>=0?'+':'')+'R$ '+fmt(plRs,2)+'</small></div>'+
+  '<div class="rtq-kpi"><span>Operações</span><b>'+encerr.length+' encerr.</b><small>'+ativas.length+' aberta(s) · '+sinais.length+' sinais</small></div>'+
+  '<div class="rtq-kpi"><span>Taxa de Acerto</span><b>'+(acerto!==null?fmt(acerto,1)+'%':'—')+'</b><small>'+wins.length+' gain · '+loss.length+' loss</small></div>'+
+  '<div class="rtq-kpi"><span>Retorno Médio</span><b>'+(rMed!==null?(rMed>=0?'+':'')+fmt(rMed,2)+'R':'—')+'</b><small>PF '+(pf!==null?fmt(pf,2):'—')+'</small></div>'+
+  '<div class="rtq-kpi"><span>Max Drawdown</span><b>'+fmt(maxDd,2)+'%</b><small>Stop-first + EOD</small></div>'+
+  '</div>';
+ const curva=encerr.length>=1&&typeof svgCurvaCapital==='function'
+  ?('<section class="rtq-card" style="margin:10px 0"><h4>Curva de Evolução · Day Trade</h4>'+svgCurvaCapital(pts.map(p=>p.v),10000)+'</section>')
+  :('<p class="rtq-meta" style="margin:8px 0">Relatório de evolução será traçado automaticamente conforme as operações intraday encerrarem (Stop, Alvo ou zeragem no fechamento).</p>');
+ const renderGrp=(tit,arr)=>arr.length?('<h4 style="margin:12px 0 8px;font-size:13px">'+tit+' ('+arr.length+')</h4><div class="rtq-grid">'+arr.slice(0,12).map(x=>cardSinalTec(x,'<p class="rtq-meta">TF <b>'+E(String(x.tf||'15m').toUpperCase())+'</b> · Day Trade (zeragem EOD B3/EUA)</p>','')).join('')+'</div>'):'';
+ const corpoSinais=sinais.length
+  ?(renderGrp('🇧🇷 Brasil (B3)',br)+renderGrp('🇺🇸 EUA (US$)',us)+renderGrp('₿ Cripto (24/7)',cr))
+  :'<p class="rtq-empty">Nenhum sinal intraday (15m/1h) salvo ainda. Abra <b>Research › Técnico</b>, troque o tempo gráfico para <b>15m</b> ou <b>1h</b> e rode a varredura: os sinais confirmados A+/A entram aqui automaticamente.</p>';
+ return banner+kpis+curva+corpoSinais;
+}
 function renderCentralTeses(manualHtml){
  try{recomecoMesa();}catch{}
  let sub=lsGet(K.SUB,'geral');
@@ -5710,6 +5758,7 @@ function renderCentralTeses(manualHtml){
   ['etfs','ETFs ('+(etfs?.posicoes?.length||0)+')'],
   ['rf','Renda Fixa'],
   ['tec','Swing ('+tecs.length+')'],
+  ['dt','Day Trade ('+sinaisDayTrade1604().length+')'],
   ['opcoes','Opções ('+ops.length+')'],
   ['lab','Laboratório'],
   ['rel','Relatórios']
@@ -5723,7 +5772,7 @@ function renderCentralTeses(manualHtml){
  const emSec=navSec.some(([k])=>k===sub);
  const regCls=regime?.codigo==='defensivo'?'stopada':regime?.codigo==='risco_on'?'ativa':'';
  const head='<div class="rtq-shell">'+
-  '<header class="rtq-head"><div><p class="rtq-kicker">MESA QUANT · CARTEIRAS SIMULADAS (MODELO)</p><h2>Ações BR, EUA, FIIs, ETFs, Swing Trade e Opções</h2><p class="rtq-sub">Carteiras modelo determinísticas (separadas da sua aba Carteira Real) · Saúde 0–5 · Piotroski · All Weather · Grade Profit.</p>'+
+  '<header class="rtq-head"><div><p class="rtq-kicker">MESA QUANT · CARTEIRAS SIMULADAS (MODELO)</p><h2>Ações BR, EUA, FIIs, ETFs, Swing Trade, Day Trade e Opções</h2><p class="rtq-sub">Carteiras modelo determinísticas (separadas da sua aba Carteira Real) · Saúde 0–5 · Piotroski · All Weather · Grade Profit.</p>'+
   (regime?'<div class="rtq-regime-bar"><span class="rtq-pill '+regCls+'">Regime: '+E(regime.rotulo)+'</span><small>'+E(fmt(regime.pctAcimaMM200,0)+'% acima MM200 · '+regime.regra)+'</small></div>':'')+
   '</div>'+
   '<div class="rtq-hacts">'+(sub!=='geral'?'<button type="button" class="btn s" data-rtq-sub="geral">← Visão Geral</button>':'')+
@@ -6064,6 +6113,8 @@ function renderCentralTeses(manualHtml){
     :'<p class="rtq-empty">Nenhuma estrutura de opções simulada ainda. Clique em "Puxar Grade do Profit" ou "Atualizar / Rebalancear".</p>')+
    renderSinaisOpcoes()+
    renderHistoricoTrocas(enc.map(o=>({ticker:o.ticker,precoEntrada:N(o.debito)>0?o.debito:(N(o.credito)||o.debito),precoSaida:o.spotAtual,retornoPct:o.retornoPct,motivoSaida:o.motivoEncerramento&&o.motivoEncerramento!=='vencimento'?'Saída após o balanço':'Vencimento '+o.vencimento})),'Histórico de opções encerradas','R$');
+ }else if(sub==='dt'){
+  body=renderDayTrade1604();
  }else if(sub==='tec'){
   const logoTk=(tk,sz=28)=>root.DiarioLogos?.html?.(tk,sz)||'';
   const tecsAbertas=tecs.filter(t=>t&&t.status==='ativa');
@@ -6379,6 +6430,15 @@ function edEstudio(tipo,dados,agora,manchete){
 const edLinhas=m=>{try{return root.DiarioEditorialEstudio?.texto?.(m)||[];}catch{return [];}};
 const edAvisos=m=>{try{return root.DiarioEditorialEstudio?.avisosHtml?.(m)||'';}catch{return '';}};
 
+function resumoMotorJornal1604(){
+ try{
+  const mv=root.DiarioMotorVivo;
+  const sin=typeof sinaisTecnico==='function'?sinaisTecnico():[];
+  const buys=sin.filter(x=>x&&x.dir==='buy').slice(0,4).map(x=>x.ticker+' ('+(x.nota!=null?x.nota:'A')+')');
+  const sells=sin.filter(x=>x&&x.dir==='sell').slice(0,4).map(x=>x.ticker+' ('+(x.nota!=null?x.nota:'A')+')');
+  return {versao:mv?.VERSAO||'v1604',compras:buys,vendas:sells,total:sin.length};
+ }catch(_){return {versao:'v1604',compras:[],vendas:[],total:0};}
+}
 function gerarBomDiaMercado(dados,agora=new Date()){
  const d=agora;
  // v1314: sábado e domingo não têm pregão — o texto fala do fechamento de sexta e da agenda da semana.
