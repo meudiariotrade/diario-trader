@@ -73052,13 +73052,26 @@ const cqPf = (e, t) => {
     if ((t === 'cri' || e._aba === 'cri') && typeof bncQ === 'function') { const b = bncQ(e.c); if (b) return { px: b.px, d1: b.d1, live: true, bnc: true, em: new Date(b.em).toISOString() }; }
     // v624: EUA, ADRs e moedas pela Finnhub no pregão; fora dele (ou sem conexão) segue o TradingView
     if (typeof fhAplica === 'function' && (e._aba || t) !== 'br') { const f = fhAplica(e.c, e.px, e.d1, e._aba || t); if (f) return f; }
+    // v1605: índices e futuros EUA pela iTick ao vivo (com fallback TradingView -> Yahoo no Worker)
+    if (typeof window !== 'undefined' && window.DiarioItickVivo && ['idx', 'fut', 'cmd'].includes(e._aba || t)) { const itk = window.DiarioItickVivo.get(e.c || e.s); if (itk && itk.live && itk.px > 0) return { px: itk.px, d1: itk.d1 != null ? itk.d1 : e.d1, live: true, itick: true, fonte: itk.fonte, em: itk.em }; }
     if (CQ.owner && (typeof SESS === 'undefined' || CQ.owner !== SESS?.uid)) return null;
-    const code = String(e.c || '').toUpperCase();
+    const code = String(e.c || '').toUpperCase().replace(/^\^/, '');
     const future = /^(WIN|WDO|IND|DOL)/.exec(code);
-    const key = future && (t === 'fut' || /1!$/.test(e.s || '')) ? '@'+future[1] : code;
-    if (!future && !['br','idx'].includes(t) && !(e.s || '').startsWith('BMFBOVESPA:')) return null;
-    const live = CQ.pf[key];
-    const saved = CQ.saved[key];
+    const diMatch = /^DI1([FGHJKMNQUVXZ])(?:20)?(\d{2})$/.exec(code);
+    const idxAlias = ({ BVSP: 'IBOV', IBOVESPA: 'IBOV', IBRX: 'IBXX', IBRX100: 'IBXX', IBX100: 'IBXX' })[code] || code;
+    const isB3Idx = ['IBOV', 'IBXX', 'SMLL', 'IFIX', 'IDIV'].includes(idxAlias);
+    const key = future && (t === 'fut' || /1!$/.test(e.s || '')) ? '@'+future[1] : idxAlias;
+    if (!future && !diMatch && !isB3Idx && !['br','idx','jur'].includes(t) && !(e.s || '').startsWith('BMFBOVESPA:')) return null;
+    const pfKeys = diMatch
+      ? [code, 'DI1'+diMatch[1]+diMatch[2], 'DI1'+diMatch[1]+'20'+diMatch[2]]
+      : idxAlias === 'IBOV' ? ['IBOV', '^BVSP', 'IBOVESPA'] : [key, code];
+    const pickPf = (bag) => {
+      if (!bag) return null;
+      for (const k of pfKeys) if (bag[k] && Number(bag[k].px) > 0) return bag[k];
+      return null;
+    };
+    const live = pickPf(CQ.pf);
+    const saved = pickPf(CQ.saved);
     const sessao = cqSessaoAberta();
     // v945: Profit só se sobrepõe ao TradingView com negócio efetivamente recente
     // e dentro do pregão. O reenvio da ponte não transforma fechamento em preço vivo.
@@ -74419,7 +74432,8 @@ function m606Vivo(it) {
     if (f) return { ...f, fechado: !1 };
   } catch {}
   try {
-    const q = cqPf({ c: it.k, s: it.s }, /^(WIN|WDO)$/.test(it.k) ? "fut" : "jur");
+    const gM606 = /^(WIN|WDO|IND|DOL)$/.test(it.k) ? "fut" : /^(IBOV|IBXX|SMLL|IFIX|IDIV|\^BVSP)$/i.test(it.k) ? "idx" : "jur";
+    const q = cqPf({ c: it.k, s: it.s }, gM606);
     if (q && q.px > 0) return { px: q.px, d1: q.d1 != null ? q.d1 : it.d1, live: !!q.live, fechado: !!q.fechado };
   } catch {}
   return null;
@@ -74865,7 +74879,7 @@ function fhLista() {
   const grupos = m623Ativo() ? ["fx", CQ.aba, "us", "adr"] : [CQ.aba, "fx", "us", "adr"];
   for (const grupo of [...new Set(grupos)]) for (const it of CQ.d[grupo]?.itens || []) add(it.c || it.s, grupo);
   for (const it of M606.v?.terminal || []) if (["fx","em","fut"].includes(it.g)) add(it.k, it.g === "em" ? "fx" : it.g);
-  for (const s of FH_ACOES) add(s, "us");
+  for (const s of ["SPY", "QQQ", "DIA", "IWM", ...FH_ACOES]) add(s, "us");
   FH_TODOS.clear();
   encontrados.forEach(s => FH_TODOS.add(s));
   return [...encontrados];
@@ -74879,7 +74893,7 @@ function fhAssina(ws) {
   FH.assinados = atuais;
 }
 function fhSincroniza() {
-  const novos = fhLista().slice(0, 40);
+  const novos = fhLista().slice(0, 50);
   if (novos.length === FH_SUBS.length && novos.every((s,i) => s === FH_SUBS[i])) return;
   FH_SUBS.splice(0, FH_SUBS.length, ...novos);
   fhAssina(FH.compart?.readyState === 1 ? FH.compart : FH.ws);
@@ -75035,7 +75049,7 @@ function fhRest() {
     if (document.hidden || !FH.k || !(m606Aberto({ ss: "nyse" }) || m606Aberto({ ss: "fx24" }))) return;
     const lista = [...FH_TODOS];
     if (!lista.length) return;
-    for (let i = 0; i < Math.min(12, lista.length); i++) {
+    for (let i = 0; i < Math.min(18, lista.length); i++) {
       const s = lista[FH.restI++ % lista.length];
       try {
         const r = await fetch("https://finnhub.io/api/v1/quote?symbol=" + encodeURIComponent(s) + "&token=" + encodeURIComponent(FH.k), { signal: AbortSignal.timeout(8e3) });
