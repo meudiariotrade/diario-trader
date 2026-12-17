@@ -176,6 +176,7 @@ function render(){
    const livEl=body.querySelector('[data-liv-panel]');
    const livTk=livEl?.innerHTML?livEl.dataset.livPanel:'',livHtml=livTk?livEl.innerHTML:'';
    if(bar._h!==parts.barHtml){bar.innerHTML=parts.barHtml;bar._h=parts.barHtml;}
+   mount.hidden=!!parts.chartHidden;
    if(body._h!==parts.bodyHtml){
     body.innerHTML=parts.bodyHtml;body._h=parts.bodyHtml;
     if(livTk&&livHtml){const nh=body.querySelector('[data-liv-panel="'+livTk+'"]');if(nh)nh.innerHTML=livHtml;}
@@ -812,7 +813,16 @@ function buildParts(m){
   '<label>Busca <input data-tech-search type="search" value="'+E(s.search)+'" placeholder="Ticker / nome" autocomplete="off"></label></div>'+
   '<div class="scr-top tech-side-actions"><span role="status" aria-live="polite">'+(s.loading?(s.autoScan?'Varredura em lotes: ':'Coletando candles: ')+s.progress+' ativo(s)…':s.error?E(s.error):E(s.info||'Snapshot local'))+'</span><div class="tech-action-grid"><button class="btn s" type="button" data-tech-reload="1" '+(s.loading&&!s.autoScan?'disabled':'')+'>Atualizar</button> <button class="btn s" type="button" data-tech-more="1" '+(s.loading||pend<=0?'disabled':'')+'>+ Lote</button> <button class="btn s" type="button" data-tech-scan-all="1" '+(pend<=0&&!s.autoScan?'disabled':'')+'>'+(s.autoScan?'Pausar':'Varrer ('+pend+')')+'</button> <button class="btn s" type="button" data-eb-open="'+E(s.preset==='todos'?'fibo':s.preset.replace(/^radar-.*/,'fibo'))+'">Biblioteca</button> <button class="btn s" type="button" data-tech-pdf="1" '+(s.busyPDF||top.length<10?'disabled':'')+' title="'+(top.length<10?'Rode a varredura: o dossiê precisa de 10 ativos validados ('+top.length+' agora).':'Gerar o Dossiê PDF com os 10 melhores')+'">'+(top.length<10?'PDF ('+top.length+'/10)':'PDF Top 10')+'</button></div></div>'+
   coverageBar(s,m);
- return {tvKey,barHtml,frameHtml,bodyHtml,sideInner,chartHidden:!!s.chartHidden};
+ const _mv=w.DiarioMotorVivo;
+ const _mvModo=_mv?.getModo?.()||'classico';
+ let _finalBody=bodyHtml,_finalHideChart=!!s.chartHidden;
+ if(_mv&&(_mvModo==='oportunidades'||_mvModo==='central')){
+  _finalBody=_mv.renderPanel(s.rows,{tf:s.tf,market:m==='br'?'BR':'US'});
+  _finalHideChart=true;
+ }else if(_mv){
+  _finalBody=_mv.renderSwitcher('classico')+bodyHtml;
+ }
+ return {tvKey,barHtml,frameHtml,bodyHtml:_finalBody,sideInner,chartHidden:_finalHideChart};
 }
 function view(m){
  const p=buildParts(m);
@@ -833,6 +843,7 @@ function techScore(v){const n=Number(v);if(!isFinite(n))return fmt(v);const c=n>
 function leave(){
  w.DiarioFiboVisual?.leave?.();
  try{w.DiarioAnalistaIA?.sair?.()}catch{}
+ w.DiarioMotorVivo?.stopRoleta?.();
  w.DiarioBinanceAnalises?.stop();
  if(current){const s=states[current];if(!s.aia)s.aiaFixo=null;s.token++;s.autoScan=false;s.abort?.abort();s.abort=null;s.workerReject?.(Error('Análise técnica interrompida ao sair da aba'));s.workerReject=null;s.worker?.terminate();s.worker=null;s.backtestReject?.(Error('Aba fechada'));s.backtestWorker?.terminate();s.backtestWorker=null;s.backtestReject=null;s.loading=false;s.busyPDF=false;}
  current='';observer?.disconnect();observer=null;
@@ -847,6 +858,7 @@ async function enter(m){
  if(current&&current!==m)leave();current=m;watch();
  void w.DiarioAnalisesPlus?.carregarConsensoBtc?.(false)?.then?.(()=>{if(current===m&&active())render()});
  if(m==='world'&&!d.hidden)w.DiarioBinanceAnalises?.start(['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT']);
+ w.DiarioMotorVivo?.startRoleta?.(()=>current&&states[current]?states[current].rows:[],()=>current&&states[current]?states[current].tf:'1d',()=>{if(current&&active())render();});
  const s=states[m],u=owner();
  if(s.owner!==u){s.owner=u;s.rows=[];s.universe=[];s.next=0;s.detail='';s.unavailable=[];s.autoScan=false;}
  if(s.rows.length||s.loading)return;
@@ -947,6 +959,10 @@ async function load(m,more=false){
    const replaced=new Set(merged.map(x=>x.ticker));s.rows=markHoldings(s.rows.filter(x=>!replaced.has(x.ticker)).concat(merged));
    try{
     w.DiarioResearchTeses?.syncFromTechnicalScan?.(merged,{market:m==='br'?'BR':'US',tf:s.tf});
+    if(w.DiarioMotorVivo?.despacharConfirmados){
+     const _mvOps=w.DiarioMotorVivo.listarOportunidades(s.rows,s.tf);
+     w.DiarioMotorVivo.despacharConfirmados(_mvOps,{tf:s.tf});
+    }
     for(const item of collected){const lastC=item.candles?.at?.(-1);if(lastC)w.DiarioResearchTeses?.monitorWithQuote?.(item.ticker,{o:lastC[1]??lastC.o,h:lastC[2]??lastC.h,l:lastC[3]??lastC.l,c:lastC[4]??lastC.c});}
    }catch{}
    s.coverage={...(s.coverage||{}),elegiveis:s.universe.length,analisados:s.rows.length,pendentes:Math.max(0,s.universe.length-s.next),indisponiveis:s.unavailable.length};
@@ -1127,6 +1143,27 @@ function renderProfitTech(){
 }
 d.addEventListener('diario:profit-cotacoes',renderProfitTech);
 d.addEventListener('keydown',e=>{if(!['Enter',' '].includes(e.key)||!e.target.matches?.('[data-tech-point]'))return;e.preventDefault();e.target.click()});
+d.addEventListener('click',ev=>{
+ if(!current||!active()||!w.DiarioMotorVivo)return;
+ w.DiarioMotorVivo.handleAction(ev,{
+  render,
+  getRows:()=>current&&states[current]?states[current].rows:[],
+  getTf:()=>current&&states[current]?states[current].tf:'1d',
+  abrirGrafico:tk=>{
+   const s=states[current];if(!s)return;
+   const row=s.rows.find(x=>String(x.ticker).toUpperCase()===String(tk).toUpperCase());
+   if(row){s.detail=row.ticker;s.chartHidden=false;w.DiarioMotorVivo.setModo('classico');render();}
+  }
+ });
+});
+d.addEventListener('change',ev=>{
+ if(!current||!active()||!w.DiarioMotorVivo)return;
+ w.DiarioMotorVivo.handleChange(ev,{render});
+});
+d.addEventListener('input',ev=>{
+ if(!current||!active()||!w.DiarioMotorVivo||!ev.target?.matches?.('[data-mv-busca]'))return;
+ w.DiarioMotorVivo.handleChange(ev,{render});
+});
 d.addEventListener('visibilitychange',()=>{
  if(d.hidden)w.DiarioBinanceAnalises?.stop();
  else if(current==='world'&&active())w.DiarioBinanceAnalises?.start(['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT']);

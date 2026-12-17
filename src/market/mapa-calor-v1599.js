@@ -1,12 +1,13 @@
 /* v1599 — Mapa de Calor Setorial Ao Vivo (Mercado > 1ª aba, antes de Cotações).
+ * ~196 ativos reais em 21 setores (B3 Brasil, EUA Wall Street e Cripto 24h) + descoberta dinâmica de caches vivos.
  * Cotações em tempo real em cascata limpa:
  *   1) Profit (ponte local) para B3
- *   2) Binance WebSocket público + REST 24h para Cripto
+ *   2) Binance WebSocket público + REST 24h para Cripto (36 pares)
  *   3) Finnhub WS cache para EUA
- *   4) Worker Cloudflare (/v1/macro + /v1/cotacoes-ativos) + CQ.d + DiarioMarketData
+ *   4) Worker Cloudflare (/v1/macro + /v1/cotacoes-ativos em lotes) + CQ.d + DiarioMarketData
  *   5) Alternância opcional para widget TradingView Heatmap
- * Mobile edge-to-edge sem caixas aninhadas; Desktop (>=1024px) em mosaico multi-coluna.
- * Zero Supabase. Nenhum preço fabricado.
+ * Mobile enxuto (Principais por padrão, 1 toque para Todos); Desktop (>=1024px) amplo em mosaico multi-coluna.
+ * Nenhum preço fabricado.
  */
 ;(function (root, doc) {
   'use strict';
@@ -17,107 +18,190 @@
   const BINANCE_REST = 'https://api.binance.com/api/v3/ticker/24hr?symbols=';
 
   const SETORES = [
-    // B3 Brasil
+    // ================= B3 BRASIL (10 setores, 84 ativos) =================
     {
-      id: 'b3-bancos', market: 'BR', label: 'B3 · BANCOS',
+      id: 'b3-bancos', market: 'BR', label: 'B3 · BANCOS & FINANÇAS',
       ativos: [
         { tk: 'ITUB4', nome: 'Itaú Unibanco', w: 26 },
-        { tk: 'BBAS3', nome: 'Banco do Brasil', w: 19 },
-        { tk: 'BBDC4', nome: 'Bradesco', w: 17 },
-        { tk: 'BPAC11', nome: 'BTG Pactual', w: 16 },
-        { tk: 'ITSA4', nome: 'Itaúsa', w: 12 },
-        { tk: 'SANB11', nome: 'Santander BR', w: 10 },
+        { tk: 'BBAS3', nome: 'Banco do Brasil', w: 20 },
+        { tk: 'BBDC4', nome: 'Bradesco', w: 18 },
+        { tk: 'BPAC11', nome: 'BTG Pactual', w: 17 },
+        { tk: 'ITSA4', nome: 'Itaúsa', w: 14 },
+        { tk: 'B3SA3', nome: 'B3', w: 14 },
+        { tk: 'SANB11', nome: 'Santander BR', w: 12 },
+        { tk: 'BBSE3', nome: 'BB Seguridade', w: 11 },
+        { tk: 'CXSE3', nome: 'Caixa Seguridade', w: 10 },
+        { tk: 'IRBR3', nome: 'IRB Re', w: 8 },
       ],
     },
     {
-      id: 'b3-petroleo', market: 'BR', label: 'B3 · PETRÓLEO & GÁS',
+      id: 'b3-petroleo', market: 'BR', label: 'B3 · PETRÓLEO, GÁS & BIO',
       ativos: [
-        { tk: 'PETR4', nome: 'Petrobras PN', w: 34 },
-        { tk: 'PETR3', nome: 'Petrobras ON', w: 22 },
-        { tk: 'PRIO3', nome: 'PRIO', w: 15 },
-        { tk: 'VBBR3', nome: 'Vibra', w: 11 },
-        { tk: 'UGPA3', nome: 'Ultrapar', w: 10 },
-        { tk: 'CSAN3', nome: 'Cosan', w: 8 },
+        { tk: 'PETR4', nome: 'Petrobras PN', w: 32 },
+        { tk: 'PETR3', nome: 'Petrobras ON', w: 24 },
+        { tk: 'PRIO3', nome: 'PRIO', w: 16 },
+        { tk: 'VBBR3', nome: 'Vibra', w: 12 },
+        { tk: 'UGPA3', nome: 'Ultrapar', w: 11 },
+        { tk: 'CSAN3', nome: 'Cosan', w: 10 },
+        { tk: 'BRAV3', nome: 'Brava Energia', w: 9 },
+        { tk: 'RECV3', nome: 'PetroRecôncavo', w: 8 },
       ],
     },
     {
       id: 'b3-mineracao', market: 'BR', label: 'B3 · MINERAÇÃO & SIDER.',
       ativos: [
-        { tk: 'VALE3', nome: 'Vale', w: 38 },
+        { tk: 'VALE3', nome: 'Vale', w: 34 },
         { tk: 'GGBR4', nome: 'Gerdau', w: 18 },
         { tk: 'CSNA3', nome: 'CSN', w: 13 },
         { tk: 'CMIN3', nome: 'CSN Mineração', w: 12 },
-        { tk: 'GOAU4', nome: 'Metal. Gerdau', w: 10 },
-        { tk: 'USIM5', nome: 'Usiminas', w: 9 },
+        { tk: 'GOAU4', nome: 'Metal. Gerdau', w: 11 },
+        { tk: 'USIM5', nome: 'Usiminas', w: 10 },
+        { tk: 'CBAV3', nome: 'CBA', w: 8 },
+        { tk: 'AURA33', nome: 'Aura Minerals', w: 8 },
       ],
     },
     {
       id: 'b3-energia', market: 'BR', label: 'B3 · ENERGIA & SANEAM.',
       ativos: [
-        { tk: 'ELET3', nome: 'Eletrobras', w: 24 },
-        { tk: 'EQTL3', nome: 'Equatorial', w: 18 },
-        { tk: 'SBSP3', nome: 'Sabesp', w: 17 },
-        { tk: 'ENEV3', nome: 'Eneva', w: 12 },
-        { tk: 'CPLE6', nome: 'Copel', w: 11 },
-        { tk: 'CMIG4', nome: 'Cemig', w: 10 },
-        { tk: 'TAEE11', nome: 'Taesa', w: 8 },
+        { tk: 'ELET3', nome: 'Eletrobras ON', w: 24 },
+        { tk: 'EQTL3', nome: 'Equatorial', w: 19 },
+        { tk: 'SBSP3', nome: 'Sabesp', w: 18 },
+        { tk: 'ENEV3', nome: 'Eneva', w: 13 },
+        { tk: 'CPLE6', nome: 'Copel', w: 12 },
+        { tk: 'CMIG4', nome: 'Cemig', w: 12 },
+        { tk: 'ENGI11', nome: 'Energisa', w: 11 },
+        { tk: 'EGIE3', nome: 'Engie Brasil', w: 11 },
+        { tk: 'CPFE3', nome: 'CPFL Energia', w: 10 },
+        { tk: 'TAEE11', nome: 'Taesa', w: 10 },
+        { tk: 'ELET6', nome: 'Eletrobras PNB', w: 9 },
+        { tk: 'SAPR11', nome: 'Sanepar', w: 8 },
       ],
     },
     {
       id: 'b3-consumo', market: 'BR', label: 'B3 · CONSUMO & VAREJO',
       ativos: [
         { tk: 'ABEV3', nome: 'Ambev', w: 26 },
-        { tk: 'RADL3', nome: 'Raia Drogasil', w: 18 },
+        { tk: 'RADL3', nome: 'Raia Drogasil', w: 19 },
         { tk: 'ASAI3', nome: 'Assaí', w: 15 },
         { tk: 'LREN3', nome: 'Lojas Renner', w: 15 },
         { tk: 'SMFT3', nome: 'Smart Fit', w: 14 },
         { tk: 'MGLU3', nome: 'Magalu', w: 12 },
+        { tk: 'VIVA3', nome: 'Vivara', w: 11 },
+        { tk: 'CEAB3', nome: 'C&A', w: 10 },
+        { tk: 'ALPA4', nome: 'Alpargatas', w: 9 },
+        { tk: 'NTCO3', nome: 'Natura', w: 9 },
       ],
     },
     {
-      id: 'b3-industria', market: 'BR', label: 'B3 · INDÚSTRIA & FIN.',
+      id: 'b3-industria', market: 'BR', label: 'B3 · INDÚSTRIA & TRANSP.',
       ativos: [
-        { tk: 'WEGE3', nome: 'WEG', w: 26 },
-        { tk: 'EMBR3', nome: 'Embraer', w: 18 },
-        { tk: 'SUZB3', nome: 'Suzano', w: 17 },
-        { tk: 'B3SA3', nome: 'B3', w: 15 },
-        { tk: 'RENT3', nome: 'Localiza', w: 13 },
-        { tk: 'RDOR3', nome: "Rede D'Or", w: 11 },
+        { tk: 'WEGE3', nome: 'WEG', w: 28 },
+        { tk: 'EMBR3', nome: 'Embraer', w: 20 },
+        { tk: 'RENT3', nome: 'Localiza', w: 17 },
+        { tk: 'RAIL3', nome: 'Rumo', w: 15 },
+        { tk: 'CCRO3', nome: 'CCR', w: 13 },
+        { tk: 'POMO4', nome: 'Marcopolo', w: 11 },
+        { tk: 'ECOR3', nome: 'EcoRodovias', w: 9 },
+        { tk: 'TUPY3', nome: 'Tupy', w: 9 },
+        { tk: 'AZUL4', nome: 'Azul', w: 8 },
       ],
     },
-    // EUA Wall Street
+    {
+      id: 'b3-agro', market: 'BR', label: 'B3 · AGRO, PROTEÍNA & PAPEL',
+      ativos: [
+        { tk: 'SUZB3', nome: 'Suzano', w: 25 },
+        { tk: 'KLBN11', nome: 'Klabin', w: 19 },
+        { tk: 'JBSS3', nome: 'JBS', w: 22 },
+        { tk: 'BRFS3', nome: 'BRF', w: 16 },
+        { tk: 'MRFG3', nome: 'Marfrig', w: 13 },
+        { tk: 'BEEF3', nome: 'Minerva', w: 11 },
+        { tk: 'SLCE3', nome: 'SLC Agrícola', w: 11 },
+        { tk: 'SMTO3', nome: 'São Martinho', w: 10 },
+      ],
+    },
+    {
+      id: 'b3-saude', market: 'BR', label: 'B3 · SAÚDE & EDUCAÇÃO',
+      ativos: [
+        { tk: 'RDOR3', nome: "Rede D'Or", w: 26 },
+        { tk: 'HAPV3', nome: 'Hapvida', w: 19 },
+        { tk: 'HYPE3', nome: 'Hypera', w: 16 },
+        { tk: 'FLRY3', nome: 'Fleury', w: 13 },
+        { tk: 'COGN3', nome: 'Cogna', w: 11 },
+        { tk: 'YDUQ3', nome: 'Yduqs', w: 10 },
+        { tk: 'ODPV3', nome: 'Odontoprev', w: 9 },
+      ],
+    },
+    {
+      id: 'b3-imob', market: 'BR', label: 'B3 · CONSTRUÇÃO & SHOPPINGS',
+      ativos: [
+        { tk: 'CYRE3', nome: 'Cyrela', w: 22 },
+        { tk: 'MULT3', nome: 'Multiplan', w: 20 },
+        { tk: 'ALOS3', nome: 'Allos', w: 17 },
+        { tk: 'IGTI11', nome: 'Iguatemi', w: 15 },
+        { tk: 'DIRR3', nome: 'Direcional', w: 14 },
+        { tk: 'MRVE3', nome: 'MRV', w: 12 },
+        { tk: 'EZTC3', nome: 'EZTEC', w: 11 },
+      ],
+    },
+    {
+      id: 'b3-tech', market: 'BR', label: 'B3 · TELECOM & TECH BR',
+      ativos: [
+        { tk: 'VIVT3', nome: 'Vivo', w: 28 },
+        { tk: 'TIMS3', nome: 'TIM', w: 22 },
+        { tk: 'TOTS3', nome: 'Totvs', w: 22 },
+        { tk: 'INTB3', nome: 'Intelbras', w: 14 },
+        { tk: 'LWSA3', nome: 'LWSA', w: 11 },
+      ],
+    },
+
+    // ================= EUA WALL STREET (7 setores, 76 ativos) =================
     {
       id: 'us-bigtech', market: 'US', label: 'EUA · BIG TECH & IA',
       ativos: [
-        { tk: 'NVDA', nome: 'NVIDIA', w: 22 },
-        { tk: 'AAPL', nome: 'Apple', w: 21 },
-        { tk: 'MSFT', nome: 'Microsoft', w: 20 },
-        { tk: 'AMZN', nome: 'Amazon', w: 16 },
-        { tk: 'META', nome: 'Meta', w: 14 },
-        { tk: 'GOOGL', nome: 'Alphabet', w: 15 },
-        { tk: 'AVGO', nome: 'Broadcom', w: 12 },
-        { tk: 'ORCL', nome: 'Oracle', w: 10 },
+        { tk: 'NVDA', nome: 'NVIDIA', w: 24 },
+        { tk: 'AAPL', nome: 'Apple', w: 23 },
+        { tk: 'MSFT', nome: 'Microsoft', w: 22 },
+        { tk: 'AMZN', nome: 'Amazon', w: 19 },
+        { tk: 'GOOGL', nome: 'Alphabet', w: 18 },
+        { tk: 'META', nome: 'Meta', w: 17 },
+        { tk: 'AVGO', nome: 'Broadcom', w: 15 },
+        { tk: 'ORCL', nome: 'Oracle', w: 13 },
+        { tk: 'NOW', nome: 'ServiceNow', w: 11 },
+        { tk: 'IBM', nome: 'IBM', w: 10 },
       ],
     },
     {
       id: 'us-semi', market: 'US', label: 'EUA · SEMICOND. & CLOUD',
       ativos: [
         { tk: 'TSM', nome: 'TSMC', w: 24 },
-        { tk: 'AMD', nome: 'AMD', w: 18 },
-        { tk: 'NFLX', nome: 'Netflix', w: 17 },
-        { tk: 'PLTR', nome: 'Palantir', w: 15 },
-        { tk: 'CRM', nome: 'Salesforce', w: 14 },
-        { tk: 'INTC', nome: 'Intel', w: 12 },
+        { tk: 'AMD', nome: 'AMD', w: 19 },
+        { tk: 'QCOM', nome: 'Qualcomm', w: 16 },
+        { tk: 'PLTR', nome: 'Palantir', w: 16 },
+        { tk: 'CRM', nome: 'Salesforce', w: 15 },
+        { tk: 'TXN', nome: 'Texas Instr.', w: 14 },
+        { tk: 'MU', nome: 'Micron', w: 14 },
+        { tk: 'AMAT', nome: 'Applied Mat.', w: 13 },
+        { tk: 'LRCX', nome: 'Lam Research', w: 12 },
+        { tk: 'KLAC', nome: 'KLA Corp', w: 11 },
+        { tk: 'INTC', nome: 'Intel', w: 11 },
+        { tk: 'SNOW', nome: 'Snowflake', w: 10 },
       ],
     },
     {
-      id: 'us-consumo', market: 'US', label: 'EUA · CONSUMO & AUTO',
+      id: 'us-consumo', market: 'US', label: 'EUA · CONSUMO, VAREJO & AUTO',
       ativos: [
-        { tk: 'TSLA', nome: 'Tesla', w: 28 },
+        { tk: 'TSLA', nome: 'Tesla', w: 26 },
         { tk: 'WMT', nome: 'Walmart', w: 22 },
         { tk: 'COST', nome: 'Costco', w: 19 },
         { tk: 'HD', nome: 'Home Depot', w: 17 },
+        { tk: 'PG', nome: 'Procter & G.', w: 16 },
+        { tk: 'KO', nome: 'Coca-Cola', w: 15 },
+        { tk: 'PEP', nome: 'PepsiCo', w: 14 },
         { tk: 'MCD', nome: "McDonald's", w: 14 },
+        { tk: 'LOW', nome: "Lowe's", w: 12 },
+        { tk: 'NKE', nome: 'Nike', w: 11 },
+        { tk: 'SBUX', nome: 'Starbucks', w: 11 },
+        { tk: 'TGT', nome: 'Target', w: 10 },
       ],
     },
     {
@@ -127,38 +211,75 @@
         { tk: 'UNH', nome: 'UnitedHealth', w: 22 },
         { tk: 'JNJ', nome: 'Johnson & J.', w: 19 },
         { tk: 'ABBV', nome: 'AbbVie', w: 17 },
-        { tk: 'MRK', nome: 'Merck', w: 14 },
+        { tk: 'MRK', nome: 'Merck', w: 15 },
+        { tk: 'TMO', nome: 'Thermo Fisher', w: 14 },
+        { tk: 'ABT', nome: 'Abbott', w: 13 },
+        { tk: 'ISRG', nome: 'Intuitive Surg.', w: 12 },
+        { tk: 'AMGN', nome: 'Amgen', w: 12 },
+        { tk: 'PFE', nome: 'Pfizer', w: 11 },
       ],
     },
     {
-      id: 'us-fin', market: 'US', label: 'EUA · FINANCEIRO',
+      id: 'us-fin', market: 'US', label: 'EUA · FINANCEIRO & PAGAM.',
       ativos: [
-        { tk: 'JPM', nome: 'JPMorgan', w: 28 },
+        { tk: 'JPM', nome: 'JPMorgan', w: 26 },
         { tk: 'V', nome: 'Visa', w: 22 },
-        { tk: 'MA', nome: 'Mastercard', w: 19 },
-        { tk: 'BAC', nome: 'Bank of America', w: 17 },
-        { tk: 'GS', nome: 'Goldman Sachs', w: 14 },
+        { tk: 'MA', nome: 'Mastercard', w: 20 },
+        { tk: 'BAC', nome: 'Bank of America', w: 18 },
+        { tk: 'WFC', nome: 'Wells Fargo', w: 16 },
+        { tk: 'GS', nome: 'Goldman Sachs', w: 15 },
+        { tk: 'MS', nome: 'Morgan Stanley', w: 14 },
+        { tk: 'BLK', nome: 'BlackRock', w: 14 },
+        { tk: 'AXP', nome: 'American Exp.', w: 13 },
+        { tk: 'C', nome: 'Citigroup', w: 12 },
+        { tk: 'SCHW', nome: 'Charles Schwab', w: 11 },
+        { tk: 'COIN', nome: 'Coinbase', w: 11 },
       ],
     },
     {
-      id: 'us-energia', market: 'US', label: 'EUA · ENERGIA & INDÚST.',
+      id: 'us-energia', market: 'US', label: 'EUA · ENERGIA & INDÚSTRIA',
       ativos: [
-        { tk: 'XOM', nome: 'ExxonMobil', w: 30 },
-        { tk: 'CVX', nome: 'Chevron', w: 24 },
-        { tk: 'CAT', nome: 'Caterpillar', w: 24 },
-        { tk: 'GE', nome: 'GE Aerospace', w: 22 },
+        { tk: 'XOM', nome: 'ExxonMobil', w: 26 },
+        { tk: 'CVX', nome: 'Chevron', w: 21 },
+        { tk: 'GE', nome: 'GE Aerospace', w: 19 },
+        { tk: 'CAT', nome: 'Caterpillar', w: 18 },
+        { tk: 'RTX', nome: 'RTX Corp', w: 16 },
+        { tk: 'UNP', nome: 'Union Pacific', w: 15 },
+        { tk: 'HON', nome: 'Honeywell', w: 14 },
+        { tk: 'COP', nome: 'ConocoPhillips', w: 14 },
+        { tk: 'BA', nome: 'Boeing', w: 13 },
+        { tk: 'SLB', nome: 'SLB', w: 11 },
       ],
     },
-    // Cripto 24h (Binance Spot USDT)
+    {
+      id: 'us-midia', market: 'US', label: 'EUA · MÍDIA, CYBER & GROWTH',
+      ativos: [
+        { tk: 'NFLX', nome: 'Netflix', w: 24 },
+        { tk: 'DIS', nome: 'Disney', w: 19 },
+        { tk: 'UBER', nome: 'Uber', w: 18 },
+        { tk: 'PANW', nome: 'Palo Alto', w: 16 },
+        { tk: 'CRWD', nome: 'CrowdStrike', w: 15 },
+        { tk: 'SHOP', nome: 'Shopify', w: 15 },
+        { tk: 'MELI', nome: 'MercadoLibre', w: 15 },
+        { tk: 'SPOT', nome: 'Spotify', w: 14 },
+        { tk: 'ABNB', nome: 'Airbnb', w: 13 },
+        { tk: 'MSTR', nome: 'Strategy', w: 13 },
+      ],
+    },
+
+    // ================= CRIPTO 24H — BINANCE SPOT (4 setores, 36 pares) =================
     {
       id: 'cr-majors', market: 'CRYPTO', label: 'CRIPTO · MAJORS 24H',
       ativos: [
-        { tk: 'BTC', pair: 'BTCUSDT', nome: 'Bitcoin', w: 32 },
-        { tk: 'ETH', pair: 'ETHUSDT', nome: 'Ethereum', w: 22 },
-        { tk: 'SOL', pair: 'SOLUSDT', nome: 'Solana', w: 15 },
-        { tk: 'BNB', pair: 'BNBUSDT', nome: 'BNB', w: 12 },
-        { tk: 'XRP', pair: 'XRPUSDT', nome: 'XRP', w: 10 },
-        { tk: 'ADA', pair: 'ADAUSDT', nome: 'Cardano', w: 9 },
+        { tk: 'BTC', pair: 'BTCUSDT', nome: 'Bitcoin', w: 30 },
+        { tk: 'ETH', pair: 'ETHUSDT', nome: 'Ethereum', w: 23 },
+        { tk: 'SOL', pair: 'SOLUSDT', nome: 'Solana', w: 17 },
+        { tk: 'BNB', pair: 'BNBUSDT', nome: 'BNB', w: 15 },
+        { tk: 'XRP', pair: 'XRPUSDT', nome: 'XRP', w: 14 },
+        { tk: 'ADA', pair: 'ADAUSDT', nome: 'Cardano', w: 12 },
+        { tk: 'TRX', pair: 'TRXUSDT', nome: 'TRON', w: 11 },
+        { tk: 'TON', pair: 'TONUSDT', nome: 'Toncoin', w: 11 },
+        { tk: 'BCH', pair: 'BCHUSDT', nome: 'Bitcoin Cash', w: 10 },
       ],
     },
     {
@@ -166,33 +287,60 @@
       ativos: [
         { tk: 'LINK', pair: 'LINKUSDT', nome: 'Chainlink', w: 24 },
         { tk: 'AAVE', pair: 'AAVEUSDT', nome: 'Aave', w: 20 },
-        { tk: 'UNI', pair: 'UNIUSDT', nome: 'Uniswap', w: 16 },
-        { tk: 'ENA', pair: 'ENAUSDT', nome: 'Ethena', w: 14 },
-        { tk: 'PENDLE', pair: 'PENDLEUSDT', nome: 'Pendle', w: 13 },
+        { tk: 'UNI', pair: 'UNIUSDT', nome: 'Uniswap', w: 17 },
+        { tk: 'ENA', pair: 'ENAUSDT', nome: 'Ethena', w: 15 },
+        { tk: 'PENDLE', pair: 'PENDLEUSDT', nome: 'Pendle', w: 14 },
         { tk: 'LDO', pair: 'LDOUSDT', nome: 'Lido', w: 13 },
+        { tk: 'INJ', pair: 'INJUSDT', nome: 'Injective', w: 13 },
+        { tk: 'MKR', pair: 'MKRUSDT', nome: 'Maker', w: 12 },
+        { tk: 'CRV', pair: 'CRVUSDT', nome: 'Curve', w: 11 },
       ],
     },
     {
-      id: 'cr-l1', market: 'CRYPTO', label: 'CRIPTO · ALTA BETA & L1',
+      id: 'cr-l1', market: 'CRYPTO', label: 'CRIPTO · LAYER 1 & LAYER 2',
       ativos: [
-        { tk: 'DOGE', pair: 'DOGEUSDT', nome: 'Dogecoin', w: 22 },
-        { tk: 'SUI', pair: 'SUIUSDT', nome: 'Sui', w: 20 },
-        { tk: 'AVAX', pair: 'AVAXUSDT', nome: 'Avalanche', w: 18 },
-        { tk: 'NEAR', pair: 'NEARUSDT', nome: 'Near', w: 15 },
-        { tk: 'ONDO', pair: 'ONDOUSDT', nome: 'Ondo', w: 13 },
-        { tk: 'PEPE', pair: 'PEPEUSDT', nome: 'Pepe', w: 12 },
+        { tk: 'SUI', pair: 'SUIUSDT', nome: 'Sui', w: 22 },
+        { tk: 'AVAX', pair: 'AVAXUSDT', nome: 'Avalanche', w: 20 },
+        { tk: 'NEAR', pair: 'NEARUSDT', nome: 'Near', w: 17 },
+        { tk: 'APT', pair: 'APTUSDT', nome: 'Aptos', w: 15 },
+        { tk: 'ARB', pair: 'ARBUSDT', nome: 'Arbitrum', w: 14 },
+        { tk: 'OP', pair: 'OPUSDT', nome: 'Optimism', w: 13 },
+        { tk: 'DOT', pair: 'DOTUSDT', nome: 'Polkadot', w: 13 },
+        { tk: 'ATOM', pair: 'ATOMUSDT', nome: 'Cosmos', w: 12 },
+        { tk: 'SEI', pair: 'SEIUSDT', nome: 'Sei', w: 11 },
+      ],
+    },
+    {
+      id: 'cr-ai', market: 'CRYPTO', label: 'CRIPTO · IA, RWA & ALTA BETA',
+      ativos: [
+        { tk: 'ONDO', pair: 'ONDOUSDT', nome: 'Ondo', w: 20 },
+        { tk: 'RENDER', pair: 'RENDERUSDT', nome: 'Render', w: 19 },
+        { tk: 'FET', pair: 'FETUSDT', nome: 'Fetch AI', w: 17 },
+        { tk: 'TAO', pair: 'TAOUSDT', nome: 'Bittensor', w: 17 },
+        { tk: 'DOGE', pair: 'DOGEUSDT', nome: 'Dogecoin', w: 20 },
+        { tk: 'PEPE', pair: 'PEPEUSDT', nome: 'Pepe', w: 16 },
+        { tk: 'SHIB', pair: 'SHIBUSDT', nome: 'Shiba Inu', w: 14 },
+        { tk: 'WIF', pair: 'WIFUSDT', nome: 'dogwifhat', w: 13 },
+        { tk: 'TIA', pair: 'TIAUSDT', nome: 'Celestia', w: 13 },
       ],
     },
   ];
 
+  const KNOWN_SET = new Set(SETORES.flatMap(s => s.ativos.map(a => a.tk)));
   const ALL_CRYPTO_PAIRS = SETORES.filter(s => s.market === 'CRYPTO')
     .flatMap(s => s.ativos.map(a => a.pair))
     .filter(Boolean);
 
+  const isDesktopInicial = () => (typeof root.innerWidth === 'number' ? root.innerWidth >= 1024 : false);
+
   const st = {
     filtro: 'ALL', // ALL | BR | US | CRYPTO
+    densidade: isDesktopInicial() ? 'ALL' : 'TOP', // TOP (compacto mobile) | ALL (todos ~196+ ativos)
+    busca: '',
     modoTV: false,
     quotes: new Map(), // tk -> { px, chg, src, ts, dir }
+    extrasBR: new Map(), // descobertos dinamicamente dos caches do app
+    extrasUS: new Map(),
     fontesAtivas: new Set(),
     ws: null,
     timer: null,
@@ -243,6 +391,15 @@
     };
   }
 
+  function registrarExtra(tk, nome, mkt) {
+    if (!tk || KNOWN_SET.has(tk)) return;
+    if (mkt === 'BR' && /^[A-Z]{4}(?:3|4|5|6|11)$/.test(tk) && !st.extrasBR.has(tk) && st.extrasBR.size < 60) {
+      st.extrasBR.set(tk, { tk, nome: nome || tk, w: 10 });
+    } else if (mkt === 'US' && /^[A-Z]{1,5}$/.test(tk) && !st.extrasUS.has(tk) && st.extrasUS.size < 60) {
+      st.extrasUS.set(tk, { tk, nome: nome || tk, w: 10 });
+    }
+  }
+
   function setQuote(tk, px, chg, src) {
     const key = String(tk || '').toUpperCase().replace(/USDT$/, '');
     if (!key) return false;
@@ -280,6 +437,7 @@
           let d1 = num(row.d1 ?? row.var);
           if (d1 === null && px > 0 && num(row.fec) > 0) d1 = (px / num(row.fec) - 1) * 100;
           if (px > 0 || d1 !== null) {
+            registrarExtra(tk, row.n || row.nome || tk, 'BR');
             if (setQuote(tk, px, d1, 'Profit')) mudou = true;
           }
         }
@@ -323,24 +481,28 @@
       }
     } catch {}
 
-    // c) Caches já carregados em CQ.d (Cotações B3, EUA, Cripto)
+    // c) Caches já carregados em CQ.d (Cotações B3, EUA, Cripto) + descoberta dinâmica
     try {
       const d = root.CQ?.d || {};
-      for (const bag of Object.values(d)) {
+      for (const [aba, bag] of Object.entries(d)) {
         const itens = Array.isArray(bag?.itens) ? bag.itens : [];
+        const mkt = aba === 'br' ? 'BR' : (aba === 'us' ? 'US' : null);
         for (const it of itens) {
           const tk = String(it?.c || it?.tk || it?.ticker || '').toUpperCase().replace(/\.SA$/, '').replace(/-USD$/, '');
           if (!tk) continue;
           const px = num(it.px ?? it.ult ?? it.p);
           const d1 = num(it.d1 ?? it.var ?? it.chg);
-          if ((px > 0 || d1 !== null) && !st.quotes.has(tk)) {
-            if (setQuote(tk, px, d1, 'Worker')) mudou = true;
+          if (px > 0 || d1 !== null) {
+            if (mkt) registrarExtra(tk, it.n || it.nome || tk, mkt);
+            if (!st.quotes.has(tk)) {
+              if (setQuote(tk, px, d1, 'Worker')) mudou = true;
+            }
           }
         }
       }
     } catch {}
 
-    // d) DiarioMarketData / TapeLiveQuote
+    // d) DiarioMarketData
     try {
       const md = root.DiarioMarketData;
       if (md && typeof md.get === 'function') {
@@ -361,38 +523,46 @@
     return mudou;
   }
 
-  /* 2. Fetch Worker (B3 + EUA) + Binance REST 24h (Cripto) */
+  /* 2. Fetch Worker (B3 + EUA em lotes) + Binance REST 24h (36 pares Cripto) */
   async function carregarRemoto(forca) {
     if (st.busy) return;
     if (!forca && Date.now() - st.lastFetch < 25000) return;
     st.busy = true;
     st.lastFetch = Date.now();
     try {
-      const brTks = SETORES.filter(s => s.market === 'BR').flatMap(s => s.ativos.map(a => a.tk));
-      const usTks = SETORES.filter(s => s.market === 'US').flatMap(s => s.ativos.map(a => a.tk));
+      const todosEq = SETORES.filter(s => s.market === 'BR' || s.market === 'US').flatMap(s => s.ativos.map(a => a.tk));
+      const lotes = [];
+      for (let i = 0; i < todosEq.length; i += 55) lotes.push(todosEq.slice(i, i + 55));
+
       const reqs = [
         fetch(`${WORKER_BASE}/v1/macro?aba=br`, { credentials: 'omit', signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null),
         fetch(`${WORKER_BASE}/v1/macro?aba=us`, { credentials: 'omit', signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null),
-        fetch(`${WORKER_BASE}/v1/cotacoes-ativos?tickers=${encodeURIComponent([...brTks, ...usTks].join(','))}`, { credentials: 'omit', signal: AbortSignal.timeout(8500) }).then(r => r.ok ? r.json() : null).catch(() => null),
         fetch(BINANCE_REST + encodeURIComponent(JSON.stringify(ALL_CRYPTO_PAIRS)), { credentials: 'omit', signal: AbortSignal.timeout(7000) }).then(r => r.ok ? r.json() : null).catch(() => null),
+        ...lotes.map(lote =>
+          fetch(`${WORKER_BASE}/v1/cotacoes-ativos?tickers=${encodeURIComponent(lote.join(','))}`, { credentials: 'omit', signal: AbortSignal.timeout(8500) })
+            .then(r => r.ok ? r.json() : null)
+            .catch(() => null)
+        ),
       ];
-      const [mBr, mUs, cotAtivos, binArr] = await Promise.all(reqs);
+      const [mBr, mUs, binArr, ...cotLotes] = await Promise.all(reqs);
 
-      const ingerirLista = (lista, src) => {
+      const ingerirLista = (lista, src, mktExtra) => {
         if (!Array.isArray(lista)) return;
         for (const it of lista) {
           const tk = String(it?.c || it?.tk || it?.ticker || it?.symbol || '').toUpperCase().replace(/\.SA$/, '').replace(/-USD$/, '');
           if (!tk) continue;
+          if (mktExtra) registrarExtra(tk, it.n || it.nome || tk, mktExtra);
           const prev = st.quotes.get(tk);
           if (prev && prev.src === 'Profit' && Date.now() - prev.ts < 60000) continue;
           setQuote(tk, it.px ?? it.ult ?? it.p ?? it.price, it.d1 ?? it.var ?? it.chg ?? it.changePct, src);
         }
       };
 
-      ingerirLista(mBr?.itens, 'Worker');
-      ingerirLista(mUs?.itens, 'Worker');
-      if (cotAtivos) {
-        if (Array.isArray(cotAtivos.itens)) ingerirLista(cotAtivos.itens, 'Worker');
+      ingerirLista(mBr?.itens, 'Worker', 'BR');
+      ingerirLista(mUs?.itens, 'Worker', 'US');
+      for (const cotAtivos of cotLotes) {
+        if (!cotAtivos) continue;
+        if (Array.isArray(cotAtivos.itens)) ingerirLista(cotAtivos.itens, 'Worker', null);
         else if (cotAtivos.cotacoes && typeof cotAtivos.cotacoes === 'object') {
           for (const [tk, v] of Object.entries(cotAtivos.cotacoes)) {
             const prev = st.quotes.get(tk.toUpperCase());
@@ -414,7 +584,7 @@
     }
   }
 
-  /* 3. Binance WebSocket em tempo real (apenas enquanto a aba Mapa de Calor estiver visível) */
+  /* 3. Binance WebSocket em tempo real (36 pares, fecha automaticamente ao sair da aba) */
   function iniciarBinanceWS() {
     if (st.ws || typeof root.WebSocket !== 'function') return;
     try {
@@ -450,8 +620,32 @@
     }
   }
 
+  function montarSetoresComExtras() {
+    const base = SETORES.slice();
+    if (st.densidade === 'ALL') {
+      if (st.extrasBR.size) base.push({ id: 'b3-outros', market: 'BR', label: 'B3 · OUTROS ATIVOS', ativos: [...st.extrasBR.values()] });
+      if (st.extrasUS.size) base.push({ id: 'us-outros', market: 'US', label: 'EUA · OUTROS ATIVOS', ativos: [...st.extrasUS.values()] });
+    }
+    return base;
+  }
+
+  function totalAtivosCatalogo() {
+    return SETORES.reduce((acc, s) => acc + s.ativos.length, 0) + st.extrasBR.size + st.extrasUS.size;
+  }
+
   function setoresVisiveis() {
-    return st.filtro === 'ALL' ? SETORES : SETORES.filter(s => s.market === st.filtro);
+    const q = String(st.busca || '').trim().toUpperCase();
+    const lista = montarSetoresComExtras().filter(s => st.filtro === 'ALL' || s.market === st.filtro);
+    return lista.map(sec => {
+      let ativos = sec.ativos;
+      if (q) {
+        const secMatch = sec.label.toUpperCase().includes(q);
+        if (!secMatch) ativos = ativos.filter(a => a.tk.includes(q) || a.nome.toUpperCase().includes(q));
+      } else if (st.densidade === 'TOP') {
+        ativos = ativos.slice(0, 6);
+      }
+      return ativos.length ? { ...sec, ativos } : null;
+    }).filter(Boolean);
   }
 
   function calcularAmplitude() {
@@ -484,7 +678,7 @@
 .mc1599-srcs{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .mc1599-src{font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:rgba(34,197,94,.12);color:#4ade80;border:1px solid rgba(34,197,94,.28);letter-spacing:.2px}
 .mc1599-src.idle{background:rgba(148,163,184,.1);color:#94a3b8;border-color:rgba(148,163,184,.2)}
-.mc1599-ctrl{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mc1599-ctrl{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 0 4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .mc1599-ctrl::-webkit-scrollbar{display:none}
 .mc1599-pills{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;flex-shrink:0}
 .mc1599-pill{background:rgba(255,255,255,.04);color:var(--tx,#cbd5e1);border:1px solid rgba(148,163,184,.2);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
@@ -492,6 +686,9 @@
 .mc1599-acts{display:flex;align-items:center;gap:5px;flex-shrink:0}
 .mc1599-btn{background:rgba(255,255,255,.05);color:var(--tx,#cbd5e1);border:1px solid rgba(148,163,184,.22);border-radius:8px;padding:5px 9px;font-size:11px;font-weight:600;white-space:nowrap;cursor:pointer}
 .mc1599-btn.on{border-color:#facc15;color:#facc15;background:rgba(234,179,8,.14)}
+.mc1599-search-row{display:flex;align-items:center;gap:6px;padding:2px 0 6px}
+.mc1599-search{flex:1;background:rgba(255,255,255,.04);color:var(--tx,#e6edf3);border:1px solid rgba(148,163,184,.2);border-radius:8px;padding:6px 10px;font-size:12px;outline:none}
+.mc1599-search:focus{border-color:rgba(234,179,8,.6)}
 .mc1599-grid{display:grid;grid-template-columns:1fr;gap:8px;padding:4px 0 8px}
 @media(min-width:640px){.mc1599-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 @media(min-width:1024px){.mc1599-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}}
@@ -499,8 +696,8 @@
 .mc1599-sec{background:rgba(15,20,30,.55);border:1px solid rgba(148,163,184,.14);border-radius:10px;padding:6px}
 .mc1599-shd{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:800;letter-spacing:.5px;color:#94a3b8;padding:0 2px 5px;text-transform:uppercase}
 .mc1599-tiles{display:flex;flex-wrap:wrap;gap:4px}
-.mc1599-tile{flex:1 1 calc(33.33% - 4px);min-width:74px;min-height:54px;border-radius:7px;padding:6px 5px;border:1px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;transition:transform .12s ease,filter .18s ease;position:relative;overflow:hidden}
-.mc1599-tile.lg{flex:1 1 calc(48% - 4px);min-height:62px}
+.mc1599-tile{flex:1 1 calc(33.33% - 4px);min-width:72px;min-height:52px;border-radius:7px;padding:5px 4px;border:1px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;transition:transform .12s ease,filter .18s ease;position:relative;overflow:hidden}
+.mc1599-tile.lg{flex:1 1 calc(48% - 4px);min-height:60px}
 .mc1599-tile:active{transform:scale(.97)}
 .mc1599-tile:hover{filter:brightness(1.12)}
 .mc1599-tk{font-size:12px;font-weight:800;letter-spacing:.2px;line-height:1.15}
@@ -512,10 +709,10 @@
 .mc1599-scale{flex:1;height:5px;border-radius:999px;background:linear-gradient(90deg,#dc2626 0%,#7f1d1d 35%,#334155 50%,#14532d 65%,#16a34a 100%)}
 .mc1599-tv{min-height:540px;border-radius:10px;overflow:hidden;border:1px solid rgba(148,163,184,.16);margin-top:6px}
 @media(max-width:639px){
-  .mc1599-sec{border-radius:8px;padding:5px;border-left:0;border-right:0;border-radius:0;background:transparent}
+  .mc1599-sec{padding:5px 2px;border-left:0;border-right:0;border-radius:0;background:transparent}
   .mc1599-grid{gap:4px}
-  .mc1599-tile{min-height:48px;padding:5px 3px}
-  .mc1599-tile.lg{min-height:54px}
+  .mc1599-tile{min-height:46px;padding:4px 3px}
+  .mc1599-tile.lg{min-height:52px}
 }
 `;
     doc.head.appendChild(el);
@@ -523,6 +720,9 @@
 
   function renderHtml() {
     injetarCSS();
+    const secs = setoresVisiveis();
+    const visCount = secs.reduce((a, s) => a + s.ativos.length, 0);
+    const totCount = totalAtivosCatalogo();
     const amp = calcularAmplitude();
     const mediaCls = amp.media > 0 ? 'up' : amp.media < 0 ? 'dn' : 'mut';
     const srcs = ['Profit', 'Binance', 'Finnhub', 'Worker'].map(s => {
@@ -539,33 +739,35 @@
 
     const corpo = st.modoTV
       ? `<div class="mc1599-tv" id="mc1599-tv-slot"></div>`
-      : `<div class="mc1599-grid">${setoresVisiveis().map(sec => {
-          const medSec = (() => {
-            let s = 0, c = 0;
-            for (const a of sec.ativos) {
-              const q = st.quotes.get(a.tk);
-              if (q && Number.isFinite(q.chg)) { s += q.chg; c++; }
-            }
-            return c ? s / c : null;
-          })();
-          const sCls = medSec > 0 ? 'color:#4ade80' : medSec < 0 ? 'color:#f87171' : '';
-          return `<section class="mc1599-sec" data-mc-sec="${sec.id}">
-            <div class="mc1599-shd"><span>${esc(sec.label)}</span><span style="${sCls}">${fmtChg(medSec)}</span></div>
-            <div class="mc1599-tiles">${sec.ativos.map((a, idx) => {
-              const q = st.quotes.get(a.tk);
-              const cor = corTile(q?.chg, sec.market);
-              const lg = idx < 2 && a.w >= 22 ? ' lg' : '';
-              const title = `${a.nome} (${a.tk})${q?.px ? ' · ' + fmtPx(q.px, sec.market) : ''}${q?.src ? ' · ' + q.src : ''}`;
-              return `<button type="button" class="mc1599-tile${lg}" data-mc-tk="${esc(a.tk)}" data-mc-mkt="${sec.market}" title="${esc(title)}" style="background:${cor.bg};color:${cor.fg};border-color:${cor.bd}">
-                <span class="mc1599-tk">${esc(a.tk)}</span>
-                <span class="mc1599-chg">${fmtChg(q?.chg)}</span>
-                <span class="mc1599-px">${q?.px ? esc(fmtPx(q.px, sec.market)) : ''}</span>
-              </button>`;
-            }).join('')}</div>
-          </section>`;
-        }).join('')}</div>
-        <div class="mc1599-leg"><span>−3%</span><div class="mc1599-scale"></div><span>+3%</span></div>
-        <div class="sm mut" style="text-align:center;font-size:11px;padding:4px 0 8px">Toque em qualquer bloco para abrir a Ficha do ativo · Tempo real via Profit, Binance, Finnhub e Worker.</div>`;
+      : (secs.length
+        ? `<div class="mc1599-grid">${secs.map(sec => {
+            const medSec = (() => {
+              let s = 0, c = 0;
+              for (const a of sec.ativos) {
+                const q = st.quotes.get(a.tk);
+                if (q && Number.isFinite(q.chg)) { s += q.chg; c++; }
+              }
+              return c ? s / c : null;
+            })();
+            const sCls = medSec > 0 ? 'color:#4ade80' : medSec < 0 ? 'color:#f87171' : '';
+            return `<section class="mc1599-sec" data-mc-sec="${sec.id}">
+              <div class="mc1599-shd"><span>${esc(sec.label)} (${sec.ativos.length})</span><span style="${sCls}">${fmtChg(medSec)}</span></div>
+              <div class="mc1599-tiles">${sec.ativos.map((a, idx) => {
+                const q = st.quotes.get(a.tk);
+                const cor = corTile(q?.chg, sec.market);
+                const lg = idx < 2 && a.w >= 22 ? ' lg' : '';
+                const title = `${a.nome} (${a.tk})${q?.px ? ' · ' + fmtPx(q.px, sec.market) : ''}${q?.src ? ' · ' + q.src : ''}`;
+                return `<button type="button" class="mc1599-tile${lg}" data-mc-tk="${esc(a.tk)}" data-mc-mkt="${sec.market}" title="${esc(title)}" style="background:${cor.bg};color:${cor.fg};border-color:${cor.bd}">
+                  <span class="mc1599-tk">${esc(a.tk)}</span>
+                  <span class="mc1599-chg">${fmtChg(q?.chg)}</span>
+                  <span class="mc1599-px">${q?.px ? esc(fmtPx(q.px, sec.market)) : ''}</span>
+                </button>`;
+              }).join('')}</div>
+            </section>`;
+          }).join('')}</div>
+          <div class="mc1599-leg"><span>−3%</span><div class="mc1599-scale"></div><span>+3%</span></div>
+          <div class="sm mut" style="text-align:center;font-size:11px;padding:4px 0 8px">Exibindo ${visCount} de ${totCount} ativos · Toque em qualquer bloco para abrir a Ficha · Profit, Binance, Finnhub e Worker.</div>`
+        : `<div class="sm mut" style="padding:18px 8px;text-align:center">Nenhum ativo encontrado para "${esc(st.busca)}".</div>`);
 
     return `<div class="mc1599" id="mc1599-root">
       <div class="mc1599-bar">
@@ -578,22 +780,32 @@
       <div class="mc1599-ctrl">
         <div class="mc1599-pills">${filtros}</div>
         <div class="mc1599-acts">
+          <button type="button" class="mc1599-btn${st.densidade === 'ALL' ? ' on' : ''}" data-mc-dens title="Alternar entre principais e todos os ativos">${st.densidade === 'ALL' ? `Todos (${totCount})` : `Principais · +${Math.max(0, totCount - visCount)}`}</button>
           <button type="button" class="mc1599-btn${st.modoTV ? ' on' : ''}" data-mc-tv title="Alternar mapa TradingView">TV</button>
           <button type="button" class="mc1599-btn" data-mc-rf title="Atualizar agora">↻</button>
           <button type="button" class="mc1599-btn" data-mc-print title="Baixar Print PNG">Print</button>
         </div>
       </div>
+      ${st.modoTV ? '' : `<div class="mc1599-search-row"><input type="search" class="mc1599-search" data-mc-busca value="${esc(st.busca)}" placeholder="Filtrar ticker ou setor (ex.: PETR4, NVDA, BTC, Bancos…)" autocomplete="off"></div>`}
       ${corpo}
     </div>`;
   }
 
-  function atualizarDOM() {
+  function atualizarDOM(preservarFocoBusca) {
     const el = doc.getElementById('mc1599-root');
     if (!el) return;
+    let selStart = null;
+    if (preservarFocoBusca && doc.activeElement?.matches?.('[data-mc-busca]')) {
+      selStart = doc.activeElement.selectionStart;
+    }
     const tmp = doc.createElement('div');
     tmp.innerHTML = renderHtml();
     const novo = tmp.firstElementChild;
     if (novo) el.replaceWith(novo);
+    if (selStart !== null) {
+      const inp = doc.querySelector('#mc1599-root [data-mc-busca]');
+      if (inp) { inp.focus(); try { inp.setSelectionRange(selStart, selStart); } catch {} }
+    }
     if (st.modoTV) montarWidgetTV();
   }
 
@@ -769,12 +981,19 @@
             if (!doc.getElementById('mc1599-root')) pararStreams();
             return;
           }
-          if (lerCachesLocais()) atualizarDOM();
+          if (lerCachesLocais()) atualizarDOM(true);
           carregarRemoto(false);
         }, 12000);
       }
     }
   }
+
+  doc.addEventListener('input', ev => {
+    const inp = ev.target?.closest?.('#mc1599-root [data-mc-busca]');
+    if (!inp) return;
+    st.busca = inp.value || '';
+    atualizarDOM(true);
+  });
 
   doc.addEventListener('click', ev => {
     const rootEl = ev.target?.closest?.('#mc1599-root');
@@ -782,13 +1001,19 @@
     const flt = ev.target.closest('[data-mc-flt]');
     if (flt) {
       st.filtro = flt.dataset.mcFlt || 'ALL';
-      atualizarDOM();
+      atualizarDOM(false);
+      return;
+    }
+    const dens = ev.target.closest('[data-mc-dens]');
+    if (dens) {
+      st.densidade = st.densidade === 'ALL' ? 'TOP' : 'ALL';
+      atualizarDOM(false);
       return;
     }
     const tv = ev.target.closest('[data-mc-tv]');
     if (tv) {
       st.modoTV = !st.modoTV;
-      atualizarDOM();
+      atualizarDOM(false);
       return;
     }
     const rf = ev.target.closest('[data-mc-rf]');
@@ -817,6 +1042,7 @@
   root.DiarioMapaCalor = Object.freeze({
     VERSION: 'v1599',
     SETORES,
+    totalAtivosCatalogo,
     view,
     mount,
     pararStreams,
