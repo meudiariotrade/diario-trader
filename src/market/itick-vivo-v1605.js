@@ -44,6 +44,7 @@
           state.temTokenItick = !!j.temTokenItick;
           state.fontes = j.fontes || {};
           state.ts = Date.now();
+          try { root.dispatchEvent(new CustomEvent('diario:pulso-vivo', { detail: { fonte: 'itick', em: state.ts } })); } catch (_) {}
         }
       }
     } catch (_) {}

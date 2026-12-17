@@ -466,6 +466,9 @@
         if (s.market !== 'US') continue;
         for (const a of s.ativos) {
           const fh = pxMap['FH:' + a.tk] || root.DiarioFinnhubAnalises?.get?.(a.tk);
+          if (fh && fh.d1 == null && fh.chg == null && fh.px > 0 && root.FH?.pc?.[a.tk] > 0) {
+            fh.d1 = ((fh.px - root.FH.pc[a.tk]) / root.FH.pc[a.tk]) * 100;
+          }
           if (!fh) continue;
           const px = num(fh.price ?? fh.px ?? fh.ult ?? fh.c);
           const prev = st.quotes.get(a.tk);
@@ -535,8 +538,8 @@
       for (let i = 0; i < todosEq.length; i += 55) lotes.push(todosEq.slice(i, i + 55));
 
       const reqs = [
-        fetch(`${WORKER_BASE}/v1/macro?aba=br`, { credentials: 'omit', signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null),
-        fetch(`${WORKER_BASE}/v1/macro?aba=us`, { credentials: 'omit', signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch(`${WORKER_BASE}/v1/macro?modo=cotacoes&aba=br`, { credentials: 'omit', signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch(`${WORKER_BASE}/v1/macro?modo=cotacoes&aba=us`, { credentials: 'omit', signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null),
         fetch(BINANCE_REST + encodeURIComponent(JSON.stringify(ALL_CRYPTO_PAIRS)), { credentials: 'omit', signal: AbortSignal.timeout(7000) }).then(r => r.ok ? r.json() : null).catch(() => null),
         ...lotes.map(lote =>
           fetch(`${WORKER_BASE}/v1/cotacoes-ativos?tickers=${encodeURIComponent(lote.join(','))}`, { credentials: 'omit', signal: AbortSignal.timeout(8500) })
@@ -563,11 +566,17 @@
       for (const cotAtivos of cotLotes) {
         if (!cotAtivos) continue;
         if (Array.isArray(cotAtivos.itens)) ingerirLista(cotAtivos.itens, 'Worker', null);
-        else if (cotAtivos.cotacoes && typeof cotAtivos.cotacoes === 'object') {
-          for (const [tk, v] of Object.entries(cotAtivos.cotacoes)) {
-            const prev = st.quotes.get(tk.toUpperCase());
-            if (prev && prev.src === 'Profit' && Date.now() - prev.ts < 60000) continue;
-            setQuote(tk, v?.px ?? v?.ult ?? v?.p ?? v?.price, v?.d1 ?? v?.var ?? v?.chg ?? v?.changePct, 'Worker');
+        else {
+          const mapa = cotAtivos.cotacoes || cotAtivos.ativos || cotAtivos.dados || (typeof cotAtivos === 'object' ? cotAtivos : null);
+          if (mapa && typeof mapa === 'object') {
+            for (const [tk, v] of Object.entries(mapa)) {
+              if (!v || typeof v !== 'object') continue;
+              const prev = st.quotes.get(tk.toUpperCase());
+              if (prev && prev.src === 'Profit' && Date.now() - prev.ts < 60000) continue;
+              const pxV = v?.px ?? v?.ult ?? v?.p ?? v?.price ?? v?.close;
+              const d1V = v?.d1 ?? v?.var ?? v?.chg ?? v?.changePct ?? v?.change;
+              if (pxV != null || d1V != null) setQuote(tk, pxV, d1V, 'Worker');
+            }
           }
         }
       }
@@ -695,9 +704,17 @@
 @media(min-width:1400px){.mc1599-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
 .mc1599-sec{background:rgba(15,20,30,.55);border:1px solid rgba(148,163,184,.14);border-radius:10px;padding:6px}
 .mc1599-shd{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:800;letter-spacing:.5px;color:#94a3b8;padding:0 2px 5px;text-transform:uppercase}
-.mc1599-tiles{display:flex;flex-wrap:wrap;gap:4px}
-.mc1599-tile{flex:1 1 calc(33.33% - 4px);min-width:72px;min-height:52px;border-radius:7px;padding:5px 4px;border:1px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;transition:transform .12s ease,filter .18s ease;position:relative;overflow:hidden}
-.mc1599-tile.lg{flex:1 1 calc(48% - 4px);min-height:60px}
+.mc1599-tiles{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+@media(min-width:540px){.mc1599-tiles{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))!important}}
+#mc1599-root button.mc1599-tile,.mc1599-tile{min-width:0!important;width:100%!important;height:auto!important;min-height:64px!important;max-height:none!important;border-radius:9px!important;padding:8px 5px!important;border:1px solid transparent!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;text-align:center!important;white-space:normal!important;line-height:1.18!important;cursor:pointer;transition:transform .12s,filter .12s;overflow:hidden!important;box-sizing:border-box!important}
+#mc1599-root button.mc1599-tile.lg,.mc1599-tile.lg{min-height:68px!important}
+#mc1599-root .mc1599-tk{display:block!important;font-size:12px!important;font-weight:800!important;line-height:1.15!important;white-space:nowrap!important}
+#mc1599-root .mc1599-chg{display:block!important;font-size:11px!important;font-weight:700!important;line-height:1.15!important;white-space:nowrap!important;margin-top:1px!important}
+#mc1599-root .mc1599-px{display:block!important;font-size:10px!important;opacity:.88!important;line-height:1.15!important;white-space:nowrap!important;margin-top:1px!important}
+/* v1606: submenu de Mercado sempre em 1 linha rolável no mobile */
+nav[aria-label*="Mercado"], .mkt-tabs, .subtabs:has([data-mkt]), div:has(> [data-mtab="mc"]), div:has(> button[data-mtab="mc"]){display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;white-space:nowrap!important;gap:4px!important;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+nav[aria-label*="Mercado"]::-webkit-scrollbar, .mkt-tabs::-webkit-scrollbar, div:has(> [data-mtab="mc"])::-webkit-scrollbar{display:none}
+nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="mc"]) > button{flex:0 0 auto!important;white-space:nowrap!important}
 .mc1599-tile:active{transform:scale(.97)}
 .mc1599-tile:hover{filter:brightness(1.12)}
 .mc1599-tk{font-size:12px;font-weight:800;letter-spacing:.2px;line-height:1.15}
@@ -711,8 +728,8 @@
 @media(max-width:639px){
   .mc1599-sec{padding:5px 2px;border-left:0;border-right:0;border-radius:0;background:transparent}
   .mc1599-grid{gap:4px}
-  .mc1599-tile{min-height:46px;padding:4px 3px}
-  .mc1599-tile.lg{min-height:52px}
+  .mc1599-tile{min-height:64px!important;padding:8px 5px!important}
+  .mc1599-tile.lg{min-height:68px!important}
 }
 `;
     doc.head.appendChild(el);
@@ -941,21 +958,28 @@
 
   function abrirAtivo(tk, mkt) {
     try {
-      if (mkt === 'CRYPTO' && typeof root.DiarioAnalises?.abrirCripto === 'function') {
-        root.DiarioAnalises.abrirCripto(tk);
+      const limpo = String(tk || '').trim().toUpperCase().replace(/\.SA$/, '').replace(/USDT$/i, '');
+      if (!limpo) return;
+      if (mkt === 'CRYPTO') {
+        if (typeof root.DiarioCriptoFicha?.abrir === 'function') {
+          root.DiarioCriptoFicha.abrir(limpo);
+          return;
+        }
+        if (typeof root.DiarioAnalises?.abrirBusca949 === 'function') {
+          root.DiarioAnalises.abrirBusca949('geral', limpo);
+          return;
+        }
+      }
+      if (typeof root.DiarioAnalises?.abrirFicha === 'function') {
+        root.DiarioAnalises.abrirFicha(limpo);
         return;
       }
-      if (mkt === 'US' && typeof root.DiarioAnalises?.abrirUs === 'function') {
-        root.DiarioAnalises.abrirUs(tk);
+      if (typeof root.DiarioAnalises?.abrirBusca949 === 'function') {
+        const tipo = mkt === 'US' ? 'us' : 'ativo';
+        root.DiarioAnalises.abrirBusca949(tipo, limpo);
         return;
       }
-      if (typeof root.DiarioAnalises?.abrirAtivo === 'function') {
-        root.DiarioAnalises.abrirAtivo(tk);
-        return;
-      }
-      if (typeof root.irPara === 'function') {
-        root.irPara('analises');
-      }
+      if (typeof root.irPara === 'function') root.irPara('analises');
     } catch {}
   }
 

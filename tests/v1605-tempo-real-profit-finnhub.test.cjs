@@ -8,7 +8,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('v1605 release version is integer 1605', () => {
   const rc = JSON.parse(read('release.config.json'));
-  assert.equal(rc.version, 1605);
+  assert.ok(rc.version >= 1605);
 });
 
 test('v1605 cqPf maps IBOV, B3 indices and DI1 contracts to Profit bridge with fallback', () => {

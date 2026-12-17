@@ -8412,15 +8412,18 @@ try {
       for (const a of links) {
         if (!a.dataset.dt968Done) {
           a.dataset.dt968Done = "1";
-          const titleDiv = [...a.children].find((ch) => ch.tagName === "DIV" && !ch.classList.contains("sm") && !ch.classList.contains("dt968-badges"));
+          const isWire1599 = a.classList.contains("wire1599-card") || !!a.querySelector(".mtv-ecard-row");
+          const titleDiv = isWire1599
+            ? a.querySelector(".wire1599-title")
+            : [...a.children].find((ch) => ch.tagName === "DIV" && !ch.classList.contains("sm") && !ch.classList.contains("dt968-badges") && !ch.classList.contains("mtv-ecard-row"));
           const metaDiv = a.querySelector(".sm.mut, .mut.sm");
           const cartTag = a.querySelector(".dt962-tag-cart");
           const rawMeta = (metaDiv?.childNodes?.[0]?.textContent || metaDiv?.textContent || "").trim();
           const rawHeadTxt = titleDiv?.textContent || "";
-          const isUrg = !!titleDiv?.querySelector("span") || /^(?:URGENTE|QUEBRANDO|BREAKING)\b/i.test(rawHeadTxt);
+          const isUrg = !!(titleDiv?.querySelector("span") || a.querySelector(".wire1599-urg")) || /^(?:URGENTE|QUEBRANDO|BREAKING)\b/i.test(rawHeadTxt);
           const isX = /X\s*·\s*@/i.test(rawMeta);
 
-          if (titleDiv) {
+          if (titleDiv && !isWire1599) {
             titleDiv.classList.add("dt968-title");
             const urgSpan = titleDiv.querySelector("span");
             if (urgSpan && /urgente/i.test(urgSpan.textContent || "")) urgSpan.remove();

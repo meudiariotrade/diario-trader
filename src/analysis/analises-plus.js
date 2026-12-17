@@ -1810,6 +1810,9 @@ function abrirFicha(tk){
   const cid=w.DiarioCommoditiesFicha.resolverCommodity(raw)||raw;
   return irFicha(cid,'commodity');
  }
+ if(w.DiarioCriptoFicha?.ehCripto?.(raw)){
+  return w.DiarioCriptoFicha.abrir(raw);
+ }
  const t=normTk1593(raw);if(!t)return false;
  if(classeFicha(t)||FX_MAP_1593[t]||CRIPTO_MAP_1593[t]||INDICE_MAP_1593[t])return irFicha(t,'geral');
  if(/^[A-Z]{4}\d{1,2}$/.test(t))return irFicha(t,st.fiis?.rows?.some(x=>x.ticker===t)?'fii':'ativo');

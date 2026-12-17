@@ -337,7 +337,15 @@
 .mtv-ebadge.neu{background:rgba(148,163,184,.14);color:#cbd5e1;border:1px solid rgba(148,163,184,.24)}
 @media(min-width:1024px){
   .mtv-ethumb{width:88px;height:68px}
-  #mtv-hub .mtv-lista, #mknews{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #mtv-hub .mtv-lista, #mknews{display:grid!important;grid-template-columns:1fr;gap:10px}
+@media(min-width:720px){#mtv-hub .mtv-lista, #mknews{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#mknews .wire1599-card{display:block!important;white-space:normal!important;overflow:hidden!important;line-height:1.35!important}
+#mknews .wire1599-card .mtv-ecard-row{display:flex!important;flex-direction:row!important;align-items:flex-start!important;gap:10px!important}
+#mknews .wire1599-card .mtv-ecard-body{flex:1 1 auto!important;min-width:0!important}
+#mknews .wire1599-card .mtv-ethumb{width:76px!important;height:76px!important;object-fit:cover!important;border-radius:8px!important;flex:0 0 76px!important}
+#mknews .wire1599-card header{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:5px!important;margin-bottom:5px!important}
+#mknews .wire1599-card header svg{width:20px!important;height:20px!important;flex:0 0 20px!important}
+#mknews .wire1599-title{font-size:14px!important;font-weight:650!important;line-height:1.35!important;color:var(--tx,#f1f5f9)!important;margin:4px 0!important;word-break:break-word!important}
   #mtv-hub .mtv-lista > .warn, #mknews > .warn, #mknews > .sm.mut{grid-column:1 / -1}
 }
 @media(max-width:639px){

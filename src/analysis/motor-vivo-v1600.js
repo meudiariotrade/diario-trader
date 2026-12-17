@@ -405,13 +405,13 @@
     st.id = 'mv1600-css';
     st.textContent = `
 .mv16{--mv-bg:#0c121b;--mv-card:#121b28;--mv-bd:#223045;--mv-tx:#e8edf5;--mv-mut:#94a3b8;--mv-gold:#f59e0b;--mv-up:#22c55e;--mv-dn:#ef4444;color:var(--mv-tx);font-family:inherit;width:100%}
-.mv16-sw{display:flex;gap:6px;padding:6px 0 8px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.mv16-sw{position:sticky;top:0;z-index:20;background:rgba(12,18,27,.96);backdrop-filter:blur(6px);display:flex;gap:6px;padding:8px 0 9px;margin-bottom:8px;border-bottom:1px solid var(--mv-bd);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .mv16-sw::-webkit-scrollbar{display:none}
 .mv16-sw button{flex:0 0 auto;border:1px solid var(--mv-bd);background:var(--mv-card);color:var(--mv-mut);padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
 .mv16-sw button.on{background:rgba(245,158,11,.14);border-color:var(--mv-gold);color:#fbbf24}
 .mv16-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:8px}
 .mv16-kpi{background:var(--mv-card);border:1px solid var(--mv-bd);border-radius:10px;padding:7px 6px;text-align:center}
-.mv16-kpi span{display:block;font-size:10px;color:var(--mv-mut);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mv16-kpi span{display:block;font-size:9px;color:var(--mv-mut);text-transform:uppercase;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .mv16-kpi b{display:block;font-size:15px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
 .mv16-kpi.up b{color:var(--mv-up)}.mv16-kpi.dn b{color:var(--mv-dn)}.mv16-kpi.gd b{color:#fbbf24}
 .mv16-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
@@ -534,6 +534,17 @@
   }
 
   /* ---------- 8. View Principal (injetada em Research > Técnico) ---------- */
+  function mvLogo(tk, sz = 22) {
+    try {
+      if (root.DiarioLogos && typeof root.DiarioLogos.html === 'function') {
+        const h = root.DiarioLogos.html(String(tk || '').replace(/USDT$/i, ''), sz);
+        if (h) return `<span class="mv16-logo" style="display:inline-flex;align-items:center;justify-content:center;width:${sz}px;height:${sz}px;flex:0 0 ${sz}px;border-radius:50%;overflow:hidden;vertical-align:middle">${h}</span>`;
+      }
+    } catch (_) {}
+    const txt = String(tk || '?').replace(/[^A-Z0-9]/gi, '').slice(0, 2).toUpperCase() || '?';
+    return `<span class="mv16-logo" style="display:inline-flex;align-items:center;justify-content:center;width:${sz}px;height:${sz}px;flex:0 0 ${sz}px;border-radius:50%;background:rgba(245,158,11,.18);color:#fbbf24;font-size:${Math.max(8, Math.floor(sz * 0.42))}px;font-weight:800;border:1px solid rgba(245,158,11,.35)">${E(txt)}</span>`;
+  }
+
   function renderSwitcher(modo) {
     const m = modo || ST.modo;
     return `<nav class="mv16-sw" role="tablist" aria-label="Visões do Técnico">
@@ -553,10 +564,10 @@
     const confirmados = ops.filter(o => o.confirmado).length;
 
     const kpis = `<div class="mv16-kpis">
-      <div class="mv16-kpi"><span>Monitor.</span><b>${ops.length}</b></div>
+      <div class="mv16-kpi"><span>Ativos</span><b>${ops.length}</b></div>
       <div class="mv16-kpi up"><span>Compra</span><b>▲ ${compra}</b></div>
       <div class="mv16-kpi dn"><span>Venda</span><b>▼ ${venda}</b></div>
-      <div class="mv16-kpi gd"><span>Confirm.</span><b>${confirmados}</b></div>
+      <div class="mv16-kpi gd"><span>Conf.</span><b>${confirmados}</b></div>
       <div class="mv16-kpi"><span>Conflito</span><b>${conflitos}</b></div>
     </div>`;
 
@@ -569,7 +580,7 @@
           const desp = ST._despachados.has(o.key);
           return `<article class="mv16-card ${cls}" data-mv-abrir="${E(o.key)}">
             <div class="mv16-hd">
-              <div><span class="mv16-tk">${E(o.ticker)}</span><span class="mv16-mk">${E(o.market)} · ${E(o.tf)}</span></div>
+              <div style="display:flex;align-items:center;gap:7px;min-width:0">${mvLogo(o.ticker, 24)}<div style="min-width:0"><span class="mv16-tk">${E(o.ticker)}</span><span class="mv16-mk">${E(o.market)} · ${E(o.tf)}</span></div></div>
               <span class="mv16-nota ${notaCls}">${E(o.letra)} · ${o.pontos}</span>
             </div>
             <div class="mv16-mid">

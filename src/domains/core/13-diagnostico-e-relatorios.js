@@ -3042,6 +3042,29 @@ function cqCicloV1022(){
 }
 document.addEventListener("visibilitychange",cqCicloV1022);
 document.addEventListener("diario:tela",()=>requestAnimationFrame(cqCicloV1022));
+// v1606: mantém índices (idx) e Humor Global atualizando em segundo plano mesmo fora de Mercado
+let cqIdxVivoV1606 = null;
+function cqPulsoIdxV1606() {
+  if (typeof document !== "undefined" && document.hidden) return;
+  if (window.DIARIO_DEMO) return;
+  try {
+    Promise.resolve(cqCarrega("idx", false)).then(() => {
+      try { window.dispatchEvent(new CustomEvent("diario:pulso-vivo", { detail: { fonte: "idx", em: Date.now() } })); } catch {}
+    }).catch(() => {});
+  } catch {}
+  try {
+    if (window.DiarioItickVivo && typeof window.DiarioItickVivo.atualizar === "function") {
+      Promise.resolve(window.DiarioItickVivo.atualizar(false)).then(() => {
+        try { window.dispatchEvent(new CustomEvent("diario:pulso-vivo", { detail: { fonte: "itick", em: Date.now() } })); } catch {}
+      }).catch(() => {});
+    }
+  } catch {}
+}
+if (!cqIdxVivoV1606 && typeof setInterval === "function") {
+  setTimeout(cqPulsoIdxV1606, 5000);
+  cqIdxVivoV1606 = setInterval(cqPulsoIdxV1606, 30000);
+}
+
 const AG_MEXE =
   /payroll|CPI|infla\xe7\xe3o ao consumidor|n\xfacleo da infla\xe7\xe3o|PCE|decis\xe3o de juros|FOMC|Copom|IPCA|PIB|vendas no varejo|ISM|aux\xedlio-desemprego|discurso.*(Powell|Gal\xedpolo)|Powell|Gal\xedpolo|PMI industrial|IBC-Br/i;
 function agNum(e) {
