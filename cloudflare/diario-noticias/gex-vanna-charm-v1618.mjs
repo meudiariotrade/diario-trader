@@ -277,7 +277,7 @@ export function calcularGexVannaCharm(contratos, spot, opcoes = {}) {
     partes.push(`Fluxo do relógio (Charm) ${dirTxt}${esTxt}.`);
   }
 
-  return {
+  const resultado = {
     ativo,
     spot: +spot.toFixed(2),
     regime,
@@ -303,7 +303,108 @@ export function calcularGexVannaCharm(contratos, spot, opcoes = {}) {
     leitura_automatica: partes.join(' '),
     strikes,
   };
+  resultado.opiniao = gerarOpiniaoReal(resultado);
+  return resultado;
 }
+
+/**
+ * Motor de Opinião Real (v1619):
+ * Traduz o mapa de GEX, Vanna, Charm e Regra da Virada em uma tese direta de mesa,
+ * com manchete, faixa provável de fechamento, ação do relógio, risco de invalidação
+ * e texto pronto para copiar/compartilhar.
+ */
+export function gerarOpiniaoReal(calc) {
+  const fmtB = (v) => {
+    const abs = Math.abs(v || 0);
+    const sig = (v || 0) >= 0 ? '+' : '-';
+    if (abs >= 1e9) return `${sig}$${(abs / 1e9).toFixed(2).replace('.', ',')}B`;
+    if (abs >= 1e6) return `${sig}$${(abs / 1e6).toFixed(1).replace('.', ',')}M`;
+    if (abs >= 1e3) return `${sig}$${(abs / 1e3).toFixed(0)}k`;
+    return `${sig}$${Math.round(abs)}`;
+  };
+  const fmtK = (v) => (v != null && Number.isFinite(+v) ? (+v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '—');
+
+  const { ativo, spot, regime, net_gex, net_vanna, net_charm, clock, niveis, strikes = [] } = calc;
+  const cw = niveis?.call_wall;
+  const pw = niveis?.put_wall;
+  const flip = niveis?.gamma_flip;
+  const above = strikes.filter((s) => s.k > spot).sort((a, b) => Math.abs(b.gex) - Math.abs(a.gex))[0] || cw;
+  const below = strikes.filter((s) => s.k < spot).sort((a, b) => Math.abs(b.gex) - Math.abs(a.gex))[0] || pw;
+
+  const isLong = regime === 'LONG Γ';
+  const clockBuy = clock?.direcao === 'BUY';
+  const clockSell = clock?.direcao === 'SELL';
+  const esTxt = clock?.es_hora ? ` (~${clock.es_hora.toLocaleString('pt-BR')} contratos ES/h)` : '';
+
+  // 1. Manchete direta (veredito)
+  let manchete = '';
+  let vies = 'NEUTRO';
+  if (above && above.dealer === 'LONG' && clockBuy) {
+    manchete = `${ativo}: difícil fechar acima de ${fmtK(above.k)} — Charm puxa para cima, mas Long Γ absorve no alvo.`;
+    vies = 'ALTA CONTROLADA (PIN)';
+  } else if (above && above.dealer === 'SHORT' && clockSell) {
+    manchete = `${ativo}: teto pesado em ${fmtK(above.k)} — Charm vende nos repiques (só estoura se romper com squeeze).`;
+    vies = 'TETO / REJEIÇÃO';
+  } else if (!isLong && below && below.dealer === 'SHORT') {
+    manchete = `${ativo} em Short Γ: se perder ${fmtK(below.k)}, o piso vira teto e o hedge acelera a queda.`;
+    vies = 'ALERTA DE ACELERAÇÃO';
+  } else if (isLong && cw && pw) {
+    manchete = `${ativo} travado em Long Γ entre ${fmtK(pw.k)} e ${fmtK(cw.k)} — mercado tende a oscilar contido na faixa.`;
+    vies = 'FAIXA CONTROLADA';
+  } else {
+    manchete = `${ativo} em ${regime} (${fmtB(net_gex)}) com spot em ${fmtK(spot)}.`;
+    vies = isLong ? 'LONG Γ' : 'SHORT Γ';
+  }
+
+  // 2. Pilares
+  const fechamento = above
+    ? (above.dealer === 'LONG'
+        ? `O strike ${fmtK(above.k)} (${fmtB(above.gex)}) é um ímã Long Γ: conforme o preço encosta lá, os dealers vendem na subida para manter o hedge, travando o fechamento perto ou abaixo de ${fmtK(above.k)}.`
+        : `O strike ${fmtK(above.k)} (${fmtB(above.gex)}) é uma tampa Short Γ: enquanto o preço fica abaixo, o relógio gera venda nos repiques. Só muda de figura se romper ${fmtK(above.k)} com volume (risco de squeeze).`)
+    : `Sem parede dominante acima do spot atual (${fmtK(spot)}).`;
+
+  const relogio = clockBuy
+    ? `Fluxo do relógio (Charm) COMPRADOR (${fmtB(net_charm)}/d${esTxt}): só pelo passar das horas até o fechamento, os dealers precisam comprar futuros para ajustar o delta — criando pressão altista mecânica.`
+    : clockSell
+      ? `Fluxo do relógio (Charm) VENDEDOR (${fmtB(net_charm)}/d${esTxt}): conforme o tempo passa, os dealers desovam futuros nos repiques, pesando contra qualquer tentativa de alta.`
+      : `Fluxo do relógio (Charm) próximo de neutro no momento — direção depende mais do fluxo direcional e da volatilidade.`;
+
+  const vannaTxt = net_vanna > 0
+    ? `Vanna líquido positivo (${fmtB(net_vanna)}): queda da volatilidade (IV/VIX) ajuda a puxar compra adicional de hedge.`
+    : net_vanna < 0
+      ? `Vanna líquido negativo (${fmtB(net_vanna)}): alta da volatilidade (IV/VIX) pressiona venda adicional dos dealers.`
+      : `Vanna próximo de neutro.`;
+
+  const invalidacao = below
+    ? (below.dealer === 'SHORT'
+        ? `Risco / Regra da Virada: o strike ${fmtK(below.k)} (${fmtB(below.gex)}) funciona como piso enquanto segura. Se o preço perder ${fmtK(below.k)} (ou se compradores de opções realizarem lucro antes do fechamento), o piso vira teto e o Short Γ acelera a queda.`
+        : `Suporte em ${fmtK(below.k)} (${fmtB(below.gex)}, Long Γ) amortece recuos.${flip ? ` Fique atento ao Gamma Flip em ${fmtK(flip)}: abaixo dele o mercado entra em regime mais volátil.` : ''}`)
+    : (flip ? `Gamma Flip em ${fmtK(flip)}: cruzar esse ponto muda o regime de volatilidade do pregão.` : 'Acompanhe mudança de volume/IV no strike mais próximo do spot.');
+
+  const textoPost = [
+    `$${ativo} · Leitura GEX / Vanna & Charm (Spot ${fmtK(spot)})`,
+    ``,
+    manchete,
+    ``,
+    `• Fechamento / Teto: ${fechamento}`,
+    `• Fluxo do Relógio: ${relogio}`,
+    `• Risco / Virada: ${invalidacao}`,
+  ].join('\n');
+
+  return {
+    vies,
+    manchete,
+    faixa: pw && cw ? `${fmtK(pw.k)} – ${fmtK(cw.k)}` : null,
+    pilares: {
+      fechamento,
+      relogio,
+      vanna: vannaTxt,
+      invalidacao,
+    },
+    texto_post: textoPost,
+  };
+}
+
 
 async function buscarSpot(cfg, fetcher = fetch) {
   try {

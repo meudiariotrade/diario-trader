@@ -53,6 +53,18 @@ for (const [antes,depois] of [["const pr = /OpenDownloadDocumentos\\(\\s*'(\\d+)
   if (!corpo.includes(antesUs)) throw Error('Contrato Se.us mudou (SNOW)');
   corpo = corpo.replace(antesUs, "U('NYSE', 'SNOW', 'Snowflake'), U('NASDAQ', 'ADBE', 'Adobe'), U('NASDAQ', 'CSCO', 'Cisco'), U('NYSE', 'IBM', 'IBM'), U('NASDAQ', 'TXN', 'Texas Instruments'), U('NASDAQ', 'AMAT', 'Applied Materials'), U('NASDAQ', 'LRCX', 'Lam Research'), U('NASDAQ', 'KLAC', 'KLA Corp'), U('NASDAQ', 'SNPS', 'Synopsys'), U('NASDAQ', 'CDNS', 'Cadence'), U('NASDAQ', 'PANW', 'Palo Alto Networks'), U('NASDAQ', 'CRWD', 'CrowdStrike'), U('NYSE', 'NOW', 'ServiceNow'), U('NASDAQ', 'INTU', 'Intuit'), U('NASDAQ', 'MRVL', 'Marvell'), U('NYSE', 'ANET', 'Arista Networks'), U('NASDAQ', 'SMCI', 'Super Micro'), U('NASDAQ', 'APP', 'AppLovin'), U('NASDAQ', 'MSTR', 'Strategy (MicroStrategy)'), U('NYSE', 'DELL', 'Dell Technologies'), U('NYSE', 'SAP', 'SAP'), U('NYSE', 'SONY', 'Sony'), U('NYSE', 'RBLX', 'Roblox'), U('NYSE', 'GS', 'Goldman Sachs'), U('NYSE', 'WFC', 'Wells Fargo'), U('NYSE', 'AXP', 'American Express'), U('NYSE', 'BLK', 'BlackRock'), U('NYSE', 'SCHW', 'Charles Schwab'), U('NYSE', 'SPGI', 'S&P Global'), U('NYSE', 'MCO', 'Moody\\'s'), U('NASDAQ', 'SOFI', 'SoFi'), U('NASDAQ', 'HOOD', 'Robinhood'), U('NYSE', 'ICE', 'ICE'), U('NYSE', 'ABBV', 'AbbVie'), U('NYSE', 'MRK', 'Merck'), U('NYSE', 'PFE', 'Pfizer'), U('NYSE', 'TMO', 'Thermo Fisher'), U('NYSE', 'ABT', 'Abbott'), U('NYSE', 'DHR', 'Danaher'), U('NASDAQ', 'ISRG', 'Intuitive Surgical'), U('NASDAQ', 'AMGN', 'Amgen'), U('NYSE', 'NVO', 'Novo Nordisk'), U('NYSE', 'MCD', 'McDonald\\'s'), U('NASDAQ', 'SBUX', 'Starbucks'), U('NYSE', 'LOW', 'Lowe\\'s'), U('NYSE', 'TGT', 'Target'), U('NYSE', 'TJX', 'TJX Companies'), U('NYSE', 'CMG', 'Chipotle'), U('NASDAQ', 'BKNG', 'Booking Holdings'), U('NASDAQ', 'MAR', 'Marriott'), U('NYSE', 'F', 'Ford'), U('NYSE', 'GM', 'General Motors'), U('NYSE', 'CAT', 'Caterpillar'), U('NYSE', 'DE', 'Deere'), U('NYSE', 'GE', 'GE Aerospace'), U('NYSE', 'LMT', 'Lockheed Martin'), U('NYSE', 'RTX', 'RTX Corp'), U('NYSE', 'UPS', 'UPS'), U('NYSE', 'COP', 'ConocoPhillips'), U('NYSE', 'FCX', 'Freeport-McMoRan'), U('NYSE', 'T', 'AT&T'),");
 }
+// v1617/v1620: atualiza tickers B3 migrados (2025/2026) exclusivamente na borda Cloudflare.
+for (const [antesBr, depoisBr] of [
+  ["B('ELET3', 'Eletrobras ON'), B('ELET6', 'Eletrobras PNB')", "B('AXIA3', 'Axia Energia ON'), B('AURE3', 'Auren Energia')"],
+  ["B('EMBR3', 'Embraer')", "B('EMBJ3', 'Embraer')"],
+  ["B('CPLE6', 'Copel PNB')", "B('CPLE3', 'Copel ON')"],
+  ["B('JBSS3', 'JBS')", "B('JBSS32', 'JBS (BDR)')"],
+  ["B('BRFS3', 'BRF')", "B('MBRF3', 'MBRF Global Foods'), B('NATU3', 'Natura'), B('MOTV3', 'Motiva'), B('SMFT3', 'Smart Fit')"],
+  ["tks: ['CMIG4', 'ELET3', 'AXIA3', 'EGIE3', 'TAEE11']", "tks: ['CMIG4', 'AXIA3', 'EGIE3', 'TAEE11']"],
+]) {
+  if (!corpo.includes(antesBr)) throw Error('Contrato ABAS.br/SZ_SETORES mudou: ' + antesBr);
+  corpo = corpo.replace(antesBr, () => depoisBr);
+}
 const out = "import {scanMercadoV954,cotacaoMetaV954} from './cotacoes-v954.mjs';\nimport {serieSelicDasDecisoes} from './copom-decisoes-v1457.mjs';\n" + '/* GERADO por scripts/gerar-worker-macro.cjs a partir de supabase/functions/macro — não edite aqui. */\n' + saz + '\n' + corpo + desp;
 fs.writeFileSync(path.join(raiz, 'cloudflare/diario-noticias/macro-gerado.mjs'), out);
 console.log('macro-gerado.mjs', out.length, 'bytes');
