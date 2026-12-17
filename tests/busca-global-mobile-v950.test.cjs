@@ -20,6 +20,6 @@ test('v950: lupa abre busca global, menu abre apenas gaveta, atalho preserva con
  await dlg.locator('#dt949-q').fill('PETR4');
  await dlg.locator('[data-b949-go="PETR4"][data-b949-tipo="ativo"], [data-b949-go="PETR4"][data-b949-tipo="acao"]').first().tap();
  await expect(dlg).toBeHidden();await expect(p.locator('#ap-root')).toBeVisible();
- await expect(p.locator('#an-root [data-an-sub="rankpro"]')).toHaveAttribute('aria-selected','true');
+ await expect(p.locator('#an-root')).toHaveClass(/an-ativo-full/);
  await p.close();
 }));

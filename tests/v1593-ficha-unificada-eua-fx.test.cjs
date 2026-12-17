@@ -84,7 +84,7 @@ test('v1593: Worker Cloudflare expandido para 118 Ações EUA em macro-gerado.mj
 test('v1593 extras: ficha-extras-v1593.js tem mini gráfico SVG (6M/1A/5A/20A), régua 52s/RSI/ATR, notas, arbitragem ADR×B3, força relativa EUA, Carry FX e Binance Futures Cripto', () => {
   const src = read('src/shared/ficha-extras-v1593.js');
   const idx = read('index.html');
-  assert.match(idx, /src\/shared\/ficha-extras-v1593\.js\?v=1593/);
+  assert.match(idx, /src\/shared\/ficha-extras-v1593\.js\?v=\d+/);
   assert.match(src, /function renderMiniSvg\(/);
   assert.match(src, /'6M', '1A', '5A', '20A'/);
   assert.match(src, /function renderRegua52\(/);
