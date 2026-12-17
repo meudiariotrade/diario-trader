@@ -535,7 +535,9 @@
 
         ${st.erro ? `<div class="gex18-banner">
           <span>⚠️ ${E(st.erro)}</span>
-          <button type="button" class="gex18-btn amb" data-gex-estudo="1">Abrir Exemplo 7.200</button>
+          ${st.modoEstudo
+            ? '<button type="button" class="gex18-btn amb" data-gex-refresh="1">↻ Tentar Ao Vivo</button>'
+            : '<button type="button" class="gex18-btn amb" data-gex-estudo="1">Abrir Exemplo 7.200</button>'}
         </div>` : ''}
 
         ${d && op ? `
@@ -620,8 +622,7 @@
           loadLive();
         });
       });
-      const bEst = container.querySelector('[data-gex-estudo]');
-      if (bEst) {
+      container.querySelectorAll('[data-gex-estudo]').forEach((bEst) => {
         bEst.addEventListener('click', () => {
           st.modoEstudo = !st.modoEstudo;
           st.simSpot = null;
@@ -633,7 +634,7 @@
             loadLive();
           }
         });
-      }
+      });
       const bGuia = container.querySelector('[data-gex-guia]');
       if (bGuia) {
         bGuia.addEventListener('click', () => {
@@ -641,14 +642,13 @@
           draw();
         });
       }
-      const bRef = container.querySelector('[data-gex-refresh]');
-      if (bRef) {
+      container.querySelectorAll('[data-gex-refresh]').forEach((bRef) => {
         bRef.addEventListener('click', () => {
           st.modoEstudo = false;
           st.simSpot = null;
           loadLive();
         });
-      }
+      });
       const bCopy = container.querySelector('[data-gex-copy]');
       if (bCopy && op?.texto_post) {
         bCopy.addEventListener('click', () => {

@@ -15,11 +15,13 @@ const H_TV = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36',
 };
 
+const CBOE_OPT_BASE = 'https://cdn.cboe.com/api/global/delayed_quotes/options';
+
 export const ATIVOS_GEX = {
-  SPX: { tv: 'SP:SPX', opt: 'SP:SPX', yahoo: '^GSPC', nome: 'S&P 500 (SPX)', mult: 100, esDiv: 50, faixaPct: 0.035 },
-  SPY: { tv: 'AMEX:SPY', opt: 'AMEX:SPY', yahoo: 'SPY', nome: 'SPDR S&P 500 (SPY)', mult: 100, esDiv: 500, faixaPct: 0.04 },
-  QQQ: { tv: 'NASDAQ:QQQ', opt: 'NASDAQ:QQQ', yahoo: 'QQQ', nome: 'Invesco Nasdaq 100 (QQQ)', mult: 100, esDiv: 400, faixaPct: 0.045 },
-  EWZ: { tv: 'AMEX:EWZ', opt: 'AMEX:EWZ', yahoo: 'EWZ', nome: 'iShares Brasil (EWZ)', mult: 100, esDiv: 0, faixaPct: 0.12 },
+  SPX: { tv: 'SP:SPX', opts: ['SP:SPX', 'CBOE:SPX'], cboe: '_SPX', cboeRoots: ['SPX', 'SPXW'], yahoo: '^GSPC', nome: 'S&P 500 (SPX)', mult: 100, esDiv: 50, faixaPct: 0.035 },
+  SPY: { tv: 'AMEX:SPY', opts: ['AMEX:SPY'], cboe: 'SPY', cboeRoots: ['SPY'], yahoo: 'SPY', nome: 'SPDR S&P 500 (SPY)', mult: 100, esDiv: 500, faixaPct: 0.04 },
+  QQQ: { tv: 'NASDAQ:QQQ', opts: ['NASDAQ:QQQ'], cboe: 'QQQ', cboeRoots: ['QQQ'], yahoo: 'QQQ', nome: 'Invesco Nasdaq 100 (QQQ)', mult: 100, esDiv: 400, faixaPct: 0.045 },
+  EWZ: { tv: 'AMEX:EWZ', opts: ['AMEX:EWZ'], cboe: 'EWZ', cboeRoots: ['EWZ'], yahoo: 'EWZ', nome: 'iShares Brasil (EWZ)', mult: 100, esDiv: 0, faixaPct: 0.12 },
 };
 
 const INV_SQRT_2PI = 1 / Math.sqrt(2 * Math.PI);
@@ -439,55 +441,149 @@ function dataNum(ms) {
   return Number(new Date(ms).toISOString().slice(0, 10).replace(/-/g, ''));
 }
 
+/** Decodifica símbolo OCC padrão (ex.: SPXW261218C07200000). */
+export function parseOccOption(code) {
+  const m = /^([A-Z0-9.]+?)(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/.exec(String(code || '').trim());
+  if (!m) return null;
+  const [, root, yy, mm, dd, t, kRaw] = m;
+  const k = Number(kRaw) / 1000;
+  if (!(k > 0)) return null;
+  return {
+    root,
+    venc: `20${yy}-${mm}-${dd}`,
+    expNum: Number(`20${yy}${mm}${dd}`),
+    t,
+    k,
+  };
+}
+
 async function buscarCadeiaTV(cfg, spot, dteModo, fetcher = fetch, agora = Date.now()) {
   const de = dataNum(agora - 864e5);
   const diasMax = dteModo === '0dte' ? 2 : dteModo === '0-1' ? 5 : dteModo === '1-5' ? 10 : 45;
   const ate = dataNum(agora + diasMax * 864e5);
   const minK = +(spot * (1 - cfg.faixaPct)).toFixed(2);
   const maxK = +(spot * (1 + cfg.faixaPct)).toFixed(2);
+  const simbolos = Array.isArray(cfg.opts) && cfg.opts.length ? cfg.opts : [cfg.tv];
 
-  const body = {
-    filter: [
-      { left: 'underlying_symbol', operation: 'equal', right: cfg.opt },
-      { left: 'expiration', operation: 'egreater', right: de },
-      { left: 'expiration', operation: 'eless', right: ate },
-      { left: 'strike', operation: 'egreater', right: minK },
-      { left: 'strike', operation: 'eless', right: maxK },
-    ],
-    columns: COLS_OPT,
-    range: [0, 800],
-  };
+  let ultimoErro = null;
+  for (const simbolo of simbolos) {
+    const body = {
+      filter: [
+        { left: 'type', operation: 'equal', right: 'option' },
+        { left: 'strike', operation: 'in_range', right: [minK, maxK] },
+        { left: 'expiration', operation: 'in_range', right: [de, ate] },
+      ],
+      index_filters: [{ name: 'underlying_symbol', values: [simbolo] }],
+      columns: COLS_OPT,
+      range: [0, 3000],
+    };
 
-  const r = await fetcher(SCAN_OPT, {
-    method: 'POST',
-    headers: H_TV,
+    const r = await fetcher(SCAN_OPT, {
+      method: 'POST',
+      headers: H_TV,
+      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) {
+      ultimoErro = new Error(`TradingView Options HTTP ${r.status}`);
+      continue;
+    }
+    const j = await r.json();
+    const out = [];
+    for (const it of Array.isArray(j?.data) ? j.data : []) {
+      const d = Array.isArray(it?.d) ? it.d : [];
+      const k = num(d[0]);
+      const venc = ymd(d[1]);
+      const t = d[2] === 'call' ? 'C' : d[2] === 'put' ? 'P' : null;
+      if (!(k > 0) || !venc || !t) continue;
+      out.push({
+        k,
+        venc,
+        t,
+        iv: num(d[3]),
+        delta: num(d[4]),
+        gamma: num(d[5]),
+        bid: num(d[6]),
+        ask: num(d[7]),
+        teo: num(d[8]),
+        vol: num(d[9]),
+        oi: num(d[10]),
+      });
+    }
+    if (out.length) return out;
+  }
+  if (ultimoErro) throw ultimoErro;
+  return [];
+}
+
+async function buscarCadeiaCboe(cfg, spot, dteModo, fetcher = fetch, agora = Date.now()) {
+  if (!cfg.cboe) return { contratos: [], spotCboe: null };
+  const r = await fetcher(`${CBOE_OPT_BASE}/${encodeURIComponent(cfg.cboe)}.json`, {
+    headers: { Accept: 'application/json', 'User-Agent': H_TV['User-Agent'] },
     signal: AbortSignal.timeout(10000),
-    body: JSON.stringify(body),
   });
-  if (!r.ok) throw new Error(`TradingView Options HTTP ${r.status}`);
+  if (!r.ok) throw new Error(`Cboe Options HTTP ${r.status}`);
   const j = await r.json();
+  const spotCboe = num(j?.data?.current_price);
+  const spotRef = spot > 0 ? spot : spotCboe;
+  if (!(spotRef > 0)) return { contratos: [], spotCboe };
+
+  const de = dataNum(agora - 864e5);
+  const diasMax = dteModo === '0dte' ? 2 : dteModo === '0-1' ? 5 : dteModo === '1-5' ? 10 : 45;
+  const ate = dataNum(agora + diasMax * 864e5);
+  const minK = spotRef * (1 - cfg.faixaPct);
+  const maxK = spotRef * (1 + cfg.faixaPct);
+  const roots = new Set(Array.isArray(cfg.cboeRoots) ? cfg.cboeRoots : []);
+
   const out = [];
-  for (const it of Array.isArray(j?.data) ? j.data : []) {
-    const d = Array.isArray(it?.d) ? it.d : [];
-    const k = num(d[0]);
-    const venc = ymd(d[1]);
-    const t = d[2] === 'call' ? 'C' : d[2] === 'put' ? 'P' : null;
-    if (!(k > 0) || !venc || !t) continue;
+  for (const o of Array.isArray(j?.data?.options) ? j.data.options : []) {
+    const occ = parseOccOption(o?.option);
+    if (!occ) continue;
+    if (roots.size && !roots.has(occ.root)) continue;
+    if (occ.k < minK || occ.k > maxK) continue;
+    if (occ.expNum < de || occ.expNum > ate) continue;
     out.push({
-      k,
-      venc,
-      t,
-      iv: num(d[3]),
-      delta: num(d[4]),
-      gamma: num(d[5]),
-      bid: num(d[6]),
-      ask: num(d[7]),
-      teo: num(d[8]),
-      vol: num(d[9]),
-      oi: num(d[10]),
+      k: occ.k,
+      venc: occ.venc,
+      t: occ.t,
+      iv: num(o.iv),
+      delta: num(o.delta),
+      gamma: num(o.gamma),
+      bid: num(o.bid),
+      ask: num(o.ask),
+      teo: num(o.theo),
+      vol: num(o.volume),
+      oi: num(o.open_interest),
     });
   }
-  return out;
+  return { contratos: out, spotCboe };
+}
+
+async function obterCadeiaComFallback(cfg, spot, dteModo, fetcher, agora) {
+  let errTv = null;
+  try {
+    const tv = await buscarCadeiaTV(cfg, spot, dteModo, fetcher, agora);
+    if (tv.length) {
+      return { contratos: tv, fonte: 'TradingView · OPRA (atraso 15 min) + Black-Scholes', spotCboe: null };
+    }
+  } catch (e) {
+    errTv = e;
+  }
+
+  let errCboe = null;
+  try {
+    const cb = await buscarCadeiaCboe(cfg, spot, dteModo, fetcher, agora);
+    if (cb.contratos.length) {
+      return { contratos: cb.contratos, fonte: 'Cboe Delayed Quotes (atraso 15 min) + Black-Scholes', spotCboe: cb.spotCboe };
+    }
+  } catch (e) {
+    errCboe = e;
+  }
+
+  if (errTv && errCboe) {
+    throw new Error(`${errTv.message} / ${errCboe.message}`);
+  }
+  return { contratos: [], fonte: 'TradingView · OPRA (atraso 15 min) + Black-Scholes', spotCboe: null };
 }
 
 export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = fetch) {
@@ -500,7 +596,7 @@ export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = 
   }
   const dteValido = ['0dte', '0-1', '1-5', 'all'].includes(dte) ? dte : '0-1';
   const cache = globalThis.caches?.default;
-  const ck = new Request(`${url.origin}/v1/gex-flow?ativo=${ativo}&dte=${dteValido}&v=1618`);
+  const ck = new Request(`${url.origin}/v1/gex-flow?ativo=${ativo}&dte=${dteValido}&v=1621`);
   if (cache) {
     const hit = await cache.match(ck);
     if (hit) return responderJson(await hit.json(), req, env, 200, 'public, max-age=60');
@@ -508,14 +604,21 @@ export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = 
 
   try {
     const agora = Date.now();
-    const sp = await buscarSpot(cfg, fetcher);
-    if (!sp || !(sp.spot > 0)) {
+    let sp = await buscarSpot(cfg, fetcher);
+    let spot = sp?.spot || 0;
+    let res = await obterCadeiaComFallback(cfg, spot, dteValido, fetcher, agora);
+    if (!(spot > 0) && res.spotCboe > 0) spot = res.spotCboe;
+    if (!(spot > 0)) {
       return responderJson({ ok: false, erro: `Cotação spot de ${ativo} indisponível agora.` }, req, env, 503);
     }
-    let contratos = await buscarCadeiaTV(cfg, sp.spot, dteValido, fetcher, agora);
+
+    let contratos = res.contratos;
+    let fonte = res.fonte;
     let dteUsado = dteValido;
     if (!contratos.length && dteValido !== 'all') {
-      contratos = await buscarCadeiaTV(cfg, sp.spot, 'all', fetcher, agora);
+      const resAll = await obterCadeiaComFallback(cfg, spot, 'all', fetcher, agora);
+      contratos = resAll.contratos;
+      fonte = resAll.fonte;
       dteUsado = 'all';
     }
 
@@ -529,7 +632,7 @@ export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = 
       filtrados = contratos.filter((c) => top2.has(c.venc));
     }
 
-    const calc = calcularGexVannaCharm(filtrados, sp.spot, {
+    const calc = calcularGexVannaCharm(filtrados, spot, {
       agora,
       ativo,
       mult: cfg.mult,
@@ -540,9 +643,9 @@ export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = 
     const body = {
       ok: true,
       gerado: new Date(agora).toISOString(),
-      fonte: 'TradingView · OPRA (atraso 15 min) + Black-Scholes',
+      fonte,
       nome: cfg.nome,
-      chg: sp.chg,
+      chg: sp?.chg ?? null,
       dte_pedido: dteValido,
       dte_usado: dteUsado,
       vencimentos: vencimentos.slice(0, 8),

@@ -95,3 +95,64 @@ test('v1618/v1619: integração no Terminal Pro, Service Worker, Worker e releas
   assert.ok(rc.version >= 1619, 'versão deve ser >= 1619');
   assert.equal(rc.bundles['gex-vanna-charm-v1618.js'], 'src/market/gex-vanna-charm-v1618.js');
 });
+
+test('v1621: payload TradingView usa index_filters e fallback Cboe decodifica SPXW', async () => {
+  const mod = await import(pathToFileURL(path.join(root, 'cloudflare/diario-noticias/gex-vanna-charm-v1618.mjs')).href);
+
+  // 1. Parser OCC (SPXW + SPY)
+  const occ = mod.parseOccOption('SPXW261218C07200000');
+  assert.deepEqual(occ, { root: 'SPXW', venc: '2026-12-18', expNum: 20261218, t: 'C', k: 7200 });
+  assert.equal(mod.parseOccOption('INVALID'), null);
+
+  // 2. Rota usa index_filters no TradingView e cai para Cboe se TV responder 400
+  const tvPayloads = [];
+  const urlsChamadas = [];
+  const mockResponder = (body, _req, _env, status = 200) => ({ status, body });
+
+  const hoje = new Date();
+  const yy = String(hoje.getUTCFullYear()).slice(-2);
+  const mm = String(hoje.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(hoje.getUTCDate()).padStart(2, '0');
+  const yymmdd = `${yy}${mm}${dd}`;
+
+  const mockFetcher = async (url, init = {}) => {
+    urlsChamadas.push(String(url));
+    if (String(url).includes('/global/scan')) {
+      return { ok: true, status: 200, json: async () => ({ data: [{ d: [7170.5, 0.45] }] }) };
+    }
+    if (String(url).includes('/options/scan')) {
+      tvPayloads.push(JSON.parse(init.body));
+      return { ok: false, status: 400, json: async () => ({}) };
+    }
+    if (String(url).includes('cdn.cboe.com/api/global/delayed_quotes/options/_SPX.json')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            current_price: 7170.5,
+            options: [
+              { option: `SPXW${yymmdd}C07200000`, iv: 0.16, delta: 0.3, gamma: 0.012, bid: 10, ask: 11, theo: 10.5, volume: 4000, open_interest: 25000 },
+              { option: `SPXW${yymmdd}P07160000`, iv: 0.17, delta: -0.4, gamma: 0.015, bid: 12, ask: 13, theo: 12.5, volume: 3500, open_interest: 18000 },
+            ],
+          },
+        }),
+      };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+
+  const req = new Request('https://worker.test/v1/gex-flow?ativo=SPX&dte=0-1');
+  const resp = await mod.rotaGexVannaCharmV1618(req, {}, mockResponder, mockFetcher);
+
+  assert.equal(resp.status, 200);
+  assert.equal(resp.body.ok, true);
+  assert.match(resp.body.fonte, /Cboe/i);
+  assert.equal(resp.body.niveis.call_wall.k, 7200);
+  assert.equal(resp.body.niveis.put_wall.k, 7160);
+  assert.ok(tvPayloads.length >= 1, 'deve tentar TradingView antes do fallback');
+  for (const p of tvPayloads) {
+    assert.ok(Array.isArray(p.index_filters) && p.index_filters[0]?.name === 'underlying_symbol', 'underlying_symbol deve ir em index_filters');
+    assert.ok(!p.filter.some((f) => f.left === 'underlying_symbol'), 'underlying_symbol não deve ir em filter');
+  }
+});
