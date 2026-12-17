@@ -1,5 +1,5 @@
 {
-  "version": 1602,
+  "version": 1603,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -101,7 +101,8 @@
     "terminal-pro-v1563.css": "src/terminal-pro-v1563.css",
     "terminal-launcher-v1563.js": "src/navigation/terminal-launcher-v1563.js",
     "mapa-calor-v1599.js": "src/market/mapa-calor-v1599.js",
-    "motor-vivo-v1600.js": "src/analysis/motor-vivo-v1600.js"
+    "motor-vivo-v1600.js": "src/analysis/motor-vivo-v1600.js",
+    "rotas-clima-v1602.js": "src/market/rotas-clima-v1602.js"
   },
   "templates": {
     "index.html": "src/index.html",

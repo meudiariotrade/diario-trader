@@ -2498,7 +2498,7 @@
         ['AGENDA', '📅 Calendário & Notícias'],
         ['BASIS_CLIMA', '🌦️ Basis, Clima & Rotas']
       ].map(([k, lbl]) => `<button type="button" class="pbtn${sub === k ? ' on' : ''}" data-cmds-sub="${k}">${lbl}</button>`).join('')}
-      <button type="button" class="pbtn" data-fn="MAPA" style="margin-left:auto">🌍 Mapa Global</button>
+      <button type="button" class="pbtn" data-fn="MAPA" data-mapa-modo="rotas" style="margin-left:auto">🚢 Rotas &amp; Clima</button>
     </div>`;
 
     if (sub === 'MILHO') {
@@ -2649,7 +2649,7 @@
         ['Café (ICF × KC)', pxItem(byId('cafe_b3')), pxItem(byId('cafe_ny')) != null ? ((pxItem(byId('cafe_ny')) > 20 ? pxItem(byId('cafe_ny')) / 100 : pxItem(byId('cafe_ny'))) * 132.277) : null, 'US$/sc']
       ];
       return `<section class="pane dt-pane-grow">${navBar}
-        <div class="pane-hd"><div class="pane-title">🌦️ BASIS, PARIDADE, CLIMA (NOAA ENSO) &amp; ROTAS DO AGRO (NASA EONET)</div><button type="button" class="pbtn on" data-fn="MAPA">Abrir no Mapa Global</button></div>
+        <div class="pane-hd"><div class="pane-title">🌦️ BASIS, PARIDADE, CLIMA (NOAA ENSO) &amp; ROTAS DO AGRO (NASA EONET)</div><button type="button" class="pbtn on" data-fn="MAPA" data-mapa-modo="rotas">Abrir Rotas &amp; Clima</button></div>
         <div class="pane-body">
           <table class="bbg-tbl"><thead><tr><th>Commodity</th><th class="num">B3</th><th class="num">Intl. Equiv.</th><th class="num">Spread</th><th>Unid.</th></tr></thead><tbody>
             ${itensPar.map(([nm, b3, eq, un]) => {
@@ -3155,7 +3155,18 @@
     }
 
     if (state.fn === 'MAPA') {
-      ws.innerHTML = `<div class="split-h">
+      const mModo = state.mapaModo || 'macro';
+      const swHtml = `<div style="display:flex;gap:6px;flex-wrap:wrap;padding:6px 8px;background:#0c121b;border-bottom:1px solid #223045">
+        <button type="button" class="pbtn ${mModo === 'macro' ? 'on' : ''}" data-mapa-switch="macro">🌍 Mapa Macro (WMAP)</button>
+        <button type="button" class="pbtn ${mModo === 'rotas' ? 'on' : ''}" data-mapa-switch="rotas">🚢 Rotas, Portos &amp; Clima</button>
+      </div>`;
+      if (mModo === 'rotas' && root.DiarioRotasClima) {
+        ws.innerHTML = `<section class="pane" style="height:100%;display:flex;flex-direction:column">${swHtml}<div id="rc1602-mount" class="pane-body" style="flex:1;overflow:auto"></div></section>`;
+        const el = doc.getElementById('rc1602-mount');
+        if (el) root.DiarioRotasClima.mount(el);
+        return;
+      }
+      ws.innerHTML = `${swHtml}<div class="split-h">
         <div class="split-pane" id="sp-mp-l">
           <section class="pane">
             <div class="pane-hd"><div class="pane-title">WMAP · Mapa Mundial Macro Interativo</div><span class="pane-badge">BIS · FMI · Eurostat</span></div>
@@ -4049,7 +4060,7 @@
     if (!params) return;
     const fnRaw = String(params.fn || '').toUpperCase();
     const fn = FN_ALIASES[fnRaw] || fnRaw;
-    if (FN_SET.has(fn)) state.fn = fn;
+    if (FN_SET.has(fn)) state.fn = fn; if (ev?.target?.closest?.('[data-mapa-modo]')) state.mapaModo = ev.target.closest('[data-mapa-modo]').dataset.mapaModo;
     if (params.tk) state.tk = normTicker(params.tk);
     if (params.est) state.bibId = String(params.est).toLowerCase();
     if (params.cen) state.cenKey = String(params.cen).toLowerCase();

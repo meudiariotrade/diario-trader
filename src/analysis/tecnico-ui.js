@@ -1196,7 +1196,7 @@ function ativoAnalista(){
 }
 function analistaModo(on){
  const m=current;if(!m||!states[m])return false;
- const s=states[m];s.aia=!!on;if(on){s.chartHidden=false;if(s.aiaAtivo)s.aiaFixo={ticker:s.aiaAtivo.ticker,market:s.aiaAtivo.market}}render();return true;
+ const s=states[m];s.aia=!!on;if(on){w.DiarioMotorVivo?.setModo?.('classico');s.chartHidden=false;if(s.aiaAtivo)s.aiaFixo={ticker:s.aiaAtivo.ticker,market:s.aiaAtivo.market}}render();return true;
 }
 w.DiarioTecnico={view,sidebarView,enter,leave,load,getQuote,serie,historicoEstudio,candles:(asset,tf,signal)=>candles(asset,tf,signal),ativoAnalista,analistaModo,analistaAtivo:()=>!!(current&&states[current]?.aia)};
 })(window,document);
