@@ -328,25 +328,51 @@
           iniciarBinanceWS(limpo, interval);
         }
       } else {
-        // B3 / EUA: busca histórico pelo Worker (fallback automático TV -> Yahoo)
-        const sym = mkt === 'BR' ? limpo + '.SA' : limpo;
-        const r = await fetch(`${WORKER}/v1/historico?ticker=${encodeURIComponent(sym)}&tf=${encodeURIComponent(tf)}&limit=140`, { cache: 'no-cache' });
+        // B3 / EUA: busca histórico pelo endpoint real do Worker (/v1/candles)
+        const mapIntervalo = t => t === '1h' ? '60m' : (t === '30m' ? '15m' : (t === '4h' ? '60m' : (t === '15m' ? '15m' : '1d')));
+        const iv = mapIntervalo(tf);
+        const sub = mkt === 'BR' ? 'br' : 'us';
+        const r = await fetch(`${WORKER}/v1/candles?ativo=${encodeURIComponent(limpo)}&sub=${encodeURIComponent(sub)}&intervalo=${encodeURIComponent(iv)}`, { cache: 'no-cache' });
         if (r.ok) {
           const j = await r.json().catch(() => ({}));
           const rows = Array.isArray(j.candles) ? j.candles : (Array.isArray(j.itens) ? j.itens : []);
           if (rows.length) {
-            ST.candles = rows.map(k => ({
-              time: Number(k.time ?? k.t ?? 0),
-              open: num(k.open ?? k.o ?? k.close ?? k.c),
-              high: num(k.high ?? k.h ?? k.close ?? k.c),
-              low: num(k.low ?? k.l ?? k.close ?? k.c),
-              close: num(k.close ?? k.c),
-              volume: num(k.volume ?? k.v ?? 0),
-            })).filter(c => Number.isFinite(c.close));
-            ST.fonte = j.fonte || 'Worker';
+            ST.candles = rows.slice(-160).map(k => Array.isArray(k)
+              ? {
+                  time: Number(k[0] || 0),
+                  open: num(k[1]),
+                  high: num(k[2]),
+                  low: num(k[3]),
+                  close: num(k[4]),
+                  volume: num(k[5] ?? 0),
+                }
+              : {
+                  time: Number(k.time ?? k.t ?? 0),
+                  open: num(k.open ?? k.o ?? k.close ?? k.c),
+                  high: num(k.high ?? k.h ?? k.close ?? k.c),
+                  low: num(k.low ?? k.l ?? k.close ?? k.c),
+                  close: num(k.close ?? k.c),
+                  volume: num(k.volume ?? k.v ?? 0),
+                }
+            ).filter(c => Number.isFinite(c.close) && c.close > 0);
+            ST.fonte = j.fonte || 'Worker · Yahoo';
           }
         }
-        // Fallback: aproveita candles do scanner local (se já estiverem em memória)
+        // Fallback 1: cache validado do Técnico (IndexedDB / DiarioTecnico.candles)
+        if (!ST.candles.length && typeof w.DiarioTecnico?.candles === 'function') {
+          try {
+            const loc = await w.DiarioTecnico.candles({ ticker: limpo, market: mkt }, tf === '15m' ? '15m' : (tf === '1h' ? '1h' : '1d'));
+            const rows = Array.isArray(loc?.candles) ? loc.candles : [];
+            if (rows.length) {
+              ST.candles = rows.slice(-160).map(k => Array.isArray(k)
+                ? { time: Number(k[0] || 0), open: num(k[1]), high: num(k[2]), low: num(k[3]), close: num(k[4]), volume: num(k[5] ?? 0) }
+                : { time: Number(k.time ?? k.t ?? 0), open: num(k.open ?? k.o ?? k.close ?? k.c), high: num(k.high ?? k.h ?? k.close ?? k.c), low: num(k.low ?? k.l ?? k.close ?? k.c), close: num(k.close ?? k.c), volume: num(k.volume ?? k.v ?? 0) }
+              ).filter(c => Number.isFinite(c.close) && c.close > 0);
+              ST.fonte = loc.source || 'Cache Técnico';
+            }
+          } catch (_) {}
+        }
+        // Fallback 2: aproveita candles do scanner local (se já estiverem em memória)
         if (!ST.candles.length && w.DiarioTecnicoCandles && Array.isArray(w.DiarioTecnicoCandles[limpo])) {
           ST.candles = w.DiarioTecnicoCandles[limpo].slice(-140);
           ST.fonte = 'Cache local';
@@ -623,10 +649,15 @@
 
   function mount(container, opts = {}) {
     if (!container) return;
+    const nextTk = String(opts.ticker || ST.ticker || 'PETR4').toUpperCase();
+    const nextMkt = detectarMercado(nextTk, opts.market);
+    const nextTf = TFS.includes(opts.tf) ? opts.tf : (ST.tf || '1d');
+    const sameMount = ST._container === container && ST.ticker === nextTk && ST.market === nextMkt && ST.tf === nextTf && (ST.candles.length > 0 || ST.loading);
+    if (sameMount && !opts.force) return;
     ST._container = container;
-    ST.ticker = String(opts.ticker || ST.ticker || 'PETR4').toUpperCase();
-    ST.market = detectarMercado(ST.ticker, opts.market);
-    ST.tf = TFS.includes(opts.tf) ? opts.tf : (ST.tf || '1d');
+    ST.ticker = nextTk;
+    ST.market = nextMkt;
+    ST.tf = nextTf;
     renderEstrutura();
     void carregarCandles(ST.ticker, ST.market, ST.tf);
     if (typeof ResizeObserver === 'function' && !ST._resizeObs) {

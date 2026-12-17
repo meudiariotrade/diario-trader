@@ -21,7 +21,7 @@ const stageOptions=[['all','Todos os estágios'],['confirmado','Confirmados'],['
 const stageLabels={confirmado:'Confirmado',pre_rompimento:'Pré-rompimento',pullback:'Pullback',em_formacao:'Em formação',exaustao:'Exaustão',invalidado:'Invalidado'};
 const marketMeta=mkt=>mkt==='CRYPTO'?{label:'Cripto 24/7',currency:'USDT',symbol:'US$',benchmark:'BTCUSDT',session:'24/7'}:mkt==='US'?{label:'EUA (NYSE/Nasdaq)',currency:'USD',symbol:'US$',benchmark:'S&P 500',session:'NYSE/Nasdaq'}:{label:'Brasil (B3)',currency:'BRL',symbol:'R$',benchmark:'IBOV',session:'B3'};
 const fmtMoney=(v,mkt)=>{if(v==null||!Number.isFinite(Number(v)))return 'N/D';const p=marketMeta(mkt).symbol;return p+' '+fmt(v,2);};
-const create=()=>({tf:'1d',dir:'both',filter:'all',preset:'todos',stage:'all',search:'',chartTk:'',chartHidden:false,aia:false,rows:[],universe:[],next:0,loading:false,autoScan:false,worker:null,workerReject:null,abort:null,error:'',info:'',detail:'',updatedAt:'',busyPDF:false,progress:0,token:0,source:'',owner:'',unavailable:[],coverage:{totalUniverso:0,elegiveis:0,filtrados:0,analisados:0,pendentes:0,indisponiveis:0}});
+const create=()=>({tf:'1d',dir:'both',filter:'all',preset:'todos',stage:'all',search:'',chartTk:'',chartHidden:false,modoPro:false,aia:false,rows:[],universe:[],next:0,loading:false,autoScan:false,worker:null,workerReject:null,abort:null,error:'',info:'',detail:'',updatedAt:'',busyPDF:false,progress:0,token:0,source:'',owner:'',unavailable:[],coverage:{totalUniverso:0,elegiveis:0,filtrados:0,analisados:0,pendentes:0,indisponiveis:0}});
 const states={br:create(),world:create()};
 /* v866: color linking — abre o detalhe técnico do ativo vindo de outro painel do mesmo grupo. */
 for(const m of ['br','world'])w.DiarioColorLink?.registrar('tec-'+m,{nome:m==='br'?'Técnico Brasil':'Técnico EUA & Cripto',aplicar(tk){const s=states[m],r=s.rows.find(x=>x.ticker===tk||String(x.ticker).replace(/USDT$/,'')===tk);if(!r)return;s.chartTk=r.ticker;s.detail=r.ticker;if(current===m){render();void historicoNoDetalhe(m,s.detail)}}});
@@ -158,15 +158,17 @@ async function receive(asset,tf,signal){
 }
 const active=()=>current&&d.querySelector('#an-root [data-tech-root="'+current+'"]');
 const sincAia=()=>{try{w.DiarioAnalistaIA?.sincronizar?.()}catch{}};
+const sincPro=()=>{try{const s=current&&states[current];if(!s||!s.modoPro||s.aia||s.chartHidden)return;const el=d.getElementById('op1611-tech-mount');if(el&&w.DiarioOsciladoresPro)w.DiarioOsciladoresPro.mount(el,{ticker:el.dataset.opTk,market:el.dataset.opMkt,tf:el.dataset.opTf});}catch{}};
 function render(){
  if(!current||!active()||typeof tab!=='undefined'&&tab!=='analises')return;
- queueMicrotask(sincAia);
+ queueMicrotask(()=>{sincAia();sincPro();});
  const root=d.getElementById('an-root');if(!root)return;
  const m=current,s=states[m];
  const mount=root.querySelector('#tech-tv-mount');
  const bar=root.querySelector('#tech-tv-bar');
  const body=root.querySelector('#tech-main-body');
  const sideEl=root.querySelector('[data-tech-side="'+m+'"]');
+ const mvTopEl=root.querySelector('#tech-mv-top');
  // v1369: atualização cirúrgica sem destruir o iframe do TradingView quando o ativo/tf/tema não mudou
  if(mount&&bar&&body){
   const parts=buildParts(m);
@@ -175,6 +177,7 @@ function render(){
    const abertos=[...root.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
    const livEl=body.querySelector('[data-liv-panel]');
    const livTk=livEl?.innerHTML?livEl.dataset.livPanel:'',livHtml=livTk?livEl.innerHTML:'';
+   if(mvTopEl&&mvTopEl._h!==parts.mvTopHtml){mvTopEl.innerHTML=parts.mvTopHtml;mvTopEl._h=parts.mvTopHtml;}
    if(bar._h!==parts.barHtml){bar.innerHTML=parts.barHtml;bar._h=parts.barHtml;}
    mount.hidden=!!parts.chartHidden;
    if(body._h!==parts.bodyHtml){
@@ -193,7 +196,8 @@ function render(){
   // Apenas o ativo/tf/tema/visibilidade do gráfico mudou: atualiza o iframe e o conteúdo sem recarregar a página inteira
   mount.dataset.tvKey=parts.tvKey;
   mount.innerHTML=parts.frameHtml;
-  mount.hidden=!!s.chartHidden;
+  mount.hidden=!!parts.chartHidden;
+  if(mvTopEl&&mvTopEl._h!==parts.mvTopHtml){mvTopEl.innerHTML=parts.mvTopHtml;mvTopEl._h=parts.mvTopHtml;}
   bar.innerHTML=parts.barHtml;bar._h=parts.barHtml;
   body.innerHTML=parts.bodyHtml;body._h=parts.bodyHtml;
   if(sideEl&&sideEl._h!==parts.sideInner){sideEl.innerHTML=parts.sideInner;sideEl._h=parts.sideInner;}
@@ -755,7 +759,7 @@ function buildParts(m){
  const activeRow=rowsT.find(r=>r.ticker===activeTk)||s.rows.find(r=>r.ticker===activeTk)||null;
  const activeMkt=activeRow?.market||(fixo&&fixo.ticker===activeTk?fixo.market:'')||(m==='br'?'BR':(/USDT$/i.test(activeTk)?'CRYPTO':'US'));
  const tvSym=tvSymbolFor(activeTk,activeMkt),theme=tvTheme();
- const tvKey=tvSym+'|'+s.tf+'|'+theme+'|'+(s.chartHidden?'0':'1')+(s.aia?'|aia':'');
+ const tvKey=tvSym+'|'+s.tf+'|'+theme+'|'+(s.chartHidden?'0':'1')+(s.aia?'|aia':'')+(s.modoPro?'|pro':'|tv');
  const [actKey,actX]=activeRow?side(activeRow,s):['buy',null];
  const actPl=actX?.plan||{},actSt=actX?stageOf(actX):'';
  /* v1502: o Analista IA lê o mesmo ativo, período e plano que esta barra mostra. */
@@ -803,7 +807,7 @@ function buildParts(m){
   manualV16Html(s,rows);
  const sideInner=
   '<header class="tech-side-head"><div><p class="an-kicker">SCANNER TÉCNICO</p><h2 id="an-title" class="cl-head">'+(w.DiarioColorLink?.chip('tec-'+m)||'')+title+'</h2></div><span class="an-badge">'+s.rows.length+'</span></header>'+
-  '<section class="tech-terminal-embed" style="margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b style="color:var(--dt-gold,#f59e0b);letter-spacing:.08em;font-size:12px">TERMINAL BLOOMBERG PRO</b><a class="btn s" href="terminal.html?fn=GIP" target="_blank" rel="noopener">Tela cheia ↗</a></div><iframe src="terminal.html?fn=GIP" title="Terminal Bloomberg Pro" loading="lazy" style="width:100%;height:72vh;min-height:480px;border:1px solid rgba(245,158,11,.35);border-radius:14px;background:#05070b"></iframe></section>'+
+  (w.DiarioFiboVisual?.view(m)||'')+
   opportunityBoard(s)+
   '<div class="tech-controls tech-controls-v1082 tech-controls-side">'+
   '<label>Estratégia / Radar '+presetSelect+'</label>'+
@@ -816,19 +820,19 @@ function buildParts(m){
   coverageBar(s,m);
  const _mv=w.DiarioMotorVivo;
  const _mvModo=_mv?.getModo?.()||'classico';
+ const mvTopHtml=_mv?'<div style="margin:0 0 10px">'+_mv.renderSwitcher(_mvModo)+'</div>':'';
  let _finalBody=bodyHtml,_finalHideChart=!!s.chartHidden;
  if(_mv&&(_mvModo==='oportunidades'||_mvModo==='central')){
   _finalBody=_mv.renderPanel(s.rows,{tf:s.tf,market:m==='br'?'BR':'US'});
   _finalHideChart=true;
- }else if(_mv){
-  _finalBody=_mv.renderSwitcher('classico')+bodyHtml;
  }
- return {tvKey,barHtml,frameHtml,bodyHtml:_finalBody,sideInner,chartHidden:_finalHideChart};
+ return {tvKey,mvTopHtml,barHtml,frameHtml,bodyHtml:_finalBody,sideInner,chartHidden:_finalHideChart};
 }
 function view(m){
  const p=buildParts(m);
- queueMicrotask(sincAia);
+ queueMicrotask(()=>{sincAia();sincPro();});
  return '<div data-tech-root="'+m+'" data-cl-src="tec-'+m+'">'+
+  '<div id="tech-mv-top">'+p.mvTopHtml+'</div>'+
   '<section class="scr-panel tech-tv-panel" aria-label="Gráfico TradingView do ativo selecionado">'+
    '<div class="tech-tv-bar" id="tech-tv-bar">'+p.barHtml+'</div>'+
    '<div class="tech-tv-frame-wrap" id="tech-tv-mount" data-tv-key="'+E(p.tvKey)+'"'+(p.chartHidden?' hidden':'')+'>'+p.frameHtml+'</div>'+
@@ -995,8 +999,6 @@ d.addEventListener('input',e=>{if(!e.target?.matches?.('[data-tech-search]')||!a
  if(e.target.value.length===0||e.target.value.length>=2){const sel=e.target.selectionStart;render();const field=d.querySelector('[data-tech-search]');if(field){field.focus();field.setSelectionRange(sel,sel)}}
 });
 d.addEventListener('click',async e=>{
- if(active()){const s=states[current];const proBtn=e.target.closest?.('[data-tech-pro-toggle]');if(proBtn){s.modoPro=!s.modoPro;if(s.modoPro){s.chartHidden=false;s.aia=false;}else{w.DiarioOsciladoresPro?.unmount?.();}render();if(s.modoPro){queueMicrotask(()=>{const el=d.getElementById('op1611-tech-mount');if(el&&w.DiarioOsciladoresPro)w.DiarioOsciladoresPro.mount(el,{ticker:el.dataset.opTk,market:el.dataset.opMkt,tf:el.dataset.opTf});});}return;}}
-
  // v1369: clicar em qualquer linha da tabela ou card de Oportunidades troca o gráfico TradingView acima imediatamente
  if(active()&&!e.target.closest('button,a,input,select,summary')){
   const rowHit=e.target.closest('.tech-table tbody tr[data-tk], .tech-mcard[data-tk]');
@@ -1012,8 +1014,9 @@ d.addEventListener('click',async e=>{
    }
   }
  }
- const el=e.target.closest('[data-tech-tv-toggle],[data-tech-livermore],[data-tech-liv-pdf],[data-tech-modo],[data-tech-ord],[data-tech-preset],[data-tech-mkt-pill],[data-tech-reload],[data-tech-more],[data-tech-scan-all],[data-tech-board-stage],[data-tech-watch],[data-tech-alerta],[data-tech-detail],[data-tech-point],[data-tech-close],[data-tech-pdf],[data-tech-ai],[data-tech-conselho]');
+ const el=e.target.closest('[data-tech-pro-toggle],[data-tech-tv-toggle],[data-tech-livermore],[data-tech-liv-pdf],[data-tech-modo],[data-tech-ord],[data-tech-preset],[data-tech-mkt-pill],[data-tech-reload],[data-tech-more],[data-tech-scan-all],[data-tech-board-stage],[data-tech-watch],[data-tech-alerta],[data-tech-detail],[data-tech-point],[data-tech-close],[data-tech-pdf],[data-tech-ai],[data-tech-conselho]');
  if(!el||!active())return;e.preventDefault();const m=current,s=states[m];
+ if(el.hasAttribute('data-tech-pro-toggle')){s.modoPro=!s.modoPro;if(s.modoPro){s.chartHidden=false;s.aia=false;}else{w.DiarioOsciladoresPro?.unmount?.();}render();if(s.modoPro){queueMicrotask(sincPro);}return}
  if(el.hasAttribute('data-tech-tv-toggle')){s.chartHidden=!s.chartHidden;render();return}
  if(el.dataset.techMktPill){s.filter=el.dataset.techMktPill;s.detail='';render();return}
  if(el.dataset.techModo){w.DiarioTecTabela?.gravarModo(el.dataset.techModo);render();return}

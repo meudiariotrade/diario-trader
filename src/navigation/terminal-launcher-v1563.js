@@ -192,7 +192,8 @@
 
   function renderLauncher() {
     const app = doc.getElementById('app');
-    const isTerm = (typeof root.tab !== 'undefined' && root.tab === 'term') || app?.dataset?.tela === 'term';
+    const tela = app?.dataset?.tela || '';
+    const isTerm = tela ? tela === 'term' : (typeof root.tab !== 'undefined' && root.tab === 'term');
     doc.body.classList.toggle('dt1563-term-clean', !!isTerm);
     if (isTerm) {
       // Impede terminal-mobile-v1109.js de reativar #v421-gp / tm9-dock na aba Terminal

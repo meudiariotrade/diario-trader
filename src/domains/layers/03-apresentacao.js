@@ -9178,17 +9178,18 @@ try {
         const hits=w.DiarioAnalisesPlus?.buscarLocal949?.(q)||[];
         for (const [tipo,titulo] of [["acao","Ações Brasil"],["us","Ações EUA"],["adr","ADRs Brasil (NY)"],["fii","FIIs"],["commodity","Commodities"],["moeda","Moedas (FX)"],["cripto","Cripto"],["indice","Índices & Futuros"],["tese","Teses deste aparelho"]]) {
           const encontrados=hits.filter(t=>t.tipo===tipo).slice(0,6);
-          if(encontrados.length)out.push('<div class="b-grp">'+titulo+'</div>'+encontrados.map(t=>'<button type="button" class="b-it" data-b949-tipo="'+tipo+'" data-b949-go="'+esc(t.id)+'"><b>'+esc(t.tk)+'</b><small>'+esc(t.desc)+'</small></button>').join(""));
+          const logoBusca=(tk,tp)=>(tp==="tese"?"":(w.DiarioLogos?.html?.(String(tk||"").replace(/USDT$/i,""),20)||""));
+          if(encontrados.length)out.push('<div class="b-grp">'+titulo+'</div>'+encontrados.map(t=>'<button type="button" class="b-it" data-b949-tipo="'+tipo+'" data-b949-go="'+esc(t.id)+'"><span style="display:inline-flex;align-items:center;gap:8px">'+logoBusca(t.tk||t.id,tipo)+'<b>'+esc(t.tk)+'</b></span><small>'+esc(t.desc)+'</small></button>').join(""));
         }
         const qUp=q.toUpperCase().replace(/\//g,"");
         if (!hits.some(t=>t.tipo!=="tese"&&(String(t.id||"").toUpperCase()===qUp||String(t.tk||"").toUpperCase()===q.toUpperCase()))) {
           if (/^[a-z]{4}\d{1,2}$/i.test(q)) {
-            out.push('<div class="b-grp">Ficha do Ativo</div><button type="button" class="b-it" data-b949-tipo="ativo" data-b949-go="'+qUp+'"><b>'+qUp+'</b><small>Abrir ficha B3 ›</small></button>');
+            out.push('<div class="b-grp">Ficha do Ativo</div><button type="button" class="b-it" data-b949-tipo="ativo" data-b949-go="'+qUp+'"><span style="display:inline-flex;align-items:center;gap:8px">'+(w.DiarioLogos?.html?.(qUp,20)||"")+'<b>'+qUp+'</b></span><small>Abrir ficha B3 ›</small></button>');
           } else if (/^[a-z]{3}\/?[a-z]{3}$/i.test(q)) {
             const par=qUp.slice(0,3)+"/"+qUp.slice(3);
             out.push('<div class="b-grp">Moedas (FX)</div><button type="button" class="b-it" data-b949-tipo="moeda" data-b949-go="'+qUp+'"><b>'+par+'</b><small>Abrir ficha de moeda ›</small></button>');
           } else if (/^[a-z]{1,5}(\.[a-z])?$/i.test(q) && q.length>=2) {
-            out.push('<div class="b-grp">Ações EUA / Global</div><button type="button" class="b-it" data-b949-tipo="us" data-b949-go="'+qUp+'"><b>'+qUp+'</b><small>Abrir ficha do ativo ›</small></button>');
+            out.push('<div class="b-grp">Ações EUA / Global</div><button type="button" class="b-it" data-b949-tipo="us" data-b949-go="'+qUp+'"><span style="display:inline-flex;align-items:center;gap:8px">'+(w.DiarioLogos?.html?.(qUp,20)||"")+'<b>'+qUp+'</b></span><small>Abrir ficha do ativo ›</small></button>');
           }
         }
         if (!w.DiarioAnalisesPlus?.temDadosBusca?.() && !hits.some(t=>t.tipo==="acao")) {
@@ -9202,7 +9203,8 @@ try {
             const v = typeof tL === "function" ? tL(t) : Number(t.res || 0);
             const vTxt = Number.isFinite(v) && v !== 0 ? ` · ${v > 0 ? "+" : ""}${typeof R === "function" ? R(v) : v.toFixed(0)}` : "";
             const extra = t.err ? ` · ${t.err}` : (t.setup ? ` · ${t.setup}` : "");
-            return `<button type="button" class="b-it" data-b949-tipo="trade" data-b949-go="${esc(t.id)}"><b>${esc(t.ativo)}</b><small>${esc(String(t.dt || "").slice(0, 10))}${esc(extra)}${esc(vTxt)}</small></button>`;
+            const tLogo = w.DiarioLogos?.html?.(String(t.ativo || "").replace(/USDT$/i, ""), 18) || "";
+            return `<button type="button" class="b-it" data-b949-tipo="trade" data-b949-go="${esc(t.id)}"><span style="display:inline-flex;align-items:center;gap:8px">${tLogo}<b>${esc(t.ativo)}</b></span><small>${esc(String(t.dt || "").slice(0, 10))}${esc(extra)}${esc(vTxt)}</small></button>`;
           }).join(""));
         }
         const dias = (typeof S !== "undefined" && S?.days && typeof S.days === "object" ? Object.entries(S.days) : [])

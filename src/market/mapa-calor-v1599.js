@@ -776,6 +776,7 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
                 const lg = idx < 2 && a.w >= 22 ? ' lg' : '';
                 const title = `${a.nome} (${a.tk})${q?.px ? ' · ' + fmtPx(q.px, sec.market) : ''}${q?.src ? ' · ' + q.src : ''}`;
                 return `<div role="button" tabindex="0" class="mc1599-tile${lg}" data-mc-tk="${esc(a.tk)}" data-mc-mkt="${sec.market}" title="${esc(title)}" style="background:${cor.bg};color:${cor.fg};border:1px solid ${cor.bd};border-radius:9px;min-height:${lg ? 70 : 66}px;padding:8px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;cursor:pointer;overflow:hidden;box-sizing:border-box;width:100%;min-width:0;line-height:1.15">
+                  ${root.DiarioLogos?.html?.(String(a.tk || '').replace(/USDT$/i, ''), 18) || ''}
                   <span class="mc1599-tk" style="display:block;font-size:12px;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${esc(a.tk)}</span>
                   <span class="mc1599-chg" style="display:block;font-size:11px;font-weight:700;line-height:1.15;white-space:nowrap">${fmtChg(q?.chg)}</span>
                   <span class="mc1599-px" style="display:block;font-size:10px;opacity:.88;line-height:1.15;white-space:nowrap">${q?.px ? esc(fmtPx(q.px, sec.market)) : ''}</span>
