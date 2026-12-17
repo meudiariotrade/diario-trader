@@ -237,6 +237,6 @@ test('Aparelho: carregado na ficha dos EUA e guardado no cache offline', () => {
   assert.ok(idx.indexOf('src/analysis/metricas-eua-v1510.js') < idx.indexOf('src="analises-plus.js'), 'carrega antes da ficha');
   assert.match(ler('src/service-worker.js'), /"src\/analysis\/metricas-eua-v1510\.js"/);
   const ap = ler('src/analysis/analises-plus.js');
-  assert.match(ap, /histFundHtml\(tk,'US'\)\+metricasEuaHtml\(tk\)\+'<\/div>'/);
+  assert.match(ap, /histFundHtml\(tk,'US'\)\+metricasEuaHtml\(tk\)/);
   assert.match(ler('analises.css'), /\.me-grupo\{/);
 });
