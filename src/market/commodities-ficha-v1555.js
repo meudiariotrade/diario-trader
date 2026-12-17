@@ -651,31 +651,6 @@
   }
 
   // v1593: Paridade em Reais (BRL) + Ponte direta para ações B3/EUA ligadas à commodity
-  const CMD_CURTO_1594 = {
-    brent: { curto: 'BRENT', candle: 'BZ=F' }, wti: { curto: 'WTI', candle: 'CL=F' },
-    gas_natural: { curto: 'NG', candle: 'NG=F' }, minerio_sgx: { curto: 'FEF', candle: 'TIO=F' },
-    minerio_dalian: { curto: 'DCE', candle: 'TIO=F' }, ouro: { curto: 'OURO', candle: 'GC=F' },
-    prata: { curto: 'PRATA', candle: 'SI=F' }, cobre: { curto: 'COBRE', candle: 'HG=F' },
-    soja: { curto: 'SOJA', candle: 'ZS=F' }, milho: { curto: 'MILHO', candle: 'ZC=F' },
-    trigo: { curto: 'TRIGO', candle: 'ZW=F' }, boi_gordo: { curto: 'BOI', candle: 'LE=F' },
-    cafe_ny: { curto: 'CAFÉ', candle: 'KC=F' }, acucar_ny: { curto: 'AÇÚCAR', candle: 'SB=F' },
-    algodao_ny: { curto: 'ALGODÃO', candle: 'CT=F' },
-  };
-  function paridadeBrlCurta(item, cot) {
-    const M = ST.dados?.painel_macro || {};
-    const fx = Number(w.TRM?.melhorPx?.('USDBRL')?.px || w.CQ?.d?.['USD/BRL']?.ult || w.CQ?.d?.USDBRL?.ult || M.usd_brl?.valor || 0);
-    if (!(cot?.preco > 0 && fx > 0) || String(item.moeda || '').toUpperCase() === 'BRL') return null;
-    const id = item.id;
-    if (id === 'brent' || id === 'wti') return { v: cot.preco * fx, un: 'R$/barril' };
-    if (id === 'ouro' || id === 'prata') return { v: (cot.preco * fx) / 31.1035, un: 'R$/g' };
-    if (id === 'soja' || id === 'trigo') return { v: (cot.preco / 100) * 2.20462 * fx, un: 'R$/sc 60kg' };
-    if (id === 'milho') return { v: (cot.preco / 100) * 2.36209 * fx, un: 'R$/sc 60kg' };
-    if (id === 'cafe_ny') return { v: (cot.preco / 100) * 132.277 * fx, un: 'R$/sc 60kg' };
-    if (id === 'acucar_ny') return { v: (cot.preco / 100) * 110.231 * fx, un: 'R$/sc 50kg' };
-    if (id === 'minerio_sgx') return { v: cot.preco * fx, un: 'R$/t' };
-    if (id === 'cobre') return { v: cot.preco * 2.20462 * fx, un: 'R$/kg' };
-    return null;
-  }
   const CMD_ACOES_1593 = {
     brent: ['PETR4', 'PRIO3', 'BRAV3', 'RECV3', 'XOM', 'CVX', 'COP'],
     wti: ['PETR4', 'PRIO3', 'XOM', 'CVX', 'COP'],
@@ -757,52 +732,37 @@
     else if (ST.aba === 'macro') conteudo = renderMacro(item);
     else if (ST.aba === 'marcos') conteudo = renderMarcos(item);
 
-    const meta1594 = CMD_CURTO_1594[item.id] || { curto: item.simbolo || item.id.toUpperCase(), candle: item.simbolo || item.id };
-    const parBrl = paridadeBrlCurta(item, cot);
-    const chartHtml = ST.aba === 'geral' ? (w.DiarioFichaExtras1593?.htmlSlot?.(meta1594.candle, 'commodity') || '') : '';
-    const corVar = (cot?.var_pct || 0) > 0 ? 'ap-g' : (cot?.var_pct || 0) < 0 ? 'ap-r' : '';
-
     body.innerHTML = `
-      <header class="ap-hero">
-        <div class="ap-hero-l">
-          <div class="ap-hero-t">
-            <h2>${esc(meta1594.curto)}</h2>
-            <div class="ap-tags">
-              <span class="ap-tag">${esc(item.classe_rotulo)}</span>
-              <span class="ap-tag">${esc(item.bolsa_sigla)}</span>
-              <span class="ap-tag">${esc(item.tipo_rotulo)}</span>
-            </div>
+      <div class="cmd-head">
+        <div>
+          <div class="cmd-badges">
+            <span class="cmd-badge cls">${esc(item.classe_rotulo)}</span>
+            <span class="cmd-badge mkt">${esc(item.tipo_rotulo)}</span>
+            <span class="cmd-badge ex">${esc(item.bolsa_sigla)}</span>
           </div>
-          <p class="ap-mut ap-hero-emp">${esc(item.nome)} · ${esc(item.simbolo)} · ${esc(item.vencimento_ref)}</p>
-          <div class="ap-hk">
-            <div>
-              <span>Cotação (${esc(item.unidade)})</span>
-              <b>${cot ? nBr(cot.preco, item.casas) : '—'} <small class="${corVar}">${cot?.var_pct != null ? sinal(cot.var_pct, 2) : ''}</small></b>
-            </div>
-            <div>
-              <span>${parBrl ? `Paridade (${esc(parBrl.un)})` : 'Referência'}</span>
-              <b>${parBrl ? 'R$ ' + nBr(parBrl.v, 2) : esc(fmtDataBr(cot?.data))}</b>
-            </div>
-          </div>
+          <h2>${esc(item.nome)}</h2>
+          <small class="cmd-sub">${esc(item.simbolo)} · ${esc(item.vencimento_ref)}</small>
         </div>
-        <div class="ap-acoes">
-          <button type="button" class="ui-cta" data-noclaro data-cmd-term="${esc(meta1594.candle)}">Gráfico no Terminal</button>
-          <div class="ap-acoes-sec">
-            <button type="button" class="btn s" data-cmd-png="1">📄 Card PNG</button>
-            <button type="button" class="btn s" data-cmd-tg="1">✈ Telegram</button>
-            <button type="button" class="btn s ap-btn-acc" data-cmd-aurea="1">🤖 Perguntar à Áurea</button>
-            <button type="button" class="btn s" data-fa-ir="estudos" data-fa-ir-tk="${esc(meta1594.curto)}">Meus estudos</button>
-          </div>
+        <div class="cmd-px">
+          <b>${cot ? nBr(cot.preco, item.casas) : '—'}</b>
+          <span class="cmd-un">${esc(item.unidade)} (${esc(item.moeda)})</span>
+          <small class="${(cot?.var_pct || 0) > 0 ? 'pos' : (cot?.var_pct || 0) < 0 ? 'neg' : ''}">${cot?.var_pct != null ? sinal(cot.var_pct, 2) : '—'} · ${esc(fmtDataBr(cot?.data))}</small>
         </div>
-      </header>
-
-      <div class="ap-subs" role="tablist" aria-label="Seções da commodity">
-        ${abas.map(([k, rot]) => `<button type="button" role="tab" class="${ST.aba === k ? 'on' : ''}" aria-selected="${ST.aba === k}" data-cmd-aba="${k}">${rot}</button>`).join('')}
       </div>
 
-      <div class="cmd-content">${chartHtml}${ST.aba === 'geral' ? renderParidadeEAcoesV1593(item, cot) : ''}${conteudo}</div>
+      <div class="cmd-acts">
+        <button type="button" class="cmd-btn pri" data-cmd-term="${esc(item.simbolo || item.id)}">📈 Gráfico no Terminal</button>
+        <button type="button" class="cmd-btn" data-cmd-png="1">📥 Baixar Card PNG</button>
+        <button type="button" class="cmd-btn pri" data-cmd-tg="1">✈ Enviar no Telegram</button>
+        <button type="button" class="cmd-btn" data-cmd-aurea="1">🤖 Perguntar à Áurea</button>
+      </div>
+
+      <div class="cmd-tabs" role="tablist">
+        ${abas.map(([k, rot]) => `<button type="button" role="tab" aria-selected="${ST.aba === k}" data-cmd-aba="${k}">${rot}</button>`).join('')}
+      </div>
+
+      <div class="cmd-content">${ST.aba === "geral" ? renderParidadeEAcoesV1593(item, cot) : ""}${conteudo}</div>
     `;
-    w.DiarioFichaExtras1593?.hidratar?.(body);
   }
 
   async function baixarOuCompartilharPngV1556(dataUrl, filename, titulo) {
@@ -880,7 +840,7 @@
   function listarCatalogo() {
     if (Array.isArray(ST.dados?.commodities) && ST.dados.commodities.length) {
       return ST.dados.commodities.map((c) => ({
-        id: c.id, simbolo: (CMD_CURTO_1594[c.id]?.curto) || c.simbolo || c.id.toUpperCase(), nome: c.nome || c.id, classe: c.classe_rotulo || 'Commodity',
+        id: c.id, simbolo: c.simbolo || c.id.toUpperCase(), nome: c.nome || c.id, classe: c.classe_rotulo || 'Commodity',
       }));
     }
     return [
