@@ -1403,34 +1403,38 @@ function viewUsAtivo(r){
   '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+logo(tk)+E(tk)+'</h2><div class="ap-tags"><span class="ap-tag">'+E(r.exchange||'EUA')+'</span><span class="ap-tag">'+E(r.sector||r.setor||'EUA')+'</span>'+(sc!=null?'<span class="ap-tag st-ativa">Score '+fmt(sc100,0)+'/100</span>':'')+(spreadUsd!=null&&spreadUsd>=5?'<span class="ap-tag st-ativa">ROIC &gt; WACC USD</span>':'')+'</div></div><p class="ap-mut ap-hero-emp">'+E(r.company_name||r.empresa||'')+'</p>'+
   '<div class="ap-hk"><div><span>Cotação (USD)</span><b>'+E(usd(px))+'</b></div><div><span>Valor de Mercado</span><b>'+E(biUsd(capUsd))+'</b></div><div><span>Alvo Wall St.</span><b>'+(cons?.alvoMedio?E(usd(cons.alvoMedio))+' <small class="'+cor(consUp)+'">'+sinal(consUp,0)+'</small>':'—')+'</b></div></div></div>'+
   '<div class="ap-acoes"><button type="button" class="ui-cta" data-noclaro data-dt815="foco" data-tk="'+E(tk)+'">Gráfico no Terminal</button><div class="ap-acoes-sec">'+(adrInfo1593?.b3?'<button type="button" class="btn s ap-btn-acc" data-ap-ativo="'+E(adrInfo1593.b3)+'">Ver '+E(adrInfo1593.b3)+' na B3 →</button>':'')+'<button type="button" class="btn s" data-hf-abrir="'+E(tk)+'" data-hf-market="US">Histórico 10 anos</button><button type="button" class="btn s ap-btn-acc" data-ap-us-conselho="'+E(tk)+'">Parecer Munger (Conselho)</button>'+faAcoes(tk)+'</div></div></header>'+
-  fe1593Slot(tk,adrInfo1593?'adr':'us')+leituraUs+cardRankingsAtivoV1519(r,'us')+consCard+(w.DiarioFichaExtras1390?.html?.({ticker:tk,preco_referencia:px,pl:pe,dividend_yield:tsy},'us',null)||'')+dcfUsCard+
-  '<div class="ap-amplya">'+
-   '<section class="ap-card ap-amp-gauges"><header class="ap-amp-hd"><h3>Painel de Indicadores EUA</h3><small class="ap-mut">Padrão institucional NYSE / Nasdaq</small></header>'+
-   '<div class="ap-g-grid">'+
-    gaugeSvg('ROIC',roic,0,35,'%',false)+
-    gaugeSvg('ROE',roe,0,35,'%',false)+
-    gaugeSvg('FCF Margin',fcfm,-5,35,'%',false)+
-    gaugeSvg('Rule of 40',r40,0,60,'%',false)+
-    gaugeSvg('Fwd P/E',pe,0,40,'x',true)+
-    gaugeSvg('PEG Ratio',peg,0,3,'x',true)+
-   '</div></section>'+
-   '<div class="ap-amp-row">'+
-    '<section class="ap-card"><header class="ap-amp-hd"><h3>Indicadores Completos</h3>'+(r.documento_balanco_tipo?'<small class="ap-mut">SEC '+E(r.documento_balanco_tipo)+' · '+E(String(r.data_competencia_balanco||'').slice(0,10))+'</small>':'')+'</header>'+
-    '<div class="ap-kv">'+
-     [['Forward P/E',pe!=null?fmt(pe,1)+'x':'—'],['P/L (TTM)',N(r.pl)!=null?fmt(N(r.pl),1)+'x':'—'],['P/VP',N(r.pvp)!=null?fmt(N(r.pvp),2)+'x':'—'],['EV/EBITDA',N(r.ev_ebitda)!=null?fmt(N(r.ev_ebitda),1)+'x':'—'],
-      ['EV/FCF',N(r.ev_fcf)!=null?fmt(N(r.ev_fcf),1)+'x':'—'],['PEG Ratio',peg!=null?fmt(peg,2):'—'],['FCF Yield',pct(fcfYieldUs)],['Total Yield',pct(tsy)],
-      ['Spread ROIC−WACC',spreadUsd!=null?(spreadUsd>=0?'+':'')+fmt(spreadUsd,1)+' pp':'—'],['Dividend Yield',pct(N(r.dividend_yield))],['Margem Líq.',pct(N(r.margem_liquida))],['Cresc. Rec. YoY',sinal(N(r.revenue_growth_yoy),1)],['Cresc. EPS YoY',sinal(N(r.eps_growth_yoy),1)],
-      ['DL / EBITDA',N(r.net_debt_ebitda)!=null?fmt(N(r.net_debt_ebitda),1)+'x':'—'],['RSI 14',fmt(N(r.rsi_14),0)],['Dist. MM200',sinal(N(r.dist_mm200_pct),1)],['Vol. Médio/dia',biUsd(N(r.avg_daily_volume_usd))]].map(([k,v])=>'<div><span>'+k+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
-    (r.documento_balanco_url?'<p style="margin:10px 0 0"><a href="'+E(r.documento_balanco_url)+'" target="_blank" rel="noopener">Abrir balanço oficial na SEC EDGAR ↗</a></p>':'')+'</section>'+
-    '<section class="ap-card ap-amp-aval"><header class="ap-amp-hd"><h3>Avaliação Geral EUA</h3><small class="ap-mut">5 pilares quantitativos</small></header>'+
-    '<div class="ap-amp-aval-grid"><div class="ap-amp-rad">'+radarSvg({eixos:eixosUs})+'</div><div class="ap-ring-wrap"><svg viewBox="0 0 84 84" class="ap-ring-svg"><circle cx="42" cy="42" r="34" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="7"/><circle cx="42" cy="42" r="34" fill="none" stroke="'+(sc100>=65?'#10b981':sc100>=45?'#f59e0b':'#ef4444')+'" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+dash+' '+circ.toFixed(1)+'" transform="rotate(-90 42 42)"/></svg><div class="ap-ring-txt"><b>'+(sc!=null?sc100:'—')+'</b><small>de 100</small></div></div></div></section>'+
-   '</div></div>'+
-  histFundHtml(tk,'US')+metricasEuaHtml(tk)+'</div>';
- /* v1500: a ficha dos EUA ganha as sub-abas da ficha do ativo; a Visão geral é a página de antes. */
- if(!faOk())return full;
- const subs=faSubs([['visao','Visão geral']]);if(!subs.some(x=>x[0]===st.sub))st.sub='visao';
+  '</div>';
+ const raioxUsHtml='<div class="ap-amplya">'+
+  '<section class="ap-card ap-amp-gauges"><header class="ap-amp-hd"><h3>Painel de Indicadores EUA</h3><small class="ap-mut">Padrão institucional NYSE / Nasdaq</small></header>'+
+  '<div class="ap-g-grid">'+
+   gaugeSvg('ROIC',roic,0,35,'%',false)+
+   gaugeSvg('ROE',roe,0,35,'%',false)+
+   gaugeSvg('FCF Margin',fcfm,-5,35,'%',false)+
+   gaugeSvg('Rule of 40',r40,0,60,'%',false)+
+   gaugeSvg('Fwd P/E',pe,0,40,'x',true)+
+   gaugeSvg('PEG Ratio',peg,0,3,'x',true)+
+  '</div></section>'+
+  '<div class="ap-amp-row">'+
+   '<section class="ap-card"><header class="ap-amp-hd"><h3>Indicadores Completos</h3>'+(r.documento_balanco_tipo?'<small class="ap-mut">SEC '+E(r.documento_balanco_tipo)+' · '+E(String(r.documento_balanco_data||'').slice(0,10))+'</small>':'')+'</header>'+
+   '<div class="ap-kv">'+
+    [['Forward P/E',pe!=null?fmt(pe,1)+'x':'—'],['P/L (TTM)',N(r.pl)!=null?fmt(N(r.pl),1)+'x':'—'],['P/VP',N(r.pvp)!=null?fmt(N(r.pvp),2)+'x':'—'],['EV/EBITDA',N(r.ev_ebitda)!=null?fmt(N(r.ev_ebitda),1)+'x':'—'],
+     ['EV/FCF',N(r.ev_fcf)!=null?fmt(N(r.ev_fcf),1)+'x':'—'],['PEG Ratio',peg!=null?fmt(peg,2):'—'],['FCF Yield',pct(fcfYieldUs)],['Total Yield',pct(tsy)],
+     ['Spread ROIC−WACC',spreadUsd!=null?(spreadUsd>=0?'+':'')+fmt(spreadUsd,1)+' pp':'—'],['Dividend Yield',pct(N(r.dividend_yield))],['Margem Líq.',pct(N(r.margem_liquida))],['Cresc. Receita',pct(N(r.revenue_growth_yoy))],
+     ['DL / EBITDA',N(r.net_debt_ebitda)!=null?fmt(N(r.net_debt_ebitda),1)+'x':'—'],['RSI 14',fmt(N(r.rsi_14),0)],['Dist. MM200',sinal(N(r.dist_mm200_pct),1)],['Mom. 12m',sinal(N(r.momentum_12_1),1)]].map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+
+   (r.documento_balanco_url?'<p style="margin:10px 0 0"><a href="'+E(r.documento_balanco_url)+'" target="_blank" rel="noopener">Abrir balanço oficial na SEC EDGAR ↗</a></p>':'')+'</section>'+
+   '<section class="ap-card ap-amp-aval"><header class="ap-amp-hd"><h3>Avaliação Geral EUA</h3><small class="ap-mut">5 pilares quantitativos</small></header>'+
+   '<div class="ap-amp-aval-grid"><div class="ap-amp-rad">'+radarSvg({eixos:eixosUs})+'</div><div class="ap-ring-wrap"><svg viewBox="0 0 84 84" class="ap-ring-svg"><circle class="ap-ring-bg" cx="42" cy="42" r="34"/><circle class="ap-ring-fg" cx="42" cy="42" r="34" stroke-dasharray="'+dash+' '+circ.toFixed(1)+'" stroke-dashoffset="0"/></svg><div class="ap-ring-txt"><b>'+sc100+'</b><small>/100</small></div></div></div>'+
+   '<p class="ap-mut" style="margin:8px 0 0;font-size:12px">'+(sc100>=70?'Empresa com fundamentos de alta qualidade e retorno em USD acima do custo de capital.':sc100>=50?'Fundamentos equilibrados. Compare valuation e crescimento antes de alocar.':'Atenção aos múltiplos ou margens em dólar antes de aumentar posição.')+'</p></section>'+
+  '</div></div>';
+ const subs=faSubs([['visao','Visão geral'],['raiox','Raio-X'],['div','Valuation & DCF']]);
+ if(!subs.some(x=>x[0]===st.sub))st.sub='visao';
+ let usBody='';
+ if(FA_K.has(st.sub)&&faOk())usBody=faSlot(st.sub);
+ else if(st.sub==='visao')usBody=fe1593Slot(tk,adrInfo1593?'adr':'us')+leituraUs+cardRankingsAtivoV1519(r,'us')+consCard+(w.DiarioFichaExtras1390?.html?.({ticker:tk,preco_referencia:px,pl:pe,dividend_yield:tsy},'us',null)||'')+(faOk()?faSlot('visao'):'');
+ else if(st.sub==='raiox')usBody=raioxUsHtml+(faOk()?faSlot('raiox'):'');
+ else if(st.sub==='div')usBody=(dcfUsCard||'<section class="ap-card"><p class="ap-mut">DCF em USD indisponível para este ticker (sem FCF positivo na base).</p></section>')+histFundHtml(tk,'US')+metricasEuaHtml(tk)+(faOk()?faSlot('div'):'');
  const i=full.indexOf('</header>')+9;
- return full.slice(0,i)+subsHtml(subs)+(st.sub==='visao'?full.slice(i,-6)+faSlot('visao raiox div'):faSlot(st.sub))+'</div>';
+ return full.slice(0,i)+subsHtml(subs)+usBody+'</div>';
 }
 /* v1233/v1234: Releases automáticos (CVM IPE), Guidance (Prometeu x Entregou) e Mudança de Tom da Gestão (100% local + Áurea IA) */
 const K_GESTAO='dt-gestao-calls-v1233',K_CVMREL='dt-cvm-rel-cache-v1234',K_CONSBTC='dt-cons-btc-cache-v1235';
@@ -2298,7 +2302,7 @@ html body #app #ap-root .ui-cta{background:var(--am)!important;color:#0A0B0F!imp
 html[data-v427-tema=claro] body #app #ap-root .ui-cta{background:#8B6524!important;color:#FFFDF9!important}
 html body #app #ap-root .ap-btn-acc{border-color:var(--am)!important;color:var(--am)!important;background:var(--am-soft)!important}
 html body #app #ap-root .ap-hero h2{margin:0!important;font-size:28px!important;font-weight:800!important;letter-spacing:-.02em!important;text-transform:none!important;display:flex!important;align-items:center!important;gap:8px!important;color:var(--tx)!important}
-html body #app #ap-root .ap-bc{display:flex!important;align-items:center!important;gap:8px!important;font-size:12.5px!important;color:var(--mu)!important;padding-top:6px!important;margin-bottom:0!important}.ap-top-bar{position:sticky;top:0;z-index:18;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px;margin:-4px -2px 12px;background:var(--bg,#0b0f17);border-bottom:1px solid var(--bd,rgba(255,255,255,.08))}.ap-top-voltar{min-height:36px;padding:6px 12px;border-radius:10px;border:1px solid var(--bd,rgba(255,255,255,.12));background:var(--card,rgba(255,255,255,.05));color:var(--fg,#e2e8f0);font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap}.ap-top-mid{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden}.ap-top-mid b{font-size:16px;letter-spacing:.02em;white-space:nowrap}.ap-top-cls{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,.16);color:#fbbf24;border:1px solid rgba(245,158,11,.35);white-space:nowrap}.ap-top-lupa{min-width:38px;min-height:36px;padding:6px 10px;border-radius:10px;border:1px solid var(--bd,rgba(255,255,255,.12));background:var(--card,rgba(255,255,255,.05));color:var(--fg,#e2e8f0);font-size:15px;cursor:pointer}.cmd-emb-host .cmd-body{padding:0}
+html body #app #ap-root .ap-bc{display:flex!important;align-items:center!important;gap:8px!important;font-size:12.5px!important;color:var(--mu)!important;padding-top:6px!important;margin-bottom:0!important}.ap-top-bar{position:sticky;top:0;z-index:18;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px;margin:-4px -2px 12px;background:var(--bg,#0b0f17);border-bottom:1px solid var(--bd,rgba(255,255,255,.08))}.ap-top-voltar{min-height:36px;padding:6px 12px;border-radius:10px;border:1px solid var(--bd,rgba(255,255,255,.12));background:var(--card,rgba(255,255,255,.05));color:var(--fg,#e2e8f0);font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap}.ap-top-mid{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden}.ap-top-mid b{font-size:16px;letter-spacing:.02em;white-space:nowrap}.ap-top-cls{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,.16);color:#fbbf24;border:1px solid rgba(245,158,11,.35);white-space:nowrap}.ap-top-lupa{min-width:38px;min-height:36px;padding:6px 10px;border-radius:10px;border:1px solid var(--bd,rgba(255,255,255,.12));background:var(--card,rgba(255,255,255,.05));color:var(--fg,#e2e8f0);font-size:15px;cursor:pointer}.cmd-emb-host .cmd-body{padding:0}.ap-ativo .ap-subs{display:flex;flex-wrap:nowrap!important;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:6px}.ap-ativo .ap-subs::-webkit-scrollbar{display:none}.ap-ativo .ap-subs button{flex:0 0 auto;white-space:nowrap}
 html body #app #ap-root .ap-subs{display:flex!important;gap:6px!important;border-bottom:1px solid var(--ln)!important;overflow-x:auto!important;scrollbar-width:none}
 .ap-rank{display:grid;grid-template-columns:248px minmax(0,1fr);gap:16px}
 .ap-filtros details{background:var(--b);border:1px solid var(--ln);border-radius:6px;padding:12px;position:sticky;top:8px}
