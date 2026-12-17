@@ -704,10 +704,11 @@
 @media(min-width:1400px){.mc1599-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
 .mc1599-sec{background:rgba(15,20,30,.55);border:1px solid rgba(148,163,184,.14);border-radius:10px;padding:6px}
 .mc1599-shd{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:800;letter-spacing:.5px;color:#94a3b8;padding:0 2px 5px;text-transform:uppercase}
-.mc1599-tiles{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
-@media(min-width:540px){.mc1599-tiles{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))!important}}
-#mc1599-root button.mc1599-tile,.mc1599-tile{min-width:0!important;width:100%!important;height:auto!important;min-height:64px!important;max-height:none!important;border-radius:9px!important;padding:8px 5px!important;border:1px solid transparent!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;text-align:center!important;white-space:normal!important;line-height:1.18!important;cursor:pointer;transition:transform .12s,filter .12s;overflow:hidden!important;box-sizing:border-box!important}
-#mc1599-root button.mc1599-tile.lg,.mc1599-tile.lg{min-height:68px!important}
+#mc1599-root .mc1599-tiles{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;width:100%!important;box-sizing:border-box!important}
+@media(min-width:540px){#mc1599-root .mc1599-tiles{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))!important}}
+#mc1599-root .mc1599-tile{min-width:0!important;width:100%!important;height:auto!important;min-height:66px!important;max-height:none!important;border-radius:9px!important;padding:8px 5px!important;border:1px solid transparent!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;text-align:center!important;white-space:normal!important;line-height:1.15!important;cursor:pointer;transition:transform .12s,filter .12s;overflow:hidden!important;box-sizing:border-box!important;user-select:none;-webkit-tap-highlight-color:transparent}
+#mc1599-root .mc1599-tile:focus-visible{outline:2px solid #facc15;outline-offset:1px}
+#mc1599-root .mc1599-tile.lg{min-height:70px!important}
 #mc1599-root .mc1599-tk{display:block!important;font-size:12px!important;font-weight:800!important;line-height:1.15!important;white-space:nowrap!important}
 #mc1599-root .mc1599-chg{display:block!important;font-size:11px!important;font-weight:700!important;line-height:1.15!important;white-space:nowrap!important;margin-top:1px!important}
 #mc1599-root .mc1599-px{display:block!important;font-size:10px!important;opacity:.88!important;line-height:1.15!important;white-space:nowrap!important;margin-top:1px!important}
@@ -769,16 +770,16 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
             const sCls = medSec > 0 ? 'color:#4ade80' : medSec < 0 ? 'color:#f87171' : '';
             return `<section class="mc1599-sec" data-mc-sec="${sec.id}">
               <div class="mc1599-shd"><span>${esc(sec.label)} (${sec.ativos.length})</span><span style="${sCls}">${fmtChg(medSec)}</span></div>
-              <div class="mc1599-tiles">${sec.ativos.map((a, idx) => {
+              <div class="mc1599-tiles" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%;box-sizing:border-box">${sec.ativos.map((a, idx) => {
                 const q = st.quotes.get(a.tk);
                 const cor = corTile(q?.chg, sec.market);
                 const lg = idx < 2 && a.w >= 22 ? ' lg' : '';
                 const title = `${a.nome} (${a.tk})${q?.px ? ' · ' + fmtPx(q.px, sec.market) : ''}${q?.src ? ' · ' + q.src : ''}`;
-                return `<button type="button" class="mc1599-tile${lg}" data-mc-tk="${esc(a.tk)}" data-mc-mkt="${sec.market}" title="${esc(title)}" style="background:${cor.bg};color:${cor.fg};border-color:${cor.bd}">
-                  <span class="mc1599-tk">${esc(a.tk)}</span>
-                  <span class="mc1599-chg">${fmtChg(q?.chg)}</span>
-                  <span class="mc1599-px">${q?.px ? esc(fmtPx(q.px, sec.market)) : ''}</span>
-                </button>`;
+                return `<div role="button" tabindex="0" class="mc1599-tile${lg}" data-mc-tk="${esc(a.tk)}" data-mc-mkt="${sec.market}" title="${esc(title)}" style="background:${cor.bg};color:${cor.fg};border:1px solid ${cor.bd};border-radius:9px;min-height:${lg ? 70 : 66}px;padding:8px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;cursor:pointer;overflow:hidden;box-sizing:border-box;width:100%;min-width:0;line-height:1.15">
+                  <span class="mc1599-tk" style="display:block;font-size:12px;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${esc(a.tk)}</span>
+                  <span class="mc1599-chg" style="display:block;font-size:11px;font-weight:700;line-height:1.15;white-space:nowrap">${fmtChg(q?.chg)}</span>
+                  <span class="mc1599-px" style="display:block;font-size:10px;opacity:.88;line-height:1.15;white-space:nowrap">${q?.px ? esc(fmtPx(q.px, sec.market)) : ''}</span>
+                </div>`;
               }).join('')}</div>
             </section>`;
           }).join('')}</div>
@@ -1055,6 +1056,14 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
     if (tile) {
       abrirAtivo(tile.dataset.mcTk, tile.dataset.mcMkt);
     }
+  });
+
+  doc.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const tile = ev.target?.closest?.('#mc1599-root [data-mc-tk]');
+    if (!tile) return;
+    ev.preventDefault();
+    abrirAtivo(tile.dataset.mcTk, tile.dataset.mcMkt);
   });
 
   const aoRender = () => {

@@ -3061,7 +3061,7 @@ function cqPulsoIdxV1606() {
   } catch {}
 }
 if (!cqIdxVivoV1606 && typeof setInterval === "function") {
-  setTimeout(cqPulsoIdxV1606, 5000);
+  setTimeout(cqPulsoIdxV1606, 1500);
   cqIdxVivoV1606 = setInterval(cqPulsoIdxV1606, 30000);
 }
 

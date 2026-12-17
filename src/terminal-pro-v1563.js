@@ -4062,6 +4062,7 @@
     const fnRaw = String(params.fn || '').toUpperCase();
     const fn = FN_ALIASES[fnRaw] || fnRaw;
     if (FN_SET.has(fn)) state.fn = fn;
+    if (params.mapaModo === 'rotas' || params.mapaModo === 'macro') state.mapaModo = params.mapaModo;
     if (params.tk) state.tk = normTicker(params.tk);
     if (params.est) state.bibId = String(params.est).toLowerCase();
     if (params.cen) state.cenKey = String(params.cen).toLowerCase();
@@ -4079,11 +4080,23 @@
     const t = e.target;
     if (!t || !t.closest) return;
 
+    const mapaSw = t.closest('[data-mapa-switch]');
+    if (mapaSw) {
+      const modo = mapaSw.dataset.mapaSwitch === 'rotas' ? 'rotas' : 'macro';
+      state.fn = 'MAPA';
+      state.mapaModo = modo;
+      syncUrl();
+      renderWorkspace();
+      return;
+    }
+
     const fnBtn = t.closest('[data-fn]');
     if (fnBtn) {
       const rawFn = String(fnBtn.dataset.fn || '').trim().toUpperCase();
       const mappedFn = FN_ALIASES[rawFn] || rawFn;
-      if (fnBtn.dataset.mapaModo) state.mapaModo = fnBtn.dataset.mapaModo;
+      if (fnBtn.dataset.mapaModo === 'rotas' || fnBtn.dataset.mapaModo === 'macro') {
+        state.mapaModo = fnBtn.dataset.mapaModo;
+      }
       if (FN_SET.has(mappedFn)) {
         state.fn = mappedFn;
         syncUrl();

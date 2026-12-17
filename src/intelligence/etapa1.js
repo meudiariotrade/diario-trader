@@ -2612,23 +2612,21 @@
   mount();
 })(window);
 
-/* v1606: re-renderiza Humor Global no Início automaticamente ao receber novas cotações (sem sair da tela). */
-if (typeof w !== 'undefined' && typeof w.addEventListener === 'function' && !w._dt1606PulsoBound) {
-  w._dt1606PulsoBound = true;
-  let _t1606 = null;
-  w.addEventListener('diario:pulso-vivo', () => {
+/* v1608: atualiza Humor Global no Início automaticamente ao receber novas cotações (corrigido escopo window + função real atualizarPulso). */
+(function (win) {
+  if (!win || typeof win.addEventListener !== 'function' || win._dt1608PulsoBound) return;
+  win._dt1608PulsoBound = true;
+  let _t1608 = null;
+  win.addEventListener('diario:pulso-vivo', () => {
     if (typeof document !== 'undefined' && document.hidden) return;
-    if (_t1606) return;
-    _t1606 = setTimeout(() => {
-      _t1606 = null;
+    if (_t1608) return;
+    _t1608 = setTimeout(() => {
+      _t1608 = null;
       try {
-        const emInicio = (typeof tab === 'undefined') || /^(inicio|hoje|dia|home)$/i.test(String(tab || ''));
-        if (emInicio && typeof document !== 'undefined' && document.querySelector('.dt987-pulso')) {
-          if (typeof w.aureaRenderV1027 === 'function') w.aureaRenderV1027();
-          else if (typeof w.dt987Render === 'function') w.dt987Render();
-          else if (typeof w.render === 'function') w.render();
+        if (win.DiarioInteligenciaEtapa1 && typeof win.DiarioInteligenciaEtapa1.atualizarPulso === 'function') {
+          win.DiarioInteligenciaEtapa1.atualizarPulso();
         }
       } catch (_) {}
-    }, 1200);
+    }, 300);
   });
-}
+})(typeof window !== 'undefined' ? window : null);
