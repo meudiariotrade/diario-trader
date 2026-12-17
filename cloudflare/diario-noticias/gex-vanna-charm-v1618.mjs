@@ -1,0 +1,460 @@
+/* v1618 — Fluxo de Opções: GEX, Vanna & Charm (SPX, SPY, QQQ, EWZ)
+ * Calcula exposição de Gamma (GEX), Vanna e Charm por strike usando Black-Scholes
+ * sobre a cadeia de opções OPRA via TradingView Options Scanner (gratuito, atraso 15 min)
+ * ou Tradier (se TRADIER_TOKEN estiver configurado no Worker).
+ */
+
+const SCAN_OPT = 'https://scanner.tradingview.com/options/scan';
+const SCAN_GLB = 'https://scanner.tradingview.com/global/scan';
+const COLS_OPT = ['strike', 'expiration', 'option-type', 'iv', 'delta', 'gamma', 'bid', 'ask', 'theoPrice', 'volume', 'open_interest'];
+const H_TV = {
+  'Content-Type': 'application/json',
+  Accept: 'application/json',
+  Origin: 'https://www.tradingview.com',
+  Referer: 'https://www.tradingview.com/',
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36',
+};
+
+export const ATIVOS_GEX = {
+  SPX: { tv: 'SP:SPX', opt: 'SP:SPX', yahoo: '^GSPC', nome: 'S&P 500 (SPX)', mult: 100, esDiv: 50, faixaPct: 0.035 },
+  SPY: { tv: 'AMEX:SPY', opt: 'AMEX:SPY', yahoo: 'SPY', nome: 'SPDR S&P 500 (SPY)', mult: 100, esDiv: 500, faixaPct: 0.04 },
+  QQQ: { tv: 'NASDAQ:QQQ', opt: 'NASDAQ:QQQ', yahoo: 'QQQ', nome: 'Invesco Nasdaq 100 (QQQ)', mult: 100, esDiv: 400, faixaPct: 0.045 },
+  EWZ: { tv: 'AMEX:EWZ', opt: 'AMEX:EWZ', yahoo: 'EWZ', nome: 'iShares Brasil (EWZ)', mult: 100, esDiv: 0, faixaPct: 0.12 },
+};
+
+const INV_SQRT_2PI = 1 / Math.sqrt(2 * Math.PI);
+const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+const ymd = (n) => {
+  const s = String(n || '');
+  return /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : null;
+};
+
+/** Densidade normal padrão φ(x). */
+function normPdf(x) {
+  return INV_SQRT_2PI * Math.exp(-0.5 * x * x);
+}
+
+/** Gregas analíticas Black-Scholes (Gamma, Vanna por 1% vol, Charm por dia). */
+export function bsGregas(S, K, T, iv, r = 0.045) {
+  if (!(S > 0) || !(K > 0) || !(iv > 0.005) || !(T > 0)) {
+    return { gamma: 0, vanna: 0, charmDia: 0, d1: 0, d2: 0 };
+  }
+  const tEff = Math.max(T, 15 / 525600); // piso de 15 minutos para evitar explosão em 0DTE
+  const sqT = Math.sqrt(tEff);
+  const volSqT = iv * sqT;
+  const d1 = (Math.log(S / K) + (r + 0.5 * iv * iv) * tEff) / volSqT;
+  const d2 = d1 - volSqT;
+  const pdf = normPdf(d1);
+
+  const gamma = pdf / (S * volSqT);
+  // Vanna = ∂Δ/∂σ = -φ(d1) * d2 / σ  (por 1 ponto percentual de IV -> * 0.01)
+  const vanna = (-pdf * d2 / iv) * 0.01;
+  // Charm = -∂Δ/∂τ = -φ(d1) * (2*r*T - d2*σ*√T) / (2*T*σ*√T)  (por dia -> / 365)
+  const charmAno = -pdf * (2 * r * tEff - d2 * volSqT) / (2 * tEff * volSqT);
+  const charmDia = charmAno / 365;
+
+  return { gamma, vanna, charmDia, d1, d2 };
+}
+
+/**
+ * Classifica um strike segundo a tabela didática LR Vanna & Charm:
+ * 1. Acima + Long Γ -> Ímã / Pin de cima (Charm compra devagar até colar)
+ * 2. Acima + Short Γ -> Teto / Tampa (Charm vende nos repiques; se romper, squeeze)
+ * 3. Abaixo + Long Γ -> Ímã / Pin de baixo (Charm vende puxando para baixo)
+ * 4. Abaixo + Short Γ -> Piso / Suporte (Charm compra nas quedas; se perder, acelera)
+ */
+export function classificarStrike(k, spot, gex, vanna, charm) {
+  const distPct = spot > 0 ? (k - spot) / spot : 0;
+  const atSpot = Math.abs(distPct) < 0.0012;
+  const lado = atSpot ? 'AT_SPOT' : k > spot ? 'ABOVE' : 'BELOW';
+  const dealer = gex >= 0 ? 'LONG' : 'SHORT';
+  // Pela tabela: lóbulo de Charm negativo (esquerda) -> dealers COMPRAM com o relógio; positivo (direita) -> dealers VENDEM
+  const fluxoRelogio = charm < 0 ? 'BUY' : charm > 0 ? 'SELL' : 'NEUTRAL';
+
+  if (atSpot) {
+    return {
+      lado,
+      dealer,
+      fluxoRelogio,
+      papel: 'No Spot (Meio da Virada)',
+      resumo: 'Strike em cima do preço atual: Vanna e Charm zeram no cruzamento; leia o feixe de GEX.',
+      cor: 'amb',
+    };
+  }
+  if (lado === 'ABOVE' && dealer === 'LONG') {
+    return {
+      lado,
+      dealer,
+      fluxoRelogio: 'BUY',
+      papel: 'Ímã / Pin de cima',
+      resumo: 'Dealers LONG Γ: o relógio puxa o preço devagar para cima e o Long Gamma trava/absorve ao encostar no strike.',
+      cor: 'grn',
+    };
+  }
+  if (lado === 'ABOVE' && dealer === 'SHORT') {
+    return {
+      lado,
+      dealer,
+      fluxoRelogio: 'SELL',
+      papel: 'Teto / Tampa (Lid)',
+      resumo: 'Dealers SHORT Γ: Charm vende nos repiques abaixo do strike. Se romper, Short Gamma pode disparar squeeze.',
+      cor: 'red',
+    };
+  }
+  if (lado === 'BELOW' && dealer === 'LONG') {
+    return {
+      lado,
+      dealer,
+      fluxoRelogio: 'SELL',
+      papel: 'Ímã / Pin de baixo',
+      resumo: 'Dealers LONG Γ: o relógio puxa o preço para baixo em direção ao strike e amortece a oscilação.',
+      cor: 'grn',
+    };
+  }
+  return {
+    lado,
+    dealer,
+    fluxoRelogio: 'BUY',
+    papel: 'Piso / Suporte (Floor)',
+    resumo: 'Dealers SHORT Γ: sustenta quedas acima do strike. Se perder o nível, vira teto (Regra da Virada) e acelera a queda.',
+    cor: 'red',
+  };
+}
+
+/**
+ * Processa a cadeia de contratos e calcula GEX, Vanna e Charm por strike,
+ * Call Wall (+Γ1), Put Wall (-Γ1), Gamma Flip, fluxo do relógio e leitura automática.
+ */
+export function calcularGexVannaCharm(contratos, spot, opcoes = {}) {
+  const agora = opcoes.agora || Date.now();
+  const mult = opcoes.mult || 100;
+  const esDiv = opcoes.esDiv || 0;
+  const faixaPct = opcoes.faixaPct || 0.045;
+  const r = opcoes.r ?? 0.045;
+  const ativo = opcoes.ativo || 'SPX';
+
+  const temOi = contratos.some((c) => num(c.oi) > 0);
+  const temVol = contratos.some((c) => num(c.vol) > 0);
+  const baseCalculo = temOi ? 'open_interest' : temVol ? 'volume' : 'teorico';
+
+  // Estima IV ATM média para preencher contratos sem IV
+  const comIv = contratos.filter((c) => num(c.iv) > 0.01 && num(c.iv) < 3);
+  const ivAtm = comIv.length
+    ? comIv.reduce((acc, c) => acc + c.iv, 0) / comIv.length
+    : 0.18;
+
+  const porStrike = new Map();
+  let contratosUsados = 0;
+
+  for (const c of contratos) {
+    const k = num(c.k);
+    if (!(k > 0) || Math.abs(k / spot - 1) > faixaPct) continue;
+    const peso = temOi ? (num(c.oi) || 0) : temVol ? (num(c.vol) || 0) : 0;
+    if (!(peso > 0)) continue;
+
+    // Tempo até fechamento de NY (21:00 UTC) no dia do vencimento
+    const expMs = Date.parse(`${c.venc}T21:00:00Z`);
+    const T = Number.isFinite(expMs) ? Math.max((expMs - agora) / (365 * 864e5), 15 / 525600) : 1 / 365;
+    const iv = num(c.iv) > 0.01 && num(c.iv) < 3 ? c.iv : ivAtm;
+    const bs = bsGregas(spot, k, T, iv, r);
+    const gamma = num(c.gamma) > 0 ? c.gamma : bs.gamma;
+
+    // Convenção padrão de posicionamento de dealers (OI):
+    // Calls -> dealers LONG (+1); Puts -> dealers SHORT (-1).
+    // Se vier sinal explícito (ex.: classificado por fluxo), respeita c.dealerSign.
+    const dealerSign = c.dealerSign === 1 || c.dealerSign === -1
+      ? c.dealerSign
+      : c.t === 'C' ? 1 : -1;
+
+    const gex = dealerSign * peso * gamma * mult * spot * spot * 0.01;
+    const vanna = dealerSign * peso * bs.vanna * mult * spot;
+    const charm = dealerSign * peso * bs.charmDia * mult * spot;
+
+    const row = porStrike.get(k) || {
+      k,
+      gex: 0,
+      vanna: 0,
+      charm: 0,
+      oiC: 0,
+      oiP: 0,
+      volC: 0,
+      volP: 0,
+      ivSum: 0,
+      ivN: 0,
+    };
+    row.gex += gex;
+    row.vanna += vanna;
+    row.charm += charm;
+    if (c.t === 'C') {
+      row.oiC += num(c.oi) || 0;
+      row.volC += num(c.vol) || 0;
+    } else {
+      row.oiP += num(c.oi) || 0;
+      row.volP += num(c.vol) || 0;
+    }
+    row.ivSum += iv;
+    row.ivN += 1;
+    porStrike.set(k, row);
+    contratosUsados += 1;
+  }
+
+  const strikes = [...porStrike.values()]
+    .sort((a, b) => a.k - b.k)
+    .map((s) => {
+      const cls = classificarStrike(s.k, spot, s.gex, s.vanna, s.charm);
+      return {
+        k: s.k,
+        gex: Math.round(s.gex),
+        vanna: Math.round(s.vanna),
+        charm: Math.round(s.charm),
+        oiC: Math.round(s.oiC),
+        oiP: Math.round(s.oiP),
+        volC: Math.round(s.volC),
+        volP: Math.round(s.volP),
+        iv: s.ivN ? +(s.ivSum / s.ivN).toFixed(4) : null,
+        distPts: +(s.k - spot).toFixed(2),
+        distPct: +(((s.k - spot) / spot) * 100).toFixed(2),
+        ...cls,
+      };
+    });
+
+  const netGex = strikes.reduce((a, s) => a + s.gex, 0);
+  const netVanna = strikes.reduce((a, s) => a + s.vanna, 0);
+  const netCharm = strikes.reduce((a, s) => a + s.charm, 0);
+
+  const posStrikes = strikes.filter((s) => s.gex > 0).sort((a, b) => b.gex - a.gex);
+  const negStrikes = strikes.filter((s) => s.gex < 0).sort((a, b) => a.gex - b.gex);
+
+  const gPos1 = posStrikes[0] || null;
+  const gPos2 = posStrikes[1] || null;
+  const gNeg1 = negStrikes[0] || null;
+  const gNeg2 = negStrikes[1] || null;
+
+  const callWall = strikes.filter((s) => s.k >= spot && s.gex > 0).sort((a, b) => b.gex - a.gex)[0] || gPos1;
+  const putWall = strikes.filter((s) => s.k <= spot && s.gex < 0).sort((a, b) => a.gex - b.gex)[0] || gNeg1;
+
+  // Gamma Flip: ponto onde o GEX acumulado cruza zero perto do spot
+  let gammaFlip = null;
+  let cum = 0;
+  for (let i = 0; i < strikes.length; i++) {
+    const prev = cum;
+    cum += strikes[i].gex;
+    if (i > 0 && prev !== 0 && Math.sign(prev) !== Math.sign(cum)) {
+      gammaFlip = strikes[i].k;
+    }
+  }
+
+  const regime = netGex >= 0 ? 'LONG Γ' : 'SHORT Γ';
+  // Charm negativo (lóbulo à esquerda) => dealers COMPRAM futuros conforme o tempo passa
+  const clockDir = netCharm < 0 ? 'BUY' : netCharm > 0 ? 'SELL' : 'NEUTRAL';
+  const clockUsdHora = Math.round(Math.abs(netCharm) / 6.5);
+  const clockEsHora = esDiv > 0 && spot > 0 ? Math.round(clockUsdHora / (esDiv * spot)) : null;
+
+  const fmtB = (v) => {
+    const abs = Math.abs(v);
+    const sig = v >= 0 ? '+' : '-';
+    if (abs >= 1e9) return `${sig}$${(abs / 1e9).toFixed(2)}B`;
+    if (abs >= 1e6) return `${sig}$${(abs / 1e6).toFixed(1)}M`;
+    if (abs >= 1e3) return `${sig}$${(abs / 1e3).toFixed(0)}k`;
+    return `${sig}$${Math.round(abs)}`;
+  };
+
+  const partes = [];
+  partes.push(
+    regime === 'LONG Γ'
+      ? `${ativo} em regime LONG Γ (${fmtB(netGex)}): dealers absorvem oscilações e o mercado tende a travar/colar nos maiores strikes.`
+      : `${ativo} em regime SHORT Γ (${fmtB(netGex)}): dealers perseguem o movimento e rompimentos tendem a ganhar velocidade.`
+  );
+  if (callWall) {
+    partes.push(`Call Wall (+Γ1) em ${callWall.k} (${fmtB(callWall.gex)}) atua como ${callWall.papel.toLowerCase()}.`);
+  }
+  if (putWall) {
+    partes.push(`Put Wall (-Γ1) em ${putWall.k} (${fmtB(putWall.gex)}) atua como ${putWall.papel.toLowerCase()}.`);
+  }
+  if (clockDir !== 'NEUTRAL') {
+    const dirTxt = clockDir === 'BUY' ? 'comprador (sustenta/puxa para cima)' : 'vendedor (pressiona nos repiques)';
+    const esTxt = clockEsHora ? ` (~${clockEsHora.toLocaleString('pt-BR')} contratos ES/h)` : '';
+    partes.push(`Fluxo do relógio (Charm) ${dirTxt}${esTxt}.`);
+  }
+
+  return {
+    ativo,
+    spot: +spot.toFixed(2),
+    regime,
+    base_calculo: baseCalculo,
+    contratos_usados: contratosUsados,
+    net_gex: Math.round(netGex),
+    net_vanna: Math.round(netVanna),
+    net_charm: Math.round(netCharm),
+    clock: {
+      direcao: clockDir,
+      usd_hora: clockUsdHora,
+      es_hora: clockEsHora,
+    },
+    niveis: {
+      call_wall: callWall,
+      put_wall: putWall,
+      gamma_flip: gammaFlip,
+      pos1: gPos1,
+      pos2: gPos2,
+      neg1: gNeg1,
+      neg2: gNeg2,
+    },
+    leitura_automatica: partes.join(' '),
+    strikes,
+  };
+}
+
+async function buscarSpot(cfg, fetcher = fetch) {
+  try {
+    const r = await fetcher(SCAN_GLB, {
+      method: 'POST',
+      headers: H_TV,
+      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ symbols: { tickers: [cfg.tv], query: { types: [] } }, columns: ['close', 'change'] }),
+    });
+    if (r.ok) {
+      const j = await r.json();
+      const px = num(j?.data?.[0]?.d?.[0]);
+      if (px > 0) return { spot: px, chg: num(j?.data?.[0]?.d?.[1]) };
+    }
+  } catch {}
+  try {
+    const r = await fetcher(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(cfg.yahoo)}?range=5d&interval=1d`, {
+      headers: { 'User-Agent': H_TV['User-Agent'] },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (r.ok) {
+      const j = await r.json();
+      const meta = j?.chart?.result?.[0]?.meta;
+      const px = num(meta?.regularMarketPrice) || num(meta?.previousClose);
+      if (px > 0) return { spot: px, chg: null };
+    }
+  } catch {}
+  return null;
+}
+
+function dataNum(ms) {
+  return Number(new Date(ms).toISOString().slice(0, 10).replace(/-/g, ''));
+}
+
+async function buscarCadeiaTV(cfg, spot, dteModo, fetcher = fetch, agora = Date.now()) {
+  const de = dataNum(agora - 864e5);
+  const diasMax = dteModo === '0dte' ? 2 : dteModo === '0-1' ? 5 : dteModo === '1-5' ? 10 : 45;
+  const ate = dataNum(agora + diasMax * 864e5);
+  const minK = +(spot * (1 - cfg.faixaPct)).toFixed(2);
+  const maxK = +(spot * (1 + cfg.faixaPct)).toFixed(2);
+
+  const body = {
+    filter: [
+      { left: 'underlying_symbol', operation: 'equal', right: cfg.opt },
+      { left: 'expiration', operation: 'egreater', right: de },
+      { left: 'expiration', operation: 'eless', right: ate },
+      { left: 'strike', operation: 'egreater', right: minK },
+      { left: 'strike', operation: 'eless', right: maxK },
+    ],
+    columns: COLS_OPT,
+    range: [0, 800],
+  };
+
+  const r = await fetcher(SCAN_OPT, {
+    method: 'POST',
+    headers: H_TV,
+    signal: AbortSignal.timeout(10000),
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`TradingView Options HTTP ${r.status}`);
+  const j = await r.json();
+  const out = [];
+  for (const it of Array.isArray(j?.data) ? j.data : []) {
+    const d = Array.isArray(it?.d) ? it.d : [];
+    const k = num(d[0]);
+    const venc = ymd(d[1]);
+    const t = d[2] === 'call' ? 'C' : d[2] === 'put' ? 'P' : null;
+    if (!(k > 0) || !venc || !t) continue;
+    out.push({
+      k,
+      venc,
+      t,
+      iv: num(d[3]),
+      delta: num(d[4]),
+      gamma: num(d[5]),
+      bid: num(d[6]),
+      ask: num(d[7]),
+      teo: num(d[8]),
+      vol: num(d[9]),
+      oi: num(d[10]),
+    });
+  }
+  return out;
+}
+
+export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = fetch) {
+  const url = new URL(req.url);
+  const ativo = String(url.searchParams.get('ativo') || 'SPX').toUpperCase();
+  const dte = String(url.searchParams.get('dte') || '0-1').toLowerCase();
+  const cfg = ATIVOS_GEX[ativo];
+  if (!cfg) {
+    return responderJson({ ok: false, erro: 'Ativo não suportado. Use SPX, SPY, QQQ ou EWZ.' }, req, env, 400);
+  }
+  const dteValido = ['0dte', '0-1', '1-5', 'all'].includes(dte) ? dte : '0-1';
+  const cache = globalThis.caches?.default;
+  const ck = new Request(`${url.origin}/v1/gex-flow?ativo=${ativo}&dte=${dteValido}&v=1618`);
+  if (cache) {
+    const hit = await cache.match(ck);
+    if (hit) return responderJson(await hit.json(), req, env, 200, 'public, max-age=60');
+  }
+
+  try {
+    const agora = Date.now();
+    const sp = await buscarSpot(cfg, fetcher);
+    if (!sp || !(sp.spot > 0)) {
+      return responderJson({ ok: false, erro: `Cotação spot de ${ativo} indisponível agora.` }, req, env, 503);
+    }
+    let contratos = await buscarCadeiaTV(cfg, sp.spot, dteValido, fetcher, agora);
+    let dteUsado = dteValido;
+    if (!contratos.length && dteValido !== 'all') {
+      contratos = await buscarCadeiaTV(cfg, sp.spot, 'all', fetcher, agora);
+      dteUsado = 'all';
+    }
+
+    const vencimentos = [...new Set(contratos.map((c) => c.venc))].sort();
+    // Se o usuário pediu 0dte ou 0-1, foca nos 1-2 vencimentos mais próximos disponíveis
+    let filtrados = contratos;
+    if (dteValido === '0dte' && vencimentos.length) {
+      filtrados = contratos.filter((c) => c.venc === vencimentos[0]);
+    } else if (dteValido === '0-1' && vencimentos.length > 2) {
+      const top2 = new Set(vencimentos.slice(0, 2));
+      filtrados = contratos.filter((c) => top2.has(c.venc));
+    }
+
+    const calc = calcularGexVannaCharm(filtrados, sp.spot, {
+      agora,
+      ativo,
+      mult: cfg.mult,
+      esDiv: cfg.esDiv,
+      faixaPct: cfg.faixaPct,
+    });
+
+    const body = {
+      ok: true,
+      gerado: new Date(agora).toISOString(),
+      fonte: 'TradingView · OPRA (atraso 15 min) + Black-Scholes',
+      nome: cfg.nome,
+      chg: sp.chg,
+      dte_pedido: dteValido,
+      dte_usado: dteUsado,
+      vencimentos: vencimentos.slice(0, 8),
+      ...calc,
+    };
+
+    if (cache && calc.strikes.length) {
+      await cache.put(ck, new Response(JSON.stringify(body), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' },
+      }));
+    }
+    return responderJson(body, req, env, 200, 'public, max-age=60');
+  } catch (err) {
+    return responderJson({ ok: false, erro: String(err?.message || err) }, req, env, 502, 'no-store');
+  }
+}

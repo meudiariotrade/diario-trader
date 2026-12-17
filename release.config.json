@@ -1,5 +1,5 @@
 {
-  "version": 1617,
+  "version": 1618,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -105,7 +105,8 @@
     "rotas-clima-v1602.js": "src/market/rotas-clima-v1602.js",
     "itick-vivo-v1605.js": "src/market/itick-vivo-v1605.js",
     "cripto-ficha-v1607.js": "src/analysis/cripto-ficha-v1607.js",
-    "osciladores-pro-v1611.js": "src/analysis/osciladores-pro-v1611.js"
+    "osciladores-pro-v1611.js": "src/analysis/osciladores-pro-v1611.js",
+    "gex-vanna-charm-v1618.js": "src/market/gex-vanna-charm-v1618.js"
   },
   "templates": {
     "index.html": "src/index.html",

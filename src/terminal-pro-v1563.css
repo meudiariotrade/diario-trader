@@ -84,6 +84,7 @@ a:hover{text-decoration:underline}
 .bk.k-red{background:#991b1b;color:#fff;border-color:#dc2626}
 .bk.k-blue{background:#1d4ed8;color:#fff;border-color:#3b82f6}
 .bk.k-amber{background:#b45309;color:#fff;border-color:#f59e0b}
+.bk.k-purple{background:#5b21b6;border-color:#7c3aed;color:#f5f3ff}.bk.k-purple:hover,.bk.k-purple.on{background:#7c3aed;border-color:#a78bfa;color:#fff}
 .bk.k-green{background:#15803d;color:#fff;border-color:#22c55e}
 .bk.k-slate{background:#1e293b;color:#e2e8f0;border-color:#334155}
 .bk.active{

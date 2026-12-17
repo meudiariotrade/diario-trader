@@ -1,4 +1,4 @@
-/* Gerado de src/terminal-pro-v1563.css · SHA256 d8c42706bd0a610160de469d897013ad05b7ff6f974482bbfc44cf8ab55e4a65 */
+/* Gerado de src/terminal-pro-v1563.css · SHA256 fd6b0604b454ddd67f0c0ae99d90adbb58f9909862754c7e96e3f3ff4f64ff80 */
 /* Diário de Trader v1563 — Terminal Bloomberg Independente
  * Layout 100vw x 100vh, fundo pitch-black, divisórias arrastáveis, zero menus do Diário.
  */
@@ -85,6 +85,7 @@ a:hover{text-decoration:underline}
 .bk.k-red{background:#991b1b;color:#fff;border-color:#dc2626}
 .bk.k-blue{background:#1d4ed8;color:#fff;border-color:#3b82f6}
 .bk.k-amber{background:#b45309;color:#fff;border-color:#f59e0b}
+.bk.k-purple{background:#5b21b6;border-color:#7c3aed;color:#f5f3ff}.bk.k-purple:hover,.bk.k-purple.on{background:#7c3aed;border-color:#a78bfa;color:#fff}
 .bk.k-green{background:#15803d;color:#fff;border-color:#22c55e}
 .bk.k-slate{background:#1e293b;color:#e2e8f0;border-color:#334155}
 .bk.active{

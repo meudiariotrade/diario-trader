@@ -3296,6 +3296,13 @@
       return;
     }
 
+    if (state.fn === 'GEX') {
+      ws.innerHTML = `<section class="pane" style="height:100%"><div class="pane-hd"><div class="pane-title">GEX · Vanna &amp; Charm (Fluxo de Dealers · Opções EUA)</div><div class="pane-tools"><button type="button" class="pbtn" data-fn="FLUXO">Fluxo B3/EWZ</button></div></div><div class="pane-body" id="bbg-gex-root" style="padding:10px;overflow:auto"></div></section>`;
+      const el = ws.querySelector('#bbg-gex-root');
+      if (el && root.DiarioGexFlow) root.DiarioGexFlow.mount(el);
+      return;
+    }
+
     if (state.fn === 'FLUXO') {
       const fl = state.cache.fluxo || {};
       const flUlt = fl.ultimo || {};
@@ -3321,7 +3328,7 @@
         <div class="gutter gutter-h"></div>
         <div class="split-pane" style="flex:1">
           <section class="pane">
-            <div class="pane-hd"><div class="pane-title">EWZ · Brasil em NY &amp; Cadeia OPRA</div><span class="pane-badge">${ewz.spot != null ? 'US$ ' + fmtN(ewz.spot, 2) : '—'}</span></div>
+            <div class="pane-hd"><div class="pane-title">EWZ · Brasil em NY &amp; Cadeia OPRA</div><div class="pane-tools"><button type="button" class="pbtn on" data-fn="GEX">⚡ GEX · Vanna &amp; Charm</button></div><span class="pane-badge">${ewz.spot != null ? 'US$ ' + fmtN(ewz.spot, 2) : '—'}</span></div>
             <div class="pane-body">
               <div class="card-grid">
                 <div class="kpi-card"><div class="kpi-lbl">EWZ Spot</div><div class="kpi-val amb">${ewz.spot != null ? 'US$ ' + fmtN(ewz.spot, 2) : '—'}</div><div class="kpi-sub">NYSE Arca</div></div>
@@ -4055,8 +4062,8 @@
   }
 
   /* ---------- Parser de Comandos Bloomberg ---------- */
-  const FN_SET = new Set(['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FLUXO', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ']);
-  const FN_ALIASES = { TOP: 'NEWS', CRYPTO: 'CRIPTO', CRIPTOS: 'CRIPTO', WMAP: 'MAPA', MAP: 'MAPA', WIRP: 'COPOM', DIFUT: 'COPOM', GC: 'COPOM', GLCO: 'CMDS', FX: 'WCRS', G: 'GIP', GP: 'GIP', BIB: 'BIBLIOTECA', ESTRATEGIAS: 'BIBLIOTECA', RELACOES: 'REL', CENARIOS: 'CEN', PESQUISA: 'PESQ', HISTORICO: 'HIST' };
+  const FN_SET = new Set(['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FLUXO', 'GEX', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ']);
+  const FN_ALIASES = { TOP: 'NEWS', CRYPTO: 'CRIPTO', CRIPTOS: 'CRIPTO', WMAP: 'MAPA', MAP: 'MAPA', WIRP: 'COPOM', DIFUT: 'COPOM', GC: 'COPOM', GLCO: 'CMDS', FX: 'WCRS', G: 'GIP', GP: 'GIP', BIB: 'BIBLIOTECA', ESTRATEGIAS: 'BIBLIOTECA', RELACOES: 'REL', CENARIOS: 'CEN', PESQUISA: 'PESQ', HISTORICO: 'HIST', VANNA: 'GEX', CHARM: 'GEX', '0DTE': 'GEX', DEALER: 'GEX' };
 
   function execCommand(raw) {
     const txt = String(raw || '').trim().toUpperCase();
@@ -4405,6 +4412,7 @@
     ['HS', 'Análise de Spread com Histograma e Curva Normal'],
     ['LAUNCHPAD', '4 Quadrantes Redimensionáveis (WEI, CMDS, WCRS, WB)'],
     ['MAPA', 'Mapa Mundial Macro Interativo (BIS/FMI/Eurostat)'],
+    ['GEX', 'Fluxo de Opções: GEX, Vanna & Charm (SPX, SPY, QQQ, EWZ)'],
     ['PULSO', 'Sentimento B3, EUA, Cripto e Termômetro Fiscal'],
     ['FICHA', 'Ficha Completa do Ativo no visual Bloomberg'],
     ['BIBLIOTECA', 'Biblioteca das 14 Estratégias Quantitativas'],
