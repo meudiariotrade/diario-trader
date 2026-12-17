@@ -1,6 +1,6 @@
 {
   "versao": 2,
-  "gerado_em": "2026-12-17T02:41:38.119Z",
+  "gerado_em": "2026-12-17T22:22:50.973Z",
   "fonte": "Banco Central do Brasil (SGS/Olinda oficial) · FRED / Federal Reserve · Tesouro Direto · Yahoo Finance",
   "brasil": {
     "selic_meta": {
@@ -34,9 +34,9 @@
       "data": "01/11/2026"
     },
     "dolar_ptax": {
-      "valor": 5.7691,
-      "anterior": 5.7868,
-      "data": "16/12/2026"
+      "valor": 5.7256,
+      "anterior": 5.7691,
+      "data": "17/12/2026"
     },
     "ntnb_real": null,
     "juro_real_expost": 8.52,
@@ -405,18 +405,18 @@
       ],
       [
         "2026-12",
-        0.56
+        0.61
       ]
     ]
   },
   "mundo": {
     "us_10y": {
-      "valor": 4.89,
-      "var_pct": -0.69
+      "valor": 4.97,
+      "var_pct": 1.8
     },
     "dxy": {
-      "valor": 106.47,
-      "var_pct": 0.91
+      "valor": 106.08,
+      "var_pct": 0.15
     },
     "divida_pib_ref": [
       {
@@ -442,22 +442,22 @@
     ]
   },
   "liquidez_sistemica": {
-    "atualizado_em": "2026-12-17T02:41:38.119Z",
-    "nivel_geral": "estresse",
+    "atualizado_em": "2026-12-17T22:22:50.973Z",
+    "nivel_geral": "atencao",
     "alertas": [
       {
         "id": "fed_rrp",
-        "nivel": "estresse",
-        "titulo": "Reverse Repo do Fed secou para US$ 9.9 bi",
-        "data": "2026-12-16",
+        "nivel": "atencao",
+        "titulo": "Reverse Repo do Fed secou para US$ 19.5 bi",
+        "data": "2026-12-17",
         "detalhe": "Colchão de liquidez ociosa nos EUA está baixo; qualquer emissão grande do Tesouro (TGA) ou aperto bancário bate direto nos ativos de risco."
       }
     ],
     "itens": {
       "fed_repo": {
-        "valor": 0.001,
-        "anterior": 0,
-        "data": "2026-12-16",
+        "valor": 0,
+        "anterior": 0.001,
+        "data": "2026-12-17",
         "hist": [
           [
             "2025-12-12",
@@ -796,15 +796,15 @@
             0.002
           ],
           [
-            "2026-12-16",
-            0.001
+            "2026-12-17",
+            0
           ]
         ]
       },
       "fed_rrp": {
-        "valor": 9.871,
-        "anterior": 0.332,
-        "data": "2026-12-16",
+        "valor": 19.502,
+        "anterior": 9.871,
+        "data": "2026-12-17",
         "hist": [
           [
             "2025-12-12",
@@ -1143,16 +1143,16 @@
             0.329
           ],
           [
-            "2026-12-16",
-            9.871
+            "2026-12-17",
+            19.502
           ]
         ]
       },
       "sofr_iorb": {
-        "valor": 5,
-        "anterior": -1,
-        "data": "2026-12-15",
-        "sofr": 4.2,
+        "valor": 3,
+        "anterior": 5,
+        "data": "2026-12-16",
+        "sofr": 4.18,
         "iorb": 4.15,
         "hist": [
           [
@@ -1400,15 +1400,15 @@
             -1
           ],
           [
-            "2026-12-15",
-            5
+            "2026-12-16",
+            3
           ]
         ]
       },
       "hy_oas": {
-        "valor": 3.91,
-        "anterior": 3.85,
-        "data": "2026-12-15",
+        "valor": 3.89,
+        "anterior": 3.91,
+        "data": "2026-12-16",
         "hist": [
           [
             "2025-12-12",
@@ -1763,15 +1763,15 @@
             3.8
           ],
           [
-            "2026-12-15",
-            3.91
+            "2026-12-16",
+            3.89
           ]
         ]
       },
       "us_10y2y": {
-        "valor": 0.19,
-        "anterior": 0.17,
-        "data": "2026-12-16",
+        "valor": 0.18,
+        "anterior": 0.19,
+        "data": "2026-12-17",
         "hist": [
           [
             "2025-12-12",
@@ -2112,13 +2112,17 @@
           [
             "2026-12-16",
             0.19
+          ],
+          [
+            "2026-12-17",
+            0.18
           ]
         ]
       },
       "us_tga": {
-        "valor": 867.5,
-        "anterior": 962.7,
-        "data": "2026-12-09",
+        "valor": 849.7,
+        "anterior": 867.5,
+        "data": "2026-12-16",
         "hist": [
           [
             "2025-12-17",
@@ -2327,6 +2331,10 @@
           [
             "2026-12-09",
             867.5
+          ],
+          [
+            "2026-12-16",
+            849.7
           ]
         ]
       },
