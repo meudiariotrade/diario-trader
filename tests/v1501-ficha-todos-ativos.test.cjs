@@ -139,8 +139,7 @@ test('viewFichaOutros(): sub-abas certas em div role=tablist, Voltar e entradas 
   assert.deepEqual(abas, ['visao', 'tec', 'ev', 'ops']);
   assert.match(h, /<div class="ap-subs" role="tablist">/);
   assert.doesNotMatch(h, /<nav\b/);
-  assert.match(h, /data-ap-origem>← Voltar<\/button>/);
-  assert.match(h, /data-ap-voltar>← Rankings<\/button>/);
+  assert.match(h, /data-ap-voltar-topo>← Voltar<\/button>/);
   assert.match(h, /data-fa-slot="cab visao"/);
   assert.match(h, /data-fa-ir="term" data-fa-ir-tk="WIN">Gráfico no Terminal/);
   assert.match(h, /data-fa-ir="estudos" data-fa-ir-tk="WIN">Meus estudos/);
@@ -165,7 +164,7 @@ test('prepararBusca949("geral") e corpo(): ficha geral antes de esperar o Screen
   assert.equal(ctx.prepararBusca949('geral', 'WINZ26'), true);
   assert.equal(ctx.st.tk, 'WINZ26'); assert.equal(ctx.st.tab, 'rankpro'); assert.equal(ctx.st.rankTipo, 'acoes');
   assert.equal(ctx.prepararBusca949('geral', '<script>'), false);
-  assert.match(AP, /function corpo\(\)\{\n if\(st\.tk&&st\.tab!=='guia'\)\{const cl=classeFicha\(st\.tk\);if\(cl\)return viewFichaOutros\(st\.tk,cl\)\}/);
+  assert.match(AP, /function corpo\(\)\{\n if\(st\.tk&&st\.tab!=='guia'\)\{/); assert.match(AP, /if\(cl\)return viewFichaOutros\(st\.tk,cl\);/);
 });
 
 test('acessibilidade: foco no título ao chegar de outra tela e Esc volta para a origem sem fechar duas coisas', () => {

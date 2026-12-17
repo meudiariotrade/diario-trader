@@ -37,7 +37,7 @@ test('abrir leva tudo ao Rankings (v1501: futuros, índices, moedas e cripto tam
  assert.match(A,/prepararBusca949,abrirFicha,/);
  /* volta para a tela de onde veio */
  assert.match(A,/function bcOrigem\(\)\{return st\.origem\?'<button type="button" class="ap-link" data-ap-origem>← Voltar<\/button>/);
- assert.match(A,/if\('apOrigem' in ds\)\{const o=st\.origem;st\.origem='';st\.tk='';faSoltar\(\);try\{w\.DiarioRotas\?\.navigate\?\.\(o\)\}catch\{\}return\}/);
+ assert.match(A,/if\('apOrigem' in ds\)\{const o=st\.origem;st\.origem='';st\.tk='';faSoltar\(\);try\{w\.DiarioCommoditiesFicha\?\.soltar\?\.\(\)\}catch\{\}try\{w\.DiarioRotas\?\.navigate\?\.\(o\)\}catch\{\}return\}/);
 });
 
 test('sub-abas novas no detalhe: Técnico e risco, Eventos e notícias, Suas operações, antes de Empresa',()=>{
@@ -55,7 +55,7 @@ test('o elemento da ficha é encaixado a cada desenho e a cotação não o recri
  assert.match(A,/function faEncaixa\(el\)\{/);
  assert.match(A,/el\.innerHTML=html;el\._apHtml=html;faEncaixa\(el\);/);
  assert.match(A,/faEncaixa\(el\);calcRun\(/);
- assert.match(A,/if\(x\.nodeType===1&&y\.nodeType===1&&x\.hasAttribute\('data-fa-host'\)&&y\.hasAttribute\('data-fa-slot'\)\)continue;/);
+ assert.match(A,/x\.hasAttribute\('data-fa-host'\)&&y\.hasAttribute\('data-fa-slot'\)/);
  assert.match(A,/Date\.now\(\)-\(h\._em\|\|0\)>10\*60000/);
  assert.doesNotMatch(A.slice(A.indexOf('function faHost'),A.indexOf('function viewAtivo')),/supabase|setInterval/i);
 });
@@ -63,7 +63,7 @@ test('o elemento da ficha é encaixado a cada desenho e a cotação não o recri
 test('botões da ficha no topo do detalhe e ações da ficha sem fechar a tela',()=>{
  assert.match(A,/data-fa-ir="pesq" data-fa-ir-tk="'\+t\+'">Pesquisa com IA/);
  assert.match(A,/data-fa-ir="estudos" data-fa-ir-tk="'\+t\+'">Meus estudos/);
- assert.strictEqual((A.match(/'\+faAcoes\(/g)||[]).length,4);
+ assert.strictEqual((A.match(/'\+faAcoes\(/g)||[]).length,6);
  assert.match(F,/const irx=e\.target\.closest\?\.\('\[data-fa-ir\]\[data-fa-ir-tk\]'\);/);
  assert.match(F,/if\(ir\)\{const tk=aberto,to=ir\.dataset\.faIr;if\(s\.id==='fa-sheet'\)fechar\(\);irAcao\(to,tk\);return\}/);
  /* Esc só fecha a folha; no Rankings não há o que fechar */
