@@ -63,17 +63,17 @@
     {
       id: 'b3-energia', market: 'BR', label: 'B3 · ENERGIA & SANEAM.',
       ativos: [
-        { tk: 'ELET3', nome: 'Eletrobras ON', w: 24 },
+        { tk: 'AXIA3', nome: 'Axia Energia ON', w: 24 },
         { tk: 'EQTL3', nome: 'Equatorial', w: 19 },
         { tk: 'SBSP3', nome: 'Sabesp', w: 18 },
         { tk: 'ENEV3', nome: 'Eneva', w: 13 },
-        { tk: 'CPLE6', nome: 'Copel', w: 12 },
+        { tk: 'CPLE3', nome: 'Copel ON', w: 12 },
         { tk: 'CMIG4', nome: 'Cemig', w: 12 },
         { tk: 'ENGI11', nome: 'Energisa', w: 11 },
         { tk: 'EGIE3', nome: 'Engie Brasil', w: 11 },
         { tk: 'CPFE3', nome: 'CPFL Energia', w: 10 },
         { tk: 'TAEE11', nome: 'Taesa', w: 10 },
-        { tk: 'ELET6', nome: 'Eletrobras PNB', w: 9 },
+        { tk: 'AURE3', nome: 'Auren Energia', w: 9 },
         { tk: 'SAPR11', nome: 'Sanepar', w: 8 },
       ],
     },
@@ -89,21 +89,21 @@
         { tk: 'VIVA3', nome: 'Vivara', w: 11 },
         { tk: 'CEAB3', nome: 'C&A', w: 10 },
         { tk: 'ALPA4', nome: 'Alpargatas', w: 9 },
-        { tk: 'NTCO3', nome: 'Natura', w: 9 },
+        { tk: 'NATU3', nome: 'Natura', w: 9 },
       ],
     },
     {
       id: 'b3-industria', market: 'BR', label: 'B3 · INDÚSTRIA & TRANSP.',
       ativos: [
         { tk: 'WEGE3', nome: 'WEG', w: 28 },
-        { tk: 'EMBR3', nome: 'Embraer', w: 20 },
+        { tk: 'EMBJ3', nome: 'Embraer', w: 20 },
         { tk: 'RENT3', nome: 'Localiza', w: 17 },
         { tk: 'RAIL3', nome: 'Rumo', w: 15 },
-        { tk: 'CCRO3', nome: 'CCR', w: 13 },
+        { tk: 'MOTV3', nome: 'Motiva', w: 13 },
         { tk: 'POMO4', nome: 'Marcopolo', w: 11 },
         { tk: 'ECOR3', nome: 'EcoRodovias', w: 9 },
         { tk: 'TUPY3', nome: 'Tupy', w: 9 },
-        { tk: 'AZUL4', nome: 'Azul', w: 8 },
+        { tk: 'AZUL3', nome: 'Azul', w: 8 },
       ],
     },
     {
@@ -111,9 +111,8 @@
       ativos: [
         { tk: 'SUZB3', nome: 'Suzano', w: 25 },
         { tk: 'KLBN11', nome: 'Klabin', w: 19 },
-        { tk: 'JBSS3', nome: 'JBS', w: 22 },
-        { tk: 'BRFS3', nome: 'BRF', w: 16 },
-        { tk: 'MRFG3', nome: 'Marfrig', w: 13 },
+        { tk: 'JBSS32', nome: 'JBS (BDR)', w: 22 },
+        { tk: 'MBRF3', nome: 'MBRF Global Foods', w: 20 },
         { tk: 'BEEF3', nome: 'Minerva', w: 11 },
         { tk: 'SLCE3', nome: 'SLC Agrícola', w: 11 },
         { tk: 'SMTO3', nome: 'São Martinho', w: 10 },
@@ -128,7 +127,6 @@
         { tk: 'FLRY3', nome: 'Fleury', w: 13 },
         { tk: 'COGN3', nome: 'Cogna', w: 11 },
         { tk: 'YDUQ3', nome: 'Yduqs', w: 10 },
-        { tk: 'ODPV3', nome: 'Odontoprev', w: 9 },
       ],
     },
     {
@@ -533,16 +531,18 @@
     st.busy = true;
     st.lastFetch = Date.now();
     try {
-      const todosEq = SETORES.filter(s => s.market === 'BR' || s.market === 'US').flatMap(s => s.ativos.map(a => a.tk));
-      const lotes = [];
-      for (let i = 0; i < todosEq.length; i += 55) lotes.push(todosEq.slice(i, i + 55));
+      const brEq = SETORES.filter(s => s.market === 'BR').flatMap(s => s.ativos.map(a => a.tk));
+      const usEq = SETORES.filter(s => s.market === 'US').flatMap(s => s.ativos.map(a => a.tk));
+      const urlsCot = [];
+      for (let i = 0; i < brEq.length; i += 50) urlsCot.push(`${WORKER_BASE}/v1/cotacoes-ativos?br=${encodeURIComponent(brEq.slice(i, i + 50).join(','))}`);
+      for (let i = 0; i < usEq.length; i += 40) urlsCot.push(`${WORKER_BASE}/v1/cotacoes-ativos?us=${encodeURIComponent(usEq.slice(i, i + 40).join(','))}`);
 
       const reqs = [
         fetch(`${WORKER_BASE}/v1/macro?modo=cotacoes&aba=br`, { credentials: 'omit', signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null),
         fetch(`${WORKER_BASE}/v1/macro?modo=cotacoes&aba=us`, { credentials: 'omit', signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null),
         fetch(BINANCE_REST + encodeURIComponent(JSON.stringify(ALL_CRYPTO_PAIRS)), { credentials: 'omit', signal: AbortSignal.timeout(7000) }).then(r => r.ok ? r.json() : null).catch(() => null),
-        ...lotes.map(lote =>
-          fetch(`${WORKER_BASE}/v1/cotacoes-ativos?tickers=${encodeURIComponent(lote.join(','))}`, { credentials: 'omit', signal: AbortSignal.timeout(8500) })
+        ...urlsCot.map(u =>
+          fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(8500) })
             .then(r => r.ok ? r.json() : null)
             .catch(() => null)
         ),
@@ -567,11 +567,12 @@
         if (!cotAtivos) continue;
         if (Array.isArray(cotAtivos.itens)) ingerirLista(cotAtivos.itens, 'Worker', null);
         else {
-          const mapa = cotAtivos.cotacoes || cotAtivos.ativos || cotAtivos.dados || (typeof cotAtivos === 'object' ? cotAtivos : null);
+          const mapa = (cotAtivos.itens && typeof cotAtivos.itens === 'object' ? cotAtivos.itens : null) || cotAtivos.cotacoes || cotAtivos.ativos || cotAtivos.dados || (typeof cotAtivos === 'object' ? cotAtivos : null);
           if (mapa && typeof mapa === 'object') {
-            for (const [tk, v] of Object.entries(mapa)) {
+            for (const [rawTk, v] of Object.entries(mapa)) {
               if (!v || typeof v !== 'object') continue;
-              const prev = st.quotes.get(tk.toUpperCase());
+              const tk = String(rawTk).replace(/^(?:BR|US):/i, '').toUpperCase();
+              const prev = st.quotes.get(tk);
               if (prev && prev.src === 'Profit' && Date.now() - prev.ts < 60000) continue;
               const pxV = v?.px ?? v?.ult ?? v?.p ?? v?.price ?? v?.close;
               const d1V = v?.d1 ?? v?.var ?? v?.chg ?? v?.changePct ?? v?.change;

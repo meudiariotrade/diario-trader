@@ -817,7 +817,7 @@
     petroleo: { n: 'Petróleo & Gás', tks: 'PETR4, PRIO3, RECV3, BRAV3' },
     bancos: { n: 'Bancos', tks: 'ITUB4, BBAS3, BBDC4, SANB11' },
     varejo: { n: 'Varejo & Consumo', tks: 'LREN3, RADL3, ABEV3, MGLU3' },
-    eletricas: { n: 'Elétricas', tks: 'ELET3, EGIE3, EQTL3, TAEE11' },
+    eletricas: { n: 'Elétricas', tks: 'AXIA3, EGIE3, EQTL3, TAEE11' },
   });
   const CORES_SET = ['#22C55E', '#38BDF8', '#F97316', '#A78BFA', '#F43F5E', '#EAB308'];
 

@@ -555,13 +555,13 @@ export const ABAS                                                = {
   ] },
   br: { nome: 'Ações BR', itens: [
     B('PETR4', 'Petrobras PN'), B('PETR3', 'Petrobras ON'), B('VALE3', 'Vale'), B('ITUB4', 'Itaú Unibanco'), B('BBDC4', 'Bradesco PN'), B('BBAS3', 'Banco do Brasil'), B('B3SA3', 'B3'), B('ABEV3', 'Ambev'),
-    B('WEGE3', 'WEG'), B('PRIO3', 'PRIO'), B('ITSA4', 'Itaúsa'), B('BPAC11', 'BTG Pactual'), B('SUZB3', 'Suzano'), B('ELET3', 'Eletrobras ON'), B('ELET6', 'Eletrobras PNB'), B('RENT3', 'Localiza'),
-    B('EQTL3', 'Equatorial'), B('RADL3', 'Raia Drogasil'), B('GGBR4', 'Gerdau PN'), B('CSNA3', 'CSN'), B('USIM5', 'Usiminas'), B('EMBR3', 'Embraer'),
+    B('WEGE3', 'WEG'), B('PRIO3', 'PRIO'), B('ITSA4', 'Itaúsa'), B('BPAC11', 'BTG Pactual'), B('SUZB3', 'Suzano'), B('AXIA3', 'Axia Energia ON'), B('AURE3', 'Auren Energia'), B('RENT3', 'Localiza'),
+    B('EQTL3', 'Equatorial'), B('RADL3', 'Raia Drogasil'), B('GGBR4', 'Gerdau PN'), B('CSNA3', 'CSN'), B('USIM5', 'Usiminas'), B('EMBJ3', 'Embraer'),
     B('VBBR3', 'Vibra'), B('LREN3', 'Lojas Renner'), B('MGLU3', 'Magazine Luiza'), B('RAIL3', 'Rumo'), B('SBSP3', 'Sabesp'), B('CMIG4', 'Cemig PN'),
-    B('BBSE3', 'BB Seguridade'), B('SANB11', 'Santander Brasil'), B('CPLE6', 'Copel PNB'), B('TAEE11', 'Taesa'), B('EGIE3', 'Engie Brasil'), B('CPFE3', 'CPFL Energia'),
+    B('BBSE3', 'BB Seguridade'), B('SANB11', 'Santander Brasil'), B('CPLE3', 'Copel ON'), B('TAEE11', 'Taesa'), B('EGIE3', 'Engie Brasil'), B('CPFE3', 'CPFL Energia'),
     B('KLBN11', 'Klabin'), B('RDOR3', 'Rede D\'Or'), B('TOTS3', 'TOTVS'), B('VIVT3', 'Vivo'), B('TIMS3', 'TIM'), B('MULT3', 'Multiplan'),
-    B('CYRE3', 'Cyrela'), B('UGPA3', 'Ultrapar'), B('CSAN3', 'Cosan'), B('JBSS3', 'JBS'), B('HYPE3', 'Hypera'), B('ASAI3', 'Assaí'),
-    B('BRFS3', 'BRF'), B('POMO4', 'Marcopolo'), B('SLCE3', 'SLC Agrícola'), B('CMIN3', 'CSN Mineração'),
+    B('CYRE3', 'Cyrela'), B('UGPA3', 'Ultrapar'), B('CSAN3', 'Cosan'), B('JBSS32', 'JBS (BDR)'), B('HYPE3', 'Hypera'), B('ASAI3', 'Assaí'),
+    B('MBRF3', 'MBRF Global Foods'), B('NATU3', 'Natura'), B('MOTV3', 'Motiva'), B('SMFT3', 'Smart Fit'), B('POMO4', 'Marcopolo'), B('SLCE3', 'SLC Agrícola'), B('CMIN3', 'CSN Mineração'),
   ] },
   us: { nome: 'Ações EUA', itens: [
     U('NASDAQ', 'AAPL', 'Apple'), U('NASDAQ', 'MSFT', 'Microsoft'), U('NASDAQ', 'NVDA', 'Nvidia'), U('NASDAQ', 'AMZN', 'Amazon'), U('NASDAQ', 'GOOGL', 'Alphabet (Google)'),
@@ -943,7 +943,7 @@ export const SZ_SETORES                                            = [
   { k: 'bancos', n: 'Bancos', tks: ['ITUB4', 'BBDC4', 'BBAS3'] },
   { k: 'commod', n: 'Commodities', tks: ['VALE3', 'PETR4', 'GGBR4', 'CSNA3'] },
   { k: 'consumo', n: 'Consumo', tks: ['ABEV3', 'LREN3', 'RADL3'] },
-  { k: 'eletricas', n: 'Elétricas', tks: ['CMIG4', 'ELET3', 'AXIA3', 'EGIE3', 'TAEE11'] },
+  { k: 'eletricas', n: 'Elétricas', tks: ['CMIG4', 'AXIA3', 'EGIE3', 'TAEE11'] },
   { k: 'imob', n: 'Imobiliário', tks: ['CYRE3', 'MRVE3', 'EVEN3'] },
 ];
 // 1º e 2º turno das eleições presidenciais (domingos)

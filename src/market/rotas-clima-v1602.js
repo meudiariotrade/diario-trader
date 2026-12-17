@@ -515,9 +515,13 @@
     if (ST._map) { try { ST._map.remove(); } catch (_) {} ST._map = null; ST._satLayer = null; }
     el.innerHTML = '';
     const map = L.map(el, { zoomControl: true, worldCopyJump: true }).setView([10, -25], 2);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri',
       maxZoom: 14
+    }).addTo(map);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 14,
+      opacity: 0.72
     }).addTo(map);
     ST._map = map;
     ST._layerGroup = L.layerGroup().addTo(map);
