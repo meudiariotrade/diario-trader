@@ -1,6 +1,6 @@
 {
   "versao": "v1387",
-  "gerado_em": "2026-12-16T08:46:08.876Z",
+  "gerado_em": "2026-12-17T02:42:22.860Z",
   "fonte": "Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE, Yahoo Finance (correlações diárias) e Ministério da Fazenda (07/12/2026)",
   "termometro_fiscal": {
     "score": 73,
@@ -148,8 +148,8 @@
     "nota": "Execução parcial (10/12m) acima da taxa anual de +2,5%; exercício em curso não configura descumprimento anual."
   },
   "impacto_mercado": {
-    "dolar_ptax": 5.79,
-    "dolar_data": "15/12/2026",
+    "dolar_ptax": 5.77,
+    "dolar_data": "16/12/2026",
     "selic_meta": 13.75,
     "juro_real_expost": 8.52,
     "juros_nominais_12m_pib": 8.98,
@@ -200,8 +200,8 @@
           "d30": -0.51,
           "d60": -0.25,
           "d90": -0.28,
-          "observacoes": 214,
-          "data_fim": "2026-12-14",
+          "observacoes": 215,
+          "data_fim": "2026-12-16",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         },
         {
@@ -209,8 +209,8 @@
           "d30": -0.48,
           "d60": -0.26,
           "d90": -0.3,
-          "observacoes": 214,
-          "data_fim": "2026-12-14",
+          "observacoes": 215,
+          "data_fim": "2026-12-16",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         }
       ],
@@ -653,8 +653,8 @@
       "fonte": "BCB · SGS 432"
     },
     "dolar_ptax": {
-      "valor": 5.79,
-      "data": "15/12/2026",
+      "valor": 5.77,
+      "data": "16/12/2026",
       "fonte": "BCB · PTAX"
     },
     "juro_real_expost": {
