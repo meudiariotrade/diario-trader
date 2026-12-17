@@ -105,3 +105,14 @@ test('v1593 extras: commodities-ficha-v1555.js inclui paridade em BRL e ponte cl
   assert.match(src, /data-cmd-ir-acao=/);
   assert.match(src, /Paridade Estimada em Reais/);
 });
+
+test('v1594 layout padrão BR: Commodities e Ações EUA usam o mesmo .ap-hero e .ap-subs horizontal das ações BR + mini gráfico', () => {
+  const cm = read('src/market/commodities-ficha-v1555.js');
+  const ap = read('src/analysis/analises-plus.js');
+  assert.match(cm, /<header class="ap-hero">/);
+  assert.match(cm, /<div class="ap-subs" role="tablist"/);
+  assert.match(cm, /DiarioFichaExtras1593\?\.htmlSlot/);
+  assert.match(cm, /CMD_CURTO_1594/);
+  assert.match(ap, /faSubs\(\[\['visao','Visão geral'\],\['raiox','Raio-X'\],\['div','Valuation & DCF'\]\]\)/);
+  assert.match(ap, /flex-wrap:nowrap!important;overflow-x:auto/);
+});
