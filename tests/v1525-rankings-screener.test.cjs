@@ -110,7 +110,7 @@ test('tela (390 e 1440): ★ e seleção na ficha, filtro "Só observados", barr
   await p.locator('[data-ap-sel="PETR4"]').click();
   assert.equal(await p.getAttribute('[data-ap-obs="PETR4"]', 'aria-pressed'), 'true');
   assert.deepEqual(JSON.parse(await p.evaluate(() => localStorage.getItem('dt-observar-v847'))), ['PETR4']);
-  await p.evaluate(() => document.querySelector('[data-ap-voltar]')?.click());
+  await p.evaluate(() => document.querySelector('[data-ap-voltar-topo]')?.click());
   await p.selectOption('[data-ap-f="cust"]', 'observados');
   await p.waitForFunction(() => /1–1 de 1/.test(document.querySelector('.ap-pag-info')?.textContent || ''));
   assert.match(await p.locator('.ap-sel1525').innerText(), /1 \/ 10 ativos[\s\S]*PETR4/);
