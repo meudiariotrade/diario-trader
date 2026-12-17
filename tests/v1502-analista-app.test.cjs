@@ -113,6 +113,7 @@ async function cenario(tipo, nome, opcoes, t) {
     });
 
     await abrirTecnico(page, base);
+    await page.evaluate(() => document.querySelector('[data-mv-modo="classico"]')?.click());
     const iframe = page.locator('#tech-tv-mount iframe.tech-tv-iframe');
     const srcAntes = await iframe.getAttribute('src');
     assert.match(srcAntes, /tradingview\.com\/widgetembed\/\?symbol=/, 'o Técnico abre com o TradingView de sempre');
@@ -204,6 +205,7 @@ async function cenario(tipo, nome, opcoes, t) {
 
     /* Recarregar o app: as duas análises continuam salvas no aparelho e voltam por agente. */
     await abrirTecnico(page, base);
+    await page.evaluate(() => document.querySelector('[data-mv-modo="classico"]')?.click());
     await page.locator('#tech-tv-bar [data-aia-abrir]').click();
     await page.locator('#aia-menu [data-aia-agente="aurea"]').click();
     await expect.poll(() => page.evaluate(() => window.DiarioAnalistaIA._st.analise?.agente + ':' + window.DiarioAnalistaIA._st.analise?.marcas.map((m) => m.id).join(',')), { timeout: 20000 }).toBe('aurea:' + idsAur);

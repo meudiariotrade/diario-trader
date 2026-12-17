@@ -42,6 +42,7 @@ test('iPhone: navega Técnico Brasil/EUA & Cripto, calcula localmente e desmonta
  await expect(nav.locator('[data-an-sub]')).toHaveCount(7);
  await nav.locator('[data-an-sub="tecnico-br"]').click();
  await expect(page.locator('#an-title')).toHaveText('Técnico Brasil');
+ await page.evaluate(()=>document.querySelector('[data-mv-modo="classico"]')?.click());
  await expect(page.locator('#an-root .tech-kpis .scr-kpi')).toHaveCount(4);
  try{await expect(page.locator('#an-root .tech-mcard, #an-root .tech-table tbody tr').first()).toBeVisible({timeout:12000});}
  catch(e){
