@@ -23,7 +23,7 @@ function makeCandles(n = 80) {
 
 test('v1611: release.config.json is integer 1611 (acima da 1610)', () => {
   const rc = JSON.parse(fs.readFileSync(path.join(ROOT, 'release.config.json'), 'utf8'));
-  assert.equal(rc.version, 1611);
+  assert.ok(Number.isInteger(rc.version) && rc.version >= 1611);
   assert.equal(rc.bundles['osciladores-pro-v1611.js'], 'src/analysis/osciladores-pro-v1611.js');
 });
 

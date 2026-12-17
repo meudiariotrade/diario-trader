@@ -1,3 +1,10 @@
+import {
+  formatarDeltaHumano,
+  sanitizarEscalaIA,
+  montarDeltasHumanos,
+  buscarContextoWire,
+  regrasEstiloMesa,
+} from './schwartz-desk-flash-v1612.mjs';
 /**
  * v1316 — "Saiu o dado": alerta no Telegram e no app quando sai um indicador econômico importante.
  *
@@ -604,7 +611,8 @@ export function montarAlerta(reg, agora = Date.now()) {
       ? `; maior nesse sentido em ${e.n} divulgações desde ${mesAno(Date.parse(e.desde))}`
       : e.maiorDesde ? `; maior nesse sentido desde ${mesAno(Date.parse(e.maiorDesde))}` : '';
     const casasSurp = reg.un === '%' ? 2 : (Math.abs(Math.round(e.surpresa * 100) % 10) > 0 ? 2 : (RE_MOEDA.test(String(reg.un || '')) || /^(?:B|M|T)$/i.test(String(reg.escala || '')) ? 1 : (Number.isInteger(e.surpresa) || Math.abs(e.surpresa) >= 100 ? 0 : 2)));
-    L.push(`Surpresa: <code>${sinal(e.surpresa, casasSurp)}${reg.un === '%' ? ' p.p.' : reg.escala ? reg.escala : ''}</code>${tam}${desde}`);
+    const deltaHum = /^(?:M|B|T)$/i.test(String(reg.escala || '')) && Math.abs(Number(e.surpresa)) > 0 && Math.abs(Number(e.surpresa)) < 1 ? ` · ${formatarDeltaHumano(e.surpresa, reg.escala, reg.un)}` : '';
+    L.push(`Surpresa: <code>${sinal(e.surpresa, casasSurp)}${reg.un === '%' ? ' p.p.' : reg.escala ? reg.escala : ''}</code>${deltaHum}${tam}${desde}`);
   } else {
     L.push('<i>Sem consenso publicado. Comparação realizada somente com o período anterior.</i>');
   }
@@ -660,16 +668,17 @@ export function montarAlerta(reg, agora = Date.now()) {
   const le = reg.leitura;
   const e4 = s20.estrutura_4;
   if (le?.texto) {
-    L.push('', '🧠 <b>Leitura do Schwartz</b> <i>(gerada por IA a partir dos números acima)</i>');
-    if (e4?.fato) L.push(`<b>FATO</b>\n${esc(e4.fato)}`);
-    L.push(`<b>INTERPRETAÇÃO</b>\n${esc(e4?.interpretacao || le.interpretacao || le.texto)}`);
+    const _san = (txt) => sanitizarEscalaIA(txt, reg.escala);
+    L.push('', '🧠 <b>Leitura do Schwartz</b> <i>(gerada por IA · estilo desk macro)</i>');
+    if (e4?.fato) L.push(`<b>FATO</b>\n${esc(_san(e4.fato))}`);
+    L.push(`<b>INTERPRETAÇÃO</b>\n${esc(_san(e4?.interpretacao || le.interpretacao || le.texto))}`);
     if (exibirReacao && e4?.reacao_mercado) {
-      L.push(`<b>REAÇÃO DO MERCADO</b>\n${esc(e4.reacao_mercado)}`);
+      L.push(`<b>REAÇÃO DO MERCADO</b>\n${esc(_san(e4.reacao_mercado))}`);
     }
-    L.push(`<b>CONCLUSÃO</b>\n${esc(e4?.conclusao || le.conclusao || le.texto)}`);
+    L.push(`<b>CONCLUSÃO</b>\n${esc(_san(e4?.conclusao || le.conclusao || le.texto))}`);
     const riscos = lista(s20.munger?.riscos_concretos);
     if (le.risco || riscos.length) {
-      L.push(`<b>Munger — O que pode dar errado</b>\n${esc(le.risco || riscos[0])}`);
+      L.push(`<b>Munger — O que pode dar errado</b>\n${esc(_san(le.risco || riscos[0]))}`);
     }
   }
 
@@ -803,6 +812,8 @@ export function somarDiasUteisUtc(ms, diasUteis) {
 async function leituraConselho(env, reg, memo) {
   const c = env.CONSELHO;
   if (!c || typeof c.leituraMacro !== 'function') return null;
+  const _deltas1612 = montarDeltasHumanos(reg, reg.mudanca || analisarMudancaEconomica(reg, [], reg.est));
+  const _wire1612 = await buscarContextoWire(env, reg.p, 3).catch(() => []);
   const payload = {
     modo: 'pos_divulgacao',
     idioma_obrigatorio: 'pt-BR',
@@ -820,6 +831,8 @@ async function leituraConselho(env, reg, memo) {
     dossie_economico: reg.dossie_economico || null,
     ativos_referencia_pais: ATIVOS_REF_PAIS[reg.p] || ATIVOS_REF_PAIS.US,
     ativos_validos_para_direcao: ATIVOS.map((a) => a.k), evento_grande: reg.grande,
+    deltas_humanos: _deltas1612,
+    regras_estilo_mesa: regrasEstiloMesa(reg, _deltas1612, lista(reg.eventos_concorrentes), _wire1612),
   };
   try {
     const r = await Promise.race([c.leituraMacro(payload, numerosPermitidos(reg)), new Promise((ok) => setTimeout(() => ok(null), 25e3))]);
