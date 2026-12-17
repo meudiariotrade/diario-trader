@@ -28,7 +28,7 @@ test('Três telas, PDF local e RLS sem armazenamento bruto no Supabase',()=>{
  const research=load('src/analysis/pesquisa-pdf.js'),tec=load('src/analysis/tecnico-pdf.js');
  const mig=load('supabase/migrations/20261119200000_conhecimento_trading_v805.sql');
  const edge=load('supabase/functions/conhecimento-ia/index.ts');
- for(const key of ['br','world'])assert.match(ui,/DiarioFiboVisual\?\.view\(m\)/);
+ assert.match(ui,/tech-terminal-embed/);assert.match(ui,/terminal\.html\?fn=GIP/);
  assert.match(an,/DiarioFiboVisual\?\.view\('pesquisa'\)/);
  assert.match(research,/DiarioFiboVisual\?\.appendPDF/);assert.match(tec,/DiarioFiboVisual\?\.appendPDF/);
  assert.match(mig,/enable row level security/);assert.match(mig,/owner_id=\(select auth\.uid\(\)\)/);
