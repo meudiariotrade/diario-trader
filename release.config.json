@@ -1,5 +1,5 @@
 {
-  "version": 1598,
+  "version": 1599,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -99,7 +99,8 @@
     "carteira-cards-v1515.js": "src/shared/carteira-cards-v1515.js",
     "terminal-pro-v1563.js": "src/terminal-pro-v1563.js",
     "terminal-pro-v1563.css": "src/terminal-pro-v1563.css",
-    "terminal-launcher-v1563.js": "src/navigation/terminal-launcher-v1563.js"
+    "terminal-launcher-v1563.js": "src/navigation/terminal-launcher-v1563.js",
+    "mapa-calor-v1599.js": "src/market/mapa-calor-v1599.js"
   },
   "templates": {
     "index.html": "src/index.html",

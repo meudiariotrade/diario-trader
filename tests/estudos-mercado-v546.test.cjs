@@ -16,7 +16,7 @@ test('v546: Estudos sem cabeçalho repetido e Mercado abrindo em Cotações sem 
  await p.setViewportSize({width:320,height:900});
  await p.evaluate(()=>{tab='mercado';render()});
  assert.equal(await p.evaluate(()=>MKT.tab),'cq');
- await expect(app.locator('nav.m403-primary-tabs button').first()).toHaveText('Cotações');
+ await expect(app.locator('nav.m403-primary-tabs button').first()).toHaveText('Mapa de Calor');
  assert.ok(await app.locator('nav.m403-primary-tabs').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
  await expect.poll(()=>p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  assert.deepEqual(errors,[]);

@@ -205,6 +205,7 @@
   /* ---------- classificação de drivers e pulso ---------- */
   const DRIVERS = [
     { id: 'macro', rot: 'Juros & Macro', re: /\b(copom|selic|ipca|caged|pib|payroll|nonfarm|cpi|pce|fomc|fed|juros|inflacao|dolar|treasur|yield)\b/ },
+    { id: 'eua', rot: 'EUA · Wall St', re: /\b(eua|wall street|nasdaq|s&p ?500|sp500|dow jones|fed|fomc|powell|treasur|nyse|nvda|nvidia|aapl|apple|msft|microsoft|amzn|amazon|meta|googl|tsla|tesla|cpi|pce|payroll|barrons|cnbc|wsj|sec|earnings|benzinga)\b/ },
     { id: 'fiscal', rot: 'Fiscal & BC', re: /\b(galipolo|haddad|banco central|tesouro|fazenda|arcabouco|fiscal|orcamento|divida|ldo)\b/ },
     { id: 'comm', rot: 'Commodities', re: /\b(petroleo|brent|wti|opep|opec|minerio|ouro|soja|petrobras|vale)\b/ },
     { id: 'emp', rot: 'Empresas & CVM', test: it => /\b(fato relevante|balanco|resultado|lucro|dividendo|guidance|recompra|earnings|8 k|cvm|sec)\b/.test(sem(it.titulo + ' ' + (it.motivos || []).join(' '))) || (it.fontes || []).some(f => /^(CVM|SEC)$/i.test(f.nome || '')) },
@@ -299,7 +300,57 @@
     if (h < 24) return `há ${h}h`;
     return hora(x);
   }
+  function thumbEditorialV1599(it) {
+    const rawImg = String(it?.img || '').trim();
+    if (/^https:\/\//.test(rawImg)) return rawImg;
+    const txt = sem((it?.ia?.titulo_pt || '') + ' ' + (it?.titulo || '') + ' ' + (it?.ativos || []).join(' '));
+    if (/\b(petroleo|brent|wti|opep|opec|petrobras|petr4|petr3|prio3|energia|diesel|gas)\b/.test(txt)) return 'assets/setores/petroleo-offshore.jpg';
+    if (/\b(banco|itau|itub4|bbas3|bbdc4|btg|bpac11|santander|selic|copom|juros|fed|fomc|bc|banco central|jpm|bac|gs)\b/.test(txt)) return 'assets/setores/bancos.jpg';
+    if (/\b(minerio|vale|vale3|siderurg|ggbr4|csna3|aco|ouro|gold|cobre|metais)\b/.test(txt)) return 'assets/setores/mineracao.jpg';
+    if (/\b(nvidia|nvda|apple|aapl|microsoft|msft|google|googl|meta|nasdaq|tech|ia|inteligencia artificial|semicondutor|chip|cripto|bitcoin|btc|eth|sol)\b/.test(txt)) return 'assets/setores/tecnologia.jpg';
+    if (/\b(eletrobras|elet3|sabesp|sbsp3|eqtl3|energia|eletric|saneamento|cpfl|cmig4)\b/.test(txt)) return 'assets/setores/energia.jpg';
+    if (/\b(varejo|magalu|mglu3|renner|lren3|assai|asai3|ambev|abev3|consumo|walmart|amazon|amzn|costco)\b/.test(txt)) return 'assets/setores/varejo.jpg';
+    if (/\b(cvm|fato relevante|balanco|dividendo|jcp|recompra|sec|earnings|lucro|resultado)\b/.test(txt)) return 'assets/editorial/empresas.jpg';
+    return 'assets/editorial/mundo.jpg';
+  }
+  function badgeLeituraV1599(it) {
+    const txt = sem((it?.ia?.titulo_pt || '') + ' ' + (it?.titulo || ''));
+    if (it.nota >= 75 || /\b(guerra|tarifa|fed|copom|cpi|ipca|payroll|surpresa|dispara|despenca|urgente|breaking)\b/.test(txt)) {
+      return { cls: 'vol', txt: '⚡ Gatilho de Volatilidade' };
+    }
+    if (RE_POS.test(txt) && !RE_NEG.test(txt)) return { cls: 'up', txt: '▲ Impacto Alta' };
+    if (RE_NEG.test(txt) && !RE_POS.test(txt)) return { cls: 'dn', txt: '▼ Impacto Baixa' };
+    return { cls: 'neu', txt: 'Leitura Neutra' };
+  }
+  function injetarCssNoticiasV1599() {
+    if (doc.getElementById('mtv-v1599-css')) return;
+    const stEl = doc.createElement('style');
+    stEl.id = 'mtv-v1599-css';
+    stEl.textContent = `
+.mtv-ecard-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.mtv-ecard-body{flex:1;min-width:0}
+.mtv-ethumb{width:68px;height:68px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid rgba(148,163,184,.18);background:#111827}
+.mtv-ebadge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;display:inline-flex;align-items:center;gap:3px;line-height:1.2}
+.mtv-ebadge.vol{background:rgba(234,179,8,.16);color:#facc15;border:1px solid rgba(234,179,8,.36)}
+.mtv-ebadge.up{background:rgba(34,197,94,.14);color:#4ade80;border:1px solid rgba(34,197,94,.32)}
+.mtv-ebadge.dn{background:rgba(239,68,68,.14);color:#f87171;border:1px solid rgba(239,68,68,.32)}
+.mtv-ebadge.neu{background:rgba(148,163,184,.14);color:#cbd5e1;border:1px solid rgba(148,163,184,.24)}
+@media(min-width:1024px){
+  .mtv-ethumb{width:88px;height:68px}
+  #mtv-hub .mtv-lista, #mknews{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #mtv-hub .mtv-lista > .warn, #mknews > .warn, #mknews > .sm.mut{grid-column:1 / -1}
+}
+@media(max-width:639px){
+  #mtv-hub.card{padding:8px 6px!important;border-left:0;border-right:0;border-radius:0}
+  #mtv-hub .mtv-ecard, #mknews .wire1599-card{padding:9px 8px!important;margin-bottom:6px!important;border-radius:8px!important}
+}
+`;
+    doc.head.appendChild(stEl);
+  }
   function card(it, aberto, carteiraSet, comAcoes) {
+    injetarCssNoticiasV1599();
+    const thumb = thumbEditorialV1599(it);
+    const leitura = badgeLeituraV1599(it);
     const t = fmtTit(it.ia?.titulo_pt || it.titulo), ativos = (it.ativos || []).slice(0, 4);
     const fontes = (it.fontes || []).filter(f => /^https:\/\//.test(f.url || '')).slice(0, 4);
     const naCart = carteiraSet && ativos.some(a => carteiraSet.has(a));
@@ -314,16 +365,22 @@
       : '';
     return `<article class="mtv-ecard${aberto ? ' on' : ''}${naCart ? ' is-cart' : ''}${lida && !aberto ? ' is-lida' : ''}" data-mtv-item="${esc(it.id)}">
 <div class="mtv-ecard-tap" role="button" tabindex="0" data-mtv-abre="${esc(it.id)}" aria-expanded="${aberto ? 'true' : 'false'}">
-  <div class="mtv-ecard-tags">
-    <span class="mtv-etag ${tagCls}">${nova ? '<i class="mtv-dot-nova"></i>' : ''}${esc(tagTxt)}</span>
-    ${it.aoVivo ? '<span class="mtv-etag r">AO VIVO</span>' : ''}
-    ${naCart ? '<span class="mtv-etag am">🛡 CARTEIRA</span>' : ''}
-    ${reacChips}
-  </div>
-  <h4 class="mtv-ecard-tit">${esc(t)}</h4>
-  <div class="mtv-ecard-foot">
-    <span class="mtv-ecard-meta">${esc(tempoRel(it.ultima))}${it.nFontes > 1 ? ' · ' + it.nFontes + ' fontes' : ''}${ativos.length ? ' · ' + ativos.slice(0, 3).map(a => `<b class="mtv-mtk${carteiraSet?.has(a) ? ' g' : ''}">${esc(a)}</b>`).join(' ') : ''}</span>
-    ${comAcoes ? `<button type="button" class="mtv-eia" data-mtv-aurea="${esc(it.id)}" aria-label="Analisar com Áurea">✦ IA</button>` : ''}
+  <div class="mtv-ecard-row">
+    <div class="mtv-ecard-body">
+      <div class="mtv-ecard-tags">
+        <span class="mtv-ebadge ${leitura.cls}">${leitura.txt}</span>
+        <span class="mtv-etag ${tagCls}">${nova ? '<i class="mtv-dot-nova"></i>' : ''}${esc(tagTxt)}</span>
+        ${it.aoVivo ? '<span class="mtv-etag r">AO VIVO</span>' : ''}
+        ${naCart ? '<span class="mtv-etag am">🛡 CARTEIRA</span>' : ''}
+        ${reacChips}
+      </div>
+      <h4 class="mtv-ecard-tit">${esc(t)}</h4>
+      <div class="mtv-ecard-foot">
+        <span class="mtv-ecard-meta">${esc(tempoRel(it.ultima))}${it.nFontes > 1 ? ' · ' + it.nFontes + ' fontes' : ''}${ativos.length ? ' · ' + ativos.slice(0, 3).map(a => `<b class="mtv-mtk${carteiraSet?.has(a) ? ' g' : ''}">${esc(a)}</b>`).join(' ') : ''}</span>
+        ${comAcoes ? `<button type="button" class="mtv-eia" data-mtv-aurea="${esc(it.id)}" aria-label="Analisar com Áurea">✦ IA</button>` : ''}
+      </div>
+    </div>
+    <img class="mtv-ethumb" src="${esc(thumb)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">
   </div>
 </div>
 ${aberto ? `<div class="mtv-ecorpo">

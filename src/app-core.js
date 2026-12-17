@@ -29407,6 +29407,7 @@ const MKT = {
   MK_NF = [
     ["all", "Todas"],
     ["urgente", "Urgente"],
+    ["eua", "EUA · Wall St"],
     ["ibovespa", "Ibovespa"],
     ["dolar", "Dólar"],
     ["juros", "Juros"],
@@ -29586,7 +29587,8 @@ function mkPaint() {
     a = a.filter((r) =>
       (r.c || []).some((i) => {
         const l = mkNorm(i);
-        return n === "juros" ? l.includes("juros") || l.includes("selic")
+        return n === "eua" ? (l.includes("exterior") || l.includes("dolar") || /\b(eua|wall street|nasdaq|s&p|fed|fomc|powell|treasur|cnbc|wsj|barrons|benzinga|nvda|aapl|msft|tsla|meta|googl|cpi|pce|payroll|sec)\b/i.test(String(r.t || "") + " " + String(r.a || "")))
+          : n === "juros" ? l.includes("juros") || l.includes("selic")
           : n === "x" ? l === "x" || l.includes("breaking")
           : n === "cripto" ? l.includes("cripto")
           : l.includes(n);
@@ -29621,7 +29623,13 @@ function mkPaint() {
         const tkPills = tks.map((tk) => `<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(245,158,11,.15);color:#fbbf24">${esc(tk)}</span>`).join("");
         const srcLabel = n.a ? `<span style="font-size:11px;font-weight:600;color:var(--mut)">${esc(n.a)}</span>` : "";
         const topRow = `<header style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">${mkNewsLogoBadge(n.a)}${srcLabel}${catPill}${tkPills}</header>`;
-        return `<a class="card" href="${esc(urlSegura(n.l))}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:var(--tx);margin:6px 0">${topRow}<div style="font-weight:600;line-height:1.35">${r ? '<span style="color:var(--r);font-size:12px;margin-right:6px">URGENTE</span>' : ""}${esc(n.t)}</div><div class="sm mut" style="margin-top:5px">${esc(mkAgo(n.d))}</div></a>`;
+        const wTxt = mkNorm((n.t || "") + " " + (n.a || ""));
+        const wThumb = /^https:\/\//.test(String(n.img || "")) ? n.img : (/petroleo|brent|wti|petr4|opep/.test(wTxt) ? "assets/setores/petroleo-offshore.jpg" : /banco|itub4|bbas3|bbdc4|selic|copom|fed|juros/.test(wTxt) ? "assets/setores/bancos.jpg" : /minerio|vale3|ggbr4|ouro/.test(wTxt) ? "assets/setores/mineracao.jpg" : /nvda|nvidia|aapl|msft|nasdaq|tech|cripto|btc|eth/.test(wTxt) ? "assets/setores/tecnologia.jpg" : /elet3|sbsp3|energia/.test(wTxt) ? "assets/setores/energia.jpg" : /varejo|mglu3|abev3|lren3/.test(wTxt) ? "assets/setores/varejo.jpg" : /cvm|fato relevante|balanco|dividendo|sec|earnings/.test(wTxt) ? "assets/editorial/empresas.jpg" : "assets/editorial/mundo.jpg");
+        const wImp = (r || /fed|copom|cpi|ipca|payroll|guerra|tarifa|urgente|dispara|despenca/.test(wTxt))
+          ? '<span class="mtv-ebadge vol">⚡ Gatilho de Volatilidade</span>'
+          : (/alta|sobe|recorde|lucro|supera|rally|dividendo/.test(wTxt) ? '<span class="mtv-ebadge up">▲ Impacto Alta</span>'
+          : (/queda|cai|recua|prejuizo|crise|risco|pressao/.test(wTxt) ? '<span class="mtv-ebadge dn">▼ Impacto Baixa</span>' : '<span class="mtv-ebadge neu">Leitura Neutra</span>'));
+        return `<a class="card wire1599-card" href="${esc(urlSegura(n.l))}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:var(--tx);margin:6px 0"><div class="mtv-ecard-row"><div class="mtv-ecard-body">${topRow}<div style="margin-bottom:4px">${wImp}</div><div style="font-weight:600;line-height:1.35">${r ? '<span style="color:var(--r);font-size:12px;margin-right:6px">URGENTE</span>' : ""}${esc(n.t)}</div><div class="sm mut" style="margin-top:5px">${esc(mkAgo(n.d))}</div></div><img class="mtv-ethumb" src="${esc(wThumb)}" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'"></div></a>`;
       })
       .join("") +
     (MKT.nf === "x" && MKT.fontesTs
@@ -29776,7 +29784,7 @@ async function mkCloudflareNoticias() {
     t:n.t,l:n.l,d:n.d,a:n.fonte||"Fonte não indicada",
     c:n.tema==="politica_economica"||n.tema==="geopolitica"?["politica"]:[n.tema],
     temaBorda:n.tema&&n.tema!=="mercado",
-    trad:!!n.tOrig,ing:!!n.en&&!n.tOrig
+    trad:!!n.tOrig,ing:!!n.en&&!n.tOrig,img:n.img||""
   })).filter(Boolean);
   if(typeof MKT!=="undefined")MKT.fontesBorda={ok:obj.fontesOk.length,total:Number(obj.fontesTotalV1448?.total)||obj.fontesOk.length+(obj.fontesIndisponiveis||[]).length};
   if(!itens.length)throw new Error("Cloudflare: nenhum título financeiro válido");
@@ -115375,6 +115383,7 @@ try {
   if(typeof HUB_M!=='undefined'&&Array.isArray(HUB_M)){
    const remover=new Set(['mercado:giro','mercado:pn','mercado:saz']);
    for(let i=HUB_M.length-1;i>=0;i--)if(remover.has(HUB_M[i]?.[0]))HUB_M.splice(i,1);
+   if(!HUB_M.some(a=>a[0]==='mercado:mc')){HUB_M.unshift(['mercado:mc','Mapa de Calor']);}
    if(!HUB_M.some(a=>a[0]==='mercado:ext')){
     const idxFl=HUB_M.findIndex(a=>a[0]==='mercado:fl');
     HUB_M.splice(idxFl<0?HUB_M.length:idxFl+1,0,['mercado:ext','Máquina do Tempo']);
@@ -115386,6 +115395,13 @@ try {
   if(typeof vMercado==='function'){
    const prevMkt=vMercado;
    vMercado=function(){
+    if(typeof MKT!=='undefined'&&MKT.tab==='mc'){
+     const saved=MKT.tab;MKT.tab='fl';
+     let base='';try{base=prevMkt.apply(this,arguments);}finally{MKT.tab=saved;}
+     const seg=/<div class="mk-seg"[^>]*>[\s\S]*?<\/div>/.exec(base);
+     const nav=seg?base.slice(0,seg.index+seg[0].length):'<h1>Mercado</h1>';
+     return nav+(window.DiarioMapaCalor?.view?.()||'<div class="card"><p class="mut">Carregando Mapa de Calor…</p></div>');
+    }
     if(typeof MKT!=='undefined'&&MKT.tab==='ext'){
      const saved=MKT.tab;MKT.tab='fl';
      let base='';try{base=prevMkt.apply(this,arguments);}finally{MKT.tab=saved;}

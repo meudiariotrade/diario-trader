@@ -102,6 +102,12 @@ export const FONTES_V1448 = Object.freeze([
   { id: 'bls-payroll', nome: 'BLS Payroll', grupo: 'exterior', formato: 'gnews', temaFixo: 'politica_economica', url: gn('site:bls.gov when:3d', 'en') },
   { id: 'cftc', nome: 'CFTC', grupo: 'exterior', host: 'cftc.gov', url: 'https://www.cftc.gov/RSS/RSSGP/rssgp.xml', temaFixo: 'politica_economica' },
   { id: 'usda', nome: 'USDA', grupo: 'exterior', formato: 'gnews', temaFixo: 'politica_economica', url: gn('USDA WASDE OR "USDA report" when:3d', 'en') },
+  { id: 'cnbc-tech', nome: 'CNBC Tecnologia', grupo: 'exterior', host: 'cnbc.com', url: 'https://www.cnbc.com/id/19854910/device/rss/rss.html', temaFixo: 'acoes' },
+  { id: 'barrons', nome: "Barron's", grupo: 'exterior', formato: 'gnews', url: gn('site:barrons.com stocks OR markets when:1d', 'en') },
+  { id: 'nasdaq-us', nome: 'Nasdaq Markets', grupo: 'exterior', formato: 'gnews', temaFixo: 'acoes', url: gn('site:nasdaq.com/articles stocks OR earnings when:1d', 'en') },
+  { id: 'benzinga', nome: 'Benzinga', grupo: 'exterior', formato: 'gnews', temaFixo: 'acoes', url: gn('site:benzinga.com stocks OR earnings when:1d', 'en') },
+  { id: 'ibd-us', nome: "Investor's Business Daily", grupo: 'exterior', formato: 'gnews', temaFixo: 'acoes', url: gn('site:investors.com stock market when:1d', 'en') },
+  { id: 'gn-us-earnings', nome: 'Google News · Wall Street & Big Tech', grupo: 'exterior', formato: 'gnews', agregador: true, temaFixo: 'acoes', url: gn('("NVDA" OR "AAPL" OR "MSFT" OR "TSLA" OR "S&P 500" OR "Nasdaq" OR "Fed") earnings OR stocks when:1d', 'en') },
   // Cripto
   { id: 'coindesk', nome: 'CoinDesk', grupo: 'cripto', host: 'coindesk.com', url: 'https://www.coindesk.com/arc/outboundfeeds/rss/', temaFixo: 'cripto' },
   { id: 'cointelegraph', nome: 'Cointelegraph', grupo: 'cripto', host: 'cointelegraph.com', url: 'https://cointelegraph.com/rss', temaFixo: 'cripto' },
@@ -137,9 +143,17 @@ export function inglesV1448(fonte) {
   if (fonte.formato === 'gnews') return /[?&]hl=en/.test(fonte.url);
   return fonte.grupo !== 'brasil' && !['livecoins', 'portaldobitcoin'].includes(fonte.id);
 }
-function item(fonte, t, l, d, tm, extra) {
+function extrairImgRss(b) {
+  const m = /<(?:media:content|media:thumbnail|enclosure)\b[^>]*\burl=["'](https:\/\/[^"'\s<>]+)["'][^>]*>/i.exec(b);
+  if (!m) return '';
+  const u = m[1];
+  if (!/\.(?:jpe?g|png|webp)(?:\?|$)|image|img|photo|cdn|static/i.test(u)) return '';
+  return u.slice(0, 360);
+}
+function item(fonte, t, l, d, tm, extra, img) {
   const x = { t, l, fonte: extra || fonte.nome, d: new Date(d).toISOString(), tema: tm, fid: fonte.id };
   if (inglesV1448(fonte)) x.en = 1;
+  if (img) x.img = img;
   return x;
 }
 function valido(t, l, d, agora) {
@@ -153,7 +167,7 @@ export function lerRSSV1448(xml, fonte, agora = Date.now()) {
     if (!l) l = linkSeguro(/<link\b[^>]*href=["']([^"']+)["']/i.exec(b)?.[1] || tag(b, 'guid'), fonte.host);
     const d = Date.parse(tag(b, 'pubDate') || tag(b, 'dc:date') || tag(b, 'published') || tag(b, 'updated'));
     if (!valido(t, l, d, agora)) continue;
-    out.push(item(fonte, t, l, d, fonte.temaFixo || temaV1448(t) || 'mercado'));
+    out.push(item(fonte, t, l, d, fonte.temaFixo || temaV1448(t) || 'mercado', '', extrairImgRss(b)));
   }
   if (!out.length && /<entry\b/i.test(String(xml || ''))) return lerAtomV1448(xml, fonte, agora);
   return out;

@@ -25314,6 +25314,7 @@ try {
     const d = document,
       Q = "#app .dt395-native-mercado",
       H = {
+        mc: "Mapa de Calor Setorial Ao Vivo",
         cq: "Cotações e Panorama",
         mu: "Cotações e Panorama",
         nt: "Notícias e balanços",
@@ -25326,6 +25327,7 @@ try {
         ext: "Máquina do Tempo · Termômetros, Linha do Tempo e Juros",
       },
       R = [
+        ["mc", "Mapa de Calor"],
         ["cq", "Cotações"],
         ["nt", "Notícias"],
         ["ag", "Agenda"],
