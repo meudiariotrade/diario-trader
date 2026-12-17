@@ -546,6 +546,7 @@
   }
 
   function renderSwitcher(modo) {
+    ensureCss();
     const m = modo || ST.modo;
     return `<nav class="mv16-sw" role="tablist" aria-label="Visões do Técnico">
       <button type="button" role="tab" aria-selected="${m === 'oportunidades'}" class="${m === 'oportunidades' ? 'on' : ''}" data-mv-modo="oportunidades">⚡ Oportunidades</button>

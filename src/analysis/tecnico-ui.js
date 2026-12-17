@@ -1,5 +1,4 @@
-/* Anál
- const proBtn=ev.target.closest?.('[data-tech-pro-toggle]');if(proBtn){s.modoPro=!s.modoPro;if(s.modoPro){s.chartHidden=false;s.aia=false;}else{w.DiarioOsciladoresPro?.unmount?.();}render();if(s.modoPro){queueMicrotask(()=>{const el=d.getElementById('op1611-tech-mount');if(el&&w.DiarioOsciladoresPro)w.DiarioOsciladoresPro.mount(el,{ticker:el.dataset.opTk,market:el.dataset.opMkt,tf:el.dataset.opTf});});}return;}ises Técnicas v762: duas sub-abas independentes, sem polling ou banco Supabase. */
+/* Análises Técnicas v762: duas sub-abas independentes, sem polling ou banco Supabase. */
 (function(w,d){
 'use strict';
 /* v1526/Onda A: Dupla Confluência usa a mesma regra fundamentalista do Teses & Quant (src/shared/dupla-confluencia-v1526.js). */
@@ -804,7 +803,7 @@ function buildParts(m){
   manualV16Html(s,rows);
  const sideInner=
   '<header class="tech-side-head"><div><p class="an-kicker">SCANNER TÉCNICO</p><h2 id="an-title" class="cl-head">'+(w.DiarioColorLink?.chip('tec-'+m)||'')+title+'</h2></div><span class="an-badge">'+s.rows.length+'</span></header>'+
-  (w.DiarioFiboVisual?.view(m)||'')+
+  '<section class="tech-terminal-embed" style="margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b style="color:var(--dt-gold,#f59e0b);letter-spacing:.08em;font-size:12px">TERMINAL BLOOMBERG PRO</b><a class="btn s" href="terminal.html?fn=GIP" target="_blank" rel="noopener">Tela cheia ↗</a></div><iframe src="terminal.html?fn=GIP" title="Terminal Bloomberg Pro" loading="lazy" style="width:100%;height:72vh;min-height:480px;border:1px solid rgba(245,158,11,.35);border-radius:14px;background:#05070b"></iframe></section>'+
   opportunityBoard(s)+
   '<div class="tech-controls tech-controls-v1082 tech-controls-side">'+
   '<label>Estratégia / Radar '+presetSelect+'</label>'+
@@ -996,6 +995,8 @@ d.addEventListener('input',e=>{if(!e.target?.matches?.('[data-tech-search]')||!a
  if(e.target.value.length===0||e.target.value.length>=2){const sel=e.target.selectionStart;render();const field=d.querySelector('[data-tech-search]');if(field){field.focus();field.setSelectionRange(sel,sel)}}
 });
 d.addEventListener('click',async e=>{
+ if(active()){const s=states[current];const proBtn=e.target.closest?.('[data-tech-pro-toggle]');if(proBtn){s.modoPro=!s.modoPro;if(s.modoPro){s.chartHidden=false;s.aia=false;}else{w.DiarioOsciladoresPro?.unmount?.();}render();if(s.modoPro){queueMicrotask(()=>{const el=d.getElementById('op1611-tech-mount');if(el&&w.DiarioOsciladoresPro)w.DiarioOsciladoresPro.mount(el,{ticker:el.dataset.opTk,market:el.dataset.opMkt,tf:el.dataset.opTf});});}return;}}
+
  // v1369: clicar em qualquer linha da tabela ou card de Oportunidades troca o gráfico TradingView acima imediatamente
  if(active()&&!e.target.closest('button,a,input,select,summary')){
   const rowHit=e.target.closest('.tech-table tbody tr[data-tk], .tech-mcard[data-tk]');
