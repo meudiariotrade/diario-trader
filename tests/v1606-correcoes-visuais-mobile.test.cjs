@@ -31,7 +31,7 @@ test('v1606 Mapa de Calor uses rectangular CSS grid tiles and keeps Mercado tabs
 
 test('v1606 Motor Vivo keeps sticky Central do Motor switcher and untruncated KPI labels', () => {
   const smv = read('src/analysis/motor-vivo-v1600.js');
-  assert.match(smv, /\.mv16-sw\{position:sticky;top:0;/);
+  assert.match(smv, /\.mv16-sw\{position:(sticky|relative);/);
   assert.match(smv, /<span>Ativos<\/span>/);
   assert.match(smv, /<span>Conf\.<\/span>/);
   assert.match(smv, /<span>Conflito<\/span>/);

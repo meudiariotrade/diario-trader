@@ -7,7 +7,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 test('v1608: release.config.json is integer 1608', () => {
   const rc = JSON.parse(fs.readFileSync(path.join(ROOT, 'release.config.json'), 'utf8'));
-  assert.ok(rc.version >= 1608);
+  assert.ok(Number.isInteger(rc.version) && rc.version >= 1608);
 });
 
 test('v1608: Mapa de Calor usa div[role="button"] com estilo inline e grid 3 colunas', () => {

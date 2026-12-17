@@ -1,5 +1,5 @@
 {
-  "version": 1610,
+  "version": 1611,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -104,7 +104,8 @@
     "motor-vivo-v1600.js": "src/analysis/motor-vivo-v1600.js",
     "rotas-clima-v1602.js": "src/market/rotas-clima-v1602.js",
     "itick-vivo-v1605.js": "src/market/itick-vivo-v1605.js",
-    "cripto-ficha-v1607.js": "src/analysis/cripto-ficha-v1607.js"
+    "cripto-ficha-v1607.js": "src/analysis/cripto-ficha-v1607.js",
+    "osciladores-pro-v1611.js": "src/analysis/osciladores-pro-v1611.js"
   },
   "templates": {
     "index.html": "src/index.html",

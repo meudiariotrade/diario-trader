@@ -405,7 +405,7 @@
     st.id = 'mv1600-css';
     st.textContent = `
 .mv16{--mv-bg:#0c121b;--mv-card:#121b28;--mv-bd:#223045;--mv-tx:#e8edf5;--mv-mut:#94a3b8;--mv-gold:#f59e0b;--mv-up:#22c55e;--mv-dn:#ef4444;color:var(--mv-tx);font-family:inherit;width:100%}
-.mv16-sw{position:sticky;top:0;z-index:20;background:rgba(12,18,27,.96);backdrop-filter:blur(6px);display:flex;gap:6px;padding:8px 0 9px;margin-bottom:8px;border-bottom:1px solid var(--mv-bd);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.mv16-sw{position:relative;z-index:2;background:rgba(12,18,27,.96);display:flex;gap:6px;padding:8px 0 9px;margin-bottom:8px;border-bottom:1px solid var(--mv-bd);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .mv16-sw::-webkit-scrollbar{display:none}
 .mv16-sw button{flex:0 0 auto;border:1px solid var(--mv-bd);background:var(--mv-card);color:var(--mv-mut);padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
 .mv16-sw button.on{background:rgba(245,158,11,.14);border-color:var(--mv-gold);color:#fbbf24}
