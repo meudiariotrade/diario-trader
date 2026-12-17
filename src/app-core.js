@@ -29629,7 +29629,7 @@ function mkPaint() {
           ? '<span class="mtv-ebadge vol">⚡ Gatilho de Volatilidade</span>'
           : (/alta|sobe|recorde|lucro|supera|rally|dividendo/.test(wTxt) ? '<span class="mtv-ebadge up">▲ Impacto Alta</span>'
           : (/queda|cai|recua|prejuizo|crise|risco|pressao/.test(wTxt) ? '<span class="mtv-ebadge dn">▼ Impacto Baixa</span>' : '<span class="mtv-ebadge neu">Leitura Neutra</span>'));
-        return `<a class="card wire1599-card" href="${esc(urlSegura(n.l))}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:var(--tx);margin:6px 0"><div class="mtv-ecard-row"><div class="mtv-ecard-body">${topRow}<div style="margin-bottom:4px">${wImp}</div><div style="font-weight:600;line-height:1.35">${r ? '<span style="color:var(--r);font-size:12px;margin-right:6px">URGENTE</span>' : ""}${esc(n.t)}</div><div class="sm mut" style="margin-top:5px">${esc(mkAgo(n.d))}</div></div><img class="mtv-ethumb" src="${esc(wThumb)}" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'"></div></a>`;
+        return `<a class="card wire1599-card" href="${esc(urlSegura(n.l))}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:var(--tx);margin:6px 0"><div class="mtv-ecard-row"><div class="mtv-ecard-body">${topRow}<div style="margin-bottom:4px">${wImp}</div><div class="wire1599-title" style="font-weight:600;line-height:1.35">${r ? '<span class="wire1599-urg" style="color:var(--r);font-size:11px;font-weight:800;margin-right:6px">URGENTE</span>' : ""}${esc(n.t)}</div><div class="sm mut" style="margin-top:5px">${esc(mkAgo(n.d))}</div></div><img class="mtv-ethumb" src="${esc(wThumb)}" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'"></div></a>`;
       })
       .join("") +
     (MKT.nf === "x" && MKT.fontesTs
@@ -72804,6 +72804,29 @@ function cqCicloV1022(){
 }
 document.addEventListener("visibilitychange",cqCicloV1022);
 document.addEventListener("diario:tela",()=>requestAnimationFrame(cqCicloV1022));
+// v1606: mantém índices (idx) e Humor Global atualizando em segundo plano mesmo fora de Mercado
+let cqIdxVivoV1606 = null;
+function cqPulsoIdxV1606() {
+  if (typeof document !== "undefined" && document.hidden) return;
+  if (window.DIARIO_DEMO) return;
+  try {
+    Promise.resolve(cqCarrega("idx", false)).then(() => {
+      try { window.dispatchEvent(new CustomEvent("diario:pulso-vivo", { detail: { fonte: "idx", em: Date.now() } })); } catch {}
+    }).catch(() => {});
+  } catch {}
+  try {
+    if (window.DiarioItickVivo && typeof window.DiarioItickVivo.atualizar === "function") {
+      Promise.resolve(window.DiarioItickVivo.atualizar(false)).then(() => {
+        try { window.dispatchEvent(new CustomEvent("diario:pulso-vivo", { detail: { fonte: "itick", em: Date.now() } })); } catch {}
+      }).catch(() => {});
+    }
+  } catch {}
+}
+if (!cqIdxVivoV1606 && typeof setInterval === "function") {
+  setTimeout(cqPulsoIdxV1606, 5000);
+  cqIdxVivoV1606 = setInterval(cqPulsoIdxV1606, 30000);
+}
+
 const AG_MEXE =
   /payroll|CPI|infla\xe7\xe3o ao consumidor|n\xfacleo da infla\xe7\xe3o|PCE|decis\xe3o de juros|FOMC|Copom|IPCA|PIB|vendas no varejo|ISM|aux\xedlio-desemprego|discurso.*(Powell|Gal\xedpolo)|Powell|Gal\xedpolo|PMI industrial|IBC-Br/i;
 function agNum(e) {
