@@ -1,3 +1,4 @@
+import {rotaItickVivoV1605} from './itick-v1605.mjs';
 import {mesaCronV1244,mesaRotaV1244} from './mesa-v1244.mjs';
 import {macroResponder as macroBalancosV1169} from './macro-gerado.mjs';
 import {pesquisaCloudflare,pesquisaHealth} from './pesquisa-v999.mjs';
@@ -120,3 +121,5 @@ const FetchOriginalV1473=Qs.fetch;Qs.fetch=async function(r,e,c){if(r.method==='
 /* v1510: métricas fundamentais de ações dos EUA (SEC, Finnhub e TradingView, com fonte e data). */
 const FetchOriginalV1510=Qs.fetch;Qs.fetch=async function(r,e,c){if(r.method==='GET'&&new URL(r.url).pathname==='/v1/metricas-eua')return metricasEuaRotaV1510(r,e,E);return FetchOriginalV1510.call(this,r,e,c)};
 const FetchOriginalV1553=Qs.fetch;Qs.fetch=async function(r,e,c){if((r.method==='GET'||r.method==='OPTIONS')&&new URL(r.url).pathname==='/v1/pulso-conselho')return rotaPulsoConselhoV1553(r,e,E);return FetchOriginalV1553.call(this,r,e,c)};export{ttlCotacoesV1022,us as X_PERFIS,Ye as agruparEventos,ws as coletarMercado,bs as coletarMercadoAgora,Ss as coletarNoticias,Qs as default,hs as deveColetar,ls as jurosAgora,ms as lerRSS,fs as lerSECAtom,gs as lerX,Mt as tema};
+/* v1605: índices e futuros EUA com fallback triplo (iTick -> TradingView -> Yahoo). */
+const FetchOriginalV1605=Qs.fetch;Qs.fetch=async function(r,e,c){if((r.method==='GET'||r.method==='OPTIONS')&&new URL(r.url).pathname==='/v1/itick-vivo')return rotaItickVivoV1605(r,e,E);return FetchOriginalV1605.call(this,r,e,c)};
