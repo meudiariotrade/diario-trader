@@ -836,7 +836,9 @@ function view(m){
 }
 function sidebarView(m){
  const p=buildParts(m);
- return '<section class="ui-card tech-side-card" data-tech-side="'+m+'" aria-label="Controles do Scanner Técnico">'+p.sideInner+'</section>';
+ const _mvTop=w.DiarioMotorVivo;
+ const _swTop=_mvTop?'<div style="margin:-4px -4px 10px">'+_mvTop.renderSwitcher(_mvTop.getModo?.()||'oportunidades')+'</div>':'';
+ return '<section class="ui-card tech-side-card" data-tech-side="'+m+'" aria-label="Controles do Scanner Técnico">'+_swTop+p.sideInner+'</section>';
 }
 /* v821: nota técnica com barra na célula. */
 function techScore(v){const n=Number(v);if(!isFinite(n))return fmt(v);const c=n>=7?'ok':n>=5?'at':'';return '<span class="scr821-score '+c+'"><i style="width:'+Math.max(0,Math.min(100,n*10)).toFixed(0)+'%"></i></span>'+fmt(n)}
