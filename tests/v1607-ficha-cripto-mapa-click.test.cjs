@@ -45,3 +45,10 @@ test('v1606 auto-refreshes idx quotes in background and updates Humor Global via
   assert.match(s13, /diario:pulso-vivo/);
   assert.match(se, /addEventListener\('diario:pulso-vivo'/);
 });
+
+test('v1606 terminal.html loads rotas-clima-v1602.js, itick-vivo-v1605.js and cripto-ficha-v1607.js', () => {
+  const th = read('src/terminal.html');
+  assert.match(th, /src="rotas-clima-v1602\.js\?v=__APP_VERSION__"/);
+  assert.match(th, /src="itick-vivo-v1605\.js\?v=__APP_VERSION__"/);
+  assert.match(th, /src="cripto-ficha-v1607\.js\?v=__APP_VERSION__"/);
+});

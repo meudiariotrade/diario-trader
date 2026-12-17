@@ -3160,10 +3160,11 @@
         <button type="button" class="pbtn ${mModo === 'macro' ? 'on' : ''}" data-mapa-switch="macro">🌍 Mapa Macro (WMAP)</button>
         <button type="button" class="pbtn ${mModo === 'rotas' ? 'on' : ''}" data-mapa-switch="rotas">🚢 Rotas, Portos &amp; Clima</button>
       </div>`;
-      if (mModo === 'rotas' && root.DiarioRotasClima) {
+      if (mModo === 'rotas') {
         ws.innerHTML = `<section class="pane" style="height:100%;display:flex;flex-direction:column">${swHtml}<div id="rc1602-mount" class="pane-body" style="flex:1;overflow:auto"></div></section>`;
         const el = doc.getElementById('rc1602-mount');
-        if (el) root.DiarioRotasClima.mount(el);
+        if (el && root.DiarioRotasClima) root.DiarioRotasClima.mount(el);
+        else if (el) el.innerHTML = '<div style="padding:18px;color:#94a3b8">Módulo de Rotas, Portos & Clima carregando…</div>';
         return;
       }
       ws.innerHTML = `${swHtml}<div class="split-h">
