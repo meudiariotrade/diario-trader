@@ -81,6 +81,16 @@
     return all[k] || null;
   }
 
+  function sanitizarCandle(x) {
+    if (!x || !Number.isFinite(x.c) || x.c <= 0) return null;
+    const c = x.c;
+    const o = Number.isFinite(x.o) && x.o > 0 && x.o >= c * 0.25 && x.o <= c * 4 ? x.o : c;
+    const baseMin = Math.min(o, c), baseMax = Math.max(o, c);
+    const lRaw = Number.isFinite(x.l) && x.l > 0 && x.l >= baseMin * 0.25 ? x.l : baseMin;
+    const hRaw = Number.isFinite(x.h) && x.h > 0 && x.h <= baseMax * 4 ? x.h : baseMax;
+    return { t: x.t, o, h: Math.max(hRaw, baseMax), l: Math.min(lRaw, baseMin), c, v: Number.isFinite(x.v) ? x.v : 0 };
+  }
+
   /* ---------- busca de candles no Worker ---------- */
   async function fetchCandles(ativo, intervalo = '1d', sig) {
     const key = `${ativo}|${intervalo}`;
@@ -93,7 +103,8 @@
     const raw = Array.isArray(j?.candles) ? j.candles : [];
     const candles = raw
       .map((x) => (Array.isArray(x) ? { t: +x[0], o: +x[1], h: +x[2], l: +x[3], c: +x[4], v: +(x[5] || 0) } : { t: +x.t, o: +x.o, h: +x.h, l: +x.l, c: +x.c, v: +(x.v || 0) }))
-      .filter((x) => Number.isFinite(x.c) && x.c > 0 && Number.isFinite(x.h) && Number.isFinite(x.l));
+      .map(sanitizarCandle)
+      .filter(Boolean);
     if (candles.length) cacheCandles.set(key, { ts: Date.now(), candles });
     return candles.length ? candles : null;
   }
@@ -204,8 +215,9 @@
     return out;
   }
 
-  function renderMiniSvg(allCandles, janela, casas = 2) {
-    if (!allCandles || allCandles.length < 5) return '<p class="ap-mut">Histórico indisponível para esta janela.</p>';
+  function renderMiniSvg(allCandlesRaw, janela, casas = 2) {
+    const allCandles = Array.isArray(allCandlesRaw) ? allCandlesRaw.map(sanitizarCandle).filter(Boolean) : [];
+    if (allCandles.length < 5) return '<p class="ap-mut">Histórico indisponível para esta janela.</p>';
     const closesAll = allCandles.map((x) => x.c);
     const m20All = sma(closesAll, 20), m50All = sma(closesAll, 50), m200All = sma(closesAll, 200);
     const sliceN = janela === '6M' ? 126 : janela === '1A' ? 252 : allCandles.length;
@@ -286,8 +298,9 @@
   }
 
   /* ---------- Régua 52 semanas + Esticamento & ATR ---------- */
-  function renderRegua52(candles, casas = 2) {
-    if (!candles || candles.length < 20) return '';
+  function renderRegua52(candlesRaw, casas = 2) {
+    const candles = Array.isArray(candlesRaw) ? candlesRaw.map(sanitizarCandle).filter(Boolean) : [];
+    if (candles.length < 20) return '';
     const ano = candles.slice(-252);
     const hi52 = Math.max(...ano.map((x) => x.h));
     const lo52 = Math.min(...ano.map((x) => x.l));

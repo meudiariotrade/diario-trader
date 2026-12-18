@@ -846,12 +846,13 @@ function viewRadar(){
 /* v876: série diária com 3 fontes — Técnico (Cloudflare), cache do gráfico do Terminal (LVGC) e ponte local. */
 function deCandles(cs){const f=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
  return (cs||[]).map(x=>{const t=Array.isArray(x)?Number(x[0]):Number(x.t??x.time),c=Number(Array.isArray(x)?x[4]:x.c??x.close),ms=t<1e12?t*1000:t;
-  if(!Number.isFinite(ms)||!Number.isFinite(c))return null;try{return {d:f.format(new Date(ms)),c}}catch{return null}}).filter(Boolean)}
+  if(!Number.isFinite(ms)||!Number.isFinite(c)||c<=0)return null;try{return {d:f.format(new Date(ms)),c}}catch{return null}}).filter(Boolean)}
 async function carregaSerie(tk,force){if(st.serie[tk]&&!force)return;st.serie[tk]={loading:1};render();const erros=[];
  for(const mk of ['BR','br']){try{const r=await w.DiarioTecnico?.serie?.(tk,mk);if(r?.closes?.length>1){st.serie[tk]={c:r.closes,src:r.source||'Técnico'};render();return}}catch(e){erros.push(e.message)}}
  try{for(const k of [tk+'|1d',tk+'|D',tk+'|1D']){const h=typeof LVGC==='object'?LVGC[k]:null,c=deCandles(h?.v?.candles);if(c.length>1){st.serie[tk]={c,src:'Gráfico do Terminal'};render();return}}}catch{}
  try{const c=deCandles(w.DiarioTecnicoFeeds?.getCandles?.(tk,'1d','BR'));if(c.length>1){st.serie[tk]={c,src:'Ponte local (Profit)'};render();return}}catch{}
- st.serie[tk]={c:[],erro:erros[0]||'sem dados nas 3 fontes'};render()}
+ try{const base=(w.DIARIO_WORKER_PUBLICO||'https://diario-trader.lucianosilva43567.workers.dev').replace(/\/+$/,'');for(const iv of ['1d5a','1d']){const resp=await fetch(base+'/v1/candles?ativo='+encodeURIComponent(tk)+'&intervalo='+iv,{cache:'no-store'});if(!resp.ok)continue;const j=await resp.json().catch(()=>null);const c=deCandles(j?.candles);if(c.length>1){st.serie[tk]={c,src:'Worker /v1/candles ('+iv+')'};render();return}}}catch(e){erros.push(e.message)}
+ st.serie[tk]={c:[],erro:erros[0]||'sem dados nas 4 fontes'};render()}
 function grafico(r){
  const s=st.serie[r.ticker];if(!s||s.loading)return '<div class="ap-graf ap-mut">Carregando cotações…</div>';if(!s.c.length)return '<div class="ap-graf ap-mut">Não consegui a série diária ('+E(s.erro||'')+'). <button type="button" class="btn s" data-ap-serie="'+E(r.ticker)+'">Tentar de novo</button> <button type="button" class="btn s" data-dt815="foco" data-tk="'+E(r.ticker)+'">Abrir no Terminal</button></div>';
  const n={'1M':21,'3M':63,'6M':126,'1A':252,'3A':756,'Máx':1e9}[st.per]||252,c=s.c.slice(-n),ib=st.ibov&&st.serie.BOVA11?.c?.length?st.serie.BOVA11.c:null;

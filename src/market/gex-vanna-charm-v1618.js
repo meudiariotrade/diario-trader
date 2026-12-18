@@ -524,7 +524,7 @@
             ${DTES.map((t) => `<button type="button" class="gex18-btn purp${st.dte === t.id ? ' on' : ''}" data-gex-dte="${t.id}">${t.label}</button>`).join('')}
           </div>
           <span class="gex18-sep"></span>
-          <button type="button" class="gex18-btn amb${st.modoEstudo ? ' on' : ''}" data-gex-estudo="1">🧪 Exemplo 7.200</button>
+          <button type="button" class="gex18-btn amb${!st.showGuide && st.modoEstudo ? ' on' : ''}" data-gex-estudo="1">🧪 Exemplo 7.200</button>
           <button type="button" class="gex18-btn${st.showGuide ? ' on' : ''}" data-gex-guia="1">📖 Tabela Guia</button>
           <button type="button" class="gex18-btn" data-gex-refresh="1">${st.loading ? 'Carregando…' : '↻ Atualizar'}</button>
           <div class="gex18-meta">
@@ -540,7 +540,9 @@
             : '<button type="button" class="gex18-btn amb" data-gex-estudo="1">Abrir Exemplo 7.200</button>'}
         </div>` : ''}
 
-        ${d && op ? `
+        ${st.showGuide ? `<div style="margin-bottom:10px">${renderGuiaHtml()}<div style="margin-top:8px"><button type="button" class="gex18-btn amb" data-gex-estudo="1">← Voltar para Exemplo 7.200 / Fluxo</button></div></div>` : ''}
+
+        ${!st.showGuide && d && op ? `
         <div class="gex18-opinion">
           <div class="gex18-op-top">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -600,14 +602,13 @@
             ${renderNivelCard('−Γ1', d.niveis?.neg1, 'red')}
             ${renderNivelCard('−Γ2', d.niveis?.neg2, 'red')}
           </div>
-        </div>` : `<div class="gex18-card" style="padding:36px;text-align:center;color:#94a3b8">${st.loading ? 'Calculando cadeia OPRA + Black-Scholes e gerando opinião real…' : 'Clique em Atualizar para carregar.'}</div>`}
-
-        ${st.showGuide ? renderGuiaHtml() : ''}
+        </div>` : (!st.showGuide ? `<div class="gex18-card" style="padding:36px;text-align:center;color:#94a3b8">${st.loading ? 'Calculando cadeia OPRA + Black-Scholes e gerando opinião real…' : 'Clique em Atualizar para carregar.'}</div>` : '')}
       </div>`;
 
       // Bindings
       container.querySelectorAll('[data-gex-ativo]').forEach((b) => {
         b.addEventListener('click', () => {
+          st.showGuide = false;
           st.modoEstudo = false;
           st.simSpot = null;
           st.ativo = b.getAttribute('data-gex-ativo');
@@ -616,6 +617,7 @@
       });
       container.querySelectorAll('[data-gex-dte]').forEach((b) => {
         b.addEventListener('click', () => {
+          st.showGuide = false;
           st.modoEstudo = false;
           st.simSpot = null;
           st.dte = b.getAttribute('data-gex-dte');
@@ -624,6 +626,14 @@
       });
       container.querySelectorAll('[data-gex-estudo]').forEach((bEst) => {
         bEst.addEventListener('click', () => {
+          if (st.showGuide) {
+            st.showGuide = false;
+            st.modoEstudo = true;
+            st.simSpot = null;
+            st.baseData = exemploEstudo();
+            draw();
+            return;
+          }
           st.modoEstudo = !st.modoEstudo;
           st.simSpot = null;
           st.erro = null;
@@ -644,6 +654,7 @@
       }
       container.querySelectorAll('[data-gex-refresh]').forEach((bRef) => {
         bRef.addEventListener('click', () => {
+          st.showGuide = false;
           st.modoEstudo = false;
           st.simSpot = null;
           loadLive();
