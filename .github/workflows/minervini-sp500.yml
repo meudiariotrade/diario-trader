@@ -1,0 +1,53 @@
+name: Trend Template no S&P 500
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/atualizar-minervini-sp500.mjs
+      - .github/workflows/minervini-sp500.yml
+  pull_request:
+    paths:
+      - scripts/atualizar-minervini-sp500.mjs
+      - .github/workflows/minervini-sp500.yml
+  schedule:
+    # Dias úteis, depois do fechamento de Nova York (21h UTC no inverno, 20h UTC no verão).
+    - cron: '20 22 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: minervini-sp500-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+jobs:
+  varredura:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: ${{ github.event_name != 'pull_request' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prévia no PR (não grava nada)
+        if: github.event_name == 'pull_request'
+        env:
+          MINERVINI_PREVIA: '1'
+        run: node scripts/atualizar-minervini-sp500.mjs
+      - name: Varrer o S&P 500 com o Trend Template 8/8, sem Supabase
+        if: github.event_name != 'pull_request'
+        run: node scripts/atualizar-minervini-sp500.mjs
+      - name: Versionar somente dados públicos
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          git add dados-publicos/minervini-sp500.json
+          if git diff --cached --quiet; then
+            echo "Sem mudanças"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados(S&P 500): Trend Template de Minervini 8/8 sem dados privados"
+          git pull --rebase origin main
+          git push origin HEAD:main

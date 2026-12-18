@@ -564,6 +564,8 @@
     const venda = ops.filter(o => o.dir === 'sell' && !o.conflito).length;
     const conflitos = ops.filter(o => o.conflito).length;
     const confirmados = ops.filter(o => o.confirmado).length;
+    // v1628: Trend Template de Minervini no S&P 500 inteiro (só na aba EUA; dados públicos do GitHub, zero Supabase).
+    const mm = opts.market === 'US' && w.DiarioMinerviniSP500 ? w.DiarioMinerviniSP500 : null;
 
     const kpis = `<div class="mv16-kpis">
       <div class="mv16-kpi"><span>Ativos</span><b>${ops.length}</b></div>
@@ -612,7 +614,7 @@
         ? `<div class="mv16-log" aria-label="Fluxo de execução do motor">${ST._log.slice(0, 8).map(l => `<div class="${E(l.tipo)}">[${E(l.hora)}] ${E(l.msg)}</div>`).join('')}</div>`
         : '';
 
-      return `<section class="mv16" data-mv-root="1">${opts.hideSwitcher ? '' : renderSwitcher('oportunidades')}${kpis}
+      return `<section class="mv16" data-mv-root="1">${opts.hideSwitcher ? '' : renderSwitcher('oportunidades')}${mm ? mm.renderOportunidades() : ''}${kpis}
         <div class="mv16-bar">
           <div class="mv16-chips">
             <button type="button" class="mv16-chip ${ST.dirFiltro === 'todos' ? 'on' : ''}" data-mv-dir="todos">Todos</button>
@@ -682,6 +684,7 @@
               ${ck.map(item => `<div class="mv16-ck-row ${item.ok ? 'ok' : 'no'}"><span>${E(item.nome)}</span><b>${item.ok ? '✓' : '✕'} ${E(item.det)}</b></div>`).join('') || '<p style="margin:0;color:#94a3b8;font-size:11px">Selecione um ativo.</p>'}
             </div>
           </div>
+          ${mm ? mm.renderCentral(foco ? foco.ticker : '') : ''}
         </div>
       </div>
     </section>`;
@@ -709,6 +712,7 @@
   function handleAction(ev, ctx) {
     const t = ev.target;
     if (!t || typeof t.closest !== 'function') return false;
+    if (w.DiarioMinerviniSP500?.handleAction?.(ev, ctx)) return true;
     const sw = t.closest('[data-mv-modo]');
     if (sw) {
       ST.modo = sw.dataset.mvModo;
@@ -771,6 +775,7 @@
   function handleChange(ev, ctx) {
     const t = ev.target;
     if (!t) return false;
+    if (w.DiarioMinerviniSP500?.handleChange?.(ev, ctx)) return true;
     if (t.matches?.('[data-mv-nota]')) { ST.notaFiltro = t.value; ctx?.render?.(); return true; }
     if (t.matches?.('[data-mv-est]')) { ST.estFiltro = t.value; ctx?.render?.(); return true; }
     if (t.matches?.('[data-mv-busca]')) { ST.busca = t.value; ctx?.render?.(); return true; }

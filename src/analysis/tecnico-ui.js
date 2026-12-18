@@ -1182,6 +1182,18 @@ d.addEventListener('input',ev=>{
  if(!current||!active()||!w.DiarioMotorVivo||!ev.target?.matches?.('[data-mv-busca]'))return;
  w.DiarioMotorVivo.handleChange(ev,{render});
 });
+// v1628: busca do Trend Template no S&P 500 sem perder o cursor; e redesenha quando a varredura pública chega.
+d.addEventListener('input',ev=>{
+ if(!current||!active()||!w.DiarioMinerviniSP500||!ev.target?.matches?.('[data-mm-busca]'))return;
+ const sel=ev.target.selectionStart;
+ w.DiarioMinerviniSP500.handleChange(ev,{render});
+ const f=d.querySelector('[data-mm-busca]');if(f){f.focus();try{f.setSelectionRange(sel,sel)}catch{}}
+});
+d.addEventListener('diario:minervini-sp500',()=>{
+ if(d.hidden||current!=='world'||!active()||!d.querySelector('[data-tech-root]'))return;
+ if(d.activeElement?.matches?.('[data-tech-root] input, [data-tech-root] select'))return;
+ render();
+});
 d.addEventListener('visibilitychange',()=>{
  if(d.hidden)w.DiarioBinanceAnalises?.stop();
  else if(current==='world'&&active())w.DiarioBinanceAnalises?.start(['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT']);
