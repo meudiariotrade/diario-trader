@@ -55,6 +55,16 @@ import {
   sanitizarLogExecucao,
   calcularEstadoPublicacaoCanais,
   criarRegistroExecucaoEditorial,
+  gerarCorrelacaoId,
+  formatarRessalvasEditoriaisDetalhadas,
+  executarRevisaoCriticaMunger,
+  sintetizarSchwartzEMunger,
+  montarHierarquiaEditorialV1625,
+  montarRoteiroRadioJornalistico,
+  construirAcompanhamentoOperacional,
+  classificarAlertaInteligente,
+  processarAprovacaoManualEditorial,
+  construirResumoObservabilidadeOperacional,
 } from './schwartz-motor-v1411.mjs';
 import {
   construirDossieEconomicoV1551,
@@ -779,8 +789,50 @@ export function montarAnaliseSchwartz20(reg, statusTelegram = 'pendente') {
     ? `Classificação ${classificacao.codigo}: ${classificacao.justificativa} Ainda não confirma uma direção única.`
     : `Classificação ${classificacao.codigo}: ${classificacao.justificativa}`);
   const plantaoElegivel = Boolean(reg.grande || (e.z != null && Math.abs(e.z) >= 1.5));
+  const correlacao_id = reg.correlacao_id || gerarCorrelacaoId(reg, Number.isFinite(em) ? em : Date.now());
+  const revisao_munger = executarRevisaoCriticaMunger(reg, {
+    ...estrutura_4, classificacao, confianca, mudanca_economica: mudanca, validacao, qualidade_dados, munger,
+  }, { classificacao, mudanca, validacao, qualidadeDados: qualidade_dados, munger });
+  const integracao_schwartz_munger = sintetizarSchwartzEMunger(reg, estrutura_4, revisao_munger);
+  const hierarquia_editorial = montarHierarquiaEditorialV1625(reg, {
+    estrutura_4, classificacao, confianca, mudanca,
+    canaisTransmissao: reg.canais_transmissao || null,
+    historicoResumo: histResumo,
+    revisaoMunger: revisao_munger,
+    gate: gate_editorial,
+    limitacoes: auditoria?.limitacoes || [],
+    interpretacao,
+    conclusao,
+  });
+  const ressalvas_detalhadas = formatarRessalvasEditoriaisDetalhadas(gate_editorial);
+  const alerta_inteligente = classificarAlertaInteligente(reg, {
+    classificacao, gate_editorial, qualidade_dados, chave_idempotencia: `${reg.id}:${reg.atual}`,
+  });
+  const acompanhamento_operacional = reg.acompanhamento_operacional || construirAcompanhamentoOperacional(
+    reg,
+    { estrutura_4, conclusao, correlacao_id },
+    reg.observacoes_acompanhamento || {},
+    { correlacaoId: correlacao_id },
+  );
+  const roteiro_radio = montarRoteiroRadioJornalistico(reg, {
+    pais: NOME_PAIS[reg.p] || reg.p || '',
+    indicador: reg.t || reg.orig || '',
+    classificacao,
+    estrutura_4,
+    integracao_schwartz_munger,
+    munger,
+    mudanca_economica: mudanca,
+    direcao_visual: mudanca.direcao_visual,
+    hierarquia_editorial,
+    interpretacao,
+    conclusao,
+    chave_idempotencia: `${reg.id}:${reg.atual}`,
+    correlacao_id,
+  }, { correlacaoId: correlacao_id });
   return {
     versao: 2,
+    contrato_versao: 'v1625',
+    correlacao_id,
     id: String(reg.id || ''),
     chave_idempotencia: `${reg.id}:${reg.atual}`,
     indicador: reg.t || reg.orig || '',
@@ -815,8 +867,14 @@ export function montarAnaliseSchwartz20(reg, statusTelegram = 'pendente') {
     qualidade_dados,
     matriz_cobertura,
     gate_editorial,
+    ressalvas_detalhadas,
+    hierarquia_editorial,
+    integracao_schwartz_munger,
+    roteiro_radio,
+    acompanhamento_operacional,
+    alerta_inteligente,
     estado_publicacao: reg.estado_publicacao || ESTADOS_PUBLICACAO.EM_PROCESSAMENTO,
-    status: { telegram: statusTelegram, radio: 'disponivel' },
+    status: { telegram: statusTelegram, radio: roteiro_radio?.audio_status === 'falha_sintese' ? 'falha' : 'disponivel' },
   };
 }
 
@@ -922,6 +980,14 @@ export function montarAlerta(reg, agora = Date.now()) {
     const riscos = lista(s20.munger?.riscos_concretos);
     if (le.risco || riscos.length) {
       L.push(`<b>Munger — O que pode dar errado</b>\n${esc(_san(le.risco || riscos[0]))}`);
+    }
+  }
+
+  const ressalvasGate = lista(s20.gate_editorial?.ressalvas_visiveis);
+  if (s20.gate_editorial?.status === 'APROVADO COM RESSALVAS' && ressalvasGate.length) {
+    L.push('', `<b>Ressalvas editoriais (${esc(s20.gate_editorial.status)}):</b>`);
+    for (const rv of ressalvasGate.slice(0, 3)) {
+      L.push(`• ${esc(rv)}`);
     }
   }
 
@@ -1203,10 +1269,19 @@ export async function executarPublicacaoControlada({
   reg.gate_editorial = gate;
   reg.consistencia_canais = consistencia;
   reg.schwartz20.gate_editorial = gate;
+  reg.schwartz20.ressalvas_detalhadas = formatarRessalvasEditoriaisDetalhadas(gate);
+  reg.schwartz20.alerta_inteligente = classificarAlertaInteligente(reg, reg.schwartz20);
+  if (reg.schwartz20.hierarquia_editorial?.nivel_3_evidencias_limitacoes) {
+    reg.schwartz20.hierarquia_editorial.nivel_3_evidencias_limitacoes.ressalvas_editoriais = reg.schwartz20.ressalvas_detalhadas;
+  }
+  const telegramHtmlFinal = (gate.status === 'APROVADO COM RESSALVAS' && lista(gate.ressalvas_visiveis).length)
+    ? montarAlerta(reg, ms)
+    : telegramHtml;
   if (reg.schwartz20.auditoria) {
     reg.schwartz20.auditoria.gate_editorial = gate;
     reg.schwartz20.auditoria.consistencia_canais = consistencia;
     reg.schwartz20.auditoria.trace_id = tid;
+    reg.schwartz20.auditoria.correlacao_id = reg.schwartz20.correlacao_id || tid;
   }
 
   const salvarLog = async (logEntry) => {
@@ -1261,7 +1336,7 @@ export async function executarPublicacaoControlada({
       reg.schwartz20.status.telegram = 'enviado';
     } else {
       try {
-        const msgId = await enviarTelegram(token, chatId, telegramHtml, f);
+        const msgId = await enviarTelegram(token, chatId, telegramHtmlFinal, f);
         telegramEnviado = true;
         resultadosCanais.telegram = { ok: true, habilitado: true, message_id: msgId, em: ms };
         reg.schwartz20.status.telegram = 'enviado';
@@ -1711,4 +1786,52 @@ export async function rotaPulsoConselhoV1553(request, env, cors) {
   ]);
   const out = montarPulsoConselhoV1553({ ext, sent, ewz, regs, placar, sp }, Date.now());
   return new Response(JSON.stringify(out), { headers: { ...h, 'Cache-Control': 'public, max-age=120' } });
+}
+
+
+/**
+ * Frente 6 (Fase 4): Aprovação manual controlada em KV para relatórios PENDENTE DE REVISÃO (P1).
+ * Exige autenticação de servidor (auth.autorizado ou Bearer token conferido contra ADMIN_EDITORIAL_TOKEN).
+ * Bloqueia terminantemente qualquer relatório P0.
+ */
+export async function processarAprovacaoManualKV({ regId, justificativa, auth = {}, env = null, ms = Date.now() } = {}) {
+  const kv = env?.NEWS_CACHE || null;
+  let authEfetiva = { ...auth };
+  if (!authEfetiva.autorizado && auth?.bearerToken && env?.ADMIN_EDITORIAL_TOKEN) {
+    if (String(auth.bearerToken) === String(env.ADMIN_EDITORIAL_TOKEN) && String(auth.usuario_responsavel || '').trim()) {
+      authEfetiva.autorizado = true;
+    }
+  }
+  if (!authEfetiva.autorizado || !String(authEfetiva.usuario_responsavel || '').trim()) {
+    return { aprovado: false, codigo_erro: 'NAO_AUTORIZADO', motivo: 'Autenticação editorial de servidor obrigatória.' };
+  }
+  if (!kv) return { aprovado: false, codigo_erro: 'KV_INDISPONIVEL', motivo: 'Armazenamento KV indisponível.' };
+  const regs = lista(await kv.get(KV_LISTA, 'json').catch(() => null));
+  const idx = regs.findIndex((r) => String(r?.id) === String(regId));
+  if (idx < 0) return { aprovado: false, codigo_erro: 'NAO_ENCONTRADO', motivo: 'Registro não encontrado no KV.' };
+  const reg = regs[idx];
+  const res = processarAprovacaoManualEditorial({ reg, gate: reg.gate_editorial || reg.schwartz20?.gate_editorial, solicitacao: { justificativa }, auth: authEfetiva, agoraMs: ms });
+  if (!res.aprovado) return res;
+  reg.gate_editorial = res.gate_atualizado;
+  if (reg.schwartz20) {
+    reg.schwartz20.gate_editorial = res.gate_atualizado;
+    reg.schwartz20.ressalvas_detalhadas = res.ressalvas_detalhadas;
+    if (reg.schwartz20.auditoria) reg.schwartz20.auditoria.gate_editorial = res.gate_atualizado;
+  }
+  regs[idx] = reg;
+  await kv.put(KV_LISTA, JSON.stringify(regs)).catch(() => {});
+  return { ...res, registro_atualizado: reg };
+}
+
+/**
+ * Frente 8 (Fase 4): Retorna resumo agregado de observabilidade operacional a partir do KV.
+ */
+export async function obterResumoObservabilidadeKV(env) {
+  const kv = env?.NEWS_CACHE || null;
+  if (!kv) return construirResumoObservabilidadeOperacional([], []);
+  const [logs, regs] = await Promise.all([
+    kv.get(KV_LOGS_EXEC, 'json').catch(() => null),
+    kv.get(KV_LISTA, 'json').catch(() => null),
+  ]);
+  return construirResumoObservabilidadeOperacional(lista(logs), lista(regs));
 }

@@ -32,6 +32,78 @@ function rotuloDesvioHtml(surpresa, z, n) {
 }
 
 /* v1317 — "Entenda o dado": tema da trilha de Economia (Central de Aprendizado) para cada tipo de indicador. */
+/* v1625 (Frente 7) — Classificação de categoria macro, filtros de consulta e comparação de eventos semelhantes. */
+function categoriaMacroDe(r) {
+  const x = String((r?.orig || '') + ' ' + (r?.t || ''));
+  if (/\bCPI\b|\bPCE\b|\bPPI\b|inflation|infla|IPCA|IGP/i.test(x)) return 'inflacao';
+  if (/interest rate|fed|fomc|copom|selic|\bECB\b|\bBCE\b|\bBoE\b|\bBoJ\b|juros/i.test(x)) return 'juros';
+  if (/payroll|nonfarm|unemploy|employment|jobless|desemprego|emprego|caged|jolts/i.test(x)) return 'emprego';
+  if (/\bGDP\b|\bPIB\b|retail|varejo|industrial|\bPMI\b|ism|sales|vendas/i.test(x)) return 'atividade';
+  return 'outros';
+}
+
+function filtrarItens(itens, filtros = {}) {
+  const arr = Array.isArray(itens) ? itens : [];
+  const pais = String(filtros.pais || '').trim().toUpperCase();
+  const cat = String(filtros.categoria || '').trim().toLowerCase();
+  const rel = String(filtros.relevancia || '').trim().toLowerCase();
+  const busca = String(filtros.busca || '').trim().toLowerCase();
+  return arr.filter((r) => {
+    if (!r) return false;
+    if (pais && pais !== 'TODOS' && String(r.p || '').toUpperCase() !== pais) return false;
+    if (cat && cat !== 'todas' && categoriaMacroDe(r) !== cat) return false;
+    if (rel && rel !== 'todas') {
+      const cod = String(r.schwartz20?.alerta_inteligente?.codigo || (r.grande ? 'Critico' : 'Acompanhamento')).toLowerCase();
+      if (cod !== rel) return false;
+    }
+    if (busca) {
+      const alvo = `${r.t || ''} ${r.orig || ''} ${r.p || ''} ${r.per || ''}`.toLowerCase();
+      if (!alvo.includes(busca)) return false;
+    }
+    return true;
+  });
+}
+
+function compararEventosSemelhantes(alvo, itens = []) {
+  if (!alvo) return [];
+  const chaveOrig = String(alvo.orig || alvo.t || '').toLowerCase();
+  return (Array.isArray(itens) ? itens : [])
+    .filter((x) => x && x.id !== alvo.id && x.p === alvo.p && String(x.orig || x.t || '').toLowerCase() === chaveOrig)
+    .slice(0, 4)
+    .map((x) => ({
+      id: x.id,
+      em: x.em,
+      per: x.per || '',
+      atual: x.atual,
+      proj: x.proj,
+      surpresa: x.est?.surpresa ?? null,
+      classificacao: x.schwartz20?.classificacao?.codigo || '',
+    }));
+}
+
+function ressalvasHtml(r) {
+  const gate = r?.schwartz20?.gate_editorial || r?.gate_editorial;
+  const dets = Array.isArray(r?.schwartz20?.ressalvas_detalhadas) ? r.schwartz20.ressalvas_detalhadas : [];
+  const vis = Array.isArray(gate?.ressalvas_visiveis) ? gate.ressalvas_visiveis : [];
+  if (!dets.length && !vis.length) return '';
+  const itensTxt = dets.length
+    ? dets.slice(0, 3).map((d) => `<li><b>${esc(d.gravidade || 'Ressalva')}:</b> ${esc(d.motivo)} <span class="mut">Impacto: ${esc(d.impacto)} · Pendente: ${esc(d.confirmacao_pendente)}</span></li>`).join('')
+    : vis.slice(0, 3).map((v) => `<li>${esc(v)}</li>`).join('');
+  return `<div class="ds-ressalvas" role="note" aria-label="Ressalvas editoriais" style="margin:6px 0;padding:6px 8px;border:1px solid rgba(180,140,60,.45);border-radius:6px;font-size:12px"><b>⚠️ Ressalvas editoriais (${esc(gate?.status || 'COM RESSALVAS')}):</b><ul style="margin:4px 0 0 16px;padding:0">${itensTxt}</ul></div>`;
+}
+
+function acompanhamentoHtml(r) {
+  const ac = r?.acompanhamento_operacional || r?.schwartz20?.acompanhamento_operacional;
+  if (!ac?.horizontes) return '';
+  const cols = ['D0', 'D1', 'D5', 'D20'].map((k) => {
+    const h = ac.horizontes[k];
+    if (!h) return '';
+    const vTxt = h.variacao_ativo_principal != null ? sinal(h.variacao_ativo_principal) + '%' : (h.status === 'mercado_fechado' ? 'fechado' : 'aguardando');
+    return `<span class="ds-tag">${esc(h.horizonte)}: ${esc(vTxt)}</span>`;
+  }).filter(Boolean).join(' ');
+  return cols ? `<p class="ds-l ds-acomp"><b>📈 Acompanhamento operacional:</b> ${cols}</p>` : '';
+}
+
 function temaDe(t) {
   const x = String(t || '');
   if (/interest rate|fed|fomc|copom|selic|\bECB\b|\bBCE\b|\bBoE\b|\bBoJ\b|juros/i.test(x)) return 'copom-fed';
@@ -202,6 +274,16 @@ function auditoriaHtml(r) {
       ${vals ? `<p><b>Validações:</b> ${esc(vals)}</p>` : ''}
       ${lims ? `<p><b>Limitações:</b> ${esc(lims)}</p>` : ''}
       ${aud.gate_editorial?.status ? `<p><b>Gate editorial:</b> ${esc(aud.gate_editorial.status)}${aud.estado_publicacao ? ` · <b>Publicação:</b> ${esc(aud.estado_publicacao)}` : ''}</p>` : ''}
+      ${Array.isArray(aud.gate_editorial?.ressalvas_visiveis) && aud.gate_editorial.ressalvas_visiveis.length ? `<p><b>Ressalvas visíveis:</b> ${esc(aud.gate_editorial.ressalvas_visiveis.join(' · '))}</p>` : ''}
+    </div>`);
+  }
+  const sint = s20.integracao_schwartz_munger;
+  if (sint && sint.sintese_editorial_final) {
+    blocos.push(`<div class="ds-audit-sec"><b>🤝 Síntese Schwartz + Munger</b>
+      <p>${esc(sint.sintese_editorial_final)}</p>
+      ${Array.isArray(sint.pontos_concordancia) && sint.pontos_concordancia.length ? `<p><b>Concordâncias:</b> ${esc(sint.pontos_concordancia.join(' · '))}</p>` : ''}
+      ${Array.isArray(sint.fragilidades_apontadas_munger) && sint.fragilidades_apontadas_munger.length ? `<p><b>Fragilidades (Munger):</b> ${esc(sint.fragilidades_apontadas_munger.join(' · '))}</p>` : ''}
+      ${Array.isArray(sint.o_que_nao_pode_ser_concluido) && sint.o_que_nao_pode_ser_concluido.length ? `<p><b>Não concluível:</b> ${esc(sint.o_que_nao_pode_ser_concluido.join(' · '))}</p>` : ''}
     </div>`);
   }
 
@@ -230,7 +312,7 @@ function itemHtml(r) {
   const res = r.resultado && r.resultado.d1 == null ? esc(r.resultado.nota || 'não conferida') : r.resultado ? (r.resultado.acerto == null ? 'neutro (variação desprezível)' : r.resultado.acerto ? '↑ acertou' : '↓ errou') + ` · ${esc(NOME[le?.direcao?.ativo] || '')} <span class="ds-num">${sinal(r.resultado.d1)}%</span> ${r.resultado.medida === 'desde_previsao' ? 'desde a leitura' : 'no dia (medida pelo dia inteiro)'}` : le?.direcao ? 'confere às 19h' : '';
   const votado = estado.votados[r.id];
   return `<article class="ds-item" aria-label="${esc(r.t)}">
-  <header class="ds-hd"><span class="ds-pais" aria-hidden="true">${BAND[r.p] || '🌐'}</span><b>${esc(r.t)}</b>${r.per ? ` <span class="mut">· ${esc(r.per)}</span>` : ''}<time class="mut ds-num">${esc(hora(r.em))}</time></header>
+  <header class="ds-hd"><span class="ds-pais" aria-hidden="true">${BAND[r.p] || '🌐'}</span><b>${esc(r.t)}</b>${r.per ? ` <span class="mut">· ${esc(r.per)}</span>` : ''}${s20?.alerta_inteligente?.rotulo ? ` <span class="ds-tag" data-ds-relevancia="${esc(s20.alerta_inteligente.codigo)}">${esc(s20.alerta_inteligente.rotulo)}</span>` : ''}<time class="mut ds-num">${esc(hora(r.em))}</time></header>
   <div class="ds-nums" role="group" aria-label="Atual, previsão e anterior">
     <div><small>Atual</small><b class="ds-num">${esc(val(r.atual, r))}</b></div>
     <div><small>Previsão</small><b class="ds-num">${r.proj != null ? esc(val(r.proj, r)) : 'Não disponível'}</b></div>
@@ -250,21 +332,50 @@ function itemHtml(r) {
       <button type="button" class="ds-vb" data-ds-voto="${esc(r.id)}|1" aria-pressed="${votado === 1}" ${votado ? 'disabled' : ''} aria-label="Ajudou">👍 Sim <span class="ds-num">${r.votos?.up || 0}</span></button>
       <button type="button" class="ds-vb" data-ds-voto="${esc(r.id)}|-1" aria-pressed="${votado === -1}" ${votado ? 'disabled' : ''} aria-label="Não ajudou">👎 Não <span class="ds-num">${r.votos?.down || 0}</span></button>
     </div></div>` : ''}
+  ${ressalvasHtml(r)}
+  ${acompanhamentoHtml(r)}
   ${auditoriaHtml(r)}
   ${carteiraHtml(r)}
-  <button type="button" class="ds-entenda" data-ds-entenda="${esc(temaDe(r.orig + ' ' + r.t))}">📘 Entenda o dado</button>
+  <div class="ds-acoes" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+    <button type="button" class="ds-entenda" data-ds-entenda="${esc(temaDe(r.orig + ' ' + r.t))}">📘 Entenda o dado</button>
+    ${s20?.roteiro_radio?.texto_falado ? `<button type="button" class="ds-radio" data-ds-radio="${esc(r.id)}" aria-label="Ouvir boletim na Rádio do Pregão">🎙️ Boletim na Rádio</button>` : ''}
+  </div>
 </article>`;
 }
 
 /** HTML da sub-aba. */
-function html(d = estado.dados) {
+function html(d = estado.dados, filtros = estado.filtros || {}) {
   if (!d) return `<section class="ds1316" aria-busy="${estado.carregando}"><p class="mut">${estado.erro ? esc(estado.erro) : 'Carregando os dados que saíram…'}</p></section>`;
-  const itens = (d.itens || []).slice(0, 20);
+  const baseItens = d.itens || [];
+  const filtrados = filtrarItens(baseItens, filtros);
+  const itens = filtrados.slice(0, 20);
+  const f = filtros || {};
+  const barraFiltros = baseItens.length ? `<div class="ds-filtros" role="search" aria-label="Filtrar indicadores" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">
+    <select data-ds-filtro="pais" aria-label="Filtrar por país" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(128,128,128,.35);background:transparent;color:inherit">
+      <option value="TODOS"${!f.pais || f.pais === 'TODOS' ? ' selected' : ''}>Todos os países</option>
+      ${['US', 'BR', 'EU', 'DE', 'CN', 'GB', 'JP'].map((c) => `<option value="${c}"${f.pais === c ? ' selected' : ''}>${BAND[c]} ${c}</option>`).join('')}
+    </select>
+    <select data-ds-filtro="categoria" aria-label="Filtrar por categoria" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(128,128,128,.35);background:transparent;color:inherit">
+      <option value="todas"${!f.categoria || f.categoria === 'todas' ? ' selected' : ''}>Todas as categorias</option>
+      <option value="inflacao"${f.categoria === 'inflacao' ? ' selected' : ''}>Inflação</option>
+      <option value="juros"${f.categoria === 'juros' ? ' selected' : ''}>Juros / BC</option>
+      <option value="emprego"${f.categoria === 'emprego' ? ' selected' : ''}>Emprego</option>
+      <option value="atividade"${f.categoria === 'atividade' ? ' selected' : ''}>Atividade / PIB</option>
+    </select>
+    <select data-ds-filtro="relevancia" aria-label="Filtrar por relevância" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(128,128,128,.35);background:transparent;color:inherit">
+      <option value="todas"${!f.relevancia || f.relevancia === 'todas' ? ' selected' : ''}>Todas as relevâncias</option>
+      <option value="critico"${f.relevancia === 'critico' ? ' selected' : ''}>Crítico</option>
+      <option value="relevante"${f.relevancia === 'relevante' ? ' selected' : ''}>Relevante</option>
+      <option value="acompanhamento"${f.relevancia === 'acompanhamento' ? ' selected' : ''}>Acompanhamento</option>
+    </select>
+    <input type="search" data-ds-filtro="busca" value="${esc(f.busca || '')}" placeholder="Buscar indicador…" aria-label="Buscar indicador" style="flex:1;min-width:140px;padding:4px 8px;border-radius:6px;border:1px solid rgba(128,128,128,.35);background:transparent;color:inherit" />
+  </div>` : '';
   return `<section class="ds1316" aria-label="Saiu o dado">
   <h3 class="ds-t">Saiu o dado</h3>
   <p class="mut ds-sub">Indicadores de alta importância (EUA, Brasil, Zona do Euro, Alemanha, China, Reino Unido e Japão). Os números são do código; a leitura é do Schwartz (IA). O mesmo alerta vai para o Telegram.</p>
   ${placarHtml(d.placar)}
-  ${itens.length ? itens.map(itemHtml).join('') : '<p class="mut">Nenhum dado divulgado desde que o alerta foi ligado. O próximo de alta importância aparece aqui alguns minutos depois de sair.</p>'}
+  ${barraFiltros}
+  ${itens.length ? itens.map(itemHtml).join('') : '<p class="mut">Nenhum dado divulgado corresponde aos filtros atuais.</p>'}
 </section>`;
 }
 
@@ -308,7 +419,7 @@ if (w.document) {
   });
 }
 
-const api = { versao: 1417, html, carregar, votar, placarHtml, itemHtml, auditoriaHtml, temaDe, carteira, entender, _estado: () => estado };
+const api = { versao: 1625, html, carregar, votar, placarHtml, itemHtml, auditoriaHtml, ressalvasHtml, acompanhamentoHtml, temaDe, categoriaMacroDe, filtrarItens, compararEventosSemelhantes, carteira, entender, _estado: () => estado };
 if (typeof module === 'object' && module.exports) module.exports = api;
 w.DiarioDadosSaiu = api;
 })(typeof window !== 'undefined' ? window : globalThis);

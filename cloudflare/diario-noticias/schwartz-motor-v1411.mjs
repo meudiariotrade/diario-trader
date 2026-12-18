@@ -2300,3 +2300,988 @@ export function criarRegistroExecucaoEditorial({
     motivos_bloqueio: motivosBloqueio,
   });
 }
+
+
+/* ============================================================================
+ * FASE 4 (v1625) — INTELIGÊNCIA OPERACIONAL, EXPERIÊNCIA EDITORIAL E INTEGRAÇÃO
+ * Frentes 1, 2, 3, 4, 5, 6 e 8 (funções puras de domínio; zero efeitos externos)
+ * ============================================================================ */
+
+/**
+ * Frente 8 (Fase 4): Gera identificador de correlação único ligando
+ * evento -> relatório -> áudio -> publicação -> acompanhamento.
+ */
+export function gerarCorrelacaoId(reg = {}, agoraMs = Date.now()) {
+  const pais = String(reg?.p || reg?.codigo_pais || 'GL').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'GL';
+  const id = String(reg?.id || 'sem_id').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'sem_id';
+  return `corr:${pais}:${id}:${Math.floor(Number(agoraMs) || Date.now())}`;
+}
+
+/**
+ * Frente 6 (Fase 4): Formata ressalvas editoriais estruturadas com motivo,
+ * impacto, limitação e confirmação pendente para App, Auditoria e Telegram.
+ */
+export function formatarRessalvasEditoriaisDetalhadas(gate = null, s20 = null) {
+  if (!gate || typeof gate !== 'object') return [];
+  const problemas = lista(gate.problemas).filter((p) => p && (p.gravidade === 'P1' || p.gravidade === 'P2'));
+  if (!problemas.length && !lista(gate.ressalvas_visiveis).length) return [];
+
+  const mapaImpacto = {
+    P1_DIVERGENCIA_PROVEDORES: {
+      impacto: 'Pode haver diferença entre o número preliminar e o revisado entre provedores.',
+      limitacao: 'Divergência aberta entre fontes externas.',
+      confirmacao_pendente: 'Conferir release oficial do órgão divulgador.',
+    },
+    P1_HISTORICO_INSUFICIENTE_INADEQUADO: {
+      impacto: 'A estatística histórica não sustenta inferência robusta de frequência.',
+      limitacao: 'Amostra histórica inferior ao mínimo estatístico (n < 5).',
+      confirmacao_pendente: 'Aguardar acúmulo de divulgações comparáveis.',
+    },
+    P1_EVENTO_SIMULTANEO_NAO_CONSIDERADO: {
+      impacto: 'A reação dos ativos pode refletir mais de um evento na mesma janela.',
+      limitacao: 'Atribuição causal isolada inconclusiva em janela de 30 minutos.',
+      confirmacao_pendente: 'Acompanhar fechamento do pregão e desdobramentos separados.',
+    },
+    P1_FONTE_DESATUALIZADA: {
+      impacto: 'Parte das cotações pode estar defasada em relação ao horário da divulgação.',
+      limitacao: 'Dados de mercado com atraso ou janela incompleta.',
+      confirmacao_pendente: 'Revalidar com fechamento oficial em D0 e D+1.',
+    },
+    P2_COBERTURA_PARCIAL_NAO_CRITICA: {
+      impacto: 'Ativos secundários indisponíveis reduzem a amplitude do cruzamento intermercados.',
+      limitacao: 'Cobertura parcial de ativos secundários (ativos principais mantidos).',
+      confirmacao_pendente: 'Verificar abertura dos mercados secundários no pregão seguinte.',
+    },
+  };
+
+  if (problemas.length) {
+    return problemas.slice(0, 5).map((p) => {
+      const det = mapaImpacto[p.codigo] || {
+        impacto: 'Limita o grau de certeza da leitura imediata.',
+        limitacao: p.descricao || 'Restrição de dados registrada na auditoria.',
+        confirmacao_pendente: p.acao_sugerida || 'Confirmar com fechamento de mercado e dados subsequentes.',
+      };
+      return {
+        codigo: p.codigo || 'RESSALVA_EDITORIAL',
+        gravidade: p.gravidade || 'P2',
+        motivo: p.descricao || 'Ressalva identificada no gate editorial.',
+        impacto: det.impacto,
+        limitacao: det.limitacao,
+        confirmacao_pendente: det.confirmacao_pendente,
+      };
+    });
+  }
+
+  return lista(gate.ressalvas_visiveis).slice(0, 3).map((txt, idx) => ({
+    codigo: `RESSALVA_${idx + 1}`,
+    gravidade: 'P2',
+    motivo: String(txt),
+    impacto: 'Exige leitura cautelosa da conclusão imediata.',
+    limitacao: String(txt),
+    confirmacao_pendente: 'Confirmar comportamento nos pregões seguintes (D+1/D+5).',
+  }));
+}
+
+/**
+ * Frente 2 (Fase 4 — PRIORIDADE): Revisão crítica independente de Munger
+ * sobre a análise estruturada do Schwartz, sem alterar números, cálculos ou reações.
+ */
+export function executarRevisaoCriticaMunger(reg = {}, analiseSchwartz = {}, ctx = {}) {
+  const s = analiseSchwartz && typeof analiseSchwartz === 'object' ? analiseSchwartz : {};
+  const cls = ctx.classificacao || s.classificacao || {};
+  const mud = ctx.mudanca || s.mudanca_economica || {};
+  const val = ctx.validacao || s.validacao || {};
+  const qual = ctx.qualidadeDados || s.qualidade_dados || {};
+  const mungerBase = ctx.munger || s.munger || {};
+  const hist = reg?.hist || null;
+  const simultaneos = lista(reg?.eventos_simultaneos_cruzados?.concorrentes || reg?.eventos_concorrentes);
+  const reacao = lista(reg?.reacao).filter((x) => x && Number.isFinite(Number(x.v)));
+  const temConsenso = reg?.proj != null && Number.isFinite(Number(reg.proj));
+
+  const concordancias = [];
+  const fragilidades = [];
+  const vieses_potenciais = [];
+  const riscos_segunda_ordem = [];
+  const premissas_confirmar = [];
+  const nao_concluivel = [];
+
+  // 1. Pontos de concordância genuína (evita discordância artificial)
+  if (reg?.atual != null && Number.isFinite(Number(reg.atual))) {
+    concordancias.push('O dado principal divulgado está numericamente ancorado na série oficial/calendário sem substituição artificial.');
+  }
+  if (cls.codigo === 'CONFIRMAÇÃO MACRO' && reacao.length >= 2) {
+    concordancias.push('A direção inicial dos ativos disponíveis acompanha o canal econômico esperado pela leitura de Schwartz.');
+  }
+  if (cls.codigo === 'REAÇÃO INCOMPLETA' || cls.codigo === 'INCONCLUSIVO' || !cls.exibir_reacao) {
+    concordancias.push('Schwartz corretamente evita declarar confirmação de mercado quando faltam cotações suficientes ou sinal claro.');
+  }
+
+  // 2. Fragilidades reais nas premissas e evidências
+  if (!temConsenso) {
+    fragilidades.push('Ausência de consenso publicado impede medir surpresa real; parte do resultado pode já estar nos preços.');
+    nao_concluivel.push('Magnitude real da surpresa frente às expectativas de mercado.');
+    premissas_confirmar.push('Verificar se houve reposicionamento relevante na curva de juros após o dado.');
+  }
+  if (mud?.revisao?.houve) {
+    fragilidades.push('Houve revisão relevante da série anterior, alterando a base de comparação e o nível acumulado.');
+    premissas_confirmar.push('Avaliar o efeito líquido considerando a revisão do período anterior.');
+  }
+  if (val?.preliminar) {
+    fragilidades.push('Leitura preliminar está sujeita a revisões relevantes nas próximas divulgações.');
+    premissas_confirmar.push('Confirmar estabilidade do número na divulgação revisada/final.');
+  }
+  if (!hist?.ativos?.length || Number(hist?.n || 0) < 5) {
+    fragilidades.push('Base histórica reduzida ou indisponível (amostra < 5) não permite tratar frequência passada como padrão robusto.');
+    nao_concluivel.push('Persistência estatística histórica da reação dos ativos.');
+  }
+  if (simultaneos.length > 0) {
+    fragilidades.push(`Coincidência com ${simultaneos.length} evento(s) na janela de 30 minutos impede isolar a causa exata do movimento dos ativos.`);
+    nao_concluivel.push('Atribuição causal exclusiva do movimento dos ativos a este indicador.');
+  }
+  if (cls.codigo === 'CONFLITO MACRO' || cls.codigo === 'DIVERGÊNCIA DE ATIVOS' || cls.codigo === 'REAÇÃO CONTRÁRIA') {
+    fragilidades.push('Os ativos reagiram de forma divergente ou contrária à interpretação macroeconômica linear.');
+    premissas_confirmar.push('Aguardar fechamento em D0 e D+1 para distinguir ruído intradiário de reprecificação estrutural.');
+  }
+  if (reacao.length < 2) {
+    fragilidades.push('Cobertura de cotações pós-divulgação insuficiente para validar a transmissão nos mercados.');
+    nao_concluivel.push('Confirmação de mercado no curto prazo.');
+  }
+  if (qual?.status_geral === 'critico' || qual?.status_geral === 'parcial') {
+    fragilidades.push('Qualidade ou completude parcial dos dados de suporte recomenda cautela adicional.');
+  }
+
+  // 3. Vieses cognitivos e riscos de segunda ordem
+  vieses_potenciais.push('Viés de narrativa imediata: atribuir movimento intradiário inteiro a um único número sem considerar posicionamento prévio.');
+  if (temConsenso && reg?.est?.z != null && Math.abs(Number(reg.est.z)) >= 1.5) {
+    vieses_potenciais.push('Viés de saliência: extrapolar uma surpresa pontual como mudança definitiva de tendência monetária.');
+  }
+  riscos_segunda_ordem.push('Efeito já precificado ("buy the rumor, sell the fact") ou realização técnica anulando a leitura inicial.');
+  riscos_segunda_ordem.push('Defasagem de política monetária e comunicação posterior de dirigentes do banco central alterando a curva de juros.');
+  if (mungerBase?.erro_possivel) riscos_segunda_ordem.push(mungerBase.erro_possivel);
+
+  if (!premissas_confirmar.length) {
+    premissas_confirmar.push('Confirmar se a direção dos ativos principais se sustenta no fechamento de D0 e nos pregões D+1 e D+5.');
+  }
+
+  const houveDiscordanciaSubstantiva = fragilidades.length >= 2 || cls.codigo === 'CONFLITO MACRO' || cls.codigo === 'REAÇÃO CONTRÁRIA';
+  const postura = houveDiscordanciaSubstantiva
+    ? 'ressalva_ativa'
+    : (fragilidades.length === 1 ? 'cautela_pontual' : 'concordancia_com_vigilancia');
+
+  return {
+    especialista: 'Munger',
+    papel: 'auditoria_critica_independente',
+    postura,
+    discordancia_artificial_evitada: !houveDiscordanciaSubstantiva,
+    sem_recomendacao_operacional: true,
+    concordancias: [...new Set(concordancias)],
+    fragilidades: [...new Set(fragilidades)],
+    vieses_potenciais: [...new Set(vieses_potenciais)],
+    riscos_segunda_ordem: [...new Set(riscos_segunda_ordem)].slice(0, 4),
+    premissas_que_exigem_confirmacao: [...new Set(premissas_confirmar)],
+    o_que_nao_pode_ser_concluido: [...new Set(nao_concluivel)],
+    premissa_mais_fragil: mungerBase?.premissa_mais_fragil || fragilidades[0] || 'Assumir continuidade linear do movimento inicial sem confirmação nos próximos pregões.',
+    explicacao_alternativa: mungerBase?.explicacao_alternativa || 'Fluxo técnico, ajuste de posições ou antecipação pré-evento podem explicar parte da reação observada.',
+  };
+}
+
+/**
+ * Frente 2 (Fase 4 — PRIORIDADE): Gera a síntese editorial final combinando
+ * Schwartz (preservado intacto) + revisão crítica independente de Munger.
+ */
+export function sintetizarSchwartzEMunger(reg = {}, analiseSchwartz = {}, revisaoMunger = {}) {
+  const sOrig = {
+    fato: analiseSchwartz?.fato || '',
+    interpretacao: analiseSchwartz?.interpretacao || '',
+    reacao_mercado: analiseSchwartz?.reacao_mercado || '',
+    conclusao: analiseSchwartz?.conclusao || '',
+  };
+  const mOrig = { ...revisaoMunger };
+
+  const concordancias = lista(revisaoMunger?.concordancias);
+  const fragilidades = lista(revisaoMunger?.fragilidades);
+  const premissas = lista(revisaoMunger?.premissas_que_exigem_confirmacao);
+  const riscos = lista(revisaoMunger?.riscos_segunda_ordem);
+  const naoConcluivel = lista(revisaoMunger?.o_que_nao_pode_ser_concluido);
+
+  const partesSintese = [];
+  if (sOrig.conclusao) partesSintese.push(`Schwartz conclui: ${sOrig.conclusao}`);
+  if (fragilidades.length) {
+    partesSintese.push(`Munger pondera como principal fragilidade: ${fragilidades[0]}`);
+  } else if (concordancias.length) {
+    partesSintese.push(`Munger concorda com a base da leitura sem forçar divergência artificial, mantendo vigilância sobre riscos de segunda ordem.`);
+  }
+  if (naoConcluivel.length) {
+    partesSintese.push(`Permanece sem conclusão definitiva: ${naoConcluivel[0]}`);
+  }
+  if (premissas.length) {
+    partesSintese.push(`Confirmação necessária: ${premissas[0]}`);
+  }
+  partesSintese.push('Leitura estritamente informativa e analítica, sem recomendação de compra ou venda.');
+
+  return {
+    schwartz_original: sOrig,
+    munger_original: mOrig,
+    pontos_concordancia: concordancias,
+    fragilidades_apontadas_munger: fragilidades,
+    premissas_que_exigem_confirmacao: premissas,
+    riscos_subestimados: riscos,
+    o_que_nao_pode_ser_concluido: naoConcluivel,
+    sintese_editorial_final: partesSintese.join(' '),
+    preservacao_integridade: {
+      schwartz_intacto: true,
+      munger_independente: true,
+      sem_discordancia_fabricada: true,
+      sem_recomendacao_operacional: true,
+    },
+  };
+}
+
+/**
+ * Frente 1 (Fase 4): Constrói a hierarquia editorial em 3 níveis e a taxonomia
+ * explícita separando fato, interpretação, hipótese, histórico, reação, indisponível e não concluível.
+ */
+export function montarHierarquiaEditorialV1625(reg = {}, ctx = {}) {
+  const e4 = ctx.estrutura_4 || {};
+  const cls = ctx.classificacao || {};
+  const conf = ctx.confianca || {};
+  const mud = ctx.mudanca || {};
+  const canais = ctx.canaisTransmissao || reg?.canais_transmissao || null;
+  const histResumo = ctx.historicoResumo || '';
+  const mungerRev = ctx.revisaoMunger || {};
+  const gate = ctx.gate || null;
+  const ressalvas = formatarRessalvasEditoriaisDetalhadas(gate);
+  const reacao = lista(reg?.reacao).filter((x) => x && Number.isFinite(Number(x.v)));
+  const simultaneos = lista(reg?.eventos_simultaneos_cruzados?.concorrentes || reg?.eventos_concorrentes);
+
+  const dadosIndisponiveis = [];
+  if (reg?.proj == null) dadosIndisponiveis.push('Consenso de mercado (previsão) não publicado.');
+  if (reacao.length < 2) dadosIndisponiveis.push('Cotações pós-divulgação insuficientes para validar reação de mercado.');
+  if (!reg?.hist?.ativos?.length) dadosIndisponiveis.push('Série histórica condicional indisponível ou sem amostra mínima.');
+  for (const d of lista(reg?.reacao_detalhada?.descartados).slice(0, 4)) {
+    dadosIndisponiveis.push(`${d.n || d.k}: indisponível (${d.motivo || 'sem_dados'}).`);
+  }
+
+  const taxonomia_certeza = {
+    fato_confirmado: [e4.fato || `${reg?.t || reg?.orig || 'Indicador'} divulgado em ${reg?.atual ?? 'N/D'}.`],
+    interpretacao_economica: [e4.interpretacao || ctx.interpretacao || 'Interpretação condicionada aos dados disponíveis.'],
+    hipotese: lista(mungerRev.premissas_que_exigem_confirmacao),
+    evidencia_historica: histResumo ? [histResumo] : ['Sem amostra histórica suficiente para inferência estatística.'],
+    reacao_observada: cls.exibir_reacao && reacao.length >= 2
+      ? reacao.map((a) => `${a.n}: ${a.pb ? `${a.v > 0 ? '+' : ''}${Number(a.v).toFixed(1)} pb` : `${a.v > 0 ? '+' : ''}${Number(a.v).toFixed(2)}%`}`)
+      : [],
+    informacao_indisponivel: dadosIndisponiveis,
+    nao_concluivel: lista(mungerRev.o_que_nao_pode_ser_concluido),
+  };
+
+  return {
+    versao_editorial: 'v1625',
+    blocos_preservados: ['FATO', 'INTERPRETAÇÃO', 'REAÇÃO', 'CONCLUSÃO', 'MUNGER'],
+    nivel_1_resumo_executivo: {
+      fato_central: e4.fato || '',
+      impacto_esperado: canais?.resumo || (e4.interpretacao || '').slice(0, 220),
+      reacao_observada: cls.exibir_reacao ? (e4.reacao_mercado || 'Reação observada registrada.') : 'Reação de mercado não concluída por falta de cotações válidas suficientes.',
+      grau_confianca: conf?.dimensoes
+        ? `Dados: ${conf.dimensoes.dados?.nivel || '—'} · Interpretação: ${conf.dimensoes.interpretacao_economica?.nivel || '—'}${cls.exibir_reacao && conf.dimensoes.reacao_mercado?.disponivel ? ` · Reação: ${conf.dimensoes.reacao_mercado.nivel}` : ''}`
+        : (conf?.nivel || 'MODERADA'),
+      conclusao_sintetica: e4.conclusao || ctx.conclusao || '',
+    },
+    nivel_2_analise_aprofundada: {
+      mudanca_economica: mud?.mudanca_efetiva?.resumo || '',
+      canais_transmissao: canais?.canais || [],
+      contexto_monetario: reg?.dossie_economico?.regime_monetario || mud?.contexto_monetario || 'Contexto monetário acompanhado via banco central da economia divulgadora.',
+      comportamento_historico: histResumo,
+      leitura_schwartz: e4.interpretacao || ctx.interpretacao || '',
+      revisao_munger: mungerRev,
+    },
+    nivel_3_evidencias_limitacoes: {
+      fontes: [reg?.fonte || 'TradingView', ...(reg?.hist ? ['Yahoo Finance'] : [])],
+      amostra_historica: { n: reg?.hist?.n ?? reg?.est?.n ?? 0, pequena: (reg?.hist?.n ?? reg?.est?.n ?? 0) < 10, insuficiente: (reg?.hist?.n ?? reg?.est?.n ?? 0) < 5 },
+      eventos_simultaneos: simultaneos,
+      dados_indisponiveis: dadosIndisponiveis,
+      limitacoes: lista(ctx.limitacoes),
+      ressalvas_editoriais: ressalvas,
+    },
+    taxonomia_certeza,
+  };
+}
+
+/**
+ * Frente 3 (Fase 4 — PRIORIDADE): Conversão de inteiros e decimais para fala natural em PT-BR.
+ */
+const _UNIDADES_PT = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'];
+const _DEZ_A_DEZENOVE_PT = ['dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
+const _DEZENAS_PT = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
+const _CENTENAS_PT = ['', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos'];
+
+function inteiroPorExtensoPtBr(n) {
+  const numInt = Math.floor(Math.abs(Number(n)));
+  if (!Number.isFinite(numInt)) return 'zero';
+  if (numInt === 0) return 'zero';
+  if (numInt === 100) return 'cem';
+  if (numInt < 10) return _UNIDADES_PT[numInt];
+  if (numInt < 20) return _DEZ_A_DEZENOVE_PT[numInt - 10];
+  if (numInt < 100) {
+    const d = Math.floor(numInt / 10), u = numInt % 10;
+    return u ? `${_DEZENAS_PT[d]} e ${_UNIDADES_PT[u]}` : _DEZENAS_PT[d];
+  }
+  if (numInt < 1000) {
+    const c = Math.floor(numInt / 100), r = numInt % 100;
+    return r ? `${_CENTENAS_PT[c]} e ${inteiroPorExtensoPtBr(r)}` : _CENTENAS_PT[c];
+  }
+  if (numInt < 1000000) {
+    const m = Math.floor(numInt / 1000), r = numInt % 1000;
+    const pref = m === 1 ? 'mil' : `${inteiroPorExtensoPtBr(m)} mil`;
+    if (!r) return pref;
+    return r < 100 || r % 100 === 0 ? `${pref} e ${inteiroPorExtensoPtBr(r)}` : `${pref} ${inteiroPorExtensoPtBr(r)}`;
+  }
+  return String(numInt);
+}
+
+export function numeroDecimalPorExtensoPtBr(valorStr) {
+  const limpo = String(valorStr ?? '').trim().replace(/^[+\-−]/, '').replace(/\./g, (m, off, s) => (s.includes(',') ? '' : '.'));
+  const norm = limpo.replace(',', '.');
+  if (!/^\d+(?:\.\d+)?$/.test(norm)) return String(valorStr ?? '');
+  const [intPart, decPart] = norm.split('.');
+  const intTxt = inteiroPorExtensoPtBr(Number(intPart));
+  if (decPart == null) return intTxt;
+  if (/^0+$/.test(decPart)) return intTxt;
+  if (decPart.length === 2 && decPart[0] === '0') {
+    return `${intTxt} vírgula zero ${inteiroPorExtensoPtBr(Number(decPart[1]))}`;
+  }
+  if (decPart.length <= 2) {
+    return `${intTxt} vírgula ${inteiroPorExtensoPtBr(Number(decPart))}`;
+  }
+  const digitos = decPart.split('').map((d) => _UNIDADES_PT[Number(d)]).join(' ');
+  return `${intTxt} vírgula ${digitos}`;
+}
+
+/**
+ * Frente 3 (Fase 4 — PRIORIDADE): Converte expressões financeiras e econômicas
+ * para leitura natural jornalística em português (sem símbolos crus).
+ * Exemplos:
+ *  - "+0,48%" -> "alta de zero vírgula quarenta e oito por cento"
+ *  - "-0,20 milhão" -> "recuo de zero vírgula vinte milhão"
+ *  - "2,18% a.a." -> "dois vírgula dezoito por cento ao ano"
+ *  - "D+5" -> "cinco pregões depois"
+ */
+export function converterExpressaoParaFalaPtBr(texto) {
+  let s = String(texto ?? '');
+  if (!s) return '';
+
+  // Horizontes operacionais D0, D+1, D+5, D+20
+  s = s.replace(/\bD\+(\d+)\b/gi, (_, d) => {
+    const n = Number(d);
+    if (n === 1) return 'um pregão depois';
+    return `${inteiroPorExtensoPtBr(n)} pregões depois`;
+  });
+  s = s.replace(/\bD0\b/g, 'no dia da divulgação');
+
+  // Taxa anual: "2,18% a.a." ou "+2,18% a.a."
+  s = s.replace(/([+\-−])?\s*(\d+(?:[.,]\d+)?)\s*%\s*a\.a\./gi, (_, sig, num) => {
+    const pref = sig === '+' ? 'alta de ' : (sig === '-' || sig === '−') ? 'queda de ' : '';
+    return `${pref}${numeroDecimalPorExtensoPtBr(num)} por cento ao ano`;
+  });
+
+  // Pontos percentuais: "+0,25 p.p."
+  s = s.replace(/([+\-−])?\s*(\d+(?:[.,]\d+)?)\s*p\.p\./gi, (_, sig, num) => {
+    const pref = sig === '+' ? 'alta de ' : (sig === '-' || sig === '−') ? 'queda de ' : '';
+    const v = Number(String(num).replace(',', '.'));
+    const un = Math.abs(v - 1) < 1e-6 ? 'ponto percentual' : 'pontos percentuais';
+    return `${pref}${numeroDecimalPorExtensoPtBr(num)} ${un}`;
+  });
+
+  // Pontos-base: "+12,5 pb" ou "-4 pb"
+  s = s.replace(/([+\-−])?\s*(\d+(?:[.,]\d+)?)\s*(?:pb|bps)\b/gi, (_, sig, num) => {
+    const pref = sig === '+' ? 'alta de ' : (sig === '-' || sig === '−') ? 'queda de ' : '';
+    const v = Number(String(num).replace(',', '.'));
+    const un = Math.abs(v - 1) < 1e-6 ? 'ponto-base' : 'pontos-base';
+    return `${pref}${numeroDecimalPorExtensoPtBr(num)} ${un}`;
+  });
+
+  // Milhão / Bilhão / Trilhão com sinal: "-0,20 milhão" ou "+1,5 bilhão"
+  s = s.replace(/([+\-−])?\s*(\d+(?:[.,]\d+)?)\s*(milh(?:ão|ões)|bilh(?:ão|ões)|trilh(?:ão|ões)|mil)\b/gi, (_, sig, num, esc) => {
+    const pref = sig === '+' ? 'avanço de ' : (sig === '-' || sig === '−') ? 'recuo de ' : '';
+    return `${pref}${numeroDecimalPorExtensoPtBr(num)} ${esc.toLowerCase()}`;
+  });
+
+  // Percentuais gerais: "+0,48%", "-1,25%", "3,50%"
+  s = s.replace(/([+\-−])?\s*(\d+(?:[.,]\d+)?)\s*%/g, (_, sig, num) => {
+    const pref = sig === '+' ? 'alta de ' : (sig === '-' || sig === '−') ? 'queda de ' : '';
+    return `${pref}${numeroDecimalPorExtensoPtBr(num)} por cento`;
+  });
+
+  // Escalas abreviadas após número: "250K", "1,2M", "3,4B"
+  s = s.replace(/([+\-−])?\s*(\d+(?:[.,]\d+)?)([KMBT])\b/g, (_, sig, num, letra) => {
+    const pref = sig === '+' ? 'avanço de ' : (sig === '-' || sig === '−') ? 'recuo de ' : '';
+    const v = Number(String(num).replace(',', '.'));
+    const mapa = {
+      K: 'mil',
+      M: v >= 2 ? 'milhões' : 'milhão',
+      B: v >= 2 ? 'bilhões' : 'bilhão',
+      T: v >= 2 ? 'trilhões' : 'trilhão',
+    };
+    return `${pref}${numeroDecimalPorExtensoPtBr(num)} ${mapa[letra]}`;
+  });
+
+  // Normaliza pontuação para fluidez de locução
+  s = s.replace(/\s+/g, ' ').replace(/\s+([,.;:])/g, '$1').trim();
+  return s;
+}
+
+/**
+ * Frente 3 (Fase 4 — PRIORIDADE): Valida fidelidade do roteiro da Rádio 2.0
+ * ao relatório canônico (sem símbolos crus, sem recomendação operacional, sem contradições).
+ */
+export function validarFidelidadeRoteiroRadio(roteiro = {}, reg = {}, s20 = {}) {
+  const texto = String(roteiro?.texto_falado || '');
+  const erros = [];
+  const ordemEsperada = [
+    'abertura_jornalistica',
+    'o_que_aconteceu',
+    'resultado_vs_expectativa',
+    'por_que_importa',
+    'impacto_nos_mercados',
+    'reacao_dos_ativos',
+    'leitura_schwartz',
+    'questionamento_munger',
+    'conclusao',
+    'encerramento',
+  ];
+  for (const b of ordemEsperada) {
+    if (!roteiro?.blocos?.[b] || !String(roteiro.blocos[b]).trim()) {
+      erros.push(`bloco_ausente:${b}`);
+    }
+  }
+  if (/(?:\d\s*%|\bp\.p\.|\ba\.a\.|\bD\+\d+|\b\d+\s*pb\b)/i.test(texto)) {
+    erros.push('simbolo_nao_convertido_para_fala');
+  }
+  if (/\b(?:compre agora|venda agora|recomendamos compra|recomendamos venda|entrada imediata|stop loss)\b/i.test(texto)) {
+    erros.push('linguagem_recomendacao_operacional');
+  }
+  if (s20?.classificacao && !s20.classificacao.exibir_reacao && /\bconfirmou a reação dos ativos\b/i.test(texto)) {
+    erros.push('contradicao_reacao_indisponivel');
+  }
+  return { ok: erros.length === 0, erros };
+}
+
+/**
+ * Frente 3 (Fase 4 — PRIORIDADE): Monta o roteiro jornalístico completo da
+ * Rádio do Pregão 2.0 diretamente a partir do relatório canônico schwartz20.
+ */
+export function montarRoteiroRadioJornalistico(reg = {}, s20 = {}, opcoes = {}) {
+  const paisNome = s20?.pais || reg?.p || 'mercado internacional';
+  const indicador = s20?.indicador || reg?.t || reg?.orig || 'indicador macroeconômico';
+  const periodo = reg?.per ? ` referente a ${reg.per}` : '';
+  const cls = s20?.classificacao || {};
+  const e4 = s20?.estrutura_4 || {};
+  const sint = s20?.integracao_schwartz_munger || null;
+  const munger = s20?.munger || {};
+  const reacao = lista(reg?.reacao).filter((x) => x && Number.isFinite(Number(x.v)));
+  const correlacaoId = opcoes.correlacaoId || s20?.correlacao_id || gerarCorrelacaoId(reg);
+
+  const fmtValFala = (v) => {
+    if (v == null || !Number.isFinite(Number(v))) return 'dado não disponível';
+    const numBr = Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+    const un = String(reg?.un || '').trim();
+    const escStr = String(reg?.escala || '').trim();
+    if (un === '%') return converterExpressaoParaFalaPtBr(`${numBr}%`);
+    if (escStr) return converterExpressaoParaFalaPtBr(`${numBr}${escStr}`);
+    return converterExpressaoParaFalaPtBr(numBr + (un ? ` ${un}` : ''));
+  };
+
+  const abertura = `Boletim da Rádio do Pregão, edição macroeconômica sobre ${paisNome}.`;
+  const oQueAconteceu = `Foi divulgado o indicador ${indicador}${periodo}, registrando ${fmtValFala(reg?.atual)}, frente ao resultado anterior de ${fmtValFala(reg?.ant)}.`;
+  const resultadoVsExp = reg?.proj != null && Number.isFinite(Number(reg.proj))
+    ? `A expectativa de consenso estava em ${fmtValFala(reg.proj)}. ${converterExpressaoParaFalaPtBr(s20?.direcao_visual?.rotulo ? `O resultado veio ${String(s20.direcao_visual.rotulo).toLowerCase()}.` : '')}`
+    : 'Não havia consenso publicado para este indicador; por isso, a comparação é feita apenas em relação ao período anterior.';
+  const porQueImporta = converterExpressaoParaFalaPtBr(
+    s20?.hierarquia_editorial?.nivel_2_analise_aprofundada?.mudanca_economica
+    || s20?.mudanca_economica?.mudanca_efetiva?.resumo
+    || `Esse indicador ajuda a calibrar a leitura de atividade, inflação e juros em ${paisNome}.`
+  );
+  const impactoNosMercados = converterExpressaoParaFalaPtBr(
+    reg?.canais_transmissao?.resumo
+    || `Os canais de transmissão monitorados envolvem juros, câmbio e renda variável ligados a ${paisNome}.`
+  );
+  const reacaoDosAtivos = cls.exibir_reacao && reacao.length >= 2
+    ? `Na reação observada após a divulgação, ${reacao.slice(0, 4).map((a) => `${a.n} registrou ${converterExpressaoParaFalaPtBr(a.pb ? `${a.v > 0 ? '+' : ''}${Number(a.v).toFixed(1)} pb` : `${a.v > 0 ? '+' : ''}${Number(a.v).toFixed(2)}%`)}`).join(', ')}.`
+    : 'Ainda não há cotações pós-divulgação suficientes para consolidar uma reação de mercado confiável.';
+  const leituraSchwartz = converterExpressaoParaFalaPtBr(
+    `Na leitura de Schwartz, ${e4.interpretacao || s20?.interpretacao || 'a interpretação depende da confirmação nos ativos principais.'}`
+  );
+  const principalRessalvaMunger = sint?.fragilidades_apontadas_munger?.[0]
+    || munger?.riscos_concretos?.[0]
+    || munger?.premissa_mais_fragil
+    || 'um único dado não define tendência sem confirmação nos próximos pregões.';
+  const questionamentoMunger = converterExpressaoParaFalaPtBr(
+    `No contraponto crítico de Munger, ${principalRessalvaMunger}`
+  );
+  const conclusao = converterExpressaoParaFalaPtBr(
+    sint?.sintese_editorial_final || e4.conclusao || s20?.conclusao || 'A leitura segue em acompanhamento nos próximos pregões.'
+  );
+  const encerramento = 'Boletim informativo do Diário de Trader, sem recomendação de compra ou venda. Seguimos acompanhando os próximos pregões.';
+
+  const blocos = {
+    abertura_jornalistica: abertura,
+    o_que_aconteceu: oQueAconteceu,
+    resultado_vs_expectativa: resultadoVsExp,
+    por_que_importa: porQueImporta,
+    impacto_nos_mercados: impactoNosMercados,
+    reacao_dos_ativos: reacaoDosAtivos,
+    leitura_schwartz: leituraSchwartz,
+    questionamento_munger: questionamentoMunger,
+    conclusao,
+    encerramento,
+  };
+
+  const sequencia_ordem = Object.keys(blocos);
+  const texto_falado = sequencia_ordem.map((k) => blocos[k]).join(' ');
+  const fidelidade = validarFidelidadeRoteiroRadio({ blocos, texto_falado }, reg, s20);
+
+  const audioFalhou = Boolean(opcoes.erroAudio);
+  return {
+    versao: 'radio-2.0-v1625',
+    correlacao_id: correlacaoId,
+    evento_id: String(reg?.id || ''),
+    chave_idempotencia: s20?.chave_idempotencia || `${reg?.id || ''}:${reg?.atual ?? ''}`,
+    identidade: {
+      voz: 'masculina',
+      estilo: 'jornalistico',
+      formato: 'ambos',
+      player_compativel: true,
+    },
+    sequencia_ordem,
+    blocos,
+    texto_falado,
+    fidelidade,
+    audio_status: audioFalhou ? 'falha_sintese' : (opcoes.audioUrl ? 'disponivel' : 'pronto_para_sintese'),
+    audio_url: audioFalhou ? null : (opcoes.audioUrl || null),
+    audio_erro: audioFalhou ? String(opcoes.erroAudio).slice(0, 140) : null,
+    fallback_texto_disponivel: true,
+  };
+}
+
+/**
+ * Frente 4 (Fase 4 — PRIORIDADE): Calendário de pregões respeitando fins de semana
+ * e feriados de mercado (B3/EUA + feriados extras), nunca confundindo dias corridos com pregões.
+ */
+const FERIADOS_FIXOS_MMDD = Object.freeze({
+  BR: ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'],
+  US: ['01-01', '06-19', '07-04', '12-25'],
+  GLOBAL: ['01-01', '12-25'],
+});
+
+function isoDataUtc(ms) {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+export function ehDiaDePregao(ms, mercado = 'BR', feriadosExtras = []) {
+  const d = new Date(ms);
+  const dow = d.getUTCDay();
+  if (dow === 0 || dow === 6) return false;
+  const iso = isoDataUtc(ms);
+  const mmdd = iso.slice(5, 10);
+  const fixos = FERIADOS_FIXOS_MMDD[String(mercado || 'BR').toUpperCase()] || FERIADOS_FIXOS_MMDD.GLOBAL;
+  if (fixos.includes(mmdd)) return false;
+  if (lista(feriadosExtras).includes(iso)) return false;
+  return true;
+}
+
+export function calcularProximosPregoes(dataBaseIso, horizontes = [0, 1, 5, 20], opcoes = {}) {
+  const baseMs = Date.parse(dataBaseIso || '');
+  if (!Number.isFinite(baseMs)) return {};
+  const mercado = opcoes.mercado || 'BR';
+  const feriadosExtras = lista(opcoes.feriadosExtras);
+  const diaBaseUtc = Date.UTC(new Date(baseMs).getUTCFullYear(), new Date(baseMs).getUTCMonth(), new Date(baseMs).getUTCDate(), 12, 0, 0);
+
+  // Ajusta D0 para o próprio dia se for pregão, senão próximo pregão válido
+  let d0Ms = diaBaseUtc;
+  while (!ehDiaDePregao(d0Ms, mercado, feriadosExtras)) d0Ms += 864e5;
+
+  const resultado = {};
+  for (const h of horizontes) {
+    const passos = Math.max(0, Number(h) | 0);
+    let cur = d0Ms;
+    let rest = passos;
+    while (rest > 0) {
+      cur += 864e5;
+      if (ehDiaDePregao(cur, mercado, feriadosExtras)) rest--;
+    }
+    const chave = passos === 0 ? 'D0' : `D${passos}`;
+    resultado[chave] = {
+      horizonte: passos === 0 ? 'D0' : `D+${passos}`,
+      pregoes_apos: passos,
+      data_pregao: isoDataUtc(cur),
+      mercado,
+    };
+  }
+  return resultado;
+}
+
+/**
+ * Frente 4 (Fase 4 — PRIORIDADE): Acompanhamento operacional estruturado
+ * em D0, D+1, D+5 e D+20 pregões, comparando interpretação/hipóteses iniciais
+ * de Schwartz vs evolução real dos ativos (sem preencher ausências com zero).
+ */
+export function construirAcompanhamentoOperacional(reg = {}, s20 = {}, observacoes = {}, opcoes = {}) {
+  const mercado = opcoes.mercado || (reg?.p === 'BR' ? 'BR' : 'US');
+  const calendario = calcularProximosPregoes(reg?.em || new Date().toISOString(), [0, 1, 5, 20], {
+    mercado,
+    feriadosExtras: opcoes.feriadosExtras,
+  });
+  const direcaoEsperada = reg?.leitura?.direcao || null;
+  const hipoteseInicial = s20?.estrutura_4?.conclusao || s20?.conclusao || 'Aguardar confirmação da leitura nos ativos principais.';
+
+  const avaliarHorizonte = (chave, infoCal) => {
+    const obs = observacoes?.[chave] || null;
+    if (!obs) {
+      return {
+        ...infoCal,
+        status: 'aguardando_pregao',
+        variacao_ativo_principal: null,
+        ativos_observados: [],
+        comparacao_tese: 'aguardando_pregao',
+        nota: 'Pregão ainda não encerrado ou cotação ainda não coletada.',
+      };
+    }
+    if (obs.mercado_fechado) {
+      return {
+        ...infoCal,
+        status: 'mercado_fechado',
+        variacao_ativo_principal: null,
+        ativos_observados: [],
+        comparacao_tese: 'inconclusiva',
+        nota: obs.nota || 'Mercado fechado / feriado na janela de acompanhamento.',
+      };
+    }
+    const vPrinc = obs.variacao_principal != null && Number.isFinite(Number(obs.variacao_principal))
+      ? Number(obs.variacao_principal)
+      : null;
+    const ativosObs = lista(obs.ativos).filter((a) => a && a.v != null && Number.isFinite(Number(a.v)));
+
+    if (vPrinc == null && !ativosObs.length) {
+      return {
+        ...infoCal,
+        status: 'indisponivel',
+        variacao_ativo_principal: null,
+        ativos_observados: [],
+        comparacao_tese: 'inconclusiva',
+        nota: 'Cotação indisponível; ausência preservada sem substituição por zero.',
+      };
+    }
+
+    let comparacao = 'inconclusiva';
+    if (vPrinc != null && direcaoEsperada?.sentido) {
+      if (Math.abs(vPrinc) < 0.05) comparacao = 'neutra';
+      else {
+        const esperavaAlta = direcaoEsperada.sentido === 'sobe';
+        const subiu = vPrinc > 0;
+        comparacao = esperavaAlta === subiu ? 'confirmada' : 'contradita';
+      }
+    } else if (obs.comparacao_tese) {
+      comparacao = obs.comparacao_tese;
+    }
+
+    return {
+      ...infoCal,
+      status: 'acompanhado',
+      variacao_ativo_principal: vPrinc,
+      ativos_observados: ativosObs,
+      comparacao_tese: comparacao,
+      nota: obs.nota || `Acompanhamento registrado em ${infoCal.horizonte}.`,
+    };
+  };
+
+  const horizontes = {
+    D0: avaliarHorizonte('D0', calendario.D0 || { horizonte: 'D0', pregoes_apos: 0, data_pregao: null, mercado }),
+    D1: avaliarHorizonte('D1', calendario.D1 || { horizonte: 'D+1', pregoes_apos: 1, data_pregao: null, mercado }),
+    D5: avaliarHorizonte('D5', calendario.D5 || { horizonte: 'D+5', pregoes_apos: 5, data_pregao: null, mercado }),
+    D20: avaliarHorizonte('D20', calendario.D20 || { horizonte: 'D+20', pregoes_apos: 20, data_pregao: null, mercado }),
+  };
+
+  const avaliados = Object.values(horizontes).filter((h) => h.status === 'acompanhado');
+  const confirmados = avaliados.filter((h) => h.comparacao_tese === 'confirmada').length;
+  const contraditos = avaliados.filter((h) => h.comparacao_tese === 'contradita').length;
+  let situacaoAtual = 'aguardando_acompanhamento';
+  if (avaliados.length) {
+    if (confirmados > 0 && contraditos === 0) situacaoAtual = 'tese_confirmada_ate_momento';
+    else if (contraditos > 0 && confirmados === 0) situacaoAtual = 'tese_contradita_ate_momento';
+    else if (confirmados > 0 && contraditos > 0) situacaoAtual = 'tese_mista_ou_reversao';
+    else situacaoAtual = 'inconclusiva';
+  }
+
+  return {
+    versao: 'acompanhamento-v1625',
+    correlacao_id: opcoes.correlacaoId || s20?.correlacao_id || gerarCorrelacaoId(reg),
+    evento_id: String(reg?.id || ''),
+    mercado_referencia: mercado,
+    hipotese_inicial: hipoteseInicial,
+    ativo_referencia: direcaoEsperada?.ativo || reg?.reacao?.[0]?.k || null,
+    sentido_esperado: direcaoEsperada?.sentido || null,
+    horizontes,
+    evolucao_tese: {
+      situacao_atual: situacaoAtual,
+      horizontes_acompanhados: avaliados.length,
+      confirmacoes: confirmados,
+      contradicoes: contraditos,
+    },
+    recalibracao_automatica: false,
+  };
+}
+
+/**
+ * Frente 4 (Fase 4 — PRIORIDADE): Métricas agregadas de qualidade operacional
+ * (estritamente somente-leitura; nunca recalibra parâmetros do motor).
+ */
+export function calcularMetricasQualidadeOperacional(registros = []) {
+  const itens = lista(registros);
+  const porHorizonte = {
+    D0: { acompanhados: 0, confirmadas: 0, contraditas: 0, inconclusivas: 0 },
+    D1: { acompanhados: 0, confirmadas: 0, contraditas: 0, inconclusivas: 0 },
+    D5: { acompanhados: 0, confirmadas: 0, contraditas: 0, inconclusivas: 0 },
+    D20: { acompanhados: 0, confirmadas: 0, contraditas: 0, inconclusivas: 0 },
+  };
+  let somaCobertura = 0;
+  let nCobertura = 0;
+
+  for (const r of itens) {
+    const ac = r?.acompanhamento_operacional || r?.schwartz20?.acompanhamento_operacional;
+    if (ac?.horizontes) {
+      for (const k of ['D0', 'D1', 'D5', 'D20']) {
+        const h = ac.horizontes[k];
+        if (!h || h.status !== 'acompanhado') continue;
+        porHorizonte[k].acompanhados++;
+        if (h.comparacao_tese === 'confirmada') porHorizonte[k].confirmadas++;
+        else if (h.comparacao_tese === 'contradita') porHorizonte[k].contraditas++;
+        else porHorizonte[k].inconclusivas++;
+      }
+    }
+    const taxaCob = r?.reacao_detalhada?.resumo_cobertura?.taxa_cobertura_valida;
+    if (taxaCob != null && Number.isFinite(Number(taxaCob))) {
+      somaCobertura += Number(taxaCob);
+      nCobertura++;
+    }
+  }
+
+  return {
+    total_eventos: itens.length,
+    por_horizonte: porHorizonte,
+    taxa_cobertura_media: nCobertura ? Math.round((somaCobertura / nCobertura) * 100) / 100 : null,
+    modo: 'somente_leitura',
+    recalibracao_automatica: false,
+  };
+}
+
+/**
+ * Frente 5 (Fase 4): Classificação inteligente de alertas baseada em evidências
+ * multifatoriais (nunca apenas no tamanho numérico isolado da surpresa).
+ */
+export function classificarAlertaInteligente(reg = {}, s20 = {}, opcoes = {}) {
+  const e = reg?.est || {};
+  const cls = s20?.classificacao || {};
+  const gate = s20?.gate_editorial || reg?.gate_editorial || null;
+  const qual = s20?.qualidade_dados || reg?.qualidade_dados || {};
+  const reacao = lista(reg?.reacao).filter((x) => x && Number.isFinite(Number(x.v)));
+  const pais = String(reg?.p || '').toUpperCase();
+  const titulo = String(reg?.orig || reg?.t || '');
+
+  const ehIndicadorTier1 = /nonfarm|payroll|\bCPI\b|consumer price|interest rate|fed |fomc|copom|selic|gdp|pib|ipca|pce/i.test(titulo) || Boolean(reg?.grande);
+  const paisSistemico = ['US', 'BR', 'EU', 'CN', 'JP', 'GB', 'DE'].includes(pais);
+  const zAbs = e.z != null && Number.isFinite(Number(e.z)) ? Math.abs(Number(e.z)) : null;
+  const amostraRobusta = Number(e.n || 0) >= 5;
+  const temReacaoConvergente = Boolean(cls.exibir_reacao && reacao.length >= 2 && (cls.codigo === 'CONFIRMAÇÃO MACRO' || cls.codigo === 'CONFLITO MACRO'));
+  const qualidadeBaixa = gate?.status === 'BLOQUEADO' || gate?.status === 'PENDENTE DE REVISÃO' || qual?.status_geral === 'critico';
+
+  let score = 0;
+  const fatores = [];
+
+  if (ehIndicadorTier1) { score += 30; fatores.push('indicador_macro_estrutural'); }
+  else { score += 10; fatores.push('indicador_secundario'); }
+
+  if (paisSistemico) { score += 15; fatores.push(`economia_relevante_${pais}`); }
+  if (reg?.proj != null) { score += 10; fatores.push('consenso_disponivel'); }
+
+  if (zAbs != null && zAbs >= 1.5 && amostraRobusta) {
+    score += 25;
+    fatores.push('desvio_historico_relevante_com_amostra');
+  } else if (zAbs != null && zAbs >= 0.8 && amostraRobusta) {
+    score += 15;
+    fatores.push('desvio_moderado_com_amostra');
+  } else if (zAbs != null && zAbs >= 1.5 && !amostraRobusta) {
+    score += 5;
+    fatores.push('desvio_sem_amostra_robusta_limitado');
+  }
+
+  if (temReacaoConvergente) { score += 20; fatores.push('reacao_de_ativos_validada'); }
+  if (qualidadeBaixa) { score = Math.min(score, 35); fatores.push('rebaixado_por_qualidade_ou_gate'); }
+
+  let codigo = 'Acompanhamento';
+  let rotulo = 'Acompanhamento';
+  if (!qualidadeBaixa && score >= 75 && ehIndicadorTier1 && (temReacaoConvergente || (zAbs != null && zAbs >= 1.5 && amostraRobusta))) {
+    codigo = 'Critico';
+    rotulo = 'Crítico';
+  } else if (!qualidadeBaixa && score >= 45) {
+    codigo = 'Relevante';
+    rotulo = 'Relevante';
+  }
+
+  return {
+    codigo,
+    rotulo,
+    score,
+    fatores,
+    chave_idempotencia: s20?.chave_idempotencia || `${reg?.id || ''}:${reg?.atual ?? ''}`,
+    elegivel_notificacao: !qualidadeBaixa && (codigo === 'Critico' || codigo === 'Relevante'),
+    justificativa: qualidadeBaixa
+      ? 'Classificado como Acompanhamento devido a pendência editorial ou qualidade insuficiente de dados.'
+      : `Classificação ${rotulo} (score ${score}/100) fundamentada em ${fatores.length} fatores econômicos e de mercado.`,
+  };
+}
+
+/**
+ * Frente 6 (Fase 4): Aprovação manual controlada exclusivamente para PENDENTE DE REVISÃO (P1).
+ * Rejeita chamadas sem autenticação válida e bloqueia terminantemente qualquer P0.
+ */
+export function processarAprovacaoManualEditorial({
+  reg = null,
+  gate = null,
+  solicitacao = {},
+  auth = {},
+  agoraMs = Date.now(),
+} = {}) {
+  const usuario = String(auth?.usuario_responsavel || '').trim();
+  if (!auth?.autorizado || !usuario) {
+    return {
+      aprovado: false,
+      codigo_erro: 'NAO_AUTORIZADO',
+      motivo: 'Aprovação manual rejeitada: autenticação de servidor ou responsável ausente.',
+    };
+  }
+  const g = gate || reg?.gate_editorial || reg?.schwartz20?.gate_editorial || null;
+  if (!g) {
+    return {
+      aprovado: false,
+      codigo_erro: 'GATE_AUSENTE',
+      motivo: 'Não há avaliação de gate editorial disponível para aprovação.',
+    };
+  }
+  const temP0 = Number(g?.contagem?.P0 || 0) > 0 || g.status === 'BLOQUEADO' || lista(g.problemas).some((p) => p?.gravidade === 'P0');
+  if (temP0) {
+    return {
+      aprovado: false,
+      codigo_erro: 'P0_BLOQUEADO',
+      motivo: 'Relatórios com problema crítico P0 (BLOQUEADO) não podem ser aprovados manualmente.',
+    };
+  }
+  if (g.status !== 'PENDENTE DE REVISÃO') {
+    return {
+      aprovado: false,
+      codigo_erro: 'STATUS_INELEGIVEL',
+      motivo: `Aprovação manual aplicável somente a PENDENTE DE REVISÃO (status atual: ${g.status}).`,
+    };
+  }
+  const justificativa = String(solicitacao?.justificativa || '').trim();
+  if (justificativa.length < 15) {
+    return {
+      aprovado: false,
+      codigo_erro: 'JUSTIFICATIVA_OBRIGATORIA',
+      motivo: 'Justificativa obrigatória (mínimo de 15 caracteres) para liberar relatório PENDENTE DE REVISÃO.',
+    };
+  }
+
+  const p1s = lista(g.problemas).filter((p) => p?.gravidade === 'P1');
+  const decisao = {
+    acao: 'aprovacao_manual_p1',
+    responsavel: usuario,
+    justificativa,
+    timestamp_iso: new Date(agoraMs).toISOString(),
+    status_anterior: g.status,
+    status_novo: 'APROVADO COM RESSALVAS',
+    p1_aceitos: p1s.map((p) => p.codigo),
+  };
+
+  const ressalvasVisiveis = [...new Set([
+    ...lista(g.ressalvas_visiveis),
+    ...p1s.map((p) => p.descricao),
+    `Liberado sob revisão manual por ${usuario}: ${justificativa}`,
+  ])].slice(0, 5);
+
+  const novoGate = {
+    ...g,
+    status: 'APROVADO COM RESSALVAS',
+    pode_publicar: true,
+    pendente_revisao: false,
+    bloqueado: false,
+    aprovacao_manual: decisao,
+    ressalvas_visiveis: ressalvasVisiveis,
+    historico_decisoes: [...lista(g.historico_decisoes), decisao],
+  };
+
+  return {
+    aprovado: true,
+    novo_status: novoGate.status,
+    decisao,
+    gate_atualizado: novoGate,
+    ressalvas_detalhadas: formatarRessalvasEditoriaisDetalhadas(novoGate),
+  };
+}
+
+/**
+ * Frente 8 (Fase 4): Resumo de observabilidade e qualidade operacional
+ * a partir dos logs de execução e registros acompanhados.
+ */
+export function construirResumoObservabilidadeOperacional(logs = [], registros = []) {
+  const arrLogs = lista(logs);
+  const arrRegs = lista(registros);
+  let gerados = 0, bloqueados = 0, pendentes = 0, comRessalvas = 0;
+  let falhasGeracao = 0, falhasPublicacao = 0, falhasAudio = 0, falhasAcompanhamento = 0;
+  let recuperacoes = 0, divergenciasCanais = 0;
+  let somaTempoMs = 0, nTempo = 0;
+
+  for (const l of arrLogs) {
+    if (!l || typeof l !== 'object') continue;
+    gerados++;
+    if (l.status_editorial === 'BLOQUEADO') bloqueados++;
+    if (l.status_editorial === 'PENDENTE DE REVISÃO') pendentes++;
+    if (l.status_editorial === 'APROVADO COM RESSALVAS') comRessalvas++;
+    if (l.estado_publicacao === ESTADOS_PUBLICACAO.FALHA_PUBLICACAO || l.estado_publicacao === ESTADOS_PUBLICACAO.PUBLICADO_PARCIALMENTE) {
+      falhasPublicacao++;
+    }
+    const envios = l.resultado_envios || {};
+    if (Object.values(envios).some((c) => c && c.reutilizado_recuperacao)) recuperacoes++;
+    if (lista(l.erros).some((e) => /geracao|ia|conselho/i.test(String(e)))) falhasGeracao++;
+    if (lista(l.erros).some((e) => /audio|radio|tts/i.test(String(e)))) falhasAudio++;
+    if (lista(l.erros).some((e) => /divergencia|consistencia/i.test(String(e)))) divergenciasCanais++;
+    if (l.duracao_ms != null && Number.isFinite(Number(l.duracao_ms))) {
+      somaTempoMs += Number(l.duracao_ms);
+      nTempo++;
+    }
+  }
+
+  for (const r of arrRegs) {
+    if (r?.schwartz20?.roteiro_radio?.audio_status === 'falha_sintese') falhasAudio++;
+    const ac = r?.acompanhamento_operacional || r?.schwartz20?.acompanhamento_operacional;
+    if (ac?.horizontes && Object.values(ac.horizontes).some((h) => h?.status === 'indisponivel')) {
+      falhasAcompanhamento++;
+    }
+    if (r?.consistencia_canais && r.consistencia_canais.consistente === false) divergenciasCanais++;
+  }
+
+  return sanitizarLogExecucao({
+    versao: 'obs-v1625',
+    eventos_processados: Math.max(arrLogs.length, arrRegs.length),
+    relatorios_gerados: gerados,
+    relatorios_bloqueados: bloqueados,
+    relatorios_pendentes_revisao: pendentes,
+    relatorios_aprovados_com_ressalvas: comRessalvas,
+    falhas_geracao: falhasGeracao,
+    falhas_publicacao: falhasPublicacao,
+    falhas_audio: falhasAudio,
+    falhas_acompanhamento: falhasAcompanhamento,
+    recuperacoes_executadas: recuperacoes,
+    divergencias_canais: divergenciasCanais,
+    tempo_medio_processamento_ms: nTempo ? Math.round(somaTempoMs / nTempo) : null,
+    correlacoes_recentes: arrLogs.slice(0, 10).map((l) => l.correlacao_id || l.trace_id).filter(Boolean),
+  });
+}
