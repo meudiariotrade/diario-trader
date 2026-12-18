@@ -21,6 +21,7 @@ export const LINHAS = [
   ['No máximo 25% abaixo da máxima de 52 semanas', 'perto do topo'],
   ['Força relativa 70+ no S&P 500', 'sobe mais que 70% das ações']
 ];
+const CURTO = ['o preço acima da MM50', 'a MM50 acima da MM150', 'a MM150 acima da MM200', 'o preço acima da MM200', 'a MM200 subindo', 'a distância da mínima', 'a distância da máxima', 'a força relativa'];
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n2 = v => Number.isFinite(Number(v)) && v !== null ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
 const n1 = v => Number.isFinite(Number(v)) && v !== null ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '—';
@@ -42,13 +43,14 @@ export function manchetes(mag) {
   const tit = a => {
     const nm = NOMES[a.t] || a.t, f = nomesFalta(a);
     if (a.score === 8) return nm + ' passa nas 8';
-    if (f.length === 1) return nm + ': falta só ' + f[0].replace(/^Preço acima da /, 'a ');
+    if (f.length === 1) return nm + ': falta só ' + CURTO[(a.c || []).findIndex(x => !x)];
     if (a.preco < a.mm50 && a.preco < a.mm150 && a.preco < a.mm200) return nm + ': as três médias acima do preço';
     return nm + ': ' + a.score + ' de 8';
   };
   const nota = a => {
     const f = nomesFalta(a);
     if (f.length === 1 && f[0] === 'Preço acima da MM50') return 'Fechar acima de ' + n2(a.mm50) + ' completa as 8';
+    if (f.length === 1 && !a.c?.[7] && a.rs != null) return 'Força relativa ' + a.rs + ', precisa de 70';
     if (a.abaixoMax != null && a.abaixoMax > 25) return n1(a.abaixoMax) + '% abaixo da máxima de 52 semanas';
     return a.score + ' de 8 condições';
   };
@@ -57,7 +59,7 @@ export function manchetes(mag) {
 
 export function svgGrafico(g, nota) {
   if (!g || !Array.isArray(g.c) || g.c.length < 20) return '<div class="semgraf">Sem velas suficientes</div>';
-  const W = 400, H = 210, PL = 6, PR = 44, PT = 10, PB = 22;
+  const W = 400, H = 210, PL = 6, PR = 56, PT = 10, PB = 22;
   const vals = [...g.h, ...g.l, ...g.m50, ...g.m150, ...g.m200].filter(Number.isFinite);
   let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * .06; lo -= pad; hi += pad;
   const n = g.c.length, bw = (W - PL - PR) / n;
@@ -70,16 +72,16 @@ export function svgGrafico(g, nota) {
     velas += `<rect x="${(x(i) - bw * .35).toFixed(1)}" y="${Math.min(yo, yc).toFixed(1)}" width="${Math.max(.8, bw * .7).toFixed(1)}" height="${Math.max(.6, Math.abs(yc - yo)).toFixed(1)}" fill="${up ? '#f4efe3' : cor}" stroke="${cor}" stroke-width="0.6"/>`;
   }
   const linha = (arr, cor) => { const pts = arr.map((v, i) => Number.isFinite(v) ? x(i).toFixed(1) + ',' + y(v).toFixed(1) : null).filter(Boolean); return pts.length > 1 ? `<polyline points="${pts.join(' ')}" fill="none" stroke="${cor}" stroke-width="1.6"/>` : ''; };
-  const rot = (arr, cor, txt) => { const v = arr.at(-1); return Number.isFinite(v) ? `<text x="${W - PR + 3}" y="${(y(v) + 3).toFixed(1)}" font-size="9" fill="${cor}" font-weight="700">${txt} ${n2(v)}</text>` : ''; };
   // eixo de meses
   let meses = '', ult = '';
   g.d.forEach((d, i) => { const m = d.slice(5, 7); if (m !== ult) { ult = m; if (i > 2) meses += `<text x="${x(i).toFixed(1)}" y="${H - 6}" font-size="9" fill="#8a8476" text-anchor="middle">${MESES[Number(m) - 1]}</text>`; } });
   const ultimo = g.c.at(-1);
   // rótulos das médias sem sobreposição
   const labs = [[g.m50, '#d98c2b', 'MM50'], [g.m150, '#3c6fb4', 'MM150'], [g.m200, '#7a4fa3', 'MM200']].map(([a, c, t]) => ({ a, c, t, yy: y(a.at(-1)) })).sort((p, q) => p.yy - q.yy);
-  for (let i = 1; i < labs.length; i++) if (labs[i].yy - labs[i - 1].yy < 11) labs[i].yy = labs[i - 1].yy + 11;
+  for (let i = 1; i < labs.length; i++) if (labs[i].yy - labs[i - 1].yy < 22) labs[i].yy = labs[i - 1].yy + 22;
+  const excesso = labs.length ? labs.at(-1).yy + 14 - (H - PB) : 0;
+  if (excesso > 0) labs.forEach(l => { l.yy -= excesso; });
   const rots = labs.map(l => Number.isFinite(l.a.at(-1)) ? `<text x="${W - PR + 3}" y="${(l.yy + 3).toFixed(1)}" font-size="8.5" fill="${l.c}" font-weight="700">${l.t}</text><text x="${W - PR + 3}" y="${(l.yy + 12).toFixed(1)}" font-size="8.5" fill="${l.c}">${n2(l.a.at(-1))}</text>` : '').join('');
-  void rot;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg">
     ${velas}${linha(g.m200, '#7a4fa3')}${linha(g.m150, '#3c6fb4')}${linha(g.m50, '#d98c2b')}
     <circle cx="${x(n - 1).toFixed(1)}" cy="${y(ultimo).toFixed(1)}" r="4" fill="none" stroke="#c0504d" stroke-width="1.5"/>
@@ -109,7 +111,7 @@ h1{margin:0;font-size:52px;line-height:1;color:#2f6b4f;font-weight:900;letter-sp
 .sec.r{background:#f2d9cf;color:#9b3f2b}
 table{width:100%;border-collapse:collapse;background:#fbf8f1;font-size:13px}
 thead th{font-weight:800;font-size:14px;padding:8px 2px 6px;border-bottom:2px solid #2f6b4f;text-align:center}
-thead th small{display:block;color:#8a8476;font-weight:500;font-size:11px;font-variant-numeric:tabular-nums}
+thead th small{display:block;color:#8a8476;font-weight:500;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
 thead th.l{text-align:left;font-size:11px;color:#8a8476;font-weight:500;vertical-align:bottom}
 tbody tr:nth-child(odd){background:#eef2e6}
 td{padding:6px 2px;text-align:center;vertical-align:middle}
