@@ -84,15 +84,16 @@ const NOME_PAIS = Object.freeze({ US: 'EUA', BR: 'Brasil', EU: 'Zona do Euro', D
 export const ATIVOS = Object.freeze([
   { k: 'dolar', n: 'Dólar (USDBRL)', re: /^FX_IDC:USDBRL$/, y: 'BRL=X', tr: true },
   { k: 'dxy', n: 'DXY', re: /^TVC:DXY$/, y: 'DX-Y.NYB', tr: true },
-  { k: 'us2y', n: 'Treasury 2 anos', re: /^TVC:US0?2Y$/, y: '^IRX', tr: true, pb: true },
+  { k: 'us2y', n: 'Treasury 2 anos', re: /^TVC:US0?2Y$/, y: '2YY=F', tr: true, pb: true },
   { k: 'us10y', n: 'Treasury 10 anos', re: /^TVC:US10Y$/, y: '^TNX', tr: true, pb: true },
   { k: 'ouro', n: 'Ouro', re: /^TVC:GOLD$/, y: 'GC=F', tr: true },
   { k: 'spx', n: 'S&P 500', re: /^SP:SPX$/, y: '^GSPC' },
-  { k: 'nasdaq', n: 'Nasdaq 100', re: /^(?:NASDAQ:NDX|NASDAQ:IXIC)$/, y: '^IXIC' },
+  { k: 'nasdaq', n: 'Nasdaq 100', re: /^NASDAQ:NDX$/, y: '^NDX' },
   { k: 'ibov', n: 'Ibovespa', re: /^BMFBOVESPA:WIN1!$/, y: '^BVSP' },
   { k: 'btc', n: 'Bitcoin', re: /^(?:BINANCE:BTCUSDT|BITSTAMP:BTCUSD)$/, y: 'BTC-USD', tr: true },
-  /* v1551: ativos regionais já cotados em /v1/mercado (Japão, Europa, Reino Unido, China) */
+  /* v1551 / P-06: ativos regionais já cotados em /v1/mercado (Japão, Europa, Reino Unido, China) */
   { k: 'usdjpy', n: 'USD/JPY', re: /^(?:FX:USDJPY|FX_IDC:USDJPY)$/, y: 'JPY=X', tr: true },
+  { k: 'jp10y', n: 'JGB 10 anos', re: /^TVC:JP10Y$/, y: null, tr: true, pb: true },
   { k: 'nikkei', n: 'Nikkei 225', re: /^TVC:NI225$/, y: '^N225' },
   { k: 'eurusd', n: 'EUR/USD', re: /^(?:FX:EURUSD|FX_IDC:EURUSD)$/, y: 'EURUSD=X', tr: true },
   { k: 'stoxx', n: 'Euro Stoxx 50', re: /^TVC:SX5E$/, y: '^STOXX50E' },
@@ -195,13 +196,36 @@ export function estatSurpresa(hist, atual, proj) {
   return out;
 }
 
-/** Reação entre o snapshot antes e as cotações agora. Só conta cotação com horário depois da divulgação. */
-export function reacaoAgora(pre, agoraItens, emMs) {
+/**
+ * Reação entre o snapshot antes e as cotações agora.
+ * Só conta cotação com horário depois da divulgação.
+ * P-06: quando opcoes.ativosPrioritarios é informado, prioriza a seleção contextual
+ * por país + classe do indicador e filtra ativos inativos/fora de pregão (0,00% sem negociação).
+ */
+export function reacaoAgora(pre, agoraItens, emMs, opcoes = {}) {
+  const prio = Array.isArray(opcoes?.ativosPrioritarios) && opcoes.ativosPrioritarios.length
+    ? opcoes.ativosPrioritarios
+    : null;
+  const filtrarInativos = Boolean(opcoes?.filtrarInativos);
+  const maxAtivos = Number.isFinite(opcoes?.maxAtivos) ? opcoes.maxAtivos : (prio ? 6 : ATIVOS.length);
+
+  const ordemAtivos = prio
+    ? [
+        ...prio.map((k) => ATIVOS.find((a) => a.k === k)).filter(Boolean),
+        ...ATIVOS.filter((a) => !prio.includes(a.k) && a.tr),
+      ]
+    : ATIVOS;
+
   const out = [];
-  for (const a of ATIVOS) {
+  for (const a of ordemAtivos) {
     const p = pre?.[a.k], x = lista(agoraItens).find((i) => a.re.test(String(i?.s || '')));
     const px = num(x?.px), t = Date.parse(x?.horarioPreco || x?.priceAt || '');
     if (!p || !(p.px > 0) || !(px > 0) || !Number.isFinite(t) || t < emMs + 60e3) continue;
+    const tPre = p.t ? Date.parse(p.t) : NaN;
+    const semMovimento = Math.abs(px - p.px) < 1e-9;
+    const mesmoTimestamp = Number.isFinite(tPre) && t <= tPre;
+    // Filtra instrumentos fora de sessão/sem negociação efetiva (ex.: Nasdaq 0,00% de madrugada)
+    if (filtrarInativos && (mesmoTimestamp || (!a.tr && semMovimento))) continue;
     const v = a.pb ? (px - p.px) * 100 : (px / p.px - 1) * 100;
     const vAbs = Math.round((px - p.px) * 1e4) / 1e4;
     out.push({
@@ -209,7 +233,9 @@ export function reacaoAgora(pre, agoraItens, emMs) {
       cotacao_anterior: p.px, cotacao_posterior: px, variacao_abs: vAbs,
       horario_pre: p.t || null, horario_pos: new Date(t).toISOString(),
       fonte: String(x?.fonte || 'TradingView'), qualidade: a.tr ? 'tempo_real' : 'padrao',
+      ...(prio ? { contextual: prio.includes(a.k) } : {}),
     });
+    if (out.length >= maxAtivos) break;
   }
   return out;
 }
@@ -455,11 +481,65 @@ export function numerosSemana(rs, ciclo) {
   return [...S];
 }
 
+/** Metas oficiais de inflação dos principais bancos centrais (para conferência numérica sem falso positivo). */
+export const METAS_INFLACAO_BC = Object.freeze({
+  US: [2], JP: [2], EU: [2], GB: [2], CH: [2],
+  CA: [2, 1, 3], AU: [2, 3], NZ: [2, 1, 3],
+  BR: [3, 1.5, 4.5], CN: [3], MX: [3, 2, 4],
+});
+
+/** P-04: Resume os últimos 6–12 pontos da série histórica do indicador para envio no payload do Schwartz. */
+export function resumirSerieHistorica(hist, limite = 12) {
+  const validos = lista(hist)
+    .filter((h) => h && Number.isFinite(Number(h.atual)))
+    .slice(-limite)
+    .map((h) => ({
+      em: h.em || null,
+      per: h.per || null,
+      atual: Number(h.atual),
+      ...(h.proj != null && Number.isFinite(Number(h.proj)) ? { proj: Number(h.proj) } : {}),
+      ...(h.ant != null && Number.isFinite(Number(h.ant)) ? { ant: Number(h.ant) } : {}),
+    }));
+  if (!validos.length) return null;
+  const vals = validos.map((x) => x.atual);
+  const ult6 = vals.slice(-6);
+  const media = (arr) => arr.length ? Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 100) / 100 : null;
+  return {
+    amostra: validos.length,
+    media_6m: media(ult6),
+    min_6m: Math.min(...ult6),
+    max_6m: Math.max(...ult6),
+    media_12m: media(vals),
+    ultimas_leituras: validos.slice(-6),
+  };
+}
+
 /** Números que o texto da IA pode citar (para conferência). */
 export function numerosPermitidos(reg) {
   const S = new Set();
   const add = (v) => { if (Number.isFinite(v)) { S.add(Math.round(Math.abs(v) * 100) / 100); S.add(Math.round(Math.abs(v) * 10) / 10); S.add(Math.round(Math.abs(v))); } };
-  [reg.atual, reg.proj, reg.ant, reg.est?.surpresa, reg.est?.z, reg.est?.n].forEach(add);
+  [
+    reg.atual, reg.proj, reg.ant, reg.est?.surpresa, reg.est?.z, reg.est?.n,
+    // P-02: incluir variações calculadas pelo motor e revisões do anterior
+    reg.mudanca?.mudanca_efetiva?.valor,
+    reg.mudanca?.mudanca_efetiva?.contra_anterior_original,
+    reg.mudanca?.variacao_pct_sobre_anterior,
+    reg.mudanca?.revisao?.diferenca,
+    reg.mudanca?.revisao?.anterior_original,
+  ].forEach(add);
+  // P-02: metas oficiais de inflação do banco central do país (ex.: 2% do BOJ/Fed/BCE)
+  const metas = METAS_INFLACAO_BC[String(reg.p || '').toUpperCase()];
+  if (metas) metas.forEach(add);
+  // P-04: números da série histórica recente enviada no payload
+  if (reg.serie_historica_recente) {
+    const sh = reg.serie_historica_recente;
+    [sh.amostra, sh.media_6m, sh.min_6m, sh.max_6m, sh.media_12m].forEach(add);
+    lista(sh.ultimas_leituras).forEach((x) => { add(x.atual); add(x.ant); add(x.proj); });
+  }
+  // P-05: números dos indicadores associados consolidados no mesmo lote
+  lista(reg.relacao?.associados).forEach((a) => {
+    add(a.atual); add(a.ant); add(a.proj); add(a.variacao_pct); add(a.delta);
+  });
   lista(reg.reacao).forEach((x) => add(x.v));
   lista(reg.hist?.ativos).forEach((x) => {
     add(x.mediana); add(x.amostra); add(x.sobe);
@@ -828,6 +908,8 @@ async function leituraConselho(env, reg, memo) {
     eventos_relacionados: reg.relacao || null,
     eventos_concorrentes: lista(reg.eventos_concorrentes),
     reacao_agora: reg.reacao, historico_mesmo_sentido: reg.hist, memoria_do_conselheiro: memo,
+    serie_historica_recente: reg.serie_historica_recente || null,
+    validacao_cruzada_fonte: { realizada: false, fonte_primaria: reg.fonte || 'TradingView' },
     dossie_economico: reg.dossie_economico || null,
     ativos_referencia_pais: ATIVOS_REF_PAIS[reg.p] || ATIVOS_REF_PAIS.US,
     ativos_validos_para_direcao: ATIVOS.map((a) => a.k), evento_grande: reg.grande,
@@ -888,7 +970,11 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     if (lockObj?.fase === 'montando' && ms - Number(lockObj.em || 0) < 120e3) continue;
     const t = Date.parse(e.em);
     let ev = null;
-    try { ev = (await calendario(f, t - 3600e3, t + 3600e3, e.p)).map(eventoTV).find((x) => x && (x.id === String(e.id) || (x.orig === e.orig && x.em === e.em))); } catch { /* tenta na próxima rodada */ }
+    let calEventos = [];
+    try {
+      calEventos = (await calendario(f, t - 3600e3, t + 3600e3, e.p)).map(eventoTV).filter(Boolean);
+      ev = calEventos.find((x) => x.id === String(e.id) || (x.orig === e.orig && x.em === e.em)) || null;
+    } catch { /* tenta na próxima rodada */ }
     if ((!ev || ev.atual == null) && e.p === 'BR' && VAR_IPCA_IBGE[e.orig]) {
       ibge ||= ipcaIbge(f, periodoReferencia(e.em)).catch(() => null);
       ev = completarIpcaIbge(e, ev, await ibge);
@@ -909,23 +995,44 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     } catch { /* índice é extra */ }
     const preReg = await env.NEWS_CACHE.get(KV_PRE + e.id, 'json').catch(() => null);
     const preSnap = preReg?.snap;
-    const reacao = preSnap ? reacaoAgora(preSnap, itensMercado(await merc()), t) : [];
-    const ativosEv = [...new Set([...selecionarAtivosContextuais({ ...ev, t: e.t || ev.orig }), 'dxy', 'us10y', 'spx'])].slice(0, 8);
+    const ativosContextuais = selecionarAtivosContextuais({ ...ev, t: e.t || ev.orig });
+    const reacao = preSnap
+      ? reacaoAgora(preSnap, itensMercado(await merc()), t, { ativosPrioritarios: ativosContextuais, filtrarInativos: true, maxAtivos: 6 })
+      : [];
+    const ativosEv = [...new Set([...ativosContextuais, 'dxy', 'us10y', 'spx'])].slice(0, 8);
     let histC = null;
     if (est.z != null && Math.abs(est.z) >= 0.15) {
       const series = {};
-      const alvos = ATIVOS.filter((a) => ativosEv.includes(a.k));
+      const alvos = ATIVOS.filter((a) => ativosEv.includes(a.k) && a.y);
       await Promise.all(alvos.map(async (a) => { series[a.k] = await serieDiaria(env, f, a.y).catch(() => null); }));
       histC = historicoCondicional(hist, est, series, ativosEv);
     }
     const { dossie10, macroGlobal } = await carregarContextoCentralV1551(f).catch(() => ({ dossie10: null, macroGlobal: null }));
     const validacao = validarDadoMacro({ ...ev, t: e.t || ev.orig }, hist, reacao);
     const mudanca = analisarMudancaEconomica({ ...ev, t: e.t || ev.orig }, hist, est);
-    const relacao = { consolidado: grupo.consolidado, evitou_dupla_contagem: grupo.evitou_dupla_contagem, associados: grupo.associados.map((a) => ({ id: a.id, t: a.t || a.orig, orig: a.orig, em: a.em })), resumo_relacao: grupo.resumo_relacao };
+    const associadosEnriquecidos = grupo.associados.map((a) => {
+      const evA = calEventos.find((x) => x.id === String(a.id) || (x.orig === a.orig && x.em === a.em)) || null;
+      const atualA = evA?.atual ?? a.atual ?? null;
+      const antA = evA?.ant ?? a.ant ?? null;
+      const projA = evA?.proj ?? a.proj ?? null;
+      const deltaA = atualA != null && antA != null ? Math.round((atualA - antA) * 1e6) / 1e6 : null;
+      return {
+        id: a.id, t: a.t || a.orig, orig: a.orig, em: a.em,
+        ...(atualA != null ? { atual: atualA } : {}),
+        ...(antA != null ? { ant: antA } : {}),
+        ...(projA != null ? { proj: projA } : {}),
+        ...(deltaA != null ? { delta: deltaA } : {}),
+        un: evA?.un || a.un || '',
+      };
+    });
+    const relacao = { consolidado: grupo.consolidado, evitou_dupla_contagem: grupo.evitou_dupla_contagem, associados: associadosEnriquecidos, resumo_relacao: grupo.resumo_relacao };
+    const serie_historica_recente = resumirSerieHistorica(hist, 12);
     const reg = {
       id: String(e.id), p: ev.p, t: e.t || ev.orig, orig: ev.orig, em: ev.em || e.em, per: ev.per, fonte: ev.fonte,
       atual: ev.atual, proj: ev.proj, ant: ev.ant, un: ev.un, escala: ev.escala,
-      est, mudanca, relacao, eventos_concorrentes: concorrentes, reacao, hist: histC, validacao,
+      est, mudanca, relacao, eventos_concorrentes: concorrentes, reacao, hist: histC,
+      ...(serie_historica_recente ? { serie_historica_recente } : {}),
+      validacao,
       ...(preReg ? { pre_evento: { ...(preReg.pre_evento || {}), snap: preSnap || null } } : {}),
       grande: GRANDE.test(ev.orig), modo: 'pos_divulgacao', votos: { up: 0, down: 0 },
     };
@@ -943,6 +1050,11 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     }
     await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify([reg, ...regs.filter((r) => r.id !== reg.id)].slice(0, MAX_LISTA))).catch(() => {});
     await env.NEWS_CACHE.put(lock, JSON.stringify({ em: ms, enviado, atual: ev.atual, modo: 'pos_divulgacao' }), { expirationTtl: 30 * 86400 }).catch(() => {});
+    for (const assoc of associadosEnriquecidos) {
+      if (assoc.atual != null) {
+        await env.NEWS_CACHE.put(KV_ENV + assoc.id, JSON.stringify({ em: ms, enviado, atual: assoc.atual, consolidado_em: String(e.id), modo: 'pos_divulgacao' }), { expirationTtl: 30 * 86400 }).catch(() => {});
+      }
+    }
     feitos.push({ id: e.id, status: enviado ? 'enviado' : 'registrado' });
     // v1466: um dado completo por rodada. Dois na mesma rodada passavam do limite de requisições do Worker
     // ("Too many subrequests") e o Telegram falhava; o próximo sai na rodada seguinte, 2 minutos depois.

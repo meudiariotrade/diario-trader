@@ -30,6 +30,20 @@ const INSTITUICAO_PADRAO = Object.freeze({
   CN: 'NBS / People’s Bank of China (PBoC)',
 });
 
+/** P-07: Metas oficiais de inflação dos principais bancos centrais. */
+export const METAS_BC_DETALHE = Object.freeze({
+  US: { bc: 'Federal Reserve (Fed)', meta_pct: 2.0, descricao: '2,0% ao ano (PCE no longo prazo)' },
+  JP: { bc: 'Bank of Japan (BOJ)', meta_pct: 2.0, descricao: '2,0% ao ano (estabilidade de preços)' },
+  EU: { bc: 'Banco Central Europeu (BCE)', meta_pct: 2.0, descricao: '2,0% ao ano (meta simétrica)' },
+  DE: { bc: 'Banco Central Europeu (BCE)', meta_pct: 2.0, descricao: '2,0% ao ano (meta simétrica da Zona do Euro)' },
+  GB: { bc: 'Bank of England (BoE)', meta_pct: 2.0, descricao: '2,0% ao ano (CPI)' },
+  BR: { bc: 'Banco Central do Brasil (BCB)', meta_pct: 3.0, banda_inf_pct: 1.5, banda_sup_pct: 4.5, descricao: '3,0% ao ano (±1,5 p.p.)' },
+  CN: { bc: 'People’s Bank of China (PBoC)', meta_pct: 3.0, descricao: 'cerca de 3,0% ao ano (referência oficial)' },
+  CA: { bc: 'Bank of Canada (BoC)', meta_pct: 2.0, banda_inf_pct: 1.0, banda_sup_pct: 3.0, descricao: '2,0% ao ano (faixa 1%–3%)' },
+  AU: { bc: 'Reserve Bank of Australia (RBA)', meta_pct: 2.5, banda_inf_pct: 2.0, banda_sup_pct: 3.0, descricao: '2,0%–3,0% ao ano' },
+  CH: { bc: 'Swiss National Bank (SNB)', meta_pct: 2.0, descricao: 'abaixo de 2,0% ao ano' },
+});
+
 /** Identifica a chave do indicador no dossie-macro-10.json a partir do país e título do evento. */
 export function mapearIndicadorDossieV1551(ev) {
   const p = String(ev?.p || ev?.codigo_pais || '').toUpperCase();
@@ -70,11 +84,21 @@ export function extrairContextoPaisV1551(paisIso2, macroGlobal = null, surpPais 
     inflacao_12m_pct: g?.infl?.v ?? null,
     inflacao_periodo: g?.infl?.per || null,
     inflacao_fonte: g?.infl?.fonte || null,
+    inflacao_status: g?.infl?.status || null,
+    inflacao_idade_meses: g?.infl?.idade_meses ?? null,
     desemprego_pct: g?.des?.v ?? null,
     pib_var_pct: g?.pib?.v ?? null,
     pib_periodo: g?.pib?.per || null,
     divida_pib_pct: g?.divida?.v ?? null,
     juro_real_pct: g?.juroReal?.v ?? null,
+    juro_real_tipo: g?.juroReal?.tipo || (g?.juroReal?.v != null ? 'ex_post' : null),
+    juro_real_periodo: g?.juroReal?.per || g?.infl?.per || null,
+    juro_real_metodologia: g?.juroReal?.metodologia || null,
+    juro_real_defasagem_temporal: Boolean(g?.juros?.per && g?.infl?.per && g.juros.per !== g.infl.per),
+    juro_real_ex_ante: g?.juroRealExAnte
+      ? { disponivel: Boolean(g.juroRealExAnte.disponivel), valor_pct: g.juroRealExAnte.v ?? null, motivo: g.juroRealExAnte.motivo || null }
+      : { disponivel: false, valor_pct: null, motivo: 'expectativa_12m_indisponivel' },
+    meta_inflacao_bc: METAS_BC_DETALHE[p] || null,
     indice_surpresa_90d: sp?.v ?? null,
     surpresas_90d_n: sp?.n ?? 0,
     surpresas_90d_acima: sp?.acima ?? 0,
@@ -144,10 +168,39 @@ export function construirDossieEconomicoV1551(reg, deps = {}) {
         nota: 'Indicador fora da cesta de 10 séries longas oficiais; histórico baseado no calendário TradingView.',
       };
 
-  const C_contexto_macro = ctxPais || {
-    pais_iso2: p,
-    nota: 'Contexto macro-global indisponível para este país nesta rodada.',
-  };
+  // P-07: Quando o indicador divulgado é taxa anual de inflação e há taxa básica vigente,
+  // calcula proxy de juro real ex post (Fisher) rotulado explicitamente como proxy, nunca taxa oficial universal.
+  let proxyJuroRealExPost = null;
+  if (
+    ctxPais?.juros_basicos_pct != null
+    && mud?.natureza === 'inflacao'
+    && mud?.tipo_metrica === 'taxa_anual'
+    && reg?.atual != null
+    && Number.isFinite(Number(reg.atual))
+    && Number(reg.atual) > -90
+  ) {
+    const j = Number(ctxPais.juros_basicos_pct) / 100;
+    const inf = Number(reg.atual) / 100;
+    const fisherProxy = Math.round((((1 + j) / (1 + inf)) - 1) * 10000) / 100;
+    proxyJuroRealExPost = {
+      valor_pct: fisherProxy,
+      tipo: 'proxy_ex_post_indicador_atual',
+      metodologia: 'fisher_expost_proxy',
+      juros_basicos_pct: Number(ctxPais.juros_basicos_pct),
+      juros_periodo: ctxPais.juros_periodo || null,
+      inflacao_indicador_pct: Number(reg.atual),
+      inflacao_indicador_nome: reg.t || reg.orig || '',
+      aviso: 'Proxy de juro real ex post calculado sobre o indicador de inflação divulgado; não representa medida oficial universal de juro real nem substitui o juro real ex ante.',
+    };
+  }
+
+  const C_contexto_macro = ctxPais
+    ? { ...ctxPais, ...(proxyJuroRealExPost ? { proxy_juro_real_ex_post: proxyJuroRealExPost } : {}) }
+    : {
+        pais_iso2: p,
+        meta_inflacao_bc: METAS_BC_DETALHE[p] || null,
+        nota: 'Contexto macro-global indisponível para este país nesta rodada.',
+      };
 
   const D_reacao_mercados = {
     reacao_atual: Array.isArray(reg?.reacao) ? reg.reacao : [],
@@ -220,7 +273,9 @@ export function numerosDossieV1551(dossie) {
   const c = dossie.C_contexto_macro || {};
   [c.juros_basicos_pct, c.ciclo_6m_pb, c.ciclo_12m_pb, c.inflacao_12m_pct, c.desemprego_pct,
     c.pib_var_pct, c.divida_pib_pct, c.juro_real_pct, c.indice_surpresa_90d, c.surpresas_90d_n,
-    c.surpresas_90d_acima, c.surpresas_90d_abaixo].forEach(add);
+    c.surpresas_90d_acima, c.surpresas_90d_abaixo,
+    c.meta_inflacao_bc?.meta_pct, c.meta_inflacao_bc?.banda_inf_pct, c.meta_inflacao_bc?.banda_sup_pct,
+    c.proxy_juro_real_ex_post?.valor_pct].forEach(add);
   const h = dossie.D_reacao_mercados?.historico_condicional;
   if (h?.ativos) {
     for (const a of h.ativos) {

@@ -153,7 +153,7 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
    try{
     const output=await env.AI.run(cfId,{
      messages:[{role:'system',content:instruction},{role:'user',content:prompt}],
-     max_tokens:material?6500:estruturado?1800:1400,temperature:0.3
+     max_tokens:material?6500:estruturado?2400:1400,temperature:0.3
     });
     const bruto=typeof output==='string'?output:(output?.response||output?.choices?.[0]?.message?.content||'');
     const limpo=String(bruto||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();

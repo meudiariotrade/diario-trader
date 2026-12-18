@@ -8,7 +8,7 @@ import { conferirNumerosV1048 } from './aurea-qualidade-v1048.mjs';
 
 export const ATIVOS_DIRECAO = Object.freeze([
   'dolar', 'dxy', 'us2y', 'us10y', 'ouro', 'spx', 'nasdaq', 'ibov', 'btc',
-  'usdjpy', 'nikkei', 'eurusd', 'stoxx', 'gbpusd', 'usdcny',
+  'usdjpy', 'jp10y', 'nikkei', 'eurusd', 'stoxx', 'gbpusd', 'usdcny',
 ]);
 export const CLASSIFICACOES_REACAO = Object.freeze(['CONFIRMAÇÃO', 'DIVERGÊNCIA', 'CONFLITO MACRO', 'REAÇÃO INCOMPLETA']);
 
@@ -40,16 +40,53 @@ export const SISTEMA_SCHWARTZ = 'Você é Schwartz, Economista Macro sênior do 
   + '"conclusao" (o que realmente mudou, significado macro, viés predominante, o que ainda precisa ser confirmado, sem repetir blocos anteriores). '
   + 'VEREDITO DOS ATIVOS ("veredito_ativos"): use CONFIRMA, CONTRADIZ ou INCONCLUSIVO (nunca afirme que um único ativo invalida uma divulgação econômica). '
   + 'MUNGER — O QUE PODE DAR ERRADO: aponte riscos concretos e específicos do evento em "munger.riscos_concretos" (ausência de consenso, revisões do anterior, eventos simultâneos contaminando a reação, fatores exógenos, desaceleração pontual vs persistência); nunca use frases genéricas vazias. '
-  + 'ESTRUTURA SCHWARTZ 2.0 + MUNGER INDEPENDENTE: preencha também opcionalmente "estrutura_10" (fato, surpresa, mudanca_economica, interpretacao, impacto_mercados, cenarios, confirmacao, invalidacao, conclusao, acompanhamento) e "munger" (premissa_mais_fragil, erro_possivel, informacao_faltante, explicacao_alternativa, cenario_invalidacao, risco_causalidade, riscos_concretos, resumo) questionando ativamente a leitura do Schwartz sem inventar riscos quando faltar base. '
+  + 'CONTRATO ENXUTO SCHWARTZ + MUNGER: concentre o orçamento de saída em "estrutura_4" (fato, interpretacao, reacao_mercado, conclusao) e "munger" (premissa_mais_fragil, riscos_concretos, resumo), sem duplicar texto em "estrutura_10". Ao citar juro real, distinga explicitamente juro real ex post (incluindo proxy sobre o indicador atual quando houver) de juro real ex ante. '
   + 'A direção é a sua leitura para o fechamento de HOJE do ativo mais diretamente afetado; ela será conferida pelo código no fim do dia e em D+1 e D+5.';
 
-const txt = (x, n) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+const RE_ABREV_PT = /\b(p\.p\.|vs\.|ex\.|etc\.|a\.a\.|m\.m\.|s\.a\.|n\.s\.a\.|u\.s\.)/gi;
 const RE_PRE_EVENTO = /(?:será\s+confirmad[oa]\s+às|aguarda(?:ndo)?\s+(?:a\s+)?publica[çc][ãa]o|assim\s+que\s+o\s+relat[óo]rio\s+sair|espera(?:ndo)?\s+(?:a\s+)?divulga[çc][ãa]o)/i;
+
+/** P-01: Corta texto preservando fronteira de frase (ou palavra) sem truncar no meio da palavra. */
+export function cortarFrase(texto, lim = 360) {
+  const s = typeof texto === 'string' ? texto.replace(/\s+/g, ' ').trim() : '';
+  if (!s || s.length <= lim) return s;
+  const sub = s.slice(0, lim + 1);
+  // Protege abreviações conhecidas e decimais para localizar o último ponto final real
+  const mascarado = sub
+    .replace(RE_ABREV_PT, (m) => m.replace(/\./g, '_'))
+    .replace(/(\d)\.(\d)/g, '$1_$2');
+  const mFim = [...mascarado.matchAll(/[.!?](?=\s|$)/g)];
+  if (mFim.length) {
+    const ultimo = mFim[mFim.length - 1].index;
+    if (ultimo >= Math.floor(lim * 0.45)) return s.slice(0, ultimo + 1).trim();
+  }
+  const cortePalavra = sub.slice(0, lim).replace(/\s+\S*$/, '').replace(/[,;:\-—]+$/, '').trim();
+  if (!cortePalavra) return s.slice(0, lim).trim();
+  return /[.!?]$/.test(cortePalavra) ? cortePalavra : `${cortePalavra}.`;
+}
+
+const txt = (x, n) => cortarFrase(x, n);
+
+/** P-02: Divide frases sem quebrar abreviações como "p.p.", "vs.", "a.a.", "m.m.". */
+export function dividirFrasesSeguras(texto) {
+  const s = String(texto || '').trim();
+  if (!s) return [];
+  const mapa = [];
+  const protegido = s.replace(RE_ABREV_PT, (m) => {
+    const tok = `__ABREV_${mapa.length}__`;
+    mapa.push(m);
+    return tok;
+  });
+  return protegido
+    .split(/(?<=[.!?])\s+/)
+    .map((f) => f.replace(/__ABREV_(\d+)__/g, (_, i) => mapa[Number(i)] || ''))
+    .filter(Boolean);
+}
 
 /** Corta frases com número que não veio do código ou com linguagem pré-evento no modo pós-dado. */
 export function limparTexto(texto, numeros) {
-  const s = conferirNumerosV1048(txt(texto, 900), numeros);
-  return s.split(/(?<=[.!?])\s+/).filter((f) => f && !f.includes('(nº não conferido)') && !RE_PRE_EVENTO.test(f)).join(' ').trim();
+  const s = conferirNumerosV1048(txt(texto, 1400), numeros);
+  return dividirFrasesSeguras(s).filter((f) => f && !f.includes('(nº não conferido)') && !RE_PRE_EVENTO.test(f)).join(' ').trim();
 }
 
 function normalizarClassificacao(v) {
@@ -139,8 +176,8 @@ export function normalizarLeitura(raw, numeros, grande, ctx = null) {
   if (texto.length < 40) return null;
   const d = raw.direcao && typeof raw.direcao === 'object' ? raw.direcao : null;
   const direcao = d && ATIVOS_DIRECAO.includes(d.ativo) && ['sobe', 'cai'].includes(d.sentido) ? { ativo: d.ativo, sentido: d.sentido } : null;
-  const interpretacao = limparTexto(raw.interpretacao, numeros).slice(0, 420);
-  const conclusao = limparTexto(raw.conclusao, numeros).slice(0, 360);
+  const interpretacao = cortarFrase(limparTexto(raw.interpretacao, numeros), 420);
+  const conclusao = cortarFrase(limparTexto(raw.conclusao, numeros), 360);
   let classificacao_reacao = normalizarClassificacao(raw.classificacao_reacao);
 
   const validacaoIA = ctx ? validarErrosIA(raw, ctx) : { ok: true, bloqueios: [], alertas: [] };
@@ -155,7 +192,7 @@ export function normalizarLeitura(raw, numeros, grande, ctx = null) {
   let estrutura_10 = null;
   if (raw.estrutura_10 && typeof raw.estrutura_10 === 'object') {
     const e10 = raw.estrutura_10;
-    const limpaCampo = (k, lim = 360) => limparTexto(e10[k], numeros).slice(0, lim);
+    const limpaCampo = (k, lim = 360) => cortarFrase(limparTexto(e10[k], numeros), lim);
     const obj = {
       fato: limpaCampo('fato'),
       surpresa: limpaCampo('surpresa'),
@@ -175,10 +212,10 @@ export function normalizarLeitura(raw, numeros, grande, ctx = null) {
   if (raw.estrutura_4 && typeof raw.estrutura_4 === 'object') {
     const e4 = raw.estrutura_4;
     const obj4 = {
-      fato: limparTexto(e4.fato, numeros).slice(0, 360),
-      interpretacao: limparTexto(e4.interpretacao, numeros).slice(0, 480),
-      reacao_mercado: limparTexto(e4.reacao_mercado, numeros).slice(0, 420),
-      conclusao: limparTexto(e4.conclusao, numeros).slice(0, 360),
+      fato: cortarFrase(limparTexto(e4.fato, numeros), 360),
+      interpretacao: cortarFrase(limparTexto(e4.interpretacao, numeros), 480),
+      reacao_mercado: cortarFrase(limparTexto(e4.reacao_mercado, numeros), 420),
+      conclusao: cortarFrase(limparTexto(e4.conclusao, numeros), 360),
     };
     if (Object.values(obj4).some(Boolean)) estrutura_4 = obj4;
   }
@@ -190,17 +227,17 @@ export function normalizarLeitura(raw, numeros, grande, ctx = null) {
   if (raw.munger && typeof raw.munger === 'object') {
     const m = raw.munger;
     const riscos = Array.isArray(m.riscos_concretos)
-      ? m.riscos_concretos.map((x) => limparTexto(x, numeros).slice(0, 240)).filter(Boolean).slice(0, 4)
+      ? m.riscos_concretos.map((x) => cortarFrase(limparTexto(x, numeros), 240)).filter(Boolean).slice(0, 4)
       : [];
     const obj = {
-      premissa_mais_fragil: limparTexto(m.premissa_mais_fragil, numeros).slice(0, 260),
-      erro_possivel: limparTexto(m.erro_possivel, numeros).slice(0, 260),
-      informacao_faltante: limparTexto(m.informacao_faltante, numeros).slice(0, 260),
-      explicacao_alternativa: limparTexto(m.explicacao_alternativa, numeros).slice(0, 260),
-      cenario_invalidacao: limparTexto(m.cenario_invalidacao, numeros).slice(0, 260),
-      risco_causalidade: limparTexto(m.risco_causalidade, numeros).slice(0, 260),
+      premissa_mais_fragil: cortarFrase(limparTexto(m.premissa_mais_fragil, numeros), 260),
+      erro_possivel: cortarFrase(limparTexto(m.erro_possivel, numeros), 260),
+      informacao_faltante: cortarFrase(limparTexto(m.informacao_faltante, numeros), 260),
+      explicacao_alternativa: cortarFrase(limparTexto(m.explicacao_alternativa, numeros), 260),
+      cenario_invalidacao: cortarFrase(limparTexto(m.cenario_invalidacao, numeros), 260),
+      risco_causalidade: cortarFrase(limparTexto(m.risco_causalidade, numeros), 260),
       ...(riscos.length ? { riscos_concretos: riscos } : {}),
-      resumo: limparTexto(m.resumo || m.premissa_mais_fragil, numeros).slice(0, 260),
+      resumo: cortarFrase(limparTexto(m.resumo || m.premissa_mais_fragil, numeros), 260),
     };
     if (obj.premissa_mais_fragil || obj.resumo || riscos.length) munger = obj;
   }
@@ -215,10 +252,10 @@ export function normalizarLeitura(raw, numeros, grande, ctx = null) {
     ...(estrutura_10 ? { estrutura_10 } : {}),
     ...(munger ? { munger } : {}),
     ...(validacaoIA.bloqueios.length || validacaoIA.alertas.length ? { guardrails: [...validacaoIA.bloqueios, ...validacaoIA.alertas] } : {}),
-    confirma: limparTexto(raw.confirma, numeros).slice(0, 260),
-    invalida: limparTexto(raw.invalida, numeros).slice(0, 260),
+    confirma: cortarFrase(limparTexto(raw.confirma, numeros), 260),
+    invalida: cortarFrase(limparTexto(raw.invalida, numeros), 260),
     direcao,
-    risco: grande ? limparTexto(raw.risco || munger?.premissa_mais_fragil, numeros).slice(0, 260) : '',
+    risco: grande ? cortarFrase(limparTexto(raw.risco || munger?.premissa_mais_fragil, numeros), 260) : '',
     conselheiro: 'schwartz', ia: true,
   };
 }
@@ -249,7 +286,7 @@ export function normalizarSemana(raw, numeros) {
   if (!raw || typeof raw !== 'object') return null;
   const texto = limparTexto(raw.texto, numeros);
   if (texto.length < 40) return null;
-  return { texto, confirma: limparTexto(raw.confirma, numeros).slice(0, 260), invalida: limparTexto(raw.invalida, numeros).slice(0, 260), conselheiro: 'dalio', ia: true };
+  return { texto, confirma: cortarFrase(limparTexto(raw.confirma, numeros), 260), invalida: cortarFrase(limparTexto(raw.invalida, numeros), 260), conselheiro: 'dalio', ia: true };
 }
 
 export async function leituraSemanaV1317(env, payload, numeros, deps = {}) {

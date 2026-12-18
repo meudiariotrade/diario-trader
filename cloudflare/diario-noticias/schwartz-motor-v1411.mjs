@@ -183,6 +183,12 @@ export function analisarMudancaEconomica(ev, hist = [], est = null) {
   const deltaContraOriginal = atual != null && antOriginal != null ? Math.round((atual - antOriginal) * 1e6) / 1e6 : null;
   const houveMudanca = deltaEfetivo != null && Math.abs(deltaEfetivo) >= 1e-6;
 
+  // P-03: Classificar tipo de métrica ANTES de rotular aceleração/desaceleração inflacionária
+  const tipoMetrica = classificarTipoMetrica(ev);
+  const variacaoPctSobreAnterior = tipoMetrica === 'nivel_indice' && atual != null && baseAnterior != null && Math.abs(baseAnterior) > 1e-6
+    ? Math.round(((atual - baseAnterior) / Math.abs(baseAnterior)) * 10000) / 100
+    : null;
+
   let direcaoEconomica = 'indeterminada';
   let implicacaoMonetaria = 'Avaliação condicional sujeita ao contexto macroeconômico do país e à reação dos ativos.';
   if (deltaEfetivo != null) {
@@ -190,21 +196,48 @@ export function analisarMudancaEconomica(ev, hist = [], est = null) {
       direcaoEconomica = 'manutencao';
       implicacaoMonetaria = natureza === 'juros_decisao'
         ? 'Manutenção da taxa básica de juros sem alteração no nível nominal.'
-        : 'Estabilidade na margem em relação ao período anterior.';
+        : (natureza === 'inflacao' && tipoMetrica === 'taxa_anual'
+          ? `Estabilidade da taxa anual em ${fmtValorMotor(atual, un, escala)} frente ao período anterior; leitura monetária depende da distância à meta oficial do banco central e dos núcleos.`
+          : 'Estabilidade na margem em relação ao período anterior.');
     } else if (natureza === 'juros_decisao' || natureza === 'juros_operacional') {
       direcaoEconomica = deltaEfetivo > 0 ? 'aperto_monetario' : 'afrouxamento_monetario';
       implicacaoMonetaria = deltaEfetivo > 0
         ? `Houve aperto monetário efetivo de ${fmtDelta(deltaEfetivo, un, escala)}${surpresaZero ? ', ainda que totalmente em linha com a expectativa do mercado' : ''}.`
         : `Houve afrouxamento monetário efetivo de ${fmtDelta(deltaEfetivo, un, escala)}${surpresaZero ? ', ainda que totalmente em linha com a expectativa do mercado' : ''}.`;
     } else if (natureza === 'inflacao') {
-      direcaoEconomica = deltaEfetivo > 0 ? 'aceleracao_inflacionaria' : 'desaceleracao_inflacionaria';
-      implicacaoMonetaria = surpresaSentido === 'abaixo_consenso'
-        ? 'Sinal desinflacionário frente ao consenso; pode aliviar prêmios na curva de juros, sem implicar automaticamente corte imediato de juros.'
-        : surpresaSentido === 'acima_consenso'
-        ? 'Pressão inflacionária acima do consenso; tende a reduzir espaço para afrouxamento monetário, condicionado aos núcleos e à atividade.'
-        : (deltaEfetivo > 0
-          ? 'Aceleração inflacionária na margem em relação ao período anterior, exigindo acompanhamento de núcleos e expectativas.'
-          : 'Desaceleração inflacionária na margem em relação ao período anterior, mas política monetária depende de persistência.');
+      if (tipoMetrica === 'nivel_indice') {
+        const pctLabel = variacaoPctSobreAnterior != null ? ` (${sinal(variacaoPctSobreAnterior, 2)}% sobre o anterior)` : '';
+        direcaoEconomica = deltaEfetivo > 0 ? 'alta_nivel_indice' : 'queda_nivel_indice';
+        implicacaoMonetaria = deltaEfetivo > 0
+          ? `Avanço pontual no nível absoluto do índice de preços${pctLabel}; isoladamente, não comprova aceleração inflacionária persistente sem checar taxas anuais, núcleos e histórico recente.`
+          : `Recuo pontual no nível absoluto do índice de preços${pctLabel}; isoladamente, não comprova desinflação estrutural sem checar taxas anuais, núcleos e histórico recente.`;
+      } else if (tipoMetrica === 'taxa_mensal') {
+        if (atual < 0) {
+          direcaoEconomica = 'deflacao_mensal';
+          implicacaoMonetaria = 'Leitura mensal negativa (deflação na margem), mas uma única observação mensal não comprova tendência deflacionária estrutural.';
+        } else if (Math.abs(atual) < 1e-6 && deltaEfetivo < 0) {
+          direcaoEconomica = 'estabilidade_mensal_apos_alta';
+          implicacaoMonetaria = 'Estabilidade de preços na margem (0,00% no mês) após alta no período anterior; sinaliza perda pontual de ímpeto, mas não configura deflação nem comprova desaceleração inflacionária estrutural isoladamente.';
+        } else if (deltaEfetivo < 0) {
+          direcaoEconomica = 'desaceleracao_mensal_pontual';
+          implicacaoMonetaria = 'Moderação pontual na taxa mensal frente ao mês anterior; uma única observação mensal isolada não comprova tendência estrutural de desinflação.';
+        } else {
+          direcaoEconomica = 'aceleracao_mensal_pontual';
+          implicacaoMonetaria = 'Avanço pontual na taxa mensal frente ao mês anterior; exige confirmação em núcleos e trajetória de vários meses antes de caracterizar persistência.';
+        }
+      } else if (atual < 0) {
+        direcaoEconomica = 'deflacao_anual';
+        implicacaoMonetaria = 'Taxa anual em território negativo (deflação), exigindo avaliação da persistência e da resposta potencial do banco central.';
+      } else {
+        direcaoEconomica = deltaEfetivo > 0 ? 'aceleracao_inflacionaria' : 'desaceleracao_inflacionaria';
+        implicacaoMonetaria = surpresaSentido === 'abaixo_consenso'
+          ? 'Sinal desinflacionário frente ao consenso; pode aliviar prêmios na curva de juros, sem implicar automaticamente corte imediato de juros.'
+          : surpresaSentido === 'acima_consenso'
+          ? 'Pressão inflacionária acima do consenso; tende a reduzir espaço para afrouxamento monetário, condicionado aos núcleos e à atividade.'
+          : (deltaEfetivo > 0
+            ? 'Aceleração inflacionária na margem em relação ao período anterior, exigindo acompanhamento de núcleos, expectativas e série histórica.'
+            : 'Desaceleração inflacionária na margem em relação ao período anterior, sem comprovar tendência estrutural isoladamente.');
+      }
     } else if (natureza === 'emprego') {
       const ehDesemprego = /unemploy|desemprego|jobless/i.test(`${ev?.orig || ''} ${ev?.t || ''}`);
       const fortaleceu = ehDesemprego ? deltaEfetivo < 0 : deltaEfetivo > 0;
@@ -230,11 +263,6 @@ export function analisarMudancaEconomica(ev, hist = [], est = null) {
       resumoMudanca = `Mudança efetiva de ${fmtDelta(deltaEfetivo, un, escala)} frente ao anterior (${fmtValorMotor(baseAnterior, un, escala)} → ${fmtValorMotor(atual, un, escala)}). ${implicacaoMonetaria}`;
     }
   }
-
-  const tipoMetrica = classificarTipoMetrica(ev);
-  const variacaoPctSobreAnterior = tipoMetrica === 'nivel_indice' && atual != null && baseAnterior != null && Math.abs(baseAnterior) > 1e-6
-    ? Math.round(((atual - baseAnterior) / Math.abs(baseAnterior)) * 10000) / 100
-    : null;
   let notaMetrica = '';
   if (tipoMetrica === 'nivel_indice') {
     const pctTxt = variacaoPctSobreAnterior != null ? ` (variação comparável de ${sinal(variacaoPctSobreAnterior, 2)}% frente ao anterior)` : '';
@@ -319,8 +347,8 @@ const REGRAS_RELACAO = [
   {
     familia: 'cpi_bloco_inflacao',
     pais: '*',
-    principal: /\b(cpi\s+yoy|ipca\s+mensal|ipca\s+12|consumer\s+price\s+index\s+yoy|pce\s+price\s+index\s+yoy)\b/i,
-    operacional: /\b(core\s+cpi|cpi\s+mom|core\s+pce|pce\s+mom|n[úu]cleo\s+do\s+ipca|cpi\s+nsa)\b/i,
+    principal: /\b(cpi\s+yoy|cpi\s+index|inflation\s+rate\s+yoy|ipca\s+mensal|ipca\s+12|consumer\s+price\s+index\s+yoy|pce\s+price\s+index\s+yoy)\b/i,
+    operacional: /\b(core\s+cpi|cpi\s+ex\s+fresh\s+food|cpi\s+ex\s+(?:all\s+)?food\s+and\s+energy|cpi\s+mom|cpi\s+s\.a\.|cpi\s+n\.s\.a\.|core\s+pce|pce\s+mom|n[úu]cleo\s+do\s+ipca|cpi\s+nsa|inflation\s+rate\s+mom)\b/i,
     descricao: 'Pacote de inflação (índice cheio e núcleos divulgados simultaneamente).',
   },
   {
@@ -562,10 +590,14 @@ export function selecionarAtivosContextuais(ev) {
   const nat = detectarNaturezaIndicador(ev);
 
   if (p === 'JP') {
-    return ['usdjpy', 'nikkei', 'dxy', 'us10y', 'spx', 'ouro'];
+    return (nat === 'inflacao' || nat === 'juros_decisao' || nat === 'juros_operacional')
+      ? ['usdjpy', 'jp10y', 'nikkei', 'dxy', 'us10y', 'ouro']
+      : ['usdjpy', 'nikkei', 'jp10y', 'dxy', 'spx', 'ouro'];
   }
   if (p === 'EU' || p === 'DE') {
-    return ['eurusd', 'stoxx', 'dxy', 'us10y', 'spx', 'ouro'];
+    return (nat === 'inflacao' || nat === 'juros_decisao' || nat === 'juros_operacional')
+      ? ['eurusd', 'us10y', 'stoxx', 'dxy', 'ouro', 'spx']
+      : ['eurusd', 'stoxx', 'dxy', 'us10y', 'spx', 'ouro'];
   }
   if (p === 'GB') {
     return ['gbpusd', 'dxy', 'us10y', 'spx', 'ouro'];
