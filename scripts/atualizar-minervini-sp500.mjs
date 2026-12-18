@@ -11,6 +11,7 @@ import {fileURLToPath} from 'node:url';
 const require=createRequire(import.meta.url);
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const Engine=require('../src/analysis/tecnico-engine.js');
+const Canon=require('../src/analysis/estrategias-canonicas-v1585.js');
 const OUT=path.resolve(process.env.MINERVINI_SAIDA||path.join(__dirname,'../dados-publicos/minervini-sp500.json'));
 const LISTA='https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv';
 const WORKER='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/tecnico-candles?market=US&tf=1d&ticker=';
@@ -83,6 +84,18 @@ export function semBarraAberta(candles,agora=new Date()){
  const aberto=hm[0]*60+hm[1]<16*60+15;
  return aberto&&fmt(new Date(candles.at(-1).t))===fmt(agora)?candles.slice(0,-1):candles;
 }
+// Plano de compra das 8/8 pelo motor canônico SEPA (o mesmo do app): gatilho no topo da última contração,
+// stop no fundo dela e alvo em 2,5 vezes o risco. Se o preço já passou do gatilho, a entrada é o fechamento.
+export function planoSepa(c,rs){
+ let s=null;
+ try{s=Canon.avaliarSinalCanonico('minervini_sepa',c,{rs,timeframe:'1d'})}catch{}
+ if(!s||s.direcao!=='compra'||!Number.isFinite(s.gatilho)||!Number.isFinite(s.stop))return null;
+ const p=c.at(-1).c,rompeu=p>=s.gatilho,entrada=rompeu?p:s.gatilho;
+ if(!(entrada>s.stop))return null;
+ const alvo=Number.isFinite(s.alvo)&&s.alvo>entrada?s.alvo:entrada+(entrada-s.stop)*2.5;
+ return {entrada:r2(entrada),stop:r2(s.stop),alvo:r2(alvo),rr:r2((alvo-entrada)/(entrada-s.stop)),gatilho:r2(s.gatilho),
+  rompeu,vcp:/^VCP/.test(String(s.setup||'')),estado:s.estado};
+}
 export function avaliar(lista,agora=new Date()){
  const brutos=lista.map(a=>({...a,rsBruto:a.candles?.length>=253?forcaBruta(a.candles.map(x=>x.c)):null}));
  const base=brutos.map(a=>a.rsBruto).filter(Number.isFinite);
@@ -91,12 +104,13 @@ export function avaliar(lista,agora=new Date()){
   if(!a.candles||a.candles.length<252){ativos.push({t:a.t,nome:a.nome,setor:a.setor,score:null,motivo:'Histórico menor que 1 ano'});continue}
   const rs=percentil(a.rsBruto,base);
   const tt=Engine.trendTemplate(a.candles,1,rs,false,{rsScope:'sp500_40_20_20_20'});
-  const c=a.candles,p=c.at(-1).c;
+  const c=a.candles,p=c.at(-1).c,ant=c.at(-2)?.c;
   const mm=k=>c.slice(-k).reduce((s,x)=>s+x.c,0)/k;
   ativos.push({t:a.t,nome:a.nome,setor:a.setor,score:tt.score,c:tt.checks.map(Boolean),rs,
    preco:r2(p),mm50:r2(mm(50)),mm150:r2(mm(150)),mm200:r2(mm(200)),max52:r2(tt.hi),min52:r2(tt.lo),
    abaixoMax:tt.hi>0?r1((1-p/tt.hi)*100):null,acimaMin:tt.lo>0?r1((p/tt.lo-1)*100):null,
-   data:new Date(c.at(-1).t).toISOString().slice(0,10),...(MAG7.includes(a.t)?{graf:serieGrafico(c)}:{})});
+   var:ant>0?r2((p/ant-1)*100):null,
+   data:new Date(c.at(-1).t).toISOString().slice(0,10),...(tt.score===8?{plano:planoSepa(c,rs)}:{}),...(MAG7.includes(a.t)?{graf:serieGrafico(c)}:{})});
  }
  ativos.sort((a,b)=>(b.score??-1)-(a.score??-1)||(b.rs??-1)-(a.rs??-1)||a.t.localeCompare(b.t));
  const validos=ativos.filter(a=>a.score!==null),passam=validos.filter(a=>a.score===8);
@@ -155,6 +169,9 @@ async function main(){
  for(const s of out.setores)console.log(`  ${s.setor}: ${s.n} — ${s.tickers.join(', ')}`);
  const ver=['AAPL','NVDA','GOOGL','TSLA','MSFT','AMZN','META','PLTR','V','DIS','ABNB'];
  for(const t of ver){const a=out.ativos.find(x=>x.t===t);if(a)console.log(`  ${t}: ${a.score}/8 (força ${a.rs}) preço ${a.preco} MM50 ${a.mm50}`)}
+ const comPlano=out.ativos.filter(x=>x.score===8&&x.plano);
+ console.log(`Plano SEPA em ${comPlano.length} de ${out.passam8}:`);
+ for(const x of comPlano.slice(0,8))console.log(`  ${x.t}: entrada ${x.plano.entrada} stop ${x.plano.stop} alvo ${x.plano.alvo} (${x.plano.rr}x risco)${x.plano.vcp?' VCP':''}${x.plano.rompeu?' rompeu':''}`);
  if(falhas.length)console.log('Sem dados: '+falhas.join(', '));
  if(out.comDados<Math.floor(out.universo*.9)&&!LIMITE)throw new Error('Menos de 90% das ações com dados; arquivo anterior mantido.');
  if(PREVIA&&!process.env.MINERVINI_SAIDA){console.log('Prévia: arquivo não gravado.');return}

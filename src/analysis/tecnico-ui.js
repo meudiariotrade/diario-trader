@@ -1170,6 +1170,13 @@ d.addEventListener('click',ev=>{
     if(w.DiarioMotorVivo?.getModo?.()==='central')w.DiarioMotorVivo.setModo('oportunidades');
     render();
     try{d.querySelector('.tech-tv-panel')?.scrollIntoView?.({behavior:'smooth',block:'start'});}catch{}
+   }else if(current==='world'&&/^[A-Z][A-Z0-9.]{0,6}$/.test(String(tk||'').toUpperCase())){
+    /* v1628: ação do S&P 500 (card SEPA 8/8) que o scanner não carregou: abre o gráfico mesmo assim. */
+    const t=String(tk).toUpperCase();
+    s.aiaFixo={ticker:t,market:'US'};s.chartTk=t;s.chartHidden=false;s.aia=false;
+    if(w.DiarioMotorVivo?.getModo?.()==='central')w.DiarioMotorVivo.setModo('oportunidades');
+    render();
+    try{d.querySelector('.tech-tv-panel')?.scrollIntoView?.({behavior:'smooth',block:'start'});}catch{}
    }
   }
  });

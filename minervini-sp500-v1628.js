@@ -1,4 +1,4 @@
-/* Gerado de src/analysis/minervini-sp500-v1628.js · SHA256 fd580ea9fb156335e9b4b992c4a610aad58e1c28bd0d2089d62dd37f929234d1 */
+/* Gerado de src/analysis/minervini-sp500-v1628.js · SHA256 1cc62a9026630f4b0c6901a0ed7506646b0dff8a1027447e6cd03ca9294aafc5 */
 /* v1628 — Trend Template de Minervini (8 condições) no S&P 500 inteiro.
  * Lê dados-publicos/minervini-sp500.json (gerado no GitHub Actions por scripts/atualizar-minervini-sp500.mjs,
  * com o motor canônico tecnico-engine.trendTemplate e força relativa em percentil contra o próprio S&P 500).
@@ -88,6 +88,30 @@
     return i >= 0 ? CONDICOES[i] : '';
   }
 
+  // As 8/8 no mesmo formato dos cards de Oportunidades do Motor Vivo (plano do motor canônico SEPA).
+  function pontosSepa(a) {
+    const p = a.plano || {};
+    const rs = Number.isFinite(Number(a.rs)) ? Math.min(99, Math.max(70, Number(a.rs))) : 70;
+    return Math.max(0, Math.min(100, Math.round(60 + (rs - 70) * 0.6 + (p.vcp ? 10 : 0) + (p.rompeu ? 6 : 0) + (a.abaixoMax != null && a.abaixoMax <= 5 ? 6 : 0))));
+  }
+  function oportunidades() {
+    garantir();
+    return (ST.dados?.ativos || []).filter(a => a.score === 8 && a.plano && Number.isFinite(Number(a.plano.entrada))).map(a => {
+      const p = a.plano, pts = pontosSepa(a);
+      const letra = pts >= 82 ? 'A+' : pts >= 68 ? 'A' : pts >= 52 ? 'B' : 'C';
+      return {
+        key: a.t + '|buy', ticker: a.t, nome: a.nome || '', setor: a.setor || '', market: 'US', tf: '1d', dir: 'buy',
+        conflito: false, confirmado: false, sepa: true, letra, pontos: pts, nota10: Number((pts / 10).toFixed(1)),
+        stage: p.rompeu ? 'rompimento' : 'pre-rompimento', preco: a.preco, fontePreco: 'Fechamento', varDia: Number.isFinite(Number(a.var)) ? Number(a.var) : null,
+        entry: p.entrada, stop: p.stop, target1: p.alvo, rr: Number.isFinite(Number(p.rr)) ? Number(p.rr) : null,
+        alvos: [{ tag: 'Alvo', valor: p.alvo }], alvoLabel: 'Alvo (2,5x)', modoAlvo: 'sepa', modoAlvoLabel: 'Alvo em 2,5 vezes o risco',
+        aFavor1D: true, trend1d: 'alta', antiFomo: { esticado: false, direcaoEsticado: null, motivo: '', pctB: null, distMm20Pct: null },
+        paAtivos: p.vcp ? ['VCP'] : [], estIds: ['minervini_sepa'], estNomes: ['SEPA 8/8', a.setor].filter(Boolean),
+        obv: false, mtf: false, rowRef: null
+      };
+    });
+  }
+
   function ensureCss() {
     if (typeof document === 'undefined' || document.getElementById('mm1628-css')) return;
     const st = document.createElement('style');
@@ -169,7 +193,7 @@
     ensureCss(); garantir();
     const d = ST.dados;
     if (!d) return `<div class="mv16-box"><h4>Trend Template · S&amp;P 500</h4><div class="mm16-vazio">${E(ST.erro || 'Carregando a varredura do S&P 500...')}</div></div>`;
-    const a = ativo(ST.foco) || ativo(tickerMotor) || (d.ativos || []).find(x => x.score === 8) || null;
+    const a = ativo(tickerMotor) || ativo(ST.foco) || (d.ativos || []).find(x => x.score === 8) || null;
     const oito = (d.ativos || []).filter(x => x.score === 8);
     return `<div class="mv16-box"><h4>Trend Template · S&amp;P 500 (${Number(d.passam8)} de ${Number(d.comDados)} passam)</h4>
       <select class="mm16-sel" data-mm-sel aria-label="Ação do S&amp;P 500">
@@ -191,6 +215,7 @@
     const f = t.closest('[data-mm-foco]');
     if (f) {
       ST.foco = String(f.dataset.mmFoco || '').toUpperCase();
+      try { if (w.DiarioMotorVivo?.state) w.DiarioMotorVivo.state.focoKey = ST.foco + '|buy'; } catch (_) {}
       w.DiarioMotorVivo?.setModo?.('central');
       ctx?.render?.();
       return true;
@@ -201,9 +226,15 @@
     const t = ev?.target;
     if (!t) return false;
     if (t.matches?.('[data-mm-busca]')) { ST.busca = String(t.value || ''); ctx?.render?.(); return true; }
-    if (t.matches?.('[data-mm-sel]')) { ST.foco = String(t.value || '').toUpperCase(); ctx?.render?.(); return true; }
+    if (t.matches?.('[data-mm-sel]')) {
+      ST.foco = String(t.value || '').toUpperCase();
+      // Leva a Central do Motor (e a roleta) para a ação escolhida.
+      try { if (w.DiarioMotorVivo?.state) w.DiarioMotorVivo.state.focoKey = ST.foco + '|buy'; } catch (_) {}
+      ctx?.render?.();
+      return true;
+    }
     return false;
   }
 
-  return Object.freeze({ VERSAO, CONDICOES, state: ST, carregar, setDados, ativo, lista, renderOportunidades, renderCentral, handleAction, handleChange });
+  return Object.freeze({ VERSAO, CONDICOES, state: ST, carregar, setDados, ativo, lista, oportunidades, renderOportunidades, renderCentral, handleAction, handleChange });
 });

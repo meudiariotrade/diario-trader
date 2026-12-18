@@ -54,7 +54,8 @@ test('barra do dia ainda aberta em Nova York fica de fora', async () => {
 });
 
 function dados() {
-  const a = (t, setor, score, rs) => ({ t, nome: t + ' Inc', setor, score, rs, c: Array.from({ length: 8 }, (_, i) => i < score), preco: 100, mm50: 90, mm150: 80, mm200: 70, max52: 110, min52: 60, abaixoMax: 9.1, acimaMin: 66.7, data: '2026-12-18' });
+  const a = (t, setor, score, rs) => ({ t, nome: t + ' Inc', setor, score, rs, c: Array.from({ length: 8 }, (_, i) => i < score), preco: 100, mm50: 90, mm150: 80, mm200: 70, max52: 110, min52: 60, abaixoMax: 9.1, acimaMin: 66.7, var: 1.25, data: '2026-12-18',
+    ...(score === 8 ? { plano: { entrada: 100, stop: 92, alvo: 120, rr: 2.5, gatilho: 98, rompeu: true, vcp: t === 'PLTR', estado: 'aguardando_gatilho' } } : {}) });
   return { versao: 1, fechamento: '2026-12-18', universo: 503, comDados: 501, passam8: 2,
     setores: [{ setor: 'Saúde', n: 1, tickers: ['LLY'] }, { setor: 'Tecnologia', n: 1, tickers: ['PLTR'] }],
     ativos: [a('PLTR', 'Tecnologia', 8, 98), a('LLY', 'Saúde', 8, 90), a('AAPL', 'Tecnologia', 7, 75), a('NVDA', 'Tecnologia', 1, 20)] };
@@ -89,12 +90,55 @@ test('Oportunidades e Central do Motor mostram o S&P 500 só na aba EUA', () => 
 
   const MV = require('../src/analysis/motor-vivo-v1600.js');
   MV.setModo('oportunidades');
-  assert.match(MV.renderPanel([], { market: 'US', hideSwitcher: true }), /S&amp;P 500 inteiro/);
-  assert.doesNotMatch(MV.renderPanel([], { market: 'BR', hideSwitcher: true }), /S&amp;P 500 inteiro/);
+  const us = MV.renderPanel([], { market: 'US', hideSwitcher: true });
+  // As 8/8 entram como os mesmos cards de Oportunidades, com o nome do setup.
+  assert.match(us, /<article class="mv16-card buy" data-mv-abrir="PLTR\|buy">/);
+  assert.match(us, /data-mv-abrir="LLY\|buy"/);
+  assert.doesNotMatch(us, /data-mv-abrir="AAPL\|buy"/, '7/8 não vira card');
+  assert.match(us, /<span class="mv16-tag">SEPA 8\/8<\/span>/);
+  assert.match(us, /<span class="mv16-tag">VCP<\/span>/);
+  assert.match(us, /Alvo \(2,5x\)<\/span><b>120,00/);
+  assert.match(us, /<span>Stop<\/span><b>92,00/);
+  assert.match(us, /Fechamento · 2,5x risco/);
+  assert.match(us, /data-mv-tv="PLTR">Gráfico TV/);
+  assert.match(us, /<span>Ativos<\/span><b>2<\/b>/);
+  assert.doesNotMatch(us, /S&amp;P 500 inteiro/, 'sem o bloco antigo por setor');
+  const br = MV.renderPanel([], { market: 'BR', hideSwitcher: true });
+  assert.doesNotMatch(br, /SEPA 8\/8|data-mv-abrir="PLTR/);
+  // Na aba EUA a roleta gira pelas 8/8; na BR não.
+  assert.deepEqual(MV.listarComExtras([], '1d', 'US').map(o => o.ticker).sort(), ['LLY', 'PLTR']);
+  assert.equal(MV.listarComExtras([], '1d', 'BR').length, 0);
+  MV.renderPanel([], { market: 'US', hideSwitcher: true });
+  MV.state.focoKey = 'PLTR|buy'; MV.state.roleta = true; MV.state.pausado = false; MV.setModo('central');
+  const timers = []; const si = globalThis.setInterval; globalThis.setInterval = fn => { timers.push(fn); return 1; };
+  let ticks = 0;
+  try { MV.startRoleta(() => [], () => '1d', () => { ticks++; }); timers[0](); } finally { globalThis.setInterval = si; MV.stopRoleta(); }
+  assert.equal(ticks, 1);
+  assert.notEqual(MV.state.focoKey, 'PLTR|buy', 'a roleta trocou de ação');
+  assert.match(MV.renderPanel([], { market: 'US', hideSwitcher: true }), new RegExp('Central Neural Ao Vivo · ' + MV.state.focoKey.split('|')[0]));
+  // Escolher no seletor da caixa leva a Central para a ação.
+  MM.handleChange({ target: { matches: q => q === '[data-mm-sel]', value: 'LLY' } }, ctx);
+  assert.equal(MV.state.focoKey, 'LLY|buy');
+  MV.setModo('oportunidades');
   MV.setModo('central');
   assert.match(MV.renderPanel([], { market: 'US', hideSwitcher: true }), /Trend Template · S&amp;P 500 \(2 de 501 passam\)/);
   assert.doesNotMatch(MV.renderPanel([], { market: 'BR', hideSwitcher: true }), /Trend Template · S&amp;P 500/);
   MV.setModo('oportunidades');
+});
+
+test('plano das 8/8 vem do motor canônico SEPA', async () => {
+  const S = await import(path.join(root, 'scripts/atualizar-minervini-sp500.mjs'));
+  const C = require('../src/analysis/estrategias-canonicas-v1585.js');
+  let p = 100; const c = [];
+  for (let i = 0; i < 300; i++) { p *= 1 + 0.002 + Math.sin(i / 7) * 0.01; c.push({ t: i * 864e5, o: p, h: p * 1.01, l: p * 0.99, c: p, v: 1e6 }); }
+  const s = C.avaliarSinalCanonico('minervini_sepa', c, { rs: 90 });
+  const pl = S.planoSepa(c, 90);
+  assert.ok(pl, 'gera plano');
+  assert.equal(pl.stop, Math.round(s.stop * 100) / 100);
+  assert.equal(pl.gatilho, Math.round(s.gatilho * 100) / 100);
+  assert.ok(pl.entrada > pl.stop && pl.alvo > pl.entrada);
+  assert.equal(pl.rompeu, c.at(-1).c >= s.gatilho);
+  assert.equal(S.planoSepa(c.slice(0, 100), 90), null, 'sem 1 ano não tem plano');
 });
 
 test('carregado no app, no cache offline e sem Supabase', () => {

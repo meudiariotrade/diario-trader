@@ -50,6 +50,7 @@
     _roletaTimer: 0,
     _log: [],
     _despachados: new Set(),
+    _market: '',
     _ultimaSyncEm: ''
   };
 
@@ -359,17 +360,42 @@
     ];
   }
 
+  const ordemOps = (a, b) => {
+    if (a.confirmado !== b.confirmado) return a.confirmado ? -1 : 1;
+    if (a.conflito !== b.conflito) return a.conflito ? 1 : -1;
+    return b.pontos - a.pontos;
+  };
+
   function listarOportunidades(rows, tf = '1d') {
     const out = [];
     for (const r of (Array.isArray(rows) ? rows : [])) {
       const op = classificarOportunidade(r, r?.candles || r?.rawCandles || null, tf);
       if (op) out.push(op);
     }
-    return out.sort((a, b) => {
-      if (a.confirmado !== b.confirmado) return a.confirmado ? -1 : 1;
-      if (a.conflito !== b.conflito) return a.conflito ? 1 : -1;
-      return b.pontos - a.pontos;
-    });
+    return out.sort(ordemOps);
+  }
+
+  // v1628: na aba EUA, as ações do S&P 500 que passam nas 8 do Trend Template entram como cards (setup SEPA 8/8)
+  // e giram na roleta da Central. Se o scanner já tem o ativo, o card dele ganha a etiqueta SEPA 8/8.
+  function listarComExtras(rows, tf = '1d', market = ST._market) {
+    const base = listarOportunidades(rows, tf);
+    const mm = market === 'US' && w.DiarioMinerviniSP500?.oportunidades ? w.DiarioMinerviniSP500 : null;
+    if (!mm) return base;
+    let extras = [];
+    try { extras = mm.oportunidades() || []; } catch (_) {}
+    if (!extras.length) return base;
+    const porKey = new Map(base.map(o => [o.key, o]));
+    for (const x of extras) {
+      const o = porKey.get(x.key);
+      if (o) {
+        if (!o.estIds.includes('minervini_sepa')) o.estIds = [...o.estIds, 'minervini_sepa'];
+        o.estNomes = [...o.estNomes.filter(n => n !== 'SEPA'), 'SEPA 8/8'];
+        continue;
+      }
+      const vivo = precoVivo(x.ticker, x.preco);
+      base.push({ ...x, preco: vivo.px, fontePreco: vivo.src === 'Candle' ? 'Fechamento' : vivo.src });
+    }
+    return base.sort(ordemOps);
   }
 
   function registrarLog(tipo, msg) {
@@ -559,13 +585,14 @@
   function renderPanel(rows, opts = {}) {
     ensureCss();
     const tf = opts.tf || '1d';
-    const ops = listarOportunidades(rows, tf);
+    ST._market = String(opts.market || '').toUpperCase();
+    const ops = listarComExtras(rows, tf);
     const compra = ops.filter(o => o.dir === 'buy' && !o.conflito).length;
     const venda = ops.filter(o => o.dir === 'sell' && !o.conflito).length;
     const conflitos = ops.filter(o => o.conflito).length;
     const confirmados = ops.filter(o => o.confirmado).length;
     // v1628: Trend Template de Minervini no S&P 500 inteiro (só na aba EUA; dados públicos do GitHub, zero Supabase).
-    const mm = opts.market === 'US' && w.DiarioMinerviniSP500 ? w.DiarioMinerviniSP500 : null;
+    const mm = ST._market === 'US' && w.DiarioMinerviniSP500 ? w.DiarioMinerviniSP500 : null;
 
     const kpis = `<div class="mv16-kpis">
       <div class="mv16-kpi"><span>Ativos</span><b>${ops.length}</b></div>
@@ -600,7 +627,7 @@
             <div class="mv16-plan">
               <div><span>Entrada</span><b>${fmt(o.entry)}</b></div>
               <div><span>Stop</span><b>${fmt(o.stop)}</b></div>
-              <div><span>${o.aFavor1D ? 'Alvo 1 (3)' : 'Repique (1)'}</span><b>${fmt(o.target1)}</b></div>
+              <div><span>${E(o.alvoLabel || (o.aFavor1D ? 'Alvo 1 (3)' : 'Repique (1)'))}</span><b>${fmt(o.target1)}</b></div>
             </div>
             <div class="mv16-ft">
               <span>${E(o.fontePreco)} · ${o.rr !== null ? fmt(o.rr, 1) + 'x risco' : '—'}</span>
@@ -614,7 +641,7 @@
         ? `<div class="mv16-log" aria-label="Fluxo de execução do motor">${ST._log.slice(0, 8).map(l => `<div class="${E(l.tipo)}">[${E(l.hora)}] ${E(l.msg)}</div>`).join('')}</div>`
         : '';
 
-      return `<section class="mv16" data-mv-root="1">${opts.hideSwitcher ? '' : renderSwitcher('oportunidades')}${mm ? mm.renderOportunidades() : ''}${kpis}
+      return `<section class="mv16" data-mv-root="1">${opts.hideSwitcher ? '' : renderSwitcher('oportunidades')}${kpis}
         <div class="mv16-bar">
           <div class="mv16-chips">
             <button type="button" class="mv16-chip ${ST.dirFiltro === 'todos' ? 'on' : ''}" data-mv-dir="todos">Todos</button>
@@ -694,7 +721,7 @@
     stopRoleta();
     ST._roletaTimer = setInterval(() => {
       if (!ST.roleta || ST.pausado || ST.modo !== 'central') return;
-      const ops = listarOportunidades(getRows(), getTf());
+      const ops = listarComExtras(getRows(), getTf());
       if (ops.length < 2) return;
       const i = ops.findIndex(o => o.key === ST.focoKey);
       ST.focoKey = ops[(i + 1) % ops.length].key;
@@ -755,7 +782,7 @@
       return true;
     }
     if (t.closest('[data-mv-next]')) {
-      const ops = listarOportunidades(ctx?.getRows?.() || [], ctx?.getTf?.() || '1d');
+      const ops = listarComExtras(ctx?.getRows?.() || [], ctx?.getTf?.() || '1d');
       if (ops.length) {
         const i = ops.findIndex(o => o.key === ST.focoKey);
         ST.focoKey = ops[(i + 1) % ops.length].key;
@@ -764,7 +791,7 @@
       return true;
     }
     if (t.closest('[data-mv-sync]')) {
-      const ops = listarOportunidades(ctx?.getRows?.() || [], ctx?.getTf?.() || '1d');
+      const ops = listarComExtras(ctx?.getRows?.() || [], ctx?.getTf?.() || '1d');
       despacharConfirmados(ops, { tf: ctx?.getTf?.() || '1d', forcar: true });
       ctx?.render?.();
       return true;
@@ -794,6 +821,7 @@
     avaliarHierarquiaAlvos,
     classificarOportunidade,
     listarOportunidades,
+    listarComExtras,
     montarChecklistPiloto,
     despacharConfirmados,
     renderSwitcher,
