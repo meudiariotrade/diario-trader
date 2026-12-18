@@ -67,6 +67,12 @@ jobs:
       - name: Gerar a prévia do jornal (PR)
         if: github.event_name == 'pull_request'
         run: node scripts/minervini-jornal-telegram.mjs --dados=${{ runner.temp }}/minervini-sp500.json --arquivo=minervini-jornal.png
+      - name: Prévia do jornal no log (base64, para conferir sem baixar artefato)
+        if: github.event_name == 'pull_request'
+        run: |
+          echo "INICIO-PNG-BASE64"
+          base64 -w 900 minervini-jornal.png
+          echo "FIM-PNG-BASE64"
       - name: Guardar a prévia do jornal
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
