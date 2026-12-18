@@ -1,5 +1,5 @@
 {
-  "version": 1626,
+  "version": 1628,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -102,6 +102,7 @@
     "terminal-launcher-v1563.js": "src/navigation/terminal-launcher-v1563.js",
     "mapa-calor-v1599.js": "src/market/mapa-calor-v1599.js",
     "motor-vivo-v1600.js": "src/analysis/motor-vivo-v1600.js",
+    "minervini-sp500-v1628.js": "src/analysis/minervini-sp500-v1628.js",
     "rotas-clima-v1602.js": "src/market/rotas-clima-v1602.js",
     "itick-vivo-v1605.js": "src/market/itick-vivo-v1605.js",
     "cripto-ficha-v1607.js": "src/analysis/cripto-ficha-v1607.js",
