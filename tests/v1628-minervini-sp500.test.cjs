@@ -109,3 +109,25 @@ test('carregado no app, no cache offline e sem Supabase', () => {
   assert.match(wf, /git add dados-publicos\/minervini-sp500\.json/);
   assert.match(wf, /MINERVINI_PREVIA: '1'/);
 });
+
+test('jornal em imagem do Minervini para o Telegram usa a varredura e só envia sob pedido', async () => {
+  const S = await import(path.join(root, 'scripts/atualizar-minervini-sp500.mjs'));
+  const J = await import(path.join(root, 'scripts/minervini-jornal-telegram.mjs'));
+  const ts = [...S.MAG7, ...Array.from({ length: 20 }, (_, i) => 'T' + i)];
+  const lista = ts.map((t, i) => ({ t, nome: t, setor: ['Saúde', 'Tecnologia', 'Financeiro', 'Indústria', 'Energia'][i % 5], candles: serie((i - 12) * 0.0004) }));
+  const d = S.avaliar(lista);
+  const aapl = d.ativos.find(a => a.t === 'AAPL');
+  assert.equal(aapl.graf.c.length, 170, 'Sete Magníficas guardam velas para o gráfico');
+  assert.equal(aapl.graf.m200.at(-1), aapl.mm200);
+  assert.equal(d.ativos.find(a => a.t === 'T0').graf, undefined, 'só as Sete Magníficas levam velas');
+  const h = J.htmlJornal(d);
+  assert.match(h, /Modelo de Tendência/);
+  for (const nm of Object.values(J.NOMES)) assert.ok(h.includes('>' + nm + '<'), nm);
+  assert.match(h, new RegExp('No S&amp;P 500, ' + d.passam8 + ' ações passam nas 8'));
+  assert.equal((h.match(/<svg /g) || []).length, 2, 'dois gráficos');
+  assert.match(J.legenda(d), /Não é recomendação de compra/);
+  const wf = ler('.github/workflows/minervini-sp500.yml');
+  assert.match(wf, /if: github\.event_name == 'workflow_dispatch' && inputs\.enviar_jornal/);
+  assert.match(wf, /--enviar/);
+  assert.doesNotMatch(ler('scripts/minervini-jornal-telegram.mjs'), /supabase\.co|createClient/);
+});

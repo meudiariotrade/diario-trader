@@ -8,11 +8,18 @@ on:
   pull_request:
     paths:
       - scripts/atualizar-minervini-sp500.mjs
+      - scripts/minervini-jornal-telegram.mjs
       - .github/workflows/minervini-sp500.yml
   schedule:
     # Dias úteis, depois do fechamento de Nova York (21h UTC no inverno, 20h UTC no verão).
     - cron: '20 22 * * 1-5'
   workflow_dispatch:
+    inputs:
+      enviar_jornal:
+        description: 'Mandar o jornal em imagem do Minervini ao grupo do Telegram'
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: write
 concurrency:
@@ -29,10 +36,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Prévia no PR (não grava nada)
+      - name: Prévia no PR (não grava nada no repositório)
         if: github.event_name == 'pull_request'
         env:
           MINERVINI_PREVIA: '1'
+          MINERVINI_SAIDA: ${{ runner.temp }}/minervini-sp500.json
         run: node scripts/atualizar-minervini-sp500.mjs
       - name: Varrer o S&P 500 com o Trend Template 8/8, sem Supabase
         if: github.event_name != 'pull_request'
@@ -51,3 +59,25 @@ jobs:
           git commit -m "dados(S&P 500): Trend Template de Minervini 8/8 sem dados privados"
           git pull --rebase origin main
           git push origin HEAD:main
+      - name: Preparar Chromium para o jornal em imagem
+        if: github.event_name == 'pull_request' || inputs.enviar_jornal
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Gerar a prévia do jornal (PR)
+        if: github.event_name == 'pull_request'
+        run: node scripts/minervini-jornal-telegram.mjs --dados=${{ runner.temp }}/minervini-sp500.json --arquivo=minervini-jornal.png
+      - name: Guardar a prévia do jornal
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: minervini-jornal
+          path: minervini-jornal.png
+          retention-days: 7
+      - name: Mandar o jornal ao Telegram
+        if: github.event_name == 'workflow_dispatch' && inputs.enviar_jornal
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PUB_MARCA: ${{ vars.PUB_MARCA }}
+        run: node scripts/minervini-jornal-telegram.mjs --enviar --arquivo=minervini-jornal.png

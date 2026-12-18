@@ -11,7 +11,7 @@ import {fileURLToPath} from 'node:url';
 const require=createRequire(import.meta.url);
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const Engine=require('../src/analysis/tecnico-engine.js');
-const OUT=path.resolve(__dirname,'../dados-publicos/minervini-sp500.json');
+const OUT=path.resolve(process.env.MINERVINI_SAIDA||path.join(__dirname,'../dados-publicos/minervini-sp500.json'));
 const LISTA='https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv';
 const WORKER='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/tecnico-candles?market=US&tf=1d&ticker=';
 const HOSTS=['query1.finance.yahoo.com','query2.finance.yahoo.com'];
@@ -25,6 +25,19 @@ export const SETORES={
  'Communication Services':'Comunicação','Industrials':'Indústria','Energy':'Energia',
  'Materials':'Materiais','Real Estate':'Imobiliário','Utilities':'Utilidades públicas'
 };
+// Sete Magníficas: guardam também os últimos ~8 meses de velas e médias para o jornal em imagem.
+export const MAG7=['AAPL','MSFT','NVDA','GOOGL','AMZN','META','TSLA'];
+const GRAF_BARRAS=170;
+export function serieGrafico(c,n=GRAF_BARRAS){
+ const mmEm=(k,i)=>i+1>=k?c.slice(i+1-k,i+1).reduce((s,x)=>s+x.c,0)/k:null;
+ const ini=Math.max(0,c.length-n),out={d:[],o:[],h:[],l:[],c:[],m50:[],m150:[],m200:[]};
+ for(let i=ini;i<c.length;i++){
+  out.d.push(new Date(c[i].t).toISOString().slice(0,10));
+  out.o.push(r2(c[i].o));out.h.push(r2(c[i].h));out.l.push(r2(c[i].l));out.c.push(r2(c[i].c));
+  out.m50.push(r2(mmEm(50,i)));out.m150.push(r2(mmEm(150,i)));out.m200.push(r2(mmEm(200,i)));
+ }
+ return out;
+}
 export const CONDICOES=['Preço acima da MM50','MM50 acima da MM150','MM150 acima da MM200','Preço acima da MM200',
  'MM200 subindo há 1 mês (21 pregões)','Pelo menos 30% acima da mínima de 52 semanas',
  'No máximo 25% abaixo da máxima de 52 semanas','Força relativa no percentil 70+ do S&P 500'];
@@ -83,7 +96,7 @@ export function avaliar(lista,agora=new Date()){
   ativos.push({t:a.t,nome:a.nome,setor:a.setor,score:tt.score,c:tt.checks.map(Boolean),rs,
    preco:r2(p),mm50:r2(mm(50)),mm150:r2(mm(150)),mm200:r2(mm(200)),max52:r2(tt.hi),min52:r2(tt.lo),
    abaixoMax:tt.hi>0?r1((1-p/tt.hi)*100):null,acimaMin:tt.lo>0?r1((p/tt.lo-1)*100):null,
-   data:new Date(c.at(-1).t).toISOString().slice(0,10)});
+   data:new Date(c.at(-1).t).toISOString().slice(0,10),...(MAG7.includes(a.t)?{graf:serieGrafico(c)}:{})});
  }
  ativos.sort((a,b)=>(b.score??-1)-(a.score??-1)||(b.rs??-1)-(a.rs??-1)||a.t.localeCompare(b.t));
  const validos=ativos.filter(a=>a.score!==null),passam=validos.filter(a=>a.score===8);
@@ -144,7 +157,7 @@ async function main(){
  for(const t of ver){const a=out.ativos.find(x=>x.t===t);if(a)console.log(`  ${t}: ${a.score}/8 (força ${a.rs}) preço ${a.preco} MM50 ${a.mm50}`)}
  if(falhas.length)console.log('Sem dados: '+falhas.join(', '));
  if(out.comDados<Math.floor(out.universo*.9)&&!LIMITE)throw new Error('Menos de 90% das ações com dados; arquivo anterior mantido.');
- if(PREVIA){console.log('Prévia: arquivo não gravado.');return}
+ if(PREVIA&&!process.env.MINERVINI_SAIDA){console.log('Prévia: arquivo não gravado.');return}
  fs.mkdirSync(path.dirname(OUT),{recursive:true});
  fs.writeFileSync(OUT,JSON.stringify(out)+'\n');
  console.log('Gravado '+path.relative(process.cwd(),OUT));
