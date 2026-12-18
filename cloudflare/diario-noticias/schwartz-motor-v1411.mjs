@@ -627,6 +627,52 @@ export function selecionarAtivosContextuais(ev) {
   return ['dxy', 'us2y', 'us10y', 'ouro', 'spx', 'dolar', 'ibov'];
 }
 
+/** P-12: Matriz determinística de sensibilidade macroeconômica (sinal esperado para choque hawkish/positivo). */
+export const MATRIZ_SENSIBILIDADE_MACRO = Object.freeze({
+  US: {
+    inflacao: { us2y: 1, us10y: 1, dxy: 1, ouro: -1, spx: -1, nasdaq: -1 },
+    juros_decisao: { us2y: 1, us10y: 1, dxy: 1, ouro: -1, spx: -1, nasdaq: -1 },
+    emprego: { us2y: 1, us10y: 1, dxy: 1 },
+  },
+  JP: {
+    inflacao: { jp10y: 1, usdjpy: -1, nikkei: -1 },
+    juros_decisao: { jp10y: 1, usdjpy: -1, nikkei: -1 },
+  },
+  EU: {
+    inflacao: { eurusd: 1, stoxx: -1 },
+    juros_decisao: { eurusd: 1, stoxx: -1 },
+  },
+  DE: {
+    inflacao: { eurusd: 1, stoxx: -1 },
+  },
+  GB: {
+    inflacao: { gbpusd: 1 },
+    juros_decisao: { gbpusd: 1 },
+  },
+  BR: {
+    inflacao: { dolar: 1, ibov: -1 },
+    juros_decisao: { dolar: -1, ibov: -1 },
+  },
+});
+
+/** P-12: Infere mapa de direção esperada determinística quando não há consenso/histórico condicional. */
+export function inferirReferenciaSemConsenso(reg) {
+  const p = String(reg?.p || '').toUpperCase();
+  const mud = reg?.mudanca || analisarMudancaEconomica(reg, [], reg?.est || null);
+  const nat = mud?.natureza || detectarNaturezaIndicador(reg);
+  const tipo = mud?.tipo_metrica || classificarTipoMetrica(reg);
+  const delta = mud?.mudanca_efetiva?.valor;
+  // Não força convicção direcional em índices absolutos isolados ou estabilidade exata (0,00)
+  if (tipo === 'nivel_indice' || delta == null || Math.abs(delta) < 1e-6) return {};
+  if (mud?.mudanca_efetiva?.direcao === 'estabilidade_mensal_apos_alta') return {};
+  const base = MATRIZ_SENSIBILIDADE_MACRO[p]?.[nat];
+  if (!base) return {};
+  const sgn = delta > 0 ? 1 : -1;
+  const out = {};
+  for (const [k, v] of Object.entries(base)) out[k] = v * sgn;
+  return out;
+}
+
 /**
  * Seção 6: Classificação inteligente da reação com contagem explícita da amostra,
  * bloqueio de confirmação com 1 ativo e sinalização de fatores concorrentes.
@@ -672,6 +718,12 @@ export function classificarReacaoV2(reg, opcoes = {}) {
   const dir = reg?.leitura?.direcao;
   if (dir?.ativo && ['sobe', 'cai'].includes(dir.sentido)) {
     ref.set(dir.ativo, dir.sentido === 'sobe' ? 1 : -1);
+  }
+  // P-12: Quando não há histórico condicional nem direção da IA (ex.: sem consenso publicado),
+  // aplica matriz determinística de sensibilidade macroeconômica por país e classe do indicador.
+  if (ref.size === 0) {
+    const sens = inferirReferenciaSemConsenso(reg);
+    for (const [k, sgn] of Object.entries(sens)) ref.set(k, sgn);
   }
 
   let compativeis = 0;

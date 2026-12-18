@@ -169,6 +169,28 @@ export const BLOQUEIOS_FATAIS_V1425 = new Set([
   'reacao_sem_cotacoes', 'operacional_como_decisao_independente', 'causalidade_nao_comprovada', 'contradicao_interna',
 ]);
 
+/** Req #14 (Etapa 3): Valida integridade editorial antes da publicação (bloqueia vazamentos numéricos ou texto truncado). */
+export function validarIntegridadeEditorial(leitura) {
+  const erros = [];
+  const campos = [
+    ['texto', leitura?.texto],
+    ['interpretacao', leitura?.interpretacao],
+    ['conclusao', leitura?.conclusao],
+    ['estrutura_4.fato', leitura?.estrutura_4?.fato],
+    ['estrutura_4.interpretacao', leitura?.estrutura_4?.interpretacao],
+    ['estrutura_4.conclusao', leitura?.estrutura_4?.conclusao],
+  ];
+  for (const [k, v] of campos) {
+    if (!v || typeof v !== 'string') continue;
+    const t = v.trim();
+    if (!t) continue;
+    if (t.includes('(nº não conferido)')) erros.push(`numero_nao_conferido:${k}`);
+    if (t.length >= 25 && !/[.!?)"»]$/.test(t)) erros.push(`sem_pontuacao_terminal:${k}`);
+  }
+  if (!leitura?.texto || leitura.texto.trim().length < 40) erros.push('texto_principal_insuficiente');
+  return { ok: erros.length === 0, erros };
+}
+
 /** Valida e normaliza a resposta da IA. */
 export function normalizarLeitura(raw, numeros, grande, ctx = null) {
   if (!raw || typeof raw !== 'object') return null;
@@ -241,6 +263,10 @@ export function normalizarLeitura(raw, numeros, grande, ctx = null) {
     };
     if (obj.premissa_mais_fragil || obj.resumo || riscos.length) munger = obj;
   }
+
+  // Req #14 (Etapa 3): Gate final de integridade editorial antes da publicação
+  const integridade = validarIntegridadeEditorial({ texto, interpretacao, conclusao, estrutura_4 });
+  if (!integridade.ok) return null;
 
   return {
     texto,

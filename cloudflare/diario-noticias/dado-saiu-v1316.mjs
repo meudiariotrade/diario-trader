@@ -819,10 +819,42 @@ async function serieDiaria(env, f, y) {
   }
   return c?.s || null;
 }
+/** P-10: Trunca HTML do Telegram sem cortar no meio de tags nem deixar tags abertas. */
+export function cortarHtmlTelegramSeguro(html, limite = 4000) {
+  const s = String(html || '');
+  if (s.length <= limite) return s;
+  const margem = Math.max(200, limite - 48);
+  let sub = s.slice(0, margem);
+  // Evita cortar no meio de uma tag HTML (ex.: "<b" ou "</cod")
+  const ultimoAbre = sub.lastIndexOf('<');
+  const ultimoFecha = sub.lastIndexOf('>');
+  if (ultimoAbre > ultimoFecha) sub = sub.slice(0, ultimoAbre);
+  // Prefere cortar em quebra de linha ou espaço
+  const nl = sub.lastIndexOf('\n');
+  if (nl >= Math.floor(margem * 0.6)) sub = sub.slice(0, nl);
+  else sub = sub.replace(/\s+\S*$/, '');
+  sub = sub.trimEnd();
+  // Fecha quaisquer tags HTML de formatação do Telegram ainda abertas
+  const pilha = [];
+  const tags = sub.matchAll(/<(\/)?(b|i|code|u|s|pre|a)\b[^>]*>/gi);
+  for (const m of tags) {
+    const fechando = Boolean(m[1]);
+    const nome = m[2].toLowerCase();
+    if (!fechando) pilha.push(nome);
+    else {
+      const idx = pilha.lastIndexOf(nome);
+      if (idx >= 0) pilha.splice(idx, 1);
+    }
+  }
+  const fechamento = pilha.reverse().map((t) => `</${t}>`).join('');
+  return `${sub}${fechamento}`;
+}
+
 async function enviarTelegram(token, chatId, html, f) {
+  const textoSeguro = cortarHtmlTelegramSeguro(html, 4000);
   const r = await f(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text: html.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true }),
+    body: JSON.stringify({ chat_id: chatId, text: textoSeguro, parse_mode: 'HTML', disable_web_page_preview: true }),
     signal: AbortSignal.timeout(12e3),
   });
   const j = await r.json().catch(() => ({}));

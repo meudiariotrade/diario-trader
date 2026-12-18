@@ -58,7 +58,23 @@ export function mapearIndicadorDossieV1551(ev) {
     if (/\b(fed|fomc|interest rate|federal funds)\b/i.test(txt)) return 'us_fed_rate';
     if (/\b(treasury|10.?year|us10y)\b/i.test(txt)) return 'us_treasury_10y';
   }
-  if (p === 'JP' && /\btankan\b/i.test(txt)) return 'jp_tankan';
+  if (p === 'JP') {
+    if (/\btankan\b/i.test(txt)) return 'jp_tankan';
+    if (/\b(cpi|consumer price|inflation|infla[çc][ãa]o)\b/i.test(txt)) return 'jp_cpi_yoy';
+    if (/\b(boj|interest rate|policy rate|juros)\b/i.test(txt)) return 'jp_boj_rate';
+  }
+  if (p === 'BR') {
+    if (/\b(ipca|cpi|inflation|infla[çc][ãa]o)\b/i.test(txt)) return 'br_ipca_yoy';
+    if (/\b(selic|copom|interest rate|taxa de juros)\b/i.test(txt)) return 'br_selic';
+  }
+  if (p === 'GB') {
+    if (/\b(cpi|consumer price|inflation|infla[çc][ãa]o)\b/i.test(txt)) return 'gb_cpi_yoy';
+    if (/\b(boe|bank rate|interest rate|juros)\b/i.test(txt)) return 'gb_boe_rate';
+  }
+  if (p === 'CN') {
+    if (/\b(cpi|consumer price|inflation|infla[çc][ãa]o)\b/i.test(txt)) return 'cn_cpi_yoy';
+    if (/\b(pboc|lpr|loan prime rate|interest rate|juros)\b/i.test(txt)) return 'cn_pboc_rate';
+  }
   if ((p === 'EU' || p === 'DE') && /\b(hicp|cpi|inflation|infla[çc][ãa]o|ecb|bce|interest rate|deposit facility)\b/i.test(txt)) {
     return 'eu_inflacao_bce';
   }
@@ -160,12 +176,20 @@ export function construirDossieEconomicoV1551(reg, deps = {}) {
         ...(ind.juros_bce_deposito ? { juros_bce_ultimo: ind.juros_bce_deposito.ultimo, juros_bce_media: ind.juros_bce_deposito.media } : {}),
       }
     : {
-        chave_dossie: null,
+        chave_dossie: chave || null,
+        ...(chave && ctxPais && /_(cpi|ipca)_/i.test(chave) && ctxPais.inflacao_12m_pct != null
+          ? { ultimo_oficial: ctxPais.inflacao_12m_pct, data_ultimo_oficial: ctxPais.inflacao_periodo, fonte_fallback: ctxPais.inflacao_fonte || 'BIS/macro-global' }
+          : {}),
+        ...(chave && ctxPais && /_(rate|selic)$/i.test(chave) && ctxPais.juros_basicos_pct != null
+          ? { ultimo_oficial: ctxPais.juros_basicos_pct, data_ultimo_oficial: ctxPais.juros_periodo, fonte_fallback: ctxPais.juros_fonte || 'BIS/macro-global' }
+          : {}),
         surpresa_amostra_n: est?.n ?? 0,
         surpresa_desde: est?.desde || null,
         surpresa_z: est?.z ?? null,
         surpresa_maior_desde: est?.maiorDesde || null,
-        nota: 'Indicador fora da cesta de 10 séries longas oficiais; histórico baseado no calendário TradingView.',
+        nota: chave
+          ? 'Série longa ainda não materializada no dossiê estático; complementado por macro-global.json e série histórica do calendário.'
+          : 'Indicador fora da cesta de séries longas oficiais; histórico baseado no calendário TradingView.',
       };
 
   // P-07: Quando o indicador divulgado é taxa anual de inflação e há taxa básica vigente,
