@@ -134,7 +134,10 @@ test('plano das 8/8 vem do motor canônico SEPA', async () => {
   const s = C.avaliarSinalCanonico('minervini_sepa', c, { rs: 90 });
   const pl = S.planoSepa(c, 90);
   assert.ok(pl, 'gera plano');
-  assert.equal(pl.stop, Math.round(s.stop * 100) / 100);
+  const ent = c.at(-1).c >= s.gatilho ? c.at(-1).c : s.gatilho;
+  assert.equal(pl.stop, Math.round(Math.max(s.stop, ent * 0.92) * 100) / 100, 'fundo da contração, no máximo 8% abaixo');
+  assert.ok(pl.stop >= pl.entrada * 0.92 - 0.01);
+  assert.equal(pl.rr, 2.5);
   assert.equal(pl.gatilho, Math.round(s.gatilho * 100) / 100);
   assert.ok(pl.entrada > pl.stop && pl.alvo > pl.entrada);
   assert.equal(pl.rompeu, c.at(-1).c >= s.gatilho);

@@ -85,15 +85,17 @@ export function semBarraAberta(candles,agora=new Date()){
  return aberto&&fmt(new Date(candles.at(-1).t))===fmt(agora)?candles.slice(0,-1):candles;
 }
 // Plano de compra das 8/8 pelo motor canônico SEPA (o mesmo do app): gatilho no topo da última contração,
-// stop no fundo dela e alvo em 2,5 vezes o risco. Se o preço já passou do gatilho, a entrada é o fechamento.
+// stop no fundo dela, limitado a 8% abaixo da entrada (perda máxima de 7 a 8% do Minervini), e alvo em 2,5 vezes
+// o risco a partir da entrada. Se o preço já passou do gatilho, a entrada é o fechamento.
 export function planoSepa(c,rs){
  let s=null;
  try{s=Canon.avaliarSinalCanonico('minervini_sepa',c,{rs,timeframe:'1d'})}catch{}
  if(!s||s.direcao!=='compra'||!Number.isFinite(s.gatilho)||!Number.isFinite(s.stop))return null;
  const p=c.at(-1).c,rompeu=p>=s.gatilho,entrada=rompeu?p:s.gatilho;
- if(!(entrada>s.stop))return null;
- const alvo=Number.isFinite(s.alvo)&&s.alvo>entrada?s.alvo:entrada+(entrada-s.stop)*2.5;
- return {entrada:r2(entrada),stop:r2(s.stop),alvo:r2(alvo),rr:r2((alvo-entrada)/(entrada-s.stop)),gatilho:r2(s.gatilho),
+ const stop=Math.max(s.stop,entrada*0.92);
+ if(!(entrada>stop))return null;
+ const alvo=entrada+(entrada-stop)*2.5;
+ return {entrada:r2(entrada),stop:r2(stop),alvo:r2(alvo),rr:r2((alvo-entrada)/(entrada-stop)),gatilho:r2(s.gatilho),stopBase:r2(s.stop),
   rompeu,vcp:/^VCP/.test(String(s.setup||'')),estado:s.estado};
 }
 export function avaliar(lista,agora=new Date()){
