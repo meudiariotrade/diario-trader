@@ -169,9 +169,15 @@ export const BLOQUEIOS_FATAIS_V1425 = new Set([
   'reacao_sem_cotacoes', 'operacional_como_decisao_independente', 'causalidade_nao_comprovada', 'contradicao_interna',
 ]);
 
-/** Req #14 (Etapa 3): Valida integridade editorial antes da publicação (bloqueia vazamentos numéricos ou texto truncado). */
-export function validarIntegridadeEditorial(leitura) {
+/** Req #14 (Etapa 3) + Fase 3 (v1624): Valida integridade editorial antes da publicação
+ * com classificação P0/P1/P2 (bloqueia vazamentos numéricos, truncamento, corrupção e contradição). */
+export function validarIntegridadeEditorial(leitura, opcoes = {}) {
   const erros = [];
+  const problemas = [];
+  const addP = (codigo, gravidade, campo, descricao, evidencia = '') => {
+    problemas.push({ codigo, gravidade, campo_afetado: campo, descricao, evidencia, acao_recomendada: gravidade === 'P0' ? 'Bloquear e regenerar texto.' : 'Revisar antes de publicar.' });
+  };
+  const RE_CORR = /\uFFFD|Ã[\x80-\xBF]|Â[\x80-\xBF]|[\x00-\x08\x0B\x0C\x0E-\x1F]/;
   const campos = [
     ['texto', leitura?.texto],
     ['interpretacao', leitura?.interpretacao],
@@ -184,11 +190,27 @@ export function validarIntegridadeEditorial(leitura) {
     if (!v || typeof v !== 'string') continue;
     const t = v.trim();
     if (!t) continue;
-    if (t.includes('(nº não conferido)')) erros.push(`numero_nao_conferido:${k}`);
-    if (t.length >= 25 && !/[.!?)"»]$/.test(t)) erros.push(`sem_pontuacao_terminal:${k}`);
+    if (t.includes('(nº não conferido)')) {
+      erros.push(`numero_nao_conferido:${k}`);
+      addP('P0_TEXTO_ESSENCIAL_TRUNCADO', 'P0', k, 'Vazamento de marcador de número não conferido.', t.slice(-60));
+    }
+    if (t.length >= 25 && !/[.!?)"»]$/.test(t)) {
+      erros.push(`sem_pontuacao_terminal:${k}`);
+      addP('P0_TEXTO_ESSENCIAL_TRUNCADO', 'P0', k, 'Texto essencial truncado sem pontuação terminal.', t.slice(-60));
+    }
+    if (RE_CORR.test(t)) {
+      erros.push(`conteudo_corrompido:${k}`);
+      addP('P0_CONTEUDO_CORROMPIDO', 'P0', k, 'Caracteres corrompidos detectados no texto editorial.', t.slice(0, 60));
+    }
   }
-  if (!leitura?.texto || leitura.texto.trim().length < 40) erros.push('texto_principal_insuficiente');
-  return { ok: erros.length === 0, erros };
+  if (!leitura?.texto || leitura.texto.trim().length < 40) {
+    erros.push('texto_principal_insuficiente');
+    addP('P0_TEXTO_ESSENCIAL_TRUNCADO', 'P0', 'texto', 'Texto principal ausente ou curto demais.', String(leitura?.texto || '').length + ' chars');
+  }
+  const temP0 = problemas.some((x) => x.gravidade === 'P0');
+  const temP1 = problemas.some((x) => x.gravidade === 'P1');
+  const status = temP0 ? 'BLOQUEADO' : (temP1 ? 'PENDENTE DE REVISÃO' : 'APROVADO');
+  return { ok: erros.length === 0, erros, status, problemas, temP0, temP1 };
 }
 
 /** Valida e normaliza a resposta da IA. */

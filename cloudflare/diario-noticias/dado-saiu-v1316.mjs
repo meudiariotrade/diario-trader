@@ -46,6 +46,15 @@ import {
   classificarTipoMetrica,
   classificarDirecaoVisual,
   montarEstrutura4Blocos,
+  ESTADOS_PUBLICACAO,
+  diagnosticarQualidadeDados,
+  construirMatrizCoberturaRelatorio,
+  validarApresentacaoCanal,
+  validarConsistenciaCanais,
+  avaliarGateEditorialPrePublicacao,
+  sanitizarLogExecucao,
+  calcularEstadoPublicacaoCanais,
+  criarRegistroExecucaoEditorial,
 } from './schwartz-motor-v1411.mjs';
 import {
   construirDossieEconomicoV1551,
@@ -75,6 +84,15 @@ export {
   classificarTipoMetrica,
   classificarDirecaoVisual,
   montarEstrutura4Blocos,
+  ESTADOS_PUBLICACAO,
+  diagnosticarQualidadeDados,
+  construirMatrizCoberturaRelatorio,
+  validarApresentacaoCanal,
+  validarConsistenciaCanais,
+  avaliarGateEditorialPrePublicacao,
+  sanitizarLogExecucao,
+  calcularEstadoPublicacaoCanais,
+  criarRegistroExecucaoEditorial,
   construirDossieEconomicoV1551,
   numerosDossieV1551,
 };
@@ -83,6 +101,7 @@ const KV_LISTA = 'diario:dados-saiu:v1';
 const KV_PLACAR = 'diario:placar-conselho:v1';
 const KV_PRE = 'diario:dado-pre:v1:';
 const KV_ENV = 'diario:dado-env:v1:';
+const KV_LOGS_EXEC = 'diario:schwartz:logs:v1';
 const KV_HIST = 'diario:dado-hist:v1:';
 const KV_SERIE = 'diario:serie-diaria:v1:';
 const KV_SURP = 'diario:surpresa-pais:v1';
@@ -722,13 +741,30 @@ export function montarAnaliseSchwartz20(reg, statusTelegram = 'pendente') {
   const relacao = reg.relacao || { consolidado: false, associados: [], resumo_relacao: '' };
   const estrutura_4 = montarEstrutura4Blocos(reg, { mudanca, validacao, classificacao, confianca, munger, relacao });
   const estrutura_10 = montarEstrutura10Blocos(reg, { mudanca, validacao, classificacao, confianca, munger, relacao });
-  const auditoria = montarAuditoriaSchwartz20(reg, { mudanca, validacao, classificacao, confianca, munger, relacao, guardrails: reg?.leitura?.guardrails || [] });
+  const qualidade_dados = reg.qualidade_dados || diagnosticarQualidadeDados(reg, { validacao, mudanca });
+  const matriz_cobertura = reg.matriz_cobertura || construirMatrizCoberturaRelatorio(reg, {
+    mudanca,
+    selecaoDetalhada: reg.selecao_ativos || null,
+    reacaoDetalhada: reg.reacao_detalhada || null,
+    canaisTransmissao: reg.canais_transmissao || null,
+  });
+  const gate_editorial = reg.gate_editorial || null;
+  const auditoria = montarAuditoriaSchwartz20(reg, {
+    mudanca, validacao, classificacao, confianca, munger, relacao,
+    guardrails: reg?.leitura?.guardrails || [],
+    qualidadeDados: qualidade_dados,
+    matrizCobertura: matriz_cobertura,
+    gateEditorial: gate_editorial,
+    consistenciaCanais: reg.consistencia_canais || null,
+    estadoPublicacao: reg.estado_publicacao || null,
+    traceId: reg.trace_id || null,
+  });
   const casasSurp = reg.un === '%' ? 2 : (Math.abs(Math.round((e.surpresa || 0) * 100) % 10) > 0 ? 2 : (RE_MOEDA.test(String(reg.un || '')) || /^(?:B|M|T)$/i.test(String(reg.escala || '')) ? 1 : (Number.isInteger(e.surpresa) || Math.abs(e.surpresa || 0) >= 100 ? 0 : 2)));
   const surpStr = e.surpresa != null
     ? `${sinal(e.surpresa, casasSurp)}${reg.un === '%' ? ' p.p.' : (reg.escala || '')}${rotuloDesvio(e.surpresa, e.z, true) ? ' (' + rotuloDesvio(e.surpresa, e.z, true) + ')' : ''}`
     : 'Sem consenso publicado (não foi possível calcular surpresa).';
   const histResumo = reg.hist?.ativos?.length
-    ? `Amostra de ${reg.hist.n} divulgações anteriores no mesmo sentido${reg.hist.n < 10 ? ' (amostra histórica limitada)' : ''}: ` +
+    ? `Amostra de ${reg.hist.n} divulgações anteriores no mesmo sentido${reg.hist.n < 5 ? ' (amostra insuficiente — não constitui evidência robusta)' : (reg.hist.n < 10 ? ' (amostra histórica limitada)' : '')}: ` +
       reg.hist.ativos.slice(0, 5).map((a) => `${a.n} subiu em ${a.sobe} de ${a.amostra} com mediana de ${a.pb ? sinal(a.mediana, 1) + ' pb' : sinal(a.mediana) + '%'}`).join('; ') +
       '. Frequência passada não constitui previsão nem garantia.'
     : (e.n > 0 ? `Amostra histórica limitada (${e.n} divulgações com consenso) ou surpresa pequena demais para histórico condicional.` : 'Sem série histórica comparável disponível.');
@@ -776,6 +812,10 @@ export function montarAnaliseSchwartz20(reg, statusTelegram = 'pendente') {
     temporal: validacao.temporal,
     validacao,
     plantao_elegivel: plantaoElegivel,
+    qualidade_dados,
+    matriz_cobertura,
+    gate_editorial,
+    estado_publicacao: reg.estado_publicacao || ESTADOS_PUBLICACAO.EM_PROCESSAMENTO,
     status: { telegram: statusTelegram, radio: 'disponivel' },
   };
 }
@@ -1078,6 +1118,250 @@ async function leituraConselho(env, reg, memo) {
 }
 const GRANDE = /nonfarm|payroll|\bCPI\b|consumer price|interest rate|fed |fomc|copom|selic|gdp|ipca|pce/i;
 
+/**
+ * Fase 3 (Seções 6, 7 e 8): Publicação controlada, atômica e recuperável sem duplicação.
+ * Executa validação pré-publicação (Gate P0/P1/P2), consistência entre canais (Telegram/App/PDF),
+ * bloqueio automático para relatórios inválidos, idempotência por evento+valor e recuperação parcial.
+ */
+export async function executarPublicacaoControlada({
+  reg,
+  env,
+  f = fetch,
+  ms = Date.now(),
+  gerarPdf = null,
+  regsExistentes = null,
+  lockAnterior = undefined,
+  fontesConsultadas = null,
+  indicadoresRecebidos = null,
+  traceId = null,
+} = {}) {
+  const tid = traceId || `schwartz:${reg?.id || 'sem_id'}:${ms}`;
+  const kv = env?.NEWS_CACHE || null;
+  const lockKey = KV_ENV + reg?.id;
+  const lockPrev = lockAnterior !== undefined
+    ? lockAnterior
+    : (kv ? await kv.get(lockKey, 'json').catch(() => null) : null);
+
+  // 1. Idempotência: se mesmo evento + mesmo valor já foi publicado integralmente, não duplica
+  const mesmoValor = lockPrev && lockPrev.atual != null && reg?.atual != null && Number(lockPrev.atual) === Number(reg.atual);
+  if (mesmoValor && lockPrev.estado_publicacao === ESTADOS_PUBLICACAO.PUBLICADO_INTEGRALMENTE) {
+    return {
+      status: 'ja_publicado',
+      duplicado_evitado: true,
+      estado_publicacao: ESTADOS_PUBLICACAO.PUBLICADO_INTEGRALMENTE,
+      canais: lockPrev.canais || {},
+      gate: lockPrev.gate || null,
+      telegram_enviado: Boolean(lockPrev.canais?.telegram?.ok),
+      trace_id: lockPrev.trace_id || tid,
+    };
+  }
+
+  // Se o evento foi atualizado (novo valor), descarta canais antigos para não publicar conteúdo obsoleto
+  const canaisPrevios = (mesmoValor && lockPrev?.estado_publicacao === ESTADOS_PUBLICACAO.PUBLICADO_PARCIALMENTE)
+    ? (lockPrev.canais || {})
+    : {};
+
+  // 2. Estado: em_validacao — monta artefatos dos canais e roda Gate Editorial
+  reg.trace_id = tid;
+  reg.estado_publicacao = ESTADOS_PUBLICACAO.EM_VALIDACAO;
+  if (!reg.schwartz20) reg.schwartz20 = montarAnaliseSchwartz20(reg, 'pendente');
+
+  const telegramHtml = montarAlerta(reg, ms);
+  let pdfPayload = null;
+  let erroPdf = null;
+  const temCanalPdf = typeof gerarPdf === 'function';
+  if (temCanalPdf) {
+    if (canaisPrevios.pdf?.ok) {
+      pdfPayload = canaisPrevios.pdf.resumo || { paginas: 1, bytes: 1024, texto: telegramHtml.replace(/<[^>]+>/g, ' '), atual: reg.atual, consenso: reg.proj, anterior: reg.ant };
+    } else {
+      try {
+        pdfPayload = await gerarPdf(reg, reg.schwartz20);
+      } catch (err) {
+        erroPdf = String(err?.message || err).slice(0, 120);
+        pdfPayload = { status: 'falha', erro: erroPdf, paginas: 0, bytes: 0, texto: '' };
+      }
+    }
+  }
+
+  const consistencia = validarConsistenciaCanais({
+    canonico: reg,
+    telegramHtml,
+    pdf: (temCanalPdf && !erroPdf) ? pdfPayload : null,
+  });
+
+  const gate = avaliarGateEditorialPrePublicacao({
+    reg,
+    s20: reg.schwartz20,
+    qualidadeDados: reg.schwartz20.qualidade_dados,
+    matrizCobertura: reg.schwartz20.matriz_cobertura,
+    consistenciaCanais: consistencia,
+    telegramHtml,
+    pdf: (temCanalPdf && !erroPdf) ? pdfPayload : null,
+    agoraMs: ms,
+  });
+
+  reg.gate_editorial = gate;
+  reg.consistencia_canais = consistencia;
+  reg.schwartz20.gate_editorial = gate;
+  if (reg.schwartz20.auditoria) {
+    reg.schwartz20.auditoria.gate_editorial = gate;
+    reg.schwartz20.auditoria.consistencia_canais = consistencia;
+    reg.schwartz20.auditoria.trace_id = tid;
+  }
+
+  const salvarLog = async (logEntry) => {
+    if (!kv) return;
+    try {
+      const logsAtuais = lista(await kv.get(KV_LOGS_EXEC, 'json').catch(() => null));
+      await kv.put(KV_LOGS_EXEC, JSON.stringify([logEntry, ...logsAtuais].slice(0, 50)));
+    } catch { /* log não interrompe fluxo */ }
+  };
+
+  // 3. Bloqueio obrigatório para relatórios BLOQUEADOS ou PENDENTES DE REVISÃO
+  if (!gate.pode_publicar) {
+    reg.estado_publicacao = ESTADOS_PUBLICACAO.BLOQUEADO;
+    reg.schwartz20.estado_publicacao = ESTADOS_PUBLICACAO.BLOQUEADO;
+    reg.schwartz20.status.telegram = 'bloqueado';
+    const logBloq = criarRegistroExecucaoEditorial({
+      reg,
+      fontesConsultadas: fontesConsultadas || [reg.fonte || 'TradingView'],
+      indicadoresRecebidos: indicadoresRecebidos || [reg.orig || reg.t || reg.id],
+      gate,
+      resultadosCanais: {},
+      erros: gate.problemas.filter((p) => p.gravidade === 'P0' || p.gravidade === 'P1').map((p) => `${p.codigo}: ${p.descricao}`),
+      traceId: tid,
+      agoraMs: ms,
+    });
+    await salvarLog(logBloq);
+    return {
+      status: 'bloqueado',
+      estado_publicacao: ESTADOS_PUBLICACAO.BLOQUEADO,
+      gate,
+      consistencia,
+      canais: {},
+      telegram_enviado: false,
+      log: logBloq,
+      trace_id: tid,
+    };
+  }
+
+  // 4. Publicação controlada por canal com recuperação sem duplicidade
+  reg.estado_publicacao = ESTADOS_PUBLICACAO.APROVADO;
+  const resultadosCanais = {};
+  const erros = [];
+
+  // Canal Telegram
+  const token = String(env?.TELEGRAM_BOT_TOKEN || '').trim();
+  const chatId = String(env?.TELEGRAM_CHAT_ID || '').trim();
+  let telegramEnviado = false;
+  if (token && chatId) {
+    if (canaisPrevios.telegram?.ok) {
+      telegramEnviado = true;
+      resultadosCanais.telegram = { ...canaisPrevios.telegram, reutilizado_recuperacao: true };
+      reg.schwartz20.status.telegram = 'enviado';
+    } else {
+      try {
+        const msgId = await enviarTelegram(token, chatId, telegramHtml, f);
+        telegramEnviado = true;
+        resultadosCanais.telegram = { ok: true, habilitado: true, message_id: msgId, em: ms };
+        reg.schwartz20.status.telegram = 'enviado';
+      } catch (err) {
+        const msgErr = String(err?.message || err).slice(0, 100);
+        reg.erroEnvio = msgErr;
+        erros.push(`telegram: ${msgErr}`);
+        resultadosCanais.telegram = { ok: false, habilitado: true, erro: msgErr, em: ms };
+        reg.schwartz20.status.telegram = 'falha';
+      }
+    }
+  } else {
+    resultadosCanais.telegram = { ok: false, habilitado: false, motivo: 'nao_configurado' };
+  }
+
+  // Canal PDF (quando habilitado via gerador)
+  if (temCanalPdf) {
+    if (canaisPrevios.pdf?.ok) {
+      resultadosCanais.pdf = { ...canaisPrevios.pdf, reutilizado_recuperacao: true };
+      reg.schwartz20.status.pdf = 'gerado';
+    } else if (erroPdf || !pdfPayload || Number(pdfPayload.paginas || 0) <= 0) {
+      const msgPdf = erroPdf || 'pdf_incompleto';
+      erros.push(`pdf: ${msgPdf}`);
+      resultadosCanais.pdf = { ok: false, habilitado: true, erro: msgPdf, em: ms };
+      reg.schwartz20.status.pdf = 'falha';
+    } else {
+      resultadosCanais.pdf = { ok: true, habilitado: true, paginas: pdfPayload.paginas, bytes: pdfPayload.bytes ?? null, em: ms };
+      reg.schwartz20.status.pdf = 'gerado';
+    }
+  }
+
+  // Canal App / KV (persistência do registro canônico)
+  if (kv) {
+    if (canaisPrevios.app_kv?.ok && !erros.length) {
+      resultadosCanais.app_kv = { ...canaisPrevios.app_kv, reutilizado_recuperacao: true };
+    } else {
+      try {
+        const regs = Array.isArray(regsExistentes) && regsExistentes.length
+          ? regsExistentes
+          : lista(await kv.get(KV_LISTA, 'json').catch(() => null));
+        // Calcula estado preliminar antes de gravar no KV
+        const estadoPrelim = calcularEstadoPublicacaoCanais({
+          gateStatus: gate.status,
+          resultadosCanais: { ...resultadosCanais, app_kv: { ok: true, habilitado: true, em: ms } },
+        });
+        reg.estado_publicacao = estadoPrelim;
+        reg.schwartz20.estado_publicacao = estadoPrelim;
+        if (reg.schwartz20.auditoria) reg.schwartz20.auditoria.estado_publicacao = estadoPrelim;
+        await kv.put(KV_LISTA, JSON.stringify([reg, ...regs.filter((r) => r.id !== reg.id)].slice(0, MAX_LISTA)));
+        resultadosCanais.app_kv = { ok: true, habilitado: true, em: ms };
+      } catch (err) {
+        const msgKv = String(err?.message || err).slice(0, 100);
+        erros.push(`app_kv: ${msgKv}`);
+        resultadosCanais.app_kv = { ok: false, habilitado: true, erro: msgKv, em: ms };
+      }
+    }
+  }
+
+  const estadoPublicacao = calcularEstadoPublicacaoCanais({ gateStatus: gate.status, resultadosCanais });
+  reg.estado_publicacao = estadoPublicacao;
+  reg.schwartz20.estado_publicacao = estadoPublicacao;
+  if (reg.schwartz20.auditoria) reg.schwartz20.auditoria.estado_publicacao = estadoPublicacao;
+
+  // Atualiza trava/estado no KV para idempotência e recuperação parcial
+  if (kv) {
+    await kv.put(lockKey, JSON.stringify({
+      em: ms,
+      enviado: telegramEnviado,
+      atual: reg.atual,
+      modo: 'pos_divulgacao',
+      estado_publicacao: estadoPublicacao,
+      canais: resultadosCanais,
+      trace_id: tid,
+    }), { expirationTtl: 30 * 86400 }).catch(() => {});
+  }
+
+  const logExec = criarRegistroExecucaoEditorial({
+    reg,
+    fontesConsultadas: fontesConsultadas || [reg.fonte || 'TradingView'],
+    indicadoresRecebidos: indicadoresRecebidos || [reg.orig || reg.t || reg.id],
+    gate,
+    resultadosCanais,
+    erros,
+    traceId: tid,
+    agoraMs: ms,
+  });
+  await salvarLog(logExec);
+
+  return {
+    status: telegramEnviado ? 'enviado' : (estadoPublicacao === ESTADOS_PUBLICACAO.FALHA_PUBLICACAO ? 'falha' : 'registrado'),
+    estado_publicacao: estadoPublicacao,
+    gate,
+    consistencia,
+    canais: resultadosCanais,
+    telegram_enviado: telegramEnviado,
+    log: logExec,
+    trace_id: tid,
+  };
+}
+
 /** Rodada do cron (a cada 2 min). Retorna o que fez (para testes). */
 export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
   if (!env?.NEWS_CACHE || typeof buscarLocal !== 'function') return [];
@@ -1204,20 +1488,23 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     reg.schwartz20 = montarAnaliseSchwartz20(reg, 'pendente');
     // v1501: preço do ativo da direção no momento da leitura; o placar mede daqui até o horizonte (fechamento).
     if (reg.leitura?.direcao) { const rf = referenciaDirecao(reg.leitura.direcao, itensMercado(await merc()), ms, reacao); if (rf) reg.referenciaDirecao = rf; }
-    const token = String(env.TELEGRAM_BOT_TOKEN || '').trim(), chatId = String(env.TELEGRAM_CHAT_ID || '').trim();
-    let enviado = false;
-    if (token && chatId) {
-      try { await enviarTelegram(token, chatId, montarAlerta(reg, ms), f); enviado = true; reg.schwartz20.status.telegram = 'enviado'; }
-      catch (err) { reg.erroEnvio = String(err?.message || err).slice(0, 100); reg.schwartz20.status.telegram = 'falha'; }
-    }
-    await env.NEWS_CACHE.put(KV_LISTA, JSON.stringify([reg, ...regs.filter((r) => r.id !== reg.id)].slice(0, MAX_LISTA))).catch(() => {});
-    await env.NEWS_CACHE.put(lock, JSON.stringify({ em: ms, enviado, atual: ev.atual, modo: 'pos_divulgacao' }), { expirationTtl: 30 * 86400 }).catch(() => {});
+    const pubRes = await executarPublicacaoControlada({
+      reg,
+      env,
+      f,
+      ms,
+      regsExistentes: regs,
+      lockAnterior: lockObj,
+      fontesConsultadas: [reg.fonte || 'TradingView', 'Yahoo Finance'],
+      indicadoresRecebidos: [e.orig || e.t, ...associadosEnriquecidos.map((a) => a.orig || a.t)].filter(Boolean),
+    });
+    const enviado = Boolean(pubRes.telegram_enviado);
     for (const assoc of associadosEnriquecidos) {
       if (assoc.atual != null) {
-        await env.NEWS_CACHE.put(KV_ENV + assoc.id, JSON.stringify({ em: ms, enviado, atual: assoc.atual, consolidado_em: String(e.id), modo: 'pos_divulgacao' }), { expirationTtl: 30 * 86400 }).catch(() => {});
+        await env.NEWS_CACHE.put(KV_ENV + assoc.id, JSON.stringify({ em: ms, enviado, atual: assoc.atual, consolidado_em: String(e.id), modo: 'pos_divulgacao', estado_publicacao: pubRes.estado_publicacao }), { expirationTtl: 30 * 86400 }).catch(() => {});
       }
     }
-    feitos.push({ id: e.id, status: enviado ? 'enviado' : 'registrado' });
+    feitos.push({ id: e.id, status: pubRes.status === 'bloqueado' ? 'bloqueado' : (enviado ? 'enviado' : 'registrado') });
     // v1466: um dado completo por rodada. Dois na mesma rodada passavam do limite de requisições do Worker
     // ("Too many subrequests") e o Telegram falhava; o próximo sai na rodada seguinte, 2 minutos depois.
     break;

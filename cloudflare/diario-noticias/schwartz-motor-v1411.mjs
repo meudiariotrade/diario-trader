@@ -358,7 +358,7 @@ const REGRAS_RELACAO = [
     pais: '*',
     excluirPaises: ['BR'], // v1466: IPCA mensal e anual do Brasil saem como alertas separados por rodada (IBGE)
     principal: /\b(cpi\s+yoy|cpi\s+index|inflation\s+rate\s+yoy|ipca\s+mensal|ipca\s+12|consumer\s+price\s+index\s+yoy|pce\s+price\s+index\s+yoy)\b/i,
-    operacional: /\b(core\s+cpi|cpi\s+ex\s+fresh\s+food|cpi\s+ex\s+(?:all\s+)?food\s+and\s+energy|cpi\s+mom|cpi\s+s\.a\.|cpi\s+n\.s\.a\.|core\s+pce|pce\s+mom|n[úu]cleo\s+do\s+ipca|cpi\s+nsa|inflation\s+rate\s+mom)\b/i,
+    operacional: /\b(core\s+cpi|cpi\s+ex\s+fresh\s+food|cpi\s+ex\s+(?:all\s+)?food\s+and\s+energy|cpi\s+mom|cpi\s+s\.a|cpi\s+n\.s\.a|core\s+pce|pce\s+mom|n[úu]cleo\s+do\s+ipca|cpi\s+nsa|inflation\s+rate\s+mom)\b/i,
     descricao: 'Pacote de inflação (índice cheio e núcleos divulgados simultaneamente).',
   },
   {
@@ -1453,9 +1453,9 @@ export function montarEstrutura4Blocos(reg, { mudanca, validacao, classificacao,
   };
 }
 
-export function montarAuditoriaSchwartz20(reg, { mudanca, validacao, classificacao, confianca, munger, relacao, guardrails = [] }) {
+export function montarAuditoriaSchwartz20(reg, { mudanca, validacao, classificacao, confianca, munger, relacao, guardrails = [], qualidadeDados = null, matrizCobertura = null, gateEditorial = null, consistenciaCanais = null, estadoPublicacao = null, traceId = null }) {
   return {
-    versao_motor: '2.0-v1411',
+    versao_motor: '2.0-v1624',
     dados_originais: {
       indicador: reg.orig || reg.t || '',
       pais: reg.p || '',
@@ -1486,5 +1486,817 @@ export function montarAuditoriaSchwartz20(reg, { mudanca, validacao, classificac
     validacoes_executadas: validacao.alertas,
     guardrails_ia: guardrails,
     limitacoes: confianca.limitacoes,
+    qualidade_dados: qualidadeDados || reg?.qualidade_dados || null,
+    matriz_cobertura: matrizCobertura || reg?.matriz_cobertura || null,
+    gate_editorial: gateEditorial || reg?.gate_editorial || null,
+    consistencia_canais: consistenciaCanais || reg?.consistencia_canais || null,
+    estado_publicacao: estadoPublicacao || reg?.estado_publicacao || null,
+    trace_id: traceId || reg?.trace_id || null,
   };
+}
+/* ============================================================================
+ * FASE 3 (v1624) — INTEGRIDADE, COBERTURA, CONSISTÊNCIA, GATE EDITORIAL E LOGS
+ * ============================================================================ */
+
+export const ESTADOS_PUBLICACAO = Object.freeze({
+  EM_PROCESSAMENTO: 'em_processamento',
+  EM_VALIDACAO: 'em_validacao',
+  APROVADO: 'aprovado',
+  BLOQUEADO: 'bloqueado',
+  PUBLICADO_PARCIALMENTE: 'publicado_parcialmente',
+  PUBLICADO_INTEGRALMENTE: 'publicado_integralmente',
+  FALHA_PUBLICACAO: 'falha_de_publicacao',
+});
+
+const RE_CHAR_CORROMPIDO = /\uFFFD|Ã[\x80-\xBF]|Â[\x80-\xBF]|[\x00-\x08\x0B\x0C\x0E-\x1F]/;
+const RE_TAGS_TELEGRAM = /<(\/)?(b|strong|i|em|u|ins|s|strike|del|code|pre|a|tg-spoiler)\b[^>]*>/gi;
+const RE_UNIDADES_VALIDAS = /^(%|p\.p\.|pb|bps|pts|pontos|USD|BRL|EUR|GBP|JPY|CNY|\$|R\$|€|£|¥|K|M|B|T|mil|mi|bi|tri|)$/i;
+const RE_PERIODICIDADE_MENSAL = /\b(mom|mensal|m\/m|monthly)\b/i;
+const RE_PERIODICIDADE_ANUAL = /\b(yoy|anual|a\/a|12\s*m|yearly|annual)\b/i;
+const RE_PERIODICIDADE_TRIMESTRAL = /\b(qoq|trimestral|q\/q|quarterly)\b/i;
+
+function detectarPeriodicidadeSerie(ev) {
+  const txt = `${ev?.orig || ''} ${ev?.t || ''} ${ev?.per || ''}`;
+  if (RE_PERIODICIDADE_MENSAL.test(txt)) return 'mensal';
+  if (RE_PERIODICIDADE_ANUAL.test(txt)) return 'anual';
+  if (RE_PERIODICIDADE_TRIMESTRAL.test(txt)) return 'trimestral';
+  return 'nao_especificada';
+}
+
+function normalizarUnidadeChave(un, escala) {
+  const u = String(un || '').trim().toLowerCase();
+  const e = String(escala || '').trim().toLowerCase();
+  if (u === '%' || u === 'pct') return 'percentual';
+  if (u === 'p.p.' || u === 'pp') return 'pontos_percentuais';
+  if (u === 'pb' || u === 'bps') return 'pontos_base';
+  if (/^(\$|r\$|€|£|¥|usd|brl|eur|gbp|jpy|cny)$/.test(u)) return `moeda:${u}:${e}`;
+  if (/^(k|m|b|t)$/.test(e)) return `volume:${e}`;
+  return u || e || 'indice_ou_unidade';
+}
+
+/**
+ * Frente 1 (Fase 3): Diagnóstico completo de integridade e rastreabilidade dos dados.
+ * Verifica os 13 campos obrigatórios, diferencia datas, detecta desatualização,
+ * divergência entre provedores, valores ausentes/inválidos, revisões e mistura de unidades.
+ */
+export function diagnosticarQualidadeDados(reg, opts = {}) {
+  const agoraMs = Number.isFinite(opts.agoraMs) ? opts.agoraMs : Date.now();
+  const limiteDesatualizacaoMs = Number.isFinite(opts.limiteDesatualizacaoMs) ? opts.limiteDesatualizacaoMs : 6 * 3600e3;
+  const validacao = opts.validacao || validarTemporalEQualidade(reg || {}, opts.histBruto || []);
+  const mudanca = opts.mudanca || analisarMudancaEconomica(reg || {}, opts.histBruto || [], reg?.est || null);
+
+  const valorBruto = reg?.atual;
+  const valorNum = (valorBruto === '' || valorBruto == null || typeof valorBruto === 'boolean') ? null : Number(valorBruto);
+  const valorValido = valorNum != null && Number.isFinite(valorNum);
+
+  const horarioColetaIso = reg?.coletado_em || opts.horarioColeta || new Date(agoraMs).toISOString();
+  const dataDivulgacaoIso = reg?.em || null;
+  const dataReferencia = reg?.per || reg?.data_referencia || validacao?.temporal?.periodo_referencia || null;
+  const dataAtualizacaoIso = reg?.atualizado_em || reg?.coletado_em || dataDivulgacaoIso;
+
+  const tColeta = Date.parse(horarioColetaIso);
+  const tDivulgacao = Date.parse(dataDivulgacaoIso || '');
+  const tAtualizacao = Date.parse(dataAtualizacaoIso || '');
+  const periodicidade = detectarPeriodicidadeSerie(reg);
+  const naturezaMetrica = mudanca?.tipo_metrica || classificarTipoMetrica(reg || {});
+
+  const rastreabilidade = {
+    identificador_indicador: reg?.id ? String(reg.id) : null,
+    pais: reg?.p ? String(reg.p).toUpperCase() : null,
+    nome_serie: String(reg?.t || reg?.orig || '').trim() || null,
+    valor: valorValido ? valorNum : null,
+    valor_bruto: valorBruto ?? null,
+    unidade: reg?.un != null ? String(reg.un).trim() : '',
+    escala: reg?.escala != null ? String(reg.escala).trim() : '',
+    natureza_metrica: naturezaMetrica,
+    periodicidade,
+    fonte: String(reg?.fonte || validacao?.fontes?.principal?.nome || 'TradingView'),
+    horario_coleta: Number.isFinite(tColeta) ? new Date(tColeta).toISOString() : null,
+    data_referencia_economica: dataReferencia,
+    data_divulgacao: Number.isFinite(tDivulgacao) ? new Date(tDivulgacao).toISOString() : null,
+    data_atualizacao: Number.isFinite(tAtualizacao) ? new Date(tAtualizacao).toISOString() : null,
+    status_validacao: 'valido',
+    existe_revisao: Boolean(mudanca?.revisao?.houve || validacao?.revisado),
+    revisao_detalhes: mudanca?.revisao?.houve ? {
+      anterior_original: mudanca.revisao.anterior_original,
+      anterior_revisado: mudanca.revisao.anterior_revisado,
+      delta_revisao: mudanca.revisao.delta_revisao,
+    } : null,
+  };
+
+  const problemas = [];
+  const addProb = (codigo, criticidade, campo, descricao, evidencia) => {
+    problemas.push({ codigo, criticidade, campo, descricao, evidencia });
+  };
+
+  // 1. Identificação do evento
+  if (!rastreabilidade.identificador_indicador || !rastreabilidade.nome_serie) {
+    addProb('evento_sem_identificacao', 'critico', 'identificador_indicador',
+      'Evento sem identificador ou nome de série válido.',
+      `id=${rastreabilidade.identificador_indicador ?? 'ausente'}, nome=${rastreabilidade.nome_serie ?? 'ausente'}`);
+  }
+
+  // 2. Valor principal ausente ou inválido (NUNCA substitui por zero)
+  if (valorBruto == null || valorBruto === '') {
+    addProb('indicador_principal_ausente', 'critico', 'valor',
+      'Indicador principal sem valor divulgado (ausência não é convertida em zero).',
+      'atual=null/ausente');
+  } else if (!valorValido) {
+    addProb('valor_invalido', 'critico', 'valor',
+      'Indicador principal contém valor não numérico ou inválido.',
+      `atual=${String(valorBruto)}`);
+  }
+
+  // 3. Unidade / periodicidade incompatível
+  const unStr = rastreabilidade.unidade;
+  if (unStr && !RE_UNIDADES_VALIDAS.test(unStr) && unStr.length > 16) {
+    addProb('unidade_incompativel', 'critico', 'unidade',
+      'Unidade do indicador fora do padrão reconhecido.', `unidade=${unStr}`);
+  }
+  if (naturezaMetrica === 'nivel_indice' && unStr === '%') {
+    addProb('unidade_incompativel', 'critico', 'unidade',
+      'Mistura de natureza de métrica: série de nível de índice marcada com unidade percentual (%).',
+      `natureza=${naturezaMetrica}, unidade=${unStr}`);
+  }
+  if (opts.unidadeEsperada && normalizarUnidadeChave(unStr, rastreabilidade.escala) !== normalizarUnidadeChave(opts.unidadeEsperada, opts.escalaEsperada)) {
+    addProb('unidade_incompativel', 'critico', 'unidade',
+      'Unidade do dado incompatível com a unidade esperada para a série.',
+      `recebida=${unStr || 'vazia'}, esperada=${opts.unidadeEsperada}`);
+  }
+  if (reg?.un_anterior && normalizarUnidadeChave(reg.un_anterior, reg.escala_anterior) !== normalizarUnidadeChave(unStr, rastreabilidade.escala)) {
+    addProb('unidade_incompativel', 'critico', 'unidade',
+      'Mistura de unidades entre valor atual e valor anterior impede comparação direta.',
+      `atual=${unStr}, anterior=${reg.un_anterior}`);
+  }
+  if (reg?.periodicidade_anterior && periodicidade !== 'nao_especificada' && reg.periodicidade_anterior !== periodicidade) {
+    addProb('comparacao_direta_invalida', 'critico', 'periodicidade',
+      'Periodicidade incompatível entre séries (ex.: mensal vs anual).',
+      `atual=${periodicidade}, anterior=${reg.periodicidade_anterior}`);
+  }
+
+  // 4. Dados desatualizados (diferenciando data de referência, divulgação e coleta)
+  const idadeColetaMs = Number.isFinite(tColeta) ? (agoraMs - tColeta) : null;
+  const idadeAtualizacaoMs = Number.isFinite(tAtualizacao) ? (agoraMs - tAtualizacao) : null;
+  const desatualizado = (idadeColetaMs != null && idadeColetaMs > limiteDesatualizacaoMs)
+    || (reg?.coletado_em && idadeAtualizacaoMs != null && idadeAtualizacaoMs > limiteDesatualizacaoMs && reg?.status_frescor === 'desatualizado');
+  if (desatualizado) {
+    addProb('dado_desatualizado', 'relevante', 'horario_coleta',
+      'Dado coletado além da janela de frescor esperada.',
+      `idade_min=${Math.round((idadeColetaMs || 0) / 60e3)}, limite_min=${Math.round(limiteDesatualizacaoMs / 60e3)}`);
+  }
+
+  // 5. Divergência entre provedores / fontes alternativas
+  const fontesAlt = lista(opts.fontesAlternativas || reg?.fontes_alternativas);
+  const divergenciasFontes = [];
+  if (valorValido && fontesAlt.length) {
+    const tol = Number.isFinite(opts.toleranciaDivergencia) ? opts.toleranciaDivergencia : (unStr === '%' ? 0.05 : Math.max(0.05, Math.abs(valorNum) * 0.01));
+    for (const fa of fontesAlt) {
+      if (!fa || fa.valor == null || !Number.isFinite(Number(fa.valor))) continue;
+      const diff = Math.abs(valorNum - Number(fa.valor));
+      if (diff > tol) {
+        divergenciasFontes.push({
+          fonte_primaria: rastreabilidade.fonte,
+          valor_primario: valorNum,
+          fonte_alternativa: String(fa.fonte || 'secundaria'),
+          valor_alternativo: Number(fa.valor),
+          diferenca: Math.round(diff * 1e3) / 1e3,
+        });
+      }
+    }
+    if (divergenciasFontes.length) {
+      addProb('divergencia_provedores', 'relevante', 'fonte',
+        `Divergência detectada entre ${rastreabilidade.fonte} e ${divergenciasFontes[0].fonte_alternativa}.`,
+        `${rastreabilidade.fonte}=${valorNum} vs ${divergenciasFontes[0].fonte_alternativa}=${divergenciasFontes[0].valor_alternativo}`);
+    }
+  }
+
+  // 6. Dados secundários ausentes (não bloqueia automaticamente o relatório)
+  if (reg?.proj == null) {
+    addProb('consenso_ausente', 'secundario', 'consenso',
+      'Consenso de mercado não disponível; comparação restrita ao período anterior.', 'proj=null');
+  }
+  if (!dataReferencia) {
+    addProb('data_referencia_ausente', 'secundario', 'data_referencia_economica',
+      'Período de referência econômica não informado na origem.', 'per=null');
+  }
+
+  const temCritico = problemas.some((x) => x.criticidade === 'critico');
+  const temRelevante = problemas.some((x) => x.criticidade === 'relevante');
+  rastreabilidade.status_validacao = temCritico ? 'invalido' : (temRelevante ? 'atencao' : 'valido');
+
+  return {
+    rastreabilidade,
+    diferenciacao_temporal: {
+      data_referencia_economica: dataReferencia,
+      data_divulgacao: rastreabilidade.data_divulgacao,
+      horario_coleta: rastreabilidade.horario_coleta,
+      data_atualizacao: rastreabilidade.data_atualizacao,
+      desatualizado,
+      idade_coleta_min: idadeColetaMs != null ? Math.round(idadeColetaMs / 60e3) : null,
+    },
+    divergencias_fontes: divergenciasFontes,
+    comparacao_direta_permitida: !problemas.some((x) => x.codigo === 'unidade_incompativel' || x.codigo === 'comparacao_direta_invalida'),
+    problemas,
+    resumo: {
+      valido: !temCritico,
+      tem_critico: temCritico,
+      tem_relevante: temRelevante,
+      total_problemas: problemas.length,
+    },
+  };
+}
+
+/**
+ * Frente 2 (Fase 3): Matriz de cobertura e completude do relatório.
+ * Garante rastreabilidade entre entrada, processamento, descartes explícitos e saída final.
+ */
+export function construirMatrizCoberturaRelatorio(reg, opts = {}) {
+  const recebidos = lista(opts.recebidos).length
+    ? lista(opts.recebidos)
+    : [{ id: reg?.id || null, nome: reg?.t || reg?.orig || 'indicador_principal', tipo: 'indicador_principal', valor: reg?.atual ?? null }];
+  const selecao = opts.selecaoDetalhada || reg?.selecao_ativos || selecionarAtivosContextuaisDetalhado(reg || {});
+  const reacaoDet = opts.reacaoDetalhada || reg?.reacao_detalhada || null;
+  const reacaoValida = lista(reg?.reacao).filter((x) => x && Number.isFinite(Number(x.v)));
+  const canais = opts.canaisTransmissao || reg?.canais_transmissao || avaliarCanaisTransmissao(reg || {}, reacaoValida, reg?.mudanca || null);
+  const s20 = opts.s20 || reg?.schwartz20 || null;
+
+  const dadosProcessados = [];
+  const dadosDescartados = [];
+
+  for (const r of recebidos) {
+    if (r?.descartado) {
+      dadosDescartados.push({
+        item: r.nome || r.id || 'item',
+        categoria: r.tipo || 'indicador',
+        motivo: r.motivo_descarte || 'descartado_no_filtro',
+      });
+    } else {
+      dadosProcessados.push({
+        item: r.nome || r.id || 'item',
+        categoria: r.tipo || 'indicador',
+        valor: r.valor ?? null,
+      });
+    }
+  }
+
+  for (const d of lista(selecao?.descartados)) {
+    dadosDescartados.push({
+      item: d.k || d.nome || 'ativo',
+      categoria: 'selecao_contextual_ativo',
+      motivo: d.motivo || 'fora_do_contexto_do_evento',
+    });
+  }
+  for (const d of lista(reacaoDet?.descartados)) {
+    dadosDescartados.push({
+      item: d.k || d.n || 'ativo_reacao',
+      categoria: 'cotacao_reacao',
+      motivo: d.motivo || d.status || 'cotacao_indisponivel',
+    });
+  }
+
+  const motivosMap = {};
+  for (const d of dadosDescartados) {
+    motivosMap[d.motivo] = (motivosMap[d.motivo] || 0) + 1;
+  }
+
+  const dadosUtilizadosInterpretacao = [
+    ...(reg?.atual != null ? ['valor_atual'] : []),
+    ...(reg?.ant != null ? ['valor_anterior'] : []),
+    ...(reg?.proj != null ? ['consenso'] : []),
+    ...(reg?.mudanca?.revisao?.houve ? ['revisao_anterior'] : []),
+    ...(lista(reg?.eventos_concorrentes).length ? ['eventos_simultaneos'] : []),
+    ...(reg?.dossie_economico ? ['dossie_economico'] : []),
+    ...(lista(canais?.canais).length ? ['canais_transmissao'] : []),
+  ];
+
+  const dadosUtilizadosReacao = reacaoValida.map((a) => ({
+    ativo: a.k || a.n,
+    nome: a.n || a.k,
+    variacao: a.v,
+    pb: Boolean(a.pb),
+  }));
+
+  const dadosApresentados = [
+    ...(s20?.fato ? ['bloco_fato'] : []),
+    ...(s20?.interpretacao ? ['bloco_interpretacao'] : []),
+    ...(s20?.classificacao?.exibir_reacao ? ['bloco_reacao'] : []),
+    ...(s20?.conclusao ? ['bloco_conclusao'] : []),
+    ...(s20?.munger ? ['bloco_munger'] : []),
+    ...(reg?.hist?.ativos?.length ? ['bloco_historico'] : []),
+  ];
+
+  const preservacao = {
+    atual_preservado: reg?.atual != null && Number.isFinite(Number(reg.atual)),
+    anterior_preservado: reg?.ant != null && Number.isFinite(Number(reg.ant)),
+    consenso_preservado: reg?.proj != null && Number.isFinite(Number(reg.proj)),
+    revisao_identificada: Boolean(opts.mudanca?.revisao?.houve || reg?.mudanca?.revisao?.houve || s20?.mudanca_economica?.revisao?.houve),
+    dados_ausentes_sinalizados: true,
+    eventos_simultaneos_associados: lista(reg?.eventos_concorrentes).length > 0 || Boolean(reg?.eventos_simultaneos_cruzados?.ha_simultaneo),
+    selecao_contextual_fase2_preservada: lista(selecao?.selecionados).length > 0,
+    canais_transmissao_identificados: lista(canais?.canais).length > 0,
+    amostra_historica_apresentada: reg?.hist?.n != null ? reg.hist.n : (reg?.est?.n ?? 0),
+    limitacoes_mantidas: lista(s20?.confianca?.limitacoes || reg?.confianca?.limitacoes).length > 0 || Boolean(reg?.proj == null || reacaoValida.length < 2),
+  };
+
+  return {
+    dados_recebidos: recebidos,
+    dados_processados: dadosProcessados,
+    dados_descartados: dadosDescartados,
+    motivos_descarte: motivosMap,
+    dados_utilizados_interpretacao: dadosUtilizadosInterpretacao,
+    dados_utilizados_reacao: dadosUtilizadosReacao,
+    dados_apresentados_relatorio: dadosApresentados,
+    preservacao,
+    descarte_silencioso_detectado: dadosDescartados.some((d) => !d.motivo),
+  };
+}
+
+/**
+ * Frente 3 (Fase 3): Verifica integridade de apresentação de um canal (HTML, Telegram, PDF, App).
+ */
+export function validarApresentacaoCanal(conteudo, tipoCanal = 'telegram') {
+  const problemas = [];
+  if (tipoCanal === 'pdf') {
+    if (!conteudo || typeof conteudo !== 'object') {
+      problemas.push({ codigo: 'pdf_incompleto', gravidade: 'P0', campo: 'pdf', descricao: 'Payload do PDF ausente ou inválido.' });
+      return { ok: false, problemas };
+    }
+    if (conteudo.erro || conteudo.status === 'falha') {
+      problemas.push({ codigo: 'pdf_falha_geracao', gravidade: 'P0', campo: 'pdf', descricao: `Falha na geração do PDF: ${conteudo.erro || 'erro desconhecido'}.` });
+    }
+    if (Number(conteudo.paginas || 0) <= 0 || (conteudo.bytes != null && Number(conteudo.bytes) < 200)) {
+      problemas.push({ codigo: 'pdf_incompleto', gravidade: 'P0', campo: 'pdf.paginas', descricao: 'PDF incompleto (sem páginas válidas ou tamanho abaixo do mínimo).' });
+    }
+    const textoPdf = String(conteudo.texto || conteudo.resumo || '');
+    if (textoPdf.length < 40) {
+      problemas.push({ codigo: 'pdf_incompleto', gravidade: 'P0', campo: 'pdf.texto', descricao: 'Conteúdo textual do PDF insuficiente ou vazio.' });
+    }
+    if (RE_CHAR_CORROMPIDO.test(textoPdf)) {
+      problemas.push({ codigo: 'conteudo_corrompido', gravidade: 'P0', campo: 'pdf.texto', descricao: 'Caracteres corrompidos detectados no PDF.' });
+    }
+    if (conteudo.blocos_esperados && Array.isArray(conteudo.blocos_esperados)) {
+      const presentes = new Set(lista(conteudo.blocos_presentes));
+      const faltantes = conteudo.blocos_esperados.filter((b) => !presentes.has(b));
+      if (faltantes.length) {
+        problemas.push({ codigo: 'pdf_incompleto', gravidade: 'P0', campo: 'pdf.blocos', descricao: `Blocos ausentes no PDF: ${faltantes.join(', ')}.` });
+      }
+    }
+    return { ok: problemas.length === 0, problemas };
+  }
+
+  const s = String(conteudo || '');
+  if (!s.trim()) {
+    problemas.push({ codigo: 'campo_vazio', gravidade: 'P0', campo: tipoCanal, descricao: `Conteúdo vazio para o canal ${tipoCanal}.` });
+    return { ok: false, problemas };
+  }
+  if (RE_CHAR_CORROMPIDO.test(s)) {
+    problemas.push({ codigo: 'conteudo_corrompido', gravidade: 'P0', campo: tipoCanal, descricao: 'Caracteres corrompidos (encoding inválido) detectados.' });
+  }
+  if (tipoCanal === 'telegram' && s.length > 4096) {
+    problemas.push({ codigo: 'limite_canal_excedido', gravidade: 'P1', campo: 'telegram.tamanho', descricao: `Mensagem Telegram excede o limite de 4096 caracteres (${s.length}).` });
+  }
+  if (/<script\b/i.test(s)) {
+    problemas.push({ codigo: 'html_invalido', gravidade: 'P0', campo: `${tipoCanal}.html`, descricao: 'Tag <script> não permitida detectada no HTML.' });
+  }
+  // Tag cortada no fim ou malformada (ex.: "<b" sem ">")
+  const ultimoAbre = s.lastIndexOf('<');
+  const ultimoFecha = s.lastIndexOf('>');
+  if (ultimoAbre > ultimoFecha) {
+    problemas.push({ codigo: 'html_invalido', gravidade: 'P0', campo: `${tipoCanal}.html`, descricao: 'Tag HTML truncada/não fechada no final do conteúdo.' });
+  }
+  // Balanceamento de tags HTML de formatação (Telegram) ou tabelas (HTML/App)
+  const tagsMatch = tipoCanal === 'telegram'
+    ? s.matchAll(RE_TAGS_TELEGRAM)
+    : s.matchAll(/<(\/)?(b|i|code|p|div|article|section|table|thead|tbody|tr|td|th|a)\b[^>]*>/gi);
+  const pilha = [];
+  let desbalanceado = false;
+  for (const m of tagsMatch) {
+    const fechando = Boolean(m[1]);
+    const nome = m[2].toLowerCase();
+    if (!fechando) pilha.push(nome);
+    else {
+      if (!pilha.length || pilha[pilha.length - 1] !== nome) { desbalanceado = true; break; }
+      pilha.pop();
+    }
+  }
+  if (desbalanceado || pilha.length > 0) {
+    const ehTabela = pilha.some((t) => /^(table|tr|td|th|thead|tbody)$/.test(t));
+    problemas.push({
+      codigo: ehTabela ? 'tabela_quebrada' : 'html_invalido',
+      gravidade: 'P0',
+      campo: `${tipoCanal}.html`,
+      descricao: ehTabela ? `Tabela HTML quebrada (tags abertas: ${pilha.join(', ')}).` : `HTML inválido ou tags desbalanceadas (${pilha.join(', ') || 'ordem incorreta'}).`,
+    });
+  }
+  // Links inválidos e imagens sem src
+  if (/href\s*=\s*["']\s*(?:javascript:|#?)\s*["']/i.test(s)) {
+    problemas.push({ codigo: 'link_invalido', gravidade: 'P2', campo: `${tipoCanal}.links`, descricao: 'Link vazio ou inválido detectado.' });
+  }
+  if (/<img\b(?![^>]*\bsrc\s*=\s*["'][^"']+["'])[^>]*>/i.test(s)) {
+    problemas.push({ codigo: 'imagem_ausente', gravidade: 'P2', campo: `${tipoCanal}.imagens`, descricao: 'Tag <img> sem atributo src válido.' });
+  }
+  // Detecção de blocos/linhas críticas duplicadas consecutivas
+  const linhas = s.split('\n').map((l) => l.trim()).filter((l) => l.length >= 28);
+  for (let i = 1; i < linhas.length; i++) {
+    if (linhas[i] === linhas[i - 1]) {
+      problemas.push({ codigo: 'informacao_duplicada', gravidade: 'P2', campo: `${tipoCanal}.duplicidade`, descricao: 'Linha ou bloco duplicado consecutivamente.' });
+      break;
+    }
+  }
+  // Texto truncado abruptamente (ex.: termina com vírgula, dois pontos ou preposição solta fora de tag)
+  const textoPlano = s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (textoPlano.length >= 40 && /(?:,|;|:|\b(?:de|da|do|em|para|com|que|e|ou|por))\s*$/i.test(textoPlano)) {
+    problemas.push({ codigo: 'texto_truncado', gravidade: 'P0', campo: `${tipoCanal}.texto`, descricao: 'Texto parece truncado no final (sem fechamento sintático).' });
+  }
+
+  return { ok: problemas.length === 0, problemas };
+}
+
+/**
+ * Frente 3 (Fase 3): Valida consistência econômica e de apresentação entre canais
+ * (Canônico/App, Telegram, PDF, HTML, Rádio).
+ */
+export function validarConsistenciaCanais({ canonico = null, telegramHtml = null, appHtml = null, pdf = null, radio = null } = {}) {
+  const divergencias = [];
+  const apresentacao = {};
+
+  if (telegramHtml != null) apresentacao.telegram = validarApresentacaoCanal(telegramHtml, 'telegram');
+  if (appHtml != null) apresentacao.app = validarApresentacaoCanal(appHtml, 'html');
+  if (pdf != null) apresentacao.pdf = validarApresentacaoCanal(pdf, 'pdf');
+
+  const extrairNumTexto = (txt, rotuloRegex) => {
+    const m = String(txt || '').match(rotuloRegex);
+    if (!m) return null;
+    const raw = String(m[1] || '').replace(/\./g, '').replace(',', '.').replace(/[^\d.\-+]/g, '');
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  // Comparação direta Canônico vs Telegram
+  if (canonico && typeof telegramHtml === 'string' && telegramHtml.trim()) {
+    const atualCan = num(canonico.atual);
+    const atualTel = extrairNumTexto(telegramHtml, /Atual:\s*<code>([^<]+)<\/code>/i);
+    if (atualCan != null && atualTel != null && Math.abs(atualCan - atualTel) > 0.015) {
+      divergencias.push({
+        codigo: 'divergencia_economica_canais',
+        gravidade: 'P0',
+        canais: ['canonico', 'telegram'],
+        campo: 'atual',
+        evidencia: `canonico=${atualCan} vs telegram=${atualTel}`,
+      });
+    }
+    const projCan = num(canonico.proj);
+    const projTel = extrairNumTexto(telegramHtml, /Previs[ãa]o:\s*<code>([^<]+)<\/code>/i);
+    if (projCan != null && projTel != null && Math.abs(projCan - projTel) > 0.015) {
+      divergencias.push({
+        codigo: 'divergencia_economica_canais',
+        gravidade: 'P0',
+        canais: ['canonico', 'telegram'],
+        campo: 'consenso',
+        evidencia: `canonico=${projCan} vs telegram=${projTel}`,
+      });
+    }
+  }
+
+  // Comparação direta PDF vs Telegram (e PDF vs Canônico)
+  if (pdf && typeof pdf === 'object') {
+    const baseAtual = num(canonico?.atual) ?? (typeof telegramHtml === 'string' ? extrairNumTexto(telegramHtml, /Atual:\s*<code>([^<]+)<\/code>/i) : null);
+    const pdfAtual = num(pdf.atual);
+    if (baseAtual != null && pdfAtual != null && Math.abs(baseAtual - pdfAtual) > 0.015) {
+      divergencias.push({
+        codigo: 'divergencia_pdf_telegram',
+        gravidade: 'P0',
+        canais: ['pdf', 'telegram'],
+        campo: 'atual',
+        evidencia: `pdf=${pdfAtual} vs telegram/canonico=${baseAtual}`,
+      });
+    }
+    const baseProj = num(canonico?.proj) ?? (typeof telegramHtml === 'string' ? extrairNumTexto(telegramHtml, /Previs[ãa]o:\s*<code>([^<]+)<\/code>/i) : null);
+    const pdfProj = num(pdf.consenso ?? pdf.proj);
+    if (baseProj != null && pdfProj != null && Math.abs(baseProj - pdfProj) > 0.015) {
+      divergencias.push({
+        codigo: 'divergencia_pdf_telegram',
+        gravidade: 'P0',
+        canais: ['pdf', 'telegram'],
+        campo: 'consenso',
+        evidencia: `pdf=${pdfProj} vs telegram/canonico=${baseProj}`,
+      });
+    }
+    const baseAnt = num(canonico?.ant);
+    const pdfAnt = num(pdf.anterior ?? pdf.ant);
+    if (baseAnt != null && pdfAnt != null && Math.abs(baseAnt - pdfAnt) > 0.015) {
+      divergencias.push({
+        codigo: 'divergencia_pdf_telegram',
+        gravidade: 'P0',
+        canais: ['pdf', 'telegram'],
+        campo: 'anterior',
+        evidencia: `pdf=${pdfAnt} vs canonico=${baseAnt}`,
+      });
+    }
+    const clsCanon = String(canonico?.schwartz20?.classificacao?.codigo || canonico?.classificacao || '').trim().toUpperCase();
+    const clsPdf = String(pdf.classificacao || '').trim().toUpperCase();
+    if (clsCanon && clsPdf && clsCanon !== clsPdf) {
+      divergencias.push({
+        codigo: 'divergencia_pdf_telegram',
+        gravidade: 'P0',
+        canais: ['pdf', 'telegram'],
+        campo: 'conclusao_classificacao',
+        evidencia: `pdf=${clsPdf} vs canonico=${clsCanon}`,
+      });
+    }
+  }
+
+  // Comparação Rádio vs Canônico
+  if (radio && canonico) {
+    const rAtual = num(radio.atual);
+    const cAtual = num(canonico.atual);
+    if (rAtual != null && cAtual != null && Math.abs(rAtual - cAtual) > 0.015) {
+      divergencias.push({
+        codigo: 'divergencia_economica_canais',
+        gravidade: 'P0',
+        canais: ['radio', 'canonico'],
+        campo: 'atual',
+        evidencia: `radio=${rAtual} vs canonico=${cAtual}`,
+      });
+    }
+  }
+
+  const problemasApresentacao = Object.values(apresentacao).flatMap((a) => a.problemas || []);
+  return {
+    ok: divergencias.length === 0 && problemasApresentacao.filter((p) => p.gravidade === 'P0').length === 0,
+    divergencias,
+    apresentacao,
+    problemas_apresentacao: problemasApresentacao,
+  };
+}
+
+/**
+ * Frente 4 (Fase 3): Gate Editorial Pré-Publicação com classificação P0 / P1 / P2
+ * e 4 estados: APROVADO, APROVADO COM RESSALVAS, PENDENTE DE REVISÃO, BLOQUEADO.
+ */
+export function avaliarGateEditorialPrePublicacao({
+  reg = {},
+  s20 = null,
+  leitura = null,
+  qualidadeDados = null,
+  matrizCobertura = null,
+  consistenciaCanais = null,
+  telegramHtml = null,
+  appHtml = null,
+  pdf = null,
+  agoraMs = Date.now(),
+} = {}) {
+  const qd = qualidadeDados || diagnosticarQualidadeDados(reg, { agoraMs });
+  const mc = matrizCobertura || construirMatrizCoberturaRelatorio(reg, { s20 });
+  const cc = consistenciaCanais || validarConsistenciaCanais({ canonico: reg, telegramHtml, appHtml, pdf });
+
+  const problemas = [];
+  const add = (codigo, gravidade, descricao, campo_afetado, evidencia, acao_recomendada) => {
+    problemas.push({ codigo, gravidade, descricao, campo_afetado, evidencia, acao_recomendada });
+  };
+
+  // --- Mapear achados da Frente 1 (Qualidade de Dados) ---
+  for (const p of qd.problemas) {
+    if (p.codigo === 'evento_sem_identificacao') {
+      add('P0_EVENTO_SEM_IDENTIFICACAO', 'P0', p.descricao, p.campo, p.evidencia, 'Bloquear publicação até identificar evento e série.');
+    } else if (p.codigo === 'indicador_principal_ausente') {
+      add('P0_INDICADOR_PRINCIPAL_AUSENTE', 'P0', p.descricao, p.campo, p.evidencia, 'Bloquear publicação; aguardar divulgação oficial do indicador.');
+    } else if (p.codigo === 'valor_invalido') {
+      add('P0_VALOR_INVALIDO', 'P0', p.descricao, p.campo, p.evidencia, 'Bloquear publicação e inspecionar parser da fonte.');
+    } else if (p.codigo === 'unidade_incompativel' || p.codigo === 'comparacao_direta_invalida') {
+      add('P0_UNIDADE_INCOMPATIVEL', 'P0', p.descricao, p.campo, p.evidencia, 'Bloquear publicação até normalizar unidade/periodicidade.');
+    } else if (p.codigo === 'dado_desatualizado') {
+      add('P1_FONTE_DESATUALIZADA', 'P1', p.descricao, p.campo, p.evidencia, 'Revisar frescor da fonte ou sinalizar atraso antes de publicar.');
+    } else if (p.codigo === 'divergencia_provedores') {
+      add('P1_DIVERGENCIA_PROVEDORES', 'P1', p.descricao, p.campo, p.evidencia, 'Encaminhar para revisão ou priorizar fonte primária oficial.');
+    } else if (p.codigo === 'consenso_ausente' || p.codigo === 'data_referencia_ausente') {
+      add('P2_DADO_SECUNDARIO_AUSENTE', 'P2', p.descricao, p.campo, p.evidencia, 'Manter aviso visível de ausência sem bloquear publicação.');
+    }
+  }
+
+  // --- Verificar contradição entre valor/surpresa e interpretação/conclusão (P0) ---
+  const le = leitura || reg?.leitura || null;
+  const textoAnalise = [
+    le?.texto, le?.interpretacao, le?.conclusao,
+    s20?.interpretacao, s20?.conclusao,
+    s20?.estrutura_4?.interpretacao, s20?.estrutura_4?.conclusao,
+  ].filter(Boolean).join(' ');
+
+  const surp = reg?.est?.surpresa ?? (reg?.atual != null && reg?.proj != null ? Number(reg.atual) - Number(reg.proj) : null);
+  if (surp != null && Number.isFinite(surp) && Math.abs(surp) >= 0.05 && textoAnalise) {
+    const dizAbaixo = /\b(veio abaixo do consenso|abaixo do esperado|surpresa negativa)\b/i.test(textoAnalise);
+    const dizAcima = /\b(veio acima do consenso|acima do esperado|surpresa positiva)\b/i.test(textoAnalise);
+    if ((surp > 0 && dizAbaixo && !dizAcima) || (surp < 0 && dizAcima && !dizAbaixo)) {
+      add('P0_CONTRADICAO_VALOR_INTERPRETACAO', 'P0',
+        'Contradição direta entre o sinal do dado divulgado e o texto da interpretação/conclusão.',
+        'interpretacao/conclusao', `surpresa=${Math.round(surp * 1e3) / 1e3}`, 'Bloquear publicação e regenerar interpretação.');
+    }
+  }
+
+  // Conclusão categórica quando reação é inconclusiva/incompleta ou sem cotações (P0)
+  const clsCod = s20?.classificacao?.codigo || '';
+  const conclusaoTxt = String(le?.conclusao || s20?.conclusao || '');
+  if ((clsCod === 'REAÇÃO INCOMPLETA' || clsCod === 'CONFLITO MACRO') && /\b(confirma de forma inequ[íi]voca|prova definitivamente|garante que o mercado|tend[êe]ncia garantida)\b/i.test(conclusaoTxt)) {
+    add('P0_CONCLUSAO_CONTRADITORIA', 'P0',
+      'Conclusão categórica incompatível com reação incompleta ou conflito macro.',
+      'conclusao', `classificacao=${clsCod}`, 'Bloquear publicação e substituir por conclusão condicional.');
+  }
+
+  // Texto essencial truncado ou vazamento "(nº não conferido)" (P0)
+  const camposTexto = [
+    ['leitura.texto', le?.texto],
+    ['leitura.interpretacao', le?.interpretacao],
+    ['leitura.conclusao', le?.conclusao],
+    ['estrutura_4.fato', s20?.estrutura_4?.fato],
+    ['estrutura_4.interpretacao', s20?.estrutura_4?.interpretacao],
+    ['estrutura_4.conclusao', s20?.estrutura_4?.conclusao],
+  ];
+  for (const [campo, txt] of camposTexto) {
+    if (!txt || typeof txt !== 'string') continue;
+    const t = txt.trim();
+    if (!t) continue;
+    if (t.includes('(nº não conferido)')) {
+      add('P0_TEXTO_ESSENCIAL_TRUNCADO', 'P0', 'Vazamento de marcador de número não conferido no texto.', campo, t.slice(-60), 'Bloquear publicação e sanitizar texto.');
+    }
+    if (t.length >= 25 && !/[.!?)"»]$/.test(t)) {
+      add('P0_TEXTO_ESSENCIAL_TRUNCADO', 'P0', 'Texto essencial truncado (sem pontuação terminal).', campo, t.slice(-60), 'Bloquear publicação e regenerar texto completo.');
+    }
+    if (RE_CHAR_CORROMPIDO.test(t)) {
+      add('P0_CONTEUDO_CORROMPIDO', 'P0', 'Caracteres corrompidos detectados no texto editorial.', campo, t.slice(0, 60), 'Bloquear publicação e corrigir encoding.');
+    }
+  }
+
+  // --- Mapear achados da Frente 3 (Consistência entre Canais e Apresentação) ---
+  for (const d of cc.divergencias) {
+    add(d.codigo === 'divergencia_pdf_telegram' ? 'P0_DIVERGENCIA_PDF_TELEGRAM' : 'P0_DIVERGENCIA_CANAIS', 'P0',
+      `Divergência econômica entre canais (${d.canais.join(' vs ')}) no campo ${d.campo}.`,
+      d.campo, d.evidencia, 'Bloquear publicação até sincronizar fonte única de verdade.');
+  }
+  for (const pa of cc.problemas_apresentacao) {
+    const codMap = {
+      pdf_incompleto: 'P0_PDF_INCOMPLETO',
+      pdf_falha_geracao: 'P0_PDF_INCOMPLETO',
+      html_invalido: 'P0_HTML_INVALIDO',
+      tabela_quebrada: 'P0_HTML_INVALIDO',
+      conteudo_corrompido: 'P0_CONTEUDO_CORROMPIDO',
+      texto_truncado: 'P0_TEXTO_ESSENCIAL_TRUNCADO',
+      campo_vazio: 'P0_CAMPO_ESSENCIAL_VAZIO',
+      limite_canal_excedido: 'P1_LIMITE_CANAL',
+    };
+    add(codMap[pa.codigo] || 'P2_LIMITACAO_APRESENTACAO', pa.gravidade, pa.descricao, pa.campo, pa.codigo,
+      pa.gravidade === 'P0' ? 'Corrigir apresentação antes de publicar.' : 'Revisar formatação do canal.');
+  }
+
+  // --- Verificações P1 (Revisão / Ressalva conforme criticidade) ---
+  // Ativo relevante sem cotação
+  const semCotacao = lista(reg?.reacao_detalhada?.descartados).filter((x) => x.status === 'sem_dados');
+  if (semCotacao.length > 0 && lista(reg?.reacao).length < 2) {
+    add('P1_ATIVO_RELEVANTE_SEM_COTACAO', 'P1',
+      'Ativos relevantes sem cotação válida para compor a reação do mercado.',
+      'reacao', `sem_dados=${semCotacao.map((x) => x.k).join(',')}`, 'Omitir bloco de reação e sinalizar limitação de cobertura.');
+  }
+
+  // Histórico insuficiente (n < 5) apresentado de maneira inadequada (sem ressalva de amostra insuficiente)
+  const histN = reg?.hist?.n ?? null;
+  if (histN != null && histN > 0 && histN < 5) {
+    const mencionaInsuf = /(?:amostra\s+insuficiente|amostra\s+pequena|amostra\s+hist[óo]rica\s+limitada|n[ãa]o\s+constitui\s+evid[êe]ncia\s+robusta)/i.test(`${s20?.historico || ''} ${telegramHtml || ''} ${textoAnalise}`);
+    const afirmaRobusto = /\b(evid[êe]ncia\s+robusta|alta\s+consist[êe]ncia\s+hist[óo]rica|comprovado\s+historicamente)\b/i.test(textoAnalise);
+    if (!mencionaInsuf || afirmaRobusto) {
+      add('P1_HISTORICO_INSUFICIENTE_INADEQUADO', 'P1',
+        'Amostra histórica inferior a 5 eventos apresentada sem ressalva adequada ou como evidência robusta.',
+        'historico', `n=${histN}`, 'Incluir trava de amostra insuficiente e remover linguagem de robustez.');
+    }
+  }
+
+  // Evento simultâneo não considerado na análise (verifica também contraponto Munger)
+  const simultaneos = lista(reg?.eventos_concorrentes);
+  const textoComMunger = [textoAnalise, s20?.munger?.risco_causalidade, s20?.munger?.resumo, ...(lista(s20?.munger?.riscos_concretos))].filter(Boolean).join(' ');
+  if (simultaneos.length > 0 && textoComMunger && !/(?:simult[âa]neo|concorrente|isolad|outros?\s+eventos?|atribui[çc][ãa]o\s+causal|inconclusiv|mais\s+de\s+um\s+dado)/i.test(textoComMunger)) {
+    add('P1_EVENTO_SIMULTANEO_NAO_CONSIDERADO', 'P1',
+      'Evento simultâneo detectado na janela de 30 min não foi ponderado na análise.',
+      'eventos_concorrentes', `qtd=${simultaneos.length}`, 'Sinalizar atribuição causal inconclusiva devido a eventos simultâneos.');
+  }
+
+  // --- Verificações P2 (Avisos não bloqueantes) ---
+  if (mc.dados_descartados.length > 0 && lista(reg?.reacao).length >= 2) {
+    add('P2_COBERTURA_PARCIAL_NAO_CRITICA', 'P2',
+      'Cobertura parcial de ativos secundários (ativos principais disponíveis).',
+      'cobertura', `descartados=${mc.dados_descartados.length}`, 'Registrar descartes na trilha de auditoria.');
+  }
+
+  // --- Classificação final do Gate ---
+  const p0s = problemas.filter((p) => p.gravidade === 'P0');
+  const p1s = problemas.filter((p) => p.gravidade === 'P1');
+  const p2s = problemas.filter((p) => p.gravidade === 'P2');
+
+  const P1_EXIGE_REVISAO = new Set([
+    'P1_DIVERGENCIA_PROVEDORES',
+    'P1_HISTORICO_INSUFICIENTE_INADEQUADO',
+    'P1_EVENTO_SIMULTANEO_NAO_CONSIDERADO',
+    'P1_FONTE_DESATUALIZADA',
+  ]);
+  const temP1Revisao = p1s.some((p) => P1_EXIGE_REVISAO.has(p.codigo));
+
+  let status = 'APROVADO';
+  if (p0s.length > 0) status = 'BLOQUEADO';
+  else if (temP1Revisao) status = 'PENDENTE DE REVISÃO';
+  else if (p1s.length > 0 || p2s.length > 0) status = 'APROVADO COM RESSALVAS';
+
+  const pode_publicar = status === 'APROVADO' || status === 'APROVADO COM RESSALVAS';
+  const ressalvas_visiveis = status === 'APROVADO COM RESSALVAS'
+    ? [...p1s, ...p2s].map((x) => x.descricao).slice(0, 3)
+    : [];
+
+  return {
+    status,
+    pode_publicar,
+    bloqueado: status === 'BLOQUEADO',
+    pendente_revisao: status === 'PENDENTE DE REVISÃO',
+    contagem: { P0: p0s.length, P1: p1s.length, P2: p2s.length, total: problemas.length },
+    problemas,
+    ressalvas_visiveis,
+    avaliado_em: new Date(agoraMs).toISOString(),
+  };
+}
+
+/**
+ * Frente 5 (Fase 3): Sanitiza objetos de log para nunca gravar tokens, senhas ou chaves de API.
+ */
+const RE_CAMPO_SENSIVEL = /(?:token|secret|password|senha|api_?key|authorization|cookie|bearer|private_?key|chat_?id)/i;
+export function sanitizarLogExecucao(valor, profundidade = 0) {
+  if (profundidade > 6 || valor == null) return valor;
+  if (typeof valor === 'string') {
+    return valor
+      .replace(/bot\d+:[A-Za-z0-9_-]{10,}/g, 'bot[REDACTED]')
+      .replace(/(?:sk|pk|ghp|gho|xoxb|AIza)[A-Za-z0-9_-]{12,}/g, '[REDACTED]')
+      .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]');
+  }
+  if (Array.isArray(valor)) return valor.slice(0, 50).map((x) => sanitizarLogExecucao(x, profundidade + 1));
+  if (typeof valor === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(valor)) {
+      out[k] = RE_CAMPO_SENSIVEL.test(k) ? '[REDACTED]' : sanitizarLogExecucao(v, profundidade + 1);
+    }
+    return out;
+  }
+  return valor;
+}
+
+/**
+ * Seção 8 (Fase 3): Calcula estado atômico de publicação a partir do gate e dos resultados por canal.
+ * Nunca declara publicação integral quando apenas um canal foi concluído.
+ */
+export function calcularEstadoPublicacaoCanais({ gateStatus = 'APROVADO', resultadosCanais = {} } = {}) {
+  if (gateStatus === 'BLOQUEADO' || gateStatus === 'PENDENTE DE REVISÃO') {
+    return ESTADOS_PUBLICACAO.BLOQUEADO;
+  }
+  const canaisHabilitados = Object.entries(resultadosCanais).filter(([, r]) => r && r.habilitado !== false);
+  if (!canaisHabilitados.length) return ESTADOS_PUBLICACAO.APROVADO;
+  const concluidos = canaisHabilitados.filter(([, r]) => r.ok === true);
+  if (concluidos.length === canaisHabilitados.length) return ESTADOS_PUBLICACAO.PUBLICADO_INTEGRALMENTE;
+  if (concluidos.length > 0) return ESTADOS_PUBLICACAO.PUBLICADO_PARCIALMENTE;
+  return ESTADOS_PUBLICACAO.FALHA_PUBLICACAO;
+}
+
+/**
+ * Frente 5 (Fase 3): Cria registro estruturado e sanitizado de rastreabilidade de execução.
+ */
+export function criarRegistroExecucaoEditorial({
+  reg = {},
+  versaoMotor = '2.0-v1624',
+  fontesConsultadas = [],
+  indicadoresRecebidos = [],
+  gate = null,
+  resultadosCanais = {},
+  erros = [],
+  traceId = null,
+  agoraMs = Date.now(),
+} = {}) {
+  const idEvento = String(reg?.id || 'sem_id');
+  const rastreabilidadeId = traceId || `schwartz:${idEvento}:${agoraMs}`;
+  const estadoPublicacao = calcularEstadoPublicacaoCanais({
+    gateStatus: gate?.status || 'APROVADO',
+    resultadosCanais,
+  });
+  const motivosBloqueio = gate && !gate.pode_publicar
+    ? lista(gate.problemas).filter((p) => p.gravidade === 'P0' || p.gravidade === 'P1').map((p) => `${p.codigo}: ${p.descricao}`)
+    : [];
+
+  return sanitizarLogExecucao({
+    trace_id: rastreabilidadeId,
+    evento_id: idEvento,
+    pais: reg?.p || '',
+    indicador: reg?.t || reg?.orig || '',
+    versao_motor: versaoMotor,
+    horario_execucao: new Date(agoraMs).toISOString(),
+    fontes_consultadas: lista(fontesConsultadas),
+    indicadores_recebidos: lista(indicadoresRecebidos).length ? lista(indicadoresRecebidos) : [reg?.orig || reg?.t || idEvento],
+    resultado_validacao: gate ? { status: gate.status, contagem: gate.contagem } : null,
+    status_editorial: gate?.status || 'APROVADO',
+    estado_publicacao: estadoPublicacao,
+    canais_publicacao: Object.keys(resultadosCanais),
+    resultado_envios: resultadosCanais,
+    erros: lista(erros).map((e) => String(e)),
+    motivos_bloqueio: motivosBloqueio,
+  });
 }

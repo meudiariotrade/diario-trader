@@ -201,6 +201,7 @@ function auditoriaHtml(r) {
       ${exibirReacao && cob ? `<p><b>Cobertura da amostra:</b> consultados ${cob.consultados} · válidos ${cob.validos} · compatíveis ${cob.compativeis} · contrários ${cob.contrarios}</p>` : ''}
       ${vals ? `<p><b>Validações:</b> ${esc(vals)}</p>` : ''}
       ${lims ? `<p><b>Limitações:</b> ${esc(lims)}</p>` : ''}
+      ${aud.gate_editorial?.status ? `<p><b>Gate editorial:</b> ${esc(aud.gate_editorial.status)}${aud.estado_publicacao ? ` · <b>Publicação:</b> ${esc(aud.estado_publicacao)}` : ''}</p>` : ''}
     </div>`);
   }
 
