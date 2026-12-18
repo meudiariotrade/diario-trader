@@ -29,6 +29,12 @@ import {
   classificarPapelEvento,
   validarTemporalEQualidade,
   selecionarAtivosContextuais,
+  selecionarAtivosContextuaisDetalhado,
+  MATRIZ_SENSIBILIDADE_MACRO,
+  inferirReferenciaSemConsenso,
+  avaliarCanaisTransmissao,
+  detectarEventosSimultaneosCruzados,
+  compararReacaoComHistorico,
   classificarReacaoV2,
   calcularConfiancaAnalise,
   gerarContrapontoMungerPadrao,
@@ -52,6 +58,12 @@ export {
   classificarPapelEvento,
   validarTemporalEQualidade,
   selecionarAtivosContextuais,
+  selecionarAtivosContextuaisDetalhado,
+  MATRIZ_SENSIBILIDADE_MACRO,
+  inferirReferenciaSemConsenso,
+  avaliarCanaisTransmissao,
+  detectarEventosSimultaneosCruzados,
+  compararReacaoComHistorico,
   classificarReacaoV2,
   calcularConfiancaAnalise,
   gerarContrapontoMungerPadrao,
@@ -99,6 +111,35 @@ export const ATIVOS = Object.freeze([
   { k: 'stoxx', n: 'Euro Stoxx 50', re: /^TVC:SX5E$/, y: '^STOXX50E' },
   { k: 'gbpusd', n: 'GBP/USD', re: /^(?:FX:GBPUSD|FX_IDC:GBPUSD)$/, y: 'GBPUSD=X', tr: true },
   { k: 'usdcny', n: 'USD/CNY', re: /^(?:FX_IDC:USDCNY|FX:USDCNH)$/, y: 'CNY=X', tr: true },
+  /* Fase 2 (Frente 2): vértices adicionais já verificados em /v1/mercado (Se.jur) */
+  { k: 'us30y', n: 'Treasury 30 anos', re: /^TVC:US30Y$/, y: '^TYX', tr: true, pb: true },
+  { k: 'br10y', n: 'Juro BR 10 anos', re: /^TVC:BR10Y$/, y: null, tr: true, pb: true },
+]);
+
+/** Fase 2 (Frente 2): Matriz auditada de ativos, tickers, provedores e status real na infraestrutura. */
+export const CATALOGO_ATIVOS_AUDITORIA = Object.freeze([
+  { ativo: 'Dólar (USDBRL)', k: 'dolar', ticker_tv: 'FX_IDC:USDBRL', ticker_yahoo: 'BRL=X', provedor: 'TradingView / Yahoo', classe: 'cambio', pais: 'BR', prazo: null, status: 'validado', evidencia: 'Presente em Se.fx e an de /v1/mercado.' },
+  { ativo: 'DXY', k: 'dxy', ticker_tv: 'TVC:DXY', ticker_yahoo: 'DX-Y.NYB', provedor: 'TradingView / Yahoo', classe: 'cambio', pais: 'US', prazo: null, status: 'validado', evidencia: 'Presente em Se.fx e an de /v1/mercado.' },
+  { ativo: 'Treasury 2 anos', k: 'us2y', ticker_tv: 'TVC:US02Y', ticker_yahoo: '2YY=F', provedor: 'TradingView / Yahoo', classe: 'juros', pais: 'US', prazo: '2Y', status: 'corrigido', evidencia: 'Yahoo corrigido de ^IRX (T-Bill 13s) para 2YY=F; TVC:US02Y verificado em Se.jur.' },
+  { ativo: 'Treasury 10 anos', k: 'us10y', ticker_tv: 'TVC:US10Y', ticker_yahoo: '^TNX', provedor: 'TradingView / Yahoo', classe: 'juros', pais: 'US', prazo: '10Y', status: 'validado', evidencia: 'Presente em Se.jur e an de /v1/mercado.' },
+  { ativo: 'Treasury 30 anos', k: 'us30y', ticker_tv: 'TVC:US30Y', ticker_yahoo: '^TYX', provedor: 'TradingView / Yahoo', classe: 'juros', pais: 'US', prazo: '30Y', status: 'validado', evidencia: 'Verificado em Se.jur de producao-snapshot-v894.mjs e juros.mjs.' },
+  { ativo: 'Ouro', k: 'ouro', ticker_tv: 'TVC:GOLD', ticker_yahoo: 'GC=F', provedor: 'TradingView / Yahoo', classe: 'commodity', pais: 'GLOBAL', prazo: null, status: 'validado', evidencia: 'Presente em Se.cmd e an de /v1/mercado.' },
+  { ativo: 'S&P 500', k: 'spx', ticker_tv: 'SP:SPX', ticker_yahoo: '^GSPC', provedor: 'TradingView / Yahoo', classe: 'indice', pais: 'US', prazo: null, status: 'validado', evidencia: 'Presente em Se.idx e an de /v1/mercado.' },
+  { ativo: 'Nasdaq 100', k: 'nasdaq', ticker_tv: 'NASDAQ:NDX', ticker_yahoo: '^NDX', provedor: 'TradingView / Yahoo', classe: 'indice', pais: 'US', prazo: null, status: 'corrigido', evidencia: 'Corrigido de NASDAQ:IXIC / ^IXIC (Composite) para NASDAQ:NDX / ^NDX (Nasdaq 100).' },
+  { ativo: 'Ibovespa', k: 'ibov', ticker_tv: 'BMFBOVESPA:WIN1!', ticker_yahoo: '^BVSP', provedor: 'TradingView / Yahoo', classe: 'indice', pais: 'BR', prazo: null, status: 'validado', evidencia: 'Mini índice futuro WIN1! em /v1/mercado; histórico diário ^BVSP no Yahoo.' },
+  { ativo: 'Juro BR 10 anos', k: 'br10y', ticker_tv: 'TVC:BR10Y', ticker_yahoo: null, provedor: 'TradingView', classe: 'juros', pais: 'BR', prazo: '10Y', status: 'validado', evidencia: 'Verificado em Se.jur (TVC:BR10Y); sem série Yahoo equivalente.' },
+  { ativo: 'Bitcoin', k: 'btc', ticker_tv: 'BITSTAMP:BTCUSD', ticker_yahoo: 'BTC-USD', provedor: 'TradingView / Yahoo', classe: 'cripto', pais: 'GLOBAL', prazo: null, status: 'validado', evidencia: 'Presente em Se.cri (24/7).' },
+  { ativo: 'USD/JPY', k: 'usdjpy', ticker_tv: 'FX:USDJPY', ticker_yahoo: 'JPY=X', provedor: 'TradingView / Yahoo', classe: 'cambio', pais: 'JP', prazo: null, status: 'validado', evidencia: 'Presente em Se.fx.' },
+  { ativo: 'JGB 10 anos', k: 'jp10y', ticker_tv: 'TVC:JP10Y', ticker_yahoo: null, provedor: 'TradingView', classe: 'juros', pais: 'JP', prazo: '10Y', status: 'validado', evidencia: 'Verificado em Se.jur; integrado à reação contextual JP; sem histórico diário Yahoo.' },
+  { ativo: 'Nikkei 225', k: 'nikkei', ticker_tv: 'TVC:NI225', ticker_yahoo: '^N225', provedor: 'TradingView / Yahoo', classe: 'indice', pais: 'JP', prazo: null, status: 'validado', evidencia: 'Presente em Se.idx.' },
+  { ativo: 'EUR/USD', k: 'eurusd', ticker_tv: 'FX:EURUSD', ticker_yahoo: 'EURUSD=X', provedor: 'TradingView / Yahoo', classe: 'cambio', pais: 'EU', prazo: null, status: 'validado', evidencia: 'Presente em Se.fx.' },
+  { ativo: 'Euro Stoxx 50', k: 'stoxx', ticker_tv: 'TVC:SX5E', ticker_yahoo: '^STOXX50E', provedor: 'TradingView / Yahoo', classe: 'indice', pais: 'EU', prazo: null, status: 'validado', evidencia: 'Presente em Se.idx.' },
+  { ativo: 'GBP/USD', k: 'gbpusd', ticker_tv: 'FX:GBPUSD', ticker_yahoo: 'GBPUSD=X', provedor: 'TradingView / Yahoo', classe: 'cambio', pais: 'GB', prazo: null, status: 'validado', evidencia: 'Presente em Se.fx.' },
+  { ativo: 'USD/CNY', k: 'usdcny', ticker_tv: 'FX_IDC:USDCNY', ticker_yahoo: 'CNY=X', provedor: 'TradingView / Yahoo', classe: 'cambio', pais: 'CN', prazo: null, status: 'validado', evidencia: 'Presente em Se.fx.' },
+  { ativo: 'JGB 2 anos', k: 'jp2y', ticker_tv: null, ticker_yahoo: null, provedor: null, classe: 'juros', pais: 'JP', prazo: '2Y', status: 'indisponivel', evidencia: 'Não consta em Se.jur nem em an; classificado formalmente como indisponível sem inventar ticker.' },
+  { ativo: 'TOPIX', k: 'topix', ticker_tv: null, ticker_yahoo: null, provedor: null, classe: 'indice', pais: 'JP', prazo: null, status: 'indisponivel', evidencia: 'Não integrado ao snapshot de /v1/mercado; classificado formalmente como indisponível.' },
+  { ativo: 'DI Futuro (B3)', k: 'di_futuro', ticker_tv: 'BMFBOVESPA:DI11!', ticker_yahoo: null, provedor: 'TradingView (/v1/juros)', classe: 'juros', pais: 'BR', prazo: 'curva', status: 'indisponivel', evidencia: 'Disponível em /v1/juros (juros.mjs), mas fora do feed intradiário /v1/mercado de reação imediata.' },
+  { ativo: 'IMA-B / NTN-B', k: 'imab', ticker_tv: null, ticker_yahoo: null, provedor: null, classe: 'juros_reais', pais: 'BR', prazo: 'curva', status: 'indisponivel', evidencia: 'Sem feed intradiário disponível na infraestrutura atual.' },
 ]);
 const NOME_ATIVO = Object.fromEntries(ATIVOS.map((a) => [a.k, a.n]));
 
@@ -202,7 +243,15 @@ export function estatSurpresa(hist, atual, proj) {
  * P-06: quando opcoes.ativosPrioritarios é informado, prioriza a seleção contextual
  * por país + classe do indicador e filtra ativos inativos/fora de pregão (0,00% sem negociação).
  */
-export function reacaoAgora(pre, agoraItens, emMs, opcoes = {}) {
+/**
+ * Fase 2 (Frente 1): Avalia cada ativo consultado diferenciando explicitamente:
+ * - 'valido' (com variação real pós-divulgação)
+ * - 'sem_movimento' (mercado ativo com timestamp novo, variação 0,00%)
+ * - 'mercado_fechado' (fora de pregão / timestamp congelado / não-tr sem negócio)
+ * - 'sem_dados' (ausente no snapshot pré ou pós, preço inválido ou timestamp anterior à divulgação)
+ * Nunca substitui cotação ausente por 0,00% e calcula cobertura somente sobre dados válidos.
+ */
+export function avaliarReacaoAgoraDetalhada(pre, agoraItens, emMs, opcoes = {}) {
   const prio = Array.isArray(opcoes?.ativosPrioritarios) && opcoes.ativosPrioritarios.length
     ? opcoes.ativosPrioritarios
     : null;
@@ -216,28 +265,66 @@ export function reacaoAgora(pre, agoraItens, emMs, opcoes = {}) {
       ]
     : ATIVOS;
 
-  const out = [];
+  const validos = [];
+  const descartados = [];
   for (const a of ordemAtivos) {
     const p = pre?.[a.k], x = lista(agoraItens).find((i) => a.re.test(String(i?.s || '')));
     const px = num(x?.px), t = Date.parse(x?.horarioPreco || x?.priceAt || '');
-    if (!p || !(p.px > 0) || !(px > 0) || !Number.isFinite(t) || t < emMs + 60e3) continue;
+    const ehContextual = prio ? prio.includes(a.k) : true;
+    if (!p || !(p.px > 0)) {
+      if (ehContextual) descartados.push({ k: a.k, n: a.n, status: 'sem_dados', motivo: 'Sem cotação pré-divulgação válida.' });
+      continue;
+    }
+    if (!(px > 0) || !Number.isFinite(t)) {
+      if (ehContextual) descartados.push({ k: a.k, n: a.n, status: 'sem_dados', motivo: 'Cotação pós-divulgação ausente ou inválida (não substituída por 0,00%).' });
+      continue;
+    }
+    if (t < emMs + 60e3) {
+      if (ehContextual) descartados.push({ k: a.k, n: a.n, status: 'mercado_fechado', motivo: 'Último negócio anterior à divulgação (mercado fechado ou sem atualização).' });
+      continue;
+    }
     const tPre = p.t ? Date.parse(p.t) : NaN;
     const semMovimento = Math.abs(px - p.px) < 1e-9;
     const mesmoTimestamp = Number.isFinite(tPre) && t <= tPre;
-    // Filtra instrumentos fora de sessão/sem negociação efetiva (ex.: Nasdaq 0,00% de madrugada)
-    if (filtrarInativos && (mesmoTimestamp || (!a.tr && semMovimento))) continue;
+    if (mesmoTimestamp || (filtrarInativos && !a.tr && semMovimento)) {
+      if (ehContextual) descartados.push({ k: a.k, n: a.n, status: 'mercado_fechado', motivo: mesmoTimestamp ? 'Timestamp congelado (sem novo negócio após a divulgação).' : 'Ativo fora de sessão regular sem variação.' });
+      continue;
+    }
     const v = a.pb ? (px - p.px) * 100 : (px / p.px - 1) * 100;
     const vAbs = Math.round((px - p.px) * 1e4) / 1e4;
-    out.push({
+    validos.push({
       k: a.k, n: a.n, v: Math.round(v * 100) / 100, pb: !!a.pb, hora: horaSp(t), min: Math.round((t - emMs) / 60e3),
       cotacao_anterior: p.px, cotacao_posterior: px, variacao_abs: vAbs,
       horario_pre: p.t || null, horario_pos: new Date(t).toISOString(),
       fonte: String(x?.fonte || 'TradingView'), qualidade: a.tr ? 'tempo_real' : 'padrao',
-      ...(prio ? { contextual: prio.includes(a.k) } : {}),
+      estado_cotacao: semMovimento ? 'sem_movimento' : 'valido',
+      ...(prio ? { contextual: ehContextual } : {}),
     });
-    if (out.length >= maxAtivos) break;
+    if (validos.length >= maxAtivos) break;
   }
-  return out;
+
+  const totalPrioritarios = prio ? prio.length : ATIVOS.length;
+  const semDadosN = descartados.filter((d) => d.status === 'sem_dados').length;
+  const fechadosN = descartados.filter((d) => d.status === 'mercado_fechado').length;
+  const semMovN = validos.filter((v) => v.estado_cotacao === 'sem_movimento').length;
+  const taxaCoberturaValida = totalPrioritarios > 0 ? Math.round((validos.length / totalPrioritarios) * 100) / 100 : 0;
+
+  return {
+    validos,
+    descartados,
+    resumo_cobertura: {
+      prioritarios_consultados: totalPrioritarios,
+      ativos_com_dados_validos: validos.length,
+      sem_movimento_mercado_aberto: semMovN,
+      mercado_fechado: fechadosN,
+      sem_dados: semDadosN,
+      taxa_cobertura_valida: taxaCoberturaValida,
+    },
+  };
+}
+
+export function reacaoAgora(pre, agoraItens, emMs, opcoes = {}) {
+  return avaliarReacaoAgoraDetalhada(pre, agoraItens, emMs, opcoes).validos;
 }
 
 /** Snapshot das cotações (antes da divulgação). */
@@ -271,12 +358,38 @@ export function variacaoHorizonte(serie, emMs, offset = 0, pb = false) {
 
 function resumoAmostra(vs) {
   if (!vs.length) return null;
-  const ord = [...vs].sort((x, y) => x - y), m = ord.length >> 1;
-  const mediana = ord.length % 2 ? ord[m] : (ord[m - 1] + ord[m]) / 2;
-  return { amostra: vs.length, sobe: vs.filter((v) => v > 0).length, mediana: Math.round(mediana * 100) / 100 };
+  const n = vs.length;
+  const ord = [...vs].sort((x, y) => x - y), m = n >> 1;
+  const mediana = n % 2 ? ord[m] : (ord[m - 1] + ord[m]) / 2;
+  const media = vs.reduce((a, b) => a + b, 0) / n;
+  const varAmostral = n > 1 ? vs.reduce((a, b) => a + (b - media) ** 2, 0) / (n - 1) : 0;
+  const dispersao = n > 1 ? Math.sqrt(varAmostral) : 0;
+  const sobe = vs.filter((v) => v > 0).length;
+  const cai = vs.filter((v) => v < 0).length;
+  const freqPos = Math.round((sobe / n) * 100);
+  const freqNeg = Math.round((cai / n) * 100);
+  const min = ord[0], max = ord[n - 1];
+  const amplitude = max - min;
+  const dom = Math.max(freqPos, freqNeg);
+  const consistencia = n < 5 ? 'amostra_insuficiente' : (dom >= 70 ? 'alta' : dom >= 60 ? 'moderada' : 'baixa');
+  const r2 = (x) => Math.round(x * 100) / 100;
+  return {
+    amostra: n,
+    sobe,
+    cai,
+    media: r2(media),
+    mediana: r2(mediana),
+    dispersao: r2(dispersao),
+    freq_positiva_pct: freqPos,
+    freq_negativa_pct: freqNeg,
+    min: r2(min),
+    max: r2(max),
+    amplitude: r2(amplitude),
+    consistencia,
+  };
 }
 
-/** Nas divulgações anteriores com surpresa no mesmo sentido, como fechou cada ativo em D0, D+1 e D+5 (continuidade vs reversão). */
+/** Nas divulgações anteriores com surpresa no mesmo sentido, como fechou cada ativo em D0, D+1, D+5 e D+20. */
 export function historicoCondicional(hist, est, series, ativosFiltro = null) {
   if (est?.z == null || Math.abs(est.z) < 0.15) return null;
   const absZ = Math.abs(est.z);
@@ -287,7 +400,7 @@ export function historicoCondicional(hist, est, series, ativosFiltro = null) {
   const listaAtivos = Array.isArray(ativosFiltro) && ativosFiltro.length
     ? ATIVOS.filter((a) => ativosFiltro.includes(a.k))
     : ATIVOS;
-  const out = { n: mesmos.length, magnitude, corte_z: corte, ativos: [] };
+  const out = { n: mesmos.length, amostra_insuficiente: mesmos.length < 5, magnitude, corte_z: corte, ativos: [] };
   for (const a of listaAtivos) {
     const s = series?.[a.k];
     if (!Array.isArray(s) || s.length < 2) continue;
@@ -296,22 +409,32 @@ export function historicoCondicional(hist, est, series, ativosFiltro = null) {
       const d0 = variacaoHorizonte(s, t, 0, a.pb);
       const d1 = variacaoHorizonte(s, t, 1, a.pb);
       const d5 = variacaoHorizonte(s, t, 5, a.pb);
-      return { d0, d1, d5 };
+      const d20 = variacaoHorizonte(s, t, 20, a.pb);
+      return { d0, d1, d5, d20 };
     }).filter((x) => x.d0 != null && Number.isFinite(x.d0));
     if (pares.length < 3) continue;
     const r0 = resumoAmostra(pares.map((x) => x.d0));
     const r1 = resumoAmostra(pares.map((x) => x.d1).filter((v) => v != null && Number.isFinite(v)));
     const r5 = resumoAmostra(pares.map((x) => x.d5).filter((v) => v != null && Number.isFinite(v)));
+    const r20 = resumoAmostra(pares.map((x) => x.d20).filter((v) => v != null && Number.isFinite(v)));
     const pD1 = pares.filter((x) => x.d1 != null && Math.abs(x.d0) > 1e-6);
     const pD5 = pares.filter((x) => x.d5 != null && Math.abs(x.d0) > 1e-6);
+    const pD20 = pares.filter((x) => x.d20 != null && Math.abs(x.d0) > 1e-6);
     const contD1 = pD1.length >= 3 ? Math.round((pD1.filter((x) => Math.sign(x.d1) === Math.sign(x.d0)).length / pD1.length) * 100) : null;
     const contD5 = pD5.length >= 3 ? Math.round((pD5.filter((x) => Math.sign(x.d5) === Math.sign(x.d0)).length / pD5.length) * 100) : null;
+    const contD20 = pD20.length >= 3 ? Math.round((pD20.filter((x) => Math.sign(x.d20) === Math.sign(x.d0)).length / pD20.length) * 100) : null;
     out.ativos.push({
-      k: a.k, n: a.n, amostra: r0.amostra, sobe: r0.sobe, mediana: r0.mediana, pb: !!a.pb,
+      k: a.k, n: a.n, amostra: r0.amostra, sobe: r0.sobe, cai: r0.cai,
+      media: r0.media, mediana: r0.mediana, dispersao: r0.dispersao,
+      freq_positiva_pct: r0.freq_positiva_pct, freq_negativa_pct: r0.freq_negativa_pct,
+      min: r0.min, max: r0.max, amplitude: r0.amplitude, consistencia: r0.consistencia,
+      pb: !!a.pb,
       ...(r1 ? { d1: r1 } : {}),
       ...(r5 ? { d5: r5 } : {}),
+      ...(r20 ? { d20: r20 } : {}),
       ...(contD1 != null ? { continuidade_d1_pct: contD1 } : {}),
       ...(contD5 != null ? { continuidade_d5_pct: contD5 } : {}),
+      ...(contD20 != null ? { continuidade_d20_pct: contD20 } : {}),
     });
   }
   return out.ativos.length ? out : null;
@@ -1027,10 +1150,12 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     } catch { /* índice é extra */ }
     const preReg = await env.NEWS_CACHE.get(KV_PRE + e.id, 'json').catch(() => null);
     const preSnap = preReg?.snap;
-    const ativosContextuais = selecionarAtivosContextuais({ ...ev, t: e.t || ev.orig });
-    const reacao = preSnap
-      ? reacaoAgora(preSnap, itensMercado(await merc()), t, { ativosPrioritarios: ativosContextuais, filtrarInativos: true, maxAtivos: 6 })
-      : [];
+    const selecaoDetalhada = selecionarAtivosContextuaisDetalhado({ ...ev, t: e.t || ev.orig });
+    const ativosContextuais = selecaoDetalhada.selecionados.map((x) => x.k);
+    const reacaoDetalhada = preSnap
+      ? avaliarReacaoAgoraDetalhada(preSnap, itensMercado(await merc()), t, { ativosPrioritarios: ativosContextuais, filtrarInativos: true, maxAtivos: 6 })
+      : { validos: [], descartados: [], resumo_cobertura: { prioritarios_consultados: ativosContextuais.length, ativos_com_dados_validos: 0, sem_movimento_mercado_aberto: 0, mercado_fechado: 0, sem_dados: ativosContextuais.length, taxa_cobertura_valida: 0 } };
+    const reacao = reacaoDetalhada.validos;
     const ativosEv = [...new Set([...ativosContextuais, 'dxy', 'us10y', 'spx'])].slice(0, 8);
     let histC = null;
     if (est.z != null && Math.abs(est.z) >= 0.15) {
@@ -1059,10 +1184,15 @@ export async function cronDadoSaiu(ms, env, f = fetch, buscarLocal = null) {
     });
     const relacao = { consolidado: grupo.consolidado, evitou_dupla_contagem: grupo.evitou_dupla_contagem, associados: associadosEnriquecidos, resumo_relacao: grupo.resumo_relacao };
     const serie_historica_recente = resumirSerieHistorica(hist, 12);
+    const simultaneosCruzados = detectarEventosSimultaneosCruzados({ ...ev, id: e.id, t: e.t || ev.orig }, pos, 30 * 60e3);
+    const canaisTransmissao = avaliarCanaisTransmissao({ ...ev, t: e.t || ev.orig, mudanca }, reacao, mudanca);
+    const comparacaoHistorica = compararReacaoComHistorico(reacao, histC, { eventosConcorrentes: concorrentes });
     const reg = {
       id: String(e.id), p: ev.p, t: e.t || ev.orig, orig: ev.orig, em: ev.em || e.em, per: ev.per, fonte: ev.fonte,
       atual: ev.atual, proj: ev.proj, ant: ev.ant, un: ev.un, escala: ev.escala,
-      est, mudanca, relacao, eventos_concorrentes: concorrentes, reacao, hist: histC,
+      est, mudanca, relacao, eventos_concorrentes: concorrentes, eventos_simultaneos_cruzados: simultaneosCruzados,
+      reacao, reacao_detalhada: reacaoDetalhada, selecao_contextual: selecaoDetalhada,
+      canais_transmissao: canaisTransmissao, comparacao_historica: comparacaoHistorica, hist: histC,
       ...(serie_historica_recente ? { serie_historica_recente } : {}),
       validacao,
       ...(preReg ? { pre_evento: { ...(preReg.pre_evento || {}), snap: preSnap || null } } : {}),

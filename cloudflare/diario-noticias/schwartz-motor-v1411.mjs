@@ -65,6 +65,15 @@ export function detectarNaturezaIndicador(ev) {
   if (/\b(fiscal|budget|or[çc]amento|d[ií]vida|debt|primary balance|resultado prim[áa]rio)\b/i.test(txt)) {
     return 'fiscal';
   }
+  if (/\b(credit|cr[eé]dito|loan|empr[eé]stimo|mortgage|hipoteca|m2|money supply|agregado monet[áa]rio|total social financing)\b/i.test(txt)) {
+    return 'credito';
+  }
+  if (/\b(confidence|confian[çc]a|sentiment|sentimento|zew|ifo|michigan|nahb|tankan)\b/i.test(txt)) {
+    return 'confianca';
+  }
+  if (/\b(crude oil|petr[oó]leo|oil inventories|estoques de petr[oó]leo|natural gas|gold|ouro|iron ore|min[eé]rio|commodit)\b/i.test(txt)) {
+    return 'commodities';
+  }
   return 'macro_geral';
 }
 
@@ -347,6 +356,7 @@ const REGRAS_RELACAO = [
   {
     familia: 'cpi_bloco_inflacao',
     pais: '*',
+    excluirPaises: ['BR'], // v1466: IPCA mensal e anual do Brasil saem como alertas separados por rodada (IBGE)
     principal: /\b(cpi\s+yoy|cpi\s+index|inflation\s+rate\s+yoy|ipca\s+mensal|ipca\s+12|consumer\s+price\s+index\s+yoy|pce\s+price\s+index\s+yoy)\b/i,
     operacional: /\b(core\s+cpi|cpi\s+ex\s+fresh\s+food|cpi\s+ex\s+(?:all\s+)?food\s+and\s+energy|cpi\s+mom|cpi\s+s\.a\.|cpi\s+n\.s\.a\.|core\s+pce|pce\s+mom|n[úu]cleo\s+do\s+ipca|cpi\s+nsa|inflation\s+rate\s+mom)\b/i,
     descricao: 'Pacote de inflação (índice cheio e núcleos divulgados simultaneamente).',
@@ -365,6 +375,7 @@ export function classificarPapelEvento(ev) {
   const txt = `${ev?.orig || ''} ${ev?.t || ''}`.trim();
   for (const r of REGRAS_RELACAO) {
     if (r.pais !== '*' && r.pais !== p) continue;
+    if (r.excluirPaises && r.excluirPaises.includes(p)) continue;
     if (r.operacional.test(txt)) {
       return { familia: `${p}:${r.familia}`, papel: 'operacional_associado', descricao: r.descricao };
     }
@@ -585,46 +596,103 @@ export function validarTemporalEQualidade(ev, hist = [], reacao = [], opcoes = {
  * 5. MOTOR CONTEXTUAL DE ATIVOS E CLASSIFICAÇÃO INTELIGENTE (SEÇÕES 5 E 6)
  * ============================================================================ */
 
-export function selecionarAtivosContextuais(ev) {
+const JUSTIFICATIVA_ATIVO = Object.freeze({
+  us2y: { canal: 'juros_nominais', motivo: 'Vértice curto mais sensível à trajetória esperada dos juros básicos (Fed).' },
+  us10y: { canal: 'curva_juros', motivo: 'Referência global de taxa livre de risco, prêmio de termo e canal externo.' },
+  us30y: { canal: 'curva_juros', motivo: 'Vértice longo sensível a expectativas de inflação de longo prazo e risco fiscal.' },
+  dxy: { canal: 'cambio', motivo: 'Índice do dólar frente às moedas centrais; sintetiza diferencial de juros e fluxo global.' },
+  usdjpy: { canal: 'cambio', motivo: 'Par mais sensível ao diferencial de juros entre BOJ e Fed e a surpresas de inflação no Japão.' },
+  jp10y: { canal: 'curva_juros', motivo: 'JGB de 10 anos; captura diretamente reprecificação da política monetária do BOJ.' },
+  nikkei: { canal: 'bolsa', motivo: 'Principal índice acionário japonês; sensível ao iene e à curva de juros doméstica.' },
+  eurusd: { canal: 'cambio', motivo: 'Par principal da Zona do Euro; reage a expectativas de juros do BCE e inflação europeia.' },
+  stoxx: { canal: 'bolsa', motivo: 'Índice acionário da Zona do Euro sensível a atividade, inflação e custo de capital europeu.' },
+  gbpusd: { canal: 'cambio', motivo: 'Par da libra esterlina; captura reprecificação do Banco da Inglaterra (BoE).' },
+  usdcny: { canal: 'cambio', motivo: 'Câmbio chinês; reflete política do PBoC, atividade e fluxo externo asiático.' },
+  dolar: { canal: 'cambio', motivo: 'USD/BRL; principal termômetro de risco doméstico, diferencial de juros e fluxo cambial no Brasil.' },
+  ibov: { canal: 'bolsa', motivo: 'Principal índice acionário brasileiro; sensível a juros domésticos (Selic/DI), inflação e fluxo externo.' },
+  br10y: { canal: 'curva_juros', motivo: 'Título soberano brasileiro de 10 anos; reflete prêmio fiscal e expectativas de inflação/Selic.' },
+  spx: { canal: 'bolsa', motivo: 'Referência global de apetite a risco e taxa de desconto acionária nos EUA.' },
+  nasdaq: { canal: 'bolsa', motivo: 'Índice de tecnologia de longa duração; alta sensibilidade a movimentos nos juros reais e Treasuries.' },
+  ouro: { canal: 'commodities', motivo: 'Ativo real sensível a juros reais americanos, dólar global e busca por proteção.' },
+  btc: { canal: 'fluxo_capital', motivo: 'Ativo de liquidez global sensível a decisões de juros do Fed e condições financeiras.' },
+});
+
+const INDISPONIVEIS_POR_PAIS = Object.freeze({
+  JP: [
+    { k: 'jp2y', n: 'JGB 2 anos', canal: 'juros_nominais', status: 'indisponivel', motivo: 'Sem feed ativo verificado em /v1/mercado na infraestrutura atual.' },
+    { k: 'topix', n: 'TOPIX', canal: 'bolsa', status: 'indisponivel', motivo: 'Índice TOPIX não integrado ao snapshot de mercado atual.' },
+  ],
+  BR: [
+    { k: 'di_futuro', n: 'DI Futuro (B3)', canal: 'juros_nominais', status: 'indisponivel', motivo: 'Curva DI1 opera em /v1/juros, mas não entra no snapshot intradiário de /v1/mercado para reação imediata.' },
+    { k: 'imab', n: 'IMA-B / NTN-B', canal: 'juros_reais', status: 'indisponivel', motivo: 'Sem feed intradiário de IMA-B/NTN-B na infraestrutura atual.' },
+  ],
+});
+
+/**
+ * Fase 2 (Frente 1): Seleção contextual detalhada por país, categoria e canais de transmissão.
+ * Retorna lista ordenada de ativos com justificativa econômica + instrumentos relevantes indisponíveis.
+ */
+export function selecionarAtivosContextuaisDetalhado(ev) {
   const p = String(ev?.p || '').toUpperCase();
   const nat = detectarNaturezaIndicador(ev);
+  let keys;
 
   if (p === 'JP') {
-    return (nat === 'inflacao' || nat === 'juros_decisao' || nat === 'juros_operacional')
+    keys = (nat === 'inflacao' || nat === 'juros_decisao' || nat === 'juros_operacional')
       ? ['usdjpy', 'jp10y', 'nikkei', 'dxy', 'us10y', 'ouro']
       : ['usdjpy', 'nikkei', 'jp10y', 'dxy', 'spx', 'ouro'];
-  }
-  if (p === 'EU' || p === 'DE') {
-    return (nat === 'inflacao' || nat === 'juros_decisao' || nat === 'juros_operacional')
+  } else if (p === 'EU' || p === 'DE') {
+    keys = (nat === 'inflacao' || nat === 'juros_decisao' || nat === 'juros_operacional')
       ? ['eurusd', 'us10y', 'stoxx', 'dxy', 'ouro', 'spx']
       : ['eurusd', 'stoxx', 'dxy', 'us10y', 'spx', 'ouro'];
+  } else if (p === 'GB') {
+    keys = ['gbpusd', 'dxy', 'us10y', 'spx', 'ouro'];
+  } else if (p === 'CN') {
+    keys = (nat === 'atividade' || nat === 'commodities' || nat === 'credito')
+      ? ['usdcny', 'ibov', 'dolar', 'ouro', 'dxy', 'spx']
+      : ['usdcny', 'dxy', 'dolar', 'ouro', 'spx', 'ibov'];
+  } else if (p === 'BR') {
+    if (nat === 'inflacao' || nat === 'juros_decisao' || nat === 'juros_operacional' || nat === 'fiscal') {
+      keys = ['dolar', 'br10y', 'ibov', 'us10y', 'dxy', 'ouro'];
+    } else if (nat === 'externo' || nat === 'commodities') {
+      keys = ['dolar', 'ibov', 'dxy', 'ouro', 'us10y'];
+    } else {
+      keys = ['ibov', 'dolar', 'br10y', 'us10y', 'spx'];
+    }
+  } else if (p === 'US' && (nat === 'juros_decisao' || nat === 'juros_operacional')) {
+    keys = ['dxy', 'us2y', 'us10y', 'nasdaq', 'spx', 'ouro', 'usdjpy', 'eurusd', 'us30y', 'btc'];
+  } else if (nat === 'inflacao') {
+    keys = ['us2y', 'us10y', 'dxy', 'nasdaq', 'spx', 'ouro', 'usdjpy', 'eurusd', 'dolar'];
+  } else if (nat === 'emprego' || nat === 'atividade' || nat === 'confianca') {
+    keys = ['us2y', 'us10y', 'dxy', 'spx', 'nasdaq', 'ouro', 'dolar'];
+  } else if (nat === 'credito' || nat === 'fiscal') {
+    keys = ['us10y', 'us30y', 'us2y', 'dxy', 'spx', 'ouro'];
+  } else if (nat === 'commodities') {
+    keys = ['ouro', 'dxy', 'dolar', 'ibov', 'us10y', 'spx'];
+  } else if (nat === 'externo') {
+    keys = ['dxy', 'dolar', 'usdjpy', 'eurusd', 'ouro', 'spx'];
+  } else {
+    keys = ['dxy', 'us2y', 'us10y', 'ouro', 'spx', 'dolar', 'ibov'];
   }
-  if (p === 'GB') {
-    return ['gbpusd', 'dxy', 'us10y', 'spx', 'ouro'];
-  }
-  if (p === 'CN') {
-    return ['usdcny', 'dxy', 'dolar', 'ouro', 'spx', 'ibov'];
-  }
-  if (p === 'BR' && (nat === 'juros_decisao' || nat === 'juros_operacional' || nat === 'inflacao' || nat === 'fiscal')) {
-    return ['ibov', 'dolar', 'us10y', 'dxy'];
-  }
-  if (p === 'US' && (nat === 'juros_decisao' || nat === 'juros_operacional')) {
-    return ['dxy', 'us2y', 'us10y', 'ouro', 'spx', 'nasdaq', 'btc'];
-  }
-  if (nat === 'inflacao') {
-    return p === 'BR'
-      ? ['dolar', 'ibov', 'us2y', 'us10y', 'ouro']
-      : ['us2y', 'us10y', 'dxy', 'ouro', 'spx', 'dolar'];
-  }
-  if (nat === 'emprego' || nat === 'atividade') {
-    return p === 'BR'
-      ? ['ibov', 'dolar', 'us10y', 'spx']
-      : ['us2y', 'us10y', 'dxy', 'spx', 'ouro', 'dolar'];
-  }
-  if (nat === 'externo') {
-    return p === 'BR' ? ['dolar', 'ibov', 'dxy', 'ouro'] : ['dxy', 'dolar', 'ouro', 'spx'];
-  }
-  return ['dxy', 'us2y', 'us10y', 'ouro', 'spx', 'dolar', 'ibov'];
+
+  const selecionados = keys.map((k, idx) => {
+    const meta = JUSTIFICATIVA_ATIVO[k] || { canal: 'macro_geral', motivo: 'Ativo monitorado na cesta contextual.' };
+    return { k, prioridade: idx + 1, canal: meta.canal, justificativa: meta.motivo };
+  });
+  const canais = [...new Set(selecionados.map((s) => s.canal))];
+  const indisponiveis = (INDISPONIVEIS_POR_PAIS[p] || []).map((x) => ({ ...x }));
+
+  return {
+    pais: p || 'GLOBAL',
+    categoria: nat,
+    canais_transmissao: canais,
+    selecionados,
+    indisponiveis_no_catalogo: indisponiveis,
+  };
+}
+
+export function selecionarAtivosContextuais(ev) {
+  return selecionarAtivosContextuaisDetalhado(ev).selecionados.map((x) => x.k);
 }
 
 /** P-12: Matriz determinística de sensibilidade macroeconômica (sinal esperado para choque hawkish/positivo). */
@@ -671,6 +739,190 @@ export function inferirReferenciaSemConsenso(reg) {
   const out = {};
   for (const [k, v] of Object.entries(base)) out[k] = v * sgn;
   return out;
+}
+
+/**
+ * Fase 2 (Frente 5): Avalia os canais de transmissão macroeconômica esperados
+ * e verifica se cada canal efetivamente apareceu nas cotações observadas.
+ */
+export function avaliarCanaisTransmissao(reg, reacao = [], mudanca = null) {
+  const det = selecionarAtivosContextuaisDetalhado(reg);
+  const mud = mudanca || reg?.mudanca || analisarMudancaEconomica(reg, [], reg?.est || null);
+  const esp = inferirReferenciaSemConsenso({ ...reg, mudanca: mud });
+  const mapaRx = new Map(lista(reacao).map((r) => [r.k, r]));
+
+  const canais = det.selecionados.slice(0, 6).map((item) => {
+    const rx = mapaRx.get(item.k);
+    const dirEsp = esp[item.k] ?? null;
+    if (!rx || !Number.isFinite(Number(rx.v))) {
+      return {
+        ativo: item.k, canal: item.canal, justificativa: item.justificativa,
+        status: 'nao_observavel_sem_cotacao', variacao: null, direcao_esperada: dirEsp,
+      };
+    }
+    const lim = rx.pb ? 1 : 0.05;
+    if (Math.abs(Number(rx.v)) < lim || dirEsp == null) {
+      return {
+        ativo: item.k, canal: item.canal, justificativa: item.justificativa,
+        status: 'sem_sinal_claro', variacao: rx.v, pb: !!rx.pb, direcao_esperada: dirEsp,
+      };
+    }
+    const alinhado = Math.sign(Number(rx.v)) === dirEsp;
+    return {
+      ativo: item.k, canal: item.canal, justificativa: item.justificativa,
+      status: alinhado ? 'confirmado_nos_dados' : 'contrariado_nos_dados',
+      variacao: rx.v, pb: !!rx.pb, direcao_esperada: dirEsp,
+    };
+  });
+
+  const confirmados = canais.filter((c) => c.status === 'confirmado_nos_dados').length;
+  const contrariados = canais.filter((c) => c.status === 'contrariado_nos_dados').length;
+  const semCotacao = canais.filter((c) => c.status === 'nao_observavel_sem_cotacao').length;
+
+  return {
+    pais: det.pais,
+    categoria: det.categoria,
+    canais,
+    resumo: { confirmados, contrariados, sem_cotacao: semCotacao, total: canais.length },
+    nota: 'Canais de transmissão representam hipóteses econômicas verificadas contra os dados observados, não causalidade automática.',
+  };
+}
+
+/**
+ * Fase 2 (Frente 5): Detecta divulgações simultâneas no mesmo país ou em países diferentes
+ * dentro da janela temporal e identifica ativos potencialmente afetados por múltiplos eventos.
+ */
+export function detectarEventosSimultaneosCruzados(eventoPrincipal, todosEventos = [], janelaMs = 30 * 60e3) {
+  const t0 = Date.parse(eventoPrincipal?.em || eventoPrincipal?.data_divulgacao || '');
+  if (!Number.isFinite(t0)) {
+    return { total: 0, mesmo_pais: [], outros_paises: [], ativos_sobrepostos: [], atribuicao_causal: 'sem_concorrentes' };
+  }
+  const ativosPrinc = new Set(selecionarAtivosContextuais(eventoPrincipal));
+  const p0 = String(eventoPrincipal?.p || '').toUpperCase();
+  const id0 = String(eventoPrincipal?.id || '');
+  const mesmoPais = [];
+  const outrosPaises = [];
+  const sobrepostos = new Set();
+
+  for (const ev of lista(todosEventos)) {
+    if (!ev || (id0 && String(ev.id || '') === id0)) continue;
+    const t = Date.parse(ev.em || ev.data_divulgacao || '');
+    if (!Number.isFinite(t) || Math.abs(t - t0) > janelaMs) continue;
+    const ativosEv = selecionarAtivosContextuais(ev);
+    const intersec = ativosEv.filter((k) => ativosPrinc.has(k));
+    intersec.forEach((k) => sobrepostos.add(k));
+    const item = {
+      id: String(ev.id || ''),
+      pais: String(ev.p || '').toUpperCase(),
+      indicador: ev.t || ev.orig || '',
+      em: ev.em || null,
+      diff_min: Math.round((t - t0) / 60e3),
+      ativos_em_comum: intersec,
+    };
+    if (item.pais === p0) mesmoPais.push(item);
+    else outrosPaises.push(item);
+  }
+
+  const total = mesmoPais.length + outrosPaises.length;
+  const ativosSobrepostos = [...sobrepostos];
+  const atribuicao = total === 0
+    ? 'isolada_sem_simultaneos'
+    : (ativosSobrepostos.length > 0 ? 'inconclusiva' : 'concorrencia_baixa');
+
+  return {
+    total,
+    mesmo_pais: mesmoPais,
+    outros_paises: outrosPaises,
+    ativos_sobrepostos: ativosSobrepostos,
+    atribuicao_causal: atribuicao,
+    nota: atribuicao === 'inconclusiva'
+      ? `Divulgações simultâneas afetam ativos em comum (${ativosSobrepostos.join(', ')}); não é possível atribuir a variação exclusivamente ao indicador principal.`
+      : (total > 0 ? 'Eventos próximos detectados, sem sobreposição direta nos ativos prioritários.' : 'Sem eventos simultâneos detectados na janela.'),
+  };
+}
+
+/**
+ * Fase 2 (Frente 4): Compara a reação atual dos ativos com o comportamento histórico
+ * em divulgações semelhantes, respeitando tamanho de amostra e evitando inferência causal.
+ */
+export function compararReacaoComHistorico(reacaoAtual = [], histCondicional = null, opcoes = {}) {
+  const concorrentes = lista(opcoes?.eventosConcorrentes);
+  if (!histCondicional || !Array.isArray(histCondicional.ativos) || !histCondicional.ativos.length) {
+    return {
+      disponivel: false,
+      amostra_n: histCondicional?.n ?? 0,
+      amostra_insuficiente: true,
+      alinhamento_geral: 'inconclusivo',
+      intensidade_geral: 'indeterminada',
+      ativos: [],
+      divergencia_com_simultaneos: concorrentes.length > 0,
+      nota: 'Histórico condicional insuficiente ou indisponível para comparar com a reação atual. Correlação histórica não comprova causalidade.',
+    };
+  }
+
+  const mapaHist = new Map(histCondicional.ativos.map((a) => [a.k, a]));
+  const comparacoes = [];
+  let alinhados = 0;
+  let contrariados = 0;
+
+  for (const rx of lista(reacaoAtual)) {
+    const h = mapaHist.get(rx.k);
+    if (!h || !Number.isFinite(Number(rx.v)) || !Number.isFinite(Number(h.mediana))) continue;
+    const amostraInsuf = (h.amostra ?? 0) < 5;
+    const lim = rx.pb ? 1 : 0.05;
+    const absAt = Math.abs(Number(rx.v));
+    const absMed = Math.abs(Number(h.mediana));
+    let alinhamento = 'inconclusivo';
+    if (!amostraInsuf && absAt >= lim && absMed >= lim) {
+      if (Math.sign(Number(rx.v)) === Math.sign(Number(h.mediana))) { alinhamento = 'conforme_historico'; alinhados++; }
+      else { alinhamento = 'contraria_historico'; contrariados++; }
+    }
+    let intensidade = 'indeterminada';
+    if (!amostraInsuf && absMed >= lim) {
+      const ratio = absAt / absMed;
+      intensidade = ratio >= 1.35 ? 'mais_forte' : ratio <= 0.65 ? 'mais_fraca' : 'em_linha';
+    }
+    comparacoes.push({
+      k: rx.k,
+      n: rx.n || h.n,
+      atual: rx.v,
+      mediana_historica_d0: h.mediana,
+      media_historica_d0: h.media ?? null,
+      dispersao_d0: h.dispersao ?? null,
+      amostra_n: h.amostra,
+      amostra_insuficiente: amostraInsuf,
+      consistencia_historica: h.consistencia || (amostraInsuf ? 'amostra_insuficiente' : 'moderada'),
+      alinhamento,
+      intensidade,
+    });
+  }
+
+  const amostraInsufGeral = (histCondicional.n ?? 0) < 5 || comparacoes.every((c) => c.amostra_insuficiente);
+  const alinhamentoGeral = amostraInsufGeral || (alinhados === 0 && contrariados === 0)
+    ? 'inconclusivo'
+    : (alinhados > contrariados ? 'conforme_historico' : contrariados > alinhados ? 'contraria_historico' : 'misto');
+
+  const intensidadesValidas = comparacoes.map((c) => c.intensidade).filter((i) => i !== 'indeterminada');
+  const intensidadeGeral = !intensidadesValidas.length
+    ? 'indeterminada'
+    : (intensidadesValidas.filter((i) => i === 'mais_forte').length > intensidadesValidas.length / 2
+      ? 'mais_forte'
+      : intensidadesValidas.filter((i) => i === 'mais_fraca').length > intensidadesValidas.length / 2
+      ? 'mais_fraca'
+      : 'em_linha');
+
+  return {
+    disponivel: comparacoes.length > 0,
+    amostra_n: histCondicional.n ?? 0,
+    amostra_insuficiente: amostraInsufGeral,
+    alinhamento_geral: alinhamentoGeral,
+    intensidade_geral: intensidadeGeral,
+    ativos: comparacoes,
+    divergencia_com_simultaneos: alinhamentoGeral === 'contraria_historico' && concorrentes.length > 0,
+    nota: amostraInsufGeral
+      ? `Amostra histórica reduzida (${histCondicional.n ?? 0} observações): comparação não conclusiva. Correlação histórica não comprova causalidade.`
+      : `Comparação baseada em ${histCondicional.n} divulgações semelhantes. Correlação histórica não comprova causalidade.`,
+  };
 }
 
 /**
@@ -1179,11 +1431,25 @@ export function montarEstrutura4Blocos(reg, { mudanca, validacao, classificacao,
     conclusao = `${oQueMudou}; ${vies}. ${confirmar}`;
   }
 
+  const conclusao_estruturada = {
+    comprovado: `${reg.t || reg.orig} divulgado em ${v(reg.atual)}${reg.ant != null ? ` (anterior ${v(reg.ant)})` : ''}.`,
+    interpretacao: mudanca?.mudanca_efetiva?.houve_mudanca
+      ? `Mudança efetiva de ${mudanca.mudanca_efetiva.formatado} frente ao período anterior.`
+      : 'Estabilidade na margem frente ao período anterior.',
+    hipotese: mudanca?.implicacao_monetaria || 'Impacto potencial depende da persistência dos próximos dados e da comunicação do banco central.',
+    nao_concluivel: classificacao?.exibir_reacao
+      ? (classificacao?.fatores_concorrentes?.length
+        ? 'Atribuição causal exclusiva dos ativos (há eventos simultâneos na janela).'
+        : 'Tendência estrutural a partir de uma única divulgação isolada.')
+      : 'Confirmação de mercado (cotações pós-divulgação insuficientes) e tendência estrutural com observação única.',
+  };
+
   return {
     fato,
     interpretacao,
     reacao_mercado: reacaoMercado,
     conclusao,
+    conclusao_estruturada,
   };
 }
 
@@ -1207,7 +1473,12 @@ export function montarAuditoriaSchwartz20(reg, { mudanca, validacao, classificac
     mudanca_economica: mudanca.mudanca_efetiva,
     eventos_relacionados: relacao || { consolidado: false, associados: [], resumo_relacao: '' },
     ativos_selecionados: selecionarAtivosContextuais(reg),
+    selecao_contextual_detalhada: selecionarAtivosContextuaisDetalhado(reg),
     cotacoes_utilizadas: lista(reg.reacao),
+    reacao_detalhada: reg.reacao_detalhada || null,
+    canais_transmissao: reg.canais_transmissao || avaliarCanaisTransmissao(reg, lista(reg.reacao), mudanca),
+    comparacao_historica: reg.comparacao_historica || compararReacaoComHistorico(lista(reg.reacao), reg.hist, { eventosConcorrentes: reg.eventos_concorrentes }),
+    eventos_simultaneos_cruzados: reg.eventos_simultaneos_cruzados || null,
     regras_classificacao: classificacao,
     confianca,
     resposta_schwartz: reg?.leitura?.texto || '',

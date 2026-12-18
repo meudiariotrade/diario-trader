@@ -6,7 +6,7 @@
 const BASE = 'https://diario-trader.lucianosilva43567.workers.dev';
 const TTL = 120e3;
 const BAND = { US: '🇺🇸', BR: '🇧🇷', EU: '🇪🇺', DE: '🇩🇪', CN: '🇨🇳', GB: '🇬🇧', JP: '🇯🇵' };
-const NOME = { dolar: 'Dólar', dxy: 'DXY', us2y: 'Treasury 2 anos', us10y: 'Treasury 10 anos', ouro: 'Ouro', spx: 'S&P 500', nasdaq: 'Nasdaq 100', ibov: 'Ibovespa', btc: 'Bitcoin', usdjpy: 'USD/JPY', jp10y: 'JGB 10 anos', nikkei: 'Nikkei 225', eurusd: 'EUR/USD', stoxx: 'Euro Stoxx 50', gbpusd: 'GBP/USD', usdcny: 'USD/CNY' };
+const NOME = { dolar: 'Dólar', dxy: 'DXY', us2y: 'Treasury 2 anos', us10y: 'Treasury 10 anos', ouro: 'Ouro', spx: 'S&P 500', nasdaq: 'Nasdaq 100', ibov: 'Ibovespa', btc: 'Bitcoin', usdjpy: 'USD/JPY', jp10y: 'JGB 10 anos', nikkei: 'Nikkei 225', eurusd: 'EUR/USD', stoxx: 'Euro Stoxx 50', gbpusd: 'GBP/USD', usdcny: 'USD/CNY', us30y: 'Treasury 30 anos', br10y: 'Juro BR 10 anos' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (v, c = 2) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
 const sinal = (v, c = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), c);

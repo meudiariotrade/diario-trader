@@ -206,20 +206,57 @@ export function construirDossieEconomicoV1551(reg, deps = {}) {
     const j = Number(ctxPais.juros_basicos_pct) / 100;
     const inf = Number(reg.atual) / 100;
     const fisherProxy = Math.round((((1 + j) / (1 + inf)) - 1) * 10000) / 100;
+    const limProxy = ['Proxy de juro real ex post calculado sobre o indicador de inflação divulgado; não representa medida oficial universal de juro real nem substitui o juro real ex ante.'];
+    if (ctxPais.juros_periodo && reg.per && ctxPais.juros_periodo !== reg.per) {
+      limProxy.push(`Defasagem entre data da taxa básica (${ctxPais.juros_periodo}) e período da inflação (${reg.per}).`);
+    }
     proxyJuroRealExPost = {
       valor_pct: fisherProxy,
+      resultado_pct: fisherProxy,
       tipo: 'proxy_ex_post_indicador_atual',
       metodologia: 'fisher_expost_proxy',
+      horizonte: '12m_ex_post',
+      taxa_nominal_pct: Number(ctxPais.juros_basicos_pct),
+      taxa_nominal_nome: `Taxa básica (${ctxPais.pais_nome || p})`,
+      inflacao_ou_expectativa_pct: Number(reg.atual),
+      inflacao_ou_expectativa_nome: reg.t || reg.orig || '',
+      fontes: { nominal: ctxPais.juros_fonte || 'BIS/macro-global', inflacao: reg.fonte || 'TradingView Economic Calendar' },
+      datas_referencia: { nominal: ctxPais.juros_periodo || null, inflacao: reg.per || reg.em || null },
       juros_basicos_pct: Number(ctxPais.juros_basicos_pct),
       juros_periodo: ctxPais.juros_periodo || null,
       inflacao_indicador_pct: Number(reg.atual),
       inflacao_indicador_nome: reg.t || reg.orig || '',
-      aviso: 'Proxy de juro real ex post calculado sobre o indicador de inflação divulgado; não representa medida oficial universal de juro real nem substitui o juro real ex ante.',
+      limitacoes: limProxy,
+      aviso: limProxy[0],
     };
   }
 
+  // Fase 2 (Frente 3): Contrato completo (8 campos) para juro real ex post oficial + análise monetária em 4 etapas
+  const juroRealExPostDetalhado = ctxPais && ctxPais.juro_real_pct != null ? {
+    taxa_nominal_pct: ctxPais.juros_basicos_pct,
+    taxa_nominal_nome: `Taxa básica (${ctxPais.pais_nome || p})`,
+    inflacao_ou_expectativa_pct: ctxPais.inflacao_12m_pct,
+    inflacao_ou_expectativa_nome: `Inflação 12m (${ctxPais.pais_nome || p})`,
+    fontes: { nominal: ctxPais.juros_fonte || 'BIS/BC oficial', inflacao: ctxPais.inflacao_fonte || 'BIS/OCDE/IBGE' },
+    datas_referencia: { nominal: ctxPais.juros_periodo || null, inflacao: ctxPais.inflacao_periodo || null },
+    horizonte: '12m_ex_post',
+    metodologia: ctxPais.juro_real_metodologia || 'fisher_ex_post',
+    resultado_pct: ctxPais.juro_real_pct,
+    limitacoes: [
+      ...(ctxPais.juro_real_defasagem_temporal ? [`Horizontes/datas não sincronizados: juros (${ctxPais.juros_periodo}) vs inflação (${ctxPais.inflacao_periodo}).`] : []),
+      'Medida ex post (inflação passada), distinta do juro real ex ante (expectativa futura).',
+    ],
+  } : null;
+
+  const analiseMonetaria4Etapas = construirAnaliseMonetaria4Etapas(reg, ctxPais, mud);
+
   const C_contexto_macro = ctxPais
-    ? { ...ctxPais, ...(proxyJuroRealExPost ? { proxy_juro_real_ex_post: proxyJuroRealExPost } : {}) }
+    ? {
+        ...ctxPais,
+        ...(juroRealExPostDetalhado ? { juro_real_ex_post_detalhado: juroRealExPostDetalhado } : {}),
+        ...(proxyJuroRealExPost ? { proxy_juro_real_ex_post: proxyJuroRealExPost } : {}),
+        analise_monetaria_4_etapas: analiseMonetaria4Etapas,
+      }
     : {
         pais_iso2: p,
         meta_inflacao_bc: METAS_BC_DETALHE[p] || null,
@@ -308,4 +345,33 @@ export function numerosDossieV1551(dossie) {
     }
   }
   return [...S];
+}
+
+
+/**
+ * Fase 2 (Frente 3): Separa explicitamente situação observada, expectativa do mercado,
+ * possível reação do banco central (condicional, nunca obrigatória) e impacto potencial nos ativos.
+ */
+export function construirAnaliseMonetaria4Etapas(reg, ctxPais = null, mud = null) {
+  const p = String(reg?.p || ctxPais?.pais_iso2 || '').toUpperCase();
+  const meta = ctxPais?.meta_inflacao_bc || METAS_BC_DETALHE[p] || null;
+  const bc = meta?.bc || 'Banco Central';
+  const situacao = reg?.atual != null
+    ? `${reg.t || reg.orig || 'Indicador'} divulgado em ${reg.atual}${reg.un || ''}${reg.ant != null ? ` (anterior: ${reg.ant}${reg.un || ''})` : ''}${ctxPais?.juros_basicos_pct != null ? `; taxa básica vigente em ${ctxPais.juros_basicos_pct}%` : ''}.`
+    : 'Situação econômica observada incompleta.';
+  const expectativa = reg?.proj != null
+    ? `Consenso de mercado era ${reg.proj}${reg.un || ''}.`
+    : 'Sem consenso publicado para medir desvio em relação às expectativas do mercado.';
+  const possivelReacaoBc = meta
+    ? `O ${bc} (meta ${meta.meta}) pode ponderar este dado em conjunto com núcleos, expectativas e atividade; uma divulgação isolada não obriga alteração imediata da taxa básica.`
+    : 'A autoridade monetária tende a avaliar o conjunto dos dados antes de ajustar a política monetária; o dado isolado não determina obrigatoriamente uma decisão.';
+  const impactoPotencial = mud?.implicacao_monetaria
+    ? `${mud.implicacao_monetaria} (canal potencial condicionado à confirmação nos ativos).`
+    : 'Impacto potencial sobre juros, câmbio e bolsa depende da confirmação nos canais de transmissão e na comunicação oficial.';
+  return {
+    situacao_economica_observada: situacao,
+    expectativa_mercado: expectativa,
+    possivel_reacao_bc: possivelReacaoBc,
+    impacto_potencial_ativos: impactoPotencial,
+  };
 }
