@@ -1,0 +1,49 @@
+name: Auditoria de telas vazias (PC)
+on:
+  push:
+    branches: ["telas-vazias-*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: auditoria-vazias-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  vazios:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Navegador
+        run: |
+          browser="$(command -v google-chrome || command -v chromium || true)"
+          if [ -n "$browser" ]; then echo "CHROMIUM_PATH=$browser" >> "$GITHUB_ENV"; else npx playwright install --with-deps chromium; fi
+      - name: Antes (site publicado)
+        env:
+          SAIDA: test-results/vazios-antes
+        run: node scripts/auditoria-telas-vazias.cjs https://meudiariotrade.github.io/diario-trader
+      - name: Build local da candidata
+        run: npm run build
+      - name: Depois (candidata local)
+        env:
+          SAIDA: test-results/vazios-depois
+        run: node scripts/auditoria-telas-vazias.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas-vazias
+          path: test-results/vazios-*
+          if-no-files-found: ignore
+      - name: Fotos num ramo para conferência
+        if: always()
+        run: |
+          set -e
+          mkdir -p /tmp/fotos && cp -r test-results/vazios-* /tmp/fotos/ || true
+          cd /tmp/fotos && git init -q && git checkout -q -b "auditoria-vazios-${GITHUB_RUN_ID}"
+          git -c user.name=ci -c user.email=ci@local add -A && git -c user.name=ci -c user.email=ci@local commit -qm "fotos da auditoria ${GITHUB_RUN_ID}"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:"auditoria-vazios-${GITHUB_RUN_ID}"
