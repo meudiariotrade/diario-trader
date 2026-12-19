@@ -1,4 +1,4 @@
-/* Gerado de src/terminal-pro-v1563.css · SHA256 1b265e9d279689d0b352a387e7a772664406452e912627b4680933e12fe85399 */
+/* Gerado de src/terminal-pro-v1563.css · SHA256 a39a20b8e321980c4b93f149f1f5ec53a1aa5b8c530d0636d434e3e2c9f53bc1 */
 /* Diário de Trader v1563 — Terminal Bloomberg Independente
  * Layout 100vw x 100vh, fundo pitch-black, divisórias arrastáveis, zero menus do Diário.
  */
@@ -568,3 +568,4 @@ tr.bbg-row-dn > td{animation:bbgRowDn 1.25s ease-out 1}
 .x1644-vap-l em{font-style:normal;font-size:10px;color:var(--amber);font-weight:700}
 .x1644-vap-ult{outline:1px solid rgba(255,176,0,.55)}
 @media (max-width:900px){.x1644-vap-l{grid-template-columns:64px minmax(0,1fr) 60px 36px;min-height:18px}}
+.x1644-kv-txt{font-size:13px!important;line-height:1.3;white-space:normal;overflow-wrap:anywhere;font-weight:700}

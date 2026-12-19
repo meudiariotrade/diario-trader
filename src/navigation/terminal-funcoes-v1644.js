@@ -44,7 +44,8 @@
     return `<div class="dt-desk-grid" style="grid-template-columns:minmax(0,1fr) ${larg}px"><div class="dt-desk-col">${main}</div><div class="dt-desk-col dt-pc-only">${lateral}</div></div>`;
   }
   const painel = (api, titulo, corpo, extra = '') => `<section class="pane"${extra}><div class="pane-hd"><div class="pane-title">${api.E(titulo)}</div></div><div class="pane-body" style="overflow:visible">${corpo}</div></section>`;
-  const kpis = (api, itens) => `<div class="card-grid">${itens.filter(Boolean).map(([l, v, s, cls]) => `<div class="kpi-card"><div class="kpi-lbl">${api.E(l)}</div><div class="kpi-val num ${cls || ''}">${v}</div>${s ? `<div class="kpi-sub">${s}</div>` : ''}</div>`).join('')}</div>`;
+  // Valor curto (número) em destaque; texto longo vai menor e quebra a linha, sem vazar do cartão.
+  const kpis = (api, itens) => `<div class="card-grid">${itens.filter(Boolean).map(([l, v, s, cls]) => { const txt = String(v).replace(/<[^>]+>/g, '').length > 12 && !/^[-+−]?[\d.,]+/.test(String(v).replace(/<[^>]+>/g, '').replace(/^R\$ |^US\$ /, '')); return `<div class="kpi-card"><div class="kpi-lbl">${api.E(l)}</div><div class="kpi-val ${txt ? 'x1644-kv-txt' : 'num'} ${cls || ''}">${v}</div>${s ? `<div class="kpi-sub">${s}</div>` : ''}</div>`; }).join('')}</div>`;
   const vazio = (api, txt) => `<div class="empty-msg" style="padding:14px">${api.E(txt)}</div>`;
   const tabela = (cab, linhas, vazioTxt, cols) => `<table class="bbg-tbl"><thead><tr>${cab}</tr></thead><tbody>${linhas || `<tr><td colspan="${cols}" class="empty-msg">${vazioTxt}</td></tr>`}</tbody></table>`;
   const botoes = (api, lista, atual, attr) => lista.map(([k, rot]) => `<button type="button" class="pbtn${k === atual ? ' on' : ''}" ${attr}="${api.E(k)}">${api.E(rot)}</button>`).join('');
@@ -360,7 +361,15 @@
       const opc = ehBR(api, tk) ? state.cache.opcB3?.[tk] : null;
       const sup = superficie(api, opc);
       const v1 = sup?.porV.find((x) => x.T >= 7 / 365 && x.ivAtm != null) || sup?.porV[0];
-      const smile = v1 && v1.ps.length >= 3 ? api.svgLinhas([{ rot: 'IV', cor: '#38bdf8', pts: v1.ps.map((p) => [(p.K - v1.ps[0].K) / Math.max(1e-9, v1.ps[v1.ps.length - 1].K - v1.ps[0].K), p.iv]) }], { altura: 160, rotY: (v) => fmtN(v, 1) + '%', rotX: [[0, 'strike ' + fmtN(v1.ps[0].K, 2)], [1, fmtN(v1.ps[v1.ps.length - 1].K, 2)]] }) : '';
+      const sorriso = (() => {
+        if (!v1) return [];
+        const porK = new Map(); for (const p of v1.ps) { if (!porK.has(p.K)) porK.set(p.K, []); porK.get(p.K).push(p.iv); }
+        const med = (a) => { const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
+        const pts = [...porK.entries()].sort((a, b) => a[0] - b[0]).map(([K, ivs]) => ({ K, iv: med(ivs) }));
+        // Tira o ponto que destoa mais de 25% da mediana dos vizinhos (preço velho de opção pouco negociada).
+        return pts.filter((p, i) => { const viz = pts.slice(Math.max(0, i - 2), i + 3).filter((q) => q !== p).map((q) => q.iv); return viz.length < 2 || Math.abs(p.iv / med(viz) - 1) <= 0.25; });
+      })();
+      const smile = sorriso.length >= 3 ? api.svgLinhas([{ rot: 'IV', cor: '#38bdf8', pts: sorriso.map((p) => [(p.K - sorriso[0].K) / Math.max(1e-9, sorriso[sorriso.length - 1].K - sorriso[0].K), p.iv]) }], { altura: 200, rotY: (v) => fmtN(v, 1) + '%', rotX: [[0, 'strike ' + fmtN(sorriso[0].K, 2)], [1, fmtN(sorriso[sorriso.length - 1].K, 2)]] }) : '';
       const corpo = kpis(api, [
         ...janelas.map(([n, v]) => [`Histórica ${n} pregões`, v == null ? '—' : fmtN(v, 1) + '%', 'anualizada']),
         ['Percentil da HV20', pct == null ? '—' : pct + 'º', `contra ${movel.length} pregões`],
@@ -369,7 +378,7 @@
         v1?.skew != null ? ['Skew 90% − 110%', (v1.skew > 0 ? '+' : '') + fmtN(v1.skew, 1) + ' p.p.', 'put 10% abaixo − call 10% acima', v1.skew > 0 ? 'dn' : 'up'] : null
       ]) + (graf ? `<div class="hs-stats-title" style="margin:12px 0 6px">Volatilidade histórica de 20 pregões · 1 ano</div>${graf}` : '') +
         (sup ? `<div class="hs-stats-title" style="margin:12px 0 6px">Estrutura a termo (implícita no dinheiro)</div>${tabela('<th class="num">Vencimento</th><th class="num">Dias</th><th class="num">IV no dinheiro</th><th class="num">IV put 90%</th><th class="num">IV call 110%</th><th class="num">Skew</th><th class="num">Séries</th>', sup.porV.slice(0, 8).map((x) => `<tr><td class="num">${E(dCurta(api, x.v))}</td><td class="num flat">${fmtN(x.T * 365, 0)}</td><td class="num amb">${x.ivAtm == null ? '—' : fmtN(x.ivAtm, 1) + '%'}</td><td class="num">${x.ivP == null ? '—' : fmtN(x.ivP, 1) + '%'}</td><td class="num">${x.ivC == null ? '—' : fmtN(x.ivC, 1) + '%'}</td><td class="num ${x.skew > 0 ? 'dn' : 'up'}">${x.skew == null ? '—' : (x.skew > 0 ? '+' : '') + fmtN(x.skew, 1)}</td><td class="num flat">${x.n}</td></tr>`).join(''), '', 7)}` : '');
-      const lateral = smile ? painel(api, `Sorriso da volatilidade · ${dCurta(api, v1.v)}`, smile + `<div class="mut v1630-nota">Implícita por strike, só opções fora do dinheiro com negócio no dia.</div>`) : '';
+      const lateral = smile ? painel(api, `Sorriso da volatilidade · ${dCurta(api, v1.v)}`, smile + `<div class="mut v1630-nota">Implícita por strike (mediana quando há call e put), só opções fora do dinheiro com negócio no dia; ponto que destoa mais de 25% dos vizinhos fica de fora.</div>` + (sorriso.length ? tabela('<th class="num">Strike</th><th class="num">IV</th><th class="num">vs à vista</th>', sorriso.map((p) => `<tr><td class="num">${fmtN(p.K, 2)}</td><td class="num amb">${fmtN(p.iv, 1)}%</td><td class="num flat">${api.fmtPct((p.K / sup.S - 1) * 100, 1)}</td></tr>`).join(''), '', 3) : '')) : '';
       return tela(api, {
         titulo: `HVT · Volatilidade · ${E(sym.disp)}`, badge: sup ? `à vista ${fmtN(sup.S, 2)} · opções de ${E(dCurta(api, sup.data))}` : E(sym.nome || ''),
         barras: menuAtivo(api, 'HVT'), corpo: rows.length ? corpo : vazio(api, cd ? 'Sem velas para calcular.' : 'Carregando as velas…'),
@@ -423,12 +432,13 @@
         ['Volatilidade anual', fmtN(p.volA, 1) + '%', `${refs[0].nome}: ${fmtN(p.volB, 1)}%`],
         ['Alfa anualizado', fmtPct(p.alfa, 1), 'retorno além do que o beta explica', api.clsChg(p.alfa)]
       ]) : vazio(api, a.length ? 'Poucos pregões em comum para calcular.' : 'Carregando as velas…')) +
-        `<div class="hs-stats-title" style="margin:12px 0 6px">Contra cada referência</div>${tabela('<th>Ref.</th><th>Nome</th><th class="num">Beta</th><th class="num">Correlação</th><th class="num">R²</th><th class="num">Alfa a.a.</th><th class="num">Pregões</th>', tr, '', 7)}`;
+        `<div class="hs-stats-title" style="margin:12px 0 6px">Contra cada referência</div>${tabela('<th>Ref.</th><th>Nome</th><th class="num">Beta</th><th class="num">Correlação</th><th class="num">R²</th><th class="num">Alfa a.a.</th><th class="num">Pregões</th>', tr, '', 7)}` +
+        (graf ? `<div class="hs-stats-title" style="margin:12px 0 6px">Beta de 60 pregões contra ${E(refs[0].nome)} ao longo do período</div>${graf}` : '');
       return tela(api, {
         titulo: `BETA · ${E(tk)}`, badge: E(BETA_PER.find((x) => x[0] === per)?.[1] || ''),
         barras: menuAtivo(api, 'BETA') + `<div class="hs-bar"><span>Período:</span>${botoes(api, BETA_PER, per, 'data-beta-per')}</div>`,
         corpo, nota: 'Retornos diários nas datas em que os dois negociaram. Beta = covariância ÷ variância da referência. O gráfico mostra o beta de 60 pregões contra a primeira referência.',
-        lateral: graf ? painel(api, `Beta móvel de 60 pregões · ${refs[0].nome}`, graf) : ''
+        lateral: refs.some((r) => r.x?.movel?.length) ? painel(api, 'Beta de 60 pregões hoje', kpis(api, refs.map(({ nome, x }) => { const m = x?.movel || []; const u = m[m.length - 1]?.v, mn = m.length ? Math.min(...m.map((q) => q.v)) : null, mx = m.length ? Math.max(...m.map((q) => q.v)) : null; return [nome, u == null ? '—' : fmtN(u, 2), mn == null ? '' : `faixa no período ${fmtN(mn, 2)} a ${fmtN(mx, 2)}`]; }))) : ''
       });
     }
   });
