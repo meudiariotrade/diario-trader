@@ -102,3 +102,20 @@ test('v1635: preço único busca primeiro o que está na tela',()=>{
  assert.equal(us.length,60);
  assert.ok(us.includes('IT')&&us.includes('DECK'),'IT e DECK, que estão na tela, entram na busca');
 });
+
+test('v1635: Carteira EUA compra fração de ação (Gartner não fica com 0 ações)',()=>{
+ const {api,restaurar}=ambiente();
+ try{
+  const pos=[{ticker:'IT',precoAtual:169.22},{ticker:'DECK',precoAtual:74.42}];
+  const inteira=api.simularAporte(pos,240,'igual');
+  assert.equal(inteira.porTicker.get('IT').qtd,0,'Brasil segue com ação inteira');
+  const fr=api.simularAporte(pos,240,'igual',{fracao:true});
+  const it=fr.porTicker.get('IT'),dk=fr.porTicker.get('DECK');
+  assert.equal(it.qtd,0.7091);assert.equal(dk.qtd,1.6124);
+  assert.ok(it.alocado<=120&&it.alocado>119.9);
+  assert.ok(fr.sobra<0.1,'quase todo o capital vai para as ações');
+  const src=fs.readFileSync(path.resolve('src/analysis/research-teses-quant.js'),'utf8');
+  assert.match(src,/simularAporte\(pos,R\(capUs\.atual\/fx,2\),'igual',\{fracao:true\}\)/);
+  assert.match(src,/\{label:'Qtd ações',value:ap\?fmtQtd\(ap\.qtd\):'—'\}/);
+ }finally{restaurar();}
+});
