@@ -13,6 +13,7 @@
   const ESQUECE = 180000; // ativo some da lista de busca 3 min depois de sair da tela
   const memo = Object.create(null); // 'BR:ABEV3' → {px,d1,ant,at,fonte,lido}
   const quer = Object.create(null); // 'BR:ABEV3' → último pedido
+  const naTela = Object.create(null); // v1634: 'US:IT' → última vez que apareceu na tela
   let ultima = 0, emVoo = null, falhas = 0;
 
   const BR_RE = /^[A-Z][A-Z0-9]{3}\d{1,2}[A-Z]?$/; // v1455: aceita B3SA3
@@ -82,13 +83,16 @@
   const intervalo = (agora) => (aberta(agora) ? 30000 : 300000) * Math.min(8, 2 ** falhas);
 
   function pedidos(agora) {
+    // v1634: o que está na tela vem primeiro, depois o pedido mais recente. Antes a lista ia em ordem alfabética
+    // e cortava em 60: com muitos ativos registrados pelos motores, IT e DECK da Carteira EUA ficavam sem preço.
     const br = [], us = [];
     for (const k of Object.keys(quer)) {
-      if (agora - quer[k] > ESQUECE) { delete quer[k]; continue; }
-      const [m, t] = k.split(':');
-      (m === 'BR' ? br : us).push(t);
+      if (agora - quer[k] > ESQUECE) { delete quer[k]; delete naTela[k]; continue; }
+      (k.startsWith('BR:') ? br : us).push(k);
     }
-    return { br: br.sort().slice(0, 60), us: us.sort().slice(0, 60) };
+    const peso = (k) => (agora - (naTela[k] || 0) < 10000 ? 1e15 : 0) + quer[k];
+    const corta = (l) => l.sort((a, b) => peso(b) - peso(a) || (a < b ? -1 : 1)).slice(0, 60).map((k) => k.slice(3)).sort();
+    return { br: corta(br), us: corta(us) };
   }
 
   function buscar(agora = Date.now(), forcar = false) {
@@ -184,7 +188,7 @@
     const doc = root.document;
     if (!doc || doc.hidden) return;
     const agora = Date.now();
-    doc.querySelectorAll('[data-pu-tk]').forEach((el) => { const k = chave(el.getAttribute('data-pu-tk'), el.getAttribute('data-pu-mk')); if (k) quer[k] = agora; });
+    doc.querySelectorAll('[data-pu-tk]').forEach((el) => { const k = chave(el.getAttribute('data-pu-tk'), el.getAttribute('data-pu-mk')); if (k) { quer[k] = agora; naTela[k] = agora; } });
     pintar(doc);
     buscar(agora).then((novo) => { if (novo) pintar(doc); });
   }
@@ -207,5 +211,5 @@
     }
   } catch {}
 
-  root.DiarioPreco = Object.freeze({ get, ciclo, pintar, buscar, attrs, chave, mercado, _memo: memo, _quer: quer, versao: 1455 });
+  root.DiarioPreco = Object.freeze({ get, ciclo, pintar, buscar, attrs, chave, mercado, _memo: memo, _quer: quer, _pedidos: pedidos, _naTela: naTela, versao: 1455 });
 })(typeof window !== 'undefined' ? window : globalThis);
