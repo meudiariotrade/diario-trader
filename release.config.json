@@ -1,5 +1,5 @@
 {
-  "version": 1643,
+  "version": 1644,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -34,7 +34,7 @@
     "LICENSE-fontkit.txt"
   ],
   "debug": [],
-  "base": "e12968398f94b6aad175eee5ab98df71346e43bb",
+  "base": "823ffa32fd421f3f1f65bd687cca24ef027871f2",
   "bundles": {
     "nucleo-v560.js": "src/app-core.js",
     "camadas-v560.js": "src/app-layers.js",
@@ -97,6 +97,7 @@
     "aula-animada.js": "src/studies/aula-animada.js",
     "fibo-visual.js": "src/analysis/fibo-visual.js",
     "carteira-cards-v1515.js": "src/shared/carteira-cards-v1515.js",
+    "terminal-funcoes-v1644.js": "src/navigation/terminal-funcoes-v1644.js",
     "terminal-pro-v1563.js": "src/terminal-pro-v1563.js",
     "terminal-pro-v1563.css": "src/terminal-pro-v1563.css",
     "terminal-launcher-v1563.js": "src/navigation/terminal-launcher-v1563.js",

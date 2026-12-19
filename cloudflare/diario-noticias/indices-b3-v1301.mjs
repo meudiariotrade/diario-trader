@@ -7,10 +7,12 @@
  * Nada privado, nada de usuário. */
 
 const B3 = 'https://sistemaswebb3-listados.b3.com.br/indexProxy/indexCall/GetPortfolioDay/';
-export const INDICES_V1301 = Object.freeze(['IBOV', 'SMLL', 'IFNC', 'IMOB', 'IDIV', 'UTIL', 'ICON', 'IMAT', 'IEEX', 'INDX']);
+// v1644: ISE B3 (ISEE) e Carbono Eficiente (ICO2) para a tela ESG do Terminal.
+export const INDICES_V1301 = Object.freeze(['IBOV', 'SMLL', 'IFNC', 'IMOB', 'IDIV', 'UTIL', 'ICON', 'IMAT', 'IEEX', 'INDX', 'ISEE', 'ICO2']);
 export const NOMES_V1301 = Object.freeze({
   IBOV: 'Ibovespa', SMLL: 'Small Cap', IFNC: 'Financeiro', IMOB: 'Imobiliário', IDIV: 'Dividendos',
   UTIL: 'Utilidade Pública', ICON: 'Consumo', IMAT: 'Materiais Básicos', IEEX: 'Energia Elétrica', INDX: 'Industrial',
+  ISEE: 'ISE B3 (sustentabilidade)', ICO2: 'Carbono Eficiente',
 });
 const KV_CHAVE = 'diario:indices-b3:v1301';
 const TTL_BORDA = 6 * 3600;
@@ -70,7 +72,7 @@ export async function carteirasB3(buscar = fetch) {
 export async function indicesB3Rota(request, env, buscar = fetch) {
   const u = new URL(request.url), o = request.headers.get('origin');
   const cab = (ttl) => ({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=' + ttl, Vary: 'Origin', ...(o && o === env?.ALLOWED_ORIGIN ? { 'Access-Control-Allow-Origin': o } : {}) });
-  const cache = globalThis.caches?.default, chave = new Request(u.origin + '/v1/indices-b3?v=1301');
+  const cache = globalThis.caches?.default, chave = new Request(u.origin + '/v1/indices-b3?v=1644');
   if (cache) { try { const hit = await cache.match(chave); if (hit) return new Response(await hit.text(), { status: 200, headers: cab(3600) }); } catch (e) { /* segue para a origem */ } }
   let anterior = null;
   try { anterior = await env?.NEWS_CACHE?.get(KV_CHAVE, 'json'); } catch (e) { anterior = null; }

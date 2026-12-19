@@ -35,7 +35,7 @@ test('v1301: números e datas da B3 e a carteira normalizada (B3SA3 e units entr
   // participação que não fecha ~100% ou sem redutor é recusada
   assert.equal(W.normalizarCarteira(respostaB3({ results: respostaB3().results.slice(0, 5).map((r) => ({ ...r, part: '5,000' })) })), null);
   assert.equal(W.normalizarCarteira(respostaB3({ header: { reductor: '' } })), null);
-  assert.equal(W.INDICES_V1301.length, 10);
+  assert.equal(W.INDICES_V1301.length, 12);
 });
 
 test('v1301: rota guarda a última carteira boa e devolve a anterior quando a B3 falha', async () => {
@@ -48,7 +48,7 @@ test('v1301: rota guarda a última carteira boa e devolve a anterior quando a B3
   assert.equal(r1.status, 200);
   assert.equal(r1.headers.get('access-control-allow-origin'), 'https://app.exemplo');
   const j1 = await r1.json();
-  assert.equal(chamadas.length, 10);
+  assert.equal(chamadas.length, 12);
   assert.ok(chamadas.every((u) => u.startsWith('https://sistemaswebb3-listados.b3.com.br/indexProxy/indexCall/GetPortfolioDay/')));
   const corpo = JSON.parse(atob(chamadas[0].split('/').pop()));
   assert.equal(corpo.index, 'IBOV');

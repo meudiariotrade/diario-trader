@@ -49,6 +49,17 @@
         <button type="button" class="bk k-green" data-fn="EQS" title="Filtro de ações da B3 por fundamentos">EQS</button>
         <button type="button" class="bk k-green" data-fn="FII" title="Fundos imobiliários">FII</button>
         <button type="button" class="bk k-red" data-fn="EVTS" title="Resultados e comunicados na CVM">EVTS</button>
+        <span class="bbg-keys-sep"></span>
+        <button type="button" class="bk k-green" data-fn="HP" title="Histórico de preços em tabela">HP</button>
+        <button type="button" class="bk k-green" data-fn="VAP" title="Volume por preço e área de valor">VAP</button>
+        <button type="button" class="bk k-red" data-fn="QR" title="Negócio a negócio (Times &amp; Trades) pela ponte do Profit">QR</button>
+        <button type="button" class="bk k-purple" data-fn="HVT" title="Volatilidade histórica × implícita e skew">HVT</button>
+        <button type="button" class="bk k-slate" data-fn="BETA" title="Beta e correlação com o índice">BETA</button>
+        <button type="button" class="bk k-amber" data-fn="MEMB" title="Composição dos índices com peso e retorno">MEMB</button>
+        <button type="button" class="bk k-blue" data-fn="WPE" title="P/L e dividend yield dos índices">WPE</button>
+        <button type="button" class="bk k-red" data-fn="CDR" title="Calendário das bolsas e feriados">CDR</button>
+        <button type="button" class="bk k-red" data-fn="ECDR" title="IPOs e ofertas de ações">ECDR</button>
+        <button type="button" class="bk k-red" data-fn="MA" title="Fusões e aquisições na CVM">MA</button>
         <div class="bbg-keys-right">
           <span class="bbg-clock" id="bbg-clock">--:--:-- BRT</span>
           <button type="button" class="bbg-util-btn" id="bbg-refresh" title="Atualizar dados agora">↻ Atualizar</button>
@@ -59,7 +70,7 @@
       <div class="bbg-cmd-row">
         <div class="bbg-cmd-wrap">
           <span class="bbg-cmd-prompt">&gt;</span>
-          <input id="bbg-cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="Digite ticker ou comando (ex: PETR4, DXY, US10Y - US02Y HS, MAPA, MOST, IMAP, ECST, ADR, CORR)">
+          <input id="bbg-cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="Digite ticker ou comando (ex: PETR4, PETR4 HP, VALE3 VAP, MEMB, WPE, US10Y - US02Y HS)">
           <button type="button" class="bbg-go-btn" id="bbg-cmd-go">GO ↵</button>
           <div class="bbg-cmd-suggest" id="bbg-cmd-suggest"></div>
         </div>
@@ -91,6 +102,9 @@
   <script defer src="cripto-ficha-v1607.js?v=__APP_VERSION__"></script>
   <script defer src="commodities-ficha-v1555.js?v=__APP_VERSION__"></script>
   <script defer src="osciladores-pro-v1611.js?v=__APP_VERSION__"></script>
+  <script defer src="src/shared/sessoes-mercado.js?v=__APP_VERSION__"></script>
+  <script defer src="src/shared/estado-mercado.js?v=__APP_VERSION__"></script>
+  <script defer src="terminal-funcoes-v1644.js?v=__APP_VERSION__"></script>
   <script defer src="terminal-pro-v1563.js?v=__APP_VERSION__"></script>
 </body>
 </html>

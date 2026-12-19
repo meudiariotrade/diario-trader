@@ -1,0 +1,60 @@
+name: Atualizar aluguel de ações da B3
+
+# v1644: posições em aberto de empréstimo de ativos (arquivo público da B3) para a tela SI do Terminal.
+# Dados públicos, sem segredo e sem Supabase. 11:20 UTC pega a posição do pregão anterior; 23:50 UTC tenta de novo.
+on:
+  schedule:
+    - cron: '20 11 * * 1-5'
+    - cron: '50 23 * * 1-5'
+  push:
+    branches: [main]
+    paths:
+      - scripts/atualizar-aluguel-b3.mjs
+      - .github/workflows/aluguel-b3-dados.yml
+  pull_request:
+    paths:
+      - scripts/atualizar-aluguel-b3.mjs
+      - .github/workflows/aluguel-b3-dados.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aluguel-b3-dados-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  aluguel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: ${{ github.event_name != 'pull_request' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prévia no PR (não grava nada no repositório)
+        if: github.event_name == 'pull_request'
+        env:
+          ALUGUEL_AMOSTRA: '1'
+          ALUGUEL_SAIDA: ${{ runner.temp }}/aluguel.json
+        run: node scripts/atualizar-aluguel-b3.mjs
+      - name: Baixar o arquivo da B3
+        if: github.event_name != 'pull_request'
+        run: node scripts/atualizar-aluguel-b3.mjs
+      - name: Publicar dados-publicos/aluguel-b3.json se mudou
+        if: github.event_name != 'pull_request'
+        run: |
+          if [ -n "$(git status --porcelain dados-publicos/aluguel-b3.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add dados-publicos/aluguel-b3.json
+            git commit -m "dados: atualiza aluguel de ações da B3"
+            for i in 1 2 3 4; do
+              git pull --rebase --autostash && git push && exit 0
+              sleep $((i * 10))
+            done
+            exit 1
+          fi
