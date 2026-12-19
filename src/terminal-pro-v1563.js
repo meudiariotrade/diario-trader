@@ -186,6 +186,7 @@
     hsPer: '1A',
     bibId: 'fibo',
     bibFilter: '',
+    bibAba: 'estrategias', // v1637: estrategias | valuation | qualidade | selecao
     fichaTab: 'resumo',
     cenKey: 'us10y_alta',
     pesqTks: ['PETR4', 'PRIO3', 'VALE3'],
@@ -4641,11 +4642,76 @@
 
     if (state.fn === 'BIBLIOTECA') {
       const api = root.DiarioEstrategiasBiblioteca;
+      const fund = root.DiarioBibliotecaFundamentos;
       const all = api?.list?.() || [];
       const q = state.bibFilter.trim().toLowerCase();
+      // v1637: abas da Biblioteca — estratégias e as fórmulas/seleção da análise fundamentalista.
+      const grupos = fund?.grupos?.() || [];
+      const itemFund = fund?.get?.(state.bibId) || null;
+      if (itemFund) state.bibAba = itemFund.grupo;
+      else if (all.some((x) => x.id === state.bibId)) state.bibAba = 'estrategias';
+      if (state.bibAba !== 'estrategias' && !grupos.some((g) => g.id === state.bibAba)) state.bibAba = 'estrategias';
+      const aba = state.bibAba;
+      const abasHtml = `<div role="tablist" class="bib-abas" style="display:flex;flex-wrap:wrap;gap:6px;padding:6px;border-bottom:1px solid var(--line)">
+        <button type="button" role="tab" class="pbtn${aba === 'estrategias' ? ' on' : ''}" data-bib-aba="estrategias" aria-selected="${aba === 'estrategias'}">Estratégias (${all.length})</button>
+        ${grupos.map((g) => `<button type="button" role="tab" class="pbtn${aba === g.id ? ' on' : ''}" data-bib-aba="${E(g.id)}" aria-selected="${aba === g.id}" title="${E(g.desc)}">${E(g.nome)} (${fund.list(g.id).length})</button>`).join('')}
+      </div>`;
+      const searchHtml = `<div style="padding:6px;border-bottom:1px solid var(--line)">
+              <input id="bib-search" type="text" class="hs-inp" style="width:100%;text-transform:none" placeholder="${aba === 'estrategias' ? 'Filtrar estratégia…' : 'Filtrar fórmula ou regra…'}" value="${E(state.bibFilter)}">
+            </div>`;
+
+      if (aba !== 'estrategias' && fund) {
+        const grupo = grupos.find((g) => g.id === aba);
+        const todos = fund.list(aba);
+        const lista = q ? todos.filter((x) => (x.nome + ' ' + x.oque + ' ' + x.telas).toLowerCase().includes(q)) : todos;
+        const it = (itemFund && itemFund.grupo === aba ? itemFund : null) || lista[0] || todos[0];
+        const ul = (arr) => `<ul>${(arr || []).map((x) => `<li>${E(x)}</li>`).join('')}</ul>`;
+        const detalhe = it ? `<div class="bib-detail">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <div>
+              <h2>${E(it.nome)}</h2>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+                <span class="tag-pill amb">${E(grupo?.nome || '')}</span>
+                <span class="tag-pill">${E(it.telas)}</span>
+              </div>
+            </div>
+            <div class="pane-tools">
+              <button type="button" class="pbtn on" id="bib-export-md">Exportar Markdown</button>
+            </div>
+          </div>
+          <p class="lead">${E(it.oque)}</p>
+          <div class="bib-cols">
+            <div class="bib-box"><h4>Fórmula e regras</h4>${ul(it.formula)}</div>
+            <div class="bib-box"><h4>De onde vêm os dados</h4>${ul(it.dados)}</div>
+          </div>
+          <div class="bib-cols">
+            <div class="bib-box"><h4 class="up">Exemplo</h4>${ul(it.exemplo)}</div>
+            <div class="bib-box"><h4>Onde aparece</h4><p style="font-size:11.5px">${E(it.telas)}</p>${it.atencao && it.atencao.length ? `<h4 class="dn" style="margin-top:10px">Atenção: diferenças entre telas</h4>${ul(it.atencao)}` : ''}</div>
+          </div>
+        </div>` : '<div class="empty-msg">Nenhum item encontrado.</div>';
+        ws.innerHTML = `<div class="split-h">
+        <div class="split-pane" id="sp-bib-l">
+          <section class="pane">
+            <div class="pane-hd"><div class="pane-title">BIBLIOTECA · ${E((grupo?.nome || '').toUpperCase())} (${todos.length})</div></div>
+            ${abasHtml}
+            ${searchHtml}
+            <div class="pane-body">${lista.map((x) => `<div class="bib-item${it && x.id === it.id ? ' on' : ''}" data-bib-id="${E(x.id)}"><b>${E(x.nome)}</b><small>${E(x.telas)}</small></div>`).join('')}</div>
+          </section>
+        </div>
+        <div class="gutter gutter-h" id="gt-bib-h"></div>
+        <div class="split-pane" id="sp-bib-r">
+          <section class="pane">
+            <div class="pane-hd"><div class="pane-title">${E((grupo?.desc || '').toUpperCase())} · ${E(it ? it.nome.toUpperCase() : '')}</div></div>
+            <div class="pane-body">${detalhe}</div>
+          </section>
+        </div>
+      </div>`;
+        attachSplitter(doc.getElementById('gt-bib-h'), doc.getElementById('sp-bib-l'), doc.getElementById('sp-bib-r'), 'bib_h', 'h', 18, 45);
+        return;
+      }
+
       const list = q ? all.filter((s) => (s.nome + ' ' + s.autor + ' ' + s.mercado).toLowerCase().includes(q)) : all;
       const st = api?.get?.(state.bibId) || list[0] || all[0];
-
       const detailHtml = st ? `<div class="bib-detail">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
           <div>
@@ -4679,9 +4745,8 @@
         <div class="split-pane" id="sp-bib-l">
           <section class="pane">
             <div class="pane-hd"><div class="pane-title">BIBLIOTECA (${all.length} ESTRATÉGIAS)</div></div>
-            <div style="padding:6px;border-bottom:1px solid var(--line)">
-              <input id="bib-search" type="text" class="hs-inp" style="width:100%;text-transform:none" placeholder="Filtrar estratégia…" value="${E(state.bibFilter)}">
-            </div>
+            ${abasHtml}
+            ${searchHtml}
             <div class="pane-body">${list.map((s) => `<div class="bib-item${st && s.id === st.id ? ' on' : ''}" data-bib-id="${E(s.id)}"><b>${E(s.nome)}</b><small>${E(s.horizonte)} · ${E(s.mercado)}</small></div>`).join('')}</div>
           </section>
         </div>
@@ -5504,6 +5569,18 @@
       loadCurrentView();
       return;
     }
+    const bibAba = t.closest('[data-bib-aba]');
+    if (bibAba) {
+      // v1637: troca de aba da Biblioteca (Estratégias, Valuation, Qualidade, Seleção).
+      const aba = bibAba.dataset.bibAba;
+      const fund = root.DiarioBibliotecaFundamentos;
+      state.bibAba = aba;
+      state.bibFilter = '';
+      state.bibId = aba === 'estrategias' ? 'fibo' : (fund?.list?.(aba)?.[0]?.id || 'fibo');
+      syncUrl();
+      renderWorkspace();
+      return;
+    }
     const bibItem = t.closest('[data-bib-id]');
     if (bibItem) {
       state.bibId = bibItem.dataset.bibId;
@@ -5512,6 +5589,17 @@
       return;
     }
     if (t.closest('#bib-export-md')) {
+      const fundIt = root.DiarioBibliotecaFundamentos?.get?.(state.bibId);
+      if (fundIt) {
+        const md = root.DiarioBibliotecaFundamentos.exportMarkdown(fundIt);
+        const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = doc.createElement('a');
+        a.href = url; a.download = 'biblioteca-' + fundIt.id + '.md';
+        doc.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        return;
+      }
       const api = root.DiarioEstrategiasBiblioteca;
       const st = api?.get?.(state.bibId);
       if (st && api.exportMarkdown) {
@@ -5593,7 +5681,7 @@
     ['GEX', 'Fluxo de Opções: GEX, Vanna & Charm (SPX, SPY, QQQ, EWZ)'],
     ['PULSO', 'Sentimento B3, EUA, Cripto e Termômetro Fiscal'],
     ['FICHA', 'Ficha Completa do Ativo no visual Bloomberg'],
-    ['BIBLIOTECA', 'Biblioteca das 14 Estratégias Quantitativas'],
+    ['BIBLIOTECA', 'Biblioteca: 14 estratégias, fórmulas fundamentalistas e seleção dos ativos'],
     ['COPOM', 'Curva DI Futuro, Selic e Boletim Focus (WIRP)'],
     ['WEI', 'Índices de Ações Mundiais'],
     ['CMDS', 'Commodities Globais'],
