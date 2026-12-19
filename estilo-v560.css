@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 2c13f5996c2b89e695159def11e6edcbee7230339f285c77d01d7662fb7ee797 */
+/* Gerado de src/app-theme.css · SHA256 1687e560e9ea7b94b6c4a1ea64a3dbeb3c541f67e86f25a5bd77b2caa741833c */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -10619,4 +10619,12 @@ button.rtq-kpi-link:focus-visible{outline:2px solid #F59E0B;outline-offset:2px}
 @media (max-width:768px){
   :is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap,.scr-table-wrap,.pro-table-scroll) :is(th,td){padding:7px 9px;font-size:12.5px}
   :is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap,.scr-table-wrap,.pro-table-scroll) thead th{font-size:11px}
+}
+
+/* v1630 — Trades › Operações: auditoria e desempenho lado a lado no PC (sem metade vazia no cartão). */
+@media (min-width:1024px){
+  #app [data-intel-etapa2] .i2-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 28px;align-items:start}
+  #app [data-intel-etapa2] .i2-col{min-width:0}
+  #app [data-intel-etapa2] [data-intel-2-content],#app [data-intel-etapa2] .i2-cols,#app [data-intel-etapa2] .i2-col :is(p,div){max-width:none!important}
+  #app [data-intel-etapa2] [data-intel-2-content]{width:100%}
 }
