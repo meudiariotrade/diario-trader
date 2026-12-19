@@ -11,7 +11,8 @@
   const fin = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
   function snapshot(deps = {}) {
-    const mf = deps.macroFiscal || w.DiarioMacroFiscal || {};
+    let mf = deps.macroFiscal || w.DiarioMacroFiscal || {};
+    try { if (typeof mf === 'function') mf = mf() || {}; } catch { mf = {}; } // v1637: função ou objeto
     const liq = deps.liquidez || (typeof w.DiarioLiquidezSistemica?.estado === 'function' ? w.DiarioLiquidezSistemica.estado() : null) || {};
     const cicloBR = deps.cicloBR || (typeof w.DiarioCicloEconomico?.atual === 'function' ? w.DiarioCicloEconomico.atual('BR') : null) || null;
     const cicloUS = deps.cicloUS || (typeof w.DiarioCicloEconomico?.atual === 'function' ? w.DiarioCicloEconomico.atual('US') : null) || null;

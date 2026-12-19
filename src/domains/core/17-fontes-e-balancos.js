@@ -5719,7 +5719,9 @@ function net188() {
           })
           .catch(() => {});
       }
-      const br = window.DiarioMacroFiscal && window.DiarioMacroFiscal.brasil;
+      let mfObj = null;
+      try { mfObj = typeof window.DiarioMacroFiscal === "function" ? window.DiarioMacroFiscal() : window.DiarioMacroFiscal; } catch {} // v1637: função ou objeto
+      const br = mfObj && mfObj.brasil;
       if (!br) return E;
       const pick = (nome) => {
         const s = String(nome || "").toLowerCase();

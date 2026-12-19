@@ -131,7 +131,9 @@
   /* Selic de hoje: o número oficial que o app já carrega (DiarioMacroFiscal); direção pela última decisão do catálogo. */
   function selicHoje(cat) {
     const ult = (cat?.eventos || []).filter((e) => e.copom).sort((a, b) => b.d.localeCompare(a.d))[0];
-    const v = Number(root.DiarioMacroFiscal?.brasil?.selic_meta?.valor);
+    let mf = null;
+    try { mf = typeof root.DiarioMacroFiscal === 'function' ? root.DiarioMacroFiscal() : root.DiarioMacroFiscal; } catch {} // v1637: função ou objeto
+    const v = Number(mf?.brasil?.selic_meta?.valor);
     return { valor: fin(v) && v > 0 ? v : ult?.selicDepois ?? null, direcao: ult?.direcaoDecisao || null, desde: ult?.d || null };
   }
   async function cenarioHoje(cat, { signal } = {}) { return cenarioEm(dia(Date.now() + 864e5), selicHoje(cat), { signal }); }

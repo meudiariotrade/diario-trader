@@ -237,8 +237,10 @@
   async function carregar() {
     if (dados) return dados;
     if (window.DIARIO_DEMO || /[?&]demo=1\b/.test(location.search)) return null;
-    if (window.DiarioMacroFiscal?.liquidez_sistemica) {
-      dados = window.DiarioMacroFiscal.liquidez_sistemica;
+    let mfAtual = null;
+    try { mfAtual = typeof window.DiarioMacroFiscal === 'function' ? window.DiarioMacroFiscal() : window.DiarioMacroFiscal; } catch {} // v1637: função ou objeto
+    if (mfAtual?.liquidez_sistemica) {
+      dados = mfAtual.liquidez_sistemica;
       if (dados.alertas?.length) ativoId = dados.alertas[0].id;
       notificarSeNovo(dados);
       return dados;
@@ -260,7 +262,8 @@
         if (!r.ok) continue;
         const j = await r.json();
         if (j && j.liquidez_sistemica && j.liquidez_sistemica.itens) {
-          window.DiarioMacroFiscal = j;
+          // v1637: não troca a função de analises.js por um objeto (quebrava quem chama DiarioMacroFiscal()).
+          if (typeof window.DiarioMacroFiscal !== 'function') window.DiarioMacroFiscal = j;
           dados = j.liquidez_sistemica;
           if (dados.alertas?.length) ativoId = dados.alertas[0].id;
           try { localStorage.setItem(LS_CACHE, JSON.stringify({ ...dados, _ts: Date.now() })); } catch {}

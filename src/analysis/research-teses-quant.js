@@ -1603,8 +1603,10 @@ function detectarRegimeMercado(rows){
 }
 
 /* ---------- v1184: BENCHMARK REAL (SELIC/IBOV), TOTAL RETURN E MÉTRICAS DE RISCO ---------- */
+/* v1637: DiarioMacroFiscal pode ser a função de analises.js ou o objeto do JSON; ler .brasil direto da função dava undefined. */
+function macroFiscalObj(){try{const m=root.DiarioMacroFiscal;const o=typeof m==='function'?m():m;return o&&typeof o==='object'?o:null}catch{return null}}
 function cdiDiarioPct(opts={}){
- const selic=N(opts.selicAnual??opts.cdiAnual??root.DiarioMacroFiscal?.brasil?.selic_meta?.valor)??14.25;
+ const selic=N(opts.selicAnual??opts.cdiAnual??macroFiscalObj()?.brasil?.selic_meta?.valor)??14.25;
  const s=Math.max(0.5,Math.min(40,selic));
  return {selicAnual:R(s,2),cdiDiaPct:R((Math.pow(1+s/100,1/252)-1)*100,5)};
 }
@@ -4992,7 +4994,7 @@ function cdiAtualAnual(){
 function ipca12Atual(){
  const s=__rfSeries?.ipca;
  if(Array.isArray(s)&&s.length>=12)return R((s.slice(-12).reduce((f,p)=>f*(1+(+p[1])/100),1)-1)*100,2);
- return N(root.DiarioMacroFiscal?.brasil?.ipca_12m?.valor)??null;
+ return N(macroFiscalObj()?.brasil?.ipca_12m?.valor)??null;
 }
 const reais=v=>(v<0?'−':'')+'R$ '+fmt(Math.abs(v),2);
 const sinalPct=v=>v==null?'—':(v>=0?'+':'−')+fmt(Math.abs(v),2)+'%';

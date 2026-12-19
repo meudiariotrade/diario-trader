@@ -543,6 +543,7 @@
   return SECTOR_PROFILES.outros;
  }
 
+ function lerMacro(m){try{const o=typeof m==='function'?m():m;return o&&typeof o==='object'?o:{}}catch{return {}}}
  function sectorRiskAssessment(row={},macro={}){
   const prof=sectorProfile(row);
   const num=k=>{
@@ -645,7 +646,10 @@
  }
 
  /* ---------- v1185: VALUATION DINÂMICO (KE PELA SELIC/JURO REAL + JUSTIFIED P/B BANCOS) ---------- */
- function dynamicValuationBR(row={},macro={},sectorStats={}){
+ function dynamicValuationBR(row={},macroIn={},sectorStats={}){
+  // v1637: window.DiarioMacroFiscal é uma função (analises.js) e as telas a passavam direto; o motor lia
+  // macro.brasil da função (undefined) e caía nas reservas Selic 14,25% e IPCA 4,8%. Agora aceita função ou objeto.
+  const macro=lerMacro(macroIn);
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const fin=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null};
   const preco=finitePositive(row.preco_referencia??row.preco);
@@ -880,5 +884,5 @@
  }
 
  function methodology(m){return (weights[m==='US'?'US':'BR']).map(g=>g.name+' '+g.weight+'%').join(' • ')}
- return Object.freeze({diagnostics,qualityFlags,methodology,weights,financeWeights,financialSubtype,groupsFor,definitions:defs,calculate:item,valuationBR,dynamicValuationBR,precoJustoAcao,calcMargemSeguranca,calcUpside,periodoIndicador,sanitizarIndicador,grahamValor,grahamPorMultiplos,precoTeto:(lucro,payout,acoes,y)=>{const l=finitePositive(lucro),p=pctRatio(payout),a=finitePositive(acoes),r=finitePositive(y);return l!==null&&p!==null&&p>0&&a!==null&&r!==null?l*p/a/r:null},dividendYears,auditLineage,blendValuationBR,auditValuationEvidenceBR,reconcileValuationBR,SECTOR_PROFILES,sectorProfile,sectorRiskAssessment,version:'v2.5-cert1534'});
+ return Object.freeze({diagnostics,qualityFlags,methodology,weights,financeWeights,financialSubtype,groupsFor,definitions:defs,calculate:item,valuationBR,dynamicValuationBR,precoJustoAcao,lerMacro,calcMargemSeguranca,calcUpside,periodoIndicador,sanitizarIndicador,grahamValor,grahamPorMultiplos,precoTeto:(lucro,payout,acoes,y)=>{const l=finitePositive(lucro),p=pctRatio(payout),a=finitePositive(acoes),r=finitePositive(y);return l!==null&&p!==null&&p>0&&a!==null&&r!==null?l*p/a/r:null},dividendYears,auditLineage,blendValuationBR,auditValuationEvidenceBR,reconcileValuationBR,SECTOR_PROFILES,sectorProfile,sectorRiskAssessment,version:'v2.5-cert1534'});
 });
