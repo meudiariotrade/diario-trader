@@ -111,8 +111,8 @@ function trimestral(zip, saida) {
       saida.set(c, e);
     }
   }
-  const des = ler(/imovel_desempenho.*\.csv$/i);
-  if (des) {
+  const des = ler(/imovel_desempenho.*\.csv$/i) || ler(/imovel_renda_acabado(?!_contrato|_inquilino).*\.csv$/i);
+  if (des && /vacancia/i.test(cabecalho(des).join(';').normalize('NFD'))) { // o formato de 2026 (CVM 175) não traz vacância
     const cab = cabecalho(des);
     if (AMOSTRA) console.log('Trimestral desempenho colunas:', cab.join(';'));
     const K = { cnpj: coluna(cab, /^cnpj/), ref: coluna(cab, /data.?referencia/), ver: coluna(cab, /^versao/), nome: coluna(cab, /nome/), vac: coluna(cab, /vacancia/), inad: coluna(cab, /inadimpl/), rec: coluna(cab, /receita/) };
@@ -130,7 +130,7 @@ function trimestral(zip, saida) {
   if (inq) {
     const cab = cabecalho(inq);
     if (AMOSTRA) console.log('Trimestral inquilino colunas:', cab.join(';'));
-    const K = { cnpj: coluna(cab, /^cnpj/), ref: coluna(cab, /data.?referencia/), ver: coluna(cab, /^versao/), setor: coluna(cab, /setor|atividade|ramo/), pct: coluna(cab, /receita.?(do.?)?(fii|fundo)|percentual/) };
+    const K = { cnpj: coluna(cab, /^cnpj/), ref: coluna(cab, /data.?referencia/), ver: coluna(cab, /^versao/), setor: coluna(cab, /setor|atividade|ramo/), pct: coluna(cab, /receitas?.?(do.?)?(fii|fundo)/) || coluna(cab, /percentual/) };
     const v = ultimo(inq, K);
     for (const r of linhas(inq)) {
       if (!ok(r, K, v)) continue;

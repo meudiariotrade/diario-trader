@@ -1209,7 +1209,7 @@ function viewFiiAtivo(fii){
    (fii.alertas?.length?'<p class="ap-mut" style="color:#EF4444"><b>Pontos de atenção:</b> '+E(fii.alertas.join(' · '))+'</p>':'')+'</section>';
  }
  if(!FA_K.has(st.sub)&&(st.sub==='empresa'||st.sub==='div')){const fc=FC()?.htmlFii?.(fii.ticker,st.sub,{preco:fii.cotacao})||'';body=st.sub==='div'?fc+body:body+fc}
- if(fii.fonteCvm||pxF)body+='<p class="ap-mut">'+(pxF?'Cotação: '+E(pxF.fonte)+'. ':'')+(fii.fonteCvm?'Segmento, VP'+(fii.vac_ref?', vacância':'')+(fii.rend12!=null?' e DY':'')+' pelos informes da CVM'+(fii.rend12!=null?' e rendimentos da B3':'')+(fii.vp_ref?' (VP de '+E(fii.vp_ref)+')':'')+'.':'')+'</p>';
+ if(fii.fonteCvm||pxF)body+='<p class="ap-mut">'+(pxF?'Cotação: '+E(pxF.fonte)+'. ':'')+(fii.fonteCvm?'Segmento, VP'+(fii.vac_ref?', vacância':'')+(fii.rend12!=null?' e DY':'')+' pelos informes da CVM'+(fii.rend12!=null?' e rendimentos da B3':'')+(fii.vp_ref?' (VP de '+E(fii.vp_ref)+')':'')+'.':'')+(fii.vac_duvida!=null?' A vacância do snapshot ('+fmt(fii.vac_duvida,1)+'%) não bate com a renda que o fundo distribui e a CVM deixou de publicar vacância; fica sem número até conferir no relatório gerencial.':'')+'</p>';
  if(st.sub==='visao'||st.sub==='raiox'||st.sub==='div')body+=faSlot(st.sub);
  return '<div class="ap-ativo">'+barraAtivoTopo(fii.ticker,'FII B3')+
   '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+logo(fii.ticker)+E(fii.ticker)+'</h2><div class="ap-tags"><span class="ap-tag">'+E(fii.tipo)+'</span><span class="ap-tag">'+E(fii.segmento)+'</span><span class="ap-tag st-ativa">Score '+fii.score+'/100</span></div></div>'+

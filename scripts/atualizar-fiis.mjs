@@ -196,7 +196,7 @@ function aplicarOficiais(base, f) {
   const vp = f.meses?.[0]?.vp;
   if (vp > 0 && out.cotacao > 0) { out.vp_cota = vp; out.p_vp = +(out.cotacao / vp).toFixed(4); }
   if (f.tri?.vac != null) out.vacancia = f.tri.vac;
-  else if (out.tipo === 'Tijolo' && out.vacancia > 60) out.vacancia = null; // número do snapshot sem conferência oficial
+  else if (out.tipo === 'Tijolo' && out.vacancia > 60 && f.meses?.[0]?.dy > 0.4) { out.vacancia_snapshot = out.vacancia; out.vacancia = null; } // 60%+ de vacância não bate com renda normal distribuída; a CVM não publica mais vacância (CVM 175)
   const r12 = rendimentos12m(f);
   if (r12 > 0 && out.cotacao > 0) out.dy = +((r12 / out.cotacao) * 100).toFixed(2);
   out.fonte_oficial = 'CVM/B3';

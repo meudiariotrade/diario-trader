@@ -237,7 +237,7 @@
     const seg = segmentoFii(f); if (seg) out.segmento = seg;
     const m = f.meses?.[0];
     if (m?.vp > 0) { out.vp_cota = m.vp; out.vp_ref = m.m; if (px > 0) out.p_vp = px / m.vp; }
-    if (f.tri?.vac != null) { out.vacancia = f.tri.vac; out.vac_ref = f.tri.ref; } else if (out.tipo === 'Tijolo' && row?.vacancia > 60) { out.vacancia = null; out.vac_duvida = row.vacancia; }
+    if (f.tri?.vac != null) { out.vacancia = f.tri.vac; out.vac_ref = f.tri.ref; } else if (out.tipo === 'Tijolo' && row?.vacancia > 60 && m?.dy > 0.4) { out.vacancia = null; out.vac_duvida = row.vacancia; } // vacância de 60%+ não bate com um fundo que distribui renda normal; a CVM não publica mais vacância (CVM 175)
     const r = rend12(f);
     if (r && px > 0) { out.dy = (r.soma / px) * 100; out.rend12 = r.soma; }
     if (m?.cot) out.cotistas = m.cot;
@@ -256,7 +256,7 @@
       return card('Fundo · dados oficiais (CVM)', kv([
         ['Tipo pela carteira', c.tipo || '—'], ['Segmento', segUso || '—'], ['Segmento declarado à CVM', f.seg || '—'], ['Mandato', f.mand || '—'], ['Gestão', f.gest || '—'], ['Administrador', f.adm || '—'], ['Público', f.pub || '—'],
         ['Patrimônio líquido', cmp(m.pl)], ['VP por cota (' + mesAno(m.m) + ')', brl(m.vp)], ['Cotistas', fin(m.cot) ? nf(m.cot, 0) : '—'], ['Taxa de administração no mês', fin(m.tx) ? pct(m.tx, 3) : '—'],
-        ['Vacância (' + (tri.ref ? triLbl(tri.ref) : '—') + ')', pct(tri.vac)], ['Inadimplência', pct(tri.inad)],
+        ...(tri.vac != null ? [['Vacância (' + triLbl(tri.ref) + ')', pct(tri.vac)]] : []), ...(tri.inad != null ? [['Inadimplência', pct(tri.inad)]] : []),
       ]) + (c.tipo ? '<p class="ap-mut">Carteira (' + mesAno(c.ref) + '): imóveis ' + pct(c.imovel, 0) + ', recebíveis (CRI e outros) ' + pct(c.papel, 0) + ', cotas de FII ' + pct(c.fii, 0) + ', caixa e renda fixa ' + pct(c.liquidez, 0) + '. O segmento declarado à CVM pode ser genérico; o tipo sai do que o fundo tem.</p>' : '') +
         fonte('CVM Informe Mensal e Trimestral', 'gerado em ' + data(dados.fii?.gerado_em)), ' data-fc="fii-cad"') +
         (imv.length ? card('Imóveis (' + triLbl(tri.ref) + ')', tabela(['Imóvel', 'Área', '% do investido', 'Vacância', 'Inadimplência', '% da receita'], imv, [0, 1, 1, 1, 1, 1]) + fonte('CVM Informe Trimestral'), ' data-fc="fii-imv"') : '') +

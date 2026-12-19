@@ -50,8 +50,8 @@ function insidersDataset(zip, alvos, saida) {
     (saida.get(s.tk) || saida.set(s.tk, []).get(s.tk)).push(limpa({ d: L.dataIso(r.TRANS_DATE) || s.fil, cod, q: r0(q), p: r2(p), usd: r0(q * p), nome: d.nome, cargo: d.cargo, acc: r.ACCESSION_NUMBER }));
   }
 }
-function insidersResumo(ls) {
-  const unicos = new Map(); for (const x of ls) unicos.set(x.acc + x.d + x.cod + x.q + x.p, x);
+function insidersResumo(ls, desde = '') {
+  const unicos = new Map(); for (const x of ls) if (!desde || x.d >= desde) unicos.set(x.acc + x.d + x.cod + x.q + x.p, x);
   const t = [...unicos.values()].sort((a, b) => b.d.localeCompare(a.d));
   const soma = (c) => t.filter((x) => x.cod === c).reduce((s, x) => s + x.usd, 0);
   const nomes = (c) => new Set(t.filter((x) => x.cod === c).map((x) => x.nome)).size;
@@ -92,6 +92,19 @@ function lerForm4(xml) {
 }
 
 /* ---------- FINRA short interest ---------- */
+/** Datas candidatas de liquidação: dia 15 e último dia de cada mês, recuando para o dia útil anterior. */
+function datasLiquidacao(agora, meses) {
+  const out = [], util = (d) => { while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+  for (let k = 0; k <= meses; k++) {
+    const y = agora.getUTCFullYear(), m = agora.getUTCMonth() - k;
+    for (const dia of [0, 15]) {
+      const d = dia ? new Date(Date.UTC(y, m, 15)) : new Date(Date.UTC(y, m + 1, 0));
+      const s = util(d); if (s <= agora.toISOString().slice(0, 10) && !out.includes(s)) out.push(s);
+    }
+  }
+  return out.sort().reverse();
+}
+
 async function finraShort(tickers, advert) {
   const URL = 'https://api.finra.org/data/group/otcMarket/name/consolidatedShortInterest';
   const pedir = async (body) => {
@@ -101,13 +114,15 @@ async function finraShort(tickers, advert) {
     try { return JSON.parse(txt); } catch { throw Error('FINRA resposta não-JSON: ' + txt.slice(0, 120)); }
   };
   const campos = ['symbolCode', 'currentShortPositionQuantity', 'previousShortPositionQuantity', 'averageDailyVolumeQuantity', 'daysToCoverQuantity', 'settlementDate'];
-  // A data mais recente: pergunto por um papel grande, ordenado pela data.
+  // A FINRA não deixa ordenar sem filtrar a partição (a data): testo as datas de liquidação possíveis,
+  // do dia 15 e do fim de cada mês (ou o dia útil anterior), da mais nova para a mais velha.
   let data = null, ultErro = '';
-  for (const corpo of [
-    { limit: 5, fields: campos, compareFilters: [{ compareType: 'EQUAL', fieldName: 'symbolCode', fieldValue: 'AAPL' }], sortFields: ['-settlementDate'] },
-    { limit: 5, compareFilters: [{ compareType: 'equal', fieldName: 'symbolCode', fieldValue: 'AAPL' }] },
-  ]) {
-    try { const j = await pedir(corpo); const ds = (j || []).map((x) => x.settlementDate).filter(Boolean).sort(); if (ds.length) { data = ds.at(-1); break; } } catch (e) { ultErro = e.message; if (AMOSTRA) console.log('FINRA variante falhou:', e.message); }
+  for (const d of datasLiquidacao(new Date(), 4)) {
+    try {
+      const j = await pedir({ limit: 1, fields: campos, compareFilters: [{ compareType: 'EQUAL', fieldName: 'settlementDate', fieldValue: d }, { compareType: 'EQUAL', fieldName: 'symbolCode', fieldValue: 'AAPL' }] });
+      if (Array.isArray(j) && j.length) { data = d; break; }
+    } catch (e) { ultErro = e.message; if (AMOSTRA) console.log('FINRA', d, e.message); }
+    await L.espera(200);
   }
   if (!data) throw Error('FINRA sem data: ' + ultErro);
   const out = {}; const lista = [...tickers];
@@ -193,7 +208,8 @@ async function main() {
     if (g.length) { em(x.tk).g5 = g; n13++; }
   });
   console.log('13D/13G: empresas com participação acima de 5%:', n13, '· transações do Formulário 4 recentes:', n4);
-  for (const [tk, ls] of ins) { const r = insidersResumo(ls); if (r.ult?.length) em(tk).ins = { ...r, base: 'data sets ' + usados.join(' e ') + ' + Formulários 4 depois de ' + corteForm4 }; }
+  const umAno = new Date(agora.getTime() - 365 * 864e5).toISOString().slice(0, 10);
+  for (const [tk, ls] of ins) { const r = insidersResumo(ls, umAno); if (r.ult?.length) em(tk).ins = { ...r, base: 'data sets ' + usados.join(' e ') + ' + Formulários 4 depois de ' + corteForm4 }; }
   if (n13 < 20 && anterior?.tickers && !AMOSTRA) for (const [tk, y] of Object.entries(anterior.tickers)) if (y.g5 && !out[tk]?.g5) em(tk).g5 = y.g5;
 
   // 3) FINRA short interest.
@@ -224,4 +240,4 @@ async function main() {
   if (AMOSTRA) { console.log('advertências:', JSON.stringify(advert)); for (const t of ['AAPL', 'NVDA', 'JPM', 'KO']) console.log(t, JSON.stringify(out[t] || null).slice(0, 1500)); }
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { trimestresRecentes, insidersDataset, insidersResumo, lerSchedule, lerForm4, tagXml };
+module.exports = { datasLiquidacao, trimestresRecentes, insidersDataset, insidersResumo, lerSchedule, lerForm4, tagXml };

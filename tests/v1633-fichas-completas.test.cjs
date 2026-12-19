@@ -149,7 +149,7 @@ test('front: blocos da ficha com fonte, insiders sem depender de outra tela e FI
 
   D.fii = { gerado_em: '2026-12-19', fundos: { MXRF11: { seg: 'Logística', comp: { tipo: 'Papel', papel: 80, imovel: 10, ref: '2026-10' }, meses: [{ m: '2026-10', vp: 9.16, cot: 1600000 }],
     rend: [{ com: new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), v: 0.1 }, { com: new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10), v: 0.1 }] },
-    XPML11: { seg: 'Shoppings', comp: { tipo: 'Tijolo' }, meses: [{ m: '2026-10', vp: 104.56 }] } } };
+    XPML11: { seg: 'Shoppings', comp: { tipo: 'Tijolo' }, meses: [{ m: '2026-10', vp: 104.56, dy: 0.46 }] } } };
   const mx = FC.ajustarFii({ ticker: 'MXRF11', segmento: 'Logística', tipo: 'Papel', cotacao: 8.31, p_vp: 0.91, dy: 14.1 }, 9.0);
   assert.equal(mx.segmento, 'Recebíveis (CRI)', 'segmento declarado errado é trocado pela composição');
   assert.equal(mx.cotacao, 9.0, 'cotação do Profit tem prioridade');
@@ -179,7 +179,7 @@ test('FIIs na coleta diária: dados oficiais corrigem tipo, VP, vacância e DY a
   assert.equal(x.segmento, 'Recebíveis (CRI)');
   assert.equal(x.p_vp, 0.9);
   assert.equal(x.dy, 13.33);
-  const y = S.aplicarOficiais({ ticker: 'XPML11', segmento: 'Shoppings', tipo: 'Tijolo', cotacao: 84, vacancia: 91.8 }, { seg: 'Shoppings', comp: { tipo: 'Tijolo' }, meses: [{ vp: 104.56 }] });
+  const y = S.aplicarOficiais({ ticker: 'XPML11', segmento: 'Shoppings', tipo: 'Tijolo', cotacao: 84, vacancia: 91.8 }, { seg: 'Shoppings', comp: { tipo: 'Tijolo' }, meses: [{ vp: 104.56, dy: 0.46 }] });
   assert.equal(y.vacancia, null);
   assert.equal(y.segmento, 'Shoppings');
 });
