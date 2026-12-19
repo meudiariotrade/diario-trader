@@ -1,0 +1,813 @@
+[
+ {
+  "tela": "Terminal PESQ",
+  "arq": "term-PESQ.png",
+  "vazio_pct": 54,
+  "maior_px": {
+   "x": 936,
+   "y": 255,
+   "w": 504,
+   "h": 624
+  },
+  "maior_pct": 28
+ },
+ {
+  "tela": "Terminal GEX",
+  "arq": "term-GEX.png",
+  "vazio_pct": 59,
+  "maior_px": {
+   "x": 0,
+   "y": 663,
+   "w": 1440,
+   "h": 216
+  },
+  "maior_pct": 27
+ },
+ {
+  "tela": "Terminal ADR",
+  "arq": "term-ADR.png",
+  "vazio_pct": 47,
+  "maior_px": {
+   "x": 0,
+   "y": 687,
+   "w": 1440,
+   "h": 192
+  },
+  "maior_pct": 24
+ },
+ {
+  "tela": "App conta",
+  "arq": "app-conta.png",
+  "altura": 559,
+  "vazio_pct": 67,
+  "maior_px": {
+   "x": 616,
+   "y": 357,
+   "w": 816,
+   "h": 192
+  },
+  "maior_pct": 24
+ },
+ {
+  "tela": "App analise",
+  "arq": "app-analise.png",
+  "altura": 1046,
+  "vazio_pct": 59,
+  "maior_px": {
+   "x": 448,
+   "y": 645,
+   "w": 984,
+   "h": 168
+  },
+  "maior_pct": 19
+ },
+ {
+  "tela": "Terminal WCRS",
+  "arq": "term-WCRS.png",
+  "vazio_pct": 34,
+  "maior_px": {
+   "x": 768,
+   "y": 591,
+   "w": 672,
+   "h": 288
+  },
+  "maior_pct": 17
+ },
+ {
+  "tela": "Terminal FII",
+  "arq": "term-FII.png",
+  "vazio_pct": 21,
+  "maior_px": {
+   "x": 1104,
+   "y": 303,
+   "w": 336,
+   "h": 576
+  },
+  "maior_pct": 17
+ },
+ {
+  "tela": "App imposto",
+  "arq": "app-imposto.png",
+  "altura": 2158,
+  "vazio_pct": 63,
+  "maior_px": {
+   "x": 568,
+   "y": 141,
+   "w": 624,
+   "h": 240
+  },
+  "maior_pct": 17
+ },
+ {
+  "tela": "Terminal CMDS",
+  "arq": "term-CMDS.png",
+  "vazio_pct": 53,
+  "maior_px": {
+   "x": 0,
+   "y": 615,
+   "w": 696,
+   "h": 264
+  },
+  "maior_pct": 16
+ },
+ {
+  "tela": "Terminal CEN",
+  "arq": "term-CEN.png",
+  "vazio_pct": 37,
+  "maior_px": {
+   "x": 384,
+   "y": 711,
+   "w": 1056,
+   "h": 168
+  },
+  "maior_pct": 16
+ },
+ {
+  "tela": "App trades",
+  "arq": "app-trades.png",
+  "altura": 1541,
+  "vazio_pct": 68,
+  "maior_px": {
+   "x": 760,
+   "y": 141,
+   "w": 672,
+   "h": 216
+  },
+  "maior_pct": 16
+ },
+ {
+  "tela": "App opc",
+  "arq": "app-opc.png",
+  "altura": 1245,
+  "vazio_pct": 67,
+  "maior_px": {
+   "x": 760,
+   "y": 141,
+   "w": 672,
+   "h": 216
+  },
+  "maior_pct": 16
+ },
+ {
+  "tela": "App swing",
+  "arq": "app-swing.png",
+  "altura": 1104,
+  "vazio_pct": 67,
+  "maior_px": {
+   "x": 760,
+   "y": 141,
+   "w": 672,
+   "h": 216
+  },
+  "maior_pct": 16
+ },
+ {
+  "tela": "Terminal NEWS",
+  "arq": "term-NEWS.png",
+  "vazio_pct": 60,
+  "maior_px": {
+   "x": 192,
+   "y": 375,
+   "w": 912,
+   "h": 192
+  },
+  "maior_pct": 15
+ },
+ {
+  "tela": "App stats",
+  "arq": "app-stats.png",
+  "altura": 4773,
+  "vazio_pct": 56,
+  "maior_px": {
+   "x": 616,
+   "y": 213,
+   "w": 696,
+   "h": 192
+  },
+  "maior_pct": 15
+ },
+ {
+  "tela": "App regras",
+  "arq": "app-regras.png",
+  "altura": 1346,
+  "vazio_pct": 64,
+  "maior_px": {
+   "x": 520,
+   "y": 141,
+   "w": 912,
+   "h": 144
+  },
+  "maior_pct": 15
+ },
+ {
+  "tela": "App dia",
+  "arq": "app-dia.png",
+  "altura": 3486,
+  "vazio_pct": 57,
+  "maior_px": {
+   "x": 400,
+   "y": 141,
+   "w": 1032,
+   "h": 120
+  },
+  "maior_pct": 14
+ },
+ {
+  "tela": "App estudos",
+  "arq": "app-estudos.png",
+  "altura": 1879,
+  "vazio_pct": 63,
+  "maior_px": {
+   "x": 496,
+   "y": 171,
+   "w": 936,
+   "h": 144
+  },
+  "maior_pct": 14
+ },
+ {
+  "tela": "App carteiras",
+  "arq": "app-carteiras.png",
+  "altura": 1898,
+  "vazio_pct": 44,
+  "maior_px": {
+   "x": 712,
+   "y": 141,
+   "w": 720,
+   "h": 168
+  },
+  "maior_pct": 14
+ },
+ {
+  "tela": "App rev",
+  "arq": "app-rev.png",
+  "altura": 5812,
+  "vazio_pct": 45,
+  "maior_px": {
+   "x": 760,
+   "y": 141,
+   "w": 672,
+   "h": 192
+  },
+  "maior_pct": 14
+ },
+ {
+  "tela": "App ativos",
+  "arq": "app-ativos.png",
+  "altura": 8707,
+  "vazio_pct": 62,
+  "maior_px": {
+   "x": 760,
+   "y": 141,
+   "w": 672,
+   "h": 192
+  },
+  "maior_pct": 14
+ },
+ {
+  "tela": "Terminal CRIPTO",
+  "arq": "term-CRIPTO.png",
+  "vazio_pct": 33,
+  "maior_px": {
+   "x": 0,
+   "y": 687,
+   "w": 768,
+   "h": 192
+  },
+  "maior_pct": 13
+ },
+ {
+  "tela": "Terminal EVTS",
+  "arq": "term-EVTS.png",
+  "vazio_pct": 17,
+  "maior_px": {
+   "x": 1128,
+   "y": 399,
+   "w": 312,
+   "h": 480
+  },
+  "maior_pct": 13
+ },
+ {
+  "tela": "App live",
+  "arq": "app-live.png",
+  "altura": 820,
+  "vazio_pct": 59,
+  "maior_px": {
+   "x": 448,
+   "y": 525,
+   "w": 984,
+   "h": 120
+  },
+  "maior_pct": 13
+ },
+ {
+  "tela": "Terminal MAPA",
+  "arq": "term-MAPA.png",
+  "vazio_pct": 44,
+  "maior_px": {
+   "x": 936,
+   "y": 615,
+   "w": 504,
+   "h": 264
+  },
+  "maior_pct": 12
+ },
+ {
+  "tela": "App home",
+  "arq": "app-home.png",
+  "altura": 2189,
+  "vazio_pct": 64,
+  "maior_px": {
+   "x": 520,
+   "y": 525,
+   "w": 912,
+   "h": 120
+  },
+  "maior_pct": 12
+ },
+ {
+  "tela": "Terminal ECST",
+  "arq": "term-ECST.png",
+  "vazio_pct": 16,
+  "maior_px": {
+   "x": 720,
+   "y": 711,
+   "w": 720,
+   "h": 168
+  },
+  "maior_pct": 11
+ },
+ {
+  "tela": "Terminal EQS",
+  "arq": "term-EQS.png",
+  "vazio_pct": 16,
+  "maior_px": {
+   "x": 1128,
+   "y": 495,
+   "w": 312,
+   "h": 384
+  },
+  "maior_pct": 11
+ },
+ {
+  "tela": "App livro",
+  "arq": "app-livro.png",
+  "altura": 896,
+  "vazio_pct": 46,
+  "maior_px": {
+   "x": 520,
+   "y": 381,
+   "w": 912,
+   "h": 96
+  },
+  "maior_pct": 10
+ },
+ {
+  "tela": "App carreira",
+  "arq": "app-carreira.png",
+  "altura": 6251,
+  "vazio_pct": 46,
+  "maior_px": {
+   "x": 544,
+   "y": 141,
+   "w": 888,
+   "h": 96
+  },
+  "maior_pct": 10
+ },
+ {
+  "tela": "Terminal WB",
+  "arq": "term-WB.png",
+  "vazio_pct": 22,
+  "maior_px": {
+   "x": 0,
+   "y": 807,
+   "w": 1440,
+   "h": 72
+  },
+  "maior_pct": 9
+ },
+ {
+  "tela": "Terminal WEI",
+  "arq": "term-WEI.png",
+  "vazio_pct": 24,
+  "maior_px": {
+   "x": 768,
+   "y": 735,
+   "w": 672,
+   "h": 144
+  },
+  "maior_pct": 8
+ },
+ {
+  "tela": "Terminal ECO",
+  "arq": "term-ECO.png",
+  "vazio_pct": 11,
+  "maior_px": {
+   "x": 720,
+   "y": 375,
+   "w": 720,
+   "h": 120
+  },
+  "maior_pct": 8
+ },
+ {
+  "tela": "Terminal PULSO",
+  "arq": "term-PULSO.png",
+  "vazio_pct": 39,
+  "maior_px": {
+   "x": 0,
+   "y": 783,
+   "w": 912,
+   "h": 96
+  },
+  "maior_pct": 8
+ },
+ {
+  "tela": "Terminal FLUXO",
+  "arq": "term-FLUXO.png",
+  "vazio_pct": 25,
+  "maior_px": {
+   "x": 720,
+   "y": 759,
+   "w": 720,
+   "h": 120
+  },
+  "maior_pct": 8
+ },
+ {
+  "tela": "Terminal FICHA",
+  "arq": "term-FICHA.png",
+  "vazio_pct": 27,
+  "maior_px": {
+   "x": 840,
+   "y": 735,
+   "w": 600,
+   "h": 144
+  },
+  "maior_pct": 8
+ },
+ {
+  "tela": "Terminal REL",
+  "arq": "term-REL.png",
+  "vazio_pct": 16,
+  "maior_px": {
+   "x": 0,
+   "y": 783,
+   "w": 960,
+   "h": 96
+  },
+  "maior_pct": 8
+ },
+ {
+  "tela": "Terminal MOST",
+  "arq": "term-MOST.png",
+  "vazio_pct": 25,
+  "maior_px": {
+   "x": 0,
+   "y": 399,
+   "w": 480,
+   "h": 192
+  },
+  "maior_pct": 8
+ },
+ {
+  "tela": "App mercado:mc",
+  "arq": "app-mercado-mc.png",
+  "altura": 2811,
+  "vazio_pct": 29,
+  "maior_px": {
+   "x": 616,
+   "y": 309,
+   "w": 576,
+   "h": 120
+  },
+  "maior_pct": 8
+ },
+ {
+  "tela": "Terminal OMON",
+  "arq": "term-OMON.png",
+  "vazio_pct": 19,
+  "maior_px": {
+   "x": 0,
+   "y": 831,
+   "w": 1440,
+   "h": 48
+  },
+  "maior_pct": 6
+ },
+ {
+  "tela": "Terminal BIBLIOTECA",
+  "arq": "term-BIBLIOTECA.png",
+  "vazio_pct": 32,
+  "maior_px": {
+   "x": 1368,
+   "y": 87,
+   "w": 72,
+   "h": 792
+  },
+  "maior_pct": 5
+ },
+ {
+  "tela": "Terminal HIST",
+  "arq": "term-HIST.png",
+  "vazio_pct": 46,
+  "maior_px": {
+   "x": 1368,
+   "y": 111,
+   "w": 72,
+   "h": 768
+  },
+  "maior_pct": 5
+ },
+ {
+  "tela": "Terminal HS",
+  "arq": "term-HS.png",
+  "vazio_pct": 17,
+  "maior_px": {
+   "x": 1128,
+   "y": 351,
+   "w": 312,
+   "h": 144
+  },
+  "maior_pct": 4
+ },
+ {
+  "tela": "Terminal GIP",
+  "arq": "term-GIP.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal HP",
+  "arq": "term-HP.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal VAP",
+  "arq": "term-VAP.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal QR",
+  "arq": "term-QR.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal HVT",
+  "arq": "term-HVT.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal BETA",
+  "arq": "term-BETA.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal SI",
+  "arq": "term-SI.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal HDS",
+  "arq": "term-HDS.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal CACS",
+  "arq": "term-CACS.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal GF",
+  "arq": "term-GF.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal TRA",
+  "arq": "term-TRA.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal MGMT",
+  "arq": "term-MGMT.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal ESG",
+  "arq": "term-ESG.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal CRPR",
+  "arq": "term-CRPR.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal MEMB",
+  "arq": "term-MEMB.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal WPE",
+  "arq": "term-WPE.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal CDR",
+  "arq": "term-CDR.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal ECDR",
+  "arq": "term-ECDR.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal MA",
+  "arq": "term-MA.png",
+  "vazio_pct": 12,
+  "maior_px": {
+   "x": 216,
+   "y": 135,
+   "w": 744,
+   "h": 48
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "App mercado",
+  "arq": "app-mercado.png",
+  "altura": 1174,
+  "vazio_pct": 27,
+  "maior_px": {
+   "x": 232,
+   "y": 141,
+   "w": 1200,
+   "h": 24
+  },
+  "maior_pct": 3
+ },
+ {
+  "tela": "Terminal IMAP",
+  "arq": "term-IMAP.png",
+  "vazio_pct": 6,
+  "maior_px": {
+   "x": 1128,
+   "y": 87,
+   "w": 24,
+   "h": 792
+  },
+  "maior_pct": 2
+ },
+ {
+  "tela": "Terminal LAUNCHPAD",
+  "arq": "term-LAUNCHPAD.png",
+  "vazio_pct": 4,
+  "maior_px": {
+   "x": 168,
+   "y": 519,
+   "w": 480,
+   "h": 24
+  },
+  "maior_pct": 1
+ },
+ {
+  "tela": "Terminal COPOM",
+  "arq": "term-COPOM.png",
+  "vazio_pct": 6,
+  "maior_px": {
+   "x": 1104,
+   "y": 87,
+   "w": 336,
+   "h": 48
+  },
+  "maior_pct": 1
+ }
+]
