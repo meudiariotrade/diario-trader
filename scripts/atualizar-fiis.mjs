@@ -163,7 +163,7 @@ function parseFundamentusHtml(html) {
   return rows.sort((a, b) => (b.liquidez || 0) - (a.liquidez || 0));
 }
 
-/* v1631 — Correções com dados oficiais (dados-publicos/fiis-cvm.json, gerado por scripts/fiis-cvm.cjs):
+/* v1633 — Correções com dados oficiais (dados-publicos/fiis-cvm.json, gerado por scripts/fiis-cvm.cjs):
  * tipo pela composição da carteira (o segmento declarado à CVM/Fundamentus às vezes é genérico ou errado),
  * VP por cota do Informe Mensal, vacância do Informe Trimestral e DY pelos rendimentos da B3.
  * Cotação suspeita (P/VP < 0,6 ou DY > 17,5%) é conferida no Yahoo; se diverge mais de 15%, vale a do Yahoo. */

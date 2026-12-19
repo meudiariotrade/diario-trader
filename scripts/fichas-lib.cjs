@@ -1,5 +1,5 @@
 'use strict';
-// v1631 — Funções comuns dos coletores das fichas (BR, FII e EUA). Só rede pública; nada de Supabase.
+// v1633 — Funções comuns dos coletores das fichas (BR, FII e EUA). Só rede pública; nada de Supabase.
 const { inflateRawSync } = require('node:zlib');
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));

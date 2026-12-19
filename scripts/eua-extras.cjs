@@ -1,5 +1,5 @@
 'use strict';
-// v1631 — Extras da ficha das ações dos EUA, só de fontes públicas oficiais (sem Supabase).
+// v1633 — Extras da ficha das ações dos EUA, só de fontes públicas oficiais (sem Supabase).
 // Grava dados-publicos/eua-extras.json:
 //  · SEC Insider Transactions Data Sets (Formulários 3/4/5): compras (P) e vendas (S) a mercado de diretores e executivos.
 //  · SEC EDGAR (submissions): participações acima de 5% (Schedule 13D/13G em XML) e o setor detalhado (SIC).
@@ -60,26 +60,61 @@ function insidersResumo(ls) {
 
 /* ---------- Schedule 13D/13G (XML, desde 2024-12) ---------- */
 const FORM_5PCT = /^(SC |SCHEDULE )13[DG](\/A)?$/;
+const entidades = (t) => t.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
+/** Primeiro valor de uma das tags (com ou sem prefixo de namespace, ex.: sch:reportingPersonName). */
+function tagXml(xml, nomes) {
+  for (const n of [].concat(nomes)) {
+    const m = xml.match(new RegExp('<(?:[\\w-]+:)?' + n + '\\b[^>]*>([\\s\\S]*?)</(?:[\\w-]+:)?' + n + '>', 'i'));
+    if (m) return entidades(m[1].replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+  }
+  return '';
+}
 function lerSchedule(xml) {
-  const tag = (re) => { const m = xml.match(re); return m ? m[1].replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '').trim() : ''; };
-  const nome = tag(/<reportingPersonName>([\s\S]*?)<\/reportingPersonName>/i) || tag(/<nameOfReportingPerson>([\s\S]*?)<\/nameOfReportingPerson>/i) || tag(/<filerName>([\s\S]*?)<\/filerName>/i);
-  const pct = numero(tag(/<(?:classPercent|percentOfClass|percentOfClassRepresented)>([\s\S]*?)<\/(?:classPercent|percentOfClass|percentOfClassRepresented)>/i));
-  const acoes = numero(tag(/<(?:aggregateAmountOwned|aggregateAmountBeneficiallyOwned|reportingPersonBeneficiallyOwnedAggregateNumberOfShares)>([\s\S]*?)<\//i));
-  return { nome: nome.slice(0, 70), pct, acoes };
+  const nome = tagXml(xml, ['reportingPersonName', 'nameOfReportingPerson', 'filerName']);
+  const pct = numero(tagXml(xml, ['classPercent', 'percentOfClass', 'percentOfClassRepresented']));
+  const acoes = numero(tagXml(xml, ['aggregateAmountOwned', 'aggregateAmountBeneficiallyOwned', 'reportingPersonBeneficiallyOwnedAggregateNumberOfShares']));
+  const emissor = tagXml(xml, ['issuerCik', 'issuerCIK', 'subjectCompanyCik']).replace(/\D/g, '');
+  return { nome: nome.slice(0, 70), pct, acoes, emissor };
+}
+/** Formulário 4 (XML): compras (P) e vendas (S) a mercado. */
+function lerForm4(xml) {
+  const emissor = tagXml(xml, ['issuerCik']).replace(/\D/g, '');
+  const nome = tagXml(xml, ['rptOwnerName']).slice(0, 60);
+  const titulo = tagXml(xml, ['officerTitle']);
+  const cargo = titulo || (/^(1|true)$/i.test(tagXml(xml, ['isDirector'])) ? 'Director' : /^(1|true)$/i.test(tagXml(xml, ['isTenPercentOwner'])) ? '10% owner' : /^(1|true)$/i.test(tagXml(xml, ['isOfficer'])) ? 'Officer' : '');
+  const out = [];
+  for (const b of xml.match(/<(?:[\w-]+:)?nonDerivativeTransaction\b[\s\S]*?<\/(?:[\w-]+:)?nonDerivativeTransaction>/gi) || []) {
+    const cod = tagXml(b, ['transactionCode']).toUpperCase(); if (cod !== 'P' && cod !== 'S') continue;
+    const q = numero(tagXml(b, ['transactionShares'])), p = numero(tagXml(b, ['transactionPricePerShare'])); if (!(q > 0) || !(p > 0)) continue;
+    out.push({ d: L.dataIso(tagXml(b, ['transactionDate'])), cod, q: r0(q), p: r2(p), usd: r0(q * p), nome, cargo: String(cargo).slice(0, 40) });
+  }
+  return { emissor, out };
 }
 
 /* ---------- FINRA short interest ---------- */
 async function finraShort(tickers, advert) {
   const URL = 'https://api.finra.org/data/group/otcMarket/name/consolidatedShortInterest';
-  const post = async (body) => (await L.buscar(URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), timeout: 60_000 }, 3)).json();
-  const ult = await post({ limit: 1, sortFields: ['-settlementDate'], fields: ['settlementDate'] });
-  const data = ult?.[0]?.settlementDate; if (!data) throw Error('FINRA sem data');
+  const pedir = async (body) => {
+    const r = await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'DiarioTraderQuant/1.0 (contato@diariotrader.app)' }, body: JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
+    const txt = await r.text();
+    if (!r.ok) throw Error('HTTP ' + r.status + ' ' + txt.slice(0, 200).replace(/\s+/g, ' '));
+    try { return JSON.parse(txt); } catch { throw Error('FINRA resposta não-JSON: ' + txt.slice(0, 120)); }
+  };
+  const campos = ['symbolCode', 'currentShortPositionQuantity', 'previousShortPositionQuantity', 'averageDailyVolumeQuantity', 'daysToCoverQuantity', 'settlementDate'];
+  // A data mais recente: pergunto por um papel grande, ordenado pela data.
+  let data = null, ultErro = '';
+  for (const corpo of [
+    { limit: 5, fields: campos, compareFilters: [{ compareType: 'EQUAL', fieldName: 'symbolCode', fieldValue: 'AAPL' }], sortFields: ['-settlementDate'] },
+    { limit: 5, compareFilters: [{ compareType: 'equal', fieldName: 'symbolCode', fieldValue: 'AAPL' }] },
+  ]) {
+    try { const j = await pedir(corpo); const ds = (j || []).map((x) => x.settlementDate).filter(Boolean).sort(); if (ds.length) { data = ds.at(-1); break; } } catch (e) { ultErro = e.message; if (AMOSTRA) console.log('FINRA variante falhou:', e.message); }
+  }
+  if (!data) throw Error('FINRA sem data: ' + ultErro);
   const out = {}; const lista = [...tickers];
   for (let i = 0; i < lista.length; i += 100) {
     const lote = lista.slice(i, i + 100);
     try {
-      const rows = await post({ limit: 500, compareFilters: [{ compareType: 'EQUAL', fieldName: 'settlementDate', fieldValue: data }], domainFilters: [{ fieldName: 'symbolCode', values: lote }],
-        fields: ['symbolCode', 'currentShortPositionQuantity', 'previousShortPositionQuantity', 'averageDailyVolumeQuantity', 'daysToCoverQuantity', 'settlementDate'] });
+      const rows = await pedir({ limit: 500, fields: campos, compareFilters: [{ compareType: 'EQUAL', fieldName: 'settlementDate', fieldValue: data }], domainFilters: [{ fieldName: 'symbolCode', values: lote }] });
       for (const r of rows || []) {
         const tk = String(r.symbolCode || '').toUpperCase();
         out[tk] = limpa({ data: r.settlementDate, pos: r0(Number(r.currentShortPositionQuantity)), ant: r0(Number(r.previousShortPositionQuantity)), adv: r0(Number(r.averageDailyVolumeQuantity)), dias: r2(Number(r.daysToCoverQuantity)) });
@@ -109,18 +144,34 @@ async function main() {
       insidersDataset(zip, alvos, ins); usados.push(q);
     } catch (e) { advert.push('Form 345 ' + q + ': ' + e.message); }
   }
-  for (const [tk, ls] of ins) { const r = insidersResumo(ls); if (r.ult?.length) em(tk).ins = { ...r, base: usados.join(' e ') }; }
-  console.log('Insiders: trimestres', usados.join(','), 'tickers', ins.size);
+  console.log('Insiders (data sets): trimestres', usados.join(','), 'tickers', ins.size);
+  const ultimoQ = usados[0] || ''; // ex.: 2026q1 → Formulários 4 entregues depois de 31/03/2026
+  const corteForm4 = ultimoQ ? ultimoQ.slice(0, 4) + '-' + ['03-31', '06-30', '09-30', '12-31'][Number(ultimoQ.slice(5)) - 1] : new Date(agora.getTime() - 120 * 864e5).toISOString().slice(0, 10);
+  const MAX_FORM4 = 12; let n4 = 0;
 
-  // 2) 13D/13G pelo EDGAR (submissions de cada empresa) — 8 pedidos por segundo no máximo.
+  // 2) 13D/13G e Formulários 4 recentes pelo EDGAR (submissions de cada empresa) — abaixo de 10 pedidos por segundo.
   let n13 = 0;
   const desde = new Date(agora.getTime() - 730 * 864e5).toISOString().slice(0, 10);
   await L.emLotes(lista, 4, 500, async (x) => {
     let j; try { j = await (await sec('https://data.sec.gov/submissions/CIK' + x.cik + '.json')).json(); } catch (e) { if (AMOSTRA) console.log('submissions', x.tk, e.message); return; }
-    const rc = j?.filings?.recent || {}; const docs = [];
+    const rc = j?.filings?.recent || {}; const docs = [], f4 = [];
     for (let i = 0; i < (rc.form || []).length; i++) {
+      const doc = String(rc.primaryDocument[i] || '').replace(/^xsl[^/]+\//, '');
+      if (rc.form[i] === '4' && rc.filingDate[i] > corteForm4 && f4.length < MAX_FORM4) f4.push({ d: rc.filingDate[i], acc: rc.accessionNumber[i], doc });
       if (!FORM_5PCT.test(rc.form[i]) || rc.filingDate[i] < desde) continue;
-      docs.push({ form: rc.form[i], d: rc.filingDate[i], acc: rc.accessionNumber[i], doc: String(rc.primaryDocument[i] || '').replace(/^xsl[^/]+\//, '') });
+      docs.push({ form: rc.form[i], d: rc.filingDate[i], acc: rc.accessionNumber[i], doc });
+    }
+    const cikN = String(Number(x.cik));
+    // Formulários 4 mais novos que o último data set trimestral da SEC (o data set atrasa alguns meses).
+    for (const dc of f4) {
+      if (!/\.xml$/i.test(dc.doc)) continue;
+      try {
+        const f = lerForm4(await (await sec('https://www.sec.gov/Archives/edgar/data/' + cikN + '/' + dc.acc.replace(/-/g, '') + '/' + dc.doc)).text());
+        if (f.emissor && String(Number(f.emissor)) !== cikN) continue;
+        for (const t of f.out) (ins.get(x.tk) || ins.set(x.tk, []).get(x.tk)).push({ ...t, d: t.d || dc.d, acc: dc.acc });
+        n4 += f.out.length;
+      } catch (e) { /* um documento ruim não derruba a empresa */ }
+      await L.espera(150);
     }
     if (AMOSTRA) console.log(x.tk, 'formulários 13D/G:', docs.length, JSON.stringify(docs.slice(0, 3)));
     const porNome = new Map();
@@ -130,7 +181,8 @@ async function main() {
         const url = 'https://www.sec.gov/Archives/edgar/data/' + Number(x.cik) + '/' + dc.acc.replace(/-/g, '') + '/' + dc.doc;
         const xml = await (await sec(url)).text();
         const s = lerSchedule(xml);
-        if (AMOSTRA && !porNome.size) console.log(x.tk, 'exemplo 13G:', url, JSON.stringify(s), xml.slice(0, 300).replace(/\s+/g, ' '));
+        if (AMOSTRA && !porNome.size) console.log(x.tk, 'exemplo 13G:', url, JSON.stringify(s));
+        if (s.emissor && String(Number(s.emissor)) !== cikN) continue; // 13G que a própria empresa entregou sobre outra companhia
         if (!s.nome || !(s.pct >= 0)) continue;
         const k = norm(s.nome);
         if (!porNome.has(k)) porNome.set(k, limpa({ nome: s.nome, pct: r2(s.pct), acoes: r0(s.acoes), d: dc.d, form: dc.form.replace(/^SCHEDULE /, 'SC ') }));
@@ -140,7 +192,8 @@ async function main() {
     const g = [...porNome.values()].filter((y) => y.pct >= 5).sort((a, b) => b.pct - a.pct).slice(0, 8);
     if (g.length) { em(x.tk).g5 = g; n13++; }
   });
-  console.log('13D/13G: empresas com participação acima de 5%:', n13);
+  console.log('13D/13G: empresas com participação acima de 5%:', n13, '· transações do Formulário 4 recentes:', n4);
+  for (const [tk, ls] of ins) { const r = insidersResumo(ls); if (r.ult?.length) em(tk).ins = { ...r, base: 'data sets ' + usados.join(' e ') + ' + Formulários 4 depois de ' + corteForm4 }; }
   if (n13 < 20 && anterior?.tickers && !AMOSTRA) for (const [tk, y] of Object.entries(anterior.tickers)) if (y.g5 && !out[tk]?.g5) em(tk).g5 = y.g5;
 
   // 3) FINRA short interest.
@@ -171,4 +224,4 @@ async function main() {
   if (AMOSTRA) { console.log('advertências:', JSON.stringify(advert)); for (const t of ['AAPL', 'NVDA', 'JPM', 'KO']) console.log(t, JSON.stringify(out[t] || null).slice(0, 1500)); }
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { trimestresRecentes, insidersDataset, insidersResumo, lerSchedule };
+module.exports = { trimestresRecentes, insidersDataset, insidersResumo, lerSchedule, lerForm4, tagXml };

@@ -1,5 +1,5 @@
 'use strict';
-// v1631 — Fichas completas das ações B3, só de fontes públicas oficiais (sem Supabase).
+// v1633 — Fichas completas das ações B3, só de fontes públicas oficiais (sem Supabase).
 // Roda no GitHub Actions (a CVM recusa a rede da Cloudflare) e grava dados-publicos/fichas-completas-br.json.
 //  · CVM ITR + DFP: receita, EBIT, lucro, dívida, caixa e patrimônio dos últimos 12 trimestres.
 //  · CVM VLMO: compras e vendas de diretores, conselho, controlador e da própria companhia (tesouraria), mês a mês.
@@ -143,7 +143,7 @@ function vlmo(texto, saida) {
     if (C.mov && /saldo/.test(norm(r[C.mov]))) continue;
     if (C.desc && /saldo/.test(norm(r[C.desc]))) continue;
     if (C.ativo && r[C.ativo] && !/acao|acoes|unit|deposit/.test(norm(r[C.ativo]))) continue;
-    if (C.emp && r[C.emp] && /controlada|coligada/.test(norm(r[C.emp]))) continue;
+    if (C.emp && r[C.emp] && !/^companhia/.test(norm(r[C.emp]))) continue; // só ações da própria companhia (não da controladora nem de controladas)
     const op = norm([r[C.op], r[C.mov], r[C.desc]].filter(Boolean).join(' '));
     const lado = /compra|aquisicao|recompra/.test(op) && !/venda|alienacao/.test(norm(r[C.op] || '')) ? 'c' : /venda|alienacao/.test(op) ? 'v' : null; if (!lado) continue;
     if (/subscri|bonifica|desdobr|grupament|doacao|heranca|plano|outorga|remunera|exercicio de opc|emprestimo|aluguel|transferencia/.test(op)) continue; // só negócio a mercado
@@ -241,7 +241,7 @@ async function b3Empresas() {
   }
   return out;
 }
-const LABEL = (s) => { const t = norm(s); return /juros/.test(t) ? 'JCP' : /rendimento/.test(t) ? 'Rendimento' : /dividend/.test(t) ? 'Dividendo' : String(s || '').trim().slice(0, 24); };
+const LABEL = (s) => { const t = norm(s); return /juros|jrs|jcp|cap\.? ?proprio/.test(t) ? 'JCP' : /rendimento/.test(t) ? 'Rendimento' : /dividend/.test(t) ? 'Dividendo' : String(s || '').trim().slice(0, 24); };
 function proventosB3(sup, desde) {
   const s = Array.isArray(sup) ? sup[0] : sup;
   const prov = (s?.cashDividends || []).map((x) => limpa({

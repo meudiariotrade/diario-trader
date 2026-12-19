@@ -1,5 +1,5 @@
 'use strict';
-// v1631 — Dados oficiais dos FIIs: CVM (Informe Mensal e Trimestral) e B3 (rendimentos com data com).
+// v1633 — Dados oficiais dos FIIs: CVM (Informe Mensal e Trimestral) e B3 (rendimentos com data com).
 // Roda no GitHub Actions e grava dados-publicos/fiis-cvm.json. Nada de Supabase.
 //  · Informe Mensal: segmento, mandato, gestão, administrador, VP por cota, PL, cotistas, taxa de administração,
 //    rentabilidade e DY do mês (últimos 13 meses).
@@ -74,7 +74,7 @@ function composicao(texto, saida) {
   const cab = cabecalho(texto);
   if (AMOSTRA) console.log('Mensal ativo/passivo colunas:', cab.join(';'));
   const K = { cnpj: coluna(cab, /^cnpj/), ref: coluna(cab, /data.?referencia/), ver: coluna(cab, /^versao/) };
-  const cols = cab.map((c) => [c, norm(c)]).filter(([, n]) => !/^(cnpj|data|versao|total|tipo)/.test(n) && !/passivo|rendimentos?.?a|taxa|provis|obrigac|a.?pagar|a.?receber|adiantamento|outros.?valores|patrimonio/.test(n))
+  const cols = cab.map((c) => [c, norm(c)]).filter(([, n]) => !/^(cnpj|data|versao|total|tipo)/.test(n) && !/passivo|rendimento|taxa|provis|obrigac|pagar|receber|adiantamento|outros.?valores|patrimonio|amortiz|resultado|distribuir/.test(n))
     .map(([c, n]) => [c, (GRUPO_ATIVO.find(([, re]) => re.test(n)) || ['outros'])[0]]);
   const ult = new Map();
   for (const r of linhas(texto)) { const c = cnpj(r[K.cnpj]); const k = r[K.ref] + '|' + String(Number(r[K.ver]) || 0).padStart(4, '0'); if (!ult.has(c) || k > ult.get(c)) ult.set(c, k); }
