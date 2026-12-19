@@ -63,7 +63,9 @@
     _velas: new Map(),
     _pedindo: new Set(),
     _calc: new Map(),
-    _placarConferido: ''
+    _placarConferido: '',
+    _conferindo: false,
+    _conferirMsg: ''
   };
 
   const E = x => String(x ?? '').replace(/[&<>"']/g, ch => ({
@@ -656,21 +658,38 @@
     return { txt: 'A ' + fmt(Math.abs(distPct), 2) + '% da entrada', cls: '', ordem: 1 + Math.abs(favor), distPct };
   }
 
+  /* v1643: mais altura, candles afastados da borda direita e rótulos com valor numa coluna própria, sem encavalar. */
   function miniGrafico(o, cs) {
-    const W = 300, H = 120, P = 4;
-    const v = (Array.isArray(cs) ? cs : []).map(normCandle).filter(Boolean).slice(-60);
+    const W = 340, H = 200, PT = 14, PB = 14, PL = 6, COL = 92; // COL = coluna dos rótulos à direita
+    const v = (Array.isArray(cs) ? cs : []).map(normCandle).filter(Boolean).slice(-45);
     if (v.length < 10) return `<div class="mv16-gr-vazio">${ST._pedindo.size ? 'Carregando candles…' : 'Rode a varredura para guardar os candles deste ativo.'}</div>`;
-    const nivel = [num(o.entry), num(o.stop), ...(o.alvos || []).map(a => num(a.valor)).slice(0, 1)].filter(x => x !== null);
-    const hi = Math.max(...v.map(x => x.h), ...nivel), lo = Math.min(...v.map(x => x.l), ...nivel);
-    const y = p => P + (hi - p) / Math.max(hi - lo, 1e-9) * (H - 2 * P);
-    const bw = (W - 2 * P) / v.length;
+    const niveis = [
+      { rot: 'Stop', p: num(o.stop), cor: '#f87171' },
+      { rot: 'Entrada', p: num(o.entry), cor: '#fbbf24' },
+      ...(o.alvos || []).slice(0, 2).map(a => ({ rot: a.tag, p: num(a.valor), cor: '#4ade80' }))
+    ].filter(x => x.p !== null);
+    if (!(o.alvos || []).length && num(o.target1) !== null) niveis.push({ rot: 'T1', p: num(o.target1), cor: '#4ade80' });
+    const hi = Math.max(...v.map(x => x.h), ...niveis.map(x => x.p)), lo = Math.min(...v.map(x => x.l), ...niveis.map(x => x.p));
+    const folga = (hi - lo) * 0.04 || hi * 0.01;
+    const top = hi + folga, bot = lo - folga;
+    const y = p => PT + (top - p) / Math.max(top - bot, 1e-9) * (H - PT - PB);
+    const xFim = W - COL - 8;
+    const bw = (xFim - PL) / v.length;
     const velas = v.map((x, i) => {
-      const cx = P + i * bw + bw / 2, up = x.c >= x.o, cor = up ? '#22c55e' : '#ef4444';
+      const cx = PL + i * bw + bw / 2, up = x.c >= x.o, cor = up ? '#22c55e' : '#ef4444';
       const yo = y(Math.max(x.o, x.c)), yc = y(Math.min(x.o, x.c));
-      return `<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${y(x.h).toFixed(1)}" y2="${y(x.l).toFixed(1)}" stroke="${cor}" stroke-width="1"/><rect x="${(cx - bw * 0.35).toFixed(1)}" y="${yo.toFixed(1)}" width="${Math.max(1, bw * 0.7).toFixed(1)}" height="${Math.max(1, yc - yo).toFixed(1)}" fill="${cor}"/>`;
+      return `<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${y(x.h).toFixed(1)}" y2="${y(x.l).toFixed(1)}" stroke="${cor}" stroke-width="1"/><rect x="${(cx - bw * 0.32).toFixed(1)}" y="${yo.toFixed(1)}" width="${Math.max(1.2, bw * 0.64).toFixed(1)}" height="${Math.max(1, yc - yo).toFixed(1)}" fill="${cor}"/>`;
     }).join('');
-    const linha = (p, cor, rot) => p === null ? '' : `<line x1="${P}" x2="${W - P}" y1="${y(p).toFixed(1)}" y2="${y(p).toFixed(1)}" stroke="${cor}" stroke-width="1" stroke-dasharray="4 3"/><text x="${W - P - 2}" y="${(y(p) - 3).toFixed(1)}" text-anchor="end" fill="${cor}" font-size="9">${rot}</text>`;
-    return `<svg class="mv16-gr-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos ${v.length} candles de ${E(o.ticker)} com entrada, stop e alvo">${velas}${linha(num(o.entry), '#fbbf24', 'Entrada')}${linha(num(o.stop), '#f87171', 'Stop')}${linha(num(o.alvos?.[0]?.valor ?? o.target1), '#4ade80', 'T1')}</svg>`;
+    // Rótulos: ordena pela altura e afasta no mínimo 13px um do outro, dentro do quadro.
+    const rot = niveis.map(n => ({ ...n, yl: y(n.p), yt: y(n.p) })).sort((a, b) => a.yl - b.yl);
+    for (let i = 1; i < rot.length; i++) if (rot[i].yt - rot[i - 1].yt < 13) rot[i].yt = rot[i - 1].yt + 13;
+    const excesso = rot.length ? rot[rot.length - 1].yt - (H - 4) : 0;
+    if (excesso > 0) for (const r of rot) r.yt -= excesso;
+    for (let i = rot.length - 2; i >= 0; i--) if (rot[i + 1].yt - rot[i].yt < 13) rot[i].yt = rot[i + 1].yt - 13;
+    const linhas = rot.map(r => `<line x1="${PL}" x2="${xFim + 4}" y1="${r.yl.toFixed(1)}" y2="${r.yl.toFixed(1)}" stroke="${r.cor}" stroke-width="1" stroke-dasharray="4 3" opacity=".9"/><path d="M${xFim + 4} ${r.yl.toFixed(1)} L${xFim + 10} ${r.yt.toFixed(1)}" stroke="${r.cor}" stroke-width="1" fill="none"/><text x="${xFim + 12}" y="${(r.yt + 3.5).toFixed(1)}" fill="${r.cor}" font-size="10" font-weight="700">${E(r.rot)} ${fmt(r.p)}</text>`).join('');
+    const ult = v[v.length - 1].c;
+    const marca = `<circle cx="${(PL + (v.length - 0.5) * bw).toFixed(1)}" cy="${y(num(o.preco) ?? ult).toFixed(1)}" r="2.6" fill="#e8edf5"/>`;
+    return `<svg class="mv16-gr-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos ${v.length} candles de ${E(o.ticker)} com ${rot.map(r => r.rot + ' ' + fmt(r.p)).join(', ')}">${velas}${linhas}${marca}</svg>`;
   }
 
   function renderGrade(ops, tf) {
@@ -688,36 +707,69 @@
       ${lista.length ? `<div class="mv16-gr g${ST.gradeN}">${cards}</div>` : `<div class="mv16-empty">${ops.length ? 'Nenhum ativo bate com os filtros atuais.' : 'Rode a varredura em "Atualizar" ou "Varrer" para montar a grade.'}</div>`}`;
   }
 
+  /* v1643: o Placar é o das carteiras Swing e Opções do Teses & Quant (uma fonte só). Os sinais do Motor Vivo só viram
+   * operação quando o Teses & Quant abre a posição, e toda operação encerrada nas duas carteiras entra aqui. */
+  function textoConferencia(r) {
+    if (!r) return '';
+    if (r.erro) return 'Não consegui conferir agora: ' + r.erro;
+    const enc = (r.alvo || 0) + (r.stop || 0) + (r.prazo || 0);
+    const partes = [`Conferi ${r.conferidas} operação(ões) de Swing abertas com os candles diários`];
+    partes.push(enc ? `${enc} encerrou(aram) agora (${r.alvo || 0} no alvo, ${r.stop || 0} no stop${r.prazo ? ', ' + r.prazo + ' por prazo' : ''})` : 'nenhuma bateu stop ou alvo');
+    if (r.semCandles) partes.push(`${r.semCandles} sem candles guardados (rode a varredura do Técnico)`);
+    return partes.join('; ') + '.';
+  }
+
   function renderPlacar() {
     const ev = w.DiarioEvidenciasEngine;
+    const RT = w.DiarioResearchTeses;
     const mkts = ST._market === 'BR' ? ['BR'] : ST._market === 'US' ? ['US', 'CRYPTO'] : null;
-    const lista = w.DiarioResearchTeses?.historicoSinaisTecnico?.(mkts ? { markets: mkts } : {}) || [];
-    if (!ev?.placarSinais) return '<div class="mv16-empty">Motor de evidências indisponível.</div>';
-    const p = ev.placarSinais(lista);
-    if (!p.total) return '<div class="mv16-empty">Ainda não há sinais registrados neste mercado. Cada varredura do Técnico grava os sinais com plano completo, e o placar conta o alvo 1 ou o stop de cada um.</div>';
+    if (!ev?.placarOperacoes || !RT?.placarCarteiras) return '<div class="mv16-empty">Placar indisponível: o Teses &amp; Quant ainda não carregou.</div>';
+    const base = RT.placarCarteiras(mkts ? { markets: mkts } : {});
+    const p = ev.placarOperacoes(base.itens);
+    const msg = ST._conferirMsg ? `<p class="mv16-pl-nota" role="status" aria-live="polite">${E(ST._conferirMsg)}</p>` : '';
+    const botao = `<div class="mv16-bar"><button type="button" class="mv16-chip on" data-mv-conferir="1"${ST._conferindo ? ' disabled' : ''}>${ST._conferindo ? 'Conferindo…' : '↻ Conferir com os candles'}</button><span class="mv16-gr-info">Fecha no Swing as operações abertas que já bateram stop ou alvo nos candles diários, com as mesmas regras do monitor. Opções fecham no vencimento.</span></div>`;
+    if (!p.total) return botao + msg + `<div class="mv16-empty">Ainda não há operações nas carteiras Swing e Opções deste mercado. Os sinais confirmados do Motor Vivo vão para o Teses &amp; Quant, e o placar conta cada operação que a carteira abre e encerra.</div>`;
+    const vr = v => (v === null || v === undefined) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), 2) + 'x';
     const pc = v => (v === null || v === undefined) ? '—' : fmtPct(v);
     const fat = g => g.fatorLucro !== null ? fmt(g.fatorLucro, 2) : (g.perdas === 0 && g.ganhos > 0 ? 'sem perdas' : '—');
     const cor = v => v === null || v === undefined ? '' : (v > 0 ? ' class="up"' : v < 0 ? ' class="dn"' : '');
-    const linha = (rot, g) => `<tr><th scope="row">${E(rot)}</th><td>${g.encerrados}</td><td>${g.acertoPct !== null ? fmt(g.acertoPct, 1) + '%' : '—'}</td><td${cor(g.somaPct)}>${pc(g.somaPct)}</td><td${cor(g.mediaPct)}>${pc(g.mediaPct)}</td><td class="up">${pc(g.mediaGanhoPct)}</td><td class="dn">${pc(g.mediaPerdaPct)}</td><td>${fat(g)}</td><td>${g.abertos}</td></tr>`;
-    const tfNome = { '15m': '15 min', '1h': '60 min', '1d': 'Diário', '1w': 'Semanal' };
-    const cab = '<thead><tr><th scope="col">Grupo</th><th scope="col">Encerrados</th><th scope="col">Acerto</th><th scope="col">Soma</th><th scope="col">Média</th><th scope="col">Média ganho</th><th scope="col">Média perda</th><th scope="col">Fator de lucro</th><th scope="col">Abertos</th></tr></thead>';
+    const cab = '<thead><tr><th scope="col">Grupo</th><th scope="col">Encerradas</th><th scope="col">Acerto</th><th scope="col">Soma (vezes o risco)</th><th scope="col">Média (vezes o risco)</th><th scope="col">Média ganho</th><th scope="col">Média perda</th><th scope="col">Fator de lucro</th><th scope="col">Abertas</th></tr></thead>';
+    const linha = (rot, g) => `<tr><th scope="row">${E(rot)}</th><td>${g.encerradas}</td><td>${g.acertoPct !== null ? fmt(g.acertoPct, 1) + '%' : '—'}</td><td${cor(g.somaRisco)}>${vr(g.somaRisco)}</td><td${cor(g.mediaRisco)}>${vr(g.mediaRisco)}</td><td class="up">${pc(g.mediaGanhoPct)}</td><td class="dn">${pc(g.mediaPerdaPct)}</td><td>${fat(g)}</td><td>${g.abertas}</td></tr>`;
     const mkNome = { BR: 'Brasil', US: 'EUA', CRYPTO: 'Cripto' };
     const g = p.geral;
     const desde = p.desde ? new Date(p.desde).toLocaleDateString('pt-BR') : '—';
-    const pior = p.porTf.filter(x => x.encerrados >= 5 && x.fatorLucro !== null && x.fatorLucro < 1).map(x => tfNome[x.tf] || x.tf);
+    const dt = iso => iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+    const pior = p.porCarteira.filter(x => x.encerradas >= 5 && x.fatorLucro !== null && x.fatorLucro < 1).map(x => x.carteira);
+    const motivoTxt = x => ({ alvo: 'Alvo', stop: 'Stop', gap_stop: 'Stop (gap)', prazo: 'Prazo' }[x.motivo] || x.motivo || '—') + (x.porCandle ? ' · candle' : '');
     return `<div class="mv16-kpis">
-        <div class="mv16-kpi"><span>Registrados</span><b>${p.total}</b></div>
-        <div class="mv16-kpi"><span>Encerrados</span><b>${g.encerrados}</b></div>
+        <div class="mv16-kpi"><span>Operações</span><b>${p.total}</b></div>
+        <div class="mv16-kpi"><span>Encerradas</span><b>${g.encerradas}</b></div>
         <div class="mv16-kpi gd"><span>Acerto</span><b>${g.acertoPct !== null ? fmt(g.acertoPct, 1) + '%' : '—'}</b></div>
-        <div class="mv16-kpi ${g.somaPct > 0 ? 'up' : g.somaPct < 0 ? 'dn' : ''}"><span>Soma</span><b>${pc(g.somaPct)}</b></div>
-        <div class="mv16-kpi"><span>Fator de lucro</span><b>${fat(g)}</b></div>
+        <div class="mv16-kpi ${g.somaRisco > 0 ? 'up' : g.somaRisco < 0 ? 'dn' : ''}"><span>Soma</span><b>${vr(g.somaRisco)}</b></div>
+        <div class="mv16-kpi"><span>Fator</span><b>${fat(g)}</b></div>
       </div>
-      <p class="mv16-pl-nota">Todos os sinais com plano completo desde ${E(desde)}, ganhando ou perdendo, sem escolher resultado. ${E(p.nota)} ${E(g.qualidade?.aviso || '')}${pior.length ? ' <b>Atenção:</b> o fator de lucro está abaixo de 1 em ' + E(pior.join(', ')) + ' (os sinais desse tempo perdem mais do que ganham).' : ''}</p>
-      <div class="mv16-bar"><button type="button" class="mv16-chip on" data-mv-conferir="1">↻ Conferir com os candles</button><span class="mv16-gr-info">Confere a máxima e a mínima de cada candle depois do sinal; stop e alvo no mesmo candle contam como stop.</span></div>
-      <h4 class="mv16-pl-h">Por tempo gráfico</h4>
-      <div class="mv16-pl-wrap"><table class="mv16-pl">${cab}<tbody>${p.porTf.map(x => linha(tfNome[x.tf] || x.tf, x)).join('')}</tbody></table></div>
+      <p class="mv16-pl-nota">${E(p.nota)} Desde ${E(desde)}. ${E(g.qualidade?.aviso || '')}${base.foraPregao ? ' ' + base.foraPregao + ' operação(ões) abertas fora do pregão ficaram fora da conta.' : ''}${pior.length ? ' <b>Atenção:</b> o fator de lucro está abaixo de 1 em ' + E(pior.join(' e ')) + ' (perde mais do que ganha).' : ''}</p>
+      ${botao}${msg}
+      <h4 class="mv16-pl-h">Por carteira</h4>
+      <div class="mv16-pl-wrap"><table class="mv16-pl">${cab}<tbody>${p.porCarteira.map(x => linha(x.carteira, x)).join('')}</tbody></table></div>
       ${p.porMercado.length > 1 ? `<h4 class="mv16-pl-h">Por mercado</h4><div class="mv16-pl-wrap"><table class="mv16-pl">${cab}<tbody>${p.porMercado.map(x => linha(mkNome[x.market] || x.market, x)).join('')}</tbody></table></div>` : ''}
-      ${p.encerrados.length ? `<h4 class="mv16-pl-h">Últimos encerrados</h4><div class="mv16-pl-wrap"><table class="mv16-pl"><thead><tr><th scope="col">Ativo</th><th scope="col">Tempo</th><th scope="col">Lado</th><th scope="col">Sinal</th><th scope="col">Gatilho</th><th scope="col">Saída</th><th scope="col">Como saiu</th><th scope="col">Resultado</th></tr></thead><tbody>${p.encerrados.map(x => `<tr><th scope="row">${E(x.ticker)}</th><td>${E(tfNome[x.tf] || x.tf || '1d')}</td><td>${x.dir === 'sell' ? 'Venda' : 'Compra'}</td><td>${E(x.geradoEm ? new Date(x.geradoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')}</td><td>${fmt(x.gatilho)}</td><td>${E(x.desfechoEm ? new Date(x.desfechoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')}</td><td>${x.desfecho === 'alvo' ? 'Alvo 1' : 'Stop'}</td><td${cor(x.resultadoPct)}>${pc(x.resultadoPct)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+      ${p.encerradas.length ? `<h4 class="mv16-pl-h">Últimas encerradas</h4><div class="mv16-pl-wrap"><table class="mv16-pl"><thead><tr><th scope="col">Ativo</th><th scope="col">Carteira</th><th scope="col">Lado</th><th scope="col">Entrada em</th><th scope="col">Saída em</th><th scope="col">Como saiu</th><th scope="col">Resultado</th><th scope="col">Vezes o risco</th></tr></thead><tbody>${p.encerradas.map(x => `<tr><th scope="row">${E(x.ticker)}</th><td>${E(x.carteira)}</td><td>${x.dir === 'sell' ? 'Venda' : 'Compra'}</td><td>${E(dt(x.abertaEm))}</td><td>${E(dt(x.encerradaEm))}</td><td>${E(motivoTxt(x))}</td><td${cor(x.resultadoPct)}>${pc(x.resultadoPct)}</td><td${cor(x.resultadoRisco)}>${vr(x.resultadoRisco)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+  }
+
+  async function conferirPlacar(render) {
+    if (ST._conferindo) return;
+    if (!ST._fonte?.conferirPlacar) { ST._conferirMsg = 'Abra o Research › Técnico para conferir com os candles guardados.'; try { render?.(); } catch (_) {} return; }
+    ST._conferindo = true;
+    try { render?.(); } catch (_) {}
+    try {
+      const r = await ST._fonte.conferirPlacar();
+      ST._conferirMsg = textoConferencia(r) || 'Conferência feita.';
+    } catch (e) {
+      ST._conferirMsg = textoConferencia({ erro: String(e?.message || e).slice(0, 120) });
+    } finally {
+      ST._conferindo = false;
+      try { render?.(); } catch (_) {}
+    }
   }
 
   const PA_FLAG = Object.freeze({
@@ -875,7 +927,7 @@
     if (ST.modo === 'placar') {
       if (ST._placarConferido !== ST._market && ST._fonte?.conferirPlacar) {
         ST._placarConferido = ST._market;
-        Promise.resolve().then(() => ST._fonte.conferirPlacar()).catch(() => {});
+        Promise.resolve().then(() => conferirPlacar(ST._fonte.render)).catch(() => {});
       }
       return `<section class="mv16" data-mv-root="1">${opts.hideSwitcher ? '' : renderSwitcher('placar')}${renderPlacar()}</section>`;
     }
@@ -1033,7 +1085,7 @@
       return true;
     }
     if (t.closest('[data-mv-conferir]')) {
-      Promise.resolve().then(() => ST._fonte?.conferirPlacar?.()).catch(() => {}).finally(() => ctx?.render?.());
+      void conferirPlacar(ctx?.render);
       return true;
     }
     const calc = t.closest('[data-mv-mc],[data-mv-es]');
@@ -1121,6 +1173,8 @@
     situacaoZona,
     predicadoDoSinal,
     renderPlacar,
+    conferirPlacar,
+    textoConferencia,
     renderGrade,
     renderPlanoSetup,
     calcularSetup,

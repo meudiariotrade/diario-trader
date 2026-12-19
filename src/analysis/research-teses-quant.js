@@ -5324,6 +5324,101 @@ function aplicarDesfechosCandles(mapa){
  if(mud)lsSet(K.SINAIS_LOG,arr);
  return mud;
 }
+/* v1643 — Placar dos sinais = carteiras Swing e Opções do Teses & Quant (uma fonte só para o Motor Vivo e as carteiras).
+ * Swing: forward test e teses técnicas (o mesmo conjunto de swingEncerradas). Opções: travas da carteira de Opções.
+ * Resultado em "vezes o risco": no Swing, o resultado sobre a distância entrada–stop; nas Opções, o retorno sobre o débito
+ * (o débito é o risco máximo da trava). Operação aberta fora do pregão (B3/EUA) fica fora da conta e é contada à parte. */
+function placarCarteiras(filtro={}){
+ const mk=x=>String(x||'BR').toUpperCase();
+ const okMk=m=>!Array.isArray(filtro.markets)||filtro.markets.includes(m);
+ const tecs=lsGet(K.TEC,[]),fwds=lsGet(K.FWD,[]),ops=lsGet(K.OPCOES,[]);
+ const tecById=new Map((Array.isArray(tecs)?tecs:[]).filter(t=>t&&t.id).map(t=>[t.id,t]));
+ const itens=[];let foraPregao=0,semResultado=0;
+ const sinal=d=>d==='sell'?-1:1;
+ const pctDe=(entrada,saida,dir,resR,stop)=>{
+  if(entrada>0&&saida>0)return R((saida/entrada-1)*100*sinal(dir),2);
+  if(entrada>0&&stop>0&&temNum(resR))return R(resR*Math.abs(entrada-stop)/entrada*100,2);
+  return null;
+ };
+ const vistos=new Set();
+ for(const f of (Array.isArray(fwds)?fwds:[])){
+  if(!f||!f.ticker||f.status!=='encerrada')continue;
+  const m=mk(f.market);if(!okMk(m))continue;
+  if(f.teseId)vistos.add(f.teseId);
+  if(foiCriadaForaDoPregao(f.abertaEm,m)){foraPregao++;continue;}
+  if(!temNum(f.resultadoR)){semResultado++;continue;}
+  const t=tecById.get(f.teseId),dir=f.dir||t?.dir||'buy',ent=N(f.entrada)??N(t?.originais?.entrada),st=N(f.stop)??N(t?.originais?.stop);
+  itens.push({carteira:'Swing',id:f.id,ticker:String(f.ticker).toUpperCase(),market:m,dir,tf:f.tf||'1d',abertaEm:f.abertaEm||null,encerradaEm:f.encerradaEm||null,
+   status:'encerrada',entrada:ent,stop:st,saida:N(f.saida),resultadoRisco:N(f.resultadoR),resultadoPct:pctDe(ent,N(f.saida),dir,N(f.resultadoR),st),motivo:f.motivo||'',porCandle:!!f.porCandle});
+ }
+ for(const t of (Array.isArray(tecs)?tecs:[])){
+  if(!t||!t.ticker||vistos.has(t.id))continue;
+  const m=mk(t.market);if(!okMk(m))continue;
+  if(foiCriadaForaDoPregao(t.criadaEm,m)){foraPregao++;continue;}
+  const o=t.originais||{},aberta=t.status==='ativa';
+  if(!aberta&&!temNum(t.resultadoR)){semResultado++;continue;}
+  itens.push({carteira:'Swing',id:t.id,ticker:String(t.ticker).toUpperCase(),market:m,dir:t.dir||'buy',tf:t.tf||'1d',abertaEm:t.criadaEm||null,encerradaEm:aberta?null:(t.encerradaEm||null),
+   status:aberta?'aberta':'encerrada',entrada:N(o.entrada),stop:N(o.stop),alvo:N(o.alvos?.[1]??o.alvos?.[0]),saida:aberta?null:N(t.saidaPx),
+   resultadoRisco:aberta?null:N(t.resultadoR),resultadoPct:aberta?null:pctDe(N(o.entrada),N(t.saidaPx),t.dir,N(t.resultadoR),N(o.stop)),motivo:aberta?'':(t.motivoEncerramento||t.status),porCandle:!!t.porCandle});
+ }
+ // Swing aberto que já tem forward aberto: a tese ativa entra acima (vistos só guarda forwards encerrados).
+ for(const o of (Array.isArray(ops)?ops:[])){
+  if(!o||!o.ticker)continue;
+  const m='BR';if(!okMk(m))continue;
+  if(foiCriadaForaDoPregao(o.criadaEm,m)){foraPregao++;continue;}
+  const aberta=o.status==='ativa',fech=o.status==='encerrada';
+  if(!aberta&&!fech)continue;
+  if(fech&&!temNum(o.retornoPct)){semResultado++;continue;}
+  itens.push({carteira:'Opções',id:o.id,ticker:String(o.ticker).toUpperCase(),market:m,dir:o.direcao==='baixa'?'sell':'buy',tf:'1d',abertaEm:o.criadaEm||null,
+   encerradaEm:fech?(o.encerradaEm||o.vencimento||null):null,status:fech?'encerrada':'aberta',estrutura:o.estrutura||'',
+   resultadoRisco:fech?R(N(o.retornoPct)/100,2):null,resultadoPct:fech?R(N(o.retornoPct),2):null,
+   motivo:fech?(o.motivoEncerramento&&o.motivoEncerramento!=='vencimento'?'Saída por tempo':'Vencimento'):''});
+ }
+ return {itens,foraPregao,semResultado};
+}
+/** v1643 — Confere as teses de Swing abertas com os candles diários fechados depois da entrada (mapa 'TICKER|1d' → candles).
+ * Mesmas regras do monitor ao vivo: gap contra o stop sai na abertura, stop antes do alvo no mesmo candle, alvo principal = T2
+ * (ou T1), prazo vencido sai na abertura do candle seguinte. Só altera a carteira simulada; não manda nada ao Telegram. */
+function conferirSwingComCandles(mapa){
+ const get=k=>mapa&&typeof mapa.get==='function'?mapa.get(k):mapa?.[k];
+ const tecs=lsGet(K.TEC,[]),fwds=lsGet(K.FWD,[]);
+ const res={conferidas:0,alvo:0,stop:0,prazo:0,semCandles:0,abertas:0};
+ if(!Array.isArray(tecs))return res;
+ let mud=false;
+ const tsDe=k=>{const t=Number(Array.isArray(k)?k[0]:(k?.t??k?.time));return t<1e12?t*1000:t;};
+ const ohlc=k=>Array.isArray(k)?{o:N(k[1]),h:N(k[2]),l:N(k[3]),c:N(k[4])}:{o:N(k?.o??k?.open),h:N(k?.h??k?.high),l:N(k?.l??k?.low),c:N(k?.c??k?.close)};
+ for(const t of tecs){
+  if(!t||t.status!=='ativa'||!t.ticker)continue;
+  if(String(t.tf||'1d')!=='1d')continue;
+  const cs=get(String(t.ticker).toUpperCase()+'|1d');
+  if(!Array.isArray(cs)||!cs.length){res.semCandles++;continue;}
+  res.conferidas++;
+  const o=t.originais||{},dir=t.dir==='sell'?-1:1,e=N(o.entrada),st=N(o.stop);
+  const alvo=N(o.alvos?.[1]??o.alvos?.[0]);
+  const t0=Date.parse(t.criadaEm||''),fim=Date.parse(t.expiraEm||'');
+  if(!(e>0&&st>0)||!Number.isFinite(t0)){res.abertas++;continue;}
+  const risk=Math.abs(e-st)+e*(N(o.costBps)||28)/10000;
+  let exit=null,motivo=null,quando=null;
+  for(const k of cs){
+   const ts=tsDe(k);if(!(ts>t0))continue;
+   const q=ohlc(k);if(!(q.h>0&&q.l>0&&q.o>0))continue;
+   if(Number.isFinite(fim)&&ts>=fim){exit=q.o;motivo='prazo';quando=ts;break;}
+   if((q.o-st)*dir<=0){exit=q.o;motivo='gap_stop';quando=ts;break;}
+   if(dir===1?q.l<=st:q.h>=st){exit=st;motivo='stop';quando=ts;break;}
+   if(alvo!=null&&(dir===1?q.h>=alvo:q.l<=alvo)){exit=alvo;motivo='alvo';quando=ts;break;}
+  }
+  if(exit===null){res.abertas++;continue;}
+  const cost=e*(N(o.costBps)||28)/10000,pnl=(exit-e)*dir-cost,em=new Date(quando).toISOString();
+  t.status=motivo==='alvo'?'alvo_atingido':motivo==='prazo'?'expirada':'stopada';
+  t.resultadoR=R(pnl/risk,2);t.motivoEncerramento=motivo;t.encerradaEm=em;t.saidaPx=R(exit,4);t.porCandle=true;
+  const fw=(Array.isArray(fwds)?fwds:[]).find(f=>f&&f.teseId===t.id&&f.status==='aberta');
+  if(fw){fw.status='encerrada';fw.saida=R(exit,4);fw.motivo=motivo;fw.resultadoR=t.resultadoR;fw.encerradaEm=em;fw.porCandle=true;
+   fw.duracaoDias=R(Math.max(0.1,(quando-Date.parse(fw.abertaEm||t.criadaEm))/86400000),1);}
+  res[motivo==='gap_stop'?'stop':motivo]++;mud=true;
+ }
+ if(mud){lsSet(K.TEC,tecs);lsSet(K.FWD,fwds);}
+ return res;
+}
 function historicoSinaisTecnico(filtro={}){
  const l=lsGet(K.SINAIS_LOG,[]);
  return (Array.isArray(l)?l:[]).filter(x=>x&&x.ticker&&(!filtro.market||x.market===filtro.market)&&(!filtro.markets||filtro.markets.includes(x.market)));
@@ -5361,7 +5456,8 @@ function guardarSinaisTecnico(rows,opts={}){
   }
  }
  // Sempre registra no histórico de assertividade (inclusive 1h/15m e mesmo que não vá pro Swing)
- registrarLogSinaisTec(novos,rows);
+ // v1643: um sinal herdado de uma varredura antiga fora do pregão não entra no histórico (cripto segue 24h).
+ registrarLogSinaisTec(novos.filter(x=>!foiCriadaForaDoPregao(x.geradoEm,x.market)),rows);
  if(tf!=='1d')return null; // Swing e Opções trabalham no diário
  const mercados=new Set(novos.map(x=>x.market).concat(opts.market?[String(opts.market).toUpperCase()]:[]));
  const mapa=new Map(antArr.filter(x=>x&&x.ticker&&!(mercados.has(x.market)&&Date.now()-Date.parse(x.em||0)>3*86400e3)).map(x=>[chave(x),x]));
@@ -7353,7 +7449,7 @@ const api=Object.freeze({
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,strategyIdOf,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
  mapearFatorMacro,analisarExposicaoFatores,atribuicaoPerformance,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,
- gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getPatrimonio,setPatrimonio,divisaoPatrimonio,aliquotaIrRf,acumularCdi,acumularIpca,backtestRendaFixa,taxaLiquidaRf,projetarPatrimonio,renderRendaFixa,renderPatrimonioGeral,exposicaoPatrimonio,guardarSinaisTecnico,sinaisTecnico,historicoSinaisTecnico,aplicarDesfechosCandles,situacaoSinalSwing,armarSinalNoSwing,travaDoSinal,adicionarTravaDoSinal,renderSinaisSwing,renderSinaisOpcoes,sugerirRebalanceamento,dinheiroParado,getCapitalOp,setCapitalOp,cotVivo,recomecoMesa,recomecoEstado,hidratarNuvemMesa,recomecoSegurandoTelegram,recomecoMarcarRodada,ancorarEntradasVivas,capitalCarteira,renderCapitalCarteira,RECOMECO_ID,RECOMECO_KEY,RECOMECO_BKP_KEY,tgEnviarEvento,montarCarteiraRf,percentilJuroReal,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
+ gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getPatrimonio,setPatrimonio,divisaoPatrimonio,aliquotaIrRf,acumularCdi,acumularIpca,backtestRendaFixa,taxaLiquidaRf,projetarPatrimonio,renderRendaFixa,renderPatrimonioGeral,exposicaoPatrimonio,guardarSinaisTecnico,sinaisTecnico,historicoSinaisTecnico,aplicarDesfechosCandles,placarCarteiras,conferirSwingComCandles,situacaoSinalSwing,armarSinalNoSwing,travaDoSinal,adicionarTravaDoSinal,renderSinaisSwing,renderSinaisOpcoes,sugerirRebalanceamento,dinheiroParado,getCapitalOp,setCapitalOp,cotVivo,recomecoMesa,recomecoEstado,hidratarNuvemMesa,recomecoSegurandoTelegram,recomecoMarcarRodada,ancorarEntradasVivas,capitalCarteira,renderCapitalCarteira,RECOMECO_ID,RECOMECO_KEY,RECOMECO_BKP_KEY,tgEnviarEvento,montarCarteiraRf,percentilJuroReal,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
  carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub,
  EST_OPC,REGRAS_OPC,CONDOR_PRIORIDADE,payoffEstrutura,analisarPayoff,montarEstruturaOpcoes,ideiasEstrategiasOpcoes,volatilidadeOpcao,agendaBalancosOpc,vencimentoAposOpc,valorAtualEstrutura,retornoEstruturaPct
