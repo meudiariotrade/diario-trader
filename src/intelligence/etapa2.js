@@ -115,11 +115,13 @@
  }
  function operacoes(){
    const a=auditar();const percentual=a.n?Math.round(a.pendencias/a.n*100):0;
-   return '<p><b>Auditor automático de trades encerrados</b></p>'+
+   // v1630: no PC as duas partes ficam lado a lado (antes metade do cartão ficava vazia).
+   return '<div class="i2-cols"><div class="i2-col">'+
+     '<p><b>Auditor automático de trades encerrados</b></p>'+
      '<p class="sm">n = '+a.n+' operações fechadas · '+a.pendencias+' com pendências ('+percentual+'%) · '+a.graves+' alertas de risco/disciplina</p>'+
      '<p class="mut sm">Entrada, saída, tamanho, stop, setup, horário e disciplina confrontados com os campos existentes. Somente leitura: nenhum trade foi alterado.</p>'+
-     avisosAuditoria(a)+
-     '<div style="margin-top:10px"><b>Desempenho por condição de mercado</b></div>'+performance(a);
+     avisosAuditoria(a)+'</div><div class="i2-col">'+
+     '<div><b>Desempenho por condição de mercado</b></div>'+performance(a)+'</div></div>';
  }
  function exposure(){
    const p=posicoes();

@@ -7,8 +7,8 @@ const path = require('node:path');
 const { withApp } = require('../tests/helpers/app.cjs');
 
 const OUT = path.resolve(__dirname, '..', process.env.SAIDA || 'test-results/vazios');
-const FNS = ['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FLUXO', 'GEX', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ'];
-const ABAS_APP = (process.env.ABAS_APP || 'home,dia,trades,stats,mercado,estudos,cq,carteiras,opc,live,jr,swing,lab,cot,rev,mu,nt,ativos,regras,livro,conta,analise,imposto,carreira').split(',');
+const FNS = ['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FLUXO', 'GEX', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ', 'MOST', 'IMAP', 'ECST', 'ADR'];
+const ABAS_APP = (process.env.ABAS_APP || 'home,dia,trades,stats,mercado,estudos,carteiras,opc,live,swing,rev,ativos,regras,livro,conta,analise,imposto,carreira').split(',');
 const EXTRA_FNS = (process.env.FNS_EXTRAS || '').split(',').map((s) => s.trim()).filter(Boolean);
 
 // Amostra a área em células de 24px; célula "vazia" quando o ponto cai só em contêiner sem

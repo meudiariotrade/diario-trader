@@ -10619,3 +10619,9 @@ button.rtq-kpi-link:focus-visible{outline:2px solid #F59E0B;outline-offset:2px}
   :is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap,.scr-table-wrap,.pro-table-scroll) :is(th,td){padding:7px 9px;font-size:12.5px}
   :is(#app,#fa-sheet,#sh) :is(.ev-cross-tab,.dt1562-tbl-wrap,.scr-table-wrap,.pro-table-scroll) thead th{font-size:11px}
 }
+
+/* v1630 — Trades › Operações: auditoria e desempenho lado a lado no PC (sem metade vazia no cartão). */
+@media (min-width:1024px){
+  #app [data-intel-etapa2] .i2-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 28px;align-items:start}
+  #app [data-intel-etapa2] .i2-col{min-width:0}
+}
