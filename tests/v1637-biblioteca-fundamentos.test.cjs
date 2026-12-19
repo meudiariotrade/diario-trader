@@ -48,6 +48,12 @@ test('v1637 Biblioteca: os exemplos batem com o motor do app', () => {
   const bk = SI.precoJustoAcao({ ticker: 'ITUB4', setor: 'Bancos', preco: 30, pl: 8, pvp: 1, dividend_yield: 6, roe: 20 }, macro);
   assert.equal(bk.justifiedPB, 1.22);
   assert.equal(r2(bk.precoJustoPB), 36.6);
+  // v1637: as telas passam window.DiarioMacroFiscal, que é uma função. O motor precisa ler a Selic e a NTN-B dela.
+  const pjFn = SI.precoJustoAcao({ ticker: 'XPTO3', setor: 'Bens Industriais', preco: 30, pl: 8, pvp: 1.2, dividend_yield: 8, roe: 15 }, () => macro);
+  assert.equal(r2(pjFn.justo), 30.48);
+  assert.equal(pjFn.keNominalPct, 17.25);
+  const semMacro = SI.precoJustoAcao({ ticker: 'XPTO3', setor: 'Bens Industriais', preco: 30, pl: 8, pvp: 1.2, dividend_yield: 8, roe: 15 }, () => null);
+  assert.equal(semMacro.keNominalPct, 17.75, 'sem dados de macro, segue a reserva');
   // Score quant do exemplo.
   const row = { ticker: 'XPTO3', setor: 'Bens Industriais', roe: 18, roic: 14, pl: 8, ev_ebitda: 6, fcf_yield: 8, dividend_yield: 7, payout_implicito: 50, momentum_12_1: 10 };
   assert.equal(Math.round(SI.diagnostics('BR', row).modelScore * 10) / 10, 67.5);

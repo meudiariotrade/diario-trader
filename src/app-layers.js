@@ -51596,7 +51596,7 @@ function sectionSeven(p){
 }
 /* v924: 08 · Calculadora Líquida: Renda Fixa (CDB / LCI / IPCA+) × FIIs isentos de IR usando Selic/IPCA oficiais do BCB. */
 function sectionEight(){
- const mf=W.DiarioMacroFiscal?.(),selic=Number(mf?.brasil?.selic_meta?.valor)||13.75,ipca=Number(mf?.brasil?.ipca_12m?.valor)||4.63;
+ const mf=typeof W.DiarioMacroFiscal==='function'?W.DiarioMacroFiscal():W.DiarioMacroFiscal,selic=Number(mf?.brasil?.selic_meta?.valor)||13.75,ipca=Number(mf?.brasil?.ipca_12m?.valor)||4.63;
  const cdi=Math.max(0.1,selic-0.1),ir=Number(state.rfIr||15)/100;
  const cdbP=Number(state.rfCdb||110),lciP=Number(state.rfLci||92),ipcaS=Number(state.rfIpca||6.8),fiiY=Number(state.rfFii||11.5);
  const liqCdb=cdi*(cdbP/100)*(1-ir);
@@ -51622,7 +51622,7 @@ function sectionEight(){
 }
 /* v924: 09 · Simulador de Independência Financeira + Benchmark da Carteira vs CDI. */
 function sectionNine(p){
- const mf=W.DiarioMacroFiscal?.(),selic=Number(mf?.brasil?.selic_meta?.valor)||13.75,ipca=Number(mf?.brasil?.ipca_12m?.valor)||4.63;
+ const mf=typeof W.DiarioMacroFiscal==='function'?W.DiarioMacroFiscal():W.DiarioMacroFiscal,selic=Number(mf?.brasil?.selic_meta?.valor)||13.75,ipca=Number(mf?.brasil?.ipca_12m?.valor)||4.63;
  const jReal=Math.max(3,Number(mf?.brasil?.juro_real_expost)||6.5),taxaM=Math.pow(1+jReal/100,1/12)-1;
  const pat=Math.max(0,Number(p.v||0)),custo=Math.max(500,Number(state.custoVida||6000)),ap=Math.max(0,Number(state.monthlyFi||state.monthly||1500));
  const metaPat=custo/(taxaM||0.005);

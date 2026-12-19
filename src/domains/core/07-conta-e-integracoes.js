@@ -3756,7 +3756,7 @@ function aureaBlocoMacroV1548(e, rota) {
   let extra = "";
   try {
     if ((rota && ["dalio","schwartz","graham","munger","conselho"].includes(rota.id)) || /\b(juros|selic|fed|treasury|us10y|dxy|valuation|capex|transmiss|win|wdo|di\b|ibov|nasdaq|d[oó]lar|meta)\b/i.test(String(e || ""))) {
-      const mf = window.DiarioMacroFiscal && window.DiarioMacroFiscal();
+      const mf = typeof window.DiarioMacroFiscal === "function" ? window.DiarioMacroFiscal() : window.DiarioMacroFiscal; // v1637: função ou objeto
       if (mf && mf.brasil) {
         const b = mf.brasil, mu = mf.mundo || {}, p = [];
         if (b.selic_meta?.valor != null) p.push("Selic Meta " + b.selic_meta.valor + "% (" + b.selic_meta.data + ")");

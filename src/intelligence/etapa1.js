@@ -30,7 +30,7 @@
   function contextoPessoalIA950(promptTexto) {
     const bits = [];
     try {
-      const mf = w.DiarioMacroFiscal?.();
+      const mf = typeof w.DiarioMacroFiscal === 'function' ? w.DiarioMacroFiscal() : w.DiarioMacroFiscal; // v1637: função ou objeto
       const n=v=>v==null||v===''?NaN:Number(v);
       const selic = n(mf?.brasil?.selic_meta?.valor), ipca = n(mf?.brasil?.ipca_12m?.valor);
       if (Number.isFinite(selic)) bits.push('Selic ' + selic.toFixed(2).replace('.', ',') + '% a.a.' + (Number.isFinite(ipca) ? ' · IPCA 12m ' + ipca.toFixed(2).replace('.', ',') + '%' : ''));
