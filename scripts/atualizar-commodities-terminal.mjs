@@ -270,11 +270,12 @@ async function tvScanGrupos(tickers, grupos) {
 
 async function fredCsv(id) {
   try {
-    const r = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(id)}`, { headers: UA, signal: AbortSignal.timeout(20000) });
-    if (!r.ok) return [];
+    const r = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(id)}`, { headers: { 'User-Agent': 'DiarioTrader/1.0' }, signal: AbortSignal.timeout(30000) });
+    if (!r.ok) { console.warn('[fred]', id, 'HTTP', r.status); return []; }
     const txt = await r.text();
+    if (PREVIA) console.log('[fred]', id, txt.length, 'bytes', JSON.stringify(txt.slice(0, 80)));
     return txt.trim().split('\n').slice(1).map((l) => l.split(',')).filter((a) => a.length >= 2 && Number.isFinite(Number(a[1]))).map((a) => ({ d: a[0].trim(), v: Number(a[1]) }));
-  } catch { return []; }
+  } catch (e) { console.warn('[fred]', id, String(e?.message || e)); return []; }
 }
 
 async function yahooDiario(sym) {
@@ -311,6 +312,7 @@ async function main() {
     ['Perf.W', 'Perf.1M', 'Perf.3M', 'Perf.YTD'],
     ['High.1M', 'Low.1M', 'price_52_week_high', 'price_52_week_low'],
     ['Stoch.K|120', 'Stoch.D|120', 'RSI|120'],
+    ['Stoch.K|60', 'Stoch.D|60', 'RSI|60'],
   ]);
   const tecnico = {};
   for (const a of TECNICO_ATIVOS) {
@@ -322,6 +324,7 @@ async function main() {
       sma20: r2(o.SMA20, 4), sma50: r2(o.SMA50, 4), sma200: r2(o.SMA200, 4),
       rsi: r2(o.RSI, 1), stoch_k: r2(o['Stoch.K'], 1), stoch_d: r2(o['Stoch.D'], 1),
       stoch_k_120: r2(o['Stoch.K|120'], 1), stoch_d_120: r2(o['Stoch.D|120'], 1), rsi_120: r2(o['RSI|120'], 1),
+      stoch_k_60: r2(o['Stoch.K|60'], 1), stoch_d_60: r2(o['Stoch.D|60'], 1),
       adx: r2(o.ADX, 1), di_mais: r2(o['ADX+DI'], 1), di_menos: r2(o['ADX-DI'], 1),
       perf: { semana: r2(o['Perf.W']), mes: r2(o['Perf.1M']), tri: r2(o['Perf.3M']), ano: r2(o['Perf.YTD']) },
       max_1m: num(o['High.1M']), min_1m: num(o['Low.1M']), max_52s: num(o.price_52_week_high), min_52s: num(o.price_52_week_low),
@@ -337,6 +340,7 @@ async function main() {
   const termSyms = [...TERMOMETRO.global, ...TERMOMETRO.brasil].map((x) => x.s).concat(TERMOMETRO.amplitude);
   const fech = await tvScan([...new Set([...curvaSyms, ...extraSyms, ...termSyms])], ['close', 'change']);
   const pxTv = (s) => num(fech[s]?.close);
+  if (PREVIA) console.log('[curvas] retornaram:', curvaSyms.filter((s) => fech[s]).join(' ') || 'nenhum', '| faltaram:', curvaSyms.filter((s) => !fech[s]).join(' '));
   const curvas = {};
   for (const c of CURVAS) {
     const pontos = [1, 2, 3, 4].map((n) => ({ rot: 'M' + n, simbolo: `${c.raiz}${n}!`, preco: pxTv(`${c.raiz}${n}!`) })).filter((p) => p.preco > 0);
@@ -416,7 +420,9 @@ async function main() {
   const resumo = {
     tecnico: Object.keys(tecnico).length,
     com_estocastico_120: Object.values(tecnico).filter((t) => t.stoch_k_120 != null).length,
+    com_estocastico_60: Object.values(tecnico).filter((t) => t.stoch_k_60 != null).length,
     com_adx: Object.values(tecnico).filter((t) => t.adx != null).length,
+    precos: Object.fromEntries(Object.entries(tecnico).map(([k, t]) => [k, `${t.preco} k=${t.stoch_k} k120=${t.stoch_k_120} k60=${t.stoch_k_60} ${t.regime?.regime} ${t.zona?.zona}`])),
     curvas: Object.fromEntries(Object.entries(curvas).map(([k, v]) => [k, v.pontos.map((p) => p.preco).join(' → ') + ' ' + (v.estrutura?.tipo || '')])),
     crack: payload.energia.crack_321_usd_bbl,
     eia: Object.fromEntries(Object.entries(eia).map(([k, v]) => [k, `${v.data} ${v.valor_mil_bbl} (${v.var_semana_mil_bbl})`])),
