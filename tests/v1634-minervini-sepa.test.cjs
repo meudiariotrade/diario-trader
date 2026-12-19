@@ -66,6 +66,12 @@ test('contrações da base contadas como o Minervini descreve', async () => {
   assert.ok(Math.abs(v.contracoes[0] - 20) < 1.5);
   assert.ok(Math.abs(v.pivo - 97 * 1.003) < 0.5);
   assert.equal(S.contracoesVcp(velas()).ok, false, 'subida sem recuos não é base');
+  // No dia do rompimento a máxima nova não apaga a base.
+  const base = vcpVelas(), ult = base.at(-1);
+  const rompe = [...base, { ...ult, t: ult.t + 864e5, c: 101, h: 101.5, l: 99, v: 3e6 }];
+  const vr = S.contracoesVcp(rompe);
+  assert.equal(vr.contracoes.length, 3);
+  assert.ok(vr.ok, vr.motivo);
   const funda = vcpVelas().map((x, i, a) => i > 160 && i <= 175 ? { ...x, l: x.l * 0.7 } : x);
   assert.equal(S.contracoesVcp(funda).ok, false);
 });

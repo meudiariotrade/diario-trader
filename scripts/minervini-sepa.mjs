@@ -15,10 +15,12 @@ export const REGRAS = Object.freeze({
   setoresLideres: 3, // quantos setores, pela força relativa mediana, contam como líderes
   diasMaxTrimestre: 200, // o último trimestre não pode ter terminado há mais de ~6 meses
   vcpJanela: 130,    // pregões olhados para a base (~6 meses)
-  vcpRecuo: 3,       // % mínimo para contar um recuo (ziguezague)
+  vcpLado: 5,        // pregões de cada lado para uma máxima de oscilação
+  vcpJunta: 2,       // recuo menor que isso (%) se junta ao anterior
+  vcpTolera: 1.15,   // cada contração pode ser até 15% maior que a anterior sem quebrar a sequência
   vcpMin: 2, vcpMax: 6, // número de contrações
   vcpPrimeiraMax: 35, // % da primeira contração, no máximo
-  vcpUltimaMax: 12   // % da última contração, no máximo (base apertada)
+  vcpUltimaMax: 10   // % da última contração, no máximo (base apertada)
 });
 
 export const ETAPAS = Object.freeze([
@@ -102,33 +104,39 @@ export function fundamentosSepa(facts, agora = new Date()) {
 }
 
 // Contrações da base (VCP) como Minervini descreve: do topo da base, recuos cada vez menores (2 a 6),
-// o último apertado. Ziguezague nas máximas e mínimas; o pivô é a máxima de onde partiu o último recuo.
+// o último apertado. Cada recuo vai de uma máxima de oscilação (a maior de ±5 pregões) até a menor mínima
+// antes da próxima; recuos de menos de 2% se juntam ao anterior. O topo da base não conta os últimos 5 pregões,
+// para que o dia do rompimento não apague a base. O pivô é a máxima de onde partiu o último recuo.
 export function contracoesVcp(candles, R = REGRAS) {
   if (!Array.isArray(candles) || candles.length < 40) return { ok: false, contracoes: [], motivo: 'Histórico curto' };
-  const s = candles.slice(-R.vcpJanela), lim = R.vcpRecuo / 100;
+  const s = candles.slice(-R.vcpJanela), k = R.vcpLado, n0 = s.length;
   let topo = 0;
-  for (let i = 1; i < s.length; i++) if (s[i].h >= s[topo].h) topo = i;
-  const pernas = []; // [{alto, iAlto, baixo, iBaixo}]
-  let alto = s[topo].h, iAlto = topo, baixo = Infinity, iBaixo = -1, caindo = true;
-  for (let i = topo + 1; i < s.length; i++) {
-    const x = s[i];
-    if (caindo) {
-      if (x.l < baixo) { baixo = x.l; iBaixo = i; }
-      if (iBaixo >= 0 && x.h >= baixo * (1 + lim) && (alto - baixo) / alto >= lim) {
-        pernas.push({ alto, iAlto, baixo, iBaixo }); caindo = false; alto = x.h; iAlto = i;
-      }
-    } else {
-      if (x.h > alto) { alto = x.h; iAlto = i; }
-      if (x.l <= alto * (1 - lim)) { caindo = true; baixo = x.l; iBaixo = i; }
-    }
+  for (let i = 1; i < n0 - 5; i++) if (s[i].h >= s[topo].h) topo = i;
+  const altos = [topo];
+  for (let i = topo + 1; i < n0; i++) {
+    let pico = true;
+    for (let j = Math.max(topo, i - k); j <= Math.min(n0 - 1, i + k); j++) if (j !== i && s[j].h > s[i].h) { pico = false; break; }
+    if (pico) altos.push(i);
   }
-  if (caindo && iBaixo > iAlto && (alto - baixo) / alto >= lim) pernas.push({ alto, iAlto, baixo, iBaixo, aberta: true });
+  const pernas = [];
+  for (let a = 0; a < altos.length; a++) {
+    const i = altos[a], fim = a + 1 < altos.length ? altos[a + 1] : n0;
+    let baixo = Infinity;
+    for (let j = i + 1; j < fim; j++) if (s[j].l < baixo) baixo = s[j].l;
+    if (Number.isFinite(baixo)) pernas.push({ alto: s[i].h, baixo });
+  }
+  for (let x = 1; x < pernas.length;) {
+    const q = pernas[x];
+    if ((q.alto - q.baixo) / q.alto * 100 < R.vcpJunta) { pernas[x - 1].baixo = Math.min(pernas[x - 1].baixo, q.baixo); pernas.splice(x, 1); }
+    else x++;
+  }
+  if (pernas.length && (pernas[0].alto - pernas[0].baixo) / pernas[0].alto * 100 < R.vcpJunta) pernas.shift();
   const prof = pernas.map(p => r1((p.alto - p.baixo) / p.alto * 100));
   const n = prof.length;
-  const diminui = prof.every((d, i) => i === 0 || d < prof[i - 1] * 1.05);
+  const diminui = prof.every((d, i) => i === 0 || d < prof[i - 1] * R.vcpTolera);
   const ult = pernas.at(-1);
   const ok = n >= R.vcpMin && n <= R.vcpMax && diminui && prof[0] <= R.vcpPrimeiraMax && prof.at(-1) <= R.vcpUltimaMax;
-  const motivo = ok ? '' : n < R.vcpMin ? 'Base com menos de ' + R.vcpMin + ' contrações' : n > R.vcpMax ? 'Base com contrações demais'
+  const motivo = ok ? '' : n < R.vcpMin ? 'Base com menos de ' + R.vcpMin + ' contrações' : n > R.vcpMax ? 'Base com mais de ' + R.vcpMax + ' contrações'
     : !diminui ? 'Contrações não estão diminuindo' : prof[0] > R.vcpPrimeiraMax ? 'Primeira contração funda demais (' + prof[0] + '%)' : 'Última contração ainda larga (' + prof.at(-1) + '%)';
   return { ok, contracoes: prof, motivo, pivo: ult ? r2(ult.alto) : null, fundo: ult ? r2(ult.baixo) : null, topoBase: r2(s[topo].h) };
 }
