@@ -10658,6 +10658,9 @@ button.rtq-kpi-link:focus-visible{outline:2px solid #F59E0B;outline-offset:2px}
   html:root body #app#app#app#app .ui-kpi{padding:8px 10px!important}
   /* Título repetido da tela (o cabeçalho já mostra o nome): menor e mais perto. */
   html:root body #app#app#app#app .dt395-native-mercado>h1{font-size:18px!important;margin:2px 0 6px!important}
+  /* O botão "?" flutua à direita do título; o conteúdo abaixo passa por baixo dele e usa a largura toda
+   * (antes, a grade dos Termômetros encolhia ao lado do botão e deixava uma faixa vazia à direita). */
+  html:root body #app#app#app#app .dt395-native-mercado>h1~*:not(.hlp){clear:both}
   /* Mercado: abas principais em 2 linhas de 40px. */
   html:root body #app#app#app#app nav.m403-primary-tabs{margin:0 0 6px!important;padding:3px!important}
   html:root body #app#app#app#app nav.m403-primary-tabs>button[data-navroute]{min-height:40px!important;height:40px!important}
