@@ -174,7 +174,9 @@ test('jornal em imagem do Minervini para o Telegram usa a varredura e só envia 
   assert.equal((h.match(/<svg /g) || []).length, 2, 'dois gráficos');
   assert.match(J.legenda(d), /Não é recomendação de compra/);
   const wf = ler('.github/workflows/minervini-sp500.yml');
-  assert.match(wf, /if: github\.event_name == 'workflow_dispatch' && inputs\.enviar_jornal/);
+  assert.match(wf, /if: \(github\.event_name == 'workflow_dispatch' && inputs\.enviar_jornal\) \|\| \(github\.event_name == 'schedule' && steps\.pregao\.outputs\.novo == '1'\)/);
+  assert.match(wf, /TZ=America\/New_York date \+%F/, 'jornal diário só com pregão novo');
+  assert.doesNotMatch(wf, /event_name == 'push'[^\n]*enviar/, 'push no main não manda o jornal');
   assert.match(wf, /--enviar/);
   assert.doesNotMatch(ler('scripts/minervini-jornal-telegram.mjs'), /supabase\.co|createClient/);
 });
