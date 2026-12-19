@@ -1,0 +1,81 @@
+div#wf-demo-banner [0,0 390x58] pad(8px 16px) mar(0px) gap(normal) pos(static) f13px
+div#splash [0,0 390x844] pad(32px) mar(0px) gap(16px) pos(fixed) f15px
+  img.lg [156,324 82x82] pad(0px) mar(0px 4px 0px 8px) gap(normal) pos(static) f15px ""
+  b [96,422 198x34] pad(0px) mar(0px) gap(normal) pos(static) f28px "Diário de Trader"
+  p.studio-splash-tagline [121,472 148x48] pad(0px) mar(0px) gap(normal) pos(static) f15px
+div#dt393-global-head [0,58 390x83] pad(0px) mar(0px) gap(normal) pos(sticky) f15px
+  header.dt393-topbar [0,58 390x48] pad(4px 8px) mar(0px) gap(6px) pos(static) f15px
+    button.dt393-menubtn [8,62 40x40] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+      svg [17,71 23x23] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+    span.dt393-title [54,71 120x22] pad(0px 0px 0px 2px) mar(0px) gap(normal) pos(static) f17.16px "Mercado"
+    button.dt954-search-pill [180,62 40x40] pad(0px) mar(0px) gap(5px) pos(static) f12px
+    div.dt393-topactions [226,62 156x40] pad(0px) mar(0px) gap(2px) pos(static) f15px
+      button.v427-eye [226,62 40x40] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+      button [268,62 40x40] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+      button [310,62 40x40] pad(0px) mar(0px) gap(normal) pos(relative) f13.3333px
+      button.dt949-av [354,68 28x28] pad(0px) mar(0px 0px 0px 2px) gap(normal) pos(relative) f12px
+  div#dt815-ctx [0,106 390x34] pad(0px 8px) mar(0px) gap(5px) pos(static) f11px
+    button.dt815-fase.f-fechada [8,108 94x30] pad(0px 6px) mar(0px) gap(normal) pos(relative) f10px "FIM DE SEMANA"
+    button.dt815-st.s-a [333,108 49x30] pad(0px 3px) mar(0px) gap(normal) pos(relative) f11px "Atenção"
+div#app.ui-standard-screen.market-workspace [0,141 390x748] pad(8px 10px 96px) mar(0px) gap(normal) pos(static) f15px
+  section#dt393-workspace.dt393-workspace [10,149 370x644] pad(0px) mar(0px) gap(normal) pos(static) f15px
+    div.dt393-native.dt395-native-mercado [10,149 370x644] pad(0px) mar(0px) gap(10px) pos(static) f14px
+      div.m403-section-header [10,149 370x91] pad(0px) mar(0px) gap(8px) pos(static) f14px
+        nav.m403-primary-tabs [10,149 370x91] pad(3px) mar(0px 0px 6px) gap(3px) pos(static) f14px
+          button [14,153 93x40] pad(0px 3px) mar(0px) gap(normal) pos(relative) f10.5px "Mapa de Calor"
+          button.on [110,153 63x40] pad(0px 3px) mar(0px) gap(normal) pos(relative) f10.5px "Cotações"
+          button [177,153 57x40] pad(0px 3px) mar(0px) gap(normal) pos(relative) f10.5px "Notícias"
+          button [237,153 55x40] pad(0px 3px) mar(0px) gap(normal) pos(relative) f10.5px "Agenda"
+          button [295,153 42x40] pad(0px 3px) mar(0px) gap(normal) pos(relative) f10.5px "Pulso"
+          button [340,153 36x40] pad(0px 3px) mar(0px) gap(normal) pos(relative) f0px "Long & Short"
+          button [14,196 176x40] pad(0px 3px) mar(0px) gap(normal) pos(relative) f10.5px "Fluxo"
+          button [193,196 183x40] pad(0px 3px) mar(0px) gap(normal) pos(relative) f10.5px "Tempo"
+      section.market-monitor [10,246 370x547] pad(0px) mar(0px) gap(normal) pos(static) f14px
+        div#dt966-tv-head.dt966-tv-head [10,246 370x48] pad(0px) mar(2px 0px 10px) gap(normal) pos(relative) f14px
+          div.dt966-row-top [10,246 370x48] pad(0px) mar(0px) gap(8px) pos(static) f14px
+            button.dt966-orb [10,250 40x40] pad(0px) mar(0px) gap(normal) pos(static) f12px
+            div.dt966-chips [58,246 274x48] pad(4px 2px) mar(0px) gap(8px) pos(static) f14px
+              button.dt966-pill.dt966-pill-main [60,250 118x40] pad(0px 15px) mar(0px) gap(7px) pos(static) f13.5px
+              button.dt966-pill [186,250 115x40] pad(0px 15px) mar(0px) gap(7px) pos(static) f13.5px
+            button.dt966-orb [340,250 40x40] pad(0px) mar(0px) gap(normal) pos(static) f12px
+        section#dt962-pulso.dt962-pulso [10,304 370x107] pad(8px 11px) mar(0px 0px 10px) gap(7px) pos(static) f14px
+          div.dt962-pulso-row [22,313 346x89] pad(0px) mar(0px) gap(6px 8px) pos(static) f14px
+            span.dt962-clima.neu [22,320 71x26] pad(0px 10px) mar(0px) gap(normal) pos(static) f11px "Neutro"
+            div.dt962-pills [22,359 346x43] pad(0px) mar(0px) gap(6px) pos(static) f14px
+              span.dt962-pill.neu [22,359 82x43] pad(5px 4px) mar(0px) gap(6px) pos(static) f11px
+              span.dt962-pill.neu [110,359 82x43] pad(5px 4px) mar(0px) gap(6px) pos(static) f11px
+              span.dt962-pill.neu [198,359 82x43] pad(5px 4px) mar(0px) gap(6px) pos(static) f11px
+              span.dt962-pill.neu [286,359 82x43] pad(5px 4px) mar(0px) gap(6px) pos(static) f11px
+            button.dt962-cart-btn [264,313 104x40] pad(0px 12px) mar(0px) gap(normal) pos(static) f12px "Carteira (1)"
+        div#cotbox.market-quotes [10,421 370x372] pad(0px 0px 88px) mar(0px) gap(16px) pos(static) f14px
+          div.market-tools [10,421 370x40] pad(0px) mar(0px 0px 8px) gap(6px) pos(static) f14px
+            label.market-search [10,421 184x40] pad(0px) mar(0px) gap(normal) pos(static) f13px
+              input [10,421 184x40] pad(0px 14px) mar(0px) gap(normal) pos(static) f16px ""
+            button [200,421 40x40] pad(0px) mar(0px) gap(normal) pos(static) f16px "↻"
+            label.market-order [246,421 134x40] pad(0px) mar(0px) gap(normal) pos(static) f13px
+              select [246,421 134x40] pad(0px 12px) mar(0px) gap(normal) pos(static) f16px
+          div.market-summary [14,469 362x28] pad(0px) mar(0px 4px 6px) gap(normal) pos(static) f11.5px "2 ativos"
+          div.market-results [10,503 370x120] pad(0px) mar(0px) gap(normal) pos(static) f14px
+            div.cql [10,503 370x120] pad(0px) mar(0px) gap(normal) pos(static) f14px
+              div.cqr [10,503 370x60] pad(10px 4px) mar(0px) gap(1px 11px) pos(static) f14px
+              div.cqr [10,563 370x60] pad(10px 4px) mar(0px) gap(1px 11px) pos(static) f14px
+          details.market-sources [10,637 370x68] pad(11px 13px) mar(14px 0px 0px) gap(normal) pos(static) f13px
+            summary [24,649 342x44] pad(0px) mar(0px) gap(normal) pos(static) f13.5px "Fontes e ferramentas"
+            p [24,706 342x73] pad(0px) mar(13px 0px) gap(normal) pos(static) f13px "Profit para ativos da B3"
+            button [24,792 315x40] pad(0px 14px) mar(0px) gap(normal) pos(static) f12.5px "Abrir gráficos e compara"
+            button [24,832 123x40] pad(0px 14px) mar(0px) gap(normal) pos(static) f12.5px "Long & Short"
+div#ptr [175,-4 38x38] pad(0px) mar(0px 0px 0px -20px) gap(normal) pos(fixed) f18px
+  span [190,1 9x28] pad(0px) mar(0px) gap(normal) pos(static) f18px "↓"
+nav#v4-bnav [0,779 390x65] pad(8px) mar(0px) gap(normal) pos(fixed) f15px
+  button [8,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [29,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [70,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [91,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [133,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [153,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [195,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [216,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [257,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [278,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button.on [320,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [340,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
