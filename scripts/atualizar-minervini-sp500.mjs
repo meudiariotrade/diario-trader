@@ -12,6 +12,7 @@ const require=createRequire(import.meta.url);
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const Engine=require('../src/analysis/tecnico-engine.js');
 const Canon=require('../src/analysis/estrategias-canonicas-v1585.js');
+import {completarSepa} from './minervini-sepa.mjs';
 const OUT=path.resolve(process.env.MINERVINI_SAIDA||path.join(__dirname,'../dados-publicos/minervini-sp500.json'));
 const LISTA='https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv';
 const WORKER='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/tecnico-candles?market=US&tf=1d&ticker=';
@@ -151,6 +152,43 @@ async function worker(sym){
  }catch{return null}
 }
 
+// v1629: balanço trimestral na SEC (direto, ou pela borda Cloudflare se a SEC recusar) só das ações 8/8.
+const SEC_UA={'User-Agent':'DiarioTraderQuant/1.0 (contato@diariotrader.app)',Accept:'application/json'};
+const SEC_BORDA='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/sec-xbrl?cik=';
+async function mapaCik(){
+ const m={};
+ try{const loc=JSON.parse(fs.readFileSync(path.join(__dirname,'../dados-publicos/sec-fundamentos.json'),'utf8'));for(const [t,v] of Object.entries(loc.tickers||{}))if(v?.cik)m[t.toUpperCase()]=String(v.cik).padStart(10,'0')}catch{}
+ try{const r=await fetch('https://www.sec.gov/files/company_tickers.json',{headers:SEC_UA,signal:AbortSignal.timeout(20000)});if(r.ok)for(const v of Object.values(await r.json()))if(v?.ticker&&v?.cik_str)m[String(v.ticker).toUpperCase()]??=String(v.cik_str).padStart(10,'0')}catch{}
+ return m;
+}
+async function fatosSec(cik,estado){
+ if(!estado.borda){
+  try{
+   const r=await fetch('https://data.sec.gov/api/xbrl/companyfacts/CIK'+cik+'.json',{headers:SEC_UA,signal:AbortSignal.timeout(30000)});
+   if(r.ok)return (await r.json())?.facts||null;
+   if(r.status===403||r.status===429){estado.borda=true;console.log('SEC direta recusou ('+r.status+'); usando a borda Cloudflare')}
+   else if(r.status===404)return null;
+  }catch{}
+ }
+ try{const r=await fetch(SEC_BORDA+cik,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(30000)});if(r.ok)return (await r.json())?.facts||null}catch{}
+ return null;
+}
+async function etapasSepa(out,lista){
+ const oito=out.ativos.filter(a=>a.score===8);
+ const candles=new Map(lista.filter(a=>a.candles).map(a=>[a.t,a.candles]));
+ let spy=await yahoo('SPY');if(spy)spy=semBarraAberta(spy);
+ const ciks=await mapaCik(),fatos=new Map(),estado={};
+ for(const a of oito){
+  const cik=ciks[a.t]||ciks[a.t.replace(/\./g,'-')];
+  if(!cik)continue;
+  const f=await fatosSec(cik,estado);
+  if(f)fatos.set(a.t,f);
+  await sleep(130);
+ }
+ console.log(`SEC: balanço de ${fatos.size} das ${oito.length} ações 8/8.`);
+ return completarSepa(out,{fatos,candles,spy});
+}
+
 async function main(){
  const csv=await (await fetch(LISTA,{signal:AbortSignal.timeout(20000)})).text();
  let lista=parseCsv(csv).filter(x=>x.Symbol).map(x=>({t:x.Symbol.toUpperCase(),nome:x.Security,setor:SETORES[x['GICS Sector']]||x['GICS Sector']||'Outros'}));
@@ -167,6 +205,7 @@ async function main(){
   }
  }));
  const out=avaliar(lista);
+ await etapasSepa(out,lista);
  console.log(`S&P 500: ${out.universo} ações, ${out.comDados} com 1 ano de histórico, ${out.passam8} passam nas 8/8. Fechamento ${out.fechamento}.`);
  for(const s of out.setores)console.log(`  ${s.setor}: ${s.n} — ${s.tickers.join(', ')}`);
  const ver=['AAPL','NVDA','GOOGL','TSLA','MSFT','AMZN','META','PLTR','V','DIS','ABNB'];
@@ -174,6 +213,9 @@ async function main(){
  const comPlano=out.ativos.filter(x=>x.score===8&&x.plano);
  console.log(`Plano SEPA em ${comPlano.length} de ${out.passam8}:`);
  for(const x of comPlano.slice(0,8))console.log(`  ${x.t}: entrada ${x.plano.entrada} stop ${x.plano.stop} alvo ${x.plano.alvo} (${x.plano.rr}x risco)${x.plano.vcp?' VCP':''}${x.plano.rompeu?' rompeu':''}`);
+ const sp=out.sepa;
+ console.log(`SEPA completo: ${sp.funil.trendTemplate} no Trend Template → ${sp.funil.fundamentos} com lucro e receita → ${sp.funil.pontoCompra} no ponto de compra → ${sp.funil.completo} com o mercado em alta (${sp.mercado.ok?'S&P 500 em alta':sp.mercado.motivo}). Sem balanço: ${sp.funil.semFundamentos}. Setores líderes: ${sp.lideres.join(', ')}.`);
+ for(const x of out.ativos.filter(a=>a.sepa?.etapas?.[1]).slice(0,12))console.log(`  ${x.t}: lucro ${x.sepa.fund.lucro??x.sepa.fund.lucroStatus}% receita ${x.sepa.fund.receita}% (${x.sepa.fund.trimestre}) · pivô ${x.sepa.entrada.distPivo}% · ${x.sepa.completo?'COMPLETO':x.sepa.motivo}`);
  if(falhas.length)console.log('Sem dados: '+falhas.join(', '));
  if(out.comDados<Math.floor(out.universo*.9)&&!LIMITE)throw new Error('Menos de 90% das ações com dados; arquivo anterior mantido.');
  if(PREVIA&&!process.env.MINERVINI_SAIDA){console.log('Prévia: arquivo não gravado.');return}
