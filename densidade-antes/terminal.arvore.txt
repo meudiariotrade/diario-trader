@@ -1,0 +1,71 @@
+div#bbg-root [0,0 390x1435] pad(0px) mar(0px) gap(normal) pos(static) f12px
+  header.bbg-top [0,0 390x107] pad(0px) mar(0px) gap(normal) pos(static) f12px
+    div#bbg-fn-bar.bbg-keys-row [0,0 390x30] pad(4px 6px) mar(0px) gap(4px) pos(static) f12px
+      button.bk.k-blue.active [123,5 36x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "GIP"
+      button.bk.k-blue [163,5 29x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "HS"
+      button.bk.k-amber [196,5 76x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "LAUNCHPAD"
+      button.bk.k-amber [287,5 36x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "WEI"
+      button.bk.k-amber [327,5 42x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "CMDS"
+      button.bk.k-amber [373,5 42x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "WCRS"
+      button.bk.k-amber [420,5 29x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "WB"
+      button.bk.k-amber [453,5 56x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "CRIPTO"
+      button.bk.k-blue [524,5 42x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "MAPA"
+      button.bk.k-blue [570,5 49x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "COPOM"
+      button.bk.k-red [623,5 36x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "TOP"
+      button.bk.k-red [663,5 36x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "ECO"
+      button.bk.k-red [714,5 49x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "PULSO"
+      button.bk.k-red [767,5 49x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "FLUXO"
+      button.bk.k-purple [820,5 36x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "GEX"
+      button.bk.k-green [860,5 49x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "FICHA"
+      button.bk.k-green [913,5 82x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "BIBLIOTECA"
+      button.bk.k-slate [1010,5 36x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "REL"
+      button.bk.k-slate [1050,5 42x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "HIST"
+      button.bk.k-slate [1096,5 36x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "CEN"
+      button.bk.k-slate [1136,5 42x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "PESQ"
+      button.bk.k-green [1194,5 42x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "MOST"
+      button.bk.k-green [1240,5 42x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "IMAP"
+      button.bk.k-blue [1287,5 42x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "ECST"
+      button.bk.k-amber [1333,5 36x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "ADR"
+      button.bk.k-purple [1373,5 42x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "OMON"
+      button.bk.k-green [1420,5 36x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "EQS"
+      button.bk.k-green [1459,5 36x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "FII"
+      button.bk.k-red [1499,5 42x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "EVTS"
+      div.bbg-keys-right [1546,4 330x21] pad(0px 0px 0px 8px) mar(0px) gap(6px) pos(static) f12px
+        button#bbg-refresh.bbg-util-btn [1639,4 85x21] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "↻ Atualizar"
+        button#bbg-reset-split.bbg-util-btn [1730,4 73x21] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "↺ Janelas"
+        button#bbg-back-diario.bbg-util-btn [1809,5 66x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "← Diário"
+    div.bbg-cmd-row [0,30 390x76] pad(4px 6px) mar(0px) gap(5px) pos(static) f12px
+      div.bbg-cmd-wrap [6,34 378x24] pad(0px) mar(0px) gap(normal) pos(relative) f12px
+        input#bbg-cmd-input [28,35 307x22] pad(4px 6px 4px 0px) mar(0px) gap(normal) pos(static) f12px ""
+        button#bbg-cmd-go.bbg-go-btn [335,35 48x22] pad(4px 10px) mar(0px) gap(normal) pos(static) f11px "GO ↵"
+      div#bbg-quick-tickers.bbg-quick-tickers [6,63 378x20] pad(0px) mar(0px) gap(4px) pos(static) f12px
+        button.bbg-qt.on [6,63 41x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "IBOV"
+        button.bbg-qt [51,63 48x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "PETR4"
+        button.bbg-qt [103,63 48x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "VALE3"
+        button.bbg-qt [154,63 54x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "USDBRL"
+        button.bbg-qt [212,63 35x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "DXY"
+        button.bbg-qt [251,63 35x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "SPX"
+        button.bbg-qt [290,63 48x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "US10Y"
+        button.bbg-qt [341,63 35x20] pad(3px 7px) mar(0px) gap(normal) pos(static) f10.5px "BTC"
+  main#bbg-workspace [0,107 390x1328] pad(0px) mar(0px) gap(normal) pos(relative) f12px
+    div.split-h [0,107 390x1328] pad(0px) mar(0px) gap(normal) pos(static) f12px
+      div#sp-gip-l.split-pane [0,107 390x453] pad(0px) mar(0px) gap(normal) pos(static) f12px
+        section.pane [0,107 390x453] pad(0px) mar(0px) gap(normal) pos(static) f12px
+          div.pane-hd [0,108 390x71] pad(5px 9px) mar(0px) gap(8px) pos(static) f12px
+            div.pane-tools [153,113 228x60] pad(0px) mar(0px) gap(4px) pos(static) f12px
+          div.gip-ohlc [0,179 390x60] pad(6px 8px) mar(0px) gap(8px 14px) pos(static) f12px
+            span.gip-sym [8,187 40x22] pad(0px) mar(0px) gap(normal) pos(static) f16px "IBOV"
+            span.gip-px [140,185 76x24] pad(0px) mar(0px) gap(normal) pos(static) f18px "165.061"
+          div.gip-canvas-wrap [0,239 390x320] pad(0px) mar(0px) gap(normal) pos(relative) f12px
+            canvas#gip-canvas [0,239 390x320] pad(0px) mar(0px) gap(normal) pos(static) f12px ""
+            div.gip-stats-box [6,245 160x88] pad(4px 7px) mar(0px) gap(normal) pos(absolute) f10px
+      div#sp-gip-r.split-pane [0,560 390x875] pad(0px) mar(0px) gap(normal) pos(static) f12px
+        div.split-v [0,560 390x875] pad(0px) mar(0px) gap(normal) pos(static) f12px
+          div#sp-gip-rt.split-pane [0,560 390x536] pad(0px) mar(0px) gap(normal) pos(static) f12px
+            section.pane [0,560 390x536] pad(0px) mar(0px) gap(normal) pos(static) f12px
+              div.pane-hd [0,561 390x28] pad(5px 9px) mar(0px) gap(8px) pos(static) f12px
+              div.pane-body [0,589 390x506] pad(0px) mar(0px) gap(normal) pos(relative) f12px
+          div#sp-gip-rb.split-pane [0,1096 390x339] pad(0px) mar(0px) gap(normal) pos(static) f12px
+            section.pane [0,1096 390x339] pad(0px) mar(0px) gap(normal) pos(static) f12px
+              div.pane-hd [0,1097 390x28] pad(5px 9px) mar(0px) gap(8px) pos(static) f12px
+              div.pane-body [0,1125 390x309] pad(0px) mar(0px) gap(normal) pos(relative) f12px
