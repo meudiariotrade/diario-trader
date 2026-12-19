@@ -135,8 +135,9 @@ test('v1298: agenda nova (fim de semana e Jornal do Pregão) sem mexer nas 16 ro
   assert.ok(nomes('2026-12-05T12:30:00Z').includes('jornal-fds'), 'Sábado 09h30 BRT');
   assert.ok(nomes('2026-12-06T21:30:00Z').includes('jornal-fds'), 'Domingo 18h30 BRT');
   assert.ok(!nomes('2026-12-07T21:30:00Z').includes('jornal-fds'), 'Segunda não');
-  assert.ok(nomes('2026-12-07T10:50:00Z').includes('jornal-pregao'));
-  assert.ok(!nomes('2026-12-05T10:50:00Z').includes('jornal-pregao'));
+  assert.ok(!nomes('2026-12-07T10:50:00Z').includes('jornal-pregao'), 'v1627: Jornal do Pregão antigo saiu da agenda');
+  assert.ok(!nomes('2026-12-07T11:10:00Z').includes('jornal-pregao-retentativa'));
+  assert.equal(JOBS_EXTRA_V1298.length, 2);
   const fds = JOBS_EXTRA_V1298.find((j) => j.name === 'jornal-fds');
   assert.deepEqual(fds.body, { acao: 'jornal_agendado', fds: true });
   const rc = fs.readFileSync('supabase/functions/rotina-cron/index.ts', 'utf8');

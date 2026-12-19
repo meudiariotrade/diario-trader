@@ -12,6 +12,9 @@
     "AGENDA_PREFLIGHT_ENABLED": "0",
     "AGENDA_PREFLIGHT_FAST_V934": "0"
   },
+  "ai": {
+    "binding": "AI"
+  },
   "services": [
     {
       "binding": "SELF",
