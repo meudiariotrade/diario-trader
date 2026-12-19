@@ -7,10 +7,13 @@ permissions:
 jobs:
   diag:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node scripts/diag-ipca-1211.mjs
+      - run: node scripts/diag-workers-ai-1219.mjs
+        env:
+          CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_TOK: ${{ secrets.CLOUDFLARE_API_TOKEN }}
