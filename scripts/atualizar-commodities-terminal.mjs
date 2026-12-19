@@ -85,6 +85,28 @@ export const EIA_SERIES = Object.freeze([
 ]);
 
 /* ---------- Cálculos puros (testados) ---------- */
+const MES_CODIGO = 'FGHJKMNQUVXZ';
+const MES_ROT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** Contratos com vencimento explícito dos próximos 14 meses (ex.: CBOT:ZCH2027). A bolsa só devolve os que existem. */
+export function contratosCandidatos(raiz, agora = new Date()) {
+  const out = [];
+  const y0 = agora.getUTCFullYear(), m0 = agora.getUTCMonth();
+  // Depois do dia 10 o contrato do mês corrente já venceu ou está no fim: a curva começa no mês seguinte.
+  for (let i = agora.getUTCDate() > 10 ? 1 : 0; i < 15; i++) {
+    const m = (m0 + i) % 12, y = y0 + Math.floor((m0 + i) / 12);
+    out.push(`${raiz}${MES_CODIGO[m]}${y}`);
+  }
+  return out;
+}
+
+export function lerContrato(sym) {
+  const m = /([FGHJKMNQUVXZ])(\d{4})$/.exec(String(sym || ''));
+  if (!m) return null;
+  const mes = MES_CODIGO.indexOf(m[1]);
+  return { ym: Number(m[2]) * 12 + mes, rot: MES_ROT[mes] + '/' + m[2].slice(2) };
+}
+
 /** Crack 3:2:1 em US$/barril: (2×RB + 1×HO) em US$/galão × 42, menos 3×WTI, dividido por 3. */
 export function crack321(rbGal, hoGal, wtiBbl) {
   const rb = num(rbGal), ho = num(hoGal), cl = num(wtiBbl);
@@ -278,6 +300,41 @@ async function fredCsv(id) {
   } catch (e) { console.warn('[fred]', id, String(e?.message || e)); return []; }
 }
 
+/** Reserva da EIA: tabela histórica semanal da própria EIA (HTML do dnav), quando o FRED recusa. */
+export function lerTabelaEiaSemanal(html) {
+  const out = [];
+  const linhas = String(html || '').split(/<tr[\s>]/i);
+  for (const ln of linhas) {
+    const ym = /(\d{4})-([A-Z][a-z]{2})/.exec(ln);
+    if (!ym) continue;
+    const ano = Number(ym[1]);
+    const cel = [...ln.matchAll(/<td[^>]*>([^<]*)<\/td>/gi)].map((x) => x[1].replace(/&nbsp;/g, ' ').trim());
+    for (let i = 0; i < cel.length - 1; i++) {
+      const d = /^(\d{2})\/(\d{2})$/.exec(cel[i]);
+      const v = Number(String(cel[i + 1]).replace(/,/g, ''));
+      if (d && Number.isFinite(v) && cel[i + 1] !== '') {
+        const mes = Number(d[1]);
+        const anoCerto = (ym[2] === 'Jan' && mes === 12) ? ano - 1 : ano;
+        out.push({ d: `${anoCerto}-${d[1]}-${d[2]}`, v });
+      }
+    }
+  }
+  const visto = new Map();
+  for (const p of out) visto.set(p.d, p);
+  return [...visto.values()].sort((a, b) => a.d.localeCompare(b.d));
+}
+
+async function eiaSemanal(id) {
+  try {
+    const r = await fetch(`https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=${encodeURIComponent(id)}&f=W`, { headers: UA, signal: AbortSignal.timeout(30000) });
+    if (!r.ok) { console.warn('[eia]', id, 'HTTP', r.status); return []; }
+    const html = await r.text();
+    const serie = lerTabelaEiaSemanal(html);
+    if (PREVIA) console.log('[eia]', id, html.length, 'bytes', serie.length, 'semanas', JSON.stringify(serie.slice(-2)));
+    return serie;
+  } catch (e) { console.warn('[eia]', id, String(e?.message || e)); return []; }
+}
+
 async function yahooDiario(sym) {
   for (const host of ['query1', 'query2']) {
     try {
@@ -335,15 +392,20 @@ async function main() {
   }
 
   // 2) Curvas M1→M4, energia e complexo soja (um pedido só de fechamento)
-  const curvaSyms = CURVAS.flatMap((c) => [1, 2, 3, 4].map((n) => `${c.raiz}${n}!`));
+  const curvaSyms = CURVAS.flatMap((c) => contratosCandidatos(c.raiz, agora));
   const extraSyms = ['NYMEX:RB1!', 'NYMEX:HO1!', 'NYMEX:CL1!', 'CBOT:ZL1!', 'CBOT:ZM1!', 'CBOT:ZS1!'];
   const termSyms = [...TERMOMETRO.global, ...TERMOMETRO.brasil].map((x) => x.s).concat(TERMOMETRO.amplitude);
   const fech = await tvScan([...new Set([...curvaSyms, ...extraSyms, ...termSyms])], ['close', 'change']);
   const pxTv = (s) => num(fech[s]?.close);
-  if (PREVIA) console.log('[curvas] retornaram:', curvaSyms.filter((s) => fech[s]).join(' ') || 'nenhum', '| faltaram:', curvaSyms.filter((s) => !fech[s]).join(' '));
+  if (PREVIA) console.log('[curvas] retornaram:', curvaSyms.filter((s) => fech[s]).join(' ') || 'nenhum');
   const curvas = {};
   for (const c of CURVAS) {
-    const pontos = [1, 2, 3, 4].map((n) => ({ rot: 'M' + n, simbolo: `${c.raiz}${n}!`, preco: pxTv(`${c.raiz}${n}!`) })).filter((p) => p.preco > 0);
+    const pontos = contratosCandidatos(c.raiz, agora)
+      .map((sym) => ({ sym, info: lerContrato(sym) }))
+      .filter((x) => x.info && pxTv(x.sym) > 0)
+      .sort((a, b) => a.info.ym - b.info.ym)
+      .slice(0, 5)
+      .map((x) => ({ rot: x.info.rot, simbolo: x.sym, preco: pxTv(x.sym) }));
     if (pontos.length >= 2) curvas[c.id] = { unidade: c.unidade, pontos, estrutura: estruturaCurva(pontos) };
   }
   const rb = pxTv('NYMEX:RB1!'), ho = pxTv('NYMEX:HO1!'), cl = pxTv('NYMEX:CL1!');
@@ -359,7 +421,9 @@ async function main() {
   // 3) EIA (FRED) — estoques semanais
   const eia = {};
   for (const e of EIA_SERIES) {
-    const res = resumirEstoques(await fredCsv(e.fred));
+    let serie = await fredCsv(e.fred);
+    if (serie.length < 10) serie = await eiaSemanal(e.fred);
+    const res = resumirEstoques(serie);
     if (res) eia[e.id] = { nome: e.nome, fred: e.fred, ...res };
   }
 
@@ -382,7 +446,7 @@ async function main() {
       tecnico: 'TradingView Scanner (diário e 120 min)',
       curvas: 'TradingView Scanner (contratos contínuos M1–M4)',
       energia: 'TradingView Scanner (NYMEX RB, HO, CL)',
-      eia: 'EIA Weekly Petroleum Status Report via FRED',
+      eia: 'EIA Weekly Petroleum Status Report (FRED ou tabela histórica da EIA)',
       sazonalidade: 'Yahoo Finance (fechamento diário, anos completos)',
       enso: 'NOAA CPC — Oceanic Niño Index (ONI)',
     },
