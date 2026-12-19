@@ -12,8 +12,11 @@ on:
       - .github/workflows/minervini-sp500.yml
   schedule:
     # Dias úteis, depois do fechamento de Nova York (21h UTC no inverno, 20h UTC no verão).
-    # O jornal em imagem também vai ao Telegram nesse horário, só quando há pregão novo (pedido do Luciano em 19/12).
+    # O jornal em imagem também vai ao Telegram nesse horário, uma vez por pregão (pedido do Luciano em 19/12).
     - cron: '20 22 * * 1-5'
+    # Segunda tentativa às 22h20 de Brasília, caso o GitHub atrase a primeira ou o Yahoo ainda não tenha o pregão.
+    # Não repete o envio: dados-publicos/minervini-jornal-enviado.json guarda o último pregão mandado.
+    - cron: '20 1 * * 2-6'
   workflow_dispatch:
     inputs:
       enviar_jornal:
@@ -58,21 +61,25 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "dados(S&P 500): Trend Template de Minervini 8/8 sem dados privados"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          # O deploy também grava no main; tenta de novo se o main andou no meio.
+          for i in 1 2 3 4 5; do
+            if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
+            sleep $((i * 6))
+          done
+          exit 1
       - name: Conferir se há pregão novo para o jornal diário
         id: pregao
         if: github.event_name == 'schedule'
         shell: bash
         run: |
           F=$(jq -r '.fechamento // ""' dados-publicos/minervini-sp500.json)
-          H=$(TZ=America/New_York date +%F)
-          if [ "$F" = "$H" ]; then
+          U=$(jq -r '.fechamento // ""' dados-publicos/minervini-jornal-enviado.json 2>/dev/null || true)
+          if [ -n "$F" ] && [[ "$F" > "$U" ]]; then
             echo "novo=1" >> "$GITHUB_OUTPUT"
-            echo "Pregão de $H na varredura: o jornal vai ao Telegram."
+            echo "Pregão de $F ainda não foi mandado (último: ${U:-nenhum}): o jornal vai ao Telegram."
           else
             echo "novo=0" >> "$GITHUB_OUTPUT"
-            echo "Fechamento na varredura ($F) não é de hoje ($H), sem pregão novo: o jornal não é enviado."
+            echo "Pregão de $F já foi mandado ou não há pregão novo: o jornal não é enviado."
           fi
       - name: Preparar Chromium para o jornal em imagem
         if: github.event_name == 'pull_request' || inputs.enviar_jornal || steps.pregao.outputs.novo == '1'
@@ -102,3 +109,19 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PUB_MARCA: ${{ vars.PUB_MARCA }}
         run: node scripts/minervini-jornal-telegram.mjs --enviar --arquivo=minervini-jornal.png
+      - name: Marcar o pregão mandado (evita jornal repetido)
+        if: (github.event_name == 'workflow_dispatch' && inputs.enviar_jornal) || (github.event_name == 'schedule' && steps.pregao.outputs.novo == '1')
+        shell: bash
+        run: |
+          F=$(jq -r '.fechamento // ""' dados-publicos/minervini-sp500.json)
+          jq -n --arg f "$F" --arg e "$(date -u +%FT%TZ)" '{fechamento:$f, enviadoEm:$e}' > dados-publicos/minervini-jornal-enviado.json
+          git add dados-publicos/minervini-jornal-enviado.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados(S&P 500): jornal do Minervini de $F enviado ao Telegram"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
+            sleep $((i * 6))
+          done
+          exit 1
