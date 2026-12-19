@@ -175,7 +175,11 @@ test('jornal em imagem do Minervini para o Telegram usa a varredura e só envia 
   assert.match(J.legenda(d), /Não é recomendação de compra/);
   const wf = ler('.github/workflows/minervini-sp500.yml');
   assert.match(wf, /if: \(github\.event_name == 'workflow_dispatch' && inputs\.enviar_jornal\) \|\| \(github\.event_name == 'schedule' && steps\.pregao\.outputs\.novo == '1'\)/);
-  assert.match(wf, /TZ=America\/New_York date \+%F/, 'jornal diário só com pregão novo');
+  assert.match(wf, /minervini-jornal-enviado\.json/, 'um jornal por pregão');
+  assert.match(wf, /cron: '20 22 \* \* 1-5'/);
+  assert.match(wf, /cron: '20 1 \* \* 2-6'/, 'segunda tentativa se o GitHub atrasar');
+  assert.match(wf, /\[\[ "\$F" > "\$U" \]\]/);
+  assert.ok((wf.match(/git pull --rebase origin main && git push origin HEAD:main/g) || []).length >= 2, 'tenta de novo se o main andou');
   assert.doesNotMatch(wf, /event_name == 'push'[^\n]*enviar/, 'push no main não manda o jornal');
   assert.match(wf, /--enviar/);
   assert.doesNotMatch(ler('scripts/minervini-jornal-telegram.mjs'), /supabase\.co|createClient/);
