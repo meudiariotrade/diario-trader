@@ -389,8 +389,13 @@
     };
   }
 
+  // v1636: códigos antigos da B3 que já estão no mapa com o código novo
+  // (Embraer EMBJ3, Eletrobras AXIA, Copel CPLE3, BRF incorporada na MBRF3, JBS em BDR).
+  const CODIGOS_ANTIGOS_BR = new Set(['EMBR3', 'ELET3', 'ELET6', 'CPLE6', 'BRFS3', 'JBSS3', 'MRFG3']);
+
   function registrarExtra(tk, nome, mkt) {
     if (!tk || KNOWN_SET.has(tk)) return;
+    if (mkt === 'BR' && CODIGOS_ANTIGOS_BR.has(tk)) return;
     if (mkt === 'BR' && /^[A-Z]{4}(?:3|4|5|6|11)$/.test(tk) && !st.extrasBR.has(tk) && st.extrasBR.size < 60) {
       st.extrasBR.set(tk, { tk, nome: nome || tk, w: 10 });
     } else if (mkt === 'US' && /^[A-Z]{1,5}$/.test(tk) && !st.extrasUS.has(tk) && st.extrasUS.size < 60) {
@@ -633,8 +638,10 @@
   function montarSetoresComExtras() {
     const base = SETORES.slice();
     if (st.densidade === 'ALL') {
-      if (st.extrasBR.size) base.push({ id: 'b3-outros', market: 'BR', label: 'B3 · OUTROS ATIVOS', ativos: [...st.extrasBR.values()] });
-      if (st.extrasUS.size) base.push({ id: 'us-outros', market: 'US', label: 'EUA · OUTROS ATIVOS', ativos: [...st.extrasUS.values()] });
+      const comCotacao = (m) => [...m.values()].filter((a) => { const q = st.quotes.get(a.tk); return q && (q.px > 0 || Number.isFinite(q.chg)); });
+      const br = comCotacao(st.extrasBR), us = comCotacao(st.extrasUS);
+      if (br.length) base.push({ id: 'b3-outros', market: 'BR', label: 'B3 · OUTROS ATIVOS', ativos: br });
+      if (us.length) base.push({ id: 'us-outros', market: 'US', label: 'EUA · OUTROS ATIVOS', ativos: us });
     }
     return base;
   }
@@ -703,6 +710,7 @@
 @media(min-width:640px){.mc1599-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 @media(min-width:1024px){.mc1599-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}}
 @media(min-width:1400px){.mc1599-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
+@media(min-width:1024px){.mc1599-grid.mc1636-mas{grid-auto-rows:2px;grid-auto-flow:row dense;row-gap:0;align-items:start}.mc1599-grid.mc1636-mas>.mc1599-sec{margin-bottom:10px;align-self:start}.mc1599-grid>.mc1599-sec.mc1636-largo{grid-column:span 2}}
 .mc1599-sec{background:rgba(15,20,30,.55);border:1px solid rgba(148,163,184,.14);border-radius:10px;padding:6px}
 .mc1599-shd{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:800;letter-spacing:.5px;color:#94a3b8;padding:0 2px 5px;text-transform:uppercase}
 #mc1599-root .mc1599-tiles{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;width:100%!important;box-sizing:border-box!important}
@@ -769,7 +777,7 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
               return c ? s / c : null;
             })();
             const sCls = medSec > 0 ? 'color:#4ade80' : medSec < 0 ? 'color:#f87171' : '';
-            return `<section class="mc1599-sec" data-mc-sec="${sec.id}">
+            return `<section class="mc1599-sec${sec.ativos.length >= 20 ? ' mc1636-largo' : ''}" data-mc-sec="${sec.id}">
               <div class="mc1599-shd"><span>${esc(sec.label)} (${sec.ativos.length})</span><span style="${sCls}">${fmtChg(medSec)}</span></div>
               <div class="mc1599-tiles" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%;box-sizing:border-box">${sec.ativos.map((a, idx) => {
                 const q = st.quotes.get(a.tk);
@@ -811,6 +819,27 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
     </div>`;
   }
 
+  // v1636: no PC cada bloco ocupa só a altura dele, e o seguinte sobe para o espaço livre.
+  function arrumarGrade() {
+    const grid = doc.querySelector('#mc1599-root .mc1599-grid');
+    if (!grid) return;
+    const pc = (root.innerWidth || 0) >= 1024;
+    grid.classList.toggle('mc1636-mas', pc);
+    for (const sec of grid.querySelectorAll('.mc1599-sec')) {
+      sec.style.gridRowEnd = '';
+      if (!pc) continue;
+      const h = sec.getBoundingClientRect().height;
+      if (h > 0) sec.style.gridRowEnd = 'span ' + Math.ceil((h + 10) / 2);
+    }
+  }
+  let arrumarPend = 0;
+  const agendarGrade = () => {
+    if (arrumarPend) return;
+    arrumarPend = 1;
+    (root.requestAnimationFrame || setTimeout)(() => { arrumarPend = 0; arrumarGrade(); });
+  };
+  if (root.addEventListener) root.addEventListener('resize', agendarGrade);
+
   function atualizarDOM(preservarFocoBusca) {
     const el = doc.getElementById('mc1599-root');
     if (!el) return;
@@ -827,6 +856,7 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
       if (inp) { inp.focus(); try { inp.setSelectionRange(selStart, selStart); } catch {} }
     }
     if (st.modoTV) montarWidgetTV();
+    else agendarGrade();
   }
 
   function atualizarTileIncremental(tk) {
@@ -1000,6 +1030,7 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
     lerCachesLocais();
     if (st.modoTV) montarWidgetTV();
     else {
+      agendarGrade();
       carregarRemoto(false);
       iniciarBinanceWS();
       if (!st.timer) {

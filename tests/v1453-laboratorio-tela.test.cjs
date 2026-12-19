@@ -87,10 +87,11 @@ test('v1453 E2E: Laboratório sem corte lateral no iPhone e no PC', { skip: !tem
             const cards = [...document.querySelectorAll('#lab1445 .lab-card')].map((c) => c.getBoundingClientRect().right);
             return { overflow: document.documentElement.scrollWidth - innerWidth, boxRight: box.right, maxCard: Math.max(...cards), vw: innerWidth };
           }, resultadoFalso());
-          await page.locator('#lab1445').screenshot({ path: 'test-results/v1453-lab-' + nome + '.png' });
+          await page.locator('#lab1445').screenshot({ path: 'test-results/v1453-lab-' + nome + '.png', timeout: 8000 });
           break;
         } catch (e) {
-          if (tentativa >= 4 || !/not attached/i.test(String(e?.message))) throw e;
+          /* v1636: se o app redesenhar durante a foto, o laboratório some e a espera estoura o tempo; monta de novo. */
+          if (tentativa >= 4 || !/not attached|Timeout|waiting for locator/i.test(String(e?.message))) throw e;
         }
       }
       assert.ok(r.overflow <= 1, nome + ': página sem rolagem lateral (' + r.overflow + 'px)');
