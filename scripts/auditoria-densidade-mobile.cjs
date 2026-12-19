@@ -120,7 +120,13 @@ async function auditar(browser, base) {
     const j = r.ok ? await r.json() : null;
     if (j && Array.isArray(j.indices) && j.indices.length) {
       const txt = JSON.stringify({ ...j, _cachedAt: Date.now() });
-      await ctx.addInitScript((v) => { for (const k of ['diario-extremos-cache-v1456', 'diario-demo-v286:diario-extremos-cache-v1456']) { try { localStorage.setItem(k, v); } catch {} } }, txt);
+      // O modo demonstração troca o fetch por um que recusa a rede; aqui só /v1/extremos responde com a leitura real.
+      await ctx.addInitScript((v) => {
+        const fixa = (u) => /\/v1\/extremos/.test(String(typeof u === 'string' ? u : u?.url || ''));
+        const resp = () => Promise.resolve(new Response(v, { status: 200, headers: { 'content-type': 'application/json' } }));
+        let atual = window.fetch.bind(window);
+        Object.defineProperty(window, 'fetch', { configurable: true, get: () => (u, o) => (fixa(u) ? resp() : atual(u, o)), set: (f) => { atual = f; } });
+      }, txt);
       console.log('termômetros: cache semeado com', j.indices.length, 'índices');
     }
   } catch (e) { console.log('termômetros sem cache:', e.message); }
