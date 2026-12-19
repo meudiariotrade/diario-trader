@@ -300,7 +300,8 @@
   /* Hipóteses econômicas (não comprovadas) de setores sensíveis; a ligação contratual ou medida tem prioridade. */
   const SETORES = { juros: /varejo|consumo|constru|imobili|utilidade|el[eé]tric|saneamento|banco|financ/i, dolar: /papel|celulose|minera|petr[oó]leo|g[aá]s|frigor|alimentos|siderur|agro|a[eé]rea/i, inflacao: /varejo|consumo|el[eé]tric|saneamento|rodovia|concess/i, juros_eua: /tecnologia|software|growth/i };
   function leituraMacro(o = {}) {
-    const M = o.macro !== undefined ? o.macro : w.DiarioMacroFiscal || null;
+    let M = o.macro !== undefined ? o.macro : w.DiarioMacroFiscal || null;
+    try { if (typeof M === 'function') M = M() || null; } catch { M = null; } // v1637: função ou objeto
     if (!M) return { disponivel: false, motivo: 'Dados macro ainda não carregados no aparelho.', indicadores: [], mudancas: [] };
     const indicadores = [], mudancas = [];
     for (const d of MACRO) {
