@@ -3717,24 +3717,80 @@
       const v = pw > 0 ? ok.reduce((s, x) => s + x.v * x.part, 0) / pw : null;
       return { nome, arr: arr.sort((a, b) => b.part - a.part), peso: arr.reduce((s, x) => s + x.part, 0), v, pts: ok.reduce((s, x) => s + x.pts, 0) };
     }).sort((a, b) => b.peso - a.peso);
-    const blocos = setores.map((s) => `<div class="v1630-imap-set" style="flex:${Math.max(4, s.peso).toFixed(2)} 1 ${Math.max(180, Math.round(s.peso * 14))}px">
-      <div class="v1630-imap-hd"><b>${E(s.nome)}</b><span class="num">${fmtN(s.peso, 1)}% do índice · <span class="${clsChg(s.v)}">${s.v != null ? fmtPct(s.v, 2) : '—'}</span></span></div>
-      <div class="v1630-imap-tiles">${s.arr.map((x) => `<button type="button" class="v1630-tile" data-open-tk="${E(x.t)}" style="flex:${Math.max(0.6, x.part).toFixed(2)} 1 ${Math.max(58, Math.round(Math.sqrt(x.part) * 52))}px;${heatColor(x.v)}" title="${E(x.t)} · peso ${fmtN(x.part, 2)}%"><b>${E(x.t)}</b><span class="num">${x.v != null ? fmtPct(x.v, 2) : '—'}</span></button>`).join('')}</div>
-    </div>`).join('');
+    const W = 190, H = 100;
+    const blocos = squarify(setores.map((s) => ({ valor: Math.max(s.peso, 0.4), s })), 0, 0, W, H).map((r) => {
+      const s = r.item.s;
+      const area = (r.w * r.h) / (W * H);
+      const ih = Math.max(r.h - 4.5, 1);
+      const tiles = squarify(s.arr.map((x) => ({ valor: Math.max(x.part, 0.05), x })), 0, 0, r.w, ih).map((t) => {
+        const x = t.item.x;
+        const frac = (t.w * t.h) / (W * H);
+        const tam = frac > 0.012 ? 'g' : frac > 0.004 ? 'm' : frac > 0.0015 ? 'p' : 'xs';
+        return `<button type="button" class="v1630-tile v1636-t-${tam}" data-open-tk="${E(x.t)}" style="left:${(t.x / r.w * 100).toFixed(3)}%;top:${(t.y / ih * 100).toFixed(3)}%;width:${(t.w / r.w * 100).toFixed(3)}%;height:${(t.h / ih * 100).toFixed(3)}%;${heatColor(x.v)}" title="${E(x.t)} · ${x.v != null ? fmtPct(x.v, 2) : '—'} · peso ${fmtN(x.part, 2)}%"><b>${E(x.t)}</b><span class="num">${x.v != null ? fmtPct(x.v, 2) : '—'}</span></button>`;
+      }).join('');
+      return `<div class="v1630-imap-set${area < 0.04 ? ' v1636-set-p' : ''}" style="left:${(r.x / W * 100).toFixed(3)}%;top:${(r.y / H * 100).toFixed(3)}%;width:${(r.w / W * 100).toFixed(3)}%;height:${(r.h / H * 100).toFixed(3)}%">
+      <div class="v1630-imap-hd"><b>${E(s.nome)}</b><span class="num">${fmtN(s.peso, 1)}% · <span class="${clsChg(s.v)}">${s.v != null ? fmtPct(s.v, 2) : '—'}</span></span></div>
+      <div class="v1630-imap-tiles">${tiles}</div>
+    </div>`;
+    }).join('');
+    const comPts = c.ok.filter((x) => x.pts != null).sort((a, b) => b.pts - a.pts);
+    const linhaPts = (x) => `<tr><td class="tk"><button type="button" class="pbtn" data-open-tk="${E(x.t)}">${E(x.t)}</button></td><td class="flat" style="font-size:10.5px">${E(setorB3(x.t))}</td><td class="num ${clsChg(x.v)}">${fmtPct(x.v, 2)}</td><td class="num ${clsChg(x.pts)}">${x.pts > 0 ? '+' : ''}${fmtN(x.pts, 0)}</td></tr>`;
+    const sobem = comPts.filter((x) => x.pts > 0).slice(0, 6), caem = comPts.filter((x) => x.pts < 0).slice(-6).reverse();
+    const altas = c.ok.filter((x) => x.v > 0).length, baixas = c.ok.filter((x) => x.v < 0).length;
     return `<div class="dt-desk-grid" style="grid-template-columns:1fr 300px">
       <div class="dt-desk-col"><section class="pane dt-pane-grow">
         <div class="pane-hd"><div class="pane-title">IMAP · Mapa de calor do Ibovespa por setor</div><span class="pane-badge">${c.ok.length}/${c.itens.length} ações · ${E(c.fontes.join(' + ') || '—')}</span></div>
-        <div class="pane-body"><div class="v1630-imap">${blocos}</div>
+        <div class="pane-body v1636-imap-body"><div class="v1630-imap">${blocos}</div>
         <div class="mut v1630-nota">Tamanho pelo peso na carteira teórica da B3 (${E(c.data || '')}); setor pela participação nos índices setoriais da B3 (petróleo e gás separados). Cor pela variação do dia: verde alta, vermelho queda, até ±3%.</div></div>
       </section></div>
       <div class="dt-desk-col dt-pc-only">
-        <section class="pane" style="flex:1;min-height:0">
-          <div class="pane-hd"><div class="pane-title">Setores no dia</div></div>
+        <section class="pane">
+          <div class="pane-hd"><div class="pane-title">Setores no dia</div><span class="pane-badge">${altas} sobem · ${baixas} caem</span></div>
           <div class="pane-body">${barrasHtml(setores.map((s) => ({ rot: s.nome, v: s.v })), { fmt: (v) => fmtPct(v, 2) })}
           <table class="bbg-tbl" style="margin-top:8px"><thead><tr><th>Setor</th><th class="num">Peso</th><th class="num">Pontos</th></tr></thead><tbody>${setores.map((s) => `<tr><td class="tk">${E(s.nome)}</td><td class="num">${fmtN(s.peso, 1)}%</td><td class="num ${clsChg(s.pts)}">${s.pts > 0 ? '+' : ''}${fmtN(s.pts, 0)}</td></tr>`).join('')}</tbody></table></div>
         </section>
+        <section class="pane dt-pane-grow">
+          <div class="pane-hd"><div class="pane-title">Quem mais move o índice</div><span class="pane-badge">pontos</span></div>
+          <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Ação</th><th>Setor</th><th class="num">Dia</th><th class="num">Pontos</th></tr></thead><tbody>${sobem.map(linhaPts).join('')}${caem.length ? '<tr><td colspan="4" style="height:6px;padding:0"></td></tr>' : ''}${caem.map(linhaPts).join('')}</tbody></table></div>
+        </section>
       </div>
     </div>`;
+  }
+
+  // Treemap "squarified" (Bruls et al.): preenche o retângulo inteiro, sem sobra.
+  function squarify(itens, x0, y0, w0, h0) {
+    const tot = itens.reduce((a, b) => a + b.valor, 0);
+    if (!tot || w0 <= 0 || h0 <= 0) return [];
+    const esc = (w0 * h0) / tot;
+    const fila = itens.map((it) => ({ item: it, a: it.valor * esc })).sort((a, b) => b.a - a.a);
+    const out = [];
+    let x = x0, y = y0, w = w0, h = h0;
+    const pior = (linha, lado) => {
+      const s = linha.reduce((a, b) => a + b.a, 0);
+      let m = 0;
+      for (const r of linha) { const q = Math.max((lado * lado * r.a) / (s * s), (s * s) / (lado * lado * r.a)); if (q > m) m = q; }
+      return m;
+    };
+    const fixa = (linha) => {
+      const s = linha.reduce((a, b) => a + b.a, 0);
+      if (w >= h) {
+        const lw = s / h; let yy = y;
+        for (const r of linha) { const rh = r.a / lw; out.push({ item: r.item, x, y: yy, w: lw, h: rh }); yy += rh; }
+        x += lw; w -= lw;
+      } else {
+        const lh = s / w; let xx = x;
+        for (const r of linha) { const rw = r.a / lh; out.push({ item: r.item, x: xx, y, w: rw, h: lh }); xx += rw; }
+        y += lh; h -= lh;
+      }
+    };
+    let linha = [];
+    for (const r of fila) {
+      const lado = Math.min(w, h);
+      if (!linha.length || pior(linha.concat(r), lado) <= pior(linha, lado)) linha.push(r);
+      else { fixa(linha); linha = [r]; }
+    }
+    if (linha.length) fixa(linha);
+    return out;
   }
 
   function renderEcstDesktop() {

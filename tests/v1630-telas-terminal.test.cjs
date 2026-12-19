@@ -66,6 +66,12 @@ test('v1630 MOST e IMAP: pontos pela conta da B3 e setor pelos índices setoriai
   assert.match(imap, /Petróleo e gás/);
   assert.match(imap, /Materiais básicos/);
   assert.doesNotMatch(imap, /undefined|NaN/);
+  // v1636: treemap ocupa a área toda (setores e ações em posição absoluta, sem sobra).
+  const html = m.ws.innerHTML;
+  const areas = [...html.matchAll(/class="v1630-imap-set[^"]*" style="left:([\d.]+)%;top:([\d.]+)%;width:([\d.]+)%;height:([\d.]+)%"/g)].map((x) => (+x[3]) * (+x[4]) / 10000);
+  assert.ok(areas.length >= 3);
+  assert.ok(Math.abs(areas.reduce((a, b) => a + b, 0) - 1) < 0.01);
+  assert.match(texto(html), /Quem mais move o índice/);
 });
 
 test('v1630 ECST, ADR, WB, FLUXO e WEI preenchidos sem NaN', async () => {
