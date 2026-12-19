@@ -10624,4 +10624,6 @@ button.rtq-kpi-link:focus-visible{outline:2px solid #F59E0B;outline-offset:2px}
 @media (min-width:1024px){
   #app [data-intel-etapa2] .i2-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 28px;align-items:start}
   #app [data-intel-etapa2] .i2-col{min-width:0}
+  #app [data-intel-etapa2] [data-intel-2-content],#app [data-intel-etapa2] .i2-cols,#app [data-intel-etapa2] .i2-col :is(p,div){max-width:none!important}
+  #app [data-intel-etapa2] [data-intel-2-content]{width:100%}
 }
