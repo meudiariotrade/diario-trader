@@ -203,6 +203,8 @@ async function executar(nome, request, env, ctx, opcoes) {
   screenersBinding = env?.SCREENERS_INTERNO || null;
   syncBinding = env?.SYNC_INTERNO || null;
   segredoCron = typeof env?.CRON_SECRET === 'string' ? env.CRON_SECRET : '';
+  // v1627: Workers AI (env.AI) para o roteador (ai-router.ts), igual ao diario-trader (v1410). Sem ele o Jornal programado ficava sem IA.
+  globalThis.__CF_AI_V1410 = env?.AI && typeof env.AI.run === 'function' ? env.AI : null;
   globalThis.EdgeRuntime = { waitUntil: (p) => { try { ctx?.waitUntil?.(Promise.resolve(p).catch(() => {})); } catch (_) { /* sem ctx */ } } };
   try {
     const h = await handlerDe(nome);

@@ -40,12 +40,11 @@ export const JOBS_V932=Object.freeze([
  job('rotina-tarde',x=>days(x.d)&&x.h===21&&x.m===20,'rotina-cron',{acao:'matinal_leve',hm:'18:20'})
 ]);
 /* v1298: rotinas novas (não existiam no pg_cron; ficam fora da lista do corte v935).
- * Edição de fim de semana: sábado 09h30 e domingo 18h30 BRT. Jornal do Pregão: 07h50 BRT, depois da edição da manhã. */
+ * Edição de fim de semana: sábado 09h30 e domingo 18h30 BRT. */
 export const JOBS_EXTRA_V1298=Object.freeze([
  job('jornal-fds',x=>(x.d===6&&x.h===12||x.d===0&&x.h===21)&&x.m===30,'rotina-cron',{acao:'jornal_agendado',fds:true}),
- job('jornal-fds-retentativa',x=>(x.d===6&&x.h===12||x.d===0&&x.h===21)&&x.m===45,'rotina-cron',{acao:'jornal_agendado',fds:true}),
- job('jornal-pregao',x=>days(x.d)&&x.h===10&&x.m===50,'rotina-cron',{acao:'jornal_mesa'}),
- job('jornal-pregao-retentativa',x=>days(x.d)&&x.h===11&&x.m===10,'rotina-cron',{acao:'jornal_mesa'})
+ job('jornal-fds-retentativa',x=>(x.d===6&&x.h===12||x.d===0&&x.h===21)&&x.m===45,'rotina-cron',{acao:'jornal_agendado',fds:true})
+ /* v1627: jornal-pregao (07h50/08h10, edição mesa:jornal) saiu: ninguém lê mais essa edição (Telegram v1314, tela antiga v1467). */
 ]);
 export function jobsAtV932(ms){
  if(!Number.isSafeInteger(ms)||ms<0)return [];
