@@ -1,0 +1,49 @@
+name: Auditoria de densidade no celular (390×844)
+on:
+  push:
+    branches: ["densidade-*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: auditoria-densidade-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  densidade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Navegador
+        run: |
+          browser="$(command -v google-chrome || command -v chromium || true)"
+          if [ -n "$browser" ]; then echo "CHROMIUM_PATH=$browser" >> "$GITHUB_ENV"; else npx playwright install --with-deps chromium; fi
+      - name: Antes (site publicado)
+        env:
+          SAIDA: test-results/densidade-antes
+        run: node scripts/auditoria-densidade-mobile.cjs https://meudiariotrade.github.io/diario-trader
+      - name: Build local da candidata
+        run: npm run build
+      - name: Depois (candidata local)
+        env:
+          SAIDA: test-results/densidade-depois
+        run: node scripts/auditoria-densidade-mobile.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: densidade-mobile
+          path: test-results/densidade-*
+          if-no-files-found: ignore
+      - name: Fotos num ramo para conferência
+        if: always()
+        run: |
+          set -e
+          mkdir -p /tmp/fotos && cp -r test-results/densidade-* /tmp/fotos/ || true
+          cd /tmp/fotos && git init -q && git checkout -q -b "auditoria-densidade-${GITHUB_RUN_ID}"
+          git -c user.name=ci -c user.email=ci@local add -A && git -c user.name=ci -c user.email=ci@local commit -qm "fotos da auditoria ${GITHUB_RUN_ID}"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:"auditoria-densidade-${GITHUB_RUN_ID}"

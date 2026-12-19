@@ -1294,3 +1294,15 @@ button.rtq-kpi.rtq-kpi-link:focus-visible{outline:2px solid #F59E0B;outline-offs
 .fc-carregando{margin:10px 2px}
 html.claro .fc-bar-rec,body.claro .fc-bar-rec{fill:rgba(15,23,42,.28)}
 @media (max-width:900px){.fc-card .fc-t td small{min-width:150px}.fc-card .ap-link{min-height:40px}}
+
+/* v1640 — Densidade no celular (≤ 640px): Research com menos vão entre barras, cabeçalho e conteúdo. */
+@media (max-width:640px){
+  html:root body #an-root#an-root#an-root.an-page .an-screener-switch{margin-bottom:8px!important}
+  html:root body #an-root#an-root#an-root.an-page .an-conselho-bar{margin-bottom:6px!important;padding:2px 0 4px!important}
+  html:root body #an-root#an-root#an-root.an-page .an-c-pill{min-height:40px!important;padding:4px 10px!important}
+  html:root body #an-root#an-root#an-root.an-page header.an-header{padding:10px 12px!important;margin-bottom:8px!important;gap:10px!important}
+  html:root body #an-root#an-root#an-root.an-page header.an-header .an-mono.lg{width:40px!important;height:40px!important;margin:0!important}
+  html:root body #an-root#an-root#an-root.an-page .an-layout{gap:10px!important}
+  html:root body #an-root#an-root#an-root.an-page .an-history-body{padding:8px 12px 10px!important}
+  html:root body #an-root#an-root#an-root.an-page .an-empty-slim{padding:8px 12px!important}
+}
