@@ -3034,6 +3034,18 @@ function syncRadarOpcoes(rows,opts={}){
 }
 
 /* ---------- v1149: CARTEIRA FIIs (TOP 8 · RENDA MENSAL · TIJOLO + PAPEL) ---------- */
+/** v1634: entrada de uma posição que continua na carteira depois de um rebalanceamento (EUA e FIIs).
+ * Fica a data, o preço e a fonte da entrada original; só o preço atual e o retorno mudam. Posição nova entra pelo preço de agora. */
+function entradaMantida(prev,px,agoraIso){
+ const at=N(px)>0?R(N(px),2):null;
+ if(prev&&N(prev.precoEntrada)>0){
+  const atual=at??(N(prev.precoAtual)>0?N(prev.precoAtual):null);
+  const o={entradaEm:prev.entradaEm||agoraIso,precoEntrada:prev.precoEntrada,precoAtual:atual,retornoPct:atual>0?R(((atual/prev.precoEntrada)-1)*100,2):(N(prev.retornoPct)||0)};
+  if(prev.entradaFonte)o.entradaFonte=prev.entradaFonte;
+  return o;
+ }
+ return {entradaEm:agoraIso,precoEntrada:at,precoAtual:at,retornoPct:0};
+}
 function rebalancearCarteiraFiis(fiiRows,opts={}){
  if(!Array.isArray(fiiRows)||!fiiRows.length)return lsGet(K.FIIS,null);
  const agora=new Date(),mesRef=agora.toISOString().slice(0,7),agoraIso=agora.toISOString();
@@ -3075,6 +3087,7 @@ function rebalancearCarteiraFiis(fiiRows,opts={}){
  ).sort((a,b)=>(b.score+(b.spread||0)*2-(b.pvp||1)*8)-(a.score+(a.spread||0)*2-(a.pvp||1)*8));
 
  const alvoN=opts.topN||8,escolhidas=[],segCnt={},raizes=new Set();
+ const prevFii=new Map((atual?.posicoes||[]).filter(p=>p&&p.ticker).map(p=>[p.ticker,p]));
  let nPapel=0,nTijolo=0;
  for(const a of cands){
   if(escolhidas.length>=alvoN)break;
@@ -3088,7 +3101,7 @@ function rebalancearCarteiraFiis(fiiRows,opts={}){
   if(ehPapel)nPapel++;else nTijolo++;
   escolhidas.push({
    ticker:a.ticker,raiz:a.raiz,tipo:a.tipo,segmento:a.segmento,
-   entradaEm:agoraIso,precoEntrada:a.preco,precoAtual:a.preco,retornoPct:0,
+   ...entradaMantida(prevFii.get(a.ticker),a.preco,agoraIso), // v1634: FII que continua mantém a entrada original
    pvp:a.pvp,dy:a.dy,dyMensal:R((a.dy||0)/12,2),spread:a.spread,vacancia:a.vacancia,
    liquidez:a.liquidez,score:a.score,explicacao:a.explicacao
   });
@@ -3197,6 +3210,7 @@ function rebalancearCarteiraUS(usRows,opts={}){
  ).sort((a,b)=>b.scoreMensal-a.scoreMensal);
 
  const alvoN=opts.topN||10,maxSetor=3,escolhidas=[],setorCnt={},profCnt={},raizes=new Set();
+ const prevUS=new Map((atual?.posicoes||[]).filter(p=>p&&p.ticker).map(p=>[p.ticker,p]));
  for(const av of avaliados){
   if(escolhidas.length>=alvoN)break;
   if(raizes.has(av.raiz))continue;
@@ -3207,9 +3221,12 @@ function rebalancearCarteiraUS(usRows,opts={}){
   setorCnt[av.setor]=(setorCnt[av.setor]||0)+1;
   profCnt[av.profId]=(profCnt[av.profId]||0)+1;
   const expUS=av.explicacao.replace(/R\$/g,'US$');
+  // v1634: quem continua na carteira mantém a entrada original (antes, Atualizar/Rebalancear e a virada do mês
+  // recomeçavam todas as posições pelo preço do momento e o P&L voltava a 0%).
+  const ent=entradaMantida(prevUS.get(av.ticker),av.preco,agoraIso);
   escolhidas.push({
    ticker:av.ticker,raiz:av.raiz,empresa:av.empresa,setor:av.setor,profId:av.profId,setorRisco:av.setorRisco,market:'US',
-   entradaEm:agoraIso,precoEntrada:av.preco,precoAtual:av.preco,retornoPct:0,
+   ...ent,
    justo:av.justo,margem:av.margem,saude5:av.saude5,fscore:av.fscore,roe:av.roe,roic:av.roic,fcf:av.fcf,ke:av.ke,banco:av.banco,mm200:av.mm200,
    magicScore:av.magicScore,scoreMensal:av.scoreMensal,motivo:av.motivo,explicacao:expUS
   });
@@ -5607,7 +5624,9 @@ function renderSetupsManuais(realMap){
    '<div class="rtq-acts"><button type="button" class="btn s" data-dt815="foco" data-tk="'+E(o.ticker)+'">Terminal</button><button type="button" class="btn s" data-rtq-del-man="'+E(o.id)+'" aria-label="Remover setup manual de '+E(o.ticker)+'">✕ Remover</button></div></article>';
  }).join('')+'</div>';
 }
-function simularAporte(posicoes,valorTotal,modoPeso='igual'){
+/** v1635: quantidade de ações para mostrar: inteira sem casas; fração (EUA) com até 4 casas. */
+function fmtQtd(q){const n=N(q)||0;return Number.isInteger(n)?String(n):n.toLocaleString('pt-BR',{maximumFractionDigits:4});}
+function simularAporte(posicoes,valorTotal,modoPeso='igual',opts={}){
  const val=Math.max(0,N(valorTotal)||0);
  const porTicker=new Map();
  if(!Array.isArray(posicoes)||!posicoes.length||!(val>0)){
@@ -5620,7 +5639,8 @@ function simularAporte(posicoes,valorTotal,modoPeso='igual'){
   const peso=modoPeso==='peso'?(N(p.pesoPct)||0)/100:modoPeso==='inv_vol'?((invVolMap.get(p.ticker)||0)/100):(1/n);
   const alvo=val*peso;
   const px=N(p.precoAtual??p.precoEntrada);
-  const qtd=px>0?Math.floor(alvo/px):0;
+  // v1635: nos EUA a corretora compra fração de ação (até 4 casas); no Brasil fica a ação inteira.
+  const qtd=px>0?(opts&&opts.fracao?Math.floor((alvo/px)*1e4)/1e4:Math.floor(alvo/px)):0;
   const alocado=px>0?R(qtd*px,2):0;
   const dyM=N(p.dyMensal)??(N(p.dy)?p.dy/12:0);
   const rendaMensal=dyM>0?R(alocado*(dyM/100),2):0;
@@ -5896,7 +5916,7 @@ function renderCentralTeses(manualHtml){
       categoryHtml:'<span class="rtq-desk-tag rtq-tag-mensal">CARTEIRA BR</span>',
       badgesHtml:seloCarteiraReal(p.ticker,realMap,'R$'),
       priceHtml:'R$ '+fmt(pxAt),priceAttr:pu(p.ticker,'BR','px',{cur:'R$'}),
-      pctLabel:ccFmtSignPct(retAt,2),isPos:retAt>=0,
+      pctLabel:ccFmtSignPct(retAt,2),pctAttr:(p.precoEntrada>0?pu(p.ticker,'BR','var',{base:p.precoEntrada,dec:2,pill:1}):''),isPos:retAt>=0, // v1634: selo segue o preço vivo, como na EUA
       finRes:plAb!=null?ccFmtSignMoney(plAb,'R$'):'',
       sparkline:ccSeries(p),
       kpis:[
@@ -5926,7 +5946,7 @@ function renderCentralTeses(manualHtml){
   const msgUS=estado.loading?'Consultando base americana…':estado.error?'Não foi possível atualizar a base americana. '+(pos.length?'Carteira anterior mantida. ':'')+'Tente Atualizar / Rebalancear.':estado.rows&&!pos.length?'Base recebida: '+estado.rows+' ativos; '+(estado.comPrecoPL===0?'faltam preço e P/L na base pública.':'nenhum atende aos critérios atuais.'):estado.reference?'Base de referência: '+String(estado.reference).slice(0,10)+' · '+estado.rows+' ativos consultados.':'Aguardando consulta à base americana.';
   const retTot=pos.length?R(pos.reduce((s,p)=>s+(p.retornoPct||0),0)/pos.length,2):0;
   const mediaSaude=pos.length?R(pos.reduce((s,p)=>s+(p.saude5||0),0)/pos.length,2):0;
-  const capUs=capitalCarteira('us'),fx=dolarHoje(),sim=fx?simularAporte(pos,R(capUs.atual/fx,2),'igual'):null;
+  const capUs=capitalCarteira('us'),fx=dolarHoje(),sim=fx?simularAporte(pos,R(capUs.atual/fx,2),'igual',{fracao:true}):null;
   if(sim)sim.cur='US$';
   body='<section class="rtq-desk-banner rtq-desk-us"><div><span class="rtq-desk-tag rtq-tag-us">AÇÕES EUA · US$</span><strong>Carteira Americana Quant (Top 10 · Dólar · S&amp;P / Nasdaq)</strong></div><p>Seleção em dólar por Saúde Financeira (0–5), Piotroski F-Score e Magic Formula, com 1 classe por empresa (sem GOOG+GOOGL) e máx. 3 por setor.</p></section>'+
    '<div class="rtq-kpis">'+
@@ -5944,7 +5964,7 @@ function renderCentralTeses(manualHtml){
       modalidade:'us',cardClass:'rtq-card-us',
       logoHtml:logoTk(p.ticker,36),rank:idx+1,ticker:p.ticker,
       company:(p.empresa||p.ticker)+(p.setor?' · '+p.setor:''),
-      subline:ap?(ap.qtd+' ações | US$ '+fmt(vm,2)):'Saúde '+fmt(p.saude5,2)+'/5 · F-Score '+p.fscore+'/9',
+      subline:ap?(fmtQtd(ap.qtd)+' ações | US$ '+fmt(vm,2)):'Saúde '+fmt(p.saude5,2)+'/5 · F-Score '+p.fscore+'/9',
       categoryHtml:'<span class="rtq-desk-tag rtq-tag-us">CARTEIRA EUA</span>',
       badgesHtml:seloCarteiraReal(p.ticker,realMap,'US$'),
       priceHtml:'US$ '+fmt(pxAt),priceAttr:pu(p.ticker,'US','px',{cur:'US$'}),
@@ -5952,7 +5972,7 @@ function renderCentralTeses(manualHtml){
       finRes:plAb!=null?ccFmtSignMoney(plAb,'US$'):'',
       sparkline:ccSeries(p),
       kpis:[
-       {label:'Qtd ações',value:ap?String(ap.qtd):'—'},
+       {label:'Qtd ações',value:ap?fmtQtd(ap.qtd):'—'},
        {label:'Preço médio',value:'US$ '+fmt(p.precoEntrada)},
        {label:'Preço atual',labelHtml:tagSrc(cv.src,p.ticker,'US'),html:'US$ '+fmt(pxAt),valAttr:pu(p.ticker,'US','px',{cur:'US$'})},
        {label:'P&L aberto',value:ccFmtSignMoney(plAb,'US$'),tone:plAb!=null?(plAb>=0?'pos':'neg'):'neu'},
@@ -5966,7 +5986,7 @@ function renderCentralTeses(manualHtml){
      });
     }
     return '<article class="rtq-card rtq-card-us"><div class="rtq-card-top"><div class="rtq-id-row">'+logoTk(p.ticker,30)+'<div><span class="rtq-desk-tag rtq-tag-us">AÇÕES EUA</span> '+seloCarteiraReal(p.ticker,realMap,'US$')+' <b>#'+(idx+1)+' '+E(p.ticker)+'</b> <small>'+E(p.empresa)+' · '+E(p.setor)+'</small></div></div><span class="rtq-pill '+(retAt>=0?'ativa':'stopada')+'"'+(p.precoEntrada>0?pu(p.ticker,'US','var',{base:p.precoEntrada,dec:2,pill:1}):'')+'>'+(retAt>=0?'+':'')+fmt(retAt,2)+'%</span></div>'+
-     '<div class="rtq-kv"><div><span>Entrada</span><b>US$ '+fmt(p.precoEntrada)+'</b></div><div><span>Atual'+tagSrc(cv.src,p.ticker,'US')+'</span><b'+pu(p.ticker,'US','px',{cur:'US$'})+'>US$ '+fmt(pxAt)+'</b></div><div><span>Valor Justo</span><b>'+(p.justo?'US$ '+fmt(p.justo):'—')+'</b></div><div><span>Saúde · F-Score</span><b>'+fmt(p.saude5,2)+'/5 · '+p.fscore+'/9</b></div><div><span>Magic · Score</span><b>'+fmt(p.magicScore,0)+' · '+fmt(p.scoreMensal,1)+'</b></div><div><span>Posição</span><b>'+(ap?ap.qtd+' ações · US$ '+fmt(ap.alocado,0):'—')+'</b></div></div>'+
+     '<div class="rtq-kv"><div><span>Entrada</span><b>US$ '+fmt(p.precoEntrada)+'</b></div><div><span>Atual'+tagSrc(cv.src,p.ticker,'US')+'</span><b'+pu(p.ticker,'US','px',{cur:'US$'})+'>US$ '+fmt(pxAt)+'</b></div><div><span>Valor Justo</span><b>'+(p.justo?'US$ '+fmt(p.justo):'—')+'</b></div><div><span>Saúde · F-Score</span><b>'+fmt(p.saude5,2)+'/5 · '+p.fscore+'/9</b></div><div><span>Magic · Score</span><b>'+fmt(p.magicScore,0)+' · '+fmt(p.scoreMensal,1)+'</b></div><div><span>Posição</span><b>'+(ap?fmtQtd(ap.qtd)+' ações · US$ '+fmt(ap.alocado,0):'—')+'</b></div></div>'+
      '<div class="rtq-why"><b>Por que foi escolhida:</b> '+E(p.explicacao||p.motivo)+'</div>'+
      '<div class="rtq-acts">'+actsU+'</div></article>';
    }).join('')+'</div>'
