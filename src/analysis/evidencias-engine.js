@@ -818,6 +818,105 @@ function zonasLiquidacao(precoH1,oiSeries,{alav=[25,50,100],faixa=0.005}={}){
  return {estimativa:true,preco:agora,abaixo:Z.filter(z=>z.lado==='long').sort((a,b)=>b.usd-a.usd).slice(0,3).sort((a,b)=>b.px-a.px),
   acima:Z.filter(z=>z.lado==='short').sort((a,b)=>b.usd-a.usd).slice(0,3).sort((a,b)=>a.px-b.px),horas:P.length-1,alavancagens:alav};
 }
+/* ---------- v1640 — Ferramentas inspiradas no ChiuAlgo (tudo no aparelho, sem Supabase) ---------- */
+/** Monte Carlo do setup: reamostra os movimentos reais de cada candle do próprio ativo (máxima, mínima e fechamento
+ * em relação ao fechamento anterior) e conta quantos caminhos batem cada alvo antes do stop dentro do prazo.
+ * Conservador: se o stop e o alvo cabem no mesmo candle simulado, conta stop. Sem look-ahead: só candles fechados. */
+function monteCarloSetup({candles,entry,stop,alvos=[],dir='buy',horizonte=48,sims=1000,modo='regime',seed=11}={}){
+ const c=normCandles(candles);
+ const e=N(entry),s=N(stop),venda=dir==='sell';
+ if(!(e>0&&s>0)||(venda?!(s>e):!(s<e)))return {valido:false,motivo:'Plano sem entrada e stop coerentes.'};
+ const A=(alvos||[]).map(N).filter(x=>x>0&&(venda?x<e:x>e)).sort((a,b)=>venda?b-a:a-b).slice(0,3);
+ if(!A.length)return {valido:false,motivo:'Plano sem alvo a favor da entrada.'};
+ if(c.length<120)return {valido:false,motivo:'Menos de 120 candles fechados para reamostrar.'};
+ const H=Math.max(5,Math.min(240,Math.round(N(horizonte)||48))),S=Math.max(200,Math.min(5000,Math.round(N(sims)||1000)));
+ const passos=[],lado=[];
+ const mm=[];let soma=0;
+ for(let i=0;i<c.length;i++){soma+=c[i].c;if(i>=50)soma-=c[i-50].c;mm.push(i>=49?soma/50:null);}
+ for(let i=1;i<c.length;i++){const p=c[i-1].c;if(!(p>0))continue;passos.push([c[i].h/p-1,c[i].l/p-1,c[i].c/p-1]);lado.push(mm[i-1]==null?0:(p>=mm[i-1]?1:-1));}
+ const agoraLado=mm.at(-1)==null?0:(c.at(-1).c>=mm.at(-1)?1:-1);
+ let pool=passos,modoUsado='completo';
+ if(modo==='regime'&&agoraLado!==0){const f=passos.filter((_,i)=>lado[i]===agoraLado);if(f.length>=60){pool=f;modoUsado='regime';}}
+ const rnd=prng((seed>>>0)+c.length*7+H);
+ const hitAlvo=A.map(()=>0);let stopAntes=0,nenhum=0;const finais=[],ateT1=[];
+ for(let k=0;k<S;k++){
+  let px=e,parou=false,t1=false;const bate=A.map(()=>false);
+  for(let j=0;j<H&&!parou;j++){
+   const [h,l,cl]=pool[Math.floor(rnd()*pool.length)];
+   const hi=px*(1+h),lo=px*(1+l);
+   if(venda?hi>=s:lo<=s){parou=true;if(!t1)stopAntes++;break;}
+   for(let a=0;a<A.length;a++){if(!bate[a]&&(venda?lo<=A[a]:hi>=A[a])){bate[a]=true;if(a===0){t1=true;ateT1.push(j+1);}}}
+   if(bate[A.length-1]){parou=true;break;}
+   px=px*(1+cl);
+  }
+  for(let a=0;a<A.length;a++)if(bate[a])hitAlvo[a]++;
+  if(!t1&&!parou)nenhum++;
+  finais.push((venda?-1:1)*(px/e-1)*100);
+ }
+ finais.sort((a,b)=>a-b);
+ const q=p=>finais[Math.min(finais.length-1,Math.max(0,Math.round(p*(finais.length-1))))];
+ const pct=x=>R(x/S*100,1);
+ return {valido:true,dir,horizonte:H,simulacoes:S,modoPedido:modo,modoUsado,amostraPassos:pool.length,candlesBase:c.length,
+  alvos:A.map((v,i)=>({tag:'T'+(i+1),preco:R(v,4),distPct:R(Math.abs(v/e-1)*100,2),vezesRisco:R(Math.abs(v-e)/Math.abs(e-s),2),chancePct:pct(hitAlvo[i])})),
+  stopDistPct:R(Math.abs(s/e-1)*100,2),stopAntesPct:pct(stopAntes),nenhumNoPrazoPct:pct(nenhum),
+  medianaFinalPct:R(q(.5),2),p10FinalPct:R(q(.1),2),p90FinalPct:R(q(.9),2),medianaCandlesT1:ateT1.length?median(ateT1):null,
+  aviso:'Simulação com movimentos reais reamostrados do próprio ativo'+(modoUsado==='regime'?' (só candles do mesmo lado da MM50 de hoje)':'')+'. Frequência simulada não é garantia; não considera notícias, gaps de leilão nem custos.'};
+}
+/** Estatística do sinal: quantas vezes um gatilho já apareceu no ativo e o que o preço fez depois, a favor da direção. */
+function estatisticaSinal(candles,predicate,{dir='buy',horizons=[1,3,5,10,20],minGapBars}={}){
+ const st=studyHistoricalEvents(candles,predicate,{horizons,minGapBars:minGapBars??Math.max(3,Math.min(10,horizons[2]||5))});
+ if(dir!=='sell')return {...st,dir};
+ const hz={};
+ for(const [h,x] of Object.entries(st.horizontes||{})){
+  hz[h]={...x,retornoMedioPct:x.retornoMedioPct==null?null:R(-x.retornoMedioPct,2),retornoMedianoPct:x.retornoMedianoPct==null?null:R(-x.retornoMedianoPct,2),
+   positivosPct:x.positivosPct==null?null:R(100-x.positivosPct,1),melhorPct:x.piorPct==null?null:R(-x.piorPct,2),piorPct:x.melhorPct==null?null:R(-x.melhorPct,2),
+   mfeMedioPct:x.maeMedioPct==null?null:R(-x.maeMedioPct,2),maeMedioPct:x.mfeMedioPct==null?null:R(-x.mfeMedioPct,2),
+   baselineMedioPct:x.baselineMedioPct==null?null:R(-x.baselineMedioPct,2),vantagemVsNormalPct:x.vantagemVsNormalPct==null?null:R(-x.vantagemVsNormalPct,2)};
+ }
+ return {...st,dir,horizontes:hz};
+}
+/** Placar dos sinais encerrados (alvo 1 ou stop), separado por tempo gráfico e por mercado. Entrada = gatilho; sem custos. */
+function resultadoSinalPct(x){
+ if(Number.isFinite(Number(x?.desfechoPct)))return Number(x.desfechoPct);
+ const g=N(x?.gatilho);if(!(g>0))return null;
+ if(x.desfecho==='alvo'){const a=N(x.alvo1);return a>0?Math.abs(a-g)/g*100:null;}
+ if(x.desfecho==='stop'){const s=N(x.stop);return s>0?-Math.abs(s-g)/g*100:null;}
+ return null;
+}
+function placarSinais(lista=[]){
+ const L=(Array.isArray(lista)?lista:[]).filter(x=>x&&x.ticker);
+ const grupo=(arr)=>{
+  const fech=arr.filter(x=>x.desfecho==='alvo'||x.desfecho==='stop').map(x=>({x,r:resultadoSinalPct(x)})).filter(y=>Number.isFinite(y.r));
+  const g=fech.filter(y=>y.r>0).map(y=>y.r),p=fech.filter(y=>y.r<=0).map(y=>y.r);
+  const sg=g.reduce((a,b)=>a+b,0),sp=p.reduce((a,b)=>a+b,0);
+  return {encerrados:fech.length,ganhos:g.length,perdas:p.length,abertos:arr.length-fech.length,
+   acertoPct:fech.length?R(g.length/fech.length*100,1):null,somaPct:fech.length?R(sg+sp,2):null,mediaPct:fech.length?R((sg+sp)/fech.length,2):null,
+   mediaGanhoPct:g.length?R(sg/g.length,2):null,mediaPerdaPct:p.length?R(sp/p.length,2):null,fatorLucro:p.length&&sp<0?R(sg/Math.abs(sp),2):null,
+   qualidade:sampleQuality(fech.length)};
+ };
+ const ordTf=['15m','30m','1h','2h','4h','1d','1w'];
+ const tfs=[...new Set(L.map(x=>String(x.tf||'1d').toLowerCase()))].sort((a,b)=>{const ia=ordTf.indexOf(a),ib=ordTf.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib);});
+ const mks=[...new Set(L.map(x=>String(x.market||'BR').toUpperCase()))];
+ const datas=L.map(x=>Date.parse(x.geradoEm||'')).filter(Number.isFinite);
+ return {total:L.length,desde:datas.length?new Date(Math.min(...datas)).toISOString():null,geral:grupo(L),
+  porTf:tfs.map(tf=>({tf,...grupo(L.filter(x=>String(x.tf||'1d').toLowerCase()===tf))})),
+  porMercado:mks.map(m=>({market:m,...grupo(L.filter(x=>String(x.market||'BR').toUpperCase()===m))})),
+  encerrados:L.filter(x=>x.desfecho==='alvo'||x.desfecho==='stop').sort((a,b)=>String(b.desfechoEm||'').localeCompare(String(a.desfechoEm||''))).slice(0,30).map(x=>({...x,resultadoPct:R(resultadoSinalPct(x),2)})),
+  nota:'Entrada considerada no gatilho do sinal e saída no alvo 1 ou no stop. Resultado em % do preço, sem custos de corretagem.'};
+}
+/** Confere o sinal aberto com os candles fechados depois dele (máxima e mínima). Stop e alvo no mesmo candle = stop. */
+function desfechoPorCandles(sinal,candles){
+ const g=N(sinal?.gatilho),s=N(sinal?.stop),a=N(sinal?.alvo1),t0=Date.parse(sinal?.geradoEm||'');
+ if(!(g>0&&s>0&&a>0)||!Number.isFinite(t0))return null;
+ const venda=sinal.dir==='sell';
+ for(const k of normCandles(candles)){
+  const t=Number(k.t)<1e12?Number(k.t)*1000:Number(k.t);
+  if(!(t>t0))continue;
+  if(venda?k.h>=s:k.l<=s)return {desfecho:'stop',desfechoEm:new Date(t).toISOString(),desfechoPx:R(s,4),desfechoPct:R(-Math.abs(s-g)/g*100,2),fonte:'candle'};
+  if(venda?k.l<=a:k.h>=a)return {desfecho:'alvo',desfechoEm:new Date(t).toISOString(),desfechoPx:R(a,4),desfechoPct:R(Math.abs(a-g)/g*100,2),fonte:'candle'};
+ }
+ return null;
+}
 const api=Object.freeze({
  VERSION:'v1084',mean,median,stdDev,percentileRank,sampleQuality,
  studyHistoricalEvents,analyzeVolumeEvidence,analyzeObvEvidence,analyzeRsiEvidence,
@@ -825,7 +924,7 @@ const api=Object.freeze({
  analyzeFundamentalEvidence,stressTestFundamental,analyzeFiiEvidence,analyzeEtfEvidence,
  stressTestPortfolio,analyzeMacroSurprise,analyzeOperationalEvidence,
  analyzeTechnicalAsset,buildEvidenceBrief,renderEvidenceHtml,getAssetMemory,
- PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao,analyzeConfluencia,renderConfluenciaHtml,SETOR_EUA,reacaoEvento,excursaoTrade,edgeReamostrado,custoErros,resumoExcursao,orcamentoRisco,correlacaoRetornos,exposicaoCorrelacionada,percentilDe,quadranteOI,fundingCripto,zonasLiquidacao
+ PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao,analyzeConfluencia,renderConfluenciaHtml,SETOR_EUA,reacaoEvento,excursaoTrade,edgeReamostrado,custoErros,resumoExcursao,orcamentoRisco,correlacaoRetornos,exposicaoCorrelacionada,percentilDe,quadranteOI,fundingCripto,zonasLiquidacao,monteCarloSetup,estatisticaSinal,placarSinais,resultadoSinalPct,desfechoPorCandles
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.DiarioEvidenciasEngine=api;
