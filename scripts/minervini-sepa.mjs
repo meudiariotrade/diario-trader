@@ -149,9 +149,11 @@ export function pontoCompra(candles, plano, vcp = null) {
   const vol = candles.map(c => Number(c.v) || 0), p = candles.at(-1).c;
   const v10 = media(vol, 10), v50 = media(vol, 50), vDia = vol.at(-1);
   const volumeSeco = v10 != null && v50 > 0 ? v10 < v50 : null;
-  const distPivo = plano.gatilho > 0 ? r1((p / plano.gatilho - 1) * 100) : null;
+  // Distância até o pivô da base (máxima da última contração); sem base contada, o gatilho do plano.
+  const pivo = vcp.pivo > 0 ? vcp.pivo : plano.gatilho;
+  const distPivo = pivo > 0 ? r1((p / pivo - 1) * 100) : null;
   const naZona = distPivo != null && distPivo >= REGRAS.pivoMin && distPivo <= REGRAS.pivoMax;
-  const rompeuComVolume = p > plano.gatilho && v50 > 0 && vDia >= v50 * REGRAS.volumeRompe;
+  const rompeuComVolume = p > pivo && v50 > 0 && vDia >= v50 * REGRAS.volumeRompe;
   const ok = !!vcp.ok && naZona && (volumeSeco === true || rompeuComVolume);
   const motivo = ok ? '' : !vcp.ok ? (vcp.motivo || 'Base sem contrações menores (sem VCP)')
     : distPivo > REGRAS.pivoMax ? 'Esticada: ' + distPivo + '% acima do pivô'
