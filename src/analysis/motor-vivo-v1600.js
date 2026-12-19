@@ -6,6 +6,8 @@
  * - Disparo automático de sinais confirmados (A+/A, sem conflito, não esticado) para
  *   Teses & Quant > Swing e Teses & Quant > Opções (via DiarioResearchTeses.guardarSinaisTecnico).
  * - Cotações ao vivo reaproveitando Profit, Binance WS, Finnhub e cache do app. Zero Supabase.
+ * - v1640 (ideias do ChiuAlgo): Grade ao vivo de 4/6/9 gráficos, Placar dos sinais por tempo gráfico e,
+ *   na Central, plano do sinal com Monte Carlo do preço e estatística histórica do sinal (tudo no aparelho).
  */
 (function (root, factory) {
   const api = factory(root);
@@ -51,7 +53,17 @@
     _log: [],
     _despachados: new Set(),
     _market: '',
-    _ultimaSyncEm: ''
+    _ultimaSyncEm: '',
+    // v1640
+    gradeN: 6,
+    mcH: 48,
+    mcModo: 'regime',
+    esH: 10,
+    _fonte: null,
+    _velas: new Map(),
+    _pedindo: new Set(),
+    _calc: new Map(),
+    _placarConferido: ''
   };
 
   const E = x => String(x ?? '').replace(/[&<>"']/g, ch => ({
@@ -279,8 +291,11 @@
       try { canonPainel = w.DiarioEstrategiasCanonicas.avaliarPainelCanonico(rawCandles, { timeframe: tf }); } catch (_) {}
     }
 
-    const canonBuy = canonPainel.filter(x => x && x.direcao === 'COMPRA' && (x.estado === 'ACIONADO' || x.estado === 'AGUARDANDO_GATILHO'));
-    const canonSell = canonPainel.filter(x => x && x.direcao === 'VENDA' && (x.estado === 'ACIONADO' || x.estado === 'AGUARDANDO_GATILHO'));
+    // v1640: o painel canônico devolve estado e direção em minúsculas ('acionado', 'compra'); a comparação antiga em
+    // maiúsculas nunca casava, e as 8 estratégias não entravam na nota nem no filtro do Motor Vivo.
+    const up = v => String(v || '').toUpperCase();
+    const canonBuy = canonPainel.filter(x => x && up(x.direcao) === 'COMPRA' && (up(x.estado) === 'ACIONADO' || up(x.estado) === 'AGUARDANDO_GATILHO'));
+    const canonSell = canonPainel.filter(x => x && up(x.direcao) === 'VENDA' && (up(x.estado) === 'ACIONADO' || up(x.estado) === 'AGUARDANDO_GATILHO'));
     const pa = Array.isArray(rawCandles) && rawCandles.length >= 6 ? detectarPriceAction(rawCandles) : { compra: [], venda: [] };
 
     const pesoBuy = bScore + canonBuy.length * 0.45 + pa.compra.length * 0.35;
@@ -504,6 +519,35 @@
 .mv16-fila button{display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;background:#0c131d;border:1px solid var(--mv-bd);color:var(--mv-tx);border-radius:8px;padding:6px 8px;font-size:11px;cursor:pointer}
 .mv16-fila button.on{border-color:var(--mv-gold);background:rgba(245,158,11,.1)}
 .mv16-empty{padding:20px;text-align:center;color:var(--mv-mut);background:var(--mv-card);border:1px dashed var(--mv-bd);border-radius:12px;font-size:13px}
+/* v1640 — Grade ao vivo, Placar dos sinais e Plano do sinal */
+.mv16-gr{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+@media(min-width:620px){.mv16-gr{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1100px){.mv16-gr.g6,.mv16-gr.g9{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.mv16-gr-card{background:var(--mv-card);border:1px solid var(--mv-bd);border-radius:12px;padding:8px 10px;cursor:pointer;min-width:0}
+.mv16-gr-card:hover,.mv16-gr-card:focus-visible{border-color:rgba(245,158,11,.55)}
+.mv16-gr-card.buy{border-left:3px solid var(--mv-up)}.mv16-gr-card.sell{border-left:3px solid var(--mv-dn)}
+.mv16-gr-svg{width:100%;height:auto;display:block;margin:6px 0 4px;background:#0b1119;border-radius:8px}
+.mv16-gr-vazio{display:flex;align-items:center;justify-content:center;min-height:96px;margin:6px 0 4px;background:#0b1119;border-radius:8px;color:var(--mv-mut);font-size:11px;text-align:center;padding:8px}
+.mv16-gr-ft{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px}
+.mv16-gr-ft small{color:var(--mv-mut);font-weight:600}
+.mv16-gr-zona{font-weight:800;white-space:nowrap;color:#cbd5e1}
+.mv16-gr-zona.gd{color:#fbbf24}.mv16-gr-zona.up{color:#4ade80}.mv16-gr-zona.dn{color:#f87171}
+.mv16-gr-info{font-size:11px;color:var(--mv-mut)}
+.mv16-pl-nota{margin:6px 0 8px;font-size:11.5px;line-height:1.45;color:#9aa6b8}
+.mv16-pl-h{margin:12px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#fbbf24}
+.mv16-pl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--mv-bd);border-radius:10px}
+.mv16-pl{width:100%;min-width:640px;border-collapse:collapse;font-size:12px}
+.mv16-pl th,.mv16-pl td{padding:6px 8px;border-bottom:1px solid rgba(34,48,69,.55);white-space:nowrap}
+.mv16-pl thead th{text-align:left;color:#9aa6b8;font-size:10.5px;text-transform:uppercase;font-weight:700}
+.mv16-pl tbody th{text-align:left;font-weight:800}
+.mv16-pl td{text-align:right;font-variant-numeric:tabular-nums}
+.mv16-pl td.up{color:#4ade80}.mv16-pl td.dn{color:#f87171}
+.mv16-rg{position:relative;height:38px;margin:4px 6px 8px}
+.mv16-rg-l{position:absolute;left:0;right:0;top:12px;height:2px;background:#223045;border-radius:2px}
+.mv16-rg-p{position:absolute;top:8px;width:10px;height:10px;border-radius:50%;transform:translateX(-50%)}
+.mv16-rg-t{position:absolute;top:22px;font-size:10px;font-weight:800;transform:translateX(-50%);white-space:nowrap}
+.mv16-box select{background:#0c131d;border:1px solid var(--mv-bd);color:var(--mv-tx);border-radius:8px;padding:5px 8px;font-size:12px}
+@media(max-width:900px){.mv16 [data-mv-grade],.mv16 [data-mv-conferir],.mv16 [data-mv-mc],.mv16 [data-mv-es],.mv16-box select{min-height:40px}.mv16-box select{font-size:16px}}
 `;
     document.head.appendChild(st);
   }
@@ -573,12 +617,234 @@
     return `<span class="mv16-logo" style="display:inline-flex;align-items:center;justify-content:center;width:${sz}px;height:${sz}px;flex:0 0 ${sz}px;border-radius:50%;background:rgba(245,158,11,.18);color:#fbbf24;font-size:${Math.max(8, Math.floor(sz * 0.42))}px;font-weight:800;border:1px solid rgba(245,158,11,.35)">${E(txt)}</span>`;
   }
 
+
+  /* ---------- v1640. Fonte de candles (IndexedDB do Técnico), Grade, Placar e Plano do sinal ---------- */
+  function configurar(fonte) { ST._fonte = fonte || null; }
+  const chaveVelas = (tk, tf) => String(tk || '').toUpperCase() + '|' + String(tf || '1d');
+  function velasDe(o, tf) {
+    const rc = o?.rowRef?.candles;
+    if (Array.isArray(rc) && rc.length >= 30) return rc;
+    return ST._velas.get(chaveVelas(o?.ticker, tf)) || null;
+  }
+  function pedirVelas(ops, tf) {
+    const f = ST._fonte;
+    if (!f || typeof f.getCandles !== 'function') return;
+    const falta = ops.filter(o => o && !velasDe(o, tf) && !ST._pedindo.has(chaveVelas(o.ticker, tf)));
+    if (!falta.length) return;
+    if (ST._velas.size > 60) ST._velas.clear();
+    for (const o of falta) ST._pedindo.add(chaveVelas(o.ticker, tf));
+    Promise.all(falta.map(o => {
+      const k = chaveVelas(o.ticker, tf);
+      return Promise.resolve().then(() => f.getCandles(o.ticker, o.market, tf))
+        .then(cs => { ST._velas.set(k, Array.isArray(cs) ? cs : []); })
+        .catch(() => { ST._velas.set(k, []); })
+        .finally(() => { ST._pedindo.delete(k); });
+    })).then(() => { try { f.render?.(); } catch (_) {} });
+  }
+
+  function situacaoZona(o) {
+    const px = num(o.preco), e = num(o.entry), st = num(o.stop);
+    if (px === null || e === null || st === null || e <= 0 || e === st) return { txt: 'Sem plano', cls: '', ordem: 99, distPct: null };
+    const risco = Math.abs(e - st);
+    const venda = o.dir === 'sell';
+    const favor = (venda ? e - px : px - e) / risco; // em vezes o risco
+    const distPct = (px / e - 1) * 100;
+    if (venda ? px >= st : px <= st) return { txt: 'Passou do stop', cls: 'dn', ordem: 9, distPct };
+    if (Math.abs(favor) <= 0.25) return { txt: 'Tocando a entrada', cls: 'gd', ordem: Math.abs(favor), distPct };
+    if (favor < -0.7) return { txt: 'Perto do stop', cls: 'dn', ordem: 5 + Math.abs(favor), distPct };
+    if (favor > 0) return { txt: 'Já andou ' + fmt(favor, 1) + 'x o risco', cls: 'up', ordem: 2 + favor, distPct };
+    return { txt: 'A ' + fmt(Math.abs(distPct), 2) + '% da entrada', cls: '', ordem: 1 + Math.abs(favor), distPct };
+  }
+
+  function miniGrafico(o, cs) {
+    const W = 300, H = 120, P = 4;
+    const v = (Array.isArray(cs) ? cs : []).map(normCandle).filter(Boolean).slice(-60);
+    if (v.length < 10) return `<div class="mv16-gr-vazio">${ST._pedindo.size ? 'Carregando candles…' : 'Rode a varredura para guardar os candles deste ativo.'}</div>`;
+    const nivel = [num(o.entry), num(o.stop), ...(o.alvos || []).map(a => num(a.valor)).slice(0, 1)].filter(x => x !== null);
+    const hi = Math.max(...v.map(x => x.h), ...nivel), lo = Math.min(...v.map(x => x.l), ...nivel);
+    const y = p => P + (hi - p) / Math.max(hi - lo, 1e-9) * (H - 2 * P);
+    const bw = (W - 2 * P) / v.length;
+    const velas = v.map((x, i) => {
+      const cx = P + i * bw + bw / 2, up = x.c >= x.o, cor = up ? '#22c55e' : '#ef4444';
+      const yo = y(Math.max(x.o, x.c)), yc = y(Math.min(x.o, x.c));
+      return `<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${y(x.h).toFixed(1)}" y2="${y(x.l).toFixed(1)}" stroke="${cor}" stroke-width="1"/><rect x="${(cx - bw * 0.35).toFixed(1)}" y="${yo.toFixed(1)}" width="${Math.max(1, bw * 0.7).toFixed(1)}" height="${Math.max(1, yc - yo).toFixed(1)}" fill="${cor}"/>`;
+    }).join('');
+    const linha = (p, cor, rot) => p === null ? '' : `<line x1="${P}" x2="${W - P}" y1="${y(p).toFixed(1)}" y2="${y(p).toFixed(1)}" stroke="${cor}" stroke-width="1" stroke-dasharray="4 3"/><text x="${W - P - 2}" y="${(y(p) - 3).toFixed(1)}" text-anchor="end" fill="${cor}" font-size="9">${rot}</text>`;
+    return `<svg class="mv16-gr-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos ${v.length} candles de ${E(o.ticker)} com entrada, stop e alvo">${velas}${linha(num(o.entry), '#fbbf24', 'Entrada')}${linha(num(o.stop), '#f87171', 'Stop')}${linha(num(o.alvos?.[0]?.valor ?? o.target1), '#4ade80', 'T1')}</svg>`;
+  }
+
+  function renderGrade(ops, tf) {
+    const fil = filtrarOportunidades(ops).filter(o => !o.conflito);
+    const lista = fil.map(o => ({ o, z: situacaoZona(o) })).sort((a, b) => a.z.ordem - b.z.ordem).slice(0, ST.gradeN);
+    pedirVelas(lista.map(x => x.o), tf);
+    const tocando = lista.filter(x => x.z.txt === 'Tocando a entrada').length;
+    const chips = [4, 6, 9].map(n => `<button type="button" class="mv16-chip ${ST.gradeN === n ? 'on' : ''}" data-mv-grade="${n}" aria-pressed="${ST.gradeN === n}">${n} gráficos</button>`).join('');
+    const cards = lista.map(({ o, z }) => `<article class="mv16-gr-card ${o.dir}" data-mv-abrir="${E(o.key)}" tabindex="0" aria-label="${E(o.ticker)}: ${E(z.txt)}">
+        <div class="mv16-hd"><div style="display:flex;align-items:center;gap:7px;min-width:0">${mvLogo(o.ticker, 20)}<span class="mv16-tk">${E(o.ticker)}</span><span class="mv16-mk">${E(o.tf)} · ${o.dir === 'buy' ? '▲ Compra' : '▼ Venda'}</span></div><span class="mv16-nota ${o.dir === 'buy' ? 'ok' : 'dn'}">${E(o.letra)} · ${o.pontos}</span></div>
+        ${miniGrafico(o, velasDe(o, tf))}
+        <div class="mv16-gr-ft"><span class="mv16-px">${fmt(o.preco)} <small>${E(o.fontePreco)}</small></span><span class="mv16-gr-zona ${z.cls}">${E(z.txt)}</span></div>
+      </article>`).join('');
+    return `<div class="mv16-bar"><div class="mv16-chips">${chips}</div><span class="mv16-gr-info">${lista.length ? tocando + ' tocando a entrada · ordenado pela distância da entrada · candles fechados + preço ao vivo' : ''}</span></div>
+      ${lista.length ? `<div class="mv16-gr g${ST.gradeN}">${cards}</div>` : `<div class="mv16-empty">${ops.length ? 'Nenhum ativo bate com os filtros atuais.' : 'Rode a varredura em "Atualizar" ou "Varrer" para montar a grade.'}</div>`}`;
+  }
+
+  function renderPlacar() {
+    const ev = w.DiarioEvidenciasEngine;
+    const mkts = ST._market === 'BR' ? ['BR'] : ST._market === 'US' ? ['US', 'CRYPTO'] : null;
+    const lista = w.DiarioResearchTeses?.historicoSinaisTecnico?.(mkts ? { markets: mkts } : {}) || [];
+    if (!ev?.placarSinais) return '<div class="mv16-empty">Motor de evidências indisponível.</div>';
+    const p = ev.placarSinais(lista);
+    if (!p.total) return '<div class="mv16-empty">Ainda não há sinais registrados neste mercado. Cada varredura do Técnico grava os sinais com plano completo, e o placar conta o alvo 1 ou o stop de cada um.</div>';
+    const pc = v => (v === null || v === undefined) ? '—' : fmtPct(v);
+    const fat = g => g.fatorLucro !== null ? fmt(g.fatorLucro, 2) : (g.perdas === 0 && g.ganhos > 0 ? 'sem perdas' : '—');
+    const cor = v => v === null || v === undefined ? '' : (v > 0 ? ' class="up"' : v < 0 ? ' class="dn"' : '');
+    const linha = (rot, g) => `<tr><th scope="row">${E(rot)}</th><td>${g.encerrados}</td><td>${g.acertoPct !== null ? fmt(g.acertoPct, 1) + '%' : '—'}</td><td${cor(g.somaPct)}>${pc(g.somaPct)}</td><td${cor(g.mediaPct)}>${pc(g.mediaPct)}</td><td class="up">${pc(g.mediaGanhoPct)}</td><td class="dn">${pc(g.mediaPerdaPct)}</td><td>${fat(g)}</td><td>${g.abertos}</td></tr>`;
+    const tfNome = { '15m': '15 min', '1h': '60 min', '1d': 'Diário', '1w': 'Semanal' };
+    const cab = '<thead><tr><th scope="col">Grupo</th><th scope="col">Encerrados</th><th scope="col">Acerto</th><th scope="col">Soma</th><th scope="col">Média</th><th scope="col">Média ganho</th><th scope="col">Média perda</th><th scope="col">Fator de lucro</th><th scope="col">Abertos</th></tr></thead>';
+    const mkNome = { BR: 'Brasil', US: 'EUA', CRYPTO: 'Cripto' };
+    const g = p.geral;
+    const desde = p.desde ? new Date(p.desde).toLocaleDateString('pt-BR') : '—';
+    const pior = p.porTf.filter(x => x.encerrados >= 5 && x.fatorLucro !== null && x.fatorLucro < 1).map(x => tfNome[x.tf] || x.tf);
+    return `<div class="mv16-kpis">
+        <div class="mv16-kpi"><span>Registrados</span><b>${p.total}</b></div>
+        <div class="mv16-kpi"><span>Encerrados</span><b>${g.encerrados}</b></div>
+        <div class="mv16-kpi gd"><span>Acerto</span><b>${g.acertoPct !== null ? fmt(g.acertoPct, 1) + '%' : '—'}</b></div>
+        <div class="mv16-kpi ${g.somaPct > 0 ? 'up' : g.somaPct < 0 ? 'dn' : ''}"><span>Soma</span><b>${pc(g.somaPct)}</b></div>
+        <div class="mv16-kpi"><span>Fator de lucro</span><b>${fat(g)}</b></div>
+      </div>
+      <p class="mv16-pl-nota">Todos os sinais com plano completo desde ${E(desde)}, ganhando ou perdendo, sem escolher resultado. ${E(p.nota)} ${E(g.qualidade?.aviso || '')}${pior.length ? ' <b>Atenção:</b> o fator de lucro está abaixo de 1 em ' + E(pior.join(', ')) + ' (os sinais desse tempo perdem mais do que ganham).' : ''}</p>
+      <div class="mv16-bar"><button type="button" class="mv16-chip on" data-mv-conferir="1">↻ Conferir com os candles</button><span class="mv16-gr-info">Confere a máxima e a mínima de cada candle depois do sinal; stop e alvo no mesmo candle contam como stop.</span></div>
+      <h4 class="mv16-pl-h">Por tempo gráfico</h4>
+      <div class="mv16-pl-wrap"><table class="mv16-pl">${cab}<tbody>${p.porTf.map(x => linha(tfNome[x.tf] || x.tf, x)).join('')}</tbody></table></div>
+      ${p.porMercado.length > 1 ? `<h4 class="mv16-pl-h">Por mercado</h4><div class="mv16-pl-wrap"><table class="mv16-pl">${cab}<tbody>${p.porMercado.map(x => linha(mkNome[x.market] || x.market, x)).join('')}</tbody></table></div>` : ''}
+      ${p.encerrados.length ? `<h4 class="mv16-pl-h">Últimos encerrados</h4><div class="mv16-pl-wrap"><table class="mv16-pl"><thead><tr><th scope="col">Ativo</th><th scope="col">Tempo</th><th scope="col">Lado</th><th scope="col">Sinal</th><th scope="col">Gatilho</th><th scope="col">Saída</th><th scope="col">Como saiu</th><th scope="col">Resultado</th></tr></thead><tbody>${p.encerrados.map(x => `<tr><th scope="row">${E(x.ticker)}</th><td>${E(tfNome[x.tf] || x.tf || '1d')}</td><td>${x.dir === 'sell' ? 'Venda' : 'Compra'}</td><td>${E(x.geradoEm ? new Date(x.geradoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')}</td><td>${fmt(x.gatilho)}</td><td>${E(x.desfechoEm ? new Date(x.desfechoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')}</td><td>${x.desfecho === 'alvo' ? 'Alvo 1' : 'Stop'}</td><td${cor(x.resultadoPct)}>${pc(x.resultadoPct)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+  }
+
+  const PA_FLAG = Object.freeze({
+    'Pin Bar fundo': 'pinBarCompra', 'Engolfo de alta': 'engolfoAlta', 'Armadilha (Spring)': 'armadilhaSpring', 'Bipolaridade + respiro': 'bipolaridadeAlta',
+    'Pin Bar topo': 'pinBarVenda', 'Engolfo de baixa': 'engolfoBaixa', 'Armadilha (Upthrust)': 'armadilhaUpthrust', 'Bipolaridade (resist.)': 'bipolaridadeBaixa'
+  });
+  /** O "sinal" medido no passado = os mesmos gatilhos que o motor vê hoje no ativo (Price Action e estratégias canônicas).
+   * Sem gatilho nomeado, mede o rompimento da máxima (compra) ou mínima (venda) dos 20 candles anteriores, e diz isso. */
+  function predicadoDoSinal(op, tf) {
+    const pa = (op.paAtivos || []).filter(n => PA_FLAG[n]);
+    const est = new Set((op.estIds || []).filter(id => id !== 'minervini_sepa'));
+    const canon = w.DiarioEstrategiasCanonicas?.avaliarPainelCanonico;
+    const dirTxt = op.dir === 'buy' ? 'COMPRA' : 'VENDA';
+    if (pa.length || (est.size && canon)) {
+      const nomes = [...pa, ...[...est].map(id => ESTRATEGIAS_META.find(e => e.id === id)?.nome || id)];
+      return {
+        rotulo: nomes.join(' ou '),
+        pred: (c, i) => {
+          const win = c.slice(Math.max(0, i - 259), i + 1);
+          if (pa.length) { const r = detectarPriceAction(win); if (pa.some(n => r[PA_FLAG[n]])) return true; }
+          if (est.size && canon && win.length >= 60) {
+            try { return canon(win, { timeframe: tf }).some(x => x && est.has(x.id) && String(x.estado || '').toUpperCase() === 'ACIONADO' && String(x.direcao || '').toUpperCase() === dirTxt); } catch (_) {}
+          }
+          return false;
+        }
+      };
+    }
+    return {
+      rotulo: op.dir === 'buy' ? 'rompimento da máxima dos 20 candles anteriores (referência)' : 'perda da mínima dos 20 candles anteriores (referência)',
+      pred: (c, i) => {
+        if (i < 21) return false;
+        let hi = -Infinity, lo = Infinity;
+        for (let j = i - 20; j < i; j++) { if (c[j].h > hi) hi = c[j].h; if (c[j].l < lo) lo = c[j].l; }
+        return op.dir === 'buy' ? (c[i].c > hi && c[i - 1].c <= hi) : (c[i].c < lo && c[i - 1].c >= lo);
+      }
+    };
+  }
+
+  async function calcularSetup(tipo, op, tf, render) {
+    const ev = w.DiarioEvidenciasEngine;
+    if (!op || !ev) return;
+    const k = tipo === 'mc' ? `mc|${op.key}|${tf}|${ST.mcH}|${ST.mcModo}` : `es|${op.key}|${tf}`;
+    ST._calc.set(k, { carregando: true });
+    try { render?.(); } catch (_) {}
+    let cs = velasDe(op, tf);
+    if ((!cs || cs.length < 120) && ST._fonte?.getCandles) {
+      try { cs = await ST._fonte.getCandles(op.ticker, op.market, tf); if (Array.isArray(cs)) ST._velas.set(chaveVelas(op.ticker, tf), cs); } catch (_) {}
+    }
+    let res;
+    if (!Array.isArray(cs) || cs.length < 120) res = { valido: false, motivo: 'Sem candles suficientes guardados para ' + op.ticker + ' neste tempo gráfico. Rode a varredura e tente de novo.' };
+    else if (tipo === 'mc') res = ev.monteCarloSetup({ candles: cs, entry: op.entry, stop: op.stop, alvos: (op.alvos || []).map(a => a.valor), dir: op.dir, horizonte: ST.mcH, sims: 1000, modo: ST.mcModo });
+    else {
+      const pr = predicadoDoSinal(op, tf);
+      const st = ev.estatisticaSinal(cs.slice(-700), pr.pred, { dir: op.dir, horizons: [1, 3, 5, 10, 20] });
+      res = { valido: true, rotulo: pr.rotulo, ...st };
+    }
+    if (ST._calc.size > 40) ST._calc.clear();
+    ST._calc.set(k, res);
+    try { render?.(); } catch (_) {}
+  }
+
+  function renderPlanoSetup(op, tf) {
+    if (!op || op.conflito) return '';
+    const e = num(op.entry), st = num(op.stop);
+    if (e === null || st === null || e === st) return '';
+    const risco = Math.abs(e - st);
+    const alvos = (op.alvos || []).filter(a => num(a.valor) !== null);
+    const pts = [{ tag: 'Stop', v: st, c: '#f87171' }, { tag: 'Entrada', v: e, c: '#fbbf24' }, ...alvos.map(a => ({ tag: a.tag, v: num(a.valor), c: '#4ade80' }))];
+    const lo = Math.min(...pts.map(x => x.v)), hi = Math.max(...pts.map(x => x.v));
+    const pos = v => ((v - lo) / Math.max(hi - lo, 1e-9) * 92 + 4).toFixed(1);
+    const regua = `<div class="mv16-rg" aria-hidden="true"><i class="mv16-rg-l"></i>${pts.map(x => `<span class="mv16-rg-p" style="left:${pos(x.v)}%;background:${x.c}"></span><span class="mv16-rg-t" style="left:${pos(x.v)}%;color:${x.c}">${E(x.tag)}</span>`).join('')}</div>`;
+    const linhas = [`<div class="mv16-ck-row no"><span>Stop ${fmt(st)}</span><b>${fmtPct((st / e - 1) * 100)}</b></div>`]
+      .concat(alvos.map(a => `<div class="mv16-ck-row ok"><span>${E(a.tag)} ${fmt(a.valor)}</span><b>${fmtPct((num(a.valor) / e - 1) * 100)} · ${fmt(Math.abs(num(a.valor) - e) / risco, 1)}x o risco</b></div>`)).join('');
+    const mc = ST._calc.get(`mc|${op.key}|${tf}|${ST.mcH}|${ST.mcModo}`);
+    const es = ST._calc.get(`es|${op.key}|${tf}`);
+    const sel = (attr, val, opts) => `<select ${attr} aria-label="${attr === 'data-mv-mch' ? 'Prazo da simulação' : attr === 'data-mv-mcm' ? 'Modelo da simulação' : 'Horizonte da estatística'}">${opts.map(([v, t]) => `<option value="${v}"${String(val) === String(v) ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+    let mcHtml = '';
+    if (mc?.carregando) mcHtml = '<p class="mv16-pl-nota">Simulando 1.000 caminhos…</p>';
+    else if (mc && !mc.valido) mcHtml = `<p class="mv16-pl-nota">${E(mc.motivo)}</p>`;
+    else if (mc) mcHtml = `<div class="mv16-ck">${mc.alvos.map(a => `<div class="mv16-ck-row ok"><span>Chance de ${E(a.tag)} antes do stop</span><b>${fmt(a.chancePct, 1)}%</b></div>`).join('')}
+        <div class="mv16-ck-row no"><span>Stop antes do T1</span><b>${fmt(mc.stopAntesPct, 1)}%</b></div>
+        <div class="mv16-ck-row"><span>Nem T1 nem stop em ${mc.horizonte} candles</span><b>${fmt(mc.nenhumNoPrazoPct, 1)}%</b></div>
+        <div class="mv16-ck-row"><span>Resultado no fim do prazo (10% · mediana · 90%)</span><b>${fmtPct(mc.p10FinalPct)} · ${fmtPct(mc.medianaFinalPct)} · ${fmtPct(mc.p90FinalPct)}</b></div>
+        ${mc.medianaCandlesT1 !== null ? `<div class="mv16-ck-row"><span>Candles até o T1 (mediana)</span><b>${fmt(mc.medianaCandlesT1, 0)}</b></div>` : ''}</div>
+        <p class="mv16-pl-nota">${mc.simulacoes} caminhos com ${mc.amostraPassos} candles reais de ${E(op.ticker)}${mc.modoPedido === 'regime' && mc.modoUsado !== 'regime' ? ' (poucos candles no mesmo regime, usei o histórico completo)' : ''}. ${E(mc.aviso)}</p>`;
+    let esHtml = '';
+    if (es?.carregando) esHtml = '<p class="mv16-pl-nota">Procurando o sinal no histórico…</p>';
+    else if (es && !es.valido) esHtml = `<p class="mv16-pl-nota">${E(es.motivo)}</p>`;
+    else if (es) {
+      const h = es.horizontes?.[ST.esH] || null;
+      esHtml = (!es.ocorrencias || !h || !h.amostra)
+        ? `<p class="mv16-pl-nota">O sinal (${E(es.rotulo)}) não apareceu no histórico guardado de ${E(op.ticker)} com prazo suficiente para medir. ${E(es.qualidade?.aviso || '')}</p>`
+        : `<div class="mv16-ck">
+          <div class="mv16-ck-row"><span>Vezes que o sinal apareceu</span><b>${es.ocorrencias}</b></div>
+          <div class="mv16-ck-row"><span>Movimento a favor em ${ST.esH} candle(s): média · mediana</span><b>${fmtPct(h.retornoMedioPct)} · ${fmtPct(h.retornoMedianoPct)}</b></div>
+          <div class="mv16-ck-row"><span>Vezes que andou a favor</span><b>${h.positivosPct !== null ? fmt(h.positivosPct, 1) + '%' : '—'}</b></div>
+          <div class="mv16-ck-row"><span>Desvio padrão</span><b>${h.dispersaoPct !== null ? fmt(h.dispersaoPct, 2) + ' p.p.' : '—'}</b></div>
+          <div class="mv16-ck-row"><span>Comparado a um dia qualquer do ativo</span><b>${fmtPct(h.vantagemVsNormalPct)}</b></div>
+          <div class="mv16-ck-row"><span>Melhor a favor · pior recuo no caminho (médias)</span><b>${fmtPct(h.mfeMedioPct)} · ${fmtPct(h.maeMedioPct)}</b></div>
+        </div>
+        <p class="mv16-pl-nota">Sinal medido: ${E(es.rotulo)}. ${es.recentes?.length ? 'Últimas vezes: ' + E(es.recentes.join(', ')) + '. ' : ''}${E(es.qualidade?.aviso || '')} Só candles fechados, com intervalo mínimo entre ocorrências.</p>`;
+    }
+    return `<div class="mv16-box">
+        <h4>Plano do sinal · ${E(op.ticker)}</h4>
+        ${regua}
+        <div class="mv16-ck">${linhas}</div>
+      </div>
+      <div class="mv16-box">
+        <h4>Monte Carlo do preço</h4>
+        <div class="mv16-bar">${sel('data-mv-mch', ST.mcH, [[24, '24 candles'], [48, '48 candles'], [72, '72 candles'], [120, '120 candles']])}${sel('data-mv-mcm', ST.mcModo, [['regime', 'Mesmo regime'], ['completo', 'Histórico completo']])}<button type="button" class="mv16-chip on" data-mv-mc="1">▶ Simular</button></div>
+        ${mcHtml || '<p class="mv16-pl-nota">Mostra a chance de bater cada alvo antes do stop, reamostrando os candles reais do próprio ativo.</p>'}
+      </div>
+      <div class="mv16-box">
+        <h4>Estatística do sinal</h4>
+        <div class="mv16-bar">${sel('data-mv-esh', ST.esH, [[1, '1 candle'], [3, '3 candles'], [5, '5 candles'], [10, '10 candles'], [20, '20 candles']])}<button type="button" class="mv16-chip on" data-mv-es="1">▶ Calcular</button></div>
+        ${esHtml || '<p class="mv16-pl-nota">Mostra quantas vezes este sinal já apareceu no ativo e o que o preço fez depois.</p>'}
+      </div>`;
+  }
+
   function renderSwitcher(modo) {
     ensureCss();
     const m = modo || ST.modo;
     return `<div class="mv16-sw" role="tablist" aria-label="Visões do Técnico">
       <button type="button" role="tab" aria-selected="${m === 'oportunidades'}" class="${m === 'oportunidades' ? 'on' : ''}" data-mv-modo="oportunidades">⚡ Oportunidades</button>
       <button type="button" role="tab" aria-selected="${m === 'central'}" class="${m === 'central' ? 'on' : ''}" data-mv-modo="central">🧠 Central do Motor</button>
+      <button type="button" role="tab" aria-selected="${m === 'grade'}" class="${m === 'grade' ? 'on' : ''}" data-mv-modo="grade">▦ Grade ao vivo</button>
+      <button type="button" role="tab" aria-selected="${m === 'placar'}" class="${m === 'placar' ? 'on' : ''}" data-mv-modo="placar">🎯 Placar dos sinais</button>
       <button type="button" role="tab" aria-selected="${m === 'classico'}" class="${m === 'classico' ? 'on' : ''}" data-mv-modo="classico">📊 Scanner Clássico</button>
     </div>`;
   }
@@ -602,6 +868,17 @@
       <div class="mv16-kpi gd"><span>Conf.</span><b>${confirmados}</b></div>
       <div class="mv16-kpi"><span>Conflito</span><b>${conflitos}</b></div>
     </div>`;
+
+    if (ST.modo === 'grade') {
+      return `<section class="mv16" data-mv-root="1">${opts.hideSwitcher ? '' : renderSwitcher('grade')}${kpis}${renderGrade(ops, tf)}</section>`;
+    }
+    if (ST.modo === 'placar') {
+      if (ST._placarConferido !== ST._market && ST._fonte?.conferirPlacar) {
+        ST._placarConferido = ST._market;
+        Promise.resolve().then(() => ST._fonte.conferirPlacar()).catch(() => {});
+      }
+      return `<section class="mv16" data-mv-root="1">${opts.hideSwitcher ? '' : renderSwitcher('placar')}${renderPlacar()}</section>`;
+    }
 
     if (ST.modo === 'oportunidades') {
       const fil = filtrarOportunidades(ops);
@@ -697,6 +974,7 @@
           ${renderNeuralSvg(foco)}
         </div>
         <div class="mv16-side">
+          ${renderPlanoSetup(foco, tf)}
           <div class="mv16-box">
             <h4>Pilha de decisão (${ops.length})</h4>
             <div class="mv16-fila">
@@ -745,6 +1023,25 @@
     if (sw) {
       ST.modo = sw.dataset.mvModo;
       ctx?.render?.();
+      return true;
+    }
+    const gr = t.closest('[data-mv-grade]');
+    if (gr) {
+      const n = Number(gr.dataset.mvGrade);
+      if ([4, 6, 9].includes(n)) ST.gradeN = n;
+      ctx?.render?.();
+      return true;
+    }
+    if (t.closest('[data-mv-conferir]')) {
+      Promise.resolve().then(() => ST._fonte?.conferirPlacar?.()).catch(() => {}).finally(() => ctx?.render?.());
+      return true;
+    }
+    const calc = t.closest('[data-mv-mc],[data-mv-es]');
+    if (calc) {
+      const tf = ctx?.getTf?.() || '1d';
+      const ops = listarComExtras(ctx?.getRows?.() || [], tf);
+      const op = ops.find(o => o.key === ST.focoKey) || ops[0];
+      void calcularSetup(calc.hasAttribute('data-mv-mc') ? 'mc' : 'es', op, tf, ctx?.render);
       return true;
     }
     const dir = t.closest('[data-mv-dir]');
@@ -805,6 +1102,9 @@
     if (!t) return false;
     if (w.DiarioMinerviniSP500?.handleChange?.(ev, ctx)) return true;
     if (t.matches?.('[data-mv-nota]')) { ST.notaFiltro = t.value; ctx?.render?.(); return true; }
+    if (t.matches?.('[data-mv-mch]')) { const v = Number(t.value); if ([24, 48, 72, 120].includes(v)) ST.mcH = v; ctx?.render?.(); return true; }
+    if (t.matches?.('[data-mv-mcm]')) { if (['regime', 'completo'].includes(t.value)) ST.mcModo = t.value; ctx?.render?.(); return true; }
+    if (t.matches?.('[data-mv-esh]')) { const v = Number(t.value); if ([1, 3, 5, 10, 20].includes(v)) ST.esH = v; ctx?.render?.(); return true; }
     if (t.matches?.('[data-mv-est]')) { ST.estFiltro = t.value; ctx?.render?.(); return true; }
     if (t.matches?.('[data-mv-busca]')) { ST.busca = t.value; ctx?.render?.(); return true; }
     return false;
@@ -816,7 +1116,14 @@
     MODULOS_NEURAIS,
     state: ST,
     getModo: () => ST.modo,
-    setModo: m => { if (['oportunidades', 'central', 'classico'].includes(m)) ST.modo = m; },
+    setModo: m => { if (['oportunidades', 'central', 'classico', 'grade', 'placar'].includes(m)) ST.modo = m; },
+    configurar,
+    situacaoZona,
+    predicadoDoSinal,
+    renderPlacar,
+    renderGrade,
+    renderPlanoSetup,
+    calcularSetup,
     detectarPriceAction,
     avaliarAntiFomo,
     avaliarHierarquiaAlvos,
