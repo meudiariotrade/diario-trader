@@ -125,20 +125,28 @@ function vlmo(texto, saida) {
   const cab = cabecalho(texto);
   const C = {
     cnpj: coluna(cab, /^cnpj/), ref: coluna(cab, /data.?referencia/), ver: coluna(cab, /^versao/), cargo: coluna(cab, /cargo/),
-    mov: coluna(cab, /tipo.?movimentacao/), op: coluna(cab, /tipo.?operacao|^operacao/), ativo: coluna(cab, /tipo.?ativo/),
+    mov: coluna(cab, /tipo.?movimentacao/), desc: coluna(cab, /descricao.?movimentacao/), op: coluna(cab, /tipo.?operacao|^operacao/), ativo: coluna(cab, /tipo.?ativo/),
     qtd: coluna(cab, /^quantidade/), preco: coluna(cab, /preco/), vol: coluna(cab, /^volume/), emp: coluna(cab, /^tipo.?empresa/),
   };
   if (AMOSTRA) console.log('VLMO colunas:', cab.join(';'), '→', JSON.stringify(C));
-  if (!C.cnpj || !C.ref || !C.op) throw Error('VLMO sem colunas esperadas: ' + cab.join(';'));
+  if (!C.cnpj || !C.ref || !(C.op || C.mov)) throw Error('VLMO sem colunas esperadas: ' + cab.join(';'));
+  if (AMOSTRA) {
+    const cont = {}; let i = 0;
+    for (const r of linhas(texto)) { if (i++ > 60000) break; for (const k of ['mov', 'desc', 'op', 'ativo', 'cargo', 'emp']) if (C[k]) { const v = String(r[C[k]] || '').slice(0, 40); const kk = k + ':' + v; cont[kk] = (cont[kk] || 0) + 1; } }
+    console.log('VLMO valores:', JSON.stringify(Object.entries(cont).sort((a, b) => b[1] - a[1]).slice(0, 60)));
+  }
   const ver = new Map();
   for (const r of linhas(texto)) { const k = cnpj(r[C.cnpj]) + '|' + r[C.ref]; const n = Number(r[C.ver]) || 0; if (n >= (ver.get(k) || 0)) ver.set(k, n); }
   for (const r of linhas(texto)) {
     const c = cnpj(r[C.cnpj]); if (c.length !== 14) continue;
     if (C.ver && (Number(r[C.ver]) || 0) !== ver.get(c + '|' + r[C.ref])) continue;
     if (C.mov && /saldo/.test(norm(r[C.mov]))) continue;
+    if (C.desc && /saldo/.test(norm(r[C.desc]))) continue;
     if (C.ativo && r[C.ativo] && !/acao|acoes|unit|deposit/.test(norm(r[C.ativo]))) continue;
     if (C.emp && r[C.emp] && /controlada|coligada/.test(norm(r[C.emp]))) continue;
-    const op = norm(r[C.op]); const lado = /compra/.test(op) ? 'c' : /venda/.test(op) ? 'v' : null; if (!lado) continue;
+    const op = norm([r[C.op], r[C.mov], r[C.desc]].filter(Boolean).join(' '));
+    const lado = /compra|aquisicao|recompra/.test(op) && !/venda|alienacao/.test(norm(r[C.op] || '')) ? 'c' : /venda|alienacao/.test(op) ? 'v' : null; if (!lado) continue;
+    if (/subscri|bonifica|desdobr|grupament|doacao|heranca|plano|outorga|remunera|exercicio de opc|emprestimo|aluguel|transferencia/.test(op)) continue; // só negócio a mercado
     let x = numero(r[C.vol]);
     if (!(x > 0)) { const q = numero(r[C.qtd]), p = numero(r[C.preco]); x = q > 0 && p > 0 ? q * p : null; }
     if (!(x > 0)) continue;
@@ -166,7 +174,15 @@ const EVENTOS = [
   ['Subscrição', /subscri|aumento de capital/],
   ['Proventos', /juros sobre (o )?capital|dividend|proventos/],
 ];
-function tipoEvento(txt) { const t = norm(txt); for (const [k, re] of EVENTOS) if (re.test(t)) return k; return null; }
+function tipoEvento(txt) {
+  const t = norm(txt);
+  for (const [k, re] of EVENTOS) {
+    if (!re.test(t)) continue;
+    if (k === 'Recompra' && /letras? financeir|debentur|bonds?|notes|titulos de divida|cedulas?|nota comercial/.test(t)) continue; // recompra de dívida, não de ações
+    return k;
+  }
+  return null;
+}
 function eventosIpe(texto, desde, saida) {
   const cab = cabecalho(texto);
   const C = { cnpj: coluna(cab, /^cnpj/), cat: coluna(cab, /^categoria/), tipo: coluna(cab, /^tipo$/), esp: coluna(cab, /^especie/), ass: coluna(cab, /^assunto/), ent: coluna(cab, /data.?entrega/), link: coluna(cab, /link/), ver: coluna(cab, /^versao/), prot: coluna(cab, /protocolo/) };
@@ -191,6 +207,7 @@ function eventosSaida(ls) {
 
 /* ---------- CVM Ofertas: debêntures ---------- */
 function debentures(zip, cnpjs, saida, hoje) {
+  const tresAnos = String(Number(hoje.slice(0, 4)) - 3) + hoje.slice(4);
   const nomes = zip.nomes.filter((n) => /\.csv$/i.test(n));
   for (const nome of nomes) {
     let txt; try { txt = zip.ler(nome, 'windows-1252'); } catch { continue; }
@@ -198,16 +215,17 @@ function debentures(zip, cnpjs, saida, hoje) {
     if (AMOSTRA) console.log('Ofertas', nome, 'colunas:', cab.join(';'));
     const C = {
       cnpj: coluna(cab, /cnpj.?emissor|^cnpj$/), tipo: coluna(cab, /valor.?mobiliario|tipo.?ativo|^ativo$/), venc: coluna(cab, /vencimento/),
-      data: coluna(cab, /data.?(registro|emissao|inicio)/), valor: coluna(cab, /valor.?total|volume/), idx: coluna(cab, /indexador|remunerac|taxa/), serie: coluna(cab, /^serie/), esp: coluna(cab, /especie/),
+      data: coluna(cab, /data.?(registro|emissao|inicio)/), valor: coluna(cab, /valor.?total|volume/), idx: coluna(cab, /atualizacao.?monetaria|indexador/), juros: coluna(cab, /^juros|remunerac/), serie: coluna(cab, /^serie/), esp: coluna(cab, /especie/),
     };
     if (!C.cnpj || !C.tipo) continue;
     for (const r of linhas(txt)) {
       if (!/debentur/.test(norm(r[C.tipo]))) continue;
       const c = cnpj(r[C.cnpj]); if (!cnpjs.has(c)) continue;
       const venc = L.dataIso(r[C.venc]);
-      const reg = limpa({ em: L.dataIso(r[C.data]), venc, valor: r0(numero(r[C.valor])), idx: String(r[C.idx] || '').replace(/\s+/g, ' ').trim().slice(0, 60), serie: String(r[C.serie] || '').trim().slice(0, 12), esp: String(r[C.esp] || '').trim().slice(0, 30) });
+      const idx = [r[C.idx], r[C.juros]].map((x) => String(x || '').replace(/\s+/g, ' ').trim()).filter((x) => x && !/^(nao|n\/a|-)$/i.test(x)).join(' + ').slice(0, 70);
+      const reg = limpa({ em: L.dataIso(r[C.data]), venc, valor: r0(numero(r[C.valor])), idx, serie: String(r[C.serie] || '').trim().slice(0, 12), esp: String(r[C.esp] || '').trim().slice(0, 30) });
       if (!reg.valor && !reg.venc) continue;
-      if (reg.venc && reg.venc < hoje) continue;
+      if (reg.venc ? reg.venc < hoje : !(reg.em >= tresAnos)) continue; // sem vencimento na CVM (Res. 160): só as dos últimos 3 anos
       (saida.get(c) || saida.set(c, []).get(c)).push(reg);
     }
   }
@@ -369,6 +387,7 @@ async function main() {
   };
   fs.writeFileSync(SAIDA, JSON.stringify(saida));
   console.log('fichas-completas-br:', JSON.stringify(resumo), (fs.statSync(SAIDA).size / 1e6).toFixed(2), 'MB');
+  if (AMOSTRA) console.log('advertências:', JSON.stringify(advert));
   if (AMOSTRA) for (const t of ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'TAEE11', 'BBSE3']) { const c = tickers[t]; console.log(t, JSON.stringify(out[c] || null).slice(0, 1800)); }
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });

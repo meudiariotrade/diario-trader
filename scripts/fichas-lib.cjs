@@ -62,7 +62,12 @@ async function buscar(url, opt = {}, tentativas = 4) {
   }
   throw ult;
 }
-async function json(url, opt) { return (await buscar(url, opt)).json(); }
+/** JSON da resposta; algumas APIs (B3) devolvem o JSON como texto entre aspas: decodifico de novo. */
+async function json(url, opt, tentativas) {
+  let j = await (await buscar(url, opt, tentativas)).json();
+  for (let i = 0; i < 2 && typeof j === 'string'; i++) { try { j = JSON.parse(j); } catch { break; } }
+  return j;
+}
 
 /** Executa tarefas com no máximo `n` ao mesmo tempo e uma pausa mínima entre partidas. */
 async function emLotes(itens, n, pausaMs, fn) {

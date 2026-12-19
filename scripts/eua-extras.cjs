@@ -12,7 +12,7 @@ const L = require('./fichas-lib.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const SAIDA = path.resolve(process.env.EUA_EXTRAS_SAIDA || path.join(ROOT, 'dados-publicos', 'eua-extras.json'));
 const AMOSTRA = !!process.env.FICHAS_AMOSTRA;
-const SEC_UA = 'DiarioTrader research app (public data) github.com/meudiariotrade';
+const SEC_UA = 'DiarioTraderQuant/1.0 (contato@diariotrader.app)'; // o mesmo identificador do sec-fundamentos.cjs (a SEC exige nome + e-mail)
 const { norm, r0, r2, r4, limpa, numero, linhas } = L;
 const sec = (url, opt = {}) => L.buscar(url, { ...opt, ua: SEC_UA, headers: { Accept: '*/*', 'Accept-Encoding': 'identity', ...(opt.headers || {}) } });
 
@@ -168,7 +168,7 @@ async function main() {
   };
   fs.writeFileSync(SAIDA, JSON.stringify(saida));
   console.log('eua-extras:', JSON.stringify(resumo), (fs.statSync(SAIDA).size / 1e6).toFixed(2), 'MB');
-  if (AMOSTRA) for (const t of ['AAPL', 'NVDA', 'JPM', 'KO']) console.log(t, JSON.stringify(out[t] || null).slice(0, 1500));
+  if (AMOSTRA) { console.log('advertências:', JSON.stringify(advert)); for (const t of ['AAPL', 'NVDA', 'JPM', 'KO']) console.log(t, JSON.stringify(out[t] || null).slice(0, 1500)); }
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
 module.exports = { trimestresRecentes, insidersDataset, insidersResumo, lerSchedule };
