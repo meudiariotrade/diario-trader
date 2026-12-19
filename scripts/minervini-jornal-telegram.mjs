@@ -193,13 +193,13 @@ export function blocoSepa(d) {
 <div class="${m.ok ? '' : 'r'}"><span>4 · Mercado</span><b>${fu.completo}</b><small>${esc(mTxt)}</small></div>
 </div>
 ${linhas.length ? `<p class="lead2" style="margin-bottom:6px">${esc(titulo)}</p>
-<table class="sp"><thead><tr><th>Ação</th><th>Lucro no tri</th><th>Receita no tri</th><th>Contrações</th><th>Do pivô</th><th>Entrada</th><th>Stop</th><th>Alvo</th></tr></thead><tbody>
+<table class="sp"><thead><tr><th>Ação</th><th>Lucro</th><th>Receita</th><th>Contrações</th><th>Pivô</th>${completas.length ? '<th>Entrada</th><th>Stop</th><th>Alvo</th>' : ''}</tr></thead><tbody>
 ${linhas.map(a => { const f = a.sepa.fund, e = a.sepa.entrada, p = a.plano || {}; return `<tr><td><b>${esc(a.t)}${a.sepa.setorLider ? ' ★' : ''}</b><small>${esc(a.setor)}${a.sepa.completo ? '' : ' · ' + esc(a.sepa.motivo)}</small></td>
-<td class="ok">${esc(lucroTxt(f))}</td><td class="ok">${esc(pct(f.receita))}</td><td class="${e.vcp ? 'ok' : 'no'}">${esc((e.contracoes || []).slice(-4).map(x => n1(x)).join(' › ') || '—')}</td><td class="${e.naZona ? 'ok' : 'no'}">${esc(pct(e.distPivo))}</td>
-<td>${n2(p.entrada)}</td><td>${n2(p.stop)}</td><td>${n2(p.alvo)}</td></tr>`; }).join('')}
+<td class="ok">${esc(lucroTxt(f))}</td><td class="ok">${esc(pct(f.receita))}</td><td class="${e.vcp ? 'ok' : 'no'}" style="white-space:nowrap">${esc((e.contracoes || []).slice(-3).map(x => n1(x)).join(' › ') || '—')}</td><td class="${e.naZona ? 'ok' : 'no'}">${esc(pct(e.distPivo))}</td>
+${completas.length ? `<td>${n2(p.entrada)}</td><td>${n2(p.stop)}</td><td>${n2(p.alvo)}</td>` : ''}</tr>`; }).join('')}
 </tbody></table>` : `<p class="lead2">Nenhuma das ${fu.trendTemplate} tem lucro e receita no ritmo que ele pede neste trimestre.</p>`}
 <ol style="margin-top:10px"><li>Lucro por ação pelo menos +${sp.regras.lucroMin}% e receita +${sp.regras.receitaMin}% no último trimestre, contra o mesmo trimestre do ano anterior, com o lucro acelerando ou a margem melhorando. Dados da SEC.</li>
-<li>Base com contrações cada vez menores, volume secando e preço até ${sp.regras.pivoMax}% acima do pivô. Stop no máximo 8% abaixo da entrada e alvo em 2,5 vezes o risco.</li>
+<li>Base com 2 a 6 contrações cada vez menores (a última até ${sp.regras.vcpUltimaMax}%), volume secando e preço até ${sp.regras.pivoMax}% do pivô, que é a máxima de onde partiu a última contração. Stop no máximo 8% abaixo da entrada e alvo em 2,5 vezes o risco.</li>
 <li>Só com o S&amp;P 500 em alta. ★ = setor entre os ${sp.regras.setoresLideres} mais fortes. Catalisador, surpresa de lucro e compra de fundos não são verificados aqui.</li></ol>`;
 }
 
