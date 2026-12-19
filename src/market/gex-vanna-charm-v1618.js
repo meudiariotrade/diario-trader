@@ -98,8 +98,64 @@
     return { lado, dealer, fluxoRelogio: 'BUY', papel: 'Piso / Suporte (Floor)', resumo: 'Dealers SHORT Γ: sustenta quedas; se perder o nível, vira teto e acelera a queda.', cor: 'red' };
   }
 
+  /* v1636: sem contratos com OI ou volume não há regime (antes mostrava LONG Γ com $0). */
+  function opiniaoSemDados(ativo, spot) {
+    const manchete = `${ativo}: sem contratos com Open Interest ou volume nesta janela, então não há regime para ler agora.`;
+    return {
+      vies: 'SEM DADOS',
+      manchete,
+      faixa: null,
+      pilares: {
+        fechamento: 'Sem paredes de gamma calculadas: falta Open Interest ou volume nos vencimentos desta janela.',
+        relogio: 'Fluxo do relógio (Charm) não calculado sem contratos.',
+        vanna: 'Vanna não calculado sem contratos.',
+        invalidacao: 'Toque em Atualizar no próximo pregão ou escolha Todos (≤45d).',
+      },
+      texto_post: [`$${ativo} · Leitura GEX / Vanna & Charm (Spot ${fmtK(spot)})`, '', manchete].join('\n'),
+    };
+  }
+
+  /* v1636: guarda no aparelho a última leitura com contratos, por ativo e janela. */
+  const CHAVE_ULTIMO = (ativo, dte) => `dt1636:gex:${ativo}:${dte}`;
+  function salvarUltimo(ativo, dte, j) {
+    try {
+      if (!j?.strikes?.length || j.ultimo_salvo) return;
+      const { opiniao, ...resto } = j;
+      w.localStorage?.setItem(CHAVE_ULTIMO(ativo, dte), JSON.stringify(resto));
+    } catch {}
+  }
+  function lerUltimo(ativo, dte) {
+    try {
+      const j = JSON.parse(w.localStorage?.getItem(CHAVE_ULTIMO(ativo, dte)) || 'null');
+      return j?.strikes?.length ? j : null;
+    } catch { return null; }
+  }
+  function quandoTxt(iso) {
+    const ms = Date.parse(iso || '');
+    if (!Number.isFinite(ms)) return 'data desconhecida';
+    return new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+  /** v1636: resposta sem contratos vira "SEM DADOS" ou volta para a última leitura salva no aparelho. */
+  function prepararResposta(j, ativo, dte) {
+    if (j?.strikes?.length) {
+      salvarUltimo(ativo, dte, j);
+      return j;
+    }
+    const salvo = lerUltimo(ativo, dte);
+    if (salvo) {
+      return {
+        ...salvo,
+        ultimo_salvo: true,
+        opiniao: null,
+        aviso: `FECHADO · sem contratos com Open Interest ou volume agora. Mostrando a última leitura salva neste aparelho (${quandoTxt(salvo.gerado)}).`,
+      };
+    }
+    return { ...j, regime: 'SEM DADOS', opiniao: opiniaoSemDados(j?.ativo || ativo, j?.spot) };
+  }
+
   function gerarOpiniaoReal(calc) {
     const { ativo, spot, regime, net_gex, net_vanna, net_charm, clock, niveis, strikes = [] } = calc;
+    if (!strikes.length || regime === 'SEM DADOS') return opiniaoSemDados(ativo, spot);
     const cw = niveis?.call_wall;
     const pw = niveis?.put_wall;
     const flip = niveis?.gamma_flip;
@@ -540,6 +596,8 @@
             : '<button type="button" class="gex18-btn amb" data-gex-estudo="1">Abrir Exemplo 7.200</button>'}
         </div>` : ''}
 
+        ${!st.showGuide && !st.erro && d?.aviso ? `<div class="gex18-banner" role="status"><span>${E(d.aviso)}</span></div>` : ''}
+
         ${st.showGuide ? `<div style="margin-bottom:10px">${renderGuiaHtml()}<div style="margin-top:8px"><button type="button" class="gex18-btn amb" data-gex-estudo="1">← Voltar para Exemplo 7.200 / Fluxo</button></div></div>` : ''}
 
         ${!st.showGuide && d && op ? `
@@ -561,23 +619,23 @@
           </div>
         </div>
 
-        <div class="gex18-sim">
+        ${d.strikes?.length ? `<div class="gex18-sim">
           <span><b>🎯 Testar Regra da Virada (Simular Spot):</b></span>
           <button type="button" class="gex18-btn" data-gex-step="-1">−${stepK * 5}</button>
           <input type="range" id="gex18-slider" min="${minK}" max="${maxK}" step="${stepK}" value="${d.spot}">
           <button type="button" class="gex18-btn" data-gex-step="1">+${stepK * 5}</button>
           <span style="min-width:86px;text-align:right"><b class="gex18-amb">${fmtPx(d.spot)}</b></span>
           ${d.simulado ? `<button type="button" class="gex18-btn amb" data-gex-reset-spot="1">↺ Spot Real (${fmtPx(d.spot_original)})</button>` : ''}
-        </div>
+        </div>` : ''}
 
         <div class="gex18-kpis">
-          <div class="gex18-kpi"><div class="gex18-kpi-l">SPOT (${E(d.ativo)})</div><div class="gex18-kpi-v gex18-amb">${fmtPx(d.spot)}</div><div class="gex18-kpi-s">${d.simulado ? 'Simulação ativa' : d.modo_estudo ? 'Exemplo didático' : (d.base_calculo === 'open_interest' ? 'Base: Open Interest' : 'Base: Volume OPRA')}</div></div>
-          <div class="gex18-kpi"><div class="gex18-kpi-l">REGIME</div><div class="gex18-kpi-v ${d.regime === 'LONG Γ' ? 'gex18-grn' : 'gex18-red'}">${E(d.regime)}</div><div class="gex18-kpi-s">Net GEX: ${fmtMoney(d.net_gex)}</div></div>
+          <div class="gex18-kpi"><div class="gex18-kpi-l">SPOT (${E(d.ativo)})</div><div class="gex18-kpi-v gex18-amb">${fmtPx(d.spot)}</div><div class="gex18-kpi-s">${d.simulado ? 'Simulação ativa' : d.modo_estudo ? 'Exemplo didático' : (d.ultimo_salvo ? 'Última leitura salva' : !d.strikes?.length ? 'Sem OI nem volume' : d.base_calculo === 'open_interest' ? 'Base: Open Interest' : 'Base: Volume OPRA')}</div></div>
+          <div class="gex18-kpi"><div class="gex18-kpi-l">REGIME</div><div class="gex18-kpi-v ${d.regime === 'LONG Γ' ? 'gex18-grn' : d.regime === 'SHORT Γ' ? 'gex18-red' : 'gex18-amb'}">${E(d.regime)}</div><div class="gex18-kpi-s">Net GEX: ${d.strikes?.length ? fmtMoney(d.net_gex) : '—'}</div></div>
           <div class="gex18-kpi"><div class="gex18-kpi-l">CALL WALL (+Γ1)</div><div class="gex18-kpi-v gex18-grn">${fmtK(d.niveis?.call_wall?.k)}</div><div class="gex18-kpi-s">${d.niveis?.call_wall ? fmtMoney(d.niveis.call_wall.gex) : '—'}</div></div>
           <div class="gex18-kpi"><div class="gex18-kpi-l">PUT WALL (−Γ1)</div><div class="gex18-kpi-v gex18-red">${fmtK(d.niveis?.put_wall?.k)}</div><div class="gex18-kpi-s">${d.niveis?.put_wall ? fmtMoney(d.niveis.put_wall.gex) : '—'}</div></div>
           <div class="gex18-kpi"><div class="gex18-kpi-l">GAMMA FLIP</div><div class="gex18-kpi-v gex18-amb">${fmtK(d.niveis?.gamma_flip)}</div><div class="gex18-kpi-s">Divisor Long × Short Γ</div></div>
-          <div class="gex18-kpi"><div class="gex18-kpi-l">NET VANNA</div><div class="gex18-kpi-v gex18-purp">${fmtMoney(d.net_vanna)}</div><div class="gex18-kpi-s">$/ponto de IV</div></div>
-          <div class="gex18-kpi"><div class="gex18-kpi-l">RELÓGIO (CHARM)</div><div class="gex18-kpi-v ${clockCls}">${clockTxt}</div><div class="gex18-kpi-s">${E(esSub)} · ${fmtMoney(d.net_charm)}/d</div></div>
+          <div class="gex18-kpi"><div class="gex18-kpi-l">NET VANNA</div><div class="gex18-kpi-v gex18-purp">${d.strikes?.length ? fmtMoney(d.net_vanna) : '—'}</div><div class="gex18-kpi-s">$/ponto de IV</div></div>
+          <div class="gex18-kpi"><div class="gex18-kpi-l">RELÓGIO (CHARM)</div><div class="gex18-kpi-v ${clockCls}">${d.strikes?.length ? clockTxt : '—'}</div><div class="gex18-kpi-s">${d.strikes?.length ? `${E(esSub)} · ${fmtMoney(d.net_charm)}/d` : 'Sem contratos'}</div></div>
         </div>
 
         <div class="gex18-main">
@@ -727,7 +785,7 @@
           st.modoEstudo = true;
           st.baseData = exemploEstudo();
         } else {
-          st.baseData = j;
+          st.baseData = prepararResposta(j, st.ativo, st.dte);
         }
       } catch (err) {
         st.erro = `Sem resposta do Worker (${err?.message || 'rede'}). Mostrando o Exemplo 7.200.`;
@@ -748,6 +806,8 @@
     gerarOpiniaoReal,
     simularSpot,
     exemploEstudo,
+    prepararResposta,
+    opiniaoSemDados,
     GUIA_TABELA,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
