@@ -1,6 +1,6 @@
 {
   "versao": "v1555",
-  "atualizado_em": "2026-12-18T22:23:34.531Z",
+  "atualizado_em": "2026-12-19T01:36:32.135Z",
   "regras_integridade": [
     "Preço futuro e preço físico/spot são exibidos em blocos separados com tipo_mercado explícito.",
     "Contratos de Chicago (CBOT/CME/NYMEX/COMEX), NY (ICEUS), Londres (ICEEUR), Singapura (SGX), Dalian (DCE) e B3 nunca são misturados como equivalentes.",
@@ -8,24 +8,24 @@
   ],
   "total_commodities": 18,
   "total_com_cotacao": 16,
-  "total_com_cftc": 12,
+  "total_com_cftc": 11,
   "painel_macro": {
     "dxy": {
       "valor": 106.44,
       "var_pct": 0.39,
-      "data": "2026-12-18",
+      "data": "2026-12-19",
       "fonte": "TradingView (TVC:DXY)"
     },
     "usd_brl": {
       "valor": 5.6782,
       "var_pct": 0.19,
-      "data": "2026-12-18",
+      "data": "2026-12-19",
       "fonte": "TradingView (FX_IDC:USDBRL)"
     },
     "us10y": {
       "valor": 4.985,
       "var_pct": -0.08,
-      "data": "2026-12-18",
+      "data": "2026-12-19",
       "fonte": "TradingView (TVC:US10Y)"
     },
     "juro_real_eua": {
@@ -46,7 +46,7 @@
       "pib": 5,
       "pib_per": "2025",
       "pib_fonte": "FMI (anual)",
-      "data": "2026-12-18",
+      "data": "2026-12-19",
       "fonte": "Macro Global (BIS/FMI · dados-publicos/macro-global.json)"
     }
   },
@@ -58,7 +58,7 @@
       "valor": 9.33,
       "unidade": "US$/barril",
       "moeda": "USD",
-      "data": "2026-12-18",
+      "data": "2026-12-19",
       "fonte": "TradingView (ICEEUR vs NYMEX)",
       "nota": "Diferença entre petróleo marítimo global (Londres) e referência interior dos EUA (Cushing).",
       "ids": [
@@ -73,7 +73,7 @@
       "valor": 85.29,
       "unidade": "oz Prata / oz Ouro",
       "moeda": "Adimensional (ambos US$/oz)",
-      "data": "2026-12-18",
+      "data": "2026-12-19",
       "fonte": "TradingView (Spot Global)",
       "nota": "Quantas onças de prata compram 1 onça de ouro. Acima de 80 historicamente indica prata barata frente ao ouro.",
       "ids": [
@@ -88,7 +88,7 @@
       "valor": 2.88,
       "unidade": "razão ¢/bu ÷ ¢/bu",
       "moeda": "Adimensional (ambos CBOT USD)",
-      "data": "2026-12-18",
+      "data": "2026-12-19",
       "fonte": "TradingView (CBOT)",
       "nota": "Referência clássica de competição por área plantada nos EUA (acima de ~2,5 tende a favorecer soja; abaixo de ~2,2 favorece milho).",
       "ids": [
@@ -103,7 +103,7 @@
       "valor": 1.25,
       "unidade": "razão ¢/bu ÷ ¢/bu",
       "moeda": "Adimensional (ambos CBOT USD)",
-      "data": "2026-12-18",
+      "data": "2026-12-19",
       "fonte": "TradingView (CBOT)",
       "nota": "Mede a competitividade do trigo frente ao milho na ração animal (mesma bolsa CBOT e mesma unidade ¢/bu).",
       "ids": [
@@ -133,8 +133,8 @@
         "var_abs": 0.36,
         "max_dia": 90.68,
         "min_dia": 88.46,
-        "volume": 223235,
-        "data": "2026-12-18",
+        "volume": 223262,
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -196,8 +196,8 @@
         "var_abs": -0.22,
         "max_dia": 81.53,
         "min_dia": 79.85,
-        "volume": 162714,
-        "data": "2026-12-18",
+        "volume": 163076,
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -212,24 +212,7 @@
         "var_anterior": -1.46,
         "var_anterior_pct": -1.84
       },
-      "cftc": {
-        "fonte": "CFTC Disaggregated Futures-Only COT",
-        "data": "2026-12-16",
-        "contrato_cftc": "WTI-PHYSICAL - NEW YORK MERCANTILE EXCHANGE",
-        "open_interest": 1832155,
-        "oi_var_sem": -14212,
-        "mm_long": 142987,
-        "mm_short": 143632,
-        "mm_net": -645,
-        "mm_net_var_sem": 7030,
-        "prod_net": 392868,
-        "swap_net": -430743,
-        "mm_net_pct_52s": 6,
-        "mm_net_min_52s": -7675,
-        "mm_net_max_52s": 111731,
-        "amostra_semanas": 52,
-        "leitura": "Fundos muito vendidos / leves (extremo inferior 52 sem)"
-      },
+      "cftc": null,
       "cftc_nota": null,
       "eia_indicadores": [],
       "irmas": [
@@ -276,11 +259,22 @@
         "var_abs": -0.036,
         "max_dia": 3.653,
         "min_dia": 3.523,
-        "volume": 128420,
-        "data": "2026-12-18",
+        "volume": 130315,
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
-      "referencia_fisica_spot": null,
+      "referencia_fisica_spot": {
+        "id": "DHHNGSP",
+        "nome": "Henry Hub Natural Gas Spot (EIA)",
+        "unidade": "US$/MMBtu",
+        "moeda": "USD",
+        "freq": "Diária",
+        "fonte": "EIA via FRED",
+        "valor": 3.29,
+        "data": "2026-12-15",
+        "var_anterior": 0.13,
+        "var_anterior_pct": 4.11
+      },
       "cftc": {
         "fonte": "CFTC Disaggregated Futures-Only COT",
         "data": "2026-12-16",
@@ -337,7 +331,18 @@
       "moeda": "USD",
       "casas": 2,
       "cotacao": null,
-      "referencia_fisica_spot": null,
+      "referencia_fisica_spot": {
+        "id": "PIORECRUSDM",
+        "nome": "Minério 62% Fe CFR China (média mensal IMF)",
+        "unidade": "US$/tonelada métrica seca",
+        "moeda": "USD",
+        "freq": "Mensal",
+        "fonte": "IMF via FRED",
+        "valor": 93.42,
+        "data": "2026-11-01",
+        "var_anterior": -0.89,
+        "var_anterior_pct": -0.94
+      },
       "cftc": null,
       "cftc_nota": "Minério de ferro SGX é negociado em Singapura; não integra o relatório semanal CFTC dos EUA.",
       "eia_indicadores": [],
@@ -380,7 +385,18 @@
       "moeda": "CNY",
       "casas": 1,
       "cotacao": null,
-      "referencia_fisica_spot": null,
+      "referencia_fisica_spot": {
+        "id": "PIORECRUSDM",
+        "nome": "Referência internacional 62% Fe CFR China (IMF · em USD)",
+        "unidade": "US$/tonelada métrica seca",
+        "moeda": "USD",
+        "freq": "Mensal",
+        "fonte": "IMF via FRED",
+        "valor": 93.42,
+        "data": "2026-11-01",
+        "var_anterior": -0.89,
+        "var_anterior_pct": -0.94
+      },
       "cftc": null,
       "cftc_nota": "Contrato doméstico chinês em yuans (DCE); não integra o relatório CFTC dos EUA e não equivale diretamente ao SGX em USD.",
       "eia_indicadores": [],
@@ -423,7 +439,7 @@
         "max_dia": 3712.48,
         "min_dia": 3627.795,
         "volume": 0,
-        "data": "2026-12-18",
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -492,7 +508,7 @@
         "max_dia": 43.449,
         "min_dia": 42.126,
         "volume": 0,
-        "data": "2026-12-18",
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -554,11 +570,22 @@
         "var_abs": -0.031,
         "max_dia": 5.5085,
         "min_dia": 5.4255,
-        "volume": 28346,
-        "data": "2026-12-18",
+        "volume": 28848,
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
-      "referencia_fisica_spot": null,
+      "referencia_fisica_spot": {
+        "id": "PCOPPUSDM",
+        "nome": "Cobre Global (média mensal IMF · em US$/t)",
+        "unidade": "US$/tonelada métrica",
+        "moeda": "USD",
+        "freq": "Mensal",
+        "fonte": "IMF via FRED",
+        "valor": 13108.56,
+        "data": "2026-11-01",
+        "var_anterior": -1399.42,
+        "var_anterior_pct": -9.65
+      },
       "cftc": {
         "fonte": "CFTC Disaggregated Futures-Only COT",
         "data": "2026-12-16",
@@ -621,7 +648,7 @@
         "max_dia": 443.25,
         "min_dia": 438.5,
         "volume": 112071,
-        "data": "2026-12-18",
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -698,7 +725,7 @@
         "max_dia": 67.35,
         "min_dia": 67.13,
         "volume": 12,
-        "data": "2026-12-18",
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -749,7 +776,7 @@
         "max_dia": 555,
         "min_dia": 547.25,
         "volume": 53731,
-        "data": "2026-12-18",
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -818,10 +845,21 @@
         "max_dia": 1270.75,
         "min_dia": 1256.5,
         "volume": 101896,
-        "data": "2026-12-18",
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
-      "referencia_fisica_spot": null,
+      "referencia_fisica_spot": {
+        "id": "PSOYBUSDM",
+        "nome": "Soja Global (média mensal IMF · em US$/t)",
+        "unidade": "US$/tonelada métrica",
+        "moeda": "USD",
+        "freq": "Mensal",
+        "fonte": "IMF via FRED",
+        "valor": 445.17,
+        "data": "2026-11-01",
+        "var_anterior": -13.66,
+        "var_anterior_pct": -2.98
+      },
       "cftc": {
         "fonte": "CFTC Disaggregated Futures-Only COT",
         "data": "2026-12-16",
@@ -885,13 +923,13 @@
       "moeda": "USD",
       "casas": 2,
       "cotacao": {
-        "preco": 287.25,
-        "var_pct": 2.92,
-        "var_abs": 8.15,
+        "preco": 286.3,
+        "var_pct": 2.58,
+        "var_abs": 7.2,
         "max_dia": 289.75,
         "min_dia": 281.45,
         "volume": 20607,
-        "data": "2026-12-18",
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -959,7 +997,7 @@
         "max_dia": 358.75,
         "min_dia": 358.75,
         "volume": 1,
-        "data": "2026-12-18",
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -998,13 +1036,13 @@
       "moeda": "USD",
       "casas": 2,
       "cotacao": {
-        "preco": 17.76,
-        "var_pct": 0,
-        "var_abs": 0,
+        "preco": 17.75,
+        "var_pct": -0.06,
+        "var_abs": -0.01,
         "max_dia": 17.96,
         "min_dia": 17.7,
         "volume": 45822,
-        "data": "2026-12-18",
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -1059,13 +1097,13 @@
       "moeda": "USD",
       "casas": 2,
       "cotacao": {
-        "preco": 91.81,
-        "var_pct": 2.41,
-        "var_abs": 2.16,
+        "preco": 91.82,
+        "var_pct": 2.42,
+        "var_abs": 2.17,
         "max_dia": 91.87,
         "min_dia": 89.7,
         "volume": 24246,
-        "data": "2026-12-18",
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -1131,7 +1169,7 @@
         "max_dia": 222.45,
         "min_dia": 219.3,
         "volume": 26594,
-        "data": "2026-12-18",
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -1194,7 +1232,7 @@
         "max_dia": 395,
         "min_dia": 395,
         "volume": 1,
-        "data": "2026-12-18",
+        "data": "2026-12-19",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
