@@ -90,7 +90,7 @@ async function baixar(data) {
       const txt = await post(BDI + 'table/export/csv?lang=pt-br', { Name: nome, Date: data, FinalDate: data, ClientId: '', Filters: {} });
       if (/nenhum resultado/i.test(txt)) { erros.push(nome + ': nenhum resultado'); continue; }
       const rows = lerCsv(txt);
-      if (AMOSTRA) console.log('CSV', nome, data, 'linhas:', rows.length, 'início:', JSON.stringify(txt.slice(0, 300)));
+      if (AMOSTRA) console.log('CSV', nome, data, 'linhas:', rows.length, 'colunas:', JSON.stringify(Object.keys(rows[0] || {})), 'mapa:', JSON.stringify(colunas(Object.keys(rows[0] || {}))), 'PETR4:', JSON.stringify(rows.filter((r) => Object.values(r).includes('PETR4')).slice(0, 6)));
       if (rows.length) return rows;
     } catch (e) { erros.push(nome + ' csv: ' + e.message); }
     try {
