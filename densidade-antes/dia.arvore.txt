@@ -1,0 +1,88 @@
+div#wf-demo-banner [0,0 390x58] pad(8px 16px) mar(0px) gap(normal) pos(static) f13px
+div#splash [0,0 390x844] pad(32px) mar(0px) gap(16px) pos(fixed) f15px
+  img.lg [156,324 82x82] pad(0px) mar(0px 4px 0px 8px) gap(normal) pos(static) f15px ""
+  b [96,422 198x34] pad(0px) mar(0px) gap(normal) pos(static) f28px "Diário de Trader"
+  p.studio-splash-tagline [121,472 148x48] pad(0px) mar(0px) gap(normal) pos(static) f15px
+div#dt393-global-head [0,58 390x99] pad(0px) mar(0px) gap(normal) pos(sticky) f15px
+  header.dt393-topbar [0,58 390x56] pad(8px) mar(0px) gap(6px) pos(static) f15px
+    button.dt393-menubtn [8,66 40x40] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+      svg [17,75 23x23] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+    span.dt393-title [54,75 120x22] pad(0px 0px 0px 2px) mar(0px) gap(normal) pos(static) f17.16px "Rotina"
+    button.dt954-search-pill [180,66 40x40] pad(0px) mar(0px) gap(5px) pos(static) f12px
+    div.dt393-topactions [226,66 156x40] pad(0px) mar(0px) gap(2px) pos(static) f15px
+      button.v427-eye [226,66 40x40] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+      button [268,66 40x40] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+      button [310,66 40x40] pad(0px) mar(0px) gap(normal) pos(relative) f13.3333px
+      button.dt949-av [354,72 28x28] pad(0px) mar(0px 0px 0px 2px) gap(normal) pos(relative) f12px
+  div#dt815-ctx [0,114 390x42] pad(0px 8px) mar(0px) gap(5px) pos(static) f11px
+    button.dt815-fase.f-fechada [8,115 94x40] pad(0px 6px) mar(0px) gap(normal) pos(static) f10px "FIM DE SEMANA"
+    button.dt815-st.s-a [333,115 49x40] pad(0px 3px) mar(0px) gap(normal) pos(static) f11px "Atenção"
+div#app.ui-standard-screen.journal-view [0,157 390x3457] pad(12px 16px 96px) mar(0px) gap(normal) pos(static) f15px
+  div#v4-subnav.v4-subnav [16,173 358x106] pad(0px) mar(4px 0px 16px) gap(8px) pos(static) f15px
+    div.v4-tabs.v4-primary [16,173 358x40] pad(0px) mar(0px 0px 8px) gap(8px) pos(static) f15px
+      button.on [16,173 70x40] pad(0px 16px) mar(0px) gap(normal) pos(relative) f13px "Brasil"
+      button [94,173 61x40] pad(0px 16px) mar(0px) gap(normal) pos(relative) f13px "EUA"
+    div.v4-tabs.v4-secondary [16,229 358x50] pad(4px) mar(0px) gap(3px) pos(static) f15px
+      button.on [21,234 38x40] pad(4px 8px) mar(0px) gap(normal) pos(relative) f13px "Dia"
+      button [62,234 62x40] pad(4px 8px) mar(0px) gap(normal) pos(relative) f13px "Regras"
+  div#v508-ontem.v508-ontem [16,295 358x102] pad(8px 12px) mar(0px 0px 8px) gap(8px 12px) pos(static) f13px
+    p [29,304 332x36] pad(0px) mar(0px) gap(normal) pos(static) f13px
+    button [29,349 82x40] pad(0px 12px) mar(0px) gap(normal) pos(static) f13px "Ver 17/12"
+  div.v4-panel [16,406 358x2283] pad(0px) mar(0px) gap(normal) pos(static) f15px
+    div.v4-page.v4-day.v810-day.v829-day [17,407 356x2281] pad(0px) mar(0px) gap(10px) pos(static) f15px
+      section.v4-card.dt975-rot-hero [17,407 356x231] pad(12px) mar(0px) gap(normal) pos(static) f15px
+        div.dt975-rot-top [30,420 330x48] pad(0px) mar(0px 0px 10px) gap(8px) pos(static) f15px
+          span.dt975-badge.ok [30,430 169x27] pad(4px 10px) mar(0px) gap(5px) pos(static) f11px "● LIBERADO · Mão Normal"
+          div.dt975-date [268,420 92x48] pad(3px 6px) mar(0px) gap(4px) pos(static) f15px
+            button [275,424 17x40] pad(1px 6px) mar(0px) gap(normal) pos(static) f15px "‹"
+            button [336,424 17x40] pad(1px 6px) mar(0px) gap(normal) pos(static) f15px "›"
+        h2.dt975-rot-title [30,478 330x24] pad(0px) mar(0px) gap(normal) pos(static) f20px "Preparo do Pregão"
+        div.dt975-rot-acts [30,581 330x44] pad(0px) mar(12px 0px 0px) gap(8px) pos(static) f15px
+          button.dt975-btn-gold [30,581 188x44] pad(10px 14px) mar(0px) gap(6px) pos(static) f13.5px "Abrir Checklist"
+          button.dt975-btn-glass [226,581 134x44] pad(10px 14px) mar(0px) gap(6px) pos(static) f13.5px
+      div.dt975-rot-step [17,648 356x58] pad(6px) mar(0px 0px 12px) gap(6px) pos(static) f15px
+        button [24,655 110x44] pad(6px) mar(0px) gap(6px) pos(static) f13px
+          i [47,666 22x22] pad(0px) mar(0px) gap(normal) pos(static) f11.5px "1"
+        button [140,655 110x44] pad(6px) mar(0px) gap(6px) pos(static) f13px
+          i [156,666 22x22] pad(0px) mar(0px) gap(normal) pos(static) f11.5px "2"
+        button.on [256,655 110x44] pad(6px) mar(0px) gap(6px) pos(static) f13px
+          i [275,666 22x22] pad(0px) mar(0px) gap(normal) pos(static) f11.5px "3"
+      section.v4-emo [17,728 356x154] pad(13px 14px) mar(0px 0px 12px) gap(normal) pos(static) f15px
+        div.v4-emo-head [32,742 326x22] pad(0px) mar(0px 0px 8px) gap(8px) pos(static) f15px
+          b [32,742 156x22] pad(0px) mar(0px) gap(normal) pos(static) f14px "Como você está agora?"
+        div.v4-emo-row [32,773 326x95] pad(2px 0px 6px) mar(9px 0px 0px) gap(7px) pos(static) f15px
+          button [32,775 104x40] pad(6px 10px) mar(0px) gap(normal) pos(static) f12.5px "Calmo"
+          button [143,775 104x40] pad(6px 10px) mar(0px) gap(normal) pos(static) f12.5px "Focado"
+          button [254,775 104x40] pad(6px 10px) mar(0px) gap(normal) pos(static) f12.5px "Ansioso"
+          button [32,822 160x40] pad(6px 10px) mar(0px) gap(normal) pos(static) f12.5px "Cansado"
+          button [199,822 160x40] pad(6px 10px) mar(0px) gap(normal) pos(static) f12.5px "Eufórico"
+      div.ui-split.v829-split [17,916 356x1772] pad(0px) mar(12px 0px 0px) gap(12px) pos(static) f15px
+        div.ui-main [17,916 356x1135] pad(0px) mar(0px) gap(12px) pos(static) f15px
+          section.v4-card [17,916 356x387] pad(12px) mar(0px) gap(normal) pos(static) f15px
+            header.v4-head [30,929 330x80] pad(0px) mar(0px 0px 12px) gap(8px) pos(static) f15px
+              h2 [30,929 330x27] pad(0px) mar(0px) gap(8px) pos(static) f20px
+              button.v4-progress [30,964 254x44] pad(1px 6px) mar(0px) gap(8px) pos(static) f14px
+            div [30,1021 330x61] pad(8px 10px) mar(0px 0px 8px) gap(8px) pos(static) f15px
+              div [41,1030 156x43] pad(0px) mar(0px) gap(normal) pos(static) f15px
+              button.btn.s [247,1035 102x32] pad(0px 12px) mar(0px) gap(8px) pos(static) f12px
+            div.dt393-phase.dt393-phase-inner.v4-cphase [30,1115 330x96] pad(2px 0px 6px) mar(0px 0px 8px) gap(8px) pos(static) f15px
+              button.full [30,1117 161x40] pad(0px 11px) mar(0px) gap(4px) pos(static) f12px
+              button [199,1117 161x40] pad(0px 11px) mar(0px) gap(4px) pos(static) f12px
+              button.active [30,1165 161x40] pad(0px 11px) mar(0px) gap(4px) pos(static) f12px
+            div.dt393-checklist.v4-checklist [30,1219 330x71] pad(4px 16px 16px) mar(0px) gap(normal) pos(static) f15px
+              div.dt393-phase-empty.v4-empty [46,1227 298x43] pad(12px) mar(4px 0px) gap(normal) pos(static) f12px "Nenhuma regra nesta fase"
+div#ptr [175,-4 38x38] pad(0px) mar(0px 0px 0px -20px) gap(normal) pos(fixed) f18px
+  span [190,1 9x28] pad(0px) mar(0px) gap(normal) pos(static) f18px "↓"
+nav#v4-bnav [0,771 390x73] pad(8px) mar(0px) gap(normal) pos(fixed) f15px
+  button [8,780 62x56] pad(4px) mar(0px) gap(4px) pos(relative) f13px
+    svg [29,788 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button.on [70,780 62x56] pad(4px) mar(0px) gap(4px) pos(relative) f13px
+    svg [91,788 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [133,780 62x56] pad(4px) mar(0px) gap(4px) pos(relative) f13px
+    svg [153,788 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [195,780 62x56] pad(4px) mar(0px) gap(4px) pos(relative) f13px
+    svg [216,788 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [257,780 62x56] pad(4px) mar(0px) gap(4px) pos(relative) f13px
+    svg [278,788 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [320,780 62x56] pad(4px) mar(0px) gap(4px) pos(relative) f13px
+    svg [340,788 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px

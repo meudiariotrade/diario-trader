@@ -1,0 +1,2764 @@
+[
+ {
+  "tela": "home",
+  "arq": "home.png",
+  "barras_topo": 0,
+  "barra_baixo": 65,
+  "area_util": 779,
+  "itens_1a_tela": 22,
+  "letras_1a_tela": 260,
+  "altura_total": 2538,
+  "estouro_x": 0,
+  "caixas": [
+   {
+    "cls": "button.mtv-play",
+    "alt": 190,
+    "sobra": 115,
+    "pad": "1px 6px",
+    "minH": "44px",
+    "fonte": "16px",
+    "texto": "Assistir BM&C News com som (abre em mini",
+    "top": 896
+   },
+   {
+    "cls": "section.ui-card.pc868",
+    "alt": 116,
+    "sobra": 47,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Sua carteira hojetoque num ativo para a ",
+    "top": 2143
+   },
+   {
+    "cls": "section.card.mtv-mesa",
+    "alt": 95,
+    "sobra": 42,
+    "pad": "12px",
+    "minH": "0px",
+    "fonte": "15px",
+    "texto": "Mais importantes agoraCarregando a mesa ",
+    "top": 1125
+   },
+   {
+    "cls": "section.v4-card.v4-iacard.dt975-iacard",
+    "alt": 873,
+    "sobra": 39,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Central Áurea IAPerguntar à IA ✦ Briefin",
+    "top": 1258
+   },
+   {
+    "cls": "section.v4-card",
+    "alt": 114,
+    "sobra": 39,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Agenda econômicaVer agenda completa",
+    "top": 2341
+   },
+   {
+    "cls": "section.dt670-opening",
+    "alt": 88,
+    "sobra": 35,
+    "pad": "8px 12px",
+    "minH": "auto",
+    "fonte": "13px",
+    "texto": "INTELIGÊNCIA DE PRÉ-MERCADOTermômetro de",
+    "top": 521
+   },
+   {
+    "cls": "button.dt975-btn-gold",
+    "alt": 44,
+    "sobra": 29,
+    "pad": "10px 14px",
+    "minH": "44px",
+    "fonte": "13.5px",
+    "texto": "Baixar JSON",
+    "top": 191
+   },
+   {
+    "cls": "section.card.mtv-tv",
+    "alt": 392,
+    "sobra": 27,
+    "pad": "12px",
+    "minH": "0px",
+    "fonte": "15px",
+    "texto": "AO VIVO TV de Mercado BM&C NewsBloomberg",
+    "top": 709
+   },
+   {
+    "cls": "button.mtv-rchip",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "3px 10px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Pulso · Regime & Sentimento ›",
+    "top": 635
+   },
+   {
+    "cls": "button.on",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "BM&C News",
+    "top": 753
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Bloomberg TV",
+    "top": 753
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Times Brasil | CNBC",
+    "top": 799
+   },
+   {
+    "cls": "button.mtv-addc",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "＋ Salvar link",
+    "top": 799
+   },
+   {
+    "cls": "button.mtv-addc",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "▾ Recolher",
+    "top": 845
+   },
+   {
+    "cls": "button.dt975-pill-gold",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "7px 13px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "✦ Briefing 30s",
+    "top": 1324
+   },
+   {
+    "cls": "button.dt975-pill-glass",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "7px 13px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Radar da Mesa",
+    "top": 1324
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "4px 10px",
+    "minH": "40px",
+    "fonte": "11.5px",
+    "texto": "Fim de semana · agora",
+    "top": 1376
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "4px 10px",
+    "minH": "40px",
+    "fonte": "11.5px",
+    "texto": "Manhã",
+    "top": 1376
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "4px 10px",
+    "minH": "40px",
+    "fonte": "11.5px",
+    "texto": "Meio-dia",
+    "top": 1376
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "4px 10px",
+    "minH": "40px",
+    "fonte": "11.5px",
+    "texto": "Fechamento",
+    "top": 1422
+   },
+   {
+    "cls": "button.on",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 8px",
+    "minH": "40px",
+    "fonte": "13px",
+    "texto": "Pós",
+    "top": 265
+   },
+   {
+    "cls": "button.mtv-pipb",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Mini-tela",
+    "top": 799
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "1px 6px",
+    "minH": "40px",
+    "fonte": "13.3333px",
+    "texto": "Atualizar movimentos",
+    "top": 2448
+   },
+   {
+    "cls": "button.v810-auto.on",
+    "alt": 40,
+    "sobra": 24,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Automático",
+    "top": 265
+   },
+   {
+    "cls": "div.",
+    "alt": 261,
+    "sobra": 24,
+    "pad": "11px 12px",
+    "minH": "0px",
+    "fonte": "13px",
+    "texto": "ESTÚDIO · RÁDIO DO PREGÃO 2.0Âncora Bloo",
+    "top": 1652
+   },
+   {
+    "cls": "div.mtv-radar",
+    "alt": 60,
+    "sobra": 20,
+    "pad": "9px 11px",
+    "minH": "0px",
+    "fonte": "15px",
+    "texto": "Pulso · Regime & Sentimento ›",
+    "top": 625
+   },
+   {
+    "cls": "div.dt981-bkp",
+    "alt": 89,
+    "sobra": 18,
+    "pad": "8px 12px",
+    "minH": "auto",
+    "fonte": "12.48px",
+    "texto": "Backup de segurança · 2 trade(s) sem bac",
+    "top": 154
+   },
+   {
+    "cls": "div.ui-kpi.dv-skel",
+    "alt": 85,
+    "sobra": 18,
+    "pad": "8px 10px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Ibovespa",
+    "top": 326
+   },
+   {
+    "cls": "div.ui-kpi.dv-skel",
+    "alt": 85,
+    "sobra": 18,
+    "pad": "8px 10px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Dólar",
+    "top": 326
+   },
+   {
+    "cls": "div.ui-kpi.dv-skel",
+    "alt": 85,
+    "sobra": 18,
+    "pad": "8px 10px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "S&P 500",
+    "top": 326
+   }
+  ]
+ },
+ {
+  "tela": "dia",
+  "arq": "dia.png",
+  "barras_topo": 0,
+  "barra_baixo": 65,
+  "area_util": 779,
+  "itens_1a_tela": 27,
+  "letras_1a_tela": 287,
+  "altura_total": 3320,
+  "estouro_x": 0,
+  "caixas": [
+   {
+    "cls": "section.v4-card",
+    "alt": 387,
+    "sobra": 46,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Checklist operacionalPós-mercado · 0 de ",
+    "top": 872
+   },
+   {
+    "cls": "section.v810-ops.v4-card",
+    "alt": 261,
+    "sobra": 41,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Operações do diaVer operaçõesResultado r",
+    "top": 2458
+   },
+   {
+    "cls": "div.dt975-rot-step",
+    "alt": 58,
+    "sobra": 36,
+    "pad": "6px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "1Antes2Durante3Depois",
+    "top": 618
+   },
+   {
+    "cls": "button.v4-cta",
+    "alt": 56,
+    "sobra": 36,
+    "pad": "1px 6px",
+    "minH": "56px",
+    "fonte": "18px",
+    "texto": "Ver diário de trades",
+    "top": 2469
+   },
+   {
+    "cls": "li.warn",
+    "alt": 56,
+    "sobra": 34,
+    "pad": "16px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "○ Falta registrar emocional ou texto de ",
+    "top": 1692
+   },
+   {
+    "cls": "section.v4-emo",
+    "alt": 152,
+    "sobra": 32,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Como você está agora?CalmoFocadoAnsiosoC",
+    "top": 692
+   },
+   {
+    "cls": "section.v4-card.dt975-rot-hero",
+    "alt": 231,
+    "sobra": 30,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "● LIBERADO · Mão Normal ‹ Hoje › Preparo",
+    "top": 379
+   },
+   {
+    "cls": "button.dt975-btn-gold",
+    "alt": 44,
+    "sobra": 29,
+    "pad": "10px 14px",
+    "minH": "44px",
+    "fonte": "13.5px",
+    "texto": "Abrir Checklist",
+    "top": 553
+   },
+   {
+    "cls": "button.dt975-btn-glass",
+    "alt": 44,
+    "sobra": 29,
+    "pad": "10px 14px",
+    "minH": "44px",
+    "fonte": "13.5px",
+    "texto": "Organizar",
+    "top": 553
+   },
+   {
+    "cls": "section.v4-card.v4-plan",
+    "alt": 307,
+    "sobra": 27,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Plano do dia19/12/2026 ObjetivoDefinirme",
+    "top": 1979
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "6px 10px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Calmo",
+    "top": 738
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "6px 10px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Focado",
+    "top": 738
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "6px 10px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Ansioso",
+    "top": 738
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "6px 10px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Cansado",
+    "top": 785
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "6px 10px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Eufórico",
+    "top": 785
+   },
+   {
+    "cls": "button.full",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Pré-mercado (1/1)",
+    "top": 1073
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Durante (0/1)",
+    "top": 1073
+   },
+   {
+    "cls": "button.active",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Pós-mercado (0/0)",
+    "top": 1121
+   },
+   {
+    "cls": "section.v4-card.dt1323-pos-card",
+    "alt": 573,
+    "sobra": 26,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Resumo dos Day Trades · Fechamento1 day ",
+    "top": 1271
+   },
+   {
+    "cls": "section.v4-card.dt974-fech60",
+    "alt": 111,
+    "sobra": 26,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "✦ FECHAMENTO INTELIGENTE · 60SR$ -100,00",
+    "top": 1856
+   },
+   {
+    "cls": "div.v810-ops-stats",
+    "alt": 139,
+    "sobra": 26,
+    "pad": "0px",
+    "minH": "0px",
+    "fonte": "15px",
+    "texto": "Resultado realizado−R$ 100,00Encerradas1",
+    "top": 2523
+   },
+   {
+    "cls": "button.on",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 16px",
+    "minH": "40px",
+    "fonte": "13px",
+    "texto": "Brasil",
+    "top": 153
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 16px",
+    "minH": "40px",
+    "fonte": "13px",
+    "texto": "EUA",
+    "top": 153
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 12px",
+    "minH": "40px",
+    "fonte": "13px",
+    "texto": "Ver 17/12",
+    "top": 321
+   },
+   {
+    "cls": "button.v4-inline",
+    "alt": 40,
+    "sobra": 24,
+    "pad": "8px",
+    "minH": "40px",
+    "fonte": "14px",
+    "texto": "Definir",
+    "top": 2122
+   },
+   {
+    "cls": "button.v4-inline",
+    "alt": 40,
+    "sobra": 24,
+    "pad": "8px",
+    "minH": "40px",
+    "fonte": "14px",
+    "texto": "Escolher",
+    "top": 2220
+   },
+   {
+    "cls": "button.v4-inline",
+    "alt": 40,
+    "sobra": 24,
+    "pad": "8px",
+    "minH": "40px",
+    "fonte": "14px",
+    "texto": "Ver operações",
+    "top": 2471
+   },
+   {
+    "cls": "div.",
+    "alt": 61,
+    "sobra": 23,
+    "pad": "8px 10px",
+    "minH": "0px",
+    "fonte": "15px",
+    "texto": "● LIBERADOPré-mercado 100% concluídoOrga",
+    "top": 977
+   },
+   {
+    "cls": "button.on",
+    "alt": 44,
+    "sobra": 22,
+    "pad": "6px",
+    "minH": "44px",
+    "fonte": "13px",
+    "texto": "3Depois",
+    "top": 625
+   },
+   {
+    "cls": "div.dt1323-pos-kpi",
+    "alt": 60,
+    "sobra": 20,
+    "pad": "9px 10px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "P&L Líquido−R$ 100,00",
+    "top": 1390
+   }
+  ]
+ },
+ {
+  "tela": "ops",
+  "arq": "ops.png",
+  "barras_topo": 0,
+  "barra_baixo": 65,
+  "area_util": 779,
+  "itens_1a_tela": 30,
+  "letras_1a_tela": 347,
+  "altura_total": 2447,
+  "estouro_x": 0,
+  "caixas": [
+   {
+    "cls": "button.modc",
+    "alt": 218,
+    "sobra": 86,
+    "pad": "12px",
+    "minH": "125px",
+    "fonte": "15px",
+    "texto": "Swing tradePosições de dias e semanas, b",
+    "top": 1977
+   },
+   {
+    "cls": "td.",
+    "alt": 69,
+    "sobra": 53,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "WIN · DEMO",
+    "top": 873
+   },
+   {
+    "cls": "td.",
+    "alt": 69,
+    "sobra": 53,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "Exemplo de operação",
+    "top": 873
+   },
+   {
+    "cls": "td.",
+    "alt": 69,
+    "sobra": 53,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "100.000",
+    "top": 873
+   },
+   {
+    "cls": "td.",
+    "alt": 69,
+    "sobra": 53,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "99.900,00",
+    "top": 873
+   },
+   {
+    "cls": "td.v-neg",
+    "alt": 69,
+    "sobra": 53,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "−R$ 100,00",
+    "top": 873
+   },
+   {
+    "cls": "td.v-neg",
+    "alt": 69,
+    "sobra": 53,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "-1,00×",
+    "top": 873
+   },
+   {
+    "cls": "td.",
+    "alt": 69,
+    "sobra": 51,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "",
+    "top": 873
+   },
+   {
+    "cls": "button.modc",
+    "alt": 157,
+    "sobra": 43,
+    "pad": "12px",
+    "minH": "125px",
+    "fonte": "15px",
+    "texto": "OpçõesCarteira, grade ao vivo, fluxo EWZ",
+    "top": 2203
+   },
+   {
+    "cls": "button.modc",
+    "alt": 157,
+    "sobra": 43,
+    "pad": "12px",
+    "minH": "125px",
+    "fonte": "15px",
+    "texto": "EUA e ForexFuturos, ações americanas e F",
+    "top": 2203
+   },
+   {
+    "cls": "button.dt975-btn-gold",
+    "alt": 52,
+    "sobra": 37,
+    "pad": "8px 12px",
+    "minH": "44px",
+    "fonte": "13.5px",
+    "texto": "+ Nível",
+    "top": 1184
+   },
+   {
+    "cls": "section.v4-card.dt975-ops-hero",
+    "alt": 463,
+    "sobra": 34,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "RESULTADO DO DIA ● Risco sob controle −R",
+    "top": 212
+   },
+   {
+    "cls": "section.v4-card",
+    "alt": 286,
+    "sobra": 32,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Revisão rápidaRegistre os pontos princip",
+    "top": 1277
+   },
+   {
+    "cls": "button.modc",
+    "alt": 218,
+    "sobra": 32,
+    "pad": "12px",
+    "minH": "125px",
+    "fonte": "15px",
+    "texto": "Day tradeB3: mini índice, mini dólar e a",
+    "top": 1977
+   },
+   {
+    "cls": "td.",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "✓ Seguiu o plano",
+    "top": 1367
+   },
+   {
+    "cls": "td.",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "1",
+    "top": 1367
+   },
+   {
+    "cls": "td.",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "100%",
+    "top": 1367
+   },
+   {
+    "cls": "td.v-pos",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "+R$ 200,00",
+    "top": 1367
+   },
+   {
+    "cls": "td.",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "✕ Quebrou regra",
+    "top": 1414
+   },
+   {
+    "cls": "td.",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "1",
+    "top": 1414
+   },
+   {
+    "cls": "td.",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "0%",
+    "top": 1414
+   },
+   {
+    "cls": "td.v-neg",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "−R$ 100,00",
+    "top": 1414
+   },
+   {
+    "cls": "td.",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "Rompimento demonstrativo",
+    "top": 1526
+   },
+   {
+    "cls": "td.",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "1",
+    "top": 1526
+   },
+   {
+    "cls": "td.",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "100%",
+    "top": 1526
+   },
+   {
+    "cls": "td.v-pos",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "+R$ 200,00",
+    "top": 1526
+   },
+   {
+    "cls": "td.",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "Exemplo de operação",
+    "top": 1573
+   },
+   {
+    "cls": "td.",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "1",
+    "top": 1573
+   },
+   {
+    "cls": "td.",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "0%",
+    "top": 1573
+   },
+   {
+    "cls": "td.v-neg",
+    "alt": 47,
+    "sobra": 31,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "−R$ 100,00",
+    "top": 1573
+   }
+  ]
+ },
+ {
+  "tela": "analises",
+  "arq": "analises.png",
+  "barras_topo": 0,
+  "barra_baixo": 65,
+  "area_util": 779,
+  "itens_1a_tela": 53,
+  "letras_1a_tela": 635,
+  "altura_total": 1097,
+  "estouro_x": 0,
+  "caixas": [
+   {
+    "cls": "div.an-history-body",
+    "alt": 164,
+    "sobra": 33,
+    "pad": "8px 12px 10px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "Só de Graham (ver todos)AtualizarNenhum ",
+    "top": 888
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "10px 10px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Rankings",
+    "top": 164
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "10px 10px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Radar",
+    "top": 164
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "10px 10px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Técnico",
+    "top": 164
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "10px 10px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Teses & Quant",
+    "top": 164
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "10px 10px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Opções",
+    "top": 164
+   },
+   {
+    "cls": "button.selected",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "10px 10px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Conselho",
+    "top": 164
+   },
+   {
+    "cls": "p.an-empty-slim",
+    "alt": 59,
+    "sobra": 25,
+    "pad": "8px 12px",
+    "minH": "0px",
+    "fonte": "12.5px",
+    "texto": "Nenhum parecer de Graham aberto agora. F",
+    "top": 776
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 24,
+    "pad": "5px 13px",
+    "minH": "40px",
+    "fonte": "14px",
+    "texto": "G · Dossiê",
+    "top": 667
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 24,
+    "pad": "5px 13px",
+    "minH": "40px",
+    "fonte": "14px",
+    "texto": "G · Resultados",
+    "top": 667
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 24,
+    "pad": "5px 13px",
+    "minH": "40px",
+    "fonte": "14px",
+    "texto": "L · Técnica",
+    "top": 713
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 24,
+    "pad": "5px 13px",
+    "minH": "40px",
+    "fonte": "14px",
+    "texto": "G · Comparar",
+    "top": 713
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 24,
+    "pad": "5px 13px",
+    "minH": "40px",
+    "fonte": "14px",
+    "texto": "Mk · Carteira",
+    "top": 759
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 24,
+    "pad": "5px 13px",
+    "minH": "40px",
+    "fonte": "14px",
+    "texto": "S · Agenda",
+    "top": 759
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 24,
+    "pad": "5px 13px",
+    "minH": "40px",
+    "fonte": "14px",
+    "texto": "D · Estudar",
+    "top": 805
+   },
+   {
+    "cls": "header.an-header.an-conselho-hero",
+    "alt": 111,
+    "sobra": 22,
+    "pad": "10px 12px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "GO CONSELHO · ANALISTA FUNDAMENTALISTAGr",
+    "top": 271
+   },
+   {
+    "cls": "section.an-section.an-briefing",
+    "alt": 41,
+    "sobra": 22,
+    "pad": "10px 14px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "Carregando levantamento automático do me",
+    "top": 390
+   },
+   {
+    "cls": "button.btn.an-conselho-cta",
+    "alt": 40,
+    "sobra": 22,
+    "pad": "0px 16px",
+    "minH": "40px",
+    "fonte": "15px",
+    "texto": "Consultar Graham",
+    "top": 560
+   },
+   {
+    "cls": "button.btn.s",
+    "alt": 40,
+    "sobra": 22,
+    "pad": "0px 16px",
+    "minH": "40px",
+    "fonte": "15px",
+    "texto": "Só de Graham (ver todos)",
+    "top": 897
+   },
+   {
+    "cls": "button.btn.s",
+    "alt": 40,
+    "sobra": 22,
+    "pad": "0px 16px",
+    "minH": "40px",
+    "fonte": "15px",
+    "texto": "Atualizar",
+    "top": 945
+   }
+  ]
+ },
+ {
+  "tela": "carteiras",
+  "arq": "carteiras.png",
+  "barras_topo": 0,
+  "barra_baixo": 65,
+  "area_util": 779,
+  "itens_1a_tela": 15,
+  "letras_1a_tela": 519,
+  "altura_total": 3119,
+  "estouro_x": 0,
+  "caixas": [
+   {
+    "cls": "div.pf",
+    "alt": 2711,
+    "sobra": 51,
+    "pad": "8px 2px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "CarteiraSua central de investimentos com",
+    "top": 453
+   },
+   {
+    "cls": "section.pfc",
+    "alt": 87,
+    "sobra": 50,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Distribuição geográfica e moeda",
+    "top": 2101
+   },
+   {
+    "cls": "section.pfc.pfvazia",
+    "alt": 206,
+    "sobra": 48,
+    "pad": "12px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "Comece pela sua carteiraRegistre uma com",
+    "top": 756
+   },
+   {
+    "cls": "div.pfk",
+    "alt": 91,
+    "sobra": 46,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Proventos acumuladosR$ 0,00",
+    "top": 1226
+   },
+   {
+    "cls": "section.pfc",
+    "alt": 162,
+    "sobra": 46,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Melhores e piores▲ Melhores—▼ Piores—Var",
+    "top": 2207
+   },
+   {
+    "cls": "section.pfc.pfs2",
+    "alt": 248,
+    "sobra": 42,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Evolução patrimonialDiaSemanaMêsSemestre",
+    "top": 1504
+   },
+   {
+    "cls": "section.pfc",
+    "alt": 145,
+    "sobra": 42,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Alocação por classeSem posições.",
+    "top": 1771
+   },
+   {
+    "cls": "section.pfc",
+    "alt": 145,
+    "sobra": 42,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Distribuição por setorSem posições.",
+    "top": 1936
+   },
+   {
+    "cls": "section.card",
+    "alt": 282,
+    "sobra": 39,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Radar de risco da CarteiraRisco por merc",
+    "top": 155
+   },
+   {
+    "cls": "div.pftabs.pf-tabs-top.studio-tabs",
+    "alt": 50,
+    "sobra": 33,
+    "pad": "4px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "Visão GeralAtivosDesempenhoRadar",
+    "top": 518
+   },
+   {
+    "cls": "section.pfc",
+    "alt": 102,
+    "sobra": 31,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Alertas relevantesVer todos →Nenhum aler",
+    "top": 2389
+   },
+   {
+    "cls": "section.pfc.pfia",
+    "alt": 153,
+    "sobra": 29,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Markowitz · CarteiraAbrir →Entre na sua ",
+    "top": 2512
+   },
+   {
+    "cls": "div.pfk",
+    "alt": 91,
+    "sobra": 28,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Resultado totalR$ 0,000,00%",
+    "top": 1049
+   },
+   {
+    "cls": "div.pfk",
+    "alt": 91,
+    "sobra": 28,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Resultado do diaR$ 0,000,00%",
+    "top": 1049
+   },
+   {
+    "cls": "div.pfk",
+    "alt": 91,
+    "sobra": 28,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Ativos0 em posição0 na watchlist",
+    "top": 1226
+   },
+   {
+    "cls": "button.pfbt.pfam",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Registrar compra",
+    "top": 903
+   },
+   {
+    "cls": "button.pfbt",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Adicionar à watchlist",
+    "top": 903
+   },
+   {
+    "cls": "button.pfbt",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Importar notas do Profit",
+    "top": 903
+   },
+   {
+    "cls": "div.pfk",
+    "alt": 71,
+    "sobra": 26,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Patrimônio atualR$ 0,00",
+    "top": 970
+   },
+   {
+    "cls": "div.pfk",
+    "alt": 71,
+    "sobra": 26,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Custo de aquisiçãoR$ 0,00",
+    "top": 970
+   },
+   {
+    "cls": "div.pfk",
+    "alt": 71,
+    "sobra": 26,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Rentabilidade no mês—",
+    "top": 1148
+   },
+   {
+    "cls": "div.pfk",
+    "alt": 71,
+    "sobra": 26,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "14px",
+    "texto": "Rentabilidade no ano—",
+    "top": 1148
+   },
+   {
+    "cls": "button.pfch",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "4px 8px",
+    "minH": "40px",
+    "fonte": "13px",
+    "texto": "Semana",
+    "top": 1570
+   },
+   {
+    "cls": "button.pfch",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "4px 8px",
+    "minH": "40px",
+    "fonte": "13px",
+    "texto": "Semestre",
+    "top": 1570
+   },
+   {
+    "cls": "button.pflk",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "1px 6px",
+    "minH": "40px",
+    "fonte": "13px",
+    "texto": "Ver todos →",
+    "top": 2404
+   },
+   {
+    "cls": "button.pfbt",
+    "alt": 40,
+    "sobra": 24,
+    "pad": "8px",
+    "minH": "40px",
+    "fonte": "13px",
+    "texto": "Movimentação",
+    "top": 470
+   },
+   {
+    "cls": "button.on",
+    "alt": 40,
+    "sobra": 23,
+    "pad": "8px 12px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Visão Geral",
+    "top": 523
+   },
+   {
+    "cls": "button.btn.s.ts-botao",
+    "alt": 40,
+    "sobra": 22,
+    "pad": "0px 16px",
+    "minH": "40px",
+    "fonte": "15px",
+    "texto": "Teses de investimento",
+    "top": 642
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 21,
+    "pad": "0px 12px",
+    "minH": "40px",
+    "fonte": "13px",
+    "texto": "Markowitz",
+    "top": 700
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 21,
+    "pad": "0px 12px",
+    "minH": "40px",
+    "fonte": "13px",
+    "texto": "Histórico",
+    "top": 700
+   }
+  ]
+ },
+ {
+  "tela": "mercado",
+  "arq": "mercado.png",
+  "barras_topo": 0,
+  "barra_baixo": 65,
+  "area_util": 779,
+  "itens_1a_tela": 37,
+  "letras_1a_tela": 486,
+  "altura_total": 748,
+  "estouro_x": 0,
+  "caixas": [
+   {
+    "cls": "button.on",
+    "alt": 40,
+    "sobra": 28,
+    "pad": "0px 3px",
+    "minH": "40px",
+    "fonte": "10.5px",
+    "texto": "Cotações",
+    "top": 153
+   },
+   {
+    "cls": "button.dt962-cart-btn",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 12px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Carteira (1)",
+    "top": 313
+   },
+   {
+    "cls": "button.dt966-pill.dt966-pill-main",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 15px",
+    "minH": "40px",
+    "fonte": "13.5px",
+    "texto": "Futuros▾",
+    "top": 250
+   },
+   {
+    "cls": "button.dt966-pill",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 15px",
+    "minH": "40px",
+    "fonte": "13.5px",
+    "texto": "Favoritos",
+    "top": 250
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 14px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Abrir gráficos e comparação no Terminal",
+    "top": 792
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 14px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Long & Short",
+    "top": 832
+   },
+   {
+    "cls": "section.dt962-pulso",
+    "alt": 107,
+    "sobra": 24,
+    "pad": "8px 11px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "NeutroIBOV—Dólar—S&P 500—VIX—Carteira (1",
+    "top": 304
+   }
+  ]
+ },
+ {
+  "tela": "mercado:ext",
+  "arq": "mercado-ext.png",
+  "barras_topo": 0,
+  "barra_baixo": 65,
+  "area_util": 779,
+  "itens_1a_tela": 37,
+  "letras_1a_tela": 575,
+  "altura_total": 2808,
+  "estouro_x": 0,
+  "caixas": [
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "US$ 87,80",
+    "top": 1618
+   },
+   {
+    "cls": "td.num.r",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "−2,47%",
+    "top": 1618
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "−8,0%",
+    "top": 1618
+   },
+   {
+    "cls": "td.num.r",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "-25,4%",
+    "top": 1618
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "-0,51σ",
+    "top": 1618
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "P24",
+    "top": 1618
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "1,0669",
+    "top": 1679
+   },
+   {
+    "cls": "td.num.r",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "−0,57%",
+    "top": 1679
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "−2,6%",
+    "top": 1679
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "-10,1%",
+    "top": 1679
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "-0,45σ",
+    "top": 1679
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "P30",
+    "top": 1679
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "US$ 5,45",
+    "top": 1740
+   },
+   {
+    "cls": "td.num.g",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "+1,24%",
+    "top": 1740
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "−1,2%",
+    "top": 1740
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "-18,6%",
+    "top": 1740
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "+0,30σ",
+    "top": 1740
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "P65",
+    "top": 1740
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "US$ 89,51",
+    "top": 1802
+   },
+   {
+    "cls": "td.num.r",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "−0,97%",
+    "top": 1802
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "−1,3%",
+    "top": 1802
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "-19,3%",
+    "top": 1802
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "-0,26σ",
+    "top": 1802
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "P26",
+    "top": 1802
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "US$ 1.567",
+    "top": 1863
+   },
+   {
+    "cls": "td.num.g",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "+3,45%",
+    "top": 1863
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "−5,3%",
+    "top": 1863
+   },
+   {
+    "cls": "td.num.r",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "-52,2%",
+    "top": 1863
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "+0,20σ",
+    "top": 1863
+   },
+   {
+    "cls": "td.num",
+    "alt": 61,
+    "sobra": 45,
+    "pad": "12px 8px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "P63",
+    "top": 1863
+   }
+  ]
+ },
+ {
+  "tela": "mercado:cot",
+  "arq": "mercado-cot.png",
+  "barras_topo": 0,
+  "barra_baixo": 65,
+  "area_util": 779,
+  "itens_1a_tela": 37,
+  "letras_1a_tela": 496,
+  "altura_total": 748,
+  "estouro_x": 0,
+  "caixas": [
+   {
+    "cls": "button.on",
+    "alt": 40,
+    "sobra": 28,
+    "pad": "0px 3px",
+    "minH": "40px",
+    "fonte": "10.5px",
+    "texto": "Cotações",
+    "top": 153
+   },
+   {
+    "cls": "button.dt962-cart-btn",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 12px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Carteira (1)",
+    "top": 313
+   },
+   {
+    "cls": "button.dt966-pill.dt966-pill-main",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 15px",
+    "minH": "40px",
+    "fonte": "13.5px",
+    "texto": "Futuros▾",
+    "top": 250
+   },
+   {
+    "cls": "button.dt966-pill",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 15px",
+    "minH": "40px",
+    "fonte": "13.5px",
+    "texto": "Favoritos",
+    "top": 250
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 14px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Abrir gráficos e comparação no Terminal",
+    "top": 792
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 14px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Long & Short",
+    "top": 832
+   },
+   {
+    "cls": "section.dt962-pulso",
+    "alt": 107,
+    "sobra": 24,
+    "pad": "8px 11px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "NeutroIBOV—Dólar—S&P 500—VIX—Carteira (1",
+    "top": 304
+   }
+  ]
+ },
+ {
+  "tela": "mercado:jr",
+  "arq": "mercado-jr.png",
+  "barras_topo": 0,
+  "barra_baixo": 65,
+  "area_util": 779,
+  "itens_1a_tela": 24,
+  "letras_1a_tela": 351,
+  "altura_total": 639,
+  "estouro_x": 0,
+  "caixas": [
+   {
+    "cls": "div.card",
+    "alt": 135,
+    "sobra": 35,
+    "pad": "12px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "✦ Revista de Fim de SemanaEstudos técnic",
+    "top": 469
+   },
+   {
+    "cls": "section.card.mtv-mesa.mtv-hub",
+    "alt": 324,
+    "sobra": 28,
+    "pad": "12px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "Central de Notícias Ouvir ≥55≥60≥75 ↻ Me",
+    "top": 354
+   },
+   {
+    "cls": "button.ct-btn.ct-pri",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "6px 12px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Abrir a Máquina do Tempo",
+    "top": 340
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Mesa (0)",
+    "top": 416
+   },
+   {
+    "cls": "button.on",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Jornal",
+    "top": 416
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "✦ Revista FDS",
+    "top": 416
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Bom Dia",
+    "top": 416
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Fechamento",
+    "top": 416
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Carteira (0)",
+    "top": 416
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "CVM (0)",
+    "top": 416
+   },
+   {
+    "cls": "div.dt393-native.dt395-native-mercado.m404-internal",
+    "alt": 535,
+    "sobra": 23,
+    "pad": "0px",
+    "minH": "0px",
+    "fonte": "14px",
+    "texto": "Mapa de CalorCotaçõesNotíciasAgendaPulso",
+    "top": 149
+   },
+   {
+    "cls": "button.mtv-ic",
+    "alt": 36,
+    "sobra": 22,
+    "pad": "0px 10px",
+    "minH": "36px",
+    "fonte": "12.5px",
+    "texto": "Ouvir",
+    "top": 369
+   },
+   {
+    "cls": "button.btn.s",
+    "alt": 32,
+    "sobra": 18,
+    "pad": "0px 12px",
+    "minH": "32px",
+    "fonte": "12px",
+    "texto": "Abrir Revista",
+    "top": 551
+   }
+  ]
+ },
+ {
+  "tela": "estudos",
+  "arq": "estudos.png",
+  "barras_topo": 0,
+  "barra_baixo": 65,
+  "area_util": 779,
+  "itens_1a_tela": 23,
+  "letras_1a_tela": 447,
+  "altura_total": 2611,
+  "estouro_x": 0,
+  "caixas": [
+   {
+    "cls": "section.dt397-panel.v596-continuar",
+    "alt": 245,
+    "sobra": 59,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Próximas aulas e leiturasVer tudo Suas a",
+    "top": 1091
+   },
+   {
+    "cls": "section.dt397-panel.dt397-suggestions",
+    "alt": 247,
+    "sobra": 51,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Sugestões de estudosPróximas ações a par",
+    "top": 1355
+   },
+   {
+    "cls": "div.card",
+    "alt": 101,
+    "sobra": 50,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Sequência0 dias",
+    "top": 1952
+   },
+   {
+    "cls": "section.dt397-native-mount",
+    "alt": 2342,
+    "sobra": 47,
+    "pad": "6px 0px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "TRILHA 01 · BASE Começar do Zero Economi",
+    "top": 238
+   },
+   {
+    "cls": "section.v512-card.v514-card",
+    "alt": 194,
+    "sobra": 46,
+    "pad": "12px",
+    "minH": "0px",
+    "fonte": "15px",
+    "texto": "Meta da semana · 0 / 180 min sugeridosEs",
+    "top": 1628
+   },
+   {
+    "cls": "div.card.sm.mut",
+    "alt": 85,
+    "sobra": 31,
+    "pad": "12px",
+    "minH": "0px",
+    "fonte": "13px",
+    "texto": "Nenhuma revisão para hoje. Cada teoria, ",
+    "top": 2298
+   },
+   {
+    "cls": "div.card.sm.mut",
+    "alt": 86,
+    "sobra": 29,
+    "pad": "12px",
+    "minH": "0px",
+    "fonte": "13px",
+    "texto": "Monte o seu ciclo de estudos: horas por ",
+    "top": 2166
+   },
+   {
+    "cls": "div.card.e2fc",
+    "alt": 69,
+    "sobra": 29,
+    "pad": "12px",
+    "minH": "0px",
+    "fonte": "15px",
+    "texto": "Biblioteca e simuladosCartões em diaSimu",
+    "top": 2488
+   },
+   {
+    "cls": "div.dt1323-trilha",
+    "alt": 180,
+    "sobra": 28,
+    "pad": "13px 14px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "TRILHA 01 · BASE Começar do Zero Economi",
+    "top": 309
+   },
+   {
+    "cls": "div.dt1323-trilha",
+    "alt": 180,
+    "sobra": 28,
+    "pad": "13px 14px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "TRILHA 02 · GRÁFICO Análise Técnica Pric",
+    "top": 499
+   },
+   {
+    "cls": "div.dt1323-trilha",
+    "alt": 180,
+    "sobra": 28,
+    "pad": "13px 14px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "TRILHA 03 · MENTE & RISCO Gestão & Psico",
+    "top": 690
+   },
+   {
+    "cls": "button.",
+    "alt": 44,
+    "sobra": 28,
+    "pad": "8px 16px",
+    "minH": "44px",
+    "fonte": "14px",
+    "texto": "+ Registrar",
+    "top": 1894
+   },
+   {
+    "cls": "button.",
+    "alt": 44,
+    "sobra": 28,
+    "pad": "8px 16px",
+    "minH": "44px",
+    "fonte": "14px",
+    "texto": "Edital",
+    "top": 1894
+   },
+   {
+    "cls": "button.",
+    "alt": 44,
+    "sobra": 28,
+    "pad": "8px 16px",
+    "minH": "44px",
+    "fonte": "14px",
+    "texto": "Conquistas",
+    "top": 1894
+   },
+   {
+    "cls": "button.dt975-btn-gold",
+    "alt": 42,
+    "sobra": 27,
+    "pad": "10px 14px",
+    "minH": "42px",
+    "fonte": "13.12px",
+    "texto": "Explorar Biblioteca",
+    "top": 1012
+   },
+   {
+    "cls": "button.dt975-btn-glass",
+    "alt": 42,
+    "sobra": 27,
+    "pad": "10px 14px",
+    "minH": "42px",
+    "fonte": "13.12px",
+    "texto": "Foco",
+    "top": 1012
+   },
+   {
+    "cls": "section.dt982-est-hero",
+    "alt": 126,
+    "sobra": 26,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "CONTINUAR ESTUDO — aulas · — Seu próximo",
+    "top": 940
+   },
+   {
+    "cls": "div.card",
+    "alt": 101,
+    "sobra": 26,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Semana0 minmeta sugerida 3h",
+    "top": 1952
+   },
+   {
+    "cls": "div.card",
+    "alt": 77,
+    "sobra": 26,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Revisões hoje0",
+    "top": 2077
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 12px",
+    "minH": "40px",
+    "fonte": "13px",
+    "texto": "Salvar",
+    "top": 1757
+   },
+   {
+    "cls": "button.lnk",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px",
+    "minH": "40px",
+    "fonte": "13px",
+    "texto": "ciclo de estudos",
+    "top": 2179
+   },
+   {
+    "cls": "button.dt1323-tr-btn.on",
+    "alt": 36,
+    "sobra": 22,
+    "pad": "0px 11px",
+    "minH": "36px",
+    "fonte": "12px",
+    "texto": "Abrir Economia",
+    "top": 439
+   },
+   {
+    "cls": "button.dt1323-tr-btn",
+    "alt": 36,
+    "sobra": 22,
+    "pad": "0px 11px",
+    "minH": "36px",
+    "fonte": "12px",
+    "texto": "Estúdio",
+    "top": 439
+   },
+   {
+    "cls": "button.dt1323-tr-btn.on",
+    "alt": 36,
+    "sobra": 22,
+    "pad": "0px 11px",
+    "minH": "36px",
+    "fonte": "12px",
+    "texto": "Ver Aulas",
+    "top": 630
+   },
+   {
+    "cls": "button.dt1323-tr-btn",
+    "alt": 36,
+    "sobra": 22,
+    "pad": "0px 11px",
+    "minH": "36px",
+    "fonte": "12px",
+    "texto": "Replay",
+    "top": 630
+   },
+   {
+    "cls": "button.dt1323-tr-btn.on",
+    "alt": 36,
+    "sobra": 22,
+    "pad": "0px 11px",
+    "minH": "36px",
+    "fonte": "12px",
+    "texto": "Biblioteca",
+    "top": 820
+   },
+   {
+    "cls": "button.dt1323-tr-btn",
+    "alt": 36,
+    "sobra": 22,
+    "pad": "0px 11px",
+    "minH": "36px",
+    "fonte": "12px",
+    "texto": "Treino",
+    "top": 820
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 22,
+    "pad": "8px",
+    "minH": "40px",
+    "fonte": "13.3333px",
+    "texto": "Explorar videoaulas",
+    "top": 1258
+   },
+   {
+    "cls": "button.btn.s",
+    "alt": 40,
+    "sobra": 22,
+    "pad": "0px 16px",
+    "minH": "40px",
+    "fonte": "15px",
+    "texto": "Cérebro da IA",
+    "top": 1838
+   },
+   {
+    "cls": "button.btn",
+    "alt": 40,
+    "sobra": 22,
+    "pad": "0px 16px",
+    "minH": "40px",
+    "fonte": "15px",
+    "texto": "+ Registrar estudo",
+    "top": 2442
+   }
+  ]
+ },
+ {
+  "tela": "menu",
+  "arq": "menu.png",
+  "barras_topo": 0,
+  "barra_baixo": 65,
+  "area_util": 779,
+  "itens_1a_tela": 0,
+  "letras_1a_tela": 0,
+  "altura_total": 2538,
+  "estouro_x": 0,
+  "caixas": [
+   {
+    "cls": "button.mtv-play",
+    "alt": 190,
+    "sobra": 115,
+    "pad": "1px 6px",
+    "minH": "44px",
+    "fonte": "16px",
+    "texto": "Assistir BM&C News com som (abre em mini",
+    "top": 896
+   },
+   {
+    "cls": "section.ui-card.pc868",
+    "alt": 116,
+    "sobra": 47,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Sua carteira hojetoque num ativo para a ",
+    "top": 2143
+   },
+   {
+    "cls": "section.card.mtv-mesa",
+    "alt": 95,
+    "sobra": 42,
+    "pad": "12px",
+    "minH": "0px",
+    "fonte": "15px",
+    "texto": "Mais importantes agoraCarregando a mesa ",
+    "top": 1125
+   },
+   {
+    "cls": "section.v4-card.v4-iacard.dt975-iacard",
+    "alt": 873,
+    "sobra": 39,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Central Áurea IAPerguntar à IA ✦ Briefin",
+    "top": 1258
+   },
+   {
+    "cls": "section.v4-card",
+    "alt": 114,
+    "sobra": 39,
+    "pad": "12px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Agenda econômicaVer agenda completa",
+    "top": 2341
+   },
+   {
+    "cls": "section.dt670-opening",
+    "alt": 88,
+    "sobra": 35,
+    "pad": "8px 12px",
+    "minH": "auto",
+    "fonte": "13px",
+    "texto": "INTELIGÊNCIA DE PRÉ-MERCADOTermômetro de",
+    "top": 521
+   },
+   {
+    "cls": "button.dt975-btn-gold",
+    "alt": 44,
+    "sobra": 29,
+    "pad": "10px 14px",
+    "minH": "44px",
+    "fonte": "13.5px",
+    "texto": "Baixar JSON",
+    "top": 191
+   },
+   {
+    "cls": "section.card.mtv-tv",
+    "alt": 392,
+    "sobra": 27,
+    "pad": "12px",
+    "minH": "0px",
+    "fonte": "15px",
+    "texto": "AO VIVO TV de Mercado BM&C NewsBloomberg",
+    "top": 709
+   },
+   {
+    "cls": "button.mtv-rchip",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "3px 10px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Pulso · Regime & Sentimento ›",
+    "top": 635
+   },
+   {
+    "cls": "button.on",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "BM&C News",
+    "top": 753
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Bloomberg TV",
+    "top": 753
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Times Brasil | CNBC",
+    "top": 799
+   },
+   {
+    "cls": "button.mtv-addc",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "＋ Salvar link",
+    "top": 799
+   },
+   {
+    "cls": "button.mtv-addc",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "▾ Recolher",
+    "top": 845
+   },
+   {
+    "cls": "button.dt975-pill-gold",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "7px 13px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "✦ Briefing 30s",
+    "top": 1324
+   },
+   {
+    "cls": "button.dt975-pill-glass",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "7px 13px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Radar da Mesa",
+    "top": 1324
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "4px 10px",
+    "minH": "40px",
+    "fonte": "11.5px",
+    "texto": "Fim de semana · agora",
+    "top": 1376
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "4px 10px",
+    "minH": "40px",
+    "fonte": "11.5px",
+    "texto": "Manhã",
+    "top": 1376
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "4px 10px",
+    "minH": "40px",
+    "fonte": "11.5px",
+    "texto": "Meio-dia",
+    "top": 1376
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 26,
+    "pad": "4px 10px",
+    "minH": "40px",
+    "fonte": "11.5px",
+    "texto": "Fechamento",
+    "top": 1422
+   },
+   {
+    "cls": "button.on",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 8px",
+    "minH": "40px",
+    "fonte": "13px",
+    "texto": "Pós",
+    "top": 265
+   },
+   {
+    "cls": "button.mtv-pipb",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12.5px",
+    "texto": "Mini-tela",
+    "top": 799
+   },
+   {
+    "cls": "button.",
+    "alt": 40,
+    "sobra": 25,
+    "pad": "1px 6px",
+    "minH": "40px",
+    "fonte": "13.3333px",
+    "texto": "Atualizar movimentos",
+    "top": 2448
+   },
+   {
+    "cls": "button.v810-auto.on",
+    "alt": 40,
+    "sobra": 24,
+    "pad": "0px 11px",
+    "minH": "40px",
+    "fonte": "12px",
+    "texto": "Automático",
+    "top": 265
+   },
+   {
+    "cls": "div.",
+    "alt": 261,
+    "sobra": 24,
+    "pad": "11px 12px",
+    "minH": "0px",
+    "fonte": "13px",
+    "texto": "ESTÚDIO · RÁDIO DO PREGÃO 2.0Âncora Bloo",
+    "top": 1652
+   },
+   {
+    "cls": "div.mtv-radar",
+    "alt": 60,
+    "sobra": 20,
+    "pad": "9px 11px",
+    "minH": "0px",
+    "fonte": "15px",
+    "texto": "Pulso · Regime & Sentimento ›",
+    "top": 625
+   },
+   {
+    "cls": "div.dt981-bkp",
+    "alt": 89,
+    "sobra": 18,
+    "pad": "8px 12px",
+    "minH": "auto",
+    "fonte": "12.48px",
+    "texto": "Backup de segurança · 2 trade(s) sem bac",
+    "top": 154
+   },
+   {
+    "cls": "div.ui-kpi.dv-skel",
+    "alt": 85,
+    "sobra": 18,
+    "pad": "8px 10px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Ibovespa",
+    "top": 326
+   },
+   {
+    "cls": "div.ui-kpi.dv-skel",
+    "alt": 85,
+    "sobra": 18,
+    "pad": "8px 10px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "Dólar",
+    "top": 326
+   },
+   {
+    "cls": "div.ui-kpi.dv-skel",
+    "alt": 85,
+    "sobra": 18,
+    "pad": "8px 10px",
+    "minH": "auto",
+    "fonte": "15px",
+    "texto": "S&P 500",
+    "top": 326
+   }
+  ]
+ },
+ {
+  "tela": "terminal",
+  "arq": "terminal.png",
+  "barras_topo": 0,
+  "barra_baixo": 0,
+  "area_util": 844,
+  "itens_1a_tela": 87,
+  "letras_1a_tela": 489,
+  "altura_total": 1328,
+  "estouro_x": 0,
+  "caixas": [
+   {
+    "cls": "div.wmap-country",
+    "alt": 286,
+    "sobra": 16,
+    "pad": "7px 9px",
+    "minH": "0px",
+    "fonte": "12px",
+    "texto": "Brasil Gráfico IBOV Expandir Mapa Indica",
+    "top": 809
+   },
+   {
+    "cls": "section.pane",
+    "alt": 536,
+    "sobra": 15,
+    "pad": "0px",
+    "minH": "0px",
+    "fonte": "12px",
+    "texto": "WMAP · Mapa Mundial MacroTela cheia Juro",
+    "top": 560
+   }
+  ]
+ },
+ {
+  "tela": "pc home",
+  "estouro_x": 0
+ },
+ {
+  "tela": "pc dia",
+  "estouro_x": 0
+ },
+ {
+  "tela": "pc mercado:ext",
+  "estouro_x": 0
+ },
+ {
+  "tela": "pc carteiras",
+  "estouro_x": 0
+ }
+]
