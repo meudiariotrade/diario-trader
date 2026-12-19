@@ -367,25 +367,17 @@ function dataSinalMap(){
  }catch{}
  return map;
 }
+/* v1643: o antigo "Histórico de Sinais Gerados" virou o resumo do Placar dos sinais (carteiras Swing e Opções),
+ * para o app não ter duas telas com sinais diferentes. */
 function renderHistoricoSinaisTec(m){
- const mkts=m==='br'?['BR']:['US','CRYPTO'];
- const lista=(w.DiarioResearchTeses?.historicoSinaisTecnico?.({markets:mkts})||[]).slice(0,80);
- if(!lista.length)return '';
- const alvos=lista.filter(x=>x.desfecho==='alvo').length;
- const stops=lista.filter(x=>x.desfecho==='stop').length;
- const pend=lista.length-alvos-stops;
- const fech=alvos+stops;
- const taxa=fech?fmt(alvos/fech*100,1)+'%':'em formação';
- return '<details class="scr-panel" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:4px 0">📊 Histórico de Sinais Gerados · Assertividade ('+lista.length+' · Alvo '+alvos+' · Stop '+stops+' · Acerto '+taxa+')</summary>'+
-  '<p class="sm mut" style="margin:6px 0 8px">Todo sinal gerado no Técnico fica registrado com data/hora, gatilho, stop e alvo 1 — mesmo que não tenha sido enviado ao Swing Trade — para medir a assertividade real.</p>'+
-  '<div class="scr-kpis" style="margin-bottom:8px">'+[['Total registrados',lista.length],['Atingiu Alvo 1',alvos],['Atingiu Stop',stops],['Em andamento',pend],['Acerto (fechados)',taxa]].map(([l,v])=>'<div class="scr-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
-  '<div class="scr-table-wrap" style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table class="tech-table" style="min-width:620px"><thead><tr><th>Data do sinal</th><th>Ativo</th><th>Mercado</th><th>Dir.</th><th>Gatilho</th><th>Stop</th><th>Alvo 1</th><th>Último</th><th>Status</th></tr></thead><tbody>'+
-  lista.slice(0,50).map(x=>{
-   const stTxt=x.desfecho==='alvo'?'✓ Alvo 1':x.desfecho==='stop'?'✕ Stop':'⏳ Em andamento';
-   const stCol=x.desfecho==='alvo'?'#34d399':x.desfecho==='stop'?'#f87171':'#94a3b8';
-   const mLbl=x.market==='CRYPTO'?'Cripto':x.market==='US'?'EUA':'BR';
-   return '<tr><td>'+E(fmtDataSinal(x.geradoEm))+'</td><th>'+E(x.ticker)+'</th><td>'+mLbl+'</td><td><span class="tech821-dir '+(x.dir==='buy'?'up':'dn')+'">'+(x.dir==='buy'?'COMPRA':'VENDA')+'</span></td><td class="tech-num">'+fmtMoney(x.gatilho,x.market)+'</td><td class="tech-num">'+fmtMoney(x.stop,x.market)+'</td><td class="tech-num">'+fmtMoney(x.alvo1,x.market)+'</td><td class="tech-num">'+fmtMoney(x.ultimaCotacao??x.precoSinal,x.market)+'</td><td style="font-weight:700;color:'+stCol+'">'+stTxt+'</td></tr>';
-  }).join('')+'</tbody></table></div></details>';
+ const RT=w.DiarioResearchTeses,EV=w.DiarioEvidenciasEngine;
+ if(!RT?.placarCarteiras||!EV?.placarOperacoes)return '';
+ const base=RT.placarCarteiras({markets:m==='br'?['BR']:['US','CRYPTO']});
+ if(!base.itens.length)return '';
+ const p=EV.placarOperacoes(base.itens),g=p.geral;
+ const vr=v=>v==null?'—':(v>0?'+':v<0?'−':'')+fmt(Math.abs(v),2)+'x';
+ return '<section class="scr-panel" style="margin-top:12px"><p style="margin:0;font-weight:700">🎯 Placar dos sinais · '+p.total+' operações · '+g.encerradas+' encerradas · acerto '+(g.acertoPct!=null?fmt(g.acertoPct,1)+'%':'em formação')+' · soma '+E(vr(g.somaRisco))+' o risco</p>'+
+  '<p class="sm mut" style="margin:6px 0 0">Mesmas operações das carteiras Swing e Opções do Teses &amp; Quant. O detalhe por carteira, por mercado e as últimas encerradas ficam em Motor Vivo › Placar dos sinais.</p></section>';
 }
 function mobileCards(rows,s,sigMap){
  if(!rows.length)return '';
@@ -969,8 +961,6 @@ async function load(m,more=false){
    const replaced=new Set(merged.map(x=>x.ticker));s.rows=markHoldings(s.rows.filter(x=>!replaced.has(x.ticker)).concat(merged));
    try{
     w.DiarioResearchTeses?.syncFromTechnicalScan?.(merged,{market:m==='br'?'BR':'US',tf:s.tf});
-    /* v1640: placar dos sinais confere cada sinal aberto com a máxima e a mínima dos candles recém-baixados. */
-    if(w.DiarioResearchTeses?.aplicarDesfechosCandles){const mapa=new Map();for(const it of collected)if(Array.isArray(it.candles))mapa.set(String(it.ticker).toUpperCase()+'|'+s.tf,it.candles);w.DiarioResearchTeses.aplicarDesfechosCandles(mapa);}
     if(w.DiarioMotorVivo?.despacharConfirmados){
      const _mvOps=w.DiarioMotorVivo.listarOportunidades(s.rows,s.tf);
      w.DiarioMotorVivo.despacharConfirmados(_mvOps,{tf:s.tf});
@@ -1160,14 +1150,13 @@ d.addEventListener('keydown',e=>{if(!['Enter',' '].includes(e.key)||!e.target.ma
 /* v1640: Motor Vivo lê os candles já guardados no IndexedDB do Técnico (zero rede, zero Supabase). */
 const MV_TTL_VELAS=30*86400000;
 async function mvCandles(tk,mkt,tf){const r=await read('candles|'+String(mkt||'BR').toUpperCase()+'|'+String(tk||'').toUpperCase()+'|'+tf,MV_TTL_VELAS);return Array.isArray(r?.candles)?r.candles:null}
+/* v1643: o Placar é o das carteiras Swing e Opções; conferir = passar as teses de Swing abertas pelos candles diários guardados. */
 async function mvConferirPlacar(){
- const RT=w.DiarioResearchTeses;if(!RT?.historicoSinaisTecnico||!RT.aplicarDesfechosCandles)return 0;
- const abertos=RT.historicoSinaisTecnico({}).filter(x=>x&&!x.desfecho).slice(0,80);
+ const RT=w.DiarioResearchTeses;if(!RT?.placarCarteiras||!RT.conferirSwingComCandles)throw Error('Teses & Quant ainda não carregou');
+ const abertas=RT.placarCarteiras({}).itens.filter(x=>x.carteira==='Swing'&&x.status==='aberta'&&String(x.tf||'1d')==='1d');
  const mapa=new Map();
- for(const x of abertos){const k=String(x.ticker).toUpperCase()+'|'+String(x.tf||'1d');if(mapa.has(k))continue;const cs=await mvCandles(x.ticker,x.market,String(x.tf||'1d'));if(cs)mapa.set(k,cs)}
- const n=RT.aplicarDesfechosCandles(mapa);
- if(current&&active())render();
- return n;
+ for(const x of abertas){const k=String(x.ticker).toUpperCase()+'|1d';if(mapa.has(k))continue;const cs=await mvCandles(x.ticker,x.market,'1d');if(cs&&cs.length)mapa.set(k,cs)}
+ return RT.conferirSwingComCandles(mapa);
 }
 w.DiarioMotorVivo?.configurar?.({getCandles:mvCandles,conferirPlacar:mvConferirPlacar,render:()=>{if(current&&active())render()}});
 d.addEventListener('click',ev=>{

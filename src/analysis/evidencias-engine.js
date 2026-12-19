@@ -904,6 +904,29 @@ function placarSinais(lista=[]){
   encerrados:L.filter(x=>x.desfecho==='alvo'||x.desfecho==='stop').sort((a,b)=>String(b.desfechoEm||'').localeCompare(String(a.desfechoEm||''))).slice(0,30).map(x=>({...x,resultadoPct:R(resultadoSinalPct(x),2)})),
   nota:'Entrada considerada no gatilho do sinal e saída no alvo 1 ou no stop. Resultado em % do preço, sem custos de corretagem.'};
 }
+/** v1643 — Placar das operações das carteiras (Swing e Opções). Unidade comum: vezes o risco (resultadoRisco). */
+function placarOperacoes(itens=[]){
+ const L=(Array.isArray(itens)?itens:[]).filter(x=>x&&x.ticker);
+ const grupo=arr=>{
+  const f=arr.filter(x=>x.status==='encerrada'&&Number.isFinite(Number(x.resultadoRisco)));
+  const g=f.filter(x=>x.resultadoRisco>0),p=f.filter(x=>x.resultadoRisco<=0);
+  const sg=g.reduce((a,x)=>a+x.resultadoRisco,0),sp=p.reduce((a,x)=>a+x.resultadoRisco,0);
+  const pcts=f.map(x=>Number(x.resultadoPct)).filter(Number.isFinite);
+  const gp=pcts.filter(v=>v>0),pp=pcts.filter(v=>v<=0);
+  return {encerradas:f.length,abertas:arr.filter(x=>x.status==='aberta').length,ganhos:g.length,perdas:p.length,
+   acertoPct:f.length?R(g.length/f.length*100,1):null,somaRisco:f.length?R(sg+sp,2):null,mediaRisco:f.length?R((sg+sp)/f.length,2):null,
+   fatorLucro:p.length&&sp<0?R(sg/Math.abs(sp),2):null,mediaGanhoPct:gp.length?R(mean(gp),2):null,mediaPerdaPct:pp.length?R(mean(pp),2):null,
+   qualidade:sampleQuality(f.length)};
+ };
+ const cart=[...new Set(L.map(x=>x.carteira||'Swing'))];
+ const mks=[...new Set(L.map(x=>String(x.market||'BR').toUpperCase()))];
+ const datas=L.map(x=>Date.parse(x.abertaEm||'')).filter(Number.isFinite);
+ return {total:L.length,desde:datas.length?new Date(Math.min(...datas)).toISOString():null,geral:grupo(L),
+  porCarteira:cart.map(c=>({carteira:c,...grupo(L.filter(x=>(x.carteira||'Swing')===c))})),
+  porMercado:mks.map(m=>({market:m,...grupo(L.filter(x=>String(x.market||'BR').toUpperCase()===m))})),
+  encerradas:L.filter(x=>x.status==='encerrada').sort((a,b)=>String(b.encerradaEm||'').localeCompare(String(a.encerradaEm||''))).slice(0,40),
+  nota:'Operações das carteiras Swing e Opções do Teses & Quant, ganhando ou perdendo. No Swing, o resultado é medido sobre a distância entre entrada e stop; nas Opções, sobre o débito da trava, que é o risco máximo.'};
+}
 /** Confere o sinal aberto com os candles fechados depois dele (máxima e mínima). Stop e alvo no mesmo candle = stop. */
 function desfechoPorCandles(sinal,candles){
  const g=N(sinal?.gatilho),s=N(sinal?.stop),a=N(sinal?.alvo1),t0=Date.parse(sinal?.geradoEm||'');
@@ -924,7 +947,7 @@ const api=Object.freeze({
  analyzeFundamentalEvidence,stressTestFundamental,analyzeFiiEvidence,analyzeEtfEvidence,
  stressTestPortfolio,analyzeMacroSurprise,analyzeOperationalEvidence,
  analyzeTechnicalAsset,buildEvidenceBrief,renderEvidenceHtml,getAssetMemory,
- PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao,analyzeConfluencia,renderConfluenciaHtml,SETOR_EUA,reacaoEvento,excursaoTrade,edgeReamostrado,custoErros,resumoExcursao,orcamentoRisco,correlacaoRetornos,exposicaoCorrelacionada,percentilDe,quadranteOI,fundingCripto,zonasLiquidacao,monteCarloSetup,estatisticaSinal,placarSinais,resultadoSinalPct,desfechoPorCandles
+ PARES_ADR,estadosSuporte,analyzeCrossMarket,renderCrossMarketHtml,resumoSuporte,resumoNiveis,planoPosicao,analyzeConfluencia,renderConfluenciaHtml,SETOR_EUA,reacaoEvento,excursaoTrade,edgeReamostrado,custoErros,resumoExcursao,orcamentoRisco,correlacaoRetornos,exposicaoCorrelacionada,percentilDe,quadranteOI,fundingCripto,zonasLiquidacao,monteCarloSetup,estatisticaSinal,placarSinais,placarOperacoes,resultadoSinalPct,desfechoPorCandles
 });
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.DiarioEvidenciasEngine=api;
