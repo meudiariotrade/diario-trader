@@ -40,7 +40,7 @@ test('Sem chave Groq o Jornal pode recorrer às reservas antigas, sem API Groq f
 test('Jornal preserva Gemini principal e diagnósticos não revelam chave',()=>{
  const a=fs.readFileSync('supabase/functions/analise/index.ts','utf8');
  assert.match(a,/await geminiG\(system, parts, principal\)/);
- assert.match(a,/preferir:\['groq'\], excluir:\['gemini'\]/);
+ assert.match(a,/preferir:\['groq','cloudflare'\], excluir:\['gemini'\]/);
  assert.match(a,/if \(!doCron\) return out\(\{erro:'Não autorizado'\},401\)/);
  assert.match(a,/groqConfigurado:!!Deno\.env\.get\('GROQ_API_KEY'\)/);
 });

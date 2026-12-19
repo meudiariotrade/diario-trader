@@ -3831,7 +3831,7 @@ async function jrParteGera(E: { dia: string; ed: Edicao }, P: any, id: JrId, ate
   const notaBal = Array.isArray(P.bal_saiu) && P.bal_saiu.length ? `\n\nBALANÇOS: os resultados de ${P.bal_saiu.map((x: any) => x.tk).join(', ')} ganham matéria própria de outra equipe, com os números. NÃO escreva matéria sobre esses balanços; se precisar citar, cite em uma frase.` : '';
   const txt = P.pedido + notaBal + (id === 'A' ? PARTE_A + (E.ed === 'fds' ? AULA_PEDIDO : '') : id === 'B1' ? PARTE_B1 : id === 'B2' ? PARTE_B2 : PARTE_C);
   const mJ = Deno.env.get('GEMINI_MODEL_JORNAL') || Deno.env.get('GEMINI_MODEL_GIRO') || (await modelosReserva())[0] || MODELO;
-  const op = { json: true, model: mJ, ate: Math.max(Date.now()+1000,ate-30000), temp: 0.55 };
+  const op = { json: true, model: mJ, ate: Math.max(Date.now()+1000,ate-30000), temp: 0.55, cfMaxTokens: 6000 };
   const ler = (t: string) => { try { const x = t.replace(/```json|```/g, ''); return JSON.parse(x.slice(x.indexOf('{'), x.lastIndexOf('}') + 1)); } catch { return jsonTolerante(t); } };
   let r: any = null, obs = '';
   if (id === 'A' || id === 'B1') {
@@ -3979,6 +3979,8 @@ async function erroLog(modo: string, msg: string, cron: boolean) {
 /** Explica em português simples por que a edição não fechou (vai para o app). */
 function jrMotivo(e: unknown) {
   const m = String(e || '');
+  // v1645: com " · Roteador:" o Gemini falhou e as reservas também; o 503 pode ser de outra IA (ex.: tempo do Cloudflare).
+  if (/ · Roteador:|Nenhum provedor de IA respondeu/.test(m)) return 'Motivo: o Gemini falhou e as IAs reserva não terminaram a edição a tempo.';
   if (/sobrecarreg|503|overload|UNAVAILABLE/i.test(m)) return 'Motivo: a IA do Google está sobrecarregada agora. Tente de novo em alguns minutos.';
   if (/429|quota|RESOURCE_EXHAUSTED|cota/i.test(m)) return 'Motivo: a cota da IA do Google acabou por hoje (ela volta de madrugada) e a reserva gratuita também não respondeu.';
   if (/PRAZO|a tempo|demor/i.test(m)) return 'Motivo: a IA demorou demais para escrever. Tente de novo em 1 minuto.';
@@ -4016,12 +4018,13 @@ export const IA_ULTIMA = { rotulo: '' };
 // v1485/v1489: dados privados (diário, posições, estatísticas, coach e carteira) vão primeiro só para IAs com chave;
 // Pollinations e OpenRouter :free ficam como reserva e recebem o pedido anonimizado (gerarTextoPrivado).
 export const EXCLUIR_PRIVADO = ['pollinations', 'openrouter', 'openrouter-reserva'];
-async function gemini(system: string, parts: any[], opt: { json?: boolean; search?: boolean; model?: string; ate?: number; temp?: number; prefer?: 'or' | 'gemini'; privado?: boolean } = {}) {
+async function gemini(system: string, parts: any[], opt: { json?: boolean; search?: boolean; model?: string; ate?: number; temp?: number; prefer?: 'or' | 'gemini'; privado?: boolean; cfMaxTokens?: number } = {}) {
   const soTexto = parts.every((p) => p && typeof p.text === 'string');
   const reservaJornal = soTexto && !!opt.search && system.includes('PROTOCOLO EDITORIAL OBRIGATÓRIO');
   const viaRoteador = async (semBusca: boolean) => {
     const reserva = reservaJornal && semBusca;
-    const optIA = { json: opt.json, temp: opt.temp, ate: opt.ate, ...(reserva ? { preferir:['groq'], excluir:['gemini'], porTentativaMs: 12000 } : {}) };
+    // v1645: no Jornal a reserva do Cloudflare vem logo depois do Groq e tem tokens e tempo para fechar a parte.
+    const optIA = { json: opt.json, temp: opt.temp, ate: opt.ate, ...(opt.cfMaxTokens ? { cfMaxTokens: opt.cfMaxTokens } : {}), ...(reserva ? { preferir:['groq','cloudflare'], excluir:['gemini'], porTentativaMs: 12000 } : {}) };
     // v1489: privado tenta só IAs com chave; a gratuita entra como reserva, com o pedido anonimizado.
     const r = opt.privado ? await gerarTextoPrivado(system + (semBusca ? SEM_BUSCA : ''), parts.map((p) => p.text).join('\n\n'), optIA) : await gerarTexto(system + (semBusca ? SEM_BUSCA : ''), parts.map((p) => p.text).join('\n\n'), optIA);
     IA_ULTIMA.rotulo = r.rotulo;
