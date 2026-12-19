@@ -1,5 +1,10 @@
 name: Commodities do Terminal (técnico, curva, EIA, sazonalidade)
 on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/atualizar-commodities-terminal.mjs
+      - .github/workflows/commodities-terminal.yml
   pull_request:
     paths:
       - scripts/atualizar-commodities-terminal.mjs

@@ -1990,8 +1990,8 @@
           tk: it.c || rawSym.replace(/^.*:/, '') || 'WTI',
           s: rawSym,
           nome: it.nome || it.titulo || rawSym,
-          px: num(hit?.px ?? it.preco ?? it.px ?? it.ultimo),
-          d1: num(hit?.d1 ?? it.d1 ?? it.var1d ?? it.variacao),
+          px: num(hit?.px ?? it.cotacao?.preco ?? it.preco ?? it.px ?? it.ultimo),
+          d1: num(hit?.d1 ?? it.cotacao?.var_pct ?? it.d1 ?? it.var1d ?? it.variacao),
           dp: 2
         };
       });
@@ -2457,6 +2457,276 @@
     </div>`;
   }
 
+  /* ---------- v1629: Commodities do Terminal — dados das sub-abas ---------- */
+  async function ensureCmdsTerminal() {
+    if (!state.cache.cmdsTerm) state.cache.cmdsTerm = await fetchPublicJson('commodities-terminal.json');
+    return state.cache.cmdsTerm;
+  }
+
+  async function ensureFutCmds(force = false) {
+    if (state.cache.futCmd && !force) return state.cache.futCmd;
+    try {
+      const d = await fetchJson(CF_V1 + 'macro?modo=cotacoes&aba=fut', { cache: 'no-store' }, 12000);
+      if (Array.isArray(d?.itens)) {
+        for (const it of d.itens) { const p = num(it?.px); if (p !== null && it?.s) trackTick(it.s, p); }
+        state.cache.futCmd = d.itens;
+      }
+    } catch {}
+    return state.cache.futCmd || [];
+  }
+
+  const CMDS_PROFIT_RAIZ = { milho_b3: 'CCM', boi_b3: 'BGI', cafe_b3: 'ICF' };
+  const CMDS_MES = { F: 1, G: 2, H: 3, J: 4, K: 5, M: 6, N: 7, Q: 8, U: 9, V: 10, X: 11, Z: 12 };
+  const CMDS_MES_ROT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+  /** Contratos B3 de uma raiz vindos do Profit (ex.: CCMF27, CCMH27), do mais próximo ao mais longe. */
+  function cmdsProfitContratos(raiz) {
+    const now = new Date();
+    const ymNow = now.getUTCFullYear() * 12 + now.getUTCMonth() + 1;
+    const out = [];
+    const fontes = [[state.cache.liveProfit || {}, true], [state.cache.liveProfitSaved || {}, false]];
+    const vistos = new Set();
+    for (const [mapa, fresco] of fontes) {
+      for (const [k, q] of Object.entries(mapa)) {
+        const m = /^([A-Z]{3})([FGHJKMNQUVXZ])(\d{2})$/.exec(String(k).toUpperCase());
+        if (!m || m[1] !== raiz || vistos.has(k)) continue;
+        const px = num(q?.px);
+        if (!(px > 0)) continue;
+        const ym = (2000 + Number(m[3])) * 12 + CMDS_MES[m[2]];
+        if (ym < ymNow) continue;
+        vistos.add(k);
+        out.push({ tk: k, ym, px, d1: num(q?.d1), em: q?.em || null, fresco, rot: CMDS_MES_ROT[CMDS_MES[m[2]] - 1] + '/' + m[3] });
+      }
+    }
+    return out.sort((a, b) => a.ym - b.ym);
+  }
+
+  /** Preço de uma commodity: Profit primeiro, depois a cotação ao vivo (TradingView), depois o último fechamento salvo. */
+  function cmdsPreco(id) {
+    const list = state.cache.commodities?.commodities || state.cache.commodities?.itens || [];
+    const item = list.find((c) => c && c.id === id) || null;
+    const raiz = CMDS_PROFIT_RAIZ[id];
+    if (raiz) {
+      const ct = cmdsProfitContratos(raiz);
+      const front = ct.find((c) => c.fresco) || ct[0];
+      if (front) return { px: front.px, d1: front.d1, fonte: 'Profit · ' + front.tk, vivo: !!front.fresco, item };
+    }
+    const sym = String(item?.simbolo || '').toUpperCase();
+    if (sym) {
+      const idx = buildQuoteIndex([...(state.cache.futCmd || []), ...extractMarketRows('cmd')]);
+      const hit = idx.get(sym) || idx.get(sym.replace(/^.*:/, ''));
+      const p = num(hit?.px);
+      if (p != null && p > 0) return { px: p, d1: num(hit?.d1), fonte: 'Ao vivo · TradingView', vivo: true, item };
+    }
+    const c = item?.cotacao;
+    const p = num(c?.preco);
+    if (p != null && p > 0) return { px: p, d1: num(c?.var_pct), fonte: 'Fechamento ' + (c?.data ? c.data.split('-').reverse().slice(0, 2).join('/') : '') + ' · ' + (c?.fonte || 'TradingView'), vivo: false, item };
+    return { px: null, d1: null, fonte: '', vivo: false, item };
+  }
+
+  const cmdsKpi = (lbl, val, sub, cls = '') => `<div class="kpi-card"><div class="kpi-lbl">${E(lbl)}</div><div class="kpi-val ${cls}">${val}</div><div class="kpi-sub">${sub}</div></div>`;
+  const cmdsPctTxt = (v) => (v == null ? '—' : (v > 0 ? '▲ +' : v < 0 ? '▼ ' : '• ') + fmtN(v, 2) + '%');
+  const cmdsCls = (v) => (v == null ? '' : v > 0 ? 'up' : v < 0 ? 'dn' : 'amb');
+  const cmdsBox = (titulo, corpo, extra = '') => `<div style="margin-top:10px;padding:10px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(10,14,20,.6)"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px"><b>${titulo}</b>${extra}</div>${corpo}</div>`;
+  const cmdsBarato = (dataIso) => {
+    if (!dataIso) return '';
+    const t = String(dataIso);
+    if (t.length > 10) { const d = parseTs(t); if (d) return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' }); }
+    return t.slice(0, 10).split('-').reverse().join('/');
+  };
+
+  /** Linha simples em SVG (valores na ordem do tempo). */
+  function cmdsLinhaSvg(series, opts = {}) {
+    const w = opts.w || 420, h = opts.h || 120, pad = 22;
+    const all = series.flatMap((s) => s.v.filter((x) => num(x) != null));
+    if (all.length < 2) return '';
+    let lo = Math.min(...all), hi = Math.max(...all);
+    if (opts.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const nMax = Math.max(...series.map((s) => s.v.length));
+    const x = (i) => pad + (i / Math.max(1, nMax - 1)) * (w - pad - 6);
+    const y = (v) => 6 + (1 - (v - lo) / (hi - lo)) * (h - 22);
+    const paths = series.map((s) => {
+      if (s.banda) {
+        const top = s.v.map((v, i) => [i, s.banda[i]?.max]).filter((p) => num(p[1]) != null);
+        const bot = s.v.map((v, i) => [i, s.banda[i]?.min]).filter((p) => num(p[1]) != null).reverse();
+        if (top.length < 2) return '';
+        return `<path d="M${top.map(([i, v]) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' L')} L${bot.map(([i, v]) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' L')} Z" fill="rgba(148,163,184,.13)" stroke="none"/>`;
+      }
+      let d = '', pen = false;
+      s.v.forEach((v, i) => { if (num(v) == null) { pen = false; return; } d += (pen ? ' L' : ' M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); pen = true; });
+      return `<path d="${d.trim()}" fill="none" stroke="${s.cor}" stroke-width="${s.larg || 1.8}" stroke-linejoin="round"/>`;
+    }).join('');
+    const zeroLn = opts.zero ? `<line x1="${pad}" x2="${w - 6}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" stroke="rgba(255,255,255,.25)" stroke-dasharray="3 3"/>` : '';
+    const fmtEixo = (v) => (opts.pct ? fmtN(v, 0) + '%' : fmtN(v, opts.dec ?? 0));
+    const lbls = `<text x="2" y="12" fill="#94a3b8" font-size="9" font-family="monospace">${E(fmtEixo(hi))}</text><text x="2" y="${h - 14}" fill="#94a3b8" font-size="9" font-family="monospace">${E(fmtEixo(lo))}</text>`;
+    const eixoX = (opts.rotulosX || []).map(([i, t]) => `<text x="${x(i).toFixed(1)}" y="${h - 2}" fill="#7A8494" font-size="9" text-anchor="middle" font-family="monospace">${E(t)}</text>`).join('');
+    const legenda = series.filter((s) => s.nome && !s.banda).map((s) => `<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><span style="width:10px;height:2px;background:${s.cor};display:inline-block"></span>${E(s.nome)}</span>`).join('') + (series.some((s) => s.banda) ? '<span style="display:inline-flex;align-items:center;gap:4px"><span style="width:10px;height:8px;background:rgba(148,163,184,.3);display:inline-block"></span>Mínima–máxima</span>' : '');
+    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-height:${opts.maxH || 200}px;display:block" role="img" aria-label="${E(opts.aria || 'Gráfico')}">${zeroLn}${paths}${lbls}${eixoX}</svg><div style="font-size:11px;color:#94a3b8;margin-top:4px">${legenda}</div>`;
+  }
+
+  /** Cartões técnicos de uma commodity (regime, estocástico, faixa do mês e desempenho). */
+  function cmdsTecnicoCards(id, casas = 2) {
+    const t = state.cache.cmdsTerm?.tecnico?.[id];
+    if (!t) return '<div class="empty-msg" style="margin-top:8px">O técnico desta commodity entra na próxima coleta do fechamento (dias úteis, 17h45 e 19h40).</div>';
+    const rg = t.regime || {};
+    const k = t.stoch_k_120 ?? t.stoch_k_60 ?? t.stoch_k;
+    const kLbl = t.stoch_k_120 != null ? 'Estocástico 120 min' : t.stoch_k_60 != null ? 'Estocástico 60 min' : 'Estocástico diário';
+    const kTxt = k == null ? '—' : 'K = ' + fmtN(k, 1);
+    const kSub = k == null ? 'sem dado' : k >= 80 ? '⚠ Sobrecompra (acima de 80)' : k <= 20 ? '⚠ Sobrevenda (abaixo de 20)' : 'Neutro (entre 20 e 80)';
+    const z = t.zona;
+    const p = t.perf || {};
+    return `<div class="card-grid" style="margin-top:8px">
+      ${cmdsKpi('Regime (ADX diário)', E(rg.regime || '—'), rg.adx != null ? `ADX ${fmtN(rg.adx, 1)} · direção ${E(rg.direcao)}` : 'sem ADX', rg.direcao === 'alta' ? 'up' : rg.direcao === 'baixa' ? 'dn' : 'amb')}
+      ${cmdsKpi(kLbl, kTxt, kSub, k == null ? '' : k >= 80 || k <= 20 ? 'amb' : '')}
+      ${cmdsKpi('Faixa de 1 mês', z ? E(z.zona) : '—', z ? `sup ${fmtN(z.suporte, casas)} · res ${fmtN(z.resistencia, casas)} · ${fmtN(z.posicao_pct, 0)}% da faixa` : 'sem máxima e mínima do mês')}
+      ${cmdsKpi('Desempenho', `<span class="${cmdsCls(p.mes)}">${p.mes != null ? (p.mes > 0 ? '+' : '') + fmtN(p.mes, 1) + '% mês' : '—'}</span>`, `semana ${p.semana != null ? fmtN(p.semana, 1) + '%' : '—'} · 3 meses ${p.tri != null ? fmtN(p.tri, 1) + '%' : '—'} · ano ${p.ano != null ? fmtN(p.ano, 1) + '%' : '—'}`)}
+    </div>`;
+  }
+
+  /** Curva de vencimentos: Profit (contratos B3 reais) quando houver dois ou mais; senão a coleta M1–M4. */
+  function cmdsCurva(id) {
+    const raiz = CMDS_PROFIT_RAIZ[id];
+    const ct = raiz ? cmdsProfitContratos(raiz) : [];
+    let pontos, fonte;
+    if (ct.length >= 2) { pontos = ct.slice(0, 4).map((c) => ({ rot: c.rot, preco: c.px })); fonte = 'Profit'; }
+    else {
+      const cv = state.cache.cmdsTerm?.curvas?.[id];
+      pontos = cv?.pontos || [];
+      fonte = cv ? 'TradingView · fechamento de ' + cmdsBarato(state.cache.cmdsTerm?.atualizado_em) : '';
+    }
+    if (pontos.length < 2) return { tipo: null, spread: null, html: '' };
+    const a = pontos[0].preco, b = pontos[pontos.length - 1].preco;
+    const spread = ((b - a) / a) * 100;
+    const tipo = Math.abs(spread) < 0.25 ? 'PLANA' : spread > 0 ? 'CONTANGO' : 'BACKWARDATION';
+    const cel = pontos.map((p) => `<td class="num">${fmtN(p.preco, 2)}</td>`).join('');
+    const salto = pontos.length >= 3 ? Math.abs(pontos[0].preco - pontos[1].preco) / pontos[1].preco * 100 : 0;
+    const aviso = salto > 4 ? `<div style="font-size:11px;color:#f5b800;margin-top:4px">⚠ O 1º vencimento está ${fmtN(salto, 1)}% longe do 2º. Pode ser um negócio isolado ou preço parado na fonte; com o Profit aberto vale o preço dele.</div>` : '';
+    const html = `<table class="bbg-tbl" style="margin-top:6px"><thead><tr><th>Vencimento</th>${pontos.map((p) => `<th class="num">${E(p.rot)}</th>`).join('')}</tr></thead><tbody><tr><td class="tk">Preço</td>${cel}</tr></tbody></table><div style="font-size:11px;color:#94a3b8;margin-top:4px">${E(tipo)} ${spread >= 0 ? '+' : ''}${fmtN(spread, 1)}% do 1º ao último · ${E(fonte)}. Contango: vencimentos longos mais caros (custo de carregar). Backwardation: o físico de agora vale mais (oferta apertada).</div>${aviso}`;
+    return { tipo, spread, html };
+  }
+
+  function cmdsCftcLinha(it) {
+    const c = it?.cftc;
+    if (!c) return null;
+    return `Fundos (Managed Money) ${c.mm_net > 0 ? '+' : ''}${fmtN(c.mm_net, 0)} contratos líquidos, ${c.mm_net_var_sem > 0 ? '+' : ''}${fmtN(c.mm_net_var_sem, 0)} na semana · percentil ${E(c.mm_net_pct_52s)} em 52 semanas (${E(c.leitura || '')}) · COT de ${E(cmdsBarato(c.data))}`;
+  }
+
+  /** Lista de fundamentos de um cockpit, só com o que tem fonte e data. */
+  function cmdsFundamentosLista(linhas) {
+    const ok = linhas.filter(Boolean);
+    if (!ok.length) return '';
+    return cmdsBox('📊 Fundamentos', ok.map((l) => `<div class="eco-row"><b>•</b><span>${l}</span></div>`).join(''));
+  }
+
+  /** Termômetro risk-on / risk-off: preço ao vivo quando há; senão a foto do último fechamento. */
+  function cmdsTermometro() {
+    const base = state.cache.cmdsTerm?.termometro;
+    const idx = buildQuoteIndex(extractMarketRows());
+    const viva = (s) => { const h = idx.get(String(s).toUpperCase()) || idx.get(String(s).toUpperCase().replace(/^.*:/, '')); return num(h?.d1); };
+    const pesoK = { spx: 40, ndx: 40, vix: 8, cobre: 30, ouro: 30, ibov: 40, usdbrl: 60 };
+    const comps = (base?.componentes || []).map((c) => {
+      const v = viva(c.simbolo); const vv = v != null ? v : c.var_pct;
+      const sc = vv == null ? null : Math.max(-100, Math.min(100, c.sinal * vv * (pesoK[c.id] || 30)));
+      return { ...c, var_pct: vv, score: sc, vivo: v != null };
+    });
+    const amp = (base?.amplitude || []).map((a) => { const v = viva(a.simbolo); return v != null ? v : a.var_pct; }).filter((v) => v != null);
+    const sobe = amp.filter((v) => v > 0).length, cai = amp.filter((v) => v < 0).length;
+    const ampScore = amp.length ? ((sobe - cai) / amp.length) * 100 : null;
+    const med = (arr) => { const a = arr.filter((x) => x != null); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null; };
+    const global = med([...comps.filter((c) => c.grupo === 'global').map((c) => c.score), ampScore]);
+    const brasil = med(comps.filter((c) => c.grupo === 'brasil').map((c) => c.score));
+    const comp = global != null && brasil != null ? global * 0.6 + brasil * 0.4 : (global ?? brasil);
+    if (comp == null) return '<div class="empty-msg" style="margin-top:8px">O termômetro entra com as cotações do dia ou com a próxima coleta do fechamento.</div>';
+    const rot = (v) => (v == null ? '—' : v >= 25 ? 'RISK-ON' : v <= -25 ? 'RISK-OFF' : 'NEUTRO');
+    const cor = (v) => (v == null ? '#94a3b8' : v >= 25 ? '#10b981' : v <= -25 ? '#ef4444' : '#f5b800');
+    const ang = Math.PI * (1 - (Math.max(-100, Math.min(100, comp)) + 100) / 200);
+    const nx = 110 + Math.cos(ang) * 78, ny = 100 - Math.sin(ang) * 78;
+    const arco = (a0, a1, c) => { const p = (a) => [110 + Math.cos(a) * 88, 100 - Math.sin(a) * 88]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `<path d="M${x0.toFixed(1)},${y0.toFixed(1)} A88,88 0 0 1 ${x1.toFixed(1)},${y1.toFixed(1)}" stroke="${c}" stroke-width="14" fill="none"/>`; };
+    const gauge = `<svg viewBox="0 0 220 112" style="width:100%;max-width:260px;display:block;margin:0 auto" role="img" aria-label="Termômetro ${E(rot(comp))} ${fmtN(comp, 0)}">${arco(Math.PI, Math.PI * 0.62, '#ef4444')}${arco(Math.PI * 0.62, Math.PI * 0.38, '#f5b800')}${arco(Math.PI * 0.38, 0, '#10b981')}<line x1="110" y1="100" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#fff" stroke-width="2.5"/><circle cx="110" cy="100" r="4" fill="#fff"/><text x="110" y="78" text-anchor="middle" fill="${cor(comp)}" font-size="20" font-weight="700" font-family="monospace">${comp > 0 ? '+' : ''}${fmtN(comp, 0)}</text></svg>`;
+    const linhas = comps.map((c) => `<tr><td class="tk">${E(c.nome)}</td><td class="num ${cmdsCls(c.var_pct)}">${c.var_pct != null ? (c.var_pct > 0 ? '+' : '') + fmtN(c.var_pct, 2) + '%' : '—'}</td><td class="num ${cmdsCls(c.score)}">${c.score != null ? (c.score > 0 ? '+' : '') + fmtN(c.score, 0) : '—'}</td></tr>`).join('');
+    const algumVivo = comps.some((c) => c.vivo);
+    return `<div class="card-grid" style="margin-top:8px">
+        ${cmdsKpi('Composto do dia', `<span style="color:${cor(comp)}">${comp > 0 ? '+' : ''}${fmtN(comp, 1)}</span>`, E(rot(comp)) + ' · 60% global + 40% Brasil')}
+        ${cmdsKpi('Maré global', `<span style="color:${cor(global)}">${global != null ? (global > 0 ? '+' : '') + fmtN(global, 1) : '—'}</span>`, E(rot(global)) + (amp.length ? ` · amplitude ${sobe} sobem / ${cai} caem de ${amp.length}` : ''))}
+        ${cmdsKpi('Barco Brasil', `<span style="color:${cor(brasil)}">${brasil != null ? (brasil > 0 ? '+' : '') + fmtN(brasil, 1) : '—'}</span>`, E(rot(brasil)) + ' · Ibovespa e dólar')}
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;align-items:center;margin-top:8px">${gauge}
+        <table class="bbg-tbl"><thead><tr><th>Componente</th><th class="num">Dia</th><th class="num">Score</th></tr></thead><tbody>${linhas}</tbody></table></div>
+      <div style="font-size:11px;color:#94a3b8;margin-top:6px">${algumVivo ? 'Com preço ao vivo do Terminal.' : 'Foto do fechamento de ' + E(cmdsBarato(base?.data)) + '.'} Cada componente vale a variação do dia com o sinal do risco (VIX, ouro e dólar em alta pesam contra), limitado a ±100. Acima de +25 é risk-on, abaixo de −25 é risk-off. É leitura do regime do dia, não sinal de entrada.</div>`;
+  }
+
+  /** Sazonalidade medida: curva acumulada no ano (média, faixa e ano atual) e tabela mês a mês. */
+  function cmdsSazonalHtml() {
+    const sz = state.cache.cmdsTerm?.sazonalidade || {};
+    const ids = Object.keys(sz);
+    if (!ids.length) return '';
+    const sel = sz[state.cmdsSazId] ? state.cmdsSazId : ids[0];
+    const s = sz[sel];
+    const btns = ids.map((id) => `<button type="button" class="pbtn${id === sel ? ' on' : ''}" data-cmds-saz="${E(id)}">${E(sz[id].nome)}</button>`).join('');
+    const rotX = [[0, 'jan'], [8, 'mar'], [17, 'mai'], [26, 'jul'], [34, 'set'], [43, 'nov'], [51, 'dez']];
+    const graf = cmdsLinhaSvg([
+      { v: s.semanas.map((w) => w.media), banda: s.semanas },
+      { v: s.semanas.map((w) => w.media), cor: '#f5b800', nome: `Média ${s.periodo} (${s.anos} anos)` },
+      { v: s.ano_atual?.semanas || [], cor: '#10b981', nome: `Ano atual (${s.ano_atual?.ano})`, larg: 2.4 }
+    ], { zero: true, pct: true, h: 170, maxH: 240, rotulosX: rotX, aria: 'Sazonalidade de ' + s.nome });
+    const hdr = CMDS_MES_ROT.map((m) => `<th class="num">${m}</th>`).join('');
+    const cel = (m) => {
+      if (m.media == null) return '<td class="num">—</td>';
+      const a = Math.min(1, Math.abs(m.media) / 6);
+      const bg = m.media >= 0 ? `rgba(16,185,129,${(0.12 + a * 0.45).toFixed(2)})` : `rgba(239,68,68,${(0.12 + a * 0.45).toFixed(2)})`;
+      return `<td class="num" style="background:${bg}" title="Média ${fmtN(m.media, 2)}% · mediana ${fmtN(m.mediana, 2)}% · subiu em ${m.pct_alta}% dos ${m.n} anos">${m.media > 0 ? '+' : ''}${fmtN(m.media, 1)}<div style="font-size:9px;color:#cbd5e1">${m.pct_alta}%↑</div></td>`;
+    };
+    const tabela = ids.map((id) => `<tr><td class="tk">${E(sz[id].nome)}</td>${sz[id].meses.map(cel).join('')}</tr>`).join('');
+    const ytd = s.ano_atual?.ytd_pct;
+    const semAtual = (s.ano_atual?.semanas || []).length;
+    const medHoje = semAtual ? s.semanas[semAtual - 1]?.media : null;
+    return cmdsBox(`🌡️ Sazonalidade medida · ${E(s.nome)}`, `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px">${btns}</div>
+        <div class="card-grid">${cmdsKpi('Ano atual (acumulado)', `<span class="${cmdsCls(ytd)}">${ytd != null ? (ytd > 0 ? '+' : '') + fmtN(ytd, 1) + '%' : '—'}</span>`, 'desde o último fechamento do ano anterior')}${cmdsKpi('Média histórica na mesma semana', `<span class="${cmdsCls(medHoje)}">${medHoje != null ? (medHoje > 0 ? '+' : '') + fmtN(medHoje, 1) + '%' : '—'}</span>`, `${s.anos} anos completos (${E(s.periodo)})`)}</div>
+        ${graf}
+        <div style="margin-top:10px;font-size:12px;font-weight:700;color:#f5b800">RETORNO MÉDIO POR MÊS (% e quantos anos subiram)</div>
+        <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y"><table class="bbg-tbl"><thead><tr><th>Ativo</th>${hdr}</tr></thead><tbody>${tabela}</tbody></table></div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:4px">Fechamento diário do Yahoo Finance, anos completos (o ano corrente fica fora da média). Frequência passada não garante o próximo ano.</div>`);
+  }
+
+  /** Próximas datas dos relatórios semanais e eventos de commodities da agenda. */
+  function cmdsAgendaHtml() {
+    const agora = new Date();
+    const prox = (dow, hBrt, mBrt, regraMes) => {
+      for (let i = 0; i < 14; i++) {
+        const d = new Date(agora.getTime() + i * 86400000);
+        const loc = new Date(d.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+        if (loc.getDay() !== dow) continue;
+        if (regraMes && !regraMes(loc.getMonth() + 1)) continue;
+        const alvo = new Date(Date.UTC(loc.getFullYear(), loc.getMonth(), loc.getDate(), hBrt + 3, mBrt));
+        if (alvo.getTime() > agora.getTime()) return alvo;
+      }
+      return null;
+    };
+    const semanais = [
+      [prox(3, 12, 30), 'EIA · Estoques semanais de petróleo', 'Cru, destilados e gasolina (EUA)', 'Alto'],
+      [prox(4, 12, 30), 'EIA · Estoque de gás natural', 'Gás natural (Henry Hub)', 'Médio'],
+      [prox(4, 9, 30), 'USDA · Export Sales', 'Vendas semanais de grãos dos EUA', 'Médio'],
+      [prox(5, 16, 30), 'CFTC · Commitments of Traders', 'Posição dos fundos (base terça)', 'Alto'],
+      [prox(1, 17, 0, (m) => m >= 4 && m <= 11), 'USDA · Crop Progress', 'Plantio e colheita EUA (abr–nov)', 'Alto']
+    ].filter((e) => e[0]).sort((a, b) => a[0] - b[0]);
+    const fmtQuando = (d) => {
+      const txt = d.toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+      const h = (d.getTime() - agora.getTime()) / 3600000;
+      return txt + (h < 48 ? ` · em ${h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : Math.round(h) + ' h'}` : '');
+    };
+    const re = /eia|petr[oó]leo|crude|oil|gasolin|diesel|g[aá]s natural|natural gas|usda|wasde|conab|safra|crop|export sales|cftc|\bcot\b|opep|opec|caf[eé]|milho|soja|corn|soy|boi|cattle|a[cç][uú]car|sugar|min[eé]rio|ouro|gold|cobre|copper/i;
+    const evs = (state.cache.agenda || []).filter((ev) => re.test(String(ev?.t || ev?.titulo || ev?.evento || ''))).filter((ev) => !ev.em || Date.parse(ev.em) > agora.getTime() - 3600000).slice(0, 12);
+    const linhasAg = evs.map((ev) => `<tr><td class="num amb">${E(ev.em ? fmtDt(ev.em, true) : (ev.h || ''))}</td><td class="tk">${E(ev.p || ev.pais || '')}</td><td>${E(ev.t || ev.titulo || ev.evento || '')}</td><td class="num">${E(ev.atual ?? '—')}</td><td class="num flat">${E(ev.prev ?? ev.proj ?? '—')}</td></tr>`).join('');
+    return `<table class="bbg-tbl"><thead><tr><th>Próxima divulgação (Brasília)</th><th>Relatório</th><th>Mercado</th><th>Impacto</th></tr></thead><tbody>
+        ${semanais.map(([d, nom, mkt, imp]) => `<tr><td class="num amb">${E(fmtQuando(d))}</td><td class="tk">${E(nom)}</td><td>${E(mkt)}</td><td class="${imp === 'Alto' ? 'amb' : ''}">${E(imp)}</td></tr>`).join('')}
+        <tr><td class="num">Mensal (dia 9 a 12, 14h)</td><td class="tk">USDA · WASDE</td><td>Oferta e demanda mundial</td><td class="amb">Crítico</td></tr>
+        <tr><td class="num">Mensal (1ª quinzena)</td><td class="tk">CONAB · Safra de grãos</td><td>Milho e soja Brasil</td><td class="amb">Alto</td></tr>
+      </tbody></table>
+      <div style="font-size:11px;color:#94a3b8;margin-top:4px">Datas semanais calculadas pelo calendário oficial de cada órgão. Feriado nos EUA costuma adiar a divulgação em um dia.</div>
+      ${cmdsBox('📅 Na agenda econômica do app', evs.length ? `<table class="bbg-tbl"><thead><tr><th class="num">Quando</th><th>País</th><th>Evento</th><th class="num">Atual</th><th class="num">Proj.</th></tr></thead><tbody>${linhasAg}</tbody></table>` : '<div class="empty-msg">A agenda econômica dos próximos dias não traz evento de commodities agora.</div>')}`;
+  }
+
   function renderCmdsScoreBar(titulo, score, fatores, leitura) {
     const sc = Math.max(-10, Math.min(10, Number(score || 0)));
     const pct = ((sc + 10) / 20) * 100;
@@ -2498,7 +2768,7 @@
   }
 
   function renderCmdsNewsSetor(setorKey, titulo, fontesPref) {
-    const all = Array.isArray(state.cache.noticias?.itens) ? state.cache.noticias.itens : [];
+    const all = Array.isArray(state.cache.noticias) ? state.cache.noticias : (Array.isArray(state.cache.noticias?.itens) ? state.cache.noticias.itens : []);
     const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const reMap = {
       milho: /milho|corn|safrinha|safra|conab|usda|wasde|cepea|etanol|graos|agro|el nino|la nina/,
@@ -2510,7 +2780,8 @@
     };
     const re = reMap[setorKey] || reMap.agro;
     const itens = all.filter((n) => re.test(norm((n.t || n.titulo || '') + ' ' + (n.fonte || '') + ' ' + (n.tema || '')))).slice(0, 6);
-    if (!state.cache.noticias && typeof ensureNoticias === 'function') {
+    if (!state.cache.noticias && !state.cache.noticiasCmdsPedido && typeof ensureNoticias === 'function') {
+      state.cache.noticiasCmdsPedido = true;
       ensureNoticias().then(() => { if (state.fn === 'CMDS') renderWorkspace(); });
     }
     return `<div style="margin-top:10px;padding:10px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(10,14,20,.55)">
@@ -2525,18 +2796,18 @@
 
   function renderCmdsDesktop() {
     const intel = state.cache.commodities || {};
+    const term = state.cache.cmdsTerm || {};
     const list = Array.isArray(intel.commodities) ? intel.commodities : (Array.isArray(intel.itens) ? intel.itens : []);
     const sub = state.cmdsSub || 'GERAL';
     const byId = (id) => list.find((c) => c && (c.id === id || c.ticker === id || c.simbolo === id)) || null;
-    const pxItem = (it) => {
-      const p = num(it?.cotacao?.preco ?? it?.preco ?? it?.ultimo);
-      return p != null && p > 0 ? p : null;
-    };
-    const varItem = (it) => num(it?.cotacao?.var_pct ?? it?.var_pct ?? it?.d1) || 0;
+    const pq = (id) => cmdsPreco(id);
+    const pxItem = (it) => (it?.id ? pq(it.id).px : null);
+    const varItem = (it) => (it?.id ? (pq(it.id).d1 || 0) : 0);
     const fxRows = buildQuoteIndex(extractMarketRows('fx'));
     const usdBrl = num(fxRows.get('USDBRL')?.px ?? fxRows.get('USDBRL')?.preco ?? intel?.painel_macro?.usd_brl?.valor);
+    const fonteTxt = (q) => (q?.fonte ? E(q.fonte) : '');
 
-    const navBar = `<div style="display:flex;gap:5px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(15,20,27,.9)">
+    const navBar = `<div role="tablist" aria-label="Sub-abas de Commodities" style="display:flex;gap:5px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(15,20,27,.9)">
       ${[
         ['GERAL', '📊 Visão Geral'],
         ['MILHO', '🌽 Cockpit Milho'],
@@ -2546,103 +2817,177 @@
         ['SAZONAL', '🌡️ Sazonal & Termômetro'],
         ['AGENDA', '📅 Calendário & Notícias'],
         ['BASIS_CLIMA', '🌦️ Basis, Clima & Rotas']
-      ].map(([k, lbl]) => `<button type="button" class="pbtn${sub === k ? ' on' : ''}" data-cmds-sub="${k}">${lbl}</button>`).join('')}
+      ].map(([k, lbl]) => `<button type="button" role="tab" aria-selected="${sub === k}" class="pbtn${sub === k ? ' on' : ''}" data-cmds-sub="${k}">${lbl}</button>`).join('')}
       <button type="button" class="pbtn" data-fn="MAPA" data-mapa-modo="rotas" style="margin-left:auto">🚢 Rotas &amp; Clima</button>
     </div>`;
+    const rodapeDados = term.atualizado_em ? `<div style="font-size:11px;color:#7A8494;margin-top:10px">Técnico, curva, EIA e sazonalidade: coleta de ${E(fmtDt(term.atualizado_em, true))} (dias úteis, depois do fechamento). Preço: Profit primeiro, depois TradingView.</div>` : '';
 
-    if (sub === 'MILHO') {
-      const ccm = byId('milho_b3'), zc = byId('milho_cbot');
-      const pCcm = pxItem(ccm), pZc = pxItem(zc);
-      const zcUsd = pZc != null ? (pZc > 25 ? pZc / 100 : pZc) : null;
-      const zcBrl = (zcUsd != null && usdBrl) ? zcUsd * 2.3621 * usdBrl : null;
-      const spreadInt = (pCcm != null && zcBrl != null) ? pCcm - zcBrl : null;
-      const spot = num(ccm?.referencia_fisica_spot?.valor);
-      const basis = (spot != null && pCcm != null) ? spot - pCcm : null;
-      const fMom = Math.max(-3, Math.min(3, varItem(ccm) * 1.2));
-      const fZc = Math.max(-2.5, Math.min(2.5, varItem(zc) * 1.0));
-      const fCftc = zc?.cftc?.mm_net_pct_52s != null ? ((zc.cftc.mm_net_pct_52s - 50) / 25) : 0;
-      const fBasis = basis != null ? Math.max(-2, Math.min(2, basis / 3)) : 0;
-      const score = fMom + fZc + fCftc + fBasis;
-      const leitura = `CCM1! negocia a ${pCcm != null ? 'R$ ' + fmtN(pCcm, 2) + '/sc' : '—'} contra paridade Chicago de ${zcBrl != null ? 'R$ ' + fmtN(zcBrl, 2) + '/sc' : '—'} (USD/BRL ${usdBrl ? fmtN(usdBrl, 4) : '—'}). ${spreadInt != null ? (spreadInt >= 0 ? 'Mercado doméstico com prêmio sobre Chicago.' : 'Mercado doméstico com desconto frente à paridade internacional.') : ''} CFTC percentil 52s em ${zc?.cftc?.mm_net_pct_52s ?? '—'}.`;
+    /* Cockpit genérico B3 × internacional (milho e boi) */
+    const cockpit = (cfg) => {
+      const qB3 = pq(cfg.b3), qInt = pq(cfg.int);
+      const itB3 = byId(cfg.b3), itInt = byId(cfg.int);
+      const pB3 = qB3.px, pInt = qInt.px;
+      const intUsd = pInt != null ? cfg.paraUsd(pInt) : null;
+      const intBrl = (intUsd != null && usdBrl) ? intUsd * cfg.fator * usdBrl : null;
+      const spreadInt = (pB3 != null && intBrl != null) ? pB3 - intBrl : null;
+      const spot = num(itB3?.referencia_fisica_spot?.valor);
+      const basis = (spot != null && pB3 != null) ? spot - pB3 : null;
+      const curva = cmdsCurva(cfg.b3);
+      const tB3 = term.tecnico?.[cfg.b3], tInt = term.tecnico?.[cfg.int];
+      const k = tB3?.stoch_k_120 ?? tB3?.stoch_k_60 ?? tB3?.stoch_k;
+      const fMom = Math.max(-3, Math.min(3, (qB3.d1 || 0) * 1.2));
+      const fInt = Math.max(-2.5, Math.min(2.5, (qInt.d1 || 0) * 1.0));
+      const fCftc = itInt?.cftc?.mm_net_pct_52s != null ? ((itInt.cftc.mm_net_pct_52s - 50) / 25) : 0;
+      const fBasis = basis != null ? Math.max(-2, Math.min(2, basis / cfg.basisDiv)) : 0;
+      const rg = tB3?.regime;
+      const fReg = rg?.regime === 'TENDÊNCIA' ? (rg.direcao === 'alta' ? 2 : rg.direcao === 'baixa' ? -2 : 0) : 0;
+      const fCurva = curva.spread != null ? Math.max(-1.5, Math.min(1.5, -curva.spread / 2)) : 0;
+      const fStoch = k == null ? 0 : k >= 80 ? -1 : k <= 20 ? 1 : 0;
+      const score = fMom + fInt + fCftc + fBasis + fReg + fCurva + fStoch;
+      const perfInt = tInt?.perf || {};
+      const intVsMedia = (tInt?.preco != null && tInt?.sma20 != null) ? (tInt.preco >= tInt.sma20 ? 'acima' : 'abaixo') + ' da média de 20 dias (' + fmtN(tInt.sma20, 2) + ')' : null;
+      const fundamentos = [
+        `${E(cfg.intNome)} ${pInt != null ? fmtN(pInt, 2) + ' ' + E(cfg.intUn) : '—'} (${cmdsPctTxt(qInt.d1)} hoje)${intVsMedia ? ', ' + E(intVsMedia) : ''}${perfInt.mes != null ? ' · mês ' + fmtN(perfInt.mes, 1) + '%' : ''}`,
+        cmdsCftcLinha(itInt) ? E(cmdsCftcLinha(itInt)) : null,
+        curva.tipo ? `Curva B3 ${E(curva.tipo)} ${curva.spread >= 0 ? '+' : ''}${fmtN(curva.spread, 1)}% entre o 1º e o último vencimento` : null,
+        usdBrl ? `Dólar R$ ${fmtN(usdBrl, 4)} · paridade ${E(cfg.intNome)} em R$ ${intBrl != null ? fmtN(intBrl, 2) + E(cfg.b3Un) : '—'}` : null,
+        spot != null ? `Físico ${E(itB3?.referencia_fisica_spot?.nome || 'CEPEA')} R$ ${fmtN(spot, 2)} (${E(cmdsBarato(itB3?.referencia_fisica_spot?.data))}) · basis ${basis >= 0 ? '+' : ''}R$ ${fmtN(basis, 2)}` : null,
+        ...(cfg.extras ? cfg.extras() : [])
+      ];
+      const leitura = `${cfg.b3Tk} em ${pB3 != null ? 'R$ ' + fmtN(pB3, 2) + cfg.b3Un : '—'} contra paridade internacional de ${intBrl != null ? 'R$ ' + fmtN(intBrl, 2) + cfg.b3Un : '—'}${spreadInt != null ? (spreadInt >= 0 ? ' (prêmio doméstico de R$ ' + fmtN(spreadInt, 2) + ')' : ' (desconto doméstico de R$ ' + fmtN(Math.abs(spreadInt), 2) + ')') : ''}. Regime ${rg?.regime || '—'}${rg?.adx != null ? ' (ADX ' + fmtN(rg.adx, 1) + ')' : ''}, estocástico ${k != null ? fmtN(k, 1) : '—'}, curva ${curva.tipo || '—'}, fundos no percentil ${itInt?.cftc?.mm_net_pct_52s ?? '—'} de 52 semanas.`;
       return `<section class="pane dt-pane-grow">${navBar}
-        <div class="pane-hd"><div class="pane-title">🌽 COCKPIT MILHO · B3 (CCM1!) × CHICAGO (ZC1!)</div><button type="button" class="pbtn on" data-cmd-open-ficha="milho_b3">Abrir Ficha Completa</button></div>
+        <div class="pane-hd"><div class="pane-title">${cfg.titulo}</div><button type="button" class="pbtn on" data-cmd-open-ficha="${cfg.b3}">Abrir Ficha Completa</button></div>
         <div class="pane-body">
           <div class="card-grid">
-            <div class="kpi-card"><div class="kpi-lbl">CCM1! B3 (R$/sc 60kg)</div><div class="kpi-val amb ${tickCellCls('CCM1!', pCcm)}">${pCcm != null ? 'R$ ' + fmtN(pCcm, 2) : '—'}</div><div class="kpi-sub">Lote: 450 sacas · ${E(ccm?.vencimento_ref || '1º Venc.')}</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">ZC1! Chicago (CBOT)</div><div class="kpi-val ${tickCellCls('MILHO', pZc)}">${pZc != null ? fmtN(pZc, 2) : '—'}</div><div class="kpi-sub">${E(zc?.unidade || '¢/bushel')} · Equiv. ${zcBrl != null ? 'R$ ' + fmtN(zcBrl, 2) + '/sc' : '—'}</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">Spread B3 − Chicago</div><div class="kpi-val ${spreadInt != null ? (spreadInt >= 0 ? 'up' : 'dn') : ''}">${spreadInt != null ? (spreadInt >= 0 ? '+' : '') + 'R$ ' + fmtN(spreadInt, 2) : '—'}</div><div class="kpi-sub">USD/BRL ${usdBrl ? 'R$ ' + fmtN(usdBrl, 4) : '—'}</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">Basis Físico − B3</div><div class="kpi-val">${basis != null ? (basis >= 0 ? '+' : '') + 'R$ ' + fmtN(basis, 2) : 'Aguardando CEPEA'}</div><div class="kpi-sub">CFTC Fundos: ${E(zc?.cftc?.mm_net != null ? zc.cftc.mm_net + ' ctv' : '—')}</div></div>
+            ${cmdsKpi(cfg.b3Lbl, `<span class="amb ${tickCellCls(cfg.b3Tk, pB3)}">${pB3 != null ? 'R$ ' + fmtN(pB3, 2) : '—'}</span>`, `<span class="${cmdsCls(qB3.d1)}">${cmdsPctTxt(qB3.d1)} hoje</span> · ${fonteTxt(qB3)}`)}
+            ${cmdsKpi(cfg.intLbl, `<span class="${tickCellCls(cfg.intTk, pInt)}">${pInt != null ? fmtN(pInt, 2) : '—'}</span>`, `<span class="${cmdsCls(qInt.d1)}">${cmdsPctTxt(qInt.d1)} hoje</span> · ${E(cfg.intUn)} · equiv. ${intBrl != null ? 'R$ ' + fmtN(intBrl, 2) : '—'}`)}
+            ${cmdsKpi('Curva de futuros B3', E(curva.tipo || '—'), curva.spread != null ? `${curva.spread >= 0 ? '+' : ''}${fmtN(curva.spread, 1)}% do 1º ao último vencimento` : 'aguardando vencimentos', curva.tipo === 'BACKWARDATION' ? 'up' : curva.tipo === 'CONTANGO' ? 'amb' : '')}
+            ${cmdsKpi('Spread B3 − internacional', `<span class="${spreadInt != null ? (spreadInt >= 0 ? 'up' : 'dn') : ''}">${spreadInt != null ? (spreadInt >= 0 ? '+' : '') + 'R$ ' + fmtN(spreadInt, 2) : '—'}</span>`, `USD/BRL ${usdBrl ? 'R$ ' + fmtN(usdBrl, 4) : '—'}`)}
           </div>
-          ${renderCmdsDualSvg('B3 CCM1! (R$/sc)', pCcm, 'Chicago ZC equiv.', zcBrl, 'R$/saca 60 kg')}
-          ${renderCmdsScoreBar('Milho CCM1!', score, [['Momentum B3', fMom], ['Chicago ZC', fZc], ['Fluxo CFTC', fCftc], ['Basis Físico', fBasis]], leitura)}
-          ${renderCmdsNewsSetor('milho', 'Milho & Grãos', 'Notícias Agrícolas · G1 Agro · Canal Rural')}
+          ${cmdsTecnicoCards(cfg.b3)}
+          ${renderCmdsDualSvg(cfg.dualA, pB3, cfg.dualB, intBrl, cfg.dualUn)}
+          ${curva.html ? cmdsBox('📈 Curva de vencimentos', curva.html) : ''}
+          ${renderCmdsScoreBar(cfg.scoreNome, score, [['Momentum B3', fMom], [cfg.intFator, fInt], ['Fluxo CFTC', fCftc], ['Basis físico', fBasis], ['Regime ADX', fReg], ['Curva', fCurva], ['Estocástico', fStoch]], leitura)}
+          ${cmdsFundamentosLista(fundamentos)}
+          ${renderCmdsNewsSetor(cfg.news, cfg.newsTitulo, cfg.newsFontes)}
+          ${rodapeDados}
         </div></section>`;
+    };
+
+    if (sub === 'MILHO') {
+      return cockpit({
+        b3: 'milho_b3', int: 'milho_cbot', b3Tk: 'CCM1!', intTk: 'MILHO', titulo: '🌽 COCKPIT MILHO · B3 (CCM) × CHICAGO (ZC)',
+        b3Lbl: 'CCM B3 (R$/sc 60 kg)', intLbl: 'ZC Chicago (CBOT)', intNome: 'Chicago ZC', intUn: '¢/bu', b3Un: '/sc', intFator: 'Chicago ZC',
+        paraUsd: (p) => (p > 25 ? p / 100 : p), fator: 2.3621, basisDiv: 3,
+        dualA: 'B3 CCM (R$/sc)', dualB: 'Chicago ZC equiv.', dualUn: 'R$/saca 60 kg', scoreNome: 'Milho CCM',
+        news: 'milho', newsTitulo: 'Milho & Grãos', newsFontes: 'Notícias Agrícolas · G1 Agro · Canal Rural',
+        extras: () => {
+          const sj = term.soja_complexo; const sz = term.sazonalidade?.milho_cbot;
+          const out = [];
+          const pS = pq('soja_cbot').px, pM = pq('milho_cbot').px;
+          if (pS && pM) out.push(`Relação soja/milho em Chicago ${fmtN(pS / pM, 2)} (acima de 2,5 favorece área de soja nos EUA; abaixo de 2,2, de milho)`);
+          if (sz?.ano_atual?.ytd_pct != null) out.push(`Chicago no ano ${sz.ano_atual.ytd_pct > 0 ? '+' : ''}${fmtN(sz.ano_atual.ytd_pct, 1)}% · média de ${sz.anos} anos na mesma semana ${fmtN(sz.semanas[(sz.ano_atual.semanas.length || 1) - 1]?.media, 1)}%`);
+          if (term.enso?.fase) out.push(`ENSO ${E(term.enso.fase)} (ONI ${fmtN(term.enso.ultimo?.anom, 2)} no trimestre ${E(term.enso.ultimo?.tri)} ${E(term.enso.ultimo?.ano)}, NOAA)`);
+          if (sj?.oil_share_pct != null) out.push(`Etanol de milho e biodiesel disputam demanda: oil share da soja ${fmtN(sj.oil_share_pct, 1)}% pelos futuros`);
+          return out;
+        }
+      });
     }
 
     if (sub === 'BOI') {
-      const bgi = byId('boi_b3'), le = byId('boi_cme');
-      const pBgi = pxItem(bgi), pLe = pxItem(le);
-      const leUsd = pLe != null ? (pLe > 10 ? pLe / 100 : pLe) : null;
-      const leBrl = (leUsd != null && usdBrl) ? leUsd * 33.0693 * usdBrl : null;
-      const spreadInt = (pBgi != null && leBrl != null) ? pBgi - leBrl : null;
-      const spot = num(bgi?.referencia_fisica_spot?.valor);
-      const basis = (spot != null && pBgi != null) ? spot - pBgi : null;
-      const fMom = Math.max(-3, Math.min(3, varItem(bgi) * 1.2));
-      const fLe = Math.max(-2.5, Math.min(2.5, varItem(le) * 1.0));
-      const fCftc = le?.cftc?.mm_net_pct_52s != null ? ((le.cftc.mm_net_pct_52s - 50) / 25) : 0;
-      const fBasis = basis != null ? Math.max(-2, Math.min(2, basis / 6)) : 0;
-      const score = fMom + fLe + fCftc + fBasis;
-      const leitura = `BGI1! negocia a ${pBgi != null ? 'R$ ' + fmtN(pBgi, 2) + '/@' : '—'} contra Live Cattle convertido em ${leBrl != null ? 'R$ ' + fmtN(leBrl, 2) + '/@' : '—'}. Acompanhar escala de abate dos frigoríficos, embarques à China e relação de troca Boi × Milho.`;
-      return `<section class="pane dt-pane-grow">${navBar}
-        <div class="pane-hd"><div class="pane-title">🐂 COCKPIT BOI GORDO · B3 (BGI1!) × CHICAGO (LE1!)</div><button type="button" class="pbtn on" data-cmd-open-ficha="boi_b3">Abrir Ficha Completa</button></div>
-        <div class="pane-body">
-          <div class="card-grid">
-            <div class="kpi-card"><div class="kpi-lbl">BGI1! B3 (R$/@ 15kg)</div><div class="kpi-val amb ${tickCellCls('BGI1!', pBgi)}">${pBgi != null ? 'R$ ' + fmtN(pBgi, 2) : '—'}</div><div class="kpi-sub">Lote: 330 arrobas · ${E(bgi?.vencimento_ref || '1º Venc.')}</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">LE1! Live Cattle (CME)</div><div class="kpi-val ${tickCellCls('LE1!', pLe)}">${pLe != null ? fmtN(pLe, 2) : '—'}</div><div class="kpi-sub">Equiv. ${leBrl != null ? 'R$ ' + fmtN(leBrl, 2) + '/@' : '—'}</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">Spread B3 − CME</div><div class="kpi-val ${spreadInt != null ? (spreadInt >= 0 ? 'up' : 'dn') : ''}">${spreadInt != null ? (spreadInt >= 0 ? '+' : '') + 'R$ ' + fmtN(spreadInt, 2) : '—'}</div><div class="kpi-sub">USD/BRL ${usdBrl ? 'R$ ' + fmtN(usdBrl, 4) : '—'}</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">Basis Físico CEPEA − B3</div><div class="kpi-val">${basis != null ? (basis >= 0 ? '+' : '') + 'R$ ' + fmtN(basis, 2) : 'Aguardando CEPEA'}</div><div class="kpi-sub">CFTC Fundos: ${E(le?.cftc?.mm_net != null ? le.cftc.mm_net + ' ctv' : '—')}</div></div>
-          </div>
-          ${renderCmdsDualSvg('B3 BGI1! (R$/@)', pBgi, 'CME LE1! equiv.', leBrl, 'R$/arroba 15 kg')}
-          ${renderCmdsScoreBar('Boi Gordo BGI1!', score, [['Momentum B3', fMom], ['CME Live Cattle', fLe], ['Fluxo CFTC', fCftc], ['Basis CEPEA', fBasis]], leitura)}
-          ${renderCmdsNewsSetor('boi', 'Pecuária & Boi Gordo', 'Notícias Agrícolas · Canal Rural · G1 Agro')}
-        </div></section>`;
+      return cockpit({
+        b3: 'boi_b3', int: 'boi_cme', b3Tk: 'BGI1!', intTk: 'LE1!', titulo: '🐂 COCKPIT BOI GORDO · B3 (BGI) × CHICAGO (LE)',
+        b3Lbl: 'BGI B3 (R$/@ 15 kg)', intLbl: 'LE Live Cattle (CME)', intNome: 'Live Cattle', intUn: '¢/lb', b3Un: '/@', intFator: 'CME Live Cattle',
+        paraUsd: (p) => (p > 10 ? p / 100 : p), fator: 33.0693, basisDiv: 6,
+        dualA: 'B3 BGI (R$/@)', dualB: 'CME LE equiv.', dualUn: 'R$/arroba 15 kg', scoreNome: 'Boi Gordo BGI',
+        news: 'boi', newsTitulo: 'Pecuária & Boi Gordo', newsFontes: 'Notícias Agrícolas · Canal Rural · G1 Agro',
+        extras: () => {
+          const out = [];
+          const pB = pq('boi_b3').px, pM = pq('milho_b3').px;
+          if (pB && pM) out.push(`Relação de troca boi × milho: 1 arroba compra ${fmtN(pB / pM, 2)} sacas de milho (quanto maior, melhor para o confinamento)`);
+          const sz = term.sazonalidade?.boi_cme;
+          if (sz?.ano_atual?.ytd_pct != null) out.push(`Live Cattle no ano ${sz.ano_atual.ytd_pct > 0 ? '+' : ''}${fmtN(sz.ano_atual.ytd_pct, 1)}% · média de ${sz.anos} anos na mesma semana ${fmtN(sz.semanas[(sz.ano_atual.semanas.length || 1) - 1]?.media, 1)}%`);
+          return out;
+        }
+      });
     }
 
     if (sub === 'PETROLEO') {
-      const brent = byId('brent'), wti = byId('wti'), ng = byId('gas_natural');
-      const pBr = pxItem(brent), pWti = pxItem(wti), pNg = pxItem(ng);
+      const qBr = pq('brent'), qWti = pq('wti'), qNg = pq('gas_natural');
+      const pBr = qBr.px, pWti = qWti.px, pNg = qNg.px;
       const spBW = (pBr != null && pWti != null) ? pBr - pWti : null;
+      const en = term.energia || {};
+      const eia = en.eia || {};
+      const crack = en.crack_321_usd_bbl;
+      const eiaCard = (k) => {
+        const e = eia[k];
+        if (!e) return cmdsKpi(k === 'cru' ? 'Petróleo cru (comercial)' : k === 'destilados' ? 'Destilados' : 'Gasolina total', '—', 'aguardando a coleta da EIA');
+        const mi = e.valor_mil_bbl / 1000;
+        const vs = e.var_semana_mil_bbl;
+        return cmdsKpi(e.nome, `${fmtN(mi, 1)} mi bbl`, `<span class="${vs > 0 ? 'dn' : vs < 0 ? 'up' : ''}">${vs > 0 ? '+' : ''}${fmtN(vs / 1000, 1)} mi na semana</span> · ${e.vs_media5a_pct != null ? (e.vs_media5a_pct > 0 ? '+' : '') + fmtN(e.vs_media5a_pct, 1) + '% vs média 5 anos' : (e.vs_ano_ant_pct != null ? (e.vs_ano_ant_pct > 0 ? '+' : '') + fmtN(e.vs_ano_ant_pct, 1) + '% vs ano anterior' : '')} · ${E(cmdsBarato(e.data))}`);
+      };
+      const grafEia = eia.cru?.serie_52s?.length ? cmdsLinhaSvg([{ v: eia.cru.serie_52s.map((p) => p[1] / 1000), cor: '#f5b800', nome: 'Petróleo cru comercial (mi bbl)' }, ...(eia.gasolina ? [{ v: eia.gasolina.serie_52s.map((p) => p[1] / 1000), cor: '#60a5fa', nome: 'Gasolina (mi bbl)' }] : [])], { dec: 0, h: 140, aria: 'Estoques EIA em 52 semanas', rotulosX: [[0, eia.cru.serie_52s[0][0].slice(2, 7)], [eia.cru.serie_52s.length - 1, eia.cru.serie_52s[eia.cru.serie_52s.length - 1][0].slice(2, 7)]] }) : '';
+      const curvaBr = cmdsCurva('brent'), curvaWti = cmdsCurva('wti');
+      const tBr = term.tecnico?.brent;
+      const spotBr = byId('brent')?.referencia_fisica_spot;
+      const cftcWti = cmdsCftcLinha(byId('wti'));
       return `<section class="pane dt-pane-grow">${navBar}
         <div class="pane-hd"><div class="pane-title">🛢️ PETRÓLEO, ENERGIA &amp; MARGEM DE REFINO (EIA · CRACK 3:2:1)</div><button type="button" class="pbtn on" data-cmd-open-ficha="brent">Abrir Ficha Brent</button></div>
         <div class="pane-body">
           <div class="card-grid">
-            <div class="kpi-card"><div class="kpi-lbl">Brent (ICEEUR)</div><div class="kpi-val amb ${tickCellCls('BRENT', pBr)}">${pBr != null ? 'US$ ' + fmtN(pBr, 2) : '—'}</div><div class="kpi-sub">Referência global / Petrobras</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">WTI (NYMEX)</div><div class="kpi-val ${tickCellCls('WTI', pWti)}">${pWti != null ? 'US$ ' + fmtN(pWti, 2) : '—'}</div><div class="kpi-sub">Referência EUA (Cushing)</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">Spread Brent − WTI</div><div class="kpi-val up">${spBW != null ? 'US$ ' + fmtN(spBW, 2) + '/bbl' : '—'}</div><div class="kpi-sub">Prêmio marítimo / Ormuz</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">Gás Natural (NYMEX)</div><div class="kpi-val ${tickCellCls('NG', pNg)}">${pNg != null ? 'US$ ' + fmtN(pNg, 3) : '—'}</div><div class="kpi-sub">Custo fertilizantes / energia</div></div>
+            ${cmdsKpi('Brent (ICE Londres)', `<span class="amb ${tickCellCls('BRENT', pBr)}">${pBr != null ? 'US$ ' + fmtN(pBr, 2) : '—'}</span>`, `<span class="${cmdsCls(qBr.d1)}">${cmdsPctTxt(qBr.d1)}</span> · ${fonteTxt(qBr)}`)}
+            ${cmdsKpi('WTI (NYMEX)', `<span class="${tickCellCls('WTI', pWti)}">${pWti != null ? 'US$ ' + fmtN(pWti, 2) : '—'}</span>`, `<span class="${cmdsCls(qWti.d1)}">${cmdsPctTxt(qWti.d1)}</span> · Cushing (EUA)`)}
+            ${cmdsKpi('Spread Brent − WTI', spBW != null ? 'US$ ' + fmtN(spBW, 2) : '—', 'prêmio do petróleo marítimo')}
+            ${cmdsKpi('Gás natural (Henry Hub)', `<span class="${tickCellCls('NG', pNg)}">${pNg != null ? 'US$ ' + fmtN(pNg, 3) : '—'}</span>`, `<span class="${cmdsCls(qNg.d1)}">${cmdsPctTxt(qNg.d1)}</span> · custo de fertilizantes`)}
           </div>
-          ${renderCmdsDualSvg('Brent (US$/bbl)', pBr, 'WTI (US$/bbl)', pWti, 'US$/barril')}
-          <div class="eco-row" style="margin-top:8px"><b>Estoques Semanais EIA:</b><span>Quarta-feira (Cru Comercial, Destilados/Diesel e Gasolina).</span></div>
-          <div class="eco-row"><b>Crack Spread 3:2:1:</b><span>(2×Gasolina RB + 1×Diesel HO − 3×WTI) / 3 · Faixa normal: US$ 10–30/bbl.</span></div>
-          <div class="eco-row"><b>Estrutura a Termo (M1−M2):</b><span>Backwardation (&gt;0) = físico apertado · Contango (&lt;0) = físico frouxo.</span></div>
+          ${cmdsBox('🛢️ Estoques semanais dos EUA (EIA)', `<div class="card-grid">${eiaCard('cru')}${eiaCard('destilados')}${eiaCard('gasolina')}</div>${grafEia}<div style="font-size:11px;color:#94a3b8;margin-top:4px">Relatório semanal da EIA, divulgado às quartas-feiras. Estoque caindo (verde) aperta a oferta; subindo (vermelho) folga.</div>`)}
+          ${cmdsBox('⚙️ Crack spread 3:2:1 · margem de refino', `<div class="card-grid">
+              ${cmdsKpi('Crack 3:2:1', `<span class="${crack == null ? '' : crack > 30 ? 'amb' : crack < 10 ? 'dn' : 'up'}">${crack != null ? 'US$ ' + fmtN(crack, 2) + '/bbl' : '—'}</span>`, crack == null ? 'aguardando RB e HO' : crack > 30 ? 'acima da faixa normal (US$ 10–30): refino aquecido' : crack < 10 ? 'abaixo da faixa normal: margem apertada' : 'dentro da faixa normal de US$ 10–30')}
+              ${cmdsKpi('Gasolina RBOB (RB)', en.rb_usd_gal != null ? 'US$ ' + fmtN(en.rb_usd_gal, 3) + '/gal' : '—', 'NYMEX')}
+              ${cmdsKpi('Diesel / heating oil (HO)', en.ho_usd_gal != null ? 'US$ ' + fmtN(en.ho_usd_gal, 3) + '/gal' : '—', 'NYMEX')}
+              ${cmdsKpi('WTI usado na conta', en.wti_usd_bbl != null ? 'US$ ' + fmtN(en.wti_usd_bbl, 2) : '—', 'fechamento de ' + E(cmdsBarato(en.data)))}
+            </div><div style="font-size:11px;color:#94a3b8;margin-top:4px">(2 × gasolina + 1 × diesel, em US$/galão × 42) − 3 × WTI, dividido por 3. Fechamento da coleta, não é preço ao vivo.</div>`)}
+          ${curvaBr.html || curvaWti.html ? cmdsBox('📈 Estrutura a termo', (curvaBr.html ? '<div style="font-size:12px;font-weight:700">Brent</div>' + curvaBr.html : '') + (curvaWti.html ? '<div style="font-size:12px;font-weight:700;margin-top:8px">WTI</div>' + curvaWti.html : '')) : ''}
+          ${cmdsFundamentosLista([
+            spotBr?.valor != null ? `Brent físico (spot Europa, EIA) US$ ${fmtN(spotBr.valor, 2)} em ${E(cmdsBarato(spotBr.data))}${pBr != null ? ' · futuro ' + (pBr - spotBr.valor >= 0 ? '+' : '') + 'US$ ' + fmtN(pBr - spotBr.valor, 2) + ' acima do físico' : ''}` : null,
+            cftcWti ? E(cftcWti) + ' (WTI)' : null,
+            tBr?.regime?.regime ? `Brent em ${E(tBr.regime.regime)} (ADX ${fmtN(tBr.regime.adx, 1)}, direção ${E(tBr.regime.direcao)}) · mês ${tBr.perf?.mes != null ? fmtN(tBr.perf.mes, 1) + '%' : '—'}` : null,
+            intel?.painel_macro?.dxy?.valor != null ? `Dólar global (DXY) ${fmtN(intel.painel_macro.dxy.valor, 2)} (${cmdsPctTxt(intel.painel_macro.dxy.var_pct)})` : null
+          ])}
           ${renderCmdsNewsSetor('petroleo', 'Petróleo & Energia', 'OilPrice · Bloomberg Línea · CNBC')}
+          ${rodapeDados}
         </div></section>`;
     }
 
     if (sub === 'BIOFUELS') {
       const pBr = pxItem(byId('brent')), pAc = pxItem(byId('acucar_ny')), pCcm = pxItem(byId('milho_b3')), pSoja = pxItem(byId('soja_cbot'));
+      const en = term.energia || {};
+      const lt = (gal) => (gal != null && usdBrl ? (gal / 3.78541) * usdBrl : null);
+      const rbL = lt(en.rb_usd_gal), hoL = lt(en.ho_usd_gal);
+      const sj = term.soja_complexo;
       return `<section class="pane dt-pane-grow">${navBar}
         <div class="pane-hd"><div class="pane-title">⛽ BIOFUELS (ETANOL / BIODIESEL) &amp; DEFASAGEM DE COMBUSTÍVEIS</div><span class="pane-badge">Energia × Agro</span></div>
         <div class="pane-body">
           <div class="card-grid">
-            <div class="kpi-card"><div class="kpi-lbl">Brent (Base PPI)</div><div class="kpi-val amb">${pBr != null ? 'US$ ' + fmtN(pBr, 2) : '—'}</div><div class="kpi-sub">USD/BRL ${usdBrl ? fmtN(usdBrl, 4) : '—'}</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">Açúcar NY (SB1!)</div><div class="kpi-val">${pAc != null ? fmtN(pAc, 2) + ' ¢/lb' : '—'}</div><div class="kpi-sub">Mix usinas: Açúcar × Etanol</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">Milho B3 (Etanol Milho)</div><div class="kpi-val">${pCcm != null ? 'R$ ' + fmtN(pCcm, 2) : '—'}</div><div class="kpi-sub">Demanda estrutural MT/GO</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">Soja CBOT (Biodiesel)</div><div class="kpi-val">${pSoja != null ? fmtN(pSoja, 2) : '—'}</div><div class="kpi-sub">Mandato mistura biodiesel BR</div></div>
+            ${cmdsKpi('Brent (base da paridade)', `<span class="amb">${pBr != null ? 'US$ ' + fmtN(pBr, 2) : '—'}</span>`, `${pBr != null && usdBrl ? 'R$ ' + fmtN(pBr * usdBrl, 2) + '/bbl' : ''} · USD/BRL ${usdBrl ? fmtN(usdBrl, 4) : '—'}`)}
+            ${cmdsKpi('Açúcar NY (SB)', pAc != null ? fmtN(pAc, 2) + ' ¢/lb' : '—', 'mix das usinas: açúcar × etanol')}
+            ${cmdsKpi('Milho B3 (etanol de milho)', pCcm != null ? 'R$ ' + fmtN(pCcm, 2) : '—', 'demanda das usinas de MT e GO')}
+            ${cmdsKpi('Soja CBOT (biodiesel)', pSoja != null ? fmtN(pSoja, 2) + ' ¢/bu' : '—', 'mistura obrigatória de biodiesel')}
           </div>
-          <div class="eco-row" style="margin-top:10px"><b>Defasagem Diesel / Gasolina (PPI):</b><span>Brent em R$ (${pBr != null && usdBrl ? 'R$ ' + fmtN(pBr * usdBrl, 2) + '/bbl' : '—'}) define a pressão sobre o diesel rodoviário (frete MT→Santos) e paridade de etanol hidratado na bomba (regra dos 70%).</span></div>
-          <div class="eco-row"><b>Efeito no Agro:</b><span>Etanol competitivo sustenta preço piso do milho (usinas de etanol de milho no Centro-Oeste) e reduz oferta de açúcar no Centro-Sul.</span></div>
+          ${cmdsBox('⛽ Referência internacional em reais (Golfo dos EUA)', `<div class="card-grid">
+              ${cmdsKpi('Gasolina RBOB em R$/litro', rbL != null ? 'R$ ' + fmtN(rbL, 3) : '—', en.rb_usd_gal != null ? 'US$ ' + fmtN(en.rb_usd_gal, 3) + '/gal × dólar ÷ 3,785 L' : 'aguardando RB')}
+              ${cmdsKpi('Diesel (HO) em R$/litro', hoL != null ? 'R$ ' + fmtN(hoL, 3) : '—', en.ho_usd_gal != null ? 'US$ ' + fmtN(en.ho_usd_gal, 3) + '/gal × dólar ÷ 3,785 L' : 'aguardando HO')}
+              ${cmdsKpi('Crack 3:2:1', en.crack_321_usd_bbl != null ? 'US$ ' + fmtN(en.crack_321_usd_bbl, 2) + '/bbl' : '—', 'margem de refino dos EUA')}
+            </div><div style="font-size:11px;color:#94a3b8;margin-top:4px">É o produto na bolsa de Nova York convertido em reais, sem frete, impostos nem margem. Para saber a defasagem da Petrobras, compare com o preço de refinaria divulgado por ela; a paridade oficial de importação (ABICOM) não entra aqui.</div>`)}
+          ${sj ? cmdsBox('🫘 Complexo soja pelos futuros (CBOT)', `<div class="card-grid">
+              ${cmdsKpi('Oil share', fmtN(sj.oil_share_pct, 1) + '%', 'parte do valor do esmagamento que vem do óleo')}
+              ${cmdsKpi('Crush (board crush)', sj.crush_usd_bu != null ? 'US$ ' + fmtN(sj.crush_usd_bu, 2) + '/bu' : '—', 'óleo + farelo − grão, por bushel')}
+              ${cmdsKpi('Óleo por bushel', 'US$ ' + fmtN(sj.oleo_usd_bu, 2), '11 lb de óleo (ZL)')}
+              ${cmdsKpi('Farelo por bushel', 'US$ ' + fmtN(sj.farelo_usd_bu, 2), '44 lb de farelo (ZM)')}
+            </div><div style="font-size:11px;color:#94a3b8;margin-top:4px">${E(sj.fonte)} · ${E(cmdsBarato(sj.data))}. Oil share alto mostra o biodiesel puxando o óleo de soja.</div>`) : ''}
+          <div class="eco-row" style="margin-top:10px"><b>Efeito no agro:</b><span>Etanol competitivo sustenta um piso para o milho nas usinas do Centro-Oeste e tira açúcar do mercado no Centro-Sul. Na bomba, etanol compensa quando custa até 70% da gasolina.</span></div>
           ${renderCmdsNewsSetor('biofuels', 'Biofuels & Combustíveis', 'OilPrice · Notícias Agrícolas · G1 Agro')}
+          ${rodapeDados}
         </div></section>`;
     }
 
@@ -2655,35 +3000,29 @@
         ['Café NY (KC)',    ['=','=','=','=','-','+','+','=','+','+','+','=']],
         ['Petróleo Brent',  ['+','+','+','+','=','+','+','=','-','-','-','=']]
       ];
-      const cftcExt = list.filter((c) => c.cftc && c.cftc.mm_net_pct_52s != null).slice(0, 8);
-      return `<section class="pane dt-pane-grow">${navBar}
-        <div class="pane-hd"><div class="pane-title">🌡️ MAPA SAZONAL (JAN–DEZ) &amp; TERMÔMETRO DE EXTREMOS CFTC</div><span class="pane-badge">Régua Histórica</span></div>
-        <div class="pane-body">
-          <table class="bbg-tbl"><thead><tr><th>Ativo</th>${meses.map((m) => `<th style="text-align:center">${m}</th>`).join('')}</tr></thead><tbody>
+      const cftcExt = list.filter((c) => c.cftc && c.cftc.mm_net_pct_52s != null).sort((a, b) => Math.abs(b.cftc.mm_net_pct_52s - 50) - Math.abs(a.cftc.mm_net_pct_52s - 50)).slice(0, 8);
+      const medida = cmdsSazonalHtml();
+      const qualitativa = `<div style="font-size:12px;font-weight:700;color:#f5b800">MAPA SAZONAL QUALITATIVO (sem série medida ainda)</div><table class="bbg-tbl"><thead><tr><th>Ativo</th>${meses.map((m) => `<th style="text-align:center">${m}</th>`).join('')}</tr></thead><tbody>
             ${mapa.map(([nm, arr]) => `<tr><td class="tk">${E(nm)}</td>${arr.map((s) => `<td style="text-align:center;font-weight:700;color:${s === '+' ? '#34d399' : s === '-' ? '#f87171' : '#94a3b8'}">${s === '+' ? '▲' : s === '-' ? '▼' : '•'}</td>`).join('')}</tr>`).join('')}
-          </tbody></table>
-          <div style="margin-top:12px;font-size:12px;font-weight:700;color:#f5b800">TERMÔMETRO DE POSICIONAMENTO CFTC (PERCENTIL 52 SEMANAS)</div>
+          </tbody></table>`;
+      return `<section class="pane dt-pane-grow">${navBar}
+        <div class="pane-hd"><div class="pane-title">🌡️ SAZONALIDADE, TERMÔMETRO RISK-ON / RISK-OFF &amp; EXTREMOS CFTC</div><span class="pane-badge">Régua histórica</span></div>
+        <div class="pane-body">
+          ${cmdsBox('🌡️ Termômetro risk-on / risk-off', cmdsTermometro())}
+          ${medida || qualitativa}
+          <div style="margin-top:12px;font-size:12px;font-weight:700;color:#f5b800">TERMÔMETRO DE POSICIONAMENTO CFTC (PERCENTIL 52 SEMANAS, OS MAIS EXTREMOS PRIMEIRO)</div>
           <div class="card-grid" style="margin-top:6px">
-            ${cftcExt.length ? cftcExt.map((c) => `<div class="kpi-card"><div class="kpi-lbl">${E(c.nome)}</div><div class="kpi-val ${c.cftc.mm_net_pct_52s >= 80 ? 'up' : c.cftc.mm_net_pct_52s <= 20 ? 'dn' : 'amb'}">P${c.cftc.mm_net_pct_52s}</div><div class="kpi-sub">Net: ${c.cftc.mm_net > 0 ? '+' : ''}${c.cftc.mm_net} ctv</div></div>`).join('') : '<div class="empty-msg">Carregando dados CFTC…</div>'}
+            ${cftcExt.length ? cftcExt.map((c) => `<div class="kpi-card"><div class="kpi-lbl">${E(c.nome)}</div><div class="kpi-val ${c.cftc.mm_net_pct_52s >= 80 ? 'up' : c.cftc.mm_net_pct_52s <= 20 ? 'dn' : 'amb'}">P${c.cftc.mm_net_pct_52s}</div><div class="kpi-sub">Líquido ${c.cftc.mm_net > 0 ? '+' : ''}${fmtN(c.cftc.mm_net, 0)} ctv · ${c.cftc.mm_net_var_sem > 0 ? '+' : ''}${fmtN(c.cftc.mm_net_var_sem, 0)} na semana</div></div>`).join('') : '<div class="empty-msg">Carregando dados CFTC…</div>'}
           </div>
+          ${rodapeDados}
         </div></section>`;
     }
 
     if (sub === 'AGENDA') {
-      const eventos = [
-        ['Quarta-feira · 11h30/12h30 BRT', 'EIA Weekly Petroleum Status', 'Petróleo / Diesel / Gasolina', 'Alto'],
-        ['Sexta-feira · 16h30/17h30 BRT', 'CFTC Disaggregated COT', 'Posicionamento Fundos (Todos)', 'Alto'],
-        ['Segunda-feira · 17h00 BRT (abr–nov)', 'USDA Crop Progress', 'Milho & Soja EUA (Plantio/Colheita)', 'Alto'],
-        ['Quinta-feira · 09h30 BRT', 'USDA Export Sales', 'Embarques Semanais EUA', 'Médio'],
-        ['Mensal (dia 9–12 · 13h00 BRT)', 'USDA WASDE', 'Estoques Globais & Safra Mundial', 'Crítico'],
-        ['Mensal (1ª quinzena · 09h00 BRT)', 'CONAB Levantamento de Safra', 'Milho 1ª/2ª Safra & Soja Brasil', 'Alto']
-      ];
       return `<section class="pane dt-pane-grow">${navBar}
         <div class="pane-hd"><div class="pane-title">📅 CALENDÁRIO OFICIAL DE COMMODITIES &amp; NOTÍCIAS POR SETOR</div><span class="pane-badge">Horário de Brasília</span></div>
         <div class="pane-body">
-          <table class="bbg-tbl"><thead><tr><th>Cadência</th><th>Relatório Oficial</th><th>Mercado Afetado</th><th>Impacto</th></tr></thead><tbody>
-            ${eventos.map(([cad, nom, mkt, imp]) => `<tr><td>${E(cad)}</td><td class="tk">${E(nom)}</td><td>${E(mkt)}</td><td class="${imp === 'Crítico' || imp === 'Alto' ? 'amb' : ''}">${E(imp)}</td></tr>`).join('')}
-          </tbody></table>
+          ${cmdsAgendaHtml()}
           ${renderCmdsNewsSetor('agro', 'Agro & Grãos (Milho, Soja, Boi, Café)', 'Notícias Agrícolas · G1 Agro · Canal Rural')}
           ${renderCmdsNewsSetor('petroleo', 'Energia & Petróleo', 'OilPrice · Bloomberg Línea · CNBC')}
           ${renderCmdsNewsSetor('minerio', 'Metais & Minério', 'Bloomberg Línea · InfoMoney · Investing')}
@@ -2691,12 +3030,19 @@
     }
 
     if (sub === 'BASIS_CLIMA') {
+      const pCbot = pxItem(byId('milho_cbot')), pLe = pxItem(byId('boi_cme')), pZs = pxItem(byId('soja_cbot')), pKc = pxItem(byId('cafe_ny'));
       const itensPar = [
-        ['Milho (CCM × ZC)', pxItem(byId('milho_b3')), pxItem(byId('milho_cbot')) != null && usdBrl ? ((pxItem(byId('milho_cbot')) > 25 ? pxItem(byId('milho_cbot')) / 100 : pxItem(byId('milho_cbot'))) * 2.3621 * usdBrl) : null, 'R$/sc'],
-        ['Boi (BGI × LE)', pxItem(byId('boi_b3')), pxItem(byId('boi_cme')) != null && usdBrl ? ((pxItem(byId('boi_cme')) > 10 ? pxItem(byId('boi_cme')) / 100 : pxItem(byId('boi_cme'))) * 33.0693 * usdBrl) : null, 'R$/@'],
-        ['Soja (ZS equiv.)', null, pxItem(byId('soja_cbot')) != null && usdBrl ? ((pxItem(byId('soja_cbot')) > 40 ? pxItem(byId('soja_cbot')) / 100 : pxItem(byId('soja_cbot'))) * 2.2046 * usdBrl) : null, 'R$/sc'],
-        ['Café (ICF × KC)', pxItem(byId('cafe_b3')), pxItem(byId('cafe_ny')) != null ? ((pxItem(byId('cafe_ny')) > 20 ? pxItem(byId('cafe_ny')) / 100 : pxItem(byId('cafe_ny'))) * 132.277) : null, 'US$/sc']
+        ['Milho (CCM × ZC)', pxItem(byId('milho_b3')), pCbot != null && usdBrl ? ((pCbot > 25 ? pCbot / 100 : pCbot) * 2.3621 * usdBrl) : null, 'R$/sc'],
+        ['Boi (BGI × LE)', pxItem(byId('boi_b3')), pLe != null && usdBrl ? ((pLe > 10 ? pLe / 100 : pLe) * 33.0693 * usdBrl) : null, 'R$/@'],
+        ['Soja (ZS equiv.)', null, pZs != null && usdBrl ? ((pZs > 40 ? pZs / 100 : pZs) * 2.2046 * usdBrl) : null, 'R$/sc'],
+        ['Café (ICF × KC)', pxItem(byId('cafe_b3')), pKc != null ? ((pKc > 20 ? pKc / 100 : pKc) * 132.277) : null, 'US$/sc']
       ];
+      const en = term.enso;
+      const corEnso = en?.fase === 'EL NIÑO' ? '#f87171' : en?.fase === 'LA NIÑA' ? '#60a5fa' : '#f5b800';
+      const ensoHtml = en ? `<div class="card-grid">
+          ${cmdsKpi('ENSO agora', `<span style="color:${corEnso}">${E(en.fase)}</span>`, `ONI ${en.ultimo.anom > 0 ? '+' : ''}${fmtN(en.ultimo.anom, 2)} °C no trimestre ${E(en.ultimo.tri)} ${E(en.ultimo.ano)} · NOAA`)}
+          ${cmdsKpi('O que costuma trazer', en.fase === 'EL NIÑO' ? 'Sul chuvoso, Norte seco' : en.fase === 'LA NIÑA' ? 'Sul seco, Norte chuvoso' : 'Sem viés forte', en.fase === 'EL NIÑO' ? 'risco de seca no Norte/Nordeste; Argentina tende a colher bem' : en.fase === 'LA NIÑA' ? 'risco para a safra no Sul e na Argentina' : 'clima segue padrões locais')}
+        </div>${cmdsLinhaSvg([{ v: en.ultimos_12.map((x) => x.anom), cor: corEnso, nome: 'ONI (anomalia °C), últimos 12 trimestres' }], { zero: true, dec: 1, h: 110, aria: 'ONI últimos 12 trimestres', rotulosX: [[0, en.ultimos_12[0].tri + ' ' + String(en.ultimos_12[0].ano).slice(2)], [en.ultimos_12.length - 1, en.ultimo.tri + ' ' + String(en.ultimo.ano).slice(2)]] })}<div style="font-size:11px;color:#94a3b8;margin-top:4px">El Niño a partir de +0,5 °C e La Niña a partir de −0,5 °C, por cinco trimestres seguidos na regra oficial da NOAA.</div>` : '<div class="empty-msg">O ENSO entra na próxima coleta do fechamento.</div>';
       return `<section class="pane dt-pane-grow">${navBar}
         <div class="pane-hd"><div class="pane-title">🌦️ BASIS, PARIDADE, CLIMA (NOAA ENSO) &amp; ROTAS DO AGRO (NASA EONET)</div><button type="button" class="pbtn on" data-fn="MAPA" data-mapa-modo="rotas">Abrir Rotas &amp; Clima</button></div>
         <div class="pane-body">
@@ -2706,13 +3052,16 @@
               return `<tr><td class="tk">${E(nm)}</td><td class="num">${b3 != null ? fmtN(b3, 2) : '—'}</td><td class="num amb">${eq != null ? fmtN(eq, 2) : '—'}</td><td class="num ${sp != null ? (sp >= 0 ? 'up' : 'dn') : ''}">${sp != null ? (sp >= 0 ? '+' : '') + fmtN(sp, 2) : '—'}</td><td>${E(un)}</td></tr>`;
             }).join('')}
           </tbody></table>
-          <div class="eco-row" style="margin-top:10px"><b>Clima &amp; Satélite:</b><span>NOAA ONI (El Niño / La Niña) · NASA EONET (eventos climáticos ativos) · NASA FIRMS (focos de calor em regiões produtoras).</span></div>
+          ${cmdsBox('🌊 El Niño / La Niña (NOAA ONI)', ensoHtml)}
+          <div class="eco-row" style="margin-top:10px"><b>Clima &amp; Satélite:</b><span>NOAA ONI (El Niño / La Niña) · NASA EONET (eventos climáticos ativos) · NASA FIRMS (focos de calor em regiões produtoras) no mapa de Rotas &amp; Clima.</span></div>
           <div class="eco-row"><b>Portos Brasileiros Monitorados:</b><span>Santos (SP), Paranaguá (PR), Barcarena (PA), Itaqui (MA) e Rio Grande (RS).</span></div>
           <div class="eco-row"><b>Zonas de Tensão Marítima:</b><span>Estreito de Ormuz (petróleo), Canal de Suez / Mar Vermelho e Canal do Panamá (restrição hídrica de graneleiros).</span></div>
+          ${rodapeDados}
         </div></section>`;
     }
 
-    const sel = list.find((c) => c && (c.id === state.cmdSel || c.ticker === state.cmdSel || c.simbolo === state.cmdSel)) || list[0] || null;
+    const selKey = String(state.cmdSel || '').toLowerCase();
+    const sel = list.find((c) => c && (String(c.id || '').toLowerCase() === selKey || String(c.ticker || '').toLowerCase() === selKey || String(c.simbolo || '').toLowerCase() === selKey)) || list[0] || null;
     const drivers = Array.isArray(sel?.drivers) ? sel.drivers : [];
     const spreads = Array.isArray(intel.spreads) ? intel.spreads.slice(0, 8) : [];
     const spreadRows = spreads.map((s) => `<tr>
@@ -2720,8 +3069,16 @@
       <td class="num amb">${s.valor != null ? fmtN(s.valor, 2) : '—'}</td>
       <td>${E(s.leitura || s.nota || s.status || '—')}</td>
     </tr>`).join('');
+    const pm = intel.painel_macro || {};
+    const tSel = sel?.id ? term.tecnico?.[sel.id] : null;
+    const macroCards = `<div class="card-grid" style="padding:8px 8px 0">
+        ${cmdsKpi('Dólar global (DXY)', pm.dxy?.valor != null ? fmtN(pm.dxy.valor, 2) : '—', `<span class="${cmdsCls(pm.dxy?.var_pct)}">${cmdsPctTxt(pm.dxy?.var_pct)}</span> · DXY forte pesa nas commodities`)}
+        ${cmdsKpi('Dólar / real', usdBrl ? 'R$ ' + fmtN(usdBrl, 4) : '—', 'converte Chicago para a B3')}
+        ${cmdsKpi('Treasury 10 anos', pm.us10y?.valor != null ? fmtN(pm.us10y.valor, 2) + '%' : '—', pm.juro_real_eua?.valor != null ? 'juro real ' + fmtN(pm.juro_real_eua.valor, 2) + '% (custo de carregar estoque)' : '')}
+        ${cmdsKpi('China', pm.china?.pib != null ? 'PIB ' + fmtN(pm.china.pib, 1) + '%' : '—', pm.china ? `juros ${fmtN(pm.china.juros, 2)}% · inflação ${fmtN(pm.china.inflacao, 1)}%` : 'maior compradora de grãos e minério')}
+      </div>`;
 
-    return `<div style="display:flex;flex-direction:column;height:100%;min-height:0">${navBar}<div class="dt-desk-grid" style="grid-template-columns:52% 1fr;flex:1;min-height:0">
+    return `<div style="display:flex;flex-direction:column;height:100%;min-height:0">${navBar}${macroCards}<div class="dt-desk-grid" style="grid-template-columns:52% 1fr;flex:1;min-height:0">
       <div class="dt-desk-col">
         <section class="pane dt-pane-grow">
           <div class="pane-hd"><div class="pane-title">CMDS · Commodities Globais</div><span class="pane-badge">${E((() => {
@@ -2737,13 +3094,15 @@
           <div class="pane-body">${renderCmdsTable()}</div>
         </section>
       </div>
-      <div class="dt-desk-col dt-pc-only">
+      <div class="dt-desk-col">
         <section class="pane" style="flex:1;min-height:0">
           <div class="pane-hd"><div class="pane-title">Ficha CFTC &amp; Drivers · ${E(sel?.nome || sel?.ticker || 'Commodity')}</div>${sel ? `<button type="button" class="pbtn on" data-cmd-open-ficha="${E(sel.id || sel.simbolo)}">Ficha Completa</button>` : '<span class="pane-badge">Global</span>'}</div>
           <div class="pane-body">
             ${sel ? `<div class="card-grid">
               <div class="kpi-card"><div class="kpi-lbl">Vencimento / Unidade</div><div class="kpi-val">${E(sel.vencimento_ref || '—')}</div><div class="kpi-sub">${E(sel.unidade || '')}</div></div>
-              <div class="kpi-card"><div class="kpi-lbl">Posicionamento CFTC</div><div class="kpi-val amb">${E(sel.cftc?.mm_net ?? sel.cftc?.saldo_liq ?? sel.cftc?.net ?? '—')}</div><div class="kpi-sub">${E(sel.cftc_nota || 'COT Semanal')}</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Posicionamento CFTC</div><div class="kpi-val amb">${sel.cftc?.mm_net != null ? (sel.cftc.mm_net > 0 ? '+' : '') + fmtN(sel.cftc.mm_net, 0) : '—'}</div><div class="kpi-sub">${E(sel.cftc ? 'P' + sel.cftc.mm_net_pct_52s + ' em 52 semanas · ' + (sel.cftc.leitura || '') : (sel.cftc_nota || 'COT semanal'))}</div></div>
+              ${tSel ? cmdsKpi('Regime (ADX)', E(tSel.regime?.regime || '—'), tSel.regime?.adx != null ? 'ADX ' + fmtN(tSel.regime.adx, 1) + ' · ' + E(tSel.regime.direcao) : '') : ''}
+              ${tSel ? cmdsKpi('Desempenho no mês', `<span class="${cmdsCls(tSel.perf?.mes)}">${tSel.perf?.mes != null ? (tSel.perf.mes > 0 ? '+' : '') + fmtN(tSel.perf.mes, 1) + '%' : '—'}</span>`, `ano ${tSel.perf?.ano != null ? fmtN(tSel.perf.ano, 1) + '%' : '—'} · RSI ${tSel.rsi != null ? fmtN(tSel.rsi, 0) : '—'}`) : ''}
             </div>
             <div style="margin-top:8px">${drivers.length ? drivers.map((d) => `<div class="eco-row"><b>•</b><span>${E(typeof d === 'string' ? d : (d.titulo || d.texto || JSON.stringify(d)))}</span></div>`).join('') : '<div class="empty-msg">Selecione uma commodity na tabela ao lado.</div>'}</div>`
             : '<div class="empty-msg">Carregando inteligência de commodities…</div>'}
@@ -4024,7 +4383,11 @@
           state.fn === 'WCRS' ? ensureCriptoMesa(state.criptoAtivo, force) : null,
           state.fn === 'WB' ? ensureUs10yHist() : null,
           state.fn === 'WB' ? ensureFiscal() : null,
-          state.fn === 'WB' ? ensureArcabouco() : null
+          state.fn === 'WB' ? ensureArcabouco() : null,
+          state.fn === 'CMDS' ? ensureCmdsTerminal() : null,
+          state.fn === 'CMDS' ? ensureFutCmds(force) : null,
+          state.fn === 'CMDS' ? ensureAgenda(force) : null,
+          state.fn === 'CMDS' ? ensureNoticias(force) : null
         ]);
       } else if (state.fn === 'FLUXO') {
         await Promise.allSettled([ensureFluxo(force), ensureEwz(force)]);
@@ -4237,6 +4600,12 @@
       state.monTab = monBtn.dataset.montab;
       if (state.monTab === 'NEWS') ensureNoticias().then(() => renderWorkspace());
       else renderWorkspace();
+      return;
+    }
+    const cmdsSazBtn = t.closest('[data-cmds-saz]');
+    if (cmdsSazBtn) {
+      state.cmdsSazId = cmdsSazBtn.dataset.cmdsSaz;
+      renderWorkspace();
       return;
     }
     const cmdsSubBtn = t.closest('[data-cmds-sub]');
