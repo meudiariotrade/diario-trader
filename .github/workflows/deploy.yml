@@ -72,7 +72,7 @@ jobs:
       # Build e validação estrutural continuam obrigatórios para publicar.
       - run: npm run check
       - name: Fichas extras v1499 e ficha única no Rankings v1500 (dados e tela 390/1440)
-        run: node --test --test-concurrency=1 tests/v1499-fichas-extras.test.cjs tests/v1499-fichas-extras-tela.test.cjs tests/analises-mobile-v1227.test.cjs tests/rankings-fiis-mobile.test.cjs tests/v1500-ficha-unica-tela.test.cjs
+        run: node --test --test-concurrency=1 tests/v1499-fichas-extras.test.cjs tests/v1499-fichas-extras-tela.test.cjs tests/v1633-fichas-completas.test.cjs tests/v1633-fichas-completas-tela.test.cjs tests/analises-mobile-v1227.test.cjs tests/rankings-fiis-mobile.test.cjs tests/v1500-ficha-unica-tela.test.cjs
       - name: Analista IA no gráfico do Técnico v1502 (motor, rota da IA, tela 390/1440, app no desktop e no iPhone com WebKit)
         run: |
           npx playwright install --with-deps webkit

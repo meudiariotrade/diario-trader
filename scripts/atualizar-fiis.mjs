@@ -163,6 +163,54 @@ function parseFundamentusHtml(html) {
   return rows.sort((a, b) => (b.liquidez || 0) - (a.liquidez || 0));
 }
 
+/* v1633 — Correções com dados oficiais (dados-publicos/fiis-cvm.json, gerado por scripts/fiis-cvm.cjs):
+ * tipo pela composição da carteira (o segmento declarado à CVM/Fundamentus às vezes é genérico ou errado),
+ * VP por cota do Informe Mensal, vacância do Informe Trimestral e DY pelos rendimentos da B3.
+ * Cotação suspeita (P/VP < 0,6 ou DY > 17,5%) é conferida no Yahoo; se diverge mais de 15%, vale a do Yahoo. */
+const generico = (seg) => /^(multicategoria|outros|nao se aplica|hibrido)?$/.test(String(seg || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
+function segmentoOficial(f, atual) {
+  const t = f?.comp?.tipo, seg = f?.seg || '';
+  if (t === 'Papel') return 'Recebíveis (CRI)';
+  if (t === 'FOF') return 'Fundo de fundos';
+  if (t === 'Híbrido') return generico(seg) || /titulos|receb/i.test(seg) ? 'Híbrido' : 'Híbrido · ' + seg;
+  if (t === 'Tijolo') return generico(seg) || /titulos|receb/i.test(seg) ? 'Tijolo diversificado' : seg;
+  return generico(seg) ? atual : seg;
+}
+function rendimentos12m(f, hoje = new Date()) {
+  if (!f?.rend?.length) return null;
+  const lim = new Date(hoje.getTime() - 365 * 864e5).toISOString().slice(0, 10), h = hoje.toISOString().slice(0, 10);
+  let soma = 0, n = 0;
+  for (const r of f.rend) {
+    const d = r.com || r.pag || ''; if (d < lim || d > h) continue;
+    let fator = 1;
+    for (const s of f.spl || []) if (s.f > 0 && s.com && s.com > (r.com || '')) fator *= /grupa/i.test(s.tipo) ? s.f : 1 / s.f;
+    soma += r.v * fator; n++;
+  }
+  return n ? soma : null;
+}
+function aplicarOficiais(base, f) {
+  if (!f) return base;
+  const out = { ...base, segmento_declarado: f.seg || base.segmento };
+  if (f.comp?.tipo) out.tipo = f.comp.tipo;
+  out.segmento = segmentoOficial(f, base.segmento);
+  const vp = f.meses?.[0]?.vp;
+  if (vp > 0 && out.cotacao > 0) { out.vp_cota = vp; out.p_vp = +(out.cotacao / vp).toFixed(4); }
+  if (f.tri?.vac != null) out.vacancia = f.tri.vac;
+  else if (out.tipo === 'Tijolo' && out.vacancia > 60 && f.meses?.[0]?.dy > 0.4) { out.vacancia_snapshot = out.vacancia; out.vacancia = null; } // 60%+ de vacância não bate com renda normal distribuída; a CVM não publica mais vacância (CVM 175)
+  const r12 = rendimentos12m(f);
+  if (r12 > 0 && out.cotacao > 0) out.dy = +((r12 / out.cotacao) * 100).toFixed(2);
+  out.fonte_oficial = 'CVM/B3';
+  return out;
+}
+async function cotacaoYahoo(tk) {
+  try {
+    const r = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + tk + '.SA?range=5d&interval=1d', { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(12000) });
+    if (!r.ok) return null;
+    const j = await r.json(); const px = j?.chart?.result?.[0]?.meta?.regularMarketPrice;
+    return Number(px) > 0 ? Number(px) : null;
+  } catch { return null; }
+}
+
 async function main() {
   const r = await fetch('https://www.fundamentus.com.br/fii_resultado.php', {
     headers: {
@@ -176,12 +224,33 @@ async function main() {
   const buf = await r.arrayBuffer();
   const html = new TextDecoder('iso-8859-1').decode(buf);
   const all = parseFundamentusHtml(html);
-  const rows = all.filter((x) => (x.liquidez || 0) >= 50_000 || (x.valor_mercado || 0) >= 100_000_000).slice(0, 220);
+  let rows = all.filter((x) => (x.liquidez || 0) >= 50_000 || (x.valor_mercado || 0) >= 100_000_000).slice(0, 220);
   if (rows.length < 30) throw new Error('Poucos FIIs encontrados: ' + rows.length);
+  let oficiais = null;
+  try { oficiais = JSON.parse(fs.readFileSync(path.resolve('dados-publicos/fiis-cvm.json'), 'utf8')).fundos || null; } catch { /* sem informe oficial ainda */ }
+  let conferidas = 0, trocadas = 0, corrigidos = 0;
+  for (let i = 0; i < rows.length; i++) {
+    let x = rows[i];
+    const f = oficiais?.[x.ticker];
+    const vp = f?.meses?.[0]?.vp;
+    const pvp = vp > 0 ? x.cotacao / vp : x.p_vp;
+    if ((pvp > 0 && pvp < 0.6) || (x.dy || 0) > 17.5) {
+      conferidas++;
+      const y = await cotacaoYahoo(x.ticker);
+      if (y && Math.abs(y / x.cotacao - 1) > 0.15) {
+        x = { ...x, cotacao_snapshot: x.cotacao, cotacao: y, cotacao_fonte: 'Yahoo (conferência)', dy: x.dy != null ? +((x.dy * x.cotacao) / y).toFixed(2) : x.dy, p_vp: x.p_vp != null ? +((x.p_vp * y) / x.cotacao).toFixed(4) : x.p_vp };
+        trocadas++;
+      }
+    }
+    if (f) { x = aplicarOficiais(x, f); corrigidos++; }
+    const { score, spread_ntnb, selos, alertas } = calcularScoreFII(x, NTNB_REF);
+    rows[i] = { ...x, score, spread_ntnb, selos, alertas };
+  }
+  console.log('FIIs com dados oficiais:', corrigidos, '· cotações conferidas:', conferidas, '· trocadas:', trocadas);
   const payload = {
     versao: 1,
     gerado_em: new Date().toISOString(),
-    fonte: 'Fundamentus FIIs (B3) · referência NTN-B ' + NTNB_REF.toFixed(1).replace('.', ',') + '% a.a.',
+    fonte: 'Fundamentus FIIs (B3) + CVM (Informe Mensal e Trimestral) e B3 (rendimentos) · referência NTN-B ' + NTNB_REF.toFixed(1).replace('.', ',') + '% a.a.',
     ntnb_ref: NTNB_REF,
     total: rows.length,
     rows,
@@ -191,7 +260,7 @@ async function main() {
   console.log('FIIs atualizados:', rows.length, 'em', OUT);
 }
 
-export { calcularScoreFII };
+export { calcularScoreFII, aplicarOficiais, segmentoOficial, rendimentos12m };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === decodeURIComponent(new URL(import.meta.url).pathname)) {
   main().catch((err) => {
