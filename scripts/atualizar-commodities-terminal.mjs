@@ -404,7 +404,7 @@ async function main() {
       .map((sym) => ({ sym, info: lerContrato(sym) }))
       .filter((x) => x.info && pxTv(x.sym) > 0)
       .sort((a, b) => a.info.ym - b.info.ym)
-      .slice(0, 5)
+      .slice(0, 4)
       .map((x) => ({ rot: x.info.rot, simbolo: x.sym, preco: pxTv(x.sym) }));
     if (pontos.length >= 2) curvas[c.id] = { unidade: c.unidade, pontos, estrutura: estruturaCurva(pontos) };
   }

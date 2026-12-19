@@ -31,13 +31,12 @@ jobs:
           COMMODITIES_TERMINAL_PREVIA: '1'
           COMMODITIES_TERMINAL_SAIDA: ${{ runner.temp }}/commodities-terminal.json
         run: node scripts/atualizar-commodities-terminal.mjs
-      - name: Guardar a prévia
+      - name: Prévia do JSON no log (para conferir sem baixar artefato)
         if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v4
-        with:
-          name: commodities-terminal-previa
-          path: ${{ runner.temp }}/commodities-terminal.json
-          retention-days: 7
+        run: |
+          echo "INICIO-JSON"
+          cat "${{ runner.temp }}/commodities-terminal.json"
+          echo "FIM-JSON"
       - name: Coletar dados públicos das sub-abas, sem Supabase
         if: github.event_name != 'pull_request'
         run: node scripts/atualizar-commodities-terminal.mjs
