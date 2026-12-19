@@ -1,4 +1,4 @@
-/* Gerado de src/terminal-pro-v1563.css · SHA256 d6bea9c342e58b976a8ac80f178909aa19e1b664e1a3c717ef522dbb5806edcb */
+/* Gerado de src/terminal-pro-v1563.css · SHA256 69f5d3d89ac226c1092a13fd95147979de2f2c5305d1596fc7752f25a9c8cc33 */
 /* Diário de Trader v1563 — Terminal Bloomberg Independente
  * Layout 100vw x 100vh, fundo pitch-black, divisórias arrastáveis, zero menus do Diário.
  */
@@ -544,3 +544,16 @@ tr.bbg-row-dn > td{animation:bbgRowDn 1.25s ease-out 1}
 .v1630-mini .pbtn{margin-right:4px;padding:0 5px}
 .v1630-corr td,.v1630-corr th{padding:4px 5px!important;font-size:10.5px}
 .v1630-corr td.num{text-align:center}
+
+/* v1636 — IMAP como treemap: setores e ações preenchem a área inteira */
+.v1636-imap-body{display:flex;flex-direction:column;overflow:hidden!important}
+.v1636-imap-body .v1630-imap{position:relative;display:block;flex:1 1 auto;min-height:440px;padding:0;margin:4px}
+.v1636-imap-body .v1630-imap-set{position:absolute;box-sizing:border-box;padding:3px;border-width:1px;display:flex;flex-direction:column;overflow:hidden}
+.v1636-imap-body .v1630-imap-hd{flex:0 0 auto;min-height:15px;margin-bottom:2px;overflow:hidden}
+.v1636-imap-body .v1636-set-p .v1630-imap-hd .num{display:none}
+.v1636-imap-body .v1630-imap-hd b{overflow:hidden;text-overflow:ellipsis}
+.v1636-imap-body .v1630-imap-tiles{position:relative;display:block;flex:1 1 auto;min-height:0}
+.v1636-imap-body .v1630-tile{position:absolute;box-sizing:border-box;min-height:0;padding:1px;overflow:hidden}
+.v1636-t-g b{font-size:14px}.v1636-t-g span{font-size:12.5px}
+.v1636-t-p b{font-size:10px}.v1636-t-p span{font-size:9.5px}
+.v1636-t-xs b{font-size:8.5px}.v1636-t-xs span{display:none}
