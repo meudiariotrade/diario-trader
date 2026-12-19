@@ -825,9 +825,9 @@ function buildParts(m){
  const _mvModo=_mv?.getModo?.()||'oportunidades';
  const mvTopHtml=_mv?_mv.renderSwitcher(_mvModo):'';
  let _finalBody=bodyHtml,_finalHideChart=!!s.chartHidden,_hideTvPanel=false;
- if(_mv&&(_mvModo==='oportunidades'||_mvModo==='central')){
+ if(_mv&&['oportunidades','central','grade','placar'].includes(_mvModo)){
   _finalBody=_mv.renderPanel(s.rows,{tf:s.tf,market:m==='br'?'BR':'US',hideSwitcher:true});
-  _hideTvPanel=_mvModo==='central';
+  _hideTvPanel=_mvModo!=='oportunidades';
   _finalHideChart=_hideTvPanel||!!s.chartHidden;
  }
  return {tvKey,mvTopHtml,barHtml,frameHtml,bodyHtml:_finalBody,sideInner,chartHidden:_finalHideChart,hideTvPanel:_hideTvPanel};
@@ -969,6 +969,8 @@ async function load(m,more=false){
    const replaced=new Set(merged.map(x=>x.ticker));s.rows=markHoldings(s.rows.filter(x=>!replaced.has(x.ticker)).concat(merged));
    try{
     w.DiarioResearchTeses?.syncFromTechnicalScan?.(merged,{market:m==='br'?'BR':'US',tf:s.tf});
+    /* v1640: placar dos sinais confere cada sinal aberto com a máxima e a mínima dos candles recém-baixados. */
+    if(w.DiarioResearchTeses?.aplicarDesfechosCandles){const mapa=new Map();for(const it of collected)if(Array.isArray(it.candles))mapa.set(String(it.ticker).toUpperCase()+'|'+s.tf,it.candles);w.DiarioResearchTeses.aplicarDesfechosCandles(mapa);}
     if(w.DiarioMotorVivo?.despacharConfirmados){
      const _mvOps=w.DiarioMotorVivo.listarOportunidades(s.rows,s.tf);
      w.DiarioMotorVivo.despacharConfirmados(_mvOps,{tf:s.tf});
@@ -1154,6 +1156,20 @@ function renderProfitTech(){
 }
 d.addEventListener('diario:profit-cotacoes',renderProfitTech);
 d.addEventListener('keydown',e=>{if(!['Enter',' '].includes(e.key)||!e.target.matches?.('[data-tech-point]'))return;e.preventDefault();e.target.click()});
+d.addEventListener('keydown',e=>{if(!['Enter',' '].includes(e.key)||!e.target.matches?.('.mv16-gr-card[data-mv-abrir]'))return;e.preventDefault();e.target.click()});
+/* v1640: Motor Vivo lê os candles já guardados no IndexedDB do Técnico (zero rede, zero Supabase). */
+const MV_TTL_VELAS=30*86400000;
+async function mvCandles(tk,mkt,tf){const r=await read('candles|'+String(mkt||'BR').toUpperCase()+'|'+String(tk||'').toUpperCase()+'|'+tf,MV_TTL_VELAS);return Array.isArray(r?.candles)?r.candles:null}
+async function mvConferirPlacar(){
+ const RT=w.DiarioResearchTeses;if(!RT?.historicoSinaisTecnico||!RT.aplicarDesfechosCandles)return 0;
+ const abertos=RT.historicoSinaisTecnico({}).filter(x=>x&&!x.desfecho).slice(0,80);
+ const mapa=new Map();
+ for(const x of abertos){const k=String(x.ticker).toUpperCase()+'|'+String(x.tf||'1d');if(mapa.has(k))continue;const cs=await mvCandles(x.ticker,x.market,String(x.tf||'1d'));if(cs)mapa.set(k,cs)}
+ const n=RT.aplicarDesfechosCandles(mapa);
+ if(current&&active())render();
+ return n;
+}
+w.DiarioMotorVivo?.configurar?.({getCandles:mvCandles,conferirPlacar:mvConferirPlacar,render:()=>{if(current&&active())render()}});
 d.addEventListener('click',ev=>{
  if(!current||!active()||!w.DiarioMotorVivo)return;
  w.DiarioMotorVivo.handleAction(ev,{

@@ -5282,14 +5282,15 @@ function registrarLogSinaisTec(novos,rows){
     it.ultimaCotacao=px;it.atualizadoEm=agora;
     if(!it.desfecho){
      const vd=it.dir==='sell';
-     if(vd?(px<=it.alvo1):(px>=it.alvo1)){it.desfecho='alvo';it.desfechoEm=agora;it.desfechoPx=px;}
-     else if(vd?(px>=it.stop):(px<=it.stop)){it.desfecho='stop';it.desfechoEm=agora;it.desfechoPx=px;}
+     if(vd?(px<=it.alvo1):(px>=it.alvo1)){it.desfecho='alvo';it.desfechoEm=agora;it.desfechoPx=px;it.desfechoPct=N(it.gatilho)>0?R(Math.abs(it.alvo1-it.gatilho)/it.gatilho*100,2):null;}
+     else if(vd?(px>=it.stop):(px<=it.stop)){it.desfecho='stop';it.desfechoEm=agora;it.desfechoPx=px;it.desfechoPct=N(it.gatilho)>0?R(-Math.abs(it.stop-it.gatilho)/it.gatilho*100,2):null;}
     }
    }
   }
-  const idxMap=new Map(arr.map((it,i)=>[it.ticker+'|'+it.dir+'|'+String(it.geradoEm||'').slice(0,10),i]));
+  // v1640: a chave inclui o tempo gráfico, para o sinal de 1H não apagar o de 1D do mesmo dia no placar.
+  const idxMap=new Map(arr.map((it,i)=>[it.ticker+'|'+it.dir+'|'+String(it.tf||'1d')+'|'+String(it.geradoEm||'').slice(0,10),i]));
   for(const x of (Array.isArray(novos)?novos:[])){
-   const k=x.ticker+'|'+x.dir+'|'+String(x.geradoEm||x.em||agora).slice(0,10);
+   const k=x.ticker+'|'+x.dir+'|'+String(x.tf||'1d')+'|'+String(x.geradoEm||x.em||agora).slice(0,10);
    if(idxMap.has(k)){
     const cur=arr[idxMap.get(k)];
     cur.ultimaCotacao=x.preco;cur.atualizadoEm=agora;cur.nota=Math.max(cur.nota||0,x.nota||0);
@@ -5305,6 +5306,23 @@ function registrarLogSinaisTec(novos,rows){
   }
   lsSet(K.SINAIS_LOG,arr.slice(0,300));
  }catch{}
+}
+/** v1640 — Placar dos sinais: confere cada sinal aberto com a máxima e a mínima dos candles fechados depois dele
+ * (mapa 'TICKER|tf' → candles do IndexedDB do Técnico). Stop e alvo no mesmo candle contam como stop. Tudo no aparelho. */
+function aplicarDesfechosCandles(mapa){
+ const ev=root.DiarioEvidenciasEngine||(typeof require==='function'?(()=>{try{return require('./evidencias-engine.js')}catch{return null}})():null);
+ if(!ev?.desfechoPorCandles||!mapa)return 0;
+ const get=k=>typeof mapa.get==='function'?mapa.get(k):mapa[k];
+ const l=lsGet(K.SINAIS_LOG,[]);const arr=Array.isArray(l)?l:[];let mud=0;
+ for(const it of arr){
+  if(!it||it.desfecho)continue;
+  const cs=get(String(it.ticker||'').toUpperCase()+'|'+String(it.tf||'1d'));
+  if(!Array.isArray(cs)||!cs.length)continue;
+  const r=ev.desfechoPorCandles(it,cs);
+  if(r){Object.assign(it,r);mud++;}
+ }
+ if(mud)lsSet(K.SINAIS_LOG,arr);
+ return mud;
 }
 function historicoSinaisTecnico(filtro={}){
  const l=lsGet(K.SINAIS_LOG,[]);
@@ -7335,7 +7353,7 @@ const api=Object.freeze({
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,strategyIdOf,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
  mapearFatorMacro,analisarExposicaoFatores,atribuicaoPerformance,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,
- gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getPatrimonio,setPatrimonio,divisaoPatrimonio,aliquotaIrRf,acumularCdi,acumularIpca,backtestRendaFixa,taxaLiquidaRf,projetarPatrimonio,renderRendaFixa,renderPatrimonioGeral,exposicaoPatrimonio,guardarSinaisTecnico,sinaisTecnico,historicoSinaisTecnico,situacaoSinalSwing,armarSinalNoSwing,travaDoSinal,adicionarTravaDoSinal,renderSinaisSwing,renderSinaisOpcoes,sugerirRebalanceamento,dinheiroParado,getCapitalOp,setCapitalOp,cotVivo,recomecoMesa,recomecoEstado,hidratarNuvemMesa,recomecoSegurandoTelegram,recomecoMarcarRodada,ancorarEntradasVivas,capitalCarteira,renderCapitalCarteira,RECOMECO_ID,RECOMECO_KEY,RECOMECO_BKP_KEY,tgEnviarEvento,montarCarteiraRf,percentilJuroReal,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
+ gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getPatrimonio,setPatrimonio,divisaoPatrimonio,aliquotaIrRf,acumularCdi,acumularIpca,backtestRendaFixa,taxaLiquidaRf,projetarPatrimonio,renderRendaFixa,renderPatrimonioGeral,exposicaoPatrimonio,guardarSinaisTecnico,sinaisTecnico,historicoSinaisTecnico,aplicarDesfechosCandles,situacaoSinalSwing,armarSinalNoSwing,travaDoSinal,adicionarTravaDoSinal,renderSinaisSwing,renderSinaisOpcoes,sugerirRebalanceamento,dinheiroParado,getCapitalOp,setCapitalOp,cotVivo,recomecoMesa,recomecoEstado,hidratarNuvemMesa,recomecoSegurandoTelegram,recomecoMarcarRodada,ancorarEntradasVivas,capitalCarteira,renderCapitalCarteira,RECOMECO_ID,RECOMECO_KEY,RECOMECO_BKP_KEY,tgEnviarEvento,montarCarteiraRf,percentilJuroReal,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
  carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub,
  EST_OPC,REGRAS_OPC,CONDOR_PRIORIDADE,payoffEstrutura,analisarPayoff,montarEstruturaOpcoes,ideiasEstrategiasOpcoes,volatilidadeOpcao,agendaBalancosOpc,vencimentoAposOpc,valorAtualEstrutura,retornoEstruturaPct
