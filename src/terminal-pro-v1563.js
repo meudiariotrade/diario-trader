@@ -3643,9 +3643,9 @@
   // ADRs brasileiros em Nova York × ação na B3 (variação do dia lado a lado; sem conversão de lotes).
   const ADRS_BR = [
     ['PBR.A', 'PETR4', 'Petrobras PN'], ['PBR', 'PETR3', 'Petrobras ON'], ['VALE', 'VALE3', 'Vale'], ['ITUB', 'ITUB4', 'Itaú Unibanco'],
-    ['BBD', 'BBDC4', 'Bradesco'], ['ABEV', 'ABEV3', 'Ambev'], ['SBS', 'SBSP3', 'Sabesp'], ['ERJ', 'EMBJ3', 'Embraer'],
+    ['BBD', 'BBDC4', 'Bradesco'], ['ABEV', 'ABEV3', 'Ambev'], ['SBS', 'SBSP3', 'Sabesp'], ['EMBJ', 'EMBJ3', 'Embraer'],
     ['GGB', 'GGBR4', 'Gerdau'], ['SID', 'CSNA3', 'CSN'], ['CIG', 'CMIG4', 'Cemig'], ['UGP', 'UGPA3', 'Ultrapar'],
-    ['EBR', 'ELET3', 'Eletrobras'], ['SUZ', 'SUZB3', 'Suzano'], ['BAK', 'BRKM5', 'Braskem'], ['BSBR', 'SANB11', 'Santander Brasil'],
+    ['SUZ', 'SUZB3', 'Suzano'], ['BAK', 'BRKM5', 'Braskem'], ['BSBR', 'SANB11', 'Santander Brasil'],
     ['TIMB', 'TIMS3', 'TIM'], ['VIV', 'VIVT3', 'Vivo'], ['CSAN', 'CSAN3', 'Cosan'], ['EWZ', 'IBOV', 'ETF Brasil (EWZ)']
   ];
   async function ensureAdrs(force = false) {
@@ -3667,10 +3667,13 @@
     const c = ibovCalc();
     if (!c) return `<section class="pane" style="height:100%"><div class="pane-hd"><div class="pane-title">MOST · Destaques do Ibovespa</div></div><div class="pane-body"><div class="empty-msg" style="padding:14px">Carregando a carteira do Ibovespa (B3) e as cotações…</div></div></section>`;
     const ok = c.ok;
-    const altas = [...ok].sort((a, b) => b.v - a.v).slice(0, 14);
-    const baixas = [...ok].sort((a, b) => a.v - b.v).slice(0, 14);
-    const pos = [...ok].sort((a, b) => b.pts - a.pts).filter((x) => x.pts > 0).slice(0, 10);
-    const neg = [...ok].sort((a, b) => a.pts - b.pts).filter((x) => x.pts < 0).slice(0, 10);
+    const altas = [...ok].sort((a, b) => b.v - a.v).filter((x) => x.v > 0).slice(0, 28);
+    const baixas = [...ok].sort((a, b) => a.v - b.v).filter((x) => x.v < 0).slice(0, 28);
+    const pos = [...ok].sort((a, b) => b.pts - a.pts).filter((x) => x.pts > 0).slice(0, 12);
+    const neg = [...ok].sort((a, b) => a.pts - b.pts).filter((x) => x.pts < 0).slice(0, 12);
+    const ibq = buildQuoteIndex(extractMarketRows()).get('IBOV');
+    const ibPx = num(ibq?.px ?? ibq?.preco), ibD1 = num(ibq?.d1 ?? ibq?.var);
+    const ibPts = ibPx != null && ibD1 != null ? ibPx - ibPx / (1 + ibD1 / 100) : null;
     const linha = (x) => `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(x.t)}">${E(x.t)}</button></td><td class="nm">${E(setorB3(x.t))}</td><td class="num">${fmtN(x.px, 2)}</td><td class="num ${clsChg(x.v)}">${fmtPct(x.v, 2)}</td><td class="num ${clsChg(x.pts)}">${x.pts > 0 ? '+' : ''}${fmtN(x.pts, 1)}</td></tr>`;
     const tab = (rows) => `<table class="bbg-tbl"><thead><tr><th>Ação</th><th>Setor</th><th class="num">Último</th><th class="num">Var%</th><th class="num">Pontos</th></tr></thead><tbody>${rows.map(linha).join('') || '<tr><td colspan="5" class="empty-msg">Sem cotações agora.</td></tr>'}</tbody></table>`;
     const fonte = c.fontes.length ? c.fontes.join(' + ') : '—';
@@ -3680,9 +3683,9 @@
         <section class="pane" style="flex:0 0 auto">
           <div class="pane-hd"><div class="pane-title">MOST · Ibovespa agora</div><span class="pane-badge">Carteira B3 ${E(c.data || '')}</span></div>
           <div class="pane-body" style="overflow:visible"><div class="card-grid">
-            <div class="kpi-card"><div class="kpi-lbl">Pontos no dia (soma)</div><div class="kpi-val ${clsChg(c.pts)}">${c.pts > 0 ? '+' : ''}${fmtN(c.pts, 0)}</div><div class="kpi-sub">${ok.length} de ${c.itens.length} ações · ${fmtN(c.cobertura, 0)}% do peso</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Pontos no dia (soma)</div><div class="kpi-val ${clsChg(c.pts)}">${c.pts > 0 ? '+' : ''}${fmtN(c.pts, 0)}</div><div class="kpi-sub">${ok.length} de ${c.itens.length} ações · ${fmtN(c.cobertura, 0)}% do peso${ibPts != null ? ` · índice oficial ${ibPts > 0 ? '+' : ''}${fmtN(ibPts, 0)}` : ''}</div></div>
             <div class="kpi-card"><div class="kpi-lbl">Altas × baixas</div><div class="kpi-val">${c.altas} <span class="up">▲</span> · ${c.baixas} <span class="dn">▼</span></div><div class="kpi-sub">${amp != null ? amp + '% das ações em alta' : '—'} · ${c.estaveis} estáveis</div></div>
-            <div class="kpi-card"><div class="kpi-lbl">Fonte das cotações</div><div class="kpi-val" style="font-size:13px">${E(fonte)}</div><div class="kpi-sub">Profit primeiro quando aberto</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Fonte das cotações</div><div class="kpi-val" style="font-size:13px">${E(fonte)}</div><div class="kpi-sub">Profit primeiro quando aberto. A soma pode diferir do índice oficial quando uma cotação está atrasada.</div></div>
           </div></div>
         </section>
         <section class="pane" style="flex:1;min-height:0">
@@ -3795,9 +3798,21 @@
     return `<div class="dt-desk-grid" style="grid-template-columns:1fr 1fr">
       <div class="dt-desk-col"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">ECST · Estados Unidos</div><span class="pane-badge">FRED ${E(dataCurta(String(state.cache.fredEua?.gerado_em || '').slice(0, 10)))}</span></div>
         <div class="pane-body"><table class="bbg-tbl">${cab}<tbody>${eua || '<tr><td colspan="7" class="empty-msg">Carregando FRED…</td></tr>'}</tbody></table>
-        <div class="mut v1630-nota">Seta compara com a leitura anterior; nas linhas de inflação, desemprego e dívida, subir aparece em vermelho.</div></div></section></div>
+        <div class="mut v1630-nota">Seta compara com a leitura anterior; nas linhas de inflação, desemprego e dívida, subir aparece em vermelho.</div>
+        ${(() => {
+          const a = yoy(cpi).slice(-36), b = yoy(core).slice(-36), c2 = yoy(pce).slice(-36);
+          if (a.length < 6) return '';
+          const pos = (arr) => arr.map((p, i) => [i / Math.max(1, arr.length - 1), p[1]]);
+          return `<div class="dt-pc-only" style="padding:8px 0"><div class="hs-stats-title" style="margin-bottom:6px">Inflação nos EUA em 12 meses · últimas ${a.length} leituras</div>${svgLinhas([{ rot: 'CPI', cor: '#ffb000', pts: pos(a) }, { rot: 'Núcleo', cor: '#00d4ff', pts: pos(b) }, { rot: 'PCE núcleo', cor: '#c084fc', pts: pos(c2) }], { altura: 230, rotY: (v) => fmtN(v, 1) + '%', base: 2, rotX: [[0, dataCurta(a[0][0])], [1, dataCurta(a[a.length - 1][0])]] })}<div class="mut v1630-nota">Linha tracejada: meta de 2% do Fed (medida pelo PCE).</div></div>`;
+        })()}</div></section></div>
       <div class="dt-desk-col"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">ECST · Brasil</div><div class="pane-tools"><button type="button" class="pbtn" data-fn="COPOM">Curva DI</button><button type="button" class="pbtn" data-fn="ECO">Agenda</button></div></div>
-        <div class="pane-body"><table class="bbg-tbl">${cab}<tbody>${brasil || '<tr><td colspan="7" class="empty-msg">Carregando BCB / IBGE…</td></tr>'}</tbody></table></div></section></div>
+        <div class="pane-body"><table class="bbg-tbl">${cab}<tbody>${brasil || '<tr><td colspan="7" class="empty-msg">Carregando BCB / IBGE…</td></tr>'}</tbody></table>
+        ${(() => {
+          const ser = cdi.slice(-36).map((p) => [p[0], num(p[1])]).filter((p) => p[1] != null);
+          if (ser.length < 6) return '';
+          const anual = ser.map((p) => [p[0], (Math.pow(1 + p[1] / 100, 12) - 1) * 100]);
+          return `<div class="dt-pc-only" style="padding:8px 0"><div class="hs-stats-title" style="margin-bottom:6px">CDI do mês anualizado · últimos ${ser.length} meses</div>${svgLinhas([{ rot: 'CDI', cor: '#00e676', pts: anual.map((p, i) => [i / Math.max(1, anual.length - 1), p[1]]) }], { altura: 230, rotY: (v) => fmtN(v, 1) + '%', rotX: [[0, dataCurta(anual[0][0])], [1, dataCurta(anual[anual.length - 1][0])]] })}<div class="mut v1630-nota">CDI de cada mês (BCB) levado a 12 meses; meses com menos dias úteis aparecem mais baixos.</div></div>`;
+        })()}</div></section></div>
     </div>`;
   }
 
@@ -3813,7 +3828,8 @@
       const dif = a?.d1 != null && b?.d1 != null ? a.d1 - b.d1 : null;
       return { adr, b3, nome, a, b, dif };
     });
-    const rows = linhas.map((x) => `<tr>
+    const semNy = linhas.filter((x) => !x.a).map((x) => x.nome);
+    const rows = linhas.filter((x) => x.a).map((x) => `<tr>
       <td class="tk">${E(x.nome)}</td>
       <td class="tk amb">${E(x.adr)}</td><td class="num">${x.a ? 'US$ ' + fmtN(x.a.px, 2) : '—'}</td><td class="num ${clsChg(x.a?.d1)}">${x.a?.d1 != null ? fmtPct(x.a.d1, 2) : '—'}</td>
       <td class="tk"><button type="button" class="link-tk" data-open-tk="${E(x.b3)}">${E(x.b3)}</button></td><td class="num">${x.b ? fmtN(x.b.px, 2) : '—'}</td><td class="num ${clsChg(x.b?.d1)}">${x.b?.d1 != null ? fmtPct(x.b.d1, 2) : '—'}</td>
@@ -3825,7 +3841,7 @@
       <div class="dt-desk-col"><section class="pane dt-pane-grow">
         <div class="pane-hd"><div class="pane-title">ADR · Brasileiras em Nova York × B3</div><span class="pane-badge">${com.length}/${linhas.length} pares</span></div>
         <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Empresa</th><th>ADR</th><th class="num">NY</th><th class="num">Var% NY</th><th>B3</th><th class="num">B3 (R$)</th><th class="num">Var% B3</th><th class="num">NY − B3</th></tr></thead><tbody>${rows}</tbody></table>
-        <div class="mut v1630-nota">Variação de cada mercado sobre o próprio fechamento anterior. A diferença inclui o dólar do dia (${brlD1 != null ? 'USD/BRL ' + fmtPct(brlD1, 2) : 'sem leitura do dólar'}) e o horário: depois das 17h da B3 o ADR continua negociando em NY. Não é paridade por lote.</div></div>
+        <div class="mut v1630-nota">Variação de cada mercado sobre o próprio fechamento anterior. A diferença inclui o dólar do dia (${brlD1 != null ? 'USD/BRL ' + fmtPct(brlD1, 2) : 'sem leitura do dólar'}) e o horário: depois das 17h da B3 o ADR continua negociando em NY. Não é paridade por lote.${semNy.length ? ` Sem cotação em NY agora: ${E(semNy.join(', '))}.` : ''}</div></div>
       </section></div>
       <div class="dt-desk-col dt-pc-only">
         <section class="pane" style="flex:0 0 auto"><div class="pane-hd"><div class="pane-title">Resumo</div></div><div class="pane-body" style="overflow:visible"><div class="card-grid">
@@ -3859,9 +3875,11 @@
   // MAPA: ranking do indicador escolhido, na região escolhida.
   function renderMapaRanking() {
     const MG = root.DiarioMacroGlobal, mgd = state.cache.macroGlobal;
-    if (!MG || !mgd || !MG.cor || state.mapModo === 'ciclo') return '';
+    if (!mgd || state.mapModo === 'ciclo') return '';
+    // Juros básicos não estão nos modos do DiarioMacroGlobal: lê direto do país.
+    const valorDe = (iso) => (MG?.MODOS?.[state.mapModo] && MG.cor ? MG.cor(mgd, iso, state.mapModo)?.v : num(mgd?.paises?.[iso]?.[state.mapModo]?.v)) ?? null;
     const lista = Object.values(MAP_COUNTRIES).filter((c) => state.mapReg === 'mundo' || c.reg === state.mapReg)
-      .map((c) => ({ rot: c.n, v: MG.cor(mgd, c.iso, state.mapModo)?.v ?? null })).filter((x) => x.v != null).sort((a, b) => b.v - a.v);
+      .map((c) => ({ rot: c.n, v: valorDe(c.iso) })).filter((x) => x.v != null).sort((a, b) => b.v - a.v);
     if (lista.length < 3) return '';
     const nome = { juros: 'Juros básicos', jreal: 'Juro real', infl: 'Inflação', des: 'Desemprego', pib: 'PIB' }[state.mapModo] || 'Indicador';
     return `<div class="dt-pc-only" style="padding:8px 10px;border-top:1px solid var(--line-hi)"><div class="hs-stats-title" style="margin-bottom:6px">Ranking · ${E(nome)} (${lista.length} países)</div>
@@ -3974,6 +3992,140 @@
     const b = rows[0].t, e = rows[rows.length - 1].t;
     const fmtD = (t) => new Date(t * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
     return `<div class="dt-pc-only" style="padding:8px 0 0"><div class="hs-stats-title" style="margin-bottom:6px">${E(ativo)} · 6 meses (fechamento diário)</div>${svgLinhas([{ rot: ativo, cor: '#ffb000', pts: rows.map((x) => [(x.t - b) / Math.max(1, e - b), x.c]) }], { altura: 170, rotY: (v) => 'US$ ' + fmtN(v, v >= 1000 ? 0 : 2), rotX: [[0, fmtD(b)], [0.5, fmtD((b + e) / 2)], [1, fmtD(e)]] })}</div>`;
+  }
+
+  /* ---------- v1630: mais telas do app no Terminal (OMON, EQS, FII, EVTS) ---------- */
+  async function ensureOpcoesB3(tk) {
+    const c = state.cache.opcB3 || (state.cache.opcB3 = {});
+    if (!c.indice) c.indice = await fetchPublicJson('opcoes-b3/indice.json');
+    if (tk && c.indice?.ativos?.[tk] && !c[tk]) c[tk] = await fetchPublicJson('opcoes-b3/' + tk + '.json');
+    return c;
+  }
+  const hojeIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+
+  function renderOmonDesktop() {
+    const c = state.cache.opcB3 || {};
+    const ativos = c.indice?.ativos || {};
+    const tk = ativos[state.tk] ? state.tk : (ativos.PETR4 ? 'PETR4' : Object.keys(ativos)[0]);
+    const d = tk ? c[tk] : null;
+    const topo = `<div class="hs-bar"><span>Ativo:</span>${['PETR4', 'VALE3', 'BOVA11', 'ITUB4', 'BBAS3', 'PRIO3', 'BBDC4', 'B3SA3'].filter((t) => ativos[t]).map((t) => `<button type="button" class="pbtn${t === tk ? ' on' : ''}" data-open-omon="${E(t)}">${E(t)}</button>`).join('')}<span class="mut" style="margin-left:8px">ou digite "VALE3 OMON" · ${Object.keys(ativos).length} ativos com opções</span></div>`;
+    if (!d || !Array.isArray(d.series)) return `<section class="pane" style="height:100%"><div class="pane-hd"><div class="pane-title">OMON · Opções da B3</div></div>${topo}<div class="pane-body"><div class="empty-msg" style="padding:14px">${c.indice ? 'Carregando a grade de opções…' : 'Carregando a lista de opções da B3…'}</div></div></section>`;
+    const hoje = hojeIso();
+    const vivas = d.series.filter((x) => String(x.v) >= hoje);
+    const vencs = [...new Set(vivas.map((x) => x.v))].sort();
+    const venc = vencs.includes(state.omonVenc) ? state.omonVenc : vencs[0];
+    const doV = vivas.filter((x) => x.v === venc);
+    const ks = [...new Set(doV.map((x) => x.k))].sort((a, b) => a - b);
+    const spot = num(d.spot);
+    const atm = spot != null && ks.length ? ks.reduce((a, k) => (Math.abs(k - spot) < Math.abs(a - spot) ? k : a), ks[0]) : null;
+    // Até 12 strikes de cada lado do preço à vista.
+    const iAtm = ks.indexOf(atm);
+    const faixa = iAtm >= 0 ? ks.slice(Math.max(0, iAtm - 12), iAtm + 13) : ks.slice(0, 25);
+    const de = (k, t) => doV.find((x) => x.k === k && x.t === t);
+    const cel = (o) => o ? `<td class="num">${o.b != null ? fmtN(o.b, 2) : '—'}</td><td class="num">${o.a != null ? fmtN(o.a, 2) : '—'}</td><td class="num amb">${fmtN(o.u, 2)}</td><td class="num flat">${fmtN(o.n, 0)}</td>` : '<td class="num flat">—</td><td class="num flat">—</td><td class="num flat">—</td><td class="num flat">—</td>';
+    const linhas = faixa.map((k) => {
+      const C = de(k, 'C'), P = de(k, 'P');
+      const itm = spot != null ? (k < spot ? 'C' : 'P') : '';
+      return `<tr${k === atm ? ' style="background:rgba(255,176,0,.12)"' : ''}><td class="tk ${itm === 'C' ? 'up' : ''}">${E(C?.c || '')}</td>${cel(C)}<td class="num" style="background:#141923;font-weight:800">${fmtN(k, 2)}</td>${cel(P)}<td class="tk ${itm === 'P' ? 'dn' : ''}">${E(P?.c || '')}</td></tr>`;
+    }).join('');
+    const nC = doV.filter((x) => x.t === 'C').reduce((s, x) => s + (num(x.n) || 0), 0), nP = doV.filter((x) => x.t === 'P').reduce((s, x) => s + (num(x.n) || 0), 0);
+    const mais = [...vivas].sort((a, b) => (b.n || 0) - (a.n || 0)).slice(0, 14);
+    const porVenc = vencs.slice(0, 8).map((v) => ({ rot: dataCurta(v), v: vivas.filter((x) => x.v === v).reduce((s, x) => s + (num(x.n) || 0), 0) }));
+    return `<div class="dt-desk-grid" style="grid-template-columns:1fr 330px">
+      <div class="dt-desk-col"><section class="pane dt-pane-grow">
+        <div class="pane-hd"><div class="pane-title">OMON · Grade de opções · ${E(tk)}</div><span class="pane-badge">À vista ${spot != null ? 'R$ ' + fmtN(spot, 2) : '—'} · fechamento ${E(dataCurta(d.data))}</span></div>
+        ${topo}
+        <div class="hs-bar"><span>Vencimento:</span>${vencs.slice(0, 8).map((v) => `<button type="button" class="pbtn${v === venc ? ' on' : ''}" data-omon-venc="${E(v)}">${E(dataCurta(v))}</button>`).join('')}</div>
+        <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Call</th><th class="num">Compra</th><th class="num">Venda</th><th class="num">Último</th><th class="num">Negócios</th><th class="num">Strike</th><th class="num">Compra</th><th class="num">Venda</th><th class="num">Último</th><th class="num">Negócios</th><th>Put</th></tr></thead><tbody>${linhas || '<tr><td colspan="11" class="empty-msg">Sem séries neste vencimento.</td></tr>'}</tbody></table>
+        <div class="mut v1630-nota">Fechamento da B3 (COTAHIST) do dia ${E(dataCurta(d.data))}; a linha destacada é o strike mais perto do preço à vista. Código verde: call dentro do dinheiro; vermelho: put dentro do dinheiro.</div></div>
+      </section></div>
+      <div class="dt-desk-col dt-pc-only">
+        <section class="pane" style="flex:0 0 auto"><div class="pane-hd"><div class="pane-title">Neste vencimento</div></div><div class="pane-body" style="overflow:visible"><div class="card-grid">
+          <div class="kpi-card"><div class="kpi-lbl">Negócios em puts ÷ calls</div><div class="kpi-val">${nC > 0 ? fmtN(nP / nC, 2) : '—'}</div><div class="kpi-sub">${fmtN(nP, 0)} puts · ${fmtN(nC, 0)} calls</div></div>
+          <div class="kpi-card"><div class="kpi-lbl">Séries</div><div class="kpi-val">${doV.length}</div><div class="kpi-sub">${ks.length} strikes</div></div>
+        </div></div></section>
+        <section class="pane" style="flex:1;min-height:0"><div class="pane-hd"><div class="pane-title">Mais negociadas (todos os vencimentos)</div></div>
+          <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Série</th><th>Tipo</th><th class="num">Strike</th><th class="num">Venc.</th><th class="num">Negócios</th></tr></thead><tbody>${mais.map((x) => `<tr><td class="tk">${E(x.c)}</td><td class="${x.t === 'C' ? 'up' : 'dn'}">${x.t === 'C' ? 'CALL' : 'PUT'}</td><td class="num">${fmtN(x.k, 2)}</td><td class="num flat">${E(dataCurta(x.v))}</td><td class="num amb">${fmtN(x.n, 0)}</td></tr>`).join('')}</tbody></table>
+          <div class="hs-stats-title" style="margin:10px 0 6px">Negócios por vencimento</div>${barrasHtml(porVenc.map((x) => ({ ...x, barra: 'neu', cls: 'amb' })), { fmt: (v) => fmtN(v, 0) })}</div>
+        </section>
+      </div>
+    </div>`;
+  }
+
+  // EQS: filtro de ações da B3 com os fundamentos públicos (TradingView, coleta no GitHub).
+  const EQS_PRESETS = {
+    valor: { nome: 'Valor', regra: 'P/L entre 0 e 10 e P/VP abaixo de 1,5', f: (r) => r.pl > 0 && r.pl <= 10 && r.pvp > 0 && r.pvp < 1.5, ord: (a, b) => a.pl - b.pl },
+    dividendos: { nome: 'Dividendos', regra: 'Dividend yield acima de 6%', f: (r) => r.dividend_yield > 6, ord: (a, b) => b.dividend_yield - a.dividend_yield },
+    qualidade: { nome: 'Qualidade', regra: 'ROE acima de 15% e dívida líquida/EBITDA abaixo de 2', f: (r) => r.roe > 15 && (r.div_liq_ebitda == null || r.div_liq_ebitda < 2), ord: (a, b) => b.roe - a.roe },
+    momento: { nome: 'Tendência', regra: 'Acima da média de 200 dias e RSI(14) entre 50 e 70', f: (r) => r.dist_mm200_pct > 0 && r.rsi_14 >= 50 && r.rsi_14 <= 70, ord: (a, b) => b.dist_mm200_pct - a.dist_mm200_pct }
+  };
+  function renderEqsDesktop() {
+    const fb = state.cache.fundBr;
+    const base = (Array.isArray(fb?.rows) ? fb.rows : []).filter((r) => num(r.liquidez_diaria_brl) >= 1e6);
+    const pr = EQS_PRESETS[state.eqsPreset] || EQS_PRESETS.valor;
+    const lista = base.filter((r) => { try { return pr.f(r); } catch { return false; } }).sort(pr.ord).slice(0, 40);
+    const setores = new Map();
+    for (const r of lista) setores.set(r.setor || '—', (setores.get(r.setor || '—') || 0) + 1);
+    const rows = lista.map((r) => `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(r.ticker)}">${E(r.ticker)}</button></td><td class="nm">${E(r.empresa || '')}</td><td class="nm">${E(r.setor || '')}</td><td class="num">${fmtN(r.preco_referencia, 2)}</td><td class="num">${fmtN(r.pl, 1)}</td><td class="num">${fmtN(r.pvp, 2)}</td><td class="num up">${r.dividend_yield != null ? fmtN(r.dividend_yield, 1) + '%' : '—'}</td><td class="num">${r.roe != null ? fmtN(r.roe, 1) + '%' : '—'}</td><td class="num">${fmtN(r.ev_ebitda, 1)}</td><td class="num">${fmtN(r.div_liq_ebitda, 1)}</td><td class="num ${clsChg(r.dist_mm200_pct)}">${r.dist_mm200_pct != null ? fmtPct(r.dist_mm200_pct, 1) : '—'}</td><td class="num flat">${r.liquidez_diaria_brl ? 'R$ ' + fmtN(r.liquidez_diaria_brl / 1e6, 1) + ' mi' : '—'}</td></tr>`).join('');
+    return `<div class="dt-desk-grid" style="grid-template-columns:1fr 300px">
+      <div class="dt-desk-col"><section class="pane dt-pane-grow">
+        <div class="pane-hd"><div class="pane-title">EQS · Filtro de ações da B3</div><span class="pane-badge">${lista.length} de ${base.length} ações líquidas</span></div>
+        <div class="hs-bar">${Object.entries(EQS_PRESETS).map(([k, p]) => `<button type="button" class="pbtn${p === pr ? ' on' : ''}" data-eqs-preset="${k}">${E(p.nome)}</button>`).join('')}<span class="mut" style="margin-left:8px">Regra: ${E(pr.regra)} · liquidez diária acima de R$ 1 mi</span></div>
+        <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Empresa</th><th>Setor</th><th class="num">Preço</th><th class="num">P/L</th><th class="num">P/VP</th><th class="num">DY</th><th class="num">ROE</th><th class="num">EV/EBITDA</th><th class="num">Dív/EBITDA</th><th class="num">vs MM200</th><th class="num">Liquidez</th></tr></thead><tbody>${rows || `<tr><td colspan="12" class="empty-msg">${fb ? 'Nenhuma ação passa nesse filtro hoje.' : 'Carregando os fundamentos…'}</td></tr>`}</tbody></table>
+        <div class="mut v1630-nota">Fundamentos do TradingView coletados no GitHub em ${E(dataCurta(String(fb?.gerado_em || '').slice(0, 10)))}. Filtro não é recomendação: confira a Ficha antes de operar.</div></div>
+      </section></div>
+      <div class="dt-desk-col dt-pc-only"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">Setores no filtro</div></div>
+        <div class="pane-body">${barrasHtml([...setores.entries()].sort((a, b) => b[1] - a[1]).map(([s, n]) => ({ rot: s, v: n, barra: 'neu', cls: 'amb' })), { fmt: (v) => fmtN(v, 0) })}
+        <div class="hs-stats-title" style="margin:12px 0 6px">Abrir no Terminal</div><div style="display:flex;gap:6px;flex-wrap:wrap">${lista.slice(0, 3).length >= 2 ? `<button type="button" class="pbtn" data-pesq-preset="${E(lista.slice(0, 3).map((r) => r.ticker).join(','))}">Comparar os 3 primeiros no PESQ</button>` : ''}<button type="button" class="pbtn" data-fn="FII">FIIs</button></div></div>
+      </section></div>
+    </div>`;
+  }
+
+  function renderFiiDesktop() {
+    const d = state.cache.fiisBr;
+    const rows0 = Array.isArray(d?.rows) ? d.rows : [];
+    const tipos = ['Todos', ...[...new Set(rows0.map((r) => r.tipo).filter(Boolean))]];
+    const tipo = tipos.includes(state.fiiTipo) ? state.fiiTipo : 'Todos';
+    const lista = rows0.filter((r) => tipo === 'Todos' || r.tipo === tipo).filter((r) => num(r.liquidez) >= 5e5).sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 40);
+    const seg = new Map();
+    for (const r of rows0) { if (num(r.dy) == null) continue; const k = r.segmento || '—'; const x = seg.get(k) || { s: 0, n: 0 }; x.s += r.dy; x.n++; seg.set(k, x); }
+    const segs = [...seg.entries()].filter(([, x]) => x.n >= 3).map(([k, x]) => ({ rot: k, v: x.s / x.n, n: x.n })).sort((a, b) => b.v - a.v).slice(0, 14);
+    const rows = lista.map((r) => `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(r.ticker)}">${E(r.ticker)}</button></td><td class="nm">${E(r.segmento || '')}</td><td class="flat">${E(r.tipo || '')}</td><td class="num">${fmtN(r.cotacao, 2)}</td><td class="num up">${fmtN(r.dy, 1)}%</td><td class="num">${fmtN(r.p_vp, 2)}</td><td class="num">${r.ffo_yield != null ? fmtN(r.ffo_yield, 1) + '%' : '—'}</td><td class="num">${r.vacancia != null ? fmtN(r.vacancia, 1) + '%' : '—'}</td><td class="num amb">${fmtN(r.score, 0)}</td><td class="flat" style="font-size:10px;white-space:normal">${E((r.alertas || []).slice(0, 1).join(''))}</td></tr>`).join('');
+    return `<div class="dt-desk-grid" style="grid-template-columns:1fr 320px">
+      <div class="dt-desk-col"><section class="pane dt-pane-grow">
+        <div class="pane-hd"><div class="pane-title">FII · Fundos imobiliários</div><span class="pane-badge">${rows0.length} fundos · NTN-B ref. ${d?.ntnb_ref != null ? fmtN(d.ntnb_ref, 1) + '%' : '—'}</span></div>
+        <div class="hs-bar">${tipos.map((t) => `<button type="button" class="pbtn${t === tipo ? ' on' : ''}" data-fii-tipo="${E(t)}">${E(t)}</button>`).join('')}<span class="mut" style="margin-left:8px">Ordem pela nota do app · liquidez diária acima de R$ 500 mil</span></div>
+        <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Fundo</th><th>Segmento</th><th>Tipo</th><th class="num">Cotação</th><th class="num">DY 12m</th><th class="num">P/VP</th><th class="num">FFO yield</th><th class="num">Vacância</th><th class="num">Nota</th><th>Alerta</th></tr></thead><tbody>${rows || `<tr><td colspan="10" class="empty-msg">${d ? 'Sem fundos neste filtro.' : 'Carregando FIIs…'}</td></tr>`}</tbody></table>
+        <div class="mut v1630-nota">Dados do Fundamentus em ${E(dataCurta(String(d?.gerado_em || '').slice(0, 10)))}. DY alto com P/VP muito baixo pode ser armadilha: o alerta da linha diz quando.</div></div>
+      </section></div>
+      <div class="dt-desk-col dt-pc-only"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">DY médio por segmento</div></div>
+        <div class="pane-body">${barrasHtml(segs.map((x) => ({ rot: x.rot + ' (' + x.n + ')', v: x.v })), { fmt: (v) => fmtN(v, 1) + '%' })}<div class="mut v1630-nota">Média simples do DY de 12 meses dos fundos de cada segmento com pelo menos 3 fundos.</div></div>
+      </section></div>
+    </div>`;
+  }
+
+  function renderEvtsDesktop() {
+    const cr = state.cache.cvmReleases;
+    const itens = cr?.itens && typeof cr.itens === 'object' ? cr.itens : {};
+    const todos = [];
+    for (const [tk, x] of Object.entries(itens)) for (const r of (x?.releases || [])) todos.push({ tk, ...r });
+    todos.sort((a, b) => String(b.data).localeCompare(String(a.data)));
+    const recentes = todos.slice(0, 45);
+    const porDia = new Map();
+    for (const r of todos.slice(0, 400)) porDia.set(r.data, (porDia.get(r.data) || 0) + 1);
+    const dias = [...porDia.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12).map(([d0, n]) => ({ rot: dataCurta(d0), v: n, barra: 'neu', cls: 'amb' }));
+    const tom = (t) => { const s = num(t?.score); return s == null ? '—' : `<span class="${s > 55 ? 'up' : s < 45 ? 'dn' : 'flat'}">${s}</span>`; };
+    const linhas = recentes.map((r) => `<tr><td class="num flat">${E(dataCurta(r.data))}</td><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(r.tk)}">${E(r.tk)}</button></td><td style="white-space:normal">${/^https:\/\/www\.rad\.cvm\.gov\.br\//.test(r.link || '') ? `<a href="${E(r.link)}" target="_blank" rel="noopener noreferrer" style="color:var(--txt)">${E(r.titulo || '')}</a>` : E(r.titulo || '')}</td><td class="num flat">${E(dataCurta(r.ref))}</td><td class="num">${tom(r.tom)}</td></tr>`).join('');
+    return `<div class="dt-desk-grid" style="grid-template-columns:1fr 300px">
+      <div class="dt-desk-col"><section class="pane dt-pane-grow">
+        <div class="pane-hd"><div class="pane-title">EVTS · Resultados e comunicados na CVM</div><span class="pane-badge">${E(String(cr?.tickers_cobertos ?? '—'))} empresas · ${todos.length} documentos</span></div>
+        <div class="pane-body"><table class="bbg-tbl"><thead><tr><th class="num">Entregue</th><th>Ativo</th><th>Documento</th><th class="num">Referência</th><th class="num">Tom</th></tr></thead><tbody>${linhas || `<tr><td colspan="5" class="empty-msg">${cr ? 'Sem documentos.' : 'Carregando CVM…'}</td></tr>`}</tbody></table>
+        <div class="mut v1630-nota">CVM Dados Abertos (IPE), atualizado em ${E(dataCurta(String(cr?.atualizado_em || '').slice(0, 10)))}. Tom de 0 a 100 contado nas palavras do documento (50 = neutro); ${E(String(cr?.pdfs_analisados ?? '—'))} PDFs lidos.</div></div>
+      </section></div>
+      <div class="dt-desk-col dt-pc-only"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">Entregas por dia</div><div class="pane-tools"><button type="button" class="pbtn" data-fn="ECO">Agenda ECO</button></div></div>
+        <div class="pane-body">${barrasHtml(dias, { fmt: (v) => fmtN(v, 0) })}</div>
+      </section></div>
+    </div>`;
   }
 
   function renderWorkspace() {
@@ -4764,7 +4916,7 @@
         ], nota: 'Alta sustentada do ouro sinaliza hedge contra dívida soberana, geopolítica ou corte de juros reais.' },
         { id: 'selic_corte', nome: 'Curva DI fecha (-15 pb) / Ciclo de cortes', driver: 'COPOM / DI', impacto: [
           ['Small Caps / Imobiliário', 'Alívio financeiro e valuation', 'up', 'IBOV'],
-          ['Utilities / Elétricas', 'Prêmio de dividendos atrativo', 'up', 'ELET3'],
+          ['Utilities / Elétricas', 'Prêmio de dividendos atrativo', 'up', 'AXIA3'],
           ['Ibovespa', 'Expansão de múltiplo P/L', 'up', 'IBOV']
         ], nota: 'Fechamento sustentado da ponta longa do DI depende de ancoragem fiscal e inflação.' }
       ];
@@ -4822,7 +4974,7 @@
                   if (rows.length < 20) return drv ? '<div class="empty-msg" style="padding:10px">Carregando 6 meses do motor do cenário…</div>' : '';
                   const b = rows[0].t, e = rows[rows.length - 1].t;
                   const fmtD = (t) => new Date(t * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
-                  return `<div class="dt-pc-only" style="margin-top:12px"><div class="hs-stats-title" style="margin-bottom:6px">Motor do cenário · ${E(drv)} em 6 meses</div>${svgLinhas([{ rot: drv, cor: '#ffb000', pts: rows.map((x) => [(x.t - b) / Math.max(1, e - b), x.c]) }], { altura: 210, rotY: (v) => fmtN(v, v >= 1000 ? 0 : 2), rotX: [[0, fmtD(b)], [0.5, fmtD((b + e) / 2)], [1, fmtD(e)]] })}</div>`;
+                  return `<div class="dt-pc-only" style="margin-top:12px"><div class="hs-stats-title" style="margin-bottom:6px">Motor do cenário · ${E(drv)} em 6 meses</div>${svgLinhas([{ rot: drv, cor: '#ffb000', pts: rows.map((x) => [(x.t - b) / Math.max(1, e - b), x.c]) }], { altura: 330, rotY: (v) => fmtN(v, v >= 1000 ? 0 : 2), rotX: [[0, fmtD(b)], [0.5, fmtD((b + e) / 2)], [1, fmtD(e)]] })}</div>`;
                 })()}
               </div>
             </div>
@@ -4906,6 +5058,10 @@
     if (state.fn === 'IMAP') { ws.innerHTML = renderImapDesktop(); return; }
     if (state.fn === 'ECST') { ws.innerHTML = renderEcstDesktop(); return; }
     if (state.fn === 'ADR') { ws.innerHTML = renderAdrDesktop(); return; }
+    if (state.fn === 'OMON') { ws.innerHTML = renderOmonDesktop(); return; }
+    if (state.fn === 'EQS') { ws.innerHTML = renderEqsDesktop(); return; }
+    if (state.fn === 'FII') { ws.innerHTML = renderFiiDesktop(); return; }
+    if (state.fn === 'EVTS') { ws.innerHTML = renderEvtsDesktop(); return; }
     if (state.fn === 'WEI') { ws.innerHTML = renderWeiDesktop(); return; }
     if (state.fn === 'CMDS') { ws.innerHTML = renderCmdsDesktop(); return; }
     if (state.fn === 'WCRS') { ws.innerHTML = renderWcrsDesktop(); return; }
@@ -5015,6 +5171,14 @@
         await Promise.allSettled([ensureFred(), ensureFiscal()]);
       } else if (state.fn === 'ADR') {
         await ensureAdrs(force);
+      } else if (state.fn === 'OMON') {
+        await ensureOpcoesB3(normTicker(state.tk));
+      } else if (state.fn === 'EQS') {
+        await ensureFundBr();
+      } else if (state.fn === 'FII') {
+        await ensureFiis();
+      } else if (state.fn === 'EVTS') {
+        await ensureCvmReleases();
       } else if (state.fn === 'FLUXO') {
         await Promise.allSettled([ensureFluxo(force), ensureEwz(force)]);
       } else if (state.fn === 'MAPA') {
@@ -5042,7 +5206,7 @@
         const drv = (CEN_DRIVER[state.cenKey] || [])[0];
         await Promise.allSettled([
           ensureValuationCrises(), ensureCotacoes(force),
-          ensureB3Quotes(['VALE3', 'LREN3', 'SUZB3', 'PETR4', 'PRIO3', 'RENT3', 'ELET3'], force),
+          ensureB3Quotes(['VALE3', 'LREN3', 'SUZB3', 'PETR4', 'PRIO3', 'RENT3', 'AXIA3'], force),
           drv ? loadCandles(drv, '6M', force).then((cd) => { (state.cache.cenVelas || (state.cache.cenVelas = {}))[drv] = slicePeriod(cd?.all || [], '6M'); }) : null
         ]);
       } else if (state.fn === 'PESQ') {
@@ -5062,8 +5226,8 @@
   }
 
   /* ---------- Parser de Comandos Bloomberg ---------- */
-  const FN_SET = new Set(['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FLUXO', 'GEX', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ', 'MOST', 'IMAP', 'ECST', 'ADR']);
-  const FN_ALIASES = { TOP: 'NEWS', CRYPTO: 'CRIPTO', CRIPTOS: 'CRIPTO', WMAP: 'MAPA', MAP: 'MAPA', WIRP: 'COPOM', DIFUT: 'COPOM', GC: 'COPOM', GLCO: 'CMDS', FX: 'WCRS', G: 'GIP', GP: 'GIP', BIB: 'BIBLIOTECA', ESTRATEGIAS: 'BIBLIOTECA', RELACOES: 'REL', CENARIOS: 'CEN', PESQUISA: 'PESQ', HISTORICO: 'HIST', VANNA: 'GEX', CHARM: 'GEX', '0DTE': 'GEX', DEALER: 'GEX', MOV: 'MOST', ALTAS: 'MOST', BAIXAS: 'MOST', HEAT: 'IMAP', CALOR: 'IMAP', ECON: 'ECST', MACRO: 'ECST', ADRS: 'ADR', CORR: 'REL', CORRELACAO: 'REL' };
+  const FN_SET = new Set(['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FLUXO', 'GEX', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ', 'MOST', 'IMAP', 'ECST', 'ADR', 'OMON', 'EQS', 'FII', 'EVTS']);
+  const FN_ALIASES = { TOP: 'NEWS', CRYPTO: 'CRIPTO', CRIPTOS: 'CRIPTO', WMAP: 'MAPA', MAP: 'MAPA', WIRP: 'COPOM', DIFUT: 'COPOM', GC: 'COPOM', GLCO: 'CMDS', FX: 'WCRS', G: 'GIP', GP: 'GIP', BIB: 'BIBLIOTECA', ESTRATEGIAS: 'BIBLIOTECA', RELACOES: 'REL', CENARIOS: 'CEN', PESQUISA: 'PESQ', HISTORICO: 'HIST', VANNA: 'GEX', CHARM: 'GEX', '0DTE': 'GEX', DEALER: 'GEX', MOV: 'MOST', ALTAS: 'MOST', BAIXAS: 'MOST', HEAT: 'IMAP', CALOR: 'IMAP', ECON: 'ECST', MACRO: 'ECST', ADRS: 'ADR', CORR: 'REL', CORRELACAO: 'REL', OPCOES: 'OMON', OPC: 'OMON', SCREENER: 'EQS', FILTRO: 'EQS', FIIS: 'FII', EVENTOS: 'EVTS', RESULTADOS: 'EVTS', CVM: 'EVTS' };
 
   function execCommand(raw) {
     const txt = String(raw || '').trim().toUpperCase();
@@ -5107,7 +5271,7 @@
     try {
       const p = new URLSearchParams();
       p.set('fn', state.fn);
-      if (state.fn === 'GIP' || state.fn === 'FICHA') p.set('tk', state.tk);
+      if (state.fn === 'GIP' || state.fn === 'FICHA' || state.fn === 'OMON') p.set('tk', state.tk);
       if (state.fn === 'BIBLIOTECA') p.set('est', state.bibId);
       if (state.fn === 'HS') { p.set('a', state.hsA); p.set('b', state.hsB); p.set('op', state.hsOp); }
       history.replaceState(null, '', '?' + p.toString());
@@ -5313,6 +5477,14 @@
       renderWorkspace();
       return;
     }
+    const omonTk = t.closest('[data-open-omon]');
+    if (omonTk) { state.tk = normTicker(omonTk.dataset.openOmon); state.omonVenc = null; state.fn = 'OMON'; syncUrl(); loadCurrentView(); return; }
+    const omonV = t.closest('[data-omon-venc]');
+    if (omonV) { state.omonVenc = omonV.dataset.omonVenc; renderWorkspace(); return; }
+    const eqsP = t.closest('[data-eqs-preset]');
+    if (eqsP) { state.eqsPreset = eqsP.dataset.eqsPreset; renderWorkspace(); return; }
+    const fiiT = t.closest('[data-fii-tipo]');
+    if (fiiT) { state.fiiTipo = fiiT.dataset.fiiTipo; renderWorkspace(); return; }
     const extBtn = t.closest('[data-ext-id]');
     if (extBtn) {
       state.extId = extBtn.dataset.extId;

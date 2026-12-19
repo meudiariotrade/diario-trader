@@ -108,3 +108,22 @@ test('v1630 REL com matriz de correlação, CEN com radar e PESQ com desempenho'
   assert.match(texto(pesq), /PETR4 [+-]?\d/);
   assert.doesNotMatch(texto(pesq), /NaN|undefined/);
 });
+
+test('v1630 OMON, EQS, FII e EVTS com os dados públicos do repositório', async () => {
+  const m = await montar();
+  const ler = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'dados-publicos', f), 'utf8'));
+  m.st.cache.opcB3 = { indice: ler('opcoes-b3/indice.json'), PETR4: ler('opcoes-b3/PETR4.json') };
+  m.st.cache.fundBr = ler('fundamentos-complemento-br.json');
+  m.st.cache.fiisBr = ler('fiis.json');
+  m.st.cache.cvmReleases = ler('cvm-releases.json');
+  const omon = texto(await abrir(m, 'PETR4 OMON'));
+  assert.match(omon, /OMON · Grade de opções · PETR4/);
+  assert.match(omon, /Call Compra Venda Último Negócios Strike/);
+  const eqs = texto(await abrir(m, 'EQS'));
+  assert.match(eqs, /EQS · Filtro de ações da B3/);
+  const fii = texto(await abrir(m, 'FII'));
+  assert.match(fii, /DY médio por segmento/);
+  const evts = texto(await abrir(m, 'EVTS'));
+  assert.match(evts, /Resultados e comunicados na CVM/);
+  for (const h of [omon, eqs, fii, evts]) assert.doesNotMatch(h, /NaN|undefined/);
+});
