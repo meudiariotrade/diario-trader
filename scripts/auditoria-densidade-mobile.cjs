@@ -82,6 +82,25 @@ function medir() {
   };
 }
 
+// Estrutura da tela (para achar quem dá o espaçamento): caixas com altura >= 20px até 7 níveis.
+function arvore() {
+  const out = [];
+  const passo = (el, d) => {
+    if (d > 7 || out.length > 400) return;
+    for (const c of el.children) {
+      const r = c.getBoundingClientRect();
+      if (r.height < 20 || r.top > innerHeight * 1.5 || r.bottom < 0) continue;
+      const cs = getComputedStyle(c);
+      if (cs.display === 'none') continue;
+      const cls = String(c.className && c.className.baseVal !== undefined ? c.className.baseVal : c.className).trim().split(/\s+/).slice(0, 4).join('.');
+      out.push('  '.repeat(d) + c.tagName.toLowerCase() + (c.id ? '#' + c.id : '') + (cls ? '.' + cls : '') + ` [${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}] pad(${cs.padding}) mar(${cs.margin}) gap(${cs.gap}) pos(${cs.position}) f${cs.fontSize}` + (c.children.length ? '' : ' "' + (c.textContent || '').trim().slice(0, 24) + '"'));
+      if (!/^(svg|canvas|table|select)$/i.test(c.tagName)) passo(c, d + 1);
+    }
+  };
+  passo(document.body, 0);
+  return out.join('\n');
+}
+
 async function liberarCors(page) {
   await page.route(/workers\.dev|raw\.githubusercontent\.com/, async (route) => {
     try {
@@ -123,6 +142,7 @@ async function auditar(browser, base) {
       }
       const m = await page.evaluate(medir);
       const arq = tela.replace(':', '-') + '.png';
+      fs.writeFileSync(path.join(OUT, tela.replace(':', '-') + '.arvore.txt'), await page.evaluate(arvore));
       await page.screenshot({ path: path.join(OUT, arq) });
       linhas.push({ tela, arq, ...m });
       console.log('densidade', tela, JSON.stringify({ ...m, caixas: m.caixas.slice(0, 6) }));
