@@ -1,0 +1,80 @@
+div#wf-demo-banner [0,0 390x58] pad(8px 16px) mar(0px) gap(normal) pos(static) f13px
+div#splash [0,0 390x844] pad(32px) mar(0px) gap(16px) pos(fixed) f15px
+  img.lg [156,324 82x82] pad(0px) mar(0px 4px 0px 8px) gap(normal) pos(static) f15px ""
+  b [96,422 198x34] pad(0px) mar(0px) gap(normal) pos(static) f28px "Diário de Trader"
+  p.studio-splash-tagline [121,472 148x48] pad(0px) mar(0px) gap(normal) pos(static) f15px
+div#dt393-global-head [0,58 390x91] pad(0px) mar(0px) gap(normal) pos(sticky) f15px
+  header.dt393-topbar [0,58 390x56] pad(8px) mar(0px) gap(6px) pos(static) f15px
+    button.dt393-menubtn [8,66 40x40] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+      svg [17,75 23x23] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+    span.dt393-title [54,75 120x22] pad(0px 0px 0px 2px) mar(0px) gap(normal) pos(static) f17.16px "Início"
+    button.dt954-search-pill [180,66 40x40] pad(0px) mar(0px) gap(5px) pos(static) f12px
+    div.dt393-topactions [226,66 156x40] pad(0px) mar(0px) gap(2px) pos(static) f15px
+      button.v427-eye [226,66 40x40] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+      button [268,66 40x40] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+      button [310,66 40x40] pad(0px) mar(0px) gap(normal) pos(relative) f13.3333px
+      button.dt949-av [354,72 28x28] pad(0px) mar(0px 0px 0px 2px) gap(normal) pos(relative) f12px
+  div#dt815-ctx [0,114 390x34] pad(0px 8px) mar(0px) gap(5px) pos(static) f11px
+    button.dt815-fase.f-fechada [8,116 94x30] pad(0px 6px) mar(0px) gap(normal) pos(relative) f10px "FIM DE SEMANA"
+    button.dt815-st.s-a [333,116 49x30] pad(0px 3px) mar(0px) gap(normal) pos(relative) f11px "Atenção"
+div#app.home-view.ui-standard-screen [0,149 390x2572] pad(8px 16px 96px) mar(0px) gap(normal) pos(static) f15px
+  div.v4-panel [16,161 358x2414] pad(0px) mar(4px 0px 0px) gap(normal) pos(static) f15px
+    div.v4-page.v4-home.v810-home.v829-home [17,162 356x2412] pad(0px) mar(0px) gap(8px) pos(static) f15px
+      div.dt981-bkp [17,162 356x89] pad(8px 12px) mar(0px 0px 8px) gap(8px) pos(static) f12.48px
+        div.dt981-bkp-acts [30,199 149x44] pad(0px) mar(0px) gap(6px) pos(static) f12.48px
+          button.dt975-btn-gold [30,199 113x44] pad(10px 14px) mar(0px) gap(6px) pos(static) f13.5px "Baixar JSON"
+          button.dt981-bkp-x [149,206 30x30] pad(1px 6px) mar(0px) gap(normal) pos(static) f13.3333px "✕"
+      div.v810-modebar [17,268 356x50] pad(4px) mar(0px 0px 8px) gap(8px) pos(static) f15px
+        div.v4-phase.dt975-phase [22,273 226x40] pad(0px) mar(0px) gap(4px) pos(static) f15px
+          button [22,273 73x40] pad(0px 8px) mar(0px) gap(4px) pos(static) f13px
+          button [99,273 73x40] pad(0px 8px) mar(0px) gap(4px) pos(static) f13px
+          button.on [175,273 73x40] pad(0px 8px) mar(0px) gap(4px) pos(static) f13px
+        button.v810-auto.on [256,273 112x40] pad(0px 11px) mar(0px) gap(6px) pos(static) f12px
+      section.v4-summary.v829-kpis [17,334 356x175] pad(0px) mar(0px 0px 8px) gap(normal) pos(static) f15px
+        div.ui-kpis [17,334 356x175] pad(0px) mar(0px) gap(6px) pos(static) f15px
+          div.ui-kpi.dv-skel [17,334 115x85] pad(8px 10px) mar(0px) gap(normal) pos(static) f15px
+            i.dv-sk.dv-sk-v [28,367 67x22] pad(0px) mar(6px 0px 8px) gap(normal) pos(relative) f15px ""
+          div.ui-kpi.dv-skel [138,334 115x85] pad(8px 10px) mar(0px) gap(normal) pos(static) f15px
+            i.dv-sk.dv-sk-v [149,367 67x22] pad(0px) mar(6px 0px 8px) gap(normal) pos(relative) f15px ""
+          div.ui-kpi.dv-skel [258,334 115x85] pad(8px 10px) mar(0px) gap(normal) pos(static) f15px
+            i.dv-sk.dv-sk-v [269,367 67x22] pad(0px) mar(6px 0px 8px) gap(normal) pos(relative) f15px ""
+          div.ui-kpi.dv-skel [17,424 115x85] pad(8px 10px) mar(0px) gap(normal) pos(static) f15px
+            i.dv-sk.dv-sk-v [28,458 67x22] pad(0px) mar(6px 0px 8px) gap(normal) pos(relative) f15px ""
+          div.ui-kpi.dv-skel [138,424 115x85] pad(8px 10px) mar(0px) gap(normal) pos(static) f15px
+            i.dv-sk.dv-sk-v [149,458 67x22] pad(0px) mar(6px 0px 8px) gap(normal) pos(relative) f15px ""
+          div.ui-kpi.dv-skel [258,424 115x85] pad(8px 10px) mar(0px) gap(normal) pos(static) f15px
+            i.dv-sk.dv-sk-v [269,458 67x22] pad(0px) mar(6px 0px 8px) gap(normal) pos(relative) f15px ""
+      section.dt670-opening [17,529 356x88] pad(8px 12px) mar(4px 0px 8px) gap(normal) pos(static) f13px
+        header.dt670-head [30,538 330x70] pad(0px) mar(0px) gap(12px) pos(static) f13px
+          div [30,538 294x70] pad(0px) mar(0px) gap(normal) pos(static) f13px
+      div#mtv-pulso-home [17,633 356x70] pad(0px) mar(0px) gap(normal) pos(static) f15px
+        div.mtv-radar [17,633 356x60] pad(9px 11px) mar(0px 0px 10px) gap(6px 8px) pos(static) f15px
+          button.mtv-rchip [29,643 252x40] pad(3px 10px) mar(0px) gap(5px) pos(static) f12px
+      div#mtv-inicio.mtv-inicio [17,711 356x516] pad(0px) mar(0px 0px 12px) gap(12px) pos(static) f15px
+        div.mtv-tvslot [17,711 356x397] pad(0px) mar(0px) gap(normal) pos(static) f15px
+          section#mtv-tv.card.mtv-tv [17,717 356x385] pad(12px) mar(6px 0px) gap(normal) pos(static) f15px
+            div.mtv-tvtopo [30,730 330x163] pad(0px) mar(0px) gap(8px) pos(static) f15px
+              b [98,730 106x23] pad(0px) mar(0px) gap(normal) pos(static) f15px "TV de Mercado"
+              div.mtv-canais [30,761 330x132] pad(0px) mar(0px) gap(6px) pos(static) f15px
+            div.mtv-tela [30,903 330x186] pad(0px) mar(10px 0px 0px) gap(normal) pos(relative) f15px
+              button.mtv-play [31,904 328x184] pad(1px 6px) mar(0px) gap(6px) pos(absolute) f16px
+        div.mtv-mesaslot [17,1120 356x107] pad(0px) mar(0px) gap(normal) pos(static) f15px
+          section#mtv-mesa.card.mtv-mesa [17,1126 356x95] pad(12px) mar(6px 0px) gap(normal) pos(static) f15px
+      div.ui-split.v829-split [17,1259 356x1315] pad(0px) mar(12px 0px 0px) gap(12px) pos(static) f15px
+        div.ui-main [17,1259 356x1237] pad(0px) mar(0px) gap(12px) pos(static) f15px
+          section.v4-card.v4-iacard.dt975-iacard [17,1259 356x913] pad(12px) mar(0px) gap(normal) pos(static) f15px
+div#ptr [175,-4 38x38] pad(0px) mar(0px 0px 0px -20px) gap(normal) pos(fixed) f18px
+  span [190,1 9x28] pad(0px) mar(0px) gap(normal) pos(static) f18px "↓"
+nav#v4-bnav [0,779 390x65] pad(8px) mar(0px) gap(normal) pos(fixed) f15px
+  button.on [8,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [29,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [70,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [91,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [133,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [153,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [195,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [216,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [257,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [278,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [320,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [340,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px

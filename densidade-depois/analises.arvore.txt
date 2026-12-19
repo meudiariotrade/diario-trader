@@ -1,0 +1,102 @@
+div#wf-demo-banner [0,0 390x58] pad(8px 16px) mar(0px) gap(normal) pos(static) f13px
+div#splash [0,0 390x844] pad(32px) mar(0px) gap(16px) pos(fixed) f15px
+  img.lg [156,324 82x82] pad(0px) mar(0px 4px 0px 8px) gap(normal) pos(static) f15px ""
+  b [96,422 198x34] pad(0px) mar(0px) gap(normal) pos(static) f28px "Diário de Trader"
+  p.studio-splash-tagline [121,472 148x48] pad(0px) mar(0px) gap(normal) pos(static) f15px
+div#dt393-global-head [0,58 390x91] pad(0px) mar(0px) gap(normal) pos(sticky) f15px
+  header.dt393-topbar [0,58 390x56] pad(8px) mar(0px) gap(6px) pos(static) f15px
+    button.dt393-menubtn [8,66 40x40] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+      svg [17,75 23x23] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+    span.dt393-title [54,75 120x22] pad(0px 0px 0px 2px) mar(0px) gap(normal) pos(static) f17.16px "Research"
+    button.dt954-search-pill [180,66 40x40] pad(0px) mar(0px) gap(5px) pos(static) f12px
+    div.dt393-topactions [226,66 156x40] pad(0px) mar(0px) gap(2px) pos(static) f15px
+      button.v427-eye [226,66 40x40] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+      button [268,66 40x40] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+      button [310,66 40x40] pad(0px) mar(0px) gap(normal) pos(relative) f13.3333px
+      button.dt949-av [354,72 28x28] pad(0px) mar(0px 0px 0px 2px) gap(normal) pos(relative) f12px
+  div#dt815-ctx [0,114 390x34] pad(0px 8px) mar(0px) gap(5px) pos(static) f11px
+    button.dt815-fase.f-fechada [8,116 94x30] pad(0px 6px) mar(0px) gap(normal) pos(relative) f10px "FIM DE SEMANA"
+    button.dt815-st.s-a [333,116 49x30] pad(0px 3px) mar(0px) gap(normal) pos(relative) f11px "Atenção"
+div#app.ui-standard-screen [0,149 390x1105] pad(8px 16px 96px) mar(0px) gap(normal) pos(static) f15px
+  section#dt393-workspace.dt393-workspace [16,157 358x1001] pad(0px) mar(0px) gap(normal) pos(static) f15px
+    div.dt393-native.dt395-native-analises [16,157 358x1001] pad(0px) mar(0px) gap(10px) pos(static) f15px
+      main#an-root.an-page [16,157 358x1001] pad(10px 0px 170px) mar(0px) gap(normal) pos(static) f14px
+        div.an-screener-switch [16,167 358x51] pad(0px) mar(0px 0px 8px) gap(normal) pos(static) f14px
+          div.an-subs.an830-bar [16,167 358x51] pad(0px) mar(0px) gap(8px) pos(static) f14px
+            div.an830-seg [16,167 316x50] pad(4px) mar(0px) gap(2px) pos(relative) f14px
+              button [21,172 84x40] pad(10px 10px 11px) mar(0px) gap(normal) pos(relative) f12px "Rankings"
+              button [107,172 62x40] pad(10px 10px 11px) mar(0px) gap(normal) pos(relative) f12px "Radar"
+              button [171,172 72x40] pad(10px 10px 11px) mar(0px) gap(normal) pos(relative) f12px "Técnico"
+              button [245,172 119x40] pad(10px 10px 11px) mar(0px) gap(normal) pos(relative) f12px "Teses & Quant"
+              button [366,172 71x40] pad(10px 10px 11px) mar(0px) gap(normal) pos(relative) f12px "Opções"
+              button.selected [440,172 84x40] pad(10px 10px 11px) mar(0px) gap(normal) pos(relative) f12px "Conselho"
+            button.an881-guia-btn [340,172 32x40] pad(0px) mar(0px) gap(normal) pos(static) f13px "?"
+        div.an-conselho-bar [16,226 358x55] pad(4px 0px 6px) mar(0px 0px 6px) gap(6px) pos(static) f14px
+          button.an-c-pill.on [16,230 105x45] pad(6px 10px) mar(0px) gap(8px) pos(static) f13.3333px
+            span.an-mono.sm [27,239 28x28] pad(0px) mar(0px) gap(normal) pos(static) f12px "G"
+            span [63,237 47x31] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+          button.an-c-pill [127,230 105x45] pad(6px 10px) mar(0px) gap(8px) pos(static) f13.3333px
+            span.an-mono.sm [138,239 28x28] pad(0px) mar(0px) gap(normal) pos(static) f12px "H"
+            span [174,237 47x31] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+          button.an-c-pill [239,230 118x45] pad(6px 10px) mar(0px) gap(8px) pos(static) f13.3333px
+            span.an-mono.sm [250,239 28x28] pad(0px) mar(0px) gap(normal) pos(static) f12px "L"
+            span [286,237 60x31] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+          button.an-c-pill [363,230 103x45] pad(6px 10px) mar(0px) gap(8px) pos(static) f13.3333px
+            span.an-mono.sm [374,239 28x28] pad(0px) mar(0px) gap(normal) pos(static) f12px "M"
+            span [410,237 45x31] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+          button.an-c-pill [472,230 118x45] pad(6px 10px) mar(0px) gap(8px) pos(static) f13.3333px
+            span.an-mono.sm [483,239 28x28] pad(0px) mar(0px) gap(normal) pos(static) f12px "Mk"
+            span [519,237 60x31] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+          button.an-c-pill [597,230 113x45] pad(6px 10px) mar(0px) gap(8px) pos(static) f13.3333px
+            span.an-mono.sm [608,239 28x28] pad(0px) mar(0px) gap(normal) pos(static) f12px "S"
+            span [644,237 55x31] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+          button.an-c-pill [715,230 111x45] pad(6px 10px) mar(0px) gap(8px) pos(static) f13.3333px
+            span.an-mono.sm [726,239 28x28] pad(0px) mar(0px) gap(normal) pos(static) f12px "Da"
+            span [762,237 53x31] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+          button.an-c-pill [833,230 91x45] pad(6px 10px) mar(0px) gap(8px) pos(static) f13.3333px
+            span.an-mono.sm [844,239 28x28] pad(0px) mar(0px) gap(normal) pos(static) f12px "D"
+            span [880,237 33x31] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+          button.an-c-pill [929,230 146x45] pad(6px 10px) mar(0px) gap(8px) pos(static) f13.3333px
+            span.an-mono.sm [940,239 28x28] pad(0px) mar(0px) gap(normal) pos(static) f12px "✦"
+            span [976,237 88x31] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+          button.an-c-pill [1081,230 120x45] pad(6px 10px) mar(0px) gap(8px) pos(static) f13.3333px
+            span.an-mono.sm [1092,239 28x28] pad(0px) mar(0px) gap(normal) pos(static) f12px "×"
+            span [1128,237 62x31] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+          button.an-c-pill [1208,230 144x45] pad(6px 10px) mar(0px) gap(8px) pos(static) f13.3333px
+            span.an-mono.sm [1219,239 28x28] pad(0px) mar(0px) gap(normal) pos(static) f12px "✦"
+            span [1255,237 86x31] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+          button.an-c-pill [1357,230 138x45] pad(6px 10px) mar(0px) gap(8px) pos(static) f13.3333px
+            span.an-mono.sm [1368,239 28x28] pad(0px) mar(0px) gap(normal) pos(static) f12px "H"
+            span [1404,237 80x31] pad(0px) mar(0px) gap(normal) pos(static) f13.3333px
+        header.an-header.an-conselho-hero [16,287 358x111] pad(10px 12px) mar(0px 0px 8px) gap(10px) pos(static) f14px
+          span.an-mono.lg [29,323 40x40] pad(0px) mar(0px) gap(normal) pos(static) f21px "G"
+          div [79,298 282x89] pad(0px) mar(0px) gap(normal) pos(static) f14px
+            p.an-kicker [79,298 282x36] pad(0px) mar(0px) gap(normal) pos(static) f11px "O CONSELHO · ANALISTA FU"
+            h1#an-title [79,336 282x22] pad(0px) mar(2px 0px 0px) gap(normal) pos(static) f18px "Graham — Dossiê de Empre"
+            p [79,366 282x21] pad(0px) mar(8px 0px 0px) gap(normal) pos(static) f13px "Balanços, valuation e ma"
+        div.an-layout [16,406 358x582] pad(0px) mar(0px) gap(10px) pos(static) f14px
+          div.an-main [16,406 358x582] pad(0px) mar(0px) gap(normal) pos(static) f14px
+            section.an-section.an-briefing [16,406 358x41] pad(10px 14px) mar(0px 0px 18px) gap(14px) pos(static) f14px
+            section.an-section.an-compose [16,465 358x309] pad(16px) mar(0px 0px 18px) gap(normal) pos(static) f14px
+              form#an-form [33,482 324x206] pad(0px) mar(0px) gap(normal) pos(static) f14px
+              p.an-notice [33,701 324x43] pad(0px) mar(13px 0px) gap(normal) pos(static) f13px "Demonstração: pesquisas "
+            p.an-empty-slim [16,792 358x59] pad(8px 12px) mar(0px) gap(normal) pos(static) f12.5px
+            details#an-history-drawer.an-history.an-section.an-history-drawer [16,851 358x64] pad(10px 0px) mar(0px 0px 18px) gap(normal) pos(static) f14px
+              summary.an-history-summary [17,862 356x42] pad(12px 14px) mar(0px) gap(normal) pos(static) f13.5px
+              div.an-history-body [17,904 356x164] pad(8px 12px 10px) mar(0px) gap(8px) pos(static) f14px
+            p.an-disclaimer [16,933 358x40] pad(0px) mar(16px 0px) gap(normal) pos(static) f12px "Análise com fins educaci"
+div#ptr [175,-4 38x38] pad(0px) mar(0px 0px 0px -20px) gap(normal) pos(fixed) f18px
+  span [190,1 9x28] pad(0px) mar(0px) gap(normal) pos(static) f18px "↓"
+nav#v4-bnav [0,779 390x65] pad(8px) mar(0px) gap(normal) pos(fixed) f15px
+  button [8,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [29,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [70,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [91,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [133,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [153,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button.on [195,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [216,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [257,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [278,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
+  button [320,788 62x48] pad(2px 4px) mar(0px) gap(2px) pos(relative) f13px
+    svg [340,793 21x21] pad(0px) mar(0px) gap(normal) pos(static) f13px
