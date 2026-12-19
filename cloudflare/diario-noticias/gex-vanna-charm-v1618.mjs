@@ -246,7 +246,9 @@ export function calcularGexVannaCharm(contratos, spot, opcoes = {}) {
     }
   }
 
-  const regime = netGex >= 0 ? 'LONG Γ' : 'SHORT Γ';
+  // v1636: sem nenhum contrato com peso não existe regime; antes caía em LONG Γ com $0.
+  const semDados = contratosUsados === 0;
+  const regime = semDados ? 'SEM DADOS' : netGex >= 0 ? 'LONG Γ' : 'SHORT Γ';
   // Charm negativo (lóbulo à esquerda) => dealers COMPRAM futuros conforme o tempo passa
   const clockDir = netCharm < 0 ? 'BUY' : netCharm > 0 ? 'SELL' : 'NEUTRAL';
   const clockUsdHora = Math.round(Math.abs(netCharm) / 6.5);
@@ -262,7 +264,9 @@ export function calcularGexVannaCharm(contratos, spot, opcoes = {}) {
   };
 
   const partes = [];
-  partes.push(
+  if (semDados) {
+    partes.push(`${ativo}: sem contratos com Open Interest ou volume nesta janela, então não há leitura de regime.`);
+  } else partes.push(
     regime === 'LONG Γ'
       ? `${ativo} em regime LONG Γ (${fmtB(netGex)}): dealers absorvem oscilações e o mercado tende a travar/colar nos maiores strikes.`
       : `${ativo} em regime SHORT Γ (${fmtB(netGex)}): dealers perseguem o movimento e rompimentos tendem a ganhar velocidade.`
@@ -327,6 +331,7 @@ export function gerarOpiniaoReal(calc) {
   const fmtK = (v) => (v != null && Number.isFinite(+v) ? (+v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '—');
 
   const { ativo, spot, regime, net_gex, net_vanna, net_charm, clock, niveis, strikes = [] } = calc;
+  if (!strikes.length || regime === 'SEM DADOS') return opiniaoSemDados(ativo, spot, fmtK);
   const cw = niveis?.call_wall;
   const pw = niveis?.put_wall;
   const flip = niveis?.gamma_flip;
@@ -407,6 +412,23 @@ export function gerarOpiniaoReal(calc) {
   };
 }
 
+/** v1636: opinião quando não há contrato com OI ou volume (não inventa regime com $0). */
+export function opiniaoSemDados(ativo, spot, fmtK = (v) => String(v)) {
+  const manchete = `${ativo}: sem contratos com Open Interest ou volume nesta janela, então não há regime para ler agora.`;
+  const pilares = {
+    fechamento: 'Sem paredes de gamma calculadas: falta Open Interest ou volume nos vencimentos desta janela.',
+    relogio: 'Fluxo do relógio (Charm) não calculado sem contratos.',
+    vanna: 'Vanna não calculado sem contratos.',
+    invalidacao: 'Toque em Atualizar no próximo pregão ou escolha Todos (≤45d).',
+  };
+  return {
+    vies: 'SEM DADOS',
+    manchete,
+    faixa: null,
+    pilares,
+    texto_post: [`$${ativo} · Leitura GEX / Vanna & Charm (Spot ${fmtK(spot)})`, '', manchete].join('\n'),
+  };
+}
 
 async function buscarSpot(cfg, fetcher = fetch) {
   try {
@@ -437,6 +459,47 @@ async function buscarSpot(cfg, fetcher = fetch) {
   return null;
 }
 
+/** v1636: o contrato ainda vale? Vence no fechamento de NY (21:00 UTC) do dia do vencimento. */
+export function contratoVivo(c, agora = Date.now()) {
+  const expMs = Date.parse(`${c?.venc}T21:00:00Z`);
+  return Number.isFinite(expMs) && expMs > agora;
+}
+
+/** v1636: há algum contrato com Open Interest ou volume para pesar o cálculo? */
+export function temPeso(contratos) {
+  return Array.isArray(contratos) && contratos.some((c) => num(c.oi) > 0 || num(c.vol) > 0);
+}
+
+const DIAS_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+
+/** v1636: pregão regular de NY (9h30 às 16h, seg a sex). Feriados não entram: sem volume, o Cboe cobre. */
+export function sessaoEua(agora = Date.now()) {
+  const partes = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short',
+  }).formatToParts(new Date(agora)).map((p) => [p.type, p.value]));
+  const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(partes.weekday);
+  const min = Number(partes.hour) * 60 + Number(partes.minute);
+  const hoje = `${partes.year}-${partes.month}-${partes.day}`;
+  const fimDeSemana = dow === 0 || dow === 6;
+  const aberto = !fimDeSemana && min >= 570 && min < 960;
+  // Último pregão completo: hoje depois das 16h; senão o dia útil anterior.
+  const base = new Date(`${hoje}T12:00:00Z`);
+  if (fimDeSemana || min < 960) {
+    do { base.setUTCDate(base.getUTCDate() - 1); } while ([0, 6].includes(base.getUTCDay()));
+  }
+  const ultimo = base.toISOString().slice(0, 10);
+  return {
+    aberto,
+    motivo: aberto ? null : fimDeSemana ? 'fim de semana' : 'fora do horário do pregão',
+    hoje,
+    ultimo_pregao: ultimo,
+    ultimo_pregao_txt: `${DIAS_SEMANA[base.getUTCDay()]} ${ultimo.slice(8, 10)}/${ultimo.slice(5, 7)}`,
+  };
+}
+
+const ddmm = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : String(iso || ''));
+
 function dataNum(ms) {
   return Number(new Date(ms).toISOString().slice(0, 10).replace(/-/g, ''));
 }
@@ -466,6 +529,7 @@ async function buscarCadeiaTV(cfg, spot, dteModo, fetcher = fetch, agora = Date.
   const simbolos = Array.isArray(cfg.opts) && cfg.opts.length ? cfg.opts : [cfg.tv];
 
   let ultimoErro = null;
+  let semPeso = null; // v1636: lista sem OI/volume fica de reserva; tenta o próximo símbolo (SPX tem dois)
   for (const simbolo of simbolos) {
     const body = {
       filter: [
@@ -496,6 +560,7 @@ async function buscarCadeiaTV(cfg, spot, dteModo, fetcher = fetch, agora = Date.
       const venc = ymd(d[1]);
       const t = d[2] === 'call' ? 'C' : d[2] === 'put' ? 'P' : null;
       if (!(k > 0) || !venc || !t) continue;
+      if (!contratoVivo({ venc }, agora)) continue; // v1636: vencimento que já expirou não entra
       out.push({
         k,
         venc,
@@ -510,8 +575,10 @@ async function buscarCadeiaTV(cfg, spot, dteModo, fetcher = fetch, agora = Date.
         oi: num(d[10]),
       });
     }
-    if (out.length) return out;
+    if (out.length && temPeso(out)) return out;
+    if (out.length && !semPeso) semPeso = out;
   }
+  if (semPeso) return semPeso;
   if (ultimoErro) throw ultimoErro;
   return [];
 }
@@ -542,6 +609,7 @@ async function buscarCadeiaCboe(cfg, spot, dteModo, fetcher = fetch, agora = Dat
     if (roots.size && !roots.has(occ.root)) continue;
     if (occ.k < minK || occ.k > maxK) continue;
     if (occ.expNum < de || occ.expNum > ate) continue;
+    if (!contratoVivo(occ, agora)) continue; // v1636
     out.push({
       k: occ.k,
       venc: occ.venc,
@@ -560,30 +628,61 @@ async function buscarCadeiaCboe(cfg, spot, dteModo, fetcher = fetch, agora = Dat
 }
 
 async function obterCadeiaComFallback(cfg, spot, dteModo, fetcher, agora) {
+  const FONTE_TV = 'TradingView · OPRA (atraso 15 min) + Black-Scholes';
+  const FONTE_CBOE = 'Cboe Delayed Quotes (atraso 15 min) + Black-Scholes';
   let errTv = null;
+  let tv = [];
   try {
-    const tv = await buscarCadeiaTV(cfg, spot, dteModo, fetcher, agora);
-    if (tv.length) {
-      return { contratos: tv, fonte: 'TradingView · OPRA (atraso 15 min) + Black-Scholes', spotCboe: null };
-    }
+    tv = await buscarCadeiaTV(cfg, spot, dteModo, fetcher, agora);
+    // v1636: no fim de semana o volume do dia zera e o TradingView não traz OI.
+    // Só fica com o TradingView se houver peso; senão tenta o Cboe (OI e volume da última sessão).
+    if (tv.length && temPeso(tv)) return { contratos: tv, fonte: FONTE_TV, spotCboe: null };
   } catch (e) {
     errTv = e;
   }
 
   let errCboe = null;
+  let cb = { contratos: [], spotCboe: null };
   try {
-    const cb = await buscarCadeiaCboe(cfg, spot, dteModo, fetcher, agora);
-    if (cb.contratos.length) {
-      return { contratos: cb.contratos, fonte: 'Cboe Delayed Quotes (atraso 15 min) + Black-Scholes', spotCboe: cb.spotCboe };
+    cb = await buscarCadeiaCboe(cfg, spot, dteModo, fetcher, agora);
+    if (cb.contratos.length && temPeso(cb.contratos)) {
+      return { contratos: cb.contratos, fonte: FONTE_CBOE, spotCboe: cb.spotCboe };
     }
   } catch (e) {
     errCboe = e;
   }
 
+  if (tv.length) return { contratos: tv, fonte: FONTE_TV, spotCboe: cb.spotCboe };
+  if (cb.contratos.length) return { contratos: cb.contratos, fonte: FONTE_CBOE, spotCboe: cb.spotCboe };
   if (errTv && errCboe) {
     throw new Error(`${errTv.message} / ${errCboe.message}`);
   }
-  return { contratos: [], fonte: 'TradingView · OPRA (atraso 15 min) + Black-Scholes', spotCboe: null };
+  return { contratos: [], fonte: FONTE_TV, spotCboe: cb.spotCboe };
+}
+
+function quandoTxt(iso) {
+  const ms = Date.parse(iso || '');
+  if (!Number.isFinite(ms)) return 'data desconhecida';
+  return new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+/** v1636: frase para a tela quando NY está fechado ou a janela pedida foi trocada. */
+export function montarAviso(pregao, dtePedido, dteUsado, vencUsados, temStrikes) {
+  const fechado = !!(pregao && !pregao.aberto);
+  const trocou = !!(dteUsado && dtePedido && dteUsado !== dtePedido);
+  if (!fechado && !trocou && temStrikes) return null;
+  const venc = (vencUsados || []).map(ddmm);
+  const pl = venc.length > 1;
+  const frases = [];
+  if (fechado && temStrikes) {
+    frases.push(`FECHADO · sem pregão em NY agora (${pregao.motivo}). Usando Open Interest e volume do último pregão (${pregao.ultimo_pregao_txt})${venc.length ? ` e ${pl ? 'os próximos vencimentos' : 'o próximo vencimento'} ${venc.join(' e ')}` : ''}.`);
+  } else if (fechado) {
+    frases.push(`FECHADO · sem pregão em NY agora (${pregao.motivo}) e sem contratos com Open Interest ou volume nesta janela.`);
+  } else if (!temStrikes) {
+    frases.push('Sem contratos com Open Interest ou volume nesta janela.');
+  }
+  if (trocou && temStrikes) frases.push(`Sem contratos na janela escolhida: mostrando Todos (≤45d)${!fechado && venc.length ? `, a partir de ${venc[0]}` : ''}.`);
+  return frases.join(' ');
 }
 
 export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = fetch) {
@@ -596,7 +695,7 @@ export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = 
   }
   const dteValido = ['0dte', '0-1', '1-5', 'all'].includes(dte) ? dte : '0-1';
   const cache = globalThis.caches?.default;
-  const ck = new Request(`${url.origin}/v1/gex-flow?ativo=${ativo}&dte=${dteValido}&v=1621`);
+  const ck = new Request(`${url.origin}/v1/gex-flow?ativo=${ativo}&dte=${dteValido}&v=1636`);
   if (cache) {
     const hit = await cache.match(ck);
     if (hit) return responderJson(await hit.json(), req, env, 200, 'public, max-age=60');
@@ -615,14 +714,21 @@ export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = 
     let contratos = res.contratos;
     let fonte = res.fonte;
     let dteUsado = dteValido;
-    if (!contratos.length && dteValido !== 'all') {
+    // v1636: também amplia quando há contratos mas nenhum tem OI ou volume (fim de semana)
+    if (!temPeso(contratos) && dteValido !== 'all') {
       const resAll = await obterCadeiaComFallback(cfg, spot, 'all', fetcher, agora);
-      contratos = resAll.contratos;
-      fonte = resAll.fonte;
-      dteUsado = 'all';
+      if (resAll.contratos.length && (temPeso(resAll.contratos) || !contratos.length)) {
+        contratos = resAll.contratos;
+        fonte = resAll.fonte;
+        dteUsado = 'all';
+      }
     }
 
-    const vencimentos = [...new Set(contratos.map((c) => c.venc))].sort();
+    // v1636: vencimentos já expirados ficam de fora (no sábado o de sexta ainda vinha)
+    contratos = contratos.filter((c) => contratoVivo(c, agora));
+    // Foca nos vencimentos que têm OI ou volume; sem nenhum, mostra a lista toda
+    const comPeso = contratos.filter((c) => num(c.oi) > 0 || num(c.vol) > 0);
+    const vencimentos = [...new Set((comPeso.length ? comPeso : contratos).map((c) => c.venc))].sort();
     // Se o usuário pediu 0dte ou 0-1, foca nos 1-2 vencimentos mais próximos disponíveis
     let filtrados = contratos;
     if (dteValido === '0dte' && vencimentos.length) {
@@ -631,6 +737,7 @@ export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = 
       const top2 = new Set(vencimentos.slice(0, 2));
       filtrados = contratos.filter((c) => top2.has(c.venc));
     }
+    const vencUsados = [...new Set(filtrados.map((c) => c.venc))].sort();
 
     const calc = calcularGexVannaCharm(filtrados, spot, {
       agora,
@@ -640,6 +747,7 @@ export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = 
       faixaPct: cfg.faixaPct,
     });
 
+    const pregao = sessaoEua(agora);
     const body = {
       ok: true,
       gerado: new Date(agora).toISOString(),
@@ -649,13 +757,28 @@ export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = 
       dte_pedido: dteValido,
       dte_usado: dteUsado,
       vencimentos: vencimentos.slice(0, 8),
+      pregao,
+      aviso: montarAviso(pregao, dteValido, dteUsado, vencUsados, calc.strikes.length > 0),
       ...calc,
     };
 
+    // v1636: último resultado bom fica guardado no cache do Worker por 5 dias.
+    const ckUltimo = new Request(`${url.origin}/v1/gex-flow?ativo=${ativo}&dte=${dteValido}&ultimo=1636`);
     if (cache && calc.strikes.length) {
       await cache.put(ck, new Response(JSON.stringify(body), {
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' },
       }));
+      await cache.put(ckUltimo, new Response(JSON.stringify(body), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=432000' },
+      })).catch(() => {});
+    } else if (cache && !calc.strikes.length) {
+      const velho = await cache.match(ckUltimo).catch(() => null);
+      const salvo = velho ? await velho.json().catch(() => null) : null;
+      if (salvo?.strikes?.length) {
+        salvo.ultimo_salvo = true;
+        salvo.aviso = `FECHADO · sem contratos com Open Interest ou volume agora. Mostrando a última leitura salva (${quandoTxt(salvo.gerado)}).`;
+        return responderJson(salvo, req, env, 200, 'public, max-age=60');
+      }
     }
     return responderJson(body, req, env, 200, 'public, max-age=60');
   } catch (err) {
