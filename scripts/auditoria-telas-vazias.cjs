@@ -7,7 +7,7 @@ const path = require('node:path');
 const { withApp } = require('../tests/helpers/app.cjs');
 
 const OUT = path.resolve(__dirname, '..', process.env.SAIDA || 'test-results/vazios');
-const FNS = ['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FLUXO', 'GEX', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ', 'MOST', 'IMAP', 'ECST', 'ADR', 'OMON', 'EQS', 'FII', 'EVTS'];
+const FNS = ['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FLUXO', 'GEX', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ', 'MOST', 'IMAP', 'ECST', 'ADR', 'OMON', 'EQS', 'FII', 'EVTS', 'HP', 'VAP', 'QR', 'HVT', 'BETA', 'SI', 'HDS', 'CACS', 'GF', 'TRA', 'MGMT', 'ESG', 'CRPR', 'MEMB', 'WPE', 'CDR', 'ECDR', 'MA'];
 const ABAS_APP = (process.env.ABAS_APP || 'home,dia,trades,stats,mercado,estudos,carteiras,opc,live,swing,rev,ativos,regras,livro,conta,analise,imposto,carreira,mercado:mc').split(',');
 const EXTRA_FNS = (process.env.FNS_EXTRAS || '').split(',').map((s) => s.trim()).filter(Boolean);
 

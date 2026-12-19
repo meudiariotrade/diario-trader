@@ -417,5 +417,6 @@
   }
   return {ok:!violacoes.length,violacoes};
  }
- root.DiarioEstadoMercado=Object.freeze({SESSOES,instrumento,chave,estado,classificar,comparar,leitura,mercadosAbertos,vistaEuaDoDia,paraNarrativa,validarTexto,registrar,reversao,REGRAS_EDITORIAIS,catalogo:()=>Object.keys(CAT),version:1474});
+ root.DiarioEstadoMercado=Object.freeze({SESSOES,instrumento,chave,estado,classificar,comparar,leitura,mercadosAbertos,vistaEuaDoDia,paraNarrativa,validarTexto,registrar,reversao,REGRAS_EDITORIAIS,catalogo:()=>Object.keys(CAT),
+  /* v1644: calendários das praças estrangeiras para a tela CDR do Terminal (só leitura). */ calendarios:()=>CAL_EXT,version:1474});
 })(typeof window!=='undefined'?window:globalThis);

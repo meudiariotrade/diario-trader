@@ -168,6 +168,9 @@ function vlmoSaida(m) {
 const EVENTOS = [
   ['Recompra', /recompra|aquisicao de (suas )?(proprias )?acoes|negociacao com (acoes|valores mobiliarios) de (sua )?propria emissao|acoes em tesouraria/],
   ['Cancelamento de ações', /cancelamento de acoes/],
+  // v1644: notas de crédito e fusões e aquisições (telas CRPR e MA do Terminal).
+  ['Rating', /\brating\b|classificacao de risco|agencia de classificacao|moody|fitch|standard ?(&|and) ?poor/],
+  ['Fusões e aquisições', /\bfusao\b|incorporacao (de|da|do)|aquisicao (de|da|do) (participacao|controle|empresa|companhia|sociedade|ativos?|totalidade|acoes de emissao d)|alienacao (de|da|do)|venda (de|da|do) (participacao|controle|ativos?|subsidiaria|empresa)|combinacao de negocios|\bcisao\b|joint.?venture|oferta publica (de|para) aquisicao|desinvestimento/],
   ['Desdobramento', /desdobr/],
   ['Grupamento', /grupament|agrupament|inplit/],
   ['Bonificação', /bonifica/],
@@ -229,6 +232,36 @@ function debentures(zip, cnpjs, saida, hoje) {
       (saida.get(c) || saida.set(c, []).get(c)).push(reg);
     }
   }
+}
+
+/* ---------- v1644 · CVM Ofertas: ações, units e recibos (tela ECDR do Terminal) ---------- */
+function ofertasAcoes(zip, saida, hoje) {
+  const tresAnos = String(Number(hoje.slice(0, 4)) - 3) + hoje.slice(4);
+  for (const nome of zip.nomes.filter((n) => /\.csv$/i.test(n))) {
+    let txt; try { txt = zip.ler(nome, 'windows-1252'); } catch { continue; }
+    const cab = cabecalho(txt);
+    const C = {
+      cnpj: coluna(cab, /cnpj.?emissor|^cnpj$/), emissor: coluna(cab, /nome.?emissor|^emissor$|razao.?social/), tipo: coluna(cab, /valor.?mobiliario|tipo.?ativo|^ativo$/),
+      data: coluna(cab, /data.?(registro|inicio|emissao)/), valor: coluna(cab, /valor.?total|volume/), ini: coluna(cab, /oferta.?inicial|^ipo$/),
+      oferta: coluna(cab, /tipo.?oferta|modalidade/), rito: coluna(cab, /rito/), sit: coluna(cab, /situacao|status/),
+    };
+    if (!C.cnpj || !C.tipo || !C.data) continue;
+    for (const r of linhas(txt)) {
+      const t = norm(r[C.tipo]);
+      if (!/\bacoes\b|\bacao\b|\bunits?\b|certificado de deposito de acoes|recibo/.test(t) || /debentur|fundo|cotas?\b|cri\b|cra\b|nota comercial/.test(t)) continue;
+      const d = L.dataIso(r[C.data]); if (!d || d < tresAnos) continue;
+      const ini = norm(r[C.ini]);
+      saida.push(limpa({
+        d, cnpj: cnpj(r[C.cnpj]) || undefined, emissor: String(r[C.emissor] || '').replace(/\s+/g, ' ').trim().slice(0, 70),
+        ativo: String(r[C.tipo] || '').trim().slice(0, 40), valor: r0(numero(r[C.valor])), ipo: /^(s|sim|true|1)$/.test(ini) || undefined,
+        tipo: String(r[C.oferta] || '').trim().slice(0, 40), rito: String(r[C.rito] || '').trim().slice(0, 30), situacao: String(r[C.sit] || '').trim().slice(0, 30),
+      }));
+    }
+  }
+}
+function ofertasSaida(ls) {
+  const vistos = new Set();
+  return ls.sort((a, b) => b.d.localeCompare(a.d)).filter((o) => { const k = (o.cnpj || o.emissor) + o.d + (o.valor || ''); if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, 200);
 }
 
 /* ---------- B3 Empresas Listadas ---------- */
@@ -327,10 +360,13 @@ async function main() {
   console.log('IPE companhias com eventos:', evs.size);
 
   // 4) Debêntures em circulação (CVM Ofertas).
-  const deb = new Map();
+  const deb = new Map(), ofs = [];
   for (const u of [CVM + '/OFERTA/DISTRIB/DADOS/oferta_distribuicao.zip']) {
-    try { const zip = await L.baixarZip(u); if (AMOSTRA) console.log('Ofertas arquivos:', zip.nomes.join(', ')); debentures(zip, listados, deb, hoje); } catch (e) { advert.push('Ofertas: ' + e.message); }
+    try { const zip = await L.baixarZip(u); if (AMOSTRA) console.log('Ofertas arquivos:', zip.nomes.join(', ')); debentures(zip, listados, deb, hoje); ofertasAcoes(zip, ofs, hoje); } catch (e) { advert.push('Ofertas: ' + e.message); }
   }
+  const ofertas = ofertasSaida(ofs);
+  console.log('Ofertas de ações (3 anos):', ofertas.length, 'IPOs:', ofertas.filter((o) => o.ipo).length);
+  if (AMOSTRA) console.log('Ofertas de ações amostra:', JSON.stringify(ofertas.slice(0, 5)));
   for (const [c, ls] of deb) em(c).deb = ls.sort((a, b) => (a.venc || '9').localeCompare(b.venc || '9')).slice(0, 30);
   console.log('Debêntures companhias:', deb.size);
 
@@ -369,7 +405,7 @@ async function main() {
   const usados = new Set(Object.keys(out));
   const tk = Object.fromEntries(Object.entries(tickers).filter(([, c]) => usados.has(c)));
   const n = (k) => Object.values(out).filter((x) => x[k]).length;
-  const resumo = { empresas: usados.size, trimestres: n('tri'), insiders: n('ins'), eventos: n('ev'), debentures: n('deb'), proventos: n('prov'), eventos_acoes: n('spl'), subscricoes: n('sub'), segmento: n('seg') };
+  const resumo = { empresas: usados.size, ofertas_acoes: ofertas.length, trimestres: n('tri'), insiders: n('ins'), eventos: n('ev'), debentures: n('deb'), proventos: n('prov'), eventos_acoes: n('spl'), subscricoes: n('sub'), segmento: n('seg') };
   if (!AMOSTRA && resumo.trimestres < 100) throw Error('Coleta incompleta: ' + JSON.stringify(resumo) + ' · ' + advert.slice(0, 6).join(' | '));
   const saida = {
     versao: 1, gerado_em: agora.toISOString(),
@@ -378,12 +414,13 @@ async function main() {
     campos: {
       tri: 'trimestres isolados (t = fim do trimestre): receita, EBIT, lucro (ITR; q4 = DFP − 9 meses), dívida bruta (2.01.04 + 2.02.01), caixa (1.01.01 + 1.01.02) e patrimônio líquido',
       ins: 'VLMO consolidado, por mês: compras (c) e vendas (v) em R$; g = por grupo (dir diretoria, cons conselho, ctrl controlador, fisc conselho fiscal, cia própria companhia/tesouraria, out outros)',
-      ev: 'IPE (12 meses): recompra, cancelamento, desdobramento, grupamento, bonificação, subscrição e avisos de proventos',
+      ev: 'IPE (12 meses): recompra, cancelamento, rating, fusões e aquisições, desdobramento, grupamento, bonificação, subscrição e avisos de proventos',
+      ofertas: 'CVM Ofertas (3 anos): ofertas de ações, units e recibos (d = registro/início, valor, ipo = oferta inicial, rito, situação)',
       deb: 'CVM Ofertas: debêntures registradas com vencimento futuro (em = registro/emissão, venc, valor, idx = remuneração)',
       prov: 'B3: proventos em dinheiro (tipo, cl = classe pelo ISIN, com = data com, pag = pagamento, ap = aprovação, v = R$ por ação)',
       spl: 'B3: eventos em ações (desdobramento, grupamento, bonificação; f = fator)', sub: 'B3: subscrições', seg: 'B3: setor / subsetor / segmento',
     },
-    resumo, advertencias: advert.slice(0, 40), tickers: tk, empresas: out,
+    resumo, advertencias: advert.slice(0, 40), tickers: tk, empresas: out, ofertas,
   };
   fs.writeFileSync(SAIDA, JSON.stringify(saida));
   console.log('fichas-completas-br:', JSON.stringify(resumo), (fs.statSync(SAIDA).size / 1e6).toFixed(2), 'MB');
@@ -391,4 +428,4 @@ async function main() {
   if (AMOSTRA) for (const t of ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'TAEE11', 'BBSE3']) { const c = tickers[t]; console.log(t, JSON.stringify(out[c] || null).slice(0, 1800)); }
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { versoesDoc, dreTrimestres, balancoTrimestres, montarTrimestres, vlmo, vlmoSaida, grupoCargo, eventosIpe, eventosSaida, tipoEvento, proventosB3, segmentoB3, debentures };
+module.exports = { versoesDoc, dreTrimestres, balancoTrimestres, montarTrimestres, vlmo, vlmoSaida, grupoCargo, eventosIpe, eventosSaida, tipoEvento, proventosB3, segmentoB3, debentures, ofertasAcoes, ofertasSaida };
