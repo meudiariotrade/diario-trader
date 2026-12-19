@@ -114,6 +114,16 @@ async function auditar(browser, base) {
   fs.mkdirSync(OUT, { recursive: true });
   const linhas = [];
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, timezoneId: 'America/Sao_Paulo', serviceWorkers: 'block' });
+  // A demonstração não consulta a rede: os Termômetros recebem a leitura real do Worker pelo cache do aparelho.
+  try {
+    const r = await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/extremos', { signal: AbortSignal.timeout(30000) });
+    const j = r.ok ? await r.json() : null;
+    if (j && Array.isArray(j.indices) && j.indices.length) {
+      const txt = JSON.stringify({ ...j, _cachedAt: Date.now() });
+      await ctx.addInitScript((v) => { for (const k of ['diario-extremos-cache-v1456', 'diario-demo-v286:diario-extremos-cache-v1456']) { try { localStorage.setItem(k, v); } catch {} } }, txt);
+      console.log('termômetros: cache semeado com', j.indices.length, 'índices');
+    }
+  } catch (e) { console.log('termômetros sem cache:', e.message); }
   const app = await ctx.newPage();
   app.setDefaultTimeout(15000);
   if (/127\.0\.0\.1/.test(base)) await liberarCors(app);
