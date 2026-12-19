@@ -8,7 +8,7 @@ const { withApp } = require('../tests/helpers/app.cjs');
 
 const OUT = path.resolve(__dirname, '..', process.env.SAIDA || 'test-results/vazios');
 const FNS = ['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FLUXO', 'GEX', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ', 'MOST', 'IMAP', 'ECST', 'ADR', 'OMON', 'EQS', 'FII', 'EVTS'];
-const ABAS_APP = (process.env.ABAS_APP || 'home,dia,trades,stats,mercado,estudos,carteiras,opc,live,swing,rev,ativos,regras,livro,conta,analise,imposto,carreira').split(',');
+const ABAS_APP = (process.env.ABAS_APP || 'home,dia,trades,stats,mercado,estudos,carteiras,opc,live,swing,rev,ativos,regras,livro,conta,analise,imposto,carreira,mercado:mc').split(',');
 const EXTRA_FNS = (process.env.FNS_EXTRAS || '').split(',').map((s) => s.trim()).filter(Boolean);
 
 // Amostra a área em células de 24px; célula "vazia" quando o ponto cai só em contêiner sem
@@ -116,12 +116,12 @@ async function auditar(browser, base) {
       const abas = ABAS_APP;
       for (const aba of abas) {
         try {
-          await app.evaluate((t) => { window.tab = t; try { tab = t; } catch {} render(); window.scrollTo(0, 0); }, aba);
+          await app.evaluate((a) => { const [t, sub] = a.split(':'); window.tab = t; try { tab = t; } catch {} if (sub) { try { MKT.tab = sub; } catch {} } render(); window.scrollTo(0, 0); }, aba);
           await app.waitForTimeout(+process.env.ESPERA_APP || 3500);
           const m = await app.evaluate(medir, '#app:not(.v503-fantasma)');
           const altura = await app.evaluate(() => document.querySelector('#app:not(.v503-fantasma)')?.scrollHeight || 0);
-          const arq = `app-${aba}.png`;
-          await app.screenshot({ path: path.join(OUT, arq) });
+          const arq = `app-${aba.replace(':', '-')}.png`;
+          await app.screenshot({ path: path.join(OUT, arq), fullPage: aba.includes(':') });
           linhas.push({ tela: 'App ' + aba, arq, altura, ...m });
           console.log('vazio app', aba, JSON.stringify(m));
         } catch (e) { linhas.push({ tela: 'App ' + aba, erro: String(e.message || e).slice(0, 200) }); }

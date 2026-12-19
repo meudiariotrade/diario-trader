@@ -3744,7 +3744,7 @@
         <div class="mut v1630-nota">Tamanho pelo peso na carteira teórica da B3 (${E(c.data || '')}); setor pela participação nos índices setoriais da B3 (petróleo e gás separados). Cor pela variação do dia: verde alta, vermelho queda, até ±3%.</div></div>
       </section></div>
       <div class="dt-desk-col dt-pc-only">
-        <section class="pane">
+        <section class="pane" style="flex:0 0 auto">
           <div class="pane-hd"><div class="pane-title">Setores no dia</div><span class="pane-badge">${altas} sobem · ${baixas} caem</span></div>
           <div class="pane-body">${barrasHtml(setores.map((s) => ({ rot: s.nome, v: s.v })), { fmt: (v) => fmtPct(v, 2) })}
           <table class="bbg-tbl" style="margin-top:8px"><thead><tr><th>Setor</th><th class="num">Peso</th><th class="num">Pontos</th></tr></thead><tbody>${setores.map((s) => `<tr><td class="tk">${E(s.nome)}</td><td class="num">${fmtN(s.peso, 1)}%</td><td class="num ${clsChg(s.pts)}">${s.pts > 0 ? '+' : ''}${fmtN(s.pts, 0)}</td></tr>`).join('')}</tbody></table></div>
