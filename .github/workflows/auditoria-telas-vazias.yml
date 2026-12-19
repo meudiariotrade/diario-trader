@@ -4,7 +4,7 @@ on:
     branches: ["telas-vazias-*"]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: auditoria-vazias-${{ github.ref }}
   cancel-in-progress: true
@@ -39,3 +39,11 @@ jobs:
           name: telas-vazias
           path: test-results/vazios-*
           if-no-files-found: ignore
+      - name: Fotos num ramo para conferência
+        if: always()
+        run: |
+          set -e
+          mkdir -p /tmp/fotos && cp -r test-results/vazios-* /tmp/fotos/ || true
+          cd /tmp/fotos && git init -q && git checkout -q -b "auditoria-vazios-${GITHUB_RUN_ID}"
+          git -c user.name=ci -c user.email=ci@local add -A && git -c user.name=ci -c user.email=ci@local commit -qm "fotos da auditoria ${GITHUB_RUN_ID}"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:"auditoria-vazios-${GITHUB_RUN_ID}"

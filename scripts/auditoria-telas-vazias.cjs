@@ -8,6 +8,7 @@ const { withApp } = require('../tests/helpers/app.cjs');
 
 const OUT = path.resolve(__dirname, '..', process.env.SAIDA || 'test-results/vazios');
 const FNS = ['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FLUXO', 'GEX', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ'];
+const ABAS_APP = (process.env.ABAS_APP || 'home,dia,trades,stats,mercado,estudos,cq,carteiras,opc,live,jr,swing,lab,cot,rev,mu,nt,ativos,regras,livro,conta,analise,imposto,carreira').split(',');
 const EXTRA_FNS = (process.env.FNS_EXTRAS || '').split(',').map((s) => s.trim()).filter(Boolean);
 
 // Amostra a área em células de 24px; célula "vazia" quando o ponto cai só em contêiner sem
@@ -15,7 +16,9 @@ const EXTRA_FNS = (process.env.FNS_EXTRAS || '').split(',').map((s) => s.trim())
 function medir(seletor) {
   const raiz = document.querySelector(seletor);
   if (!raiz) return { erro: 'sem raiz ' + seletor };
-  const r = raiz.getBoundingClientRect();
+  const rr = raiz.getBoundingClientRect();
+  const top = Math.max(0, rr.top), left = Math.max(0, rr.left);
+  const r = { top, left, width: Math.min(innerWidth, rr.right) - left, height: Math.min(innerHeight, rr.bottom) - top };
   const passo = 24;
   const cont = new Set(['CANVAS', 'SVG', 'IMG', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'TD', 'TH', 'VIDEO', 'IFRAME', 'PATH', 'RECT', 'LINE', 'CIRCLE', 'POLYLINE', 'G', 'TEXT']);
   const grandes = new Set([raiz, document.body, document.documentElement]);
@@ -71,11 +74,24 @@ function medir(seletor) {
   };
 }
 
+// No servidor local os Workers recusam a origem 127.0.0.1; repassa a resposta com CORS aberto
+// só para a medição (o app publicado não passa por aqui).
+async function liberarCors(page) {
+  await page.route(/workers\.dev|raw\.githubusercontent\.com/, async (route) => {
+    try {
+      const resp = await route.fetch();
+      const headers = { ...resp.headers(), 'access-control-allow-origin': '*' };
+      await route.fulfill({ response: resp, headers });
+    } catch { await route.abort().catch(() => {}); }
+  });
+}
+
 async function auditar(browser, base) {
   fs.mkdirSync(OUT, { recursive: true });
   const linhas = [];
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, timezoneId: 'America/Sao_Paulo', serviceWorkers: 'block' });
   page.setDefaultTimeout(15000);
+  if (/127\.0\.0\.1/.test(base)) await liberarCors(page);
   for (const fn of [...FNS, ...EXTRA_FNS]) {
     const [nome, extra] = fn.split('@');
     try {
@@ -91,12 +107,13 @@ async function auditar(browser, base) {
   if (!process.env.SO_TERMINAL) {
     const app = await browser.newPage({ viewport: { width: 1440, height: 900 }, timezoneId: 'America/Sao_Paulo', serviceWorkers: 'block' });
     app.setDefaultTimeout(15000);
+    if (/127\.0\.0\.1/.test(base)) await liberarCors(app);
     try {
       await app.goto(base + '/?demo=1', { waitUntil: 'load' });
       await app.locator('#splash').waitFor({ state: 'hidden' }).catch(() => {});
       const capa = app.locator('[data-capa-abrir]');
       if (await capa.count()) { await capa.first().click().catch(() => {}); await app.waitForTimeout(500); }
-      const abas = await app.evaluate(() => [...new Set([...document.querySelectorAll('[data-tab]')].map((b) => b.dataset.tab).filter((t) => t && /^[a-z0-9_]+$/.test(t)))]);
+      const abas = ABAS_APP;
       for (const aba of abas) {
         try {
           await app.evaluate((t) => { window.tab = t; try { tab = t; } catch {} render(); window.scrollTo(0, 0); }, aba);
