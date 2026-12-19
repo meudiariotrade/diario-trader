@@ -28,7 +28,7 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 /** Acha as colunas pelo nome (o BDI usa rótulos em português; o arquivo antigo, códigos como TckrSymb). */
 export function colunas(cab) {
   const achar = (re) => cab.find((k) => re.test(norm(k)));
-  return { tk: achar(/^tckrsymb$|^codigo|^ticker|^codneg|^cod$/) || achar(/^instrumento$|^ativo$/), q: achar(/balqty|quantidade|^qtd|^qtde/), v: achar(/balval|^valor|volume|financeiro/), pm: achar(/tradavrgpric|preco|^pm$/) };
+  return { tk: achar(/^tckrsymb$|^codigo|^ticker|^codneg|^cod$/) || achar(/^instrumento$|^ativo$/), q: achar(/balqty|quantidade|^qtd|^qtde/), v: achar(/^saldoemr$|balval|^valor|volume|financeiro/), pm: achar(/tradavrgpric|preco|^pm$/), mercado: achar(/^mercado$|^mkt/) };
 }
 /** CSV (";" ou ","): acha a linha de cabeçalho com a coluna do ticker e devolve objetos. */
 export function lerCsv(txt) {
@@ -54,8 +54,11 @@ export function lerJson(j) {
 /** Soma por ticker (o arquivo pode trazer mais de uma linha por papel) e junta ao histórico anterior. */
 export function montar(rows, data, anterior) {
   const c = colunas(Object.keys(rows[0] || {}));
+  // O BDI traz uma linha por mercado (Registro, D+0, D+1…) e uma linha "Total": vale a "Total" quando existe.
+  const comTotal = new Set(c.mercado ? rows.filter((r) => /^total$/i.test(String(r[c.mercado] || '').trim())).map((r) => String(r[c.tk] || '').toUpperCase().trim()) : []);
   const soma = new Map();
   for (const r of rows) {
+    if (c.mercado && comTotal.has(String(r[c.tk] || '').toUpperCase().trim()) && !/^total$/i.test(String(r[c.mercado] || '').trim())) continue;
     const t = String(r[c.tk] || '').toUpperCase().trim();
     if (!/^[A-Z][A-Z0-9]{3}\d{1,2}$/.test(t)) continue;
     const q = numeroBr(r[c.q]), v = numeroBr(r[c.v]), pm = numeroBr(r[c.pm]);
