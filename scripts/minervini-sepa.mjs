@@ -13,7 +13,12 @@ export const REGRAS = Object.freeze({
   pivoMin: -5,       // % abaixo do pivô, no mínimo (abaixo disso a base ainda está se formando)
   volumeRompe: 1.4,  // volume do dia contra a média de 50 pregões para contar como rompimento com volume
   setoresLideres: 3, // quantos setores, pela força relativa mediana, contam como líderes
-  diasMaxTrimestre: 200 // o último trimestre não pode ter terminado há mais de ~6 meses
+  diasMaxTrimestre: 200, // o último trimestre não pode ter terminado há mais de ~6 meses
+  vcpJanela: 130,    // pregões olhados para a base (~6 meses)
+  vcpRecuo: 3,       // % mínimo para contar um recuo (ziguezague)
+  vcpMin: 2, vcpMax: 6, // número de contrações
+  vcpPrimeiraMax: 35, // % da primeira contração, no máximo
+  vcpUltimaMax: 12   // % da última contração, no máximo (base apertada)
 });
 
 export const ETAPAS = Object.freeze([
@@ -96,21 +101,54 @@ export function fundamentosSepa(facts, agora = new Date()) {
   };
 }
 
+// Contrações da base (VCP) como Minervini descreve: do topo da base, recuos cada vez menores (2 a 6),
+// o último apertado. Ziguezague nas máximas e mínimas; o pivô é a máxima de onde partiu o último recuo.
+export function contracoesVcp(candles, R = REGRAS) {
+  if (!Array.isArray(candles) || candles.length < 40) return { ok: false, contracoes: [], motivo: 'Histórico curto' };
+  const s = candles.slice(-R.vcpJanela), lim = R.vcpRecuo / 100;
+  let topo = 0;
+  for (let i = 1; i < s.length; i++) if (s[i].h >= s[topo].h) topo = i;
+  const pernas = []; // [{alto, iAlto, baixo, iBaixo}]
+  let alto = s[topo].h, iAlto = topo, baixo = Infinity, iBaixo = -1, caindo = true;
+  for (let i = topo + 1; i < s.length; i++) {
+    const x = s[i];
+    if (caindo) {
+      if (x.l < baixo) { baixo = x.l; iBaixo = i; }
+      if (iBaixo >= 0 && x.h >= baixo * (1 + lim) && (alto - baixo) / alto >= lim) {
+        pernas.push({ alto, iAlto, baixo, iBaixo }); caindo = false; alto = x.h; iAlto = i;
+      }
+    } else {
+      if (x.h > alto) { alto = x.h; iAlto = i; }
+      if (x.l <= alto * (1 - lim)) { caindo = true; baixo = x.l; iBaixo = i; }
+    }
+  }
+  if (caindo && iBaixo > iAlto && (alto - baixo) / alto >= lim) pernas.push({ alto, iAlto, baixo, iBaixo, aberta: true });
+  const prof = pernas.map(p => r1((p.alto - p.baixo) / p.alto * 100));
+  const n = prof.length;
+  const diminui = prof.every((d, i) => i === 0 || d < prof[i - 1] * 1.05);
+  const ult = pernas.at(-1);
+  const ok = n >= R.vcpMin && n <= R.vcpMax && diminui && prof[0] <= R.vcpPrimeiraMax && prof.at(-1) <= R.vcpUltimaMax;
+  const motivo = ok ? '' : n < R.vcpMin ? 'Base com menos de ' + R.vcpMin + ' contrações' : n > R.vcpMax ? 'Base com contrações demais'
+    : !diminui ? 'Contrações não estão diminuindo' : prof[0] > R.vcpPrimeiraMax ? 'Primeira contração funda demais (' + prof[0] + '%)' : 'Última contração ainda larga (' + prof.at(-1) + '%)';
+  return { ok, contracoes: prof, motivo, pivo: ult ? r2(ult.alto) : null, fundo: ult ? r2(ult.baixo) : null, topoBase: r2(s[topo].h) };
+}
+
 const media = (arr, k) => arr.length >= k ? arr.slice(-k).reduce((s, x) => s + x, 0) / k : null;
 
-export function pontoCompra(candles, plano) {
+export function pontoCompra(candles, plano, vcp = null) {
   if (!plano || !Array.isArray(candles) || candles.length < 60) return { ok: false, motivo: 'Sem plano de compra' };
+  vcp = vcp || { ok: !!plano.vcp, contracoes: [] };
   const vol = candles.map(c => Number(c.v) || 0), p = candles.at(-1).c;
   const v10 = media(vol, 10), v50 = media(vol, 50), vDia = vol.at(-1);
   const volumeSeco = v10 != null && v50 > 0 ? v10 < v50 : null;
   const distPivo = plano.gatilho > 0 ? r1((p / plano.gatilho - 1) * 100) : null;
   const naZona = distPivo != null && distPivo >= REGRAS.pivoMin && distPivo <= REGRAS.pivoMax;
   const rompeuComVolume = p > plano.gatilho && v50 > 0 && vDia >= v50 * REGRAS.volumeRompe;
-  const ok = !!plano.vcp && naZona && (volumeSeco === true || rompeuComVolume);
-  const motivo = ok ? '' : !plano.vcp ? 'Base sem contrações menores (sem VCP)'
+  const ok = !!vcp.ok && naZona && (volumeSeco === true || rompeuComVolume);
+  const motivo = ok ? '' : !vcp.ok ? (vcp.motivo || 'Base sem contrações menores (sem VCP)')
     : distPivo > REGRAS.pivoMax ? 'Esticada: ' + distPivo + '% acima do pivô'
       : distPivo < REGRAS.pivoMin ? 'Base ainda se formando: ' + Math.abs(distPivo) + '% abaixo do pivô' : 'Volume ainda não secou na base';
-  return { ok, motivo, vcp: !!plano.vcp, volumeSeco, distPivo, rompeuComVolume, volumeDia: v50 > 0 ? r2(vDia / v50) : null };
+  return { ok, motivo, vcp: !!vcp.ok, contracoes: vcp.contracoes || [], naZona, volumeSeco, distPivo, rompeuComVolume, volumeDia: v50 > 0 ? r2(vDia / v50) : null };
 }
 
 export function mercadoSepa(spy) {
@@ -142,7 +180,16 @@ export function completarSepa(out, { fatos = new Map(), candles = new Map(), spy
   const funil = { trendTemplate: oito.length, fundamentos: 0, pontoCompra: 0, completo: 0, semFundamentos: 0 };
   for (const a of oito) {
     const f = fatos.has(a.t) ? fundamentosSepa(fatos.get(a.t), agora) : { ok: false, motivo: 'Sem balanço trimestral na SEC', disponivel: false };
-    const e = pontoCompra(candles.get(a.t), a.plano);
+    const cv = candles.get(a.t);
+    const vcp = contracoesVcp(cv);
+    // Com VCP pela contagem de contrações, o plano usa o pivô e o fundo da última contração (stop até 8%).
+    if (vcp.ok && a.plano && vcp.pivo > 0) {
+      const p = cv.at(-1).c, rompeu = p >= vcp.pivo, entrada = rompeu ? p : vcp.pivo;
+      const stop = Math.max(vcp.fundo, entrada * 0.92);
+      if (entrada > stop) a.plano = { ...a.plano, entrada: r2(entrada), stop: r2(stop), alvo: r2(entrada + (entrada - stop) * 2.5), rr: 2.5,
+        gatilho: vcp.pivo, rompeu, vcp: true, contracoes: vcp.contracoes, origem: 'vcp_sepa' };
+    }
+    const e = pontoCompra(cv, a.plano, vcp);
     if (!f.disponivel) funil.semFundamentos++;
     if (f.ok) funil.fundamentos++;
     if (f.ok && e.ok) funil.pontoCompra++;

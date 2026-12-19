@@ -193,9 +193,9 @@ export function blocoSepa(d) {
 <div class="${m.ok ? '' : 'r'}"><span>4 · Mercado</span><b>${fu.completo}</b><small>${esc(mTxt)}</small></div>
 </div>
 ${linhas.length ? `<p class="lead2" style="margin-bottom:6px">${esc(titulo)}</p>
-<table class="sp"><thead><tr><th>Ação</th><th>Lucro no tri</th><th>Receita no tri</th><th>Do pivô</th><th>Entrada</th><th>Stop</th><th>Alvo</th></tr></thead><tbody>
+<table class="sp"><thead><tr><th>Ação</th><th>Lucro no tri</th><th>Receita no tri</th><th>Contrações</th><th>Do pivô</th><th>Entrada</th><th>Stop</th><th>Alvo</th></tr></thead><tbody>
 ${linhas.map(a => { const f = a.sepa.fund, e = a.sepa.entrada, p = a.plano || {}; return `<tr><td><b>${esc(a.t)}${a.sepa.setorLider ? ' ★' : ''}</b><small>${esc(a.setor)}${a.sepa.completo ? '' : ' · ' + esc(a.sepa.motivo)}</small></td>
-<td class="ok">${esc(lucroTxt(f))}</td><td class="ok">${esc(pct(f.receita))}</td><td class="${e.ok ? 'ok' : 'no'}">${esc(pct(e.distPivo))}</td>
+<td class="ok">${esc(lucroTxt(f))}</td><td class="ok">${esc(pct(f.receita))}</td><td class="${e.vcp ? 'ok' : 'no'}">${esc((e.contracoes || []).slice(-4).map(x => n1(x)).join(' › ') || '—')}</td><td class="${e.naZona ? 'ok' : 'no'}">${esc(pct(e.distPivo))}</td>
 <td>${n2(p.entrada)}</td><td>${n2(p.stop)}</td><td>${n2(p.alvo)}</td></tr>`; }).join('')}
 </tbody></table>` : `<p class="lead2">Nenhuma das ${fu.trendTemplate} tem lucro e receita no ritmo que ele pede neste trimestre.</p>`}
 <ol style="margin-top:10px"><li>Lucro por ação pelo menos +${sp.regras.lucroMin}% e receita +${sp.regras.receitaMin}% no último trimestre, contra o mesmo trimestre do ano anterior, com o lucro acelerando ou a margem melhorando. Dados da SEC.</li>

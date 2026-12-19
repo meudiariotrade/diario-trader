@@ -49,6 +49,27 @@ function velas(n = 260, { volFim = 0.6, sobe = 0.002 } = {}) {
   return out;
 }
 
+// Base com 3 contrações cada vez menores (20%, ~12%, ~6%) e volume secando no fim.
+function vcpVelas() {
+  const pts = [];
+  const vai = (de, ate, n) => { for (let i = 1; i <= n; i++) pts.push(de + (ate - de) * i / n); };
+  pts.push(50); vai(50, 100, 160); vai(100, 80, 15); vai(80, 98, 15); vai(98, 86, 10); vai(86, 97, 10); vai(97, 91.5, 6); vai(91.5, 96, 6);
+  return pts.map((c, i) => ({ t: i * 864e5, o: c, h: c * 1.003, l: c * 0.997, c, v: i >= pts.length - 10 ? 5e5 : 1e6 }));
+}
+
+test('contrações da base contadas como o Minervini descreve', async () => {
+  const S = await import(path.join(root, 'scripts/minervini-sepa.mjs'));
+  const v = S.contracoesVcp(vcpVelas());
+  assert.equal(v.ok, true, v.motivo);
+  assert.equal(v.contracoes.length, 3);
+  assert.ok(v.contracoes[0] > v.contracoes[1] && v.contracoes[1] > v.contracoes[2]);
+  assert.ok(Math.abs(v.contracoes[0] - 20) < 1.5);
+  assert.ok(Math.abs(v.pivo - 97 * 1.003) < 0.5);
+  assert.equal(S.contracoesVcp(velas()).ok, false, 'subida sem recuos não é base');
+  const funda = vcpVelas().map((x, i, a) => i > 160 && i <= 175 ? { ...x, l: x.l * 0.7 } : x);
+  assert.equal(S.contracoesVcp(funda).ok, false);
+});
+
 test('ponto de compra: base com VCP, volume secando e preço perto do pivô', async () => {
   const S = await import(path.join(root, 'scripts/minervini-sepa.mjs'));
   const c = velas(), p = c.at(-1).c;
@@ -73,7 +94,7 @@ test('mercado em alta e setores pela força relativa mediana', async () => {
 });
 
 function varredura() {
-  const c = velas(), p = c.at(-1).c;
+  const c = vcpVelas(), p = c.at(-1).c;
   const a = (t, setor, score, rs, plano) => ({ t, nome: t, setor, score, rs, c: Array(8).fill(score === 8), preco: p, abaixoMax: 2, ...(plano ? { plano } : {}) });
   const plano = { entrada: p, stop: p * 0.92, alvo: p * 1.2, rr: 2.5, gatilho: p / 1.02, rompeu: true, vcp: true };
   return { out: { fechamento: '2026-12-18', passam8: 3, comDados: 4, universo: 4, setores: [],
@@ -85,13 +106,16 @@ test('funil do SEPA completo na varredura', async () => {
   const { out, c } = varredura();
   const res = S.completarSepa(out, {
     fatos: new Map([['AAA', fatos()], ['CCC', fatos()], ['BBB', fatos({ lucro: [1, 1.1, 1.2, 4.6, 1.05, 1.15, 1.25] })]]),
-    candles: new Map([['AAA', c], ['BBB', c], ['CCC', c]]), spy: velas(260), agora: AGORA
+    candles: new Map([['AAA', c], ['BBB', c], ['CCC', velas()]]), spy: velas(260), agora: AGORA
   });
   assert.deepEqual(res.sepa.funil, { trendTemplate: 3, fundamentos: 2, pontoCompra: 1, completo: 1, semFundamentos: 0 });
   const aaa = res.ativos.find(x => x.t === 'AAA');
   assert.equal(aaa.sepa.completo, true);
   assert.deepEqual(aaa.sepa.etapas, [true, true, true, true]);
   assert.equal(aaa.sepa.setorLider, true);
+  assert.equal(aaa.plano.origem, 'vcp_sepa', 'plano pelo pivô da última contração');
+  assert.ok(aaa.plano.stop >= aaa.plano.entrada * 0.92 - 0.01);
+  assert.equal(aaa.sepa.entrada.contracoes.length, 3);
   const bbb = res.ativos.find(x => x.t === 'BBB');
   assert.equal(bbb.sepa.parouEm, 1);
   assert.match(bbb.sepa.motivo, /Lucro/);
@@ -106,7 +130,7 @@ test('jornal mostra o funil do SEPA e a legenda conta quem passa em tudo', async
   const S = await import(path.join(root, 'scripts/minervini-sepa.mjs'));
   const J = await import(path.join(root, 'scripts/minervini-jornal-telegram.mjs'));
   const { out, c } = varredura();
-  S.completarSepa(out, { fatos: new Map([['AAA', fatos()], ['CCC', fatos()]]), candles: new Map([['AAA', c], ['CCC', c]]), spy: velas(260), agora: AGORA });
+  S.completarSepa(out, { fatos: new Map([['AAA', fatos()], ['CCC', fatos()]]), candles: new Map([['AAA', c], ['CCC', velas()]]), spy: velas(260), agora: AGORA });
   const b = J.blocoSepa(out);
   assert.match(b, /O SEPA completo: de 3 para 1/);
   assert.match(b, /Passam no SEPA completo: 1/);
@@ -116,7 +140,7 @@ test('jornal mostra o funil do SEPA e a legenda conta quem passa em tudo', async
   assert.match(J.legenda({ ...out, ativos: out.ativos }), /SEPA completo: <b>1<\/b> \(AAA\)/);
   // Sem ninguém completo, mostra quem tem lucro e receita esperando o ponto de compra.
   const v2 = varredura();
-  S.completarSepa(v2.out, { fatos: new Map([['CCC', fatos()]]), candles: new Map([['CCC', v2.c]]), spy: velas(260), agora: AGORA });
+  S.completarSepa(v2.out, { fatos: new Map([['CCC', fatos()]]), candles: new Map([['CCC', velas()]]), spy: velas(260), agora: AGORA });
   assert.match(J.blocoSepa(v2.out), /Ninguém passa em tudo hoje/);
   assert.match(J.blocoSepa(v2.out), /CCC/);
 });

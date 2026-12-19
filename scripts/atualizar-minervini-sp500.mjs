@@ -214,8 +214,9 @@ async function main(){
  console.log(`Plano SEPA em ${comPlano.length} de ${out.passam8}:`);
  for(const x of comPlano.slice(0,8))console.log(`  ${x.t}: entrada ${x.plano.entrada} stop ${x.plano.stop} alvo ${x.plano.alvo} (${x.plano.rr}x risco)${x.plano.vcp?' VCP':''}${x.plano.rompeu?' rompeu':''}`);
  const sp=out.sepa;
+ console.log(`SPY: ${sp.mercado.preco} · MM50 ${sp.mercado.mm50} · MM200 ${sp.mercado.mm200} (${sp.mercado.mm200Sobe?'subindo':'caindo'}).`);
  console.log(`SEPA completo: ${sp.funil.trendTemplate} no Trend Template → ${sp.funil.fundamentos} com lucro e receita → ${sp.funil.pontoCompra} no ponto de compra → ${sp.funil.completo} com o mercado em alta (${sp.mercado.ok?'S&P 500 em alta':sp.mercado.motivo}). Sem balanço: ${sp.funil.semFundamentos}. Setores líderes: ${sp.lideres.join(', ')}.`);
- for(const x of out.ativos.filter(a=>a.sepa?.etapas?.[1]).slice(0,12))console.log(`  ${x.t}: lucro ${x.sepa.fund.lucro??x.sepa.fund.lucroStatus}% receita ${x.sepa.fund.receita}% (${x.sepa.fund.trimestre}) · pivô ${x.sepa.entrada.distPivo}% · ${x.sepa.completo?'COMPLETO':x.sepa.motivo}`);
+ for(const x of out.ativos.filter(a=>a.sepa?.etapas?.[1]).slice(0,12))console.log(`  ${x.t}: lucro ${x.sepa.fund.lucro??x.sepa.fund.lucroStatus}% receita ${x.sepa.fund.receita}% (${x.sepa.fund.trimestre}) · contrações ${(x.sepa.entrada.contracoes||[]).join('>')||'-'} · pivô ${x.sepa.entrada.distPivo}% · ${x.sepa.completo?'COMPLETO':x.sepa.motivo}`);
  if(falhas.length)console.log('Sem dados: '+falhas.join(', '));
  if(out.comDados<Math.floor(out.universo*.9)&&!LIMITE)throw new Error('Menos de 90% das ações com dados; arquivo anterior mantido.');
  if(PREVIA&&!process.env.MINERVINI_SAIDA){console.log('Prévia: arquivo não gravado.');return}
