@@ -132,6 +132,16 @@ tfoot td.l{font-size:14px;color:#3b372f}
 .st div.it span:last-child{color:#8a8476}
 .resto{font-size:12px;margin-top:8px;color:#5b554a}
 ol{margin:0;padding-left:20px;font-size:13px;line-height:1.55}
+.fn{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.fn div{background:#fbf8f1;padding:8px 10px;border-top:3px solid #2f6b4f}
+.fn div.r{border-top-color:#b5533c}
+.fn b{display:block;font-size:26px;color:#2f6b4f;font-variant-numeric:tabular-nums}.fn div.r b{color:#b5533c}
+.fn span{font-size:12px;font-weight:700}.fn small{display:block;font-size:10.5px;color:#8a8476;margin-top:2px}
+table.sp{font-size:12.5px}table.sp th{font-size:11px;color:#8a8476;font-weight:700;padding:6px 4px;border-bottom:2px solid #2f6b4f;text-align:right}
+table.sp th:first-child,table.sp td:first-child{text-align:left;padding-left:8px}
+table.sp td{text-align:right;padding:5px 4px;font-variant-numeric:tabular-nums}
+table.sp td:first-child b{display:block;font-size:13px}table.sp td:first-child small{color:#8a8476;font-size:10.5px}
+table.sp td.ok{color:#2f6b4f;font-weight:700}table.sp td.no{color:#b5533c}
 .rod{margin-top:16px;font-size:11px;color:#8a8476;display:flex;justify-content:space-between}
 </style></head><body><div class="pg">
 <div class="top"><div>
@@ -156,18 +166,47 @@ ol{margin:0;padding-left:20px;font-size:13px;line-height:1.55}
 <div class="st">${principais.map(g => `<div class="cx"><h4>${esc(g.setor)} · ${g.n}</h4>${g.itens.slice(0, 7).map(a => `<div class="it"><span>${esc(a.t)}</span><span>${n1(a.abaixoMax)}%</span></div>`).join('')}${g.itens.length > 7 ? `<div class="it"><span>+${g.itens.length - 7}</span><span></span></div>` : ''}</div>`).join('')}</div>
 ${resto.length ? `<div class="resto"><b>Outros setores:</b> ${resto.map(g => esc(g.setor) + ' (' + g.itens.map(a => esc(a.t)).join(', ') + ')').join(' · ')}</div>` : ''}
 
-<div class="sec r">A segunda etapa corta quase todas</div>
+${d.sepa ? blocoSepa(d) : `<div class="sec r">A segunda etapa corta quase todas</div>
 <ol><li>Minervini escreve que cerca de 95% das ações que passam nas 8 caem na etapa seguinte: lucro, receita e margens.</li>
 <li>A lista serve para separar candidatas. Nenhuma delas passou ainda pela segunda etapa.</li>
-<li>A condição 8 usa aqui a força relativa de 12 meses contra o próprio S&amp;P 500 (40% 3 meses, 20% 6, 9 e 12), não a nota do Investor's Business Daily.</li></ol>
+<li>A condição 8 usa aqui a força relativa de 12 meses contra o próprio S&amp;P 500 (40% 3 meses, 20% 6, 9 e 12), não a nota do Investor's Business Daily.</li></ol>`}
 <div class="rod"><span>${esc(MARCA)} · dados diários do Yahoo Finance, sujeitos a atraso</span><span>Não é recomendação de compra</span></div>
 </div></body></html>`;
+}
+
+const pct = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + n1(Math.abs(v)) + '%';
+function lucroTxt(f) { return f?.lucroStatus === 'virou_lucro' ? 'virou lucro' : pct(f?.lucro); }
+// v1629: as etapas do SEPA depois das 8 condições (lucro e receita, ponto de compra, mercado).
+export function blocoSepa(d) {
+  const sp = d.sepa, fu = sp.funil, m = sp.mercado || {};
+  const oito = d.ativos.filter(a => a.score === 8 && a.sepa);
+  const completas = oito.filter(a => a.sepa.completo).sort((a, b) => (b.sepa.fund.lucro ?? 0) - (a.sepa.fund.lucro ?? 0));
+  const perto = oito.filter(a => !a.sepa.completo && a.sepa.etapas[1]).sort((a, b) => Math.abs(a.sepa.entrada.distPivo ?? 99) - Math.abs(b.sepa.entrada.distPivo ?? 99));
+  const linhas = (completas.length ? completas : perto).slice(0, 8);
+  const titulo = completas.length ? `Passam no SEPA completo: ${completas.length}` : 'Ninguém passa em tudo hoje. Lucro e receita bons, esperando o ponto de compra:';
+  const mTxt = m.ok == null ? 'sem dados do índice' : m.ok ? 'S&P 500 acima das MM50 e MM200' : m.motivo;
+  return `<div class="sec">O SEPA completo: de ${fu.trendTemplate} para ${fu.completo}</div>
+<div class="fn">
+<div><span>1 · Trend Template</span><b>${fu.trendTemplate}</b><small>as 8 condições de preço</small></div>
+<div><span>2 · Lucro e receita</span><b>${fu.fundamentos}</b><small>último trimestre na SEC${fu.semFundamentos ? ' · ' + fu.semFundamentos + ' sem balanço' : ''}</small></div>
+<div><span>3 · Ponto de compra</span><b>${fu.pontoCompra}</b><small>base apertando, perto do pivô</small></div>
+<div class="${m.ok ? '' : 'r'}"><span>4 · Mercado</span><b>${fu.completo}</b><small>${esc(mTxt)}</small></div>
+</div>
+${linhas.length ? `<p class="lead2" style="margin-bottom:6px">${esc(titulo)}</p>
+<table class="sp"><thead><tr><th>Ação</th><th>Lucro</th><th>Receita</th><th>Contrações</th><th>Pivô</th>${completas.length ? '<th>Entrada</th><th>Stop</th><th>Alvo</th>' : ''}</tr></thead><tbody>
+${linhas.map(a => { const f = a.sepa.fund, e = a.sepa.entrada, p = a.plano || {}; return `<tr><td><b>${esc(a.t)}${a.sepa.setorLider ? ' ★' : ''}</b><small>${esc(a.setor)}${a.sepa.completo ? '' : ' · ' + esc(a.sepa.motivo)}</small></td>
+<td class="ok">${esc(lucroTxt(f))}</td><td class="ok">${esc(pct(f.receita))}</td><td class="${e.vcp ? 'ok' : 'no'}" style="white-space:nowrap">${esc((e.contracoes || []).slice(-3).map(x => n1(x)).join(' › ') || '—')}</td><td class="${e.naZona ? 'ok' : 'no'}">${esc(pct(e.distPivo))}</td>
+${completas.length ? `<td>${n2(p.entrada)}</td><td>${n2(p.stop)}</td><td>${n2(p.alvo)}</td>` : ''}</tr>`; }).join('')}
+</tbody></table>` : `<p class="lead2">Nenhuma das ${fu.trendTemplate} tem lucro e receita no ritmo que ele pede neste trimestre.</p>`}
+<ol style="margin-top:10px"><li>Lucro por ação pelo menos +${sp.regras.lucroMin}% e receita +${sp.regras.receitaMin}% no último trimestre, contra o mesmo trimestre do ano anterior, com o lucro acelerando ou a margem melhorando. Dados da SEC.</li>
+<li>Base com 2 a 6 contrações cada vez menores (a última até ${sp.regras.vcpUltimaMax}%), volume secando e preço até ${sp.regras.pivoMax}% do pivô, que é a máxima de onde partiu a última contração. Stop no máximo 8% abaixo da entrada e alvo em 2,5 vezes o risco.</li>
+<li>Só com o S&amp;P 500 em alta. ★ = setor entre os ${sp.regras.setoresLideres} mais fortes. Catalisador, surpresa de lucro e compra de fundos não são verificados aqui.</li></ol>`;
 }
 
 export function legenda(d) {
   const mag = Object.keys(NOMES).map(t => d.ativos.find(a => a.t === t)).filter(Boolean).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
   const top = (d.setores || []).slice(0, 3).map(s => s.setor + ' ' + s.n).join(', ');
-  return `<b>Modelo de Tendência de Minervini · S&amp;P 500</b>\nFechamento de ${dataBr(d.fechamento)}: <b>${Number(d.passam8)}</b> de ${Number(d.comDados)} ações passam nas 8 condições (${esc(top)}).\nSete Magníficas: ${mag.map(a => esc(NOMES[a.t]) + ' ' + (a.score ?? '—')).join(', ')}.\nNão é recomendação de compra.`;
+  return `<b>Modelo de Tendência de Minervini · S&amp;P 500</b>\nFechamento de ${dataBr(d.fechamento)}: <b>${Number(d.passam8)}</b> de ${Number(d.comDados)} ações passam nas 8 condições (${esc(top)}).${d.sepa ? `\nSEPA completo: <b>${Number(d.sepa.funil.completo)}</b>${d.sepa.funil.completo ? ' (' + esc(d.ativos.filter(a => a.sepa?.completo).map(a => a.t).slice(0, 8).join(', ')) + ')' : ''}. Lucro e receita no ritmo: ${Number(d.sepa.funil.fundamentos)}.` : ''}\nSete Magníficas: ${mag.map(a => esc(NOMES[a.t]) + ' ' + (a.score ?? '—')).join(', ')}.\nNão é recomendação de compra.`;
 }
 
 async function renderPng(html) {

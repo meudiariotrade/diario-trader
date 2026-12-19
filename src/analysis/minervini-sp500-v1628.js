@@ -96,16 +96,18 @@
   function oportunidades() {
     garantir();
     return (ST.dados?.ativos || []).filter(a => a.score === 8 && a.plano && Number.isFinite(Number(a.plano.entrada))).map(a => {
-      const p = a.plano, pts = pontosSepa(a);
+      const p = a.plano, pts = pontosSepa(a), sp = a.sepa || null, f = sp?.fund || {};
+      const lucroTag = sp?.etapas?.[1] ? (f.lucroStatus === 'virou_lucro' ? 'Virou lucro' : 'Lucro +' + nf(f.lucro, 0) + '%') : '';
       const letra = pts >= 82 ? 'A+' : pts >= 68 ? 'A' : pts >= 52 ? 'B' : 'C';
       return {
         key: a.t + '|buy', ticker: a.t, nome: a.nome || '', setor: a.setor || '', market: 'US', tf: '1d', dir: 'buy',
-        conflito: false, confirmado: false, sepa: true, letra, pontos: pts, nota10: Number((pts / 10).toFixed(1)),
+        // v1629: "Compra confirmada" só quando passa no SEPA completo (lucro e receita, ponto de compra e mercado).
+        conflito: false, confirmado: !!sp?.completo, sepa: true, letra, pontos: pts, nota10: Number((pts / 10).toFixed(1)),
         stage: p.rompeu ? 'rompimento' : 'pre-rompimento', preco: a.preco, fontePreco: 'Fechamento', varDia: Number.isFinite(Number(a.var)) ? Number(a.var) : null,
         entry: p.entrada, stop: p.stop, target1: p.alvo, rr: Number.isFinite(Number(p.rr)) ? Number(p.rr) : null,
         alvos: [{ tag: 'Alvo', valor: p.alvo }], alvoLabel: 'Alvo (2,5x)', modoAlvo: 'sepa', modoAlvoLabel: 'Alvo em 2,5 vezes o risco',
         aFavor1D: true, trend1d: 'alta', antiFomo: { esticado: false, direcaoEsticado: null, motivo: '', pctB: null, distMm20Pct: null },
-        paAtivos: p.vcp ? ['VCP'] : [], estIds: ['minervini_sepa'], estNomes: ['SEPA 8/8', a.setor].filter(Boolean),
+        paAtivos: [p.vcp ? 'VCP' : '', lucroTag].filter(Boolean), estIds: ['minervini_sepa'], estNomes: [sp?.completo ? 'SEPA completo' : 'SEPA 8/8', a.setor].filter(Boolean),
         obv: false, mtf: false, rowRef: null
       };
     });
@@ -187,6 +189,19 @@
     return `<div class="${ok ? 'ok' : 'no'}"><span>${E(CONDICOES[i])}</span><b>${ok ? '✓' : '✕'} ${E(det)}</b></div>`;
   }
 
+  // v1629: etapas do SEPA depois das 8 condições.
+  function linhasSepa(a) {
+    const sp = a?.sepa;
+    if (!sp) return '';
+    const f = sp.fund || {}, e = sp.entrada || {}, m = ST.dados?.sepa?.mercado || {};
+    const pc = v => v == null ? '—' : (v > 0 ? '+' : '') + nf(v, 1) + '%';
+    const linha = (ok, nome, det) => `<div class="${ok ? 'ok' : 'no'}"><span>${E(nome)}</span><b>${ok ? '✓' : '✕'} ${E(det)}</b></div>`;
+    return linha(sp.etapas[1], 'Lucro e receita no trimestre', f.disponivel ? 'lucro ' + (f.lucroStatus === 'virou_lucro' ? 'virou' : pc(f.lucro)) + ' · receita ' + pc(f.receita) : (f.motivo || 'sem balanço'))
+      + linha(sp.etapas[2], 'Base e ponto de compra', e.distPivo != null ? pc(e.distPivo) + ' do pivô' + (e.volumeSeco ? ' · volume secou' : '') : (e.motivo || '—'))
+      + linha(sp.etapas[3], 'Mercado (S&P 500) em alta', m.ok ? 'acima das MM50 e MM200' : (m.motivo || '—'))
+      + `<div class="${sp.completo ? 'ok' : 'no'}"><span>SEPA completo</span><b>${sp.completo ? '✓ passa em tudo' : '✕ ' + E(sp.motivo)}</b></div>`;
+  }
+
   // tickerMotor: ativo em foco no Motor Vivo (EUA). Se ele estiver no S&P 500, mostra as 8 condições dele.
   function renderCentral(tickerMotor) {
     ensureCss(); garantir();
@@ -200,7 +215,7 @@
         ${oito.map(x => `<option value="${E(x.t)}"${a && a.t === x.t ? ' selected' : ''}>${E(x.t)} · 8/8 · ${E(x.setor)}</option>`).join('')}
       </select>
       ${a ? `<div class="mm16-top" style="margin-bottom:6px"><strong>${E(a.t)} · ${E(a.nome || '')}</strong><small>${a.score ?? '—'}/8 · ${E(a.setor || '')}</small></div>
-      ${a.score == null ? `<div class="mm16-vazio">${E(a.motivo || 'Sem histórico suficiente.')}</div>` : `<div class="mm16-ck">${CONDICOES.map((_, i) => linhaCondicao(a, i)).join('')}</div>`}`
+      ${a.score == null ? `<div class="mm16-vazio">${E(a.motivo || 'Sem histórico suficiente.')}</div>` : `<div class="mm16-ck">${CONDICOES.map((_, i) => linhaCondicao(a, i)).join('')}${linhasSepa(a)}</div>`}`
         : '<div class="mm16-vazio">Nenhuma ação passa nas 8 hoje.</div>'}
       <p class="mm16-nota">Fechamento de ${E(dataBr(d.fechamento))}. Preço × média em US$.</p>
     </div>`;

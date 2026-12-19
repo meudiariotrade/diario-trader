@@ -405,7 +405,8 @@
 
   /* ---------- 5. Disparo Automático para Teses & Quant (Swing & Opções) ---------- */
   function despacharConfirmados(oportunidades, opts = {}) {
-    const lista = (Array.isArray(oportunidades) ? oportunidades : []).filter(o => o && o.confirmado && !o.conflito && !o.antiFomo?.esticado);
+    // v1629: os cards do S&P 500 (sem linha do scanner) não vão para Teses; só registram envio quem tem a linha.
+    const lista = (Array.isArray(oportunidades) ? oportunidades : []).filter(o => o && o.rowRef && o.confirmado && !o.conflito && !o.antiFomo?.esticado);
     const novos = [];
     for (const o of lista) {
       if (!opts.forcar && ST._despachados.has(o.key)) continue;

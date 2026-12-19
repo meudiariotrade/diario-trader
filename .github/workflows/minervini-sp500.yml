@@ -4,10 +4,12 @@ on:
     branches: [main]
     paths:
       - scripts/atualizar-minervini-sp500.mjs
+      - scripts/minervini-sepa.mjs
       - .github/workflows/minervini-sp500.yml
   pull_request:
     paths:
       - scripts/atualizar-minervini-sp500.mjs
+      - scripts/minervini-sepa.mjs
       - scripts/minervini-jornal-telegram.mjs
       - .github/workflows/minervini-sp500.yml
   schedule:
