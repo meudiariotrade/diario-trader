@@ -3,7 +3,9 @@
  * Áudio guardado no aparelho (Cache Storage) para tocar de novo sem gastar a chave. */
 ;(function(w){
 'use strict';
-const URL_VOZ='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/voz',CACHE='aulas-voz-ia-v863',VOZ='Charon';
+const URL_VOZ='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/voz',CACHE='aulas-voz-ia-v1649',VOZ='Charon';
+// v1649: o áudio antigo podia ter a instrução da voz lida em voz alta; descarta o cache anterior.
+try{if(typeof caches!=='undefined')caches.delete('aulas-voz-ia-v863').catch(()=>{})}catch{}
 let atual=null;const pend=new Map();
 function pedacos(t){const out=[];let cur='';for(const f of String(t).split(/(?<=[.!?;:])\s+/)){if((cur+' '+f).length>1800&&cur){out.push(cur);cur=f}else cur=cur?cur+' '+f:f}if(cur)out.push(cur);return out.flatMap(x=>x.length>2400?x.match(/[\s\S]{1,2400}/g):[x])}
 async function juntarWav(bs){const arr=await Promise.all(bs.map(b=>b.arrayBuffer().then(x=>new Uint8Array(x))));const d=arr.map(b=>b.slice(44)),n=d.reduce((s,x)=>s+x.length,0),o=new Uint8Array(44+n);o.set(arr[0].slice(0,44));const v=new DataView(o.buffer);v.setUint32(4,36+n,true);v.setUint32(40,n,true);let k=44;for(const x of d){o.set(x,k);k+=x.length}return new Blob([o],{type:'audio/wav'})}
