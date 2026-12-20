@@ -1,0 +1,215 @@
+{
+ "coletadoEm": "2026-12-20T15:22:49.078Z",
+ "itens": [
+  {
+   "nome": "bls-lote",
+   "status": 200,
+   "bytes": 12906,
+   "ms": 473
+  },
+  {
+   "nome": "fed-openmarket",
+   "status": 200,
+   "bytes": 106624,
+   "ms": 130
+  },
+  {
+   "nome": "fed-h15",
+   "status": 200,
+   "bytes": 106634,
+   "ms": 67
+  },
+  {
+   "nome": "b3-ajustes-18122026",
+   "status": 200,
+   "bytes": 50640,
+   "ms": 575
+  },
+  {
+   "nome": "b3-ajustes-get",
+   "status": 200,
+   "bytes": 0,
+   "ms": 632
+  },
+  {
+   "nome": "finra-symbolCode",
+   "status": 400,
+   "bytes": 607,
+   "ms": 275
+  },
+  {
+   "nome": "finra-issueSymbolIdentifier",
+   "status": 400,
+   "bytes": 542,
+   "ms": 138
+  },
+  {
+   "nome": "fundamentus-fii",
+   "status": 200,
+   "bytes": 525197,
+   "ms": 928
+  },
+  {
+   "nome": "b3-proventos-ITAUUNIBANCO-p5",
+   "status": 200,
+   "bytes": 38857,
+   "ms": 403
+  },
+  {
+   "nome": "b3-proventos-ITAUUNIBANCO-p6",
+   "status": 200,
+   "bytes": 38273,
+   "ms": 234
+  },
+  {
+   "nome": "b3-proventos-ITAUUNIBANCO-p7",
+   "status": 200,
+   "bytes": 38470,
+   "ms": 800
+  },
+  {
+   "nome": "b3-proventos-ITAUUNIBANCO-p8",
+   "status": 200,
+   "bytes": 39164,
+   "ms": 246
+  },
+  {
+   "nome": "bis-cbpol-v1",
+   "status": 200,
+   "bytes": 147476,
+   "ms": 446
+  },
+  {
+   "nome": "bis-cbpol-v2",
+   "status": 200,
+   "bytes": 147476,
+   "ms": 249
+  },
+  {
+   "nome": "app-candles-VALE3",
+   "status": 200,
+   "bytes": 22569,
+   "ms": 296
+  },
+  {
+   "nome": "app-candles-ITUB4",
+   "status": 200,
+   "bytes": 25741,
+   "ms": 150
+  },
+  {
+   "nome": "app-candles-WEGE3",
+   "status": 200,
+   "bytes": 22200,
+   "ms": 128
+  },
+  {
+   "nome": "app-candles-BBAS3",
+   "status": 200,
+   "bytes": 22692,
+   "ms": 147
+  },
+  {
+   "nome": "app-candles-SANB11",
+   "status": 200,
+   "bytes": 22105,
+   "ms": 151
+  },
+  {
+   "nome": "app-candles-ABEV3",
+   "status": 200,
+   "bytes": 22714,
+   "ms": 134
+  },
+  {
+   "nome": "stooq-^spx",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 10492
+  },
+  {
+   "nome": "stooq-usdbrl",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 10494
+  },
+  {
+   "nome": "stooq-gc.f",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 10494
+  },
+  {
+   "nome": "stooq-cb.f",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 10492
+  },
+  {
+   "nome": "stooq-btcusd",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 10494
+  },
+  {
+   "nome": "stooq-^nkx",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 10490
+  },
+  {
+   "nome": "stooq-^ukx",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 10494
+  },
+  {
+   "nome": "app-candles2-SPX",
+   "status": 200,
+   "bytes": 33561,
+   "ms": 257
+  },
+  {
+   "nome": "app-candles2-USDBRL",
+   "status": 200,
+   "bytes": 22692,
+   "ms": 127
+  },
+  {
+   "nome": "app-candles2-OURO",
+   "status": 200,
+   "bytes": 28544,
+   "ms": 142
+  },
+  {
+   "nome": "app-candles2-BRENT",
+   "status": 200,
+   "bytes": 21870,
+   "ms": 146
+  },
+  {
+   "nome": "app-candles2-BTC",
+   "status": 200,
+   "bytes": 44107,
+   "ms": 139
+  },
+  {
+   "nome": "app-candles2-N225",
+   "status": 400,
+   "bytes": 56,
+   "ms": 24
+  },
+  {
+   "nome": "app-candles2-UKX",
+   "status": 200,
+   "bytes": 137,
+   "ms": 95
+  },
+  {
+   "nome": "app-macro-adr",
+   "status": 200,
+   "bytes": 6548,
+   "ms": 132
+  }
+ ]
+}
