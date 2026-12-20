@@ -59,7 +59,7 @@ test('v1650: Fade + Slide com direção, morph, crossfade e esqueleto no CSS; mo
   assert.match(t, /startViewTransition\(\(\) => new Promise/);
   assert.match(t, /navigator\.webdriver/);
   for (const f of ['src/index.html', 'src/service-worker.js']) assert.match(ler(f), /src\/shared\/graficos-proporcionais-v1650\.js/);
-  assert.match(ler('analises.css'), /\.ap-hist-grid\{display:grid;grid-template-columns:repeat\(auto-fit/);
+  assert.match(ler('analises.css'), /\.ap-hist-grid>\*\{flex:1 1 max\(300px,calc\(33\.333% - 8px\)\)/);
   assert.match(ler('src/analysis/analista-ia-ui-v1502.js'), /zoomSalvo\.set\(st\.ctx\.ticker\+'\|'\+st\.tf/);
 });
 
