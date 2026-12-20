@@ -2322,6 +2322,21 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     (d.head || d.documentElement).appendChild(st);
   }
 
+
+  /* v1647: só a aba aberta do Conselho fica marcada. Com esta tela aberta, a aba que estava
+   * marcada (ex.: Duelo) perde a marca e a recebe de volta quando esta tela fecha. */
+  function marcaUnicaConselho1647(bar, propria, ativo) {
+    const sobrepostas = '[data-dhc-abrir],[data-inv-abrir]';
+    for (const p of bar.querySelectorAll('.an-c-pill')) {
+      if (p === propria || p.matches(sobrepostas)) continue;
+      if (ativo) {
+        if (p.classList.contains('on')) { p.classList.remove('on'); p.setAttribute('data-on-guardado', '1'); }
+      } else if (p.hasAttribute('data-on-guardado') && !bar.querySelector('[data-dhc-abrir].on,[data-inv-abrir].on')) {
+        p.classList.add('on'); p.removeAttribute('data-on-guardado');
+      }
+    }
+  }
+
   function montarNaTela() {
     const d = w.document;
     if (!d) return;
@@ -2342,6 +2357,7 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
         conselhoBar.appendChild(btn);
       }
       btn.className = 'an-c-pill' + (uiState.ativo ? ' on' : '');
+      marcaUnicaConselho1647(conselhoBar, btn, !!uiState.ativo);
     }
 
     // 2) Se ativo, renderiza o estúdio dentro de Research > Conselho preservando o cabeçalho/navegação

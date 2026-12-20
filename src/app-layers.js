@@ -32213,6 +32213,14 @@ try {
         return;
       const n = ["pre", "dur", "pos"].includes(e) ? "fases" : e;
       /* Tela única (CLAUDE.md): grupos fora da aba ativa saem do DOM; trocar de aba remonta a tela. */
+      /* v1647: na Rotina, escolher Antes/Durante/Depois no Diário completo também muda a etapa da tela
+         (era o papel da barra 1-2-3 que saiu). */
+      if (r && t === "dia" && ["pre", "dur", "pos"].includes(e)) {
+        const fase1647 = { pre: "pre", dur: "pregao", pos: "pos" }[e],
+          ctx1647 = window.DiarioSessoes?.context();
+        v810Manual = { phase: fase1647, anchor: ctx1647?.anchorDate, until: window.DiarioSessoes?.nextTransition(Date.now()) || Date.now() + 3600000 };
+        qt = null;
+      }
       if (r && Mt[t] !== e) {
         ((Mt[t] = e), te());
         if (["pre", "dur", "pos"].includes(e))
@@ -33324,10 +33332,13 @@ try {
           ).join("")}
           ${v810Manual ? '<button type="button" class="dt975-step-auto" data-v4auto="1" title="Voltar à fase automática pelo horário">Auto</button>' : ""}
         </div>`,
-        base=rotHero+rotStep+turno593+emo589;
+        /* v1647: a barra Antes/Durante/Depois saiu daqui; as abas do Diário completo do dia (logo abaixo
+           do Preparo do Pregão) fazem a mesma troca de etapa e mudam também os blocos desta tela. */
+        base=rotHero+turno593+emo589;
+        void rotStep;
       /* v975: Rotina unificada — Hero 3D + Stepper 1-2-3 + Emoção 1 toque in-flow + KPIs 3D + blocos da fase sem sobreposição. */
       const kpis829=v829DiaKpis(r,l,s,u.length),
-        lado829='<details class="v810-more"><summary>Plano detalhado e anotações</summary><div class="v810-more-inner">'+planoIntegrado789(t,e)+it+dt+'</div></details>',
+        lado829='<details class="v810-more"><summary>Plano detalhado e anotações</summary><div class="v810-more-inner">'+planoIntegrado789(t,e)+dt+'</div></details>',
         ladoPos829='<details class="v810-more"><summary>Limites e revisão detalhada</summary><div class="v810-more-inner">'+planoIntegrado789(t, e)+dt+'</div></details>';
       const fech60 = (() => {
         if (sessao !== "pos") return "";
@@ -33447,7 +33458,8 @@ try {
           ? '<div class="ui-split v829-split"><div class="ui-main">'+U+operacoes+niveis825+'</div><aside class="ui-aside">'+foldFin1325+foldCtx1325+y+lado829+'</aside></div>'
           : '<div class="ui-split v829-split"><div class="ui-main">'+U+posDayTrades1323+fech60+'</div><aside class="ui-aside">'+y+foldFin1325+foldPosDet1325+
             '<button type="button" class="v4-cta" data-dt393-route="historico">'+p("book",20)+' Ver diário de trades</button>'+
-            '<details class="v810-more dt1325-rot-fold"><summary>📝 Etapas do dia &amp; Revisão detalhada</summary><div class="v810-more-inner">'+it+planoIntegrado789(t, e)+dt+'</div></details></aside></div>')+
+            /* v1647: a preparação (formulário longo) fica embaixo das duas colunas, de ponta a ponta, para não deixar vazio embaixo da coluna esquerda */
+            '</aside></div><details class="v810-more dt1325-rot-fold dt1647-prep-largo"><summary>📝 Preparação do dia &amp; Observações</summary><div class="v810-more-inner">'+planoIntegrado789(t, e)+dt+'</div></details>')+
         '</div>';
     }
     let At = "risk",
@@ -34950,6 +34962,10 @@ try {
         const o = e.querySelector("#dt393-workspace");
         o ? o.before(l) : e.appendChild(l);
       }
+      /* v1647: na Rotina o Diário completo do dia fica dentro do painel, logo depois do Preparo do Pregão.
+         Antes de trocar o painel ele sai para não ser apagado junto, e volta para o lugar depois. */
+      const wsDentro1647 = l.querySelector("#dt393-workspace");
+      wsDentro1647 && l.after(wsDentro1647);
       (s && !l.contains(s) && s.remove(),
         (l.className = "v4-panel"),
         (l.innerHTML = n),
@@ -34958,6 +34974,19 @@ try {
         e.querySelector("#dt393-workspace")?.classList.remove("v419-recolhido"),
         ee(t, a),
         f(poe598));
+      if (t === "dia") {
+        const ws1647 = e.querySelector("#dt393-workspace"),
+          hero1647 = l.querySelector(".dt975-rot-hero");
+        ws1647 && hero1647 && hero1647.nextElementSibling !== ws1647 && (hero1647.after(ws1647), ws1647.classList.add("v1647-dia-topo"));
+        arrumaPrep1647(l);
+      }
+      /* v1647: em Trades a caixa "Por modalidade" sobe para logo depois do resumo do dia,
+         em vez de aparecer como um título novo no fim da página. */
+      if (t === "ops") {
+        const ws1647 = e.querySelector("#dt393-workspace"),
+          ref1647 = l.querySelector(".dt975-calc-slot") || l.querySelector(".dt975-ops-hero");
+        ws1647 && ref1647 && ref1647.nextElementSibling !== ws1647 && (ref1647.after(ws1647), ws1647.classList.add("v1647-dia-topo"));
+      }
       // v676: após substituir o painel V4, insere o termômetro na tela real
       // de Início/Meu dia, independentemente do ciclo de cotações.
       if(t==="home")e.querySelectorAll(".v810-home .v810-more[open] .simple-explore").forEach(inner=>{inner.open=true;});
@@ -34967,6 +34996,56 @@ try {
       if (t === "home") window.DiarioScreeners?.alertaInicio?.();
       /* v1244: TV de Mercado e notícias mais importantes recolocadas de forma síncrona (§10.4). */
       if (t === "home") window.DiarioMesaTV?.pinta?.();
+    }
+    /* v1647: no PC a "Preparação do dia & Observações" vai para onde deixa menos vazio: fim da coluna
+       mais curta ou de ponta a ponta embaixo das duas. Refaz a conta quando a caixa abre ou fecha. */
+    function arrumaPrep1647(l) {
+      const fold = l && l.querySelector(".dt1647-prep-largo"),
+        split = l && l.querySelector(".v829-split");
+      if (!fold || !split) return;
+      const main = split.querySelector(":scope>.ui-main"),
+        aside = split.querySelector(":scope>.ui-aside");
+      if (!main || !aside) return;
+      if (!fold.dataset.v1647 && typeof ResizeObserver === "function") {
+        /* Conteúdo que chega depois (cotações, cartões) muda as alturas: refaz a conta no próximo quadro. */
+        fold.dataset.v1647 = "1";
+        let pend = 0;
+        const ro = new ResizeObserver(() => {
+          if (!fold.isConnected) return ro.disconnect();
+          pend || (pend = requestAnimationFrame(() => { pend = 0; arrumaPrep1647(l); }));
+        });
+        ro.observe(main); ro.observe(aside); ro.observe(fold);
+      }
+      const local = fold.parentElement === aside ? aside : fold.parentElement === main ? main : null;
+      let alvo = null;
+      if (innerWidth >= 1024) {
+        /* A altura da caixa muda com a largura: mede como ficaria em cada coluna. */
+        const altura = (col) => {
+          if (fold.parentElement === col) return fold.offsetHeight + 12;
+          const w0 = fold.style.width, na = fold.classList.contains("dt1647-na-coluna");
+          fold.classList.add("dt1647-na-coluna");
+          fold.style.width = col.clientWidth + "px";
+          const h = fold.offsetHeight + 12;
+          fold.style.width = w0;
+          fold.classList.toggle("dt1647-na-coluna", na);
+          return h;
+        };
+        const hAtual = local ? fold.offsetHeight + 12 : 0,
+          hm = main.offsetHeight - (local === main ? hAtual : 0),
+          ha = aside.offsetHeight - (local === aside ? hAtual : 0),
+          hfA = altura(aside),
+          hfM = altura(main);
+        const opcoes = [[Math.abs(hm - ha), null], [Math.abs(hm - (ha + hfA)), aside], [Math.abs(hm + hfM - ha), main]];
+        /* Só troca de lugar quando ganha mais de 40px, para não ficar pulando. */
+        const atual = opcoes.find((o) => o[1] === local);
+        opcoes.sort((a, b) => a[0] - b[0]);
+        alvo = atual && atual[0] - opcoes[0][0] <= 40 ? local : opcoes[0][1];
+        fold.dataset.v1647med = hm + "," + ha + "," + hfA + "," + hfM;
+      }
+      if (alvo === local) return;
+      if (alvo) alvo.appendChild(fold);
+      else split.after(fold);
+      fold.classList.toggle("dt1647-na-coluna", !!alvo);
     }
     window.DiarioSessaoVisual=Object.freeze({
       manual:()=>v810Manual?({pre:"pre",pregao:"during",pos:"post"}[v810Manual.phase]):null,

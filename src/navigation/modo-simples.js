@@ -39,7 +39,7 @@
  const passoDaHora=()=>{const h=new Date().getHours();return h<10?'1':h<18?'2':'3'};
  function meuDia(a){
   const dia=a.querySelector('.v4-page.v4-day'),velho=a.querySelector('#ms-passos');
-  if(!simples()||!dia||dia.querySelector('.dt975-rot-step')){velho?.remove();for(const n of a.querySelectorAll('[data-ms-passo]'))delete n.dataset.msPasso;delete a.dataset.msPassoAtual;return}
+  if(!simples()||!dia||dia.querySelector('.dt975-rot-step,.dt975-rot-hero')){/* v1647: a Rotina nova já tem as etapas nas abas do Diário completo */velho?.remove();for(const n of a.querySelectorAll('[data-ms-passo]'))delete n.dataset.msPasso;delete a.dataset.msPassoAtual;return}
   const filhos=[...dia.children],duplas=filhos.filter(n=>n.classList.contains('v4-two'));
   const marca=(n,p)=>{if(n&&n.dataset.msPasso!==p)n.dataset.msPasso=p};
   marca(dia.querySelector(':scope>.v4-plan'),'1');

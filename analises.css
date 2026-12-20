@@ -1306,3 +1306,9 @@ html.claro .fc-bar-rec,body.claro .fc-bar-rec{fill:rgba(15,23,42,.28)}
   html:root body #an-root#an-root#an-root.an-page .an-history-body{padding:8px 12px 10px!important}
   html:root body #an-root#an-root#an-root.an-page .an-empty-slim{padding:8px 12px!important}
 }
+
+/* v1647 — Teses & Quant: a grade de números ocupa a linha inteira (sem casas vazias ao lado de "Var. cota"
+ * ou de "Renda mensal est."). No PC cada linha divide a largura pelos números que existem; no celular
+ * fica em 2 colunas e o número que sobra sozinho ocupa a linha toda. */
+@media(min-width:768px){html body #app .rtq-kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))!important}}
+@media(max-width:767px){html body #app .rtq-kpis>.rtq-kpi:last-child:nth-child(odd){grid-column:1/-1}}
