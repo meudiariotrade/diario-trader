@@ -32,7 +32,11 @@ test('v1651: ponte avisa quando o Python da Microsoft Store não acha o RTD', ()
   const V = fs.readFileSync(path.join(__dirname, '..', 'src', 'shared', 'ponte-versao-v1501.js'), 'utf8');
   assert.match(P, /PONTE_VERSAO = 1651/);
   assert.match(V, /const PONTE_ATUAL = 1651;/);
-  assert.match(P, /"windowsapps" in \(sys\.executable or ""\)\.lower\(\)/);
+  assert.match(P, /GetCurrentPackageFullName\(ctypes\.byref\(n\), None\) != 15700/);
+  const B = fs.readFileSync(path.join(__dirname, '..', 'bridge-profit', 'INSTALAR_E_INICIAR.bat'), 'utf8');
+  assert.ok(B.indexOf('pythoncore-3*') > 0 && B.indexOf('pythoncore-3*') < B.indexOf('where python'), 'python.exe real antes do atalho');
+  const I = fs.readFileSync(path.join(__dirname, '..', 'bridge-profit', 'INICIAR CLOUDFLARE.bat'), 'utf8');
+  assert.ok(I.indexOf('INSTALAR_E_INICIAR.bat.tmp') < I.indexOf('call "%~dp0INSTALAR_E_INICIAR.bat"'));
   assert.match(P, /-2147221005/);
 });
 

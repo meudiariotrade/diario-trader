@@ -653,11 +653,16 @@ class ProfitRTDReader:
             dica = ""
             if "-2147221005" in str(ultimo_erro) or "classe" in str(ultimo_erro).lower() or "class string" in str(ultimo_erro).lower():
                 import sys
-                if "windowsapps" in (sys.executable or "").lower():
-                    dica = (" Este Python é o da Microsoft Store, que não enxerga o RTD do Profit. "
-                            "Instale o Python do python.org (marque 'Add python.exe to PATH') e desligue o "
-                            "alias 'python.exe' em Configurações -> Aplicativos -> Configurações avançadas -> "
-                            "Aliases de execução de aplicativo.")
+                pacote = False
+                try:  # v1651: rodando dentro de um app da Store/MSIX (Python install manager ou Python da Store)?
+                    n = ctypes.c_uint32(0)
+                    pacote = ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(n), None) != 15700
+                except Exception:
+                    pass
+                if pacote or "windowsapps" in (sys.executable or "").lower():
+                    dica = (" A ponte abriu pelo atalho 'python' do Windows (Python install manager ou Microsoft Store), "
+                            "que roda isolado e não enxerga o RTD do Profit. Rode ATUALIZAR_PONTE.bat uma vez: "
+                            "a ponte passa a abrir direto pelo python.exe instalado.")
                 else:
                     dica = (" O Windows não achou o servidor RTD do Profit: ative o RTD no Profit "
                             "e, se seguir, reinstale o Profit.")
