@@ -17,6 +17,8 @@ test('Alertas isolados: Configurações, atalhos, atualização e retorno em cel
   await expect(app.locator('#v512-lsbtn')).toHaveCount(0);
  };
  await p.evaluate(()=>DiarioRotas.navigate('mais'));
+ // v1657: Configurações é organizada por tema; Alertas fica na sub-aba "Alertas e atalhos".
+ await app.locator('#cfg1657 [data-cfg-aba="alertas"]').click();
  await app.locator('[data-navroute="mercado:al"]').click();await check();
  // Um render de dados não pode alterar o destino escolhido.
  await p.evaluate(()=>render());await check();

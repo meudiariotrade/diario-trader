@@ -51,7 +51,7 @@ async function abrir(browser, base, tam) {
   page.setDefaultTimeout(15000);
   const erros = [];
   page.on('pageerror', (e) => erros.push(String(e.message || e).slice(0, 200)));
-  await page.goto(base + '/?demo=1', { waitUntil: 'load' });
+  await page.goto(base + '/?demo=1&capa=0', { waitUntil: 'load' });
   await page.locator('#splash').waitFor({ state: 'hidden' }).catch(() => {});
   const capa = page.locator('[data-capa-abrir]');
   if (await capa.count()) { await capa.first().click().catch(() => {}); await page.waitForTimeout(500); }

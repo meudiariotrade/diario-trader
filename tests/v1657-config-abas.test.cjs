@@ -123,7 +123,7 @@ test('v1657 (navegador): Mais › Configurações abre na tela principal mesmo c
       const erros = [];
       p.on('pageerror', (e) => erros.push(e.message));
       await p.route('https://**', (r) => r.abort());
-      await p.goto(base + '/?demo=1');
+      await p.goto(base + '/?demo=1&capa=0');
       await p.locator('#splash').waitFor({ state: 'hidden' });
       const app = p.locator('#app:not(.v503-fantasma)');
       await p.evaluate(() => DiarioRotas.navigate('home'));
