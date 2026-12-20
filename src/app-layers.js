@@ -34978,6 +34978,7 @@ try {
         const ws1647 = e.querySelector("#dt393-workspace"),
           hero1647 = l.querySelector(".dt975-rot-hero");
         ws1647 && hero1647 && hero1647.nextElementSibling !== ws1647 && (hero1647.after(ws1647), ws1647.classList.add("v1647-dia-topo"));
+        arrumaPrep1647(l);
       }
       /* v1647: em Trades a caixa "Por modalidade" sobe para logo depois do resumo do dia,
          em vez de aparecer como um título novo no fim da página. */
@@ -34995,6 +34996,32 @@ try {
       if (t === "home") window.DiarioScreeners?.alertaInicio?.();
       /* v1244: TV de Mercado e notícias mais importantes recolocadas de forma síncrona (§10.4). */
       if (t === "home") window.DiarioMesaTV?.pinta?.();
+    }
+    /* v1647: no PC a "Preparação do dia & Observações" vai para onde deixa menos vazio: fim da coluna
+       mais curta ou de ponta a ponta embaixo das duas. Refaz a conta quando a caixa abre ou fecha. */
+    function arrumaPrep1647(l) {
+      const fold = l && l.querySelector(".dt1647-prep-largo"),
+        split = l && l.querySelector(".v829-split");
+      if (!fold || !split) return;
+      const main = split.querySelector(":scope>.ui-main"),
+        aside = split.querySelector(":scope>.ui-aside");
+      if (!fold.dataset.v1647) {
+        fold.dataset.v1647 = "1";
+        fold.addEventListener("toggle", () => arrumaPrep1647(l));
+      }
+      if (split.nextElementSibling !== fold) split.after(fold);
+      fold.classList.remove("dt1647-na-coluna");
+      if (!main || !aside || innerWidth < 1024) return;
+      const hm = main.offsetHeight,
+        ha = aside.offsetHeight,
+        hf = fold.offsetHeight + 12;
+      const opcoes = [[Math.abs(hm - ha), null], [Math.abs(hm - (ha + hf)), aside], [Math.abs(hm + hf - ha), main]];
+      opcoes.sort((a, b) => a[0] - b[0]);
+      const alvo = opcoes[0][1];
+      if (alvo) {
+        alvo.appendChild(fold);
+        fold.classList.add("dt1647-na-coluna");
+      }
     }
     window.DiarioSessaoVisual=Object.freeze({
       manual:()=>v810Manual?({pre:"pre",pregao:"during",pos:"post"}[v810Manual.phase]):null,
