@@ -797,6 +797,7 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
       c.h += peso(p.ativos.length);
     }
     for (const c of colunas) c.itens.sort((a, b) => a.ordem - b.ordem);
+    colunas.sort((a, b) => (a.itens[0]?.ordem ?? 1e9) - (b.itens[0]?.ordem ?? 1e9));
     return `<div class="mc1599-grid mc1647-cols" style="--mc-cols:${cols}" data-mc-pl="${pl}">${colunas.map(c => `<div class="mc1647-col">${c.itens.map(secHtml).join('')}</div>`).join('')}</div>`;
   }
 
