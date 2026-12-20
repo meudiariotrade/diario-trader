@@ -3498,6 +3498,7 @@ try {
         const atual = opcoes.find((o) => o[1] === local);
         opcoes.sort((a, b) => a[0] - b[0]);
         alvo = atual && atual[0] - opcoes[0][0] <= 40 ? local : opcoes[0][1];
+        fold.dataset.v1647med = hm + "," + ha + "," + hf;
       }
       if (alvo === local) return;
       if (alvo) alvo.appendChild(fold);

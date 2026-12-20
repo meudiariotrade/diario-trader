@@ -154,6 +154,7 @@ async function auditar(browser, base) {
         try {
           await irPara(page, t);
           const m = await page.evaluate(vazios);
+          if (t.tab === 'dia') console.log('prep', nome, await page.evaluate(() => { const f = document.querySelector('.dt1647-prep-largo'); return f ? JSON.stringify({ pai: f.parentElement?.className, med: f.dataset.v1647med, ro: f.dataset.v1647, cls: f.className, w: innerWidth }) : 'sem'; }));
           fs.writeFileSync(path.join(OUT, nome + '.txt'), await page.evaluate(arvore));
           const alturaFoto = Math.min(m?.altura || tam.height, tam.mobile ? 7000 : 6000);
           await page.screenshot({ path: path.join(OUT, nome + '.png'), fullPage: true, clip: { x: 0, y: 0, width: tam.width, height: Math.max(tam.height, alturaFoto) } }).catch(async () => page.screenshot({ path: path.join(OUT, nome + '.png'), fullPage: true }));
