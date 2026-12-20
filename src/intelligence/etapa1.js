@@ -1130,7 +1130,8 @@
     const parts=aureaPulsoV1027(pulsoDoisMercados(),mercadoPlan());
     for(const k of ['risk','chips','summary']){const node=el.querySelector('[data-aurea-live="'+k+'"]');if(node&&node.innerHTML!==parts[k])node.innerHTML=parts[k];}
   }
-  const RADIO_CACHE='radio-pregao-audio-v1406';
+  const RADIO_CACHE='radio-pregao-audio-v1649';// v1649: descarta áudios gravados com a instrução da voz lida em voz alta
+  try{if(typeof caches!=='undefined')caches.delete('radio-pregao-audio-v1406').catch(()=>{});}catch(_){}
   const RADIO_HIST_KEY='dt-radio-hist-v1406';
   const RADIO_VOZES={
     Charon:{curto:'Grave',label:'Âncora Bloomberg · Grave'},
@@ -1142,8 +1143,21 @@
     abertura:{curto:'Abertura',nome:'Abertura do Pregão',desc:'Panorama geral dos mercados abertos e expectativas para o dia.'},
     boletim:{curto:'Boletim',nome:'Boletim do Pregão',desc:'Atualizações sobre os principais movimentos e divergências agora.'},
     plantao:{curto:'Plantão',nome:'Plantão de Notícias',desc:'Avisos rápidos sobre manchetes, gatilhos, alertas e agenda crítica.'},
-    fechamento:{curto:'Fechamento',nome:'Fechamento do Mercado',desc:'Resumo dos resultados e acontecimentos do dia nos mercados.'}
+    fechamento:{curto:'Fechamento',nome:'Fechamento do Mercado',desc:'Resumo dos resultados e acontecimentos do dia nos mercados.'},
+    // v1649: dia sem pregão na B3 não vira "Abertura do Pregão".
+    fimdesemana:{curto:'Fim de semana',nome:'Edição de Fim de Semana',desc:'B3 fechada: o último pregão, os mercados que seguem abertos e a agenda da próxima sessão.'},
+    feriado:{curto:'Feriado',nome:'Edição de Feriado',desc:'B3 fechada no feriado: o último pregão, os mercados que seguem abertos e a agenda da próxima sessão.'}
   };
+  const RADIO_SEM_PREGAO=new Set(['fimdesemana','feriado']);
+  /* v1649: hoje a B3 não tem pregão (fim de semana ou feriado), pelo calendário central de sessões. */
+  function radioDiaSemPregao(c){
+    try{c=c||w.DiarioSessoes?.context?.();}catch(_){c=null;}
+    return c?.mode==='cripto_macro'?'fimdesemana':c?.mode==='b3_fechada'?'feriado':null;
+  }
+  function radioProgramasDisponiveis(c){
+    const sem=radioDiaSemPregao(c);
+    return Object.keys(RADIO_PROGRAMAS).filter(k=>sem?(k===sem||k==='plantao'):!RADIO_SEM_PREGAO.has(k));
+  }
   function fmtTempoRadio(sec){
     const n=Number.isFinite(sec)&&sec>0?Math.floor(sec):0;
     return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
@@ -1168,7 +1182,9 @@
     return 'boletim';
   }
   function radioProgramaAtual(ed){
-    if(state.radioPrograma&&RADIO_PROGRAMAS[state.radioPrograma])return state.radioPrograma;
+    const sem=radioDiaSemPregao();
+    if(sem)return state.radioPrograma==='plantao'?'plantao':sem;
+    if(state.radioPrograma&&RADIO_PROGRAMAS[state.radioPrograma]&&!RADIO_SEM_PREGAO.has(state.radioPrograma))return state.radioPrograma;
     return ed==='fechamento'?'fechamento':ed==='meiodia'?'boletim':'abertura';
   }
   /* v1492: histórico da Rádio separado por usuário; o histórico antigo (do aparelho) vai uma vez para quem estiver logado. */
@@ -1294,7 +1310,7 @@
   function selecionarAgendaRadio(ed,context,nowMs){
     const agora=Number.isFinite(nowMs)?nowMs:Date.now();
     const hojeIso=new Date(agora).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
-    const agAlvo=(ed==='fechamento'||ed==='fimdesemana')&&context?.b3?.nextDate?context.b3.nextDate:hojeIso;
+    const agAlvo=(ed==='fechamento'||ed==='fimdesemana'||(typeof radioDiaSemPregao==='function'&&radioDiaSemPregao(context)))&&context?.b3?.nextDate?context.b3.nextDate:hojeIso;
     const critRx=/copom|selic|fomc|fed\b|interest rate|decis[aã]o de juros|juros|ipca|\bcpi\b|\bpce\b|payroll|\bpib\b|\bgdp\b/i;
     const peso=e=>{
       const s=String(e?.t||'');
@@ -1728,7 +1744,7 @@
       if(ab.b3Aberto&&ibv&&dol&&ibv.d1>0&&dol.d1<0){
         partes.push('Voltando ao Brasil, com a B3 em negociação, o pregão mostra apetite a risco, com '+fmtItem(ibv)+' e '+fmtItem(dol)+'.');
       }else{
-        partes.push((ab.b3Aberto?'Voltando ao Brasil, com a B3 aberta, ':'Voltando ao Brasil, com a B3 fechada neste horário, ')+brOk.map(fmtItem).join(' e ')+'.');
+        partes.push((ab.b3Aberto?'Voltando ao Brasil, com a B3 aberta, ':(typeof RADIO_SEM_PREGAO!=='undefined'&&RADIO_SEM_PREGAO.has(progKey))?'Voltando ao Brasil, sem pregão na B3 hoje, ':'Voltando ao Brasil, com a B3 fechada neste horário, ')+brOk.map(fmtItem).join(' e ')+'.');
       }
     }
 
@@ -1958,7 +1974,7 @@
           sessao:x.sessao||'',data:x.sessaoData||'',rotulo:x.rotulo||'',agora:x.atual!==false,atrasoMin:x.atrasoMin||0,tempoReal:x.tempoReal===true}));
         const ltRadio=leituraPulso(p),narr=w.DiarioEstadoMercado&&ltRadio?w.DiarioEstadoMercado.paraNarrativa(ltRadio):null;
         const payload={
-          edicao:ed,programa:progKey,formato,estilo:'bloomberg',horaSP,horaNY,
+          edicao:ed,programa:progKey,formato,estilo:'bloomberg',horaSP,horaNY,proximoPregao:c?.b3?.nextDate||'',
           sessao:{b3:c?.b3?.state||'—',us:c?.us?.state||'—',futuros:futUS.label},
           estadoMercado:narr,abertos:{b3:!!p.abertos?.b3Aberto,euaVista:!!p.abertos?.usAberto,euaEstendido:!!p.abertos?.usEstendido,futurosEua:!!p.abertos?.futurosAberto},
           humor:{label:p.riskLabel||'',score:p.riskScore,contexto:p.riskContext||''},
@@ -2077,7 +2093,7 @@
         const badgeCor=aoVivo?'#EF4444':state.pausado?'#C9A66B':'var(--gold,#C9A66B)';
         const badgeTxt=state.radioBusy?'⏳ SINTONIZANDO':aoVivo?'🔴 AO VIVO':state.pausado?'⏸ PAUSADO':'📻 ESTÚDIO';
         const pctProg=state.radioDur>0?Math.max(0,Math.min(100,(state.radioCur/state.radioDur)*100)):0;
-        const progPills=Object.entries(RADIO_PROGRAMAS).map(([k,v])=>
+        const progPills=radioProgramasDisponiveis(context).map(k=>[k,RADIO_PROGRAMAS[k]]).map(([k,v])=>
           '<button type="button" data-aurea-prog="'+k+'" style="padding:3px 9px;border-radius:999px;font-size:11px;cursor:pointer;border:1px solid '+(progKey===k?'rgba(201,166,107,.8)':'rgba(128,128,128,.28)')+';background:'+(progKey===k?'rgba(201,166,107,.16)':'transparent')+';color:inherit;font-weight:'+(progKey===k?'700':'500')+'">'+v.curto+'</button>'
         ).join('');
         const histHtml=state.radioHistAberto?('<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(201,166,107,.2)">'+
