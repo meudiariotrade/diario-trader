@@ -724,7 +724,7 @@ function viewUsRank(){
   '<div class="ap-mpresets ap-rksort-bar" style="display:flex" aria-label="Ordenação de rankings EUA">'+[['score','Score EUA'],['cons','Consolidado'],['plroe','P/L × ROE'],['mag','Fórmula Mágica'],['rdy','Total Yield']].map(([k,lbl])=>'<button type="button" class="ap-chip'+(usSort===k?' on':'')+'" data-ap-ussort="'+k+'">'+lbl+'</button>').join('')+'</div>'+
   '<div class="ap-mpresets" style="display:flex" aria-label="Presets EUA">'+Object.entries(PRESETS_US).map(([k,p])=>'<button type="button" class="ap-chip'+(uf.preset===k?' on':'')+'" data-ap-uspreset="'+k+'" title="'+E(p.d)+'">'+E(p.n)+'</button>').join('')+'</div>'+
   '<div class="ap-mcards">'+(top.length?top.map(r=>{
-   const px=pxUnico1652(r.ticker,'US',r.preco_referencia??r.preco??r.price),pe=lim1652(r.forward_pe??r.pl,'pl'),roic=N(r.roic),fcfm=N(r.fcf_margin),tsy=N(r.total_shareholder_yield??r.dividend_yield),nota=scNota(r); // v1652: preço único (DiarioDados.preco, mercado US); retrato só como reserva
+   const px=pxUnico1652(r.ticker,'US',r.preco_referencia??r.preco??r.price),fu=w.DiarioDados?.fundamentosUS?.(r,px,w.DiarioConsensoBtc?.consenso_us?.[String(r.ticker).toUpperCase()]||null)||null,pe=fu?(fu.peProj??fu.pl):lim1652(r.forward_pe??r.pl,'pl'),roic=N(r.roic),fcfm=N(r.fcf_margin),tsy=fu?fu.tsy:N(r.total_shareholder_yield??r.dividend_yield),nota=scNota(r); // v1654: P/L projetado igual à ficha e ao Terminal // v1652: preço único (DiarioDados.preco, mercado US); retrato só como reserva
    const rk=usRk.get(String(r.ticker).toUpperCase())||null;
    const rkPill=usSort==='cons'&&rk?.cons!=null?'<span class="ap-pill ap-rk-pill">Cons. #'+rk.cons+' ('+Math.round((rk.consPct||0)*100)+'%)</span>':usSort==='plroe'&&rk?.plroe!=null?'<span class="ap-pill ap-rk-pill">P/L×ROE #'+rk.plroe+'</span>':usSort==='mag'&&rk?.mag!=null?'<span class="ap-pill ap-rk-pill">F. Mágica #'+rk.mag+'</span>':(rk?.cons!=null?'<span class="ap-pill ap-rk-pill">Cons. #'+rk.cons+'</span>':'');
    return '<article class="ap-mcard" data-ap-usabrir="'+E(r.ticker)+'"><div class="ap-mc-top"><span class="ap-nota" style="--p:'+(N(nota)?Math.min(100,N(nota)*25):50)+'">'+E(nota)+'</span><div class="ap-mc-id"><b>'+logo(r.ticker)+E(r.ticker)+(rkPill?' '+rkPill:'')+'</b><small>'+E(r.empresa||r.company_name||r.setor||'')+'</small></div><div class="ap-mc-px"><b>'+E(usd(px))+'</b><small class="ap-mut">'+E(r.setor||r.sector||'EUA')+'</small></div></div>'+
@@ -1410,8 +1410,8 @@ function viewUsAtivo(r){
  const usd=v=>v==null?'—':'US$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
  const biUsd=v=>v==null||!Number.isFinite(Number(v))?'—':Math.abs(v)>=1e12?'US$ '+fmt(v/1e12,2)+' tri':Math.abs(v)>=1e9?'US$ '+fmt(v/1e9,1)+' bi':'US$ '+fmt(v/1e6,0)+' mi';
  const cons=w.DiarioConsensoBtc?.consenso_us?.[tk]||null;
- const px=pxUnico1652(tk,'US',cons?.close??r.preco_referencia??r.preco??r.price),pe= // v1652: preço único (DiarioDados.preco, US); consenso/retrato só de reserva
-  lim1652(cons?.forwardPE??r.forward_pe??r.pl,'pl'),peg=N(r.peg_ratio),roic=N(r.roic),roe=N(r.roe),fcfm=N(r.fcf_margin),r40=N(r.rule_of_40),tsy=N(r.total_shareholder_yield??r.dividend_yield),sc=N(r.score_quant_us??r.score_total??r.score);
+ const px=pxUnico1652(tk,'US',cons?.close??r.preco_referencia??r.preco??r.price),fu=w.DiarioDados?.fundamentosUS?.(r,px,cons)||null,pe= // v1652: preço único (DiarioDados.preco, US); consenso/retrato só de reserva
+  fu?(fu.peProj??fu.pl):lim1652(cons?.forwardPE??r.forward_pe??r.pl,'pl'),peg=N(r.peg_ratio),roic=N(r.roic),roe=N(r.roe),fcfm=N(r.fcf_margin),r40=N(r.rule_of_40),tsy=fu?fu.tsy:N(r.total_shareholder_yield??r.dividend_yield),sc=N(r.score_quant_us??r.score_total??r.score); // v1654: P/L projetado e yield pela mesma regra do Terminal (DiarioDados.fundamentosUS)
  const sc100=sc!=null?Math.max(0,Math.min(100,Math.round(sc>4?sc:sc*25))):0;
  const circ=2*Math.PI*34,dash=(circ*sc100/100).toFixed(1);
  const eixosUs={

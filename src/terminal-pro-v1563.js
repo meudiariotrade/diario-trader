@@ -955,6 +955,24 @@
     if (!state.cache.fundBr) state.cache.fundBr = await fetchPublicJson('fundamentos-complemento-br.json');
     return state.cache.fundBr;
   }
+  // v1654: fundamentos dos EUA na FICHA — a mesma base do Research (screener US no Cloudflare, com a cópia
+  // do GitHub de reserva) e o mesmo consenso; os números saem de DiarioDados.fundamentosUS, iguais às duas telas.
+  const URL_FUND_US = 'https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=US&snapshot=1&universe=1';
+  const URL_FUND_US_RESERVA = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/screeners-dados/dados-publicos/screeners-US.json';
+  async function ensureFundUs() {
+    if (state.cache.fundUs) return state.cache.fundUs;
+    let j = null;
+    for (const url of [URL_FUND_US + '&v=v1169-' + Math.floor(Date.now() / (30 * 60000)), URL_FUND_US_RESERVA]) {
+      try { j = await fetchJson(url, { cache: 'no-store', credentials: 'omit' }, 15000); } catch { j = null; }
+      if (j && Array.isArray(j.universe_rows) && j.universe_rows.length) break;
+      j = null;
+    }
+    const mapa = {};
+    for (const r of j?.universe_rows || []) if (r?.ticker) mapa[String(r.ticker).toUpperCase()] = r;
+    state.cache.fundUs = { em: j?.last_update || null, mapa };
+    if (!state.cache.consensoBtc) { try { state.cache.consensoBtc = await fetchPublicJson('consenso-btc.json'); } catch {} }
+    return state.cache.fundUs;
+  }
   async function ensureFiis() {
     if (!state.cache.fiisBr) state.cache.fiisBr = await fetchPublicJson('fiis.json');
     return state.cache.fiisBr;
@@ -5048,6 +5066,54 @@
       return;
     }
 
+    if (state.fn === 'FICHA' && !isBRTicker(normTicker(state.tk)) && state.cache.fundUs?.mapa?.[normTicker(state.tk)]) {
+      // v1654: ação dos EUA — mesmos números da ficha do Research (DiarioDados.fundamentosUS, preço único US).
+      const tk = normTicker(state.tk);
+      const row = state.cache.fundUs.mapa[tk];
+      const cons = state.cache.consensoBtc?.consenso_us?.[tk] || null;
+      const q = usQuote(tk);
+      const D = dadosUnicos();
+      const fu = D?.fundamentosUS ? D.fundamentosUS(row, num(q?.px) > 0 ? num(q.px) : null, cons) : null;
+      const usd = (v) => { const n = num(v); if (n === null) return null; return Math.abs(n) >= 1e12 ? 'US$ ' + fmtN(n / 1e12, 2) + ' tri' : Math.abs(n) >= 1e9 ? 'US$ ' + fmtN(n / 1e9, 1) + ' bi' : 'US$ ' + fmtN(n / 1e6, 0) + ' mi'; };
+      const pct = (v) => { const n = num(v); return n === null ? null : fmtN(n, 2) + '%'; };
+      const x = (v) => { const n = num(v); return n === null ? null : fmtN(n, 2); };
+      const metricas = fu ? [
+        ['Empresa', fu.empresa], ['Setor', fu.setor], ['Valor de Mercado', usd(fu.cap)],
+        ['P/L (12 meses)', x(fu.pl)], ['P/L projetado', x(fu.peProj)], ['P/VP', x(fu.pvp)],
+        ['Dividend Yield', pct(fu.dy)], ['Retorno ao acionista', pct(fu.tsy)], ['EV/EBITDA', x(fu.ev_ebitda)],
+        ['ROE', pct(fu.roe)], ['ROIC', pct(fu.roic)], ['Margem Líq.', pct(fu.margem_liquida)],
+        ['Margem FCF', pct(fu.fcf_margin)], ['FCF Yield', pct(fu.fcf_yield)], ['PEG', x(fu.peg)],
+        ['Dív.Líq/EBITDA', x(fu.divida_ebitda)], ['Cresc. receita (ano)', pct(fu.receita_cresc)], ['Cresc. lucro por ação (ano)', pct(fu.lpa_cresc)]
+      ].filter(([, v]) => v !== null && v !== undefined && v !== '') : [];
+      const base = state.cache.fundUs.em ? new Date(state.cache.fundUs.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
+      ws.innerHTML = `<div class="split-h">
+        <div class="split-pane" id="sp-fc-l">${renderGipPanelHtml()}</div>
+        <div class="gutter gutter-h" id="gt-fc-h"></div>
+        <div class="split-pane" id="sp-fc-r">
+          <section class="pane">
+            <div class="pane-hd">
+              <div class="pane-title">FICHA BLOOMBERG · ${E(tk)}</div>
+              <div class="pane-tools"><button type="button" class="pbtn" data-fn="BIBLIOTECA">Biblioteca</button></div>
+            </div>
+            <div class="pane-body">
+              <div class="card-grid">
+                ${metricas.length
+                  ? metricas.map(([k, v]) => `<div class="kpi-card"><div class="kpi-lbl">${E(k)}</div><div class="kpi-val" style="font-size:14px">${E(v)}</div></div>`).join('')
+                  : `<div class="kpi-card" style="grid-column:1/-1"><div class="kpi-lbl">Ativo ${E(tk)}</div><div class="kpi-sub">Sem fundamentos de ${E(tk)} na base dos EUA.</div></div>`}
+              </div>
+              <div class="mut v1630-nota">Base dos EUA do Research${base ? ' (coleta de ' + E(base) + ')' : ''}; múltiplos refeitos pelo preço ${q?.fonte ? 'do ' + E(q.fonte) : 'atual'}, os mesmos da ficha do Research.</div>
+              <div class="pane-hd" style="border-top:1px solid var(--line-hi)"><div class="pane-title">Notícias Relacionadas · ${E(tk)}</div></div>
+              ${renderNewsHtml(tk, fu?.empresa)}
+            </div>
+          </section>
+        </div>
+      </div>`;
+      attachSplitter(doc.getElementById('gt-fc-h'), doc.getElementById('sp-fc-l'), doc.getElementById('sp-fc-r'), 'ficha_h', 'h', 35, 78);
+      bindGipMouse();
+      paintGipCanvas();
+      return;
+    }
+
     if (state.fn === 'FICHA') {
       const tk = normTicker(state.tk);
       const extras = lookupFicha(state.cache.fichasBr, tk);
@@ -5663,7 +5729,8 @@
           state.fn === 'FICHA' && /11$/.test(normTicker(state.tk)) ? ensureB3Quotes([normTicker(state.tk)], force) : null, // v1648: preço atual do FII na ficha
           // v1652: ação da B3/EUA → preço único já na abertura (cabeçalho do GIP e múltiplos da FICHA)
           !/11$/.test(normTicker(state.tk)) && isBRTicker(normTicker(state.tk)) ? ensureB3Quotes([normTicker(state.tk).replace(/F$/, '')], force) : null,
-          !isBRTicker(normTicker(state.tk)) && ehAcaoUs(normTicker(state.tk)) ? ensureUsQuotes([normTicker(state.tk)], force) : null
+          !isBRTicker(normTicker(state.tk)) && ehAcaoUs(normTicker(state.tk)) ? ensureUsQuotes([normTicker(state.tk)], force) : null,
+          state.fn === 'FICHA' && !isBRTicker(normTicker(state.tk)) && ehAcaoUs(normTicker(state.tk)) ? ensureFundUs() : null // v1654: fundamentos dos EUA
         ]);
         const cd = (cdRes && cdRes.status === 'fulfilled' && cdRes.value)
           ? cdRes.value
