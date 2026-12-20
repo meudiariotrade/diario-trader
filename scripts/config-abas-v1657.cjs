@@ -7,9 +7,12 @@ const path = require('node:path');
 const { withApp } = require('../tests/helpers/app.cjs');
 
 const OUT = path.resolve(__dirname, '..', process.env.SAIDA || 'test-results/config-abas');
+// O dono do app usa o tema claro no iPhone; o escuro também é conferido.
 const TAMANHOS = [
-  { id: 'cel', width: 390, height: 844, mobile: true },
-  { id: 'pc1440', width: 1440, height: 900 },
+  { id: 'cel', width: 390, height: 844, mobile: true, claro: true },
+  { id: 'pc1440', width: 1440, height: 900, claro: true },
+  { id: 'cel-escuro', width: 390, height: 844, mobile: true },
+  { id: 'pc1920-escuro', width: 1920, height: 1080 },
 ];
 
 function estado() {
@@ -39,6 +42,11 @@ function estado() {
 
 async function abrir(browser, base, tam) {
   const ctx = await browser.newContext({ viewport: { width: tam.width, height: tam.height }, deviceScaleFactor: tam.mobile ? 2 : 1, isMobile: !!tam.mobile, hasTouch: !!tam.mobile, timezoneId: 'America/Sao_Paulo', serviceWorkers: 'block' });
+  // Como no iPhone: sem a marca de automação o app usa View Transition na troca de tela (é aí que o erro aparecia).
+  await ctx.addInitScript((claro) => {
+    try { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true }); } catch {}
+    try { localStorage.setItem('diario-theme', JSON.stringify(claro ? 'light' : 'dark')); } catch {}
+  }, !!tam.claro);
   const page = await ctx.newPage();
   page.setDefaultTimeout(15000);
   const erros = [];

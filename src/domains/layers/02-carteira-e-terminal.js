@@ -6368,9 +6368,12 @@ try {
           console.warn("v414: rota não disponível", t, o);
         }
       };
+    /* v1657: sempre o #app vivo (o fantasma da troca de tela também se chama #app) e a checagem dentro dele. */
+    const nativo414 = () =>
+      document.querySelector("#app:not(.v503-fantasma) .dt393-native");
     function w() {
-      const t = document.querySelector("#app .dt393-native");
-      if (!t || document.getElementById("dt414-settings")) return;
+      const t = nativo414();
+      if (!t || t.querySelector("#dt414-settings")) return;
       const e = document.createElement("section");
       ((e.id = "dt414-settings"),
         e.setAttribute("aria-label", "Acessos essenciais de Configurações"),
@@ -6405,8 +6408,8 @@ try {
       e.appendChild(a);
     }
     function C() {
-      const t = document.querySelector("#app .dt393-native");
-      if (!t || document.getElementById("dt414-back")) return;
+      const t = nativo414();
+      if (!t || t.querySelector("#dt414-back")) return;
       const e = document.createElement("div");
       ((e.id = "dt414-back"),
         (e.innerHTML =
@@ -6556,6 +6559,10 @@ try {
         );
       };
     }
+    /* v1657: na troca de aba o render() usa View Transition e desenha a tela nova depois de voltar.
+       O b() acima rodava cedo demais (na tela antiga) e Configurações abria sem o cartão principal e as
+       ferramentas sem "← Configurações". O app avisa "diario:render" quando a tela nova está pronta. */
+    window.addEventListener("diario:render", b);
     (q(),
       b(),
       (window.DiarioRecuperacaoV414 = {

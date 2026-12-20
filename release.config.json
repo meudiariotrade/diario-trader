@@ -1,5 +1,5 @@
 {
-  "version": 1656,
+  "version": 1657,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -185,7 +185,8 @@
       "src/studies/tecnica-estilos.js",
       "src/market/termometro-abertura-v670.js",
       "src/portfolio/gestao-rebalanceamento-v694.js",
-      "src/plano/transicao-longo-prazo-v697.js"
+      "src/plano/transicao-longo-prazo-v697.js",
+      "src/navigation/config-abas-v1657.js"
     ]
   },
   "publicationManifest": "publication.manifest.json"
