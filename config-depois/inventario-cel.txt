@@ -1,0 +1,5 @@
+# 1ª entrada (barra Mais › Configurações)
+{"tab":"home","titulo":"Início","apps":1,"fantasmas":0,"dt414NoVivo":false,"dt414EmFantasma":false,"cfgAbas":false,"cfgAba":null,"scrollY":0,"overflowX":0}
+
+# 2ª entrada (barra Mais › Configurações)
+{"tab":"home","titulo":"Início","apps":1,"fantasmas":0,"dt414NoVivo":false,"dt414EmFantasma":false,"cfgAbas":false,"cfgAba":null,"scrollY":0,"overflowX":0}
