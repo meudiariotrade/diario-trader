@@ -52483,6 +52483,11 @@ w.PlanoTransicao697=Object.freeze({capitalTarget,reverse,runProjection,requiredE
       // O diagnóstico de fontes é posto no fim do #app (fora da lista): vai para Status do sistema.
       const diag = appVivo()?.querySelector("#diagnostico-contexto");
       if (diag && !box.contains(diag)) coloca(destino("sistema"), diag);
+      // Quantos blocos cada sub-aba tem: com 3 ou mais o PC usa duas colunas corridas (sem buraco ao lado de um bloco alto).
+      for (const b of box.querySelectorAll(".cfg1657-blocos")) {
+        const n = String(b.children.length);
+        if (b.dataset.n !== n) b.dataset.n = n;
+      }
       mostra(abaAtual, false);
     } finally {
       ocupado = false;

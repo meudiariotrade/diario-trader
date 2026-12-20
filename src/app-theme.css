@@ -10751,6 +10751,10 @@ html:root body #app #cfg1657 .cfg1657-tabs{grid-template-columns:repeat(6,minmax
 html:root body #app #cfg1657 .cfg1657-links{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
 html:root body #app #cfg1657 .cfg1657-blocos{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
 }
+@media(min-width:1024px){
+html:root body #app #cfg1657 .cfg1657-blocos:not([data-n="0"],[data-n="1"],[data-n="2"]){display:block;column-count:2;column-gap:16px}
+html:root body #app #cfg1657 .cfg1657-blocos:not([data-n="0"],[data-n="1"],[data-n="2"])>*{break-inside:avoid;display:block;width:100%;margin:0 0 16px!important}
+}
 html[data-v427-tema=claro] body #app #cfg1657{--cfg-sub:#4F4A3F;--cfg-line:rgba(26,27,30,.16);--cfg-tile:#FBFAF6}
 html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-tabs>[role=tab],html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-tabs>[role=tab]:is(:hover,:focus,:active){background:#FBFAF6!important;color:#1A1B1E!important;border-color:rgba(26,27,30,.16)!important}
 html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-tabs>[role=tab][aria-selected=true]{background:#F3DFB8!important;border-color:#876931!important;color:#14151A!important}
