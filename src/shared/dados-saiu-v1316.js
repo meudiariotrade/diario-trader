@@ -345,7 +345,7 @@ function itemHtml(r) {
 
 /** HTML da sub-aba. */
 function html(d = estado.dados, filtros = estado.filtros || {}) {
-  if (!d) return `<section class="ds1316" aria-busy="${estado.carregando}"><p class="mut">${estado.erro ? esc(estado.erro) : 'Carregando os dados que saíram…'}</p></section>`;
+  if (!d) return `<section class="ds1316 card" aria-busy="${estado.carregando}"><p class="mut">${estado.erro ? esc(estado.erro) : 'Carregando os dados que saíram…'}</p></section>`;
   const baseItens = d.itens || [];
   const filtrados = filtrarItens(baseItens, filtros);
   const itens = filtrados.slice(0, 20);
@@ -370,12 +370,13 @@ function html(d = estado.dados, filtros = estado.filtros || {}) {
     </select>
     <input type="search" data-ds-filtro="busca" value="${esc(f.busca || '')}" placeholder="Buscar indicador…" aria-label="Buscar indicador" style="flex:1;min-width:140px;padding:4px 8px;border-radius:6px;border:1px solid rgba(128,128,128,.35);background:transparent;color:inherit" />
   </div>` : '';
-  return `<section class="ds1316" aria-label="Saiu o dado">
-  <h3 class="ds-t">Saiu o dado</h3>
+  // v1647: mesmo cartão (L1) e mesmo cabeçalho das outras telas do app; no PC os dados vão em duas colunas.
+  return `<section class="ds1316 card" aria-label="Saiu o dado">
+  <div class="top"><b class="ds-t">Saiu o dado</b>${baseItens.length ? `<span class="mut ds-num">${filtrados.length} de ${baseItens.length}</span>` : ''}</div>
   <p class="mut ds-sub">Indicadores de alta importância (EUA, Brasil, Zona do Euro, Alemanha, China, Reino Unido e Japão). Os números são do código; a leitura é do Schwartz (IA). O mesmo alerta vai para o Telegram.</p>
   ${placarHtml(d.placar)}
   ${barraFiltros}
-  ${itens.length ? itens.map(itemHtml).join('') : '<p class="mut">Nenhum dado divulgado corresponde aos filtros atuais.</p>'}
+  ${itens.length ? `<div class="ds-lista">${itens.map(itemHtml).join('')}</div>` : '<p class="mut">Nenhum dado divulgado corresponde aos filtros atuais.</p>'}
 </section>`;
 }
 
