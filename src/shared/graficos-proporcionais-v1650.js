@@ -318,7 +318,9 @@ const ro = typeof w.ResizeObserver === 'function' ? new w.ResizeObserver((es) =>
 function registrar(svg) {
   if (!svg || !svg.tagName || svg.tagName.toLowerCase() !== 'svg' || svg.ownerSVGElement || svg.closest('[data-gp-off]')) return;
   try { suavizar(svg); } catch (er) { /* segue */ }
-  if (!ro || vistos.has(svg) || !candidato(svg)) return;
+  if (!ro || !candidato(svg)) return;
+  // Já visto e movido de lugar (ex.: empilhado no crossfade): observa de novo para receber a medida atual.
+  if (vistos.has(svg)) { try { ro.unobserve(svg); } catch (er) { /* segue */ } }
   vistos.add(svg);
   ro.observe(svg);
 }

@@ -320,8 +320,7 @@ const relacionados = (a, b) => a === b || a.contains(b) || b.contains(a);
 /* Crossfade: antigo e novo empilhados no mesmo lugar; o antigo some enquanto o novo aparece. */
 function empilhar(novo, velho, deOpacidade) {
   const pilha = d.createElement('div');
-  pilha.className = 'mov1650-pilha';
-  pilha.setAttribute('data-gp-off', '');
+  pilha.className = 'mov1650-pilha'; // sem data-gp-off: o gráfico novo continua sendo ajustado ao PC
   velho.classList.add('mov1650-velho');
   velho.setAttribute('aria-hidden', 'true');
   velho.setAttribute('data-gp-off', '');
