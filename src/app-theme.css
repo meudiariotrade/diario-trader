@@ -9774,6 +9774,9 @@ html body #app .ds1316 .ds-filtros input{flex:1 1 220px!important;width:auto!imp
 @media(min-width:1024px){.ds1316 .ds-lista{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}}
 @media(max-width:900px){html body #app .ds1316 .ds-filtros select,html body #app .ds1316 .ds-filtros input{min-height:40px!important;font-size:16px!important}html body #app .ds1316 .ds-filtros select{flex:1 1 140px!important}}
 html[data-v427-tema=claro] body #app .ds1316 .ds-filtros select,html[data-v427-tema=claro] body #app .ds1316 .ds-filtros input{color:#1a1a1a!important;background:#fff!important}
+/* v1647 — Rotina (Depois): Preparação do dia de ponta a ponta embaixo das colunas; no PC, formulário e Observações lado a lado */
+html:root body #app .dt1647-prep-largo{margin-top:12px!important}
+@media(min-width:1024px){html:root body #app .dt1647-prep-largo>.v810-more-inner{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:start}html:root body #app .dt1647-prep-largo>.v810-more-inner>*{margin:0!important}}
 /* v1647 — Trades no PC: Revisão rápida em 2 colunas, para a coluna da direita não passar da esquerda e deixar vazio embaixo dela */
 @media(min-width:1024px){html:root body #app .dt975-ops .ui-aside .v4-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}html:root body #app .dt975-ops .ui-aside .v4-actions .v4-primarybtn,html:root body #app .dt975-ops .ui-aside .v4-actions>button:nth-last-child(2):nth-child(odd){grid-column:1/-1}html:root body #app .dt975-ops .ui-aside .v4-actions button{font-size:14px;padding:0 12px;gap:8px}}
 

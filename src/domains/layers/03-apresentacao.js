@@ -1929,7 +1929,8 @@ try {
           ? '<div class="ui-split v829-split"><div class="ui-main">'+U+operacoes+niveis825+'</div><aside class="ui-aside">'+foldFin1325+foldCtx1325+y+lado829+'</aside></div>'
           : '<div class="ui-split v829-split"><div class="ui-main">'+U+posDayTrades1323+fech60+'</div><aside class="ui-aside">'+y+foldFin1325+foldPosDet1325+
             '<button type="button" class="v4-cta" data-dt393-route="historico">'+p("book",20)+' Ver diário de trades</button>'+
-            '<details class="v810-more dt1325-rot-fold"><summary>📝 Preparação do dia &amp; Observações</summary><div class="v810-more-inner">'+planoIntegrado789(t, e)+dt+'</div></details></aside></div>')+
+            /* v1647: a preparação (formulário longo) fica embaixo das duas colunas, de ponta a ponta, para não deixar vazio embaixo da coluna esquerda */
+            '</aside></div><details class="v810-more dt1325-rot-fold dt1647-prep-largo"><summary>📝 Preparação do dia &amp; Observações</summary><div class="v810-more-inner">'+planoIntegrado789(t, e)+dt+'</div></details>')+
         '</div>';
     }
     let At = "risk",
