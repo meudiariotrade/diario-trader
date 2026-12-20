@@ -20,9 +20,8 @@ const TELAS_DEMO = [
   { id: 'rotina-durante', tab: 'dia', v4: 'dur' },
   { id: 'rotina-depois', tab: 'dia', v4: 'pos' },
   { id: 'rotina-ferramentas', tab: 'dia', v4: 'ferr' },
-  { id: 'trades-modalidades', tab: 'trades', v4: 'mod' },
-  { id: 'trades-geral', tab: 'trades', v4: 'geral' },
-  { id: 'trades-importar', tab: 'trades', v4: 'import' },
+  { id: 'trades-modalidades', tab: 'ops', v4: 'modal' },
+  { id: 'trades-geral', tab: 'ops', v4: 'geral' },
 ];
 const TELAS_REAIS = [
   { id: 'mapa-todos', tab: 'mercado', sub: 'mc', flt: 'ALL' },
@@ -30,8 +29,8 @@ const TELAS_REAIS = [
   { id: 'mapa-b3', tab: 'mercado', sub: 'mc', flt: 'BR' },
   { id: 'mapa-cripto', tab: 'mercado', sub: 'mc', flt: 'CRYPTO' },
   { id: 'noticias', tab: 'mercado', sub: 'nt' },
-  { id: 'noticias-wire', tab: 'mercado', sub: 'nt', chip: /^Wire/ },
   { id: 'noticias-cvm', tab: 'mercado', sub: 'nt', chip: /^CVM/ },
+  { id: 'agenda-dados', tab: 'mercado', sub: 'ag', clique: '[data-mtv-ag="dados"]' },
 ];
 const SO = (process.env.TELAS || '').split(',').filter(Boolean);
 const filtra = (l) => (SO.length ? l.filter((t) => SO.some((s) => t.id.startsWith(s))) : l);
@@ -97,8 +96,12 @@ async function irPara(page, t) {
   await page.evaluate((t) => { window.tab = t.tab; try { tab = t.tab; } catch {} if (t.sub) { try { MKT.tab = t.sub; } catch {} } render(); window.scrollTo(0, 0); }, t);
   await page.waitForTimeout(+process.env.ESPERA_APP || 3500);
   if (t.v4) {
-    await page.locator(`[data-v4tool="${t.v4}"][data-v4route="${t.tab === 'trades' ? 'ops' : t.tab}"]`).first().click({ timeout: 4000 }).catch(() => {});
+    await page.locator(`.v4-tools-head [data-v4tool="${t.v4}"][data-v4route="${t.tab}"]`).first().click({ timeout: 4000 }).catch(() => {});
     await page.waitForTimeout(1500);
+  }
+  if (t.clique) {
+    await page.locator(t.clique).first().click({ timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(2500);
   }
   if (t.flt) {
     await page.locator(`[data-mc-flt="${t.flt}"]`).first().click({ timeout: 4000 }).catch(() => {});
@@ -119,11 +122,22 @@ async function irPara(page, t) {
 
 // Rola até o fim do mapa e acompanha se a tela volta sozinha para cima (60 s).
 async function testePulo(page) {
+  await page.evaluate(() => {
+    const log = (window.__pulo1647 = []);
+    const pilha = () => (new Error().stack || '').split('\n').slice(2, 7).map((l) => l.trim()).join(' | ');
+    const embrulha = (obj, nome) => { const orig = obj[nome]; if (typeof orig !== 'function') return; obj[nome] = function (...a) { log.push({ t: Math.round(performance.now()), o: nome, y: Math.round(scrollY), a: JSON.stringify(a).slice(0, 80), p: pilha() }); return orig.apply(this, a); }; };
+    embrulha(window, 'scrollTo'); embrulha(window, 'scroll'); embrulha(Element.prototype, 'scrollIntoView'); embrulha(Element.prototype, 'scrollTo');
+    if (typeof window.render === 'function') { const r = window.render; window.render = function (...a) { log.push({ t: Math.round(performance.now()), o: 'render', y: Math.round(scrollY), h: document.documentElement.scrollHeight, p: pilha() }); return r.apply(this, a); }; }
+    const ob = new MutationObserver((ms) => { for (const m of ms) if (m.target && m.target.id === 'app' || (m.target.closest && m.target.closest('#app') === m.target)) log.push({ t: Math.round(performance.now()), o: 'mut#app', y: Math.round(scrollY), h: document.documentElement.scrollHeight }); });
+    const app = document.getElementById('app'); app && ob.observe(app, { childList: true });
+    let ult = scrollY; setInterval(() => { if (Math.abs(scrollY - ult) > 100) log.push({ t: Math.round(performance.now()), o: 'mudou', de: Math.round(ult), para: Math.round(scrollY), h: document.documentElement.scrollHeight }); ult = scrollY; }, 250);
+  });
   const fim = await page.evaluate(() => { const h = document.documentElement.scrollHeight; window.scrollTo(0, h); return Math.round(scrollY); });
   const amostras = [];
   for (let i = 0; i < 60; i++) { await page.waitForTimeout(1000); amostras.push(await page.evaluate(() => Math.round(scrollY))); }
   const menor = Math.min(...amostras);
-  return { inicio: fim, menor, pulou: fim - menor > 120, amostras };
+  const log = await page.evaluate(() => (window.__pulo1647 || []).slice(0, 60));
+  return { inicio: fim, menor, pulou: fim - menor > 120, amostras, log };
 }
 
 async function auditar(browser, base) {
@@ -147,6 +161,7 @@ async function auditar(browser, base) {
           if (t.id === 'mapa-todos' && !tam.mobile && tam.id === 'pc1920') l.pulo = await testePulo(page);
           linhas.push(l);
           console.log('layout', nome, JSON.stringify({ ...l, pulo: l.pulo ? { inicio: l.pulo.inicio, menor: l.pulo.menor, pulou: l.pulo.pulou } : undefined }));
+          if (l.pulo) for (const e of l.pulo.log) console.log('pulo', JSON.stringify(e));
         } catch (e) { linhas.push({ tela: t.id, tam: tam.id, erro: String(e.message || e).slice(0, 200) }); console.log('erro', nome, e.message); }
       }
       await ctx.close();
