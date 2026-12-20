@@ -80,7 +80,7 @@ const SHARED_TRIGGERS = '[data-fa-abrir], [data-tech-detail], [data-mt-ev], [dat
 const GRAFICOS = 'svg[data-uim-vals], svg.v4-chart, svg.eco-plot, svg.m403-line-chart, svg.dt393-perf-svg, svg.pfsvg, svg.gp-spark, svg.dt966-spark, svg.m409-plot, svg.lvg-svg, svg.dt968-svg, svg.tf413-svg, svg.a691-svg, svg.scr-svg, svg.rd-svg, svg.m606-svg';
 const MAX_CARDS = 10, MAX_NUMEROS = 12, MAX_BARRAS = 24, MAX_GRAFICOS = 6;
 
-const API = { versao: 1454, numeroNoTexto, formatar, quadro, deveAnimar, direcaoRota, direcaoAba, suave, EASE, CARDS, NUMEROS, BARRAS, GRAFICOS, ORDEM_ROTAS };
+const API = { versao: 1650, numeroNoTexto, formatar, quadro, deveAnimar, direcaoRota, direcaoAba, suave, EASE, CARDS, NUMEROS, BARRAS, GRAFICOS, ORDEM_ROTAS };
 const d = w.document;
 if (!d || !d.addEventListener || typeof w.matchMedia !== 'function') return API;
 
@@ -177,14 +177,16 @@ function salvarEstadoRota(r) {
   const app = d.querySelector('#app:not(.v503-fantasma)');
   if (!app) return;
   const abertos = [...app.querySelectorAll('details[open]')].map((el) => el.id || el.dataset.detKey || el.querySelector('summary')?.textContent?.trim().slice(0, 40)).filter(Boolean).slice(0, 12);
-  estadoRota.set(r, { abertos, em: Date.now() });
+  estadoRota.set(r, { abertos, selecoes: lerSelecoes(app), em: Date.now() });
   if (estadoRota.size > 20) estadoRota.delete(estadoRota.keys().next().value);
 }
 function restaurarEstadoRota(r) {
   const st = estadoRota.get(r);
-  if (!st || !st.abertos.length) return;
+  if (!st) return;
   const app = d.querySelector('#app:not(.v503-fantasma)');
   if (!app) return;
+  if (st.selecoes && st.selecoes.length) aplicarSelecoes(app, st.selecoes);
+  if (!st.abertos.length) return;
   const set = new Set(st.abertos);
   app.querySelectorAll('details').forEach((el) => {
     const k = el.id || el.dataset.detKey || el.querySelector('summary')?.textContent?.trim().slice(0, 40);
@@ -235,7 +237,7 @@ let rota = null;
 d.addEventListener('diario:render', (e) => {
   const nova = String(e?.detail?.route || (typeof tab !== 'undefined' ? tab : '') || '');
   const anterior = rota;
-  if (anterior && anterior !== nova) salvarEstadoRota(anterior);
+  // v1650: o estado é guardado a cada clique/abertura (abaixo); aqui a tela nova já está desenhada.
   rota = nova;
   if (anterior === null) return; // primeira pintura do app: sem cascata (abre direto)
   if (nova && nova !== anterior) restaurarEstadoRota(nova);
@@ -289,5 +291,223 @@ d.addEventListener('click', (e) => {
   } catch (er) { reenviando = true; try { bt.click(); } finally { reenviando = false; } }
 }, true);
 
-return Object.freeze({ ...API, entrar, contar, desenharGrafico, animarAba, animarElementoCompartilhado, animarMorph, cancelarAtivas });
+/* ---------- 6) v1650: Crossfade, Skeleton, Morph de expansão e seleções dos gráficos ----------
+ * Pedido do dono do app (v1650): troca de ativo/gráfico sem piscar, esqueleto enquanto carrega, morph ao
+ * expandir gráficos/cartões/painéis e manter período, indicadores e zoom ao voltar para a tela.
+ * Continua só opacity (crossfade) e View Transitions (morph); nada mede layout aqui. */
+function ehGrafico(el) {
+  if (!el || el.nodeType !== 1 || String(el.tagName).toLowerCase() !== 'svg' || el.ownerSVGElement) return false;
+  if (el.classList.contains('mov1650-velho')) return true;
+  if (el.closest('[data-gp-off], button, a, summary')) return false;
+  const v = String(el.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+  return v.length === 4 && v[2] >= 120 && v[3] >= 40;
+}
+function graficosEm(n) {
+  if (!n || n.nodeType !== 1) return [];
+  if (ehGrafico(n)) return [n];
+  return n.querySelectorAll ? [...n.querySelectorAll('svg[viewBox]')].filter(ehGrafico).slice(0, 4) : [];
+}
+const RX_CARREGANDO = /^\s*(Carregando|Buscando|Atualizando|Consultando|Calculando|Gerando|Montando)\b/i;
+function textoCarregando(n) {
+  if (!n) return false;
+  if (n.nodeType === 3) return RX_CARREGANDO.test(n.textContent || '');
+  if (n.nodeType !== 1) return false;
+  const t = (n.textContent || '').trim();
+  return t.length <= 160 && RX_CARREGANDO.test(t) && !n.querySelector('svg, canvas, img, table, button, input, select, textarea');
+}
+const relacionados = (a, b) => a === b || a.contains(b) || b.contains(a);
+
+/* Crossfade: antigo e novo empilhados no mesmo lugar; o antigo some enquanto o novo aparece. */
+function empilhar(novo, velho, deOpacidade) {
+  const pilha = d.createElement('div');
+  pilha.className = 'mov1650-pilha'; // sem data-gp-off: o gráfico novo continua sendo ajustado ao PC
+  velho.classList.add('mov1650-velho');
+  velho.setAttribute('aria-hidden', 'true');
+  velho.setAttribute('data-gp-off', '');
+  novo.before(pilha);
+  pilha.append(velho, novo);
+  rodarAnim(velho, [{ opacity: deOpacidade }, { opacity: 0 }], { duration: 220, easing: EASE, fill: 'forwards' });
+  rodarAnim(novo, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: EASE });
+  w.setTimeout(() => { if (pilha.isConnected && novo.parentNode === pilha) { pilha.replaceWith(novo); moMov.takeRecords(); } else if (velho.isConnected) velho.remove(); }, 260);
+}
+function crossfade(novo, velho) {
+  if (!novo.isConnected || novo.closest('.mov1650-pilha')) return false;
+  const deVeu = velho.classList.contains('mov1650-veu');
+  if (!deVeu && velho.innerHTML === novo.innerHTML) return false; // mesma imagem: nada a fazer
+  velho.classList.remove('mov1650-veu');
+  empilhar(novo, velho, deVeu ? 0.38 : 1);
+  return true;
+}
+/* Carregando: o gráfico antigo fica no lugar, apagado, embaixo do aviso, até o novo chegar (máx. 15 s). */
+function segurar(alvo, nos, velho) {
+  const ficam = nos.filter((n) => n.parentNode === alvo);
+  if (!ficam.length || alvo.closest('.mov1650-pilha')) return false;
+  const pilha = d.createElement('div');
+  pilha.className = 'mov1650-pilha';
+  pilha.setAttribute('aria-busy', 'true');
+  const lugar = d.createElement('div');
+  ficam[0].before(pilha);
+  ficam.forEach((n) => lugar.appendChild(n));
+  velho.classList.add('mov1650-velho', 'mov1650-veu');
+  velho.setAttribute('aria-hidden', 'true');
+  velho.setAttribute('data-gp-off', '');
+  pilha.append(velho, lugar);
+  if (alvo.classList.contains('sk1650')) { alvo.classList.remove('sk1650'); alvo.removeAttribute('aria-busy'); } // o gráfico apagado já faz o papel do esqueleto
+  w.setTimeout(() => {
+    if (!pilha.isConnected) return;
+    velho.remove();
+    pilha.replaceWith(...lugar.childNodes);
+    moMov.takeRecords();
+  }, 15000);
+  return true;
+}
+/* Skeleton: aviso de "Carregando…" vira bloco com barras (e brilho no PC); o texto continua lá para leitores de tela. */
+function marcarEsqueleto(el) {
+  if (!el || el.nodeType !== 1 || el.id === 'app' || el.classList.contains('sk1650')) return;
+  if (/^(SPAN|SMALL|B|EM|I|STRONG)$/.test(el.tagName)) {
+    const pai = el.parentElement;
+    if (!pai || pai.childElementCount !== 1 || (pai.textContent || '').trim() !== (el.textContent || '').trim()) return;
+    el = pai;
+  }
+  if (!/^(P|DIV|LI|SECTION)$/.test(el.tagName) || el.id === 'app') return;
+  if (el.closest('.mov1650-pilha, header, summary, button, nav, [role="tablist"], #dt393-global-head, #v4-bnav') || el.querySelector('.sk1650')) return;
+  const acima = el.parentElement ? el.parentElement.closest('.sk1650') : null; // o esqueleto fica no bloco mais justo
+  if (acima) { if ((acima.textContent || '').trim() !== (el.textContent || '').trim()) return; acima.classList.remove('sk1650'); acima.removeAttribute('aria-busy'); }
+  el.classList.add('sk1650');
+  el.setAttribute('aria-busy', 'true');
+}
+/* Procura avisos "Carregando…" dentro de um bloco novo (só nós de texto, no máximo 3.000). */
+function acharAvisos(raiz) {
+  if (typeof d.createTreeWalker !== 'function') return;
+  const tw = d.createTreeWalker(raiz, 4);
+  let n, i = 0;
+  while ((n = tw.nextNode()) && i++ < 3000) {
+    if (RX_CARREGANDO.test(n.data) && n.parentElement && !n.parentElement.childElementCount && textoCarregando(n.parentElement)) marcarEsqueleto(n.parentElement);
+  }
+}
+function revisarEsqueleto(el) {
+  const sk = el && el.nodeType === 1 ? el.closest('.sk1650') : null;
+  if (sk && !textoCarregando(sk)) { sk.classList.remove('sk1650'); sk.removeAttribute('aria-busy'); }
+}
+
+let trocaRotaEm = 0, abaVista = null;
+w.addEventListener('diario:render', () => {
+  const t = typeof tab !== 'undefined' ? String(tab) : '';
+  if (t !== abaVista) { abaVista = t; trocaRotaEm = Date.now(); }
+});
+
+const moMov = new w.MutationObserver((ms) => {
+  const removidos = [], novos = [], avisos = [];
+  for (const m of ms) {
+    if (m.type !== 'childList') continue;
+    const alvo = m.target;
+    if (!alvo || !alvo.isConnected) continue;
+    revisarEsqueleto(alvo);
+    for (const n of m.addedNodes) {
+      if (textoCarregando(n)) {
+        if (n.nodeType === 3) marcarEsqueleto(alvo); else marcarEsqueleto(n);
+        avisos.push({ alvo, nos: [...m.addedNodes] });
+      } else if (n.nodeType === 1 && n.firstChild) {
+        acharAvisos(n);
+      }
+      graficosEm(n).forEach((g) => novos.push({ g, alvo }));
+    }
+    if (alvo === d.body || alvo.id === 'app' || alvo.contains(d.querySelector('#app'))) continue; // tela inteira: quem anima é a troca de tela
+    for (const n of m.removedNodes) graficosEm(n).forEach((g) => removidos.push({ g, alvo }));
+  }
+  if (removidos.length && !reduzir() && Date.now() - trocaRotaEm > 700) {
+    let feitos = 0;
+    const usados = new Set();
+    for (const r of removidos) {
+      if (feitos >= 4) break;
+      const par = novos.find((x) => !usados.has(x) && x.g.isConnected && relacionados(r.alvo, x.alvo));
+      if (par) { usados.add(par); if (crossfade(par.g, r.g)) feitos++; continue; }
+      const av = avisos.find((x) => relacionados(r.alvo, x.alvo));
+      if (av && segurar(av.alvo, av.nos, r.g)) feitos++;
+    }
+  }
+  // seleções que chegaram depois (gráfico montado por fetch)
+  if (pendentes.length) aplicarPendentes();
+  moMov.takeRecords(); // as mudanças feitas acima não voltam para cá
+});
+
+/* Morph: expandir gráfico, cartão ou painel. Só o cartão muda de tamanho, numa View Transition. */
+const MORPH_SEL = '[aria-expanded]:not([aria-haspopup]), [data-cp-expand-map], [data-m403-expand], [data-au361expand], [data-tf413-full], [data-scr-zoom], [data-liv-zoom], [data-liv-zoom-btn], [data-ca-zoom], [data-dt1563-fullscreen]';
+const MORPH_FORA = '#dt393-global-head, #v4-bnav, nav, [role="menu"], [role="menubar"], [role="tablist"], .dt394-nav-list, [data-a="theme"], summary, #fab, #fabm';
+const MORPH_CAIXA = '.ap-card, .ap-hist-card, .scr1390-cvm, .card, .v4-card, .ui-card, [data-fc], section, article';
+const cssEsc = (v) => (w.CSS && typeof w.CSS.escape === 'function' ? w.CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&'));
+function chaveDe(el) {
+  if (el.id) return '#' + cssEsc(el.id);
+  const at = [...el.attributes].find((a) => /^data-/.test(a.name) && a.value.length <= 60);
+  return at ? el.tagName.toLowerCase() + '[' + at.name + '="' + cssEsc(at.value) + '"]' : null;
+}
+let morphando = false, cliqueProprio = false;
+d.addEventListener('click', (e) => {
+  if (cliqueProprio || morphando || reenviando || e.defaultPrevented) return;
+  const bt = e.target?.closest?.(MORPH_SEL);
+  if (!bt || bt.closest(MORPH_FORA) || typeof d.startViewTransition !== 'function' || reduzir()) return;
+  if ((w.navigator && w.navigator.webdriver) || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const caixa = bt.closest(MORPH_CAIXA);
+  if (!caixa || caixa.id === 'app' || caixa.contains(d.querySelector('#app'))) return;
+  const chave = chaveDe(bt);
+  e.stopImmediatePropagation(); e.preventDefault();
+  morphando = true;
+  const raiz = d.documentElement;
+  caixa.style.viewTransitionName = 'dt-morph1650';
+  raiz.classList.add('dt-morph1650');
+  const fim = () => { morphando = false; raiz.classList.remove('dt-morph1650'); d.querySelectorAll('.mov1650-morph').forEach((el) => { el.style.viewTransitionName = ''; el.classList.remove('mov1650-morph'); }); caixa.style.viewTransitionName = ''; };
+  const reenviar = () => { cliqueProprio = true; try { bt.click(); } finally { cliqueProprio = false; } };
+  try {
+    const t = d.startViewTransition(() => new Promise((ok) => {
+      caixa.style.viewTransitionName = '';
+      reenviar();
+      const nova = caixa.isConnected ? caixa : (chave ? d.querySelector(chave)?.closest(MORPH_CAIXA) : null);
+      if (nova) { nova.style.viewTransitionName = 'dt-morph1650'; nova.classList.add('mov1650-morph'); }
+      w.setTimeout(ok, 60);
+    }));
+    t.finished.then(fim, fim);
+  } catch (er) { fim(); reenviar(); }
+}, true);
+
+/* Seleções dos gráficos (período, intervalo, indicador, zoom, escala…) voltam ao reabrir a tela. */
+const RX_SEL = /(jan|janela|per|periodo|prazo|tf|interv|range|escala|ind|zoom|graf|serie|modo|horiz)/i;
+function chaveSelecao(el) {
+  const ats = [...el.attributes].filter((a) => /^data-/.test(a.name) && a.value.length <= 40 && !/^data-(gp|mov|contando|uim)/.test(a.name));
+  if (!ats.length || !ats.some((a) => RX_SEL.test(a.name))) return null;
+  return el.tagName.toLowerCase() + ats.map((a) => '[' + a.name + '="' + cssEsc(a.value) + '"]').join('');
+}
+function lerSelecoes(app) {
+  const out = [];
+  app.querySelectorAll('button[aria-pressed], [role="button"][aria-pressed]').forEach((el) => {
+    if (out.length >= 24 || el.closest(MORPH_FORA)) return;
+    const k = chaveSelecao(el);
+    if (k) out.push({ k, on: el.getAttribute('aria-pressed') === 'true' });
+  });
+  return out;
+}
+let pendentes = [], pendentesAte = 0;
+/* Guarda depois de cada clique ou gaveta aberta/fechada (o app já atualizou a tela). Se o clique trocou de tela, não guarda. */
+function guardarDepois() { const r = rota; if (r) w.setTimeout(() => { if (r === rota) salvarEstadoRota(r); }, 0); }
+w.addEventListener('click', guardarDepois);
+d.addEventListener('toggle', guardarDepois, true);
+function clicarSelecao(app, s) {
+  const el = app.querySelector(s.k);
+  if (!el) return false;
+  if ((el.getAttribute('aria-pressed') === 'true') !== s.on && !el.disabled) { cliqueProprio = true; try { el.click(); } finally { cliqueProprio = false; } }
+  return true;
+}
+function aplicarSelecoes(app, sels) {
+  pendentes = sels.filter((s) => !clicarSelecao(app, s));
+  pendentesAte = Date.now() + 5000;
+}
+function aplicarPendentes() {
+  if (Date.now() > pendentesAte) { pendentes = []; return; }
+  const app = d.querySelector('#app:not(.v503-fantasma)');
+  if (app) pendentes = pendentes.filter((s) => !clicarSelecao(app, s));
+}
+
+if (d.body) moMov.observe(d.body, { childList: true, subtree: true });
+else d.addEventListener('DOMContentLoaded', () => moMov.observe(d.body, { childList: true, subtree: true }), { once: true });
+
+return Object.freeze({ ...API, entrar, contar, desenharGrafico, animarAba, animarElementoCompartilhado, animarMorph, cancelarAtivas, crossfade, segurar, marcarEsqueleto, chaveSelecao });
 });

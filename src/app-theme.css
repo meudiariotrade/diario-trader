@@ -9831,16 +9831,43 @@ html body #dt815-ctx>*{flex-shrink:0!important;white-space:nowrap!important}
 #v4-bnav{view-transition-name:dt-bottom-nav}
 #app{view-transition-name:dt-page-stage}
 
-@keyframes dt1325VtOut{from{opacity:1;transform:translate3d(0,0,0) scale(1)}to{opacity:0;transform:translate3d(0,-6px,0) scale(.992)}}
-@keyframes dt1325VtIn{from{opacity:0;transform:translate3d(0,10px,0) scale(.994)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
-::view-transition-old(dt-page-stage){animation:180ms cubic-bezier(.4,0,.2,1) both dt1325VtOut}
-::view-transition-new(dt-page-stage){animation:240ms cubic-bezier(.22,1,.36,1) both dt1325VtIn}
+/* v1650: Fade + Slide com direção. Avançar no menu entra pela direita, voltar entra pela esquerda; sem direção, sobe de leve. */
+:root{--dt-nav-x:0px;--dt-nav-y:10px}
+:root[data-dt-nav="1"]{--dt-nav-x:28px;--dt-nav-y:0px}
+:root[data-dt-nav="-1"]{--dt-nav-x:-28px;--dt-nav-y:0px}
+@keyframes dt1325VtOut{from{opacity:1;transform:translate3d(0,0,0) scale(1)}to{opacity:0;transform:translate3d(calc(var(--dt-nav-x) * -.5),calc(var(--dt-nav-y) * -.6),0) scale(.992)}}
+@keyframes dt1325VtIn{from{opacity:0;transform:translate3d(var(--dt-nav-x),var(--dt-nav-y),0) scale(.994)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+::view-transition-old(dt-page-stage){animation:170ms cubic-bezier(.4,0,.2,1) both dt1325VtOut}
+::view-transition-new(dt-page-stage){animation:260ms cubic-bezier(.22,1,.36,1) both dt1325VtIn}
+/* v1650: Morph — ao expandir um gráfico, cartão ou painel, só ele muda de tamanho; a página não desliza junto. */
+:root.dt-morph1650::view-transition-old(dt-page-stage){animation:none;opacity:0}
+:root.dt-morph1650::view-transition-new(dt-page-stage){animation:none;opacity:1}
+::view-transition-group(dt-morph1650){animation-duration:260ms;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+::view-transition-old(dt-morph1650),::view-transition-new(dt-morph1650){animation-duration:200ms;height:100%;object-fit:fill}
 ::view-transition-group(dt-top-header),::view-transition-group(dt-bottom-nav){animation-duration:180ms;animation-timing-function:ease-out}
 
 .dt1325-page-enter{animation:230ms cubic-bezier(.22,1,.36,1) both dt1325VtIn}
 @media (prefers-reduced-motion:reduce){
  ::view-transition-old(dt-page-stage),::view-transition-new(dt-page-stage),.dt1325-page-enter{animation:none!important}
 }
+
+/* v1650 — Crossfade e Skeleton Loading (lógica em src/shared/transicao-tela-v1303.js)
+ * Crossfade: o gráfico antigo e o novo ficam empilhados no mesmo lugar por um instante (sem buraco, sem piscar).
+ * Carregando: o gráfico antigo continua visível, apagado, até o novo chegar; sem gráfico antigo, aparece o esqueleto. */
+.mov1650-pilha{display:grid!important;width:100%;min-width:0;place-items:center}
+.mov1650-pilha>*{grid-area:1/1;min-width:0;max-width:100%}
+.mov1650-pilha>.mov1650-velho{pointer-events:none;width:100%}
+.mov1650-veu{opacity:.38;transition:opacity .2s ease}
+.sk1650{position:relative!important;min-height:64px;padding-bottom:44px!important;color:#7A8494!important;font-size:12px!important;overflow:hidden;border-radius:12px}
+.sk1650::after{content:"";position:absolute;left:12px;right:12px;bottom:10px;height:26px;border-radius:6px;pointer-events:none;
+ background:linear-gradient(rgba(148,163,184,.13),rgba(148,163,184,.13)) 0 0/62% 9px no-repeat,linear-gradient(rgba(148,163,184,.09),rgba(148,163,184,.09)) 0 100%/38% 9px no-repeat}
+@keyframes sk1650Brilho{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media (min-width:901px) and (prefers-reduced-motion:no-preference){
+ .sk1650::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent);animation:sk1650Brilho 1.3s ease-in-out infinite}
+}
+@media (prefers-reduced-motion:reduce){.mov1650-veu{transition:none}}
+html[data-v427-tema=claro] .sk1650{color:#5B6472!important}
+html[data-v427-tema=claro] .sk1650::after{background:linear-gradient(rgba(15,23,42,.10),rgba(15,23,42,.10)) 0 0/62% 9px no-repeat,linear-gradient(rgba(15,23,42,.07),rgba(15,23,42,.07)) 0 100%/38% 9px no-repeat}
 
 /* v1329 — Radar de Extremos Históricos (Mercado › Extremos) */
 .ext1329-root{display:grid;gap:12px;margin-top:8px}
