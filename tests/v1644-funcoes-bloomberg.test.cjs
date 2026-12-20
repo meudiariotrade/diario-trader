@@ -171,8 +171,12 @@ test('v1644 MEMB, WPE, CDR, ECDR, MA, CRPR e ESG', async () => {
   const ecdr = texto(await abrir(m, 'ECDR'));
   assert.match(ecdr, /NOVA EMPRESA S\.A\. IPO/);
   assert.match(ecdr, /PETR[34] PETROLEO BRASILEIRO S\.A\. Secundária/);
-  const ma = texto(await abrir(m, 'MA'));
+  // A lista geral mostra só os 120 documentos mais recentes da coleta real; o exemplo da PETR4 é conferido no filtro "Só PETR4".
+  m.st.xMA = 'ativo';
+  const ma = texto(await abrir(m, 'PETR4 MA'));
+  assert.match(ma, /MA · Fusões e aquisições na B3/);
   assert.match(ma, /Venda de participação em refinaria/);
+  m.st.xMA = 'todas';
   const cr = texto(await abrir(m, 'PETR4 CRPR'));
   assert.match(cr, /Fitch eleva o rating/);
   const esg = texto(await abrir(m, 'WEGE3 ESG'));
