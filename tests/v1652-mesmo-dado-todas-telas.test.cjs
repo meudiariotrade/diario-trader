@@ -99,3 +99,19 @@ test('v1652: opções — Research e Terminal usam a mesma grade da ponte e o me
   assert.match(t, /const pu = tk \? b3Quote\(tk\) : null;/);
   assert.match(ler('src/navigation/terminal-launcher-v1563.js'), /opcoes, ts: Date\.now\(\) \}/);
 });
+
+test('v1654: fundamentos dos EUA — Terminal e Research com os mesmos números', () => {
+  const { ctx } = ambiente();
+  const row = { ticker: 'AAPL', preco_referencia: 330, pl: 33, forward_pe: 30, pvp: 50, dividend_yield: 0.45, total_shareholder_yield: 3.3, market_cap_usd: 5e12, roic: 45 };
+  const cons = { close: 337.76, forwardPE: null };
+  const fu = ctx.DiarioDados.fundamentosUS(row, 340, cons);
+  assert.equal(+fu.pl.toFixed(2), +(33 * 340 / 330).toFixed(2));
+  assert.equal(+fu.peProj.toFixed(2), +(30 * 340 / 330).toFixed(2), 'sem forward no consenso: forward da coleta pelo preço único');
+  assert.equal(+ctx.DiarioDados.fundamentosUS(row, 340, { close: 337.76, forwardPE: 31 }).peProj.toFixed(2), +(31 * 340 / 337.76).toFixed(2));
+  assert.equal(+fu.dy.toFixed(3), +(0.45 * 330 / 340).toFixed(3));
+  const t = ler('src/terminal-pro-v1563.js'), a = ler('src/analysis/analises-plus.js');
+  assert.match(t, /D\.fundamentosUS\(row, num\(q\?\.px\) > 0 \? num\(q\.px\) : null, cons\)/);
+  assert.match(t, /async function ensureFundUs\(\)/);
+  assert.match(a, /w\.DiarioDados\?\.fundamentosUS\?\.\(r,px,cons\)/);
+  assert.equal((a.match(/fu\.peProj\?\?fu\.pl/g) || []).length, 2, 'tabela e ficha do Research usam a mesma regra');
+});

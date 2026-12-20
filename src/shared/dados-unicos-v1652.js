@@ -76,7 +76,7 @@
     const p = num(pxAgora) > 0 ? num(pxAgora) : base;
     const f = base > 0 && p > 0 ? p / base : 1;
     const pl0 = num(row.pl ?? row.p_l ?? row.price_earnings_ttm), pvp0 = num(row.pvp ?? row.p_vp ?? row.price_book_fq);
-    const dy0 = num(row.dividend_yield ?? row.dy ?? row.dividends_yield_current), cap0 = num(row.valor_mercado_brl ?? row.market_cap ?? row.cap);
+    const dy0 = num(row.dividend_yield ?? row.dy ?? row.dividends_yield_current), cap0 = num(row.valor_mercado_brl ?? row.market_cap_usd ?? row.market_cap ?? row.cap);
     const ev0 = num(row.ev_ebitda);
     const corta = (v, lim, k) => (v == null ? null : (k === 'dy' ? (v < 0 || v > lim ? null : v) : (Math.abs(v) > lim ? null : v)));
     return {
@@ -86,6 +86,28 @@
       dy: corta(dy0 == null ? null : dy0 / f, LIMITES.dy, 'dy'),
       ev_ebitda: corta(ev0, LIMITES.ev_ebitda, 'ev'),
       cap: cap0 == null ? null : cap0 * f
+    };
+  }
+  /** v1654: fundamentos de uma ação dos EUA, iguais no Research e no Terminal. row: linha do screener US
+   * (/v1/screeners?market=US); cons: consenso (consenso-btc.json, consenso_us[tk]) quando houver.
+   * P/L projetado: consenso refeito pelo preço único (P/L × preço ÷ preço do consenso); sem consenso, o
+   * forward da coleta refeito do mesmo jeito. Yields caem quando o preço sobe. */
+  function fundamentosUS(row, pxAgora, cons) {
+    if (!row) return null;
+    const m = multiplos(row, pxAgora);
+    const p = m.preco, f = m.fator;
+    const fc = cons && num(cons.close) > 0 && p > 0 ? p / num(cons.close) : null;
+    const fwdC = num(cons?.forwardPE), fwdR = num(row.forward_pe);
+    let peProj = fwdC != null && fc ? fwdC * fc : (fwdR != null ? fwdR * f : null);
+    if (peProj != null && Math.abs(peProj) > LIMITES.pl) peProj = null;
+    const yieldF = (v) => { const n = num(v); return n == null ? null : n / f; };
+    const tsy = yieldF(row.total_shareholder_yield ?? row.dividend_yield);
+    return {
+      preco: p, fator: f, pl: m.pl, peProj, pvp: m.pvp, dy: m.dy, cap: m.cap, ev_ebitda: m.ev_ebitda,
+      fcf_yield: yieldF(row.fcf_yield), tsy: tsy != null && (tsy < 0 || tsy > LIMITES.dy) ? null : tsy,
+      roe: num(row.roe), roic: num(row.roic), margem_liquida: num(row.margem_liquida), fcf_margin: num(row.fcf_margin),
+      peg: num(row.peg_ratio), divida_ebitda: num(row.net_debt_ebitda), receita_cresc: num(row.revenue_growth_yoy), lpa_cresc: num(row.eps_growth_yoy),
+      empresa: row.empresa || row.company_name || null, setor: row.setor || row.sector || null
     };
   }
   /** Aplica multiplos() na própria linha (guarda a base uma vez para não refazer em cima de refeito). */
@@ -197,7 +219,7 @@
 
   const api = Object.freeze({
     versao: VERSAO, escolherPreco, preco, px, garantirPrecos,
-    LIMITES, multiplos, reprecificar,
+    LIMITES, multiplos, reprecificar, fundamentosUS,
     macro: Object.freeze({ selic, cdi, ipca12, focus12m, ntnb, juroReal, fed, us10y, us2y, valor, RESERVA }),
     carregar, alimentar, fmt, _cache: cache
   });
