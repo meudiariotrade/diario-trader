@@ -1,0 +1,955 @@
+{
+ "coletadoEm": "2026-12-20T14:26:24.142Z",
+ "itens": [
+  {
+   "nome": "altme-fng",
+   "status": 200,
+   "ms": 66,
+   "bytes": 315,
+   "ext": "json"
+  },
+  {
+   "nome": "app-agenda",
+   "status": 200,
+   "ms": 166,
+   "bytes": 33052,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-BOI",
+   "status": 502,
+   "ms": 250,
+   "bytes": 21,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-BRENT",
+   "status": 200,
+   "ms": 141,
+   "bytes": 21862,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-BTC",
+   "status": 200,
+   "ms": 131,
+   "bytes": 44107,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-CAF",
+   "status": 200,
+   "ms": 149,
+   "bytes": 21216,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-LINK",
+   "status": 200,
+   "ms": 167,
+   "bytes": 21324,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-LTC",
+   "status": 200,
+   "ms": 193,
+   "bytes": 21892,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-MILHO",
+   "status": 502,
+   "ms": 225,
+   "bytes": 21,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-N225",
+   "status": 400,
+   "ms": 47,
+   "bytes": 54,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-NEAR",
+   "status": 200,
+   "ms": 190,
+   "bytes": 21977,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-OP",
+   "status": 200,
+   "ms": 134,
+   "bytes": 136,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-OURO",
+   "status": 200,
+   "ms": 111,
+   "bytes": 28536,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-PETR4-5a",
+   "status": 200,
+   "ms": 263,
+   "bytes": 56551,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-SOJA",
+   "status": 502,
+   "ms": 192,
+   "bytes": 21,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-UKX",
+   "status": 200,
+   "ms": 111,
+   "bytes": 137,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-US10Y",
+   "status": 400,
+   "ms": 53,
+   "bytes": 54,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-USDBRL-5a",
+   "status": 200,
+   "ms": 135,
+   "bytes": 56524,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-WDO",
+   "status": 200,
+   "ms": 135,
+   "bytes": 30529,
+   "ext": "json"
+  },
+  {
+   "nome": "app-candles-WIN",
+   "status": 200,
+   "ms": 136,
+   "bytes": 24852,
+   "ext": "json"
+  },
+  {
+   "nome": "app-cotacoes-ativos",
+   "status": 200,
+   "ms": 201,
+   "bytes": 3330,
+   "ext": "json"
+  },
+  {
+   "nome": "app-cripto",
+   "status": 200,
+   "ms": 1731,
+   "bytes": 31549,
+   "ext": "json"
+  },
+  {
+   "nome": "app-dados-saiu",
+   "status": 200,
+   "ms": 267,
+   "bytes": 962254,
+   "ext": "json"
+  },
+  {
+   "nome": "app-ewz",
+   "status": 200,
+   "ms": 420,
+   "bytes": 992,
+   "ext": "json"
+  },
+  {
+   "nome": "app-extremos",
+   "status": 200,
+   "ms": 155,
+   "bytes": 116848,
+   "ext": "json"
+  },
+  {
+   "nome": "app-fluxo",
+   "status": 200,
+   "ms": 83,
+   "bytes": 6048,
+   "ext": "json"
+  },
+  {
+   "nome": "app-focus-ipca",
+   "status": 502,
+   "ms": 482,
+   "bytes": 60,
+   "ext": "json"
+  },
+  {
+   "nome": "app-gex-spx",
+   "status": 200,
+   "ms": 772,
+   "bytes": 1571,
+   "ext": "json"
+  },
+  {
+   "nome": "app-indices-b3",
+   "status": 200,
+   "ms": 3036,
+   "bytes": 15556,
+   "ext": "json"
+  },
+  {
+   "nome": "app-juros",
+   "status": 200,
+   "ms": 123,
+   "bytes": 8063,
+   "ext": "json"
+  },
+  {
+   "nome": "app-macro-cmd",
+   "status": 200,
+   "ms": 1314,
+   "bytes": 6245,
+   "ext": "json"
+  },
+  {
+   "nome": "app-macro-cri",
+   "status": 200,
+   "ms": 311,
+   "bytes": 3676,
+   "ext": "json"
+  },
+  {
+   "nome": "app-macro-fut",
+   "status": 200,
+   "ms": 550,
+   "bytes": 4733,
+   "ext": "json"
+  },
+  {
+   "nome": "app-macro-fx",
+   "status": 200,
+   "ms": 356,
+   "bytes": 13751,
+   "ext": "json"
+  },
+  {
+   "nome": "app-macro-idx",
+   "status": 200,
+   "ms": 538,
+   "bytes": 5946,
+   "ext": "json"
+  },
+  {
+   "nome": "app-macro-jur",
+   "status": 200,
+   "ms": 393,
+   "bytes": 3332,
+   "ext": "json"
+  },
+  {
+   "nome": "app-noticias",
+   "status": 200,
+   "ms": 157,
+   "bytes": 186072,
+   "ext": "json"
+  },
+  {
+   "nome": "app-sentimento",
+   "status": 200,
+   "ms": 149,
+   "bytes": 4124,
+   "ext": "json"
+  },
+  {
+   "nome": "app-sessoes",
+   "status": 200,
+   "ms": 16,
+   "bytes": 2100,
+   "ext": "json"
+  },
+  {
+   "nome": "app-terminal-mapa",
+   "status": 401,
+   "ms": 19,
+   "bytes": 53,
+   "ext": "json"
+  },
+  {
+   "nome": "b3-carteira-IBOV",
+   "status": 200,
+   "ms": 331,
+   "bytes": 10198,
+   "ext": "json"
+  },
+  {
+   "nome": "b3-carteira-ICO2",
+   "status": 200,
+   "ms": 783,
+   "bytes": 8217,
+   "ext": "json"
+  },
+  {
+   "nome": "b3-carteira-ISEE",
+   "status": 200,
+   "ms": 281,
+   "bytes": 9138,
+   "ext": "json"
+  },
+  {
+   "nome": "b3-carteira-SMLL",
+   "status": 200,
+   "ms": 180,
+   "bytes": 13628,
+   "ext": "json"
+  },
+  {
+   "nome": "b3-proventos-ITAUUNIBANCO",
+   "status": 200,
+   "ms": 239,
+   "bytes": 38859,
+   "ext": "json"
+  },
+  {
+   "nome": "b3-proventos-PETROBRAS",
+   "status": 200,
+   "ms": 211,
+   "bytes": 38767,
+   "ext": "json"
+  },
+  {
+   "nome": "b3-proventos-SANTANDER_BR",
+   "status": 200,
+   "ms": 200,
+   "bytes": 39443,
+   "ext": "json"
+  },
+  {
+   "nome": "b3-proventos-VALE",
+   "status": 200,
+   "ms": 209,
+   "bytes": 39188,
+   "ext": "json"
+  },
+  {
+   "nome": "b3-proventos-WEG",
+   "status": 200,
+   "ms": 210,
+   "bytes": 39216,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-focus-12m",
+   "status": 200,
+   "ms": 647,
+   "bytes": 1069,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-focus-anual",
+   "status": 200,
+   "ms": 540,
+   "bytes": 43331,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-focus-selic",
+   "status": 200,
+   "ms": 766,
+   "bytes": 13359,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-sgs-1",
+   "status": 200,
+   "ms": 916,
+   "bytes": 586,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-sgs-11",
+   "status": 200,
+   "ms": 846,
+   "bytes": 1149,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-sgs-1178",
+   "status": 200,
+   "ms": 746,
+   "bytes": 1065,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-sgs-12",
+   "status": 200,
+   "ms": 1173,
+   "bytes": 11112,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-sgs-13522",
+   "status": 200,
+   "ms": 249,
+   "bytes": 593,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-sgs-189",
+   "status": 200,
+   "ms": 969,
+   "bytes": 599,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-sgs-24363",
+   "status": 200,
+   "ms": 671,
+   "bytes": 1051,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-sgs-24364",
+   "status": 200,
+   "ms": 265,
+   "bytes": 1051,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-sgs-432",
+   "status": 200,
+   "ms": 849,
+   "bytes": 6043,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-sgs-433",
+   "status": 200,
+   "ms": 658,
+   "bytes": 595,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-sgs-4389",
+   "status": 200,
+   "ms": 762,
+   "bytes": 1521,
+   "ext": "json"
+  },
+  {
+   "nome": "bcb-sgs-4391",
+   "status": 200,
+   "ms": 290,
+   "bytes": 1000,
+   "ext": "json"
+  },
+  {
+   "nome": "binance-24h-btc",
+   "status": 200,
+   "ms": 692,
+   "bytes": 557,
+   "ext": "json"
+  },
+  {
+   "nome": "binance-premium-btc",
+   "status": 200,
+   "ms": 318,
+   "bytes": 231,
+   "ext": "json"
+  },
+  {
+   "nome": "cboe-spx",
+   "status": 403,
+   "ms": 134,
+   "bytes": 4544,
+   "ext": "txt"
+  },
+  {
+   "nome": "cnn-fg",
+   "status": 200,
+   "ms": 476,
+   "bytes": 177074,
+   "ext": "json"
+  },
+  {
+   "nome": "coinbase-btc",
+   "status": 200,
+   "ms": 100,
+   "bytes": 184,
+   "ext": "json"
+  },
+  {
+   "nome": "ddm-fluxo",
+   "status": 200,
+   "ms": 188,
+   "bytes": 452306,
+   "ext": "txt"
+  },
+  {
+   "nome": "finra-short-aapl",
+   "status": 400,
+   "ms": 242,
+   "bytes": 607,
+   "ext": "json"
+  },
+  {
+   "nome": "fred-CPIAUCSL",
+   "status": 0,
+   "erro": "The operation was aborted due to timeout",
+   "ms": 45001
+  },
+  {
+   "nome": "fred-CPILFESL",
+   "status": 0,
+   "erro": "The operation was aborted due to timeout",
+   "ms": 45001
+  },
+  {
+   "nome": "fred-DFEDTARL",
+   "status": 0,
+   "erro": "The operation was aborted due to timeout",
+   "ms": 44999
+  },
+  {
+   "nome": "fred-DFEDTARU",
+   "status": 0,
+   "erro": "The operation was aborted due to timeout",
+   "ms": 45000
+  },
+  {
+   "nome": "fred-DGS10",
+   "status": 0,
+   "erro": "The operation was aborted due to timeout",
+   "ms": 45002
+  },
+  {
+   "nome": "fred-DGS2",
+   "status": 0,
+   "erro": "The operation was aborted due to timeout",
+   "ms": 45000
+  },
+  {
+   "nome": "fred-PAYEMS",
+   "status": 0,
+   "erro": "The operation was aborted due to timeout",
+   "ms": 45000
+  },
+  {
+   "nome": "fred-PCEPILFE",
+   "status": 0,
+   "erro": "The operation was aborted due to timeout",
+   "ms": 45000
+  },
+  {
+   "nome": "fred-UNRATE",
+   "status": 0,
+   "erro": "The operation was aborted due to timeout",
+   "ms": 45001
+  },
+  {
+   "nome": "tv-brazil",
+   "status": 200,
+   "ms": 160,
+   "bytes": 2005,
+   "ext": "json"
+  },
+  {
+   "nome": "tv-global",
+   "status": 200,
+   "ms": 91,
+   "bytes": 1353,
+   "ext": "json"
+  },
+  {
+   "nome": "yahoo-^BVSP",
+   "status": 429,
+   "ms": 250,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-^DJI",
+   "status": 429,
+   "ms": 87,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-^FTSE",
+   "status": 429,
+   "ms": 35,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-^GDAXI",
+   "status": 429,
+   "ms": 31,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-^GSPC",
+   "status": 429,
+   "ms": 245,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-^N225",
+   "status": 429,
+   "ms": 85,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-^NDX",
+   "status": 429,
+   "ms": 202,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-^TNX",
+   "status": 429,
+   "ms": 32,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-^VIX",
+   "status": 429,
+   "ms": 33,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-AAPL",
+   "status": 429,
+   "ms": 33,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-ABEV",
+   "status": 429,
+   "ms": 34,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-BBAS3.SA",
+   "status": 429,
+   "ms": 32,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-BBD",
+   "status": 429,
+   "ms": 33,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-BRL=X",
+   "status": 429,
+   "ms": 35,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-BRL=X-1mo",
+   "status": 429,
+   "ms": 33,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-BTC-USD",
+   "status": 429,
+   "ms": 31,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-BZ=F",
+   "status": 429,
+   "ms": 34,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-CAF",
+   "status": 429,
+   "ms": 31,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-CL=F",
+   "status": 429,
+   "ms": 31,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-div-HGLG11.SA",
+   "status": 429,
+   "ms": 33,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-div-ITUB4.SA",
+   "status": 429,
+   "ms": 32,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-div-PETR4.SA",
+   "status": 429,
+   "ms": 30,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-div-SANB11.SA",
+   "status": 429,
+   "ms": 31,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-div-TAEE11.SA",
+   "status": 429,
+   "ms": 32,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-div-VALE3.SA",
+   "status": 429,
+   "ms": 32,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-DX-Y.NYB",
+   "status": 429,
+   "ms": 33,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-EMBJ",
+   "status": 429,
+   "ms": 34,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-ERJ",
+   "status": 429,
+   "ms": 33,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-ETH-USD",
+   "status": 429,
+   "ms": 32,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-EURBRL=X",
+   "status": 429,
+   "ms": 33,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-EURUSD=X",
+   "status": 429,
+   "ms": 32,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-EWZ",
+   "status": 429,
+   "ms": 31,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-GBPUSD=X",
+   "status": 429,
+   "ms": 31,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-GC=F",
+   "status": 429,
+   "ms": 33,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-ITUB",
+   "status": 429,
+   "ms": 34,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-ITUB4.SA",
+   "status": 429,
+   "ms": 33,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-JPY=X",
+   "status": 429,
+   "ms": 34,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-KC=F",
+   "status": 429,
+   "ms": 33,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-LE=F",
+   "status": 429,
+   "ms": 31,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-LINK",
+   "status": 429,
+   "ms": 36,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-LINK-USD",
+   "status": 429,
+   "ms": 31,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-LTC",
+   "status": 429,
+   "ms": 30,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-LTC-USD",
+   "status": 429,
+   "ms": 33,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-NEAR",
+   "status": 429,
+   "ms": 32,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-OP",
+   "status": 429,
+   "ms": 35,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-PBR",
+   "status": 429,
+   "ms": 35,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-PBR-A",
+   "status": 429,
+   "ms": 32,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-PETR4.SA",
+   "status": 429,
+   "ms": 31,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-SANB11.SA",
+   "status": 429,
+   "ms": 32,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-SI=F",
+   "status": 429,
+   "ms": 32,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-VALE",
+   "status": 429,
+   "ms": 32,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-VALE3.SA",
+   "status": 429,
+   "ms": 32,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-WEGE3.SA",
+   "status": 429,
+   "ms": 31,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-ZC=F",
+   "status": 429,
+   "ms": 34,
+   "bytes": 19,
+   "ext": "txt"
+  },
+  {
+   "nome": "yahoo-ZS=F",
+   "status": 429,
+   "ms": 30,
+   "bytes": 19,
+   "ext": "txt"
+  }
+ ]
+}
