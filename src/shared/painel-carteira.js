@@ -14,7 +14,8 @@ const RC=()=>w.DiarioRiscoCarteira;/* v1434: motor único de risco (src/portfoli
 let risco=null,calculando=false,riscoIdentidade=null,estresse=null,estressando=false,ctrl=null;
 const riscoKey=()=>JSON.stringify([typeof SESS!=='undefined'?SESS?.uid||'local':'local',pos().map(p=>[p.tk,p.mk,p.v]).sort()]);
 function riscoConselho(){return risco&&!risco.erro&&riscoIdentidade===riscoKey()&&Date.now()-risco.em<86400000?{pares:risco.pares,n:risco.n,amostra:risco.amostra,ate:risco.ate,base:risco.base,coberturaPct:risco.coberturaPct,volCarteiraAnualPct:risco.volCarteira,perdaProvavel1dPct:risco.var95Pct,perdaMediaPioresDiasPct:risco.cvar95Pct,maiorQuedaPct:risco.drawdown?.pct,dolarPct:risco.usdPct,maisPesamNoRisco:(risco.ativos||[]).slice().sort((x,y)=>(y.pesoRisco??0)-(x.pesoRisco??0)).slice(0,5).map(x=>[x.tk,x.pesoValor,x.pesoRisco]),sensibilidade:(risco.sens||[]).filter(x=>!x.erro).map(x=>[x.nome,x.beta,x.r2,x.fraca?'fraca':'ok']),alertas:(risco.alertas||[]).map(x=>x.texto).slice(0,6)}:null;}
-const px=tk=>{try{const q=w.TRM?.melhorPx?.(tk);return q&&q.px>0?q:null}catch{return null}};
+// v1652: TRM.melhorPx já devolve o preço único (DiarioPreco) para ações; sem TRM, o próprio DiarioPreco.
+const px=tk=>{try{const q=w.TRM?.melhorPx?.(tk);if(q&&q.px>0)return q}catch{}try{const q=w.DiarioPreco?.get?.(tk);return q&&q.px>0?q:null}catch{return null}};
 function pos(){try{return (w.pfCalc?.().pos||[]).filter(p=>+p.q>0&&+p.v>0).map(p=>({tk:String(p.tk||'').toUpperCase().replace(/\.SA$/,''),v:+p.v,peso:+p.peso||0,setor:p.setor||'Sem setor',mk:p.mk,cl:p.cl,moeda:p.moeda,q:+p.q}))}catch{return []}}
 const cor=pct=>pct<=50?'#10B981':pct<=80?'#F59E0B':'#EF4444';
 function calor(L){

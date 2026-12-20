@@ -17,7 +17,7 @@
  const cagr=(a,b,n)=>Number.isFinite(a)&&Number.isFinite(b)&&a>0&&b>0&&n>0?Math.pow(b/a,1/n)-1:null;
 
  /* ---------- cálculo puro ---------- */
- function calcular(hist,precos){
+ function calcular(hist,precos,opts={}){
   const anos=Object.keys(hist?.anos||{}).map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
   const meses=(precos?.meses||[]).map(([t,c,a])=>({t,ano:new Date(t*1000).getUTCFullYear(),c,a}));
   const fimAno=ano=>{const m=meses.filter(x=>x.ano===ano);return m.length?m[m.length-1]:null};
@@ -32,7 +32,11 @@
     valorMercado:p&&acoesHoje?p.c*acoesHoje:null}});
   const hoje=meses.length?meses[meses.length-1]:null,u=serie[serie.length-1]||{};
   const d12=(()=>{if(!hoje)return null;const lim=hoje.t-365*86400;return (precos?.dividendos||[]).filter(([t])=>t>lim).reduce((s,[,v])=>s+v,0)})();
-  const atual={roe:u.roe,margem:u.margem,dlpl:u.dlpl,dy:hoje&&d12!=null?d12/hoje.c:u.dy,preco:hoje?.c??null,intrinseco:u.intrinseco};
+  // v1652: preço atual = preço único (DiarioDados.preco, o mesmo do Research e do Terminal); o fechamento do último
+  // candle mensal só como reserva. O DY "atual" daqui é proventos 12 meses ÷ esse preço.
+  let pxU=null;try{const q=opts.tk?w.DiarioDados?.preco?.(opts.tk,opts.mk||'BR'):null;pxU=q&&Number(q.px)>0?Number(q.px):null}catch{pxU=null}
+  const pxAtual=pxU??hoje?.c??null;
+  const atual={roe:u.roe,margem:u.margem,dlpl:u.dlpl,dy:pxAtual>0&&d12!=null?d12/pxAtual:u.dy,preco:pxAtual,intrinseco:u.intrinseco,precoFonte:pxU!=null?'unico':'candle'};
   const hist5=serie.slice(0,-1);
   const historico={roe:media(hist5.map(x=>x.roe)),margem:media(hist5.map(x=>x.margem)),dlpl:media(hist5.map(x=>x.dlpl)),dy:media(hist5.map(x=>x.dy))};
   const n=serie.length-1,pri=serie[0]||{},a1=meses[0],an=hoje;
@@ -162,7 +166,8 @@
   ov.innerHTML='<div class="hf-wrap"><p class="hf-vazio">Carregando 10 anos de balanços de '+E(tk)+(us?' (SEC)':' (CVM)')+'…</p><button type="button" class="btn s" data-hf="fechar">Fechar</button></div>';
   d.body.appendChild(ov);d.body.classList.add('hf-aberto');
   try{const [h,p]=await Promise.all([obter((us?'/v1/sec-historico':'/v1/cvm-historico')+'?ticker='+encodeURIComponent(tk),ctrl.signal),obter('/v1/historico-preco?market='+(us?'US':'BR')+'&ticker='+encodeURIComponent(tk),ctrl.signal).catch(()=>({meses:[],dividendos:[]}))]);
-   if(!ov.isConnected)return;const c=calcular(h,p);w.__hf847={tk,c,meta:h,pos};
+   if(!ov.isConnected)return;const c=calcular(h,p,{tk,mk:us?'US':'BR'}); // v1652: preço único
+w.__hf847={tk,c,meta:h,pos};
    ov.querySelector('.hf-wrap').innerHTML=html(tk,c,h,pos);
   }catch(e){if(e?.name==='AbortError'||!ov.isConnected)return;
    ov.querySelector('.hf-wrap').innerHTML='<p class="hf-vazio">Não foi possível carregar o histórico: '+E(String(e.message||e).slice(0,140))+'. '+(us?'A SEC às vezes limita consultas; tente de novo em alguns minutos.':'A base da CVM é atualizada aos sábados.')+'</p><button type="button" class="btn s" data-hf="fechar">Fechar</button>'}
@@ -188,7 +193,7 @@
    obter((us?'/v1/sec-historico':'/v1/cvm-historico')+'?ticker='+encodeURIComponent(tk)),
    obter('/v1/historico-preco?market='+(us?'US':'BR')+'&ticker='+encodeURIComponent(tk)).catch(()=>({meses:[],dividendos:[]}))
   ]);
-  return {tk,us,meta:h,c:calcular(h,p)};
+  return {tk,us,meta:h,c:calcular(h,p,{tk,mk:us?'US':'BR'})}; // v1652: preço único
  }
  return {calcular,velocimetro,html,qualidadeHtml,abrir,fechar,carregar};
 });

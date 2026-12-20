@@ -3295,6 +3295,7 @@ cqPonte = async function () {
         px: +o.ult,
         d1: o.var != null && isFinite(+o.var) ? +o.var : null,
         tk: s,
+        em: o.updated_at, // v1652: com o horário, o preço único reconhece o Profit ao vivo
       };
       t[s] = n;
       const r = /^(WIN|WDO|IND|DOL)[FGHJKMNQUVXZ]\d\d$/.exec(s);

@@ -202,14 +202,17 @@ function report(){
   const mf=macroFiscal,b=mf?.brasil||{},mu=mf?.mundo||{};
   const f1=(v,suf='%')=>v==null?'—':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+suf;
   const kpi=(rot,val,sub)=>'<div style="padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)"><small style="display:block;font-size:11px;color:var(--mut)">'+rot+'</small><b style="font-size:15px;font-variant-numeric:tabular-nums">'+val+'</b>'+(sub?'<small style="display:block;font-size:10.5px;color:var(--mut)">'+sub+'</small>':'')+'</div>';
+  // v1652: Selic, IPCA 12 m, juro real (Fisher) e Treasury 10 anos do módulo central (DiarioDados.macro), os mesmos das outras telas.
+  const MU1652=w.DiarioDados?.macro,mv1652=k=>{try{const x=MU1652?.[k]?.();return x&&x.v!=null?x:null}catch{return null}};
+  const sSel=mv1652('selic'),sIpca=mv1652('ipca12'),sJr=mv1652('juroReal'),sUs10=mv1652('us10y');
   const grid=mf?'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0">'+
-   kpi('Selic Meta (BCB)',f1(b.selic_meta?.valor),b.selic_meta?.data||'')+
-   kpi('IPCA 12m (BCB)',f1(b.ipca_12m?.valor),b.ipca_12m?.data||'')+
-   kpi('Juro Real ex-post',f1(b.juro_real_expost),'Selic vs IPCA')+
+   kpi('Selic Meta (BCB)',f1(sSel?.v??b.selic_meta?.valor),sSel?.data||b.selic_meta?.data||'')+
+   kpi('IPCA 12m (BCB)',f1(sIpca?.v??b.ipca_12m?.valor),sIpca?.data||b.ipca_12m?.data||'')+
+   kpi('Juro Real ex-post',f1(sJr?.v??b.juro_real_expost),sJr?'Selic e IPCA 12m (Fisher)':'Selic vs IPCA')+
    kpi('Dívida Bruta/PIB BR',f1(b.divida_bruta_pib?.valor),b.divida_bruta_pib?.data||'')+
    kpi('Dívida Líquida/PIB BR',f1(b.divida_liquida_pib?.valor),b.divida_liquida_pib?.data||'')+
    kpi('Reservas BR',b.reservas_usd_bi?.valor!=null?'US$ '+b.reservas_usd_bi.valor+' bi':'—',b.reservas_usd_bi?.data||'')+
-   kpi('US Treasury 10Y',f1(mu.us_10y?.valor),'Ref. global')+
+   kpi('US Treasury 10Y',f1(sUs10?.v??mu.us_10y?.valor),sUs10?.fonte||'Ref. global')+
    kpi('DXY (Dólar Global)',mu.dxy?.valor!=null?f1(mu.dxy.valor,''):'—','Índice dólar')+
    '</div>'+
    (Array.isArray(mu.divida_pib_ref)?'<p class="mut sm" style="margin:4px 0 10px"><b>Dívida/PIB Mundo (ref. FMI):</b> '+mu.divida_pib_ref.map(x=>E(x.pais)+' '+x.pct+'%').join(' · ')+'</p>':''):
@@ -334,7 +337,8 @@ function report(){
   /* Etapa 1: o mesmo ativo não pode ter dois preços sem explicação. Usa a cotação viva
      (a mesma do ticker); sem ela, mostra o preço do snapshot com a data da referência. */
   const refDia=(()=>{const t=Date.parse(br.ref||'');return Number.isFinite(t)?new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'}):'';})();
-  const pxAtivo=x=>{let q=null;try{q=w.DiarioMarketData?.get(x.ticker);}catch(_){}return q&&q.px>0?fPx(q.px):fPx(x.preco)+(x.preco!=null?' · ref.'+(refDia?' '+refDia:''):'');};
+  // v1652: preço único (DiarioDados.preco, a mesma regra do Research e do Terminal); sem ele, o retrato com a data.
+  const pxAtivo=x=>{let q=null;try{q=w.DiarioDados?.preco?.(x.ticker,'BR')||w.DiarioMarketData?.get(x.ticker);}catch(_){}return q&&q.px>0?fPx(q.px):fPx(x.preco)+(x.preco!=null?' · ref.'+(refDia?' '+refDia:''):'');};
   const listHtml=(items,verb,tone)=>items.length?items.map(x=>'<div class="an-br-item '+tone+'"><div class="an-br-l"><b>'+logos([x.ticker],18)+'<span>'+E(x.ticker)+'</span></b><small>'+E(x.setor)+' · '+pxAtivo(x)+'</small><p>'+E(x.motivo)+'</p></div><button type="button" class="btn s" data-an-br-cmd="'+verb+' '+E(x.ticker)+'">'+(verb==='TÉCNICO'?'Técnico':'Dossiê')+'</button></div>').join(''):'<p class="mut">Nenhum destaque neste critério agora.</p>';
   const topTks=(isTec?br.livermore.alta:br.graham.avaliar).slice(0,3).map(x=>x.ticker);
   const fullCmd=isTec?(topTks[0]?'TÉCNICO '+topTks[0]:'TÉCNICO PETR4'):(topTks.length>=2?'COMPARE '+topTks.join(' '):'ANALISE '+(topTks[0]||'PETR4'));
@@ -451,7 +455,8 @@ function report(){
     const pj=SI.precoJustoAcao?SI.precoJustoAcao(row,w.DiarioMacroFiscal||{}):{},rk=w.DiarioAnalisesPlus?.precoJustoAtivo?.(row.ticker);
     const val={proprio:v.methods.proprio,bazin:rk?.bazin??pj.bazin??null,bazinHistorico:pj.bazinHistorico??null,graham:rk?.graham??pj.graham??null,justo:rk?.justo??pj.justo??null};
     // v1651: margem pelo mesmo preço do resto do app (Research → Profit/TradingView), não pela base do snapshot.
-    const pxv=Number(rk?.preco)>0?Number(rk.preco):Number(w.DiarioPreco?.get?.(row.ticker,'br')?.px),px=pxv>0?pxv:Number(row.preco_referencia)>0?Number(row.preco_referencia):null;
+    // v1652: preço único do módulo central (DiarioDados.px); o do Research e o retrato só como reserva.
+    const pxv=Number(w.DiarioDados?.px?.(row.ticker,'BR',Number(rk?.preco)>0?Number(rk.preco):null))||Number(rk?.preco)||Number(w.DiarioPreco?.get?.(row.ticker,'br')?.px),px=pxv>0?pxv:Number(row.preco_referencia)>0?Number(row.preco_referencia):null;
     return '<tr><th>'+E(row.ticker)+'</th>'+['proprio','bazin','bazinHistorico','graham','justo'].map(k=>{const f=val[k],mg=f>0&&px?(f-px)/f*100:null;
      return '<td>'+E(n(f))+'<small> '+(mg===null?'—':mg.toFixed(1)+'%')+'</small></td>'}).join('')+'</tr>';
    }).join('')+'</tbody></table></div></section>';
@@ -629,6 +634,19 @@ function report(){
 const E=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const fmt=(n,dg=1)=>n==null||!Number.isFinite(Number(n))?'—':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:dg,maximumFractionDigits:dg});
 const pct=(x)=>x==null||!Number.isFinite(Number(x))?'—':fmt(x,1)+'%';
+/* v1652: preço único (DiarioDados.px: Profit → o mais novo) e múltiplos centrais (DiarioDados.multiplos, com os
+ * mesmos LIMITES de todas as telas) para a tabela, a ficha, o simulador e o "Abaixo do teto". O retrato é a reserva. */
+function pxUnico1652(row,m){const p0=Number(row?.preco_referencia??row?.preco??row?.price),r=p0>0?p0:null;try{const v=Number(w.DiarioDados?.px?.(row?.ticker,String(m).toLowerCase()==='us'?'US':'BR',r));return v>0?v:r}catch{return r}}
+function multUnico1652(row,m){
+ const px=pxUnico1652(row,m),D=w.DiarioDados;
+ const p0=Number(row?.preco_referencia??row?.preco??row?.price);
+ let mm=null;try{mm=D?.multiplos&&p0>0?D.multiplos({...row,preco_base1652:p0},px):null}catch{mm=null}
+ if(mm)return {preco:px,pl:mm.pl,pvp:mm.pvp,dy:mm.dy,ev_ebitda:mm.ev_ebitda,cap:mm.cap};
+ const nn=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
+ return {preco:px,pl:nn(row?.pl),pvp:nn(row?.pvp),dy:nn(row?.dividend_yield??row?.dy),ev_ebitda:nn(row?.ev_ebitda),cap:nn(row?.valor_mercado_brl)};
+}
+// v1652: cópia só para exibir (preço único + múltiplos centrais). A valuação recebe a linha original.
+function linhaVis1652(row,m){const mm=multUnico1652(row,m);if(!row||!(mm.preco>0))return row;return {...row,preco_referencia:mm.preco,pl:mm.pl,pvp:mm.pvp,dividend_yield:mm.dy,ev_ebitda:mm.ev_ebitda,valor_mercado_brl:mm.cap}}
 const mny=(x,usd)=>x==null?'—':new Intl.NumberFormat('pt-BR',{style:'currency',currency:usd?'USD':'BRL',maximumFractionDigits:0,notation:'compact'}).format(Number(x));
 const state={br:{},us:{}},cache=new Map();let timer=null,reqId=0;
 function init(m){const s=state[m]||(state[m]={});if(s.preset===undefined)Object.assign(s,{search:'',sector:'',custody:'todos',liquidity:'0',cap:'all',preset:'top',order:'score',tgLP:'0',tgDiv:'0',tgMag:'0',yieldAceitavel:'0.07',safetyMethod:'todos',page:0,chart:'auto',zoom:1,panX:0,panY:0,focus:'',detailTicker:'',selected:[],selectedRows:{},rows:null,data:null,loading:false,error:'',pdfBusy:false,pdfError:'',topData:null,topBusy:false,topError:'',topPdfBusy:false,topPdfMessage:'',requested:''});const uid=owner();if(s.account!==uid){s.account=uid;s.selected=[];s.selectedRows={};s.detailTicker='';s.focus='';s.data=null;s.topData=null;s.topError='';s.topBusy=false;s.topPdfMessage='';}return s}
@@ -685,8 +703,10 @@ function chart(m,s){
 const MENOR_MELHOR=new Set(['pl','pvp','ev_ebitda','div_liq_ebitda','forward_pe','peg_ratio','divida_liquida_ebitda','p_l','p_vp','net_debt_ebitda','ev_fcf','short_interest_pct']);
 function graficoValuation(row,v){
  // v1651: preço atual (Profit → TradingView) quando houver; senão a base do snapshot.
- const pv=Number(w.DiarioAnalisesPlus?.precoJustoAtivo?.(row?.ticker)?.preco)||Number(w.DiarioPreco?.get?.(row?.ticker,'br')?.px),preco=pv>0?pv:Number(row?.preco_referencia);if(!v||!(preco>0))return '';
- const itens=[['proprio','Sua fórmula'],['bazin','Bazin 6%'],['bazinDinamico','Bazin dinâmico'],['graham','Graham']].map(([k,l])=>[l,Number(v.methods?.[k])]).filter(x=>x[1]>0);
+ // v1652: preço único do módulo central (DiarioDados.px); Research e retrato como reserva.
+ const pv=Number(w.DiarioDados?.px?.(row?.ticker,'BR',null))||Number(w.DiarioAnalisesPlus?.precoJustoAtivo?.(row?.ticker)?.preco)||Number(w.DiarioPreco?.get?.(row?.ticker,'br')?.px),preco=pv>0?pv:Number(row?.preco_referencia);if(!v||!(preco>0))return '';
+ // v1652: Bazin do motor único (yield dinâmico), não mais 6% fixo.
+ const itens=[['proprio','Sua fórmula'],['bazin','Bazin '+fmt((v.config?.yieldBazin||.06)*100,1).replace(/,0$/,'')+'%'],['bazinDinamico','Bazin dinâmico'],['graham','Graham']].map(([k,l])=>[l,Number(v.methods?.[k])]).filter(x=>x[1]>0);
  if(!itens.length)return '';
  const max=Math.max(preco,...itens.map(x=>x[1]))*1.12,W=320,lin=26,H=itens.length*lin+30,x0=104,larg=W-x0-8,px=x=>x0+larg*x/max;
  const barras=itens.map(([l,val],i)=>{const y=8+i*lin,acima=val>=preco;return '<text x="0" y="'+(y+13)+'" class="rot">'+l+'</text><rect x="'+x0+'" y="'+(y+2)+'" width="'+Math.max(2,px(val)-x0).toFixed(1)+'" height="14" rx="2" class="'+(acima?'ok':'neg')+'"/><text x="'+Math.min(W-2,px(val)+4).toFixed(1)+'" y="'+(y+13)+'" class="val"'+(px(val)>W-60?' text-anchor="end" dx="-8"':'')+'>'+fmt(val,2)+'</text>'}).join('');
@@ -711,7 +731,9 @@ function graficoPosicao(row,meta,s){
 }
 function tecnicoFicha(row,m){
  const n=k=>row[k]==null||row[k]===''?NaN:Number(row[k]);
- const mm=n('dist_mm200_pct'),mom=n('momentum_12_1'),rsi=n('rsi_14'),preco=n('preco_referencia'),moeda=m==='us'?'US$':'R$';
+ const mm0=n('dist_mm200_pct'),mom=n('momentum_12_1'),rsi=n('rsi_14'),preco0=n('preco_referencia'),moeda=m==='us'?'US$':'R$';
+ // v1652: preço único; a MM200 continua a do retrato e a distância é refeita com ela (mesma conta de antes).
+ const preco=(typeof pxUnico1652==='function'?pxUnico1652(row,m):null)??preco0,mm=Number.isFinite(mm0)&&preco0>0&&preco>0&&Math.abs(preco-preco0)>1e-9?(preco/(preco0/(1+mm0/100))-1)*100:mm0;
  if(![mm,mom,rsi].some(Number.isFinite))return '';
  const alta=Number.isFinite(mm)&&mm>=0,tend=Number.isFinite(mm)?(alta?['Alta','ok']:['Baixa','neg']):['Sem dado',''];
  const mm200=Number.isFinite(mm)&&preco>0?preco/(1+mm/100):null,abs=Math.abs(mm);
@@ -822,6 +844,15 @@ const cdiHistCache=new Map();
 function macroRef1388(){
  const mf=typeof w.DiarioMacroFiscal==='function'?w.DiarioMacroFiscal():null;
  const br=mf?.brasil||{};
+ // v1652: Selic, CDI, IPCA 12 m, juro real e US 10Y do módulo central (DiarioDados.macro: valor(), cdi(), us10y()),
+ // com a mesma reserva de todas as telas; os números fixos antigos só valem sem o módulo.
+ const MU=w.DiarioDados?.macro;
+ if(MU?.valor){
+  const v=k=>{try{return Number(MU.valor(k))}catch{return NaN}};
+  let ntnbC=null;try{ntnbC=Number(MU.ntnb?.()?.v)}catch{}
+  const selic=v('selic'),cdi=v('cdi'),ipca=v('ipca12'),jr=v('juroReal'),us10y=v('us10y');
+  return {selic,cdi,ipca,ntnb:Number.isFinite(ntnbC)&&ntnbC>0?ntnbC:jr,us10y,cdiMensal:Array.isArray(br.cdi_mensal)?br.cdi_mensal:[]};
+ }
  const selic=Number(br.selic_meta?.valor)||13.75;
  const cdi=+(selic-0.1).toFixed(2);
  const ipca=Number(br.ipca_12m?.valor)||4.63;
@@ -832,9 +863,11 @@ function macroRef1388(){
 }
 function cardPremioCdiIpca(row,m,valuation){
  const tk=String(row.ticker||'').toUpperCase();
- const px=Number(row.preco_referencia);
- const pl=Number(row.pl);
- const dy=Number(row.dividend_yield);
+ // v1652: preço único e P/L/DY centrais (DiarioDados.multiplos) — o mesmo número do Research e do Terminal.
+ const mu1652=multUnico1652(row,m);
+ const px=Number(mu1652.preco);
+ const pl=mu1652.pl==null?NaN:Number(mu1652.pl);
+ const dy=mu1652.dy==null?NaN:Number(mu1652.dy);
  if(!(px>0))return '';
  const ref=macroRef1388();
  const isUs=m==='us';
@@ -866,7 +899,7 @@ function cardPremioCdiIpca(row,m,valuation){
 }
 function atualizarSim1388(box){
  if(!box)return;
- const px=Number(box.dataset.sim1388Px),dy=Number(box.dataset.sim1388Dy)||0,ipca=Number(box.dataset.sim1388Ipca)||4.63,cdi=Number(box.dataset.sim1388Cdi)||13.65,isUs=box.dataset.sim1388Us==='1';
+ const MR1652=w.DiarioDados?.macro,px=Number(box.dataset.sim1388Px),dy=Number(box.dataset.sim1388Dy)||0,ipca=Number(box.dataset.sim1388Ipca)||Number(MR1652?.valor?.('ipca12'))||4.63,cdi=Number(box.dataset.sim1388Cdi)||Number(MR1652?.valor?.('cdi'))||13.65, /* v1652: reserva do módulo central */isUs=box.dataset.sim1388Us==='1';
  const alvo=Number(box.querySelector('[data-scr1388-alvo]')?.value);
  const out=box.querySelector('[data-scr1388-out]');if(!out)return;
  if(!(alvo>0&&px>0)){out.textContent='Informe um preço-alvo válido.';return}
@@ -1113,7 +1146,8 @@ function detail(m,s){
  const owned=ownRow(row);
  const valuation=m==='br'?vBR(row,s):null;
  const valuationHTML=valuation?'<div class="scr-detail-groups" aria-label="Quatro preços justos e teto">' +
- [['proprio','Preço teto (sua fórmula)'],['bazin','Bazin 6%'],['bazinDinamico','Bazin dinâmico'],['graham','Graham']].map(([key,label])=>
+ [['proprio','Preço teto (sua fórmula)'],['bazin','Bazin '+fmt((valuation.config?.yieldBazin||.06)*100,1).replace(/,0$/,'')+'%'],['bazinDinamico','Bazin dinâmico'],['graham','Graham']].map(([key,label])=> // v1652: Bazin do motor único
+
  '<div class="scr-detail-group"><div><b>'+label+(valuation.estimados?.[key]?' <span class="scr839-est">estimado</span>':'')+'</b><span>'+(
  valuation.methods[key]==null?'N/D':'R$ '+fmt(valuation.methods[key],2))+'</span></div><small>'+
  (valuation.margins[key]==null?'Margem N/D':'Margem '+fmt(valuation.margins[key],1)+'%')+
@@ -1131,7 +1165,7 @@ function detail(m,s){
   '<div class="scr839-acoes"><button type="button" class="btn s" data-scr-teto-save="'+E(row.ticker)+'">Calcular e salvar</button>'+
   '<button type="button" class="btn s" data-scr-analyze="'+E(row.ticker)+'" title="A Pesquisa traz lucro projetado, payout e número de ações com fontes">Pedir à IA (Pesquisa)</button>'+
   (man?'<button type="button" class="btn s" data-scr-teto-clear="'+E(row.ticker)+'">Voltar ao snapshot</button>':'')+'</div>'+
-  (ins.lucro>0&&ins.acoes>0?'<div class="scr847-sim" data-sim-lucro="'+ins.lucro+'" data-sim-acoes="'+ins.acoes+'" data-sim-preco="'+(Number(row.preco_referencia)||'')+'"><b>Simulador “e se”</b>'+
+  (ins.lucro>0&&ins.acoes>0?'<div class="scr847-sim" data-sim-lucro="'+ins.lucro+'" data-sim-acoes="'+ins.acoes+'" data-sim-preco="'+(pxUnico1652(row,m)||'')+'"><b>Simulador “e se”</b>'+
    '<label>Lucro <output data-sim-out="l">0%</output><input type="range" min="-50" max="50" step="5" value="0" data-scr-sim="l"></label>'+
    '<label>Payout <output data-sim-out="p">'+fmt((ins.payout||.25)*100,0)+'%</output><input type="range" min="10" max="100" step="5" value="'+Math.round((ins.payout||.25)*100)+'" data-scr-sim="p"></label>'+
    '<label>Yield desejado <output data-sim-out="y">'+fmt(yv*100,1)+'%</output><input type="range" min="4" max="12" step="0.5" value="'+(yv*100)+'" data-scr-sim="y"></label>'+
@@ -1238,9 +1272,10 @@ return '<section class="scr-panel"><div class="scr-head"><h3>Ranking · '+fmt(s.
 '<button class="btn s" data-scr-bulk="1" '+(s.selected.length<2||s.selected.length>4?'disabled':'')+'>Comparar na Pesquisa (até 4)</button></div></div>'+
 '<div class="scr849-tg" role="group" aria-label="Filtros rápidos">'+[['tgLP',us?'Lucro positivo':'Lucro e patrimônio positivos'],['tgDiv',us?'Paga dividendos ou recompra':'Paga dividendos'],['tgMag','Entre as 30 da Fórmula Mágica']].map(([k,l])=>'<label class="scr849-sw"><input type="checkbox" data-scr-tg="'+k+'"'+(s[k]==='1'?' checked':'')+'><span>'+l+'</span></label>').join('')+'</div>'+
 '<div class="scr-scroll"><table class="scr-table scr849-table"><thead><tr><th class="scr849-sel">Sel.</th>'+heads.join('')+'<th>Ações</th></tr></thead><tbody>'+
-all.map(row=>{const own=ownRow(row),tk=E(row.ticker),r=rk.get(row.ticker)||{},score=us?row.score_quant_us:row.score_quant_br,v=us?null:vBR(row,s),teto=v?.methods?.proprio,mg=v?.margins?.proprio,preco=Number(row.preco_referencia);
+all.map(row=>{const own=ownRow(row),tk=E(row.ticker),r=rk.get(row.ticker)||{},score=us?row.score_quant_us:row.score_quant_br,v=us?null:vBR(row,s),teto=v?.methods?.proprio,mg=v?.margins?.proprio,mu1652=multUnico1652(row,us?'us':'br'),preco=Number(mu1652.preco); // v1652: preço único e múltiplos centrais
+
  const cel=us?[logo(row.ticker)+'<b>'+tk+'</b>',E(row.company_name),Number.isFinite(preco)&&preco>0?'US$ '+fmt(preco,2):'—',scoreCel(score/10)+conf(row),posi(r.rk),posi(r.mag),posi(r.plroe),consCel(r),barra(Number(row.roic),40),row.forward_pe==null?'—':fmt(row.forward_pe,1),posi(r.rdy),barra(Number(row.total_shareholder_yield),10),barra(Number(row.momentum_12_1),60),divChip(row),row[COB[0]]==null?'—':pct(row[COB[0]])]
-  :[logo(row.ticker)+'<b>'+tk+'</b>',Number.isFinite(preco)&&preco>0?fmt(preco,2):'—',teto==null?'<span class="scr849-na">—</span>':(v.estimados?.proprio?'<span class="scr853-est" title="Estimado do snapshot (P/L e payout implícito); confira lucro projetado e payout na ficha">≈ '+fmt(teto,2)+'</span>':fmt(teto,2)),v?.estimados?.proprio?'<span class="scr849-bar est" title="Desconto sobre teto estimado: confirme na ficha"><i style="width:'+Math.min(100,Math.abs(mg||0)).toFixed(0)+'%"></i><b>'+(mg==null?'N/A':'≈ '+fmt(mg,1))+'</b></span>':barra(mg,100),posi(r.rk),posi(r.mag),posi(r.plroe),consCel(r),barra(Number(row.roe),40),posi(r.rdy),barra(Number(row.dividend_yield),15),scoreCel(score/10)+conf(row),divChip(row),row[COB[0]]==null?'—':pct(row[COB[0]]),banco(row)];
+  :[logo(row.ticker)+'<b>'+tk+'</b>',Number.isFinite(preco)&&preco>0?fmt(preco,2):'—',teto==null?'<span class="scr849-na">—</span>':(v.estimados?.proprio?'<span class="scr853-est" title="Estimado do snapshot (P/L e payout implícito); confira lucro projetado e payout na ficha">≈ '+fmt(teto,2)+'</span>':fmt(teto,2)),v?.estimados?.proprio?'<span class="scr849-bar est" title="Desconto sobre teto estimado: confirme na ficha"><i style="width:'+Math.min(100,Math.abs(mg||0)).toFixed(0)+'%"></i><b>'+(mg==null?'N/A':'≈ '+fmt(mg,1))+'</b></span>':barra(mg,100),posi(r.rk),posi(r.mag),posi(r.plroe),consCel(r),barra(Number(row.roe),40),posi(r.rdy),barra(mu1652.dy==null?NaN:Number(mu1652.dy),15),scoreCel(score/10)+conf(row),divChip(row),row[COB[0]]==null?'—':pct(row[COB[0]]),banco(row)];
  return '<tr data-tk="'+tk+'"'+(own?' class="scr849-own" title="Na carteira · peso '+fmt(own.pct)+'%"':'')+'><td class="scr849-sel"><input type="checkbox" data-scr-select="'+tk+'" '+(s.selected.includes(row.ticker)?'checked':'')+' aria-label="Selecionar '+tk+'">'+estrela(row.ticker)+'</td>'+cel.map(c=>'<td>'+c+'</td>').join('')+
  '<td class="scr-buttons"><button data-scr-detail="'+tk+'">Ficha</button><button data-scr-analyze="'+tk+'">Analisar</button><button data-dt815="foco" data-tk="'+tk+'" title="Abrir no Terminal">Terminal</button><button data-scr-add="'+tk+'" title="Adicionar à carteira">+</button></td></tr>'}).join('')+
 '</tbody></table></div>'+
@@ -1696,7 +1731,7 @@ d.addEventListener('input',ev=>{const i=ev.target.closest?.('[data-scr-sim]');if
 async function abaixoDoTeto(){
  const snap=snapshotMemory.get('BR')?.data||(await snapshotDB('BR'))?.data;const rows=Array.isArray(snap?.universe_rows)?snap.universe_rows:[];
  const alvo=new Set([...observados(),...owned()]);if(!rows.length||!alvo.size)return [];
- const s=init('br');return rows.filter(r=>alvo.has(String(r.ticker||'').toUpperCase())).map(r=>{const v=vBR(r,s),teto=v?.methods?.proprio,mg=v?.margins?.proprio;return {tk:r.ticker,teto,mg,preco:Number(r.preco_referencia),obs:observados().includes(r.ticker)}})
+ const s=init('br');return rows.filter(r=>alvo.has(String(r.ticker||'').toUpperCase())).map(r=>{const v=vBR(r,s),teto=v?.methods?.proprio,mg=v?.margins?.proprio;return {tk:r.ticker,teto,mg,preco:pxUnico1652(r,'br'),obs:observados().includes(r.ticker)} /* v1652: preço único; a margem do vBR já usa o mesmo preço */})
   .filter(x=>x.teto>0&&x.mg>0).sort((a,b)=>b.mg-a.mg).slice(0,6);
 }
 async function alertaInicio(){

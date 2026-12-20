@@ -1138,9 +1138,24 @@
     const baseDesatualizada = idadeBaseDias != null && idadeBaseDias > 180;
 
     // Preço e múltiplos (preço/múltiplos por ação sempre priorizam screenerDireto ou fiiRow)
-    const preco = num(screenerDireto?.preco_referencia ?? screenerDireto?.preco ?? screenerDireto?.price ?? screenerDireto?.c ?? fiiRow?.cotacao);
-    const plScrRaw = num(screenerDireto?.pl ?? screenerDireto?.pe ?? screenerDireto?.p_l);
-    const pvpScrRaw = num(screenerDireto?.pvp ?? screenerDireto?.pb ?? screenerDireto?.p_vp ?? fiiRow?.p_vp);
+    // v1652: preço = preço único do app (DiarioDados.px, o mesmo de todas as telas); P/L e P/VP do Screener
+    // refeitos por ele (DiarioDados.multiplos), para Graham, P/L e DY usarem o mesmo preço. Sem cotação, o da coleta.
+    const precoColeta = num(screenerDireto?.preco_referencia ?? screenerDireto?.preco ?? screenerDireto?.price ?? screenerDireto?.c ?? fiiRow?.cotacao);
+    let preco = precoColeta;
+    let plScrRaw = num(screenerDireto?.pl ?? screenerDireto?.pe ?? screenerDireto?.p_l);
+    let pvpScrRaw = num(screenerDireto?.pvp ?? screenerDireto?.pb ?? screenerDireto?.p_vp ?? fiiRow?.p_vp);
+    try {
+      const D = w.DiarioDados, P = w.DiarioPreco, Q = P?._quer, k = P?.chave ? P.chave(tk, mkt) : '', tinha = !!(k && Q && k in Q);
+      const pu = D?.px ? num(D.px(tk, mkt, precoColeta)) : null;
+      if (k && Q && !tinha) delete Q[k]; // a varredura em massa não entra na fila de busca do preço único
+      if (pu > 0) {
+        preco = pu;
+        if (precoColeta > 0 && pu !== precoColeta && D.multiplos) {
+          const m = D.multiplos({ preco_referencia: precoColeta, pl: plScrRaw, pvp: pvpScrRaw }, pu);
+          if (m) { plScrRaw = m.pl; pvpScrRaw = m.pvp; }
+        }
+      }
+    } catch {}
     const acoes = num(ultCvm?.acoes);
     const lpaCvm = ultCvm && num(ultCvm.luc) != null && acoes > 0 ? ultCvm.luc / acoes : null;
     const vpaCvm = ultCvm && num(ultCvm.pl) != null && acoes > 0 ? ultCvm.pl / acoes : null;

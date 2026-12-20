@@ -18,7 +18,8 @@ let host=null;
 const $h=sel=>host?host.querySelector(sel):null;
 
 /* ---------- dados ---------- */
-function preco(tk){try{const q=w.TRM?.melhorPx?.(tk);if(q&&q.px>0)return q}catch{}try{const d0=w.CQ?.d;if(d0){const k1=norm(tk),k2=k1.length===6&&MOEDA.test(k1)?k1.slice(0,3)+'/'+k1.slice(3):'';const hit=d0[tk]||d0[k1]||(k2&&d0[k2]);if(hit&&Number(hit.ult??hit.px)>0)return {px:Number(hit.ult??hit.px),d1:hit.var!=null?Number(hit.var):null,fonte:hit.fonte||'Cotações ao vivo'}}}catch{}return null}
+// v1652: TRM.melhorPx já devolve o preço único (DiarioPreco) para ações; sem TRM, o próprio DiarioPreco; depois as Cotações.
+function preco(tk){try{const q=w.TRM?.melhorPx?.(tk);if(q&&q.px>0)return q}catch{}try{const MO=/^[A-Z]{6}$/;if(!MO.test(norm(tk))){const q=w.DiarioPreco?.get?.(tk);if(q&&q.px>0)return q}}catch{}try{const d0=w.CQ?.d;if(d0){const k1=norm(tk),k2=k1.length===6&&MOEDA.test(k1)?k1.slice(0,3)+'/'+k1.slice(3):'';const hit=d0[tk]||d0[k1]||(k2&&d0[k2]);if(hit&&Number(hit.ult??hit.px)>0)return {px:Number(hit.ult??hit.px),d1:hit.var!=null?Number(hit.var):null,fonte:hit.fonte||'Cotações ao vivo'}}}catch{}return null}
 async function snapshot(m){
  try{const db=await new Promise((ok,no)=>{const r=indexedDB.open('diario-screeners-publicos-v1',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('snapshots'))r.result.createObjectStore('snapshots',{keyPath:'market'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
   const rec=await new Promise(ok=>{const q=db.transaction('snapshots','readonly').objectStore('snapshots').get(m);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)});db.close();

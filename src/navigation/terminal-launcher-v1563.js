@@ -374,7 +374,14 @@
       if (root.CQ?.pf && typeof root.CQ.pf === 'object') profit = root.CQ.pf;
       if (root.CQ?.saved && typeof root.CQ.saved === 'object') profitSaved = root.CQ.saved;
     } catch {}
-    return { type: 'dt1575:account-sync', user, edgeAt, edgeExp, profit, profitSaved, ts: Date.now() };
+    // v1652: a grade de opções que a ponte do Profit manda vai junto, para o OMON do Terminal mostrar os mesmos números do Research.
+    let opcoes = null;
+    try {
+      const rows = root.OPG?.rows || (typeof OPG !== 'undefined' ? OPG.rows : null);
+      if (Array.isArray(rows) && rows.length) opcoes = rows.slice(0, 40).map((r) => ({ ativo: r.ativo, spot: r.spot, updated_at: r.updated_at, series: r.series }));
+      else if (typeof root.opgCarrega === 'function' && root.SESS) root.opgCarrega();
+    } catch {}
+    return { type: 'dt1575:account-sync', user, edgeAt, edgeExp, profit, profitSaved, opcoes, ts: Date.now() };
   }
 
   function pushAccountSync() {

@@ -146,7 +146,9 @@ test('v1648 CMDS: unidade ao lado do preço e boi em peso vivo', () => {
 });
 
 test('v1648 FICHA/EQS/PESQ: limites N/D da Biblioteca e FCF yield', () => {
-  assert.match(SRC, /const FUND_CAPS = \{ pl: 200, pvp: 50, ev_ebitda: 100, dividend_yield: 35 \};/);
+  // v1652: FUND_CAPS sai de DiarioDados.LIMITES; os números de reserva (sem o módulo) continuam os mesmos
+  assert.match(SRC, /const FUND_CAPS = \(\(\) => \{ const L = root\.DiarioDados\?\.LIMITES;/);
+  assert.match(SRC, /: \{ pl: 200, pvp: 50, ev_ebitda: 100, dividend_yield: 35 \}; \}\)\(\);/);
   const capRow = vm.runInNewContext('(function(num, FUND_CAPS){ return ' + recorta('const fundCapRow = (r) => {').replace(/^const fundCapRow = /, '') + '; })')(num, { pl: 200, pvp: 50, ev_ebitda: 100, dividend_yield: 35 });
   const r = capRow({ pl: 250, pvp: 1.2, ev_ebitda: 150, dividend_yield: 40 });
   assert.equal(r.pl, null); assert.equal(r._nd.pl, true);

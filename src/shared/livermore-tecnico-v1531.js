@@ -221,9 +221,17 @@
       const Ms = MOD.screener, num2 = (x) => { const v = typeof x === 'string' ? Number(x.replace(',', '.')) : x; return ok(v) ? v : null; };
       const bruto = String(sn.tecnicos_em || sn.updated_at || sn.atualizado_em || ''), dt = bruto.slice(0, 10) || null;
       const e4 = dt ? { data_referencia: dt, referencia_instante: bruto.length > 10 ? bruto : dt } : {};
-      const px = num2(sn.preco_referencia), rsi = num2(sn.rsi_14);
+      const rsi = num2(sn.rsi_14);
+      // v1652: o preço do snapshot é o preço único do app (o mesmo das outras telas), com o horário dele;
+      // o preco_referencia da coleta só sem cotação.
+      const D = (o && o.DADOS) || (root && root.DiarioDados) || null;
+      let px = num2(sn.preco_referencia), ePx = e4;
+      try {
+        const q = D && typeof D.preco === 'function' ? D.preco(ticker, (pk && pk.mercado) || undefined) : null;
+        if (q && ok(q.px) && q.px > 0) { px = q.px; ePx = q.at ? { data_referencia: String(q.at).slice(0, 10), referencia_instante: q.at } : e4; }
+      } catch (e) { /* segue com o preço da coleta */ }
       if (px != null || rsi != null) modulosUsados.add(Ms);
-      add(Ms, 'preço', px, e4); add(Ms, 'IFR14', rsi, e4); if (dt) add(Ms, 'data de referência', dt, bruto.length > 10 ? { referencia_instante: bruto } : {});
+      add(Ms, 'preço', px, ePx); add(Ms, 'IFR14', rsi, e4); if (dt) add(Ms, 'data de referência', dt, bruto.length > 10 ? { referencia_instante: bruto } : {});
     }
     return { leituras: L, tolerancias: tol, modulos: [...modulosUsados], tecnicoFib, proprias, semFonte, errosModulo, conjuntos: [...conjuntos.values()].map((g) => ({ ancoras_id: g.ancoras_id, rotulos: [...g.rotulos], modulos: [...g.modulos], A: g.A, B: g.B, C: g.C, central: g.central, fibCentral: g.fibCentral || null })) };
   }

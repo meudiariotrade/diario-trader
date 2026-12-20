@@ -20556,9 +20556,10 @@ function analise(e) {
     Ke = Ye > 0 ? Math.min(1, Math.max(0, Xe / Ye)) : null,
     at = Object.values(se).map((Y) => (Y.s > 0 ? Y.p / Y.s : 0)),
     rt = xtSd(at),
+    // v1652: Selic do módulo central (jrDados1652)
     dt =
-      typeof JR < "u" && JR.data && JR.data.selic && isFinite(JR.data.selic.v)
-        ? +JR.data.selic.v
+      jrDados1652().selic && isFinite(jrDados1652().selic.v)
+        ? +jrDados1652().selic.v
         : null,
     vt = dt != null ? Math.pow(1 + dt / 100, 1 / 252) - 1 : 0,
     ft = rt > 0 ? ((avg(at) - vt) / rt) * Math.sqrt(252) : null,
@@ -20681,15 +20682,45 @@ function analise(e) {
  <b>EV esperado</b> = win rate × ganho planejado até o alvo − (1 − win rate) × risco. <b>EV real</b> = resultado médio por trade. <b>Gap</b> = real − esperado.<br>
  <b>Sharpe</b> = (retorno diário médio − Selic diária) ÷ desvio dos retornos diários × √252 (com poucos dias é pouco confiável). <b>CV norm.</b> = desvio ÷ |média| do resultado por trade (até 1 consistente, até 2 moderado, acima errático). <b>MEP / MEN</b> = melhor / pior preço atingido dentro do trade, em % da entrada (campos opcionais no trade). <b>Tempo W vs L</b> = duração média (entrada → saída) dos ganhos contra as perdas.</div></details>`;
 }
+/* v1652: Selic, CDI e IPCA 12 m do módulo central (DiarioDados.macro) por cima de JR.data (/v1/juros), para
+ * todas as telas mostrarem o mesmo número. Sem o módulo, JR.data como antes. */
+function jrDados1652() {
+  const base = (typeof JR < "u" && JR.data) || {};
+  try {
+    const M = window.DiarioDados?.macro;
+    if (!M) return base;
+    const o = { ...base };
+    for (const k of ["selic", "cdi", "ipca12"]) {
+      const x = M[k]?.();
+      if (x && Number.isFinite(+x.v)) o[k] = { ...(base[k] || {}), v: +x.v, d: x.data || base[k]?.d, fonte: x.fonte };
+    }
+    return o;
+  } catch { return base; }
+}
+/* v1652: valor de macro (selic, cdi, ipca12, fed, us10y…) do módulo central; sem ele, o valor da própria tela. */
+function macroUnico1652(nome, reserva) {
+  try { const x = window.DiarioDados?.macro?.[nome]?.(); if (x && Number.isFinite(+x.v)) return +x.v; } catch {}
+  return reserva;
+}
 const LV = { px: {}, dl: {}, td: 0, ts: 0, err: "", ed: "", hit: {}, busy: 0 },
   LVT = ["trades", "swing", "opc"],
   lvKey = (e) =>
     String(e.ativo || "")
       .trim()
       .toUpperCase();
+// v1652: ativos da B3 e dos EUA (sem futuros e opções) que o preço único (DiarioPreco) cobre.
+const lvUnico = (e) => /^[A-Z]{4}\d{1,2}[A-Z]?$/.test(e) && !/^(WIN|WDO|IND|DOL|BGI|CCM|ICF|WSP|DI1)/.test(e) ? "BR" : /^[A-Z]{1,5}(\.[A-Z])?$/.test(e) ? "US" : "";
 function lvQ(e) {
   const t = LV.px[e];
   if (t && t.ult > 0 && Date.now() - t.up < 3e4) return { ...t, d: 0 };
+  // v1652: sem leitura da ponte nos últimos 30 s, o preço único do app (o mesmo das outras telas).
+  try {
+    const mk = lvUnico(e), q = mk && window.DiarioPreco?.get?.(e, mk);
+    if (q && +q.px > 0) {
+      const up = Date.parse(q.at || "") || Date.now();
+      return { ult: +q.px, hor: q.at ? new Date(up).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : hm(), up, d: q.fonte === "Profit" ? 0 : 1, fonte: q.fonte };
+    }
+  } catch {}
   const a = LV.dl[e];
   return a && a.ult > 0 && Date.now() - a.up < 18e4 ? { ...a, d: 1 } : null;
 }
@@ -20762,40 +20793,29 @@ async function lvPoll() {
   finally { LV.busy = 0; lvPaint(); lvcPaint(); }
 }
 async function lvDelayed() {
-  const e = cfg(),
-    t = /^(WIN|WDO|IND|DOL|BGI|CCM|ICF|WSP|DI1)/,
+  // v1652: sem a função precos do Supabase — pede ao preço único (DiarioPreco, rota pública do app)
+  // só os ativos abertos sem leitura da ponte; o Profit continua na frente em lvQ.
+  const P = window.DiarioPreco,
     a = [
       ...new Set(S.trades.filter((o) => isOpen(o) && lvKey(o)).map(lvKey)),
     ].filter(
-      (o) => !t.test(o) && !(LV.px[o] && Date.now() - LV.px[o].up < 3e4),
+      (o) => lvUnico(o) && !(LV.px[o] && Date.now() - LV.px[o].up < 3e4),
     );
-  if (!(!e || !a.length || Date.now() - LV.td < 15 * 6e4)) {
-    LV.td = Date.now();
-    try {
-      await tok();
-      const o = await fetch(e.url + "/functions/v1/precos", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: e.key,
-            Authorization: "Bearer " + SESS.at,
-          },
-          body: JSON.stringify({
-            br: a.filter((r) => /\d/.test(r)),
-            us: a.filter((r) => !/\d/.test(r)),
-          }),
-        }),
-        s = await o.json();
-      if (!o.ok) throw new Error(s.erro || "Erro " + o.status);
-      const n = hm();
-      for (const r of [s.br || {}, s.us || {}])
-        for (const i in r)
-          r[i] > 0 &&
-            (LV.dl[i.toUpperCase()] = { ult: +r[i], hor: n, up: Date.now() });
-      LV.ed = "";
-    } catch (o) {
-      LV.ed = String(o.message || o);
+  if (!P?.garantir || !a.length || Date.now() - LV.td < 6e4) return;
+  LV.td = Date.now();
+  try {
+    await Promise.all([
+      P.garantir(a.filter((r) => lvUnico(r) === "BR"), "BR"),
+      P.garantir(a.filter((r) => lvUnico(r) === "US"), "US"),
+    ]);
+    const n = hm();
+    for (const r of a) {
+      const q = P.get(r, lvUnico(r));
+      q && +q.px > 0 && (LV.dl[r] = { ult: +q.px, hor: n, up: Date.now() });
     }
+    LV.ed = "";
+  } catch (o) {
+    LV.ed = String(o.message || o);
   }
 }
 function buzz(e) {
@@ -20831,7 +20851,7 @@ function lvPaint() {
           (s.length ? " · " + s.length + " com atraso" : "") +
           "</span>"
         : s.length
-          ? '<span class="an-amb">🟡 Cotação com atraso</span> <span class="mut">· brapi/Twelve Data, ~15 min · ' +
+          ? /* v1652: a fonte com atraso agora é o preço único */ '<span class="an-amb">🟡 Cotação com atraso</span> <span class="mut">· preço único do app (o mesmo das outras telas) · ' +
             s.length +
             " ativo(s) · atualiza a cada 1 min</span>"
           : '<span class="mut">⚪ Sem cotações.' +
@@ -23728,6 +23748,9 @@ async function scFetch(e,t) {
   const symbols=[...new Set(e.slice(0,30).map(s=>String(s).trim().toUpperCase()))].filter(s=>/^\^?[A-Z0-9][A-Z0-9.\-=]{0,14}$/.test(s));
   const data=[];
   const base="https://diario-trader.lucianosilva43567.workers.dev/v1/diario";
+  // v1652: "preço atual" do Screener = preço único do app (DiarioPreco); os candles do Yahoo ficam só como histórico.
+  const PU=typeof window!=="undefined"?window.DiarioPreco:null,puOk=s=>!/^\^|=|-/.test(s);
+  try{if(PU?.garantir)await Promise.race([Promise.all([PU.garantir(symbols.filter(s=>puOk(s)&&scB3(s)),"BR"),PU.garantir(symbols.filter(s=>puOk(s)&&!scB3(s)),"US")]),new Promise(r=>setTimeout(r,8000))]);}catch{}
   const one=async s=>{
     try{
       const symbol=scB3(s)?s+".SA":s;
@@ -23737,8 +23760,12 @@ async function scFetch(e,t) {
       if(String(m.symbol||"").toUpperCase()!==symbol.toUpperCase())throw Error("Símbolo divergente");
       const c=(q?.indicators?.quote?.[0]?.close||[]).filter(v=>typeof v==="number"&&Number.isFinite(v)&&v>0);
       let intradayLastBar=false;
-      if(c.length&&Number.isFinite(m.regularMarketPrice)&&m.regularMarketPrice>0){c[c.length-1]=m.regularMarketPrice;intradayLastBar=true;}
-      return scCalcular(s,c,!!t,{fonte:"Yahoo Finance · Cloudflare",intradayLastBar,...(Number.isFinite(m.regularMarketTime)&&m.regularMarketTime>0?{dadoEm:m.regularMarketTime*1000}:{})});
+      // v1652: o último ponto usa o preço único; o regularMarketPrice do Yahoo só quando não há preço único.
+      let pu=null;try{pu=puOk(s)?PU?.get?.(s,scB3(s)?"BR":"US"):null;}catch{}
+      if(c.length&&pu&&+pu.px>0){c[c.length-1]=+pu.px;intradayLastBar=true;}
+      else if(c.length&&Number.isFinite(m.regularMarketPrice)&&m.regularMarketPrice>0){c[c.length-1]=m.regularMarketPrice;intradayLastBar=true;pu=null;}
+      const puEm=pu&&Date.parse(pu.at||"");
+      return scCalcular(s,c,!!t,{fonte:pu&&+pu.px>0?"Candles: Yahoo Finance · preço: "+(pu.fonte||"preço único"):"Yahoo Finance · Cloudflare",intradayLastBar,...(puEm>0?{dadoEm:puEm}:Number.isFinite(m.regularMarketTime)&&m.regularMarketTime>0?{dadoEm:m.regularMarketTime*1000}:{})});
     }catch{return {s,ok:false}}
   };
   // Lotes limitados para não abrir 25 pedidos simultâneos nem enviar tokens.
@@ -38284,9 +38311,17 @@ function rdSvg(e, t) {
     `<svg class="rd-svg" viewBox="0 0 ${s} ${n}" role="img" aria-label="Gráfico ${RD_TFN[t.tf]} com os pivôs e a projeção de Fibonacci">${y}</svg>`
   );
 }
+// v1652: preço "agora" do Radar = ponte do Profit (≤ 30 s) e, sem ela, o preço único do app (lvQ);
+// a última leitura guardada da ponte só quando não há nenhum dos dois.
+function rdPxVivo(tk) {
+  try {
+    const q = typeof lvQ === "function" ? lvQ(String(tk || "").toUpperCase()) : null;
+    if (q && +q.ult > 0) return +q.ult;
+  } catch {}
+  return typeof LV < "u" && LV.px && LV.px[tk] ? +LV.px[tk].ult : 0;
+}
 function rdVivoTxt(e) {
-  const t =
-    typeof LV < "u" && LV.px && LV.px[e.ticker] ? +LV.px[e.ticker].ult : 0;
+  const t = rdPxVivo(e.ticker); // v1652
   if (!(t > 0) || !(+e.entrada > 0)) return "";
   const a = e.lado === "C",
     o = rdPlano(e),
@@ -38303,7 +38338,7 @@ function rdItem(e) {
     n = Array.isArray(e.contra) ? e.contra : [],
     r = rdPlano(e),
     i = e.lado === "C",
-    l = typeof LV < "u" && LV.px && LV.px[e.ticker] ? +LV.px[e.ticker].ult : 0,
+    l = rdPxVivo(e.ticker), // v1652: mesmo preço do texto "Agora"
     d = (e.fib && e.fib.tempos) || null,
     c = r.alvos
       .map(
@@ -44581,13 +44616,22 @@ function aureaBlocoMacroV1548(e, rota) {
       const mf = typeof window.DiarioMacroFiscal === "function" ? window.DiarioMacroFiscal() : window.DiarioMacroFiscal; // v1637: função ou objeto
       if (mf && mf.brasil) {
         const b = mf.brasil, mu = mf.mundo || {}, p = [];
-        if (b.selic_meta?.valor != null) p.push("Selic Meta " + b.selic_meta.valor + "% (" + b.selic_meta.data + ")");
-        if (b.ipca_12m?.valor != null) p.push("IPCA 12m " + b.ipca_12m.valor + "%");
-        if (b.juro_real_expost != null) p.push("Juro real ex-post " + b.juro_real_expost + "%");
+        // v1652: Selic, IPCA 12 m e juro real do módulo central (os mesmos de todas as telas); mf como reserva.
+        const M = window.DiarioDados?.macro, cS = M?.selic?.(), cI = M?.ipca12?.(), cR = M?.juroReal?.();
+        if (cS) p.push("Selic Meta " + cS.v + "% (" + (cS.data || b.selic_meta?.data || "") + ")");
+        else if (b.selic_meta?.valor != null) p.push("Selic Meta " + b.selic_meta.valor + "% (" + b.selic_meta.data + ")");
+        if (cI) p.push("IPCA 12m " + cI.v + "%");
+        else if (b.ipca_12m?.valor != null) p.push("IPCA 12m " + b.ipca_12m.valor + "%");
+        if (cR) p.push("Juro real ex-post " + cR.v + "%");
+        else if (b.juro_real_expost != null) p.push("Juro real ex-post " + b.juro_real_expost + "%");
         if (b.divida_bruta_pib?.valor != null) p.push("Dívida Bruta/PIB BR " + b.divida_bruta_pib.valor + "% (" + b.divida_bruta_pib.data + ")");
         if (b.divida_liquida_pib?.valor != null) p.push("Dívida Líquida/PIB BR " + b.divida_liquida_pib.valor + "%");
         if (b.reservas_usd_bi?.valor != null) p.push("Reservas BR US$ " + b.reservas_usd_bi.valor + " bi");
-        if (mu.us_10y?.valor != null) p.push("US Treasury 10Y " + mu.us_10y.valor + "%");
+        // v1652: Treasury 10 anos e Fed do módulo central; mf como reserva.
+        const cT = M?.us10y?.(), cF = M?.fed?.();
+        if (cT) p.push("US Treasury 10Y " + cT.v + "%");
+        else if (mu.us_10y?.valor != null) p.push("US Treasury 10Y " + mu.us_10y.valor + "%");
+        if (cF) p.push("Fed Funds " + cF.texto);
         if (mu.dxy?.valor != null) p.push("DXY " + mu.dxy.valor);
         if (p.length) extra = "\n[Dados oficiais atualizados BCB/Global para usar na resposta: " + p.join(" · ") + ".]";
       }
@@ -44627,9 +44671,11 @@ function aureaRefPrecoJustoV1539(tickers) {
   const out = [];
   const tks = Array.isArray(tickers) ? tickers.slice(0, 3) : [];
   const mf = typeof window !== "undefined" && typeof window.DiarioMacroFiscal === "function" ? window.DiarioMacroFiscal() : null;
+  // v1652: premissas pelo módulo central (DiarioDados.macro); mf como reserva.
+  const M1652 = typeof window !== "undefined" ? window.DiarioDados?.macro : null;
   const prem = {
-    selic_pct: mf?.brasil?.selic_meta?.valor ?? null,
-    ipca_pct: mf?.brasil?.ipca_12m?.valor ?? null,
+    selic_pct: M1652?.selic?.()?.v ?? mf?.brasil?.selic_meta?.valor ?? null,
+    ipca_pct: M1652?.ipca12?.()?.v ?? mf?.brasil?.ipca_12m?.valor ?? null,
   };
   for (const rawTk of tks) {
     const tk = String(rawTk || "").trim().toUpperCase();
@@ -45579,7 +45625,8 @@ function aureaCalcularGrahamV1014(perfis){
       const a=(p.pares||[]).map(x=>x.metricas?.[k]).filter(Number.isFinite);
       const m=median(a);if(m!==null)comparacao[k]={mediana:m,n:a.length};
     }
-    const input=p.valuationInput||{},api=window.DiarioScreenersInteligencia;
+    // v1652: preço do snapshot trocado pelo preço único (DiarioDados.px) e P/L, P/VP e DY refeitos por ele antes do Graham/Bazin.
+    const input=(()=>{const i0=p.valuationInput||{},D=window.DiarioDados,tk=String(p.ticker||p.tk||i0.ticker||"").toUpperCase();try{if(p.market!=="BR"||!tk||!D?.px||!(Number(i0.preco_referencia)>0))return i0;const px=D.px(tk,"BR",i0.preco_referencia);if(!(px>0)||px===Number(i0.preco_referencia))return i0;const c={...i0};D.reprecificar?.(c,px);c.preco_referencia=px;return c;}catch{return i0;}})(),api=window.DiarioScreenersInteligencia;
     let valuation=null;
     if(p.market==="BR"&&!["banco","seguradora","imobiliario","financeiro_indefinido","software","tecnologia","semicondutores","fii"].includes(p.modelo?.tipo)&&!p.defasado&&p.referencia_indicadores&&Number.isFinite(input.preco_referencia)&&input.preco_referencia>0&&api?.valuationBR){
       const r=api.valuationBR(input);
@@ -52714,14 +52761,16 @@ function opgHtml() {
     return `<div class="card" id="opgbox"><b>Opções</b><div class="sm" style="margin-top:4px;color:var(${OPG.err ? "--am" : "--mut"})">${esc(OPG.err || (OPG.busy || !OPG.ts ? "Carregando…" : "Nenhuma grade ainda. Com a ponte do Profit Cloudflare (v1212+) rodando, as opções dos 24 ativos mais líquidos da B3 (PETR4, VALE3, BOVA11, ITUB4, BBAS3, BBDC4, PRIO3, WEGE3, ELET3, RENT3, SUZB3, ABEV3, B3SA3, GGBR4, EMBR3, MGLU3 e mais) aparecem aqui automaticamente em segundos."))}</div><div class="sm" style="margin-top:6px;color:var(--mut)">Atualizado: ${OPG.ts ? new Date(OPG.ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "–"}</div></div>`;
   const t = e.find((b) => b.ativo === OPG.a) ? OPG.a : e[0].ativo,
     a = e.find((b) => b.ativo === t),
-    o = [...new Set((a.series || []).map((b) => String(b.m)))].sort((x, y) =>
+    // v1652: só vencimentos que ainda não passaram (a série de 18/12 seguia na lista no fim de semana).
+    o = [...new Set((a.series || []).map((b) => String(b.m)))].filter((b) => String(opgVenc(a, b)) >= loc().slice(0, 10)).sort((x, y) =>
       String(opgVenc(a, x)).localeCompare(String(opgVenc(a, y))),
     ),
     s = o.includes(String(OPG.m))
       ? String(OPG.m)
       : o.find((b) => opDias(loc().slice(0, 10), opgVenc(a, b)) >= 3) || o[0],
     n = s ? opgSeries(a, s) : [],
-    r = +a.spot,
+    // v1652: preço à vista = preço único do app (Profit → TradingView); a grade só sem ele.
+    r = (() => { try { const q = window.DiarioPreco?.get?.(t, "BR"); return q && +q.px > 0 ? +q.px : +a.spot; } catch { return +a.spot; } })(),
     i = [...new Set(n.map((b) => b.k))],
     l = [...new Set(n.filter((b) => b.lq).map((b) => b.k))],
     d = (OPG.todas || !l.length ? i : l).sort((b, y) => b - y),
@@ -65964,7 +66013,7 @@ async function ibvCarrega() {
   }
 }
 function cdiAno() {
-  const e = (typeof JR < "u" && JR.data) || {};
+  const e = typeof jrDados1652 === "function" ? jrDados1652() : (typeof JR < "u" && JR.data) || {}; // v1652: módulo central
   return e.cdi && +e.cdi.v > 0
     ? +e.cdi.v
     : e.selic && +e.selic.v > 0
@@ -66963,6 +67012,8 @@ async function oaBusca() {
   if (!OA.tk || typeof SESS > "u" || !SESS) { oaPinta(); return; }
   try {
     if (typeof opgCarrega === "function") await opgCarrega(!0);
+    // v1652: pede o preço único do ativo-objeto junto (mesma rota das outras telas, sem Supabase).
+    try { OA.sub && (await window.DiarioPreco?.garantir?.([OA.sub], "BR")); } catch {}
     const g = oaGrade(OA.tk);
     if (g && g.x) {
       OA.row = {
@@ -67017,7 +67068,18 @@ function oaDados() {
               let Ce = opVencMes(Be + "-" + Ge);
               return (Ce < s && (Ce = opVencMes(Be + 1 + "-" + Ge)), Ce);
             })()),
-    c = typeof lvQ == "function" ? lvQ(OA.sub) : null,
+    // v1652: spot do ativo-objeto = ponte do Profit (≤ 30 s) e, sem ela, o preço único do app (lvQ já
+    // lê DiarioPreco); a grade de opções só quando nenhum dos dois tem preço.
+    c =
+      (typeof lvQ == "function" ? lvQ(OA.sub) : null) ||
+      (() => {
+        try {
+          const q = window.DiarioPreco?.get?.(OA.sub, "BR");
+          return q && +q.px > 0 ? { ult: +q.px } : null;
+        } catch {
+          return null;
+        }
+      })(),
     p =
       c && c.ult > 0
         ? c.ult
@@ -73064,6 +73126,7 @@ cqPonte = async function () {
         px: +o.ult,
         d1: o.var != null && isFinite(+o.var) ? +o.var : null,
         tk: s,
+        em: o.updated_at, // v1652: com o horário, o preço único reconhece o Profit ao vivo
       };
       t[s] = n;
       const r = /^(WIN|WDO|IND|DOL)[FGHJKMNQUVXZ]\d\d$/.exec(s);
@@ -85593,12 +85656,15 @@ async function varrCarrega(e) {
         const snap = await window.DiarioScreeners.top10("br", !!e);
         const rows = Array.isArray(snap?.rows) ? snap.rows : [];
         if (rows.length) {
+          // v1652: pede o preço único dos 10 antes de montar (um pedido, mesma rota das outras telas).
+          try { await window.DiarioDados?.garantirPrecos?.(rows.slice(0, 10).map((r) => r.ticker), "BR"); } catch {}
           JRN.varr = {
             dia: t,
             parcial: false,
             fonte: "Research Rankings (snapshot canônico)",
             ranking: rows.slice(0, 10).map((r) => ({
               ticker: r.ticker,
+              tk: r.ticker, // v1652: a tabela lê "tk" (antes saía sem o código)
               nome: r.empresa || r.ticker,
               preco: Number(r.preco_referencia) || null,
               nota: Number(r.score_quant_br) || null,
@@ -85619,6 +85685,14 @@ async function varrCarrega(e) {
     ((JRN.varrBusy = 0), jrPinta());
   }
 }
+// v1652: preço da tabela = preço único do app (o mesmo do gráfico, Ranking e Research); o preço da coleta só sem cotação.
+function varrPreco(s) {
+  try {
+    const D = window.DiarioDados, tk = s.tk || s.ticker;
+    if (D?.px && tk) return D.px(tk, "BR", s.preco);
+  } catch {}
+  return s.preco;
+}
 function varrHtml() {
   const e = JRN.varr;
   if (!e || !e.ranking || !e.ranking.length)
@@ -85637,7 +85711,7 @@ function varrHtml() {
     o = e.ranking
       .map(
         (s) =>
-          `<tr><td><b>${esc(s.tk)}</b></td><td>${t(s.preco)}</td><td>${t(s.graham)}</td><td>${t(s.bazin)}</td><td class="g"><b>${a(s.potencial_medio_pct)}</b></td></tr>`,
+          `<tr><td><b>${esc(s.tk || s.ticker)}</b></td><td>${t(varrPreco(s))}</td><td>${t(s.graham)}</td><td>${t(s.bazin)}</td><td class="g"><b>${a(s.potencial_medio_pct)}</b></td></tr>`,
       )
       .join("");
   return `<section class="jrsec"><h3>Oportunidades fundamentalistas</h3>
@@ -86973,7 +87047,7 @@ function jeSecoes(e) {
     });
   }
   {
-    const c = (typeof JR < "u" && JR.data) || {},
+    const c = typeof jrDados1652 === "function" ? jrDados1652() : (typeof JR < "u" && JR.data) || {}, // v1652: módulo central
       p = s.find(
         (x) => /^d[o\xf3]lar(?!.*futuro)/i.test(x.n || "") || x.k === "dolar",
       ),
@@ -87823,7 +87897,7 @@ function jrFechHtml(e) {
     : "";
 }
 function jrIndHtml(e) {
-  const t = (typeof JR < "u" && JR.data) || {},
+  const t = typeof jrDados1652 === "function" ? jrDados1652() : (typeof JR < "u" && JR.data) || {}, // v1652: módulo central
     a = (n) =>
       Number(n).toLocaleString("pt-BR", {
         minimumFractionDigits: 2,
@@ -93597,7 +93671,8 @@ try {
         S: 38,
         K: 40,
         du: 21,
-        ju: 14,
+        // v1652: juros iniciais = CDI do módulo central (o mesmo das outras telas); 14 só sem o módulo.
+        ju: (() => { try { const v = window.DiarioDados?.macro?.valor?.("cdi"); return Number.isFinite(v) ? Math.round(v * 100) / 100 : 14; } catch { return 14; } })(),
         vol: 35,
         q: 0,
         pm: "",
@@ -94721,12 +94796,68 @@ function net188() {
                 : null)
         : null;
     };
+  /* v1652: ações da B3 e dos EUA leem o preço único (DiarioPreco), o mesmo de todas as telas.
+     Futuros, índices, moedas e cripto (Binance) seguem a cadeia antiga. */
+  const PU_FUT = /^(WIN|WDO|IND|DOL|WSP|BIT|CCM|BGI|ICF|SJC|DI1|ETH|SOL)([FGHJKMNQUVXZ]\d{2}|FUT|N|1!)$/,
+    PU_BR = /^[A-Z][A-Z0-9]{3}\d{1,2}[A-Z]?$/,
+    PU_US = /^[A-Z]{1,5}(\.[A-Z])?$/,
+    PU_NAO = /^(IBOV|IBXX|IBXL|SMLL|IFIX|IDIV|IMAT|ICON|IFNC|IEEX|INDX|UTIL|IMOB|BDRX|SPX|SPY500|NDX|DJI|DXY|VIX|RUT|NYA|GOLD|SILVER|OIL|BRENT|WTI|USOIL|UKOIL|BTC|ETH|SOL|XAU|XAG|CDI|SELIC|IPCA)$/;
+  function puMercado(E, P) {
+    const s = String(E || "").toUpperCase().trim(),
+      pre = (/^([A-Z_]+):/.exec(s) || [])[1] || "",
+      t = s.replace(/^[A-Z_]+:/, "").replace(/\.SA$/, "");
+    if (!t || PU_FUT.test(t) || PU_NAO.test(t)) return null;
+    if (/^(NASDAQ|NYSE|AMEX|ARCA|BATS|OTC|NYSEARCA)$/.test(pre)) return PU_US.test(t) ? ["US", t] : null;
+    if (pre && !/^(BMFBOVESPA|BOVESPA|B3)$/.test(pre)) return null;
+    if (PU_BR.test(t)) return ["BR", t];
+    if (pre) return null;
+    const mk = String(P?.mk || P?.mercado || P?.m || "").toUpperCase();
+    return PU_US.test(t) && (e.px["FH:" + s] || /^(US|EUA|USA|NYSE|NASDAQ|ETF-US)$/.test(mk) || !mk) ? ["US", t] : null;
+  }
+  function puPreco(E, P) {
+    try {
+      const D = window.DiarioPreco;
+      if (!D?.get) return null;
+      const m = puMercado(E, P);
+      if (!m) return null;
+      const q = D.get(m[1], m[0]);
+      if (!q || !(q.px > 0)) return null;
+      const ts = Date.parse(q.at || "") || Date.now(),
+        pf = q.fonte === "Profit";
+      return {
+        px: q.px,
+        d1: q.d1 != null ? q.d1 : P?.d1,
+        ant: q.ant,
+        max: P?.max,
+        min: P?.min,
+        fonte: q.fonte || "TradingView",
+        ts,
+        horarioPreco: q.at || null,
+        rt: pf ? Date.now() - ts < 12e4 : P?.atraso === !1,
+        atraso: pf ? !1 : P?.atraso !== !1,
+        unico: !0,
+        k: "PU:" + m[0] + ":" + m[1],
+      };
+    } catch {
+      return null;
+    }
+  }
   function C(E, P, B) {
     P = P || {};
     const G = A(E),
       te = B && e.px["BIN:" + B],
       _ = e.px["FH:" + E];
     let ye;
+    /* v1652: Profit vivo (≤ 3 min, a mesma janela do preço único) continua na frente; depois, para ações
+       (sem Binance), o preço único de DiarioPreco. Sem ele, a cadeia antiga abaixo. */
+    const pu =
+      !te && !(G && G.px && Date.now() - (G.up || 0) < 18e4)
+        ? puPreco(E, P)
+        : null;
+    if (pu) {
+      E && (e.src[String(E).toUpperCase()] = { ...pu, em: Date.now(), falha: !1 });
+      return pu;
+    }
     /* v1486: o Profit tem prioridade enquanto está vivo (mesma janela de 10 min da leitura da ponte).
        Fora do Terminal a leitura para e o último preço ficava valendo por horas acima das outras fontes. */
     return (
@@ -95894,7 +96025,7 @@ function net188() {
     return (
       P.v
         ? (G +=
-            `<div class="trfont">${d((P.v.avisos || []).join(" · "))}</div><div class="trsec">Copom · Selic ${c(P.v.selic)}% · CDI ${c(P.v.cdi)}%</div>` +
+            `<div class="trfont">${d((P.v.avisos || []).join(" · "))}</div><div class="trsec">Copom · Selic ${c(macroUnico1652("selic", P.v.selic))}% · CDI ${c(macroUnico1652("cdi", P.v.cdi))}%</div>` /* v1652: Selic e CDI do módulo central */ +
             dt(
               ["Reunião", "Implícito", "Selic esperada", "Probabilidades"],
               P.v.reunioes
@@ -95909,7 +96040,8 @@ function net188() {
       E ||
         (B.v
           ? (G +=
-              `<div class="trsec">Fed · faixa ${c(B.v.faixa[0])}–${c(B.v.faixa[1])}% · efetiva ${c(B.v.efetiva)}%</div>` +
+              /* v1652: faixa do Fed do módulo central (DiarioDados.macro.fed), a mesma das outras telas */
+              (() => { const F = (() => { try { return window.DiarioDados?.macro?.fed?.() || null; } catch { return null; } })(); return F ? `<div class="trsec">Fed · faixa ${c(F.piso)}–${c(F.teto)}% · efetiva ${c(F.efetiva ?? B.v.efetiva)}%</div>` : `<div class="trsec">Fed · faixa ${c(B.v.faixa[0])}–${c(B.v.faixa[1])}% · efetiva ${c(B.v.efetiva)}%</div>`; })() +
               dt(
                 ["Reunião", "Implícito", "Teto esperado", "Probabilidades"],
                 B.v.reunioes.map(
@@ -96188,12 +96320,12 @@ Dados do terminal agora:
       const B = b("copom");
       B.v &&
         E.push(
-          `Selic ${B.v.selic}%, CDI ${B.v.cdi}%, próximo Copom implícito ${B.v.reunioes[0] ? B.v.reunioes[0].mov_pb + " pb" : "?"} [fonte: curva de DI1 com 15 min de atraso e Banco Central; dado de ${P(B.ts)}]`,
+          `Selic ${macroUnico1652("selic", B.v.selic)}%, CDI ${macroUnico1652("cdi", B.v.cdi)}%, próximo Copom implícito ${B.v.reunioes[0] ? B.v.reunioes[0].mov_pb + " pb" : "?"} [fonte: curva de DI1 com 15 min de atraso e Banco Central; dado de ${P(B.ts)}]`,
         );
       const G = b("fed");
       G.v &&
         E.push(
-          `Fed faixa ${G.v.faixa.join("-")}%, próxima reunião implícita ${G.v.reunioes[0] ? G.v.reunioes[0].mov_pb + " pb" : "?"} [fonte: futuros de fed funds e FRED; dado de ${P(G.ts)}]`,
+          `Fed faixa ${(() => { try { const F = window.DiarioDados?.macro?.fed?.(); return F ? F.piso + "-" + F.teto : G.v.faixa.join("-"); } catch { return G.v.faixa.join("-"); } })()}%, próxima reunião implícita ${G.v.reunioes[0] ? G.v.reunioes[0].mov_pb + " pb" : "?"} [fonte: futuros de fed funds e FRED; dado de ${P(G.ts)}]`,
         );
       const te = b("mundo", { g: "wei" });
       te.v &&
@@ -96685,7 +96817,8 @@ Dados do terminal agora:
               K: Math.round(_),
               du: 21,
               vol: 35,
-              ju: (b("copom").v || {}).cdi || 14,
+              // v1652: sem o CDI da curva, o CDI do módulo central (não mais 14 fixo).
+              ju: (b("copom").v || {}).cdi || (() => { try { const v = window.DiarioDados?.macro?.valor?.("cdi"); return Number.isFinite(v) ? v : 14; } catch { return 14; } })(),
             }),
       Oe = ye.du / 252,
       De = Math.log(1 + ye.ju / 100),
@@ -98957,6 +99090,8 @@ Dados do terminal agora:
           // v1315: macro global por país (juros, inflação, desemprego, PIB, dívida) — arquivo público, sem Supabase
           window.DiarioMacroGlobal ? window.DiarioMacroGlobal.carregar().catch(() => null) : null,
           window.DiarioDadosSaiu ? window.DiarioDadosSaiu.carregar().catch(() => null) : null,
+          // v1652: Fed (e demais juros) do módulo central para a linha dos EUA em "Juros no mundo"; uma vez, sem timer.
+          window.DiarioDados && !window.DiarioDados.macro?.fed?.() ? window.DiarioDados.carregar().catch(() => null) : null,
         ]);
       },
       body: (q, L) => {
@@ -99489,8 +99624,9 @@ Dados do terminal agora:
         macro: {
           fonte: "Banco Central, curva de DI1 e futuros de fed funds",
           dado_em: L ? L.em : null,
-          selic: L ? L.selic : null,
-          cdi: L ? L.cdi : null,
+          // v1652: Selic e CDI do módulo central (os mesmos de todas as telas); a curva só como reserva.
+          selic: macroUnico1652("selic", L ? L.selic : null),
+          cdi: macroUnico1652("cdi", L ? L.cdi : null),
           copom: L
             ? L.reunioes
                 .slice(0, 3)
@@ -99503,7 +99639,8 @@ Dados do terminal agora:
             : null,
           fed: F
             ? {
-                faixa: F.faixa,
+                // v1652: faixa do Fed do módulo central quando carregada
+                faixa: (() => { try { const C = window.DiarioDados?.macro?.fed?.(); return C ? [C.piso, C.teto] : F.faixa; } catch { return F.faixa; } })(),
                 efetiva: F.efetiva,
                 reunioes: F.reunioes
                   .slice(0, 3)
@@ -106914,11 +107051,10 @@ Validação do app: atenção a ` +
         // que a última gravada (só em memória: não grava nem sincroniza a cada tique).
         try {
           const q = K.mk !== "CR" && window.DiarioPreco?.get?.(K.tk, K.mk);
+          // v1652: o preço único sempre vence o salvo quando existe (salvo só sem cotação),
+          // para a Carteira mostrar o mesmo preço do gráfico, do Ranking e do Research.
           if (q && +q.px > 0) {
-            const hq = Date.parse(q.at || ""),
-              hs = Date.parse((salvo && (salvo.em || salvo.d)) || "");
-            if (!salvo || (Number.isFinite(hq) && (!Number.isFinite(hs) || hq >= hs)))
-              return {
+            return {
                 ...(salvo || {}),
                 p: +q.px,
                 d1: q.d1 != null ? +q.d1 : salvo ? salvo.d1 : null,
@@ -115582,10 +115718,12 @@ try {
     let tetos={};try{tetos=JSON.parse(localStorage.getItem('dt-teto-v1')||'{}')||{}}catch{}
     const tks=[...new Set([...I.meusAtivos(),...Object.keys(tetos)])].filter(t=>/^[A-Z]{4}\d{1,2}$/.test(t)).slice(0,20);if(!tks.length)return '';
     if(!SA.rows&&!SA.busy&&Date.now()-SA.at>600000&&w.DiarioScreeners?.metricasPublicas){SA.busy=true;SA.at=Date.now();
-      w.DiarioScreeners.metricasPublicas('BR',tks).then(r=>{SA.rows=r?.rows||[];}).catch(()=>{SA.rows=[];}).finally(()=>{SA.busy=false;try{jrPinta()}catch(_){}});}
+      w.DiarioScreeners.metricasPublicas('BR',tks).then(async r=>{SA.rows=r?.rows||[];try{await w.DiarioDados?.garantirPrecos?.(tks,'BR')}catch(_){}}) /* v1652: preço único dos seus ativos */.catch(()=>{SA.rows=[];}).finally(()=>{SA.busy=false;try{jrPinta()}catch(_){}});}
     if(!SA.rows?.length)return SA.busy?'<section class="jrsec"><h3>Seus ativos · preço teto</h3><p class="sm mut">Carregando…</p></section>':'';
     const nf=(x,d=2)=>x==null||!Number.isFinite(x)?'—':Number(x).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
-    const L=SA.rows.map(r=>{const v=V.valuationBR(r,{manual:tetos[r.ticker]||null});return {tk:r.ticker,px:r.preco_referencia,teto:v?.methods?.proprio,mg:v?.margins?.proprio,est:!!v?.estimados?.proprio,bazin:v?.methods?.bazin,graham:v?.methods?.graham}}).filter(x=>x.teto!=null).sort((a,b)=>(b.mg??-999)-(a.mg??-999));
+    /* v1652: preço = preço único do app; P/L, P/VP e DY refeitos por ele (DiarioDados.reprecificar) antes do preço teto e da margem. */
+    const D=w.DiarioDados,unico=r=>{if(!D?.px)return r;const px=D.px(r.ticker,'BR',r.preco_referencia);if(!(px>0)||px===Number(r.preco_referencia))return r;const c={...r};try{D.reprecificar(c,px)}catch(_){}c.preco_referencia=px;return c};
+    const L=SA.rows.map(unico).map(r=>{const v=V.valuationBR(r,{manual:tetos[r.ticker]||null});return {tk:r.ticker,px:r.preco_referencia,teto:v?.methods?.proprio,mg:v?.margins?.proprio,est:!!v?.estimados?.proprio,bazin:v?.methods?.bazin,graham:v?.methods?.graham}}).filter(x=>x.teto!=null).sort((a,b)=>(b.mg??-999)-(a.mg??-999));
     if(!L.length)return '';
     return '<details class="jrsec jr841 jr-gaveta"><summary>Seus ativos · preço teto <span class="jr-gaveta-n">('+L.length+')</span></summary><div class="jrvtab"><table><thead><tr><th>Ativo</th><th>Preço</th><th>Preço teto</th><th>Margem</th><th>Bazin</th><th>Graham</th></tr></thead><tbody>'+
       L.map(x=>'<tr><td><b>'+esc(x.tk)+'</b></td><td>'+nf(x.px)+'</td><td>'+nf(x.teto)+(x.est?' <small class="mut">est.</small>':'')+'</td><td class="'+(x.mg>0?'g':'r')+'">'+(x.mg>0?'+':'')+nf(x.mg,1)+'%'+(x.mg>0?' · abaixo do teto':'')+'</td><td>'+nf(x.bazin)+'</td><td>'+nf(x.graham)+'</td></tr>').join('')+

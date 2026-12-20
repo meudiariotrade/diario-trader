@@ -1049,7 +1049,7 @@ async function ibvCarrega() {
   }
 }
 function cdiAno() {
-  const e = (typeof JR < "u" && JR.data) || {};
+  const e = typeof jrDados1652 === "function" ? jrDados1652() : (typeof JR < "u" && JR.data) || {}; // v1652: módulo central
   return e.cdi && +e.cdi.v > 0
     ? +e.cdi.v
     : e.selic && +e.selic.v > 0
@@ -2048,6 +2048,8 @@ async function oaBusca() {
   if (!OA.tk || typeof SESS > "u" || !SESS) { oaPinta(); return; }
   try {
     if (typeof opgCarrega === "function") await opgCarrega(!0);
+    // v1652: pede o preço único do ativo-objeto junto (mesma rota das outras telas, sem Supabase).
+    try { OA.sub && (await window.DiarioPreco?.garantir?.([OA.sub], "BR")); } catch {}
     const g = oaGrade(OA.tk);
     if (g && g.x) {
       OA.row = {
@@ -2102,7 +2104,18 @@ function oaDados() {
               let Ce = opVencMes(Be + "-" + Ge);
               return (Ce < s && (Ce = opVencMes(Be + 1 + "-" + Ge)), Ce);
             })()),
-    c = typeof lvQ == "function" ? lvQ(OA.sub) : null,
+    // v1652: spot do ativo-objeto = ponte do Profit (≤ 30 s) e, sem ela, o preço único do app (lvQ já
+    // lê DiarioPreco); a grade de opções só quando nenhum dos dois tem preço.
+    c =
+      (typeof lvQ == "function" ? lvQ(OA.sub) : null) ||
+      (() => {
+        try {
+          const q = window.DiarioPreco?.get?.(OA.sub, "BR");
+          return q && +q.px > 0 ? { ult: +q.px } : null;
+        } catch {
+          return null;
+        }
+      })(),
     p =
       c && c.ult > 0
         ? c.ult

@@ -63,7 +63,8 @@ test('Preço justo Bazin: DY do snapshot é sempre %, e o justo cresce com o DY'
   const bazin = (dy) => S.valuationBR({ preco_referencia: 10, dividend_yield: dy }).methods.bazin;
   const v = [0.21, 1, 1.5, 6].map(bazin);
   for (let i = 1; i < v.length; i++) assert.ok(v[i] > v[i - 1], 'DY ' + i);
-  assert.ok(Math.abs(bazin(1) - 10 * 0.01 / 0.06) < 1e-9); // DY 1% → DPA R$ 0,10 → justo R$ 1,67 (antes: R$ 166,67)
+  // v1652: Bazin do motor único (yield dinâmico de precoJustoAcao) — DY 1% → DPA R$ 0,10 (nunca R$ 166,67)
+  assert.ok(Math.abs(bazin(1) - 10 * 0.01 / (S.precoJustoAcao({ preco_referencia: 10, dividend_yield: 1 }).yieldBazinPct / 100)) < 1e-9);
 });
 
 test('Nota: múltiplo negativo nunca vira nota máxima', () => {

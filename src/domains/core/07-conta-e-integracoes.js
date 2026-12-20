@@ -3759,13 +3759,22 @@ function aureaBlocoMacroV1548(e, rota) {
       const mf = typeof window.DiarioMacroFiscal === "function" ? window.DiarioMacroFiscal() : window.DiarioMacroFiscal; // v1637: função ou objeto
       if (mf && mf.brasil) {
         const b = mf.brasil, mu = mf.mundo || {}, p = [];
-        if (b.selic_meta?.valor != null) p.push("Selic Meta " + b.selic_meta.valor + "% (" + b.selic_meta.data + ")");
-        if (b.ipca_12m?.valor != null) p.push("IPCA 12m " + b.ipca_12m.valor + "%");
-        if (b.juro_real_expost != null) p.push("Juro real ex-post " + b.juro_real_expost + "%");
+        // v1652: Selic, IPCA 12 m e juro real do módulo central (os mesmos de todas as telas); mf como reserva.
+        const M = window.DiarioDados?.macro, cS = M?.selic?.(), cI = M?.ipca12?.(), cR = M?.juroReal?.();
+        if (cS) p.push("Selic Meta " + cS.v + "% (" + (cS.data || b.selic_meta?.data || "") + ")");
+        else if (b.selic_meta?.valor != null) p.push("Selic Meta " + b.selic_meta.valor + "% (" + b.selic_meta.data + ")");
+        if (cI) p.push("IPCA 12m " + cI.v + "%");
+        else if (b.ipca_12m?.valor != null) p.push("IPCA 12m " + b.ipca_12m.valor + "%");
+        if (cR) p.push("Juro real ex-post " + cR.v + "%");
+        else if (b.juro_real_expost != null) p.push("Juro real ex-post " + b.juro_real_expost + "%");
         if (b.divida_bruta_pib?.valor != null) p.push("Dívida Bruta/PIB BR " + b.divida_bruta_pib.valor + "% (" + b.divida_bruta_pib.data + ")");
         if (b.divida_liquida_pib?.valor != null) p.push("Dívida Líquida/PIB BR " + b.divida_liquida_pib.valor + "%");
         if (b.reservas_usd_bi?.valor != null) p.push("Reservas BR US$ " + b.reservas_usd_bi.valor + " bi");
-        if (mu.us_10y?.valor != null) p.push("US Treasury 10Y " + mu.us_10y.valor + "%");
+        // v1652: Treasury 10 anos e Fed do módulo central; mf como reserva.
+        const cT = M?.us10y?.(), cF = M?.fed?.();
+        if (cT) p.push("US Treasury 10Y " + cT.v + "%");
+        else if (mu.us_10y?.valor != null) p.push("US Treasury 10Y " + mu.us_10y.valor + "%");
+        if (cF) p.push("Fed Funds " + cF.texto);
         if (mu.dxy?.valor != null) p.push("DXY " + mu.dxy.valor);
         if (p.length) extra = "\n[Dados oficiais atualizados BCB/Global para usar na resposta: " + p.join(" · ") + ".]";
       }
@@ -3805,9 +3814,11 @@ function aureaRefPrecoJustoV1539(tickers) {
   const out = [];
   const tks = Array.isArray(tickers) ? tickers.slice(0, 3) : [];
   const mf = typeof window !== "undefined" && typeof window.DiarioMacroFiscal === "function" ? window.DiarioMacroFiscal() : null;
+  // v1652: premissas pelo módulo central (DiarioDados.macro); mf como reserva.
+  const M1652 = typeof window !== "undefined" ? window.DiarioDados?.macro : null;
   const prem = {
-    selic_pct: mf?.brasil?.selic_meta?.valor ?? null,
-    ipca_pct: mf?.brasil?.ipca_12m?.valor ?? null,
+    selic_pct: M1652?.selic?.()?.v ?? mf?.brasil?.selic_meta?.valor ?? null,
+    ipca_pct: M1652?.ipca12?.()?.v ?? mf?.brasil?.ipca_12m?.valor ?? null,
   };
   for (const rawTk of tks) {
     const tk = String(rawTk || "").trim().toUpperCase();
@@ -4757,7 +4768,8 @@ function aureaCalcularGrahamV1014(perfis){
       const a=(p.pares||[]).map(x=>x.metricas?.[k]).filter(Number.isFinite);
       const m=median(a);if(m!==null)comparacao[k]={mediana:m,n:a.length};
     }
-    const input=p.valuationInput||{},api=window.DiarioScreenersInteligencia;
+    // v1652: preço do snapshot trocado pelo preço único (DiarioDados.px) e P/L, P/VP e DY refeitos por ele antes do Graham/Bazin.
+    const input=(()=>{const i0=p.valuationInput||{},D=window.DiarioDados,tk=String(p.ticker||p.tk||i0.ticker||"").toUpperCase();try{if(p.market!=="BR"||!tk||!D?.px||!(Number(i0.preco_referencia)>0))return i0;const px=D.px(tk,"BR",i0.preco_referencia);if(!(px>0)||px===Number(i0.preco_referencia))return i0;const c={...i0};D.reprecificar?.(c,px);c.preco_referencia=px;return c;}catch{return i0;}})(),api=window.DiarioScreenersInteligencia;
     let valuation=null;
     if(p.market==="BR"&&!["banco","seguradora","imobiliario","financeiro_indefinido","software","tecnologia","semicondutores","fii"].includes(p.modelo?.tipo)&&!p.defasado&&p.referencia_indicadores&&Number.isFinite(input.preco_referencia)&&input.preco_referencia>0&&api?.valuationBR){
       const r=api.valuationBR(input);

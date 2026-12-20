@@ -3563,7 +3563,8 @@ try {
         S: 38,
         K: 40,
         du: 21,
-        ju: 14,
+        // v1652: juros iniciais = CDI do módulo central (o mesmo das outras telas); 14 só sem o módulo.
+        ju: (() => { try { const v = window.DiarioDados?.macro?.valor?.("cdi"); return Number.isFinite(v) ? Math.round(v * 100) / 100 : 14; } catch { return 14; } })(),
         vol: 35,
         q: 0,
         pm: "",
@@ -4687,12 +4688,68 @@ function net188() {
                 : null)
         : null;
     };
+  /* v1652: ações da B3 e dos EUA leem o preço único (DiarioPreco), o mesmo de todas as telas.
+     Futuros, índices, moedas e cripto (Binance) seguem a cadeia antiga. */
+  const PU_FUT = /^(WIN|WDO|IND|DOL|WSP|BIT|CCM|BGI|ICF|SJC|DI1|ETH|SOL)([FGHJKMNQUVXZ]\d{2}|FUT|N|1!)$/,
+    PU_BR = /^[A-Z][A-Z0-9]{3}\d{1,2}[A-Z]?$/,
+    PU_US = /^[A-Z]{1,5}(\.[A-Z])?$/,
+    PU_NAO = /^(IBOV|IBXX|IBXL|SMLL|IFIX|IDIV|IMAT|ICON|IFNC|IEEX|INDX|UTIL|IMOB|BDRX|SPX|SPY500|NDX|DJI|DXY|VIX|RUT|NYA|GOLD|SILVER|OIL|BRENT|WTI|USOIL|UKOIL|BTC|ETH|SOL|XAU|XAG|CDI|SELIC|IPCA)$/;
+  function puMercado(E, P) {
+    const s = String(E || "").toUpperCase().trim(),
+      pre = (/^([A-Z_]+):/.exec(s) || [])[1] || "",
+      t = s.replace(/^[A-Z_]+:/, "").replace(/\.SA$/, "");
+    if (!t || PU_FUT.test(t) || PU_NAO.test(t)) return null;
+    if (/^(NASDAQ|NYSE|AMEX|ARCA|BATS|OTC|NYSEARCA)$/.test(pre)) return PU_US.test(t) ? ["US", t] : null;
+    if (pre && !/^(BMFBOVESPA|BOVESPA|B3)$/.test(pre)) return null;
+    if (PU_BR.test(t)) return ["BR", t];
+    if (pre) return null;
+    const mk = String(P?.mk || P?.mercado || P?.m || "").toUpperCase();
+    return PU_US.test(t) && (e.px["FH:" + s] || /^(US|EUA|USA|NYSE|NASDAQ|ETF-US)$/.test(mk) || !mk) ? ["US", t] : null;
+  }
+  function puPreco(E, P) {
+    try {
+      const D = window.DiarioPreco;
+      if (!D?.get) return null;
+      const m = puMercado(E, P);
+      if (!m) return null;
+      const q = D.get(m[1], m[0]);
+      if (!q || !(q.px > 0)) return null;
+      const ts = Date.parse(q.at || "") || Date.now(),
+        pf = q.fonte === "Profit";
+      return {
+        px: q.px,
+        d1: q.d1 != null ? q.d1 : P?.d1,
+        ant: q.ant,
+        max: P?.max,
+        min: P?.min,
+        fonte: q.fonte || "TradingView",
+        ts,
+        horarioPreco: q.at || null,
+        rt: pf ? Date.now() - ts < 12e4 : P?.atraso === !1,
+        atraso: pf ? !1 : P?.atraso !== !1,
+        unico: !0,
+        k: "PU:" + m[0] + ":" + m[1],
+      };
+    } catch {
+      return null;
+    }
+  }
   function C(E, P, B) {
     P = P || {};
     const G = A(E),
       te = B && e.px["BIN:" + B],
       _ = e.px["FH:" + E];
     let ye;
+    /* v1652: Profit vivo (≤ 3 min, a mesma janela do preço único) continua na frente; depois, para ações
+       (sem Binance), o preço único de DiarioPreco. Sem ele, a cadeia antiga abaixo. */
+    const pu =
+      !te && !(G && G.px && Date.now() - (G.up || 0) < 18e4)
+        ? puPreco(E, P)
+        : null;
+    if (pu) {
+      E && (e.src[String(E).toUpperCase()] = { ...pu, em: Date.now(), falha: !1 });
+      return pu;
+    }
     /* v1486: o Profit tem prioridade enquanto está vivo (mesma janela de 10 min da leitura da ponte).
        Fora do Terminal a leitura para e o último preço ficava valendo por horas acima das outras fontes. */
     return (
@@ -5860,7 +5917,7 @@ function net188() {
     return (
       P.v
         ? (G +=
-            `<div class="trfont">${d((P.v.avisos || []).join(" · "))}</div><div class="trsec">Copom · Selic ${c(P.v.selic)}% · CDI ${c(P.v.cdi)}%</div>` +
+            `<div class="trfont">${d((P.v.avisos || []).join(" · "))}</div><div class="trsec">Copom · Selic ${c(macroUnico1652("selic", P.v.selic))}% · CDI ${c(macroUnico1652("cdi", P.v.cdi))}%</div>` /* v1652: Selic e CDI do módulo central */ +
             dt(
               ["Reunião", "Implícito", "Selic esperada", "Probabilidades"],
               P.v.reunioes
@@ -5875,7 +5932,8 @@ function net188() {
       E ||
         (B.v
           ? (G +=
-              `<div class="trsec">Fed · faixa ${c(B.v.faixa[0])}–${c(B.v.faixa[1])}% · efetiva ${c(B.v.efetiva)}%</div>` +
+              /* v1652: faixa do Fed do módulo central (DiarioDados.macro.fed), a mesma das outras telas */
+              (() => { const F = (() => { try { return window.DiarioDados?.macro?.fed?.() || null; } catch { return null; } })(); return F ? `<div class="trsec">Fed · faixa ${c(F.piso)}–${c(F.teto)}% · efetiva ${c(F.efetiva ?? B.v.efetiva)}%</div>` : `<div class="trsec">Fed · faixa ${c(B.v.faixa[0])}–${c(B.v.faixa[1])}% · efetiva ${c(B.v.efetiva)}%</div>`; })() +
               dt(
                 ["Reunião", "Implícito", "Teto esperado", "Probabilidades"],
                 B.v.reunioes.map(
@@ -6154,12 +6212,12 @@ Dados do terminal agora:
       const B = b("copom");
       B.v &&
         E.push(
-          `Selic ${B.v.selic}%, CDI ${B.v.cdi}%, próximo Copom implícito ${B.v.reunioes[0] ? B.v.reunioes[0].mov_pb + " pb" : "?"} [fonte: curva de DI1 com 15 min de atraso e Banco Central; dado de ${P(B.ts)}]`,
+          `Selic ${macroUnico1652("selic", B.v.selic)}%, CDI ${macroUnico1652("cdi", B.v.cdi)}%, próximo Copom implícito ${B.v.reunioes[0] ? B.v.reunioes[0].mov_pb + " pb" : "?"} [fonte: curva de DI1 com 15 min de atraso e Banco Central; dado de ${P(B.ts)}]`,
         );
       const G = b("fed");
       G.v &&
         E.push(
-          `Fed faixa ${G.v.faixa.join("-")}%, próxima reunião implícita ${G.v.reunioes[0] ? G.v.reunioes[0].mov_pb + " pb" : "?"} [fonte: futuros de fed funds e FRED; dado de ${P(G.ts)}]`,
+          `Fed faixa ${(() => { try { const F = window.DiarioDados?.macro?.fed?.(); return F ? F.piso + "-" + F.teto : G.v.faixa.join("-"); } catch { return G.v.faixa.join("-"); } })()}%, próxima reunião implícita ${G.v.reunioes[0] ? G.v.reunioes[0].mov_pb + " pb" : "?"} [fonte: futuros de fed funds e FRED; dado de ${P(G.ts)}]`,
         );
       const te = b("mundo", { g: "wei" });
       te.v &&
@@ -6651,7 +6709,8 @@ Dados do terminal agora:
               K: Math.round(_),
               du: 21,
               vol: 35,
-              ju: (b("copom").v || {}).cdi || 14,
+              // v1652: sem o CDI da curva, o CDI do módulo central (não mais 14 fixo).
+              ju: (b("copom").v || {}).cdi || (() => { try { const v = window.DiarioDados?.macro?.valor?.("cdi"); return Number.isFinite(v) ? v : 14; } catch { return 14; } })(),
             }),
       Oe = ye.du / 252,
       De = Math.log(1 + ye.ju / 100),
@@ -8923,6 +8982,8 @@ Dados do terminal agora:
           // v1315: macro global por país (juros, inflação, desemprego, PIB, dívida) — arquivo público, sem Supabase
           window.DiarioMacroGlobal ? window.DiarioMacroGlobal.carregar().catch(() => null) : null,
           window.DiarioDadosSaiu ? window.DiarioDadosSaiu.carregar().catch(() => null) : null,
+          // v1652: Fed (e demais juros) do módulo central para a linha dos EUA em "Juros no mundo"; uma vez, sem timer.
+          window.DiarioDados && !window.DiarioDados.macro?.fed?.() ? window.DiarioDados.carregar().catch(() => null) : null,
         ]);
       },
       body: (q, L) => {
@@ -9455,8 +9516,9 @@ Dados do terminal agora:
         macro: {
           fonte: "Banco Central, curva de DI1 e futuros de fed funds",
           dado_em: L ? L.em : null,
-          selic: L ? L.selic : null,
-          cdi: L ? L.cdi : null,
+          // v1652: Selic e CDI do módulo central (os mesmos de todas as telas); a curva só como reserva.
+          selic: macroUnico1652("selic", L ? L.selic : null),
+          cdi: macroUnico1652("cdi", L ? L.cdi : null),
           copom: L
             ? L.reunioes
                 .slice(0, 3)
@@ -9469,7 +9531,8 @@ Dados do terminal agora:
             : null,
           fed: F
             ? {
-                faixa: F.faixa,
+                // v1652: faixa do Fed do módulo central quando carregada
+                faixa: (() => { try { const C = window.DiarioDados?.macro?.fed?.(); return C ? [C.piso, C.teto] : F.faixa; } catch { return F.faixa; } })(),
                 efetiva: F.efetiva,
                 reunioes: F.reunioes
                   .slice(0, 3)
@@ -16880,11 +16943,10 @@ Validação do app: atenção a ` +
         // que a última gravada (só em memória: não grava nem sincroniza a cada tique).
         try {
           const q = K.mk !== "CR" && window.DiarioPreco?.get?.(K.tk, K.mk);
+          // v1652: o preço único sempre vence o salvo quando existe (salvo só sem cotação),
+          // para a Carteira mostrar o mesmo preço do gráfico, do Ranking e do Research.
           if (q && +q.px > 0) {
-            const hq = Date.parse(q.at || ""),
-              hs = Date.parse((salvo && (salvo.em || salvo.d)) || "");
-            if (!salvo || (Number.isFinite(hq) && (!Number.isFinite(hs) || hq >= hs)))
-              return {
+            return {
                 ...(salvo || {}),
                 p: +q.px,
                 d1: q.d1 != null ? +q.d1 : salvo ? salvo.d1 : null,

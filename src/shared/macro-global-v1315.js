@@ -45,9 +45,24 @@ function periodo(p) {
 }
 
 /* ---------- conta pura (testada) ---------- */
+/* v1652: os Estados Unidos usam o Fed do módulo central (DiarioDados.macro.fed(): faixa do FOMC no FRED),
+ * o mesmo das outras telas, em vez do valor mensal do BIS: ponto médio nas contas, faixa no texto.
+ * O juro real dos EUA é refeito por Fisher com esse ponto médio. Os outros países seguem o BIS. */
+let pediuFed = false;
+function fedCentral(D) {
+  try { const f = (D || w.DiarioDados)?.macro?.fed?.(); const m = Number(f?.meio ?? f?.v); return f && Number.isFinite(m) ? { ...f, meio: m } : null; } catch (e) { return null; }
+}
+function comFed(num, p, D) {
+  if (num !== '840' || !p) return p;
+  const f = fedCentral(D);
+  if (!f) return p;
+  const out = { ...p, juros: { ...(p.juros || {}), v: f.meio, texto: f.texto, per: String(f.data || '').slice(0, 7) || p.juros?.per, fonte: 'Fed (FRED), faixa ' + f.texto + ' · contas pelo ponto médio', antigo: false } };
+  if (p.infl && Number.isFinite(p.infl.v)) out.juroReal = { ...(p.juroReal || {}), v: Math.round(((1 + f.meio / 100) / (1 + p.infl.v / 100) - 1) * 10000) / 100, per: p.infl.per, fonte: 'cálculo Fisher: Fed (ponto médio) vs inflação 12 meses' };
+  return out;
+}
 /** Valor do indicador do modo para o país. */
 function valor(d, num, modo) {
-  const p = d?.paises?.[num], m = MODOS[modo];
+  const p = comFed(num, d?.paises?.[num]), m = MODOS[modo]; // v1652: EUA com o Fed central
   if (!p || !m) return null;
   if (modo === 'ciclo') return p.ciclo || null;
   if (modo === 'surp') {
@@ -100,19 +115,21 @@ function placarCiclo(d) {
   return out;
 }
 /** Ranking do juro real (juros básicos − inflação 12 meses), do maior para o menor. */
-function rankingJuroReal(d) {
+function rankingJuroReal(d, D) {
   return Object.entries(d?.paises || {})
+    .map(([k, p]) => [k, comFed(k, p, D)]) // v1652: EUA com o Fed central
     .filter(([k, p]) => !EURO.has(k) && p.juroReal && Number.isFinite(p.juroReal.v))
-    .map(([k, p]) => ({ num: k, n: p.n, v: p.juroReal.v, juros: p.juros?.v, infl: p.infl?.v, per: p.infl?.per }))
+    .map(([k, p]) => ({ num: k, n: p.n, v: p.juroReal.v, juros: p.juros?.v, jurosTxt: p.juros?.texto || null, infl: p.infl?.v, per: p.infl?.per }))
     .sort((a, b) => b.v - a.v);
 }
 /** Linhas do país para a tabela: [nome, atual, anterior, período, fonte]. */
 function linhasPais(d, num) {
-  const p = d?.paises?.[num];
+  const p = comFed(num, d?.paises?.[num]); // v1652: EUA com o Fed central
   if (!p) return [];
   const L = [];
   const add = (nome, x, extra = '') => { if (x && Number.isFinite(x.v)) L.push([nome, nf(x.v) + '%' + extra, x.ant != null ? nf(x.ant) : '—', periodo(x.per), x.fonte || '']); };
-  add(EURO.has(num) ? 'Juros do BCE' : 'Juros básicos', p.juros, p.juros?.antigo ? ' (série parada)' : '');
+  if (p.juros?.texto && Number.isFinite(p.juros.v)) L.push(['Juros básicos', p.juros.texto, p.juros.ant != null ? nf(p.juros.ant) : '—', periodo(p.juros.per), p.juros.fonte || '']); // v1652: faixa do Fed
+  else add(EURO.has(num) ? 'Juros do BCE' : 'Juros básicos', p.juros, p.juros?.antigo ? ' (série parada)' : '');
   if (p.ciclo) {
     const fCiclo = p.ciclo.movimento_atual || p.ciclo.fase;
     const fonteCiclo = p.ciclo.tendencia_6m ? ('6m: ' + p.ciclo.tendencia_6m + ' · BIS') : 'saldo dos movimentos, série do BIS';
@@ -169,6 +186,9 @@ function legenda(d, modo) {
 /** Bloco "Juros no mundo": placar do ciclo + ranking do juro real com o Brasil sempre visível. */
 function resumoJuros(d, sel) {
   if (!d?.paises) return '';
+  // v1652: sem o Fed central na memória, pede uma vez ao módulo central (sem timer); a tela do mapa também
+  // o carrega ao abrir. Até lá, os EUA seguem com o BIS.
+  try { const D = w.DiarioDados; if (D && !fedCentral(D) && typeof D.carregar === 'function' && !pediuFed) { pediuFed = true; D.carregar().catch(() => {}); } } catch (e) { /* segue com o BIS */ }
   const pl = placarCiclo(d), rk = rankingJuroReal(d);
   if (!pl.total && !rk.length) return '';
   const lista = (arr) => arr.slice(0, 6).map((x) => `${esc(x.n)} <span class="mg-num">${sinal(x.pb, 0)} pb</span>`).join(' · ');
@@ -177,7 +197,7 @@ function resumoJuros(d, sel) {
   if (posBr >= 8) top.push(rk[posBr]);
   const linhas = top.map((x) => {
     const pos = rk.indexOf(x) + 1;
-    return `<tr class="${x.num === sel ? 'mg-sel' : ''}${x.num === '076' ? ' mg-br' : ''}"><td class="mg-num">${pos}º</td><td>${esc(x.n)}</td><td class="num mg-num">${sinal(x.v)}%</td><td class="num mg-num mut">${x.juros != null ? nf(x.juros) : '—'}</td><td class="num mg-num mut">${x.infl != null ? nf(x.infl) : '—'}</td></tr>`;
+    return `<tr class="${x.num === sel ? 'mg-sel' : ''}${x.num === '076' ? ' mg-br' : ''}"><td class="mg-num">${pos}º</td><td>${esc(x.n)}</td><td class="num mg-num">${sinal(x.v)}%</td><td class="num mg-num mut">${x.jurosTxt ? esc(x.jurosTxt) : x.juros != null ? nf(x.juros) : '—'}</td><td class="num mg-num mut">${x.infl != null ? nf(x.infl) : '—'}</td></tr>`;
   }).join('');
   return `<div class="mg1315" aria-label="Juros no mundo">
   <div class="trsec">Ciclo de juros no mundo</div>
@@ -221,7 +241,7 @@ function carregar(f = w.fetch) {
 }
 
 const api = {
-  versao: 1315, MODOS, EURO, URLS, periodo, valor, escala, cor, placarCiclo, rankingJuroReal, linhasPais, hidratar, legenda, resumoJuros, carregar,
+  versao: 1315, MODOS, EURO, URLS, periodo, valor, escala, cor, placarCiclo, rankingJuroReal, linhasPais, hidratar, legenda, resumoJuros, carregar, comFed,
   dados: () => dados,
 };
 if (typeof module === 'object' && module.exports) module.exports = api;

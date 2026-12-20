@@ -385,8 +385,18 @@
   // v1648: Selic na ordem que o resto do Terminal usa: /v1/juros ao vivo (selic.v), depois a meta do Banco Central
   // em macro-fiscal.json; os 14,25% fixos só entram quando nenhuma das duas carregou, e aí a tela avisa.
   function selicInfo(api) {
-    const j = api.state.cache.juros, mf = api.state.cache.macroFiscal;
     const ok = (v) => { const n = api.num(v); return n != null && n > 0 && n < 60 ? n : null; };
+    // v1652: Selic única do app (DiarioDados.macro.selic(): /v1/juros → macro-fiscal.json); sem ela, a reserva única
+    // DiarioDados.macro.valor('selic') no lugar dos 14,25% fixos. HVT (juro do Black-Scholes) e WPE leem daqui.
+    const D = root.DiarioDados;
+    if (D?.macro?.selic) {
+      let s = null;
+      try { s = D.macro.selic(); } catch { s = null; }
+      if (s && ok(s.v) != null) return { v: ok(s.v), fonte: s.fonte || 'Banco Central', reserva: false };
+      const r = api.num(D.macro.valor ? D.macro.valor('selic') : null);
+      if (r != null) return { v: r, fonte: 'valor de reserva (sem a Selic carregada)', reserva: true };
+    }
+    const j = api.state.cache.juros, mf = api.state.cache.macroFiscal;
     const vivo = ok(j?.selic?.v ?? j?.selic?.valor ?? (typeof j?.selic === 'number' ? j.selic : null));
     if (vivo != null) return { v: vivo, fonte: 'juros ao vivo', reserva: false };
     const meta = ok(mf?.brasil?.selic_meta?.valor);
@@ -952,12 +962,22 @@
     async load(api) {
       await Promise.allSettled([api.ensureIndicesB3(), api.ensureFundBr(), pub(api, 'fc', 'fichas-completas-br.json'), api.ensureFichasBr(), pub(api, 'spx', 'minervini-sp500.json'), api.ensureSecFund(), api.ensureFred(), api.ensureFiscal()]);
       await pub(api, 'ntnb', 'ntnb-tesouro.json');
+      // v1652: preço único das ações das carteiras (mesmo preço da FICHA para refazer P/L, P/VP e DY)
+      if (api.fundUnico && root.DiarioDados?.multiplos) {
+        const tks = new Set(); for (const ix of Object.values(api.state.cache.indicesB3?.indices || {})) for (const r of ix?.itens || []) tks.add(r[0]);
+        await api.ensureB3Quotes([...tks]);
+      }
     },
     render(api) {
       const { state, E, fmtN } = api;
       const fb = new Map((state.cache.fundBr?.rows || []).map((r) => [r.ticker, r]));
       // P/L e P/VP de cada ação: valor de mercado (TradingView) ÷ lucro e patrimônio da CVM (últimos 12 meses).
       const fund = (t) => {
+        // v1652: P/L, P/VP e DY de cada ação = os da FICHA (coleta refeita pelo preço único, DiarioDados.multiplos)
+        if (api.fundUnico && root.DiarioDados?.multiplos) {
+          const u = fb.get(t) ? api.fundUnico(fb.get(t)) : null;
+          return { pl: api.num(u?.pl), pvp: api.num(u?.pvp), dy: api.num(u?.dividend_yield) };
+        }
         const r = fb.get(t), { fc, fx } = empresaBr(api, t);
         const cap = api.num(r?.valor_mercado_brl), luc = api.num(fx?.ltm?.luc), pl = (fc?.tri || [])[0]?.pl;
         return { pl: cap && luc ? cap / luc : null, pvp: cap && pl > 0 ? cap / pl : null, dy: api.num(r?.dividend_yield) };
@@ -984,7 +1004,9 @@
       const tr = linhas.map((x) => `<tr><td class="tk">${E(x.ix)}</td><td class="nm">${E(x.nome)}</td><td class="num amb">${x.pl == null ? '—' : fmtN(x.pl, 1)}</td><td class="num">${x.ey == null ? '—' : fmtN(x.ey, 1) + '%'}</td><td class="num">${x.pvp == null ? '—' : fmtN(x.pvp, 2)}</td><td class="num up">${x.dy == null ? '—' : fmtN(x.dy, 1) + '%'}</td><td class="num flat">${x.cob == null ? '—' : fmtN(x.cob, 0) + '%' + (x.cobTipo === 'empresas' ? ' das empresas' : ' do peso')}</td><td class="num flat">${x.n}</td></tr>`).join('');
       // Prêmio: lucro sobre preço contra o juro de 10 anos.
       const ib = linhas.find((x) => x.ix === 'IBOV'), sp = linhas.find((x) => x.ix === 'SPX');
-      const us10 = (() => { const raw = state.cache.fredEua?.series?.DGS10; const arr = Array.isArray(raw) ? raw : raw?.dados || []; const u = arr[arr.length - 1]; return api.num(Array.isArray(u) ? u[1] : u?.v); })();
+      // v1652: Treasury 10 anos único (DiarioDados.macro.us10y: cotação do dia; sem ela, FRED) — o mesmo do ECST e do WB
+      const us10U = api.macroUnico ? api.macroUnico('us10y') : null;
+      const us10 = us10U && api.num(us10U.v) != null ? api.num(us10U.v) : (() => { const raw = state.cache.fredEua?.series?.DGS10; const arr = Array.isArray(raw) ? raw : raw?.dados || []; const u = arr[arr.length - 1]; return api.num(Array.isArray(u) ? u[1] : u?.v); })();
       // v1648: ntnb-tesouro.json traz titulos[] com taxaCompra; os campos lidos antes (referencia.taxa, ref…) não existem no arquivo.
       const ntnbRef = ntnbDezAnos(c1644(api).ntnb);
       const ntnb = ntnbRef ? ntnbRef.taxa : null;
@@ -993,7 +1015,7 @@
         titulo: 'WPE · Preço sobre lucro dos índices', badge: E(dCurta(api, state.cache.indicesB3?.indices?.IBOV?.data || '')),
         corpo: tabela('<th>Índice</th><th>Nome</th><th class="num">P/L</th><th class="num">Lucro ÷ preço</th><th class="num">P/VP</th><th class="num">Dividend yield</th><th class="num">Cobertura</th><th class="num">Ações</th>', tr, 'Carregando carteiras e fundamentos…', 8) +
           (setLin.length ? `<div class="hs-stats-title" style="margin:12px 0 6px">S&P 500 por setor</div>${tabela('<th>Setor</th><th class="num">P/L</th><th class="num">P/VP</th><th class="num">Dividend yield</th><th class="num">Empresas</th>', setLin.map((x) => `<tr><td class="nm">${E(x.s)}</td><td class="num amb">${fmtN(x.pl, 1)}</td><td class="num">${x.pvp == null ? '—' : fmtN(x.pvp, 2)}</td><td class="num up">${x.dy == null ? '—' : fmtN(x.dy, 1) + '%'}</td><td class="num flat">${x.n}</td></tr>`).join(''), '', 5)}` : ''),
-        nota: 'B3: peso oficial da carteira do dia, valor de mercado do TradingView e lucro de 12 meses e patrimônio da CVM; o P/L do índice soma o lucro sobre preço de cada ação pelo peso (prejuízo entra negativo). S&P 500: valor de mercado e lucro do último relatório anual na SEC. Cobertura: nos índices da B3, parte do peso da carteira com P/L calculado; no S&P 500, parte das empresas com valor de mercado e lucro na SEC.' + (ntnbRef ? ` NTN-B de referência: vencimento ${E(dCurta(api, ntnbRef.venc))} (o mais perto de 10 anos), taxa de compra do Tesouro Direto em ${E(dCurta(api, ntnbRef.data))}.` : '') + (selicR ? ' Selic sem dado carregado: usando 14,25% de reserva.' : ''), // v1648
+        nota: (api.fundUnico && root.DiarioDados?.multiplos ? 'B3: peso oficial da carteira do dia; P/L, P/VP e dividend yield de cada ação são os mesmos da FICHA (coleta do TradingView refeita pelo preço atual); o P/L' : 'B3: peso oficial da carteira do dia, valor de mercado do TradingView e lucro de 12 meses e patrimônio da CVM; o P/L') + ' do índice soma o lucro sobre preço de cada ação pelo peso (prejuízo entra negativo). S&P 500: valor de mercado e lucro do último relatório anual na SEC. Cobertura: nos índices da B3, parte do peso da carteira com P/L calculado; no S&P 500, parte das empresas com valor de mercado e lucro na SEC.' + (ntnbRef ? ` NTN-B de referência: vencimento ${E(dCurta(api, ntnbRef.venc))} (o mais perto de 10 anos), taxa de compra do Tesouro Direto em ${E(dCurta(api, ntnbRef.data))}.` : '') + (selicR ? ` Selic sem dado carregado: usando ${fmtN(selicV, 2)}% de reserva.` : ''), // v1648 · v1652: reserva única
         lateral: painel(api, 'Bolsa contra juro', kpis(api, [
           ib?.ey != null ? ['Ibovespa · lucro ÷ preço', fmtN(ib.ey, 1) + '%', ntnb != null ? `NTN-B ${E(String(ntnbRef.venc).slice(0, 4))} ${fmtN(ntnb, 2)}% + inflação · Selic ${fmtN(selicV, 2)}%${selicR ? ' (reserva)' : ''}` : `Selic ${fmtN(selicV, 2)}%${selicR ? ' (reserva)' : ''}`] : null,
           ib?.ey != null ? ['Ibovespa − Selic', (ib.ey - selicV > 0 ? '+' : '') + fmtN(ib.ey - selicV, 1) + ' p.p.', 'lucro sobre preço menos o juro nominal', api.clsChg(ib.ey - selicV)] : null,

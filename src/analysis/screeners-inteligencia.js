@@ -5,6 +5,38 @@
  else root.DiarioScreenersInteligencia=api;
 })(typeof globalThis==='undefined'?this:globalThis,function(){
  'use strict';
+ /* v1652: fonte única — preço por DiarioDados.px (Profit → o mais novo) e macro por DiarioDados.macro.
+  * Sem o módulo central (testes antigos, Node) tudo segue como antes. */
+ const dd1652=()=>{try{return globalThis.DiarioDados||null}catch{return null}};
+ // v1652: devolve a linha com o preço único e P/L, P/VP, DY e valor de mercado refeitos pela mesma razão
+ // (LPA, VPA e DPA ficam iguais). Sem limites aqui: o corte de exibição (LIMITES) é das telas.
+ function linhaUnica1652(row){
+  const D=dd1652();if(!row||!D?.px||!row.ticker)return row;
+  const p0=Number(row.preco_referencia??row.preco);if(!(p0>0))return row;
+  let px=null;try{px=Number(D.px(row.ticker,'BR',p0))}catch{px=null}
+  if(!(px>0)||Math.abs(px-p0)<1e-9)return row;
+  const f=px/p0,sc=(v,m)=>{if(v===null||v===undefined||v==='')return v;const n=Number(v);return Number.isFinite(n)?(m?n*f:n/f):v};
+  const o={...row,preco_referencia:px,pl:sc(row.pl,1),pvp:sc(row.pvp,1),valor_mercado_brl:sc(row.valor_mercado_brl,1)};
+  if('preco' in row)o.preco=px;
+  if('dividend_yield' in row)o.dividend_yield=sc(row.dividend_yield,0);
+  if('dy' in row)o.dy=sc(row.dy,0);
+  return o;
+ }
+ // v1652: Selic, IPCA 12 m e juro real do módulo central (mesmo número em todas as telas).
+ function macroUnico1652(macro){
+  const D=dd1652(),M=D?.macro,fin=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null};
+  const b=macro?.brasil||{};
+  if(!M?.valor){
+   const selic=fin(b.selic_meta?.valor)??14.25,ipca=fin(b.ipca_12m?.valor)??4.8;
+   const ntnb=fin(b.ntnb_real?.valor??b.ntnb_real);
+   return {selic,ipca,juroReal:ntnb??fin(b.juro_real_expost)??(selic-ipca),central:false};
+  }
+  const selic=fin(M.valor('selic'))??fin(b.selic_meta?.valor),ipca=fin(M.valor('ipca12'))??fin(b.ipca_12m?.valor);
+  let ntnb=null;try{ntnb=fin(M.ntnb?.()?.v)}catch{}ntnb=ntnb??fin(b.ntnb_real?.valor??b.ntnb_real);
+  let jr=null;try{jr=fin(M.juroReal?.()?.v)}catch{}
+  if(jr==null&&selic!=null&&ipca!=null)jr=Math.round((((1+selic/100)/(1+ipca/100))-1)*10000)/100;
+  return {selic,ipca,juroReal:ntnb??jr,central:true};
+ }
  const weights={
   BR:[{id:'qualidade',name:'Qualidade',weight:30,fields:['roe','roic']},
       {id:'valuation',name:'Valuation',weight:30,fields:['pl','ev_ebitda','fcf_yield']},
@@ -223,6 +255,7 @@
 
  // v797: dimensão por ação, DPA/DY e múltiplos; não transforma divergência em dado inventado.
  function reconcileValuationBR(row){
+  row=linhaUnica1652(row); // v1652: preço único e múltiplos refeitos juntos (DY×DPA e P/L×LPA seguem coerentes)
   const num=x=>typeof x==='number'&&Number.isFinite(x)&&x>0?x:null;
   const price=num(row?.preco_referencia),issues=[],values=[],checks=[];
   const cmp=(name,actual,expected,limit)=>{
@@ -360,6 +393,7 @@
   return selected;
  }
  function valuationBR(row={},options={}){
+  row=linhaUnica1652(row); // v1652: margens pelo preço único (DiarioDados.px); fundamentos por ação não mudam
   const price=finitePositive(row.preco_referencia),yieldOwn=[.06,.07,.08].includes(options.yieldAceitavel)?options.yieldAceitavel:.07;
   const yieldDynamic=[.06,.07,.08].includes(options.yieldDinamico)?options.yieldDinamico:.06;
   const result={config:{yieldAceitavel:yieldOwn,yieldBazin:.06,yieldDinamico:yieldDynamic},
@@ -387,9 +421,14 @@
    result.methods.proprio=(lucro*payout/sharesUse)/(yManual??yieldOwn);
    result.insumosProprio={lucro,payout,acoes:sharesUse,yield:yManual??yieldOwn};
   }else result.reasons.proprio='Exige lucro projetado BRL, payout projetado e total de ações de mesma base/competência';
+  // v1652: Bazin e Graham do motor único de preço justo (precoJustoAcao/dynamicValuationBR), para a tabela do
+  // Screener ("Preço teto"), o gráfico da ficha e os Rankings mostrarem o mesmo número. "Próprio" continua daqui.
+  const dvU=dynamicValuationBR(row,options.macro||globalThis.DiarioMacroFiscal||{},{});
+  const bancoU=typeof options.isBanco==='boolean'?options.isBanco:!!(financialSubtype(row)||/^bancos/.test(String(sectorProfile(row)?.id||'')));
+  result.config.yieldBazin=dvU.yieldBazinPct>0?dvU.yieldBazinPct/100:.06;
   const dyR=pctCampo(row.dividend_yield);
-  const dpa=finitePositive(row.dpa_12m)??(price!==null&&dyR!==null&&dyR>0?(est.bazin=true,price*dyR):null);
-  if(dpa!==null)result.methods.bazin=dpa/.06;
+  if(price!==null&&dyR!==null&&dyR>0)est.bazin=true;
+  if(dvU.bazinDin!=null&&Number.isFinite(dvU.bazinDin)&&dvU.bazinDin>0)result.methods.bazin=dvU.bazinDin;
   else result.reasons.bazin='Exige DPA acumulado 12 meses ajustado a eventos corporativos';
   const certifiedAvg=finitePositive(row.dpa_media_consistente_5a);
   const history=dividendYears(row.dividendos_anuais);
@@ -408,9 +447,9 @@
    else result.reasons.bazinDinamico='Menos de três anos recorrentes após exclusão de extraordinários';
   }else result.reasons.bazinDinamico='Exige histórico documentado de 3 a 5 anos consecutivos de DPA';
   const pvpRef=finitePositive(row.pvp);
-  const lpa=finitePositive(row.lpa)??(price!==null&&plRef!==null?(est.graham=true,price/plRef):null),
-   vpa=finitePositive(row.vpa)??(price!==null&&pvpRef!==null?(est.graham=true,price/pvpRef):null);
-  if(lpa!==null&&vpa!==null)result.methods.graham=grahamValor(lpa,vpa);
+  if(price!==null&&(plRef!==null||pvpRef!==null))est.graham=true;
+  if(bancoU)result.reasons.graham='Bancos e seguradoras não usam Graham (P/VP justificado e dividendos)';
+  else if(dvU.graham!=null&&Number.isFinite(dvU.graham)&&dvU.graham>0)result.methods.graham=dvU.graham;
   else result.reasons.graham='Graham requer LPA e VPA positivos da mesma classe da ação';
   for(const [key,fair]of Object.entries(result.methods)){
    if(fair!==null&&(!Number.isFinite(fair)||fair<=0)){
@@ -650,16 +689,19 @@
   // v1637: window.DiarioMacroFiscal é uma função (analises.js) e as telas a passavam direto; o motor lia
   // macro.brasil da função (undefined) e caía nas reservas Selic 14,25% e IPCA 4,8%. Agora aceita função ou objeto.
   const macro=lerMacro(macroIn);
+  row=linhaUnica1652(row); // v1652: preço único; LPA, VPA e DPA não mudam
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const fin=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null};
   const preco=finitePositive(row.preco_referencia??row.preco);
   const pl=finitePositive(row.pl),pvp=finitePositive(row.pvp);
   const dy=fin(row.dividend_yield??row.dy),roe=fin(row.roe),ev=finitePositive(row.ev_ebitda);
   const prof=sectorProfile(row);
-  const selic=clamp(fin(macro?.brasil?.selic_meta?.valor)??14.25,6,22);
-  const ipca=clamp(fin(macro?.brasil?.ipca_12m?.valor)??4.8,1,15);
-  const ntnbReal=fin(macro?.brasil?.ntnb_real?.valor??macro?.brasil?.ntnb_real);
-  const juroReal=clamp(ntnbReal??fin(macro?.brasil?.juro_real_expost)??(selic-ipca),2,12);
+  // v1652: Selic, IPCA e juro real de DiarioDados.macro (valor('selic'), valor('ipca12'), NTN-B ou juroReal() por Fisher);
+  // a reserva é a última leitura guardada no aparelho (macro.RESERVA). 14,25/4,8 só sem o módulo central.
+  const mu=macroUnico1652(macro);
+  const selic=clamp(mu.selic??14.25,6,22);
+  const ipca=clamp(mu.ipca??4.8,1,15);
+  const juroReal=clamp(mu.juroReal??(selic-ipca),2,12);
   const keRealPct=Number(clamp(juroReal+4.5,8.5,16).toFixed(2));
   const keNominalPct=Number(clamp(selic+3.5,11.5,22).toFixed(2));
   const yieldBazin=clamp((juroReal+1.5)/100,0.06,0.11);
@@ -797,6 +839,7 @@
  }
 
  function precoJustoAcao(row={},macro={},opts={}){
+  row=linhaUnica1652(row); // v1652: margem e upside pelo preço único (DiarioDados.px)
   const fin=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null};
   const dv=dynamicValuationBR(row,macro,opts.sectorStats||{});
   const prof=sectorProfile(row);
@@ -860,7 +903,7 @@
   }
   let proprio=null,bazinHistorico=null,lucroBase=null;
   try{
-   const vb=valuationBR(row,{yieldAceitavel:[.06,.07,.08].includes(opts.yieldAceitavel)?opts.yieldAceitavel:.07,manual:opts.manual||null});
+   const vb=valuationBR(row,{yieldAceitavel:[.06,.07,.08].includes(opts.yieldAceitavel)?opts.yieldAceitavel:.07,manual:opts.manual||null,macro,isBanco}); // v1652: mesmo macro e mesmo perfil
    proprio=vb.methods.proprio;lucroBase=vb.lucroBase||null;
    const yb=dv.yieldBazinPct/100;
    if(vb.methods.bazinDinamico!=null&&yb>0)bazinHistorico=vb.methods.bazinDinamico*vb.config.yieldDinamico/yb;

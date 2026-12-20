@@ -37,7 +37,7 @@ const ITENS=[
  dados:['NTN-B, Selic e IPCA: macro-fiscal.json (Tesouro e Banco Central), publicado pelo GitHub Actions.','DPA: preço × DY ÷ 100 do snapshot; sem DY, o DPA de 12 meses informado.'],
  exemplo:['NTN-B real de 7,5%: taxa = 7,5 + 1,5 = 9%.','DPA de R$ 2,40: Bazin = 2,40 ÷ 0,09 = R$ 26,67.','Com NTN-B de 3%, a taxa ficaria no piso de 6%.'],
  telas:'Rankings (coluna Justo Bazin), PDF, Análises, preço justo único',
- atencao:['Sem os dados de macro, o motor usa as reservas Selic 14,25% e IPCA 4,8% (taxa de 10,95%).']},
+ atencao:['Selic, IPCA 12 meses e juro real vêm do módulo central de dados (os mesmos números em todas as telas). Sem leitura nova, o motor usa a última leitura guardada no aparelho.']}, // v1652: reserva = última leitura (DiarioDados.macro)
 {id:'f-bazin-historico',grupo:'valuation',nome:'Bazin histórico (média de 3 a 5 anos)',
  oque:'Bazin feito com a média dos dividendos de 3 a 5 anos seguidos, para não depender de um ano só.',
  formula:['Média do DPA anual de 3 a 5 anos consecutivos','Sai da conta o dividendo marcado como extraordinário e o ano com DPA acima de 2 vezes a mediana.','Sobram pelo menos 3 anos, com algum dividendo maior que zero.','Screener: média ÷ 6%. Tabela de preço justo e teto: média ÷ taxa do Bazin dinâmico.'],

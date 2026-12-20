@@ -405,9 +405,11 @@
     }
   }
 
-  function setQuote(tk, px, chg, src) {
+  function setQuote(tk, px, chg, src, unico) {
     const key = String(tk || '').toUpperCase().replace(/USDT$/, '');
     if (!key) return false;
+    // v1652: ação com preço único não é sobrescrita por outra leitura (evita o número piscar entre fontes).
+    if (!unico && st.unico && st.unico.has(key)) return false;
     const prev = st.quotes.get(key);
     const p = num(px);
     const c = num(chg);
@@ -429,6 +431,12 @@
   /* 1. Coleta síncrona dos caches locais em tempo real (Profit, Finnhub, Binance WS, CQ.d, DiarioMarketData) */
   function lerCachesLocais() {
     let mudou = false;
+    // v1652: quais ações já têm o preço único (as leituras abaixo não as sobrescrevem).
+    st.unico = new Map();
+    try {
+      const P = root.DiarioPreco;
+      if (P && typeof P.get === 'function') for (const [tk, mk] of acoesDoMapa()) { const q = P.get(tk, mk); if (q && num(q.px) > 0) st.unico.set(tk, q); }
+    } catch {}
     // a) Profit (Ponte local B3)
     try {
       const pfSources = [];
@@ -528,7 +536,24 @@
       }
     } catch {}
 
+    // e) v1652: ações da B3 e dos EUA terminam no preço único do app (DiarioPreco), o mesmo do gráfico,
+    //    Ranking, Research e Carteira. As leituras acima ficam só para quem o preço único ainda não cobre.
+    try {
+      for (const [tk, q] of st.unico) {
+        if (setQuote(tk, q.px, q.d1, q.fonte === 'Profit' ? 'Profit' : (q.fonte || 'Preço único'), true)) mudou = true;
+      }
+    } catch {}
+
     return mudou;
+  }
+
+  /** v1652: ações (B3 e EUA) do mapa, setores fixos e extras, como [ticker, mercado]. */
+  function acoesDoMapa() {
+    const l = new Map();
+    for (const s of SETORES) if (s.market === 'BR' || s.market === 'US') for (const a of s.ativos) l.set(a.tk, s.market);
+    for (const tk of st.extrasBR.keys()) l.has(tk) || l.set(tk, 'BR');
+    for (const tk of st.extrasUS.keys()) l.has(tk) || l.set(tk, 'US');
+    return [...l.entries()];
   }
 
   /* 2. Fetch Worker (B3 + EUA em lotes) + Binance REST 24h (36 pares Cripto) */
@@ -541,8 +566,19 @@
       const brEq = SETORES.filter(s => s.market === 'BR').flatMap(s => s.ativos.map(a => a.tk));
       const usEq = SETORES.filter(s => s.market === 'US').flatMap(s => s.ativos.map(a => a.tk));
       const urlsCot = [];
-      for (let i = 0; i < brEq.length; i += 50) urlsCot.push(`${WORKER_BASE}/v1/cotacoes-ativos?br=${encodeURIComponent(brEq.slice(i, i + 50).join(','))}`);
-      for (let i = 0; i < usEq.length; i += 40) urlsCot.push(`${WORKER_BASE}/v1/cotacoes-ativos?us=${encodeURIComponent(usEq.slice(i, i + 40).join(','))}`);
+      // v1652: com o preço único carregado, as ações são pedidas por DiarioPreco.garantir (mesma rota, mesma
+      // memória das outras telas); o pedido próprio a /v1/cotacoes-ativos fica só como reserva sem o módulo.
+      const PU = root.DiarioPreco;
+      const puPedido = PU && typeof PU.garantir === 'function'
+        ? Promise.all([
+            PU.garantir([...new Set([...brEq, ...st.extrasBR.keys()])], 'BR'),
+            PU.garantir([...new Set([...usEq, ...st.extrasUS.keys()])], 'US'),
+          ]).catch(() => null)
+        : null;
+      if (!puPedido) {
+        for (let i = 0; i < brEq.length; i += 50) urlsCot.push(`${WORKER_BASE}/v1/cotacoes-ativos?br=${encodeURIComponent(brEq.slice(i, i + 50).join(','))}`);
+        for (let i = 0; i < usEq.length; i += 40) urlsCot.push(`${WORKER_BASE}/v1/cotacoes-ativos?us=${encodeURIComponent(usEq.slice(i, i + 40).join(','))}`);
+      }
 
       const reqs = [
         fetch(`${WORKER_BASE}/v1/macro?modo=cotacoes&aba=br`, { credentials: 'omit', signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null),
@@ -555,6 +591,7 @@
         ),
       ];
       const [mBr, mUs, binArr, ...cotLotes] = await Promise.all(reqs);
+      if (puPedido) await puPedido; // v1652
 
       const ingerirLista = (lista, src, mktExtra) => {
         if (!Array.isArray(lista)) return;

@@ -24,6 +24,24 @@
   // v1435: dossiê sem uso há mais de 12 h não recebe filtros de uma pergunta nova.
   const DOSSIE_VALIDADE_MS = 12 * 3600 * 1000;
 
+  /* v1652: preço = preço único do app (DiarioDados.px: o mesmo do gráfico, Ranking, Research e Carteira);
+   * P/L, P/VP e DY refeitos por ele e cortados pelos mesmos limites das outras telas (DiarioDados.multiplos).
+   * Sem o módulo central, ficam o preço e os múltiplos da coleta. */
+  function precoUnico(ticker, mk, scr, pl, pvp, dy) {
+    const base = num(scr?.preco ?? scr?.preco_referencia ?? scr?.price ?? scr?.c);
+    const D = w.DiarioDados;
+    if (!D || typeof D.px !== 'function') return { preco: base, pl, pvp, dy };
+    let px = null;
+    // A base inteira (centenas de ativos) não entra na fila de busca do preço único: só lê o que já tem.
+    const P = w.DiarioPreco, Q = P?._quer, k = P?.chave ? P.chave(ticker, mk) : '', tinha = !!(k && Q && k in Q);
+    try { px = num(D.px(ticker, mk, base)); } catch { px = null; }
+    try { if (k && Q && !tinha) delete Q[k]; } catch {}
+    if (!(px > 0)) return { preco: base, pl, pvp, dy };
+    if (!(base > 0) || typeof D.multiplos !== 'function') return { preco: px, pl, pvp, dy };
+    const m = D.multiplos({ preco_referencia: base, pl, pvp, dividend_yield: dy }, px);
+    return m ? { preco: px, pl: m.pl, pvp: m.pvp, dy: m.dy } : { preco: px, pl, pvp, dy };
+  }
+
   const STATUS_EVIDENCIA = Object.freeze({
     CONFIRMADO: 'DADO CONFIRMADO',
     ESTIMADO: 'DADO ESTIMADO',
@@ -213,12 +231,14 @@
 
       // Enriquecimento opcional com Screener B3
       const scr = scrBrMap.get(ticker) || null;
-      const plMult = num(scr?.pl ?? scr?.pe ?? scr?.p_l);
-      const pvp = num(scr?.pvp ?? scr?.pb ?? scr?.p_vp);
-      const dy = num(scr?.dy ?? scr?.dividendYield ?? scr?.dividend_yield);
+      // v1652: preço único + múltiplos refeitos por ele (precoUnico).
+      const pu = precoUnico(ticker, 'BR', scr, num(scr?.pl ?? scr?.pe ?? scr?.p_l), num(scr?.pvp ?? scr?.pb ?? scr?.p_vp), num(scr?.dy ?? scr?.dividendYield ?? scr?.dividend_yield));
+      const plMult = pu.pl;
+      const pvp = pu.pvp;
+      const dy = pu.dy;
       const roic = num(scr?.roic);
       const margemOp = num(scr?.margemEbit ?? scr?.margem_ebit ?? scr?.operatingMargin);
-      const preco = num(scr?.preco ?? scr?.preco_referencia ?? scr?.price ?? scr?.c);
+      const preco = pu.preco;
       const divLiqEbitda = num(scr?.divLiqEbitda ?? scr?.div_liq_ebitda ?? scr?.dl_ebitda ?? scr?.netDebtToEbitda);
       const fcfPositivo = scr?.fcf != null ? num(scr.fcf) > 0 : null;
 
@@ -301,11 +321,13 @@
       const tsy = num(item.total_shareholder_yield);
       const roe = num(scr?.roe);
       const roic = num(scr?.roic);
-      const plMult = num(scr?.pl ?? scr?.pe ?? scr?.forwardPE);
-      const pvp = num(scr?.pvp ?? scr?.pb);
+      // v1652: preço único + P/L e P/VP refeitos por ele (precoUnico).
+      const pu = precoUnico(ticker, 'US', scr, num(scr?.pl ?? scr?.pe ?? scr?.forwardPE), num(scr?.pvp ?? scr?.pb), null);
+      const plMult = pu.pl;
+      const pvp = pu.pvp;
       const margemLiq = num(scr?.margemLiquida ?? scr?.margem_liquida ?? scr?.profitMargin);
       const margemOp = num(scr?.margemEbit ?? scr?.operatingMargin);
-      const preco = num(scr?.preco ?? scr?.preco_referencia ?? scr?.price ?? scr?.c);
+      const preco = pu.preco;
       const divLiqEbitda = num(scr?.divLiqEbitda ?? scr?.div_liq_ebitda ?? scr?.net_debt_ebitda ?? scr?.netDebtToEbitda);
       const divLiqPl = num(scr?.dividaPl ?? scr?.debtToEquity);
 
@@ -840,7 +862,8 @@
         const row = _scrBrutosBR.get(emp.ticker);
         if (SI?.precoJustoAcao && row) {
           const pj = SI.precoJustoAcao(row, w.DiarioMacroFiscal || {});
-          const preco = num(row.preco_referencia ?? row.preco) ?? emp.preco;
+          // v1652: preço único (o preço da coleta só sem cotação).
+          const preco = (w.DiarioDados?.px ? num(w.DiarioDados.px(emp.ticker, 'BR', num(row.preco_referencia ?? row.preco))) : num(row.preco_referencia ?? row.preco)) ?? emp.preco;
           if (num(pj?.justo) > 0 && preco > 0) res = { justo: num(pj.justo), preco, metodo: pj.metodo || 'preço justo do app' };
         }
       } catch {}
