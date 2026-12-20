@@ -383,27 +383,60 @@ function pregaoB3(now){
  try{const S=w.DiarioSessoes;if(S?.tradingDay&&S.tradingDay('B3',S.local(now,'America/Sao_Paulo').date)===false)return false}catch{}
  return !['Sat','Sun'].includes(p.weekday)&&minutos>=540&&minutos<1110;
 }
+/* v1651: preço único também no Research. Antes, sem Profit salvo para o ativo, o ranking ficava no retrato do
+ * screener (ex.: "Base 18/12, 14:46", PETR3 45,71) enquanto Mercado e a barra mostravam o fechamento (45,86).
+ * Agora: Profit ao vivo → o mais novo entre Profit salvo e a rota pública /v1/cotacoes-ativos (TradingView, a mesma
+ * do Mercado) → retrato do screener. P/L, P/VP, DY e valor de mercado acompanham o preço usado. Sem timer: busca ao
+ * abrir, no "↻ Preços" e no redesenho quando a leitura passa de 60 s (pregão) ou 5 min (fechado). */
+const PX1651={map:{},at:0,busy:null};
+const ROTA_PX1651='https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos';
+function precosPublicos1651(forcar){
+ if(!st.rows?.rows?.length||w.DIARIO_DEMO)return Promise.resolve(false);
+ const now=Date.now(),ttl=pregaoB3(now)?60000:300000;
+ if(PX1651.busy)return PX1651.busy;
+ if(!forcar&&now-PX1651.at<ttl)return Promise.resolve(false);
+ PX1651.at=now;
+ const tks=[...new Set(st.rows.rows.map(r=>String(r.ticker||'').toUpperCase()).filter(t=>/^[A-Z][A-Z0-9]{3}\d{1,2}[A-Z]?$/.test(t)))];
+ const lotes=[];for(let i=0;i<tks.length;i+=60)lotes.push(tks.slice(i,i+60));
+ PX1651.busy=Promise.allSettled(lotes.map(l=>fetch(ROTA_PX1651+'?br='+encodeURIComponent(l.join(',')),{credentials:'omit',cache:'no-store'}).then(r=>r.ok?r.json():null))).then(res=>{
+  let novo=false;const lido=Date.now();
+  for(const x of res){const it=x.status==='fulfilled'?x.value?.itens:null;if(!it)continue;
+   for(const [k,q] of Object.entries(it)){if(!/^BR:/.test(k))continue;const px=N(q?.px);if(!(px>0))continue;PX1651.map[k.slice(3)]={px,d1:N(q?.d1),em:q?.at||q?.horarioPreco||null,fonte:q?.fonte||'TradingView',lido};novo=true}}
+  return novo;
+ }).catch(()=>false).finally(()=>{PX1651.busy=null});
+ return PX1651.busy;
+}
+function horaPx1651(o){const t=Date.parse(o?.em||o?.at||'');return Number.isFinite(t)?t:(o?.lido||0)}
 function aplicaProfit(){
  if(!st.rows)return 0;
  const P=ponteCache('live'),F=ponteCache('saved'),M=(typeof CQ!=='undefined'&&CQ?.d)?CQ.d:{},now=Date.now(),aberto=pregaoB3(now);
  let vivos=0,fechados=0;
  for(const r of st.rows.rows){
   // Restaurar sempre o preço do snapshot em vez de perpetuar um overlay antigo.
+  if(!r._base1651)r._base1651={pl:r.pl,pvp:r.pvp,dy:r.dy,cap:r.cap};
   r.preco=N(r.raw?.preco_referencia);
   r.d1=null;r.profit=0;r.profitFechado=0;r.precoEm=null;r.precoFonte='Screener';
-  const vivo=P[r.ticker],ultimo=F[r.ticker]||vivo,mkt=M[r.ticker];
+  const vivo=P[r.ticker],ultimo=F[r.ticker]||vivo,mkt=M[r.ticker],pub=PX1651.map[r.ticker];
+  const salvoOk=validoNegocio(ultimo,now,6*86400000);
+  const hSalvo=salvoOk?(Date.parse(ultimo.em||'')||0):0,hPub=pub?horaPx1651(pub):0;
   if(aberto&&validoNegocio(vivo,now,180000)){
    r.preco=Number(vivo.px);r.d1=N(vivo.d1);
    r.profit=1;r.precoEm=vivo.em;r.precoFonte='Profit';vivos++;
-  }else if(validoNegocio(ultimo,now,6*86400000)){
+  }else if(salvoOk&&!(hPub>hSalvo+60000)){
    r.preco=Number(ultimo.px);r.d1=N(ultimo.d1);
    r.profitFechado=1;r.precoEm=ultimo.em;r.precoFonte='Profit · FECHADO';fechados++;
+  }else if(pub){
+   r.preco=pub.px;r.d1=pub.d1;r.precoEm=pub.em;r.precoFonte=pub.fonte==='TradingView'?'TradingView':pub.fonte;
   }else if(mkt&&Number(mkt.px??mkt.ult)>0){
    r.preco=Number(mkt.px??mkt.ult);r.d1=N(mkt.d1??mkt.var);
    r.precoEm=mkt.em||null;r.precoFonte='Mercado / TV';
   }
+  // v1651: múltiplos de preço refeitos com o preço usado (lucro, patrimônio e proventos continuam os do balanço)
+  const p0=N(r.raw?.preco_referencia),b=r._base1651;
+  if(p0>0&&r.preco>0){const f=r.preco/p0;r.pl=b.pl!=null?b.pl*f:b.pl;r.pvp=b.pvp!=null?b.pvp*f:b.pvp;r.dy=b.dy!=null?b.dy/f:b.dy;r.cap=b.cap!=null?b.cap*f:b.cap}
  }
  st.nProfit=vivos;st.nProfitFechado=fechados;
+ st.precoMaisNovo1651=st.rows.rows.reduce((m,r)=>{const t=Date.parse(r.precoEm||'');return Number.isFinite(t)&&t>m?t:m},0)||null;
  if(st.X&&(st.tab==='radar'||!st.rot)){const ra=rotacaoArquivo(st.rows,st.X);if(ra)st.rot=ra}
  return vivos;
 }
@@ -757,7 +790,7 @@ function viewRank(){
   '<details class="ap-cols"><summary class="btn s">Colunas</summary><div>'+COLS.map(c=>'<label><input type="checkbox" data-ap-col="'+c[0]+'"'+(vis.includes(c[0])?' checked':'')+'> '+c[1]+'</label>').join('')+'</div></details>'+
   '<select class="ap-desk-only" data-ap-f="pg">'+[30,50,100].map(n=>'<option value="'+n+'"'+(pg===n?' selected':'')+'>'+n+'/pág</option>').join('')+'</select>'+
   '<button type="button" class="btn s ap-desk-only" data-ap-csv>CSV</button></div>'+
-  '<div class="ap-meta-line"><div class="ap-meta-l">'+(st.nProfit?'<span class="ap-tag st-ativa">Profit · '+st.nProfit+'</span>':'')+(st.snapshotEm?'<small class="ap-mut">Base '+E(new Date(st.snapshotEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</small>':'')+'<button type="button" class="ap-link" data-ap-profit-refresh title="Revalidar cotações Profit e base do Research">↻ Preços</button></div>'+
+  '<div class="ap-meta-line"><div class="ap-meta-l">'+(st.nProfit?'<span class="ap-tag st-ativa">Profit · '+st.nProfit+'</span>':'')+(st.snapshotEm?'<small class="ap-mut">Fundamentos '+E(new Date(st.snapshotEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</small>':'')+(st.precoMaisNovo1651?'<small class="ap-mut"> · Preços '+E(new Date(st.precoMaisNovo1651).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</small>':'')+'<button type="button" class="ap-link" data-ap-profit-refresh title="Revalidar cotações Profit e base do Research">↻ Preços</button></div>'+
   '<div class="ap-meta-r"><span class="ap-mut ap-pag-info">'+(tot?f.page*pg+1:0)+'–'+Math.min(tot,f.page*pg+pg)+' de '+tot+'</span><button type="button" class="btn s ap-pag-b" data-ap-page="-1"'+(f.page?'':' disabled')+'>‹</button><button type="button" class="btn s ap-pag-b" data-ap-page="1"'+(f.page<pages-1?'':' disabled')+'>›</button></div></div>'+
   rkSortBar+
   mobPresets+selBarra1525('br')+
@@ -2050,7 +2083,7 @@ function apMorph(a,b){const ac=[...a.childNodes],bc=[...b.childNodes],foco=apFoc
   for(const at of [...y.attributes])if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);
   if([...x.attributes].some(at=>/^data-.*-init$/.test(at.name)))continue;
   apMorph(x,y)}}
-function render(suave){const el=d.getElementById('ap-root');if(!el){qPortal();return}if(suave!=='filtro')aplicaProfit();qPortal();const html=corpo();const anterior=el._apHtml!==undefined?el._apHtml:el.hasAttribute('data-ap-v')?st._viewHtml:undefined;if(anterior===html&&el.childElementCount>0){el._apHtml=html;faEncaixa(el);w.DiarioFichaExtras1390?.hidratar?.(el);w.DiarioFichaExtras1593?.hidratar?.(el);w.DiarioCaixaReal?.hidratar?.(el);w.DiarioPreco?.pintar?.(el);return;}
+function render(suave){const el=d.getElementById('ap-root');if(!el){qPortal();return}if(suave!=='filtro'){aplicaProfit();precosPublicos1651(false).then(novo=>{if(novo&&d.getElementById('ap-root'))render('cotacao')});}qPortal();const html=corpo();const anterior=el._apHtml!==undefined?el._apHtml:el.hasAttribute('data-ap-v')?st._viewHtml:undefined;if(anterior===html&&el.childElementCount>0){el._apHtml=html;faEncaixa(el);w.DiarioFichaExtras1390?.hidratar?.(el);w.DiarioFichaExtras1593?.hidratar?.(el);w.DiarioCaixaReal?.hidratar?.(el);w.DiarioPreco?.pintar?.(el);return;}
  const abertos=[...el.querySelectorAll('details[open]')].map(dt=>dt.id||dt.querySelector('summary')?.textContent?.trim().slice(0,50)).filter(Boolean);
  if((suave==='cotacao'||(apFocado()&&el.contains(apFocado())))&&el.childElementCount>0){const t=d.createElement('template');t.innerHTML=html;apMorph(el,t.content);el._apHtml=html;}else{
  const cdiProntos=new Map();el.querySelectorAll('[data-scr1388-cdi-box][data-scr1388-done="1"]').forEach(bx=>cdiProntos.set((bx.dataset.scr1388CdiBox||'')+'|'+(bx.dataset.scr1388Mkt||''),bx));
@@ -2223,7 +2256,8 @@ d.addEventListener('click',async ev=>{const t=ev.target.closest?.('[data-ap-q],[
  if('apProfitRefresh' in ds){
   await Promise.allSettled([
    typeof cqPonte==='function'?cqPonte(true):Promise.resolve(),
-   carregar(true)
+   carregar(true),
+   precosPublicos1651(true)
   ]);
   render();return;
  }

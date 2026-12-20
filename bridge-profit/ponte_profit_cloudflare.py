@@ -33,7 +33,8 @@ except ImportError:
     raise SystemExit("Pacote 'requests' ausente. Execute INSTALAR_E_INICIAR.bat para instalar automaticamente.")
 
 # v1501: versão desta ponte. Vai junto com as cotações; o app compara com a versão atual e avisa quando estiver antiga.
-PONTE_VERSAO = 1501
+# v1651: aviso claro quando o Python da Microsoft Store não acha o RTD do Profit.
+PONTE_VERSAO = 1651
 
 BASE_DIR = Path(__file__).resolve().parent
 SESSAO_FILE = BASE_DIR / "sessao_ponte.json"
@@ -647,11 +648,29 @@ class ProfitRTDReader:
             except Exception as err:
                 ultimo_erro = err
         if self.rtd is None:
+            # v1651: -2147221005 = o Windows não acha a classe do RTD. Com o Python da Microsoft Store
+            # (pasta WindowsApps) o registro do Profit fica invisível; com o python.org funciona.
+            dica = ""
+            if "-2147221005" in str(ultimo_erro) or "classe" in str(ultimo_erro).lower() or "class string" in str(ultimo_erro).lower():
+                import sys
+                pacote = False
+                try:  # v1651: rodando dentro de um app da Store/MSIX (Python install manager ou Python da Store)?
+                    n = ctypes.c_uint32(0)
+                    pacote = ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(n), None) != 15700
+                except Exception:
+                    pass
+                if pacote or "windowsapps" in (sys.executable or "").lower():
+                    dica = (" A ponte abriu pelo atalho 'python' do Windows (Python install manager ou Microsoft Store), "
+                            "que roda isolado e não enxerga o RTD do Profit. Rode ATUALIZAR_PONTE.bat uma vez: "
+                            "a ponte passa a abrir direto pelo python.exe instalado.")
+                else:
+                    dica = (" O Windows não achou o servidor RTD do Profit: ative o RTD no Profit "
+                            "e, se seguir, reinstale o Profit.")
             raise RuntimeError(
                 "Não consegui conectar ao RTD do Profit. "
                 "Verifique se o Profit está aberto e com RTD ativo em "
                 "Ferramentas -> Exportar em Tempo Real -> RTD. "
-                f"Detalhe: {ultimo_erro}"
+                f"Detalhe: {ultimo_erro}.{dica}"
             )
 
         self.cb_obj = RTDUpdateCallback()
