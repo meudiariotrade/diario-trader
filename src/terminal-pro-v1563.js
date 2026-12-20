@@ -2116,7 +2116,7 @@
       extras.push({ grp: 'Outros Pares', tk, nm: it.n || tk, iso: '', keys: [tk, it.s, it.c].filter(Boolean), dec: Number.isFinite(it.dp) ? Math.min(it.dp, 4) : 4 });
     }
     const mgd = state.cache.macroGlobal?.paises || {};
-    const fedRate = num(mgd['840']?.juros?.v);
+    const fedRate = fedPoliticaAtual()?.v ?? null; // v1648
     return defaults.concat(extras).map((p) => {
       let hit = null;
       for (const k of p.keys) { if (bySym.has(k)) { hit = bySym.get(k); break; } if (allLive.has(k)) { hit = allLive.get(k); break; } }
@@ -2159,14 +2159,27 @@
     return `<table class="bbg-tbl"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
   }
 
+  // v1648: juro básico dos EUA = ponto médio da faixa do Fed (FRED DFEDTARU/DFEDTARL, diário). O BIS só publica o fim do mês
+  // e ficava um mês atrás depois de cada reunião (ex.: 3,88% em dez/2026 quando a faixa já era 4,00–4,25%).
+  function fedPoliticaAtual() {
+    const u = serieFred('DFEDTARU'), l = serieFred('DFEDTARL');
+    const bis = state.cache.macroGlobal?.paises?.['840']?.juros;
+    if (u.length && l.length) {
+      const du = u[u.length - 1], dl = l[l.length - 1];
+      if (du[0] === dl[0] && (!bis?.per || du[0].slice(0, 7) >= bis.per)) return { v: (du[1] + dl[1]) / 2, d: du[0], faixa: dl[1] + '–' + du[1], fonte: 'Fed (FRED)' };
+    }
+    return bis?.v != null ? { v: num(bis.v), d: bis.per, fonte: 'BIS (ponto médio, fim do mês)' } : null;
+  }
   function renderWbTable(extended = false) {
     const mgd = state.cache.macroGlobal;
     const paises = mgd?.paises ? Object.values(mgd.paises) : [];
     if (!paises.length) return '<div class="empty-msg">Carregando taxas soberanas globais (BIS / FMI)…</div>';
-    const fedRate = num(mgd?.paises?.['840']?.juros?.v);
+    const fedRate = fedPoliticaAtual()?.v ?? null; // v1648
     // v1648: juro 'vencido'/'defasado'/antigo não entra no ranking atual → vai para o fim, com o mês de referência
     const jVelho = (p) => !!(p.juros?.antigo || p.juros?.status === 'vencido' || p.juros?.status === 'defasado');
-    const sorted = paises.filter((p) => p.juros?.v != null).sort((a, b) => (jVelho(a) - jVelho(b)) || (b.juros.v - a.juros.v));
+    const fedAt = fedPoliticaAtual();
+    const paisesAj = paises.map((p) => (p.iso2 === 'US' && fedAt && fedAt.fonte.startsWith('Fed') ? { ...p, juros: { ...p.juros, v: fedAt.v, per: fedAt.d, antigo: false, status: 'atualizado' } } : p));
+    const sorted = paisesAj.filter((p) => p.juros?.v != null).sort((a, b) => (jVelho(a) - jVelho(b)) || (b.juros.v - a.juros.v));
     const rows = sorted.slice(0, extended ? 24 : 18).map((p) => {
       const refVelho = jVelho(p) ? ` (ref. ${p.juros?.per || '?'})` : '';
       const fase = p.ciclo?.movimento_atual || p.ciclo?.fase || '—';
@@ -3310,7 +3323,7 @@
     const ipcaVal = num(snap?.brasil?.ipca12m?.valor ?? mf.brasil?.ipca_12m?.valor);
     const juroRealBr = (selicVal != null && ipcaVal != null) ? (((1 + selicVal / 100) / (1 + ipcaVal / 100) - 1) * 100) : null;
     // v1648: carry BR−EUA = Selic − juro básico do Fed (mesma fonte do WCRS), não Selic − Treasury 10 anos
-    const fedPol = num(state.cache.macroGlobal?.paises?.['840']?.juros?.v);
+    const fedPol = fedPoliticaAtual()?.v ?? null;
     const carryBrUs = (selicVal != null && fedPol != null) ? (selicVal - fedPol) : null;
 
     let liqItens = Array.isArray(liq.itens) && liq.itens.length ? liq.itens.slice(0, 10) : [];
@@ -3669,6 +3682,8 @@
     const arr = Array.isArray(raw) ? raw : (raw?.dados || []);
     return arr.map((p) => [String(Array.isArray(p) ? p[0] : p.d), num(Array.isArray(p) ? p[1] : p.v)]).filter((p) => p[0] && p[1] != null);
   };
+  // v1648: data de coleta em horário de Brasília (o ISO em UTC depois das 21h mostrava o dia seguinte)
+  const dataBrIso = (iso) => { const t = Date.parse(String(iso || '')); return Number.isFinite(t) ? brtDateKey(t / 1000) : String(iso || '').slice(0, 10); };
   const dataCurta = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/); return m ? (m[3] ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : `${m[2]}/${m[1].slice(2)}`) : String(s || ''); };
 
   // Correlação dos retornos diários (Pearson), alinhados por data comum de cada par.
@@ -4014,7 +4029,7 @@
     ].join('');
     const cab = '<thead><tr><th>Indicador</th><th class="num">Último</th><th class="num">Anterior</th><th class="num"></th><th class="num">Ref.</th><th>24 leituras</th><th>Fonte</th></tr></thead>';
     return `<div class="dt-desk-grid" style="grid-template-columns:1fr 1fr">
-      <div class="dt-desk-col"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">ECST · Estados Unidos</div><span class="pane-badge">FRED ${E(dataCurta(String(state.cache.fredEua?.gerado_em || '').slice(0, 10)))}</span></div>
+      <div class="dt-desk-col"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">ECST · Estados Unidos</div><span class="pane-badge">FRED ${E(dataCurta(dataBrIso(state.cache.fredEua?.gerado_em)))}</span></div>
         <div class="pane-body"><table class="bbg-tbl">${cab}<tbody>${eua || '<tr><td colspan="7" class="empty-msg">Carregando FRED…</td></tr>'}</tbody></table>
         <div class="mut v1630-nota">Seta compara com a leitura anterior; nas linhas de inflação, desemprego e dívida, subir aparece em vermelho.</div>
         ${(() => {
@@ -4307,7 +4322,7 @@
         <div class="pane-hd"><div class="pane-title">EQS · Filtro de ações da B3</div><span class="pane-badge">${lista.length} de ${base.length} ações líquidas</span></div>
         <div class="hs-bar">${Object.entries(EQS_PRESETS).map(([k, p]) => `<button type="button" class="pbtn${p === pr ? ' on' : ''}" data-eqs-preset="${k}">${E(p.nome)}</button>`).join('')}<span class="mut" style="margin-left:8px">Regra: ${E(pr.regra)} · liquidez diária acima de R$ 1 mi</span></div>
         <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Empresa</th><th>Setor</th><th class="num">Preço</th><th class="num">P/L</th><th class="num">P/VP</th><th class="num">DY</th><th class="num">ROE</th><th class="num">EV/EBITDA</th><th class="num">Dív/EBITDA</th><th class="num">vs MM200</th><th class="num">Liquidez</th></tr></thead><tbody>${rows || `<tr><td colspan="12" class="empty-msg">${fb ? 'Nenhuma ação passa nesse filtro hoje.' : 'Carregando os fundamentos…'}</td></tr>`}</tbody></table>
-        <div class="mut v1630-nota">Fundamentos do TradingView coletados no GitHub em ${E(dataCurta(String(fb?.gerado_em || '').slice(0, 10)))}. Filtro não é recomendação: confira a Ficha antes de operar.</div></div>
+        <div class="mut v1630-nota">Fundamentos do TradingView coletados no GitHub em ${E(dataCurta(dataBrIso(fb?.gerado_em)))}. Filtro não é recomendação: confira a Ficha antes de operar.</div></div>
       </section></div>
       <div class="dt-desk-col dt-pc-only"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">Setores no filtro</div></div>
         <div class="pane-body">${barrasHtml([...setores.entries()].sort((a, b) => b[1] - a[1]).map(([s, n]) => ({ rot: s, v: n, barra: 'neu', cls: 'amb' })), { fmt: (v) => fmtN(v, 0) })}
@@ -4339,7 +4354,7 @@
         <div class="pane-hd"><div class="pane-title">FII · Fundos imobiliários</div><span class="pane-badge">${rows0.length} fundos · NTN-B ref. ${d?.ntnb_ref != null ? fmtN(d.ntnb_ref, 1) + '%' : '—'}</span></div>
         <div class="hs-bar">${tipos.map((t) => `<button type="button" class="pbtn${t === tipo ? ' on' : ''}" data-fii-tipo="${E(t)}">${E(t)}</button>`).join('')}<span class="mut" style="margin-left:8px">Ordem pela nota do app · liquidez diária acima de R$ 500 mil</span></div>
         <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Fundo</th><th>Segmento</th><th>Tipo</th><th class="num">Cotação</th><th class="num">DY 12m</th><th class="num">P/VP</th><th class="num">FFO yield</th><th class="num">Vacância</th><th class="num">Nota</th><th>Alerta</th></tr></thead><tbody>${rows || `<tr><td colspan="10" class="empty-msg">${d ? 'Sem fundos neste filtro.' : 'Carregando FIIs…'}</td></tr>`}</tbody></table>
-        <div class="mut v1630-nota">Dados do Fundamentus em ${E(dataCurta(String(d?.gerado_em || '').slice(0, 10)))}. DY alto com P/VP muito baixo pode ser armadilha: o alerta da linha diz quando.</div></div>
+        <div class="mut v1630-nota">Dados do Fundamentus em ${E(dataCurta(dataBrIso(d?.gerado_em)))}. DY alto com P/VP muito baixo pode ser armadilha: o alerta da linha diz quando.</div></div>
       </section></div>
       <div class="dt-desk-col dt-pc-only"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">DY médio por segmento</div></div>
         <div class="pane-body">${barrasHtml(segs.map((x) => ({ rot: x.rot + ' (' + x.n + ')', v: x.v })), { fmt: (v) => fmtN(v, 1) + '%' })}<div class="mut v1630-nota">Média simples do DY de 12 meses dos fundos de cada segmento com pelo menos 3 fundos.</div></div>
@@ -4363,7 +4378,7 @@
       <div class="dt-desk-col"><section class="pane dt-pane-grow">
         <div class="pane-hd"><div class="pane-title">EVTS · Resultados e comunicados na CVM</div><span class="pane-badge">${E(String(cr?.tickers_cobertos ?? '—'))} empresas · ${todos.length} documentos</span></div>
         <div class="pane-body"><table class="bbg-tbl"><thead><tr><th class="num">Entregue</th><th>Ativo</th><th>Documento</th><th class="num">Referência</th><th class="num">Tom</th></tr></thead><tbody>${linhas || `<tr><td colspan="5" class="empty-msg">${cr ? 'Sem documentos.' : 'Carregando CVM…'}</td></tr>`}</tbody></table>
-        <div class="mut v1630-nota">CVM Dados Abertos (IPE), atualizado em ${E(dataCurta(String(cr?.atualizado_em || '').slice(0, 10)))}. Tom de 0 a 100 contado nas palavras do documento (50 = neutro); ${E(String(cr?.pdfs_analisados ?? '—'))} PDFs lidos.</div></div>
+        <div class="mut v1630-nota">CVM Dados Abertos (IPE), atualizado em ${E(dataCurta(dataBrIso(cr?.atualizado_em)))}. Tom de 0 a 100 contado nas palavras do documento (50 = neutro); ${E(String(cr?.pdfs_analisados ?? '—'))} PDFs lidos.</div></div>
       </section></div>
       <div class="dt-desk-col dt-pc-only"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">Entregas por dia</div><div class="pane-tools"><button type="button" class="pbtn" data-fn="ECO">Agenda ECO</button></div></div>
         <div class="pane-body">${barrasHtml(dias, { fmt: (v) => fmtN(v, 0) })}</div>
