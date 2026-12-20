@@ -1,0 +1,518 @@
+[
+ {
+  "tela": "ficha",
+  "tam": "pc1920",
+  "graficos": [
+   {
+    "titulo": "+40,4%",
+    "largura": 1560,
+    "altura": 512,
+    "letra": 28,
+    "proporcional": false
+   },
+   {
+    "titulo": "",
+    "largura": 639,
+    "altura": 175,
+    "letra": 8,
+    "proporcional": false
+   },
+   {
+    "titulo": "● PRIO3: +189,6%",
+    "largura": 1578,
+    "altura": 511,
+    "letra": 26,
+    "proporcional": false
+   },
+   {
+    "titulo": "UV CEREJEIRA",
+    "largura": 1578,
+    "altura": 464,
+    "letra": 27,
+    "proporcional": false
+   },
+   {
+    "titulo": "Cotação de PRIO3",
+    "largura": 1027,
+    "altura": 365,
+    "letra": 15,
+    "proporcional": false
+   },
+   {
+    "titulo": "P/L Histórico · Bandas ±1σ",
+    "largura": 497,
+    "altura": 213,
+    "letra": 16,
+    "proporcional": false
+   },
+   {
+    "titulo": "P/VP Histórico · Bandas ±1σ",
+    "largura": 497,
+    "altura": 213,
+    "letra": 16,
+    "proporcional": false
+   },
+   {
+    "titulo": "Dividend Yield (%)",
+    "largura": 497,
+    "altura": 213,
+    "letra": 16,
+    "proporcional": false
+   },
+   {
+    "titulo": "Rentabilidade · ROE (%)",
+    "largura": 497,
+    "altura": 213,
+    "letra": 16,
+    "proporcional": false
+   },
+   {
+    "titulo": "DRE · Receita × Lucro (R$)",
+    "largura": 497,
+    "altura": 213,
+    "letra": 15,
+    "proporcional": false
+   },
+   {
+    "titulo": "Resultados trimestrais",
+    "largura": 1574,
+    "altura": 492,
+    "letra": 38,
+    "proporcional": false
+   }
+  ],
+  "maiorLetra": 38,
+  "maisAlto": 512,
+  "scrollW": 0
+ },
+ {
+  "tela": "ranking",
+  "tam": "pc1920",
+  "graficos": [
+   {
+    "titulo": "+40,4%",
+    "largura": 1560,
+    "altura": 512,
+    "letra": 28,
+    "proporcional": false
+   },
+   {
+    "titulo": "",
+    "largura": 639,
+    "altura": 175,
+    "letra": 8,
+    "proporcional": false
+   },
+   {
+    "titulo": "● PRIO3: +189,6%",
+    "largura": 1578,
+    "altura": 511,
+    "letra": 26,
+    "proporcional": false
+   },
+   {
+    "titulo": "UV CEREJEIRA",
+    "largura": 1578,
+    "altura": 464,
+    "letra": 27,
+    "proporcional": false
+   },
+   {
+    "titulo": "Cotação de PRIO3",
+    "largura": 1027,
+    "altura": 365,
+    "letra": 15,
+    "proporcional": false
+   },
+   {
+    "titulo": "P/L Histórico · Bandas ±1σ",
+    "largura": 497,
+    "altura": 213,
+    "letra": 16,
+    "proporcional": false
+   },
+   {
+    "titulo": "P/VP Histórico · Bandas ±1σ",
+    "largura": 497,
+    "altura": 213,
+    "letra": 16,
+    "proporcional": false
+   },
+   {
+    "titulo": "Dividend Yield (%)",
+    "largura": 497,
+    "altura": 213,
+    "letra": 16,
+    "proporcional": false
+   },
+   {
+    "titulo": "Rentabilidade · ROE (%)",
+    "largura": 497,
+    "altura": 213,
+    "letra": 16,
+    "proporcional": false
+   },
+   {
+    "titulo": "DRE · Receita × Lucro (R$)",
+    "largura": 497,
+    "altura": 213,
+    "letra": 15,
+    "proporcional": false
+   },
+   {
+    "titulo": "Resultados trimestrais",
+    "largura": 1574,
+    "altura": 492,
+    "letra": 38,
+    "proporcional": false
+   }
+  ],
+  "maiorLetra": 38,
+  "maisAlto": 512,
+  "scrollW": 0
+ },
+ {
+  "tela": "ficha",
+  "tam": "pc1440",
+  "graficos": [
+   {
+    "titulo": "+40,4%",
+    "largura": 1091,
+    "altura": 358,
+    "letra": 20,
+    "proporcional": false
+   },
+   {
+    "titulo": "",
+    "largura": 410,
+    "altura": 175,
+    "letra": 8,
+    "proporcional": false
+   },
+   {
+    "titulo": "● PRIO3: +189,6%",
+    "largura": 1109,
+    "altura": 359,
+    "letra": 18,
+    "proporcional": false
+   },
+   {
+    "titulo": "UV CEREJEIRA",
+    "largura": 1109,
+    "altura": 326,
+    "letra": 19,
+    "proporcional": false
+   },
+   {
+    "titulo": "Cotação de PRIO3",
+    "largura": 715,
+    "altura": 254,
+    "letra": 11,
+    "proporcional": false
+   },
+   {
+    "titulo": "P/L Histórico · Bandas ±1σ",
+    "largura": 340,
+    "altura": 146,
+    "letra": 11,
+    "proporcional": false
+   },
+   {
+    "titulo": "P/VP Histórico · Bandas ±1σ",
+    "largura": 340,
+    "altura": 146,
+    "letra": 11,
+    "proporcional": false
+   },
+   {
+    "titulo": "Dividend Yield (%)",
+    "largura": 340,
+    "altura": 146,
+    "letra": 11,
+    "proporcional": false
+   },
+   {
+    "titulo": "Rentabilidade · ROE (%)",
+    "largura": 340,
+    "altura": 146,
+    "letra": 11,
+    "proporcional": false
+   },
+   {
+    "titulo": "DRE · Receita × Lucro (R$)",
+    "largura": 340,
+    "altura": 146,
+    "letra": 10,
+    "proporcional": false
+   },
+   {
+    "titulo": "Resultados trimestrais",
+    "largura": 1105,
+    "altura": 345,
+    "letra": 27,
+    "proporcional": false
+   }
+  ],
+  "maiorLetra": 27,
+  "maisAlto": 359,
+  "scrollW": 0
+ },
+ {
+  "tela": "ranking",
+  "tam": "pc1440",
+  "graficos": [
+   {
+    "titulo": "+40,4%",
+    "largura": 1091,
+    "altura": 358,
+    "letra": 20,
+    "proporcional": false
+   },
+   {
+    "titulo": "",
+    "largura": 410,
+    "altura": 175,
+    "letra": 8,
+    "proporcional": false
+   },
+   {
+    "titulo": "● PRIO3: +189,6%",
+    "largura": 1109,
+    "altura": 359,
+    "letra": 18,
+    "proporcional": false
+   },
+   {
+    "titulo": "UV CEREJEIRA",
+    "largura": 1109,
+    "altura": 326,
+    "letra": 19,
+    "proporcional": false
+   },
+   {
+    "titulo": "Cotação de PRIO3",
+    "largura": 715,
+    "altura": 254,
+    "letra": 11,
+    "proporcional": false
+   },
+   {
+    "titulo": "P/L Histórico · Bandas ±1σ",
+    "largura": 340,
+    "altura": 146,
+    "letra": 11,
+    "proporcional": false
+   },
+   {
+    "titulo": "P/VP Histórico · Bandas ±1σ",
+    "largura": 340,
+    "altura": 146,
+    "letra": 11,
+    "proporcional": false
+   },
+   {
+    "titulo": "Dividend Yield (%)",
+    "largura": 340,
+    "altura": 146,
+    "letra": 11,
+    "proporcional": false
+   },
+   {
+    "titulo": "Rentabilidade · ROE (%)",
+    "largura": 340,
+    "altura": 146,
+    "letra": 11,
+    "proporcional": false
+   },
+   {
+    "titulo": "DRE · Receita × Lucro (R$)",
+    "largura": 340,
+    "altura": 146,
+    "letra": 10,
+    "proporcional": false
+   },
+   {
+    "titulo": "Resultados trimestrais",
+    "largura": 1105,
+    "altura": 345,
+    "letra": 27,
+    "proporcional": false
+   }
+  ],
+  "maiorLetra": 27,
+  "maisAlto": 359,
+  "scrollW": 0
+ },
+ {
+  "tela": "ficha",
+  "tam": "cel",
+  "graficos": [
+   {
+    "titulo": "+40,4%",
+    "largura": 322,
+    "altura": 106,
+    "letra": 6,
+    "proporcional": false
+   },
+   {
+    "titulo": "",
+    "largura": 336,
+    "altura": 175,
+    "letra": 7,
+    "proporcional": false
+   },
+   {
+    "titulo": "● PRIO3: +189,6%",
+    "largura": 340,
+    "altura": 110,
+    "letra": 6,
+    "proporcional": false
+   },
+   {
+    "titulo": "UV CEREJEIRA",
+    "largura": 340,
+    "altura": 100,
+    "letra": 6,
+    "proporcional": false
+   },
+   {
+    "titulo": "Cotação de PRIO3",
+    "largura": 336,
+    "altura": 119,
+    "letra": 5,
+    "proporcional": false
+   },
+   {
+    "titulo": "P/L Histórico · Bandas ±1σ",
+    "largura": 316,
+    "altura": 136,
+    "letra": 10,
+    "proporcional": false
+   },
+   {
+    "titulo": "P/VP Histórico · Bandas ±1σ",
+    "largura": 316,
+    "altura": 136,
+    "letra": 10,
+    "proporcional": false
+   },
+   {
+    "titulo": "Dividend Yield (%)",
+    "largura": 316,
+    "altura": 136,
+    "letra": 10,
+    "proporcional": false
+   },
+   {
+    "titulo": "Rentabilidade · ROE (%)",
+    "largura": 316,
+    "altura": 136,
+    "letra": 10,
+    "proporcional": false
+   },
+   {
+    "titulo": "DRE · Receita × Lucro (R$)",
+    "largura": 316,
+    "altura": 136,
+    "letra": 10,
+    "proporcional": false
+   },
+   {
+    "titulo": "Resultados trimestrais",
+    "largura": 336,
+    "altura": 105,
+    "letra": 9,
+    "proporcional": false
+   }
+  ],
+  "maiorLetra": 10,
+  "maisAlto": 175,
+  "scrollW": 0
+ },
+ {
+  "tela": "ranking",
+  "tam": "cel",
+  "graficos": [
+   {
+    "titulo": "+40,4%",
+    "largura": 322,
+    "altura": 106,
+    "letra": 6,
+    "proporcional": false
+   },
+   {
+    "titulo": "",
+    "largura": 336,
+    "altura": 175,
+    "letra": 7,
+    "proporcional": false
+   },
+   {
+    "titulo": "● PRIO3: +189,6%",
+    "largura": 340,
+    "altura": 110,
+    "letra": 6,
+    "proporcional": false
+   },
+   {
+    "titulo": "UV CEREJEIRA",
+    "largura": 340,
+    "altura": 100,
+    "letra": 6,
+    "proporcional": false
+   },
+   {
+    "titulo": "Cotação de PRIO3",
+    "largura": 336,
+    "altura": 119,
+    "letra": 5,
+    "proporcional": false
+   },
+   {
+    "titulo": "P/L Histórico · Bandas ±1σ",
+    "largura": 316,
+    "altura": 136,
+    "letra": 10,
+    "proporcional": false
+   },
+   {
+    "titulo": "P/VP Histórico · Bandas ±1σ",
+    "largura": 316,
+    "altura": 136,
+    "letra": 10,
+    "proporcional": false
+   },
+   {
+    "titulo": "Dividend Yield (%)",
+    "largura": 316,
+    "altura": 136,
+    "letra": 10,
+    "proporcional": false
+   },
+   {
+    "titulo": "Rentabilidade · ROE (%)",
+    "largura": 316,
+    "altura": 136,
+    "letra": 10,
+    "proporcional": false
+   },
+   {
+    "titulo": "DRE · Receita × Lucro (R$)",
+    "largura": 316,
+    "altura": 136,
+    "letra": 10,
+    "proporcional": false
+   },
+   {
+    "titulo": "Resultados trimestrais",
+    "largura": 336,
+    "altura": 105,
+    "letra": 9,
+    "proporcional": false
+   }
+  ],
+  "maiorLetra": 10,
+  "maisAlto": 175,
+  "scrollW": 0
+ }
+]
