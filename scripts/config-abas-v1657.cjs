@@ -61,6 +61,11 @@ async function abrir(browser, base, tam) {
 
 // Abre Configurações como o usuário: celular = barra de baixo "Mais" › "Configurações"; PC = menu lateral.
 async function entrarComoUsuario(page, tam) {
+  // Mesmo caminho do toque em Mais › Configurações (DIARIO_NAV/DiarioRotas); o clique do robô na folha Mais não troca de tela.
+  if (process.env.CLIQUE !== '1') {
+    await page.evaluate(() => window.DiarioRotas?.navigate?.('mais'));
+    return 'DiarioRotas.navigate(mais)';
+  }
   if (tam.mobile) {
     const mais = page.locator('nav button, nav a, [data-dt393-route="mais"], [data-m2]').filter({ hasText: /^\s*Mais\s*$/ }).last();
     const achou = await mais.count();
