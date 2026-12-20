@@ -70,6 +70,23 @@ async function irDetalhe(page) {
   await page.waitForTimeout(+process.env.ESPERA_FICHA || 12000);
 }
 
+// Movimento: conta pilhas de crossfade, gráfico antigo apagado e esqueletos que apareceram na tela.
+async function vigiarMovimento(page) {
+  await page.evaluate(() => {
+    const c = (window.__mov1650 = { pilha: 0, veu: 0, esqueleto: 0, nav: document.documentElement.dataset.dtNav || '' });
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; if (n.classList.contains('mov1650-pilha')) { c.pilha++; if (n.querySelector('.mov1650-veu')) c.veu++; } } }).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver((ms) => { for (const m of ms) if (m.target.classList && m.target.classList.contains('sk1650')) c.esqueleto++; }).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
+  });
+}
+async function trocarPeriodo(page) {
+  const b = page.locator('[data-scr1388-jan="1A"]').first();
+  if (!(await b.count())) return null;
+  await b.scrollIntoViewIfNeeded().catch(() => {});
+  await b.click().catch(() => {});
+  await page.waitForTimeout(4000);
+  return page.evaluate(() => window.__mov1650);
+}
+
 async function fotografar(page, nome, alvoSel) {
   const el = alvoSel ? page.locator(alvoSel).first() : null;
   if (el && await el.count()) {
@@ -91,12 +108,14 @@ async function auditar(browser, base) {
     for (const [id, ir, alvo] of [['ficha', irFicha, '#app'], ['ranking', irDetalhe, '#scr-detail']]) {
       const nome = `${id}-${tam.id}`;
       try {
+        if (id === 'ficha') await vigiarMovimento(page);
         await ir(page);
         const m = await page.evaluate(medir);
         medidas.push({ tela: id, tam: tam.id, ...m });
         console.log('medida', nome, JSON.stringify({ maiorLetra: m.maiorLetra, maisAlto: m.maisAlto, n: m.graficos.length, scrollW: m.scrollW }));
         for (const g of m.graficos) console.log('  grafico', nome, JSON.stringify(g));
         await fotografar(page, nome, alvo);
+        if (id === 'ranking' && !tam.mobile) { const mv = await trocarPeriodo(page); console.log('movimento', nome, JSON.stringify(mv)); medidas.push({ tela: 'movimento', tam: tam.id, ...(mv || {}) }); }
         // Recortes dos gráficos das fotos do Luciano.
         for (const [sel, suf] of [['[data-fc="tri"]', 'trimestres'], ['.ap-hist-grid', 'historico'], ['[data-scr1390-cvm-box]', 'fundos'], ['[data-scr1388-cdi-box]', 'cdi']]) {
           const loc = page.locator(sel).first();
