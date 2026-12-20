@@ -11,7 +11,7 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
   /** Versão atual da ponte (igual a PONTE_VERSAO em bridge-profit/ponte_profit_cloudflare.py). */
-  const PONTE_ATUAL = 1501;
+  const PONTE_ATUAL = 1651; // v1651
   let info = null;
 
   /** Situação da ponte. info: {versao:number|null} vindo do canal; sem info (canal antigo ou ponte desligada): nada a dizer. */
