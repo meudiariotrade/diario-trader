@@ -29658,12 +29658,15 @@ function mkPaint() {
         const srcLabel = n.a ? `<span style="font-size:11px;font-weight:600;color:var(--mut)">${esc(n.a)}</span>` : "";
         const topRow = `<header style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">${mkNewsLogoBadge(n.a)}${srcLabel}${catPill}${tkPills}</header>`;
         const wTxt = mkNorm((n.t || "") + " " + (n.a || ""));
-        const wThumb = /^https:\/\//.test(String(n.img || "")) ? n.img : (/petroleo|brent|wti|petr4|opep/.test(wTxt) ? "assets/setores/petroleo-offshore.jpg" : /banco|itub4|bbas3|bbdc4|selic|copom|fed|juros/.test(wTxt) ? "assets/setores/bancos.jpg" : /minerio|vale3|ggbr4|ouro/.test(wTxt) ? "assets/setores/mineracao.jpg" : /nvda|nvidia|aapl|msft|nasdaq|tech|cripto|btc|eth/.test(wTxt) ? "assets/setores/tecnologia.jpg" : /elet3|sbsp3|energia/.test(wTxt) ? "assets/setores/energia.jpg" : /varejo|mglu3|abev3|lren3/.test(wTxt) ? "assets/setores/varejo.jpg" : /cvm|fato relevante|balanco|dividendo|sec|earnings/.test(wTxt) ? "assets/editorial/empresas.jpg" : "assets/editorial/mundo.jpg");
+        /* v1656: mesma regra da Mesa: foto da própria matéria; sem ela, foto do mesmo tema e país; sem tema, nenhuma. */
+        const wThumb = (typeof window !== "undefined" && typeof window.DiarioMesaTV?.fotoNoticia === "function")
+          ? window.DiarioMesaTV.fotoNoticia({ titulo: n.t, img: n.img })
+          : (/^https:\/\/[^\s"'<>]+$/.test(String(n.img || "")) ? String(n.img) : "");
         const wImp = (r || /fed|copom|cpi|ipca|payroll|guerra|tarifa|urgente|dispara|despenca/.test(wTxt))
           ? '<span class="mtv-ebadge vol">⚡ Gatilho de Volatilidade</span>'
           : (/alta|sobe|recorde|lucro|supera|rally|dividendo/.test(wTxt) ? '<span class="mtv-ebadge up">▲ Impacto Alta</span>'
           : (/queda|cai|recua|prejuizo|crise|risco|pressao/.test(wTxt) ? '<span class="mtv-ebadge dn">▼ Impacto Baixa</span>' : '<span class="mtv-ebadge neu">Leitura Neutra</span>'));
-        return `<a class="card wire1599-card" href="${esc(urlSegura(n.l))}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:var(--tx);margin:6px 0"><div class="mtv-ecard-row"><div class="mtv-ecard-body">${topRow}<div style="margin-bottom:4px">${wImp}</div><div class="wire1599-title" style="font-weight:600;line-height:1.35">${r ? '<span class="wire1599-urg" style="color:var(--r);font-size:11px;font-weight:800;margin-right:6px">URGENTE</span>' : ""}${esc(n.t)}</div><div class="sm mut" style="margin-top:5px">${esc(mkAgo(n.d))}</div></div><img class="mtv-ethumb" src="${esc(wThumb)}" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'"></div></a>`;
+        return `<a class="card wire1599-card" href="${esc(urlSegura(n.l))}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:var(--tx);margin:6px 0"><div class="mtv-ecard-row"><div class="mtv-ecard-body">${topRow}<div style="margin-bottom:4px">${wImp}</div><div class="wire1599-title" style="font-weight:600;line-height:1.35">${r ? '<span class="wire1599-urg" style="color:var(--r);font-size:11px;font-weight:800;margin-right:6px">URGENTE</span>' : ""}${esc(n.t)}</div><div class="sm mut" style="margin-top:5px">${esc(mkAgo(n.d))}</div></div>${wThumb ? `<img class="mtv-ethumb" src="${esc(wThumb)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">` : ""}</div></a>`;
       })
       .join("") +
     (MKT.nf === "x" && MKT.fontesTs
@@ -29764,6 +29767,8 @@ function mkNoticia(dado) {
   if (String(dado.a || "").startsWith("X · @")) cats.add("x");
   const noticia = { t, l:url.href, d:new Date(ms).toISOString(), a:String(dado.a || "Fonte não indicada"), c:[...cats] };
   if (dado.trad) noticia.trad = 1; else if (dado.ing) noticia.ing = 1;
+  /* v1656: guarda a foto da própria matéria que veio da Cloudflare (antes era descartada aqui). */
+  if (/^https:\/\/[^\s"'<>]+$/.test(String(dado.img || "")) && String(dado.img).length <= 500) noticia.img = String(dado.img);
   return noticia;
 }
 function mkRssXml(xml, fonte, perfil) {
