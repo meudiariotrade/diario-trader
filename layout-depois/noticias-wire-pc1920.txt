@@ -1,0 +1,122 @@
+div#liq-sys-banner [272,166 1608x60]
+  div [272,166 1608x60] «Reverse Repo do Fed secou para US$ 0.5 bi» "  "
+    div [1725,176 142x40] "  "
+      button.btn.s [1725,176 92x40] "Ver gráfico"
+section#dt393-workspace.dt393-workspace [272,236 1608x1790]
+  div.dt393-native.dt395-native-mercado.m404-internal [272,236 1608x1790]
+    div.m403-section-header [272,236 1608x108]
+      nav.m403-primary-tabs [272,236 1608x54]
+        button [277,241 238x44] "Mapa de Calor"
+        button [518,241 200x44] "Cotações"
+        button.on [721,241 192x44] "Notícias"
+        button [917,241 189x44] "Agenda"
+        button [1109,241 173x44] "Pulso"
+        button [1285,241 230x44] "Long & Short"
+        button [1518,241 173x44] "Fluxo"
+        button [1694,241 181x44] "Tempo"
+      div [272,302 1608x36]
+        details.ct-det.ct1446.ct-prec [272,302 1608x36] «Já aconteceu antes? (suas investigações)»
+          summary [272,302 1608x36] "Já aconteceu antes? (suas investigações)"
+          div.ct-acts [272,369 1608x40]
+            button.ct-btn.ct-pri [272,369 183x40] "Abrir a Máquina do Tempo"
+    div#mtv-nt [272,368 1608x1062]
+      section#mtv-hub.card.mtv-mesa.mtv-hub [272,368 1608x1062] "    "
+        div.mtv-hd1 [297,393 1558x62] «Central de Notícias» "  "
+          div.mtv-hd1-t [312,414 170x21]
+            b [312,414 134x21] "Central de Notícias"
+          div.mtv-tools [1674,404 166x40] "   "
+            button.mtv-ic [1674,406 73x36]
+        div.mtv-modos [297,461 1558x50]
+          button [302,466 91x40] "Mesa (80)"
+          button [399,466 63x40] "Jornal"
+          button [469,466 120x40] "✦ Revista FDS"
+          button [594,466 80x40] "Bom Dia"
+          button [680,466 107x40] "Fechamento"
+          button [793,466 102x40] "Carteira (0)"
+          button [901,466 78x40] "CVM (0)"
+        div.mtv-desk-grid [297,517 1558x888]
+          div.mtv-dcard.mtv-dcard-feed [297,517 618x888] «Ao Vivo · Mesa & Wire (80)» "  "
+            div.mtv-dcard-hd [312,530 588x29] "  "
+            div.mtv-dfeed-list [312,567 588x825] " " (32 filhos)
+          div.mtv-dcol [927,517 458x591] "   "
+            div.mtv-dcard [927,517 458x128] «Bom Dia Mercado» "   "
+              div.mtv-dcard-hd [942,530 428x29]
+              button.mtv-dlink [942,592 104x40] "Ler completo ›"
+            div.mtv-dcard [927,657 458x231] «Jornal & Revista» "   "
+              div.mtv-dcard-hd [942,670 428x29]
+              ul.mtv-dbullets [942,707 428x120]
+              div.mtv-dlinks-row [942,835 428x40] "  "
+            div.mtv-dcard [927,900 458x208] «Fechamento do Pregão» "   "
+              div.mtv-dcard-hd [942,913 428x29]
+              ul.mtv-dbullets [942,949 428x98]
+              button.mtv-dlink [942,1055 104x40] "Ler completo ›"
+          div.mtv-dcol [1397,517 458x511] "   "
+            div.mtv-dcard [1397,517 458x236] «Impacto por Acontecimento e Ativo» "     "
+              div.mtv-dcard-hd [1412,530 428x29]
+              p.mtv-dimp-txt [1412,590 428x54] "O IPCA-15 e o PIB dos EUA serão divulgados. Esses "
+              div.mtv-dtks [1412,652 428x40]
+              div.mtv-dlinks-row [1412,700 428x40] "  "
+            div.mtv-dcard [1397,765 458x99] «CVM · Fatos Relevantes (0)» "  "
+              div.mtv-dcard-hd [1412,778 428x28]
+            div.mtv-dcard [1397,877 458x151] «Sua Carteira (0)» "  "
+              div.mtv-dcard-hd [1412,890 428x28]
+              div.mtv-dempty [1412,926 428x90]
+    div#dt968-nt-head.dt966-tv-head.dt968-nt-head [272,1454 1608x40]
+      div.dt966-row-top [272,1454 1608x40]
+        div.dt966-chips [322,1454 1370x40]
+          button.dt966-pill.dt966-pill-main [322,1454 103x40]
+          button.dt966-pill.dt966-pill-img [433,1454 119x40]
+        div.dt1060-right-actions [1702,1454 178x40]
+          button.dt966-pill.dt966-pill-img.dt1060-ia-corner [1750,1454 130x40]
+    div#m404-panel-m404-main.card.m404-panel.dt968-nt-card [272,1530 1223x115] «Notícias do dia»
+      div#mknews [273,1550 1221x47]
+        div.warn [273,1550 1221x47] "Entre na sua conta para consultar notícias."
+      div.sm.mut [273,1605 651x39] "Fontes: portais do Brasil, OilPrice, Notícias Agrí"
+    section.card [1519,1530 361x497] «Notícias por acontecimento e por ativo»
+      div.top [1544,1555 311x20]
+        b [1544,1555 311x20] "Notícias por acontecimento e por ativo"
+      div.sm [1544,1583 311x419] «Importantes agora»
+        div.i833-row.imp [1544,1602 311x295] " "
+          b [1544,1613 296x35] "Agenda de mercados: IPCA-15 e PIB dos EUA são dest"
+          div.i833-estudo [1544,1678 311x210] «Por que importa:»
+            div.sm [1556,1688 287x98] "Altera a precificação da curva de juros (DI): taxa"
+            div [1556,1791 287x40]
+              button.btn.s [1556,1791 72x40] "ITUB4"
+              button.btn.s [1635,1791 61x40] "WIN"
+              button.btn.s [1701,1791 66x40] "WDO"
+            details [1556,1839 287x38] «Ver impacto nos ativos (3) e laboratório»
+              summary [1557,1840 285x36] "Ver impacto nos ativos (3) e laboratório"
+              ul.i833-lig [1557,1882 285x207]
+              button.i833-lab [1557,2097 147x40] "Abrir no laboratório"
+        details.i833-mais [1544,1907 311x42] «Outras 99 notícias agrupadas»
+          summary [1545,1908 309x40] "Outras 99 notícias agrupadas"
+          div.i833-row [1545,1948 309x78]
+            b [1545,1959 303x35] "“Como é que resolve? Não sei”, diz Tarcísio sobre "
+          div.i833-row [1545,2026 309x97]
+            b [1545,2037 280x54] "As empresas aéreas apostam nos ricos como nunca an"
+          div.i833-row [1545,2123 309x97]
+            b [1545,2134 288x54] "Sou um psicólogo que estuda casais: As pessoas em "
+          div.i833-row [1545,2220 309x78]
+            b [1545,2231 265x35] "Diretor da Mitek Systems vende US$ 306.510 em açõe"
+          div.i833-row [1545,2297 309x78]
+            b [1545,2308 290x35] "Diretora da Paylocity vende US$ 416.652 em ações o"
+          div.i833-row [1545,2375 309x78]
+            b [1545,2386 299x35] "Os sapatos de corrida estão em alta. Wall Street n"
+          div.i833-row [1545,2452 309x117]
+            b [1545,2463 292x74] "Cuidado com os brinquedos de IA nesta temporada de"
+          div.i833-row [1545,2569 309x78]
+            b [1545,2580 291x35] "Ele perdeu o único cliente da noite para o dia. Ho"
+          div.i833-row [1545,2646 309x97]
+            b [1545,2657 295x54] "As ações apenas pularam da área de correção — por "
+          div.i833-row [1545,2743 309x97]
+            b [1545,2754 299x54] "Meu irmão está falido. Meus pais estão vendendo-lh"
+          div.i833-row [1545,2840 309x78]
+            b [1545,2851 306x35] "Cuba promete “inferno na Terra” a invasores em mei"
+          div.i833-row [1545,2918 309x78]
+            b [1545,2929 295x35] "Morre Eliseu Alves, um dos fundadores da Embrapa, "
+        details.i833-mais [1544,1959 311x42] «Alertas por ativo»
+          summary [1545,1960 309x40] "Alertas por ativo"
+          div.sm [1545,2006 309x80]
+            button.btn.s [1545,2006 309x40] "Ativar alertas Web Push por ativo"
+            button.btn.s [1545,2046 254x40] "Avisos locais (app aberto)"
+          p.mut.sm [1545,2099 309x59] "Web Push usa sua inscrição em Configurações → Aler"

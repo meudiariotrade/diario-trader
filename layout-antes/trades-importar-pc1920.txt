@@ -1,0 +1,86 @@
+div#v4-subnav.v4-subnav [272,157 1608x156]
+  button.v4-back [272,157 112x40]
+  div.v4-tabs.v4-primary [272,205 1608x50]
+    button.on [277,210 98x40] "Day trade"
+    button [378,210 113x40] "Swing trade"
+    button [494,210 85x40] "Opções"
+    button [583,210 117x40] "EUA e Forex"
+    button [702,210 70x40] "Geral"
+  div.v4-tabs.v4-secondary [272,263 1608x50]
+    button.on [277,268 106x40] "Operações"
+    button [386,268 84x40] "Análise"
+    button [473,268 95x40] "Números"
+section#dt393-workspace.dt393-workspace [272,329 1608x1332]
+  div.dt393-native.dt395-native-trades [272,329 1608x1332] «Pausa depois do stop:»
+    section.card [272,337 1608x370] «Auditoria e condições operacionais»
+      div.top [297,362 1558x20]
+        b [297,362 1558x20] "Auditoria e condições operacionais"
+      div.sm [297,390 1558x292]
+        div.i2-cols [297,390 1558x292] «Por horário»
+          div.i2-col [297,390 765x186] «WINDEMO»
+            p.mut.sm [297,468 765x39] "Entrada, saída, tamanho, stop, setup, horário e di"
+            div.sm [297,520 765x56] "· 2026-12-20 · Exemplo de operação · Resultado R$ "
+          div.i2-col [1090,390 765x292] «Desempenho por condição de mercado»
+            p.mut.sm [1090,423 765x39] "Resultado por condição dos trades fechados. Agrupa"
+            p.mut.sm [1090,630 765x39] "Volatilidade e regime sem histórico sincronizado: "
+    div.trv-top [272,715 1608x58] "faltam 14 min "
+      button.btn.s.rspgo [527,724 186x40] "Respirar 1 minuto"
+    div.top [272,781 1608x62] «Day trade B3»
+      h1 [272,789 1297x38] "Day trade B3"
+      button.btn.s.shrperb [1603,792 116x40]
+      button.btn [1734,792 146x40] "+ Novo trade"
+    div.card [272,851 1608x163] «Capital · Day trade»
+      div.top [297,876 1558x20]
+        b [297,876 1558x20] "Capital · Day trade"
+      div.mut.sm [297,905 651x39] "Informe o capital inicial. Ele sobe e desce com o "
+      details#capd [297,952 1558x38] «Configurar capital (toque para preencher)»
+        summary.sm [298,953 1556x36] "Configurar capital (toque para preencher)"
+        div.g2 [298,995 1556x98]
+          label [298,1003 774x78] "Capital inicial (R$)"
+            input [298,1032 774x48]
+          label [1080,1003 774x78] "Contar resultados a partir de"
+            input [1080,1030 774x50]
+        div.g2 [298,1092 1556x96]
+          label [298,1100 774x76] "Capital por contrato (R$)"
+            input [298,1128 774x48]
+          label [1080,1100 774x76] "Risco por trade (%)"
+            input [1080,1128 774x48]
+        div.g2 [298,1188 1556x96]
+          label [298,1196 774x76] "Meta do ciclo (R$)"
+            input [298,1224 774x48]
+          label [1080,1196 774x76] "Stop do ciclo (R$)"
+            input [1080,1224 774x48]
+        label [298,1292 1556x72] "Aportes (+) ou saques (−) acumulados (R$)"
+          input [298,1316 1556x48]
+    label [272,1023 1608x76] "Período"
+      select#per [272,1050 1608x48]
+    div.chips2 [272,1110 1608x44]
+      button.on [272,1110 386x44] "Todos"
+      button [666,1110 403x44] "Abertas"
+      button [1077,1110 400x44] "Ganhos"
+      button [1485,1110 395x44] "Perdas"
+    input#lq [272,1162 1608x48]
+    div.lcsw.seg.studio-tabs [272,1250 1608x50]
+      button.on [277,1255 104x40] "Compacta"
+      button [385,1255 105x40] "Detalhada"
+      button [494,1255 75x40] "Tabela"
+    div.card.row.tcard [272,1316 1608x156]
+      div.tc-h [297,1341 1558x58] «−R$ 100,00»
+        div.fl [349,1341 1392x48] «WIN · DEMO»
+          div.tc-t [349,1341 1392x29]
+            b [349,1343 92x25] "WIN · DEMO"
+            span.tc-sd.c [449,1341 72x29] "Compra"
+        div.rt [1753,1341 102x58]
+          b.tc-pl.r [1753,1341 102x24] "−R$ 100,00"
+          span.bdg.l [1793,1377 62x22] "PERDA"
+      button.btn.s.wf-process-button [297,1408 151x40] "Diário e processo"
+    div.card.row.tcard [272,1497 1608x156]
+      div.tc-h [297,1522 1558x58] «R$ 200,00»
+        div.fl [349,1522 1404x48] «WIN · DEMO»
+          div.tc-t [349,1522 1404x29]
+            b [349,1524 92x25] "WIN · DEMO"
+            span.tc-sd.c [449,1522 72x29] "Compra"
+        div.rt [1765,1522 91x58]
+          b.tc-pl.g [1765,1522 91x24] "R$ 200,00"
+          span.bdg.w [1790,1558 65x22] "GANHO"
+      button.btn.s.wf-process-button [297,1588 151x40] "Diário e processo"

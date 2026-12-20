@@ -1,0 +1,429 @@
+[
+ {
+  "tela": "rotina-plano",
+  "tam": "pc1920",
+  "arq": "rotina-plano-pc1920.png",
+  "largura": 1688,
+  "altura": 3173,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-antes",
+  "tam": "pc1920",
+  "arq": "rotina-antes-pc1920.png",
+  "largura": 1688,
+  "altura": 4572,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-durante",
+  "tam": "pc1920",
+  "arq": "rotina-durante-pc1920.png",
+  "largura": 1688,
+  "altura": 3303,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-depois",
+  "tam": "pc1920",
+  "arq": "rotina-depois-pc1920.png",
+  "largura": 1688,
+  "altura": 4366,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-ferramentas",
+  "tam": "pc1920",
+  "arq": "rotina-ferramentas-pc1920.png",
+  "largura": 1688,
+  "altura": 3870,
+  "scrollW": 0
+ },
+ {
+  "tela": "trades-modalidades",
+  "tam": "pc1920",
+  "arq": "trades-modalidades-pc1920.png",
+  "largura": 1688,
+  "altura": 1568,
+  "scrollW": 0
+ },
+ {
+  "tela": "trades-geral",
+  "tam": "pc1920",
+  "arq": "trades-geral-pc1920.png",
+  "largura": 1688,
+  "altura": 1568,
+  "scrollW": 0
+ },
+ {
+  "tela": "trades-importar",
+  "tam": "pc1920",
+  "arq": "trades-importar-pc1920.png",
+  "largura": 1688,
+  "altura": 1568,
+  "scrollW": 0
+ },
+ {
+  "tela": "mapa-todos",
+  "tam": "pc1920",
+  "arq": "mapa-todos-pc1920.png",
+  "largura": 1688,
+  "altura": 2771,
+  "scrollW": 0,
+  "pulo": {
+   "inicio": 1841,
+   "menor": 0,
+   "pulou": true,
+   "amostras": [
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    1841,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "tela": "mapa-eua",
+  "tam": "pc1920",
+  "arq": "mapa-eua-pc1920.png",
+  "largura": 1688,
+  "altura": 1811,
+  "scrollW": 0
+ },
+ {
+  "tela": "mapa-b3",
+  "tam": "pc1920",
+  "arq": "mapa-b3-pc1920.png",
+  "largura": 1688,
+  "altura": 1371,
+  "scrollW": 0
+ },
+ {
+  "tela": "mapa-cripto",
+  "tam": "pc1920",
+  "arq": "mapa-cripto-pc1920.png",
+  "largura": 1688,
+  "altura": 755,
+  "scrollW": 0
+ },
+ {
+  "tela": "noticias",
+  "tam": "pc1920",
+  "arq": "noticias-pc1920.png",
+  "largura": 1688,
+  "altura": 1869,
+  "scrollW": 0
+ },
+ {
+  "tela": "noticias-wire",
+  "tam": "pc1920",
+  "arq": "noticias-wire-pc1920.png",
+  "largura": 1688,
+  "altura": 1924,
+  "scrollW": 0
+ },
+ {
+  "tela": "noticias-cvm",
+  "tam": "pc1920",
+  "arq": "noticias-cvm-pc1920.png",
+  "largura": 1688,
+  "altura": 1572,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-plano",
+  "tam": "pc1440",
+  "arq": "rotina-plano-pc1440.png",
+  "largura": 1208,
+  "altura": 3343,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-antes",
+  "tam": "pc1440",
+  "arq": "rotina-antes-pc1440.png",
+  "largura": 1208,
+  "altura": 4742,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-durante",
+  "tam": "pc1440",
+  "arq": "rotina-durante-pc1440.png",
+  "largura": 1208,
+  "altura": 3473,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-depois",
+  "tam": "pc1440",
+  "arq": "rotina-depois-pc1440.png",
+  "largura": 1208,
+  "altura": 4536,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-ferramentas",
+  "tam": "pc1440",
+  "arq": "rotina-ferramentas-pc1440.png",
+  "largura": 1208,
+  "altura": 4040,
+  "scrollW": 0
+ },
+ {
+  "tela": "trades-modalidades",
+  "tam": "pc1440",
+  "arq": "trades-modalidades-pc1440.png",
+  "largura": 1208,
+  "altura": 1607,
+  "scrollW": 0
+ },
+ {
+  "tela": "trades-geral",
+  "tam": "pc1440",
+  "arq": "trades-geral-pc1440.png",
+  "largura": 1208,
+  "altura": 1607,
+  "scrollW": 0
+ },
+ {
+  "tela": "trades-importar",
+  "tam": "pc1440",
+  "arq": "trades-importar-pc1440.png",
+  "largura": 1208,
+  "altura": 1607,
+  "scrollW": 0
+ },
+ {
+  "tela": "mapa-todos",
+  "tam": "pc1440",
+  "arq": "mapa-todos-pc1440.png",
+  "largura": 1208,
+  "altura": 3627,
+  "scrollW": 0
+ },
+ {
+  "tela": "mapa-eua",
+  "tam": "pc1440",
+  "arq": "mapa-eua-pc1440.png",
+  "largura": 1208,
+  "altura": 2251,
+  "scrollW": 0
+ },
+ {
+  "tela": "mapa-b3",
+  "tam": "pc1440",
+  "arq": "mapa-b3-pc1440.png",
+  "largura": 1208,
+  "altura": 1723,
+  "scrollW": 0
+ },
+ {
+  "tela": "mapa-cripto",
+  "tam": "pc1440",
+  "arq": "mapa-cripto-pc1440.png",
+  "largura": 1208,
+  "altura": 919,
+  "scrollW": 0
+ },
+ {
+  "tela": "noticias",
+  "tam": "pc1440",
+  "arq": "noticias-pc1440.png",
+  "largura": 1208,
+  "altura": 1708,
+  "scrollW": 0
+ },
+ {
+  "tela": "noticias-wire",
+  "tam": "pc1440",
+  "arq": "noticias-wire-pc1440.png",
+  "largura": 1208,
+  "altura": 1764,
+  "scrollW": 0
+ },
+ {
+  "tela": "noticias-cvm",
+  "tam": "pc1440",
+  "arq": "noticias-cvm-pc1440.png",
+  "largura": 1208,
+  "altura": 1696,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-plano",
+  "tam": "cel",
+  "arq": "rotina-plano-cel.png",
+  "largura": 390,
+  "altura": 4592,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-antes",
+  "tam": "cel",
+  "arq": "rotina-antes-cel.png",
+  "largura": 390,
+  "altura": 6663,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-durante",
+  "tam": "cel",
+  "arq": "rotina-durante-cel.png",
+  "largura": 390,
+  "altura": 5418,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-depois",
+  "tam": "cel",
+  "arq": "rotina-depois-cel.png",
+  "largura": 390,
+  "altura": 6441,
+  "scrollW": 0
+ },
+ {
+  "tela": "rotina-ferramentas",
+  "tam": "cel",
+  "arq": "rotina-ferramentas-cel.png",
+  "largura": 390,
+  "altura": 6116,
+  "scrollW": 0
+ },
+ {
+  "tela": "trades-modalidades",
+  "tam": "cel",
+  "arq": "trades-modalidades-cel.png",
+  "largura": 390,
+  "altura": 1981,
+  "scrollW": 0
+ },
+ {
+  "tela": "trades-geral",
+  "tam": "cel",
+  "arq": "trades-geral-cel.png",
+  "largura": 390,
+  "altura": 1981,
+  "scrollW": 0
+ },
+ {
+  "tela": "trades-importar",
+  "tam": "cel",
+  "arq": "trades-importar-cel.png",
+  "largura": 390,
+  "altura": 1981,
+  "scrollW": 0
+ },
+ {
+  "tela": "mapa-todos",
+  "tam": "cel",
+  "arq": "mapa-todos-cel.png",
+  "largura": 390,
+  "altura": 4803,
+  "scrollW": 0
+ },
+ {
+  "tela": "mapa-eua",
+  "tam": "cel",
+  "arq": "mapa-eua-cel.png",
+  "largura": 390,
+  "altura": 2004,
+  "scrollW": 0
+ },
+ {
+  "tela": "mapa-b3",
+  "tam": "cel",
+  "arq": "mapa-b3-cel.png",
+  "largura": 390,
+  "altura": 2619,
+  "scrollW": 0
+ },
+ {
+  "tela": "mapa-cripto",
+  "tam": "cel",
+  "arq": "mapa-cripto-cel.png",
+  "largura": 390,
+  "altura": 1321,
+  "scrollW": 0
+ },
+ {
+  "tela": "noticias",
+  "tam": "cel",
+  "arq": "noticias-cel.png",
+  "largura": 390,
+  "altura": 6155,
+  "scrollW": 0
+ },
+ {
+  "tela": "noticias-wire",
+  "tam": "cel",
+  "arq": "noticias-wire-cel.png",
+  "largura": 390,
+  "altura": 737,
+  "scrollW": 0
+ },
+ {
+  "tela": "noticias-cvm",
+  "tam": "cel",
+  "arq": "noticias-cvm-cel.png",
+  "largura": 390,
+  "altura": 808,
+  "scrollW": 0
+ }
+]

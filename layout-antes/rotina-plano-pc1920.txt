@@ -1,0 +1,185 @@
+div#v4-subnav.v4-subnav [268,157 1616x90]
+  div.v4-tabs.v4-primary [268,157 1616x32]
+    button.on [268,157 70x32] "Brasil"
+    button [346,157 61x32] "EUA"
+  div.v4-tabs.v4-secondary [268,205 1616x42]
+    button [314,210 62x32] "Regras"
+div#v508-ontem.v508-ontem [268,263 1616x58]
+  button [795,272 82x40] "Ver 18/12"
+div.v4-panel [268,329 1616x2202]
+  div.v4-page.v4-day.v810-day [269,330 1614x2200]
+    section.v4-card.dt975-rot-hero [269,330 1614x247] «Preparo do Pregão» "      "
+      div.dt975-rot-top [290,351 1572x48] "  "
+        span.dt975-badge.ok [290,361 169x27] "● LIBERADO · Mão Normal"
+        div.dt975-date [1770,351 92x48] "   "
+      h2.dt975-rot-title [290,409 1572x24] "Preparo do Pregão"
+      div.dt975-rot-acts [290,512 1572x44] "  "
+        button.dt975-btn-gold [290,512 912x44] "Abrir Checklist"
+        button.dt975-btn-glass [1210,512 652x44] "Organizar"
+    div.dt975-rot-step [269,589 1614x58] " "
+      button [276,596 529x44]
+      button [811,596 529x44]
+      button.on [1347,596 529x44]
+    section.v4-emo [269,671 1614x142] «Como você está agora?»
+      div.v4-emo-head [284,685 1584x22]
+        b [284,685 156x22] "Como você está agora?"
+      div.v4-emo-row [284,716 1584x83]
+        button [284,716 523x38] "Calmo"
+        button [814,716 523x38] "Focado"
+        button [1345,716 523x38] "Ansioso"
+        button [284,761 789x38] "Cansado"
+        button [1080,761 789x38] "Eufórico"
+    div.ui-split.v829-split [269,849 1614x1681]
+      div.ui-main [269,849 918x907]
+        section.v4-card [269,849 918x312] «Checklist operacionalPós-mercado · 0 de 0»
+          header.v4-head [290,870 876x45] «Checklist operacional»
+            h2 [290,878 564x27]
+              span [320,878 203x27] "Checklist operacional"
+            button.v4-progress [862,870 304x44]
+          div [290,927 876x61] «● LIBERADO»
+            div [301,936 156x43]
+            button.btn.s [1045,937 110x40] "Organizar"
+          div.dt393-phase.dt393-phase-inner.v4-cphase [290,1021 876x40]
+            button.full [290,1021 287x40] "Pré-mercado"
+            button [585,1021 287x40] "Durante"
+            button.active [879,1021 287x40] "Pós-mercado"
+          div.dt393-checklist.v4-checklist [290,1069 876x71]
+            div.dt393-phase-empty.v4-empty [306,1077 844x43] "Nenhuma regra nesta fase."
+        section.v4-card.dt1323-pos-card [269,1175 918x432] «Resumo dos Day Trades · Fechamento1 day trade(s)» "     "
+          div.v4-head [290,1196 876x27] «Resumo dos Day Trades · Fechamento»
+            h2 [290,1196 782x27] "Resumo dos Day Trades · Fechamento"
+            span.v4-muted [1080,1199 85x22] "1 day trade(s)"
+          div.dt1323-pos-kpis [290,1245 876x60] «−R$ 100,00» "    "
+            div.dt1323-pos-kpi [290,1245 213x60]
+              b.v-neg [301,1273 191x22] "−R$ 100,00"
+            div.dt1323-pos-kpi [511,1245 213x60]
+              b [522,1273 191x22] "0% (0/1)"
+            div.dt1323-pos-kpi [732,1245 213x60]
+              b.v-neg [743,1273 191x22] "−R$ 100,00"
+            div.dt1323-pos-kpi [953,1245 213x60]
+              b.v-neg [964,1273 191x22] "−R$ 100,00"
+          div.dt1323-pos-ativos [290,1315 876x31]
+            span.dt1323-pos-pill [290,1315 175x31]
+          ul.dt1323-pos-chk [290,1356 876x181]
+            li.ok [290,1356 876x35]
+            li.ok [290,1397 876x35]
+            li.ok [290,1438 876x35]
+            li.warn [290,1480 876x56]
+              span [307,1497 285x22] "○ Falta registrar emocional ou texto de revisão"
+          div [290,1546 876x40] "  "
+            button.btn.s [290,1546 272x40] "Preencher resumo no fechamento"
+            button.btn.s [570,1546 256x40] "Enviar fechamento no Telegram"
+        section.v4-card.dt974-fech60 [269,1621 918x135] «R$ -100,00» "   "
+          div.dt974-fech60-top [290,1642 876x22]
+            b [1097,1642 69x22] "R$ -100,00"
+          div.dt974-fech60-acts [290,1695 876x40] "  "
+            button.btn.s [290,1695 219x40] "✦ Diagnóstico 60s (Áurea)"
+            button.btn.s [517,1695 192x40] "Card Meu Fechamento"
+      aside.ui-aside [1205,849 678x1681]
+        section.v4-card.v4-plan [1205,849 678x198] «Plano do dia20/12/2026»
+          header.v4-head [1226,870 636x45] «Plano do dia»
+            h2 [1226,878 441x27]
+              span [1256,878 117x27] "Plano do dia"
+            div.v4-datechip [1674,870 188x44]
+              label [1713,871 110x42]
+          div.v4-kpis [1226,927 636x99] "   "
+            div [1226,940 153x86]
+              small [1227,941 143x20] "Objetivo"
+              strong [1227,965 143x36]
+              em [1227,1005 143x20] "meta do dia"
+            div [1387,940 153x86]
+              small [1396,941 135x20] "Risco limite"
+              strong [1396,965 135x31] "—"
+              em [1396,1000 135x20] "perda máxima do dia"
+            div [1548,940 153x86]
+              small [1557,941 135x20] "Máx. de trades"
+              strong [1557,965 135x31] "3"
+              em [1557,1000 135x20] "(realizados: 1)"
+            div [1709,940 153x86]
+              small [1718,941 135x20] "Foco operacional"
+              button.v4-inline [1718,965 135x36] "Escolher"
+        details.v810-more.dt1325-rot-fold [1205,1061 678x46] «Resumo financeiro, Orçamento de risco & Capital (−R$ 100,00)»
+          summary [1206,1062 676x44] "Resumo financeiro, Orçamento de risco & Capital (−"
+          div.v810-more-inner [1206,1106 676x1060] «Orçamento de risco»
+            section.v829-kpis [1218,1118 652x103]
+              div.ui-kpis [1218,1118 652x103] «−R$ 100,00»
+            div.card.or1276 [1218,1257 652x554]
+              b [1243,1282 602x22] "Orçamento de risco"
+              div.or1276-g [1243,1314 602x172] «−R$ 100,00»
+              p.or1276-m.g [1243,1496 593x20] "· Dentro do orçamento."
+              details.or1276-cfg [1243,1526 602x38] «Correlação entre seus mercados (60 dias)»
+              details.or1276-cfg [1243,1574 602x212] «Ajustar limites»
+            section.v4-card [1218,1835 652x319] «Capital e metasAjustar»
+              header.v4-head [1239,1856 610x45] «Capital e metas»
+              div.v4-rows [1239,1913 610x220] «—» "   "
+        details.v810-more.dt1325-rot-fold [1205,1121 678x46] «Plano × execução & Operações detalhadas»
+          summary [1206,1122 676x44] "Plano × execução & Operações detalhadas"
+          div.v810-more-inner [1206,1166 676x1309]
+            section.v810-ops.v4-card [1218,1178 652x215] «Operações do diaVer operações»
+              div.v4-head [1239,1199 610x36] «Operações do dia»
+              div.v810-ops-stats [1239,1247 610x81]
+              ul.v810-oprows [1239,1328 610x44]
+            section.v811-pxe.v4-card [1218,1405 652x508] «Plano × execuçãoPlano atual (preparo não concluído — pode ter sido editado)»
+              div.v4-head [1239,1426 610x27] «Plano × execução»
+              p.v811-pxe-sum [1239,1465 610x20] "0 desvio(s) em 1 operação(ões)."
+              div.v811-pxe-tab [1239,1495 610x320]
+              details.v811-pxe-trade [1239,1854 610x38] «WIN · DEMO · Exemplo de operação 0 desvio(s)»
+            section.v810-day-context.dt975-card [1218,1925 652x538]
+              div.sm [1230,1932 628x525]
+        button.v4-cta [1205,1181 678x56] "Ver diário de trades"
+        details.v810-more.dt1325-rot-fold [1205,1251 678x1279] «Etapas do dia & Revisão detalhada»
+          summary [1206,1252 676x44] "Etapas do dia & Revisão detalhada"
+          div.v810-more-inner [1206,1296 676x1233]
+            section.v4-card [1218,1308 652x380] «Etapas do dia2 de 3 com registro»
+              header.v4-head [1239,1329 610x28] «Etapas do dia»
+              div.v4-steps [1239,1387 610x280]
+            details#v789-plano.v789-plano [1218,1700 652x619] «Editar preparação do dia 6 pendência(s)»
+              summary [1232,1713 624x44] "Editar preparação do dia"
+              div.g2 [1232,1767 624x100]
+              div [1232,1877 624x20] "Foco operacional"
+              div [1232,1905 624x40]
+              label [1232,1955 624x76] "Como estou hoje? (1 a 5)"
+              label [1232,2043 624x44] "Confirmei que definirei stop e alvo antes das entr"
+              label [1232,2099 624x105] "Cenário e níveis (opcional)"
+              p [1232,2216 624x40] "Pendente: estado emocional, meta do dia (R$), perd"
+              div [1232,2266 624x40]
+            section.v4-card [1218,2331 652x186] «Observações rápidas»
+              header.v4-head [1239,2352 610x28] «Observações rápidas»
+              textarea.v4-notes [1239,2392 610x77] "DADOS FICTÍCIOS. Teste o diário, os modelos e o ch"
+section#dt393-workspace.dt393-workspace.v4-tools-ws [268,2547 1616x719] «Diário completo do dia»
+  div.v4-tools-head [285,2564 1582x82] «Diário completo do dia»
+    h2 [285,2564 1582x24]
+      span [313,2564 194x24] "Diário completo do dia"
+    div.v4-tabs [285,2596 1582x50]
+      button [290,2601 152x40] "Plano × execução"
+      button [445,2601 73x40] "Antes"
+      button.on [521,2601 87x40] "Durante"
+      button [611,2601 81x40] "Depois"
+      button [694,2601 118x40] "Ferramentas"
+  div.dt393-native.dt395-native-dia [285,2658 1582x591] «Meu dia Brasil» "                "
+    div.dfase [285,2685 1582x555] «Notas rápidas do pregão»
+      div.stp [285,2709 1582x56] «Durante o pregão»
+        div [345,2709 175x56]
+          b [345,2731 175x34] "Durante o pregão"
+      div.stp-c [341,2770 1526x22] "Anote o que sente e o que vê; seus trades do dia f"
+      div.card [285,2803 1582x153]
+        div#ntx [310,2858 1532x74]
+          div [310,2858 1532x48]
+            input#qn [310,2858 1435x48]
+            button.btn [1751,2858 91x48] "Anotar"
+      div#mdmtr [285,2966 1582x274] «Trades na B3 (1)»
+        div.top [285,2966 1582x40]
+          b [285,2976 1428x20] "Trades na B3 (1)"
+          button.btn.s [1721,2966 146x40] "+ Novo trade"
+        div.lcsw.seg.studio-tabs [285,3018 1582x50]
+          button.on [290,3023 104x40] "Compacta"
+          button [398,3023 105x40] "Detalhada"
+          button [507,3023 75x40] "Tabela"
+        div.card.row.tcard [285,3084 1582x156]
+          div.tc-h [310,3109 1532x58] «−R$ 100,00»
+            div.fl [362,3109 1366x48] «WIN · DEMO»
+              div.tc-t [362,3109 1366x29]
+            div.rt [1740,3109 102x58]
+              b.tc-pl.r [1740,3109 102x24] "−R$ 100,00"
+              span.bdg.l [1780,3145 62x22] "PERDA"
+          button.btn.s.wf-process-button [310,3176 151x40] "Diário e processo"
