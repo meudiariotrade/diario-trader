@@ -1,0 +1,21 @@
+{
+ "coletadoEm": "2026-12-20T15:27:04.781Z",
+ "itens": [
+  {
+   "tk": "AAPL",
+   "status": 200
+  },
+  {
+   "tk": "MSFT",
+   "status": 200
+  },
+  {
+   "tk": "TSLA",
+   "status": 200
+  },
+  {
+   "tk": "NVDA",
+   "status": 200
+  }
+ ]
+}
